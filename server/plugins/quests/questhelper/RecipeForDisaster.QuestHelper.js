@@ -210,7 +210,7 @@ function createRfdRenderer({core, getQuests}) {
 
       if (part === 'DWARF') {
         const state = number('dwarf-state');
-        const rohak = () => npc([N.OLD_DWARF, N.ROHAK, N.ROHAK_2, 4810, 6254, 6255]);
+        const rohak = () => npc([N.OLD_DWARF, N.ROHAK, N.ROHAK_2, 4810, 6254, 6255], 2865, 9876);
         if (has(I.DWARVEN_ROCK_CAKE)) {
           const gloves = need('Ice gloves worn', equipped(core.Equipment.HANDS_SLOT, [I.ICE_GLOVES]), [I.ICE_GLOVES]);
           return step('dwarf-cool', gloves ? 'Use the hot rock cake on the Mountain Dwarf while wearing ice gloves. This cools it; use the cooled cake on him again to free him.' : 'Wear ice gloves and use the hot rock cake on the Mountain Dwarf, or kill an icefiend while carrying it.', [item(I.DWARVEN_ROCK_CAKE), item(I.ICE_GLOVES), council(N.MOUNTAIN_DWARF,1862,5345), npc([N.ICEFIEND,N.ICEFIEND_2,N.ICEFIEND_3])]);
@@ -229,7 +229,7 @@ function createRfdRenderer({core, getQuests}) {
           ingredient('Asgoldian ales still needed', I.ASGOLDIAN_ALE, Math.max(0, 4 - (state & 7)));
           return step('dwarf-ale', `Give Rohak ${Math.max(0, 4 - (state & 7))} more asgoldian ale(s). Make each by using a coin on an Asgarnian ale.`, [rohak(), item(I.ASGARNIAN_ALE), item(I.COINS)]);
         }
-        return step('dwarf-rohak', 'Ask Aris about the Mountain Dwarf, then talk to Rohak below White Wolf Mountain. Ask a Falador bartender how dwarves and ale work, pay for the information, and prepare four asgoldian ales.', [rohak(), npc([N.EMILY, N.KAYLEE, N.TINA, N.TINA_2]), aris()]);
+        return step('dwarf-rohak', 'Ask Aris about the Mountain Dwarf, then talk to Rohak below White Wolf Mountain. Ask a Falador bartender how dwarves and ale work, pay for the information, and prepare four asgoldian ales.', [npc([N.EMILY, N.KAYLEE, N.TINA, N.TINA_2], 2957, 3371), rohak(), aris()]);
       }
 
       if (part === 'WARTFACE_AND_BENTNOZE') {

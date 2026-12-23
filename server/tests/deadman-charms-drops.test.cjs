@@ -165,7 +165,7 @@ test("Vulnerability: +50% accuracy against monsters only, 25% less monster damag
   const last = new HitDamage(40, 0);
   last.capTo(1);
   Effects.applyIncomingDamageModifiers(p, last, { attacker: npc });
-  assert.equal(last.getDamage(), 1, "a reduced hit can finish its target");
+  assert.equal(last.getDamage(), 1, "the share comes off the roll");
   const pvp = new HitDamage(40, 0);
   Effects.applyIncomingDamageModifiers(p, pvp, { attacker: other });
   assert.equal(pvp.getDamage(), 40);

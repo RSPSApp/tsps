@@ -461,7 +461,7 @@ test("Absolute Unit and Drakan's Touch at their set tiers", () => {
   const last = new HitDamage(20, HitMask.RED);
   last.capTo(1);
   Effects.incomingDamage(player, last, { attacker: { isNpc: () => true } });
-  assert.equal(last.getDamage(), 1, "a reduced hit can finish its target");
+  assert.equal(last.getDamage(), 1, "the share comes off the roll");
   const pvp = new HitDamage(20, HitMask.RED);
   Effects.incomingDamage(player, pvp, { attacker: { isNpc: () => false } });
   assert.equal(pvp.getDamage(), 20, "not from players");

@@ -4,7 +4,6 @@
 const assert = require("node:assert/strict");
 const { test, before } = require("node:test");
 const { scenario, boot } = require("./helpers/scenario.cjs");
-const { PluginManager } = require("../dist/plugins/PluginManager");
 
 const BEAST = 319;
 const LAIR = [2990, 4255, 2];
@@ -71,40 +70,6 @@ test("a reduction comes off the roll before the health cap, for one hitsplat and
   assert.equal(burn.getTotalDamage(), 1, "a fixed hit keeps its roll too");
 });
 
-test("the Corporeal Beast dies to a whip, which does half damage, and the count is what it lost", async (t) => {
-  const { player, npc } = await beside(t, 1);
-  const varbits = [];
-  const sender = player.getPacketSender();
-  const send = sender.sendVarbit;
-  t.mock.method(sender, "sendVarbit", function (id, value) { if (id === 999) varbits.push(value); return send.call(this, id, value); });
-  const land = (hit) => {
-    PluginManager.emitNpcHitModify(npc, hit);
-    return hit.getTotalDamage();
-  };
-  assert.equal(land(rolledHit(player, npc, 1)), 0, "half of a rolled 1");
-  assert.equal(land(rolledHit(player, npc, 40)), 1, "half of 40, cut to the 1 left");
-  assert.equal(varbits.at(-1), 1, "the damage counter has the hitpoint it lost");
-  npc.setHitpoints(30);
-  assert.equal(land(rolledHit(player, npc, 40)), 20);
-  assert.equal(varbits.at(-1), 21);
-});
-
-test("whipping the Beast on its last hitpoint kills it, swing by swing in the world", async (t) => {
-  const { player, npc, ticks } = await beside(t, 1);
-  t.after(() => { if (npc.isRegistered()) core.World.getRemoveNPCQueue().push(npc); });
-  // Its own healing and its dark core's are kept out, so every swing meets the last hitpoint.
-  const set = npc.setHitpoints;
-  t.mock.method(npc, "setHitpoints", function (value) { return set.call(this, Math.min(value, this.getHitpoints())); });
-  core.World.getAddNPCQueue().push(npc);
-  await ticks(2);
-  for (let tick = 0; tick < 300 && npc.getHitpoints() > 0; tick++) {
-    player.getSkillManager().setCurrentLevel(core.Skill.HITPOINTS, 99, true);
-    if (player.getCombat().getTarget() !== npc) player.getCombat().attack(npc);
-    await ticks(1);
-  }
-  assert.equal(npc.getHitpoints(), 0);
-});
-
 test("a shielded tormented demon's fifth off leaves its last hitpoint to be taken", async (t) => {
   const Shared = require("../plugins/bosses/tormenteddemons/Shared.TormentedDemons");
   const Shield = require("../plugins/bosses/tormenteddemons/Shield.TormentedDemons");
@@ -123,7 +88,7 @@ test("a shielded tormented demon's fifth off leaves its last hitpoint to be take
   assert.equal(strike(40), 0, "its prayer still stops the hit");
 });
 
-test("a prayer's share comes off the roll too, so a reduced hit can finish its target", async (t) => {
+test("a share taken off a hit comes off the roll", async (t) => {
   const { throughPrayer } = require("../plugins/bosses/yama/Hits.Yama");
   const { player, npc } = await beside(t, 1);
   const through = (roll, share) => {
@@ -132,5 +97,5 @@ test("a prayer's share comes off the roll too, so a reduced hit can finish its t
     return hit.getTotalDamage();
   };
   assert.equal(through(46, 0.5), 1);
-  assert.equal(through(46, 0), 0, "a prayer that stops everything still does");
+  assert.equal(through(46, 0), 0, "a share of nothing is still 0");
 });

@@ -82,6 +82,8 @@ function setup(options = {}) {
         def,
         getId: () => def.id,
         getLocation: () => new core.Location(def.x, def.y, def.z),
+        getCombat: () => ({ attack(target) { npc.attacked = target; } }),
+        isRegistered: () => true,
       };
       spawned.push(npc);
       return npc;
@@ -134,6 +136,7 @@ function setup(options = {}) {
     getMobility: () => ({ canMove: () => true }),
     getBlockMovementGeneration: () => blockGeneration,
     getLastMoveCycle: () => lastMoveCycle,
+    didMovePreviousCycle: () => false,
     setBlockMovement() { blockGeneration++; return this; },
     reset() { return this; },
     walkStep(dx, dy) {
@@ -177,6 +180,7 @@ function setup(options = {}) {
     isRegistered: () => false,
     getHitpoints: () => 99,
     getPrivateArea: () => null,
+    getCombat: () => ({ getAttacker: () => null }),
     performAnimation() {},
     setPositionToFace() {},
     // As the real queue for the Karuulm elevator: one ordinary step lands at once and is stamped with the cycle.
@@ -321,10 +325,14 @@ test('Ascent of Arceuus: the first Tasakaal talk can be had again until they giv
 test('Ascent of Arceuus: the ordered trail needs the exact cache objects, survives relog, and only the final plant spawns the soul', () => {
   const h = setup();
   const inspect = h.hooks.objects.at(-1);
-  const click = (stop) => inspect({
-    player: h.player, objectId: stop.id, clickType: 1,
-    location: { x: stop.x, y: stop.y, z: 0 },
-  });
+  h.player.isRegistered = () => true;
+  const click = (stop) => {
+    inspect({
+      player: h.player, objectId: stop.id, clickType: 1,
+      location: { x: stop.x, y: stop.y, z: 0 },
+    });
+    runTicks(2); // the search
+  };
 
   h.quest.setStage(h.player, 7);
   click({ id: GRAVE_MULTILOC, x: 1347, y: 3736 });
@@ -377,6 +385,8 @@ test('Ascent of Arceuus: the ordered trail needs the exact cache objects, surviv
   click(TRAIL_ROUTE[5]);
   assert.equal(h.quest.getStage(h.player), 10, 'only the final plant advances stage 10');
   assert.ok(h.spawned.some((npc) => npc.def.id === h.core.NpcIdentifiers.TRAPPED_SOUL), 'the trapped soul spawns');
+  runTicks(1);
+  assert.ok(h.spawned.some((npc) => npc.attacked === h.player), 'and turns on the player');
   assert.ok(h.messages.some((text) => /trapped soul/.test(text)));
 });
 
@@ -411,11 +421,16 @@ test('Ascent of Arceuus: stage handler contract reaches completion once', () => 
 
   const inspect = h.hooks.objects.at(-1);
   inspect({ player: h.player, objectId: GRAVE_MULTILOC, clickType: 1, location: { x: 1347, y: 3736, z: 0 } });
+  const { isRegistered } = h.player;
+  h.player.isRegistered = () => true; // a search ends with nothing for a player who has left
   for (const stop of TRAIL_ROUTE) {
     inspect({ player: h.player, objectId: stop.id, clickType: 1, location: { x: stop.x, y: stop.y, z: 0 } });
+    runTicks(2);
   }
+  h.player.isRegistered = isRegistered;
   assert.equal(h.quest.getStage(h.player), 10);
-  for (const death of h.hooks.deaths) death({ player: h.player, npcId: N.TRAPPED_SOUL, killer: h.player });
+  Object.assign(h.spawned.findLast((npc) => npc.def.id === N.TRAPPED_SOUL), { isRegistered: () => false, getHitpoints: () => 0 });
+  runTicks(1); // the soul has died and gone
   assert.equal(h.quest.getStage(h.player), 11);
   showLine(h, TASAKAAL, 'So I just have to go to the Dark Altar, find this device and then destroy it. Sounds easy enough.');
   assert.equal(h.quest.getStage(h.player), 12);

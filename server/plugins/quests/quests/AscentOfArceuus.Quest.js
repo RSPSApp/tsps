@@ -43,11 +43,12 @@
  * cache ids from the generated identifiers and the cache's varbit-loc tables.
  *
  * Gaps/approximations:
- *  - the tracking segment is six Inspect clicks on the trail's Tree stump /
- *    Bush / Plant multi-locs (34621-34625), each revealing the next footprint
- *    varbit (7859-7864); OSRS picks the stops in path order and the last one
- *    is the hiding plant, which this does not enforce. The per-stop search
- *    messages are not in the transcript, so a short neutral line is sent.
+ *  - the trail is six Inspect clicks on its Bush / Plant / Tree stump multi-locs
+ *    (34621-34625), in path order, as six public rsprox.com recordings show them
+ *    (docs/quests/the-ascent-of-arceuus/README.md): each is a two-tick search that
+ *    reveals the next footprint varbit (7859-7864), and the last brings out the
+ *    trapped soul. No public recording inspects a stop out of order or twice, or
+ *    the grave again: ours, nothing happens.
  *  - the device rock is picked at random (varbit 7865); inspecting the other
  *    three rocks finds nothing. Only two of the four ever have it, as in every
  *    recording that shows the varbit; ours: either is as likely.
@@ -84,9 +85,15 @@ module.exports = function registerAscentOfArceuusQuest(api) {
     ItemIdentifiers,
     NpcIdentifiers,
     ObjectIdentifiers,
+    CountdownTask,
+    DialogueChainBuilder,
+    StatementDialogue,
+    Task,
+    TaskManager,
   } = api.core;
   const { registerQuest, refreshQuestList, startTranscript, questStartMessage } = require("../QuestRuntime");
   const { createQuestScenes } = require("../QuestScenes");
+  const { afterArrival, ignoreInputWhenDue } = require("../../objects/ArriveDelay");
 
   const PAGE = "The Ascent of Arceuus";
   const CLIENT_OF_KOUREND_KEY = "client_of_kourend";
@@ -232,6 +239,23 @@ module.exports = function registerAscentOfArceuusQuest(api) {
     { id: 34624, x: 1285, y: 3737 }, // QH track 5 plant2 (marker 1286,3738)
     { id: 34625, x: 1281, y: 3725 }, // QH track 6 final plant (marker 1282,3726)
   ];
+  const TRAIL_STUMP_ID = 34621;
+  /**
+   * One search of the trail (rsprox.com c8df92f4cf4b4463ae64a527ce666da5 ticks 1355-1358 after a walk,
+   * ec0ac4a8dcc448f7881f9295ec3c5f49 ticks 4339-4341 from beside it): hunting_searching_bushes, and two ticks later
+   * what it finds, with the player held until then. busy goes on with the animation after a walk, a tick later without.
+   */
+  const TRAIL_SEARCH = { animation: 5216, ticks: 2 };
+  const BUSY_VARBIT = 12393; // busy
+  const GRAVE_MESSAGE = "The grave is empty but it looks to have been disturbed recently.<br>There are some tracks leading away from it.";
+  const PLANT_MESSAGE = "The plant has been disturbed recently. Something came this way.";
+  const STUMP_MESSAGE = "The tree stump has been disturbed recently. Something came this way.";
+  const SOUL_MESSAGE = "A trapped soul that was lurking in the plants jumps out and attacks you!";
+  const UNDER_ATTACK_MESSAGE = "You can't do that while you're under attack!";
+  // current_hint_arrow, which live sets to 7 with the arrow over the soul and leaves there.
+  const HINT_ARROW_VARBIT = 14192;
+  const HINT_ARROW_SOUL = 7;
+  const SOUL_REACH_TILES = 2; // it comes out this close to the player in all six recordings (soulTile)
   const ROCKS_MULTILOC_IDS = new Set([
     34626, // -> Rocks 33594/33593, Inspect from stage 12
     34627, // -> Rocks 33596/33595
@@ -307,6 +331,8 @@ module.exports = function registerAscentOfArceuusQuest(api) {
 
   let quest;
   const trackedNpcs = new Map();
+  /** Players in the middle of a trail search. */
+  const searching = new WeakSet();
   const Scenes = createQuestScenes(api, { recoveryAttribute: TOWER_EXIT_ATTRIBUTE });
 
   function questComplete(player, key) {
@@ -417,14 +443,14 @@ module.exports = function registerAscentOfArceuusQuest(api) {
   }
 
   // ==========================================================================
-  // NPC spawns (all owner-only; Arceuus/Castle NPCs are not in npc-spawns.json)
+  // The one NPC the quest spawns, the player's trapped soul; the others are the map's (npc-spawns.json)
   // ==========================================================================
 
   function ensureTracked(player, key, definition) {
     const tracked = trackedNpcs.get(player) ?? new Map();
     trackedNpcs.set(player, tracked);
     if (tracked.get(key)) return tracked.get(key);
-    const npc = api.spawnNpc({ ...definition, owner: player, ownerOnly: true });
+    const npc = api.spawnNpc({ ...definition, owner: player });
     if (npc) tracked.set(key, npc);
     return npc;
   }
@@ -435,6 +461,8 @@ module.exports = function registerAscentOfArceuusQuest(api) {
     if (!npc) return;
     api.removeNpc(npc);
     tracked.delete(key);
+    // Ours: the arrow is taken down with the soul, so that a later NPC given its index cannot take it over.
+    if (key === "trapped") player.getPacketSender().sendEntityHintRemoval();
   }
 
   function clearNpcs(player) {
@@ -444,13 +472,13 @@ module.exports = function registerAscentOfArceuusQuest(api) {
     trackedNpcs.delete(player);
   }
 
-  /** Keeps the owner-only quest NPCs in step with the stage. */
+  /** Keeps the player's soul in step with the stage. */
   function syncNpcs(player) {
     if (!player) return;
     const stage = quest.getStage(player);
     // The placed 7375 parent becomes canonical post-quest Mori 8502 at stage 14.
     if (stage === STAGE_SOUL_FOUND) {
-      ensureTracked(player, "trapped", { id: TRAPPED_SOUL_NPC_ID, ...TRAPPED_SOUL_TILE, z: 0, wanderRadius: 0 });
+      spawnSoul(player, TRAPPED_SOUL_TILE); // still out for a player who logs in: ours, where it always stood
     } else {
       removeTracked(player, "trapped");
     }
@@ -788,7 +816,7 @@ module.exports = function registerAscentOfArceuusQuest(api) {
 
   function refuseStairs(player) {
     player.sendMessage(SOULS_FIRST_MESSAGE);
-    const { DialogueChainBuilder, PlayerDialogue } = api.core;
+    const { PlayerDialogue } = api.core;
     player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new PlayerDialogue(0, SOULS_FIRST_LINE)));
   }
 
@@ -833,36 +861,160 @@ module.exports = function registerAscentOfArceuusQuest(api) {
   // Objects
   // ==========================================================================
 
+  /** The grave's box opens in the click's own tick from beside it (58d96786 tick 1568), a tick later after a walk (c8df92f4 ticks 1332-1334). */
   function inspectGrave(event) {
     const { player } = event;
     event.handled = true;
     if (quest.getStage(player) !== STAGE_GRAVE) return;
-    player.setAttribute(TRAIL_ATTRIBUTE, 0);
-    setTrailVarbits(player, 1); // the grave itself reveals the first footprints
-    quest.setStage(player, STAGE_TRACKING);
-    player.sendMessage("You inspect the grave and find tracks leading away.");
+    afterArrival(api.core, player, () => {
+      if (quest.getStage(player) !== STAGE_GRAVE) return;
+      player.setAttribute(TRAIL_ATTRIBUTE, 0);
+      quest.setStage(player, STAGE_TRACKING);
+      setTrailVarbits(player, 1); // the grave itself reveals the first footprints
+      player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new StatementDialogue(0, GRAVE_MESSAGE)));
+    });
   }
 
   function inspectTrail(event) {
     const { player } = event;
     event.handled = true;
-    if (quest.getStage(player) !== STAGE_TRACKING) return;
-    const progress = trailProgress(player);
-    if (progress >= TRAIL_STEPS) return;
-    const expected = TRAIL_STOPS[progress];
-    const location = event.location;
-    if (!expected || event.objectId !== expected.id ||
-        location.x !== expected.x || location.y !== expected.y) return;
-    const next = progress + 1;
+    if (searching.has(player)) return;
+    const { x, y } = event.location;
+    const stop = TRAIL_STOPS.findIndex((entry) => entry.id === event.objectId && entry.x === x && entry.y === y);
+    if (quest.getStage(player) === STAGE_SOUL_FOUND && stop === TRAIL_STEPS - 1) {
+      // rsprox.com ec0ac4a8 tick 4423, 58d96786 tick 1678, f9557f42 tick 15616 and 3191da84 tick 5582.
+      if (player.getCombat().getAttacker()) player.sendMessage(UNDER_ATTACK_MESSAGE);
+      return;
+    }
+    if (!isNextStop(player, stop)) return;
+    const walkedUp = player.getMovementQueue().didMovePreviousCycle();
+    afterArrival(api.core, player, () => {
+      if (!searching.has(player) && isNextStop(player, stop)) searchTrail(player, stop, walkedUp);
+    });
+  }
+
+  function isNextStop(player, stop) {
+    return stop >= 0 && quest.getStage(player) === STAGE_TRACKING && trailProgress(player) === stop;
+  }
+
+  /** The search (TRAIL_SEARCH); a player who is gone, dead or moved by its end finds nothing. */
+  function searchTrail(player, stop, walkedUp) {
+    const sender = player.getPacketSender();
+    const movement = player.getMovementQueue().reset().setBlockMovement(true);
+    const generation = movement.getBlockMovementGeneration();
+    const start = player.getLocation().clone();
+    const area = player.getPrivateArea();
+    searching.add(player);
+    if (walkedUp) sender.sendVarbit(BUSY_VARBIT, 1);
+    player.performAnimation(new api.core.Animation(TRAIL_SEARCH.animation));
+    // Not keyed by the player: whatever cancels a player's tasks would leave them held.
+    let ticks = 0;
+    TaskManager.submit(new (class extends Task {
+      execute() {
+        ticks++;
+        const here = player.isRegistered() && !player.isDyingReturn() && player.getHitpoints() > 0
+          && player.getLocation().equals(start) && player.getPrivateArea() === area;
+        if (here && ticks < TRAIL_SEARCH.ticks) {
+          if (ticks === 1 && !walkedUp) sender.sendVarbit(BUSY_VARBIT, 1);
+          return;
+        }
+        this.stop();
+        searching.delete(player);
+        if (movement.getBlockMovementGeneration() === generation) movement.setBlockMovement(false);
+        if (here && isNextStop(player, stop)) findTrail(player, stop);
+        sender.sendVarbit(BUSY_VARBIT, 0);
+      }
+    })(1));
+  }
+
+  function findTrail(player, stop) {
+    const next = stop + 1;
     player.setAttribute(TRAIL_ATTRIBUTE, next);
-    setTrailVarbits(player, Math.min(TRAIL_VARBITS.length, next + 1));
     if (next < TRAIL_STEPS) {
-      player.sendMessage("You search around and spot more tracks.");
+      setTrailVarbits(player, next + 1);
+      player.sendMessage(TRAIL_STOPS[stop].id === TRAIL_STUMP_ID ? STUMP_MESSAGE : PLANT_MESSAGE);
       return;
     }
     quest.setStage(player, STAGE_SOUL_FOUND);
+    player.sendMessage(SOUL_MESSAGE);
+    const soul = spawnSoul(player, soulTile(player));
+    if (!soul) return;
+    player.getPacketSender().sendVarbit(HINT_ARROW_VARBIT, HINT_ARROW_SOUL);
+    player.getPacketSender().sendEntityHint(soul);
+    // It turns on the player a tick later (c8df92f4 ticks 1434-1435 and the other five).
+    TaskManager.submit(new CountdownTask(soul, 1, () => {
+      const here = player.isRegistered() && !player.isDyingReturn() && player.getHitpoints() > 0;
+      if (here && alive(soul) && trackedNpcs.get(player)?.get("trapped") === soul) soul.getCombat().attack(player);
+    }));
+  }
+
+  /**
+   * Where the soul jumps out. In all six recordings it is within two tiles of the player and beside them a step later,
+   * attacking: 1283,3725 → 1283,3727 (c8df92f4) and 1284,3727 (ec0ac4a8), 1282,3727 → 1281,3727 (58d96786) and 1283,3729
+   * (3191da84), 1281,3727 → 1282,3729 (f9557f42), 1280,3726 → 1281,3727 (521d9861). They do not show how live picks the
+   * tile; ours is any that does the same, each as likely.
+   */
+  function soulTile(player) {
+    const here = player.getLocation(), area = player.getPrivateArea();
+    const { RegionManager, World } = api.core;
+    const joined = (a, b) => [[a, b], [b, a]].every(([from, to]) =>
+      RegionManager.canMove(from.x, from.y, to.x, to.y, here.getZ(), 1, 1, area));
+    const near = ({ x, y }, steps) => steps.map(([dx, dy]) => ({ x: x + dx, y: y + dy })).filter((tile) => joined(tile, { x, y }));
+    const sides = [[0, 1], [1, 0], [0, -1], [-1, 0]], around = [...sides, [1, 1], [1, -1], [-1, -1], [-1, 1]];
+    const at = { x: here.getX(), y: here.getY() };
+    const pick = (free) => {
+      const tiles = new Map();
+      for (const beside of near(at, sides).filter(free)) {
+        for (const tile of [beside, ...near(beside, around).filter(free)]) {
+          const across = Math.abs(tile.x - at.x), up = Math.abs(tile.y - at.y), away = Math.max(across, up);
+          // From a corner an NPC steps along x (521d9861 tick 1384), so it is that side which must be free.
+          const corner = across === 1 && up === 1 && beside.x !== at.x;
+          if (away > 0 && away <= SOUL_REACH_TILES && !corner) tiles.set(`${tile.x},${tile.y}`, tile);
+        }
+      }
+      return [...tiles.values()][Math.floor(Math.random() * tiles.size)];
+    };
+    const taken = ({ x, y }) => {
+      const tile = new Location(x, y, here.getZ());
+      return World.isNpcOccupyingTile(tile, null, 1, area) || World.isPlayerOccupyingTile(tile, null, 1, area);
+    };
+    return pick((tile) => !taken(tile)) ?? pick(() => true) ?? at;
+  }
+
+  /**
+   * The player's soul. Everyone sees it, as another player's is seen in 69c9c9da099a4a46807693a128acd551 (tick 2923); only
+   * its owner can fight it. When it is gone from the world the arrow goes, and dead, whoever or whatever killed it (a ring
+   * of recoil and Vengeance give nobody the kill), it is freed.
+   */
+  function spawnSoul(player, { x, y }) {
+    const standing = trackedNpcs.get(player)?.get("trapped");
+    if (standing) return standing;
+    const soul = ensureTracked(player, "trapped", { id: TRAPPED_SOUL_NPC_ID, x, y, z: 0, wanderRadius: 0 });
+    if (soul) watchSoul(player, soul);
+    return soul;
+  }
+
+  function watchSoul(player, soul) {
+    const out = () => trackedNpcs.get(player)?.get("trapped") === soul;
+    TaskManager.submit(new (class extends Task {
+      execute() {
+        if (out() && soul.isRegistered() && !api.core.World.getRemoveNPCQueue().includes(soul)) return;
+        this.stop();
+        if (out()) soulGone(player, soul);
+      }
+    })(1));
+  }
+
+  /** Watched again from here, after the death's own task, so that it is freed on the tick it leaves the world (c8df92f4 tick 1458). */
+  function handleDeathAnimation({ npc }) {
+    const owner = npc.getOwner?.();
+    if (owner && trackedNpcs.get(owner)?.get("trapped") === npc) watchSoul(owner, npc);
+  }
+
+  function soulGone(player, soul) {
+    removeTracked(player, "trapped");
+    if (soul.getHitpoints() <= 0 && quest.getStage(player) === STAGE_SOUL_FOUND) quest.setStage(player, STAGE_SOUL_FREED);
     syncNpcs(player);
-    player.sendMessage("A trapped soul that was lurking in the plants jumps out and attacks you!");
   }
 
   function usePageOnMemoirs(event) {
@@ -961,13 +1113,6 @@ module.exports = function registerAscentOfArceuusQuest(api) {
   function handleNpcDeath(event) {
     const player = event.killer?.isPlayer?.() ? event.killer : null;
     if (!player) return;
-    if (event.npcId === TRAPPED_SOUL_NPC_ID) {
-      if (quest.getStage(player) !== STAGE_SOUL_FOUND) return;
-      removeTracked(player, "trapped");
-      quest.setStage(player, STAGE_SOUL_FREED);
-      syncNpcs(player);
-      return;
-    }
     if (!TORMENTED_SOUL_NPC_IDS.has(event.npcId) || quest.getStage(player) !== STAGE_TOWER) return;
     // Only the souls of the player's own copy count.
     const souls = Scenes.get(player)?.fight?.souls ?? [];
@@ -1059,6 +1204,8 @@ module.exports = function registerAscentOfArceuusQuest(api) {
   }
 
   function handleLogout({ player }) {
+    const soul = trackedNpcs.get(player)?.get("trapped");
+    if (soul && !alive(soul)) soulGone(player, soul); // killed, and not yet gone
     clearNpcs(player);
   }
 
@@ -1108,6 +1255,8 @@ module.exports = function registerAscentOfArceuusQuest(api) {
   api.onCustomEvent("player:bootstrap-complete", handleBootstrap);
   api.onCustomEvent("ladders:climb", climbTowerStairs);
   api.onObjectInteraction(handleObjectInteraction);
+  ignoreInputWhenDue(api);
+  api.onNpcDeathAnimation(handleDeathAnimation);
   api.onItemOnItem(usePageOnMemoirs);
   api.onNpcDeath(handleNpcDeath);
   api.onNpcInteraction("Lord Trobin Arceuus", { "Talk-to": talkToEntrancedTrobin });

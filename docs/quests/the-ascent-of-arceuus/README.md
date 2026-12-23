@@ -36,6 +36,40 @@ The first three are the captures the sections below name local 1002701, 1002734 
 - **fixed** Grave loc 34602 (4x2 parent of a 1x1 child) was unreachable until the shared MovementQueue footprint fix.
 - **open** A later post-quest walk did not find Mori; a later note says that route was on plane 0 while Mori is on plane 2.
 
+## The grave and the trail
+
+The six recordings agree on all of this; the tile where the soul jumps out varies. T is the tick after the player's last
+step (or, for a player already beside it, the tick the click acts). On these ticks live also re-sends its recent-quests varp
+6230 with each stage and `busy` around the grave's box, which the server does not send.
+
+- **The grave** (34602) at stage 8: on T from beside it (58d96786 tick 1568, 521d9861 tick 1275), on T+1 after a walk (c8df92f4 tick 1334,
+  ec0ac4a8 tick 4294): varbit 7856 8 → 9, trail varbit 7859 and the message box "The grave is empty but it looks to have
+  been disturbed recently. There are some tracks leading away from it."
+- **Each stop** (34622 at 1335,3743; 34623 at 1317,3750 and 1305,3750; 34621 at 1287,3750; 34624 at 1285,3737; 34625 at
+  1281,3725): `hunting_searching_bushes` (5216) on T (ec0ac4a8 tick 4339, 521d9861 tick 1313) or T+1 after a walk (c8df92f4 tick 1356), the
+  find two ticks after it: the next trail varbit and "The plant has been disturbed recently. Something came this way."
+  ("The tree stump…" at 34621). Varbit `busy` is on from T+1 to the find.
+- **The last stop**: varbit 7856 9 → 10, "A trapped soul that was lurking in the plants jumps out and attacks you!", the
+  Trapped soul (8514) facing south under a hint arrow (varbit 14192 to 7); it strikes a tick later (c8df92f4 tick 1435,
+  521d9861 tick 1384). Inspecting the plants
+  again meanwhile: "You can't do that while you're under attack!" (ec0ac4a8 tick 4423 and three more).
+- **Where it jumps out**, by the tile searched from: 1283,3725 → 1283,3727 (c8df92f4) and 1284,3727 (ec0ac4a8);
+  1282,3727 → 1281,3727 (58d96786) and 1283,3729 (3191da84); 1281,3727 → 1282,3729 (f9557f42); 1280,3726 → 1281,3727
+  (521d9861). So it is not one tile. As recorded: within two tiles of the player, and beside them, striking, one step later.
+  How live picks among such tiles is not shown; ours takes any of them with the same chance, on whichever side of the plant
+  the player is. A player who logs in with the soul out finds it at 1281,3724, where it always stood (ours).
+- **Who sees it**: everyone. 69c9c9da099a4a46807693a128acd551 (19 December 2026, normal world) shows another player's at
+  1281,3727 from tick 2923. Ours: only its owner can fight it.
+- **Its death** frees it whatever kills it: stage 11 on the tick it leaves the world (c8df92f4 tick 1458, 521d9861 tick
+  1408), also for a ring of recoil or Vengeance, which give nobody the kill. It is immune to poison and venom. Live plays
+  `zombie_death` (922) and takes six ticks from the killing hit to its removal (521d9861 ticks 1402-1408); ours has no
+  sound and takes three.
+- **No public recording** inspects a stop out of order or a second time, or the grave again, or leaves during a search or
+  the fight. Ours: the first three do nothing, and a player gone, moved or dead by the end of a search finds nothing.
+- **Open, from the Wiki** (page The Ascent of Arceuus): "The Trapped Soul will crawl back into the bush if you run out of
+  sight of it. The Trapped Soul will disappear if you take too long to kill it". No public recording shows either, and
+  the Wiki gives no distance or time. Ours: the soul stays.
+
 ## Runs
 
 ### date not recorded · agent · model not recorded

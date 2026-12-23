@@ -20,20 +20,19 @@
  * for partial 207 cures and bit 5/6 for permanent 208; bits 0/2 (used 207) come
  * from the older LostCity-derived partial mask. Bit 7 matches the cache's
  * made_perm_serum and is set at the altar. The capture's 207 cure values are
- * 12 for Razmire (bits 2+3) and 15 for both priests (adds bits 0+1). Repair
- * follows the captured build-tick model: one
- * material set per tick, +1% repair and +1 sanctity, with a worn Flamtaer
- * bracelet performing five ticks per click.
+ * 12 for Razmire (bits 2+3) and 15 for both priests (adds bits 0+1).
  *
  * Sources: OSRS Wiki quick guide, Quest Helper pinned route, and RSProx rev-227
  * capture 1846. Legacy LostCityRS scripts (quest_mortton/game_mortton, pinned
  * in issue #196) remain the starting point for the minigame state.
  *
  * The temple follows the OSRS Wiki minigame page: interface 171 shows repair
- * (varp 343, shared), resources (varp 344, the player's own pool: +5% for each
+ * (varp 343, shared), resources (varp 344, the player's own pool: +5.3% for each
  * set of 1 limestone brick, 1 timber beam or plank and 5 swamp paste) and
- * sanctity (varp 345, the player's own, -1% a minute and gone on logout). Each
- * successful build spends 1% resources for +1% repair; walls show the repair
+ * sanctity (varp 345, the player's own, -1% a minute and gone on logout). Building
+ * is timed as recorded (rsprox.com ea2716803db74e4eaff10031ee015b01 t20-t118,
+ * 5da7a0577277491b8173df00b3aa4767 t26-t231); each successful build takes one set of
+ * materials while there are any and spends 1% resources for +1% repair; walls show the repair
  * state (cache locs 4068-4078 and corners 4079-4089) and the cache's broken altar
  * (4092) becomes the unlit (4091) and lit (4090) fire altar. Sacred oil needs 10%
  * sanctity and costs 0.9% a dose; serum 208 needs 20% and costs 5% a dose.
@@ -42,10 +41,10 @@
  * of Razmire or Ulsquire is the player's for good, so talking to him cures him
  * again. Razmire's two Trade options open his own stores.
  *
- * Unverified (no recording found): build cadence and success chance, the
- * Crafting XP per build (tip.it: about 76 per 1% of supplies), how fast idle
- * repair decays, the altar's repair thresholds, how long each cure lasts and
- * the villagers' cure rewards (Wiki names coins, olive oil, tarromin and, for
+ * Open: a build spends more than on live, and so gives more Crafting XP (tip.it: about 76 per
+ * 1% of supplies) and sanctity (see BUILD_UNITS). The success chance is lower than recorded
+ * (68 of 83). No public recording: how fast idle repair decays, the altar's repair
+ * thresholds, how long each cure lasts and the villagers' cure rewards (Wiki names coins, olive oil, tarromin and, for
  * 208, the odd bronze key). Those are the TUNABLE constants below.
  */
 module.exports = function registerShadesOfMorttonQuest(api) {
@@ -66,6 +65,7 @@ module.exports = function registerShadesOfMorttonQuest(api) {
   } = api.core;
   const { registerQuest, refreshQuestList, openBook, startTranscript } = require("../QuestRuntime");
   const Herblore = require("../../skills/herblore/Common.Herblore");
+  const { isCasting } = require("../../combat/HomeTeleportSequence");
 
   const ULSQUIRE_NPC_IDS = new Set([
     NpcIdentifiers.AFFLICTED_ULSQUIRE_,
@@ -129,11 +129,26 @@ module.exports = function registerShadesOfMorttonQuest(api) {
   const FLAMTAER_HAMMER_BOOST = 40;
   const REPAIR_CRAFTING_LEVEL = 20;
 
-  // TUNABLE (unverified). Sanctity is kept in tenths of a percent.
+  // Building (the recordings of the header): the animation on every tick, the first attempt 3 ticks on and one
+  // every 4 after it; 101 ticks and 25 attempts from the click it ends by itself.
+  const BUILD_ANIMATION = 832;
+  const BUILD_ANIMATION_DELAY = 30;
+  const BUILD_FIRST_ATTEMPT = 3;
   const BUILD_ATTEMPT_TICKS = 4;
-  const BUILD_SANCTITY_TENTHS = 30; // capture 1846: +2 at once, +1 four ticks later
+  const BUILD_LASTS = 101;
+  /** A shade's hit does not turn the builder on it (ea271680 t42-t110, auto-retaliate on). */
+  const NO_RETALIATE_FLAG = "combat:no-retaliate";
+  // TUNABLE (unverified). Sanctity is kept in tenths of a percent.
+  const BUILD_SANCTITY_TENTHS = 30; // capture 1846: 3% in all
   const BUILD_CRAFTING_XP = 76; // tip.it: "around 76 exp per 1% of used building supplies"
-  const RESOURCES_PER_SET = 5;
+  // Recorded: the pool in live's units (varbit 11, temple_resources: varp 340 from bit 14): 150 are the HUD's 1%, a set
+  // adds 800 (ea271680 t23, 5da7a057 t29).
+  const RESOURCE_UNITS_PER_PERCENT = 150;
+  const RESOURCE_UNITS_PER_SET = 800;
+  const RESOURCE_UNITS_FULL = 100 * RESOURCE_UNITS_PER_PERCENT;
+  const RESOURCE_UNITS_SHIFT = 14;
+  // Open difference: the 68 recorded builds spend 7 to 56 units. What decides the amount is not known, so it stays 1%.
+  const BUILD_UNITS = RESOURCE_UNITS_PER_PERCENT;
   const REPAIR_IDLE_DECAY_TICKS = 100; // -1% a minute once nobody has built for a minute
   const SANCTITY_DECAY_TICKS = 100; // Wiki: -1% per minute
   const SHADE_KILL_SANCTITY_TENTHS = 20; // Wiki: 2% per shade killed near the temple
@@ -141,7 +156,7 @@ module.exports = function registerShadesOfMorttonQuest(api) {
   const OIL_COST_TENTHS_PER_DOSE = 9; // Wiki: 0.9% per dose
   const SERUM_MIN_SANCTITY_TENTHS = 200; // Wiki: 20%
   const SERUM_COST_TENTHS_PER_DOSE = 50; // Wiki: 5% per dose
-  const QUEST_MIN_SANCTITY_TENTHS = 200; // quest: 100% repair and 20 sanctity
+  const KILL_MIN_SANCTITY_TENTHS = 200; // a shade's death unlocks the altar from 20% sanctity on
   const ALTAR_BREAKS_BELOW = 50; // the restored altar crumbles again below this repair
   const ALTAR_GOES_OUT_BELOW = 90; // the flame goes out below this repair
   // rsprox.com 5da7a0577277491b8173df00b3aa4767 t236-t240, ea2716803db74e4eaff10031ee015b01 t173-t177.
@@ -451,14 +466,26 @@ module.exports = function registerShadesOfMorttonQuest(api) {
     if (!hudShown.has(player)) syncTemple(player);
   }
 
-  /** The player's own building resources, 0..100%. Saved, unlike sanctity. */
+  /** The player's own building resources in live's units, 0..15000. Saved (as a percentage), unlike sanctity. */
+  function unitsOf(player) {
+    const percent = Number(player.getAttribute(TEMPLE_RESOURCES_ATTRIBUTE)) || 0;
+    return Math.max(0, Math.min(RESOURCE_UNITS_FULL, Math.round(percent * RESOURCE_UNITS_PER_PERCENT)));
+  }
+
+  /** The same as the status shows it: whole percents. */
   function resourcesOf(player) {
-    return Math.max(0, Math.min(100, Number(player.getAttribute(TEMPLE_RESOURCES_ATTRIBUTE)) || 0));
+    return Math.floor(unitsOf(player) / RESOURCE_UNITS_PER_PERCENT);
   }
 
   function setResources(player, value) {
     player.setAttribute(TEMPLE_RESOURCES_ATTRIBUTE, Math.max(0, Math.min(100, value)));
     if (!hudShown.has(player)) syncTemple(player);
+  }
+
+  /** Varp 340 has the new amount at once (ea271680 t23, 5da7a057 t29); the status waits for its refresh. */
+  function setUnits(player, units) {
+    setResources(player, units / RESOURCE_UNITS_PER_PERCENT);
+    setMulti(player);
   }
 
   function syncTemple(player, onlyChanged = false) {
@@ -604,7 +631,9 @@ module.exports = function registerShadesOfMorttonQuest(api) {
     }
     for (const player of world.getPlayers()) {
       if (!player) continue;
-      if (inTempleArea(player) && quest.getStage(player) >= STAGE_ULSQUIRE_TEMPLE) showHud(player);
+      // Walking in before a first repair shows none; the repair opens it (rsprox.com ea2716803db74e4eaff10031ee015b01
+      // t20, 5da7a0577277491b8173df00b3aa4767 t26).
+      if (inTempleArea(player) && quest.getStage(player) >= STAGE_REBUILD_TEMPLE) showHud(player);
       if (templeTicks % SANCTITY_DECAY_TICKS === 0 && sanctityOf(player) > 0) {
         setSanctity(player, sanctityOf(player) - 10);
       }
@@ -657,7 +686,7 @@ module.exports = function registerShadesOfMorttonQuest(api) {
   function setMulti(player) {
     const value = curedMultiValue(player);
     player.setAttribute(MULTI_ATTRIBUTE, value);
-    player.getPacketSender().sendConfig(VARP_MORTTON_MULTI, value);
+    player.getPacketSender().sendConfig(VARP_MORTTON_MULTI, value | (unitsOf(player) << RESOURCE_UNITS_SHIFT));
   }
 
   function syncCuredNpcs(player) {
@@ -1015,7 +1044,7 @@ module.exports = function registerShadesOfMorttonQuest(api) {
     // Wiki: killing the shades around the temple gives 2% sanctity.
     if (inTempleArea(killer) && quest.getStage(killer) >= STAGE_ULSQUIRE_TEMPLE) {
       setSanctity(killer, sanctityOf(killer) + SHADE_KILL_SANCTITY_TENTHS);
-      checkAltarUnlock(killer);
+      if (sanctityOf(killer) >= KILL_MIN_SANCTITY_TENTHS) checkAltarUnlock(killer);
     }
     const stage = quest.getStage(killer);
     if (stage < STAGE_KILL_SHADES || stage >= STAGE_SHADES_TO_RAZMIRE) return;
@@ -1339,11 +1368,10 @@ module.exports = function registerShadesOfMorttonQuest(api) {
 
   /**
    * Runs `step` every `ticks` until it returns false, the player walks away or logs out, or
-   * another loop replaces it. The token records the action, so a wall click can tell an
-   * already-running repair from a fresh one.
+   * another loop replaces it.
    */
-  function repeatAction(player, ticks, step, kind) {
-    const token = { kind, start: player.getLocation().clone() };
+  function repeatAction(player, ticks, step) {
+    const token = { start: player.getLocation().clone() };
     player.setAttribute(ACTION_ATTRIBUTE, token);
     const run = () => {
       if (!isOnline(player) || player.getAttribute(ACTION_ATTRIBUTE) !== token) return;
@@ -1483,31 +1511,27 @@ module.exports = function registerShadesOfMorttonQuest(api) {
     );
   }
 
-  /** Turns whole material sets from the inventory into resources, 5% each, up to 100%. */
-  function topUpResources(player) {
-    let resources = resourcesOf(player);
-    let added = 0;
-    while (resources + RESOURCES_PER_SET <= 100 && setsInInventory(player) > 0) {
-      const inventory = player.getInventory();
-      const timberId = inventory.getAmount(ItemIdentifiers.TIMBER_BEAM) > 0
-        ? ItemIdentifiers.TIMBER_BEAM
-        : inventory.getAmount(ItemIdentifiers.PLANK) > 0
-          ? ItemIdentifiers.PLANK
-          : ItemIdentifiers.TIMBER_BEAM;
-      if (!takeMaterial(player, ItemIdentifiers.LIMESTONE_BRICK, 1)
-        || !takeMaterial(player, timberId, 1, timberId !== ItemIdentifiers.PLANK)
-        || !takeMaterial(player, ItemIdentifiers.SWAMP_PASTE, 5)) break;
-      resources += RESOURCES_PER_SET;
-      added++;
+  const canAddSet = (player) => unitsOf(player) + RESOURCE_UNITS_PER_SET <= RESOURCE_UNITS_FULL && setsInInventory(player) > 0;
+
+  /** One set of materials into the pool. */
+  function addSet(player) {
+    const inventory = player.getInventory();
+    const timberId = inventory.getAmount(ItemIdentifiers.TIMBER_BEAM) > 0
+      ? ItemIdentifiers.TIMBER_BEAM
+      : inventory.getAmount(ItemIdentifiers.PLANK) > 0
+        ? ItemIdentifiers.PLANK
+        : ItemIdentifiers.TIMBER_BEAM;
+    if (takeMaterial(player, ItemIdentifiers.LIMESTONE_BRICK, 1)
+      && takeMaterial(player, timberId, 1, timberId !== ItemIdentifiers.PLANK)
+      && takeMaterial(player, ItemIdentifiers.SWAMP_PASTE, 5)) {
+      setUnits(player, unitsOf(player) + RESOURCE_UNITS_PER_SET);
     }
-    if (added > 0) setResources(player, resources);
-    return added;
   }
 
+  /** A build on the fully repaired temple is enough, whatever the sanctity (ea271680 t23, 5da7a057 t29: at 0%). */
   function checkAltarUnlock(player) {
     if (
       templeRepaired >= 100 &&
-      sanctityOf(player) >= QUEST_MIN_SANCTITY_TENTHS &&
       quest.getStage(player) >= STAGE_REBUILD_TEMPLE &&
       quest.getStage(player) < STAGE_CAN_LIGHT_ALTAR
     ) {
@@ -1516,18 +1540,98 @@ module.exports = function registerShadesOfMorttonQuest(api) {
     }
   }
 
-  /** Repair or Reinforce: keeps building while there are resources and the player stays put. */
+  /** One attempt; false ends the building. */
+  function attemptBuild(player) {
+    lastBuildTick = templeTicks;
+    const boost = hammerBoost(player);
+    if (boost === null) {
+      player.sendMessage("You need a hammer to repair this temple.");
+      return false;
+    }
+    const adding = canAddSet(player);
+    if (unitsOf(player) < BUILD_UNITS && !adding) {
+      player.sendMessage("You have run out of building resources.");
+      return false;
+    }
+    // TUNABLE: a Crafting roll; the Flamtaer hammer adds an invisible +40.
+    const level = player.getSkillManager().getCurrentLevel(Skill.CRAFTING) + boost;
+    const chance = Math.max(0.25, Math.min(0.6, 0.25 + (level - REPAIR_CRAFTING_LEVEL) / 200));
+    if (Math.random() >= chance) return true;
+    // Only a build takes a set, and the first one moves the quest, not the click (ea271680 t20-t23, 5da7a057 t26-t29).
+    if (adding) addSet(player);
+    if (unitsOf(player) < BUILD_UNITS) return true;
+    if (quest.getStage(player) < STAGE_REBUILD_TEMPLE) quest.setStage(player, STAGE_REBUILD_TEMPLE);
+    setUnits(player, unitsOf(player) - BUILD_UNITS);
+    setTempleRepaired(templeRepaired + 1);
+    player.getSkillManager().addExperiences(Skill.CRAFTING, BUILD_CRAFTING_XP);
+    let gain = BUILD_SANCTITY_TENTHS;
+    if (wearingBracelet(player)) {
+      gain = Math.round(gain * FLAMTAER_BRACELET_SANCTITY);
+      useBraceletCharge(player);
+    }
+    setSanctity(player, sanctityOf(player) + gain);
+    checkAltarUnlock(player);
+    return true;
+  }
+
+  /** Nobody builds on the way out: the Ectophial's pour only holds movement, and the home teleport's cast not even that. */
+  function mayBuild(player, start) {
+    return isOnline(player) && !(player.getHitpoints?.() <= 0) && !player.isTeleportingReturn?.()
+      && !player.getMovementQueue?.()?.isMovementBlocked?.() && !isCasting(player)
+      && player.getLocation().equals(start);
+  }
+
+  /** A tick of building. The task is the player's own, so a walk or another click stops it. */
+  function buildTick(player, token) {
+    if (player.getAttribute(ACTION_ATTRIBUTE) !== token) return;
+    if (!mayBuild(player, token.start)) {
+      player.setAttribute(ACTION_ATTRIBUTE, null);
+      return;
+    }
+    const attempt = token.ticks >= BUILD_FIRST_ATTEMPT && (token.ticks - BUILD_FIRST_ATTEMPT) % BUILD_ATTEMPT_TICKS === 0;
+    if (token.ticks >= BUILD_LASTS || (attempt && !attemptBuild(player))) {
+      player.setAttribute(ACTION_ATTRIBUTE, null);
+      player.performAnimation(Animation.DEFAULT_RESET_ANIMATION);
+      return;
+    }
+    player.performAnimation(new Animation(BUILD_ANIMATION, BUILD_ANIMATION_DELAY));
+    token.ticks++;
+    token.cycle = api.core.World.getProcessCycle();
+    nextBuildTick(player, token);
+  }
+
+  /** Whatever stops the building's last task (a walk, a click, its end) lets the player fight back again. */
+  class BuildTask extends CountdownTask {
+    stop() {
+      super.stop();
+      this.stopped();
+    }
+  }
+
+  /** Only the last one asked for runs, so a second click in the same tick does not build twice as fast. */
+  function nextBuildTick(player, token) {
+    const next = new BuildTask(player.getIndex(), 1, () => {
+      if (token.next === next) buildTick(player, token);
+    });
+    next.stopped = () => {
+      if (token.next === next) player.setFlag?.(NO_RETALIATE_FLAG, false);
+    };
+    token.next = next;
+    player.setFlag?.(NO_RETALIATE_FLAG);
+    TaskManager.submit(next);
+  }
+
+  /** An item, an attack or a full stop (View equipment stats) ends the building: a click after it starts afresh. */
+  function interactionCleared({ player }) {
+    if (player.getAttribute(ACTION_ATTRIBUTE)?.kind === ACTION_REPAIR) player.setAttribute(ACTION_ATTRIBUTE, null);
+  }
+
+  /** Repair or Reinforce: builds until the time or the resources are up, or the player does something else. */
   function repairTemple(player) {
-    const stage = quest.getStage(player);
-    if (stage < STAGE_ULSQUIRE_TEMPLE) {
+    if (quest.getStage(player) < STAGE_ULSQUIRE_TEMPLE) {
       player.sendMessage("You're not sure how you would go about fixing this.");
       return;
     }
-    // A wall click while this build is still running must not roll again: live keeps one
-    // attempt per interval. An empty pool is the exception, so a fresh set continues at once.
-    const active = player.getAttribute(ACTION_ATTRIBUTE);
-    if (active?.kind === ACTION_REPAIR && player.getLocation().equals(active.start)
-        && resourcesOf(player) > 0) return;
     if (hammerBoost(player) === null) {
       player.sendMessage("You need a hammer to repair this temple.");
       return;
@@ -1536,47 +1640,24 @@ module.exports = function registerShadesOfMorttonQuest(api) {
       player.sendMessage(`You need a Crafting level of ${REPAIR_CRAFTING_LEVEL} to repair this temple.`);
       return;
     }
-    topUpResources(player);
-    if (resourcesOf(player) < 1) {
+    if (unitsOf(player) < BUILD_UNITS && !canAddSet(player)) {
       player.sendMessage(REPAIR_MATERIALS_MESSAGE);
       return;
     }
-    if (stage < STAGE_REBUILD_TEMPLE) quest.setStage(player, STAGE_REBUILD_TEMPLE);
     showHud(player);
-    // Capture 1846: the click's first build lands at once (+1% repair, +2% sanctity).
-    repeatAction(player, BUILD_ATTEMPT_TICKS, () => {
-      lastBuildTick = templeTicks;
-      const boost = hammerBoost(player);
-      if (boost === null) {
-        player.sendMessage("You need a hammer to repair this temple.");
-        return false;
+    const active = player.getAttribute(ACTION_ATTRIBUTE);
+    if (active?.kind === ACTION_REPAIR && player.getLocation().equals(active.start)
+        && api.core.World.getProcessCycle() - active.cycle <= 1) {
+      // A wall clicked again while building must not roll sooner: the attempts keep their pace, and the time starts over.
+      if (active.ticks > BUILD_FIRST_ATTEMPT) {
+        active.ticks = BUILD_FIRST_ATTEMPT + ((active.ticks - BUILD_FIRST_ATTEMPT) % BUILD_ATTEMPT_TICKS);
       }
-      if (resourcesOf(player) < 1) topUpResources(player);
-      if (resourcesOf(player) < 1) {
-        player.sendMessage("You have run out of building resources.");
-        return false;
-      }
-      // TUNABLE: a Crafting roll; the Flamtaer hammer adds an invisible +40.
-      const level = player.getSkillManager().getCurrentLevel(Skill.CRAFTING) + boost;
-      const chance = Math.max(0.25, Math.min(0.6, 0.25 + (level - REPAIR_CRAFTING_LEVEL) / 200));
-      if (Math.random() >= chance) return true;
-      setResources(player, resourcesOf(player) - 1);
-      setTempleRepaired(templeRepaired + 1);
-      player.getSkillManager().addExperiences(Skill.CRAFTING, BUILD_CRAFTING_XP);
-      let gain = BUILD_SANCTITY_TENTHS;
-      if (wearingBracelet(player)) {
-        gain = Math.round(gain * FLAMTAER_BRACELET_SANCTITY);
-        useBraceletCharge(player);
-      }
-      // Capture 1846: most of the sanctity at once, the last 1% four ticks later.
-      setSanctity(player, sanctityOf(player) + gain - 10);
-      later(4, () => {
-        if (isOnline(player)) setSanctity(player, sanctityOf(player) + 10);
-        if (isOnline(player)) checkAltarUnlock(player);
-      });
-      checkAltarUnlock(player);
-      return true;
-    }, ACTION_REPAIR);
+      nextBuildTick(player, active);
+      return;
+    }
+    const token = { kind: ACTION_REPAIR, start: player.getLocation().clone(), ticks: 0, cycle: 0 };
+    player.setAttribute(ACTION_ATTRIBUTE, token);
+    buildTick(player, token);
   }
 
   function sanctifyGate(player, item) {
@@ -1814,6 +1895,8 @@ module.exports = function registerShadesOfMorttonQuest(api) {
     refreshQuestList(player);
     // Wiki: sanctity is lost on logout.
     player.setAttribute(SANCTITY_TENTHS_ATTRIBUTE, 0);
+    // Flags are saved: a save made in the middle of a repair has it.
+    player.setFlag?.(NO_RETALIATE_FLAG, false);
     hudShown.delete(player);
     syncTemple(player);
     syncCuredNpcs(player);
@@ -1875,4 +1958,5 @@ module.exports = function registerShadesOfMorttonQuest(api) {
   api.onRegionLoaded(installAltar);
   api.onPlayerLogin(handleLogin);
   api.onCustomEvent("mort-myre:process", duringTurn);
+  api.onCustomEvent("player:interaction-cleared", interactionCleared);
 };

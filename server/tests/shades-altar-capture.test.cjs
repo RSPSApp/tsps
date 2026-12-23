@@ -58,6 +58,7 @@ const reaches = (f, from) => f.reached.filter((a) => a.tick >= from).map((a) => 
 async function ready(t, f) {
   if (altar()[0] === O.FLAMING_FIRE_ALTAR) for (let i = 0; i < 100 && altar()[0] === O.FLAMING_FIRE_ALTAR; i++) h.tick(f);
   if (altar()[0] === O.BROKEN_FIRE_ALTAR) await restore(t, f);
+  h.ticks(f, 4); // aside, the building ends; 4 ticks keep the status's beat for the last test
   f.player.setLocation(new core.Location(...INSIDE, 0));
   h.ticks(f, 2);
   assert.deepEqual(altar(), [O.FIRE_ALTAR]);

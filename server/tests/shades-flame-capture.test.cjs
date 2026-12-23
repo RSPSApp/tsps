@@ -136,8 +136,13 @@ test("the sanctity shown falls on the status's next 4-tick refresh, not with the
 
 test("a refresh due while the serum's box is open comes as it closes, and the next 4 ticks later (ea271680 t219-t230)", async (t) => {
   const f = await actor(t, [I.SERUM_207_2_], 340);
+  // The minute's 1% can fall anywhere in this: a second player, who only stands by, shows whether it has.
+  const bystander = h.actor(t, { at: [...INSIDE, 0] });
+  const from = (value) => { f.player.setAttribute(SANCTITY, value); bystander.player.setAttribute(SANCTITY, 1000); };
+  const minute = () => (1000 - sanctity(bystander)) / 10;
   await onTheBeat(f);
   h.tick(f);
+  from(340);
   const at = await useOnFlame(f, I.SERUM_207_2_);
   for (let n = 0; n < 6; n++) h.tick(f);
   assert.deepEqual(shownSanctity(f, at), [], "held while the box is open");
@@ -146,10 +151,12 @@ test("a refresh due while the serum's box is open comes as it closes, and the ne
   await f.connection.dispatch([{ type: "dialogue_continue", widgetId: group << 16, childIndex: -1 }]);
   h.tick(f);
   const closed = f.tick;
-  assert.deepEqual(shownSanctity(f, at), [[closed - at, 24]], "sent as it closes");
-  f.player.setAttribute(SANCTITY, 230);
-  for (let n = 0; n < 5; n++) h.tick(f);
-  assert.deepEqual(shownSanctity(f, closed + 1).map(([after, value]) => [after + 1, value]), [[4, 23]]);
+  assert.deepEqual(shownSanctity(f, at), [[closed - at, 24 - minute()]], "sent as it closes");
+  from(220);
+  for (let n = 0; n < 4; n++) h.tick(f);
+  const next = 22 - minute();
+  h.tick(f);
+  assert.deepEqual(shownSanctity(f, closed + 1).map(([after, value]) => [after + 1, value]), [[4, next]]);
 });
 
 /** Changes the sanctity every tick, so each refresh is seen, and returns the ticks (from the next one) it was sent on. */

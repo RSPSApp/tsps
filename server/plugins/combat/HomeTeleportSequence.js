@@ -86,6 +86,9 @@ const DEFAULT_CAST = { steps: STEPS, lockTick: LOCK_TICK, landTick: LAND_TICK };
 /** The cast each player has running: a new cast replaces it (see the top of this file). */
 const running = new WeakMap();
 
+/** Whether the player's cast is under way: until it locks nothing else marks them as teleporting. */
+const isCasting = (player) => running.get(player)?.isRunning() === true;
+
 /** Enabled home teleport animations, a bitmask in the picker's bit order (varp 4560); bit 0 is the default. */
 const TOGGLES_ATTRIBUTE = "home-teleport:animation-toggles";
 
@@ -271,4 +274,4 @@ function dateMinutes(nowMs = Date.now()) {
   return Math.floor(nowMs / 60_000);
 }
 
-module.exports = { TOGGLES_ATTRIBUTE, startHomeTeleport, startItemTeleport, castOf, dateMinutes, LAND_TICK, LOCK_TICK, BUSY_VARBIT };
+module.exports = { TOGGLES_ATTRIBUTE, startHomeTeleport, startItemTeleport, isCasting, castOf, dateMinutes, LAND_TICK, LOCK_TICK, BUSY_VARBIT };

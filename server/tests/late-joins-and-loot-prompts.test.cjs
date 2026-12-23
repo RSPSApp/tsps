@@ -35,24 +35,9 @@ const BLOOD_RUNE = 565;
 let core;
 let next = 0;
 
-/** Every plugin, in a world where a new account starts on the mainland: these raiders have never logged in before. */
-function loadPluginsWithoutTutorialIsland() {
-  const WorldDefinition = require("../dist/game/definition/WorldDefinition");
-  const read = WorldDefinition.readWorldConfig;
-  WorldDefinition.readWorldConfig = (...args) => {
-    const world = read(...args) ?? {};
-    return { ...world, plugins: { ...(world.plugins ?? {}), TutorialIsland: false } };
-  };
-  try {
-    PM.loadFromDirectory(path.resolve(__dirname, "../plugins"));
-  } finally {
-    WorldDefinition.readWorldConfig = read;
-  }
-}
-
 before(async () => {
   await CachePipeline.initialize(path.resolve(__dirname, ".."));
-  loadPluginsWithoutTutorialIsland();
+  require("./helpers/without-tutorial-island.cjs")();
   core = PM.getCoreApi();
   core.RegionManager.init();
   for (const { x, y } of [TOMBS_LOBBY, TITANS_DOOR, HUEYCOATL_CAMP]) core.RegionManager.loadMapFiles(x, y, true);

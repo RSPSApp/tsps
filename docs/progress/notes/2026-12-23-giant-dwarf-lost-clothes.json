@@ -1,0 +1,7 @@
+{
+  "item": "Quests/The Giant Dwarf",
+  "note": "2026-12-23, branch fix/giant-dwarf-lost-items: a player who lost the exquisite clothes after Vermundi made them could not get them again (she only offered her shop, so the quest was stuck at the item stage). She now makes them again for 200 coins, as the OSRS Wiki's Exquisite clothes page says (\"If they are lost, they can be obtained from Vermundi for 200 coins\"); the Wiki's transcript and the recordings have no lost-clothes talk, so her existing payment lines are reused. Not offered while the clothes are carried or once Riki has them. The journal follows what the player carries and goes back to asking Vermundi for the clothes. Verified by server/tests/giant-dwarf-lost-items.test.cjs with real packets. Task statuses unchanged.",
+  "implementedIn": [
+    "server/tests/giant-dwarf-lost-items.test.cjs"
+  ]
+}

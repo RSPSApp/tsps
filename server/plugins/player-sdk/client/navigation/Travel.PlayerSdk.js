@@ -113,7 +113,7 @@ function createTravel(core) {
       vars ??= Doors.clientVars(p, World, CacheDefinitions);
       const definition = ObjectDefinition.forPlayer(object.getId(), vars);
       const name = definition?.getName?.() ?? "";
-      const option = Doors.passName(definition?.getInteractions?.());
+      const option = Doors.passName(definition?.getInteractions?.(), name);
       if (/door|gate/i.test(name) && option) return { type: "map-door", menu: `${option} ${name}`, id: object.getId(), object: { x, y, z } };
     }
     return null;

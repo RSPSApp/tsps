@@ -1,0 +1,4 @@
+{
+  "item": "Quests/A Night at the Theatre",
+  "note": "2026-12-23, branch fix/quests-progress-and-camp-objects: taking Ranis' head off sends varbit 12276 value 14, and handing it over 16, as RSProx 1695 has them, so Quest Helper goes on from the coffin and from the hand-over. Verified by server/tests/qh728-q083.test.cjs. Saves are unchanged. Task statuses unchanged."
+}

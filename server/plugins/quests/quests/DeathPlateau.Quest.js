@@ -19,6 +19,7 @@
 module.exports = function registerDeathPlateauQuest(api) {
   const { Skill, Item, Location, Boundary, ItemIdentifiers, NpcIdentifiers, ObjectIdentifiers, CacheDefinitions } = api.core;
   const { registerQuest, refreshQuestList, getRegisteredQuests, startTranscript, questStartMessage } = require("../QuestRuntime");
+  const { journalLines } = require("../deathplateau/Journal.DeathPlateau");
 
   const DENULTH_NPC_IDS = new Set([NpcIdentifiers.DENULTH, NpcIdentifiers.DENULTH_2]);
   const EOHRIC_NPC_ID = NpcIdentifiers.EOHRIC;
@@ -313,60 +314,13 @@ module.exports = function registerDeathPlateauQuest(api) {
     (hasCombination(player) || player.getAttribute(COMBINATION_DELIVERED_ATTRIBUTE) === true);
 
   function buildJournal(player, questHandle) {
-    const stage = questHandle.getStage(player);
-    if (stage >= STAGE_COMPLETE) {
-      return [
-        "<str>I found a secret route to Death Plateau.</str>",
-        "<str>The Burthorpe Imperial Guard can use the route.</str>",
-        "",
-        "<col=ff0000>QUEST COMPLETE!</col>",
-      ];
-    }
-    if (stage >= STAGE_SCOUTED) {
-      return [
-        "I checked the secret path. It is safe for the Imperial Guard.",
-        "I should report back to <col=800000>Denulth</col>.",
-      ];
-    }
-    if (mapReceived(player)) return ["I should follow the secret path north and east from Tenzing's hut before returning to Denulth."];
-    if (stage >= STAGE_BOOTS) return ["I should bring the spiked boots, ten bread and ten trout to Tenzing."];
-    if (stage >= STAGE_SABA) {
-      return [
-        "Tenzing showed me the secret route.",
-        "I need <col=800000>Dunstan</col> to add spikes to the climbing boots.",
-      ];
-    }
-    if (stage >= STAGE_ROOM) {
-      return [
-        "I unlocked the equipment room.",
-        "I should ask <col=800000>Saba</col> about another route.",
-      ];
-    }
-    if (stage >= STAGE_COMBINATION) return ["I should use the combination to arrange the stone balls in Burthorpe Castle."];
-    if (stage >= STAGE_IOU) return ["I should read Harold's IOU."];
-    if (stage >= STAGE_ALE) return ["I can gamble with Harold, or offer him a Blurberry special."];
-    if (stage >= STAGE_WEAKNESS) {
-      return ["I should buy <col=800000>Harold</col> an Asgarnian ale."];
-    }
-    if (stage >= STAGE_HAROLD) {
-      return ["Harold won't talk. I should ask <col=800000>Eohric</col> for help."];
-    }
-    if (stage >= STAGE_EOHRIC) {
-      return [
-        "Harold may know how the trolls reach the plateau.",
-        "He drinks in the <col=800000>Toad and Chicken</col> in Burthorpe.",
-      ];
-    }
-    if (stage >= STAGE_STARTED) {
-      return [
-        "<col=800000>Denulth</col> needs a secret route to Death Plateau.",
-        "I should speak to <col=800000>Eohric</col> in Burthorpe Castle.",
-      ];
-    }
-    return [
-      "I can start this quest by speaking to",
-      "<col=800000>Denulth</col> in the Burthorpe training camp.",
-    ];
+    return journalLines({
+      stage: questHandle.getStage(player),
+      haroldDrunk: player.getAttribute(DRUNK_ATTRIBUTE) === true,
+      certificate: hasCertificate(player),
+      certificateDelivered: player.getAttribute(CERTIFICATE_DELIVERED_ATTRIBUTE) === true,
+      mapReceived: mapReceived(player),
+    });
   }
 
   function grantReward(player) {
@@ -916,10 +870,21 @@ module.exports = function registerDeathPlateauQuest(api) {
     startTranscript(api, player, TENZING_NPC_ID, "Death Plateau", "new-route-up-death-plateau-walking-far-enough-up-the-death-plateau-trail");
   }
 
+  /**
+   * Live tells the player on the tick after the step in, while they run on: five rsprox.com recordings, among them
+   * 617bcca175814499a883d0959ff2959c (in on tick 3521, told on 3522). The area sees them on the step's own tick first.
+   * A dying player is told nothing (ours; no public recording has a death there).
+   */
   function createScoutArea() {
+    const inside = new WeakSet();
     class ScoutArea extends api.core.Area {
-      postEnter(mobile) { if (mobile.isPlayer()) scoutPath(mobile.getAsPlayer()); }
-      process(mobile) { if (mobile.isPlayer()) scoutPath(mobile.getAsPlayer()); }
+      postLeave(mobile) { inside.delete(mobile); }
+      process(mobile) {
+        if (!mobile.isPlayer()) return;
+        const player = mobile.getAsPlayer();
+        if (!inside.has(mobile)) inside.add(mobile);
+        else if (!player.isDyingReturn?.()) scoutPath(player);
+      }
     }
     return new ScoutArea([SCOUT_BOUNDS]);
   }
@@ -1034,6 +999,7 @@ module.exports = function registerDeathPlateauQuest(api) {
     scrollItemPosition: [78, 128],
     completionJingleId: COMPLETION_JINGLE,
     buildJournal,
+    journalAsSent: true,
     onReward: grantReward,
   });
 

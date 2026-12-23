@@ -270,6 +270,8 @@ test("scouting the trail sends the two recorded game messages with the player's 
   const a = actor(2863, 3609, 0, { stage: 77, items: [[core.ItemIdentifiers.SECRET_WAY_MAP]] });
   a.player.setLocation(new core.Location(2864, 3609, 0));
   AreaManager.process(a.player);
+  assert.equal(quest().getStage(a.player), 77, "not on the step's own tick (tests/death-plateau-scouting.test.cjs)");
+  AreaManager.process(a.player);
   assert.equal(quest().getStage(a.player), 78);
   assert.deepEqual(a.log.filter((e) => e.name === "sendMessage").map((e) => e.args[0]),
     ["You can see that there are no trolls on the secret path.", "You should go and speak to Denulth."]);

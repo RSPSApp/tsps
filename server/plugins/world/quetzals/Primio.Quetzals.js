@@ -10,6 +10,10 @@
  * and landing records varlamore_visited, sets vmq2_first_travel 3 and resumes the transcript after
  * Kectpl with Regulus in Fortis. Its last welcome line sets vmq2_first_travel 4, and so does starting
  * Twilight's Promise after landing without hearing it (3 -> 4 as the quest starts, rev 242 capture tick 1117).
+ *
+ * From then on Talk-to at either end asks whether to fly to the other. "Yes please." flies as Travel does, from the
+ * click past "Then we will depart at once." (rsprox 243/923508: clicks at 169 and 1371, flights from 169 and 1372;
+ * 243/923870: click at 4392, flight from 4393), unless the player can't use his Travel option just then.
  */
 const Common = require("./Common.Quetzals");
 const Renu = require("./Renu.Quetzals");
@@ -21,7 +25,9 @@ const REPEAT_FIRST_TRIP_VARIANT = "talking-in-varrock-talking-again-before-takin
 const FIRST_TRIP_ACTION = "Kectpl";
 const WELCOME_END = "Why don't you head on over and introduce yourself?";
 const AFTER_FIRST_TRIP_VARIANT = "talking-in-varrock-talking-after-taking-the-first-trip";
+const FORTIS_VARIANT = "talking-in-varlamore-talking-after-being-told-about-the-tullus-twins";
 const TRIP_AGREED = "Sounds good.";
+const DEPARTING = "Then we will depart at once.";
 const REGULUS_VARROCK_FIRST_ID = 12883; // vmq2_quetzal_keeper_1op, before the trip is agreed
 const REGULUS_VARROCK_ID = 12884;
 const REGULUS_FORTIS_ID = 12885;
@@ -54,6 +60,10 @@ function firstTripArrivalTail(steps) {
 
 function arriveInFortis(player) {
   Common.setVarbits(player, { [VARLAMORE_VISITED]: 1, [FIRST_TRIP_STATE]: 3 });
+  welcome(player);
+}
+
+function welcome(player) {
   Common.api.emitCustomEvent("npc-dialogue:start", {
     player,
     npcId: REGULUS_FORTIS_ID,
@@ -96,9 +106,20 @@ function acceptFirstTrip(event) {
   Renu.fly(event.player, FORTIS_LANDING, { recordDestination: false, onLand: () => arriveInFortis(event.player) });
 }
 
-/** Varrock's Regulus: the first trip's transcript until it is taken, then his after-trip lines. */
+/** Regulus in Fortis outside the quests that have their own talk with him (their hooks load first): the way back. */
+function selectVariant({ npcId }) {
+  return npcId === REGULUS_FORTIS_ID ? FORTIS_VARIANT : null;
+}
+
+/** Varrock's Regulus: the first trip's transcript until it is taken, then his after-trip lines. Fortis's: an unfinished welcome. */
 function talkToRegulus(event) {
   const { player, npcId } = event;
+  // Landed, but not yet told about the Tullus twins: his transcript has the welcome until then.
+  if (npcId === REGULUS_FORTIS_ID && Common.varbit(player, FIRST_TRIP_STATE) === 3) {
+    event.handled = true;
+    welcome(player);
+    return true;
+  }
   if (npcId !== REGULUS_VARROCK_FIRST_ID && npcId !== REGULUS_VARROCK_ID) return false;
   event.handled = true;
   if (!Common.questComplete(player, CHILDREN_OF_THE_SUN)) {
@@ -110,7 +131,7 @@ function talkToRegulus(event) {
     startFirstTripMenu(player, firstTripState < 2);
     return true;
   }
-  Common.api.emitCustomEvent("npc-dialogue:start", { player, npcId: REGULUS_VARROCK_ID, variant: AFTER_FIRST_TRIP_VARIANT });
+  Common.api.emitCustomEvent("npc-dialogue:start", { player, npc: event.npc, npcId: REGULUS_VARROCK_ID, variant: AFTER_FIRST_TRIP_VARIANT });
   return true;
 }
 
@@ -121,6 +142,35 @@ function agreeToTrip(event) {
   event.after = () => {
     previous?.();
     if (Common.varbit(event.player, FIRST_TRIP_STATE) < 2) Common.setVarbits(event.player, { [FIRST_TRIP_STATE]: 2 });
+  };
+}
+
+/** He can wander a tile or two while his last line is up, once somebody else has talked to him. */
+const STILL_WITH_HIM = 3;
+
+/**
+ * The last click as one on his Travel option: it walks up to him if he has stepped aside, and a stun or a hold refuses
+ * it in the same way. Ours: a player who has been moved further away isn't walked back, as Travel would do.
+ */
+function travelBeside(player, npc, npcId) {
+  if (!npc || player.busy()) return;
+  if (!player.getLocation().isWithinDistance(npc.getLocation(), STILL_WITH_HIM)) {
+    player.sendMessage("I can't reach that!");
+    return;
+  }
+  player.getMovementQueue().walkToEntity(npc, () => {
+    if (!player.busy()) travel({ player, npcId });
+  });
+}
+
+/** "Yes please." in his talk at either end, a quest's own menu included: the flight his Travel option gives. */
+function departFromTalk(event) {
+  const { player, npc, npcId } = event;
+  if ((npcId !== REGULUS_VARROCK_ID && npcId !== REGULUS_FORTIS_ID) || String(event.text) !== DEPARTING) return;
+  const previous = event.after;
+  event.after = () => {
+    previous?.();
+    travelBeside(player, npc, npcId);
   };
 }
 
@@ -137,10 +187,12 @@ function finishWelcomeOnQuestStart({ player }) {
 function attach(api) {
   api.onNpcInteraction("Primio", { Travel: travel });
   api.onNpcInteraction("Regulus Cento", { Travel: travel, "Talk-to": talkToRegulus });
+  api.onNpcDialogueVariant(selectVariant);
   api.onCustomEvent("npc-dialogue:action", acceptFirstTrip);
   api.onCustomEvent("npc-dialogue:line", finishWelcome);
   api.onCustomEvent("npc-dialogue:line", agreeToTrip);
+  api.onCustomEvent("npc-dialogue:line", departFromTalk);
   api.onCustomEvent("quetzal:first-trip-welcomed", finishWelcomeOnQuestStart);
 }
 
-module.exports = { attach, travel, talkToRegulus, agreeToTrip, acceptFirstTrip, finishWelcome, finishWelcomeOnQuestStart, firstTripArrivalTail };
+module.exports = { attach, travel, talkToRegulus, agreeToTrip, departFromTalk, acceptFirstTrip, finishWelcome, finishWelcomeOnQuestStart, firstTripArrivalTail };

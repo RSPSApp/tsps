@@ -413,6 +413,11 @@ module.exports = function registerTheFinalDawnQuest(api) {
   const SAFEHOUSE_WINDOW_OBJECT = 56498;
   const SAFEHOUSE_DOOR_OBJECT = 56513;
   const SAFEHOUSE_DOOR_OPEN = 56514; // vmq4_janus_house_puzzle_door_open at (1648,3093) face3
+  const SAFEHOUSE_TRAPDOOR_OBJECT = 56512; // vmq4_janus_basement_entry, at 1643,3092
+  const SAFEHOUSE_BASEMENT_STAIRS_OBJECT = 56511; // vmq4_janus_basement_stairs, at 1641,9492
+  // No recording climbs either way, so these are the free tiles in front of each.
+  const SAFEHOUSE_TRAPDOOR_TILE = { x: 1644, y: 3092, z: 0 };
+  const SAFEHOUSE_BASEMENT_TILE = { x: 1644, y: 9492, z: 0 };
   const SAFEHOUSE_ZONE = { minX: 1643, maxX: 1655, minY: 3087, maxY: 3099, levels: [0, 1, 2] };
   const STRANGE_TILE_LINKS = new Map([
     ["1299,9455,1", [1304, 9446, 2]], ["1304,9446,2", [1299, 9455, 1]],
@@ -1395,7 +1400,7 @@ module.exports = function registerTheFinalDawnQuest(api) {
   /** Owner-only open-door state at the captured west tile; global map door stays untouched. */
   function ensureSafehouseDoorState(player) {
     const stage = quest.getStage(player);
-    const doorOpen = stage >= STAGE_HOUSE_OPEN && stage <= STAGE_JANUS;
+    const doorOpen = stage >= STAGE_HOUSE_OPEN && stage <= STAGE_TRAVEL; // the trapdoor behind it is used until the trip
     if (!doorOpen || !inSafehouseZone(player)) return;
     const current = Scenes.get(player);
     if (current?.name === "safehouse-door" || current?.name === "safehouse-trap") return;
@@ -1469,7 +1474,7 @@ module.exports = function registerTheFinalDawnQuest(api) {
     const stage = quest.getStage(player);
     ensureSafehouseLoot(player);
     // Open while the trap is still to be sprung too: a player who left has to get back to Vibia, and to the plant.
-    if (stage < STAGE_HOUSE_OPEN || stage > STAGE_JANUS) return;
+    if (stage < STAGE_HOUSE_OPEN || stage > STAGE_TRAVEL) return;
     ensureQuestNpcs(player);
     ensureSafehouseDoorState(player);
     ensureSafehouseTopObjects(player);
@@ -1577,13 +1582,14 @@ module.exports = function registerTheFinalDawnQuest(api) {
     scene.rules = { canTeleport: () => null };
   }
 
-  /** The cutscene ends (3128 ticks 1196-1202): out, the waiting cast and the camera back two ticks later, in, the talk goes on. */
+  /** The cutscene ends (3128 ticks 1196-1202): out, the waiting cast the camera and the controls back two ticks later, in, the talk goes on. */
   function endInterrogationCutscene(player, resume) {
     const scene = Scenes.get(player);
     Scenes.fade(player, true);
     Scenes.later(scene, 2, () => {
       placeWaitingCast(scene);
       player.getPacketSender().sendCameraReset();
+      Scenes.controls(player, false);
     });
     Scenes.later(scene, 4, () => Scenes.fade(player, false));
     Scenes.later(scene, 6, resume);
@@ -1609,8 +1615,8 @@ module.exports = function registerTheFinalDawnQuest(api) {
     Scenes.controls(player, false);
   }
 
-  function resumeInterrogation(player) {
-    openInterrogationScene(player, false);
+  function resumeInterrogation(player, movePlayer = false) {
+    openInterrogationScene(player, movePlayer);
     const continuation = interrogationContinuationSteps();
     if (continuation.length) {
       play(player, JANUS_UNCONSCIOUS_ID, "home-invasion-interrogating-janus", () => continuation);
@@ -1972,12 +1978,17 @@ module.exports = function registerTheFinalDawnQuest(api) {
   }
 
   /**
-   * Claim the generic Ladders climb for the temple stairs: the map's two staircases do not pair (the
+   * Claim the generic Ladders climb for the safe house's basement and the temple stairs: the temple's two staircases do not pair (the
    * basement is not 6400 tiles north), and the first way down is behind the passphrase.
    */
   function claimTempleStairs(request) {
     if (!request || request.handled || !request.player) return;
     const { player, objectId } = request;
+    if (objectId === SAFEHOUSE_BASEMENT_STAIRS_OBJECT) {
+      request.handled = true;
+      climbSafehouse(player, "ladders:climbUp", SAFEHOUSE_TRAPDOOR_TILE);
+      return;
+    }
     if (objectId === TEMPLE_BASEMENT_STAIRS_OBJECT) {
       request.handled = true;
       climbTempleStairs(player, "ladders:climbUp", TEMPLE_STAIRS_TOP_TILE);
@@ -1989,6 +2000,13 @@ module.exports = function registerTheFinalDawnQuest(api) {
     request.handled = true;
     if (stage === STAGE_SERMON) askPassphrase(player, EMISSARY_TEMPLE_ID);
     else climbTempleStairs(player, "ladders:climbDown", TEMPLE_BASEMENT_ENTRY_TILE);
+  }
+
+  /** Between the safe house and its basement. The place left behind ends, so that the other can open its own. */
+  function climbSafehouse(player, event, { x, y, z }) {
+    api.emitCustomEvent(event, {
+      player, destination: new Location(x, y, z), animate: false, onArrival: () => Scenes.end(player, false),
+    });
   }
 
   function climbTempleStairs(player, event, { x, y, z }) {
@@ -2155,7 +2173,7 @@ module.exports = function registerTheFinalDawnQuest(api) {
     const stage = quest.getStage(player);
 
     if (objectId === SAFEHOUSE_WINDOW_OBJECT) {
-      if (stage < STAGE_VIBIA || stage > STAGE_JANUS) return;
+      if (stage < STAGE_VIBIA || stage > STAGE_TRAVEL) return;
       event.handled = true;
       if (stage === STAGE_VIBIA) {
         setStage(player, STAGE_WINDOW);
@@ -2165,6 +2183,19 @@ module.exports = function registerTheFinalDawnQuest(api) {
         if (stage === STAGE_WINDOW) setStage(player, STAGE_HOME);
         player.moveTo(new Location(1651, 3094, 0));
       }
+      return;
+    }
+
+    if (objectId === SAFEHOUSE_TRAPDOOR_OBJECT) {
+      if (stage < STAGE_BASEMENT_KEY || stage > STAGE_TRAVEL) return;
+      event.handled = true;
+      if (stage === STAGE_BASEMENT_KEY) {
+        // Janus was searched, but the talk was cut short before it reached the basement.
+        setStage(player, STAGE_QUEEN_CAM);
+        resumeInterrogation(player, true);
+        return;
+      }
+      climbSafehouse(player, "ladders:climbDown", SAFEHOUSE_BASEMENT_TILE);
       return;
     }
 

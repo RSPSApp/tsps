@@ -7,6 +7,7 @@ const h = require("./quest-capture-harness.cjs");
 
 const DECLINE = "I'll make my own way there.";
 const SERVIUS = 14249, QUEEN = 14251, VIBIA = 14252;
+const TRAPDOOR = 56512, STAIRS = 56511, WINDOW = 56498, WINDOW_TILE = [1652, 3093];
 const WAITING = {
   14249: [1653, 9494], 14250: [1655, 9492], 14251: [1653, 9492], 14252: [1652, 9490],
   14253: [1649, 9490], 14254: [1651, 9495], 14255: [1648, 9495], 14256: [1646, 9490],
@@ -25,6 +26,12 @@ const find = (f, id) => {
   for (const npc of h.core.World.getNpcs()) if (npc?.getId?.() === id && npc.__questSceneOwner === f.player) return npc;
   return undefined;
 };
+const tile = (f) => { const at = f.player.getLocation(); return [at.getX(), at.getY(), at.getZ()]; };
+async function enterHouse(f) {
+  await h.clickObject(f, WINDOW, WINDOW_TILE);
+  h.ticks(f, 6);
+  assert.deepEqual(tile(f), [1651, 3094, 0]);
+}
 const actor = (t, stage, at) => h.actor(t, { stage, at, done: ["the_heart_of_darkness"] });
 
 /** Logs in at the Queen's reveal, hears the interrogation out and declines her trip. */
@@ -32,15 +39,22 @@ async function decline(t) {
   const f = actor(t, 25, [1650, 9493, 0]);
   h.PM.emitPlayerLogin({ player: f.player, username: f.player.getUsername() });
   h.ticks(f, 3);
-  assert.ok(find(f, CUTSCENE[0]), "the cutscene has its own cast");
-  const lines = [];
+  for (const id of CUTSCENE) assert.ok(find(f, id), `${id} is in the cutscene`);
+  let swapped = false;
   for (let i = 0; i < 400; i++) {
     const line = h.shown(f);
     if (line?.who === "menu") break;
-    if (!line) { h.tick(f); continue; }
-    lines.push(line.text);
+    if (!line) {
+      h.tick(f);
+      if (!swapped && find(f, SERVIUS)) {
+        swapped = true; // 3128 tick 1198: the minimap and walking are back in the tick they appear
+        assert.equal(f.player.getMovementQueue().isMovementBlocked(), false);
+      }
+      continue;
+    }
     await h.continueLine(f);
   }
+  assert.ok(swapped);
   await h.converse(f, async () => {}, [DECLINE]);
   h.ticks(f, 5);
   return f;
@@ -67,11 +81,18 @@ test("after the cutscene the recorded people wait, and each has their own talk",
 
 test("they still wait for a player who leaves the basement and comes back, and the Queen still takes them", async (t) => {
   const f = await decline(t);
-  f.player.moveTo(new h.core.Location(1650, 3093, 0));
-  h.ticks(f, 3);
+  f.player.moveTo(new h.core.Location(1644, 9493, 0));
+  await h.clickObject(f, STAIRS, [1641, 9492]);
+  h.ticks(f, 4);
+  assert.deepEqual(tile(f), [1644, 3092, 0]);
   assert.ok(!find(f, SERVIUS));
-  f.player.moveTo(new h.core.Location(1650, 9493, 0));
+  // Out of the house, and back in by the window and through the open door to the trapdoor.
+  f.player.moveTo(new h.core.Location(1653, 3088, 0));
   h.ticks(f, 3);
+  await enterHouse(f);
+  await h.clickObject(f, TRAPDOOR, [1643, 3092]);
+  h.ticks(f, 16);
+  assert.deepEqual(tile(f), [1644, 9492, 0]);
   assert.deepEqual(await h.converse(f, () => h.talk(f, find(f, SERVIUS))), [SERVIUS_WAITS]);
   await h.talk(f, find(f, QUEEN));
   for (let i = 0; i < 40 && h.stage(f) === 25; i++) {
@@ -81,6 +102,17 @@ test("they still wait for a player who leaves the basement and comes back, and t
     else h.tick(f);
   }
   assert.equal(h.stage(f), 27);
+});
+
+test("a talk cut short after Janus was searched goes on through the trapdoor", async (t) => {
+  const f = actor(t, 24, [1644, 3092, 0]);
+  h.ticks(f, 3);
+  await h.clickObject(f, TRAPDOOR, [1643, 3092]);
+  h.ticks(f, 4);
+  assert.equal(h.stage(f), 25);
+  assert.deepEqual(tile(f), [1650, 9493, 0]);
+  for (const id of CUTSCENE) assert.ok(find(f, id), `${id} is in the cutscene`);
+  assert.ok(h.shown(f));
 });
 
 test("the palace's Servius takes the report as the Queen does, then sends the player to the safe house", async (t) => {

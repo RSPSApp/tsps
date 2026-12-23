@@ -1,0 +1,7 @@
+{
+  "item": "Quests/Gertrude's Cat",
+  "note": "2026-12-23, branch fix/gertrudes-cat-return-rsprox-parity: when the kitten is handed back, Fluffs and the kitten each walk for the tile by the ladder, around one another, as six rsprox.com recordings (normal worlds, revisions 242 and 243; docs/quests/gertrudes-cat/README.md) have it tile by tile, and Fluffs is back on her spawn tile 10 ticks after she goes, in the four that stayed for it. She followed the kitten's trail and came back after 25 ticks to where she had stood. She no longer wanders in the scene, and finishes it when the player logs out in it. Verified by server/tests/gertrudes-cat-return.test.cjs. Task statuses unchanged. Not tried in a live client.",
+  "implementedIn": [
+    "server/tests/gertrudes-cat-return.test.cjs"
+  ]
+}

@@ -532,8 +532,9 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
     if (inventory && (held(player, RING_OF_CHAROS) || held(player, RING_OF_CHAROS_A))) return true;
     if (bank) {
       for (let tab = 0; tab < Bank.TOTAL_BANK_TABS; tab++) {
+        if (tab === Bank.BANK_SEARCH_TAB_INDEX) continue;
         const container = player.getBank(tab);
-        if (container?.contains?.(RING_OF_CHAROS) || container?.contains?.(RING_OF_CHAROS_A)) return true;
+        if (container?.getAmount?.(RING_OF_CHAROS) > 0 || container?.getAmount?.(RING_OF_CHAROS_A) > 0) return true;
       }
     }
     return false;
@@ -573,14 +574,17 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
     }
     if (held(player, RING_OF_CHAROS_A)) return;
     for (let tab = 0; tab < Bank.TOTAL_BANK_TABS; tab++) {
+      if (tab === Bank.BANK_SEARCH_TAB_INDEX) continue;
       const bank = player.getBank(tab);
-      if (bank?.contains?.(RING_OF_CHAROS)) {
+      if (bank?.getAmount?.(RING_OF_CHAROS) > 0) {
         bank.deleteNumber(RING_OF_CHAROS, 1);
         bank.adds(RING_OF_CHAROS_A, 1);
         return;
       }
-      if (bank?.contains?.(RING_OF_CHAROS_A)) return;
+      if (bank?.getAmount?.(RING_OF_CHAROS_A) > 0) return;
     }
+    // A ring down the Edgeville well is theirs: fishing it back is the one they get.
+    if (vget(player, VARBIT_RING_IN_WELL) === 1) return;
     player.getInventory().forceAdd(player, new Item(RING_OF_CHAROS_A, 1));
   }
 
@@ -1190,12 +1194,9 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
     }
   }
 
+  /** Carried or banked; a bank placeholder is not the seeds. */
   function hasVineSeedsAnywhere(player) {
-    if (held(player, VINE_SEED)) return true;
-    for (let tab = 0; tab < Bank.TOTAL_BANK_TABS; tab++) {
-      if (player.getBank(tab)?.contains?.(VINE_SEED)) return true;
-    }
-    return false;
+    return Bank.owns(player, VINE_SEED);
   }
 
   function answerCondition(event) {
@@ -1797,7 +1798,8 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
 
   /** The fished ring: into the pack, or onto the player's tile when it is full. */
   function deliverRing(player) {
-    if (!held(player, RING_OF_CHAROS_A) && !wearing(player, RING_OF_CHAROS_A)) {
+    // One ring only: a player who has another (carried, worn or banked, as the quest's reward may have given) keeps that.
+    if (!hasCharosAnywhere(player)) {
       player.getInventory().forceAdd(player, new Item(RING_OF_CHAROS_A, 1));
     }
   }

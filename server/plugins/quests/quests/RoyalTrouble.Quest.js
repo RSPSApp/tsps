@@ -1585,8 +1585,7 @@ module.exports = function registerRoyalTroubleQuest(api) {
   }
 
   function ownsHeavyBox(player) {
-    if (held(player, HEAVY_BOX_ITEM_ID)) return true;
-    if ((player.getBank?.()?.getAmount?.(HEAVY_BOX_ITEM_ID) ?? 0) > 0) return true;
+    if (api.core.Bank.owns(player, HEAVY_BOX_ITEM_ID)) return true;
     return Boolean(api.getItemOnGroundManager?.().getGroundItemById?.(HEAVY_BOX_ITEM_ID, player));
   }
 

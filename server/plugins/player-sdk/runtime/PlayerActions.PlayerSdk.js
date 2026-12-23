@@ -176,20 +176,25 @@ class PlayerActions {
     return this.sdk.client.read.findNearbyPlayer(target);
   }
 
-  _inv(target, accept = () => true) {
+  /**
+   * The inventory item to act on, the first in slot order that `accept` takes: a string is the whole name (case does not matter), so
+   * "Logs" never drops, alchs or gives away Oak logs; a RegExp as written, a number the id, and an entry its own slot. With `similar`
+   * (eating and wearing: "Prayer potion" for the dose held) a string no whole name fits takes a name that contains it.
+   */
+  _inv(target, accept = () => true, { similar = false } = {}) {
     if (target && typeof target === "object" && !isRegExp(target)) {
       const item = this.sdk.client.read.getInventoryItem(target.slot);
       return item && item.id === target.id ? item : null;
     }
     if (typeof target === "number") return this.sdk.client.read.getInventory().find((item) => item.id === target && accept(item)) ?? null;
-    const regex = toRegex(target);
-    return this.sdk.client.read.getInventory().find((item) => regex.test(item.name) && accept(item)) ?? null;
+    const items = this.sdk.client.read.getInventory().filter(accept);
+    return this._named(items, target)[0] ?? (similar ? this._named(items, toRegex(target))[0] : null) ?? null;
   }
 
   /**
    * The inventory's items a sale or a deposit may take, in slot order: the one item asked for, never a similar name. A string is the whole name
    * (case does not matter), a RegExp as written, a number the id (else that item's note, or the item of that note), and an entry its
-   * own id, its slot first. `_inv` is the wider search for finding things.
+   * own id, its slot first. `_inv` picks the one item to use.
    */
   _held(target) {
     const items = this.sdk.client.read.getInventory();

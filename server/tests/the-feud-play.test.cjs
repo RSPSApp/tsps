@@ -642,3 +642,42 @@ test("the snake charm's Play opens the flute before Ratcatchers, and the two not
   assert.deepEqual([2, 4, 5, 6, 3].map((child) => texts.get((331 << 16) | child)), ["Five numbers arranged within, ",
     "An age-old sequence thus begins, ", "Upon the safe, a dial awaits,", "Now where do they fit in?", "1,1,2,3,5."]); // t2963
 });
+
+test("what lies in another bank tab is not handed over again", async (t) => {
+  const banked = (options, ids) => {
+    const f = character(t, options);
+    ids.forEach((id, slot) => f.player.getBank(3).setItem(slot, new core.Item(id, 1)));
+    return f;
+  };
+
+  const charmer = banked({ stage: 17 }, [I.SNAKE_CHARM, I.SNAKE_BASKET_FULL]);
+  charmer.give(I.COINS, 5);
+  assert.equal(charmer.useOn(I.COINS, 6230, 3355, 2953), true);
+  await charmer.talkOn();
+  said(charmer.log, "You have your own snake charming flute.");
+  assert.deepEqual([charmer.carried(I.SNAKE_CHARM), charmer.carried(I.SNAKE_BASKET)], [0, 0]);
+
+  const safe = banked({ stage: 14, at: [3374, 2975, 1] }, [I.JEWELS]);
+  safe.operate(6276, 3374, 2974, 1, "Search");
+  await safe.talkOn();
+  safe.turn(1);
+  for (const digit of [1, 1, 2, 3, 5, 8]) { safe.press(330, digit + 2); safe.turn(3); }
+  safe.turn(9);
+  await safe.talkOn();
+  said(safe.log, "There's nothing left in the safe");
+  assert.equal(safe.carried(I.JEWELS), 0);
+
+  const sauce = banked({ stage: 18 }, [I.RED_HOT_SAUCE]);
+  sauce.click(sauce.place(11875));
+  await sauce.talkOn(["Would you sell me that bottle of special kebab sauce?", "No thanks, I'm good."]);
+  assert.equal(sauce.carried(I.RED_HOT_SAUCE), 0);
+
+  const keys = banked({ stage: 13 }, [I.KEYS]);
+  const lines = await keys.talk(11888);
+  assert.equal(lines.some((line) => String(line).includes("So you've lost your keys then.")), false);
+  assert.equal(keys.carried(I.KEYS), 0);
+
+  const reward = banked({ stage: 26 }, [I.OAK_BLACKJACK, I.DESERT_DISGUISE]);
+  quest.complete(reward.player);
+  assert.deepEqual([reward.carried(I.OAK_BLACKJACK), reward.carried(I.DESERT_DISGUISE)], [0, 0]);
+});

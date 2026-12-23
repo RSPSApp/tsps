@@ -146,7 +146,7 @@ function loggedIn(event) {
   // Somewhere else than they left the raid: they are no longer in it, and stay where they are.
   const away = Shared.api().displacedAttribute(player, Raid.ATTR_LOGOUT);
   if (raid && !away && raid.rejoin(player)) return;
-  if (raid) Raid.absentees.delete(player.getUsername());
+  raid?.forget(player.getUsername());
   if (noted) {
     player.setAttribute(Raid.ATTR_LOGOUT, null);
     Raid.removeRaidItems(player);

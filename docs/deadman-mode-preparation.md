@@ -179,6 +179,10 @@ Iteration: permanent Deadman (world 345). The bolt pouch is disabled for a Deadm
 
 Iteration: permanent Deadman (world 345). Monks and the Emir's Arena nurses don't heal a Deadman character, in their transcripts' Deadman words (`npc-healing:allowed`), and the Elidinis statuette gives no Hitpoints boost (Abbot Langley still heals). A trade is refused within 20 ticks of either side hitting or being hit, except in multi-combat (Wiki: Deadman Mode#Other disabled content and restrictions).
 
+## Deposits after combat (`deadman/Deposits.DeadmanMode.js`)
+
+Iteration: permanent Deadman (world 345). For 24 seconds (40 ticks) after hitting or being hit, a Deadman character can't deposit an item stack worth 20,000 or more in high alchemy value, unless standing in a safe zone (Wiki: Deadman Mode#Changes, 2 September 2026). The refusal line is ours.
+
 ## Closed features (`deadman/Features.DeadmanMode.js`)
 
 Iteration: permanent Deadman (world 345). Loot keys are off for a Deadman character, and the Scrying pool and the Ferox Enclave's Pool of Refreshment refuse (Wiki: Deadman Mode#Other disabled content and restrictions). The refusal line is ours.

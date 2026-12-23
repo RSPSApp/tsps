@@ -763,6 +763,218 @@ test("the gold room: the capture's levers and feeds bring the birds round and th
   assert.equal(amount(f, ITEM.GOLDEN), 1, "the golden feather: " + JSON.stringify(H.xy(f.player.getLocation())));
 });
 
+/**
+ * Clicks and walks up to a loc: returns the tick of the last step, with the op's own tick (the next) just run.
+ * Fails if the player never walked or never arrived.
+ */
+async function walkUp(f, click) {
+  const before = H.xy(f.player.getLocation()).join();
+  let here = before;
+  let last = null;
+  await click();
+  for (let i = 0; i < 120; i++) {
+    const now = H.xy(f.player.getLocation()).join();
+    if (now !== here) { last = f.tick; here = now; } else if (last !== null) return last;
+    H.tick(f);
+  }
+  assert.fail(`never arrived from ${before}`);
+}
+const saidAt = (f, start) => f.messages.filter((entry) => entry.text.startsWith(start)).at(-1)?.tick ?? null;
+const animatedAt = (f, id) => f.animations.filter((entry) => entry.id === id).at(-1)?.tick ?? null;
+const click = (f, id, [x, y], clickType = 1) => () => f.connection.dispatch([{ type: "object_option", id, x, y, clickType }]);
+const useSeed = (f, id, [x, y]) => () => f.connection.dispatch([{ type: "item_on_object", objectId: id, x, y, itemId: ITEM.SEED,
+  slot: f.player.getInventory().getSlotForItemId(ITEM.SEED), widgetId: H.core.Inventory.INTERFACE_ID }]);
+const ROOMS = Object.freeze({
+  bronze: { at: [1987, 4949, 3], entrance: 19909, tile: [1986, 4949], inside: [1974, 4908] },
+  silver: { at: [1987, 4972, 3], entrance: 19903, tile: [1986, 4972], inside: [1947, 4868] },
+  gold: { at: [2022, 4982, 3], entrance: 19897, tile: [2023, 4982], inside: [1956, 4907] },
+});
+async function inside(t, name, options = {}) {
+  const room = ROOMS[name];
+  const f = eagles(t, { stage: 15, at: room.at, ...options });
+  f.serverOrder = true;
+  const at = await intoRoom(f, room.entrance, room.tile, room.inside);
+  H.ticks(f, 3);
+  return { f, at };
+}
+const LEVER_LINE = "As you move the lever";
+const WINCH_LINE = "You wind the winch";
+const [WINCH_SEQ, LEVER_SEQ, FEED_SEQ, SEARCH_SEQ] = [5299, 3611, 832, 5216];
+
+test("a winch, a lever, a feeder and a rock wait a tick for a player who has just walked up, and act at once for one already there (rsprox.com d9ad5cd6 t6543-6547, t6945-6948, t6987-6991, t6697-6700; c0a13f5c t17918)", async (t) => {
+  const bronze = await inside(t, "bronze", { varbits: { NET_TRAP: 1 } });
+  let last = await walkUp(bronze.f, click(bronze.f, 19978, bronze.at(1970, 4910)));
+  assert.equal(varbit(bronze.f, VARBIT.WINCHES), 0, "nothing on the op's own tick");
+  H.tick(bronze.f);
+  assert.deepEqual([animatedAt(bronze.f, WINCH_SEQ), saidAt(bronze.f, WINCH_LINE)], [last + 2, last + 2]);
+  assert.equal(varbit(bronze.f, VARBIT.WINCHES), 4);
+
+  const gold = await inside(t, "gold", { items: [[ITEM.SEED, 4]] });
+  last = await walkUp(gold.f, click(gold.f, 19948, gold.at(1943, 4911)));
+  assert.equal(varbit(gold.f, VARBIT.GOLD), 0);
+  H.tick(gold.f);
+  assert.deepEqual([animatedAt(gold.f, LEVER_SEQ), saidAt(gold.f, LEVER_LINE)], [last + 2, last + 2]);
+  H.ticks(gold.f, 3);
+  let from = gold.f.tick;
+  await click(gold.f, 19948, gold.at(1943, 4911), 2)();
+  H.tick(gold.f);
+  assert.ok(saidAt(gold.f, LEVER_LINE) >= from, "standing there: no wait");
+  assert.equal(varbit(gold.f, VARBIT.GOLD), 0, "lever3 back up");
+  await click(gold.f, 19948, gold.at(1943, 4911))();
+  H.ticks(gold.f, 3);
+  const seeds = amount(gold.f, ITEM.SEED);
+  last = await walkUp(gold.f, useSeed(gold.f, 19939, gold.at(1966, 4890)));
+  assert.equal(amount(gold.f, ITEM.SEED), seeds);
+  H.tick(gold.f);
+  assert.equal(animatedAt(gold.f, FEED_SEQ), last + 2);
+  assert.equal(amount(gold.f, ITEM.SEED), seeds - 1);
+
+  const silver = await inside(t, "silver", { varbits: { TRACKING: 1 } });
+  last = await walkUp(silver.f, click(silver.f, 19458, silver.at(1961, 4875)));
+  assert.equal(animatedAt(silver.f, SEARCH_SEQ), null);
+  H.ticks(silver.f, 3);
+  assert.equal(animatedAt(silver.f, SEARCH_SEQ), last + 2);
+  assert.equal(varbit(silver.f, VARBIT.TRACKING), 2, "its answer two ticks on (t6702)");
+});
+
+test("the opening: the camera at once, the search a tick on after a walk (d9ad5cd6 t6764-6769), with it when standing there (c0a13f5c t17735-17738)", async (t) => {
+  const PEER = "You peer down the tunnel";
+  const walked = await inside(t, "silver", { varbits: { TRACKING: 3 } });
+  const last = await walkUp(walked.f, click(walked.f, 19456, walked.at(1971, 4886)));
+  H.ticks(walked.f, 6);
+  const camera = (f) => H.callsNamed(f, "sendCameraMoveTo").at(-1).tick;
+  assert.deepEqual([camera(walked.f), animatedAt(walked.f, SEARCH_SEQ), saidAt(walked.f, PEER), animatedAt(walked.f, 5293)], [last + 1, last + 2, last + 3, last + 5]);
+
+  const stood = await inside(t, "silver", { varbits: { TRACKING: 3 } });
+  place(stood.f, [...stood.at(1971, 4885), 2]);
+  H.ticks(stood.f, 3);
+  await click(stood.f, 19456, stood.at(1971, 4886))();
+  H.ticks(stood.f, 6);
+  const start = camera(stood.f);
+  assert.deepEqual([animatedAt(stood.f, SEARCH_SEQ), saidAt(stood.f, PEER), animatedAt(stood.f, 5293)], [start, start + 1, start + 3]);
+});
+
+for (const [when, varbits, items, line] of [
+  ["before the second rock", { TRACKING: 1 }, [], "You peer down the tunnel"],
+  ["with the feather", { TRACKING: 6 }, [ITEM.SILVER], null],
+  ["with the feather lost", { TRACKING: 6 }, [], null],
+]) {
+  test(`the opening searched ${when}: a tick more after a walk, at once when standing there, two clicks a tick one search`, async (t) => {
+    const { f, at } = await inside(t, "silver", { varbits, items });
+    const opening = click(f, 19456, at(1971, 4886));
+    const last = await walkUp(f, opening);
+    assert.equal(animatedAt(f, SEARCH_SEQ), null, "nothing on the op's own tick");
+    H.ticks(f, 4);
+    assert.equal(animatedAt(f, SEARCH_SEQ), last + 2);
+    if (line) assert.equal(saidAt(f, line), last + 4);
+    assert.equal(amount(f, ITEM.SILVER), varbits.TRACKING === 6 ? 1 : 0);
+    await H.finishChat(f);
+    H.ticks(f, 3);
+    const before = f.animations.filter((entry) => entry.id === SEARCH_SEQ).length;
+    const from = f.tick;
+    await opening();
+    await opening();
+    H.ticks(f, 5);
+    const searches = f.animations.filter((entry) => entry.id === SEARCH_SEQ).slice(before).map((entry) => entry.tick);
+    assert.equal(searches.length, 1);
+    assert.ok(searches[0] <= from + 1, "no wait");
+    assert.equal(H.callsNamed(f, "sendCameraMoveTo").length, 0, "no kebbit scene");
+  });
+}
+
+test("the opening searched twice, a tick apart, with the feather lost: one feather", async (t) => {
+  const { f, at } = await inside(t, "silver", { varbits: { TRACKING: 6 } });
+  place(f, [...at(1971, 4885), 2]);
+  H.ticks(f, 3);
+  await click(f, 19456, at(1971, 4886))();
+  H.tick(f);
+  await click(f, 19456, at(1971, 4886))();
+  H.ticks(f, 6);
+  assert.equal(amount(f, ITEM.SILVER), 1);
+});
+
+for (const [when, gap, walk] of [["in one tick", 0, false], ["in one tick, walking up", 0, true], ["a tick apart", 1, false]]) {
+  test(`the opening searched twice ${when}, with the feather lost and a full inventory: one feather, on the ground`, async (t) => {
+    const { f, at } = await inside(t, "silver", { varbits: { TRACKING: 6 }, items: Array(28).fill(ITEM.BEAK) });
+    assert.equal(f.player.getInventory().getFreeSlots(), 0);
+    const opening = click(f, 19456, at(1971, 4886));
+    const feathers = () => H.core.ItemOnGroundManager.ownedBy(f.player.getUsername()).filter((item) => item.getItem().getId() === ITEM.SILVER).length;
+    if (walk) {
+      await walkUp(f, async () => { await opening(); await opening(); });
+    } else {
+      place(f, [...at(1971, 4885), 2]);
+      H.ticks(f, 3);
+      await opening();
+      H.ticks(f, gap);
+      await opening();
+    }
+    H.ticks(f, 6);
+    assert.equal(feathers(), 1);
+    assert.equal(boxes(f).filter((text) => text.startsWith("Upon closer inspection you find a small silver")).length, 1);
+    assert.equal(amount(f, ITEM.SILVER), 0);
+    // The first search is over: with the feather lost again, the next one answers.
+    await H.finishChat(f);
+    await opening();
+    H.ticks(f, 6);
+    assert.equal(boxes(f).filter((text) => text.startsWith("Upon closer inspection you find a small silver")).length, 2);
+  });
+}
+
+for (const [how, stop] of [
+  ["a teleport", (f) => f.player.moveTo(new H.core.Location(2607, 3265, 0))],
+  ["a logout", (f) => f.player.getArea().leave(f.player, true)],
+  ["death", (f) => f.player.setHitpoints(0)],
+  ["being moved a tile", (f) => { const at = f.player.getLocation(); f.player.moveTo(new H.core.Location(at.getX() + 1, at.getY(), at.getZ())); }],
+]) {
+  test(`${how} in the arrive delay: the lever, winch and feeder do nothing`, async (t) => {
+    const gold = await inside(t, "gold", { items: [[ITEM.SEED, 4]] });
+    await walkUp(gold.f, click(gold.f, 19948, gold.at(1943, 4911)));
+    stop(gold.f);
+    H.ticks(gold.f, 4);
+    assert.equal(gold.f.player.getAttribute(STATE_ATTRIBUTE)[VARBIT.GOLD] ?? 0, 0);
+    assert.equal(saidAt(gold.f, LEVER_LINE), null);
+
+    const bronze = await inside(t, "bronze", { varbits: { NET_TRAP: 1 } });
+    await walkUp(bronze.f, click(bronze.f, 19978, bronze.at(1970, 4910)));
+    stop(bronze.f);
+    H.ticks(bronze.f, 4);
+    assert.equal(saidAt(bronze.f, WINCH_LINE), null);
+
+    const feeder = await inside(t, "gold", { varbits: { GOLD: 4 }, items: [[ITEM.SEED, 4]] });
+    await walkUp(feeder.f, useSeed(feeder.f, 19939, feeder.at(1966, 4890)));
+    stop(feeder.f);
+    H.ticks(feeder.f, 6);
+    assert.equal(amount(feeder.f, ITEM.SEED), 4, "no seed is used");
+  });
+}
+
+test("the arrive delay: a walk click in it is ignored and the lever is pulled, one after it walks; two clicks in one tick pull it once; the last seed gone feeds nothing", async (t) => {
+  const { f, at } = await inside(t, "gold", { items: [ITEM.SEED] });
+  await walkUp(f, click(f, 19948, at(1943, 4911)));
+  const stood = H.xy(f.player.getLocation());
+  await f.connection.dispatch([{ type: "move", worldX: stood[0], worldY: stood[1] + 2, modifierFlags: 0, run: false }]);
+  H.ticks(f, 4);
+  assert.equal(varbit(f, VARBIT.GOLD), 4, "pulled");
+  assert.deepEqual(H.xy(f.player.getLocation()), stood, "the click is ignored (ArriveDelay.js)");
+  await f.connection.dispatch([{ type: "move", worldX: stood[0], worldY: stood[1] + 2, modifierFlags: 0, run: false }]);
+  H.ticks(f, 4);
+  assert.notDeepEqual(H.xy(f.player.getLocation()), stood, "a click after the delay walks");
+  await click(f, 19948, at(1943, 4911), 2)();
+  H.ticks(f, 6);
+  assert.equal(varbit(f, VARBIT.GOLD), 0);
+  const pulls = f.messages.filter((entry) => entry.text.startsWith(LEVER_LINE)).length;
+  await click(f, 19948, at(1943, 4911))();
+  await click(f, 19948, at(1943, 4911))();
+  H.ticks(f, 4);
+  assert.equal(f.messages.filter((entry) => entry.text.startsWith(LEVER_LINE)).length, pulls + 1);
+  assert.equal(varbit(f, VARBIT.GOLD), 4);
+  await walkUp(f, useSeed(f, 19939, at(1966, 4890)));
+  f.player.getInventory().deleteNumber(ITEM.SEED, 1);
+  H.ticks(f, 6);
+  assert.equal(animatedAt(f, FEED_SEQ), null);
+  assert.equal(varbit(f, VARBIT.GOLD), 4, "no bird flies");
+});
+
 test("the eagle door: each feather's box, the last sets 20; Open steps the player across over an invisible wall (t1180-1949)", async (t) => {
   const f = eagles(t, { stage: 15, varbits: { TRACKING: 5 }, at: [2002, 4948, 3], items: [ITEM.BRONZE, ITEM.GOLDEN, ITEM.SILVER, ITEM.METAL_FEATHER] });
   await H.objectOption(f, 19991, [2003, 4948]);

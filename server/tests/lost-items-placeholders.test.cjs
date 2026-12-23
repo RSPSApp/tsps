@@ -18,8 +18,23 @@ const gains = (name, act) => (player, t) => {
   return held(player, name) > had;
 };
 
-// Item, "is it given?".
+/** Whether the NPC's talk takes the branch that hands the lost item over. */
+const branch = (npc, page, stepId) => (player) => h.PM.emitNpcDialogueCondition({
+  player, npc: null, npcId: h.core.NpcIdentifiers[npc], playing: { page, variant: "standard-dialogue" }, pages: [], stepId });
+/** Whether the NPC's menu keeps its option for the lost item. */
+const offered = (npcId, text) => (player) => {
+  const notice = { player, npcId, options: [{ text }] };
+  h.PM.emitCustomEvent("npc-dialogue:menu", notice);
+  return notice.options.length === 1;
+};
+
+// Item, "is it given?", the quests it needs.
 const ROWS = [
+  ["DOCTORS_HAT", branch("APOTHECARY", "Apothecary", "l2g7zf"), ["a_tail_of_two_cats"]],
+  ["NURSE_HAT", branch("APOTHECARY", "Apothecary", "l2g7zf"), ["a_tail_of_two_cats"]],
+  ["CAPTAINS_LOG_2", branch("JUNIOR_JIM", "Junior Jim", "sG-kBP")],
+  ["ABYSSAL_BOOK", offered(2583, "Can I have another Abyssal book?")],
+  ["FOSSIL_ISLAND_NOTE_BOOK", offered(7769, "I've lost my notebook.")],
   ["RED_HOT_SAUCE", gains("RED_HOT_SAUCE", (player) => h.PM.emitCustomEvent("npc-dialogue:action", { player, stepId: "ekGbm6", handled: false }))],
   ["REWARD_TOKEN_4", gains("REWARD_TOKEN_4", (player) => {
     player.setAttribute("gnome-restaurant:credits", 12);
@@ -45,12 +60,12 @@ const ROWS = [
   }],
 ];
 
-for (const [name, given] of ROWS) {
+for (const [name, given, done = []] of ROWS) {
   test(`${name} is given with only its placeholder in the bank, not while carried or banked`, (t) => {
     const id = h.core.ItemIdentifiers[name];
     assert.ok(id > 0);
     const ask = (keep) => {
-      const { player } = h.actor(t, { at: [3208, 3214, 0], done: [] });
+      const { player } = h.actor(t, { at: [3208, 3214, 0], done });
       keep(player);
       return given(player, t);
     };

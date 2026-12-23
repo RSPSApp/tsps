@@ -54,11 +54,8 @@ function rowsByItem() {
   return rows;
 }
 
-function owns(player, ids) {
-  const has = (container) => ids.some((id) => container?.contains?.(id));
-  return has(player.getInventory()) || has(player.getEquipment()) ||
-    player.getBanks().some((bank, tab) => tab !== core.Bank.BANK_SEARCH_TAB_INDEX && has(bank));
-}
+/** Carried, worn or banked; a bank placeholder is not the item. */
+const owns = (player, ids) => core.Bank.owns(player, ids);
 
 /** Answered by the quest runtime; a quest this server doesn't have is null, and keeps the row hidden. */
 function questState(player, name, event, field) {

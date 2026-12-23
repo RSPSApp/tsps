@@ -60,5 +60,6 @@ module.exports = {
     load("Gates");
     load("Drops");
     load("Spells");
+    load("Deposits");
   },
 };

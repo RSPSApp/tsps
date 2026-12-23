@@ -2,8 +2,8 @@
 
 The safe, solo PvP tutorial in the Ferox Enclave
 ([Wiki](https://oldschool.runescape.wiki/w/Pete_Kayer%27s_Challenges)), issue #7855. Built: Pete's menu,
-the session every challenge runs in, Prayer Protection, and the rewards. The other five basic challenges
-and the two fights are not, so nothing in the game completes the final challenge or hands out vouchers yet.
+the session every challenge runs in, Prayer Protection, Power of Freezes, Combo Eating, and the rewards. The other
+three basic challenges and the two fights are not, so nothing in the game completes the final challenge or hands out vouchers yet.
 
 Recordings from revisions 242 and 243 show Pete at 3139,3630 facing south (243/930110 and 242/930066, read by
 the reviewer of #9101; they are not on rsprox.net). None shows his menu or a challenge, so that behaviour is the
@@ -19,7 +19,9 @@ padlock rule, and Start on a challenge that isn't built does nothing.
 ## A challenge
 
 `server/plugins/minigames/petekayer/Session.PeteKayer.js`. The player is moved to a private copy of the
-arena. Their items, combat stats, spellbook, energy, timers, poison and unused Vengeance are held by
+arena, the walled yard on map 41,92 (2651-2670, 5922-5939). It came into the cache between 30 September and 9
+December 2026, with map 43,92, where the fights' exit portals are. It is built from the enclave's ruins and has the
+ivy, broken armour, blood and arrows of the Wiki's picture of the second challenge, and trees to hide behind. Their items, combat stats, spellbook, energy, timers, poison and unused Vengeance are held by
 `minigames/belongings/Stash.Belongings.js`, which Last Man Standing also uses. A pet waits outside. Hitpoints and the stats in the
 challenge's `pvp_tutorial` row replace theirs, and no experience is gained. Varp 5850
 (`pvptut_active_tutorial`) holds the row while the challenge runs and -1 otherwise; the client raises its
@@ -29,7 +31,7 @@ Everything is given back on every way out: Pete's Quick-exit, anything else that
 copy, and logging out. Teleports are refused, as in Last Man Standing. An item that reaches the player in the
 arena leaves with them, also from its ground; what a challenge hands out does not, not even from an open Guide
 prices window. The Grand Exchange, shops, presets and `::rares` stay shut in a challenge (live has none of them
-inside), and nothing in one can be alched.
+inside), and nothing in one can be alched. No bank, deposit box or other deposit opens in one, and nobody can trade with a player in one (ours: live has neither inside).
 
 A save made during a challenge (a timed one, a restart, a crash) holds the player's own character beside Pete, as
 the PvP Arena's saves do, so no plugin is needed to read it. An item gained in the arena is in it too, or in the
@@ -49,6 +51,24 @@ hitpoints and prayer points are filled each tick (Wiki: "Your health never deple
 
 The first completion gives 20 blighted super restores, noted, at a total level of 750. They are handed over
 when the challenge ends, however it ends; if the level or the room is short, they wait for the next time one does.
+
+## Power of Freezes
+
+`Freeze.PeteKayer.js`, on the row's own kit and the Ancient spellbook. The kit's runes are the cache's copies
+(`fake_deathrune` and the rest), which a challenge's spells take in place of real ones. The words are the Wiki's
+(Transcript:Pete Kayer's Challenges); a stage waits until Pete is heard out or walked away from.
+
+| Stage | Partners | Ends with |
+| --- | --- | --- |
+| 1 | one | a stay under him while he is frozen |
+| 2 | one, who plants seeds to step east or west while frozen | a count of three, spoken by Pete, frozen and out of his sight |
+| 3 | two, both with seeds | the same, with both frozen |
+
+The partners only use ranged, and Protect from Missiles takes 40% off, as Pete tells the player to use it. They can't be
+beaten: their hitpoints fill each tick. A freeze ends more than ten tiles away, and no seed goes on flowers already
+there. One Ice Barrage can catch both partners, as in multicombat, because Pete says to draw them together and freeze
+them both. A player who falls starts that stage over. After stage 3, Pete's Talk-to offers it again or the way out. The first
+completion gives 100 blighted ancient ice sacks and 100 blighted entangle sacks.
 
 ## Combo Eating
 
@@ -95,12 +115,14 @@ at 1; Justine and the crate read the same varbit on the server.
 
 ## Ours
 
-- The arena's middle platform holds the basic challenge. Its canal cuts off the cache's exit portals, so
-  Quick-exit is the way out.
+- Where the player, the partner and Pete stand in the yard.
 - Prayer Protection's timing (an attack every 4 ticks, 3 once the seven are done, the weapon shown 2 ticks
   before), its hits' sizes,
   and an unprotected attack setting the score back to 0. The numbers are in
   `server/plugins/minigames/data/pete-kayers-challenges.json`.
+- Power of Freezes' numbers: how long the stay and the count last (a tick a number), the partners' hits, speed and
+  places, a seed every 4 ticks to a random side, and that they can't be beaten. Prayer points fill with the hitpoints between stages. Also the two options once it is complete, and that Pete's
+  Talk-to repeats what a stage asks for.
 - Combo Eating's hits and ticks in stages 1 to 3 (sized so exactly that food survives), where the opponents
   stand, the full hitpoints and kit and the short pause between stages, the extended challenge's hits, and
   the line for a stage lost.
@@ -111,9 +133,10 @@ at 1; Justine and the crate read the same varbit on the server.
 
 ## Not done
 
-- Pete's Talk-to, Information and Reclaim-items, and what he and the opponents say in the challenges. The Wiki has
-  his lines (Transcript:Pete Kayer); they come in a later change.
-- Freeze, special attack, gear switch, vengeance, both fights, and the load-out menu (971), which the supply
+- Pete outside: his first conversation, Information, Reclaim-items and the lines over his head. The words are in
+  `npc-dialogues.json`; Talk-to always plays the later conversation, and nothing opens the menu from it.
+- What he and the opponents say in Prayer Protection and Combo Eating.
+- Special attack, gear switch, vengeance, both fights, and the load-out menu (971), which the supply
   crate's Load-out also opens.
 - The locked imbued god capes, "(l)", don't take the fabric: the Wiki names only the unlocked ones. The
   cache has a locked imbued ancient cape (34637) but no locked max cape.

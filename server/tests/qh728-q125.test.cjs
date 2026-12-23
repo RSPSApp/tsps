@@ -94,7 +94,7 @@ function setup() {
         player.freeSlots += amount;
       },
     }),
-    getBank: (tab) => tab === 0 ? { contains: (id) => (bankItems.get(id) ?? 0) > 0 } : null,
+    getBank: (tab) => tab === 0 ? { getAmount: (id) => bankItems.get(id) ?? 0 } : null,
     getEquipment: () => ({ get: (slot) => equipment.get(slot) }),
     getPacketSender: () => sender,
     getSkillManager: () => ({

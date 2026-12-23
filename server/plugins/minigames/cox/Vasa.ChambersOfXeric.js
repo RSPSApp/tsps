@@ -450,8 +450,7 @@ class VasaRoom extends Raid.Room {
     }
     const factor = crystal && !hit.rolledResistance ? this.resistance(npc, hit) : 1;
     if (factor === 1) return;
-    for (const part of hit.getHits()) part.setDamage(Math.floor(part.getDamage() * factor));
-    hit.updateTotalDamage();
+    hit.multiplyRolls(factor);
   }
 
   /** ::coxclear: he falls as he would (the fire and the exit crystals go), then the rest goes. */

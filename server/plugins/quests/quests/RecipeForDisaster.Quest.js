@@ -1197,20 +1197,6 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     }
     if (COOK_IDS.has(npcId) && page) {
       if (recoverOpeningFeast(player)) syncRescueQuestVarbits(player);
-      // Live (RFD-Start ticks 1006-1249): with Pirate Pete inspected, the first talk after the feast is still the
-      // opening's time-bubble talk; the pirate's recap is one of its menu options. His own page's copy has no
-      // first-time lines, so it serves later talks only while Pete still needs rescuing. Once freed,
-      // use the full common Cook transcript: the pirate page's other topics are partial copies.
-      if (!hasFlag(player, 4) && (pirateState(player) & 16) && player.getAttribute(TIMEBUBBLE_ATTRIBUTE)) {
-        const pirateVariant = pages.find((entry) => entry.page === PIRATE_PAGE);
-        // RFD-PiratePete ticks 129 and 1776: the recipe talk until all four ingredients are carried, then
-        // "I have all the ingredients for fishcakes!".
-        const ingredients = [ItemIdentifiers.GROUND_COD, ItemIdentifiers.GROUND_KELP,
-          ItemIdentifiers.GROUND_GIANT_CRAB_MEAT, ItemIdentifiers.BREADCRUMBS].every((id) => has(player, id));
-        if (pirateVariant) {
-          return { page: PIRATE_PAGE, variant: ingredients ? "finishing-up-talking-to-the-cook" : "starting-out-talking-to-the-cook" };
-        }
-      }
       if (stage(player) === 0 && hasCookAssistant(player)) return { page: PAGE, variant: "starting-out" };
       if (stage(player) === STAGE_STARTED) {
         const all = [ItemIdentifiers.EYE_OF_NEWT, ItemIdentifiers.GREENMANS_ALE,
@@ -1278,6 +1264,34 @@ module.exports = function registerRecipeForDisasterQuest(api) {
       }
     }
     return null;
+  }
+
+  /** The first talk goes on to its menu (rsprox.com bc569379cf424414a50ea90176dae961, ticks 832-844); the Wiki's copy ends after "Gah!". */
+  const pastTimebubble = new WeakSet();
+  function noteTimebubbleEnd({ player, npcId, text }) {
+    if (!player || !COOK_IDS.has(npcId)) return;
+    if (text === "Gah! This time travel stuff makes my head hurt!") pastTimebubble.add(player);
+    else pastTimebubble.delete(player);
+  }
+  function goOnPastTimebubble(action) {
+    if (action.step?.type !== "end" || !COOK_IDS.has(action.npcId) || !pastTimebubble.delete(action.player)) return;
+    action.handled = true;
+  }
+
+  /**
+   * The Cook's one menu serves the whole quest (rsprox.com c6cf251c9fa64c5181db7ffb1577348e and bc569379cf424414a50ea90176dae961: the same four options with
+   * Pete's varbit 1895 at 10 and at 90; RFD-PiratePete ticks 129 and 1776). The pirate's own page writes only his
+   * option, so it answers that one until he is freed: the recipe, then "I have all the ingredients for fishcakes!".
+   */
+  function adviseOnPirate(choice) {
+    const { player, npcId, option, playing } = choice;
+    if (!COOK_IDS.has(npcId) || playing?.page !== PAGE || playing.variant !== "recipe-for-success"
+      || option !== "Protecting the Pirate" || hasFlag(player, 4) || !(pirateState(player) & 16)) return;
+    const ingredients = [ItemIdentifiers.GROUND_COD, ItemIdentifiers.GROUND_KELP,
+      ItemIdentifiers.GROUND_GIANT_CRAB_MEAT, ItemIdentifiers.BREADCRUMBS].every((id) => has(player, id));
+    const talk = loadTranscripts(api)?.[PIRATE_PAGE]?.variants?.[ingredients ? "finishing-up-talking-to-the-cook" : "starting-out-talking-to-the-cook"];
+    const steps = talk?.find((step) => step.type === "choice")?.options?.find(({ text }) => text === option)?.steps;
+    if (steps) choice.steps = [...steps, { type: "end" }];
   }
 
   function answerCondition({ npcId, player, stepId, text, pages }) {
@@ -1424,7 +1438,7 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     if (stepId === "WVCcz4") return pirateRocks(player) < 5;
     if (stepId === "DiCCHX") return pirateRocks(player) >= 5;
     if (stepId === "EqX7Md") return !(pirateState(player) & 8) || pirateRocks(player) < 5;
-    if (stepId === "vcTNGD") return (pirateState(player) & PIRATE_INTRO_MASK) !== 0;
+    if (stepId === "vcTNGD" || stepId === "YW0eOW") return (pirateState(player) & PIRATE_INTRO_MASK) !== 0;
     if (DWARF_NPCS.has(npcId)) {
       if (value.includes("does not have a chocolate bar or a plain pizza")) {
         return !has(player, ItemIdentifiers.CHOCOLATE_BAR) && !has(player, ItemIdentifiers.PLAIN_PIZZA);
@@ -5550,6 +5564,9 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   api.onCustomEvent("npc-dialogue:line", handleMurphyGearReceipt);
   api.onCustomEvent("npc-dialogue:line", handlePirateMilestoneLine);
   api.onCustomEvent("npc-dialogue:line", handleTimebubbleLine);
+  api.onCustomEvent("npc-dialogue:line", noteTimebubbleEnd);
+  api.onCustomEvent("npc-dialogue:choice", adviseOnPirate);
+  api.onCustomEvent("npc-dialogue:action", goOnPastTimebubble);
   api.onCustomEvent("npc-dialogue:line", handleFeastPromptLine);
   api.onCustomEvent("npc-dialogue:line", handlePirateNungMilestoneLine);
   api.onCustomEvent("npc-dialogue:line", handlePirateSpokenMilestone);

@@ -109,8 +109,12 @@ function banked(bank, item) {
 
 function holds(player, item) {
   const { Bank } = Common.core;
-  return player.getInventory().contains(item) || player.getEquipment().contains(item) ||
-    player.getBanks().some((bank, tab) => tab !== Bank.BANK_SEARCH_TAB_INDEX && banked(bank, item));
+  if (player.getInventory().contains(item) || player.getEquipment().contains(item) ||
+    player.getBanks().some((bank, tab) => tab !== Bank.BANK_SEARCH_TAB_INDEX && banked(bank, item))) return true;
+  // A trophy on a League hall pedestal still counts as held, so Take cannot duplicate it.
+  const query = { player, item, held: false };
+  Common.api.emitCustomEvent("league:trophy-held", query);
+  return query.held === true;
 }
 
 function earned(player, trophy) {
@@ -180,6 +184,14 @@ function clickTrophy(event) {
 
 function claimTrophies({ player }) {
   return openTrophies(player);
+}
+
+/** Shattered Relics' tutor stands on a league world, where trophies can't be claimed: ours, not captured. */
+function claimOnLeagueWorld({ player, npcId }) {
+  if (openTrophies(player)) return true;
+  const { DialogueChainBuilder, NpcDialogue } = coreApi;
+  player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new NpcDialogue(0, npcId, "League trophies are claimed in the main game.")));
+  return true;
 }
 
 /** The Leagues Tutor's conversation ends in open_interface "League trophies". */
@@ -296,6 +308,7 @@ module.exports = function attach(api) {
   api.onPlayerLogout(logout);
   api.onCustomEvent("league:account-points", accountPoints);
   api.onNpcInteraction(TUTOR, { "Claim-trophies": claimTrophies });
+  api.onNpcInteraction("League Tutor", { "Claim-trophies": claimOnLeagueWorld }); // Shattered Relics' (11233)
   api.onCustomEvent("npc-dialogue:action", dialogueAction);
   api.onObjectInteraction(SCROLL, { "League-statistics": scrollStatistics, "League-rankings": scrollRankings, "League-firsts": scrollFirsts });
   coreApi = api.core;
@@ -303,6 +316,7 @@ module.exports = function attach(api) {
   api.onObjectInteraction("Info Board", { Read: readBoard });
   api.onObjectInteraction("League Firsts Board", { Read: readBoard });
   api.onInterfaceActionButton(trophyItems, clickTrophy);
+  api.onCustomEvent("league:open-trophies", ({ player }) => openTrophies(player));
   api.onInterfaceActionButton(firstsDropdown, pickFirsts);
   api.registerCommand("leaguerecords", recordsCommand, api.core.PlayerRights.DEVELOPER,
     "Open a league record screen: ::leaguerecords <trophies|statistics|rankings|firsts>");

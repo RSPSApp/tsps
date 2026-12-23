@@ -989,6 +989,7 @@ for (const [name, bossId, reach, tiles] of [['Venenatis', 6610, 3, 69], ['Spinde
     t.mock.method(PrayerHandler, 'isActivated', (player, prayer) => prayer === protectedBy);
     t.mock.method(Common, 'bossHit', (npc, method, player, damage) => { hit = damage; });
     t.mock.method(Common, 'randomBetween', (min, max) => max);
+    t.mock.method(core.AccuracyFormulasDpsCalc, 'rollAccuracy', () => true);
     for (let pair = 0; pair < 8; pair++) {
       h.npc.setAttribute(SPIDER_CYCLE, 0);
       h.attack();
@@ -1011,6 +1012,41 @@ for (const [name, bossId, reach, tiles] of [['Venenatis', 6610, 3, 69], ['Spinde
         assert.equal(blow(prayer), share, `${living} alive, right prayer`);
         assert.equal(blow(attacks[(style + 1) % 3][2]), maximum + share, `${living} alive, wrong prayer`);
       });
+    }
+  });
+
+  test(`${name}'s bites, spits and webs roll accuracy by their style; a miss is a 0 with no spiderling share`, (t) => {
+    const h = spiderFight(t, bossId);
+    const { PrayerHandler } = require('../dist/game/content/PrayerHandler');
+    let hit = null;
+    let lands = false;
+    const styles = [];
+    t.mock.method(PrayerHandler, 'isActivated', () => false);
+    t.mock.method(Common, 'bossHit', (npc, method, player, damage) => { hit = damage; });
+    t.mock.method(Common, 'randomBetween', (min, max) => max);
+    t.mock.method(core.AccuracyFormulasDpsCalc, 'rollAccuracy', (attacker, target, style) => { styles.push([attacker, target, style]); return lands; });
+    for (let pair = 0; pair < 2; pair++) {
+      h.npc.setAttribute(SPIDER_CYCLE, 0);
+      h.attack();
+    }
+    assert.ok(h.registered.length >= 4, 'spiderlings are alive');
+    const { melee, ranged, magic } = Spiders._test.SPIDERS[bossId];
+    const { CombatType } = core;
+    for (const [slot, close, style, maximum] of [[1, true, CombatType.MELEE, melee], [4, false, CombatType.RANGED, ranged], [8, false, CombatType.MAGIC, magic]]) {
+      for (const accurate of [false, true]) {
+        lands = accurate;
+        styles.length = 0;
+        hit = null;
+        h.place(close);
+        h.npc.setAttribute(SPIDER_CYCLE, slot);
+        h.attack();
+        assert.equal(styles.length, 1, 'one accuracy roll for the blow');
+        assert.equal(styles[0][0], h.npc);
+        assert.equal(styles[0][1], h.player);
+        assert.equal(styles[0][2], style);
+        if (accurate) assert.ok(hit > maximum, 'a hit carries the blow and the share');
+        else assert.equal(hit, 0, 'a miss carries neither');
+      }
     }
   });
 

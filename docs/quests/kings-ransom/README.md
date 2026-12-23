@@ -17,6 +17,19 @@ No native playthrough recorded; natural completion pending.
 
 ## Findings
 
+- **The jail's ladder leads to the keep.** Climb-up on `kr_underground_jail_ladder` (25663 at 1887,4269,0) left the
+  player on plane 1 over the jail, with no way out but a teleport: the cache places the same ladder there too, so Ladders took it for
+  the other end. It now lands beside `kr_underground_jail_laddertop` (25662 at 1696,4262,0) on the keep's ground floor
+  (`loc-teleports.json`). Found by a player on a live TSPS world.
+  The pairing comes from the cache and [Quest Helper](https://github.com/Zoinkwiz/quest-helper/blob/master/src/main/java/com/questhelper/helpers/quests/kingsransom/KingsRansom.java);
+  no RSProx capture of either ladder was found (rsprox.net, 2026-12-22), so the exact landing tile and the timing are
+  inferred. Test: `server/tests/loc-teleports.test.cjs`.
+- **The keep's ladder does not lead back to the jail.** Climb-down on 25662 answers "Why would you want to go back to
+  jail?" ([Wiki transcript](https://oldschool.runescape.wiki/w/Transcript:King%27s_Ransom), "Attempting to go down the
+  ladder"). For a short while it led down (#9601), and before that it did nothing. A player who has to return to the cell
+  does so by the Camelot gates. The Wiki gives the line no condition, so it is the same at every stage. Test:
+  `server/tests/kings-ransom-cell-door.test.cjs`.
+
 - **Partial fix for [#8835](https://github.com/RSPSApp/tsps/issues/8835).**
   The [reporter's walkthrough](https://youtu.be/CjuSY543Scc?t=144) shows entry through the
   east window. Cache revision 243 places the wall between (2748,3577) and (2747,3577).
@@ -98,6 +111,12 @@ No native playthrough recorded; natural completion pending.
   trap transcript owns its single 5-damage impact and cave teleport; the fallback runs only when
   that transcript is unavailable. Real HitQueue checks cover 99→94, 6→1 and 5→0 hitpoints on both
   paths. These checks are not a full quest playthrough.
+- **fixed (source and test level, not played in game)** Picking the cell door's lock takes the player through it. The
+  door (25876 at 1904,4273) closes the south edge of its own tile, so a click from inside the cell brings the player onto
+  that tile; the crossing then moved them one tile west, still in the cell, and the door had to be opened again. It now
+  goes to 1904,4272 from inside and to 1904,4273 from outside. No recording shows this door; a picked cell door in the
+  H.A.M. hideout moves the player the same one tile through (rsprox 1723, ticks 8776-8777). Test:
+  `server/tests/kings-ransom-cell-door.test.cjs`.
 - **open** The lock-picking interface 588 is still not driven: the cell door plays the success message
   directly. Its feedback widgets have no cache script and no capture was found.
 

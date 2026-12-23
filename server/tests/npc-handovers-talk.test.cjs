@@ -63,6 +63,36 @@ test("Selim sells a Keris dagger for 20,000 coins and a partisan for 60,000, and
   assert.deepEqual([amount(f, I.KERIS), amount(f, I.COINS)], [1, 5000]);
 });
 
+// rsprox.net recording 3170: ticks 4682-4760, 4823-4941, 4984-4996, 5108-5118, 5171-5254, 5270-5280 and 4656.
+test("Selim's menu and Keris talk have live's chathead animations", async (t) => {
+  const f = someone(t);
+  finish(f, SANDS);
+  const heads = [];
+  const sender = f.player.getPacketSender();
+  const animate = sender.sendInterfaceAnimation.bind(sender);
+  sender.sendInterfaceAnimation = (uid, id, ...rest) => { heads.push(id); return animate(uid, id, ...rest); };
+  const ASK = "Could you sell me another Keris?";
+  const visits = [
+    [["I'm good, thanks."], [554, 588]],
+    [[ASK, "Actually, I'm good."], [554, 554, 554, 588]],
+    [[ASK, "A dagger.", "That's too much."], [554, 554, 554, 554, 592, 610, 592]],
+    [[ASK, "A partisan.", "That's too much."], [554, 554, 554, 554, 592, 610, 592]],
+    [[ASK, "A dagger.", "I'll take one."], [554, 554, 554, 554, 592, 588, 575]],
+  ];
+  await talk(f, 11489, []); // A first meeting, if there is one, is not this test's.
+  for (const [picks, expected] of visits) {
+    heads.length = 0;
+    await talk(f, 11489, picks);
+    assert.deepEqual(heads, expected, picks.join(" > "));
+  }
+  f.player.getInventory().adds(I.COINS, 80000);
+  for (const kind of ["A dagger.", "A partisan."]) {
+    heads.length = 0;
+    await talk(f, 11489, [ASK, kind, "I'll take one."]);
+    assert.deepEqual(heads, [554, 554, 554, 554, 592, 588], kind);
+  }
+});
+
 test("Selim offers no Keris before Beneath Cursed Sands, with Contact! done or not", async (t) => {
   for (const done of [[], ["Contact!"]]) {
     const f = someone(t, { [I.COINS]: 85000 });

@@ -20,6 +20,7 @@ module.exports = function registerElementalWorkshopIQuest(api) {
     OptionDialogue, StatementDialogue, ItemStatementDialogue, PlayerDialogue, Bank,
   } = api.core;
   const { registerQuest, refreshQuestList, openBook, bookPagesFromSpreads, questStartMessage, loadTranscripts, giveReward } = require("../QuestRuntime");
+  const { hold } = require("../elementalworkshopi/Hold.ElementalWorkshopI")(api);
 
   const VARP_MACHINE_BITS = 299;
   const VARBIT_QUEST_STATUS = 13718;
@@ -190,6 +191,8 @@ module.exports = function registerElementalWorkshopIQuest(api) {
   const STAIRS_TICKS = 1;
   /** Mined rock: it rises with the emerge animation and becomes the elemental two ticks later (436 -> 438). */
   const ROCK_RISE_TICKS = 2;
+  /** Its first attack: four ticks after its line, in all four rsprox.com recordings (docs/quests/elemental-workshop-i/README.md). */
+  const FIRST_ATTACK_TICKS = 4;
   /** Ours: no capture shows an untouched elemental going back to rock; DormantNpcs' crab rest time. */
   const ROCK_REST_TICKS = 20;
 
@@ -711,8 +714,9 @@ module.exports = function registerElementalWorkshopIQuest(api) {
 
   /**
    * Captured (ticks 430-438): the rock plays its emerge animation on the miner's arrival, and two
-   * ticks later it says its line and becomes the level 35 earth elemental (the same NPC), which
-   * goes for the miner. Killed, it drops its ore and rock and is back as a rock (NpcDrops, death).
+   * ticks later it says its line and becomes the level 35 earth elemental (the same NPC), which turns
+   * to the miner a tick after that and first attacks four ticks after its line. The miner is held until
+   * it has risen; the client is told a tick after the click (rsprox.com, varbit busy). Killed, it drops its ore and rock and is back as a rock (NpcDrops, death).
    */
   function mineRock(player, npc) {
     if (!npc || awakeRocks.has(npc) || npc.getNpcTransformationId?.() !== -1) return;
@@ -727,11 +731,12 @@ module.exports = function registerElementalWorkshopIQuest(api) {
     const line = rockLine(attackedByElemental(player)
       ? "attempting-to-mine-while-being-attacked-by-another-elemental"
       : "attempting-to-mine");
-    const state = { target: player, rising: ROCK_RISE_TICKS, idle: 0, line };
+    const state = { target: player, rising: ROCK_RISE_TICKS, turning: false, idle: 0, line };
     awakeRocks.set(npc, state);
     animate(npc, ANIM.rockEmerge);
     npc.getMovementQueue().reset();
     npc.getMovementQueue().setBlockMovement(true);
+    hold(player, ROCK_RISE_TICKS, () => {}, { busyAfter: 1 });
   }
 
   function riseRock(npc, state) {
@@ -742,6 +747,12 @@ module.exports = function registerElementalWorkshopIQuest(api) {
     npc.setHitpoints(definition.getHitpoints());
     if (state.line) npc.forceChat(state.line);
     npc.getMovementQueue().setBlockMovement(false);
+    npc.getCombat().setAttackDelay(FIRST_ATTACK_TICKS);
+    state.turning = true; // to the miner, on the next tick
+  }
+
+  function turnOnMiner(npc, state) {
+    state.turning = false;
     const target = state.target;
     if (target?.isRegistered?.() && target.getHitpoints() > 0) npc.getCombat().attack(target);
   }
@@ -764,6 +775,7 @@ module.exports = function registerElementalWorkshopIQuest(api) {
         if (--state.rising === 0) riseRock(npc, state);
         continue;
       }
+      if (state.turning) turnOnMiner(npc, state);
       if (api.core.CombatFactory.inCombat(npc)) state.idle = 0;
       else if (++state.idle >= ROCK_REST_TICKS) restRock(npc);
     }

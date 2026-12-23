@@ -6,7 +6,6 @@
  * ticks 4737-4740 (Leagues V): the standard teleport on the click, and three ticks later the arrival on 3081,3421
  * with sos_teleported_by_count set.
  */
-const { inGridMaster } = require("../../items/EchoItems");
 const Data = require("./Data.StrongholdOfSecurity");
 
 const COUNT_CHECK = 7414;
@@ -22,9 +21,7 @@ let api;
 
 function offers(player) {
   if (player.getAttribute(TELEPORTED_ATTRIBUTE) || player.getAttribute(ENTERED_ATTRIBUTE) || Data.claimed(player).size > 0) return false;
-  const query = { player, league: null };
-  api.emitCustomEvent("league:profile", query);
-  return query.league !== null || inGridMaster(api, player);
+  return Data.inSpecialMode(api, player);
 }
 
 function condition({ player, npcId, text }) {

@@ -75,8 +75,8 @@ module.exports = function createTalk(api, ids, state, suit, scenes, quest) {
   const has = (player, id, amount = 1) => player.getInventory().getAmount(id) >= amount;
   const give = (player, id, amount = 1) => player.getInventory().adds(id, amount);
   const take = (player, id, amount = 1) => player.getInventory().deleteNumber(id, amount);
-  const owns = (player, id) => has(player, id) || player.getBank?.()?.getAmount?.(id) > 0
-    || player.getEquipment().getItems().some((item) => item?.getId?.() === id);
+  /** Carried, worn or in any bank tab. */
+  const owns = (player, id) => api.core.Bank.owns(player, id);
   const npcIdOf = (event) => event.npc?.getId?.() ?? event.npcId;
   const at = (event) => event.npc?.getLocation?.() ?? event.player.getLocation();
   const onIceberg = (location) => location.getZ() === 1 && location.getY() >= 3960 && location.getY() < 4100;

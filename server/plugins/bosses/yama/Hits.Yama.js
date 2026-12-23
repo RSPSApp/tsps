@@ -65,8 +65,7 @@ function felt(player, amount, source) {
 
 /** What a protection prayer leaves of a hit: `share` of each roll, rounded down (docs/yama.md). */
 function throughPrayer(hit, share) {
-  for (const part of hit.getHits()) part.setDamage(Math.floor(part.getDamage() * Math.max(0, share)));
-  hit.updateTotalDamage();
+  hit.multiplyRolls(Math.max(0, share));
 }
 
 /**

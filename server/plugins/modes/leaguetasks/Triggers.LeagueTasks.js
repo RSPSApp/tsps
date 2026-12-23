@@ -302,7 +302,7 @@ function conditionalKill(trigger) {
     || (trigger.solo === true && trigger.credited !== true) || trigger.window !== undefined;
 }
 
-/** NPC -> Map(player -> the last hit the player landed on it; its killing blow at death). */
+/** NPC -> WeakMap(player -> the last hit the player landed on it; its killing blow at death). */
 const lastHits = new WeakMap();
 /** The NPCs that have damaged a player this life (a `noDamage` kill must not have). */
 const hurtPlayers = new WeakSet();
@@ -371,7 +371,7 @@ function combatHitResolved({ attacker, target, hit }) {
   if (attacker.isPlayer?.() && target.isNpc?.()) {
     const player = attacker.getAsPlayer();
     let byPlayer = lastHits.get(target);
-    if (!byPlayer) lastHits.set(target, (byPlayer = new Map()));
+    if (!byPlayer) lastHits.set(target, (byPlayer = new WeakMap()));
     byPlayer.set(player, blowOf(player, hit, target));
   } else if (attacker.isNpc?.() && target.isPlayer?.() && Number(hit?.getTotalDamage?.() ?? 0) > 0) {
     hurtPlayers.add(attacker);

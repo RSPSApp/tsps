@@ -76,6 +76,8 @@ function doubleLoot(request) {
   const percent = value(request.player, "deeperPockets");
   if (percent === null || !chance(percent)) return;
   request.multiplier = (Number(request.multiplier) || 1) * 2;
+  // Said after the rogue outfit's line when both double (the fragment's page).
+  request.stackedLine = data.messages.deeperPocketsStacked;
 }
 
 // ---- Hot On The Trail ----
@@ -90,8 +92,16 @@ function tierFor(logId) {
 
 /** A burnt log may turn up a scroll box of its tier, when the player may hold another. */
 function logBurnt({ player, itemId }) {
+  scrollBox(player, tierFor(itemId));
+}
+
+/** `shades-of-mortton:burning` { player, wood }: pyre logs alight count as logs burnt. */
+function pyreBurnt({ player, wood }) {
+  scrollBox(player, effects().hotOnTheTrail.pyreWoods[wood]);
+}
+
+function scrollBox(player, tier) {
   const percent = value(player, "hotOnTheTrail");
-  const tier = tierFor(itemId);
   if (percent === null || !tier || !chance(percent)) return;
   const allowed = { player, tier, allowed: null };
   Common.api.emitCustomEvent("treasure-trails:can-receive", allowed);
@@ -142,6 +152,7 @@ module.exports = function attach(api) {
   api.onCustomEvent("thieving:loot", doubleLoot);
   api.onCustomEvent("firemaking:success", logBurnt);
   api.onCustomEvent("league:log-burnt", logBurnt);
+  api.onCustomEvent("shades-of-mortton:burning", pyreBurnt);
   api.onCustomEvent("agility:mark", markCoins);
   api.onCustomEvent("minigame:points", moreMarks);
   api.onCustomEvent("npc-drops:tertiary-chance", clueChance);

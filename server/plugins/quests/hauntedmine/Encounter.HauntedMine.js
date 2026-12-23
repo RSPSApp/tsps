@@ -219,7 +219,7 @@ function createTreusEncounter(api, { onRetire = () => {} } = {}) {
     const hit = new c.PendingHit(state.npc, state.player, method, { delay: 0, rollAccuracy: true });
     c.CombatFactory.applyStyleDamage(hit, max, { bypassProtectionPrayer: kind === 'pickaxe' });
     if (kind === 'pickaxe' && c.PrayerHandler.isActivated(state.player, c.PrayerHandler.PROTECT_FROM_MISSILES)) {
-      hit.setTotalDamage(Math.floor(hit.getTotalDamage() * 2 / 3));
+      hit.changeRolls((rolled) => rolled * 2 / 3);
     }
     state.player.getCombat().getHitQueue().addPendingHit(hit, now());
   }

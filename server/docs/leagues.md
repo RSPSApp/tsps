@@ -141,8 +141,8 @@ relics are the first askers; nothing changes when nobody answers):
 
 | Event | Owner | Payload |
 | --- | --- | --- |
-| `ranged:ammo-saving` | core `CombatFactory.decrementAmmo`, the blowpipe, chinchompa and Dizana's quiver handlers | `{ player, itemId, amount, saved, extra }`: `saved` shots are neither broken nor dropped; `extra` shots are given back on top |
-| `combat:consume-charge` | the powered staves, the crystal and venator bows, scythe, crystal halberd, Arclight, warped sceptre, bone staff, revenant weapons, Webweaver bow, Tonalztics of Ralos and the abyssal tentacle | `{ player, itemId, skip, extra }`: `skip` keeps the charge; `extra` charges are given back on top |
+| `ranged:ammo-saving` | core `CombatFactory.decrementAmmo`, the blowpipe, chinchompa and Dizana's quiver handlers | `{ player, itemId, amount, saved, extra }`: `saved` shots are neither broken nor dropped; `extra` shots are given back on top. A blowpipe's dart and a shot from Dizana's quiver also carry `ownSpending`: no other ranged ammo handler is asked for them |
+| `combat:consume-charge` | the powered staves, the crystal and venator bows, the toxic blowpipe (`itemId` is the scale), scythe, crystal halberd, Arclight, warped sceptre, bone staff, revenant weapons, Webweaver bow, Tonalztics of Ralos and the abyssal tentacle | `{ player, itemId, skip, extra }`: `skip` keeps the charge; `extra` charges are given back on top |
 | `combat:bolt-proc-chance` | EnchantedBolts | `{ player, target, itemId, chance }` after the gear's and the special's multipliers |
 | `combat:status-apply` | core `CombatFactory.poisonEntity` (poison, venom), DragonfireProtection (dragonfire) | `{ target, kind, allow }`; `allow = false` and the status never takes |
 | `combat-special:cost` | core `CombatSpecial` (the energy check and the drain) | `{ player, specialId, cost, available, allow, phase }`; `phase` is "check" or "drain"; `allow` lets a short player use it |
@@ -697,6 +697,10 @@ rule from the Wiki's Shattered Relics pages. They draw only for league type 3 (v
   the four elemental weights at 3 (`runecrafting:ourania-weights`), the rest keeping their odds against each
   other (ours; the Wiki only says those runes are no longer received).
 
+- **Fragment effects elsewhere:** Seedy Business also keeps a seed sown in a plant pot
+  (`farming:sow-pot`), Hot On The Trail hears pyre logs alight at Mort'ton
+  (`shades-of-mortton:burning`), Mother's Magic Fossils stops a sulliuscep's mushrooms
+  (`woodcutting:sulliuscep-mushroom`) and Deeper Pockets adds its line after the rogue outfit's.
 - **Skilling effects** (`league/FragmentSkilling.LeagueMode.js`, data `skillingEffects`): the
   skilling fragments and Clued In. Praying Respects buries and scatters the remains a kill drops
   through Prayer's own `prayer:bury` (which now scatters demonic ashes too) at 50/100/200% of their
@@ -787,13 +791,14 @@ rule from the Wiki's Shattered Relics pages. They draw only for league type 3 (v
   itself stays incomplete. Demonic Pacts' area lists (`league:complete-quests`) complete their
   rescues the same way; their "Another Cook's Quest" is no rescue and is skipped. The Frozen Door
   and Enter the Abyss are registered miniquests, so Desert II and Temple Knight II complete them;
-  Architectural Alliance, which this server doesn't have, is skipped. The packs' other content
-  (Kourend favour, the Camelot training room's waves, Troll III's fire pits) isn't given.
+  Architectural Alliance, which this server doesn't have, is skipped. Camelot II also does the
+  eight Knight Waves and Troll III lights every fire pit (data `event`, sent again at login for a
+  held pack); Kourend favour isn't given.
 - **The Sage (NPC 11232):** a world running Shattered Relics spawns it at Catherby (2774, 3433,
   the Wiki's map; the main world's spawns don't have it). Talk-to plays its transcript. Its "Do I
   have any League items to collect?" (the transcript's two conditions and its "You receive an item
   from the Sage." action) and Collect-items hand over what the unlocked packs let a character
-  claim (Wiki /Unlocks): Gnome I the Karamjan monkey greegree, Elf I Iban's staff, Elf II a new
+  claim (Wiki /Unlocks): Gnome I the Karamjan monkey greegree and the M'speak amulet, Elf I Iban's staff, Elf II a new
   crystal bow or shield (a menu), Morytania II Drakan's medallion, Fairy I magic secateurs and a
   Dramen staff, Heroes ice gloves. Only what the character owns none of, carried, worn or banked
   (a bank placeholder doesn't count): a lost one can be collected again, as the transcript's "I'll
@@ -1409,7 +1414,9 @@ that live reads the completion rather than the cape is inferred, as both changed
   on live (human_fairy_vanish, fairy_flower_ring, synth 1098, the move 3 ticks later; level 20
   Wilderness, Wiki). Tool Leprechauns lists them in interface 187's menu (no recording: ours, as the
   trees'), each named after its nearest fairy ring (ours). Last-destination repeats the last with
-  the same cast. Unlocking it completes Tree Gnome Village (Wiki), as a league pack does.
+  the same cast; after a ring it lands on the ring's centre, as the ring did, though that tile is
+  solid to the movement queue (the relics' teleports otherwise land on the nearest open tile).
+  Unlocking it completes Tree Gnome Village (Wiki), as a league pack does.
 - **Globetrotter** (Trailblazer Reloaded tier 2): the pendant's Nexus goes to the spellbooks'
   teleports (standard, ancient, lunar, Arceuus, and the house when the character owns one: not
   a Last-destination, which could not enter it), its
@@ -1544,7 +1551,8 @@ Tier 1 counts once the character chose its first relic.
   The Wiki and the recordings give no rate. 80% (Ava's assembler's) is the project owner's decision; Ava's accumulator's 72% was the
   alternative. Neither is sourced: `dizanas-quiver:ava-recovery`.
 - **Loot keys and Wilderness deaths** (Raging Echoes and Demonic Pacts, always): loot keys are disabled
-  (`loot-keys:disabled`), and a PvP death in the Wilderness is treated as a PvM one (Wiki Areas/Wilderness):
+  (`loot-keys:disabled`), and a PvP death in the Wilderness, or one that counts as such within 30 seconds of leaving it
+  ([items kept on death](../../docs/items-kept-on-death.md#leaving-the-wilderness)), is treated as a PvM one (Wiki Areas/Wilderness):
   the core asks `player-death:treat-as-pvm` before any item rule and, when answered, drops the killer, so kept items,
   Ironman loot, broken items and components all take the PvM branch and the lost items go to a gravestone; the league
   answers `gravestones:grave-location` for that death with the tile the player respawns on (`league:respawn-tile`: the
@@ -1827,10 +1835,17 @@ progress in `league:mastery-progress`.
 - **The passives** (`Passives.LeagueCombatMasteries.js`), live once any style reached the tier:
   1 a 95% roll keeps the runes (`magic:rune-saving`), the staff's charge (`combat:consume-charge`)
   and the ammunition (the ranged ammo handler claims the decrement, so nothing is used or
-  dropped); 2 every heal +20% (the core's new `stats:heal`, emitted by `Player.setHitpoints`
+  dropped; a blowpipe's dart and Dizana's quiver ask `ranged:ammo-saving`, a blowpipe's scale
+  `combat:consume-charge`; a chinchompa is always spent, as recorded);
+  2 every heal +20% (the core's new `stats:heal`, emitted by `Player.setHitpoints`
   whenever hitpoints rise: a raised heal reaches full hitpoints at most, an overheal keeps its own
-  target); 3 the three attack rolls x2 (the accuracy modifiers); 4 damage taken x0.85 (the
-  incoming-damage modifier); 5 Prayer restores x1.25 (the core's new `skills:restore`, emitted by
+  target); 3 the three attack rolls x2 (the accuracy modifiers); 4 damage taken -15% (the
+  incoming-damage modifier). The cut is rounded down, not the damage left, so 1 to 6 are not cut and
+  7 becomes 6. In Leagues V recordings of characters past tier 4, 6 and 12 stand out among 27,123
+  damaging hits (2,426 and 959, against 1,547 5s and 510 11s): 6 is what 6 and 7 become, 12 what 13
+  and 14 become. Rounding the damage down would double 5 and 11. Hits of a known size in Grid Master,
+  which has the same passive, agree: the bears' orb of 5, 20, 35 and 50 came as 5, 17, 30 and 43
+  (docs/wilderness-bosses.md); 5 Prayer restores x1.25 (the core's new `skills:restore`, emitted by
   `SkillManager.increaseCurrentLevel`, whose cap stays the caller's: prayer and restore potions,
   the Prayer plugin's bone restores, Doom's holy water and the Theatre's entry go
   through it; enchanted bolts, a few specials and the Falador shield set the level directly and
@@ -3340,9 +3355,9 @@ passives left out above (clue-step progress), the boosted sources their own plug
 about, and Shattered Relics' rules (see its section). Each is its own item on the progress tracker.
 Of the relics, the ones this cache cannot carry are their own item (Not in this cache, above).
 
-The records have no POH league hall to stand in: its trophy case, pedestals and scroll need the
-house's league hall, which this server doesn't build yet, so the scroll's options answer only where
-the loc exists.
+The POH League hall's trophy case opens the same trophies screen as the Leagues Tutor
+(`league_trophies` 447). Pedestals hold a displayed trophy, which still counts as held so Take
+cannot duplicate it. The accomplishment scroll's options answer in that room.
 
 The cache's "League Skill Cape Shop" (652) is not a shop: its only script (3201) creates 22 tiny
 cape items and prints "Loading: <cape>" for each, a model preloader. Nothing sells through it, and

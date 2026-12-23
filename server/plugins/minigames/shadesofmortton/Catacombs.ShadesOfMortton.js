@@ -16,6 +16,7 @@
 const Common = require("./Common.ShadesOfMortton");
 const Rewards = require("./Rewards.ShadesOfMortton");
 const awardClue = require("../../treasuretrails/Award.ClueCapacity");
+const LocRevert = require("../../objects/LocRevert");
 
 const COINS = 995;
 const SWAMP_PASTE = "swamppaste";
@@ -35,6 +36,40 @@ function swap(object, toName, ticks) {
 
 // ---------------------------------------------------------------- the entrance
 
+/** The leaf called `name`, if it stands shut on this tile. */
+function shutLeaf(name, x, y, like) {
+  const { MapObjects, Location } = Common.core;
+  return MapObjects.get(Common.locId(name), new Location(x, y, like.getLocation().getZ()), like.getPrivateArea?.() ?? null);
+}
+
+/** Puts the open leaf in the shut one's place for 2 ticks. */
+function swapDoor(leaf, name) {
+  const { GameObject, ObjectManager } = Common.core;
+  const open = new GameObject(Common.locId(cat().openDoors[name]), leaf.getLocation().clone(), leaf.getType(), leaf.getFace(), leaf.getPrivateArea?.() ?? null);
+  ObjectManager.replaceInPlace(leaf, open);
+  LocRevert.swapped(Common.core, leaf, open, 2);
+}
+
+/**
+ * Both leaves swing open for 2 ticks, whichever was clicked (rsprox.com ea2716803db74e4eaff10031ee015b01 t54-t56).
+ * They are open already when another player unlocked them on the same tick: then this changes nothing.
+ */
+function swingOpen(object, name) {
+  const x = object.getLocation().getX(), y = object.getLocation().getY();
+  const clicked = shutLeaf(name, x, y, object);
+  if (!clicked) return;
+  swapDoor(clicked, name);
+  const otherName = cat().entranceDoors.find((n) => n !== name);
+  const other = THROUGH.map(([dx, dy]) => shutLeaf(otherName, x + dx, y + dy, object)).find(Boolean);
+  if (other) swapDoor(other, otherName);
+}
+
+/** Still in the world, alive, and on the tile the door was unlocked from, not teleporting away. */
+function stillAt(player, tile) {
+  return player.isRegistered?.() !== false && (player.getHitpoints?.() ?? 1) > 0 &&
+    !player.isTeleportingReturn?.() && !player.getMovementQueue?.()?.isMovementBlocked?.() && player.getLocation().equals(tile);
+}
+
 function entrance({ player, object }) {
   const names = cat().entranceDoors;
   const name = names.find((n) => Common.locId(n) === object?.getId?.());
@@ -47,8 +82,14 @@ function entrance({ player, object }) {
   player.sendMessage(Common.message("keyUnlock"));
   player.performAnimation?.(new Common.core.Animation(cat().unlockAnimation));
   sound(player, cat().sounds.locked);
-  Common.later(1, () => swap(object, cat().openDoors[name], 2));
-  Common.later(2, () => player.moveTo(new Common.core.Location(...cat().inside)));
+  const tile = player.getLocation().clone();
+  Common.later(1, () => {
+    if (!stillAt(player, tile)) return;
+    swingOpen(object, name);
+    Common.later(1, () => {
+      if (stillAt(player, tile)) player.moveTo(new Common.core.Location(...cat().inside));
+    });
+  });
   return true;
 }
 

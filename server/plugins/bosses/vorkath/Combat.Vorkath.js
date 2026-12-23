@@ -226,10 +226,7 @@ function modifyHit(event) {
   }
   const phase = npc.getAttribute?.(Shared.ATTR_PHASE) ?? Shared.PHASE_ACTIVE;
   if (phase === Shared.PHASE_ACID) {
-    for (const part of hits) {
-      part.setDamage(Math.floor((part.getDamage?.() ?? 0) / 2));
-    }
-    hit.updateTotalDamage?.();
+    hit.multiplyRolls(0.5);
   }
 }
 

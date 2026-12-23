@@ -1,6 +1,7 @@
 import { ItemDefinition } from "../../definition/ItemDefinition";
 import { Skill } from "../Skill";
 import { Misc } from "../../../util/Misc";
+import { PluginManager } from "../../../plugins/PluginManager";
 
 /** Whatever a wearer's levels can be read from: a Player, or a preset's declared stats. */
 export interface RequirementLevels {
@@ -32,6 +33,10 @@ export class EquipmentRequirements {
             for (const skill of Skill.values()) {
                 const requiredLevel = requirements[skill.getIndex()] ?? 0;
                 if (requiredLevel > skillManager.getMaxLevel(skill)) {
+                    // A game mode may drop one of an item's requirements (permanent Deadman).
+                    const query = { wearer, definition, skill, waived: false };
+                    PluginManager.emitCustomEvent("equipment:skill-requirement", query);
+                    if (query.waived) continue;
                     return { label: Misc.formatText(skill.getName()), level: requiredLevel };
                 }
             }

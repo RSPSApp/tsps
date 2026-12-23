@@ -887,6 +887,9 @@ distance is the fix, not a line in the room.
   - Osmumten stays in a beaten boss's room, and the Teleport crystal in the Wardens', until the raid ends. They take a member left behind to the room the party has reached by then.
   - A member who died and logged out stands up on their return if the party has won or lost the challenge meanwhile, as they would have by staying.
   - A member who never went in leaves the raid and its party where they are: by leaving the lobby or logging out there, or when the party moves on without them (ours, as in the [Theatre of Blood](theatre-of-blood.md)). One who did go in is taken back to the lobby, as before.
+  - A member who dies in a beaten room after the party has left it gets up at the start of the room the party has reached, and is in it from then on.
+  - A member who is logged out as the Wardens fall gets that room's points and has their own chest, roll and pet or unique, waiting for their return while the raid lasts (ours; Wiki: a player who rejoins "continues as normal", and the points of one who disconnects count towards the unique). One who left for good has none, and only their points count.
+  - A question answered late (the entrance's warning, a path, a barrier, a way on, another party's) only counts while the player and the party are still where it was asked.
 - **Restart recovery:** logging in inside the tombs without an active raid returns you to the lobby. The raid exit also returns stranded players to the lobby.
 - **Lobby scoreboard** (46071, interface 775): personal records only; the world columns show "-" (no world-wide records).
 

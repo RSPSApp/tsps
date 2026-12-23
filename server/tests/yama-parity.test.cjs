@@ -21,6 +21,7 @@ Common.init({
 });
 
 const Hits = require("../plugins/bosses/yama/Hits.Yama");
+const { withRolls } = require("./helpers/roll-hit.cjs");
 const Glyphs = require("../plugins/bosses/yama/Glyphs.Yama");
 const Hazards = require("../plugins/bosses/yama/Hazards.Yama");
 const Judge = require("../plugins/bosses/yama/Judge.Yama");
@@ -405,7 +406,7 @@ function fakeStrike(strike, ...rolls) {
     damage: roll, splat: null, getDamage() { return this.damage; }, setDamage(value) { this.damage = value; },
     setSplatTypes(mine, others) { this.splat = [mine, others]; },
   }));
-  return { parts, __yamaStrike: strike, getHits: () => parts, updateTotalDamage() {}, getTotalDamage: () => parts.reduce((sum, part) => sum + part.damage, 0) };
+  return withRolls({ parts, __yamaStrike: strike, getHits: () => parts, updateTotalDamage() {}, getTotalDamage: () => parts.reduce((sum, part) => sum + part.damage, 0) });
 }
 
 function landing(hit, player) {

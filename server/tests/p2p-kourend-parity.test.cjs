@@ -340,9 +340,9 @@ test('Garden optional notes, carvings, compass and labelled containers open nati
   object(h,p,core.ObjectIdentifiers.STONE_CHEST_26,1442,9816);assert.match(p.text,/Antil/);assert.equal(p.items.get(I.WOOD_CARVING_12),1);
 });
 
-test('Garden preserves the recorded mesbox chat plus native item-dialogue pair',()=>{
+test('Garden sends each item box with one mesbox chat line',()=>{
   const h=harness('GardenOfDeath'),p=player();h.quest.setStage(p,6);object(h,p,core.ObjectIdentifiers.STONE_TABLE_35,1306,9885);
-  assert.equal(p.messages.filter(text=>text==='You search the table and find a stone tablet. You take it.').length,1);assert.match(p.text,/You search the table/);assert.ok(p.log.some(row=>row[0]==='sendItemOnInterfaces'&&row[2]===I.STONE_TABLET_6));
+  const said='You search the table and find a stone tablet. You take it.';assert.deepEqual(p.messages,[]);assert.equal(p.log.filter(row=>row[0]==='sendTypedMessage'&&row[2]===said).length,1);assert.match(p.text,/You search the table/);assert.ok(p.log.some(row=>row[0]==='sendItemOnInterfaces'&&row[2]===I.STONE_TABLET_6));
 });
 
 test('Getting Ahead rejects noted/placeholder tools and accepts equipped Amy saw and Imcando hammer',(t)=>{

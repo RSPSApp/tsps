@@ -403,8 +403,7 @@ class TektonRoom extends Raid.Room {
       fighter.getAsPlayer().sendMessage("Tekton's anvil protects him from your attacks.");
     }
     if (factor === 1) return;
-    for (const part of hit.getHits()) part.setDamage(Math.floor(part.getDamage() * factor));
-    hit.updateTotalDamage();
+    hit.multiplyRolls(factor);
   }
 
   /** Ranged never hurts him, burns included (Wiki: Burn), and nothing does at his anvil. */

@@ -7,8 +7,13 @@ module.exports = function registerGardenOfDeathQuest(api) {
   const { registerQuest, refreshQuestList, startTranscript, openBook } = require("../QuestRuntime");
   const reading = require("../data/garden-of-death.json");
   const PAGE = "The Garden of Death", TRANSCRIPT_NPC_ID = NpcIdentifiers.KASONDE;
+  const INTERFACE_SELECT_SOUND = 2266; // interface_select1
   const VARP_ID = 3713, VARBIT_ID = 14609, FULLY_TRANSLATED_VARBIT = 14675;
   const FARMING_REQUIREMENT = 20;
+  // The box before "Take the note?" shows the note (rsprox.com 4dfe341f t1630 and t2482); the menu follows its Continue.
+  const FIRST_NOTE_STEP = "fhVAxZ", LAST_NOTE_STEP = "9BxwoT";
+  // Live's words at the first tablet; the Wiki's transcript has "on the floor", which live says at the last one only.
+  const FIRST_NOTE_TEXT = "As you finish reading, you spot a note stuck to the back of the tablet.";
   const TENT = ObjectIdentifiers.TENT_19, CAMPING_EQUIPMENT = ObjectIdentifiers.CAMPING_EQUIPMENT_6;
   const SECATEURS = ItemIdentifiers.SECATEURS, MAGIC_SECATEURS = ItemIdentifiers.MAGIC_SECATEURS;
   const KASONDES_JOURNAL = ItemIdentifiers.KASONDES_JOURNAL, WORD_TRANSLATIONS = ItemIdentifiers.WORD_TRANSLATIONS;
@@ -191,8 +196,7 @@ module.exports = function registerGardenOfDeathQuest(api) {
     if (after) {
       chain.add(new ActionDialogue(1, { execute: after }));
     }
-    // Capture1692 sends message_game(type=mesbox) as well as the native dialogue text.
-    player.sendMessage(text.replace(/<br>/g, " "));
+    // The box writes its own chat line (Dialogue.sendBoxChatLine), once, as live does.
     player.getDialogueManager().startDialogues(chain);
   }
 
@@ -437,22 +441,26 @@ module.exports = function registerGardenOfDeathQuest(api) {
     player.getPacketSender().sendEnterInputPrompt("Enter a possible translation for a word you've found:");
   }
 
+  // Live asks for another word straight after one it can't use or already has (68af9cfd t7609-7616, 4dfe341f t1668-1672);
+  // only a new translation brings the "Attempt another translation?" menu. For a word whose tablet has not been read that
+  // rests on the Wiki, as no public recording shows it (The Garden of Death, Changes, 7 December 2022: "Players are now
+  // prompted whether they want to attempt another translation after inputting a correct one.").
   function translate(player, input) {
     if (!has(player, WORD_TRANSLATIONS) || quest.getStage(player) < 14) {
       return;
     }
     const answer = String(input || "").trim().toLowerCase(), word = WORDS.find(([, meanings]) => meanings.toLowerCase().split("/").includes(answer));
     if (!word) {
-      statement(player, "You can't think of any suitable translations for that word.", undefined, () => askAgain(player));
+      statement(player, "You can't think of any suitable translations for that word.", undefined, () => promptTranslation(player));
       return;
     }
     if (!visibleWords(player).includes(word)) {
-      statement(player, "You feel like that word has potential, but you can't think of any suitable translations for it at the moment.", undefined, () => askAgain(player));
+      statement(player, "You feel like that word has potential, but you can't think of any suitable translations for it at the moment.", undefined, () => promptTranslation(player));
       return;
     }
-    const known = translations(player);
+    const known = translations(player), label = answer[0].toUpperCase() + answer.slice(1);
     if (known.has(answer)) {
-      statement(player, "You've already discovered that translation.", undefined, () => askAgain(player));
+      statement(player, `You've already discovered this translation:<br>${label} = ${word[0]}`, undefined, () => promptTranslation(player));
       return;
     }
     known.add(answer);
@@ -463,7 +471,6 @@ module.exports = function registerGardenOfDeathQuest(api) {
       advance(player, SOLVED_STAGES[dungeon]);
     }
     player.getPacketSender().sendSoundEffect(2671, 1, 0);
-    const label = answer[0].toUpperCase() + answer.slice(1);
     statement(player, `You've discovered a new translation:<br>${label} = ${word[0]}`, undefined, () => {
       if (solved) {
         player.getPacketSender().sendSoundEffect(2655, 1, 0);
@@ -642,6 +649,7 @@ module.exports = function registerGardenOfDeathQuest(api) {
         return;
       }
       event.handled = true;
+      event.player.getPacketSender().sendSoundEffect(INTERFACE_SELECT_SOUND, 1, 0);
       promptTranslation(event.player);
     }
   }
@@ -676,6 +684,15 @@ module.exports = function registerGardenOfDeathQuest(api) {
       return;
     }
     const { player, stepId } = event;
+    if (stepId === FIRST_NOTE_STEP) {
+      event.text = FIRST_NOTE_TEXT;
+      event.box = { items: [WORD_TRANSLATIONS] };
+      return;
+    }
+    if (stepId === LAST_NOTE_STEP) {
+      event.box = { items: [WARNING_NOTE] };
+      return;
+    }
     const items = { FLIJGW: KASONDES_JOURNAL, "8YLvcl": SECATEURS, fBeqSs: WORD_TRANSLATIONS, YBLHVE: WARNING_NOTE }, item = items[stepId];
     if (item === undefined) {
       return;

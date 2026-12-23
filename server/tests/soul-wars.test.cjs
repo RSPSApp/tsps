@@ -19,6 +19,7 @@ const { Location } = require('../dist/game/model/Location');
 
 let Common, Lobby, Match, Avatars, Control, Souls, Death, Supplies, Rewards, Tutorial, Scoreboard, hooks, core;
 const scoreboardDir = require('node:fs').mkdtempSync(require('node:path').join(require('node:os').tmpdir(), 'soul-wars-scoreboard-'));
+const { withRolls } = require('./helpers/roll-hit.cjs');
 const online = [];
 const obtains = [];
 let config = {};
@@ -338,7 +339,7 @@ test('the start: balanced teams in their bases, the varbits, capes, HUD and line
 
 function hitOn(npc, attacker, damage) {
   const parts = [{ d: damage, getDamage() { return this.d; }, setDamage(v) { this.d = v; } }];
-  return { getAttacker: () => attacker, getHits: () => parts, updateTotalDamage() {}, getTotalDamage: () => parts[0].d, parts };
+  return withRolls({ getAttacker: () => attacker, getHits: () => parts, updateTotalDamage() {}, getTotalDamage: () => parts[0].d, parts });
 }
 
 test('avatar strength blocks its share of each hit; at 100% nothing lands, with the line', () => {

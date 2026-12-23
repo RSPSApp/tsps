@@ -154,11 +154,15 @@ function slayerBasePoints(request) {
 
 /**
  * `slayer:task-weights`: one weight for a task whichever master is asked (rows are copied, not changed). A task off the
- * league's list is given only when the master has none on it.
+ * league's list is given only when the master has none on it, and one the player has outgrown (`belowCombat`) only when
+ * the master has nothing else.
  */
 function slayerTaskWeights(request) {
   const rules = passive(request.player, "slayerMasters");
   if (!rules) return;
+  const combat = request.player.getSkillManager().getCombatLevel();
+  const fitting = request.choices.filter((entry) => combat < (rules.belowCombat[entry.task.displayName] ?? Infinity));
+  if (fitting.length) request.choices = fitting;
   const listed = request.choices.filter((entry) => rules.weights[entry.task.displayName] !== undefined);
   if (listed.length) request.choices = listed.map((entry) => ({ ...entry, weight: rules.weights[entry.task.displayName] }));
 }
@@ -254,10 +258,18 @@ function disabledShop(event) {
   if (passive(event.player, "disabledShops")?.shops.includes(event.shopId)) event.allow = false;
 }
 
+/** A death in the Wilderness, or one soon after leaving it that counts as such (EscapeDeath.Wilderness.js). */
+function isWildernessDeath(player) {
+  if (Common.core.Wilderness.isIn(player)) return true;
+  const query = { player, pvp: false };
+  Common.api.emitCustomEvent("wilderness:escape-death", query);
+  return query.pvp;
+}
+
 /** Trailblazer Reloaded: a PvP death in the Wilderness loses nothing, so nothing is dropped or destroyed. */
 function pvpKeepsItems(event) {
   const { player, killer } = event;
-  if (!killer || killer === player || !passive(player, "pvpKeepsItems") || !Common.core.Wilderness.isIn(player)) return;
+  if (!killer || killer === player || !passive(player, "pvpKeepsItems") || !isWildernessDeath(player)) return;
   event.shouldDrop = false;
 }
 
@@ -266,7 +278,7 @@ const pvpAsPvm = new WeakMap();
 
 /** `player-death:treat-as-pvm` { player, killer, pvm }: a Wilderness PvP death is a PvM death (items to a grave). */
 function wildernessPvm(request) {
-  if (!passive(request.player, "lootKeysOff") || !Common.core.Wilderness.isIn(request.player)) return;
+  if (!passive(request.player, "lootKeysOff") || !isWildernessDeath(request.player)) return;
   request.pvm = true;
   pvpAsPvm.set(request.player, { time: Date.now() });
 }

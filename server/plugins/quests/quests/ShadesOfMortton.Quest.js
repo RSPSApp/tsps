@@ -53,11 +53,14 @@ module.exports = function registerShadesOfMorttonQuest(api) {
     Skill,
     Location,
     GameObject,
+    Graphic,
+    ChatType,
     ObjectManager,
     ItemIdentifiers,
     NpcIdentifiers,
     ObjectIdentifiers,
     Equipment,
+    Animation,
     CountdownTask,
     TaskManager,
   } = api.core;
@@ -141,13 +144,41 @@ module.exports = function registerShadesOfMorttonQuest(api) {
   const QUEST_MIN_SANCTITY_TENTHS = 200; // quest: 100% repair and 20 sanctity
   const ALTAR_BREAKS_BELOW = 50; // the restored altar crumbles again below this repair
   const ALTAR_GOES_OUT_BELOW = 90; // the flame goes out below this repair
-  const SANCTIFY_TICKS = 3;
+  // rsprox.com 5da7a0577277491b8173df00b3aa4767 t236-t240, ea2716803db74e4eaff10031ee015b01 t173-t177.
+  const SANCTIFY_TICKS = 4;
+  const SANCTIFY_ANIMATION = 832;
+  const OIL_POUR_SOUND = 1772;
+  const SERUM_SANCTIFIED_MESSAGE = "You sanctify serum 207 in the sacred flame and rename it to serum 208.";
+  const SERUM_SANCTITY_MESSAGE = "You need to increase your sanctity to at least 20% before you can use the sacred flame for this purpose. Using the sacred flame reduces your sanctity.";
+  // rsprox.com ea2716803db74e4eaff10031ee015b01 t20-t230 and 5da7a0577277491b8173df00b3aa4767 t26-t243: the status is
+  // sent what changed one tick after it opens and every 4 ticks from there; one due while a box is open waits for
+  // the box to close (t219-t226), and the next comes 4 ticks after it.
+  const STATUS_REFRESH_TICKS = 4;
   const CURE_TICKS_FRESH_207 = 300;
   const CURE_TICKS_STALE_207 = 30; // "not too fresh": about one conversation
   const CURE_TICKS_208 = 1000;
   const CURE_TICKS_VILLAGER = 100;
   // The temple island, where the HUD shows and shade kills count.
   const TEMPLE_AREA = { minX: 3496, maxX: 3516, minY: 3306, maxY: 3326 };
+
+  // rsprox.com ea2716803db74e4eaff10031ee015b01 t61-t160 and 5da7a0577277491b8173df00b3aa4767 t60-t159: the lit
+  // altar burns for 99 ticks, then is broken (4092) until the walls are worked on again.
+  const ALTAR_FLAME_TICKS = 99;
+  const ALTAR_RESTORED_MESSAGE = "The holy fire altar appears sanctified. It can now be lit!";
+  const ALTAR_SMOKE_GRAPHIC = 188;
+  const ALTAR_SMOKE_DELAY = 30;
+  /** [sound, delay, radius]: a puff of smoke and a placed stone; the light. */
+  const ALTAR_RESTORED_SOUNDS = [[1930, 0, 3], [1703, 10, 3]];
+  const ALTAR_LIT_SOUND = [2594, 0, 2];
+  // Other players lighting it (ea271680 t58-t61, t163-t166; 5da7a057 t57-t60): the animation, and the flame 3 ticks
+  // later. Open: on live an attempt can fail (5da7a057 t50 and t54 lit nothing). No public recording or Wiki page gives
+  // the chance, so here every attempt lights it.
+  const ALTAR_LIGHT_ANIMATION = 832;
+  const ALTAR_LIGHT_ANIMATION_DELAY = 30;
+  const ALTAR_LIGHT_TICKS = 3;
+  // Wiki, Fire altar (Flamtaer), "Firemaking info": "Fire altar", xp 100, no level. No public recording shows it. The
+  // minigame's page says "the fire altar may need to be relit several times" and names no limit on the experience.
+  const ALTAR_LIGHT_XP = 100;
 
   const STAGE_NOT_STARTED = 0;
   const STAGE_READ_DIARY = 5;
@@ -372,11 +403,13 @@ module.exports = function registerShadesOfMorttonQuest(api) {
   let altarObject = null;
   let altarRestored = false;
   let altarLit = false;
+  /** The flame now burning: a new light replaces it, so an older one's end is not this one's. */
+  let altarFlame = null;
   // The wall loc each temple wall currently shows (null until first swapped from the cache's).
   const wallObjects = TEMPLE_WALLS.map(() => null);
   let wallStep = 0;
-  // Players who have the temple HUD open.
-  const hudShown = new Set();
+  // Players who have the temple HUD open -> the temple tick its numbers are next sent on.
+  const hudShown = new Map();
 
   const held = (player, itemId, amount = 1) =>
     player.getInventory().getAmount(itemId) >= amount;
@@ -415,7 +448,7 @@ module.exports = function registerShadesOfMorttonQuest(api) {
     player.setAttribute(SANCTITY_TENTHS_ATTRIBUTE, Math.max(0, Math.min(1000, Math.round(tenths))));
     // "shades-of-mortton:full-sanctity" { player }: sanctity just reached 100% (rsprox 1846 t9256).
     if (before < 1000 && sanctityOf(player) === 1000) api.emitCustomEvent("shades-of-mortton:full-sanctity", { player });
-    syncTemple(player);
+    if (!hudShown.has(player)) syncTemple(player);
   }
 
   /** The player's own building resources, 0..100%. Saved, unlike sanctity. */
@@ -425,14 +458,25 @@ module.exports = function registerShadesOfMorttonQuest(api) {
 
   function setResources(player, value) {
     player.setAttribute(TEMPLE_RESOURCES_ATTRIBUTE, Math.max(0, Math.min(100, value)));
-    syncTemple(player);
+    if (!hudShown.has(player)) syncTemple(player);
   }
 
-  function syncTemple(player) {
+  function syncTemple(player, onlyChanged = false) {
     const packet = player.getPacketSender();
-    packet.sendConfig(VARP_TEMPLE_REPAIRED, templeRepaired);
-    packet.sendConfig(VARP_TEMPLE_RESOURCES, resourcesOf(player));
-    packet.sendConfig(VARP_TEMPLE_SANCTITY, Math.floor(sanctityOf(player) / 10));
+    for (const [varp, value] of [
+      [VARP_TEMPLE_REPAIRED, templeRepaired],
+      [VARP_TEMPLE_RESOURCES, resourcesOf(player)],
+      [VARP_TEMPLE_SANCTITY, Math.floor(sanctityOf(player) / 10)],
+    ]) {
+      if (!onlyChanged || packet.getVarp(varp) !== value) packet.sendConfig(varp, value);
+    }
+  }
+
+  /** The open status is sent its numbers here and nowhere else. */
+  function refreshStatus(player) {
+    if (!(templeTicks >= hudShown.get(player)) || player.hasBlockingInterface?.() === true) return;
+    hudShown.set(player, templeTicks + STATUS_REFRESH_TICKS);
+    syncTemple(player, true);
   }
 
   function syncTempleRepairOthers(actor) {
@@ -443,8 +487,7 @@ module.exports = function registerShadesOfMorttonQuest(api) {
 
   function showHud(player) {
     if (hudShown.has(player)) return;
-    hudShown.add(player);
-    syncTemple(player);
+    hudShown.set(player, templeTicks + 1);
     player.getPacketSender().sendSubInterface(OVERLAY_HUD_UID, TEMPLE_HUD_INTERFACE, 1);
   }
 
@@ -487,9 +530,36 @@ module.exports = function registerShadesOfMorttonQuest(api) {
     return altarLit ? ObjectIdentifiers.FLAMING_FIRE_ALTAR : ObjectIdentifiers.FIRE_ALTAR;
   }
 
-  /** The altar comes back at full repair, goes out and crumbles again as repair falls. */
+  function altarSounds(sounds) {
+    const [x, y, z] = [FIRE_ALTAR_LOCATION.getX(), FIRE_ALTAR_LOCATION.getY(), FIRE_ALTAR_LOCATION.getZ()];
+    for (const player of world.getPlayers()) {
+      if (!player || !FIRE_ALTAR_LOCATION.isViewableFrom(player.getLocation())) continue;
+      for (const [sound, delay, radius] of sounds) player.getPacketSender().sendAreaSound(sound, x, y, z, 1, delay, radius);
+    }
+  }
+
+  /** A build on the fully repaired temple brings a broken altar back, and everyone at the temple is told. */
+  function restoreAltar() {
+    if (altarRestored || templeRepaired < 100) return;
+    altarRestored = true;
+    refreshAltar();
+    const smoke = Graphic.delayed(ALTAR_SMOKE_GRAPHIC, ALTAR_SMOKE_DELAY);
+    for (const player of world.getPlayers()) {
+      if (!player || !FIRE_ALTAR_LOCATION.isViewableFrom(player.getLocation())) continue;
+      if (inTempleArea(player)) player.getPacketSender().sendTypedMessage(ChatType.SPAM, ALTAR_RESTORED_MESSAGE);
+      player.getPacketSender().sendGraphic(smoke, FIRE_ALTAR_LOCATION);
+    }
+    altarSounds(ALTAR_RESTORED_SOUNDS);
+  }
+
+  function burnOut(flame) {
+    if (altarFlame !== flame || !altarLit) return;
+    altarRestored = false;
+    refreshAltar();
+  }
+
+  /** The altar goes out and crumbles as repair falls. */
   function refreshAltar() {
-    if (templeRepaired >= 100) altarRestored = true;
     if (templeRepaired < ALTAR_BREAKS_BELOW) altarRestored = false;
     if (!altarRestored || templeRepaired < ALTAR_GOES_OUT_BELOW) altarLit = false;
     if (!templeRegionLoaded) return;
@@ -504,19 +574,32 @@ module.exports = function registerShadesOfMorttonQuest(api) {
 
   function setTempleRepaired(value) {
     const next = Math.max(0, Math.min(100, value));
-    if (next === templeRepaired) return;
+    if (next === templeRepaired) {
+      if (value > next) restoreAltar();
+      return;
+    }
     templeRepaired = next;
     for (const player of world.getPlayers()) {
-      if (player) player.getPacketSender().sendConfig(VARP_TEMPLE_REPAIRED, templeRepaired);
+      if (player && !hudShown.has(player)) player.getPacketSender().sendConfig(VARP_TEMPLE_REPAIRED, templeRepaired);
     }
     refreshWalls();
     refreshAltar();
+    restoreAltar();
+  }
+
+  /**
+   * In a player's own turn: a refresh a box held back comes on the tick the box closes (ea271680 t226). The temple lies
+   * in Nature Spirit's swamp area, which passes on its players' turns. That area starts at y 3310: in the temple's four
+   * rows south of it (3306-3309) the refresh comes one tick later, from templeTick.
+   */
+  function duringTurn({ player }) {
+    if (hudShown.has(player)) refreshStatus(player);
   }
 
   /** Once a tick: HUD in the temple area, idle repair decay and sanctity decay. */
   function templeTick() {
     templeTicks++;
-    for (const player of [...hudShown]) {
+    for (const player of [...hudShown.keys()]) {
       if (!isOnline(player) || !inTempleArea(player)) hideHud(player);
     }
     for (const player of world.getPlayers()) {
@@ -530,6 +613,7 @@ module.exports = function registerShadesOfMorttonQuest(api) {
         templeTicks % REPAIR_IDLE_DECAY_TICKS === 0) {
       setTempleRepaired(templeRepaired - 1);
     }
+    for (const player of hudShown.keys()) refreshStatus(player);
   }
 
   function startTempleTask() {
@@ -1055,7 +1139,8 @@ module.exports = function registerShadesOfMorttonQuest(api) {
     inventory.deleteAtSlot(logSlot, 1, false);
     inventory.add(new api.core.Item(recipe.product, 1, log.getMeta()), true);
     player.getSkillManager().addExperiences(Skill.FIREMAKING, recipe.doses * PYRE_XP_PER_DOSE);
-    player.sendMessage("You use the sacred oil on the logs and get pyre logs.");
+    player.getPacketSender().sendTypedMessage(api.core.ChatType.SPAM, "You use the sacred oil on the logs and get pyre logs.");
+    player.getPacketSender().sendSound(OIL_POUR_SOUND, 1, 0);
     if (quest.getStage(player) < STAGE_CREATED_PYRE_LOGS) {
       quest.setStage(player, STAGE_CREATED_PYRE_LOGS);
     }
@@ -1262,6 +1347,11 @@ module.exports = function registerShadesOfMorttonQuest(api) {
     player.setAttribute(ACTION_ATTRIBUTE, token);
     const run = () => {
       if (!isOnline(player) || player.getAttribute(ACTION_ATTRIBUTE) !== token) return;
+      // The dying neither build nor sanctify.
+      if (player.getHitpoints?.() <= 0) {
+        player.setAttribute(ACTION_ATTRIBUTE, null);
+        return;
+      }
       if (!player.getLocation().equals(token.start)) {
         player.setAttribute(ACTION_ATTRIBUTE, null);
         return;
@@ -1503,6 +1593,16 @@ module.exports = function registerShadesOfMorttonQuest(api) {
     return true;
   }
 
+  /** Every vial put in the flame: the reach and the pour. */
+  function pour(player) {
+    player.performAnimation(new api.core.Animation(SANCTIFY_ANIMATION));
+    player.getPacketSender().sendSound(OIL_POUR_SOUND, 1, 0);
+  }
+
+  function showBox(player, box) {
+    player.getDialogueManager().startDialogues(new api.core.DialogueChainBuilder().add(box));
+  }
+
   const doseCount = (itemId, chain) => 4 - chain.indexOf(itemId);
 
   /** Serum 207 placed in the sacred flame becomes serum 208: 20% needed, 5% a dose. */
@@ -1510,13 +1610,18 @@ module.exports = function registerShadesOfMorttonQuest(api) {
     for (const [serumId, permanentId] of SERUM_207_TO_208) {
       if (player.getInventory().getAmount(serumId) <= 0) continue;
       const cost = doseCount(serumId, SERUM_207_ITEM_IDS) * SERUM_COST_TENTHS_PER_DOSE;
-      if (sanctityOf(player) < Math.max(SERUM_MIN_SANCTITY_TENTHS, cost)) return "sanctity";
+      if (sanctityOf(player) < Math.max(SERUM_MIN_SANCTITY_TENTHS, cost)) {
+        showBox(player, new api.core.StatementDialogue(0, SERUM_SANCTITY_MESSAGE));
+        return "refused";
+      }
       player.getInventory().deleteNumber(serumId, 1);
       player.getInventory().adds(permanentId, 1);
       setSanctity(player, sanctityOf(player) - cost);
       player.setAttribute(MADE_PERM_SERUM_ATTRIBUTE, true);
       setMulti(player);
-      player.sendMessage("You sanctify the serum in the sacred flame.");
+      pour(player);
+      // Live's box shows the 3-dose serum 207 whatever the vial's doses (two of them in ea271680 t219).
+      showBox(player, new api.core.ItemStatementDialogue(0, ItemIdentifiers.SERUM_207_3_, SERUM_SANCTIFIED_MESSAGE));
       return "done";
     }
     return "none";
@@ -1531,7 +1636,8 @@ module.exports = function registerShadesOfMorttonQuest(api) {
       player.getInventory().deleteNumber(oilId, 1);
       player.getInventory().adds(sacredId, 1);
       setSanctity(player, sanctityOf(player) - cost);
-      player.sendMessage("You carefully sanctify the oil in the sacred flame.");
+      pour(player);
+      player.getPacketSender().sendTypedMessage(api.core.ChatType.SPAM, "You carefully sanctify the oil in the sacred flame.");
       if (quest.getStage(player) < STAGE_CREATED_SACRED_OIL) {
         quest.setStage(player, STAGE_CREATED_SACRED_OIL);
       }
@@ -1551,6 +1657,7 @@ module.exports = function registerShadesOfMorttonQuest(api) {
           made++;
           return true;
         }
+        if (result === "refused") return false;
         if (result === "sanctity") {
           player.sendMessage("You don't have enough sanctity to do that.");
           return false;
@@ -1565,8 +1672,9 @@ module.exports = function registerShadesOfMorttonQuest(api) {
     if (sanctifyGate(player, "the serum")) sanctifyLoop(player, [sanctifySerumOnce]);
   }
 
+  /** Olive oil on the flame: all the oil, then on to the serum 207 (both recordings). */
   function sanctifyOil(player) {
-    if (sanctifyGate(player, "oil")) sanctifyLoop(player, [sanctifyOilOnce]);
+    if (sanctifyGate(player, "oil")) sanctifyLoop(player, [sanctifyOilOnce, sanctifySerumOnce]);
   }
 
   /** The lit altar's left-click Use: olive oil first, then serum 207. */
@@ -1590,7 +1698,7 @@ module.exports = function registerShadesOfMorttonQuest(api) {
       );
       return;
     }
-    if (!altarRestored) {
+    if (!altarHoldsFlame()) {
       player.sendMessage("The temple needs to be repaired before the fire altar can be lit.");
       return;
     }
@@ -1602,9 +1710,39 @@ module.exports = function registerShadesOfMorttonQuest(api) {
       player.sendMessage("The fire altar is already lit.");
       return;
     }
+    // A build or a sanctify loop ends here.
+    player.setAttribute(ACTION_ATTRIBUTE, null);
+    attemptAltarLight(player, player.getLocation().clone());
+  }
+
+  /** Below 90% repair a flame would go out at once, so it cannot be lit. */
+  function altarHoldsFlame() {
+    return altarRestored && templeRepaired >= ALTAR_GOES_OUT_BELOW;
+  }
+
+  function mayLightAltar(player, start) {
+    return isOnline(player) && player.getLocation().equals(start) && !(player.getHitpoints?.() <= 0)
+      && !player.isTeleportingReturn?.() && altarHoldsFlame() && !altarLit && held(player, ItemIdentifiers.TINDERBOX);
+  }
+
+  /** The task is the player's own, so another click, a step or a fight ends the attempt. */
+  function attemptAltarLight(player, start) {
+    player.performAnimation(new Animation(ALTAR_LIGHT_ANIMATION, ALTAR_LIGHT_ANIMATION_DELAY));
+    TaskManager.submit(new CountdownTask(player.getIndex(), ALTAR_LIGHT_TICKS, () => {
+      if (mayLightAltar(player, start)) igniteAltar(player);
+    }));
+  }
+
+  /** The one whose flame it is gets the experience: once a flame, and only for one that burns. */
+  function igniteAltar(player) {
     altarLit = true;
     refreshAltar();
+    altarSounds([ALTAR_LIT_SOUND]);
+    const flame = {};
+    altarFlame = flame;
+    later(ALTAR_FLAME_TICKS, () => burnOut(flame));
     player.sendMessage("You light the temple fire.");
+    player.getSkillManager().addExperiences(Skill.FIREMAKING, ALTAR_LIGHT_XP);
   }
 
   /** The minigame's funeral pyres (minigames/ShadesOfMortton.plugin.js) bring the quest's two steps. */
@@ -1736,4 +1874,5 @@ module.exports = function registerShadesOfMorttonQuest(api) {
   api.onCustomEvent("shades-of-mortton:burning", cremated);
   api.onRegionLoaded(installAltar);
   api.onPlayerLogin(handleLogin);
+  api.onCustomEvent("mort-myre:process", duringTurn);
 };

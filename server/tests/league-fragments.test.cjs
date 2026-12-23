@@ -454,12 +454,17 @@ test("Larger Recharger, Divine Restoration and Slay All Day", () => {
 test("Absolute Unit and Drakan's Touch at their set tiers", () => {
   const player = warrior("unit", 300);
   equip(player, 9, 20);
-  const hit = { damage: 20, getDamage() { return this.damage; }, setDamage(value) { this.damage = value; } };
+  const { HitDamage, HitMask } = PluginManager.getCoreApi();
+  const hit = new HitDamage(20, HitMask.RED);
   Effects.incomingDamage(player, hit, { attacker: { isNpc: () => true } });
-  assert.equal(hit.damage, 14, "30% less from monsters at 2 pieces");
-  const pvp = { damage: 20, getDamage() { return this.damage; }, setDamage(value) { this.damage = value; } };
+  assert.equal(hit.getDamage(), 14, "30% less from monsters at 2 pieces");
+  const last = new HitDamage(20, HitMask.RED);
+  last.capTo(1);
+  Effects.incomingDamage(player, last, { attacker: { isNpc: () => true } });
+  assert.equal(last.getDamage(), 1, "the share comes off the roll");
+  const pvp = new HitDamage(20, HitMask.RED);
   Effects.incomingDamage(player, pvp, { attacker: { isNpc: () => false } });
-  assert.equal(pvp.damage, 20, "not from players");
+  assert.equal(pvp.getDamage(), 20, "not from players");
   const touch = warrior("touch", 300);
   equip(touch, 3, 5);
   assert.equal(Fragments.setTier(touch, 6), 1, "Unholy Ranger and Unholy Wizard both list Drakan's Touch");
@@ -611,7 +616,7 @@ test("Bottomless Quiver saves before plugin-owned ammunition, and never chinchom
   };
   Math.random = () => 0;
   shoot(12926);
-  assert.deepEqual(owned, [], "a blowpipe's dart and scales saved before its plugin consumes them");
+  assert.deepEqual(owned, [], "a blowpipe's scales saved before its plugin consumes them");
   shoot(10033);
   assert.deepEqual(owned, [10033], "a chinchompa is thrown as usual");
 });
@@ -877,4 +882,13 @@ test("another league's character gets none of it", () => {
   } finally {
     worldLeague = 3;
   }
+});
+
+test("Bottomless Quiver rolls a blowpipe's dart apart from its scales", () => {
+  const player = warrior("darter", 10);
+  equip(player, 4);
+  Math.random = () => 0.1;
+  assert.equal(emit("combat:dart-saving", { player, saved: false }).saved, true);
+  Math.random = () => 0.9;
+  assert.equal(emit("combat:dart-saving", { player, saved: false }).saved, false);
 });

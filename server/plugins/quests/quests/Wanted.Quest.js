@@ -398,8 +398,9 @@ module.exports = function registerWantedQuest(api) {
     return hasItem(player, SOLUSS_HAT_ITEM_ID);
   }
 
+  /** In any bank tab, not carried. */
   function bankHasHat(player) {
-    return Number(player.getBank?.()?.getAmount?.(SOLUSS_HAT_ITEM_ID) ?? 0) > 0;
+    return !hasHat(player) && api.core.Bank.owns(player, SOLUSS_HAT_ITEM_ID);
   }
 
   function wearsInitiateArmour(player) {
@@ -885,7 +886,7 @@ module.exports = function registerWantedQuest(api) {
       if (stepId === "ANzKYK") return false; // only routed here after asking Tiffy
       if (stepId === "w_d7ap") return wearsInitiateArmour(player);
       if (stepId === "OUdNKz") return hasHat(player);
-      if (stepId === "T0nCk0") return !hasHat(player) && bankHasHat(player);
+      if (stepId === "T0nCk0") return bankHasHat(player);
       if (stepId === "bv_oxV") return !hasHat(player) && !bankHasHat(player);
       return null;
     }

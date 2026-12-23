@@ -76,7 +76,6 @@ module.exports = function registerMakingFriendsWithMyArmQuest(api) {
     ObjectIdentifiers,
     PrayerHandler,
     Skill,
-    StatementDialogue,
   } = api.core;
   const { refreshQuestList, registerQuest, startTranscript } = require("../QuestRuntime");
 
@@ -87,11 +86,6 @@ module.exports = function registerMakingFriendsWithMyArmQuest(api) {
   const PAGE = "Making Friends with My Arm";
   const LARRY_COAST_BOATS = new Set(["peng_boat_rell", "peng_boat_3ops"]);
   const LARRY_COAST_TILE = [2708, 3732];
-  // The boat at Weiss (the same boat as the iceberg's, standing at Weiss) takes anyone back to Rellekka (Wiki). Cold War's boat handler
-  // leaves this tile to us; the ride is Cold War's own (cold-war:sail): the message, the fade, the ship journey and the arrival at the
-  // pier, as rsprox 227/910597 ticks 21746-21757 shows it.
-  const WEISS_BOAT_TILE = [2843, 3967];
-  const RELLEKKA_BOAT_MESSAGE = "You navigate Larry's boat back to Rellekka...";
   // Recordings 1767 and 1768 show all three lines; their selection weights are not known.
   const LARRY_ICEBERG_LINES = [
     "Did I ever tell you about this one time...",
@@ -646,7 +640,10 @@ module.exports = function registerMakingFriendsWithMyArmQuest(api) {
 
   function talkToBoulder(event) {
     const { player, npcId } = event;
-    if (npcId !== BOULDER_NPC_ID) return;
+    if (npcId !== BOULDER_NPC_ID) return false;
+    // His own page has only the talk after the quest ("Hey, friend of Snowflake!"). Between this quest's talk and its
+    // end no source has him say anything, so he stays silent there.
+    if (quest.isComplete(player)) return false;
     const stage = quest.getStage(player);
     if (stage < STAGE_ARRIVED || stage >= STAGE_BOULDER) return;
     event.handled = true;
@@ -1159,17 +1156,6 @@ module.exports = function registerMakingFriendsWithMyArmQuest(api) {
   function handleObjectInteraction(event) {
     const { player, objectId } = event;
     if (!player) return;
-    if (CacheDefinitions.getLocNames().get(objectId) === "peng_boat_ice"
-      && event.location?.x === WEISS_BOAT_TILE[0] && event.location?.y === WEISS_BOAT_TILE[1]) {
-      const ride = { player, toIceberg: false, handled: false };
-      // The message is shown on the click and again on the arrival (the recording), the second once the ride's fade back is over.
-      ride.after = () => StatementDialogue.send(player, RELLEKKA_BOAT_MESSAGE, false);
-      api.emitCustomEvent("cold-war:sail", ride);
-      if (!ride.handled) return;
-      event.handled = true;
-      StatementDialogue.send(player, RELLEKKA_BOAT_MESSAGE, false);
-      return;
-    }
     if (objectId === WRECKED_BOAT_OBJECT_ID) {
       event.handled = true;
       searchWreck(player);

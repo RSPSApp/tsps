@@ -20,6 +20,9 @@ class SkillEntered implements EnteredAmountAction {
     }
 
 }
+/** Why a current level rose with nobody healing or boosting it: natural restoration, or the levels gained. */
+export type LevelRiseCause = "regeneration" | "level-up";
+
 export class SkillManager {
     public static readonly AMOUNT_OF_SKILLS: number = Skill.values().length;
     // Wiki (Experience): a skill's experience is capped at 200,000,000.
@@ -202,7 +205,7 @@ export class SkillManager {
             // nothing else and keeps any boost or drain (issue #2040; rsprox 1098 shows Hitpoints
             // 3/11 going to 4/12). Publish it and the native stats before feedback hooks run. The
             // message, graphic, pop-up and whether skilling stops belong to the SkillLevelUp plugin.
-            this.setCurrentLevels(skill, this.getCurrentLevel(skill) + level);
+            this.setCurrentLevels(skill, this.getCurrentLevel(skill) + level, true, "level-up");
             PluginManager.emitPlayerLevelUp({
                 player: this.player,
                 skill,
@@ -553,16 +556,17 @@ export class SkillManager {
      * @param skill The skill to set current/temporary level for.
      * @param level The level to set the skill to.
      * @param refresh If true, the skill's strings will be updated.
+     * @param cause Why the level rises by itself, for listeners; nothing for everything else (a heal, a potion, a drain).
      * @return The Skills instance.
      */
-    public setCurrentLevel(skill: Skill, level: number, refresh: boolean): SkillManager {
+    public setCurrentLevel(skill: Skill, level: number, refresh: boolean, cause?: LevelRiseCause): SkillManager {
         const index = skill.getIndex();
         const previous = this.skills.level[index];
         const current = level < 0 ? 0 : level;
         this.skills.level[index] = current;
         if (previous !== current) {
             PluginManager.emitCustomEvent("skills:current-level-changed", {
-                player: this.player, skill, previous, current,
+                player: this.player, skill, previous, current, cause,
             });
         }
         if (refresh) {
@@ -589,10 +593,10 @@ export class SkillManager {
         return this;
     }
 
-    setCurrentLevels(skill: Skill, level: number, refresh = true) {
+    setCurrentLevels(skill: Skill, level: number, refresh = true, cause?: LevelRiseCause) {
         // Java parity: this method updates the temporary/current level only.
         // Max/real level is managed through setMaxLevels/setMaxLevel.
-        return this.setCurrentLevel(skill, level, refresh);
+        return this.setCurrentLevel(skill, level, refresh, cause);
     }
 
     public setCurrentLevelCombat(skill: Skill, level: number) {
@@ -612,7 +616,7 @@ export class SkillManager {
         return this.increaseCurrentLevel(skill, amount, this.getMaxLevel(skill) + amount);
     }
 
-    increaseCurrentLevel(skill: Skill, amount: number, max: number) {
+    increaseCurrentLevel(skill: Skill, amount: number, max: number, cause?: LevelRiseCause) {
         if (amount > 0) {
             // A restore or boost, whatever its source: plugins may change `amount` (a league
             // passive's Prayer gain); `max` stays the caller's cap.
@@ -627,10 +631,10 @@ export class SkillManager {
             return;
         }
         if ((curr + amount) > max) {
-            this.setCurrentLevels(skill, max);
+            this.setCurrentLevels(skill, max, true, cause);
             return;
         }
-        this.setCurrentLevels(skill, curr + amount);
+        this.setCurrentLevels(skill, curr + amount, true, cause);
     }
 
     public decreaseCurrentLevel(skill: Skill, amount: number, minimum: number) {

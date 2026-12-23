@@ -110,24 +110,27 @@ module.exports = function attachEaglesPeakBronze(api, ep) {
     const bit = WINCHES.get(event.objectId);
     if (!bit || !inRoom(event.player)) return false;
     const { player } = event;
-    const wound = state.get(player, VARBIT.WINCHES);
-    if (state.get(player, VARBIT.NET_TRAP) !== 1 || (wound & bit) !== 0) {
+    if (state.get(player, VARBIT.NET_TRAP) !== 1 || (state.get(player, VARBIT.WINCHES) & bit) !== 0) {
       player.sendMessage(TEXT.WINCH_AGAIN);
       return true;
     }
-    const now = wound | bit;
+    ep.afterArrival(player, () => wind(player, bit));
+    return true;
+  }
+
+  function wind(player, bit) {
+    const now = state.get(player, VARBIT.WINCHES) | bit;
     state.set(player, VARBIT.WINCHES, now);
     player.sendMessage(TEXT.WINCH_WOUND);
     ep.animate(player, SEQ.WINCH);
     ep.sound(player, SOUND.WINCH);
-    if (now !== ALL_WINCHES) return true;
+    if (now !== ALL_WINCHES) return;
     // The fourth winch drops the trap; the pedestal is there two ticks on (t1158-1160).
     state.set(player, VARBIT.NET_TRAP, 0);
     const scene = Scenes.get(player);
     setTrap(scene, LOC.TRAP_DROP, TRAP_TILE);
     ep.sound(player, SOUND.TRAP_RESET);
     Scenes.later(scene, 2, () => setTrap(scene, LOC.PEDESTAL, PEDESTAL_TILE));
-    return true;
   }
 
   function takeFeather(event) {

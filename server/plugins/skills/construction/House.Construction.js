@@ -47,12 +47,14 @@ const TipJar = require("./TipJar.Construction");
 const Bookcase = require("./Bookcase.Construction");
 const Scrying = require("./Scrying.Construction");
 const CapeHanger = require("./CapeHanger.Construction");
+const LeagueHall = require("./LeagueHall.Construction");
 const Trophies = require("./Trophies.Construction");
 const MahoganyHomes = require("./MahoganyHomes.Construction");
 const CarpenterOutfit = require("./CarpenterOutfit.Construction");
 const MaxHouse = require("./MaxHouse.Construction");
 const Nexus = require("./Nexus.Construction");
 const ClockworkToys = require("./ClockworkToys.Construction");
+const DropWarning = require("./DropWarning.Construction");
 
 const HAMMER_ID = ItemIdentifiers.HAMMER;
 const HAMMERS = [HAMMER_ID, ItemIdentifiers.IMCANDO_HAMMER, ItemIdentifiers.IMCANDO_HAMMER_OFF_HAND_];
@@ -323,6 +325,7 @@ function enterHouse(player, buildingMode, diaryEntryContext = null, via = "telep
   syncKickOption(player);
   GoblinDecorations.onHouseEnter(player, house);
   if (house?.owner === player) Ornaments.syncVarbits(house);
+  LeagueHall.onHouseEnter(player, house);
   SuperiorGarden.onHouseEnter(player, house);
   if (via === "options") player.sendMessage(buildingMode ? "Building mode is now on." : "Building mode is now off.");
   if (canCreditDiaryTask && house.owner === player && houseFor(player) === house) {
@@ -510,6 +513,7 @@ function arriveAsGuest(player, owner, house) {
   api.emitCustomEvent("combat:clear-burn", { target: player });
   lastVisited.set(player, owner.getUsername());
   player.getPacketSender().sendVarbit(HOUSE_LOCKED_VARBIT, house.save.locked ? 1 : 0);
+  LeagueHall.onHouseEnter(player, house);
 }
 
 /** Friend's house: Ironmen are refused at once (a Group Ironman may still name a group member); anyone else names the host. */
@@ -1866,7 +1870,7 @@ function onObject(event) {
 }
 
 function onItemOnObject(event) {
-  if (Ornaments.useScroll(event) || Altars.offerHouseBones(event) || Storage.storeItemOnFurniture(event)) return true;
+  if (Ornaments.useScroll(event) || Altars.offerHouseBones(event) || Storage.storeItemOnFurniture(event) || LeagueHall.useItem(event)) return true;
   if ((event.itemId === TINDERBOX_ID || event.itemId === ItemIdentifiers.MARRENTILL) && Altars.lightHouseBurner(event)) return true;
   if (!HAMMERS.includes(event.itemId) && event.itemId !== SAW_ID) return false;
   return openBuildMenu(event);
@@ -1893,7 +1897,8 @@ function handleFurnitureAction(event) {
     || (action === "play" && Altars.playHouseInstrument(event))
     || (action === "open" && Storage.openHouseFurniture(event))
     || (action === "close" && Storage.closeHouseFurniture(event))
-    || (["search", "view", "jars"].includes(action ?? "") && Storage.openHouseStorage(event))) event.handled = true;
+    || (["search", "view", "jars"].includes(action ?? "") && Storage.openHouseStorage(event))
+    || LeagueHall.useFurniture(event)) event.handled = true;
 }
 
 // Cache-native ready poses for the seven parlour chairs, in furniture-menu order.
@@ -2259,6 +2264,7 @@ function attach(api) {
     ...Data.CONSTRUCTION_BUILDABLES.flatMap(buildable => buildable.objectIds.filter(id => id >= 0)),
     ...Object.values(Instance.CURTAIN_WALL_DECO),
     ...Heraldry.locIds(),
+    ...LeagueHall.locIds(),
   ])];
   EstateAgent.attachEstateAgents(api);
   Servants.attachServants(api);
@@ -2291,11 +2297,13 @@ function attach(api) {
   BossLair.attachBossLair(api);
   Scrying.attachScrying(api);
   CapeHanger.attachCapeHanger(api);
+  LeagueHall.attachLeagueHall(api);
   Trophies.attachTrophies(api);
   MahoganyHomes.attachMahoganyHomes(api);
   CarpenterOutfit.attachCarpenterOutfit(api);
   Nexus.attachNexus(api);
   ClockworkToys.attachClockworkToys(api);
+  DropWarning.attachDropWarning(api);
   api.persistAttribute(HOUSE_ATTRIBUTE, defaultHouse());
   api.onObjectFirstClick(HOUSE_PORTAL_IDS, openPortalMenu);
   api.onObjectSecondClick(HOUSE_PORTAL_IDS, enterNormalHouse);

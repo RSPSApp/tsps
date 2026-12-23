@@ -25,6 +25,7 @@ const IceDemon = require('../plugins/minigames/cox/IceDemon.ChambersOfXeric');
 const Thieving = require('../plugins/minigames/cox/Thieving.ChambersOfXeric');
 const Tightrope = require('../plugins/minigames/cox/Tightrope.ChambersOfXeric');
 const Crabs = require('../plugins/minigames/cox/Crabs.ChambersOfXeric');
+const { withRolls } = require('./helpers/roll-hit.cjs');
 for (const unit of ['Resources', 'Tekton', 'Muttadiles', 'Vanguards', 'Vasa', 'Scavengers', 'Mystics', 'Shamans', 'Guardians', 'Vespula', 'Olm']) require(`../plugins/minigames/cox/${unit}.ChambersOfXeric`);
 
 /** NPCs the raid spawned. */
@@ -115,6 +116,8 @@ function fakePlayer(name, location = new Location(1234, 3566, 0)) {
       addExperiences() {},
     }),
     getInventory: () => fakeInventory(p.inventory),
+    getEquipment: () => ({ getAmount: () => 0 }),
+    getBanks: () => [],
     interfaceId: -1,
     getInterfaceId: () => p.interfaceId,
     getPacketSender() {
@@ -717,10 +720,10 @@ test('a Challenge Mode raid loads every room without errors', () => {
   leader.getEquipment = () => ({ getItems: () => [] });
   const rolledHit = (value) => {
     const damage = { value, getDamage() { return this.value; }, setDamage(v) { this.value = v; } };
-    const hit = {
+    const hit = withRolls({
       getAttacker: () => leader, getCombatType: () => CombatType.RANGED, getSpell: () => null,
       getHits: () => [damage], updateTotalDamage() {}, getTotalDamage: () => damage.value,
-    };
+    });
     return { damage, hit };
   };
   const rolled = rolledHit(30);

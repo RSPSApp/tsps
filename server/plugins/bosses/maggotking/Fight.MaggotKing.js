@@ -910,6 +910,6 @@ function attach(api) {
 }
 
 module.exports = {
-  Fight, attach, FLOOR, BILE_POISON, BILE_STICKY, CARRION, fightOf, standardAirborne,
+  Fight, attach, FLOOR, ROWS, BILE_POISON, BILE_STICKY, CARRION, fightOf, standardAirborne,
   VAMPYRIUM_WEAPONS, PULSE_DAMAGE, CARRION_DAMAGE, FRAGMENT_DAMAGE,
 };

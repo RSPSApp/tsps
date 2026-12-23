@@ -62,8 +62,8 @@ module.exports = function registerTheFeudQuest(api) {
     return buildJournal(handle.getStage(player), facts);
   }
 
-  const owns = (player, id) => player.getInventory().getAmount(id) > 0 || (player.getBank?.()?.getAmount?.(id) ?? 0) > 0
-    || (player.getEquipment?.()?.getItems?.() ?? []).some((item) => item?.getId?.() === id);
+  /** Carried, worn or in any bank tab. */
+  const owns = (player, id) => core.Bank.owns(player, id);
 
   /** Ali pays during the talk (t5840); a completion that skipped it (a quest pack) pays here, with the scroll's items. */
   function reward(player) {

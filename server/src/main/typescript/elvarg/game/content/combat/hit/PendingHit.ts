@@ -227,10 +227,12 @@ export class PendingHit {
                 const dealt = Math.max(0, Math.floor(delayOrConfig.damage ?? 0));
                 const unhurt = this.targetTakesNothing();
                 if (unhurt) this.blockedDamage = dealt;
-                const amount = unhurt ? 0 : Math.min(target.getHitpoints(), dealt);
-                this.hits = [unhurt ? new HitDamage(dealt, HitMask.RED).block() : new HitDamage(amount, HitMask.RED).markCounted()];
+                const damage = new HitDamage(dealt, HitMask.RED);
+                if (unhurt) damage.block();
+                else damage.markCounted().capTo(target.getHitpoints());
+                this.hits = [damage];
                 this.accurate = true;
-                this.totalDamage = amount;
+                this.totalDamage = damage.getDamage();
                 this.experience = false;
                 this.protectionBypassed = true;
             } else {
@@ -301,6 +303,11 @@ export class PendingHit {
 
     public getTotalDamage(): number {
         return this.totalDamage;
+    }
+
+    /** getTotalDamage before the splats were cut to the health the target had left (HitDamage.capTo). */
+    public getUncappedDamage(): number {
+        return this.hits.reduce((sum, damage) => sum + damage.getUncappedDamage(), 0);
     }
 
     public capDamageToBudget(): void {
@@ -404,6 +411,29 @@ export class PendingHit {
             hit.setDamage(damage);
         }
         this.updateTotalDamage();
+    }
+
+    /**
+     * Changes what each splat rolled (a boss that takes half, a prayer that lets a share through) and
+     * cuts it to the target's health again, as OSRS does: the roll is reduced first. Reducing the
+     * damage already cut to the health left would turn the 1 that finishes the target into a 0.
+     * The splats of a cut hit share that health, so a later one can use what an earlier, now
+     * smaller, one leaves.
+     */
+    public changeRolls(change: (rolled: number) => number): void {
+        let left = this.hits.some((hit) => hit.isCapped())
+            ? this.hits.reduce((sum, hit) => sum + hit.getDamage(), 0)
+            : undefined;
+        for (const hit of this.hits) {
+            hit.changeRoll(change, left);
+            if (left !== undefined) left -= hit.getDamage();
+        }
+        this.updateTotalDamage();
+    }
+
+    /** changeRolls by a factor: 0.5 lets half of each roll through. */
+    public multiplyRolls(factor: number): void {
+        this.changeRolls((rolled) => rolled * factor);
     }
 
     /**

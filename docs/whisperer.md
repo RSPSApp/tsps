@@ -10,7 +10,7 @@ Specials retain teleport preparation and actor materialization at+6 seeds/+5 col
 
 Binding uses the melee transformation, cast sequence10254 and cast/impact graphics177/2466. Captured Chebyshev distances3/4/5-or-more select200/180/170cycles; the corresponding impact occurs at+7/+6/+6. A real freeze counter cancels the impact and releases the player. After the third special, below100HP cancels pursuit and restores autos two ticks later while preserving the launched bind's original deadline. Crossing the next special threshold replaces the post-special bind. No optional-bind skip probability is invented.
 
-Every owned boss, figure, tentacle, column and soul has `combat:no-regen` before area ownership through removal. Final death freezes kill time, restores sanity and grades actual avoidable damage; protected melee chip preserves perfection. Death/exit/logout removes actors and resets realm/HUD state. Counts, PBs, first-five-kill grave discounts, native personal/world statistics and normal combat achievements persist. Slayer assignments exclude speed awards. An Awakener's orb offers an awakened kill: its own count (varp 3972), 250 HP enrage with awakened stats (her awakened levels over her own attack and defence bonuses, which the Wiki's Awakened infobox, revision 15432211, gives unchanged), 3/64 uniques, no Slayer bonuses. Open: the ancient blood ornament kit.
+Every owned boss, figure, tentacle, column and soul has `combat:no-regen` before area ownership through removal. Final death freezes kill time, restores sanity and grades actual avoidable damage; protected melee chip preserves perfection. Death/exit/logout removes actors and resets realm/HUD state. Counts, PBs, first-five-kill grave discounts, native personal/world statistics and normal combat achievements persist. Slayer assignments exclude speed awards. Desert Treasure II's own fight has a weaker Whisperer (the last section). An Awakener's orb offers an awakened kill: its own count (varp 3972), 250 HP enrage with awakened stats (her awakened levels over her own attack and defence bonuses, which the Wiki's Awakened infobox, revision 15432211, gives unchanged), 3/64 uniques, no Slayer bonuses. Open: the ancient blood ornament kit.
 
 ## Primary sources and capture boundaries
 
@@ -192,3 +192,58 @@ disturb in the Shadow Realm (no recording; it exits at once), headbar fills with
 questions above.
 
 With the normal column layout at most three of the five awakened screeches can be hidden from: awakened column count and health are unrecorded, so this is ours, not parity.
+
+## The kill in the Shadow Realm, 22 December 2026
+
+She pulls every player into the Shadow Realm for her last 140 HP, so nearly every kill ends there. Her loot used to be
+laid on her tile in that realm, one tick before the player was moved back to the cathedral, where it could not be seen
+or taken; the kill count, the drop message and the collection log still said it was theirs.
+
+The 16 post-quest kills in 3281 (8), 3285 (6) and 3299 (2, one of them awakened) all run the same way, counted from the
+death animation 10260:
+
+| Tick | Post-quest and awakened | Desert Treasure II (1703, one kill, animation 10261) |
+| --- | --- | --- |
+| +4 | script 1833 fades out, sound 3963 | |
+| +5 | the player is in the cathedral as it fades in; she stays behind, out of view | |
+| +6 | kill count, duration and the loot, in the cathedral | kill count, drop message and the fade out |
+| +7 | | the player is in the cathedral as it fades in, and the loot is there |
+
+- Loot goes to the same tile of the cathedral (`npc-drops:location`), whichever realm she dies in.
+- 12204's `deathTicks` is hand-set to 6. The captured 5 (`npc-captured-death-ticks.json`) is the tick the player changes
+  realm and loses sight of her, not her removal.
+- After the quest's kill the private cathedral ends a tick after the count while the player stays standing there. What
+  they own in her arena now stays, with its owner and its remaining time, instead of being removed with the instance.
+  The instance's copies of the quest's keys and schematics, all outside the arena, still go with it.
+- Not changed: live lays the loot up to 3 tiles from her south-west tile, in a direction that varies between kills
+  (3281 2761 at +1,+3; 3851 at +3,+1; 4563 at -1,+3). Ours lies on her south-west tile. The rule is not known.
+
+`server/tests/whisperer-loot.test.cjs` plays each of these kills and picks the loot up.
+
+## Desert Treasure II's Whisperer, 22 December 2026
+
+The quest's kill used to be the post-quest fight: level 791 with 900 hitpoints. The quest has a weaker Whisperer of its
+own (12206, and 12207 while she binds), recorded in the one quest kill there is (1703, ticks 15842-16251).
+`questFight` in `whisperer.json` holds what differs; her levels, bonuses, drops and immunities come with 12206.
+
+| | Post-quest | Desert Treasure II | Source |
+| --- | --- | --- | --- |
+| NPC, level | 12204/12205, 791 | 12206/12207, 587 | 1703; health bar NPC varp 1683 at 15846 |
+| Hitpoints | 900 | 660 | 1703, 15846 |
+| Specials at | 720, 495, 270 | 528, 363, 198 (80, 55, 30%) | 1703: still a volley with 530, 367 and 202 left, a special with 498, 306 and 148 |
+| Heals to at the enrage | 140 | 100 | 1703, 16154; Wiki quest guide |
+| Enraged shots | every 2 ticks | every 3 ticks | 1703: 28 shots, 16161-16242 |
+| Max hits: magic, ranged, melee | 36, 40, 42 (x2) | 26, 28, 30 (x2) | Wiki infobox (Quest); ranged 28 recorded at 15883 and 16224 |
+| Tentacle | 20 damage, 20 sanity | 10 damage, 10 sanity | 1703, 15857, 15983 and 16179; Wiki, Tentacle |
+| Death animation | 10260 | 10261, 6 ticks before the kill count | 1703, 16245 and 16251 |
+
+- Her melee runs from 16, the lowest hit recorded (16+16, 22+22), to the Wiki's 30. The lower bound is ours.
+- Unchanged: a failed screech and a failed soul chant do what they do post-quest. The Wiki disagrees with itself (its
+  infobox gives the quest form 45 and 50, its quest guide 35 and 30 with a smaller heal), and the recording fails neither.
+- The Odd Figure is hidden from a player between the kill and the end of the quest: 1703 has no 12203 from 16251 until
+  the player leaves Lassar. She is also hidden until the cathedral's cutscene ends (12203 from 15829), as the cutscene's
+  own copy (12213) stands on her tile. Other players still see her.
+- The map's own 12206 (`npc-spawns.json`, 2399,6369) no longer spawns, as 12204's already did not. She stood in the
+  Shadow Realm's cathedral, outside any fight, and dropped the full loot.
+
+`server/tests/whisperer-quest-boss.test.cjs` plays the quest's fight, and the post-quest one beside it.

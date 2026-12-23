@@ -263,15 +263,15 @@ function modifyHit({ npc, hit }) {
   const rear = stunned && Model.behind(Common.data.arena.centre, fight.stunFace, fight.hazards.playerTile());
   const aura = fight.enraged && fight.hazards.inAura();
   const maximum = DamageFormulas.sourceMaxHit(fight.player, type);
-  for (const part of hit.getHits()) {
-    let damage = part.getDamage();
+  hit.changeRolls((rolled) => {
+    let damage = rolled;
     if (type === CombatType.RANGED && (rear || aura)) damage = Math.max(damage, Math.floor(maximum * (rear ? 0.65 : 0.2)));
     if (type === CombatType.MAGIC && (rear || aura)) damage *= 2;
     if (stunned && !rear) damage = Math.min(10, damage);
     if (fight.special) damage = Math.floor(damage * 2 / 3);
-    part.setDamage(damage);
-    part.onApplied(taken => fight.afterDamage(taken, rear));
-  }
+    return damage;
+  });
+  for (const part of hit.getHits()) part.onApplied(taken => fight.afterDamage(taken, rear));
   // rsprox 227: the boss's own hit sound, an area sound at its centre, on every hit it takes.
   hit.getHits()[0]?.onApplied(() => {
     if (fight.alive() || fight.over) Common.areaSound(fight.player, fight.session.area, Common.data.arena.centre, "bossHit");

@@ -36,7 +36,7 @@ The world-configuration reference is generated from the plugin declarations. On 
 
 ## Perks (`deadman/Perks.DeadmanMode.js`)
 
-Iteration: permanent Deadman (world 345) only. A Deadman character uses Chivalry, Rigour and Augury without their Defence level, keeps God Wars kill count on leaving, earns four times the Pest Control points and is paid 30,000 coins a pyramid top (Wiki: Deadman Mode#Changes, 12 and 26 March 2025, 21 January 2026). Not verified: whether the client's prayer book still greys these prayers out.
+Iteration: permanent Deadman (world 345) only. A Deadman character uses Chivalry, Rigour and Augury without their Defence level, keeps God Wars kill count on leaving, earns four times the Pest Control points and is paid 30,000 coins a pyramid top (Wiki: Deadman Mode#Changes, 12 and 26 March 2025, 21 January 2026). Not verified: whether the client's prayer book still greys these prayers out. A Nightmare staff needs no Hitpoints level (5 August 2026). The Elite Void Knight upgrades without the Hard Western Provinces diary (26 March 2025).
 
 ## Closed minigames (`deadman/Closed.DeadmanMode.js`)
 
@@ -65,6 +65,14 @@ Iteration: permanent Deadman (world 345). Brugsen Bursen's transcript offers, on
 ## Defender drop rates (`deadman/Drops.DeadmanMode.js`)
 
 Iteration: permanent Deadman (world 345). A Deadman character's Warriors' Guild cyclopes drop bronze to rune defenders at 1/25 and the dragon defender at 1/50, twice the ordinary rates (Wiki: Deadman Mode).
+
+## Dropped items (`deadman/GroundItems.DeadmanMode.js`)
+
+Iterations: permanent Deadman (world 345) and Annihilation. What a Deadman character drops by hand outside the Wilderness shows to everyone at once, in the guarded towns too, and stays the usual three minutes. A drink in a guarded town does as well. Food outside the towns never shows to others.
+
+Recorded on world 345 (rsprox 241/911423, 911424, 911426, 911427; ticks in the file's header) and, for one drop in Lumbridge during Annihilation, world 678 (236/03915 tick 220). The Wiki says it of chinchompas only: Deadman Mode (changes of 14 September 2017 and 22 February 2018), Black chinchompa and Deadman: Reborn.
+
+**Not recorded, so as on other worlds:** food in a guarded town, a drink outside one, raw food, the Ferox Enclave and instances. The food rule rests on one recorded drop, on the permanent world. Wilderness ground follows the Wilderness plugin. Monster loot and what a death leaves are not changed.
 
 ## Single-way spells (`deadman/Spells.DeadmanMode.js`)
 
@@ -179,6 +187,10 @@ Iteration: permanent Deadman (world 345). The bolt pouch is disabled for a Deadm
 
 Iteration: permanent Deadman (world 345). Monks and the Emir's Arena nurses don't heal a Deadman character, in their transcripts' Deadman words (`npc-healing:allowed`), and the Elidinis statuette gives no Hitpoints boost (Abbot Langley still heals). A trade is refused within 20 ticks of either side hitting or being hit, except in multi-combat (Wiki: Deadman Mode#Other disabled content and restrictions).
 
+## Deposits after combat (`deadman/Deposits.DeadmanMode.js`)
+
+Iteration: permanent Deadman (world 345). For 24 seconds (40 ticks) after hitting or being hit, a Deadman character can't deposit an item stack worth 20,000 or more in high alchemy value, unless standing in a safe zone (Wiki: Deadman Mode#Changes, 2 September 2026). The refusal line is ours.
+
 ## Closed features (`deadman/Features.DeadmanMode.js`)
 
 Iteration: permanent Deadman (world 345). Loot keys are off for a Deadman character, and the Scrying pool and the Ferox Enclave's Pool of Refreshment refuse (Wiki: Deadman Mode#Other disabled content and restrictions). The refusal line is ours.
@@ -217,7 +229,7 @@ Iteration: permanent Deadman (world 345). With the charm held, each altar craft 
 
 ## Iterations (`DeadmanMode:iteration`)
 
-Each Deadman is its own ruleset, keyed in `plugins/modes/deadman/data/iterations.json`. `permanent` (World 345, the default) loads every unit but `Skull` and `Points` (`without`); the others load only what their Wiki page supports (Annihilation: the disabled content, guards, looting bag and the Skull Store with Skull Points; Reborn, Apocalypse, Armageddon: character entry only). A new unit is permanent-only until listed; add it to the plugin with `load("Name")`, not `require`.
+Each Deadman is its own ruleset, keyed in `plugins/modes/deadman/data/iterations.json`. `permanent` (World 345, the default) loads every unit but `Skull` and `Points` (`without`); the others load only what their Wiki page supports (Annihilation: the disabled content, guards, looting bag and the Skull Store with Skull Points, and from a recording how dropped items show; Reborn, Apocalypse, Armageddon: character entry only). A new unit is permanent-only until listed; add it to the plugin with `load("Name")`, not `require`.
 
 Missing from Annihilation, because they also hold permanent-only values and are not split yet: `Death` (Protect Item, the items kept on death), `Gates` ("No Peeking! It's Deadman.") and `Attack` (no attacking into or out of guarded towns, brackets and risk). All iterations share one Deadman character, so levels, items, charms and sigils carry over when the setting changes.
 

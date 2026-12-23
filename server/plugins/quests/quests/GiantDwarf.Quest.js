@@ -44,7 +44,7 @@
  *    The probability is an inference: the transcript and Quest Helper show both
  *    outcomes but no capture establishes the chance. The right boot supports the
  *    real Telekinetic Grab event; rejected grabs restore the ground item so it
- *    stays reclaimable. The cat branch (6GAow8) is unreachable and answers false.
+ *    stays reclaimable. Picking it up by hand plays the cat branch (6GAow8).
  *  - The consortium loop tracks one task at a time; +20 per ore delivery, +12 per bar
  *    delivery, -2 for cancelling or failing, +20 once for the Purple Pewter H.A.M. headstart.
  *    Wiki time limits: ore 10 minutes plus 1 a requested item, bars 10 plus 2 an item. Ours:
@@ -58,9 +58,6 @@
  *    authored, not captured retail choreography. Recordings3278/70 show optional
  *    Skip only; the current server's optional Skip policy is retained. Later
  *    statue/council scenes remain transcript prose.
- *  - The "[company name]" placeholder in spoken lines is filled, but option labels
- *    are not routed through the line hook, so the one option reading "Yes! Long
- *    live the [company name]!" keeps its wiki placeholder.
  */
 module.exports = function registerGiantDwarfQuest(api) {
   const { ActionDialogue, DialogueChainBuilder, Item, ItemIdentifiers, Location, MagicSpellbook,
@@ -145,6 +142,8 @@ module.exports = function registerGiantDwarfQuest(api) {
   const THURGO_REPAIRED_VARIANT = "an-axe-fit-for-a-king-talking-to-thurgo-after-he-has-repaired-the-axe";
   const THURGO_AXE_VARIANT = "an-axe-fit-for-a-king-talking-to-thurgo";
   const SECRETARY_VARIANT = "the-head-of-a-dwarf-talking-to-a-company-secretary";
+  const SECRETARY_OWN_OPTIONS = new Set(["Who are you?", "Where am I?", "I have to go!"]);
+  const SECRETARY_WORK_OPTION = "Is there anything I can help you with?";
   const SECRETARY_TURN_IN_VARIANT = "the-head-of-a-dwarf-talking-to-a-company-secretary-turning-in-items";
   const RED_AXE_SECRETARY_VARIANT = "the-head-of-a-dwarf-talking-to-a-company-secretary-talking-to-the-red-axe-secretary";
   const DIRECTOR_VARIANT = "the-head-of-a-dwarf-talking-to-a-company-director";
@@ -282,7 +281,12 @@ module.exports = function registerGiantDwarfQuest(api) {
   const COINS_ITEM = ItemIdentifiers.COINS; // 995
   const SAPPHIRE_ITEM = ItemIdentifiers.SAPPHIRE; // 1607
   const COAL_ITEM = ItemIdentifiers.COAL; // 453
-  const LOGS_ITEM = ItemIdentifiers.LOGS; // 1511
+  // Vermundi's machine takes any ordinary logs (Wiki: not arctic pine, redwood or coloured logs).
+  const LOG_ITEMS = [
+    ItemIdentifiers.LOGS, ItemIdentifiers.OAK_LOGS, ItemIdentifiers.WILLOW_LOGS, ItemIdentifiers.TEAK_LOGS,
+    ItemIdentifiers.MAPLE_LOGS, ItemIdentifiers.MAHOGANY_LOGS, ItemIdentifiers.YEW_LOGS, ItemIdentifiers.MAGIC_LOGS,
+    ItemIdentifiers.ACHEY_TREE_LOGS,
+  ];
   const TINDERBOX_ITEM = ItemIdentifiers.TINDERBOX; // 590
   const IRON_BAR_ITEM = ItemIdentifiers.IRON_BAR; // 2351
   const REDBERRY_PIE_ITEM = ItemIdentifiers.REDBERRY_PIE; // 2325
@@ -562,16 +566,6 @@ module.exports = function registerGiantDwarfQuest(api) {
     if (skills.getMaxLevel(Skill.THIEVING) < BOOT_THIEVING_LEVEL) missing.push(`${BOOT_THIEVING_LEVEL} Thieving`);
     if (player.getSpellbook?.() !== MagicSpellbook.NORMAL) missing.push("the standard spellbook");
     return missing;
-  }
-
-  function carriedWeight(player) {
-    let weight = 0;
-    for (const item of [...player.getInventory().getItems(), ...player.getEquipment().getItems()]) {
-      if (item?.getId?.() > 0 && item.getAmount?.() > 0) {
-        weight += (Number(item.getDefinition().getWeight()) || 0) * Number(item.getAmount());
-      }
-    }
-    return weight;
   }
 
   function wearingHamRobes(player) {
@@ -877,6 +871,12 @@ module.exports = function registerGiantDwarfQuest(api) {
    * Between a Rock... picks Hugi's talk from its start onwards, also once complete, so this
    * quest's question joins that menu instead of waiting for a talk that never comes.
    */
+  /** "npc-dialogue:menu": the "[company name]" blank in a director's option label. */
+  function fillCompanyOptions(notice) {
+    if (!notice.options?.some((option) => option.text?.includes("[company name]"))) return;
+    notice.options = notice.options.map((option) => ({ ...option, text: fillPlaceholders(notice.player, notice.npcId, option.text) }));
+  }
+
   function addLibrarianQuestion(notice) {
     if (notice.npcId !== LIBRARIAN_NPC_ID) return;
     const options = notice.options ?? [];
@@ -932,9 +932,9 @@ module.exports = function registerGiantDwarfQuest(api) {
       case "ttjvy8":
         return !flag(player, LIBRARIAN_ATTRIBUTE) && !hasItem(player, BOOK_ITEM);
       case "QaXKTZ":
-        return !hasItem(player, BOOK_ITEM) && carriedWeight(player) > UNDER_WEIGHT_LIMIT;
+        return !hasItem(player, BOOK_ITEM) && player.getCarriedWeightGrams() > UNDER_WEIGHT_LIMIT;
       case "QoVouj":
-        return !hasItem(player, BOOK_ITEM) && carriedWeight(player) <= UNDER_WEIGHT_LIMIT;
+        return !hasItem(player, BOOK_ITEM) && player.getCarriedWeightGrams() <= UNDER_WEIGHT_LIMIT;
       case "4DpV4g":
         return hasItem(player, BOOK_ITEM);
       case "1rEz3k":
@@ -952,7 +952,7 @@ module.exports = function registerGiantDwarfQuest(api) {
       case "zBQbfw":
         return machineState(player) < MACHINE_LOADED;
       case "yrtfGJ":
-        return hasItem(player, COAL_ITEM) && hasItem(player, LOGS_ITEM);
+        return hasItem(player, COAL_ITEM) && LOG_ITEMS.some((id) => hasItem(player, id));
       case "29VfFc":
         return machineState(player) === MACHINE_LOADED;
       case "C3OZ1G":
@@ -1109,6 +1109,8 @@ module.exports = function registerGiantDwarfQuest(api) {
         return !joined(player);
       case "98Qh1k":
         return joined(player);
+      case "cLQHFI": // the same remark on the Purple Pewter Secretary's own page
+        return wearingHamRobes(player);
       case "eQt6ua": {
         const wearing = event.npcId === NpcIdentifiers.PURPLE_PEWTER_SECRETARY && wearingHamRobes(player);
         if (wearing && !flag(player, HAM_BONUS_ATTRIBUTE)) {
@@ -1184,6 +1186,8 @@ module.exports = function registerGiantDwarfQuest(api) {
       return;
     }
     applyLineEffects(player, npcId, text);
+    const speaker = event.step?.speaker;
+    if (speaker?.includes("[company name]")) event.speakerName = fillPlaceholders(player, npcId, speaker);
     const filled = fillPlaceholders(player, npcId, text);
     if (filled !== text) event.text = filled;
   }
@@ -1242,6 +1246,8 @@ module.exports = function registerGiantDwarfQuest(api) {
     const company =
       companyForNpc(npcId) ?? (VELDABAN_NPC_IDS.has(npcId) ? COMPANY_BY_ID.get(companyId(player)) : null);
     if (company) out = out.split("[company name]").join(company.name);
+    // The Silver Cog's and Brown Engine's secretary pages name the White Chisel in two lines, and their own company next.
+    if (SECRETARY_NPC_IDS.has(npcId)) out = out.replace("White Chisel", company.name);
     const chosenId = meetingCompany.get(player) ?? companyId(player);
     if (chosenId && out.includes("[chosen company name]")) {
       out = out.replace("[chosen company name]", COMPANY_BY_ID.get(chosenId)?.name ?? "");
@@ -1773,6 +1779,10 @@ module.exports = function registerGiantDwarfQuest(api) {
   function handleChoice(event) {
     const { player, npcId, option } = event;
     if (anotherTaskOffer(event)) return;
+    if (SECRETARY_NPC_IDS.has(npcId) && SECRETARY_OWN_OPTIONS.has(option)) {
+      event.steps = secretaryAnswer(npcId, option);
+      return;
+    }
     if ((VELDABAN_NPC_IDS.has(npcId) || BOATMAN_NPC_IDS.has(npcId)) && option === "No, I can't be bothered.") {
       player.setAttribute(VELDABAN_INTRODUCED_ATTRIBUTE, true);
       syncVarbits(player);
@@ -1916,11 +1926,59 @@ module.exports = function registerGiantDwarfQuest(api) {
     return true;
   }
 
-  /** Named Talk-to handler for every company secretary and director. */
+  /** The steps of one condition of the director's quest talk (transcript, "Talking to a company director"). */
+  function directorSteps(conditionId) {
+    return (steps) => steps.find((step) => step.id === conditionId)?.steps;
+  }
+
+  /** The company part of the quest is on, and this is a company the player may still work for. */
+  function companyWorkOpen(player, npcId) {
+    const stage = stageOf(player);
+    if (stage < STAGE_CONSORTIUM || stage >= STAGE_VELDABAN) return false;
+    return !joined(player) || companyForNpc(npcId)?.id === companyId(player);
+  }
+
+  /**
+   * A company director with no company business for the player. Transcript, "Talking to a company director": one of
+   * four greetings for a member, one of seven for a supporter who has done the tasks and promised to speak up without
+   * joining, one of ten brush-offs before enough tasks are done. After the quest a director the player is no member
+   * of has a longer talk on their own page (return false).
+   */
+  function directorAside(player, npcId) {
+    const own = companyForNpc(npcId)?.id === companyId(player);
+    const member = own && joined(player);
+    if (!member && quest.isComplete(player)) return false;
+    const supporter = own && stageOf(player) >= STAGE_VELDABAN;
+    startTranscript(api, player, npcId, PAGE, DIRECTOR_VARIANT, directorSteps(member ? "ry23iY" : supporter ? "pMsir8" : "nhMUz4"));
+    return true;
+  }
+
+  /**
+   * What a secretary answers to an option of her own page, which the quest page's menus leave without lines. Four
+   * pages lack the "random" mark on the three "Where am I?" answers, so the data has them as a menu.
+   */
+  function secretaryAnswer(npcId, option) {
+    const steps = findOptionSteps(loadTranscripts(api)[companyForNpc(npcId).secretaryName]?.steps, option);
+    return steps?.map((step) => step.type === "choice" && step.options?.every((entry) => /^Dialogue \d+$/.test(entry.text))
+      ? { ...step, type: "random" } : step);
+  }
+
+  /**
+   * "npc-dialogue:menu": the secretaries' own pages lead "Is there anything I can help you with?" into the quest's
+   * task offer, so the question is there only while the company has quest work.
+   */
+  function hideCompanyWork(notice) {
+    if (!SECRETARY_NPC_IDS.has(notice.npcId) || companyWorkOpen(notice.player, notice.npcId)) return;
+    notice.options = (notice.options ?? []).filter((option) => option.text !== SECRETARY_WORK_OPTION);
+  }
+
+  /**
+   * Named Talk-to handler for every company secretary and director. Named hooks count as handled unless they return
+   * false, which here means the NPC's own page.
+   */
   function handleConsortiumNpc(event) {
     const { player, npcId } = event;
-    const stage = stageOf(player);
-    if (stage < STAGE_CONSORTIUM || stage >= STAGE_VELDABAN) return;
+    if (!companyWorkOpen(player, npcId)) return DIRECTOR_NPC_IDS.has(npcId) ? directorAside(player, npcId) : false;
     expireTask(player);
     if (npcId === RED_AXE_SECRETARY_NPC_ID) {
       event.handled = true;
@@ -1934,7 +1992,7 @@ module.exports = function registerGiantDwarfQuest(api) {
     }
     if (SECRETARY_NPC_IDS.has(npcId)) {
       const company = companyForNpc(npcId);
-      if (!switchCompany(player, company)) return;
+      if (!switchCompany(player, company)) return false;
       event.handled = true;
       const variant =
         taskActive(player) && taskKind(player) === "ore" && hasTaskItems(player)
@@ -1945,7 +2003,7 @@ module.exports = function registerGiantDwarfQuest(api) {
     }
     if (DIRECTOR_NPC_IDS.has(npcId)) {
       const company = companyForNpc(npcId);
-      if (companyId(player) !== company.id) return;
+      if (companyId(player) !== company.id) return directorAside(player, npcId);
       event.handled = true;
       const variant =
         taskActive(player) && taskKind(player) === "bar" && hasTaskItems(player)
@@ -1964,19 +2022,20 @@ module.exports = function registerGiantDwarfQuest(api) {
     if (objectId !== SPINNING_MACHINE_OBJECT) return;
     // Vermundi: "Some coal and logs should do it! ... put them in the machine". Either item
     // used on the machine loads both; any other order used to fall through silently.
-    if (itemId === COAL_ITEM || itemId === LOGS_ITEM) {
+    if (itemId === COAL_ITEM || LOG_ITEMS.includes(itemId)) {
       if (stageOf(player) < STAGE_ITEMS || clothesState(player) < CLOTHES_BOOK) return;
       event.handled = true;
       if (machineState(player) >= MACHINE_LOADED) {
         player.sendMessage("The spinning machine already has coal and logs in it.");
         return;
       }
-      if (!hasItem(player, COAL_ITEM) || !hasItem(player, LOGS_ITEM)) {
+      const logs = LOG_ITEMS.includes(itemId) ? itemId : LOG_ITEMS.find((id) => hasItem(player, id));
+      if (!hasItem(player, COAL_ITEM) || !logs || !hasItem(player, logs)) {
         player.sendMessage("You need both some coal and some logs to fuel the spinning machine.");
         return;
       }
       player.getInventory().deleteNumber(COAL_ITEM, 1);
-      player.getInventory().deleteNumber(LOGS_ITEM, 1);
+      player.getInventory().deleteNumber(logs, 1);
       setMachineState(player, MACHINE_LOADED);
       player.sendMessage("You load the spinning machine with coal and logs.");
       return;
@@ -2065,6 +2124,9 @@ module.exports = function registerGiantDwarfQuest(api) {
   function handleGroundItemPickup(event) {
     const { player, groundItemId } = event;
     if (groundItemId !== LEFT_BOOT_ITEM && groundItemId !== RIGHT_BOOT_ITEM) return;
+    // The cat guards only the boot on its table; one dropped elsewhere is an ordinary pickup.
+    const at = event.location;
+    if (groundItemId === RIGHT_BOOT_ITEM && (at?.x !== RIGHT_BOOT_TILE.getX() || at?.y !== RIGHT_BOOT_TILE.getY())) return;
     if (hasModelBit(player, MODEL_BOOTS) || hasItem(player, EXQUISITE_BOOTS_ITEM)) {
       event.handled = true;
       startTranscript(api, player, DROMUND_NPC_ID, PAGE, BOOTS_DONE_VARIANT);
@@ -2076,7 +2138,6 @@ module.exports = function registerGiantDwarfQuest(api) {
       return;
     }
     if (groundItemId === LEFT_BOOT_ITEM && hasItem(player, LEFT_BOOT_ITEM)) return;
-    if (groundItemId === RIGHT_BOOT_ITEM && hasItem(player, RIGHT_BOOT_ITEM)) return;
     if (groundItemId === LEFT_BOOT_ITEM) {
       if (skillLevel(player, Skill.THIEVING) < BOOT_THIEVING_LEVEL) {
         event.handled = true;
@@ -2090,9 +2151,9 @@ module.exports = function registerGiantDwarfQuest(api) {
       watchState.delete(player);
       return;
     }
-    const watching = Math.random() < 0.5;
-    bootCase.set(player, watching ? "los" : "clear");
-    if (watching) event.handled = true;
+    // The right boot never comes by hand: the cat guards it, only Telekinetic Grab through the window gets it.
+    event.handled = true;
+    bootCase.set(player, "inside");
     startTranscript(api, player, DROMUND_NPC_ID, PAGE, RIGHT_BOOT_VARIANT);
     bootCase.delete(player);
   }
@@ -2285,6 +2346,8 @@ module.exports = function registerGiantDwarfQuest(api) {
   api.onNpcDialogueCondition(answerCondition);
   api.onCustomEvent("npc-dialogue:action", handleAction);
   api.onCustomEvent("npc-dialogue:menu", addLibrarianQuestion);
+  api.onCustomEvent("npc-dialogue:menu", fillCompanyOptions);
+  api.onCustomEvent("npc-dialogue:menu", hideCompanyWork);
   api.onCustomEvent("npc-dialogue:choice", handleChoice);
   api.onCustomEvent("npc-dialogue:line", handleLine);
   api.onCustomEvent("keldagrim-tasks:giver-held", keldagrimGiverHeld);

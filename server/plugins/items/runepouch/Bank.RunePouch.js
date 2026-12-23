@@ -66,10 +66,13 @@ function dismiss(player) {
   player.getPacketSender().sendConfig(Bank.VIEW_CONTAINER_OBJ_VARP, -1);
 }
 
-/** Moves up to `amount` of a slot into the bank. */
-function bankSlot(player, slot, amount) {
+/** Moves up to `amount` of a slot into the bank; `quiet` keeps a refusal to itself. */
+function bankSlot(player, slot, amount, quiet = false) {
   const entry = Pouch.slots(player)[slot];
   if (!entry) return 0;
+  // The stack is judged whole, as in the inventory (content may refuse a deposit).
+  const stack = new Pouch.core.Item(entry.id, entry.amount);
+  if (Pouch.core.PluginManager.emitCanBankItem(player, stack, { quiet }) === false) return 0;
   const moved = Pouch.addToBank(player, entry.id, Math.min(amount, entry.amount));
   if (moved > 0) Pouch.take(player, slot, moved);
   return moved;
@@ -83,7 +86,7 @@ function bankAll(player) {
   }
   let unbanked = false;
   Pouch.slots(player).forEach((entry, slot) => {
-    if (entry && bankSlot(player, slot, entry.amount) < entry.amount) unbanked = true;
+    if (entry && bankSlot(player, slot, entry.amount, unbanked) < entry.amount) unbanked = true;
   });
   if (unbanked) player.sendMessage(Pouch.MESSAGE.CANT_EMPTY);
   Pouch.refreshBank(player);

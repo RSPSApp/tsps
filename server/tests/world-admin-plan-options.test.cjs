@@ -10,6 +10,7 @@ const { Readable } = require("node:stream");
 require("./helpers/sdk-core.cjs");
 const Plan = require("../plugins/player-sdk/plan/Plan.PlayerSdk");
 const Plans = require("../plugins/player-sdk/plan/Plans.PlayerSdk");
+require("../plugins/bots/Startup.Bots").configureDeployment(); // the shipped plans' triggers
 const { scriptBotRoutes } = require("../plugins/tools/worldadmin/BotScripts.WorldAdmin");
 
 const OPTIONS = {
@@ -53,6 +54,27 @@ test("the plan form keeps the plan's options, and its rows'", async () => {
   assert.deepEqual(Plan.get("crew"), { ...before, name: "Renamed" });
   await post("/api/bot-scripts/plan/save", { ...shown, name: "Renamed", noBotDrops: false });
   assert.equal(Plan.get("crew").noBotDrops, false, "one the editor does send is taken");
+});
+
+test("the plan form keeps the trigger's own settings, on every trigger", async () => {
+  const areas = [{ box: [3200, 3200, 3210, 3210], plane: 0, perTick: 1 }];
+  const variables = { asks: { type: "boolean", default: true }, says: { type: "string", default: "Bots?" }, where: { type: "choice", choices: ["fill-areas"], default: "fill-areas" } };
+  const plain = Plan.triggers().map(({ id }) => ({ id, ask: true, question: "Bring in bots?" }));
+  for (const id of ["fill-areas", "bounty-hunter-crater", "castle-wars-waiting", "lms-waiting", "pest-control-landers", "soul-wars-waiting"]) assert.ok(plain.some((trigger) => trigger.id === id), id);
+  const triggers = [...plain.map((trigger) => ({ ...trigger, args: { areas } })), { id: "fill-areas", ask: "$asks", question: "$says", args: { areas } }, { id: "$where", ask: false, args: { areas } }];
+  for (const trigger of triggers) {
+    Plan.save({ ...CREW, variables: { ...CREW.variables, ...variables }, trigger });
+    const before = Plan.get("crew");
+    assert.deepEqual(before.trigger, trigger);
+    const { deployed: _d, instances: _i, source: _s, solo: _solo, auto: _a, ...form } = (await post("/api/bot-scripts/overview", null, "GET")).plans.find((plan) => plan.id === "crew");
+    const save = async (sent) => { await post("/api/bot-scripts/plan/save", { ...form, trigger: sent }); return Plan.get("crew").trigger; };
+    assert.deepEqual(await save(form.trigger), trigger, "sent as it came");
+    assert.deepEqual(await save({ id: trigger.id }), trigger, "a form that shows only the trigger's name");
+    assert.deepEqual(await save({ ...form.trigger, ask: false, question: "" }), { id: trigger.id, ask: false, args: { areas } }, "changed in the form");
+    const moved = [{ ...areas[0], box: [3300, 3300, 3310, 3310] }];
+    assert.deepEqual((await save({ id: trigger.id, args: { areas: moved } })).args, { areas: moved });
+    assert.equal(await save(null), undefined, "none");
+  }
 });
 
 test("the plan list's form keeps them too, with the category, the variables and the groups", async () => {

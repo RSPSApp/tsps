@@ -417,6 +417,16 @@ function botAction(api, body) {
   }
 }
 
+/**
+ * The trigger the form sends (its id, or an object), with what it left out as the saved plan has it on the same trigger:
+ * its args, whether it asks and the question. sdk.plan checks it.
+ */
+function triggerSent(sent, saved) {
+  if (typeof sent === "string" && sent.startsWith("$")) return sent;
+  const trigger = typeof sent === "string" ? { id: sent } : sent;
+  return trigger?.id ? { ...(saved?.id === trigger.id ? saved : {}), ...trigger } : undefined;
+}
+
 /** A plan saved from the panel's editor (rows: script, count or players, parameters, a place). */
 function planSave(api, body) {
   const rows = (Array.isArray(body?.rows) ? body.rows : []).map((row) => {
@@ -429,10 +439,11 @@ function planSave(api, body) {
     if (row.location) out.location = where({ location: row.location });
     return out;
   });
-  const plan = { ...optionsOf(savedPlan(api, body?.id)), ...optionsOf(body), id: body?.id, name: body?.name, description: body?.description, rows, ...(body?.category ? { category: body.category } : {}) };
+  const saved = savedPlan(api, body?.id);
+  const plan = { ...optionsOf(saved), ...optionsOf(body), id: body?.id, name: body?.name, description: body?.description, rows, ...(body?.category ? { category: body.category } : {}) };
   if (body?.variables && Object.keys(body.variables).length) plan.variables = body.variables;
-  if (typeof body?.trigger === "string" && body.trigger.startsWith("$")) plan.trigger = body.trigger;
-  else if (body?.trigger?.id) plan.trigger = { id: body.trigger.id, ask: body.trigger.ask === true, ...(body.trigger.question ? { question: body.trigger.question } : {}) };
+  const trigger = triggerSent(body?.trigger, saved?.trigger);
+  if (trigger) plan.trigger = trigger;
   control(api, "plan-save", { plan });
   return overview(api);
 }

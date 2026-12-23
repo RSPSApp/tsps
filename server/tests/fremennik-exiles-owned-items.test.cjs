@@ -4,11 +4,16 @@
 const assert = require("node:assert/strict");
 const { test, before, after } = require("node:test");
 const h = require("./quest-capture-harness.cjs");
+const { ItemOnGroundManager } = require("../dist/game/entity/impl/grounditem/ItemOnGroundManager");
 
 const V_SHIELD = 24266;
 const FREMENNIK_SHIELD = 3758;
+const COINS = 995;
 const BARDUR = 2263;
+const BRUNDT = 9263;
 const COMPONENTS = 50;
+const MARKET = 70;
+const COMPLETE = 130;
 const FINISHING = 125;
 
 before(async () => {
@@ -68,3 +73,66 @@ for (const [where, keep, answer] of BARDUR_ASKS) {
     assert.ok(said.includes(answer), said.join(" / "));
   });
 }
+
+const full = (player) => { for (let i = player.getInventory().getFreeSlots(); i > 0; i--) player.getInventory().add(item(1511), false); };
+const onGround = (player, id) => ItemOnGroundManager.ownedBy(player.getUsername()).filter((g) => g.getItem().getId() === id);
+
+// Transcript:Brundt the Chieftain, "Ask about V's Shield.": 50,000 coins for one that is lost.
+const STILL = /^I don't think you have/;
+const SALE = [
+  ["lost, a full pack that keeps its coins", (p) => { p.getInventory().add(item(COINS, 200000), false); full(p); }, /You don't have enough inventory space/, 200000, 0],
+  ["lost, a full pack paying with its last coins", (p) => { p.getInventory().add(item(COINS, 50000), false); full(p); }, /^Here you go/, 0, 1],
+  ["lost", (p) => p.getInventory().add(item(COINS, 200000), false), /^Here you go/, 150000, 1],
+  ["only a bank placeholder", (p) => { banked(V_SHIELD, 0)(p); p.getInventory().add(item(COINS, 200000), false); }, /^Here you go/, 150000, 1],
+  ["lost, one coin short", (p) => p.getInventory().add(item(COINS, 49999), false), /^Well come back when you do/, 49999, 0],
+  ["worn", (p) => { worn(V_SHIELD, "SHIELD_SLOT")(p); p.getInventory().add(item(COINS, 200000), false); }, STILL, 200000, 0],
+  ["in the bank", (p) => { banked(V_SHIELD)(p); p.getInventory().add(item(COINS, 200000), false); }, STILL, 200000, 0],
+];
+for (const [where, keep, answer, coins, shields] of SALE) {
+  test(`Brundt sells V's shield back, ${where}: ${shields} sold, ${coins} coins left`, async (t) => {
+    const f = h.actor(t, { at: [2658, 3669, 0], done: [...DONE, "the_fremennik_exiles"], stage: COMPLETE });
+    // Without the seal he asks about that instead.
+    f.player.getBank(1).setItem(0, item(h.core.ItemIdentifiers.SEAL_OF_PASSAGE));
+    keep(f.player);
+    const before = f.messages.length;
+    const said = await h.converse(f, () => h.talk(f, h.spawn(f, BRUNDT, [2658, 3670, 0])), ["Ask about V's Shield.", "Yes."]);
+    const last = [...said.map((l) => l.replace(/^[^:]*: /, "")), ...f.messages.slice(before).map((m) => m.text)];
+    assert.ok(last.some((line) => answer.test(line)), last.join(" / "));
+    assert.equal(f.player.getInventory().getAmount(COINS), coins);
+    assert.equal(f.player.getInventory().getAmount(V_SHIELD), shields);
+  });
+}
+
+for (const [pack, fill, carriedNow, ground] of [["room", () => {}, 1, 0], ["a full pack", full, 0, 1]]) {
+  test(`Brundt hands V's shield back before the market fight, with ${pack}`, async (t) => {
+    const f = h.actor(t, { at: [2658, 3669, 0], stage: MARKET, done: DONE });
+    t.after(() => ItemOnGroundManager.ownedBy(f.player.getUsername()).forEach((g) => ItemOnGroundManager.deregister(g)));
+    fill(f.player);
+    const brundt = h.spawn(f, BRUNDT, [2658, 3670, 0]);
+    await h.talk(f, brundt);
+    for (let i = 0; i < 40 && h.shown(f) && !/gives you V's Shield/.test(h.shown(f).text); i++) await h.continueLine(f);
+    await h.continueLine(f);
+    assert.equal(f.player.getInventory().getAmount(V_SHIELD), carriedNow);
+    assert.equal(onGround(f.player, V_SHIELD).length, ground);
+  });
+}
+
+test("leaving Brundt's talk before the market fight: it can be had again, with no second shield", async (t) => {
+  const f = h.actor(t, { at: [2658, 3669, 0], stage: MARKET, done: DONE });
+  const brundt = h.spawn(f, BRUNDT, [2658, 3670, 0]);
+  const talkUntil = async (line) => {
+    await h.talk(f, brundt);
+    assert.match(h.shown(f).text, /^Good to see you/);
+    for (let i = 0; i < 40 && h.shown(f) && !line.test(h.shown(f).text); i++) await h.continueLine(f);
+    assert.ok(h.shown(f), String(line));
+  };
+  await talkUntil(/^The basilisks intend to attack/);
+  assert.equal(f.player.getInventory().getAmount(V_SHIELD), 1);
+  f.player.getPacketSender().sendInterfaceRemoval();
+  h.ticks(f, 3);
+  f.player.getInventory().deleteNumber(V_SHIELD, 1);
+  await talkUntil(/^Basilisks in the market!/);
+  assert.equal(f.player.getInventory().getAmount(V_SHIELD), 0);
+  await h.continueLine(f);
+  assert.ok(h.quest().getStage(f.player) >= 77, "the fight starts");
+});

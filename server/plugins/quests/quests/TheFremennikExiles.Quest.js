@@ -242,6 +242,7 @@ module.exports = function registerTheFremennikExilesQuest(api) {
   const RING_OF_CHAROS_A_ITEM = ItemIdentifiers.RING_OF_CHAROS_A_; // 6465
   const COINS_ITEM = ItemIdentifiers.COINS; // 995
   const SHIELD_PRICE = 150000;
+  const VS_SHIELD_PRICE = 50000;
 
   const UNSEALED_LETTER_ITEMS = new Set([UNSEALED_LETTER_ITEM, UNSEALED_LETTER_2_ITEM]);
   const FREMENNIK_SHIELD_ITEMS = new Set([FREMENNIK_SHIELD_ITEM, FREMENNIK_SHIELD_2_ITEM]);
@@ -1297,7 +1298,8 @@ module.exports = function registerTheFremennikExilesQuest(api) {
       return "being-exiled-brundt";
     }
     if (stage < STAGE_MARKET_DONE) {
-      if (stage === STAGE_MARKET && !marketStarted(player)) {
+      // Also after leaving that talk early (75, 76): only its end starts the fight.
+      if (stage < STAGE_MARKET_FIGHT && !marketStarted(player)) {
         return "basilisks-in-the-market-brundt";
       }
       return "basilisks-in-the-market-brundt-again";
@@ -1416,6 +1418,15 @@ module.exports = function registerTheFremennikExilesQuest(api) {
         return !hasItem(player, GLASSBLOWING_PIPE_ITEM);
       case "3gyYTy":
         return hasItem(player, GLASSBLOWING_PIPE_ITEM);
+      // Brundt sells a lost V's shield back after the quest (Transcript:Brundt the Chieftain).
+      case "HRh1-m":
+        return Bank.owns(player, [...VS_SHIELD_ITEMS]);
+      case "afK7ic":
+        return !Bank.owns(player, [...VS_SHIELD_ITEMS]);
+      case "PiQzNz":
+        return hasItem(player, COINS_ITEM, VS_SHIELD_PRICE);
+      case "KviDgd":
+        return !hasItem(player, COINS_ITEM, VS_SHIELD_PRICE);
       // The Jormungand's specials are not simulated.
       case "C6zHQ6":
       case "DLVETM":
@@ -1461,6 +1472,9 @@ module.exports = function registerTheFremennikExilesQuest(api) {
         return;
       case "0vNIwJ":
         buyFremennikShield(player, event);
+        return;
+      case "mNkzD7":
+        if (quest.isComplete(player) && !Bank.owns(player, [...VS_SHIELD_ITEMS])) sellShield(player, event, VS_SHIELD_ITEM, VS_SHIELD_PRICE);
         return;
       case "rVPVWw":
         receiveCharmedShield(player);
@@ -1511,7 +1525,8 @@ module.exports = function registerTheFremennikExilesQuest(api) {
         drinkKegs(player);
         return;
       case "mSB9hO":
-        if (!shieldMade(player)) addItem(player, VS_SHIELD_ITEM);
+        // Given once (76), so no room puts it on the ground.
+        if (stageOf(player) < 76 && !shieldMade(player)) player.getInventory().forceAdd(player, new Item(VS_SHIELD_ITEM, 1));
         if (stageOf(player) >= STAGE_MARKET && stageOf(player) < STAGE_MARKET_FIGHT) setStage(player, 76);
         return;
       case "M7J2_U":
@@ -1552,29 +1567,35 @@ module.exports = function registerTheFremennikExilesQuest(api) {
   }
 
   /**
-   * Why Bardur can't sell the shield now, or null. Worked out on a copy of the inventory, as paying with
+   * Why a shield can't be sold to the player now, or null. Worked out on a copy of the inventory, as paying with
    * the whole stack frees its slot. The no-room wording is ours; no capture shows a full inventory.
    */
-  function shieldRefusal(player) {
-    if (!hasItem(player, COINS_ITEM, SHIELD_PRICE)) return "You don't have 150,000 coins.";
+  function shieldRefusal(player, shieldId, price) {
+    if (!hasItem(player, COINS_ITEM, price)) return `You don't have ${price.toLocaleString("en-US")} coins.`;
     const plan = new Inventory(player).setItems(player.getInventory().getCopiedItems());
-    plan.deleted(COINS_ITEM, SHIELD_PRICE, false);
-    return plan.getAddableAmount(new Item(FREMENNIK_SHIELD_ITEM, 1)) < 1
+    plan.deleted(COINS_ITEM, price, false);
+    return plan.getAddableAmount(new Item(shieldId, 1)) < 1
       ? "You don't have enough inventory space."
       : null;
   }
 
-  function buyFremennikShield(player, event) {
-    const refusal = shieldRefusal(player);
+  /** Takes the price and gives the shield, or says why not and ends the talk. */
+  function sellShield(player, event, shieldId, price) {
+    const refusal = shieldRefusal(player, shieldId, price);
     if (refusal) {
       player.sendMessage(refusal);
-      // Ends the transcript, so he doesn't go on to thank the player for a sale that didn't happen.
+      // Ends the transcript, so the seller doesn't go on to a sale that didn't happen.
       event.handled = true;
       event.end = true;
-      return;
+      return false;
     }
-    player.getInventory().deleteNumber(COINS_ITEM, SHIELD_PRICE);
-    addItem(player, FREMENNIK_SHIELD_ITEM);
+    player.getInventory().deleteNumber(COINS_ITEM, price);
+    addItem(player, shieldId);
+    return true;
+  }
+
+  function buyFremennikShield(player, event) {
+    if (!sellShield(player, event, FREMENNIK_SHIELD_ITEM, SHIELD_PRICE)) return;
     player.setAttribute(BARDUR_GOT_ATTRIBUTE, true);
     player.setAttribute(SHIELD_INFO_ATTRIBUTE, 1);
     player.getPacketSender().sendVarbit(VARBIT_SHIELD_INFO, 1);

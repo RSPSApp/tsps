@@ -77,7 +77,7 @@ paper in the sack." and the print matches (`State.MESSAGE_STEPS`, `MESSAGE_VARIA
 
 | What | Live (tick) |
 | --- | --- |
-| Window, Investigate | the box, then on its continue "You take the thread." and the thread (928-929); again: the box and "You have already taken the thread." (Wiki); lost: "Lucky for you..." and the thread |
+| Window, Investigate | the box, two ticks after the last step, or on the click's tick for a player already there (rsprox.com [e044cb3f t147-149](https://rsprox.com/recordings/e044cb3f3e144241b5dc8ff3fa9357ec/?from=143&to=153#t149), [428dcf6b t10201-10202](https://rsprox.com/recordings/428dcf6b287543c3b26398200d78ac47/?from=10195&to=10206#t10202)), then on its continue "You take the thread." and the thread (928-929); again: the box and "You have already taken the thread." (Wiki); lost: "Lucky for you..." and the thread |
 | Window, Break | "You don't want to damage evidence!" (951) |
 | Pungent pot, dagger (Take, the study's fixed spawns) | the box and the item the same tick, no reach, no sound, the player facing the item; the ground item stays (1048, 1050: no `obj_del`); again "I already have the murder weapon." (1053) |
 | A suspect's barrel | the box, the silver belonging on its continue (1468-1469); again "I already have ..." |
@@ -130,6 +130,26 @@ earned is sent empty (946).
 - The capture plays "Hobbes the butler. The butler ALWAYS did it." as "The butler did it!" with the
   guard's "I hope you have proof..." (334-339); the Wiki gives it "Great work." like the other names,
   which is kept.
+
+## Public recordings
+
+All on rsprox.com, normal worlds. No public recording found has Anna, Bob or Elizabeth the murderer (varp 195 is 1, 2 or 5).
+
+| Recording | Date | Revision | World | Murderer | Ticks |
+| --- | --- | --- | --- | --- | --- |
+| [428dcf6b](https://rsprox.com/recordings/428dcf6b287543c3b26398200d78ac47/?from=10034&to=10069#t10034) | 2026-10-24 | 241 | 346 | David | 10037-10789, the local 1001551 |
+| [46db01d6](https://rsprox.com/recordings/46db01d61e6f491cb7ebace87eabe57f/?from=1571&to=1608#t1571) | 2026-11-07 | 242 | 315 | Carol | 1571-2405, the local 1001930 |
+| [f66c144a](https://rsprox.com/recordings/f66c144a0f3241cda358df1275ca87e3/?from=1338&to=1370#t1338) | 2026-11-08 | 242 | 405 | David | 1338-2159, the local 1001958 |
+| [62c4b4b6](https://rsprox.com/recordings/62c4b4b63ca94af5971f4b9ae140bdd4/?from=6715&to=6742#t6715) | 2026-12-15 | 243 | 352 | Carol | 6715-7291, ends after her story |
+| [e044cb3f](https://rsprox.com/recordings/e044cb3f3e144241b5dc8ff3fa9357ec/?from=112&to=139#t112) | 2026-12-15 | 243 | 503 | Carol | 112-801 |
+| [405e745e](https://rsprox.com/recordings/405e745e2a6c492fba6f587a09b55965/?from=130&to=162#t130) | 2026-12-15 | 243 | 305 | Frank | 130-744 |
+
+## Chat heads
+
+Each line those six show carries the chat animation live sends with it (`server/plugins/quests/data/murder-mystery-chatheads.json`,
+by speaker and words); they agree on every one. Inferred: "It must have been ... who killed" for Anna, Bob and Elizabeth, whose
+three siblings share one head, and a recorded line in a talk none of them shows ("Who do you think was responsible?" to the
+family). Every other line keeps the default head.
 
 ## Not covered
 

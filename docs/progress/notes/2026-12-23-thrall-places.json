@@ -1,0 +1,4 @@
+{
+  "item": "Combat, prayers & spellbooks/Arceuus spellbook",
+  "note": "2026-12-23, branch fix/thrall-places: thralls can't be resurrected in the places the Wiki lists, with live's \"You can't resurrect a thrall here.\" (rsprox 227/910530, 232/3153; server/plugins/combat/data/thrall-places.json, docs/arceuus-thralls.md); when a fight counts, and some outlines, are ours. Certain Temple Trekking encounters are left out: the Wiki doesn't name them. Verified by server/tests/thrall-places.test.cjs. Task statuses are unchanged."
+}

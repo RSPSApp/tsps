@@ -6,9 +6,10 @@
  * 2/6 after one failed roll and so on, sure after six. The timer pauses while the boat is still,
  * restarts on a spawn, gets 20 ticks back (up to its full length) each time the player
  * disembarks, and starts over on login. The encounter is one of the Wiki's list by its share;
- * strong winds (StrongWinds.Sailing) are about 60% of them and the clue turtle 2.5%. An encounter
- * appears ahead of the bow and is gone after a minute. Ours: the others don't exist yet, so their
- * share spawns nothing, and strong winds stay out of a Barracuda Trial.
+ * strong winds (StrongWinds.Sailing) are about 60% of them, the mysterious glow (MysteriousGlow.Sailing)
+ * 12% and the clue turtle 2.5%. An encounter appears ahead of the bow and is gone after a minute.
+ * Ours: the others don't exist yet, so their share spawns nothing, and strong winds and glows stay
+ * out of a Barracuda Trial.
  *
  * Retrieve: from the boat's deck, within reach of it. A player at the helm lets go of it (the
  * boat stops as leaving the helm does), walks to the deck tile nearest the turtle and faces it.
@@ -25,6 +26,7 @@
 const { hasKeg } = require("./Kegs.Sailing");
 const seaCommon = require("./seacombat/Common.SeaCombat");
 const Creatures = require("./seacombat/Creatures.SeaCombat");
+const MysteriousGlow = require("./MysteriousGlow.Sailing");
 const StrongWinds = require("./StrongWinds.Sailing");
 const { runs: trialRuns } = require("./barracudatrials/Common.BarracudaTrials");
 
@@ -33,7 +35,7 @@ const ENCOUNTER_TICKS = 120;
 const STOUT_ENCOUNTER_TICKS = 115;
 const DISEMBARK_TICKS = 20;
 const ROLL_SIDES = 6;
-/** Ocean encounters by their share of spawns (Wiki: Ocean encounters). Only the winds and the turtle exist. */
+/** Ocean encounters by their share of spawns (Wiki: Ocean encounters). Only the winds, the glow and the turtle exist. */
 const ENCOUNTERS = Object.freeze([
   { key: "strong_winds", share: 60 },
   { key: "mysterious_glow", share: 12 },
@@ -152,6 +154,11 @@ function spawnWinds(player, boat, random = Math.random) {
   return tile && StrongWinds.spawn(player, tile, random);
 }
 
+function spawnGlow(player, boat, random = Math.random) {
+  const tile = spawnTile(boat, random);
+  return tile && MysteriousGlow.spawn(player, tile);
+}
+
 function remove(npc) {
   turtles.delete(npc);
   npc.setScriptedMovement?.(false);
@@ -163,6 +170,7 @@ function remove(npc) {
 function onTick(random = Math.random) {
   tick++;
   StrongWinds.onTick(random);
+  MysteriousGlow.onTick(random);
   for (const [npc, turtle] of turtles) {
     if (!npc.isRegistered?.()) turtles.delete(npc);
     else if (!turtle.retrieving && tick >= turtle.expiresAt) remove(npc);
@@ -175,6 +183,7 @@ function onTick(random = Math.random) {
     if (!countDown(timerOf(player, interval), interval, random)) continue;
     const encounter = rollEncounter(random);
     if (encounter === "strong_winds" && !trialRuns.has(player)) spawnWinds(player, boat, random);
+    if (encounter === "mysterious_glow" && !trialRuns.has(player)) spawnGlow(player, boat, random);
     if (encounter !== "clue_turtle") continue;
     if (player.getSkillManager().getCurrentLevel(core.Skill.SAILING) < MIN_LEVEL) continue;
     spawnTurtle(player, boat, random);
@@ -311,6 +320,13 @@ function windsCommand({ player }) {
   if (!spawnWinds(player, boat)) player.sendMessage("No open water ahead.");
 }
 
+/** ::mysteriousglow - a mysterious glow ahead of the boat you're aboard. */
+function glowCommand({ player }) {
+  const boat = core.Sailing.instanceAboard(player);
+  if (!boat) return void player.sendMessage("Board your own boat first.");
+  if (!spawnGlow(player, boat)) player.sendMessage("No open water ahead.");
+}
+
 function onLogout({ player }) {
   timers.delete(player);
 }
@@ -329,6 +345,7 @@ function attach(pluginApi) {
   core = api.core;
   seaCommon.init(api);
   StrongWinds.attach(api);
+  MysteriousGlow.attach(api);
 }
 
 module.exports = {
@@ -351,5 +368,6 @@ module.exports = {
     api.onPlayerLogout(onLogout);
     api.registerCommand("clueturtle", command, core.PlayerRights.DEVELOPER, "Spawn a clue turtle ahead of your boat");
     api.registerCommand("strongwinds", windsCommand, core.PlayerRights.DEVELOPER, "Spawn strong winds ahead of your boat");
+    api.registerCommand("mysteriousglow", glowCommand, core.PlayerRights.DEVELOPER, "Spawn a mysterious glow ahead of your boat");
   },
 };

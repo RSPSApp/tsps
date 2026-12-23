@@ -28,8 +28,8 @@
  * - Caroline's reward (stage 12, the quest point, the pearls and the Fishing XP) lands as the player says "Thanks!";
  *   the message, the jingle and the scroll come once her last line is continued.
  * - The platform Holgart is the world's 6241, which shows 5070 while slug2_npc_track1 is 0.
- * - Each line carries the chat animation live sent with it (seaslug/data/lines.json) and the head of the
- *   NPC as spawned (Holgart 5071, 6241 on the platform; Kennith 5065), not of the form it currently shows.
+ * - Each recorded line carries the chat animation live sent with it (seaslug/data/lines.json) and each NPC line the
+ *   head of the NPC as spawned (Holgart 5071, 6241 on the platform; Kennith 5065), not of the form it currently shows.
  *
  * Gaps: the swamp-paste mixing recipe (flour + swamp tar on a fire) is not wired here.
  */

@@ -1,6 +1,7 @@
 // Run after `yarn build`: node --test tests/sea-slug-capture.test.cjs
 // Sea Slug against the talks in rsprox.com recordings of the quest (revisions 241 to 243, normal worlds): the head and the
-// chat animation the client is sent with each line. Ticks are 82ae8a2e56814a0a9da1d437506f487b's.
+// chat animation the client is sent with each line. Ticks are 82ae8a2e56814a0a9da1d437506f487b's. Three lines rest on the
+// maintainers' reading of a recording that is not public (revision 242); their test says so.
 // Real packets, real plugins, cache and map.
 const assert = require("node:assert/strict");
 const { test, before, after } = require("node:test");
@@ -111,7 +112,16 @@ test("Bailey's torch and Caroline's thanks, lines with the player's name include
   ]);
 });
 
-test("a line no public recording has keeps the default animation, with the spawn's head", async (t) => {
+test("Holgart's talk after the repair turned down, and Kent once the slug is off (the maintainers' reading, revision 242, not public)", async (t) => {
+  const holgart = await play(actor(t, "holgart", 3), ["I'm keeping away from there."]);
+  assert.deepEqual(holgart.slice(-2), [
+    ["PLAYER", "I'm keeping away from there.", 588, null], ["Holgart", "Fair enough m'hearty.", 588, 5071],
+  ]);
+  const kent = await play(actor(t, "kent", 6));
+  assert.deepEqual(kent, [["PLAYER", "Hello.", 567, null], ["Kent", "Oh my, I must get back to shore.", 571, 5074]]);
+});
+
+test("a line no recording we know of has keeps the default animation, with the spawn's head", async (t) => {
   const lines = await play(actor(t, "kennith", 5));
   const [, , animation, head] = lines.find(([who]) => who === "Kennith");
   assert.equal(lines.find(([who]) => who === "Kennith")[1], "I want to see daddy!");

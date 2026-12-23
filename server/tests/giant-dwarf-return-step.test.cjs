@@ -36,7 +36,7 @@ test("the return step in the current dialogue moves the player to Blasidar's hou
   const p = new Player(new PlayerSession(channel)); p.setIndex(2700); p.setUsername('giantdwarftest');
   p.setRegistered(true); p.setLocation(new core.Location(3000, 3150, 0)); p.needsPlacement = false;
   t.after(() => { p.setRegistered(false); core.TaskManager.cancelTasks(p.getIndex()); });
-  const event = { player: p, step, text: step.text, stepId: step.id, handled: false };
+  const event = { player: p, step, text: step.text, stepId: step.id, startedOn: p.getLocation().clone(), handled: false };
   PM.emitCustomEvent('npc-dialogue:action', event);
   assert.equal(event.handled, true);
   const at = p.getLocation();

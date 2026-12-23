@@ -1,4 +1,5 @@
 /** Black Knight Catacombs: Wiki route, cache scenery, Silif's rescue and escort. */
+const {talkMaySetOff}=require('../../world/LastClick');
 module.exports=function registerDarkSquall({api,stage,advance,held,give,val,play,ATTRIBUTES}){
  const {Area,Boundary,Location,Item,ItemOnGroundManager,Skill,MagicSpellbook,CombatType}=api.core;
  const TILE=53349,TRAPDOOR=53350,TILE_PARENT=54076;
@@ -38,10 +39,12 @@ module.exports=function registerDarkSquall({api,stage,advance,held,give,val,play
   const who=npcId===13540?'idria':npcId===13511?'thaerisk':'akrisae';
   play(player,npcId,'forming-a-fellowship-second-recruitment-talking-to-the-akrisae-after-all-the-heroes-are-assembled-talking-to-'+who+'-again');return true;
  }
- function iceTeleport({player:p,npcId,stepId}){
+ function iceTeleport(event){
+  const {player:p,npcId,stepId}=event;
   if(npcId!==AKRISAE||stepId!=='wgs-ice-mountain'||stage(p)<400||stage(p)>=490)return;
   const l=p.getLocation();if(l.getZ()!==0||l.getX()<2948||l.getX()>3001||l.getY()<3327||l.getY()>3356)return;
   if(val(p,ICE_TELEPORT_ATTRIBUTE)){p.sendMessage('You have already used Akrisae’s teleport to Ice Mountain.');return;}
+  if(!talkMaySetOff(event))return;
   p.setAttribute(ICE_TELEPORT_ATTRIBUTE,1);p.getCombat().reset();p.moveTo(new Location(3006,3499,0));
  }
  function sync(p){if(!active(p))return;p.getPacketSender().sendVarbit(10803,val(p,ORB_ATTRIBUTE)?2:0).sendVarbit(10780,val(p,ARMOUR_GIVEN_ATTRIBUTE)?3:2);}

@@ -22002,7 +22002,7 @@
               "npc:1163",
               "npc:1164"
             ],
-            "verifiedCommit": "3c377dddadb831db013388d2802edcfbe55185d8",
+            "verifiedCommit": "7c4b78af186b27b11d5c13a63af67e8aac707041",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "wikiConflicts": [],
             "captureRequest": {
@@ -22053,9 +22053,9 @@
                   }
                 ],
                 "uncovered": [
-                  "On main the quest starts on \"Yes.\", without the start message; live starts it as \"So a leprechaun knows where Zanaris is eh?\" is continued.",
                   "The low-level warning, a refused start and logging out part-way: no public recording found."
-                ]
+                ],
+                "notes": "The quest now starts, with its message, as \"So a leprechaun knows where Zanaris is eh?\" is continued, as recorded."
               },
               {
                 "id": "implement-dialogue-branches",
@@ -22102,9 +22102,10 @@
                   }
                 ],
                 "uncovered": [
-                  "On main every line has the default chat animation, right for 3 of the 36 recorded lines, and \"The leprechaun magically disappears.\" is never shown; live shows it in a message box.",
+                  "On main every line has the default chat animation, right for 3 of the 36 recorded lines.",
                   "The Archer, the Monk, the Wizard's answers, the Warrior's other branches, the adventurers after Shamus, Shamus before the quest and his later answers: no public recording found."
-                ]
+                ],
+                "notes": "\"The leprechaun magically disappears.\" is now shown in its message box."
               },
               {
                 "id": "implement-objectives-and-world-interactions",
@@ -22151,10 +22152,11 @@
                   }
                 ],
                 "uncovered": [
-                  "On main Shamus leaves as his last line is continued; live as the box after it is. On main the ladder says nothing and drains no prayer; live says \"You climb down the ladder.\" and leaves about 5% of the points. On main a chop at the Dramen tree can miss; live cuts a branch two ticks after every swing. On main the Tree spirit stands where it appears until it can see the player; live it comes round the tree on the next tick and strikes on the third.",
+                  "On main a chop at the Dramen tree can miss; live cuts a branch two ticks after every swing. On main the Tree spirit stands where it appears until it can see the player; live it comes round the tree on the next tick and strikes on the third.",
                   "The Tree spirit's combat stats and its ten-minute limit (Wiki) were not compared.",
                   "The Dramen tree before Shamus, without an axe or below 36 Woodcutting, carving below 31 Crafting, the spirit left alive, and the item search refusing the player on this quest: no public recording found."
-                ]
+                ],
+                "notes": "Shamus now leaves as his last box is continued, and stays if it is closed another way. The ladder now gives its message and leaves 5% of the prayer points, rounded up, as recorded."
               },
               {
                 "id": "implement-journal-rewards-and-completion",
@@ -23873,7 +23875,7 @@
               "npc:7906",
               "obj:21774"
             ],
-            "verifiedCommit": "3c377dddadb831db013388d2802edcfbe55185d8",
+            "verifiedCommit": "7c4b78af186b27b11d5c13a63af67e8aac707041",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "wikiConflicts": [],
             "captureRequest": {
@@ -24083,12 +24085,11 @@
                   }
                 ],
                 "uncovered": [
-                  "On main the manhole starts its climb a tick late for a player who walked up; the ladder's message comes a tick before its climb.",
                   "On main the lock never fails. It fails in 2 of the 7 recorded tries, too few to give the chance.",
                   "On main Conrad is always punched. The one recorded player with a weapon in hand used its attack and sound; the other four were unarmed.",
                   "The doorway before Conrad is dead, the chest's refusals and reading the letter (not on main): no public recording found."
                 ],
-                "notes": "The chest now opens for a player already beside it without a wait, and holds them, with busy set, until it closes (217b60fc t1044-t1050, d1745173 t990-t997)."
+                "notes": "The chest now opens for a player already beside it without a wait, and holds them, with busy set, until it closes (217b60fc t1044-t1050, d1745173 t990-t997). The manhole and its ladder now climb on the recorded ticks, the ladder's message coming with its climb."
               },
               {
                 "id": "implement-journal-rewards-and-completion",
@@ -77233,7 +77234,7 @@
               "obj:22516",
               "obj:34725"
             ],
-            "verifiedCommit": "7525339a9cb90bd1e28a7544691aef25025ffe9f",
+            "verifiedCommit": "7c4b78af186b27b11d5c13a63af67e8aac707041",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "docs": [
               "docs/powered-staves.md"
@@ -77246,8 +77247,7 @@
               "targetMode": "normal",
               "steps": [
                 "In the Wilderness, try to attack a player with a Sanguinesti staff and an Eye of Ayak.",
-                "Try to wield a holy Sanguinesti staff below 82 Magic.",
-                "Attack with the Dawnbringer at Verzik without the special."
+                "Try to wield a holy Sanguinesti staff below 82 Magic."
               ]
             },
             "aspects": [
@@ -77270,7 +77270,7 @@
                 "targetMode": "normal",
                 "rsprox": [],
                 "uncovered": [
-                  "The starter staff attacks every 5 ticks here and every 4 on the Wiki; the Dawnbringer has range 10 here and 7 on the Wiki. The other staves agree."
+                  "The starter staff attacks every 5 ticks here and every 4 on the Wiki. The other staves agree, the Dawnbringer included (4 ticks, range 7)."
                 ],
                 "notes": "Speeds 4 (Eye of Ayak and Zorya's tome 3, Shadow 5); longrange adds 2."
               },
@@ -77299,12 +77299,13 @@
               {
                 "id": "missing-built-in-attacks",
                 "name": "Dawnbringer and Starter staff attacks",
-                "state": "unimplemented",
+                "state": "unverified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "rsprox": [],
                 "uncovered": [
-                  "Neither has a built-in spell: only the Dawnbringer special exists. Dawnbringer max hit floor((floor(Magic/3)-2)/2). Starter staff is a Deadman item."
+                  "The Starter staff, a Deadman item, has no built-in spell here.",
+                  "The Dawnbringer now has its own spell, with the Wiki's max hit formula (at least 2) and no charges; how magic damage bonuses change its hits was not compared."
                 ]
               },
               {
@@ -94891,7 +94892,7 @@
               "npc:7304",
               "varbit:5195"
             ],
-            "verifiedCommit": "3c377dddadb831db013388d2802edcfbe55185d8",
+            "verifiedCommit": "7c4b78af186b27b11d5c13a63af67e8aac707041",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "wikiConflicts": [
               "Double agent: the Wiki says the first step of a trail has no double agent. Two master trails have one on their first step (1034 t188-t193, 3929 t261-t456).",
@@ -95079,12 +95080,11 @@
                   }
                 ],
                 "uncovered": [
-                  "On main a master clue for Sherlock shows its task at once and counts it before he sets it; live reads \"Show this to Sherlock.\" first (1034 t1404, 1035 t363).",
                   "On main the Brassican Mage comes with a smoke puff and a hint arrow and without a shout, and does not throw cabbages every 3 ticks (403 t5001, 2969 t634).",
-                  "On main Jorral skips the clue, the key question and the full talk before asking for room; the device does nothing on his clue until he is spoken to, and without a master clue says \"This device won't function yet.\" where live says it is inactive (1042 t31, t131).",
-                  "Ancient Wizards, light boxes, Falo the Bard and logging out part-way: no public recording found."
+                  "Ancient Wizards, light boxes, Falo the Bard and logging out part-way: no public recording found.",
+                  "A strange device felt with a master clue on another kind of step: main says it is inactive; no public recording found."
                 ],
-                "notes": "Now as recorded: Watson takes the clues through his talk's options, has Check, and his noticeboard answers (3931 t2912-t2934); a first step can have a double agent (1034 t188-t193, 3929 t456); a torn part comes with \"Here you go.\", and Juna has her closing line (3929 t2183)."
+                "notes": "Now as recorded: Watson takes the clues through his talk's options, has Check, and his noticeboard answers (3931 t2912-t2934); a first step can have a double agent (1034 t188-t193, 3929 t456); a torn part comes with \"Here you go.\", and Juna has her closing line (3929 t2183). A Sherlock clue now reads \"Show this to Sherlock.\" and counts its task only once he has set it (1034 t1404-t1901, 1035 t363-t554); Jorral has his full talk, and a device already held works on his clue without him (1034 t2338-t2772, 3929 t783)."
               },
               {
                 "id": "implement-rewards-and-unlocks",

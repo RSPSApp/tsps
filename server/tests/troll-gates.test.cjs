@@ -185,7 +185,8 @@ for (const gate of GATES) {
 }
 
 // Shortest Path's links (plugins/agent/data/transports.json) and Quest Helper's steps agree on the ends: the arena side comes in at
-// the tunnel's low-y end and the way out at its high-y end is Trollheim's. No capture crosses it.
+// the tunnel's low-y end and the way out at its high-y end is Trollheim's.
+// Recorded crossings from the arena go that way (e.g. rsprox 243/920759 t7544-7568); the way back isn't recorded.
 test("the cave past the arena runs through: each mouth leads to the tunnel's own end, and back", (t) => {
   for (const at of [[2903, 3644], [2908, 3655], [2906, 10017], [2906, 10036]]) core.RegionManager.loadMapFiles(...at);
   const placed = (id, [x, y]) => {

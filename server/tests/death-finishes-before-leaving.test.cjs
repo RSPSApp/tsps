@@ -876,6 +876,35 @@ test("a teleport into an area with a logout spot of its own, landing as the conn
   World.process();
 });
 
+test("a teleport out of Ferox's free-for-all arena, landing as the connection is lost, restores as with it up", async () => {
+  const Arena = require("../plugins/areas/ferox/FreeForAll.FeroxEnclave");
+  const { READY_AT_ATTRIBUTE } = require("../plugins/items/imbuedheart/Timers.ImbuedHeart");
+  const leave = async (lost) => {
+    const client = enter("open");
+    const { player } = client;
+    core.RegionManager.loadMapFiles(Arena.LANDING.getX(), Arena.LANDING.getY(), true);
+    player.moveTo(Arena.LANDING.clone());
+    World.process();
+    assert.equal(player.getAttribute(Arena.IN_FFA_ATTRIBUTE), true, "inside");
+    PM.emitCustomEvent("disease:inflict", { player, value: 20 });
+    assert.equal(player.getAttribute("disease:value"), 20);
+    player.setAttribute(READY_AT_ATTRIBUTE, Date.now() + 400_000);
+    core.TeleportHandler.teleport(player, new core.Location(3213, 3424, 0), core.TeleportType.NORMAL, false);
+    ticks(2);
+    if (!lost) World.process();
+    client.socket.close();
+    World.process();
+    assert.equal(online(client), false, "gone on this tick");
+    await saved();
+    await GameConstants.PLAYER_PERSISTENCE.flush();
+    const save = stored(client);
+    return { tile: tileOf(save), disease: save.getAttribute("disease:value"), heart: save.getAttribute(READY_AT_ATTRIBUTE) };
+  };
+  const stayed = await leave(false);
+  assert.deepEqual(stayed, { tile: [3213, 3424, 0], disease: -1, heart: 0 });
+  assert.deepEqual(await leave(true), stayed);
+});
+
 /** A private fight keeps a place for a partner who leaves alive, but not for one whose death brought them out. */
 test("the Royal Titans with a partner: a death ending as one leaves keeps the fight for the other", async () => {
   const Titans = boss("royaltitans/Area.RoyalTitans"), Shared = boss("royaltitans/Shared.RoyalTitans");

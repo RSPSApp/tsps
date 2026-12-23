@@ -9409,7 +9409,8 @@
             "Main 3b61a15a8 (6 November 2026): #2296 fix: stop accepted dialogue after rejected quest starts. Existing completion credit and documented limitations are retained unless explicitly updated below.",
             "Main 3e9ee2d67 (11 November 2026) changes touching recorded implementation: #3829 Jungle Potion: grimy jungle herbs clean in their slot with the recorded line and sound.",
             "2026-11-24, main 74609edfe: The whole quest was aligned with the revision 242 capture (https://github.com/RSPSApp/tsps/pull/5956), herb spots empty and grow back with rolled vine searches (https://github.com/RSPSApp/tsps/pull/5895), and herb cleaning uses Herblore's level boost and clean-all relic (https://github.com/RSPSApp/tsps/pull/5047). Verified by docs/quests/jungle-potion/README.md, server/tests/jungle-potion-capture.test.cjs and server/tests/jungle-herb-search.test.cjs. All tasks were already done; no status change.",
-            "2026-12-22: climbing out of Pothole Cave, the message box closes and the player is outside on one tick (five rsprox.com recordings, revisions 242 and 243; docs/quests/jungle-potion/README.md, server/tests/jungle-potion-climb-out.test.cjs). No status change."
+            "2026-12-22: climbing out of Pothole Cave, the message box closes and the player is outside on one tick (five rsprox.com recordings, revisions 242 and 243; docs/quests/jungle-potion/README.md, server/tests/jungle-potion-climb-out.test.cjs). No status change.",
+            "2026-12-22: completing the quest plays jingle 153, shows marrentill at live's zoom and place, and brings the ten villagers back to Tai Bwo Wannai, hidden until then (five rsprox.com recordings, revisions 242 and 243; docs/quests/jungle-potion/README.md, server/tests/jungle-potion-completion.test.cjs). No status change."
           ],
           "taskDetails": [
             {

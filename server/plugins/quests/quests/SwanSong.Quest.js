@@ -63,13 +63,11 @@ module.exports = function registerSwanSongQuest(api) {
   const { talkMaySetOff } = require("../../world/LastClick");
   const {
     Animation,
-    GameObject,
     ItemDefinition,
     ItemIdentifiers,
     Location,
     NpcIdentifiers,
     ObjectIdentifiers,
-    ObjectManager,
     Skill,
   } = api.core;
   const {
@@ -159,9 +157,15 @@ module.exports = function registerSwanSongQuest(api) {
   ]);
   const HERMANS_DESK_OBJECT_ID = ObjectIdentifiers.HERMANS_DESK; // 13607
   const COLONY_RANGE_OBJECT_ID = ObjectIdentifiers.RANGE_7; // 12611
-  const METAL_PRESS_OBJECT_ID = ObjectIdentifiers.METAL_PRESS; // 13592
-  const FIREBOX_OBJECT_ID = ObjectIdentifiers.FIREBOX; // 13594
-  const BROKEN_WALL_OBJECT_ID = ObjectIdentifiers.BROKEN_WALL_3; // 13583
+  // The map holds these as multilocs on the varbits below; a click names the multiloc.
+  const METAL_PRESS_OBJECT_ID = 13701; // 2341,3675
+  const FIREBOX_OBJECT_ID = 13702; // 2343,3675
+  /** The five holes in the west wall (2311,3681-3685), in the order of their varbits. */
+  const BROKEN_WALL_OBJECT_IDS = [13612, 13613, 13614, 13699, 13700];
+  const FISHING_SPOT_OBJECT_ID = 13477; // 2311,3696: a spot in the water, gone once Arnold has his five fish (varbit 2105 at 6)
+  const VARBIT_FRANKLIN = 2099; // swansong_franklin: 1 met, 2 logs in the firebox, 3 lit, 4 walls mended
+  const VARBITS_WALLS = [2100, 2101, 2102, 2103, 2104]; // swansong_wall_1-5: 1 mended
+  const VARBIT_ARNOLD = 2105; // swansong_arnold: 1 met, then one more for each fish handed in
 
   const ONE_SMALL_FAVOUR_KEY = "one_small_favour";
   const GARDEN_OF_TRANQUILLITY_KEY = "garden_of_tranquillity";
@@ -180,19 +184,12 @@ module.exports = function registerSwanSongQuest(api) {
   const CRAFTER_ASKED_ATTRIBUTE = "quest.swan_song.crafter-asked";
   const CRAFTER_TOLD_ATTRIBUTE = "quest.swan_song.crafter-told";
   const FRUMSCONE_DECLINED_ATTRIBUTE = "quest.swan_song.frumscone-declined";
+  const JOB_ATTRIBUTES = new Set([FRANKLIN_MET_ATTRIBUTE, FIREBOX_LOADED_ATTRIBUTE, FIREBOX_LIT_ATTRIBUTE,
+    WALL_BITS_ATTRIBUTE, ARNOLD_MET_ATTRIBUTE, MONKFISH_GIVEN_ATTRIBUTE]);
   const ENTERED_COLONY_ATTRIBUTE = "quest.swan_song.entered-colony";
   const TROLLS_LEFT_ATTRIBUTE = "quest.swan_song.trolls-left";
 
   // Player tiles are free of map scenery (checked against the cache collision map).
-  const PRESS_TILE = { x: 2334, y: 3674, z: 0 };
-  const FIREBOX_TILE = { x: 2335, y: 3674, z: 0 };
-  const WALL_TILES = [
-    { x: 2312, y: 3665, z: 0 },
-    { x: 2314, y: 3667, z: 0 },
-    { x: 2313, y: 3669, z: 0 },
-    { x: 2314, y: 3671, z: 0 },
-    { x: 2312, y: 3673, z: 0 },
-  ];
   // Outside the colony gate, north of the tunnel hole where the Wise Old Man waits.
   const BATTLE_TILES = [
     { x: 2335, y: 3648, z: 0 },
@@ -221,7 +218,6 @@ module.exports = function registerSwanSongQuest(api) {
   const BATTLE_TROLLS = new Map();
   const FISHING_TROLLS = new Map();
   const QUEENS = new Map();
-  let objectsInstalled = false;
 
   let quest;
 
@@ -237,6 +233,24 @@ module.exports = function registerSwanSongQuest(api) {
 
   function setFlag(player, attribute, value = 1) {
     player.setAttribute(attribute, value);
+    if (JOB_ATTRIBUTES.has(attribute)) sendJobs(player);
+  }
+
+  /**
+   * How far the two colony jobs are: the press, firebox, walls and fishing spot are drawn from these, and Quest Helper
+   * reads its steps from them (SwanSong.java, FixWall.java, FishMonkfish.java). No recording has the jobs being done.
+   */
+  function sendJobs(player) {
+    const packets = player.getPacketSender();
+    const walls = flag(player, WALL_BITS_ATTRIBUTE);
+    let franklin = 0;
+    if (franklinDone(player)) franklin = 4;
+    else if (flag(player, FIREBOX_LIT_ATTRIBUTE)) franklin = 3;
+    else if (flag(player, FIREBOX_LOADED_ATTRIBUTE)) franklin = 2;
+    else if (flag(player, FRANKLIN_MET_ATTRIBUTE)) franklin = 1;
+    packets.sendVarbit(VARBIT_FRANKLIN, franklin);
+    VARBITS_WALLS.forEach((varbit, index) => packets.sendVarbit(varbit, (walls >> index) & 1));
+    packets.sendVarbit(VARBIT_ARNOLD, flag(player, ARNOLD_MET_ATTRIBUTE) ? 1 + flag(player, MONKFISH_GIVEN_ATTRIBUTE) : 0);
   }
 
   function isQuestComplete(player, key) {
@@ -295,7 +309,7 @@ module.exports = function registerSwanSongQuest(api) {
   }
 
   function franklinDone(player) {
-    return wallsRepaired(player) >= WALL_TILES.length;
+    return wallsRepaired(player) >= BROKEN_WALL_OBJECT_IDS.length;
   }
 
   function arnoldDone(player) {
@@ -310,11 +324,6 @@ module.exports = function registerSwanSongQuest(api) {
       bits >>= 1;
     }
     return count;
-  }
-
-  function wallIndexAt(location) {
-    if (!location) return -1;
-    return WALL_TILES.findIndex((tile) => tile.x === location.x && tile.y === location.y);
   }
 
   function sheetCount(player) {
@@ -574,7 +583,7 @@ module.exports = function registerSwanSongQuest(api) {
           flag(player, SHEETS_MADE_ATTRIBUTE) > 0
         );
       case "9KFPTE": // With the correct amount of sheets:
-        return wallsRepaired(player) < WALL_TILES.length && sheetCount(player) >= WALL_TILES.length - wallsRepaired(player);
+        return wallsRepaired(player) < BROKEN_WALL_OBJECT_IDS.length && sheetCount(player) >= BROKEN_WALL_OBJECT_IDS.length - wallsRepaired(player);
       case "ZkXjEJ": // If the player does not have a net:
         return !held(player, SMALL_FISHING_NET_ITEM_ID);
       case "lQlQDc": // With no fish:
@@ -652,9 +661,9 @@ module.exports = function registerSwanSongQuest(api) {
     if (npcId === FRANKLIN_NPC_ID) {
       if (text.includes("give you [amount] gp")) text = text.replace("[amount]", String(sheetCount(player) * 20));
       if (text.includes("[the broken sections/")) {
-        const remaining = WALL_TILES.length - wallsRepaired(player);
+        const remaining = BROKEN_WALL_OBJECT_IDS.length - wallsRepaired(player);
         const label =
-          remaining >= WALL_TILES.length
+          remaining >= BROKEN_WALL_OBJECT_IDS.length
             ? "the broken sections"
             : remaining === 1
               ? "the last piece of wall"
@@ -665,7 +674,7 @@ module.exports = function registerSwanSongQuest(api) {
         );
       }
       if (text.includes("[[Amount] more/another]")) {
-        const missing = Math.max(1, WALL_TILES.length - wallsRepaired(player) - sheetCount(player));
+        const missing = Math.max(1, BROKEN_WALL_OBJECT_IDS.length - wallsRepaired(player) - sheetCount(player));
         const label = missing === 1 ? "another iron sheet" : `${missing} more iron sheets`;
         text = text
           .replace("[[Amount] more/another] iron [sheets/sheet]", label)
@@ -1008,9 +1017,8 @@ module.exports = function registerSwanSongQuest(api) {
       return;
     }
 
-    if (objectId === BROKEN_WALL_OBJECT_ID) {
-      const index = wallIndexAt(event.location);
-      if (index < 0) return;
+    const index = BROKEN_WALL_OBJECT_IDS.indexOf(objectId);
+    if (index !== -1) {
       event.handled = true;
       const repaired = (flag(player, WALL_BITS_ATTRIBUTE) & (1 << index)) !== 0;
       if (itemId === IRON_SHEET_ITEM_ID) {
@@ -1055,6 +1063,11 @@ module.exports = function registerSwanSongQuest(api) {
     const { player, npcId, clickType, definition } = event;
     if (npcId !== FISHING_SPOT_NPC_ID) return false;
     if (definition?.getActions?.()[clickType - 1] !== "Net") return false;
+    return netFreshMonkfish(event);
+  }
+
+  function netFreshMonkfish(event) {
+    const { player } = event;
     if (quest.getStage(player) !== STAGE_JOBS || !flag(player, ARNOLD_MET_ATTRIBUTE)) return false;
     if (!held(player, SMALL_FISHING_NET_ITEM_ID)) {
       event.handled = true;
@@ -1099,19 +1112,6 @@ module.exports = function registerSwanSongQuest(api) {
   // Objects, doors and the desk
   // ==========================================================================
 
-  function registerObject(objectId, tile) {
-    const object = new GameObject(objectId, new Location(tile.x, tile.y, tile.z), 10, 0, null);
-    ObjectManager.register(object, true);
-  }
-
-  function installObjects() {
-    if (objectsInstalled) return;
-    objectsInstalled = true;
-    registerObject(METAL_PRESS_OBJECT_ID, PRESS_TILE);
-    registerObject(FIREBOX_OBJECT_ID, FIREBOX_TILE);
-    for (const tile of WALL_TILES) registerObject(BROKEN_WALL_OBJECT_ID, tile);
-  }
-
   function handleObjectInteraction(event) {
     const { player, objectId, clickType, definition, location } = event;
 
@@ -1121,6 +1121,11 @@ module.exports = function registerSwanSongQuest(api) {
       const fromInside = player.getLocation().getY() > location.y;
       const target = fromInside ? GATE_TILE_NORTH : GATE_TILE_SOUTH;
       player.moveTo(new Location(target.x, target.y, target.z));
+      return;
+    }
+
+    if (objectId === FISHING_SPOT_OBJECT_ID) {
+      if (clickType === 1) netFreshMonkfish(event);
       return;
     }
 
@@ -1273,8 +1278,8 @@ module.exports = function registerSwanSongQuest(api) {
   }
 
   function handleLogin({ player }) {
-    installObjects();
     refreshQuestList(player);
+    sendJobs(player);
     const stage = quest.getStage(player);
     if (stage === STAGE_BATTLE) ensureBattleTrolls(player);
     if (stage === STAGE_QUEEN) ensureQueen(player);
@@ -1493,7 +1498,6 @@ module.exports = function registerSwanSongQuest(api) {
   api.onNpcDeath(handleNpcDeath);
   api.onObjectInteraction(handleObjectInteraction);
   api.onZoneEnter(COLONY_ZONE, handleZoneEnter);
-  api.onServerStartup(installObjects);
   api.onPlayerLogin(handleLogin);
   api.onPlayerLogout(handleLogout);
 };

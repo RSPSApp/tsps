@@ -512,7 +512,8 @@ test("the device burps instead in the places the Wiki lists", async (t) => {
       return house.getFurnitureAt({ x: at.getX(), y: at.getY(), z: at.getZ() }, object.getId(), object.getType())?.buildableKey === "OAK_CHAIR";
     });
     const at = chair.getLocation();
-    const [dx, dy] = (chair.getType() === 11 ? [[-1, -1], [-1, 1], [1, 1], [1, -1]] : [[0, -1], [-1, 0], [0, 1], [1, 0]])[chair.getFace() & 3];
+    // Parlour chairs sit from the cardinal front (rsprox.net 257 ticks 526 and 114).
+    const [dx, dy] = [[0, -1], [-1, 0], [0, 1], [1, 0]][chair.getFace() & 3];
     const front = at.transform(dx, dy);
     const definition = ObjectDefinition.forPlayer(chair.getId(), seated.p) ?? ObjectDefinition.forId(chair.getId());
     const option = definition.getInteractions().findIndex((name) => name?.toLowerCase() === "sit-on");

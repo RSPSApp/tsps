@@ -118,10 +118,11 @@ function piece(house, key) {
   return object;
 }
 
-/** Sit-on, from the tile in front; `turned` also passes the two ticks it takes to turn round and sit. */
-function sit(f, house, key, turned = true) {
+/** Sit-on from the seat's front: south at rotation 0, dining benches from the north-east diagonal. */
+function sit(f, house, key) {
   const seat = piece(house, key), at = seat.getLocation();
-  const [dx, dy] = (seat.getType() === 11 ? [[-1, -1], [-1, 1], [1, 1], [1, -1]] : [[0, -1], [-1, 0], [0, 1], [1, 0]])[seat.getFace() & 3];
+  const dining = ["WOODEN_BENCH", "OAK_BENCH", "CARVED_OAK_BENCH", "TEAK_BENCH", "CARVED_TEAK_BENCH", "MAHOGANY_BENCH", "GILDED_BENCH"].includes(key);
+  const [dx, dy] = (dining ? [[1, 1], [1, -1], [-1, -1], [-1, 1]] : [[0, -1], [-1, 0], [0, 1], [1, 0]])[seat.getFace() & 3];
   const front = at.transform(dx, dy);
   f.p.moveTo(front); f.p.setNeedsPlacement(false);
   const definition = ObjectDefinition.forPlayer(seat.getId(), f.p) ?? ObjectDefinition.forId(seat.getId());
@@ -129,13 +130,12 @@ function sit(f, house, key, turned = true) {
   assert.ok(option >= 0, `${key} has Sit-on`);
   PM.emitObjectInteraction({ player: f.p, object: seat, objectId: seat.getId(), definition, clickType: option + 1,
     location: { x: at.getX(), y: at.getY(), z: at.getZ() }, sourceLocation: f.p.getLocation(), handled: false });
-  if (turned) {
-    const cycle = core.World.getProcessCycle();
-    const clock = f.t.mock.method(core.World, "getProcessCycle", () => cycle + 2);
-    House.processOccupant(f.p, house);
-    clock.mock.restore();
-    assert.ok(f.p.getLocation().equals(at), `sat down on ${key}`);
-  }
+  assert.ok(f.p.getLocation().equals(at), `sat down on ${key}`);
+  // The sit exactmove blocks walking until the next tick clears it.
+  const cycle = core.World.getProcessCycle();
+  const clock = f.t.mock.method(core.World, "getProcessCycle", () => cycle + 1);
+  House.processOccupant(f.p, house);
+  clock.mock.restore();
   return front;
 }
 
@@ -196,7 +196,14 @@ test("a table takes no item in building mode; using one from a bench gets the pl
     f.p.getInventory().setItem(0, new core.Item(Items.BONES, 1));
     f.p.setNeedsPlacement(false);
     UseItemPacketListener.itemOnObject(f.p, INVENTORY, table.getId(), Items.BONES, 0, at.getX(), at.getY());
-    for (let tick = 0; tick < 6; tick++) { f.p.getMovementQueue().process(); core.TaskManager.processWalkTo(f.p.getIndex()); core.TaskManager.process(); }
+    for (let tick = 0; tick < 8; tick++) {
+      const cycle = core.World.getProcessCycle();
+      const clock = f.t.mock.method(core.World, "getProcessCycle", () => cycle + 1);
+      House.processOccupant(f.p, house);
+      clock.mock.restore();
+      f.p.setNeedsPlacement(false);
+      f.p.getMovementQueue().process(); core.TaskManager.processWalkTo(f.p.getIndex()); core.TaskManager.process();
+    }
     return [f.messages, slot0(f)];
   };
   for (const [building, outcome] of [[true, [[BUILDING], Items.BONES]], [false, [[], -1]]]) {
@@ -212,9 +219,7 @@ test("a chair, a dining bench and a throne: the drop is refused until the player
       const f = actor(t);
       const house = inHouse(f, room, { [slot]: key });
       dropped(f);
-      const front = sit(f, house, key, false);
-      dropped(f); // still turning round in front of it
-      sit(f, house, key);
+      const front = sit(f, house, key);
       refused(f, SEATED);
       assert.ok(!f.p.getLocation().equals(front), "still on the seat");
       f.p.moveTo(front); f.p.setNeedsPlacement(false);

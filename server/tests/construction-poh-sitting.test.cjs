@@ -210,4 +210,3 @@ test("Sit-on while seated on that chair gets the player up and leaves them stand
   assert.ok(who.p.getLocation().equals(getUp), "stood up off the chair");
   assert.equal(who.p.getAnimation()?.getId(), C.getSeqId(chair.getType() === 11 ? "chair_get_up_diagonal_right" : "chair_get_up"));
 });
-

@@ -10,7 +10,8 @@ function restrictWeapon(api, event) {
   const weapon = attacker.getAsPlayer().getEquipment().get(core.Equipment.WEAPON_SLOT);
   const { ItemIdentifiers: I } = core;
   if (![I.DARK_BOW_BH_, I.ABYSSAL_DAGGER_BH_, I.ABYSSAL_DAGGER_BH_P_,
-    I.ABYSSAL_DAGGER_BH_P_PLUS_, I.ABYSSAL_DAGGER_BH_P_PLUS_PLUS_, I.ZURIELS_STAFF_BH_].includes(weapon?.getId())) return;
+    I.ABYSSAL_DAGGER_BH_P_PLUS_, I.ABYSSAL_DAGGER_BH_P_PLUS_PLUS_, I.ZURIELS_STAFF_BH_,
+    I.BARRELCHEST_ANCHOR_BH_, I.DRAGON_LONGSWORD_BH_, I.DRAGON_MACE_BH_].includes(weapon?.getId())) return;
   const request = { attacker, target, allowed: false };
   api.emitCustomEvent("bounty-hunter:weapon-area", request);
   if (!request.allowed) {
@@ -19,11 +20,22 @@ function restrictWeapon(api, event) {
   }
 }
 
+/**
+ * Wiki, Morrigan's javelin (bh) and throwing axe (bh): not stackable, "effectively providing unlimited charges". They are
+ * their own ammunition, and a throw doesn't use them up.
+ */
+function keepThrown(core, player) {
+  const { ItemIdentifiers: I } = core;
+  return [I.MORRIGANS_JAVELIN_BH_, I.MORRIGANS_THROWING_AXE_BH_]
+    .includes(player.getEquipment().get(core.Equipment.WEAPON_SLOT)?.getId());
+}
+
 module.exports = {
   name: "BountyHunterWeapons",
-  description: "Restricts imbued Bounty Hunter weapons, like the dark bow (BH), abyssal daggers (BH) and Zuriel's staff (bh), to permitted PvP minigames and combat rings.",
+  description: "Restricts imbued Bounty Hunter weapons, like the dark bow (BH), abyssal daggers (BH), barrelchest anchor (bh), dragon longsword (bh), dragon mace (bh) and Zuriel's staff (bh), to permitted PvP minigames and combat rings. Keeps Morrigan's thrown weapons (bh) from being used up.",
   members: true,
   register(pluginApi) {
     pluginApi.onCanAttack(restrictWeapon.bind(null, pluginApi));
+    pluginApi.registerRangedAmmoHandler({ checkAmmo: () => null, decrementAmmo: keepThrown.bind(null, pluginApi.core) });
   },
 };

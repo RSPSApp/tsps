@@ -15,7 +15,8 @@ The numerical estimates discussed outside this repository are not imported score
 ## Updating content
 
 1. Find the item by category and name. Read its `taskDetails`, `devNotes` and
-   `implementedIn`, then compare current source and relevant open/merged PRs.
+   `implementedIn`, and any [note files](#note-files) waiting for it, then compare
+   current source and relevant open/merged PRs.
 2. Include the affected item's update in the same PR as the content. Update only
    the relevant `tasks` entries and corresponding detail/remaining-work notes.
    Keep the four task positions aligned with `taskDetails`. A branch's status is
@@ -24,6 +25,8 @@ The numerical estimates discussed outside this repository are not imported score
    immutable commit, verification document/result and limitations. Use public
    repository links, not private session boards, local artifact paths or credentials.
    Link the PR when known; the branch's own source/doc paths suffice before opening it.
+   Either edit `devNotes` directly, or add the entry as a [note file](#note-files): the
+   better choice when several PRs for one item are open or planned.
 4. Mark a task `done` only when its full stated acceptance is met. A partial slice
    stays `in-progress`, even if its PR is merged. Record unsupported mechanics,
    evidence gaps and the condition for resuming them. Tests support a claim but do
@@ -45,6 +48,31 @@ Example note (replace placeholders with actual evidence):
 > 2026-11-14, <commit/PR>: implemented <ordinary player interaction>. Verified by
 > <public documentation/tests and actual results>. <Task name> remains in progress:
 > <specific remaining behavior or evidence gap>.
+
+### Note files
+
+Two PRs that each append to one item's `devNotes` conflict on that line, even when their
+code doesn't. A PR can add one new file under `docs/progress/notes/` instead, one item and
+one note per file, named `YYYY-MM-DD-short-slug.json` in lower case:
+
+```json
+{
+  "item": "Quests/Sea Slug",
+  "note": "2026-12-23, branch fix/sea-slug-reward: <the same text a devNotes entry would have>",
+  "implementedIn": ["server/tests/sea-slug-reward.test.cjs"]
+}
+```
+
+`implementedIn` is optional: paths to add to the item's list, which conflicts the same way.
+Task statuses, `taskDetails` and `parity` are still edited in `osrs-progress.json`.
+`node scripts/check-content-progress.mjs` validates waiting notes too, and runs on every PR
+that touches `docs/progress/`.
+
+Anyone can collect the waiting notes, in a small PR of its own every so often:
+`node scripts/collect-progress-notes.mjs` appends them to `devNotes` in file-name order and
+deletes the files (`--check` only validates). Don't collect in a content PR. Until then a
+note is on main but not in `osrs-progress.json`, so anything that reads only that file,
+including the website, doesn't show it.
 
 ## Parity block
 

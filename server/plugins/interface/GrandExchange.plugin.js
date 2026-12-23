@@ -277,12 +277,13 @@ function tradedTotal(offer) {
   return Number.isSafeInteger(offer?.traded) ? offer.traded : Number(offer?.total) || 0;
 }
 
-/** Coins as stacks: a full stack and over is paid as platinum tokens plus the remaining coins. */
+/** Coins as stacks: a full stack and over is paid as platinum tokens plus the remaining coins, if any. */
 function coinStacks(total) {
   if (total <= 0) return [];
   if (total <= MAX) return [{ itemId: COINS, amount: total }];
   const tokens = Math.min(MAX, Math.floor(total / COINS_PER_TOKEN));
-  return [{ itemId: PLATINUM_TOKEN, amount: tokens }, { itemId: COINS, amount: total - tokens * COINS_PER_TOKEN }];
+  const stacks = [{ itemId: PLATINUM_TOKEN, amount: tokens }, { itemId: COINS, amount: total - tokens * COINS_PER_TOKEN }];
+  return stacks.filter(({ amount }) => amount > 0);
 }
 
 /** Scripts 773/779 price controls: -1, +1, -5%, guide, +5% (custom entry is handled separately). */
@@ -480,6 +481,12 @@ function scheduleCompletion(player, offer) {
 
 function restoreCompletedOffers({ player }) {
   let historyUpdated = false;
+  // Saved when a payout in platinum tokens alone still had a part of 0 coins: everything else was taken, so nothing waits.
+  for (const [slot, offer] of Object.entries(completedOffers(player))) {
+    if (!offer?.finished || !collectedParts(offer).length || collection(offer).slots.length) continue;
+    delete completedOffers(player)[slot];
+    historyUpdated = true;
+  }
   // Offers that filled while offline complete in the order they filled, not slot order: the buy-limit window opens
   // at the first item bought (Wiki), so a later fill in a lower slot must not open it first.
   const byFill = Object.values(completedOffers(player))
@@ -1185,7 +1192,7 @@ function collect(player, action, slot = viewing.get(player), forceNotes = false,
     if (heard) heard.add(sound);
     else playSound(player, sound);
   }
-  const remaining = all.length - taken.length - wanted.length;
+  const remaining = all.filter((_, index) => !taken.includes(index)).length - wanted.length;
   if (remaining > 0) offer.collected = [...taken, ...wanted.map(({ index }) => index)];
   else delete completedOffers(player)[slot];
   saveOffers(player);

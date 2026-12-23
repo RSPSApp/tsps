@@ -1,0 +1,4 @@
+{
+  "item": "Economy, trading & banking/Grand Exchange",
+  "note": "2026-12-23, branch fix/exchange-no-empty-coin-part: a payout of an exact number of platinum tokens no longer has a second part of 0 coins, so taking the tokens on the offer's page or in the Collection Box frees the offer's slot. An offer saved with only that part left frees its slot at login. Verified by server/tests/grand-exchange-slot-collect.test.cjs. Task statuses unchanged. Not tried in a live client."
+}

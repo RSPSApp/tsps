@@ -641,6 +641,8 @@ test("Kruk follows a player who runs across the arena, and keeps fighting", asyn
 
 const KRUK_GREEGREE = 19525;
 const NINJA_GREEGREE = 4025;
+const KRUK_LOOK = 6804;
+const RIDER = 7099; // mm2_player_gorilla
 const REFUSED = "A magical force prevents you from gripping the monkeybars.";
 const worn = (f) => f.player.getEquipment().getItems()[h.core.Equipment.WEAPON_SLOT]?.getId?.();
 const formOf = (f) => {
@@ -719,6 +721,7 @@ test("Kruk's form goes through the passage, onto the stunted gorilla and against
   await click(f, 777, 2207, 5461, "Open", 20);
   await input(f, { type: "npc_option", index: mount.getIndex(), clickType: 1 }, 20);
   assert.equal(h.stage(f), 85);
+  assert.equal(f.player.getNpcTransformationId(), RIDER);
   assert.equal(ownNpcs(f, 7098).length, 0);
   await clear(f);
   const gorillas = ownNpcs(f, 7095);
@@ -739,6 +742,7 @@ test("Kruk's form goes through the passage, onto the stunted gorilla and against
   await clear(f);
   await click(f, 25369, 2210, 5480, "Use", 20);
   assert.ok(said(f).some((m) => m.text === "You dismount the stunted gorilla."));
+  assert.equal(f.player.getNpcTransformationId(), KRUK_LOOK);
   // Upstairs again and out of the greegree for the sabotage.
   await click(f, 27100, 2209, 5468, "Search", 10);
   await click(f, 12263, 2207, 5466, "Climb", 20);
@@ -856,4 +860,134 @@ test("on the gorilla the player fights with its levels, and off it with their ow
   f.player.moveTo(new h.core.Location(2504, 9204, 1));
   ticks(1);
   assert.ok(A.effectiveAttackLevel(f.player) < 120);
+});
+
+/** A player in Kruk's form beside a gorilla of the hunter area, on it unless `climb` is false. */
+async function hunter(t, { climb = true } = {}) {
+  h.core.RegionManager.loadMapFiles(2910, 9120);
+  const f = actor(t, [2902, 9122, 0], [KRUK_GREEGREE, 1963, 1963], 195);
+  h.PM.emitPlayerLogin({ player: f.player, username: f.player.getUsername() });
+  f.player.getSkillManager().setMaxLevels(h.core.Skill.HUNTER, 99, false).setCurrentLevels(h.core.Skill.HUNTER, 99, false);
+  f.gorilla = h.spawn(f, 7098, [2901, 9122, 0]);
+  await hold(f, KRUK_GREEGREE);
+  assert.equal(formOf(f), "kruk");
+  if (climb) await climbOn(f);
+  return f;
+}
+const climbOn = (f) => input(f, { type: "npc_option", index: f.gorilla.getIndex(), clickType: 1 }, 3);
+const lookOf = (f) => f.player.getNpcTransformationId();
+const told = (f, text) => said(f).some((m) => m.text === text);
+const setTrap = (f) => click(f, 28824, 2906, 9122, "Set-trap", 12);
+const bananas = (f) => f.player.getInventory().getAmount(1963);
+
+test("a maniacal monkey trap is set from the gorilla only, and a holding area lets the player off", async (t) => {
+  const f = await hunter(t, { climb: false });
+  await setTrap(f);
+  assert.ok(told(f, "You need to be riding a stunted demonic gorilla to set this trap."));
+  assert.equal(bananas(f), 2);
+  await climbOn(f);
+  assert.equal(lookOf(f), RIDER);
+  assert.equal(f.gorilla.isRegistered(), true);
+  assert.ok(told(f, "You utilise your agile abilities and mount the gorilla."));
+  await setTrap(f);
+  assert.equal(bananas(f), 1);
+  assert.equal(lookOf(f), RIDER);
+  await click(f, 28683, 2911, 9093, "Enter", 45);
+  assert.ok(told(f, "You need to dismount the gorilla in a holding area first."));
+  assert.ok(position(f)[0] > 2880);
+  await click(f, 25369, 2901, 9120, "Use", 45);
+  assert.ok(told(f, "You dismount the stunted gorilla."));
+  assert.equal(lookOf(f), KRUK_LOOK);
+  assert.equal(formOf(f), "kruk");
+  await click(f, 25369, 2901, 9120, "Use", 5);
+  assert.ok(told(f, "You have already dismounted the gorilla."));
+  await click(f, 28683, 2911, 9093, "Enter", 45);
+  assert.deepEqual(position(f), [2510, 9212, 1]);
+});
+
+test("a human cannot climb on, and the ride ends with the greegree, a teleport, a death and a logout", async (t) => {
+  const f = await hunter(t);
+  const off = () => h.core.EquipPacketListener.unequip(f.player, h.core.Equipment.WEAPON_SLOT);
+  assert.equal(lookOf(f), RIDER);
+  assert.equal(off(), true);
+  ticks(2);
+  assert.equal(lookOf(f), -1);
+  await climbOn(f);
+  assert.equal(lookOf(f), -1);
+  assert.ok(told(f, "You need to hold the Kruk monkey greegree to climb on the gorilla."));
+  await hold(f, KRUK_GREEGREE);
+  assert.equal(lookOf(f), KRUK_LOOK);
+
+  const back = async (look, where) => {
+    ticks(3);
+    assert.equal(lookOf(f), look, where);
+    f.player.moveTo(new h.core.Location(2902, 9122, 0));
+    ticks(2);
+    if (look === -1) {
+      await clear(f);
+      await hold(f, KRUK_GREEGREE);
+    }
+    assert.equal(lookOf(f), KRUK_LOOK, `${where}, and back`);
+  };
+  // To Ape Atoll, where the greegree keeps working, and off it.
+  await climbOn(f);
+  f.player.moveTo(new h.core.Location(2755, 2785, 0));
+  await back(KRUK_LOOK, "Ape Atoll");
+  await climbOn(f);
+  f.player.moveTo(new h.core.Location(3222, 3218, 0));
+  await back(-1, "Lumbridge");
+
+  await climbOn(f);
+  f.player.getSkillManager().setCurrentLevel(h.core.Skill.HITPOINTS, 1, false);
+  f.player.getCombat().getHitQueue().addPendingDamage([new h.core.HitDamage(5, h.core.HitMask.RED)]);
+  ticks(14);
+  assert.ok(f.player.getHitpoints() > 0 && position(f)[1] < 9000, `respawned at ${position(f)}`);
+  assert.equal(lookOf(f), -1);
+
+  const g = await hunter(t);
+  assert.equal(lookOf(g), RIDER);
+  const again = relog(t, g);
+  assert.ok(lookOf(again) !== RIDER);
+  h.PM.emitCustomEvent("greegree:refresh", { player: again.player });
+  assert.ok(lookOf(again) !== RIDER);
+});
+
+test("a maniacal monkey walks to the boulder's edge and is caught, or gets away and leaves the boulder free", async (t) => {
+  const f = await hunter(t);
+  const [TRAP, FULL, TAIL] = [28827, 28830, 19665];
+  const boulder = [2916, 9135];
+  const shown = (id) => h.core.MapObjects.get(id, new h.core.Location(...boulder, 0)) != null;
+  const xp = () => f.player.getSkillManager().getExperience(h.core.Skill.HUNTER);
+  let roll = 0.5; // under the 89% at level 99
+  t.mock.method(Math, "random", () => roll);
+  // The player stands on the tile the monkey comes to, which does not stop it.
+  f.player.moveTo(new h.core.Location(2916, 9134, 0));
+  ticks(2);
+
+  await click(f, 28824, ...boulder, "Set-trap", 8);
+  assert.equal(shown(TRAP), true);
+  await click(f, TRAP, ...boulder, "Investigate", 2);
+  assert.ok(told(f, "This trap has been baited."));
+  await click(f, TRAP, ...boulder, "Dismantle", 6);
+  assert.equal(shown(28824), true);
+
+  const monkey = h.spawn(f, 7212, [2915, 9133, 0]);
+  await click(f, 28824, ...boulder, "Set-trap", 25);
+  assert.equal(shown(FULL), true);
+  const before = xp();
+  await click(f, FULL, ...boulder, "Check", 6);
+  assert.equal(xp() - before, 1000);
+  assert.equal(f.player.getInventory().getAmount(TAIL), 1);
+  assert.equal(shown(28824), true);
+
+  roll = 0.95;
+  ticks(12);
+  assert.equal(monkey.isVisible(), true);
+  f.player.getInventory().adds(1963, 2);
+  await click(f, 28824, ...boulder, "Set-trap", 25);
+  assert.equal(bananas(f), 1);
+  assert.equal(shown(28824), true);
+  await click(f, 28824, ...boulder, "Set-trap", 5);
+  assert.equal(bananas(f), 0);
+  assert.equal(shown(TRAP), true);
 });

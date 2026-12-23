@@ -1,0 +1,7 @@
+{
+  "item": "Quests/Lost City",
+  "note": "2026-12-23, branch fix/lost-city-journal-rsprox-parity: The journal has live's lines, colours and breaks from the start to completion, as rsprox.com f4478f73c7bc4581a3e045833ec148e6 was sent them (t140, t179, t924, t951, t987, t1406; revision 241, a normal world; none of the other eight public recordings of the quest opens it). The journal before the start has no public recording and keeps its text. Still open: at t140 and t179 the journal is opened during a talk, and live clears the busy varbit there; no talk here sends it. Verified by server/tests/lost-city-journal.test.cjs. All task statuses remain done.",
+  "implementedIn": [
+    "server/tests/lost-city-journal.test.cjs"
+  ]
+}

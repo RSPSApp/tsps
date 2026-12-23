@@ -44,12 +44,12 @@ function begin(session) {
 
 /** `due`: the tick by which he has to be attacked, or null while he is about to change. */
 function startStage(session, stage) {
+  rest(session.player);
   Object.assign(session, { stage, due: null, briefed: false });
   const { goal, look, talk } = stageOf(session);
   Common.varbit(session.player, STAGE, stage);
   Common.varbit(session.player, SHOWS, goal > 1 ? SHOW_STREAK : SHOW_STAGE);
   Practice.setScore(session, SCORE, 0);
-  session.player.getCombat().reset();
   if (look) change(session);
   Talk.converse(session, talk);
 }
@@ -59,9 +59,16 @@ function explainAgain(session) {
   Talk.repeat(session, stageOf(session).talk);
 }
 
-/** Someone who has lost or used up part of the kit gets it whole again, worn and carried as it came. */
+/** The attack in hand ends with the stage, and the prayer points it took are back. */
+function rest(player) {
+  player.getCombat().reset();
+  Session.refill(player);
+}
+
+/** Full prayer points, and for someone who has lost or used up part of the kit all of it again, worn and carried as it came. */
 function restock(session) {
   const { player, row } = session;
+  Session.refill(player);
   const held = new Set([...player.getInventory().getItems(), ...player.getEquipment().getItems()].map((item) => item?.getId()));
   if (row.items.some(([, , id]) => !held.has(id))) Session.swapKit(session, row.items);
 }
@@ -93,7 +100,6 @@ function change(session) {
   const look = only ?? pickOne(STYLES.filter((style) => style !== session.look));
   if (look !== session.look) {
     partner.setNpcTransformationId(CacheDefinitions.getNpcId(gear.partner[look]));
-    PrayerHandler.deactivatePrayers(partner);
     PrayerHandler.activatePrayerPrayerId(partner, PrayerHandler.getProtectingPrayer(CombatType[look]));
   }
   const allowed = session.practice ? session.speed : ticks ?? Infinity;
@@ -106,7 +112,7 @@ function struck({ player, target, hit }) {
   if (target !== session?.partner || session.due === null || session.changedAt === session.tick) return;
   const style = Common.core.CombatType[hit.getCombatType()];
   const mistake = whatIsWrong(session, style);
-  session.due = null;
+  Object.assign(session, { due: null, briefed: true });
   if (mistake) {
     session.pete.forceChat(mistake);
     Practice.setScore(session, SCORE, 0);
@@ -134,6 +140,7 @@ function dressed(player, style) {
 
 function complete(session) {
   const { player } = session;
+  rest(player);
   Completion.complete(player, NAME);
   Object.assign(session, { practice: true, speed: stageOf(session).ticks, due: null, talkTo: offerLeave });
   Common.varbit(player, SHOWS, SHOW_SCORE);

@@ -41,7 +41,7 @@ padlock rule, and Start on a challenge that isn't built does nothing.
 arena, the walled yard on map 41,92 (2651-2670, 5922-5939). It came into the cache between 30 September and 9
 December 2026, with map 43,92, where the fights' exit portals are. It is built from the enclave's ruins and has the
 ivy, broken armour, blood and arrows of the Wiki's picture of the second challenge, and trees to hide behind. Their items, combat stats, spellbook,
-attack styles, energy, timers, poison and unused Vengeance are held by
+autocast spell, attack styles, energy, timers, poison and unused Vengeance are held by
 `minigames/belongings/Stash.Belongings.js`, which Last Man Standing also uses. A pet waits outside. Hitpoints and the stats in the
 challenge's `pvp_tutorial` row replace theirs, and no experience is gained. Varp 5850
 (`pvptut_active_tutorial`) holds the row while the challenge runs and -1 otherwise; the client raises its
@@ -218,7 +218,10 @@ at 1; Justine and the crate read the same varbit on the server.
   straight away, and the words: the Wiki only says it can be done, and these are Taste Vengeance's.
 - Gear Switching's ticks (how long there is for each attack, and how far the partner can be sped up or slowed down),
   that he changes the tick after an attack or once it is too late, that he always prays against the style he wears,
-  what counts as a full set, and his answers to the two options.
+  what counts as a full set, and his answers to the two options. Also that an attack which misses counts, that the
+  clock stands still while Pete is listened to, that a ranged attack in stage 1 gets the line for clicking him away,
+  that the attack which ends a stage gets no praise, that practice without a streak has no "Too slow!", and that prayer
+  points are full at each stage and whenever Pete is asked.
 - That what a challenge lends can be worn at any level. Gear Switching raises every combat stat but Defence; in the
   cache the fighter torso's copy asks for 40 of it, and the rune platelegs' copy for none.
 - What makes a player "eligible for rewards": a total level of 750 and supplies not yet claimed.

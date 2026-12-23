@@ -16,6 +16,9 @@ const { AccuracyFormulasDpsCalc } = require("../dist/game/content/combat/formula
 const Common = require("../plugins/minigames/petekayer/Common.PeteKayer");
 const Session = require("../plugins/minigames/petekayer/Session.PeteKayer");
 const Gear = require("../plugins/minigames/petekayer/Gear.PeteKayer");
+const Practice = require("../plugins/minigames/petekayer/Practice.PeteKayer");
+const Completion = require("../plugins/minigames/petekayer/Completion.PeteKayer");
+const { PlayerSave } = require("../dist/game/entity/impl/player/persistence/PlayerSave");
 
 const { data } = Common;
 const { gear } = data;
@@ -291,6 +294,28 @@ test("too slow, in the wrong style or in part of the gear, and the streak starts
   assert.notEqual(gearOf(session), before, "and he has changed again");
 });
 
+test("the weapon belongs to a full set: a barrage in mystics needs the staff in hand", async (t) => {
+  const f = actor(t);
+  const session = await reach(f, 4);
+  await listen(f);
+  const said = overheads(session);
+  const { random } = Math;
+  t.after(() => { Math.random = random; });
+  Math.random = () => 0; // Melee gear at every change, unless he is in it already.
+  await answer(f, session, counter);
+  if (gearOf(session) === "MELEE") await answer(f, session, counter);
+  f.p.getCombat().reset();
+  await tick(f, session);
+  assert.equal(gearOf(session), "MELEE");
+  Practice.setScore(session, "pvptut_score_gear_switch", 3);
+  said.length = 0;
+  await tick(f, session, ...["br_mystic_body", "br_mystic_legs"].filter((name) => !isWorn(f, name)).map(wield));
+  if (isWorn(f, "br_sotd")) await tick(f, session, wield("br_abyssal_whip"));
+  while (f.p.getCombat().getAttackDelay() > 1) await tick(f, session);
+  await tick(f, session, strike(session, "MAGIC"));
+  assert.deepEqual([score(f), said], [0, [overhead.partial]]);
+});
+
 test("stages 3 and 5 leave less time than 2 and 4", async (t) => {
   const f = actor(t);
   const session = await reach(f, LAST);
@@ -305,6 +330,10 @@ test("stages 3 and 5 leave less time than 2 and 4", async (t) => {
   }
   assert.deepEqual(allowed, gear.stages.slice(1).map(({ ticks }) => ticks));
   assert.equal(allowed[1] < allowed[0] && allowed[3] < allowed[2], true);
+});
+
+test("magic counters melee, melee counters ranged and ranged counters magic", () => {
+  assert.deepEqual(gear.counters, { MELEE: "MAGIC", RANGED: "MELEE", MAGIC: "RANGED" });
 });
 
 test("stage 4 wants the counter of what he wears, not just any other style", async (t) => {
@@ -329,7 +358,14 @@ test("the fifth stage completes it, with the supplies Pete owes for it", async (
   assert.equal(Common.saved(f.p, "pvptut_gear_switch_complete"), 1, "kept across logins");
   assert.deepEqual([shows(f), score(f), best(f)], [2, 0, 0]);
   assert.deepEqual(await listen(f), lines(gear.won));
-  assert.deepEqual(data.challenges[Gear.NAME].rewards, [["blighted_4dose2restore", 20]]);
+  Session.end(f.p);
+  const restores = core.ItemDefinition.forId(id("blighted_4dose2restore")).getNoteId();
+  Completion.claim(f.p);
+  assert.equal(f.inv.getAmount(restores), 0, "not below a total level of 750");
+  f.p.getSkillManager().getTotalLevel = () => data.claimTotalLevel;
+  Completion.claim(f.p);
+  Completion.claim(f.p);
+  assert.equal(f.inv.getAmount(restores), 20, "once");
 });
 
 test("in practice the scoreboard keeps the best streak, and he is faster or slower when asked", async (t) => {
@@ -412,6 +448,103 @@ test("an attack that misses counts like any other, and he comes round to all thr
   }
   assert.deepEqual([...struck].sort(), ["MAGIC", "MELEE", "RANGED"]);
 });
+
+test("an attack before he has changed for the new stage counts for nothing, and the old fight ends with the old stage", async (t) => {
+  const f = actor(t);
+  const session = await reach(f, 1);
+  await answer(f, session, () => "MELEE");
+  await tick(f, session);
+  assert.equal(session.stage, 2);
+  assert.equal(f.p.getCombat().getTarget(), null, "the player has stopped");
+  while (f.p.getCombat().getAttackDelay() > 1) await tick(f, session);
+  const said = overheads(session);
+  await tick(f, session, strike(session, "MELEE"));
+  assert.deepEqual([score(f), said], [0, []], "Pete was still explaining");
+  assert.equal(session.due, null);
+});
+
+test("the hint isn't said twice to a player who attacks instead of listening", async (t) => {
+  const f = actor(t);
+  const session = begin(f);
+  beside(f, session.partner);
+  await tick(f, session);
+  assert.notEqual(box(f), -1);
+  const said = overheads(session);
+  await tick(f, session, strike(session, "RANGED"));
+  await wait(f, session, 3);
+  assert.deepEqual(said, [gear.stages[0].hint]);
+});
+
+test("only the partner is what the attacks are counted on", async (t) => {
+  const f = actor(t);
+  const session = await reach(f, 2);
+  await listen(f);
+  await wait(f, session, 2);
+  const { due } = session;
+  const hit = { getCombatType: () => core.CombatType.MELEE };
+  PM.emitCustomEvent("combat:hit-queued", { player: f.p, target: session.pete, hit });
+  assert.deepEqual([score(f), session.due === due], [0, true]);
+  PM.emitCustomEvent("combat:hit-queued", { player: f.p, target: session.partner, hit });
+  assert.equal(session.due, null, "the same hit on him is an attack");
+});
+
+test("the score stops at what the scoreboard can hold", async (t) => {
+  const f = actor(t);
+  const session = begin(f);
+  Practice.setScore(session, "pvptut_score_gear_switch", 1024, "pvptut_gear_switch_highest_count");
+  assert.deepEqual([score(f), best(f)], [1023, 1023]);
+});
+
+test("prayer points are full again at each stage, once it is done and when Pete is asked", async (t) => {
+  const f = actor(t);
+  const { PRAYER } = core.Skill;
+  const points = () => f.p.getSkillManager().getCurrentLevel(PRAYER);
+  const drain = () => f.p.getSkillManager().setCurrentLevel(PRAYER, 7, true);
+  const session = await reach(f, 1);
+  const full = f.p.getSkillManager().getMaxLevel(PRAYER);
+  drain();
+  await answer(f, session, off);
+  assert.equal(points(), 7);
+  await tick(f, session);
+  assert.deepEqual([session.stage, points()], [2, full]);
+  drain();
+  session.talkTo(session);
+  assert.equal(points(), full);
+  await listen(f);
+  Object.assign(session, { stage: LAST, score: gear.stages[LAST - 1].goal });
+  drain();
+  await tick(f, session);
+  assert.deepEqual([session.practice, points()], [true, full]);
+  assert.equal(f.p.getCombat().getTarget(), null, "and the fight is over");
+});
+
+for (const [name, book, staff] of [["Fire Blast", "NORMAL", "STAFF_OF_FIRE"], ["Ice Barrage", "ANCIENT", "ANCIENT_STAFF"]]) {
+  test(`${name}, which the player autocasts outside, is set again as they leave, and in a save made inside`, async (t) => {
+    const f = actor(t);
+    const { Autocasting, CombatSpells, Equipment, Item, ItemIdentifiers, MagicSpellbook, WeaponInterfaceManager } = core;
+    f.p.setSpellbook(MagicSpellbook[book]);
+    f.p.getEquipment().setItem(Equipment.WEAPON_SLOT, new Item(ItemIdentifiers[staff], 1));
+    WeaponInterfaceManager.assign(f.p);
+    const spell = CombatSpells.getCombatSpellByName(name);
+    const combat = f.p.getCombat();
+    combat.setAutocastSpell(spell);
+    combat.setAutocastDefensive(true);
+    assert.equal(Autocasting.isActive(f.p), true);
+    const session = await reach(f, 2);
+    await listen(f);
+    assert.equal(combat.getAutocastSpell(), null, "none in the challenge");
+    await tick(f, session, wield("br_sotd"));
+    assert.equal(Autocasting.isActive(f.p), false);
+    const back = actor(t);
+    PlayerSave.fromPlayer(f.p).applyToPlayer(back.p);
+    for (const p of [back.p, (Session.end(f.p), f.p)]) {
+      assert.equal(p.getCombat().getAutocastSpell() === spell, true);
+      assert.equal(p.getCombat().isAutocastDefensive(), true);
+      assert.equal(p.getEquipment().getItems()[Equipment.WEAPON_SLOT].getId(), ItemIdentifiers[staff]);
+    }
+    assert.equal(Autocasting.isActive(f.p), true);
+  });
+}
 
 test("the kit can be worn whatever the player's Defence, and nothing else can", async (t) => {
   const f = actor(t);

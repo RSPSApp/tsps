@@ -17,7 +17,6 @@ Fresh natural route to the party and completion with exact rewards once. A later
 
 ## Findings
 
-- **open** The player can move and click during the party. An earlier run took that for live's behaviour, but live keeps the player busy (varbit 12393) and ignores clicks: a balloon at [29dea326 t1011](https://rsprox.com/recordings/29dea3267cbf4eecba1aada91edf2acd/?from=978&to=1034#t1011), Talk-to Omad at [35a6a565 t880](https://rsprox.com/recordings/35a6a5651a824063a17fb1a434cc158e/?from=868&to=908#t880).
 - **fixed** The 8 law runes were paid at Omad's item box; all four live captures add them at completion (varp 30 = 80).
 - **fixed** Blanket, water and wood hand-overs sent game messages ("You help Cedric repair the cart." has no live source); live shows item boxes only.
 - **fixed** The party played as a 2-tick dialogue cutscene; live is up to twelve overheads 3 ticks apart with dance 818 and party balloons in the monastery yard.

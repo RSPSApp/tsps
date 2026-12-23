@@ -183,7 +183,7 @@
     "pyreBusy": "Someone else is using that pyre.",
     "needQuest": "You can't do that until you have made your own funeral pyre logs."
   },
-  "_pyres": "Recorded (227/01846 [10247]-[10272], 232/03118): pyre logs on the funeral pyre ('You put some logs on the pyre.', the pyre shows its wood), remains on the logs ('You place the shade's remains on the logs.'), Light ('You attempt to light the funeral pyre.'), the fire 3 ticks on with the experience, the Shade Spirit 2 ticks later, and 4 ticks after that the reward on the stone stand (private, gone after 500 ticks) with a puff of smoke as the pyre empties. Wiki: the woods (Firemaking level and experience), the remains' Prayer experience by remains and wood (Cremating shade remains table), the wood each remains needs, the Morytania Hard (+50% Prayer) and Elite (+50% Firemaking) diaries, 21% coins or else a key.",
+  "_pyres": "Recorded (rsprox.com ea2716803db74e4eaff10031ee015b01 t263-t284, 9e40ac5d69c94d94b0438fc9987bea4f t38-t62): pyre logs on the funeral pyre ('You put some logs on the pyre.', the pyre shows its wood), remains on the logs ('You place the shade's remains on the logs.'), Light ('You attempt to light the funeral pyre.'), the fire 3 ticks on with the experience, the Shade Spirit 2 ticks later, and 2 ticks after that the reward on the stone stand (private, gone after 500 ticks) with a puff of smoke as the pyre empties. Wiki: the woods (Firemaking level and experience), the remains' Prayer experience by remains and wood (Cremating shade remains table), the wood each remains needs, the Morytania Hard (+50% Prayer) and Elite (+50% Firemaking) diaries, 21% coins or else a key.",
   "pyres": {
     "woods": [
       ["logs", 5, 50],
@@ -248,16 +248,18 @@
       }
     },
     "diaryBonus": 1.5,
+    "_numbers": "varbit pyre_loc by the pyre's tile, from the logs to the fire: ea2716803db74e4eaff10031ee015b01 t265-t273 and 9e40ac5d69c94d94b0438fc9987bea4f t38-t51. The other 22 pyres' numbers have no public recording.",
+    "numbers": {"3466,3294,0": 4, "3507,3276,0": 21},
     "stand": "pyre_stand",
     "standReach": 4,
     "spirit": "shade_heaven",
     "anims": {"place": 832, "light": 733},
-    "graphics": {"fire": 292, "smoke": 188},
-    "sounds": {"spirit": 748},
+    "graphics": {"fire": 292, "fireDelay": 30, "smoke": 188, "smokeHeight": 96},
+    "sounds": {"logs": 1771, "remains": 2581, "fire": 2596, "spirit": 748, "spiritRadius": 5, "smoke": 1930},
     "fireTicks": 3,
     "spiritTicks": 2,
-    "rewardTicks": 4,
-    "spiritLeavesTicks": 7,
+    "rewardTicks": 2,
+    "spiritLeavesTicks": 9,
     "rewardDespawnTicks": 500
   }
 }

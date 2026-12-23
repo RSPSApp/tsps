@@ -6,6 +6,7 @@
     { "slot": 3, "name": "Crowbar", "give": [31807], "accept": [31807], "refuseIfHeld": true, "unlockVarbits": {"18314": 50, "18317": 20} },
     { "slot": 4, "name": "Diving gear", "give": [7534, 7535], "accept": [7534, 7535], "unlockVarbits": {"18314": 50, "1895": 40} }
   ],
+  "unstorable": [32370, 32373, 32376, 32379, 32382, 32385],
   "categories": {
     "salvage": {
       "lostOnRecovery": true,

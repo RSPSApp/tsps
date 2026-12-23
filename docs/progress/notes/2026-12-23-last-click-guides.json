@@ -1,0 +1,9 @@
+{
+  "item": "World, NPCs & transport/NPC dialogue",
+  "note": "2026-12-23, branch fix/transport-talks: a guide's or wizard's trip asked for in a talk follows the rules of the click that opened it: the Rune Essence mine, the Abyss, the Mountain Guide, the League Navigator, Kazgar, Mistag and Dartog, Elkoy, Mosol Rei, Archeio and the Sorceress's apprentice. Verified by server/tests/transport-last-clicks.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/skills/Runecrafting.plugin.js",
+    "server/plugins/areas/AuburnValleyGuide.plugin.js",
+    "server/plugins/areas/DorgeshuunGuides.plugin.js"
+  ]
+}

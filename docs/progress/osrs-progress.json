@@ -54380,10 +54380,10 @@
                   }
                 ],
                 "uncovered": [
-                  "On main the status interface opens on walking up to the temple from quest stage 50; in both recordings it opens with the first repair (ea271680 t20, 5da7a057 t26).",
+                  "The status interface opening on a shade's death at the temple, and with a repair after the first: no public normal-world recording found; both follow the maintainers' reading of rsprox.net 1846, a Leagues world.",
                   "Entering the catacombs, their doors and the way out, as the recorded player's own: no public recording found."
                 ],
-                "notes": "Both leaves of the wooden doors now swing (5da7a057 t75-t77)."
+                "notes": "Both leaves of the wooden doors now swing (5da7a057 t75-t77). The status interface now opens with the first repair, not on walking up to the temple (ea271680 t20, 5da7a057 t26)."
               },
               {
                 "id": "implement-the-match-state-machine",
@@ -54418,13 +54418,13 @@
                   }
                 ],
                 "uncovered": [
-                  "Main makes the first attempt at the click, takes every set at once and spends 1% of the resources a build for 76 experience and 3% sanctity, with no animation and no end; the recordings show the attempt 3 ticks on, one set a build and 7 to 56 of 15,000 units.",
-                  "Main wants 20% sanctity before the altar may be lit in the quest; both recordings allow it on the first build of the repaired temple at 0% (ea271680 t23, 5da7a057 t29).",
-                  "Repair below 100%, a plain hammer, the Flamtaer bracelet on the recorded player, the pool's top and sanctity at 100%: no public recording found.",
+                  "Main spends 1% of the resources a build (150 of 15,000 units) for 76 experience and 3% sanctity; the recordings show 7 to 56 units.",
+                  "A shade's death allows the altar to be lit in the quest from 20% sanctity on main: no public recording found.",
+                  "A plain hammer, the pool's top and sanctity at 100%: no public recording found. Repair below 100% and the Flamtaer bracelet on the recorded player: no public normal-world recording found; the maintainers read both in rsprox.net 1846, a Leagues world, and main is not compared with it.",
                   "Shades hitting the walls (animation 1284, sound 2097): seen in both recordings, at 100% repair only; main does not have it. The temple falling: no public recording found; main takes 1% a minute once nobody has built for a minute, an estimate of ours.",
                   "Lighting the altar can fail on live (5da7a057 t50, t54); it never does on main. The 100 Firemaking experience for lighting it is the Wiki's."
                 ],
-                "notes": "Now as recorded: the lit altar burns out after 99 ticks (5da7a057 t48-t161), and sanctifying takes a dose every 4 ticks with animation 832, its sound and box, and goes on from the oil to the serum (5da7a057 t236-t243)."
+                "notes": "Now as recorded: the lit altar burns out after 99 ticks (5da7a057 t48-t161), and sanctifying takes a dose every 4 ticks with animation 832, its sound and box, and goes on from the oil to the serum (5da7a057 t236-t243). Repairing plays animation 832, makes its first attempt 3 ticks after the click, takes one set a build and ends after 101 ticks (5da7a057 t26-t127), and the first build on the repaired temple allows the altar to be lit whatever the sanctity (ea271680 t23, 5da7a057 t29)."
               },
               {
                 "id": "implement-objectives-scoring-and-rewards",

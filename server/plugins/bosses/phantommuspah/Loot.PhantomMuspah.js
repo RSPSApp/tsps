@@ -38,12 +38,18 @@ function preciseTiming(player) {
   return Number.isInteger(id) && player?.getPacketSender?.()?.getVarbit?.(id) === 1;
 }
 
+/**
+ * The kill stands from its last hitpoint, also for a player who dies with it and has respawned by now
+ * (docs/npc-drops.md, "A kill as its player dies"). Their lair is gone, so only the count, its tasks and the times are left.
+ */
 function onMuspahDeath({ npc, killer }) {
   const fight = npc?.__muspahFight?.session?.quest ? null : npc?.__muspahFight;
-  if (!fight || fight.stopped) return;
+  if (!fight) return;
   const player = fight.player;
+  const left = fight.stopped;
+  if (left && !(fight.over && fight.session.ended && player.isRegistered())) return;
   if (killer !== player) {
-    fight.finished();
+    if (!left) fight.finished();
     return;
   }
   const kills = Common.count(player, Common.KILLS_ATTRIBUTE) + 1;
@@ -65,16 +71,18 @@ function onMuspahDeath({ npc, killer }) {
     player.sendMessage(`Fight duration: <col=ff0000>${formatTicks(ticks, precise)}</col>. Personal best: ${formatTicks(best, precise)}`);
   }
   Scoreboard.won(ticks);
+  if (left) return;
   fight.lootTicks = ticks;
   fight.finished();
 }
 
-/** The loot lands on the Muspah's centre tile (captured). */
+/** The loot lands on the Muspah's centre tile (captured). A player who dies with it loses it with the lair (ours, as Zulrah's). */
 function lootOnCentre(event) {
   const npc = event.npc;
   if (!npc?.__muspahFight) return;
   const centre = Math.floor(npc.getSize() / 2);
   event.location = npc.getLocation().clone().add(centre, centre);
+  event.lostWithDeath = true;
 }
 
 /** In the inventory or a bank tab; the search tab only holds copies of what the tabs hold. */

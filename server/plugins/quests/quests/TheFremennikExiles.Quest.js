@@ -163,7 +163,7 @@ module.exports = function registerTheFremennikExilesQuest(api) {
    */
   function ferry(choice, route, fallback) {
     // Ferries answers for every route it has; the plain move is for a server without it.
-    const request = { player: choice.player, npc: choice.npc, route, handled: undefined };
+    const request = { player: choice.player, npc: choice.npc, startedOn: choice.startedOn, route, handled: undefined };
     api.emitCustomEvent("ferries:travel", request);
     if (request.handled === undefined) choice.player.moveTo(fallback);
     if (request.handled === false || request.walking) choice.end = true;
@@ -1823,7 +1823,7 @@ module.exports = function registerTheFremennikExilesQuest(api) {
     if (HASKELL_NPC_IDS.has(npcId) && option === "Yes please.") {
       event.end = true;
       const action = () => (npcId === NpcIdentifiers.HASKELL_3 ? player.moveTo(RELLEKKA_PORT) : sailToIsland(player));
-      const request = { player, npc: event.npc, action, handled: undefined };
+      const request = { player, npc: event.npc, startedOn: event.startedOn, action, handled: undefined };
       api.emitCustomEvent("ferries:beside", request);
       if (request.handled === undefined) action();
       return;

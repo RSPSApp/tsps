@@ -1514,6 +1514,14 @@ function trailblazer(name) {
   }
 }
 
+test("Trailblazer tasks hear what Infernal Gathering's tools burn, smelt and cook", () => {
+  const player = trailblazer("infernal-tasks");
+  emit("league:log-burnt", { player, itemId: itemId("Oak logs"), amount: 1, tasks: true });
+  emit("items:made", { player, itemId: itemId("Steel bar"), amount: 1 });
+  emit("items:made", { player, itemId: itemId("Shrimps"), amount: 1 });
+  for (const id of ["burn-some-oak-logs", "smelt-a-steel-bar", "cook-a-shrimp"]) assert.ok(completed(player).includes(id), id);
+});
+
 test("Defeat the Royal Titans solo: a fight no one else joins credits the solo task (#6561)", () => {
   const RoyalTitans = require("../plugins/bosses/royaltitans/CombatAchievements.RoyalTitans");
   RoyalTitans.attach(api);

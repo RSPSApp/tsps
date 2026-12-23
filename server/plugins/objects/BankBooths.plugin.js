@@ -137,6 +137,20 @@ const COINS_PER_TOKEN = 1000;
 const MAX_STACK = 0x7fffffff;
 const BANK_OBJECT_NAMES = new Set(["Bank booth", "Bank Booth", "Bank chest", "Bank Chest"]);
 
+/**
+ * An unnoted item used on a booth, a chest or a banker, for the content whose item it is
+ * ("bank:item-used" { player, item, slot, handled }: a fish crate), before the banker's own answers.
+ */
+function useItemAtBank(api, event, definition, slot) {
+  const banks = BANK_OBJECT_NAMES.has(definition?.getName?.()) || definition?.getName?.() === "Banker"
+    || (event.target && definition?.getActions?.()?.includes?.("Bank"));
+  const item = banks && event.player.getInventory().getItems()[slot];
+  if (!item || item.getId() !== event.itemId) return;
+  const request = { player: event.player, item, slot, handled: false };
+  api.emitCustomEvent("bank:item-used", request);
+  if (request.handled) event.handled = true;
+}
+
 function inventorySignature(items) {
   return JSON.stringify(items.map(item => [item.getId(), item.getAmount(), item.getMeta()]));
 }
@@ -324,6 +338,8 @@ module.exports = {
     api.onCustomEvent("npc-dialogue:action", bankerDialogueAction.bind(null, api));
     api.onItemOnNpc(useRunePouchNoteOnBanker.bind(null, api));
     api.onItemOnObject(useRunePouchNoteOnBankObject.bind(null, api));
+    api.onItemOnNpc((event) => useItemAtBank(api, event, event.definition ?? event.target?.getDefinition?.(), event.slot), { noted: false });
+    api.onItemOnObject((event) => useItemAtBank(api, event, event.object?.getDefinition?.(), event.itemSlot), { noted: false });
     api.onItemOnNpc(useCurrencyOnBanker.bind(null, api), { noted: false });
     api.onItemOnNpc(unnoteOnBanker.bind(null, api), { noted: true });
     api.onItemOnObject(useCurrencyOnBankObject.bind(null, api), { noted: false });

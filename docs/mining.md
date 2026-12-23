@@ -407,9 +407,9 @@ The amalgamations of the Scar essence mine are in [scar-essence-mine.md](scar-es
 - The live respawn timers read one tick less than the Wiki times for the long rocks (mithril 199, recording 3285);
   ours send the Wiki's tick count.
 - One skilling timer for Mining, Woodcutting and Fishing (`plugins/skills/SkillingTimer.js`, as the Wiki's Tick
-  manipulation describes it): a roll in any of them, or a delay from `SkillActions.delaySkilling`, sets when the next
-  gathering roll is allowed, so a roll while fishing makes a rock clicked next wait, as in the game. Delays sent
-  (Wiki Tick manipulation): a herb on swamp tar, teak or mahogany logs on a knife, eating (3; a cooked karambwan 2),
+  manipulation describes it), a rod at a deep sea shoal included: a roll in any of them, or a delay from
+  `SkillActions.delaySkilling`, sets when the next gathering roll is allowed, so a roll while fishing makes a rock
+  clicked next wait, as in the game. Delays sent (Wiki Tick manipulation): a herb on swamp tar, teak or mahogany logs on a knife, eating (3; a cooked karambwan 2),
   kebbit claws on vambraces (3), a moonlight antler on a chisel (3), raw hunter meat on a jarred butterfly (3, which
   also makes the mix), celastrus bark on a knife (4), a needle on leather (4), collecting snow at the Christmas
   dinner or from a pile a reindeer hat's Prance or a snow globe's Snow makes (3; `holidaytoys/Snow.HolidayToys.js`), and a player flinching (the retaliation delay, half the weapon's speed). A laid Hunter trap waits out the

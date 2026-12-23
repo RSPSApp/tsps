@@ -7,7 +7,8 @@
  * The door is walked through, as captured (rsprox recordings 3181, 3213): the door sound on the
  * click; two ticks later the doorway holds an invisible wall, the open leaf (chefdoor_open)
  * stands just inside, and the player steps one tile through; two ticks after that the door
- * shuts again.
+ * shuts again. The invaded Varrock of Defender of Varrock has the same door (Invasion.DefenderOfVarrock.js),
+ * so which side is in is read from the door's own tile.
  *
  * The bank room on the ground floor: its door lets in only players who have done the hard Varrock
  * Diary or have 99 Cooking. It is walked through the same way, with no change to the door and the
@@ -20,8 +21,6 @@ const REQUIRED_LEVEL = 32;
 const NO_HAT_VARIANT = "standard-dialogue-trying-to-open-the-door-without-a-chef-s-hat-a-skillcape-of-cooking-or-varrock-armour-3";
 const LOW_LEVEL_NO_HAT_VARIANT = "standard-dialogue-trying-to-open-the-door-with-below-32-cooking-and-without-a-chef-s-hat";
 const LOW_LEVEL_HAT_VARIANT = "standard-dialogue-trying-to-open-the-door-with-below-32-cooking-with-a-chef-s-hat";
-/** The guild is north of the door; its tile is outside. */
-const INSIDE_FROM_Y = 3444;
 const DOOR_SOUND = 62;
 const OPEN_TICKS = 2;
 const CLOSE_TICKS = 2;
@@ -73,12 +72,15 @@ function later(player, ticks, action) {
   })());
 }
 
+/** The guild is north of the door; the door's own tile is outside. */
+const isInside = (player, door) => player.getLocation().getY() > door.getLocation().getY();
+
 /** Walks the player through the door, one tile in or out, as the captures play it. */
 function walkThrough(player, door) {
   const { GameObject, Location, ForceMovement, ForceMovementTask, CacheDefinitions } = core;
   const doorTile = door.getLocation();
-  const inside = new Location(doorTile.getX(), INSIDE_FROM_Y, doorTile.getZ());
-  const goingIn = player.getLocation().getY() < INSIDE_FROM_Y;
+  const inside = new Location(doorTile.getX(), doorTile.getY() + 1, doorTile.getZ());
+  const goingIn = !isInside(player, door);
   const from = goingIn ? doorTile : inside;
   const sender = player.getPacketSender();
   const wall = new GameObject(CacheDefinitions.getLocId("inviswall"), doorTile.clone(), door.getType(), door.getFace(), null);
@@ -102,7 +104,7 @@ function walkThrough(player, door) {
 
 function openDoor(event) {
   const { player, object } = event;
-  const entering = player.getLocation().getY() < INSIDE_FROM_Y;
+  const entering = !isInside(player, object);
   const variant = entering ? refusal(player) : null;
   if (variant) {
     api.emitCustomEvent("npc-dialogue:start", { player, npcId: core.NpcIdentifiers.HEAD_CHEF, variant, handled: false });

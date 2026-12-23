@@ -1,0 +1,7 @@
+{
+  "item": "World, NPCs & transport/Canoes",
+  "note": "2026-12-23, branch fix/transport-talks: the destination picked on the map, and the answer to the Wilderness warning, follow the rules of the click that opened the map. Verified by server/tests/transport-last-clicks.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/world/canoes/Network.Canoes.js"
+  ]
+}

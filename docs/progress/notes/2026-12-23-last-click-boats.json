@@ -1,0 +1,12 @@
+{
+  "item": "World, NPCs & transport/Boats & Sailing routes",
+  "note": "2026-12-23, branch fix/transport-talks: the last click of a boat's talk or menu follows the rules of the click that opened it, with the fare taken as it leaves: the Lady of the Waves, the Lake Molch boat, the Shilo Village carts, the Morytania boats, the Musa Point and Port Sarim sailors and customs officers, the Corsair Cove ship, Bill Teach, and the Dwarven Ferryman and Boatman. Verified by server/tests/transport-last-clicks.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/world/LastClick.js",
+    "server/plugins/world/LadyOfTheWaves.plugin.js",
+    "server/plugins/world/LakeMolchBoaty.plugin.js",
+    "server/plugins/world/ShiloCart.plugin.js",
+    "server/plugins/world/ferries/Morytania.Ferries.js",
+    "server/plugins/areas/Keldagrim.plugin.js"
+  ]
+}

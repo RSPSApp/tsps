@@ -5,6 +5,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { test, before } = require('node:test');
+const freeToAct = require('./free-to-act.cjs');
 const { Server } = require('../dist/Server');
 Server.installProductionPathResolver();
 
@@ -258,7 +259,7 @@ test('Show warning on taking a canoe to the Wilderness: off paddles straight the
   const waka = TYPES.find((type) => type.id === 4);
   for (const disabled of [0, 1]) {
     prompts.length = 0;
-    const who = lenient(player({ [varbit(edgeville.state)]: waka.id + 10, [varbit('wildy_canoe_warning')]: disabled }));
+    const who = freeToAct(lenient(player({ [varbit(edgeville.state)]: waka.id + 10, [varbit('wildy_canoe_warning')]: disabled })));
     who.getInterfaceId = () => 953;
     who.setInterfaceId = () => {};
     who.getLocation = () => new core.Location(edgeville.tree[0], edgeville.tree[1], 0);

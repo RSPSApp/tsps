@@ -130,6 +130,12 @@ test("a shark counts only cooked in a chef's hat", () => {
   const chef = makePlayer({ worn: [1949] });
   emit("skills:produced", { player: chef, itemId: 385, amount: 1 });
   assert.deepEqual(done(chef), [11]);
+  // Animal Wrangler's cooked catch (Wiki, Grid Master/Guide: "may simply fish for sharks").
+  const fisher = makePlayer({ worn: [1949] });
+  emit("fishing:success", { player: fisher, itemId: 383, amount: 1 });
+  assert.deepEqual(done(fisher), [], "a raw shark does not");
+  emit("items:made", { player: fisher, itemId: 385, amount: 1 });
+  assert.deepEqual(done(fisher), [11]);
 });
 
 test("alchemy needs more than 30,000 coins from one cast", () => {

@@ -4,6 +4,7 @@
 // through the same npc-dialogue:action hook the dialogue runtime uses.
 const assert = require('node:assert/strict');
 const { test } = require('node:test');
+const freeToAct = require('./free-to-act.cjs');
 process.env.BROWSER_HOST = '1';
 process.env.DISABLE_PLAYER_BOTS = '1';
 const { Server } = require('../dist/Server');
@@ -325,6 +326,7 @@ function setup(completed = []) {
     getCombat: () => ({ getHitQueue: () => ({ addPendingDamage() {} }) }),
     getUsername: () => 'qh728-q009',
   };
+  freeToAct(player);
   const emit = (name, event) => {
     for (const handler of custom.get(name) ?? []) handler({ player, handled: false, ...event });
   };

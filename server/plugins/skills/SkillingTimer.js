@@ -1,7 +1,7 @@
 /**
  * The one skilling timer every gathering skill shares (Wiki Tick_manipulation, "The skilling timer"): a roll in any
- * of Mining, Woodcutting or Fishing (or a delay from SkillActions.delaySkilling) sets when the next gathering roll
- * is allowed, whichever skill it is for. It replaces the three private maps those plugins kept.
+ * of Mining, Woodcutting or Fishing (a rod at a deep sea shoal too), or a delay from SkillActions.delaySkilling, sets
+ * when the next gathering roll is allowed, whichever skill it is for. It replaces the three private maps those plugins kept.
  *
  * The skills each count ticks with their own task counter, so the timer keeps a clock of its own: `step(owner)` is
  * called once per tick by each skill's task, and a repeat call from the same owner starts the next tick. Times are

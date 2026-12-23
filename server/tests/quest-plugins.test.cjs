@@ -1037,11 +1037,6 @@ test('quest keys, names and varps are unique', () => {
       const value = quest[field];
       if ((field === 'varpId' || field === 'varbitId') && value === undefined) continue;
       if (seen[field].has(value)) {
-        // The cache stores both Rag and Bone Man quests in consecutive states of varp 714.
-        if (field === 'varpId' && value === 714) {
-          assert.deepEqual([seen[field].get(value), quest.name].sort(), ['Rag and Bone Man I', 'Rag and Bone Man II']);
-          continue;
-        }
         assert.fail(`duplicate quest ${field} "${value}" (${seen[field].get(value)}, ${quest.name})`);
       }
       seen[field].set(value, quest.name);

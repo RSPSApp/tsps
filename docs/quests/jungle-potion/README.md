@@ -55,6 +55,14 @@ five herbs, Pothole Cave and the post-quest talk). Tick numbers are that recordi
 - **Wording (ticks 107-162, 1127-1131):** "bring it to me. I will then give you details", "It grows near vines",
   "Hmm, sounds difficult", and his post-quest line ends "Chief of Tai Bwo Wannai." (no "He lives in a raised hut").
   These come from osrsreboxed-db's capture sources for Transcript:Jungle Potion and Transcript:Trufitus.
+- **Chat animations:** each line's head animation is live's (`server/plugins/quests/junglepotion/data/lines.json`), from
+  the six talks (the start, then a hand-in each) of five rsprox.com recordings. Each has all 31 lines, and they agree on
+  every one. The refusals, the clue repeats and the post-quest talk have no public recording and keep the default.
+  - f1b344438d2e40c9aff4ee9d2567d0bd: t1695-1752, t1884-1901, t2015-2028, t2133-2150, t2246-2262, t2563-2581
+  - eccb0e8991794333b2b680e655c7bfc1: t1868-1925, t2054-2071, t2182-2199, t2303-2326, t2423-2443, t2677-2696
+  - 04a1ebe93855449b8c2fcc6ad53851e5: t2590-2671, t2844-2863, t2983-3001, t3122-3149, t3261-3286, t3534-3556
+  - b5c8010aca0e4fc9aa766cdf4cd5d3af: t6584-6658, t6776-6798, t6926-6943, t7070-7100, t7196-7223, t7474-7495
+  - 9e5ba8058b764116bd114d8879690ee4: t5998-6086, t6222-6248, t6391-6408, t6544-6569, t6671-6696, t6963-6986
 - **Hand-ins (ticks 327, 460, 747, 857, 1118):** "You give the <herb> to Trufitus." is an objectbox (193) showing the
   clean herb (zoom 400), varp 175 moving on as it shows. The Wiki's "Rogue's Pursee" typo is live's.
 - **Completion (ticks 1119-1122):** his two lines, then "Trufitus shows you some techniques in Herblore. You gain

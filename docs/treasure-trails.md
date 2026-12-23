@@ -362,22 +362,26 @@ assumption.
     - Inspect: "There must be more parts to this. If I can combine them together...".
 - **Watson** (`Watson.TreasureTrails.js`; Wiki "Watson"; the exchange from live captures):
   - **Handing over:** using an easy, medium, hard or elite clue on him asks "Hand over <tier>
-    clue." / "Cancel.". He takes it ("You hand over the clue scroll to Watson.") and remembers the
+    clue." / "Cancel.". He takes it (a box with a master clue, "You hand over the clue scroll to
+    Watson."; two of them for several clues, rsprox 3929 tick 123, 3931 tick 2930) and remembers the
     tier (attribute `treasure-trails:watson-<tier>`, varbits `trail_watson_*`). A repeat says "You
     have already given Watson a clue scroll of that tier.".
     - His Talk-to menu shows "I have something for you." while a clue scroll is carried: the tiers he
-      hasn't had, one by one or "Hand over all." (rsprox 3931).
+      hasn't had, one by one or "Hand over all." (rsprox 3931). With that option his menu has two pages,
+      three to a page, with "More options..." and "Previous options..." (ticks 2914 and 2921).
+    - A single clue that leaves him short of four gets "Thank you very much." (Transcript:Watson).
   - **Check:** says which tiers he still needs ("I still need a medium clue from you before I give
     you a master clue scroll."). The option comes with the first talk, which answers "Who are you?"
     and sets `trail_watson_spoken` (attribute `treasure-trails:watson-spoken`); a player who has
     already handed him a clue has it too. Astral Contact gives the same answer (rsprox 4045 tick 716).
   - **All four in:** "Nice work …, I've had one of each lower tier clue scroll from you." and a
-    master clue, a box after X Marks the Spot.
+    master clue, a box after X Marks the Spot. His options follow (rsprox 3931 tick 2934).
     - He keeps the four while the player can't be given another master clue (Wiki "Watson") and says
       so. The next Talk-to or Check with room for one hands it over.
     - Ours: a full inventory waits the same way, with "You don't have enough space for it.".
-    - Not done: his answers about the noticeboard are missing from the dialogue data, so his menu
-      leaves that question out.
+  - **The noticeboard:** his answers are missing from the dialogue data, so they are in
+    `Watson.TreasureTrails.js` (rsprox 2804 ticks 5081-5098). They end with the S.T.A.S.H blueprint for 500
+    coins (tick 5100). His refusals and his answer to "No" are Transcript:Watson's.
   - **A master clue used on him:** "Sorry [player name]. That scroll is for you, not me." (or his
     Sherlock joke).
 - **Master Sherlock:**
@@ -705,7 +709,8 @@ PR #890 review verification independently decoded RSProx recordings
   Laidee Gnonock where they stand after their quests.
 - `tests/treasure-trails-watson-native.test.cjs` drives Watson by native packets with every plugin loaded: the first
   talk, no room for a master clue and then room, a save that already gave him all four, a full inventory, the
-  hand-over menu and Astral Contact.
+  hand-over menu and Astral Contact. It tries every mix of tiers given and carried, with and without room, checks
+  the boxes and chatheads the client is sent, and buys the S.T.A.S.H blueprint.
 - `tests/treasure-trails-outfits-native.test.cjs` performs the two emotes that accept several outfits in each of them,
   and in a mix, and stores each in its STASH unit.
 - `tests/treasure-trails-elite.test.cjs` covers all 124 elite steps. It checks:

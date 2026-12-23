@@ -189,12 +189,11 @@ test("as captured: walking up, a door opens two ticks after the last step, and m
 });
 
 test("a second click while the door opens does not turn the player back", async (t) => {
+  t.mock.method(Math, "random", () => 0); // the way back is free: a click taken while the door opens would turn the player back
   doorsOf(2);
   const f = actor(t);
   place(f, 2132, 5256);
   const door = { id: 23653, x: 2132, y: 5257 };
-  await click(f, door);
-  tick(f);
   await click(f, door);
   tick(f);
   await click(f, door);

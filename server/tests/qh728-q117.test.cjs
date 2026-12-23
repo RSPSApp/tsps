@@ -7,6 +7,7 @@
 // and variant, not a live dialogue playthrough.
 const assert = require('node:assert/strict');
 const { test, beforeEach, afterEach } = require('node:test');
+const freeToAct = require('./free-to-act.cjs');
 const { CacheDefinitions } = require('../dist/game/cache/CacheDefinitions');
 const { DialogueManager } = require('../dist/game/model/dialogues/DialogueManager');
 const { NPC } = require('../dist/game/entity/impl/npc/NPC');
@@ -128,7 +129,7 @@ function makePlayer() {
     setUntargetable: noop,
   };
   const movement = { blocked: false, didMovePreviousCycle: () => false, reset() { return movement; }, setBlockMovement(value) { movement.blocked = value; return movement; } };
-  return player;
+  return freeToAct(player);
 }
 
 /** Records what the quest draws for the player: loc animations, projectiles and tile graphics. */

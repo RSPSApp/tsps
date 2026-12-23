@@ -29,7 +29,7 @@ const charterTo = (slug) => () => onComponent(h.core.CacheDefinitions.getCompone
 
 /**
  * npc: id and tile, with the option (op); obj: loc id or gameval and tile, with its option (the first if none); at: the player's tile; then `picks`, the
- * menus' answers (a map's or a list's as the client's packet). to: the landing (one of `near` tiles off it where it varies);
+ * menus' answers (a map's or a list's as the client's packet). to: the landing (`random`: that tile or the one west of it);
  * cost: the coins it takes, item: [id, amount] of anything else. stages: quests not complete, by key.
  */
 const TRIPS = {
@@ -64,7 +64,7 @@ const TRIPS = {
   "Edgeville lever": { obj: ["edgeville_wildy_lever", 3090, 3475], at: [3090, 3475, 0], picks: [() => pause(LEVER_WARNING, 1, 1)], to: [3154, 3924, 0] },
   "Mountain Guide": { npc: [14529, 1360, 3309, 0], at: [1360, 3308, 0], op: "Talk-to", picks: ["Yes."], to: [1486, 3232, 0] },
   "League Navigator": { npc: [14145, 1486, 3234, 0], at: [1486, 3233, 0], op: "Talk-to", picks: ["Yes."], to: [1194, 3452, 0] },
-  "Dwarven Ferryman": { npc: [4896, 2839, 10128, 0], at: [2839, 10127, 0], op: "Talk-to", picks: [/^Yes/, /./], cost: 2 },
+  "Dwarven Ferryman": { npc: [4896, 2839, 10128, 0], at: [2839, 10127, 0], op: "Talk-to", picks: [/^Yes/, /./], cost: 2, to: [2837, 10143, 0], random: true },
   "Dwarven Boatman": { npc: [2433, 2888, 10227, 0], at: [2888, 10226, 0], op: "Talk-to", picks: [/^Yes/], to: [2838, 10127, 0] },
   "Kazgar": { npc: [5325, 3231, 9610, 0], at: [3231, 9609, 0], op: "Talk-to", picks: [/mines|way/i, /^Yes/i], to: [3309, 9613, 0] },
   "Elkoy": { npc: [6266, 2514, 3159, 0], at: [2514, 3160, 0], op: "Talk-to", picks: [/^Yes/], to: [2504, 3191, 0] },
@@ -152,6 +152,12 @@ async function click(f, trip, before = () => {}) {
   return clicks;
 }
 
+/** The player's tile; for a `random` landing the one named, where it is either of the two. */
+function landing(f, trip) {
+  const [x, y, z] = place(f);
+  return trip.random && x === trip.to[0] - 1 ? [x + 1, y, z] : [x, y, z];
+}
+
 const spent = (f, trip) => [CARRIED - amount(f, COINS), ...(trip.item ? [(trip.items ?? []).filter((id) => id === trip.item[0]).length - amount(f, trip.item[0])] : [])];
 
 for (const [name, trip] of Object.entries(TRIPS)) {
@@ -160,7 +166,7 @@ for (const [name, trip] of Object.entries(TRIPS)) {
     const from = place(plain);
     const clicks = await click(plain, trip);
     h.ticks(plain, trip.ticks ?? 30);
-    if (trip.to) assert.deepEqual(place(plain), trip.to);
+    if (trip.to) assert.deepEqual(landing(plain, trip), trip.to);
     else assert.notDeepEqual(place(plain), from);
     assert.deepEqual(spent(plain, trip), [trip.cost ?? 0, ...(trip.item ? [trip.item[1]] : [])]);
 
@@ -174,6 +180,7 @@ for (const [name, trip] of Object.entries(TRIPS)) {
       h.ticks(f, trip.ticks ?? 30);
       assert.deepEqual(place(f), stood, state);
       assert.deepEqual(spent(f, trip), spent(f, trip).map(() => 0), state);
+      assert.ok(!showing(f), `${state}: the talk or menu is closed`);
     }
 
     // A freeze is no matter, as for the click that opened it.
@@ -182,6 +189,6 @@ for (const [name, trip] of Object.entries(TRIPS)) {
       if (n === clicks - 1) frozen.player.getTimers().registers(h.core.TimerKey.FREEZE, 200);
     });
     h.ticks(frozen, trip.ticks ?? 30);
-    assert.deepEqual([place(frozen), spent(frozen, trip)], [place(plain), spent(plain, trip)], "frozen");
+    assert.deepEqual([landing(frozen, trip), spent(frozen, trip)], [landing(plain, trip), spent(plain, trip)], "frozen");
   });
 }

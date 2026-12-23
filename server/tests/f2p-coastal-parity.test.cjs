@@ -1,6 +1,7 @@
 // Run from server after yarn build: node --test tests/f2p-coastal-parity.test.cjs
 const assert = require('node:assert/strict');
 const { test, before } = require('node:test');
+const freeToAct = require('./free-to-act.cjs');
 const { Server } = require('../dist/Server');
 Server.installProductionPathResolver();
 const { PluginManager } = require('../dist/plugins/PluginManager');
@@ -111,7 +112,7 @@ function player() {
     getNpcTransformationId: () => transform, performAnimation() {}, performGraphic() {},
     getCombat: () => ({ reset() {} }),
   };
-  return p;
+  return freeToAct(p);
 }
 const choose = (prompt, label) => {
   const index = prompt.options.indexOf(label); assert.ok(index >= 0, `missing choice ${label}`); prompt.options[index + 1]();

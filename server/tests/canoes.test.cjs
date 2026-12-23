@@ -1,6 +1,7 @@
 // After yarn build: node --test tests/canoes.test.cjs
 const assert = require("node:assert/strict");
 const { test, before } = require("node:test");
+const freeToAct = require("./free-to-act.cjs");
 const { Server } = require("../dist/Server");
 Server.installProductionPathResolver();
 const { CachePipeline } = require("../dist/game/cache/CachePipeline");
@@ -99,7 +100,7 @@ function player(station = stations[0], woodcutting = 99) {
     canWalkTo: () => true, stepWhileHeld: (dx, dy) => { p.held = [dx, dy]; return true; } };
   walkers.add(p);
   const sender = new Proxy({ sendVarbit: (id, value) => { vars.set(id, value); p.varbits.push([tick, id, value]); }, sendConfig: (id, value) => varps.set(id, value), getVarbit: (id) => vars.get(id) ?? 0, getVarp: (id) => varps.get(id) ?? 0 }, { get: (o, key) => o[key] ?? ((...args) => { p.packets.push([key, ...args]); return sender; }) });
-  return p;
+  return freeToAct(p);
 }
 function object(station) {
   return new GameObject(CacheDefinitions.getLocId(station.loc), new Location(...station.tree, 0), 10, 3);

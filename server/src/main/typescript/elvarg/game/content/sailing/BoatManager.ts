@@ -4,6 +4,7 @@ import { Location } from "../../model/Location";
 import type { PrivateArea } from "../../model/areas/impl/PrivateArea";
 import { Boat } from "./Boat";
 import { BoatDeckArea } from "./BoatDeckArea";
+import { hullCovers } from "./BoatCollision";
 import { tickBoat } from "./BoatMovement";
 import type { BoatDeckLoc, BoatPlacement, BoatSpec } from "./BoatSpec";
 import { packedHeadingToAngle } from "./HeadingUtils";
@@ -287,6 +288,11 @@ export class BoatManager {
         if (level !== 0) return false;
         if (!RegionManager.isWater(new Location(x, y, 0))) return false;
         return (RegionManager.getClipping(x, y, 0, null) & (SOLID_OBJECT | RegionManager.BLOCKED_TILE)) === 0;
+    }
+
+    /** Whether the boat's hull, bow and all, covers a sea tile. */
+    public static isUnderHull(boat: Boat, x: number, y: number): boolean {
+        return hullCovers(boat, x, y);
     }
 
     /**

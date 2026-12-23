@@ -1,0 +1,8 @@
+{
+  "item": "Combat, prayers & spellbooks/Wilderness rules",
+  "note": "2026-12-23, branch fix/wilderness-supply-pickup: food and potions stay on the floor for a player who hit, or was hit by, another player within the last 15 ticks, in the Wilderness and anywhere on a PvP world, outside multi-combat; Telekinetic Grab is refused too and keeps its runes. Deadman characters already had this and now share the rule. Source: the update of 1 October 2025 (Interface Uplift Round 2, 'Trading Restrictions in PvP': 15 ticks 'in the Wilderness, Deadman, or PvP worlds', 'Multi-combat zones are unaffected'). A monster's hit doesn't count (rsprox 241/911423, a Deadman world). Our reading: food and potions are the items with an Eat or Drink option, the Ferox Enclave is no Wilderness ground, an instance on a PvP world (Last Man Standing) is left out, and the refusal's line. No recording shows a refusal. Not done: no trade within 20 ticks of combat on PvP worlds, from the same update (Deadman has it). Verified by server/tests/wilderness-supply-pickup.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/areas/wilderness/SupplyPickups.Wilderness.js",
+    "server/tests/wilderness-supply-pickup.test.cjs"
+  ]
+}

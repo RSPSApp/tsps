@@ -174,3 +174,77 @@ test("a raider who is back for a moment and gone again has lost nothing", async 
   assert.equal(count(back), 1);
   assert.equal(lootOf(raid, back).length + (back.player.getAttribute("cox:private-storage") ?? []).length, rolled);
 });
+
+// The login itself is outside the raid: the fade that puts them back in takes a tick.
+
+/** Where this player's overloads lie: on the raid's floor, or anywhere else. */
+function overloadsOf(raid, { name }) {
+  const lying = [...cox.core.World.getItems()].filter((item) => item.getOwner() === name && item.getItem().getId() === OVERLOAD && !item.isPendingRemoval());
+  const inside = lying.filter((item) => item.getPrivateArea() === raid.map && raid.map.contains(item.getPosition())).length;
+  return { inside, elsewhere: lying.length - inside };
+}
+async function backWithSupplies(t, meanwhile = () => {}) {
+  const { raid, clients: [leader, away] } = await cox.party(t, 2);
+  toOlm(raid, [leader, away]);
+  cox.give(away, OVERLOAD, 2);
+  cox.give(away, WHIP);
+  await cox.logout(away);
+  await meanwhile();
+  const back = cox.login(away.name);
+  assert.equal(raid.map.contains(back.player.getLocation()), false, "not on the raid's map yet");
+  return { raid, leader, back };
+}
+
+test("a raider who comes back with supplies and is put out of the raid at once has left them in the raid", async (t) => {
+  const { raid, leader, back } = await backWithSupplies(t);
+  raid.leave(back.player); // kicked from the channel
+  cox.ticks(6);
+  assert.equal(cox.RaidState.raidOf(back.player), null);
+  assert.deepEqual([OVERLOAD, WHIP].map((id) => cox.amount(back, id)), [0, 1]);
+  assert.deepEqual(overloadsOf(raid, back), { inside: 2, elsewhere: 0 });
+  raid.leave(leader.player);
+  cox.ticks(12);
+  assert.deepEqual(overloadsOf(raid, back), { inside: 0, elsewhere: 0 }, "gone with the raid");
+});
+
+test("a raider who comes back with supplies as the raid ends has none of them outside", async (t) => {
+  const { raid, back } = await backWithSupplies(t);
+  raid.destroy("empty");
+  assert.deepEqual(overloadsOf(raid, back), { inside: 2, elsewhere: 0 });
+  cox.ticks(12);
+  assert.deepEqual([OVERLOAD, WHIP].map((id) => cox.amount(back, id)), [0, 1]);
+  assert.deepEqual(overloadsOf(raid, back), { inside: 0, elsewhere: 0 });
+});
+
+test("a raider who comes back with supplies and goes to another party's raid at once has left them in the first", async (t) => {
+  let other;
+  const { raid, back } = await backWithSupplies(t, async () => { other = await cox.party(t, 1, { begin: false }); });
+  cox.Shared.api().emitCustomEvent("friends-chat:join", { player: back.player, owner: `#cox-${other.clients[0].name}` });
+  other.raid.enter(back.player);
+  cox.ticks(6);
+  assert.equal(cox.RaidState.raidOf(back.player), other.raid);
+  assert.deepEqual([OVERLOAD, WHIP].map((id) => cox.amount(back, id)), [0, 1]);
+  assert.equal(overloadsOf(raid, back).elsewhere, 0);
+});
+
+test("a raider who comes back with supplies and is gone again at once still has them", async (t) => {
+  const { raid, back } = await backWithSupplies(t);
+  await cox.logout(back);
+  assert.deepEqual(overloadsOf(raid, back), { inside: 0, elsewhere: 0 });
+  const again = cox.comeBack(back);
+  assert.deepEqual([raid.players.has(again.player), cox.amount(again, OVERLOAD)], [true, 2]);
+});
+
+test("supplies kept beside a full inventory wait on the raid's floor, not where the raider logs in", async (t) => {
+  const { raid, clients: [leader, away] } = await cox.party(t, 2);
+  toOlm(raid, [leader, away]);
+  cox.give(away, OVERLOAD, 2);
+  await cox.press(away, 387, 3); // Guide prices
+  await cox.press(away, PRICE_CHECKER, 10); // Add all
+  cox.give(away, WHIP, 28);
+  await cox.logout(away);
+  assert.deepEqual(overloadsOf(raid, away), { inside: 0, elsewhere: 0 });
+  const back = cox.comeBack(away);
+  assert.equal(raid.players.has(back.player), true);
+  assert.deepEqual(overloadsOf(raid, back), { inside: 2, elsewhere: 0 });
+});

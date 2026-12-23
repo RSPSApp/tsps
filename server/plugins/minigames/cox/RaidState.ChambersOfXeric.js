@@ -401,6 +401,8 @@ class Raid {
     player.setAttribute(Shared.ATTR.INSIDE, true);
     Shared.sound(player, ENTER_SOUND);
     player.getPacketSender().sendVarbit(Shared.VARBIT.REWARD_LIGHT, 0);
+    // Supplies a logout kept beside a full inventory would come back where they logged in, before the fade is over.
+    this.takeFromWindows(player, this.respawn);
     Shared.fadeMove(player, () => {
       this.map.enter(player);
       player.moveTo(this.respawn);
@@ -671,27 +673,42 @@ class Raid {
     Shared.api().emitCustomEvent("price-checker:close", { player, overflowAt: comeBackAt, everyone: this.destroyed });
   }
 
-  /** The raid's items drop at `spot`: carried, in Guide prices or on offer in a trade. */
+  /**
+   * The raid's items drop at `spot`: carried, in Guide prices or on offer in a trade. A raider who has just logged in is
+   * not on the raid's map until the fade is over: theirs drop where they would have come in.
+   */
   takeBack(player, spot) {
-    const { ItemOnGroundManager, Item } = Shared.core();
-    Shared.api().emitCustomEvent("price-checker:remove-temporary-items", {
-      player, keepOpen: true,
-      discard: (id, item) => {
-        if (!Shared.isRaidItem(id)) return false;
-        ItemOnGroundManager.registerLocation(player, new Item(id, item.getAmount(), item.getMeta()), spot);
-        return true;
-      },
-    });
+    const at = this.map?.contains?.(spot) === false && this.respawn ? this.respawn : spot;
+    this.takeFromWindows(player, at);
+    const { Item } = Shared.core();
     const inventory = player.getInventory();
     const items = inventory.getItems?.() ?? [];
     let dropped = false;
     items.forEach((item, slot) => {
       if (!item || item.getId() < 0 || !Shared.isRaidItem(item.getId())) return;
-      ItemOnGroundManager.registerLocation(player, new Item(item.getId(), item.getAmount(), item.getMeta()), spot);
+      this.dropItem(player, item, at);
       inventory.setItem(slot, new Item(-1, 0));
       dropped = true;
     });
     if (dropped) inventory.refreshItems();
+  }
+
+  /** The raid's items in Guide prices, on offer in a trade, or kept from those beside a full inventory (OpenWindowItems). */
+  takeFromWindows(player, spot) {
+    Shared.api().emitCustomEvent("price-checker:remove-temporary-items", {
+      player, keepOpen: true,
+      discard: (id, item) => {
+        if (!Shared.isRaidItem(id)) return false;
+        this.dropItem(player, item, spot);
+        return true;
+      },
+    });
+  }
+
+  /** On the raid's floor, and gone with it, wherever the player is. */
+  dropItem(player, item, spot) {
+    const { ItemOnGroundManager, Item } = Shared.core();
+    ItemOnGroundManager.registerLocation(player, new Item(item.getId(), item.getAmount(), item.getMeta()), spot, this.map ?? player.getPrivateArea());
   }
 
   // ---------------------------------------------------------------- leaving

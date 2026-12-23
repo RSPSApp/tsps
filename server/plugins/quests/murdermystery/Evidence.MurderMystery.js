@@ -24,8 +24,10 @@
  * flour on the pungent pot keeps the flour (the Wiki gives only the two lines); the dagger and pot
  * before the quest is started take as they do during it.
  */
+const { afterArrival, ignoreInputWhenDue } = require("../../objects/ArriveDelay");
+
 module.exports = function attachMurderMysteryEvidence(api, ctx) {
-  const { Item, ItemIdentifiers: I, Location } = api.core;
+  const { ChatType, Item, ItemIdentifiers: I, Location } = api.core;
   const { STAGES, ATTRIBUTES, EVIDENCE, SUSPECTS, LOCS, STEPS } = require("./State.MurderMystery");
 
   const THREADS = new Set([I.CRIMINALS_THREAD, I.CRIMINALS_THREAD_2, I.CRIMINALS_THREAD_3]);
@@ -54,6 +56,8 @@ module.exports = function attachMurderMysteryEvidence(api, ctx) {
   const groundThread = new WeakMap();
   /** Whether the player had an empty pot when they took from the barrel of flour (before it was filled). */
   const hadPot = new WeakMap();
+  /** Players who have just used a silver item on the flour, rather than the flour on it: their first line is a spam message. */
+  const usedOnFlour = new WeakSet();
 
   const inventory = (player) => player.getInventory();
   const has = (player, ids) => ids.some((id) => inventory(player).getAmount(id) > 0);
@@ -73,9 +77,18 @@ module.exports = function attachMurderMysteryEvidence(api, ctx) {
     const breaking = option === "break" || (!option && event.clickType === 3);
     if (stage < STAGES.STARTED) ctx.play(player, "before-starting-investigating-the-smashed-window");
     else if (breaking) ctx.play(player, "getting-started-breaking-the-smashed-window");
-    else if ((ctx.attr(player, ATTRIBUTES.EVIDENCE) & EVIDENCE.THREAD) === 0) ctx.play(player, "getting-started-investigating-the-smashed-window");
-    else ctx.play(player, "getting-started-investigating-the-smashed-window-again");
+    else afterArrival(api.core, player, () => investigateWindow(player));
     event.handled = true;
+  }
+
+  /**
+   * Live's arrive delay holds the box a tick for a player who has just walked up (rsprox.com
+   * e044cb3f3e144241b5dc8ff3fa9357ec t147-149 and five more), and not for one already there
+   * (428dcf6b287543c3b26398200d78ac47 t10201-10202).
+   */
+  function investigateWindow(player) {
+    const taken = (ctx.attr(player, ATTRIBUTES.EVIDENCE) & EVIDENCE.THREAD) !== 0;
+    ctx.play(player, `getting-started-investigating-the-smashed-window${taken ? "-again" : ""}`);
   }
 
   /** "You take the thread." and "Lucky for you there's some thread left.": the thread, dropped when the bag is full. */
@@ -204,7 +217,9 @@ module.exports = function attachMurderMysteryEvidence(api, ctx) {
     bag.setItem(Math.min(flour, evidence), new Item(entry.dusted, 1));
     bag.setItem(Math.max(flour, evidence), new Item(I.POT, 1));
     bag.refreshItems();
+    if (entry.suspect && event.usedItemId === itemId) usedOnFlour.add(player);
     ctx.play(player, `gathering-suspect-evidence-using-flour-on-evidence-${entry.slug}`);
+    usedOnFlour.delete(player);
     return true;
   }
 
@@ -229,7 +244,9 @@ module.exports = function attachMurderMysteryEvidence(api, ctx) {
     const suspect = BY_PRINT.get(used[0]);
     if (ctx.murderer(player).id === suspect.id) {
       const bag = inventory(player);
-      bag.setItem(slotOf(player, I.UNKNOWN_PRINT, used[2]), new Item(I.KILLERS_PRINT, 1)).refreshItems();
+      // The unknown print goes, then the killer's takes the first free slot (rsprox.com 46db01d61e6f491cb7ebace87eabe57f t1872).
+      bag.deleteAtSlot(slotOf(player, I.UNKNOWN_PRINT, used[2]), 1, false);
+      bag.adds(I.KILLERS_PRINT, 1);
       ctx.setAttr(player, ATTRIBUTES.EVIDENCE, ctx.attr(player, ATTRIBUTES.EVIDENCE) | EVIDENCE.FINGERPRINTS);
     }
     ctx.play(player, `gathering-suspect-evidence-comparing-fingerprints-using-${suspect.fragment}-s-print-on-unknown-print`);
@@ -249,6 +266,13 @@ module.exports = function attachMurderMysteryEvidence(api, ctx) {
       // With the line, as "You take the thread." comes once the box is continued (t929).
       if (stepId === STEPS.THREAD_LEFT) event.after = () => giveThread(player);
       else giveThread(player);
+      return;
+    }
+    // "You sprinkle the flour on ...": spam for the item used on the flour (rsprox.com e044cb3f3e144241b5dc8ff3fa9357ec
+    // t312), a game message for the flour used on the item (46db01d61e6f491cb7ebace87eabe57f t1826).
+    if (usedOnFlour.delete(player)) {
+      player.getPacketSender().sendTypedMessage(ChatType.SPAM, event.text);
+      event.handled = true;
       return;
     }
     if (stepId === STEPS.FLYPAPER) {
@@ -296,6 +320,7 @@ module.exports = function attachMurderMysteryEvidence(api, ctx) {
   }
 
   api.onObjectInteraction(handleWindow);
+  ignoreInputWhenDue(api);
   api.onGroundItemPickup(handlePickup);
   api.onObjectInteraction("Anna's barrel", { Search: searchBarrel });
   api.onObjectInteraction("Bob's barrel", { Search: searchBarrel });

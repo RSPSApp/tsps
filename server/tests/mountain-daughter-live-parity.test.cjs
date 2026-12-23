@@ -8,6 +8,7 @@ const { CachePipeline } = require('../dist/game/cache/CachePipeline');
 const { PluginManager } = require('../dist/plugins/PluginManager');
 const { Player } = require('../dist/game/entity/impl/player/Player');
 const { PlayerSession } = require('../dist/net/PlayerSession');
+const { ClientConnection } = require('../dist/net/NetworkBuilder');
 const { NpcDefinitionLoader } = require('../dist/game/definition/loader/impl/NpcDefinitionLoader');
 
 let core, quest, started = false, serial = 0;
@@ -192,6 +193,24 @@ test('a teleport during the rope tie is not undone by the drop', t => {
   assert.deepEqual([f.p.getLocation().getX(), f.p.getLocation().getY()], [3222, 3218]);
   assert.ok(!f.messages.includes('You pull on the rope and miraculously, it comes loose.'));
 });
+
+// The clump of rocks (2773,3688) stands in the lake, two tiles from the north end of the first island.
+for (const [name, packet] of [
+  ['Jump-across', () => ({ type: 'object_option', id: 5849, x: 2773, y: 3688, clickType: 1 })],
+  ['a pole used on them', (p, pole) => ({ type: 'item_on_object', itemId: pole, slot: p.getInventory().getSlotForItemId(pole), widgetId: 149 << 16, objectId: 5849, x: 2773, y: 3688 })],
+]) {
+  test(`the clump of rocks is crossed from the first island by ${name}`, async t => {
+    const f = actor(t, 2772, 3684), pole = core.ItemIdentifiers.POLE;
+    quest.setStage(f.p, 20);
+    f.p.getInventory().adds(pole, 1);
+    const connection = new ClientConnection({ kind: 'test', remoteAddress: '127.0.0.1', isOpen: () => true, send: () => true, close() {}, onData() {}, onError() {}, onClose() {} });
+    connection.player = f.p;
+    await connection.dispatch([packet(f.p, pole)]);
+    for (let i = 0; i < 8; i++) { connection.processTurnPackets(); core.World.process(); }
+    assert.deepEqual(f.messages.filter(m => /can't reach/.test(m)), []);
+    assert.deepEqual([f.p.getLocation().getX(), f.p.getLocation().getY()], [2773, 3691]);
+  });
+}
 
 test('jumping the flat stone without a plank falls in and lands on the north shore', t => {
   const f = actor(t, 2777, 3691);

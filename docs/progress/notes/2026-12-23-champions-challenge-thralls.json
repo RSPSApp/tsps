@@ -1,0 +1,4 @@
+{
+  "item": "Distractions & diversions/Champion's Challenge",
+  "note": "2026-12-23, branch fix/champions-challenge-thralls: no thrall can be resurrected in the basement, with live's \"You can't resurrect a thrall here.\" (Wiki, docs/champions-challenge.md). Verified by server/tests/champions-challenge.test.cjs. Task statuses are unchanged."
+}

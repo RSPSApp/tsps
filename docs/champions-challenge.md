@@ -79,6 +79,7 @@ The transcript's "I'd like another one." branch ends after the second cape (the 
 
 - **How a refusal looks:** captured for the Giant. A game message, "You're only allowed to use Melee in this duel!", and Larxus: "I believe I mentioned you're only allowed to use Melee in this duel."
 - **"Not allowed" wording:** the Wiki's Earth Warrior line ("…you're not allowed to use Prayer in this duel.") gives the pattern for the "not allowed" rules.
+- **Thralls:** can't be resurrected in any of the fights (Wiki). The spell is refused with live's "You can't resurrect a thrall here." and costs nothing. That the whole basement refuses it, not only the arena, is ours.
 - **A new hook for the Imp:** core has a generic `onSpecialAttackDisabled` hook, which works like `onPrayerDisabled`.
 
 ## The fights

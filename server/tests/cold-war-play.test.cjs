@@ -152,6 +152,17 @@ test("Talk-to on the zoo Larry still opens Cold War's conversation", async (t) =
   await f.until(() => MultiChatboxPrompt.getPending(f.player) || f.player.getDialogueManager().getCurrent(), "Larry's conversation");
 });
 
+test("whatever the player says about the patrol, Larry goes on to his plan", async (t) => {
+  // State.ColdWar.js: OBSERVED 15, PLAN 20. "That's crazy!" is the answer Quest Helper gives.
+  for (const answer of ["That's crazy!", "It did seem rather suspicious."]) {
+    const f = character(t, { stage: 15, at: [2665, 3986, 1] });
+    f.talk(core.NpcIdentifiers.LARRY_3);
+    await f.choose(answer);
+    await f.until(() => !MultiChatboxPrompt.getPending(f.player) && !f.player.getDialogueManager().isActive(), "the end of the talk");
+    assert.equal(f.attr(STAGE), 20, answer);
+  }
+});
+
 test("a save stranded at the booth before this fix is freed at login", (t) => {
   assert.equal(character(t, { stage: 120, at: [2662, 10396, 0], attributes: { [KGP]: 1 } }).attr(KGP), 2);
   assert.equal(character(t, { stage: 115, at: [2662, 10396, 0], attributes: { [KGP]: 1 } }).attr(KGP), 1);

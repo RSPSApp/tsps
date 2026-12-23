@@ -219,6 +219,11 @@ module.exports = function registerHazeelCultQuest(api) {
   const CARNILLEAN_COMPLETE_ACTION = "LtuQhV";
   const HAZEEL_COMPLETE_ACTION = "O8EM1e";
 
+  const SCROLL_GIVEN_ATTRIBUTE = "hazeel-cult:scroll-given";
+  const SCROLL_BOX_ID = "hazeel-cult:give-scroll";
+  const SCROLL_OFFER = "Yes, I have it right here.";
+  const LINES_BEFORE_SCROLL_BOX = new Set(["Hello, Alomone.", "Have you brought the scroll of restoration?", SCROLL_OFFER]);
+
   // Handing the armour in: the box takes it, and the last box pays once it is continued. Saved between the two, so a player
   // who leaves there has their pay when they talk to Ceril again (ours: no recording leaves the talk).
   const ARMOUR_GIVEN_ATTRIBUTE = "hazeel-cult:armour-given";
@@ -235,6 +240,7 @@ module.exports = function registerHazeelCultQuest(api) {
     if (request?.player) request.side = side(request.player);
   }
   const has = (player, itemId) => player.getInventory().getAmount(itemId) > 0;
+  const scrollGiven = (player) => side(player) === SIDE_HAZEEL && player.getAttribute(SCROLL_GIVEN_ATTRIBUTE) === true;
   const armourGiven = (player) => player.getAttribute(ARMOUR_GIVEN_ATTRIBUTE) === true;
   const take = (player, itemId, amount = 1) => player.getInventory().deleteNumber(itemId, amount);
   const give = (player, itemId, amount = 1) => player.getInventory().adds(itemId, amount);
@@ -301,6 +307,7 @@ module.exports = function registerHazeelCultQuest(api) {
   const VARBIT_SCRUFFY = 14779;
   const VARBIT_FOUND_ARMOUR = 14778;
   const VARBIT_GIVEN_SCROLL = 14780;
+  const VARBIT_HAZEEL_CUTSCENE = 14781;
   const VARBIT_GIVEN_POISON = 14782;
   const VARBIT_SEWER_CHAT = 14777;
   const MARK_GIVEN_ATTRIBUTE = "hazeel-cult:mark-given";
@@ -335,7 +342,8 @@ module.exports = function registerHazeelCultQuest(api) {
     sender.sendVarbit(VARBIT_SEWER_CHAT, !carnillean && (player.getAttribute(SEWER_CHAT_ATTRIBUTE) === true
       || player.getAttribute(MARK_GIVEN_ATTRIBUTE) === true) ? 1 : 0);
     sender.sendVarbit(VARBIT_SCRUFFY, carnillean || stage < STAGE_POISONED_FOOD ? 0 : stage < STAGE_FINISHED_SIDE_TASK ? 1 : 2);
-    sender.sendVarbit(VARBIT_GIVEN_SCROLL, !carnillean && stage >= STAGE_COMPLETE ? 1 : 0);
+    sender.sendVarbit(VARBIT_GIVEN_SCROLL, !carnillean && (stage >= STAGE_COMPLETE || scrollGiven(player)) ? 1 : 0);
+    sender.sendVarbit(VARBIT_HAZEEL_CUTSCENE, !carnillean && stage >= STAGE_COMPLETE ? 1 : 0);
     sender.sendVarbit(VARBIT_GIVEN_POISON, !carnillean && (stage >= STAGE_POISONED_FOOD || has(player, POISON)) ? 1 : 0);
   }
 
@@ -507,9 +515,9 @@ module.exports = function registerHazeelCultQuest(api) {
     // separate conditions; the first hands the scroll in and completes the quest, so
     // the second must not then play "Nope, sorry." after Hazeel's return.
     if (value.includes("does not have the scroll") || value.includes("without the scroll")) {
-      return !has(player, HAZEEL_SCROLL) && !quest.isComplete(player);
+      return !has(player, HAZEEL_SCROLL) && !scrollGiven(player) && !quest.isComplete(player);
     }
-    if (value.includes("has the scroll")) return has(player, HAZEEL_SCROLL);
+    if (value.includes("has the scroll")) return has(player, HAZEEL_SCROLL) || scrollGiven(player);
     if (value.includes("does not have the amulet") || value.includes("lost that amulet") || value.includes("does not have hazeel's mark")) {
       return !has(player, HAZEEL_MARK);
     }
@@ -584,6 +592,7 @@ module.exports = function registerHazeelCultQuest(api) {
 
   function handleAction(event) {
     const { player, npcId, stepId, kind } = event;
+    if (kind === "message" && stepId === SCROLL_BOX_ID) return giveScroll(event);
     if (kind === "message" && stepId === ARMOUR_BOX_ID) {
       if (armourGiven(player)) event.handled = true;
       else if (takeArmour(player)) event.box = { items: [ARMOUR] };
@@ -647,11 +656,42 @@ module.exports = function registerHazeelCultQuest(api) {
       completeQuest(player);
       return;
     }
-    if (stepId === HAZEEL_COMPLETE_ACTION && ALOMONE_IDS.has(npcId)
-      && side(player) === SIDE_HAZEEL && has(player, HAZEEL_SCROLL)) {
-      take(player, HAZEEL_SCROLL);
-      completeQuest(player);
+    const rite = ALOMONE_IDS.has(npcId) && scrollGiven(player) ? RITE[stepId] : null;
+    if (rite) event.wait = (resume) => rite(player, resume);
+  }
+
+  /** Hazeel's return: the transcript's action steps, played as a scene (hazeelcult/Return.HazeelCult.js). */
+  const Return = require("../hazeelcult/Return.HazeelCult")(api, {
+    cutsceneSeen: (player) => player.getPacketSender().sendVarbit(VARBIT_HAZEEL_CUTSCENE, 1),
+    reward: (player) => {
+      if (scrollGiven(player)) completeQuest(player);
+    },
+  });
+  const RITE = { S9lT8T: Return.begin, JCSYyQ: Return.rise, [HAZEEL_COMPLETE_ACTION]: Return.leave };
+
+  /**
+   * The scroll goes in a box of its own that the Wiki's page leaves out, and the chest key with it
+   * (d4cf049a51874054b417a1a712bddfcc [2450-2453]). A
+   * player who left after it is on record as having given it, and the talk goes on from there.
+   */
+  function giveScrollLine(request) {
+    const { player, npcId, playing, text } = request;
+    if (!player || !ALOMONE_IDS.has(npcId) || playing?.page !== TRANSCRIPT_PAGE || quest.getStage(player) !== STAGE_RETURNED_ARMOUR) return;
+    if (scrollGiven(player) && LINES_BEFORE_SCROLL_BOX.has(text)) request.skip = true;
+    else if (text === SCROLL_OFFER) request.steps = [{ type: "message", id: SCROLL_BOX_ID, text: "You give the scroll to Alomone." }];
+  }
+
+  function giveScroll(event) {
+    const { player } = event;
+    if (!has(player, HAZEEL_SCROLL)) {
+      event.end = true;
+      return;
     }
+    take(player, HAZEEL_SCROLL);
+    if (has(player, CHEST_KEY)) take(player, CHEST_KEY);
+    player.setAttribute(SCROLL_GIVEN_ATTRIBUTE, true);
+    syncAuxiliaryState(player);
+    event.box = { items: [HAZEEL_SCROLL] };
   }
 
   /** Pouring the poison into the mansion range advances the Hazeel side (d4cf049a51874054b417a1a712bddfcc [1779-1780]). */
@@ -916,7 +956,7 @@ module.exports = function registerHazeelCultQuest(api) {
     event.handled = true;
     const { player } = event;
     if (side(player) !== SIDE_HAZEEL || quest.getStage(player) < STAGE_FINISHED_SIDE_TASK
-      || quest.isComplete(player)) {
+      || quest.isComplete(player) || scrollGiven(player)) {
       player.sendMessage("You search the chest but find nothing.");
       return;
     }
@@ -932,7 +972,8 @@ module.exports = function registerHazeelCultQuest(api) {
       openId: SCROLL_CHEST_OPEN_ID,
       itemId: HAZEEL_SCROLL,
       found: "You unlock the chest and find a scroll inside.",
-      ready: () => quest.getStage(player) >= STAGE_FINISHED_SIDE_TASK && !quest.isComplete(player) && has(player, CHEST_KEY),
+      ready: () => quest.getStage(player) >= STAGE_FINISHED_SIDE_TASK && !quest.isComplete(player) && !scrollGiven(player)
+        && has(player, CHEST_KEY),
       taken: () => { if (quest.getStage(player) < STAGE_RETURNED_ARMOUR) setStage(player, STAGE_RETURNED_ARMOUR); },
     });
   }
@@ -1444,6 +1485,7 @@ module.exports = function registerHazeelCultQuest(api) {
 
   function handleLogout({ player }) {
     if (player) arrestPending.delete(player);
+    if (player) Return.forget(player);
     if (player) clearNpcs(player);
   }
 
@@ -1470,6 +1512,7 @@ module.exports = function registerHazeelCultQuest(api) {
   api.persistAttribute(TOLD_OF_DOG_ATTRIBUTE, false);
   api.persistAttribute(ALOMONE_HOSTILE_ATTRIBUTE, false);
   api.persistAttribute(ARMOUR_GIVEN_ATTRIBUTE, false);
+  api.persistAttribute(SCROLL_GIVEN_ATTRIBUTE, false);
   api.persistAttribute(SIDE_ATTR);
   api.persistAttribute(VALVES_ATTR, VALVE_INITIAL);
 
@@ -1479,6 +1522,7 @@ module.exports = function registerHazeelCultQuest(api) {
   api.onCustomEvent("npc-dialogue:line", markWithLine);
   api.onCustomEvent("npc-dialogue:action", handleAction);
   api.onCustomEvent("npc-dialogue:line", skipToAfterArmour);
+  api.onCustomEvent("npc-dialogue:line", giveScrollLine);
   api.onCustomEvent("npc-dialogue:line", setRecordedHead);
   api.onCustomEvent("npc-dialogue:line", handleAlomoneLine);
   api.onCustomEvent("npc-dialogue:line", fillPlayerName);

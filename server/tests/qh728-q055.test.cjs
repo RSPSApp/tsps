@@ -70,7 +70,7 @@ function harness({ realNpcs = false, withNorth = false, northFirst = false } = {
       }
       const npc = { ...definition, removed: false, getOwner: () => definition.owner, getId: () => definition.id, getIndex: () => npc.index,
         index: nextIndex++, getLocation: () => new core.Location(definition.x, definition.y, definition.z),
-        isRegistered: () => !npc.removed, performAnimation: noop, forceChat: noop,
+        isRegistered: () => !npc.removed, performAnimation: noop, performGraphic: noop, forceChat: noop,
         setArea: noop, isPlayer: () => false, isNpc: () => true, setPositionToFace: noop, getAsNpc: () => npc,
         getArea: () => null, getMovementQueue: () => ({ addCheckpoint: tile => { npc.walkTo = tile; } }) };
       npcs.push(npc); return npc;
@@ -333,7 +333,7 @@ test('Hazeel side: poison, mark, raft, crate key, hidden wall, ladder, scroll ch
   assert.equal(p.items.get(I.HAZEEL_SCROLL), 1);
   assert.equal(h.quest.getStage(p), 7);
 
-  h.talk(p, N.ALOMONE); h.finish(p);
+  seeHazeelReturn(h, p);
   assert.equal(h.quest.getStage(p), 9);
   assert.equal(p.varps.get(223), 9, 'completion sends the canonical varp 223 value 9');
   assert.equal(p.items.get(I.HAZEEL_SCROLL) ?? 0, 0, 'the scroll is handed to Alomone');
@@ -424,6 +424,15 @@ test('Hazeel valves prompt both directions, keep state on Do nothing, and drive 
     assert.equal(RegionManager.blocked(new core.Location(x, y, 0), null), false, `raft landing ${x},${y} is walkable`);
   }
 });
+
+/** Alomone's rite holds the chat while its scene moves on (hazeel-cult-return.test.cjs plays it on a real client). */
+function seeHazeelReturn(h, p) {
+  h.talk(p, N.ALOMONE);
+  for (let guard = 0; guard < 400 && h.quest.getStage(p) < 9; guard++) {
+    if (p.manager.getCurrent()?.constructor?.name === 'ActionDialogue') h.tick(1);
+    else p.manager.advance();
+  }
+}
 
 test('Hazeel side: full-bag poison handout is recoverable from Clivet', () => {
   const h = harness();
@@ -791,7 +800,7 @@ test('Hazeel completion retains real Alomone and Jones for canonical repeat dial
   const h = harness({ realNpcs: true }), p = player();
   p.attrs.set('quest.hazeel_cult.stage', 7); p.attrs.set('quest.hazeel_cult.side', 1);
   p.items.set(I.HAZEEL_SCROLL, 1);
-  h.login(p); h.talk(p, N.ALOMONE); h.finish(p);
+  h.login(p); seeHazeelReturn(h, p);
   assert.equal(h.quest.getStage(p), 9);
   assert.ok(p.log.some(row => row[0] === 'text' && String(row[2]).includes('Rest assured')), 'Hazeel speaks');
   assert.ok(!p.log.some(row => row[0] === 'text' && String(row[2]).includes('Nope, sorry')),

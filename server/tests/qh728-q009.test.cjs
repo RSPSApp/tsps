@@ -942,7 +942,11 @@ test('permanent Cabin Fever floor piles return ordinary rope and tinderbox and r
   assert.equal(h.pickup(I.ROPE_5, 1822, 4827, 1).handled, true);
   assert.equal(h.count(I.ROPE), 1, 'the quest display variant gives an ordinary rope');
   assert.equal(h.pickup(I.ROPE_5, 1822, 4827, 1).handled, true);
+  assert.equal(h.count(I.ROPE), 1, 'a second take during the pickup gives nothing');
+  h.advance(2);
+  assert.equal(h.pickup(I.ROPE_5, 1822, 4827, 1).handled, true);
   assert.equal(h.count(I.ROPE), 2, 'the permanent pile supports later loss recovery');
+  h.advance(2);
   assert.equal(h.pickup(I.TINDERBOX_3, 1814, 4825, 0).handled, true);
   assert.equal(h.count(I.TINDERBOX), 1, 'the hold pile gives an ordinary tinderbox');
 });

@@ -20,20 +20,20 @@ Any entry can be made likelier per kill on `npc-drops:chance` { player, npc, npc
 
 A boss's uniques can be made likelier world-wide with `pluginConfig` `"NpcDrops:bossRareMultiplier"` ([world-configuration.md](world-configuration.md)). Tables of NPCs the cache marks as bosses (param 1361), plus the bosses `npc-drop-overrides.json` lists under `bossNpcs`, get `boss: true` on load. An eligible row must be an individual item rarer than 1/10, and either be in a unique section or appear in the cache's boss collection-log tab (which includes rings, pets, jars and visages even when their drop sections are not called "Uniques"). Rarity or pre-roll placement alone never qualifies a row: ordinary supplies, equipment, clue scrolls and shared drop tables keep their rates. The cache lookup is independent of whether the Collection Log plugin is enabled. Eligible rows roll that many times likelier, on top of any tertiary multiplier. Pre-roll, separate and tertiary rows are rolled as before; a unique on the main weighted roll is rolled separately at its boosted chance, so ordinary main loot keeps its exact rate. Raid and other reward chests roll their own loot and are not affected.
 
-Where the loot lies is answered on `npc-drops:location` { player, npc, npcId, location, public, area }: a listener moves `location`, gives it to everyone (`public`), or sets the instance it lies in. `area` is the killer's own instance unless answered; null is the open world.
+Where the loot lies is answered on `npc-drops:location` { player, npc, npcId, location, public, area, exit }: a listener moves `location`, gives it to everyone (`public`), or sets the instance it lies in. `area` is the killer's own instance unless answered; null is the open world. `exit` is for loot that falls in an instance: if the instance closes within 5 ticks (`private-area:closing`), what still lies there of it moves to that tile of the open world. `npc-drops:place` takes the same `area` and `exit`, and a Slayer key passes them on, so it lies with the kill's loot.
 
 ## Desert Treasure II's bosses
 
-The Whisperer, Vardorvis, the Leviathan and Duke Sucellus are beaten at their last hitpoint. The kill count, the loot and, in the quest, the chapter's step come together at the end of the death animation, once, also for a player who is no longer there: one who teleports out or takes the way out in between still has the kill. Their instance is gone by then, so the loot lies outside it, in the open world:
+The Whisperer, Vardorvis, the Leviathan and Duke Sucellus are beaten at their last hitpoint. The kill count, the loot and, in the quest, the chapter's step come together at the end of the death animation, once, also for a player who is no longer there: one who teleports out or takes the way out in between still has the kill. Their instance is gone by then, so the loot lies outside it, in the open world. One who is already on the way out as the loot falls (a teleport under way, a logout) finds it there too:
 
 | Boss | After the quest | In the quest |
 | --- | --- | --- |
 | The Whisperer | 2656,6393, outside the cathedral's doorway | the tile of the open cathedral she fell on |
 | Vardorvis | 1117,3428, where Leave ends | the same tile, with the Temple key |
-| The Leviathan | 2063,6435, the camp's boat landing | 3610,9473, outside the Scar |
+| The Leviathan | 2063,6435, the camp's boat landing | 3610,9473, outside the Scar, also after the island's rowboat |
 | Duke Sucellus | 3039,6432, where Leave ends | 2927,10353, outside the prison, with the odd key |
 
-No recording we have shows a player leaving in those few ticks, so the tiles are our choice. A kill's own graphics, song, respawn and opened exit are only for a player still there. `server/tests/dt2-boss-kill-settled.test.cjs` plays each of them.
+No recording we have shows a player leaving in those few ticks, so the tiles are our choice. A kill's own graphics, song, respawn and opened exit are only for a player still there. `server/tests/dt2-boss-kill-settled.test.cjs` plays each of them, leaving on every tick.
 
 ## Regenerating
 

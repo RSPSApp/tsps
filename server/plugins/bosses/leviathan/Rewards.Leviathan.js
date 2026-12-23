@@ -30,11 +30,13 @@ function context(event) {
 function location(event) {
   const fight = current(event.npc, event.player);
   if (!fight) return;
+  const outside = Common.location(Common.data.site.campReturn);
   if (fight.session.ended) {
-    event.location = Common.location(Common.data.site.campReturn);
+    event.location = outside;
     event.area = null;
     return;
   }
+  event.exit = outside;
   const at = fight.hazards.playerTile();
   event.location = fight.session.tile(fight.hazards.floor.has(`${at[0]},${at[1]}`) ? [...at, 0] : Common.data.arena.loot);
 }

@@ -1,6 +1,6 @@
 // Run after `yarn build`: node --test tests/dt2-boss-kill-settled.test.cjs
 // A Desert Treasure II boss's kill stands from its last hitpoint: the kill count, the loot and the quest's step all come,
-// once, also for a player who leaves during the death animation (docs/npc-drops.md, "Desert Treasure II's bosses").
+// once, also for a player who leaves during the death animation or is on the way out as it ends (docs/npc-drops.md, "Desert Treasure II's bosses").
 // Every plugin is loaded and the world ticks: the fights are really entered, the killing hit and the way out are the
 // player's. Supplied, not played: the accounts, their quest progress, where they stand and the killing hit's damage.
 const assert = require("node:assert/strict");
@@ -36,8 +36,11 @@ async function visit(t, { at, quest = false, progress = {}, ...setup }) {
   for (const [key, value] of Object.entries(progress)) v.player.setAttribute(PREFIX + key, value);
   v.core.World.refreshActiveRegions();
   v.loot = [];
+  v.lootEvents = 0;
   v.PM.createApi(`Dt2BossKill-${v.username}`).onCustomEvent("npc-drops:placed", (event) => {
-    if (event.player === v.player) v.loot.push(...event.items);
+    if (event.player !== v.player) return;
+    v.lootEvents++;
+    v.loot.push(...event.items);
   });
   const { ObjectActionPacketListener } = require("../dist/net/packet/impl/ObjectActionPacketListener");
   v.operate = (id, at, option) => v.input(() => new ObjectActionPacketListener().executeAction(v.player, id, at.getX(), at.getY(), 1, option));
@@ -83,7 +86,7 @@ const FIGHTS = {
     },
   },
   "the Leviathan in the quest": {
-    kills: "leviathan:kills", outside: [3610, 9473], short: true, step: ["scar-leviathan-killed", true],
+    kills: "leviathan:kills", outside: [3610, 9473], inert: true, step: ["scar-leviathan-killed", true],
     async enter(t) {
       const v = await visit(t, { at: [3610, 9473], quest: true, progress: {
         "scar-demons-defeated": true, "scar-boat-tried": true, "scar-boat3-burned": true, "scar-persten-room3-talked": true,
@@ -101,7 +104,12 @@ const FIGHTS = {
       v.ticks(1);
       v.operate(47593, lair.tile(14, 32, 0), "Climb");
       v.ticks(4);
-      return Object.assign(v, { boss: v.findBoss("__dt2Leviathan", lair) });
+      // Back beside the island's rowboat, for its Quick-escape.
+      const boss = v.findBoss("__dt2Leviathan", lair);
+      v.player.moveTo(lair.tile(11, 34, 0));
+      v.ticks(1);
+      const leave = () => v.input(() => v.clickObject(49215, lair.tile(9, 35, 0), "Quick-escape"));
+      return Object.assign(v, { boss, leave });
     },
   },
   "Duke Sucellus": {
@@ -167,10 +175,14 @@ function teleport(v, [x, y] = LUMBRIDGE) {
   const { TeleportType } = require("../dist/game/model/teleportation/TeleportType");
   TeleportHandler.teleport(v.player, new v.core.Location(x, y, 0), TeleportType.NORMAL, false);
 }
+/** The ways out every fight has; null is its own. */
+const WAYS = { "a teleport": (v) => teleport(v), "logging out": (v) => v.player.requestLogout(), "its own way out": null };
+const counted = (v) => v.messages.some((text) => /kill count is/.test(text));
 const at = (v) => [v.player.getLocation().getX(), v.player.getLocation().getY()];
 
 /** The kill count, the loot and the quest's step, each once. `outside`: the loot lies there, in the open world. */
 function assertSettled(v, { kills, outside, key, step }, what, left = true) {
+  assert.equal(v.lootEvents, 1, `${what}: one roll of the loot`);
   assert.equal(v.player.getAttribute(kills), 1, `${what}: the kill count`);
   assert.equal(v.messages.filter((text) => /kill count is/.test(text)).length, 1, `${what}: the kill count is told once`);
   // By id: the quest's Whisperer loot is laid again as her cathedral opens. The odd key is placed beside the roll.
@@ -196,23 +208,35 @@ for (const [name, fight] of Object.entries(FIGHTS)) {
     v.ticks(14);
     assertSettled(v, fight, "stayed", false);
   });
-  test(`${name}: and for one who leaves during the death animation`, async (t) => {
-    // A teleport under way as the killing hit lands: the chapter's Leviathan dies too soon for a later one.
-    const teleporting = await fight.enter(t);
-    if (fight.short) teleport(teleporting);
-    kill(teleporting);
-    if (!fight.short) teleport(teleporting);
-    teleporting.ticks(14);
-    assert.deepEqual(at(teleporting), LUMBRIDGE);
-    assertSettled(teleporting, fight, "teleported");
-
-    const leaving = await fight.enter(t);
-    if (!leaving.leave) return;
-    kill(leaving);
-    leaving.ticks(1);
-    leaving.leave();
-    leaving.ticks(14);
-    assertSettled(leaving, fight, "left");
+  // Every tick up to the kill count, and the ones after it on which a player already on the way out is still there.
+  for (const [way, go] of Object.entries(WAYS)) test(`${name}: and for one who leaves by ${way}, on any tick`, async (t) => {
+    let left = 0;
+    for (let ticks = way === "a teleport" ? -3 : 0; ticks <= 12; ticks++) {
+      const v = await fight.enter(t);
+      if (!go && !v.leave) return t.skip("no way out of its own");
+      const leave = () => (go ? go(v) : v.leave());
+      const from = v.boss.getPrivateArea();
+      const what = `${way}, ${ticks} ticks after the killing hit`;
+      if (ticks < 0) {
+        leave();
+        v.ticks(-3 - ticks);
+        kill(v);
+      } else {
+        kill(v);
+        v.ticks(ticks);
+        if (counted(v)) break;
+        leave();
+      }
+      v.ticks(16);
+      // The quest's island boat is inert from the kill count: a click on that very tick leaves nothing to test.
+      if (!go && fight.inert && v.player.getPrivateArea() === from) break;
+      assert.ok(v.player.getPrivateArea() !== from, `${what}: gone`);
+      if (way === "a teleport") assert.deepEqual(at(v), LUMBRIDGE, what);
+      if (way === "logging out") assert.equal(v.player.isRegistered(), false, what);
+      assertSettled(v, fight, what);
+      left++;
+    }
+    assert.ok(left > 0);
   });
 }
 
@@ -263,4 +287,31 @@ test("Vardorvis's way out moves only a player who is still at the site", async (
     assert.ok(Vardorvis.sessionOf(v.player) == null, "the site is gone");
   }
   assert.ok(teleported > 0);
+});
+
+for (const [name, tile] of [["Vardorvis", [1117, 3428]], ["the Leviathan", [2063, 6435]], ["Duke Sucellus", [3039, 6432]], ["the Whisperer", WhispererCommon.data.site.outside]]) {
+  test(`logging out of ${name}'s instance leaves the player outside it`, async (t) => {
+    const v = await FIGHTS[name].enter(t);
+    v.player.requestLogout();
+    v.ticks(2);
+    assert.equal(v.player.isRegistered(), false);
+    assert.deepEqual(at(v), tile.slice(0, 2));
+  });
+}
+
+test("a Slayer key lies with the loot, also for a player in another instance by then", async (t) => {
+  const Keys = require("../plugins/skills/slayer/Keys.Slayer");
+  const KONAR = 8;
+  const v = await FIGHTS.Vardorvis.enter(t);
+  v.PM.createApi(`Dt2BossKey-${v.username}`).onCustomEvent("slayer:keys-anywhere", (query) => {
+    if (query.player === v.player) query.masters.push(KONAR);
+  });
+  kill(v);
+  teleport(v);
+  v.until(() => at(v)[0] === LUMBRIDGE[0], 8, "the teleport");
+  Vardorvis.enter(v.player, false);
+  v.until(() => Vardorvis.sessionOf(v.player)?.fight && v.player.getPrivateArea(), 12, "a new fight");
+  Keys.taskKill({ player: v.player, npc: v.boss, npcId: v.boss.getId() }, () => 0);
+  const keys = [...v.core.World.getItems()].filter((item) => item.getOwner() === v.player.getUsername() && /key/i.test(item.getItem().getDefinition().getName()));
+  assert.deepEqual(keys.map((item) => [item.getPosition().getX(), item.getPosition().getY(), item.getPrivateArea() === null]), [[1117, 3428, true]]);
 });

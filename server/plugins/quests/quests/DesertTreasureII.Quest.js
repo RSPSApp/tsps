@@ -6673,21 +6673,34 @@ module.exports = function registerDesertTreasureII(api) {
     return injured;
   }
   /**
-   * Where the chapter boss's loot lies for a player who left its instance after its last hitpoint, its own floor gone
-   * with it: outside, where the instance lets its player out. Null while they are still there.
+   * The chapter boss's loot lies in its instance, with an exit for a player already on the way out; for one who left
+   * after its last hitpoint it lies there at once: outside, where the instance lets its player out.
    */
-  function chapterLootAway(p, npc) {
-    const [key, exit] = npc?.__dt2Leviathan ? [ATTR_LEVIATHAN_AREA, SCAR_EXIT]
-      : npc?.__dt2Sucellus ? [SUCELLUS_AREA, SUCELLUS_EXIT] : [];
-    if (!key) return null;
-    const area = p.getPrivateArea?.();
-    return area && area === p.getAttribute(key) ? null : new api.core.Location(...exit);
-  }
   function chapterLootLocation(event) {
-    const away = chapterLootAway(event.player, event.npc);
-    if (!away) return;
-    event.location = away;
+    const [key, tile] = event.npc?.__dt2Leviathan ? [ATTR_LEVIATHAN_AREA, SCAR_EXIT]
+      : event.npc?.__dt2Sucellus ? [SUCELLUS_AREA, SUCELLUS_EXIT] : [];
+    if (!key) return;
+    const exit = new api.core.Location(...tile);
+    const area = event.player.getPrivateArea?.();
+    // The boss's own instance: a player already back in a new one left this one all the same.
+    if (area && area === event.player.getAttribute(key) && area.entities.includes(event.npc)) {
+      event.exit = exit;
+      return;
+    }
+    event.location = exit;
     event.area = null;
+  }
+  /**
+   * Whether `npc` is this player's chapter boss, beaten for the first time. It goes by the boss itself, not by
+   * `spawned`: a player who left during its death animation may have a new one laid out by now, which goes again.
+   */
+  function chapterBossBeaten(p, npc, key, mark, defeated) {
+    if (!npc?.[mark] || npc.getOwner?.() !== p || !inChapter(p, key) || p.getAttribute(defeated)) return false;
+    const owned = spawned.get(p);
+    if (owned?.[key] && owned[key] !== npc) api.removeNpc(owned[key]);
+    if (owned) owned[key] = null;
+    if (p.getAttribute(ATTR)?.[mark]) p.setAttribute(ATTR, null);
+    return true;
   }
 
   function handleDeath({ killer, npc }) {
@@ -6733,6 +6746,45 @@ module.exports = function registerDesertTreasureII(api) {
       return;
     }
     if (!killer) return;
+    if (chapterBossBeaten(killer, npc, "leviathan", "__dt2Leviathan", SCAR_LEVIATHAN_KILLED)) {
+      killer.setAttribute(SCAR_LEVIATHAN_KILLED, true);
+      setScarVarbit(killer, 42);
+      // rsprox 1703: the boss's own kill count line; Persten only rows out once the stones are crossed.
+      scarLive.announceLeviathanKill(killer);
+      // rsprox 1703:162740: the island rowboat turns inert (49216) with the kill.
+      const lair = killer.getAttribute(ATTR_LEVIATHAN_AREA);
+      if (lair instanceof LeviathanArea && !lair.isDestroyed()) scarLive.setLairBoat(lair, true);
+      return;
+    }
+    if (chapterBossBeaten(killer, npc, "sucellus", "__dt2Sucellus", SUCELLUS_DEFEATED)) {
+      killer.setAttribute(SUCELLUS_DEFEATED, true);
+      killer.setAttribute(SUCELLUS_ENCOUNTER_STARTED, false);
+      const area = killer.getAttribute(SUCELLUS_AREA);
+      if (area?.arena?.fight) { area.arena.fight.over = true; area.arena.gaze = null; }
+      openSucellusLeaveGate(area);
+      // 1703 (11231-11235): the kill count and the odd key four ticks after his death animation, which is when this
+      // hook runs (deathTicks 4 for his dead form 12196 in npc-combat-defs.json; he took it with the animation).
+      const deathTile = npc.getLocation?.()?.clone?.() ?? npc.getLocation?.();
+      const own = (Number(killer.getAttribute("duke-sucellus:kills")) || 0) + 1;
+      let announced = false;
+      const announce = kills => {
+        announced = true;
+        sendBossKillCount(killer, `Your Duke Sucellus kill count is: <col=ff0000>${kills}</col>.`);
+      };
+      const request = { player: killer, monster: "Duke Sucellus", count: own, announce };
+      api.emitCustomEvent("combat-achievements:kill", request);
+      const count = Number.isInteger(request.total) ? request.total : own;
+      if (!announced) announce(count);
+      killer.setAttribute("duke-sucellus:kills", count);
+      killer.getPacketSender().sendConfig?.(DUKE.killCountVarp, count);
+      if (has(killer, I.ODD_KEY)) return;
+      const where = { player: killer, npc, area: undefined, exit: undefined, location: area instanceof SucellusArea && !area.isDestroyed()
+        ? area.tile(3039 - 2872, 6451 - 6336, 0) : deathTile };
+      chapterLootLocation(where);
+      api.emitCustomEvent("npc-drops:place", { ...where, drops: [{ itemId: I.ODD_KEY, amount: 1 }] });
+      killer.sendMessage("<col=ef1020>Untradeable drop: Odd key</col>");
+      return;
+    }
     const owned = spawned.get(killer);
     if (!owned) return;
     if (owned.finalWight === npc && stage(killer) === S.FINALE) {
@@ -6757,51 +6809,6 @@ module.exports = function registerDesertTreasureII(api) {
         killer.sendMessage(`<col=ef1020>Untradeable drop: ${CHAPTER_MEDALLION_NAMES[lastChapter(killer)]}</col>`);
       }
       finale.figureDefeated(killer);
-      return;
-    }
-    if (owned.leviathan === npc && inChapter(killer, "leviathan")) {
-      owned.leviathan = null;
-      killer.setAttribute(ATTR, null);
-      killer.setAttribute(SCAR_LEVIATHAN_KILLED, true);
-      setScarVarbit(killer, 42);
-      // rsprox 1703: the boss's own kill count line; Persten only rows out once the stones are crossed.
-      scarLive.announceLeviathanKill(killer);
-      // rsprox 1703:162740: the island rowboat turns inert (49216) with the kill.
-      const lair = killer.getAttribute(ATTR_LEVIATHAN_AREA);
-      if (lair instanceof LeviathanArea && !lair.isDestroyed()) scarLive.setLairBoat(lair, true);
-      return;
-    }
-    if (owned.sucellus === npc && inChapter(killer, "sucellus")) {
-      owned.sucellus = null;
-      killer.setAttribute(ATTR, null);
-      killer.setAttribute(SUCELLUS_DEFEATED, true);
-      killer.setAttribute(SUCELLUS_ENCOUNTER_STARTED, false);
-      const area = killer.getAttribute(SUCELLUS_AREA);
-      if (area?.arena?.fight) { area.arena.fight.over = true; area.arena.gaze = null; }
-      openSucellusLeaveGate(area);
-      // 1703 (11231-11235): the kill count and the odd key four ticks after his death animation, which is when this
-      // hook runs (deathTicks 4 for his dead form 12196 in npc-combat-defs.json; he took it with the animation).
-      const deathTile = npc.getLocation?.()?.clone?.() ?? npc.getLocation?.();
-      const own = (Number(killer.getAttribute("duke-sucellus:kills")) || 0) + 1;
-      let announced = false;
-      const announce = kills => {
-        announced = true;
-        sendBossKillCount(killer, `Your Duke Sucellus kill count is: <col=ff0000>${kills}</col>.`);
-      };
-      const request = { player: killer, monster: "Duke Sucellus", count: own, announce };
-      api.emitCustomEvent("combat-achievements:kill", request);
-      const count = Number.isInteger(request.total) ? request.total : own;
-      if (!announced) announce(count);
-      killer.setAttribute("duke-sucellus:kills", count);
-      killer.getPacketSender().sendConfig?.(DUKE.killCountVarp, count);
-      if (has(killer, I.ODD_KEY)) return;
-      const away = chapterLootAway(killer, npc);
-      const location = away ?? (area instanceof SucellusArea && !area.isDestroyed()
-        ? area.tile(3039 - 2872, 6451 - 6336, 0) : deathTile);
-      const groundItems = api.getItemOnGroundManager?.();
-      if (location && groundItems?.registerLocation) groundItems.registerLocation(killer, new Item(I.ODD_KEY, 1), location, away ? null : undefined);
-      else killer.getInventory().adds(I.ODD_KEY, 1);
-      killer.sendMessage("<col=ef1020>Untradeable drop: Odd key</col>");
       return;
     }
     if (Array.isArray(owned.scarTreeEnemies) && owned.scarTreeEnemies.includes(npc)) {

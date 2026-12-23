@@ -428,12 +428,15 @@ function lootLocation(event) {
   const f = fightOf(event.npc);
   if (!f || f.boss !== event.npc || f.session.fight !== f || event.player !== f.player)
     return;
+  const outside = new Common.core.Location(...Common.data.site.outside);
   if (f.session.ended) {
-    event.location = new Common.core.Location(...Common.data.site.outside);
+    event.location = outside;
     event.area = null;
   }
-  else if (!f.stopped)
+  else if (!f.stopped) {
     event.location = f.session.tile(Common.data.site.loot);
+    event.exit = outside;
+  }
 }
 function noDefaultCombat() {
   const { CombatMethod, CombatType } = Common.core;

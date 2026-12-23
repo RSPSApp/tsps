@@ -572,11 +572,13 @@ function lootLocation(event) {
   if (fight?.boss !== event.npc)
     return;
   event.location = materialTwin(event.location);
-  if (!fight.session.ended)
+  const outside = fight.session.quest ? event.location : Common.location(Common.data.site.outside);
+  if (!fight.session.ended) {
+    event.exit = outside;
     return;
+  }
+  event.location = outside;
   event.area = null;
-  if (!fight.session.quest)
-    event.location = Common.location(Common.data.site.outside);
 }
 function materialTwin(at) {
   const { arena, realmOffset } = Common.data.site;

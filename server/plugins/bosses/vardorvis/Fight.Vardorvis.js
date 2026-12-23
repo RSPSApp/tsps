@@ -468,8 +468,13 @@ function onDeath(event) {
 /** npc-drops:location: the site is gone once its player has left, so the loot lies outside the rocks. */
 function lootLocation(event) {
   const fight = fightOf(event.npc);
-  if (!finished(fight) || !fight.session.ended) return;
-  event.location = Common.toWorld(Common.data.site.outside);
+  if (!finished(fight)) return;
+  const outside = Common.toWorld(Common.data.site.outside);
+  if (!fight.session.ended) {
+    event.exit = outside;
+    return;
+  }
+  event.location = outside;
   event.area = null;
 }
 

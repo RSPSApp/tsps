@@ -91,7 +91,7 @@ function chompyKills(request) {
   if (multiplier) request.kills = Math.max(request.kills, multiplier);
 }
 
-/** `minigame:closed` { player, minigame, closed }: the minigames the league shuts (Nightmare Zone, Last Man Standing, Bounty Hunter). */
+/** `minigame:closed` { player, minigame, closed }: the minigames the league shuts (Nightmare Zone, Last Man Standing, Bounty Hunter; Mahogany Homes in II, the PvP Arena in IV). */
 function minigameClosed(request) {
   const type = request?.player ? Common.leagueOf(request.player) : null;
   if (type !== null && Common.passives(type).minigamesOff?.minigames?.includes(request.minigame)) request.closed = true;
@@ -138,6 +138,35 @@ function forestryEventOdds(request) {
 /** Demonic Pacts' starting master is Chaeldar: master levels do not gate assignments. Task requirements still apply. */
 function slayerMasterAccess(request) {
   if (request?.player && Common.leagueOf(request.player) === 6) request.allowed = true;
+  const rules = request?.player ? passive(request.player, "slayerMasters") : null;
+  if (rules) request.combat = rules.combat;
+  if (rules) request.allowed = request.player.getSkillManager().getCombatLevel() >= rules.combat
+    && request.player.getSkillManager().getMaxLevel(Common.api.core.Skill.SLAYER) >= request.master.slayer;
+}
+
+const KRYSTILIA = 7;
+
+/** `slayer:base-points`: every master awards the league's points. */
+function slayerBasePoints(request) {
+  const rules = passive(request.player, "slayerMasters");
+  if (rules) request.points = rules.points;
+}
+
+/**
+ * `slayer:task-weights`: one weight for a task whichever master is asked (rows are copied, not changed). A task off the
+ * league's list is given only when the master has none on it.
+ */
+function slayerTaskWeights(request) {
+  const rules = passive(request.player, "slayerMasters");
+  if (!rules) return;
+  const listed = request.choices.filter((entry) => rules.weights[entry.task.displayName] !== undefined);
+  if (listed.length) request.choices = listed.map((entry) => ({ ...entry, weight: rules.weights[entry.task.displayName] }));
+}
+
+/** `slayer:keys-anywhere`: a task target killed in the Wilderness may drop Larran's key, whoever gave the task. */
+function wildernessTaskKeys(request) {
+  if (request.offTask || !request.npc || !passive(request.player, "slayerMasters")) return;
+  if (Common.api.core.Wilderness.isInLocation(request.npc.getLocation())) request.masters.push(KRYSTILIA);
 }
 
 /** `nightmare-zone:point-price`: the league's Dominic sells reward points. */
@@ -389,6 +418,9 @@ module.exports = function attach(api) {
   api.onShouldDropItemsOnDeath(pvpKeepsItems);
   api.onCustomEvent("loot-keys:disabled", lootKeysOff);
   api.onCustomEvent("soul-wars:spend-cap", soulWarsSpend);
+  api.onCustomEvent("slayer:base-points", slayerBasePoints);
+  api.onCustomEvent("slayer:task-weights", slayerTaskWeights);
+  api.onCustomEvent("slayer:keys-anywhere", wildernessTaskKeys);
   api.onCustomEvent("nightmare-zone:point-price", nightmarePointPrice);
   api.onCustomEvent("revenant-caves:fee", revenantFee);
   api.onCustomEvent("agility-dispenser:rules", wildernessAgility);

@@ -13,7 +13,7 @@ const died = [];
 
 before(async () => {
   h.key = "the_blood_moon_rises";
-  await h.setup([[2322, 7370], [2600, 7850], [2633, 7827], [2527, 7838], [2710, 7840], [3168, 7837], [3168, 7857], [2975, 7687], [3222, 3218]], { definitions: true });
+  await h.setup([[2322, 7370], [2600, 7850], [2633, 7827], [2527, 7838], [2710, 7840], [3168, 7837], [3168, 7857], [2975, 7687], [3222, 3218], [2976, 7452], [3541, 3257]], { definitions: true });
   const { PM } = h;
   const emit = PM.emitCustomEvent.bind(PM);
   PM.emitCustomEvent = (key, event) => { if (key === "player:died") died.push(event); return emit(key, event); };
@@ -67,6 +67,29 @@ test("a death in the first fight ends it", async (t) => {
   assert.deepEqual(held(f), before);
   assert.ok(!f.player.getAttribute(`${Q}first-blood-area`));
   assert.equal(f.player.getAttribute(`${Q}blood-hunt`).nativeStage, 86);
+});
+
+test("a death to the Wyrd wakes the player outside the old lab, and its entrance starts the fight again", async (t) => {
+  const f = actor(t, [3541, 3257, 0], 80, { [`${Q}theatre-native-stage`]: 142 });
+  h.PM.emitCustomEvent("npc-dialogue:action", { player: f.player, stepId: "4G5OZg" });
+  const before = held(f);
+  for (let round = 0; round < 2; round++) {
+    const area = f.player.getAttribute(`${Q}wyrd-area`);
+    assert.ok(area && area.isDestroyed() !== true, `round ${round}: the fight is on`);
+    assert.deepEqual(die(f), ["Oh dear, you are dead!"]);
+    assert.equal(at(f), "3541,3257,0");
+    assert.deepEqual(held(f), before);
+    assert.deepEqual(died.map((d) => [d.itemsLost, d.dangerous]), [[false, true]]);
+    assert.equal(h.stage(f), 90);
+    assert.ok(!f.player.getAttribute(`${Q}wyrd-area`));
+    await h.dispatch(f, { type: "object_option", id: 61254, x: 3543, y: 3257, clickType: 1 });
+    h.ticks(f, 8);
+    assert.ok(f.messages.some((m) => m.tick > f.tick - 8 && /Wyrd breaks free/.test(m.text)), "the Wyrd attacks");
+  }
+  die(f);
+  const ivan = h.core.World.getNpcs().search((n) => n.getId() === 15851 && n.getOwner() === f.player);
+  await h.talk(f, ivan);
+  assert.equal(h.shown(f)?.text, `Is everything okay in there, ${f.player.getUsername()}?`);
 });
 
 test("a death to Lowerniel in the hall lets the player start the fight again", async (t) => {

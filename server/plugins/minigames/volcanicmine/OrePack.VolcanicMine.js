@@ -14,7 +14,7 @@
  * table's per-ore maximums, so the exact count follows from the prices instead of a separate
  * total. Recording 227/910574 (2026-11-14): a pack that gives only ores says nothing (the ores just arrive); one with the
  * broken pickaxe says "You find something unexpected in the ore pack... it's a broken pickaxe!" and shows it in an item box
- * ("...broken pickaxe, cool!", tick 7697); a pack that does not fit says "You will need another [2 free inventory spaces|free
+ * ("...broken pickaxe, cool!", tick 7697) and in the collection log; a pack that does not fit says "You will need another [2 free inventory spaces|free
  * inventory space] before you can open the pack." (ticks 6645 and 6651).
  */
 
@@ -50,8 +50,6 @@ const MAX_AMOUNT = {
 const MESSAGE = {
   PICKAXE: "You find something unexpected in the ore pack... it's a broken pickaxe!",
   PICKAXE_BOX: "You find something unexpected in the ore pack... it's a broken pickaxe, cool!",
-  // Not recorded (Raging Echoes' pack comes repaired): ours.
-  REPAIRED: "You also find a dragon pickaxe!",
   SPACE: (slots) => slots === 1
     ? "You will need another free inventory space before you can open the pack."
     : `You will need another ${slots} free inventory spaces before you can open the pack.`,
@@ -73,6 +71,15 @@ function orePrices() {
     prices.set(name, row.price);
   }
   return prices;
+}
+
+/** The pickaxe's chance for this player: content's chance rules ("drops:chance", a league's boosted drops). */
+function pickaxeChance(player) {
+  const rules = [];
+  emit?.("drops:chance", { player, source: "Ore pack (Volcanic Mine)", rules });
+  const name = Common.core.ItemDefinition.forId(BROKEN_PICKAXE_ID)?.getName?.() ?? "";
+  const multiplier = rules.reduce((value, rule) => (rule.pattern.test(name) ? value * rule.multiplier : value), 1);
+  return multiplier / PICKAXE_ONE_IN;
 }
 
 /** One of `entries` by weight: [name, weight] pairs. */
@@ -97,7 +104,7 @@ function packValue(ores) {
  * until the shop budget or the loot table's per-ore maximum no longer fits, so the shop value
  * never exceeds the Wiki's cap and no quantity exceeds its table.
  */
-function rollPack(random = Math.random) {
+function rollPack(random = Math.random, pickaxeChance = 1 / PICKAXE_ONE_IN) {
   const price = orePrices();
   const ores = new Map();
   let left = BUDGET;
@@ -108,7 +115,7 @@ function rollPack(random = Math.random) {
     ores.set(name, (ores.get(name) ?? 0) + 1);
     left -= price.get(name);
   }
-  return { ores, pickaxe: random() < 1 / PICKAXE_ONE_IN };
+  return { ores, pickaxe: random() < pickaxeChance };
 }
 
 function notedId(name) {
@@ -120,7 +127,7 @@ function notedId(name) {
 function openOrePack({ player, itemId }) {
   if (itemId !== PACK_ID) return false;
   const inventory = player.getInventory();
-  const { ores, pickaxe } = rollPack();
+  const { ores, pickaxe } = rollPack(Math.random, pickaxeChance(player));
   const rewards = [...ores].map(([name, amount]) => [notedId(name), amount]);
   // "drops:rolled" { player, source, drops }: content may change the pickaxe before it is given (Raging Echoes' comes repaired).
   const drops = pickaxe ? [{ id: BROKEN_PICKAXE_ID, amount: 1 }] : [];
@@ -141,11 +148,10 @@ function openOrePack({ player, itemId }) {
   for (const [id, amount] of rewards) inventory.adds(id, amount);
   inventory.refreshItems();
   if (!pickaxe) return true;
-  if (drops[0]?.id !== BROKEN_PICKAXE_ID) {
-    player.sendMessage(MESSAGE.REPAIRED);
-    return true;
-  }
+  // Recording 227/910574 tick 7697 (Raging Echoes, whose pack gives the finished pickaxe, 11920): the line, the item box
+  // and the log's popup, all on this tick, are the broken pickaxe's. It has its own collection log slot.
   player.sendMessage(MESSAGE.PICKAXE);
+  emit?.("collection-log:obtain", { player, itemId: BROKEN_PICKAXE_ID, amount: 1 });
   Common.itemBox(player, BROKEN_PICKAXE_ID, MESSAGE.PICKAXE_BOX);
   return true;
 }

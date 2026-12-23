@@ -42,7 +42,7 @@ Outside the plugin:
 
 | Step | What happens | Source |
 | --- | --- | --- |
-| The light creature | After the quest, a lit sapphire lantern on the light creature at the top of the Chasm of Tears floats the player down; the two walls lead up to the temple door (as in the quest). | Wiki, capture (rec 3308) |
+| The light creatures | After the quest, a lit sapphire lantern on a light creature at the top of the Chasm of Tears offers "Travel across the chasm." and "Travel into the chasm."; the second carries the player down ([While Guthix Sleeps](quests/while-guthix-sleeps/README.md#into-the-chasm)). The two walls lead up to the temple door (as in the quest). | Wiki, capture (rec 3308) |
 | The temple door | `luc2_gt_main_temple_door` (54082, an Opening after the quest) takes the player to (4061, 4466, 0), and `td_multiway_indicator` goes 0 -> 2. | capture |
 | Guthixian temple teleport (29684) | "Teleport" lands at (4063, 4557, 0) before the walls, one scroll used. Before the quest: "You need to complete the While Guthix Sleeps quest before you can teleport to Ancient Guthixian Temple." No capture reads the scroll, so it uses the other teleport scrolls' animation 3864, graphic 1039 and sound 200. | Wiki |
 | Cannons | Already refused here (`plugins/items/data/cannon-restrictions.json`). | Wiki |

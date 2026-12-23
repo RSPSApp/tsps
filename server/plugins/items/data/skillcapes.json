@@ -80,6 +80,11 @@
   "metalAttraction": {
     "intervalTicks": 350,
     "moveTiles": 3,
+    "iron": [
+      ["iron_arrow", 1975], ["iron_dart", 5], ["iron_knife", 5], ["iron_ore", 5],
+      ["nails_iron", 5], ["steel_arrow", 1], ["digsitearrow", 1], ["iron_arrowheads", 1],
+      ["iron_med_helm", 1], ["iron_bar", 1]
+    ],
     "steel": [
       ["steel_arrow", 1975], ["steel_dart", 5], ["steel_knife", 5], ["iron_ore", 5],
       ["nails", 5], ["poh_toy_mouse_unwound", 1], ["digsitearrow", 1], ["steel_arrowheads", 1],

@@ -2,7 +2,7 @@
  * Owner commands for the save history (docs/player-saves.md):
  * - ::snapshots <name> - their newest saved copies;
  * - ::rollback <name> <#id | 30m | 2h | 1d> - puts back that copy, or the newest at least that
- *   old. An online player is logged out, and their logout save writes the copy.
+ *   old. An online player leaves the world at once, and then it is put back.
  * A name means the character this world logs in: the league character on a league world
  * (docs/leagues.md), the main one elsewhere.
  */
@@ -83,17 +83,14 @@ function rollback({ player, parts }) {
     return true;
   }
   const online = core.World.getPlayerByName(name);
-  const restored = persistence().restoreSnapshot(name, snapshot.id, { online: Boolean(online) }, worldProfile());
-  if (!restored) {
-    player.sendMessage(`Could not restore ${describe(snapshot)}.`);
-    return true;
-  }
-  player.sendMessage(`${name} is rolled back to ${describe(restored.snapshot)}.`);
   if (online) {
+    // Out of the world before the copy is back: nothing of theirs can change hands any more.
     if (online === player) player.sendMessage("Logging you out; log back in to load it.");
-    else player.sendMessage(`${name} was online and has been logged out.`);
-    online.requestLogout();
+    core.World.removeNow(online);
+    if (online !== player) player.sendMessage(`${name} was online and has been logged out.`);
   }
+  const restored = persistence().restoreSnapshot(name, snapshot.id, worldProfile());
+  player.sendMessage(restored ? `${name} is rolled back to ${describe(restored)}.` : `Could not restore ${describe(snapshot)}.`);
   return true;
 }
 

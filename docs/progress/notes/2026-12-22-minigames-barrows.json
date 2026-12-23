@@ -1,0 +1,7 @@
+{
+  "item": "Minigames/Barrows",
+  "note": "2026-12-22, branch fix/minigame-icons-shake-and-points: the camera stops shaking when a player leaves the looted tunnels by the ladder, and when they die there; before, only some ways out sent the reset, and the screen shook until the next login. Verified by server/tests/minigame-ways-out.test.cjs and in game. Task statuses unchanged.",
+  "implementedIn": [
+    "server/tests/minigame-ways-out.test.cjs"
+  ]
+}

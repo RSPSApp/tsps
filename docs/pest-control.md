@@ -143,6 +143,9 @@ and the pinned rev 243 cache:
 
 - **Lander combat-level refusal** (`09750be9` t122, `da2b210f` t97): opens a message box
   (`229`) with `"You need a combat level of <level> to use this lander."`.
+- **Lander refusal at 4,000 points** (Wiki, Pest Control: "the squire will not let you board a boat while
+  in possession of 4,000 points"): opens the same message box. No recording or transcript has the words, so
+  `"You can't board the lander while you have 4,000 commendation points."` is ours.
 - **Boarding the lander (`407`, `pest_lander_overlay`)** (`09750be9` t141, `4f31d74a` t303,
   `ef221014` t21, `de2c5eae` t21, `9855a47e` t24): no chat line is sent. Opening `407` sets
   `407:20` (`pest_lander_over_level`) to the boat tier name (`"Novice"`, `"Intermediate"`,

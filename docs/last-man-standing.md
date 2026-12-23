@@ -163,6 +163,11 @@ small worlds.
   death lines arrive (the core's death task runs on its own timing; the lines come as the player
   reaches the lobby, as captured, but that may be a tick or two off the capture's four ticks).
 
+## The skull and multi-combat icons
+
+A game's HUD takes over `pvp_icons` (90), the overlay with the skull, safe-zone and multi-combat icons. On the way back
+to the lobby the Wilderness plugin mounts it afresh (`pvp-icons:remount`), so the icons work again without a relog.
+
 ## The fog on screen
 
 Cache scripts draw it: `pvp_icons_layout` (386) shows `br_overlay:1`, a full-screen rectangle, sets

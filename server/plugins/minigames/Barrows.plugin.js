@@ -993,15 +993,25 @@ function searchChest(player, clickType) {
   // Then the jingle (after the area's track), the reward window, the shaking, and the overlay closes.
   sender.sendJingle(LOOT_JINGLE);
   showRewards(player, rewards);
-  CameraShake.send(sender, "barrows", ...LOOTED_SHAKE);
+  shakeLooted(player);
   sender.closeInterface(OVERLAY_ID);
 }
 
-/** A looted run's tunnels shake again on each arrival in them; leaving them stills the camera. */
-function syncLootedShake(player, from, to) {
-  const sender = player.getPacketSender();
-  if (to === "tunnels") CameraShake.send(sender, "barrows", ...LOOTED_SHAKE);
-  else if (from === "tunnels") sender.sendCameraReset?.();
+/** The looted tunnels' shake, as the chest is looted and again on each arrival in them. */
+function shakeLooted(player) {
+  session(player).shaking = true;
+  CameraShake.send(player.getPacketSender(), "barrows", ...LOOTED_SHAKE);
+}
+
+/**
+ * Leaving the tunnels stills the camera, which otherwise shakes until the next login. Asked of the session, not of
+ * the run: the ladder and a death start a new run before the player is seen outside.
+ */
+function stillCamera(player) {
+  const state = sessions.get(player);
+  if (!state?.shaking) return;
+  state.shaking = false;
+  player.getPacketSender().sendCameraReset?.();
 }
 
 // ------------------------------------------------------------------ Combat Achievements
@@ -1204,10 +1214,11 @@ function processPlayer({ player }) {
     if (run && (phase === "crypt" || (phase === "tunnels" && state.phase !== "crypt" && state.phase !== "tunnels"))) {
       run.prayerTicks = PRAYER_DRAIN_TICKS + 1;
     }
-    if (phase === "tunnels" && run?.looted) {
+    if (phase !== "tunnels") stillCamera(player);
+    else if (run?.looted) {
       state.collapseTicks = COLLAPSE_TICKS + 1;
+      shakeLooted(player);
     }
-    if (run?.looted) syncLootedShake(player, state.phase, phase);
     state.phase = phase;
     syncMinimap(player, phase);
     if (phase === "outside") player.getPacketSender().closeInterface(OVERLAY_ID);
@@ -1293,6 +1304,7 @@ function leashBrother(player, state, npc, phase) {
 function cleanupPlayer({ player }) {
   if (sessions.get(player)?.crossing) player.removeFlag?.(IGNORE_CLIPPING_FLAG);
   if (sessions.has(player)) {
+    stillCamera(player);
     cleanupNpcs(player);
     sessions.delete(player);
   }

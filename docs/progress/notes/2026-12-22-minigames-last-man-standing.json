@@ -1,0 +1,7 @@
+{
+  "item": "Minigames/Last Man Standing",
+  "note": "2026-12-22, branch fix/minigame-icons-shake-and-points: the skull, safe-zone and multi-combat icons come back when a player leaves a game (win, death, time or forfeit). The game's own HUD takes their place on the screen and closed it for good, so they stayed away until the next login. Verified by server/tests/minigame-ways-out.test.cjs and in game. Task statuses unchanged.",
+  "implementedIn": [
+    "server/tests/minigame-ways-out.test.cjs"
+  ]
+}

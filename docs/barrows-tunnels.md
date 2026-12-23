@@ -84,6 +84,8 @@ revisions 242-243 on [rsprox.com](https://rsprox.com):
     3, 4, 4, 5 and the Wiki gives no numbers; ours: TSPS rolls 1–5 (exact bounds or any Hitpoints
     scaling are unrecorded). Leaving the tunnels clears the timer (ours: re-entering looted tunnels
     starts a fresh 50-tick countdown; no recording covers re-entry).
+  - **The shake ends on the way out:** a teleport out resets the camera (`237/04055`). Ours: so do the ladder and a
+    death there, which no recording covers; without it the screen shakes until the next login.
   - **Recorded difference:** door varbits 469–484 did not change on chest loot in `617bcca1`
     (ticks 1357–1565), `ebbf322b` (ticks 2944–2955), or 37 earlier loots across rev 226–237
     (where players also took no rockfall damage before leaving). The layout is re-rolled again

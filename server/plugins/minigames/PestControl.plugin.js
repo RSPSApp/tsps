@@ -1182,6 +1182,12 @@ function createPestControl(api) {
       startStatementDialogue(player, `You need a combat level of ${boat.level} to use this lander.`);
       return;
     }
+    // Wiki (Pest Control): "the squire will not let you board a boat while in possession of 4,000 points". Points won
+    // past that would be lost. The words are ours; no transcript or recording has his.
+    if (getPoints(player) >= Rewards.MAX_COMMENDATIONS) {
+      startStatementDialogue(player, "You can't board the lander while you have 4,000 commendation points.");
+      return;
+    }
     if (player.getAttribute?.(CURRENT_PET_ATTRIBUTE)) {
       player.sendMessage("You cannot bring a follower onto the lander.");
       return;

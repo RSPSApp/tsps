@@ -1,0 +1,7 @@
+{
+  "item": "Minigames/Pest Control",
+  "note": "2026-12-22, branch fix/minigame-icons-shake-and-points: a player holding 4,000 commendation points can't board a lander (Wiki, Pest Control: \"the squire will not let you board a boat while in possession of 4,000 points\"). His words aren't in any recording or transcript, so the refusal is worded by us. Verified by server/tests/minigame-ways-out.test.cjs and in game. Task statuses unchanged.",
+  "implementedIn": [
+    "server/tests/minigame-ways-out.test.cjs"
+  ]
+}

@@ -3,14 +3,16 @@
  * greeting. The Interact option's menu is CatInteract's; what it says there with catspeak is `STROKE` and `SHOO` here.
  *
  * rsprox captures: with catspeak, Talk-to opens "Select an option" with the four topics and comes back to it after each
- * (243/930074 ticks 3480-3513 and 232/3216 tick 3767, a cat; 243/930083 ticks 3345-3388, a hellcat; 232/3219 ticks
- * 20687 and 22517-23252, kittens). Without it: "Hey kitty. What's new?" and "Meow!" (243/930068 ticks 905-907).
+ * (232/3216 tick 3767 and a recording of revision 243, a cat; another of revision 243, a hellcat; 232/3219 ticks
+ * 20687 and 22517-23252, kittens). Without it: "Hey kitty. What's new?" and "Meow!" (a recording of revision 242).
  * The words are the Wiki's transcripts (npc-dialogues.json); `RECORDED` has the captures' own wording and faces.
  *
  * Ours: a cat whose greeting without catspeak the Wiki lists as missing (overgrown, wily, lazy, every hellcat) uses the
  * cat's or the kitten's; the edges of "close to being overgrown" and of a wily or lazy cat's moods; the areas' borders.
  */
 let api, services;
+/** cat follower -> ends the talk it has open. */
+const talks = new WeakMap();
 
 const CATSPEAK = [4677, 6544]; // catspeak amulet, (e)
 const WHERE = "Where do you want to go?", ANYWHERE = "Is there anywhere in particular that you would like to go?";
@@ -58,7 +60,10 @@ const RECORDED = new Map(Object.entries({
   "Hmm. I'm not sure I understand that. Is it some kind of joke?": ["Is that some kind of joke?", undefined],
 }));
 
-/** What the player and the cat say after a stroke (chathap1), with catspeak (3219 ticks 23691-23695, 3216 tick 5492, 930083 tick 3402). */
+/**
+ * What the player and the cat say after a stroke (chathap1), with catspeak: 3219 ticks 23691-23695, 3216 tick 5492 and,
+ * for the hellcat, a recording of revision 243.
+ */
 const STROKE = {
   kitten: [["player", "Who's Gielinor's most ferocious kitten?"], ["cat", "Me! Me! <col=0000ff>~ Roar!"], ["player", "Aww! So squeaky!"]],
   cat: [["player", "Who's a good cat then?"], ["cat", "Me! Me! Scratch me behind the ears."]],
@@ -185,7 +190,15 @@ function arrange(steps) {
 function play(player, npc, variant, select) {
   const start = { player, npc, npcId: npc.getId(), variant, select, exact: true, handled: false };
   api.emitCustomEvent("npc-dialogue:start", start);
+  if (start.cancel) talks.set(npc, start.cancel);
   return start.handled;
+}
+
+/** The cat goes, or is swapped for its next stage: its talk closes, as nothing would answer for it any more. */
+function stop(npc) {
+  const cancel = talks.get(npc);
+  talks.delete(npc);
+  cancel?.();
 }
 
 /** The cat's everyday talk, its owner's worn amulet and ears in mind. */
@@ -277,4 +290,4 @@ function wearsDragonChain(player) {
   return (ItemDefinition.forId(worn(player, Equipment.BODY_SLOT))?.getName?.() ?? "").toLowerCase().startsWith("dragon chainbody");
 }
 
-module.exports = { attach, talk, understands, STROKE, SHOO };
+module.exports = { attach, talk, stop, understands, STROKE, SHOO };

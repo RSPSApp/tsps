@@ -1167,6 +1167,9 @@ function catInfoOf(pet) {
   return CAT_BY_ITEM.get(pet.itemId) ?? CAT_BY_NPC.get(pet.petId) ?? null;
 }
 
+/** A wily or lazy cat, whose talk turns on its mood (catMood). */
+const hasMood = (stage) => CAT_WILY_STAGES.has(stage) || CAT_LAZY_STAGES.has(stage);
+
 function getCatState(player) {
   const state = player.getAttribute?.(CAT_ATTRIBUTE);
   return state && typeof state === "object" && !Array.isArray(state) ? state : null;
@@ -1236,6 +1239,8 @@ function trackCatFollower(player, npc, pet) {
       state.attentionAt = now + CAT_ATTENTION_MS;
       state.attentionStage = 0;
     }
+  } else if (hasMood(state.stage) && !(state.attentionAt > Date.now())) {
+    state.attentionAt = Date.now() + CAT_ATTENTION_MS;
   }
   setCatState(player, state);
   scheduleCatTask(player);
@@ -1344,6 +1349,7 @@ function changeCatStage(player, npc, state, stage) {
   state.lazyRats = 0;
   state.lazyIn = 0;
   state.wilyIn = 0;
+  if (!(state.attentionAt > Date.now())) state.attentionAt = Date.now() + CAT_ATTENTION_MS;
   setCatState(player, state);
   replaceFollowerNpc(player, npc, npcId, itemId);
 }
@@ -1738,14 +1744,13 @@ function strokeCat(player, npc) {
 
 /**
  * A wily or lazy cat's hidden mood (Wiki: it falls when the cat gets no attention for long, as a kitten's does, and
- * stroking or rat catching mends it). Ours: the kitten's clocks, 25 minutes to miss it and 7 more to mind.
+ * stroking or rat catching mends it). Ours: the kitten's clocks. It misses attention 18 minutes after a stroke or a
+ * catch (25 after a second stroke within a minute, or after it is called out with its clock run out) and minds 7 later.
  */
 function catMood(player) {
-  const state = getCatState(player);
-  const neglected = state?.attentionAt
-    ? Date.now() - state.attentionAt
-    : (Number(state?.growth) || 0) * CAT_GROWTH_TICK * 600 - CAT_ATTENTION_MS;
-  if (neglected < 0) return "happy";
+  const missedAt = Number(getCatState(player)?.attentionAt) || 0;
+  const neglected = Date.now() - missedAt;
+  if (!missedAt || neglected < 0) return "happy";
   return neglected < CAT_ATTENTION_WARN_MS ? "content" : "unhappy";
 }
 
@@ -1768,7 +1773,7 @@ function countCatch(player, info) {
   const state = getCatState(player);
   if (!state || state.stage !== info.stage) return 0;
   state.ratsCaught = (Number(state.ratsCaught) || 0) + 1;
-  if (CAT_WILY_STAGES.has(info.stage) || CAT_LAZY_STAGES.has(info.stage)) {
+  if (hasMood(info.stage)) {
     state.attentionAt = Math.max(Number(state.attentionAt) || 0, Date.now() + CAT_STROKE_MS);
   }
   setCatState(player, state);
@@ -1925,6 +1930,7 @@ function despawnPetNpc(npc) {
       registered: false,
     };
   }
+  CatTalk.stop(npc);
 
   const addQueue = World.getAddNPCQueue();
   let removedFromAddQueue = false;

@@ -183,3 +183,30 @@ for (const gate of GATES) {
     });
   }
 }
+
+// Shortest Path's links (plugins/agent/data/transports.json) and Quest Helper's steps agree on the ends: the arena side comes in at
+// the tunnel's low-y end and the way out at its high-y end is Trollheim's. No capture crosses it.
+test("the cave past the arena runs through: each mouth leads to the tunnel's own end, and back", (t) => {
+  for (const at of [[2903, 3644], [2908, 3655], [2906, 10017], [2906, 10036]]) core.RegionManager.loadMapFiles(...at);
+  const placed = (id, [x, y]) => {
+    for (const [, list] of core.MapObjects.mapObjects) for (const object of list) {
+      const at = object.getLocation();
+      if (object.getId() === id && at.getZ() === 0 && Math.abs(at.getX() - x) <= 4 && Math.abs(at.getY() - y) <= 4) return [at.getX(), at.getY()];
+    }
+    return assert.fail(`no ${id} by ${x},${y}`);
+  };
+  const cave = { along: () => [2904, 3643], z: 0 };
+  const player = actor(t, cave, () => {}, 0);
+  const pass = (from, id, near, to) => {
+    player.setLocation(new core.Location(...from, 0));
+    settle();
+    click(player, cave, id, placed(id, near));
+    const there = () => player.getLocation().getX() === to[0] && player.getLocation().getY() === to[1];
+    until(there);
+    assert.deepEqual([player.getLocation().getX(), player.getLocation().getY()], to, `${id} from ${from}`);
+  };
+  pass([2904, 3643], 3757, [2904, 3645], [2907, 10019]);
+  pass([2907, 10035], 3758, [2907, 10037], [2908, 3654]);
+  pass([2908, 3654], 3757, [2908, 3655], [2907, 10035]);
+  pass([2907, 10019], 3758, [2907, 10017], [2904, 3643]);
+});

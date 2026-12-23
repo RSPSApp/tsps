@@ -12,7 +12,7 @@ const WALL = { type: "transport", menu: "Climb-over Crumbling wall", from: [4, 0
 const key = (t) => `${t.menu}`;
 
 /** A stand-in SDK: the player walks freely on its side of the wall; clicking the wall crosses it. */
-function world({ crossWorks = true, needs = null, at = { x: 0, y: 0, z: 0 }, warned = false, wildBehind = 0 } = {}) {
+function world({ crossWorks = true, needs = null, at = { x: 0, y: 0, z: 0 }, warned = false, wildBehind = 0, way = WALL } = {}) {
   const me = { ...at };
   let tick = 0;
   const clicks = [];
@@ -57,10 +57,10 @@ function world({ crossWorks = true, needs = null, at = { x: 0, y: 0, z: 0 }, war
       if (needs) return { result: "needs-requirements", needs };
       const line = (a, b) => Array.from({ length: Math.abs(b - a) + 1 }, (_, i) => ({ x: a + Math.sign(b - a) * i, y: 0, z: 0 }));
       if (side(x) === side(me.x)) return { result: "planned", legs: [{ kind: "walk", tiles: line(me.x, x) }] };
-      if (avoid.includes(key(WALL))) return { result: "no-route" };
+      if (avoid.includes(key(WALL)) || avoid.includes(way.type)) return { result: "no-route" };
       return { result: "planned", legs: [
         { kind: "walk", tiles: line(me.x, 4) },
-        { kind: "transport", transport: WALL, arrive: { x: 6, y: 0, z: 0 }, key: key(WALL) },
+        { kind: "transport", transport: way, arrive: { x: 6, y: 0, z: 0 }, key: key(WALL) },
         { kind: "walk", tiles: line(6, x) },
       ] };
     },
@@ -114,6 +114,16 @@ test("a way only past unmet requirements is refused, naming them", async () => {
   assert.equal(result.reason, "needs_requirements");
   assert.match(result.message, /Agility 5/);
   assert.deepEqual(result.needs, needs);
+});
+
+test("when a charter ship is the only way, the result says so and nothing is clicked", async () => {
+  const ship = { ...WALL, type: "charter_ships", menu: "Charter Trader Crewmember", info: "Brimhaven", items: "COINS=480" };
+  const { sdk, clicks } = world({ way: ship });
+  const result = await new PlayerActions(sdk).walkTo(8, 0, 0);
+  assert.equal(result.reason, "needs_requirements");
+  assert.match(result.message, /charter ship to Brimhaven \(COINS=480\).*charters: true/);
+  assert.equal(result.needs[0].info, "Brimhaven");
+  assert.ok(!clicks.includes(ship.menu));
 });
 
 test("z must be a floor", async () => {

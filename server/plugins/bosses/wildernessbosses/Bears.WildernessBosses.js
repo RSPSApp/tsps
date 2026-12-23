@@ -6,7 +6,9 @@
  *   Callisto, 15-35 for Artio, halved by Protect from Melee, and the same blow lands on anyone
  *   standing next to the target. Six ticks to the next attack.
  * - Ranged (attack_ranged01) when it can't reach: a crescent at everyone in the lair (up to 31 /
- *   17, blocked by Protect from Missiles), landing as the projectile does. Five ticks.
+ *   17, blocked by Protect from Missiles), landing as the projectile does. Each crescent rolls accuracy as an
+ *   ordinary NPC ranged attack does (the bear's Ranged level and +100/+60 attack bonus against the player's
+ *   levels and gear); the melee swing, with its minimum hit, and the orb do not. Five ticks.
  * - The knockback orb (attack_magic01, windblast) every 8-12 attacks: unless Protect from Magic
  *   is on when it lands, everyone within a tile of the target is thrown 3 tiles away from the
  *   bear, taking 5 damage, and 15 more for each tile a wall stopped them short; a trap that stops
@@ -151,7 +153,8 @@ function ranged(npc, bear, method) {
     projectileTo(npc, bear, player, RANGED, end);
     player.performGraphic(impactGraphic(end));
     player.getPacketSender().sendSoundEffect(RANGED.impactSound, 1, end);
-    const damage = protects(player, PrayerHandler.PROTECT_FROM_MISSILES) ? 0 : Common.randomBetween(0, bear.rangedMax);
+    // The crescent rolls accuracy like any NPC's ranged attack; the melee swing has a minimum hit and never missed in the recordings.
+    const damage = protects(player, PrayerHandler.PROTECT_FROM_MISSILES) || !Common.lands(npc, player, core.CombatType.RANGED) ? 0 : Common.randomBetween(0, bear.rangedMax);
     // Splat on the first tick at or after the crescent lands; floor - 1 hit before it (#1862).
     Common.bossHit(npc, method, player, damage, rangedHitTicks(end));
   }
@@ -335,4 +338,4 @@ function attach(pluginApi) {
   for (const bear of Object.values(BEARS)) Common.FIGHTS.set(bear.key, { spawned, reset, playerTick: Traps.playerTick });
 }
 
-module.exports = { attach, _test: { BEARS, awayStep, checkRoar, lairOf, RANGED, rangedHitTicks, impactGraphic } };
+module.exports = { attach, _test: { BEARS, awayStep, checkRoar, lairOf, RANGED, rangedHitTicks, impactGraphic, ranged, melee } };

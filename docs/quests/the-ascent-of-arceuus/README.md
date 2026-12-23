@@ -161,6 +161,19 @@ chathead models; his other forms 8505, 10961 and 10962 share model 36355. The on
 talk is on multinpc 8625 → 8505, with `if_setnpchead 8625`. Ours: the entranced Trobin's lines use
 8505's head; nobody recorded talking to him entranced.
 
+**The end.** On the tick Lord Trobin's "For now though…" is continued, in all six recordings (c8df92f4 tick 1925,
+521d9861 tick 1875):
+varbit 7856 13 → 14 and 7857 (`arcquest_reward`) 0 → 1, the page and 2,000 coins, both experience drops, jingle 153 and
+the scroll: "1 Quest Point", "2,000 Coins", "1,500 Hunter XP", "500 Runecraft XP", "A Memoir Page", with object 22778
+(`arcquest_altar_dummy`) at zoom 400, placed at 78,128. Closing the scroll brings "Now, can I help you further?"
+(c8df92f4 tick 1927, 521d9861 tick 1877, ec0ac4a8 tick 5024, 58d96786 tick 2409, f9557f42 tick 16186, 3191da84 tick 7593) and that his usual menu (c8df92f4 tick 1930, 521d9861 tick 1880). Ours: only within ten tiles of
+him. All six close it with its button or the rating prompt's; no public recording closes it another way. Our choice there:
+it closes, and he asks nothing until he is talked to.
+
+On the scroll's tick live also refills run energy to 100%, silences the music (`silence`, 147) before the jingle, re-sends
+its recent-quests and recently-completed varps (6230 to 6234, 6237, 6238) and, in five of the six (not f9557f42), opens the
+quest rating prompt (interface 983). That is shared quest code and none of it is sent. Nor is `busy`, on around his talk.
+
 **Mount Karuulm rocks (34396/34397).** Every recorded climb is upward, and every exactmove faces north
 (angle 1024) with `human_climbing_loop` and the BUSY varbit (12393) on for the climb:
 

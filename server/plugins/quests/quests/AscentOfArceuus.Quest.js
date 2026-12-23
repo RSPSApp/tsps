@@ -90,6 +90,7 @@ module.exports = function registerAscentOfArceuusQuest(api) {
   const PAGE = "The Ascent of Arceuus";
   const CLIENT_OF_KOUREND_KEY = "client_of_kourend";
   const AKD_KEY = "a_kingdom_divided";
+  const QUEST_KEY = "the_ascent_of_arceuus";
   // A Kingdom Divided's Lord Arceuus favour window owns the shared Tasakaal.
   const AKD_STAGE_MEETING = 122;
   const AKD_STAGE_ACCORD = 138;
@@ -97,6 +98,7 @@ module.exports = function registerAscentOfArceuusQuest(api) {
   // Varp 2071 "arcquest_main" (scripts/lookup-gameval.ts varbit arcquest).
   const VARP_ARCEUUS_QUESTS = 2071;
   const VARBIT_STAGE = 7856; // "arcquest", bits 0-5
+  const VARBIT_REWARD = 7857; // "arcquest_reward", bit 6: 1 with the completion
   const VARBIT_DEVICE_LOCATION = 7865; // "arcquest_device_location", bits 14-15
   const VARBIT_TROBIN_AWAKE = 12147; // "trobin_arceuus_tower_vis", bit 16: shows the map's awake Lord Trobin (8625)
   const TRAIL_VARBITS = [7859, 7860, 7861, 7862, 7863, 7864]; // "arcquest_hunting_trail_1..6"
@@ -128,7 +130,6 @@ module.exports = function registerAscentOfArceuusQuest(api) {
   const GHOST_BUSTING_VARIANT = "a-death-entering-the-tower-of-magic-ghost-busting";
   const DEVICE_SMASH_MESSAGE_ID = "mMumh3";
   const COMPLETE_ACTION_ID = "vkpouM";
-  const NON_QUEST_ACTION_ID = "3FLk-6";
 
   const MORI_PRE_QUEST_NPC_ID = NpcIdentifiers.MORI; // 8501, from world parent 7208
   const MORI_POST_QUEST_NPC_ID = NpcIdentifiers.MORI_2; // 8502, from world parent 7375
@@ -172,6 +173,24 @@ module.exports = function registerAscentOfArceuusQuest(api) {
   // head; his other forms (8505, 10961, 10962) share chathead model 36355. Live's one captured Trobin talk
   // (rsprox local 1002701, 1002734, 1002943) heads the box with his 8625 parent shown as 8505.
   const ENTRANCED_TROBIN_NPC_ID = NpcIdentifiers.LORD_TROBIN_ARCEUUS;
+  /**
+   * The completion, as six public rsprox.com recordings have it (c8df92f4cf4b4463ae64a527ce666da5 tick 1925): the
+   * scroll's words, its model and place, and the jingle; then, once the scroll is closed (tick 1927), Lord Trobin's
+   * last line and his usual menu, without its greeting.
+   */
+  const REWARD_TEXT = ["1 Quest Point", "2,000 Coins", "1,500 Hunter XP", "500 Runecraft XP", "A Memoir Page"];
+  const SCROLL_ITEM_ID = 22778; // arcquest_altar_dummy, which has no name in the cache
+  const SCROLL_ITEM_ZOOM = 400;
+  const SCROLL_ITEM_POSITION = [78, 128];
+  const COMPLETION_JINGLE = 153; // quest complete 2
+  const FINISHING_VARIANT = "finishing-up-talking-to-lord-arceuus";
+  const HELP_LINE = "Now, can I help you further?";
+  const TROBIN_PAGE = "Lord Trobin Arceuus";
+  const TROBIN_MENU_VARIANT = "standard-dialogue";
+  const TROBIN_AT = { x: 1577, y: 3820 };
+  const TROBIN_EARSHOT_TILES = 10; // ours
+  /** Players whose completion scroll is up: closing it brings Lord Trobin's last line. */
+  const awaitingHelpLine = new WeakSet();
   const KAAL_XIL_DAR_NPC_ID = NpcIdentifiers.KAAL_XIL_DAR;
   const TOWER_MAGE_NPC_ID = NpcIdentifiers.TOWER_MAGE; // 7052, guards the tower doors
 
@@ -373,6 +392,7 @@ module.exports = function registerAscentOfArceuusQuest(api) {
   }
 
   function syncVarbits(player) {
+    player.getPacketSender().sendVarbit(VARBIT_REWARD, quest.isComplete(player) ? 1 : 0);
     setTrailVarbits(player, trailVarbitCount(player));
     if (quest.getStage(player) >= STAGE_DEVICE) {
       player.getPacketSender().sendVarbit(VARBIT_DEVICE_LOCATION, deviceLocation(player) + 1);
@@ -496,7 +516,7 @@ module.exports = function registerAscentOfArceuusQuest(api) {
       return null;
     }
     if (LORD_TROBIN_NPC_IDS.has(npcId)) {
-      if (stage === STAGE_DEVICE_DESTROYED) return "finishing-up-talking-to-lord-arceuus";
+      if (stage === STAGE_DEVICE_DESTROYED) return FINISHING_VARIANT;
       if (lostPagePending(player)) return LOST_PAGE_VARIANT;
       return null;
     }
@@ -564,6 +584,15 @@ module.exports = function registerAscentOfArceuusQuest(api) {
     if (!player || typeof text !== "string") return;
     if (npcId === ENTRANCED_TROBIN_NPC_ID && event.speakerId == null && trobinSpeaks(event.step)) {
       event.speakerId = TROBIN_NPC_ID;
+    }
+    if (LORD_TROBIN_NPC_IDS.has(npcId) && text === HELP_LINE && event.playing?.page === PAGE) {
+      const previous = event.after;
+      event.after = () => {
+        previous?.();
+        startTranscript(api, player, TROBIN_NPC_ID, TROBIN_PAGE, TROBIN_MENU_VARIANT,
+          (steps) => steps.slice(steps.findIndex((step) => step.type === "choice")));
+      };
+      return;
     }
     const stage = quest.getStage(player);
     if (TOWER_MAGE_NPC_IDS.has(npcId) && stage === STAGE_MORI_RETURNED && text === GO_IN_LINE) {
@@ -725,17 +754,27 @@ module.exports = function registerAscentOfArceuusQuest(api) {
     }
     if (stepId === COMPLETE_ACTION_ID && LORD_TROBIN_NPC_IDS.has(npcId)) {
       event.handled = true;
+      event.end = true; // the rest waits for the scroll to close
       if (quest.getStage(player) === STAGE_DEVICE_DESTROYED && !quest.isComplete(player)) {
+        awaitingHelpLine.add(player);
         quest.complete(player);
         syncNpcs(player);
         syncVarbits(player);
       }
-      return;
     }
-    if (stepId === NON_QUEST_ACTION_ID && LORD_TROBIN_NPC_IDS.has(npcId)) {
-      event.handled = true;
-      event.end = true;
-    }
+  }
+
+  /**
+   * The scroll's close button beside Lord Trobin brings "Now, can I help you further?". Ours: closed another way, which no
+   * public recording shows, it brings nothing.
+   */
+  function closeCompletedScroll({ player, key }) {
+    if (key !== QUEST_KEY || !awaitingHelpLine.delete(player)) return;
+    const at = player.getLocation();
+    const away = Math.max(Math.abs(at.getX() - TROBIN_AT.x), Math.abs(at.getY() - TROBIN_AT.y));
+    if (at.getZ() !== 1 || away > TROBIN_EARSHOT_TILES) return;
+    startTranscript(api, player, TROBIN_NPC_ID, PAGE, FINISHING_VARIANT,
+      (steps) => steps.filter((step) => step.text === HELP_LINE));
   }
 
   // ==========================================================================
@@ -985,7 +1024,7 @@ module.exports = function registerAscentOfArceuusQuest(api) {
   api.persistAttribute(MEMOIR_PAGE_ATTRIBUTE);
 
   quest = registerQuest(api, {
-    key: "the_ascent_of_arceuus",
+    key: QUEST_KEY,
     name: "The Ascent of Arceuus",
     varpId: VARP_ARCEUUS_QUESTS,
     varbitId: VARBIT_STAGE,
@@ -997,12 +1036,11 @@ module.exports = function registerAscentOfArceuusQuest(api) {
       { skillId: Skill.RUNECRAFTING.getIndex(), amount: 500, label: "Runecraft" },
     ],
     rewardItemId: DARK_DISPOSITION_ITEM_ID,
-    rewardItemLabel: "A Dark Disposition",
-    otherRewards: [
-      "2,000 Coins",
-      "Ability to recolour the graceful outfit in Arceuus colours",
-      "Access to the Trapped Soul in the Nightmare Zone",
-    ],
+    rewardText: REWARD_TEXT,
+    scrollItemId: SCROLL_ITEM_ID,
+    scrollItemZoom: SCROLL_ITEM_ZOOM,
+    scrollItemPosition: SCROLL_ITEM_POSITION,
+    completionJingleId: COMPLETION_JINGLE,
     buildJournal,
     onReward: grantReward,
   });
@@ -1012,6 +1050,7 @@ module.exports = function registerAscentOfArceuusQuest(api) {
   api.onCustomEvent("npc-dialogue:line", handleDialogueLine);
   api.onCustomEvent("npc-dialogue:action", handleAction);
   api.onCustomEvent("npc-dialogue:menu", handleDialogueMenu);
+  api.onCustomEvent("quest:completed-scroll-closed", closeCompletedScroll);
   api.onCustomEvent("door:toggle", guardTowerDoor);
   api.onCustomEvent("player:bootstrap-complete", handleBootstrap);
   api.onCustomEvent("ladders:climb", climbTowerStairs);

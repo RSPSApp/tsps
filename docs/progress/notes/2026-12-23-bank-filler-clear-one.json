@@ -1,0 +1,7 @@
+{
+  "item": "Economy, trading & banking/Banks & tabs",
+  "note": "2026-12-23, branch fix/bank-filler-clear-one: a bank filler's Clear removes that filler. Its slot stays empty until the bank is opened again, as a released placeholder's does; no recording shows a single Clear. Verified by server/tests/bank-settings-menu.test.cjs and in a browser client. Task statuses unchanged.",
+  "implementedIn": [
+    "server/tests/bank-settings-menu.test.cjs"
+  ]
+}

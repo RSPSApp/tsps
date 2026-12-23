@@ -56,6 +56,9 @@ start to completion through the agent MCP.
 - **fixed** The temple ladder, the cellar trapdoor and the chasm ladder play the climb (827) a tick
   before the move (ticks 1162, 2402). The bank guard gives the full warning on the first trip
   and only "Be careful down there!" after that.
+- **fixed** After the quest the temple ladder lands beside the Sophanem bank, at 2799,5160 (rsprox.net 331,
+  rev 230, a normal world, ticks 15010 and 15165), not in the quest's cellar, which has no bank
+  (`server/tests/sophanem-temple-ladder.test.cjs`).
 - **fixed** The opening "Yes." set the "menu seen" bit, so after the bridge the High Priest
   skipped "starting-out-talking-to-high-priest-after-the-cutscene" and opened with "Hello again".
   Only the after-the-cut-scene menu sets it now (found in the playthrough;

@@ -285,7 +285,7 @@ export class CombatFactory {
     }
 
     /** Reacts once to the selected damage roll, before any per-hit multiplier and HP cap. */
-    public static applyIncomingHitDamage(entity: Mobile, victim: Mobile, type: CombatType, hitDamage: HitDamage, protectionType?: CombatType): HitDamage {
+    public static applyIncomingHitDamage(entity: Mobile, victim: Mobile, type: CombatType, hitDamage: HitDamage, protectionType?: CombatType, hitpointsLeft?: number): HitDamage {
         // The Elysian spirit shield cuts damage by 25% 70% of the time (Wiki).
         if (victim.isPlayer() && Math.random() < CombatConstants.ELYSIAN_ACTIVATION_CHANCE) {
             if (victim.getAsPlayer().getEquipment().getItems()[Equipment.SHIELD_SLOT].getId() == ItemIdentifiers.ELYSIAN_SPIRIT_SHIELD) {
@@ -299,7 +299,7 @@ export class CombatFactory {
             const meleeAttackBonusIndex = type == CombatType.MELEE && entity.isPlayer()
                 ? entity.getAsPlayer().getFightType().getBonusType()
                 : undefined;
-            applyIncomingDamageModifiers(victim, hitDamage, { type, attacker: entity, meleeAttackBonusIndex, protectionType: protectionType ?? type });
+            applyIncomingDamageModifiers(victim, hitDamage, { type, attacker: entity, meleeAttackBonusIndex, protectionType: protectionType ?? type, hitpointsLeft });
         }
 
         if (type == CombatType.MELEE && isDeveloperQueuedAttackSpec(entity)) {
@@ -430,12 +430,22 @@ export class CombatFactory {
         hit.updateTotalDamage();
     }
 
-    /** Elysian first, then plugin-owned additive/flat equipment reductions. A miss reacts to nothing. */
+    /**
+     * Elysian first, then plugin-owned additive/flat equipment reductions. A miss reacts to nothing.
+     * The splats share the health the hit was cut to: what one of them, reduced here, leaves of it goes to
+     * the next one that was cut, as with a protection prayer. A splat that was not cut only takes the reduction.
+     */
     private static applyImpactIncomingDamage(hit: PendingHit, hits: HitDamage[], attacker: Mobile, victim: Mobile): void {
+        let spare = 0;
+        let left = victim.getHitpoints();
         for (let i = 0; i < hits.length; i++) {
-            if (hits[i].getDamage() <= 0) continue;
-            const resolved = CombatFactory.applyIncomingHitDamage(attacker, victim, hit.getCombatType(), hits[i], hit.getProtectionType?.());
-            if (resolved !== hits[i]) hits[i] = resolved;
+            const before = hits[i].getDamage();
+            if (spare > 0 && hits[i].isCapped?.()) hits[i].changeRoll((rolled) => rolled, before + spare);
+            if (hits[i].getDamage() > 0) {
+                hits[i] = CombatFactory.applyIncomingHitDamage(attacker, victim, hit.getCombatType(), hits[i], hit.getProtectionType?.(), left);
+            }
+            spare += before - hits[i].getDamage();
+            left -= hits[i].getDamage();
         }
     }
 

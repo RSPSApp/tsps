@@ -37,6 +37,8 @@ export interface IncomingDamageContext {
   protectionType?: unknown;
   /** Melee attack bonus index (0 stab, 1 slash, 2 crush) when the hit is melee. */
   meleeAttackBonusIndex?: number;
+  /** The hitpoints the splats before this one of the same hit leave; absent when the hit has not landed. */
+  hitpointsLeft?: number;
 }
 export type IncomingDamageModifier = (entity: Mobile, hitDamage: HitDamage, context: IncomingDamageContext) => void;
 export interface PrayerDrainContext {

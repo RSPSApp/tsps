@@ -291,10 +291,14 @@ module.exports = function createSkrach(api, rfd) {
 
   /** The free ride lands at the Feldip Hills (tick 1073): the minimap back and varbit 1909 set. */
   function ferryArrived({ player, route }) {
-    if (route !== "ogre-boat-feldip" || !freeRiders.has(player)) return;
-    freeRiders.delete(player);
+    if (route === "ogre-boat-feldip" && freeRideOver(player)) setBit(player, FREE_RIDE_BIT | 8);
+  }
+
+  /** The minimap comes back however the free ride ends; false when the player isn't on it. */
+  function freeRideOver(player) {
+    if (!freeRiders.delete(player)) return false;
     sender(player).sendVarbit(6719, 0);
-    setBit(player, FREE_RIDE_BIT | 8);
+    return true;
   }
 
   // ---- Scenes -------------------------------------------------------------------------------------------------
@@ -855,7 +859,8 @@ module.exports = function createSkrach(api, rfd) {
     if (pending.get(player) === "roast") player.getInventory().adds(ItemIdentifiers.RAW_JUBBLY, 1);
     pending.delete(player);
     holds.delete(player);
-    freeRiders.delete(player);
+    // The ferries land a passenger who logs out, some of them after this: a ride the player logs out of counts too.
+    ferryArrived({ player, route: "ogre-boat-feldip" });
     for (const [npc, bait] of [...baits]) {
       if (bait.player !== player) continue;
       baits.delete(npc);
@@ -876,6 +881,8 @@ module.exports = function createSkrach(api, rfd) {
   api.onCustomEvent("npc-dialogue:action", dialogueAction);
   api.onCustomEvent("ferries:departed", ferryDeparted);
   api.onCustomEvent("ferries:arrived", ferryArrived);
+  // A passenger who dies doesn't land.
+  api.onCustomEvent("player:death-began", ({ player }) => freeRideOver(player));
   api.onCustomEvent("cooking:success", chompyCooked);
   api.onCustomEvent("npc-drops:claim", dropClaim);
   api.onCustomEvent("food:confirm", confirmJubblyEat);

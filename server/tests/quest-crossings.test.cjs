@@ -5,6 +5,7 @@ const assert = require("node:assert/strict");
 const { test, before, after, beforeEach } = require("node:test");
 const h = require("./quest-capture-harness.cjs");
 const Common = require("../plugins/world/ferries/Common.Ferries");
+const Voyages = require("../plugins/world/ferries/Voyages.Ferries");
 
 const ANSWER = "Not today.";
 let closed = null;
@@ -107,6 +108,44 @@ test("Recipe for Disaster: the ogre boat, both ways, with its fare and the first
   ]) {
     const f = visit(t, "recipe_for_disaster", 5, dock, { items: [item, item, item], attributes: skrach(rideTaken) });
     await noThenYes(f, route, () => talkThrough(f, [pick]), { kept: Array(kept).fill(`${item}x1`), says });
+  }
+});
+
+test("Recipe for Disaster: the first ride back counts when a logout or a server stop lands the player too", async (t) => {
+  const FREE = "You accept a free ride from Fycie and Bugs on the makeshift boat.";
+  const BOAT = [6261, [2753, 3081, 0], [2752, 3081, 0]];
+  for (const [ending, end, counted] of [
+    ["landed", (f) => h.ticks(f, 14), true],
+    ["logout", (f) => f.player.onLogout(), true],
+    ["disconnect", (f) => h.core.World.removeNow(f.player), true],
+    ["logout hooks alone", (f) => h.PM.emitPlayerLogout({ player: f.player, username: f.player.getUsername() }), true],
+    ["server stop", () => Voyages.landEveryone(), true],
+    ["death", (f) => h.PM.emitCustomEvent("player:death-began", { player: f.player }), false],
+  ]) {
+    const f = visit(t, "recipe_for_disaster", 5, BOAT, { attributes: { "recipe-for-disaster:skrach-progress": 100, "recipe-for-disaster:skrach-state": 0 } });
+    await talkThrough(f, ["Yes please, I'll get a lift back with you."]);
+    assert.equal(heard(f, FREE), 1, ending);
+    assert.equal(Common.travelling(f.player), true, ending);
+    h.ticks(f, 3);
+    end(f);
+    assert.equal(Common.travelling(f.player), false, ending);
+    if (counted) assert.deepEqual(place(f), Common.route("ogre-boat-feldip").to, ending);
+    assert.equal((f.player.getAttribute("recipe-for-disaster:skrach-state") & 512) !== 0, counted, `${ending}: counted`);
+    assert.equal(f.player.getPacketSender().getVarbit(6719), 0, `${ending}: the minimap`);
+  }
+});
+
+test("The Slug Menace: Jeb rows a finished player off the Fishing Platform, however the quest was completed", async (t) => {
+  for (const by of ["complete", "login"]) {
+    const f = visit(t, "the_slug_menace", 0, [6241, [2783, 3276, 0], [2784, 3276, 0]]);
+    if (by === "complete") h.quest().complete(f.player, { experience: false, scroll: false, announce: false, autoCompleted: true });
+    else {
+      h.quest().setStage(f.player, h.quest().completionValue);
+      h.PM.emitPlayerLogin({ player: f.player, username: f.player.getUsername() });
+    }
+    h.ticks(f, 2);
+    assert.equal(f.npc.getCurrentDefinition(f.player).getName(), "Jeb", by);
+    await noThenYes(f, "sea-slug-witchaven", () => talkThrough(f, ["Okay, let's go back."]));
   }
 });
 

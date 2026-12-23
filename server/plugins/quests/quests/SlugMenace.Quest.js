@@ -451,12 +451,17 @@ module.exports = function registerSlugMenaceQuest(api) {
     player.getPacketSender().sendVarbit(VARBIT_SCAN_MAYOR, value);
   }
 
+  /**
+   * From the report on all three have been spoken to, also where the quest was completed without its steps (a league, a
+   * command): the first one's varbit puts Jeb and his boat on the Fishing Platform in Holgart's place.
+   */
   function sendTrackVarps(player) {
     const sender = player.getPacketSender();
-    sender.sendVarbit(VARBIT_TRACK_1, trackSet(player, TRACK_HOLGART) ? 1 : 0);
-    sender.sendVarbit(VARBIT_TRACK_2, trackSet(player, TRACK_HOBB) ? 1 : 0);
-    sender.sendVarbit(VARBIT_TRACK_3, trackSet(player, TRACK_MALEDICT) ? 1 : 0);
-    sender.sendVarbit(VARBIT_ALLTRACK, tracks(player) & ALL_TRACKS);
+    const spoken = stage(player) >= STAGE_REPORTED ? ALL_TRACKS : tracks(player) & ALL_TRACKS;
+    sender.sendVarbit(VARBIT_TRACK_1, spoken & TRACK_HOLGART ? 1 : 0);
+    sender.sendVarbit(VARBIT_TRACK_2, spoken & TRACK_HOBB ? 1 : 0);
+    sender.sendVarbit(VARBIT_TRACK_3, spoken & TRACK_MALEDICT ? 1 : 0);
+    sender.sendVarbit(VARBIT_ALLTRACK, spoken);
   }
 
   function sendRuneVarps(player) {
@@ -1299,7 +1304,7 @@ module.exports = function registerSlugMenaceQuest(api) {
   function talkToJeb(event) {
     const { player, npcId } = event;
     if (!quest.isStarted(player)) return false;
-    startTranscript(api, player, npcId, PAGE, jebVariant(player));
+    startTranscript(api, player, npcId, PAGE, jebVariant(player), null, event.npc ?? null);
     return undefined;
   }
 
@@ -1510,7 +1515,9 @@ module.exports = function registerSlugMenaceQuest(api) {
 
   /** The hand-in clears varp 875 with the completion (tick 4991). */
   function handleCompleted({ player, key }) {
-    if (key === "the_slug_menace" && player) player.getPacketSender().sendConfig(PUZZLE_COMPLETE_VARP, 0);
+    if (key !== "the_slug_menace" || !player) return;
+    player.getPacketSender().sendConfig(PUZZLE_COMPLETE_VARP, 0);
+    sendTrackVarps(player);
   }
 
   api.onNpcDialogueVariant(selectVariant);

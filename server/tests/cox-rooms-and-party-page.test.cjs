@@ -1,6 +1,7 @@
 // Run after `yarn build`: node --test tests/cox-rooms-and-party-page.test.cjs
 // Chambers of Xeric:
 // - A crossing (the tightrope, a barrier, tendrils) belongs to the raid's map: it ends with the raider's stay there.
+//   So does the climb through a floor's hole.
 // - Wiki (Gaining points): every way to gain points has a cap that scales with the party.
 // - The party page's settings are the party leader's.
 const cox = require("./helpers/cox-party.cjs");
@@ -60,6 +61,112 @@ test("a raider who is out of the raid stands still outside, wherever they were i
   }
 });
 
+test("a raider who leaves the raid as they step off the tightrope gets nothing more of the crossing", async (t) => {
+  const { raid, rope, end, walker } = await atTheRope(t);
+  const before = xp(walker);
+  await cox.clickObject(walker, rope, "Cross");
+  cox.until(() => walker.player.__coxBalancing);
+  let landed = 0;
+  walker.player.__coxCrossing.push(() => { landed++; });
+  // Balancing ends as they step off; the experience comes a tick later.
+  cox.until(() => !walker.player.__coxBalancing, 40);
+  assert.ok(walker.player.getLocation().getDistance(end) <= 1);
+  assert.equal(xp(walker), before);
+  raid.leave(walker.player);
+  cox.ticks(6);
+  assert.equal(xp(walker), before);
+  assert.equal(landed, 0);
+  assert.equal(walker.player.__coxCrossing, null);
+});
+
+test("a raider who leaves the raid on the way down a floor's hole ends up outside", async (t) => {
+  for (const after of [0, 1, 2, 3, 4]) {
+    const { raid, clients } = await cox.party(t, 2);
+    const walker = clients[1];
+    const room = cox.room(raid, "FLOOR_END_DOWNSTAIRS");
+    const [hole] = [29734, 29735, 32542].flatMap((id) => room.templateObjects(id));
+    cox.place(walker, cox.beside(raid, hole));
+    await cox.clickObject(walker, hole, "Enter");
+    cox.ticks(after);
+    raid.leave(walker.player);
+    cox.ticks(10);
+    assert.ok(cox.Shared.onMount(walker.player), `on Mount Quidamortem, left ${after} ticks after the click`);
+    assert.equal(raid.map.contains(walker.player.getLocation()), false);
+    raid.destroy("empty");
+    cox.ticks(6);
+  }
+});
+
+test("a floor's hole still takes a raider on through the raid", async (t) => {
+  const { raid, clients } = await cox.party(t, 2);
+  const room = cox.room(raid, "FLOOR_END_DOWNSTAIRS");
+  const [hole] = [29734, 29735, 32542].flatMap((id) => room.templateObjects(id));
+  cox.place(clients[1], cox.beside(raid, hole));
+  await cox.clickObject(clients[1], hole, "Enter");
+  cox.until(() => raid.roomAt(clients[1].player.getLocation()) !== room);
+  assert.ok(raid.map.contains(clients[1].player.getLocation()));
+});
+
+const holeOf = (raid, room) => [29734, 29735, 32542].flatMap((id) => room.templateObjects(id))[0];
+/** The raider is put back at the floor's respawn when they die, and carried no further. */
+const wokenAt = (walker) => walker.player.getLocation();
+
+test("a raider who dies just after clicking a floor's hole is not carried to the next floor", async (t) => {
+  for (const after of [1, 2, 3, 1, 2, 3]) {
+    const { raid, clients } = await cox.party(t, 2);
+    const walker = clients[1];
+    const room = cox.room(raid, "FLOOR_END_DOWNSTAIRS");
+    const hole = holeOf(raid, room);
+    const next = raid.map.landing(room.record.bound);
+    cox.place(walker, cox.beside(raid, hole));
+    await cox.clickObject(walker, hole, "Enter");
+    cox.ticks(after);
+    walker.player.setHitpoints(0);
+    cox.ticks(12);
+    assert.equal(walker.player.getHitpoints() > 0, true, "alive again");
+    assert.equal(wokenAt(walker).equals(next), false, `woke at the respawn, not the next floor (${after} ticks after the click)`);
+    raid.destroy("empty");
+    cox.ticks(6);
+  }
+});
+
+test("a raider who dies as they climb the rope up is not carried to the floor above", async (t) => {
+  for (const [dies, leaves] of [[true, false], [false, true], [false, false]]) {
+    const { raid, clients } = await cox.party(t, 2);
+    const walker = clients[1];
+    const room = cox.room(raid, "FLOOR_START_UPSTAIRS");
+    const rope = [...Array(16).keys()].flatMap((i) => [...raid.map.getChunkObjects(room.record.plane, room.record.gridX * 4 + (i % 4), room.record.gridY * 4 + Math.floor(i / 4))])
+      .find((object) => object.getDefinition?.()?.getName?.() === "Rope");
+    assert.ok(rope, "the floor's start has a rope");
+    const above = raid.map.landing(room.record.bound);
+    cox.place(walker, cox.beside(raid, rope));
+    require("../plugins/minigames/cox/Raid.ChambersOfXeric").climbRope({ player: walker.player });
+    if (dies) walker.player.setHitpoints(0);
+    if (leaves) raid.leave(walker.player);
+    cox.ticks(12);
+    const where = walker.player.getLocation();
+    if (dies || leaves) assert.equal(where.equals(above), false, "not carried up");
+    else assert.equal(where.equals(above), true, "a normal climb arrives");
+    raid.destroy("empty");
+    cox.ticks(6);
+  }
+});
+
+test("a raider who has woken at the respawn climbs through a floor's hole normally", async (t) => {
+  const { raid, clients } = await cox.party(t, 2);
+  const walker = clients[1];
+  const room = cox.room(raid, "FLOOR_END_DOWNSTAIRS");
+  const hole = holeOf(raid, room);
+  cox.place(walker, cox.beside(raid, hole));
+  walker.player.setHitpoints(0);
+  cox.until(() => walker.player.getHitpoints() > 0 && !walker.player.isDyingReturn(), 40);
+  assert.equal(walker.player.isDyingReturn(), false, "a living raider is never counted as dead");
+  cox.place(walker, cox.beside(raid, hole));
+  await cox.clickObject(walker, hole, "Enter");
+  cox.until(() => raid.roomAt(walker.player.getLocation()) !== room);
+  assert.ok(raid.map.contains(walker.player.getLocation()));
+  assert.equal(raid.roomAt(walker.player.getLocation()) === room, false);
+});
 test("a raider who dies on the tightrope gets up at the respawn, off the rope", async (t) => {
   const { raid, rope, walker } = await atTheRope(t);
   const before = xp(walker);

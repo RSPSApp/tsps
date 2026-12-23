@@ -45,7 +45,7 @@
     {"raw":"hunting_raw_fish_special","fish":true,"cooked":"hunting_fish_special","burnt":"hunting_raw_fish_special_burnt","level":35,"xp":110,"chance":{"fire":[56,370],"range":[56,370]},"name":"rainbow fish"},
     {"raw":"uncooked_pizza","cooked":"plain_pizza","burnt":"burnt_pizza","level":35,"xp":143,"chance":{"range":[48,352]},"name":"pizza","rangeOnly":true,"message":"You successfully bake a pizza."},
     {"raw":"raw_cave_eel","fish":true,"cooked":"cave_eel","burnt":"burnt_cave_eel","level":38,"xp":115,"chance":{"fire":[38,332],"range":[38,332]},"name":"cave eel"},
-    {"raw":"raw_lobster","fish":true,"cooked":"lobster","burnt":"burnt_lobster","level":40,"xp":120,"chance":{"fire":[38,332],"range":[38,332],"gauntlets":[55,368]},"name":"lobster"},
+    {"raw":"raw_lobster","fish":true,"cooked":"lobster","burnt":"burnt_lobster","level":40,"xp":120,"chance":{"fire":[38,332],"range":[38,332],"gauntlets":[55,368]},"name":"lobster","message":"You roast a lobster."},
     {"raw":"100_jubbly_meat_raw","cooked":"100_jubbly_meat_cooked","burnt":"100_jubbly_meat_burned","level":41,"xp":160,"chance":{"fire":[191,245],"range":[191,245]},"name":"jubbly"},
     {"raw":"raw_bass","fish":true,"cooked":"bass","burnt":"burntfish4","level":43,"xp":130,"chance":{"fire":[33,312],"range":[33,312]},"name":"bass","message":"You cook a bass."},
     {"raw":"raw_swordfish","fish":true,"cooked":"swordfish","burnt":"burnt_swordfish","level":45,"xp":140,"chance":{"fire":[18,292],"range":[30,310],"gauntlets":[30,310]},"name":"swordfish"},

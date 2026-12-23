@@ -216,6 +216,9 @@ export class PlayerDeathTask extends Task {
                             this.player.moveTo(GameConstants.DEFAULT_LOCATION);
                         }
                     }
+                    // `player:respawned` { player, killer }: this death's respawn is made, a death hook's own too
+                    // (`player:respawn` is not asked when a hook took the death).
+                    PluginManager.emitCustomEvent("player:respawned", { player: this.player, killer: this.killer ?? null });
                     this.respawnDone = true;
                     // A death that lost nothing: what was in an open window and doesn't fit comes back at the respawn.
                     PluginManager.emitCustomEvent("window-items:return", { player: this.player });

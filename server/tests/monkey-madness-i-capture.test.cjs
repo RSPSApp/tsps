@@ -421,6 +421,79 @@ test("a lost seal is handed out again without the King asking for help a second 
   assert.equal(h.stage(f), 1);
 });
 
+test("the sigil calls nobody from the Wilderness, and keeps the rules of any other teleport", async (t) => {
+  const f = await onAtoll(t, [2807, 2762, 0], { stage: 8, items: [ITEM.sigil],
+    attributes: { [ATTRIBUTE("sigil-given")]: true, [ATTRIBUTE("chapter4-seen")]: true, [ATTRIBUTE("garkor-asked")]: true } });
+  const refused = async (at) => {
+    f.player.moveTo(new h.core.Location(...at));
+    h.ticks(f, 2);
+    f.messages.length = 0;
+    const lines = await play(f, () => wear(f, ITEM.sigil, "Wear"), ["Yes"]);
+    assert.deepEqual(lines, [], "no question");
+    assert.deepEqual(tile(f), at, "and nobody goes anywhere");
+    assert.equal(has(f, ITEM.sigil), 1);
+    return f.messages.map(({ text }) => text);
+  };
+  // Wiki (10th squad sigil): its line for trying it anywhere in the Wilderness.
+  for (const at of [[3120, 3530, 0], [3120, 3760, 0]]) {
+    assert.deepEqual(await refused(at), ["You cannot teleport out of the Wilderness using the sigil."], `at ${at}`);
+  }
+  // Somewhere teleports are refused, the sigil is too: content's own answer, asked about the battle's room.
+  const asked = [];
+  h.PM.createApi("sigil-test").onCanTeleport((event) => {
+    if (event.player !== f.player) return;
+    asked.push([event.destination.getX(), event.destination.getY(), event.destination.getZ()]);
+    event.allow = false;
+  });
+  await refused([2807, 2762, 0]);
+  assert.deepEqual(asked, [[2702, 9173, 1]]);
+});
+
+const IN_THE_WILDERNESS = "You cannot teleport out of the Wilderness using the sigil.";
+const readyForTheSigil = { stage: 8, items: [ITEM.sigil],
+  attributes: { [ATTRIBUTE("sigil-given")]: true, [ATTRIBUTE("chapter4-seen")]: true, [ATTRIBUTE("garkor-asked")]: true } };
+
+test("a walk into the Wilderness goes on while the sigil's question is open, and the yes is refused there", async (t) => {
+  const f = await onAtoll(t, [2807, 2762, 0], readyForTheSigil);
+  f.player.moveTo(new h.core.Location(3100, 3523, 0)); // the ditch's north bank, still outside
+  h.ticks(f, 2);
+  f.messages.length = 0;
+  await send(f, { type: "move", worldX: 3100, worldY: 3540, modifierFlags: 0 });
+  await wear(f, ITEM.sigil, "Wear");
+  assert.equal(h.shown(f)?.who, "menu", "asked on the bank");
+  h.ticks(f, 12);
+  const at = tile(f);
+  assert.ok(h.core.Wilderness.isGeographicPvp(f.player.getLocation()), `walked on, to ${at}`);
+  await h.choose(f, "Yes");
+  h.ticks(f, 10);
+  assert.deepEqual(f.messages.map(({ text }) => text), [IN_THE_WILDERNESS]);
+  assert.equal(h.shown(f), null, "the conversation ends");
+  assert.deepEqual(tile(f), at, "and nobody goes anywhere");
+});
+
+test("on a PvP world the sigil works outside the Wilderness, and not in it", async (t) => {
+  const { Boundary } = require("../dist/game/model/Boundary");
+  const { WORLD_ZONE_BOUNDARIES } = require("../dist/game/definition/WorldDefinition");
+  const everywhere = [0, 1, 2, 3].map((z) => new Boundary(0, 0x3fff, 0, 0x3fff, z));
+  WORLD_ZONE_BOUNDARIES.pvp.push(...everywhere);
+  t.after(() => { WORLD_ZONE_BOUNDARIES.pvp.splice(WORLD_ZONE_BOUNDARIES.pvp.indexOf(everywhere[0]), everywhere.length); });
+  const f = await onAtoll(t, [2807, 2762, 0], readyForTheSigil);
+  assert.ok(h.core.Wilderness.isIn(f.player), "attackable on Ape Atoll");
+  await wear(f, ITEM.sigil, "Wear");
+  assert.equal(h.shown(f)?.who, "menu");
+  assert.deepEqual(f.messages.filter(({ text }) => text === IN_THE_WILDERNESS), []);
+  await h.choose(f, "Yes");
+  h.ticks(f, 4);
+  assert.ok(f.messages.some(({ text }) => text === "The 10th squad sigil begins to shake violently!"));
+
+  const other = await onAtoll(t, [2807, 2762, 0], readyForTheSigil);
+  other.player.moveTo(new h.core.Location(3120, 3760, 0));
+  h.ticks(other, 2);
+  other.messages.length = 0;
+  await wear(other, ITEM.sigil, "Wear");
+  assert.deepEqual(other.messages.map(({ text }) => text), [IN_THE_WILDERNESS]);
+});
+
 test("the Jungle Demon's kill counts when the player falls as it dies", async (t) => {
   const f = await onAtoll(t, [2807, 2762, 0], { stage: 8, items: [ITEM.sigil],
     attributes: { [ATTRIBUTE("sigil-given")]: true, [ATTRIBUTE("chapter4-seen")]: true, [ATTRIBUTE("garkor-asked")]: true } });

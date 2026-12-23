@@ -13,6 +13,7 @@ module.exports = function registerTheBloodMoonRises(api) {
   }
   const { registerQuest, loadTranscripts, startTranscript } = require("../QuestRuntime");
   const { createQuestScenes } = require("../QuestScenes");
+const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
   const { handleDrakanDodgeRoll } = require("../bmr/DrakanDodgeRoll.TheBloodMoonRises");
   const calledOffDeath = require("../bmr/Death.TheBloodMoonRises");
   const refinery = require("../bmr/Refinery.TheBloodMoonRises")(api, stage);
@@ -6244,6 +6245,7 @@ module.exports = function registerTheBloodMoonRises(api) {
     }
     if (event.stepId === "y37Yph" && stage(player) === STAGE.SLEPE &&
       player.getAttribute(SLEPE_STORY_ATTRIBUTE)?.tombRouteStarted) {
+      if (!talkMaySetOff(event)) return;
       // The Wiki gives no exact landing tile; this walkable tile is beside the cache blockage.
       player.moveTo(new Location(3507, 9860, 0));
       return;
@@ -6786,6 +6788,7 @@ module.exports = function registerTheBloodMoonRises(api) {
       request.after = () => {
         if (stage(player) !== STAGE.THEATRE ||
           (Number(player.getAttribute(THEATRE_NATIVE_STAGE_ATTRIBUTE)) || 0) < 126) return;
+        if (!maySetOff(player, placeOf(request))) return;
         player.moveTo(new Location(3491, 9628, 0));
         setTheatreNativeStage(player, 128);
       };

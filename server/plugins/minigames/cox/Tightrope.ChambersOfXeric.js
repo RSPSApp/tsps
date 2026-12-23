@@ -40,6 +40,7 @@
 
 const Shared = require("./Shared.ChambersOfXeric");
 const Raid = require("./RaidState.ChambersOfXeric");
+const { died } = require("../../world/Landing");
 const Achievements = require("./CombatAchievements.ChambersOfXeric");
 
 const NPC = { RANGER: 7559, MAGE: 7560 };
@@ -172,6 +173,11 @@ class TightropeRoom extends Raid.Room {
           return;
         }
         Shared.later(player, 1, () => {
+          // Whoever left the raid or died since the last step has left the crossing behind too.
+          if (Raid.raidOf(player) !== this.raid || died(player)) {
+            player.__coxCrossing = null;
+            return;
+          }
           Shared.addXp(player, "AGILITY", this.requirement / 10);
           for (const land of player.__coxCrossing ?? []) land();
           player.__coxCrossing = null;

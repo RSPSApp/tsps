@@ -153,7 +153,7 @@ async function listen(f) {
   }
   return heard;
 }
-const lines = (talk) => talk.map(([who, text]) => [who === null ? NOBODY : D().getNpcId(who), text]);
+const lines = (talk) => talk.filter(([, , where]) => where !== "overhead").map(([who, text]) => [who === null ? NOBODY : D().getNpcId(who), text]);
 
 const beside = (f, npc) => f.p.setLocation(npc.getLocation().transform(0, -1));
 
@@ -413,6 +413,7 @@ test("each of the five falls with one of the Wiki's lines, and the last brings K
   assert.equal(last.length, 5);
   assert.deepEqual([stage(f), score(f)], [3, 0]);
   assert.deepEqual(npcs(session).map((npc) => npc.getDefinition().getName()), ["Kevin"]);
+  assert.equal(said.at(-1), "Now faster!", "over Pete's head");
   assert.deepEqual(await listen(f), lines(special.stages[2].talk));
 });
 

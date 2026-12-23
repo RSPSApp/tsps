@@ -289,7 +289,7 @@
         "reaction": 1,
         "goal": 5,
         "talk": [
-          ["pvptut_tutor_instance", "Now faster!"],
+          ["pvptut_tutor_instance", "Now faster!", "overhead"],
           ["pvptut_tutor_instance", "Swiftly done. Time for your final special attack challenge..."],
           ["pvptut_tutor_instance", "Do what you just did, but faster. I've brought in a more speedy foe."]
         ],

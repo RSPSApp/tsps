@@ -61,6 +61,8 @@ export type PlayerAppearance = {
   colors: number[];
   kits: number[];
   equip: number[];
+  /** An item in the beard's place (wire slot 11), or -1 for the beard's own kit. */
+  jawItem?: number;
   npcTransformationId?: number;
   equipQty?: number[];
   headIcons?: { skull: number; prayer: number };
@@ -3125,7 +3127,8 @@ export function encodePlayerAppearance(
   };
   const equipmentSlot = (wireSlot: number): number => {
     const itemSlot = itemSlots[wireSlot];
-    const itemId = itemSlot === undefined ? -1 : appearance.equip[itemSlot] ?? -1;
+    const itemId = wireSlot === 11 ? appearance.jawItem ?? -1
+      : itemSlot === undefined ? -1 : appearance.equip[itemSlot] ?? -1;
     if (itemId >= 0) return itemId + 2048;
     const kitSlot = kitSlots[wireSlot];
     const kitId = kitSlot === undefined ? -1 : appearance.kits[kitSlot] ?? -1;

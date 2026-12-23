@@ -55,6 +55,8 @@ Compared on 23 December 2026.
 | Watching a battle from the lobby | [Wiki, Challenge portal, revision 15368084](https://oldschool.runescape.wiki/w/Challenge_portal?oldid=15368084) | [Through the Challenge portal](#watching) |
 | Stats restored on leaving | [Wiki, Exit portal, revision 14843334](https://oldschool.runescape.wiki/w/Exit_portal_(Clan_Wars)?oldid=14843334) | The free-for-all portal's restore |
 | Four members' arenas | Enum 935 | Refused on a free world |
+| Attack isn't the left click on a teammate, "as if you were all wearing the same team cape" | [Update of 24 July 2014](https://oldschool.runescape.wiki/w/Update:F2P_Trial_Expansion_%26_More?oldid=13217193); the cache's `clanwars_teamcape_*` | [The same capes](#teams) |
+| Leaving the chat-channel during a battle needs a right-click | Script 1658 | The client's own script, from `clanwars_myteam` |
 
 ### Left out
 
@@ -63,8 +65,8 @@ Compared on 23 December 2026.
 | Exact chat messages, except those the cache holds | No recording. TSPS wording is used where the cache has no line |
 | Ammunition, skull and charges after a battle | No source says any of it is given back, so none is |
 | Where fighters land, the two jails and the preparation wall | Not marked in the maps or on the Wiki. The tiles are [TSPS choices](#arenas) |
-| What the PJ timer does | Every arena is multi-way combat, where the timer has nothing to act on |
-| Team capes (`clanwars_teamcape_*`) | In the cache, but no source was found for who wears them and when |
+| What the PJ timer does | It protects somebody fighting "in single-way combat areas" (enum 932 and the Wiki). Wasteland is all multi-way, by the [update of 26 June 2014](https://oldschool.runescape.wiki/w/Update:Midsummer_Event?oldid=14354395), and no source gives another arena single-way ground, so there is nowhere for it to act |
+| Tumeken's shadow with Powered Staves ticked | It refuses players everywhere in TSPS ([its page](tumekens-shadow.md)); live lets it be used here, without its multiplier |
 | Mithril seeds being blocked | They can't be planted anywhere in TSPS yet, so there is nothing to block |
 | Tournament areas | Not part of the Challenge portal |
 
@@ -98,6 +100,11 @@ whoever its "Initiate Clan Wars" setting allows. A clan can fight a chat-channel
 which kind by `clanwars_useclansystem`. Guests in a clan channel are not on its team. If somebody
 is in both a chat-channel and a clan, the chat-channel comes first. Captains who share a group
 challenge for another one they lead.
+
+Everybody in a battle wears a hidden Clan wars cape. The cache has two sets, one for each side: teams
+100 and 101. A cape goes in the beard's place and is that beard, so nobody looks different. The plain
+one is an empty model, for a face under a helm. The client compares the teams to order the menu
+(`Capes.ClanWars.js`).
 
 A side is at most 100 fighters, whatever the cap (the Wiki). The jailed, and those on their way
 back, keep their place in it.
@@ -278,3 +285,4 @@ No source settles these. A recording of a team battle would replace them.
   minutes; one part is
   `node --test --test-name-pattern="King of the Hill" tests/clan-wars-game.test.cjs`.
 - `server/tests/special-attack-targeting.test.cjs`: `canHitSecondary`.
+- `client/tests/clan-wars-team-cape.test.ts`: every beard's cape, the player's look and the menu.

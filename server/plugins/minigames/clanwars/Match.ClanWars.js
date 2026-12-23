@@ -5,6 +5,7 @@
  * where fighters land) is listed in docs/clan-wars.md.
  */
 const C = require("./Common.ClanWars");
+const Capes = require("./Capes.ClanWars");
 const Layout = require("./Layout.ClanWars");
 const Rules = require("./Rules.ClanWars");
 const Viewing = require("./Viewing.ClanWars");
@@ -204,6 +205,7 @@ class Game {
     this.members.set(player, side);
     C.matches.set(player, this);
     player.setAttribute(C.IN_MATCH_ATTRIBUTE, true);
+    Capes.wear(player, side);
     player.getCombat().reset();
     this.area.enter(player);
     player.moveTo(this.area.at(tile));
@@ -357,6 +359,7 @@ class Game {
     this.members.delete(player);
     C.matches.delete(player);
     player.setAttribute(C.IN_MATCH_ATTRIBUTE, false);
+    Capes.remove(player);
     player.getPacketSender().closeSubInterface(C.uid("toplevel_osrs_stretch:overlay_hud"));
     player.getPacketSender().sendPlayerOption(1, "", true);
     C.bit(player, "clanwars_accept", 0);

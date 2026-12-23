@@ -1097,6 +1097,32 @@ function restoredViewer(viewer, game, origin) {
   assert.deepEqual(position(viewer), [origin.getX(),origin.getY(),origin.getZ()]);
 }
 
+test('each side wears its own hidden team cape, under a helm too, and only while in the battle', async () => {
+  const a = actor(), mate = actor(), b = actor(); channel(a, [mate]); channel(b);
+  mate.getAppearance().getLook()[core.Appearance.BEARD] = 11;
+  const id = name => core.CacheDefinitions.getObjId(name);
+  const team = p => core.CacheDefinitions.getItem(p.getAppearanceJawItem()).team;
+  const wear = (p, item) => p.getEquipment().setItem(core.Equipment.HEAD_SLOT, new core.Item(item));
+  for (const p of [a, mate, b]) assert.equal(p.getAppearanceJawItem(), -1, 'nobody wears one before the battle');
+  const game = await negotiate(a, b);
+  for (const p of [a, mate, b]) await join(p);
+  const cape = `clanwars_teamcape_${game.members.get(mate) + 1}`;
+  assert.equal(mate.getAppearanceJawItem(), id(`${cape}_long`), "the cape of the player's own beard");
+  assert.notEqual(team(a), 0);
+  assert.equal(team(a), team(mate), 'teammates share a team');
+  assert.notEqual(team(a), team(b), 'the other side is another team');
+
+  wear(mate, 1163); // Rune full helm: hides the face
+  assert.equal(mate.getAppearanceJawItem(), id(cape), 'a covered face gets the empty cape');
+  assert.equal(team(mate), team(a));
+  wear(mate, 1147); // Rune med helm: leaves the beard
+  assert.equal(mate.getAppearanceJawItem(), id(`${cape}_long`));
+  assert.equal(mate.getEquipment().getItems().some(item => item.getName?.() === 'Clan wars cape'), false, 'nothing is worn');
+
+  game.finish(-1); tick(3);
+  for (const p of [a, mate, b]) assert.equal(p.getAppearanceJawItem(), -1, 'it goes with the battle');
+});
+
 test('native jail orb opens five actual views, emits camera targets and restores through IF_CLOSE', async () => {
   const { a, viewer, b, game } = await viewerGame();
   const calls = scriptCalls(viewer), origin = await openView(viewer, game);

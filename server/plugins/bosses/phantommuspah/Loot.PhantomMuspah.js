@@ -12,6 +12,7 @@
 const fs = require("fs");
 const path = require("path");
 const Common = require("./Common.PhantomMuspah");
+const Lair = require("./Lair.PhantomMuspah");
 const Scoreboard = require("./Scoreboard.PhantomMuspah");
 const Achievements = require("./CombatAchievements.PhantomMuspah");
 const { sendBossKillCount } = require("../../interface/BossKillCount.plugin");
@@ -38,12 +39,18 @@ function preciseTiming(player) {
   return Number.isInteger(id) && player?.getPacketSender?.()?.getVarbit?.(id) === 1;
 }
 
+/**
+ * The kill stands from its last hitpoint, also for a player who dies with it and has respawned by now
+ * (docs/npc-drops.md, "A kill as its player dies"). Their lair is gone, so only the count, its tasks and the times are left.
+ */
 function onMuspahDeath({ npc, killer }) {
   const fight = npc?.__muspahFight?.session?.quest ? null : npc?.__muspahFight;
-  if (!fight || fight.stopped) return;
+  if (!fight) return;
   const player = fight.player;
+  const left = fight.stopped;
+  if (left && !(fight.over && fight.session.ended && player.isRegistered())) return;
   if (killer !== player) {
-    fight.finished();
+    if (!left) fight.finished();
     return;
   }
   const kills = Common.count(player, Common.KILLS_ATTRIBUTE) + 1;
@@ -66,15 +73,26 @@ function onMuspahDeath({ npc, killer }) {
   }
   Scoreboard.won(ticks);
   fight.lootTicks = ticks;
-  fight.finished();
+  if (!left) fight.finished();
 }
 
-/** The loot lands on the Muspah's centre tile (captured). */
+/**
+ * The loot lands on the Muspah's centre tile (captured). A player who dies with it loses it with the lair (ours, as
+ * Zulrah's). For one who has left alive the lair is gone, so it lies by the crevice, where they come out (ours).
+ */
 function lootOnCentre(event) {
   const npc = event.npc;
-  if (!npc?.__muspahFight) return;
+  const session = npc?.__muspahFight?.session;
+  if (!session) return;
+  event.lostWithDeath = true;
+  if (session.ended) {
+    event.location = Lair.exitLocation();
+    event.area = null;
+    return;
+  }
   const centre = Math.floor(npc.getSize() / 2);
   event.location = npc.getLocation().clone().add(centre, centre);
+  event.exit = Lair.exitLocation();
 }
 
 /** In the inventory or a bank tab; the search tab only holds copies of what the tabs hold. */

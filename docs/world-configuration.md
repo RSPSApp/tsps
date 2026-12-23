@@ -156,7 +156,8 @@ amount. Only a league relic's bonus XP (Equilibrium, Barbarian Gathering) is add
 
 `npcViewDistance` is how many tiles away players see NPCs and their projectiles (default `15`, the
 OSRS distance; a whole number from 1 to 127). Content that sets its own distance for a fight,
-such as the Doom of Mokhaiotl's 32, still does, and goes back to this one afterwards.
+such as the Doom of Mokhaiotl's 32, still does, and goes back to this one afterwards. NPCs aboard a
+boat are seen for as long as the boat is, whatever this says.
 
 ```json
 {
@@ -500,7 +501,7 @@ After changing a plugin's `description` or `config`, run `yarn --cwd server worl
 | `Mining:tickRateMultiplier` | number (>= 0.1) | `1` | **Action speed.** Speed multiplier for mining attempts, including shooting stars, except dense runestone and saltpetre. 1 is normal. 2 halves the wait, rounded to the nearest whole tick (minimum 1). |
 | `Prayer:sequentialBurying` | boolean | `false` | **Bury all bones with one click.** By default Bury buries one bone per click, as in OSRS. On, one click continues through the eligible unnoted bones in the inventory. |
 | `Prayer:tickRateMultiplier` | number (>= 0.1) | `1` | **Action speed.** Speed multiplier for altar offerings and sequential burials. 1 is normal. 2 halves the wait, rounded to the nearest whole tick (minimum 1). |
-| `Sailing:tickRateMultiplier` | number (>= 0.1) | `1` | **Action speed.** Speed multiplier for salvaging and sorting. 1 is normal. 2 halves the wait, rounded to the nearest whole tick (minimum 1). |
+| `Sailing:tickRateMultiplier` | number (>= 0.1) | `1` | **Action speed.** Speed multiplier for salvaging, sorting and trawling. 1 is normal. 2 halves the wait, rounded to the nearest whole tick (minimum 1). |
 | `ShootingStars:announce` | boolean | `false` | **Announce landings.** Tells everyone online where a star landed. Useful on small worlds; OSRS has no such message. |
 | `ShootingStars:intervalMinutes` | number (> 0) | *90* | **Minutes between shooting stars.** Time between stars; a random 15 minutes either way is added on top. |
 | `Smithing:tickRateMultiplier` | number (>= 0.1) | `1` | **Action speed.** Speed multiplier for smelting and smithing. 1 is normal. 2 halves the wait, rounded to the nearest whole tick (minimum 1). |
@@ -1241,7 +1242,7 @@ This table lists bundled plugins that have a description. The world config page 
 | `RalosRise` | RalosRise | skills | yes | Prayer training at Ralos' Rise: blessing bones and wine at the altar, breaking blessed bones into shards, the libation bowl and making sunfire wine. (members only) |
 | `Reanimation` | Reanimation | skills | yes | Gives Prayer XP to the caster who kills a creature reanimated by an Arceuus ensouled-head spell. (members only) |
 | `Runecrafting` | Runecrafting | skills | yes | Runecrafting: entering altars with talismans or tiaras, crafting runes, binding tiaras, the Blood, Soul and Dark Altars, dark essence fragments, swampbark and bloodbark infusion, and exit portals. |
-| `Sailing` | Sailing | skills | yes | Sailing boats, travel, shipyards, crews, port tasks, sea charting and combat. (members only) |
+| `Sailing` | Sailing | skills | yes | Sailing boats, travel, shipyards, crews, port tasks, sea charting, deep sea trawling and combat. (members only) |
 | `ShootingStars` | ShootingStars | skills | yes | Crashed stars land around the world on a timer; players mine them layer by layer for stardust and trade it with Dusuri, with an optional landing announcement. |
 | `Slayer` | Slayer | skills | yes | Slayer: tasks, masters, points and rewards, the Slayer Kill Log, co-op partners, superiors, finishers, wall beasts' grab, and the slaughter and expeditious bracelets, built on the cache's Slayer tables. (members only) |
 | `Smithing` | Smithing | skills | yes | Smelting at furnaces and smithing at anvils, plus cannonballs, godswords, dragon and visage shields, barbarian spears, Varrock armour and Superheat Item. |

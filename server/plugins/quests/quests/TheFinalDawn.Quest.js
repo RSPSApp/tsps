@@ -99,7 +99,7 @@ module.exports = function registerTheFinalDawnQuest(api) {
     TaskManager,
   } = api.core;
   const { registerQuest, startTranscript, loadTranscripts, refreshQuestList } = require("../QuestRuntime");
-  const { createQuestScenes } = require("../QuestScenes");
+  const { createQuestScenes, holdSceneClicks } = require("../QuestScenes");
   const { ownsAnywhere } = require("../OwnedItems.Quests");
   const { createQuestLockpicking } = require("../QuestLockpicking");
 
@@ -716,6 +716,12 @@ module.exports = function registerTheFinalDawnQuest(api) {
   const Scenes = createQuestScenes(api, {
     recoveryAttribute: SERMON_EXIT_ATTRIBUTE,
     onEnd: (player, scene, logout) => scene.rules.afterEnd?.(logout),
+  });
+  // Only their own lines lead to the end of the trap, which lets the player go, and of Janus' interrogation, which gives the
+  // camera back: no other click may close one. The talk after the interrogation can be left as any other.
+  holdSceneClicks(api, (player) => {
+    const name = Scenes.get(player)?.name;
+    return name === "safehouse-trap" || (name === "janus-interrogation" && player.getMovementQueue().isMovementBlocked());
   });
   let quest;
 

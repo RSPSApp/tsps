@@ -9,9 +9,10 @@ const { Animation } = require("../../../src/main/typescript/elvarg/game/model/An
 const { CacheDefinitions } = require("../../../src/main/typescript/elvarg/game/cache/CacheDefinitions");
 const { Task } = require("../../../src/main/typescript/elvarg/game/task/Task");
 const { TaskManager } = require("../../../src/main/typescript/elvarg/game/task/TaskManager");
-const { VARBIT, content, setVarbit, playSound, boatName } = require("./SailingContent.Sailing");
+const { VARBIT, BUSY_AT_FACILITY, content, setVarbit, playSound, boatName } = require("./SailingContent.Sailing");
 const cargo = require("./Cargo.Sailing");
 const portTasks = require("./porttasks/Common.PortTasks");
+const { isWorking } = require("./trawling/Operate.Trawling");
 let pluginApi;
 
 const HOLD = 943;
@@ -58,6 +59,11 @@ const ITEM_OPS = 0x47e;
 const IF_EVENT_OP1 = 1 << 1;
 const HOLD_GRID_SLOTS = 239;
 
+/**
+ * Refused to whoever works a net (filmed on Open, video w-AbsPku-TM 309 s, 20 July 2026). That it comes on the click and
+ * leaves the player at their net is inferred from the same line at the helm (rsprox 948 tick 1800, 1004 tick 5593).
+ */
+const REFUSED_AT_NET = ["Open", "Deposit-all"];
 const CANNOT_STORE = "The cargo hold cannot store that item.";
 /** Every tier of cargo hold: each is "<wood> cargo hold" in the cache. */
 const HOLD_NAMES = ["Basic", "Oak", "Teak", "Mahogany", "Camphor", "Ironwood", "Rosewood"].map((wood) => `${wood} cargo hold`);
@@ -93,7 +99,22 @@ function refresh(player, boat) {
   setVarbit(player, VARBIT.SIDEPANEL_REPAIRKITS, cargo.repairKitUses(boat));
 }
 
+/** Whether the player works a trawling net, which the hold tells them; on their own boat or another's. */
+function busyAtNet(player) {
+  if (!isWorking(player)) return false;
+  player.sendMessage(BUSY_AT_FACILITY);
+  return true;
+}
+
+/** Refused where they stand: the walk to the hold would let go of the net. */
+function stayAtNet(event) {
+  const { player, definition, clickType } = event;
+  if (HOLD_NAMES.includes(definition?.getName?.()) && REFUSED_AT_NET.includes(definition.getInteractions?.()?.[clickType - 1])
+    && isWorking(player)) event.destination = { ...event.sourceLocation };
+}
+
 function openHold({ player }) {
+  if (busyAtNet(player)) return;
   const boat = heldBoat(player);
   if (!boat) return;
   const sender = player.getPacketSender();
@@ -234,7 +255,7 @@ function storeItem(player, boat, itemId, amount) {
   const wanted = Math.min(amount, plainAmount(inventory, itemId));
   const stored = cargo.store(boat, itemId, wanted);
   if (stored > 0) takePlain(inventory, itemId, stored);
-  if (stored < wanted) player.sendMessage("Your cargo hold is full.");
+  if (stored < wanted) player.sendMessage(cargo.fullLine(boat));
   return stored;
 }
 
@@ -428,6 +449,7 @@ function clickHold(event) {
 
 /** The hold's loc op "Deposit-all": everything storable, without opening it. */
 function depositAllFromLoc({ player }) {
+  if (busyAtNet(player)) return;
   depositAll(player, null);
 }
 
@@ -449,6 +471,7 @@ module.exports = {
     api.persistAttribute(WARNING_ATTRIBUTE);
     api.persistAttribute(STACKED_ATTRIBUTE);
     for (const name of HOLD_NAMES) api.onObjectInteraction(name, HOLD_ACTIONS);
+    api.onObjectRoute(stayAtNet);
     api.onInterfaceActionClick(clickHold);
     api.onCustomEvent("sailing:cargo-changed", cargoChanged);
   },

@@ -678,8 +678,8 @@ module.exports = function registerSlugMenaceQuest(api) {
     if (stepId === COND_SPACE_ORB && SIR_TIFFY_NPC_IDS.has(npcId) && !hasAnyCommorb(player)) grantReplacementCommorb(player);
   }
 
-  function travel(player, route, npc) {
-    api.emitCustomEvent("ferries:travel", { player, route, npc, handled: undefined });
+  function travel({ player, npc, startedOn }, route) {
+    api.emitCustomEvent("ferries:travel", { player, route, npc, startedOn, handled: undefined });
   }
 
   function handleDialogueAction(event) {
@@ -694,7 +694,7 @@ module.exports = function registerSlugMenaceQuest(api) {
       // The rowing trip (fade, seaslug_boat_travel, the arrival box) replaces the transcript's box.
       event.handled = true;
       event.end = true;
-      travel(player, stepId === MSG_TRAVEL_PLATFORM ? ROUTE_PLATFORM : ROUTE_WITCHAVEN, event.npc);
+      travel(event, stepId === MSG_TRAVEL_PLATFORM ? ROUTE_PLATFORM : ROUTE_WITCHAVEN);
       return;
     }
     if (stepId === ACTION_RECEIVE_TRANSCRIPTION) {

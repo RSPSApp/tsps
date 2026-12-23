@@ -345,9 +345,9 @@ function besideEvent(request) {
  */
 function travelEvent(request) {
   if (!request?.player) return;
-  const { player, npc, from, route } = request;
+  const { player, npc, from, startedOn, route } = request;
   let sailed = null;
-  const trip = { player, npc, from, action: () => { sailed = sail(player, route); } };
+  const trip = { player, npc, from, startedOn, action: () => { sailed = sail(player, route); } };
   besideEvent(trip);
   request.handled = sailed ?? trip.handled;
   request.walking = trip.walking;

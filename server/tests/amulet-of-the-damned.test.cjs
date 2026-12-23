@@ -16,7 +16,7 @@ let deathDrop;
 let dealtDamage;
 let hitResolved;
 BarrowsEquipment.register({
-  core: { Bank },
+  core: { Bank, PlayerDeathTask: { isPvpDeath: () => false } },
   onNpcDialogueCondition() {},
   getBonusManager: () => ({ update() {} }),
   getTaskManager: () => ({ submit() {} }),
@@ -77,7 +77,7 @@ test("the amulet of the damned only empowers a complete, unbroken Barrows set", 
   assert.equal(Barrows.hasDamnedSet(broken, "dharoks"), false, "a broken piece breaks the set");
 });
 
-test("an intact amulet drops on death while a used one crumbles", () => {
+test("the Barrows death hook leaves both amulets alone: NeverKeptOnDeath destroys a used one", () => {
   const full = item(Barrows.AMULET_OF_THE_DAMNED_FULL);
   const fullEvent = { player: {}, item: full, handled: false };
   deathDrop(fullEvent);
@@ -87,8 +87,8 @@ test("an intact amulet drops on death while a used one crumbles", () => {
   const used = item(Barrows.AMULET_OF_THE_DAMNED);
   const usedEvent = { player: {}, item: used, handled: false };
   deathDrop(usedEvent);
-  assert.equal(used.getId(), -1);
-  assert.equal(usedEvent.handled, true);
+  assert.equal(used.getId(), Barrows.AMULET_OF_THE_DAMNED);
+  assert.equal(usedEvent.handled, false);
 });
 
 test("an intact amulet can be dropped while a used one is destroyed", () => {

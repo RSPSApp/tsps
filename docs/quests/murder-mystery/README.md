@@ -33,7 +33,7 @@ hand-in and the post-quest lines.
 
 | Varp | Values (tick) |
 | --- | --- |
-| 192 murderquest | 0 -> 1 on "Yes." (72), 1 -> 2 at the hand-in (2248); nothing in between |
+| 192 murderquest | 0 -> 1 with "Thanks a lot!" (72), 1 -> 2 at the hand-in (2248); nothing in between |
 | 195 murdersus | the murderer from the start, 1 Anna ... 6 Frank (72: 6; 1001958 t1359 and 1001551 t10056: 4; 1001930 t1592: 3); 0 at the hand-in |
 
 The murderer is random (the Wiki; four runs, three murderers). The rest is server-side: the thread and
@@ -51,7 +51,10 @@ paper in the sack." and the print matches (`State.MESSAGE_STEPS`, `MESSAGE_VARIA
 ## The guard
 
 - Start (56-74): "What's going on here?", the guard's two lines, "Start the Murder Mystery quest?"
-  Yes. / No.
+  Yes. / No. The quest starts, with "You've started a new quest", as "Sure, I'll help!" is continued: six
+  public recordings, all alike (e.g. rsprox.com
+  [e044cb3f t126-129](https://rsprox.com/recordings/e044cb3f3e144241b5dc8ff3fa9357ec/?from=112&to=139#t129)). A chat
+  closed before that leaves it unstarted.
 - Accusing someone (233-560): after "It was one of the women/men" the guard asks "Oh really? Which
   one?" again; each name gets the box "You tell the guard who you suspect of the crime." before
   "Great work.".

@@ -1098,7 +1098,10 @@ module.exports = function registerDesertTreasureII(api) {
       if (actor?.isPlayer?.()) infection.areaEnter(actor.getAsPlayer(), { zone: "temple" });
     }
     postLeave(actor, logout) {
-      if (actor?.isPlayer?.()) infection.areaLeave(actor.getAsPlayer());
+      if (actor?.isPlayer?.()) {
+        infection.areaLeave(actor.getAsPlayer());
+        if (!logout) stranglewood.leaveCutscene(actor.getAsPlayer());
+      }
       super.postLeave?.(actor, logout);
     }
     allowSummonPet() { return false; }

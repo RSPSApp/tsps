@@ -275,6 +275,22 @@
       "menu": "Open Entrance",
       "id": 5170,
       "added": { "items": "4184=1", "ticks": 1 }
+    },
+    {
+      "table": "transports",
+      "from": [3210, 9897, 0],
+      "to": [3210, 9899, 0],
+      "menu": "Slash Web",
+      "id": 733,
+      "added": { "items": "SLASH=1", "ticks": 4 }
+    },
+    {
+      "table": "transports",
+      "from": [3210, 9899, 0],
+      "to": [3210, 9897, 0],
+      "menu": "Slash Web",
+      "id": 733,
+      "added": { "items": "SLASH=1", "ticks": 4 }
     }
   ]
 }

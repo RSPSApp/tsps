@@ -103,6 +103,9 @@ const DOOR_RETRIES = 3;
 // A transport lands within this of where the route says (boats and stairs place loosely).
 const TRANSPORT_ARRIVE_REACH = 2;
 const TRANSPORT_WAIT_TICKS = 30;
+// A web is cut by chance, one try a click: the walk up to it and the try, before the next click.
+const SLASH_WEB = "Slash Web";
+const WEB_CUT_TICKS = 6;
 // The transport rows of the charter ships: a fare of hundreds of coins, so walkTo takes one only when the script asks (`charters`).
 const CHARTER_SHIPS = "charter_ships";
 // A charter ship: a move this long is the voyage, the map answers a picked port at once, and the passenger is held a tick or two on landing.
@@ -693,9 +696,32 @@ class PlayerActions {
     return read.getEquipment().some(lit) || read.getInventory().some((item) => lit(item) && !options(item).some((o) => o === "Wear" || o === "Wield"));
   }
 
+  /**
+   * Through a web: slashed until it falls apart, as a blade may fail to cut it, then walked across before it is whole again. One that
+   * somebody else has cut just now is walked through.
+   */
+  async _cutWeb(transport, arrive, deadline) {
+    const { read, write, actions } = this.sdk.client;
+    const from = { x: transport.from[0], y: transport.from[1] };
+    const between = (loc) => chebyshev(loc, from) + chebyshev(loc, arrive) <= chebyshev(from, arrive) + 1;
+    const web = () => read.getNearbyLocs({ radius: 4 }).find((loc) => loc.id === transport.id && loc.z === arrive.z && between(loc));
+    const left = (ticks) => Math.min(ticks, Math.max(1, deadline - read.tick()));
+    let clicked = null;
+    while (web()) {
+      if (read.tick() >= deadline) return fail("timeout", "Ran out of time cutting the web", { clicked });
+      clicked = actions.clickTransport(transport);
+      if (clicked.error) return fail("blocked", clicked.error);
+      await this._waitUntil(() => !web(), left(WEB_CUT_TICKS));
+    }
+    write.walk(arrive.x, arrive.y);
+    await actions.waitForSettle(left(10), arrive);
+    return chebyshev(read.getPlayer(), arrive) === 0 ? ok("Slashed the web", { clicked }) : fail("blocked", "Did not get through the web", { clicked });
+  }
+
   /** Click a planned transport and wait to land near where it goes. */
   async _takeTransport({ transport, arrive }, deadline, { stopOnQuestion = false } = {}) {
     if (transport.type === CHARTER_SHIPS) return this._charterTo(transport, arrive, deadline);
+    if (transport.menu === SLASH_WEB) return this._cutWeb(transport, arrive, deadline);
     // A short hop (a door, a wall) lands on its one tile; longer rides (boats, stairs) land loosely.
     const from = { x: transport.from[0], y: transport.from[1], z: transport.from[2] };
     const reach = from.z === arrive.z && chebyshev(from, arrive) <= TRANSPORT_ARRIVE_REACH ? 0 : TRANSPORT_ARRIVE_REACH;

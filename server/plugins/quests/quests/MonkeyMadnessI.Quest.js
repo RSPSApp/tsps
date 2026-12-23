@@ -2233,6 +2233,8 @@ module.exports = function registerMonkeyMadnessIQuest(api) {
     // Owner-only NPCs don't outlive a logout: back in the arena, the squad (and the demon, if it
     // lives) are summoned again, so Zooknock can still send the player out.
     if (stage === STAGE_CHAPTERS && flag(player, SIGIL_USED_ATTRIBUTE)) battle.resume(player);
+    // Completed by a game mode from inside the arena, which has no way out of its own: where Zooknock would send them.
+    if (stage >= STAGE_COMPLETE && battle.inRoom(player)) player.moveTo(ATOLL_SURFACE_LANDING.clone());
   }
 
   function handleBootstrap({ player }) {

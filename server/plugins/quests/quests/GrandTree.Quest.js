@@ -1198,6 +1198,10 @@ module.exports = function registerGrandTreeQuest(api) {
   function handleLogin({ player }) {
     syncPillarDisplays({ player });
     refreshQuestList(player);
+    // Completed by a game mode from inside the cell, whose door has no option and which only the King opens: outside it.
+    if (quest.isComplete(player) && inCell(player) && player.getLocation().getX() === CELL_DESTINATION.x) {
+      teleport(player, { ...CELL_DESTINATION, x: CELL_DESTINATION.x + 1 });
+    }
     if (quest.getStage(player) === STAGE_TRAPDOOR) demonEncounter.resume(player);
     if (quest.getStage(player) === STAGE_RELEASED && player.getLocation().isWithinDistance(at(SHIPYARD_OFFICE), 3)) {
       ensureOfficeForeman(player);

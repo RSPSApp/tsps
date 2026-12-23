@@ -240,3 +240,13 @@ Missing from Annihilation, because they also hold permanent-only values and are 
 Also missing from Annihilation with `Gates`: the raid and protected-boss entrances, and its 500,000 raid lobby rule.
 
 Using food on a follower or the requested book on a library customer is refused too (`content:closed`), and a refused Hero pickpocket with 80 Thieving still completes the Ardougne diary task (Wiki, 11 February 2026).
+
+## Completed quests (`deadman/Quests.DeadmanMode.js`)
+
+What a character has done from the start is its iteration's `completed` in `data/iterations.json`. It is completed at every login, so characters made before the list get it too, and as Tutorial Island ends (never while on it). It goes the way a league's start quests do (`league:complete-quests`): quest points and unlocks, no experience, no item rewards, no line per quest. A quest under way finishes the same way; its items stay where they are, and a quest already complete keeps what it paid. Anything done beyond the list is left alone.
+
+**Annihilation** (Wiki: Deadman: Annihilation, "Autocompleted quests", revision 15275551): 30 quests, Alfred Grimhand's Barcrawl and Barbarian Training. A first login there (rsprox 236/03915) has the same ones plus Learning the Ropes: 31 quests, 67 quest points, an inventory with only the Deadman's skull, and no experience but Herblore's 174 (level 3), with the level's line. It also shows the Phoenix Gang (varp 145 at 10), given here to a character who has not picked one.
+
+Two places could only be left with the quest's help, so a login there moves the character out once the quest is complete: Monkey Madness I's final battle (to where Zooknock sends a player) and the Grand Tree's cell (to the outside of its door). The destinations are the quests' own.
+
+**Not built or different:** the quest items the combat tutors hold for a character (the recording's "Talk to any Combat Tutor in Lumbridge to receive quest items they are holding for you."; Wiki: Karamjan monkey greegree, M'speak amulet, ghostspeak amulet and magic secateurs) are not offered: no source gives their dialogue. The music tracks unlock without their lines, as in Grid Master; the recording shows a line for some of them. Herblore's two levels give no Skull Points: what a new character's points come from is not known.

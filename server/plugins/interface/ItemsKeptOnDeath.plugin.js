@@ -92,9 +92,13 @@ function neverKept(item) {
   return query.neverKept === true;
 }
 
-/** An untradeable a PvP death takes for the killer (SlayerHelmet's black mask (i), `items:lost-to-pvp-killer`). */
+/**
+ * An untradeable a PvP death takes for the killer: one that comes apart (an upgraded Nightmare staff), or what its plugin
+ * says (`items:lost-to-pvp-killer` { item, wildernessLevel, lost }: SlayerHelmet's black mask (i)).
+ */
 function lostToPvpKiller(item, settings) {
-  if (!settings.playerKill) return false;
+  if (!settings.playerKill || item.isLostOnDeath()) return false;
+  if (item.getDefinition().getDeathComponents().length > 0) return true;
   const query = { item, wildernessLevel: settings.wildernessLevel, lost: false };
   pluginApi.emitCustomEvent("items:lost-to-pvp-killer", query);
   return query.lost === true;
@@ -157,11 +161,14 @@ function getDeathItems(player, toKeep, settings, cosmetic = []) {
       pluginApi.emitCustomEvent("gravestones:makes-grave", itemGrave);
       makesGrave = itemGrave.makesGrave;
     }
+    // What the killer gets never reaches the grave (Permanent Deadman's takes the other untradeables).
+    const lostToKiller = !protectedItems.has(item) && lostToPvpKiller(item, settings);
+    if (lostToKiller) makesGrave = false;
     const tradeable = item.isPlayerTradeable();
     // A mode that never keeps an item (an Ultimate Ironman, untradeables too), as the death asks it.
     const modeLoses = core.PluginManager.emitShouldKeepItemOnDeath(player, item) === false;
     const lostOnDeath = !protectedItems.has(item)
-      && (modeLoses || tradeable || item.isLostOnDeath() || makesGrave || lostToPvpKiller(item, settings));
+      && (modeLoses || tradeable || item.isLostOnDeath() || makesGrave || lostToKiller);
     items.push({
       slot: items.length,
       itemId: item.getId(),

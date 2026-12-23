@@ -886,13 +886,13 @@ async function screen(f) {
 }
 
 test("the Items Kept on Death screen shows that death in the caves with its toggles off", async (t) => {
-  const items = { "Fire cape": "kept", "Infernal cape": "kept", "Infernal cape (l)": "kept", "Dharok's helm": "lost", "Abyssal whip": "lost" };
+  const items = { "Fire cape": "kept", "Infernal cape (l)": "kept", "Dharok's helm": "lost", "Abyssal whip": "lost" };
   const risks = [];
   for (const at of [SOUTH, REVENANTS]) {
     const f = await alone(t, { at });
     const shown = await screen(f);
     assert.deepEqual(shown.toggles, [1, 0, 0, 0], "skulled, and nothing else turned on");
-    assert.deepEqual(shown.items, items, "the capes break and stay, or are paid for; no grave");
+    assert.deepEqual(shown.items, { ...items, "Infernal cape": at === SOUTH ? "kept" : "lost" }, "the capes break and stay, or are paid for; no grave");
     risks.push(shown.risk);
     f.victim.player.getPacketSender().sendInterfaceRemoval();
     assert.deepEqual(byMonster(f).grave, []);
@@ -906,6 +906,26 @@ test("the Items Kept on Death screen shows that death in the caves with its togg
   const { held } = byMonster(f);
   assert.deepEqual(held.filter((name) => !/broken|mangled/.test(name)), top, "the three it shows are the three that stay");
   assert.ok(!Object.values(rest).includes("grave"));
+});
+
+/** Untradeables such a death takes; the deep ones break and stay up to level 20. */
+const TAKEN = ["BARROWS_GLOVES", "BARRELCHEST_ANCHOR", "NEITIZNOT_FACEGUARD", "VOLATILE_NIGHTMARE_STAFF", "RUNE_POUCH", "DIVINE_RUNE_POUCH", "BLACK_MASK_I_",
+  "SARAS_BLESSED_SWORD_FULL_", "VIGGORAS_CHAINMACE", "CRAWS_BOW", "THAMMARONS_SCEPTRE", "WEBWEAVER_BOW"];
+const TAKEN_DEEP = ["INFERNAL_CAPE", "FIGHTER_TORSO", "VOID_KNIGHT_TOP", "ELITE_VOID_TOP", "DIZANAS_QUIVER"];
+
+test("the screen shows as lost the untradeables that death takes, and as kept those it leaves", async (t) => {
+  for (const [at, lost, kept] of [[SOUTH, TAKEN, TAKEN_DEEP], [REVENANTS, [...TAKEN, ...TAKEN_DEEP], []]]) {
+    const names = [...lost, ...kept, "FIRE_CAPE"];
+    const f = await alone(t, { at, give: (player) => names.forEach((name) => player.getInventory().addItem(new core.Item(I[name], 1))) });
+    const { items } = await screen(f);
+    f.victim.player.getPacketSender().sendInterfaceRemoval();
+    const label = (name) => nameOf(I[name]);
+    assert.deepEqual(items, Object.fromEntries(names.map((name) => [label(name), lost.includes(name) ? "lost" : "kept"])));
+    const { held, grave } = byMonster(f);
+    // The mask's imbue comes back as its scroll.
+    assert.deepEqual(held.filter((name) => name !== "Scroll of Imbuing"), [...kept, "FIRE_CAPE"].map((name) => `${label(name)} (broken)`).sort());
+    assert.deepEqual(grave, []);
+  }
 });
 
 test("the screen shows the grave where a death makes one: elsewhere in the Wilderness, in a league and for a bot", async (t) => {

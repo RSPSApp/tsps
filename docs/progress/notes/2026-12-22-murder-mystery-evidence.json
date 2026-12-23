@@ -1,0 +1,4 @@
+{
+  "item": "Quests/Murder Mystery",
+  "note": "2026-12-22, branch fix/murder-mystery-evidence-rsprox-parity: the guard takes the carried evidence as \"You hand over all the evidence.\" is continued, with \"Please accept this reward from the family!\"; it went with the rewards, one line later. All five public rsprox.com recordings of the hand-in (revisions 241 to 243, normal worlds) agree. A chat closed before the reward can be had again (ours; no public recording). Verified by server/tests/murder-mystery-evidence.test.cjs. Existing task statuses unchanged."
+}

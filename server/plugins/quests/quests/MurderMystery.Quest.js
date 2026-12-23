@@ -70,8 +70,9 @@ module.exports = function registerMurderMysteryQuest(api) {
     player.getPacketSender().sendConfig(VARPS.MURDERER, id >= 1 && id <= SUSPECTS.length ? id : 0);
   }
 
-  /** What the guard takes: the thread and the killer's print (the Wiki: the rest may be dropped once matched). */
+  /** The thread and the killer's print (the Wiki: the rest may be dropped once matched), unless the guard has them already. */
   function hasHandInEvidence(player) {
+    if ((attr(player, ATTRIBUTES.EVIDENCE) & EVIDENCE.HANDED_OVER) !== 0) return true;
     return has(player, murderer(player).thread) && has(player, I.KILLERS_PRINT);
   }
 
@@ -89,17 +90,21 @@ module.exports = function registerMurderMysteryQuest(api) {
     return journal(player, stage(player), STAGES);
   }
 
-  /** Every completion takes the evidence, the guard's hand-in and a quest command alike. */
-  function grantReward(player) {
-    // The bank's copies go too: the Wiki's silver necklace "will disappear if a player has it in their bank
-    // or inventory upon finishing the quest" (Ours: every evidence item alike).
-    const containers = [player.getInventory(), ...Array.from({ length: Bank.TOTAL_BANK_TABS }, (_, tab) => player.getBank(tab))];
+  function removeEvidence(player, containers) {
     for (const container of containers) {
       for (const itemId of EVIDENCE_ITEM_IDS) {
         const amount = container.getAmount(itemId);
         if (amount > 0) container.deleteNumber(itemId, amount);
       }
     }
+  }
+
+  /** Every completion takes what evidence is left, the guard's hand-in and a quest command alike. */
+  function grantReward(player) {
+    // The bank's copies go too: the Wiki's silver necklace "will disappear if a player has it in their bank
+    // or inventory upon finishing the quest" (Ours: every evidence item alike).
+    const containers = [player.getInventory(), ...Array.from({ length: Bank.TOTAL_BANK_TABS }, (_, tab) => player.getBank(tab))];
+    removeEvidence(player, containers);
     player.getSkillManager().addExperiences(Skill.CRAFTING, 1406);
     giveReward(player, I.COINS, 2000);
   }
@@ -192,16 +197,25 @@ module.exports = function registerMurderMysteryQuest(api) {
 
   const proven = (player) => stage(player) === STAGES.STARTED && conclusiveEvidence(player) && hasHandInEvidence(player);
 
-  /** "You hand over all the evidence.": the proof is checked again; lost on the way, the guard stops there. */
+  /**
+   * "You hand over all the evidence.": the proof is checked again; lost on the way, the guard stops there. Continued,
+   * he takes everything carried, as "Please accept this reward from the family!" opens (rsprox.com
+   * e044cb3f3e144241b5dc8ff3fa9357ec t797 and four more recordings). Ours: he remembers it, so a chat closed on that
+   * line can be had again for the reward.
+   */
   function handOver(event) {
-    if (!proven(event.player)) event.end = true;
+    const { player } = event;
+    if (!proven(player)) {
+      event.end = true;
+      return;
+    }
+    event.after = () => {
+      setAttr(player, ATTRIBUTES.EVIDENCE, attr(player, ATTRIBUTES.EVIDENCE) | EVIDENCE.HANDED_OVER);
+      removeEvidence(player, [player.getInventory()]);
+    };
   }
 
-  /**
-   * The completion step: the proof once more, then the evidence goes and the quest completes together.
-   * Ours: live takes the evidence one line earlier, as "You hand over all the evidence." is continued
-   * (t2247); taking it here means a chat closed on "Please accept this reward" keeps both.
-   */
+  /** The completion step: the proof once more, then the quest completes. */
   function complete(player) {
     if (!proven(player)) return;
     setAttr(player, ATTRIBUTES.MURDERER, 0);

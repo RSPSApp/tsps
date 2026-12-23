@@ -644,8 +644,8 @@ cache answers any read. How that is built:
   `isWidgetHidden`, `getWidgetScripts`, `getVarp`, `getVarbit`. Varps and varbits are kept for good in `widgets.vars`; the agent MCP's per-call log
   (`client`) is emptied on each call and is not a source.
 - **Static layout (`static`, from the cache's gamevals):** `interfaceName(group)`, `interfaceComponents(group)`, `componentName(uid)`,
-  `componentId("bank:items")`. The cache holds names, not widget geometry or default text; the client draws geometry from its own cache, which a script
-  does not need.
+  `componentId("bank:items")`. `interfaceComponents` gives a component's own `text` too (a button's label the server never sends). Widget geometry is
+  not there: only `getQuestHelperSnapshot` carries an open interface's places, models, hidden flags and window title, because Quest Helper solves puzzles from them.
 - **Clicks on any widget:** `sendClickComponent`, `sendClickComponentWithOption`, `sendClickInterfaceOption`, `sendWidgetDrag`, `sendLocalTrigger` and
   the other click builders; `sdk.client.write.send(message)` is the generic fallback.
 

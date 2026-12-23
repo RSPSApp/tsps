@@ -185,7 +185,7 @@ function dig(event) {
   // Wiki: the dig summons the target's fight; dig again once it is beaten.
   if (target.encounter && trail.state.defeated !== true) {
     const fight = { ...trail, step: target };
-    if (!Runtime.liveEncounter(player, fight)) Runtime.summon(player, fight);
+    if (!Runtime.encounterOn(player, fight)) Runtime.summon(player, fight);
     return;
   }
   player.sendMessage(COOLS);

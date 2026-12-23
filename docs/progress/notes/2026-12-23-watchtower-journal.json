@@ -1,0 +1,8 @@
+{
+  "item": "Quests/Watchtower",
+  "note": "2026-12-23, branch fix/journals-helper-lines-1: the journal says what Toban wants and that his dragon bones are carried, that the north-east guard has a rock cake, and 'Gor nod' for the fourth skavid, all lines Quest Helper compares, so its guide moves on at each. The end of the journal follows RuneScape 3's. Sources are in docs/quests/watchtower/README.md. Verified by server/tests/watchtower-journal.test.cjs and the real Quest Helper bridge at Toban, the battlement and the skavids. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/watchtower/Journal.Watchtower.js",
+    "server/tests/watchtower-journal.test.cjs"
+  ]
+}

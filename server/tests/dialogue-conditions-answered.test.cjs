@@ -179,6 +179,8 @@ function askEveryCondition() {
           names.set(name, (names.get(name) ?? 0) + 1);
           // One of many of a name (every banker) is asked for one player.
           for (const who of names.get(name) > 4 ? all.slice(2, 3) : all) {
+            // A pet's page is its owner's talk: the NPC asked of follows the player (Pets' current follower).
+            who.setAttribute("pets:current", event.npc);
             const answer = PM.emitNpcDialogueCondition({ player: who, ...event, playing: { page, variant: variant || undefined }, text, stepId })
               ?? dialogues.combatLevelCondition(who, text) ?? dialogues.skillLevelCondition(who, text)
               ?? commonCondition(api, who, page, stepId, text);
@@ -188,7 +190,7 @@ function askEveryCondition() {
       }
     }
   }
-  for (const who of all) { who.setRegistered(false); core.TaskManager.cancelTasks(who); }
+  for (const who of all) { who.setAttribute("pets:current", null); who.setRegistered(false); core.TaskManager.cancelTasks(who); }
   return [...asked.values()];
 }
 

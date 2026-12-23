@@ -78,6 +78,7 @@ const api = {
   onInterfaceActionClick: (handler) => hooks.clicks.push(handler),
   onCustomEvent: (name, handler) => hooks.events.set(name, [...(hooks.events.get(name) ?? []), handler]),
   onNpcDialogueCondition: (handler) => hooks.conditions.push(handler),
+  onNpcDialogueVariant() {},
   emitCustomEvent: (name, request) => {
     quetzalEvents.push([name, request]);
     if (name === "quest:is-complete") request.complete = completeQuests.has(request.key);

@@ -1299,6 +1299,7 @@ function dropFor(player, npc, npcId, location, damagers = []) {
   // room a player died in with the NPC, and nowhere else.
   const where = { player, npc, npcId, location, public: false, area: undefined, exit: undefined, lostWithDeath: false };
   pluginApi.emitCustomEvent("npc-drops:location", where);
+  landing(player, npc, npcId, drops, where);
   const landed = [];
   const items = lostInDeath(where) ? []
     : placeDrops(player, drops, where.location, where.public === true ? { public: true } : {}, where.area, landed);
@@ -1308,6 +1309,14 @@ function dropFor(player, npc, npcId, location, damagers = []) {
   // for a plugin that takes them through the ground pickup path (the League minion's auto-loot).
   pluginApi.emitCustomEvent("npc-drops:placed", { player, npc, npcId, drops, items });
   return drops.length;
+}
+
+/**
+ * "npc-drops:landing" { player, npc, npcId, boss, drops, location, area }: a kill's drops are about to land at
+ * `location`. A listener may change a drop's `itemId`, or give it `meta` and `ground` (see {@link placeDrops}).
+ */
+function landing(player, npc, npcId, drops, { location, area = player.getPrivateArea?.() }) {
+  pluginApi?.emitCustomEvent("npc-drops:landing", { player, npc, npcId, boss: isBoss(npcId), drops, location, area });
 }
 
 /**
@@ -1348,7 +1357,7 @@ function droppedItemId(drop) {
  * Puts rolled drops on the ground for `player` (noted where the table says), or auto-collected items in the
  * pack (including currency when a worn ring of wealth has Coin collection on). A drop may carry its own `ground`
  * ({ goesGlobal, despawnDelay }, as ItemOnGroundManager.registerLocation takes them) for a stack
- * that lies longer or stays the killer's; every other drop keeps the placement's options. Returns the placed piles;
+ * that lies longer or stays the killer's; every other drop keeps the placement's options. Its `meta` goes on the item. Returns the placed piles;
  * `landed` gets every pile a drop ended up in, those already there included.
  */
 function placeDrops(player, drops, location, placement = {}, area = undefined, landed = []) {
@@ -1363,14 +1372,14 @@ function placeDrops(player, drops, location, placement = {}, area = undefined, l
     if (drop.autoCollect === true || (CURRENCY_IDS.has(drop.itemId) && isWearingRingOfWealth(player) && autoCollectCurrencies(player))) {
       // Into the pack up to the stack cap; anything past it drops to the ground as usual.
       const inventory = player.getInventory();
-      const collected = inventory.getAddableAmount(new Item(drop.itemId, amount));
-      if (collected > 0) inventory.adds(drop.itemId, collected);
+      const collected = inventory.getAddableAmount(new Item(drop.itemId, amount, drop.meta));
+      if (collected > 0) inventory.add(new Item(drop.itemId, collected, drop.meta));
       amount -= collected;
       if (amount <= 0) continue;
     }
     const itemId = droppedItemId(drop);
     const lifetime = dropLifetime(player, itemId, options, area);
-    const item = new Item(itemId, amount);
+    const item = new Item(itemId, amount, drop.meta);
     const stackable = item.getDefinition && item.getDefinition()
       ? item.getDefinition().isStackable()
       : false;
@@ -1381,7 +1390,7 @@ function placeDrops(player, drops, location, placement = {}, area = undefined, l
       if (pile) landed.push(pile);
     } else {
       for (let i = 0; i < amount; i++) {
-        const pile = itemOnGroundManager.registerLocation(player, new Item(itemId, 1), location, area, lifetime);
+        const pile = itemOnGroundManager.registerLocation(player, new Item(itemId, 1, drop.meta), location, area, lifetime);
         placed.push(pile);
         if (pile) landed.push(pile);
       }
@@ -1512,6 +1521,8 @@ function groundOptions(event) {
  */
 function placeRolled({ player, drops, location, area, exit, lostWithDeath, npc, npcId }) {
   const landed = [];
+  const killed = npcId ?? npc?.getId?.();
+  if (Number.isInteger(killed)) landing(player, npc ?? null, killed, drops, { location, area });
   if (!lostInDeath({ player, npc, area, exit, lostWithDeath })) placeDrops(player, drops, location, {}, area, landed);
   markLanded(landed, { exit, lostWithDeath });
   if (Number.isInteger(npcId)) reportLoot(player, npcId, drops);

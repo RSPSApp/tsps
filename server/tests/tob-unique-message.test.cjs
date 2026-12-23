@@ -58,6 +58,7 @@ function vault(t, group, mode = null) {
   if (mode) { raid.mode = mode; raid.overallTicks = 0; }
   for (const f of group) raid.member(f.p).roomStats("VERZIK").damage = 100;
   t.mock.method(Math, "random", () => 0);
+  for (const f of group) raid.member(f.p).tookPart = true;
   const room = raid.buildRoom("REWARDS");
   for (const f of group) { raid.arrive(f.p, room); f.p.needsPlacement = false; f.p.getPacketSender().sendInterfaceRemoval(); }
   t.after(() => { if (Raid.raids.has(raid.id)) raid.dispose(); });

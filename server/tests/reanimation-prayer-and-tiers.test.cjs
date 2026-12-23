@@ -31,7 +31,7 @@ function actor(t) {
   p.setUsername("reanimate" + p.getIndex());
   p.setRegistered(true);
   p.setAttribute("bot-skip-persistence", true);
-  p.setLocation(new core.Location(3200, 3200, 0));
+  p.setLocation(new core.Location(1706, 3880, 0));
   p.needsPlacement = false;
   const messages = [];
   t.mock.method(p.getPacketSender(), "sendMessage", (message) => { messages.push(message); return p.getPacketSender(); });

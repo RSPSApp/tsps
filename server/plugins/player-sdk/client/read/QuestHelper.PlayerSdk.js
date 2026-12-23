@@ -28,6 +28,7 @@ class SdkReadQuestHelper {
   getQuestHelperSnapshot({ radius = 32 } = {}) {
     const view = track(this.player(), this.core.World); // what the client was sent
     const me = this.getPlayer();
+    const looks = view.scene?.players.get(view.scene.localIndex)?.appearance; // its own appearance block, as last sent
     const base = (tile) => ((tile >> 3) - 6) * 8;
     const items = (list) => list.map((item) => ({ id: item.id, quantity: item.amount ?? item.count ?? 1, slot: item.slot }));
     const skills = {};
@@ -45,10 +46,10 @@ class SdkReadQuestHelper {
       return held.has(index) ? index : -1;
     };
     return {
-      hintArrowNpcIndex: -1,
+      hintArrowNpcIndex: view.hint?.kind === "npc" ? view.hint.index : -1, // the arrow the client was last sent, as its own hint arrow
       varps: { ...view.widgets.vars.varps }, varbits: { ...view.widgets.vars.varbits }, varbitDefinitions: {}, questStates: {},
       inventory: items(this.getInventory()), equipment: items(this.getEquipment()),
-      localPlayer: { index: me.index, name: me.name, x: me.x, y: me.y, plane: me.z },
+      localPlayer: { index: me.index, name: me.name, x: me.x, y: me.y, plane: me.z, ...(looks ? { gender: looks.gender } : {}) },
       skills,
       npcs: npcs.map((npc) => ({
         index: npc.index, ecsIndex: npc.index, id: npc.id, transformedId: npc.id, name: npc.name ?? "", x: npc.x, y: npc.y, plane: npc.z,

@@ -140,7 +140,13 @@ module.exports = function registerANightAtTheTheatre(api) {
     // The client stores this quest's progress on the native even grid
     // (0, 2, ..., 86); the durable mid-conversation stages 31, 33, 35 and 41 are
     // values OSRS never sends, so they round up to the next native value.
-    varbitValue(stage) { return stage >= 80 ? 86 : (stage % 2 ? stage + 1 : stage); },
+    // Native 14 is the head taken off and 16 the head handed over (1695). The latter is the durable 14; the former goes by the attribute.
+    varbitValue(stage, player) {
+      if (stage >= 80) return 86;
+      if (stage >= 10 && stage < 14 && value(player, HEAD_ATTRIBUTE)) return 14;
+      if (stage === 14) return 16;
+      return stage % 2 ? stage + 1 : stage;
+    },
     rewardLines: ["Four antique lamps (20,000 combat XP each, level 50+)", "A friend of Sugadinti"],
     onReward: claimLamps,
     buildJournal(player) {
@@ -332,6 +338,7 @@ module.exports = function registerANightAtTheTheatre(api) {
       if (!held(player, I.RANIS_HEAD)) player.getInventory().adds(I.RANIS_HEAD, 1);
       // Native stage 14 here; this plugin's durable 14 already means "handed over", so saves keep it.
       player.setAttribute(HEAD_ATTRIBUTE, 1);
+      quest.setStage(player, stage(player)); // sends that 14
     });
     later(player, 6, () => {
       removingHead.delete(player);

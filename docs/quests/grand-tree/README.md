@@ -147,6 +147,7 @@ The pillars have no such delay: the twig goes on the tick after the last step (3
 **Inferred:** Open on the chest and going down the trapdoor again after the demon's defeat take the same delay as the
 recorded op on the same loc. **Ours:** a player moved, killed or logged out in the delay gets nothing, and world clicks on
 its last tick are dropped.
+
 ## Chat heads (public rsprox.com recordings)
 
 Live sends a chat animation with every spoken line. `server/plugins/quests/data/grand-tree-chatheads.json` holds it for the

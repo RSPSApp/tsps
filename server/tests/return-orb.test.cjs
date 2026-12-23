@@ -10,7 +10,7 @@ const { MultiChatboxPrompt } = require("../dist/game/model/menu/MultiChatboxProm
 
 const ORB = { id: 29712, x: 2101, y: 3917 };
 const BESIDE = [2101, 3918, 0];
-const DOCK = [2621, 3686, 0];
+const MARKETPLACE = [2645, 3672, 0];
 const TELEPORT = 1;
 const PONDER = 2;
 const ANSWERS = ["Yes.", "Yes, and don't ask again.", "No."];
@@ -18,11 +18,17 @@ let UNCLAIMED;
 
 before(async () => {
   h.key = "waterfall_quest";
-  await h.setup([[2101, 3917], [2621, 3686]]);
+  await h.setup([[2101, 3917], [2645, 3672]]);
   ({ UNCLAIMED } = require("../plugins/items/diaryrewards/ReturnOrb.DiaryRewards")._test);
 });
 after(() => h.teardown());
 
+/** Within two tiles of the marketplace's middle, on a free one. */
+function assertInMarketplace(f) {
+  const [x, y, z] = tile(f);
+  assert.ok(Math.abs(x - MARKETPLACE[0]) <= 2 && Math.abs(y - MARKETPLACE[1]) <= 2 && z === 0, String([x, y, z]));
+  assert.equal(h.core.RegionManager.blocked(f.player.getLocation(), null), false);
+}
 const tile = (f) => { const at = f.player.getLocation(); return [at.getX(), at.getY(), at.getZ()]; };
 
 function actor(t, { claimed = true } = {}) {
@@ -61,7 +67,7 @@ test("Teleport asks, and Yes. goes to Rellekka; the next one asks again", async 
   assert.deepEqual([tile(f), menu(f)], [BESIDE, null]);
   await click(f, TELEPORT);
   await answer(f, "Yes.");
-  assert.deepEqual(tile(f), DOCK);
+  assertInMarketplace(f);
   backToTheOrb(f);
   await click(f, TELEPORT);
   assert.deepEqual(menu(f), ANSWERS);
@@ -71,13 +77,13 @@ test("don't ask again is kept until Ponder's plain Yes.", async (t) => {
   const f = actor(t);
   await click(f, PONDER);
   await answer(f, "Yes, and don't ask again.");
-  assert.deepEqual(tile(f), DOCK);
+  assertInMarketplace(f);
   backToTheOrb(f);
   await click(f, TELEPORT);
   assert.equal(menu(f), null, "no question");
   h.ticks(f, 6);
   f.player.needsPlacement = false;
-  assert.deepEqual(tile(f), DOCK);
+  assertInMarketplace(f);
   backToTheOrb(f);
   await click(f, PONDER);
   await answer(f, "Yes.");

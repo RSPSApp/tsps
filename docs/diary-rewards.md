@@ -150,7 +150,7 @@ Worn Rada's blessing 1 to 4 give a 2/4/6/8% chance, per landed fish, of the same
 In Lunar Isle's bank a table becomes the [Return Orb](https://oldschool.runescape.wiki/w/Return_Orb) once the elite Fremennik Diary is complete (cache: loc 29712 on `fremennik_diary_elite_complete`). It works once the reward is claimed.
 
 - Teleport asks "Would you like to be teleported back to Rellekka?" and casts a Lunar teleport. "Yes, and don't ask again." is saved, and later uses skip the question.
-- Inferred, as no recording has the orb: the landing at Lokar's dock (as when the Moon Clan sends a player back), the refusal before the claim, and that Ponder always asks and its plain "Yes." brings the question back.
+- Inferred, as no recording has the orb: the exact landing (a free tile around where the Fremennik sea boots land; the Wiki's [Rellekka](https://oldschool.runescape.wiki/w/Rellekka) page only says the Moon Clan's trip, which the orb replaces, goes to the marketplace), the refusal before the claim, and that Ponder always asks and its plain "Yes." brings the question back.
 - The unit is `server/plugins/items/diaryrewards/ReturnOrb.DiaryRewards.js`; tests: `server/tests/return-orb.test.cjs`.
 
 ## Kandarin headgear and normal trees

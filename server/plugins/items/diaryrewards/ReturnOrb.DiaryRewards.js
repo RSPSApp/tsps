@@ -9,13 +9,15 @@
  * Ours, as there is no recording of the orb:
  * - Ponder always asks, and its plain "Yes." brings the question back to Teleport.
  * - The refusal before the claim.
- * - The landing: Lokar's dock, where MoonClanSeal.plugin.js puts a player the Moon Clan sends back. The Wiki says the orb
- *   replaced that trip.
+ * - The exact landing: a free tile around where the Fremennik sea boots land. The Wiki's Rellekka page has the Moon Clan
+ *   send a player to "the Rellekka marketplace", and the orb "can be used instead".
  */
+const Rewards = require("./Common.DiaryRewards");
+
 const QUESTION = "Would you like to be teleported back to Rellekka?";
 const UNCLAIMED = "You need to claim the elite Fremennik Diary's reward to use the orb.";
 const DONT_ASK_ATTRIBUTE = "diary-rewards:return-orb-dont-ask";
-const RELLEKKA_DOCK = [2621, 3686, 0];
+const RELLEKKA = Rewards.DATA.destinations.rellekka; // the marketplace
 /** The Wilderness level above which a teleport is refused; Lunar Isle has none. */
 const WILDERNESS_LEVEL = 20;
 /** The orb is one tile: the player still stands beside it when they answer. */
@@ -32,9 +34,9 @@ function claimed(player) {
 
 function toRellekka(player) {
   const { TeleportHandler, TeleportType } = core;
-  const dock = new core.Location(...RELLEKKA_DOCK);
-  if (!TeleportHandler.checkReqs(player, dock, WILDERNESS_LEVEL)) return;
-  TeleportHandler.confirm(player, dock, () => TeleportHandler.teleport(player, dock, TeleportType.LUNAR, false), WILDERNESS_LEVEL);
+  const tile = Rewards.landingTile(RELLEKKA);
+  if (!TeleportHandler.checkReqs(player, tile, WILDERNESS_LEVEL)) return;
+  TeleportHandler.confirm(player, tile, () => TeleportHandler.teleport(player, tile, TeleportType.LUNAR, false), WILDERNESS_LEVEL);
 }
 
 function ask(player, orb) {
@@ -65,7 +67,7 @@ function teleport(player, orb) {
 }
 
 function describeTeleports({ list }) {
-  list.push({ path: ["Diary rewards", "Return Orb"], key: "rellekka", name: "Rellekka", tile: [...RELLEKKA_DOCK] });
+  list.push({ path: ["Diary rewards", "Return Orb"], key: "rellekka", name: "Rellekka", tile: [...RELLEKKA.tile] });
 }
 
 module.exports = function attachReturnOrb(pluginApi) {

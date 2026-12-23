@@ -25,10 +25,10 @@ The doors are Gate of War, Rickety door, Oozing barrier and Portal of Death. The
 | --- | --- |
 | Into the gap | No |
 | Out of the gap | On each click, about 7 times in 10; otherwise you pass freely |
-| Anywhere, in a league or Grid Master | No |
+| Anywhere, in a league, Grid Master or on a Deadman world | No |
 | Anywhere, once all four rewards are claimed (Wiki) | No |
 
-**The free pass is an estimate.** The Wiki says only that the second doors are "occasionally asking" (Stronghold of Security, revision 15431281). In recordings of ordinary worlds, by players who had not finished the Stronghold, 38 of 123 clicks on the way out passed without a question: 31%, with a 95% range of 23-40%. Here it is 30%. Each click rolls again, also at a door that has just asked. None of the 78 recorded ways into a gap asked, apart from the first door's greeting (below), and neither did any of the 88 ways out in leagues and Grid Master.
+**The free pass is an estimate.** The Wiki's Stronghold of Security page (revision 15431281) says in its Trivia: "These doors also have a chance to not prompt such questions." It gives no number. In recordings of ordinary worlds, by players who had not finished the Stronghold, 38 of 123 clicks on the way out passed without a question: 31%, with a 95% range of 23-40%. Here it is 30%. Each click rolls again, also at a door that has just asked. None of the 78 recorded ways into a gap asked, apart from the first door's greeting (below), and neither did any of the 88 ways out in leagues and Grid Master. On a Deadman world the doors never ask either (the Wiki's Changes, 27 November 2024, for special worlds); no recording of them there was looked for. Count Check's offer is unchanged.
 
 **Any answer passes.** The door gives that answer's response, and on its continue, opens. Two recorded wrong answers passed (rsprox 900071, tick 2580; 911348, tick 990); one was followed by a new question (911348, tick 982). The Wiki's transcripts have every wrong answer lead on to another question, the two recorded ones included, so when that happens is not known.
 

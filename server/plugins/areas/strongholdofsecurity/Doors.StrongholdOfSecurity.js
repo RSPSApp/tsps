@@ -161,12 +161,15 @@ function open(event) {
   return true;
 }
 
+/** The doors never speak on a Deadman world either (Wiki, Stronghold of Security, Changes, 27 November 2024); Count Check's offer is not theirs. */
+const deadmanWorld = () => pluginApi.getPluginConfig("DeadmanMode:enabled", false) === true;
+
 function openNow(event) {
   const { player, object } = event;
   const name = event.definition?.getName?.() ?? ObjectDefinition.forId(object.getId())?.getName?.();
   const from = player.getLocation();
   const to = passage(object, from);
-  if (leavesGap(object, name, from, to) && !Data.isComplete(player) && !Data.inSpecialMode(pluginApi, player) && Math.random() >= FREE_CHANCE) {
+  if (leavesGap(object, name, from, to) && !Data.isComplete(player) && !Data.inSpecialMode(pluginApi, player) && !deadmanWorld() && Math.random() >= FREE_CHANCE) {
     ask(player, name, to);
   } else {
     pass(player, to);

@@ -9,7 +9,7 @@ const { Animation } = require("../../../src/main/typescript/elvarg/game/model/An
 const { CacheDefinitions } = require("../../../src/main/typescript/elvarg/game/cache/CacheDefinitions");
 const { Task } = require("../../../src/main/typescript/elvarg/game/task/Task");
 const { TaskManager } = require("../../../src/main/typescript/elvarg/game/task/TaskManager");
-const { VARBIT, content, setVarbit, playSound, boatName } = require("./SailingContent.Sailing");
+const { VARBIT, BUSY_AT_FACILITY, content, setVarbit, playSound, boatName } = require("./SailingContent.Sailing");
 const cargo = require("./Cargo.Sailing");
 const portTasks = require("./porttasks/Common.PortTasks");
 const { isWorking } = require("./trawling/Operate.Trawling");
@@ -60,10 +60,9 @@ const IF_EVENT_OP1 = 1 << 1;
 const HOLD_GRID_SLOTS = 239;
 
 /**
- * Filmed on opening the hold (video w-AbsPku-TM 309 s, 20 July 2026). That it comes on the click and leaves the
- * player at their net is inferred from the same line at the helm (rsprox 948 tick 1800, 1004 tick 5593).
+ * Refused to whoever works a net (filmed on Open, video w-AbsPku-TM 309 s, 20 July 2026). That it comes on the click and
+ * leaves the player at their net is inferred from the same line at the helm (rsprox 948 tick 1800, 1004 tick 5593).
  */
-const BUSY_AT_FACILITY = "You cannot do that while operating a boat facility.";
 const REFUSED_AT_NET = ["Open", "Deposit-all"];
 const CANNOT_STORE = "The cargo hold cannot store that item.";
 /** Every tier of cargo hold: each is "<wood> cargo hold" in the cache. */

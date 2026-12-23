@@ -405,6 +405,14 @@ Bounty tasks, Repair kits).
   takes them no nearer, "I can't reach that!" (captured). The client faces a target in another
   world view from where the player stands in the world, relative to the deck it turns with
   (`PlayerMovementSync.acrossDeckOrientation`).
+- **Not from a facility.** At the helm an Attack click on any NPC, at sea or ashore, is answered on its tick with "You
+  cannot do that while operating a boat facility." (rsprox, 13 clicks, such as 948 ticks 1800 and 18074 and 1004 tick
+  5593). The player looks at the NPC for that tick and turns back on the next, nobody walks and the steering goes on. A
+  crewmate at a cannon still takes the target (3461 tick 11795). From further off it is "I can't reach that!" (3461 tick
+  8084): 19 clicks from 12 tiles or more, against ten or less for 11 of the 13. Ten tiles as the limit is inferred from that.
+  Also inferred, from the line's wording: trawling nets and salvaging hooks refuse in the same way, for captain and guest,
+  and so do spells. A cannon does not, since attacking is what it is for. Ours: an auto-retaliation from a facility is
+  dropped without a line, as nobody asked for it. A fight already under way ends with the click on the facility.
 - **Not done**: chainshot and incendiary cannonballs, the ballistic attractor, the perildance
   bitter's +1, the cannons' auto-retaliate setting, the side panel's NPC target layer (937:26),
   Telekinetic Grab on corpses, the herb sack when looting, crewmates "fire at will"

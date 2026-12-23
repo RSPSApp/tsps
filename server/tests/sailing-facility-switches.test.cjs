@@ -8,9 +8,14 @@ const {
   start, sailor, atShoal, boardGuest, clickLoc, useOnLoc, withRandom, BoatManager, PluginManager, assign, crewmates,
 } = require("./helpers/trawling.cjs");
 const { Item } = require("../dist/game/model/Item");
+const { CombatType } = require("../dist/game/content/combat/CombatType");
+const { NpcDefinitionLoader } = require("../dist/game/definition/loader/impl/NpcDefinitionLoader");
+const { NPC } = require("../dist/game/entity/impl/npc/NPC");
 const { isWorking } = require("../plugins/skills/sailing/trawling/Operate.Trawling");
-const { mannedBy } = require("../plugins/skills/sailing/seacombat/Cannon.SeaCombat");
+const facilities = require("../plugins/skills/sailing/BoatFacilities.Sailing");
+const { mannedBy, _test: { gunners } } = require("../plugins/skills/sailing/seacombat/Cannon.SeaCombat");
 const hazards = require("../plugins/skills/sailing/Hazards.Sailing");
+const helm = require("../plugins/skills/sailing/Helm.Sailing");
 const salvaging = require("../plugins/skills/sailing/Salvaging.Sailing");
 const shipwrecks = require("../plugins/skills/sailing/Shipwrecks.Salvaging");
 const { content } = require("../plugins/skills/sailing/SailingContent.Sailing");
@@ -19,6 +24,8 @@ const RAW_KRILL = 32309;
 const FISHING_ROD = 307;
 const FISH_OFFCUTS = 11334;
 const SMALL_SALVAGE = 32847;
+const STINGRAY = 15218;
+const GOBLIN = 3029;
 const FACILITIES = [["Cotton trawling net", 1], ["Bronze salvaging hook", 3], ["Bronze cannon", 1], ["Chum station", 1], ["Salvaging station", 3]];
 /** What a worked facility or a line plays again and again. */
 const PLAYED = new Map([[13577, "hook"], [13584, "hook"], [13137, "cut"], [13599, "sort"], [623, "rod"]]);
@@ -29,7 +36,10 @@ before(() => {
   const wreck = { type: Object.keys(content().salvage.wrecks)[0], generation: 1, x: 0, y: 0, z: 0, raised: true };
   Object.assign(shipwrecks, { raisedWreckNear: () => wreck, distanceTo: () => 1, startDespawn() {} });
   hazards.unsafeToSalvage = () => false;
-  salvaging.register({ ...PluginManager.createApi("Sailing"), onServerStartup() {}, setDeckReach() {} });
+  const api = { ...PluginManager.createApi("Sailing"), onServerStartup() {}, setDeckReach() {} };
+  salvaging.register(api);
+  helm.register(api);
+  new NpcDefinitionLoader().load();
 });
 
 const atSea = () => atShoal("Sunset Bay", { facilities: FACILITIES, crew: [1, 2], phase: 1100 });
@@ -48,6 +58,7 @@ function hands(at, player) {
     cut: () => useOnLoc(player, at.boat, loc(chum), RAW_KRILL),
     sort: () => clickLoc(player, at.boat, loc(station), 1),
     rod: () => clickLoc(player, at.shoal.boat, shoalLoc, 5),
+    helm: () => clickLoc(player, at.boat, BoatManager.getSpec(at.boat).locs.find((one) => one.helm), 1),
   };
   /** Takes it with everything any of them needs carried, and runs on until it is under way. */
   const take = (what) => {
@@ -152,6 +163,108 @@ for (const guest of [false, true]) {
     }
   });
 }
+
+/** An NPC this many tiles off the side the boat's cannon faces, and what comes of the player attacking it. */
+function attacks(f, id, distance) {
+  const { player, boat } = f;
+  boat.angle = 0;
+  assert.equal(facilities.hotspotsOf(f.at.owned.type)[f.at.hotspots[2]].side, 1, "west, as the boat lies");
+  const npc = new NPC(id, BoatManager.rootLocation(player));
+  npc.setLocation(npc.getLocation().transform(1 - npc.getSize() - distance, 0));
+  const retaliating = { is: false };
+  player.getCombat = () => ({ isAutoRetaliating: () => retaliating.is });
+  const click = () => {
+    const event = { player, npc, npcId: id, clickType: 2, handled: false };
+    PluginManager.emitNpcAttackOption(event);
+    return event.handled;
+  };
+  const decide = (type, retaliation = false) => {
+    retaliating.is = retaliation;
+    return PluginManager.emitCanAttackDecision(player, npc, { type: () => type });
+  };
+  return { npc, click, decide };
+}
+
+for (const guest of [false, true]) {
+  // rsprox 948 tick 1800, 1004 tick 5593 and eleven others, all at the helm; a net and a hook are inferred from the line.
+  test(`${guest ? "a guest" : "the captain"} at a facility attacks nothing and stays at it; a cannon and the hands' work are none`, () => {
+    const f = aboard(guest);
+    const { player, boat } = f;
+    const BUSY = "You cannot do that while operating a boat facility.";
+    const FAR = "I can't reach that!";
+    // The real Mobile's facing, which Combat lets go of with whatever a click replaces.
+    for (const key of ["setPositionToFace", "setMobileInteraction"]) delete player[key];
+    const queue = { ...player.getMovementQueue(), walkToReset: () => player.setPositionToFace(null) };
+    Object.assign(player, { interactionGeneration: 0, getUpdateFlag: () => ({ flag() {} }), getMovementQueue: () => queue });
+    const faces = () => player.getInteractingMobile() ?? [player.getPositionToFace().getX() - boat.deckBaseX, player.getPositionToFace().getY() - boat.deckBaseY];
+    const at = () => [f.under(), f.panel(), boat.helmPlayerId === player.getIndex(), boat.moveMode];
+    try {
+      for (const what of ["net", "hook", ...(guest ? [] : ["helm"])]) {
+        f.off();
+        f.take(what);
+        const [faced, before] = [faces(), at()];
+        assert.deepEqual([before[0], before[2]], [what === "helm" ? [] : [what], what === "helm"], what);
+        // Sea creatures and what stands ashore alike, up to ten tiles off.
+        for (const [id, distance, line] of [[STINGRAY, 5, BUSY], [GOBLIN, 5, BUSY], [STINGRAY, 10, BUSY], [STINGRAY, 11, FAR], [GOBLIN, 20, FAR]]) {
+          const name = `${what}: ${id} at ${distance}`;
+          const { npc, click, decide } = attacks(f, id, distance);
+          player.chat.length = 0;
+          assert.equal(click(), true, name);
+          assert.deepEqual([player.chat, faces()], [[line], npc], name);
+          withRandom([0.999], () => f.at.tick(1));
+          assert.deepEqual(faces(), faced, `${name}, a tick later`);
+          assert.deepEqual(at(), before, name);
+          // A spell, or a fight still under way: Combat says the line. An auto-retaliation says nothing.
+          for (const type of [CombatType.RANGED, CombatType.MAGIC, CombatType.MELEE]) {
+            assert.deepEqual([decide(type).allow, decide(type).message], [false, line], name);
+            assert.deepEqual([decide(type, true).allow, decide(type, true).message], [false, undefined], name);
+          }
+          assert.deepEqual(player.chat, [line], name);
+        }
+        // As Combat takes them up, before canAttack is asked.
+        PluginManager.emitCustomEvent("player:interaction-cleared", { player, reason: "attack" });
+        player.setPositionToFace(null);
+        withRandom([0.999], () => f.at.tick(1));
+        assert.deepEqual(faces(), faced, `${what}: a tick after a refused spell`);
+        if (what === "helm") f.take("helm");
+      }
+      for (const what of [...(guest ? [] : ["cannon"]), "cut", "sort", "rod", undefined]) {
+        f.off();
+        if (what) f.take(what);
+        const { npc, click, decide } = attacks(f, STINGRAY, 5);
+        const boats = decide(CombatType.RANGED).allow;
+        assert.equal(boats, guest ? null : true, `${what}: a creature fights back against its captain's boat alone`);
+        player.chat.length = 0;
+        const handled = click();
+        assert.equal(player.chat.includes(BUSY), false, what);
+        if (what !== "cannon") assert.equal(handled, false, `${what}: Combat has it`);
+        else assert.ok(handled && mannedBy(player).target === npc);
+      }
+    } finally {
+      f.leave();
+    }
+  });
+}
+
+test("the captain's Attack from the helm is refused and still gives a crewmate's cannon its target (rsprox 3461 tick 11795)", () => {
+  const f = aboard(false);
+  const cannon = f.at.hotspots[2];
+  const said = [];
+  f.player.forceChat = (line) => said.push(line);
+  try {
+    f.at.assign(0, cannon);
+    f.take("helm");
+    const gunner = [...gunners.values()].find((one) => one.boat === f.boat);
+    assert.ok(gunner?.crew);
+    const { npc, click } = attacks(f, STINGRAY, 5);
+    assert.equal(click(), true);
+    assert.equal(f.player.chat.at(-1), "You cannot do that while operating a boat facility.");
+    assert.equal(said.at(-1), "Fire!");
+    assert.ok(gunner.target === npc);
+  } finally {
+    f.leave();
+  }
+});
 
 test("what one player takes leaves the other's hands alone, at the same facility too", () => {
   const at = atSea();

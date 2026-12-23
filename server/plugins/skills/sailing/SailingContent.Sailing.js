@@ -92,6 +92,8 @@ function facilityRowSlot(hotspot, button) {
  * "sailing:hands-taken" is about the player alone and leaves the crew be.
  */
 const HANDS_TAKEN_EVENTS = Object.freeze(["sailing:helm-taken", "sailing:hook-taken", "sailing:cannon-taken", "sailing:hands-taken"]);
+/** rsprox 948 tick 1800, attacking from the helm; video w-AbsPku-TM 309 s, opening the cargo hold at a trawling net. */
+const BUSY_AT_FACILITY = "You cannot do that while operating a boat facility.";
 const COMBAT_TAB_UID = (161 << 16) | 76;
 const OVERLAY_ATMOSPHERE_UID = (161 << 16) | 1;
 const FADE_OVERLAY_GROUP = 174;
@@ -384,6 +386,7 @@ module.exports = {
   FACILITY_ROW_HOTSPOT0,
   facilityRowSlot,
   HANDS_TAKEN_EVENTS,
+  BUSY_AT_FACILITY,
   COMBAT_TAB_UID,
   SCRIPT_SIDEPANEL_INIT,
   SCRIPT_HELM_UPDATE,

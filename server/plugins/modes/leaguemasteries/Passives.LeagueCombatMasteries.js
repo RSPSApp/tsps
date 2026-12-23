@@ -3,7 +3,7 @@
  * each live once any style reached its tier: 1 a 95% roll keeps the runes (`magic:rune-saving`,
  * asked once the cast checked the player has them), a powered staff's charge
  * (`combat:consume-charge`) and the ammunition (the ranged ammo handler claims the decrement, so
- * nothing is used or dropped); 2 every heal +20% (the core's `stats:heal`, floored); 3 the three
+ * nothing is used or dropped; a blowpipe's dart and Dizana's quiver ask `ranged:ammo-saving`); 2 every heal +20% (the core's `stats:heal`, floored); 3 the three
  * attack rolls x2; 4 damage taken x0.85 (the incoming-damage modifier); 5 Prayer restores x1.25
  * (the core's `skills:restore`); 6 60% Prayer penetration: the roll bypasses the target's
  * protection prayer and the damage then takes 40% of the usual reduction; a boss that prays in its own
@@ -40,6 +40,12 @@ const ammoHandler = {
     return saves(player);
   },
 };
+
+/** `ranged:ammo-saving` from a blowpipe or Dizana's quiver, which spend their own and never reach the handler above. */
+function ownAmmoSaving(request) {
+  if (!request?.ownSpending || !request.player) return;
+  for (let shot = request.saved; shot < request.amount; shot++) if (saves(request.player)) request.saved++;
+}
 
 function heal(event) {
   const passive = event?.player ? Common.passiveEffect(event.player, 2) : null;
@@ -115,6 +121,7 @@ module.exports = function attach(api) {
   api.onCustomEvent("magic:rune-saving", runeSaving);
   api.onCustomEvent("combat:consume-charge", consumeCharge);
   api.registerRangedAmmoHandler(ammoHandler);
+  api.onCustomEvent("ranged:ammo-saving", ownAmmoSaving);
   api.onCustomEvent("stats:heal", heal);
   api.registerMeleeAttackAccuracyModifier(accuracy);
   api.registerRangedAttackAccuracyModifier(accuracy);

@@ -6,7 +6,11 @@
  *
  * Passing a door: busy, the drag animation (4282) and sound 2858; a tick later the player is on
  * the other side; a tick after that busy clears and the door's appear animation (4283) plays.
- * After a question the door opens on the response's continue, the move landing that same tick.
+ * After a question this starts on the response's continue. A player who has just walked up is
+ * held by the arrive delay first.
+ *
+ * Some doors are two leaves side by side, and a leaf can be opened from in front of the other one.
+ * The player still lands behind the leaf they clicked.
  */
 const { Location } = require("../../../src/main/typescript/elvarg/game/model/Location");
 const { Animation } = require("../../../src/main/typescript/elvarg/game/model/Animation");
@@ -19,6 +23,7 @@ const { DialogueChainBuilder } = require("../../../src/main/typescript/elvarg/ga
 const { ActionDialogue } = require("../../../src/main/typescript/elvarg/game/model/dialogues/entries/impl/ActionDialogue");
 const { DoorChatDialogue } = require("./Dialogues.StrongholdOfSecurity");
 const Data = require("./Data.StrongholdOfSecurity");
+const ArriveDelay = require("../../objects/ArriveDelay");
 
 const BUSY_VARBIT = 12393;
 const DRAG = new Animation(4282);
@@ -41,6 +46,13 @@ function bind(api) {
 
 const doorKey = (location) => `${location.getX()},${location.getY()},${location.getZ()}`;
 const distance = (a, b) => Math.abs(a.getX() - b.getX()) + Math.abs(a.getY() - b.getY());
+
+/** How far `at` is from the door's tile along the passage: above 0 is behind the door's wall. */
+function depth(door, at) {
+  const doorTile = door.getLocation();
+  const [dx, dy] = SIDE[door.getFace() & 3];
+  return (at.getX() - doorTile.getX()) * dx + (at.getY() - doorTile.getY()) * dy;
+}
 
 /** The tile on the far side of a door's wall. */
 function across(door) {
@@ -69,30 +81,33 @@ function partnerOf(door, name) {
   return best;
 }
 
-/** Where passing `door` takes a player standing at `from`. */
+/** Where passing `door` takes a player standing at `from`: the other side of its wall, also from in front of the leaf beside it. */
 function passage(door, from) {
-  const doorTile = door.getLocation();
-  return from.getX() === doorTile.getX() && from.getY() === doorTile.getY() ? across(door) : doorTile.clone();
+  return depth(door, from) > 0 ? door.getLocation().clone() : across(door);
 }
 
 /** Leaving the gap: the move takes the player away from the door's partner. */
 function leavesGap(door, name, from, to) {
   const partner = partnerOf(door, name);
-  return partner != null && distance(to, partner.getLocation()) > distance(from, partner.getLocation());
+  if (!partner) return false;
+  const gap = depth(door, partner.getLocation());
+  return Math.abs(depth(door, to) - gap) > Math.abs(depth(door, from) - gap);
 }
 
 class PassTask extends Task {
-  constructor(player, to, immediate) {
+  constructor(player, to) {
     super(1);
     this.player = player;
+    this.from = player.getLocation().clone();
     this.to = to;
-    this.step = immediate ? 1 : 0;
+    this.step = 0;
   }
 
   execute() {
     this.step++;
     if (this.step === 1) {
-      this.player.moveTo(this.to);
+      // Moved elsewhere meanwhile (a teleport, a respawn): the door does not fetch them back.
+      if (this.player.getLocation().equals(this.from)) this.player.moveTo(this.to);
     } else {
       this.stop();
       this.player.getPacketSender().sendVarbit(BUSY_VARBIT, 0);
@@ -103,14 +118,13 @@ class PassTask extends Task {
 }
 
 /** Opens the door: the captured animations, sound and one-tile move. */
-function pass(player, to, { immediate = false } = {}) {
+function pass(player, to) {
   player.getMovementQueue().reset();
   player.getMovementQueue().setBlockMovement(true);
   player.getPacketSender().sendVarbit(BUSY_VARBIT, 1);
   player.performAnimation(DRAG);
   Sounds.sendSound(player, DOOR_SOUND);
-  if (immediate) player.moveTo(to);
-  TaskManager.submit(new PassTask(player, to, immediate));
+  TaskManager.submit(new PassTask(player, to));
 }
 
 function randomQuestion(random = Math.random) {
@@ -132,7 +146,7 @@ function ask(player, name, door, to, random = Math.random) {
         say(0, option.response),
         new ActionDialogue(1, { execute: () => {
           player.getPacketSender().sendInterfaceRemoval();
-          pass(player, to, { immediate: true });
+          pass(player, to);
         } }),
       ));
     }]));
@@ -141,6 +155,11 @@ function ask(player, name, door, to, random = Math.random) {
 }
 
 function open(event) {
+  ArriveDelay.afterArrival(pluginApi.core, event.player, () => openNow(event));
+  return true;
+}
+
+function openNow(event) {
   const { player, object } = event;
   const name = event.definition?.getName?.() ?? ObjectDefinition.forId(object.getId())?.getName?.();
   const from = player.getLocation();
@@ -151,7 +170,6 @@ function open(event) {
   } else {
     pass(player, to);
   }
-  return true;
 }
 
 module.exports = { LAST_ANSWERED_ATTRIBUTE, bind, open, pass, ask, passage, partnerOf, leavesGap, across };

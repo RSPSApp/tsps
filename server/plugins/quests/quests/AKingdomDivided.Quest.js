@@ -39,7 +39,11 @@
  *   88 lizardman egg searchable (88-90, Kaht gone at 95+)
  *   92 damp key taken
  *   93 temple door (closed-with-key 84-92; open 83/93)
- *   94 Xamphur's lair (Xamphur fight)
+ *   94 temple door unlocked (Xamphur's lair)
+ *   96 in the laboratory's entrance
+ *   98 through its gate: the voices
+ *   100 met Xamphur: the door leads straight to the fight
+ *   102 knocked out; the lizardmen come for the body
  *   104 research table searchable (104-106)
  *   108 Fullore at the shack; gather the five Houses
  *   110 the five leaders' halls (Lord meeting variants)
@@ -74,8 +78,8 @@
  *  - Cutscenes are played as transcript dialogue plus summary messages; the
  *    cinematic camera/fade presentation is not reproduced. The Judge's fight
  *    plays on the pier as recorded (akd/Judge.AKingdomDivided.js). Xamphur's
- *    happens where his transcript leaves the player (the lab at 3031,5943),
- *    without his hand mechanics.
+ *    plays in a copy of the lab as recorded, from the talk overheard behind
+ *    its gate on (akd/Xamphur.AKingdomDivided.js).
  *  - The Forthos ROSE stone-pile combination is simplified: inspecting all
  *    four piles reveals the word, then checking the panel opens it (no
  *    per-player random digit entry UI exists).
@@ -99,10 +103,13 @@ module.exports = function registerAKingdomDividedQuest(api) {
     GameObject,
     ObjectManager,
     PrayerHandler,
+    DialogueChainBuilder,
+    ItemStatementDialogue,
+    ActionDialogue,
   } = api.core;
   const { registerQuest, refreshQuestList, startTranscript } = require("../QuestRuntime");
-  const JUDGE_EXIT_ATTRIBUTE = "quest.a_kingdom_divided.judge-exit";
-  const Scenes = require("../QuestScenes").createQuestScenes(api, { recoveryAttribute: JUDGE_EXIT_ATTRIBUTE });
+  const SCENE_EXIT_ATTRIBUTE = "quest.a_kingdom_divided.judge-exit";
+  const Scenes = require("../QuestScenes").createQuestScenes(api, { recoveryAttribute: SCENE_EXIT_ATTRIBUTE });
 
   const PAGE = "A Kingdom Divided";
   const FULLORE_PAGE = "Commander Fullore";
@@ -164,6 +171,10 @@ module.exports = function registerAKingdomDividedQuest(api) {
   const STAGE_EGG_TAKEN = 90;
   const STAGE_KEY = 92;
   const STAGE_XAMPHUR = 94;
+  const STAGE_LAB_ENTERED = 96;
+  const STAGE_LAB_GATE = 98;
+  const STAGE_XAMPHUR_MET = 100;
+  const STAGE_KNOCKED_OUT = 102;
   const STAGE_TABLE = 104;
   const STAGE_NOTES_READ = 106;
   const STAGE_HOUSES = 110;
@@ -340,8 +351,11 @@ module.exports = function registerAKingdomDividedQuest(api) {
   const ROSE_BASEMENT_ENTRY_ID = 42456; // (1281,3763,0) shack crates/trapdoor
   const ROSE_BASEMENT_LADDER_ID = 41853; // basement exit ladder
   const SHACK_LANDING = { x: 1280, y: 3764, z: 0 };
+  const UNLOCK_SOUND = 2419;
+  const DOOR_SOUND = 54;
   const TEMPLE_DOOR_ID = 42459; // (1323,10080,0)
   const LIZARD_EGG_OBJECT_IDS = new Set([42460, 42461, 42462]); // correct/center/corner
+  const LAB_DOORWAY_ID = 41872; // (3043,5894,0)
   const XAMPHUR_TABLE_ID = 42463; // (3031,5943,0)
   const XAMPHUR_TABLE_TILE = { x: 3031, y: 5943, z: 0 };
   const LOOKOUT_TRAPDOOR_ID = 42464; // (1590,3526,0)
@@ -362,6 +376,7 @@ module.exports = function registerAKingdomDividedQuest(api) {
   const SHACK_ZONE = { minX: 1270, maxX: 1290, minY: 3752, maxY: 3772, levels: [0] };
   const BASEMENT_ZONE = { minX: 1175, maxX: 1200, minY: 10255, maxY: 10275, levels: [0] };
   const TEMPLE_ZONE = { minX: 1310, maxX: 1345, minY: 10065, maxY: 10095, levels: [0] };
+  const LAB_REGION = { minX: 3008, maxX: 3071, minY: 5888, maxY: 5951, levels: [0] };
   const LAB_ZONE = { minX: 3020, maxX: 3045, minY: 5930, maxY: 5960, levels: [0] };
   const BARBARIAN_CAMP_ZONE = { minX: 1565, maxX: 1595, minY: 9815, maxY: 9850, levels: [0] };
   const LOOKOUT_ZONE = { minX: 1580, maxX: 1600, minY: 3515, maxY: 3535, levels: [0, 1] };
@@ -370,7 +385,9 @@ module.exports = function registerAKingdomDividedQuest(api) {
 
   const HUGHES_HOUSE_TILE = { x: 1677, y: 3686, z: 0 };
   const BASEMENT_LANDING = { x: 1186, y: 10264, z: 0 };
-  const XAMPHUR_LAB_TILE = { x: 3031, y: 5940, z: 0 };
+  const XAMPHUR_LAB_TILE = { x: 3032, y: 5938, z: 0 };
+  /** Outside the temple door. */
+  const XAMPHUR_EXIT = [1323, 10079, 0];
   const CHASM_FOREST_TILE = { x: 1404, y: 3660, z: 0 };
   const KOUREND_CASTLE_RESPAWN = { x: 1634, y: 3679, z: 0 };
 
@@ -1005,8 +1022,10 @@ module.exports = function registerAKingdomDividedQuest(api) {
     return out;
   }
 
-  function play(player, npcId, variant, page = PAGE) {
+  /** `pick` keeps the part of the variant to play. */
+  function play(player, npcId, variant, page = PAGE, pick = (steps) => steps) {
     if (!variant) return false;
+    const select = (steps) => inlineConditions(player, stripUnavailable(pick(steps)));
     const request = {
       player,
       npc: null,
@@ -1014,18 +1033,34 @@ module.exports = function registerAKingdomDividedQuest(api) {
       page,
       variant,
       handled: false,
-      select: (steps) => inlineConditions(player, stripUnavailable(steps)),
+      select,
     };
     api.emitCustomEvent("npc-dialogue:start", request);
     if (request.handled === true) return true;
     // Spawn ids the dialogue index does not know (and variants it cannot resolve)
     // still play: look the page up directly, as QuestRuntime.startTranscript does.
     try {
-      return startTranscript(api, player, npcId, page, variant,
-        (steps) => inlineConditions(player, stripUnavailable(steps)));
+      return startTranscript(api, player, npcId, page, variant, select);
     } catch {
       return false;
     }
+  }
+
+  /**
+   * The steps of a variant between two of its actions (their ids; from its start or to its end without one). `heads` has
+   * each spoken line's face: [chathead NPC, animation], or the animation alone for a player's.
+   */
+  function playBetween(player, npcId, variant, after, before, heads) {
+    const at = (steps, id, none) => (id ? steps.findIndex((step) => step.id === id) : none);
+    return play(player, npcId, variant, PAGE, (steps) => {
+      const faces = [...heads];
+      return steps.slice(at(steps, after, -1) + 1, at(steps, before, steps.length)).map((step) => {
+        if (step.player) return { ...step, expression: faces.shift() };
+        if (step.type !== "line") return step;
+        const [speaker, expression] = faces.shift();
+        return { ...step, speaker_ids: [speaker], expression };
+      });
+    });
   }
 
   function playPage(player, npcId, page, variant) {
@@ -1463,6 +1498,9 @@ module.exports = function registerAKingdomDividedQuest(api) {
     if (!player || typeof player.getAttribute !== "function") return;
     const stage = stageOf(player);
     switch (stepId) {
+      case "h011LV": // the voices behind the temple door: a message box (recorded)
+        event.box = { statement: true };
+        return;
       case "8TtRNo": // Asteros replaces a lost A Dark Disposition
         if (!held(player, ItemIdentifiers.A_DARK_DISPOSITION)) {
           give(player, ItemIdentifiers.A_DARK_DISPOSITION, 1, "Asteros gives you a replacement page.");
@@ -1656,6 +1694,12 @@ module.exports = function registerAKingdomDividedQuest(api) {
 
   const judgeFight = require("../akd/Judge.AKingdomDivided")(api, { scenes: Scenes, exit: JUDGE_EXIT, onSpawn: prayBossProtections });
 
+  const xamphurFight = require("../akd/Xamphur.AKingdomDivided")(api, {
+    scenes: Scenes, exit: XAMPHUR_EXIT, onSpawn: prayBossProtections, say: playBetween,
+    setStage: (player, stage) => { if (stageOf(player) < stage) quest.setStage(player, stage); },
+    stages: { entered: STAGE_LAB_ENTERED, gate: STAGE_LAB_GATE, met: STAGE_XAMPHUR_MET, down: STAGE_KNOCKED_OUT, woken: STAGE_TABLE },
+  });
+
   /**
    * The fight starts once his last line is continued (recorded: the tick after). A player who has left
    * the docks by then has the portal to go in by.
@@ -1707,13 +1751,6 @@ module.exports = function registerAKingdomDividedQuest(api) {
       } else {
         removeNpc(player, spawn.key);
       }
-    }
-    if (stage === STAGE_XAMPHUR) {
-      // Likewise for Xamphur's lair: re-entering the door or relogging inside
-      // must leave the fight resumable.
-      ensureNpc(player, "xamphur", { id: XAMPHUR_ID, x: 3031, y: 5938, z: 0, wanderRadius: 0 });
-    } else {
-      removeNpc(player, "xamphur");
     }
     if (stage !== STAGE_MEETING && stage !== STAGE_ACCORD) removeNpc(player, "warlord");
   }
@@ -1769,13 +1806,6 @@ module.exports = function registerAKingdomDividedQuest(api) {
           removeNpc(killer, "assassin-shayzien");
           killer.setAttribute(JORRA_DONE_ATTRIBUTE, 1);
           killer.sendMessage("The assassin is dead. Speak to Jorra again.");
-        }
-        return;
-      case XAMPHUR_ID:
-        if (stage >= STAGE_XAMPHUR && stage < STAGE_TABLE) {
-          removeNpc(killer, "xamphur");
-          quest.setStage(killer, STAGE_TABLE);
-          killer.sendMessage("Xamphur is defeated. Search the table in the north of the room.");
         }
         return;
       case BARBARIAN_WARLORD_ID:
@@ -2015,8 +2045,13 @@ module.exports = function registerAKingdomDividedQuest(api) {
 
   function openTempleDoor(player) {
     const stage = stageOf(player);
-    if (stage < STAGE_KEY || stage >= STAGE_TABLE) {
+    if (stage < STAGE_KEY || stage >= STAGE_HOUSES) {
       player.sendMessage("The door is locked tight.");
+      return;
+    }
+    if (Scenes.get(player)) return;
+    if (stage >= STAGE_TABLE) {
+      player.moveTo(new Location(XAMPHUR_LAB_TILE.x, XAMPHUR_LAB_TILE.y, XAMPHUR_LAB_TILE.z));
       return;
     }
     if (stage < STAGE_XAMPHUR) {
@@ -2026,11 +2061,29 @@ module.exports = function registerAKingdomDividedQuest(api) {
       }
       take(player, DAMP_KEY_ITEM_ID, 1);
       quest.setStage(player, STAGE_XAMPHUR);
-      play(player, 10951, "the-mysterious-mage-through-the-doorway");
+      player.getPacketSender().sendSoundEffect(UNLOCK_SOUND, 1, 0).sendSoundEffect(DOOR_SOUND, 1, 5);
+      player.getDialogueManager().startDialogues(new DialogueChainBuilder()
+        .add(new ItemStatementDialogue(0, DAMP_KEY_ITEM_ID, "You use the key to unlock the door."))
+        .add(new ActionDialogue(1, { execute: () => api.sendMultiChatboxPrompt(player, "Go through the door?",
+          "Yes.", () => enterXamphurLair(player), "No.", () => {}) })));
+      return;
     }
-    player.moveTo(new Location(XAMPHUR_LAB_TILE.x, XAMPHUR_LAB_TILE.y, XAMPHUR_LAB_TILE.z));
-    ensureNpc(player, "xamphur", { id: XAMPHUR_ID, x: 3031, y: 5938, z: 0, wanderRadius: 0 });
-    player.sendMessage("Xamphur attacks! Protect from Magic and kill the phantom hands.");
+    enterXamphurLair(player);
+  }
+
+  function enterXamphurLair(player) {
+    const stage = stageOf(player);
+    const from = player.getLocation().clone();
+    const ready = () => stageOf(player) === stage && player.getHitpoints() > 0 && !Scenes.get(player) && player.getLocation().equals(from);
+    if (stage >= STAGE_KNOCKED_OUT) return xamphurFight.enterKnockedOut(player, ready);
+    if (stage >= STAGE_XAMPHUR_MET) return xamphurFight.enter(player, ready);
+    xamphurFight.visit(player, ready);
+  }
+
+  /** The doorway at the laboratory's entrance, back out to the temple. */
+  function leaveLab(player) {
+    Scenes.end(player, false);
+    player.moveTo(new Location(...XAMPHUR_EXIT));
   }
 
   function searchLizardEggs(player) {
@@ -2149,6 +2202,10 @@ module.exports = function registerAKingdomDividedQuest(api) {
       case TEMPLE_DOOR_ID:
         event.handled = true;
         openTempleDoor(player);
+        return;
+      case LAB_DOORWAY_ID:
+        event.handled = true;
+        leaveLab(player);
         return;
       case XAMPHUR_TABLE_ID:
         event.handled = true;
@@ -2371,6 +2428,11 @@ module.exports = function registerAKingdomDividedQuest(api) {
 
   function handleLogin({ player }) {
     if (!player || typeof player.getAttribute !== "function") return;
+    // Saved in the real laboratory before his fight had a copy of it: nothing of the fight is there any more.
+    const stage = stageOf(player), at = player.getLocation();
+    if (stage >= STAGE_XAMPHUR && stage < STAGE_TABLE && inZone(LAB_REGION, { x: at.getX(), y: at.getY(), z: at.getZ() })) {
+      player.moveTo(new Location(...XAMPHUR_EXIT));
+    }
     syncStoryNpcs(player);
     sendQuestProgressVarbits(player);
     refreshQuestList(player);

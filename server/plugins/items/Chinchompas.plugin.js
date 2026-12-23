@@ -114,6 +114,7 @@ function consumeChinchompa(player, _pos, amount) {
   }
   // Content may keep some throws from costing a chinchompa (a league relic), as core asks for quiver ammunition.
   // `extra`: throws given back on top (Demonic Pacts' Regenerate), added to the same stack.
+  // No `ownSpending`: under the Leagues V passive every throw still costs one (rsprox_transcripts/227/01755.txt).
   const saving = { player, itemId: weapon.getId(), amount, saved: 0, extra: 0 };
   pluginApi.emitCustomEvent("ranged:ammo-saving", saving);
   const thrown = amount - Math.min(amount, Math.max(0, saving.saved | 0));

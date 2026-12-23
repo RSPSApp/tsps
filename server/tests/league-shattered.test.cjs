@@ -112,7 +112,7 @@ function at(player, [x, y, z]) {
 }
 
 /** A real league character whose packets are recorded, logged in on a world running `league`. */
-function character(name, { league = 3, restore = null } = {}) {
+function character(name, { league = 3, restore = null, kit = false } = {}) {
   const player = new Player(null);
   player.setUsername(name);
   player.setProfile("league");
@@ -143,6 +143,7 @@ function character(name, { league = 3, restore = null } = {}) {
   const previous = worldLeague;
   worldLeague = league;
   hooks.onPlayerLogin({ player, username: name, isNewAccount: !restore, profile: "league" });
+  if (!kit) player.getInventory().resetItems(), player.getBank(0).deleteNumber(core.ItemIdentifiers.COINS, 25); // most cases start empty-handed
   worldLeague = previous;
   return Object.assign(player, { sent });
 }
@@ -790,6 +791,40 @@ test("Catherby: a new character starts beside the Sage, and home teleports go th
   const other = character("trailblazer", { league: 2 });
   const elsewhere = emit("magic:home-teleport-destination", { player: other, destination: new core.Location(3222, 3218, 0) });
   assert.equal(elsewhere.destination.getX(), 3222);
+});
+
+test("a new character gets Tutorial Island's items, in the pack and bank", () => {
+  const player = character("kitted", { kit: true });
+  const I = core.ItemIdentifiers;
+  assert.equal(player.getInventory().getAmount(I.BRONZE_AXE), 1);
+  assert.equal(player.getInventory().getAmount(I.BRONZE_ARROW), 25);
+  assert.equal(player.getInventory().getAmount(I.BODY_RUNE), 2);
+  assert.equal(player.getInventory().getValidItems().length, 18);
+  assert.equal(player.getBank(0).getAmount(I.COINS), 25);
+});
+
+test("Catherby: Death's portal and an instance death's grave follow the same landing", () => {
+  const Grave = require("../plugins/world/gravestones/Grave.Gravestones");
+  const { GameConstants } = require("../dist/game/GameConstants");
+  const player = character("shatteredportal");
+  const spawn = GameConstants.DEFAULT_LOCATION;
+  assert.equal(emit("deaths-office:exit", { player, destination: spawn.clone() }).destination.getX(), 2772);
+  const lumbridgeChurch = spawn.clone().add(20, -20);
+  assert.equal(emit("deaths-office:exit", { player, destination: lumbridgeChurch }).destination.getX(), lumbridgeChurch.getX());
+  player.getPrivateArea = () => ({});
+  require("../plugins/world/gravestones/Common.Gravestones").bind({ emitCustomEvent: emit, core });
+  assert.equal(Grave.graveSpot(player, spawn).tile.x, 2772);
+});
+
+test("Catherby: a death with no chosen respawn point lands beside the Sage", () => {
+  const player = character("fallen");
+  player.setLocation(new core.Location(3000, 3000, 0));
+  const death = emit("player:respawn", { player, handled: false });
+  assert.equal(death.handled, true);
+  assert.deepEqual([player.getLocation().getX(), player.getLocation().getY()], [2772, 3433]);
+  assert.equal(emit("league:respawn-tile", { player, tile: null }).tile.getX(), 2772);
+  const other = character("mainlander", { league: 2 });
+  assert.equal(emit("player:respawn", { player: other, handled: false }).handled, false);
 });
 
 test("every tab's entries are clickable where scripts 5813 / 5815 / 5817 put Select (12, 4 and 5 children apart)", () => {

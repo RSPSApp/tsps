@@ -265,6 +265,14 @@ function refundStake(session, player) {
   return amount;
 }
 
+/** As a trade: when one of the players can't be saved, no bet changes hands and the match is a draw. */
+function canSettle(session) {
+  if (!session.escrowed) return true;
+  const check = { players: session.players, allowed: true };
+  api?.emitCustomEvent?.("persistence:can-save", check);
+  return check.allowed;
+}
+
 /**
  * Settles a finished match exactly once. Winner gets both matching wagers; a draw
  * returns each player's own wager. Returns {winner, draw, payouts}.
@@ -289,7 +297,10 @@ function settle(session, result) {
     for (const player of session.players) payouts.set(player, refundStake(session, player));
   }
   session.settlement = { winner: result?.winner ?? null, draw: result?.draw === true, payouts };
-  for (const player of session.players) persist(player);
+  // Without a winner each has only their own bet back.
+  if (payouts.get(session.players[result?.winner]) > 0 && !result.draw) {
+    api?.emitCustomEvent?.("persistence:save", { players: session.players, reason: "rat-pits-settlement" });
+  } else for (const player of session.players) persist(player);
   return session.settlement;
 }
 
@@ -333,6 +344,7 @@ module.exports = {
   interfaceClosed,
   handleClick,
   escrow,
+  canSettle,
   settle,
   refundAll,
   refundStake,

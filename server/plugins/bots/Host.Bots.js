@@ -59,13 +59,15 @@ function scriptById(id) {
   return script;
 }
 
-// The world's default for a PvP bot's retreat teleport chance ("Bots:retreatTeleportChance", docs/world-configuration.md).
-// A script never reads world config, so the host fills it into an empty `retreatChance` parameter when it hands a running
-// script its parameters; a bot's own `retreatChance` wins. The filled value is never stored as the bot's parameter (the
+// The world's defaults for a PvP bot: its retreat teleport chance ("Bots:retreatTeleportChance") and whether it prays smarter
+// ("Bots:smarterPrayer"; docs/world-configuration.md). A script never reads world config, so the host fills them into an empty
+// `retreatChance` and a `smarterPrayer` left at "default" when it hands a running script its parameters; a bot's own value wins.
+// The filled value is never stored as the bot's parameter (the
 // bot's `bots:params` keep only what it was given, so describe, setParams and a draft's re-assign see it empty), and a
 // change to the setting reaches running bots on the next tick (refreshWorldDefaults).
 const RETREAT_CHANCE_CONFIG = "Bots:retreatTeleportChance";
 const DEFAULT_RETREAT_CHANCE = 25;
+const SMARTER_PRAYER_CONFIG = "Bots:smarterPrayer";
 
 /** The world's retreat teleport chance: its setting when that is a whole percentage, else the default. */
 function worldRetreatChance() {
@@ -73,13 +75,23 @@ function worldRetreatChance() {
   return Number.isInteger(chance) && chance >= 0 && chance <= 100 ? chance : DEFAULT_RETREAT_CHANCE;
 }
 
-/** Whether a script takes world defaults its bot's `params` leave empty. */
-const takesWorldDefaults = (script, params) => Object.hasOwn(script?.params ?? {}, "retreatChance") && (params?.retreatChance === undefined || params?.retreatChance === null);
+/** The parameters with a world default: what the world gives each now, and whether a bot's own value leaves it to the world. */
+const WORLD_DEFAULTS = {
+  retreatChance: { value: worldRetreatChance, empty: (own) => own === undefined || own === null },
+  smarterPrayer: {
+    value: () => (host.api?.getPluginConfig?.(SMARTER_PRAYER_CONFIG) === true ? "on" : "off"),
+    empty: (own) => own === undefined || own === null || own === "default",
+  },
+};
+const worldDefaults = () => Object.fromEntries(Object.entries(WORLD_DEFAULTS).map(([key, { value }]) => [key, value()]));
+
+/** The parameters a script takes from the world because its bot's `params` leave them empty. */
+const fromWorld = (script, params) => Object.keys(WORLD_DEFAULTS).filter((key) => Object.hasOwn(script?.params ?? {}, key) && WORLD_DEFAULTS[key].empty(params?.[key]));
 
 /** `params` (resolved) with the world's defaults filled in where the script takes them and the bot gave none. */
 function withWorldDefaults(script, params) {
-  if (!params || !takesWorldDefaults(script, params)) return params;
-  return { ...params, retreatChance: worldRetreatChance() };
+  const keys = params ? fromWorld(script, params) : [];
+  return keys.length ? { ...params, ...Object.fromEntries(keys.map((key) => [key, WORLD_DEFAULTS[key].value()])) } : params;
 }
 
 /** What a bot's script runs with: its own parameters (`bots:params`) and the world's defaults where those are empty. */
@@ -92,20 +104,21 @@ function paramsOf(entry) {
 }
 
 /**
- * Once per tick: when the world's setting changed, the running scripts of bots whose own `retreatChance` is empty take the new
+ * Once per tick: when one of the world's settings changed, the running scripts of bots that leave it to the world take the new
  * value live (a script that takes no live parameters gets it at its next start).
  */
 function refreshWorldDefaults(entries) {
-  const chance = worldRetreatChance();
-  if (host.worldRetreatChance === undefined) host.worldRetreatChance = chance;
-  if (chance === host.worldRetreatChance) return;
-  host.worldRetreatChance = chance;
+  const now = worldDefaults();
+  const before = (host.worldDefaults ??= now);
+  const changed = Object.keys(now).filter((key) => now[key] !== before[key]);
+  if (!changed.length) return;
+  host.worldDefaults = now;
   const { applyLiveParams } = require("../player-sdk/runtime/Script.PlayerSdk");
   const Runner = require("../player-sdk/runtime/Runner.PlayerSdk");
   for (const entry of entries) {
     const script = entry.playing ? scriptById(entry.playing.script) : entry.script;
     const own = entry.playing ? entry.playing.params : entry.player?.getAttribute?.(PARAMS_ATTRIBUTE) ?? {};
-    if (!takesWorldDefaults(script, own)) continue;
+    if (!fromWorld(script, own).some((key) => changed.includes(key))) continue;
     applyLiveParams(Runner.current(entry.username), withWorldDefaults(script, own));
   }
 }
@@ -462,5 +475,5 @@ function onLogout({ player }) {
 
 module.exports = {
   setupPlans, restoreLoadout,
-  host, startHost, startWorld, noteRun, deploy, assign, remove, entryOf, entryList, scriptById, scripts, refreshScripts, withWorldDefaults, refreshWorldDefaults, paramsOf, RETREAT_CHANCE_CONFIG, DEFAULT_RETREAT_CHANCE, onLogout, tickAll, turn, directNext,
+  host, startHost, startWorld, noteRun, deploy, assign, remove, entryOf, entryList, scriptById, scripts, refreshScripts, withWorldDefaults, refreshWorldDefaults, paramsOf, SMARTER_PRAYER_CONFIG, RETREAT_CHANCE_CONFIG, DEFAULT_RETREAT_CHANCE, onLogout, tickAll, turn, directNext,
 };

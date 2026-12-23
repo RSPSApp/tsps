@@ -37,7 +37,7 @@ function guest(t) {
 
 function houseWithTreasure(t, player, coins) {
   const house = {
-    owner: null,
+    owner: guest(t),
     save: { treasure: { coins, addedAt: 0 } },
     getFurnitureAt: () => ({ buildableKey: "MAGIC_CHEST" }),
     getRoomPositionAt: () => ({ x: 0, y: 0, plane: 0 }),

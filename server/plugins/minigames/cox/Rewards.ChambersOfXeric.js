@@ -277,7 +277,10 @@ function generate(raid, inTime) {
   const boost = boosts.size && shares > 0 ? entrants.reduce((sum, name) => sum + boosted(name), 0) / shares : 1;
   for (let i = uniqueRolls(raid.totalPoints, Math.random, boost); i > 0; i--) {
     const receiver = pickWeighted(entrants, boost === 1 ? share : boosted);
-    const item = pickWeighted(UNIQUES, (entry) => entry.weight[mode]);
+    // "cox:unique-weights" { player, challenge, weights }: content may reweigh uniques by item id (a league's rarer Challenge Mode scrolls).
+    const table = { player: named.get(receiver), challenge: raid.challenge === true, weights: {} };
+    Shared.api()?.emitCustomEvent?.("cox:unique-weights", table);
+    const item = pickWeighted(UNIQUES, (entry) => table.weights[entry.id] ?? entry.weight[mode]);
     // Wiki: a raider who left keeps the chance, but the item is discarded.
     if (!named.has(receiver)) continue;
     // "drops:rolled" { player, source, drops }: content may change the unique before it is kept (a league's finished items).
@@ -548,6 +551,8 @@ function claimCape(event) {
     return true;
   }
   Shared.give(player, cape);
+  // A lost cape is given again, so it counts once.
+  Shared.api().emitCustomEvent("collection-log:obtain", { player, itemId: cape, ensure: true });
   player.sendMessage(`Captain Rimor hands you ${itemName(cape)}.`);
   return true;
 }

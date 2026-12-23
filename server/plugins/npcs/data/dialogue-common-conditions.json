@@ -1,0 +1,312 @@
+{
+ "A Kingdom Divided": {
+  "FZiBtI": "If the player has not completed Song of the Elves:",
+  "TnSHuC": "If the player has completed Song of the Elves:"
+ },
+ "Ahab": {
+  "bvfuyI": "Before completing Pirate's Treasure:"
+ },
+ "Alviss": {
+  "PtxV4M": "If the player has not finished Royal Trouble:",
+  "izE97R": "If Royal Trouble is complete:"
+ },
+ "Archmage Sedridor": {
+  "4IugD5": "If the player has completed Desert Treasure II - The Fallen Empire:"
+ },
+ "Ava": {
+  "kFX_Ga": "If the player has completed Pandemonium:"
+ },
+ "Aya": {
+  "tVWdPV": "After completing While Guthix Sleeps:"
+ },
+ "Baba Yaga": {
+  "749HFr": "If the player has not completed the Lunar Diplomacy quest:",
+  "Y84wme": "If the player has completed the Lunar Diplomacy quest:"
+ },
+ "Bartender (Forester's Arms)": {
+  "-HcWfn": "If the player does not have at least 20 coins:",
+  "1yO7Fm": "If the player has at least 2 coins:",
+  "90CAxu": "If the player does not have at least 2 coins:",
+  "HUOFEu": "If the player has at least 16 coins:",
+  "VmG-kx": "If the player does not have least 16 coins:",
+  "qw_xA-": "If the player has at least 20 coins:"
+ },
+ "Bartender (Rusty Anchor Inn)": {
+  "9xFgc3": "If the player hasn't completed Goblin Diplomacy",
+  "S6zI7V": "If the player has completed Goblin Diplomacy"
+ },
+ "Bobawu": {
+  "E519Em": "If Monkey Madness II is completed:",
+  "ln4NaQ": "If Monkey Madness II is not completed:"
+ },
+ "Breive": {
+  "MIPLZ0": "If the player has not completed Monkey Madness II:",
+  "uY89Ln": "If the player has completed Monkey Madness II:"
+ },
+ "Chartin' Charles McAtless": {
+  "S_PujC": "If the player has completed Current Affairs:",
+  "VnHmGs": "If the player has not completed Current Affairs:",
+  "e53eSn": "If the player has completed Prying Times:",
+  "pjopUU": "If the player has not completed Prying Times:"
+ },
+ "Councillor Andrews": {
+  "LD3QIM": "If the player has not completed The Queen of Thieves:",
+  "VMfwHc": "If the player has completed The Queen of Thieves:"
+ },
+ "Donie": {
+  "201IPv": "If the player has completed Sheep Shearer:",
+  "A01FyA": "If the player has completed Romeo & Juliet:",
+  "AhqH4M": "If the player has not completed Vampyre Slayer:",
+  "FKMGW1": "If the player has completed Cook's Assistant:",
+  "FbL3WS": "If the player has completed Witch's Potion:",
+  "HPSRyd": "If the player has completed Ernest the Chicken:",
+  "L1jO-v": "If the player has completed Imp Catcher:",
+  "NDlqFv": "If the player has not completed Ernest the Chicken:",
+  "NTS_FC": "If the player has not completed Romeo & Juliet:",
+  "Smb-x1": "If the player has not completed Imp Catcher:",
+  "YZQLFO": "If the player has not completed Rune Mysteries:",
+  "Z1BfmG": "If the player has not completed Witch's Potion:",
+  "fwXUBH": "If the player has not completed Pirate's Treasure:",
+  "gYTwct": "If the player has completed Vampyre Slayer:",
+  "j_W4gf": "If the player has not completed Cook's Assistant:",
+  "lPYhMw": "If the player has completed Demon Slayer:",
+  "ll4fI_": "If the player has completed Rune Mysteries:",
+  "opPmFQ": "If the player has not completed Doric's Quest:",
+  "qcCTKU": "If the player has not completed Demon Slayer:",
+  "u1MuL2": "If the player has not completed Sheep Shearer:",
+  "z-zypv": "If the player has completed Doric's Quest:",
+  "zDr3a-": "If the player has completed Pirate's Treasure:"
+ },
+ "Effigy": {
+  "BL4Yea": "If the player has completed Making History:"
+ },
+ "Ektheme": {
+  "1DZQlC": "If the player has completed Tale of the Righteous:",
+  "XQUkPO": "If the player has not completed Tale of the Righteous:",
+  "fwzFlE": "If the player has completed Tale of the Righteous:",
+  "zda60B": "If the player has not completed Tale of the Righteous:"
+ },
+ "Elder Gnome child": {
+  "YuZ4Ht": "If the player has not completed Monkey Madness II:",
+  "kWgsOG": "If the player has completed Monkey Madness II:"
+ },
+ "Eyatlalli": {
+  "ku62bR": "If the player has completed The Final Dawn"
+ },
+ "Fullangr": {
+  "v7ngJD": "If the player has not completed Royal Trouble:"
+ },
+ "Gallow": {
+  "MRhHHG": "If the player has not completed A Kingdom Divided:",
+  "bOUSdw": "If the player has completed A Kingdom Divided:"
+ },
+ "Garth (Theatre of Blood)": {
+  "-3APBb": "Before completing Sins of the Father:",
+  "BB_Dss": "After completing Sins of the Father:"
+ },
+ "Gee": {
+  "0nAzAq": "If the player has completed Sheep Shearer:",
+  "17xRQB": "If the player has not completed Vampyre Slayer:",
+  "228D8o": "If the player has completed Vampyre Slayer:",
+  "2SwBjC": "If the player has not completed Sheep Shearer:",
+  "7N9TF4": "If the player has not completed Doric's Quest:",
+  "CDLvtz": "If the player has completed Imp Catcher:",
+  "P8ytLx": "If the player has completed Romeo & Juliet:",
+  "QFkWfv": "If the player has completed Pirate's Treasure:",
+  "QG0emi": "If the player has not completed Rune Mysteries:",
+  "USdZxw": "If the player has not completed Demon Slayer:",
+  "Z5jND9": "If the player has completed Cook's Assistant:",
+  "aOcjT0": "If the player has not completed Romeo & Juliet:",
+  "cNqFqP": "If the player has not completed Ernest the Chicken:",
+  "eXuo_x": "If the player has completed Doric's Quest:",
+  "ezAxOp": "If the player has completed Witch's Potion:",
+  "jRlU_W": "If the player has not completed Cook's Assistant:",
+  "mOl_UL": "If the player has not completed Pirate's Treasure:",
+  "n4xHUK": "If the player has not completed Imp Catcher:",
+  "nT7P0R": "If the player has completed Rune Mysteries:",
+  "oluk7M": "If the player has not completed Witch's Potion:",
+  "t4-C6M": "If the player has completed Ernest the Chicken:",
+  "zMZOdw": "If the player has completed Demon Slayer:"
+ },
+ "Geoff": {
+  "45CAgx": "If the player has not yet completed Sheep Herder:",
+  "CDY6VC": "If the player has completed Sheep Herder:"
+ },
+ "Gnosi": {
+  "FPSyE3": "If the player has not completed Tale of the Righteous:",
+  "kU-QZP": "If the player has completed Tale of the Righteous:"
+ },
+ "Guard (Jatizso)": {
+  "7ODXj_": "If the player has completed The Fremennik Isles:"
+ },
+ "Guard (dwarf)": {
+  "QnQQVr": "If the player has completed Dwarf Cannon:",
+  "he-fh1": "If the player has not completed Dwarf Cannon:"
+ },
+ "Helvia": {
+  "0dTpoJ": "If the player has not completed The Final Dawn:",
+  "r-akNA": "If the player has completed The Final Dawn:"
+ },
+ "Hieve": {
+  "2K3Jhk": "If the player has completed Monkey Madness II:",
+  "zqkAo2": "If the player has not completed Monkey Madness II:"
+ },
+ "Ignisia": {
+  "HutWIV": "If the player has completed The Forsaken Tower:",
+  "Kzvy3T": "If the player has not completed The Forsaken Tower:"
+ },
+ "Imerominia": {
+  "5xHEE7": "If the player has not completed A Kingdom Divided:",
+  "o2bhAP": "If the player has completed A Kingdom Divided:"
+ },
+ "Inga (Sunset Coast)": {
+  "MIMjr8": "If player has completed The Fremennik Trials:",
+  "p-W240": "If the player has not completed The Fremennik Trials:"
+ },
+ "Jack Seagull": {
+  "hs_8fj": "Before completing Pirate's Treasure:"
+ },
+ "Jagbakoba": {
+  "PfUK3l": "If the player has completed My Arm's Big Adventure"
+ },
+ "Jari": {
+  "PegRve": "If the player has not finished Royal Trouble:"
+ },
+ "Jatziri, Teoki of Ralos": {
+  "9MWIzd": "If the player has completed Scrambled!:",
+  "wJ8aws": "If the player has not completed Scrambled!:"
+ },
+ "Kebba": {
+  "7mE1ra": "If the player has not completed Troubled Tortugans:",
+  "LTUP5u": "If the player has completed Troubled Tortugans:"
+ },
+ "Kjut": {
+  "DA3V73": "If the player has completed the Forgettable Tale... quest:",
+  "jPybiL": "If the player has not completed the Forgettable Tale... quest:"
+ },
+ "Kragen": {
+  "b_NELz": "If the player has not finished Song of the Elves:",
+  "k8Uawn": "If the player has finished Song of the Elves:"
+ },
+ "Kuradal": {
+  "-_EkX5": "After completing While Guthix Sleeps:"
+ },
+ "Longbow Ben": {
+  "BKfG3r": "Before completing Pirate's Treasure:"
+ },
+ "Lord Shiro Shayzien": {
+  "3cqzVv": "If the player has completed A Kingdom Divided:",
+  "Z9F93v": "If the player has not completed A Kingdom Divided:"
+ },
+ "Lord Trobin Arceuus": {
+  "PUgMN0": "If the player has completed A Kingdom Divided:",
+  "QvwUww": "If the player has not completed A Kingdom Divided:"
+ },
+ "Malignius Mortifer": {
+  "1WNqnQ": "If the player has completed Swan Song:",
+  "9p5Swa": "If Rune Mysteries hasn't been completed:",
+  "DrZ97g": "If Enter the Abyss hasn't been completed:",
+  "LY9Gl6": "If Enter the Abyss has been completed:",
+  "UXZNZZ": "If Rune Mysteries has been completed:"
+ },
+ "Marisi": {
+  "2Y9z25": "If the player has finished Song of the Elves:",
+  "rjb079": "If the player has not finished Song of the Elves:"
+ },
+ "Mazchna": {
+  "KrQMU9": "After completing While Guthix Sleeps:"
+ },
+ "Mountain Daughter": {
+  "-KpRbh": "If The Fremennik Trials hasn't been completed:",
+  "VlXOMk": "If The Fremennik Trials has been completed:"
+ },
+ "Murky Matt (runes)": {
+  "PFYNMw": "If Lunar Diplomacy has been completed:"
+ },
+ "Myndill": {
+  "X6_bSr": "If The Giant Dwarf has been completed:",
+  "pFq42K": "If The Giant Dwarf hasn't been completed:"
+ },
+ "Odmar": {
+  "voBVHt": "If the Giant Dwarf has been completed:"
+ },
+ "Overseer Khougo": {
+  "_bWm44": "If the player has not completed Perilous Moons:",
+  "xm6H1v": "If the player has completed Perilous Moons:"
+ },
+ "Prince Ali Rescue": {
+  "Mj3Fxk": "If Shield of Arrav has been completed:",
+  "xGDvst": "If Shield of Arrav has been completed:"
+ },
+ "Professor Imblewyn": {
+  "E2FXkF": "If the player has completed A Tail of Two Cats:"
+ },
+ "Queen Zyanyi Arkan": {
+  "Rh2laN": "If A Kingdom Divided has not been completed:",
+  "dn5Hy2": "If A Kingdom Divided has been completed:"
+ },
+ "Roavar": {
+  "M_0RcQ": "If Vampyre Slayer is completed:",
+  "Pk0d22": "If Vampyre Slayer is not completed:"
+ },
+ "Sir Tiffy Cashien": {
+  "TTBx-3": "If the player has completed Secrets of the North:"
+ },
+ "Sister Sevi": {
+  "1DRNfF": "If the player has completed Sins of the Father:",
+  "E42P06": "If the player has not completed Sins of the Father:",
+  "KjbOE1": "If the player has not completed Sins of the Father:",
+  "w6txGE": "If the player has completed Sins of the Father:"
+ },
+ "Sister Toen": {
+  "2iPXDK": "If the player has not completed Sins of the Father:",
+  "TegIBQ": "If the player has completed Sins of the Father:",
+  "U1SHT_": "If the player has completed Sins of the Father:",
+  "giLhT6": "If the player has not completed Sins of the Father:"
+ },
+ "Sister Yram": {
+  "9JXg7D": "If the player has completed Sins of the Father:",
+  "DANYEz": "If the player has completed Sins of the Father:",
+  "SjTF2S": "If the player has not completed Sins of the Father:",
+  "hMkho-": "If the player has not completed Sins of the Father:"
+ },
+ "Sorceress": {
+  "-CUEsk": "If the player hasn't completed Beneath Cursed Sands",
+  "aF6MrP": "If the player has completed Beneath Cursed Sands"
+ },
+ "Supreme Commander": {
+  "L5X6rI": "If Dwarf Cannon has been completed:",
+  "VgjQV-": "After completing The Giant Dwarf:",
+  "XJnaNz": "Before completing The Giant Dwarf:"
+ },
+ "Taria": {
+  "0vT26d": "If the player has not finished Song of the Elves:",
+  "6iOK6L": "If the player has finished Song of the Elves:"
+ },
+ "Tegdak": {
+  "Of7-s8": "If the player has completed Land of the Goblins:",
+  "yJeBOS": "If the player has not completed Land of the Goblins:"
+ },
+ "Thurid": {
+  "7hBlow": "If player has completed The Fremennik Trials:",
+  "X3REr5": "If the player has not completed The Fremennik Trials:"
+ },
+ "Well-dressed man": {
+  "9RiaUW": "If the player has completed Death on the Isle:",
+  "SinmRk": "If the player has completed Death on the Isle:",
+  "aa_Gfd": "If the player has completed Death on the Isle:",
+  "e-GhSe": "If the player has not completed Death on the Isle:",
+  "mYBDzw": "If the player has not completed Death on the Isle:",
+  "x1h6y0": "If the player has not completed Death on the Isle:"
+ },
+ "Wizard Frumscone": {
+  "0YgesO": "After the completion of Swan Song:"
+ },
+ "Zanik": {
+  "WkGuQj": "After completing Another Slice of H.A.M.:"
+ },
+ "Zeke": {
+  "eLuj8o": "If the player has completed Monkey Madness I:",
+  "rkbRAG": "If the player has not completed Monkey Madness I:"
+ }
+}

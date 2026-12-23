@@ -88,8 +88,19 @@ function seenStyle(sdk, state, foe, profile, nowMs) {
   return seen.style;
 }
 
-/** One look at the prayers in a fight (every prayerReviewMs, sooner when something changed). */
-function review(sdk, state, foe, profile, { nowMs, smiteOnly = false, force = false }) {
+/** Whether the opponent has been seen using a protection prayer in this fight (the icon over its head; beginFight forgets it). */
+function foeProtects(sdk, state, foe) {
+  const shown = sdk.client.read.overheadPrayers(foe) ?? [];
+  if (sdk.data.server.protectionPrayers.some((id) => shown[id] === true)) state.foeProtects = true;
+  return state.foeProtects === true;
+}
+
+/**
+ * One look at the prayers in a fight (every prayerReviewMs, sooner when something changed). `smarter`: it protects only against
+ * an opponent that protects too, and smites anyone else (with no Smite it keeps its overhead off; its offensive prayer stays).
+ */
+function review(sdk, state, foe, profile, { nowMs, smiteOnly = false, smarter = false, force = false }) {
+  const holdProtection = smarter && !foeProtects(sdk, state, foe);
   if (!force && nowMs < (state.nextPrayerAt ?? 0)) return;
   const me = sdk.client.read.self();
   const { P, overheads, melee, ranged, magic } = prayerIds(sdk);
@@ -114,11 +125,11 @@ function review(sdk, state, foe, profile, { nowMs, smiteOnly = false, force = fa
     state.smiteFor = name;
     state.smite = gearValue(sdk, foe) >= VALUABLE_GEAR_VALUE && Math.random() <= (profile.smiteUseChance ?? 0);
   }
-  const smiting = (smiteOnly || (tier >= 2 && state.smite)) && sdk.client.queries.canPray(me, P.SMITE);
+  const smiting = (smiteOnly || holdProtection || (tier >= 2 && state.smite)) && sdk.client.queries.canPray(me, P.SMITE);
   const style = seenStyle(sdk, state, foe, profile, nowMs);
   const threatening = [sdk.client.read.target(foe), sdk.client.read.attacker(foe)].includes(me) ||
     [sdk.client.read.target(me), sdk.client.read.attacker(me)].includes(foe);
-  const overhead = smiting ? P.SMITE : smiteOnly || !STYLES.has(style) || (!threatening && tier < 4) ? null : sdk.data.server.protectingPrayer(style);
+  const overhead = smiting ? P.SMITE : smiteOnly || holdProtection || !STYLES.has(style) || (!threatening && tier < 4) ? null : sdk.data.server.protectingPrayer(style);
   only(sdk, state, overhead == null ? [] : [overhead], overheads);
 
   // Offensive: for its own style; a flicker (tier 3+) only while its next attack is due.

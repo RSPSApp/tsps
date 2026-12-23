@@ -27,7 +27,9 @@ prayer levels and shows the scoreboard (972) from it.
 
 Everything is given back on every way out: Pete's Quick-exit, anything else that moves the player off the
 copy, and logging out. Teleports are refused, as in Last Man Standing. An item that reaches the player in the
-arena, such as one from the Grand Exchange's collection box, leaves with them.
+arena leaves with them, also from its ground; what a challenge hands out does not, not even from an open Guide
+prices window. The Grand Exchange, shops, presets and `::rares` stay shut in a challenge (live has none of them
+inside), and nothing in one can be alched.
 
 A save made during a challenge (a timed one, a restart, a crash) holds the player's own character beside Pete, as
 the PvP Arena's saves do, so no plugin is needed to read it. An item gained in the arena is in it too, or in the
@@ -40,11 +42,37 @@ message box. What he says before it is not in yet.
 
 `Prayer.PeteKayer.js`. The partner is seven NPCs (16611-16617), one a weapon. It changes into another one,
 then attacks. A protection prayer against the right style takes 40% off, as the client's page says, and
-counts. Seven complete the challenge; the scoreboard then counts a score and keeps the best. The player's
+counts. Seven complete the challenge (Wiki: they needn't be in a row), on every visit; he then speeds up, and
+the scoreboard counts a score and keeps the best. He attacks only a player standing beside him; stepping away
+puts an attack off, and it comes with the same weapon on the way back. The player's
 hitpoints and prayer points are filled each tick (Wiki: "Your health never depletes").
 
 The first completion gives 20 blighted super restores, noted, at a total level of 750. They are handed over
 when the challenge ends, however it ends; if the level or the room is short, they wait for the next time one does.
+
+## Combo Eating
+
+`Combo.PeteKayer.js`. The kit is the client's own (enum 6008): nine rows of shark, Saradomin brew and
+karambwan, and a supply crate whose Open fills the same slots again. Stepping up to Blink begins a stage;
+Walter Blue freezes the player, and the opponents' hits are fixed, because the Wiki says a stage always plays
+out the same way. Each stage is a list of ticks in the data file.
+
+| Stage | Opponents | Survived by |
+| --- | --- | --- |
+| 1 | Blink: godsword, then its special into a granite maul special | shark and karambwan |
+| 2 | Dave's elder maul, then Daryl's dragon dagger special | shark, brew and karambwan |
+| 3 | the same, a tick faster | the same |
+| 4 | two dark bows, then dragon claws and Dharok's, then two dark bows | the same, on the Wiki's ticks |
+
+Stage 4 is the Wiki's table, tick for tick and hit for hit. Eating as it says leaves 5 hitpoints after each
+pair, with the server's own food. After stage 4 the extended challenge counts attacks survived: Kinetic
+Katara's Fire Surge, with Combo Cameron's whip and granite maul now and then.
+
+A stage that would kill the player starts over instead; nobody dies in any challenge. Brews don't lift
+hitpoints over 99 here, and the row's level 1 Prayer rules out overhead prayers (both from the client's page).
+The first completion gives 100 blighted manta rays and 50 blighted karambwans. The kit stays behind, and so
+do the fuller brews its doses pour into. The challenge registers those brews itself, so it works in a world
+without Last Man Standing.
 
 ## Rewards
 
@@ -69,9 +97,13 @@ at 1; Justine and the crate read the same varbit on the server.
 
 - The arena's middle platform holds the basic challenge. Its canal cuts off the cache's exit portals, so
   Quick-exit is the way out.
-- Prayer Protection's timing (an attack every 4 ticks, the weapon shown 2 ticks before), its hits' sizes,
+- Prayer Protection's timing (an attack every 4 ticks, 3 once the seven are done, the weapon shown 2 ticks
+  before), its hits' sizes,
   and an unprotected attack setting the score back to 0. The numbers are in
   `server/plugins/minigames/data/pete-kayers-challenges.json`.
+- Combo Eating's hits and ticks in stages 1 to 3 (sized so exactly that food survives), where the opponents
+  stand, the full hitpoints and kit and the short pause between stages, the extended challenge's hits, and
+  the line for a stage lost.
 - How the supplies are handed over, and no teleporting out.
 - "You apply the ancient fabric." and the crate's four lines.
 - The line for exchanged vouchers is the recorded one for Last Man Standing points earned.
@@ -79,9 +111,10 @@ at 1; Justine and the crate read the same varbit on the server.
 
 ## Not done
 
-- Pete's Talk-to, Information and Reclaim-items. The Wiki has his lines (Transcript:Pete Kayer); they come in a
-  later change.
-- Freeze, special attack, gear switch, combo eating, vengeance, both fights, and the load-out menu (971).
+- Pete's Talk-to, Information and Reclaim-items, and what he and the opponents say in the challenges. The Wiki has
+  his lines (Transcript:Pete Kayer); they come in a later change.
+- Freeze, special attack, gear switch, vengeance, both fights, and the load-out menu (971), which the supply
+  crate's Load-out also opens.
 - The locked imbued god capes, "(l)", don't take the fabric: the Wiki names only the unlocked ones. The
   cache has a locked imbued ancient cape (34637) but no locked max cape.
 - The crate's Load-outs option, which belongs to the load-out menu.

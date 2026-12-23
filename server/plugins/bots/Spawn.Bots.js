@@ -50,6 +50,8 @@ function nameTaken(core, username) {
  */
 function spawnBot(core, username, at, { persistent = true, resume = false } = {}) {
   if (nameTaken(core, username)) return null;
+  // Its unsaved progress waits in a recovery file: playing on, it could no longer be restored.
+  if (persistent && core.GameConstants.PLAYER_PERSISTENCE?.heldFromLogin?.(username)) return null;
   const location = new core.Location(at.x, at.y, at.z ?? 0);
   const bot = new core.Player(new core.BotPlayerSession(), location.clone());
   bot.setUsername(username);

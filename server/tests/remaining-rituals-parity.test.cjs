@@ -183,6 +183,7 @@ function setup(pluginPath) {
     }),
     getLocation: () => location,
     moveTo(value) { location = new core.Location(value.getX(), value.getY(), value.getZ()); },
+    setLocation(value) { this.moveTo(value); },
     getForceMovement: () => forceMovement,
     setForceMovement(value) { forceMovement = value; return player; },
     getPrivateArea: () => area,
@@ -238,7 +239,9 @@ function setup(pluginPath) {
   const login = () => {
     for (const fn of hooks.login) fn({ player });
   };
+  // As Player.onLogout does: the player leaves their area, then the logout hooks run.
   const logout = () => {
+    player.getArea()?.leave(player, true);
     for (const fn of hooks.logout) fn({ player });
   };
   return {

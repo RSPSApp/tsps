@@ -107,6 +107,10 @@ module.exports = {
       type: "number", label: "PvP bot retreat teleport chance (%)", default: Host.DEFAULT_RETREAT_CHANCE, integer: true, min: 0, max: 100,
       help: "Percentage chance, rolled once when a PvP bot runs out of food, to try teleporting after the retreat grace period; otherwise it flees on foot. A bot's own retreatChance parameter wins.",
     },
+    [Host.SMARTER_PRAYER_CONFIG]: {
+      type: "boolean", label: "PvP bots: smarter prayer", default: false,
+      help: "On: a PvP bot uses its protection prayers only against a player it has seen use one in the fight, and Smite (if it can) against anyone else. Off: it always protects against its opponent's combat style. Smite-only spots (Edgeville, Bounty Hunter) are not affected. A bot's own smarterPrayer parameter wins.",
+    },
   },
   register(api) {
     pluginApi = api;

@@ -11,7 +11,7 @@
  *   toggle is on (ShopNoting.LeagueRelics.js).
  * - The automatic casts pause while the player makes things (smithing, cooking, fletching, crafting,
  *   herblore: the Wiki's "production skilling", its list is ours) and try again each tick. A production
- *   holds to the loop's announced next item ("skills:action-interval"), a smithing session while it is
+ *   holds to the loop's announced next item ("skills:action-scheduled"), a smithing session while it is
  *   open, and otherwise a few ticks after each item made ("skills:produced"). It ends at once when the
  *   loop stops ("skills:production-ended"): each loop stops itself on movement, and those that go on
  *   while walking (fletching, mixing) keep the hold.
@@ -75,7 +75,7 @@ module.exports = function attach(api) {
   producing = new Set(effect.pauseSkills.map((name) => core.Skill[name]));
   api.onCustomEvent("magic:alchemy-policy", alchemy);
   api.onCustomEvent("skills:produced", produced);
-  api.onCustomEvent("skills:action-interval", paced);
+  api.onCustomEvent("skills:action-scheduled", paced);
   api.onCustomEvent("skills:production-ended", ended);
   api.onCustomEvent("bone-altars:offering", coinOffering);
   api.onCustomEvent("shop:delivery", deliverNoted);

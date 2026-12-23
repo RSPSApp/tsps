@@ -674,8 +674,11 @@ class ClientQueries {
     const view = this._clientState(attacker);
     const optionOffered = view ? [...view.playerOptions.values()].includes("Attack") : false;
     const pvpGround = (handle) => { const tile = this.location(handle); return !!tile && require("../../areas/Wilderness.plugin").wildernessLevelOfTile(locationOf(this.core, tile)) > 0; };
+    // The server never lets a fight cross onto safe ground, whatever option the attacker is still shown.
+    const onPvpTile = (handle) => { const tile = this.location(handle); return !!tile && this.wildernessTile(tile); };
+    if (onPvpTile(attacker) && !onPvpTile(target)) return false;
     if (optionOffered) return true;
-    if (this.core.WorldDefinition.hasGlobalWorldTag("pvp")) return this.inLevelRange(attacker, target);
+    if (this.core.WorldDefinition.hasGlobalWorldTag("pvp")) return onPvpTile(attacker) && this.inLevelRange(attacker, target);
     return pvpGround(attacker) && pvpGround(target) && this.inLevelRange(attacker, target);
   }
   // ---------------------------------------------------------------------------------------

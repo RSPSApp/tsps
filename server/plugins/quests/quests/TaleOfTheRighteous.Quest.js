@@ -72,6 +72,9 @@ module.exports = function registerTaleOfTheRighteousQuest(api) {
   const {
     Item,
     ItemIdentifiers,
+    DialogueChainBuilder,
+    ItemStatementDialogue,
+    OptionDialogue,
     Location,
     NpcIdentifiers,
     ObjectIdentifiers,
@@ -79,6 +82,7 @@ module.exports = function registerTaleOfTheRighteousQuest(api) {
   } = api.core;
   const { registerQuest, refreshQuestList, startTranscript } = require("../QuestRuntime");
   const { talkMaySetOff } = require("../../world/LastClick");
+  const scenes = require("../QuestScenes").createQuestScenes(api);
 
   const PAGE = "Tale of the Righteous";
   const START_HOOK = "quest:tale-of-the-righteous:start";
@@ -182,8 +186,9 @@ module.exports = function registerTaleOfTheRighteousQuest(api) {
   const ARCHEIO_TELEPORT_ACTION_ID = "CggcE8"; // "Transcript:Archeio" standard dialogue
 
   const PHILEAS_TILE = { x: 1542, y: 3571, z: 0 };
-  const CREVICE_SURFACE_TILE = { x: 1213, y: 3560, z: 0 };
-  const CAVE_LANDING_TILE = { x: 1168, y: 9972, z: 0 };
+  const CREVICE_SURFACE_TILE = { x: 1214, y: 3557, z: 0 };
+  // Where live lands, in and out (docs/quests/tale-of-the-righteous/README.md).
+  const CAVE_LANDING_TILE = { x: 1169, y: 9973, z: 0 };
   const GATE_NORTH_TILE = { x: 1171, y: 9945, z: 0 };
   const LIZARD_TILE = { x: 1171, y: 9950, z: 0 };
   const PRISON_LANDING_TILE = { x: 1577, y: 10199, z: 0 };
@@ -203,8 +208,11 @@ module.exports = function registerTaleOfTheRighteousQuest(api) {
     onClose: player => clearCaveNpcs(player),
     active: player => quest.getStage(player) >= STAGE_ROPE_ATTACHED && quest.getStage(player) < STAGE_LIZARD_KILLED,
   });
-  /** Players who have just attached the rope and are being asked to enter. */
-  const pendingCreviceEntry = new WeakSet();
+
+  /** Players for whom the team is leaving right now, and when: ticks from the end of Duffy's last line. */
+  const leaving = new WeakSet();
+  const TEAM_GONE_TICKS = 2;
+  const SCREEN_BACK_TICKS = 3;
 
   const held = (player, itemId) => player.getInventory().getAmount(itemId) > 0;
 
@@ -348,7 +356,7 @@ module.exports = function registerTaleOfTheRighteousQuest(api) {
       if (stage === STAGE_PERMISSION && text === "Alright, I'll start there.") {
         quest.setStage(player, STAGE_DUFFY_TOLD);
       } else if (stage === STAGE_ALTAR_INSPECTED && text === "Well in that case, we'll go take a look.") {
-        quest.setStage(player, STAGE_DUFFY_RETURNED);
+        event.after = () => sendTeamToCave(player);
       } else if (stage === STAGE_DUFFY_RETURNED && String(text).includes("I'd recommend you talk to Gnosi")) {
         quest.setStage(player, STAGE_DUFFY_CAVE);
       }
@@ -418,22 +426,68 @@ module.exports = function registerTaleOfTheRighteousQuest(api) {
       }
       return;
     }
-    if (pendingCreviceEntry.has(player)) {
-      if (npcId !== MYSTERIOUS_VOICE_NPC_ID) return;
-      pendingCreviceEntry.delete(player);
-      if (choice === "yes") enterCave(player);
-    }
+  }
+
+  /** Duffy, Gnosi and the historian leave for the cave behind a black screen, once his last line is continued. */
+  function sendTeamToCave(player) {
+    if (quest.getStage(player) !== STAGE_ALTAR_INSPECTED || leaving.has(player)) return;
+    const movement = player.getMovementQueue().reset().setBlockMovement(true);
+    const hold = movement.getBlockMovementGeneration();
+    leaving.add(player);
+    scenes.fade(player, true);
+    scenes.later(player, TEAM_GONE_TICKS, () => {
+      if (quest.getStage(player) === STAGE_ALTAR_INSPECTED) quest.setStage(player, STAGE_DUFFY_RETURNED);
+    });
+    scenes.later(player, SCREEN_BACK_TICKS, () => {
+      leaving.delete(player);
+      if (movement.getBlockMovementGeneration() === hold) movement.setBlockMovement(false);
+      scenes.fade(player, false);
+    });
   }
 
   // ==========================================================================
   // Quidamortem Cave
   // ==========================================================================
 
+  /** The rope goes on with a click on the crevice, or the rope used on it. */
+  function attachRope(player) {
+    player.getInventory().deleteNumber(ROPE_ITEM_ID, 1);
+    quest.setStage(player, STAGE_ROPE_ATTACHED);
+    player.getDialogueManager().startDialogues(new DialogueChainBuilder()
+      .add(new ItemStatementDialogue(0, ROPE_ITEM_ID, "You attach a rope to the crevice."))
+      .add(enterMenu(1, player)));
+  }
+
+  function askToEnter(player) {
+    player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(enterMenu(0, player)));
+  }
+
+  const ENTER_YES = 1; // the menu's first option
+  function enterMenu(index, player) {
+    const from = player.getLocation().clone();
+    return new OptionDialogue(index, {
+      executeOption(option) {
+        player.getPacketSender().sendInterfaceRemoval();
+        if (Number(option) === ENTER_YES && player.getLocation().equals(from)) enterCave(player);
+      },
+    }, "Yes.", "No.").setTitle("Do you want to enter the crevice?");
+  }
+
   function enterCave(player) {
     if (quest.getStage(player) < STAGE_ROPE_ATTACHED || quest.isComplete(player)) return;
-    caveBoulders.enter(player);
-    moveTo(player, CAVE_LANDING_TILE);
-    ensureCaveNpcs(player);
+    climbRope("ladders:climbDown", player, CAVE_LANDING_TILE, () => {
+      caveBoulders.enter(player);
+      ensureCaveNpcs(player);
+    });
+  }
+
+  function leaveCave(player) {
+    climbRope("ladders:climbUp", player, CREVICE_SURFACE_TILE, () => clearCaveNpcs(player));
+  }
+
+  /** The shared climb: its animation, and the far end on the next tick. */
+  function climbRope(climb, player, { x, y, z }, onArrival) {
+    api.emitCustomEvent(climb, { player, destination: new Location(x, y, z), onArrival });
   }
 
   function ensureCaveNpcs(player) {
@@ -506,8 +560,7 @@ module.exports = function registerTaleOfTheRighteousQuest(api) {
   function claimCaveRopeClimb(request) {
     if (request.objectId !== CAVE_ROPE_OBJECT_ID) return;
     request.handled = true;
-    moveTo(request.player, CREVICE_SURFACE_TILE);
-    clearCaveNpcs(request.player);
+    leaveCave(request.player);
   }
 
   function handleCaveZoneEnter({ player }) {
@@ -570,6 +623,10 @@ module.exports = function registerTaleOfTheRighteousQuest(api) {
         const stage = quest.getStage(player);
         if (stage < STAGE_DUFFY_TOLD || quest.isComplete(player)) return;
         event.handled = true;
+        if (stage < STAGE_ROPE_ATTACHED && held(player, ROPE_ITEM_ID)) {
+          attachRope(player);
+          return;
+        }
         if (stage === STAGE_DUFFY_TOLD) quest.setStage(player, STAGE_CREVICE_FOUND);
         startTranscript(api, player, MYSTERIOUS_VOICE_NPC_ID, PAGE, "another-expedition-investigating-the-crevice");
         return;
@@ -577,7 +634,7 @@ module.exports = function registerTaleOfTheRighteousQuest(api) {
       case CREVICE_ROPED_OBJECT_ID:
         if (quest.getStage(player) < STAGE_ROPE_ATTACHED || quest.isComplete(player)) return;
         event.handled = true;
-        enterCave(player);
+        askToEnter(player);
         return;
       case SKELETON_CELL_OBJECT_ID:
         if (quest.getStage(player) < STAGE_STARTED || quest.isComplete(player)) return;
@@ -606,8 +663,7 @@ module.exports = function registerTaleOfTheRighteousQuest(api) {
         return;
       case CAVE_ROPE_OBJECT_ID:
         event.handled = true;
-        moveTo(player, CREVICE_SURFACE_TILE);
-        clearCaveNpcs(player);
+        leaveCave(player);
         return;
       case PRISON_PORTAL_OBJECT_ID:
         event.handled = true;
@@ -625,10 +681,7 @@ module.exports = function registerTaleOfTheRighteousQuest(api) {
     event.handled = true;
     const stage = quest.getStage(player);
     if (stage < STAGE_DUFFY_TOLD || stage >= STAGE_ROPE_ATTACHED || quest.isComplete(player)) return;
-    player.getInventory().deleteNumber(ROPE_ITEM_ID, 1);
-    quest.setStage(player, STAGE_ROPE_ATTACHED);
-    pendingCreviceEntry.add(player);
-    startTranscript(api, player, MYSTERIOUS_VOICE_NPC_ID, PAGE, "another-expedition-using-a-rope-on-the-crevice");
+    attachRope(player);
   }
 
   /** The standard Archeio dialogue's "Teleport" option is a second way in. */
@@ -730,7 +783,6 @@ module.exports = function registerTaleOfTheRighteousQuest(api) {
   }
 
   function handleLogout({ player }) {
-    pendingCreviceEntry.delete(player);
     removePhileas(player);
     clearCaveNpcs(player);
     caveBoulders.leave(player);

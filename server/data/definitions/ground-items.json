@@ -2391,7 +2391,7 @@
   {"id":2108,"location":{"x":1417,"y":3065,"z":0},"amt":1,"respawn":100,"members":true,"description":"OSRS Wiki: Orange — [[Varlamore]] - On an island east of [[Kastori]]{{Refn|name=telegrab|This spawn requires [[telekinetic grab]] to obtain. Only the northernmost spawn is reachable from the east bank of the river. The other two are unreachable.}}"},
   {"id":2108,"location":{"x":1419,"y":3054,"z":0},"amt":1,"respawn":100,"members":true,"description":"OSRS Wiki: Orange — [[Varlamore]] - On an island east of [[Kastori]]{{Refn|name=telegrab|This spawn requires [[telekinetic grab]] to obtain. Only the northernmost spawn is reachable from the east bank of the river. The other two are unreachable.}}"},
   {"id":2108,"location":{"x":1422,"y":3056,"z":0},"amt":1,"respawn":100,"members":true,"description":"OSRS Wiki: Orange — [[Varlamore]] - On an island east of [[Kastori]]{{Refn|name=telegrab|This spawn requires [[telekinetic grab]] to obtain. Only the northernmost spawn is reachable from the east bank of the river. The other two are unreachable.}}"},
-  {"id":970,"location":{"x":1672,"y":3159,"z":1},"amt":1,"respawn":100,"members":true,"description":"OSRS Wiki: Papyrus — [[Civitas illa Fortis]] - [[Sunrise Palace]] ({{FloorNumber|uk=1}})"},
+  {"id":970,"location":{"x":1671,"y":3159,"z":1},"amt":1,"respawn":100,"members":true,"description":"OSRS Wiki: Papyrus — [[Civitas illa Fortis]] - [[Sunrise Palace]] ({{FloorNumber|uk=1}})"},
   {"id":970,"location":{"x":1452,"y":3193,"z":0},"amt":1,"respawn":100,"members":true,"description":"OSRS Wiki: Papyrus — [[The Teomat]] - northern building"},
   {"id":970,"location":{"x":2539,"y":2217,"z":0},"amt":1,"respawn":100,"members":true,"description":"OSRS Wiki: Papyrus — [[Wyrmscraig]] - [[Ardeaglais]]"},
   {"id":6697,"location":{"x":1647,"y":3286,"z":0},"amt":1,"respawn":100,"members":true,"description":"OSRS Wiki: Pat of butter — [[Salvager Overlook]]"},
@@ -2421,7 +2421,7 @@
   {"id":1933,"location":{"x":1432,"y":2960,"z":0},"amt":1,"respawn":100,"members":true,"description":"OSRS Wiki: Pot of flour — [[Aldarin]]"},
   {"id":1942,"location":{"x":3623,"y":3395,"z":0},"amt":1,"respawn":100,"members":true,"description":"OSRS Wiki: Potato — [[Darkmeyer]] - middle tier"},
   {"id":1942,"location":{"x":1659,"y":3121,"z":0},"amt":1,"respawn":100,"members":true,"description":"OSRS Wiki: Potato — [[Civitas illa Fortis]]"},
-  {"id":1942,"location":{"x":1645,"y":3284,"z":0},"amt":1,"respawn":100,"members":true,"description":"OSRS Wiki: Potato — [[Salvager Overlook]] - East Tower ({{FloorNumber|uk=0}})"},
+  {"id":1942,"location":{"x":1646,"y":3284,"z":0},"amt":1,"respawn":100,"members":true,"description":"OSRS Wiki: Potato — [[Salvager Overlook]] - East Tower ({{FloorNumber|uk=0}})"},
   {"id":1942,"location":{"x":1440,"y":3354,"z":1},"amt":1,"respawn":100,"members":true,"description":"OSRS Wiki: Potato — [[Auburnvale]] - eastern building with the [[belladonna patch]] ({{FloorNumber|uk=1}})"},
   {"id":223,"location":{"x":3035,"y":9376,"z":0},"amt":1,"respawn":100,"members":true,"description":"OSRS Wiki: Red spiders' eggs — [[Pandemonium Cave]]"},
   {"id":223,"location":{"x":3030,"y":9382,"z":0},"amt":1,"respawn":100,"members":true,"description":"OSRS Wiki: Red spiders' eggs — [[Pandemonium Cave]]"},
@@ -2701,5 +2701,6 @@
   {"id":8794,"location":{"x":1212,"y":3093,"z":0},"amt":1,"respawn":100,"members":true,"description":"OSRS Wiki: Saw — [[Tal Teklan]]"},
   {"id":8990,"location":{"x":3817,"y":2953,"z":0},"amt":1,"respawn":100,"members":true,"description":"OSRS Wiki: Brewin' guide (unobtainable item) — [[Trouble Brewing]]"},
   {"id":8990,"location":{"x":3811,"y":2953,"z":0},"amt":1,"respawn":100,"members":true,"description":"OSRS Wiki: Brewin' guide (unobtainable item) — [[Trouble Brewing]]"},
-  {"id":4529,"location":{"x":1700,"y":3272,"z":0},"amt":1,"respawn":100,"members":true,"description":"OSRS Wiki: Candle lantern — North-east of [[Twilight Temple]]"}
+  {"id":4529,"location":{"x":1700,"y":3272,"z":0},"amt":1,"respawn":100,"members":true,"description":"OSRS Wiki: Candle lantern — North-east of [[Twilight Temple]]"},
+  {"id":1965,"location":{"x":1645,"y":3284,"z":0},"amt":1,"respawn":100,"members":true,"description":"OSRS Wiki: Cabbage — [[Salvager Overlook]] - east tower ({{FloorNumber|uk=0}})"}
 ]

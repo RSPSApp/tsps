@@ -501,3 +501,15 @@ test("the candle lantern near the Twilight Temple is the unlit one with a white 
  assert.deepEqual(importSpawns(source([lantern]),[]).definitions.map(d=>[d.id,d.respawn,d.members]),[[4529,100,true]]);
  assert.deepEqual(committed().filter(d=>d.location.x===1700&&d.location.y===3272).map(d=>[d.id,d.respawn,d.location.z]),[[4529,100,0]]);
 });
+test("the Overlook's cabbage and potato and the Palace's papyrus and bread each have their recorded tile",()=>{
+ const cabbage=row({page:"Cabbage",id:null,x:1645,y:3285,quantity:1,members:true,infobox_respawn_ticks:null,candidate_ids:[],item_versions:[],
+  unresolved_reasons:["ambiguous-item-id","missing-positive-infobox-respawn"]});
+ const rows=source([cabbage,row({page:"Potato",id:1942,x:1645,y:3284,quantity:1,members:true})]);
+ const potato={id:1942,location:{x:1645,y:3284,z:0},amt:1,respawn:100,members:true,description:"kept"};
+ const result=importSpawns(rows,[potato]);
+ assert.deepEqual(result.definitions.map(d=>[d.id,d.location.x,d.location.y,d.description==="kept"]),[[1942,1646,3284,true],[1965,1645,3284,false]]);
+ assert.deepEqual(importSpawns(rows,result.definitions).definitions,result.definitions,"a second run changes nothing");
+ const at=(x,y,z)=>committed().filter(d=>d.location.x===x&&d.location.y===y&&d.location.z===z).map(d=>d.id);
+ assert.deepEqual([at(1645,3284,0),at(1646,3284,0),at(1645,3285,0)],[[1965],[1942],[]]);
+ assert.deepEqual([at(1671,3159,1),at(1672,3159,1)],[[970],[2309]]);
+});

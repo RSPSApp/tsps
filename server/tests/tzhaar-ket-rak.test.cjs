@@ -47,7 +47,7 @@ before(async () => {
     removeNpc: (npc) => { npc.registered = false; },
   }, { get: (target, key) => target[key] ?? (() => {}) });
   Common.init(api);
-  Dialogue.attach(api, { start: Challenge.start });
+  Dialogue.attach(api, { start: Challenge.start, refusal: Challenge.refusal });
   Challenge.attach(api, { lastJadDown: Rewards.lastJadDown, completed: Rewards.completed, failed: Rewards.failed, refused: Rewards.refused });
 });
 
@@ -238,7 +238,7 @@ test('"Challenge interface opens." opens the menu next tick; a pick starts that 
   assert.equal(player.interface, Common.ids.menu);
   const [, , title, labels] = player.scripts.at(-1);
   assert.equal(title, 'Which challenge would you like?');
-  assert.deepEqual(labels.split('|').slice(0, 2), ["TzHaar-Ket-Rak's First Challenge", "TzHaar-Ket-Rak's Second Challenge"]);
+  assert.deepEqual(labels.split('|').slice(0, 2), ["TzHaar-Ket-Rak's First Challenge", "<col=5f5f5f>TzHaar-Ket-Rak's Second Challenge</col>"]);
   assert.equal(labels.split('|').length, 7, 'six and Cancel: no Infinite Challenge before the Sixth (rsprox 237/01161)');
   assert.equal(labels.split('|')[6], '(Cancel)', 'as recorded');
   const pick = { player, groupId: Common.ids.menu, childId: 3, slot: 0, handled: false };
@@ -1008,4 +1008,77 @@ test('in a league the second completed without TzKal-Zuk still says the third ne
   } finally {
     Common.api.emitCustomEvent = emit;
   }
+});
+
+function inLeague(league, action) {
+  const emit = Common.api.emitCustomEvent;
+  Common.api.emitCustomEvent = (name, payload) => { if (name === 'league:profile') payload.league = league; else emit.call(Common.api, name, payload); };
+  try { return action(); } finally { Common.api.emitCustomEvent = emit; }
+}
+
+test('the menu greys the challenges the player cannot enter, and a pick of one is refused', () => {
+  const plain = (n) => `TzHaar-Ket-Rak's ${Common.data.ordinals[n - 1]} Challenge`;
+  const menu = (player) => { Dialogue.openMenu(player); return player.scripts.at(-1)[3]; };
+  const from = (open) => [1, 2, 3, 4, 5, 6].map((n) => (n <= open ? plain(n) : `<col=5f5f5f>${plain(n)}</col>`)).concat('(Cancel)').join('|');
+  const pick = (player, number) => {
+    events = [];
+    Dialogue.chooseOption({ player, groupId: Common.ids.menu, childId: 3, slot: number - 1, handled: false });
+    assert.equal(Challenge.challengeOf(player), null, 'not entered');
+    assert.deepEqual(player.messages, []);
+    return said();
+  };
+  // rsprox 237/01141, ticks 12462, 12601 and 12955.
+  inLeague(6, () => {
+    const player = fakePlayer();
+    assert.equal(menu(player), from(1));
+    setCompleted(player, 1);
+    assert.equal(menu(player), from(2));
+    setCompleted(player, 2);
+    assert.equal(menu(player), from(3), 'the third needs no Inferno in a league');
+    assert.deepEqual(pick(player, 4), [Dialogue.VARIANT.needPrevious]);
+  });
+  const outside = fakePlayer();
+  setCompleted(outside, 1, 2);
+  assert.equal(menu(outside), from(2), 'outside a league the third waits for TzKal-Zuk');
+  assert.deepEqual(pick(outside, 3), [Dialogue.VARIANT.needZuk]);
+  outside.attributes['inferno:completions'] = 1;
+  assert.equal(menu(outside), from(3));
+});
+
+test("a league's first sixth unlocks the Infinite and the League-only Challenge", () => {
+  const unlockedLine = "You've unlocked TzHaar-Ket-Rak's Infinite & League-Only Challenge.";
+  const finish = (player) => {
+    events = [];
+    const challenge = begin(player, 6);
+    player.messages = [];
+    challenge.jads.forEach((entry) => { entry.npc.hp = 0; });
+    tick(challenge);
+    challenge.endAt = 0;
+    tick(challenge);
+    flush();
+    const line = { player, definition: { getName: () => 'TzHaar-Ket-Rak' }, text: 'Challenge complete. Have some TokKul. Now, a new challenge awaits.' };
+    Dialogue.fillLine(line);
+    return { variants: said(), line: line.text };
+  };
+  const ready = (options) => { const player = fakePlayer(options); setCompleted(player, 1, 2, 3, 4, 5); return player; };
+  inLeague(6, () => {
+    // rsprox 227/910409: this win unlocks the metamorphosis too.
+    const player = ready();
+    assert.deepEqual(finish(player).variants, [Dialogue.VARIANT.sixthFirst]);
+    assert.equal(player.messages[2], unlockedLine, 'after the count and the duration');
+    for (const number of [Common.INFINITE, Common.SPECIAL]) assert.equal(Challenge.refusal(player, number), null, `${number} is open`);
+    Dialogue.openMenu(player);
+    assert.deepEqual(player.scripts.at(-1)[3].split('|').slice(6), ["TzHarr-Ket-Rak's Infinite Challenge", "TzHarr-Ket-Rak's League-only Challenge", '(Cancel)']);
+    assert.deepEqual(finish(player).variants, [Dialogue.VARIANT.sixthAgain]);
+    assert.ok(!player.messages.includes(unlockedLine), 'once');
+
+    // rsprox 227/01757 and 237/01161: the metamorphosis was unlocked before.
+    const had = ready();
+    had.attributes[Common.PET_UNLOCK_ATTRIBUTE] = true;
+    assert.deepEqual(finish(had), { variants: [Dialogue.VARIANT.completed], line: 'Challenge complete. Have some TokKul. Now, a new challenge awaits.' });
+    assert.ok(had.messages.includes(unlockedLine));
+  });
+  const outside = ready({ zuk: true });
+  assert.deepEqual(finish(outside).variants, [Dialogue.VARIANT.sixthFirst]);
+  assert.ok(!outside.messages.some((message) => message.includes('unlocked')), 'nothing recorded outside a league');
 });

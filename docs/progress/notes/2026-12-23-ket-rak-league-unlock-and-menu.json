@@ -1,0 +1,4 @@
+{
+  "item": "Minigames/TzHaar-Ket-Rak's Challenges",
+  "note": "2026-12-23, branch fix/ket-rak-league-unlock-and-menu: in Leagues IV to VI the first Sixth Challenge win says the Infinite and the League-Only Challenge are unlocked, and Ket-Rak speaks of a new challenge if the JalRek-Jad metamorphosis was unlocked before (rsprox 227/01757, 227/910409, 237/01161). His menu greys the challenges the player cannot enter yet (237/01141, 227/00091 and others, all league worlds; the same elsewhere is inferred). Verified by server/tests/tzhaar-ket-rak.test.cjs. Task statuses unchanged."
+}

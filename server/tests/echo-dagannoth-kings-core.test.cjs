@@ -105,16 +105,19 @@ test("the poison floor hurts the player without an attacker: no recoil or Vengea
 
 test("a king the player hit only early still drops: credit for each king damaged lasts the whole encounter", (t) => {
   const { player, kings, fight } = encounter(t);
+  const deaths = new Map();
+  PM.createApi("EchoKingsCreditTest").onNpcDeath((event) => { if (Object.values(kings).includes(event.npc)) deaths.set(event.npc, event); });
   strike(player, kings.supreme, 1);
   assert.equal(kings.prime.getHitpoints(), 1799, "the pool");
   advance(101);
   strike(player, kings.prime, 1799);
   assert.equal(fight.over, true, "the pool ran out");
   fight.process();
-  assert.equal(kings.supreme.getHitpoints(), 0, "the other two die the tick after");
+  assert.equal(kings.supreme.getHitpoints(), 0, "the other two die with him");
+  for (let i = 0; i < 5; i++) { advance(1); core.TaskManager.process(); }
   for (const role of ["prime", "supreme"]) {
-    assert.ok(kings[role].getCombat().getRecentDamagers().includes(player), `${role} credits the player`);
-    assert.equal(kings[role].getCombat().getKiller(false), player);
+    assert.ok(deaths.get(kings[role])?.damagers.includes(player), `${role} credits the player`);
+    assert.ok(deaths.get(kings[role]).killer === player, `${role} is the player's kill`);
   }
-  assert.deepEqual(kings.rex.getCombat().getRecentDamagers(), [], "Rex, never damaged, credits nobody");
+  assert.equal(deaths.has(kings.rex), false, "Rex, never damaged, credits nobody");
 });

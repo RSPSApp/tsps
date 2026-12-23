@@ -8,6 +8,7 @@ const CLOSE_BUTTONS = [
   "trailblazer_areas:close_button", // 512:5
   "warguild_defence:close", // 410:3
   "warguild_dummy:close", // 412:18
+  "ballot:close", // 928:4, the poll window
 ];
 
 function closeButtonIds(api) {

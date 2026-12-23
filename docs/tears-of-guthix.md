@@ -10,9 +10,26 @@ and [Chasm of Tears](https://oldschool.runescape.wiki/w/Chasm_of_Tears).
 - Juna checks the completed quest, two free hands, UTC seven-day cooldown and
   one new QP or 100,000 XP again when the admission dialogue ends. The first visit
   needs no new adventures. The completed quest journal reports both remaining
-  days and XP/QP requirements. Opted-in reminders appear once per UTC day on login.
-- Each visit gets its own `PrivateArea`, temporary stream decorations, bowl and
-  countdown. All visits follow the same world stream sequence: verified against
+  days and XP/QP requirements. Reminders are on until Juna is told to stop
+  (`133b499a` t18 and `303ae327` t21 offer "I don't want any messages ..." on a first
+  visit under a minute after the quest): a red line on the first eligible login of a
+  UTC day ([`609f0313`](https://rsprox.com/recordings/609f031316c9470aba33ec729ec9fa26/?from=0&to=19) t0,
+  [`d6035f9f`](https://rsprox.com/recordings/d6035f9f10c947cfad52bed5c6c4ba6f/?from=0&to=15) t0).
+  **Recorded difference from the Wiki:** the Changes of 23 June 2016 say "Players can now speak to Juna
+  to enable a notification message that appears, once a day, on login, if they are eligible to drink the
+  tears" ([minigame](https://oldschool.runescape.wiki/w/Tears_of_Guthix_%28minigame%29#Changes); the
+  [Juna](https://oldschool.runescape.wiki/w/Juna#Changes) page says the same), so off until asked for. The
+  recordings have it on with nobody having asked, and win: `609f0313` t0 (World 582, 2026-12-14) and
+  `d6035f9f` t0 (World 535, 2026-12-16) show the message on the login between the quest and the first
+  visit, and `133b499a` t18 (World 573) and `303ae327` t21 (World 424) then offer to turn it off. All
+  four are revision 243, normal worlds.
+- The cave is one shared, registered `Area`: players inside see each other, and so does
+  anyone standing outside Juna (`303ae327` t60–t154;
+  [`8d970671`](https://rsprox.com/recordings/8d9706716df346d59a2fd57bc9c27b09/?from=0&to=80) t1–t67, World 490,
+  2026-12-21). Each visit has its own bowl and countdown. Everyone uses the world's one
+  stream sequence, and each stream that lands on a wall also sends its 16-tick overlay
+  timer (`add_overlaytimer_loc`, `5474`) to everyone with the wall in their scene
+  (`8d970671` t11–t16). The rhythm is verified against
   four normal-world rev 243 captures ([`133b499a`](https://rsprox.com/recordings/133b499ae8044347901765b0006857f2/?from=22&to=45)
   World 573, [`303ae327`](https://rsprox.com/recordings/303ae32728ca472ebd5fcc4aed6c9c02/?from=6&to=28)
   World 424, [`1b129b1c`](https://rsprox.com/recordings/1b129b1ce3e843878fbbef7a854ec8f8/?from=5500&to=5590)
@@ -20,7 +37,12 @@ and [Chasm of Tears](https://oldschool.runescape.wiki/w/Chasm_of_Tears).
   World 620), all six streams move on six consecutive ticks every 16 ticks.
   Scripted entry and exit walks past Juna lock player movement (`setBlockMovement`
   + `stepWhileHeld`) so wall or ground clicks cannot abort the walk (`133b499a`
-  t53, t208; `303ae327` t54, t61). Time is one tick per QP: walk-in arrives at
+  t53, t208; `303ae327` t54, t61). From the tick she opens, a player is by her tail
+  after 2 ticks, inside after 5 and at the centre after 9; one standing beside her tail
+  steps to it first and she opens the tick after (`133b499a` t52–t62, `303ae327` t53–t62,
+  `8d970671` t54–t63). When time is up the walk out starts 2 ticks later, pauses a tick
+  inside, passes her tail 2 ticks after that and is outside 2 ticks later (`133b499a`
+  t200–t212, `303ae327` t225–t235, `8d970671` t279–t290). Time is one tick per QP: walk-in arrives at
   cave centre (`3257,9517,2`) and unlocks on the arrival tick (`t62`), followed
   by one free control tick (`t63`, no decrement) and QP countdown ticks
   (`133b499a` 137 QP t64–t200; `303ae327` 162 QP t64–t225). While collecting,
@@ -31,7 +53,8 @@ and [Chasm of Tears](https://oldschool.runescape.wiki/w/Chasm_of_Tears).
   `tog_lean_forward_bowl` (`2043`, `frameStep` 5) with 0 tears on arrival+2,
   and begins collecting on arrival+3 (`133b499a` t66–t69, t80–t85, t96–t99;
   `303ae327` t77–t80, t220–t223; `1b129b1c` t5540–t5543; `3501e226`
-  t2349–t2352). A green stream at 0 tears emits neither `varbit 455` nor synth
+  t2349–t2352). Clicking the same wall again plays the lean-forward again without
+  stopping the tears (`3501e226` t2354, t2359; `1b129b1c` t5545, t5549). A green stream at 0 tears emits neither `varbit 455` nor synth
   `1793` (`303ae327` t72–t74). Moving off a wall while collecting still applies
   that tick's tear/green change before playing `tog_lean_back_bowl` (`2044`)
   and clearing varbit `453` to `0` (`303ae327` t90, t122, t139, t154, t170,
@@ -42,7 +65,8 @@ and [Chasm of Tears](https://oldschool.runescape.wiki/w/Chasm_of_Tears).
   `3501e226` t2383). Outside the cave, `IGNORE_CLIPPING_FLAG` is cleared
   immediately while movement stays locked through `+5t` (with equipment
   changes, banking, and presets blocked until cleanup removes the stone bowl at
-  `+5t`); on `+3t`, tabs reopen and drinking starts (`"You drink the liquid..."`
+  `+5t`); on `+3t`, tabs reopen on the Skills tab, the 100-tear diary task completes
+  (`8d970671` t293) and drinking starts (`"You drink the liquid..."`
   spam, `tog_drink_bowl` `2045`, synth `1796`), then two ticks later (`+5t`)
   the lowest eligible skill is awarded once — red
   `Tears collected: N (new personal best)` gamemessage when beating PB, hard
@@ -50,8 +74,13 @@ and [Chasm of Tears](https://oldschool.runescape.wiki/w/Chasm_of_Tears).
   `910655` t2795), then `ChatType.SPAM` skill line (`133b499a`
   t212→t215→t217, `303ae327` t235→t238→t240). Logout, disconnect,
   death before the reward, and shutdown discard the visit and remove its
-  temporary state. Death cleanup happens before item protection/drop
+  temporary state. `tog_countdown` (`5099`) is sent on the first tick and every fourth
+  after it, then 0. Death cleanup happens before item protection/drop
   calculations, so the temporary bowl cannot become a kept item.
+- Juna wakes (`2057`) when a player talks to her and sleeps (`2056`) once nobody is near
+  her or in her cave ([Wiki](https://oldschool.runescape.wiki/w/Juna#Trivia)). In five
+  recordings the player walks from 3 tiles away to 5 and she sleeps the tick after, so
+  the 4 tiles used here are ours.
 - A lit sapphire lantern attracts the light creatures over the chasm; both
   Attract and item-on-NPC work. The recorded attract line plays, the creature
   approaches for six or seven ticks, the player floats up (2046) and lands with
@@ -63,7 +92,8 @@ and [Chasm of Tears](https://oldschool.runescape.wiki/w/Chasm_of_Tears).
   static spawns now use the cache's `tog_light_creature_op` (5435), replacing
   the `tog_light_creature_carrying` (5784) form that has no Attract option.
   `npc-spawns.json` is maintained world data, as documented in [npc-spawns.md](npc-spawns.md).
-  While Guthix Sleeps retains its separate northern creature and descent.
+  The same creatures carry the player down into the chasm in While Guthix Sleeps; see
+  [its notes](quests/while-guthix-sleeps/README.md#into-the-chasm).
 
 Cache identifiers were checked with `lookup-gameval.ts`: `tog_light_creature_op`
 5435, `tog_player_float_up` 2046, `tog_player_float_down` 2047,
@@ -81,7 +111,7 @@ node --test tests/tears-of-guthix.test.cjs tests/tears-of-guthix-chasm.test.cjs 
 
 The focused tests cover final admission checks, weekly eligibility, journal
 status, daily reminders, lantern requirements, the chasm crossing and rock
-steps, private concurrent visits, shared stream colours, exact QP countdown,
+steps, concurrent visits in one cave, shared stream colours, exact QP countdown,
 diary XP once, logout, disconnect, death and shutdown cleanup.
 The 459 quest-plugin, 12 minigame and 4 crossing tests passed.
 
@@ -92,7 +122,7 @@ crossing landed at 3224,9504,2 after the float-up/down, the south climb moved
 to the tile beyond the rock (3238,9499,2 to 3240,9499,2), and walking returned
 to Juna. The activity account checks used slot 18 and started from an
 explicitly prepared quest-complete checkpoint with 44 QP. Story admitted it to
-a private cave with the equipped bowl, 44-tick countdown and drifting streams.
+the cave (then a private copy per visit; this check predates the shared cave) with the equipped bowl, 44-tick countdown and drifting streams.
 A wall click collected tears, teleporting was refused, and timeout returned it
 outside with 18 tears, 180 Strength XP and PB 18. The next Story attempt was
 refused for seven days.
@@ -106,8 +136,8 @@ ForceMovement, so its path has not been compared frame by frame with the
 recorded per-tile walk. The rock step does not play the 2050 climb animation
 yet. Non-PB drink chat wording and 0-tear exit drink behaviour were not present
 in either rev 243 capture (both runs set a new personal best), so only new-PB
-runs emit the `"Tears collected: N (new personal best)"` line. Live also syncs
-`tog_countdown` (`5099`) in 4-tick steps while counting down 1 tick per tick,
-whereas this server sends it each tick. No browser animation/overlay capture
+runs emit the `"Tears collected: N (new personal best)"` line. Live crosses Juna's
+tail as one two-tile step; here it is two single steps that land on the same tick.
+No browser animation/overlay capture
 was made. The separate quest-helper branch also touches Tears travel and will
 need normal merge review.

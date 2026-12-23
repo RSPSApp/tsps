@@ -1,6 +1,7 @@
 {
   "$comment": "Hand-maintained award triggers for league tasks, by league type and task id (the ids in the generated league-tasks.json), merged over the triggers the generator derived (this file wins). For a task the generator's name rules cannot map: a kill of an NPC the Wiki names differently, a quest whose task is not called \"Complete <quest>\". The kinds LeagueTasks understands are in docs/leagues.md (Tasks): kill { npcs: [names], count } (the kills of all of them added up), level { skill, level }, any-level { level, excluding }, level-up, total-level { level }, base-level { level }, combat-level { level }, quest { name }. Other plugins can also complete a task directly with the `league:complete-task` event.",
   "2": {
+    "craft-a-toxic-blowpipe": {"kind": "produce", "items": ["Toxic blowpipe (empty)"], "count": 1},
     "trailblazer-boon": {"kind": "deed", "event": "league:task-list-opened", "count": 1},
     "convert-2-000-daeyalt-shards-into-essence": {"kind": "deed", "event": "daeyalt:converted", "atLeast": {"amount": 2000}, "count": 1},
     "receive-60-agility-arena-tickets-with-no-mistakes": {"kind": "agility-ticket-streak", "tickets": 60, "count": 1},
@@ -1341,7 +1342,7 @@
     "complete-the-corrupted-gauntlet": {"kind":"kill","npcs":["Corrupted Hunllef"],"count":1,"credited":true},
     "obtain-a-crystal-tool-seed": {"kind":"obtain","items":["Crystal tool seed"],"count":1,"source":"drop"},
     "equip-a-serpentine-helm": {"kind":"equip","items":["Serpentine helm"]},
-    "craft-a-toxic-blowpipe": {"kind":"produce","items":["Toxic blowpipe"],"count":1},
+    "craft-a-toxic-blowpipe": {"kind": "produce", "items": ["Toxic blowpipe (empty)"], "count": 1},
     "craft-a-toxic-trident": {"kind":"produce","items":["Uncharged toxic trident","Trident of the Swamp"],"count":1},
     "equip-a-piece-of-the-dragonstone-armour-set": {"kind":"equip","items":["Dragonstone full helm","Dragonstone platebody","Dragonstone platelegs","Dragonstone boots","Dragonstone gauntlets"]},
     "equip-a-dragonfire-ward": {"kind":"equip","items":["Dragonfire ward"]},
@@ -1493,7 +1494,7 @@
     "equip-a-dinh-s-bulwark": {"kind":"equip","items":["Dinh's bulwark"]},
     "recolour-a-piece-of-ancestral": {"kind":"deed","event":"ornament-kits:applied","where":{"kit":"Twisted ancestral colour kit"},"count":1},
     "attach-a-sanguine-ornament-kit-to-the-scythe-of-vitur": {"kind":"deed","event":"ornament-kits:applied","where":{"kit":"Sanguine ornament kit","result":[25739,25741]},"count":1},
-    "craft-a-celestial-signet": {"kind":"produce","items":["Celestial signet"],"count":1},
+    "craft-a-celestial-signet": {"kind": "produce", "items": ["Celestial signet", "Celestial signet (uncharged)"], "count": 1},
     "cast-degrime-spell-full-clean": {"kind":"deed","event":"magic:degrimed","atLeast":{"herbs":26},"count":1},
     "cast-full-sinister-offering": {"kind":"deed","event":"arceuus:offering-cast","where":{"spell":"sinister"},"atLeast":{"offered":3},"count":1},
     "turn-in-100-library-books": {"kind": "deed", "event": "arceuus-library:book-handed-in", "count": 100},
@@ -1548,6 +1549,8 @@
     "all-grandmaster-combat-achievements": {"kind": "ca-tier", "tier": "Grandmaster", "all": true}
   },
   "4": {
+    "catch-a-wild-kebbit": {"kind": "hunt", "npcs": ["Wild kebbit"], "count": 1},
+    "craft-a-celestial-signet": {"kind": "produce", "items": ["Celestial signet", "Celestial signet (uncharged)"], "count": 1},
     "equip-every-dagannoth-king-ring": {"kind": "equip-each", "items": ["Archers ring", "Berserker ring", "Seers ring", "Warrior ring"]},
     "equip-every-draconic-shield": {"kind": "equip-each", "items": ["Dragonfire ward", "Dragonfire shield", "Ancient wyvern shield"]},
     "get-a-chair-to-follow-you": {"kind": "deed", "event": "chair:followed", "count": 1},
@@ -1918,9 +1921,14 @@
     "defeat-a-bloodveld-in-tirannwn": {"kind": "kill", "npcs": ["Mutated Bloodveld"], "count": 1, "area": 7},
     "defeat-a-nechryael-in-tirannwn": {"kind": "kill", "npcs": ["Greater Nechryael"], "count": 1, "area": 7},
     "defeat-a-troll-in-the-fremennik-province": {"kind": "kill", "npcs": ["Troll", "Mountain troll", "Ice troll", "Ice troll male", "Ice troll female", "Ice troll runt", "Ice troll grunt"], "count": 1, "area": 8},
-    "defeat-a-tortoise-with-riders-in-kandarin": {"kind": "kill", "npcs": [6076], "count": 1, "area": 4}
+    "defeat-a-tortoise-with-riders-in-kandarin": {"kind": "kill", "npcs": [6076], "count": 1, "area": 4},
+    "equip-a-full-prospector-outfit": {"kind": "equip-all", "items": [["Prospector helmet", "Golden prospector helmet"], ["Prospector jacket", "Golden prospector jacket"], ["Prospector legs", "Golden prospector legs"], ["Prospector boots", "Golden prospector boots"]]}
   },
   "5": {
+    "create-100-jugs-of-blessed-sunfire-wine": {"kind": "produce", "items": ["Jug of sunfire wine"], "count": 100},
+    "catch-50-moonlight-antelopes": {"kind": "hunt", "npcs": ["Moonlight antelope"], "count": 50},
+    "catch-25-sunlight-antelopes": {"kind": "hunt", "npcs": ["Sunlight antelope"], "count": 25},
+    "catch-a-wild-kebbit": {"kind": "hunt", "npcs": ["Wild kebbit"], "count": 1},
     "thieve-a-diamond-from-a-gem-stall-in-tirannwn": {"kind": "steal", "stalls": ["Gem stall"], "count": 1, "items": ["Diamond", "Uncut diamond"], "area": 7},
     "equip-every-dagannoth-king-ring": {"kind": "equip-each", "items": ["Archers ring", "Berserker ring", "Seers ring", "Warrior ring"]},
     "obtain-a-cake-from-a-nest": {"kind": "deed", "event": "aldarin-nest:retrieved", "where": {"itemId": 1891, "swapped": true}, "count": 1},
@@ -2326,6 +2334,12 @@
     "defeat-a-tortoise-with-riders-in-kandarin": {"kind": "kill", "npcs": [6076], "count": 1, "area": 4}
   },
   "6": {
+    "drink-a-strength-potion": {"kind": "drink", "items": ["Strength potion", "Moonlight potion"], "count": 1},
+    "create-100-jugs-of-blessed-sunfire-wine": {"kind": "produce", "items": ["Jug of sunfire wine"], "count": 100},
+    "catch-50-moonlight-antelopes": {"kind": "hunt", "npcs": ["Moonlight antelope"], "count": 50},
+    "catch-25-sunlight-antelopes": {"kind": "hunt", "npcs": ["Sunlight antelope"], "count": 25},
+    "catch-a-pyre-fox": {"kind": "hunt", "npcs": ["Pyre fox"], "count": 1},
+    "catch-a-wild-kebbit": {"kind": "hunt", "npcs": ["Wild kebbit"], "count": 1},
     "defeat-5-bunnies": {"kind": "kill", "npcs": ["Bunny", "Rabbit"], "count": 5},
     "achieve-your-first-level-5": {"kind":"any-level","level":5,"excluding":["HITPOINTS","RUNECRAFTING"]},
     "achieve-your-first-level-10": {"kind":"any-level","level":10,"excluding":["HITPOINTS"]},
@@ -2671,6 +2685,11 @@
     "defeat-a-bloodveld-in-tirannwn": {"kind": "kill", "npcs": ["Mutated Bloodveld"], "count": 1, "area": 7},
     "defeat-a-nechryael-in-tirannwn": {"kind": "kill", "npcs": ["Greater Nechryael"], "count": 1, "area": 7},
     "defeat-a-troll-in-the-fremennik-province": {"kind": "kill", "npcs": ["Troll", "Mountain troll", "Ice troll", "Ice troll male", "Ice troll female", "Ice troll runt", "Ice troll grunt"], "count": 1, "area": 8},
-    "defeat-a-tortoise-with-riders-in-kandarin": {"kind": "kill", "npcs": [6076], "count": 1, "area": 4}
+    "defeat-a-tortoise-with-riders-in-kandarin": {"kind": "kill", "npcs": [6076], "count": 1, "area": 4},
+    "equip-some-black-armour": {"kind": "equip", "items": ["Black platebody", "Black platebody (g)", "Black platebody (t)", "Black platelegs", "Black platelegs (g)", "Black platelegs (t)", "Black full helm", "Black full helm (g)", "Black full helm (t)"]},
+    "equip-some-ranger-boots": {"kind": "equip", "items": ["Ranger boots", "Avernic treads (max)", "Avernic treads (pe)", "Avernic treads (pe)(et)", "Avernic treads (pr)(pe)", "Pegasian boots"]},
+    "equip-a-pair-of-dragon-boots-in-asgarnia": {"kind": "equip", "items": ["Dragon boots", "Dragon boots (g)", "Dragon boots (cr)", "Primordial boots", "Avernic treads (max)", "Avernic treads (pr)(pe)", "Avernic treads (pr)(et)", "Avernic treads (pr)"], "area": 3},
+    "equip-a-pair-of-dragon-boots-in-the-wilderness": {"kind": "equip", "items": ["Dragon boots", "Dragon boots (g)", "Dragon boots (cr)", "Primordial boots", "Avernic treads (max)", "Avernic treads (pr)(pe)", "Avernic treads (pr)(et)", "Avernic treads (pr)"], "area": 11},
+    "fully-decorate-a-redwood-totem-in-the-auburn-valley": {"kind": "totem", "woods": ["redwood", "magic"], "count": 1}
   }
 }

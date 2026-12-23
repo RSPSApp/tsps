@@ -127,7 +127,7 @@ function whenOffline(player, after) {
       return;
     }
     try {
-      await persistence().flush?.();
+      await persistence().flush?.(player);
       await after();
     } catch (error) {
       console.error(`[hardcore-world] could not finish ${name}'s choice`, error);

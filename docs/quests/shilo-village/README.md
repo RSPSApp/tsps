@@ -26,7 +26,7 @@ Salika" transcript pages, corrected from the same capture in osrsreboxed-db's `c
 | 1 | the continue of Trufitus's "adventuring." line, which also takes the Wampum belt (t1926) |
 | 2 | Trufitus's answer to "Erm, I don't know where to look?" (t1935); the mound's Look-at sets nothing |
 | 3 | Search on the mound of earth (t2459) |
-| 4 | the spade's Dig beside the mound (t2464) |
+| 4 | the spade's Dig beside the mound at stage 3 (t2464), or the spade used on it from stage 1 on (see **The dig**) |
 | 5 | the continue of the light's object box at the fissure (t2511) |
 | 6 | the rope on the fissure (t2547) |
 | 7 | down into Ah Za Rhoon (t2566) |
@@ -67,7 +67,18 @@ palm trees' Search, t3972), 2 hillside entrance. The palm trees themselves stay,
   2866,2952 two ticks later, and the box again with the fade in (t5392-5397, t5430-5433).
 - **The dig** is the spade's Dig option: sequence 831 and sound 1470, the five lines two ticks apart, the fissure
   (2218) on the fifth (t2464-2472). The dug fissure is the mound again 49 ticks later (t2521); a re-dig plays 830
-  then 846 with its box (t2539-2543).
+  then 846 with its box (t2539-2543). Before the search, Dig is still the spade's own answer: no public recording.
+- **The spade used on the mound** digs it without a search, varp 116 from 1 to 4, in all four normal-world first digs
+  on rsprox.com: [be4024c7](https://rsprox.com/recordings/be4024c7792b44e69dfc38272648832b/) t946,
+  [c01f812a](https://rsprox.com/recordings/c01f812a6820446b8548e7fba08ddf07/) t4146,
+  [0854cee5](https://rsprox.com/recordings/0854cee583594b4780c42e46a87c517e/) t27005 (all revision 243) and
+  [491323d8](https://rsprox.com/recordings/491323d8b48845ae80855a6025cdb6b3/) t2832 (242). The same sequence 831, lines
+  and fissure, with no sound. A player who walks up digs two ticks after arriving (0854cee5 t27003, 491323d8 t2830),
+  with BUSY (12393) set on the dig's tick; one already there digs at once (be4024c7, c01f812a), with BUSY a tick
+  later. The sequence ends 10 ticks after the dig's tick and BUSY is cleared at 11.
+- **Nazastarool's curse** is two chat lines, split after "furnace!" (be4024c7 t2412, 491323d8 t4851,
+  [59a6ff70](https://rsprox.com/recordings/59a6ff70e49b49f29d121f34b536292e/) t5577 and
+  [961aabd8](https://rsprox.com/recordings/961aabd82f464a089db149b78f3ab163/) t938, both revision 243).
 - **Ah Za Rhoon.** Items come on the Yes branch at the object box; repeat searches have their own lines; the
   gallows' "You search the gallows..." comes three ticks before its box. The tattered scroll opens interface 220
   and the crumpled scroll 222 (messagescroll_handwriting) with the captured lines from line 3 (t2652, t2711).
@@ -80,6 +91,13 @@ palm trees' Search, t3972), 2 hillside entrance. The palm trees themselves stay,
 - **Bervirius' tomb.** The crawl's teleport comes on the third box, with 827 on the second (t3513-3519, t5224-5227);
   the dolmen gives each item as its object box shows (t3600-3604); Bervirius' notes open interface 222
   (t3679); the locating crystal asks first and drains a prayer point (t3660-3666).
+- **The tomb exit's key.** The tick after the player arrives, the first line and sound 2410; BUSY (12393) a tick later;
+  the other lines two and four ticks after the first; outside, BUSY cleared, six ticks after it. The same in all four
+  normal-world recordings on rsprox.com, from the arrival:
+  [be4024c7](https://rsprox.com/recordings/be4024c7792b44e69dfc38272648832b/) t2497-2504,
+  [59a6ff70](https://rsprox.com/recordings/59a6ff70e49b49f29d121f34b536292e/) t5729-5736,
+  [961aabd8](https://rsprox.com/recordings/961aabd82f464a089db149b78f3ab163/) t1025-1032 (all revision 243) and
+  [491323d8](https://rsprox.com/recordings/491323d8b48845ae80855a6025cdb6b3/) t4971-4978 (242).
 - **Rashiliyia's tomb.** The bone key: line one, then a tick later the stage, varbit 8180 and sound 2410. The
   ancient gate opens for two ticks with sound 69. The rocks are two moves each way with their lines (down
   t4086-4093, up t4891-4897). Each bone is sequence 832 with an object box and a per-player door leaf (2248-2250);
@@ -103,6 +121,8 @@ palm trees' Search, t3972), 2 hillside entrance. The palm trees themselves stay,
 
 ## Not covered
 
+- The tomb exit's "You get a sense that something seems incomplete.": the Wiki lists it under "Unknown condition". The four
+  recordings above leave at stage 14 with Rashiliyia's remains taken, without it, and the server never sends it.
 - Ours: the courtyard mist's and the zombie gas's chances (the capture shows one of each; the Wiki says "a
   chance"); the number of Mosol's undead (1-3: the capture shows three and one); his undead going after 500 ticks;
   "Don't warn me again" being remembered; the crystal's brighter tiers and their distances.

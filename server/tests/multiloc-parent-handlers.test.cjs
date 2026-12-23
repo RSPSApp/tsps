@@ -227,15 +227,23 @@ test("Larry's transformed boat offers a voyage to the iceberg", async (t) => {
   assert.deepEqual([f.p.getLocation().getX(), f.p.getLocation().getY(), f.p.getLocation().getZ()], [2660, 3989, 1]);
 });
 
-test("the boat at Weiss returns to the coast near Rellekka", async (t) => {
+test("the boat at Weiss returns to the coast near Rellekka: Cold War's ride, message, journey screen and the pier", async (t) => {
   const tile = [2843, 3967, 0];
   const seen = spy(t, "emitObjectInteraction");
+  const opened = [];
   const f = await fromASide(t, seen, {
     tile, quest: "making_friends_with_my_arm", stage: 200,
+    prepare: (a) => {
+      const sender = a.p.getPacketSender();
+      const sendInterface = sender.sendInterface.bind(sender);
+      t.mock.method(sender, "sendInterface", (id, ...rest) => (opened.push(id), sendInterface(id, ...rest)));
+    },
     packet: { type: "object_option", id: 21177, x: tile[0], y: tile[1], clickType: 1, action: "Travel" },
   });
   assert.equal(seen[0].handled, true);
-  assert.deepEqual([f.p.getLocation().getX(), f.p.getLocation().getY(), f.p.getLocation().getZ()], [2707, 3735, 0]);
+  // rsprox 227/910597 ticks 21746-21757: the message on the click, the ship journey screen, about ten ticks, then arrival at (2706, 3735).
+  assert.ok(opened.includes(505), `the ship journey screen (peng_ship_journey) opened: ${opened}`);
+  assert.deepEqual([f.p.getLocation().getX(), f.p.getLocation().getY(), f.p.getLocation().getZ()], [2706, 3735, 0]);
 });
 
 test("the original Rellekka coastal boat still travels to the iceberg", async (t) => {
@@ -243,6 +251,8 @@ test("the original Rellekka coastal boat still travels to the iceberg", async (t
   const seen = spy(t, "emitObjectInteraction");
   const f = await fromASide(t, seen, {
     tile, quest: "making_friends_with_my_arm", stage: 0, varbits: [[6528, 0]],
+    // Since the Cold War rebuild (7240476753) the boat to the iceberg answers a player who has started Cold War, as the capture shows.
+    prepare: (a) => QuestRuntime.getRegisteredQuests().find((entry) => entry.key === "cold_war").setStage(a.p, 5),
     packet: { type: "object_option", id: 21176, x: tile[0], y: tile[1], clickType: 1, action: "Travel" },
   });
   assert.equal(seen[0].handled, true);

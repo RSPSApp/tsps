@@ -23,7 +23,7 @@ const INTERNAL = new Set(["player"]);
 
 /** Derived reads: a rule over reads (the classification's `rule` source) plus the route and quest questions. */
 const QUERIES = new Set([
-  ...READ_SOURCES.rule, "findPath", "sendFindPath", "planTravel", "unmetRequirements", "planSail", "isDoorTemporarilyBlocked", "questComplete", "getGroup", "accountMode", "getGroupStorage",
+  ...READ_SOURCES.rule, "findPath", "sendFindPath", "planTravel", "unmetRequirements", "planSail", "isDoorTemporarilyBlocked", "questComplete", "getGroup", "accountMode", "getGroupStorage", "getWarning",
   "questStates", "questPoints", "diaryStates",
   // derived from the equipment varps and the world-entity packets
   "getCombatStyle", "getWorldEntities",

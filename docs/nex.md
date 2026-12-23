@@ -168,7 +168,7 @@ A cast every 5 ticks with seq 1979, max 29, only once called (captured; the Wiki
 | 1 | Seq 9184. |
 | 4 | Map animation 2013 at her centre, projectiles 2012 to the ring 2 tiles out (angle 32, 16-28 cycles) with map animations 2014 where they land, sounds 5236 (delay 60) and 5241 (delay 90). |
 | 5 | The HUD fades out (and clears four ticks later, BossHud). |
-| 7 | Up to 50 to anyone in the 5x5 around her (Wiki), she is gone, the barrier back to 2. "Your Nex kill count is: N.", "Fight duration: m:ss. Personal best: m:ss" (or "(new personal best)"), the loot under her, "You were the MVP for this fight!", then the Combat Achievements the kill finishes. Varp 3269 (`total_nex_kills`). Music silent (147). |
+| 7 | Up to 50 to anyone in the 5x5 around her (Wiki), she is gone, the barrier back to 2. "Your Nex kill count is: N.", "Fight duration: m:ss. Personal best: m:ss" (or "(new personal best)"), the loot under her with "Nex dropped: ...", "You were the MVP for this fight!" or "The MVP for this fight was: <name>.", the Combat Achievements the kill finishes, then what the player received (Loot). Varp 3269 (`total_nex_kills`). Music silent (147). |
 
 **HUD:** BossHud (`boss-hud:*`) for everyone in the arena from "AT LAST!", npc id following her form (11279, 11278, 11280, 11281); BossHud's default colours are hers (25600/576/800, captured).
 
@@ -187,6 +187,12 @@ Uniques, tertiaries and bones are rolled on her table in `data/definitions/npc-d
   - The unique chance is the player's share times 1.1 (Jagex, 13 January 2022: "an MVP with 60% of the contribution" had 1/79 at 1/53), with no exception for a player alone, who is the MVP (rsprox 234/00806): 1.1/43, about 1 in 39. No source gives a solo figure of its own.
 - Each player's drops go through `npc-drops:roll` (collection log, Ironman rules) and onto the floor for them.
 - Sharks come with prayer potions and Saradomin brews with super restores (Wiki): one entry each with a `with` item.
+- The lines (rsprox 227/910540, 910541, 910554, 910400, 234/00806 to 00808: league and Grid Master worlds, which agree; no recording has a kill on an ordinary world):
+  - "<col=ef0083>Nex dropped: 977 x Blood rune, 563 x Soul rune</col>": the two common drops, each the sum of what every rewarded player received, so the same line for everyone. The least amounts and the MVP's +10% are in it: 249,012 coins and 2,502 soul runes in a mass are 29 times the least amounts and a little more.
+  - After the kill's tasks, to the player alone: "<col=005f00>Name received a drop: Big bones</col>" for the MVP, then a line for each other drop: its "Valuable drop" or "Untradeable drop" notification if it gets one, else "<col=005f00>Name received a drop: 380 x Blood rune</col> <col=106f10>(Nex)</col>" (rev 227 had no "(Nex)").
+  - A tick later, a unique: the same line to everyone rewarded, but its owner reads the notification instead when they get one, and then the collection log line (234/00806 t1921 and t1922: the valuable line first). The item is logged on the kill's tick; only its line and popup wait (`logAnnounceAfter` on the drop), and one who has left the world by then is not sent them.
+  - A clue: its notification ("Untradeable drop: Scroll box (elite)", 234/00808 t413) comes a tick after the kill too, to its owner alone, with no received line; the box lies on the floor from the kill's tick (t412).
+  - Ours: a pet shows only its own notification; no recording has a Nex pet. A clue's notification is as recorded once, in 234/00808.
 
 ## Reclaim chests (`Reclaim.Nex.js`)
 

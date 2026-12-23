@@ -73,7 +73,8 @@ test("Hunter cache data, trap ownership, transactions, cancellation and persiste
     const stage = event.player.attrs?.get?.('quest.eagles_peak.stage') ?? event.player.getAttribute?.('quest.eagles_peak.stage');
     event.unlocked = Number(stage) >= 35;
   };
-  const api = new Proxy({ core, emitCustomEvent: answerBoxTraps, spawnNpc() { return null; }, onServerStartup(handler) { startups.push(handler); } }, {
+  // World settings answer their default: the catch-all below would return a number for the Hunter speed.
+  const api = new Proxy({ core, emitCustomEvent: answerBoxTraps, getPluginConfig: (_key, fallback) => fallback, spawnNpc() { return null; }, onServerStartup(handler) { startups.push(handler); } }, {
     get(target, name) { return target[name] ?? ((...args) => hooks.push([name, ...args])); },
   });
   require("../plugins/skills/Hunter.plugin").register(api);

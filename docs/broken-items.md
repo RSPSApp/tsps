@@ -69,7 +69,7 @@ Every interaction is using an item on him.
 - **A breakable item he can't lock:** "You don't need me to lock that item, it won't vanish if you die in deep Wilderness."
 - **The parchment, coins or anything else:** the Wiki's lines for each.
 
-The "About items that break..." talk option stays as the dialogue transcript has it: "For a fee, yes. Just show me the broken item." Before, nothing handled an item used on Perdu, so a broken item could never be repaired. `DizanasQuiver`'s own Perdu "Repair" option never fired, because Perdu's only options are Talk-to and Trade.
+The "About items that break..." talk option stays as the dialogue transcript has it: "For a fee, yes. Just show me the broken item." Asked to stop items vanishing in deep Wilderness, he goes by whether a Trouver parchment is in the inventory (the Wiki's words, so a banked one doesn't count): "Not bad for a human! Okay, show me the item you want to protect", or where to buy one. Before, nothing handled an item used on Perdu, so a broken item could never be repaired. `DizanasQuiver`'s own Perdu "Repair" option never fired, because Perdu's only options are Talk-to and Trade.
 
 ### Not captured
 

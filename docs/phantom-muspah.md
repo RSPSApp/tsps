@@ -297,7 +297,8 @@ How it all looks (graphics, the overlay, spikes rising and moving) is left to pl
 ## Combat Achievements
 
 `CombatAchievements.PhantomMuspah.js` keeps one record per fight and judges it between the kill-count
-line and the fight's length, where live prints these tasks. The failure lines, their order (the
+line and the fight's length, where live prints these tasks (rsprox 227/910663 tick 799). The kill-count and
+speed tasks are told there too (`combat-achievements:tell`). The failure lines, their order (the
 Manipulator's first) and their missing full stops are rsprox.net 227/1762's, 39 fights on a Leagues V
 world. The rules are the Wiki's, but for Can't Escape's.
 
@@ -322,9 +323,6 @@ world. The rules are the Wiki's, but for Can't Escape's.
 ## Not in yet
 
 - Corruption spells draining the shield.
-- Combat Achievements counts the kill from the Muspah's death, so its count and speed tasks come before
-  the kill count (live sends the kill count first). Counting it by event instead would lose the
-  speed and other tasks derived from the fight.
 - Estimates, to check against a normal-world recording: the melee form's still-standing bonus, spike and homing
   spike damage, how many tiles each post-shield growth adds, where clouds start and what they hit
   for.

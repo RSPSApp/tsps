@@ -53,6 +53,7 @@ const events = {
   core: require("../dist/plugins/PluginManager").PluginManager.getCoreApi(),
   onCustomEvent: (name, handler) => customHandlers.set(name, [...(customHandlers.get(name) ?? []), handler]),
   emitCustomEvent: (name, payload) => { for (const handler of customHandlers.get(name) ?? []) handler(payload); },
+  onPlayerLogout() {},
 };
 require("../plugins/interface/BossHud.plugin").register(events);
 GemstoneCrab.register({

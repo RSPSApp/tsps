@@ -237,8 +237,8 @@ function fallbackFeedback(session, result, settlement) {
 
 function finishMatch(session) {
   if (!session || session.phase !== "fight") return;
-  const result = session.fight?.result;
-  if (!result) return;
+  if (!session.fight?.result) return;
+  const result = Betting.canSettle(session) ? session.fight.result : { ...session.fight.result, winner: null, draw: true };
   stopTask(session);
   session.phase = "ended";
   session.task = null;

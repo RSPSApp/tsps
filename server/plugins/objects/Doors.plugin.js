@@ -1824,6 +1824,27 @@ function defineDoorData({ ObjectIdentifiers: O, Sound }) {
       closeTicks: 2,
       openSoundId: 62,
     }),
+    // The Varrock Museum's south doors into the cleaning area (north-edge walls at 3265,3441 and
+    // 3264,3441). rsprox local 1003041 ticks 670-672, 1003208 2777-2779, 1002900 18708-18713 and
+    // 18731-18733: only the clicked leaf opens. Its doorway gets inviswall and the tile north the
+    // other leaf's open loc, with door_open (62); shut two ticks later.
+    // MuseumEntrance.plugin.js decides who may enter (door:toggle).
+    Object.freeze({
+      closed: [[O.DOOR_494, 3265, 3441, 0, 1]],
+      opened: [[NAMELESS_DOOR_LEAF_IDS.INVISWALL, 3265, 3441, 0, 1], [O.DOOR_497, 3265, 3442, 0, 2]],
+      crossY: 3442,
+      walkOver: true,
+      closeTicks: 2,
+      openSoundId: 62,
+    }),
+    Object.freeze({
+      closed: [[O.DOOR_496, 3264, 3441, 0, 1]],
+      opened: [[NAMELESS_DOOR_LEAF_IDS.INVISWALL, 3264, 3441, 0, 1], [O.DOOR_495, 3264, 3442, 0, 0]],
+      crossY: 3442,
+      walkOver: true,
+      closeTicks: 2,
+      openSoundId: 62,
+    }),
     // The Forsaken Tower's entrance (33491 lovaquest_tower_entry_door, a south-edge wall, face 3, at
     // 1382,3817; the tower is north). rsprox local 1002193 (oploc1 at tick 759, ticks 763-765) and
     // 1002135 (ticks 27386-27388): inviswall on the doorway, the actionless same-model 33492 (face 0)
@@ -2101,6 +2122,13 @@ function defineDoorData({ ObjectIdentifiers: O, Sound }) {
     // who may pass (door:toggle).
     [O.GATE_290, { open: NAMELESS_DOOR_LEAF_IDS.DOV_BASE_GATE_OPEN, openSoundId: 71 }],
     [O.GATE_291, { open: NAMELESS_DOOR_LEAF_IDS.DOV_BASE_GATE_OPEN, openSoundId: 71 }],
+    // The way into the base's inner section: the door (dov_base_door_closed 50152 at 3576,4604) and the gates
+    // past it (mah3_base_gate_closed2 50537: the kitchen 3605,4603, the storage room 3609,4572 and the
+    // corridor 3602,4592). rsprox 3227 (rev 232), both ways: the door at ticks 7-9, the kitchen gate at
+    // 707-711 from the west and 785-790 from the east. CurseOfArrav.Quest decides who may open the door
+    // (door:toggle); the gates have no lock.
+    [O.DOOR_699, { open: O.DOOR_698, openSoundId: 71 }],
+    [O.GATE_293, { open: O.GATE_292, openSoundId: 71 }],
   ].map(([closed, family]) => [closed, Object.freeze({ openSoundId: 62, closeTicks: 2, ...family })]));
   DOUBLE_DOOR_FAMILY_IDS_BY_ID = new Map(
     DOUBLE_DOOR_ID_FAMILIES.flatMap((familyIds) =>

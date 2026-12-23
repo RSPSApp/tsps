@@ -111,7 +111,7 @@ test("a full inventory takes what fits and says so", (t) => {
 test("the other choice plays the Sage's own transcript", (t) => {
   const { p } = leaguer(t);
   talk(p);
-  assert.deepEqual(p.getDialogueManager().getCurrent().getOptions(), [ASK, "Talk."]);
+  assert.deepEqual(p.getDialogueManager().getCurrent().getOptions(), [ASK, "Talk.", "Can I reclaim a pet?"]);
   choose(p, 2);
   assert.match(String(p.getDialogueManager().getCurrent()?.getText?.() ?? ""), /Hello mortal. What do you seek\?/);
 });
@@ -498,4 +498,36 @@ test("smiths gloves (i) are not a pair of ice gloves (rsprox 227/00551 t13702, 0
   p.getBank(0).add(new core.Item(core.CacheDefinitions.getObjId("smithing_uniform_gloves_ice"), 1), false);
   ask(p, 5);
   assert.equal(count(p, core.ItemIdentifiers.ICE_GLOVES), 1);
+});
+
+test("the Sage's reclaim choice opens Pet Insurance away from Probita", (t) => {
+  const { p } = leaguer(t, 4);
+  const npc = new core.NPC(SAGE, new core.Location(3223, 3218, 0));
+  core.World.getNpcs().add(npc);
+  t.after(() => core.World.getNpcs().remove(npc));
+  const shown = [];
+  const sender = p.getPacketSender(), sendInterface = sender.sendInterface.bind(sender);
+  sender.sendInterface = (id, ...rest) => { shown.push(id); return sendInterface(id, ...rest); };
+  PM.emitNpcInteraction({ player: p, npc, npcId: SAGE, action: "Talk-to", clickType: 1, handled: false });
+  assert.equal(p.getDialogueManager().getCurrent().getOptions()[2], "Can I reclaim a pet?");
+  choose(p, 3);
+  for (let i = 0; i < 3; i++) core.TaskManager.process();
+  assert.ok(shown.length > 0, "an interface opened");
+});
+
+test("the Demonic Pacts tutor's Check-pets opens Pet Insurance", (t) => {
+  const { p } = leaguer(t, 6);
+  const npcId = core.CacheDefinitions.getNpcId("league_6_tutor");
+  const npc = new core.NPC(npcId, new core.Location(3223, 3218, 0));
+  core.World.getNpcs().add(npc);
+  t.after(() => core.World.getNpcs().remove(npc));
+  const definition = npc.getDefinition();
+  const shown = [];
+  const sender = p.getPacketSender(), sendInterface = sender.sendInterface.bind(sender);
+  sender.sendInterface = (id, ...rest) => { shown.push(id); return sendInterface(id, ...rest); };
+  const event = { player: p, npc, npcId, definition, action: "Check-pets", clickType: definition.getActions().indexOf("Check-pets") + 1, handled: false };
+  PM.emitNpcInteraction(event);
+  assert.equal(event.handled, true);
+  for (let i = 0; i < 3; i++) core.TaskManager.process();
+  assert.ok(shown.length > 0, "an interface opened");
 });

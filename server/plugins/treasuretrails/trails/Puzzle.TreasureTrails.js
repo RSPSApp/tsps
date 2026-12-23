@@ -115,7 +115,8 @@ function open(event) {
 }
 
 function click({ player, slot }) {
-  if (!shown.has(player)) return;
+  // Another puzzle's click (Monkey Madness I's panel): any answer but false would end it here.
+  if (!shown.has(player)) return false;
   // The box on the interface, not the first box in the inventory: a player holding a hard and a
   // master box who opened the later one had every click dropped here while the client, which
   // predicts each slide, still drew the piece moving (issue 8558).

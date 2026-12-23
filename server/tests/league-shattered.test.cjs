@@ -172,6 +172,9 @@ function settled(name) {
   player.setInterfaceId(CLASS);
   click(player, CLASS, 6);
   click(player, CLASS, 26);
+  // The class choice pays the tutorial task's renown; these tests count from none.
+  emit("league:spend-renown", { player, amount: 1 });
+  player.sent.messages.length = 0;
   return player;
 }
 
@@ -238,7 +241,7 @@ test("Shattered Relics has the Wiki's 1,260 tasks: points and renown by tier, an
   const player = settled("tasks");
   const points = () => { const query = { player, points: 0, tasks: 0 }; emit("league:points", query); return query.points; };
   const renown = () => emit("league:renown", { player }).renown;
-  let expectedPoints = 0, expectedRenown = renown();
+  let expectedPoints = points(), expectedRenown = renown();
   for (const [tier, awarded, paid] of [[1, 5, 1], [2, 25, 2], [3, 50, 3], [4, 125, 4], [5, 250, 5]]) {
     const task = byTier(tier);
     assert.equal(task.points, awarded, `${task.id}: tier ${tier} points`);
@@ -728,6 +731,8 @@ test("a world running Shattered Relics spawns the Sage at Catherby", () => {
   spawned.length = 0;
   hooks.onServerStartup({});
   assert.deepEqual(spawned.filter((definition) => definition.id === 11232), [{ id: 11232, x: 2774, y: 3433, z: 0, wanderRadius: 0 }]);
+  assert.ok(spawned.some((definition) => definition.id === 11233 && definition.x === 2801 && definition.y === 3444), "the League Tutor north of the candle shop");
+  assert.deepEqual(Object.keys(hooks["npc:League Tutor"]).sort(), ["Claim-trophies", "Rewards", "Trade"]);
   spawned.length = 0;
   worldLeague = 5;
   try {
@@ -1073,4 +1078,43 @@ test("a locked Wintertodt, Tempoross, Gauntlet or Zulrah refuses the way in", (t
   assert.deepEqual(enter("../plugins/minigames/tempoross/Lobby.Tempoross", "Solo-start", { objectId: 41305 }), refusal("Tempoross"));
   assert.deepEqual(enter("../plugins/minigames/gauntlet/Lobby.Gauntlet", "Enter", {}), refusal("The Gauntlet"));
   assert.deepEqual(enter("../plugins/bosses/zulrah/Shrine.Zulrah", "Board", {}), refusal("Zulrah"));
+});
+
+test("Camelot II and Troll III ask for what they give beyond quests (Wiki /Unlocks)", () => {
+  const heard = [];
+  for (const name of ["knight-waves:auto-complete", "fire-pits:light-all"]) (custom[name] ??= []).push(() => heard.push(name));
+  const player = settled("extras");
+  const packs = [...CacheDefinitions.getEnumValues(4131).entries()].sort(([a], [b]) => a - b)
+    .map(([, struct]) => CacheDefinitions.getStructParams(Number(struct)));
+  emit("league:award-renown", { player, amount: 500 });
+  at(player, CATHERBY_BANK);
+  click(player, SIDE_PANEL, 35);
+  click(player, UNLOCKS, 9, { slot: 18 });
+  for (const name of ["Camelot II", "Troll III"]) {
+    click(player, UNLOCKS, 18, { slot: 5 * packs.findIndex((params) => params.get(1437) === name) });
+    click(player, UNLOCKS, 47);
+  }
+  assert.deepEqual(heard, ["knight-waves:auto-complete", "fire-pits:light-all"]);
+});
+
+test("choosing a class completes the Leagues Tutorial task", () => {
+  const player = settled("tutored");
+  assert.equal(emit("league:complete-task", { player, id: "complete-the-leagues-tutorial" }).completed, false, "paid by the class choice");
+});
+
+test("a character with a class already chosen gets the tutorial task at login", () => {
+  const player = settled("older");
+  const sent = [];
+  const api = require("../plugins/modes/league/Common.LeagueMode").api;
+  const real = api.emitCustomEvent.bind(api);
+  api.emitCustomEvent = (name, payload) => { sent.push([name, payload.id]); return real(name, payload); };
+  try { emit("league:login", { player }); } finally { api.emitCustomEvent = real; }
+  assert.ok(sent.some(([name, id]) => name === "league:complete-task" && id === "complete-the-leagues-tutorial"));
+});
+
+test("the League Tutor's Claim-trophies answers on a league world", () => {
+  require("../plugins/modes/league/Records.LeagueMode");
+  const player = settled("claimer");
+  assert.equal(hooks["npc:League Tutor"]["Claim-trophies"]({ player, npcId: 11233 }), true);
+  assert.equal(player.getDialogueManager().getCurrent().getText(), "League trophies are claimed in the main game.");
 });

@@ -22,7 +22,7 @@ that run found are fixed, and it finished again on the fixed code.
 
 What live does, and where it comes from:
 
-- **State.** Varp 60 goes 0, 1 (the feed line, t199), 2 (the suit, t246), 3 (t1301). Each sheep has a
+- **State.** Varp 60 goes 0, 1 (the feed, t199), 2 (the suit, t246), 3 (t1301). Each sheep has a
   varbit (2231 red, 2232 green, 2233 blue, 2234 yellow): 0 loose, 1 penned, 2 dead, 6 incinerated, all
   back to 0 at t1301.
 - **Sheep.** The loose ones are the shared world NPCs 6179-6182. The penned ones, 3990-3993, stand in
@@ -40,7 +40,12 @@ What live does, and where it comes from:
   (t1158), and the Wiki refuses another sheep of a colour only "while carrying that sheep's bones".
 - **Plague doubt.** "Are you sure it's the plague?" is said by the two accounts with Plague City and
   Biohazard done (1002073, 1003173) and not by the two without (1001677, 1003243).
-- **Reward.** Continuing the 100 coins line pays everything and opens the scroll in the same tick.
+- **Reward.** After the 100 coins line Halgrive's 3,000 coins line is shown and waits. Continuing that one pays
+  everything and opens the scroll in the same tick (rsprox.com, six recordings, e.g.
+  [157fad2b](https://rsprox.com/recordings/157fad2b7c7049c39bd04be6af5c4207/?from=287&to=297) t287 to t297).
+- **Start.** The feed line waits the same way. Continuing it starts the quest and opens the item box with the feed
+  ([93ca230a](https://rsprox.com/recordings/93ca230a5cb74b7a9a70a1184af3e23b/?from=258&to=263) t258 to t263, and five
+  more).
 
 Ours, because nothing records it:
 

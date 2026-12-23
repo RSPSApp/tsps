@@ -204,6 +204,12 @@ function pass({ player, objectId }) {
   const { barrierNorth, barrierSouth } = Common.data.prison;
   const south = player.getLocation().getY() <= barrierSouth[1];
   const go = () => player.moveTo(Common.toLocation(south ? barrierNorth : barrierSouth));
+  // A league that locks bosses (Shattered Relics) refuses the way in, and says so.
+  if (!south) {
+    const lock = { player, name: "Zalcano", notify: true, locked: false };
+    Common.api.emitCustomEvent("league:boss-locked", lock);
+    if (lock.locked) return true;
+  }
   // The prison is south of the barrier: from the south is leaving (recorded facing north, no warning).
   if (south || player.getAttribute?.(SKIP_WARNING_ATTRIBUTE) === true) {
     go();

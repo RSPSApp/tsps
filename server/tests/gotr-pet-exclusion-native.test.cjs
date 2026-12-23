@@ -53,3 +53,17 @@ test('native GOTR altar exit portal returns the trip to the temple, not the ruin
  await send(f,{type:'object_option',id:object.getId(),x:object.getLocation().getX(),y:object.getLocation().getY(),action:'Use'});
  assert.deepEqual([f.p.getLocation().getX(),f.p.getLocation().getY()],[3615,9491]);assert.equal(Game.isPlaying(f.p),true);
 });
+test('a redwood abyssal lantern adds its recorded runes to a guardian essence craft, and its line only for the extra one',async t=>{
+ // rsprox local 1002415 tick 1113 (24 essence, 216 air runes: 11 more, with the line) and tick 1115 (20 essence, 180: 9 more, without), less the outfit's.
+ for(const [essence,bonus,line] of [[24,11,true],[20,9,false]]){
+  const f=actor(t),altar=Altars.ALTARS.find(a=>a.key==='air'),object=setupAltar(t,f,altar.altar,altar),spam=[];
+  f.p.getSkillManager().setCurrentLevel(core.Skill.RUNECRAFTING,98);f.p.getSkillManager().setMaxLevel(core.Skill.RUNECRAFTING,98);
+  Game._game.phase=Game.PHASE.ATTACK;Game._game.elapsed=0;Game._game.altars={elemental:1,catalytic:1,changesIn:33};Game.join(f.p);
+  f.p.getEquipment().set(core.Equipment.SHIELD_SLOT,new core.Item(item('abyssal_lantern_redwood'),1));
+  f.p.getInventory().add(new core.Item(item(Shared.ITEM.ESSENCE),essence),true);
+  const sender=f.p.getPacketSender(),typed=sender.sendTypedMessage.bind(sender);t.mock.method(sender,'sendTypedMessage',(type,text)=>{if(type===core.ChatType.SPAM)spam.push(text);return typed(type,text);});
+  const random=t.mock.method(Math,'random',()=>0);await craft(f,object);random.mock.restore();
+  assert.equal(f.p.getInventory().getAmount(core.ItemIdentifiers.AIR_RUNE),essence*9+bonus);
+  assert.deepEqual(spam.filter(text=>/lantern/.test(text)),line?['Your lantern gets you a bonus rune.']:[]);
+ }
+});

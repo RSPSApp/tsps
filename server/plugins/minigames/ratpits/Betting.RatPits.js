@@ -265,6 +265,14 @@ function refundStake(session, player) {
   return amount;
 }
 
+/** As a trade: when one of the players can't be saved, no bet changes hands and the match is a draw. */
+function canSettle(session) {
+  if (!session.escrowed) return true;
+  const check = { players: session.players, allowed: true };
+  api?.emitCustomEvent?.("persistence:can-save", check);
+  return check.allowed;
+}
+
 /**
  * Settles a finished match exactly once. Winner gets both matching wagers; a draw
  * returns each player's own wager. Returns {winner, draw, payouts}.
@@ -336,6 +344,7 @@ module.exports = {
   interfaceClosed,
   handleClick,
   escrow,
+  canSettle,
   settle,
   refundAll,
   refundStake,

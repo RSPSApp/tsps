@@ -8461,7 +8461,7 @@
               "npc:1367",
               "npc:1368"
             ],
-            "verifiedCommit": "3c377dddadb831db013388d2802edcfbe55185d8",
+            "verifiedCommit": "8ff8499aa19d0f7013804bc0fdcc1fb48f2c31b5",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "wikiConflicts": [],
             "captureRequest": {
@@ -8610,11 +8610,11 @@
                   }
                 ],
                 "uncovered": [
-                  "On main the workbench acts a tick early for a player who has just walked up.",
+                  "The shield made by a player already standing at the workbench: no public recording found; main gives it four ticks after the click, as the mind helmet of Elemental Workshop II (rsprox.com f0b763e5 t1668-t1672).",
                   "On main the odd wall is crossed a tick after it opens; live on the same tick. From beside its west end live steps in front of it with the message and opens it two ticks later (f1b3 t1121-t1123, c6dc t1906-t1908); main opens it at once.",
                   "The controls and levers out of order, a stopped wheel or bellows, a second bowl of lava, an elemental left alone: no public recording found."
                 ],
-                "notes": "The stairs' landing now matches, and a woken elemental attacks four ticks after its line (6e2a6d89 t803-t807, f1b34443 t1316-t1320)."
+                "notes": "The stairs' landing now matches, and a woken elemental attacks four ticks after its line (6e2a6d89 t803-t807, f1b34443 t1316-t1320). The water controls and the lava trough now wait a tick for a player who has just walked up, the player is held while a control turns, the bowl fills or the furnace works, and the bar comes four ticks after the ore (#9694: 6e2a6d89 t605-t610, t760-t764, t873-t877). The workbench now waits that tick too (#9725: 6e2a6d89 t891-t893, f1b34443 t1384-t1386)."
               },
               {
                 "id": "implement-journal-rewards-and-completion",
@@ -8673,10 +8673,10 @@
                   }
                 ],
                 "uncovered": [
-                  "On main the shield comes four ticks after the hammering starts; live three. The scroll's model has no recorded zoom or place.",
                   "Live opens the quest rating prompt (interface 983) with the completion scroll; this quest does not send it on main.",
                   "The journal: no public recording found."
-                ]
+                ],
+                "notes": "Now as recorded: after a walk up to the workbench the shield comes three ticks after the hammering starts, and the scroll shows it at zoom 400 and 78,128 (#9725: 6e2a6d89 t893-t896, f1b34443 t1386-t1389, c6dc7c40 t2219-t2222, 6b75afd3 t13675-t13678)."
               }
             ]
           }

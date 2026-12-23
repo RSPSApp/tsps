@@ -351,14 +351,94 @@ for (const delay of [1, 2]) {
   });
 }
 
-for (const delay of [2, 7]) {
-  test(`Desert Treasure II's last cell: items in Guide prices ${delay} ticks into the capture come back from its chest`, async (t) => {
-    const f = actor(t, [3510, 2970, 0]);
-    setStage(f, "desert_treasure_ii", 7);
-    f.player.setAttribute("desert-treasure-ii:medallions-placed", 0b1011);
-    f.player.setAttribute("desert-treasure-ii:medallions-found", 0b1111);
-    for (const id of [h.core.ItemIdentifiers.SUCELLUS_MEDALLION, SWORD]) f.player.getInventory().adds(id, 1);
-    await f.connection.dispatch([{ type: "object_option", id: 46743, x: 3511, y: 2970, clickType: 1 }]);
+const FILLER = [1265, 1267, 1269, 1271, 1273, 1275, 1205, 1277, 1279, 1281, 1283, 1285, 1287, 1289, 1291, 1293, 1295, 1297, 1299, 1301, 1303, 1305, 1307, 1309, 1311, 1313, 1315, 1317];
+/** Fills the pack behind the window, as things taken off do. */
+function fillPack(f) {
+  for (let i = 0; f.player.getInventory().getFreeSlots() > 0; i++) f.player.getInventory().adds(FILLER[i], 1);
+}
+/** The sword didn't fall where the player was taken from. */
+function swordNotDropped(f) {
+  const lying = h.core.ItemOnGroundManager.ownedBy(f.player.getUsername()).filter((g) => g.getItem().getId() === SWORD);
+  assert.equal(lying.length, 0, "on the ground");
+}
+
+const vaultDoor = { type: "object_option", id: 46743, x: 3511, y: 2970, clickType: 1 };
+/** With the last medallion a step from the vault's door, which the player walks to before the Figure strikes. */
+function atVaultDoor(t) {
+  const f = actor(t, [3510, 2970, 0]);
+  setStage(f, "desert_treasure_ii", 7);
+  f.player.setAttribute("desert-treasure-ii:medallions-placed", 0b1011);
+  f.player.setAttribute("desert-treasure-ii:medallions-found", 0b1111);
+  for (const id of [h.core.ItemIdentifiers.SUCELLUS_MEDALLION, SWORD]) f.player.getInventory().adds(id, 1);
+  return f;
+}
+const lastCell = (f) => Boolean(f.player.getAttribute("desert-treasure-ii:final-cell-active"));
+
+test("Desert Treasure II's last cell: Guide prices opened on the way to the door calls the click off, and the next one works", async (t) => {
+  const f = atVaultDoor(t);
+  await f.connection.dispatch([vaultDoor]);
+  h.tick(f);
+  await guidePrices(f);
+  h.ticks(f, 24);
+  assert.equal(lastCell(f), false);
+  swordBack(f);
+  f.player.needsPlacement = false;
+  await f.connection.dispatch([vaultDoor]);
+  h.ticks(f, 24);
+  assert.equal(lastCell(f), true);
+  swordHeld(f, "desert-treasure-ii:final-cell-gear");
+});
+
+for (const cell of ["Ghorrock Prison", "Desert Treasure II's last cell"]) {
+  test(`${cell}: items in Guide prices that a full pack has no room for don't fall, and come back after the chest`, async (t) => {
+    const last = cell !== "Ghorrock Prison";
+    const f = last ? atVaultDoor(t) : actor(t, [2926, 10353, 0]);
+    if (last) {
+      await f.connection.dispatch([vaultDoor]);
+      h.ticks(f, 4);
+    } else {
+      f.player.getInventory().adds(SWORD, 1);
+      setStage(f, "desert_treasure_ii", 7);
+      f.player.setAttribute("desert-treasure-ii:sucellus-captain-accepted", true);
+      await f.connection.dispatch([{ type: "object_option", id: 49513, x: 2926, y: 10354, clickType: 1 }]);
+      h.ticks(f, 6);
+      f.player.needsPlacement = false;
+      f.player.moveTo(f.player.getPrivateArea().tile(40, 12, 2));
+      h.tick(f);
+    }
+    await guidePrices(f);
+    fillPack(f);
+    h.ticks(f, 24);
+    assert.ok(f.player.getAttribute(last ? "desert-treasure-ii:final-cell-gear" : "desert-treasure-ii:sucellus-prison-gear"), "taken");
+    assert.equal(f.player.getInventory().getAmount(SWORD), 0);
+    swordNotDropped(f);
+    if (last) {
+      f.player.moveTo(new h.core.Location(3115, 9262, 0));
+      h.ticks(f, 2);
+      f.player.needsPlacement = false;
+      f.player.setAttribute("desert-treasure-ii:final-cell-gate-opened", true);
+      await f.connection.dispatch([{ type: "object_option", id: 48771, x: 3115, y: 9263, clickType: 1 }]);
+      h.ticks(f, 8);
+      // The chest filled the pack again: the player stands beside what it has no room for.
+      const lying = h.core.ItemOnGroundManager.ownedBy(f.player.getUsername()).filter((g) => g.getItem().getId() === SWORD);
+      assert.equal(lying.length + f.player.getInventory().getAmount(SWORD), 1);
+      for (const g of lying) assert.ok(g.getPosition().getDistance(f.player.getLocation()) <= 1);
+    } else {
+      const request = { player: f.player, restored: false };
+      emit("dt2:sucellus-prison-return-stash", request);
+      assert.equal(request.restored, true);
+      // In the prison's own copy it waits for room.
+      for (const id of FILLER.slice(0, 2)) f.player.getInventory().deleteNumber(id, 1);
+      h.ticks(f, 2);
+      assert.equal(f.player.getInventory().getAmount(SWORD), 1);
+    }
+  });
+}
+
+for (const delay of [3, 7]) {
+  test(`Desert Treasure II's last cell: items in Guide prices ${delay} ticks after the click on the door come back from its chest`, async (t) => {
+    const f = atVaultDoor(t);
+    await f.connection.dispatch([vaultDoor]);
     h.ticks(f, delay);
     await guidePrices(f);
     h.ticks(f, 24);

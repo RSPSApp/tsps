@@ -7123,7 +7123,9 @@ module.exports = function registerDesertTreasureII(api) {
     if (attacker.__dt2FinalFigureAttacks >= FINAL_FIGURE_SPECIAL_ATTACKS) startFinalFigureSpecial(owner, attacker);
   }
   function storeFinalCellGear(p, attribute = FINAL_CELL_GEAR) {
-    // First of all: closing a window (Guide prices) puts the items it holds back in the inventory.
+    // First of all: what a window holds (Guide prices, a trade offer) goes back in the inventory. What a full one has no
+    // room for waits beside it until the chest gives the rest back, rather than on the ground the player is taken from.
+    api.emitCustomEvent("window-items:hold", { player: p });
     if (p.getInterfaceId?.() > 0) p.getPacketSender().sendInterfaceRemoval();
     const save = (container) => container.getItems().map((item) => [item.getId(), item.getAmount(), item.meta ?? null]);
     // Anything still kept from before stays on the list.
@@ -7357,6 +7359,7 @@ module.exports = function registerDesertTreasureII(api) {
     const overflow = returnStoredGear(player, gear, prisonOnly);
     if (!overflow) return;
     player.setAttribute(SUCELLUS_PRISON_GEAR, null);
+    api.emitCustomEvent("window-items:return", { player });
     request.restored = true;
     if (overflow.length) player.sendMessage("Your belongings have been recovered. Supplies that would not fit were sent to your bank.");
   }
@@ -7412,6 +7415,7 @@ module.exports = function registerDesertTreasureII(api) {
     const overflow = returnStoredGear(p, gear);
     if (!overflow) return false;
     p.setAttribute(attribute, null);
+    api.emitCustomEvent("window-items:return", { player: p });
     if (overflow.length) p.sendMessage("Your belongings have been recovered. Supplies that would not fit were sent to your bank.");
     return true;
   }

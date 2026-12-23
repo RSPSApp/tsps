@@ -27,10 +27,11 @@ From the user's rev 242 Jungle Potion runs (rsprox index local 1002225, and Jung
 - It grows back 99 ticks later: six vines in 1875 and one in 1148, and the scorched earth in 3030 (tick 1750
   to 1849). The palm, rock and fungus wall were never seen growing back; ours use the same 99 ticks.
 - Marshy jungle vine: seq 2094 (human_openingchest_mid) and sound 1957 on each attempt, the roll 10 ticks
-  later. A miss plays sound 1957 again and the next attempt starts one tick after, so a find lands at 10 or
-  21 ticks. 27 finds took 30 rolls across the three recordings, so ours is 0.9 (fitted). The Wiki's
-  Jungle Potion/Quick guide says "Your character may spend several minutes finding a herb"; every recorded search found the
-  herb in 10 or 21 ticks, so the code follows the recordings and the Wiki's figure is a noted difference.
+  later. A miss plays sound 1957 again and the next attempt starts one tick after, so a find lands at 10, 21 or
+  32 ticks (32: 04a1ebe93855449b8c2fcc6ad53851e5 t2741-2773, two misses). 27 finds took 30 rolls across the first
+  three recordings, so ours is 0.9 (fitted). The Wiki does give a chance, which ours does not use yet (Marshy jungle vine,
+  quoting Mod Ash): "At level 1 you have a 4% chance per roll, and at level 99 you have 86%." Its Jungle
+  Potion/Quick guide says "Your character may spend several minutes finding a herb".
 - Palm tree, scorched earth and rock: the line and the find on the same tick, with no animation.
 - Fungus covered cavern wall (the user's JunglePotion run ticks 970-1029, three finds, and 1002225 ticks 7344-7361,
   one): human_pick_wall_start (2096) and search_vine (1957) as the search starts; each miss plays
@@ -39,9 +40,32 @@ From the user's rev 242 Jungle Potion runs (rsprox index local 1002225, and Jung
   throughout), and 4 of them found the herb. Ours (fitted): a roll every 6 ticks (the length of
   human_pick_wall_middle) at 0.5, which finds the herb 12 ticks in on average, as the recorded finds did (5, 13, 14
   and 17 ticks after the last click). The Wiki's Quick guide says the wall "may take up to a minute".
+  Open difference: live's waits vary, and no public recording shows the rule, so ours stays at 6. The 13 rolls of five
+  rsprox.com recordings, each wait counted from the start, re-click or roll before it (6.3 on average, 5 finds):
+
+  | Recording | Start or re-click | Rolls | Waits |
+  | --- | --- | --- | --- |
+  | f1b344438d2e40c9aff4ee9d2567d0bd | t2370, re-click t2371 | t2381, t2391, t2396 | 10, 10, 5 |
+  | f1b344438d2e40c9aff4ee9d2567d0bd | re-click t2399 | t2401, t2406 (found) | 2, 5 |
+  | eccb0e8991794333b2b680e655c7bfc1 | t2554 | t2562 (found) | 8 |
+  | 04a1ebe93855449b8c2fcc6ad53851e5 | t3416 | t3421 (found) | 5 |
+  | b5c8010aca0e4fc9aa766cdf4cd5d3af | t7347 | t7356, t7361 (found) | 9, 5 |
+  | 9e5ba8058b764116bd114d8879690ee4 | t6833 | t6840, t6847, t6852, t6856 (found) | 7, 7, 5, 4 |
+
+  Five of the 13 are exactly 5. The 2 is probably a re-click that did not restart the clock: t2401 is 5 ticks after the
+  roll at t2396. Ours restarts it on a re-click.
 - A fresh wall search (none running) shows sequence -1 and search_vine twice on its first tick, in all four
   recordings (ticks 973, 989, 1006; 1002225 tick 7347); a re-click mid-search shows human_pick_wall_start and one
-  sound (977, 1012). Ours does the same.
+  sound (977, 1012). The tick after a re-click's start the animation is reset with no sound (f1b344438d2e40c9aff4ee9d2567d0bd
+  t2372, t2400). Ours does the same.
+- **When the vine and the wall start:** a player who walked up turns to it the tick after their last step, and the line,
+  the animation and the sound all come the tick after that (vine: 04a1ebe93855449b8c2fcc6ad53851e5 t2739-2741,
+  b5c8010aca0e4fc9aa766cdf4cd5d3af t6711-6713, 9e5ba8058b764116bd114d8879690ee4 t6150-6152; wall: all five recordings).
+  Already beside the vine, the line comes with the turn and the animation and sound a tick later
+  (eccb0e8991794333b2b680e655c7bfc1 t1982-1983, f1b344438d2e40c9aff4ee9d2567d0bd t1810-1811). The palm, the scorched
+  earth and the rock answer the tick after the last step, with no such delay (04a1ebe93855449b8c2fcc6ad53851e5 t2922-2923,
+  t3061-3062, t3205-3206; 9e5ba8058b764116bd114d8879690ee4 t6323-6324, t6481-6482, t6618-6619). Ours: a first wall search from
+  a tile the player already stood on starts all at once (no public recording).
 
 ## The quest from start to finish (rsprox captures)
 
@@ -55,6 +79,14 @@ five herbs, Pothole Cave and the post-quest talk). Tick numbers are that recordi
 - **Wording (ticks 107-162, 1127-1131):** "bring it to me. I will then give you details", "It grows near vines",
   "Hmm, sounds difficult", and his post-quest line ends "Chief of Tai Bwo Wannai." (no "He lives in a raised hut").
   These come from osrsreboxed-db's capture sources for Transcript:Jungle Potion and Transcript:Trufitus.
+- **Chat animations:** each line's head animation is live's (`server/plugins/quests/junglepotion/data/lines.json`), from
+  the six talks (the start, then a hand-in each) of five rsprox.com recordings. Each has all 31 lines, and they agree on
+  every one. The refusals, the clue repeats and the post-quest talk have no public recording and keep the default.
+  - f1b344438d2e40c9aff4ee9d2567d0bd: t1695-1752, t1884-1901, t2015-2028, t2133-2150, t2246-2262, t2563-2581
+  - eccb0e8991794333b2b680e655c7bfc1: t1868-1925, t2054-2071, t2182-2199, t2303-2326, t2423-2443, t2677-2696
+  - 04a1ebe93855449b8c2fcc6ad53851e5: t2590-2671, t2844-2863, t2983-3001, t3122-3149, t3261-3286, t3534-3556
+  - b5c8010aca0e4fc9aa766cdf4cd5d3af: t6584-6658, t6776-6798, t6926-6943, t7070-7100, t7196-7223, t7474-7495
+  - 9e5ba8058b764116bd114d8879690ee4: t5998-6086, t6222-6248, t6391-6408, t6544-6569, t6671-6696, t6963-6986
 - **Hand-ins (ticks 327, 460, 747, 857, 1118):** "You give the <herb> to Trufitus." is an objectbox (193) showing the
   clean herb (zoom 400), varp 175 moving on as it shows. The Wiki's "Rogue's Pursee" typo is live's.
 - **Completion (ticks 1119-1122):** his two lines, then "Trufitus shows you some techniques in Herblore. You gain

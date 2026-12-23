@@ -361,3 +361,50 @@ test("a player who has left the world doesn't die in it", async () => {
   assert.deepEqual(history(client), copies, "not saved again");
   assert.deepEqual(saved(client), LOAD);
 });
+
+// What a logout ends, which a shutdown's save would otherwise bring back.
+test("Vengeance doesn't outlive a shutdown, as it doesn't a logout", async () => {
+  const client = await enter();
+  client.player.setHasVengeance(true);
+  await Server.gracefulShutdown("test");
+  assert.equal(exit.mock.callCount(), 1);
+  assert.equal(stored(client).hasVengeanceReturn(), false);
+});
+
+const UZER = [3468, 3111], LANDED = "3309,3110,0"; // Uzer to the Shantay Pass
+const FARE = 200;
+const at = (player) => { const l = player.getLocation(); return [l.getX(), l.getY(), l.getZ()].join(); };
+async function flying() {
+  const client = await enter(UZER, { [COINS]: 1000 });
+  const { player } = client;
+  const step = { player: "That sounds good, take me there." };
+  const line = { player, npc: { getLocation: () => new core.Location(...UZER, 0) }, definition: { getName: () => "Rug Merchant" }, step };
+  PM.emitCustomEvent("npc-dialogue:line", line);
+  line.after();
+  await ticks(20);
+  assert.ok(player.getRenderAnimations(), "aloft");
+  assert.notEqual(at(player), LANDED);
+  return client;
+}
+
+test("a magic carpet's rider is saved where the ride they paid for lands", async () => {
+  const client = await flying();
+  await Server.gracefulShutdown("test");
+  assert.equal(exit.mock.callCount(), 1);
+  assert.equal(at(stored(client)), LANDED);
+  assert.equal(stored(client).getInventory().getAmount(COINS), 1000 - FARE);
+});
+
+test("a shutdown that is called off leaves a carpet's rider landed and free to go", async (t) => {
+  t.mock.method(console, "error", () => {});
+  const { player } = await flying();
+  const flush = t.mock.method(saves(), "flush", () => Promise.reject(new Error("write failed")));
+  await Server.gracefulShutdown("test");
+  flush.mock.restore();
+  assert.equal(exit.mock.callCount(), 0);
+  await ticks(3);
+  assert.equal(at(player), LANDED);
+  assert.equal(player.getRenderAnimations(), null);
+  assert.equal(player.getMovementQueue().isMovementBlocked(), false);
+  assert.equal(player.getAttribute("magic-carpets:ride"), null, "no longer flying, which refuses teleports");
+});

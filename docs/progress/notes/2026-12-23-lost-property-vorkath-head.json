@@ -1,0 +1,7 @@
+{
+  "item": "World, NPCs & transport/NPC dialogue",
+  "note": "2026-12-23, branch fix/lost-property-vorkath-head: Each Ava's assembler bought at the Lost Property shop takes one Vorkath's head with the coins. It asks how many, as the other devices do (recording 227/910530). Verified by server/tests/lost-property.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/npcs/LostProperty.plugin.js"
+  ]
+}

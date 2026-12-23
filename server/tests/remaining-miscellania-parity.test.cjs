@@ -596,7 +596,7 @@ test('Royal Trouble: investigation route, lift repair, diary, boss and rewards',
   assert.equal(p.getLocation().getY(), 10268, 'the scene teleports the player onto the path');
   assert.equal(p.cameras.at(-1)[0], 'reset');
   h.object(p, O.CREVICE_13);
-  assert.equal(p.getLocation().getY(), 10263, 'leaving moves back to the path');
+  assert.equal(p.getLocation().getY(), 10259, 'leaving leads out to the caves');
 
   // Kids, snake, heavy box.
   const kidEvent = { player: p, npcId: N.ARMOD, clickType: 1, definition: { getActions: () => ['Talk-to'] } };

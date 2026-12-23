@@ -101,6 +101,10 @@
     ]
   },
   "requirements": [
+    {"name": "royal_cave_exit_hole_multiloc", "x": 2620, "y": 3865, "z": 0, "source": "https://oldschool.runescape.wiki/w/Hole_(Etceteria)",
+      "requires": [
+        {"varbit": 2141, "atLeast": 130, "refuse": {}}
+      ]},
     {"name": "chaos_temple_ladder", "x": 2939, "y": 3518, "z": 0, "source": "https://oldschool.runescape.wiki/w/Chaos_Temple_(Asgarnia)",
       "requires": [
         {"totalLevel": 500, "refuse": {"message": "You need a skill total of 500 and a set of Zamorak robes equipped to go upstairs."}},

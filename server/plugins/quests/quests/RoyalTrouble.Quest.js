@@ -47,6 +47,8 @@
  *    shared boss room rather than an instance (killing it despawns it). The
  *    meddling-kids scene plays the captured transcript with its camera move and
  *    returns the player to (2580, 10268); the snake room itself has no camera.
+ *  - The ropeswing lands the player at once: capture 91's glide over the gap
+ *    (exact move -4,0, cycles 45-70) is not played.
  *  - Doors 15204, steam-vent and rockfall damage are not in capture 91, so they
  *    are not implemented. The "approaching the first fire remains" line is not
  *    hooked. The lift manual (7972) opens its captured two-page book from the
@@ -259,12 +261,21 @@ module.exports = function registerRoyalTroubleQuest(api) {
   const LIFT_TOP_MULTILOC_ID = 15242; // -> 15237 by 2146
   const ROPESWING_MULTILOC_ID = 15252; // -> 15217/15216 by 2147
   const LIGHT_EXIT_MULTILOC_ID = 15193; // -> 15190/15191 by 2141
+  const ETCETERIA_HOLE_OBJECT_ID = 15203;
   const PICKAXE_ROCK_OBJECT_ID = ObjectIdentifiers.ROCKS_68; // 15127 Take-pickaxe
   const CRATE_BEAM_OBJECT_ID = ObjectIdentifiers.CRATE_116; // 15243 Take-Beam
   const CRATE_PULLEY_OBJECT_ID = ObjectIdentifiers.CRATE_117; // 15244 Take-Pulley-Beam
   const CRATE_ROPE_OBJECT_ID = ObjectIdentifiers.CRATE_118; // 15245 Take-Rope
   const LADDER_DOWN_OBJECT_ID = ObjectIdentifiers.LADDER_184; // 15116 Climb-down
 
+  const WAYS_IN = new Set([CRACK_IN_OBJECT_ID, FREMENNIK_CRACK_IN_OBJECT_ID]);
+  const WAYS_OUT = new Map([
+    [CRACK_OUT_OBJECT_ID, { x: 2505, y: 10280, z: 0 }],
+    [TUNNEL_OUT_OBJECT_ID, { x: 2510, y: 10287, z: 1 }],
+    [FREMENNIK_CRACK_OUT_OBJECT_ID, { x: 2585, y: 10259, z: 0 }],
+  ]);
+  const ROPESWING_ANIMATION = 751; // capture 91, t21473
+  const ROPESWING_SOUND = 2494; // t21474
   const DUNGEON_ZONE = { minX: 2494, maxX: 2625, minY: 10240, maxY: 10304, levels: [0, 1, 2] };
   const BOSS_ROOM_ZONE = { minX: 2608, maxX: 2622, minY: 10272, maxY: 10290, levels: [0] };
   // The snake is 5x5 and spawns by its south-west tile: from 2615,10280 it stands wholly in the
@@ -606,6 +617,26 @@ module.exports = function registerRoyalTroubleQuest(api) {
       player.setAttribute(key, 0);
     }
     sendSideVarbits(player);
+  }
+
+  /**
+   * A quest completed for the player (the ::quest command, a quest pack) never set the values its dungeon
+   * reads: the hole in Etceteria, the lift and the ropeswing. What a played quest leaves behind (capture 91, t22002).
+   */
+  function settleCompletedState(player) {
+    if (!quest.isComplete(player) || royalMisc(player) >= MISC_COMPLETE) return;
+    player.setAttribute(MISC_ATTRIBUTE, MISC_COMPLETE);
+    player.setAttribute(ETC_ATTRIBUTE, ETC_BOX);
+    player.setAttribute(LIFT_ATTRIBUTE, Math.max(liftStage(player), LIFT_DONE));
+    player.setAttribute(ROPELOC_ATTRIBUTE, 1);
+    player.setAttribute(CHAPTERS_ATTRIBUTE, 5);
+    player.setAttribute(COAL_ATTRIBUTE, 0);
+    for (const key of [USED_PROP_ATTRIBUTE, CUTSCENE_ATTRIBUTE, KNOW_TEENS_ATTRIBUTE]) setAttributeFlag(player, key, true);
+    sendSideVarbits(player);
+  }
+
+  function handleStageChanged({ player, key }) {
+    if (key === "royal_trouble") settleCompletedState(player);
   }
 
   function questActive(player) {
@@ -1102,7 +1133,18 @@ module.exports = function registerRoyalTroubleQuest(api) {
   function handleObjectInteraction(event) {
     const { player, objectId, clickType } = event;
     if (!player || clickType !== 1) return;
-    if (objectId === CRACK_IN_OBJECT_ID || objectId === CRACK_OUT_OBJECT_ID) {
+    if (quest.isComplete(player) && (WAYS_IN.has(objectId) || WAYS_OUT.has(objectId))) {
+      // LocTeleports plays the crossing from here on; going deeper still takes the level.
+      if (WAYS_IN.has(objectId) && !canEnterDeeper(player)) event.handled = true;
+      return;
+    }
+    if (WAYS_OUT.has(objectId)) {
+      event.handled = true;
+      movePlayer(player, WAYS_OUT.get(objectId));
+      if (objectId === TUNNEL_OUT_OBJECT_ID) bringLift(player, true);
+      return;
+    }
+    if (objectId === CRACK_IN_OBJECT_ID) {
       event.handled = true;
       squeezeMiningCrack(player);
       return;
@@ -1112,14 +1154,9 @@ module.exports = function registerRoyalTroubleQuest(api) {
       enterTunnelFromPlankRoom(player);
       return;
     }
-    if (objectId === TUNNEL_OUT_OBJECT_ID) {
+    if (objectId === FREMENNIK_CRACK_IN_OBJECT_ID) {
       event.handled = true;
-      movePlayer(player, { x: 2512, y: 10287, z: 1 });
-      return;
-    }
-    if (objectId === FREMENNIK_CRACK_IN_OBJECT_ID || objectId === FREMENNIK_CRACK_OUT_OBJECT_ID) {
-      event.handled = true;
-      squeezeFremennikCrack(player, objectId);
+      squeezeFremennikCrack(player);
       return;
     }
     if (objectId === SNAKE_CRACK_IN_OBJECT_ID || objectId === SNAKE_CRACK_OUT_OBJECT_ID) {
@@ -1128,8 +1165,16 @@ module.exports = function registerRoyalTroubleQuest(api) {
       return;
     }
     if (objectId === LIGHT_EXIT_MULTILOC_ID) {
+      if (quest.isComplete(player)) return; // LocTeleports: the guard has nothing left to say
       event.handled = true;
       climbCaveExit(player);
+      return;
+    }
+    if (objectId === ETCETERIA_HOLE_OBJECT_ID) {
+      // The cache shows the hole from the snake's death on, and it opens with the quest's end (Wiki, Hole (Etceteria)).
+      if (!questActive(player) || royalMisc(player) < MISC_BOSS) return;
+      event.handled = true;
+      startTranscript(api, player, HOLE_GUARD_NPC_ID, PAGE, V_GUARD_BACK);
       return;
     }
     if (objectId === PICKAXE_ROCK_OBJECT_ID) {
@@ -1167,7 +1212,7 @@ module.exports = function registerRoyalTroubleQuest(api) {
     }
     if (objectId === ROPESWING_MULTILOC_ID || objectId === ROPESWING_OBJECT_ID) {
       event.handled = true;
-      useRopeswing(player);
+      useRopeswing(player, objectId);
       return;
     }
     if (objectId === LIFT_PLATFORM_MULTILOC_ID) {
@@ -1197,12 +1242,29 @@ module.exports = function registerRoyalTroubleQuest(api) {
       playVariant(player, ARMOD_NPC_ID, V_PROP_REFUSE);
       return;
     }
-    const location = player.getLocation();
-    const entering = location.getY() <= 10281;
-    if (entering && !canEnterDeeper(player)) return;
-    const destination = entering ? { x: 2505, y: 10283, z: 0 } : { x: 2505, y: 10280, z: 0 };
-    movePlayer(player, destination);
-    if (entering) awardPassageExperience(player);
+    if (!canEnterDeeper(player)) return;
+    movePlayer(player, { x: 2505, y: 10283, z: 0 });
+    bringLift(player, false);
+    awardPassageExperience(player);
+  }
+
+  /** LocTeleports played one of the dungeon's crossings. */
+  function handlePassage({ player, objectId }) {
+    if (objectId === CRACK_IN_OBJECT_ID) bringLift(player, false);
+    if (objectId === TUNNEL_OUT_OBJECT_ID) bringLift(player, true);
+    if (WAYS_IN.has(objectId)) awardPassageExperience(player);
+  }
+
+  /**
+   * Capture 91's lift stays at the top (stage 9) after its one ride, quest done or not, and a lift that is
+   * up shows the bottom no platform to use. No recording has a second visit, so this is ours: a lift that
+   * has been ridden waits at the end its player arrives at.
+   */
+  function bringLift(player, toTop) {
+    if (liftStage(player) < LIFT_DONE) return;
+    setLiftStage(player, toTop ? LIFT_AT_TOP : LIFT_DONE);
+    setAttributeFlag(player, PLATFORM_TOP_ATTRIBUTE, toTop);
+    player.getPacketSender().sendVarbit(VARBIT_PLATFORM_AT_TOP, toTop ? 1 : 0);
   }
 
   function enterTunnelFromPlankRoom(player) {
@@ -1219,13 +1281,8 @@ module.exports = function registerRoyalTroubleQuest(api) {
     awardPassageExperience(player);
   }
 
-  function squeezeFremennikCrack(player, objectId) {
+  function squeezeFremennikCrack(player) {
     if (!questActive(player)) return;
-    const entering = objectId === FREMENNIK_CRACK_IN_OBJECT_ID;
-    if (!entering) {
-      movePlayer(player, { x: 2585, y: 10263, z: 0 });
-      return;
-    }
     if (chapters(player) < 5 || !diaryRead(player)) {
       playVariant(player, ARMOD_NPC_ID, V_CREVICE_LOCKED);
       return;
@@ -1285,11 +1342,12 @@ module.exports = function registerRoyalTroubleQuest(api) {
     sender.sendVarbit(VARBIT_NOTICED_FIRES, 1);
   }
 
-  function useRopeswing(player) {
+  function useRopeswing(player, objectId) {
     if (Number(player.getAttribute(ROPELOC_ATTRIBUTE)) !== 1) return;
-    const location = player.getLocation();
-    const destination = location.getX() < 2540 ? { x: 2540, y: 10296, z: 0 } : { x: 2539, y: 10296, z: 0 };
-    movePlayer(player, destination);
+    // Over the gap by the rope the player tied (capture 91, t21471-21474), back by the one that always hangs there.
+    movePlayer(player, objectId === ROPESWING_MULTILOC_ID ? { x: 2543, y: 10299, z: 0 } : { x: 2536, y: 10296, z: 0 });
+    player.performAnimation(new api.core.Animation(ROPESWING_ANIMATION));
+    player.getPacketSender().sendSound(ROPESWING_SOUND, 1, 0);
   }
 
   function crossSlipperyRocks(player) {
@@ -1315,7 +1373,8 @@ module.exports = function registerRoyalTroubleQuest(api) {
       movePlayer(player, LIFT_BOTTOM_TILE);
       return;
     }
-    if (stage < LIFT_DONE || coalInEngine(player) < 5) return;
+    // Completion empties the engine (capture 91, t22002) and leaves the lift repaired.
+    if (stage < LIFT_DONE || (coalInEngine(player) < 5 && !quest.isComplete(player))) return;
     setLiftStage(player, LIFT_AT_TOP);
     setAttributeFlag(player, PLATFORM_TOP_ATTRIBUTE, true);
     player.getPacketSender().sendVarbit(VARBIT_PLATFORM_AT_TOP, 1);
@@ -1551,7 +1610,7 @@ module.exports = function registerRoyalTroubleQuest(api) {
     if (!request || request.handled || !request.player) return;
     const { player } = request;
     if (request.objectId === LIGHT_EXIT_MULTILOC_ID) {
-      if (quest.getStage(player) === 0 || royalMisc(player) < MISC_BOSS) return;
+      if (quest.isComplete(player) || quest.getStage(player) === 0 || royalMisc(player) < MISC_BOSS) return;
       request.handled = true;
       climbCaveExit(player);
       return;
@@ -1723,6 +1782,7 @@ module.exports = function registerRoyalTroubleQuest(api) {
       player.setAttribute(DIARY_CHAPTERS_ATTRIBUTE, 1);
     }
     refreshQuestList(player);
+    settleCompletedState(player);
     sendSideVarbits(player);
     recoverHeavyBox(player);
   }
@@ -1798,6 +1858,8 @@ module.exports = function registerRoyalTroubleQuest(api) {
   api.onItemAction(handleItemAction);
   api.onGroundItemClick([LIFT_MANUAL_ITEM_ID], 3, handleGroundItemClick);
   api.onCustomEvent("ladders:climb", handleClimb);
+  api.onCustomEvent("loc-teleports:arrived", handlePassage);
+  api.onCustomEvent("quest:stage-changed", handleStageChanged);
   royalTroubleCombat.init(api);
   royalTroubleCombat.attach(api);
   api.onNpcDeath(handleNpcDeath);

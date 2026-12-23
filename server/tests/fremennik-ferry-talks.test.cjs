@@ -157,7 +157,7 @@ test("the squire on the outpost's dock sails back to Port Sarim when asked (rspr
 test("two squires in the outpost talk about it, and Port Sarim's still offers the trip there (rsprox 237/4012 t388)", async (t) => {
   const menu = async (id, npc, at) => { const f = visit(t, { id, npc, at }, {}); return (await h.converse(f, () => h.talk(f, f.npc))).at(-1); };
   for (const id of [1760, 1762]) {
-    assert.equal(await menu(id, [2656, 2658, 0], [2656, 2659, 0]), "MENU[Select an option]: Who are you?|What is this place?|I'm fine thanks.", String(id));
+    assert.equal(await menu(id, [2656, 2658, 0], [2656, 2659, 0]), "MENU[Select an option]: Who are you?|What is this place?|Can you exchange my Commendation points for training?|I'm fine thanks.", String(id));
   }
   assert.match(await menu(1770, [3041, 3202, 0], [3041, 3201, 0]), /I'd like to go to your outpost\./);
 });

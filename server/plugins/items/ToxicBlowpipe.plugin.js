@@ -665,19 +665,18 @@ function pickupIntoBlowpipe(event) {
 }
 
 /**
- * A pipe without scales spends darts alone, so it asks `ranged:ammo-saving` as core does for quiver
- * ammunition: content that saves the shot (`saved`) keeps its dart, and content that gives shots
- * back on top (`extra`: Demonic Pacts' Regenerate, which never saves the fired dart) restocks the pipe.
+ * A pipe spends its own dart, so it asks `ranged:ammo-saving` as core does for quiver ammunition:
+ * content that saves the shot (`saved`) keeps its dart, and content that gives shots back on top
+ * (`extra`: Demonic Pacts' Regenerate, which never saves the fired dart) restocks the pipe.
  */
 function dartSaved(player, blowpipeItem) {
-  if (kindOf(blowpipeItem)?.scales !== false) return false;
   const { dartId } = BlowpipeState.read(blowpipeItem);
   const restock = (amount) => {
     const before = BlowpipeState.read(blowpipeItem).dartAmount;
     BlowpipeState.addDarts(blowpipeItem, dartId, amount);
     return BlowpipeState.read(blowpipeItem).dartAmount - before;
   };
-  const saving = { player, itemId: dartId, amount: 1, saved: 0, extra: 0, restock };
+  const saving = { player, itemId: dartId, amount: 1, saved: 0, extra: 0, restock, ownSpending: true };
   pluginApi.emitCustomEvent("ranged:ammo-saving", saving);
   // `extra`: darts given back on top (Demonic Pacts' Regenerate): into the pipe, as its scales are.
   const extra = Math.max(0, saving.extra | 0);
@@ -685,8 +684,19 @@ function dartSaved(player, blowpipeItem) {
   return (saving.saved | 0) > 0;
 }
 
+/**
+ * A scaled pipe's dart or scale: content may save it ("combat:dart-saving"), asked once for each so each has its own
+ * roll. The shot spends both here, never through CombatFactory.decrementAmmo.
+ */
+function fragmentSaves(player, blowpipeItem) {
+  if (kindOf(blowpipeItem)?.scales === false) return false;
+  const saving = { player, saved: false };
+  pluginApi.emitCustomEvent("combat:dart-saving", saving);
+  return saving.saved;
+}
+
 function maybeConsumeLoadedDart(player, blowpipeItem) {
-  if (dartSaved(player, blowpipeItem)) {
+  if (fragmentSaves(player, blowpipeItem) || dartSaved(player, blowpipeItem)) {
     return false;
   }
   // An Ava's device keeps its share of the darts out of the pipe's count (Wiki: 60/72/80%).
@@ -701,11 +711,25 @@ function maybeConsumeLoadedDart(player, blowpipeItem) {
   return false;
 }
 
+/**
+ * A scale about to be spent, on its own roll: `combat:consume-charge`, as every charged weapon asks.
+ * `itemId` is the scale, not the pipe: the dart is the shot's ammunition, and only regenerated
+ * ammunition fires Demonic Pacts' ranged echo (Wiki), which a charge of the worn weapon would too.
+ */
+function scaleSaved(player, blowpipeItem) {
+  const consume = { player, itemId: core.ItemIdentifiers.ZULRAHS_SCALES, skip: false, extra: 0 };
+  pluginApi.emitCustomEvent("combat:consume-charge", consume);
+  if (!consume.skip) return false;
+  const extra = Math.max(0, consume.extra | 0);
+  if (extra > 0) BlowpipeState.addScales(blowpipeItem, extra);
+  return true;
+}
+
 function maybeConsumeScale(player, blowpipeItem) {
-  if (kindOf(blowpipeItem)?.scales === false) {
+  if (kindOf(blowpipeItem)?.scales === false || fragmentSaves(player, blowpipeItem)) {
     return false;
   }
-  if (core.Misc.getRandom(2) !== 0) {
+  if (core.Misc.getRandom(2) !== 0 && !scaleSaved(player, blowpipeItem)) {
     if (BlowpipeState.consumeScale(blowpipeItem) <= 0) {
       player.sendMessage("Your Toxic blowpipe has run out of scales!");
       player.getCombat().reset();

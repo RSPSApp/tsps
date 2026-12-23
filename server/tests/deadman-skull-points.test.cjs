@@ -108,3 +108,49 @@ test("caskets stop paying after 100 of a tier", (t) => {
   for (let i = 0; i < 150; i++) casket();
   assert.equal(balance(), 5720);
 });
+
+const kill = (player, name) => PluginManager.emitNpcDeath({ npc: { getCurrentDefinition: () => ({ getName: () => name }) }, killer: player });
+const BOSS_POINTS = require("../plugins/modes/deadman/data/boss-points.json");
+
+test("a boss pays its first-kill figure once and then its per-kill points; Barrows pays 5 a brother", (t) => {
+  const { player, balance } = actor(t);
+  const zulrah = BOSS_POINTS.Zulrah;
+  kill(player, "Zulrah");
+  assert.equal(balance(), zulrah.first);
+  kill(player, "Zulrah");
+  assert.equal(balance(), zulrah.first + zulrah.perKill);
+  const before = balance();
+  kill(player, "Dharok the Wretched");
+  kill(player, "Verac the Defiled");
+  kill(player, "Goblin");
+  kill(player, "Dawn");
+  assert.equal(balance() - before, BOSS_POINTS.Barrows.first + 5);
+});
+
+test("a boss pays nothing past its 100th kill", (t) => {
+  const { player, balance } = actor(t);
+  const zulrah = BOSS_POINTS.Zulrah;
+  for (let i = 0; i < 101; i++) kill(player, "Zulrah");
+  assert.equal(balance(), zulrah.first + 99 * zulrah.perKill);
+});
+
+test("the Grotesque Guardians pay on Dusk", (t) => {
+  const { player, balance } = actor(t);
+  kill(player, "Dusk");
+  assert.equal(balance(), BOSS_POINTS["Grotesque Guardians"].first);
+});
+
+test("the fights that end without an NPC death pay from their own kill events", (t) => {
+  const { player } = actor(t);
+  const emit = PluginManager.emitCustomEvent.bind(PluginManager);
+  const paid = [];
+  t.mock.method(PluginManager, "emitCustomEvent", (name, event) => {
+    if (name === "deadman:skull-points" && event.source === "boss") paid.push(event.amount);
+    return emit(name, event);
+  });
+  const rows = ["Nex", "The Hueycoatl", "The Nightmare", "Phosani's Nightmare"];
+  for (const monster of ["Nex", "Hueycoatl, The", "The Nightmare", "Phosani's Nightmare", "Zulrah"]) emit("combat-achievements:kill", { player, monster, count: 1 });
+  emit("doom:delve-defeated", { player, level: 7 });
+  emit("doom:delve-defeated", { player, level: 8 });
+  assert.deepEqual(paid, [...rows, "Doom of Mokhaiotl"].map((row) => BOSS_POINTS[row].first), "Zulrah pays on death, Doom from level 8");
+});

@@ -108,7 +108,9 @@ function player(name = 'Parity') {
   const p = {
     attrs, items, varbits, varbitHistory, configs, messages, xp, equipment, packets, index: nextIndex++,
     getAttribute: key => attrs.get(key), setAttribute: (key, value) => attrs.set(key, value),
-    getInventory: () => inv, getEquipment: () => ({ get: slot => equipment.get(slot), contains: id => [...equipment.values()].some(e => e?.getId() === id) }),
+    getInventory: () => inv, getEquipment: () => ({ get: slot => equipment.get(slot), contains: id => [...equipment.values()].some(e => e?.getId() === id),
+      getAmount: id => [...equipment.values()].filter(e => e?.getId() === id).length }),
+    getBanks: () => [],
     getPacketSender: () => packet, getDialogueManager: () => p.manager,
     getSkillManager: () => ({ getMaxLevel: () => p.skillLevel ?? 99, getCurrentLevel: () => 99, addExperiences: (s, a) => xp.push([s, a]) }),
     getMovementQueue: () => ({ reset() { return this; }, setBlockMovement(value) { p.movementBlocked = value; return this; }, isBlockMovement: () => Boolean(p.movementBlocked), addSteps: to => { location = to; } }),
@@ -229,7 +231,7 @@ test('post-quest Efaritay reclaims a lost Tome once and never duplicates or lose
   // The real QA completion happened with 28/28 slots. The shared completion
   // add cannot store the Tome there; Efaritay's canonical reclaim covers it.
   const realInventory = p.getInventory;
-  p.getInventory = () => ({ contains: () => false, adds: () => false, getFreeSlots: () => 0,
+  p.getInventory = () => ({ contains: () => false, getAmount: () => 0, adds: () => false, getFreeSlots: () => 0,
     isFull: () => true, forceAdd: () => {} });
   h.emit('npc-dialogue:action', { player: p, stepId: 'BzMe5D' });
   assert.equal(h.quest.getStage(p), 110);
@@ -273,7 +275,7 @@ test('post-quest Efaritay reclaims a lost Tome once and never duplicates or lose
   };
 
   // The real shipped transcript graph refuses cleanly with a full bag.
-  p.getInventory = () => ({ contains: () => false, adds: () => false, getFreeSlots: () => 0,
+  p.getInventory = () => ({ contains: () => false, getAmount: () => 0, adds: () => false, getFreeSlots: () => 0,
     isFull: () => true, forceAdd: () => {} });
   talkToEfaritay();
   assert.ok(String(p.manager.getCurrent()?.getText?.()).startsWith('I have a tome here for you'),
@@ -311,10 +313,11 @@ test('post-quest Efaritay reclaims a lost Tome once and never duplicates or lose
   assert.equal(p.items.get(TOME), undefined, 'an equipped Tome counts as owned');
   p.equipment.clear();
 
-  p.getBank = () => ({ contains: id => id === TOME });
+  const banks = p.getBanks;
+  p.getBanks = () => [{ getAmount: id => id === TOME ? 1 : 0 }];
   h.emit('npc-dialogue:action', reclaim());
   assert.equal(p.items.get(TOME), undefined, 'a banked Tome counts as owned');
-  p.getBank = () => ({ contains: () => false });
+  p.getBanks = banks;
 
   p.attrs.set(USES, 6);
   h.emit('npc-dialogue:action', reclaim());

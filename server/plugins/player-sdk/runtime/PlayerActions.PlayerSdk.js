@@ -19,6 +19,10 @@ const GE_SETUP_CHILD = 34;
 const GE_CONFIRM_CHILD = 30;
 const GE_OFFER_ACTIONS_CHILD = 23;
 const GE_COLLECT_ALL_CHILD = 6;
+const GE_BACK_CHILD = 4;
+// An offer's two collection slots are children 2 and 3 of its details' collection (cache script 816).
+const GE_COLLECTION_CHILD = 24;
+const GE_COLLECTION_FIRST_SLOT = 2;
 const GE_SETUP_QUANTITY_SLOT = 7;
 const GE_SETUP_PRICE_SLOT = 12;
 const GE_BUY_SLOT = 3;
@@ -99,6 +103,12 @@ const DOOR_RETRIES = 3;
 // A transport lands within this of where the route says (boats and stairs place loosely).
 const TRANSPORT_ARRIVE_REACH = 2;
 const TRANSPORT_WAIT_TICKS = 30;
+// The transport rows of the charter ships: a fare of hundreds of coins, so walkTo takes one only when the script asks (`charters`).
+const CHARTER_SHIPS = "charter_ships";
+// A charter ship: a move this long is the voyage, the map answers a picked port at once, and the passenger is held a tick or two on landing.
+const CHARTER_SHORTEST_TRIP = 20;
+const CHARTER_ANSWER_TICKS = 5;
+const CHARTER_LANDING_TICKS = 2;
 // The warning screen (cws_warning_13) over the hole into the Lumbridge Swamp Caves, where insects bite a player without a light to death.
 const DARK_CAVE_WARNING = 13;
 const LIT_BUG_LANTERN = 7053;
@@ -166,14 +176,71 @@ class PlayerActions {
     return this.sdk.client.read.findNearbyPlayer(target);
   }
 
-  _inv(target, accept = () => true) {
+  /**
+   * The inventory item to act on, the first in slot order that `accept` takes: a string is the whole name (case does not matter), so
+   * "Logs" never drops, alchs or gives away Oak logs; a RegExp as written, a number the id, and an entry its own slot. With `similar`
+   * (eating and wearing: "Prayer potion" for the dose held) a string no whole name fits takes a name that contains it.
+   */
+  _inv(target, accept = () => true, { similar = false } = {}) {
     if (target && typeof target === "object" && !isRegExp(target)) {
       const item = this.sdk.client.read.getInventoryItem(target.slot);
       return item && item.id === target.id ? item : null;
     }
     if (typeof target === "number") return this.sdk.client.read.getInventory().find((item) => item.id === target && accept(item)) ?? null;
-    const regex = toRegex(target);
-    return this.sdk.client.read.getInventory().find((item) => regex.test(item.name) && accept(item)) ?? null;
+    const items = this.sdk.client.read.getInventory().filter(accept);
+    return this._named(items, target)[0] ?? (similar ? this._named(items, toRegex(target))[0] : null) ?? null;
+  }
+
+  /**
+   * The inventory's items a sale or a deposit may take, in slot order: the one item asked for, never a similar name. A string is the whole name
+   * (case does not matter), a RegExp as written, a number the id (else that item's note, or the item of that note), and an entry its
+   * own id, its slot first. `_inv` picks the one item to use.
+   */
+  _held(target) {
+    const items = this.sdk.client.read.getInventory();
+    if (typeof target === "number") {
+      const same = items.filter((item) => item.id === target);
+      return same.length ? same : items.filter((item) => this._unnoted(item.id) === this._unnoted(target));
+    }
+    if (target && typeof target === "object" && !isRegExp(target)) {
+      const same = items.filter((item) => item.id === target.id);
+      return [...same.filter((item) => item.slot === target.slot), ...same.filter((item) => item.slot !== target.slot)];
+    }
+    return this._named(items, target);
+  }
+
+  /** The items a name asks for, never a similar one: a string is the whole name (case does not matter), a RegExp is as written. */
+  _named(items, target) {
+    if (isRegExp(target)) { const regex = toRegex(target); return items.filter((item) => regex.test(item.name)); }
+    const name = String(target ?? "").toLowerCase();
+    return items.filter((item) => String(item.name).toLowerCase() === name);
+  }
+
+  /** The item a note stands for (the cache's link), or the item itself. */
+  _unnoted(id) {
+    return this.core.ItemDefinition.forId(id)?.unNote?.() ?? id;
+  }
+
+  /** How many of these item ids the inventory holds. */
+  _countIds(...ids) {
+    return this.sdk.client.read.getInventory().filter((item) => ids.includes(item.id)).reduce((sum, item) => sum + item.count, 0);
+  }
+
+  /** A condition waited for: its value, or null when it did not come true in `ticks` (a stopped run still throws). */
+  async _within(ticks, condition) {
+    let value = null;
+    try {
+      return await this.sdk.client.actions.waitForCondition((sdk) => (value = condition(sdk) || null), ticks);
+    } catch (error) {
+      if (error?.name === "ExecutionStopped") throw error;
+      return value;
+    }
+  }
+
+  /** The shop clicks for `amount`, or the failure an action answers before clicking anything. */
+  _shopClicks(amount) {
+    if (!Number.isSafeInteger(amount) || amount < 1) return fail("bad_amount", `An amount is a whole number from 1, not ${amount}`);
+    try { return Messages.splitClicks(amount); } catch (error) { return fail("too_many_clicks", error.message); }
   }
 
   /** Whether the bank deposit box (interface bank_depositbox) is open. */
@@ -189,8 +256,7 @@ class PlayerActions {
   async _groupStorageOp(componentName, inventoryName, target, amount, verb) {
     const main = this.sdk.data.cache.interface("shared_bank");
     if (main == null || !this.sdk.client.read.isInterfaceOpen(main)) return fail("storage_closed", "The group storage is not open");
-    const regex = toRegex(target);
-    const item = this.sdk.client.read.getWidgetItems(this.sdk.data.cache.inv(inventoryName)).find((entry) => regex.test(entry.name));
+    const [item] = this._named(this.sdk.client.read.getWidgetItems(this.sdk.data.cache.inv(inventoryName)), target);
     if (!item) return fail("no_item", `No ${target} there`);
     const op = amount === 1 ? 2 : amount === 5 ? 3 : amount === 10 ? 4 : amount === -1 || amount === "all" ? 7 : 6;
     this.sdk.client.write.clickComponentWithOption(this.sdk.data.cache.component(componentName), op, item.slot, item.id);
@@ -315,8 +381,8 @@ class PlayerActions {
     return job.done ? job.value : null;
   }
 
-  async _travel(x, y, z, tolerance, deadline, { teleports = false, stopOnQuestion = false } = {}) {
-    const avoid = new Set();
+  async _travel(x, y, z, tolerance, deadline, { teleports = false, charters = false, stopOnQuestion = false } = {}) {
+    const avoid = new Set(charters ? [] : [CHARTER_SHIPS]);
     const legs = []; // what was taken, for the result
     const taken = new Set();
     const done = (result) => { pending?.job.cancel(); return { ...result, legs }; };
@@ -385,7 +451,8 @@ class PlayerActions {
           }
         }
       }
-      if (!ahead.length && hops?.length) {
+      // `pending` is a hop already taken off `hops`: way still to go, though `hops` is empty.
+      if (!ahead.length && (hops?.length || pending)) {
         const { hop, job } = pending ?? hopJob(takeHop());
         pending = null;
         let found = await planned$(job, hop.to);
@@ -404,8 +471,19 @@ class PlayerActions {
           if (hops.length) pending = hopJob(takeHop());
         } else reset();
       }
-      if (!ahead.length && !hops?.length) {
-        const route = await this.planRoute(x, y, z, { avoid: [...avoid], exact: tolerance === 0, teleports, ...(coarseFailed ? { coarse: false } : {}) });
+      if (!ahead.length && !hops?.length && !pending) {
+        const plan = (keys) => this.planRoute(x, y, z, { avoid: keys, exact: tolerance === 0, teleports, ...(coarseFailed ? { coarse: false } : {}) });
+        let route = await plan([...avoid]);
+        if (route.result !== "planned" && !charters) {
+          // No other way: whether a charter ship goes there, so the script can decide to pay for it.
+          const sailing = await plan([...avoid].filter((k) => k !== CHARTER_SHIPS));
+          const ships = sailing.result === "planned" ? sailing.legs.map((leg) => leg.transport).filter((transport) => transport?.type === CHARTER_SHIPS) : [];
+          if (ships.length) {
+            return done(fail("needs_requirements", `The way to (${x}, ${y}, ${z}) is a charter ship to ${ships.map((ship) => `${ship.info} (${ship.items})`).join(", then to ")}: walkTo pays for it with { charters: true }`,
+              { needs: ships.map((ship) => ({ ...ship, unmet: ["walkTo's charters option"] })) }));
+          }
+          if (route.result !== "needs-requirements") route = sailing;
+        }
         if (route.result === "needs-requirements") {
           return done(fail("needs_requirements", `The way to (${x}, ${y}, ${z}) needs: ${route.needs.map((need) => `${need.menu} (${need.unmet.join(", ")})`).join("; ")}`, { needs: route.needs }));
         }
@@ -435,7 +513,7 @@ class PlayerActions {
         if (!landed) avoid.add(next.key);
         continue;
       }
-      if (!hops.length && !steps.some((leg) => leg.kind === "transport" || leg.kind === "teleport")) {
+      if (!hops.length && !pending && !steps.some((leg) => leg.kind === "transport" || leg.kind === "teleport")) {
         // Only walking left: walk the planned tiles to the end, then see where that left us.
         let stale = false;
         for (const walk of steps) {
@@ -533,6 +611,48 @@ class PlayerActions {
   }
 
   /**
+   * Charter a ship (a `charter_ships` row; `info` is its port): pick the port on the crew's map, pay the fare the route counted, and
+   * cross the gangplank off the ship. `blocked` when the map does not offer the port (one not visited yet).
+   */
+  async _charterTo(transport, arrive, deadline) {
+    const { read, write, actions } = this.sdk.client;
+    const port = this.sdk.data.cache.charterPorts().find(({ name }) => name === transport.info || name.endsWith(` ${transport.info}`));
+    const list = read.componentId("chartering_menu_side:list_content");
+    if (!port || list == null) return fail("blocked", `No charter port named ${transport.info}`);
+    const clicked = actions.clickTransport(transport);
+    if (clicked.error) return fail("blocked", clicked.error);
+    const left = (ticks) => Math.min(ticks, Math.max(1, deadline - read.tick()));
+    const from = read.getPlayer();
+    const sailed = () => chebyshev(read.getPlayer(), from) > CHARTER_SHORTEST_TRIP;
+    const mapOpen = () => read.isInterfaceOpen(list >>> 16);
+    await this._waitUntil(() => mapOpen() || !!read.getDialog(), left(TRANSPORT_WAIT_TICKS));
+    if (mapOpen()) {
+      write.clickComponentWithOption(list, 1, port.index * 2);
+      await this._waitUntil(() => sailed() || read.getDialog()?.kind === "options", left(CHARTER_ANSWER_TICKS));
+      const yes = read.getDialog()?.options?.findIndex((option) => /^yes\.?$/i.test(option)) ?? -1;
+      if (yes >= 0) {
+        write.clickDialog(yes);
+        await this._waitUntil(sailed, left(TRANSPORT_WAIT_TICKS));
+      }
+    }
+    if (!sailed()) {
+      if (read.tick() >= deadline) return fail("timeout", `Ran out of time sailing to ${port.name}`, { clicked });
+      await this.dismissBlockingUI();
+      return fail("blocked", `${clicked.name} does not sail to ${port.name}`, { clicked });
+    }
+    // On the ship's deck, a floor above the dock, the screen fading back in: off it by its gangplank, which may land a few tiles from the row's.
+    const ashore = () => read.getPlayer().z === arrive.z;
+    for (let i = 0; i < 3 && !ashore(); i++) {
+      await actions.waitForTicks(CHARTER_LANDING_TICKS);
+      const plank = read.getNearbyLocs({ radius: 8 }).find((loc) => /^gangplank$/i.test(loc.name) && this._hasOption(loc, "Cross"));
+      if (!plank) break;
+      write.interactLoc(plank.x, plank.y, plank.id, "Cross");
+      await this._waitUntil(ashore, left(10));
+    }
+    return ok(`Sailed to ${port.name}`, { clicked });
+  }
+
+  /**
    * Whether walkTo answers Yes to this warning screen by itself: not on a way from outside the Wilderness into it, nor into the dark
    * swamp caves without a lit light: an item that can be extinguished, worn if it can be worn (a mining helmet or an abyssal lantern in
    * the pack lights nothing). A lit bug lantern is no light (Wiki: Light sources).
@@ -548,6 +668,7 @@ class PlayerActions {
 
   /** Click a planned transport and wait to land near where it goes. */
   async _takeTransport({ transport, arrive }, deadline, { stopOnQuestion = false } = {}) {
+    if (transport.type === CHARTER_SHIPS) return this._charterTo(transport, arrive, deadline);
     // A short hop (a door, a wall) lands on its one tile; longer rides (boats, stairs) land loosely.
     const from = { x: transport.from[0], y: transport.from[1], z: transport.from[2] };
     const reach = from.z === arrive.z && chebyshev(from, arrive) <= TRANSPORT_ARRIVE_REACH ? 0 : TRANSPORT_ARRIVE_REACH;
@@ -618,7 +739,7 @@ class PlayerActions {
 module.exports = { PlayerActions, runPlanning, PLAN_ACTIVE, PLAN_MS_PER_TICK, PLAN_TURN_MS };
 
 // The helpers the topic files share with this class (they are the same bindings, not copies).
-Object.defineProperty(module.exports, "shared", { value: { ANVIL_LAYOUT, BANK_NOTE_VARBIT, CANT_REACH, CHARACTER_DESIGN_GROUP, DOOR_RETRIES, FINE_UNITS_PER_TILE, FOLLOW_SLACK, GE_BUY_SLOT, GE_COLLECT_ALL_CHILD, GE_CONFIRM_CHILD, GE_GROUP, GE_OFFER_ACTIONS_CHILD, GE_OFFER_SLOT_FIRST_CHILD, GE_SELL_SLOT, GE_SETUP_CHILD, GE_SETUP_PRICE_SLOT, GE_SETUP_QUANTITY_SLOT, GE_SIDE_ITEMS, HEADING_ANGLE, LOC_WALK_CANDIDATES, MAX_WALK_LEGS, Messages, PLAN_ACTIVE, PLAN_MS_PER_TICK, PLAN_SLICE, PLAN_STALE_TICKS, PLAN_TURN_MS, PlayerActions, SAIL_CHECK_TICKS, SAIL_MAX_REPLANS, SAIL_REACHED_TILES, SAIL_REPLAN_TICKS, SAIL_STALL_TICKS, SMITH_ALL_COMPONENT, TRANSPORT_ARRIVE_REACH, TRANSPORT_WAIT_TICKS, WALK_STEP, WALK_STEP_TICKS, cannotReach, chebyshev, fail, ge, headingToward, isRegExp, itemOptions, ok, pickByName, planning, runPlanning, sameTile, toRegex }, enumerable: false });
+Object.defineProperty(module.exports, "shared", { value: { ANVIL_LAYOUT, BANK_NOTE_VARBIT, CANT_REACH, CHARACTER_DESIGN_GROUP, DOOR_RETRIES, FINE_UNITS_PER_TILE, FOLLOW_SLACK, GE_BACK_CHILD, GE_BUY_SLOT, GE_COLLECTION_CHILD, GE_COLLECTION_FIRST_SLOT, GE_COLLECT_ALL_CHILD, GE_CONFIRM_CHILD, GE_GROUP, GE_OFFER_ACTIONS_CHILD, GE_OFFER_SLOT_FIRST_CHILD, GE_SELL_SLOT, GE_SETUP_CHILD, GE_SETUP_PRICE_SLOT, GE_SETUP_QUANTITY_SLOT, GE_SIDE_ITEMS, HEADING_ANGLE, LOC_WALK_CANDIDATES, MAX_WALK_LEGS, Messages, PLAN_ACTIVE, PLAN_MS_PER_TICK, PLAN_SLICE, PLAN_STALE_TICKS, PLAN_TURN_MS, PlayerActions, SAIL_CHECK_TICKS, SAIL_MAX_REPLANS, SAIL_REACHED_TILES, SAIL_REPLAN_TICKS, SAIL_STALL_TICKS, SMITH_ALL_COMPONENT, TRANSPORT_ARRIVE_REACH, TRANSPORT_WAIT_TICKS, WALK_STEP, WALK_STEP_TICKS, cannotReach, chebyshev, fail, ge, headingToward, isRegExp, itemOptions, ok, pickByName, planning, runPlanning, sameTile, toRegex }, enumerable: false });
 
 // The methods of PlayerActions, by group and topic (docs/player-sdk.md, "Where the code lives").
 require("./Install.PlayerSdk").register("Actions", PlayerActions);

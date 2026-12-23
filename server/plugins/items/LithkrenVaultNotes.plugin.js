@@ -51,8 +51,7 @@ const loc = (gameval) => core.CacheDefinitions.getLocId(gameval);
 const noteIds = () => SOURCES.map((source) => obj(source.note));
 
 function owns(player, id) {
-  return player.getInventory().contains(id)
-    || (player.getBanks?.() ?? []).some((bank) => bank?.contains?.(id));
+  return core.Bank.owns(player, id);
 }
 
 function itemBox(player, text, itemId) {

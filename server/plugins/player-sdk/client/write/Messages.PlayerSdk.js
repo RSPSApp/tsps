@@ -395,12 +395,15 @@ function shopSell(core, slot, itemId, amount) {
   return { type: "widget_action", ...widget(groupId, 0), slot, itemId, buttonNum: 1, option: `Sell ${amount}` };
 }
 
-/** Splits `amount` into the fixed click sizes an interface offers, largest first. */
+/** Splits `amount` into the fixed click sizes an interface offers, largest first. The clicks are counted before any is listed. */
 function splitClicks(amount, sizes = SHOP_AMOUNTS, max = 50) {
-  const out = [];
-  for (const size of sizes) while (amount >= size) { out.push(size); amount -= size; }
-  if (out.length > max) throw new Error(`That needs ${out.length} clicks; use a smaller amount`);
-  return out;
+  if (!Number.isSafeInteger(amount) || amount < 0) throw new Error(`An amount is a whole number, not ${amount}`);
+  let left = amount;
+  const counts = sizes.map((size) => { const clicks = Math.floor(left / size); left -= clicks * size; return clicks; });
+  if (left > 0) throw new Error(`${amount} cannot be made of clicks of ${sizes.join(", ")}`);
+  const total = counts.reduce((sum, clicks) => sum + clicks, 0);
+  if (total > max) throw new Error(`That needs ${total} clicks; use a smaller amount`);
+  return sizes.flatMap((size, index) => new Array(counts[index]).fill(size));
 }
 
 function tradeAction(action, slot = -1, quantity = 0, itemId) {

@@ -141,11 +141,7 @@ function itemName(id) {
  * so a banked or worn Xeric's cape (or dark journal) was handed out again and again.
  */
 function owns(player, id) {
-  const searchTab = Shared.core().Bank.BANK_SEARCH_TAB_INDEX;
-  return player.getInventory().contains(id)
-    || (player.getEquipment?.().contains?.(id) ?? false)
-    || (player.getBanks?.() ?? []).some((bank, tab) => tab !== searchTab && bank?.contains?.(id))
-    || Storage.privatelyHeld(player, id);
+  return Shared.core().Bank.owns(player, id) || Storage.privatelyHeld(player, id);
 }
 
 /** The noted form of an item, if it has one. */

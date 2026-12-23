@@ -185,6 +185,7 @@ function player() {
     getAttribute: key => attrs.get(key), setAttribute: (key, value) => attrs.set(key, value),
     getInventory: () => inv,
     getBanks: () => [{ getAmount: id => p.bank?.get(id) ?? 0 }],
+    getCarriedWeightGrams: () => inv.getItems().reduce((sum, item) => sum + core.ItemDefinition.forId(item.getId()).getWeight() * item.getAmount(), 0),
     getEquipment: () => ({ getItems: () => [], get: () => null, refreshItems: noop }),
     getPacketSender: () => packet, getDialogueManager: () => p.manager,
     getSkillManager: () => ({
@@ -561,7 +562,7 @@ test('Giant Dwarf director named dispatch handles company3 tasks and join, and d
   h.continueUntil(join, () => Boolean(join.prompt));
   h.choose(join, 'I would support you.');
   h.continueUntil(join, () => Boolean(join.prompt));
-  h.choose(join, 'Yes! Long live the [company name]!');
+  h.choose(join, 'Yes! Long live the Blue Opal!');
   h.continueUntil(join, () => h.quest.getStage(join) === 40);
   assert.equal(h.quest.getStage(join), 40, 'director support advances to the meeting stage');
 });

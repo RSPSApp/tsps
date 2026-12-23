@@ -511,8 +511,7 @@ module.exports = function registerDesertTreasureIQuest(api) {
   };
   const wearingRing = (player) =>
     player.getEquipment().get(Equipment.RING_SLOT)?.getId?.() === RING_OF_VISIBILITY;
-  const hasRingAnywhere = (player) => has(player, RING_OF_VISIBILITY) || wearingRing(player)
-    || player.getBanks?.().some((bank) => bank?.contains?.(RING_OF_VISIBILITY)) === true;
+  const hasRingAnywhere = (player) => Bank.owns(player, RING_OF_VISIBILITY);
 
   function questHandle(key) {
     return getRegisteredQuests().find((entry) => entry.key === key);

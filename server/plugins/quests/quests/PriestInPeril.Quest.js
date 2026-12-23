@@ -581,9 +581,7 @@ module.exports = function registerPriestInPerilQuest(api) {
 
   /** Wolfbane anywhere the player keeps it: inventory, worn or banked. */
   function ownsWolfbane(player) {
-    return WOLFBANE_ITEM_IDS.some((itemId) => held(player, itemId)
-      || (player.getEquipment?.()?.getAmount?.(itemId) ?? 0) > 0
-      || inBank(player, itemId));
+    return api.core.Bank.owns(player, WOLFBANE_ITEM_IDS);
   }
 
   function blessings(player) {
@@ -901,10 +899,6 @@ module.exports = function registerPriestInPerilQuest(api) {
     request.handled = true;
   }
 
-  function inBank(player, itemId) {
-    return (player.getBanks?.() ?? []).some((bank) => bank?.contains?.(itemId));
-  }
-
   /** Doors swings the unlocked gate open, walks the player across and shuts it (PASS_THROUGH_GATES). */
   function passCellGate(player, object) {
     if (object) api.emitCustomEvent("door:open", { player, object, handled: false });
@@ -1061,7 +1055,7 @@ module.exports = function registerPriestInPerilQuest(api) {
     const inventory = player.getInventory();
     if (monument.key) {
       if (itemId === GOLDEN_KEY_ITEM_ID) {
-        if (held(player, IRON_KEY_ITEM_ID) || inBank(player, IRON_KEY_ITEM_ID)) {
+        if (api.core.Bank.owns(player, IRON_KEY_ITEM_ID)) {
           showStatement(player, "You have already swapped the golden key for the iron key.");
           return true;
         }

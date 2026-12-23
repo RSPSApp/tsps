@@ -25,7 +25,7 @@ module.exports = function createPoison(api, ids, state, script, scenes) {
   const charmed = new Set();
 
   const carries = (player, id) => player.getInventory().getAmount(id) > 0;
-  const owns = (player, id) => carries(player, id) || (player.getBank?.()?.getAmount?.(id) ?? 0) > 0;
+  const owns = (player, id) => core.Bank.owns(player, id);
   const free = (player) => player.getInventory().getFreeSlots();
   const sound = (player, id) => player.getPacketSender().sendSound(id, 1, 0);
   const animate = (actor, id) => actor.performAnimation(new core.Animation(id));

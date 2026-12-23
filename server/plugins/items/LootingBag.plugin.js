@@ -542,7 +542,9 @@ function bankSlot(player, bag, slot, amount) {
     const moving = Math.min(stored.amount, left);
     const source = new core.Inventory(player);
     source.setItem(0, new Item(stored.id, moving, stored.meta));
-    if (core.PluginManager.emitCanBankItem(player, source.forSlot(0)) === false) continue;
+    // A stack is judged whole, as in the inventory; single items are judged one at a time.
+    const judged = new Item(stored.id, isStackable(stored.id) ? stored.amount : moving, stored.meta);
+    if (core.PluginManager.emitCanBankItem(player, judged) === false) continue;
     // Use the inventory transfer's note conversion, metadata, capacity and search rules without sending a staged inventory.
     source.switchItem(tab, source.forSlot(0).clone(), false, 0, false);
     const moved = moving - source.forSlot(0).getAmount();

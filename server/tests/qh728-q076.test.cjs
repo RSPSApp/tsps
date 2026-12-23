@@ -13,6 +13,7 @@ require(root + '/dist/Server').Server.installProductionPathResolver();
 const core = require(root + '/dist/plugins/PluginManager').PluginManager.getCoreApi();
 const runtime = require(root + '/plugins/quests/QuestRuntime');
 const { PluginManager } = require(root + '/dist/plugins/PluginManager');
+const freeToAct = require('./free-to-act.cjs');
 const noop = () => {};
 
 const I = core.ItemIdentifiers;
@@ -108,7 +109,7 @@ function makePlayer({ items = [], attrs = [], freeSlots = 28, levels = new Map()
   const { DialogueManager } = require(root + '/dist/game/model/dialogues/DialogueManager');
   p.manager = new DialogueManager(p);
   p.getDialogueManager = () => p.manager;
-  return p;
+  return freeToAct(p);
 }
 
 function register() {

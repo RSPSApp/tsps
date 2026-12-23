@@ -806,7 +806,7 @@ function pickpocket(event) {
   // The stun's last tick still holds the player in place but no longer stops a pickpocket.
   if (core.World.getProcessCycle() - (caughtAt.get(player) ?? -Infinity) < CAUGHT_HOLD_TICKS || player.getTimers().getTicks(core.TimerKey.STUN) > PICKPOCKET_STUN_TICKS - PICKPOCKET_STUN_LOCK_TICKS) return remark(player, npc);
   if (core.CombatFactory.inCombat(player)) {
-    player.sendMessage("You must wait a few seconds after being in combat to do this.");
+    player.sendMessage("You can't pickpocket during combat.");
     return;
   }
   if (core.CombatFactory.inCombat(npc)) {

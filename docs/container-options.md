@@ -20,6 +20,7 @@ its meta. Op6 on `inventory:items`, spam message, tick 0:
 | `plant_cure` | `vial_empty` | You empty the contents of the vial on the floor. | 2401 | 20261111T230428 t17 |
 | `bucket_compost` | `bucket_empty` | You empty the bucket of compost. | none | 3030 |
 | `bucket_supercompost` | `bucket_empty` | You empty the bucket of supercompost. | none | 20261111T230428 t175 |
+| `burnt_pie` ("Empty Dish", op2) | `piedish` | You remove the burnt pie from the pie dish. | none | [`59b9a591` t432](https://rsprox.com/recordings/59b9a591b952437e98783e98c154aecb/?from=431&to=433#t432) |
 | `bucket_ultracompost` | `bucket_empty` | You empty the bucket of ultracompost. | none | 20261111T230428 t172 |
 
 Bonemeal pots empty in the Ectofuntus plugin ([ectofuntus.md](ectofuntus.md#emptying-bonemeal)).
@@ -64,6 +65,9 @@ The Final Dawn's own sack of potatoes (Potatoes(3)) empties through the quest du
 farming otherwise. A sack at any count stops the quest's ground sack respawning.
 
 ## Not covered
+
+Burnt stew, curry and gnomebowl ("Empty Bowl"), burnt crunchies ("Empty Tray") and burnt batta ("Empty Tin"): no
+capture gives their lines, so the options do nothing yet.
 
 The bottomless milk bucket (`bottomless_milk_bucket`, `bottomless_milk_bucket_filled`): no charges, milk types or
 cow milking exist yet, and no capture or Wiki text gives its Fill, Check or Empty messages.

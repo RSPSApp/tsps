@@ -99,6 +99,46 @@ test("tether, untether and repair are spam, for a mast and a totem pole", (t) =>
   }
 });
 
+// rsprox.com d02b70914fed4bcdbca06ced647950ac, ticks 2661-2665: one repair sound, "You're already repairing that." on the
+// second click, and the mast repaired a tick after it.
+test("a second Repair click is refused and leaves the running repair alone, for a mast and a totem pole", (t) => {
+  const { player, chat, fight } = atSea(t, "tempo-again");
+  player.getInventory().adds(ITEM.HAMMER, 1);
+  const { sendSound } = player.getPacketSender();
+  for (const kind of ["mast", "totem pole"]) {
+    const [site, other] = fight.tethers.sites.filter((each) => each.data.kind === kind)
+      .concat(fight.tethers.sites.filter((each) => each.data.kind !== kind));
+    const { Repair } = options.get(`Damaged ${kind}`);
+    site.broken = true;
+    chat.length = 0;
+    sendSound.mock.resetCalls();
+    assert.equal(Repair({ player, object: site.loc }), true);
+    tick(1);
+    assert.equal(Repair({ player, object: site.loc }), true);
+    assert.deepEqual(chat, [["game", "You're already repairing that."]]);
+    assert.equal(site.broken, true);
+    tick(1);
+    assert.equal(site.broken, false, "repaired on the first click's tick");
+    assert.deepEqual(lines(chat, /^You repair/), [["spam", `You repair the ${kind}.`]]);
+    assert.equal(sendSound.mock.calls.filter(({ arguments: [id] }) => id === Shared.SOUND.REPAIR).length, 1);
+
+    // A click on another broken site moves the repair there, and a repair that has ended is not "already" going on.
+    site.broken = other.broken = true;
+    chat.length = 0;
+    Repair({ player, object: site.loc });
+    Repair({ player, object: other.loc });
+    assert.deepEqual(chat, []);
+    tick(3);
+    assert.deepEqual([site.broken, other.broken], [true, false]);
+    other.broken = false;
+    chat.length = 0;
+    Repair({ player, object: site.loc });
+    assert.deepEqual(chat, []);
+    tick(3);
+    assert.equal(site.broken, false);
+  }
+});
+
 test("dousing a fire is spam; having no water is a game message", (t) => {
   const { player, chat, fight } = atSea(t, "tempo-douse");
   fight.attacks.ignite([3044, 2862], { strike: true });

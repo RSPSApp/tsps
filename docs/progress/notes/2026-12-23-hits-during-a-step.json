@@ -1,0 +1,8 @@
+{
+  "item": "Combat, prayers & spellbooks/Accuracy & damage formulas",
+  "note": "2026-12-23, branch fix/hits-during-a-step: a hit due on the tick a player comes through a door, over an obstacle or is pushed lands on them, as live (rsprox 227/910370 tick 4197, 227/910406 tick 6254). A teleport, a change of floor or private area and a respawn still leave it behind. Verified by server/tests/hits-during-a-step.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/src/main/typescript/elvarg/game/content/combat/CombatFactory.ts",
+    "server/tests/hits-during-a-step.test.cjs"
+  ]
+}

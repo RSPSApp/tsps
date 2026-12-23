@@ -66,6 +66,7 @@ module.exports = function registerTailOfTwoCatsQuest(api) {
   const { registerQuest, refreshQuestList, startTranscript, loadTranscripts } =
     require("../QuestRuntime");
   const { ownsAnywhere } = require("../OwnedItems.Quests");
+  const { talkMaySetOff } = require("../../world/LastClick");
 
   const PAGE = "A Tail of Two Cats";
   const START_HOOK = "quest:a-tail-of-two-cats:start";
@@ -927,11 +928,13 @@ module.exports = function registerTailOfTwoCatsQuest(api) {
       return;
     }
     if (stepId === "OxgFrB") {
+      if (!talkMaySetOff(event)) return;
       event.handled = true;
       player.moveTo(new Location(BURTHORPE_TELEPORT.getX(), BURTHORPE_TELEPORT.getY(), BURTHORPE_TELEPORT.getZ()));
       return;
     }
     if (stepId === "EmFpdJ") {
+      if (!talkMaySetOff(event)) return;
       event.handled = true;
       player.sendMessage(String(text ?? ""));
       player.moveTo(new Location(BURTHORPE_TELEPORT.getX(), BURTHORPE_TELEPORT.getY(), BURTHORPE_TELEPORT.getZ()));

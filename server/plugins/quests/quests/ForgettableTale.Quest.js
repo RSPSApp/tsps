@@ -694,7 +694,7 @@ module.exports = function registerForgettableTaleQuest(api) {
     }
     if (stage >= STAGE_REPORTED) return "finishing-up-talking-to-veldaban-again";
     if (stage >= STAGE_WITNESSED) return "finishing-up-talking-to-veldaban";
-    if (stage >= STAGE_VELDABAN_BRIEFED) {
+    if (stage >= STAGE_STORY_HEARD) {
       if (boardingRemoved(player)) {
         return "exploring-the-closed-tunnel-before-entering-the-tunnel-talking-to-veldaban-after-talking-to-the-company-director";
       }
@@ -703,7 +703,6 @@ module.exports = function registerForgettableTaleQuest(api) {
       }
       return "brewing-talking-to-veldaban-after-hearing-the-drunken-dwarf-s-story";
     }
-    if (stage >= STAGE_STORY_HEARD) return "brewing-talking-to-veldaban-after-hearing-the-drunken-dwarf-s-story";
     return "starting-out-talking-to-commander-veldaban-again";
   }
 
@@ -803,7 +802,8 @@ module.exports = function registerForgettableTaleQuest(api) {
 
   function conductorVariant(player) {
     const stage = stageOf(player);
-    if (stage < STAGE_VELDABAN_BRIEFED || stage >= STAGE_TUNNEL_ENTERED || quest.isComplete(player)) {
+    // The dwarf's story is enough, without a word with Veldaban first (rsprox 921059 ticks 14886-14970, 911712).
+    if (stage < STAGE_STORY_HEARD || stage >= STAGE_TUNNEL_ENTERED || quest.isComplete(player)) {
       return null;
     }
     return boardingRemoved(player)
@@ -929,7 +929,7 @@ module.exports = function registerForgettableTaleQuest(api) {
       return;
     }
     if (option === "Can you help me with a boarded up tunnel?" && DIRECTOR_IDS.has(npcId)) {
-      if (stageOf(player) >= STAGE_VELDABAN_BRIEFED && stageOf(player) < STAGE_TUNNEL_OPENED) {
+      if (stageOf(player) >= STAGE_STORY_HEARD && stageOf(player) < STAGE_TUNNEL_OPENED) {
         setBoardingRemoved(player);
         quest.setStage(player, STAGE_TUNNEL_OPENED);
         refreshObject(player, BOARDED_TUNNEL, BOARDING_TILE[0], BOARDING_TILE[1], BOARDING_TILE[2]);
@@ -1100,7 +1100,7 @@ module.exports = function registerForgettableTaleQuest(api) {
     const { player, npcId } = event;
     if (!CONDUCTOR_IDS.has(npcId)) return false;
     const stage = stageOf(player);
-    if (stage < STAGE_VELDABAN_BRIEFED || stage >= STAGE_TUNNEL_ENTERED || quest.isComplete(player)) {
+    if (stage < STAGE_STORY_HEARD || stage >= STAGE_TUNNEL_ENTERED || quest.isComplete(player)) {
       return false; // the normal cart-conductor dialogue
     }
     event.handled = true;
@@ -1699,8 +1699,8 @@ module.exports = function registerForgettableTaleQuest(api) {
   // The authored compact stages and existing side-varbit saves remain unchanged.
   function nativeProgress(stage, player) {
     stage |= 0;
-    if (stage === STAGE_VELDABAN_BRIEFED && player.getAttribute(CONDUCTOR_ATTRIBUTE)) return 80;
-    const phases = [0, 10, 20, 30, 30, 40, 40, 50, 50, 60, 70, 70, 100, 100, 105, 118, 120, 130, 140];
+    if ((stage === STAGE_STORY_HEARD || stage === STAGE_VELDABAN_BRIEFED) && player.getAttribute(CONDUCTOR_ATTRIBUTE)) return 80;
+    const phases = [0, 10, 20, 30, 30, 40, 40, 50, 50, 60, 70, 70, 100, 100, 110, 118, 120, 130, 140];
     return phases[Math.max(0, Math.min(stage, STAGE_COMPLETE))];
   }
 

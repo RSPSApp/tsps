@@ -187,6 +187,50 @@ test("the mining instructor's pickaxe comes with the mining step, and is given b
   assert.equal(amount(player, ITEM.PICKAXE), 1);
 });
 
+/** Clicks an object and lets the island's own skilling finish. */
+function useObject(player, objectId, x, y, wait = 8) {
+  const at = new core.Location(x, y, 0);
+  const object = new core.GameObject(objectId, at, 10, 0, null);
+  PluginManager.emitObjectInteraction({ player, object, objectId, clickType: 1, location: at, handled: false });
+  ticks(wait);
+}
+
+test("a net lost with the raw shrimps is given back while cooking them is the step", () => {
+  const { player } = tutorialPlayer(90);
+  player.getInventory().adds(ITEM.AXE, 1);
+  player.getInventory().adds(ITEM.TINDERBOX, 1);
+  player.getInventory().adds(ITEM.TUTORIAL_RAW_SHRIMPS, 1);
+  talk(player, NPC.SURVIVAL_EXPERT);
+  assert.equal(amount(player, ITEM.NET), 0, "no net while the shrimps are there to cook");
+  player.getInventory().deleteNumber(ITEM.TUTORIAL_RAW_SHRIMPS, 1);
+  talk(player, NPC.SURVIVAL_EXPERT);
+  assert.equal(amount(player, ITEM.NET), 1);
+  clickNpc(player, new NPCClass(NPC.FISHING_SPOT, new core.Location(3101, 3092, 0)), 1);
+  ticks(8);
+  assert.equal(amount(player, ITEM.TUTORIAL_RAW_SHRIMPS), 1);
+  assert.equal(progress(player), 90);
+});
+
+test("a pickaxe lost after the ores, the bar or the dagger is given back, so the dagger can be made again", () => {
+  const [TIN, COPPER, BAR, HAMMER] = [438, 436, 2349, 2347];
+  const { TIN_ROCKS, COPPER_ROCKS, FURNACE_7 } = core.ObjectIdentifiers;
+  // Smelting, a bar made, the anvil, the dagger, then on to the combat instructor until it is worn.
+  for (const step of [320, 330, 340, 350, 360, 370, 390, 400, 405]) {
+    const { player } = tutorialPlayer(step, 3081, 9504);
+    talk(player, NPC.MINING_INSTRUCTOR);
+    assert.equal(amount(player, ITEM.PICKAXE), 1, `the pickaxe at step ${step}`);
+    useObject(player, TIN_ROCKS, 3077, 9504);
+    useObject(player, COPPER_ROCKS, 3083, 9501);
+    assert.deepEqual([TIN, COPPER].map((id) => amount(player, id)), [1, 1], `the ores at step ${step}`);
+    useObject(player, FURNACE_7, 3079, 9496);
+    assert.equal(amount(player, BAR), 1, `the bar at step ${step}`);
+    talk(player, NPC.MINING_INSTRUCTOR);
+    assert.equal(amount(player, HAMMER), 1, `the hammer at step ${step}`);
+    assert.equal(amount(player, ITEM.PICKAXE), 1, "one pickaxe is enough");
+    assert.ok(progress(player) >= step, "the step never goes back");
+  }
+});
+
 test("Terrova's runes come with the Wind Strike step, and she tops them up", () => {
   const { player } = tutorialPlayer(640, 3141, 3088);
   talk(player, NPC.MAGIC_INSTRUCTOR);
@@ -468,6 +512,38 @@ test("a door clicked from beside it (not in line with it) still walks out, not i
   }
   assert.equal(player.getLocation().getX(), 3098, "ends outside");
   assert.ok(!visited.slice(visited.indexOf("3098,3107") + 1).some((tile) => tile.startsWith("3097")), "never back inside");
+});
+
+test("only the player who clicked a door or gate passes it: the doorway stays blocked while its leaves are open", () => {
+  const { passages } = require("../plugins/areas/data/tutorial-island.json");
+  const SIDE = [[-1, 0], [0, 1], [1, 0], [0, -1]]; // the wall's side of its tile, by rotation
+  const blocked = (a, b) => !core.RegionManager.canMove(a[0], a[1], b[0], b[1], 0, 1, 1, null);
+  for (const passage of passages.doors) {
+    const pairs = passage.closed.map((leaf) => {
+      const [dx, dy] = SIDE[leaf.rotation];
+      return [leaf.tile, [leaf.tile[0] + dx, leaf.tile[1] + dy]];
+    });
+    const shut = () => pairs.every(([own, across]) => blocked(own, across) && blocked(across, own));
+    const [leaf] = passage.closed;
+    const [own, across] = pairs[0];
+    core.RegionManager.loadMapFiles(own[0], own[1]);
+    const name = `${leaf.id} at ${leaf.tile}`;
+    assert.ok(shut(), `${name} starts closed`);
+
+    const { player } = tutorialPlayer(680, own[0], own[1]);
+    PluginManager.emitCustomEvent("door:toggle", { player, objectId: leaf.id, location: new core.Location(own[0], own[1], 0), handled: false });
+    const open = passage.open[0];
+    const leafShown = () => core.MapObjects.get(open.id, new core.Location(open.tile[0], open.tile[1], 0), null) != null;
+    assert.ok(leafShown(), `${name} shows its open leaf`);
+    assert.ok(shut(), `${name} lets nobody else through while it is open`);
+    ticks(1);
+    assert.ok(shut(), `${name} lets nobody else through on the next tick`);
+    ticks(4);
+    assert.deepEqual([player.getLocation().getX(), player.getLocation().getY()], across, `${name} walks the player through`);
+    assert.ok(!leafShown(), `${name} closes again`);
+    assert.ok(shut(), `${name} ends closed`);
+    assert.ok(core.MapObjects.get(leaf.id, new core.Location(own[0], own[1], 0), null), `${name} is back`);
+  }
 });
 
 test("the Wind Strike highlight is cleared once the spell is cast, as captured", () => {

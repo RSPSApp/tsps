@@ -182,7 +182,9 @@ function variantFor(player, npcId) {
 /**
  * Tools a step needs that only the instructor's hand-out talk gives. The Wiki transcripts have no
  * "lost it" branch for these (unlike the chef's flour or the mining hammer), so talking to the
- * instructor again while on the step gives back what's missing. Our behaviour; not captured.
+ * instructor again gives back what's missing, for as long as what they make can still be lost:
+ * the net until the shrimps are cooked, the pickaxe until the dagger is worn (the transcript hands
+ * a lost hammer over again after the dagger too). Our behaviour; not captured.
  */
 function stepTools() {
   return [
@@ -190,7 +192,9 @@ function stepTools() {
       tools: [{ id: Items.SMALL_FISHING_NET, name: "a small fishing net" }] },
     { instructor: "survival expert", npcs: SURVIVAL, from: STEP.CHOP_TREE, to: STEP.COOK_SHRIMP,
       tools: [{ id: Items.BRONZE_AXE, name: "a bronze axe" }, { id: Items.TINDERBOX, name: "a tinderbox" }] },
-    { instructor: "mining instructor", npcs: MINING, from: STEP.MINE_TIN, to: STEP.MINE_COPPER,
+    { instructor: "survival expert", npcs: SURVIVAL, from: STEP.COOK_SHRIMP, to: STEP.COOK_SHRIMP,
+      tools: [{ id: Items.SMALL_FISHING_NET, name: "a small fishing net", makes: Items.RAW_SHRIMPS_3 }] },
+    { instructor: "mining instructor", npcs: MINING, from: STEP.MINE_TIN, to: STEP.EQUIP_DAGGER,
       tools: [{ id: Items.BRONZE_PICKAXE, name: "a bronze pickaxe" }] },
   ];
 }
@@ -199,16 +203,17 @@ function stepTools() {
 function replaceStepTools(player, npcId) {
   if (!T.isActive(player)) return;
   const current = T.progress(player);
-  const entry = stepTools().find((tools) => tools.npcs.has(npcId) && current >= tools.from && current <= tools.to);
-  if (!entry) return;
+  const entries = stepTools().filter((tools) => tools.npcs.has(npcId) && current >= tools.from && current <= tools.to);
   const inv = player.getInventory();
   const given = [];
-  for (const tool of entry.tools) {
-    if (T.hasItem(player, tool.id) || inv.getFreeSlots() <= 0) continue;
+  for (const tool of entries.flatMap((entry) => entry.tools)) {
+    if (T.hasItem(player, tool.id) || (tool.makes && T.hasItem(player, tool.makes)) || inv.getFreeSlots() <= 0) continue;
     inv.adds(tool.id, 1);
     given.push(tool.name);
   }
-  if (given.length) player.sendMessage(`The ${entry.instructor} gives you ${given.join(" and ")}.`);
+  if (!given.length) return;
+  const list = given.length > 1 ? `${given.slice(0, -1).join(", ")} and ${given.at(-1)}` : given[0];
+  player.sendMessage(`The ${entries[0].instructor} gives you ${list}.`);
 }
 
 function addArrows(inv, target) {

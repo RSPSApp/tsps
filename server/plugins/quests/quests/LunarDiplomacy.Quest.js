@@ -210,11 +210,48 @@ module.exports = function registerLunarDiplomacyQuest(api) {
   const STAGE_SCHEME_ATTRIBUTE = "quest.lunar_diplomacy.stage-scheme";
   const OLD_STAGE_MAP = new Map([[130, 135], [140, 145], [150, 155], [155, 160], [160, 165], [165, 175], [170, 180], [175, 180]]);
 
-  /** Hands an ordinary crossing to the Ferries plugin's captured trip; without it, the plain move. */
-  function ferry(player, route, fallback) {
-    const request = { player, route, handled: false };
+  /**
+   * Hands an ordinary crossing, asked for in a talk with `npc`, to the Ferries plugin's captured trip; without it, the
+   * plain move. False when the player isn't under way: they stay, or still walk up to `npc`.
+   */
+  function ferry(player, route, fallback, npc) {
+    const request = { player, route, npc, handled: undefined };
     api.emitCustomEvent("ferries:travel", request);
-    if (!request.handled) player.moveTo(fallback);
+    if (request.handled === undefined) player.moveTo(fallback);
+    return request.handled !== false && request.walking !== true;
+  }
+
+  /**
+   * A sail with a scene of its own, set off by the last click of a talk with `npc`: from where the player stands, by the
+   * ferries' rules for that click. A sail that doesn't go ends the talk.
+   */
+  function setSail(player, npc, action) {
+    const request = { player, npc, stay: true, action, handled: undefined };
+    api.emitCustomEvent("ferries:beside", request);
+    if (request.handled === undefined) action();
+    else if (!request.handled) endTalk(player);
+  }
+
+  function endTalk(player) {
+    player.getDialogueManager().reset();
+    player.getPacketSender().sendInterfaceRemoval();
+  }
+
+  /** Captain Bentley's later crossings, by the line he sails after; his talk's own step follows the line. */
+  const BENTLEY_OUT = "Sure matey!";
+  const BENTLEY_BACK = "I'll take you as far as Pirates' Cove. You'll have to find the rest of the way back yourself.";
+  const BENTLEY_CROSSINGS = new Map([
+    [BENTLEY_OUT, (player, npc) => {
+      ferry(player, "lunar-isle", LUNAR_ISLE_DOCKS, npc);
+      ensureJack(player);
+    }],
+    [BENTLEY_BACK, (player, npc) => ferry(player, "pirates-cove-bentley", PIRATES_COVE_DOCKS, npc)],
+  ]);
+  /** Players whose crossing was asked for on Bentley's line, so the step after it does not ask again. */
+  const askedOnLine = new WeakSet();
+
+  function bentleyCrosses(player, line, npc) {
+    if (!askedOnLine.delete(player)) BENTLEY_CROSSINGS.get(line)(player, npc);
   }
 
   // ==========================================================================
@@ -1431,11 +1468,11 @@ module.exports = function registerLunarDiplomacyQuest(api) {
     switch (option) {
       case "That's fine, I'm just going to Pirates' Cove.":
         if (!LOKAR_IDS.has(npcId) || stageOf(player) < STAGE_SAILED || !nearTile(npcLocation, RELLEKKA_DOCK, 12)) return;
-        ferry(player, "pirates-cove", PIRATES_COVE_DOCKS);
+        if (!ferry(player, "pirates-cove", PIRATES_COVE_DOCKS, npc)) event.end = true;
         return;
       case "Can you take me back to Rellekka?":
         if (!LOKAR_IDS.has(npcId) || stageOf(player) < STAGE_SAILED || !inShipBox(npcLocation) || !nearTile(npcLocation, PIRATES_COVE_DOCKS, 40)) return;
-        ferry(player, "rellekka-lokar", RELLEKKA_DOCK);
+        if (!ferry(player, "rellekka-lokar", RELLEKKA_DOCK, npc)) event.end = true;
         return;
       case "Arrr! Yar! Let's be on our way, yar!":
         if (!LOKAR_IDS.has(npcId) || stageOf(player) !== STAGE_SEAL) return;
@@ -1446,7 +1483,7 @@ module.exports = function registerLunarDiplomacyQuest(api) {
         return;
       case "Go now.":
         if (!LOKAR_IDS.has(npcId) || stageOf(player) < STAGE_SEAL || !hasSeal(player)) return;
-        ferry(player, "pirates-cove", PIRATES_COVE_DOCKS);
+        if (!ferry(player, "pirates-cove", PIRATES_COVE_DOCKS, npc)) event.end = true;
         return;
       case "Perhaps it's the Navigator's fault?":
         if (!BENTLEY_IDS.has(npcId) || stageOf(player) !== STAGE_JACK_HINT) return;
@@ -1525,12 +1562,12 @@ module.exports = function registerLunarDiplomacyQuest(api) {
       case "1iO5AM":
         if (!LOKAR_IDS.has(npcId) || stageOf(player) < STAGE_SAILED || !nearTile(npcLocation, RELLEKKA_DOCK, 12)) return;
         event.handled = true;
-        ferry(player, "pirates-cove", PIRATES_COVE_DOCKS);
+        ferry(player, "pirates-cove", PIRATES_COVE_DOCKS, npc);
         return;
       case "XRE4z2":
         if (!LOKAR_IDS.has(npcId) || stageOf(player) < STAGE_SAILED || !inShipBox(npcLocation) || !nearTile(npcLocation, PIRATES_COVE_DOCKS, 40)) return;
         event.handled = true;
-        ferry(player, "rellekka-lokar", RELLEKKA_DOCK);
+        ferry(player, "rellekka-lokar", RELLEKKA_DOCK, npc);
         return;
       // The Oneiromancer's dream-stage talks continue into her lost-items checks (Wiki: a new vial and
       // kindling after leaving the dream).
@@ -1546,13 +1583,12 @@ module.exports = function registerLunarDiplomacyQuest(api) {
         // Only the first crossing needs the seal: rsprox 227/01754 t3932 sails without one.
         if (!inShipBox(npcLocation) || !nearTile(npcLocation, PIRATES_COVE_DOCKS, 40)) return;
         event.handled = true;
-        ferry(player, "lunar-isle", LUNAR_ISLE_DOCKS);
-        ensureJack(player);
+        bentleyCrosses(player, BENTLEY_OUT, npc);
         return;
       case "QIGQSG":
         if (!BENTLEY_IDS.has(npcId) || stageOf(player) < STAGE_LUNAR_ISLE || !nearTile(npcLocation, LUNAR_ISLE_DOCKS, 32)) return;
         event.handled = true;
-        ferry(player, "pirates-cove-bentley", PIRATES_COVE_DOCKS);
+        bentleyCrosses(player, BENTLEY_BACK, npc);
         return;
       case "vU-ZIO":
         if (stageOf(player) !== STAGE_STARTED) return;
@@ -1626,7 +1662,7 @@ module.exports = function registerLunarDiplomacyQuest(api) {
 
   function handleLine(event) {
     if (!pageGuard(event)) return;
-    const { player, npcId } = event;
+    const { player, npc, npcId } = event;
     const text = String(event.text ?? "");
     const stage = stageOf(player);
     // The Wiki's transcript names the parrot but gives it no id, so its line would show no head.
@@ -1634,7 +1670,14 @@ module.exports = function registerLunarDiplomacyQuest(api) {
     const sail = sailForLine(player, npcId, text);
     if (sail) {
       event.pauseTicks = sail.pauseTicks;
-      event.after = sail.start;
+      event.after = () => setSail(player, npc, sail.start);
+      return;
+    }
+    if (BENTLEY_IDS.has(npcId) && stage >= STAGE_LUNAR_ISLE && BENTLEY_CROSSINGS.has(text)) {
+      event.after = () => {
+        askedOnLine.add(player);
+        BENTLEY_CROSSINGS.get(text)(player, npc);
+      };
       return;
     }
     if (BRUNDT_IDS.has(npcId)) {
@@ -2285,7 +2328,10 @@ module.exports = function registerLunarDiplomacyQuest(api) {
    */
   function sailToPiratesCove(player) {
     if (stageOf(player) !== STAGE_SEAL || !hasSeal(player)) return;
-    ferry(player, "pirates-cove", PIRATES_COVE_DOCKS);
+    if (!ferry(player, "pirates-cove", PIRATES_COVE_DOCKS)) {
+      endTalk(player);
+      return;
+    }
     Scenes.later(player, LOKAR_TELEPORT_TICKS, () => {
       if (stageOf(player) !== STAGE_SEAL) return;
       setStage(player, STAGE_SAILED);

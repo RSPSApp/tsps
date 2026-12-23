@@ -971,6 +971,9 @@ module.exports = function registerAKingdomDividedQuest(api) {
    * ordering. Asteros' respawn toggles are applied here as well.
    */
   const CONDITION_PREDICATES = new Map([
+    // Cabin Boy Herbert's "Can you take me somewhere?": "On non-members worlds:" and "On members worlds:".
+    ["8t_YGm", () => !api.core.WorldDefinition.isMembersWorld()],
+    ["umx2H4", () => api.core.WorldDefinition.isMembersWorld()],
     ["TSrl_5", (p) => !meetsRequirements(p)],
     ["XbjdFE", (p) => meetsRequirements(p)],
     ["_Vitw1", (p) => !held(p, ItemIdentifiers.A_DARK_DISPOSITION)],
@@ -1022,13 +1025,13 @@ module.exports = function registerAKingdomDividedQuest(api) {
     return out;
   }
 
-  /** `pick` keeps the part of the variant to play. */
-  function play(player, npcId, variant, page = PAGE, pick = (steps) => steps) {
+  /** `pick` keeps the part of the variant to play; `npc` is who it's with, where that matters (Herbert's trip). */
+  function play(player, npcId, variant, page = PAGE, pick = (steps) => steps, npc = null) {
     if (!variant) return false;
     const select = (steps) => inlineConditions(player, stripUnavailable(pick(steps)));
     const request = {
       player,
-      npc: null,
+      npc,
       npcId,
       page,
       variant,
@@ -1040,7 +1043,7 @@ module.exports = function registerAKingdomDividedQuest(api) {
     // Spawn ids the dialogue index does not know (and variants it cannot resolve)
     // still play: look the page up directly, as QuestRuntime.startTranscript does.
     try {
-      return startTranscript(api, player, npcId, page, variant, select);
+      return startTranscript(api, player, npcId, page, variant, select, npc);
     } catch {
       return false;
     }
@@ -1149,7 +1152,7 @@ module.exports = function registerAKingdomDividedQuest(api) {
     if (HERBERT_IDS.has(npcId)) {
       if (stage < STAGE_FUGGY || stage >= STAGE_JUDGE_DEAD) return false;
       event.handled = true;
-      play(player, 10934, "the-disgraced-councillor-s-escape-talking-to-cabin-boy-herbert");
+      play(player, 10934, "the-disgraced-councillor-s-escape-talking-to-cabin-boy-herbert", PAGE, undefined, event.npc);
       return true;
     }
 

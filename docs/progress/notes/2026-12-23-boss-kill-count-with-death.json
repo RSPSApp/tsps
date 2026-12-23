@@ -1,0 +1,7 @@
+{
+  "item": "Bosses/Zulrah",
+  "note": "2026-12-23, branch fix/kill-count-with-death: a player who dies on the tick before Zulrah falls, on its tick or on the tick after has the kill, with its count, duration, personal best and combat tasks, once (rsprox 227/910306 t29797). The same for the Phantom Muspah, Araxxor, Yama and Duke Sucellus, after recordings of Vorkath and the Leviathan (docs/npc-drops.md, 'A kill as its player dies'). Loot is unchanged. Verified by server/tests/boss-kill-count-with-death.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/tests/boss-kill-count-with-death.test.cjs"
+  ]
+}

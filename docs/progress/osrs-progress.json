@@ -31776,9 +31776,13 @@
                 "state": "rsprox-partial",
                 "provenance": "audited",
                 "targetMode": "normal",
+                "audit": {
+                  "ref": "https://github.com/RSPSApp/tsps/pull/9493",
+                  "date": "2026-12-23"
+                },
                 "rsprox": [
                   {
-                    "id": "local 1003239",
+                    "id": "243/1003239",
                     "visibility": "local",
                     "revision": 243,
                     "captureDate": "2026-12-19",
@@ -31800,9 +31804,13 @@
                 "state": "rsprox-partial",
                 "provenance": "audited",
                 "targetMode": "normal",
+                "audit": {
+                  "ref": "https://github.com/RSPSApp/tsps/pull/9493",
+                  "date": "2026-12-23"
+                },
                 "rsprox": [
                   {
-                    "id": "local 1003239",
+                    "id": "243/1003239",
                     "visibility": "local",
                     "revision": 243,
                     "captureDate": "2026-12-19",
@@ -31824,9 +31832,13 @@
                 "state": "rsprox-partial",
                 "provenance": "audited",
                 "targetMode": "normal",
+                "audit": {
+                  "ref": "https://github.com/RSPSApp/tsps/pull/9493",
+                  "date": "2026-12-23"
+                },
                 "rsprox": [
                   {
-                    "id": "local 1003239",
+                    "id": "243/1003239",
                     "visibility": "local",
                     "revision": 243,
                     "captureDate": "2026-12-19",
@@ -31849,9 +31861,13 @@
                 "state": "rsprox-partial",
                 "provenance": "audited",
                 "targetMode": "normal",
+                "audit": {
+                  "ref": "https://github.com/RSPSApp/tsps/pull/9493",
+                  "date": "2026-12-23"
+                },
                 "rsprox": [
                   {
-                    "id": "local 1003239",
+                    "id": "243/1003239",
                     "visibility": "local",
                     "revision": 243,
                     "captureDate": "2026-12-19",
@@ -31873,9 +31889,13 @@
                 "state": "rsprox-partial",
                 "provenance": "audited",
                 "targetMode": "normal",
+                "audit": {
+                  "ref": "https://github.com/RSPSApp/tsps/pull/9493",
+                  "date": "2026-12-23"
+                },
                 "rsprox": [
                   {
-                    "id": "local 1003239",
+                    "id": "243/1003239",
                     "visibility": "local",
                     "revision": 243,
                     "captureDate": "2026-12-19",
@@ -31897,9 +31917,13 @@
                 "state": "rsprox-partial",
                 "provenance": "audited",
                 "targetMode": "normal",
+                "audit": {
+                  "ref": "https://github.com/RSPSApp/tsps/pull/9493",
+                  "date": "2026-12-23"
+                },
                 "rsprox": [
                   {
-                    "id": "local 1003239",
+                    "id": "243/1003239",
                     "visibility": "local",
                     "revision": 243,
                     "captureDate": "2026-12-19",
@@ -31921,9 +31945,13 @@
                 "state": "rsprox-partial",
                 "provenance": "audited",
                 "targetMode": "normal",
+                "audit": {
+                  "ref": "https://github.com/RSPSApp/tsps/pull/9493",
+                  "date": "2026-12-23"
+                },
                 "rsprox": [
                   {
-                    "id": "local 1003239",
+                    "id": "243/1003239",
                     "visibility": "local",
                     "revision": 243,
                     "captureDate": "2026-12-19",
@@ -31945,9 +31973,13 @@
                 "state": "rsprox-partial",
                 "provenance": "audited",
                 "targetMode": "normal",
+                "audit": {
+                  "ref": "https://github.com/RSPSApp/tsps/pull/9493",
+                  "date": "2026-12-23"
+                },
                 "rsprox": [
                   {
-                    "id": "local 1003239",
+                    "id": "243/1003239",
                     "visibility": "local",
                     "revision": 243,
                     "captureDate": "2026-12-19",
@@ -31967,9 +31999,13 @@
                 "state": "rsprox-partial",
                 "provenance": "audited",
                 "targetMode": "normal",
+                "audit": {
+                  "ref": "https://github.com/RSPSApp/tsps/pull/9493",
+                  "date": "2026-12-23"
+                },
                 "rsprox": [
                   {
-                    "id": "local 1003239",
+                    "id": "243/1003239",
                     "visibility": "local",
                     "revision": 243,
                     "captureDate": "2026-12-19",
@@ -31989,9 +32025,13 @@
                 "state": "rsprox-partial",
                 "provenance": "audited",
                 "targetMode": "normal",
+                "audit": {
+                  "ref": "https://github.com/RSPSApp/tsps/pull/9493",
+                  "date": "2026-12-23"
+                },
                 "rsprox": [
                   {
-                    "id": "local 1003239",
+                    "id": "243/1003239",
                     "visibility": "local",
                     "revision": 243,
                     "captureDate": "2026-12-19",
@@ -32013,9 +32053,13 @@
                 "state": "rsprox-partial",
                 "provenance": "audited",
                 "targetMode": "normal",
+                "audit": {
+                  "ref": "https://github.com/RSPSApp/tsps/pull/9493",
+                  "date": "2026-12-23"
+                },
                 "rsprox": [
                   {
-                    "id": "local 1003239",
+                    "id": "243/1003239",
                     "visibility": "local",
                     "revision": 243,
                     "captureDate": "2026-12-19",

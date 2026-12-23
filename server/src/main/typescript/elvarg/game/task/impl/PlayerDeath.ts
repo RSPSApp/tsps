@@ -69,6 +69,9 @@ export class PlayerDeathTask extends Task {
         if (this.killer?.hasLeftWorld?.()) PlayerDeathTask.absentKillers.set(player, this.killer);
         else PlayerDeathTask.absentKillers.delete(player);
         this.area = player.getArea?.() ?? null;
+        // `player:death-began` { player, killer }: the death exists as the killing blow lands, a tick or so before `player:dying`.
+        // Rules that decide what kind of death it is (a Wilderness escape) hear it before the questions below.
+        PluginManager.emitCustomEvent("player:death-began", { player, killer: this.killer ?? null });
         this.loseItems = PluginManager.emitShouldDropItemsOnDeath(player, this.killer ?? null) ?? true;
         // `player:death-dangerous` { player, killer, itemsLost, dangerous, groupDangerous }: whether the death counts against a
         // Hardcore Ironman, and against the Hardcore groups and Hardcore Worlds, which count some that are safe for him. As
@@ -78,8 +81,6 @@ export class PlayerDeathTask extends Task {
         PluginManager.emitCustomEvent("player:death-dangerous", danger);
         this.dangerous = danger.dangerous;
         this.groupDangerous = danger.dangerous || danger.groupDangerous;
-        // `player:death-began` { player, killer }: the death exists as the killing blow lands, a tick or so before `player:dying`.
-        PluginManager.emitCustomEvent("player:death-began", { player, killer: this.killer ?? null });
     }
 
     /** Whether a bot killed a bot: what it leaves never goes public. */

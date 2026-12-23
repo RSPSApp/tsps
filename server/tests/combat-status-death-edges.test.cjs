@@ -520,11 +520,11 @@ test('the dying event fires during the death animation, before respawning', t =>
     order.push(name === 'player:dying' ? 'dying' : 'began');
   });
   const task = new PlayerDeathTask(victim);
-  assert.deepEqual(order, ['judged', 'began'], 'the death is judged and begins on the killing blow, before the animation');
+  assert.deepEqual(order, ['began', 'judged'], 'the death begins and is judged on the killing blow, before the animation');
   task.execute();
   // The message and jingle 90 wait for the respawn tick (0277f01c0; rsprox 426: animation 836 at tick 1131, the
   // message at 1135), so the animation tick holds only the animation and the dying event.
-  assert.deepEqual(order, ['judged', 'began', 'hold', 'animation', 'dying']);
+  assert.deepEqual(order, ['began', 'judged', 'hold', 'animation', 'dying']);
 });
 
 test('ordinary death completes four ticks after animation, preserving final lifecycle order', t => {

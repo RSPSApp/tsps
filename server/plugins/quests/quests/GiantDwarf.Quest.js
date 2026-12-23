@@ -60,7 +60,7 @@
  *    statue/council scenes remain transcript prose.
  */
 module.exports = function registerGiantDwarfQuest(api) {
-  const { ActionDialogue, DialogueChainBuilder, Item, ItemIdentifiers, Location, MagicSpellbook,
+  const { ActionDialogue, DialogueChainBuilder, Item, ItemIdentifiers, ItemOnGroundManager, Location, MagicSpellbook,
     NpcIdentifiers, ObjectIdentifiers, Skill, StatementDialogue } = api.core;
   const { registerQuest, startTranscript, loadTranscripts } = require("../QuestRuntime");
   const { createQuestScenes } = require("../QuestScenes");
@@ -129,6 +129,7 @@ const AXE_PICKUP_VARIANT = "an-axe-fit-for-a-king-talking-to-santiri-again-tryin
   const BOOT_BEFORE_VARIANT = "boots-fit-for-a-king-trying-to-take-the-boots-before-talking-to-dromund";
   const LEFT_BOOT_VARIANT = "boots-fit-for-a-king-taking-the-left-boot";
   const RIGHT_BOOT_VARIANT = "boots-fit-for-a-king-taking-the-right-boot";
+  const SIMILAR_BOOT_VARIANT = "boots-fit-for-a-king-trying-to-pick-up-a-boot-while-already-having-one-that-looks-similar";
   const BOOTS_DONE_VARIANT =
     "boots-fit-for-a-king-trying-to-pick-up-the-left-or-right-boot-while-already-having-the-exquisite-boots";
   const WEARING_BOOTS_VARIANT = "boots-fit-for-a-king-wearing-the-boots";
@@ -1668,11 +1669,7 @@ const AXE_PICKUP_VARIANT = "an-axe-fit-for-a-king-talking-to-santiri-again-tryin
         return;
       case "TtgU-I":
         event.handled = true;
-        player.getInventory().deleteNumber(LEFT_BOOT_ITEM, 1);
-        player.getInventory().deleteNumber(RIGHT_BOOT_ITEM, 1);
-        if (!hasItem(player, EXQUISITE_BOOTS_ITEM)) player.getInventory().adds(EXQUISITE_BOOTS_ITEM, 1);
-        player.setAttribute(PAIR_ATTRIBUTE, true);
-        syncVarbits(player);
+        pairBoots(player);
         return;
       case "zNGGt4":
         event.handled = true;
@@ -2173,6 +2170,10 @@ const AXE_PICKUP_VARIANT = "an-axe-fit-for-a-king-talking-to-santiri-again-tryin
       if (watching) event.handled = true;
       startTranscript(api, player, DROMUND_NPC_ID, PAGE, LEFT_BOOT_VARIANT);
       watchState.delete(player);
+      if (!watching && hasItem(player, RIGHT_BOOT_ITEM)) {
+        event.handled = true; // taken here, so that the pair is made with the boot in the pack
+        if (ItemOnGroundManager.transferToInventory(player, event.groundItem) > 0) joinBoots(player);
+      }
       return;
     }
     // The right boot never comes by hand: the cat guards it, only Telekinetic Grab through the window gets it.
@@ -2180,6 +2181,21 @@ const AXE_PICKUP_VARIANT = "an-axe-fit-for-a-king-talking-to-santiri-again-tryin
     bootCase.set(player, "inside");
     startTranscript(api, player, DROMUND_NPC_ID, PAGE, RIGHT_BOOT_VARIANT);
     bootCase.delete(player);
+  }
+
+  function pairBoots(player) {
+    player.getInventory().deleteNumber(LEFT_BOOT_ITEM, 1);
+    player.getInventory().deleteNumber(RIGHT_BOOT_ITEM, 1);
+    if (!hasItem(player, EXQUISITE_BOOTS_ITEM)) player.getInventory().adds(EXQUISITE_BOOTS_ITEM, 1);
+    player.setAttribute(PAIR_ATTRIBUTE, true);
+    syncVarbits(player);
+  }
+
+  /** "After obtaining both boots, they automatically turn into exquisite boots" (Wiki: Left boot). */
+  function joinBoots(player) {
+    if (!hasItem(player, LEFT_BOOT_ITEM) || !hasItem(player, RIGHT_BOOT_ITEM)) return;
+    pairBoots(player);
+    player.sendMessage("You now have the perfect pair of boots to bring to the sculptor's model!");
   }
 
   /** Return a boot the telekinetic grab should not have awarded. */
@@ -2213,7 +2229,7 @@ const AXE_PICKUP_VARIANT = "an-axe-fit-for-a-king-talking-to-santiri-again-tryin
     }
     // The core already added the boot; a second one would duplicate it.
     if (player.getInventory().getAmount(RIGHT_BOOT_ITEM) > 1) {
-      return reject(RIGHT_BOOT_VARIANT);
+      return reject(SIMILAR_BOOT_VARIANT);
     }
     const watching = Math.random() < 0.5;
     bootCase.set(player, watching ? "los" : "clear");
@@ -2222,6 +2238,7 @@ const AXE_PICKUP_VARIANT = "an-axe-fit-for-a-king-talking-to-santiri-again-tryin
     }
     startTranscript(api, player, DROMUND_NPC_ID, PAGE, RIGHT_BOOT_VARIANT);
     bootCase.delete(player);
+    joinBoots(player);
   }
 
   // ==========================================================================

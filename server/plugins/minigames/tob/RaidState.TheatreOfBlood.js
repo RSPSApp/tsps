@@ -456,7 +456,7 @@ class Raid {
     this.members = new Map();
     /** Members in the entrance's fade: on their way in, though the area hasn't got them yet. */
     this.entering = new Set();
-    /** Members who logged out, by username: { fight } (see ATTR_LOGOUT). */
+    /** Members who logged out, by username: { fight, member, player } (see ATTR_LOGOUT); `player` as they left. */
     this.away = new Map();
     this.size = party.members.length;
     this.area = new (areaClass())(this);
@@ -518,6 +518,14 @@ class Raid {
       this.members.set(player, member);
     }
     return member;
+  }
+
+  /** Everyone still in the raid, those logged out for now too: [player, member] pairs. */
+  roll() {
+    return [
+      ...this.players.map((player) => [player, this.member(player)]),
+      ...[...this.away.values()].map(({ player, member }) => [player, member]),
+    ];
   }
 
   add(player) {
@@ -1011,7 +1019,7 @@ class Raid {
     // Once the raid has failed, the dead have paid: their items are in the chest already.
     const died = !this.failed && (fight || member.jailed);
     // The member (deaths, damage, supply points) is kept for when they come back.
-    this.away.set(player.getUsername(), { fight: died, member });
+    this.away.set(player.getUsername(), { fight: died, member, player });
     // `dead` also once the raid has failed: an escape crystal works for a living member (returnAfterLogout).
     player.setAttribute(ATTR_LOGOUT, { raid: this.id, fight: died, dead: member.jailed, mode: this.mode });
     this.players = this.players.filter((other) => other !== player);

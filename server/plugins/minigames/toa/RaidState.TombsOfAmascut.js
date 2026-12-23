@@ -793,6 +793,11 @@ class Raid {
     raids.add(this);
   }
 
+  /** Everyone still in the raid; those logged out for now as the Player they left as, whose member is kept. */
+  roll() {
+    return [...this.players, ...[...this.absent.values()].map(({ player }) => player)];
+  }
+
   get raidLevel() {
     return this.completedRaidLevel >= 0 ? this.completedRaidLevel : this.settings.raidLevel;
   }
@@ -1216,6 +1221,7 @@ class Raid {
     Parties.rejoinParty(this.lobby, player, entry.player);
     this.chestSlots?.has(entry.player) && this.chestSlots.set(player, this.chestSlots.get(entry.player));
     if (this.sarcophagusOwner === entry.player) this.sarcophagusOwner = player;
+    Shared.api().emitCustomEvent("toa:rejoined", { raid: this, player, previous: entry.player });
     if (this.lootRecipients?.has(username)) player.getPacketSender().sendVarbit(VARBIT.SHOULD_HAVE_LOOT, 1);
     const room = this.room;
     member.roomKey = this.roomKey;
@@ -1236,6 +1242,19 @@ class Raid {
     this.refreshHudStates();
     player.sendMessage("You rejoin your party in the Tombs of Amascut.");
     return true;
+  }
+
+  /** A member who logged out won't come back: like anyone who left, they have no loot, but their points count. */
+  forget(username) {
+    absentees.delete(username);
+    const entry = this.absent.get(username);
+    if (!entry) return;
+    this.absent.delete(username);
+    this.departedPoints += this.lootPoints(entry.player);
+    this.departed.push({ name: Shared.displayName(entry.player), member: entry.member });
+    this.original.delete(username);
+    this.members.delete(entry.player);
+    this.lobby.leave(entry.player, false);
   }
 
   /** A logout's death: counted and paid for like any other, with no body to move. */
@@ -1554,23 +1573,25 @@ class Raid {
    * Wiki: room points go to every player's total when the room is completed (capped at 64,000),
    * and whoever scored the most in a puzzle or boss room gets an MVP bonus of 300 x team size.
    * The puzzles' completion points come from another server only: neither the Wiki nor a capture
-   * gives them (docs/tombs-of-amascut.md).
+   * gives them (docs/tombs-of-amascut.md). The last room's go to members logged out for now as well: their loot is
+   * rolled with everyone's.
    */
   completeRoomPoints(room) {
     const def = room.def;
+    const team = this.finished() ? this.roll() : this.players;
     const completion = def.puzzle ? (PUZZLE_POINTS[def.path] ?? 0) : 0;
     let mvp = null;
     if (def.puzzle || def.boss) {
-      for (const player of this.players) {
+      for (const player of team) {
         if (this.member(player).roomPoints > (mvp ? this.member(mvp).roomPoints : 0)) mvp = player;
       }
     }
-    for (const player of this.players) {
+    for (const player of team) {
       const member = this.member(player);
       if (def.puzzle || def.boss) member.roomScores.push(member.roomPoints);
       if (player === mvp) this.tally(player, "mvpRooms");
       let earned = member.roomPoints + completion;
-      if (player === mvp) earned += MVP_POINTS_PER_PLAYER * this.players.length;
+      if (player === mvp) earned += MVP_POINTS_PER_PLAYER * team.length;
       member.points = Math.min(TOTAL_POINTS_CAP, member.points + earned);
       member.roomPoints = 0;
     }

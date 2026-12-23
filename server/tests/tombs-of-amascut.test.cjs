@@ -51,7 +51,7 @@ test('reward points: a 5,000 start, room points capped and added on completion, 
   const room = { def: { key: 'CRONDIS_PUZZLE', puzzle: true, path: 'CRONDIS' } };
   const members = new Map([[a, { points: 5000, roomPoints: 0, roomScores: [], tallies: {} }], [b, { points: 5000, roomPoints: 0, roomScores: [], tallies: {} }]]);
   const raid = Object.assign(Object.create(Raid.prototype), {
-    players: [a, b], members, member: (player) => members.get(player), roomFor: () => room,
+    players: [a, b], members, totalTicks: -1, member: (player) => members.get(player), roomFor: () => room,
   });
   raid.addPoints(a, 25000);
   raid.addPoints(b, 1000);

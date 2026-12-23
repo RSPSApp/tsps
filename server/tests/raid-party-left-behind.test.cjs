@@ -3,6 +3,8 @@
 // - Tombs of Amascut: the way out of a beaten room works for the second player as for the first; a member who died and
 //   logged out stands up if the party has won meanwhile; one who never went in leaves the raid where they stand.
 // - A relog, a death or a late answer to a question leaves the party's raid as it is.
+// - Whoever is logged out as the raid's loot is settled has their own place and roll, waiting for them; the rest have what
+//   they would have with everyone there.
 // - Theatre of Blood: Verzik's treasure room door stays for the second player, and a vault chest for whoever relogs.
 // Real engine: every plugin loaded, real logins, logouts and clicks through the connection, and World ticks.
 process.env.DISABLE_PLAYER_BOTS = "1";
@@ -23,6 +25,7 @@ const TombsParties = require("../plugins/minigames/toa/Parties.TombsOfAmascut");
 const TombsShared = require("../plugins/minigames/toa/Shared.TombsOfAmascut");
 const Theatre = require("../plugins/minigames/tob/RaidState.TheatreOfBlood");
 const TheatreParties = require("../plugins/minigames/tob/Parties.TheatreOfBlood");
+const TombsRewards = require("../plugins/minigames/toa/Loot.TombsOfAmascut");
 const TheatreRewards = require("../plugins/minigames/tob/Rewards.TheatreOfBlood");
 const TheatreShared = require("../plugins/minigames/tob/Shared.TheatreOfBlood");
 
@@ -651,4 +654,221 @@ test("Chambers of Xeric: the entrance's warning is void away from it", async (t)
   }
   CoxParties.disband(CoxParties.partyOf(player));
   ticks(12);
+});
+
+// ---------------------------------------------------------------- logged out as the loot is settled
+
+/** The same draws every time. */
+function seeded(seed) {
+  let state = seed;
+  return () => {
+    state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
+    return state / 2 ** 32;
+  };
+}
+
+const lootLines = (items) => (items ?? []).map(({ id, amount }) => `${id}x${amount}`).join();
+
+/** Each member's loot of the Theatre by name, over a run of raids, and how many of them had a unique. */
+function theatreRolls(raid) {
+  const random = seeded(7);
+  const rolls = [];
+  for (let i = 0; i < 60; i++) {
+    const { loot, uniqueWinner } = TheatreRewards.rollRaid(raid, random);
+    rolls.push([...loot].map(([player, items]) => `${player.getUsername()}:${lootLines(items)}`).join("|") + (uniqueWinner ? `*${uniqueWinner.getUsername()}` : ""));
+  }
+  return rolls;
+}
+
+for (const mode of ["entry", "normal", "hard"]) {
+  for (const size of [2, 3, 4, 5]) {
+    test(`Theatre of Blood, ${mode}, ${size} players: members logged out as the party reaches the vault have their chests on returning`, async (t) => {
+      const { raid, party } = await beatVerzik(t, size, mode);
+      party.forEach(({ player }, index) => {
+        Object.assign(raid.member(player), { deaths: index % 2, rooms: { VERZIK: { damage: 500 * (index + 1) } } });
+      });
+      const everyone = theatreRolls(raid);
+      const gone = party.slice(size > 3 ? -2 : -1);
+      for (const client of gone) await logout(client);
+      assert.deepEqual(theatreRolls(raid), everyone, "the raid's loot is what it is with everyone there");
+      await openDoor(party[0]);
+      const others = party.slice(0, -gone.length).map(theatreLoot);
+      assert.equal(others.every(Boolean), true);
+      assert.equal(raid.room.chests.filter(Boolean).length, size);
+
+      const back = login(gone[0].name);
+      ticks(8);
+      assert.equal(inRoom(raid, back), "REWARDS");
+      const slot = raid.room.slotOf(back.player);
+      assert.equal(slot, size - gone.length);
+      const mine = theatreLoot(back);
+      assert.notEqual(mine, "");
+      const { x, y, id } = chestTile(slot);
+      place(back, { x: x + 1, y: y - 1 });
+      assert.equal(await clickObject(back, id, { x, y }, "Open"), true);
+      assert.equal(back.lines.includes("This isn't your chest!"), false);
+      assert.equal(back.player.getInterfaceId(), 23, "it shows their loot");
+      assert.deepEqual(party.slice(0, -gone.length).map(theatreLoot), others, "nobody else's changes");
+
+      const again = await relog(back);
+      assert.equal(theatreLoot(again), "", "unclaimed loot is lost on logging out, as anyone's");
+    });
+  }
+}
+
+test("Theatre of Blood: a member who left for good has no chest, logged out or not", async (t) => {
+  const { raid, party } = await beatVerzik(t, 4);
+  raid.leave(party[1].player, "");
+  ticks(6);
+  await logout(party[2]);
+  raid.forget(party[2].player);
+  await openDoor(party[0]);
+  assert.deepEqual([...raid.room.slots.keys()], [party[0].name, party[3].name]);
+  assert.equal(theatreLoot(party[1]), "");
+  const back = login(party[2].name);
+  ticks(8);
+  assert.equal(back.player.getArea() === raid.area, false);
+  assert.equal(theatreLoot(back), "");
+});
+
+const VAULT_LEVELS = { entry: 100, normal: 250, expert: 450 };
+const tombsLoot = ({ player }) => lootLines(TombsRewards.lootOf(player));
+
+/** The party in the Wardens' last fight, each with points of their own. */
+async function atTheWardens(t, size, level) {
+  const { raid, party } = await tombs(t, size);
+  Object.defineProperty(raid.settings, "raidLevel", { value: level, configurable: true });
+  begin(raid, party, "WARDENS_P3");
+  party.forEach(({ player }, index) => {
+    raid.member(player).points = 12000 + 3000 * index;
+    raid.addPoints(player, 2000 + 1000 * index);
+  });
+  return { raid, party };
+}
+
+for (const [mode, level] of Object.entries(VAULT_LEVELS)) {
+  for (const size of [2, 3, 4, 5]) {
+    test(`Tombs of Amascut, ${mode}, ${size} players: a member logged out as the Wardens fall has their chest on returning`, async (t) => {
+      const { raid, party } = await atTheWardens(t, size, level);
+      const last = party[size - 1];
+      const stay = party.slice(0, -1);
+      await logout(last);
+      const away = raid.absent.get(last.name).player;
+      const { points } = raid.member(away);
+      raid.room.complete();
+      // The room's points, and the bonus for the most, as with everyone there.
+      assert.equal(raid.member(away).points, points + 2000 + 1000 * (size - 1) + 300 * size);
+      ticks(20);
+      for (const client of stay) raid.enterRoom(client.player, "REWARD", { leaderOnly: false });
+      ticks(8);
+      const others = stay.map(tombsLoot);
+      assert.equal(raid.chestSlots.size, size);
+
+      const rolls = (players) => {
+        const draw = t.mock.method(Math, "random", Math.random);
+        // Not the pet's delivery, which draws by what its finder has already.
+        const api = TombsShared.api();
+        const emit = api.emitCustomEvent.bind(api);
+        const events = t.mock.method(api, "emitCustomEvent", (name, event) => name !== "npc-drops:roll" && emit(name, event));
+        const line = (_, seed) => {
+          draw.mock.mockImplementation(seeded(seed));
+          for (const player of players) player.setAttribute(TombsRewards.ATTR_THREAD, null);
+          const { uniqueWinner, uniqueId, petWinner } = TombsRewards.rollRaidLoot({ ...raid, players: [...players], roll: () => players, raidLevel: raid.raidLevel, lootPoints: (player) => raid.lootPoints(player) });
+          return `${players.map((player) => lootLines(TombsRewards.lootOf(player))).join("|")}*${uniqueWinner?.getUsername()}:${uniqueId}:${petWinner?.getUsername()}`;
+        };
+        const lines = Array.from({ length: 40 }, line);
+        draw.mock.restore();
+        events.mock.restore();
+        return lines;
+      };
+
+      const back = login(last.name);
+      ticks(8);
+      assert.equal(roomOf(raid, back), "REWARD");
+      assert.equal(raid.chestSlots.get(back.player), size - 1);
+      assert.equal(TombsRewards.hasRewards(back.player), true);
+      assert.deepEqual(stay.map(tombsLoot), others, "nobody else's changes");
+      const mine = tombsLoot(back);
+      const again = await relog(back);
+      assert.deepEqual([tombsLoot(again), raid.chestSlots.get(again.player)], [mine, size - 1], "kept over another relog, once");
+
+      // The same draws give the same raid, whether a member is there or logged out.
+      const together = rolls(raid.roll());
+      await logout(again);
+      assert.deepEqual(rolls(raid.roll()), together);
+    });
+  }
+}
+
+test("Tombs of Amascut: a unique and a pet found by a member who is logged out wait for them", async (t) => {
+  const { raid, party: [first, finder] } = await atTheWardens(t, 2, 250);
+  await logout(finder);
+  const FANG = core.ItemIdentifiers.OSMUMTENS_FANG;
+  const pets = [];
+  const api = TombsShared.api();
+  const emit = api.emitCustomEvent.bind(api);
+  t.mock.method(api, "emitCustomEvent", (name, event) => {
+    if (name === "npc-drops:roll" && event.drops.some(({ id }) => id === core.ItemIdentifiers.TUMEKENS_GUARDIAN)) {
+      pets.push([event.player.getUsername(), event.player.isRegistered()]);
+    }
+    return emit(name, event);
+  });
+  raid.forcedLoot = { player: raid.absent.get(finder.name).player, unique: FANG, pet: true };
+  raid.room.complete();
+  ticks(20);
+  raid.enterRoom(first.player, "REWARD", { leaderOnly: false });
+  ticks(8);
+  assert.deepEqual(pets, []);
+  const back = login(finder.name);
+  ticks(8);
+  assert.equal(raid.sarcophagusOwner === back.player, true);
+  assert.equal(TombsRewards.sealedUnique(back.player), FANG);
+  assert.deepEqual(pets, [[finder.name, true]]);
+  const again = await relog(back);
+  assert.deepEqual([TombsRewards.sealedUnique(again.player), pets.length], [FANG, 1]);
+});
+
+test("Tombs of Amascut: a member who won't come back has no place in the vault, and their points count as anyone's who left", async (t) => {
+  const { raid, party: [first, gone] } = await atTheWardens(t, 2, 250);
+  await logout(gone);
+  const points = raid.lootPoints(raid.absent.get(gone.name).player);
+  raid.forget(gone.name);
+  assert.equal(raid.departedPoints, points);
+  raid.room.complete();
+  assert.deepEqual([...raid.chestSlots.keys()].map((player) => player.getUsername()), [first.name]);
+  const back = login(gone.name);
+  ticks(8);
+  assert.equal(TombsRewards.hasRewards(back.player), false);
+  assert.equal(back.player.getArea() === raid.area, false);
+});
+
+test("Chambers of Xeric: beginning or reloading the raid is for its leader as they answer", async (t) => {
+  const CoxShared = require("../plugins/minigames/cox/Shared.ChambersOfXeric");
+  const CoxParties = require("../plugins/minigames/cox/Parties.ChambersOfXeric");
+  const CoxRaid = require("../plugins/minigames/cox/RaidState.ChambersOfXeric");
+  const CoxObjects = require("../plugins/minigames/cox/Raid.ChambersOfXeric");
+  const party = await clients(2, "leads", CoxShared.OUTSIDE);
+  const { FriendsChatManager, FriendsChatRank } = require("../plugins/interface/FriendsChatManager");
+  FriendsChatManager.registerSystemChannel("leads test", { ownerName: "leads test", channelName: "leads test", rankOf: () => FriendsChatRank.Owner });
+  for (const { player } of party) CoxShared.joinChannel(player, "leads test");
+  ticks(3);
+  const [leader, other] = party;
+  const group = CoxParties.create(leader.player, CoxShared.channelOf(leader.player));
+  const raid = new CoxRaid.Raid(group);
+  group.raid = raid;
+  t.after(() => { CoxParties.disband(group); ticks(12); });
+  for (const { player } of party) raid.enter(player);
+  ticks(12);
+  for (const [ask, option] of [[CoxObjects.reloadRaid, "Yes, reload the raid."], [CoxObjects.startRaid, "Begin the raid."]]) {
+    ask({ player: leader.player });
+    ticks(1);
+    group.leader = other.player.getUsername();
+    await answer(leader, option);
+    assert.deepEqual([group.raid === raid, raid.destroyed === true, raid.stage === CoxRaid.STAGE.WAITING], [true, false, true]);
+    group.leader = leader.player.getUsername();
+  }
+  CoxObjects.startRaid({ player: leader.player });
+  ticks(1);
+  await answer(leader, "Begin the raid.");
+  assert.equal(raid.stage === CoxRaid.STAGE.STARTED, true);
 });

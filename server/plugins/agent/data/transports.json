@@ -5,7 +5,7 @@
     "commit": "65314c02128302402c15c730328030a78ae28f44",
     "corrections": {
       "file": "scripts/shortest-path-corrections.json",
-      "sha256": "66ec163b6683303550aed0a67dcab65b1462ad413f50a6003541b9fbdfb89d29"
+      "sha256": "0df67f72a84ec055f71bc8996c0e22586fa991842d8f3b52e687a2838909756b"
     }
   },
   "license": "BSD 2-Clause License\n\nCopyright (c) <YEAR>, <COPYRIGHT HOLDER>\nAll rights reserved.\n\nRedistribution and use in source and binary forms, with or without\nmodification, are permitted provided that the following conditions are met:\n\n1. Redistributions of source code must retain the above copyright notice, this\n   list of conditions and the following disclaimer.\n\n2. Redistributions in binary form must reproduce the above copyright notice,\n   this list of conditions and the following disclaimer in the documentation\n   and/or other materials provided with the distribution.\n\nTHIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS \"AS IS\"\nAND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE\nIMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE\nDISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE\nFOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL\nDAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR\nSERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER\nCAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,\nOR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE\nOF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.",
@@ -6673,7 +6673,9 @@
       [[2928,9517,0],[2929,9515,0],"Open Ancient metal gate",2255,null,"616=1",null,null,null,4],
       [[2929,9516,0],[2929,9518,0],"Open Ancient metal gate",2256,null,"616=1",null,null,null,4],
       [[2929,9515,0],[2928,9511,0],"Climb Rocks",2257,null,"616=1",null,null,null,8],
-      [[2928,9511,0],[2929,9515,0],"Climb Rocks",2257,null,null,null,null,null,8]
+      [[2928,9511,0],[2929,9515,0],"Climb Rocks",2257,null,null,null,null,null,8],
+      [[2446,9417,2],[2442,9418,0],"Climb-down Stairs",6841,null,null,null,null,null,7],
+      [[2442,9418,0],[2446,9417,2],"Climb-up Stairs",6842,null,null,null,null,null,7]
     ],
     "agility_shortcuts": [
       [[2220,3155,0],[2220,3152,0],"Step-over Tripwire",3921,"1 Agility",null,null,null,null,8],

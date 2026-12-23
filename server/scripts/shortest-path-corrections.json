@@ -536,6 +536,22 @@
       "rows": 31,
       "expectedVarps": "139>49",
       "varps": "139>0"
+    },
+    {
+      "table": "transports",
+      "from": [2446, 9417, 2],
+      "to": [2442, 9418, 0],
+      "menu": "Climb-down Stairs",
+      "id": 6841,
+      "added": { "ticks": 7 }
+    },
+    {
+      "table": "transports",
+      "from": [2442, 9418, 0],
+      "to": [2446, 9417, 2],
+      "menu": "Climb-up Stairs",
+      "id": 6842,
+      "added": { "ticks": 7 }
     }
   ]
 }

@@ -957,6 +957,9 @@ test("group chat: a line on clan type 1 reaches the group's members online, as c
   assert.deepEqual(heard.get("bob")[0], core.encodeChatMessage("clan", "|hello group", "alice", "Iron Pals", alice.getIndex(), 41),
     "the text starts with the bar script 5501 looks for; the channel is the group's name");
   assert.ok(!line.includes("|Iron Pals"));
+  say(1, "a <3 b> <img=1>");
+  assert.deepEqual(heard.get("bob")[1], core.encodeChatMessage("clan", "|a <lt>3 b<gt> <lt>img=1<gt>", "alice", "Iron Pals", alice.getIndex(), 41),
+    "brackets are escaped, not stripped");
   assert.equal(Chat.channelName({ name: "" }), "Group");
   assert.equal(say(0, "clan").handled, false, "clan type 0 is the clan's own");
 });

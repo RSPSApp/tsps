@@ -32,6 +32,7 @@
 module.exports = function registerJunglePotionQuest(api) {
   const { Skill, ItemIdentifiers, NpcIdentifiers, ObjectIdentifiers, Location } = api.core;
   const { registerQuest, startTranscript, refreshQuestList, questStartMessage } = require("../QuestRuntime");
+  const { afterArrival, ignoreInputWhenDue } = require("../../objects/ArriveDelay");
 
   const TRUFITUS_NPC_ID = NpcIdentifiers.TRUFITUS; // 4625
   const PAGE = "Jungle Potion";
@@ -80,12 +81,16 @@ module.exports = function registerJunglePotionQuest(api) {
   /**
    * The marshy jungle vine (rsprox captures: rev 242 runs 1002225 and JunglePotion ticks 234-288, rsprox.net 1148 and
    * 1875): human_openingchest_mid and search_vine on each attempt and a roll 10 ticks later; a miss replays the
-   * sound then and the next attempt starts a tick after; a find plays the sound too. Ours (fitted): the Wiki gives no
-   * chance, and 27 finds took 30 rolls across those recordings, so 0.9.
+   * sound then and the next attempt starts a tick after; a find plays the sound too. Ours (fitted): 27 finds took 30
+   * rolls across those recordings, so 0.9. The Wiki gives 4% at level 1 to 86% at 99 (Mod Ash); not used yet.
+   * A player already there has the search line a tick before the first attempt (rsprox.com
+   * eccb0e8991794333b2b680e655c7bfc1 t1982-1983, f1b344438d2e40c9aff4ee9d2567d0bd t1810-1811); one who walked up has
+   * both together, after the arrive delay (04a1ebe93855449b8c2fcc6ad53851e5 t2741, b5c8010aca0e4fc9aa766cdf4cd5d3af
+   * t6713, 9e5ba8058b764116bd114d8879690ee4 t6152).
    */
   const VINE_SEARCH = {
     startAnimation: 2094, rollTicks: 10, chance: 0.9, missSound: true, findSound: true, missAnimation: null,
-    findAnimation: null, retryTicks: 1, freshStart: null,
+    findAnimation: null, retryTicks: 1, freshStart: null, lineFirst: true, restartReset: null,
   };
   /**
    * The fungus covered cavern wall (rsprox captures: JunglePotion ticks 970-1029, three finds, and 1002225 ticks
@@ -97,10 +102,12 @@ module.exports = function registerJunglePotionQuest(api) {
    */
   const WALL_SEARCH = {
     startAnimation: 2096, rollTicks: 6, chance: 0.5, missSound: true, findSound: false, missAnimation: 2097,
-    findAnimation: 2098, retryTicks: 0,
+    findAnimation: 2098, retryTicks: 0, lineFirst: false,
     // A search started with none running: the animation reset (-1) and search_vine twice, in all four recordings
     // (JunglePotion ticks 973, 989, 1006; 1002225 tick 7347). A re-click mid-search plays 2096 and one (977, 1012).
     freshStart: { animation: -1, sounds: 2 },
+    // The tick after a re-click's start the animation is reset, with no sound (f1b344438d2e40c9aff4ee9d2567d0bd t2372, t2400).
+    restartReset: -1,
   };
 
   const HERBS = [
@@ -337,14 +344,15 @@ module.exports = function registerJunglePotionQuest(api) {
         event.player.sendMessage("You find a herb, but you have no room to store it.");
         return;
       }
-      const restarted = searchSessions.has(event.player);
-      stopSearching(event.player);
-      event.player.getPacketSender().sendTypedMessage(api.core.ChatType.SPAM, herb.searchMessage);
-      if (!herb.search) {
-        findHerb(event.player, herb, event.object);
+      if (herb.search) {
+        // Live's arrive delay: the vine and the wall start two ticks after the last step, the others one.
+        const walkedUp = event.player.getMovementQueue().didMovePreviousCycle();
+        afterArrival(api.core, event.player, () => startSlowSearch(event.player, herb, event.object, walkedUp));
         return;
       }
-      startSlowSearch(event.player, herb, event.object, restarted);
+      stopSearching(event.player);
+      event.player.getPacketSender().sendTypedMessage(api.core.ChatType.SPAM, herb.searchMessage);
+      findHerb(event.player, herb, event.object);
       return;
     }
 
@@ -388,20 +396,27 @@ module.exports = function registerJunglePotionQuest(api) {
   }
 
   /**
-   * A slow search (the vine and the fungus wall, `herb.search`): its start animation and search_vine, then a roll
+   * A slow search (the vine and the fungus wall, `herb.search`): its line, start animation and search_vine, then a roll
    * every `rollTicks`. A find plays the find animation (and sound), hands over the herb and empties the loc. A miss
    * plays the miss sound (and animation); the vine then starts a new attempt `retryTicks` later, the wall rolls again
-   * `rollTicks` on. Moving or teleporting off the tile, an item action or Attack click (player:interaction-cleared),
-   * logging out or the loc going away ends it.
+   * `rollTicks` on. Moving or teleporting off the tile, dying, an item action or Attack click
+   * (player:interaction-cleared), logging out or the loc going away ends it.
    */
-  function startSlowSearch(player, herb, object, restarted = false) {
+  function startSlowSearch(player, herb, object, walkedUp) {
+    if (leaving(player) || !herbLocStands(object)) return;
     const { search } = herb;
+    const restarted = searchSessions.has(player);
+    stopSearching(player);
+    player.getPacketSender().sendTypedMessage(api.core.ChatType.SPAM, herb.searchMessage);
     const session = { herb, object, task: null, from: player.getLocation().clone() };
     const play = (animation, sound) => {
       if (animation !== null) player.performAnimation(new api.core.Animation(animation));
       if (sound) player.getPacketSender().sendSound(SEARCH_SOUND, 1, 0);
     };
-    let wait = search.rollTicks;
+    const lineFirst = search.lineFirst && !walkedUp;
+    let wait = search.rollTicks + (lineFirst ? 1 : 0);
+    /** What the tick after the start plays, if anything. */
+    let second = null;
     session.task = new (class extends api.core.Task {
       constructor() {
         super(1, player);
@@ -415,6 +430,8 @@ module.exports = function registerJunglePotionQuest(api) {
           stopSearching(player);
           return;
         }
+        second?.();
+        second = null;
         if (--wait > 0) return;
         if (wait === 0) {
           if (Math.random() < search.chance) {
@@ -445,14 +462,22 @@ module.exports = function registerJunglePotionQuest(api) {
     if (search.freshStart && !restarted) {
       play(search.freshStart.animation, true);
       for (let i = 1; i < search.freshStart.sounds; i++) play(null, true);
+    } else if (lineFirst) {
+      second = () => play(search.startAnimation, true);
     } else {
       play(search.startAnimation, true);
+      if (search.restartReset !== null) second = () => play(search.restartReset, false);
     }
     api.getTaskManager().submit(session.task);
   }
 
+  /** Dying, or a teleport already cast: neither starts a search nor goes on with one. */
+  function leaving(player) {
+    return player.isDyingReturn?.() === true || player.getHitpoints() <= 0 || player.isTeleportingReturn?.() === true;
+  }
+
   function stillSearching(player, session) {
-    if (!player.isRegistered?.()) return false;
+    if (!player.isRegistered?.() || leaving(player)) return false;
     if (player.getMovementQueue?.()?.size?.() > 0) return false;
     // A teleport leaves the walk queue empty: the search needs the tile it started on, as DairyCow's does.
     if (!player.getLocation().equals(session.from)) return false;
@@ -681,4 +706,5 @@ module.exports = function registerJunglePotionQuest(api) {
   api.onPlayerLogin(handleLogin);
   api.onPlayerLogout(handleLogout);
   api.onCustomEvent("player:interaction-cleared", handleInteractionCleared);
+  ignoreInputWhenDue(api);
 };

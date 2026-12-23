@@ -12985,24 +12985,20 @@ test('normal Arclight hits spend charges and preserve infusion at zero; special 
  t.arc._test.hitResolved({attacker:t.player,hit:hit(true,5)});assert.equal(sword.getId(),I.ARCLIGHT_INACTIVE_);assert.deepEqual(t.arc.state(sword),{charges:0,infusion:301});
 });
 
-test('Song of the Elves rubs the seed to the Enchanted Valley and returns to Lletya', () => {
+test('Song of the Elves returns from the Enchanted Valley to Lletya with Lord Amlodd', () => {
   const { api: base } = mockApi();
-  const itemActions = [];
   const custom = new Map();
-  const spawns = [];
   const locations = [];
-  const started = [];
   const api = new Proxy(base, {
     get(target, prop) {
-      if (prop === 'onItemAction') return (handler) => itemActions.push(handler);
       if (prop === 'onCustomEvent') return (name, handler) => custom.set(name, handler);
-      if (prop === 'spawnNpc') return (spawn) => (spawns.push(spawn), null);
+      if (prop === 'spawnNpc') return () => null;
       return target[prop];
     },
   });
   const runtime = require('../plugins/quests/QuestRuntime');
   const originalStartTranscript = runtime.startTranscript;
-  runtime.startTranscript = (...args) => (started.push(args.slice(1)), true);
+  runtime.startTranscript = () => true;
   try {
     require('../plugins/quests/quests/SongOfTheElves.Quest')(api);
   } finally {
@@ -13026,17 +13022,8 @@ test('Song of the Elves rubs the seed to the Enchanted Valley and returns to Lle
   };
   quest.setStage(player, 120);
 
-  const itemEvent = { player, itemId: api.core.ItemIdentifiers.CRYSTAL_SEED_5, option:'Rub', handled: false };
-  itemActions.at(-1)(itemEvent);
-  assert.equal(itemEvent.handled, true);
-  assert.equal(started.at(-1)[3], 'preparing-to-enter-prifddinas-a-mysterious-figure');
-
-  custom.get('npc-dialogue:action')({ player, stepId: 'UeAKgA' });
-  assert.deepEqual([locations.at(-1).getX(), locations.at(-1).getY()], [3050, 4485]);
-  assert.equal(spawns.at(-1).id, api.core.NpcIdentifiers.MYSTERIOUS_FIGURE);
-  assert.equal(spawns.at(-1).owner, player);
-  assert.equal(api.core.RegionManager.getClipping(spawns.at(-1).x,spawns.at(-1).y,0,null),0,'the valley figure stands on clear cache floor');
-
+  // The seed's own teleport and the figure's talk: tests/quest-item-teleports.test.cjs.
+  attributes.set('quest.song_of_the_elves.valley-figure', true);
   custom.get('npc-dialogue:action')({ player, stepId: 'D1wXY6' });
   assert.deepEqual([locations.at(-1).getX(), locations.at(-1).getY()], [2353, 3172]);
   assert.equal(attributes.get('quest.song_of_the_elves.valley-figure'), false);

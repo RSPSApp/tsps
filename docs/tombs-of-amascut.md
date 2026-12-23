@@ -890,6 +890,12 @@ distance is the fix, not a line in the room.
   - Every death begun in the tombs is the raid's, as is one under way when the raid lets its member go (a failure, a teammate's abandon) or when the leave's fade moves them out, wherever it finishes: the items stay with the player, nothing a failure stored in the chest is lost, and someone already out of the raid gets up in the lobby. A death that stops on an error before its death hooks ran is the raid's as well: a member in the raid is down as after any death. One that stops after them has been settled already and is not counted again. Either way the mark goes with it (`player:death-failed`), as it does on logout and login.
 - **A party that doesn't move as one:** the first member out of a beaten room moves the party on, and the way out stays for the rest, whoever goes first.
   - Osmumten stays in a beaten boss's room, and the Teleport crystal in the Wardens', until the raid ends. They take a member left behind to the room the party has reached by then.
+- **No raider or party is left without a way on.** Found by a party of three on a running server; no recording shows these moments, so what happens instead is ours:
+  - Phase two's end takes every living raider to the last fight, also one still in the corridor, and so does arriving from the Nexus during it. The ledge above that arena has no way down, so only ghosts wait there.
+  - One of Akkha's shadows is dispelled a threshold. A shielded one takes nothing, thralls and hits already on their way included, and of two that fall in the same tick the first counts.
+  - A raider in the water as Zebak dies is put on the island.
+  - Flipping one of Scabaras' tiles holds the raider for the flip only, however the challenge ends meanwhile.
+  - The mirrors of a raider who dies, logs out or leaves in Het's puzzle go back to the loose mirrors' own places.
   - A member who died and logged out stands up on their return if the party has won or lost the challenge meanwhile, as they would have by staying.
   - A member who never went in leaves the raid and its party where they are: by leaving the lobby or logging out there, or when the party moves on without them (ours, as in the [Theatre of Blood](theatre-of-blood.md)). One who did go in is taken back to the lobby, as before.
   - A member who dies in a beaten room after the party has left it gets up at the start of the room the party has reached, and is in it from then on.

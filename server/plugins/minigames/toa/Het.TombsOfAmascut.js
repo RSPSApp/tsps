@@ -328,6 +328,34 @@ class HetPuzzleRoom extends Raid.Room {
     this.build();
   }
 
+  onPlayerLeave(player) {
+    this.returnMirrors(player);
+  }
+
+  onPlayerOut(player) {
+    this.returnMirrors(player);
+  }
+
+  /**
+   * The mirrors of someone who has died or gone stand where the room keeps them again. The layout has only three, and
+   * it doesn't change until the beam has hit the statue, which can't be done without them: the party was stuck.
+   */
+  returnMirrors(player) {
+    const inventory = player.getInventory();
+    const carried = inventory.getAmount(MIRROR_ITEM);
+    if (carried < 1) return;
+    inventory.delete(MIRROR_ITEM, carried);
+    // Between a strike and the next layout there is nothing to put back: the walls rise with all three.
+    if (!this.isStarted() || this.weakenedTicks > 0) return;
+    const free = LOOSE_MIRRORS.filter(([x, y]) => !this.layout.has(key(x, y)));
+    for (const [x, y, rotation] of free.slice(0, carried)) {
+      this.placeLayout({ x, y, z: 0 }, MIRROR, MIRROR_SHAPE, rotation);
+      for (const other of this.challengePlayers()) {
+        if (other !== player && other.getLocation().getX() === x && other.getLocation().getY() === y) this.slideOff(other);
+      }
+    }
+  }
+
   /** The room's shaking breaks whatever mirrors anyone is carrying. */
   takeMirrors(announce) {
     for (const player of this.roomPlayers()) {

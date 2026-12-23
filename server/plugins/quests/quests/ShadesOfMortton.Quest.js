@@ -1651,6 +1651,7 @@ module.exports = function registerShadesOfMorttonQuest(api) {
       player.sendMessage(REPAIR_MATERIALS_MESSAGE);
       return;
     }
+    if (!mayBuild(player, player.getLocation())) return;
     showHud(player);
     const active = player.getAttribute(ACTION_ATTRIBUTE);
     if (active?.kind === ACTION_REPAIR && player.getLocation().equals(active.start)

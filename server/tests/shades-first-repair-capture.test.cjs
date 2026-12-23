@@ -231,6 +231,19 @@ test("no build lands while a teleport is under way: a spell, the home teleport's
   }
 });
 
+test("a wall clicked during the home teleport's cast starts no repair and opens no status", async (t) => {
+  t.mock.method(Math, "random", () => 0);
+  const f = actor(t, 85);
+  await TELEPORTS[HOME](f);
+  h.ticks(f, 3);
+  assert.equal(f.animations.at(-1).id, 4847, "casting");
+  await repair(f);
+  assert.equal(inside(f), true);
+  h.ticks(f, 26);
+  assert.equal(inside(f), false, "it lands");
+  assert.deepEqual([huds(f), f.animations.some((a) => a.id === 832), f.player.getAttribute(POOL)], [0, false, 100]);
+});
+
 // Someone builds below full repair and is gone when another player's build fills it, inside the next 4 ticks.
 const GONE = {
   ...TELEPORTS,

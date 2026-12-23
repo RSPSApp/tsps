@@ -270,6 +270,9 @@ class Room {
   /** Called as a player leaves the raid from this room (a crystal, a teleport, a logout): undo what the room holds on them. */
   onPlayerLeave(_player) {}
 
+  /** A member who can do no more in this room for now: dead, or logged out without an escape crystal. */
+  onPlayerOut(_player) {}
+
   /**
    * The music this room plays, asked through the raid area's `getMusicTrack` once a tick: a track id
    * from the cache, or null to leave the area's own ambience (`toa_ambience`) playing. A room with a
@@ -1187,6 +1190,7 @@ class Raid {
     const username = player.getUsername();
     if (encounter && !crystal && !member.ghost) this.countDeath(player, member, room);
     if (crystal) room?.onPlayerLeave(player);
+    else room?.onPlayerOut(player);
     this.players = this.players.filter((other) => other !== player);
     if (crystal) {
       this.departedPoints += this.lootPoints(player);
@@ -1456,6 +1460,7 @@ class Raid {
     player.setNpcTransformationId(NpcIdentifiers.GHOST_51);
     player.setUntargetable(true);
     player.getCombat().reset();
+    this.roomFor(player)?.onPlayerOut(player);
     // A ghost has no inventory or worn equipment tabs until it's revived (OpenRune).
     const sender = player.getPacketSender();
     for (const { uid } of GHOST_TABS) sender.closeSubInterface(uid);

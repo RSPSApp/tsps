@@ -165,6 +165,11 @@ test("every ornamented item is lost as its plain item is, and its kit goes by wh
   }
 });
 
+test("ornamented Dragon boots are lost as Dragon boots, and the Bounty hunter ornament kit stays with the victim", (t) => {
+  const death = die(t, ARENA, [I.DRAGON_BOOTS_CR_]);
+  assert.deepEqual([death.held, death.loot], [names([I.BOUNTY_HUNTER_ORNAMENT_KIT]), names([I.DRAGON_BOOTS])]);
+});
+
 test("the plain item keeps its charges, and the kit takes none", (t) => {
   const death = die(t, ARENA, [[I.DRAGON_CROSSBOW_CR_, { "test:charges": 7 }]]);
   assert.deepEqual([death.lootMeta.get(I.DRAGON_CROSSBOW), death.held], [{ "test:charges": 7 }, names([I.BOUNTY_HUNTER_ORNAMENT_KIT])]);

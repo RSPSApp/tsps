@@ -4,7 +4,7 @@
 // for its routes with the server 58% idle, and the paused searches held about 730 MB). A stopped script's turn does not block the line.
 const assert = require("node:assert/strict");
 const { test } = require("node:test");
-const { runPlanning, PLAN_ACTIVE } = require("../plugins/player-sdk/PlayerActions.PlayerSdk");
+const { runPlanning, PLAN_ACTIVE } = require("../plugins/player-sdk/runtime/PlayerActions.PlayerSdk");
 
 // A world of game ticks: waitForTicks resolves when the test advances the clock.
 function clock() {

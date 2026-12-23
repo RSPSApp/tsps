@@ -390,6 +390,8 @@ struct ActorInfo {
     hslOverride: vec4<f32>,
     // Its fade (OSRS npc transparency): 0 opaque to 1 invisible.
     transparency: f32,
+    // Drawn as the water's surface (ActorWaterFade.ts).
+    noWaterFade: bool,
     // Half its footprint, in units (0: the ground under its centre).
     footprintHalf: f32,
 };
@@ -410,6 +412,7 @@ fn decodeActorInfo(index: i32) -> ActorInfo {
         f32(i32(data1.g) & 0x7F),
         f32((i32(data1.g) >> 7) & 0xFF),
     );
+    info.noWaterFade = (data1.g & 0x8000u) != 0u;
     info.transparency = f32(data1.b & 0xFFu) / 255.0;
     info.footprintHalf = f32(data1.b >> 8u);
     return info;
@@ -723,7 +726,7 @@ function vertexParams(kind: ActorKind, ext?: WebGPUSceneShaders): string {
     return `@builtin(instance_index) a_instance: u32, @location(0) a_vertex: vec${wide ? 4 : 3}<u32>${fraction}${pose}${material}`;
 }
 
-function sceneVertexEntry(kind: ActorKind, ext?: WebGPUSceneShaders): string {
+function sceneVertexEntry(kind: ActorKind, alpha: boolean, ext?: WebGPUSceneShaders): string {
     return `
 @vertex
 fn vs_${kind}(${vertexParams(kind, ext)}${ext?.actor.vertexIndex ? ', @builtin(vertex_index) vertex_index: u32' : ''}) -> ActorVertexOutput {${placement(kind)}
@@ -737,9 +740,12 @@ fn vs_${kind}(${vertexParams(kind, ext)}${ext?.actor.vertexIndex ? ', @builtin(v
     out.v_texId = vertex.textureId;
     out.v_alphaCutOff = getMaterial(vertex.textureId).alphaCutOff;
     out.v_fogAmount = actorFogAmount(localPos);
-    out.v_transparency = actorTransparency;
+    out.v_transparency = ${kind === "gfx" && !alpha
+        // npc.vert.glsl u_opaqueGraphic: opaque faces blend for the water, not for their NPC's fade.
+        ? "0.0"
+        : "actorTransparency"};
     out.v_waterDepth = ${kind === "npc" || kind === "gfx"
-        ? "select(actorWaterDepth(groundedPos, info.plane), 0.0, actorU.u_isWorldEntity != 0u)"
+        ? "select(actorWaterDepth(groundedPos, info.plane), 0.0, actorU.u_isWorldEntity != 0u || info.noWaterFade)"
         : "0.0"};
     out.v_visualHueShift = actorU.u_pad2.x;
 ${ext?.actor.vertex ?? ""}
@@ -960,7 +966,7 @@ ${ext?.actor.depthVaryings ?? ""}
 `;
     const entries = depth
         ? ACTOR_KINDS.map(kind => depthVertexEntry(kind, ext)).join("") + ext!.depth!(options.alpha)
-        : ACTOR_KINDS.map((kind) => sceneVertexEntry(kind, ext)).join("");
+        : ACTOR_KINDS.map((kind) => sceneVertexEntry(kind, options.alpha, ext)).join("");
     const code =
         (ext?.actor.declarations ?? "") +
         ACTOR_COMMON_WGSL +

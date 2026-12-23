@@ -432,8 +432,48 @@ class Fight {
 
   // ------------------------------------------------------------------ hits on her
 
+  /** The hitpoints she can still lose in this phase: null in the last, which has no floor. */
+  room() {
+    const phase = this.phase();
+    if (phase.key === "zaros") return null;
+    return Math.max(0, this.boss.getHitpoints() - Math.floor(Common.data.fight.hitpoints * phase.floor));
+  }
+
+  /** Before her first attack, in a dash and at a phase's floor. */
+  isImmune() {
+    return this.stage === "spawning" || this.tick < this.immuneUntil || (this.stage !== "dying" && this.stage !== "ended" && this.room() === 0);
+  }
+
+  /** Kneeling for the siphon: a hit heals her instead of hurting her. */
+  isSiphoning() {
+    return this.stage !== "dying" && this.stage !== "ended" && this.tick < this.siphonUntil;
+  }
+
+  /** The siphon heals her by a player's hit. */
+  siphonHeal(amount) {
+    if (amount <= 0) return;
+    Common.healNpc(this.boss, amount, Common.data.fight.hitpoints);
+    this.record.siphonHealed = true;
+  }
+
+  /** A hit that heals her is heard a tick after it lands (rsprox 807 heals at 654 and 1008, sounds at 655 and 1009). */
+  siphonSound() {
+    this.at(1, () => this.areaSound(Common.data.fight.hitSound));
+  }
+
   /** A hit on her, by the fight's rules. */
   hitBoss(hit) {
+    const blocked = hit.getBlockedDamage?.();
+    if (blocked !== undefined) {
+      // Rolled at her in the siphon: it pays nothing and heals her, with the heal as its only splat (rsprox 807
+      // ticks 652 and 1006, 808 tick 574, 3284 tick 446).
+      if (blocked > 0 && this.isSiphoning() && !this.isImmune()) {
+        this.siphonHeal(blocked);
+        this.siphonSound();
+        hit.withoutHitsplat();
+      }
+      return;
+    }
     const attacker = hit.getAttacker?.();
     const player = attacker?.isPlayer?.() ? attacker.getAsPlayer() : null;
     this.applyRules(hit.getHits(), player, hit.getCombatType?.(), false);
@@ -443,8 +483,7 @@ class Fight {
   /**
    * A thrall's, recoil's or vengeance's hit as it lands on her: it skipped her hit hook, so the
    * same rules apply here (Wiki, Nex/Strategies: during a siphon "all damage she receives will
-   * instead heal her"; the dash is immune to "any hits"). No style, so no Zaros deflect; no
-   * "immune" line, as the Wiki gives none for them and a thrall would repeat it every attack.
+   * instead heal her"; the dash is immune to "any hits"). No style, so no Zaros deflect.
    */
   directHit(hit) {
     const source = hit.getSource?.();
@@ -455,24 +494,20 @@ class Fight {
   applyRules(parts, player, combatType, direct) {
     const { fight, npcs, zaros } = Common.data;
     const total = parts.reduce((sum, part) => sum + part.getDamage(), 0);
-    const tell = (text) => {
-      if (player && !direct) player.sendMessage(text);
-    };
     const zero = () => {
       for (const part of parts) part.setDamage(0);
     };
     if (this.stage === "spawning" || this.stage === "dying" || this.stage === "ended" || this.tick < this.immuneUntil) {
       zero();
-      if (this.stage !== "dying") tell(fight.immune);
+      return;
+    }
+    if (this.tick < this.siphonUntil && total > 0) {
+      zero();
+      this.siphonHeal(total);
+      if (!direct) this.siphonSound();
       return;
     }
     if (!direct) this.areaSound(fight.hitSound);
-    if (this.tick < this.siphonUntil && total > 0) {
-      zero();
-      Common.healNpc(this.boss, total, fight.hitpoints);
-      this.record.siphonHealed = true;
-      return;
-    }
     const phase = this.phase();
     if (phase.key === "zaros") {
       const { CombatType } = Common.core;
@@ -486,11 +521,9 @@ class Fight {
       }
     } else {
       // Down to the phase's floor, then nothing until its mage dies.
-      const floor = Math.floor(fight.hitpoints * phase.floor);
-      const room = Math.max(0, this.boss.getHitpoints() - floor);
+      const room = this.room();
       if (room === 0) {
         zero();
-        tell(fight.immune);
         return;
       }
       if (total > room) {
@@ -548,6 +581,7 @@ class Fight {
     const { wrath, npcs } = Common.data;
     this.stage = "dying";
     this.endTick = this.tick;
+    this.owed = { players: this.players(), contribution: new Map(this.contribution) };
     this.events = [];
     Specials.interrupt(this);
     this.killReavers(false);
@@ -558,6 +592,7 @@ class Fight {
     this.say(wrath.say);
     this.transform(npcs.dying);
     const centre = this.centre();
+    this.dyingCentre = centre;
     this.at(wrath.deathAnimTick, () => this.boss.performAnimation(Common.animation(wrath.deathAnim)));
     this.at(wrath.blastTick, () => this.blast(centre));
     this.at(wrath.hudFadeTick, () => {
@@ -590,18 +625,66 @@ class Fight {
     for (const sound of wrath.sounds) this.areaSound([sound[0], sound[1], 7], centre);
   }
 
+  /** Whether `player` is still owed this kill: she is dying and they were there. */
+  owes(player) {
+    return Boolean(this.owed?.players.includes(player));
+  }
+
+  /**
+   * The kill's rewards as Wrath lands, to everyone in the chamber as she died (dying() keeps them and their
+   * damage): one who has gone since is paid all the same, once, and one who came in after she died is not. A
+   * logout waits for this (owes); one who has left the world even so has their kill count and best time written
+   * to their save (countAway).
+   */
   won(centre) {
     const ticks = this.endTick - this.startedTick();
-    const players = this.players();
+    const owed = this.owed ?? { players: this.players(), contribution: new Map(this.contribution) };
+    this.owed = null;
+    const paid = owed.players.map((key) => ({ key, player: Common.payee(key) }));
+    const contribution = new Map(owed.contribution);
+    for (const { key, player } of paid) {
+      if (player === key || !contribution.has(key)) continue;
+      contribution.set(player, contribution.get(key));
+      contribution.delete(key);
+    }
+    this.contribution = contribution;
+    const players = paid.map((entry) => entry.player);
+    this.rewarded = players;
     this.stage = "ended";
     if (this.boss?.isRegistered?.()) Common.api.removeNpc(this.boss);
+    // Everyone's count, duration, loot and MVP line, then the tasks (rsprox 227/910541 tick 2184, 910376 tick 13266).
+    Common.api.emitCustomEvent("combat-achievements:hold", {});
+    let loot = [];
+    try {
+      loot = this.reward(players, centre, ticks);
+    } finally {
+      Common.api.emitCustomEvent("combat-achievements:release", {});
+    }
+    // What each received, after the tasks (rsprox 227/910540 tick 1821).
+    require("./Loot.Nex").announce(loot);
+    this.finish(true);
+  }
+
+  /** Each payee's tasks, kill count, duration and share of the loot (Loot.Nex reward()'s list). */
+  reward(players, centre, ticks) {
+    // Her fight's tasks are told before the ones the count finishes (910376).
+    require("./CombatAchievements.Nex").judge(this, players.filter((player) => !Common.away(player)), ticks);
     for (const player of players) {
+      if (Common.away(player)) {
+        this.countAway(player, ticks);
+        continue;
+      }
       this.count(player, ticks, players.length);
       if (this.musicPlayers.has(player)) player.getPacketSender().sendSong(Common.data.music.silence);
     }
-    require("./Loot.Nex").reward(this, players, centre);
-    require("./CombatAchievements.Nex").judge(this, players, ticks);
-    this.finish(true);
+    // Under her for those in her chamber (one lying dead there included); where they can reach it for one who has gone
+    // or is on their way out of the world (Common.lootSpot).
+    const { area } = this.arena;
+    const present = new Set(this.players());
+    const inChamber = (player) => present.has(player) || (!Common.away(player) && player.isRegistered() &&
+      this.arena.inChamber(player.getLocation()) && (!area || area.hasMember(player)));
+    return require("./Loot.Nex").reward(this, players, centre, (player) => Common.lootSpot(player, area,
+      { inside: inChamber(player), here: centre, logoutTile: Common.data.prison.entryRoom }));
   }
 
   /** The tick "Fill my soul with smoke!" began the fight (the kill's timer). */
@@ -609,21 +692,35 @@ class Fight {
     return Common.data.spawn.fillTick;
   }
 
+  /** The kill count and best time of a payee who has left the world, in their save. */
+  countAway(player, ticks) {
+    Common.updateAway(player, (attributes) => {
+      attributes[Common.KILLS_ATTRIBUTE] = Math.max(0, Math.trunc(Number(attributes[Common.KILLS_ATTRIBUTE]) || 0)) + 1;
+      const best = Math.trunc(Number(attributes[Common.BEST_ATTRIBUTE]) || 0);
+      if (!best || ticks < best) attributes[Common.BEST_ATTRIBUTE] = ticks;
+      return attributes;
+    }, "nex-kill");
+  }
+
   count(player, ticks, team) {
     const { kill, varps } = Common.data;
     const own = Common.count(player, Common.KILLS_ATTRIBUTE) + 1;
     player.setAttribute(Common.KILLS_ATTRIBUTE, own);
     player.getPacketSender().sendConfig(varps.kills, own);
-    require("./CombatAchievements.Nex").killed(player, own, (kills) => sendBossKillCount(player, kill.count.replace("[n]", kills)), this.soloFor(player, team));
-    const best = Common.count(player, Common.BEST_ATTRIBUTE);
-    const duration = kill.duration.replace("[time]", Common.formatTicks(ticks));
-    if (!best || ticks < best) {
-      player.setAttribute(Common.BEST_ATTRIBUTE, ticks);
-      Common.api.emitCustomEvent("boss:personal-best", { player, boss: BOSS_NAME, ticks });
-      player.sendMessage(duration + kill.best);
-    } else {
-      player.sendMessage(duration + kill.personalBest.replace("[time]", Common.formatTicks(best)));
-    }
+    // The duration with the count: any task the count finishes comes after both.
+    const announce = (kills) => {
+      sendBossKillCount(player, kill.count.replace("[n]", kills));
+      const best = Common.count(player, Common.BEST_ATTRIBUTE);
+      const duration = kill.duration.replace("[time]", Common.formatTicks(ticks));
+      if (!best || ticks < best) {
+        player.setAttribute(Common.BEST_ATTRIBUTE, ticks);
+        Common.api.emitCustomEvent("boss:personal-best", { player, boss: BOSS_NAME, ticks });
+        player.sendMessage(duration + kill.best);
+      } else {
+        player.sendMessage(duration + kill.personalBest.replace("[time]", Common.formatTicks(best)));
+      }
+    };
+    require("./CombatAchievements.Nex").killed(player, own, announce, this.soloFor(player, team));
     Common.api.emitCustomEvent("collection-log:count", { player, category: "Nex" });
   }
 
@@ -655,6 +752,11 @@ class Fight {
 
   /** Everyone left or she died: clears the chamber and tells the arena. */
   end(killed) {
+    // Everyone left while she was dying: what she owes is paid now, before the chamber goes.
+    if (this.stage === "dying" && this.owed) {
+      this.won(this.dyingCentre);
+      return;
+    }
     if (this.stage === "ended" && !killed) return;
     this.stage = "ended";
     Specials.interrupt(this);
@@ -700,6 +802,11 @@ function open(arena) {
       }
       fight.process();
     }
+
+    /** A player owed her kill waits for it before leaving the world, where the engine asks (Task.owes). */
+    owes(player) {
+      return fight.owes(player);
+    }
   })());
   return fight;
 }
@@ -730,6 +837,17 @@ function scriptedClass() {
       return CombatType.MAGIC;
     }
   };
+}
+
+/**
+ * A hit rolled at her or a mage nothing hurts now, such as a spread spell's: an attack aimed at either is refused
+ * (canAttackIn). In the siphon she can be attacked, and the hit heals her.
+ */
+function immune(event) {
+  const fight = fightOf(event.npc);
+  if (!fight) return;
+  const done = fight.stage === "dying" || fight.stage === "ended";
+  if (event.npc === fight.boss ? done || fight.isImmune() || fight.isSiphoning() : fight.isImmuneMage(event.npc)) event.immune = true;
 }
 
 function modifyHit({ npc, hit }) {
@@ -805,6 +923,7 @@ function attachFight(api) {
   api.persistAttribute(Common.DEATHS_ATTRIBUTE, 0);
   const method = scriptedClass();
   for (const id of [npcs.nex, npcs.spawning, npcs.soulSplit, npcs.deflect, npcs.dying]) api.registerNpcCombatMethodProvider(id, method);
+  api.onNpcImmune([npcs.nex, npcs.spawning, npcs.soulSplit, npcs.deflect, npcs.dying, ...Object.values(npcs.mages)], immune);
   api.onNpcHitModify(modifyHit);
   api.onCustomEvent("combat:damage-apply", directDamage);
   api.onPlayerDealtDamage(dealtDamage);

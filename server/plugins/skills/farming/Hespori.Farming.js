@@ -6,6 +6,8 @@ const Patches = require("./Patches.Farming");
 const Services = require("./Services.Farming");
 const { sendBossKillCount } = require("../../interface/BossKillCount.plugin");
 const EchoHespori = require("./EchoHespori.Farming");
+const Achievements = require("./HesporiAchievements.Farming");
+const { takeLost } = require("../../world/gravestones/Extras.Gravestones");
 const ANIMATION = { SPAWN: 8221, SPECIAL: 8223, RANGED: 8224 };
 const PROJECTILE = { RANGE: 1639, MAGIC: 1640, VINES: 1642 };
 // 234/03282: first swing at rise +3 in 14 fights, then 107 gaps of six ticks.
@@ -46,6 +48,7 @@ const POISON_CHANCE = 1 / 8;
 const EXIT = new core.Location(1230, 3730, 0);
 const ENTRY = new core.Location(1242, 10082, 0);
 const ECHO_LOOT_ATTRIBUTE = "farming:echo-hespori-loot";
+const QUEST_IMMUNE_MESSAGE = "The hespori is currently immune to your attacks.";
 const ECHO_INSIDE_ATTRIBUTE = "farming:echo-hespori-inside";
 const ECHO_FIGHTS = new Map();
 let api = null;
@@ -136,6 +139,7 @@ function flowers(fight) {
     fight.flowers = [[-3, -3], [-3, 5], [5, -3], [5, 5]].map(([x, y]) =>
         spawn(fight, fight.quest ? core.NpcIdentifiers.FLOWER_2 : core.NpcIdentifiers.FLOWER, fight.patch.x + x, fight.patch.y + y));
     fight.phase++;
+    Achievements.flowersAppeared(fight);
 }
 // The wild quest Hespori shares the farming boss's attacks and flower shields.
 function challengeHespori(event) {
@@ -214,6 +218,7 @@ function startFight(player, patch, acceptedWarning = false) {
     fight.maxHitpoints = 300;
     fight.boss.performAnimation(new core.Animation(ANIMATION.SPAWN));
     flowers(fight);
+    Achievements.started(fight);
     beginBossAttacks(fight);
     state.hesporiFight = true;
     Patches.syncPatch(player, patch);
@@ -361,7 +366,27 @@ function hesporiCanAttack(event) {
     const fight = NPC_FIGHTS.get(event.target);
     if (!fight) return;
     if (fight.echo) { echoCanAttack(fight, event); return; }
-    if (fight.player !== event.attacker || VINE_TASKS.get(event.attacker)?.held || (event.target === fight.boss && fight.flowers.some(n => n.getHitpoints() > 0))) event.allow = false;
+    if (fight.player !== event.attacker || VINE_TASKS.get(event.attacker)?.held) event.allow = false;
+}
+/** The flowers keep it from being hurt while any of them lives (the echo has its own rules). */
+function shieldedByFlowers(npc) {
+    const fight = NPC_FIGHTS.get(npc);
+    return !!fight && !fight.echo && npc === fight.boss && fight.flowers.some(n => n.getHitpoints() > 0);
+}
+/**
+ * onNpcImmune: the attack is made, does nothing and pays no damage XP, and the player is told so each time
+ * (rsprox 3282, 910496, 910501 and 910522; 1695 and 101 for the quest's line). A shot already on its way as the
+ * flowers wake lands in full (3282 ticks 233 -> 235 and 246 -> 248).
+ */
+function hesporiImmune(event) {
+    if (!shieldedByFlowers(event.npc)) return;
+    event.immune = true;
+    if (!event.attacker?.isPlayer?.() || event.hit.isStatusDamage?.()) return;
+    event.attacker.getAsPlayer().sendMessage(NPC_FIGHTS.get(event.npc).quest ? QUEST_IMMUNE_MESSAGE : EchoHespori.data.flowers.immuneMessage);
+}
+/** "magic:thrall-attack": the flowers "keep it invulnerable" (Wiki), and a thrall's hit skips the roll. */
+function hesporiThrallAttack(event) {
+    if (event.target?.isNpc?.() && shieldedByFlowers(event.target)) event.cancelled = true;
 }
 /** Only the player can fight it, and only awake flowers can be attacked. */
 function echoCanAttack(fight, event) {
@@ -388,8 +413,11 @@ function hesporiHit(event) {
         else if (fatal && fight.echo.isAwake(event.target)) fight.echo.flowerFatal(event.target);
         return;
     }
-    if (fight.flowers.includes(event.target) && !fight.quest) event.target.setHitpoints(0);
-    else if (event.target === fight.boss && fight.phase < 3) {
+    if (fight.flowers.includes(event.target) && !fight.quest) {
+        event.target.setHitpoints(0);
+        Achievements.flowerDied(fight, event.target);
+    } else if (event.target === fight.boss && fight.phase < 3 && !shieldedByFlowers(fight.boss)) {
+        // The next flowers wake once the last ones are dead (Wiki: three sets, at the start and at 66% and 33% health).
         const remaining = fight.boss.getHitpoints() - fight.boss.getCombat().getHitQueue().getQueuedDamage();
         if (remaining > 0 && remaining <= fight.maxHitpoints * (1 - fight.phase / 3)) flowers(fight);
     }
@@ -427,8 +455,9 @@ function hesporiInput(event) {
     if (!vines?.held) return;
     if (packet.type === "npc_option") {
         const npc = core.World.getNpcs().get(packet.index);
-        const option = npc?.getCurrentDefinition(player)?.getActions()?.[packet.clickType - 1];
-        if (!core.NpcDefinition.isCombatOption(option)) return;
+        const definition = npc?.getCurrentDefinition(player);
+        const option = definition?.getActions()?.[packet.clickType - 1];
+        if (!core.NpcDefinition.isCombatOption(option, definition?.getId?.())) return;
     } else if (packet.type !== "move" && packet.type !== "spell_on_npc") return;
 
     const cycle = core.World.getProcessCycle();
@@ -555,6 +584,7 @@ function announceKill(fight) {
     // 48/36 seconds.", are judged from the fight-duration clock, 0.6 s a tick as the derived rule did.
     const complete = (task) => core.PluginManager.emitCustomEvent("combat-achievements:complete", { player, task });
     for (const [task, seconds] of SPEED_TASKS) if (ticks * 0.6 < seconds) complete(task);
+    Achievements.killed(fight);
 }
 function finishQuestHespori(fight) {
     if (!FIGHTS.has(fight.player)) return;
@@ -640,22 +670,34 @@ function hesporiLogout({ player, logout = false }) {
 function hesporiDeathDrop(event) {
     const fight = FIGHTS.get(event.player);
     if (!fight || fight.quest || !event.dropEligible) return;
-    const farm = Patches.farmFor(event.player);
-    if (!fight.deathCaptured) { farm.deathbank = []; farm.deathbankPaid = false; fight.deathCaptured = true; }
-    farm.deathbank.push({ id: event.item.getId(), amount: event.item.getAmount(), meta: core.Item.cloneMeta(event.item.getMeta()) });
+    keepForArno(event.player, fight, event.item);
     event.suppressDefaultDrop = true;
     event.handled = true;
+}
+/**
+ * Once per unsafe death, also when it loses nothing: what Arno held from an earlier one is lost. In the fight he also
+ * takes what hesporiDeathDrop never sees: untradeables, a looting bag's contents and the like.
+ */
+function hesporiDeathDrops(event) {
+    const fight = FIGHTS.get(event.player);
+    if (!fight?.deathCaptured) loseArnosItems(event.player);
+    if (!fight || fight.quest) return;
+    for (const item of takeLost(event)) keepForArno(event.player, fight, item);
+}
+function loseArnosItems(player) {
+    const farm = player.getAttribute(Patches.FARM_ATTRIBUTE);
+    if (!farm?.deathbank?.length) return;
+    farm.deathbank = [];
+    farm.deathbankPaid = false;
+}
+function keepForArno(player, fight, item) {
+    const farm = Patches.farmFor(player);
+    if (!fight.deathCaptured) { farm.deathbank = []; farm.deathbankPaid = false; fight.deathCaptured = true; }
+    farm.deathbank.push({ id: item.getId(), amount: item.getAmount(), meta: core.Item.cloneMeta(item.getMeta()) });
 }
 function hesporiPlayerDeath(event) {
     VINE_TASKS.get(event.player)?.release();
     const fight = FIGHTS.get(event.player);
-    // Item capture precedes this hook. An unsafe death without lost items still
-    // destroys the previous retrieval; preserve only this death's newly stored items.
-    if (!fight?.deathCaptured && (core.PluginManager.emitShouldDropItemsOnDeath(event.player, event.killer) ?? true)) {
-        const farm = Patches.farmFor(event.player);
-        farm.deathbank = [];
-        farm.deathbankPaid = false;
-    }
     if (fight?.echoToken) hesporiLogout(event);
 }
 function hesporiNpc(event) {
@@ -810,12 +852,16 @@ function echoShutdown() { for (const player of [...ECHO_FIGHTS.keys()]) hesporiL
 function attachEcho(pluginApi) {
     api = pluginApi;
     api.persistAttribute(ECHO_LOOT_ATTRIBUTE, []);
-    api.persistAttribute(ECHO_INSIDE_ATTRIBUTE);
+    api.persistAttribute(ECHO_INSIDE_ATTRIBUTE, undefined, { boundToPlace: true });
     api.onCustomEvent("echo-boss:start", startEcho);
     api.onPlayerLogin(echoLogin);
     api.onServerShutdown(echoShutdown);
 }
 
-Object.assign(module.exports, { attachEcho, startEcho, echoDamageApply, ECHO_FIGHTS });
+/** The fight a player is in, or an NPC belongs to. */
+const fightOf = (mobile) => FIGHTS.get(mobile) ?? NPC_FIGHTS.get(mobile) ?? null;
+const attachAchievements = (pluginApi) => Achievements.attach(pluginApi, fightOf);
 
-Object.assign(module.exports, { describeEncounters, formatFightTicks, VINES_MESSAGE, warningInterfaceChanged, reentryAction, questHesporiDeath, challengeHespori, harvestHespori, HesporiCombat, hesporiNpcPoison, hesporiHitRoll, hesporiCanAttack, hesporiHit, hesporiDamage, hesporiInput, hesporiProcess, keepQuestHesporiEngaged, hesporiLoot, hesporiLogout, hesporiDeathDrop, hesporiPlayerDeath, hesporiNpc, hesporiCave, wipeForGroupIronman });
+Object.assign(module.exports, { attachAchievements, attachEcho, startEcho, echoDamageApply, ECHO_FIGHTS });
+
+Object.assign(module.exports, { describeEncounters, formatFightTicks, VINES_MESSAGE, warningInterfaceChanged, reentryAction, questHesporiDeath, challengeHespori, harvestHespori, HesporiCombat, hesporiNpcPoison, hesporiHitRoll, hesporiCanAttack, hesporiImmune, hesporiThrallAttack, hesporiHit, hesporiDamage, hesporiInput, hesporiProcess, keepQuestHesporiEngaged, hesporiLoot, hesporiLogout, hesporiDeathDrop, hesporiDeathDrops, loseArnosItems, hesporiPlayerDeath, hesporiNpc, hesporiCave, wipeForGroupIronman });

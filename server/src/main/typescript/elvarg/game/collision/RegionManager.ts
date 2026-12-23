@@ -46,6 +46,15 @@ export class RegionManager {
 
     public static init(): void {
         ObjectDefinition.init();
+        // Indexing again drops every loaded region, so take their map objects out as reloadRegion
+        // does: the next load adds them again, and kept ones would pile up as duplicates.
+        for (const region of RegionManager.regions.values()) {
+            if (region.isLoaded() || RegionManager.loadingRegions.has(region.getRegionId())) {
+                RegionManager.clearRegionMapObjects(region.getRegionId());
+            }
+        }
+        RegionManager.loadingRegions.clear();
+        RegionManager.loadRemovals.clear();
         RegionManager.regions.clear();
         for (const regionId of CacheMaps.getRegionIds()) {
             const files = CacheMaps.getArchiveIds(regionId)!;
@@ -122,6 +131,13 @@ export class RegionManager {
             RegionManager.loadMapFiles(x, y);
         }
         return RegionManager.getRegionid(regionId);
+    }
+
+    /** Whether the map draws a floor on the tile (Region.hasFloor): false only for open air on an upper floor. */
+    public static hasFloor(x: number, y: number, z: number): boolean {
+        if (z === 0) return true;
+        RegionManager.getClipping(x, y, z, null);
+        return RegionManager.getRegion(x, y)?.hasFloor(x, y, z) !== false;
     }
 
     public static isWater(position: Location): boolean {
@@ -580,7 +596,7 @@ export class RegionManager {
         const here = (object: GameObject) => object != null && !object.getPrivateArea() && !object.getOwner()
             && object.getLocation().getX() === x && object.getLocation().getY() === y && object.getLocation().getZ() === z;
         const standing = (MapObjects.mapObjects.get(MapObjects.getHash(x, y, z)) ?? []).filter((object) => here(object) && object.isBaseMap());
-        return [...standing, ...World.getRemovedObjects().filter(here)];
+        return [...standing, ...World.getRemovedObjects().onTile(x, y, z).filter(here)];
     }
 
     /**
@@ -1047,6 +1063,7 @@ export class RegionManager {
         region.clips = undefined;
         region.roofTiles = undefined;
         region.waterTiles = undefined;
+        region.floorTiles = undefined;
         region.setLoaded(false);
 
         const absX = ((regionId >> 8) & 0xff) * 64;
@@ -1095,11 +1112,14 @@ export class RegionManager {
             );
             const roofTiles = new Uint8Array(2048);
             const waterTiles = new Uint8Array(512);
+            // Which tiles of each plane as stored have an overlay or underlay (a floor), before bridges shift them (below).
+            const storedFloor = new Uint8Array(2048);
             const newTerrainFormat = CachePipeline.getActive().revision >= 209;
             for (let z = 0; z < 4; z++) {
                 for (let tileX = 0; tileX < 64; tileX++) {
                     for (let tileY = 0; tileY < 64; tileY++) {
                         let overlayId = 0;
+                        let underlayId = 0;
                         while (true) {
                             const tileType = newTerrainFormat
                                 ? groundStream.readUShort()
@@ -1119,7 +1139,13 @@ export class RegionManager {
                                     const index = (z << 12) | (tileX << 6) | tileY;
                                     roofTiles[index >> 3] |= 1 << (index & 7);
                                 }
+                            } else {
+                                underlayId = tileType - 81;
                             }
+                        }
+                        if (overlayId !== 0 || underlayId !== 0) {
+                            const index = (z << 12) | (tileX << 6) | tileY;
+                            storedFloor[index >> 3] |= 1 << (index & 7);
                         }
                         if (z === 0 && isWaterOverlayId(overlayId)) {
                             const index = (tileX << 6) | tileY;
@@ -1129,6 +1155,24 @@ export class RegionManager {
                 }
             }
             r.waterTiles = waterTiles;
+            // As displayed: under a bridge flag (plane 1's setting 2) every plane shows the one above it, as clipping does below.
+            const floorTiles = new Uint8Array(2048);
+            const stored = (plane: number, x: number, y: number) => {
+                const index = (plane << 12) | (x << 6) | y;
+                return plane <= 3 && (storedFloor[index >> 3] & (1 << (index & 7))) !== 0;
+            };
+            for (let z = 1; z < 4; z++) {
+                for (let tileX = 0; tileX < 64; tileX++) {
+                    for (let tileY = 0; tileY < 64; tileY++) {
+                        const bridge = (heightMap[1][tileX][tileY] & 2) === 2;
+                        if (stored(bridge ? z + 1 : z, tileX, tileY)) {
+                            const index = (z << 12) | (tileX << 6) | tileY;
+                            floorTiles[index >> 3] |= 1 << (index & 7);
+                        }
+                    }
+                }
+            }
+            r.floorTiles = floorTiles;
             for (let i = 0; i < 4; i++) {
                 for (let i2 = 0; i2 < 64; i2++) {
                     for (let i3 = 0; i3 < 64; i3++) {

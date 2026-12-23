@@ -156,6 +156,8 @@ function fakeNpc(id, x, y, z) {
     getHitpoints: () => npc.hitpoints,
     setFlag(flag) { npc.flags.add(flag); },
     getMovementQueue: () => ({ setBlockMovement() { return this; }, reset() { return this; }, addSteps(tile) { npc.location = tile; } }),
+    teleports: [],
+    teleportInView(tile) { npc.location = tile; npc.teleports.push(tile); return npc; },
     performAnimation(animation) { npc.animations.push(animation.getId?.() ?? animation.id); },
     setPositionToFace() {},
     interacting: null,
@@ -527,7 +529,8 @@ test('running out of time takes you to the Hunllef; the barrier then offers Esca
   bindHooks();
   const player = fakePlayer('Slowpoke');
   const run = Run.startRun(player, { corrupted: true, random: seeded(2) });
-  ticks(3);
+  // In 3 ticks after the fade-out starts (rsprox 3276 ticks 11076-11079), and the timer's first tick the one after.
+  ticks(4);
   assert.equal(run.prepLeft, 750 - 1, 'Corrupted: 7 minutes 30');
   run.prepLeft = 2;
   ticks(2);
@@ -610,7 +613,7 @@ function startedRun(name, options = {}) {
   return { player, run };
 }
 
-test('lit rooms are stocked by the walls, clear of the doorways, and their nodes on both sides light up', () => {
+test('lit rooms are stocked on their pads, and their nodes on both sides light up', () => {
   bindPrep();
   let stocked = 0;
   for (let seed = 1; seed <= 12; seed++) {
@@ -621,19 +624,20 @@ test('lit rooms are stocked by the walls, clear of the doorways, and their nodes
         if (room.special) continue;
         run.lightRoom(room.gridX, room.gridY); // already lit by lightAll: no second stocking
         const placed = Resources.stockRoom(run.map, room, seeded(seed * 100 + room.gridX * 7 + room.gridY));
-        if (room.demiBoss) assert.equal(placed.length, 0, 'a demi-boss room holds only its demi-boss');
+        const pads = Resources.nodePads(room);
+        const taken = new Set();
         for (const { key, object } of placed) {
           stocked++;
           const origin = run.map.roomTile(room, 0, 0);
           const x = object.getLocation().getX() - origin.getX();
           const y = object.getLocation().getY() - origin.getY();
-          assert.ok(x >= 2 && y >= 2 && x + Resources.RESOURCES[key].size - 1 <= 13 && y + Resources.RESOURCES[key].size - 1 <= 13,
-            `${key} on the inner floor (${x}, ${y})`);
+          const slack = 2 - Resources.RESOURCES[key].size;
+          const pad = pads.find((spot) => x >= spot.x && x <= spot.x + slack && y >= spot.y && y <= spot.y + slack);
+          assert.ok(pad && !taken.has(pad), `${key} on a pad of its own (${x}, ${y})`);
+          taken.add(pad);
           const clip = RegionManager.getClipping(object.getLocation().getX(), object.getLocation().getY(), 1, run.map);
           assert.notEqual(clip & 0x100, 0, `${key} blocks its tile`);
         }
-        assert.ok(Resources.staysConnected(run.map, room, new Set()),
-          `seed ${seed}: (${room.gridX}, ${room.gridY}) keeps every doorway reachable`);
       }
       // The passage between the start and boss rooms is lit on the start room's side.
       const start = run.map.room(run.map.start.x, run.map.start.y);
@@ -1092,6 +1096,27 @@ test('an Egniol potion: water-filled vial, grym leaf, 10 shards ground to dust',
   }
 });
 
+test('a spare component grinds into 80 shards after a confirmation, and the run names its Egniol vial', () => {
+  bindPrep();
+  const { player, run } = startedRun('Grinder', { random: seeded(47), corrupted: true });
+  try {
+    const items = Items.itemsFor('corrupted');
+    player.inventory.adds(items.spike);
+    hooks.itemOnItem['Pestle and mortar|Corrupted spike']({ player, usedItemId: items.pestle, usedWithItemId: items.spike });
+    assert.ok(player.inventory.contains(items.spike), 'nothing before the confirmation');
+    const yes = hooks.prompts.at(-1).args[1];
+    yes();
+    yes();
+    assert.equal(player.inventory.getAmount(items.spike), 0);
+    assert.equal(player.inventory.getAmount(items.shards), 80, 'a second confirmation grinds nothing');
+    const dose = { player, name: 'Egniol potion' };
+    hooks.custom['potions:dose'](dose);
+    assert.equal(dose.emptyItemId, items.vial);
+  } finally {
+    run.end('exit', { fade: false });
+  }
+});
+
 test('with a full inventory the bowl and the pestle take nothing they have no room to give back', () => {
   bindPrep();
   const { player, run } = startedRun('Packed', { random: seeded(43) });
@@ -1153,7 +1178,8 @@ test('every Gauntlet monster has its own animations, and the casters their proje
     }
   }
   assert.equal(NpcDefinition.forId(9033).getProjectileId(), 1701, 'the dragon breathes its own projectile');
-  assert.equal(NpcDefinition.forId(9048).getProjectileId(), 1606, 'the corrupted dark beast fires its own');
+  assert.equal(NpcDefinition.forId(9048).getProjectileId(), 1706, 'the corrupted dark beast fires its own (crystal_dark_beast_range_travel_hm, rsprox 3285 and 1158)');
+  assert.deepEqual({ ...NpcDefinition.forId(9048).getProjectileArc() }, { startHeight: 19, endHeight: 23.5, angle: 8, progress: 128 });
 });
 
 test('lit rooms hold monsters or their demi-boss, and the maze takes them with it', () => {
@@ -1218,9 +1244,10 @@ test("a demi-boss appears on its room's pad, clear of the vines (issue 8878; rsp
           for (let x = 0; x < size; x++) {
             for (let y = 0; y < size; y++) assert.ok(!blocked(map.roomTile(room, at[0] + x, at[1] + y)), `${where} stands in scenery`);
           }
-          const live = LIVE[room.template.chunkY]?.[room.rotation];
+          // The pads are the edge templates' (a corner room, open to demi-bosses since 22 July 2026, has no recorded pad).
+          const live = room.type === 'EDGE' ? LIVE[room.template.chunkY]?.[room.rotation] : null;
           if (live) assert.deepEqual(at, live, where);
-          seen.add(`${room.template.chunkY}/${room.rotation}`);
+          if (room.type === 'EDGE') seen.add(`${room.template.chunkY}/${room.rotation}`);
           // The reported room: vines run along x = 10, and the dragon stood in them at (7, 7).
           if (room.demiBoss === 'dragon' && room.template.chunkY === 710 && room.rotation === 3) {
             dragonBehindVines++;
@@ -1247,7 +1274,7 @@ test("a demi-boss appears on its room's pad, clear of the vines (issue 8878; rsp
       const { map } = run;
       for (const room of map.rooms.flat()) {
         if (!room.demiBoss) continue;
-        run.lightRoom(room.gridX, room.gridY);
+        map.lightRoom(room.gridX, room.gridY); // the scenery alone: a node on its pad can take a square here
         for (const size of [4, 5, 6]) {
           const free = (x, y) => {
             for (let dx = 0; dx < size; dx++) {
@@ -1398,7 +1425,13 @@ test('its max hit follows the armour tier and the protection prayer (Wiki)', () 
     player.equipment.setItem(0, { getId: () => items.helm[2] });
     player.equipment.setItem(4, { getId: () => items.body[2] });
     player.equipment.setItem(7, { getId: () => items.legs[1] });
-    assert.equal(Hunllef.armourTier(player, 'regular'), 2, 'the lowest piece counts');
+    assert.equal(Hunllef.armourTier(player, 'regular'), 2, 'tiers 3 + 3 + 2');
+    player.equipment.setItem(4, { getId: () => items.body[0] });
+    assert.equal(Hunllef.armourTier(player, 'regular'), 2, 'one of each tier counts as full attuned');
+    player.equipment.setItem(4, { getId: () => items.body[2] });
+    player.equipment.setItem(7, { getId: () => -1 });
+    assert.equal(Hunllef.armourTier(player, 'regular'), 2, 'two perfected pieces count as full attuned');
+    player.equipment.setItem(7, { getId: () => items.legs[1] });
     assert.equal(Hunllef.MAX_HIT.regular.prayed[3], 6);
     assert.deepEqual(Hunllef.MAX_HIT.corrupted.unprayed, [68, 55, 45, 35]);
     // Praying correctly against ranged with attuned gear: never above 8.
@@ -1410,6 +1443,34 @@ test('its max hit follows the armour tier and the protection prayer (Wiki)', () 
     fight.standardAttack(player);
     ticks(10);
     assert.deepEqual(player.damage, [8]);
+  } finally {
+    run.end('exit', { fade: false });
+  }
+});
+
+test("its shot reads the protection prayer up as the attack's tick ends, not as it lands (rsprox 3276, 3285)", () => {
+  const { player, run, fight } = bossRun('Flicker', { corrupted: false });
+  const missiles = PrayerHandler.PROTECT_FROM_MISSILES;
+  try {
+    fight.stop(); // only these attacks
+    fight.random = () => 0.999;
+    fight.style = 'ranged';
+    const shot = (clicks) => {
+      player.damage.length = 0;
+      fight.standardAttack(player);
+      clicks();
+      return player.damage;
+    };
+    // Up the tick after it fired, though before it lands: live did full damage (5 of 7 shots, the others 0 and 1).
+    assert.deepEqual(shot(() => { ticks(1); player.prayers[missiles] = true; ticks(10); }), [Hunllef.MAX_HIT.regular.unprayed[0]],
+      'a prayer up the tick after does not protect');
+    // Up on its own tick: the players' turns come after the fight's, so the click is taken after the attack. Live: 7 of 7 protected.
+    player.prayers[missiles] = false;
+    assert.deepEqual(shot(() => { player.prayers[missiles] = true; ticks(10); }), [Hunllef.MAX_HIT.regular.prayed[0]],
+      "a prayer up on the attack's own tick protects");
+    // Up as its tick ended, down before it lands: still protected.
+    assert.deepEqual(shot(() => { ticks(1); player.prayers[missiles] = false; ticks(10); }), [Hunllef.MAX_HIT.regular.prayed[0]],
+      'a prayer dropped after its tick still protects');
   } finally {
     run.end('exit', { fade: false });
   }
@@ -1648,6 +1709,35 @@ test('tornadoes: 1 / 2 / 3 (corrupted 2 / 3 / 4) by its hitpoints, 3 ticks after
   }
 });
 
+test('a tornado moves a tile a tick by in-view teleports, and holds its tile the tick it hits (rsprox 3276, 3285)', () => {
+  const { player, run, fight } = duel('Chased', { corrupted: true });
+  try {
+    fight.stop();
+    fight.summonTornadoes(player);
+    ticks(3);
+    const [tornado] = fight.tornadoes;
+    const { npc } = tornado;
+    for (const other of fight.tornadoes.slice(1)) other.left = -1; // just the one
+    // 03285 tick 3256: added at (1970, 5688) with the player 3 east and 3 north; diagonal steps, one a tick.
+    npc.location = player.getLocation().transform(-3, -3);
+    fight.tickTornadoes(player);
+    fight.tickTornadoes(player);
+    assert.deepEqual(npc.teleports.map((tile) => [tile.getX() - player.getLocation().getX(), tile.getY() - player.getLocation().getY()]), [[-2, -2], [-1, -1]]);
+    // 03285 ticks 3270-3272: it ended a tick on the player's tile, hurt them and stayed though they stepped off; then it chased again.
+    npc.location = player.getLocation();
+    player.damage.length = 0;
+    const was = npc.location;
+    fight.tickTornadoes(player);
+    player.moveTo(player.getLocation().transform(0, -2));
+    assert.equal(player.damage.length, 1, 'it hurts them');
+    assert.equal(npc.location, was, 'and holds its tile that tick');
+    fight.tickTornadoes(player);
+    assert.deepEqual([npc.location.getX() - was.getX(), npc.location.getY() - was.getY()], [0, -1], 'then chases again');
+  } finally {
+    run.end('exit', { fade: false });
+  }
+});
+
 test('the stomp: its line and sounds at once, the damage 2 ticks on (rsprox 3276)', () => {
   const { player, run, fight } = duel('Underfoot');
   try {
@@ -1793,7 +1883,7 @@ test('the Hunllef\'s death: its death form, the times a tick later, the lobby an
   for (const id of [9021, 9022, 9023, 9035, 9036, 9037]) assert.equal(NpcDefinition.forId(id).getDeathTicks(), 3, String(id));
 });
 
-test("the Hunllef's death through the engine's death task: its animation the tick after the hit though it was mid-step, the same for every prayer form (rsprox 3285)", (t) => {
+test("the Hunllef's death through the engine's death task: its animation and sound on the killing hit's own tick though it was mid-step, the same for every prayer form (rsprox 3285 ticks 2348-2355, 3413-3420)", (t) => {
   new NpcDefinitionLoader().load();
   const { NPC } = require('../dist/game/entity/impl/npc/NPC');
   const { World } = require('../dist/game/World');
@@ -1832,16 +1922,21 @@ test("the Hunllef's death through the engine's death task: its animation the tic
       npc.appendDeath();
       const on = {};
       const first = (key, tick, seen) => { if (seen && on[key] === undefined) on[key] = tick; };
-      for (let tick = 1; tick <= 8; tick++) {
-        TaskManager.process();
+      const look = (tick) => {
         first('animation', tick, npc.getAnimation()?.getId() === 8421);
         first('sound', tick, heard.includes(4167));
         first('form', tick, npc.getNpcTransformationId() === (corrupted ? 9038 : 9024) && npc.getAnimation()?.getId() === 8422);
         first('times', tick, player.messages.some((line) => line.includes('hallenge duration:')));
         first('gone', tick, removals.includes(npc));
         first('lobby', tick, player.getLocation().getX() === 3032);
+      };
+      // Tick 0 is the killing hit's own: live shows the hit, the animation and both sounds together (3285 tick 2348).
+      look(0);
+      for (let tick = 1; tick <= 8; tick++) {
+        TaskManager.process();
+        look(tick);
       }
-      assert.deepEqual(on, { animation: 1, sound: 1, form: 4, times: 5, gone: 7, lobby: 8 }, `npc ${id}`);
+      assert.deepEqual(on, { animation: 0, sound: 0, form: 3, times: 4, gone: 6, lobby: 7 }, `npc ${id}`);
       assert.equal(heard.filter((sound) => sound === 4167).length, 1, 'its death sound once');
     } finally {
       World.unregisterNpcPosition(npc);
@@ -1870,6 +1965,107 @@ test('the Gauntlet weapons: staff max hits by tier, the bows need no arrows', ()
   const { RangedWeapon, Ammunition } = require('../dist/game/content/combat/ranged/RangedData');
   for (const id of [23901, 23902, 23903, 23855, 23856, 23857]) {
     assert.equal(RangedWeapon.getSelfAmmo(id), Ammunition.GAUNTLET_BOW, `${id} fires without arrows`);
+  }
+});
+
+/** A monster (or with `player`, a caster) standing at (x, y) on the Gauntlet's floor, `size` tiles wide. */
+function standing(x, y, size = 1, player = false) {
+  const location = new Location(x, y, 1);
+  return { getLocation: () => location, getSize: () => size, isPlayer: () => player, isNpc: () => !player, getPrivateArea: () => null };
+}
+
+test("the Gauntlet staff's shot is live's: 51 cycles out, 46 + 10 a tile to the nearest tile, the splat as it lands (rsprox 3276, 3285, 1158)", () => {
+  const from = standing(1979, 5692, 1, true);
+  // 03285 tick 3225: from (1979, 5692) at the Hunllef on (1977, 5684), 4 tiles to its nearest: cycle 86, the splat 3 ticks on,
+  // so queued 2 out: a hit on an NPC shows a tick after its delay, on the NPC's turn (CombatFactory.hitProcessingDelay).
+  assert.equal(Weapons.landingCycle(from, standing(1977, 5684, 5)), 86);
+  assert.equal(Weapons.hitDelay(from, standing(1977, 5684, 5)), 2);
+  // The spider (1x1): 56 / 66 / 76 / 86 at 1-4 tiles; next to it, as next to a rat, bat or scorpion, 56.
+  assert.deepEqual([1, 2, 3, 4].map((tiles) => Weapons.landingCycle(from, standing(1979 + tiles, 5692))), [56, 66, 76, 86]);
+  assert.deepEqual([1, 2, 3, 4, 7].map((tiles) => Weapons.hitDelay(from, standing(1979 + tiles, 5692)) + 1), [2, 3, 3, 3, 4],
+    'the splat ceil(landing / 30) ticks after the cast: 56 -> 2, 66-86 -> 3, 116 -> 4 (17 of 19 live casts)');
+  for (let tiles = 1; tiles <= 10; tiles++) {
+    const target = standing(1979 + tiles, 5692);
+    assert.equal(Weapons.hitDelay(from, target) + 1, Math.ceil(Weapons.landingCycle(from, target) / 30), `the splat as it lands, ${tiles} tiles`);
+  }
+  assert.equal(Weapons.landingCycle(from, standing(1977, 5690, 5)), 56, 'under its body counts as one tile');
+  assert.equal(Weapons.landingCycle(from, standing(1989, 5692)), 146, 'ten tiles');
+});
+
+/** A real player wielding the perfected corrupted staff, at (x, y) on the Gauntlet's floor. */
+function staffCaster(t, x, y) {
+  const core = Shared.core();
+  const { PlayerSession } = require('../dist/net/PlayerSession');
+  const channel = { kind: 'test', remoteAddress: '127.0.0.1', isOpen: () => true, send: () => true, close() {}, onData() {}, onError() {}, onClose() {} };
+  const p = new Player(new PlayerSession(channel));
+  p.setUsername('staffcast'); p.setAttribute('bot-skip-persistence', true);
+  assert.equal(core.World.getPlayers().add(p), true);
+  p.setLocation(new Location(x, y, 1));
+  p.getEquipment().setItem(core.Equipment.WEAPON_SLOT, new core.Item(23854, 1));
+  t.after(() => { core.TaskManager.cancelTasks(p); core.World.getPlayers().removes(p); });
+  return p;
+}
+
+test("the Gauntlet staff's cast goes out as live's: heights 92 -> 60 on the wire, angle 16, progress 64, synth 178 (rsprox 3285)", (t) => {
+  const { PacketSender } = require('../dist/net/packet/PacketSender');
+  const caster = staffCaster(t, 1979, 5692);
+  const spell = Weapons.spellFor(caster);
+  const target = standing(1977, 5684, 5);
+  const projectile = spell.castProjectile(caster, target);
+  const sent = [];
+  const sender = new PacketSender({ getSession: () => ({ sendClientPacket: (packet) => { sent.push(packet); return true; } }) });
+  const timing = projectile.getTiming();
+  sender.sendProjectile(caster.getLocation(), target.getLocation(), 0, timing.endCycleOffset, projectile.projectileId,
+    projectile.startHeight, projectile.endHeight, null, timing.startCycleOffset, projectile.angle, projectile.progress);
+  const packet = sent[0].subarray(sent[0].length - 29);
+  assert.deepEqual([packet.readUInt16BE(7), packet.readUInt16BE(14), packet[16], packet.readUInt16BE(17), packet.readUInt16BE(19), packet.readUInt16BE(21)],
+    [92, 60, 16, 64, 51, 86], 'start height, end height, angle, progress, launch, landing');
+  assert.equal(projectile.projectileId, 1723);
+  const cast = spell.startGraphic();
+  assert.deepEqual([cast.getId(), cast.getHeight()], [1722, 92]);
+  assert.equal(spell.castSound().getId(), 178);
+});
+
+test("the Gauntlet staff's impact or splash goes with the cast, delayed to the landing, and the landing sends neither again (rsprox 3285)", (t) => {
+  const core = Shared.core();
+  const sounds = [];
+  t.mock.method(core.Sounds, 'playAreaSound', (sound) => sounds.push([sound.soundId, sound.delay, sound.radius, sound.x, sound.y]));
+  t.mock.method(core.Sounds, 'playAreaSoundAt', (_at, sound) => sounds.push([sound.getId(), 'at the landing']));
+  const caster = staffCaster(t, 1979, 5692);
+  const method = Weapons.staffMethod();
+  for (const accurate of [true, false]) {
+    sounds.length = 0;
+    const roll = t.mock.method(core.PendingHit.prototype, 'isAccurate', () => accurate);
+    const npc = new core.NPC(9040, new Location(1982, 5692, 1)); // a corrupted rat, 3 tiles east
+    const graphics = [];
+    const perform = npc.performGraphic.bind(npc);
+    npc.performGraphic = (graphic) => { graphics.push(graphic); perform(graphic); };
+    assert.equal(method.canAttack(caster, npc), true);
+    const [hit] = method.hits(caster, npc);
+    assert.equal(hit.getDelay(), 2, '76 cycles: queued 2 out, the splat 3 ticks after the cast');
+    assert.equal(core.CombatFactory.hitProcessingDelay(hit), 1, 'a hit on an NPC shows a tick after its delay');
+    assert.deepEqual(graphics.map((graphic) => [graphic.getId(), graphic.getDelay(), graphic.getHeight()]), [accurate ? [1724, 76, 60] : [85, 76, 124]]);
+    assert.deepEqual(sounds, [[accurate ? 1460 : 227, 76, 10, 1982, 5692]]);
+    method.handleAfterHitEffects(hit);
+    assert.equal(graphics.length, 1, 'no second graphic at the landing');
+    assert.equal(sounds.length, 1, 'no second sound at the landing');
+    roll.mock.restore();
+  }
+});
+
+test('the Gauntlet creatures play no hit reaction, live\'s attack and death animations and the dark beast\'s shot (rsprox 3276, 3285, 1158)', () => {
+  const defs = require('../data/definitions/npc-combat-defs.json').npcs;
+  for (let id = 9026; id <= 9034; id++) {
+    for (const base of [id, id + 14]) assert.equal(defs[base].anims.block, -1, `${defs[base].name} plays no block animation`);
+  }
+  for (const [offset, attack, death] of [[0, 4933, 8334], [1, 8339, 8338], [2, 4915, 4917], [3, 6376, 6377], [4, 6254, 6256], [5, 6559, 8335],
+    [6, 4925, 4929], [7, 81, 92], [8, 2731, 2733]]) {
+    for (const base of [9026 + offset, 9040 + offset]) assert.deepEqual([defs[base].anims.attack, defs[base].anims.death], [attack, death], defs[base].name);
+  }  // The dark beast's shot: crystal_dark_beast_range_travel (1705, corrupted 1706) at 76 -> 94 on the wire, angle 8, progress 128.
+  const { NpcDefinitionLoader } = require('../dist/game/definition/loader/impl/NpcDefinitionLoader');
+  for (const [id, projectile] of [[9034, 1705], [9048, 1706]]) {
+    const arc = NpcDefinitionLoader.projectileArc(defs[id].projectileArc);
+    assert.deepEqual([defs[id].projectile, arc.startHeight * 4, arc.endHeight * 4, arc.angle, arc.progress], [projectile, 76, 94, 8, 128], defs[id].name);
   }
 });
 
@@ -1976,7 +2172,7 @@ test('the chest gives the waiting reward once, and needs a free slot', () => {
   Rewards.setReward(player, 'regular', 'completed');
   assert.equal(player.varbits.get(9179), 1, 'the chest shows loot');
   while (player.inventory.getFreeSlots() > 0) player.inventory.adds(1);
-  Rewards.openChest(player, seeded(2));
+  Rewards.openChest(player, seeded(2)); TaskManager.process(); // the loot a tick after the open
   assert.ok(Rewards.waitingReward(player), 'kept for later');
   player.inventory.resetItems();
   const tracked = [];
@@ -1986,7 +2182,7 @@ test('the chest gives the waiting reward once, and needs a free slot', () => {
     return origEmit?.(name, payload);
   };
   try {
-    Rewards.openChest(player, seeded(2));
+    Rewards.openChest(player, seeded(2)); TaskManager.process(); // the loot a tick after the open
     assert.ok(player.inventory.contains(Rewards.ID.CRYSTAL_SHARD));
     assert.equal(Rewards.waitingReward(player), null);
     assert.equal(player.varbits.get(9179), 0);
@@ -1994,7 +2190,7 @@ test('the chest gives the waiting reward once, and needs a free slot', () => {
     assert.equal(tracked[0].source, 12);
     assert.equal(tracked[0].category, 3);
     assert.ok(tracked[0].items.length > 0);
-    Rewards.openChest(player, seeded(2));
+    Rewards.openChest(player, seeded(2)); TaskManager.process(); // the loot a tick after the open
     assert.equal(tracked.length, 1, 'reopening empty chest tracks nothing');
   } finally {
     Shared.api().emitCustomEvent = origEmit;
@@ -2032,6 +2228,7 @@ test('the lobby chest opens by its multiloc id, and ::gauntletreward fills it', 
   assert.deepEqual(Rewards.waitingReward(player), { mode: 'corrupted', kind: 'completed' });
   // The click carries the multiloc's id (37341), as the server logged.
   hooks.objects['Reward Chest'].Open({ player, objectId: 37341 });
+  TaskManager.process(); // the loot a tick after the open, which takes the reward
   assert.equal(Rewards.waitingReward(player), null, 'opened');
   assert.ok(player.inventory.contains(Rewards.ID.GAUNTLET_CAPE));
 });
@@ -2059,7 +2256,7 @@ test("a chest reward that overflows to the floor keeps its own ground options; o
     Rewards.setReward(player, 'corrupted', 'completed');
     while (player.inventory.getFreeSlots() > 1) player.inventory.adds(1);
     hooks.groundOptions = [];
-    Rewards.openChest(player, seeded(3));
+    Rewards.openChest(player, seeded(3)); TaskManager.process(); // the loot a tick after the open
     const orb = hooks.groundOptions.find((entry) => entry.id === ORB);
     assert.ok(orb, 'the orb overflowed to the floor');
     assert.deepEqual(orb.options, ground);
@@ -2082,7 +2279,7 @@ test('the chest gives the cape over a cape placeholder in a real bank, and not o
     player.getBank(0).setItem(0, new Item(Rewards.ID.GAUNTLET_CAPE, amount));
     assert.equal(player.getBank(0).contains(Rewards.ID.GAUNTLET_CAPE), true, 'the real bank holds the cape id');
     Rewards.setReward(player, 'corrupted', 'completed');
-    Rewards.openChest(player, seeded(6));
+    Rewards.openChest(player, seeded(6)); TaskManager.process(); // the loot a tick after the open
     return player.getInventory().contains(Rewards.ID.GAUNTLET_CAPE);
   };
   assert.equal(open(0), true, 'a placeholder (amount 0) is no cape');
@@ -2357,6 +2554,69 @@ test('Echo Hunllef: in perfected armour each hit is up to 35, or 7 against the r
     fight.hitPlayer(player, 'ranged', false, 3);
     assert.equal(rolls, 1, 'one roll otherwise');
     assert.equal(player.damage.at(-1), 35);
+  } finally {
+    run.end('exit');
+  }
+});
+
+test("Echo Hunllef: its shots read the protection prayer up as the attack's tick ends, not as they land (237/01158)", () => {
+  const { player, run, fight } = echoRun('EchoPrayerAtFire');
+  const missiles = PrayerHandler.PROTECT_FROM_MISSILES, magic = PrayerHandler.PROTECT_FROM_MAGIC;
+  try {
+    run.startBossPhase();
+    fight.stop(); // only these attacks
+    fight.random = () => 0.999;
+    const tier = Hunllef.armourTier(player, fight.mode);
+    const shot = (attack, clicks) => {
+      player.damage.length = 0;
+      attack();
+      clicks();
+      return player.damage;
+    };
+    fight.style = 'ranged';
+    const ranged = () => fight.standardAttack(player);
+    // 82 attacks whose prayer went up the tick after: 31% let a hit of 12 or more through, as with none up (33%).
+    assert.deepEqual(shot(ranged, () => { ticks(1); player.prayers[missiles] = true; ticks(6); }), Array(2).fill(fight.attackCap(false, tier, 'ranged')),
+      'a prayer up the tick after does not protect');
+    // 128 whose prayer went up on the attack's own tick: 2%, as with it up throughout.
+    player.prayers[missiles] = false;
+    assert.deepEqual(shot(ranged, () => { player.prayers[missiles] = true; ticks(6); }), Array(2).fill(fight.attackCap(true, tier, 'ranged')),
+      "a prayer up on the attack's own tick protects");
+    assert.deepEqual(shot(ranged, () => { ticks(1); player.prayers[missiles] = false; ticks(6); }), Array(2).fill(fight.attackCap(true, tier, 'ranged')),
+      'a prayer dropped after its tick still protects');
+    // The prayer-disabling shot too.
+    player.prayers[magic] = false;
+    assert.deepEqual(shot(() => fight.disablingAttack(player), () => { player.prayers[magic] = true; ticks(6); }), [fight.attackCap(true, tier, 'magic')],
+      "the disabling shot: up on the attack's own tick protects");
+  } finally {
+    run.end('exit');
+  }
+});
+
+test("Echo Hunllef: an orange tornado that turns the prayer off the tick after an attack doesn't undo the attack's prayer (237/01158)", () => {
+  const { player, run, fight } = echoRun('EchoPrayerOrange');
+  const missiles = PrayerHandler.PROTECT_FROM_MISSILES;
+  try {
+    run.startBossPhase();
+    fight.nextAttack = Infinity; fight.nextPattern = Infinity; fight.nextSummon = Infinity;
+    while (fight.orange.length === 0) ticks(1);
+    fight.random = () => 0.999;
+    const tier = Hunllef.armourTier(player, fight.mode);
+    const [, tornadoMax] = Hunllef.TORNADO_DAMAGE.corrupted[tier];
+    const attack = (onTornado) => {
+      player.damage.length = 0;
+      player.prayers[missiles] = true;
+      fight.style = 'ranged';
+      fight.standardAttack(player);
+      if (onTornado) player.moveTo(fight.orange[0].npc.getLocation());
+      ticks(6);
+      return player.damage;
+    };
+    const prayed = fight.attackCap(true, tier, 'ranged');
+    assert.deepEqual(attack(false), [prayed, prayed], 'away from the tornado');
+    // Seven such attacks hit 6 at most (ticks 10723, 25700, 29041, 30834, 33132, 33298, 35529).
+    assert.deepEqual(attack(true), [tornadoMax, prayed, prayed], 'the tornado hurts and turns the prayer off, the shots stay prayed');
+    assert.equal(player.prayers[missiles], false, 'the tornado turned the prayer off');
   } finally {
     run.end('exit');
   }
@@ -2755,9 +3015,11 @@ test('Echo Hunllef chest preserves normal corrupted rewards and saved uniques wi
   Shared.api().emitCustomEvent=(name,event)=>{if(name==='npc-drops:roll')seen.push(event.source)};
   Rewards.setReward(player,'corrupted','completed',[{itemId:I.CORRUPTED_SCEPTRE,amount:1}]);
   const persisted=JSON.parse(JSON.stringify(Rewards.waitingReward(player)));player.setAttribute(Rewards.ATTR_REWARD,persisted);
-  Rewards.openChest(player,seeded(3));assert.ok(player.inventory.contains(I.CORRUPTED_SCEPTRE)||hooks.ground.includes(I.CORRUPTED_SCEPTRE));
+  Rewards.openChest(player,seeded(3)); TaskManager.process(); // the loot a tick after the open
+  assert.ok(player.inventory.contains(I.CORRUPTED_SCEPTRE)||hooks.ground.includes(I.CORRUPTED_SCEPTRE));
   assert.equal(player.inventory.contains(Rewards.ID.CRYSTAL_SHARD),true);assert.deepEqual(seen,[undefined]);
-  assert.equal(Rewards.waitingReward(player),null);Rewards.openChest(player);assert.equal(seen.length,1);
+  assert.equal(Rewards.waitingReward(player),null);Rewards.openChest(player); TaskManager.process(); // the loot a tick after the open
+  assert.equal(seen.length,1);
 });
 
 test('Gauntlet entry stores a real player\'s carried slots instead of requiring the bank (#6708)', t => {
@@ -3006,8 +3268,11 @@ test('real JSON writes preserve original gear and the recovery record across a f
     persistence.save(p, 'gauntlet-mid-run'); await persistence.flush();
     TaskManager.cancelTasks(p); Run.forgetRun(run); run.map.destroy(); p.setRegistered(false); // An interrupted process cannot finish its old fade or write again.
     const freshBackend = new plugin.JsonPlayerPersistence(), saved = freshBackend.load(p.getUsername());
-    assert.ok(saved.attributes[EquipmentStore.ESCROW_ATTRIBUTE], 'the real backend committed escrow before the kit');
-    assert.equal(saved.attributes[EquipmentStore.ESCROW_ATTRIBUTE].stored, true);
+    assert.equal(EquipmentStore.ESCROW_ATTRIBUTE in saved.attributes, false, 'a save made in a run holds the original gear itself');
+    const whole = new Player(null); saved.applyToPlayer(whole); assert.deepEqual(originals(whole), before);
+    // A save from before that holds the kit, with the original gear in its recovery record.
+    saved.setInventory(p.getInventory().getCopiedItems()); saved.setEquipment(p.getEquipment().getCopiedItems());
+    saved.attributes[EquipmentStore.ESCROW_ATTRIBUTE] = JSON.parse(JSON.stringify(p.getAttribute(EquipmentStore.ESCROW_ATTRIBUTE)));
     const fresh = new Player(null); fresh.setUsername(p.getUsername()); saved.applyToPlayer(fresh);
     const sender = new Proxy({}, { get: () => () => sender }); fresh.getPacketSender = () => sender;
     const refreshedWeapons = [], assign = Shared.core().WeaponInterfaceManager.assign;
@@ -3067,6 +3332,49 @@ test('native Gauntlet kit retains the selected carried flask, activates it witho
   run.end('exit', { fade: false });
   assert.deepEqual(originals(p), before);
   assert.equal(p.getInventory().getAmount(flask), 1);
+});
+
+for (const [label, league, picks, module, option, itemId] of [
+  ['the Minion whistle (Leagues VI)', 6, { 7: 2 }, 'Minion', 'Blow', () => I.MINION_WHISTLE],
+  ['the Guardian horn (Leagues V)', 5, { 7: 2 }, 'Guardian', 'Summon', () => 50001],
+  ["the Sage's axe (Leagues VI Executioner)", 6, { 7: 1 }, 'Executioner', null, () => I.SAGES_AXE],
+]) test(`native Gauntlet kit keeps ${label}${option ? ', and summons inside the instance' : ''}`, async t => {
+  const { PlayerSession } = require('../dist/net/PlayerSession'), { ClientConnection } = require('../dist/net/NetworkBuilder');
+  const core = PluginManager.getCoreApi(), channel = { kind: 'test', remoteAddress: '127.0.0.1', isOpen: () => true, send: () => true, close() {}, onData() {}, onError() {}, onClose() {} };
+  const session = new PlayerSession(channel), p = new Player(session), connection = new ClientConnection(channel);
+  session.setPlayer(p); connection.player = p;
+  const name = `kit${module.toLowerCase().slice(0, 8)}`;
+  p.setUsername(name); p.setLongUsername(core.Misc.stringToLongBigInt(name)); p.setProfile('league');
+  p.setAttribute('bot-skip-persistence', true); p.setAttribute('league:relics', picks);
+  p.setAttribute(Lobby.ATTR_SPOKEN_TO_BRYN, true); songQuest.setStage(p, songQuest.completionValue);
+  p.setLocation(new Location(3032, 6127, 1));
+  Shared.bind(nativeApi);
+  nativeApi.onCustomEvent('league:profile', request => { if (request.player === p) request.league = league; });
+  require('../plugins/modes/leaguerelics/Common.LeagueRelics').init(nativeApi);
+  require(`../plugins/modes/leaguerelics/${module}.LeagueRelics`)(nativeApi);
+  // The Guardian horn is a custom item, named by data/definitions/custom-items.json.
+  require('../dist/game/cache/CacheDefinitions').CacheDefinitions.registerCustomItems(require('../data/definitions/custom-items.json'));
+  core.ItemDefinition.registerCustom(50001, -1, {});
+  const item = itemId();
+  p.getInventory().setItem(20, new core.Item(item, 1)); const before = originals(p);
+  assert.equal(core.World.getPlayers().add(p), true);
+  t.after(() => { Run.runOf(p)?.end('logout', { fade: false }); core.World.getPlayers().remove(p); TaskManager.cancelTasks(p); });
+  for (let i = 0; i < 4 && p.isNeedsPlacement(); i++) core.World.process();
+  await connection.dispatch([{ type: 'object_option', id: 36083, x: 3032, y: 6128, clickType: 1 }]); connection.processTurnPackets();
+  for (let i = 0; i < 12 && !Run.runInside(p); i++) core.World.process();
+  const run = Run.runInside(p); assert.ok(run);
+  assert.equal(p.getInventory().getAmount(item), 1);
+  if (option) {
+    const area = p.getPrivateArea(); assert.ok(area);
+    const slot = p.getInventory().getItems().findIndex(entry => entry?.getId() === item);
+    await connection.dispatch([{ type: 'inventory_action', widgetId: 149 << 16, slot, itemId: item, option, optionIndex: 1 }]); connection.processTurnPackets();
+    core.World.process();
+    const followers = [...core.World.getNpcs()].filter(npc => npc?.getOwner?.() === p && npc.isPet());
+    assert.equal(followers.length, 1);
+    assert.equal(followers[0].getPrivateArea(), area);
+  }
+  run.end('exit', { fade: false });
+  assert.deepEqual(originals(p), before);
 });
 
 test('Gauntlet gear command cannot replace original items during entry or recovery waits', async t => {

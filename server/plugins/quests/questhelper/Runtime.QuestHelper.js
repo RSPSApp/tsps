@@ -25,7 +25,7 @@ const record=v=>v&&typeof v==='object'&&!Array.isArray(v);
 function helperConfig(value){if(!record(value))return undefined;const out={};for(const [key,v] of Object.entries(value).slice(0,64))if(/^[A-Za-z][A-Za-z0-9]{0,63}$/.test(key)&&(typeof v==='boolean'||Number.isSafeInteger(v)))out[key]=v;return out;}
 function lockSection(value){return record(value)&&Number.isSafeInteger(value.section)&&value.section>=0&&value.section<4096&&typeof value.locked==='boolean'?{section:value.section,locked:value.locked}:undefined;}
 const status=(q,p)=>q.isComplete(p)?'FINISHED':q.isStarted(p)?'IN_PROGRESS':'NOT_STARTED';
-function items(container){return container.getItems().flatMap((item,slot)=>item&&item.getId()>0&&item.getAmount()>0?[{id:item.getId(),quantity:item.getAmount(),slot}]:[]);}
+function items(container){return container.getItems().flatMap((item,slot)=>item&&item.getId()>=0&&item.getAmount()>0?[{id:item.getId(),quantity:item.getAmount(),slot}]:[]);}
 const MAX_EVENTS=1024;
 const WIDGET_CHILD_KEYS=['children','staticChildren','dynamicChildren','nestedChildren'];
 /**
@@ -142,8 +142,9 @@ class QuestHelperRuntime {
    // Values already discovered for this route, refreshed from the server on every call: the chain
    // is walked once, not once per tool call.
    state.requested??=new Set();
-   if(state.requested.size&&this.fillRequests){
-    const seeded=this.fillRequests(player,[...state.requested].map(id=>({kind:'varbit',id})),snapshot);
+   state.requestedObjects??=new Set();
+   if((state.requested.size||state.requestedObjects.size)&&this.fillRequests){
+    const seeded=this.fillRequests(player,[...[...state.requested].map(id=>({kind:'varbit',id})),...[...state.requestedObjects].map(id=>({kind:'objectDefinitions',id}))],snapshot);
     if(seeded)snapshot=seeded.snapshot;
    }
    for(;;){
@@ -168,8 +169,10 @@ class QuestHelperRuntime {
     const signature=JSON.stringify(requests);
     const filled=requests.length&&this.fillRequests&&rounds<MAX_REQUEST_ROUNDS?this.fillRequests(player,requests,snapshot):null;
     // No new value to learn and the same ask again: the chain is stuck, report it rather than spin.
-    if(!filled||(signature===lastRequests&&!filled.ids.some(id=>!state.requested.has(id)))){unresolved=requests;break;}
+    const learned=filled&&(filled.ids.some(id=>!state.requested.has(id))||(filled.objectIds??[]).some(id=>!state.requestedObjects.has(id)));
+    if(!filled||(signature===lastRequests&&!learned)){unresolved=requests;break;}
     for(const id of filled.ids)state.requested.add(id);
+    for(const id of filled.objectIds??[])state.requestedObjects.add(id);
     snapshot=filled.snapshot;unresolved=filled.unsupported;rounds+=1;lastRequests=signature;
    }
    if(this.agents.get(player)!==state)throw new Error('Quest Helper session was closed while evaluating');

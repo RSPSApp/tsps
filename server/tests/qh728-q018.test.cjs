@@ -256,13 +256,19 @@ test('q018 every conversation, line and option the units name is on the transcri
       assert.ok(call === 'variant' ? S.variant(name) : S[call](name, words), `${file}: ${name}`);
       checked++;
     }
+    // Whole variants named as strings (S.talk's, the tutors' and the optional stops' maps).
+    for (const [, name] of text.matchAll(/["`]((?:out-of-the-dark|a-tour-of-lumbridge|ham-infiltrators|ham-seek|the-power-of-the-tears|showdown-with-sigmund)-[a-z0-9-]+)["`]/g)) {
+      assert.ok(S.variant(name), `${file}: ${name}`);
+      checked++;
+    }
   }
   assert.ok(checked > 50, `checked ${checked}`);
 });
 
 test('q018 a variant\'s bare menu options get the answers on the NPC\'s own page', () => {
   const S = steps();
-  for (const name of ['a-tour-of-lumbridge-kazgar', 'a-tour-of-lumbridge-cook', 'ham-infiltrators-talking-to-ham-guard-near-the-door']) {
+  // The Cook goes on with his own talk from his menu, as the tutors do (Tour.DeathToTheDorgeshuun).
+  for (const name of ['a-tour-of-lumbridge-kazgar', 'ham-infiltrators-talking-to-ham-guard-near-the-door']) {
     const menu = S.answered(name, S.variant(name)).find(step => step.options);
     assert.ok(menu, name);
     for (const option of menu.options) assert.ok(option.steps?.length > 0, `${name}: ${option.text}`);

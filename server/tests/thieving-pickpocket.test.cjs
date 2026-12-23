@@ -67,7 +67,7 @@ let runePouchAnswer = null;
 const tracked = [];
 const failures = [];
 Thieving.register({
-    core: { ...PluginManager.getCoreApi(), CombatFactory: combat, TaskManager: { submit: (task) => { task.setRunning(true); submitted.push(task); } } },
+    core: { ...PluginManager.getCoreApi(), CombatFactory: combat, TaskManager: { submit: (task) => { task.setRunning(true); if (!task.clickMarker) submitted.push(task); } } },
     onCustomEvent: () => {},
     persistAttribute() {}, onPlayerLogin() {}, onPlayerLogout() {}, onServerStartup() {},
     onNpcDialogueVariant() {}, onNpcDialogueCondition() {}, onItemOnNpc() {},
@@ -605,6 +605,22 @@ test('the rogue outfit: the full set doubles loot; a doubled coin pouch adds its
     const noSet = player();
     giveLoot(noSet, rogue, [{ id: I.AIR_RUNE, amount: 8 }], () => 0);
     assert.equal(noSet.inv.getAmount(I.AIR_RUNE), 8);
+});
+
+test("the rogue outfit's doubling says so (rsprox 669231df t7031); no other doubling does", () => {
+    const { giveLoot } = Pickpocket._test;
+    const line = 'spam: Your rogue clothing allows you to steal twice as much loot!';
+    const rogue = DATA.targets.find((t) => t.key === 'rogue');
+    const runes = () => [{ id: I.AIR_RUNE, amount: 8 }];
+    const said = (who, target, roll, multiplier) => { log.length = 0; giveLoot(who, target, runes(), () => roll, multiplier); return log.filter((entry) => entry === line).length; };
+    const mask = { [Equipment.HEAD_SLOT]: I.ROGUE_MASK };
+    assert.equal(said(player({ worn: mask }), rogue, 0), 1, 'one piece, a lucky roll');
+    assert.equal(said(player({ worn: mask }), rogue, 0.999), 0, 'one piece, no luck');
+    assert.equal(said(player(), rogue, 0, 2), 0, 'a league multiplier alone');
+    assert.equal(said(player({ worn: mask }), { ...rogue, single: true }, 0), 0, 'loot that is never doubled');
+    log.length = 0;
+    giveLoot(player({ worn: mask }), rogue, [{ id: I.AIR_RUNE, amount: 1, clue: true }], () => 0);
+    assert.ok(!log.includes(line), 'a clue alone');
 });
 
 test('the dodgy necklace prevents a stun and uses a charge; the tenth crumbles it', () => {

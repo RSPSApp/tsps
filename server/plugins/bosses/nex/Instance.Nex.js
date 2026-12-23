@@ -385,7 +385,7 @@ function leave(player) {
 
 function attachInstance(api) {
   api.persistAttribute(Common.SKIP_WARNING_ATTRIBUTE, false);
-  api.persistAttribute(Common.INSTANCE_ATTRIBUTE, false);
+  api.persistAttribute(Common.INSTANCE_ATTRIBUTE, false, { boundToPlace: true });
   api.onPlayerLogin(recoverOnLogin);
 }
 

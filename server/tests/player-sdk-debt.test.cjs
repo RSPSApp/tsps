@@ -46,7 +46,6 @@ const CEILINGS = {
     liveSkills: [1, "a stat packet's values, recorded as the sender sends them (what the packet carries), and the snapshot the client got at login before the mirror started"],
   },
   "Messages.PlayerSdk.js": { botFlag: [1, "a stand-in for the prayer table's Ruinous Powers book lookup, answered from the client's own varbit: no server read"] },
-  "Movement.PlayerSdk.js": { liveMovement: [1, "an own-player admin action for the agent MCP (HACKS: it throws for a script)"] },
   "NpcClusters.PlayerSdk.js": Object.fromEntries(["entities", "instance", "ownTile"].map((kind) => [kind, [1,
     "the NPC map: where the world's NPCs spawn (the content plugins' startup spawns are not in the spawn files), read once as static world knowledge, like the wiki's; never an NPC's live state"]])),
   "ObjectReach.PlayerSdk.js": { instance: [1,
@@ -55,13 +54,12 @@ const CEILINGS = {
   "Queries.PlayerSdk.js": {
     entities: [3, ELSEWHERE], boats: [3, ELSEWHERE], ownTile: [4, ELSEWHERE], liveMovement: [9, ELSEWHERE], liveSkills: [7, ELSEWHERE],
     handles: [11, HANDLES],
+    instance: [1, "which instance a player is in (PLAN_READS, the plan's trigger and briefing; never on a script's sdk): Pest Control's area is on the real map, so its client is not told of one"],
     planReads: [3, "the plan's rosters (realPlayers, realPlayersInWilderness, allPlayers): PLAN_READS, never on a script's sdk"],
     botFlag: [6, "isBot, online and a bot's owner (PLAN_READS, the plan's), the plan's rosters, and the saved script-attribute store (script notes)"],
-    events: [2, "the agent MCP's ask (plugin questions) and the bot host's immediate client's event plumbing"],
+    events: [1, "the agent MCP's ask (plugin questions) and the bot host's immediate client's event plumbing"],
   },
   "ScriptRuntime.PlayerSdk.js": {
-    ownTile: [1, "the bot host's progress watchdog (is a deployed bot moving), not a script read"],
-    liveSkills: [1, "the bot host's progress watchdog (is a deployed bot gaining experience), not a script read"],
     botFlag: [1, "the bot host deploys a script with its saved parameters (a persisted attribute)"],
   },
   "Sdk.PlayerSdk.js": {
@@ -70,10 +68,13 @@ const CEILINGS = {
   },
 };
 
-const count = (file, kind) => (strip(fs.readFileSync(path.join(DIR, file), "utf8")).match(KINDS[kind]) ?? []).length;
+const Files = require("./helpers/sdk-files.cjs");
+const OWNED = Files.owned();
+// A core and its topic files count together (Queries.PlayerSdk.js includes client/read/, client/queries/ ...).
+const count = (file, kind) => (OWNED.get(file) ?? []).reduce((sum, text) => sum + (strip(text).match(KINDS[kind]) ?? []).length, 0);
 
 test("no file of the SDK touches more live server objects than its ceiling, and every file is counted", () => {
-  const files = fs.readdirSync(DIR).filter((name) => name.endsWith(".js") && name !== "Reasons.PlayerSdk.js"); // the reasons are prose
+  const files = [...OWNED.keys()].filter((name) => name !== "Reasons.PlayerSdk.js"); // the reasons are prose
   const failures = [];
   for (const file of files) {
     for (const kind of Object.keys(KINDS)) {

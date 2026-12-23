@@ -3,7 +3,7 @@
   "source": "https://oldschool.runescape.wiki/w/Shortcuts",
   "shortcuts": [
     {
-      "name": "Wilderness Agility Course door (to the course)",
+      "name": "Wilderness Agility Course door (to the course)", "shortcut": false,
       "object": 23555,
       "level": 52,
       "route": [2998,3916,0],
@@ -1336,7 +1336,7 @@
       }
     },
     {
-      "name": "Climbing rocks (Agility Pyramid)",
+      "name": "Climbing rocks (Agility Pyramid)", "shortcut": false,
       "object": [11948,11949],
       "at": [[3335,2826,0],[3335,2827,0],[3335,2828,0],[3335,2829,0],[3337,2826,0],[3337,2827,0],[3337,2828,0],[3337,2829,0],[3349,2827,0],[3349,2828,0],[3349,2829,0],[3351,2827,0],[3351,2828,0],[3351,2829,0]],
       "level": 30,
@@ -1893,29 +1893,86 @@
     },
     {
       "name": "Rope bridge (Neitiznot)",
-      "object": [21306,21307,21308,21309,21310,21311,21312,21313,21314,21315],
-      "level": 40,
-      "render": "BALANCE_WALK",
+      "object": [21306,21307,21308,21309,21310,21311,21312,21313],
+      "level": 1,
       "script": "neitiznotRopeBridge",
-      "params": {"length":9}
+      "note": "rsprox capture 3026 ticks 11-18 (21306), 1536-1543 (21312) and 2222-2230 (21310) northwards, 243/970784 ticks 4374-4381 (21311) and 4449-4456 (21313) southwards: an ordinary walk with no pose, animation, message, Agility level or XP"
+    },
+    {
+      "name": "Rope bridge (Central Fremennik Isles mine)",
+      "object": [21314,21315],
+      "level": 40,
+      "note": "The Agility level is the Wiki's (Rope bridge (Neitiznot)). rsprox capture 3026, ticks 924-932 northwards and 1514-1522 southwards: three steps onto the bridge, a tick, the ice troll caves' three-tile jump and three steps off, with no message or XP",
+      "between": {
+        "ends": [[2378,3839,0],[2378,3848,0]],
+        "cross": {
+          "forward": [
+            {"walk":[[2378,3842]]},
+            {"faceDir":"north"},
+            {"wait":1},
+            {"sound":2465,"delay":20},
+            {"move":[2378,3845],"anim":"PYRAMID_JUMP","delay":20,"speed":[53,85],"ticks":0},
+            {"tele":[2378,3845],"preserveForceMovement":true},
+            {"wait":1},
+            {"walk":[[2378,3848]]},
+            {"faceDir":"north"}
+          ],
+          "back": [
+            {"walk":[[2378,3845]]},
+            {"faceDir":"south"},
+            {"wait":1},
+            {"sound":2465,"delay":20},
+            {"move":[2378,3842],"anim":"PYRAMID_JUMP","delay":20,"speed":[53,85],"ticks":0},
+            {"tele":[2378,3842],"preserveForceMovement":true},
+            {"wait":1},
+            {"walk":[[2378,3839]]},
+            {"faceDir":"south"}
+          ]
+        }
+      }
     },
     {
       "name": "Rope bridge (Ice troll caves, Fremennik Isles)",
       "object": [21316,21317],
       "level": 1,
-      "note": "rsprox capture 3026 tick 2917: no Agility level, XP or message; a step onto the bridge end, then a three-tile Agility Pyramid gap jump, the same as the cave's other rope bridge (21318/21319, ticks 2291, 2440, 2449). Both ends (2385,10260 and 2385,10263) are blocked in the map's collision, so the player is routed beside them and stepped on",
+      "note": "rsprox capture 3026 tick 2917: no Agility level, XP or message; a step onto the bridge end, a three-tile Agility Pyramid gap jump, then (tick 2920, with no click) a step off the far end, the same as the cave's other rope bridge (21318/21319, ticks 2291, 2440, 2449). Both ends (2385,10260 and 2385,10263) are blocked in the map's collision, so the player is routed beside them and stepped on",
       "between": {
         "ends": [[2385,10259,1],[2385,10264,1]],
         "cross": {
           "forward": [
             {"walk":[[2385,10260]]},
             {"sound":2465,"delay":20},
-            {"move":[2385,10263],"anim":"PYRAMID_JUMP","delay":20,"speed":[53,85],"ticks":3}
+            {"move":[2385,10263],"anim":"PYRAMID_JUMP","delay":20,"speed":[53,85],"ticks":3},
+            {"walk":[[2385,10264]]}
           ],
           "back": [
             {"walk":[[2385,10263]]},
             {"sound":2465,"delay":20},
-            {"move":[2385,10260],"anim":"PYRAMID_JUMP","delay":20,"speed":[53,85],"ticks":3}
+            {"move":[2385,10260],"anim":"PYRAMID_JUMP","delay":20,"speed":[53,85],"ticks":3},
+            {"walk":[[2385,10259]]}
+          ]
+        }
+      }
+    },
+    {
+      "name": "Rope bridge (Ice Troll King's lair, Fremennik Isles)",
+      "object": [21318,21319],
+      "level": 1,
+      "note": "rsprox capture 3026 ticks 2291 (west), 2440 (east) and 2449 (west): the same step on, three-tile gap jump and step off as the caves' north bridge (21316/21317), sound 2465 with delay 20, no Agility level, XP or message. Both ends (2394,10258 and 2397,10258) are blocked in the map's collision, so the player is routed beside them and stepped on",
+      "between": {
+        "ends": [[2393,10258,1],[2398,10258,1]],
+        "cross": {
+          "forward": [
+            {"walk":[[2394,10258]]},
+            {"sound":2465,"delay":20},
+            {"move":[2397,10258],"anim":"PYRAMID_JUMP","delay":20,"speed":[53,85],"ticks":3},
+            {"walk":[[2398,10258]]}
+          ],
+          "back": [
+            {"walk":[[2397,10258]]},
+            {"sound":2465,"delay":20},
+            {"move":[2394,10258],"anim":"PYRAMID_JUMP","delay":20,"speed":[53,85],"ticks":3},
+            {"walk":[[2393,10258]]}
           ]
         }
       }

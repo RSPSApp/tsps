@@ -73,17 +73,58 @@ const cycle = () => core.World.getProcessCycle();
 
 const OVERLAY_ATMOSPHERE_UID = (161 << 16) | 1;
 const FADE_OVERLAY = 174;
+const FADE_MESSAGE_UID = (FADE_OVERLAY << 16) | 4;
 const FADE_SCRIPT = 948;
 const FADE_CYCLES = 50;
 
-/** The screen fading to black (`out`) or back (rsprox: fade_overlay script 948, 50 cycles). */
+/** The screen fading to black (`out`) or back, its message blank and the health bar hidden (rsprox: fade_overlay script 948, 50 cycles). */
 function fade(player, out) {
   const args = out ? [0, 255, 0, 0, FADE_CYCLES] : [0, 0, 0, 255, FADE_CYCLES];
+  player.getPacketSender().sendString("", FADE_MESSAGE_UID);
   player.getPacketSender().sendSubInterface(OVERLAY_ATMOSPHERE_UID, FADE_OVERLAY, 1, { postScripts: [{ scriptId: FADE_SCRIPT, args }] });
+  api.emitCustomEvent("boss-hud:reset", { player });
 }
 
 function closeFade(player) {
   player.getPacketSender().closeSubInterface(OVERLAY_ATMOSPHERE_UID);
+}
+
+/** Sends one of the data's varbits by its key there. */
+function sendVarbit(player, key, value) {
+  player.getPacketSender().sendVarbit(ids.varbits[key], value);
+}
+
+const busyPlayers = new WeakSet();
+
+/** Tells the client whether the player is busy: with the challenge menu open, and through the entry. */
+function setBusy(player, busy) {
+  if (busyPlayers.has(player) === busy) return;
+  if (busy) busyPlayers.add(player);
+  else busyPlayers.delete(player);
+  sendVarbit(player, "busy", busy ? 1 : 0);
+}
+
+/** Shuffle, the music mode of the recordings the entry's songs are from: the other modes keep the area's own music. */
+function inShuffleMode(player) {
+  const { Music } = core;
+  return player.getAudioSettings?.()?.[Music.MODE_VARP] === Music.SHUFFLE_MODE;
+}
+
+/** Holds the area music back, or lets it go. */
+function holdMusic(player, held) {
+  player.setAttribute(core.PlayerSession.MUSIC_HOLD_ATTRIBUTE, held);
+}
+
+function silence(player) {
+  const { Music } = core;
+  player.getSession().setCurrentMusicTrack(-1);
+  player.getPacketSender().sendSong(Music.SILENCE_TRACK, data.music.silenceFades).sendConfig(Music.CURRENT_TRACK_VARP, -1);
+}
+
+/** Plays a song as the current track: Shuffle goes on to its next one when it ends. */
+function playSong(player, track, fades) {
+  player.getSession().setCurrentMusicTrack(track);
+  player.getPacketSender().sendSong(track, fades);
 }
 
 /** "M:SS.t" for a duration in game ticks (0.6 s each), as the challenge lines print it. */
@@ -98,12 +139,18 @@ function formatTicks(ticks) {
  * "m:ss.cc", as the Infinite Challenge's time line prints it (rsprox 227/00227: "0:22.80"); a
  * whole second drops the hundredths (227/910572: "0:30").
  */
-function formatCentis(ticks) {
+function formatCentis(ticks, keepZeros = false) {
   const centis = Math.max(0, Math.round(ticks * 60));
   const minutes = Math.floor(centis / 6000);
   const seconds = Math.floor((centis % 6000) / 100);
   const whole = `${minutes}:${String(seconds).padStart(2, "0")}`;
-  return centis % 100 === 0 ? whole : `${whole}.${String(centis % 100).padStart(2, "0")}`;
+  return centis % 100 === 0 && !keepZeros ? whole : `${whole}.${String(centis % 100).padStart(2, "0")}`;
+}
+
+/** How long a failed challenge lasted: "0:03.00" with precise timing on (rsprox.net 3886), else as the other lines. */
+function survivedTime(player, ticks) {
+  const precise = player.getPacketSender().getVarbit?.(ids.varbits.preciseTiming) === 1;
+  return precise ? formatCentis(ticks, true) : formatTicks(ticks);
 }
 
 /** "First" to "Sixth", and "Infinite" for the Infinite Challenge. */
@@ -164,7 +211,7 @@ function honorific(player) {
 }
 
 module.exports = {
-  init, later, cycle, toLocation, fade, closeFade, formatTicks, formatCentis, ordinal, message, NUMBER_WORDS, randomInt, inBox, completions, completedAllSix, defeatedZuk, caste, honorific,
+  init, later, cycle, toLocation, fade, closeFade, sendVarbit, setBusy, inShuffleMode, holdMusic, silence, playSong, survivedTime, formatTicks, formatCentis, ordinal, message, NUMBER_WORDS, randomInt, inBox, completions, completedAllSix, defeatedZuk, caste, honorific,
   inLeague, completionsAttribute, PET_UNLOCK_ATTRIBUTE, MET_ATTRIBUTE, BEST_TIMES_ATTRIBUTE, LAST_COMPLETED_ATTRIBUTE, SIX, INFINITE, SPECIAL, INFINITE_BEST_ATTRIBUTE,
   get api() { return api; },
   get core() { return core; },

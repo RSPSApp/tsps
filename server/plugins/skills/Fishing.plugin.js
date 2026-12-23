@@ -18,7 +18,7 @@ const SpiritFlakes = require("./fishing/SpiritFlakes.Fishing");
 const KarambwanVessel = require("./fishing/Karambwan.Fishing");
 const ClueBottles = require("./fishing/ClueBottles.Fishing");
 const Relocation = require("./fishing/Relocation.Fishing");
-const { pauseForLevelUp, modalPause, actionExperience, giveBonusItem } = require("./SkillActions");
+const { pauseForLevelUp, modalPause, actionExperience, giveBonusItem, scaledTicks } = require("./SkillActions");
 const SkillingTimer = require("./SkillingTimer");
 
 // Ticks per resource roll (Wiki: Game tick/Action lengths): rods 5, net, cage and harpoon
@@ -851,10 +851,10 @@ function findTool(player, tool) {
 }
 
 /** Ticks to the next catch roll: the tool's, as content adjusts it ("fishing:interval", a league relic's faster harpoon). */
-function catchInterval(player, tool) {
+function catchInterval(player, tool, limit = Infinity) {
   const request = { player, ticks: rollInterval(tool), tool };
   pluginApi?.emitCustomEvent("fishing:interval", request);
-  return Math.max(1, request.ticks | 0);
+  return scaledTicks(pluginApi, "Fishing", Math.min(limit, request.ticks | 0));
 }
 
 /**
@@ -913,17 +913,30 @@ function storageRoom(player, itemId) {
   return request.room;
 }
 
+/**
+ * A catch the player keeps, for the collection log: the big fish and Camdozaal's barronite handle. A chromium ingot
+ * from the Stranglewood does not fill its slot (Wiki: Chromium ingot).
+ */
+function logCatch(player, itemId, amount) {
+  if (amount > 0 && itemId !== ItemIds.CHROMIUM_INGOT) pluginApi?.emitCustomEvent("collection-log:obtain", { player, itemId, amount });
+}
+
 /** An open container takes the catch first ("storage:gather"); the rest goes to the inventory. */
 function giveCatch(player, itemId, amount, xp = 0, tool = null, after = undefined) {
   const request = { player, itemId, amount, stored: 0, skill: Skill.FISHING, xp, tool, after };
   pluginApi?.emitCustomEvent("storage:gather", request);
   const stored = Math.max(0, Math.min(amount, request.stored));
-  if (amount === stored) return stored;
+  const bonusAmount = request.bonusAmount ?? 0;
+  if (amount === stored) {
+    logCatch(player, itemId, stored + bonusAmount);
+    return { credited: stored, bonusAmount };
+  }
   const inventory = player.getInventory();
   const item = new Item(itemId, amount - stored);
   const accepted = inventory.getAddableAmount?.(item) ?? item.getAmount();
   inventory.addItem(item);
-  return stored + accepted;
+  logCatch(player, itemId, stored + accepted + bonusAmount);
+  return { credited: stored + accepted, bonusAmount };
 }
 
 /** Messages and returns null when the player can't fish with this tool, else the variant. */
@@ -1149,8 +1162,9 @@ function landCatch(player, tool, variant, caught, spotId = null) {
     const regularCatch = !fish.junk && spotId !== NpcIds.FISHING_SPOT_43;
     const xp = fish.experience * xpMultiplier;
     let credited = 0;
+    let bonusAmount = 0;
     if (!variant.infernal || !InfernalHarpoon.tryCookFish(player, fish.id)) {
-      credited = giveCatch(player, fish.id, amount, xp, tool, after);
+      ({ credited, bonusAmount } = giveCatch(player, fish.id, amount, xp, tool, after));
       spam(player, fish.message(amount));
       // Junk (a casket, an old boot) is no fish, so it is its own event: "fishing:junk"
       // { player, itemId, amount }, for a league's "Obtain a Casket from Fishing" or an old boot.
@@ -1159,7 +1173,7 @@ function landCatch(player, tool, variant, caught, spotId = null) {
     }
     // Ours: a catch the infernal harpoon cooks away still counts (see FISH_CAUGHT_VARP).
     countFish(player, amount);
-    landed.push({ fish, kind, amount, flaked, credited, regularCatch });
+    landed.push({ fish, kind, amount, flaked, credited, bonusAmount, regularCatch });
     if (variant.crystal) {
       CrystalHarpoon.tryUseCharge(player);
     }
@@ -1186,9 +1200,12 @@ function landCatch(player, tool, variant, caught, spotId = null) {
   // Wiki (Heron): a big net catch rolls the pet once per kind of fish in it.
   // A listener may take over the session (the tutorial stops after one catch).
   let stop = false;
-  for (const fish of new Set(landed.map((entry) => entry.fish))) {
-    if (fish.junk) continue;
-    const event = { player, skill: Skill.FISHING, itemId: fish.id, petBase: fish.petBase, barehand: variant.barehand === true, stop: false };
+  const catches = new Map();
+  for (const { fish, amount, bonusAmount } of landed) {
+    if (!fish.junk) catches.set(fish, (catches.get(fish) ?? 0) + amount + bonusAmount);
+  }
+  for (const [fish, amount] of catches) {
+    const event = { player, skill: Skill.FISHING, itemId: fish.id, amount, petBase: fish.petBase, barehand: variant.barehand === true, stop: false };
     pluginApi.emitCustomEvent("fishing:success", event);
     if (event.stop) stop = true;
   }
@@ -1257,7 +1274,7 @@ function startFishing(player, npc, tool, activeSessions) {
 function firstCatchTick(player, tool) {
   const ready = SkillingTimer.readyAt(player, fishingTick);
   if (ready !== undefined && ready >= fishingTick) return Math.max(ready, fishingTick + 1);
-  return fishingTick + Math.min(tool.firstRoll ?? Infinity, catchInterval(player, tool));
+  return fishingTick + catchInterval(player, tool, tool.firstRoll ?? Infinity);
 }
 
 /**
@@ -1410,7 +1427,7 @@ class FishingTask extends Task {
       const stopAfterCatch = landCatch(player, session.tool, variant, catchRequest.caught, session.npcId);
       // A catch uses up a diabolic worm, and the next roll may come a tick sooner (`haste`).
       if (session.tool.haste > 0 && Math.random() < session.tool.haste) {
-        session.nextCatchTick -= 1;
+        session.nextCatchTick = Math.max(this.cycle + 1, session.nextCatchTick - 1);
         SkillingTimer.roll(player, session.nextCatchTick, this.cycle);
       }
       // That catch may have used the last diabolic worm: carry on with sandworms (anglerfishRod).
@@ -1461,6 +1478,9 @@ function endFishingSession({ player }) {
 
 module.exports = {
   name: "Fishing",
+  config: {
+    "Fishing:tickRateMultiplier": require("./SkillActions").tickRateConfig("catch attempts"),
+  },
   SPOT_TOOLS_BY_OPTIONS,
   description: "Fishing at all spot types: nets, cages, harpoons, rods and karambwan vessels, with tool animations, rolls, catches and the fish-caught tracker.",
   register(api) {

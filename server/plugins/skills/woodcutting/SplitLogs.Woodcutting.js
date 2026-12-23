@@ -17,6 +17,8 @@
  * Wiki (Split log): level 56 Woodcutting, boostable; 5 XP per log, with the lumberjack bonus;
  * 3 ticks per log.
  */
+const { scaledTicks } = require("../SkillActions");
+
 const SPLIT_LEVEL = 56;
 const SPLIT_XP = 5;
 const FIRST_TICK = 2;
@@ -117,7 +119,7 @@ function startSplitting(player, amount) {
     player.sendMessage("You need an axe to split arctic pine logs.");
     return;
   }
-  startBatch(player, amount,
+  startBatch(player, amount, "Woodcutting",
     () => player.getInventory().contains(core.ItemIdentifiers.ARCTIC_PINE_LOGS),
     () => {
       const axe = deps.findBestUsableAxe(player);
@@ -127,10 +129,11 @@ function startSplitting(player, amount) {
 }
 
 /** Both stump recipes own the same interruptible activity, including pending tasks. */
-function startBatch(player, amount, canMake, makeOne) {
+function startBatch(player, amount, skill, canMake, makeOne) {
   stopSplitting(player);
   if (!Number.isInteger(amount) || amount <= 0 || !canMake()) return;
   const startLocation = player.getLocation().clone();
+  const interval = scaledTicks(api, skill, INTERVAL_TICKS);
   class StumpTask extends core.Task {
     constructor() {
       super(1, player);
@@ -145,7 +148,7 @@ function startBatch(player, amount, canMake, makeOne) {
         return;
       }
       const tick = ++this.ticks;
-      if (tick < FIRST_TICK || (tick - FIRST_TICK) % INTERVAL_TICKS !== 0) return;
+      if (tick < FIRST_TICK || (tick - FIRST_TICK) % interval !== 0) return;
       if (!makeOne() || --this.remaining <= 0 || !canMake()) this.stop();
     }
     stop() {
@@ -162,7 +165,7 @@ function makeShield(player, amount) {
   stopSplitting(player);
   // The quest owns its gate and recipe; the stump owns the shared activity's lifetime.
   const request = { player, amount, handled: false,
-    start: (count, canMake, makeOne) => startBatch(player, count, canMake, makeOne) };
+    start: (count, canMake, makeOne) => startBatch(player, count, "Crafting", canMake, makeOne) };
   api.emitCustomEvent("woodcutting:stump-shield", request);
   if (request.handled) return;
   const inventory = player.getInventory();

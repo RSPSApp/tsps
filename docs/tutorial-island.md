@@ -14,6 +14,7 @@ The plugin is on in the shipped `world.json`, as in OSRS: every new account star
 Progress is the OSRS `tutorial` varp (281) itself, saved as the attribute `tutorial-island:progress`:
 - **Values:** 1 on the past-experience screen, 2 at the Gielinor Guide, 30 once the Survival Expert has handed over the net, … 680 before the Home Teleport, 1000 when done. Every value is a step in the data file, named in code (`STEP.FISH` is 40).
 - **Old saves:** the old 0–53 stage index (`tutorial.island.stage`) is moved to the step it showed, the first time it's read.
+- **Off the island (ours):** a player part-way through who logs in somewhere else (they left on a world without the island) has finished: they stay there, keep what they carry and get the starter kit.
 - **Admins:** `::tutnext` / `::tutlast` walk the steps.
 
 ## The first login (captured)
@@ -123,6 +124,5 @@ The tutorial's doors and gates never stay open.
 
 - **The display name screen** before the character design.
 - **The returning player's option defaults:** not recorded.
-- **The poll booth's ballot interface** (928). The booth's three boxes are shown.
 - **Music unlocks** on arrival in Lumbridge.
 - **The quest completion scroll** (`questscroll` 153).

@@ -60,6 +60,9 @@ function makeOne(player) {
   inventory.refreshItems();
   player.performAnimation(new core.Animation(seq));
   player.getPacketSender().sendSound(WINE.sound, 1, WINE.soundDelay);
+  // Each jug counts for the leagues' "Create 100 Jugs of Blessed Sunfire Wine" as it is made, before any
+  // blessing (varbit league_task_create_jugs_of_blessed_sunfire_wine, 4054 ticks 3954 and 3958; Wiki).
+  Common.api().emitCustomEvent("items:made", { player, itemId: product, amount: 1 });
   return true;
 }
 

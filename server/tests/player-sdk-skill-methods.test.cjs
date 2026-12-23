@@ -327,7 +327,7 @@ test("skillMethods: a combat row says the Slayer gear its monster asks for, from
   assert.deepEqual(result.harpie, { harmWorn: ["Lit bug lantern"] });
   assert.deepEqual(result.banshee.protect, ["Earmuffs", "Slayer helmet"]);
   assert.deepEqual(result.kurask.harmWith, { weapons: ["Leaf-bladed"], ammo: ["broad"], spells: ["Magic Dart"] });
-  assert.deepEqual([result.gargoyle.finish.threshold, result.gargoyle.finish.items.includes("Rock hammer")], [9, true]);
+  assert.deepEqual([result.gargoyle.finish.threshold, result.gargoyle.finish.items.includes("Rock hammer")], [8, true]);
   assert.deepEqual(result.rockslug.finish.consumed, ["Bag of salt"]);
   assert.deepEqual(result.rockslug.finish.weapons, ["Brine sabre"], "a brine sabre wielded lets it die outright");
   // Every charge of the spray finishes a zygomite (Finishers.Slayer accepts each), not only a full one.
@@ -345,4 +345,77 @@ test("skillMethods: a combat row says the Slayer gear its monster asks for, from
   assert.deepEqual(result.masters.find(([n]) => n === "Turael"), ["Turael", true]);
   assert.deepEqual(result.masters.find(([n]) => n === "Vannaka"), ["Vannaka", false]);
   assert.deepEqual(result.masters.find(([n]) => n === "Spria"), ["Spria", false], "as slayer-masters.json has it (Masters.Slayer refuses)");
+});
+
+test("skillMethods: cannonballs are a smithing row: a steel bar used on a furnace with an ammo mould, after Dwarf Cannon", async (t) => {
+  const bot = await scenario(t, { at: [3222, 3218, 0] });
+  const ball = bot.sdk.data.server.skillMethods({ skill: "smithing" }).find((m) => m.name === "Steel cannonball");
+  assert.deepEqual([ball.inputs, ball.tools, ball.makes, ball.quests, ball.members, ball.at.use, ball.at.menu],
+    [[{ name: "Steel bar", count: 1 }], [["Ammo mould", "Double ammo mould"]], 4, ["Dwarf Cannon"], true, "Steel bar", "Steel cannonball"]);
+  assert.ok(ball.at.locs.includes("Furnace"));
+});
+
+test("skillMethods: a trap set on the map names its loc, option and what setting it takes (deadfall, net, pit, monkey)", async (t) => {
+  const bot = await scenario(t, { at: [3222, 3218, 0] });
+  const rows = bot.sdk.data.server.skillMethods({ skill: "hunter" });
+  const row = (name) => rows.find((m) => m.name === name);
+  const kebbit = row("Wild kebbit");
+  assert.deepEqual([kebbit.tools, kebbit.inputs[0].name, kebbit.at.locs, kebbit.at.option], [[["Knife"]], "Logs", ["Boulder"], "Set-trap"]);
+  const swamp = row("Swamp lizard");
+  assert.deepEqual([swamp.inputs, swamp.at.locs, swamp.at.bait], [[{ name: "Net trap", count: 1 }], ["Young tree"], "Guam tar"]);
+  assert.equal(row("Spined larupia").at.tease, true);
+  assert.ok(row("Spined larupia").at.locIds.length > 0, "the pits are on the map");
+  assert.deepEqual(row("Maniacal monkey").inputs, [{ name: "Banana", count: 1 }]);
+  assert.deepEqual(row("Net trap").inputs.map((i) => i.name), ["Rope", "Small fishing net"]);
+  assert.equal(row("Net trap").level, 29, "Traps.Hunter combineNet asks 29 (review #9198)");
+  // Every trap row now says what it takes: no empty tool group.
+  assert.deepEqual(rows.filter((m) => (m.tools ?? []).some((g) => !g.length)).map((m) => m.name), []);
+});
+
+test("skillMethods: a tree, fruit tree or bush row carries its health-check XP (checkXp), most of a tree's Farming XP", async (t) => {
+  const bot = await scenario(t, { at: [3222, 3218, 0] });
+  const rows = bot.sdk.data.server.skillMethods({ skill: "farming" });
+  const oak = rows.find((m) => m.name === "Oak logs");
+  assert.ok(oak.checkXp > 400, JSON.stringify(oak));
+  assert.ok(rows.find((m) => m.name === "Redberries").checkXp > 0);
+  assert.equal(rows.find((m) => m.name === "Potato").checkXp, undefined, "an allotment has no health check");
+});
+
+test("skillMethods: a tree row says how its sapling is raised (raise: seed, seedling, plant pots, trowel, watering can)", async (t) => {
+  const bot = await scenario(t, { at: [3222, 3218, 0] });
+  const oak = bot.sdk.data.server.skillMethods({ skill: "farming" }).find((m) => m.name === "Oak logs");
+  assert.deepEqual([oak.raise.seed, oak.raise.seedling, oak.raise.watered, oak.raise.pot, oak.raise.filled, oak.raise.tools[0]],
+    ["Acorn", "Oak seedling", "Oak seedling (w)", "Empty plant pot", "Filled plant pot", ["Gardening trowel"]]);
+  assert.ok(oak.raise.tools[1].includes("Watering can(8)"), JSON.stringify(oak.raise.tools[1]));
+});
+
+test("skillMethods: a furniture row names its spaces (hotspot loc, rooms, build menu row) and its nails", async (t) => {
+  const bot = await scenario(t, { at: [3222, 3218, 0] });
+  const rows = bot.sdk.data.server.skillMethods({ skill: "construction" });
+  const chair = rows.find((m) => m.name === "Crude wooden chair");
+  const space = chair.at.spaces.find((s) => s.name === "Chair space");
+  assert.ok(space, JSON.stringify(chair.at));
+  assert.equal(space.slot, 1);
+  assert.ok(space.rooms.includes("parlour"), JSON.stringify(space));
+  const nails = chair.inputs.find((i) => i.any?.includes("Bronze nails"));
+  assert.ok(nails && nails.count > 0, JSON.stringify(chair.inputs));
+  const oak = rows.find((m) => m.name === "Oak chair");
+  assert.equal(oak.at.spaces.find((s) => s.name === "Chair space")?.slot, 4, "parlour chairs: crude, wooden, rocking, oak");
+  assert.ok(rows.filter((m) => m.at?.spaces?.length).length > 300, "most furniture has a space");
+});
+
+test("skillMethods: rooms (kind room: type id, level, cost in coins) and the sawmill's planks (logs and coins to an operator's Buy-plank)", async (t) => {
+  const bot = await scenario(t, { at: [3222, 3218, 0] });
+  const rows = bot.sdk.data.server.skillMethods({ skill: "construction" });
+  const kitchen = rows.find((m) => m.kind === "room" && m.name === "kitchen");
+  assert.ok(kitchen, rows.filter((m) => m.kind === "room").map((m) => m.name).join(", "));
+  assert.deepEqual([kitchen.level, kitchen.xp, kitchen.inputs[0].name, kitchen.at.room.key], [5, 0, "Coins", "KITCHEN"]);
+  assert.ok(kitchen.inputs[0].count >= 1000 && Number.isInteger(kitchen.at.room.id));
+  assert.equal(rows.filter((m) => m.kind === "room" && m.name === "skill hall").length, 1, "a hall's upstairs half is not a room of its own");
+  const plank = rows.find((m) => m.name === "Plank" && m.at?.option === "Buy-plank");
+  assert.deepEqual([plank.kind, plank.xp, plank.outputs, plank.at.menu], ["make", 0, ["Plank"], "Logs"]);
+  assert.deepEqual(plank.inputs.map((i) => [i.name, i.count]), [["Logs", 1], ["Coins", 100]]);
+  assert.ok(plank.at.npcs.includes("Sawmill operator"));
+  assert.ok(rows.some((m) => m.name === "Oak plank" && m.at?.option === "Buy-plank"));
+  assert.deepEqual(["Plank", "Oak plank", "Teak plank", "Mahogany plank"].map((name) => rows.find((m) => m.name === name && m.at?.option === "Buy-plank")?.members), [false, true, true, true], "members by the item (review #9198)");
 });

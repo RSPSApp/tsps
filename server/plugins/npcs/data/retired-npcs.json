@@ -1,5 +1,5 @@
 {
-  "$comment": "NPC ids the cache retired (no name, no options) and the NPC that replaced each one in the same place, matched by identical models and confirmed in rev 242 captures where the area was visited. Until the transcripts are regenerated for the new NPCs, a successor that has no transcript of its own plays its predecessor's (NpcDialogues). Retired ids with no successor (Ranged, Magic, Cooking, Prayer and Banker tutors) are not listed.",
+  "$comment": "NPC ids the cache retired (no name, no options) and the NPC that replaced each one in the same place, matched by identical models and confirmed in rev 242 captures where the area was visited. A successor that has no transcript of its own plays its predecessor's (NpcDialogues); since the Wiki's re-fetch every tutor successor listed here (and Mikasi and Arthur) has its own page. Retired ids with no successor (Ranged, Magic, Cooking, Prayer and Banker tutors) are not listed.",
   "successors": {
     "3216": { "id": 16821, "name": "Captain Harlan", "was": "Melee combat tutor", "revision": 242 },
     "3220": { "id": 16807, "name": "Cadmus", "was": "Crafting tutor", "revision": 242 },

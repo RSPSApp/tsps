@@ -13,7 +13,7 @@ uses the same registration mapping for setStage, login and post-bootstrap replay
 | Quest | Saved phases | Native phases |
 | --- | --- | --- |
 | Between a Rock | 0,10..90,100 | unchanged through90; Avatar beaten90+flag→100; rewarded100→110 |
-| Curse of Arrav | 0..52,58 | unchanged through52; rewarded58→60 |
+| Curse of Arrav | 0..52,56,58 | unchanged through52; back at the oasis56→58; rewarded58→60 |
 | Eagles' Peak | 0..8 | 0,5,10,15,15,20,25,35,40 |
 | Enlightened Journey | 0..8 | 0,20,40,60,70,80,90,100,200 |
 | Eyes of Glouphrie | 0..12 | 0,1,5,15,20,20,20,25,27,35,36,50,60; existing Brimstail follow-up flag at10→40 |

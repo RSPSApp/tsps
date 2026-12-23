@@ -49,7 +49,7 @@ Made during planning:
   - It is plain WebSocket: no RSA or ISAAC, and the password is sent in cleartext.
   - Login is `LOGIN(204)` with user, pass, revision and flags, answered by `LOGIN_RESPONSE(3)`. Then `HANDSHAKE(202)` with clientType gets the server's `HANDSHAKE(2)` with index, admin and members.
   - Keepalive is `PING(201)` at most every 5 s; 30 s of silence closes the socket.
-  - `X-Real-IP` is honoured from loopback, so IP bans and mutes keep working through the gateway.
+  - `X-Real-IP` is honoured from loopback and from `TRUSTED_PROXY_ADDRESSES`, so IP bans and mutes keep working through the gateway.
   - An unknown client opcode closes the session, so the gateway only sends opcodes on a whitelist.
 - **No byte relay.** "Native" client opcodes share OSRS semantics (packed interface ids, sub/obj, ops) but not 241 opcode numbers or byte transforms. Every packet is decoded and re-encoded.
 - **Visibility is server-side.** tsps decides who each viewer can see. Sync is OSRS-like with deltas, and the update blocks carry almost everything rsprot's avatars need (detail in `COVERAGE.md`).

@@ -271,6 +271,7 @@ function spawnWave(player, session) {
   const { NpcIdentifiers: Npcs } = core;
   session.nextWaveAt = -1;
   player.sendMessage(`<col=${WAVE_MESSAGE_COLOUR}>Wave: ${session.wave}</col>`);
+  api.emitCustomEvent("fight-caves:wave-started", { player, wave: session.wave });
   if (session.wavesStarted++ > 0) player.getPacketSender().sendJingle(WAVE_JINGLE);
   if (session.wave === FINAL_WAVE) {
     player.sendMessage(FINAL_WAVE_MESSAGE);
@@ -317,13 +318,11 @@ function tendJad(player, session) {
   for (const healer of session.healers) {
     const fighting = healer.getCombat().getTarget() != null;
     if (fighting) {
-      // Captures 83 and 551 (the HEALER_LOSES_PLAYER_* rule above); a healer in combat is also the one healing Jad,
-      // on its own attack turn.
+      // Captures 83 and 551 (the HEALER_LOSES_PLAYER_* rule above); a healer in combat heals in place of an attack on
+      // the player, its combat method's (Monsters' hurKotHeal), so only with them in its reach.
       if (healer.calculateDistance(player) >= HEALER_LOSES_PLAYER_AT
           && cycle - Number(healer.getAttribute(ATTR_HEALER_LAST_HIT) ?? 0) >= HEALER_LOSES_PLAYER_TICKS) {
         healer.getCombat().reset();
-      } else {
-        Monsters.hurKotTurn?.(healer, player);
       }
       continue;
     }
@@ -420,7 +419,6 @@ function processRun({ player }) {
     if (npc.isRegistered()) {
       if (npc.getHitpoints() <= 0) continue;
       keepAfterPlayer(player, npc);
-      if (Monsters.isMejKot?.(npc)) Monsters.mejKotTurn(npc, player);
       continue;
     }
     session.npcs.delete(npc);
@@ -658,7 +656,6 @@ function enterCave({ player }) {
   player.setAttribute(ATTR_START_WAVE, null);
   const session = startRun(player, wave, rotationAt(Date.now()), ENTRY);
   session.walkInAt = core.World.getProcessCycle() + 1;
-  api.emitCustomEvent("fight-caves:entered", { player });
   openIntro(player, session);
   return true;
 }

@@ -151,6 +151,7 @@ function register() {
         getLocation: () => new core.Location(definition.x, definition.y, definition.z ?? 0),
         isRegistered: () => registered,
         getOwner: () => definition.owner ?? null,
+        getCombat: () => ({ attack(target) { npc.target = target; } }),
         remove() { registered = false; },
       };
       spawned.push(npc);
@@ -492,11 +493,24 @@ test('entering the jungle-grass trapdoor to find Kruk wrenches the greegree off'
   assert.deepEqual(wrenched, [p]);
 });
 
-test('only the canonical end-of-dungeon Cavern entrance starts the Kruk fight', () => {
+test('the trapdoor lets a player who lost the paw back in for another', () => {
+  const harness = register();
+  const p = makePlayer({ items: [[I.KRUKS_PAW, 1]] });
+  harness.quest.setStage(p, 66);
+  object(harness, p, O.JUNGLE_GRASS_4, 'Investigate');
+  assert.equal(p.moves.length, 0);
+  assert.ok(p.messages.some(message => /Take his paw to Zooknock/.test(message)));
+  p.getInventory().deleteNumber(I.KRUKS_PAW, 1);
+  object(harness, p, O.JUNGLE_GRASS_4, 'Investigate');
+  choose(p, 'Yes.');
+  assert.deepEqual(p.moves.at(-1), [2509, 9169, 1]);
+});
+
+test('a Cavern entrance away from the arena does not start the Kruk fight', () => {
   const harness = register();
   const p = makePlayer();
   harness.quest.setStage(p, 65);
-  const unrelatedEntrance = object(harness, p, O.CAVERN_ENTRANCE, 'Enter', [2516, 9210, 1]);
+  const unrelatedEntrance = object(harness, p, O.CAVERN_ENTRANCE, 'Enter', [2516, 9190, 1]);
   assert.equal(unrelatedEntrance.handled, false);
   assert.equal(harness.spawned.some(npc => npc.id === N.KRUK_3), false);
   assert.equal(stage(harness, p), 65);
@@ -610,7 +624,9 @@ test('stage 0 to completion through the registered handlers and transcripts', ()
     expected(65);
     object(harness, p, O.CAVERN_ENTRANCE, 'Enter', [2531, 9227, 1]); // Fixture: completed the QH agility route.
     drive(p);
-    assert.ok(harness.spawned.some(npc => npc.id === N.KRUK_3), 'Kruk is spawned in his lair');
+    const kruk = harness.spawned.find(npc => npc.id === N.KRUK_3);
+    assert.ok(kruk, 'Kruk is spawned in his lair');
+    assert.equal(kruk.target, p, 'Kruk attacks after the last line');
     expected(65);
 
     npcDeath(harness, p, N.KRUK_3);
@@ -693,7 +709,17 @@ test('stage 0 to completion through the registered handlers and transcripts', ()
     assert.ok(p.messages.some(message => /dismount the gorilla/.test(message)));
     object(harness, p, O.HOLDING_AREA, 'Use', [2213, 5464, 0]);
 
+    // The re-fetched lab sections: the lab crate's hammer and chisel take the gem out, the chisel reshapes it, and the
+    // reshaped gem goes back into the device.
+    object(harness, p, O.CRATE_223, 'Search');
+    p.setEquipment(null); // the greegree off: as a monkey the device refuses ("You can't do that as a monkey.")
     object(harness, p, O.DEVICE, 'Tamper');
+    drive(p);
+    assert.equal(p.items.get(I.CHARGED_ONYX) ?? 0, 1);
+    assert.equal(itemOnItem(harness, p, I.CHISEL, I.CHARGED_ONYX).handled, true);
+    drive(p);
+    assert.equal(p.items.get(I.DECONSTRUCTED_ONYX) ?? 0, 1);
+    assert.equal(itemOnObject(harness, p, I.DECONSTRUCTED_ONYX, O.DEVICE).handled, true);
     drive(p);
     assert.equal(p.items.get(I.CHARGED_ONYX) ?? 0, 0);
     assert.equal(p.items.get(I.DECONSTRUCTED_ONYX) ?? 0, 0);

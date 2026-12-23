@@ -98,6 +98,8 @@ As the Wiki gives it for the three main bosses (the singles lairs follow the sam
 
 The hound threshold counts damage already resolved into the boss's hit queue, so simultaneous group hits cannot collectively cross half health without scheduling the summon. Only due, resolved damage is counted; future projectiles cannot trigger the transition early. A fight already below half health with no prior summon recovers on its next hit, retaining the captured three-tick delay and 90% damage reduction. Hounds waiting in the world add queue count toward immunity too. Reset/spawn identities retire previous encounter callbacks; reset also cancels NPC-owned timers, including callbacks created before a live code update.
 
+While his hounds live, or as he rises, a hit is a 0 from the roll and pays no damage XP (`onNpcImmune`; 3411, 3408 and 3409), a thrall's included (Wiki: "complete damage immunity"). A shot in flight as the hounds come, or made before the last one falls, lands a 0 (3409 ticks 208 -> 210, 3411 ticks 106 -> 108).
+
 `server/tests/vetion-hound-transition.test.cjs` drives the real hit queue for both bosses and forms, including simultaneous/separate impacts, pending and registered hounds, death/deregistration and stale attacks/rebirth after a reset. Spawn count, loot, XP and the existing captured timings are unchanged.
 
 

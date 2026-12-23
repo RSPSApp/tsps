@@ -62,7 +62,7 @@ Slayer.register({
   registerCommand: (name, fn) => { commands[name] = fn; },
   registerDefinitionSource() {},
   onCanShop() {},
-  spawnNpc: (definition) => { spawned.push(definition); return { getCombat: () => ({ attack() {} }) }; },
+  spawnNpc: (definition) => { spawned.push(definition); return { getOwner: () => definition.owner, isRegistered: () => false, isDyingFunction: () => false }; },
   onCustomEvent: (name, fn) => handlers.events.set(name, [...(handlers.events.get(name) ?? []), fn]),
   emitCustomEvent: (name, payload) => {
     emitted.push([name, payload]);
@@ -1349,6 +1349,24 @@ test("a bag of salt or ice cooler is consumed when used too early, and salt work
   }
 });
 
+test("a rock hammer cracks a gargoyle at 8 hitpoints or lower, not 9 (Wiki: Gargoyle; 9 is the Gargoyle Smasher perk's)", () => {
+  const player = createPlayer();
+  player.inventory.push([4162, 1]);
+  player.performAnimation = () => {};
+  const gargoyle = npcNamed("Gargoyle");
+  let hitpoints = 9;
+  Object.assign(gargoyle, {
+    getAttribute: () => undefined, setAttribute() {},
+    getHitpoints: () => hitpoints, setHitpoints: (value) => { hitpoints = value; },
+    getCombat: () => ({ getKiller: () => player }),
+  });
+  Finishers.itemOnNpc({ player, target: gargoyle, itemId: 4162, handled: false });
+  assert.equal(player.messages.at(-1), "The gargoyle isn't weak enough to be affected by the rock hammer.");
+  hitpoints = 8;
+  Finishers.itemOnNpc({ player, target: gargoyle, itemId: 4162, handled: false });
+  assert.equal(player.messages.at(-1), "The gargoyle cracks apart.");
+});
+
 test("the rock hammer also finishes the Grotesque Guardians, each with its own line ('Dusk cracks apart.')", () => {
   const player = createPlayer();
   player.inventory.push([4162, 1]);
@@ -2308,7 +2326,7 @@ test("registered Wilderness assignment and NPC death keep the first-four points 
   assert.equal(require("../dist/game/definition/WorldDefinition").isMembersWorld(), true);
   PluginManager.loadFromDirectory(path.resolve(__dirname, "../plugins"));
   assert.deepEqual(PluginManager.npcDeathHooks.filter((hook) => hook.pluginName === "Slayer").map((hook) => hook.handlerName),
-    ["npcKilled", "npcKilled", "npcKilled"], "one full Slayer registration attaches its task, superior and Slayer-log death handlers");
+    ["npcKilled", "npcKilled", "npcKilled", "npcDied"], "one full Slayer registration attaches its task, superior and Slayer-log death handlers and the brimstone key's");
   RegionManager.init();
   RegionManager.loadMapFiles(3222, 3218);
   PluginManager.emitServerStartup({}); started = true;

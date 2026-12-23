@@ -23,7 +23,8 @@ It is one plugin, `server/plugins/bosses/Zulrah.plugin.js`, which delegates to t
 | `Rotations.Zulrah.js` | The four rotations as data, and the order phases come in. |
 | `Fight.Zulrah.js` | One player's fight: the shrine, Zulrah rising, its attacks, the tail, the dives. |
 | `Hazards.Zulrah.js` | Venom clouds, snakelings and the snakelings' attacks. |
-| `Shrine.*` | The boat, the teleport scrolls, kills and loot, the damage cap, deaths and Zul-Gwenwynig's retrieval interface. |
+| `Shrine.*` | The boat, the teleport scrolls, kills and loot, the damage cap. |
+| `Retrieval.*` | What Zul-Gwenwynig holds after a death, on the [shared retrieval service](gravestones.md#item-retrieval-services). |
 | `Resurrection.Zulrah.js` | The Elite Western Provinces Diary's daily safe resurrection during an active fight. |
 | `Commands.*` | Developer commands. |
 
@@ -187,16 +188,16 @@ Near-Reality's tables were checked against the Wiki and corrected:
 ## Dying
 
 **Held items:**
-- What a death at the shrine would drop is held by Priestess Zul-Gwenwynig (Wiki), with the message "Priestess Zul-Gwenwynig has retrieved some of your items. You can collect them from her at the pier in Zul-Andra." (Near-Reality).
-- What is kept on death is kept as usual. Untradeables lost anyway stay lost.
+- What a death at the shrine would drop is held by Priestess Zul-Gwenwynig (Wiki), with the message "Priestess Zul-Gwenwynig has retrieved some of your items. You can collect them from her at the pier in Zul-Andra."
+- A looting bag's contents and a charged bracelet of ethereum are held too.
+- What is kept on death is kept as usual. Untradeables go to her with the rest (rsprox 237/1161 lists a fire cape and a rune pouch). Her list has the inventory, then what was worn, then the looting bag's contents, the pouch in its inventory place (237/1161; Torfinn's in 229/02785 too). An Ultimate Ironman, who gets everything handed over directly, gets the rune pouch first (Wiki).
 
 **Talk-to** while she holds items: "You left some stuff at Zulrah's shrine when you left earlier." (Near-Reality), then the same as Collect. Otherwise her Wiki transcript plays.
 
 **Collect:**
-- Collect opens the shared `gravestone_retrieval` interface; Take and Examine work per item, and the button pays the fee or takes everything that fits. The interface behavior reuses the captured Vorkath retrieval widget; no Zulrah-specific interface capture was found, so this part is inferred from the shared cache interface.
-- It is free for the first 50 kills, then costs 100,000 coins once per death (Wiki).
+- Collect opens the [shared retrieval service](gravestones.md#item-retrieval-services) (`gravestone_retrieval`, 602).
+- It is free for the first 50 kills (`if1` 0, rsprox 237/01161 t18456), then costs 100,000 coins once per death (Wiki; `if1` 33, then 0 once paid, 227/910306 t29857-29870, from the bank).
 - Ultimate Ironmen retrieve items directly, free, without opening the interface (Wiki).
-- Her line asking for the coins is ours; the Wiki gives none.
 - With nothing held: "I'm afraid I don't have anything for you to collect. …" (Near-Reality).
 
 **Losing them:** an unsafe death anywhere else before collecting loses what she holds (Wiki). A death while carrying nothing droppable does not clear them.
@@ -205,7 +206,7 @@ Near-Reality's tables were checked against the Wiki and corrected:
 
 ## Sounds
 
-Sound effects verified across 1,223 sampled complete ticks of Kills 1, 2, 5, and 7 in normal-world [rsprox 241/911521](https://rsprox.com/recordings/c3e724855b63454b9477ec92b5ecc275/) (Zulrah's projectile cast sounds 213, 162, 790 and 788 emit from `Projectile.centreOf(npc)` to match TSPS's projectile origin, 1 tile inset from live's near-edge `[source]` tile; tail strike 2720 emits at `this.tailTarget` to match `aimTail()`):
+Sound effects verified across 1,223 sampled complete ticks of Kills 1, 2, 5, and 7 in normal-world [rsprox 241/911521](https://rsprox.com/recordings/c3e724855b63454b9477ec92b5ecc275/) (Zulrah's projectile cast sounds 213, 162, 790 and 788 emit from `Projectile.centreOf(npc)` to match TSPS's projectile origin, 1 tile inset from live's near-edge `[source]` tile; tail strike 2720 emits from `tailSoundTile()`, beside Zulrah's centre on the player's side, not at the aimed tile (see the table)):
 
 | Event | Live packet(s) in sampled ticks |
 | --- | --- |
@@ -214,7 +215,7 @@ Sound effects verified across 1,223 sampled complete ticks of Kills 1, 2, 5, and
 | Cloud barrage | Area 790 (range 7) when spat (62/62), area 1930 (range 4) at cloud centre when it lands (122/122); no sound on 30-tick expiry (0/69 unbroken lifetimes) |
 | Snakeling orb | Area 788 (range 7) when spat (47/47), area 797 (range 3) at spawn tile when it lands (43/43) |
 | Resurfacing | Area 2496 (range 9) at Zulrah's pre-telejump SW tile (45/45: 32 telejumps, 13 same-spot resurfaces) |
-| Tail strike | Area 2720 (range 2) at the struck tile (22/22 across all 11 complete tail phases of Kills 1, 2, 5, and 7) |
+| Tail strike | Area 2720 (range 2) beside Zulrah's centre on the player's side, rarely on the player's own tile (6 of 145 swings): 5 out and 1 up or down by swing animation, 4 out and 2 up (3 up after a west 5807, one sample) for a player in the north-east or north-west corner (143 of 145 swings across 241/911521, 234/820, 234/3276, 237/1157 and 237/1161) |
 | Snakelings' attacks | Melee: synth 794 (23/23); Magic: area 224 (range 3) at the snakeling's tile (73/73), no impact sound (0/73) |
 | Zulrah and snakelings hit / death | Synth 796 on hit (246 hits) and synth 795 on death (45 deaths), handled via `npc-combat-sounds.json` (Near-Reality had misattributed 795/796 to cloud expiry) |
 
@@ -249,4 +250,4 @@ Sound effects verified across 1,223 sampled complete ticks of Kills 1, 2, 5, and
 - **Line of sight:** whether a pillar blocking line of sight skips an attack.
 - **Text:** the boat's "Return to Zulrah's shrine?" choice and the priestess's held/empty retrieval lines.
 - **Rare mechanics:** the extra phase deviation after the first rotation is not implemented pending evidence for their selection and odds.
-- **Retrieval UI and resurrection:** the shared cache interface was captured for Vorkath, not Zulrah; the Zulrah-specific UI and daily rescue behavior still need direct capture confirmation.
+- **Resurrection:** the daily rescue still needs direct capture confirmation.

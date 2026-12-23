@@ -63,16 +63,16 @@ async function ticks(f, count) {
 }
 
 /** A normal tree beside the player, chopped with every roll a log (none a nest) for `count` ticks. */
-async function chop(t, f, count) {
+async function chop(t, f, count, treeId = core.ObjectIdentifiers.TREE) {
   const skills = f.player.getSkillManager();
   skills.setMaxLevel(core.Skill.WOODCUTTING, 99);
   skills.setCurrentLevel(core.Skill.WOODCUTTING, 99);
   f.player.getInventory().add(new core.Item(core.ItemIdentifiers.RUNE_AXE), true);
   core.RegionManager.loadMapFiles(AT[0], AT[1]);
-  const tree = new core.GameObject(core.ObjectIdentifiers.TREE, new core.Location(AT[0] + 1, AT[1], 0), 10, 0, null);
+  const tree = new core.GameObject(treeId, new core.Location(AT[0] + 1, AT[1], 0), 10, 0, null);
   core.ObjectManager.register(tree, true);
   t.after(() => core.ObjectManager.deregister(tree, true));
-  t.mock.method(Math, "random", () => (new Error().stack.includes("maybeDropBirdNest") ? 0.99 : 0));
+  t.mock.method(Math, "random", () => (/maybeDropBirdNest|maybeGiveEntSeed/.test(new Error().stack) ? 0.99 : 0));
   await f.connection.dispatch([{ type: "object_option", id: tree.getId(), x: AT[0] + 1, y: AT[1], action: "Chop down" }]);
   f.connection.processTurnPackets();
   await ticks(f, count);
@@ -93,6 +93,15 @@ test("Endless Harvest: the tree it keeps standing is chopped on, two logs a log"
   assert.ok(core.ObjectManager.objectsAt(tree.getLocation()).some((o) => o.getId() === tree.getId()), "the tree stands, no stump");
   assert.ok(logs(f) >= 6, `logs keep coming: ${logs(f)}`);
   assert.equal(logs(f) % 2, 0, "each log is doubled");
+});
+
+test("Endless Harvest counts both magic logs toward the Varlamore task", async (t) => {
+  const f = pactsCharacter(t, { 0: 1 });
+  const id = "chop-20-magic-logs-in-varlamore";
+  await chop(t, f, 20, core.ObjectIdentifiers.MAGIC_TREE);
+  const count = f.player.getBank(0).getAmount(core.ItemIdentifiers.MAGIC_LOGS);
+  assert.ok(count >= 2 && count < 20 && count % 2 === 0, "the relic doubles each chop, banked " + count);
+  assert.equal(f.player.getAttribute("league:task-progress")[id], count, "each banked log advances the task");
 });
 
 test("without the relic: the same tree falls after its log and the chopping stops", async (t) => {
@@ -136,6 +145,14 @@ async function fish(t, f, { minnow = false } = {}) {
 function catches(f, item) {
   return f.player.getInventory().getAmount(item) + f.player.getBank(0).getAmount(item);
 }
+
+test("Endless Harvest counts both lobsters toward Catch 75 Lobsters", async (t) => {
+  const f = pactsCharacter(t, { 0: 1 });
+  const { item } = await fish(t, f);
+  const count = catches(f, item);
+  assert.ok(count >= 2 && count % 2 === 0, "the relic doubles each catch");
+  assert.equal(f.player.getAttribute("league:task-progress")["catch-75-lobsters"], count);
+});
 
 test("Demonic Endless Harvest fishes through forced random stops; ordinary and Reloaded fishing stop", async (t) => {
   for (const [league, relics, expected] of [[6, { 0: 1 }, true], [6, {}, false], [4, { 0: 1 }, false]]) {
@@ -273,4 +290,6 @@ test("the banked line follows the skill's own line: Woodcutting, Fishing and Min
   const mined = mineLines.filter((line) => line === "You manage to mine some iron.").length;
   assert.equal(mineLines.filter((line) => line.startsWith("You bank the Iron ore")).length, mined * 2, `ore and extra ore each banked: ${JSON.stringify(mineLines)}`);
   assertTotalsRise(mineLines, "You bank the Iron ore you would have gained, giving you a total of ");
+  assert.equal(miner.player.getAttribute("league:task-progress")["mine-50-iron-ore"], mined * 2,
+    "the base ore and its Endless Harvest bonus count for each mine");
 });

@@ -88,8 +88,51 @@ function npcWait(t, id) {
 test("a chopped oak and normal tree return in their recorded ticks on league 5 and 6 worlds only; others keep the main game's", (t) => {
   const AT = { x: 3222, y: 3218 };
   worldLeague(t, 5);
-  const recorded = [stumpWait(t, "oak", AT), stumpWait(t, "normal tree", AT)];
-  assert.deepEqual(recorded, [2, 19], "league 5: oak 2, normal tree 19");
+  assert.equal(stumpWait(t, "oak", AT), 2, "league 5: oak 2");
+  let roll = 0;
+  t.mock.method(Math, "random", () => roll);
+  const waits = [0, 0.3, 0.5, 0.999].map((value) => (roll = value, stumpWait(t, "normal tree", AT)));
+  assert.deepEqual(waits, [14, 17, 19, 19], "normal tree 14 to 19, the upper half of the main roll all 19");
+});
+
+test("teak, mahogany, maple, yew and magic trees return in their recorded ticks on league 5 and 6 worlds only", (t) => {
+  const waits = () => ["teak", "mahogany", "maple", "yew", "magic"].map((name) => stumpWait(t, name, { x: 3222, y: 3218 }));
+  for (const type of [5, 6]) {
+    worldLeague(t, type);
+    assert.deepEqual(waits(), [2, 2, 14, 19, 19], `league ${type}`);
+  }
+  for (const type of [4, 0]) {
+    worldLeague(t, type);
+    assert.deepEqual(waits(), [15, 14, 59, 99, 199], `type ${type}: the main game's`);
+  }
+});
+
+/** A grown, checked `crop` on a farming tree patch, felled by the same `depleteTree`; the ticks until the patch shows the tree again. */
+function patchWait(t, player, crop, treeName) {
+  const Data = require("../plugins/skills/farming/Data.Farming");
+  const Patches = require("../plugins/skills/farming/Patches.Farming");
+  const Woodcutting = require("../plugins/skills/Woodcutting.plugin");
+  const patch = Data.CACHE.patches.find((entry) => entry.type === "TREE");
+  const state = Patches.stateFor(player, patch);
+  Object.assign(state, { crop, stage: Data.CROPS.get(crop).stages, status: "grown", checked: true, stump: false, weeds: 0, lives: 1,
+    nextAt: Number.MAX_SAFE_INTEGER, plantExperiencePending: false });
+  const object = new core.GameObject(patch.id, new core.Location(patch.x, patch.y, patch.z), 10, 0, null);
+  const row = Woodcutting._test.TREES.find((tree) => tree.name === treeName);
+  assert.equal(Woodcutting._test.depleteTree(player, object, row), true, `${crop} fell`);
+  assert.equal(state.stump, true, `${crop}: the patch shows its stump`);
+  return (state.nextAt - Date.now()) / 600;
+}
+
+// rsprox 910435 (Leagues V) ticks 4324-4420: a magic patch's stump stands at least 96 ticks; a wild magic tree returns in 19.
+test("a tree felled on a farming patch keeps the main game's time on league worlds", (t) => {
+  const now = Date.now();
+  t.mock.method(Date, "now", () => now);
+  const player = character(t, "main");
+  for (const type of [0, 4, 5, 6]) {
+    worldLeague(t, type);
+    const waits = ["oak", "willow", "maple", "yew", "magic"].map((name) => patchWait(t, player, name.toUpperCase(), name));
+    assert.deepEqual(waits, [14, 14, 59, 99, 199], `type ${type}`);
+  }
 });
 
 test("trees keep their own times on Trailblazer Reloaded and the ordinary world", (t) => {
@@ -103,11 +146,11 @@ test("trees keep their own times on Trailblazer Reloaded and the ordinary world"
   }
 });
 
-test("a real NPC death returns in a third of its respawn on league 5 and 6, its own on others", (t) => {
+test("a real NPC death returns after a third of its whole cycle on league 5 and 6, a tick longer than its wait", (t) => {
   worldLeague(t, 5);
   const [fast, base] = npcWait(t, 2098);
   assert.ok(base > 3, "a respawning NPC");
-  assert.equal(fast, Math.max(1, Math.floor(base / 3)));
+  assert.equal(fast, Math.floor((base + 1) / 3) - 1);
 });
 
 test("the NPC keeps its respawn on Trailblazer Reloaded", (t) => {
@@ -125,4 +168,32 @@ test("the recorded rock times, and a third for rocks with no recording", (t) => 
   worldLeague(t, 6);
   assert.deepEqual(["Copper rocks", "Iron rocks", "Clay rocks", "Coal rocks", "Gold rocks", "Mithril rocks"].map((name) => rock(name, 200)), [2, 2, 2, 11, 19, 19]);
   assert.equal(rock("Adamantite rocks", 300), 100);
+});
+
+/** A real rock mined out by clicking it, until it goes; the delay of the RockRespawnTask it queued. */
+function rockWait(t, rockId, x, y) {
+  const player = character(t, "main");
+  player.setLocation(new core.Location(x, y, 0));
+  player.getSkillManager().setMaxLevels(core.Skill.MINING, 99, false).setCurrentLevel(core.Skill.MINING, 99, false);
+  player.getInventory().add(new core.Item(core.ItemIdentifiers.RUNE_PICKAXE, 1), false);
+  const object = new core.GameObject(rockId, new core.Location(x + 1, y, 0), 10, 0, null);
+  core.ObjectManager.register(object, true);
+  t.after(() => core.ObjectManager.deregister(object, true));
+  const submit = core.TaskManager.submit.bind(core.TaskManager);
+  let wait = null;
+  t.mock.method(core.TaskManager, "submit", (task) => {
+    if (task.constructor.name === "RockRespawnTask") wait = task.delay;
+    return submit(task);
+  });
+  t.mock.method(Math, "random", () => 0);
+  assert.equal(PM.emitObjectInteraction({ player, object, objectId: rockId, location: { x: x + 1, y, z: 0 }, clickType: 1, handled: false }), true);
+  for (let tick = 0; tick < 40 && wait === null; tick++) core.TaskManager.process();
+  return wait;
+}
+
+// Coal is 50 ticks in the main game, 11 as recorded; the Mining Guild halves whatever reaches it first.
+test("a mined coal rock returns in the recorded ticks, and the Mining Guild's halving comes first", (t) => {
+  worldLeague(t, 6);
+  assert.equal(rockWait(t, 11366, 3200, 3203), 11);
+  assert.equal(rockWait(t, 11366, 3030, 9710), 11);
 });

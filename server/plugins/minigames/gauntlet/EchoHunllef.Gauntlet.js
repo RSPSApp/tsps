@@ -33,6 +33,15 @@
  *   after the summon, chasing the player for 20 ticks; one hurts as a normal Gauntlet tornado does.
  *   A summon comes 6-11 attacks in, then 9-14 attacks after the last, never as a style's last
  *   attack (that one passes to the next).
+ * - Its shots read the protection prayer up as the attack's tick ends, as the normal Hunllef's do
+ *   (HunllefFight.prayerAtFire). In 1158's Echo fights a hit of 12 or more came through on 26 of the
+ *   82 attacks whose prayer went up the tick after (31%), as on 26 of 78 with none up (33%), 11 of
+ *   the 38 of those landing two ticks on included; on 3 of the 128 whose prayer went up on the
+ *   attack's own tick (2%), as on 14 of 1,601 with it up throughout. Two shots landing two ticks on,
+ *   whose prayer was down the tick between, hit 0 and 0, and 0 and 7. An orange tornado that turns
+ *   the prayer off the tick after doesn't undo it either: seven such attacks hit 6 at most (ticks
+ *   10723, 25700, 29041, 30834, 33132, 33298, 35529), so the fight reads its shots' prayer before
+ *   the tornadoes move.
  * - The floor starts 7 ticks into the fight, each pattern as the last one clears: crimson for 7
  *   (the first 8) then orange for 10 (the first 14) above two thirds of its hitpoints; 5 then 10
  *   above a third; 3 then 6 below. The patterns are live's (PATTERNS below). Orange hurts by armour
@@ -54,7 +63,7 @@ const Shared = require("./Shared.Gauntlet");
 const GauntletMap = require("./Map.Gauntlet");
 const Resources = require("./Resources.Gauntlet");
 const Hunllef = require("./Hunllef.Gauntlet");
-const { HunllefFight, square, rectangle, randomInt, protects, damage, styleOf, walkToward, sounds, ATTACKS_PER_STYLE } = Hunllef;
+const { HunllefFight, square, rectangle, randomInt, damage, styleOf, walkToward, sounds, ATTACKS_PER_STYLE } = Hunllef;
 
 const BOSS = "corrupted-hunllef";
 /** Live's names, resolved against the cache once. */
@@ -229,6 +238,8 @@ class EchoHunllefFight extends HunllefFight {
       return false;
     }
     this.ticks++;
+    // Last tick's shots read the prayer before an orange tornado can turn it off (prayerAtFire).
+    this.readShots();
     // The orange tornadoes step first; one added this tick starts walking the next.
     this.tickOrange(player);
     if (this.ticks === TRIPLE_PRAYER_TICK) {
@@ -402,9 +413,9 @@ class EchoHunllefFight extends HunllefFight {
       }
     }
     const tier = Hunllef.armourTier(player, this.mode);
+    const shot = this.prayerAtFire(player, style);
     this.later(Math.floor(ends[0] / CYCLES_PER_TICK), () => {
-      const prayed = protects(player, style);
-      for (let i = 0; i < 2; i++) this.hitPlayer(player, style, prayed, tier);
+      for (let i = 0; i < 2; i++) this.hitPlayer(player, style, shot.prayed, tier);
     });
   }
 
@@ -416,8 +427,9 @@ class EchoHunllefFight extends HunllefFight {
     this.shoot(player, ids().spotanims.disable, SHOT.starts[0], end);
     sounds(player, [...SOUNDS.disable, [SOUNDS.prayerImpact, end]]);
     const tier = Hunllef.armourTier(player, this.mode);
+    const shot = this.prayerAtFire(player, "magic");
     this.later(Math.floor(end / CYCLES_PER_TICK), () => {
-      this.hitPlayer(player, "magic", protects(player, "magic"), tier);
+      this.hitPlayer(player, "magic", shot.prayed, tier);
       this.turnOffPrayers(player);
       player.sendMessage(DISABLED_MESSAGE);
     });
@@ -478,7 +490,8 @@ class EchoHunllefFight extends HunllefFight {
 
   /**
    * Its own tornadoes chase the player. One on the player's tile as the last tick ended (both
-   * positions as this tick begins) hurts them now, as a normal Gauntlet tornado does.
+   * positions as this tick begins) hurts them now, as a normal Gauntlet tornado does, and holds
+   * its tile this tick, its step being toward that tile (237/01158: 170 of 170).
    */
   tickTornadoes(player) {
     const { Graphic } = Shared.core();

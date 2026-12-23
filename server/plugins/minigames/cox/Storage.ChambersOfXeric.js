@@ -673,6 +673,11 @@ function canEnter(player) {
 module.exports = function registerCoxStorage(api) {
   Shared.bind(api);
   api.persistAttribute(ATTR_PRIVATE);
+  // The chest's unclaimed loot goes here (Rewards.ChambersOfXeric.js), so its clues count towards the clue cap.
+  api.onCustomEvent("treasure-trails:unclaimed", ({ player, items }) => {
+    const stored = player.getAttribute(ATTR_PRIVATE);
+    if (Array.isArray(stored)) items.push(...stored);
+  });
   api.persistAttribute(ATTR_DISMISSED);
   Shared.onObjectIds(api, [...UNIT_IDS, MOUNT_UNIT], useUnit);
   api.onInterfaceActionClick(chooseBuild);

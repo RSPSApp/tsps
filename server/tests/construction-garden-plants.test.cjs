@@ -31,7 +31,7 @@ before(async () => {
   GardenPlants = require("../plugins/skills/construction/GardenPlants.Construction");
 });
 
-function builder(can) {
+function builder(can, tools = true) {
   const player = new Player(null);
   const sender = new Proxy({}, { get: () => () => sender });
   const sent = { animations: [], graphics: [], messages: [] };
@@ -42,7 +42,7 @@ function builder(can) {
   player.getSkillManager().setCurrentLevel(core.Skill.CONSTRUCTION, 99, false);
   player.getSkillManager().setMaxLevel?.(core.Skill.CONSTRUCTION, 99, false);
   const inventory = player.getInventory();
-  inventory.add(new core.Item(core.ItemIdentifiers.HAMMER), false).add(new core.Item(core.ItemIdentifiers.SAW), false);
+  if (tools) inventory.add(new core.Item(core.ItemIdentifiers.HAMMER), false).add(new core.Item(core.ItemIdentifiers.SAW), false);
   for (const material of Data.BUILDABLE_BY_KEY.get("PLANT").materials) {
     if (material.itemId != null) inventory.add(new core.Item(material.itemId, material.amount), false);
   }
@@ -72,6 +72,17 @@ test("a plant needs a watering can with water", () => {
   assert.ok(House.getBuildMaterials(player, null, undefined, plant) instanceof Map);
 });
 
+// Wiki (Formal garden, Hedging): bagged plants take a watering can alone; no saw or hammer. Recordings 911430,
+// 923299 and 923725 plant with neither.
+test("a plant is built without a saw and hammer, and other furniture still needs them", () => {
+  const plant = Data.BUILDABLE_BY_KEY.get("PLANT");
+  const withCan = builder("Watering can(1)", false);
+  assert.ok(House.getBuildMaterials(withCan.player, null, undefined, plant) instanceof Map);
+  assert.equal(House.getBuildMaterials(builder(null, false).player, null, undefined, plant), GardenPlants.NO_WATER);
+  const chair = Data.BUILDABLE_BY_KEY.get("CRUDE_WOODEN_CHAIR");
+  assert.equal(House.getBuildMaterials(withCan.player, null, undefined, chair), "You need a saw and a hammer in order to make furniture.");
+});
+
 test("planting waters it in: one charge, the watering animation and Farming experience", () => {
   const plant = Data.BUILDABLE_BY_KEY.get("PLANT");
   const { player, inventory, sent } = builder("Watering can(8)");
@@ -93,6 +104,14 @@ test("a menagerie habitat takes the water but gives no Farming experience (Wiki)
   GardenPlants.complete(player, habitat);
   assert.equal(inventory.getAmount(FarmingData.itemId("Watering can(7)")), 1);
   assert.equal(xp(player, core.Skill.FARMING), farming);
+});
+
+// Recordings 2791 (ticks 1948, 6750) and 2792 (tick 42), rev 229: human_poh_build_floor and synth 938, no watering.
+test("a menagerie habitat is hammered in, not watered", () => {
+  for (const key of ["GRASSLAND_HABITAT", "FOREST_HABITAT", "DESERT_HABITAT"]) {
+    const { player } = builder("Watering can(8)");
+    assert.equal(GardenPlants.animate(player, Data.BUILDABLE_BY_KEY.get(key)), false, key);
+  }
 });
 
 test("Gricoller's can waters plants until it runs dry", () => {

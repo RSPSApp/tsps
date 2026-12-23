@@ -201,6 +201,8 @@ export class NPC extends Mobile {
     private heldByDialogue: Player | null = null;
     /** Hits show their damage but never lower this NPC's hitpoints (a boss whose HP is a timer). */
     private hitpointsLocked: boolean = false;
+    /** Nothing hurts this NPC: what is rolled now is a 0 (a Jewelled Crab, Vasa Nistirio at a crystal). */
+    private takesNoDamage: boolean = false;
     /** The headbar (healthbar config id and its width) shown over this NPC, when not the default. */
     private healthBarOverride: { id: number; width: number } | null = null;
     /** A plugin's own combat XP multiplier for this NPC, in place of getCombatXpMultiplier's default; null for none. */
@@ -430,6 +432,8 @@ export class NPC extends Mobile {
                     this.getFollowing() === interactingMobile
                     || this.getCombatFollowing() === interactingMobile
                     || this.getCombat().getTarget() === interactingMobile
+                    // A retreat faces the player it steps away from (rsprox 241/1001421 t7250-7262).
+                    || this.movementCoordinator.getRetreatTarget() === interactingMobile
                     || this.hasFlag("interaction:keep")
                     || heldByDialogue;
                 const targetUnregistered =
@@ -502,7 +506,7 @@ export class NPC extends Mobile {
 
     public appendDeath() {
         if (!this.isDying) {
-            const beforeDeath = { npc: this, preventDeath: false, animateAtOnce: false };
+            const beforeDeath = { npc: this, preventDeath: false, animateAtOnce: false, animateNow: false };
             if (PluginManager.emitNpcBeforeDeath(beforeDeath)) {
                 return;
             }
@@ -516,8 +520,10 @@ export class NPC extends Mobile {
                 player.getCombat().noteDyingOpponent(this);
                 player.getCombat().clearAttackerIf(this);
             }
-            TaskManager.submit(new NPCDeathTask(this, beforeDeath.animateAtOnce));
+            const death = new NPCDeathTask(this, beforeDeath.animateAtOnce);
+            TaskManager.submit(death);
             this.isDying = true;
+            if (beforeDeath.animateNow) death.startNow();
         }
     }
 
@@ -920,7 +926,15 @@ export class NPC extends Mobile {
         return this;
     }
 
+    /** Restrict a shared spawn while a viewer sees a personal scene actor in its place. */
+    private observerFilter?: (player: Player) => boolean;
+
+    public setObserverFilter(filter: (player: Player) => boolean): void {
+        this.observerFilter = filter;
+    }
+
     public canBeObservedBy(player: Player): boolean {
+        if (this.observerFilter && !this.observerFilter(player)) return false;
         return !this.ownerOnly || this.owner === player || this.additionalObservers?.(player) === true;
     }
 
@@ -1393,6 +1407,19 @@ export class NPC extends Mobile {
 
     public isHitpointsLocked(): boolean {
         return this.hitpointsLocked;
+    }
+
+    /**
+     * For an NPC that nothing hurts, for good or for part of a fight. Its attackers' hits are 0s from the roll, so
+     * they pay no XP for damage, and direct damage (recoil, vengeance, a thrall, poison) lands as a 0. A hit rolled
+     * before it was set still lands in full (HitDamage.markCounted). setHitpointsLocked shows the damage instead.
+     */
+    public setTakesNoDamage(takesNoDamage: boolean): void {
+        this.takesNoDamage = takesNoDamage;
+    }
+
+    public isTakingNoDamage(): boolean {
+        return this.takesNoDamage;
     }
 
     public setHealthBar(bar: { id: number; width: number } | null): void {

@@ -113,7 +113,8 @@ function graphicTile(player, object) {
  * rest), so 350% of bones' 4.5 is the Wiki's 15.7, not 16 (Wiki: Bones, Bat bones, Monkey bones at the Chaos altar).
  */
 function dataBlessing(altar) {
-  return (bone) => ({ experience: bone.xp * altar.xpScale, message: DATA.message });
+  const message = Object.hasOwn(altar, "message") ? altar.message : DATA.message;
+  return (bone) => ({ experience: bone.xp * altar.xpScale, message });
 }
 
 /** One offering of the first `boneId` carried; false when there is none left or the altar is gone. */

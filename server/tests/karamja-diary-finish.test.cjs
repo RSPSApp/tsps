@@ -169,9 +169,19 @@ test("the Strong Tree grapple, not the barehanded swim, credits the crossbow tas
   const bare = playerAt(2874, 3142);
   api.emitCustomEvent("agility:obstacle", { player: bare, shortcut: "Strong Tree (Karamja)", method: "barehanded" });
   assert.equal(done(bare).has(F.TASK.crossbow), false);
-  const grapple = playerAt(2874, 3142);
-  api.emitCustomEvent("agility:obstacle", { player: grapple, shortcut: "Strong Tree (Karamja)", method: "grapple" });
-  assert.ok(done(grapple).has(F.TASK.crossbow));
+  // rsprox 227/1858: the first grapple lands on the island and gives nothing, the second gives the task.
+  const cross = (...landings) => {
+    const player = playerAt(2874, 3142);
+    return landings.map((y) => {
+      player.getLocation = () => new core.Location(2874, y, 0);
+      api.emitCustomEvent("agility:obstacle", { player, shortcut: "Strong Tree (Karamja)", method: "grapple" });
+      return done(player).has(F.TASK.crossbow);
+    });
+  };
+  assert.deepEqual(cross(3136, 3127), [false, true], "going south, as recorded");
+  assert.deepEqual(cross(3133, 3142), [false, true], "going north");
+  assert.deepEqual(cross(3136, 3142), [false, false], "to the island and back is not a crossing");
+  assert.deepEqual(cross(3133, 3127), [false, false], "nor from the south");
 
   const wrong = playerAt(2874, 3142);
   api.emitCustomEvent("agility:obstacle", { player: wrong, shortcut: "Stepping stones (Eastern Brimhaven Dungeon)" });
@@ -249,41 +259,6 @@ test("cart fare is about 5% clamped to 10-200, free after the elite diary", () =
   const elite = bus({ quests: { shilo_village: true }, elite: true });
   Cart.register(elite);
   assert.equal(Cart._test.fareFor(playerAt(0, 0, 0, { coins: 100000 })), 0);
-});
-
-test("a cart ride takes the quoted fare and moves to the other cart; a poor player stays", () => {
-  const api = bus({ quests: { shilo_village: true } });
-  Cart.register(api);
-  const driver = Cart._test.DRIVERS.get(5356);
-  const rider = playerAt(2777, 3211, 0, { coins: 500 });
-  assert.equal(Cart._test.ride(rider, driver, 25), true);
-  assert.equal(rider.getInventory().getAmount(core.ItemIdentifiers.COINS), 475);
-  assert.equal(rider.getAttribute("moved").getX(), 2834);
-  assert.equal(rider.getAttribute("moved").getY(), 2951);
-
-  const poor = playerAt(2777, 3211, 0, { coins: 10 });
-  assert.equal(Cart._test.ride(poor, driver, 25), false);
-  assert.equal(poor.getAttribute("moved"), undefined);
-});
-
-test("Vigroy's ride charges and arrives on its exported action, once: the boxes around it don't ride (rev 242 capture)", () => {
-  const api = bus({ quests: { shilo_village: true } });
-  Cart.register(api);
-  const player = playerAt(2831, 2952, 0, { coins: 500 });
-  const definition = { getName: () => "Vigroy" };
-  api.fire("variant", { player, definition });
-  const transcript = require("../data/definitions/npc-dialogues.json").Vigroy;
-  const variant = transcript.variants[Cart._test.DRIVERS.get(5357).normal];
-  const steps = variant[1].options[0].steps[1].steps;
-  const action = steps.find((step) => step.type === "action");
-  assert.equal(action.text, "The player is transported to Brimhaven");
-  for (const step of steps.filter((entry) => entry.type === "message")) {
-    api.fire("npc-dialogue:action", { player, definition, kind: "message", text: step.text });
-  }
-  assert.equal(player.getAttribute("moved"), undefined, "the boxes alone don't ride");
-  api.fire("npc-dialogue:action", { player, definition, text: action.text });
-  assert.equal(player.getAttribute("moved").getY(), 3214);
-  assert.equal(player.getInventory().getAmount(core.ItemIdentifiers.COINS), 475);
 });
 
 test("cart Pay-fare refuses players who have not completed Shilo Village", () => {

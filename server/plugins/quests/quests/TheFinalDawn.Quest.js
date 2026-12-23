@@ -88,6 +88,7 @@ module.exports = function registerTheFinalDawnQuest(api) {
     Graphic,
     Item,
     ItemIdentifiers,
+    ItemStatementDialogue,
     Location,
     NpcIdentifiers,
     ObjectManager,
@@ -98,6 +99,7 @@ module.exports = function registerTheFinalDawnQuest(api) {
   } = api.core;
   const { registerQuest, startTranscript, loadTranscripts, refreshQuestList } = require("../QuestRuntime");
   const { createQuestScenes } = require("../QuestScenes");
+  const { ownsAnywhere } = require("../OwnedItems.Quests");
   const { createQuestLockpicking } = require("../QuestLockpicking");
 
   const PAGE = "The Final Dawn";
@@ -883,14 +885,38 @@ module.exports = function registerTheFinalDawnQuest(api) {
     { itemId: KNIFE_ITEM, x: 1646, y: 3095, z: 0 },
   ];
 
-  /** Captured ground loot inside the Janus house; the purse appears upstairs. */
+  /** What ensureSafehouseLoot has put down, by username. */
+  const safehouseLoot = new Map();
+
+  /** The player's own loot that was put down outside `area` (every one without it) goes. */
+  function clearSafehouseLoot(player, area) {
+    const username = player.getUsername();
+    const placed = (safehouseLoot.get(username) ?? []).filter((ground) => !ground.isPendingRemoval());
+    const inside = (ground) => area !== undefined && ground.getPrivateArea() === area;
+    for (const ground of placed) if (!inside(ground)) api.getItemOnGroundManager().deregister(ground);
+    const kept = placed.filter(inside);
+    if (kept.length) safehouseLoot.set(username, kept);
+    else safehouseLoot.delete(username);
+    return kept;
+  }
+
+  /**
+   * Captured ground loot inside the Janus house; the purse appears upstairs. It lies where the player can take it:
+   * once Vibia is let in that is the house's own copy, so nothing is put down before that is open.
+   */
   function ensureSafehouseLoot(player) {
     const stage = quest.getStage(player);
-    if (stage < STAGE_HOME || stage > STAGE_JANUS) return;
+    if (stage < STAGE_HOME || stage > STAGE_JANUS || !inSafehouseZone(player)) return;
+    if (stage >= STAGE_HOUSE_OPEN && Scenes.get(player)?.name !== "safehouse-door") return;
     const manager = api.getItemOnGroundManager?.();
     if (!manager?.registerLocation) return;
     const area = player.getPrivateArea?.() ?? null;
-    const loot = stage >= STAGE_UPSTAIRS && stage <= STAGE_PURSE_SAND
+    const placed = clearSafehouseLoot(player, area);
+    safehouseLoot.set(player.getUsername(), placed);
+    // The purse is there again for a player whose blackjack is lost: another needs both parts.
+    const purse = (stage >= STAGE_UPSTAIRS && stage <= STAGE_PURSE_SAND)
+      || (stage === STAGE_TRAP && !ownsAnywhere(api, player, MAKESHIFT_BLACKJACK_ITEM));
+    const loot = purse
       ? [...SAFEHOUSE_LOOT, { itemId: COIN_PURSE_ITEM, x: 1649, y: 3096, z: 1 }]
       : SAFEHOUSE_LOOT;
     for (const entry of loot) {
@@ -901,8 +927,14 @@ module.exports = function registerTheFinalDawnQuest(api) {
         (held(player, COIN_PURSE_ITEM) || held(player, EMPTY_COIN_PURSE_ITEM) || held(player, SANDY_COIN_PURSE_ITEM))) continue;
       const tile = new Location(entry.x, entry.y, entry.z);
       if (manager.getGroundItem?.(player.getUsername(), entry.itemId, tile, area)) continue;
-      manager.registerLocation(player, new Item(entry.itemId, 1), tile);
+      placed.push(manager.registerLocation(player, new Item(entry.itemId, 1), tile));
     }
+  }
+
+  /** A blackjack or purse destroyed in the house: the purse lies upstairs again at once, not at the next visit. */
+  function replaceDestroyedPurse({ player, itemId }) {
+    if (![MAKESHIFT_BLACKJACK_ITEM, COIN_PURSE_ITEM, EMPTY_COIN_PURSE_ITEM, SANDY_COIN_PURSE_ITEM].includes(itemId)) return;
+    if (inSafehouseZone(player)) ensureSafehouseLoot(player);
   }
 
   /** Owner-only temple patrol from capture 3128; stops at the Enforcer fight. */
@@ -1007,7 +1039,6 @@ module.exports = function registerTheFinalDawnQuest(api) {
       ? { id: MOON_PUZZLE_ITZLA_ID, x: MOON_PUZZLE_ITZLA_TILE.x, y: MOON_PUZZLE_ITZLA_TILE.y, z: MOON_PUZZLE_ITZLA_TILE.z, wanderRadius: 0 }
       : null);
     ensureTeumoBarrels(player);
-    ensureSafehouseLoot(player);
   }
 
   function itzlaTileForStage(stage) {
@@ -1069,6 +1100,7 @@ module.exports = function registerTheFinalDawnQuest(api) {
     quest.setStage(player, stage);
     if (stage === STAGE_CAVERN) ensureSunItzla(player);
     ensureQuestNpcs(player);
+    ensureSafehouseLoot(player);
     syncQuestVarbits(player);
   }
 
@@ -1338,10 +1370,10 @@ module.exports = function registerTheFinalDawnQuest(api) {
   /** Owner-only open-door state at the captured west tile; global map door stays untouched. */
   function ensureSafehouseDoorState(player) {
     const stage = quest.getStage(player);
-    const doorOpen = stage >= STAGE_HOUSE_OPEN && (stage < STAGE_TRAP || stage === STAGE_JANUS);
+    const doorOpen = stage >= STAGE_HOUSE_OPEN && stage <= STAGE_JANUS;
     if (!doorOpen || !inSafehouseZone(player)) return;
     const current = Scenes.get(player);
-    if (current?.name === "safehouse-door") return;
+    if (current?.name === "safehouse-door" || current?.name === "safehouse-trap") return;
     const scene = Scenes.open(player, "safehouse-door", [
       [SAFEHOUSE_ZONE.minX, SAFEHOUSE_ZONE.maxX, SAFEHOUSE_ZONE.minY, SAFEHOUSE_ZONE.maxY, 0],
       [SAFEHOUSE_ZONE.minX, SAFEHOUSE_ZONE.maxX, SAFEHOUSE_ZONE.minY, SAFEHOUSE_ZONE.maxY, 1],
@@ -1363,6 +1395,7 @@ module.exports = function registerTheFinalDawnQuest(api) {
       if (npc) { scene.area.enter(npc); attached.push(npc); }
     }
     safehouseDoorNpcs.set(player, attached);
+    ensureSafehouseLoot(player);
   }
 
   /** Where a Strange Tile takes the player at this stage, or null. */
@@ -1409,7 +1442,9 @@ module.exports = function registerTheFinalDawnQuest(api) {
 
   function handleSafehouseZoneEnter({ player }) {
     const stage = quest.getStage(player);
-    if (stage < STAGE_HOUSE_OPEN || (stage >= STAGE_TRAP && stage !== STAGE_JANUS)) return;
+    ensureSafehouseLoot(player);
+    // Open while the trap is still to be sprung too: a player who left has to get back to Vibia, and to the plant.
+    if (stage < STAGE_HOUSE_OPEN || stage > STAGE_JANUS) return;
     ensureQuestNpcs(player);
     ensureSafehouseDoorState(player);
     ensureSafehouseTopObjects(player);
@@ -1552,7 +1587,15 @@ module.exports = function registerTheFinalDawnQuest(api) {
       return true;
     }
     if (stage >= STAGE_TRAP && stage < STAGE_JANUS) {
-      openSafehouseScene(player);
+      // The trap scene holds the player until Janus is caught, so it waits until they have what it takes.
+      const blackjack = held(player, MAKESHIFT_BLACKJACK_ITEM);
+      const newSack = !hasBit(player, BIT_SACK_GIVEN) && held(player, EMPTY_SACK_ITEM);
+      if (!blackjack && !newSack && !held(player, BRANCH_ITEM)) {
+        // Nothing to show: Vibia's request to keep searching instead of "Reckon we can use this?".
+        play(player, npcId, "home-invasion-in-janus-safehouse-talking-to-vibia-again");
+        return true;
+      }
+      if (blackjack && (hasBit(player, BIT_SACK_GIVEN) || newSack)) openSafehouseScene(player);
       play(player, npcId, "home-invasion-talking-to-captain-vibia-2", selectTrapSteps(player, npcId),
         tracked(player, "vibia-house"));
       return true;
@@ -1717,10 +1760,23 @@ module.exports = function registerTheFinalDawnQuest(api) {
     }
     if (objectId === SAFEHOUSE_PLANT_OBJECT && itemId === KNIFE_ITEM) {
       event.handled = true;
-      if (quest.getStage(player) !== STAGE_PURSE_SAND || held(player, BRANCH_ITEM)) return;
+      // A lost branch can be cut again (Wiki, Branch (The Final Dawn): "You can obtain another from Janus' house") until the
+      // blackjack is made. Wiki: the cut, the refusal and the second try are all item boxes with the branch.
+      const stage = quest.getStage(player);
+      if (stage < STAGE_PURSE_SAND || stage > STAGE_TRAP) return;
+      const box = (text) => player.getDialogueManager().startDialogues(
+        new DialogueChainBuilder().add(new ItemStatementDialogue(0, BRANCH_ITEM, text)));
+      if ([BRANCH_ITEM, MAKESHIFT_BLACKJACK_ITEM].some((id) => ownsAnywhere(api, player, id))) {
+        box("You've already cut a dead branch from the plant.");
+        return;
+      }
+      if (freeSlots(player) < 1) {
+        box("You go to cut a dead branch from the plant, but realise you don't have room to hold it.");
+        return;
+      }
       player.getInventory().adds(BRANCH_ITEM, 1);
-      setStage(player, STAGE_TRAP);
-      player.sendMessage("You cut a dead branch from the plant.");
+      if (stage === STAGE_PURSE_SAND) setStage(player, STAGE_TRAP);
+      box("You cut a dead branch from the plant.");
       return;
     }
     if (itemId === CANVAS_PIECE_ITEM && TEMPLE_PAINTING_OBJECTS.has(objectId)) {
@@ -2049,13 +2105,14 @@ module.exports = function registerTheFinalDawnQuest(api) {
     const stage = quest.getStage(player);
 
     if (objectId === SAFEHOUSE_WINDOW_OBJECT) {
-      if (stage !== STAGE_VIBIA && stage !== STAGE_WINDOW) return;
+      if (stage < STAGE_VIBIA || stage > STAGE_JANUS) return;
       event.handled = true;
       if (stage === STAGE_VIBIA) {
         setStage(player, STAGE_WINDOW);
         player.sendMessage("You manage to force open the window cover. Inside the room you see a dog roaming around.");
       } else {
-        setStage(player, STAGE_HOME);
+        // The window is the only way in from the street, so it stays one for a player who left the house.
+        if (stage === STAGE_WINDOW) setStage(player, STAGE_HOME);
         player.moveTo(new Location(1651, 3094, 0));
       }
       return;
@@ -2842,8 +2899,8 @@ module.exports = function registerTheFinalDawnQuest(api) {
       if (stage !== STAGE_FIGHT) return;
       syncTracked(player, "enforcer", null);
       setStage(player, STAGE_ENFORCER);
-      give(player, EMISSARY_SCROLL_ITEM, "You pick up the emissary scroll.");
-      player.sendMessage("You pick up the emissary scroll.");
+      // With no room it stays behind: the chest gives it at this stage.
+      if (give(player, EMISSARY_SCROLL_ITEM)) player.sendMessage("You pick up the emissary scroll.");
       // The fight happens in the walled-off room; leave it with the scroll.
       player.moveTo(new Location(TEMPLE_CORRIDOR_TILE.x, TEMPLE_CORRIDOR_TILE.y, TEMPLE_CORRIDOR_TILE.z));
       return;
@@ -3202,6 +3259,7 @@ module.exports = function registerTheFinalDawnQuest(api) {
     markSermonLogin(player);
     ensureQuestNpcs(player);
     ensureSafehouseDoorState(player);
+    ensureSafehouseLoot(player);
     ensureSafehouseTopObjects(player);
     syncNeypotzliCheckpoint(player);
     syncQuestVarbits(player);
@@ -3226,8 +3284,14 @@ module.exports = function registerTheFinalDawnQuest(api) {
     Scenes.end(player, true);
     stopTemplePatrol(player);
     clearSafehouseTopObjects(player);
+    clearSafehouseLoot(player);
     clearTeumoBarrels(player);
     clearTrackedNpcs(player);
+    // The next login starts the crypt's wave again (handleLogin).
+    const world = api.getWorld();
+    for (const npc of [...(world?.getNpcsOwnedBy?.(player) ?? world?.getNpcs?.() ?? [])]) {
+      if ([CULTIST_MELEE_ID, CULTIST_RANGED_ID].includes(npc?.getId?.()) && npc.getOwner?.() === player) api.removeNpc(npc);
+    }
   }
 
   function buildJournal(player, questHandle) {
@@ -3389,8 +3453,10 @@ module.exports = function registerTheFinalDawnQuest(api) {
   }
   api.onZoneEnter(SERMON_ZONE, handleSermonZoneEnter);
   api.onZoneEnter(SAFEHOUSE_ZONE, handleSafehouseZoneEnter);
+  api.onZoneExit(SAFEHOUSE_ZONE, ({ player }) => clearSafehouseLoot(player));
   api.onZoneEnter(TEUMO_BASEMENT_ZONE, handleTeumoBasementEnter);
   api.onZoneExit(TEUMO_BASEMENT_ZONE, handleTeumoBasementExit);
   api.onCustomEvent("ladders:climb", advanceSafehouseStairs);
+  api.onCustomEvent("destroy-item:destroyed", replaceDestroyedPurse);
   api.onCustomEvent("ladders:climb", claimTempleStairs);
 };

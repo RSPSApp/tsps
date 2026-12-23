@@ -341,9 +341,13 @@ module.exports = function registerMonkeyMadnessIQuest(api) {
   const NO_ANIMATION = 856;
   const FURNACE_ANIMATION = 899;
   const FURNACE_SOUND = 2725;
-  const SPELL_SOUND = 190; // Zooknock's two castings
+  const AMULET_SPELL_LINE_END = "Now give me a moment.";
   const OOKS_SOUND = 1679;
-  const DENTURES_SOUND = 2582;
+  /**
+   * The dentures' and the mould's crates (rsprox.com 317dacf489ae4a2db13f59e894d3a491 ticks 2130 and 2182, the mould's
+   * also c083e0bca0444119b7e065a14d8b64d3 tick 2294); neither recording takes the spare controls.
+   */
+  const CRATE_SOUND = 2582;
   const ARROW_ITEM = ItemIdentifiers.IRON_ARROW_P_; // 885
   const COINS_PILE_ITEM = 1004; // the reward box's heap of coins
   const HOLE_TICKS = 8;
@@ -509,16 +513,16 @@ module.exports = function registerMonkeyMadnessIQuest(api) {
   const starting = new WeakSet();
 
   let quest;
-  const exchanges = require("./Greegrees.MonkeyMadnessI")(api, {
-    stageOf, setStage, startTranscript, talismanGiven: TALISMAN_GIVEN_ATTRIBUTE,
-    remainsGiven: REMAINS_GIVEN_ATTRIBUTE, garkorAsked: player => flag(player, GARKOR_ASKED_ATTRIBUTE),
-    chapterThree,
-  });
-
   const DIRECTORY = "../monkeymadnessi";
   const progress = require(`${DIRECTORY}/Progress.MonkeyMadnessI`)(api, gnomeOf);
   const scenes = require(`${DIRECTORY}/Scenes.MonkeyMadnessI`)(api, { hangar: PUZZLE_LANDING });
   const common = require(`${DIRECTORY}/Common.MonkeyMadnessI`)(api, { stageOf, atollStage: STAGE_ATOLL, questComplete });
+  const spell = require(`${DIRECTORY}/Spell.MonkeyMadnessI`)(api, common);
+  const exchanges = require("./Greegrees.MonkeyMadnessI")(api, {
+    stageOf, setStage, startTranscript, talismanGiven: TALISMAN_GIVEN_ATTRIBUTE,
+    remainsGiven: REMAINS_GIVEN_ATTRIBUTE, garkorAsked: player => flag(player, GARKOR_ASKED_ATTRIBUTE),
+    chapterThree, spell,
+  });
   const jail = require(`${DIRECTORY}/Jail.MonkeyMadnessI`)(api, common, { scenes: scenes.Scenes, woken });
   const guards = require(`${DIRECTORY}/Guards.MonkeyMadnessI`)(api, common, jail);
   const village = require(`${DIRECTORY}/Village.MonkeyMadnessI`)(api, common, {
@@ -934,17 +938,15 @@ module.exports = function registerMonkeyMadnessIQuest(api) {
 
   /** Muruwoi praises the visitor only once the captive monkey is delivered (the Wiki's two chapter 3 talks). */
   /**
-   * A human at the zoo: the Monkey minder page's introduction the first time, its menu after that, and during the
-   * quest the menu with the Wiki's two extra options (chapter 3, "Talking to the monkey minder"). Greegree and cage
-   * talks are the quest's own (talkTo).
+   * A human at the zoo: the Monkey minder page's introduction the first time, its menu after that. The Wiki no longer
+   * lists a during-quest menu (its two extra options, both refusals, were taken off the page) and no recording shows
+   * one, so the quest plays the same menu. Greegree and cage talks are the quest's own (talkTo).
    */
   function selectMinderVariant({ npcId, player }) {
     if (!MONKEY_MINDER_IDS.has(npcId) || monkeyForm(player) || flag(player, MONKEY_CAPTURED_ATTRIBUTE)) return null;
     if (!flag(player, MINDER_TALKED_ATTRIBUTE)) {
       return { page: MINDER_PAGE, variant: "standard-dialogue-if-the-player-has-not-talked-to-a-monkey-minder-before" };
     }
-    const stage = stageOf(player);
-    if (stage >= STAGE_CHAPTERS && stage < STAGE_COMPLETE) return { page: MINDER_PAGE, variant: "during-monkey-madness-i" };
     return { page: MINDER_PAGE, variant: "standard-dialogue-if-the-player-has-talked-with-a-monkey-minder-before" };
   }
 
@@ -1238,17 +1240,8 @@ module.exports = function registerMonkeyMadnessIQuest(api) {
         event.box = { items: [GOLD_BAR_ITEM] };
         return;
       case "URF9yW": // Zooknock returns the enchanted bar and the mould
-        if (!allGiven(player)) {
-          event.handled = true;
-          return;
-        }
-        player.setAttribute(MOULD_GIVEN_ATTRIBUTE, false);
-        player.setAttribute(DENTURES_GIVEN_ATTRIBUTE, false);
-        player.setAttribute(BAR_GIVEN_ATTRIBUTE, false);
-        giveReward(player, ENCHANTED_BAR_ITEM, 1);
-        giveReward(player, MAMULET_MOULD_ITEM, 1);
-        common.sound(player, SPELL_SOUND);
-        event.box = { items: [ENCHANTED_BAR_ITEM, MAMULET_MOULD_ITEM] };
+        if (spell.justGiven(player)) event.box = { items: spell.justGiven(player) };
+        else event.handled = true;
         return;
       case "RO3XS3": // "Uncle!"
         event.handled = true;
@@ -1374,7 +1367,7 @@ module.exports = function registerMonkeyMadnessIQuest(api) {
   function takeOne(player, itemId) {
     if (hasItem(player, itemId) || !roomFor(player)) return;
     addItem(player, itemId);
-    if (itemId === MONKEY_DENTURES_ITEM) common.sound(player, DENTURES_SOUND);
+    if (itemId !== SPARE_CONTROLS_ITEM) common.sound(player, CRATE_SOUND);
   }
 
   function handOver(player, itemId, givenAttribute) {
@@ -1385,6 +1378,28 @@ module.exports = function registerMonkeyMadnessIQuest(api) {
 
   function allGiven(player) {
     return flag(player, MOULD_GIVEN_ATTRIBUTE) && flag(player, DENTURES_GIVEN_ATTRIBUTE) && flag(player, BAR_GIVEN_ATTRIBUTE);
+  }
+
+  /** What the amulet's spell gives for the three parts. A player who logs out without the room gets it another time. */
+  function giveEnchantedBar(player, leaving) {
+    const items = [ENCHANTED_BAR_ITEM, MAMULET_MOULD_ITEM];
+    if (!allGiven(player) || (leaving && player.getInventory().getFreeSlots() < items.length)) return null;
+    for (const { given } of AMULET_PARTS.values()) player.setAttribute(given, false);
+    for (const id of items) giveReward(player, id, 1);
+    return items;
+  }
+
+  /**
+   * Ours: a player who left before the amulet's spell, with all three parts handed over, gets it at the next talk or
+   * the next part used on Zooknock.
+   */
+  function resumeAmuletSpell(event) {
+    const { player, npcId } = event;
+    if (event.handled || !allGiven(player) || !exchanges.owns(event)) return false;
+    event.handled = true;
+    startTranscript(api, player, npcId, PAGE, AMULET_PARTS.get(GOLD_BAR_ITEM).variant,
+      (steps) => steps.filter(({ type }) => type === "condition"), event.npc ?? event.target);
+    return true;
   }
 
   /** Players the drop hurt: their landing has no catlike words. */
@@ -1580,6 +1595,10 @@ module.exports = function registerMonkeyMadnessIQuest(api) {
     if (effect) progress.afterLine(event, () => effect.run(player));
     progress.line(event);
     if (MONKEY_MINDER_IDS.has(npcId)) handleMinderLine(event);
+    if (ZOOKNOCK_IDS.has(npcId) && text.endsWith(AMULET_SPELL_LINE_END)) {
+      event.pauseTicks = spell.ticks;
+      progress.afterLine(event, () => spell.begin(player, event.npc, giveEnchantedBar));
+    }
   }
 
   /** The cage comes after the Minder's last word, and the way out before the player's thanks. */
@@ -1621,7 +1640,7 @@ module.exports = function registerMonkeyMadnessIQuest(api) {
     if (exchanges.item(event)) return;
     if (!flag(player, GARKOR_ASKED_ATTRIBUTE)) return;
     const part = AMULET_PARTS.get(itemId);
-    if (!part) return;
+    if (!part || resumeAmuletSpell(event)) return;
     event.handled = true;
     // In any order (#6614): the last of the three is followed by the spell, whichever it is.
     const others = [...AMULET_PARTS.values()].filter(({ given }) => given !== part.given && !flag(player, given));
@@ -2008,7 +2027,7 @@ module.exports = function registerMonkeyMadnessIQuest(api) {
       return true;
     }
     if (option !== "Talk-to") return false;
-    if (exchanges.talk(event)) return true;
+    if (exchanges.talk(event) || resumeAmuletSpell(event)) return true;
     if (village.talk(event)) return true;
     if (ELDER_GUARD_IDS.has(npcId) && mayEnterThroneRoom(player)) {
       event.handled = true;
@@ -2354,12 +2373,12 @@ module.exports = function registerMonkeyMadnessIQuest(api) {
     questPoints: 3,
     xpRewards: [],
     rewardItemId: COINS_ITEM,
-    rewardItemLabel: "10,000 Coins",
-    otherRewards: [
-      "3 Diamonds",
-      "The ability to buy and wield the Dragon scimitar",
-      "Full access to Ape Atoll",
-    ],
+    // The scroll as both whole-quest recordings have it (rsprox.com 317dacf489ae4a2db13f59e894d3a491 tick 9350 and
+    // c083e0bca0444119b7e065a14d8b64d3 tick 9760).
+    scrollItemId: MONKEY_ITEM,
+    scrollItemZoom: 400,
+    scrollItemPosition: [78, 128],
+    rewardText: ["3 Quest Points", "Access to Ape Atoll", "10,000 Coins", "3 Diamonds", "Access to Daero's Training"],
     buildJournal,
     onReward: grantReward,
   });

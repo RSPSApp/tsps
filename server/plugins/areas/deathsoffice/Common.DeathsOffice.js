@@ -108,7 +108,7 @@ function state(player) {
 }
 
 function payFee(player, amount) {
-  const request = { player, amount, office: true, source: null, message: null };
+  const request = { player, amount, office: true, source: null, lines: [] };
   pluginApi.emitCustomEvent("gravestones:pay-fee", request);
   return request;
 }

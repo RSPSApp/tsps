@@ -30,6 +30,9 @@ const LAY_GROUND_OPTION = 4;
 
 module.exports = {
   name: "Hunter",
+  config: {
+    "Hunter:tickRateMultiplier": require("./SkillActions").tickRateConfig("idle trap lure checks"),
+  },
   description: "Hunter: traps, birdhouses, crabs, drift nets, implings, rumours, tracking, aerial fishing and herbiboar.",
   members: true,
   register(api) {
@@ -119,6 +122,8 @@ module.exports = {
     api.onInterfaceActionButton(Annette.STORED_NETS_UID, Annette.storedClick);
     api.onInterfaceActionButton(Annette.SIDE_ITEMS_UID, Annette.sideClick);
     api.onObjectInteraction("Plant door", { Navigate: DriftNets.exit });
+    api.onCustomEvent("gravestones:grave-location", DriftNets.graveOutside);
+    api.onCustomEvent("treasure-trails:unclaimed", DriftNets.unclaimed);
     for (const name of ["Huntmaster Gilman (Novice)", "Guild Hunter Cervus (Adept)", "Guild Hunter Ornus (Adept)",
       "Guild Hunter Aco (Expert)", "Guild Hunter Teco (Expert)", "Guild Hunter Wolf (Master)"])
       api.onNpcInteraction(name, { "Talk-to": Rumours.interact, Rumour: Rumours.rumour });

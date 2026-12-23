@@ -53,6 +53,8 @@
     "relicUsage": { "text": "Use ::relic <tier 1-8> <slot 1-3>, or ::relic reset.", "source": "ours" },
     "relicList": { "text": "{league} relics: {relics}", "source": "ours" },
     "relicNone": { "text": "none chosen", "source": "ours" },
+    "areaItemBanked": { "text": "Some {item} have been added to your bank!<br>If lost, you can reclaim the {item} from the Leagues Tutor in Lumbridge.", "source": "rsprox 227/01710 t8167, 227/910219 t9205, 227/910392 t12062: the tick the Fremennik Province is unlocked, before the area's own line (Raging Echoes; the other leagues' wording is not recorded)" },
+    "areaItemNoRoom": { "text": "There is no room in your bank for the {item}. You can claim them from the Leagues Tutor in Lumbridge.", "source": "ours" },
     "lastStandNoFood": { "text": "You cannot eat while making your last stand.", "source": "ours" },
     "lastStandSaved": { "text": "<col=20c2fe>Your Last Stand Relic saves your life. The Relic has lost power for {minutes} minutes.", "source": "rsprox Grid Master worlds, rev 234 (3281, 3299)" },
     "lastStandReady": { "text": "<col=20c2fe>Your Last Stand Relic's cooldown has ended and you may now benefit from its effect.", "source": "rsprox Grid Master worlds, rev 234 (3281, 3299)" },
@@ -149,7 +151,7 @@
     "fluidStrikes": {"league": 2, "key": "fluid-strikes", "accuracyMultiplier": 1.25, "damageTakenMultiplier": 0.85, "regenMultiplier": 4, "_regen": "Wiki: hitpoints regenerate four times as fast, stacking with Rapid Heal (8 a minute) but not with a Hitpoints or Max cape (4 a minute). The 15% cut is on every hit taken from any source that is not fatal (the Wiki, Changes 4 November 2020: no reduction when the damage is fatal); a combat hit is judged with the other incoming-damage modifiers (its roll, or its impact for a queued hit), so ring of recoil, Vengeance and the escape crystal see the cut hit; every other hit is judged where it lands, against the hitpoints left at that moment."},
     "doubleCast": {"league": 2, "key": "double-cast", "saveChance": 0.9, "accuracyMultiplier": 2.25, "pvpAccuracyMultiplier": 1.5, "bindAttackBonus": 60, "bindVoidBonus": 20, "_bind": "Wiki, Trailblazer League (2020)/Relics: binding and ice spells have 100% accuracy against creatures with +60 Magic attack bonus (+20 in Void mage)", "bindSpells": ["BIND", "SNARE", "ENTANGLE", "ICE_RUSH", "ICE_BURST", "ICE_BLITZ", "ICE_BARRAGE"]},
     "archersEmbrace": { "league": 4, "key": "archers-embrace", "accuracyMultiplier": 2, "extraProjectileChance": 0.1, "ammoSaveChance": 0.9, "boltProcMultiplier": 2 },
-    "brawlersResolve": { "league": 4, "key": "brawlers-resolve", "accuracyMultiplier": 1.5, "defenceMultiplier": 1.5, "doubleDamageChance": 0.1, "chargeSaveChance": 0.9, "immuneStatuses": ["poison", "venom", "dragonfire"] },
+    "brawlersResolve": { "league": 4, "key": "brawlers-resolve", "accuracyMultiplier": 1.5, "defenceMultiplier": 1.5, "doubleDamageChance": 0.1, "chargeSaveChance": 0.9, "immuneStatuses": ["poison", "venom", "dragonfire", "disease", "icy-breath", "bleed", "corruption"] },
     "soulStealer": { "league": 4, "key": "soul-stealer", "minimumHitFraction": 0.1, "restoreChance": 0.5, "restoreFraction": 0.1 },
     "weaponMaster": { "league": 4, "key": "weapon-master", "minimumHitFraction": 0.2, "regenPercent": 30, "sacrificeHitpoints": 25 },
     "executioner": {
@@ -319,8 +321,12 @@
         "name": "Leagues Tutor", "npc": "league_6_tutor",
         "reach": 10, "_reach": "ours: 'near the Leagues Tutor' (237/01102) gives no distance.",
         "bankReach": 4, "_bankReach": "'within a bank' (237/01102): a bank loc or banker within 4 tiles (LeagueMode's league:near-bank), ours. Live unlocked item relics 3 tiles from the Colosseum's bank tables (237/01098, Friendly Forager at 1780,3096) and next to Nemus Retreat's Bank buffalo (237/01098 Evil Eye at 1387,3309; 237/01102 Transmute at 1527,3292), but refused 2 tiles from the Nemus one (237/01098 at 1389,3309): live's bank is an area, not a distance, which the server has no data for.",
-        "_starterSupplies": "Wiki Demonic_Pacts_League, Starting out: Dramen staff, spade, impling jar and both strange devices. The staff is also in the login kit (237/01098).",
-        "starterSupplies": ["dramen_staff", "spade", "ii_impling_jar", "beginner_device", "master_device"]
+        "_starterSupplies": "Wiki Demonic_Pacts_League, Starting out: Dramen staff, spade, impling jar and both strange devices, in the order they are given (237/01098 t300). The staff is also in the login kit (237/01098).",
+        "starterSupplies": ["dramen_staff", "master_device", "beginner_device", "spade", "ii_impling_jar"],
+        "_always": "Given on every ask, owned or not: 237/01098 t300 and 237/01107 t5093 (one carried), 237/01156 t22016 (two banked).",
+        "always": ["DRAMEN_STAFF"],
+        "_areaItems": "Wiki, Demonic_Pacts_League/Areas/Fremennik and Ice gloves: a pair goes in the bank on unlocking the region and the Leagues Tutor in Yama's Lair gives a lost pair back. No recording unlocks it in this league.",
+        "areaItems": { "8": ["ICE_GLOVES"] }
       },
       "toggles": { "table": "league_relic_effect_toggle", "varp": "league_relic_effect_toggle_1", "onColour": "229628", "offColour": "ff3045", "_source": "237/01104, 01106: the row's on or off message after the relic's name, green on, red off." },
       "messages": {
@@ -328,11 +334,15 @@
         "unlocked": "Congratulations, you've unlocked a new Relic: <col=FE206A>{relic}</col>.",
         "received": "You receive {item}.",
         "reloadedRepick": "<col=FE206A>You can now pick another relic below tier seven!",
+        "areaItemBanked": "Some {item} have been added to your bank!<br>If lost, you can reclaim the {item} from the Leagues Tutor in Yama's Lair.",
+        "areaItemNoRoom": "There is no room in your bank for the {item}. You can claim them from the Leagues Tutor in Yama's Lair.",
+        "_areaItemSource": "areaItemBanked is Raging Echoes' recorded line (227/01710) with this league's tutor's place (Wiki); areaItemNoRoom is ours.",
         "collectAsk": "Do I have any League items to collect?",
         "collectReceived": "You receive some items from the Tutor.",
+        "collectReceivedOne": "You receive an item from the Tutor.",
         "collectNothing": "You have no League items to collect.",
         "collectFull": "You don't have enough inventory space for the rest of your League items.",
-        "_source": "237/01102 (needsBank), 237/01098 (unlocked, received), 1135 (reloadedRepick, after the congratulations for Reloaded), 1098 and 1107 (collectAsk, collectReceived: the Tutor's Collect-items); collectNothing and collectFull are ours (no recording has either)."
+        "_source": "237/01102 (needsBank), 237/01098 (unlocked, received), 1135 (reloadedRepick, after the congratulations for Reloaded), 1098 and 1107 (collectAsk, collectReceived: the Tutor's Collect-items); collectReceivedOne is Raging Echoes' recorded line (227/910520) with the Tutor's name; collectNothing and collectFull are ours (no recording has either)."
       }
     },
     "barbarianGathering": {
@@ -406,10 +416,10 @@
     "ruinousPowers": { "league": 4, "key": "ruinous-powers" },
     "flowState": {
       "league": 6, "key": "flow-state", "ticks": 2,
-      "_skills": "The skills paced (\"skills:action-interval\"), each to the loop kinds it covers, or true for all of them (Wiki, Flow_State_(Demonic_Pacts_League): smelting ores, smithing bars and making cannonballs; Wintertodt's roots and brazier lighting; Tempoross's fishing; the transmutation spells). Fishing's own spots ask `fishing:interval`; Tempoross's harpoons ask this as `tempoross`.",
+      "_skills": "The skills paced (\"skills:action-interval\"), each to the loop kinds it covers, or true for all of them (Wiki, Flow_State_(Demonic_Pacts_League): smelting ores, smithing bars and making cannonballs; Wintertodt's roots and brazier lighting; Tempoross's fishing; stealing valuables; the transmutation spells). Fishing's own spots ask `fishing:interval`; Tempoross's harpoons ask this as `tempoross`.",
       "skills": {
         "MINING": true, "WOODCUTTING": true, "COOKING": true, "FIREMAKING": true, "PRAYER": true, "FLETCHING": true,
-        "SMITHING": true, "CRAFTING": true, "FARMING": true, "MAGIC": true, "FISHING": ["tempoross"]
+        "SMITHING": true, "CRAFTING": true, "FARMING": true, "MAGIC": true, "FISHING": ["tempoross"], "THIEVING": ["house-robbery"]
       }
     },
     "evilEye": {
@@ -502,6 +512,8 @@
       "sage": {
         "_comment": "Trailblazer League (2020)'s tutor, the Leagues Tutor (Wiki 'Leagues Tutor (Trailblazer League)': Lumbridge Castle courtyard, map pin 3225,3212; options Talk-to, Check-pets, Collect-items; the Trailblazer tools' Past appearances: 'If lost, it was reclaimable from the Leagues Tutor'). The cache has the Lumbridge tutor already: multinpc 317 `league_tutor` at 3226,3215 (data/definitions/npc-spawns.json) transforms on varbit 10031 `league_account` to [316, -1], and tsps never sets that varbit, so it shows as 316 `league_tutor_normal` (Talk-to, Trade, Claim-trophies) to everyone. The Wiki's league-world version is 315 `league_tutor_league` (Talk-to, Check-pets, Collect-items), not used here. So nothing is spawned (no `spawn`): a league 2 character talking to the NPC within `nearDistance` of `near` gets this menu. There is no Leagues Tutor at the Grand Exchange. Lines are ours.",
         "npc": 316, "name": "Leagues Tutor", "near": [3226, 3215, 0], "nearDistance": 10,
+        "_areaItems": "Wiki, the Fremennik Province page: ice gloves are placed in the bank on unlocking the region and can be reclaimed from the tutor if lost.",
+        "areaItems": { "8": ["ICE_GLOVES"] },
         "messages": {"ask": "Do I have any League items to collect?", "received": "You receive some League items from the Leagues Tutor.", "nothing": "You have no League items to collect.", "full": "You don't have enough inventory space for the rest of your League items."}
       },
       "iconSprite": "league_4_relics",
@@ -684,8 +696,11 @@
       "sage": {
         "_comment": "Trailblazer Reloaded's tutor, the Sage (Wiki 'The Sage (Trailblazer Reloaded League)': in the Lumbridge Castle courtyard on League worlds, map pin 3223,3214; options Talk-to, Check-pets, Collect-items, Rewards; it provided the items unlocked from relics, the crystal of memories (with the tier 3 relic's grants) and a Dramen staff). The cache's NPC 14144 (league_sage) carries only Talk-to, as for Raging Echoes, so Collect-items is a Talk-to choice; the lines are ours. `items` are what it hands out beside the relics' (Wiki), each once.",
         "npc": 14144,
+        "page": "The Sage (Trailblazer Reloaded League)",
         "spawn": [3223, 3214, 0],
         "items": ["DRAMEN_STAFF"],
+        "_areaItems": "Wiki, the Fremennik Province page: ice gloves are placed in the bank on unlocking the region and can be reclaimed from the tutor if lost.",
+        "areaItems": { "8": ["ICE_GLOVES"] },
         "messages": {
           "ask": "Do I have any League items to collect?",
           "received": "You receive some League items from the Sage.",
@@ -771,12 +786,19 @@
     "5": {
       "iconSprite": "league_5_relics",
       "sage": {
-        "_comment": "Raging Echoes' tutor, the Sage (Wiki 'The Sage (Raging Echoes League)': 'the tutor for the Raging Echoes League', in the Lumbridge Castle courtyard on League worlds, map pin 3223,3214; options Talk-to, Check-pets, Collect-items, Rewards, and it 'provided items unlocked from relics'). The cache's NPC 14144 (league_sage) carries only Talk-to, as the Sage was removed on 22 January 2025, so Collect-items is offered as a Talk-to choice instead. The lines are ours (no Raging Echoes recording).",
+        "_comment": "Raging Echoes' tutor, the Sage (Wiki 'The Sage (Raging Echoes League)': 'the tutor for the Raging Echoes League', in the Lumbridge Castle courtyard on League worlds, map pin 3223,3214; options Talk-to, Check-pets, Collect-items, Rewards, it 'provided items unlocked from relics', and, Raging_Echoes_League, Player restrictions, a free Dramen staff; Claimable items: also a Spade, an Impling jar and both Strange devices, and one Collect-items gives all five, rsprox 227/01718 t1480 and 227/910216 t525). The cache's NPC 14144 (league_sage) carries only Talk-to, as the Sage was removed on 22 January 2025, so Collect-items is offered as a Talk-to choice instead. The received lines are recorded (rsprox 227/910520 t3074, 227/01718 t1480); the others are ours.",
         "npc": 14144,
+        "page": "The Sage (Raging Echoes League)",
+        "items": ["DRAMEN_STAFF", "STRANGE_DEVICE", "STRANGE_DEVICE_2", "SPADE", "IMPLING_JAR"],
+        "_always": "Given on every ask, owned or not: all 14 recorded Collect-items of this league give a Dramen staff first, with one carried (227/910520 t3086, 227/910220 t25877) or up to three banked (227/910334 t2170). The others come only when none is carried, worn or banked.",
+        "always": ["DRAMEN_STAFF"],
+        "_areaItems": "rsprox 227/01710 t8167 (banked on unlocking the Fremennik Province: the message, and the pair in the bank at t8254) and 227/00551 t13702, 227/01750 t264 (the Sage gives a pair, to a character with smiths gloves (i) in the bank); Wiki, Raging_Echoes_League/Areas/Fremennik_Province. No other recorded area unlock names an item.",
+        "areaItems": { "8": ["ICE_GLOVES"] },
         "spawn": [3223, 3214, 0],
         "messages": {
           "ask": "Do I have any League items to collect?",
-          "received": "You receive some League items from the Sage.",
+          "received": "You receive some items from the Sage.",
+          "receivedOne": "You receive an item from the Sage.",
           "nothing": "You have no League items to collect.",
           "full": "You don't have enough inventory space for the rest of your League items."
         }

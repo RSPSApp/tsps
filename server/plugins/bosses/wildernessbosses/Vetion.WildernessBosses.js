@@ -384,6 +384,25 @@ function beforeDeath(event) {
   if (npc?.__wildernessBoss) houndDied({ npc });
 }
 
+/**
+ * onNpcImmune: while his hounds live, or as he rises, a hit is a 0 as it is rolled and pays no damage XP (rsprox
+ * 3411, 3408 and 3409; a shot at 3411 tick 106 still lands a 0 at 108, after the last hound fell).
+ */
+function immune(event) {
+  if (cannotBeHurt(event.npc)) event.immune = true;
+}
+
+function cannotBeHurt(npc) {
+  if (!bossOf(npc)) return false;
+  const fight = fightOf(npc);
+  return fight.reborn || houndsAlive(fight);
+}
+
+/** "magic:thrall-attack": the hounds grant him complete damage immunity (Wiki), and a thrall's hit skips the hit hook. */
+function thrallAttack(event) {
+  if (event.target?.isNpc?.() && cannotBeHurt(event.target)) event.cancelled = true;
+}
+
 /** No damage while his hounds live or he rises; a tenth below half health before they come. */
 function hitModify({ npc, hit }) {
   const boss = bossOf(npc);
@@ -486,6 +505,8 @@ function attach(pluginApi) {
   api = pluginApi;
   core = pluginApi.core;
   pluginApi.registerNpcCombatMethodProvider(Object.keys(BOSSES).map(Number), combatClass(), { singleton: false });
+  pluginApi.onNpcImmune(Object.entries(BOSSES).flatMap(([id, boss]) => [Number(id), boss.trans, boss.second]), immune);
+  pluginApi.onCustomEvent("magic:thrall-attack", thrallAttack);
   pluginApi.onNpcHitModify(hitModify);
   pluginApi.onNpcBeforeDeath(beforeDeath);
   for (const boss of Object.values(BOSSES)) Common.FIGHTS.set(boss.key, { spawned, reset });

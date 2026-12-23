@@ -303,7 +303,7 @@ function tileInArea(area, type) {
     areaTilesByLeague.set(type, areaTiles);
     for (let x = 1000; x < 4000; x += 16) {
       for (let y = 2500; y < 4200; y += 16) {
-        const query = { x, y, league: type, area: null };
+        const query = { x, y, league: type, orBase: true, area: null };
         PM.emitCustomEvent("league:area-at", query);
         if (query.area !== null && !areaTiles.has(query.area)) areaTiles.set(query.area, [x, y]);
       }
@@ -518,6 +518,7 @@ const NEEDS_FALLBACK = new Set([
   "3/equip-a-crystal-bow:Crystal bow",
   "3/equip-a-crystal-shield:Crystal shield",
   "3/equip-a-dragon-archer-chompy-hat:2993",
+  "3/equip-a-dragon-chainbody-in-the-kharidian-desert:Dragon chainbody",
   "3/equip-a-dragon-scimitar:Dragon scimitar",
   "3/equip-a-dragon-weapon:Dragon battleaxe",
   "3/equip-a-dragon-weapon:Dragon halberd",
@@ -677,9 +678,53 @@ for (const league of LEAGUES) {
     };
     walk(path.resolve(__dirname, "../plugins"));
     walk(path.resolve(__dirname, "../src/main/typescript"));
+    // The task list's own file sends an event too; the rest of its folder only names them.
+    sources.push(fs.readFileSync(path.resolve(__dirname, "../plugins/modes/leaguetasks/Interface.LeagueTasks.js"), "utf8"));
     const text = sources.join("\n");
     const missing = [...new Set(tasksOf(league.type).filter((task) => task.trigger?.kind === "deed").map((task) => task.trigger.event))]
       .filter((event) => !text.includes(`"${event}"`) && !text.includes(`'${event}'`) && !text.includes(`\`${event}\``));
     assert.deepEqual(missing, [], "a deed event no plugin names is never sent");
   });
 }
+
+// The kill drivers make an NPC of the trigger's own name anywhere in the area, so this asks the spawn list whether one really stands there.
+test("harness: every Shattered Relics area kill has a spawn of its NPC inside its area", () => {
+  const spawns = require("../data/definitions/npc-spawns.json");
+  const areaAt = ({ x, y }) => {
+    const query = { x, y, league: 3, orBase: true, area: null };
+    PM.emitCustomEvent("league:area-at", query);
+    return query.area;
+  };
+  const missing = tasksOf(3)
+    .filter(({ trigger }) => trigger?.kind === "kill" && trigger.area !== undefined && trigger.npcs)
+    .filter(({ trigger }) => !spawns.some((spawn) => trigger.npcs.some((npc) => npc === spawn.id || npc === spawn.name) && areaAt(spawn) === trigger.area))
+    .map((task) => task.id);
+  assert.deepEqual(missing, []);
+});
+
+// Recordings 227/910763 and 227/910250 (a later league): the Fremennik troll task completes on an Ice troll female (5830) and
+// an Ice troll runt (5828).
+test("harness: the Fremennik Province troll task completes on each ice troll (runt, male, female, grunt) at its real spawn tile", (t) => {
+  const { NPC } = require("../dist/game/entity/impl/npc/NPC");
+  const { NPCDeathTask } = require("../dist/game/task/impl/NPCDeathTask");
+  const spawns = require("../data/definitions/npc-spawns.json");
+  const areaAt = ({ x, y }) => {
+    const query = { x, y, league: 3, orBase: true, area: null };
+    PM.emitCustomEvent("league:area-at", query);
+    return query.area;
+  };
+  for (const id of [5828, 5829, 5830, 5831]) {
+    const spawn = spawns.find((each) => each.id === id && areaAt(each) === 8);
+    assert.ok(spawn, `NPC ${id} has a spawn in the Fremennik Province`);
+    const f = leagueCharacter(t, 3);
+    f.player.setAttribute("league:areas", Array.from({ length: 30 }, (_, index) => index));
+    f.player.moveTo(new core.Location(spawn.x - 1, spawn.y, spawn.level ?? 0));
+    f.player.needsPlacement = false;
+    const npc = new NPC(id, new core.Location(spawn.x, spawn.y, spawn.level ?? 0));
+    npc.getCombat().addDamage(f.player, 1);
+    const task = new NPCDeathTask(npc);
+    task.execute();
+    task.execute();
+    assert.ok(completed(f).includes("defeat-a-troll-in-the-fremennik-province"), `NPC ${id} at ${spawn.x},${spawn.y}`);
+  }
+});

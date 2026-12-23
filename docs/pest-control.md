@@ -127,3 +127,83 @@ has won on each lander (Wiki, Score board (Pest Control)). rsprox.net recordings
 The counts are saved with the player (`pest-control:wins`,
 `server/plugins/minigames/pestcontrol/Scores.PestControl.js`). Ours: a game counts when it is
 won and rewarded; whether live also counts a win refused for inactivity isn't captured.
+
+## Lander overlay, match HUD, shield drops, and end dialogues
+
+From rev 241–243 normal-world (World 344) RSProx captures on `rsprox.com`
+([`4f31d74ab669468ca4f8c49ec938373b`](https://rsprox.com/recordings/4f31d74ab669468ca4f8c49ec938373b/?from=87&to=116#t87) rev 241 `2026-10-24`,
+[`09750be93252494da2f9a660229b5d61`](https://rsprox.com/recordings/09750be93252494da2f9a660229b5d61/?from=121&to=176#t122) rev 241 `2026-10-24`,
+[`4cd67af4969548c5832724c25f7b1696`](https://rsprox.com/recordings/4cd67af4969548c5832724c25f7b1696/?from=114&to=143#t115) rev 241 `2026-10-24`,
+[`da2b210f62b1473581aec5269a7b42b2`](https://rsprox.com/recordings/da2b210f62b1473581aec5269a7b42b2/?from=96&to=98#t97) rev 241 `2026-10-24`,
+[`0ced99abe6c245cab031e622b7e68db4`](https://rsprox.com/recordings/0ced99abe6c245cab031e622b7e68db4/?from=3337&to=3370#t3338) rev 241 `2026-10-24`,
+[`ef2210140f2648d58487a02e039f52bc`](https://rsprox.com/recordings/ef2210140f2648d58487a02e039f52bc/?from=20&to=32#t21) rev 241 `2026-10-24`,
+[`de2c5eaef05c4ebeb9223d68d0d2ef73`](https://rsprox.com/recordings/de2c5eaef05c4ebeb9223d68d0d2ef73/?from=185&to=188#t185) rev 243 `2026-12-13`,
+[`9855a47e0d104603b2ce735022a14b10`](https://rsprox.com/recordings/9855a47e0d104603b2ce735022a14b10/?from=21&to=26#t24) rev 243 `2026-12-16`)
+and the pinned rev 243 cache:
+
+- **Lander combat-level refusal** (`09750be9` t122, `da2b210f` t97): opens a message box
+  (`229`) with `"You need a combat level of <level> to use this lander."`.
+- **Boarding the lander (`407`, `pest_lander_overlay`)** (`09750be9` t141, `4f31d74a` t303,
+  `ef221014` t21, `de2c5eae` t21, `9855a47e` t24): no chat line is sent. Opening `407` sets
+  `407:20` (`pest_lander_over_level`) to the boat tier name (`"Novice"`, `"Intermediate"`,
+  `"Veteran"`), `407:4` to `"Players Ready: <n>"`, `407:5` to `"Pest Points: <n>"`, and sends
+  `if_setanim` with `pest_skill_banner_billowing` (seq `6874`) to `407:7`
+  (`pest_lander_overlay:banner`). Note: live also sends `if_setmodel_v2` (`27182` Novice in
+  `de2c5eae` t21 / `9855a47e` t24; `27187` Intermediate in `09750be9` t141 / `4f31d74a` t303 /
+  `ef221014` t21; Veteran uncaptured) to `407:7`, which in the rev 243 cache is a `type=0`
+  layer above `407:8` (`banner_model`, `type=6`), so sending `if_setanim` to `407:7` matches
+  live wire traffic rather than animating `407:8` in the renderer; `if_setmodel_v2` is omitted
+  here because Veteran's banner model ID is not captured and `407:7` is a layer. Ours: `407:3`
+  keeps the `MM:SS` / `--` countdown text (live captures show `"Next Departure: ~60 secs"` at
+  `4f31d74a` t303, `"~40 secs"` at `ef221014` t21, `"~30 secs"` at `9855a47e` t24,
+  `"Shortly..."` at `09750be9` t141, and `"When available"` at `de2c5eae` t21, while
+  `< 5 players` and full 5-minute waits were not captured).
+- **Game start** (`4f31d74a` t87, t507; `09750be9` t148; `4cd67af4` t115; `de2c5eae` t23): no
+  chat line is sent; opens a Squire NPC dialogue (`231`, NPC `2949` `SQUIRE_12`, speaker
+  `"Squire"`, seq `617` `chatang4`):
+  `"You must defend the Void Knight while the portals are unsummoned. The ritual takes twenty minutes though, so you can help out by destroying them yourselves! Now GO GO GO!"`
+- **Match overlay (`408`, `pest_status_overlay`)** (`4f31d74a` t87–285, `09750be9` t148–442,
+  `de2c5eae` t185–188):
+  - `408:5` (`pest_status_over_time`): whole minutes remaining (`"20 min"` for ticks 0–99,
+    `"19 min"` from tick 100, etc.; `4f31d74a` t186->t189, `09750be9` t247->t250, t346->t349).
+  - `408:6` (`pest_status_over_health`) and `408:7` (`pest_status_over_dam`): bare numbers
+    (`"200"`, `"0"`, `"86"`) beside the cache's Void Knight and crossed-swords icons (`408:3`,
+    `408:4`).
+  - `408:6` and `408:21`–`24` (`pest_status_porttxt1`–`4`) colour green (`992`) at `65` and
+    above and red (`31744`) at `64` and below (`0ced99ab` t3338/t3368: Knight `65` green, `67`
+    green; `de2c5eae` t185/t188: Knight `66` green / `64` red; `4cd67af4` t2341: Knight `64`
+    red; `09750be9` t397/t403: portal `68` green / `64` red, t406/t409: Knight `70` green /
+    `62` red, t1080/t2276: Knight `69` green; `4f31d74a` t279: portal `69` green).
+  - Portal shields (`408:26, 28, 30, 32`) start visible in the cache and receive
+    `if_sethide(..., true)` once dropped. Destroyed portals set `408:21`–`24` to `"0"` and
+    send `if_sethide` `false` on `pest_status_port1`–`4` (`408:13`–`16`); `408:17`–`20`
+    (`model=-1`) are never written.
+- **Shield drops** (115/115 first shields at +27 ticks and 326/326 intervals at +50 ticks
+  across all 8 match recordings — 6 rev 241 and 2 rev 243 — of the 10 World 344 `rsprox.com`
+  Pest Control captures; the other 2 are rev 241 outpost/lander visits `da2b210f` and
+  `ef221014` — e.g.
+  `4f31d74a` t87->114->164->214->264, t507->534, t902->929, t1412->1439; `09750be9` t148->175;
+  `4cd67af4` t115->142): first shield drops 27 ticks after arrival, then every 50 ticks. Chat
+  line is plain `gamemessage` with colour before direction
+  (`"The <colour>, <direction> portal shield has dropped!"`: `purple, western`,
+  `blue, eastern`, `yellow, south-eastern`, `red, south-western`). Two ticks later the Void
+  Knight shouts `"The <colour>, <direction> portal shield is down!"` overhead (`4f31d74a`
+  t114->116, t534->536; `4cd67af4` t142->144).
+- **Match end jingles and dialogues**:
+  - **Rewarded win** ([`4f31d74a` t286–295](https://rsprox.com/recordings/4f31d74ab669468ca4f8c49ec938373b/?from=286&to=305#t286),
+    `09750be9` t1631, `de2c5eae` t291–298, `9855a47e` t396–398): plays jingle `145` and opens a
+    two-step dialogue — the boat's Squire (`boat.squireId`, speaker `"Squire"`, seq `569`
+    `chathap3`) with
+    `"Congratulations! You managed to destroy all the portals! We've awarded you <n> Void Knight Commendation points. Please also accept these coins as a reward."`,
+    followed by a message box (`229`):
+    `"<col=000080>You now have <col=800000><total><col=000080> Void Knight Commendation points! You can speak to a Void Knight to exchange your points for rewards."`
+    (reading the post-clamp total capped at 4,000). Ours: 20-minute survival wins were not
+    captured and reuse this reward dialogue.
+  - **Inactivity win** ([`4f31d74a` t711–712](https://rsprox.com/recordings/4f31d74ab669468ca4f8c49ec938373b/?from=710&to=714#t711)):
+    plays jingle `145` and opens a message box (`229`):
+    `"The knights noticed your lack of zeal in that battle and have not presented you with any points."`.
+  - **Defeat** ([`4f31d74a` t1602–1605](https://rsprox.com/recordings/4f31d74ab669468ca4f8c49ec938373b/?from=1601&to=1606#t1602),
+    [`09750be9` t464–467](https://rsprox.com/recordings/09750be93252494da2f9a660229b5d61/?from=391&to=468#t391)):
+    plays jingle `144` and opens a Squire NPC dialogue (`231`, NPC `2949` `SQUIRE_12`, speaker
+    `"Squire"`, seq `611` `chatsad2` / `VERY_SAD`):
+    `"The Void Knight was killed, another of our Order has fallen and that Island is lost."`.

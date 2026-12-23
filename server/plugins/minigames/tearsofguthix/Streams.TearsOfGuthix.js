@@ -15,9 +15,10 @@ const BLUE = "blue";
 const GREEN = "green";
 const NONE = "none";
 const STREAM_TICKS = 16;
-// shortcut: the Wiki gives the 16-tick stay and the order, not the gap between moves; six moves
-// are spread evenly over the 16 ticks until a capture says otherwise.
-const MOVE_OFFSETS = [0, 3, 5, 8, 11, 13];
+// Live rev 243 (rsprox.com 133b499a World 573 t23-28/t39-44/t55-60/t199-204/t215-220 and
+// 303ae327 World 424 t6-11/t22-27/t38-43/t54-59/t230-235): all six streams move on six
+// consecutive ticks in fixed world order, followed by ten quiet ticks before the next 16-tick cycle.
+const MOVE_OFFSETS = [1, 2, 3, 4, 5, 6];
 
 const DECORATIONS = {
   right: { [BLUE]: 6661, [GREEN]: 6662, [NONE]: 6663 },
@@ -37,6 +38,14 @@ const WALLS = [
   { x: 3259, y: 9514, face: 1, side: "right", start: GREEN },
 ];
 const WALL_PLANE = 2;
+/**
+ * Every stream that lands on a wall also sends add_overlaytimer_loc to everyone with that wall in their
+ * scene, on the same tick: coord, loc, shape, 3, the 16 ticks it stays, its colour, 1 (rsprox.com
+ * 8d970671 t11-16, 133b499a t8-12, and 162a4e1e from 24 tiles away).
+ */
+const STREAM_TIMER_SCRIPT = 5474;
+const STREAM_TIMER_ID = 3;
+const STREAM_TIMER_COLOURS = { [BLUE]: 6553596, [GREEN]: 1954583 };
 
 function shuffle(items, random) {
   for (let i = items.length - 1; i > 0; i--) {
@@ -86,18 +95,25 @@ function wallAt(x, y) {
   return WALLS.findIndex((wall) => wall.x === x && wall.y === y);
 }
 
-/** Draw the world's current colour in either the public cave or one private visit. */
-function drawWall(core, index, colour, area = null) {
-  const { GameObject, Location, LocModelType, ObjectManager } = core;
+/** Draw a wall's current colour, with the timer of a stream that has just landed there. */
+function drawWall(core, index, colour) {
+  const { GameObject, Location, LocModelType, ObjectManager, World } = core;
   const wall = WALLS[index];
   const decoration = new GameObject(
     DECORATIONS[wall.side][colour],
     new Location(wall.x, wall.y, WALL_PLANE),
     LocModelType.WALL_DECORATION_INSIDE,
     wall.face,
-    area,
+    null,
   );
   ObjectManager.register(decoration, true);
+  if (colour === NONE) return;
+  const coordinate = (WALL_PLANE << 28) | (wall.x << 14) | wall.y;
+  for (const player of World.getPlayers()) {
+    if (!player || player.getPrivateArea() !== null || !player.getSession()?.isTileInScene?.(wall.x, wall.y, WALL_PLANE)) continue;
+    player.getPacketSender().sendClientScript(STREAM_TIMER_SCRIPT, coordinate, DECORATIONS[wall.side][colour],
+      LocModelType.WALL_DECORATION_INSIDE, STREAM_TIMER_ID, STREAM_TICKS, STREAM_TIMER_COLOURS[colour], 1);
+  }
 }
 
 function startStreams(core, onChange) {

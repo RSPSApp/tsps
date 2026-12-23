@@ -10,6 +10,8 @@
  * ride is what takes you into the city, so the cave entrance itself cannot be quest-gated.
  */
 
+const { loadTranscripts } = require("../quests/QuestRuntime");
+
 /** Loc id -> where it takes you. */
 let PASSAGES = new Map();
 /** The city's house stairs: each has its pair on the floor above or below. */
@@ -24,6 +26,8 @@ let HOUSE_STAIRS = new Set();
 let FERRYMEN = new Map();
 const FERRY_FARE = 2;
 const FERRY_MESSAGE = "The dwarf ferries you across the river.";
+/** The south ferryman's first talk: the page files it as historical, but rsprox 930021 (rev 242) still has it. */
+const SOUTH_FIRST_TALK = "historical-dialogue-south-ferryman-standard-dialogue";
 const NO_FARE_CONDITION = "If the player doesn't have 2 coins:";
 /** The transcript's [Charm] crossings, which are free. */
 const CHARM_CROSSINGS = new Set(["d9TbkS", "PJ6RxL"]);
@@ -42,12 +46,12 @@ function init(api) {
   PASSAGES = new Map([
     [Objects.TUNNEL_10, [2730, 3713]], // entrance cave > Rellekka
     [Objects.CAVE_ENTRANCE_29, [2838, 10124]], // entrance cave > city
-    [Objects.ENTRANCE_8, [2780, 10161]], // city > entrance cave
+    [Objects.ENTRANCE_8, [2778, 10161]], // city > entrance cave (local rsprox 227/910250 t12645, 242/900278 t501)
   ]);
   const Npcs = core.NpcIdentifiers;
   FERRYMEN = new Map([
-    [Npcs.DWARVEN_FERRYMAN, { variant: "standard-dialogue-south-ferryman", to: [[2837, 10143], [2836, 10143]] }],
-    [Npcs.DWARVEN_FERRYMAN_2, { variant: "standard-dialogue-north-ferryman", to: [[2863, 10134], [2863, 10133]] }],
+    [Npcs.DWARVEN_FERRYMAN, { variant: "standard-dialogue-south-ferryman", to: [[2837, 10143], [2836, 10143]], crossed: "keldagrim:crossed-from-south" }],
+    [Npcs.DWARVEN_FERRYMAN_2, { variant: "standard-dialogue-north-ferryman", to: [[2863, 10134], [2863, 10133]], crossed: "keldagrim:crossed-from-north" }],
   ]);
   HOUSE_STAIRS = new Set([Objects.STAIRS_32, Objects.STAIRS_33, Objects.STAIRS_34, Objects.STAIRS_35, Objects.STAIRS_36]);
 }
@@ -55,6 +59,11 @@ function init(api) {
 function goThrough(event) {
   const to = PASSAGES.get(event.objectId);
   if (!to) return false;
+  // Both ways between the cave and the boatman: in (https://rsprox.com/recordings/34775a8adc6b410e81677eeb1086bce5/?from=2025&to=2027#t2026)
+  // and out (local rsprox 227/910250 t12645, 242/900278 t501).
+  if (event.objectId === core.ObjectIdentifiers.CAVE_ENTRANCE_29 || event.objectId === core.ObjectIdentifiers.ENTRANCE_8) {
+    event.player.getPacketSender().sendTypedMessage(core.ChatType.SPAM, "You're just about able to squeeze through.");
+  }
   event.player.moveTo(new core.Location(to[0], to[1], 0));
 }
 
@@ -83,9 +92,32 @@ function ferrymanVariant({ npcId }) {
   return FERRYMEN.get(npcId)?.variant ?? null;
 }
 
+/** The player has crossed with this ferryman, by his talk or by Travel. */
+function hasCrossed(player, npcId) {
+  return player.getAttribute(FERRYMEN.get(npcId).crossed) === true;
+}
+
+/**
+ * The south ferryman's longer talk, until the player has crossed with him: rsprox 930021 t99-t145 plays it three times
+ * with today's "Yes please. | No thanks.", then "Want to cross the river?" at t1479.
+ */
+function firstTalk({ player, npc, npcId }) {
+  if (npcId !== core.NpcIdentifiers.DWARVEN_FERRYMAN || hasCrossed(player, npcId)) return false;
+  const beforeMenu = (steps) => steps.findIndex((step) => step.type === "choice");
+  const first = loadTranscripts(pluginApi)?.["Dwarven Ferryman"]?.variants?.[SOUTH_FIRST_TALK] ?? [];
+  const request = {
+    player, npc, npcId, variant: FERRYMEN.get(npcId).variant, exact: true, handled: false,
+    select: (steps) => [...first.slice(0, beforeMenu(first)), ...steps.slice(beforeMenu(steps))],
+  };
+  pluginApi.emitCustomEvent("npc-dialogue:start", request);
+  return request.handled;
+}
+
 function ferrymanCondition({ player, npcId, text }) {
   if (!FERRYMEN.has(npcId)) return null;
   const answers = {
+    "Until the player has crossed with him once:": !hasCrossed(player, npcId),
+    "Otherwise:": hasCrossed(player, npcId),
     "If the player has 2 coins:": coins(player) >= FERRY_FARE,
     "If the player doesn't have 2 coins:": coins(player) < FERRY_FARE,
     "If the player has exactly 1 coin:": coins(player) === 1,
@@ -99,6 +131,7 @@ function ferrymanCondition({ player, npcId, text }) {
 function ferry(player, npcId, fare = Math.min(FERRY_FARE, coins(player))) {
   const landings = FERRYMEN.get(npcId).to;
   const [x, y] = landings[Math.floor(Math.random() * landings.length)];
+  player.setAttribute(FERRYMEN.get(npcId).crossed, true);
   if (fare > 0) player.getInventory().deleteNumber(core.ItemIdentifiers.COINS, fare);
   player.moveTo(new core.Location(x, y, 0));
 }
@@ -146,7 +179,8 @@ module.exports = {
     api.onZoneEnter(CITY_ZONE_EAST, markKeldagrimVisited);
     api.onZoneEnter(CITY_ZONE_WEST, markKeldagrimVisited);
     api.onObjectInteraction("Stairs", { "Climb-up": climbStairsUp, "Climb-down": climbStairsDown });
-    api.onNpcInteraction("Dwarven Ferryman", { Travel: travel });
+    api.onNpcInteraction("Dwarven Ferryman", { "Talk-to": firstTalk, Travel: travel });
+    for (const { crossed } of FERRYMEN.values()) api.persistAttribute(crossed);
     api.onNpcDialogueVariant(ferrymanVariant);
     api.onNpcDialogueCondition(ferrymanCondition);
     api.onCustomEvent("npc-dialogue:action", ferrymanCrosses);

@@ -198,10 +198,11 @@ test("every style attacks with the recorded look, spends a charge and lands with
     assert.deepEqual(seen.animations, [11915]);
     assert.deepEqual(seen.graphics, [cast]);
     const [hit] = method.hits(player, target);
-    assert.equal(hit.getDelay(), 2, "one tile away: +2 ticks, the projectile's");
+    const shownOn = (h) => h.getDelay() + PluginManager.getCoreApi().CombatFactory.hitProcessingDelay(h);
+    assert.equal(shownOn(hit), 2, "one tile away: shows +2 ticks, the projectile's");
     assert.ok([impact, 85].includes(fight.impacts[0]), "the style's impact spotanim, or the splash");
     target.setLocation?.(new (PluginManager.getCoreApi().Location)(3203, 3200, 0));
-    assert.equal(method.hits(player, target)[0].getDelay(), 3, "three tiles away: +3");
+    assert.equal(shownOn(method.hits(player, target)[0]), 3, "three tiles away: +3");
   }
   for (const fightType of [FightType.TRIBRID_MELEE, FightType.TRIBRID_RANGED]) {
     const empty = realFight({ fightType, charges: 0 });

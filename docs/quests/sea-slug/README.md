@@ -22,7 +22,9 @@ the kick and both cutscenes now play as the capture does
 
 - **Stages** are varp 159 `seaslugquest`, 0-12. With the swamp paste already in the pack the hand-in
   goes 1 -> 3 (tick 38) on "You give Holgart the swamp paste."; Kennith's talks move 3 -> 4 (143),
-  7 -> 8 (327) and 9 -> 10 (354), the platform Holgart's 4 -> 5 (172), Kent's 5 -> 6 (196), the
+  7 -> 8 (327) and 9 -> 10 (354), each once its last line is continued, as the start (0 -> 1, with "You've started a
+  new quest") comes once "Ok, I'll go and see if they're ok." is (rsprox.com 82ae8a2e56814a0a9da1d437506f487b t297,
+  t472, t757, t795; six more recordings agree), the platform Holgart's 4 -> 5 (172), Kent's 5 -> 6 (196), the
   torch 6 -> 7 (297), the kick 8 -> 9 (340), the crane 10 -> 11 (399), Caroline 11 -> 12 (448).
 - **Holgart's Travel** exists from the boat repair on: Witchaven's Holgart 5071 is 7324 (no Travel)
   for varp 159 0-2 and 7789 (Talk-to, Travel) from 3, and the capture uses it at stage 3 (tick 78).
@@ -43,7 +45,9 @@ the kick and both cutscenes now play as the capture does
   `slug2_village_poordoor` 18168 goes and `fai_barbarian_poordooropen` 11617 stands one tile west,
   rotation 1, with sound 62 (ticks 122, 240). Kennith is talked to from 2765,3286 inside; from
   outside the cabin it is "I can't reach that!" (131). Kennith never moves off 2766,3288.
-- **Kent** (ticks 190-210, the player held all through): the talk closes on "Please go back and get
+- **Kent** (ticks 190-210; the player is held but for the "wait!" line: walking off while it is up closes it and the
+  grab never plays, rsprox.com 82ae8a2e56814a0a9da1d437506f487b t596-602 and 961aabd82f464a089db149b78f3ab163
+  t2004-2010): the talk closes on "Please go back and get
   my boy..."; three ticks later "[player] wait!"; the tick after its continue Kent plays spotanim 790
   and seq 4807 with sound 3025 (delay 10); "\*slooop\*" two ticks later, "He pulls a sea slug from
   under your top." two after that, then the sea slug 1466 on the player's tile (theirs only) and

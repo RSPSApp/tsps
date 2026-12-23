@@ -208,6 +208,10 @@ function dreamName(dream) {
 function start(player) {
   const dream = Common.preparedDream(player);
   if (!dream || dreams.has(player)) return;
+  // "minigame:closed" { player, minigame, closed }: a world mode may shut a minigame (the leagues' Nightmare Zone).
+  const shut = { player, minigame: "nightmare-zone", closed: false };
+  Common.api.emitCustomEvent("minigame:closed", shut);
+  if (shut.closed) return void player.sendMessage("The Nightmare Zone is disabled on this world.");
   const unlocked = Common.unlockedBosses(player);
   if (unlocked.length < Common.data.questsNeeded) {
     player.sendMessage(Common.message("notEnoughQuests", { needed: Common.data.questsNeeded }));
@@ -471,7 +475,8 @@ function clearSaved(player) {
  * prepared (cancelEntry), one in the arena pays its points (endDream).
  */
 function recoverInterruptedDream(player) {
-  if (player.getAttribute(IN_DREAM_ATTRIBUTE) !== true || dreams.has(player)) return;
+  const away = Common.api.displacedAttribute(player, IN_DREAM_ATTRIBUTE) === true;
+  if (!(away || player.getAttribute(IN_DREAM_ATTRIBUTE) === true) || dreams.has(player)) return;
   const entering = player.getAttribute(ENTERING_ATTRIBUTE) === true;
   const fee = Math.max(0, Number(player.getAttribute(ENTRY_FEE_ATTRIBUTE)) || 0);
   const points = Math.max(0, Number(player.getAttribute(DREAM_POINTS_ATTRIBUTE)) || 0);
@@ -485,7 +490,7 @@ function recoverInterruptedDream(player) {
   Common.varbit(player, "nzone_currentpoints", 0);
   Potions.dreamEnded(player);
   Pickaxe.dreamEnded(player);
-  player.moveTo?.(Common.toLocation(Common.data.lobby.afterDream));
+  if (!away) player.moveTo?.(Common.toLocation(Common.data.lobby.afterDream));
 }
 
 function loggedIn({ player }) {
@@ -500,7 +505,7 @@ function attachDream(api) {
   api.persistAttribute(Common.POINTS_ATTRIBUTE, 0);
   api.persistAttribute(Common.DREAM_ATTRIBUTE, "");
   api.persistAttribute(Common.PREVIOUS_ATTRIBUTE, "");
-  api.persistAttribute(IN_DREAM_ATTRIBUTE, false);
+  api.persistAttribute(IN_DREAM_ATTRIBUTE, false, { boundToPlace: true });
   api.persistAttribute(ENTERING_ATTRIBUTE, false);
   api.persistAttribute(ENTRY_FEE_ATTRIBUTE, 0);
   api.persistAttribute(DREAM_POINTS_ATTRIBUTE, 0);

@@ -27,6 +27,7 @@ const COINS = 995;
 function transformedBanker() {
   return {
     getDefinition: () => NpcDefinition.forId(PARENT_BANKER),
+    canBeObservedBy: () => true, // the packet listener asks it of any real NPC (#784)
     getCurrentDefinition: () => NpcDefinition.forId(BANKER),
     getContentId: () => BANKER,
     getId: () => PARENT_BANKER,
@@ -43,6 +44,7 @@ function playerWithCoins(amount) {
     dialogues,
     getMovementQueue: () => ({ walkToEntity: (_target, arrive) => arrive() }),
     setPositionToFace() {},
+    busy: () => false,
     sendMessage: (message) => messages.push(message),
     getDialogueManager: () => ({ getCurrent: () => null, startDialogues: (chain) => dialogues.push(chain) }),
     getPacketSender: () => sender,

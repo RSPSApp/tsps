@@ -30,7 +30,11 @@
  *   (70 of 70), and the transition animation and growl 2 ticks after the fourth (66 of 66).
  * - Tornadoes appear 3 ticks after the summon. The first summon is 6-11 attacks in and each later
  *   one 9-14 attacks after the last; one due on a style's last attack waits for the next (22 of 22
- *   summons were off it, as the Wiki says).
+ *   summons were off it, as the Wiki says). A tornado moves a tile a tick by in-view teleports,
+ *   from the tick after it appears (566 of 566 moves in 3276 and 3285), and is gone 20 or 21
+ *   ticks after it appeared (24 of 30 at 21; the first fight of 3276 had 6 of its 8 at 20); one
+ *   that ended the last tick on the player's tile hurts them (15 of 16) and holds its tile that tick
+ *   (15 of 15), as each step is toward where the player ended the last tick.
  * - The prayer-disabling attack: 24 of the 31 full Magic runs had exactly one and none had two, at
  *   any of the four attacks (3 / 9 / 6 / 7). Ours: four runs in five get one, at a random attack of
  *   the four, and one that falls on a summon is not used (4 of the 7 runs with a summon had one).
@@ -40,6 +44,11 @@
  *   are live's sets, the ones the Echo uses too (EchoHunllef.PATTERNS). An orange tile hurts a
  *   player who ended the last tick on it, as recorded for the Echo; the three fights with the
  *   normal Hunllef hold two floor hits, too few to check it there.
+ * - The protection prayer is the one up as the attack's tick ends, not as the shot lands
+ *   (prayerAtFire). In rsprox 3276 and 3285, 7 shots whose right prayer went up the tick after the
+ *   attack hit 29-38 five times (the prayed cap is 13) and 0 and 1 once each; 7 of 7 shots whose
+ *   prayer went up on the attack's own tick hit 0-9 (3285 ticks 2294, 3228, 3238; 3276 ticks 10903,
+ *   10918, 12100, 12170). The Echo's fights in 1158 agree (EchoHunllef).
  * - Its death: the death form 3 ticks after its death animation, there for 3 ticks (Run.Gauntlet).
  * - The sounds and graphics below.
  */
@@ -124,6 +133,12 @@ const DISABLED_MESSAGE = "<col=ef1020>Your prayers have been disabled!</col>";
 // From the boss room's corner: the arena floor, where the Hunllef stands, and where the floor sounds from.
 const ARENA = { min: 2, size: 12 };
 const SPAWN = { x: 6, y: 7 };
+/**
+ * Before the fight it walks about its whole room (rsprox 3276 ticks 10071-10635: 212 steps over every tile of the
+ * arena its 5x5 body can stand on; 3285: 253 steps Crystalline, 309 Corrupted). The south-western tile ranges over
+ * the arena less its width, so the arena's floor is the bound and the radius only the room's.
+ */
+const WANDER_RADIUS = 8;
 const FLOOR_SOUND_TILE = { x: 8, y: 8 };
 const SIZE = 5;
 // Near-Reality's: it closes in until the player is within 5 tiles of it, then holds.
@@ -164,16 +179,18 @@ function randomInt(random, min, max) {
   return min + Math.floor(random() * (max - min + 1));
 }
 
-/** The lowest tier of a full crystal set worn: 0 none (or not a full set), 1-3 basic-perfected. */
+/**
+ * The armour tier for damage: the sum of the tiers worn (basic 1, attuned 2, perfected 3) over three
+ * pieces. Wiki, The Gauntlet: two perfected pieces or one of each tier (6) equal a full attuned set; only the
+ * sums 0, 3, 6 and 9 are documented, the others round down.
+ */
 function armourTier(player, mode) {
   const items = Items.itemsFor(mode);
-  let tier = 3;
+  let sum = 0;
   for (const piece of ["helm", "body", "legs"]) {
-    const worn = items[piece].findIndex((id) => player.getEquipment().contains(id));
-    if (worn < 0) return 0;
-    tier = Math.min(tier, worn + 1);
+    sum += items[piece].findIndex((id) => player.getEquipment().contains(id)) + 1;
   }
-  return tier;
+  return Math.floor(sum / 3);
 }
 
 function protects(player, style) {
@@ -223,6 +240,8 @@ class HunllefFight {
     // Which of a Magic run's four attacks disables prayers; the fight opens with a Ranged run.
     this.disableAt = -1;
     this.tornadoes = [];
+    // Shots whose prayer is still to be read (prayerAtFire), read first thing in the next tick.
+    this.unread = [];
     this.floor = new Map();
     this.pattern = null;
     this.patterned = false;
@@ -249,7 +268,16 @@ class HunllefFight {
     npc.setFlag("combat:no-retaliate");
     npc.setFlag("interaction:keep");
     npc.setHeadIcon(HEAD_ICON[this.protecting]);
-    npc.getMovementQueue().setBlockMovement(true);
+    // The Echo's fight has no preparation: it stands. The others walk about the arena until the fight begins.
+    if (this.run.echo) {
+      npc.getMovementQueue().setBlockMovement(true);
+    } else {
+      const coordinator = npc.getMovementCoordinator?.();
+      const min = this.arenaTile(0, 0);
+      const max = this.arenaTile(ARENA.size - SIZE, ARENA.size - SIZE);
+      coordinator?.setWanderBounds({ minX: min.getX(), minY: min.getY(), maxX: max.getX(), maxY: max.getY() });
+      coordinator?.setRadius(WANDER_RADIUS);
+    }
     this.run.map.add(npc);
     return npc;
   }
@@ -259,6 +287,11 @@ class HunllefFight {
     if (this.task || !this.npc) return;
     this.nextAttack = this.ticks + FIRST_ATTACK_TICKS;
     this.nextPattern = this.ticks + FIRST_PATTERN_TICKS;
+    // It stops walking about (spawn), wherever it stands: the fight is from there.
+    const coordinator = this.npc.getMovementCoordinator?.();
+    coordinator?.setRadius(0);
+    coordinator?.setWanderBounds(null);
+    this.npc.getMovementQueue().reset();
     this.npc.getMovementQueue().setBlockMovement(false);
     this.npc.setMobileInteraction?.(this.run.player);
     this.task = Shared.repeat(this, 1, () => this.tick());
@@ -294,6 +327,7 @@ class HunllefFight {
       this.stop();
       return false;
     }
+    this.readShots();
     this.ticks++;
     if (this.npc.getInteractingMobile?.() !== player) this.npc.setMobileInteraction?.(player);
     this.approach(player);
@@ -428,6 +462,37 @@ class HunllefFight {
     return Math.max(Math.abs(at.getX() - from.getX()), Math.abs(at.getY() - from.getY()));
   }
 
+  /**
+   * Whether `style`'s protection prayer is up as this tick ends: what protects against an attack
+   * made now (see the header). The fight acts before the players' turns (TaskManager runs first), so
+   * it is read at the start of the next tick, before that tick's clicks, as core reads an NPC's
+   * attack in the victim's turn (CombatFactory.addPendingHit). The fight's tick reads it first of
+   * all (readShots), before anything of the fight's can turn prayers off (the Echo's orange
+   * tornadoes); the queued read only covers a tick the fight doesn't run. A shot lands a tick on at
+   * the earliest, after both, so `prayed` is set by then.
+   */
+  prayerAtFire(player, style) {
+    let read = false;
+    const shot = {
+      prayed: false,
+      read: () => {
+        if (read) return;
+        read = true;
+        shot.prayed = protects(player, style);
+      },
+    };
+    this.unread.push(shot);
+    this.later(1, shot.read);
+    return shot;
+  }
+
+  /** Reads the prayer of the shots fired last tick (prayerAtFire). */
+  readShots() {
+    const shots = this.unread;
+    this.unread = [];
+    for (const shot of shots) shot.read();
+  }
+
   shoot(player, spotanim, start, end) {
     const { Projectile } = Shared.core();
     new Projectile(this.shotSource(player), player.getLocation(), player, spotanim, start, end, SHOT.startHeight, SHOT.endHeight, this.run.map)
@@ -453,8 +518,9 @@ class HunllefFight {
       sounds(player, [[disable ? SOUNDS.disableImpact : SOUNDS.magicImpact, end]]);
     }
     const tier = armourTier(player, this.mode);
+    const shot = this.prayerAtFire(player, style);
     this.later(Math.floor(end / CYCLES_PER_TICK), () => {
-      const prayed = protects(player, style);
+      const prayed = shot.prayed;
       const amount = randomInt(this.random, 0, this.attackCap(prayed, tier));
       if (!prayed) this.taken.offPrayer += amount;
       damage(player, amount);
@@ -526,6 +592,7 @@ class HunllefFight {
         player.performGraphic(new Graphic(SPOTANIM[this.mode].tornadoHit));
         Sounds.playAreaSound({ soundId: AREA_SOUND.tornadoHit, x: here.getX(), y: here.getY(), level: here.getZ(), radius: AREA_SOUND.radius, source: player });
       }
+      // Toward where the player ended the last tick: so one that just hurt them holds its tile.
       walkToward(tornado.npc, here);
     }
   }
@@ -625,17 +692,18 @@ class HunllefFight {
   }
 }
 
-/** One step toward a tile, ignoring collision (tornadoes cross the arena freely). */
+/**
+ * One tile toward a tile, ignoring collision (tornadoes cross the arena freely). Live moves its
+ * tornadoes by in-view teleports, never walks: rsprox 3276 and 3285, 566 of 566 tornado moves;
+ * 1158, 7963 of 7963 of the Echo's chasing ones (only its orange loop walks).
+ */
 function walkToward(npc, target) {
   const from = npc.getLocation();
   const dx = Math.sign(target.getX() - from.getX());
   const dy = Math.sign(target.getY() - from.getY());
   if (dx === 0 && dy === 0) return;
-  npc.setFlag("movement:ignore-clipping");
-  const movement = npc.getMovementQueue();
-  movement.setBlockMovement?.(false);
-  movement.reset();
-  movement.addSteps(from.transform(dx, dy));
+  npc.getMovementQueue().reset();
+  npc.teleportInView(from.transform(dx, dy));
 }
 
 module.exports = {

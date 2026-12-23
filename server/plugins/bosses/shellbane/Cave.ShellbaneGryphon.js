@@ -13,6 +13,7 @@ const Common = require("./Common.ShellbaneGryphon");
 const { Fight } = require("./Fight.ShellbaneGryphon");
 const Nama = require("./Nama.ShellbaneGryphon");
 const Scoreboard = require("./Scoreboard.ShellbaneGryphon");
+const Achievements = require("./CombatAchievements.ShellbaneGryphon");
 
 const CAVE_ATTRIBUTE = "shellbane-gryphon:cave";
 
@@ -24,6 +25,8 @@ class Cave {
     this.area = new CaveArea(this);
     this.boss = null;
     this.fight = null;
+    /** This visit's kills, for the Combat Achievements. */
+    this.visit = null;
     this.respawning = false;
     const area = this.area;
     /** The whirlwinds: objects in this copy only. */
@@ -156,6 +159,7 @@ function goIn(player) {
   const current = player.getArea?.();
   if (current && current !== cave.area) current.leave(player, false);
   cave.area.enter(player);
+  Achievements.entered(cave);
   cave.spawnBoss();
   return cave;
 }
@@ -253,6 +257,13 @@ function questFight(request) {
   request.fight = context.fight;
 }
 
+/** A death leaves the grave outside the cave entrance (the tile is ours). */
+function graveOutside(request) {
+  if (!caveOf(request.player)) return;
+  const [x, y, z = 0] = Common.data.cave.outside;
+  request.tile = { x, y, z };
+}
+
 function attach(api) {
   defineArea();
   api.onCustomEvent("shellbane-gryphon:quest-fight", questFight);
@@ -263,6 +274,7 @@ function attach(api) {
   api.onCustomEvent("combat:attack-started", onAttackStarted);
   api.onAttackTiming(attackTiming);
   api.onPlayerDefeated(diedInCave);
+  api.onCustomEvent("gravestones:grave-location", graveOutside);
 }
 
 module.exports = { attach, Cave, caveOf, goIn, leaveCave, enter, exit, onAttackStarted, attackTiming, diedInCave, CAVE_ATTRIBUTE };

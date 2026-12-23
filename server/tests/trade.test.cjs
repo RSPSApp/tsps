@@ -162,7 +162,7 @@ test("closing either trade screen cancels both offers by every interface-close r
   let closed;
   require("../plugins/interface/Trading.plugin").register({
     core: { TradeState: require("../dist/game/content/Trading").TradeState },
-    onCustomEvent: (name, handler) => { assert.equal(name, "interface:closed"); closed = handler; },
+    onCustomEvent: (name, handler) => { if (name === "interface:closed") closed = handler; },
   });
   t.mock.method(PluginManager, "emitCustomEvent", (name, event) => {
     if (name === "interface:closed") closed(event);
@@ -376,6 +376,57 @@ test("completing a trade saves both players with the items already exchanged", (
 
   assert.deepEqual(saves.sort(), [["alice", 0, 200], ["bob", 3, 300]]);
 });
+
+test("a completed trade is one save for both players", () => {
+  const { alice, bob } = startTrade();
+  const saves = [];
+  const previous = GameConstants.PLAYER_PERSISTENCE;
+  GameConstants.PLAYER_PERSISTENCE = {
+    save: () => assert.fail("not one at a time"),
+    saveTogether: (players, reason) => saves.push([reason, ...players.map((player) => [player.getUsername(), count(player, LOBSTER), count(player, COINS)])]),
+  };
+  try {
+    alice.getTrading().acceptTrade();
+    bob.getTrading().acceptTrade();
+    alice.getTrading().getButtonDelay().stop();
+    bob.getTrading().getButtonDelay().stop();
+    alice.getTrading().acceptTrade();
+    bob.getTrading().acceptTrade();
+  } finally {
+    GameConstants.PLAYER_PERSISTENCE = previous;
+  }
+  assert.deepEqual(saves, [["trade", ["bob", 3, 300], ["alice", 0, 200]]]);
+});
+
+for (const unsaved of ["alice", "bob"]) {
+  test(`a trade with a player who can't be saved (${unsaved}) is called off and both keep their items`, (t) => {
+    t.mock.method(console, "error", () => {});
+    const { alice, bob } = startTrade();
+    const saves = [];
+    const previous = GameConstants.PLAYER_PERSISTENCE;
+    GameConstants.PLAYER_PERSISTENCE = {
+      save: (player) => saves.push(player.getUsername()),
+      checkSave: (player) => { if (player.getUsername() === unsaved) throw new Error("refused"); },
+    };
+    try {
+      alice.getTrading().acceptTrade();
+      bob.getTrading().acceptTrade();
+      alice.getTrading().getButtonDelay().stop();
+      bob.getTrading().getButtonDelay().stop();
+      alice.getTrading().acceptTrade();
+      bob.getTrading().acceptTrade();
+    } finally {
+      GameConstants.PLAYER_PERSISTENCE = previous;
+    }
+    assert.deepEqual(saves, []);
+    for (const [player, lobsters, coins] of [[alice, 3, 0], [bob, 0, 500]]) {
+      assert.deepEqual([count(player, LOBSTER), count(player, COINS)], [lobsters, coins]);
+      assert.equal(player.getTrading().getContainer().getValidItems().length, 0);
+      assert.equal(player.getStatus(), PlayerStatus.NONE);
+      assert.ok(player.messages.includes("The trade could not be completed. Your items were returned."));
+    }
+  });
+}
 
 test("a completed trade tells plugins what each player received and gave", () => {
   const { alice, bob } = startTrade();

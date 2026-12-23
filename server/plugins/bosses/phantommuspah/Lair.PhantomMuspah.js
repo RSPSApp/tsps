@@ -78,6 +78,8 @@ class Session {
     this.fight = null;
     this.ended = false;
     this.escape = null;
+    /** Muspahs killed in this stay (Essence Farmer). */
+    this.kills = 0;
   }
 
   /** Every chunk of the lair's map square, planes 0 and 1, unturned (as captured). */
@@ -297,7 +299,7 @@ function graveOutside(request) {
 }
 
 function attachLair(api) {
-  api.persistAttribute(Common.INSIDE_ATTRIBUTE, false);
+  api.persistAttribute(Common.INSIDE_ATTRIBUTE, false, { boundToPlace: true });
   api.persistAttribute(INTRO_ATTRIBUTE, false);
   api.persistAttribute(SKIP_PROMPT_ATTRIBUTE, false);
   api.onServerStartup(spawnRaymond);

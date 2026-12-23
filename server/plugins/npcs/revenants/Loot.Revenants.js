@@ -5,7 +5,7 @@
  */
 const { REVENANT_IDS, MALEDICTUS_ID, ITEMS, inCaves } = require("./Data.Revenants");
 const { resetHeals } = require("./Combat.Revenants");
-const { rollDrops } = require("./Drops.Revenants");
+const { rollDrops, avariceNotes } = require("./Drops.Revenants");
 const Bracelet = require("./Bracelet.Revenants");
 const Maledictus = require("./Maledictus.Revenants");
 const Revenants = require("./Common.Revenants");
@@ -53,6 +53,10 @@ function dropLoot({ killer, npc, npcId }) {
     ownsLootingBag: ownsLootingBag(player),
     boost: Revenants.dropBoost(player, npc.getDefinition().getName?.() ?? "Revenant"),
   });
+  // `revenants:rolled` { player, rolled, skulled }: Deadman replaces the ancient artefacts before they are logged.
+  if (Revenants.api.getPluginConfig("DeadmanMode:enabled", false) === true) {
+    Revenants.api.emitCustomEvent("revenants:rolled", { player, rolled, skulled: player.isSkulled() });
+  }
   const avarice = player.getEquipment().getItems()[AMULET_SLOT]?.getId?.() === ITEMS.AMULET_OF_AVARICE;
   const drops = [];
   for (const drop of rolled) {
@@ -60,13 +64,13 @@ function dropLoot({ killer, npc, npcId }) {
     let amount = drop.amount;
     if (drop.itemId === ITEMS.ETHER) amount = Bracelet.absorbEther(player, amount);
     if (amount <= 0) continue;
-    const avariceNotes = avarice && drop.rollGroup !== "secondary" && drop.rollGroup !== "unique";
-    drops.push({ itemId: drop.itemId, amount, noted: drop.noted === true || avariceNotes });
+    drops.push({ itemId: drop.itemId, amount, noted: drop.noted === true || (avarice && avariceNotes(drop)) });
   }
   // This claim skips NpcDrops, so the kill's own extra loot (a Deadman sigil, docs/deadman-sigils.md) is asked here, as
   // the Wilderness bosses do. Deadman only: an ordinary world's revenant loot emits nothing new.
   if (Revenants.api.getPluginConfig("DeadmanMode:enabled", false) === true) {
     Revenants.api.emitCustomEvent("npc-drops:add", { player, npc, npcId, drops });
+    Revenants.api.emitCustomEvent("npc-drops:roll", { player, npc, npcId, drops }); // the global table and emblem
     Revenants.api.emitCustomEvent("npc-drops:generated", { player, npc, npcId, drops, handled: false });
   }
   if (drops.length > 0) {

@@ -31,6 +31,7 @@ const CURTAIN_WALL_DECO = {
   TORN_CURTAINS: Ids.loc("poh_wall_deco_1"),
   CURTAINS: Ids.loc("poh_wall_deco_2"),
   OPULENT_CURTAINS: Ids.loc("poh_wall_deco_3"),
+  LEAGUE_CURTAINS: Ids.loc("poh_wall_deco_league05"),
 };
 const allocatedHouses = new Array(HOUSE_ALLOCATION_COUNT).fill(false);
 function allocateHouse() {
@@ -248,9 +249,11 @@ class PlayerHouseInstance extends PrivateArea {
     if (!furniture) return null;
     const buildable = Data.BUILDABLE_BY_KEY.get(furniture.buildableKey);
     // A walled window draws the curtain's wall decoration. Remove on that loc is Remove on the curtain.
+    // Heraldic wall decorations and shields draw one of 16 crest locs; any of them is that piece.
     return buildable && (buildable.objectIds.includes(objectId) || furniture.displayObjectId === objectId
       || (this.litBurners.has(furniture) && buildable.objectIds[0] + 1 === objectId)
-      || (CURTAIN_HOTSPOTS.has(furniture.hotspotKey) && CURTAIN_WALL_DECO[furniture.buildableKey] === objectId)) ? furniture : null;
+      || (CURTAIN_HOTSPOTS.has(furniture.hotspotKey) && CURTAIN_WALL_DECO[furniture.buildableKey] === objectId)
+      || require("./Heraldry.Construction").isLoc(furniture.buildableKey, objectId)) ? furniture : null;
   }
 
   getFurnitureAtTarget(target) {
@@ -268,7 +271,8 @@ class PlayerHouseInstance extends PrivateArea {
   }
 
   /** Building on a hotspot furnishes all of its placements in the room. */
-  setFurniture(target, buildable) {
+  /** `free`: built in creative mode, where it cost nothing (kept on the piece, so removing it gives nothing back either). */
+  setFurniture(target, buildable, free = false) {
     const room = this.getRoom(target.position);
     if (!room) return;
     // An upgrade row (a display's next wood) saves as the furniture it makes.
@@ -287,6 +291,8 @@ class PlayerHouseInstance extends PrivateArea {
         type: placement.type,
         face: placement.face,
       };
+      if (free) furnitureByLocation[key].free = true;
+      else delete furnitureByLocation[key].free;
     }
     this.save.rooms[target.position.plane][target.position.x][target.position.y] = {
       ...room,
@@ -365,7 +371,7 @@ class PlayerHouseInstance extends PrivateArea {
   /** Where the house already has a room that it may only have one of (the menageries count as one). */
   getOnlyCopy(room) {
     const keys = room.key === "MENAGERIE_INDOORS" || room.key === "MENAGERIE_OUTDOORS" ? ["MENAGERIE_INDOORS", "MENAGERIE_OUTDOORS"]
-      : room.key === "COSTUME_ROOM" || room.key === "PORTAL_NEXUS" ? [room.key] : [];
+      : ["COSTUME_ROOM", "PORTAL_NEXUS", "LEAGUE_HALL"].includes(room.key) ? [room.key] : [];
     return keys.length ? this.findRoom(position => keys.includes(this.getRoom(position).roomKey)) : null;
   }
 
@@ -805,6 +811,7 @@ class PlayerHouseInstance extends PrivateArea {
     }
     // A category chosen on the house save is drawn on every piece, including one saved plain.
     require("./GoblinDecorations.Construction").applySavedDecorations(this);
+    require("./Ornaments.Construction").applySaved(this);
     const gridOffset = Math.floor((Palette.HOUSE_SCENE_CHUNKS - this.gridSize) / 2);
     for (let plane = 0; plane < 3; plane++) {
       for (let x = 0; x < this.gridSize; x++) {
@@ -841,14 +848,18 @@ class PlayerHouseInstance extends PrivateArea {
   }
 
   /**
-   * The loc a placement of saved furniture draws: the buildable's loc for the placement's hotspot
-   * variant, or -1 where it draws nothing (a hall rug's stair tile, a staircase's rug tiles).
+   * The loc a placement of saved furniture draws: the buildable's loc for its hotspot
+   * (`objectIdByHotspot`), else for the placement's hotspot variant, or -1 where it draws nothing
+   * (a hall rug's stair tile, a staircase's rug tiles).
    */
   furnitureObjectId(room, furniture, buildable = Data.BUILDABLE_BY_KEY.get(furniture.buildableKey)) {
     if (!buildable) return -1;
     const hotspot = Data.HOTSPOT_BY_KEY.get(furniture.hotspotKey) ?? Data.hotspotIn(room.roomKey, furniture.sourceObjectId);
     const variant = hotspot ? hotspot.objectIds.indexOf(furniture.sourceObjectId) : -1;
-    return furniture.displayObjectId ?? buildable.objectIds[variant] ?? buildable.objectIds.find((id) => id >= 0) ?? -1;
+    // Wiki (Heraldic crest): wall decorations and heraldic shields show the owner's family crest.
+    const heraldic = require("./Heraldry.Construction").drawnLoc(this, buildable.key);
+    if (heraldic != null) return furniture.displayObjectId ?? heraldic;
+    return furniture.displayObjectId ?? buildable.objectIdByHotspot?.[hotspot?.key] ?? buildable.objectIds[variant] ?? buildable.objectIds.find((id) => id >= 0) ?? -1;
   }
 
   /** Whether a template hotspot placement is furnished by a piece that draws no loc there. */

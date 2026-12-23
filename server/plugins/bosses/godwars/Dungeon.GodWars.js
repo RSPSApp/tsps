@@ -12,8 +12,10 @@
  * - Shared chambers: once nobody is left in one, its general and bodyguards heal and their stats
  *   reset (Wiki).
  */
+const agilityWaived = require("../../skills/AgilityWaiver");
 const Common = require("./Common.GodWars");
 const Combat = require("./Combat.GodWars");
+const CombatAchievements = require("./CombatAchievements.GodWars");
 const Rules = require("./Rules.GodWars");
 const ObstacleRunner = require("../../skills/agility/ObstacleRunner.Agility");
 
@@ -66,6 +68,7 @@ function resetChamber(faction) {
     if (!npc || !ids.has(npc.getId()) || npc.getPrivateArea() || npc.getHitpoints() <= 0) return;
     if (!Common.inBox(faction.room, npc.getLocation().getX(), npc.getLocation().getY(), npc.getLocation().getZ())) return;
     npc.getCombat().reset();
+    CombatAchievements.forget(npc);
     npc.setHitpoints(npc.getMaxHitpoints());
     for (const skill of stats) npc.setCurrentLevels(skill, npc.getMaxLevel(skill));
   });
@@ -184,7 +187,7 @@ function crawlThroughCrack(event) {
     player.sendMessage("You need to have helped the Troll Stronghold before venturing further.");
     return true;
   }
-  if (player.getSkillManager().getCurrentLevel(Common.core.Skill.AGILITY) < entrance.crackAgility) {
+  if (player.getSkillManager().getCurrentLevel(Common.core.Skill.AGILITY) < entrance.crackAgility && !agilityWaived(Common.core, player)) {
     // Ours: no capture refuses the crack; this is live's wording for other Agility checks.
     player.sendMessage(`You need an Agility level of ${entrance.crackAgility} to do that.`);
     return true;
@@ -239,7 +242,7 @@ function climbDown({ player }) {
     player.sendMessage("You tie your rope to the hole.");
     return true;
   }
-  Common.resetEssence(player);
+  if (!Common.keepsEssence(player)) Common.resetEssence(player);
   // rsprox: spam at the hole (230/02960.txt:14115, 224/01461.txt:6718).
   player.getPacketSender().sendTypedMessage(Common.core.ChatType.SPAM, "You climb down the rope.");
   player.performAnimation(new Common.core.Animation(entrance.climbAnim));

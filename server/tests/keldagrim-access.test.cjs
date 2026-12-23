@@ -15,7 +15,9 @@ test("the Rellekka tunnel and cave passage reach the Dwarven Boatman without The
   Rellekka.register({ core, onObjectInteraction() {} });
 
   const landings = [];
+  const said = [];
   const player = {
+    getPacketSender: () => ({ sendTypedMessage: (type, text) => said.push([type, text]) }),
     moveTo: (location) => landings.push([location.getX(), location.getY()]),
     sendMessage: () => {},
   };
@@ -26,6 +28,13 @@ test("the Rellekka tunnel and cave passage reach the Dwarven Boatman without The
   Keldagrim._test.goThrough({ player, objectId: core.ObjectIdentifiers.CAVE_ENTRANCE_29 });
   assert.deepEqual(landings.at(-1), [2838, 10124],
     "the cave passage reaches the boatman, who starts the quest and takes the player into the city");
+  // In: https://rsprox.com/recordings/34775a8adc6b410e81677eeb1086bce5/?from=2025&to=2027#t2026
+  const squeeze = [core.ChatType.SPAM, "You're just about able to squeeze through."];
+  assert.deepEqual(said, [squeeze]);
+  // Out, the same line, landing on (2778, 10161): local rsprox 227/910250 t12645, 242/900278 t501.
+  Keldagrim._test.goThrough({ player, objectId: core.ObjectIdentifiers.ENTRANCE_8 });
+  assert.deepEqual(said, [squeeze, squeeze], "the same line on the way out");
+  assert.deepEqual(landings.at(-1), [2778, 10161]);
 });
 
 test("only the city, not the boatman's entrance-mine dock, marks Keldagrim visited", () => {
@@ -38,6 +47,7 @@ test("only the city, not the boatman's entrance-mine dock, marks Keldagrim visit
     onNpcInteraction() {},
     onNpcDialogueVariant() {},
     onNpcDialogueCondition() {},
+    persistAttribute() {},
     onCustomEvent() {},
     emitCustomEvent(name, payload) { if (name === "keldagrim:entered-city") entered.push(payload); },
   });
@@ -74,6 +84,7 @@ test("the ferrymen's Travel takes the 2-coin fare, one coin as the transcript's 
       get coins() { return balance; },
       moveTo: (location) => landings.push([location.getX(), location.getY()]),
       sendMessage() {},
+      setAttribute() {},
       getInventory: () => ({
         getAmount: () => balance,
         deleteNumber: (id, amount) => { balance -= amount; },
@@ -116,6 +127,7 @@ test("the ferrymen land the player on live's far-bank tiles (rsprox captures 100
         const player = {
           moveTo: (location) => { landed = `${location.getX()},${location.getY()}`; assert.equal(location.getZ(), 0); },
           sendMessage() {},
+          setAttribute() {},
           getInventory: () => ({ getAmount: () => 10, deleteNumber() {} }),
         };
         Keldagrim._test.travel({ player, npcId });

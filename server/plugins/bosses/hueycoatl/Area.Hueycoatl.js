@@ -182,7 +182,8 @@ function departed(session, player, logout) {
   if (!session?.members.has(player)) return;
   session.members.delete(player);
   leftArena(session, player, logout === true);
-  if (session.isPrivate()) player.setAttribute(Shared.INSIDE_PRIVATE_ATTRIBUTE, logout === true);
+  // Saved inside only for a player still in the room: one whose death ended as they left stands at their respawn.
+  if (session.isPrivate()) player.setAttribute(Shared.INSIDE_PRIVATE_ATTRIBUTE, logout === true && core.AreaManager.inside(player.getLocation(), session.area));
 }
 
 /** Out of the arena however they went: the chain's state, the bar, the streak. */
@@ -370,6 +371,13 @@ function intoPrivate(player, session) {
 
 /** A new private fight: the camp and the arena copied, the camp's people and a fresh set. */
 function createPrivate(player, kind) {
+  // `hueycoatl:private` { player, refused }: a game mode may refuse a private fight (Deadman: the skulled).
+  const request = { player, refused: false };
+  api.emitCustomEvent("hueycoatl:private", request);
+  if (request.refused) {
+    player.getPacketSender().sendInterfaceRemoval();
+    return;
+  }
   const inventory = player.getInventory();
   const tier = { player, tier: "Hard" };
   api.emitCustomEvent("combat-achievements:tier", tier);
@@ -475,7 +483,7 @@ function attach(pluginApi) {
   core = pluginApi.core;
   defineAreas();
   api.persistAttribute(Shared.DEATHS_ATTRIBUTE, 0);
-  api.persistAttribute(Shared.INSIDE_PRIVATE_ATTRIBUTE, false);
+  api.persistAttribute(Shared.INSIDE_PRIVATE_ATTRIBUTE, false, { boundToPlace: true });
   api.persistAttribute(TAALA_INTRO_ATTRIBUTE, false);
   api.persistAttribute(ENCOUNTERED_ATTRIBUTE, false);
   api.onServerStartup(startPublic);

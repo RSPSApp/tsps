@@ -7,7 +7,9 @@
 const assert = require("node:assert/strict");
 const { test, before, after } = require("node:test");
 const h = require("./quest-capture-harness.cjs");
-const { encodeHintArrow, encodeProjectiles, encodeVarbit } = require("../dist/net/protocol/ClientProtocol");
+const { HitDamage } = require("../dist/game/content/combat/hit/HitDamage");
+const { HitMask } = require("../dist/game/content/combat/hit/HitMask");
+const { encodeHintArrow, encodeProjectiles, encodeSound, encodeVarbit } = require("../dist/net/protocol/ClientProtocol");
 
 const ARRG = 643;
 const ARENA_ENTRY = "2914,3611,0";
@@ -20,6 +22,7 @@ before(async () => {
   h.key = "troll_romance";
   await h.setup([[2914, 3611], [2828, 10095], [2899, 3555]], { definitions: true });
   core = h.core;
+  core.CombatPoisonData.init(); // GameBuilder does this at startup
 });
 after(() => h.teardown());
 
@@ -166,3 +169,209 @@ for (const [how, leave] of [
     assert.ok(sentOn(g, encodeVarbit(HINT_VARBIT, 0)).length > 0, "and so does the arrow");
   });
 }
+
+// Whatever kills him, and whoever leaves: one win, one cry, one death sound, one arrow removal, no fight left.
+
+const ARROW_GONE = encodeHintArrow(0, 0, 0, 0);
+const DEATH_SOUND = encodeSound(866, { loops: 1, delay: 0 });
+const heal = (f) => () => f.player.setHitpoints(99);
+const clickArrg = (f) => f.connection.dispatch([{ type: "npc_option", index: f.arrg.getIndex(), clickType: f.arrg.getDefinition().getActions().indexOf("Attack") + 1 }]);
+
+/** A challenge whose cries and moves to stage 40 are kept with their ticks. */
+async function fight(t, chance = 0.9) {
+  const f = await challenge(t, chance);
+  f.cries = [];
+  f.wins = [];
+  const chat = f.arrg.forceChat.bind(f.arrg);
+  f.arrg.forceChat = (text) => { f.cries.push([f.tick, text]); return chat(text); };
+  const quest = h.quest();
+  const setStage = quest.setStage;
+  quest.setStage = function (player, stage, ...rest) {
+    if (player === f.player && stage === 40) f.wins.push(f.tick);
+    return setStage.call(this, player, stage, ...rest);
+  };
+  t.after(() => { quest.setStage = setStage; });
+  return f;
+}
+
+/** Whole world ticks until Arrg's hitpoints are gone; returns that tick. */
+async function untilKilled(f, most) {
+  for (let i = 0; i < most && f.arrg.getHitpoints() > 0; i++) await tick(f);
+  assert.equal(f.arrg.getHitpoints(), 0, "the last hit landed");
+  return f.tick;
+}
+
+const fallen = (f) => [f.wins.length, f.cries.map(([, text]) => text), sentOn(f, DEATH_SOUND).length, sentOn(f, ARROW_GONE).length];
+
+/** Until he is gone: the counts, and that leaving the arena afterwards finds no fight to end. */
+async function settled(f) {
+  for (let i = 0; i < 12 && findArrg(f); i++) await tick(f);
+  assert.equal(findArrg(f), null, "Arrg is gone");
+  assert.equal(h.stage(f), 40);
+  assert.deepEqual(fallen(f), [1, ["Arrg!"], 1, 1], "one win, cry, death sound and arrow removal");
+  f.player.moveTo(new core.Location(...BURTHORPE));
+  await tick(f, 2);
+  assert.deepEqual(fallen(f), [1, ["Arrg!"], 1, 1], "no fight was left to end");
+}
+
+const wearRing = (f) => f.player.getEquipment().setItem(core.Equipment.RING_SLOT, new core.Item(core.ItemIdentifiers.RING_OF_RECOIL, 1));
+
+/** Each kills Arrg in a played fight and returns the tick his hitpoints were gone. */
+const KILLS = {
+  "an ordinary hit": kill,
+  "a ring of recoil alone": async (f) => {
+    f.each = heal(f);
+    wearRing(f);
+    f.arrg.setHitpoints(1);
+    return untilKilled(f, 20);
+  },
+  "Vengeance alone": async (f) => {
+    f.each = heal(f);
+    f.player.setHasVengeance(true);
+    f.arrg.setHitpoints(1);
+    return untilKilled(f, 20);
+  },
+  poison: async (f) => {
+    f.each = heal(f);
+    f.player.getEquipment().setItem(core.Equipment.WEAPON_SLOT, new core.Item(core.ItemIdentifiers.DRAGON_DAGGER_P_PLUS_PLUS_, 1));
+    await tick(f, 3);
+    await clickArrg(f);
+    for (let i = 0; i < 40 && !f.arrg.isPoisoned(); i++) await tick(f);
+    assert.ok(f.arrg.isPoisoned(), "the dagger poisoned him");
+    const at = f.player.getLocation();
+    await f.connection.dispatch([{ type: "move", worldX: at.getX() + 1, worldY: at.getY(), modifierFlags: 0, run: false }]);
+    await tick(f, 3);
+    f.arrg.setHitpoints(1);
+    const from = f.tick;
+    await tick(f, 5);
+    assert.equal(f.arrg.getHitpoints(), 1, "the challenger has stopped attacking");
+    const last = await untilKilled(f, 40);
+    assert.ok(last > from);
+    return last;
+  },
+};
+
+for (const [how, killed] of Object.entries(KILLS)) {
+  test(`killed by ${how}, he falls and takes the arrow with him`, async (t) => {
+    const f = await fight(t, how === "poison" ? 0.1 : 0.9);
+    const last = await killed(f);
+    await tick(f, 8);
+    const fell = f.cries[0]?.[0];
+    assert.ok(fell > last && fell <= last + 3, `fell on ${fell}, last hit on ${last}`);
+    if (how === "an ordinary hit") assert.equal(fell, last + 1);
+    assert.deepEqual(f.wins, [fell]);
+    assert.deepEqual(sentOn(f, DEATH_SOUND), [fell]);
+    assert.deepEqual(sentOn(f, ARROW_GONE), [fell + f.arrg.getDefinition().getDeathTicks()], "the arrow goes on the tick he does");
+    await settled(f);
+  });
+}
+
+/** Records the tick of the challenger's death. */
+function watchDeath(f) {
+  const died = [];
+  const die = f.player.appendDeath.bind(f.player);
+  f.player.appendDeath = () => { if (!died.length) died.push(f.tick); return die(); };
+  return died;
+}
+
+/** Both are dead: the counts, once the challenger is back in the world and Arrg out of it. */
+async function bothDead(f, last) {
+  await tick(f, 14);
+  assert.equal(findArrg(f), null, "Arrg is gone");
+  assert.equal(h.stage(f), 40);
+  assert.deepEqual([f.wins, f.cries, sentOn(f, DEATH_SOUND)], [[last + 1], [[last + 1, "Arrg!"]], [last + 1]]);
+  assert.equal(sentOn(f, ARROW_GONE).length, 1);
+  await settled(f);
+}
+
+test("the challenger dying on the tick of the last hit wins once", async (t) => {
+  const f = await fight(t);
+  f.each = heal(f);
+  await tick(f, 5);
+  const died = watchDeath(f);
+  await clickArrg(f);
+  await tick(f);
+  f.each = null;
+  f.arrg.setHitpoints(1);
+  // Whoever dies first takes his own hits in the air with him, so the challenger's death is not by Arrg's.
+  f.player.getCombat().getHitQueue().addPendingDamage([new HitDamage(99, HitMask.GREEN)]);
+  await tick(f);
+  assert.equal(f.arrg.getHitpoints(), 0, "the last hit landed");
+  assert.deepEqual(died, [f.tick], "on the tick he died");
+  await bothDead(f, f.tick);
+});
+
+test("Arrg's own swing kills the challenger and, off the ring a tick later, himself: the win counts once", async (t) => {
+  const f = await fight(t);
+  f.each = heal(f);
+  await tick(f, 3);
+  const died = watchDeath(f);
+  f.each = null;
+  wearRing(f);
+  f.arrg.setHitpoints(1);
+  f.player.setHitpoints(1);
+  const last = await untilKilled(f, 8);
+  assert.deepEqual(died, [last - 1]);
+  await bothDead(f, last);
+});
+
+/** Leaves the world as a logout does; returns how many arrow removals that sent. */
+function logOut(f) {
+  const before = sentOn(f, ARROW_GONE).length;
+  core.World.getPlayers().remove(f.player);
+  assert.equal(f.player.isRegistered(), false);
+  return sentOn(f, ARROW_GONE).length - before;
+}
+
+for (const when of ["the last hit", "the fall"]) {
+  for (const how of ["an ordinary hit", "a ring of recoil alone"]) {
+    test(`logging out on the tick of ${when} (${how}) wins once and takes the arrow down once`, async (t) => {
+      // Rum Deal takes an arrow down on every logout: what it sends without a fight is not Arrg's.
+      const idle = await fight(t);
+      idle.player.moveTo(new core.Location(...BURTHORPE));
+      await tick(idle, 2);
+      const others = logOut(idle);
+
+      const f = await fight(t);
+      await KILLS[how](f);
+      // He falls up to three ticks later when he had been walking.
+      for (let i = 0; when === "the fall" && i < 4 && !f.cries.length; i++) await tick(f);
+      assert.equal(logOut(f) - others, 1, "Arrg's arrow, once");
+      const sent = sentOn(f, ARROW_GONE).length;
+      f.each = null;
+      await tick(f, 10);
+      assert.equal(findArrg(f), null, "Arrg is gone");
+      assert.equal(h.stage(f), 40);
+      assert.equal(sentOn(f, ARROW_GONE).length, sent, "and nothing after it");
+      // Out of the world before he falls, the challenger is not there for his cry and sound.
+      const heard = when === "the fall" ? 1 : 0;
+      assert.deepEqual([f.wins.length, f.cries.length, sentOn(f, DEATH_SOUND).length], [1, heard, heard]);
+    });
+  }
+}
+
+test("two challengers at once: one's Arrg killed by recoil leaves the other's fight alone", async (t) => {
+  const f = await fight(t);
+  f.player.setHitpoints(99);
+  const g = await fight(t);
+  f.player.setHitpoints(99);
+  assert.notEqual(f.arrg, g.arrg);
+  assert.equal(findArrg(f), f.arrg, "both fights are on");
+  const both = () => { f.player.setHitpoints(99); g.player.setHitpoints(99); g.tick = f.tick; };
+  g.tick = f.tick;
+  f.each = both;
+  const health = g.arrg.getHitpoints();
+  wearRing(f);
+  f.arrg.setHitpoints(1);
+  await untilKilled(f, 20);
+  await tick(f, 8);
+  await settled(f);
+  assert.deepEqual([h.stage(g), g.arrg.getHitpoints(), findArrg(g), ...fallen(g)], [35, health, g.arrg, 0, [], 0, 0]);
+
+  g.player.setHasVengeance(true);
+  g.arrg.setHitpoints(1);
+  g.each = both;
+  await untilKilled(g, 20);
+  await settled(g);
+  assert.deepEqual(fallen(f), [1, ["Arrg!"], 1, 1], "nor does the second touch the first");
+});

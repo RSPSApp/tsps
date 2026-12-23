@@ -114,6 +114,7 @@ module.exports = function attachArrgFight(api, { onDefeated }) {
     });
     if (!npc) return;
     fights.set(player, { npc, state: "fighting" });
+    npc.onRemove = () => handleGone(player, npc);
     setHint(player, npc);
     api.core.TaskManager.submit(new api.core.CountdownTask({}, 1, () => {
       if (fights.get(player)?.npc !== npc || player.isRegistered?.() === false) return;
@@ -142,14 +143,14 @@ module.exports = function attachArrgFight(api, { onDefeated }) {
   }
 
   /**
-   * He is gone. Live sends nothing here and leaves current_hint_arrow as it is; the arrow is taken down so
-   * that it cannot show over another NPC given his index.
+   * He is out of the world, whatever killed him: a ring of recoil's or Vengeance's damage is credited to
+   * nobody, so onNpcDeath never comes for it. Live sends nothing here and leaves current_hint_arrow as it
+   * is; the arrow is taken down so that it cannot show over another NPC given his index.
    */
-  function handleGone({ npc }) {
-    const found = fightOf(npc);
-    if (!found) return;
-    fights.delete(found[0]);
-    found[0].getPacketSender().sendEntityHintRemoval();
+  function handleGone(player, npc) {
+    if (fights.get(player)?.npc !== npc) return;
+    fights.delete(player);
+    player.getPacketSender().sendEntityHintRemoval();
   }
 
   function leftArena(player) {
@@ -166,7 +167,6 @@ module.exports = function attachArrgFight(api, { onDefeated }) {
   api.registerNpcCombatMethodProvider([ARRG], ArrgCombat, { singleton: false });
   api.onNpcBeforeDeath(handleKilled);
   api.onNpcDeathAnimation(handleFall);
-  api.onNpcDeath(handleGone);
   api.onPlayerMapSquareChange(handleSquareChange);
   api.onPlayerLogout(({ player }) => player && end(player));
   api.onCustomEvent("player:died", ({ player }) => player && end(player));

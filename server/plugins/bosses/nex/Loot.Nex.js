@@ -171,7 +171,7 @@ const diedAt = new WeakMap();
 const diedLongAgo = (player) => player.isFinishingDeath?.() === true && diedAt.has(player) &&
   Common.core.World.getProcessCycle() - diedAt.get(player) >= SHORT_DEATH_TICKS;
 
-/** Runs `action` on the first tick the player's death is over (at most twenty ticks; then it is dropped with the player). */
+/** Runs `action` on the first tick the player's death is over (at most twenty ticks), in the world still or not. */
 function afterDeath(player, action) {
   const { Task, TaskManager } = Common.core;
   let waited = 0;
@@ -182,7 +182,7 @@ function afterDeath(player, action) {
     execute() {
       if (player.isFinishingDeath?.() === true && ++waited < 20) return;
       this.stop();
-      if (player.isRegistered?.()) action();
+      action();
     }
   })());
 }

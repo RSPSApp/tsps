@@ -2784,7 +2784,7 @@ test('forfeiting between waves brings out the chest; teleporting out loses it al
   const first = runWith({}, 'FirstDeath');
   first.run.completeWave();
   const glory = first.run.glory;
-  hooks.custom['player:dying'].forEach((handler) => handler({ player: first.player }));
+  hooks.custom['player:death-held'].forEach((handler) => handler({ player: first.player }));
   const taken = first.player.damage.length;
   first.run.hurt(8);
   assert.equal(first.player.damage.length, taken, 'nothing more lands on a dying player (it landed after the respawn)');

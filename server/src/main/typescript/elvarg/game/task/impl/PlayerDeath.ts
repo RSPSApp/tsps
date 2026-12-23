@@ -41,10 +41,10 @@ export class PlayerDeathTask extends Task {
     private itemsToKeep: Item[] = [];
     /**
      * Ticks a death waits, after the task's first, before animation 836: live plays it three ticks after 0 hitpoints shows.
-     * rsprox: 181 of 183 deaths on ordinary worlds, and every Deadman, Last Man Standing, PvP world
-     * and revision 237-238 Leagues death, play 836 three ticks after 0 hitpoints shows and respawn seven after it.
+     * Recorded alike on ordinary, Deadman, Last Man Standing, PvP and revision 237-238 Leagues worlds, with the respawn
+     * seven ticks after 0 hitpoints shows.
      * A death a plugin settles as quick (onPlayerBeforeDeath `delay: 0`) skips them: the Wintertodt's cold overcoming a
-     * player does it in 1 and 5 (rsprox 732 and one more, the only two).
+     * player does it in 1 and 5 (rsprox 233/00732).
      */
     public static readonly DEATH_DELAY_TICKS = 2;
     // rsprox 426, 1084, 1085 and 2508: respawn four ticks after animation 836 starts.

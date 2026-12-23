@@ -1,7 +1,7 @@
 // Run after `yarn build`: node --test tests/player-death-timing.test.cjs
 // How long a player's death takes, through the real hitpoints-to-zero path (Player.appendDeath): live plays animation 836
-// three ticks after 0 hitpoints shows and respawns seven after it (rsprox: 181 of 183 deaths on ordinary worlds, and every
-// Deadman, Last Man Standing, PvP world and revision 237-238 Leagues death). The Wintertodt's cold does it in 1 and 5.
+// three ticks after 0 hitpoints shows and respawns seven after it (recorded alike on ordinary,
+// Deadman, Last Man Standing, PvP and revision 237-238 Leagues worlds). The Wintertodt's cold does it in 1 and 5.
 const assert = require("node:assert/strict");
 const path = require("node:path");
 const { before, test } = require("node:test");

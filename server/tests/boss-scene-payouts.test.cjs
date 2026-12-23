@@ -543,6 +543,48 @@ test("Nex: a player who dies during her death scene is still paid", (t) => {
   assert.ok(mine.every((item) => !World.getItems().includes(item) || item.isPendingRemoval()), "and they can pick it up");
 });
 
+for (const [when, blowAt] of [["with her", 0], ["a tick after her", 1]]) {
+  for (const first of [false, true]) {
+    test(`Nex: a player who dies ${when} and loses connection has the loot where they can reach it${first ? ", after a first death too" : ""}`, async (t) => {
+      const watched = watch(t, NexCommon);
+      const { fight, clients } = nex(t);
+      const dead = clients[1];
+      const before = new Set(World.getItems());
+      if (first) for (const id of [4151, 11832, 11834, 11785, 12006]) dead.player.getInventory().adds(id, 1);
+      dead.player.setHitpoints(99);
+      fight.dying();
+      tick(blowAt);
+      dead.player.setHitpoints(0);
+      dead.player.appendDeath();
+      dead.socket.close();
+      for (let i = 0; i < 40 && online(dead); i++) tick(1);
+      assert.equal(online(dead), false, "they have left");
+      tick(3);
+      assert.equal(watched.of(dead.name).length, 1, "their roll");
+      assert.equal(dead.player.getAttribute("deaths-office:inside") === true, first, "a first death leaves them in Death's Office");
+      await settle();
+      const loot = World.getItems().filter((item) => !before.has(item) && item.getOwner() === dead.name && item.loot && !item.isPendingRemoval());
+      assert.ok(loot.length > 0, "their loot is on the floor");
+      const outside = loot[0].getPosition();
+      const back = login(dead.name);
+      t.after(() => { if (online(back)) removeNow(back); });
+      tick(1);
+      if (first) { // out of the office by its portal
+        const query = { player: back.player, tile: null };
+        PM.emitCustomEvent("deaths-office:outside", query);
+        back.player.moveTo(query.tile);
+        tick(1);
+      }
+      assert.ok(loot.every((item) => item.getPrivateArea() === null && item.getPosition().equals(outside)));
+      assert.ok(back.player.getLocation().equals(outside), "where they come out");
+      for (const item of loot) {
+        if (back.player.getInventory().isFull()) back.player.getInventory().resetItems();
+        assert.ok(core.ItemOnGroundManager.transferToInventory(back.player, item) > 0, "theirs to take");
+      }
+    });
+  }
+}
+
 test("Nex: someone who comes in after she died is not paid for her", (t) => {
   const watched = watch(t, NexCommon);
   const { instance, fight } = nex(t, 2);

@@ -191,8 +191,8 @@ function overcome(player) {
 }
 
 /**
- * What the cold does kills quicker than a blow in a fight: 1 tick to the death animation and 5 to the respawn (rsprox 732
- * and one more, the only two), where other deaths take 3 and 7 (PlayerDeathTask.DEATH_DELAY_TICKS).
+ * What the cold does kills quicker than a blow in a fight: 1 tick to the death animation and 5 to the respawn
+ * (rsprox 233/00732), where other deaths take 3 and 7 (PlayerDeathTask.DEATH_DELAY_TICKS).
  */
 function attach(api) {
   api.onPlayerBeforeDeath((event) => {

@@ -387,7 +387,8 @@ module.exports = function registerDeathPlateauQuest(api) {
           ? "finding-the-combination-talking-to-harold-while-still-holding-the-iou-if-harold-is-drunk"
           : "finding-the-combination-talking-to-harold-while-still-holding-the-iou-if-harold-is-not-drunk";
       }
-      if (player.getAttribute(DRUNK_ATTRIBUTE) === true) return "finding-the-combination-talking-to-harold-after-giving-him-a-blurberry-special";
+      // His first two talks offer the drink too: drunk before his ale, he is still asked about the guard duty, or the quest stops there.
+      if (stage >= STAGE_ALE && player.getAttribute(DRUNK_ATTRIBUTE) === true) return "finding-the-combination-talking-to-harold-after-giving-him-a-blurberry-special";
       if (stage >= STAGE_ALE) return "finding-the-combination-talking-to-harold-after-giving-him-an-asgarnian-ale";
       if (stage >= STAGE_WEAKNESS) return "finding-the-combination-talking-to-harold-after-learning-his-weakness";
       if (stage >= STAGE_HAROLD) return "finding-the-combination-talking-to-harold-again";

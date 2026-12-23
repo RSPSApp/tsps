@@ -305,7 +305,11 @@ function spawnDrops(player, session, corpse, drops) {
       inventory.adds(itemId, drop.amount);
       continue;
     }
-    if (stackable) {
+    // Leaving the world, or held in the arena as it closes: what doesn't fit waits for the next login, not on a floor that goes.
+    if (player.keepsOverflow?.()) {
+      player.keepForNextLogin([new Item(itemId, stackable ? drop.amount : 1)]);
+      if (!stackable) for (let index = 1; index < drop.amount; index++) player.keepForNextLogin([new Item(itemId, 1)]);
+    } else if (stackable) {
       manager.registerLocation(player, new Item(itemId, drop.amount), where, area, lootOptions(player, itemId, area));
     } else {
       for (let index = 0; index < drop.amount; index++) {

@@ -171,6 +171,9 @@ transcript returns to his opening question.
   for the other desert clothes, so they follow the capture.
 - Dying in the fight: no source covers it. The player respawns as from any death, the stage stays 120,
   and the portal brings back a room with Agrith-Naar at full health and the cast that had arrived.
+- A Demonic tome lost after Matthew has read it (stages 70 to 110): he hands over another before his talk,
+  when none is carried or banked. No source shows it. The second ritual needs the tome's word order, and
+  the kilns can only be searched at stage 60.
 - A logout in the summoning before Matthew's death line: he is dead at the next login (he always dies
   in that scene).
 

@@ -55,6 +55,7 @@ Every option works whether the item is worn or carried. The inventory names and 
 "–" means the tier has no such option in the cache. "locked" means the option is there but does nothing until a later tier (Wiki).
 
 - **Daily limits** reset at 00:00 UTC.
+- **Bert's sand** (Yanille, after The Hand in the Sand): 84 buckets of sand to the bank once a day. Asking him for it needs no diary. With the elite Ardougne Diary it comes by itself on the day's first login, with "Bert has delivered 84 buckets of sand to your bank." (398 rsprox recordings, all of players with `ardougne_diary_elite_complete`, e.g. 227/242 t6; Wiki: Bert, revision 15366013). It joins the player's own sand, or its placeholder, in whichever tab that is. Bert turns the message or the deliveries off and on. Ours: a full bank gets no message and keeps the day, and of his two message options only the one that changes something is offered (neither is recorded). The code is `server/plugins/achievements/diaries/ArdougneBertSandDiary.AchievementDiaries.js`.
 - **Counting is per destination,** not per item. Upgrading keeps the day's uses: Ardougne cloak 2's 3 farm teleports used leaves cloak 3 with 2 of 5 (Wiki trivia).
 - **The Falador shield** spends nothing when Prayer is already full (Wiki changelog). The restore rounds down. A recharge that spends a charge also clears the prayer drain counter ([prayer-drain.md](prayer-drain.md)).
 

@@ -326,6 +326,24 @@ A carried lockpick adds 25/256 to every chart (each page's with-lockpick chart s
 - **Failure:** "You fail to picklock the chest." with sound 2402 (the Isle of Souls chest's; Ours). The Aldarin chest teleports a share of failures (21.1% at 36 down to 7.03% at 99) to a tile beside the nearest of the villas' three wells (cache loc 46805); the Wiki shows the well on a map only, so the destination and the cast animation (the Isle of Souls trap's) are Ours. The pirate chests' and the temple's failure teleports are not implemented: the Wiki gives their share but no destination.
 - **Not done:** the Stranglewood stone chest (48766: no level, XP or loot on its page; a one-use trap teleport), the Ogre coffins (6848-6883: Zogre Flesh Eaters, with Thieving drain and disease) and Legends' Quest's Ancient Gate (3266/3268).
 
+### Trapped chests
+
+`plugins/skills/thieving/TrappedChests.Thieving.js`; tests in `server/tests/thieving-trapped-chests.test.cjs` and
+`server/tests/thieving-chaos-druid-tower-chests.test.cjs`. The cache's `trapchest1` to `trapchest4`, each with Open and Search for traps:
+
+| Chest | Loc | Thieving | XP | Loot | Locked again after | Placements |
+| --- | --- | --- | --- | --- | --- | --- |
+| [10 coins](https://oldschool.runescape.wiki/w/Chest_(10_coins)) | 11735 | 13 | 7.8 | 10 coins | 7 s | East Ardougne (2), the Rogues' Den, Rellekka, the magic axe hut (3), the Pirates' Hideout (2) |
+| [Nature rune](https://oldschool.runescape.wiki/w/Chest_(nature_rune)) | 11736 | 28 | 25 | a nature rune and 3 coins | 15 s | East Ardougne (2), Rellekka, the Pirates' Hideout |
+| [50 coins](https://oldschool.runescape.wiki/w/Chest_(50_coins)) | 11737 | 43 | 125 | 50 coins | 50 s | East Ardougne, the Mourner Tunnels, the Pirates' Hideout |
+| [Blood runes](https://oldschool.runescape.wiki/w/Chest_(blood_runes)) | 11738 | 59 | 250 | 2 blood runes and 500 coins | 135 s | the Chaos Druid Tower dungeon (2) |
+
+- **Search for traps** disarms the trap and gives the loot, with no failure and no lockpick. The blood rune chests' second trap then teleports the player to the house west of Elena in East Ardougne. **Open** sets the trap off and gives nothing.
+- **Damage** by current Hitpoints: the nature rune page's floor(Hitpoints x 12 / 100) + 3 and the blood rune page's (9 x Hitpoints + 225) / 50. The two coin chests' pages only call it "substantial"; they use the nature rune chest's (Ours).
+- **Times** are each chest's own page's. The Thieving page's list has shorter ones (3.5, 8, 45 and 120 seconds).
+- **Capture:** none clicks these chests. The lines, ticks, animations and sounds are the Rogues' Castle chest's (rsprox recording 462, rev 233), listed in the module.
+- **Ours:** the loot lines' wording, the looted chest shown as `emptytrapchest`, and the level, full-pack and empty-chest lines.
+
 ## Wealthy citizens and the street urchins
 
 `plugins/skills/thieving/WealthyCitizens.Thieving.js`; tests in `server/tests/thieving-wealthy-citizens.test.cjs`.

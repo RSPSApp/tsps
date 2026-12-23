@@ -1,4 +1,0 @@
-{
-  "item": "Quests/The Garden of Death",
-  "note": "2026-12-22, branch fix/garden-of-death-arrive-rsprox-parity: the tent, the holes, the ruins' ropes and the tablet tables act a tick later for a player who has just walked up, and at once for one already standing there, as live's arrive delay does (rsprox.com 4dfe341f t1739-1744, 68af9cfd t7024-7026, 55232d01 t602-603 and t905-906)."
-}

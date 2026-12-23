@@ -1,4 +1,0 @@
-{
-  "item": "Quests/The Garden of Death",
-  "note": "2026-12-22, branch fix/garden-of-death-scroll-rsprox-parity: the completion scroll shows the first stone tablet, and the box about fully translating the tablets opens as the scroll closes instead of over it three ticks after completion (rsprox.com cb452112 t2845-2859, 4dfe341f t2502-2516, 68af9cfd t8065-8069). Recorded for the scroll's button, a key and the rating prompt's button; a walk or a teleport closing it is ours."
-}

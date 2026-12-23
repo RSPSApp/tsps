@@ -1,7 +1,0 @@
-{
-  "item": "Quests/Lost City",
-  "note": "2026-12-23, branch fix/lost-city-start-rsprox-parity: The quest starts, and says \"You've started a new quest: Lost City\", when \"So a leprechaun knows where Zanaris is eh?\" is continued, not on \"Yes.\" (all nine rsprox.com recordings of the quest, normal worlds; for example 577cff7c3c554709a8a85bb1017992dc t2003-2004). Verified by server/tests/lost-city-start.test.cjs. Still open: those ticks show the Warrior's next line with head animation 577, where ours plays the default 589; a separate branch corrects the quest's chat heads. All task statuses remain done.",
-  "implementedIn": [
-    "server/tests/lost-city-start.test.cjs"
-  ]
-}

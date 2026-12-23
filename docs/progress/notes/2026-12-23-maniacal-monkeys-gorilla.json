@@ -1,0 +1,4 @@
+{
+  "item": "Quests/Monkey Madness II",
+  "note": "2026-12-23, branch fix/maniacal-monkeys-gorilla: in the hunter area after the quest a player in Kruk's form climbs on a stunted gorilla, and a maniacal monkey trap is set only from its back; the holding areas let the player off, the passage out needs that first, and leaving, dying, taking the greegree off or logging out ends the ride; the rider looks like the cache's mm2_player_gorilla, in Glough's laboratory too (Wiki and cache; no recording has it). A maniacal monkey now walks to the boulder's edge and is caught or gets away, at the Wiki's 41% at level 60 and 89% at 99; a miss leaves the boulder free to set again; the set trap can be dismantled and investigated. Not built: a caught monkey walking on while its tail grows back. Verified by server/tests/mm2-kruk-dungeon-native.test.cjs. Task statuses are unchanged."
+}

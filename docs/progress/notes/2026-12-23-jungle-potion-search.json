@@ -1,4 +1,0 @@
-{
-  "item": "Quests/Jungle Potion",
-  "note": "2026-12-22, branch fix/jungle-potion-search-rsprox-parity: the vine and fungus wall searches start on live's ticks (after the arrive delay when walked up to; the vine's line a tick before its animation when already there), a re-click on the wall resets the animation a tick later, and a cast teleport or a death ends a search (five rsprox.com recordings, revisions 242 and 243; docs/quests/jungle-potion/README.md, server/tests/jungle-potion-slow-search.test.cjs). No status change."
-}

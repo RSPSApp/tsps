@@ -1,0 +1,7 @@
+{
+  "item": "Bosses/Cerberus",
+  "note": "2026-12-23, branch fix/cerberus-winch-respawn: a player on a hellhound or Cerberus task can turn the Iron Winch, and the Key Master knows they are on task, while she is dead and has yet to respawn; both said they had no task. They asked about the Cerberus standing there and now ask about the arena. Verified by server/tests/cerberus-winch-respawn.test.cjs and in game. Existing task statuses are unchanged.",
+  "implementedIn": [
+    "server/tests/cerberus-winch-respawn.test.cjs"
+  ]
+}

@@ -94,6 +94,7 @@
  *    Eyatlalli completes the quest. Attala's finishing line is optional.
  */
 const CameraShake = require("../../interface/CameraShake.plugin");
+const { died } = require("../../world/Landing");
 
 module.exports = function registerPerilousMoonsQuest(api) {
   const {
@@ -2200,8 +2201,10 @@ module.exports = function registerPerilousMoonsQuest(api) {
     const cycles = toCity ? GATE_FADE_CYCLES : TUNNEL_FADE_CYCLES;
     Scenes.fade(player, true, cycles);
     Scenes.later(player, toCity ? 2 : 1, () => {
-      if (!toCity) player.getPacketSender().sendTypedMessage(api.core.ChatType.SPAM, TUNNEL_MESSAGE);
-      travelTo(player, destination);
+      if (!died(player)) {
+        if (!toCity) player.getPacketSender().sendTypedMessage(api.core.ChatType.SPAM, TUNNEL_MESSAGE);
+        travelTo(player, destination);
+      }
       Scenes.later(player, 1, () => {
         Scenes.fade(player, false, cycles);
         player.getMovementQueue().setBlockMovement(false);

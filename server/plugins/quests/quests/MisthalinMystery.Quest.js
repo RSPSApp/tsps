@@ -1,5 +1,6 @@
 /** Misthalin Mystery: OSRS Wiki and supplied live capture. See docs/misthalin-mystery.md. */
 const CameraShake = require("../../interface/CameraShake.plugin");
+const { died } = require("../../world/Landing");
 
 module.exports = function registerMisthalinMysteryQuest(api) {
   const { Skill, Location, Direction, ObjectDefinition, PrivateArea, Boundary, Animation, ForceMovement, Graphic, CountdownTask, TaskManager, DialogueChainBuilder, ActionDialogue, StatementDialogue, GameObject, ObjectManager, Item, ItemOnGroundManager, Equipment, HitDamage, HitMask, ItemIdentifiers, NpcIdentifiers, ObjectIdentifiers } = api.core;
@@ -1174,6 +1175,7 @@ module.exports = function registerMisthalinMysteryQuest(api) {
     player.getPacketSender().sendVarbit(12393,1).sendSubInterface((161<<16)|1,174,1,{postScripts:[{scriptId:948,args:[0,255,0,0,50]}]});
     // Capture: fade at4164, message/teleport4166, fade-in4167, close4169; approach walking is separate.
     later(player,2,()=>{
+      if(died(player))return;
       startTranscript(api,player,NpcIdentifiers.ABIGALE,PAGE,toIsland?"starting-out-board-rowboat-to-the-island":"starting-out-board-rowboat-to-lumbridge-swamp");
       if(toIsland){player.moveTo(new Location(1637,4802,0));enterIsland(player);}
       else{const area=island(player);if(area)area.leave(player,false);player.moveTo(new Location(3240,3142,0));}

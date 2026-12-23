@@ -22,6 +22,9 @@
  * Wiki only: the entrance ladder before accepting / after finishing plays the data's lines; the
  * house's two trapdoors (maze exits) say the data's "won't budge" messages.
  */
+
+const { died } = require("../../world/Landing");
+
 module.exports = function attachFremennikTrialsNavigator(api, ctx) {
   const { ObjectIdentifiers: O, Location, Animation } = api.core;
   const { T, FLAG, NPC } = ctx;
@@ -148,6 +151,7 @@ module.exports = function attachFremennikTrialsNavigator(api, ctx) {
     player.performAnimation(new Animation(SEQ_LADDER));
     ctx.later(player, TELEPORT_DELAY, () => {
       moving.delete(player);
+      if (died(player)) return;
       player.moveTo(landing);
       if (then) ctx.later(player, DIALOGUE_DELAY, then);
     });
@@ -186,7 +190,7 @@ module.exports = function attachFremennikTrialsNavigator(api, ctx) {
     moving.add(player);
     ctx.later(player, TELEPORT_DELAY, () => {
       moving.delete(player);
-      player.moveTo(new Location(tile[0], tile[1], 0));
+      if (!died(player)) player.moveTo(new Location(tile[0], tile[1], 0));
     });
   }
 

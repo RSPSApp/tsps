@@ -29,6 +29,7 @@ module.exports = function registerInSearchOfTheMyrequeQuest(api) {
   const { Skill, ItemIdentifiers, NpcIdentifiers, ObjectIdentifiers } = api.core;
   const { registerQuest, refreshQuestList, loadTranscripts } = require("../QuestRuntime");
   const { createQuestScenes } = require("../QuestScenes");
+  const { aboard, died } = require("../../world/Landing");
 
   const VARP_IN_SEARCH_OF_THE_MYREQUE = 387;
 
@@ -950,7 +951,7 @@ module.exports = function registerInSearchOfTheMyrequeQuest(api) {
     });
     Scenes.later(player, 3, () => {
       player.getMovementQueue().setBlockMovement(false);
-      player.moveTo(new Location(CAVE_LANDING.x, CAVE_LANDING.y, 0));
+      if (!died(player)) player.moveTo(new Location(CAVE_LANDING.x, CAVE_LANDING.y, 0));
       Scenes.fade(player, false);
     });
   }
@@ -1041,6 +1042,7 @@ module.exports = function registerInSearchOfTheMyrequeQuest(api) {
     player.performAnimation(new api.core.Animation(LADDER_ANIMATION));
     Scenes.later(player, 1, () => {
       player.getMovementQueue().setBlockMovement(false);
+      if (died(player)) return;
       if (quest.getStage(player) === STAGE_IN_INN_BASEMENT) quest.setStage(player, STAGE_ESCAPED_TO_CANIFIS);
       player.moveTo(new api.core.Location(LADDER_TOP.x, LADDER_TOP.y, 0));
     });
@@ -1065,6 +1067,8 @@ module.exports = function registerInSearchOfTheMyrequeQuest(api) {
     const sender = player.getPacketSender();
     Scenes.controls(player, true);
     Scenes.fade(player, true);
+    const stillAboard = aboard(player);
+    let landed = false;
     Scenes.later(player, 1, () => {
       Scenes.hideTabs(player);
       sender.sendJingle(BOAT_JINGLE, 0);
@@ -1072,6 +1076,8 @@ module.exports = function registerInSearchOfTheMyrequeQuest(api) {
       StatementDialogue.send(player, "You board the boat and journey to the Hollows.", false);
     });
     Scenes.later(player, BOAT_RIDE_TICKS, () => {
+      if (!stillAboard()) return;
+      landed = true;
       player.moveTo(new Location(HOLLOWS_LANDING.x, HOLLOWS_LANDING.y, 0));
       if (quest.getStage(player) === STAGE_GAVE_PLANKS) quest.setStage(player, STAGE_REACHED_HOLLOWS);
       api.emitCustomEvent("transport:swamp-boaty", { player, from: "mortton", to: "hollows" });
@@ -1081,7 +1087,7 @@ module.exports = function registerInSearchOfTheMyrequeQuest(api) {
       Scenes.restoreTabs(player);
       Scenes.controls(player, false);
       Scenes.fade(player, false);
-      player.getDialogueManager().startDialogues(new api.core.DialogueChainBuilder().add(
+      if (landed) player.getDialogueManager().startDialogues(new api.core.DialogueChainBuilder().add(
         new StatementDialogue(0, "You arrive at the Hollows.")));
     });
   }

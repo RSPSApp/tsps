@@ -36,6 +36,9 @@
  *   inventory (365 t15187-15189) or with an empty chest at 3 (3056 t2964-2967).
  *   Ours: before the quest is complete it says that too, as it is the only recorded line for no garlic.
  */
+
+const { died } = require("../../world/Landing");
+
 module.exports = function attachBurgh(context) {
   const { api, state, common, STAGE, VARBIT, PAGE } = context;
   const core = api.core;
@@ -915,6 +918,7 @@ module.exports = function attachBurgh(context) {
   function climbCellarLadder(player) {
     common.anim(player, REACH_FOR_LADDER);
     common.later(player, 1, (p) => {
+      if (died(p)) return;
       if (Scenes.get(p)) Scenes.end(p, false);
       p.moveTo(new Location(CELLAR.exit[0], CELLAR.exit[1], CELLAR.exit[2]));
     });

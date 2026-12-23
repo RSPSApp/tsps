@@ -4,6 +4,9 @@
  * The butler holds both containers with their slots/metadata; private accusation/stage actors
  * and the nonlethal fight recover their earned checkpoints on login.
  */
+
+const { died } = require("../../world/Landing");
+
 module.exports = function registerDeathOnTheIsleQuest(api) {
   const {
     Equipment,
@@ -1956,7 +1959,7 @@ module.exports = function registerDeathOnTheIsleQuest(api) {
     // (55379's transform table), so entering the cellar is the "in the cellar"
     // checkpoint (Quest Helper's getWineStep sits on 18 too).
     if (stage < STAGE_WINE_INVESTIGATED) quest.setStage(player, STAGE_WINE_INVESTIGATED);
-    fadeMove(player, () => player.moveTo(CELLAR_INSIDE), null, { changeTick: LOC_FADE_TICKS });
+    fadeMove(player, () => died(player) || player.moveTo(CELLAR_INSIDE), null, { changeTick: LOC_FADE_TICKS });
   }
 
   /** The cellar stairs keep the player below until the wine and the crash are dealt with (Wiki transcript). */
@@ -1972,7 +1975,7 @@ module.exports = function registerDeathOnTheIsleQuest(api) {
       playVariant(player, STRADIUS, "inside-villa-lucens-attempting-to-climb-the-stairs-after-investigating-the-wine");
       return;
     }
-    fadeMove(player, () => player.moveTo(CELLAR_STAIR_OUT), null, { changeTick: LOC_FADE_TICKS });
+    fadeMove(player, () => died(player) || player.moveTo(CELLAR_STAIR_OUT), null, { changeTick: LOC_FADE_TICKS });
   }
 
   /** The villa's upper floors are off limits until the guards take everyone up (Wiki transcript). */
@@ -2187,7 +2190,7 @@ module.exports = function registerDeathOnTheIsleQuest(api) {
         return handleCellarStairs(event);
       case CELLAR_STAIR_EXIT_BACKSTAGE:
         event.handled = true;
-        fadeMove(player, () => player.moveTo(THEATRE_OUTSIDE), null, { changeTick: LOC_FADE_TICKS });
+        fadeMove(player, () => died(player) || player.moveTo(THEATRE_OUTSIDE), null, { changeTick: LOC_FADE_TICKS });
         return;
       case VILLA_STAIRCASE_UP:
         return handleVillaStaircase(event);

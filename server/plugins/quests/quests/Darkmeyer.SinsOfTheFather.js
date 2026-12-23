@@ -9,6 +9,7 @@
  * bars, where Maria starts it again.
  */
 const STAGE = require("./Stages.SinsOfTheFather");
+const { died } = require("../../world/Landing");
 
 const PAGE = "Sins of the Father";
 
@@ -95,6 +96,7 @@ module.exports = function createSinsDarkmeyer(api, { cutscenes, stageOf, advance
     player.getPacketSender().sendSound(SOUND_CRACK, 255, 0);
     Scenes.fade(player, true, CRACK_FADE_CYCLES);
     Scenes.later(player, 1, () => {
+      if (died(player)) return;
       if (entering && stageOf(player) >= STAGE.DARKMEYER) advance(player, STAGE.DARKMEYER_ENTERED);
       player.moveTo(new Location(...to));
       player.performAnimation(Animation.DEFAULT_RESET_ANIMATION);

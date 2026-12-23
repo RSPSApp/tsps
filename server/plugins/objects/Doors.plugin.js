@@ -1,5 +1,7 @@
 "use strict";
 
+const { landing } = require("../world/Landing");
+
 let api;
 let core;
 
@@ -3249,9 +3251,9 @@ function carryAcrossGate(player, gate, y, z) {
   if (Math.abs(here.getX() - from.getX()) > 1 || Math.abs(here.getY() - from.getY()) > 1) return;
   if (!here.equals(from)) player.moveTo(from.clone());
   const span = high - low;
-  core.TaskManager.submit(new core.ForceMovementTask(player, span,
+  core.TaskManager.submit(landing(new core.ForceMovementTask(player, span,
     new core.ForceMovement(from.clone(), new core.Location(eastward ? span : -span, 0, 0), 0, 30 * span,
-      eastward ? 1 : 3, GATE_WALK_ANIMATION)));
+      eastward ? 1 : 3, GATE_WALK_ANIMATION)), player));
 }
 
 /**

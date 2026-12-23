@@ -76,6 +76,7 @@
 const CameraShake = require("../../interface/CameraShake.plugin");
 const Enforcer = require("../finaldawn/Enforcer.TheFinalDawn");
 const attachMetzliFight = require("../finaldawn/Metzli.TheFinalDawn");
+const { died } = require("../../world/Landing");
 
 module.exports = function registerTheFinalDawnQuest(api) {
   const {
@@ -2857,7 +2858,7 @@ module.exports = function registerTheFinalDawnQuest(api) {
     if (event.objectId === CHAMBER_EXIT_OBJECT) {
       if (!tile || tile.x !== 1362 || tile.y !== 9521 || stage === STAGE_TWINS_FIGHT) return;
       event.handled = true;
-      fadedStep(player, () => player.moveTo(new Location(SYMBOL_OUTSIDE_TILE.x, SYMBOL_OUTSIDE_TILE.y, SYMBOL_OUTSIDE_TILE.z)), 2);
+      fadedStep(player, () => died(player) || player.moveTo(new Location(SYMBOL_OUTSIDE_TILE.x, SYMBOL_OUTSIDE_TILE.y, SYMBOL_OUTSIDE_TILE.z)), 2);
       return;
     }
     if (event.objectId !== GLOWING_SYMBOL_OBJECT) return;

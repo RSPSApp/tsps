@@ -296,6 +296,7 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   const TIMEBUBBLE_EXPOSITION_VARBIT = 1854;
   const TIMEBUBBLE_ATTRIBUTE = "recipe-for-disaster:timebubble-exposition";
   const { createQuestScenes } = require("../QuestScenes");
+  const { died } = require("../../world/Landing");
   const Feast = createQuestScenes(api, { onEnd: feastEnded });
   // RFD-KingAwowogei ticks 4532-4632: the scene after the last council member is freed.
   const AllFreed = createQuestScenes(api, { onEnd: (player, scene, logout) => allFreedEnded(player, scene, logout) });
@@ -1866,6 +1867,12 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     PirateBoat.later(player, 1, () => player.getPacketSender().mountSubInterface((161 << 16) | 1, 174, 1, {
       postScripts: [{ scriptId: 948, args: [PIRATE_SEA_FADE_COLOUR, 140, 0, 0, 50] }] }));
     PirateBoat.later(player, 4, () => {
+      if (died(player)) {
+        PirateBoat.controls(player, false);
+        player.getPacketSender().sendCameraReset();
+        PirateBoat.fade(player, false);
+        return;
+      }
       const scene = openPirateBoat(player);
       PirateBoat.face(player, [1887, 4826]);
       const at = (ticks, run) => PirateBoat.later(scene, ticks, run);

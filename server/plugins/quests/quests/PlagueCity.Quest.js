@@ -21,6 +21,9 @@
  * Milli, 24 need clearance, 25 clerk permission, 26 hangover cure, 27 cured
  * Bravek (warrant), 28 freed Elena, 29 complete, 30 read scroll.
  */
+
+const { died } = require("../../world/Landing");
+
 module.exports = function registerPlagueCityQuest(api) {
   const {
     Skill, Equipment, ItemIdentifiers, NpcIdentifiers, ObjectIdentifiers, Animation, Sound, Sounds, Location,
@@ -1055,9 +1058,10 @@ module.exports = function registerPlagueCityQuest(api) {
     player.getMovementQueue().reset().setBlockMovement(true);
     player.performAnimation(new Animation(MUD_PILE_CLIMB_ANIMATION));
     later(player, 1, () => {
+      player.getMovementQueue().setBlockMovement(false);
+      if (died(player)) return;
       player.getPacketSender().sendTypedMessage(api.core.ChatType.SPAM, message);
       player.moveTo(tile(destination));
-      player.getMovementQueue().setBlockMovement(false);
     });
   }
 

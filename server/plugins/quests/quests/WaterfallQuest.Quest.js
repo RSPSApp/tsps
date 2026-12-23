@@ -20,6 +20,7 @@
  */
 const CameraShake = require("../../interface/CameraShake.plugin");
 const { shutRemoteSupplies } = require("../../interface/RemoteSupplies");
+const { onTheWay } = require("../../world/Landing");
 module.exports = function registerWaterfallQuest(api) {
   const {
     ActionDialogue, Animation, DialogueChainBuilder, Equipment, Flag, GameObject, Graphic, HitDamage, HitMask, Item,
@@ -543,12 +544,18 @@ module.exports = function registerWaterfallQuest(api) {
    * message a tick after that. It closes itself three ticks later if not continued.
    */
   function travel(player, beat) {
-    const { first, second = first, to, ticks = 2, token = startScene(player) } = beat;
+    const { first, second = first, to, ticks = 2, token = startScene(player), onWay = onTheWay(player) } = beat;
     token.onArrive = beat.onArrive;
     StatementDialogue.send(player, first, false);
     Scenes.fade(player, true);
     playSound(player, beat.sound);
     sceneStep(player, token, ticks, () => {
+      if (!onWay()) {
+        endScene(player, token);
+        setStance(player, null);
+        Scenes.closeFade(player);
+        return;
+      }
       player.moveTo(to);
       playSound(player, beat.moveSound);
       beat.onMove?.();
@@ -599,10 +606,16 @@ module.exports = function registerWaterfallQuest(api) {
   /** Slipping from the tree or off the flooded ledge: two messages, then "Ouch!" downstream. */
   function washAway(player, first, second, sound) {
     const token = startScene(player);
+    const onWay = onTheWay(player);
     StatementDialogue.send(player, first, false);
     Scenes.fade(player, true);
     playSound(player, sound);
     sceneStep(player, token, 3, () => {
+      if (!onWay()) {
+        endScene(player, token);
+        Scenes.closeFade(player);
+        return;
+      }
       StatementDialogue.send(player, second, false);
       player.moveTo(DOWNSTREAM_SHORE);
       playSound(player, SOUND.splash);
@@ -620,14 +633,22 @@ module.exports = function registerWaterfallQuest(api) {
   function floodChamber(player, first) {
     const token = startScene(player);
     token.floodedRoom = true;
+    const onWay = onTheWay(player);
     StatementDialogue.send(player, first, false);
     Scenes.fade(player, true);
     sceneStep(player, token, 2, () => {
+      if (!onWay()) {
+        endScene(player, token);
+        Scenes.closeFade(player);
+        return;
+      }
       player.moveTo(FLOODED_ROOM);
+      const swept = onTheWay(player);
       setStance(player, FLOODED_STANCE);
       Scenes.fade(player, false);
       sceneStep(player, token, 9, () => travel(player, {
         token,
+        onWay: swept,
         first: "...you are washed out of the cave and down the river.",
         to: DOWNSTREAM_SHORE,
         onMove: () => {
@@ -1027,7 +1048,7 @@ module.exports = function registerWaterfallQuest(api) {
   function swim({ player }) {
     const token = startScene(player);
     token.swimming = true;
-    const teleports = player.getTeleportSerial();
+    const onWay = onTheWay(player);
     StatementDialogue.send(player, "You swim out into the water...", false);
     // The steps are queued, so the movement lock comes back once they are walked.
     player.getMovementQueue().setBlockMovement(false);
@@ -1037,8 +1058,8 @@ module.exports = function registerWaterfallQuest(api) {
     walkCrossing(player, SWIM_PATH);
     sceneStep(player, token, 4, () => {
       finishCrossingMove(player);
-      // The walk is unlocked, so the player may have teleported out of it.
-      if (player.getTeleportSerial() !== teleports) {
+      // The walk is unlocked, so the player may have teleported out of it (or died on it).
+      if (!onWay()) {
         setStance(player, null);
         finishTravel(player, token);
         return;
@@ -1047,6 +1068,7 @@ module.exports = function registerWaterfallQuest(api) {
       setStance(player, DROWNING_STANCE);
       sceneStep(player, token, 1, () => travel(player, {
         token,
+        onWay,
         first: "...but the current is too strong, washing you downstream.",
         to: DOWNSTREAM_SHORE,
         onMove: () => setStance(player, null),

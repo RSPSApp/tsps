@@ -78,7 +78,7 @@ function enterCathedral(player, object) {
     }
   }, () => {
     player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new StatementDialogue(0, pew.message)));
-  });
+  }, () => session.end());
 }
 
 function leaveCathedral(player) {

@@ -17,6 +17,7 @@
  */
 const CameraShake = require("../../interface/CameraShake.plugin");
 const path = require("path");
+const { died } = require("../../world/Landing");
 
 const TALE = require(path.join(__dirname, "..", "data", "underground-pass-tale-of-iban.json"));
 
@@ -140,7 +141,7 @@ function register(api, common) {
     const token = hold(player);
     heldBox(player, tunnel.text);
     common.fade(player, FADE.TO_BLACK);
-    common.later(player, 2, () => common.moveTo(player, tunnel.to));
+    common.later(player, 2, () => died(player) || common.moveTo(player, tunnel.to));
     common.later(player, 3, () => {
       common.fade(player, FADE.FROM_BLACK);
       release(player, token);
@@ -671,7 +672,7 @@ function register(api, common) {
       common.message(player, "You pull open the large doors...");
       swapLoc(player, object, object.getId() + 2, 3);
     });
-    common.later(player, 2, () => common.moveTo(player, to));
+    common.later(player, 2, () => died(player) || common.moveTo(player, to));
     common.later(player, 3, () => {
       common.message(player, leaving ? "...and walk out of the temple" : "...and enter the temple.");
       common.fade(player, [0, 0, 0, 255, 50], { close: 2 });

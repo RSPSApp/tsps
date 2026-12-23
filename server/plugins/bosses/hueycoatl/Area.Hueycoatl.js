@@ -24,6 +24,7 @@ const { Session } = require("./Session.Hueycoatl");
 const Fight = require("./Fight.Hueycoatl");
 const Hud = require("./Hud.Hueycoatl");
 const CombatAchievements = require("./CombatAchievements.Hueycoatl");
+const { died } = require("../../world/Landing");
 
 const TEAM_LIMIT = 20;
 const PRIVATE_FEE = 50000;
@@ -216,7 +217,7 @@ function climbIn(player) {
     return;
   }
   Shared.later(ENTRY_TICKS, () => {
-    if (!player.isRegistered()) return;
+    if (!player.isRegistered() || died(player)) return;
     player.moveTo(session.tile(Shared.ARENA_ENTRY));
     const sender = player.getPacketSender();
     sender.sendVarbit(Shared.VARBIT.IN_AREA, 1);
@@ -346,7 +347,7 @@ function travel(player, move) {
   sender.sendInterfaceRemoval();
   fade(player, true);
   Shared.later(TRAVEL.minimapTicks, () => player.isRegistered() && sender.sendVarbit(Shared.VARBIT.MINIMAP_STATE, MINIMAP_HIDDEN));
-  Shared.later(TRAVEL.moveTicks, () => player.isRegistered() && move());
+  Shared.later(TRAVEL.moveTicks, () => player.isRegistered() && !died(player) && move());
   Shared.later(TRAVEL.inTicks, () => {
     if (!player.isRegistered()) return;
     sender.sendVarbit(Shared.VARBIT.MINIMAP_STATE, MINIMAP_SHOWN);

@@ -34,6 +34,7 @@ const Gardens = require("./Gardens.SorceresssGarden");
 const ObstacleRunner = require("../../skills/agility/ObstacleRunner.Agility");
 const { loadTranscripts } = require("../../quests/QuestRuntime");
 const { maySetOff, talkMaySetOff } = require("../../world/LastClick");
+const { aboard } = require("../../world/Landing");
 
 const {
   APPRENTICE_TILE,
@@ -181,6 +182,7 @@ function teleportIn(player, npc) {
   npc?.setPositionToFace?.(player.getLocation());
   player.getMovementQueue().reset();
   player.getMovementQueue().setBlockMovement(true);
+  const stillAboard = aboard(player);
   later(1, () => {
     const at = player.getLocation();
     if (npc) {
@@ -193,6 +195,7 @@ function teleportIn(player, npc) {
       .sendAreaSound(CURSE.SOUND_IMPACT, at.getX(), at.getY(), at.getZ());
     later(3, () => {
       player.getMovementQueue().setBlockMovement(false);
+      if (!stillAboard()) return;
       player.moveTo(new core.Location(LANDING.x, LANDING.y, PLANE));
       player.setAttribute(TELEPORTED_ATTRIBUTE, true);
     });

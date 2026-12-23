@@ -30,6 +30,7 @@ function player() {
   const p = {
     location: new Location(3231, 9611, 0), messages: [], types: [], log: [], alphas: [], blocked: false,
     isRegistered: () => true,
+    getLocation: () => p.location,
     sendMessage: (message) => { p.types.push("normal"); p.messages.push(message); },
     moveTo(l) { p.location = l; p.log.push('move'); },
     getMovementQueue: () => ({ setBlockMovement(b) { p.blocked = b; return this; }, reset() {} }),

@@ -1,0 +1,7 @@
+{
+  "item": "Skills/Construction",
+  "note": "2026-12-23, branch fix/house-bookcase-books: a house bookcase now always has the Construction guide, and has the Embalming manual once Icthlarin's Little Helper is complete, whether or not the player ever got one (their Wiki pages; both are found in the five bookcase recordings decoded, all with that quest done, e.g. rsprox 2922). Every other book still has to be got once. Verified by server/tests/poh-bookcase-discovery.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/tests/poh-bookcase-discovery.test.cjs"
+  ]
+}

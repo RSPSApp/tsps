@@ -441,7 +441,7 @@ const ZULRAH_SCALES = 12934;
 const BLOWPIPE_STATE_KEY = "toxic-blowpipe";
 
 /** The real plugin on a fake pipe holding `scales` scales and `darts` rune darts. */
-function blowpipeScene(t, { scales, darts, recovery = 0, special = false }) {
+function blowpipeScene(t, { scales, darts, recovery = 0, special = false, emit = () => {} }) {
   quiet(t);
   t.mock.method(CombatFactory, "ammoRecovery", () => recovery);
   let resolver = null;
@@ -449,6 +449,7 @@ function blowpipeScene(t, { scales, darts, recovery = 0, special = false }) {
   const api = new Proxy({}, {
     get: (_, name) => {
       if (name === "core") return core;
+      if (name === "emitCustomEvent") return emit;
       if (name === "onCombatHitDamage") return (handler) => { damageHandler = handler; };
       if (name === "registerCombatMethodResolver") return (entry) => { resolver = entry; };
       if (name === "getBonusManager") return () => BonusManager;
@@ -502,6 +503,15 @@ test("the blowpipe spends a dart a shot, saves the Ava's share and two scales in
     assert.equal(scene.state().dartAmount, expectedDarts[shot], `darts after shot ${shot + 1}`);
     assert.equal(scene.state().scales, expectedScales[shot], `scales after shot ${shot + 1}`);
   });
+});
+
+test("content may save a scaled blowpipe's dart on its own roll (combat:dart-saving), the scale on another", (t) => {
+  let asked = 0;
+  const emit = (name, event) => { if (name === "combat:dart-saving") { asked++; event.saved = true; } };
+  const scene = blowpipeScene(t, { scales: 10, darts: 10, emit });
+  t.mock.method(Misc, "getRandom", () => 0);
+  for (let shot = 1; shot <= 3; shot++) throwOnce(scene);
+  assert.deepEqual([scene.state().dartAmount, scene.state().scales, asked], [10, 10, 6]);
 });
 
 test("with no Ava's the blowpipe spends a dart on every shot", (t) => {

@@ -271,9 +271,11 @@ class VerzikRoom extends Raid.Room {
 
   /**
    * Wiki/Mod Kieren: the Dawnbringer "is supposed to drop instantly on death so other players
-   * can use it". A death therefore leaves it on the floor before the jail takes the player.
+   * can use it". A death therefore leaves it on the floor before the jail takes the player. So does
+   * leaving her first phase alive: by escape crystal (Wiki, Dawnbringer, 3 March 2021, when it was still
+   * named Verzik's crystal shard), and by any other way out (ours).
    */
-  onMemberDied(player) {
+  onMemberGone(player) {
     if (this.phase !== 1 || !this.isStarted()) return;
     if (Shared.takeDawnbringer(player)) this.dropDawnbringerAt(Shared.tileOf(player));
   }
@@ -307,6 +309,17 @@ class VerzikRoom extends Raid.Room {
       if (!ground.isPendingRemoval()) ItemOnGroundManager.deregister(ground);
     }
     this.looseDawnbringers.clear();
+  }
+
+  /**
+   * An Entry Mode wipe starts her room again, shield and all, with the skeleton out of reach: the party's staff lies
+   * where they arrive (ours: the Wiki is silent). Not if the skeleton still has it, or a member who wasn't in the fight.
+   */
+  onRetry() {
+    const { raid } = this;
+    const away = [...raid.away.values()].map(({ player }) => player);
+    if (!raid.dawnbringerFound || [...raid.players, ...away].some(Shared.holdsDawnbringer)) return;
+    this.dropDawnbringerAt(this.def.entrance);
   }
 
   destroy() {
@@ -1654,11 +1667,11 @@ function dropDawnbringerItem(event) {
   event.handled = true;
 }
 
-/** Only a live phase-1 raid in her room may pick the loose staff up. */
+/** The loose staff can be picked up in her room until her shield falls. */
 function pickupDawnbringer(event) {
   if (event.groundItemId !== DAWNBRINGER) return;
   const room = roomOf(event.player);
-  if (!room || room.phase !== 1) event.handled = true;
+  if (!room || room.phase > 1) event.handled = true;
 }
 
 /**

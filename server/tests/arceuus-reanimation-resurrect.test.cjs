@@ -47,9 +47,9 @@ function recorder(extra = {}) {
 }
 
 test("Reanimation casts arceuus_necromancy_playeranim with its player graphic", () => {
-  const head = { getId: () => 13448, getDefinition: () => ({ getName: () => "Ensouled goblin head" }) };
+  const head = { getId: () => 13448, getDefinition: () => ({ getName: () => "Ensouled goblin head", isNoted: () => false }) };
   const player = recorder({
-    getInventory: () => ({ getItems: () => [head], deleteNumber() {} }),
+    getInventory: () => ({ getItems: () => [head], deleteAtSlot() {} }),
     getSkillManager: () => ({ addExperiences() {} }),
     sendMessage(message) { throw new Error(message); },
   });

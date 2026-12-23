@@ -1004,7 +1004,7 @@ class AkkhaRoom extends Raid.Room {
   /** Wiki: scales with raid and path level; Protect from Magic comes off before the cap of 25; shared on a tile. */
   unstableDamage(victim, sharing) {
     let damage = this.maxHit(MAX_HIT.UNSTABLE);
-    if (Shared.isProtected(victim, "magic")) damage = Math.floor(damage * UNSTABLE_PRAYER_THROUGH);
+    if (Shared.isProtected(victim, "magic")) damage = Math.floor(damage * this.throughPrayer(UNSTABLE_PRAYER_THROUGH));
     return Math.floor(Math.min(MAX_HIT.UNSTABLE_CAP, damage) / sharing);
   }
 

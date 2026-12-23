@@ -484,10 +484,13 @@ function graphicAt(viewer, id, location, { delay = 0, height = 0 } = {}) {
   viewer.getPacketSender().sendGlobalGraphic(gfx(id, { delay, height }), location);
 }
 
+/** The room's own damage: it has no attacker, so it carries the raid's mark (Raid.damageTaken). */
 function damage(target, amount) {
   const { HitDamage, HitMask } = core();
   if (!target || amount <= 0 || target.getHitpoints() <= 0) return;
-  target.getCombat().getHitQueue().addPendingDamage([new HitDamage(Math.trunc(amount), HitMask.RED)]);
+  const hit = new HitDamage(Math.trunc(amount), HitMask.RED);
+  hit.__toaRoom = true;
+  target.getCombat().getHitQueue().addPendingDamage([hit]);
 }
 
 /**

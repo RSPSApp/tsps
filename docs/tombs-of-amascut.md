@@ -64,6 +64,10 @@ These follow the wiki's *Tombs of Amascut* mechanics:
 - **NPC hitpoints:** base × (1 + 0.4% per raid level) × party factor × path-level factor. The party factor is +90% for each of players two and three, then +60% each. Results are rounded as the Wiki's DPS calculator does: to 10 above 300 HP, to 5 above 100, and not below that. (OpenRune #274's Zebak checkpoints, 580 / 930 / 1,280 solo at raid level 0 / 150 / 300 and 1,760 for two at 150, come out the same.)
 - **NPC accuracy and defence:** attack and defence rolls × (1 + raid level / 250), applied to the roll rather than the Defence level, so drains still bite.
 - **NPC damage:** the same raid-level and path-level factors, capped at 2.5×.
+- **Damage taken, Deadly Prayers and Quiet Prayers** see every hit, the raid's own included (fireballs, orbs, falling rocks), not only its monsters' ordinary ones:
+  - Damage taken counts the hitpoints lost, whatever took them, poison included. In 227/01753, 01757, 01844 and 00554, 868 of 1,037 rises of the counter match to the point; the rest share their tick with food, a bite or regeneration.
+  - Deadly Prayers drains a fifth of each of the raid's hits, rounded down (01753: 25 costs 5, 47 costs 9, 50 costs 10). Poison (01753 ticks 4512 to 4632) and a player's own damage (Wiki) cost nothing. Live also spares Akkha's own attacks and some melee hits (01844 tick 2264: 52 for nothing); here those still drain.
+  - Quiet Prayers lets 10% more through a protection prayer (Wiki), also from Kephri's fireballs, her spitting and arcane scarabs, Akkha's unstable orbs, Kephri's phantom and the Wardens' divine attack (01844 ticks 3934, 3969 and 4033: 4, 4 and 3, against 32 to 53 without the prayer). Zebak's blood barrage still lets nothing through: no source for it was found.
 - **Points:**
   - Everyone starts on 5,000 points, which are taken off again for the loot and the purple chance.
   - Damage dealt × the NPC's points multiplier earns room points, capped at 20,000 a room, the Wardens included (Wiki, Tombs of Amascut: Points). They're added to the total, capped at 64,000, when the room is completed.

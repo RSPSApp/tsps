@@ -163,6 +163,31 @@ test('a deadfall refused for want of logs or a knife says the captured deadfall 
   }
 });
 
+test('a deadfall, and no other trap, keeps its log 3 times in 4, and a third deadfall is refused with its own line', t => {
+  const I = core.ItemIdentifiers;
+  let roll = 0.74;
+  t.mock.method(Math, 'random', () => roll);
+  const { p, messages } = actor(t, 99);
+  p.getInventory().adds(I.KNIFE, 1); p.getInventory().adds(I.LOGS, 3);
+  const first = deadfallBase(t, p);
+  const set = (kind, base) => {
+    Traps.lay(p, kind, base.getLocation(), base);
+    for (let i = 0; i < 3; i++) { H.tick++; SkillingTimer.step('hunter'); C.processActions(); }
+  };
+  const at = dx => new core.GameObject(first.getId(), first.getLocation().clone().add(dx, 0), 10, 1, p.getPrivateArea());
+  set('deadfall', first);
+  assert.equal(H.traps.size, 1);
+  assert.equal(p.getInventory().getAmount(I.LOGS), 3);
+  roll = 0.75;
+  set('deadfall', at(1));
+  assert.equal(H.traps.size, 2);
+  assert.equal(p.getInventory().getAmount(I.LOGS), 2);
+  set('deadfall', at(-1));
+  assert.equal(H.traps.size, 2);
+  assert.equal(messages.at(-1), 'You can only have two deadfall traps set up at a time.');
+  for (const kind of Object.keys(H.data.traps)) assert.equal(!!H.data.traps[kind].keepLogChance, kind === 'deadfall', kind);
+});
+
 test('an untouched deadfall collapses with the captured game message', t => {
   const { p } = actor(t, 99);
   const I = core.ItemIdentifiers;

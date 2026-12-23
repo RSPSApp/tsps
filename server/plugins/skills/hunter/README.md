@@ -143,6 +143,12 @@ butterflies and moths 95, 1634, 3279, 4051; herbiboar 127, 552, 554, 1858; bird 
   collapsed.` (game; 1108 tick 19220).
 - Setting a deadfall without logs or a knife says `You need some logs and a knife to set a deadfall
   trap.` (the user's rev 242 recording 20261112T001359 tick 36; 1108 ticks 17710, 18947).
+- A deadfall keeps its log 3 times in 4 (Wiki, 19 August 2026 update), decided as it stands and with no message
+  (kept 22 of 30 times in rsprox 242/900294, 900297 and 900298). Pitfalls always use theirs.
+- A third deadfall says `You can only have two deadfall traps set up at a time.` (rsprox 242/900298 tick 32; the limit
+  is two at every level, one before the 19 August 2026 update). Snares, box traps and net traps share `You may set up
+  only <n> traps at a time at your Hunter level.` (242/920233 tick 3046, 237/1108 tick 22055, 227/910445 tick 1697).
+  No recording has a pitfall, rabbit snare, magic box or monkey trap refused, so they use the shared line too.
 - Barehanded butterflies and moths resolve on arrival: `hunting_impling_catch`, the creature's
   `_out_spot_anim` graphic and sound 7870 (45 cycles late), `You catch and release the <name>.`
   The sapphire glacialis, netted or barehanded, says `You release the sapphire glacialis butterfly.`

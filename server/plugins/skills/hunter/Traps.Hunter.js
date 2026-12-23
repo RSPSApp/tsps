@@ -110,7 +110,7 @@ function canLay(player, kind, location, base, ground) {
   const traps = [...H.traps].filter(t => t.player === player);
   const count = def.max ? traps.filter(t => t.kind === kind).length : traps.filter(t => !H.data.traps[t.kind].max).length;
   const max = limit(player, kind);
-  if (count >= max) { player.sendMessage(`You may set up only ${max === 1 ? "one trap" : `${max} traps`} at a time at your Hunter level.`); return false; }
+  if (count >= max) { player.sendMessage(def.limitMessage ?? `You may set up only ${max === 1 ? "one trap" : `${max} traps`} at a time at your Hunter level.`); return false; }
   if (base ? !H.core.MapObjects.exists(base) || find(base) : groundTileOccupied(player, kind, location)) {
     player.sendMessage("You can't set up a trap here."); return false;
   }
@@ -270,7 +270,7 @@ function lay(player, kind, location, base = null, ground = null, layTicks = null
     if (placed) {
       H.core.ItemOnGroundManager.deregister(placed);
       if (placed.getItem().getAmount() > 1) drop(player, [[placed.getItem().getId(), placed.getItem().getAmount() - 1]], location);
-    } else if (!exchange(player, materials(def, player), [])) return;
+    } else if (!(def.keepLogChance && Math.random() < def.keepLogChance) && !exchange(player, materials(def, player), [])) return;
     const trap = { player, kind, location: location.clone(), area: player.getPrivateArea(), base, objects: [],
       state: "idle", expires: H.tick + TRAP_LIFETIME_TICKS, next: H.tick + scaledTicks(H.api, "Hunter", def.lureTicks ?? LURE_TICKS), npc: null, bait: null, smoked: false, rewards: null };
     if (!["rabbit","pit"].includes(kind) && !def.noSmoke && player.getInventory().contains(H.core.ItemIdentifiers.ANTI_ODOUR_SALT)

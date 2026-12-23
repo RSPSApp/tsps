@@ -42,6 +42,10 @@ function build(core) {
       // rsprox captures (20261112T001359 tick 36, rev 242; rsprox.net 1108 ticks 17710, 18947): Set-trap
       // without the logs or the knife; an untouched deadfall collapses with a game message (1108 tick 19220).
       refusal: "You need some logs and a knife to set a deadfall trap.",
+      limitMessage: "You can only have two deadfall traps set up at a time.", // rsprox 242/900298 tick 32
+      // Wiki (Deadfall): "a 75% chance to preserve the log". Recorded 22 of 30 times, as the trap stands and with no
+      // message (rsprox 242/900294, 900297, 900298).
+      keepLogChance: 0.75,
       collapse: ["The deadfall trap that you constructed has collapsed.", core.ChatType.GAME] },
     pit: { level: 31, idle: O.SPIKED_PIT, fail: O.COLLAPSED_TRAP, animation: 5212, knife: true, logs: true, layTicks: 1, laySound: 2639,
       dismantle: 5212, dismantleTicks: 1, dismantleSound: 2649, caughtSuffix: "!", refusal: "You need some logs and a knife to set a pitfall trap.",

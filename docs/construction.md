@@ -542,9 +542,24 @@ a blue 0. Ours: at 2 hitpoints it takes 1, as no recording touches at 2.
   mode it refuses with no loc change (rsprox.net recs 2902 tick 937, 2904 ticks 60 and 2315).
   The owner's Search on an open chest says the amount (ours: not recorded). The open loc keeps
   the chest's collision.
-- **Throne room:** thrones sit like chairs; the lever's Pull drops guests on a trapdoor floor
-  into the oubliette ("The trapdoor opens!") or cages them for the owner to release, drop or
-  expel (captured menus). Challenge-mode while both modes are off opens "Select an option" /
+- **Throne room:** thrones sit like chairs; the lever's Pull works the floor trap. With a
+  trapdoor and an oubliette below, Pull says "The trapdoor opens!", swings the lever, and
+  turns the 2x2 floor into `deserttreasure_pitfall` for 7 ticks even when nobody is standing
+  on it (rsprox.net 2858 ticks 1431-1439). A guest on the trap plays `desert_comedy_fall`
+  with `comedy_smoke_fall`, hangs for 6 ticks, drops onto the matching oubliette tile, and
+  lands with `human_fall_from_sky` (2858 ticks 2152-2161, 2873 ticks 1142-1151). Wiki:
+  Trapdoor. Without an oubliette, Pull only says "You must build an oubliette below your
+  throne room for the trapdoor to function." (2858 tick 1142). A steel cage or magic cage
+  Pull raises the cage even when nobody is standing on the floor (2873 ticks 1247-1248).
+  Magic cages add `poh_magic_cage_lesser` or `poh_magic_cage_greater` and four
+  `poh_inviswall_active` walls; Release takes them off, while Drop into oubliette and
+  Expel from house leave the circle up (2873 ticks 1139-1142 and 1209; 2859 ticks 2269
+  and 2320). The circle is a 2x2 loc, drawn from its south-west tile so it sits on the
+  trapdoors. Live packets place that loc on the north-west tile (2873 tick 1139).
+  Every cage-menu choice pulls the lever again (2873 ticks 1142 and 1209; 2859 ticks
+  787, 2269 and 2320; 2857 tick 1899). Expel also plays the house portal sound 984
+  (2859 ticks 2320 and 3180). Cage traps still hold guests for the owner to release,
+  drop or expel (captured menus). Challenge-mode while both modes are off opens "Select an option" /
   "Challenge mode|PvP challenge mode" (rsprox.net 2877 ticks 183-186, 2860 ticks 128-131).
   Challenge mode says "Challenge mode is on." then "Treasure: Coins x N" when the chests hold
   coins (2904 tick 2306; rec 1001168 ticks 115, 209, 242, a guest's view). PvP challenge

@@ -1,35 +1,61 @@
 "use strict";
 
-const { api, Animation, GameObject, Location } = require("./Core.Construction");
+const { api, Animation, CacheDefinitions, CountdownTask, GameObject, Graphic, Location, RegionManager, TaskManager } = require("./Core.Construction");
 const Ids = require("./Ids.Construction");
 const Estate = require("./Estate.Construction");
 const House = require("./House.Construction");
 const Dungeon = require("./Dungeon.Construction");
 
 // The throne room lever (rsprox captures): Pull plays human_pull_lever and works the room's
-// floor trap on guests standing on it. The trapdoor drops them into the oubliette below
-// ("The trapdoor opens!"); a cage holds them while the owner picks what to do ("Release|Cancel"
-// for the steel cage, "Release|Drop into oubliette|Expel from house" for the magic cages). The
-// second op opens "Challenge mode|PvP challenge mode" while both are off, and ends the active
-// mode on the next click (rsprox.net 2877 ticks 183-186 and 470-471, 2860 ticks 128-143).
+// floor trap. A trapdoor opens the 2x2 floor into deserttreasure_pitfall even when nobody is
+// standing on it ("The trapdoor opens!"); guests on it hang in desert_comedy_fall, then drop
+// into the oubliette. A cage (steel bars, or a magic circle with inviswalls) appears even when
+// the floor is empty, and holds anyone standing on it while the owner picks what to do
+// ("Release|Cancel" for the steel cage, "Release|Drop into oubliette|Expel from house" for the
+// magic cages). Release takes the cage off; Drop and Expel leave a magic circle up (rsprox.net
+// 2873 ticks 1139-1142, 1207-1209 and 1247-1254; 2859 ticks 2269 and 2320). The second op
+// opens "Challenge mode|PvP challenge mode" while both are off, and ends the active mode on
+// the next click (rsprox.net 2877 ticks 183-186 and 470-471, 2860 ticks 128-143).
 const PULL_LEVER = Ids.seq("human_pull_lever");
+const LEVER_PULL = Ids.seq("poh_lever_pull");
+const PITFALL = Ids.loc("deserttreasure_pitfall");
+const COMEDY_FALL = Ids.seq("desert_comedy_fall");
+const COMEDY_SMOKE = Ids.spotanim("comedy_smoke_fall");
+const LAND = Ids.seq("human_fall_from_sky");
 const CHALLENGE_SOUND = 2400;
+const LEVER_SOUND = 91;
+const PIT_SOUND = 2475;
+const PIT_SOUND_DELAY = 8;
+const LAND_SOUND = 964;
+const LAND_SOUNDS = { SPIKES: 959, TENTACLE_POOL: 962, FLAME_PIT: 963 };
+const PIT_TICKS = 7;
+const FALL_TICKS = 6;
+const LAND_TICKS = 3;
+const WALL = Ids.loc("poh_inviswall_active");
+const EXPEL_SOUND = 984;
 const FLOOR_TRAPS = {
   TRAP_TRAPDOOR: { trapdoor: true },
-  STEEL_CAGE_TRAP: { cage: Ids.loc("poh_cage_throneroom"), options: ["Release", "Cancel"] },
-  LESSER_MAGIC_CAGE: { cage: Ids.loc("poh_magic_cage_lesser"), options: ["Release", "Drop into oubliette", "Expel from house"] },
-  GREATER_MAGIC_CAGE: { cage: Ids.loc("poh_magic_cage_greater"), options: ["Release", "Drop into oubliette", "Expel from house"] },
+  STEEL_CAGE_TRAP: { steel: true, cage: Ids.loc("poh_cage_throneroom"), sound: 945, options: ["Release", "Cancel"] },
+  LESSER_MAGIC_CAGE: { cage: Ids.loc("poh_magic_cage_lesser"), sound: 972, persist: true, options: ["Release", "Drop into oubliette", "Expel from house"] },
+  GREATER_MAGIC_CAGE: { cage: Ids.loc("poh_magic_cage_greater"), sound: 934, persist: true, options: ["Release", "Drop into oubliette", "Expel from house"] },
 };
 const OUBLIETTE = "OUBLIETTE";
+// Captured world rotations on the 2x2 floor (rsprox.net 2873 tick 1139, 2857 tick 1659).
+const WALL_FACE = { "0,0": 2, "1,0": 1, "1,1": 0, "0,1": 3 };
+const STEEL_FACE = { "0,0": 0, "1,0": 3, "1,1": 2, "0,1": 1 };
 
-/** house -> { cage: GameObject, prisoners: Player[] } */
+/** house -> { objects: GameObject[], prisoners: Player[], holding: boolean } */
 const caged = new WeakMap();
+/** house -> open-pit token, so a later Pull can keep the pit and still reset the close. */
+const pits = new WeakMap();
+/** Players currently hanging over, or dropping into, the oubliette. */
+const falling = new WeakSet();
 
 function lever(event) {
   const house = House.houseFor(event.player);
   const furniture = house?.getFurnitureAt(event.location, event.objectId, event.object?.getType() ?? 10);
   if (!furniture || !furniture.buildableKey.endsWith("_LEVER")) return null;
-  return { house, room: house.getRoomPositionAt(event.location) };
+  return { house, room: house.getRoomPositionAt(event.location), furniture };
 }
 
 function pull(event) {
@@ -41,7 +67,6 @@ function pull(event) {
     player.sendMessage("Only the owner of the house can pull the lever.");
     return true;
   }
-  player.performAnimation(new Animation(PULL_LEVER));
   const floor = house.furnitureEntries().filter(entry => sameRoom(entry.position, room) && entry.furniture.hotspotKey === "FLOOR_SPACE");
   const trap = FLOOR_TRAPS[floor[0]?.furniture.buildableKey];
   if (!trap) {
@@ -49,53 +74,221 @@ function pull(event) {
     return true;
   }
   const held = caged.get(house);
-  if (held) return ownerChoice(player, house, room, trap, held), true;
-  const victims = house.getPlayers().filter(other => other !== player && floor.some(entry => entry.location.equals(other.getLocation())));
+  const victims = guestsOn(house, floor);
   if (trap.trapdoor) {
-    player.sendMessage("The trapdoor opens!");
-    if (!dropAll(house, room, victims)) player.sendMessage("You must build an oubliette below your throne room for the trapdoor to function.");
+    if (!hasOubliette(house, room)) {
+      player.sendMessage("You must build an oubliette below your throne room for the trapdoor to function.");
+      return true;
+    }
+    openTrapdoor(house, room, floor, victims, event.object.getLocation());
     return true;
   }
-  if (!victims.length) return true;
-  const corner = floor.map(entry => entry.location).sort((a, b) => a.getX() - b.getX() || a.getY() - b.getY())[0];
-  const cage = new GameObject(trap.cage, corner, 10, 0, house);
-  house.addExtraObject(cage);
+  activateCage(player, house, room, trap, floor, victims, event.object.getLocation(), held);
+  return true;
+}
+
+function activateCage(player, house, room, trap, floor, victims, leverAt, held) {
+  pullCageLever(house, player, leverAt);
+  const objects = held?.objects ?? spawnCage(house, trap, floor);
+  if (held) {
+    for (const object of objects) {
+      for (const occupant of house.getPlayers()) occupant.getPacketSender().sendObject(object);
+    }
+  }
+  if (!held?.holding) {
+    const at = trap.steel ? leverAt : cageTile(floor);
+    for (const occupant of house.getPlayers()) {
+      occupant.getPacketSender().sendAreaSound(trap.sound, at.getX(), at.getY(), at.getZ(), 1, 0, 5);
+    }
+  }
+  for (const prisoner of held?.prisoners ?? []) prisoner.getMovementQueue().setBlockMovement(false);
   for (const victim of victims) victim.getMovementQueue().setBlockMovement(true).reset();
-  const prisoners = { cage, prisoners: victims };
+  const prisoners = { objects, prisoners: victims, holding: true };
   caged.set(house, prisoners);
   ownerChoice(player, house, room, trap, prisoners);
-  return true;
 }
 
 function ownerChoice(player, house, room, trap, held) {
   api.sendMultiChatboxPrompt(player, "Select an option", ...trap.options.flatMap(option => [option, () => {
-    if (option === "Cancel") return;
     const prisoners = held.prisoners.filter(prisoner => prisoner.getPrivateArea() === house);
-    release(house, held);
-    if (option === "Drop into oubliette" && !dropAll(house, room, prisoners)) {
-      player.sendMessage("You must build an oubliette below your throne room for the trapdoor to function.");
+    const leverAt = roomLever(house, room) ?? player.getLocation();
+    // Every cage-menu choice pulls the lever again (rsprox.net 2873 ticks 1142 and 1209;
+    // 2859 ticks 787, 2269 and 2320; 2857 tick 1899). Drop does that inside openTrapdoor.
+    const dropping = option === "Drop into oubliette" && hasOubliette(house, room);
+    if (!dropping) pullCageLever(house, player, leverAt);
+    if (option === "Cancel" || option === "Release") return dismiss(house, held);
+    if (option === "Drop into oubliette") {
+      if (!hasOubliette(house, room)) {
+        player.sendMessage("You must build an oubliette below your throne room for the trapdoor to function.");
+        return dismiss(house, held);
+      }
+      freePrisoners(held);
+      if (!trap.persist) dismiss(house, held);
+      else held.holding = false;
+      const floor = house.furnitureEntries().filter(entry => sameRoom(entry.position, room) && entry.furniture.hotspotKey === "FLOOR_SPACE");
+      openTrapdoor(house, room, floor, prisoners, leverAt);
     } else if (option === "Expel from house") {
+      const at = player.getLocation();
+      for (const occupant of house.getPlayers()) {
+        occupant.getPacketSender().sendAreaSound(EXPEL_SOUND, at.getX(), at.getY(), at.getZ(), 1, 0, 5);
+      }
+      freePrisoners(held);
+      if (!trap.persist) dismiss(house, held);
+      else held.holding = false;
       for (const prisoner of prisoners) house.exitHouse(prisoner, Estate.houseExit(house.save));
     }
   }]));
 }
 
-function release(house, held) {
+function dismiss(house, held) {
   caged.delete(house);
-  house.removeExtraObject(held.cage);
-  for (const prisoner of held.prisoners) prisoner.getMovementQueue().setBlockMovement(false);
+  for (const object of held.objects) house.removeExtraObject(object);
+  freePrisoners(held);
 }
 
-/** Drops players straight down into the oubliette under the throne room; false when there is none. */
-function dropAll(house, room, players) {
-  const below = house.getRoom({ ...room, plane: room.plane - 1 });
-  if (room.plane === 0 || below?.roomKey !== OUBLIETTE) return false;
-  for (const victim of players) {
-    const at = victim.getLocation();
-    victim.moveTo(new Location(at.getX(), at.getY(), at.getZ() - 1));
-    victim.sendMessage("You fall into the oubliette!");
+function freePrisoners(held) {
+  for (const prisoner of held.prisoners) prisoner.getMovementQueue().setBlockMovement(false);
+  held.prisoners = [];
+}
+
+function pullCageLever(house, player, leverAt) {
+  player.performAnimation(new Animation(PULL_LEVER));
+  const lever = house.furnitureObjects.find(object => object.getLocation().equals(leverAt));
+  for (const occupant of house.getPlayers()) {
+    if (lever) occupant.getPacketSender().sendObjectAnimation(lever, new Animation(LEVER_PULL));
   }
-  return true;
+}
+
+function roomLever(house, room) {
+  return house.furnitureEntries().find(entry => sameRoom(entry.position, room) && entry.furniture.hotspotKey === "LEVER")?.location;
+}
+
+function floorSw(floor) {
+  return floor.map(entry => entry.location).sort((a, b) => a.getX() - b.getX() || a.getY() - b.getY())[0];
+}
+
+function cageTile(floor) {
+  return floorSw(floor);
+}
+
+function spawnCage(house, trap, floor) {
+  const minX = Math.min(...floor.map(entry => entry.furniture.localX));
+  const minY = Math.min(...floor.map(entry => entry.furniture.localY));
+  const rotation = floor[0].room.rotation;
+  const objects = [];
+  const add = (id, tile, type, face) => {
+    const object = new GameObject(id, tile, type, (face + rotation) & 3, house);
+    if (type === 2) RegionManager.addObjectClipping(object);
+    house.addExtraObject(object);
+    objects.push(object);
+  };
+  // The client centres a 2x2 loc on its south-west tile, so the magic circle sits on that
+  // corner of the floor. Live packets put it on the north-west tile (rsprox.net 2873 tick 1139).
+  if (!trap.steel) add(trap.cage, floorSw(floor), 10, 1);
+  for (const entry of floor) {
+    const key = `${entry.furniture.localX - minX},${entry.furniture.localY - minY}`;
+    if (trap.steel) add(trap.cage, entry.location, 10, STEEL_FACE[key] ?? 0);
+    add(WALL, entry.location, 2, WALL_FACE[key] ?? 0);
+  }
+  return objects;
+}
+
+function hasOubliette(house, room) {
+  const below = house.getRoom({ ...room, plane: room.plane - 1 });
+  return room.plane !== 0 && below?.roomKey === OUBLIETTE;
+}
+
+function guestsOn(house, floor) {
+  return house.getPlayers().filter(other => other !== house.owner && !falling.has(other) && onFloor(house, floor, other.getLocation()));
+}
+
+function onFloor(house, floor, at) {
+  return floor.some(entry => covers(entry, at, house));
+}
+
+function covers(entry, at, house) {
+  if (entry.location.getZ() !== at.getZ()) return false;
+  const def = CacheDefinitions.getObject(house.furnitureObjectId(entry.room, entry.furniture));
+  const width = (entry.face & 1) ? def?.sizeY ?? 1 : def?.sizeX ?? 1;
+  const height = (entry.face & 1) ? def?.sizeX ?? 1 : def?.sizeY ?? 1;
+  return at.getX() >= entry.location.getX() && at.getX() < entry.location.getX() + width
+    && at.getY() >= entry.location.getY() && at.getY() < entry.location.getY() + height;
+}
+
+/**
+ * Opens the throne-room pit (rsprox.net 2858 ticks 1431-1439 and 2152-2161; 2873 ticks
+ * 1142-1151). Empty pulls still swap the floor. Guests on it play the comedy fall, drop
+ * six ticks later, and land three ticks after that.
+ */
+function openTrapdoor(house, room, floor, victims, leverAt) {
+  house.owner.sendMessage("The trapdoor opens!");
+  pullLever(house, leverAt);
+  showPit(house, floor);
+  for (const occupant of house.getPlayers()) occupant.getPacketSender().sendSound(PIT_SOUND, 1, PIT_SOUND_DELAY);
+  for (const victim of victims) startFall(house, room, victim);
+}
+
+function pullLever(house, leverAt) {
+  house.owner.performAnimation(new Animation(PULL_LEVER));
+  const lever = house.furnitureObjects.find(object => object.getLocation().equals(leverAt));
+  for (const occupant of house.getPlayers()) {
+    if (lever) occupant.getPacketSender().sendObjectAnimation(lever, new Animation(LEVER_PULL));
+    occupant.getPacketSender().sendAreaSound(LEVER_SOUND, leverAt.getX(), leverAt.getY(), leverAt.getZ(), 1, 0, 5);
+  }
+}
+
+function showPit(house, floor) {
+  const token = {};
+  pits.set(house, token);
+  for (const entry of floor) entry.furniture.displayObjectId = PITFALL;
+  house.redrawFurniture();
+  TaskManager.submit(new CountdownTask(house, PIT_TICKS, () => {
+    if (pits.get(house) !== token || house.isDestroyed()) return;
+    pits.delete(house);
+    for (const entry of floor) delete entry.furniture.displayObjectId;
+    if (!house.isDestroyed()) house.redrawFurniture();
+  }));
+}
+
+function startFall(house, room, victim) {
+  if (falling.has(victim) || victim.getPrivateArea() !== house) return;
+  falling.add(victim);
+  victim.getMovementQueue().setBlockMovement(true).reset();
+  const begin = () => {
+    if (victim.getPrivateArea() !== house || house.isDestroyed()) return finishFall(victim);
+    victim.performAnimation(new Animation(COMEDY_FALL));
+    victim.performGraphic(new Graphic(COMEDY_SMOKE));
+    TaskManager.submit(new CountdownTask(victim, FALL_TICKS, () => dropVictim(house, room, victim)));
+  };
+  if (victim.getMovementQueue().hasPendingWork()) TaskManager.submit(new CountdownTask(victim, 1, begin));
+  else begin();
+}
+
+function dropVictim(house, room, victim) {
+  if (victim.getPrivateArea() !== house || house.isDestroyed() || !hasOubliette(house, room)) return finishFall(victim);
+  const at = victim.getLocation();
+  victim.moveTo(new Location(at.getX(), at.getY(), at.getZ() - 1));
+  TaskManager.submit(new CountdownTask(victim, LAND_TICKS, () => landVictim(house, victim)));
+}
+
+function landVictim(house, victim) {
+  if (victim.getPrivateArea() === house && !house.isDestroyed()) {
+    victim.performAnimation(new Animation(LAND));
+    const at = victim.getLocation();
+    const floor = house.furnitureEntries().find(entry => entry.location.getZ() === at.getZ()
+      && LAND_SOUNDS[entry.furniture.buildableKey] && covers(entry, at, house));
+    const extra = LAND_SOUNDS[floor?.furniture.buildableKey] ?? 963;
+    for (const occupant of house.getPlayers()) {
+      occupant.getPacketSender().sendAreaSound(LAND_SOUND, at.getX(), at.getY(), at.getZ(), 1, 0, 5);
+      occupant.getPacketSender().sendAreaSound(extra, at.getX(), at.getY(), at.getZ(), 1, 0, 5);
+    }
+  }
+  finishFall(victim);
+}
+
+function finishFall(victim) {
+  falling.delete(victim);
+  victim.getMovementQueue().setBlockMovement(false);
 }
 
 function challengeMode(event) {

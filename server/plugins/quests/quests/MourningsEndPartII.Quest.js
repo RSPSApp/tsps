@@ -645,7 +645,11 @@ module.exports = function registerMourningsEndPartIIQuest(api) {
     if (stepId === "IP61t_") {
       if (stageOf(player) < STAGE_LIST) return;
       deleteHeldOutstanding(player);
-      if (!hasItem(player, DEATH_TALISMAN)) player.getInventory().adds(DEATH_TALISMAN, 1);
+      if (freeSlots(player) < 1) return; // The list stays handed in: they get the talisman once there is room.
+      player.getInventory().adds(DEATH_TALISMAN, 1);
+      // One talisman for each list (Wiki, Death talisman): another one needs a new list.
+      player.setAttribute(THORGEL_LIST_ATTRIBUTE, "");
+      player.setAttribute(THORGEL_TURNED_IN_ATTRIBUTE, "");
       if (stageOf(player) < STAGE_TALISMAN) setStage(player, STAGE_TALISMAN);
     }
   }

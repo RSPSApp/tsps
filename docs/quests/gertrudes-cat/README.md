@@ -22,17 +22,29 @@ wording the Wiki leaves out.
 
 - **Start (ticks 40-65):** varp 180 becomes 1 and "You've started a new quest" is sent as the
   player's "Well, I suppose I could." is continued, before Gertrude's thanks.
-- **The boys (ticks 148-290, 765-782):** the talk is worded from the clicked boy's side. From
-  Shilop, Shilop says every line and asks for 100 coins himself; from Wilough, Shilop chips in
-  ("our secret play area", "10 coins.") and Wilough answers the threat ("If you want to hurt my
-  brother..."), and the menu reads "Fluffs loss" without the apostrophe. "You decide it's best not
-  to hurt the boy." is a message box. Paying Wilough: an objectbox with the coins, then Shilop's
-  "We play at..." and Wilough's broken fence; the coins go and varp 180 becomes 2 as the last line
-  is continued (tick 274). Paying Shilop (local recording 1001963, revision 242, ticks 9151-9178):
-  the coins go and varp 180 becomes 2 as the objectbox shows, and Shilop gives both directions,
-  "I play at..." and the broken fence, after the player's "Fluffs ?". After paying, the clicked boy
-  says where Fluffs is (stage 2); once Fluffs is found (recorded at stage 5) the clicked boy
-  boasts and the other says "He can you know!", ending in a message box.
+- **The boys (ticks 148-290, 765-782):** the talk is worded from the clicked boy's side, and goes one
+  of two ways, whichever boy is clicked (seven rsprox.com recordings, normal worlds, revisions 241-243):
+  - **Alone:** he says every line, asks for 100 coins himself, and the menu reads "Fluffs' loss".
+    `bc9ac9144ffa421585e144ea3511429f` ticks 944-999, `4dfe341f46a8418e9538f71cb8ec6564` ticks
+    9088-9183 (local recording 1001963) and `d1e95306cf6a48ca9716ec84bde90087` ticks 407-481, all
+    Shilop. The coins go and varp 180 becomes 2 as the coins box shows. After the player's "Fluffs ?"
+    he gives both directions, "I play at..." and the broken fence.
+  - **With his brother:** the brother chips in ("our secret play area", "10 coins.", "We play at...")
+    and the clicked boy answers "10 coins?!", names the price and defends him ("If you want to hurt my
+    brother..."); the menu reads "Fluffs loss". Shilop `f580d17cd2a646819c3e4574a06fbf7f` ticks
+    2958-3023 and `b3ad9e0e3b004712aa75126a9c0300e8` ticks 1335-1414, Wilough
+    `734ba552922f49e581c0b293a7f2b3f1` ticks 480-617 and `7f956b11db934176b73f133eb84d4960` ticks
+    9129-9239, and Wilough in the capture. The coins go and varp 180 becomes 2 as the last line is
+    continued.
+  - Inferred: which one plays is decided as the talk opens, by whether the clicked boy has his brother
+    in line of sight. The market stalls stand between them in the three talks alone, and not in the
+    four together; the distance between them doesn't separate the two. Wilough alone is not recorded:
+    he gets Shilop's lines.
+  - Either way "You decide it's best not to hurt the boy." is a message box. After paying, the clicked
+    boy says where Fluffs is (stage 2); once Fluffs is found (recorded at stage 5) the clicked boy
+    boasts and the other says "He can you know!", ending in a message box.
+  - Live also has the `busy` varbit (12393) on from the tick after the first talk opens until it ends
+    (`4dfe341f` ticks 9090-9183, `f580d17c` 2959-3023); it is not sent here.
 - **The broken fence:** see [agility-shortcuts.md](../../agility-shortcuts.md#varrock-broken-fence-the-lumber-yard).
 - **Lumber yard search (ticks 386-408):** barrels and the loose crate (locs `gertrudeempty_*`):
   "You search the barrel." / "You search the crate.", BUSY, then "You find nothing." 4 ticks later.

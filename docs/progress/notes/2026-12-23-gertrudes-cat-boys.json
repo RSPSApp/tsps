@@ -1,0 +1,7 @@
+{
+  "item": "Quests/Gertrude's Cat",
+  "note": "2026-12-23, branch fix/gertrudes-cat-boys-rsprox-parity: the first talk with Shilop or Wilough goes by whether the clicked boy sees his brother as it opens. With him in sight the brother chips in (\"10 coins.\" \"10 coins?!\") whichever boy is clicked, and the coins go with the last line; alone the clicked boy says every line and the coins go with the box. Shilop always talked alone and Wilough always with Shilop. From seven rsprox.com recordings on normal worlds, revisions 241 to 243 (docs/quests/gertrudes-cat/README.md). That sight decides it is inferred from where the boys stood in them, and Wilough alone is inferred from Shilop alone. \"There you go, now where did you see Fluffs ?\" and \"I play at an abandoned lumber mill\" have their recorded chat heads. Verified by server/tests/gertrudes-cat-boys.test.cjs. Task statuses unchanged. Not tried in a live client.",
+  "implementedIn": [
+    "server/tests/gertrudes-cat-boys.test.cjs"
+  ]
+}

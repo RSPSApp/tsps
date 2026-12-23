@@ -2,6 +2,7 @@
 // island ("account:skip-onboarding") moves it to the world's spawn. A test that logs in new characters somewhere else
 // loads its plugins with this. world.local.json often turns the island off, so without this such a test passes on one
 // machine and fails on another.
+if (!process.env.PLAYER_SAVE_DATABASE_PATH) require("./isolated-plugin-runtime.cjs")("mainland");
 const path = require("node:path");
 
 /** Loads every plugin, in a world where a new account starts on the mainland, whatever world.local.json says. */

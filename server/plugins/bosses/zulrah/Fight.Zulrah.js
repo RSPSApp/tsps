@@ -256,6 +256,9 @@ class ZulrahFight {
     }
     const npc = this.zulrah;
     npc.setStatRestoreTicks?.(STAT_RESTORE_TICKS);
+    // Only this player can hurt it, so a wait between their last hit and the end (for the tail to set off Vengeance,
+    // Wiki: Snake Rebound) doesn't cost them the kill.
+    npc.getCombat().keepDamageCredit?.();
     npc.setFlag?.("combat:no-retaliate");
     npc.setFlag?.("interaction:keep");
     npc.getMovementQueue().setBlockMovement(true);

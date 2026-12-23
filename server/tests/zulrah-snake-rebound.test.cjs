@@ -120,6 +120,27 @@ test("earned by a tail that kills the player and, returned, Zulrah", (t) => {
   assert.equal(player.completed.filter((name) => name === TASK).length, 1);
 });
 
+test("earned however long ago the player's last attack was", (t) => {
+  const { player, it, zulrah } = fight(t, MELEE_FIRST);
+  const shot = it.ticks;
+  live(player, () => it.ticks - shot > 110, "the wait"); // elsewhere, damage counts towards a kill for 100 ticks
+  let ready = it.ticks;
+  live(player, () => {
+    // Cast again each time it is spent (a snakeling's hit takes it as well), 50 ticks after the last cast.
+    if (!player.hasVengeanceReturn() && it.ticks >= ready) {
+      player.getVengeanceTimer().stop(); // it runs on real seconds, and these ticks take far less
+      vengeance(player);
+      ready = it.ticks + 50;
+    }
+    if (zulrah.getHitpoints() > 0) zulrah.setHitpoints(1);
+    return zulrah.getHitpoints() <= 0;
+  }, "one of Zulrah's hits, answered", 1000);
+  assert.equal(blow(zulrah).getOrigin(), "vengeance");
+  live(player, () => it.stage === "won", "its death", 20);
+  assert.equal(kills(player), 1);
+  assert.equal(player.completed.filter((name) => name === TASK).length, 1);
+});
+
 test("not when the player dies and Zulrah doesn't, nor when something else finished it", (t) => {
   const survived = fight(t, MELEE_FIRST);
   tailAimed(survived.player, survived.it);

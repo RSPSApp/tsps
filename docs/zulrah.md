@@ -173,6 +173,7 @@ Near-Reality's tables were checked against the Wiki and corrected:
 - Zulrah dies with anim 5804.
 - Its snakelings die and its clouds clear (Wiki).
 - Attacks already thrown still land (Wiki).
+- The kill is the player's however long ago they last attacked: only they can hurt Zulrah here. Elsewhere, damage counts towards a kill for 100 ticks, which would cost the kill to someone who stops attacking and waits for the tail to set off Vengeance.
 
 **Loot:**
 - The loot lands under the player (Wiki), through the drop plugin's new `npc-drops:location` event.

@@ -59,6 +59,8 @@ function scene(t, { stage = STAGE.GROWN, at = [2920, 3426, 0], login = true } = 
   const varbit = sender.sendVarbit.bind(sender), sound = sender.sendSoundEffect.bind(sender);
   t.mock.method(sender, 'sendVarbit', (id, value) => { if (id === BUSY) note('busy', value); return varbit(id, value); });
   t.mock.method(sender, 'sendSoundEffect', (id, ...rest) => { note('sound', id); return sound(id, ...rest); });
+  const shake = sender.sendCameraShake.bind(sender);
+  t.mock.method(sender, 'sendCameraShake', (...args) => { note('shake', args.join()); return shake(...args); });
   const mount = sender.mountSubInterface.bind(sender), unmount = sender.closeSubInterfaceMount.bind(sender);
   t.mock.method(sender, 'mountSubInterface', (target, group, type, options) => {
     if (group === 174) note('fade', options.postScripts[0].args);
@@ -140,6 +142,17 @@ function fight(t, options) {
   return Object.assign(s, { spawned: cycle, timer: n => s.tick(s.spawned + 9 * n - cycle) });
 }
 
+/** [ticks after `from`, on or off] of each camera shake change that matters: starts, and the stop that ends one. */
+function shakes(s, from = 0) {
+  const changes = [];
+  for (const { tick, value } of s.of('shake', from)) {
+    if (!value.startsWith('2,')) continue;
+    const on = value !== '2,0,0,0';
+    if (on !== (changes.at(-1)?.[1] ?? false)) changes.push([tick - from, on]);
+  }
+  return changes;
+}
+
 test('the climb up takes the recorded ticks, and Glod appears when it ends', t => {
   const s = scene(t);
   const start = cycle;
@@ -217,12 +230,14 @@ test('at 75 hitpoints or more he shouts instead of healing', t => {
 });
 
 /** Ticks on, the boost behind him, until just before a swing that lands on a timer tick (`onTimer`) or off one. */
-function beforeSwing(s, onTimer) {
+/** One tick before a swing: on a timer tick, off one, or `phase` ticks after one. */
+function beforeSwing(s, phase) {
   s.timer(1);
   for (let i = 0; i < 80; i++) {
     const last = s.ticksOf('animation', 6501).at(-1);
     s.p.setHitpoints(99);
-    if (last + 4 === cycle + 1 && ((cycle + 1 - s.spawned) % 9 === 0) === onTimer) return;
+    const next = (cycle + 1 - s.spawned) % 9;
+    if (last + 4 === cycle + 1 && (typeof phase === 'number' ? next === phase : (next === 0) === phase)) return;
     s.tick();
   }
   assert.fail('no such swing');
@@ -272,6 +287,38 @@ test('Flee runs the player 5 tiles off in 3 ticks, and the hit waits for them', 
   s.tick();
   assert.deepEqual(s.of('busy', from).map(e => [e.tick - from, e.value]), [[0, 1], [3, 0]]);
   assert.equal(s.p.getCombat().getTarget(), s.glod(), 'the player keeps their target');
+  assert.deepEqual(shakes(s, from).filter(([, on]) => on), [[3, true]], 'the shake waits for the run');
+});
+
+test('every swing shakes the camera from the next tick for 2 ticks, or until his timer tick', t => {
+  const s = fight(t);
+  s.timer(3);
+  const swings = s.ticksOf('animation', 6501);
+  assert.ok(swings.length >= 5);
+  const changes = shakes(s);
+  for (const swing of swings.filter(tick => tick + 3 <= cycle)) {
+    const on = changes.findIndex(([tick, state]) => state && tick === swing + 1);
+    assert.ok(on >= 0, `a shake after the swing at ${swing}`);
+    const timer = [1, 2, 3].map(n => s.spawned + 9 * n).find(tick => tick > swing + 1);
+    assert.deepEqual(changes[on + 1], [Math.min(swing + 3, timer), false]);
+  }
+  const first = s.of('shake').filter(e => e.tick === swings[0] + 1).map(e => e.value);
+  assert.deepEqual(first, ['2,0,5,20', '1,0,4,40', '0,0,10,90']);
+});
+
+test('a flee is never cut short by a charge', t => {
+  const s = fight(t);
+  // A swing on the tick before a timer tick leaves the player still running on it.
+  beforeSwing(s, 8);
+  s.roll(ALWAYS);
+  s.tick();
+  const from = cycle;
+  assert.equal(s.of('say').at(-1).value, 'Flee, pesky mortal!');
+  s.tick();
+  s.roll(NEVER);
+  s.tick(3);
+  assert.equal(s.ticksOf('say', 'You puny human. Come to Glod!').length, 0);
+  assert.deepEqual(s.of('busy', from).map(e => [e.tick - from, e.value]), [[0, 1], [3, 0]]);
 });
 
 test('at the edge of the cloud there is nowhere to flee to', t => {
@@ -311,6 +358,30 @@ for (const ranged of [false, true]) {
     assert.deepEqual(s.of('busy', from).map(e => e.value), [1, 0]);
   });
 }
+
+test('he falls on the recorded ticks after the killing hit, with the player held until his drops', t => {
+  const s = fight(t);
+  s.tick(12); // both stand still by now
+  const glod = s.glod();
+  glod.getCombat().addDamage(s.p, 160);
+  glod.getCombat().getHitQueue().addPendingDamage([new core.HitDamage(160, core.HitMask.RED)]);
+  while (glod.getHitpoints() > 0) s.tick();
+  const zero = cycle;
+  s.tick();
+  const input = { player: s.p, packet: { type: 'move' }, handled: false };
+  PM.emitCustomEvent('player:world-input', input);
+  assert.equal(input.handled, true);
+  s.tick(12);
+  assert.equal(s.glods().length, 1);
+  s.tick();
+  assert.equal(s.glods().length, 0);
+  // Recorded: 0 hitpoints on t12156, busy t12157, animation and sound t12158, shake t12162-12167, drops t12170.
+  assert.deepEqual(s.of('busy', zero).map(e => [e.tick - zero, e.value]), [[1, 1], [14, 0]]);
+  assert.deepEqual(s.ticksOf('animation', 6502).map(tick => tick - zero), [2]);
+  assert.deepEqual(s.ticksOf('sound', 3684).map(tick => tick - zero), [2]);
+  assert.deepEqual(shakes(s, zero + 2), [[4, true], [9, false]]);
+  assert.equal(s.ticksOf('animation', 6501).filter(tick => tick > zero).length, 0);
+});
 
 test('his death drops one golden goblin, moves the quest on, and he is not fought again while it is owned', t => {
   const dropped = [];

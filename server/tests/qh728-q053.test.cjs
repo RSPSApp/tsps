@@ -57,7 +57,6 @@ function setup() {
   const variants = [];
   const conditions = [];
   const objectHandlers = [];
-  const npcDeathHandlers = [];
   const loginHandlers = [];
   const logoutHandlers = [];
   const itemOnItem = [];
@@ -92,7 +91,7 @@ function setup() {
     onItemOnObject(handler) { itemOnObject.push(handler); },
     onItemAction(name, actions) { itemActions.set(name, actions); },
     onObjectInteraction(handler) { objectHandlers.push(handler); },
-    onNpcDeath(handler) { npcDeathHandlers.push(handler); },
+    onNpcDeath() {},
     onNpcInteraction(name, actions) { npcInteractions.set(name, actions); },
     onPlayerLogin(handler) { loginHandlers.push(handler); },
     onPlayerLogout(handler) { logoutHandlers.push(handler); },

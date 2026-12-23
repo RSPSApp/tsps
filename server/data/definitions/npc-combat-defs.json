@@ -66,7 +66,7 @@
     "715": {"name": "Ice wolf", "huntRange": 6},
     "816": {"anims": {"attack": 81, "block": 89, "death": 4642}, "deathTicks": 5},
     "817": {"anims": {"attack": 81, "block": 89, "death": 4642}, "deathTicks": 5},
-    "5129": {"name": "Glod", "deathTicks": 12},
+    "5129": {"name": "Glod", "anims": {"attack": 6501, "block": 6503, "death": 6502}, "sounds": {"death": 3684}, "deathTicks": 12},
     "5822": {"name": "Ice Troll King", "deathTicks": 5},
     "823": {"name": "Melzar the Mad", "anims": {"attack": 423, "block": 425, "death": 836}, "sounds": {"hit": 513, "death": 512}},
     "989": {"name": "Veliaf Hurtz", "anims": {"attack": 390, "block": 388, "death": 836}},

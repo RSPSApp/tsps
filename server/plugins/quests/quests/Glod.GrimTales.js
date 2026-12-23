@@ -16,9 +16,16 @@
  * - "Flee, pesky mortal!" is a swing too, on any other tick: the player runs 5 tiles away along the
  *   east-west axis. Hits wait until the forced run is over.
  *
+ * - Every swing shakes the camera from the tick after it (after a flee, from the end of the run) for 2
+ *   ticks, or until his next timer tick (35 of 35 recorded swings).
+ * - He falls a tick later than other monsters: 0 hitpoints on T, the player held from T+1 until his drops
+ *   appear, his death animation on T+2 and its own shake 4 ticks into it.
+ *
  * One fight cannot give odds: every value marked "estimate" below is ours. The Attack boost (doubled,
  * as his recorded maximum shows Strength is) is inferred from his hard-mode Nightmare Zone stats.
  */
+
+const CameraShake = require("../../interface/CameraShake.plugin");
 
 const GLOD = 5129; // grim_giant
 const TIMER_TICKS = 9;
@@ -27,6 +34,11 @@ const HEAL_BELOW = 75;
 const HEAL_AMOUNT = 20;
 const HEAL_SPLAT = 6;
 const FLEE_TILES = 5;
+/** [axis, random, amplitude, rate] */
+const SHAKE = Object.freeze([[2, 0, 5, 20], [1, 0, 4, 40], [0, 0, 10, 90]]);
+const SHAKE_TICKS = 2;
+/** Ticks from his death animation to its own shake and the end of it; the drops, 12 after it, end the player's hold. */
+const DEATH = Object.freeze({ shake: 4, shakeEnd: 9, longestHold: 14 });
 /** Before the boost: what Strength 120 rolls up to; the 25 of his definition takes 240. */
 const WEAK_MAX_HIT = 13;
 
@@ -155,7 +167,7 @@ module.exports = function attachGlod(api, { fights: needsFight }) {
     });
   }
 
-  /** Runs the route already in the player's queue, then gives them back their target. */
+  /** Runs the route already in the player's queue, then gives them back their target. Returns the ticks it takes. */
   function forceRun(player) {
     const queue = player.getMovementQueue();
     let tiles = 0;
@@ -164,12 +176,13 @@ module.exports = function attachGlod(api, { fights: needsFight }) {
       tiles += Math.max(Math.abs(position.getX() - from.getX()), Math.abs(position.getY() - from.getY()));
       from = position;
     }
-    if (tiles === 0) return;
+    if (tiles === 0) return 0;
     const ticks = Math.ceil(tiles / 2);
     hold(player, ticks);
     queue.setScriptedRun(true);
     player.getCombat().preserveMovementForTicks(ticks);
     player.getCombat().extendAttackDelay(ticks);
+    return ticks;
   }
 
   /** Five tiles east or west, away from the middle of him, or as far as the cloud goes. */
@@ -185,7 +198,7 @@ module.exports = function attachGlod(api, { fights: needsFight }) {
     }
     queue.reset().setBlockMovement(false);
     if (to !== at) queue.addCheckpoint(to);
-    forceRun(player);
+    return forceRun(player);
   }
 
   function runToHim(player, npc) {
@@ -211,7 +224,7 @@ module.exports = function attachGlod(api, { fights: needsFight }) {
     npc.setFlag("combat:keep-target", true);
     npc.setFlag("combat:no-retreat", true);
     npc.setCombatOverride({ maxHit: WEAK_MAX_HIT });
-    const fight = { player, npc, spawned: now(), quietAt: -1 };
+    const fight = { player, npc, spawned: now(), quietAt: -1, shakeAt: -1, shakeEndAt: -1, falling: false };
     fights.set(player, fight);
     TaskManager.submit(new (class extends Task {
       constructor() { super(1, fight, false); }
@@ -227,20 +240,68 @@ module.exports = function attachGlod(api, { fights: needsFight }) {
     const fight = fights.get(player);
     if (!fight || fight.npc.getHitpoints() <= 0) return;
     fights.delete(player);
+    shake(player, false);
     api.removeNpc(fight.npc);
+  }
+
+  function shake(player, on) {
+    for (const [axis, random, amplitude, rate] of SHAKE) {
+      CameraShake.send(player.getPacketSender(), "combat", axis, on ? random : 0, on ? amplitude : 0, on ? rate : 0);
+    }
+  }
+
+  function shakeOnTime(fight) {
+    if (fight.shakeEndAt === now()) shake(fight.player, false);
+    if (fight.shakeAt === now()) shake(fight.player, true);
+  }
+
+  function shakeFor(fight, from, to) {
+    fight.shakeAt = now() + from;
+    fight.shakeEndAt = now() + to;
+  }
+
+  /** The killing hit has landed: the death itself waits for the next tick. */
+  function beforeDeath(event) {
+    const fight = fightOf(event.npc);
+    if (!fight || fight.falling) return;
+    event.preventDeath = true;
+    event.npc.getCombat().reset();
+  }
+
+  function die(fight) {
+    const { player, npc } = fight;
+    if (!fight.falling) {
+      fight.falling = true;
+      fight.shakeAt = -1;
+      shake(player, false);
+      if (!holds.has(player) && player.getHitpoints() > 0 && onCloud(player)) hold(player, DEATH.longestHold);
+      npc.appendDeath();
+    }
+    shakeOnTime(fight);
+  }
+
+  function deathAnimated({ npc }) {
+    const fight = fightOf(npc);
+    if (fight) shakeFor(fight, DEATH.shake, DEATH.shakeEnd);
   }
 
   function takeTurn(fight) {
     const { player, npc } = fight;
-    if (npc.getHitpoints() <= 0) return;
+    if (npc.getHitpoints() <= 0) {
+      die(fight);
+      return;
+    }
     if (!onCloud(player)) {
       end(player);
       return;
     }
+    const age = now() - fight.spawned;
+    const onTimer = age > 0 && age % TIMER_TICKS === 0;
+    if (onTimer) shake(player, false);
+    shakeOnTime(fight);
     if (player.getHitpoints() <= 0) return;
     if (npc.getCombat().getTarget() !== player) npc.getCombat().attack(player);
-    const age = now() - fight.spawned;
-    if (age === 0 || age % TIMER_TICKS !== 0) return;
+    if (!onTimer) return;
     if (age === TIMER_TICKS) boost(fight);
     else if (!act(fight)) fight.quietAt = now();
   }
@@ -256,7 +317,7 @@ module.exports = function attachGlod(api, { fights: needsFight }) {
 
   /** One of his random things; false when this one is nothing. */
   function act({ player, npc }) {
-    if (!CombatRange.canReach(player, CombatFactory.MELEE_COMBAT, npc) && chance(CHANCE.charge)) {
+    if (!holds.has(player) && !CombatRange.canReach(player, CombatFactory.MELEE_COMBAT, npc) && chance(CHANCE.charge)) {
       npc.forceChat("You puny human. Come to Glod!");
       npc.performAnimation(new Animation(ANIMATION.taunt));
       player.getPacketSender().sendSound(SOUND.charge, 1, 0);
@@ -291,7 +352,7 @@ module.exports = function attachGlod(api, { fights: needsFight }) {
     npc.forceChat("Flee, pesky mortal!");
     player.getPacketSender().sendSound(SOUND.flee, 1, 0);
     player.sendMessage("At Glod's cry you are forced to run away!");
-    runAway(player, npc);
+    return runAway(player, npc);
   }
 
   class GlodCombat extends CombatMethod {
@@ -303,12 +364,14 @@ module.exports = function attachGlod(api, { fights: needsFight }) {
       npc.performAnimation(new Animation(ANIMATION.attack));
       const fight = fightOf(npc);
       if (!fight || fight.player !== target) return;
+      let shakeIn = 1;
       const age = now() - fight.spawned;
       if (age % TIMER_TICKS === 0) {
         if (fight.quietAt === now() && chance(CHANCE.smash)) smash(target, npc);
       } else if (!holds.has(target) && chance(CHANCE.flee)) {
-        flee(target, npc);
+        shakeIn = flee(target, npc) || 1;
       }
+      shakeFor(fight, shakeIn, shakeIn + SHAKE_TICKS);
     }
 
     hits(npc, target) {
@@ -319,6 +382,8 @@ module.exports = function attachGlod(api, { fights: needsFight }) {
   }
 
   api.registerNpcCombatMethodProvider([GLOD], GlodCombat, { singleton: false });
+  api.onNpcBeforeDeath(beforeDeath);
+  api.onNpcDeathAnimation(deathAnimated);
   api.onCustomEvent("player:world-input", (input) => {
     if (holds.has(input?.player)) input.handled = true;
   });
@@ -339,9 +404,10 @@ module.exports = function attachGlod(api, { fights: needsFight }) {
     },
     /** `npc` died to this player: whether he was the Glod of their fight, which is now over. */
     killed(player, npc) {
-      return fights.get(player)?.npc === npc && fights.delete(player);
+      if (fights.get(player)?.npc !== npc) return false;
+      fights.delete(player);
+      if (onCloud(player)) release(player);
+      return true;
     },
   };
 };
-
-module.exports._test = { GLOD, TIMER_TICKS, CHANCE, SHOUTS, ANIMATION, SOUND, TOP_TILE, FOOT_TILE, GLOD_TILE, CLIMB_UP, CLIMB_DOWN };

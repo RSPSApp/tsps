@@ -1,0 +1,7 @@
+{
+  "item": "Skills/Slayer",
+  "note": "2026-12-23, branch fix/shared-slayer-kills: a Slayer kill shared by two players pays both. Half the Slayer XP goes to the player who dealt the most damage and half to the one who attacked last (a 0 counts; a burn, poison, recoil or thrall doesn't), each half rounded down to one decimal and only for a player with a task for the monster, and the kill comes off each of their tasks (Wiki: Slayer/Experience table oldid 15117251). It went whole to the most damage before. Both may bring a superior (Wiki: Superior slayer monster oldid 15413774). An Ironman another player helped gets half at most (14 kills in eight recordings, rsprox 1104 ticks 22645 and 22930 among them). Ours: an attack counts for 60 seconds, as damage does, and a brimstone or Larran's key stays with the loot. Verified by server/tests/slayer-shared-kills.test.cjs and in game with three players. Recordings of normal accounts agree: half the Slayer XP and one kill off the task for the last hit without the loot (rsprox 922948 tick 7867) and for a player who got the loot (900105 tick 18241). Existing task statuses are unchanged.",
+  "implementedIn": [
+    "server/tests/slayer-shared-kills.test.cjs"
+  ]
+}

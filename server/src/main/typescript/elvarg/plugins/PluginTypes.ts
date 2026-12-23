@@ -306,6 +306,8 @@ export interface PluginNpcDeathEvent {
   lastDamager?: any;
   /** The weapon `lastDamager` held as the NPC began dying (-1 for none), not whatever they swapped to since. */
   lastDamagerWeaponId?: number;
+  /** The player who attacked the npc last (Combat.getLastToAttack): a 0 counts, a burn, recoil or thrall does not. */
+  lastToAttack?: any;
   npc: any;
   npcId: number;
   location: { x: number; y: number; z: number };

@@ -161,6 +161,10 @@ const CLICKS = {
   "the run orb": (f) => ({ type: "varp_transmit", varpId: RUN_VARP, value: f.player.isRunningReturn() ? 0 : 1 }),
   "a quest list row": () => widget(QUEST_LIST, 7, 2, { slot: QUEST_ROW }),
   "a side tab": () => widget(EMOTES, 2, 1),
+  "a spell": () => {
+    const { widgetId } = h.core.CacheDefinitions.getSpellByName("Varrock Teleport");
+    return widget(widgetId >>> 16, widgetId & 0xffff, 1, { slot: -1 });
+  },
   "a walk": (f) => ({ type: "move", worldX: f.player.getLocation().getX() + 1, worldY: f.player.getLocation().getY(), modifierFlags: 0, run: false }),
   "a world click": (f) => ({ type: "object_option", id: 1, x: f.player.getLocation().getX() + 1, y: f.player.getLocation().getY(), clickType: 1 }),
   "an emote": () => ({ type: "emote", index: 0, loop: false }),

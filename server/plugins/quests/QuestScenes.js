@@ -143,8 +143,8 @@ function reopenSideTabs(player) {
 
 /** The option Examine arrives as, which closes no chat. */
 const EXAMINE_OP = 10;
-/** Tabs whose clicks close an open chat before they act: inventory, worn items, prayer, emotes and the quest list. */
-const CHAT_CLOSING_TABS = new Set([149, 387, 541, 216, 399]);
+/** Tabs whose clicks close an open chat before they act: inventory, worn items, prayer, spells, emotes and the quest list. */
+const CHAT_CLOSING_TABS = new Set([149, 387, 541, 218, 216, 399]);
 /** The minimap's quick-prayer orb, which closes one too. */
 const PRAYER_ORBS = ["orbs:prayerbutton", "orbs_osm:prayerbutton"];
 /** The run orb's setting, which the client switches itself and sends; it closes a chat too. */
@@ -167,8 +167,7 @@ function holdSceneClicks(api, inScene, died = null) {
   function holdTabs(event) {
     const { type, groupId, widgetId, buttonNum } = event?.packet ?? {};
     if (type !== "widget_action" || buttonNum === EXAMINE_OP) return;
-    const player = event.player;
-    if (CHAT_CLOSING_TABS.has(groupId) || groupId === player?.getSpellbook?.().getInterfaceId()
+    if (CHAT_CLOSING_TABS.has(groupId)
       || PRAYER_ORBS.some((name) => api.core.CacheDefinitions.getComponentId(name) === widgetId)) hold(event);
   }
   function holdRun(event) {

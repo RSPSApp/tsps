@@ -5,7 +5,7 @@
  *
  * - Lightning, every attack he isn't bashing (a magic or a melee swing, said aloud): a bolt on or
  *   next to each player in the lair (up to 7) and 4 more around him, shown where they will land;
- *   3 ticks later each strikes its 3x3, hardest on its own tile.
+ *   3 ticks later each strikes its 3x3, hardest on its own tile. Two bolts over a player hit twice.
  * - Shield bash ("Too close!"), only next to a player: shadows on one side (2 deep), a corner, or
  *   all round him; 3 ticks later those standing in them are hit and staggered ("The shield bash
  *   staggers you, slowing your next attack!": 8 ticks before they may attack).
@@ -24,15 +24,24 @@ const SIZE = 3;
 const BOSSES = Object.freeze({
   6611: Object.freeze({
     key: "vetion", trans: 12002, second: 6612, hounds: [6613, 6614],
-    bolt: 30, splash: 15, bash: 35, coffin: [3293, 10210, 1],
+    bash: [[25, 35], [29, 45]], coffin: [3293, 10210, 1],
+    lightning: [
+      { direct: [0, 30], splash: [0, 15] },
+      { direct: [0, 38], splash: [0, 19] },
+    ],
   }),
   11993: Object.freeze({
     key: "calvarion", trans: 11995, second: 11994, hounds: [12107, 12108],
-    bolt: 26, splash: 13, bash: 26, coffin: [1885, 11554, 1],
+    bash: [[13, 20], [16, 26]], coffin: [1885, 11554, 1],
+    // The same in both forms; which swing brings the bolts decides how hard they strike.
+    lightning: {
+      melee: { direct: [17, 34], splash: [0, 16] },
+      magic: { direct: [14, 21], splash: [0, 12] },
+    },
+    /** Protect from Melee halves the lightning of his melee swing (235/3403). */
+    meleeSwingHalved: true,
   }),
 });
-/** The second form hits a quarter harder (Vet'ion's 35 bash becomes the Wiki's 44). */
-const SECOND_FORM_DAMAGE = 1.25;
 
 const ANIMATION = Object.freeze({
   magic: [9969, 9970], // npc_vetion_attack_magic_01/02
@@ -84,6 +93,7 @@ const STAGGER_MESSAGE = "The shield bash staggers you, slowing your next attack!
 
 let api = null;
 let core = null;
+let PrayerHandler = null;
 /** boss npc -> { form, hounds: NPC[], houndsCalled, reborn } */
 const fights = new WeakMap();
 
@@ -131,8 +141,10 @@ function chebyshev(ax, ay, bx, by) {
   return Math.max(Math.abs(ax - bx), Math.abs(ay - by));
 }
 
-function scaled(fight, value) {
-  return fight.form === 2 ? Math.round(value * SECOND_FORM_DAMAGE) : value;
+/** The lowest and highest hit of a bolt: by form for Vet'ion, by swing for Calvar'ion (the ring has no swing: as the melee one). */
+function lightningRange(boss, form, swing, direct) {
+  const hits = Array.isArray(boss.lightning) ? boss.lightning[form - 1] : boss.lightning[swing ?? "melee"];
+  return direct ? hits.direct : hits.splash;
 }
 
 // ------------------------------------------------------------------ lightning
@@ -156,19 +168,19 @@ function boltTiles(npc, boss) {
   return tiles;
 }
 
-/** Bolts strike 3 ticks after they show: full on the tile, the splash around it. */
-function strike(npc, method, boss, fight, tiles, form) {
+/** Bolts strike 3 ticks after they show, each on its own: full on the tile, the splash around it. */
+function strike(npc, method, boss, fight, tiles, form, swing) {
   Common.later(STRIKE_TICKS, () => {
     if (!npc.isRegistered() || fights.get(npc) !== fight) return;
     for (const player of lairPlayers(boss)) {
       const at = player.getLocation();
-      let nearest = Infinity;
+      const halved = boss.meleeSwingHalved && swing === "melee" && PrayerHandler.isActivated(player, PrayerHandler.PROTECT_FROM_MELEE);
       for (const tile of tiles) {
-        if (tile.getZ() === at.getZ()) nearest = Math.min(nearest, chebyshev(tile.getX(), tile.getY(), at.getX(), at.getY()));
+        const distance = tile.getZ() === at.getZ() ? chebyshev(tile.getX(), tile.getY(), at.getX(), at.getY()) : Infinity;
+        if (distance > 1) continue;
+        const rolled = Common.randomBetween(...lightningRange(boss, form, swing, distance === 0));
+        Common.bossHit(npc, method, player, halved ? Math.floor(rolled / 2) : rolled);
       }
-      if (nearest > 1) continue;
-      const max = nearest === 0 ? boss.bolt : boss.splash;
-      Common.bossHit(npc, method, player, Common.randomBetween(0, form === 2 ? Math.round(max * SECOND_FORM_DAMAGE) : max));
     }
   }, npc);
 }
@@ -181,7 +193,7 @@ function lightning(npc, method, boss, fight) {
   say(npc, fight, pick(LINES.bolt));
   const tiles = boltTiles(npc, boss);
   for (const tile of tiles) tileGraphic(boss, GRAPHIC.bolt[index], tile);
-  strike(npc, method, boss, fight, tiles, fight.form);
+  strike(npc, method, boss, fight, tiles, fight.form, swing ? "melee" : "magic");
 }
 
 // ------------------------------------------------------------------ shield bash
@@ -249,7 +261,7 @@ function bash(npc, method, boss, fight, target) {
     for (const player of lairPlayers(boss)) {
       const at = player.getLocation();
       if (!struck.has(`${at.getX()},${at.getY()}`)) continue;
-      Common.bossHit(npc, method, player, Common.randomBetween(0, scaled(fight, boss.bash)));
+      Common.bossHit(npc, method, player, Common.randomBetween(...boss.bash[fight.form - 1]));
       player.sendMessage(STAGGER_MESSAGE);
       player.getCombat().extendAttackDelay(STAGGER_TICKS);
     }
@@ -504,6 +516,7 @@ function spawned(npc) {
 function attach(pluginApi) {
   api = pluginApi;
   core = pluginApi.core;
+  PrayerHandler = pluginApi.getPrayerHandler();
   pluginApi.registerNpcCombatMethodProvider(Object.keys(BOSSES).map(Number), combatClass(), { singleton: false });
   pluginApi.onNpcImmune(Object.entries(BOSSES).flatMap(([id, boss]) => [Number(id), boss.trans, boss.second]), immune);
   pluginApi.onCustomEvent("magic:thrall-attack", thrallAttack);
@@ -512,4 +525,4 @@ function attach(pluginApi) {
   for (const boss of Object.values(BOSSES)) Common.FIGHTS.set(boss.key, { spawned, reset });
 }
 
-module.exports = { attach, _test: { BOSSES, bashTiles, struckTiles, ringTiles, restoreStats, tileGraphic } };
+module.exports = { attach, _test: { BOSSES, bashTiles, struckTiles, ringTiles, restoreStats, tileGraphic, strike, bash, fights } };

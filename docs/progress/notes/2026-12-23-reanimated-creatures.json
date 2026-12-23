@@ -1,0 +1,10 @@
+{
+  "item": "Combat, prayers & spellbooks/Arceuus spellbook",
+  "note": "2026-12-22, branch fix/reanimated-creatures: a reanimated creature rises beside its caster nine ticks after the cast, as recorded (rsprox 1672, 27 casts), and attacks them, in single-way combat too. A second cast while one is alive is refused with the Wiki's line and spends nothing. Before, it appeared at once on the caster's tile, never attacked, piled up without limit and stayed after a logout. Sources: Ensouled head (revision 15368889), Reanimation spells (15360389). Ours: it goes with its caster's logout, and within 30 seconds once they are more than 15 tiles away. Tests: server/tests/reanimated-creatures.test.cjs.",
+  "implementedIn": [
+    "server/plugins/skills/Reanimation.plugin.js",
+    "server/plugins/skills/reanimation/Creature.Reanimation.js",
+    "docs/arceuus-reanimation.md",
+    "server/tests/reanimated-creatures.test.cjs"
+  ]
+}

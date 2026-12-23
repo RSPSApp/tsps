@@ -1,9 +1,10 @@
 /**
  * Prayer experience for killing a reanimated creature (Wiki: Ensouled heads, "Upon killing the monster, Prayer
- * experience will be rewarded."). ArceuusItemSpells spawns the creature owned by its caster; when the caster kills
+ * experience will be rewarded."). reanimation/Creature.Reanimation raises it owned by its caster; when the caster kills
  * it, they get the head's Prayer experience. The Wiki does not say whether anyone else could earn it: the creature
  * is the caster's own, so only its owner is rewarded (inferred).
  */
+const Creature = require("./reanimation/Creature.Reanimation");
 
 /** Reanimated creature -> Prayer experience (Wiki: Ensouled heads table), by its NpcIdentifiers name. */
 const PRAYER_XP_BY_NAME = [
@@ -52,10 +53,11 @@ function rewardReanimationKill({ npc, npcId, killer }) {
 
 module.exports = {
   name: "Reanimation",
-  description: "Gives Prayer XP to the caster who kills a creature reanimated by an Arceuus ensouled-head spell.",
+  description: "Raises the creature of an Arceuus ensouled-head spell, and gives its caster Prayer XP for killing it.",
   members: true,
   register(api) {
     core = api.core;
+    Creature.attach(api);
     api.onNpcDeath(rewardReanimationKill);
     api.onCustomEvent("reanimation:head-consumed", maybeSaveHead);
   },

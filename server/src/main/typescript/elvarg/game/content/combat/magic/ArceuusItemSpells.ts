@@ -1,5 +1,3 @@
-import { World } from "../../../World";
-import { NPC } from "../../../entity/impl/npc/NPC";
 import { Player } from "../../../entity/impl/player/Player";
 import { Animation } from "../../../model/Animation";
 import { Graphic } from "../../../model/Graphic";
@@ -69,21 +67,23 @@ export class ArceuusItemSpells {
             player.sendMessage("That head cannot be reanimated by this spell.");
             return true;
         }
-        if (!spell.canCast(player, false) || !spell.canCast(player, true)) return true;
+        if (!spell.canCast(player, false)) return true;
+        // "reanimation:may-cast" { player, refused }: a caster raises one creature at a time (skills/reanimation).
+        const request = { player, refused: false };
+        PluginManager.emitCustomEvent("reanimation:may-cast", request);
+        if (request.refused || !spell.canCast(player, true)) return true;
 
         // Zealot's robes may save the head (Wiki: Ensouled head); the cast still happens and still pays.
         const consumed = { player, saved: false };
         PluginManager.emitCustomEvent("reanimation:head-consumed", consumed);
         if (!consumed.saved) player.getInventory().deleteNumber(itemId, 1);
-        const npc = NPC.create(npcId, player.getLocation().clone());
-        (npc as any).__skipDefaultRespawn = true;
-        npc.setOwner(player);
-        World.getAddNPCQueue().push(npc);
         // rsprox captures: arceuus_necromancy_playeranim with arceuus_necromancy_playerspot, not Wind
         // Strike's animation and the Underground Pass claw.
         player.performAnimation(new Animation(7198));
         player.performGraphic(new Graphic(1288));
         player.getSkillManager().addExperiences(Skill.MAGIC, spell.baseExperience());
+        // "reanimation:cast" { player, npcId }: the creature is on its way (skills/reanimation).
+        PluginManager.emitCustomEvent("reanimation:cast", { player, npcId });
         return true;
     }
 }

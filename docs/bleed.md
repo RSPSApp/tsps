@@ -56,7 +56,10 @@ bleeds is recorded.
 
 Zebak's bleed is not a true bleed ([Haemostatic dressing (15355891)](https://oldschool.runescape.wiki/w/Haemostatic_dressing?oldid=15355891):
 "Haemostatic dressing cannot be used to cure Zebak's "bleed", since it is not a true bleed.") and stays in its
-room code (`docs/tombs-of-amascut.md`). Morrigan's javelin's PvP bleed keeps its own task.
+room code (`docs/tombs-of-amascut.md`). Morrigan's javelin's PvP bleed keeps its own task,
+and its own lines to the target ([Morrigan's javelin (bh) (15191343)](https://oldschool.runescape.wiki/w/Morrigan%27s_javelin_(bh)?oldid=15191343)):
+"You start to bleed as a result of the javelin strike." with the first damage, then "You continue to bleed as a result of
+the javelin strike." with each later one.
 
 ## Cures
 

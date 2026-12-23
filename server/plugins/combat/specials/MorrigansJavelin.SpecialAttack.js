@@ -9,6 +9,9 @@ module.exports = function registerMorrigansJavelinSpecialAttack(api) {
   const BLEED_INTERVAL_TICKS = 1;
   const ANIMATION = new Animation(11467); // WEAPON_MORRIGANS_JAVELIN_SPECIAL01
   const BLEED_TASK_KEY_ATTRIBUTE = "combat:bleed:task-key";
+  // Wiki (Morrigan's javelin): the target's chatbox, with the first damage and with each later one.
+  const BLEED_STARTS = "You start to bleed as a result of the javelin strike.";
+  const BLEED_CONTINUES = "You continue to bleed as a result of the javelin strike.";
   const JAVELIN_ITEM_IDS = [
     ItemIdentifiers.MORRIGANS_JAVELIN,
     ItemIdentifiers.MORRIGANS_JAVELIN_2,
@@ -37,6 +40,7 @@ module.exports = function registerMorrigansJavelinSpecialAttack(api) {
     player.setAttribute?.(BLEED_TASK_KEY_ATTRIBUTE, bleedTaskKey);
 
     const clear = () => player.setAttribute?.(BLEED_TASK_KEY_ATTRIBUTE, null);
+    let line = BLEED_STARTS;
 
     TaskManager.submit(new (class extends Task {
       constructor() {
@@ -52,6 +56,8 @@ module.exports = function registerMorrigansJavelinSpecialAttack(api) {
         const damageToDeal = Math.min(BLEED_CHUNK, remainingDamage);
         remainingDamage -= damageToDeal;
         target.getCombat().getHitQueue().addPendingDamage([new HitDamage(damageToDeal, HitMask.RED).setSource(attacker)]);
+        player.sendMessage(line);
+        line = BLEED_CONTINUES;
         if (remainingDamage <= 0) {
           clear();
           this.stop();

@@ -50,15 +50,11 @@ test("Reanimation casts arceuus_necromancy_playeranim with its player graphic", 
   const head = { getId: () => 13448, getDefinition: () => ({ getName: () => "Ensouled goblin head" }) };
   const player = recorder({
     getInventory: () => ({ getItems: () => [head], deleteNumber() {} }),
-    getLocation: () => ({ clone: () => ({}) }),
     getSkillManager: () => ({ addExperiences() {} }),
     sendMessage(message) { throw new Error(message); },
   });
-  const npc = { setOwner() {} };
   withStub(Spell.prototype, "canCast", () => true, () =>
-    withStub(NPC, "create", () => npc, () =>
-      withStub(World, "getAddNPCQueue", () => ({ push() {} }), () =>
-        ArceuusItemSpells.castOnItem(player, ArceuusItemSpells.BASIC_REANIMATION, 13448, 0))));
+    ArceuusItemSpells.castOnItem(player, ArceuusItemSpells.BASIC_REANIMATION, 13448, 0));
   assert.deepEqual(player.animations, [seq("arceuus_necromancy_playeranim")]);
   assert.deepEqual(player.graphics, [spotanim("arceuus_necromancy_playerspot")]);
 });

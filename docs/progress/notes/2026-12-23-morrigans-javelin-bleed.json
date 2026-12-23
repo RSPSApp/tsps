@@ -1,0 +1,8 @@
+{
+  "item": "Combat, prayers & spellbooks/Status effects",
+  "note": "2026-12-22, branch fix/reanimated-creatures: the target of Morrigan's javelin's Phantom Strike is told of the bleed with its first damage and with each later one (Wiki: Morrigan's javelin (bh), revision 15191343). Tests: server/tests/morrigans-javelin-bleed.test.cjs.",
+  "implementedIn": [
+    "server/plugins/combat/specials/MorrigansJavelin.SpecialAttack.js",
+    "server/tests/morrigans-javelin-bleed.test.cjs"
+  ]
+}

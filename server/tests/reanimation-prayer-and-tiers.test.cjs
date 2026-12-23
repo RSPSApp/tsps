@@ -1,8 +1,8 @@
 // Run after `yarn build`: node --test tests/reanimation-prayer-and-tiers.test.cjs
 // Arceuus reanimation (Wiki: Ensouled heads): each head needs its spell tier (dog and chaos druid are Adept, the
 // hellhound Expert), and killing the reanimated creature gives its caster the head's Prayer experience. Real
-// engine: every plugin loaded, a real Player with real runes and skills, the real ArceuusItemSpells cast (which
-// spawns the owned creature), and the creature's death raised as NPCDeathTask raises it.
+// engine: every plugin loaded, a real Player with real runes and skills, the real ArceuusItemSpells cast (whose
+// owned creature rises nine ticks later), and the creature's death raised as NPCDeathTask raises it.
 const assert = require("node:assert/strict");
 const path = require("node:path");
 const { before, after, test } = require("node:test");
@@ -46,7 +46,7 @@ function preset(item) {
   return item;
 }
 const { ArceuusItemSpells: Spells } = require("../dist/game/content/combat/magic/ArceuusItemSpells");
-const { World } = require("../dist/game/World");
+const { NPC } = require("../dist/game/entity/impl/npc/NPC");
 
 /** The unnoted "Ensouled <name> head" the spell is cast on. */
 function head(name) {
@@ -70,13 +70,13 @@ function caster(t) {
   return f;
 }
 
-/** Casts `spell` on the head in slot 0; returns the creature it spawned, if any. */
+/** Casts `spell` on the head in slot 0, with no creature from before; returns the one that rises, if any. */
 function cast(f, spell, headId) {
   f.inv.setItem(0, new core.Item(headId, 1));
-  const queue = World.getAddNPCQueue();
-  const before = queue.length;
+  for (const last of NPC.ownedBy(f.p)) PM.removeNpc(last);
   Spells.castOnItem(f.p, spell, headId, 0);
-  return queue.length > before ? queue.splice(before, 1)[0] : null;
+  for (let tick = 0; tick < 9; tick++) core.TaskManager.process();
+  return NPC.ownedBy(f.p)[0] ?? null;
 }
 
 const prayerXp = (f) => f.p.getSkillManager().getExperience(core.Skill.PRAYER);

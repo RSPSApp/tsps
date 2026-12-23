@@ -298,7 +298,7 @@ function shownDuring(f, run) {
   f.player.getDialogueManager = () => ({ startDialogues: chain => {
     shown.push(...[...chain.getDialogues().values()].map(entry => entry.getText?.()).filter(Boolean));
     manager().startDialogues(chain);
-  } });
+  }, advance() {} });
   try { run(); } finally { f.player.getDialogueManager = manager; }
   return shown;
 }
@@ -374,7 +374,7 @@ test("Falo sings a song, keeps singing it, refuses the wrong object and takes th
   f.player.getDialogueManager = () => ({ startDialogues: chain => {
     shown = [...chain.getDialogues().values()].map(entry => entry.getText?.()).filter(Boolean);
     manager().startDialogues(chain);
-  } });
+  }, advance() {} });
   Falo.talk(npcEvent(f, step)); f.finish();
   f.player.getDialogueManager = manager;
   const song = Runtime.data(MASTER).songs.find(entry => entry.row === f.state().song);
@@ -554,33 +554,40 @@ test("Jorral needs Making History, hands over the device once, and aims the clue
   f.place(jorral());
   assert.equal(f.talk(jorral().npcIds[0]).handled, false, "the generic NPC step leaves Jorral to hot/cold");
   assert.equal(f.state().completed, 1);
-  const shown = shownDuring(f, () => { HotCold.talk(npcEvent(f, jorral())); f.finish(); });
+  const answerYes = g => { g.api.sendMultiChatboxPrompt = (player, title, yes, onYes) => { assert.equal(yes, "Yes, I do."); onYes(); }; };
+  const talkThrough = g => { HotCold.talk(npcEvent(g, jorral())); for (let i = 0; i < 4; i++) g.finish(); };
+  answerYes(f);
+  const shown = shownDuring(f, () => talkThrough(f));
   assert.ok(shown.includes("Ah! Remember that enchanted key you had to use previously?"));
   assert.ok(shown.includes("Jorral hands you the strange device."));
   assert.equal(f.items.filter(item => item?.getId() === deviceId()).length, 1);
   const target = Runtime.data(MASTER).byRow.get(f.state().hotcold);
   assert.equal(target.family, "hotcold");
-  played.length = 0;
-  HotCold.talk(npcEvent(f, jorral())); f.finish();
-  assert.ok(played.some(line => /That strange device will guide you/.test(line.npc ?? "")));
+  assert.ok(shownDuring(f, () => talkThrough(f)).some(line => /^That strange device will guide you/.test(line)));
   assert.equal(f.items.filter(item => item?.getId() === deviceId()).length, 1, "no second device");
   assert.equal(f.state().hotcold, target.row, "the target stays");
   const full = masterFixture();
   full.place(jorral());
   for (let slot = 1; slot < 28; slot++) full.items[slot] = new core.Item(I.BRONZE_DAGGER, 1);
-  played.length = 0;
-  HotCold.talk(npcEvent(full, jorral())); full.finish();
-  assert.deepEqual(played, [{ npc: "You should make some room for it before I can give you it." }]);
+  answerYes(full);
+  const refused = shownDuring(full, () => talkThrough(full));
+  assert.equal(refused.at(-1), "You should make some room for it before I can give you it.");
+  assert.ok(refused.includes("You show Jorral your clue scroll."), "after the whole talk (rsprox 1034 ticks 2640-2655)");
+  assert.ok(!full.items.some(item => item?.getId() === deviceId()));
 });
 
-test("feeling the device tells the temperature against last time and hurts; without a target it is inactive", () => {
+test("feeling the device tells the temperature against last time and hurts; without a hot/cold clue it is inactive", () => {
   const f = masterFixture();
   f.items[1] = new core.Item(deviceId(), 1);
-  feel(f);
-  assert.deepEqual(messages(f), ["This device won't function yet."]);
-  f.sent.length = 0;
+  assert.deepEqual(shownDuring(f, () => feel(f)), ["The strange device is inactive."], "no master clue (rsprox 1042 tick 31)");
+  f.place(ofKind("emote")[0]);
+  assert.deepEqual(shownDuring(f, () => feel(f)), ["The strange device is inactive."], "a master clue on another step");
+  assert.equal(f.hits.length, 0);
   f.place(jorral());
-  assert.deepEqual(shownDuring(f, () => feel(f)), ["The strange device is inactive."]);
+  feel(f);
+  assert.match(messages(f)[0], /^The device is [a-z ]+\.$/, "no talk to Jorral needed (rsprox 3929 tick 783)");
+  assert.equal(Runtime.data(MASTER).byRow.get(f.state().hotcold).family, "hotcold");
+  f.hits.length = 0;
   f.items[0].setMetaValue(Runtime.metaKey(MASTER), { ...f.state(), hotcold: Runtime.data(MASTER).hotcold[0].row, previous: null });
   const target = Runtime.data(MASTER).hotcold[0].location;
   f.sent.length = 0;
@@ -971,7 +978,7 @@ test("a league player's master hot/cold target is in an unlocked area (Wiki: Tra
     f.api.onCustomEvent("league:areas", query => { query.unlocked = [1]; });
     f.place(jorral());
     assert.equal(f.talk(jorral().npcIds[0]).handled, false, "the generic NPC step leaves Jorral to hot/cold");
-    HotCold.talk(npcEvent(f, jorral())); f.finish(); // the device
+    f.items[1] = new core.Item(deviceId(), 1);
     HotCold.talk(npcEvent(f, jorral())); f.finish(); // the aim
     const target = Runtime.data(MASTER).byRow.get(f.state().hotcold);
     assert.ok(target.location.x < 3200, `target ${target.key} is in a locked area`);

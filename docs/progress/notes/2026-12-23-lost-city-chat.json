@@ -1,0 +1,8 @@
+{
+  "item": "Quests/Lost City",
+  "note": "2026-12-23, branch fix/lost-city-chat-rsprox-parity: The Warrior, Shamus, the Cave monk and the player have live's chat animations on the 36 lines nine rsprox.com recordings of the quest show (normal worlds; server/plugins/quests/lostcity/data/lines.json names them); 33 of them had the default one. Lines without a public recording keep it. Inference: a recorded line keeps its animation where the same words come again in a talk with no public recording (Shamus's first line before the quest, the Cave monk when talked to instead of met at the ladder, the Warrior's camp lines after his adventure talk). Still open: live holds the busy varbit through these talks; no talk here sends it. Verified by server/tests/lost-city-chat.test.cjs. All task statuses remain done.",
+  "implementedIn": [
+    "server/plugins/quests/lostcity/data/lines.json",
+    "server/tests/lost-city-chat.test.cjs"
+  ]
+}

@@ -40,6 +40,8 @@ module.exports = function registerLostCityQuest(api) {
   const { registerQuest, startTranscript, questStartMessage } = require("../QuestRuntime");
 
   const PAGE = "Lost City";
+  const TALK_PAGES = new Set([PAGE, "Cave monk"]);
+  const LINES = require("../lostcity/data/lines.json").lines;
 
   const ARCHER_NPC_ID = NpcIdentifiers.ARCHER;
   const WARRIOR_NPC_ID = NpcIdentifiers.WARRIOR;
@@ -321,6 +323,18 @@ module.exports = function registerLostCityQuest(api) {
       quest.setStage(player, STAGE_STARTED);
       player.sendMessage(questStartMessage(player, "Lost City"));
     };
+  }
+
+  /** Live's chat animation for the line (lostcity/data/lines.json). */
+  function animateLine(request) {
+    if (!TALK_PAGES.has(request.playing?.page)) return;
+    const { step } = request;
+    const name = request.definition?.getName?.();
+    const words = String(step.player ?? step.npc ?? step.text).replace(/\s+/g, " ");
+    const animation = typeof step.player === "string"
+      ? LINES[`player to ${name}|${words}`] ?? LINES[`player|${words}`]
+      : LINES[`${step.speaker ?? name}|${words}`];
+    if (Number.isInteger(animation)) request.expression = animation;
   }
 
   function handleTreeSpiritDeath({ killer, npcId, npc }) {
@@ -694,4 +708,5 @@ module.exports = function registerLostCityQuest(api) {
   api.onObjectInteraction(handleDramenTreeChop);
   api.onCustomEvent("door:toggle", handleZanarisDoor);
   api.onItemOnItem(handleStaffCraft);
+  api.onCustomEvent("npc-dialogue:line", animateLine);
 };

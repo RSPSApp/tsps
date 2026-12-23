@@ -34496,7 +34496,7 @@
               "npc:11149",
               "npc:11151"
             ],
-            "verifiedCommit": "3c377dddadb831db013388d2802edcfbe55185d8",
+            "verifiedCommit": "8ff8499aa19d0f7013804bc0fdcc1fb48f2c31b5",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "wikiConflicts": [],
             "captureRequest": {
@@ -34546,10 +34546,11 @@
                   }
                 ],
                 "uncovered": [
-                  "On main the saved stages are fewer than live's: most of the native steps are skipped, and 1, 11, 25, 35, 57, 65, 67 and 119 are held, which live never holds. The stage varbit therefore differs between scenes. The Judge's 18 matches.",
+                  "On main the saved stages are fewer than live's, so the stage varbit skips most of the native steps. The Judge's 18 matches.",
                   "The requirements and their refusal, and logout part-way: no public recording.",
                   "The steps between 120 (t9544) and 146 (before t15981) were not read."
-                ]
+                ],
+                "notes": "The saved stages live never holds (1, 11, 25, 35, 57, 65, 67 and 119), and five more, are now sent to the client as the value live has at that point (#9745: 832babad for 2 to 18, 9405d683 for 18 to 150)."
               },
               {
                 "id": "implement-dialogue-branches",

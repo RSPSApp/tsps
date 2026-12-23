@@ -1,7 +1,7 @@
 "use strict";
 
 /**
- * The optional puzzle doors and the 10-coin chest. The gear door is the non-reward side room.
+ * The optional puzzle doors. The gear door is the non-reward side room.
  *
  * The mosaic door opens the cache's roguesden_mosaic (688) modal. Its clientscript (4119) shows
  * each of the four Select buttons only while that tile is in the inventory, so the button
@@ -171,24 +171,6 @@ function gearDoor(event) {
   return true;
 }
 
-function chest(event) {
-  const { player } = event;
-  const option = String(event.option).toLowerCase();
-  if (option === "search for traps") {
-    event.handled = true;
-    player.sendMessage("You search the chest for traps...");
-    return true;
-  }
-  if (option !== "open") return false;
-  event.handled = true;
-  if (!Common.give(player, Common.itemIds.coins, 10)) {
-    player.sendMessage(Common.message("full"));
-    return true;
-  }
-  player.sendMessage(Common.message("chestCoins"));
-  return true;
-}
-
 /** Spawns the four tiles at their recorded spots (local 1001704 tick 5271: obj_add_specific). */
 function tileSpawns() {
   return MOSAIC.spawns.map(([id, x, y]) => [id, x, y, 1]);
@@ -198,4 +180,4 @@ function attach(api) {
   api.onInterfaceActionButton(mosaicButtons(), placeTile);
 }
 
-module.exports = { attach, mosaicDoor, placeTile, mosaicButtons, tileSpawns, gearDoor, chest };
+module.exports = { attach, mosaicDoor, placeTile, mosaicButtons, tileSpawns, gearDoor };

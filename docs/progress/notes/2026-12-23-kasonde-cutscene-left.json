@@ -1,4 +1,0 @@
-{
-  "item": "Quests/Desert Treasure II - The Fallen Empire",
-  "note": "2026-12-23, branch fix/kasonde-doors-after-leaving: a player who breaks a teleport tablet as Kasonde's cutscene in the Stranglewood temple starts no longer gets its argument, camera and cutscene interface where they land, and no doors are placed in the copy of the temple they left. A player who dies just before the argument no longer has it open after the respawn. The next visit plays the cutscene and the fight. Verified by server/tests/dt2-dead-ends.test.cjs; no recording shows this. Existing task statuses unchanged."
-}

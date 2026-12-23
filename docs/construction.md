@@ -117,8 +117,9 @@ and restores input itself.
 
 ### Teleports
 
-- **Jewellery boxes:** Teleport Menu opens interface 590 through its init script (1685: tier,
-  name, requirement bits); a pick is `resume_pausebutton` on 590:0 with the slot (captures). The
+- **Jewellery boxes:** Teleport Menu opens interface 590 after script 2524 (-1, -1), then its
+  init script (1685: tier, name, requirement bits); a pick is `resume_pausebutton` on 590:0 with
+  the slot (captures, 2966). The
   teleport lands on the third tick and sets varbit 2308 to slot + 1, which picks the box's
   multiloc and so names its quick-teleport op (last destination). Tiles are the jewellery's own
   (`plugins/items/Teleports.Jewellery.js`). Of the requirement bits (Tears of Guthix, Kourend,
@@ -159,7 +160,8 @@ give each destination's name, runes, Magic level and alternate). The player's sl
 - **Teleport** goes to the left-click destination (the menu when there is none): the player
   faces the portal and leaves two ticks after arriving, with `poh_nexus_id` set (captures,
   revisions 228-239).
-- **Teleport Menu** opens `telenexus_teleport` (17); a row teleports at once, and the second
+- **Teleport Menu** opens `telenexus_teleport` (17) after script 2524 (-1, -1) (rsprox 2890,
+  2966, 4248, 4260); a row teleports at once, and the second
   list gives the Grand Exchange, Seers' Village and Yanille. Landings are the spell's: a standard
   spellbook teleport lands anywhere in its 5x5 square (captures of Varrock, Lumbridge, Falador and
   the left-click Grand Exchange), as do the Grand Exchange and Seers' Village alternates; Yanille
@@ -177,7 +179,8 @@ give each destination's name, runes, Magic level and alternate). The player's sl
   tiles, the line for one player reads "1 adventurer", and views other than Lumbridge, Falador,
   the Grand Exchange, Seers' Village and Arceuus Library (captured view tiles) look from the
   landing tile.
-- **Configuration** opens `telenexus` (19). Dragging a slot onto the portal makes it the
+- **Configuration** opens `telenexus` (19) after the same script 2524 (-1, -1) (2890, 4260).
+  Dragging a slot onto the portal makes it the
   left-click destination and its options pick it or its alternate; Done saves (captured). A
   destination dragged from the available list goes in the first free slot, dragging one slot onto
   another swaps them, and a slot dropped on the available list empties until Confirm closes the
@@ -315,26 +318,68 @@ the generic Ladders plugin's `ladders:climb`, which otherwise claims every Climb
   save snapshots, failed additions and bank placeholders do not discover books. Login/Search
   also remember positive quantities already carried or banked by older saves; previously lost,
   unrecorded history cannot be reconstructed.
-  [Book on chemicals](https://oldschool.runescape.wiki/w/Book_on_chemicals?oldid=15282307),
-  [Translation book](https://oldschool.runescape.wiki/w/Translation_book?oldid=15282283) and
-  [Beaten book](https://oldschool.runescape.wiki/w/Beaten_book) become recoverable only after
-  The Dig Site, The Grand Tree and Elemental Workshop II respectively. Both the displayed
-  found state and Take enforce these requirements, including for older premature saved flags;
-  acquisition history itself is retained. Two books need no acquisition: the
+  Books whose Wiki page gives a condition become recoverable only once it is met (table below; all
+  161 pages read on 2026-12-23). Both the displayed found state and Take enforce these
+  requirements, including for older premature saved flags;
+  acquisition history itself is retained. Three books need no acquisition: the
   [Construction guide](https://oldschool.runescape.wiki/w/Construction_guide?oldid=15282398) is in
   every house's bookcase, and the
   [Embalming manual](https://oldschool.runescape.wiki/w/Embalming_manual?oldid=15282364) is there
-  once Icthlarin's Little Helper is complete. Original recovery sources remain separate, including
-  the Exam Centre. These three requirements do not constitute an audit of every catalog entry.
+  once Icthlarin's Little Helper is complete, and
+  [Dwarven lore](https://oldschool.runescape.wiki/w/Dwarven_lore?oldid=15282362) once Between a
+  Rock... is. Original recovery sources remain separate, including the Exam Centre. A book lost
+  while its quest still needs it comes from the quest:
+  - The Lost Tribe: the palace library shelf, before the book was read (ours) and again after the
+    quest ([recording 3222](https://rsprox.net/download/3222),
+    [Wiki](https://oldschool.runescape.wiki/w/Goblin_symbol_book?oldid=15319426)).
+  - Between a Rock...: Rolad, from his handing it over until the schematic in it is found (the
+    Dwarven lore page).
+  - Shadow of the Storm: the kiln, then Matthew from the book being shown to him until the summoning
+    (ours).
+
   Grand Exchange collection uses its committed receipt event, since it stages items on a copy
   before replacing the inventory or bank contents. A failed collection discovers nothing.
   `tests/poh-bookcase-discovery.test.cjs` exercises real shop purchase, native Drop/Take, the
-  existing Exam Centre quest source, all three registered quest gates, GE/Bank/pickup/trade
+  existing Exam Centre quest source, every quest, tutorial and tome gate, GE/Bank/pickup/trade
   transfers, item identity/metadata, partial/clamped additions, capacity and a save round trip.
   Capture 230/02922 also supplies Take's spam channel and sound 2582 with delay 5, and the
   full-inventory refusal; duplicate and capacity refusals do not play the Take sound.
   Search enables the captured Take/Check and Examine actions on every interactive catalog row;
   the range follows the cache enum so the actual client can transmit these clicks.
+
+  | Held back until | Books |
+  |---|---|
+  | Dwarf Cannon | [Instruction manual](https://oldschool.runescape.wiki/w/Instruction_manual?oldid=15282352) |
+  | The Dig Site | [Book on chemicals](https://oldschool.runescape.wiki/w/Book_on_chemicals?oldid=15282307) |
+  | The Golem | [Varmen's notes](https://oldschool.runescape.wiki/w/Varmen%27s_notes?oldid=15282345) |
+  | The Lost Tribe | [Goblin symbol book](https://oldschool.runescape.wiki/w/Goblin_symbol_book?oldid=15319426) |
+  | Desert Treasure I | [Translation](https://oldschool.runescape.wiki/w/Translation?oldid=15282330) |
+  | The Grand Tree | [Translation book](https://oldschool.runescape.wiki/w/Translation_book?oldid=15282283), [Glough's journal](https://oldschool.runescape.wiki/w/Glough%27s_journal?oldid=15368920) |
+  | Horror from the Deep | [Journal (Horror from the Deep)](https://oldschool.runescape.wiki/w/Journal_%28Horror_from_the_Deep%29?oldid=15282333), [Manual](https://oldschool.runescape.wiki/w/Manual?oldid=15282347) |
+  | Legends' Quest | [Binding book](https://oldschool.runescape.wiki/w/Binding_book?oldid=15355780) |
+  | Throne of Miscellania | [Ghrim's book](https://oldschool.runescape.wiki/w/Ghrim%27s_book?oldid=15297802) |
+  | Underground Pass | [History of Iban](https://oldschool.runescape.wiki/w/History_of_Iban?oldid=15313998) |
+  | Tribal Totem | [Guide book](https://oldschool.runescape.wiki/w/Guide_book?oldid=15301962) |
+  | Between a Rock... | [Dwarven lore](https://oldschool.runescape.wiki/w/Dwarven_lore?oldid=15282362) |
+  | Shadow of the Storm | [Demonic tome](https://oldschool.runescape.wiki/w/Demonic_tome?oldid=15282350) |
+  | Ratcatchers | [Book (Ratpits)](https://oldschool.runescape.wiki/w/Book_%28Ratpits%29?oldid=15282323) |
+  | Mourning's End Part II | [Edern's journal](https://oldschool.runescape.wiki/w/Edern%27s_journal?oldid=15282298) |
+  | Making History | [Journal (Making History)](https://oldschool.runescape.wiki/w/Journal_%28Making_History%29?oldid=15342881) |
+  | Swan Song | [Herman's book](https://oldschool.runescape.wiki/w/Herman%27s_book?oldid=15282371) |
+  | Cabin Fever | [Book o' Piracy](https://oldschool.runescape.wiki/w/Book_o%27_Piracy?oldid=15365438) |
+  | What Lies Below | [Dagon'hai history](https://oldschool.runescape.wiki/w/Dagon%27hai_history?oldid=15282325) |
+  | Lair of Tarn Razorlor | [Tarn's diary](https://oldschool.runescape.wiki/w/Tarn%27s_diary?oldid=15282360) |
+  | Eagles' Peak | [Bird book](https://oldschool.runescape.wiki/w/Bird_book?oldid=15314505), [Feathered journal](https://oldschool.runescape.wiki/w/Feathered_journal?oldid=15282353) |
+  | The Great Brain Robbery | [Prayer book](https://oldschool.runescape.wiki/w/Prayer_book?oldid=15383933) |
+  | In Aid of the Myreque | [Histories of the Hallowland](https://oldschool.runescape.wiki/w/Histories_of_the_Hallowland?oldid=15314006), [Modern day morytania](https://oldschool.runescape.wiki/w/Modern_day_morytania?oldid=15282313), [The sleeping seven](https://oldschool.runescape.wiki/w/The_sleeping_seven?oldid=15367227) |
+  | Elemental Workshop II | [Beaten book](https://oldschool.runescape.wiki/w/Beaten_book?oldid=15331583) |
+  | Another Slice of H.A.M. | [Goblin book](https://oldschool.runescape.wiki/w/Goblin_book?oldid=15282285) |
+  | Monkey Madness II | [Book of Spyology](https://oldschool.runescape.wiki/w/Book_of_Spyology?oldid=15370449) |
+  | Song of the Elves | [Ode to eternity](https://oldschool.runescape.wiki/w/Ode_to_eternity?oldid=15282278) |
+  | Aluft Gianne's cooking tutorial | [Gianne's cook book](https://oldschool.runescape.wiki/w/Gianne%27s_cook_book?oldid=15322048) |
+  | Blurberry's mixing tutorial | [Cocktail guide](https://oldschool.runescape.wiki/w/Cocktail_guide?oldid=15282259) |
+  | The tome has all four pages | [Tome of the Sun](https://oldschool.runescape.wiki/w/Tome_of_the_Sun?oldid=15378394), [Tome of the Moon](https://oldschool.runescape.wiki/w/Tome_of_the_Moon?oldid=15378396), [Tome of the Temple](https://oldschool.runescape.wiki/w/Tome_of_the_Temple?oldid=15378395) |
+
 - **Tip jars:** guests tip coins or platinum tokens (amount prompt ours); the owner sees the
   captured contents box and takes them to the inventory or bank; Setup shows and switches
   notifications and banking on logout. One balance per house; Ironmen can't tip (Wiki).
@@ -525,8 +570,10 @@ a blue 0. Ours: at 2 hitpoints it takes 1, as no recording touches at 2.
 
 ### Dungeon and throne room
 
-- **Guards and guardians** stand in for their furniture as NPCs outside building mode and come
-  back when the house next loads; in challenge mode they attack guests nearby.
+- **Guards and guardians** stay as their furniture locs until challenge or PvP challenge mode
+  is on, then the loc goes and the NPC stands in (rsprox.net 2877 ticks 59 and 186, 2904 tick
+  2306). Ending the mode puts the loc back (2877 tick 471). In either mode they attack nearby
+  players, including the owner (Wiki: Dungeon; 2877 ticks 197-198, a combat-126 owner).
 - **Doors and cages** open and close; in challenge mode they are locked to guests, who pick or
   force them at the Wiki's odds.
 - **Oubliette cage Build-in:** the floor sits inside the cage, so the cage's Build-in (op4) opens
@@ -551,11 +598,54 @@ a blue 0. Ours: at 2 hitpoints it takes 1, as no recording touches at 2.
   mode it refuses with no loc change (rsprox.net recs 2902 tick 937, 2904 ticks 60 and 2315).
   The owner's Search on an open chest says the amount (ours: not recorded). The open loc keeps
   the chest's collision.
-- **Throne room:** thrones sit like chairs; the lever's Pull drops guests on a trapdoor floor
-  into the oubliette ("The trapdoor opens!") or cages them for the owner to release, drop or
-  expel (captured menus); its second op turns challenge mode on and off: "Challenge mode is
-  on." then "Treasure: Coins x N", and "Challenge mode has ended." (rec 1001168 ticks 115, 209,
-  242, a guest's view; ours: every occupant reads them, and no "Treasure:" line when empty).
+- **Throne room:** thrones sit like chairs; the lever's Pull works the floor trap. With a
+  trapdoor and an oubliette below, Pull says "The trapdoor opens!", swings the lever, and
+  turns the 2x2 floor into `deserttreasure_pitfall` for 7 ticks even when nobody is standing
+  on it (rsprox.net 2858 ticks 1431-1439). Live sends `human_pull_lever` and loc anim
+  `poh_lever_pull` on that same tick (2858 tick 1432; 2859 ticks 950 and 2019; 2873 tick
+  1139). The OSRS client starts the loc anim on the drawn lever at once, by wrapping it in
+  a `DynamicObject`. Ours sends both on that tick as well. The renderer starts a loc anim
+  by rebuilding loc geometry (`onLocAnim` in the WebGL and WebGPU clients), so the lever
+  can swing after the player pull. A cage or trapdoor loc change on the same tick can
+  restart that rebuild. The same delay is already noted for loc anims on a boat deck.
+  A guest on the trap plays `desert_comedy_fall` with `comedy_smoke_fall`, hangs for 6
+  ticks, drops onto the matching oubliette tile, and lands with `human_fall_from_sky`
+  (2858 ticks 2152-2161, 2873 ticks 1142-1151). Wiki:
+  Trapdoor. The open pit is this visit's look: it is not written into the house save, and
+  leaving or re-entering while it is open draws the floor shut. Without an oubliette, Pull
+  only says "You must build an oubliette below your throne room for the trapdoor to
+  function." (2858 tick 1142). A steel cage or magic cage
+  Pull raises the cage even when nobody is standing on the floor (2873 ticks 1247-1248).
+  Magic cages add `poh_magic_cage_lesser` or `poh_magic_cage_greater` and four
+  `poh_inviswall_active` walls; Release takes them off, while Drop into oubliette and
+  Expel from house leave the circle up (2873 ticks 1139-1142 and 1209; 2859 ticks 2269
+  and 2320). The circle is a 2x2 loc, drawn from its south-west tile so it sits on the
+  trapdoors. Live packets place that loc on the north-west tile (2873 tick 1139).
+  Release, Drop, Expel and a Teleport pick pull the lever again (2873 ticks 1142 and 1209;
+  2859 ticks 787, 2269 and 2320; 2857 tick 1899). Cancel on the steel cage closes the menu
+  and leaves the cage and anyone held as they were; no recording picks Cancel. A guest
+  held by a cage or the trapdoor is freed if they or the owner leave the house. Expel also
+  plays the house portal sound 984
+  (2859 ticks 2320 and 3180). The greater cage also offers Teleport to..., which opens
+  menu 187 titled "Teleport to..." with "(Previous)" then the destinations; Previous
+  reopens the lever menu, and a pick pulls the lever, plays 984 and takes the circle
+  off (2859 ticks 2380, 2511 and 3045). That April 2025 recording listed Varrock and
+  Camelot, the house's two directed portal-chamber portals, while its nexus held 17
+  destinations. Wiki (Greater magic cage, 27 February 2026) says the list now includes
+  portal nexus destinations. Ours lists those nexus landings too, including Troll
+  Stronghold, Weiss, and a diary alternate when the owner has claimed it. Wilderness
+  destinations stay on the list struck through; a pick says "You can't teleport people
+  to the Wilderness." and "It's not polite." on the next line, leaves the cage up, and
+  opens the list again. Boat destinations are left off. The rsprox.net archive has no
+  capture of that refusal or of a struck-through cage destination. Cage traps still hold guests
+  for the owner to release, drop, expel or teleport (captured menus). Challenge-mode while both modes are off opens "Select an option" /
+  "Challenge mode|PvP challenge mode" (rsprox.net 2877 ticks 183-186, 2860 ticks 128-131).
+  Challenge mode says "Challenge mode is on." then "Treasure: Coins x N" when the chests hold
+  coins (2904 tick 2306; rec 1001168 ticks 115, 209, 242, a guest's view). PvP challenge
+  mode says "PvP Challenge mode is on." (2860 tick 143) and, underground, sets Attack on other
+  players (2860 tick 208). Either mode ends on the next Challenge-mode click: "Challenge mode
+  has ended." (2877 tick 471, 2860 tick 138). Ours: every occupant reads the lines, and no
+  "Treasure:" line when empty.
 
 ### Mahogany Homes
 

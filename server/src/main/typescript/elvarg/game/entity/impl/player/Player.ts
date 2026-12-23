@@ -162,6 +162,8 @@ export class Player extends Mobile {
     public forcedLogoutTimer = new SecondsTimer();
     /** Why the connection ended, for the disconnect hooks fired when the player leaves the world. */
     private disconnectSource: string | null = null;
+    /** Whether the server took them out (`requestLogout`) before they left by themselves. */
+    private removedByServer = false;
     /** Cycle a removal in combat started waiting, -1 when not waiting. */
     private logoutHoldCycle = -1;
     /** The latest death's task: it takes this player's items, so the player waits for it before leaving (`heldByDeath`). */
@@ -236,12 +238,11 @@ export class Player extends Mobile {
     private drainingPrayer = false;
     private prayerPointDrain = 0;
     /**
-     * True when a prayer was newly activated this tick. OSRS applies the
-     * prayer's effect immediately but skips that tick's drain, which is what
-     * makes 1-tick "flicking" free. Consumed (read + reset) by
-     * PrayerHandler.processDrain each tick.
+     * True when a prayer was switched on this tick with no other on. The prayers
+     * work at once but this tick's drain is skipped, which is what makes 1-tick
+     * "flicking" free. Consumed (read + reset) by PrayerHandler.processDrain each tick.
      */
-    private prayerActivatedThisTick = false;
+    private freePrayerTick = false;
     /** A Redemption heal took Prayer to 0: the other prayers stay on until the drain counter next fills. */
     private prayerRunOutDeferred = false;
     private spellbook: MagicSpellbook = MagicSpellbook.NORMAL;
@@ -948,12 +949,21 @@ export class Player extends Mobile {
      */
     requestLogout() {
         if (!World.getRemovePlayerQueue().includes(this)) {
+            this.removedByServer = true;
             World.getRemovePlayerQueue().push(this);
         }
         if (World.isPlayerSessionConnected(this)) {
             this.setDisconnectSource("logout");
             this.getSession().logout();
         }
+    }
+
+    /**
+     * Whether the server ended this session (a kick, an update, an error in their turn) rather than the player, whose logout
+     * button or lost connection does: content where leaving is a death counts it only for the latter.
+     */
+    public wasRemovedByServer(): boolean {
+        return this.removedByServer;
     }
 
     /** Whether onLogout is running (its hooks and task sweeps), so a stopped task can finish rather than abort. */
@@ -1125,8 +1135,9 @@ export class Player extends Mobile {
         }
         CombatPoisonEffect.resume(this);
         ArceuusSpells.syncDeathCharge(this);
-        // 3109 also holds All Settings row 316 (bit 31), which this copy may hold stale: the Settings
-        // plugin's login restore sends the row after this, so nothing may resend 3109 from here later.
+        // 3109 also holds All Settings row 316 (bit 31) and "Disable prayer filtering" (bit 30), which this
+        // copy may hold stale: the Settings and TabFilters plugins' login restores send them after this, so
+        // nothing may resend 3109 from here later.
         for (const [varpId, value] of Object.entries(this.audioSettings)) {
             const id = Number(varpId);
             // The music settings share varp 19 with bits the server owns.
@@ -1792,15 +1803,15 @@ export class Player extends Mobile {
         this.prayerPointDrain = prayerPointDrain;
     }
 
-    public markPrayerActivatedThisTick(): void {
-        this.prayerActivatedThisTick = true;
+    public markFreePrayerTick(): void {
+        this.freePrayerTick = true;
     }
 
     /** Reads and clears the flag in one step so it only ever applies to a single tick. */
-    public consumePrayerActivatedThisTick(): boolean {
-        const activated = this.prayerActivatedThisTick;
-        this.prayerActivatedThisTick = false;
-        return activated;
+    public consumeFreePrayerTick(): boolean {
+        const free = this.freePrayerTick;
+        this.freePrayerTick = false;
+        return free;
     }
 
     public isPrayerRunOutDeferred(): boolean {

@@ -6,12 +6,14 @@ const {
 } = require("./Core.Construction");
 const Ids = require("./Ids.Construction");
 const House = require("./House.Construction");
+const Data = require("./Data.Construction");
 
 // The house dungeon, oubliette and treasure room. Guard, guardian and trap levels, the treasure
 // chest limits and the door odds are the OSRS Wiki's; the trap and hazard damage and the
 // locked-door messages are not on the Wiki or in captures and are this server's.
 
-// Monster furniture is a statue-like loc while building and its NPC otherwise (same gameval name).
+// Monster furniture is a statue-like loc until challenge or PvP challenge mode is on, then its NPC
+// (same gameval name). Building mode always draws the loc.
 const MONSTERS = Object.fromEntries(Object.entries({
   SKELETON_GUARD: "poh_skeleton", GUARD_DOG: "poh_guarddog", HOBGOBLIN: "poh_hobgoblin", TROLL_GUARD: "poh_troll",
   HUGE_SPIDER: "poh_giantspider", HELLHOUND: "poh_hellhound", BABY_RED_DRAGON: "poh_babyreddragon",
@@ -20,6 +22,9 @@ const MONSTERS = Object.fromEntries(Object.entries({
 }).map(([key, name]) => [key, Ids.npc(name)]));
 const GUARDIANS = new Set(["DEMON", "KALPHITE_SOLDIER", "TOK_XIL", "DAGANNOTH", "STEEL_DRAGON", "RUNE_DRAGON"]);
 const GUARD_REACH = 4;
+const MONSTER_IDS = new Set(Object.values(MONSTERS));
+const PVP_ATTACK_OPTION = 2;
+const pvpAttackVisible = new WeakMap();
 
 // Doors: closed leaves and their open locs (left, right); Wiki odds to pick (no lockpick / with
 // one) and force, interpolated from level 1 to 99, and the experience for a success.
@@ -75,12 +80,12 @@ const CRY_SEQ = Ids.seq("emote_cry");
 const emptyPending = new WeakMap();
 const waitingOnEmpty = player => emptyPending.get(player) === World.getProcessCycle();
 
-/** house -> { monsters: Map(npc -> entry), dead: Set(furniture), openDoors: Map(key -> objects), challenge, trapped: Map(player -> tile) } */
+/** house -> { monsters: Map(npc -> entry), dead: Set(furniture), openDoors: Map(key -> objects), challenge, pvp, trapped: Map(player -> tile) } */
 const states = new WeakMap();
 
 function stateOf(house) {
   let state = states.get(house);
-  if (!state) states.set(house, state = { monsters: new Map(), dead: new Set(), openDoors: new Map(), openChests: new Map(), challenge: false, lastTile: new WeakMap() });
+  if (!state) states.set(house, state = { monsters: new Map(), dead: new Set(), openDoors: new Map(), openChests: new Map(), challenge: false, pvp: false, lastTile: new WeakMap() });
   return state;
 }
 
@@ -94,14 +99,20 @@ function isGuest(house, player) {
 
 // Monsters
 
-/** Instance.rebuild: monsters stand in for their furniture outside building mode. */
+/** Instance.rebuild: guards stay furniture unless challenge or PvP challenge mode is on. */
 function refreshMonsters(house) {
   const state = stateOf(house);
   if (house.buildingMode) {
     // An open chest is an extra object: shut it, so a removed room doesn't leave it standing.
     for (const [key, entry] of state.openChests) closeChest(house, key, entry);
-    for (const [npc, entry] of state.monsters) despawn(house, npc, entry);
-    state.dead.clear();
+    restoreGuardFurniture(house);
+    return;
+  }
+  // Live keeps the statue loc until the lever turns a challenge mode on (rsprox.net 2877 ticks
+  // 59 and 186, 2904 tick 2306): the loc goes and the NPC stands in. Ending the mode puts the
+  // loc back (2877 tick 471), including a guard that died during the challenge.
+  if (!state.challenge) {
+    restoreGuardFurniture(house);
     return;
   }
   const spawned = new Set([...state.monsters.values()].map(entry => entry.furniture));
@@ -115,6 +126,13 @@ function refreshMonsters(house) {
     state.monsters.set(npc, entry);
     house.hideFurniture(entry.furniture);
   }
+}
+
+function restoreGuardFurniture(house) {
+  const state = stateOf(house);
+  for (const [npc, entry] of [...state.monsters]) despawn(house, npc, entry);
+  for (const furniture of state.dead) house.showFurniture(furniture);
+  state.dead.clear();
 }
 
 function despawn(house, npc, entry) {
@@ -148,32 +166,90 @@ function sameRoom(a, b) {
 
 // Challenge mode (the throne room lever's second op)
 
-function setChallengeMode(house, on) {
-  stateOf(house).challenge = on;
+function setChallengeMode(house, on, pvp = false) {
+  const state = stateOf(house);
+  state.challenge = !!on;
+  state.pvp = !!on && !!pvp;
+  if (!state.challenge) {
+    for (const [npc] of state.monsters) {
+      if (npc.isRegistered()) npc.getCombat().reset();
+    }
+  }
+  refreshMonsters(house);
 }
 
 function inChallengeMode(house) {
   return states.get(house)?.challenge === true;
 }
 
+function inPvpMode(house) {
+  return states.get(house)?.pvp === true;
+}
+
+function isHouseMonster(npc) {
+  return !!npc && MONSTER_IDS.has(npc.getId());
+}
+
+/** House.npcAggression: dungeon guards hunt only while a challenge mode is on. */
+function npcAggression(house, npc) {
+  if (!isHouseMonster(npc)) return null;
+  return inChallengeMode(house) ? null : false;
+}
+
+/** Live guards attack a combat-126 owner (rsprox.net 2877 ticks 197-198). */
+function npcAggressionOverride(house, npc) {
+  if (!isHouseMonster(npc) || !inChallengeMode(house)) return null;
+  return { aggressive: true, ignoreCombatLevel: true };
+}
+
+function underground(house, player) {
+  const position = house.getRoomPositionAt(player.getLocation());
+  const room = position && house.getRoom(position);
+  return !!room && Data.ROOM_BY_KEY.get(room.roomKey)?.basement === true;
+}
+
+function canFightUnderground(attacker, target, house) {
+  if (!inPvpMode(house) || !attacker?.isPlayer?.() || !target?.isPlayer?.()) return null;
+  return underground(house, attacker.getAsPlayer()) && underground(house, target.getAsPlayer()) ? true : null;
+}
+
+function syncPvpAttack(player, house) {
+  const want = !!house && inPvpMode(house) && underground(house, player);
+  const was = pvpAttackVisible.get(player) === true;
+  if (was === want) return;
+  player.getPacketSender().sendPlayerOption(PVP_ATTACK_OPTION, want ? "Attack" : "", true);
+  if (want) pvpAttackVisible.set(player, true);
+  else pvpAttackVisible.delete(player);
+}
+
+function leftHouse(player) {
+  if (!pvpAttackVisible.has(player)) return;
+  player.getPacketSender().sendPlayerOption(PVP_ATTACK_OPTION, "", true);
+  pvpAttackVisible.delete(player);
+}
+
 /** PlayerHouseInstance.process for each occupant: guards, traps and oubliette hazards. */
 function processOccupant(player, house) {
   const state = states.get(house);
-  if (!state || !isGuest(house, player) || house.buildingMode) return;
+  syncPvpAttack(player, house);
+  if (!state || house.buildingMode) return;
   const at = player.getLocation();
   if (state.challenge) {
+    // Wiki (Dungeon): guards attack nearby players. Live: the owner too (2877 ticks 197-198).
     for (const [npc] of state.monsters) {
       if (npc.isRegistered() && !npc.getCombat().getTarget() && npc.getLocation().getZ() === at.getZ()
         && npc.getLocation().getDistance(at) <= GUARD_REACH) npc.getCombat().attack(player);
     }
-    const last = state.lastTile.get(player);
-    if (!last || !last.equals(at)) {
-      state.lastTile.set(player, at.clone());
-      const trap = furnitureOn(house, at, TRAPS);
-      if (trap) springTrap(player, house, trap.furniture.buildableKey, last);
+    if (isGuest(house, player)) {
+      const last = state.lastTile.get(player);
+      if (!last || !last.equals(at)) {
+        state.lastTile.set(player, at.clone());
+        const trap = furnitureOn(house, at, TRAPS);
+        if (trap) springTrap(player, house, trap.furniture.buildableKey, last);
+      }
     }
   }
-  if (Misc.getRandom(HAZARD_INTERVAL - 1) === 0) {
+  if (isGuest(house, player) && Misc.getRandom(HAZARD_INTERVAL - 1) === 0) {
     const floor = furnitureOn(house, at, OUBLIETTE_FLOOR_KEYS);
     if (floor) hurt(player, OUBLIETTE_FLOORS[floor.furniture.buildableKey]);
   }
@@ -507,4 +583,7 @@ function attachDungeon(api) {
   api.onNpcDeath(monsterDied);
 }
 
-Object.assign(module.exports, { attachDungeon, refreshMonsters, processOccupant, setChallengeMode, inChallengeMode, isGuest, openChest, searchChest, treasureCoins });
+Object.assign(module.exports, {
+  attachDungeon, refreshMonsters, processOccupant, setChallengeMode, inChallengeMode, inPvpMode,
+  npcAggression, npcAggressionOverride, canFightUnderground, leftHouse, isGuest, openChest, searchChest, treasureCoins,
+});

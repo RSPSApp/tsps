@@ -17,6 +17,67 @@ Deferred on 2026-10-23 as long/complex; no native playthrough recorded.
 
 ## Findings
 
+### Kruk (Chapter II)
+
+Kruk follows the player anywhere in his arena. Wiki (Kruk): he can be fought by attacking and running,
+"similar to fighting Commander Zilyana", or lured into the north-west corner and flinched there. He has
+no ranged attack here; the Wiki gives him one (up to 37), but no recording shows it.
+
+### The Airship Platform (Chapter III)
+
+`server/plugins/quests/monkeymadnessii/Platform.MonkeyMadnessII.js`. No recording has the platform, so it
+follows the Wiki ([Airship Platform](https://oldschool.runescape.wiki/w/Airship_Platform) and the quest
+guide), its map of the platform, Quest Helper and the cache's collision map.
+
+- The boat lands at (2066, 5404, 1), beside the ladder: the map's starting point.
+- 22 Monkey Guards patrol the walkways and turn back at the ends. A player one sees is thrown into the
+  sea and is back at the start, and so is one who stands in a guard's way past a bend; filled satchels
+  become empty, planted charges and empty satchels stay.
+- The crate gives one empty satchel a search, the barrel fills every empty one at once, and a filled one
+  is planted by using it on a weak point or investigating it. The words are the transcript's.
+- The vines on plane 2 (28654) cross the gap both ways, for 2 Agility experience.
+- The ladder (28620) leads to the boat at any time. The sabotage is done when the player leaves by it
+  with all six charges planted; after that the boat no longer goes there.
+
+Ours: each guard's stretch and the three ticks at its ends; the sight, which is the guard's own tile and
+the two ahead of him along the walkway (it covers every "semi-safespot" on the map and leaves its
+safespots, apart from the vine's two bank tiles on y 5409, free); and the landing beside the boat's guard.
+
+### Kruk's form and Glough's laboratory (Chapter III)
+
+The trapdoor takes any greegree off, and greegrees work again by the monkeybars ([docs](../../greegrees.md)).
+Only Kruk's form gets a grip on them (Transcript, Monkeybars). The laboratory's stunted gorilla is the
+player's own, at Quest Helper's tile. On it the player fights the tortured gorillas in the lower room, down the
+stairs (12263), and steps off on a holding area. The passage leads back to Kruk's Dungeon.
+
+- The stairs down need the gorilla until the three are beaten, and the holding areas work after that
+  (Transcript). The passage needs the player to get off first (Wiki); its message is ours.
+- On the gorilla the player has its levels (Wiki: "using your stunted gorilla's stats"): Attack 180,
+  Strength 90 and Defence 110, from the cache's rider, `mm2_player_gorilla` (7099).
+- After a logout only the gorillas still to be beaten are there.
+
+After the quest the same way leads to the hunter area ([Maniacal monkey (Hunter)](https://oldschool.runescape.wiki/w/Maniacal_monkey_(Hunter)):
+"investigating the jungle grass", over the monkeybars, "then continue north through the passage"). The player
+lands at (2911, 9095), the tile beside the passage as in the laboratory (ours).
+
+### Riding a stunted gorilla
+
+`server/plugins/quests/monkeymadnessii/Ride.MonkeyMadnessII.js`. No recording shows it. In the hunter area a player in
+Kruk's form climbs on any of the stunted gorillas, and a maniacal monkey trap is set only from its back (Wiki:
+"To set a trap, mount a stunted demonic gorilla while holding the Kruk monkey greegree"). Here and in the
+laboratory the rider looks like the cache's `mm2_player_gorilla` (7099).
+
+- Every holding area lets the player off, and the passage out needs that first (Wiki).
+- Leaving the area any other way, taking the greegree off, dying or logging out ends the ride.
+- Climbing on says the laboratory's line (Transcript).
+- Ours: the gorilla climbed on stays where it is, and the refusals' messages on foot, on the trap and at the passage.
+
+The trap is a banana on a large boulder (`Traps.Hunter.js`, kind `monkey`). A monkey within reach walks to the
+boulder's edge, through whoever stands there ([docs](../../entity-collision.md)). It is caught 41% of the time at
+level 60 and 89% at 99, for 1,000 Hunter XP and a damaged tail, or an undamaged one 1 in 5,000 with its own line
+(Wiki). A miss leaves the bare boulder, free to set again. The banana goes either way, and with Dismantle (ours).
+Not built: a caught monkey is hidden for a while instead of walking on while its tail grows back.
+
 ### Glough (Chapter V)
 
 Glough attacks every six ticks. Melee (4666) lands one tick after the swing, with a splash

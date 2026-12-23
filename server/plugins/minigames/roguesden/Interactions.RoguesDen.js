@@ -118,10 +118,6 @@ function mosaicDoor(event) {
   return require("./Puzzles.RoguesDen").mosaicDoor(event);
 }
 
-function chest(event) {
-  return require("./Puzzles.RoguesDen").chest(event);
-}
-
 function mazeSafe(event) {
   return require("./Safes.RoguesDen").crackMaze(event);
 }
@@ -152,7 +148,6 @@ function attach(api) {
     if (id === ids.mazeDoor) return mazeDoor(event);
     if (id === ids.gearDoor) return gearDoor(event);
     if (id === ids.mosaicDoor) return mosaicDoor(event);
-    if (id === ids.chest) return chest(event);
     if (id === ids.mazeSafe) return mazeSafe(event);
     if (id === ids.lobbySafe) return lobbySafe(event);
     if (id === ids.wallSpikes || id === ids.wallGas || id === ids.wallCrusher

@@ -16,6 +16,7 @@ storage. Each staff's plugin keeps its own charging, Check and Uncharge.
 | Tumeken's shadow | `server/plugins/items/TumekensShadow.plugin.js` |
 | Warped sceptre | `server/plugins/items/WarpedSceptre.plugin.js` ([warped-sceptre.md](warped-sceptre.md)) |
 | Bone staff | `server/plugins/items/ratboneweapons/Staff.RatBoneWeapons.js` ([scurrius.md](scurrius.md)) |
+| Dawnbringer (no charges) | `server/plugins/items/Dawnbringer.plugin.js` and `server/plugins/combat/specials/Dawnbringer.SpecialAttack.js` ([theatre-of-blood.md](theatre-of-blood.md)) |
 
 Gameplay rules come from the OSRS Wiki. Ids come from the rev 241 cache's gamevals. Visuals,
 sounds, timing and messages come from rsprox captures (recording ids below).
@@ -177,6 +178,42 @@ tick 721, op3, rev 231). The Wiki doesn't mention it. Ours: the Holy sanguinesti
 refuses the same way with its own name; that isn't recorded.
 
 Check: "Your Sanguinesti staff has N charges remaining." (rsprox 4151 tick 101, 4288 tick 26539).
+
+## Dawnbringer
+
+The Theatre of Blood's staff for Verzik's first phase. It has no charges (`chargeless` in `PoweredStaff.js`): it
+always casts and spends nothing. The Wiki lists it among the powered staves (Powered staff), so what reads a powered
+staff's spell counts it too: the crystal blessing's bonus (Demonic Pacts, `CrystalArmour.plugin.js`) applies to its casts.
+
+| | |
+| --- | --- |
+| Max hit (Wiki) | `floor((floor(Magic / 3) − 2) / 2)`, at least 2 |
+| Attack | 4 ticks, 7 tiles (9 on Longrange) |
+| Special (Wiki) | Pulsate: 35% energy, 75–150 on Verzik's shield, always a hit |
+
+The cast (rsprox.net, Leagues V 553, 554, 1764, 1779, 1833, 1837 and four more; Grid Master 3285, 3299, 788; Leagues VI
+1162, 1163; about 880 casts):
+- Animation `human_castwave_staff` (1167), synth sound 178.
+- `dawnbringer_casting` (1543, height 92) on the caster.
+- `dawnbringer_projectile` (1544): start 51, end `46 + 10 × tiles` (86 at 4 tiles up to 146 at 10), angle 16, progress
+  64, heights 92 → 60.
+- `dawnbringer_impact` (1545, height 60) and area sound 1460 (range 10) with the cast, delayed to the projectile's end.
+- The hit lands `ceil(end / 30)` ticks after the cast: 3 at end 86, 4 at 96–116, 5 at 126–146.
+- No splash in about 880 casts on Verzik (other players' tridents splashed up to 19 times in about 416): her room
+  makes every cast of the staff's own spell on her in phase 1 hit (`Verzik.TheatreOfBlood.js`; a spellbook spell cast
+  while it is wielded rolls as usual). A miss elsewhere splashes as the tridents'.
+- Her phase 1 cap passes the staff's own spell by the hit, not by the weapon worn when it lands: switching weapons
+  while it flies doesn't cap it (553 tick 18570, a Twisted bow on at 18572 and 11 at 18574; 554 tick 1408, 10 at 1412).
+  A spellbook spell cast with it is capped as any other.
+
+Pulsate is the same cast in the special's colours: `dawnbringer_casting_spec` (1546), `dawnbringer_projectile_spec`
+(1547) on the same flight, `dawnbringer_impact_spec` (1548), the same sounds and hit tick. Its line is sent by Verzik's
+room on the cast's tick. It rolls 75–150 (Wiki) from its own maximum (`maximumHitSource: "magic"`): a magic special
+otherwise takes the selected spell's, and Pulsate, with none, used to hit 1.
+
+The worlds' own effects change the speed and the cost: Leagues V casts every 4 ticks (307 gaps) and spends 35% (65
+specials), as the Wiki says; Grid Master casts every 2 and spends 20%, Leagues VI every tick. Their damage is boosted
+too (Leagues V's plain hits reach 33), so the Wiki's max hit is used.
 
 ## Magic specials' damage
 

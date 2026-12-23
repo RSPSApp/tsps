@@ -1,4 +1,0 @@
-{
-  "item": "Economy, trading & banking/Item drops",
-  "note": "2026-12-23, branch fix/ground-spawn-variants: the candle lantern north-east of the Twilight Temple (1700,3272) is there, unlit with a white candle, as five recordings and the Wiki have it. Written by server/scripts/import-osrs-ground-spawns.mjs; verified by server/tests/import-ground-spawns.test.mjs. The oil lantern in the Salvager Overlook's east tower is still missing: no recording shows it, and the Wiki gives neither its version nor a respawn time. Task statuses are unchanged."
-}

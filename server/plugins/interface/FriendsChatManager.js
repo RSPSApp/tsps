@@ -403,22 +403,23 @@ class FriendsChatManager {
             .sendVarbit(FRIENDS_PANEL_VARBIT, 1)
             .sendSubInterface(SOCIAL_TAB_TARGET_UID, IGNORE_LIST_GROUP, 1);
     }
+    /** Swaps the friends tab between the friends list and the ignore list. */
+    static showPanel(player, ignoreList) {
+        player.setAttribute(FRIENDS_PANEL_ATTRIBUTE, ignoreList ? 1 : 0);
+        player.getPacketSender()
+            .sendVarbit(FRIENDS_PANEL_VARBIT, ignoreList ? 1 : 0)
+            .sendSubInterface(SOCIAL_TAB_TARGET_UID, ignoreList ? IGNORE_LIST_GROUP : FRIENDS_LIST_GROUP, 1);
+    }
     static handleWidgetAction(player, groupId, componentId, rawOption, rawOpId) {
         const option = String(rawOption ?? "").trim() ||
             optionFromWidget(groupId, componentId, Math.trunc(rawOpId)) || "";
         const normalized = option.toLowerCase();
         if (groupId === FRIENDS_LIST_GROUP && normalized === "view ignore list") {
-            player.setAttribute(FRIENDS_PANEL_ATTRIBUTE, 1);
-            player.getPacketSender()
-                .sendVarbit(FRIENDS_PANEL_VARBIT, 1)
-                .sendSubInterface(SOCIAL_TAB_TARGET_UID, IGNORE_LIST_GROUP, 1);
+            this.showPanel(player, true);
             return true;
         }
         if (groupId === IGNORE_LIST_GROUP && normalized === "view friends list") {
-            player.setAttribute(FRIENDS_PANEL_ATTRIBUTE, 0);
-            player.getPacketSender()
-                .sendVarbit(FRIENDS_PANEL_VARBIT, 0)
-                .sendSubInterface(SOCIAL_TAB_TARGET_UID, FRIENDS_LIST_GROUP, 1);
+            this.showPanel(player, false);
             return true;
         }
         if (groupId === 7) {

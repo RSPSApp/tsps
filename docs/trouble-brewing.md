@@ -25,6 +25,8 @@ Eight guides lie around the minigame, six by the lobby and two in the arena. The
 real guide (8989) is never on the ground in the recordings. From rsprox recording 1849 (ticks 432-434):
 
 - Take gives a real guide with `human_pickupfloor` (827) and synth 2582 at delay 30, and the copy stays.
+- A second Take during the two ticks of the pickup animation does nothing, as with the Brine Rat Cavern's rope. No recording shows
+  two guides taken that close together, so the pause is ours.
 - Telekinetic Grab is refused. The Wiki says grabbing one was a short-lived bug in March 2022; it gives no message, so
   ours has none.
 

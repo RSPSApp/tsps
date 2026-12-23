@@ -93,6 +93,13 @@ function groundTileOccupied(player, kind, location) {
   return H.core.MapObjects.getType(location, 10, area) || H.core.MapObjects.getType(location, 22, area);
 }
 
+/** Whether the player rides a gorilla in the hunter area (quests/monkeymadnessii/Ride.MonkeyMadnessII). */
+function ridesGorilla(player) {
+  const request = { player, riding: false };
+  H.api.emitCustomEvent("maniacal-monkey:riding", request);
+  return request.riding;
+}
+
 function canLay(player, kind, location, base, ground) {
   const def = H.data.traps[kind];
   const pit = kind === "pit" && base ? H.data.creatures.find(c => c.trap === "pit"
@@ -108,6 +115,10 @@ function canLay(player, kind, location, base, ground) {
   }
   if (kind === "monkey" && (!hasTool(player, H.core.ItemIdentifiers.KRUK_MONKEY_GREEGREE) || !questComplete(player, "monkey_madness_ii"))) {
     player.sendMessage("You need Monkey Madness II and a Kruk monkey greegree to hunt here."); return false;
+  }
+  // Wiki (Maniacal monkey (Hunter)): "To set a trap, mount a stunted demonic gorilla". The refusal's words are ours.
+  if (kind === "monkey" && !ridesGorilla(player)) {
+    player.sendMessage("You need to be riding a stunted demonic gorilla to set this trap."); return false;
   }
   if (kind === "box" && !boxTrapsUnlocked(player)) {
     player.sendMessage("You need to learn how to use box traps from Nickolaus during Eagles' Peak."); return false;
@@ -387,6 +398,10 @@ function collect(event, reset = false, check = true) {
 /** "You dismantle the trap." and, for a catch, the creature it held. */
 function dismantleLines(trap) {
   if (trap.state !== "caught") return ["You dismantle the trap."];
+  // Wiki (Monkey tail): the 1 in 5,000 undamaged tail has its own line.
+  if (trap.rewards?.some(([id]) => id === H.core.ItemIdentifiers.MONKEY_TAIL)) {
+    return ["You dismantle the trap.", "You've caught a monkey's tail. Other than the missing monkey, it's in perfect condition!"];
+  }
   const custom = H.data.catchLines[trap.creature.npc];
   if (custom) return custom;
   const name = String(trap.creature.name ?? H.core.CacheDefinitions.getNpc(trap.creature.npc)?.name ?? "creature").toLowerCase();
@@ -428,7 +443,8 @@ const INVESTIGATE_LINES = {
 function investigateLines(trap) {
   const L = INVESTIGATE_LINES;
   const scent = trap.smoked ? L.smoked : trap.kind === "deadfall" ? L.lingers : L.unsmoked;
-  return [trap.bait ? L.baited : L.unbaited, scent];
+  // A monkey trap is set with its banana.
+  return [trap.bait || trap.kind === "monkey" ? L.baited : L.unbaited, scent];
 }
 
 function investigate({ player, object }) {
@@ -583,8 +599,7 @@ function attempt(trap) {
 
 /** The loc a trap shows while it closes: the cache's trapping/catching loc of the catch, or the trap's failing loc. */
 function closingLoc(trap, creature, success) {
-  const O = H.core.ObjectIdentifiers, def = H.data.traps[trap.kind];
-  if (trap.kind === "monkey") return success ? O.LARGE_BOULDER_3 : null;
+  const def = H.data.traps[trap.kind];
   if (!success) return creature.npc === H.core.NpcIdentifiers.PYRE_FOX ? null : def.failing ?? null;
   const full = H.core.CacheDefinitions.getLocNames().get(creature.caught) ?? "";
   const stage = full.replace(/_full_/, full.startsWith("hunting_sapling_") ? "_catching_" : "_trapping_");
@@ -600,6 +615,13 @@ function heading(trap) {
   const from = trap.luredFrom ?? trap.location;
   const dx = from.getX() - trap.location.getX(), dy = from.getY() - trap.location.getY();
   return Math.abs(dy) >= Math.abs(dx) ? (dy > 0 ? "s" : "n") : (dx > 0 ? "w" : "e");
+}
+
+/** Whether the lured creature has reached the trap: beside a tree's net or a boulder, on any other trap's own tile. */
+function atTrap(trap, npc) {
+  // The monkey's boulder is 2x2 and solid.
+  if (trap.kind === "monkey") return C.footprintDistance(npc.getLocation(), trap.objects[0]) <= 1;
+  return distance(npc.getLocation(), trap.location) <= (H.data.traps[trap.kind].tree || trap.kind === "deadfall" ? 1 : 0);
 }
 
 function process() {
@@ -623,6 +645,7 @@ function process() {
       if (trap.closing && H.tick >= trap.closing.due) {
         const { success, creature } = trap.closing;
         trap.closing = null;
+        if (!success && H.data.traps[trap.kind].freeOnMiss) { remove(trap); continue; }
         setState(trap, success ? "caught" : "failed", success ? creature : null);
         if (success) trapSound(trap, H.data.traps[trap.kind].fullSound);
       }
@@ -638,7 +661,7 @@ function process() {
         trap.landing = { at: H.tick, blocked: queue.isMovementBlocked() };
         queue.reset();
         queue.setBlockMovement(true);
-      } else if (distance(npc.getLocation(), trap.location) <= (H.data.traps[trap.kind].tree || trap.kind === "deadfall" ? 1 : 0)) attempt(trap);
+      } else if (atTrap(trap, npc)) attempt(trap);
     } else if (trap.state === "idle" && !["pit", "rabbit"].includes(trap.kind) && H.tick >= trap.next) {
       trap.next = H.tick + lureInterval(trap);
       for (const npc of H.core.World.getNearbyNpcsForUpdate(trap.objects[0])) {

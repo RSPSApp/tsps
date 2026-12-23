@@ -47,7 +47,7 @@ function costsHere(player, settings) {
   const place = { player, pvp: false };
   pluginApi.emitCustomEvent("items-kept-on-death:place", place);
   if (!place.pvp) return settings;
-  return { ...settings, playerKill: true,
+  return { ...settings, playerKill: true, byPlayer: settings.playerKill === true,
     wildernessLevel: Math.max(settings.wildernessLevel, core.PlayerDeathTask.deathWildernessLevel(player, true)) };
 }
 
@@ -160,7 +160,7 @@ function getDeathItems(player, toKeep, settings, cosmetic = []) {
 
     let makesGrave = grave.makesGrave;
     if (settings.playerKill && !protectedItems.has(item)) {
-      const itemGrave = { player, item, playerKill: true, makesGrave: false };
+      const itemGrave = { player, item, playerKill: true, byPlayer: settings.byPlayer !== false, makesGrave: false };
       pluginApi.emitCustomEvent("gravestones:makes-grave", itemGrave);
       makesGrave = itemGrave.makesGrave;
     }

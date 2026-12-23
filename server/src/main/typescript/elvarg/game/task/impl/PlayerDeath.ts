@@ -395,7 +395,7 @@ export class PlayerDeathTask extends Task {
 
         // Emitted with nothing lost too: a death still changes an existing grave.
         if (!PlayerDeathTask.keepsEverything(player)) {
-            const before = droppedItems.length + lostUntradeables.length;
+            const before = droppedItems.length;
             PluginManager.emitPlayerDeathDrops({
                 player,
                 killer: killer ?? null,
@@ -405,7 +405,8 @@ export class PlayerDeathTask extends Task {
                 extras,
                 layout,
             });
-            if (droppedItems.length + lostUntradeables.length < before) {
+            // What the victim's grave took is no loot.
+            if (droppedItems.length < before) {
                 pluginHandledDrop = true;
             }
         }

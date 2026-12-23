@@ -639,7 +639,7 @@ function loseImbueOnPvpDeath(event) {
 
 /**
  * `onPlayerDeathDrops`: the recolour heads the PvP death took off its helmets join its untradeables, which go where the
- * death's other untradeables do (back to the victim, as a death with a killer makes no grave).
+ * death's other untradeables do (the grave).
  */
 function returnRecolourHeads({ player, untradeables }) {
   const heads = pendingDeathHeads.get(player);

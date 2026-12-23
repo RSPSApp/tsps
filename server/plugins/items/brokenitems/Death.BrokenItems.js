@@ -22,6 +22,7 @@ const { PlayerDeathTask } = require("../../../src/main/typescript/elvarg/game/ta
 const Common = require("./Common.BrokenItems");
 
 const DEEP_WILDERNESS_LEVEL = 20;
+const MAX_CAPE = /\bmax cape$/i;
 
 function dropCoins(event, amount) {
   if (amount <= 0 || !event.location) return;
@@ -97,6 +98,24 @@ function answerRepairCost(query) {
   query.cost = Common.repairCost(found.entry);
 }
 
+/**
+ * `gravestones:pvp-stays` { player, killer, item, preview, stays }: a broken or mangled item stays with its owner, and so
+ * does one that breaks but has no broken form (Wiki, Items Kept on Death: "the broken item will remain in the victim's
+ * inventory"). So do a locked item the death did not break (a rune pouch) and "the Max cape and cosmetic versions with no (broken) state". On the screen the item is still whole.
+ */
+function staysWithOwner(query) {
+  const { player, killer, item, preview } = query;
+  const found = Common.lookup(item.getId());
+  if (!found) {
+    if (MAX_CAPE.test(item.getDefinition().getName() ?? "")) query.stays = true;
+    return;
+  }
+  const { entry, form } = found;
+  if (form.kind !== "unlocked") query.stays = true;
+  else if (preview) query.stays = Boolean(entry.ownDeathRules || breakable(item));
+  else if (breakable(item) && PlayerDeathTask.isPvpDeath(player, killer)) query.stays = true;
+}
+
 const isLocked = (item) => Common.lookup(item.getId())?.form.kind === "locked";
 
 /** `player-death:stays-worn`: a worn locked item such a death keeps is still worn after it. */
@@ -119,6 +138,7 @@ function attach(api) {
   api.onCustomEvent("broken-items:death-cost", answerDeathCost);
   api.onCustomEvent("broken-items:repair-cost", answerRepairCost);
   api.onCustomEvent("items:lost-to-pvp-killer", answerLostToPvpKiller);
+  api.onCustomEvent("gravestones:pvp-stays", staysWithOwner);
 }
 
 module.exports = attach;

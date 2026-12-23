@@ -274,6 +274,15 @@ function previewLost(query) {
   query.lost = plain.lost || parts.item.isPlayerTradeable();
 }
 
+/** `gravestones:pvp-stays`, asked by that preview: as the plain item. The death has taken the kit off by then. */
+function previewStays(query) {
+  const parts = query.preview ? dismantled(query.item) : null;
+  if (!parts) return;
+  const plain = { ...query, item: parts.item };
+  pluginApi.emitCustomEvent("gravestones:pvp-stays", plain);
+  query.stays = plain.stays;
+}
+
 function previewDeathCost(query) {
   const parts = dismantled(query.item);
   if (!parts) return;
@@ -377,6 +386,7 @@ module.exports = {
     api.onPlayerDeathItemDrop(loseRecolourOnPvpDeath);
     api.onCustomEvent("items:lost-to-pvp-killer", lostRecolourToPvpKiller);
     api.onCustomEvent("player-death:components", splitOnPvpDeath);
+    api.onCustomEvent("gravestones:pvp-stays", previewStays);
     api.onCustomEvent("items:lost-to-pvp-killer", previewLost);
     api.onCustomEvent("broken-items:death-cost", previewDeathCost);
     api.log("registered", { pairs: byKitAndBase.size, variants: byResult.size });

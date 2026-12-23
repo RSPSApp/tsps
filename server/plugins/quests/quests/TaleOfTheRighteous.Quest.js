@@ -688,6 +688,30 @@ module.exports = function registerTaleOfTheRighteousQuest(api) {
   }
 
   // ==========================================================================
+  // Chat heads
+  // ==========================================================================
+
+  // The chat animation live sends with each line, by speaker and words: twelve public rsprox.com recordings
+  // (docs/quests/tale-of-the-righteous/README.md), which agree on every line they show. A line repeated in a talk
+  // none of them shows gets the same head there (inferred).
+  const CHATHEADS = require("../data/tale-of-the-righteous-chatheads.json");
+  // The speakers whose recorded lines can come from their own ordinary page, which carries their name, and not from the
+  // quest's: Archeio's greeting, and what Lord Shayzien says once the completion scroll is closed.
+  const OWN_PAGES = new Set(["Archeio", "Lord Shiro Shayzien"]);
+
+  /** Only on the quest's page for the player, who says "Hello." or "What is it?" with another head elsewhere. */
+  function recordedHead({ playing, step }) {
+    if (OWN_PAGES.has(playing?.page)) return CHATHEADS[playing.page][step.npc];
+    if (playing?.page !== PAGE) return undefined;
+    if (typeof step.player === "string") return CHATHEADS.player[step.player];
+    return CHATHEADS[step.speaker]?.[step.text];
+  }
+
+  function handleChatHead(event) {
+    event.expression = recordedHead(event) ?? event.expression;
+  }
+
+  // ==========================================================================
   // Journal and reward
   // ==========================================================================
 
@@ -824,6 +848,7 @@ module.exports = function registerTaleOfTheRighteousQuest(api) {
   api.onZoneEnter(CAVE_ZONE, handleCaveZoneEnter);
   api.onZoneExit(CAVE_ZONE, handleCaveZoneExit);
   api.onCustomEvent("player:bootstrap-complete", handleBootstrapComplete);
+  api.onCustomEvent("npc-dialogue:line", handleChatHead);
   api.onCustomEvent("player:dying", caveBoulders.playerDying);
   api.onCustomEvent("gravestones:grave-location", caveBoulders.graveLocation);
   api.onPlayerLogin(handleLogin);

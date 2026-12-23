@@ -68,7 +68,10 @@ five herbs, Pothole Cave and the post-quest talk). Tick numbers are that recordi
   stay where you are!"; "Yes" is the messagebox "You decide to enter the caves. You climb down several steep rock
   faces into the cavern below." and the move to 2830,9520 comes as it is continued.
 - **Climbing out (ticks 1046-1050):** Climb on the hand holds shows "You attempt to climb the rocks back out." in a
-  messagebox; it is continued at 1049 and the player is at 2823,3120 the tick after (1050).
+  messagebox; as it is continued the box closes and the player is at 2823,3120, on one tick
+  (04a1ebe93855449b8c2fcc6ad53851e5 t3448, eccb0e8991794333b2b680e655c7bfc1 t2606). Where a recording has the click a
+  tick earlier (1049-1050 here, f1b344438d2e40c9aff4ee9d2567d0bd t2483-2484, b5c8010aca0e4fc9aa766cdf4cd5d3af t7382-7383,
+  9e5ba8058b764116bd114d8879690ee4 t6879-6880), the box and the move still share a tick.
 - The dump turns every Wiki `{{tbox}}` into the same plain message step as `{{mes}}`, so the quest plugin names the
   boxes itself.
 

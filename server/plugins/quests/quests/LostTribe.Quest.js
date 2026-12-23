@@ -84,6 +84,7 @@ module.exports = function registerLostTribeQuest(api) {
     World,
   } = api.core;
   const questRuntime = require("../QuestRuntime");
+  const { ownsOnGround } = require("../OwnedItems.Quests");
   const { registerQuest, refreshQuestList, startTranscript } = questRuntime;
   const mining = require("../../skills/Mining.plugin.js");
 
@@ -446,10 +447,8 @@ module.exports = function registerLostTribeQuest(api) {
   function ensureBrooch(player) {
     if (quest.getStage(player) !== STAGE_FIND_BROOCH) return;
     if (held(player, ItemIdentifiers.BROOCH)) return;
-    const tile = new Location(BROOCH_TILE.x, BROOCH_TILE.y, 0);
-    const manager = api.getItemOnGroundManager();
-    if (manager.getGroundItem(player.getUsername(), ItemIdentifiers.BROOCH, tile)) return;
-    manager.registerLocation(player, new Item(ItemIdentifiers.BROOCH, 1), tile);
+    if (ownsOnGround(api, player, ItemIdentifiers.BROOCH)) return;
+    api.getItemOnGroundManager().registerLocation(player, new Item(ItemIdentifiers.BROOCH, 1), new Location(BROOCH_TILE.x, BROOCH_TILE.y, 0));
   }
 
   // ==========================================================================
@@ -1306,6 +1305,7 @@ module.exports = function registerLostTribeQuest(api) {
   function handleGroundItemPickup(event) {
     const { player, groundItemId } = event;
     if (groundItemId !== ItemIdentifiers.BROOCH) return;
+    if (freeSlots(player) < 1) return; // no room: it stays on the floor, still to be found
     if (quest.getStage(player) === STAGE_FIND_BROOCH) quest.setStage(player, STAGE_SHOW_BROOCH);
   }
 

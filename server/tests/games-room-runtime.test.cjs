@@ -44,6 +44,20 @@ test('native challenge selection and reciprocal acceptance create one shared mat
   assert.ok(room.matchOf(a)); assert.equal(room.matchOf(a),room.matchOf(b));
   assert.equal(room.matchOf(a).game,'runelink');
 });
+test('a bot is not challenged: it has nobody to answer, and nothing is opened or marked', () => {
+  present(); const a=actor('room-a');
+  const bot=new Player(new core.BotPlayerSession(), new core.Location(2200,4961,0));
+  bot.setIndex(index++); bot.setUsername('room-bot'); bot.setRegistered(true); bot.setNeedsPlacement(false); bot.setPlayerBot(true);
+  assert.equal(bot.isPlayerBot(), true, 'control: a real bot');
+  actors.push(bot);
+  const messages=[]; const send=a.getPacketSender().sendMessage;
+  a.getPacketSender().sendMessage=(text)=>{messages.push(String(text));return a.getPacketSender();};
+  try { option(a,bot); } finally { a.getPacketSender().sendMessage=send; }
+  assert.deepEqual(messages,['That player is unavailable for a game.']);
+  assert.equal(a.getInterfaceId(),-1); assert.equal(bot.getInterfaceId(),-1);
+  assert.equal(room.invitation(a,bot),undefined);
+  assert.equal(core.MultiChatboxPrompt.getPending(bot),null);
+});
 test('older pair-specific invitations remain valid after another challenger', () => {
   present(); const a=actor('room-a'), b=actor('room-b'), c=actor('room-c');
   invite(a,b); invite(c,b); accept(b,a);

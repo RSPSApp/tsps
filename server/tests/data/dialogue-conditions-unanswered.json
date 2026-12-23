@@ -3907,12 +3907,6 @@
     "If the player has a Mint cake": 1
    }
   },
-  "Perdu": {
-   "items": {
-    "If the player does have a parchment in their inventory:": 1,
-    "If the player does not have a parchment in their inventory:": 1
-   }
-  },
   "Perilous Moons": {
    "refused": {
     "If the player is not wearing a ring of Charos(a):": 1,
@@ -4466,12 +4460,6 @@
    "state": {
     "If the player inputs 0:": 1,
     "If the player inputs more than 1:": 1
-   }
-  },
-  "Selim": {
-   "items": {
-    "If the player has no sq'irkjuice in their inventory": 1,
-    "If the player has sq'irkjuice in their inventory": 1
    }
   },
   "Seravel": {

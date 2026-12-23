@@ -259,6 +259,7 @@ module.exports = function attach(api) {
   // After Records' login, which reads the league save these points come from.
   api.onPlayerLogin(login);
   api.onNpcInteraction(TUTOR, npcOptions());
+  api.onNpcInteraction("League Tutor", npcOptions()); // Shattered Relics' (11233)
   api.onCustomEvent("npc-dialogue:action", dialogueAction);
   api.onCustomEvent("interface:closed", closed);
   api.onInterfaceActionButton(rowsButton, select);

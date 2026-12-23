@@ -8,6 +8,8 @@
  *   The shots fly 25 + 2 per tile cycles and land with their impact (fx_venenatis_ranged/magic_impact).
  * - Every fourth attack, bites included, starts a two-tile-per-tick run on that tick. The next
  *   attack follows floor(distance / 2) + 2 ticks later (rsprox 235/3376, 3377, 3364, 3366, 3372).
+ * - Her bites, spits and webs roll accuracy as an ordinary NPC attack does (her levels and attack bonus against the
+ *   player's levels and gear); a miss is a 0 and brings no share from the spiderlings (docs/wilderness-bosses.md).
  * - The first attack of each cycle calls two more spiderlings (Spindel never has more than ten). Each
  *   living one raises the top of a second roll by 2, up to 30. That roll is added to the blow and goes
  *   through protection prayers, which stop only the blow itself. A player's hit on a spiderling is
@@ -114,8 +116,12 @@ function centre(npc) {
   return { x: base.getX() + 2, y: base.getY() + 2, z: base.getZ() };
 }
 
-/** The blow, unless the right prayer stops it, plus the living spiderlings' share, which no prayer stops. */
-function rollDamage(player, prayer, npc, maximum) {
+/**
+ * A blow that lands (the server's NPC accuracy roll for `style`, against the player's levels and gear): the blow, unless
+ * the right prayer stops it, plus the living spiderlings' share, which no prayer stops. A blow that misses brings no share.
+ */
+function rollDamage(player, prayer, npc, maximum, style) {
+  if (!Common.lands(npc, player, style)) return 0;
   const blow = PrayerHandler.isActivated(player, prayer) ? 0 : Common.randomBetween(0, maximum);
   const share = Math.min(BROOD_DAMAGE_CAP, BROOD_DAMAGE_EACH * broodOf(npc).spiderlings.length);
   return blow + (share > 0 ? Common.randomBetween(0, share) : 0);
@@ -135,7 +141,7 @@ function shoot(npc, method, spider, target, kind) {
     .withSource(npc).withAngle(SHOT_SHAPE.angle).withProgress(SHOT_SHAPE.progress).sendProjectile();
   target.performGraphic(new core.Graphic(shot.impact, end, shot.impactHeight));
   const prayer = kind === "ranged" ? PrayerHandler.PROTECT_FROM_MISSILES : PrayerHandler.PROTECT_FROM_MAGIC;
-  const damage = rollDamage(target, prayer, npc, spider[kind]);
+  const damage = rollDamage(target, prayer, npc, spider[kind], kind === "ranged" ? core.CombatType.RANGED : core.CombatType.MAGIC);
   // Splat on the first tick at or after the shot lands; floor - 1 hit before it (#1862).
   Common.bossHit(npc, method, target, damage, shotHitTicks(end));
 }
@@ -146,7 +152,7 @@ function shotHitTicks(end) {
 
 function bite(npc, method, spider, target) {
   npc.performAnimation(new core.Animation(ANIMATION.melee));
-  const damage = rollDamage(target, PrayerHandler.PROTECT_FROM_MELEE, npc, spider.melee);
+  const damage = rollDamage(target, PrayerHandler.PROTECT_FROM_MELEE, npc, spider.melee, core.CombatType.MELEE);
   Common.bossHit(npc, method, target, damage, 0);
 }
 

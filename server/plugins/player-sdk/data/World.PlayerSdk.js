@@ -64,6 +64,15 @@ class QueriesDataWorld {
     return require("./DataServer.PlayerSdk").DataServer.salvageSites();
   }
 
+  /** The ports of the charter ships' map, `{ index, name }` each, by row: the map's list shows port `index` on slot `index * 2`. */
+  charterPorts() {
+    const { CacheDefinitions } = this.core;
+    const table = CacheDefinitions.getDbTableId("chartering_destinations");
+    const column = table == null ? null : CacheDefinitions.getDbColumn(table, "chartering_destination_name");
+    if (column == null) return [];
+    return CacheDefinitions.getDbTableRows(table).map((row, index) => ({ index, name: row.string(column) }));
+  }
+
   /** Whether a tile is water. */
   water(tile) {
     return this.core.RegionManager.isWater(locationOf(this.core, tile)) === true;

@@ -172,6 +172,11 @@ class TightropeRoom extends Raid.Room {
           return;
         }
         Shared.later(player, 1, () => {
+          // Whoever left the raid since the last step has left the crossing behind too.
+          if (Raid.raidOf(player) !== this.raid) {
+            player.__coxCrossing = null;
+            return;
+          }
           Shared.addXp(player, "AGILITY", this.requirement / 10);
           for (const land of player.__coxCrossing ?? []) land();
           player.__coxCrossing = null;

@@ -136,10 +136,15 @@ function enterPassage(event) {
 
 const PASSAGE_TICKS = 2;
 
+/** A raider who leaves the raid during the climb goes where leaving puts them, not to the raid's next floor. */
 function climb(player, animation, destination) {
+  const raid = Raid.raidOf(player);
+  if (!raid) return;
   const { Animation } = Shared.core();
   player.performAnimation(new Animation(animation));
-  Shared.fadeMove(player, () => player.moveTo(destination));
+  Shared.fadeMove(player, () => {
+    if (Raid.raidOf(player) === raid) player.moveTo(destination);
+  });
 }
 
 /** Down the hole at a floor's end: to the next floor's start, or the Olm's chamber. */

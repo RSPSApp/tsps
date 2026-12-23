@@ -971,6 +971,26 @@ function movarioFixture() {
   return { api, handlers, player, attributes, removed, hits };
 }
 
+test('Movario weights go on the statue and come off it, and the guide is told each value', () => {
+  const { api, handlers, player, attributes } = movarioFixture();
+  const carried = [], prompts = [];
+  player.getInventory = () => ({ getFreeSlots: () => 28 - carried.length, contains: id => carried.includes(id),
+    adds: id => carried.push(id), deleteNumber: id => carried.splice(carried.indexOf(id), 1), getItems: () => [] });
+  player.getDialogueManager = () => ({ startDialogues() {} });
+  api.sendMultiChatboxPrompt = (_, title, ...options) => prompts.push([title, ...options.filter((_, i) => i % 2 === 0)]);
+  attributes.set('while-guthix-sleeps:statue-weights', 7); // an older save kept only the sum
+  require('../plugins/quests/wgs/Movario.WhileGuthixSleeps')(api.context);
+  handlers.custom.get('wgs:enter-movario')({ player });
+  const values = () => [10935, 10937].map(id => player.varbits.get(id));
+  assert.ok(player.varbits.get(10936) >= 5, 'the door’s weight is known on entering (rsprox 226/01698)');
+  assert.deepEqual(values(), [2, 7]);
+  handlers.objects.find(h => h.name === 'Pile of weights').options['Take-from']({ player, objectId: 53935 });
+  assert.deepEqual(prompts.pop(), ['Which weight would you like to take?', '1kg weight.', '2kg weight.', '5kg weight.', 'None.']);
+  carried.push(29527);
+  handlers.items.find(h => h.name === 'Weight (1kg)').handler({ player, itemId: 29527, objectId: 53933 });
+  assert.deepEqual(values(), [3, 8]);
+  assert.deepEqual(carried, []);
+});
 test('While Guthix Sleeps only tracks a shirt through the player’s own broav', () => {
   const { api: base } = mockApi();
   const handlers = [];

@@ -29,6 +29,7 @@ module.exports = function registerMovario({api,quest,stage,advance,held,give,val
   const MECHANICAL_STAIRS=53947, SMALL_STAIRS=53948, BED=53949, CHESTS=[53950,53951,53952,53953];
   const PAINTING=53885, WALL=53884, GAUGE=53937, DRAWERS=53936, PILE=53935;
   const STATUES=[53928,53929,53930,53931,53932,53933], EXIT=53897;
+  const STATUE_TEXT='The statue depicts a muscular human carrying a huge tome. The tome has some markings on it as if something heavy has been repeatedly placed on it and then taken off again. If you apply pressure to the tome, not only does it sink into the statue slightly, but the floor seems to slightly rise as well.';
   const areas=new WeakMap();
   const weight=(p)=>Math.floor(p.getCarriedWeightGrams()/1000);
   class MovarioArea extends PrivateArea {
@@ -42,7 +43,7 @@ module.exports = function registerMovario({api,quest,stage,advance,held,give,val
     for(const[id,x,y]of [[13531,4144,4954],[13532,4137,4947],[13533,4128,4959],[13534,4120,4974]]){
       const n=api.spawnNpc({id,x,y,z:0,wanderRadius:2,owner:player,ownerOnly:true});area.enter(n);area.guards.push(n);
     }
-    restoreScenery(player);
+    restoreScenery(player);weightVars(player);
   }
   function active(p){return areas.has(p)&&stage(p)>=100;}
   function resources(p){let claimed=p.getAttribute(RESOURCES_ATTRIBUTE);if(!Array.isArray(claimed)){claimed=[0,0,0,0];p.setAttribute(RESOURCES_ATTRIBUTE,claimed);}return claimed;}
@@ -160,24 +161,73 @@ module.exports = function registerMovario({api,quest,stage,advance,held,give,val
   function cross({player,objectId,definition}){objectId=definition?.id??objectId;if(!active(player)||objectId!==WALL)return false;player.moveTo(new Location(4179,player.getLocation().getY()>4948?4946:4949,1));return true;}
   function gauge({player,objectId,definition}){objectId=definition?.id??objectId;
     if(!active(player)||objectId!==GAUGE)return false;
-    if(!val(player,GAUGE_ATTRIBUTE))player.setAttribute(GAUGE_ATTRIBUTE,5+Math.floor(Math.random()*36));
-    player.sendMessage(`The pressure gauge reads ${val(player,GAUGE_ATTRIBUTE)+val(player,WEIGHTS_ATTRIBUTE)} tickits. Your equipment weight is ${weight(player)} kg.`);return true;
+    player.sendMessage(`The pressure gauge reads ${val(player,GAUGE_ATTRIBUTE)+statueWeight(player)} tickits. Your equipment weight is ${weight(player)} kg.`);return true;
   }
-  function takeWeight(player,id){if(!player.getInventory().getFreeSlots()){player.sendMessage('You need a free inventory space.');return;}player.getInventory().adds(id,1);}
+  /** How many of each weight stand on the statue; an older save kept only their sum. */
+  function onStatue(player){
+    const kept=player.getAttribute(WEIGHTS_ATTRIBUTE);
+    if(Array.isArray(kept))return [...kept];
+    const sum=Number(kept)||0;return [sum%5%2,Math.floor(sum%5/2),Math.floor(sum/5)];
+  }
+  const statueWeight=(player)=>onStatue(player).reduce((sum,count,i)=>sum+count*KILOS[i],0);
+  /** The door's weight is there on entering (rsprox 226/01698: 10936=51 a tick after the arrival); 10935 follows the pile's look. */
+  function weightVars(player){
+    if(!val(player,GAUGE_ATTRIBUTE))player.setAttribute(GAUGE_ATTRIBUTE,5+Math.floor(Math.random()*36));
+    const sender=player.getPacketSender();
+    sender.sendVarbit(10936,val(player,GAUGE_ATTRIBUTE));
+    sender.sendVarbit(10935,Math.min(STATUES.length-1,onStatue(player).reduce((sum,count)=>sum+count,0)));
+    sender.sendVarbit(10937,statueWeight(player));
+  }
+  /** One item and a line, which the box also writes to the chat. */
+  function itemBox(player,id,text){
+    const {DialogueChainBuilder,ItemStatementDialogue,EndDialogue}=api.core;
+    player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new ItemStatementDialogue(0,id,text)).add(new EndDialogue(1)));
+  }
+  function takeWeight(player,index){
+    if(!player.getInventory().getFreeSlots()){player.sendMessage('You need a free inventory space.');return;}
+    player.getInventory().adds(WEIGHTS[index],1);itemBox(player,WEIGHTS[index],`You take a ${KILOS[index]}kg weight.`);
+  }
   function pile({player,objectId,definition}){objectId=definition?.id??objectId;
     if(!active(player)||objectId!==PILE)return false;
-    api.sendMultiChatboxPrompt(player,'Choose a weight.','1 kg',()=>takeWeight(player,WEIGHTS[0]),'2 kg',()=>takeWeight(player,WEIGHTS[1]),'5 kg',()=>takeWeight(player,WEIGHTS[2]));return true;
+    api.sendMultiChatboxPrompt(player,'Which weight would you like to take?',...KILOS.flatMap((kilos,i)=>[`${kilos}kg weight.`,()=>takeWeight(player,i)]),'None.',()=>{});return true;
+  }
+  function placeWeight(player,index){
+    if(!active(player)||!player.getInventory().contains(WEIGHTS[index]))return;
+    const kept=onStatue(player);kept[index]++;
+    player.getInventory().deleteNumber(WEIGHTS[index],1);player.setAttribute(WEIGHTS_ATTRIBUTE,kept);weightVars(player);
+    itemBox(player,WEIGHTS[index],`You place the ${KILOS[index]}kg weight on the statue.`);
+  }
+  // Quest Helper has the player remove weights again; no recording shows it, so the wording is ours.
+  function removeWeight(player,index){
+    const kept=onStatue(player);if(!active(player)||!kept[index])return;
+    if(!player.getInventory().getFreeSlots()){player.sendMessage('You need a free inventory space.');return;}
+    kept[index]--;player.setAttribute(WEIGHTS_ATTRIBUTE,kept);player.getInventory().adds(WEIGHTS[index],1);weightVars(player);
+    itemBox(player,WEIGHTS[index],`You take the ${KILOS[index]}kg weight from the statue.`);
+  }
+  function chooseWeight(player,title,has,then){
+    api.sendMultiChatboxPrompt(player,title,...KILOS.flatMap((kilos,i)=>has(i)?[`${kilos}kg weight.`,()=>then(player,i)]:[]),'None.',()=>{});
+  }
+  function inspectStatue({player,objectId}){
+    objectId=api.core.ObjectDefinition.forPlayer(objectId,player)?.id??objectId;
+    if(!active(player)||!STATUES.includes(objectId))return false;
+    const {DialogueChainBuilder,StatementDialogue,ActionDialogue}=api.core;
+    player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new StatementDialogue(0,STATUE_TEXT)).add(new ActionDialogue(1,()=>{
+      const carried=(i)=>player.getInventory().contains(WEIGHTS[i]),options=[];
+      if(KILOS.some((_,i)=>carried(i)))options.push('Add a weight to the statue.',()=>chooseWeight(player,'What weight would you like to add?',carried,placeWeight));
+      if(statueWeight(player))options.push('Remove a weight from the statue.',()=>chooseWeight(player,'What weight would you like to remove?',(i)=>onStatue(player)[i],removeWeight));
+      if(options.length)api.sendMultiChatboxPrompt(player,'Select an option',...options,'Leave it.',()=>{});
+      else player.getPacketSender().sendInterfaceRemoval();
+    })));return true;
   }
   function statue({player,itemId,objectId}){
     objectId=api.core.ObjectDefinition.forPlayer(objectId,player)?.id??objectId;
     if(!active(player)||!WEIGHTS.includes(itemId)||!STATUES.includes(objectId))return false;
-    player.getInventory().deleteNumber(itemId,1);player.setAttribute(WEIGHTS_ATTRIBUTE,val(player,WEIGHTS_ATTRIBUTE)+KILOS[WEIGHTS.indexOf(itemId)]);player.sendMessage('You add the weight to the statue.');return true;
+    placeWeight(player,WEIGHTS.indexOf(itemId));return true;
   }
   function exit({player,objectId,definition}){objectId=definition?.id??objectId;
     if(!active(player)||objectId!==EXIT)return false;
     if(player.getLocation().getX()<4160){const p=player.getLocation();player.moveTo(new Location(p.getX(),p.getY()>4955?4954:4956,0));return true;}
-    if(!val(player,GAUGE_ATTRIBUTE))gauge({player,objectId:GAUGE});
-    if(weight(player)!==val(player,GAUGE_ATTRIBUTE)+val(player,WEIGHTS_ATTRIBUTE)){
+    if(weight(player)!==val(player,GAUGE_ATTRIBUTE)+statueWeight(player)){
       const tries=(val(player,TRIES_ATTRIBUTE)+1)%3;player.setAttribute(TRIES_ATTRIBUTE,tries);
       if(tries){player.sendMessage(`The door stays locked. ${3-tries} attempts remain.`);return true;}
       for(const id of NOTES){player.getInventory().deleteNumber(id,player.getInventory().getAmount(id));for(let tab=0;tab<Bank.TOTAL_BANK_TABS;tab++){const bank=player.getBank(tab);bank.deleteNumber(id,bank.getAmount(id));}}
@@ -214,6 +264,7 @@ module.exports = function registerMovario({api,quest,stage,advance,held,give,val
   api.onObjectInteraction('Broken wall',{'Cross-over':cross});
   api.onObjectInteraction('Drawers',{Search:search});
   api.onObjectInteraction('Pressure gauge',{Check:gauge});
+  api.onObjectInteraction('Statue',{Inspect:inspectStatue});
   api.onObjectInteraction('Pile of weights',{'Take-from':pile});
   api.onObjectInteraction('Door',{Open:exit});
   api.onObjectInteraction('Tunnel',{Enter:tunnel});

@@ -159,9 +159,10 @@ module.exports = function registerTheFremennikExilesQuest(api) {
 
   /** Hands an ordinary crossing to the Ferries plugin's captured trip; without it, the plain move. */
   function ferry(player, route, fallback) {
-    const request = { player, route, handled: false };
+    // Ferries answers for every route it has; the plain move is for a server without it.
+    const request = { player, route, handled: undefined };
     api.emitCustomEvent("ferries:travel", request);
-    if (!request.handled) player.moveTo(fallback);
+    if (request.handled === undefined) player.moveTo(fallback);
   }
   const HASKELL_NPC_IDS = new Set([
     NpcIdentifiers.HASKELL, // 9270

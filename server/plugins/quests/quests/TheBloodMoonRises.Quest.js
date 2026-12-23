@@ -21,6 +21,7 @@ module.exports = function registerTheBloodMoonRises(api) {
   const PAGE = "The Blood Moon Rises";
   // The courtyard trip is the quest's instance scene: a save while it plays (a server stop) comes back to the hideout.
   const Scenes = createQuestScenes(api, { recoveryAttribute: "quest.the_blood_moon_rises.scene-exit" });
+  const enterPortal = require("../bmr/Portal.TheBloodMoonRises")({ api, Scenes });
   const START_HOOK = "quest:the-blood-moon-rises:start";
   const START_DIALOGUE_COMPLETE = "the-blood-moon-rises:start-dialogue-complete";
   const HIDEOUT_CUTSCENE_STARTED = "the-blood-moon-rises:hideout-cutscene-started";
@@ -563,6 +564,8 @@ module.exports = function registerTheBloodMoonRises(api) {
   // Bridge's captured 62144 entrance landing; used as the safe current-chapter
   // return when a prepared player uses the Castle Drakan lobby portal again.
   const CASTLE_PALACE_ENTRANCE_ARRIVAL = Object.freeze({ x: 3168, y: 7859, z: 1 });
+  // Where the portal leads once the quest is over (rsprox 239/4269, tick 125): outside the Vampyrium castle.
+  const CASTLE_VAMPYRIUM_FINISHED_ARRIVAL = Object.freeze({ x: 2527, y: 7838, z: 0 });
   const CASTLE_VAMPYRIUM_RETURN = Object.freeze({ id: 61221, x: 2323, y: 7370, z: 0 });
   const CASTLE_LEGACY_BLOCKED_ARRIVAL = Object.freeze({ x: 2310, y: 7404, z: 0 });
   const REFINERY_COMPLETED_EVENT = "bmr:refinery-completed";
@@ -5881,13 +5884,16 @@ const enteringOldLab = new WeakSet();
     const y = tile?.y ?? tile?.getY?.();
     const z = tile?.z ?? tile?.getZ?.();
     const currentStage = player && stage(player);
-    if (!player || quest.isComplete(player) || currentStage < STAGE.SLEPE || currentStage > STAGE.SIEGE ||
-      !slepeStory(player).refineryComplete || !player.getAttribute(CASTLE_SHRINE_ATTRIBUTE) ||
-      !idMatches || x !== CASTLE_VAMPYRIUM_ENTRY.x ||
+    if (!player || !idMatches || x !== CASTLE_VAMPYRIUM_ENTRY.x ||
       y !== CASTLE_VAMPYRIUM_ENTRY.y || z !== CASTLE_VAMPYRIUM_ENTRY.z ||
       String(event.option ?? "").toLowerCase() !== "enter") return false;
-    const siegeDefence = currentStage === STAGE.SIEGE ? hallDefenceState(player) : null;
-    if (siegeDefence && !["hall", "breach"].includes(siegeDefence.phase)) return false;
+    if (quest.isComplete(player)) {
+      event.handled = true;
+      enterPortal(player, CASTLE_VAMPYRIUM_FINISHED_ARRIVAL);
+      return true;
+    }
+    if (currentStage < STAGE.SLEPE || currentStage > STAGE.SIEGE ||
+      !slepeStory(player).refineryComplete || !player.getAttribute(CASTLE_SHRINE_ATTRIBUTE)) return false;
     event.handled = true;
     if (currentStage === STAGE.SLEPE) {
       advance(player, STAGE.CASTLE);
@@ -5905,6 +5911,20 @@ const enteringOldLab = new WeakSet();
         CASTLE_VAMPYRIUM_ARRIVAL.z));
       player.setAttribute(CASTLE_ROOM_ATTRIBUTE, CASTLE_ROOM.LOBBY);
       syncCastleRoom(player);
+    } else if (currentStage === STAGE.ESCAPE || currentStage === STAGE.BLOOD_HUNT) {
+      // The Wiki lets a player teleport out of the hunt and come back, not where they land: this is the group's own
+      // tile, out of Lowerniel's reach. From the first fight on, the story goes on as it does after a logout.
+      enterPortal(player, BLOOD_HUNT_PARTY_ARRIVAL, () => {
+        player.setAttribute(CASTLE_ROOM_ATTRIBUTE, null);
+        syncBloodHuntActors(player);
+        recoverFirstBloodEncounter({ player });
+        publishHelperVarbits(player);
+      });
+    } else if (currentStage === STAGE.SIEGE && !["hall", "breach"].includes(hallDefenceState(player).phase)) {
+      // The bridge is not held yet: back inside its doors, where a logout from the bridge leads too.
+      player.moveTo(new Location(CASTLE_PALACE_ENTRANCE_ARRIVAL.x,
+        CASTLE_PALACE_ENTRANCE_ARRIVAL.y, CASTLE_PALACE_ENTRANCE_ARRIVAL.z));
+      handleSiegeLogin({ player });
     } else if (currentStage === STAGE.PREPARATIONS) {
       // QH returnToVampyrium* proves the lobby portal is the bank/resupply
       // return. The exact resume tile is uncaptured; reuse the recorded normal

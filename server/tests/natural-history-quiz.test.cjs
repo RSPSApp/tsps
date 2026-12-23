@@ -111,6 +111,7 @@ function makeWorld() {
     emitCustomEvent(name, payload) { for (const handler of custom.get(name) ?? []) handler(payload); },
     onObjectInteraction(name, actions) { object.set(name, { ...(object.get(name) ?? {}), ...actions }); },
     onItemOnObject() {},
+    onItemDropPolicy() {},
     onItemOnNpc() {},
     onItemAction() {},
     onNpcDialogueCondition() {},

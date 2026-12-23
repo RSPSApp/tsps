@@ -1,0 +1,10 @@
+{
+  "item": "Combat, prayers & spellbooks/Death mechanics",
+  "note": "2026-12-23, branch fix/dying-player-input: input from a player who has died waits for the respawn. The first turn after the killing blow still acts on it and later ones do not; prayer clicks and the run orb act on the tick after the respawn, as recorded (rsprox 227/00086, 237/04095). Chat, logging out, examining, closing a window, settings and side tabs work as before. What the client changed by itself is sent back. Ours: settings and side tabs, and keeping the quick-prayer orb as the prayers are. Verified by server/tests/dying-player-input.test.cjs. Statuses unchanged.",
+  "implementedIn": [
+    "server/src/main/typescript/elvarg/game/entity/impl/player/Player.ts",
+    "server/src/main/typescript/elvarg/net/NetworkBuilder.ts",
+    "server/tests/dying-player-input.test.cjs",
+    "docs/items-kept-on-death.md"
+  ]
+}

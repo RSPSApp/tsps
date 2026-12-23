@@ -172,6 +172,8 @@ export class Player extends Mobile {
     /** The latest death's task: it takes this player's items, so the player waits for it before leaving (`heldByDeath`). */
     private deathTask: PlayerDeathTask | null = null;
     private deathHoldCycle = -1;
+    /** Cycle the latest death began (`isInputHeldByDeath`). */
+    private deathBeganCycle = 0;
     private rewardHoldCycle = -1;
     /** True from the start of onLogout: a task stopped by a logout sweep can tell it apart from a cancel. */
     private loggingOut = false;
@@ -452,6 +454,7 @@ export class Player extends Mobile {
                 typeof beforeDeath.message === "string" ? beforeDeath.message : undefined);
             TaskManager.submit(this.deathTask);
             this.isDying = true;
+            this.deathBeganCycle = World.getProcessCycle();
         }
     }
 
@@ -928,6 +931,17 @@ export class Player extends Mobile {
         const cycle = World.getProcessCycle();
         if (this.deathHoldCycle < 0) this.deathHoldCycle = cycle;
         return cycle - this.deathHoldCycle < Player.DEATH_HOLD_TICKS;
+    }
+
+    /**
+     * Whether a death has the player's input (`ClientConnection.dispatch`): from the second turn after the killing blow
+     * until the respawn. The first turn still acts on it, as live's does (rsprox: clicks made while dying are answered on
+     * the tick after the hitpoints reach 0 and on none after it). A death that never ends lets go after DEATH_HOLD_TICKS.
+     */
+    isInputHeldByDeath(): boolean {
+        if (!this.isDying || !this.isFinishingDeath()) return false;
+        const since = World.getProcessCycle() - this.deathBeganCycle;
+        return since > 1 && since <= Player.DEATH_HOLD_TICKS;
     }
 
     /**

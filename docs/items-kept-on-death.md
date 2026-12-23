@@ -152,6 +152,15 @@ There are no captures of either staff, so these come from the cache's names:
 - Immolate has no projectile (Wiki).
 - **Inferred:** the Wiki gives Invocate its own attack animation; `nightmare_staff_special` is the only special attack animation the cache has for these staffs. Before, Invocate had no animation or graphics, and Immolate no graphics.
 
+## Input while dying
+
+Recordings: what a player clicks on the tick after their hitpoints reach 0 is still answered; from the next tick until the respawn nothing is. Prayer clicks and the run orb are kept, and act on the tick after the respawn in the order they were made (227/00086 ticks 26128 to 26135; the run orb, 237/04095 ticks 51 to 59). The other clicks made meanwhile are not answered later either.
+
+- `Player.isInputHeldByDeath` says when: from the second turn after the killing blow for as long as the death runs, 10 ticks at most. A death that content prevents holds nothing.
+- `ClientConnection.dispatch` is the one place that asks it. Connection upkeep, logging out, chat, examining, closing a window, the settings and the side tabs go on working. Ours: the settings and the side tabs, which the client changes by itself.
+- What the client already changed for a click that is not answered is sent back: a dragged item, the attack style, auto retaliate, the special attack bar.
+- Ours: the quick-prayer orb is kept as the prayers are. A bot's clicks follow the same rule.
+
 ## Not covered
 
 - **Stacks:** neither the Wiki page nor the captures show whether a stack of a valuable item fills one kept slot or is counted item by item, so a stack is still kept or lost whole.

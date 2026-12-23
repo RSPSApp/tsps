@@ -410,6 +410,23 @@ const SERVER_UPDATING_MESSAGE = "The server is being updated. Please wait 1 minu
 const BEING_RESTORED = 24;
 const BEING_RESTORED_MESSAGE = "Your character is being restored. Please contact staff.";
 
+/**
+ * What a dying player's client is still answered on (`Player.isInputHeldByDeath`): connection upkeep, leaving, chat,
+ * examining and closing a window. Free movement answers its own input for a player with no hitpoints left.
+ */
+const DYING_PACKETS = new Set([
+  "hello", "ping", "raw", "login", "login_forget", "character_select", "character_create", "character_delete", "handshake",
+  "logout", "plugin_message", "movement_input", "chat", "clan_chat", "clan_channel_action", "friends_chat_action",
+  "private_message", "chat_filter", "report_abuse", "examine_npc", "examine_object", "interface_close", "widget",
+]);
+
+/** Side tabs and settings, whose clicks the client has already acted on itself: Ours, they work while dying as always. */
+const DYING_INTERFACES = ["settings_side", "settings", "music", "toplevel", "toplevel_osrs_stretch", "toplevel_pre_eoc", "toplevel_osm"];
+let dyingInterfaceIds: Set<number> | undefined;
+
+/** The run toggle, the attack style and auto retaliate: varps a click changes in the client before the server hears of it. */
+const VARP_RUN = 173, VARP_ATTACK_STYLE = 43, VARP_AUTO_RETALIATE = 172, VARP_SPECIAL_ATTACK = 301;
+
 /** Packets the client sends on its own, which don't count as the player's input. */
 const NON_INPUT_PACKETS = new Set([
   "hello",
@@ -655,6 +672,7 @@ export class ClientConnection {
 
   private bindControlledPlayer(player: Player): void {
     this.turnPackets = [];
+    this.clicksForRespawn = [];
     this.stalledInput = null;
     this.player = player;
     const session = new PlayerSession(this.channel);
@@ -823,7 +841,7 @@ export class ClientConnection {
    */
   /** Clicks are waiting for this player's next turn. */
   public hasTurnInput(): boolean {
-    return this.turnPackets.length > 0 || this.stalledInput != null;
+    return this.turnPackets.length > 0 || this.stalledInput != null || this.clicksForRespawn.length > 0;
   }
 
   /**
@@ -847,7 +865,58 @@ export class ClientConnection {
     return kind ? { kind, npc } : null;
   }
 
+  /**
+   * Prayer and run clicks made while dying, which act on the tick after the respawn, in the order they were made (rsprox:
+   * prayers 227/00086 ticks 26128-26135, the run orb 237/04095 ticks 51-59).
+   */
+  private clicksForRespawn: ClientMessages = [];
+  /** The first turn after the death that `clicksForRespawn` waited for. */
+  private respawnCycle = -1;
+
+  private worksWhileDying(packet: ClientMessages[number]): boolean {
+    if (DYING_PACKETS.has(packet.type)) return true;
+    if (packet.type === "varp_transmit") {
+      return packet.varpId !== VARP_RUN && packet.varpId !== VARP_ATTACK_STYLE && packet.varpId !== VARP_AUTO_RETALIATE;
+    }
+    if (packet.type !== "widget_action" && packet.type !== "widget_drag" && packet.type !== "local_trigger") return false;
+    dyingInterfaceIds ??= new Set(DYING_INTERFACES.map((name) => CacheDefinitions.getInterfaceId(name))
+      .filter((id): id is number => id !== null));
+    return dyingInterfaceIds.has((packet.type === "widget_drag" ? packet.sourceWidgetId : packet.widgetId) >>> 16);
+  }
+
+  /** A click made while dying: kept for the respawn, or dropped with what the client changed by itself sent back. */
+  private holdForRespawn(player: Player, packet: ClientMessages[number]): void {
+    const prayer = packet.type === "widget_action" && (QuickPrayers.isToggleClick(packet.groupId, packet.childId, packet.buttonNum ?? 0) ||
+      (packet.groupId === PRAYER_BOOK_GROUP_ID && PrayerHandler.prayerIdForChild(packet.childId, player) !== null));
+    if (prayer || (packet.type === "varp_transmit" && packet.varpId === VARP_RUN)) {
+      if (this.clicksForRespawn.length < NetworkConstants.PACKET_QUEUE_LIMIT) this.clicksForRespawn.push(packet);
+      return;
+    }
+    const sender = player.getPacketSender();
+    if (packet.type === "inventory_move" || packet.type === "widget_drag") {
+      player.getInventory().refreshItems();
+    } else if (packet.type === "varp_transmit") {
+      sender.sendConfig(packet.varpId, sender.getVarp(packet.varpId));
+    } else if (packet.type === "widget_action" && (packet.groupId === COMBAT_INTERFACE || isSpecialAttackOrb(packet.widgetId))) {
+      for (const varp of [VARP_ATTACK_STYLE, VARP_AUTO_RETALIATE, VARP_SPECIAL_ATTACK]) sender.sendConfig(varp, sender.getVarp(varp));
+    }
+  }
+
+  /** The clicks a death held, on the tick after its respawn. */
+  private takeClicksForRespawn(): ClientMessages {
+    if (this.player?.isInputHeldByDeath?.() === true) this.respawnCycle = -1;
+    if (this.clicksForRespawn.length === 0 || this.player?.isInputHeldByDeath?.() === true) return [];
+    const cycle = World.getProcessCycle();
+    if (this.respawnCycle < 0) this.respawnCycle = cycle;
+    if (cycle === this.respawnCycle) return [];
+    const clicks = this.clicksForRespawn;
+    this.clicksForRespawn = [];
+    this.respawnCycle = -1;
+    return clicks;
+  }
+
   public processTurnPackets(): void {
+    this.turnPackets.unshift(...this.takeClicksForRespawn());
     if (this.turnPackets.length === 0 && this.stalledInput == null) {
       this.player?.getPacketSender?.().flushAfterInterfaceRemoval?.();
       return;
@@ -907,6 +976,10 @@ export class ClientConnection {
       }
       // The world stands still during a shutdown. Queued clicks wait for a turn, so only these could act on it.
       if (!turn && Server.isShuttingDown() && !SHUTDOWN_PACKETS.has(packet.type)) continue;
+      if (this.player?.isInputHeldByDeath?.() === true && !this.worksWhileDying(packet)) {
+        this.holdForRespawn(this.player, packet);
+        continue;
+      }
       if (this.player) LunarSpells.expireSpellbookSwap(this.player);
       if (this.player && !NON_INPUT_PACKETS.has(packet.type)) this.player.lastInputCycle = World.getProcessCycle();
       if (this.player && PluginManager.hasCustomEventListeners("player:input")) {

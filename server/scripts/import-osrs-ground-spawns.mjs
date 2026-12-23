@@ -108,12 +108,14 @@ const CAPTURE_CONFIRMED_VERSIONS = new Map([
   // 237/01149), as the Wiki's section for the row says.
   ["Candle lantern:1700:3272:0", 4529],
 ]);
-// Display items the pinned source gives neither an id nor a timer, on tiles where a recording shows them. Keyed by page and
-// tile, valued by the recorded id and the timer on the item's current Wiki page.
-const CAPTURE_CONFIRMED_DISPLAYS = new Map([
+// Rows the pinned source gives neither an id nor a timer, where a recording shows the item. Keyed by page and tile, valued by
+// the recorded id and the timer on the item's current Wiki page.
+const CAPTURE_CONFIRMED_UNIDENTIFIED = new Map([
   // The guides inside Trouble Brewing's arena, the first one taken there (rsprox 227/01849, ticks 432-434).
   ["Brewin' guide (unobtainable item):3811:2953:0", { id:8990, respawn:100 }],
   ["Brewin' guide (unobtainable item):3817:2953:0", { id:8990, respawn:100 }],
+  // The cabbage in the Salvager Overlook's east tower (CAPTURE_CONFIRMED_TILES).
+  ["Cabbage:1645:3285:0", { id:1965, respawn:100 }],
 ]);
 // Rows the Wiki lists on an item's ordinary page where recordings show a look-alike of it with its own id, on every one of
 // these tiles and never the ordinary item. The row and the legacy definition both take the recorded id.
@@ -139,6 +141,13 @@ const VERSION_REASONS = new Set(["ambiguous-item-id", "missing-positive-infobox-
 // Keyed by the source row, valued by the tile the spawn takes; the legacy definition moves with it.
 const CAPTURE_CONFIRMED_TILES = new Map([
   ["20:2578:9655:0", { x:2577, y:9655 }],
+  // The Salvager Overlook's east tower has a cabbage and, one tile east of it, a potato, in all eight recordings of the room
+  // (rsprox 242/920562). The Wiki lists them on 1645,3285 and 1645,3284.
+  ["1965:1645:3285:0", { x:1645, y:3284 }],
+  ["1942:1645:3284:0", { x:1646, y:3284 }],
+  // The Sunrise Palace's papyrus lies one tile west of its bread, in all ten recordings of the room (rsprox 243/971058).
+  // The Wiki lists both on the bread's tile.
+  ["970:1672:3159:1", { x:1671, y:3159 }],
 ]);
 // Respawn timers that a live recording measures where the infobox says 100 (a normal-world recording
 // beats the Wiki, docs/quests/clock-tower/README.md): in rsprox 242/912009 the blue cog taken at tick 11143
@@ -307,10 +316,10 @@ export async function loadProjectedMapAreas() {
 function withConfirmedVersion(row) {
   if (!row.unresolved_reasons.includes("ambiguous-item-id")) return row;
   const key = [row.page,row.x,row.y,row.plane].join(":");
-  const display = CAPTURE_CONFIRMED_DISPLAYS.get(key);
-  const id = display?.id ?? CAPTURE_CONFIRMED_VERSIONS.get(key);
+  const unidentified = CAPTURE_CONFIRMED_UNIDENTIFIED.get(key);
+  const id = unidentified?.id ?? CAPTURE_CONFIRMED_VERSIONS.get(key);
   if (id === undefined) return row;
-  const respawn = display?.respawn ?? Number(row.item_versions?.find(candidate => candidate.id === id)?.respawn_raw);
+  const respawn = unidentified?.respawn ?? Number(row.item_versions?.find(candidate => candidate.id === id)?.respawn_raw);
   if (!Number.isInteger(respawn) || respawn <= 0) return row;
   return { ...row, id, infobox_respawn_ticks: respawn,
     unresolved_reasons: row.unresolved_reasons.filter(reason => !VERSION_REASONS.has(reason)) };
@@ -470,7 +479,7 @@ export function importSpawns(source, existing) {
   const counts = {};
   for (const entry of report) counts[entry.status] = (counts[entry.status] ?? 0) + 1;
   return { definitions, report: { schema:1, sourceInputSha256:source.input_sha256,
-    policy:"Every source-clean ground row (not under a Scenery object spawns heading, no unresolved reason, no alias conflict, not owned by a quest or instance) with explicit infobox ticks and no tile override (capture-confirmed tiles with an untyped override take the infobox ticks); a different legacy item on a capture-confirmed tile is replaced; a row the Wiki leaves open between versions of one item takes the version recordings show; a recorded display item the source gives no id takes the recorded one; a row listed as the ordinary item where recordings show its look-alike takes the look-alike's id; members rows carry the loader membership gate; rows with a same-item legacy spawn within two tiles are held for placement review; a single legacy entry on a row's exact tile takes the row's amount, timer and membership; legacy entries otherwise preserved except exact source-proven pickup reward projections and audited Temple of Ikov staff state reconciliation from pinned source (alias provenance retained).",
+    policy:"Every source-clean ground row (not under a Scenery object spawns heading, no unresolved reason, no alias conflict, not owned by a quest or instance) with explicit infobox ticks and no tile override (capture-confirmed tiles with an untyped override take the infobox ticks); a different legacy item on a capture-confirmed tile is replaced; a row the Wiki leaves open between versions of one item takes the version recordings show; a recorded item the source gives no id takes the recorded one; a row listed as the ordinary item where recordings show its look-alike takes the look-alike's id; members rows carry the loader membership gate; rows with a same-item legacy spawn within two tiles are held for placement review; a single legacy entry on a row's exact tile takes the row's amount, timer and membership; legacy entries otherwise preserved except exact source-proven pickup reward projections and audited Temple of Ikov staff state reconciliation from pinned source (alias provenance retained).",
     counts, rows:report } };
 }
 

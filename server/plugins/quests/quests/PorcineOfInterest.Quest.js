@@ -79,6 +79,7 @@ module.exports = function registerPorcineOfInterestQuest(api) {
 
   const ROPE_ITEM_ID = ItemIdentifiers.ROPE; // 954
   const REINFORCED_GOGGLES_ITEM_ID = ItemIdentifiers.REINFORCED_GOGGLES; // 24942
+  const CUT_FOOT_SEQUENCE = 832;
   const SOURHOG_FOOT_ITEM_ID = ItemIdentifiers.SOURHOG_FOOT; // 24944
   const COINS_ITEM_ID = ItemIdentifiers.COINS; // 995
   const BRONZE_SCIMITAR_ITEM_ID = ItemIdentifiers.BRONZE_SCIMITAR; // 1321
@@ -173,8 +174,12 @@ module.exports = function registerPorcineOfInterestQuest(api) {
 
   /** Transient branch context (never persisted). */
   const footAction = new WeakMap();
+  /** The cut under way: the last click's, so a double click takes one foot. */
+  const footCuts = new WeakMap();
   const blockageDestination = new WeakMap();
   const bossByPlayer = new Map();
+  /** The Sourhogs their owner has dealt damage of their own, however long ago. */
+  const hurtByOwner = new WeakSet();
   const corpseByPlayer = new Map();
   const caves = new WeakMap();
   const notes = new WeakSet();
@@ -316,6 +321,13 @@ module.exports = function registerPorcineOfInterestQuest(api) {
     canTeleport() { return this.scene ? false : null; }
     canAttack() { return this.scene ? false : null; }
     postLeave(mobile, logout) {
+      // The Sourhog leaves the world dead, also with nobody credited (npc:death is only sent with a killer).
+      // An owner who leaves while he falls settles the kill then: he leaves the world with the cave.
+      const sourhog = bossByPlayer.get(this.owner);
+      if (sourhog?.getHitpoints() <= 0 && (mobile === sourhog || mobile === this.owner)) {
+        sourhogFell(this.owner, sourhog, sourhog.getLocation(), mobile === this.owner);
+        if (mobile === this.owner) api.removeNpc(sourhog);
+      }
       if (mobile === this.owner) {
         caves.delete(mobile); notes.delete(mobile); TaskManager.cancelTasks(this);
         removeSourhog(mobile); corpseByPlayer.delete(mobile);
@@ -554,12 +566,33 @@ module.exports = function registerPorcineOfInterestQuest(api) {
     if (event.npcId !== QUEST_SOURHOG_NPC_ID) return;
     const owner = killer?.isPlayer?.() && bossByPlayer.get(killer) === npc ? killer : npc?.getOwner?.();
     if (!owner || !owner.isPlayer?.()) return;
-    bossByPlayer.delete(owner);
     const location = event.location ?? npc?.getLocation?.();
-    if (!location) return;
-    registerDeadSourhog(owner, location);
+    if (killer === owner) hurtByOwner.add(npc);
+    if (location) sourhogFell(owner, npc, location);
+  }
+
+  /** Damage of the owner's own; a rebound (a ring of recoil, Vengeance) and a poison splat are not. */
+  function sourhogHurt({ target, hit }) {
+    const source = hit.getSource();
+    if (!source || bossByPlayer.get(source) !== target) return;
+    if (!hit.isReflected() || hit.creditsItsSource()) hurtByOwner.add(target);
+  }
+
+  /** The body, and the quest's step, as he leaves the world (f63dde9689ae49f994b8686b3d13c38a t7215 and four more recordings). */
+  function sourhogFell(owner, npc, location, ownerLeaving = false) {
+    if (bossByPlayer.get(owner) === npc) bossByPlayer.delete(owner);
+    else removeSourhog(owner); // a second one, from a return to the cave while the first was falling
+    // Wiki, A Porcine of Interest: "To kill it with rings of recoil, one damage must be dealt by the player for kill
+    // credit." Without it there is no body and no step, and another Sourhog comes at once (ours: no public recording).
+    if (!hurtByOwner.has(npc)) {
+      if (inCaveZone(owner) && !ownerLeaving) ensureSourhog(owner);
+      return;
+    }
+    if (inCaveZone(owner) && !ownerLeaving) registerDeadSourhog(owner, location);
+    else owner.setAttribute(CORPSE_ATTRIBUTE, [location.x ?? location.getX(), location.y ?? location.getY(), 0]);
     if (quest.getStage(owner) !== STAGE_HAS_GOGGLES) return;
     quest.setStage(owner, STAGE_SOURHOG_DEAD);
+    if (ownerLeaving) return;
     const weapon = owner.getEquipment().get(Equipment.WEAPON_SLOT);
     if (weapon?.getId?.() === KATANA_ITEM_ID) {
       startTranscript(api, owner, SPRIA_DIALOGUE_NPC_ID, PAGE, "the-sourhog-killing-the-sourhog-with-a-katana");
@@ -998,6 +1031,21 @@ module.exports = function registerPorcineOfInterestQuest(api) {
 
   function startFootTranscript(player, action) {
     if (quest.getStage(player) < STAGE_SOURHOG_DEAD || quest.getStage(player) >= STAGE_BOUNTY_COLLECTED) return;
+    const sharp = action === "cut" ? hasSharp(player) : isSharp(action);
+    if (!sharp || hasFoot(player) || player.getInventory().isFull()) return playFootTranscript(player, action);
+    // The cut, and the foot on the next tick (f63dde9689ae49f994b8686b3d13c38a t7228-7229 and four more recordings).
+    const cut = { at: player.getLocation().clone() };
+    footCuts.set(player, cut);
+    player.performAnimation(new Animation(CUT_FOOT_SEQUENCE));
+    later(player, 1, () => {
+      if (footCuts.get(player) !== cut) return;
+      footCuts.delete(player);
+      if (!player.isRegistered() || player.getHitpoints() <= 0 || player.busy() || !player.getLocation().equals(cut.at)) return;
+      playFootTranscript(player, action);
+    });
+  }
+
+  function playFootTranscript(player, action) {
     footAction.set(player, action);
     startTranscript(api, player, SARAH_NPC_ID, PAGE, "the-sourhog-taking-the-sourhog-s-foot");
     footAction.delete(player);
@@ -1249,6 +1297,7 @@ module.exports = function registerPorcineOfInterestQuest(api) {
   api.onItemOnObject(handleItemOnObject, { noted: false });
   api.registerNpcCombatMethodProvider([QUEST_SOURHOG_NPC_ID], QuestSourhogCombat, { singleton: false });
   api.onNpcDeath(handleNpcDeath);
+  api.onCustomEvent("combat:damage-applied", sourhogHurt);
   api.onCanUnequip(keepGogglesEquipped);
   api.onZoneEnter(SURFACE_ZONE, handleZoneEnter);
   api.onZoneEnter(CAVE_ZONE, handleZoneEnter);

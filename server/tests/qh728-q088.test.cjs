@@ -164,6 +164,8 @@ function setup() {
     getDialogueManager: () => ({ reset() {}, isActive: () => false }),
     getBanks: () => [],
     isPlayerBot: () => false,
+    getHitpoints: () => 99,
+    busy: () => false,
     isRegistered: () => true,
     isPlayer: () => true,
     sendMessage(message) { messages.push(message); },
@@ -700,7 +702,10 @@ test('real transcript runner: full-bag cut-foot refuses, retry succeeds with the
   const filler = h.player.getInventory().getItems().find((item) => item.getId() === 20000);
   assert.ok(filler, 'fixture filler item is present');
   h.player.getInventory().deleteNumber(20000, 1);
+  runDialogue(h.player);
+  h.player.isRegistered = () => true;
   h.objectInteract(DEAD_SOURHOG_PARENT);
+  core.TaskManager.process(); // the foot comes the tick after the cut
   const succeeded = h.actions.filter((event) => event.stepId === 'Um0TAs').at(-1);
   assert.deepEqual(succeeded.box.items, [I.SOURHOG_FOOT]);
   assert.equal(h.player.getInventory().getAmount(I.SOURHOG_FOOT), 1);

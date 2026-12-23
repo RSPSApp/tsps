@@ -45,6 +45,21 @@ Five public rsprox.com recordings on normal worlds play the quest from the notic
   (12393) goes on a tick after the start and off three after it (f63dde96 t6843 and t6845, 554f05c8 t780 and t782,
   657b8621 t563 and t565, c5626bac t5688 and t5690, 1c2f1fe1 t5204 and t5206). No public recording climbs from x 3156 or after the quest.
 - **open** The optional Ned-shop rope path failed, so rope was supplied as a declared item.
+- **fixed** The foot came on the tick of the click. The player cuts with sequence 832 and has the foot and its box
+  a tick later (f63dde9689ae49f994b8686b3d13c38a t7228-7229, 554f05c8cb2a47e583ba6ae4fca47675 t1176-1177,
+  1c2f1fe142bd49ffa18ac4313701507b t5667-5668, c5626bac1a624b5ba2c357712bce254c t6170-6171,
+  657b862185944d3ca694360fa98f96e1 t961-962). A teleport, a logout or a death on the tick of the cut gives no foot; a
+  walk clicked then starts after it (ours).
+- **fixed** The Sourhog's body and the quest's step come as he leaves the world, seven ticks after sequence 8771 starts
+  (f63dde96 t7208-7215, 657b8621 t947-954, 1c2f1fe1 t5647-5654, 554f05c8 t1165-1172, c5626bac t6149-6156), for a
+  player who dealt him at least one damage of their own, whatever lands the last hit. The
+  [Wiki](https://oldschool.runescape.wiki/w/A_Porcine_of_Interest): "To kill it with rings of recoil, one damage must be
+  dealt by the player for kill credit." A kill by a ring of recoil or Vengeance alone gives neither, and another Sourhog
+  comes at once (ours; before, none came until the player left the cave). A player with damage of their own who leaves as
+  he falls (a teleport, a death, a logout) has the kill at once and finds the body on returning (ours). No public
+  recording shows a kill without own damage, one finished by a rebound, or a player leaving.
+- **open** The body is loc 40349 in f63dde96, 554f05c8 and 1c2f1fe1, and 40348 in 657b8621 and c5626bac. What decides it is not
+  known from five deaths, so it stays 40349.
 - **fixed** Foot and Sarah wire values were corrected to match source.
 
 ## Runs

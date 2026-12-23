@@ -126,9 +126,10 @@ test("the inner gates open both ways, need no key and take none", async (t) => {
 test("on foot from the inner door to the storage room and out to the vault's corridor", async (t) => {
   const f = actor(t, 44, [3575, 4604, 0], [BASE_KEY]);
   await open(f, INNER_DOOR, DOOR_AT);
-  for (let x = 3587; x < 3604; x += 8) { await h.dispatch(f, { type: "move", x, y: 4603 }); h.ticks(f, 12); }
-  await h.dispatch(f, { type: "move", x: 3604, y: 4603 });
+  for (let x = 3587; x < 3604; x += 8) { await h.dispatch(f, { type: "move", worldX: x, worldY: 4603, modifierFlags: 0 }); h.ticks(f, 12); }
+  await h.dispatch(f, { type: "move", worldX: 3604, worldY: 4603, modifierFlags: 0 });
   h.ticks(f, 12);
+  assert.deepEqual(where(f), [3604, 4603, 0], "walked to the kitchen gate");
   await open(f, GATE, KITCHEN_GATE_AT);
   assert.deepEqual(where(f), [3606, 4603, 0], "in the kitchen");
   await open(f, 50523, [3609, 4598]);
@@ -150,6 +151,60 @@ test("taking the heart ends the quest at the oasis, not shut in the vault", asyn
   assert.equal(h.quest().isComplete(f.player), true, JSON.stringify(said.slice(-3)));
   assert.deepEqual(where(f), [3505, 3036, 0], "Elias teleports the player and himself back to the Uzer Oasis");
   assert.ok(said.some((line) => line.includes("That was a close one!")), "the conversation goes on there");
+});
+
+test("whoever leaves after the rescue finishes the quest with Elias at the oasis", async (t) => {
+  const leave = {
+    "walking away": async (f) => { await h.dispatch(f, { type: "move", worldX: 3503, worldY: 3034, modifierFlags: 0 }); h.ticks(f, 6); },
+    "logging out": async (f) => {
+      f.player.getPacketSender().sendInterfaceRemoval();
+      h.PM.emitPlayerLogout({ player: f.player, username: f.player.getUsername() });
+      h.PM.emitPlayerLogin({ player: f.player, username: f.player.getUsername() });
+    },
+  };
+  const mining = (f) => f.player.getSkillManager().getExperience(h.core.Skill.MINING);
+  const baseElias = (f) => [...h.core.World.getNpcs()].filter((npc) => npc?.getOwner?.() === f.player
+    && npc.getLocation().getX() === 3341 && npc.getLocation().getY() === 3516);
+  for (const [how, go] of Object.entries(leave)) {
+    const f = actor(t, 50, [3637, 4582, 0]);
+    const xp = mining(f);
+    assert.equal(baseElias(f).length, 1, "he waits outside the base during the heist");
+    await h.clickObject(f, 50538, [3638, 4582]);
+    for (let i = 0; i < 40 && h.shown(f)?.text !== "That was a close one!"; i++) await h.continueLine(f);
+    assert.equal(h.shown(f)?.text, "That was a close one!");
+    await go(f);
+    assert.equal(h.shown(f), null, `${how} closes the chat`);
+    assert.deepEqual([h.stage(f), h.quest().isComplete(f.player), mining(f) - xp], [56, false, 0], how);
+    assert.equal(elias(f), 5, `${how}: Elias stands at the oasis`);
+    assert.equal(baseElias(f).length, 0, "and no longer outside the base");
+
+    const npc = [...h.core.World.getNpcs()].find((n) => n?.getId() === 14123);
+    await h.talk(f, npc);
+    assert.equal(h.shown(f)?.text, "That was a close one!", "he goes on from the first line after the teleport");
+    const said = await h.converse(f, async () => {});
+    assert.ok(said.some((line) => line.includes("Until we meet again.")), JSON.stringify(said.slice(-3)));
+    assert.deepEqual([h.quest().isComplete(f.player), mining(f) - xp, elias(f)], [true, 40000, 7], how);
+  }
+});
+
+test("a finished player whose save is in the vault walks out", async (t) => {
+  // The vault's doors as the map has them: opening them takes both leaves away for everybody.
+  for (const [id, at] of [[50517, [3612, 4582]], [50518, [3612, 4583]]]) {
+    if (!loc(id, at)) h.core.ObjectManager.register(new h.core.GameObject(id, tile(at), 0, 2, null), true);
+  }
+  const f = actor(t, 58, [3637, 4582, 0]);
+  await open(f, 50543, [3621, 4582]);
+  assert.deepEqual(where(f), [3613, 4582, 0], "back over the fire traps");
+  await open(f, 50517, [3612, 4582]);
+  await h.dispatch(f, { type: "move", worldX: 3609, worldY: 4582, modifierFlags: 0 });
+  h.ticks(f, 6);
+  assert.deepEqual(where(f), [3609, 4582, 0], "out through the metal doors");
+  await open(f, 50526, [3606, 4579]);
+  assert.deepEqual(where(f), [3609, 4599, 0], "through the pipe to the kitchen");
+  await open(f, GATE, KITCHEN_GATE_AT);
+  await open(f, INNER_DOOR, DOOR_AT);
+  assert.deepEqual(where(f), [3576, 4604, 0], "and out by the inner door");
+  assert.equal(h.stage(f), 58);
 });
 
 test("a lost Base key is found behind the tapestry again until it has been used", async (t) => {
@@ -199,11 +254,11 @@ test("a finished player still gets into Zemouregal's Fort and through the mastab
   assert.ok(where(outsider)[1] < 3870, `nobody gets in without the quest, at ${where(outsider)}`);
 });
 
-test("Elias is at the oasis until the heist, and gone once the quest is finished", async (t) => {
+test("Elias is at the oasis until the heist and after it, and gone once the quest is finished", async (t) => {
   const oasis = [...h.core.World.getNpcs()].filter((npc) => npc && npc.getLocation().getX() === 3505 && npc.getLocation().getY() === 3037);
   assert.deepEqual(oasis.map((npc) => npc.getId()), [14123], "the cache's own oasis Elias, shown while varbit 9658 is 5");
   const f = actor(t, 0, [3505, 3036, 0]);
-  for (const [stage, vis] of [[0, 5], [2, 5], [38, 5], [42, 6], [44, 6], [52, 6], [58, 7]]) {
+  for (const [stage, vis] of [[0, 5], [2, 5], [38, 5], [42, 6], [44, 6], [52, 6], [56, 5], [58, 7]]) {
     h.quest().setStage(f.player, stage);
     h.PM.emitPlayerLogin({ player: f.player, username: f.player.getUsername() });
     assert.equal(elias(f), vis, `stage ${stage}`);

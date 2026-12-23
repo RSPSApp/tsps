@@ -25,7 +25,9 @@
  *   46 opened the base's inner door with the Base key
  *   48 opened the vault's metal doors
  *   50 grappled over the fire traps
- *   52 took Arrav's heart (cutscene)  58 complete
+ *   52 took Arrav's heart (cutscene)
+ *   56 Elias brought the player back to the oasis; talking to him there finishes the quest
+ *   58 complete
  *
  * The stage values and the two mastaba-lever varbits (11481 north / 11482 south,
  * also from varp 4498) match QuestHelper's live mapping of the same `coa`
@@ -105,6 +107,7 @@ module.exports = function registerCurseOfArravQuest(api) {
   const STAGE_METAL_DOORS_OPEN = 48;
   const STAGE_GRAPPLED = 50;
   const STAGE_HEART_TAKEN = 52;
+  const STAGE_RESCUED = 56;
   const STAGE_COMPLETE = 58;
 
   const ELIAS_NPC_ID = NpcIdentifiers.ELIAS_WHITE; // 12610, indexed to the COA page
@@ -422,9 +425,10 @@ module.exports = function registerCurseOfArravQuest(api) {
     spawnIfMissing(GOLEM_GUARD_NPC_ID, GOLEM_TILE);
   }
 
-  /** The base Elias exists only for players on the heist (QuestHelper's stage 42+). */
+  /** The base Elias exists only for players on the heist (QuestHelper's stage 42+), until he brings them back. */
   function syncBaseElias(player) {
-    const wanted = quest.getStage(player) >= STAGE_ELIAS_DEPARTS && !quest.isComplete(player);
+    const stage = quest.getStage(player);
+    const wanted = stage >= STAGE_ELIAS_DEPARTS && stage < STAGE_RESCUED;
     const existing = baseEliasByPlayer.get(player);
     if (wanted && !existing) {
       const npc = api.spawnNpc({
@@ -473,6 +477,19 @@ module.exports = function registerCurseOfArravQuest(api) {
         "<str>promised to contact me once he had made progress.</str>",
         "",
         "<col=ff0000>QUEST COMPLETE!</col>",
+      ];
+    }
+    if (stage >= STAGE_RESCUED) {
+      // The Wiki's journal has no text for this step; the first part is its text for the finished quest.
+      return [
+        "<str>I spoke to Elias White in the Uzer Oasis and agreed to help</str>",
+        "<str>free Arrav from Zemouregal by recovering his Heart.</str>",
+        "<str>I prepared a Canopic Jar and followed the plans to</str>",
+        "<str>Zemouregal's Base in Silvarea.</str>",
+        "",
+        "<col=800000>Elias</col> arrived and distracted <col=800000>Zemouregal</col>, giving me time",
+        "to grab the <col=800000>Heart</col>. I should speak to <col=800000>Elias</col> in the",
+        "<col=800000>Uzer Oasis</col>.",
       ];
     }
     if (stage >= STAGE_MET_AT_BASE) {
@@ -812,10 +829,10 @@ module.exports = function registerCurseOfArravQuest(api) {
         ensureStage(player, STAGE_INNER_DOOR_OPEN);
         return;
       case ACTION_ELIAS_RESCUE:
-        // Wiki (rev 15429622): "Elias will teleport you and himself back to the Uzer Oasis." The vault has no
-        // other way out once the quest is over: the grapple pipes only answer during it.
+        // Wiki (rev 15429622): "Elias will teleport you and himself back to the Uzer Oasis."
         if (quest.getStage(player) >= STAGE_HEART_TAKEN && !quest.isComplete(player)) {
           player.moveTo(new Location(OASIS_LANDING.x, OASIS_LANDING.y, 0));
+          ensureStage(player, STAGE_RESCUED); // whoever leaves now can still talk to him: talkToElias
         }
         return;
       case ACTION_QUEST_COMPLETE:
@@ -842,6 +859,19 @@ module.exports = function registerCurseOfArravQuest(api) {
     ensureStage(player, STAGE_ARRAV_MET);
     startTranscript(api, player, ARRAV_NPC_ID, PAGE, "fort-invasion-talking-to-arrav-in-the-fort");
     return true;
+  }
+
+  /**
+   * Elias at the oasis after the rescue, for a player who left before the end of what he had to say.
+   * Quest Helper, TheCurseOfArrav.java: stage 58, "Talk to Elias to finish the quest." at 3505,3037. No
+   * recording shows how he starts again; he goes on from the first line after the teleport.
+   */
+  function talkToElias(event) {
+    const { npcId, player } = event;
+    if (npcId !== ELIAS_NPC_ID && npcId !== OASIS_ELIAS_NPC_ID) return false;
+    if (!player || quest.getStage(player) !== STAGE_RESCUED) return false;
+    return startTranscript(api, player, ELIAS_NPC_ID, PAGE, CUTSCENE_END_VARIANT,
+      (ending) => ending.slice(ending.findIndex((step) => step.id === ACTION_ELIAS_RESCUE) + 1), event.npc);
   }
 
   // ==========================================================================
@@ -1053,10 +1083,11 @@ module.exports = function registerCurseOfArravQuest(api) {
     }
   }
 
+  /** Like the grapple pipes, open to a finished player: a save from before the rescue can still be in the vault. */
   function handleMetalDoors(event) {
     const { player, object } = event;
     event.handled = true;
-    if (!questActive(player)) return;
+    if (!questBegun(player)) return;
     const tile = objectTile(event);
     if (tile) {
       openMetalDoors(player, object);
@@ -1068,7 +1099,7 @@ module.exports = function registerCurseOfArravQuest(api) {
   function handleGrapplePipe(event) {
     const { player, objectId } = event;
     event.handled = true;
-    if (!questActive(player)) return;
+    if (!questBegun(player)) return;
     const location = player.getLocation();
     const x = objectId === ObjectIdentifiers.PIPE_31 ? GRAPPLE_LANDING.x : STORAGE_LANDING.x;
     player.moveTo(new Location(x, location.getY(), location.getZ()));
@@ -1248,7 +1279,9 @@ module.exports = function registerCurseOfArravQuest(api) {
   // QH 06da90's 58 is the final reward dialogue; cache DB completes coa at 60.
   // Saved 58 already records that reward, not a dialogue still waiting to be played.
   function nativeProgress(stage) {
-    return stage >= STAGE_COMPLETE ? 60 : stage;
+    if (stage >= STAGE_COMPLETE) return 60;
+    // Quest Helper's 56 is the talk by the pedestal; its step for Elias at the oasis is 58.
+    return stage >= STAGE_RESCUED ? 58 : stage;
   }
 
   quest = registerQuest(api, {
@@ -1284,6 +1317,7 @@ module.exports = function registerCurseOfArravQuest(api) {
   api.onCustomEvent("curse-of-arrav:inner-door", handleInnerDoor);
   api.onCustomEvent("ladders:climb", handleClimbRequest);
   api.onNpcInteraction("Arrav", { "Talk-to": talkToArrav });
+  api.onNpcInteraction("Elias White", { "Talk-to": talkToElias });
   api.onNpcDeath(handleNpcDeath);
   api.onObjectInteraction(handleObjectInteraction);
   api.onItemOnItem(handleItemOnItem);

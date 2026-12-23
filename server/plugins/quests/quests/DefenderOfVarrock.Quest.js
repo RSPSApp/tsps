@@ -42,7 +42,7 @@
  *   owns its clicks, so a Defender of Varrock descent can be its teleport: handleBaseEnter
  *   (a base-zone hook) then runs the stage transition;
  * - the post-quest Elias lives in Curse of Arrav: varbit 9658 is 5 (the oasis) after completion,
- *   6 (the heist) and 7 (gone) as that quest goes on (eliasAfterQuest);
+ *   6 (the heist), 5 again and 7 (gone) as that quest goes on (eliasAfterQuest);
  * - the Dimintheis branches that depend on Family Pest read that quest's own state;
  * - prerequisites are enforced: 55 Smithing, 52 Hunter, Shield of Arrav (either gang),
  *   Temple of Ikov, Below Ice Mountain, Family Crest, Garden of Tranquillity, What Lies
@@ -132,6 +132,7 @@ module.exports = function registerDefenderOfVarrockQuest(api) {
   const FAMILY_PEST_KEY = "family_pest";
   const CURSE_OF_ARRAV_KEY = "curse_of_arrav";
   const CURSE_ELIAS_DEPARTS = 42; // its "Elias departs."
+  const CURSE_ELIAS_RETURNS = 56; // he brings the player back to the oasis after the heist
 
   const BIT_ENTERED_BASE = 1 << 0;
   const BIT_TRAPDOOR_UNLOCKED = 1 << 7;
@@ -714,7 +715,8 @@ module.exports = function registerDefenderOfVarrockQuest(api) {
 
   /**
    * Where The Curse of Arrav has him: the Uzer Oasis until "Elias departs." (its stage 42), then the
-   * heist, and nowhere once it is complete ("I intend to go to ground for this one."). In the rsprox
+   * heist, the oasis again after the rescue (Quest Helper: "Talk to Elias to finish the quest." at
+   * 3505,3037), and nowhere once it is complete ("I intend to go to ground for this one."). In the rsprox
    * recordings all 88 accounts that had finished it have 7, and 120 of 122 that had not started it have 5.
    */
   function eliasAfterQuest(player) {
@@ -722,7 +724,7 @@ module.exports = function registerDefenderOfVarrockQuest(api) {
     api.emitCustomEvent("quest:is-complete", curse);
     if (curse.complete) return VIS_DEPARTED;
     api.emitCustomEvent("quest:get-stage", curse);
-    return curse.stage >= CURSE_ELIAS_DEPARTS ? VIS_HEIST : VIS_OASIS;
+    return curse.stage >= CURSE_ELIAS_DEPARTS && curse.stage < CURSE_ELIAS_RETURNS ? VIS_HEIST : VIS_OASIS;
   }
 
   function syncElias(player) {

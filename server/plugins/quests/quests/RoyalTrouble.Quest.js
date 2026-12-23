@@ -1625,7 +1625,9 @@ module.exports = function registerRoyalTroubleQuest(api) {
       owner: player,
       ownerOnly: true,
     });
-    if (npc) bosses.set(player, npc);
+    if (!npc) return;
+    bosses.set(player, npc);
+    royalTroubleCombat.rise(npc);
   }
 
   function clearBoss(player) {

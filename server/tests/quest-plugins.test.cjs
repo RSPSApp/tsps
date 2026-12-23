@@ -8992,7 +8992,7 @@ test('Desert Treasure II last medallion route traps the player, requires solving
       },
       getDialogueManager: () => ({ startDialogues(chain) { dialogues.push(chain); }, reset() {}, getCurrent: () => null }),
       setEnteredAmountAction(action) { this.amountAction = action; }, getEnteredAmountAction() { return this.amountAction ?? null; },
-      moveTo(location) { this.location = location; }, sendMessage(message) { messages.push(message); },
+      moveTo(location) { this.location = location; }, sendMessage(message) { messages.push(message); }, keepForNextLogin() {},
     };
     const packets = [], dialogues = [], messages = [];
     const tick = (count = 1) => { for (let i = 0; i < count; i++) core.TaskManager.process(); };
@@ -21474,7 +21474,7 @@ test('Duke prison recovery retains earned items, kit metadata, overflow and fail
   const attrs = new Map([['quest.desert_treasure_ii.stage', 9], ['desert-treasure-ii:sucellus-prison-gear', saved]]);
   const messages = [];
   const player = { getAttribute: key => attrs.get(key), setAttribute: (key, value) => attrs.set(key, value),
-    getInventory: () => bag, getEquipment: () => worn, getBank: () => bank, sendMessage: text => messages.push(text) };
+    getInventory: () => bag, getEquipment: () => worn, getBank: () => bank, sendMessage: text => messages.push(text), keepForNextLogin() {} };
   const recover = handlers.custom.get('dt2:sucellus-prison-return-stash')[0];
   bank.items = [new Item(I.COINS, 1), new Item(I.AIR_RUNE, 1)];
   const before = JSON.stringify([bag.items, worn.items, bank.items]);
@@ -21519,7 +21519,7 @@ test('Desert Treasure II gear chests keep one two-hander, the stack limit, unnot
     const p = { inventory: container(28, bag), equipment: container(14, wearing), bank: container(4, bankItems), messages: [],
       getAttribute: key => attrs.get(key), setAttribute: (key, value) => attrs.set(key, value) };
     Object.assign(p, { getInventory: () => p.inventory, getEquipment: () => p.equipment, getBank: () => p.bank,
-      sendMessage: text => p.messages.push(text) });
+      sendMessage: text => p.messages.push(text), keepForNextLogin() {} });
     const request = { player: p, restored: false };
     recover(request);
     return { ...p, restored: request.restored };

@@ -122,6 +122,29 @@ function isThreePart(catalogue, step) {
   return catalogue.oneItem && step.family === "skillchallenge" && step.target === "none";
 }
 
+/**
+ * The Wiki's seven kinds of master step ("Treasure Trails/Full guide/Master"): anagram, coordinate, emote,
+ * Sherlock's skill challenge, Falo the Bard, hot/cold (which starts at Jorral) and the three-part cryptic.
+ */
+function kindOf(catalogue, step) {
+  if (step.falo) return "falo";
+  if (isThreePart(catalogue, step)) return "cryptic";
+  if (MASTER_PARTS.hotColdStarters.includes(step.key)) return "hotcold";
+  return step.family;
+}
+
+/**
+ * The next step, among those the player may be given. A `kindFirst` tier rolls the kind and then one of its
+ * steps; the others roll all their steps alike, which is ours: their live weights aren't published.
+ */
+function rollStep(tier, player, random) {
+  const catalogue = data(tier);
+  const steps = League.openSteps(player, catalogue.rollable);
+  if (!tier.kindFirst) return pick(steps, random);
+  const kind = pick([...new Set(steps.map(step => kindOf(catalogue, step)))], random);
+  return pick(steps.filter(step => kindOf(catalogue, step) === kind), random);
+}
+
 /** Every master cryptic but Falo's, Jorral's and Watson's is a part of a three-part step. */
 function isPart(catalogue, step) {
   return catalogue.oneItem && step.family === "cryptic" && !step.falo && !MASTER_PARTS.hotColdStarters.includes(step.key);
@@ -217,7 +240,7 @@ function stateOf(player, slot, random = Math.random) {
     return { tier, item: replacement, slot, state, step };
   }
   // A clue without a trail (a drop, box or vessel) starts one on a random step of its tier.
-  const step = pick(League.openSteps(player, data(tier).rollable), random);
+  const step = rollStep(tier, player, random);
   const state = { version: 1, token: randomUUID(), revision: 0, completed: 0, length: trailLength(tier, random, player), row: step.row, ...stepState(tier, step, random, player) };
   const replacement = stepItem(tier, step, state);
   inventory.setItem(slot, replacement);
@@ -365,7 +388,7 @@ function dismissUri(player) {
 /** A step the player may no longer be given, rolled again: the same trail, its progress kept, its step's own progress reset. */
 function rerollLocked(tier, current, random, player) {
   const { defeated, solved, image, assigned, taskDone, song, hotcold, previous, parts, found, ...carried } = current;
-  const step = pick(League.openSteps(player, data(tier).rollable), random);
+  const step = rollStep(tier, player, random);
   return { step, state: { ...carried, revision: current.revision + 1, row: step.row, ...stepState(tier, step, random, player) } };
 }
 
@@ -376,7 +399,7 @@ function nextItem(trail, random = Math.random, player = null) {
   // A step's own progress (a fight, a puzzle, master's done task, Falo's song, a hot/cold target
   // and a three-part step's parts) ends with it.
   const { defeated, solved, image, assigned, taskDone, song, hotcold, previous, parts, found, ...carried } = trail.state;
-  const step = pick(League.openSteps(player, data(trail.tier).rollable), random);
+  const step = rollStep(trail.tier, player, random);
   return { casket: false, item: stepItem(trail.tier, step, { ...carried, completed, revision: trail.state.revision + 1, ...stepState(trail.tier, step, random, player) }) };
 }
 

@@ -1,0 +1,8 @@
+{
+  "item": "World, NPCs & transport/NPC spawns",
+  "note": "2026-12-23, branch fix/ferry-loose-ends: Junior Jim (15238) stands on Limbo for everyone, plays his own talk there and takes the player to The Pandemonium. The island's duck is the recorded one (7473) and its three crabs (1553) are there. Sightings: rsprox 229/00699 (alpha), 231/911270 (beta), 235/00944 and 235/03863 (live). Jim's and the crabs' spawn tiles and wander radii are read from where they were seen; those and the trip's fade and landing are ours. Landing on Limbo by hopping worlds aboard somebody else's boat is still not built. The Fremennik warrior who sails to Weissmere belongs to The Graveyard, a quest that is not built, and is left out. Verified by server/tests/limbo-junior-jim.test.cjs. Task statuses are unchanged.",
+  "implementedIn": [
+    "server/plugins/world/ferries/Limbo.Ferries.js",
+    "server/tests/limbo-junior-jim.test.cjs"
+  ]
+}

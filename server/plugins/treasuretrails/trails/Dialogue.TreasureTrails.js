@@ -173,13 +173,13 @@ function named(text, player) {
   return require("../../npcs/NpcDialogues.plugin").formatPlayerText(out, player);
 }
 
-/** Plays spoken lines, then `onEnd` (if any) once the player has continued past them. */
+/** Plays spoken lines, then `onEnd` (if any) once the player has continued past them. A line's `animation` is its NPC's chathead sequence. */
 function play(player, npcId, spoken, onEnd) {
   // A dialogue of only an action never shows, so its action would never run.
   if (!spoken.length) { onEnd?.(); return; }
   const chain = new core.DialogueChainBuilder();
   spoken.forEach((line, index) => chain.add(line.player != null ? new core.PlayerDialogue(index, named(line.player, player)) :
-    new core.NpcDialogue(index, npcId, named(line.npc, player))));
+    new core.NpcDialogue(index, npcId, named(line.npc, player), undefined, line.animation)));
   if (onEnd) chain.add(new core.ActionDialogue(spoken.length, { execute: onEnd }));
   chain.add(new core.EndDialogue(spoken.length + 1));
   player.getDialogueManager().startDialogues(chain);
@@ -209,9 +209,12 @@ function mesbox(player, text, onEnd) {
   player.getDialogueManager().startDialogues(chain.add(new core.EndDialogue(onEnd ? 2 : 1)));
 }
 
-function itemBox(player, itemId, text) {
-  player.getDialogueManager().startDialogues(new core.DialogueChainBuilder()
-    .add(new core.ItemStatementDialogue(0, itemId, text)).add(new core.EndDialogue(1)));
+/** An item box (`itemId`, or a pair of ids for the two-item one), then `onEnd` (if any) once continued. */
+function itemBox(player, itemId, text, onEnd) {
+  const chain = new core.DialogueChainBuilder().add(Array.isArray(itemId) ? new core.DoubleItemStatementDialogue(0, ...itemId, text)
+    : new core.ItemStatementDialogue(0, itemId, text));
+  if (onEnd) chain.add(new core.ActionDialogue(1, { execute: onEnd }));
+  player.getDialogueManager().startDialogues(chain.add(new core.EndDialogue(onEnd ? 2 : 1)));
 }
 
 module.exports = { SOLVED, ALREADY_SOLVED, attach, transcript, againTranscript, firstTalkTranscript, answeredTranscript, rewardSpeech, puzzleTranscript, lines, speech, branch, wrongBranch, correctBranch, message, play, playHandOver, itemBox, mesbox };

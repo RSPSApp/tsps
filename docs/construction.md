@@ -302,8 +302,8 @@ the generic Ladders plugin's `ladders:climb`, which otherwise claims every Climb
   `poh_wallchart_4`): Construction 40, a bolt of cloth and a S.T.A.S.H blueprint, 16 experience,
   `human_poh_build_wall` and synth 938 (rsprox.net rec 2804, rev 229, ticks 4949 and 5330). View
   opens the same STASH units chart as Watson's noticeboard (ticks 5337-5338; see
-  [treasure-trails.md](treasure-trails.md)). The blueprint is Watson's (500 coins, rec 2804
-  tick 5098); his sale is not wired yet.
+  [treasure-trails.md](treasure-trails.md)). Watson sells the blueprint (500 coins, rec 2804
+  ticks 5098-5100).
 - **Build menu names:** the furniture row's name, sentence-cased ("Spice Rack" is sent as
   "Spice rack", "Oak Telescope" as "Oak telescope"; recs 271 and 2804).
 - **Crystal ball, elemental sphere, crystal of power:** change an elemental staff's element;

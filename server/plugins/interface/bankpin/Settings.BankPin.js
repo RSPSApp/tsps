@@ -80,6 +80,11 @@ function show(player, message = null) {
   sender.sendInterfaceDisplayState(u.pending, !pending);
 }
 
+/** Live's sound for an entry or answer taken: the confirm keypad, a PIN set, a coming PIN confirmed. */
+function playAccepted(player) {
+  player.getPacketSender().sendSoundEffect(Common.data.keypad.confirmSound, 1, 0, 0);
+}
+
 /** A new PIN entered twice; `done(pin)` when both match. False if the keypad is locked out. */
 function enterNew(player, done) {
   const { keypad, messages } = Common.data;
@@ -87,7 +92,7 @@ function enterNew(player, done) {
     if (Common.isSimple(first)) return show(player, messages.simple);
     // The entered-amount action is cleared after this answer; the second prompt opens next tick.
     Common.later(player, 1, () => {
-      player.getPacketSender().sendSoundEffect(keypad.confirmSound, 1, 0, 0);
+      playAccepted(player);
       Keypad.show(player, keypad.confirmTitle, (second) => {
         if (first !== second) return show(player, messages.mismatch);
         done(first);
@@ -117,6 +122,7 @@ function setPending(player, pin, days) {
   Common.set(player, "pendingAt", Common.now() + days * Common.MS_PER_DAY);
   player.sendMessage(Common.fill(Common.data.messages.set, { days }));
   show(player);
+  playAccepted(player);
 }
 
 function setPin(player) {
@@ -144,6 +150,7 @@ function askPending(player, proceed) {
       if (Common.pendingFirst(player)) {
         Common.wanted.add(player);
         player.sendMessage(Common.data.messages.stillPending);
+        playAccepted(player);
       }
       player.getPacketSender().sendInterfaceRemoval();
       proceed();
@@ -187,7 +194,7 @@ function setup(request) {
     }
     // The entered-amount action is cleared after this answer; the second prompt opens next tick.
     Common.later(player, 1, () => {
-      player.getPacketSender().sendSoundEffect(keypad.confirmSound, 1, 0, 0);
+      playAccepted(player);
       Keypad.show(player, confirmTitle, (second) => {
         if (pin !== second) {
           player.sendMessage(Common.data.messages.mismatch);

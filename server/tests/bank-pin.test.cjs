@@ -136,6 +136,7 @@ test('setting a PIN: entered twice, pending for 7 days, then active; a mismatch 
   assert.equal(player.strings[u().keypad.instruction], 'Now please enter that number again.');
   assert.deepEqual(player.sounds, [1040], 'sound 1040 as the confirm keypad opens');
   enter(player, '0042');
+  assert.deepEqual(player.sounds, [1040, 1040], 'and as the second entry matches');
   assert.equal(Common.hasPin(player), false, 'not yet');
   assert.equal(Common.pendingPin(player), true);
   assert.equal(player.strings[u().settings.status], 'PIN coming soon');
@@ -158,6 +159,7 @@ test('setting a PIN: entered twice, pending for 7 days, then active; a mismatch 
   tick();
   enter(other, '2221');
   assert.equal(Common.pendingPin(other), false);
+  assert.deepEqual(other.sounds, [1040], 'only the confirm keypad');
   assert.equal(other.strings[u().settings.message], 'Those numbers did not match. Your PIN has not been set.');
 });
 

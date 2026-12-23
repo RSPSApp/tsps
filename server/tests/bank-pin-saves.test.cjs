@@ -65,6 +65,7 @@ function settings(f) {
   Settings.show(f.player);
   return [text(f, u().status), text(f, u().delay), text(f, u().logout)];
 }
+const sounds = (f) => f.calls.filter(({ name, args }) => name === "sendSoundEffect" && args[0] === 1040).length;
 const said = (f, line) => f.messages.filter((message) => message.text === line).length;
 const openBank = (f) => f.player.getBank(0).open();
 function openExchange(f) {
@@ -169,7 +170,9 @@ test("the bank asks about a first PIN still coming once a login: Yes opens it in
   openBank(f);
   assert.equal(f.player.getInterfaceId(), SETTINGS);
   const { tick } = f;
+  assert.equal(sounds(f), 0);
   await press(f, u().yes);
+  assert.equal(sounds(f), 1, "live's sound with the answer");
   assert.deepEqual([f.player.getInterfaceId(), f.tick, said(f, "Your PIN is still pending.")], [BANK, tick, 1]);
   assert.equal(Common.get(f.player, "pendingAt"), PENDING_AT);
   f.player.getPacketSender().sendInterfaceRemoval();
@@ -188,6 +191,7 @@ test("No cancels the PIN: the bank stays closed that time and opens without a qu
   openBank(f);
   await press(f, u().no);
   assert.deepEqual([f.player.getInterfaceId(), text(f, u().status)], [SETTINGS, "No PIN set"]);
+  assert.equal(sounds(f), 0);
   assert.equal(said(f, "The pending change to your PIN has been cancelled."), 1);
   f = login(t, logout(f));
   assert.equal(Common.pendingPin(f.player), false);
@@ -239,4 +243,77 @@ for (const reply of ["yes", "no"]) test(`a PIN that takes effect while the quest
     h.tick(f);
     assert.equal(f.player.getInterfaceId(), reached);
   }
+});
+
+// Odovacar's 100 coins (Tarn's Lair): taken as the bank or the box opens, not when a PIN's keypad or question comes first.
+const COINS = 995, COLLECTION_BOX = 402, FEE_LINE = "You pay 100 coins to use the travelling bank.";
+const coins = (f) => f.player.getInventory().getAmount(COINS);
+function byOdovacar(t, save) {
+  const f = login(t, save);
+  f.odovacar = h.spawn(f, 8133, [HOME[0] + 1, HOME[1], 0]);
+  f.player.getInventory().add(new h.core.Item(COINS, 150), false);
+  return f;
+}
+const { bankOp, collectOp } = require("../plugins/npcs/Odovacar.plugin")._test;
+const talk = (target) => (f) => h.PM.emitCustomEvent("npc-dialogue:action",
+  { player: f.player, npc: f.odovacar, definition: h.core.NpcDefinition.forId(8133), action: "open_interface", target, handled: false });
+const WAYS = {
+  "Bank": [(f) => bankOp({ player: f.player, npc: f.odovacar }), BANK],
+  "Collect": [(f) => collectOp({ player: f.player, npc: f.odovacar }), COLLECTION_BOX],
+  "the talk's bank step": [talk("Bank"), BANK],
+  "the talk's collect step": [talk("Grand Exchange collection box"), COLLECTION_BOX],
+};
+for (const [way, [ask, opened]] of Object.entries(WAYS)) test(`Odovacar is paid once, as it opens: ${way}`, async (t) => {
+  const paid = (f, times) => assert.deepEqual([coins(f), said(f, FEE_LINE)], [150 - 100 * times, times]);
+  let f = byOdovacar(t, OLD_SAVES.noPin);
+  ask(f);
+  assert.equal(f.player.getInterfaceId(), opened);
+  paid(f, 1);
+
+  // A first PIN coming: closed, then No, then Yes.
+  f = byOdovacar(t, OLD_SAVES.firstPinComing);
+  ask(f);
+  assert.equal(f.player.getInterfaceId(), SETTINGS);
+  f.player.getPacketSender().sendInterfaceRemoval();
+  paid(f, 0);
+  h.tick(f); h.tick(f); h.tick(f);
+  ask(f);
+  await press(f, u().yes);
+  assert.equal(f.player.getInterfaceId(), opened);
+  paid(f, 1);
+  f = byOdovacar(t, OLD_SAVES.firstPinComing);
+  ask(f);
+  await press(f, u().no);
+  paid(f, 0);
+
+  // The keypad: a wrong PIN, then the right one.
+  f = byOdovacar(t, OLD_SAVES.pin);
+  ask(f);
+  enter(f, 2468);
+  paid(f, 0);
+  h.tick(f); h.tick(f); h.tick(f);
+  ask(f);
+  enter(f, PIN);
+  h.tick(f);
+  assert.equal(f.player.getInterfaceId(), opened);
+  paid(f, 1);
+
+  // Closed, then another bank far from him: that one is free.
+  f = byOdovacar(t, OLD_SAVES.pin);
+  ask(f);
+  f.player.getPacketSender().sendInterfaceRemoval();
+  Common.unlock(f.player);
+  f.player.setLocation(new h.core.Location(3165, 3490, 0));
+  openBank(f);
+  assert.equal(f.player.getInterfaceId(), BANK);
+  paid(f, 0);
+
+  // The coins gone by the time the PIN is entered.
+  f = byOdovacar(t, OLD_SAVES.pin);
+  ask(f);
+  f.player.getInventory().delete(COINS, 100);
+  enter(f, PIN);
+  h.tick(f);
+  assert.notEqual(f.player.getInterfaceId(), opened);
+  assert.deepEqual([coins(f), said(f, FEE_LINE)], [50, 0]);
 });

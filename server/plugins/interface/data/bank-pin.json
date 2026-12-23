@@ -21,7 +21,7 @@
     "newInstruction": "Please choose a new FOUR DIGIT PIN using the buttons below.",
     "_again": "Calibrated: the second entry when setting or changing a PIN.",
     "again": "Now please enter that number again.",
-    "_confirmSound": "Recorded: sound 1040 plays as the confirm keypad opens.",
+    "_confirmSound": "Recorded: sound 1040 plays as the confirm keypad opens, when its entry matches (rsprox 240/911359 t34, 241/900121 t2687) and on Yes to the question about a coming PIN (240/911360 t34, 240/911362 t959).",
     "confirmSound": 1040
   },
   "_guardTitles": "The keypad's title for each \"bank-pin:guard\" feature. Recorded: grand-exchange (rsprox 3250), bond (1375), poh-building-mode (a house portal's Build mode, rsprox 2593), boat-recovery (a shipwright's Recover-boat, rsprox 1037). Anything else shows the bank's title, uncalibrated.",

@@ -87,6 +87,11 @@ Not in the captures, so these follow the Wiki transcript or are guesses:
   Closing it answers nothing, and the next try asks again (241/900125 t3392-3395). No cancels the PIN and shows the settings
   (the button's words are live's; what follows is ours). Deposit boxes and the other things the PIN guards don't ask: no
   recording has them.
+- **Sound 1040** plays as the confirm keypad opens, when its entry matches (240/911359 t34, 241/900121 t2687) and on Yes to
+  the question about a coming PIN (240/911360 t34, 240/911362 t959). Ironman
+  setup's matching entry has none (241/900087 t857); that a changed PIN's plays it is ours.
+- **Odovacar** (Tarn's Lair) takes his 100 coins as the bank or the collection box opens, so a keypad or a question that is
+  closed, or answered No, costs nothing. Ours: no recording or Wiki text shows him with a PIN.
 - **Defaults:** 3 days and "Lock after 5 minutes offline" (240/911359, 241/900121). They were 7 days and "Always lock", and a
   save left out a value equal to its default. A save from then has no `bank-pin:settings`: at its first login a player with a
   PIN, or one coming, gets the old value for each setting the save doesn't hold, and the mark is saved. Since then a picked

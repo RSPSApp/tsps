@@ -1,0 +1,5 @@
+{
+  "item": "Quests/Troll Stronghold",
+  "note": "2026-12-22, branch fix/troll-stronghold-chat-heads-rsprox-parity: the recorded lines of the quest's talks, and of Denulth's, Dunstan's and Tenzing's after it, have live's chat heads (rsprox.com ddea51bff7a64971af5b0ad9cd810bb4, eccb0e8991794333b2b680e655c7bfc1, 13e499ba511e42998cd4ae7c54da083c, 6246aaf50a0b49e09046af97d38ae021; they agree on every shared line; rsprox.net 740, 741, 3250 and 3252, all after the quest, whose heads during it are inferred from the same words). The lines no public recording shows keep the default head and are listed in the quest's README. Existing task statuses are unchanged.",
+  "implementedIn": ["server/plugins/quests/data/troll-stronghold-chatheads.json", "server/tests/troll-stronghold-chat-heads.test.cjs"]
+}

@@ -26,6 +26,7 @@
  * Exit and the Secret Door outside are the back way in and out.
  */
 const guardPickpocket = require("../data/troll-stronghold-pickpocket.json");
+const CHATHEADS = require("../data/troll-stronghold-chatheads.json");
 const guardAttempts = new WeakMap();
 // Select the result locally: generic condition hooks can answer these prose
 // conditions for other quests before this quest sees its own attempt.
@@ -631,7 +632,7 @@ module.exports = function registerTrollStrongholdQuest(api) {
     const { player, npc, npcId } = event;
     const line = PRISONER_LINES.get(npcId);
     if (!line || !npc || !inPrisonCells(npc.getLocation())) return false;
-    startDialogue(api, event, [{ type: "line", ...line }], {},
+    startDialogue(api, event, [{ type: "line", ...line, expression: CHATHEADS[line.speaker][line.text] }], {},
       { player, npc, npcId, definition: event.definition });
     return true;
   }
@@ -726,8 +727,7 @@ module.exports = function registerTrollStrongholdQuest(api) {
 
   /**
    * Doors' arena gates ask before opening. Dad speaks up as the entrance opens (ddea51bf t506, eccb0e89 t467,
-   * 13e499ba t7426, 6246aaf5 t22021; there with chat head 614, here with the default 589); he won't let anyone
-   * out through the north gate who hasn't defeated him.
+   * 13e499ba t7426, 6246aaf5 t22021); he won't let anyone out through the north gate who hasn't defeated him.
    */
   function guardArenaGate(request) {
     const { player, objectId } = request;
@@ -974,6 +974,20 @@ module.exports = function registerTrollStrongholdQuest(api) {
     }
   }
 
+  /** The pages Denulth and Dunstan talk from once the quest is complete; Tenzing has his before it as well. */
+  const PAGES_AFTER_THE_QUEST = new Set(["Denulth", "Dunstan"]);
+  const TENZING_PAGE = "Tenzing";
+
+  /** The recorded chat head of a line in this quest's talks and in those after it; a line no public recording shows keeps the default. */
+  function setRecordedHead(request) {
+    const { player, step, definition } = request;
+    const page = request.playing?.page;
+    if (page !== PAGE && page !== TENZING_PAGE && !(PAGES_AFTER_THE_QUEST.has(page) && quest.isComplete(player))) return;
+    const speaker = typeof step.player === "string" ? "player" : step.speaker ?? definition?.getName();
+    const head = CHATHEADS[speaker]?.[step.player ?? step.npc ?? step.text];
+    if (head !== undefined) request.expression = head;
+  }
+
   function handleAction(event) {
     const { player, npc, npcId, stepId } = event;
     if (npcId === DUNSTAN_NPC_ID && stepId === BUY_LAW_TALISMAN_ACTION_ID) {
@@ -1089,6 +1103,7 @@ module.exports = function registerTrollStrongholdQuest(api) {
   api.onCustomEvent("npc-drops:context", withholdPrisonKey);
   api.onCustomEvent("npc-dialogue:hook", handleStartHook);
   api.onCustomEvent("npc-dialogue:line", wakePickpocketGuard);
+  api.onCustomEvent("npc-dialogue:line", setRecordedHead);
   api.onCustomEvent("npc-dialogue:action", handleAction);
   api.onNpcDeath(handleNpcDeath);
   api.onPlayerLogin(handleLogin);

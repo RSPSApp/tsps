@@ -26,6 +26,9 @@ Public recordings on rsprox.com, all normal worlds, each playing the quest from 
 | eccb0e8991794333b2b680e655c7bfc1 | 2026-12-11 | 243 | t277 | t1504 |
 | ddea51bff7a64971af5b0ad9cd810bb4 | 2026-12-14 | 243 | t323 | t1282 |
 
+On rsprox.net, normal worlds, revision 233 (September 2025), of players who had finished the quest: 740 and 741 (Eadgar and
+Godric in their cells), 3250 (Denulth), 3252 (Dunstan and Tenzing).
+
 ## Findings
 
 Audit for issue [#1983](https://github.com/RSPSApp/tsps/issues/1983) against the Wiki and rsprox
@@ -37,6 +40,23 @@ captures 3, 738-742 and 1633 (none of those shows Dad's arena).
   attack; he surrenders ("Stop! You win.") instead of dying, which advances the quest; only
   "Prepare to die!" kills him and turns the spectators on the player; afterwards he can't be
   attacked or talked to.
+- Fixed: the recorded lines of the quest's talks, and of Denulth's, Dunstan's and Tenzing's after it, have live's chat
+  heads. The quest's own lines are in the four recordings above, which agree on each line they share ("I'll be going
+  now." is in ddea51bf t619 and eccb0e89 t613 only). Denulth's other answers and goodbye (3250 t11572-11966), Dunstan's
+  spikes and anvil (3252 t1997-2291), Tenzing's menu (3252 t6079-6797) and the prisoners' lines (740 t1789, t1851; 741
+  t68) are recorded only after the quest; that they look the same before and during it is inferred from the same words.
+- Open: these lines are in no public recording and keep the default head, 589. Both sites were searched by exact text
+  and by speaker, and every line these speakers say in a public recording was listed.
+  - Denulth: "...and?", "Hurry, friend. Find a way to free Godric!", "Oh, what great news! ..."; to him: "I'm sorry to hear
+    that.", "I've found my way into the prison.", "That's all.", "I have freed Godric!".
+  - Dunstan: "Have you managed to rescue Godric yet?", "Please hurry! ...", "Looks like you don't have enough money ...",
+    "Looks like you don't have any room ..."; to him: "No thanks...".
+  - Tenzing: "Hello again traveller. ..."; to him: "Hello Tenzing!", "I don't have the money on me.".
+  - Dad: "What tiny human do in troll arena? ...", "Troll named after first thing try to eat!", "Coward. ..."; to him: "Why
+    are you called Dad?", "I accept your challenge!", "Eek! No thanks.", "I'm not done yet! Prepare to die!".
+- Open: after the quest Dunstan answers "How is your son getting on?" with "He was captured by those blasted trolls! ..."
+  and "Talk to Denulth, ..."; live says "He is getting on fine! ..." (3252 t2062, head 569). Paying for his law talisman
+  ends the talk before the coins change hands; live hands it over (3252 t1953-1954).
 - Fixed: the arena entrance and exit open (pass-through gates); Dad blocks the exit until beaten.
 - Fixed: the pass tunnel comes out at the end it leads to (ddea51bf t665, t690; eccb0e89 t658, t684;
   13e499ba t7545, t7568; 6246aaf5 t22211, t22239). The way back is inferred; no public recording shows it.
@@ -49,7 +69,7 @@ captures 3, 738-742 and 1633 (none of those shows Dad's arena).
   t467, t640; 13e499ba t7426, t7519; 6246aaf5 t22021, t22185). The rest of his challenge is in his
   Talk-to. The exit's east leaf is inferred, and so is what a player who has not started hears: the
   line, without its varbit. At all eight ticks live's player steps through as the leaf opens; ours
-  follows a tick later, as at every gate here. His chat head there is 614; ours is the default, 589.
+  follows a tick later, as at every gate here.
 - Fixed: the Trollheim thrower path is multi-combat (Wiki multicombat map, capture 1633), and the
   throwers hold their tiles while throwing instead of chasing players down the mountain.
 - Fixed: a Troll general dropped two prison keys (the drop table's and the quest's own).
@@ -78,7 +98,6 @@ captures 3, 738-742 and 1633 (none of those shows Dad's arena).
   13e499ba t8196, 6246aaf5 t22878; Eadgar: t1090, t1196, t8203, t22885). Eadgar is back in his cell 59
   ticks later (ddea51bf t1181, eccb0e89 t1286); Godric's return is not in a public recording and is
   given the same time.
-- Open: the thanks' chat head plays animation 589; at those eight ticks live plays 567.
 - Fixed: the prison's Exit and the Secret Door work; the Trollheim advanced rocks (loc 16523)
   follow capture 3 and no longer strand players on the ledge.
 - Fixed: the reward has live's jingle (152), talisman model and three lines (ddea51bf t1282, eccb0e89

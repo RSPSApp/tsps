@@ -777,6 +777,30 @@ test("the stunted gorilla leaves with a player who logs out and is there again a
   assert.equal(ownNpcs(back, 7098).length, 1);
 });
 
+test("after the quest the trapdoor and the passage lead to the hunter area, and its passage back", async (t) => {
+  h.core.RegionManager.loadMapFiles(2910, 9120);
+  const unfinished = actor(t, [2510, 9212, 1], [], 110);
+  await click(unfinished, 28813, 2510, 9213, "Enter", 6);
+  assert.deepEqual(position(unfinished), [2510, 9212, 1]);
+
+  const f = actor(t, [2714, 2787, 0], [KRUK_GREEGREE], 195);
+  h.PM.emitPlayerLogin({ player: f.player, username: f.player.getUsername() });
+  await click(f, 28810, 2714, 2788, "Investigate", 4);
+  await h.choose(f, "Yes.");
+  ticks(2);
+  assert.deepEqual(position(f), [2509, 9169, 1]);
+  await input(f, { type: "move", worldX: 2505, worldY: 9189, modifierFlags: 0, run: true }, 20);
+  await hold(f, KRUK_GREEGREE);
+  await click(f, 28724, 2504, 9190, "Swing across", 22);
+  await click(f, 28813, 2510, 9213, "Enter", 15);
+  assert.deepEqual(position(f), [2911, 9095, 0]);
+  assert.equal(h.core.RegionManager.blocked(f.player.getLocation(), null), false);
+  assert.equal(formOf(f), "kruk");
+  assert.equal(ownNpcs(f, 7098).length, 0);
+  await click(f, 28683, 2911, 9093, "Enter", 6);
+  assert.deepEqual(position(f), [2510, 9212, 1]);
+});
+
 /** In the laboratory as Kruk, upstairs; from stage 85 on the gorilla. */
 async function inLab(t, stage, attributes = {}) {
   h.core.RegionManager.loadMapFiles(2207, 5450);

@@ -1,0 +1,4 @@
+{
+  "item": "Quests/Monkey Madness II",
+  "note": "2026-12-23, branch fix/monkey-madness-2-messages: the Airship Platform's crate gives one satchel a search, the satchels can be inspected and used on the weak points, and the crate, barrel, satchels and weak points say the transcript's words; after the quest the jungle grass, the monkeybars and the passage lead to the hunter area and its passage back (Wiki, cache). Open: riding the stunted gorillas in the hunter area. Verified by server/tests/mm2-platform-native.test.cjs, mm2-kruk-dungeon-native.test.cjs and qh728-q076.test.cjs. Task statuses are unchanged."
+}

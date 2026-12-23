@@ -118,10 +118,12 @@ module.exports = function registerMonkeyMadnessIIQuest(api) {
   const {
     CacheDefinitions,
     CombatType,
+    DialogueChainBuilder,
     Equipment,
     GameObject,
     Item,
     ItemIdentifiers,
+    ItemStatementDialogue,
     Location,
     NpcIdentifiers,
     ObjectIdentifiers,
@@ -447,6 +449,10 @@ module.exports = function registerMonkeyMadnessIIQuest(api) {
   // Ours: the free tile beside the rowboat's guard (2693,2784); no source shows where the boat puts the player down.
   const ROWBOAT_LANDING = new Location(2694, 2784, 0);
   const LAB_ENTRY = new Location(2207, 5447, 0);
+  // The laboratory's destroyed copy, map square 45_142 (Wiki), with its passage (28683) at (2911,9093): the same tile
+  // beside the passage as in the laboratory.
+  const HUNTER_AREA_ENTRY = new Location(2911, 9095, 0);
+  const HUNTER_AREA_MIN_X = 2880;
   // The free tile before the passage in Kruk's Dungeon (28813 at 2510,9213).
   const LAB_PASSAGE_LANDING = new Location(2510, 9212, 1);
   // Quest Helper: the stunted gorilla stands in the holding area on the ground floor (25369 at 2213,5464).
@@ -476,7 +482,6 @@ module.exports = function registerMonkeyMadnessIIQuest(api) {
   const GRAND_TREE_KING = new Location(2465, 3496, 0);
   const AWOWOGEI_SPAWN = new Location(2803, 2764, 0);
 
-  const SATCHELS_PER_RUN = 6;
   const START_SKILLS = [
     [Skill.SLAYER, 69],
     [Skill.CRAFTING, 70],
@@ -1216,6 +1221,12 @@ module.exports = function registerMonkeyMadnessIIQuest(api) {
     const { player, stepId } = event;
     if (!DIALOGUE_NPC_IDS.has(event.npcId)) return;
     switch (stepId) {
+      case "0nwKH7": // the gas cylinder, before a satchel
+      case "wm0Hol": // the gas cylinder, with one
+      case "BjBkP7": // the floorboards
+      case "XSBU2U": // rowing away from the platform
+        event.box = { statement: true }; // text boxes in the transcript; the platform's other words are chat messages
+        return;
       case "1cZ5q5": // Anita's handkerchief returned
         player.getInventory().deleteNumber(HANDKERCHIEF_ITEM, 1);
         advance(player, STAGE_ANITA);
@@ -1549,7 +1560,7 @@ module.exports = function registerMonkeyMadnessIIQuest(api) {
     if (LAB_PASSAGE_IDS.has(objectId) && option === "Enter") {
       event.handled = true;
       const location = event.location ?? {};
-      if ((location.y ?? 0) > 9000) {
+      if ((location.y ?? 0) > 9000 && (location.x ?? 0) < HUNTER_AREA_MIN_X) {
         enterLab(player);
       } else if (ridesInLab(player)) {
         // Wiki (Stunted demonic gorilla): to leave by the passage "the player must first disembark the gorilla in a
@@ -1603,10 +1614,13 @@ module.exports = function registerMonkeyMadnessIIQuest(api) {
     if (objectId === SATCHEL_CRATE_ID && option === "Search") {
       event.handled = true;
       if (stageOf(player) < STAGE_PLATFORM || stageOf(player) >= STAGE_SHIPS_SABOTAGED) return;
-      const missing = SATCHELS_PER_RUN - player.getInventory().getAmount(SATCHEL_ITEM)
-        - player.getInventory().getAmount(FILLED_SATCHEL_ITEM);
-      if (missing > 0) addItem(player, SATCHEL_ITEM, missing);
-      player.sendMessage("You take satchels from the crate.");
+      if (player.getInventory().getFreeSlots() < 1) {
+        player.sendMessage("You don't have enough inventory space."); // the common wording, as no source has this one
+        return;
+      }
+      // One a search, by the transcript's words. Wiki (Crate): "Players can take as many satchels as they like".
+      addItem(player, SATCHEL_ITEM);
+      play(player, NpcIdentifiers.MONKEY_GUARD_4, "chapter-iii-searching-the-crate");
       return;
     }
     if (objectId === EXPLOSIVE_BARREL_ID && option === "Search") {
@@ -1614,12 +1628,13 @@ module.exports = function registerMonkeyMadnessIIQuest(api) {
       if (stageOf(player) < STAGE_PLATFORM || stageOf(player) >= STAGE_SHIPS_SABOTAGED) return;
       const emptySatchels = player.getInventory().getAmount(SATCHEL_ITEM);
       if (emptySatchels < 1) {
-        player.sendMessage("You need an empty satchel before filling it with explosives.");
+        player.sendMessage("You need something to pack the explosives into.");
         return;
       }
+      // Quick guide: "Click the barrel to fill all 6 satchels."
       player.getInventory().deleteNumber(SATCHEL_ITEM, emptySatchels);
       addItem(player, FILLED_SATCHEL_ITEM, emptySatchels);
-      player.sendMessage("You fill your empty satchels with explosives.");
+      player.sendMessage("You pack some explosives into the satchel.");
       return;
     }
     if (SABOTAGE_TARGET_INDEX.has(objectId) && option === "Investigate") {
@@ -1700,7 +1715,8 @@ module.exports = function registerMonkeyMadnessIIQuest(api) {
     const lostPaw = stage === STAGE_KRUK_KILLED && !ownsItem(player, KRUKS_PAW_ITEM);
     // From Garkor's order on the way to the laboratory stays open until its work is done.
     const toLab = stage >= STAGE_GARKOR_LAB && stage < STAGE_GARKOR_AFTER_LAB;
-    if (stage === STAGE_ARCHER_ASKED || lostPaw || toLab) {
+    // Wiki (Maniacal monkey (Hunter)): after the quest the same way leads to the hunter area.
+    if (stage === STAGE_ARCHER_ASKED || lostPaw || toLab || stage >= STAGE_COMPLETE) {
       api.sendMultiChatboxPrompt(player, "Enter the hidden trapdoor?", "Yes.", () => {
         player.moveTo(DUNGEON_ENTRY);
         player.sendMessage("You enter the Ape Atoll dungeon.");
@@ -1733,6 +1749,10 @@ module.exports = function registerMonkeyMadnessIIQuest(api) {
     if (stage >= STAGE_LAB_ARRIVED && stage < STAGE_GARKOR_AFTER_LAB) {
       player.moveTo(LAB_ENTRY);
       if (stage === STAGE_LAB_ARRIVED) spawnLabGorillas(player);
+      return;
+    }
+    if (stage >= STAGE_COMPLETE) {
+      player.moveTo(HUNTER_AREA_ENTRY.clone());
       return;
     }
     player.sendMessage("You see a long passage ahead.");
@@ -1786,20 +1806,26 @@ module.exports = function registerMonkeyMadnessIIQuest(api) {
       player.sendMessage("Sabotaging this would be pointless.");
       return;
     }
-    if (!hasItem(player, FILLED_SATCHEL_ITEM)) {
-      play(player, NpcIdentifiers.MONKEY_GUARD_4, investigateVariant(objectId));
-      return;
-    }
     const index = SABOTAGE_TARGET_INDEX.get(objectId);
     const mask = attribute(player, PLANTED_MASK_ATTRIBUTE);
     const bit = 1 << index;
+    const carrying = hasItem(player, FILLED_SATCHEL_ITEM);
     if (mask & bit) {
-      player.sendMessage("A charge is already planted here.");
+      const cylinder = objectId === ObjectIdentifiers.GAS_CYLINDER || objectId === ObjectIdentifiers.GAS_CYLINDER_2;
+      play(player, NpcIdentifiers.MONKEY_GUARD_4, cylinder && !carrying
+        ? "chapter-iii-investigating-gas-cylinder-investigating-after-placing-an-explosive-on-it"
+        : "chapter-iii-planting-a-filled-satchel-attempting-to-place-another-satchel-on-the-same-thing");
+      return;
+    }
+    if (!carrying) {
+      // The supports' section starts with a step the transcript marks as missing.
+      play(player, NpcIdentifiers.MONKEY_GUARD_4, investigateVariant(objectId),
+        (steps) => steps.filter((step) => step.type !== "missing"));
       return;
     }
     player.setAttribute(PLANTED_MASK_ATTRIBUTE, mask | bit);
     player.getInventory().deleteNumber(FILLED_SATCHEL_ITEM, 1);
-    player.sendMessage("You plant a satchel of explosives.");
+    player.sendMessage("You carefully strap down the satchel of explosives.");
     if (platformRigged(player)) play(player, NpcIdentifiers.MONKEY_GUARD_4, "chapter-iii-after-planting-the-last-explosive");
   }
 
@@ -1909,6 +1935,12 @@ module.exports = function registerMonkeyMadnessIIQuest(api) {
       play(player, GLOUGH_LAB_ID, `${LAB}returning-the-gem-to-the-device`);
       return;
     }
+    // Quick guide: "Use a satchel on the weakened floorboards."
+    if (SABOTAGE_TARGET_INDEX.has(objectId) && itemId === FILLED_SATCHEL_ITEM) {
+      event.handled = true;
+      plantCharge(player, objectId);
+      return;
+    }
     if (objectId !== CANDLES_ID) return;
     if (itemId === MYSTERIOUS_NOTE_LEMON_ITEM) {
       event.handled = true;
@@ -2009,6 +2041,14 @@ module.exports = function registerMonkeyMadnessIIQuest(api) {
       // Wiki (Royal seed pod): it "can teleport up to level 30 wilderness"; the usual teleport rules apply otherwise.
       if (!TeleportHandler.checkReqs(player, SEED_POD_LANDING, SEED_POD_WILDERNESS_LIMIT)) return;
       TeleportHandler.confirm(player, SEED_POD_LANDING, () => seedPodTeleport(player), SEED_POD_WILDERNESS_LIMIT);
+      return;
+    }
+    if (option === "inspect" && (itemId === SATCHEL_ITEM || itemId === FILLED_SATCHEL_ITEM)) {
+      event.handled = true;
+      // The transcript has a picture of the satchel beside the words.
+      const text = itemId === SATCHEL_ITEM ? "The satchel is empty." : "The satchel is primed with explosives.";
+      player.getDialogueManager().startDialogues(
+        new DialogueChainBuilder().add(new ItemStatementDialogue(0, itemId, text)));
       return;
     }
     if (option !== "read") return;

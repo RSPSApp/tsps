@@ -526,8 +526,8 @@ test('ship sabotage satchels can be refilled after some have already been plante
   assert.equal(p.items.get(I.SATCHEL_2) ?? 0, 6, 'only the remaining empty satchels are filled');
 
   p.getInventory().deleteNumber(I.SATCHEL_2, 3);
-  object(harness, p, O.CRATE_237, 'Search');
-  assert.equal(p.items.get(I.SATCHEL) ?? 0, 3, 'crate replaces used satchels');
+  for (let i = 0; i < 3; i++) object(harness, p, O.CRATE_237, 'Search');
+  assert.equal(p.items.get(I.SATCHEL) ?? 0, 3, 'the crate gives one a search');
   object(harness, p, O.BARREL_136, 'Search');
   assert.equal(p.items.get(I.SATCHEL) ?? 0, 0);
   assert.equal(p.items.get(I.SATCHEL_2) ?? 0, 6, 'the empty replacements can be filled and used');
@@ -676,7 +676,7 @@ test('stage 0 to completion through the registered handlers and transcripts', ()
     drive(p, ["What's going on here?", 'Construction platform?', 'Can I visit the platform?']);
     assert.deepEqual(p.moves.at(-1), [2066, 5404, 1]);
 
-    object(harness, p, O.CRATE_237, 'Search');
+    for (let i = 0; i < 6; i++) object(harness, p, O.CRATE_237, 'Search');
     assert.equal(p.items.get(I.SATCHEL) ?? 0, 6);
     object(harness, p, O.BARREL_136, 'Search');
     assert.equal(p.items.get(I.SATCHEL) ?? 0, 0);

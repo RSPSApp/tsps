@@ -33,6 +33,8 @@ guide), its map of the platform, Quest Helper and the cache's collision map.
 - 22 Monkey Guards patrol the walkways and turn back at the ends. A player one sees is thrown into the
   sea and is back at the start, and so is one who stands in a guard's way past a bend; filled satchels
   become empty, planted charges and empty satchels stay.
+- The crate gives one empty satchel a search, the barrel fills every empty one at once, and a filled one
+  is planted by using it on a weak point or investigating it. The words are the transcript's.
 - The vines on plane 2 (28654) cross the gap both ways, for 2 Agility experience.
 - The ladder (28620) leads to the boat at any time. The sabotage is done when the player leaves by it
   with all six charges planted; after that the boat no longer goes there.
@@ -53,6 +55,11 @@ stairs (12263), and steps off on a holding area. The passage leads back to Kruk'
 - On the gorilla the player has its levels (Wiki: "using your stunted gorilla's stats"): Attack 180,
   Strength 90 and Defence 110, from the cache's rider, `mm2_player_gorilla` (7099).
 - After a logout only the gorillas still to be beaten are there.
+
+After the quest the same way leads to the hunter area ([Maniacal monkey (Hunter)](https://oldschool.runescape.wiki/w/Maniacal_monkey_(Hunter)):
+"investigating the jungle grass", over the monkeybars, "then continue north through the passage"). The player
+lands at (2911, 9095), the tile beside the passage as in the laboratory (ours).
+Riding the stunted gorillas there is not built: a trap needs only the greegree.
 
 ### Glough (Chapter V)
 

@@ -278,8 +278,8 @@ test("the plague house with the warrant: the mourner talks first, the sneak-in w
   assert.equal(messages.length, 0);
   player.getDialogueManager().reset();
   const sneak = action(player, core.NpcIdentifiers.MOURNER, "uflJGj");
-  assert.deepEqual(sneak.box, { statement: true });
-  assert.ok(until(() => at(player)[1] === 3272, 4), "into the house (tick 734)");
+  assert.deepEqual([sneak.handled, sneak.end], [true, true], "the mourners confer first");
+  assert.ok(until(() => at(player)[1] === 3272, 6), "into the house (tick 734)");
 });
 
 test("Elena's cell door: locked from outside, the key lets the player in, out freely", (t) => {

@@ -101,7 +101,12 @@ without the key it is "The door is locked." with sound 2402 and her plea (762), 
 **The warrant (716-736).** At the door the mourner speaks first (no black cross box). Talking to
 him: the warrant line, "This is highly irregular. Please wait...", then he turns to the other
 mourner (2534,3273) and asks overhead, two ticks later the answer, the box, and the player walks
-in on 2540,3272. Both mourners stand still throughout.
+in on 2540,3272. Both mourners stand still throughout. At the door it goes the same way: six public
+recordings close the chat on his last line, have him ask two ticks later, and two after that show the answer,
+the box and the step together (4d03aefa t1322-1326). Ours: a player who dies, leaves, teleports or loses the
+warrant meanwhile, also on the way to the door, stays out, and one who drops it before "This is highly irregular..." or
+on it hears no more. On live the first line is heard from beside the door and the player steps onto the doorway as it is
+continued (4d03aefa t1309-1315 and three more); ours walks onto it first, by the shared door code.
 
 **Elena.** As her last line is continued the screen fades out; three ticks later stage 28 and the two
 varbits come with the fade back in (six public recordings, 4d03aefa t1391-1394). Ours: a click on her in the dark

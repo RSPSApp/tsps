@@ -1,0 +1,4 @@
+{
+  "item": "Quests/Plague City",
+  "note": "2026-12-23, branch fix/plague-city-rsprox-parity: with the warrant the chat closes on the mourner's last line, he asks the other mourner two ticks later, and the answer, the box and the step inside come together two ticks after that, at the door as when talking to him. A player who dies, leaves, begins a teleport or loses the warrant before or during it stays out. All six public rsprox.com recordings (revisions 241 to 243, normal worlds) agree. Verified by server/tests/plague-city-warrant.test.cjs. Existing task statuses unchanged."
+}

@@ -156,6 +156,8 @@ module.exports = function registerPlagueCityQuest(api) {
   const MILLI_CRY_ANIMATION = 12039; // gnome_cry with her "*sniff*", tick 454
   const LOCKED_SOUND = 2402; // the basement door without the key, tick 762
 
+  const MOURNERS_TALK_TICKS = 2;
+
   const SEWER_LANDING = [2518, 9759, 0]; // tick 191
   const MUD_PILE_TOP = [2566, 3331, 0]; // tick 878
   const PIPE_FOOT = [2514, 9739, 0];
@@ -646,12 +648,11 @@ module.exports = function registerPlagueCityQuest(api) {
       event.handled = true;
       return;
     }
-    if (stepId === "uflJGj" && stage === STAGE_HAVE_WARRANT && held(player, WARRANT_ITEM_ID)) sneakIn(player);
-    // Ticks 729-734: talking to the mourner, the two of them still talk overhead before the box.
-    if (stepId === "0kLoiV" && stage === STAGE_HAVE_WARRANT && held(player, WARRANT_ITEM_ID)) {
-      event.handled = true;
-      event.end = true;
-      mournersConfer(player, () => {
+    // At the door and talking to the mourner alike: the chat closes, the two of them talk overhead, then the box.
+    // Without the warrant by then the chat just closes.
+    if (["uflJGj", "0kLoiV"].includes(stepId)) {
+      endAction(event);
+      if (mayEnter(player)) mournersConfer(player, () => {
         statement(player, event.text);
         sneakIn(player);
       });
@@ -696,24 +697,42 @@ module.exports = function registerPlagueCityQuest(api) {
       open();
       return;
     }
-    // Ours: a player talking to the mourner from beside the doorway walks onto it first.
-    player.getMovementQueue().reset().addSteps(new Location(PLAGUE_HOUSE_FRONT_DOOR.x, PLAGUE_HOUSE_FRONT_DOOR.y, 0));
-    let ticks = 6;
+    // Ours: a player talking to the mourner from beside the doorway walks onto it first. One who walks or is moved elsewhere,
+    // dies, begins a teleport or loses the warrant on the way stays out.
+    const doorway = new Location(PLAGUE_HOUSE_FRONT_DOOR.x, PLAGUE_HOUSE_FRONT_DOOR.y, 0);
+    player.getMovementQueue().reset().addSteps(doorway);
+    let left = location.getDistance(doorway);
     const step = () => {
-      if (at(player.getLocation(), PLAGUE_HOUSE_FRONT_DOOR.x, PLAGUE_HOUSE_FRONT_DOOR.y)) open();
-      else if (--ticks > 0) later(player, 1, step);
+      const now = player.getLocation().getDistance(doorway);
+      if (!mayEnter(player) || now >= left) return;
+      if (at(player.getLocation(), doorway.getX(), doorway.getY())) return void open();
+      left = now;
+      Scenes.later(player, 1, step);
     };
-    later(player, 1, step);
+    Scenes.later(player, 1, step);
   }
 
-  /** The mourner by the door turns to the other one and asks; two ticks later the answer (ticks 732, 734). */
+  /** Whether the mourners' talk still lets the player in: there, with the warrant. */
+  function mayEnter(player) {
+    return present(player) && quest.getStage(player) === STAGE_HAVE_WARRANT && held(player, WARRANT_ITEM_ID);
+  }
+
+  /**
+   * Six public recordings (4d03aefa t1322-1326): two ticks after the chat closes the mourner by the door turns to the
+   * other one and asks; two ticks later the answer, with the box and the step inside. A player who has died, left or
+   * lost the warrant meanwhile stays out.
+   */
   function mournersConfer(player, then) {
     const [byDoor, other] = plagueHouseMourners(player);
     player.getMovementQueue().reset();
-    later(player, 2, () => {
+    const from = player.getLocation().clone();
+    const waits = () => mayEnter(player) && player.getLocation().equals(from);
+    Scenes.later(player, MOURNERS_TALK_TICKS, () => {
+      if (!waits()) return;
       if (byDoor && other) byDoor.setPositionToFace(other.getLocation());
       byDoor?.forceChat("Hey... I've got someone here with a warrant from Bravek, what should we do?");
-      later(player, 2, () => {
+      Scenes.later(player, MOURNERS_TALK_TICKS, () => {
+        if (!waits()) return;
         if (byDoor && other) other.setPositionToFace(byDoor.getLocation());
         other?.forceChat("Well you can't let them in...");
         then();
@@ -772,6 +791,7 @@ module.exports = function registerPlagueCityQuest(api) {
     }
     if (ALRENA_NPC_IDS.has(npcId) && says("Yes I've got some here.")) needs(event, (who) => held(who, DWELLBERRIES_ITEM_ID));
     if (BRAVEK_NPC_IDS.has(npcId) && says("Try this.")) needs(event, hasCure);
+    if (event.playing?.page === PAGE && says("This is highly irregular.")) needs(event, (who) => held(who, WARRANT_ITEM_ID));
     if (npcId === MILLI_REHNISON_NPC_ID && says("*sniff*")) whenShown(event, () => event.npc?.performAnimation?.(new Animation(MILLI_CRY_ANIMATION)));
     if (ELENA_NPC_IDS.has(npcId) && says("I think there may be one around somewhere.")) {
       whenShown(event, () => {
@@ -782,13 +802,9 @@ module.exports = function registerPlagueCityQuest(api) {
     if (ELENA_NPC_IDS.has(npcId) && String(text).startsWith("Go and see my father") && stage === STAGE_HAVE_WARRANT) {
       event.after = () => elenaLeaves(player);
     }
-    if (stage === STAGE_HAVE_WARRANT && event.step?.presentation === "overhead" && /^Mourner/.test(event.step?.speaker ?? "")) {
-      const [byDoor, other] = plagueHouseMourners(player);
-      const speaker = event.step.speaker === "Mourner" ? byDoor : other;
-      if (speaker) event.actors = [speaker];
-      if (event.step.speaker === "Mourner" && byDoor && other) byDoor.setPositionToFace(other.getLocation());
-      if (event.step.speaker !== "Mourner" && byDoor && other) other.setPositionToFace(byDoor.getLocation());
-    }
+    // The transcript's own overheads at the door: mournersConfer says them on live's ticks.
+    if (stage === STAGE_HAVE_WARRANT && event.playing?.page === PAGE
+      && event.step?.presentation === "overhead" && /^Mourner/.test(event.step.speaker ?? "")) event.skip = true;
     handleScrollLine(event);
   }
 

@@ -28,6 +28,7 @@
     "rellekka-lokar": { "style": "fade", "teleport": 3, "fadeIn": 6, "close": 9, "to": [2621, 3686, 0] },
     "lunar-isle": { "style": "galleon", "seq": "quest_lunar_set_sail_right", "ticks": 11, "to": [2130, 3899, 2] },
     "pirates-cove-bentley": { "style": "fade", "teleport": 3, "fadeIn": 6, "close": 9, "to": [2224, 3796, 2] },
+    "limbo-pandemonium": { "style": "fade", "teleport": 3, "fadeIn": 4, "close": 7, "to": [3069, 2987, 0] },
     "rowboat-vatrachos": { "style": "fade", "teleport": 3, "fadeIn": 5, "close": 7, "minimap": [1, 5], "to": [1877, 2975, 0] },
     "rowboat-vatrachos-back": { "style": "fade", "teleport": 3, "fadeIn": 5, "close": 7, "minimap": [1, 5], "to": [1773, 2961, 0] },
     "rowboat-anglers": { "style": "fade", "teleport": 3, "fadeIn": 5, "close": 7, "minimap": [1, 5], "to": [2471, 2724, 0] },
@@ -187,7 +188,8 @@
     "R43aKV": "fossil-barge-island",
     "uKHOcG": "fossil-barge-island",
     "B-Y2iJ": "fossil-barge-digsite",
-    "vZONeo": "fossil-barge-digsite"
+    "vZONeo": "fossil-barge-digsite",
+    "vjxSGn": "limbo-pandemonium"
   },
   "talk": {
     "Aranei scout": [
@@ -197,6 +199,9 @@
       { "from": "vampyrium_aranei_forest_guide_multi_west", "gate": "araneiSaved", "variant": "talking-to-the-scout-in-sangvesti-initial-dialogue" },
       { "from": "vampyrium_aranei_forest_guide_east", "gate": "araneiSaved", "variant": "talking-to-the-scout-in-sotfa-forest" },
       { "from": "vampyrium_aranei_forest_guide_multi_east", "gate": "araneiSaved", "variant": "talking-to-the-scout-in-sotfa-forest" }
+    ],
+    "Junior Jim": [
+      { "from": "sailing_assistant_limbo", "variant": "limbo-dialogue" }
     ],
     "Sailor": [
       { "from": "viking_sailor", "gate": "fremennikTrials", "variant": "after-the-fremennik-trials" },

@@ -24160,6 +24160,7 @@
   {"level":0,"name":"Anne","x":3025,"y":3209,"id":14962,"direction":6,"wanderRadius":0},
   {"level":0,"name":"Will","x":3024,"y":3208,"id":14957,"direction":4,"wanderRadius":0},
   {"level":0,"name":"Junior Jim","x":3058,"y":2979,"id":14972,"direction":6,"wanderRadius":0},
+  {"level":0,"name":"Junior Jim","x":2018,"y":2666,"id":15238,"wanderRadius":3},
   {"level":0,"name":"Embertailed jerboa","id":13139,"x":1510,"y":3046,"wanderRadius":3},
   {"level":0,"name":"Embertailed jerboa","id":13139,"x":1511,"y":3050,"wanderRadius":3},
   {"level":0,"name":"Embertailed jerboa","id":13139,"x":1513,"y":3043,"wanderRadius":3},

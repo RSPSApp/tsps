@@ -1,0 +1,8 @@
+{
+  "item": "World, NPCs & transport/NPC spawns",
+  "note": "2026-12-23, branch fix/ferry-loose-ends: Junior Jim (15238) stands on Limbo for everyone, plays his own talk there and takes the player to The Pandemonium. Sightings: rsprox 235/03863 tick 177 and the Sailing beta's 231/911270 ticks 5391-5409. The trip's fade and landing are ours. Landing on Limbo by hopping worlds aboard somebody else's boat is still not built. The Fremennik warrior who sails to Weissmere belongs to The Graveyard, a quest that is not built, and is left out. Verified by server/tests/limbo-junior-jim.test.cjs. Task statuses are unchanged.",
+  "implementedIn": [
+    "server/plugins/world/ferries/Limbo.Ferries.js",
+    "server/tests/limbo-junior-jim.test.cjs"
+  ]
+}

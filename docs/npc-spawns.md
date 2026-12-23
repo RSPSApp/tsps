@@ -527,3 +527,10 @@ The *Jury* (`kr_jury_dummy`, 4334) at 1815,4272 has `wanderRadius` 0. It is the 
 (locs 25944-25947 around it): "Why, that's a very good argument." appears over the jury box in the trial of
 [this playthrough](https://youtu.be/CjuSY543Scc?t=304). With the default radius it walked the courtroom and took the remark with it.
 No recording of the trial was found (rsprox.net, 2026-12-21), so that it stands still is read from that video and from where it is placed.
+
+## Junior Jim on Limbo
+
+`sailing_assistant_limbo` (15238) at 2018,2666 with `wanderRadius` 3. The Wiki's Limbo version of Junior Jim is pinned at 2018,2665.
+Live has him at 2015,2666 as a boat sails by (rsprox 235/03863 tick 177), and the Sailing beta at 2018,2668 and 2019,2668 under his id
+there, 14442 (231/911270 ticks 5391-5409). The spawn tile and the radius are read from these; no recording stays long enough to show how
+far he walks. The sync had skipped him as a quest stage, which he isn't: he is there for everyone.

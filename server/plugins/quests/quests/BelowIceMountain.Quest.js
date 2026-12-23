@@ -4,6 +4,7 @@
  * The five saved story stages remain compatible with existing characters; the
  * cache receives OSRS's separate main, recruitment, reward and emote varbits.
  */
+const { landing } = require("../../world/Landing");
 const CameraShake = require("../../interface/CameraShake.plugin");
 const { setCutsceneInterface } = require("../QuestScenes");
 
@@ -904,8 +905,8 @@ module.exports = function registerBelowIceMountainQuest(api) {
     const start = player.getLocation().clone(), end = scene.sourceTile(x, y);
     const dx = end.getX() - start.getX(), dy = end.getY() - start.getY();
     const direction = Math.abs(dx) > Math.abs(dy) ? dx > 0 ? 1 : 3 : dy > 0 ? 0 : 2;
-    TaskManager.submit(new ForceMovementTask(player, ticks, new ForceMovement(start,
-      new Location(dx, dy, 0), 0, ticks * 30, direction, 824)));
+    TaskManager.submit(landing(new ForceMovementTask(player, ticks, new ForceMovement(start,
+      new Location(dx, dy, 0), 0, ticks * 30, direction, 824)), player));
   }
 
   function sceneWalk(actor, scene, path) {
@@ -1047,8 +1048,8 @@ module.exports = function registerBelowIceMountainQuest(api) {
       pauseSceneAction(event, ENTRANCE_VARIANT, 1);
     } else if (stepId === "RDp8vn") {
       // 2043: a one-tile step over the tripwire (exact move, 20 to 50 cycles); 2046 next line.
-      TaskManager.submit(new ForceMovementTask(player, 2, new ForceMovement(player.getLocation().clone(),
-        new Location(0, 1, 0), 20, 50, 0, TRIPWIRE_STEP_SEQ)));
+      TaskManager.submit(landing(new ForceMovementTask(player, 2, new ForceMovement(player.getLocation().clone(),
+        new Location(0, 1, 0), 20, 50, 0, TRIPWIRE_STEP_SEQ)), player));
       pauseSceneAction(event, ENTRANCE_VARIANT, 3);
     } else if (stepId === "9cN7I_") {
       const burntof = scene.crew?.[0];
@@ -1132,9 +1133,9 @@ module.exports = function registerBelowIceMountainQuest(api) {
       const start = player.getLocation().clone();
       const dx = tile.getX() - start.getX(), dy = tile.getY() - start.getY();
       const direction = Math.abs(dx) > Math.abs(dy) ? dx > 0 ? 1 : 3 : dy > 0 ? 0 : 2;
-      TaskManager.submit(new ForceMovementTask(player, ticks, new ForceMovement(
+      TaskManager.submit(landing(new ForceMovementTask(player, ticks, new ForceMovement(
         start, new Location(dx, dy, 0), 0, ticks * 30, direction, 824
-      )));
+      )), player));
     }
     if (event.camera) {
       const [x, y, height, rate, rate2] = event.camera;

@@ -2,6 +2,8 @@
 * Source: RSProx capture1692 (rev226), with ids checked against the current cache.
 * See docs/p2p-kourend-parity.md for coverage and remaining unrecorded branches.
 */
+const { landing } = require("../../world/Landing");
+
 module.exports = function registerGardenOfDeathQuest(api) {
   const { journal } = require("./Journal.GardenOfDeath");
   const { Animation, Area, Boundary, CountdownTask, TaskManager, DialogueChainBuilder, ActionDialogue, StatementDialogue, ItemStatementDialogue, ForceMovement, ForceMovementTask, GameObject, ItemIdentifiers, Location, NpcIdentifiers, ObjectIdentifiers, ObjectManager, Skill, Equipment } = api.core;
@@ -477,7 +479,7 @@ module.exports = function registerGardenOfDeathQuest(api) {
     if (!player.getLocation().equals(from)) {
       player.moveTo(from.clone());
     }
-    TaskManager.submit(new ForceMovementTask(player, 1, new ForceMovement(from.clone(), new Location(0, goingSouth ? -1 : 1), 0, 76, goingSouth ? 2 : 0, 1237)));
+    TaskManager.submit(landing(new ForceMovementTask(player, 1, new ForceMovement(from.clone(), new Location(0, goingSouth ? -1 : 1), 0, 76, goingSouth ? 2 : 0, 1237)), player));
   }
 
   function handleItemOnObject(event) {

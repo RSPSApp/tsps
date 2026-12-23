@@ -1056,7 +1056,8 @@ export function checkInteractions(host: WebGLOsrsRendererHost, ): void {
                     const opFlags = host.osrsClient.locOpFlagsAt?.(worldTileX, worldTileY, interactId);
                     const locLevel = hit.locLevel ?? interactionPlane;
                     for (let actionIdx = 4; actionIdx >= 0; actionIdx--) {
-                        const customAction = warpActions?.get(actionIdx);
+                        const customAction = warpActions?.get(actionIdx)
+                            ?? host.osrsClient.locOpOverrideAt?.(worldTileX, worldTileY, interactId, actionIdx);
                         const option = customAction ?? (resolvedLocType.entityOps
                             ? resolvedLocType.entityOps.opName(actionIdx, resolvedLocType.actions?.[actionIdx], host.osrsClient.varManager)
                             : resolvedLocType.actions?.[actionIdx]);

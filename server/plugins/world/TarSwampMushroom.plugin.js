@@ -67,7 +67,7 @@ let api = null;
  * Players mid-jump, with how far they are: their clicks and the Logout button are ignored until
  * they are back on the ground (Ours: live holds the logout through scripted moves; none recorded).
  */
-const jumping = new WeakMap();
+const jumping = new Map();
 
 function varbitId(name) {
   return core.CacheDefinitions.getVarbitId(name);
@@ -113,6 +113,11 @@ function landOnLogout({ player }) {
   jumping.delete(player);
 }
 
+/** A server stop saves everyone without a logout. */
+function landEveryone() {
+  for (const player of [...jumping.keys()]) landOnLogout({ player });
+}
+
 function restoreVarbits({ player }) {
   const sender = player.getPacketSender();
   if (bedMade(player)) sender.sendVarbit(varbitId(BED_VARBIT), 1);
@@ -155,6 +160,8 @@ function jump(player) {
   TaskManager.submit(new (class extends Task {
     constructor() { super(1, player, false); }
     execute() {
+      // A server stop landed them and was called off.
+      if (jumping.get(player) !== state) { this.stop(); return; }
       tick++;
       // A death mid-air (poison, venom) ends the jump: the respawn isn't pulled back to the pit.
       if (!player.isRegistered() || player.getHitpoints() <= 0) {
@@ -226,6 +233,7 @@ module.exports = {
     registerApi.onPlayerLogin(restoreVarbits);
     registerApi.onCanLogout(holdLogout);
     registerApi.onPlayerLogout(landOnLogout);
+    registerApi.onServerShutdown(landEveryone);
     registerApi.onObjectInteraction(MUSHROOM_NAME, { "Jump on": jumpOn });
     registerApi.onObjectInteraction(PIT_NAME, { Fill: fillPit });
   },

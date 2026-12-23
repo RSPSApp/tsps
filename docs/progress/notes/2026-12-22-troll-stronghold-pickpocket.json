@@ -1,0 +1,5 @@
+{
+  "item": "Quests/Troll Stronghold",
+  "note": "2026-12-22, branch fix/troll-stronghold-pickpocket-rsprox-parity: picking Twig's or Berry's pocket finds the key a tick after the attempt, with the pickpocket animation and sound main left out (rsprox.com 6246aaf50a0b49e09046af97d38ae021 t22786-22787, t22866-22867), and an empty pocket has the sound too (rsprox.net 740 t1739). A failed attempt is in no public recording and is unchanged. Existing task statuses are unchanged.",
+  "implementedIn": ["server/tests/troll-stronghold-pickpocket.test.cjs"]
+}

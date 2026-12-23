@@ -16,6 +16,8 @@
  * while away; live hides them through varp 1021, which no plugin owns. The minimap goes through
  * varbit 6719, as QuestScenes turns it off.
  */
+const { died } = require("../../world/Landing");
+
 module.exports = function createDesertTreasureIMirrors(api, { quest, stageMirrors }) {
   const { Location, Animation, ObjectIdentifiers, Projectile, Sound } = api.core;
   const common = require("./Common.DesertTreasureI")(api);
@@ -77,6 +79,7 @@ module.exports = function createDesertTreasureIMirrors(api, { quest, stageMirror
       if (looking.get(player) === state) action();
     }));
     at(2, () => {
+      if (died(player)) return abandonView({ player });
       state.away = true;
       player.setAppearanceHidden?.(true);
       player.setUntargetable?.(true);

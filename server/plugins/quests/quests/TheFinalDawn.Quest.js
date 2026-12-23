@@ -76,6 +76,7 @@
 const CameraShake = require("../../interface/CameraShake.plugin");
 const Enforcer = require("../finaldawn/Enforcer.TheFinalDawn");
 const attachMetzliFight = require("../finaldawn/Metzli.TheFinalDawn");
+const { died } = require("../../world/Landing");
 
 module.exports = function registerTheFinalDawnQuest(api) {
   const {
@@ -1526,7 +1527,7 @@ module.exports = function registerTheFinalDawnQuest(api) {
     // Two ticks after stepping on, if still there: over to the partner tile with the tile's spotanim and sound.
     Scenes.later(player, STRANGE_TILE_DELAY, () => {
       const at = player.getLocation();
-      if (!player.isRegistered() || `${at.getX()},${at.getY()},${at.getZ()}` !== key) return;
+      if (!player.isRegistered() || died(player) || `${at.getX()},${at.getY()},${at.getZ()}` !== key) return;
       const [x, y, z] = destination;
       strangeTileArrivals.set(player, `${x},${y},${z}`);
       player.getMovementQueue().reset();
@@ -2863,7 +2864,7 @@ module.exports = function registerTheFinalDawnQuest(api) {
     if (event.objectId === CHAMBER_EXIT_OBJECT) {
       if (!tile || tile.x !== 1362 || tile.y !== 9521 || stage === STAGE_TWINS_FIGHT) return;
       event.handled = true;
-      fadedStep(player, () => player.moveTo(new Location(SYMBOL_OUTSIDE_TILE.x, SYMBOL_OUTSIDE_TILE.y, SYMBOL_OUTSIDE_TILE.z)), 2);
+      fadedStep(player, () => died(player) || player.moveTo(new Location(SYMBOL_OUTSIDE_TILE.x, SYMBOL_OUTSIDE_TILE.y, SYMBOL_OUTSIDE_TILE.z)), 2);
       return;
     }
     if (event.objectId !== GLOWING_SYMBOL_OBJECT) return;

@@ -7,6 +7,8 @@
  * docs/wintertodt.md records the live captures these ids and timings come from.
  */
 
+const { died } = require("../../world/Landing");
+
 const state = { api: null, core: null };
 
 function bind(api) {
@@ -264,7 +266,7 @@ function fade(player, out) {
 function fadeMove(player, tile) {
   fade(player, true);
   later(player, 2, () => {
-    player.moveTo(tile);
+    if (!died(player)) player.moveTo(tile);
     fade(player, false);
   });
 }

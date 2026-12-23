@@ -1,0 +1,9 @@
+{
+  "item": "World, NPCs & transport/Boats & Sailing routes",
+  "note": "2026-12-23, branch fix/transport-deaths-2: a player who dies during a boat trip stays where they fell. Verified by server/tests/transport-last-clicks.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/world/Landing.js",
+    "server/plugins/world/LakeMolchBoaty.plugin.js",
+    "server/tests/transport-last-clicks.test.cjs"
+  ]
+}

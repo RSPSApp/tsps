@@ -191,13 +191,19 @@ The client draws everything from varbits; the server keeps them right.
   - makes no progress, but its temperature step still applies;
   - costs 5 quality and plays synth 2724, with no message.
   - The Wiki's quality section says 10 and its rewards section says 5; every capture shows 5.
-- Sweet spot:
+- Sweet spot (rsprox.com recordings, revision 241: A = `a8ee79f581054a2ea9b9326e10e70dcf`, B = `e08077a543814b2bb45aa8cee6ad104b`):
   - It opens on a machine tick (script 6122 [1]).
-  - Clicking the machine inside it sends [2], then [0]. The machine works at once with 50 extra completion, synth 2192 and "<col=229628>Your quick reactions allow you to find the perfect position to work the preform!".
+  - Clicking the machine inside it sends [2] at once. The bonus waits for the machine's next tick, and the machine keeps its beat: a trip hammer clicked on tick 47 pays on 50, between hits on 45 and 55 (A); a polishing wheel clicked on 1061 pays on 1061, between 1059 and 1063 (A).
+  - That tick gives 50 extra completion and double XP (A: 9 for a hammer hit, 6.6 for a wheel's; the tick after is ordinary), plays synth 2192 in place of the tool's own sound and sends [0].
+  - The line is "Your quick reactions allow you to find the perfect position to work the preform!". When quality was lost it wins back 5, and the line is "Your quick reactions allow you to repair some of the quality of your preform!" (A tick 1061, B tick 5632).
+  - The tool and heat still have to be right, or the tick damages the preform as usual (Wiki); the
+    sweet spot's line and sound still come first (rsprox.net 101, tick 5860).
+  - A second click before that tick overworks the preform and loses the sweet spot (Wiki: "will cause the next action to be skipped").
+  - Walking off or using another machine after the click loses the sweet spot (no recording).
   - Unclicked, it clears after 9 ticks.
-  - The Wiki adds that the hit wins back one unit of lost quality and doubles the next tick's XP.
   - Count per sword (Wiki): three for 6-7 sections, otherwise two. Each goes in its own stage, a little way into it.
-- Clicking the machine again outside a sweet spot: "<col=ff3045>Your attempt to overwork the preform causes you to miss the action altogether."; the next tick does nothing.
+  - Not copied: walking off and back while the border is gold. B ticks 5274-5282 is the only recording: the border stays, turns green as work restarts and clears on the first tick with no bonus. Ours clears it on leaving.
+- Clicking the machine again outside a sweet spot: the machine's next tick does nothing, heat included, and says "Your attempt to overwork the preform causes you to miss the action altogether." then, not on the click (A ticks 137, 143, 265, 270, 275; B 5128, 5208). Several clicks before one tick give one line.
 - XP per machine tick (Wiki): 4.5 trip hammer, 3.2 grindstone, 3.3 polishing wheel.
 - Smiths' uniform (Wiki): each piece gives a 20% chance of 5% more progress on the trip hammer and 10% more on the others. That is the 21 and 11 in the recordings where the player wore it.
   The full set gives 100% ("with the whole outfit giving a 100% chance"). The chance is `smithsUniformChance` in `Common.Smithing.js`, shared with the anvil's 4-tick chance.

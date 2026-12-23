@@ -125,7 +125,7 @@ rsprox.net recordings 3315 (ticks 438-1776), 3333 (ticks 11847-12149) and 3314 (
 | On an anvil, battlestaff but no iron bar | Objectbox with an iron bar: "You need an iron bar to do that." | capture |
 | On an anvil with neither | Objectbox with the synapse: "You require either a battlestaff and an iron bar or Arclight to make a weapon out of this." | capture |
 | On an Arclight | objectbox_double (synapse, Arclight): "You try to attach the synapse to the sword. The blade sizzles for a moment, but the synapse just slides off it again." | capture |
-| On a battlestaff | "Nothing interesting happens." (sent by the plugin: item-on-item has no default line) | capture |
+| On a battlestaff | "Nothing interesting happens." | capture |
 
 Ours: the refusals for unread notes, a missing hammer, low levels and Emberlight's charges, and
 the menu when both an Arclight and a battlestaff are carried. Live takes the bow and the staff's

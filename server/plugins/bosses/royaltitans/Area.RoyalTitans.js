@@ -16,6 +16,7 @@
 const Shared = require("./Shared.RoyalTitans");
 const Hud = require("./Hud.RoyalTitans");
 const CombatAchievements = require("./CombatAchievements.RoyalTitans");
+const { died } = require("../../world/Landing");
 
 const SCOREBOARD_INTERFACE = 909;
 /** toplevel_mainmodal_open (-1, -1), run before the board as live does: a modal before it (the bank's
@@ -295,7 +296,7 @@ function travel(player, { moveTicks, inTicks, closeTicks }, move, arrive) {
   const sender = player.getPacketSender();
   fade(player, true);
   later(1, () => player.isRegistered() && sender.sendVarbit(MINIMAP_STATE_VARBIT, MINIMAP_HIDDEN));
-  later(moveTicks, () => player.isRegistered() && move());
+  later(moveTicks, () => player.isRegistered() && !died(player) && move());
   later(inTicks, () => {
     if (!player.isRegistered()) return;
     sender.sendVarbit(MINIMAP_STATE_VARBIT, MINIMAP_SHOWN);
@@ -333,7 +334,10 @@ function crawlInto(session, player, mayEnter = () => true) {
     placeInArena(session, player);
     ensureEncounter(session);
   }, () => {
-    if (!entered) return;
+    if (!entered) {
+      if (session.players.length === 0) destroySession(session);
+      return;
+    }
     api.emitCustomEvent("music:unlock-track", { player, trackId: MUSIC_IN_THE_PITS });
     player.getPacketSender().sendSong(MUSIC_IN_THE_PITS);
   });

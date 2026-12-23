@@ -6,7 +6,7 @@
  *
  * Passage names follow the quest file (`one` = the 2160 region, `two` = 1696, `three` = 1856).
  */
-const { died, landing } = require("../../world/Landing");
+const { died, landing, onTheWay } = require("../../world/Landing");
 const CameraShake = require("../../interface/CameraShake.plugin");
 const { createQuestScenes } = require("../QuestScenes");
 const { sendBossKillCount } = require("../../interface/BossKillCount.plugin");
@@ -281,6 +281,10 @@ module.exports = function createScar(api, ctx) {
       execute() { this.stop(); if (p.isRegistered?.() !== false) action(); }
     })());
   }
+  /** A scene the player left (a teleport, a death) stops short of its fade in: the screen opens all the same, unless other content has taken the overlay. */
+  function reopen(p) {
+    if (p.getPacketSender().getSubInterfaceAt?.((161 << 16) | 1)?.groupId === 174) Scenes.fade(p, false);
+  }
   function animate(p, id) { p.performAnimation?.(new Animation(id)); }
   function sound(p, id, delay = 0) { p.getPacketSender().sendSound(id, 0, delay); }
   /** A filterable chat line (message type 105). */
@@ -402,6 +406,7 @@ module.exports = function createScar(api, ctx) {
     p.getInventory().deleteNumber(GUNPOWDER_2, 1);
     p.setAttribute(passage.burned, true);
     p.setAttribute(ctx.SCAR_SHIP_BURNING, true);
+    const stillComing = onTheWay(p);
     animate(p, SHIP_BURN_ANIM);
     ctx.setScarVarbit(p, passage.value);
     CHALLENGE_VARBITS.forEach((id) => p.getPacketSender().sendVarbit(id, 0));
@@ -423,13 +428,18 @@ module.exports = function createScar(api, ctx) {
       }
       p.setAttribute(passage.area, null);
       passage.leave?.(p);
+      p.getMovementQueue?.().setBlockMovement?.(false);
+      // Teleported out or dead meanwhile: the Scar does not spit them out, and they keep the key.
+      if (!stillComing()) {
+        reopen(p);
+        return void p.getPacketSender().sendVarbit(6719, 0);
+      }
+      Scenes.fade(p, false);
       const camp = ctx.enterScar(p);
       p.moveTo(camp.tile(43, 36, 0));
-      p.getMovementQueue?.().setBlockMovement?.(false);
       if (ctx.has(p, SLIMY_KEY)) p.getInventory().deleteNumber(SLIMY_KEY, 1);
       animate(p, EJECT_LANDING_ANIM);
       sound(p, EJECT_LANDING_SOUND);
-      Scenes.fade(p, false);
       p.getPacketSender().sendVarbit(6719, 0);
     });
     return true;
@@ -587,18 +597,22 @@ module.exports = function createScar(api, ctx) {
    * 1913,6426 with the room's dry passages (49419) in place, then the partial disturbance.
    */
   function finishMemoryRoom(p, { area, exit, passages, done }) {
+    const stillComing = onTheWay(p);
     sound(p, 2195);
     Scenes.fade(p, true);
     later(p, 4, () => {
+      // Teleported out or dead meanwhile: the room isn't left, the growths can be touched again, and the screen opens.
+      if (!stillComing()) return reopen(p);
       p.moveTo(exit);
       for (const passage of passages) {
         area?.add?.(passage);
         p.getPacketSender().sendObject(passage);
       }
       Scenes.fade(p, false);
+      const inRoom = onTheWay(p);
       later(p, 2, () => {
         done();
-        disturb(p, "partial");
+        if (inRoom()) disturb(p, "partial");
       });
     });
   }
@@ -734,6 +748,7 @@ module.exports = function createScar(api, ctx) {
     const queue = p.getMovementQueue?.();
     queue?.reset?.();
     queue?.setBlockMovement?.(true);
+    const stillComing = onTheWay(p);
     // 1703:5960-5966: the message, spotanim 560, seq 3170 and sound 577; seq 836; the fade; back at
     // 2196,6452 saying "Ouch!" as the orbs reset; then the hit (7 in the capture; the Wiki's 5-10).
     p.sendMessage(KNOCKED_OUT);
@@ -743,18 +758,22 @@ module.exports = function createScar(api, ctx) {
     later(p, 1, () => animate(p, 836));
     later(p, 3, () => Scenes.fade(p, true, 25));
     later(p, 5, () => {
+      p.getMovementQueue?.()?.setBlockMovement?.(false);
+      state.knockout = false;
+      // Teleported out or dead meanwhile: the room does not take them back, nor strike them, and the screen opens.
+      if (!stillComing()) return reopen(p);
+      Scenes.fade(p, false);
       if (!area.isDestroyed?.()) {
         p.moveTo(mazeOneTile(area, ...KNOCKOUT_LANDING));
         spawnNeuronOrbs(p, area);
       }
       p.forceChat?.("Ouch!");
-      Scenes.fade(p, false);
-      p.getMovementQueue?.()?.setBlockMovement?.(false);
-      state.knockout = false;
+      // Asked anew: the room's own move above is not the player leaving.
+      const stillHere = onTheWay(p);
+      later(p, 1, () => stillHere() && p.getCombat?.()?.getHitQueue?.()?.addPendingDamage?.([
+        new api.core.HitDamage(5 + Math.floor(Math.random() * 6), api.core.HitMask.RED),
+      ]));
     });
-    later(p, 6, () => p.getCombat?.()?.getHitQueue?.()?.addPendingDamage?.([
-      new api.core.HitDamage(5 + Math.floor(Math.random() * 6), api.core.HitMask.RED),
-    ]));
   }
   /** One tick of the room, from the passage's area process: the orbs move, the rings follow, the floor bites. */
   function neuronTick(p, area) {
@@ -1004,5 +1023,6 @@ module.exports = function createScar(api, ctx) {
     later, animate, sound, spam, mesbox, objectBox, playerLine, disturb, crawl, neuralTeleport, searchSkeletonKey, searchCrate, searchSkeletonPowder, searchNotebook,
     openChest, readTablet, burnShip, hopStones, climbHandholds, useBrainHolds, announceLeviathanKill, smokeWarning, smokeTick, finishMemoryRoom,
     fade: (p, out) => Scenes.fade(p, out),
+    reopen,
   };
 };

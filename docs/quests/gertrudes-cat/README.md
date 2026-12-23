@@ -70,8 +70,17 @@ wording the Wiki leaves out.
   "The kitten has run off!", and it is gone 2 ticks after the box. It is found in its crate again.
 - **Returning the kitten (ticks 665-678):** varp 180 becomes 5 at once; the kitten appears on the
   player's tile; Fluffs purrs at +2 and the kitten at +3; at +6 both walk off towards the ladder for
-  five ticks, the kitten leading; at +11 both are gone and "Fluffs has run off home with her
-  offspring." shows as a message box. BUSY holds until it is continued.
+  five ticks; at +11 both are gone and "Fluffs has run off home with her offspring." shows as a message
+  box. BUSY holds until it is continued. Six rsprox.com recordings (normal worlds, revisions 242 and
+  243) show the walk: both make for 3311,3509, one step a tick, diagonally if they can, else east, else
+  south, and neither steps onto the other or past its corner, so whichever is nearer leads. Fluffs is
+  back 10 ticks after she goes, on her spawn tile 3306,3512 wherever she stood before:
+  `4dfe341f46a8418e9538f71cb8ec6564` ticks 9350-9371, `f580d17cd2a646819c3e4574a06fbf7f` ticks
+  3248-3269, `734ba552922f49e581c0b293a7f2b3f1` ticks 858-879 and `7f956b11db934176b73f133eb84d4960`
+  ticks 9408-9429 (there a tile off it); `d1e95306cf6a48ca9716ec84bde90087` ticks 675-686 and
+  `b3ad9e0e3b004712aa75126a9c0300e8` ticks 1591-1602 left before she was back. In all six live turns BUSY
+  on a tick after the hand-over (`4dfe341f` tick 9351 for 9350); ours turns it on with the hand-over. Live
+  also re-sends the recent-quests varp 6230 on the hand-over tick, which is not sent here.
 - **The reward (ticks 852-872):** the hug and "Gertrude gives you a kitten." are message boxes. As
   the second is continued, varp 180 becomes 6, the follower varps are set and the kitten appears
   following the player with "Miaow!" and then "Meeooow!" a tick later. Five ticks on, "... and some
@@ -125,7 +134,6 @@ coins: "I'll want 100 coins for a kitten.".
 Ours, with no source:
 
 - Stage 3's journal repeats stage 2's (not recorded); the finished journal strikes every recorded line.
-- Fluffs, back from the return scene, is on her spot again for everyone 25 ticks later (live's delay unknown).
 - Before the boys are paid, Fluffs' Pick-up gives the stage-2 hint.
 - Without 100 coins, "Okay then, I'll pay." ends the talk (neither source shows the boys' answer).
 - A full backpack at the reward or the kitten find leaves the item at the player's feet; with a
@@ -141,7 +149,6 @@ At the final hand-in an equipped Ring of Charos(a) still offers the server's kit
   that depends on Ratcatchers' progress is not established.
 - Gertrude's chatheads name 7284 (`gertrude_quest`); live names the base 3500, whose varp-180
   transform that is (7284 and 7723 share its head models).
-- Fluffs wanders a few tiles in the loft (her spawn has no wander radius set); live she stood still.
 - The kitten's feeding still words it differently: live sends "The kitten gobbles up the fish." with
   "Purr!" (capture tick 1189). Left for a follow-up.
 - After "Yes I am." live's kitten walks off for 4 ticks and is removed at +5 (3219 tick 24012); ours

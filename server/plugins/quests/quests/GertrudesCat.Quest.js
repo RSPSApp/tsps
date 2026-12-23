@@ -155,10 +155,13 @@ module.exports = function registerGertrudesCatQuest(api) {
   const RETURN_WALK_TICKS = 6;
   const RETURN_BOX_TICKS = 11;
   const RETURN_WALK_STEPS = 5;
-  /** Where the kitten was last seen, by the loft's ladder (tick 675). */
-  const RETURN_KITTEN_GOAL = [3311, 3510];
-  /** Ours: no capture shows when Fluffs is back on her spot for everyone else. */
-  const FLUFFS_HOME_TICKS = 25;
+  /**
+   * The tile by the loft's ladder both walk for: rsprox.com 4dfe341f46a8418e9538f71cb8ec6564 ticks 9356-9361, where
+   * Fluffs reaches it and stands there, and 7f956b11db934176b73f133eb84d4960 tick 9418, where the kitten does.
+   */
+  const RETURN_GOAL = [3311, 3509];
+  /** Fluffs is back on her spawn tile 10 ticks after she goes (4dfe341f ticks 9361-9371, f580d17c 3259-3269, 734ba552 869-879). */
+  const FLUFFS_HOME_TICKS = 10;
   /** The reward: the kitten on continue (862), "... and some food!" 5 ticks later, the scroll 4 after (868, 872). */
   const FOOD_TICKS = 5;
   const SCROLL_TICKS = 9;
@@ -193,8 +196,8 @@ module.exports = function registerGertrudesCatQuest(api) {
   const initialMenus = new WeakMap();
   /** player -> the rest of the milk or sardine hand-over (the stage moves a tick later); a logout runs it at once. */
   const handing = new WeakMap();
-  /** Fluffs NPCs on their way home, and where to put them back. */
-  const homeward = new WeakMap();
+  /** Fluffs NPCs in a return scene, until they are back on their spot. */
+  const homeward = new WeakSet();
 
   const hasItem = (player, itemId) => player.getInventory().getAmount(itemId) > 0;
   /** Fluffs' kitten anywhere the player keeps it: the backpack or a bank tab. */
@@ -211,6 +214,11 @@ module.exports = function registerGertrudesCatQuest(api) {
       message: steps.find((step) => step.type === "message")?.text,
       action: steps.find((step) => step.type === "action")?.text,
     };
+  }
+
+  /** As `later`, for what an NPC does whether or not the player stays. */
+  function laterFor(npc, ticks, fn) {
+    TaskManager.submit(new CountdownTask(npc, ticks, () => { if (npc.isRegistered?.()) fn(); }));
   }
 
   function later(player, ticks, fn) {
@@ -740,58 +748,64 @@ module.exports = function registerGertrudesCatQuest(api) {
     const at = player.getLocation();
     const kitten = api.spawnNpc({ id: LOST_KITTEN_NPC_ID, x: at.getX(), y: at.getY(), z: at.getZ(), owner: player, ownerOnly: true, wanderRadius: 0 });
     if (kitten) kittenActors.set(player, kitten);
-    const fluffsHome = fluffs?.getLocation?.()?.clone?.();
-    if (fluffs && fluffsHome && !homeward.has(fluffs)) homeward.set(fluffs, fluffsHome);
     later(player, RETURN_PURR_TICKS[0], () => fluffs?.isRegistered?.() && words.cat && fluffs.forceChat(words.cat));
     later(player, RETURN_PURR_TICKS[1], () => kitten?.isRegistered?.() && words.kitten && kitten.forceChat(words.kitten));
-    // The kitten leads off towards the ladder and Fluffs follows its trail (ticks 671-675).
-    let trail = at.clone();
-    for (let step = 0; step < RETURN_WALK_STEPS; step++) {
-      later(player, RETURN_WALK_TICKS + step, () => {
-        const left = kitten?.isRegistered?.() ? kitten.getLocation().clone() : trail;
-        if (kitten?.isRegistered?.()) stepToward(kitten, RETURN_KITTEN_GOAL[0], RETURN_KITTEN_GOAL[1]);
-        if (fluffs?.isRegistered?.() && homeward.has(fluffs)) stepToward(fluffs, trail.getX(), trail.getY());
-        trail = left;
-      });
-    }
+    // A second player's kitten, handed back while she is already on her way, walks off by itself.
+    if (fluffs && !homeward.has(fluffs)) leadHome(fluffs, kitten);
+    else if (kitten) walkOff(kitten);
     later(player, RETURN_BOX_TICKS, () => {
       removeKittenActor(player);
-      if (fluffs) sendFluffsHome(fluffs);
       if (holds.get(player) !== token) return;
       if (!words.message) return release(player, token);
       boxThen(player, words.message, () => release(player, token));
     });
   }
 
-  /** One walkable step towards a tile: straight at it, else along one axis. */
-  function stepToward(npc, x, y) {
-    const queue = npc.getMovementQueue();
-    const at = npc.getLocation();
-    const dx = Math.sign(x - at.getX());
-    const dy = Math.sign(y - at.getY());
-    for (const [sx, sy] of [[dx, dy], [dx, 0], [0, dy]]) {
-      if ((sx !== 0 || sy !== 0) && queue.canWalk(sx, sy)) {
-        queue.walkStep(sx, sy);
-        return;
-      }
+  /** Both make for the ladder, each around the other; the first moves first, so the second goes by where it has gone. */
+  function walkOff(first, second) {
+    for (let step = 0; step < RETURN_WALK_STEPS; step++) {
+      laterFor(first, RETURN_WALK_TICKS + step, () => {
+        const other = second?.isRegistered?.() ? second : null;
+        const gone = stepAround(first, other?.getLocation());
+        if (other) stepAround(other, gone);
+      });
     }
   }
 
-  /** Fluffs leaves the loft and is back on her spot a little later (Ours: the delay). */
-  function sendFluffsHome(fluffs) {
-    const home = homeward.get(fluffs);
-    if (!home || !fluffs.isVisible?.()) return;
-    fluffs.setVisible(false);
-    fluffs.getMovementQueue().reset();
-    TaskManager.submit(new CountdownTask(fluffs, FLUFFS_HOME_TICKS, () => restoreFluffs(fluffs)));
+  /** Fluffs walks off with the kitten and is gone, whether or not the player stays; and is back on her spot later. */
+  function leadHome(fluffs, kitten) {
+    homeward.add(fluffs);
+    fluffs.setScriptedMovement(true);
+    walkOff(fluffs, kitten);
+    laterFor(fluffs, RETURN_BOX_TICKS, () => {
+      fluffs.setVisible(false);
+      fluffs.getMovementQueue().reset();
+      laterFor(fluffs, FLUFFS_HOME_TICKS, () => {
+        homeward.delete(fluffs);
+        fluffs.moveTo(fluffs.getSpawnPosition().clone());
+        fluffs.setScriptedMovement(false);
+        fluffs.setVisible(true);
+      });
+    });
   }
 
-  function restoreFluffs(fluffs) {
-    const home = homeward.get(fluffs);
-    homeward.delete(fluffs);
-    if (!home || !fluffs.isRegistered?.()) return;
-    fluffs.moveTo(home);
-    fluffs.setVisible(true);
+  /**
+   * One step towards the ladder, as an NPC walks: diagonally, else east or west, else north or south, and never onto or
+   * past the corner of the tile the other cat is on (734ba552922f49e581c0b293a7f2b3f1 ticks 864-868,
+   * d1e95306cf6a48ca9716ec84bde90087 ticks 681-685). Returns where it leads.
+   */
+  function stepAround(npc, other) {
+    const queue = npc.getMovementQueue();
+    const at = npc.getLocation();
+    const dx = Math.sign(RETURN_GOAL[0] - at.getX());
+    const dy = Math.sign(RETURN_GOAL[1] - at.getY());
+    const taken = (sx, sy) => (sx !== 0 || sy !== 0) && !!other && other.getX() === at.getX() + sx && other.getY() === at.getY() + sy;
+    for (const [sx, sy] of [[dx, dy], [dx, 0], [0, dy]]) {
+      if ((sx === 0 && sy === 0) || taken(sx, sy) || taken(sx, 0) || taken(0, sy) || !queue.canWalk(sx, sy)) continue;
+      queue.walkStep(sx, sy);
+      return at.clone().add(sx, sy);
+    }
+    return at.clone();
   }
 
   // ---------------------------------------------------------------------------------------------

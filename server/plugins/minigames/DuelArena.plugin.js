@@ -285,7 +285,7 @@ function updateMenu({ player }) {
   // An unranked fight's arena sets its own options (Battle.DuelArena.js).
   if (UnrankedDuel.inFight(player)) return;
   const active = player.getDueling().inDuel();
-  const mode = active ? "fight" : inZone(player) ? "offer" : "none";
+  const mode = active ? "fight" : inZone(player) && !Common.arenaClosed(player) ? "offer" : "none";
   if (menuState.get(player) === mode) return;
   menuState.set(player, mode);
   player.getPacketSender().sendPlayerOption(DUEL_OPTION, active ? "Attack" : mode === "offer" ? "Challenge" : "", active)
@@ -352,10 +352,18 @@ function resetState(player) {
   requests.delete(player);
   requestDelay.delete(player);
 }
+function canSettle(session) {
+  if (![...session.offers.values()].some(offer => offer.size)) return true;
+  const check = { players: session.players, allowed: true };
+  pluginApi.emitCustomEvent("persistence:can-save", check);
+  return check.allowed;
+}
 function end(session, loser) {
   if (sessions.get(session.players[0]) !== session) return;
   session.task?.stop();
   const fought = session.stage === "fight";
+  // As a trade: when one of them can't be saved, no stake changes hands.
+  if (fought && loser && !canSettle(session)) loser = undefined;
   // Remove both links before resetting players: death/close/disconnect may re-enter.
   for (const player of session.players) sessions.delete(player);
   // A duel that reached the arena and has a loser: its record (the Emir's Arena scoreboards hear it).
@@ -865,5 +873,5 @@ module.exports = {
     api.onCustomEvent("player:option-route", routeChallenge);
   },
   /** For server/tests/pvp-arena-scoreboard.test.cjs and server/tests/ironman.test.cjs. */
-  _test: { accept, end, sessions, snapshot, legacyChallenge, routeChallenge },
+  _test: { accept, end, sessions, snapshot, legacyChallenge, routeChallenge, updateMenu },
 };

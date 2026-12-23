@@ -803,6 +803,13 @@ function saveHouse(house, visitor = house.owner) {
   const who = visitor === house.owner ? { player: house.owner } : { players: [house.owner, visitor] };
   api.emitCustomEvent("persistence:save", { ...who, reason: "construction" });
 }
+/** Whether the owner and a visitor can both be saved. Asked before coins go between them: if not, none do, as in a trade. */
+function canSaveBoth(house, visitor) {
+  if (visitor === house.owner) return true;
+  const saving = { players: [house.owner, visitor], allowed: true };
+  api.emitCustomEvent("persistence:can-save", saving);
+  return saving.allowed;
+}
 function rebuildHouse(player, house) {
   player.setAttribute(HOUSE_ATTRIBUTE, house.save);
   api.emitCustomEvent("persistence:save", { player, reason: "construction" });
@@ -2347,4 +2354,4 @@ function attach(api) {
   api.onPlayerLogout(logoutHouse);
 }
 
-Object.assign(module.exports, { isCreative, completeFurniture, enterHouse, visitHouse, storedAmount, houseStateFor, releaseHouse, canVisitHouse, syncHouseOptions, isSeatedForDinner, houseFor, saveHouse, rebuildHouse, rebuildRooms, removeRoomPrompt, isBuildingMode, constructionLevel, furnitureLevel, hasHammer, hasSaw, getBuildMaterials, useMaterial, useMaterials, hammer, hammerNails, nailsOf, hotspotChoices, chooseFurniture, removeFurniturePrompt, furnitureCreationText, processOccupant, leftHouse, attach });
+Object.assign(module.exports, { isCreative, completeFurniture, enterHouse, visitHouse, storedAmount, houseStateFor, releaseHouse, canVisitHouse, syncHouseOptions, isSeatedForDinner, houseFor, saveHouse, canSaveBoth, rebuildHouse, rebuildRooms, removeRoomPrompt, isBuildingMode, constructionLevel, furnitureLevel, hasHammer, hasSaw, getBuildMaterials, useMaterial, useMaterials, hammer, hammerNails, nailsOf, hotspotChoices, chooseFurniture, removeFurniturePrompt, furnitureCreationText, processOccupant, leftHouse, attach });

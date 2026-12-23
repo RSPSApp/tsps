@@ -58,6 +58,42 @@ for (const [name, route] of Object.entries(h.routes)) {
   });
 }
 
+/** Something in their inventory that no save is written with. */
+const spoil = (player) => player.getInventory().setItem(27, new h.core.Item(h.core.ItemIdentifiers.LOGS, NaN));
+const live = (player) => JSON.parse(h.persistence.serialize(player));
+
+for (const name of ["bond", "tip jar", "treasure chest", "prize chest"]) for (const side of [0, 1]) {
+  test(`${name}: nothing changes hands when the ${["first", "second"][side]} player can't be saved`, async (t) => {
+    t.mock.method(console, "error", () => {});
+    const route = h.routes[name];
+    const players = await start(route);
+    const before = players.map((player) => route.worth(live(player)));
+    spoil(players[side]);
+    const sent = writes(t);
+    route.run(players);
+    assert.deepEqual(players.map((player) => route.worth(live(player))), before);
+    await h.persistence.flush();
+    assert.deepEqual(sent, []);
+  });
+}
+
+test("a Christmas cracker isn't pulled when one of the two can't be saved", (t) => {
+  t.mock.method(console, "error", () => {});
+  const I = h.core.ItemIdentifiers;
+  for (const side of [0, 1]) {
+    const players = [h.player("puller", [[I.CHRISTMAS_CRACKER, 1]]), h.player("pulled")];
+    spoil(players[side]);
+    h.useOn(...players, I.CHRISTMAS_CRACKER);
+    for (let menu = 0; menu < 2; menu++) {
+      const wish = players[0].getCreationMenu();
+      players[0].setCreationMenu(null);
+      wish.execute(wish.getItems()[0], 1);
+    }
+    assert.equal(players[0].getInventory().getAmount(I.CHRISTMAS_CRACKER), 1);
+    assert.deepEqual(players.map((player) => player.getInventory().getAmount(I.RED_PARTYHAT)), [0, 0]);
+  }
+});
+
 test("a Christmas cracker's two pullers are stored in one write", async (t) => {
   const I = h.core.ItemIdentifiers;
   const [player, target] = [h.player("puller", [[I.CHRISTMAS_CRACKER, 1]]), h.player("pulled")];

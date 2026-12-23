@@ -193,7 +193,7 @@ test("everyone is saved once, with an autosave under way and whatever else asks 
   saves().save(client.player, "autosave");
   saves().requestSave(client.player, "construction");
   await settle(); // both are with the writer, still unanswered
-  const written = t.mock.method(saves(), "enqueue");
+  const written = t.mock.method(saves(), "send"); // every save goes through it
   const shutdown = Server.gracefulShutdown("test");
   await settle();
   client.player.getInventory().adds(COINS, 1);
@@ -207,7 +207,7 @@ test("everyone is saved once, with an autosave under way and whatever else asks 
   await finish(shutdown, disk);
   assert.deepEqual(saved(client), LOAD);
   assert.deepEqual(saved(other), LOAD);
-  assert.deepEqual(written.mock.calls.map((call) => call.arguments[0]).sort(), [client.name, other.name], "one save each");
+  assert.deepEqual(written.mock.calls.flatMap((call) => call.arguments[0].map(({ username }) => username)).sort(), [client.name, other.name], "one save each");
 });
 
 test("a second signal changes nothing", async (t) => {

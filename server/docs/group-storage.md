@@ -71,9 +71,20 @@ The client scripts work on two inventories of their own, and the interface has a
 4. **Anything else ends the session without saving:** closing, walking off, logging out, being
    removed from the group, or the group ending. Nothing has moved, so nothing needs undoing.
 
-Player saves run in the background, so the storage file and the player's save aren't written in one
-transaction. If the server crashes between the two writes, a deposit could stay in both the storage
-and the backpack. That window lasts one save.
+A Save that can't be made (the player can't be saved as they are, or the file can't be written) moves
+nothing: "Your changes couldn't be saved, so nothing was moved." *(ours)*
+
+The storage file and the player's save are two stores. In the same write as the slots, the storage
+keeps what the Save moved, and the player's save has the number of the last Save it holds
+(`group-storage:sequence`). The entry goes once that save is stored. At a login, and before a storage
+opens, an entry the player's save doesn't hold is undone: "Your last group storage changes weren't
+saved, so they were undone." *(ours)*
+
+- What was withdrawn goes back into the storage, and what was deposited leaves it.
+- What another member has since taken comes out of the player's own inventory, bank or worn items.
+- What the storage has no place for, as it is full or its group has ended, goes to the player.
+- The last two are kept as an entry in turn, until the player's save has them.
+- Entries belong to the storage, so a player who has left the group is settled in the same way.
 
 ## The interface
 
@@ -96,7 +107,7 @@ and the backpack. That window lasts one save.
 ## Persistence
 
 `data/saves/group-storage.json` (`TSPS_GROUP_STORAGE_FILE` overrides it) holds every non-empty
-storage by group id as `[slot, item, amount]` rows, slots 0 to 199. A storage always shows every
+storage by group id as `[slot, item, amount]` rows, slots 0 to 199, and any whose `journal` still has entries. A storage always shows every
 slot that holds something, even past the spaces content gives it. It is written whole at every Save, through a
 temporary file. If a group ends with items still stored, its record is kept and marked `ended`, for
 an administrator to return. Grouping refuses to end such a group, but a leaver's deposit could still
@@ -115,5 +126,6 @@ arrive as the group ends.
 | `group-storage:withdrawn` | emitted after Save | `{ player, groupId, items }` |
 | `grouping:changed` | listened | re-checks an open session, and ends a disbanded group's storage |
 | `interface:closed`, logout | listened | end the session without saving |
+| `player:bootstrap-complete` | listened | settles the player's journal entries |
 
-Tests: `server/tests/group-storage.test.cjs`.
+Tests: `server/tests/group-storage.test.cjs` and `server/tests/group-storage-recovery.test.cjs`.

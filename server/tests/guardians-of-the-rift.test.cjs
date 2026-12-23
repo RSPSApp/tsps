@@ -1763,6 +1763,33 @@ test('a search that would not fit gives nothing and keeps its points', () => {
 
 // ------------------------------------------------------------------ issue 1986
 
+test('the abyssal lantern\'s bonus runes come with a guardian essence craft, its line before the cell\'s (rsprox local 1002458 tick 561)', (t) => {
+  const player = fakePlayer('Lantern');
+  attackPhase(player);
+  player.inventory.adds(Shared.obj(Shared.ITEM.ESSENCE), 10);
+  player.inventory.add(Shared.obj(Shared.ITEM.UNCHARGED_CELL), 1);
+  STACKABLE.add(557);
+  player.__gotrTrip = EARTH;
+  const asked = [];
+  const receipts = [];
+  hooks.custom['runecrafting:lantern-bonus'] = [(request) => {
+    asked.push([request.player, request.runeId, request.runes]);
+    request.amount = 3;
+    request.player.messages.push('lantern');
+  }];
+  const success = hooks.custom['runecrafting:success'];
+  hooks.custom['runecrafting:success'] = [...(success ?? []), (event) => receipts.push(event)];
+  t.after(() => { delete hooks.custom['runecrafting:lantern-bonus']; hooks.custom['runecrafting:success'] = success; });
+  assert.equal(claimed(player, Shared.loc(EARTH.altar), 'Craft-rune'), true);
+  assert.deepEqual(asked, [[player, 557, 40]], 'asked for the base runes');
+  assert.equal(player.inventory.getAmount(557), 43);
+  // A craft finds a talisman now and then, with a line of its own.
+  const lines = player.messages.filter((line) => line !== 'You discover a strange talisman during the runecrafting process!');
+  assert.deepEqual(lines.slice(-2), ['lantern', 'Your cell absorbs a high amount of excess energy.']);
+  assert.deepEqual([receipts[0].runeAmount, receipts[0].bonusRunes], [43, 3]);
+  assert.equal(player.xpBySkill.Runecrafting, 65, 'no experience for them');
+});
+
 test('Craft-rune with no essence still charges an uncharged cell, and upgrades a weaker one', () => {
   const player = fakePlayer();
   attackPhase(player);

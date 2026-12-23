@@ -141,11 +141,7 @@ function itemName(id) {
  * so a banked or worn Xeric's cape (or dark journal) was handed out again and again.
  */
 function owns(player, id) {
-  const searchTab = Shared.core().Bank.BANK_SEARCH_TAB_INDEX;
-  return player.getInventory().contains(id)
-    || (player.getEquipment?.().contains?.(id) ?? false)
-    || (player.getBanks?.() ?? []).some((bank, tab) => tab !== searchTab && bank?.contains?.(id))
-    || Storage.privatelyHeld(player, id);
+  return Shared.core().Bank.owns(player, id) || Storage.privatelyHeld(player, id);
 }
 
 /** The noted form of an item, if it has one. */
@@ -464,14 +460,16 @@ function bankAll({ player }) {
   const raid = Raid.raidOf(player);
   if (!raid) return true;
   claimPetLoot(player, raid);
-  const { Item, Bank } = Shared.core();
+  const { Item, Bank, ItemDefinition } = Shared.core();
   const items = rewardsOf(raid).get(player.getUsername()) ?? [];
   for (let index = items.length - 1; index >= 0; index--) {
     const entry = items[index];
-    const bank = player.getBank(Bank.getTabForItem(player, entry.id));
-    const banked = bank.getAddableAmount(new Item(entry.id, entry.amount));
+    // A bank holds the item itself, never its note, as an ordinary deposit does it.
+    const id = ItemDefinition.forId(entry.id).unNote();
+    const bank = player.getBank(Bank.getTabForItem(player, id));
+    const banked = bank.getAddableAmount(new Item(id, entry.amount));
     if (banked <= 0) continue;
-    bank.add(new Item(entry.id, banked), false);
+    bank.add(new Item(id, banked), false);
     if (entry.id === ITEM.TABLET) player.setAttribute(ATTR_TABLET, true);
     entry.amount -= banked;
     if (entry.amount <= 0) items.splice(index, 1);

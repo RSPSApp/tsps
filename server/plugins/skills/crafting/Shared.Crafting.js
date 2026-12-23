@@ -200,6 +200,7 @@ function startMaking(player, {
           return;
         }
       }
+      api.emitCustomEvent("skills:action-scheduled", { player, skill: core.Skill.CRAFTING, ticks: pace });
     }
     stop() {
       super.stop();

@@ -207,6 +207,13 @@ function resolvePull(pull, hat, trinket) {
     player.sendMessage(refused);
     return;
   }
+  // As a trade: when one of the two can't be saved, nothing changes hands.
+  const saving = { players: [player, target], allowed: true };
+  pluginApi.emitCustomEvent("persistence:can-save", saving);
+  if (!saving.allowed) {
+    player.sendMessage("The cracker could not be pulled. You keep it."); // Ours
+    return;
+  }
 
   player.setPositionToFace(target.getLocation());
   player.performAnimation(new core.Animation(PULL_ANIMATION));

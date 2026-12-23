@@ -28,7 +28,7 @@ const MUSIC_STAND_TILE = { x: 2900, y: 9875, z: 0 };
 const PENDANT_TILE = { x: 2279, y: 5555, z: 3 };
 const PENDANT_MULTI_OBJECT_ID = 24886;
 const PENDANT_ROCK_OBJECT_ID = 24781;
-const MOUSE_HOLE_ENTRY = { x: 2275, y: 5530, z: 0 };
+const MOUSE_HOLE_ENTRY = { x: 2276, y: 5528, z: 0 };
 
 function setup() {
   const registeredObjects = [];
@@ -57,7 +57,6 @@ function setup() {
   const variants = [];
   const conditions = [];
   const objectHandlers = [];
-  const npcDeathHandlers = [];
   const loginHandlers = [];
   const logoutHandlers = [];
   const itemOnItem = [];
@@ -92,7 +91,7 @@ function setup() {
     onItemOnObject(handler) { itemOnObject.push(handler); },
     onItemAction(name, actions) { itemActions.set(name, actions); },
     onObjectInteraction(handler) { objectHandlers.push(handler); },
-    onNpcDeath(handler) { npcDeathHandlers.push(handler); },
+    onNpcDeath() {},
     onNpcInteraction(name, actions) { npcInteractions.set(name, actions); },
     onPlayerLogin(handler) { loginHandlers.push(handler); },
     onPlayerLogout(handler) { logoutHandlers.push(handler); },
@@ -286,12 +285,6 @@ function setup() {
     completeQuest(key) { completedQuests.add(key); },
     login(targetPlayer = player) { for (const handler of loginHandlers) handler({ player: targetPlayer }); },
     logout() { for (const handler of logoutHandlers) handler({ player }); },
-    killGlod() {
-      const npc = spawned.find((entry) => entry.id === core.NpcIdentifiers.GLOD);
-      assert.ok(npc, 'Glod was not spawned at the grown beanstalk');
-      for (const handler of npcDeathHandlers) handler({ killer: player, npc, npcId: npc.id });
-      return npc;
-    },
   };
 }
 
@@ -357,10 +350,9 @@ function routeToCompletion(h) {
   h.action(N.MIAZRQA, 'Q0UzpC');
   assert.equal(h.itemAmounts.get(I.DOOR_KEY), 1);
 
-  // Witch's house door and basement.
+  // Witch's house basement. The front door is Witch's House's own (grim-tales-stuck-points.test.cjs walks in).
   h.setLocation(2900, 3473, 0);
-  h.object(O.DOOR_102);
-  assert.equal(h.getLocation().getX() < 2900, true, 'the key opens the witch house door');
+  assert.equal(h.object(O.DOOR_102).handled, false, 'this quest leaves the front door alone');
   h.setLocation(2907, 9876, 0);
   h.object(O.MUSIC_STAND, { location: MUSIC_STAND_TILE });
   assert.equal(h.itemAmounts.get(I.MUSIC_SHEET), 1);
@@ -435,13 +427,10 @@ function routeToCompletion(h) {
   assert.equal(stage(), 8);
   h.onObject(I.WATERING_CAN_8_, O.BEAN_MOUND);
   assert.equal(stage(), 9);
-  assert.ok(h.spawned.some((npc) => npc.id === N.GLOD), 'watering spawns the owned Glod');
+  assert.ok(!h.spawned.some((npc) => npc.id === N.GLOD), 'Glod waits until the player climbs to him');
 
-  // Glod drops the golden goblin; the fixture picks it up.
-  h.killGlod();
-  assert.equal(stage(), 10);
-  const drops = h.groundItems.map((entry) => entry.item.getId());
-  assert.ok(drops.includes(I.GOLDEN_GOBLIN));
+  // The climb, his fight, his drop and the stage it sets are grim-tales-glod.test.cjs; the fixture wins it.
+  h.quest.setStage(h.player, 10);
   h.give(I.GOLDEN_GOBLIN, 1);
 
   // Golden goblin hand-in.

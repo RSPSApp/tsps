@@ -103,6 +103,7 @@ function makePlayer() {
     setBlockMovement: value => { held = value; holds++; log.push(['blockMovement', value]); },
     getBlockMovementGeneration: () => holds,
     isMovementBlocked: () => held,
+    didMovePreviousCycle: () => true, // walked up to whatever is clicked
   };
   return {
     attrs, items, bankItems, messages, moves, log, drops, xp, varbits, chat,
@@ -133,6 +134,7 @@ function makePlayer() {
     performGraphic: graphic => log.push(['graphic', graphic.getId()]),
     sendMessage: text => messages.push(text),
     isRegistered: () => true,
+    isDyingReturn: () => false,
   };
 }
 

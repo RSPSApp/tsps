@@ -1,6 +1,5 @@
 const fs = require("fs");
 const path = require("path");
-const { DatabaseSync } = require("node:sqlite");
 const { Worker } = require("worker_threads");
 const { PrayerData } = require("../../src/main/typescript/elvarg/game/content/PrayerHandler");
 const { Skills } = require("../../src/main/typescript/elvarg/game/content/skill/SkillManager");
@@ -17,11 +16,16 @@ const { PlayerRights } = require("../../src/main/typescript/elvarg/game/model/ri
 const { Misc } = require("../../src/main/typescript/elvarg/util/Misc");
 const { SqliteSaveHistory, PRE_ROLLBACK_REASON, ROLLBACK_REASON } = require("./SaveHistory.SqlitePlayerPersistence");
 const { MOVED_ON, RecoveryHolds, describeSave, hashOf, refusedSaves, withChanges, writeRefused } = require("./RecoveryFile");
+const { isBrowserHost } = require("./IndexedDbPersistenceHandoff");
 const { markInUse } = require("./SavesInUse");
 const { validateSerializedSave } = require("./ValidateSave.SqlitePlayerPersistence");
 
 /** Consecutive startup failures before flushing reports an unavailable writer. */
 const MAX_WRITER_FAILURES = 3;
+/** How long an opening waits for another process that holds the database, and how often it tries again. */
+const OPEN_WAIT_MS = 5000;
+const OPEN_RETRY_MS = 50;
+const SQLITE_BUSY = 5;
 /** The history's reason for a save made along with a linked player's. */
 const LINKED_REASON = "linked";
 
@@ -49,30 +53,10 @@ class SqlitePlayerPersistence extends PlayerPersistence {
     }
 
     fs.mkdirSync(path.dirname(SqlitePlayerPersistence.DATABASE_PATH), { recursive: true });
-    this.database = new DatabaseSync(SqlitePlayerPersistence.DATABASE_PATH);
-    // The wait comes first: switching to WAL needs the file too, and fails at once without it.
-    try {
-      this.database.exec(`
-        PRAGMA busy_timeout = 5000;
-        PRAGMA journal_mode = WAL;
-        PRAGMA foreign_keys = ON;
-        PRAGMA synchronous = NORMAL;
-
-        CREATE TABLE IF NOT EXISTS player_saves (
-          username TEXT PRIMARY KEY,
-          save_json TEXT NOT NULL,
-          updated_at TEXT NOT NULL
-        );
-      `);
-    } catch (error) {
-      this.database.close();
-      throw error;
-    }
+    this.openDatabase();
     this.findSave = this.database.prepare(
       "SELECT save_json AS saveJson FROM player_saves WHERE username = ?"
     );
-    // This connection only reads once the writer starts (SaveWorker.SqlitePlayerPersistence.js owns the writes).
-    this.history = new SqliteSaveHistory(this.database);
     markInUse(SqlitePlayerPersistence.DATABASE_PATH);
     if (SqlitePlayerPersistence.IMPORT_LEGACY_JSON) {
       this.importLegacySaves();
@@ -102,6 +86,44 @@ class SqlitePlayerPersistence extends PlayerPersistence {
     this.sequence = 0;
     this.writerFailures = 0;
     this.startWriter();
+  }
+
+  /**
+   * Opens the database, waiting for one another process holds. SQLite's own wait (busy_timeout) covers most of it, but not
+   * two processes that make a new file at once: one of them is refused straight away, so that is tried again here.
+   */
+  openDatabase() {
+    // Not at the top of the file: a Node without SQLite must fail as saves that can't be opened (see register).
+    const { DatabaseSync } = require("node:sqlite");
+    const deadline = Date.now() + OPEN_WAIT_MS;
+    for (;;) {
+      const database = new DatabaseSync(SqlitePlayerPersistence.DATABASE_PATH);
+      try {
+        // The wait comes first: switching to WAL needs the file too, and fails at once without it.
+        database.exec(`
+          PRAGMA busy_timeout = ${Math.max(1, deadline - Date.now())};
+          PRAGMA journal_mode = WAL;
+          PRAGMA foreign_keys = ON;
+          PRAGMA synchronous = NORMAL;
+
+          CREATE TABLE IF NOT EXISTS player_saves (
+            username TEXT PRIMARY KEY,
+            save_json TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+          );
+        `);
+        const history = new SqliteSaveHistory(database);
+        database.exec(`PRAGMA busy_timeout = ${OPEN_WAIT_MS}`);
+        // This connection only reads once the writer starts (SaveWorker.SqlitePlayerPersistence.js owns the writes).
+        this.database = database;
+        this.history = history;
+        return;
+      } catch (error) {
+        database.close();
+        if ((error?.errcode & 0xff) !== SQLITE_BUSY || Date.now() + OPEN_RETRY_MS >= deadline) throw error;
+        Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, OPEN_RETRY_MS);
+      }
+    }
   }
 
   /**
@@ -995,6 +1017,8 @@ module.exports = {
   description: "Saves players to a SQLite database (data/saves/players.sqlite) and can import older JSON character saves.",
   register(api) {
     SkillManager = api.getSkillManager();
+    // The browser's own saves are used there (IndexedDbPlayerPersistence).
+    if (isBrowserHost()) return;
     let persistence;
     try {
       persistence = new SqlitePlayerPersistence();

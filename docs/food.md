@@ -14,7 +14,7 @@ The full-plugin decoded Eat tests for same-name cabbage variants, energy restora
   [Food](https://oldschool.runescape.wiki/w/Food) and the item pages (kebab effect tables, pie dishes).
 - **rsprox recordings** ([rsprox.net database](https://rsprox.net/database)): the eat messages of
   about 90 foods, "It heals some health." after a heal, and the `tracking_food_eaten` varp (4518)
-  that counts every bite. The animation (`human_eat`) and sound (2393) match them.
+  that counts every bite of food (not drinks). The animation (`human_eat`) and sound (2393) match them.
 - **The cache:** which items can be eaten (an Eat option), their names, and their ids.
 
 - **Haddock and yellowfin:** [Haddock](https://oldschool.runescape.wiki/w/Haddock) heals 18 and may
@@ -127,11 +127,11 @@ separate audits; this correction does not establish complete food/potion parity.
 | `overheal` | `{ "percent", "max" }`: Hitpoints may rise above the base level by that share of it (rounded down), at most `max` (haddock: 20% or 10, whichever is lower; Wiki: Haddock). Like the anglerfish, not while in combat in a PvP area. |
 | `special` | `anglerfish`: its heal from the eater's Hitpoints level (the level levelled up to, not the health left) and its overheal (not in combat in a PvP area). |
 | `message`, `messages`, `healMessage`, `afterMessage` | The eat line (or one per bite), the heal line (`null` for none), and a line after it. |
-| `fullHealthMessage` | The line sent in place of the heal line when the bite heals nothing (cooked mystery meat). |
+| `fullHealthMessage` | The line sent in place of the heal line when the bite heals nothing (cooked mystery meat, the wines). |
 | `messageType` | `"game"`: the eat line and the lines after it are game messages, not spam (the Araxyte venom sac; the Bottle of wine, Bandit-HaxUnit's local rsprox recording 20261111T225402-5ab63b4 (revision 242) tick 26). |
 | `say` | A line the player says overhead as they eat it, on the same tick as the (spam) eat line (the cup of tea). |
 | `sayWhenHealed` | `true`: say `say` only when the bite restored Hitpoints (the Ugthanki kebab's "Yum!"). |
-| `countsEaten` | `false`: eating it leaves the `tracking_food_eaten` varp alone (the Halloween 2020 candies). |
+| `countsEaten` | `false`: eating it leaves the `tracking_food_eaten` varp alone (the Halloween 2020 candies). A drink (`"option": "Drink"`) never counts. |
 | `refuse` | The item can't be eaten; this is the message. |
 
 ## Ours, not live
@@ -179,8 +179,17 @@ leave their vessel. Checked 7 November 2026 against the Wiki pages
 
 - A jug of wine heals 11 and lowers Attack by 2; a half full wine jug heals 7 and lowers Attack
   by 2. Both leave a jug (the Wiki states the leftover only for the cocktails and the tea, so the
-  half full jug's follows the full one's). The Wiki gives no messages; "You drink the wine." is
-  ours.
+  half full jug's follows the full one's).
+- Drinking a jug of wine sends two spam lines, "You drink the wine." and "It makes you feel a bit
+  dizzy, but it heals some health.", or "It makes you feel a bit dizzy." when it heals nothing
+  (rsprox recordings 1000216 ticks 2020, 2023, 2026 and 2029, then 2032 at full Hitpoints; 1000155
+  tick 3678; 1000359 tick 692; all revision 227, Leagues V worlds. The Wiki gives no lines). The
+  bottle of wine's recorded "It makes you feel a bit dizzy." was at full Hitpoints too (recording
+  20261111T225402-5ab63b4 tick 26). Ours: the bottle's line when it heals, and both of the half
+  full jug's, follow the full jug's, as no recording has them.
+- Drinks don't raise the `tracking_food_eaten` varp; food does. In the recordings with a jug or
+  bottle of wine, tea, fruit blast or pineapple punch drunk, every bite of food raises it and none
+  of the drinks do (948, 1104, 4101, 1000155, 1000216, 1000359, 1001438, 1002587).
 - A standard cup of tea (the two ids with only Drink and Drop; the ones with an Empty option are
   other teas) heals 3, boosts Attack by 2 + 2% of the level and leaves an empty cup. Drinking it
   sends "You drink the tea." as a spam message and the player says "Aaah, nothing like a nice
@@ -376,7 +385,8 @@ Ours:
 ### Bottle of wine
 
 `food.json`, rec 225402 tick 26:
-- two game messages, "You drink the wine." and "It makes you feel a bit dizzy.";
+- two game messages, "You drink the wine." and "It makes you feel a bit dizzy." (at full Hitpoints; see
+  [Drinks eaten as food](#drinks-eaten-as-food) for the line when it heals);
 - `human_eat` and sound 2401;
 - the slot becomes an empty wine bottle;
 - Attack 60→57. The Wiki gives heal 14 and Attack -3.

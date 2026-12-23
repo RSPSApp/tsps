@@ -142,12 +142,12 @@ test("Servius takes the report upstairs too, and has his own words before and af
   }
 });
 
-test("a save at 44, 45 or 46: Servius in Tal Teklan sends the player to the crypt", async (t) => {
-  for (const stage of [44, 45, 46]) {
+test("a save at 45 or 46: Servius in Tal Teklan sends the player to the crypt", async (t) => {
+  for (const stage of [45, 46]) {
     const f = relogin(t, actor(t, stage, [1680, 3172, 0]));
     f.player.moveTo(new h.core.Location(1236, 3104, 0));
     h.ticks(f, 3);
-    const servius = own(f, stage === 44 ? SERVIUS_FORM : 14309);
+    const servius = own(f, 14309);
     assert.equal(servius?.getContentId(f.player), SERVIUS_FORM, `he shows at ${stage}`);
     await h.converse(f, () => talkTo(f, servius));
     assert.equal(h.stage(f), 46);
@@ -263,7 +263,7 @@ test("the journal names the place where she is", (t) => {
     return h.quest().buildJournal(f.player, h.quest()).join(" ").replace(/<[^>]+>/g, "");
   };
   assert.match(journal(1), /Servius is waiting on the ground floor of the Sunrise Palace/);
-  assert.match(journal(44), /report to Servius in Tal Teklan/);
+  assert.match(journal(44), /speak with Attala in the keystone chamber/);
   assert.match(journal(45), /report to Servius in Tal Teklan/);
   assert.match(journal(10), /Queen Zyanyi.*top floor of the Sunrise Palace/);
   assert.match(journal(25), /Queen Zyanyi is in the basement of the safe house/);

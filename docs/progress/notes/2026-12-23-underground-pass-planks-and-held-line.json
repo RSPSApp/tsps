@@ -1,0 +1,4 @@
+{
+  "item": "Quests/Underground Pass",
+  "note": "2026-12-23, branch fix/8322-underground-pass (#8322): the plank on a flat rock lies along its corridor (rotation per rock, from 87 recorded crossings), and a click on an object or NPC during Iban's speech no longer closes his line. Verified by server/tests/underground-pass-upper.test.cjs, server/tests/underground-pass-lair.test.cjs and server/tests/dialogue-player-action-closes-chat.test.cjs. The journal's in-progress lines remain unsourced. Existing task statuses are unchanged."
+}

@@ -1,8 +1,8 @@
 // Run after `yarn build`: node --test tests/lost-city-chat.test.cjs
 // Lost City: the chat animation sent with each line, against nine rsprox.com recordings (normal worlds) that agree on
-// every line, a tenth that has the Monk's talk, and seven lines from the maintainers' reading of a revision 242 recording
-// that is not public. The 44 lines below are written out from them, not read from the plugin's data. Real packets, real
-// plugins, cache and map.
+// every line, a tenth that has the Monk's talk, and rsprox.net recordings 3174 and 3175 for the talks once Shamus has been
+// found. The 55 lines below are written out from them, not read from the plugin's data. Real packets, real plugins, cache
+// and map.
 const assert = require("node:assert/strict");
 const { test, before, after } = require("node:test");
 const h = require("./quest-capture-harness.cjs");
@@ -19,16 +19,22 @@ after(() => h.teardown());
 
 function actor(t, stage, npcId, tile = [3149, 3207, 0]) {
   const f = h.actor(t, { stage, at: [tile[0] + 1, tile[1], 0], done: [] });
-  f.heads = [];
-  const sender = f.player.getPacketSender();
-  const original = sender.sendInterfaceAnimation.bind(sender);
-  sender.sendInterfaceAnimation = (uid, animation, ...rest) => {
-    if (HEADS.has(uid)) f.heads.push(animation?.getId?.() ?? animation);
-    return original(uid, animation, ...rest);
-  };
+  f.heads = listen(f);
   f.npc = h.spawn(f, npcId, tile);
   h.ticks(f, 4); // a fresh login is busy for its first ticks
   return f;
+}
+
+/** The animations sent to the talking heads from now on. */
+function listen(f) {
+  const heads = [];
+  const sender = f.player.getPacketSender();
+  const original = sender.sendInterfaceAnimation.bind(sender);
+  sender.sendInterfaceAnimation = (uid, animation, ...rest) => {
+    if (HEADS.has(uid)) heads.push(animation?.getId?.() ?? animation);
+    return original(uid, animation, ...rest);
+  };
+  return heads;
 }
 
 /** The talk as [animation, start of the line], menus left out. */
@@ -130,7 +136,7 @@ test("the question to the Wizard (f4478f73 t92) and to the Monk, with the Monk's
   assert.deepEqual(await play(actor(t, 0, 1159), []), [QUESTION, [614, "None of your business. Get lost."]]);
 });
 
-test("the Archer and the Monk once Shamus has been found, and the player's \"...right.\" (the maintainers' reading, revision 242, not public)", async (t) => {
+test("the Archer and the Monk once Shamus has been found, and the Wizard (rsprox.net 3174 t1853-1957, t2275)", async (t) => {
   for (const stage of [2, 6]) {
     assert.deepEqual(await play(actor(t, stage, 1157), []), [
       [554, "So you didn't find the entrance to Zanaris yet, huh?"],
@@ -141,10 +147,44 @@ test("the Archer and the Monk once Shamus has been found, and the player's \"...
     ], `stage ${stage}`);
     assert.deepEqual(await play(actor(t, stage, 1159), []), [[588, "I already told you. I'm not talking to you anymore."]], `stage ${stage}`);
   }
-  // In our dialogue the player says this to the Wizard, before Shamus and after; his own lines are in no recording read.
+  // Live splits his line over two boxes, both with 567.
+  assert.deepEqual(await play(actor(t, 2, 1160), []), [[567, "Hahaha you're such an amateur! Go away and play with some cabbage amateur!"], [588, "...right."]]);
+  // In our dialogue the player also says this to the Wizard before Shamus is found.
   for (const stage of [1, 2]) assert.deepEqual((await play(actor(t, stage, 1160), [])).at(-1), [588, "...right."], `stage ${stage}`);
 });
 
-test("a line no recording read has keeps the default", async (t) => {
-  assert.deepEqual((await play(actor(t, 2, 1160), []))[0], [589, "Hahaha you're such an amateur! Go away and play with some cabbage amateur!"]);
+test("Shamus's talks after his directions, and his house (rsprox.net 3175 t401, t593-594, t686-688)", async (t) => {
+  same(await play(actor(t, 2, 1162), ["I'm not sure."]), [
+    FIRST_SHAMUS_LINES[0],
+    [575, "I'm not sure."],
+    [616, "Ha! Look at yer!"],
+  ]);
+  same(await play(actor(t, 2, 1162), ["How do I get to Zanaris again?"]), [
+    FIRST_SHAMUS_LINES[0],
+    [554, "How do I get to Zanaris again?"],
+    [617, "Yer stupid elephant! I'll tell yer again!"],
+    [615, "from a dramen tree branch,"],
+  ]);
+  const f = h.actor(t, { stage: 2, at: [3139, 3211, 0], done: [], items: [1351] });
+  h.ticks(f, 4);
+  const tree = [3138, 3212];
+  await h.clickObject(f, 2409, tree);
+  h.ticks(f, 8);
+  const heads = listen(f);
+  const lines = await h.converse(f, () => h.clickObject(f, 2409, tree), []);
+  assert.deepEqual(lines, ["Shamus: Hey! Yer big elephant! Don't go choppin' down me house, now!"]);
+  assert.deepEqual(heads, [615]);
+});
+
+test("the Warrior after the quest (rsprox.net 3174 t2087-2091)", async (t) => {
+  same(await play(actor(t, 6, 1158), []), [
+    [568, "Hey, thanks for all the information. It REALLY helped me out"],
+    [612, "Oh please don't say that anymore!"],
+    [555, "So anyway, what have you found out?"],
+    [567, "You know.... I think I'll keep that to myself."],
+  ]);
+});
+
+test("a line in no recording found keeps the default", async (t) => {
+  assert.deepEqual((await play(actor(t, 0, 1157), []))[1], [589, "(ahem)...'Guys'?"]);
 });

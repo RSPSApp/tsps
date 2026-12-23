@@ -94,6 +94,20 @@ shows one appear at (2438, 3455) and walk to the player a tile a tick, then figh
 beside it, and they go on walking until they are within six tiles, wherever the player stands. They are the player's
 own, gone on logout, and a logged-out player gets them again when talking to Nieve.
 
+Nieve follows the player (7109, the player's own, one each) from the recruiting until the four are beaten. Wiki: she follows and "attacks only the last monster you fought", once the player has taken a few of its hits. No recording shows her at this point (the only 7109 recording is a walk after the quest), so the timing is ours: she joins after three ticks of the gorilla fighting the player, hits every four ticks for 0 to 7, only at the player's own gorillas, and her blows leave it one hit point, so the kill, its credit and everything it gives stay the player's and she changes no experience or loot. She is gone with a death, a teleport out of the Stronghold, a logout and the end of the stage; she swings the spear stab (1711, human_zamorakspear_stab) when she hits, ours: the cache holds only a guess for 7109 and no recording shows her in a fight, so her boss-fight form's ordinary weapon swing is used.
+
+### The Crash Site cavern at the quest (Chapter V)
+
+`server/plugins/quests/monkeymadnessii/Cave.MonkeyMadnessII.js`. Wiki (Quick guide): the fight in the cave "takes place
+in an instance"; four tortured gorillas wait outside ("use Magic and Ranged", "you can run past them"), inside the
+player fights two tortured and two demonic gorillas, and "when you kill one of the tortured gorillas, a demonic gorilla
+will jump down into the fight". The Wiki does not say the cave can be entered before that part of the quest. So from the
+Garkor's breach to the end of the cave the player is in their own copy of the cave, with those six, and only the two
+inside count; the cave's static gorillas stay for everyone else and after the quest. Ours: where each stands (the
+tiles of the static gorillas of the same cave), that what is left outside goes when both pairs are beaten, and that a
+player who leaves, logs out or dies is put in a fresh copy that holds only what is still to be beaten (the kills are
+saved). A logout is saved at the real cavern's landing. A death puts the grave (and, for an Ultimate Ironman, the drops) outside the instance, on the tile at the cavern's entrance where the rope leads out (Wiki, Quick guide: the gravestone stands outside the instance next to Garkor; the exact tile is ours), where a player at this stage can walk to it. A Hardcore Ironman's death there is an ordinary one. A save made at the real cavern at this point of the quest is put into a copy at the next login.
+
 ### Glough (Chapter V)
 
 Glough attacks every six ticks. Melee (4666) lands one tick after the swing, with a splash

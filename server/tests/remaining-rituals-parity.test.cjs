@@ -297,8 +297,10 @@ test('Spirits of the Elid follows native varbit stages, spawns/telegrabs its key
   h.equipment.leg = I.ROBE_OF_ELIDINIS_2;
   h.give(I.ANCESTRAL_KEY, 1);
   h.give(I.BALLAD, 1);
+  h.setLocation(3353, 9543); // the room before the doors: from anywhere else they lead back to the entrance
   h.emit('door:toggle', { objectId: O.DOOR_250 });
   assert.equal(h.quest.getStage(h.player), 27);
+  assert.equal(h.player.getLocation().getX(), 3365, 'through to the golem corridor');
 
   for (const golem of [N.WHITE_GOLEM, N.GREY_GOLEM, N.BLACK_GOLEM]) {
     for (const fn of h.hooks.npcDeaths) fn({ killer: h.player, npcId: golem });

@@ -1,0 +1,8 @@
+{
+  "item": "Quests/Sea Slug",
+  "note": "2026-12-23, branch fix/quest-crossings: Holgart's crossings follow the ferries' answer, and the first crossing to the island moves the quest on as he rows out. Verified by server/tests/quest-crossings.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/SeaSlug.Quest.js",
+    "server/tests/quest-crossings.test.cjs"
+  ]
+}

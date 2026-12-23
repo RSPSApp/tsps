@@ -197,8 +197,6 @@ module.exports = function registerTheFinalDawnQuest(api) {
   ]);
   const SERVIUS_BASEMENT_ID = 14311; // vmq4_servius_teumo_house_downstairs (captured Talk-to variant)
   const SERVIUS_CRYPT_ID = 14309; // vmq4_servius_tal_teklan (the cache shows him from stage 45)
-  // Ours, for stage 44: a player who left before Attala's talk was over finds him in Tal Teklan as well, or nobody could take them on.
-  const SERVIUS_VISIBLE_ID = NpcIdentifiers.SERVIUS_TEOKAN_OF_RALOS_8; // 14377, vmq4_servius_vis
   const QUEEN_IDS = new Set([
     NpcIdentifiers.QUEEN_ZYANYI_ARKAN, // 11012
     NpcIdentifiers.QUEEN_ZYANYI_ARKAN_2, // 13695
@@ -260,6 +258,7 @@ module.exports = function registerTheFinalDawnQuest(api) {
     13415, 14337, 14338, 14340, 16669,
   ]);
   const ATTALA_TALK_ID = 13415; // cam_torum_attala (transcript metadata)
+  const ATTALA_CHAMBER_ID = 14340; // vmq4_attala_keystone_chamber (the cache shows her at stage 44)
   const ATTALA_BASEMENT_ID = 14338; // vmq4_attala_teumo_house (captured basement Talk-to variant)
   const GALNA_ID = NpcIdentifiers.GALNA; // 14342
   const VIBIA_OUTSIDE_ID = 14302; // vmq4_captain_vibia_outside_house
@@ -507,6 +506,7 @@ module.exports = function registerTheFinalDawnQuest(api) {
   const DIRECTION_INDEX = { "North-east.": 0, "East.": 1, "South-east.": 2, "South.": 3, "South-west.": 4, "West.": 5, "North-west.": 6, "North.": 7 };
   // Neypotzli / Mokhaiotl (captured base ids).
   const GLOWING_SYMBOL_OBJECT = 56620; // vmq4_keystone_chamber_entrance
+  const CHAMBER_EXIT_OBJECT = 56622; // vmq4_keystone_chamber_exit
   const NEYPOTZLI_ENTRY_OBJECT = 51375; // pmoon_telebox
   const STREAMBOUND_ENTRY_OBJECT = 51376; // pmoon_telebox_diagonal
   const EARTHBOUND_ENTRY_OBJECT = 51378; // pmoon_telebox_cave
@@ -535,6 +535,15 @@ module.exports = function registerTheFinalDawnQuest(api) {
   // Capture 3128 tick 1905: the twins appear on these tiles as the fight starts.
   const LUCIUS_TILE = { x: 1361, y: 9513, z: 0 };
   const CHIMALLI_TILE = { x: 1365, y: 9513, z: 0 };
+  // 3128 tick 2054, 1162 tick 9437: Attala and three guards in the chamber once the twins are dead, until she leaves.
+  const CHAMBER_GROUP = {
+    "attala-chamber": [ATTALA_CHAMBER_ID, 1363, 9516],
+    "chamber-guard-1": [14356, 1361, 9518],
+    "chamber-guard-2": [14358, 1363, 9518],
+    "chamber-guard-3": [14360, 1365, 9518],
+  };
+  const CHAMBER_TALK_TILE = { x: 1362, y: 9511, z: 0 }; // where 3128 tick 2054 puts the player
+  const SYMBOL_OUTSIDE_TILE = { x: 1375, y: 9538, z: 0 }; // where both recordings touch the symbol from
   const TWINS_ARENA_LANDING = { x: 1363, y: 9518, z: 0 }; // capture 3128 after the twins cutscene
   const TONALI_CAVERN_TILE = { x: 1330, y: 9450, z: 1 };
   const METZLI_CHAMBER_TILE = { x: 1311, y: 9497, z: 1 };
@@ -1059,10 +1068,13 @@ module.exports = function registerTheFinalDawnQuest(api) {
       syncTracked(player, "chimalli", null);
       syncTracked(player, "lucius", null);
     }
+    for (const [key, [id, x, y]] of Object.entries(CHAMBER_GROUP)) {
+      syncTracked(player, key, stage === STAGE_TWINS && !groupArriving.has(player) ? { id, x, y, z: 0, face: 1, wanderRadius: 0 } : null);
+    }
     // A saved stage-62 fight resumes with the captured Metzli actor; spawnMetzli is idempotent.
     if (stage === STAGE_METZLI) spawnMetzli(player);
-    syncTracked(player, "servius-teklan", stage === STAGE_TWINS || stage === STAGE_ATTALA_DONE || stage === STAGE_CRYPT
-      ? { id: stage === STAGE_TWINS ? SERVIUS_VISIBLE_ID : SERVIUS_CRYPT_ID, x: 1236, y: 3105, z: 0, wanderRadius: 0 }
+    syncTracked(player, "servius-teklan", stage === STAGE_ATTALA_DONE || stage === STAGE_CRYPT
+      ? { id: SERVIUS_CRYPT_ID, x: 1236, y: 3105, z: 0, wanderRadius: 0 }
       : null);
     const itzlaTile = itzlaTileForStage(stage);
     const sunPuzzle = stage === STAGE_CAVERN;
@@ -1226,7 +1238,7 @@ module.exports = function registerTheFinalDawnQuest(api) {
       play(player, npcId, "dwarven-traitor-talking-to-servius-or-attala-2");
       return true;
     }
-    if (stage === STAGE_TWINS || stage === STAGE_ATTALA_DONE) {
+    if (stage === STAGE_ATTALA_DONE) {
       play(player, npcId, "crypt-assault-talking-to-servius");
       setStage(player, STAGE_CRYPT);
       return true;
@@ -1317,6 +1329,9 @@ module.exports = function registerTheFinalDawnQuest(api) {
     return false;
   }
 
+  /** Players for whom the screen is going dark after the twins' fight: Attala and her guards are not there yet. */
+  const groupArriving = new WeakSet();
+
   function talkAttala(event) {
     const npcId = npcIdOf(event);
     if (!ATTALA_IDS.has(npcId)) return false;
@@ -1344,6 +1359,13 @@ module.exports = function registerTheFinalDawnQuest(api) {
     }
     if (stage >= STAGE_LEVER && stage <= STAGE_EAVESDROP) {
       play(player, npcId, "dwarven-traitor-talking-to-servius-or-attala-2");
+      return true;
+    }
+    // The chamber's own (a click on 14340 arrives as the form the player sees, 14339): Cam Torum's keeps her usual talk.
+    if (stage === STAGE_TWINS && (npcId === ATTALA_CHAMBER_ID || npcId === NpcIdentifiers.ATTALA_4)) {
+      // Talked to again she starts at "There you are" (1162 tick 9441), without the line about her arrival.
+      play(player, ATTALA_CHAMBER_ID, "interlopers-in-neypotzli-upon-defeating-lucius-and-chimalli",
+        (steps) => steps.filter((step) => step.id !== ACTION_TWINS_DEFEATED));
       return true;
     }
     return false;
@@ -2829,10 +2851,16 @@ module.exports = function registerTheFinalDawnQuest(api) {
   }
 
   function handleGlowingSymbol(event) {
-    if (event.objectId !== GLOWING_SYMBOL_OBJECT) return;
     const { player } = event;
     const stage = quest.getStage(player);
     const tile = plainTile(event.location);
+    if (event.objectId === CHAMBER_EXIT_OBJECT) {
+      if (!tile || tile.x !== 1362 || tile.y !== 9521 || stage === STAGE_TWINS_FIGHT) return;
+      event.handled = true;
+      fadedStep(player, () => player.moveTo(new Location(SYMBOL_OUTSIDE_TILE.x, SYMBOL_OUTSIDE_TILE.y, SYMBOL_OUTSIDE_TILE.z)), 2);
+      return;
+    }
+    if (event.objectId !== GLOWING_SYMBOL_OBJECT) return;
     if (!tile || tile.x !== 1375 || tile.y !== 9537) return;
     event.handled = true;
     if (stage === STAGE_SYMBOL) {
@@ -2842,6 +2870,10 @@ module.exports = function registerTheFinalDawnQuest(api) {
     // Saved stage43 outside the arena: the visible symbol remains the normal re-entry.
     if (stage === STAGE_TWINS_FIGHT) {
       fadedStep(player, () => enterTwinsArena(player), 2);
+    }
+    // Attala still waits inside for a player who left before her talk was over.
+    if (stage === STAGE_TWINS) {
+      fadedStep(player, () => player.moveTo(new Location(CHAMBER_TALK_TILE.x, CHAMBER_TALK_TILE.y, CHAMBER_TALK_TILE.z)), 2);
     }
   }
 
@@ -3073,7 +3105,25 @@ module.exports = function registerTheFinalDawnQuest(api) {
     if (npcId === CHIMALLI_ID || npcId === LUCIUS_ID) {
       if (stage !== STAGE_TWINS_FIGHT) return;
       if (ownedNpcAlive(player, new Set([CHIMALLI_ID, LUCIUS_ID]))) return;
-      play(player, ATTALA_TALK_ID, "interlopers-in-neypotzli-upon-defeating-lucius-and-chimalli");
+      // 3128 ticks 2051-2055, 1162 ticks 9434-9438: the box opens as the screen goes dark, the group and the player have
+      // their places three ticks later, and a tick after that the screen clears and the box can be continued.
+      // The stage is set at once, so nobody has to fight again after a logout in the dark.
+      groupArriving.add(player);
+      setStage(player, STAGE_TWINS);
+      const fell = player.getHitpoints() <= 0;
+      fadedStep(player, () => {
+        groupArriving.delete(player);
+        ensureQuestNpcs(player);
+        // Nobody who fell with the last of the pair, or got out in the dark, is fetched back.
+        const at = player.getLocation();
+        if (fell || player.getHitpoints() <= 0) return;
+        if (Math.abs(at.getX() - 1363) > 20 || Math.abs(at.getY() - 9515) > 20) {
+          player.getPacketSender().sendInterfaceRemoval();
+          return;
+        }
+        player.moveTo(new Location(CHAMBER_TALK_TILE.x, CHAMBER_TALK_TILE.y, CHAMBER_TALK_TILE.z));
+      }, 3);
+      if (!fell) play(player, ATTALA_CHAMBER_ID, "interlopers-in-neypotzli-upon-defeating-lucius-and-chimalli");
     }
   }
 
@@ -3341,11 +3391,13 @@ module.exports = function registerTheFinalDawnQuest(api) {
         return;
       case ACTION_TWINS_DEFEATED:
         if (!ATTALA_IDS.has(npcId)) return;
-        setStage(player, STAGE_TWINS);
+        event.box = { statement: true, holdTicks: 4 }; // the stage is set as the last of the pair dies
         return;
       case ACTION_ATTALA_DEPARTS:
         if (!ATTALA_IDS.has(npcId)) return;
-        setStage(player, STAGE_ATTALA_DONE);
+        // 3128 ticks 2067-2071: the box holds while the screen goes dark, and they are gone when it clears.
+        event.box = { statement: true, holdTicks: 4 };
+        fadedStep(player, () => setStage(player, STAGE_ATTALA_DONE), 3);
         return;
       case ACTION_WAVES_ENDS:
         if (!QUEEN_IDS.has(npcId)) return;
@@ -3500,7 +3552,8 @@ module.exports = function registerTheFinalDawnQuest(api) {
       lines.push("In <col=800000>Neypotzli</col> the Tullus twins are after the keystone.");
       if (stage >= STAGE_NEYPOTZLI) lines.push("Eyatlalli gave me a keystone fragment to track them.");
       if (stage >= STAGE_TWINS) lines.push("The twins escaped, but I defeated Lucius and Chimalli.");
-      if (stage >= STAGE_TWINS) lines.push("I should report to <col=800000>Servius</col> in <col=800000>Tal Teklan</col>.");
+      if (stage === STAGE_TWINS) lines.push("I should speak with <col=800000>Attala</col> in the keystone chamber.");
+      if (stage === STAGE_ATTALA_DONE) lines.push("I should report to <col=800000>Servius</col> in <col=800000>Tal Teklan</col>.");
     } else if (stage < STAGE_CAVERN) {
       lines.push("The <col=800000>Crypt of Tonali</col> is under attack by the cult.");
       if (stage >= STAGE_WAVES) lines.push("I am holding the crypt against the cultists.");

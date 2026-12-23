@@ -1,0 +1,8 @@
+{
+  "item": "Quests/Darkness of Hallowvale",
+  "note": "2026-12-23, branch fix/quest-crossings: the later boat trips to Meiyerditch follow the ferries' answer. Verified by server/tests/darkness-of-hallowvale-boat.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/hallowvale/Boat.DarknessOfHallowvale.js",
+    "server/tests/darkness-of-hallowvale-boat.test.cjs"
+  ]
+}

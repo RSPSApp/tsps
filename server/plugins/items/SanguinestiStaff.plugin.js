@@ -107,6 +107,7 @@ function defineStaff() {
   const I = ids();
   return definePoweredStaff(api, {
     name: "Sanguinesti staff",
+    called: "the Sanguinesti staff",
     chargesKey: CHARGES_META_KEY,
     maxCharges: MAX_CHARGES,
     pairs: [

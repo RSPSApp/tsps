@@ -27,9 +27,11 @@ Other rules ask only for a player killer, wherever the death is, so they already
 
 `PlayerDeathTask.deathWildernessLevel` gives the level for the rules that change above level 20. The arena answers level 1, so an unprotected item breaks there and is never destroyed or mangled: the official post says untradeables such as "the Inferno cape will revert to a 'broken' state on death if not protected" ([Bounty Hunter is Back!](https://oldschool.runescape.wiki/w/Update:Bounty_Hunter_is_Back!), 24 May 2023), and the Wiki counts a PvP death outside the Wilderness as "a PvP death under 20 Wilderness" ([Items Kept on Death, revision 15433911](https://oldschool.runescape.wiki/w/Items_Kept_on_Death?oldid=15433911)). Before, the rules listed first never ran in the arena, and on its west side, which overlaps the map's levelled Wilderness strip, an unlocked Dizana's quiver was destroyed as if above level 20.
 
+A player's kill on a PvP world's ground outside the Wilderness is also level 1: the Wiki gives it "the same consequences as a PvP death, depending if they died above or below level 20 Wilderness, including out of the Wilderness" (the same revision). Before, the level there was 0, so a Dizana's quiver, which goes by the level alone, came back whole while every other breakable item broke, and a Dizana's max cape broke with its stored ammo still in it.
+
 An arena death to anything but a player follows the PvM rules, on both sides of the arena.
 
-- **Not covered:** the Items Kept on Death preview goes by its own toggles and not by where the player stands, so it shows the PvP breaks only with its Wilderness toggle on, in the arena as anywhere. The same official post makes a death in the Wilderness more than 30 seconds after the last player combat a PvM death too; here it is a PvP death for as long as a player is credited with it (60 seconds). A Dizana's quiver goes by the Wilderness level alone outside the arena, so on a PvP world's ground outside the Wilderness it still doesn't break.
+- **Not covered:** the Items Kept on Death preview goes by its own toggles and not by where the player stands, so it shows the PvP breaks only with its Wilderness toggle on, in the arena as anywhere. The same official post makes a death in the Wilderness more than 30 seconds after the last player combat a PvM death too; here it is a PvP death for as long as a player is credited with it (60 seconds).
 
 ### Leaving the Wilderness
 

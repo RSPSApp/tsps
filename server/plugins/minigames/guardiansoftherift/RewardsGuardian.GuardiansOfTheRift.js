@@ -44,9 +44,7 @@ function itemName(id) {
 }
 
 function owns(player, itemId) {
-  const { Bank } = Shared.core();
-  return player.getInventory().contains(itemId) || player.getEquipment().contains(itemId)
-    || player.getBanks().some((bank, tab) => tab !== Bank.BANK_SEARCH_TAB_INDEX && bank?.contains?.(itemId));
+  return Shared.core().Bank.owns(player, itemId);
 }
 
 function questDone(player, key) {

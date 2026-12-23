@@ -222,8 +222,7 @@ function clue(player, tier) {
 }
 
 function ownsItem(player, id) {
-  return player.getInventory().contains(id) || player.getEquipment().contains(id)
-    || (player.getBanks?.() ?? []).some((bank) => bank?.contains?.(id));
+  return core.Bank.owns(player, id);
 }
 
 /** One loot: an Item, or null when the roll is a clue the player cannot hold. */

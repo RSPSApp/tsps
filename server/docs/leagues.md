@@ -697,6 +697,10 @@ rule from the Wiki's Shattered Relics pages. They draw only for league type 3 (v
   the four elemental weights at 3 (`runecrafting:ourania-weights`), the rest keeping their odds against each
   other (ours; the Wiki only says those runes are no longer received).
 
+- **Fragment effects elsewhere:** Seedy Business also keeps a seed sown in a plant pot
+  (`farming:sow-pot`), Hot On The Trail hears pyre logs alight at Mort'ton
+  (`shades-of-mortton:burning`), Mother's Magic Fossils stops a sulliuscep's mushrooms
+  (`woodcutting:sulliuscep-mushroom`) and Deeper Pockets adds its line after the rogue outfit's.
 - **Skilling effects** (`league/FragmentSkilling.LeagueMode.js`, data `skillingEffects`): the
   skilling fragments and Clued In. Praying Respects buries and scatters the remains a kill drops
   through Prayer's own `prayer:bury` (which now scatters demonic ashes too) at 50/100/200% of their
@@ -787,13 +791,14 @@ rule from the Wiki's Shattered Relics pages. They draw only for league type 3 (v
   itself stays incomplete. Demonic Pacts' area lists (`league:complete-quests`) complete their
   rescues the same way; their "Another Cook's Quest" is no rescue and is skipped. The Frozen Door
   and Enter the Abyss are registered miniquests, so Desert II and Temple Knight II complete them;
-  Architectural Alliance, which this server doesn't have, is skipped. The packs' other content
-  (Kourend favour, the Camelot training room's waves, Troll III's fire pits) isn't given.
+  Architectural Alliance, which this server doesn't have, is skipped. Camelot II also does the
+  eight Knight Waves and Troll III lights every fire pit (data `event`, sent again at login for a
+  held pack); Kourend favour isn't given.
 - **The Sage (NPC 11232):** a world running Shattered Relics spawns it at Catherby (2774, 3433,
   the Wiki's map; the main world's spawns don't have it). Talk-to plays its transcript. Its "Do I
   have any League items to collect?" (the transcript's two conditions and its "You receive an item
   from the Sage." action) and Collect-items hand over what the unlocked packs let a character
-  claim (Wiki /Unlocks): Gnome I the Karamjan monkey greegree, Elf I Iban's staff, Elf II a new
+  claim (Wiki /Unlocks): Gnome I the Karamjan monkey greegree and the M'speak amulet, Elf I Iban's staff, Elf II a new
   crystal bow or shield (a menu), Morytania II Drakan's medallion, Fairy I magic secateurs and a
   Dramen staff, Heroes ice gloves. Only what the character owns none of, carried, worn or banked
   (a bank placeholder doesn't count): a lost one can be collected again, as the transcript's "I'll

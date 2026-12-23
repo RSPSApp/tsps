@@ -174,49 +174,73 @@ module.exports = function registerMonksFriendQuest(api) {
     return new StoneCircleArea([STONE_CIRCLE_BOUNDS]);
   }
 
+  const BLANKET_RETURNED = [
+    "<str>Brother Omad asked me to recover a child's blanket. I found",
+    "<str>the secret cave and gave back the blanket.",
+    "",
+  ];
+
+  /** Each stage as rsprox.com 29dea3267cbf4eecba1aada91edf2acd opens it: ticks 552, 744, 773, 898, 917, 929, 940, 1038. */
   function buildJournal(player, questHandle) {
     const stage = questHandle.getStage(player);
-    const blanket = "<str>I recovered the child's blanket for Brother Omad.</str>";
-    if (stage >= STAGE_COMPLETE) {
+    if (stage >= STAGE_FIXED_CART) {
+      const helped = [
+        ...BLANKET_RETURNED,
+        "<str>I found Brother Cedric in the forest south of Ardougne. I",
+        "<str>sobered him up and I helped him fix his cart.",
+      ];
+      if (stage < STAGE_COMPLETE) {
+        return [
+          ...helped,
+          "<col=800000>Brother Cedric <col=000080>said that I should tell <col=800000>Brother Omad<col=000080> that he is",
+          "<col=000080>on the way.",
+        ];
+      }
       return [
-        blanket,
-        "<str>I helped Brother Cedric repair his cart.</str>",
-        "<str>I returned to the monastery for the party.</str>",
+        ...helped,
         "",
-        "<col=ff0000>QUEST COMPLETE!</col>",
+        "<str>I had a party with the Monks. There were party balloons and we",
+        "<str>danced the night away!",
+        "",
+        "<col=ff0000>QUEST COMPLETE!",
       ];
     }
-    if (stage >= STAGE_FIXED_CART) {
-      return [blanket, "<str>I repaired Brother Cedric's cart.</str>", "I should return to <col=800000>Brother Omad</col>."];
-    }
-    if (stage >= STAGE_FIXING_CART) {
-      return [blanket, "Brother Cedric needs some ordinary <col=800000>logs</col>", "to repair his broken cart."];
-    }
     if (stage >= STAGE_GIVEN_WATER) {
-      return [blanket, "<str>I sobered Brother Cedric up with water.</str>", "I should ask whether he needs more help."];
+      return [
+        ...BLANKET_RETURNED,
+        "<str>I found Brother Cedric in the forest south of Ardougne. I",
+        "<str>sobered him up.",
+        ...(stage >= STAGE_FIXING_CART ? ["<col=000080>He needs some <col=800000>wood<col=000080> for his cart"] : []),
+      ];
     }
     if (stage >= STAGE_FINDING_WATER) {
-      return [blanket, "Brother Cedric is drunk. I need to bring him", "a <col=800000>jug of water</col>."];
+      return [
+        ...BLANKET_RETURNED,
+        "<str>I found Brother Cedric in the forest south of Ardougne.",
+        "<col=000080>I need to take him a <col=800000>jug of water",
+      ];
     }
     if (stage >= STAGE_LOOKING_FOR_CEDRIC) {
-      return [blanket, "I should find <col=800000>Brother Cedric</col> on the road", "south of the Ardougne zoo."];
+      return [
+        ...BLANKET_RETURNED,
+        "<col=000080>I agreed to find <col=800000>Brother Cedric<col=000080>. He is somewhere in the <col=800000>forest<col=000080>",
+        "<col=000080>south of <col=800000>Ardougne",
+      ];
     }
-    if (stage >= STAGE_RETURNED_BLANKET) {
-      return [blanket, "I should ask <col=800000>Brother Omad</col> about the party."];
-    }
+    if (stage >= STAGE_RETURNED_BLANKET) return BLANKET_RETURNED;
     if (stage >= STAGE_STARTED) {
       return [
-        "Brother Omad asked me to recover a child's blanket.",
-        "The thieves' cave is hidden beneath a <col=800000>ring of stones</col>",
-        "south-west of the Clock Tower.",
+        "<col=800000>Brother Omad<col=000080> asked me to recover a <col=800000>child's blanket<col=000080>. I need to",
+        "<col=000080>find a <col=800000>secret cave<col=000080> that is hidden under a <col=800000>ring of stones<col=000080> in the",
+        "<col=000080><col=800000>forest<col=000080> south of <col=800000>Ardougne",
       ];
     }
     return [
-      "I can start this quest by speaking to",
-      "<col=800000>Brother Omad</col> at the monastery south of",
-      "<col=800000>Ardougne</col>.",
+      "<col=000080>I can start this quest by speaking to",
+      "<col=000080><col=800000>Brother Omad<col=000080> at the monastery south of",
+      "<col=000080><col=800000>Ardougne<col=000080>.",
       "",
-      "There aren't any requirements for this quest.",
+      "<col=000080>There aren't any requirements for this quest.",
     ];
   }
 
@@ -544,9 +568,13 @@ module.exports = function registerMonksFriendQuest(api) {
     completionValue: STAGE_COMPLETE,
     questPoints: 1,
     xpRewards: [{ skillId: Skill.WOODCUTTING.getIndex(), amount: 2000, label: "Woodcutting" }],
-    scrollItemId: LAW_RUNE_ITEM_ID,
-    rewardItemLabel: "8 Law runes",
+    // Six public rsprox.com recordings, e.g. 29dea3267cbf4eecba1aada91edf2acd tick 1020: the blanket, and these lines.
+    scrollItemId: CHILDS_BLANKET_ITEM_ID,
+    scrollItemZoom: 400,
+    scrollItemPosition: [78, 128],
+    rewardItemLabel: "8 Law Runes",
     buildJournal,
+    journalAsSent: true,
     onReward: grantReward,
   });
 

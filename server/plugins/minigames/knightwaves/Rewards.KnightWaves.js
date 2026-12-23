@@ -25,9 +25,22 @@ function complete({ player }) {
   Common.api.emitCustomEvent("prayer:sync-unlocks", { player });
 }
 
+/**
+ * `knight-waves:auto-complete` { player }: the eight waves done for them (a Shattered Relics quest
+ * pack), with the Chivalry/Piety unlock and the Camelot respawn point, and no XP.
+ */
+function autoComplete({ player }) {
+  if (!player) return;
+  Common.setCompleted(player, Common.COMPLETE);
+  player.setAttribute(Common.REWARD_ATTRIBUTE, true);
+  Common.api.emitCustomEvent("respawn-point:grant", { player, key: Common.CAMELOT_RESPAWN, set: false });
+  Common.api.emitCustomEvent("prayer:sync-unlocks", { player });
+}
+
 function attachRewards(api) {
+  api.onCustomEvent("knight-waves:auto-complete", autoComplete);
   api.persistAttribute(Common.REWARD_ATTRIBUTE, false);
   api.onCustomEvent("knight-waves:completed", complete);
 }
 
-module.exports = { attachRewards, complete };
+module.exports = { attachRewards, complete, autoComplete };

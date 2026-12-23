@@ -14,7 +14,7 @@
  *   1-10 hit (t3546-3553, t5265-5279; Wiki: chart low 70, high 250, 1-10 damage);
  * - the crafting: the pommel into bone beads on the second box (t3614-3616), bronze wire on the beads into
  *   the Beads of the Dead in the wire's slot (t3620), the bone shard into the bone key in its slot once the
- *   lock is found (t4011); the Wiki's 20 Crafting and 3/4/3 XP;
+ *   lock is found (t4011); the Wiki's 20 Crafting;
  * - the locating crystal's Activate: the object box with the crystal, the menu, the tier box with the
  *   crystal's coloured form and a prayer point drained (t3660-3666);
  * - Bervirius' notes: the menu and the three papyri on the handwriting scroll (222), as laid out live
@@ -42,10 +42,13 @@ module.exports = function attachBervirius(api, sv) {
     drowned: "Though you nearly drowned in the river!",
   });
   /**
-   * Each of the three hits is floor(HP / 11) (Wiki, Cairn Isle). Recorded difference: the capture's falls hit
-   * floor(HP / 10) (54 HP -> 5, 5, 5 at t3410; 39 HP -> 3, 3, 3 at t3456).
+   * Each of the three hits is floor(current HP / 10): 54 HP -> 5, 5, 5 (t3410) and 39 -> 3, 3, 3 (t3456); one player
+   * at 64 -> 6, 6, 6 and at 59 -> 5, 5, 5 (rsprox.com c01f812a t4769, t5000). The Wiki (Cairn Isle) says
+   * floor(HP / 11).
    */
-  const BRIDGE_HIT_DIVISOR = 11;
+  const BRIDGE_HIT_DIVISOR = 10;
+  /** Agility XP for a fall, with its hits: 1 in all five recorded (be4024c7 t1478, t2656; f4b5faa8 t2208; c01f812a t4769, t5000). */
+  const BRIDGE_FALL_XP = 1;
 
   // --- Bervirius' tomb --------------------------------------------------------------------------
   const BERVIRIUS_TOMB_TILE = [2760, 9389, 0];
@@ -74,11 +77,17 @@ module.exports = function attachBervirius(api, sv) {
   ]);
 
   // --- Crafting ---------------------------------------------------------------------------------
-  /** Wiki (Bone beads, Beads of the Dead, Bone key): 20 Crafting each, 3, 4 and 3 XP. */
+  /**
+   * Wiki (Bone beads, Beads of the Dead, Bone key): 20 Crafting each. The beads and the necklace each drop 3 for one
+   * player and 4 for another (4 then 3 at be4024c7 t1610, t1617; 3 then 4 at c01f812a t5573, t5581), so both pay a
+   * fraction between; the .5 is inferred. The Wiki's 3 and 4 are such drops. The key's four drops are all 4 (be4024c7
+   * t1987, 59a6ff70 t5265, 491323d8 t4407, 961aabd8 t525), which 3 can't be; the Wiki's 3 can't be a drop of 4. So it
+   * pays a fraction between too, and 3.5 is inferred from the other two.
+   */
   const CRAFT_LEVEL = 20;
-  const BEADS_XP = 3;
-  const NECKLACE_XP = 4;
-  const KEY_XP = 3;
+  const BEADS_XP = 3.5;
+  const NECKLACE_XP = 3.5;
+  const KEY_XP = 3.5;
   /** Ours: the refusal for the beads and the necklace (the transcript words only the key's). */
   const CRAFT_REFUSAL = "You need a Crafting level of at least 20 to complete this task.";
   const BEADS_DONE_STEP = "TNglOw";
@@ -229,7 +238,7 @@ module.exports = function attachBervirius(api, sv) {
   /**
    * The fall (t3398-3410, relative ticks): 0 the line and the stumble sound; 1 a step into the river and
    * "Ahhhhhhhhhh!"; 2 "Choke!" and the splash; 3-12 carried down to 2782,2971 ("Gulp!" at 4, "Cough!" at 8);
-   * 12 the two lines, the three hits and "Gasp!".
+   * 12 the two lines, the three hits, "Gasp!" and the XP.
    */
   function fallIntoRiver(player) {
     const hit = Math.floor(player.getHitpoints() / BRIDGE_HIT_DIVISOR);
@@ -262,6 +271,8 @@ module.exports = function attachBervirius(api, sv) {
       { hit },
       { hit },
       { hit },
+      // Not an `xp` step: a logout part-way skips the hits, and would still pay that.
+      { run: () => player.getSkillManager().addExperiences(Skill.AGILITY, BRIDGE_FALL_XP) },
       { say: "Gasp!" },
     ], { busyVarbit: true });
   }

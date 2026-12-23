@@ -281,10 +281,17 @@ test("Bottle of wine (tick 26): heals 14, Attack -3, two game lines, empty bottl
   assert.equal(level(f, "ATTACK"), 57);
   assert.equal(f.p.getHitpoints(), 64);
   assert.equal(slotId(f, 13), I.EMPTY_WINE_BOTTLE);
-  assert.deepEqual(f.game, ["You drink the wine.", "It makes you feel a bit dizzy."]);
+  // Ours: the healing line follows the jug of wine's (docs/food.md); the recorded bottle was drunk at full Hitpoints.
+  assert.deepEqual(f.game, ["You drink the wine.", "It makes you feel a bit dizzy, but it heals some health."]);
   assert.deepEqual(f.spam, []);
   assert.deepEqual(f.animations, [829]);
   assert.deepEqual(sounds, [2401]);
+
+  const full = capturedActor(t, { ATTACK: 60 });
+  full.inv.setItem(13, new core.Item(I.BOTTLE_OF_WINE, 1));
+  await drink(full, 13);
+  assert.equal(level(full, "ATTACK"), 57);
+  assert.deepEqual(full.game, ["You drink the wine.", "It makes you feel a bit dizzy."]);
 });
 
 test("Keg of beer sways the camera: shake (3, 0, 20, 2), two liquid sounds, reset 50 ticks on", async t => {

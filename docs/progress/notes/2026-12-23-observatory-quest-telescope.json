@@ -1,0 +1,7 @@
+{
+  "item": "Quests/Observatory Quest",
+  "note": "2026-12-23, branch fix/observatory-quest-rsprox-parity: View walks the player to 2439,3160 and the look, the stars and `busy` come on live's ticks; a player moved or killed on the way sees nothing (six rsprox.com recordings, revisions 242-243, normal worlds). Verified by server/tests/observatory-quest-telescope.test.cjs and docs/quests/observatory-quest/README.md. All task statuses remain done.",
+  "implementedIn": [
+    "server/tests/observatory-quest-telescope.test.cjs"
+  ]
+}

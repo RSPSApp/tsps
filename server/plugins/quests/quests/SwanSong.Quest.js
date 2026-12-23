@@ -156,7 +156,6 @@ module.exports = function registerSwanSongQuest(api) {
     ObjectIdentifiers.COLONY_GATE_2, // 12725
   ]);
   const HERMANS_DESK_OBJECT_ID = ObjectIdentifiers.HERMANS_DESK; // 13607
-  const COLONY_RANGE_OBJECT_ID = ObjectIdentifiers.RANGE_7; // 12611
   // The map holds these as multilocs on the varbits below; a click names the multiloc.
   const METAL_PRESS_OBJECT_ID = 13701; // 2341,3675
   const FIREBOX_OBJECT_ID = 13702; // 2343,3675
@@ -1046,15 +1045,6 @@ module.exports = function registerSwanSongQuest(api) {
       }
       play(player, FRANKLIN_NPC_ID, "helping-franklin-using-any-other-item-on-the-broken-wall");
       return;
-    }
-
-    if (objectId === COLONY_RANGE_OBJECT_ID && itemId === FRESH_MONKFISH_ITEM_ID) {
-      if (stage < STAGE_JOBS || stage >= STAGE_JOBS_DONE) return;
-      event.handled = true;
-      if (!held(player, FRESH_MONKFISH_ITEM_ID)) return;
-      player.getInventory().deleteNumber(FRESH_MONKFISH_ITEM_ID, 1);
-      player.getInventory().adds(COOKED_MONKFISH_ITEM_ID, 1);
-      player.sendMessage("You cook the fresh monkfish.");
     }
   }
 

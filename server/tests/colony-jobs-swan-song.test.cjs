@@ -69,3 +69,17 @@ test("the jobs' varbits follow Franklin's walls and Arnold's fish", (t) => {
   assert.equal(click.handled, true);
   assert.equal(f.player.getInventory().getAmount(FRESH_MONKFISH), 1);
 });
+
+test("the colony range's own Cook option cooks the fresh monkfish", (t) => {
+  const f = h.actor(t, { at: [2317, 3668, 0], stage: 65, done: [], attributes: { "quest.swan_song.arnold-met": 1 } });
+  f.player.getSkillManager().setMaxLevels(h.core.Skill.COOKING, 99);
+  f.player.getSkillManager().setCurrentLevel(h.core.Skill.COOKING, 99, false);
+  f.player.getInventory().adds(FRESH_MONKFISH, 1);
+  const random = Math.random;
+  t.after(() => { Math.random = random; });
+  Math.random = () => 0.99;
+  const definition = h.core.ObjectDefinition.forId(12611);
+  PluginManager.emitObjectInteraction({ player: f.player, ...mapObject(12611, 2316, 3668), definition, clickType: 1, option: "Cook", handled: false });
+  h.ticks(f, 8);
+  assert.deepEqual([FRESH_MONKFISH, 7943].map((id) => f.player.getInventory().getAmount(id)), [0, 1]);
+});

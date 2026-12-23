@@ -114,6 +114,20 @@ for (const [name, enter] of Object.entries(FIGHTS)) {
   });
 }
 
+test("after ::ca reset and a login the quest's kill still finishes no task, and the next one finishes Adept", async (t) => {
+  const { v, boss } = await FIGHTS.Vardorvis(t);
+  const monster = Data.monsterNamed("Vardorvis");
+  const done = () => Progress.completedTasks(v.player).map((task) => task.name);
+  v.lethalHit(boss);
+  v.ticks(14);
+  require("../plugins/achievements/CombatAchievements.plugin")._test.caCommand({ player: v.player, parts: ["ca", "reset"] });
+  v.login();
+  assert.equal(Kills.killCount(v.player, monster), 1, "Vardorvis's own count comes back");
+  assert.deepEqual(done(), []);
+  v.PM.emitCustomEvent("combat-achievements:kill", { player: v.player, monster: "Vardorvis" });
+  assert.deepEqual(done(), ["Vardorvis Adept"]);
+});
+
 test("the fiftieth task kill, not the quest's, finishes the Master task, and a finished task stays", async (t) => {
   const v = await visit(t, [3222, 3218], {});
   const monster = Data.monsterNamed(monsterName("Whisperer"));

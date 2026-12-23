@@ -283,10 +283,10 @@ function restore(player) {
   }
 }
 
+/** `::ca reset`. The quest kills stay: plugins that keep their own count give it back at login, the quest's with it. */
 function reset(player) {
   const all = counts(player);
   player.setAttribute(KILLS_ATTRIBUTE, {});
-  player.setAttribute(QUEST_KILLS_ATTRIBUTE, {});
   for (const name of Object.keys(all)) {
     const monster = Data.monsterNamed(name);
     if (monster) sendKillCount(player, monster);

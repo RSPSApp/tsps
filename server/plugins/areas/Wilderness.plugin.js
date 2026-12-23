@@ -506,7 +506,7 @@ function onPlayerDisconnect(state, player) {
   lastLevelRowVisible.delete(player);
 }
 
-function canAttack(attacker, target, method) {
+function canAttack(attacker, target) {
   if (!attacker?.isPlayer?.() || !target?.isPlayer?.()) {
     return null;
   }
@@ -516,10 +516,6 @@ function canAttack(attacker, target, method) {
   const policy = { attacker, target, defer: false };
   pluginApi?.emitCustomEvent("wilderness:attack-policy", policy);
   if (policy.defer) return null;
-
-  if (method?.warpedSceptreBuiltInSpell === true && isInWilderness(target)) {
-    return false;
-  }
 
   if (tileFactsOf(attacker)?.safeBuilding || tileFactsOf(target)?.safeBuilding) {
     return false;
@@ -612,8 +608,8 @@ function createWildernessArea(api, state) {
       rules.postLeave(mobile, logout);
     }
 
-    canAttack(attacker, target, method) {
-      return rules.canAttack(attacker, target, method);
+    canAttack(attacker, target) {
+      return rules.canAttack(attacker, target);
     }
 
     canTeleport(player, wildernessLevelLimit) {

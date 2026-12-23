@@ -16,6 +16,8 @@ class ChatTest {
         val game = TspsChatMessage("Wave: 1", 0, "", "", -1)
         assertNull(game.wireName)
         assertEquals("Wave: 1", game.wireText)
+        // The client draws a game message's own <at>, as it does <lt> and <gt>.
+        assertEquals("5 <at> <lt>10", TspsChatMessage("5 <at> <lt>10", 0, "", "", -1).wireText)
         assertEquals("Name", TspsChatMessage("x", 0, "Name", "", -1).wireName)
     }
 
@@ -31,6 +33,7 @@ class ChatTest {
         assertEquals("A <3 b>", TspsChatMessage("A <lt>3 b<gt>", 2, "Player", "", 1).plainText)
         // A typed "<lt>" arrives as "<lt>lt<gt>" and goes back to "<lt>", not "<".
         assertEquals("<lt>", TspsChatMessage("<lt>lt<gt>", 2, "Player", "", 1).plainText)
+        assertEquals("@red@ @ <at>", TspsChatMessage("<at>red<at> <at> <lt>at<gt>", 2, "Player", "", 1).plainText)
         assertEquals("No tags", TspsChatMessage("No tags", 2, "Player", "", 1).plainText)
     }
 

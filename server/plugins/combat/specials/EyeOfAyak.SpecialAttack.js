@@ -10,7 +10,7 @@
  * and the hit 5 ticks later with synth sound 3533 (hitDelayFor takes off the engine's NPC tick). It
  * spends one of the staff's charges. Like the staff's own cast, it can't be used on players.
  */
-const { hitDelayFor, refusesPlayer } = require("../../items/PoweredStaff");
+const { hitDelayFor } = require("../../items/PoweredStaff");
 
 module.exports = function registerEyeOfAyakSpecialAttack(api) {
   const { Animation, CombatMethod, CombatSpecial, CombatType, Graphic, ItemIdentifiers, PendingHit, Sound, Sounds } = api.core;
@@ -59,7 +59,7 @@ module.exports = function registerEyeOfAyakSpecialAttack(api) {
         player.getCombat().reset();
         return false;
       }
-      if (refusesPlayer(player, target, "the Eye of Ayak")) {
+      if (staff.refusesPlayer(target)) {
         player.getCombat().reset();
         return false;
       }

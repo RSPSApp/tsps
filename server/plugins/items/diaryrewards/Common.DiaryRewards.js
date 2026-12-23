@@ -44,7 +44,7 @@ function init(pluginApi) {
   core = pluginApi.core;
   TIER_BY_ITEM.clear();
   for (const family of DATA.families) {
-    family.objs.forEach((name, tier) => TIER_BY_ITEM.set(objId(name), { family, tier }));
+    for (const [name, tier] of tieredObjs(family)) TIER_BY_ITEM.set(objId(name), { family, tier });
   }
   CASTS.clear();
   for (const [key, cast] of Object.entries(DATA.casts)) CASTS.set(key, teleportType(cast));
@@ -64,9 +64,14 @@ function teleportType(cast) {
     { busy: true, repeatEndAnimation: true });
 }
 
-/** Every tier's item name, for name-based hooks: `[{ name, tier }]`. */
-function tierNames(objs) {
-  return objs.map((obj, tier) => ({ name: core.CacheDefinitions.getItem(objId(obj))?.name, tier }))
+/** A family's items as `[obj name, tier]`: one a tier, then its variants (a max cape made with one of them). */
+function tieredObjs({ objs, variants = {} }) {
+  return [...objs.map((name, tier) => [name, tier]), ...Object.entries(variants)];
+}
+
+/** Every item's name with its tier, for name-based hooks: `[{ name, tier }]`. */
+function tierNames(family) {
+  return tieredObjs(family).map(([obj, tier]) => ({ name: core.CacheDefinitions.getItem(objId(obj))?.name, tier }))
     .filter(({ name }) => typeof name === "string");
 }
 

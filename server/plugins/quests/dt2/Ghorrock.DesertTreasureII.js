@@ -84,6 +84,13 @@ module.exports = function createGhorrock(api) {
       { postScripts: [{ scriptId: FADE_SCRIPT, args: [colour, 0, 0, opacity, cycles] }] });
     later(player, Math.max(1, Math.ceil(cycles / 30)), () => player.getPacketSender().closeSubInterface(OVERLAY_ATMOSPHERE));
   }
+  /**
+   * A scene the player left (a teleport, a death) stops short of its own fade in: the screen opens all the same, unless
+   * other content has taken the overlay since.
+   */
+  function reopen(player, colour = 0, cycles = 50, opacity = 255) {
+    if (player.getPacketSender().getSubInterfaceAt?.(OVERLAY_ATMOSPHERE)?.groupId === FADE_OVERLAY) fadeIn(player, colour, cycles, opacity);
+  }
   /** Fade out, run `move` after `ticks`, then fade back in. */
   function fadeMove(player, ticks, move, colour = 0, cycles = 50, opacity = 255) {
     fadeOut(player, colour, cycles, opacity);
@@ -489,7 +496,7 @@ module.exports = function createGhorrock(api) {
 
   return {
     LOCKS, WRONG_CODE, WHITE_FLASH, SOURCE_ORIGIN, tumblerHint,
-    later, sound, fadeOut, fadeIn, fadeMove, objectbox, doubleObjectbox, mesbox, confirm,
+    later, sound, fadeOut, fadeIn, reopen, fadeMove, objectbox, doubleObjectbox, mesbox, confirm,
     openLock, answerLock, passGate, showOpenChest,
     ArenaPrep, startArena, processArena, arenaObject, arenaGrind, feedDuke, wakeArena, arenaHit, arenaDeathAnimation, processGaze,
   };

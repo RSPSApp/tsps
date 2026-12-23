@@ -86,7 +86,7 @@ export interface PluginPlayerLogoutEvent {
 export type PluginSocialPacketEvent = {
   player: any;
   handled: boolean;
-  // Every text is as typed: "<" and ">" are not escaped, so show it through Misc.escapeTags.
+  // Every text is as typed: "<", ">" and "@" are not escaped, so show it through Misc.escapeTags.
   packet:
     | { type: "clan_chat"; clanType: number; text: string }
     | { type: "clan_channel_action"; action: "kick" | "ban" | "mute"; name: string; value: number }

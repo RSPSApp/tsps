@@ -573,11 +573,15 @@ test('Check reports charges and blessing progress; Venator bow does not spend qu
   assert.equal(Quiver._test.checkQuiver({ player, item: quiver }), true);
   assert.equal(player.messages.at(-1), "Dizana's quiver has <col=ff0000>3,000 charges</col> remaining. It has made 2% progress towards being blessed.");
 
-  // Venator bow gets Sunfire bonuses without spending quiver charges
+  // Venator bow gets Sunfire bonuses without spending quiver charges, and so does its echo form (ItemAliases)
+  core.ItemAliases.register(I.ECHO_VENATOR_BOW, I.VENATOR_BOW);
   const origRandom = Misc.getRandom;
   Misc.getRandom = () => 0;
   try {
-    Quiver._test.spendCharge({ attacker: player, hit: { getCombatType: () => core.CombatType.RANGED } });
+    for (const bow of [I.VENATOR_BOW, I.ECHO_VENATOR_BOW]) {
+      player.worn[Equipment.WEAPON_SLOT] = new Item(bow, 1);
+      Quiver._test.spendCharge({ attacker: player, hit: { getCombatType: () => core.CombatType.RANGED } });
+    }
   } finally {
     Misc.getRandom = origRandom;
   }

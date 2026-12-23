@@ -1094,6 +1094,7 @@ export class RegionManager {
             return false;
         }
         RegionManager.loadingRegions.delete(regionId);
+        const laidOutside = RegionManager.clipsOutside(regionId, [regionId]);
         RegionManager.clearRegionMapObjects(regionId);
         region.clips = undefined;
         region.roofTiles = undefined;
@@ -1104,9 +1105,70 @@ export class RegionManager {
         const absX = ((regionId >> 8) & 0xff) * 64;
         const absY = (regionId & 0xff) * 64;
         RegionManager.loadMapFiles(absX, absY);
-        if (region.isLoaded()) RegionManager.replayNeighbourClipping(regionId, absX, absY);
+        if (region.isLoaded()) {
+            RegionManager.replayNeighbourClipping(regionId, absX, absY);
+            RegionManager.clearGoneClipping(regionId, laidOutside);
+        }
         NativeClientMap.refresh(regionId);
         return region.isLoaded();
+    }
+
+    /**
+     * What the standing map objects of `fromRegions` put on the tiles outside `regionId`, near its border (each world tile's
+     * flags, by mapTileKey).
+     */
+    private static clipsOutside(regionId: number, fromRegions: number[]): Map<number, number> {
+        const clips = new Map<number, number>();
+        const keyOf = (at: Location) => RegionManager.mapTileKey(at.getX(), at.getY(), at.getZ());
+        // As in buildMapOverlay: a private area's clip layer, so the server's own clipping rules write to it.
+        const layer = {
+            hasClip: () => true,
+            getClip: (at: Location) => clips.get(keyOf(at)) ?? 0,
+            setClip: (at: Location, value: number) => {
+                if (RegionManager.regionIdForTile(at.getX(), at.getY()) !== regionId) clips.set(keyOf(at), value);
+            },
+        } as unknown as PrivateArea;
+        // An object lies up to 16 tiles out, and one that covers the same tile starts up to 16 further.
+        const reach = 32;
+        const west = (regionId >> 8) * 64 - reach;
+        const south = (regionId & 0xff) * 64 - reach;
+        const across = 64 + 2 * reach;
+        for (const from of fromRegions) {
+            MapObjects.mapObjects.visitRegion(from, (id, x, y, z, type, face) => {
+                if (x < west || x >= west + across || y < south || y >= south + across) return;
+                RegionManager.addClippingFor(id, x, y, z, type, face, layer);
+            });
+        }
+        return clips;
+    }
+
+    /**
+     * An object of the reloaded region that is gone also leaves the neighbours' tiles it reached: of the flags the region
+     * had put there (`laid`), those that nothing standing there now accounts for.
+     */
+    private static clearGoneClipping(regionId: number, laid: Map<number, number>): void {
+        const unaccounted = (standing: Map<number, number>) => {
+            for (const [tile, flags] of laid) {
+                const gone = flags & ~(standing.get(tile) ?? 0);
+                if (gone) laid.set(tile, gone);
+                else laid.delete(tile);
+            }
+        };
+        unaccounted(RegionManager.clipsOutside(regionId, [regionId]));
+        if (laid.size === 0) return;
+        const regionX = regionId >> 8;
+        const regionY = regionId & 0xff;
+        const neighbours: number[] = [];
+        for (let dx = -1; dx <= 1; dx++) {
+            for (let dy = -1; dy <= 1; dy++) {
+                const id = ((regionX + dx) << 8) | (regionY + dy);
+                if (id !== regionId && regionX + dx >= 0 && regionY + dy >= 0 && RegionManager.regions.get(id)?.isLoaded()) neighbours.push(id);
+            }
+        }
+        unaccounted(RegionManager.clipsOutside(regionId, neighbours));
+        for (const [tile, gone] of laid) {
+            RegionManager.removeClipping(Math.floor(tile / 16384) % 16384, tile % 16384, Math.floor(tile / (16384 * 16384)), gone, null);
+        }
     }
 
     /**

@@ -102,6 +102,7 @@ function strikeLands({ player, hit }) {
   if (!strike) return;
   let { source } = strike;
   if (strike.guard?.()) {
+    strike.soaked = true;
     for (const part of hit.getHits()) {
       part.setDamage(0);
       glyphSplat(part);
@@ -259,8 +260,14 @@ function shake(fight, { random = [5, 8], resetTicks }) {
   fight.at(resetTicks, () => sender.sendCameraReset());
 }
 
+/** "combat:npc-poison": the shared roll, a first hit of 6, is not his; his own attacks poison (Attacks.Yama). */
+function sharedPoison(event) {
+  if (event.attacker?.getId?.() === Common.data.npcs.yama) event.handled = true;
+}
+
 function attachHits(api) {
   api.onPlayerHitModify(strikeLands);
+  api.onCustomEvent("combat:npc-poison", sharedPoison);
 }
 
 module.exports = {

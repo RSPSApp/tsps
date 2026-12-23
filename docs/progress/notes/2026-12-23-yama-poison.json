@@ -1,0 +1,4 @@
+{
+  "item": "Bosses/Yama",
+  "note": "2026-12-23, branch fix/yama-poison: each of Yama's standard attacks that beats the player's defence poisons from 20 the tick after it lands, one a prayer blocks to 0 included; a miss or one a glyph takes doesn't (28 recorded attacks on players who weren't immune, rsprox 788, 799, 800, 3284, 3285 and 3340). He poisoned on 1 in 4 of the attacks that did damage, and the shared monster poison (from 6) often came first, on a miss too. Verified by server/tests/yama-combat-achievements.test.cjs (real fights) and docs/yama.md. Existing task statuses are unchanged."
+}

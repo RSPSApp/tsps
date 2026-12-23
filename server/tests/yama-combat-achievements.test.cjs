@@ -927,6 +927,67 @@ test("Contractually Unbound: his six contracts that aren't for an acquisition", 
 
 // ------------------------------------------------------------------ speed
 
+// ---------------------------------------------------------------- his poison
+
+/** The poison varp's value for a first hit of 20: five a point of damage. */
+const POISON = 100;
+
+/** His next standard attack's hit, just landed; `each` runs on every tick it is in the air. */
+function landed(pilot, each = () => {}) {
+  const inTheAir = () => pilot.player.getCombat().getHitQueue().pendingHits.find(({ hit }) => hit.__yamaStrike)?.hit;
+  pilot.until(() => inTheAir());
+  const hit = inTheAir();
+  each(hit);
+  pilot.until(() => {
+    const flying = inTheAir() === hit;
+    if (flying) each(hit);
+    return !flying;
+  });
+  return hit;
+}
+
+test("an attack that beats the player's defence poisons from 20 the tick after it lands, blocked to a 0 or not (rsprox 788, 3284)", (t) => {
+  t.mock.method(core.AccuracyFormulasDpsCalc, "rollAccuracy", () => true);
+  const client = login(t);
+  const pilot = new Pilot(client, { immune: false });
+  for (let i = 0; i < 12; i++) {
+    const hit = landed(pilot);
+    assert.equal(hit.getTotalDamage(), 0, "prayed against");
+    assert.equal(client.player.getPoisonDamage(), 0, `not yet, nor the shared first hit of 6 (${i})`);
+    pilot.play(1);
+    assert.equal(client.player.getPoisonDamage(), POISON, `attack ${i}`);
+    client.player.setPoisonDamage(0);
+  }
+});
+
+test("an attack that misses doesn't poison", (t) => {
+  t.mock.method(core.AccuracyFormulasDpsCalc, "rollAccuracy", () => false);
+  const client = login(t);
+  const pilot = new Pilot(client, { immune: false });
+  for (let i = 0; i < 12; i++) {
+    landed(pilot);
+    pilot.play(1);
+    assert.equal(client.player.getPoisonDamage(), 0, `attack ${i}`);
+  }
+});
+
+test("an attack that a glyph takes doesn't poison (rsprox 788 tick 25476)", (t) => {
+  t.mock.method(core.AccuracyFormulasDpsCalc, "rollAccuracy", () => true);
+  const client = login(t);
+  const pilot = new Pilot(client, { immune: false });
+  let taken = 0;
+  for (let i = 0; i < 20 && taken < 3; i++) {
+    const hit = landed(pilot, ({ __yamaStrike: { source } }) => { pilot.glyphFor = source; });
+    pilot.play(1);
+    // Its own splat, not a plain 0's: the attack met the glyph and not the prayer.
+    const met = hit.getHits()[0].getSplatType(true) === Common.data.glyphs.blockSplat.mine;
+    assert.equal(client.player.getPoisonDamage(), met ? 0 : POISON, `attack ${i}`);
+    client.player.setPoisonDamage(0);
+    if (met) taken++;
+  }
+  assert.equal(taken, 3);
+});
+
 const speeds = (player) => done(player).filter((task) => SPEED.includes(task));
 const seconds = (text) => text.split(":").reduce((total, part) => total * 60 + Number(part), 0);
 

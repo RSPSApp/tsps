@@ -212,7 +212,7 @@ test("the cave past the arena runs through: each mouth leads to the tunnel's own
   pass([2907, 10019], 3758, [2907, 10017], [2904, 3643]);
 });
 
-// Recorded: in at 2837,10090 five times (e.g. rsprox 233/739 t2051-2052), and out at 2840,3690 by the exit's right half
+// Recorded: in at 2837,10090 every time (e.g. rsprox 233/739 t2051-2052), and out at 2840,3690 by the exit's right half
 // (241/911661 t3950) and left half (t6023). No recording clicks its middle (3774). No stage of the quest shuts the door.
 test("the stronghold's door leads to the tile in front of its other side, by every part of the exit", (t) => {
   for (const at of [[2839, 3689], [2838, 10090]]) core.RegionManager.loadMapFiles(...at);

@@ -168,7 +168,7 @@ module.exports = function registerTrollStrongholdQuest(api) {
   const PRISON_DOOR_UNLOCK_SOUND_ID = 1631;
   // Cache-map tiles: the entrance emerges on the top floor beside the exits;
   // the cave tunnel's south and north mouths both surface beside the arena path.
-  // Recorded: in, five times (e.g. rsprox 233/739 t2051-2052); out by the right half (241/911661 t3950) and the left (t6023).
+  // Recorded: in, 21 times (e.g. rsprox 233/739 t2051-2052); out by the right half (241/911661 t3950) and the left (t6023).
   const STRONGHOLD_INTERIOR = new Location(2837, 10090, 2);
   const STRONGHOLD_SURFACE = new Location(2840, 3690, 0);
   // Shortest Path's links and Quest Helper's steps: the arena side is the tunnel's low-y end.

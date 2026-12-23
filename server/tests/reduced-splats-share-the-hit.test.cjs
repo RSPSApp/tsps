@@ -150,6 +150,20 @@ test("a splat that lands as 0 shows and spends nothing", async (t) => {
   assert.deepEqual(asked, [5], "what reacts to a hit is not told of the other");
 });
 
+test("Power of Death halves a splat that lands as 0, which doesn't end it without the staff", async (t) => {
+  const until = core.World.getProcessCycle() + 100;
+  const { player, monster } = await struck(t, ["Staff of the dead"]);
+  player.setAttribute("power-of-death:until", until);
+  assert.deepEqual(counted(monster, player, 99, 45, 41), { landed: [22, 20], whole: 42 });
+  assert.deepEqual(counted(monster, player, 5, 45, 41), { landed: [5, 0], whole: 42 });
+  for (const [hitpoints, landed, left] of [[0, [0, 0], until], [99, [45, 41], null]]) {
+    const bare = await struck(t, []);
+    bare.player.setAttribute("power-of-death:until", until);
+    assert.deepEqual(counted(bare.monster, bare.player, hitpoints, 45, 41), { landed, whole: 86 }, "no staff, no halving");
+    assert.equal(bare.player.getAttribute("power-of-death:until"), left, `on ${hitpoints} hitpoints`);
+  }
+});
+
 test("Vengeance returns 75% of the reduced hit, a splat that lands as 0 included", async (t) => {
   for (const hitpoints of [99, 5]) {
     const { player, monster, ticks } = await struck(t, ["Rondache"]);

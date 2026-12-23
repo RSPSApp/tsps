@@ -32,7 +32,7 @@ function halveMeleeDamage(entity, hitDamage, context = {}) {
   }
   const weaponId = core.CombatSpecial.weaponIdFor(player);
   if (!staffIds.has(weaponId)) {
-    clearPowerOfDeath(player);
+    if (!context.landsAsNothing) clearPowerOfDeath(player);
     return;
   }
   if (context.type === core.CombatType.MELEE) {

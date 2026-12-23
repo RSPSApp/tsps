@@ -1,0 +1,4 @@
+{
+  "item": "Quests/A Porcine of Interest",
+  "note": "2026-12-23, branch fix/porcine-of-interest-rsprox-parity: the quest's recorded lines carry the chat animations live sends, as five rsprox.com recordings (revisions 241 to 243, normal worlds) have them; one of Sarah's is from rsprox.net 465 (revision 233, normal world). Inferred: a recorded line in a talk no public recording shows. Verified by server/tests/porcine-of-interest-chat-heads.test.cjs. Existing task statuses unchanged."
+}

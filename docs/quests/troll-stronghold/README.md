@@ -38,6 +38,12 @@ captures 3, 738-742 and 1633 (none of those shows Dad's arena).
   "Prepare to die!" kills him and turns the spectators on the player; afterwards he can't be
   attacked or talked to.
 - Fixed: the arena entrance and exit open (pass-through gates); Dad blocks the exit until beaten.
+- Fixed: the pass tunnel comes out at the end it leads to (ddea51bf t665, t690; eccb0e89 t658, t684;
+  13e499ba t7545, t7568; 6246aaf5 t22211, t22239). The way back is inferred; no public recording shows it.
+- Fixed: the stronghold's entrance lands on live's tile (#9743) and sets varbit 2 (ddea51bf t808, eccb0e89
+  t811, 13e499ba t7730, 6246aaf5 t22420); the varbit is on again at login for who has been in or holds the
+  prison key's stage. The Fremennik diary's "Enter the Troll Stronghold" comes there, not already in
+  the tunnel. All of it applies to every player; the recordings show quest stage 20 only.
 - Fixed: only the clicked leaf of the arena's gates opens, with sound 71, and Dad says just "No human
   pass through arena without defeating Dad!" as the entrance opens (ddea51bf t506, t647; eccb0e89
   t467, t640; 13e499ba t7426, t7519; 6246aaf5 t22021, t22185). The rest of his challenge is in his

@@ -182,6 +182,7 @@ module.exports = function registerGardenOfDeathQuest(api) {
   const has = (player, id) => player.getInventory().getAmount(id) > 0;
   const hasSecateurs = player => [SECATEURS, MAGIC_SECATEURS].some(id => has(player, id)) || player.getEquipment().get(Equipment.WEAPON_SLOT)?.getId() === MAGIC_SECATEURS;
   const later = (key, ticks, fn) => TaskManager.submit(new CountdownTask(key, ticks, fn));
+  const SQUEEZE_TICKS = 3, squeezes = new WeakMap();
 
   function advance(player, stage) {
     if (quest.getStage(player) < stage) {
@@ -410,12 +411,60 @@ module.exports = function registerGardenOfDeathQuest(api) {
     });
   }
 
-  // Capture 106172: the vines are a wall between y10024 and y10025. Squeezing crosses one tile at once
-  // with exact-move 0..76 cycles, seq 1237 and sound 2489, from either side.
+  /**
+   * After live's arrive delay (none for a player already beside the vines) the squeeze holds the player three ticks: `busy` is on
+   * from its own tick after a walk, from the next one otherwise, until the third (rsprox.com 68af9cfd t7419-7424 and t7332-7335).
+   */
   function squeezeVines(player) {
-    if (pending.has(player) || player.getForceMovement?.()) {
+    if (pending.has(player) || squeezing(player) || player.getForceMovement?.() || isDelayed(api.core, player)) {
       return;
     }
+    const walkedUp = player.getMovementQueue().didMovePreviousCycle();
+    afterArrival(api.core, player, () => {
+      const squeeze = { until: api.core.World.getProcessCycle() + SQUEEZE_TICKS };
+      const busy = (value, ticks) => later(squeeze, ticks, () => {
+        if (squeezes.get(player) === squeeze) {
+          player.getPacketSender().sendVarbit(BUSY_VARBIT, value);
+        }
+      });
+      squeezes.set(player, squeeze);
+      crossVines(player);
+      if (walkedUp) {
+        player.getPacketSender().sendVarbit(BUSY_VARBIT, 1);
+      }
+      else {
+        busy(1, 1);
+      }
+      busy(0, SQUEEZE_TICKS);
+    });
+  }
+
+  /** Whether the player is still held at the vines; one moved away from them is not. */
+  function squeezing(player) {
+    const squeeze = squeezes.get(player), at = player.getLocation();
+    return squeeze !== undefined && api.core.World.getProcessCycle() <= squeeze.until && at.getX() === 1375 && (at.getY() === 10024 || at.getY() === 10025);
+  }
+
+  /** Clicks during the squeeze do nothing (68af9cfd t7423 and t7424: the rope, clicked again at t7427). */
+  function ignoreInputWhileSqueezing(input) {
+    if (squeezing(input.player)) {
+      input.handled = true;
+    }
+  }
+
+  /**
+   * Keyboard steps don't move the player either. They act when they arrive, not on the next tick as clicks do, so the hold ends for
+   * them with the third tick itself. Plugins register in path order: this quest hears the packet before FreeMovement (plugins/world).
+   */
+  function ignoreKeyboardWhileSqueezing({ player, packet }) {
+    if (squeezing(player) && api.core.World.getProcessCycle() < squeezes.get(player).until) {
+      packet.active = false;
+    }
+  }
+
+  // Capture 106172: the vines are a wall between y10024 and y10025. Squeezing crosses one tile at once
+  // with exact-move 0..76 cycles, seq 1237 and sound 2489, from either side.
+  function crossVines(player) {
     const goingSouth = player.getLocation().getY() >= 10025;
     const from = new Location(1375, goingSouth ? 10025 : 10024, 0);
     player.sendMessage("You squeeze through the vines.");
@@ -788,6 +837,10 @@ module.exports = function registerGardenOfDeathQuest(api) {
       TaskManager.cancelTasks(token);
     }
     pending.delete(player);
+    if (squeezes.has(player)) {
+      TaskManager.cancelTasks(squeezes.get(player));
+    }
+    squeezes.delete(player);
     player.getMovementQueue().setBlockMovement(false);
   }
 
@@ -816,6 +869,8 @@ module.exports = function registerGardenOfDeathQuest(api) {
   ignoreInputWhenDue(api);
   api.onObjectInteraction(handleObject);
   api.onItemOnObject(handleItemOnObject);
+  api.onCustomEvent("player:world-input", ignoreInputWhileSqueezing);
+  api.onCustomEvent("player:movement-input", ignoreKeyboardWhileSqueezing);
   api.onItemAction(handleItem);
   api.onCustomEvent("ladders:climb", rope);
   api.onInterfaceActionButton([(TRANSLATIONS_GROUP << 16) | 5], button);

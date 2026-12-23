@@ -6,7 +6,7 @@ const assert = require("node:assert/strict");
 const { after, before, test } = require("node:test");
 const h = require("./quest-capture-harness.cjs");
 
-const COINS = 995, INVENTORY = 149, INVENTORY_TAB = (161 << 16) | 79;
+const COINS = 995, QUEST_LIST = 399, RUN_VARP = 173, INVENTORY = 149, INVENTORY_TAB = (161 << 16) | 79;
 const ELSEWHERE = [3222, 3218, 0];
 let api;
 
@@ -68,10 +68,12 @@ async function step(f, before) {
   else h.tick(f);
 }
 const held = (f) => f.player.getMovementQueue().isMovementBlocked();
-/** Escape, a click on the ground, and Drop on the coins. */
+/** Escape, a click on the ground, the run orb, a row of the quest list, and Drop on the coins. */
 const strayClicks = (f) => f.connection.dispatch([
   { type: "interface_close" },
   { type: "move", worldX: f.player.getLocation().getX() + 1, worldY: f.player.getLocation().getY(), modifierFlags: 0, run: false },
+  { type: "varp_transmit", varpId: RUN_VARP, value: f.player.isRunningReturn() ? 0 : 1 },
+  { type: "widget_action", widgetId: (QUEST_LIST << 16) | 7, groupId: QUEST_LIST, childId: 7, buttonNum: 1, opId: 1, slot: 0 },
   { type: "widget_action", widgetId: INVENTORY << 16, groupId: INVENTORY, childId: 0, buttonNum: 7, opId: 7, option: "Drop",
     slot: f.player.getInventory().getItems().findIndex((item) => item?.getId() === COINS), itemId: COINS },
 ]);
@@ -107,17 +109,84 @@ for (const scene of SCENES) {
 }
 
 for (const scene of SCENES.filter(({ name }) => /Fortress|voyage|Ribbiting|Ruff|Porcine|Guthix/.test(name))) {
-  test(`${scene.name}: Escape, a click on the ground and Drop do not close the line it waits for`, async (t) => {
+  test(`${scene.name}: Escape, the run orb and other clicks do not close the line it waits for`, async (t) => {
     const f = await begin(t, scene);
-    for (let i = 0; i < 300 && (held(f) || h.stage(f) !== scene.done); i++) await step(f, held(f) ? strayClicks : null);
+    const running = f.player.isRunningReturn();
+    let kept = null;
+    for (let i = 0; i < 300 && (held(f) || h.stage(f) !== scene.done); i++) {
+      if (i === 3) kept = f.player.isRunningReturn() === running;
+      await step(f, held(f) ? strayClicks : null);
+    }
     assert.equal(h.stage(f), scene.done);
     assert.equal(held(f), false);
     assert.equal(f.tabs.back.length, 1);
+    assert.equal(kept, true, "the run setting");
     // Dropped only once out of the scene, if at all: never on the floor of a copy that goes.
     assert.equal(f.player.getInventory().getAmount(COINS)
       + h.core.ItemOnGroundManager.ownedBy(f.player.getUsername()).filter((item) => item.getPrivateArea() === null).length, 1);
   });
 }
+
+const respawnTile = () => { const l = h.core.GameConstants.DEFAULT_LOCATION; return [l.getX(), l.getY(), l.getZ()]; };
+const at = (f) => { const l = f.player.getLocation(); return [l.getX(), l.getY(), l.getZ()]; };
+
+for (const [name, alive] of [["Black Knights' Fortress", 0], ["the voyage to Crandor", 0], ["the voyage to Crandor", 12]]) {
+  test(`${name}: a death ${alive} ticks in, before the copy opens, ends the scene at the respawn`, async (t) => {
+    const f = await begin(t, SCENES.find((scene) => scene.name === name));
+    for (let i = 0; i < alive; i++) h.tick(f);
+    f.player.setHitpoints(0);
+    h.core.TaskManager.submit(new h.core.PlayerDeathTask(f.player));
+    let ticks = 0;
+    while (held(f) && ticks++ < 15) h.tick(f);
+    const respawn = at(f);
+    assert.deepEqual(respawn, respawnTile());
+    for (let i = 0; i < 40; i++) { h.tick(f); assert.deepEqual(at(f), respawn); }
+    assert.equal(f.player.getPrivateArea(), null);
+    assert.equal(held(f), false);
+    assert.equal(f.player.isUntargetable(), false);
+    assert.equal(f.tabs.back.length, 1);
+    for (const varbit of [6719, 542, 4606]) assert.equal(f.player.getPacketSender().getVarbit(varbit), 0, String(varbit));
+  });
+}
+
+/** Whether a player walks from one tile to the other on the loaded map. */
+function walks([x, y, z], [toX, toY]) {
+  const { RegionManager, Location } = h.core, seen = new Set([`${x},${y}`]), open = [[x, y]];
+  while (open.length && seen.size < 1000) {
+    const [atX, atY] = open.pop();
+    if (atX === toX && atY === toY) return true;
+    for (const [dx, dy, wall] of [[1, 0, "blockedEast"], [-1, 0, "blockedWest"], [0, 1, "blockedNorth"], [0, -1, "blockedSouth"]]) {
+      const key = `${atX + dx},${atY + dy}`;
+      if (seen.has(key) || RegionManager[wall](new Location(atX, atY, z), null) || RegionManager.blocked(new Location(atX + dx, atY + dy, z), null)) continue;
+      seen.add(key);
+      open.push([atX + dx, atY + dy]);
+    }
+  }
+  return false;
+}
+
+test("While Guthix Sleeps: the ambush ends on the temple's roof, and the ledges and the ice wall lead down", async (t) => {
+  const scene = SCENES.find(({ name }) => name === "While Guthix Sleeps");
+  for (const way of ["ambush", "logout"]) {
+    const f = await begin(t, scene);
+    if (way === "logout") f.player.getArea().leave(f.player, true);
+    else for (let i = 0; i < 200 && h.stage(f) !== 650; i++) await step(f);
+    assert.deepEqual(at(f), [2957, 3819, 1], way);
+    assert.equal(f.player.getPrivateArea(), null);
+    assert.equal(held(f), false);
+    if (way === "logout") continue;
+    assert.equal(walks(at(f), [2947, 3822]), true);
+    click(53289, "Jump", [2947, 3822, 1])(f);
+    assert.deepEqual(at(f), [2943, 3822, 1]);
+    click(53288, "Jump", [2943, 3822, 1])(f);
+    assert.deepEqual(at(f), [2947, 3822, 1]);
+    assert.equal(f.player.getPrivateArea(), null, "the ambush doesn't play again");
+    click(53289, "Jump", [2947, 3822, 1])(f);
+    click(53608, "Climb-down", [2942, 3822, 1])(f);
+    assert.deepEqual(at(f), [2941, 3822, 0]);
+    assert.equal(walks(at(f), [2941, 3815]), true);
+  }
+});
 
 test("Ernest's machine keeps the tabs open, and nothing is dropped while it holds the player", async (t) => {
   const f = await begin(t, { key: "ernest_the_chicken", at: [3111, 3368, 2], stage: 2, attributes: { "ernest-the-chicken:parts-handed-in": 1 },

@@ -586,6 +586,11 @@ module.exports = function registerBlackKnightsFortressQuest(api) {
   }
 
   function handleLogout({ player }) { cleanup(player); }
+  /** Died before the copy opened: the scene doesn't fetch them from their respawn. In the copy, leaving it ends the scene. */
+  function handleDied({ player }) {
+    const state = scenes.get(player);
+    if (state && player.getPrivateArea() !== state.area) cleanup(player);
+  }
   function handleLogin({ player }) {
     if (!player.getAttribute(SCENE_ATTRIBUTE)) return;
     player.moveTo(new Location(3031, 3506, 1));
@@ -783,6 +788,7 @@ module.exports = function registerBlackKnightsFortressQuest(api) {
   api.onCustomEvent("npc-dialogue:choice", handleBanquetChoice);
   api.onItemOnObject(handleItemOnHole);
   api.onPlayerLogout(handleLogout);
+  api.onCustomEvent("player:died", handleDied);
   holdSceneClicks(api, (player) => scenes.has(player));
   api.onPlayerLogin(handleLogin);
   api.persistAttribute(SCENE_ATTRIBUTE, 0, { boundToPlace: true });

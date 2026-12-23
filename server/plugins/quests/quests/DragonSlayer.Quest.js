@@ -512,17 +512,22 @@ module.exports = function registerDragonSlayerQuest(api) {
     sourceTile(x, y, z = this.plane) { return this.tile(x - this.origin[0], y - this.origin[1], z); }
     canTeleport() { return false; }
     canAttack() { return false; }
+    /** The end of the scene for its player, whether or not they were taken into the copy. */
+    release() {
+      const player = this.owner;
+      scenes.delete(player); TaskManager.cancelTasks(this);
+      for (const npc of this.actors) api.removeNpc(npc);
+      player.getMovementQueue().setBlockMovement(false); player.setUntargetable(false);
+      player.getPacketSender().sendVarbit(6719, 0).sendVarbit(542, 0).sendVarbit(4606, 0).closeSubInterface(SCENE_OVERLAY_UID);
+      // Released with the camera: the lair gives both back once its fade is over.
+      if (!this.cameraReleased) {
+        player.getPacketSender().sendCameraUnlock(false).sendCameraReset();
+        reopenSideTabs(player);
+      }
+    }
     postLeave(mobile, logout) {
       if (mobile === this.owner) {
-        scenes.delete(mobile); TaskManager.cancelTasks(this);
-        for (const npc of this.actors) api.removeNpc(npc);
-        mobile.getMovementQueue().setBlockMovement(false); mobile.setUntargetable(false);
-        mobile.getPacketSender().sendVarbit(6719, 0).sendVarbit(542, 0).sendVarbit(4606, 0).closeSubInterface(SCENE_OVERLAY_UID);
-        // Released with the camera: the lair gives both back once its fade is over.
-        if (!this.cameraReleased) {
-          mobile.getPacketSender().sendCameraUnlock(false).sendCameraReset();
-          reopenSideTabs(mobile);
-        }
+        this.release();
         if (logout) mobile.moveTo(this.returnTile);
       }
       super.postLeave(mobile, logout);
@@ -655,6 +660,14 @@ module.exports = function registerDragonSlayerQuest(api) {
         later(token, 5, release);
       });
     }
+  }
+  /** Died before the copy opened: the scene doesn't fetch them from their respawn. In the copy, leaving it ends the scene. */
+  function handleDied({player}) {
+    const scene = scenes.get(player);
+    if (!scene || player.getArea() === scene) return;
+    scene.release(); scene.destroy();
+    // The journey or the route map.
+    player.getPacketSender().sendInterfaceRemoval();
   }
   function cleanup({player}) {
     pendingStart.delete(player);
@@ -2047,6 +2060,7 @@ module.exports = function registerDragonSlayerQuest(api) {
   api.onPlayerLogin(syncState);
   api.onPlayerMapSquareChange(handleMapSquareChange);
   api.onPlayerLogout(cleanup);
+  api.onCustomEvent("player:died", handleDied);
   holdSceneClicks(api, (player) => scenes.has(player));
   api.onPlayerDisconnect(cleanup);
   api.onCustomEvent("npc-dialogue:action", handleDialogueAction);

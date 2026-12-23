@@ -143,10 +143,12 @@ function reopenSideTabs(player) {
 
 /** The option Examine arrives as, which closes no chat. */
 const EXAMINE_OP = 10;
-/** Tabs whose clicks close an open chat before they act: inventory, worn items, prayer and emotes. */
-const CHAT_CLOSING_TABS = new Set([149, 387, 541, 216]);
+/** Tabs whose clicks close an open chat before they act: inventory, worn items, prayer, emotes and the quest list. */
+const CHAT_CLOSING_TABS = new Set([149, 387, 541, 216, 399]);
 /** The minimap's quick-prayer orb, which closes one too. */
 const PRAYER_ORBS = ["orbs:prayerbutton", "orbs_osm:prayerbutton"];
+/** The run orb's setting, which the client switches itself and sends; it closes a chat too. */
+const RUN_VARP = 173;
 
 /**
  * For a quest with its own scene, whose next step follows from the open line: while `inScene(player)`, Escape, a world
@@ -165,9 +167,16 @@ function holdSceneClicks(api, inScene) {
     if (CHAT_CLOSING_TABS.has(groupId) || groupId === player?.getSpellbook?.().getInterfaceId()
       || PRAYER_ORBS.some((name) => api.core.CacheDefinitions.getComponentId(name) === widgetId)) hold(event);
   }
+  function holdRun(event) {
+    if (event?.varpId !== RUN_VARP) return;
+    hold(event);
+    // The orb goes back to what the player has.
+    if (event.handled) event.player.getPacketSender().sendRunStatus();
+  }
   api.onCustomEvent("interface:close", hold);
   api.onCustomEvent("player:world-input", hold);
   api.onCustomEvent("player:widget-action", holdTabs);
+  api.onCustomEvent("player:varp-transmit", holdRun);
 }
 
 /** When a scene's `controls` last held a player: { from, until }, `until` null while they do. */

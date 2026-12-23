@@ -44,7 +44,7 @@ function guardAttemptMatches(attempt, player, npc, npcId) {
     && player.getInventory().getAmount(attempt.keyId) === 0 && !player.getInventory().isFull();
 }
 
-/** Keep the generated words but select this attempt's already-rolled branch. */
+/** Keep the generated words but select the failure an attempt has already rolled (a success plays no page: takeGuardKey). */
 function selectGuardOutcome(steps, attempt, ids) {
   const found = new Map();
   function find(list) {
@@ -68,8 +68,8 @@ function selectGuardOutcome(steps, attempt, ids) {
   attempt.failureStep = overhead[0];
   function select(list) {
     return list.flatMap(step => {
-      if (step === succeeded) return attempt.success ? step.steps : [];
-      if (step === failed) return attempt.success ? [] : step.steps;
+      if (step === succeeded) return [];
+      if (step === failed) return step.steps;
       return Array.isArray(step.steps) ? [{ ...step, steps: select(step.steps) }] : [step];
     });
   }
@@ -80,7 +80,7 @@ function selectGuardOutcome(steps, attempt, ids) {
 function wakePickpocketGuard(request) {
   const { player, npc, npcId, step } = request;
   const attempt = guardAttempts.get(player);
-  if (!attempt || attempt.success || attempt.failureStep !== step) return;
+  if (!attempt || attempt.failureStep !== step) return;
   const previousBefore = request.before;
   request.before = () => {
     const manager = player.getDialogueManager();
@@ -221,9 +221,6 @@ module.exports = function registerTrollStrongholdQuest(api) {
   ]);
 
   const START_HOOK = "quest:troll-stronghold:start";
-  /** Twig / Berry pocket messages that yield the cell keys. */
-  const GIVE_TWIG_KEY_MESSAGE_ID = "UsQIS6";
-  const GIVE_BERRY_KEY_MESSAGE_ID = "kUE-LP";
   /** Dunstan's family heirloom ("a Law talisman") ends the quest. */
   const COMPLETE_ACTION_ID = "GT_EpY";
 
@@ -362,13 +359,28 @@ module.exports = function registerTrollStrongholdQuest(api) {
 
   /**
    * rsprox 233/00740.txt:14465-14472 (after the quest): "You attempt to pick the guard's pocket." on the click,
-   * then human_pickpocket (881) and "You pick the guard's pocket but find nothing." a tick later.
+   * then human_pickpocket (881), its sound (2581) and "You pick the guard's pocket but find nothing." a tick later.
    */
   function findNothing(player) {
     player.sendMessage("You attempt to pick the guard's pocket.");
     TaskManager.submit(new CountdownTask(player, 1, () => {
       player.performAnimation(new Animation(CacheDefinitions.getSeqId("human_pickpocket")));
+      Sounds.sendSound(player, Sound.THIEVING_PICKPOCKET);
       player.sendMessage("You pick the guard's pocket but find nothing.");
+    }));
+  }
+
+  /** The attempt's line on the click; the hand, its sound, the find and the key together a tick later. */
+  function takeGuardKey(attempt, player) {
+    player.sendMessage("You attempt to pick the guard's pocket.");
+    TaskManager.submit(new CountdownTask(player, 1, () => {
+      if (guardAttempts.get(player) !== attempt) return; // clicked again meanwhile
+      guardAttempts.delete(player);
+      if (!guardAttemptMatches(attempt, player, attempt.npc, attempt.npcId)) return;
+      player.performAnimation(new Animation(CacheDefinitions.getSeqId("human_pickpocket")));
+      Sounds.sendSound(player, Sound.THIEVING_PICKPOCKET);
+      player.sendMessage("You pick the guard's pocket and find a key.");
+      addCellKey(player, attempt.keyId);
     }));
   }
 
@@ -402,6 +414,10 @@ module.exports = function registerTrollStrongholdQuest(api) {
     const attempt = { npc, npcId, keyId, awakeId, success, quest,
       stage: STAGE_HAS_PRISON_KEY, skill: Skill.THIEVING };
     guardAttempts.set(player, attempt);
+    if (success) {
+      takeGuardKey(attempt, player);
+      return;
+    }
     if (!startTranscript(api, player, npcId, PAGE, variant,
       steps => selectGuardOutcome(steps, attempt, outcomeIds), npc)) guardAttempts.delete(player);
   }
@@ -989,7 +1005,7 @@ module.exports = function registerTrollStrongholdQuest(api) {
   }
 
   function handleAction(event) {
-    const { player, npc, npcId, stepId } = event;
+    const { player, npcId, stepId } = event;
     if (npcId === DUNSTAN_NPC_ID && stepId === BUY_LAW_TALISMAN_ACTION_ID) {
       if (quest.getStage(player) < STAGE_COMPLETE) return;
       if (!held(player, COINS_ITEM_ID, LAW_TALISMAN_PRICE)) return;
@@ -1020,17 +1036,6 @@ module.exports = function registerTrollStrongholdQuest(api) {
     if (npcId === DAD_NPC_ID && stepId === DAD_FATAL_BLOW_ACTION_ID) {
       deliverFatalBlow(player);
       return;
-    }
-    if (stepId === GIVE_TWIG_KEY_MESSAGE_ID || stepId === GIVE_BERRY_KEY_MESSAGE_ID) {
-      const attempt = guardAttempts.get(player);
-      const keyId = stepId === GIVE_TWIG_KEY_MESSAGE_ID ? CELL_KEY_1_ITEM_ID : CELL_KEY_2_ITEM_ID;
-      if (!guardAttemptMatches(attempt, player, npc, npcId) || !attempt.success || attempt.keyId !== keyId) {
-        event.handled = true;
-        event.end = true;
-        return;
-      }
-      guardAttempts.delete(player);
-      addCellKey(player, keyId);
     }
   }
 

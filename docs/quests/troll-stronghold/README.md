@@ -83,6 +83,10 @@ captures 3, 738-742 and 1633 (none of those shows Dad's arena).
   and [Berry](https://oldschool.runescape.wiki/w/Berry) charts; TSPS keeps the guaranteed
   level-81 endpoint for higher levels. Equipment modifiers and exact retail timing are not
   established here.
+- Fixed: a successful pickpocket is the attempt's line on the click and, a tick later, the hand, its sound,
+  "You pick the guard's pocket and find a key." and the key (6246aaf5 t22786-22787, t22866-22867). An empty pocket has the
+  sound too (capture 740 t1739).
+- Open: a failed pickpocket is in no public recording; its line, timing and what the guard does are as before.
 - Fixed: the prison door opens and shuts behind the player (capture 740).
 - Fixed: unlocking the prison door, not the general's death, is stage 30, with "You unlock the prison
   door."; the key is used up on that tick and the player walks through with an ordinary step (ddea51bf t972,

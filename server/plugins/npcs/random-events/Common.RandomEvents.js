@@ -169,8 +169,9 @@ function leftAlone(player) {
 function login({ player }) {
   if (Teleports.hasSession(player)) Teleports.departed(player, true);
   cleanup({ player });
-  if (leftAlone(player)) return;
+  // For every bot too: one that logs back in where it was saved is as unbidden in an event area as a player is.
   Teleports.recover(player);
+  if (leftAlone(player)) return;
   const now = Date.now();
   let nextAt = Number(player.getAttribute(NEXT_EVENT_ATTRIBUTE));
   if (!Number.isFinite(nextAt) || nextAt <= 0 || nextAt > now + MAX_INTERVAL_MS) nextAt = nextEventAt(now);
@@ -430,6 +431,7 @@ function processPlayer({ player }) {
   if (!api) return;
   let state = players.get(player);
   if (!state) {
+    if (leftAlone(player)) return;
     login({ player });
     state = players.get(player);
   }

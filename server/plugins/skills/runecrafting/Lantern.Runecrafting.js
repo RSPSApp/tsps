@@ -142,7 +142,7 @@ function inspect({ player, item }) {
 function runePercent(player, runeId) {
   if (!core.WorldDefinition.isMembersWorld()) return 0;
   let best = 0;
-  for (const container of [player.getEquipment(), player.getInventory()]) {
+  for (const container of [player.getEquipment?.(), player.getInventory?.()]) {
     for (const item of container?.getItems?.() ?? []) {
       const fuel = item && byLit?.get(item.getId());
       if (fuel?.runes && (!fuel.only || core.ItemIdentifiers[fuel.only] === runeId)) best = Math.max(best, fuel.runes);

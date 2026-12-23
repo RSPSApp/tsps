@@ -1,0 +1,9 @@
+{
+  "item": "Skills/Slayer",
+  "note": "2026-12-23, branch fix/ancient-fungi: Pick works on the Ancient Fungi (471) of Fossil Island, which did nothing, and the Stalker Den spawns nine Fungi in place of nine Ancient Zygomites already standing. The pick, the cap's rise (sequence 3329, spotanim 1391, sound 1963) and the zygomite (7797) two ticks later follow Leagues V recordings (rsprox 86, 572 and 1844, eight picks), the only ones of a pick; 3040 (normal world) shows the 471 to 7797 pair. Tested through client packets in server/tests/ancient-fungi-pick.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/npcs/DormantNpcs.plugin.js",
+    "server/data/definitions/dormant-npcs.json",
+    "server/tests/ancient-fungi-pick.test.cjs"
+  ]
+}

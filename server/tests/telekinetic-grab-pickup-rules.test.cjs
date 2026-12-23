@@ -11,7 +11,7 @@ const HERE = [3220, 3430, 0], THERE = [3223, 3430];
 let core, I, questNamed, spell;
 
 before(async () => {
-  ({ core } = await Boss.start([HERE, [2935, 3460], [2895, 3563]]));
+  ({ core } = await Boss.start([HERE, [2935, 3460], [2895, 3563], [2650, 3218], [3184, 3726]]));
   I = core.ItemIdentifiers;
   spell = core.CacheDefinitions.getSpellByName("Telekinetic Grab");
   ({ questNamed } = require("../plugins/quests/QuestRuntime"));
@@ -199,4 +199,50 @@ test("the spell says it is the spell, and only handlers that ask for it hear of 
     ["at the cast too", "telegrab", true], ["pickup", "telegrab", false], ["at the cast too", "telegrab", false],
   ]);
   id = -1;
+});
+
+test("the spell doesn't work close to the Tower of Life", async (t) => {
+  for (const [from, at, close] of [
+    [[2649, 3211, 0], [2649, 3208], true], [[2649, 3207, 0], [2649, 3205], true], [[2649, 3206, 0], [2649, 3208], false],
+  ]) {
+    const it = caster(t, I.LOGS, at, from);
+    assert.deepEqual(await cast(it), close ? { runes: 0, xp: false } : { runes: 1, xp: true }, `from ${from}`);
+    assert.deepEqual(it.p.messages.filter((line) => /tower/.test(line)),
+      close ? ["That nearby tower seems to be interfering with the spell."] : [], `from ${from}`);
+    assert.equal(held(it), close ? 0 : 1);
+  }
+});
+
+test("a spell cast before the caster walks up to the Tower of Life still brings its item", async (t) => {
+  const it = caster(t, I.LOGS, [2634, 3223], [2637, 3223, 0]);
+  it.p.getClickDelay().elapsedTime = () => true;
+  await Boss.send(it.p, { type: "spell_on_ground", spellWidget: spell.widgetId, spellChild: -1, spellItemId: spell.itemId, groundItemId: it.id, x: 2634, y: 3223 });
+  Boss.tick(1);
+  assert.equal(lies(it), true, "still in the air");
+  it.p.getMovementQueue().walkToTile(new core.Location(2641, 3223, 0));
+  Boss.tick(6);
+  assert.deepEqual([it.p.getLocation().getX(), it.p.getLocation().getY()], [2641, 3223]);
+  assert.deepEqual([held(it), lies(it), it.p.messages], [1, false, []]);
+});
+
+test("the bones in the pen at the eastern Ruins are out of the spell's reach: the pen's walls stop it", async (t) => {
+  const { GroundItemSpawnDefinitionLoader } = require("../dist/game/definition/loader/impl/GroundItemSpawnDefinitionLoader");
+  new GroundItemSpawnDefinitionLoader().load();
+  for (const [at, sides] of [
+    [[3182, 3722], [[3182, 3720, 0], [3177, 3722, 0], [3188, 3724, 0], [3182, 3731, 0]]],
+    [[3184, 3728], [[3184, 3730, 0], [3177, 3728, 0], [3188, 3728, 0], [3184, 3720, 0]]],
+  ]) {
+    const spawn = core.World.getItems().find((item) => item.isStaticSpawn() && item.getItem().getId() === I.BONES
+      && item.getPosition().getX() === at[0] && item.getPosition().getY() === at[1]);
+    assert.ok(spawn, `${at}`);
+    for (const from of sides) {
+      const p = Boss.player(t, from);
+      p.getInventory().adds(I.LAW_RUNE, 10);
+      p.getInventory().adds(I.AIR_RUNE, 10);
+      const it = { p, ground: spawn, id: I.BONES, at };
+      assert.deepEqual(await cast(it), { runes: 0, xp: false }, `from ${from}`);
+      Boss.tick(20);
+      assert.deepEqual([held(it), lies(it), p.messages], [0, true, ["I can't reach that!"]], `from ${from}`);
+    }
+  }
 });

@@ -240,6 +240,34 @@ test("Eye of Ayak: 3 ticks, 6 tiles, floor(Magic / 3) - 6, and it steps aside fo
   assert.equal(eye.resolvers[0].resolve(p), null, "Soul Rend's own method attacks");
 });
 
+test("the Eye of Ayak's spell refuses a player before a charge is spent (Wiki)", () => {
+  const staff = staffItem(I.EYE_OF_AYAK, EyeOfAyak._test.CHARGES_KEY, 2);
+  const p = player({ weapon: staff });
+  const method = eye.resolvers[0].resolve(p);
+  assert.equal(method.canAttack(p, player()), false);
+  assert.equal(p.state.messages.at(-1), "You can't use the Eye of Ayak against other players.");
+  assert.equal(p.state.reset, true, "the attack is dropped");
+  assert.equal(EyeOfAyak._test.staff.chargesOf(staff), 2);
+  assert.equal(method.canAttack(p, NPC), true, "an NPC is still a target");
+});
+
+test("Soul Rend refuses a player too, and keeps the energy and the charge (Wiki)", () => {
+  let special = null;
+  require("../plugins/combat/specials/EyeOfAyak.SpecialAttack")({
+    core, registerCombatSpecial: (definition) => { special = definition; },
+    emitCustomEvent: (name, request) => { if (name === "powered-staff:spell") EyeOfAyak._test.staff.answerSpell(request); },
+  });
+  const staff = staffItem(I.EYE_OF_AYAK, EyeOfAyak._test.CHARGES_KEY, 2);
+  const p = player({ weapon: staff });
+  p.state.special = "eye_of_ayak";
+  assert.equal(special.combatMethod.canAttack(p, player()), false);
+  assert.equal(p.state.messages.at(-1), "You can't use the Eye of Ayak against other players.");
+  assert.equal(p.state.reset, true, "the attack is dropped");
+  assert.equal(p.state.special, "eye_of_ayak", "it stays armed");
+  assert.equal(EyeOfAyak._test.staff.chargesOf(staff), 2);
+  assert.equal(special.combatMethod.canAttack(p, NPC), true, "an NPC is still a target");
+});
+
 test("Eye of Ayak charges with demon tears or runes, never both (rsprox 3080)", () => {
   const { MATERIAL_KEY } = EyeOfAyak._test;
   const staff = new Item(I.EYE_OF_AYAK_UNCHARGED_, 1);

@@ -7034,11 +7034,16 @@ test('the seal’s mining damage reaches both of the raid’s damage counters', 
 /** A tile with the Location semantics the room's helpers use (transform, distance, equals). */
 const wardensPoint = (x, y, z = 1) => new (require('../dist/game/model/Location').Location)(x, y, z);
 
+/** The raid's area, which every actor in it is in, as real ones are. */
+const wardensArea = { add() {}, detach() {} };
+const inWardensArea = { getArea: () => wardensArea, getPrivateArea: () => wardensArea };
+
 /** A stand-in NPC: the room tells it what to do and the test reads it back. */
 function wardensNpc({ id = 0, x = 3797, y = 5152, z = 1, hitpoints = 1000 } = {}) {
   const npc = {
     id, hitpoints, max: hitpoints, x, y, z, bar: null, barShown: 0, points: 1,
     graphics: [], animations: [], transforms: [], faced: [], steps: [], moves: [], took: [],
+    ...inWardensArea,
     getLocation: () => wardensPoint(npc.x, npc.y, npc.z),
     getId: () => id,
     getSize: () => 1,
@@ -7081,7 +7086,7 @@ function wardensRaid(players, invocations = []) {
   const raid = {
     players, original: new Set(players), pathLevels: [0, 0, 0, 0],
     settings: { isActive: (key) => invocations.includes(key), mode: 'Expert', raidLevel: 355 },
-    area: { add() {}, detach() {} },
+    area: wardensArea,
     member: () => ({ points: 0, roomPoints: 0, roomScores: [], tallies: {}, damageDone: 0, ghost: false }),
     addPoints() {}, tally() {}, failTask() {}, completeTask() {}, startChallengeState() {},
     scale() {}, hitpointFactor: () => 1, damageFactor: () => 1, refreshHudStates() {}, sendHud() {},
@@ -7097,6 +7102,7 @@ function wardensPlayer(name, x, y) {
   player.at = { x, y };
   player.damage = [];
   Object.assign(player, {
+    ...inWardensArea,
     getHitpoints: () => 99,
     getLocation: () => wardensPoint(player.at.x, player.at.y),
     getSize: () => 1,

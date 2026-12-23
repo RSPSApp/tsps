@@ -30,7 +30,7 @@ module.exports = function registerBiohazardQuest(api) {
   } = api.core;
   const { registerQuest, refreshQuestList, startTranscript, questStartMessage } = require("../QuestRuntime");
   const { talkMaySetOff } = require("../../world/LastClick");
-  const { died } = require("../../world/Landing");
+  const { died, aboard } = require("../../world/Landing");
   const { afterArrival, ignoreInputWhenDue } = require("../../objects/ArriveDelay");
   const ObstacleRunner = require("../../skills/agility/ObstacleRunner.Agility");
   let obstacleRunnerReady = false;
@@ -556,15 +556,20 @@ module.exports = function registerBiohazardQuest(api) {
     });
     const [x, y] = westbound ? LADDER_TILES[0] : LADDER_TILES[1];
     later(player, 2, () => player.setPositionToFace(new Location(x, y, 0)));
-    // The drop box ends the scene; an interrupted one must not leave the ladder up.
-    later(player, LADDER_BOX_TICKS * 2, () => { if (ladderScenes.get(player) === scene) endLadderScene(player); });
+    // The drop box ends the scene; an interrupted one must not leave the ladder up, whatever became of the player.
+    later(scene, LADDER_BOX_TICKS * 2, () => { if (ladderScenes.get(player) === scene) endLadderScene(player); });
   }
 
   /** "You climb up the rope ladder...": the climb, and the landing a tick later. */
   function climbRopeLadder(player, westbound) {
     animate(player, CLIMB_LADDER_ANIMATION);
+    const stillHere = aboard(player);
     later(player, 1, () => {
-      if (died(player)) return;
+      // Whoever has died, been moved or cast a teleport since stays on their side.
+      if (!present(player) || !stillHere()) {
+        endLadderScene(player);
+        return;
+      }
       // Omart's first crossing counts once the player lands (the varp moves with the landing).
       if (westbound && quest.getStage(player) === STAGE_RELEASED_PIGEONS) quest.setStage(player, STAGE_CLIMBED_LADDER);
       player.moveTo(westbound ? WEST_ARDOUGNE_LANDING : EAST_ARDOUGNE_LANDING);

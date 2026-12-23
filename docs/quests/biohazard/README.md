@@ -55,6 +55,8 @@ below are that recording's. `Biohazard.Quest.js` follows it:
   T+3, the landing at T+4 (2556,3267 west, 2559,3267 east; Omart's first crossing moves stage
   4 → 5 here), the walls back with the drop box at T+6, when the helper turns north. Omart's first
   crossing continues with Kilron's welcome.
+  A player who teleports, dies or logs out during it stays on their side with no stage change, and the walls come
+  back all the same.
 - **Gas mask** in West Ardougne: Remove and swapping in another helmet are refused with "You
   should leave your gas mask on while you're in West Ardougne." (270, 275).
 - **Yard fence** (2068 at 2541,3331): "You squeeze through the fence.", regicide_tightfit (1237)

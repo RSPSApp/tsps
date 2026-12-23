@@ -223,6 +223,7 @@ export class MagicOnItemPacketListener {
     }
 
     if (!this.canGrabGroundItem(player, groundItem)) return;
+    if (ItemOnGroundManager.pickupHandled(player, groundItem, "telegrab", true)) return;
     if (!this.canReceiveGroundItem(player, ItemOnGroundManager.rewardItem(player, groundItem, "telegrab"))) {
       player.getInventory().full();
       return;
@@ -316,6 +317,12 @@ export class MagicOnItemPacketListener {
       return;
     }
     if (!this.canGrabGroundItem(player, groundItem)) return;
+    // Room first: a pickup handler may count the item as taken.
+    if (!this.canReceiveGroundItem(player, ItemOnGroundManager.rewardItem(player, groundItem, "telegrab"))) {
+      player.getInventory().full();
+      return;
+    }
+    if (ItemOnGroundManager.pickupHandled(player, groundItem, "telegrab")) return;
     if (ItemOnGroundManager.transferToInventory(player, groundItem, "telegrab") <= 0) return;
     PluginManager.emitCustomEvent("magic:telekinetic-grab", { player, itemId: groundItemId, position });
   }

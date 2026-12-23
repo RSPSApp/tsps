@@ -4843,6 +4843,7 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
       player.sendMessage("The other Sanguidae are still defending the syringe barrel.");
       return;
     }
+    if (event.casting) return;
     player.setAttribute(CASTLE_STORY_ATTRIBUTE, { ...story, syringeBarrelClaimed: true });
     player.sendMessage("You take the syringe barrel left by the kitchen aranei.");
   }
@@ -9079,8 +9080,8 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
   api.onCustomEvent("player:widget-action", handleCastleBookWidgetAction);
   api.onGroundItemPickup(handleCastleBookPickup);
   api.onItemAction(handleCastleGibbousItemAction);
-  api.onGroundItemPickup(handleCastleKeyPickup);
-  api.onGroundItemPickup(handleCastleExplosiveBarrelPickup);
+  api.onGroundItemPickup(handleCastleKeyPickup, { atCast: true });
+  api.onGroundItemPickup(handleCastleExplosiveBarrelPickup, { atCast: true });
   api.onObjectRoute(routeCastleDoorEnter);
   api.onObjectInteraction(handleCastleBasinPuzzle);
   api.onObjectInteraction(handleBasinAltar);

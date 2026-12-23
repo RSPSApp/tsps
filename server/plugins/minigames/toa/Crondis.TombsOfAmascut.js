@@ -748,6 +748,8 @@ function takeContainer(event) {
     player.sendMessage("You already have a container.");
   } else if (player.getInventory().getFreeSlots() < 1) {
     player.sendMessage("You do not have enough space to pick this up.");
+  } else if (event.casting) {
+    event.handled = false; // Nothing against it: the spell may be cast.
   } else {
     player.getInventory().adds(CONTAINER, 1);
     Shared.sound(player, SOUND.TAKE);
@@ -778,7 +780,7 @@ module.exports = function registerCrondisPuzzle(api) {
   api.onItemOnObject(containerOnWaterfall);
   api.onItemAction("Water container", { Check: checkContainer, Empty: emptyContainer });
   api.onPlayerDealtDamage(crocodileStruck);
-  api.onGroundItemPickup(takeContainer);
+  api.onGroundItemPickup(takeContainer, { atCast: true });
   registerCrocodileCombat(api);
 };
 

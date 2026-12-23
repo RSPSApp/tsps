@@ -337,7 +337,8 @@ module.exports = function registerGraves(api, { state, common, guide }) {
 
   /** Taking the jar on the bar is Roavar's sale (ticks 215-246); the jar stays on the bar. */
   function takeBrain(event) {
-    if (event.groundItemId !== ITEM.BRAIN) return;
+    // Wiki (Pickled brain): Telekinetic Grab takes one unpaid.
+    if (event.groundItemId !== ITEM.BRAIN || event.source === "telegrab") return;
     event.handled = true;
     startTranscript(api, event.player, NPC.ROAVAR, PAGE, "decapitated-head-finding-the-brains");
   }

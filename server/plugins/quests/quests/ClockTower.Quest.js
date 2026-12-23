@@ -576,7 +576,7 @@ module.exports = function registerClockTowerQuest(api) {
       player.sendMessage("The cogs are too heavy to carry more than one at a time.");
       return;
     }
-    if (groundItemId !== BLACK_COG_ITEM_ID || hasBit(player, BIT_COOLED)) return;
+    if (event.casting || groundItemId !== BLACK_COG_ITEM_ID || hasBit(player, BIT_COOLED)) return;
     // Take with a bucket of water (or ice gloves) opens the box first; the cog is taken and the
     // bucket emptied as it is continued (ticks 11288-11293). Without either: the red-hot box.
     event.handled = true;
@@ -682,7 +682,7 @@ module.exports = function registerClockTowerQuest(api) {
   api.onCustomEvent("npc-dialogue:action", handleAction);
   api.onItemOnObject(handleItemOnObject, { noted: false });
   api.onItemOnGroundItem(handleItemOnGroundItem);
-  api.onGroundItemPickup(handleGroundItemPickup);
+  api.onGroundItemPickup(handleGroundItemPickup, { atCast: true });
   api.onObjectInteraction(handleObjectInteraction);
   api.onCustomEvent("door:toggle", handleCageGate);
   api.onPlayerLogin(handleLogin);

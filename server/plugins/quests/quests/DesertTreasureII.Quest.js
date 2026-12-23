@@ -7832,7 +7832,7 @@ module.exports = function registerDesertTreasureII(api) {
   api.onItemOnNpc(handleSucellusFeed);
   api.onCombatHitResolved(handleSucellusHitResolved);
   api.onNpcDeathAnimation(handleSucellusDeathAnimation);
-  api.onGroundItemPickup(handleSucellusGroundItemPickup);
+  api.onGroundItemPickup(handleSucellusGroundItemPickup, { atCast: true });
   api.onGroundItemPickup(handleVardorvisGroundItemPickup);
   api.onCustomEvent("npc-drops:kept", handleKeptLoot);
   api.onPlayerLogin(handleLogin);

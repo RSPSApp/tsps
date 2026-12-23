@@ -1151,7 +1151,7 @@ module.exports = function registerHolyGrailQuest(api) {
   api.onObjectInteraction("Sacks", { Prod: prodSacks, Open: openSacks });
   api.onBeforeObjectInteraction(openWhistleRoomDoor);
   api.onZoneEnter(WHISTLE_ROOM_ZONE, enterWhistleRoom);
-  api.onGroundItemPickup(pickUpGrail);
+  api.onGroundItemPickup(pickUpGrail, { atCast: true });
   api.onNpcHitModify(trackTitanHit);
   api.onNpcBeforeDeath(handleTitanDeath);
   api.onCustomEvent("npc:added", rootTitan);

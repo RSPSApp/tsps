@@ -1714,7 +1714,7 @@ module.exports = function registerVerzik(api) {
   api.onCustomEvent("combat-special:performed", announcePulsate);
   api.onCombatHitRoll(dawnbringerNeverSplashes);
   api.onItemDropPolicy(dropDawnbringerItem);
-  api.onGroundItemPickup(pickupDawnbringer);
+  api.onGroundItemPickup(pickupDawnbringer, { atCast: true });
   Shared.onObject(api, OBJECT.SKELETON, searchSkeleton);
 };
 

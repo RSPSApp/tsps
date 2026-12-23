@@ -143991,5 +143991,21 @@
         "hunting-the-birds-after-crafting-50-wasp-darts"
       ]
     }
+  ],
+  "1759": [
+    {
+      "page": "Transcript:Squire (Void Knights)",
+      "variants": [
+        "standard-dialogue-void-knight-outpost"
+      ]
+    }
+  ],
+  "1761": [
+    {
+      "page": "Transcript:Squire (Void Knights)",
+      "variants": [
+        "standard-dialogue-void-knight-outpost"
+      ]
+    }
   ]
 }

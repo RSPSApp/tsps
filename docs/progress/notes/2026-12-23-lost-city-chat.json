@@ -1,0 +1,8 @@
+{
+  "item": "Quests/Lost City",
+  "note": "2026-12-23, branch fix/lost-city-chat-rsprox-parity: The Warrior, the Archer, the Monk, Shamus, the Cave monk and the player have live's chat animations on 44 lines (server/plugins/quests/lostcity/data/lines.json names the recordings); 41 of them had the default one. 36 are in nine rsprox.com recordings of the whole quest (normal worlds). The Monk's \"None of your business. Get lost.\" is in a tenth, 2accb152c3ca4aa790b0de6fe549beb4 t34652, with the question he answers (t34612). Seven, from the Archer's and the Monk's talks once Shamus has been found and the player's \"...right.\", rest on the maintainers' reading of a revision 242 recording that is not public. The other lines keep the default. Inference: a recorded line keeps its animation where the same words come again in a talk no recording read has (Shamus's first line before the quest, the Cave monk when talked to instead of met at the ladder, the Warrior's camp lines after his adventure talk). Still open: live holds the busy varbit through these talks; no talk here sends it. Verified by server/tests/lost-city-chat.test.cjs. All task statuses remain done.",
+  "implementedIn": [
+    "server/plugins/quests/lostcity/data/lines.json",
+    "server/tests/lost-city-chat.test.cjs"
+  ]
+}

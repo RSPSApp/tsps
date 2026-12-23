@@ -481,7 +481,7 @@ test('the workbench menu: shield or claw with the crane schematic, mind shield o
   menu.execute(I.CRANE_CLAW, 1);
   ticks(4);
   assert.equal(amount(p, I.CRANE_CLAW), 1);
-  assert.ok(p.messages.includes('Following the instructions from the schematic you make an elemental claw.'));
+  assert.ok(p.messages.includes('Following the instructions from the schematic, you make an elemental claw.'));
 
   const done = actor(t, { items: [[I.PRIMED_MIND_BAR], [I.SLASHED_BOOK], [I.BEATEN_BOOK], [I.HAMMER]] });
   ew('elemental_workshop_ii').setStage(done, 11);

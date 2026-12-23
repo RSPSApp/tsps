@@ -1176,6 +1176,14 @@ test('Fishing Contest native rounds stop after three catches and keep manual han
 
   function ticks() { for (let i = 0; i < 4; i++) World.process(); }
   function cast(p, spot) { click(p, spot, 'Bait'); ticks(); }
+  /** Pay without the garlic: the coin box, two lines, the Stranger's ten-tick walk and the willow box. */
+  async function payForWillow(p) {
+    click(p, bonzo, 'Pay');
+    for (const group of [193, 231, 231]) assert.ok(p.getDialogueManager().handleResume(group << 16, 0));
+    for (let tick = 0; tick < 10; tick++) World.process();
+    assert.equal(p.getDialogueManager().getCurrent().getText(), 'Your fishing competition spot is beside the willow tree.');
+    await drive(p);
+  }
   function bonzoLine(p, expected) {
     const current = p.getDialogueManager().getCurrent();
     const normalize = (text) => String(text).replace(/\s+/g, ' ').trim();
@@ -1785,7 +1793,7 @@ test('Fishing Contest native rounds stop after three catches and keep manual han
   click(reset, willow, 'Bait'); // stale work from the previous round
   quest.setStage(reset, S.STARTED); // explicit admin/debug stage reset, not normal quest progression
   reset.getInventory().add(new Item(I.COINS, 5), true);
-  click(reset, bonzo, 'Pay'); await drive(reset); ticks();
+  await payForWillow(reset); ticks();
   assert.equal(reset.getInventory().getAmount(I.COINS), 0, 'fresh entry takes the actual fee');
   assert.equal(reset.getInventory().getAmount(I.RED_VINE_WORM), 9, 'fresh entry invalidates the old pending cast');
   assert.equal(reset.getInventory().getAmount(I.RAW_SARDINE), 1, 'no stale fish is awarded after entry');
@@ -1801,7 +1809,7 @@ test('Fishing Contest native rounds stop after three catches and keep manual han
   await drive(closed);
   quest.setStage(closed, S.STARTED); // model an admin/debug reset of the quest stage
   closed.getInventory().add(new Item(I.COINS, 5), true);
-  click(closed, bonzo, 'Pay'); await drive(closed);
+  await payForWillow(closed);
   assert.equal(closed.getInventory().getAmount(I.COINS), 0, 'the new entry fee is paid');
   cast(closed, willow);
   assert.equal(closed.getInventory().getAmount(I.RAW_SARDINE), 1, 'paid entry reopens the formerly closed round');

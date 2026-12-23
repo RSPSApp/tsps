@@ -132,6 +132,8 @@ module.exports = function registerFishingContestQuest(api) {
   const GATE_ATTRIBUTE = "fishing-contest:gate-pass-shown";
   /** Garlic can go in the pipe before or after paying; the stranger moves on entry. */
   const GARLIC_ATTRIBUTE = "fishing-contest:garlic-in-pipe";
+  /** Paid, but Bonzo has not said where to fish yet: the client still has the quest at its started value. */
+  const SPOT_PENDING_ATTRIBUTE = "fishing-contest:spot-pending";
   // Counts successful awards across reconnects; generation invalidates queued casts.
   const ROUND_ATTRIBUTE = "fishing-contest:round";
   const EMPTY_ROUND = Object.freeze({ generation: 0, catches: 0, sardines: 0, carps: 0, closed: false });
@@ -263,6 +265,21 @@ module.exports = function registerFishingContestQuest(api) {
     if (key === QUEST_KEY) sendContestVarbits(player);
   }
 
+  /** Varp 11 is 2 from the willow box, not from the fee (4562c610 t708-722, 8fc558e6 t2767-2787). */
+  function varpValue(stage, player) {
+    return stage === STAGE_COMPETING && player.getAttribute(SPOT_PENDING_ATTRIBUTE) === true ? STAGE_STARTED : stage;
+  }
+
+  /**
+   * The willow spot is the player's: the box says so, or they went on without waiting for it (ours, not recorded). With the
+   * garlic in the pipe it never is: Bonzo's line about the pipes takes varp 11 from 1 to 3 (3c2b27ed t5118).
+   */
+  function assignWillow(player) {
+    if (player.getAttribute(SPOT_PENDING_ATTRIBUTE) !== true || garlicPlaced(player)) return;
+    player.setAttribute(SPOT_PENDING_ATTRIBUTE, false);
+    if (quest.getStage(player) === STAGE_COMPETING) quest.setStage(player, STAGE_COMPETING);
+  }
+
   /** Answer the page's prose conditions. */
   function answerCondition({ player, npcId, text }) {
     if (!DwarfHandlerIds.has(npcId) && ![BONZO_NPC_ID, MORRIS_NPC_ID, NpcIdentifiers.SINISTER_STRANGER, NpcIdentifiers.SINISTER_STRANGER_2, NpcIdentifiers.BIG_DAVE, NpcIdentifiers.JOSHUA, NpcIdentifiers.GRANDPA_JACK].includes(npcId)) return null;
@@ -341,6 +358,7 @@ module.exports = function registerFishingContestQuest(api) {
     }
     player.getInventory().deleteNumber(COINS_ITEM_ID, ENTRY_FEE);
     restartRound(player);
+    player.setAttribute(SPOT_PENDING_ATTRIBUTE, true);
     quest.setStage(player, STAGE_COMPETING);
     return true;
   }
@@ -351,6 +369,8 @@ module.exports = function registerFishingContestQuest(api) {
   const STRANGER_ID = 6185;
   const SPOT_CHANGE_TICKS = 9;
   const WILLOW_BOX = "fishing-contest:willow";
+  const WILLOW_STEP = { type: "message", id: WILLOW_BOX, text: "Your fishing competition spot is beside the willow tree." };
+  const ENTRY_VARIANTS = new Set(["the-contest-speaking-to-bonzo", "the-contest-speaking-to-bonzo-if-choosing-bonzo-s-pay-option"]);
   const STASH_GARLIC = "fishing-contest:stash-garlic";
 
   // Use an owner-only actor for the contest. Moving the map spawn would make
@@ -448,7 +468,8 @@ module.exports = function registerFishingContestQuest(api) {
     if (stage !== STAGE_COMPETING && stage !== STAGE_GARLIC) return;
     if (!garlicPlaced(player)) {
       // 8fc558e6 t2777–2787. First step next tick, then nine ticks to the box.
-      if (step.spotChange === "instructions" && event.playing?.variant === "the-contest-speaking-to-bonzo") {
+      // Pay without the garlic is in no public recording; with it, Pay runs on into the same scene as Talk-to.
+      if (step.spotChange === "instructions" && ENTRY_VARIANTS.has(event.playing?.variant)) {
         const npc = sceneStranger(player);
         event.after = () => approachPipes(player, npc, false);
         event.pauseTicks = 1 + SPOT_CHANGE_TICKS;
@@ -485,7 +506,7 @@ module.exports = function registerFishingContestQuest(api) {
       { type: "message", id: TALK_FEE, text: "You pay Bonzo 5 coins." },
       pay.find(step => step.type === "line"),
       ...instructions,
-      { type: "message", id: WILLOW_BOX, text: "Your fishing competition spot is beside the willow tree." },
+      WILLOW_STEP,
     ];
   }
 
@@ -510,6 +531,7 @@ module.exports = function registerFishingContestQuest(api) {
         startTranscript(api, player, BONZO_NPC_ID, PAGE, "the-contest-speaking-to-bonzo", enterContestBranch);
         return;
       }
+      assignWillow(player);
       startTranscript(api, player, BONZO_NPC_ID, PAGE, "the-contest-speaking-to-bonzo-trying-to-pay-bonzo-during-the-competition");
       return;
     }
@@ -544,7 +566,7 @@ module.exports = function registerFishingContestQuest(api) {
     const entry = loadTranscripts(api)[PAGE].variants["the-contest-speaking-to-bonzo"];
     const branch = enterContestBranch(entry);
     const tail = branch[0]?.player ? branch.slice(1) : branch;
-    return [...steps.filter(step => step.type !== "jump" || step.reference !== "above"), ...tail];
+    return [...steps.filter(step => step.type !== "jump" || step.reference !== "above"), ...tail, WILLOW_STEP];
   }
 
   // The manual raw-carp branch settles on Continue from the handover,
@@ -596,6 +618,7 @@ module.exports = function registerFishingContestQuest(api) {
       return;
     }
     if (stage >= STAGE_COMPETING) {
+      assignWillow(player);
       if (round(player).closed) {
         player.sendMessage(ROUND_ENDED_MESSAGE);
         return;
@@ -623,8 +646,12 @@ module.exports = function registerFishingContestQuest(api) {
       return;
     }
     if (npcId === BONZO_NPC_ID && stepId === WILLOW_BOX) {
-      if (quest.getStage(player) !== STAGE_COMPETING || garlicPlaced(player)) event.end = true;
-      else event.box = { statement: true };
+      if (quest.getStage(player) !== STAGE_COMPETING || garlicPlaced(player) || player.getHitpoints() <= 0 ||
+          !inHemenster(player.getLocation())) event.end = true;
+      else {
+        assignWillow(player);
+        event.box = { statement: true };
+      }
       return;
     }
     if (npcId === BONZO_NPC_ID && stepId === PAYMENT_BOX_ID) {
@@ -1174,6 +1201,7 @@ module.exports = function registerFishingContestQuest(api) {
       startTranscript(api, player, NpcIdentifiers.SINISTER_STRANGER, PAGE, "the-contest-trying-to-fish-in-the-other-spots-sinister-stranger");
       return;
     }
+    assignWillow(player);
     const carp = npcId === PIPE_SPOT_NPC_ID;
     startContestCast(
       player,
@@ -1271,6 +1299,7 @@ module.exports = function registerFishingContestQuest(api) {
     key: QUEST_KEY,
     name: "Fishing Contest",
     varpId: VARP_FISHING_CONTEST,
+    varpValue,
     startedValue: STAGE_STARTED,
     completionValue: STAGE_COMPLETE,
     questPoints: 1,
@@ -1298,6 +1327,7 @@ module.exports = function registerFishingContestQuest(api) {
   api.onNpcDialogueVariant(selectVariant);
   api.onNpcDialogueCondition(answerCondition);
   api.persistAttribute(GARLIC_ATTRIBUTE);
+  api.persistAttribute(SPOT_PENDING_ATTRIBUTE, false);
   api.persistAttribute(ROUND_ATTRIBUTE, EMPTY_ROUND);
   api.onCustomEvent("player:world-input", protectManualWait);
   api.onCustomEvent("npc-dialogue:action", handleAction);

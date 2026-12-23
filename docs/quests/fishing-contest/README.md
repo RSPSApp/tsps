@@ -42,6 +42,10 @@ Vestri: `4562c610668e49d4937365bd039b972d` (t460-1020), `3c2b27edff574d7d80fbd9f
 - Varp 12 is the client's view of the contest. Varbit 2052 (paid) is on from the coin box (4562c610 t708) to the winner line
   (t932), 2051 (garlic in the pipe) from the garlic (t750) to the quest's end (t1003), and 2054 (the Stranger's form) from the
   garlic on, also on every later login. Quest Helper reads 2054 to stop asking for garlic. 2053 (passed) stays off in all six; Morris uses it for the whitefish, see below.
+- Varp 11 is 2 from the willow box, 14 and 20 ticks after the fee (4562c610 t722, 8fc558e6 t2787), or goes from 1 to 3 on Bonzo's
+  line about the pipes when the garlic went in first (3c2b27ed t5118 and three more). Ours, not recorded: Pay without the garlic
+  runs on into the same walk and willow box as Talk-to, and a player who left before the box gets 2 at the next Talk-to, Pay or
+  Bait. With the garlic in the pipe they never get 2: it stays 1 until a later Pay reaches the line about the pipes.
 
 ## Runs
 

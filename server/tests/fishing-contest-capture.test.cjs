@@ -268,3 +268,171 @@ test("the Stranger still talks once his varbit makes him the other of his two fo
     assert.deepEqual([h.shown(f)?.who, h.shown(f)?.text], ["Sinister Stranger", "..."]);
   }
 });
+
+const QUEST_VARP = 11;
+/** The quest's varp on this client: what was sent since `f.wire` was last emptied. */
+const stages = (f) => [...new Set(sent(f, "varp", QUEST_VARP))];
+const PIPES = "Your fishing competition spot is now beside the pipes.";
+const GO_TO_PIPES = "Hmm. You'd better go and take the area by the pipes then.";
+
+// 4562c610 t708 (paid) to t722 (the box), 8fc558e6 t2767 to t2787: varp 11 goes from 1 to 2 with the box.
+// Pay without the garlic is in no public recording: ours takes the same walk and box.
+test("the quest's varp turns 2 with the willow box, by Talk-to and by Pay", async (t) => {
+  const { ItemIdentifiers: I } = h.core;
+  for (const [option, box] of [[1, PAID_BOX], [3, "You pay Bonzo 5 coins to enter the competition."]]) {
+    const f = actor(t, { stage: 1, coins: 5, items: [I.FISHING_PASS] });
+    await h.talk(f, bonzo(f), option);
+    await until(f, box, [ENTER]);
+    assert.deepEqual([stages(f), held(f, I.COINS)], [[1], 0], "paid");
+    for (let i = 0; i < 6 && h.shown(f); i++) await h.continueLine(f);
+    const closed = f.tick;
+    await until(f, WILLOW);
+    assert.equal(f.tick - closed, 10, "ten ticks after his last line closes, as t2777 to t2787");
+    assert.deepEqual(stages(f), [1, 2]);
+    assert.equal(f.wire.findLast((e) => e.kind === "varp" && e.id === QUEST_VARP).tick, f.tick, "on the box's tick");
+    await h.continueLine(f);
+    h.ticks(f, 3);
+    assert.equal(h.shown(f), null);
+  }
+});
+
+// 3c2b27ed t5118, 680ffe9f t3302, ec7fa7d8 t9198, 05c507c5 t13160: from 1 straight to 3 with Bonzo's line.
+test("with the garlic in the pipe already the varp goes from 1 to 3, on Bonzo's line about the pipes", async (t) => {
+  const { ItemIdentifiers: I } = h.core;
+  for (const option of [1, 3]) {
+    const f = actor(t, { stage: 1, coins: 5, items: [I.FISHING_PASS], attributes: { "fishing-contest:garlic-in-pipe": true } });
+    await h.talk(f, bonzo(f), option);
+    await until(f, GO_TO_PIPES, [ENTER]);
+    assert.deepEqual(stages(f), [1, 3]);
+    assert.equal(f.wire.findLast((e) => e.kind === "varp" && e.id === QUEST_VARP).tick, f.tick);
+    await h.continueLine(f);
+    assert.equal(h.shown(f).text, PIPES);
+    await h.continueLine(f);
+    h.ticks(f, 3);
+    assert.equal(h.shown(f), null, "no willow box after it");
+  }
+});
+
+test("walking off before the willow box keeps the fee, and the next step with Bonzo or at the willow brings the varp to 2", async (t) => {
+  const { ItemIdentifiers: I } = h.core;
+  const next = {
+    talk: (f) => h.talk(f, f.npcs[0]),
+    pay: (f) => h.talk(f, f.npcs[0], 3),
+    async bait(f) {
+      f.player.moveTo(new h.core.Location(2630, 3436, 0));
+      h.tick(f);
+      const spot = h.spawn(f, 4079, [2630, 3435, 0]);
+      await f.connection.dispatch([{ type: "npc_option", index: spot.getIndex(), clickType: 1 }]);
+      h.ticks(f, 5);
+      assert.equal(held(f, I.RAW_SARDINE), 1);
+    },
+  };
+  for (const [way, act] of Object.entries(next)) {
+    const f = actor(t, { stage: 1, coins: 10, items: [I.FISHING_PASS, I.FISHING_ROD, I.RED_VINE_WORM] });
+    await h.talk(f, bonzo(f));
+    await until(f, PAID_BOX, [ENTER]);
+    await h.continueLine(f);
+    await f.connection.dispatch([{ type: "move", worldX: 2640, worldY: 3434, modifierFlags: 0 }]);
+    h.ticks(f, 14);
+    assert.deepEqual([stages(f), h.shown(f), held(f, I.COINS)], [[1], null, 5], way);
+    await act(f);
+    h.tick(f);
+    assert.deepEqual([stages(f), held(f, I.COINS)], [[1, 2], 5], way);
+  }
+});
+
+// The four garlic-first recordings never send 2. Leaving before the pipes line is in none of them.
+test("with the garlic in first, leaving before Bonzo's line about the pipes never brings the varp to 2", async (t) => {
+  const { ItemIdentifiers: I } = h.core;
+  const between = {
+    nothing: () => {},
+    talk: (f) => h.converse(f, () => h.talk(f, f.npcs[0])),
+    async bait(f) {
+      f.player.moveTo(new h.core.Location(2630, 3436, 0));
+      h.tick(f);
+      const spot = h.spawn(f, 4079, [2630, 3435, 0]);
+      await f.connection.dispatch([{ type: "npc_option", index: spot.getIndex(), clickType: 1 }]);
+      h.ticks(f, 5);
+      assert.equal(held(f, I.RAW_SARDINE), 1);
+      f.player.moveTo(new h.core.Location(2641, 3436, 0));
+      h.tick(f);
+    },
+    login: (f) => h.QuestRuntime.sendQuestVarps({ player: f.player }),
+  };
+  for (const option of [1, 3]) for (const [way, act] of Object.entries(between)) {
+    const f = actor(t, { stage: 1, coins: 10, items: [I.FISHING_PASS, I.GARLIC, I.FISHING_ROD, I.RED_VINE_WORM], at: [2638, 3445, 0] });
+    await stash(f);
+    await h.continueLine(f);
+    f.player.moveTo(new h.core.Location(2641, 3436, 0));
+    h.tick(f);
+    await h.talk(f, bonzo(f), option);
+    await until(f, option === 1 ? PAID_BOX : "You pay Bonzo 5 coins to enter the competition.", [ENTER]);
+    await h.continueLine(f);
+    await f.connection.dispatch([{ type: "move", worldX: 2640, worldY: 3434, modifierFlags: 0 }]);
+    h.ticks(f, 14);
+    assert.deepEqual([stages(f), h.shown(f), held(f, I.COINS), contest(f)], [[1], null, 5, [1, 1, 1]], way);
+    await act(f);
+    h.tick(f);
+    assert.deepEqual(stages(f), [1], `${way}, option ${option}`);
+    await h.talk(f, f.npcs[0], 3);
+    await until(f, GO_TO_PIPES);
+    assert.deepEqual([stages(f), h.stage(f), held(f, I.COINS)], [[1, 3], 3, 5], `${way}, option ${option}`);
+  }
+});
+
+test("a login keeps the varp at 1 between the fee and the box; a save that never had the wait stays at 2", async (t) => {
+  for (const [attributes, want] of [[{ "fishing-contest:spot-pending": true }, 1], [{}, 2]]) {
+    const f = actor(t, { stage: 2, attributes });
+    h.QuestRuntime.sendQuestVarps({ player: f.player });
+    h.tick(f);
+    assert.deepEqual(sent(f, "varp", QUEST_VARP).at(-1), want);
+  }
+  const garlic = actor(t, { stage: 2, attributes: { "fishing-contest:spot-pending": true }, items: [h.core.ItemIdentifiers.GARLIC], at: [2638, 3445, 0] });
+  await stash(garlic);
+  await h.continueLine(garlic);
+  assert.deepEqual([stages(garlic).at(-1), h.stage(garlic)], [3, 3]);
+});
+
+test("the wait for the willow box lets go of a player who teleports, dies, logs out, walks off or has tasks cancelled", async (t) => {
+  const { ItemIdentifiers: I, NPC, TaskManager, TeleportHandler, TeleportType, Location } = h.core;
+  const ways = {
+    teleport: (f) => TeleportHandler.teleport(f.player, new Location(3222, 3218, 0), TeleportType.NORMAL, false),
+    moved: (f) => f.player.moveTo(new Location(3222, 3218, 0)),
+    death: (f) => f.player.setHitpoints(0),
+    walk: (f) => f.connection.dispatch([{ type: "move", worldX: 2640, worldY: 3434, modifierFlags: 0 }]),
+    cancelled: (f) => { TaskManager.cancelTasks(f.player.getIndex()); TaskManager.cancelTasks(f.player); },
+    logout: (f) => h.core.World.getPlayers().remove(f.player),
+  };
+  let walked;
+  for (const option of [1, 3]) for (const [way, leave] of Object.entries(ways)) for (const after of [1, 8]) {
+    const f = actor(t, { stage: 1, coins: 5, items: [I.FISHING_PASS] });
+    await h.talk(f, bonzo(f), option);
+    for (let i = 0; i < 20 && !(h.stage(f) === 2 && !h.shown(f)); i++) {
+      if (h.shown(f)?.who === "menu") await h.choose(f, ENTER);
+      else await h.continueLine(f);
+    }
+    h.ticks(f, after);
+    await leave(f);
+    h.ticks(f, 15);
+    const where = `${way}, option ${option}, tick ${after}`;
+    assert.notEqual(h.shown(f)?.text, WILLOW, where);
+    if (way === "cancelled") {
+      // Nothing is left to end the pause, but no chat box is open and the next click ends it.
+      await ways.walk(f);
+      h.ticks(f, 5);
+      assert.deepEqual([f.player.getLocation().getX(), f.player.getLocation().getY()], walked, where);
+    }
+    if (way === "walk") walked = [f.player.getLocation().getX(), f.player.getLocation().getY()];
+    assert.equal(f.player.getDialogueManager().isActive(), false, where);
+    assert.equal(stages(f).at(-1), 1, where);
+    if (way === "death") f.player.setHitpoints(10);
+    assert.equal(f.player.busy(), false, where);
+    if (!["walk", "cancelled"].includes(way)) assert.equal(NPC.ownedBy(f.player).filter((n) => n.getId() === 6185).length, 0, where);
+  }
+});
+
+test("the wait for the willow box is saved with the player", (t) => {
+  const { PlayerSave } = require("../dist/game/entity/impl/player/persistence/PlayerSave");
+  const saved = (attributes) => PlayerSave.fromPlayer(actor(t, { stage: 2, attributes }).player).attributes["fishing-contest:spot-pending"];
+  assert.deepEqual([saved({ "fishing-contest:spot-pending": true }), saved({})], [true, undefined]);
+});

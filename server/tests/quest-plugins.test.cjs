@@ -15019,8 +15019,8 @@ test('bridge uses the actual cache palace exit and lets a full-inventory handoff
 
 test('Blood Moon native bitfield mapping restores Slepe refinery phase without changing quest stage',()=>{
  const {api,handlers}=mockApi();require('../plugins/quests/quests/TheBloodMoonRises.Quest')(api);const runtime=require('../plugins/quests/QuestRuntime'),quest=runtime.getRegisteredQuests().filter(q=>q.key==='the_blood_moon_rises').at(-1),attrs=new Map([['the-blood-moon-rises:start-dialogue-complete',true]]),bits=new Map();const sender=new Proxy({}, {get:(_,key)=>key==='sendVarbit'?(id,n)=>bits.set(id,n):()=>sender});const player={getAttribute:k=>attrs.get(k),setAttribute:(k,v)=>attrs.set(k,v),getPacketSender:()=>sender,getInventory:()=>({getAmount:()=>0,contains:()=>false})};
- quest.setStage(player,10);assert.equal(bits.get(15464),4);assert.equal(bits.get(15467),1,'the stage-10 hideout NPC transform makes Ivan visible');
- handlers.playerLogin.at(-1)({player});assert.equal(bits.get(15464),4);assert.equal(bits.get(15467),1,'the hideout NPC transform is restored after relog');
+ quest.setStage(player,10);assert.equal(bits.get(15464),4);assert.equal(bits.get(15467),0,'Ivan is away until he has packed (rsprox 4288 ticks 197, 365)');
+ handlers.playerLogin.at(-1)({player});assert.equal(bits.get(15464),4);assert.equal(bits.get(15467),0,'and still away after a relog');
  attrs.set('quest.the_blood_moon_rises.hideout-shrine-inspected',true);quest.setStage(player,10);assert.equal(bits.get(15464),8,'the shrine cutscene advances the native varbit');
  quest.setStage(player,20);assert.equal(bits.get(15464),10,'the hideout opens at native stage 10');
  attrs.set('the-blood-moon-rises:hideout-cutscene-started',true);quest.setStage(player,20);assert.equal(bits.get(15464),12);assert.equal(bits.get(15467),2,'the ready-to-leave stage shows Ivan’s trade/disguise variant');

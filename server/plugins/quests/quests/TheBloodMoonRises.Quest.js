@@ -82,6 +82,8 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
   const BLOOD_HUNT_CRANK_HEADBAR_ID = 16228;
   const HIDEOUT_IVAN_VARBIT = 15467;
   const HIDEOUT_SHRINE_INSPECTED = "quest.the_blood_moon_rises.hideout-shrine-inspected";
+  // Back in the hideout to look for Ivan (rsprox 4288 tick 291: "Hmm... Looks like Ivan isn't here.", myq6 4 -> 6).
+  const HIDEOUT_SEARCHED = "quest.the_blood_moon_rises.hideout-searched";
   // Ivan has packed for Darkmeyer ("Just give me a moment..."): live sets myq6 to 10 here, before "I'm ready." (rsprox 4288 tick 365).
   const HIDEOUT_IVAN_PACKED = "quest.the_blood_moon_rises.hideout-ivan-packed";
   const HIDEOUT_DEFENSE_COMPLETE = "quest.the_blood_moon_rises.hideout-defense-complete";
@@ -3124,10 +3126,11 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
     }
     if (value === STAGE.COMPLETE) return 178;
     if (value === STAGE.STARTED) {
-      // Captured start: accepting Sarius sets 2, the closing line sets 4, the
-      // shrine objectbox sets 6, its first line sets 8, and Ivan packing sets 10.
+      // Captured start: accepting Sarius sets 2, the closing line sets 4, coming down
+      // into the hideout sets 6, the shrine sets 8, and Ivan packing sets 10.
       if (player?.getAttribute(HIDEOUT_IVAN_PACKED)) return 10;
       if (player?.getAttribute(HIDEOUT_SHRINE_INSPECTED)) return 8;
+      if (player?.getAttribute(HIDEOUT_SEARCHED)) return 6;
       return player?.getAttribute(START_DIALOGUE_COMPLETE) ? 4 : 2;
     }
     if (value === STAGE.RETURNED) return 14;
@@ -3237,10 +3240,30 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
     const value = stage(player);
     // Cache NPC 5049 is invisible at 0, becomes the ordinary blisterwood Ivan
     // at 1, and the trade/disguise variant at 2.
+    // He is away from the start until he has packed for Darkmeyer (rsprox 4288 ticks 197, 365).
     // After Sins of the Father he trades there until this quest takes him elsewhere, and after it.
     const afterSins = (value < STAGE.STARTED || value >= STAGE.COMPLETE) && hasQuest(player, "sins_of_the_father");
-    const variant = value === STAGE.STARTED ? 1 : value === STAGE.HIDEOUT || afterSins ? 2 : 0;
+    const packed = value === STAGE.STARTED && player.getAttribute(HIDEOUT_IVAN_PACKED);
+    const variant = packed || value === STAGE.HIDEOUT || afterSins ? 2 : 0;
     player.getPacketSender().sendVarbit(HIDEOUT_IVAN_VARBIT, variant);
+  }
+
+  function inMyrequeHideout(player) {
+    const at = player.getLocation();
+    return at.getX() >> 6 === 56 && at.getY() >> 6 === 150;
+  }
+
+  /** Looking for Ivan: the trapdoor's fade clears, then the player finds the hideout empty (rsprox 4288 ticks 288-291). */
+  function lookForIvan({ player }) {
+    const looking = () => stage(player) === STAGE.STARTED && player.getAttribute(START_DIALOGUE_COMPLETE) &&
+      !player.getAttribute(HIDEOUT_SEARCHED) && !player.getAttribute(HIDEOUT_SHRINE_INSPECTED) && inMyrequeHideout(player);
+    if (!player || !looking()) return;
+    api.core.TaskManager.submit(new api.core.CountdownTask(player, 3, () => {
+      if (!player.isRegistered() || !looking()) return;
+      player.setAttribute(HIDEOUT_SEARCHED, true);
+      player.getPacketSender().sendVarbit(15464, nativeStage(STAGE.STARTED, player));
+      startTranscript(api, player, NpcIdentifiers.IVAN_STROM_13, PAGE, "starting-out-in-the-myreque-hideout");
+    }));
   }
 
   function removeSlepeIvan(player) {
@@ -6717,6 +6740,7 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
         request.after = () => {
           player.setAttribute(HIDEOUT_IVAN_PACKED, true);
           player.getPacketSender().sendVarbit(15464, nativeStage(STAGE.STARTED, player));
+          syncHideoutIvan({ player });
         };
       }
     }
@@ -8939,6 +8963,7 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
   api.persistAttribute(START_DIALOGUE_COMPLETE, false);
   api.persistAttribute(HIDEOUT_CUTSCENE_STARTED, false);
   api.persistAttribute(HIDEOUT_SHRINE_INSPECTED);
+  api.persistAttribute(HIDEOUT_SEARCHED);
   api.persistAttribute(HIDEOUT_IVAN_PACKED);
   api.persistAttribute(SLEPE_STORY_ATTRIBUTE);
   api.persistAttribute(SLEPE_NATIVE_STAGE_ATTRIBUTE, 16);
@@ -9125,11 +9150,13 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
   api.onPlayerProcess(processSlepeProgress);
   api.onPlayerProcess(processCastleDialogueTransition);
   api.onPlayerMapSquareChange(syncCastleLobbyFloorOnMapSquareChange);
+  api.onPlayerMapSquareChange(lookForIvan);
   api.onPlayerLogin(handleSiegeLogin);
   api.onPlayerLogin(recoverWyrdEncounterOnLogin);
   api.onPlayerLogin(syncPalaceActorsOnLogin);
   api.onPlayerLogin(recoverWyrdBurghLandingOnLogin);
   api.onPlayerLogin(syncHideoutIvan);
+  api.onPlayerLogin(lookForIvan);
   api.onPlayerLogin(syncSlepeIvan);
   api.onPlayerLogin(syncSlepeRoy);
   api.onPlayerLogin(syncPaterdomusBookPuzzle);

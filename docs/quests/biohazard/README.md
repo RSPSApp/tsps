@@ -83,6 +83,8 @@ below are that recording's. `Biohazard.Quest.js` follows it:
   (ours: "I don't need any more bird feed."); Elena takes every distillator, Guidor every sample and touch paper and King
   Lathas every cage key, carried and banked; Guidor takes the vials carried; a vial given to the courier who brings it
   takes the copies in the bank.
+- **Throw** on the feed itself is the same throw beside the watchtower, and "I probably shouldn't waste it by throwing it
+  here." anywhere else (the Wiki's transcript).
 - **South-east Varrock**: the guard searches at the gate (2050/2051 at 3264,3405-3406) and the gate
   opens after "You may now pass." (944-959).
 - **Guidor's door** (2032): without the priest gown Julie asks for a priest and

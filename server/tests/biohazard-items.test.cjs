@@ -100,3 +100,18 @@ test("throwing the feed takes every copy, and the cupboard gives no more, even t
     assert.equal(carried(g, I.BIRD_FEED), 0);
   }
 });
+
+test("the feed's own Throw works beside the watchtower, and is refused anywhere else (Wiki)", async (t) => {
+  const cast = (f) => h.dispatch(f, { type: "inventory_action", widgetId: 149 << 16, slot: f.player.getInventory().getSlotForItemId(I.BIRD_FEED), itemId: I.BIRD_FEED, option: "Throw" });
+  for (const [at, says, stage, feed] of [
+    [[2563, 3301, 0], /^You throw a handful of seeds onto the watchtower\./, 3, 0],
+    [PLAYER_AT, /^I probably shouldn't waste it by throwing it here\.$/, 2, 1],
+  ]) {
+    const f = actor(t, 2, [I.BIRD_FEED], at);
+    await cast(f);
+    assert.match(h.shown(f)?.text ?? "nothing", says);
+    await h.continueLine(f);
+    assert.equal(h.shown(f), null);
+    assert.deepEqual([h.stage(f), carried(f, I.BIRD_FEED)], [stage, feed]);
+  }
+});

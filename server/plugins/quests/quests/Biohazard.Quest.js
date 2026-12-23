@@ -1308,6 +1308,16 @@ module.exports = function registerBiohazardQuest(api) {
     return true;
   }
 
+  /** The feed's own Throw (Wiki, Bird feed): the watchtower's throw beside it, the player's refusal anywhere else. */
+  function throwFeed(event) {
+    const { player, itemId } = event;
+    if (itemId !== BIRD_FEED_ITEM_ID) return false;
+    if (nearWatchtower(player) && quest.getStage(player) !== STAGE_SPOKEN_TO_JERICO) return false;
+    event.handled = true;
+    startTranscript(api, player, JERICO_NPC_ID, PAGE, "getting-started-throwing-bird-feed");
+    return true;
+  }
+
   function openPigeonCage(event) {
     const { player, itemId } = event;
     if (itemId !== PIGEON_CAGE_ITEM_ID) return false;
@@ -1719,6 +1729,7 @@ module.exports = function registerBiohazardQuest(api) {
   api.onObjectInteraction("Bedroom door", { Open: openBedroomDoor });
   api.onObjectInteraction("Trapdoor", { Open: openHqTrapdoor });
   api.onItemOnObject(handleItemOnObject);
+  api.onItemAction("Bird feed", { Throw: throwFeed });
   api.onItemAction("Pigeon cage", { Open: openPigeonCage });
   api.onCanUnequip(refuseUnequip);
   api.onCanEquip(refuseEquipOver);

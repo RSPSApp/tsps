@@ -1,0 +1,122 @@
+// The side tabs in the quest scenes that keep their own areas and controls (closeSideTabs, reopenSideTabs and
+// holdSceneClicks in plugins/quests/QuestScenes.js): closed once, back once whichever way the scene ends, and no click
+// closes the line a scene waits for. Real players, packets, dialogue and maps.
+// From server/: node --test tests/own-scene-side-tabs.test.cjs
+const assert = require("node:assert/strict");
+const { after, before, test } = require("node:test");
+const h = require("./quest-capture-harness.cjs");
+
+const COINS = 995, INVENTORY = 149, INVENTORY_TAB = (161 << 16) | 79;
+const ELSEWHERE = [3222, 3218, 0];
+let api;
+
+before(async () => {
+  await h.setup([[3222, 3218], [3017, 3506], [3047, 3204], [2851, 3236], [2834, 9657], [3111, 3367], [3257, 3449], [1696, 2983],
+    [3041, 3458], [3165, 9676], [3163, 9699], [1249, 3684], [2945, 3822]], { definitions: true });
+  api = h.PM.createApi("OwnSceneSideTabsTest");
+});
+after(() => h.teardown());
+
+const action = (npc, stepId) => (f) => api.emitCustomEvent("npc-dialogue:action", { player: f.player, npcId: h.core.NpcIdentifiers[npc], stepId });
+/** A quest line shown and continued. */
+const line = (npc, page, text) => (f) => {
+  const event = { player: f.player, npcId: h.core.NpcIdentifiers[npc] ?? npc, text, stepId: "test", pages: [{ page }], step: {} };
+  api.emitCustomEvent("npc-dialogue:line", event);
+  event.before?.();
+  event.after();
+};
+const click = (id, option, [x, y, z]) => (f) => assert.equal(h.PM.emitObjectInteraction({
+  player: f.player, object: new h.core.GameObject(id, new h.core.Location(x, y, z), 10, 0, null), objectId: id, location: new h.core.Location(x, y, z),
+  definition: h.core.ObjectDefinition.forId(id), clickType: 1, option, handled: false }), true);
+
+/** `closed` and `back`: the ticks after the start at which the tabs close and return, where a recording gives the length. */
+const SCENES = [
+  { name: "Black Knights' Fortress", key: "black_knights_fortress", at: [3031, 3506, 1], stage: 2, items: ["CABBAGE"], start: action("WITCH_5", "lUsX9u"), done: 3 },
+  { name: "the voyage to Crandor", key: "dragon_slayer_i", at: [3047, 3204, 0], stage: 8, start: action("NED", "1nn6tK"), done: 9, closed: 0, back: 14 },
+  { name: "Elvarg's first sight", key: "dragon_slayer_i", at: [2834, 3258, 0], stage: 9, start: click(25154, "Enter", [2833, 3256, 0]), done: 9, closed: 0, back: 20 },
+];
+
+async function begin(t, scene) {
+  h.key = scene.key;
+  const ids = (scene.items ?? []).map((name) => h.core.ItemIdentifiers[name]);
+  const f = h.actor(t, { at: scene.at, stage: scene.stage, items: [COINS, ...ids], done: [], attributes: scene.attributes });
+  f.count = 0;
+  f.tabs = { closed: [], back: [] };
+  const sender = f.player.getPacketSender();
+  const close = sender.closeSubInterface.bind(sender), tab = sender.sendTabInterface.bind(sender);
+  sender.closeSubInterface = (id, ...rest) => { if (id === INVENTORY_TAB) f.tabs.closed.push(f.count); return close(id, ...rest); };
+  sender.sendTabInterface = (slot, id, ...rest) => { if (id === INVENTORY) f.tabs.back.push(f.count); return tab(slot, id, ...rest); };
+  await scene.start(f);
+  return f;
+}
+const waiting = (f) => !!h.shown(f)?.text && f.player.getDialogueManager().isActive();
+async function step(f, before) {
+  f.count++;
+  await before?.(f);
+  if (waiting(f)) await h.continueLine(f);
+  else h.tick(f);
+}
+const held = (f) => f.player.getMovementQueue().isMovementBlocked();
+/** Escape, a click on the ground, and Drop on the coins. */
+const strayClicks = (f) => f.connection.dispatch([
+  { type: "interface_close" },
+  { type: "move", worldX: f.player.getLocation().getX() + 1, worldY: f.player.getLocation().getY(), modifierFlags: 0, run: false },
+  { type: "widget_action", widgetId: INVENTORY << 16, groupId: INVENTORY, childId: 0, buttonNum: 7, opId: 7, option: "Drop",
+    slot: f.player.getInventory().getItems().findIndex((item) => item?.getId() === COINS), itemId: COINS },
+]);
+
+for (const scene of SCENES.filter(({ done }) => done)) {
+  test(`${scene.name}: the tabs close once and come back once`, async (t) => {
+    const f = await begin(t, scene);
+    for (let i = 0; i < 200 && (f.tabs.back.length === 0 || held(f) || h.stage(f) !== scene.done); i++) await step(f);
+    assert.equal(h.stage(f), scene.done);
+    assert.equal(held(f), false);
+    assert.equal(f.tabs.closed.length, 1);
+    assert.equal(f.tabs.back.length, 1);
+    if (scene.back !== undefined) assert.deepEqual(f.tabs, { closed: [scene.closed], back: [scene.back] });
+  });
+}
+
+for (const scene of SCENES) {
+  for (const [way, leave] of [
+    ["a logout", (f) => h.PM.emitPlayerLogout({ player: f.player, username: f.player.getUsername() })],
+    ["being taken out of it", (f) => { f.player.moveTo(new h.core.Location(...ELSEWHERE)); }],
+  ]) {
+    test(`${scene.name}: the tabs come back after ${way}`, async (t) => {
+      const f = await begin(t, scene);
+      for (let i = 0; i < 9; i++) await step(f);
+      assert.equal(f.tabs.closed.length, 1);
+      assert.equal(f.tabs.back.length, 0);
+      await leave(f);
+      for (let i = 0; i < 40 && f.tabs.back.length === 0; i++) h.tick(f);
+      assert.equal(f.tabs.back.length, 1);
+      if (way === "a logout") assert.equal(f.count, 9, "at once");
+    });
+  }
+}
+
+for (const scene of SCENES.filter(({ name }) => /Fortress|voyage|Ribbiting|Ruff|Porcine|Guthix/.test(name))) {
+  test(`${scene.name}: Escape, a click on the ground and Drop do not close the line it waits for`, async (t) => {
+    const f = await begin(t, scene);
+    for (let i = 0; i < 300 && (held(f) || h.stage(f) !== scene.done); i++) await step(f, held(f) ? strayClicks : null);
+    assert.equal(h.stage(f), scene.done);
+    assert.equal(held(f), false);
+    assert.equal(f.tabs.back.length, 1);
+    // Dropped only once out of the scene, if at all: never on the floor of a copy that goes.
+    assert.equal(f.player.getInventory().getAmount(COINS)
+      + h.core.ItemOnGroundManager.ownedBy(f.player.getUsername()).filter((item) => item.getPrivateArea() === null).length, 1);
+  });
+}
+
+test("Ernest's machine keeps the tabs open, and nothing is dropped while it holds the player", async (t) => {
+  const f = await begin(t, { key: "ernest_the_chicken", at: [3111, 3368, 2], stage: 2, attributes: { "ernest-the-chicken:parts-handed-in": 1 },
+    start: action("PROFESSOR_ODDENSTEIN", "ig6Dot") });
+  assert.equal(held(f), true);
+  // The machine is done on the ninth tick.
+  for (let i = 0; i < 8; i++) { await strayClicks(f); h.tick(f); }
+  assert.equal(held(f), true);
+  assert.equal(f.player.getInventory().getAmount(COINS), 1);
+  for (let i = 0; i < 50 && h.stage(f) !== 3; i++) await step(f);
+  assert.equal(h.stage(f), 3);
+  assert.deepEqual(f.tabs, { closed: [], back: [] });
+});

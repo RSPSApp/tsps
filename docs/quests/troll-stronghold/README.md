@@ -38,6 +38,12 @@ captures 3, 738-742 and 1633 (none of those shows Dad's arena).
   "Prepare to die!" kills him and turns the spectators on the player; afterwards he can't be
   attacked or talked to.
 - Fixed: the arena entrance and exit open (pass-through gates); Dad blocks the exit until beaten.
+- Fixed: only the clicked leaf of the arena's gates opens, with sound 71, and Dad says just "No human
+  pass through arena without defeating Dad!" as the entrance opens (ddea51bf t506, t647; eccb0e89
+  t467, t640; 13e499ba t7426, t7519; 6246aaf5 t22021, t22185). The rest of his challenge is in his
+  Talk-to. The exit's east leaf is inferred, and so is what a player who has not started hears: the
+  line, without its varbit. At all eight ticks live's player steps through as the leaf opens; ours
+  follows a tick later, as at every gate here. His chat head there is 614; ours is the default, 589.
 - Fixed: the Trollheim thrower path is multi-combat (Wiki multicombat map, capture 1633), and the
   throwers hold their tiles while throwing instead of chasing players down the mountain.
 - Fixed: a Troll general dropped two prison keys (the drop table's and the quest's own).

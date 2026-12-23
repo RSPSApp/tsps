@@ -316,8 +316,8 @@ test('Getting Ahead flour pour, overnight, and stage-8 login recovery', () => {
   assert.equal(h.quest.getStage(p), STAGE.trail);
   assert.equal(p.varbits.get(VARBIT), STAGE.trail);
   h.tick(4);
-  assert.equal(p.dialogueTexts.filter(text => text === 'You head off for the night and come back the next day.').length, 1,
-    'the night transition statement is displayed once');
+  assert.equal(p.dialogueTexts.filter(text => text === 'You head off for the night and come back the next day.').length, 2,
+    'the night statement shows while the screen fades, and again with its continue line in the morning');
   h.loginReplay(p);
   assert.equal(p.varbits.get(VARBIT), STAGE.trail, 'login replay sends the saved stage in varbit 693');
 

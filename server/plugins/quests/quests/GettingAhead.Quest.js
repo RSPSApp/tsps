@@ -95,6 +95,11 @@ module.exports = function registerGettingAheadQuest(api) {
   const boulderAttack = new WeakSet();
   // ga_fencegate_l/r, the two leaves of the cattle gate (no generated constant).
   const FENCE_GATE_OBJECT_IDS = new Set([40427, 40428]);
+  /** Where every recording has the player stand the morning after: the middle of the gateway (docs/quests/getting-ahead/README.md). */
+  const GATE_TILE = { x: 1257, y: 3686, z: 0 }, GATE_REACH = 3;
+  const POUR_FLOUR_SOUND = 2444; // farming_sprinkle
+  const MINIMAP_STATE_VARBIT = 6719, MINIMAP_OFF = 2;
+  const NIGHT_TEXT = "You head off for the night and come back the next day.";
   // ga_mounted_head, the map loc that transforms into the Mounted Head Space.
   const MOUNTED_HEAD_OBJECT_ID = 20858;
   const HEAD_MODEL_BY_STEP = new Map([
@@ -537,6 +542,7 @@ module.exports = function registerGettingAheadQuest(api) {
     inventory.deleteNumber(POT_OF_FLOUR_ITEM_ID, 1);
     inventory.adds(POT_ITEM_ID, 1);
     player.performAnimation(new Animation(8837));
+    player.getPacketSender().sendSoundEffect(POUR_FLOUR_SOUND, 1, 0);
     quest.setStage(player, STAGE_FLOUR_POURED);
     startTranscript(api, player, GORDON_NPC_ID, PAGE, "a-strange-event-pouring-the-flour-on-the-gate");
   }
@@ -1045,19 +1051,23 @@ module.exports = function registerGettingAheadQuest(api) {
     actions.set(player, token);
     player.getDialogueManager().reset();
     player.getMovementQueue().reset().setBlockMovement(true);
+    // The box shows while the screen fades, without its "Click here to continue" until the morning.
+    StatementDialogue.send(player, NIGHT_TEXT, false);
     fade(player, true);
+    later(token, 1, () => player.getPacketSender().sendVarbit(MINIMAP_STATE_VARBIT, MINIMAP_OFF));
     later(token, 2, () => {
-      if (actions.get(player) === token) {
-        advanceTo(player, STAGE_FLOUR_TRAIL);
-      }
+      advanceTo(player, STAGE_FLOUR_TRAIL);
+      const gate = new Location(GATE_TILE.x, GATE_TILE.y, GATE_TILE.z);
+      if (died(player) || player.getLocation().getDistance(gate) > GATE_REACH) return;
+      player.moveTo(gate);
+      player.setPositionToFace(new Location(GATE_TILE.x, GATE_TILE.y + 10, GATE_TILE.z)); // north, as recorded
     });
     later(token, 4, () => {
-      if (actions.get(player) !== token) return;
       fade(player, false);
+      player.getPacketSender().sendVarbit(MINIMAP_STATE_VARBIT, 0);
       cancelAction(player);
-      const text = "You head off for the night and come back the next day.";
       player.getDialogueManager().startDialogues(new DialogueChainBuilder()
-        .add(new StatementDialogue(0, text))
+        .add(new StatementDialogue(0, NIGHT_TEXT))
         .add(new ActionDialogue(1, { execute: () => {
           player.getPacketSender().closeSubInterface(FLOATER_UID);
           startTranscript(api, player, GORDON_NPC_ID, PAGE, "a-strange-event-pouring-the-flour-on-the-gate", steps => steps.slice(3));

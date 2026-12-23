@@ -575,8 +575,11 @@ module.exports = function registerGertrudesCatQuest(api) {
     api.emitCustomEvent("pets:cats", request);
     api.emitCustomEvent("pets:current", current);
     const itemId = request.cats[0]?.itemId;
-    // Ours: with another pet already following, the cat stays where it is.
+    // Ours: with another pet or a quest's companion (Zanik) already following, the cat stays where it is.
     if (!itemId || current.pet || player.getInventory().getAmount(itemId) < 1) return;
+    const place = { player, itemId, reward: false, message: null };
+    api.emitCustomEvent("pets:can-drop", place);
+    if (place.message) return;
     player.getInventory().deleteNumber(itemId, 1);
     const summon = { player, itemId, following: false, pet: null, summoned: false };
     api.emitCustomEvent("pets:summon", summon);

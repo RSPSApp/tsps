@@ -179,6 +179,30 @@ test("the player's carried cat comes out to follow and speaks with its own head"
   }
 });
 
+test("a carried cat stays carried while Zanik follows the player", async (t) => {
+  const { STAGE } = require("../plugins/quests/deathtothedorgeshuun/Script.DeathToTheDorgeshuun.js");
+  const KITTEN = 1555, zanik = (f) => {
+    const place = { player: f.player, itemId: KITTEN, reward: false, message: null };
+    h.PM.emitCustomEvent("pets:can-drop", place);
+    return place.message !== null;
+  };
+  const f = h.actor(t, { stage: 0, done: ["gertrudes_cat"], at: LUMBER_YARD });
+  h.quest("death_to_the_dorgeshuun").setStage(f.player, STAGE.TOURING);
+  h.PM.emitCustomEvent("player:bootstrap-complete", { player: f.player });
+  h.ticks(f, 3);
+  assert.equal(zanik(f), true, "Zanik follows");
+  f.player.getEquipment().setItem(h.core.Equipment.AMULET_SLOT, new h.core.Item(h.core.ItemIdentifiers.CATSPEAK_AMULET, 1));
+  f.player.getInventory().add(new h.core.Item(KITTEN, 1), false);
+  const [x, y, z] = LUMBER_YARD;
+  const lines = await h.converse(f, () => h.talk(f, h.spawn(f, 3497, [x + 1, y, z]), 4));
+  assert.match(lines.at(-1), /^Gertrude's cat: Good, good\./);
+  assert.equal(f.player.getInventory().getAmount(KITTEN), 1);
+  const current = { player: f.player, pet: null };
+  h.PM.emitCustomEvent("pets:current", current);
+  assert.equal(current.pet === null, true);
+  assert.equal(zanik(f), true, "Zanik still follows");
+});
+
 test("each secretary answers for their own company, in the quest's menu too", async (t) => {
   const NAMES = ["Purple Pewter", "Yellow Fortune", "Blue Opal", "Green Gemstone", "White Chisel", "Silver Cog", "Brown Engine"];
   for (const [i, id] of SECRETARIES.entries()) {

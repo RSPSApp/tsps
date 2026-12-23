@@ -50,7 +50,7 @@ wording the Wiki leaves out.
   Talk-to with a catspeak amulet worn, after the hand-in, goes by the player's own cat: with them or
   not ([Transcript:Gertrude's cat (NPC)](https://oldschool.runescape.wiki/w/Transcript:Gertrude%27s_cat_(NPC))),
   or in the bank ("You've put one of my children in your bank?", 3222 ticks 12488-12498). A carried cat comes out to
-  follow, as that page says, and speaks with its own head. Ours: with another pet out it stays carried.
+  follow, as that page says, and speaks with its own head. Ours: with another pet or a quest's companion (Zanik) following it stays carried.
 - **Milk and sardine (ticks 449-480):** `human_pickupfloor`, the item goes, and a tick later the
   stage moves (and the empty bucket comes back) with Fluffs' "Mew!" overhead. No chat message.
 - **Dropping the kitten (ticks 606-615):** "You place the kitten on the floor.", BUSY, the kitten

@@ -1,0 +1,7 @@
+{
+  "item": "Skills/Construction",
+  "note": "2026-12-22, branch fix/achievement-gallery-cape: an achievement gallery (or its room) with a cape on the hanger can no longer be removed; before, the cape was destroyed with it. A tip jar with money in it, and its room, can no longer be removed either (box from rsprox.net 254 and 2803, asked before the refusal at the jar and refused at once in the house viewer); a room whose jar is a duplicate can still go. No recording shows the gallery's own refusal, so it uses the line the other storage furniture already has. Verified by server/tests/construction-remove-holding-items.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/tests/construction-remove-holding-items.test.cjs"
+  ]
+}

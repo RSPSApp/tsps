@@ -722,6 +722,7 @@ function grabLanded({ hit }) {
 
 /** A slot clicked while he grapples: the item stays on, and the click is the player's answer. */
 function defend(event) {
+  if (event.replacement) return; // Wearing something else is not a click on the worn item (Wiki).
   const { Animation } = Shared.core();
   const run = require("./Run.Colosseum").runOf(event.player);
   const fight = run?.solFight;

@@ -45,7 +45,7 @@ function fixture() {
     getPacketSender: () => sender, getLocation: () => position, getPrivateArea: () => null, isPlayer: () => true, getAsPlayer: () => player,
     getAttribute: key => attributes.get(key), setAttribute: (key, value) => attributes.set(key, value),
     sendMessage: message => sent.push(["message", message]), performAnimation: value => sent.push(["animation", value]),
-    setEnteredAmountAction() {}, getDialogueManager: () => ({ startDialogues: value => { chain = value; } }) };
+    setEnteredAmountAction() {}, getDialogueManager: () => ({ startDialogues: value => { chain = value; }, advance() {} }) };
   const api = { core, persistAttribute() {}, onItemAction: (name, handlers) => actions.set(name, { ...actions.get(name), ...handlers }),
     onBeforeNpcInteraction() {}, onItemOnNpc() {}, onBeforeObjectInteraction() {}, onObjectInteraction() {}, onCanUseItem() {}, onInterfaceActionButton() {},
     onCustomEvent: (name, fn) => { if (!events.has(name)) events.set(name, []); events.get(name).push(fn); },
@@ -948,7 +948,7 @@ test("Watson takes one clue of each lower tier, says which he still needs, then 
   const blocked = masterFixture();
   blocked.api.onCustomEvent("treasure-trails:can-receive", request => { if (request.tier === "master") request.allowed = false; });
   for (const tier of Watson.LOWER_TIERS) blocked.attributes.set(`treasure-trails:watson-${tier}`, true);
-  assert.equal(Watson.settle(blocked.player, watsonId), false, "no room for another master clue");
+  assert.equal(Watson.settle(blocked.player, watson, watsonId), false, "no room for another master clue");
   const master = masterFixture();
   master.place(ofKind("emote")[0]);
   played.length = 0;

@@ -204,14 +204,61 @@ function lostRecolourToPvpKiller(query) {
   if (deathRecolour(query.item)) query.lost = true;
 }
 
+/**
+ * What an ornamented item is without its kit: the table's row and the plain item's id, or null for any other item. The
+ * undamaged ornamented Barrows piece gives the undamaged plain one, a used one its stage.
+ */
+function plainForm(itemId) {
+  const barrowsBase = Barrows.baseItemId(itemId);
+  const entry = byResult.get(itemId) ?? (barrowsBase == null ? null : byBase.get(barrowsBase));
+  if (!entry || !alreadyOrnamented(entry, itemId)) return null;
+  const id = barrowsBase == null || itemId === entry.result
+    ? entry.base
+    : Barrows.stageItemId(barrowsBase, Barrows.stageOf(itemId) ?? 0);
+  return { entry, id };
+}
+
+/** What dismantling an ornamented item gives, where the kit comes back: the plain item, which keeps its metadata, and the kit. */
+function dismantled(item) {
+  const plain = plainForm(Number(item?.getId?.()));
+  if (!plain?.entry.refund || restricted(item)) return null;
+  return { item: new core.Item(plain.id, item.getAmount(), item.getMeta()), kit: new core.Item(plain.entry.kit, 1) };
+}
+
+/**
+ * `player-death:components`: an ornamented item lost to a player comes apart as its Dismantle option would have it
+ * (Wiki, Items Kept on Death). The plain item is lost by its own rule; the kit goes to the killer when it is tradeable
+ * and stays the victim's when it is not (the elder chaos robes ornament kit).
+ */
+function splitOnPvpDeath(query) {
+  const parts = dismantled(query.item);
+  if (parts) query.components = [parts.item, parts.kit];
+}
+
+/** The Items Kept on Death preview of a PvP death: an ornamented item shows as its plain one does. */
+function previewLost(query) {
+  const parts = dismantled(query.item);
+  if (!parts) return;
+  const plain = { ...query, item: parts.item };
+  pluginApi.emitCustomEvent("items:lost-to-pvp-killer", plain);
+  query.lost = plain.lost || parts.item.isPlayerTradeable();
+}
+
+function previewDeathCost(query) {
+  const parts = dismantled(query.item);
+  if (!parts) return;
+  const plain = { ...query, item: parts.item };
+  pluginApi.emitCustomEvent("broken-items:death-cost", plain);
+  query.cost = plain.cost;
+}
+
 /** Revert from the item's Revert/Dismantle option, returning the kit for entries that specify it. */
 function revertItem(event) {
   if (event.option !== "Revert" && event.option !== "Dismantle" && event.option !== "Detach") {
     return;
   }
-  const itemId = Number(event.itemId);
-  const barrowsBase = Barrows.baseItemId(itemId);
-  const entry = byResult.get(itemId) ?? (barrowsBase == null ? null : byBase.get(barrowsBase));
+  const plain = plainForm(Number(event.itemId));
+  const entry = plain?.entry;
   if (!entry || entry.cleaningCloth || !entry.revertable || !event.item) {
     return;
   }
@@ -227,14 +274,7 @@ function revertItem(event) {
     event.handled = true;
     return;
   }
-  if (barrowsBase == null) {
-    event.item.setId(entry.base);
-  } else {
-    // The undamaged ornamented piece gives the undamaged plain one back, a used one its stage.
-    event.item.setId(itemId === entry.result
-      ? entry.base
-      : Barrows.stageItemId(barrowsBase, Barrows.stageOf(itemId) ?? 0));
-  }
+  event.item.setId(plain.id);
   if (kit) event.player.getInventory().add(kit, false);
   refresh(event.player);
   event.player.sendMessage(`You revert the ${entry.name.toLowerCase()}.`);
@@ -300,6 +340,9 @@ module.exports = {
     api.onCustomEvent("player-death:cosmetic", cosmeticOnDeath);
     api.onPlayerDeathItemDrop(loseRecolourOnPvpDeath);
     api.onCustomEvent("items:lost-to-pvp-killer", lostRecolourToPvpKiller);
+    api.onCustomEvent("player-death:components", splitOnPvpDeath);
+    api.onCustomEvent("items:lost-to-pvp-killer", previewLost);
+    api.onCustomEvent("broken-items:death-cost", previewDeathCost);
     api.log("registered", { pairs: byKitAndBase.size, variants: byResult.size });
   },
 };

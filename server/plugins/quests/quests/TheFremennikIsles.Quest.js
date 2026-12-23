@@ -8,8 +8,8 @@
  * condition answers (item/outfit/inventory checks and the tax quiz), the
  * ferry/teleport actions, the jester chest, the tax collection rounds, the
  * yakhide/shield crafting, the troll cave and Troll King fight, and the
- * completion reward. The bridge repairs are in
- * fremennikisles/Bridges.FremennikIsles.js.
+ * completion reward. The scenes and the bridge repairs are in fremennikisles/:
+ * Performance (the jester), Bridges, CaveEntry (the militia) and King.
  *
  * Stage varbit: 3311 "fris_quest" (varp 970, bits 0-9). Evidence: cache
  * gameval dump ("3311 fris_quest varp=970 bits=0-9"); cache dbTable 0 row 56
@@ -51,11 +51,8 @@
  * page; the cache for every id, varbit and placement.
  *
  * Gaps / approximations:
- *  - The jester control-panel interface does not exist here, so the two
- *    performances play the wiki's instruction/overheard-plans/success lines as
- *    chained cutscenes (mawnis-instructions + honour-guard + friedleif plans +
- *    after-a-successful-performance) and always succeed; the -again variants
- *    that only "jump above" reuse the first performance's lines.
+ *  - The two performances and their control panel are fremennikisles/
+ *    Performance.FremennikIsles.js, which lists what is ours there.
  *  - King Sorvott, Mawnis, Kjedelig and Trogen are played through this plugin's
  *    own Talk-to interception because their quest variants are not indexed to
  *    their NPC ids; their post-quest own-page dialogues still play when this
@@ -76,8 +73,8 @@
  *  - The weapon/shield "hands free" check follows Cold War: WEAPON_SLOT and
  *    SHIELD_SLOT empty.
  *
- * ponytail: the tax input step and the jester interface are approximated as
- * above; upgrade paths are the real interfaces if those are ever added.
+ * ponytail: the tax input step is approximated as above; the upgrade path is
+ * the real interface if that is ever added.
  */
 const createKingEncounter = require("../fremennikisles/King.FremennikIsles");
 
@@ -93,6 +90,7 @@ module.exports = function registerTheFremennikIslesQuest(api) {
     Skill,
   } = api.core;
   const { registerQuest, startTranscript } = require("../QuestRuntime");
+  const createPerformance = require("../fremennikisles/Performance.FremennikIsles");
   const createCaveEntry = require("../fremennikisles/CaveEntry.FremennikIsles");
   const { WEST: BRIDGE_WEST, MIDDLE: BRIDGE_MIDDLE, createBridges } = require("../fremennikisles/Bridges.FremennikIsles");
 
@@ -558,7 +556,7 @@ module.exports = function registerTheFremennikIslesQuest(api) {
   }
 
   // ==========================================================================
-  // Transcript helpers and cutscenes
+  // Transcript helpers
   // ==========================================================================
 
   function play(player, npcId, variant, npc = null) {
@@ -566,77 +564,11 @@ module.exports = function registerTheFremennikIslesQuest(api) {
     return variant;
   }
 
-  /**
-   * Plays transcript variants back to back, waiting for each chatbox to close
-   * before starting the next (the jester performance has no interface here).
-   */
-  function playChain(player, npcId, variants, onDone) {
-    const queue = [...variants];
-    const next = () => {
-      if (player.isRegistered?.() === false) return;
-      const variant = queue.shift();
-      if (variant === undefined) {
-        onDone?.();
-        return;
-      }
-      play(player, npcId, variant);
-      waitForChatboxClose(player, next);
-    };
-    next();
-  }
-
-  function waitForChatboxClose(player, run) {
-    const { CountdownTask, TaskManager } = api.core;
-    if (!CountdownTask || !TaskManager) return;
-    const step = () => {
-      if (player.isRegistered?.() === false) return;
-      if (player.getDialogueManager?.()?.isActive?.() === true) {
-        TaskManager.submit(new CountdownTask(player, 1, step));
-        return;
-      }
-      run();
-    };
-    TaskManager.submit(new CountdownTask(player, 1, step));
-  }
-
-  function performFirst(player, npcId) {
-    playChain(
-      player,
-      npcId,
-      [
-        "your-mission-should-you-choose-to-accept-it-performing-for-the-burgher-talking-to-mawnis",
-        "your-mission-should-you-choose-to-accept-it-performing-for-the-burgher-mawnis-instructions",
-        "your-mission-should-you-choose-to-accept-it-performing-for-the-burgher-honour-guard-overhead-during-the-performance",
-        "your-mission-should-you-choose-to-accept-it-performing-for-the-burgher-friedleif-and-thakkrad-s-plans",
-        "your-mission-should-you-choose-to-accept-it-performing-for-the-burgher-after-a-successful-performance",
-      ],
-      () => {
-        if (stageOf(player) === STAGE_JESTER_MISSION) {
-          addPerformance(player);
-          setStage(player, STAGE_PERFORMED);
-        }
-      }
-    );
-  }
-
-  function performAgain(player, npcId) {
-    playChain(
-      player,
-      npcId,
-      [
-        "jestering-again-performing-for-the-burgher-again-talking-to-mawnis-burowgar",
-        "your-mission-should-you-choose-to-accept-it-performing-for-the-burgher-mawnis-instructions",
-        "jestering-again-performing-for-the-burgher-again-friedleif-and-thakkrad-s-plans",
-        "your-mission-should-you-choose-to-accept-it-performing-for-the-burgher-after-a-successful-performance",
-      ],
-      () => {
-        if (stageOf(player) === STAGE_BEARD_PAID) {
-          addPerformance(player);
-          setFlag(player, MISSION2_ATTRIBUTE, 2); // performed
-          player.sendMessage("You finish entertaining the Burgher and overhear the plans.");
-        }
-      }
-    );
+  /** A performance's seventh right answer. Another one before reporting to Slug changes nothing. */
+  function performed(player, mission) {
+    addPerformance(player);
+    if (mission === "again") setFlag(player, MISSION2_ATTRIBUTE, 2);
+    else if (stageOf(player) === STAGE_JESTER_MISSION) setStage(player, STAGE_PERFORMED);
   }
 
   // ==========================================================================
@@ -936,15 +868,8 @@ module.exports = function registerTheFremennikIslesQuest(api) {
     }
     if (stage === STAGE_DECREE) return play(player, npcId, "gear-of-a-champion-learning-about-the-gear-talking-to-mawnis-burowgar");
     if (stage >= STAGE_BEARD_PAID) {
-      if (
-        jesterWorn(player) &&
-        handsFree(player) &&
-        stage === STAGE_BEARD_PAID &&
-        hasFlag(player, MISSION2_ATTRIBUTE, 1) &&
-        !hasFlag(player, MISSION2_ATTRIBUTE, 2)
-      ) {
-        performAgain(player, npcId);
-        return;
+      if (jesterWorn(player) && stage === STAGE_BEARD_PAID && hasFlag(player, MISSION2_ATTRIBUTE, 1)) {
+        return jesterShow.talk(player, "again", npcId, event.npc, handsFree(player));
       }
       return play(player, npcId, "return-to-jatizso-after-becoming-a-tax-collector-talking-to-mawnis-burowgar");
     }
@@ -967,13 +892,7 @@ module.exports = function registerTheFremennikIslesQuest(api) {
     }
     if (stage >= STAGE_SPY_REPORTED) return play(player, npcId, "burgher-buddy-talking-to-mawnis-burowgar", event.npc);
     if (stage >= STAGE_JESTER_MISSION) {
-      if (jesterWorn(player) && handsFree(player) && performanceCount(player) === 0) {
-        performFirst(player, npcId);
-        return;
-      }
-      if (jesterWorn(player) && handsFree(player)) {
-        return play(player, npcId, "burgher-buddy-talking-to-mawnis-burowgar");
-      }
+      if (jesterWorn(player)) return jesterShow.talk(player, "first", npcId, event.npc, handsFree(player));
       return play(player, npcId, "jestering-around-first-meetings-in-neitiznot-talking-to-mawnis");
     }
     if (stage >= STAGE_ORES_DELIVERED) {
@@ -1096,13 +1015,15 @@ module.exports = function registerTheFremennikIslesQuest(api) {
         return !handsFree(player);
       case "PPEKkE":
         return handsFree(player);
-      // Performances.
+      // Performances: "first" until one of that mission's has gone well.
       case "MAaagt":
-      case "vbhvWF":
         return performanceCount(player) === 0;
       case "XA0BKe":
-      case "oaDAxB":
         return performanceCount(player) >= 1;
+      case "vbhvWF":
+        return !hasFlag(player, MISSION2_ATTRIBUTE, 2);
+      case "oaDAxB":
+        return hasFlag(player, MISSION2_ATTRIBUTE, 2) !== 0;
       // Slug's quizzes.
       case "NBJO9v":
         return hasFlag(player, QUIZ1_ATTRIBUTE, 1) !== 0;
@@ -2027,6 +1948,8 @@ module.exports = function registerTheFremennikIslesQuest(api) {
   api.persistAttribute(HEAD_GIVEN_ATTRIBUTE, 0);
   api.persistAttribute(COMBAT_XP_ATTRIBUTE, 0);
   const caveEntry = createCaveEntry(api, { trollKills, isOver: (player) => stageOf(player) > STAGE_CHAMPION });
+
+  const jesterShow = createPerformance(api, { onSuccess: performed });
 
   quest = registerQuest(api, {
     combatNpcIds: () => [ICE_TROLL_KING],

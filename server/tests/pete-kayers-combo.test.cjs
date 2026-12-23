@@ -22,7 +22,7 @@ const { data } = Common;
 const { combo } = data;
 const { EXTENDED } = Combo._test;
 const BESIDE_PETE = [3139, 3631];
-const BESIDE_BLINK = [2783, 5919];
+const BESIDE_BLINK = [2660, 5929];
 const INVENTORY = 149;
 const FULL = 99;
 const SHARK = 0;
@@ -181,7 +181,7 @@ test("nothing happens until the player steps up to Blink, who is then joined by 
   assert.equal(f.p.getTimers().has(core.TimerKey.FREEZE), true, "held in place");
 });
 
-test("every opponent stands on ground of the platform, clear of the player and each other", async (t) => {
+test("every opponent stands on open ground, clear of the player and each other", async (t) => {
   const f = actor(t);
   const session = begin(f);
   for (let wanted = 1; wanted <= combo.stages.length; wanted++) {

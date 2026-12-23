@@ -1,0 +1,4 @@
+{
+  "item": "Quests/Making Friends with My Arm",
+  "note": "2026-12-23, branch fix/quest-npcs-answer-again: Boulder greets the player as a friend of Snowflake once the quest is complete. Between his talk in the quest and its end he stays silent, as no source has a line there. Verified by server/tests/quest-npcs-answer-again.test.cjs. Task statuses unchanged. Not tried in a live client."
+}

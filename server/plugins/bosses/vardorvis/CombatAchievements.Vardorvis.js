@@ -19,13 +19,14 @@ const SLEEPER = "Vardorvis Sleeper";
 const PERFECT_KILLS = 5;
 const AXE_SURVIVAL_TICKS = 300;
 
-/** Counts the kill; `announce(kills)` tells the player the count before any task finishes. */
-function killed(player, ownKills, announce) {
+/** Counts the kill; `announce(kills)` tells the player the count before any task finishes. No task counts the quest's. */
+function killed(player, ownKills, announce, quest = false) {
   let announced = false;
   const request = {
     player,
     monster: MONSTER,
     count: ownKills,
+    quest,
     announce: (kills) => {
       announced = true;
       announce(kills);

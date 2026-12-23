@@ -478,6 +478,11 @@ function presets(event) { if (C.matches.has(event.player) || dying.has(event.pla
 function noPvpRewards(event) {
   if (C.matches.has(event.victim) || dying.has(event.victim)) event.allow = false;
 }
+/** Wiki, each (bh) weapon's page: Clan Wars is one of the places it works. The battle's own rules still decide who may attack. */
+function allowBountyHunterWeapons(event) {
+  const game = C.matches.get(event.attacker);
+  if (game && event.attacker.getArea() === game.area && event.target.getArea() === game.area) event.allowed = true;
+}
 function shutdown() { for (const game of [...active]) game.finish(null); }
 function attach(api) {
   Ghasts.attach(api);
@@ -488,6 +493,7 @@ function attach(api) {
   api.onCustomEvent("player:death-bones", noBones);
   api.onCustomEvent("presets:can-use", presets);
   api.onCustomEvent("pvp:count-stats", noPvpRewards);
+  api.onCustomEvent("bounty-hunter:weapon-area", allowBountyHunterWeapons);
   api.onShouldDropItemsOnDeath(keepItems);
   api.onPlayerDeath(died);
   api.onCustomEvent("friends-chat:left", channelLeft);

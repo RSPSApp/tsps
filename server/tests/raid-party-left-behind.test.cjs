@@ -38,24 +38,9 @@ const LEFT_LOBBY = "You have left the lobby, so you have been removed from your 
 let core;
 let next = 0;
 
-/** Every plugin, in a world where a new account starts on the mainland: these raiders have never logged in before. */
-function loadPluginsWithoutTutorialIsland() {
-  const WorldDefinition = require("../dist/game/definition/WorldDefinition");
-  const read = WorldDefinition.readWorldConfig;
-  WorldDefinition.readWorldConfig = (...args) => {
-    const world = read(...args) ?? {};
-    return { ...world, plugins: { ...(world.plugins ?? {}), TutorialIsland: false } };
-  };
-  try {
-    PM.loadFromDirectory(path.resolve(__dirname, "../plugins"));
-  } finally {
-    WorldDefinition.readWorldConfig = read;
-  }
-}
-
 before(async () => {
   await CachePipeline.initialize(path.resolve(__dirname, ".."));
-  loadPluginsWithoutTutorialIsland();
+  require("./helpers/without-tutorial-island.cjs")();
   core = PM.getCoreApi();
   core.RegionManager.init();
   for (const { x, y } of [LOBBY, VARROCK, TheatreShared.OUTSIDE]) core.RegionManager.loadMapFiles(x, y, true);

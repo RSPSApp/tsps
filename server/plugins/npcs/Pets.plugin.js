@@ -1501,7 +1501,7 @@ function forgetCat({ player, itemId }) {
   stopCatTask(player);
 }
 
-/** "pets:cats" { player, cats }: every cat with the player, the follower ({ stage, npc }) before the carried ones ({ stage, itemId, npcId }). */
+/** "pets:cats" { player, cats }: every cat with the player, the follower ({ stage, npc }) before the carried ones ({ stage, itemId, npcId }). `banked` says if a bank tab holds one. */
 function answerCats(request) {
   const player = request?.player;
   if (!player) return;
@@ -1512,6 +1512,8 @@ function answerCats(request) {
     const info = item ? CAT_BY_ITEM.get(item.getId()) : null;
     if (info) request.cats.push({ stage: info.stage, itemId: item.getId(), npcId: getPetForItemId(item.getId())?.petId });
   }
+  request.banked = (player.getBanks?.() ?? []).some((bank, tab) => tab !== Bank.BANK_SEARCH_TAB_INDEX && bank
+    && [...CAT_BY_ITEM.keys()].some((id) => bank.getAmount(id) > 0));
 }
 
 /** "pets:is-cat-food" { itemId, food }: whether a cat eats this fish. */

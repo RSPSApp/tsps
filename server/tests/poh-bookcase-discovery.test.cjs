@@ -156,6 +156,18 @@ for (const [key, stage, slot, itemId] of [['the_dig_site', 9, 4, 711], ['grand_t
   });
 }
 
+test('the Construction guide and, after its quest, the Embalming manual need no earlier copy', async t => {
+  const f = actor(t), object = ownHouse(f), q = quest('ictlharins_little_helper'); search(f, object);
+  assert.equal(shown(f, 0), true, 'the Construction guide is in every house');
+  await take(f, 0, 8463); assert.equal(held(f, 8463), 1);
+  assert.equal(shown(f, 28), false);
+  await take(f, 28, 4686); assert.equal(held(f, 4686), 0, 'no Embalming manual before the quest is complete');
+  q.setStage(f.p, q.completionValue); search(f, object);
+  assert.equal(shown(f, 28), true);
+  await take(f, 28, 4686); assert.equal(held(f, 4686), 1);
+  assert.equal(shown(f, 46), false, "a Brewin' guide never held is still not found");
+});
+
 function acquisitions(t, f, nested) {
   const events = [], emit = PM.emitCustomEvent;
   // Observe, never replace, the real event dispatcher. Optional nested mutation challenges quantities.

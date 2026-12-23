@@ -17,6 +17,13 @@ const NO_CHALLENGE = -1;
 const PETE_REACH = 5;
 /** The client's own maximum for the health orb in a challenge (orbs_update_health). */
 const HITPOINTS = 99;
+/** The cache's worn inventory, in a row's kit; the other is the carried one. */
+const WORN = 94;
+/** A kit's runes are the cache's own copies ("fake_deathrune"), which only a challenge's spells take. */
+const RUNES = ["fire", "water", "air", "earth", "mind", "body", "death", "nature", "chaos", "law", "cosmic", "blood", "soul", "astral", "wrath"];
+const PROTECTION = { MELEE: "PROTECT_FROM_MELEE", RANGED: "PROTECT_FROM_MISSILES", MAGIC: "PROTECT_FROM_MAGIC" };
+/** What a protection prayer leaves of an opponent's hit, as of a player's. */
+const PROTECTED_SHARE = 0.6;
 /** modified_stats' third value, as pvptut_get_modified_stat_level reads it. */
 const RAISE = 0;
 const LOWER = 1;
@@ -50,8 +57,9 @@ function arenaClass() {
       return this.tile(x - cx * 8, y - cy * 8, 0);
     }
 
+    /** A challenge whose spells are meant to reach more than one opponent sets `multi`. */
     isMulti() {
-      return false;
+      return this.multi === true;
     }
 
     allowSummonPet() {
@@ -114,6 +122,23 @@ function giveStats(player, row) {
   BonusManager.update(player);
 }
 
+/** The row's own kit, worn and carried, back in its slots. Anything there that isn't the challenge's stays put. */
+function giveKit(session) {
+  const { player, row } = session;
+  const { BonusManager, Flag, Item, WeaponInterfaceManager } = Common.core;
+  session.handsOut ??= new Set(row.items.map(([, , id]) => id));
+  for (const [inventory, slot, id, amount] of row.items) {
+    const container = inventory === WORN ? player.getEquipment() : player.getInventory();
+    const held = container.getItems()[slot]?.getId() ?? -1;
+    if (held <= 0 || session.handsOut.has(held)) container.setItem(slot, new Item(id, amount));
+  }
+  player.getEquipment().refreshItems();
+  player.getInventory().refreshItems();
+  WeaponInterfaceManager.assign(player);
+  BonusManager.update(player);
+  player.getUpdateFlag().flag(Flag.APPEARANCE);
+}
+
 /** Starts a challenge; `begin(session)` puts its opponents in. */
 function start(player, row, begin) {
   if (sessionOf(player) || stash.stashed(player)) return null;
@@ -167,6 +192,31 @@ function despawn(session, npc) {
   if (!npc || !session.npcs.delete(npc)) return;
   session.area.remove(npc);
   Common.core.World.getRemoveNPCQueue().push(npc);
+}
+
+/** An opponent's hit of up to `maxHit`, less what a protection prayer against its style takes off. True when one was on. */
+function hit(player, { maxHit, style }) {
+  const { HitDamage, HitMask, PrayerHandler } = Common.core;
+  const safe = PrayerHandler.isActivated(player, PrayerHandler[PROTECTION[style]]);
+  const rolled = Math.floor(Math.random() * (maxHit + 1));
+  const damage = safe ? Math.floor(rolled * PROTECTED_SHARE) : rolled;
+  player.getCombat().getHitQueue().addPendingDamage([new HitDamage(damage, damage ? HitMask.RED : HitMask.BLUE)]);
+  return safe;
+}
+
+/** Hitpoints and prayer points back to full. */
+function refill(player) {
+  const { Skill } = Common.core;
+  const skills = player.getSkillManager();
+  for (const skill of [Skill.HITPOINTS, Skill.PRAYER]) {
+    if (skills.getCurrentLevel(skill) < skills.getMaxLevel(skill)) skills.setCurrentLevel(skill, skills.getMaxLevel(skill), true);
+  }
+}
+
+/** An opponent who is there to be practised on, not beaten: back to full hitpoints. */
+function mend(npc) {
+  const full = npc.getDefinition().getHitpoints();
+  if (npc.getHitpoints() < full) npc.setHitpoints(full);
 }
 
 /** Beside and not under: how close a sparring partner wants the player before they begin. */
@@ -262,6 +312,14 @@ function end(player) {
 
 const leaveChallenge = ({ player }) => end(player);
 
+/** Talk-to on the Pete in the arena: what the challenge has him say, and never the conversation he has outside. */
+function talkInside({ player }) {
+  const session = sessionOf(player);
+  if (!session) return false;
+  session.talkTo?.(session);
+  return true;
+}
+
 function noExperience(event) {
   if (sessionOf(event.player)) event.allow = false;
 }
@@ -269,6 +327,25 @@ function noExperience(event) {
 /** No shop opens in a challenge: what it hands out is not the player's to sell. */
 function noShops(event) {
   if (sessionOf(event.player)) event.allow = false;
+}
+
+/** No banking in a challenge: what it lends must not be put away, and what the player brought is held with Pete. Covers every bank, deposit box and remote deposit that asks. */
+function noBanking(event) {
+  if (sessionOf(event.player)) event.allow = false;
+}
+
+/** No trading to or from a challenge, whoever asks: its things are lent and the player is in a copy of the arena of their own. */
+function noTrading(event) {
+  if (sessionOf(event.player) || sessionOf(event.target)) event.allow = false;
+}
+
+/** A spell cast in a challenge takes the kit's copies of its runes, where the kit has them. */
+function kitRunes(cost) {
+  const handsOut = sessionOf(cost.player)?.handsOut;
+  if (!handsOut) return;
+  const { CacheDefinitions, Item } = Common.core;
+  const copies = new Map(RUNES.map((rune) => [CacheDefinitions.getObjId(`${rune}rune`), CacheDefinitions.getObjId(`fake_${rune}rune`)]));
+  cost.items = cost.items.map((item) => (handsOut.has(copies.get(item.getId())) ? new Item(copies.get(item.getId()), item.getAmount()) : item));
 }
 
 /** Nor to turn into coins: a league relic or perk can cast High Level Alchemy without the runes that are held outside. */
@@ -287,9 +364,14 @@ function attachSession(api) {
   api.onCanGainExperience(noExperience);
   api.onPlayerBeforeDeath(neverDie);
   api.onCanShop(noShops);
+  api.onCanBank(noBanking);
+  api.onCanBankItem(noBanking);
+  api.onCanTrade(noTrading);
   api.onCustomEvent("magic:alchemy-policy", noAlchemy);
+  api.onCustomEvent("magic:spell-cost", kitRunes);
   shutRemoteSupplies(api, (player) => sessionOf(player) !== null);
-  api.onNpcInteraction("Pete Kayer", { "Quick-exit": leaveChallenge });
+  api.onNpcInteraction("Pete Kayer", { "Quick-exit": leaveChallenge, "Talk-to": talkInside });
 }
 
-module.exports = { attachSession, besidePete, start, end, spawn, despawn, beside, sessionOf, stashed: stash.stashed };
+module.exports = { attachSession, besidePete, start, end, spawn, despawn,
+  giveKit, hit, refill, mend, beside, sessionOf, stashed: stash.stashed };

@@ -4,7 +4,7 @@
  * Words come from the "The Queen of Thieves" transcript page; this plugin supplies
  * the variant selector for Tomas Lawry (7904), Robert O'Reilly (7905), Devan Rutter
  * (7906), the Queen of Thieves (7908) and the poor-looking locals (6982-6985/7923),
- * the prose-condition answers, the start hook, the stew hand-in, the sewers manhole
+ * the prose-condition answers, the start, the stew hand-in, the sewers manhole
  * and Warrens tent doorway, the non-combat murder of Conrad King (7907, "Murder"
  * option -> "Brutally."/"Softly." choice, no combat), the Councillor Hughes chest,
  * the letter hand-in and the Lady Shauna reward.
@@ -60,13 +60,14 @@ module.exports = function registerQueenOfThievesQuest(api) {
     ChatType,
     TaskManager,
     CountdownTask,
+    Task,
     TimedObjectReplacementTask,
   } = api.core;
-  const { registerQuest, refreshQuestList, startTranscript } = require("../QuestRuntime");
+  const { registerQuest, refreshQuestList, startTranscript, questStartMessage } = require("../QuestRuntime");
   const ObstacleRunner = require("../../skills/agility/ObstacleRunner.Agility");
+  const { afterArrival, ignoreInputWhenDue } = require("../../objects/ArriveDelay");
 
   const PAGE = "The Queen of Thieves";
-  const START_HOOK = "quest:the-queen-of-thieves:start";
 
   const VARP_PISCQUEST = 1672; // piscquest_main
   const VARBIT_PISCQUEST_STAGE = 6037; // piscquest, bits 0-5
@@ -154,6 +155,9 @@ module.exports = function registerQueenOfThievesQuest(api) {
     NpcIdentifiers.POOR_LOOKING_WOMAN_3, // 7923
   ]);
 
+  /** The speaker of a poor looking man's or woman's lines on the transcript page. */
+  const POOR_LOOKING_SPEAKER = "Poor looking man/woman";
+
   const STEW_ITEM_ID = ItemIdentifiers.STEW; // 2003
   const STEW_ITEM_ID_2 = ItemIdentifiers.STEW_2; // 2004
   const LETTER_ITEM_ID = ItemIdentifiers.LETTER_7; // 21774 Letter (The Queen of Thieves)
@@ -175,20 +179,24 @@ module.exports = function registerQueenOfThievesQuest(api) {
   const CHEST_TYPE = 10;
   const CHEST_FACE = 0;
   /**
-   * The one-click picklock (capture ticks 4450-4458, the player beside the chest at 4450): two
-   * ticks on human_lockedchest (537) and "You attempt to picklock the chest."; two more "You
-   * manage to unlock the chest." and synth 52; two more human_openchest (536), "You steal an
-   * important looking letter.", the letter, varbit 11 and the open chest; synth 51 (delay 15) a
-   * tick later; the closed chest back a tick after that. The handler itself runs a tick after
-   * the player arrives, so its delays are one shorter.
+   * The one-click picklock, in ticks from human_lockedchest (537) and "You attempt to picklock the
+   * chest.": two on "You manage to unlock the chest." and synth 52; two more human_openchest (536),
+   * "You steal an important looking letter.", the letter, varbit 11 and the open chest; synth 51
+   * (delay 15) a tick later; the closed chest back a tick after that, and the player is free. The
+   * attempt waits live's arrive delay (../../objects/ArriveDelay.js): two ticks after the last step
+   * (capture ticks 4450-4452), at once for a player already there (rsprox.com 186dbc79 tick 2284).
+   * The busy varbit goes on with the attempt after a walk, a tick later without one, and off as the
+   * chest closes (217b60fc ticks 1044-1050, 186dbc79 ticks 2285-2290).
    */
   const PICKLOCK = {
-    attemptTicks: 1, attemptAnimation: 537, attemptMessage: "You attempt to picklock the chest.",
-    unlockTicks: 3, unlockMessage: "You manage to unlock the chest.", unlockSound: 52,
-    stealTicks: 5, stealAnimation: 536, stealMessage: "You steal an important looking letter.",
-    openSoundTicks: 6, openSound: 51, openSoundDelay: 15,
+    attemptAnimation: 537, attemptMessage: "You attempt to picklock the chest.",
+    unlockTicks: 2, unlockMessage: "You manage to unlock the chest.", unlockSound: 52,
+    stealTicks: 4, stealAnimation: 536, stealMessage: "You steal an important looking letter.",
+    openSoundTicks: 5, openSound: 51, openSoundDelay: 15,
     openForTicks: 2,
+    freeTicks: 6,
   };
+  const BUSY_VARBIT = 12393; // busy
 
   const MANHOLE_TILE = { x: 1813, y: 3745, z: 0 };
   // Capture ticks 3994 and 4324: the ladder puts the player west of the manhole.
@@ -227,6 +235,9 @@ module.exports = function registerQueenOfThievesQuest(api) {
   const SCROLL_ITEM_POSITION = [78, 128];
   const REWARD_TEXT = ["1 Quest Point", "2,000 Coins", "2,000 Thieving XP", "A Memoir Page"];
   const FAREWELL_LINE = "Why are you still here?";
+  // Her own page, for what follows that line.
+  const SHAUNA_PAGE = "Lady Shauna Piscarilius";
+  const SHAUNA_MENU_VARIANT = "standard-dialogue";
 
   // Variant keys on the "The Queen of Thieves" page.
   const TOMAS_START_VARIANT = "a-bit-of-tomas-and-lawry-talking-to-tomas";
@@ -286,6 +297,18 @@ module.exports = function registerQueenOfThievesQuest(api) {
   const held = (player, itemId, amount = 1) => player.getInventory().getAmount(itemId) >= amount;
   const hasStew = (player) => held(player, STEW_ITEM_ID) || held(player, STEW_ITEM_ID_2);
   const hasLetter = (player) => held(player, LETTER_ITEM_ID);
+
+  // The chat animation live sends with each line, by speaker and words: five public rsprox.com recordings
+  // (docs/quests/the-queen-of-thieves/README.md), which agree on every line they show. A line repeated in a talk
+  // none of them shows gets the same head there (inferred).
+  const CHATHEADS = require("../data/queen-of-thieves-chatheads.json");
+
+  /** Only for this quest's page: the player says "Hello." or "Okay." with another head elsewhere. */
+  function recordedHead({ playing, step, definition }) {
+    if (playing?.page !== PAGE) return undefined;
+    if (typeof step.player === "string") return CHATHEADS.player[step.player];
+    return CHATHEADS[step.speaker ?? definition?.getName?.()]?.[step.npc ?? step.text];
+  }
 
   function takeStew(player) {
     if (held(player, STEW_ITEM_ID)) {
@@ -359,15 +382,6 @@ module.exports = function registerQueenOfThievesQuest(api) {
     return null;
   }
 
-  /** The "Yes." start option carries the quest slug; commit the start there. */
-  function handleStartHook(event) {
-    const { player, npcId, hook } = event;
-    if (hook !== START_HOOK || npcId !== TOMAS_LAWRY_NPC_ID) return;
-    if (quest.getStage(player) !== STAGE_NOT_STARTED) return;
-    if (!meetsRequirements(player)) return;
-    quest.setStage(player, STAGE_STARTED);
-  }
-
   /**
    * Stage changes on the line live makes them on. The event arrives as the conversation is
    * built, so each change waits in the line's `before`, which runs as the line comes up.
@@ -375,6 +389,7 @@ module.exports = function registerQueenOfThievesQuest(api) {
   function handleDialogueLine(event) {
     const text = String(event.text ?? "");
     const player = event.player;
+    event.expression = recordedHead(event) ?? event.expression;
     const queen = [THE_QUEEN_OF_THIEVES_NPC_ID, LADY_SHAUNA_NPC_ID].includes(event.npcId);
     if (queen && text === "Looking for your reward, idiot? Take it and get lost." && lostMemoirPage(player)) {
       chain(event, "after", () => {
@@ -385,6 +400,29 @@ module.exports = function registerQueenOfThievesQuest(api) {
         }
         player.getInventory().adds(FISHERS_FLUTE_ITEM_ID, 1);
       });
+    }
+    if (event.npcId === TOMAS_LAWRY_NPC_ID) {
+      // Live starts the quest on this line, once "Absolutely." is continued, not on "Yes." (rsprox.com 217b60fc
+      // ticks 342-345, and four more recordings).
+      if (/^Excellent\. The Saviours of Kourend must have their headquarters somewhere nearby\./.test(text)) {
+        chain(event, "before", () => {
+          if (quest.getStage(player) !== STAGE_NOT_STARTED || !meetsRequirements(player)) return;
+          quest.setStage(player, STAGE_STARTED);
+          player.sendMessage(questStartMessage(player, PAGE));
+        });
+      }
+      return;
+    }
+    if (POOR_LOOKING_NPC_IDS.has(event.npcId)) {
+      // The transcript's one label for both; live names the one spoken to ("Poor looking woman", 217b60fc tick 383).
+      if (event.step?.speaker === POOR_LOOKING_SPEAKER) event.speakerName = event.definition.getName();
+      // Live: varbit 2 as Robert is named (217b60fc tick 393, d1745173 tick 419), not on Talk-to.
+      if (/^However, word on the streets is that Robert O'Reilly/.test(text)) {
+        chain(event, "before", () => {
+          if (quest.getStage(player) === STAGE_STARTED) quest.setStage(player, STAGE_ASKED_LOCALS);
+        });
+      }
+      return;
     }
     if (event.npcId === ROBERT_OREILLY_NPC_ID) {
       // Capture tick 3783: varbit 3 as Robert names his price, stew in the inventory or not.
@@ -422,6 +460,11 @@ module.exports = function registerQueenOfThievesQuest(api) {
       return;
     }
     if (!queen) return;
+    if (text === FAREWELL_LINE && event.playing?.page === PAGE) {
+      chain(event, "after", () => startTranscript(api, player, LADY_SHAUNA_NPC_ID, SHAUNA_PAGE, SHAUNA_MENU_VARIANT,
+        (steps) => steps.slice(steps.findIndex((step) => step.type === "choice"))));
+      return;
+    }
     if (/^Okay, you've got my attention\./.test(text)) {
       // Capture tick 4193: varbit 9 and piscquest_queen_vis 1 on the player's line; the next
       // line is Lady Shauna's.
@@ -477,7 +520,10 @@ module.exports = function registerQueenOfThievesQuest(api) {
     return at.getZ() === tile.z && Math.max(Math.abs(at.getX() - tile.x), Math.abs(at.getY() - tile.y)) <= distance;
   };
 
-  /** Closing the completion scroll beside Lady Shauna brings "Why are you still here?" (capture tick 4763). */
+  /**
+   * Closing the completion scroll beside Lady Shauna brings "Why are you still here?" (capture tick 4763). Continuing
+   * it opens her usual menu, without its "What do you want?" (rsprox.com 217b60fc tick 1306, d1745173 tick 1240).
+   */
   function closeCompletedScroll({ player }) {
     if (!awaitingFarewell.delete(player)) return;
     if (!near(player, QUEEN_TILE, QUEEN_EARSHOT_TILES)) return;
@@ -488,15 +534,14 @@ module.exports = function registerQueenOfThievesQuest(api) {
   /** The poor-looking locals are unindexed for the quest page, so claim Talk-to. */
   function talkPoorLooking(event) {
     const { player } = event;
-    if (!POOR_LOOKING_NPC_IDS.has(event.npcId)) return;
-    if (quest.isComplete(player)) return; // fall through to their default page
-    if (quest.getStage(player) < STAGE_STARTED) return;
+    // false, as a bare return counts as handled: before and after the quest their own page answers.
+    if (!POOR_LOOKING_NPC_IDS.has(event.npcId)) return false;
+    if (quest.isComplete(player) || quest.getStage(player) < STAGE_STARTED) return false;
     event.handled = true;
     if (quest.getStage(player) >= STAGE_ASKED_LOCALS) {
       startTranscript(api, player, event.npcId, PAGE, POOR_LOOKING_AGAIN_VARIANT);
       return;
     }
-    quest.setStage(player, STAGE_ASKED_LOCALS);
     startTranscript(api, player, event.npcId, PAGE, POOR_LOOKING_FIRST_VARIANT);
   }
 
@@ -577,45 +622,80 @@ module.exports = function registerQueenOfThievesQuest(api) {
    * text: "You can reobtain this from the chest in Councillor Hughes' house.").
    */
   function picklockChest(player, chest) {
-    if (busy.has(player)) return;
+    if (!canPicklock(player)) return;
+    const walkedUp = player.getMovementQueue().didMovePreviousCycle();
+    // Asked again after the delay: a second click in the same tick, or an item picked up meanwhile.
+    afterArrival(api.core, player, () => {
+      if (canPicklock(player)) startPicklock(player, chest, walkedUp);
+    });
+  }
+
+  function canPicklock(player) {
+    if (busy.has(player)) return false;
     const stage = quest.getStage(player);
     // No capture or Wiki line covers these three refusals; the wording is ours.
     if (stage < STAGE_QUEEN_REVEALED || stage >= STAGE_LETTER_GIVEN) {
       player.sendMessage("You have no reason to pick the lock on this chest.");
-      return;
+      return false;
     }
     if (hasLetter(player)) {
       player.sendMessage("The chest is empty.");
-      return;
+      return false;
     }
     if (player.getInventory().isFull()) {
       player.sendMessage("You need a free inventory space.");
-      return;
+      return false;
     }
+    return true;
+  }
+
+  function startPicklock(player, chest, walkedUp) {
+    const sender = player.getPacketSender();
+    const movement = player.getMovementQueue().reset().setBlockMovement(true);
+    const generation = movement.getBlockMovementGeneration();
+    const start = player.getLocation().clone();
+    const area = player.getPrivateArea();
     busy.add(player);
-    player.getMovementQueue().reset().setBlockMovement(true);
-    later(player, PICKLOCK.attemptTicks, () => {
-      player.performAnimation(new Animation(PICKLOCK.attemptAnimation));
-      player.sendMessage(PICKLOCK.attemptMessage);
-    });
-    later(player, PICKLOCK.unlockTicks, () => {
-      player.sendMessage(PICKLOCK.unlockMessage);
-      player.getPacketSender().sendSound(PICKLOCK.unlockSound, 1, 0);
-    });
-    later(player, PICKLOCK.stealTicks, () => {
-      player.performAnimation(new Animation(PICKLOCK.stealAnimation));
-      player.sendMessage(PICKLOCK.stealMessage);
-      player.getInventory().adds(LETTER_ITEM_ID, 1);
-      advance(player, STAGE_LETTER_FOUND);
-      // The swap is in place and puts the map's own chest back, so its clipping never lapses.
-      const open = new GameObject(CHEST_OPEN_OBJECT_ID,
-        new Location(CHEST_TILE.x, CHEST_TILE.y, CHEST_TILE.z), CHEST_TYPE, CHEST_FACE, chest.getPrivateArea?.() ?? null);
-      TaskManager.submit(new TimedObjectReplacementTask(chest, open, PICKLOCK.openForTicks, true));
+    if (walkedUp) sender.sendVarbit(BUSY_VARBIT, 1);
+    player.performAnimation(new Animation(PICKLOCK.attemptAnimation));
+    player.sendMessage(PICKLOCK.attemptMessage);
+    const free = () => {
       busy.delete(player);
-      player.getMovementQueue().setBlockMovement(false);
-    });
-    later(player, PICKLOCK.openSoundTicks, () =>
-      player.getPacketSender().sendSound(PICKLOCK.openSound, 1, PICKLOCK.openSoundDelay));
+      if (movement.getBlockMovementGeneration() === generation) movement.setBlockMovement(false);
+      sender.sendVarbit(BUSY_VARBIT, 0);
+    };
+    // Not keyed by the player: whatever cancels a player's tasks would leave them held.
+    let ticks = 0;
+    TaskManager.submit(new (class extends Task {
+      execute() {
+        ticks++;
+        const here = player.isRegistered() && !player.isDyingReturn() && player.getHitpoints() > 0
+          && player.getLocation().equals(start) && player.getPrivateArea() === area;
+        if (!here || ticks >= PICKLOCK.freeTicks) {
+          this.stop();
+          free();
+          return;
+        }
+        if (ticks === 1 && !walkedUp) sender.sendVarbit(BUSY_VARBIT, 1);
+        if (ticks === PICKLOCK.unlockTicks) {
+          player.sendMessage(PICKLOCK.unlockMessage);
+          sender.sendSound(PICKLOCK.unlockSound, 1, 0);
+        }
+        if (ticks === PICKLOCK.stealTicks) stealLetter(player, chest);
+        if (ticks === PICKLOCK.openSoundTicks) sender.sendSound(PICKLOCK.openSound, 1, PICKLOCK.openSoundDelay);
+      }
+    })(1));
+  }
+
+  function stealLetter(player, chest) {
+    player.performAnimation(new Animation(PICKLOCK.stealAnimation));
+    player.sendMessage(PICKLOCK.stealMessage);
+    player.getInventory().adds(LETTER_ITEM_ID, 1);
+    advance(player, STAGE_LETTER_FOUND);
+    // The swap is in place and puts the map's own chest back, so its clipping never lapses.
+    const open = new GameObject(CHEST_OPEN_OBJECT_ID,
+      new Location(CHEST_TILE.x, CHEST_TILE.y, CHEST_TILE.z), CHEST_TYPE, CHEST_FACE, chest.getPrivateArea?.() ?? null);
+    TaskManager.submit(new TimedObjectReplacementTask(chest, open, PICKLOCK.openForTicks, true));
   }
 
   const atTentDoor = (player) => {
@@ -927,13 +1007,13 @@ module.exports = function registerQueenOfThievesQuest(api) {
   api.onCustomEvent("player:bootstrap-complete", handleAppearanceBootstrap);
   api.onNpcDialogueVariant(selectVariant);
   api.onNpcDialogueCondition(answerCondition);
-  api.onCustomEvent("npc-dialogue:hook", handleStartHook);
   api.onCustomEvent("npc-dialogue:line", handleDialogueLine);
   api.onCustomEvent("npc-dialogue:action", handleDialogueAction);
   api.onNpcInteraction("Conrad King", { Murder: murderConrad });
   api.onNpcInteraction("Poor looking man", { "Talk-to": talkPoorLooking });
   api.onNpcInteraction("Poor looking woman", { "Talk-to": talkPoorLooking });
   ObstacleRunner.init(api);
+  ignoreInputWhenDue(api);
   api.onObjectInteraction(handleObjectInteraction);
   api.onCustomEvent("ladders:climb", claimManholeClimb);
   api.onCustomEvent("quest:completed-scroll-closed", closeCompletedScroll);

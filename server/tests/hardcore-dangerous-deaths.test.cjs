@@ -3,7 +3,8 @@
 // - the Gauntlet, the Theatre of Blood (Entry Mode too), the Tombs of Amascut and the Fractured Archive take the items
 //   themselves, and are dangerous (Wiki: The Gauntlet 15401270, Theatre of Blood 15432778, Theatre of Blood/Entry Mode
 //   15373668, Tombs of Amascut 15439241, The Fractured Archive 15436280), as is all of The Blood Moon Rises (Wiki 15436903:
-//   Hardcore Ironmen lose their status "if they die at any point during the quest"), whose theatre rooms keep the items;
+//   Hardcore Ironmen lose their status "if they die at any point during the quest"), whose theatre rooms keep the items
+//   and whose forest, Wyrd and last Drakan fights call the death off;
 // - the Chambers of Xeric, the TzHaar Fight Pit and the Knight Waves are safe (the last costs a Hardcore group a life).
 // Lunar Diplomacy's Dream World is in dream-world-restrictions.test.cjs.
 // Real engine: every plugin loaded, real logins, World ticks and deaths.
@@ -195,6 +196,74 @@ for (const [place, { at, enter }] of Object.entries(DANGEROUS)) {
     assert.equal(modeOf(who.player), "ironman");
     assert.equal(who.lines.filter((line) => line === REVOKED).length, 1);
     assert.equal(graveOf(who.player), 0, "no gravestone");
+  });
+}
+
+/**
+ * The Blood Moon Rises' fights that call a death off and wake the player at a checkpoint (the Wiki, Vampyrium: "with all
+ * your items kept"): the quest's stage, what puts the player in, and where they wake (null: another copy of the forest).
+ */
+const CALLED_OFF = {
+  "the Sotfa Forest": { stage: 50, step: "OD8Uux", wakes: null },
+  "the Wyrd fight": { stage: 90, step: "4G5OZg", wakes: [3506, 9838, 0] },
+  "the last fight with Lowerniel Drakan": { stage: 100, step: "t7FMNM", wakes: [2507, 7383, 0] },
+};
+
+function bloodMoonFight({ player }, { stage, step }) {
+  const quest = require("../plugins/quests/QuestRuntime").getRegisteredQuests().find((q) => q.key === "the_blood_moon_rises");
+  quest.setStage(player, stage);
+  if (stage === 50) player.setAttribute("quest.the_blood_moon_rises.blood-hunt",
+    { drawbridgeRepaired: true, firstBloodThresholdReached: true, nativeStage: 92 });
+  if (stage === 100) { // prepared at the supply chest
+    player.setAttribute("quest.the_blood_moon_rises.final-drakan-supplies", true);
+    player.getInventory().adds(core.ItemIdentifiers.HALLOWED_FLAIL, 1);
+  }
+  const before = player.getArea();
+  PM.emitCustomEvent("npc-dialogue:action", { player, stepId: step });
+  const area = player.getArea();
+  assert.ok(area && area !== before, "in the fight's own copy");
+  return area;
+}
+
+/** Dies there, once, and answers the "player:died" events it sent. */
+function calledOff(t, who, fight) {
+  const area = bloodMoonFight(who, fight);
+  const { player } = who;
+  const emit = PM.emitCustomEvent;
+  const events = [];
+  const mock = t.mock.method(PM, "emitCustomEvent", (name, event) => {
+    if (name === "player:died" && event.player === player) events.push(event);
+    return emit.call(PM, name, event);
+  });
+  // Two killing hits at once, through the hit queue: one death.
+  const { HitDamage, HitMask } = core;
+  player.getCombat().getHitQueue().addPendingDamage([new HitDamage(60, HitMask.RED), new HitDamage(60, HitMask.RED)]);
+  until(() => events.length > 0, "the death was reported");
+  const at = player.getLocation();
+  ticks(5);
+  mock.mock.restore();
+  assert.notEqual(player.getArea(), area, "out of the fight");
+  if (fight.wakes) assert.deepEqual([at.getX(), at.getY(), at.getZ()], fight.wakes);
+  assert.equal(player.getHitpoints(), 99, "healed");
+  assert.equal(has(player), LOAD.length, "everything is kept");
+  assert.equal(graveOf(player), 0, "no gravestone");
+  return { events, area };
+}
+
+for (const [place, fight] of Object.entries(CALLED_OFF)) {
+  test(`a death called off in ${place} ends Hardcore status`, (t) => {
+    const who = hardcore(t, [3222, 3218, 0]);
+    const { events, area } = calledOff(t, who, fight);
+    assert.equal(events.length, 1);
+    assert.equal(events[0].area, area, "told with the area they died in");
+    assert.equal(modeOf(who.player), "ironman");
+    assert.equal(who.lines.filter((line) => line === REVOKED).length, 1);
+  });
+
+  test(`a death called off in ${place} costs a Hardcore group one life`, (t) => {
+    const record = hardcoreGroup(t);
+    calledOff(t, hardcore(t, [3222, 3218, 0], "group-hardcore"), fight);
+    assert.equal(record.lives, 1);
   });
 }
 

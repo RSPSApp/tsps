@@ -15,20 +15,22 @@ class ActionsActionsGettingAbout {
    * shortcuts, boats and other transports this player meets the requirements of (sdk.planTravel),
    * and clicks each. Arrives within `tolerance` tiles, on floor `z` (default: this one). With `teleports`, the route may start with
    * a teleport this player can cast (a spell or home teleport, its levels met and its runes in the bag or from a worn staff; a rune pouch is not counted) when that is quicker; off by default.
+   * With `charters`, the route may take a charter ship and pays its fare (200 to 5,200 coins); off by default: when a ship is the only
+   * way, the walk fails with `needs_requirements` and names it.
    * With `stopOnQuestion`, a door or gate whose click asks a question (Femi at the Tree Gnome Stronghold's gate) stops the walk with
    * `dialogue`, as a transport's question does: answer it (navigateDialog), then walk on. Off by default: the walk closes it and goes another way.
    */
-  async walkTo(x, y, tolerance = 3, { timeoutTicks = 500, run, z, teleports = false, stopOnQuestion = false } = {}) {
+  async walkTo(x, y, tolerance = 3, { timeoutTicks = 500, run, z, teleports = false, charters = false, stopOnQuestion = false } = {}) {
     if (!Number.isFinite(x) || !Number.isFinite(y)) return fail("bad_args", `walkTo needs numeric coordinates, got (${x}, ${y})`);
     if (z !== undefined && (!Number.isInteger(z) || z < 0 || z > 3)) return fail("bad_args", `walkTo's z is a floor, 0-3, got ${z}`);
     const deadline = this.sdk.client.read.tick() + timeoutTicks;
     if (run !== undefined && this.sdk.client.read.getPlayer().running !== run) this.sdk.client.write.setRun(run);
     await this.dismissBlockingUI();
-    if (teleports) return this._travel(x, y, z ?? this.sdk.client.read.getPlayer().z, tolerance, deadline, { teleports, stopOnQuestion });
-    if (z !== undefined && z !== this.sdk.client.read.getPlayer().z) return this._travel(x, y, z, tolerance, deadline, { stopOnQuestion });
+    if (teleports) return this._travel(x, y, z ?? this.sdk.client.read.getPlayer().z, tolerance, deadline, { teleports, charters, stopOnQuestion });
+    if (z !== undefined && z !== this.sdk.client.read.getPlayer().z) return this._travel(x, y, z, tolerance, deadline, { charters, stopOnQuestion });
     const walked = await this._walkOnFloor(x, y, tolerance, deadline, { stopOnQuestion });
     if (walked.success || !["cant_reach", "stuck"].includes(walked.reason)) return walked;
-    return this._travel(x, y, this.sdk.client.read.getPlayer().z, tolerance, deadline, { stopOnQuestion });
+    return this._travel(x, y, this.sdk.client.read.getPlayer().z, tolerance, deadline, { charters, stopOnQuestion });
   }
 
   /**

@@ -7716,6 +7716,7 @@ test('a shield form’s HUD is drawn blue and carries the shield already gone', 
   require('../plugins/interface/BossHud.plugin').register({
     core: require('../dist/plugins/PluginManager').PluginManager.getCoreApi(),
     onCustomEvent: (name, handler) => handlers.set(name, handler),
+    onPlayerLogout() {},
   });
   hud = (name, event) => handlers.get(name)?.(event);
 

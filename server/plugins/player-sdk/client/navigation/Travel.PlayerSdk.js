@@ -239,7 +239,7 @@ function createTravel(core) {
     const itemGroups = itemGroupsOf();
     const reasons = new Map();
     const usable = (transport) => {
-      if (failed.has(transportKey(transport))) return false;
+      if (failed.has(transportKey(transport)) || failed.has(transport.type)) return false;
       if (ignoreRequirements || transport.type === "map-door") return true;
       if (!reasons.has(transport)) reasons.set(transport, unmet(p, transport, itemGroups));
       return reasons.get(transport).length === 0;

@@ -8,6 +8,7 @@ const handlers = new Map();
 require('../plugins/interface/BossHud.plugin').register({
   core: PluginManager.getCoreApi(),
   onCustomEvent: (name, handler) => handlers.set(name, handler),
+  onPlayerLogout: (handler) => handlers.set('logout', handler),
 });
 const emit = (name, payload) => handlers.get(name)(payload);
 

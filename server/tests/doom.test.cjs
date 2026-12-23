@@ -102,6 +102,7 @@ const customEvents = new Map();
 require('../plugins/interface/BossHud.plugin').register({
   core: PluginManager.getCoreApi(),
   onCustomEvent: (name, handler) => bossHud.set(name, handler),
+  onPlayerLogout() {},
 });
 
 function fakeApi() {

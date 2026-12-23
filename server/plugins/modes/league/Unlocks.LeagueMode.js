@@ -381,7 +381,13 @@ function unlock(player, tab, entry) {
   save(player, state);
   if (TABS[tab] === "skills") completeSkillQuest(player, entry.skill);
   if (TABS[tab] === "bosses") giveBossItems(player, entry.npc);
-  if (TABS[tab] === "quests") completeQuests(player, entry.name);
+  if (TABS[tab] === "quests") {
+    completeQuests(player, entry.name);
+    // What a pack gives beyond its quests (data `event`; Wiki /Unlocks, Additional Content Access).
+    for (const name of [entry.name, ...prerequisites(entry.name)]) {
+      if (pack(name)?.event) Common.api.emitCustomEvent(pack(name).event, { player });
+    }
+  }
 }
 
 /** Accept (733:47): the entry shown, paid in Sage's Renown. */
@@ -520,6 +526,10 @@ function query(request) {
 function login({ player }) {
   if (!isShattered(player)) return;
   sendUnlocks(player);
+  // Packs bought before their extras were given; every handler is safe to run again.
+  for (const name of unlocked(player).quests) {
+    if (pack(name)?.event) Common.api.emitCustomEvent(pack(name).event, { player });
+  }
   // A Kourend III bought before the pack's tasks were credited; each deed awards once.
   if (unlocked(player).quests.includes("Kourend III")) Common.api.emitCustomEvent("league:pack-completed", { player, pack: "Kourend III" });
 }
@@ -547,4 +557,4 @@ module.exports = function attach(api) {
 };
 
 module.exports.unlocked = unlocked;
-module.exports._test = { questPrice, packQuests, completeQuests, completeSkillQuest, unlock, completeNamedQuests, entries, unlocked, skillLocked, bossOf, UNLOCKS_ATTRIBUTE };
+module.exports._test = { login, questPrice, packQuests, completeQuests, completeSkillQuest, unlock, completeNamedQuests, entries, unlocked, skillLocked, bossOf, UNLOCKS_ATTRIBUTE };

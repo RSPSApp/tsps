@@ -257,8 +257,22 @@ function useOnPerdu(event) {
   }
 }
 
+// ------------------------------------------------------------------ talking to Perdu
+
+/**
+ * "Can you stop them vanishing in deep Wilderness?": whether the player has a parchment with them. The Wiki asks for
+ * one "in their inventory", so a banked one doesn't count; it has no noted form (Wiki: Trouver parchment).
+ */
+function parchmentCondition({ player, pages, text }) {
+  if (!pages?.some(({ page }) => page === PERDU)) return null;
+  if (text === "If the player does have a parchment in their inventory:") return player.getInventory().contains(parchmentId());
+  if (text === "If the player does not have a parchment in their inventory:") return !player.getInventory().contains(parchmentId());
+  return null;
+}
+
 function attach(api) {
   api.onItemOnNpc(useOnPerdu, { noted: false });
+  api.onNpcDialogueCondition(parchmentCondition);
 }
 
 module.exports = attach;

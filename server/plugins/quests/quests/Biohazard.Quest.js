@@ -112,7 +112,7 @@ module.exports = function registerBiohazardQuest(api) {
   const MOURNER_HQ_DOOR_ID = 2036;
   const MOURNER_HQ = { minX: 2542, maxX: 2557, minY: 3321, maxY: 3327 };
   const HQ_BACK_DOOR = { x: 2551, y: 3328, z: 0 };
-  const HQ_DOOR_MOURNER_NPC_ID = NpcIdentifiers.MOURNER_12;
+  const HQ_DOOR_MOURNER_NPC_ID = NpcIdentifiers.MOURNER_15; // 9009, live 9231 (3dbbd0ed t731, a8eb6d76 t896)
   const HQ_TRAPDOOR_ID = 8783;
   const HQ_TRAPDOOR = { x: 2542, y: 3327, z: 0 };
   const SICKEST_MOURNER_ATTACK_IDS = new Set(["DQWtoR", "MoUbVk", "PmbGHX"]);
@@ -964,6 +964,16 @@ module.exports = function registerBiohazardQuest(api) {
     whenShown(event, () => { if (quest.getStage(player) === from) quest.setStage(player, to); });
   }
 
+  /** The chat heads the recordings show, by speaker and words (docs/quests/biohazard/README.md, "Chat heads"). */
+  const CHATHEADS = require("../data/biohazard-chatheads.json");
+
+  function setRecordedHead(event) {
+    const { playing: talk, step, definition } = event;
+    if (talk?.page !== PAGE || !step) return;
+    const speaker = typeof step.player === "string" ? "player" : step.speaker ?? definition?.getName?.();
+    event.expression = CHATHEADS[speaker]?.[step.player ?? step.npc ?? step.text] ?? event.expression;
+  }
+
   /** Lines the quest acts on: the feed, Julie's request, and the doors a conversation opens. */
   function handleLine(request) {
     const { player, text, pages } = request;
@@ -1499,11 +1509,8 @@ module.exports = function registerBiohazardQuest(api) {
       return true;
     }
     if (!wearingPriestGown(player)) {
-      if (stage < STAGE_FOUND_SECRET) {
-        startTranscript(api, player, JULIE_NPC_ID, "Biohazard", "visiting-south-east-varrock-entering-guidor-s-room-after-talking-to-the-chemist");
-      } else {
-        startTranscript(api, player, JULIE_NPC_ID, "Julie", "opening-bedroom-door-without-priest-gown-equipped");
-      }
+      // After the quest too, and that also sets biohazard_met_julie (rsprox.net 3220 t180-188); her own page has the same words.
+      startTranscript(api, player, JULIE_NPC_ID, "Biohazard", "visiting-south-east-varrock-entering-guidor-s-room-after-talking-to-the-chemist");
       return true;
     }
     api.emitCustomEvent("door:open", { player, object, handled: false });
@@ -1710,6 +1717,7 @@ module.exports = function registerBiohazardQuest(api) {
   api.onCustomEvent("npc-dialogue:line", startOnLine);
   api.onCustomEvent("npc-dialogue:line", moveStageOnLine);
   api.onCustomEvent("npc-dialogue:line", handleLine);
+  api.onCustomEvent("npc-dialogue:line", setRecordedHead);
   api.onCustomEvent("npc-dialogue:choice", handleChoice);
   api.onCustomEvent("npc-drops:roll", keepKeyForQuest);
   api.onCustomEvent("interface:closed", askLastWords);

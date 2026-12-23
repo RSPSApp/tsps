@@ -104,6 +104,14 @@ below are that recording's. `Biohazard.Quest.js` follows it:
   (public recording a8eb6d76 t2035); "Do you need anything else adventurer?" opens as it is closed (t2037, and 3dbbd0ed
   t1955-1957). Ours: a player who left, died or began a teleport first is not asked.
 
+- **Chat heads.** Every line the public recordings show has its recorded head (`server/plugins/quests/data/biohazard-chatheads.json`,
+  by speaker and words; the talks and their ticks are in `biohazard-chat-heads.test.cjs`); the others keep the mood default.
+  Julie, Varrock's guard and Hops after the quest are from rsprox.net 3220 (t78-80, t180-188) and 3218 (t3784, t6621), revision 232; Julie's
+  request at Guidor's door counts then too (biohazard_met_julie, 3220 t187).
+  The mourner behind the headquarters' door is 9009 (live 9231, 3dbbd0ed t731-738, a8eb6d76 t896-905). The same ticks
+  also send the busy varbit (12393), the recent-quests varps (6230 on), scripts 5931 and 4871, varp 456 and songs, which
+  this quest does not.
+
 Not captured, kept as the plugin's own ("Ours" in the source): Investigate without feed, the
 squeeze before the crossing, the way out of south-east Varrock with a vial, Elena at stages 2-4,
 West Ardougne's bounds for the gas mask, a full backpack at the first hand-out. Kilron's
@@ -114,8 +122,8 @@ the Wiki lists it unconditionally, so it stays.
 
 - **fixed** Mourners inside the headquarters, outside while wearing the medical gown, and the sickest mourner upstairs (9008) used the wrong transcripts; the sickest mourner's attack actions start the fight. The back door (2036 at 2551, 3328) stays locked from both sides with its transcript, and the trapdoor (8783 at 2542, 3327) is refused only during Biohazard, so Mourning's End Part I keeps it. Ardougne castle's main staircase (15645/15648 at 2571, 3295) arrives on walkable landings both ways. [Quick guide](https://oldschool.runescape.wiki/w/Biohazard/Quick_guide). Fixed in #3796.
 - **fixed** Issue #3251: the pigeon distraction, the rope ladder crossings and the fence squeeze, aligned with the capture above along with the rest of the quest's scenes.
-- **open** A courier who disposed of the wrong vial could not get a replacement; repair in progress.
-- **open** Premature Guidor advancement was returned to the owner.
+- **fixed** A courier who disposed of the wrong vial can be given a replacement.
+- **fixed** Guidor moves the stage only as he gives his result.
 
 ## Runs
 

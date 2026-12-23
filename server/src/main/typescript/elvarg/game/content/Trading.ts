@@ -52,9 +52,17 @@ export class Trading {
     /** The completed trade's line (rsprox: "Accepted trade.", type=trade). */
     public static readonly ACCEPTED_MESSAGE = "Accepted trade.";
     private static readonly NOT_COMPLETED_MESSAGE = "The trade could not be completed. Your items were returned.";
-    /** All Settings "Accept trade delay" (205): while 1, Accept waits six game ticks after any change to the offers. */
-    private static readonly ACCEPT_DELAY_SETTING_VARBIT = 13130;
+    /**
+     * All Settings "Accept trade delay" (205), trade_delay_disabled: while 0, the ticked row, Accept waits six game ticks
+     * after any change to the offers (docs/settings.md). Live sends a new account 1.
+     */
+    private static readonly ACCEPT_DELAY_DISABLED_VARBIT = 13130;
     private static readonly ACCEPT_DELAY_COUNTDOWN_VARBIT = 13141;
+    /** trade_this_player_removed, trade_other_player_removed: "Trade modified" over an offer, on both screens. */
+    private static readonly OWN_OFFER_REDUCED_VARBIT = 4374;
+    private static readonly OTHER_OFFER_REDUCED_VARBIT = 4375;
+    /** trade_slot_changed(other's offer, slot): the red mark flashing on the slot, 15 seconds long. */
+    private static readonly SLOT_CHANGED_SCRIPT = 765;
     private static readonly OWN_OFFER_PRICES_SCRIPT = 1216;
     private static readonly OTHER_OFFER_PRICES_SCRIPT = 1217;
     // Live sends trade_accept_delay = 6 when an offer changes.
@@ -382,7 +390,7 @@ export class Trading {
     }
 
     private acceptDelayEnabled(): boolean {
-        return this.player.getPacketSender().getVarbit(Trading.ACCEPT_DELAY_SETTING_VARBIT) === 1;
+        return this.player.getPacketSender().getVarbit(Trading.ACCEPT_DELAY_DISABLED_VARBIT) === 0;
     }
 
     private acceptDelayRemaining(): number {
@@ -455,14 +463,25 @@ export class Trading {
         if (amount <= 0) return;
 
         const before = from.getAmount(id);
+        const offeredBefore = this.container.getItems().map((item) => item?.getAmount() ?? 0);
         Trading.moveItems(from, to, slot, amount);
         if (from.getAmount(id) === before) return;
 
         const partner = this.interact.getTrading();
         this.state = partner.state = TradeState.TRADE_SCREEN;
         this.offerChangedAt = partner.offerChangedAt = Date.now();
+        const reduced = this.container.getItems().flatMap((item, index) =>
+            (item?.isValid() ? item.getAmount() : 0) < offeredBefore[index] ? [index] : []);
+        if (reduced.length > 0) {
+            this.sendReduced(1, partner.isOfferReduced());
+            partner.sendReduced(partner.isOfferReduced(), 1);
+        }
         from.refreshItems();
         to.refreshItems();
+        for (const index of reduced) {
+            this.player.getPacketSender().sendInterfaceScript(Trading.SLOT_CHANGED_SCRIPT, [0, index]);
+            this.interact.getPacketSender().sendInterfaceScript(Trading.SLOT_CHANGED_SCRIPT, [1, index]);
+        }
 
         const prices = Trading.offerPrices(this.container);
         this.player.getPacketSender().sendInterfaceScript(Trading.OWN_OFFER_PRICES_SCRIPT, prices);
@@ -471,6 +490,18 @@ export class Trading {
         partner.startAcceptCountdown();
 
         (this.interact as any).getTradingInteraction?.()?.offerChanged?.(this.player);
+    }
+
+    private isOfferReduced(): number {
+        return this.player.getPacketSender().getVarbit(Trading.OWN_OFFER_REDUCED_VARBIT) === 1 ? 1 : 0;
+    }
+
+    /** Whose offer has had something taken out in this trade: it stays marked until the trade ends (rsprox 231/3055). */
+    private sendReduced(own: number, other: number): void {
+        const sender = this.player.getPacketSender();
+        for (const [varbit, value] of [[Trading.OWN_OFFER_REDUCED_VARBIT, own], [Trading.OTHER_OFFER_REDUCED_VARBIT, other]]) {
+            if (sender.getVarbit(varbit) !== value) sender.sendVarbit(varbit, value);
+        }
     }
 
     private static canOffer(item: Item): boolean {
@@ -546,6 +577,7 @@ export class Trading {
     resetAttributes() {
         this.offerChangedAt = 0;
         this.stopAcceptCountdown();
+        this.sendReduced(0, 0);
         // Reset trade attributes
         this.setInteract(null);
         this.setState(TradeState.NONE);

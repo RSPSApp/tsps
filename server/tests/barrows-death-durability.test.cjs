@@ -61,6 +61,27 @@ test("a developer, who keeps everything, killed in the Wilderness keeps every Ba
   assert.equal(broken(kept) || broken(lost), false, "neither piece broken");
 });
 
+// Wiki (Amulet of the Damned): dying with a degraded one turns it to dust, dying with a full one drops it.
+for (const [death, by] of [["a PvM death", () => null], ["a death to a player in the Wilderness", (t) => wp(t)]]) {
+  test(`${death} loses an unprotected full amulet of the damned whole; a used one crumbles and takes no kept slot`, (t) => {
+    const dies = (amuletId, pricier) => {
+      const killer = by(t), victim = killer ? wp(t) : stand(wp(t));
+      const lost = [];
+      t.mock.method(PM, "emitPlayerDeathDrops", ({ items }) => { lost.push(...items.map((item) => item.getId())); });
+      victim.getEquipment().setItem(core.Equipment.AMULET_SLOT, new core.Item(amuletId, 1));
+      for (let slot = 0; slot < 3; slot++) victim.getInventory().setItem(slot, new core.Item(pricier ? I.ARMADYL_GODSWORD : I.SHARK, 1));
+      const kept = PlayerDeathTask.dropItems(victim, killer, victim.getLocation()).map((item) => item.getId());
+      return { kept, lost };
+    };
+    const FULL = I.AMULET_OF_THE_DAMNED_FULL_, USED = I.AMULET_OF_THE_DAMNED;
+    const swords = Array(3).fill(I.ARMADYL_GODSWORD), sharks = Array(3).fill(I.SHARK);
+    assert.deepEqual(dies(FULL, true), { kept: swords, lost: [FULL] });
+    assert.deepEqual(dies(FULL, false), { kept: [FULL, I.SHARK, I.SHARK], lost: [I.SHARK] });
+    assert.deepEqual(dies(USED, true), { kept: swords, lost: [] });
+    assert.deepEqual(dies(USED, false), { kept: sharks, lost: [] });
+  });
+}
+
 /** The Items Kept on Death screen's last item snapshot (as ring-of-wealth-death.test.cjs reads it). */
 function preview(t, player, { pvp = false, wilderness = false } = {}) {
   const sender = player.getPacketSender(), snapshots = [];

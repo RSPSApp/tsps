@@ -64,6 +64,9 @@ ticks below are 1001800's. Where these differ from the Wiki transcript, the Wiki
   +9 with "Your roll...". The player's first die lands on the Roll click and the second 3 ticks later. Continue
   appears 3 ticks after that, with the result of the dice and its jingle: 93 "Bad Roll" (captured), or 94 "Lucky
   Win" (Wiki cacheid). Both recordings show "You lose!" while a drunk Harold still pays out.
+- **A tie on the dice** says "No winner!" with no jingle: rsprox.com 105a3ef2f012432689795ce221c7ac21 tick 10151
+  (Harold drunk, 1 and 2 against 2 and 1). A drunk Harold pays out after it as after any roll. A sober tie has no
+  public recording; that it says the same and returns the stake is ours.
 - **Doors.** Tenzing's front door (3745) and back door (3746) are pass-through doors. The doorway gets inviswall
   38848, the open door 14975 goes on the tile east or north, and door_open (62) plays. The player steps through
   and the door is back two ticks later (ticks 24737, 25196, 25264). Before Tenzing has given his boots, opening

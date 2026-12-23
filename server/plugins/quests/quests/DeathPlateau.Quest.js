@@ -143,8 +143,8 @@ module.exports = function registerDeathPlateauQuest(api) {
   // Jingles: "Bad Roll" 93 (rsprox local 1001800 tick 24375); "Lucky Win" 94 (Wiki: Lucky Win (Death Plateau), cacheid).
   const LOSE_JINGLE = 93;
   const WIN_JINGLE = 94;
-  // Ours: "It's a draw!" (no capture or Wiki line for a tie).
-  const RESULT_TEXT = { win: "You win!", lose: "You lose!", draw: "It's a draw!" };
+  // A tie: rsprox.com 105a3ef2f012432689795ce221c7ac21 tick 10151, with no jingle.
+  const RESULT_TEXT = { win: "You win!", lose: "You lose!", draw: "No winner!" };
   const TENZING_SUPPLY_AMOUNT = 10;
 
   let quest;
@@ -269,7 +269,7 @@ module.exports = function registerDeathPlateauQuest(api) {
       gamble.phase = "player";
       const dice = [rollDie(), rollDie()];
       const total = dice[0] + dice[1], opponent = gamble.harold[0] + gamble.harold[1];
-      // shortcut: no OSRS tie capture is available; refund equal totals until verified.
+      // shortcut: the one recorded tie is a drunk Harold's, who pays anyway; refund a sober one until verified.
       gamble.draw = !gamble.drunk && total === opponent;
       gamble.won = gamble.drunk || total > opponent;
       gamble.outOfMoney = gamble.won && gamble.amount > gamble.bank && gamble.amount >= GAMBLE_IOU_MINIMUM;

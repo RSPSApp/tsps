@@ -233,6 +233,9 @@ module.exports = function registerSpiritsOfTheElidQuest(api) {
   // The lake's double doors stand on this row; north of it is the lake shore and
   // south of it the golem corridor. Crossing follows the side the player clicked.
   const LAKE_DOOR_TILE = new Location(3354, 9558, 0);
+  // The room before the ancestral doors (x 3349-3355, y 9536-9544) ends with the doors' own tiles: they close its north
+  // edge. The golem corridor beyond them reaches rows 9543 and 9544 too, further east (x 3363 on).
+  const inAncestralEntrance = (x, y) => x <= 3355 && y <= 9544;
   const ANCESTRAL_DOOR_IDS = new Set([
     ObjectIdentifiers.DOOR_250, // 10427
     ObjectIdentifiers.DOOR_251, // 10429 (mirror)
@@ -1162,8 +1165,8 @@ module.exports = function registerSpiritsOfTheElidQuest(api) {
   function useAncestralDoor(player) {
     const source = doorClickSource.get(player);
     doorClickSource.delete(player);
-    const clickY = source?.y ?? player.getLocation().getY();
-    if (clickY >= 9544) {
+    const at = player.getLocation();
+    if (!inAncestralEntrance(source?.x ?? at.getX(), source?.y ?? at.getY())) {
       player.moveTo(DUNGEON_ENTRY_TILE);
       return;
     }

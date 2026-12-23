@@ -1,0 +1,7 @@
+{
+  "item": "Quests/Death Plateau",
+  "note": "2026-12-23, branch fix/death-plateau-dice-tie-rsprox-parity: equal dice against Harold read \"No winner!\", as rsprox.com 105a3ef2f012432689795ce221c7ac21 (revision 242, normal world) shows at tick 10151, with no jingle; it was our own \"It's a draw!\". That a sober tie reads the same and returns the stake is an inference. Verified by server/tests/death-plateau-dice-tie.test.cjs. Task statuses are unchanged.",
+  "implementedIn": [
+    "server/tests/death-plateau-dice-tie.test.cjs"
+  ]
+}

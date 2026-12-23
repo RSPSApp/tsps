@@ -398,6 +398,10 @@ function confirm(player) {
 test("the shop opens as captured, with the points left and one row per reward", () => {
   const main = veteran("shopper", 5000);
   assert.equal(main.sent.varps.get(REWARD_POINTS), 5000, "the points left go out at login");
+  assert.deepEqual(main.sent.messages.filter((line) => line.includes("League ")), [
+    "You've been granted 5000 League Points. You now have 5000 League Points in total.",
+    "You currently have 5000 League points avaliable to spend.",
+  ], "the captured login lines");
   assert.equal(trade(main), true);
   const rows = cacheRewards();
   assert.equal(rows.length, 65, "this cache lists 65 rewards, as rev 237 did");
@@ -432,9 +436,10 @@ test("a row click selects it; Confirm buys it for its points", () => {
   saves.set("buyer/main", PlayerSave.fromPlayer(main));
   const again = character("buyer");
   PlayerSave.fromPlayer(main).applyToPlayer(again);
+  again.sent.messages.length = 0;
   hooks.onPlayerLogin({ player: again, username: "buyer", isNewAccount: false, profile: "main" });
   assert.deepEqual(again.getAttribute("league:reward-points-spent"), { 5: cost });
-  assert.ok(again.sent.messages.includes(`You currently have ${5000 - cost} League points avaliable to spend.`), "the captured login line");
+  assert.ok(!again.sent.messages.some((line) => line.includes("League points")), "no new points, no line");
   assert.equal(again.sent.varps.get(REWARD_POINTS), 5000 - cost);
 });
 

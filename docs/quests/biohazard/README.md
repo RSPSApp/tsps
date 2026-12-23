@@ -87,6 +87,8 @@ below are that recording's. `Biohazard.Quest.js` follows it:
   here." anywhere else (the Wiki's transcript).
 - **South-east Varrock**: the guard searches at the gate (2050/2051 at 3264,3405-3406) and the gate
   opens after "You may now pass." (944-959).
+- **Elena's front door** (2054 → 2055 at 2592,3339) lets the player through and shuts two ticks later (3dbbd0ed
+  t1744-1746, t1795-1797).
 - **Guidor's door** (2032): without the priest gown Julie asks for a priest and
   biohazard_met_julie (9105) is set (1064-1071); in the gown it opens without a word (1077), lets
   the player through and shuts two ticks later (3dbbd0ed t1451-1453). Ours: on the way out it opens for everyone.

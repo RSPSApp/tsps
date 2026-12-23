@@ -1,0 +1,10 @@
+{
+  "item": "Quests/Biohazard",
+  "note": "2026-12-23, branch fix/biohazard-rsprox-parity: Elena's front door in East Ardougne lets the player through and shuts two ticks later, both ways, as a public recording shows; it used to stand open, with its open leaf turned the wrong way. Existing task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/objects/Doors.plugin.js",
+    "server/tests/biohazard-elena-door.test.cjs",
+    "server/tests/wooden-gate.test.cjs",
+    "docs/quests/biohazard/README.md"
+  ]
+}

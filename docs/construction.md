@@ -551,6 +551,29 @@ a blue 0. Ours: at 2 hitpoints it takes 1, as no recording touches at 2.
   mode it refuses with no loc change (rsprox.net recs 2902 tick 937, 2904 ticks 60 and 2315).
   The owner's Search on an open chest says the amount (ours: not recorded). The open loc keeps
   the chest's collision.
+- **Sitting:** Sit-on walks the player to the seat's front tile, then teleports them onto it
+  with `chair_sit` (delay 17) and an exactmove. The next tick plays the ready pose and swaps
+  the seat to its invisible loc. A walk click, or Sit-on on the seat already sat on, gets the
+  player up: teleport back, `chair_get_up`, exactmove, appearance, and the seat loc restored
+  (rsprox.net 257 ticks 464, 584 and 3394; 2860 tick 3727). The sit exactmove always glides from
+  the front onto the seat, and the get-up one from the seat back to the get-up tile. RSProx prints
+  POH tiles in template space but applies the world-space exactmove deltas to them, so in a rotated
+  room its `to1`/`to2` look off the seat; read the deltas instead (`T(old) - to2` is the start,
+  `T(old) - to1` the end, both from the new tile). Every seat is sat on from the tile south of it
+  at loc rotation 0, turning clockwise with the rotation, except dining benches (below): parlour
+  chairs (257 ticks 114, 526 and 701), thrones (2860 tick 6304), throne-room benches (2860 ticks
+  4132, 5130 and 5229) and garden benches (4276 tick 200; 2884 tick 15069). A corner chair (shape
+  11) uses `chair_sit_diagonal_right` / `chair_ready_diagonal_*` / `chair_get_up_diagonal_right`
+  and stands up onto the tile beside its front, north-east at rotation 2 and north-west at
+  rotation 1 (257 ticks 464 and 3560). Dining benches sit from the north-east diagonal at
+  rotation 0, draw `poh_diningchairs_*_inactive` on the tile north of the seat for one tick, then
+  delete it (275 ticks 7086-7087, 7168-7169, 8141-8146 and 11470-11476). Teak and gnome garden
+  benches sit on the clicked half (4276 ticks 183-190; 2884 ticks 15066-15094). An occupied seat says "Someone is already
+  sitting there!" (257 tick 5674). A refused building-mode toggle gets the player up in the
+  same tick (275 tick 11475). Wiki: seating space, chair space, throne space. Garden bench
+  faces 1 and 2, and dining faces other than 0, follow the recorded rotations. Marble and
+  obsidian garden benches keep Sit-on in the cache, so they sit the same way; the Wiki still
+  calls them decorative.
 - **Throne room:** thrones sit like chairs; the lever's Pull drops guests on a trapdoor floor
   into the oubliette ("The trapdoor opens!") or cages them for the owner to release, drop or
   expel (captured menus); its second op turns challenge mode on and off: "Challenge mode is

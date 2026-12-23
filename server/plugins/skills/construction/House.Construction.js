@@ -1,6 +1,6 @@
 "use strict";
 
-const { api, World, Animation, ChatType, CountdownTask, EffectSpells, Flag, Item, Location, Skill, ItemIdentifiers,
+const { api, World, Animation, ChatType, CountdownTask, EffectSpells, Flag, ForceMovement, GameObject, Item, Location, Skill, ItemIdentifiers,
   ItemDefinition, PlayerRights, Task, TaskManager, DialogueChainBuilder, OptionDialogue } = require("./Core.Construction");
 const Ids = require("./Ids.Construction");
 const { actionExperience } = require("../SkillActions");
@@ -1906,15 +1906,38 @@ function handleFurnitureAction(event) {
 
 // Cache-native ready poses for the seven parlour chairs, in furniture-menu order.
 const CHAIR_READY_ANIMATIONS = Array.from({ length: 7 }, (_, index) => Ids.seq(`chair_sit_ready_chair${index + 1}`));
+const CHAIR_DIAGONAL_READY_ANIMATIONS = [
+  "chair_ready_diagonal_chair1", "chair_ready_diagonal_chair2", "chair_ready_diagonal_rocking_chair3",
+  "chair_ready_diagonal_chair4", "chair_ready_diagonal_chair5", "chair_ready_diagonal_chair6", "chair_ready_diagonal_chair7",
+].map(name => Ids.seq(name));
+const CHAIR_INVISIBLE = Array.from({ length: 7 }, (_, index) => Ids.loc(`poh_invisible_chair${index + 1}`));
 // Thrones sit like chairs, with their own ready poses (chair_sit_ready_throne_1..7, captures).
 const THRONES = ["OAK_THRONE", "TEAK_THRONE", "MAHOGANY_THRONE", "GILDED_THRONE", "SKELETON_THRONE", "CRYSTAL_THRONE", "DEMONIC_THRONE"];
 const THRONE_READY_ANIMATIONS = THRONES.map((_, index) => Ids.seq(`chair_sit_ready_throne_${index + 1}`));
+const THRONE_INVISIBLE = THRONES.map((_, index) => Ids.loc(`poh_invisible_throne_${index + 1}`));
 const DINING_BENCHES = ["WOODEN_BENCH", "OAK_BENCH", "CARVED_OAK_BENCH", "TEAK_BENCH", "CARVED_TEAK_BENCH", "MAHOGANY_BENCH", "GILDED_BENCH"];
 const BENCH_READY_ANIMATIONS = DINING_BENCHES.map((_, index) => Ids.seq(`chair_sit_ready_diningchairs_${index + 1}`));
+const DINING_INVISIBLE = DINING_BENCHES.map((_, index) => Ids.loc(`poh_invisible_diningchair${index + 1}`));
+const DINING_INACTIVE = DINING_BENCHES.map((_, index) => Ids.loc(`poh_diningchairs_${index + 1}_inactive`));
+const THRONE_BENCHES = ["CARVED_TEAK_BENCH_2", "MAHOGANY_BENCH_2", "GILDED_BENCH_2"];
+// rsprox.net 2860: carved teak, mahogany and gilded throne-room benches use dining ready poses 5-7.
+const THRONE_BENCH_READY = [4, 5, 6].map(index => BENCH_READY_ANIMATIONS[index]);
+const THRONE_BENCH_INVISIBLE = [1, 2, 3].map(n => Ids.loc(`poh_invisible_throneroom_bench_${n}`));
+const GARDEN_BENCHES = ["TEAK_GARDEN_BENCH", "GNOME_BENCH", "MARBLE_BENCH", "OBSIDIAN_BENCH"];
+const GARDEN_BENCH_LOCS = [
+  ["poh_garden_bench_teak_left", "poh_garden_bench_teak_right"],
+  ["poh_garden_bench_gnome_left", "poh_garden_bench_gnome_right"],
+  ["poh_garden_bench_marble_left", "poh_garden_bench_marble_right"],
+  ["poh_garden_bench_obsidian_left", "poh_garden_bench_obsidian_right"],
+];
 const CHAIR_SIT_ANIMATION = Ids.seq("chair_sit");
+const CHAIR_SIT_DIAGONAL_ANIMATION = Ids.seq("chair_sit_diagonal_right");
 const CHAIR_GET_UP_ANIMATION = Ids.seq("chair_get_up");
-// A half-turn takes 32 client cycles; allow two server ticks before sitting.
-const CHAIR_TURN_TICKS = 2;
+const CHAIR_GET_UP_DIAGONAL_ANIMATION = Ids.seq("chair_get_up_diagonal_right");
+const HEAVY_BONESACKS = new Set([
+  ItemIdentifiers.HEAVY_BONESACK, ItemIdentifiers.HEAVY_BONESACK_2,
+  ItemIdentifiers.HEAVY_BONESACK_OPEN_, ItemIdentifiers.HEAVY_BONESACK_OPEN__2,
+]);
 const seatedPlayers = new WeakMap();
 
 function isSeatedForDinner(player) {
@@ -1923,100 +1946,245 @@ function isSeatedForDinner(player) {
     && player.getPrivateArea() === seat.house && player.getLocation().equals(seat.location);
 }
 
-function chairFront(object) {
-  const [dx, dy] = (object.getType() === 11
-    ? [[-1, -1], [-1, 1], [1, 1], [1, -1]]
-    : [[0, -1], [-1, 0], [0, 1], [1, 0]])[object.getFace() & 3];
+/** A loc rotation turns an offset clockwise: rotation 0's south is rotation 1's west. */
+function rotateClockwise(face, [dx, dy]) {
+  for (let turn = 0; turn < (face & 3); turn++) [dx, dy] = [dy, -dx];
+  return [dx, dy];
+}
+
+function seatKind(furniture, object) {
+  if (!furniture) return null;
+  const parlour = FURNITURE_GROUPS.PARLOUR_CHAIRS.indexOf(furniture.buildableKey);
+  if (parlour >= 0) {
+    const diagonal = object.getType() === 11;
+    const rocking = furniture.buildableKey === "ROCKING_CHAIR";
+    return {
+      family: "parlour", diagonal, ready: diagonal ? CHAIR_DIAGONAL_READY_ANIMATIONS[parlour]
+        : rocking ? Ids.seq("chair_sit_ready_rocking_chair3") : CHAIR_READY_ANIMATIONS[parlour],
+      invisible: CHAIR_INVISIBLE[parlour], sit: diagonal ? CHAIR_SIT_DIAGONAL_ANIMATION : CHAIR_SIT_ANIMATION,
+      getUp: diagonal ? CHAIR_GET_UP_DIAGONAL_ANIMATION : CHAIR_GET_UP_ANIMATION,
+    };
+  }
+  const dining = DINING_BENCHES.indexOf(furniture.buildableKey);
+  if (dining >= 0) return { family: "dining", dining, ready: BENCH_READY_ANIMATIONS[dining], invisible: DINING_INVISIBLE[dining],
+    inactive: DINING_INACTIVE[dining], sit: CHAIR_SIT_ANIMATION, getUp: CHAIR_GET_UP_ANIMATION };
+  const throne = THRONES.indexOf(furniture.buildableKey);
+  if (throne >= 0) return { family: "throne", ready: THRONE_READY_ANIMATIONS[throne], invisible: THRONE_INVISIBLE[throne],
+    sit: CHAIR_SIT_ANIMATION, getUp: CHAIR_GET_UP_ANIMATION };
+  const throneBench = THRONE_BENCHES.indexOf(furniture.buildableKey);
+  if (throneBench >= 0) return { family: "throne-bench", ready: THRONE_BENCH_READY[throneBench], invisible: THRONE_BENCH_INVISIBLE[throneBench],
+    sit: CHAIR_SIT_ANIMATION, getUp: CHAIR_GET_UP_ANIMATION };
+  const garden = GARDEN_BENCHES.indexOf(furniture.buildableKey);
+  if (garden >= 0) {
+    const side = object.getId() === Ids.loc(GARDEN_BENCH_LOCS[garden][1]) ? "right" : "left";
+    const wood = garden === 0 ? "teak" : garden === 1 ? "gnome" : garden === 2 ? "marble" : "obsidian";
+    return { family: "garden", ready: Ids.seq(`chair_sit_ready_garden_bench_${wood}_${side}`),
+      invisible: Ids.loc(`poh_invisible_garden_bench_${wood}_${side}`),
+      sit: CHAIR_SIT_ANIMATION, getUp: CHAIR_GET_UP_ANIMATION };
+  }
+  return null;
+}
+
+/**
+ * Where the player sits down from. Rsprox prints POH tiles in template space but exactmove deltas
+ * in world space, so these come from the world deltas: every seat is sat on from the tile south of
+ * it at rotation 0, a dining bench from its north-east diagonal (rsprox.net 257 ticks 114, 526 and
+ * 701; 275 tick 7086; 2860 ticks 4132, 5130, 5229 and 6304; 4276 tick 200; 2884 tick 15069).
+ */
+function chairFront(object, kind) {
+  const [dx, dy] = rotateClockwise(object.getFace(), kind.family === "dining" ? [1, 1] : [0, -1]);
   return object.getLocation().transform(dx, dy);
 }
 
+function diningSideTile(object) {
+  const [dx, dy] = rotateClockwise(object.getFace(), [0, 1]);
+  return object.getLocation().transform(dx, dy);
+}
+
+function chairGetUpTile(object, kind, front) {
+  if (!kind.diagonal) return front;
+  // A corner chair stands the player up one tile beside its front (rsprox.net 257 ticks 464 and 3560).
+  const [dx, dy] = rotateClockwise(object.getFace(), [-1, -1]);
+  return object.getLocation().transform(dx, dy);
+}
+
+function showHouseLoc(house, object) {
+  for (const occupant of house.getPlayers()) occupant.getPacketSender().sendObject(object);
+}
+
+function hideHouseLoc(house, object) {
+  for (const occupant of house.getPlayers()) occupant.getPacketSender().sendObjectRemoval(object);
+}
+
+function drawnSeat(seat) {
+  return seat.house.furnitureObjects.find(object =>
+    object.getId() === seat.objectId && object.getLocation().equals(seat.location) && object.getType() === seat.type) ?? null;
+}
+
+/** Overlay locs stay off the house object list, as the workbench stool does. */
+function overlayLoc(id, location, type, face) {
+  return new GameObject(id, location.clone(), type, face, null);
+}
+
+function swapSeatLoc(seat, id) {
+  const drawn = drawnSeat(seat);
+  if (!drawn) return;
+  seat.overlay = overlayLoc(id, drawn.getLocation(), drawn.getType(), drawn.getFace());
+  showHouseLoc(seat.house, seat.overlay);
+}
+
+function restoreSeatLoc(seat) {
+  const drawn = drawnSeat(seat);
+  if (drawn) showHouseLoc(seat.house, drawn);
+  if (seat.diningSide) hideHouseLoc(seat.house, seat.diningSide);
+}
+
+/** Live exactmove angle is the seat face times 512 (257 ticks 114 and 526, 275 tick 7086, 2860 tick 3712). */
+function exactMoveDirection(face) {
+  const angle = (face & 3) * 512;
+  // PlayerSession remaps direction 0 to angle 1024. Face 0's live angle is 0, which that table stores at index 2.
+  return angle === 0 ? 2 : angle;
+}
+
+function glide(player, from, to, delay1, delay2, face, animation) {
+  player.setForceMovement(new ForceMovement(from.clone(), new Location(to.x - from.x, to.y - from.y, 0), delay1, delay2, exactMoveDirection(face), animation));
+}
+
 function routeHouseChair(event) {
-  standFromChair(event.player);
+  if (seatedPlayers.get(event.player)?.sitting) getUpFromChair(event.player);
+  else if (!seatedPlayers.get(event.player)?.gettingUp) standFromChair(event.player);
   if (event.definition?.getInteractions()?.[event.clickType - 1]?.toLowerCase() !== "sit-on") return;
   const furniture = houseFor(event.player)?.getFurnitureAt(event.object.getLocation(), event.objectId, event.object.getType());
-  if (furniture && (FURNITURE_GROUPS.PARLOUR_CHAIRS.includes(furniture.buildableKey) || DINING_BENCHES.includes(furniture.buildableKey))) event.destination = chairFront(event.object);
+  const kind = seatKind(furniture, event.object);
+  if (kind) event.destination = chairFront(event.object, kind);
+}
+
+/** A walk click while seated stands the player up, then the walk continues from that tile. */
+function walkFromChair(event) {
+  if (seatedPlayers.get(event.player)?.sitting) getUpFromChair(event.player);
 }
 
 function standFromChair(player) {
   const seat = seatedPlayers.get(player);
   if (!seat) return;
   seatedPlayers.delete(player);
-  const character = player;
-  if (character.getSkillAnimation() === seat.ready) {
-    character.setSkillAnimation(seat.previousAnimation);
-    character.getUpdateFlag().flag(Flag.APPEARANCE);
+  player.setForceMovement(null);
+  restoreSeatLoc(seat);
+  if (player.getSkillAnimation() === seat.ready) {
+    player.setSkillAnimation(seat.previousAnimation);
+    player.getUpdateFlag().flag(Flag.APPEARANCE);
   }
-  const animation = character.getAnimation()?.getId();
-  if (animation === CHAIR_SIT_ANIMATION || animation === seat.ready) character.performAnimation(Animation.DEFAULT_RESET_ANIMATION);
+  const animation = player.getAnimation()?.getId();
+  if (animation === seat.sit || animation === seat.ready) player.performAnimation(Animation.DEFAULT_RESET_ANIMATION);
 }
 
 /**
- * rsprox_transcripts/229/00275.txt tick 11475: a refused building-mode toggle gets a seated player
+ * rsprox.net 275 tick 11475: a refused building-mode toggle gets a seated player
  * up in the same tick (chair_get_up, back onto the tile they sat down from).
  */
 function getUpFromChair(player) {
   const seat = seatedPlayers.get(player);
   if (!seat?.sitting || player.getPrivateArea() !== seat.house || !player.getLocation().equals(seat.location)) return;
-  standFromChair(player);
-  player.moveTo(seat.front.clone());
-  player.performAnimation(new Animation(CHAIR_GET_UP_ANIMATION));
+  const from = seat.location.clone();
+  const dest = seat.getUpTile.clone();
+  seatedPlayers.delete(player);
+  player.setSkillAnimation(seat.previousAnimation);
+  player.getUpdateFlag().flag(Flag.APPEARANCE);
+  player.moveTo(dest);
+  player.performAnimation(new Animation(seat.getUp));
+  glide(player, from, dest, 0, 25, seat.face, seat.getUp);
+  // Dining: live keeps the bench hidden and draws the inactive half on the get-up tick
+  // (rsprox.net 275 ticks 7168-7169). Other seats restore the loc on this tick (257 tick 584).
+  if (seat.diningSide) showHouseLoc(seat.house, seat.diningSide);
+  else restoreSeatLoc(seat);
+  seat.restoreCycle = World.getProcessCycle() + 1;
+  seatedPlayers.set(player, { ...seat, sitting: false, gettingUp: true });
+}
+
+function wearingHeavyBonesack(player) {
+  const cape = player.getEquipment()?.get?.(1);
+  return HEAVY_BONESACKS.has(cape?.getId?.() ?? cape?.id);
 }
 
 function sitOnChair({ player, object, objectId, location }) {
   const house = houseFor(player);
   const type = object.getType();
   const furniture = house?.getFurnitureAt(location, objectId, type);
-  const index = furniture ? FURNITURE_GROUPS.PARLOUR_CHAIRS.indexOf(furniture.buildableKey) : -1;
-  const bench = furniture ? DINING_BENCHES.indexOf(furniture.buildableKey) : -1;
-  const throne = furniture ? THRONES.indexOf(furniture.buildableKey) : -1;
-  if (!house || !furniture || (index < 0 && bench < 0 && throne < 0)) return false;
-  const seatLocation = new Location(location.x, location.y, location.z);
-  const front = chairFront(object);
-  // ObjectActionPacketListener routes first; never seat a distant or stale click.
-  if (!player.getLocation().equals(front)) return true;
-  if (seatedPlayers.get(player)?.furniture === furniture) return true;
-  if (house.getPlayers().some(other => {
-    const seat = seatedPlayers.get(other);
-    return other !== player && seat?.furniture === furniture
-      && other.getLocation().equals(seat.sitting ? seat.location : seat.front);
-  })) {
-    player.sendMessage("Someone is already sitting there.");
+  const kind = seatKind(furniture, object);
+  if (!house || !furniture || !kind) return false;
+  // Sit-on while already on this seat gets up (routeHouseChair); do not sit straight back down.
+  if (seatedPlayers.get(player)?.gettingUp && seatedPlayers.get(player)?.furniture === furniture) return true;
+  if (wearingHeavyBonesack(player) && (kind.family === "dining" || kind.family === "throne-bench" || kind.family === "garden")) {
+    player.sendMessage("You cannot sit down while wearing that heavy bonesack.");
     return true;
   }
-  standFromChair(player);
-  // chairFront already rotates the player for diagonal chairs. Their alternate
-  // idle sequences contain another body turn, so keep the unrotated pose.
-  const ready = throne >= 0 ? THRONE_READY_ANIMATIONS[throne] : bench >= 0 ? BENCH_READY_ANIMATIONS[bench] : CHAIR_READY_ANIMATIONS[index];
-  seatedPlayers.set(player, { house, location: seatLocation, objectId, type, furniture, ready, front,
-    sitCycle: World.getProcessCycle() + CHAIR_TURN_TICKS, sitting: false,
-    previousAnimation: player.getSkillAnimation() ?? 0 });
-  player.setPositionToFace(front.transform(front.x - seatLocation.x, front.y - seatLocation.y));
-  player.performAnimation(Animation.DEFAULT_RESET_ANIMATION);
+  const seatLocation = new Location(location.x, location.y, location.z);
+  const front = chairFront(object, kind);
+  // ObjectActionPacketListener routes first; never seat a distant or stale click.
+  if (!player.getLocation().equals(front)) return true;
+  if (seatedPlayers.get(player)?.furniture === furniture && seatedPlayers.get(player)?.location.equals(seatLocation)) return true;
+  if (house.getPlayers().some(other => {
+    const seat = seatedPlayers.get(other);
+    return other !== player && seat?.sitting && seat.location.equals(seatLocation);
+  })) {
+    player.sendMessage("Someone is already sitting there!");
+    return true;
+  }
+  if (seatedPlayers.get(player)?.sitting) getUpFromChair(player);
+  else standFromChair(player);
+  const face = object.getFace() & 3;
+  const getUpTile = chairGetUpTile(object, kind, front);
+  const seat = { house, location: seatLocation, objectId, type, face, furniture, kind, ready: kind.ready, front, getUpTile,
+    sit: kind.sit, getUp: kind.getUp, sitting: true, settled: false,
+    settleCycle: World.getProcessCycle() + 1, previousAnimation: player.getSkillAnimation() ?? 0,
+    diningSide: kind.family === "dining" ? overlayLoc(kind.inactive, diningSideTile(object), 10, face) : null };
+  seatedPlayers.set(player, seat);
+  player.moveTo(seatLocation);
+  player.setPositionToFace(front);
+  player.getUpdateFlag().flag(Flag.FACE_POSITION);
+  player.performAnimation(new Animation(kind.sit, 17));
+  glide(player, front, seatLocation, 17, 30, face, kind.sit);
+  if (kind.family === "dining") {
+    swapSeatLoc(seat, kind.invisible);
+    if (seat.diningSide) showHouseLoc(house, seat.diningSide);
+  }
   return true;
 }
 
 function processChair(player) {
   const seat = seatedPlayers.get(player);
   if (!seat) return;
+  if (seat.gettingUp) {
+    // Keep the get-up exactmove until the next tick's update has sent it.
+    if (World.getProcessCycle() >= seat.restoreCycle) {
+      player.setForceMovement(null);
+      restoreSeatLoc(seat);
+      seatedPlayers.delete(player);
+    }
+    return;
+  }
   const animation = player.getAnimation()?.getId();
   if (player.getPrivateArea() !== seat.house || seat.house.isDestroyed()
-    || !player.getLocation().equals(seat.sitting ? seat.location : seat.front)
+    || !player.getLocation().equals(seat.location)
     || seat.house.getFurnitureAt(seat.location, seat.objectId, seat.type) !== seat.furniture
-    || (animation != null && animation !== CHAIR_SIT_ANIMATION && animation !== seat.ready
-      && (seat.sitting || animation !== Animation.DEFAULT_RESET_ANIMATION.getId()))) {
+    || (animation != null && animation !== seat.sit && animation !== seat.ready)) {
     standFromChair(player);
     return;
   }
-  if (!seat.sitting && World.getProcessCycle() >= seat.sitCycle) {
-    seat.sitting = true;
-    player.moveTo(seat.location);
-    player.setPositionToFace(seat.front);
-    player.getUpdateFlag().flag(Flag.FACE_POSITION);
+  // Area processing runs on the sit tick before the player update, so the exactmove
+  // has to stay until the next tick (rsprox.net 257 tick 114 / 526).
+  if (!seat.settled && World.getProcessCycle() >= seat.settleCycle) {
+    player.setForceMovement(null);
+    seat.settled = true;
     player.setSkillAnimation(seat.ready);
     player.getUpdateFlag().flag(Flag.APPEARANCE);
-    // Facing already includes shape 11's 45-degree turn. The diagonal entry
-    // sequence turns the body again, so use the forward-facing sit transition.
-    player.performAnimation(new Animation(CHAIR_SIT_ANIMATION));
+    player.performAnimation(new Animation(seat.ready));
+    if (seat.kind.family !== "dining") swapSeatLoc(seat, seat.kind.invisible);
+    if (seat.diningSide) hideHouseLoc(seat.house, seat.diningSide);
+  } else if (seat.settled) {
+    player.setForceMovement(null);
+    if (seat.overlay) showHouseLoc(seat.house, seat.overlay);
+    else if (seat.kind.family !== "dining") swapSeatLoc(seat, seat.kind.invisible);
   }
 }
 
@@ -2336,6 +2504,7 @@ function attach(api) {
   api.onObjectFifthClick(hotspotIds, onObject);
   api.onObjectInteraction(handleFurnitureAction);
   api.onObjectRoute(routeHouseChair);
+  api.onWalkRoute(walkFromChair);
   api.onObjectRoute(notePortalClick);
   api.onItemOnObject(handleHouseItem, { noted: false });
   api.onInterfaceActionClick(handleHouseInterface);

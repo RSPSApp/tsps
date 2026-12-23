@@ -129,8 +129,8 @@ test("building mode is refused while sitting on a chair, and the panel closes", 
     return house.getFurnitureAt({ x: at.getX(), y: at.getY(), z: at.getZ() }, object.getId(), object.getType())?.buildableKey === "OAK_CHAIR";
   });
   assert.ok(chair, "the chair was built in the parlour");
-  // The tile in front of the chair, as the chair code works it out.
-  const [dx, dy] = (chair.getType() === 11 ? [[-1, -1], [-1, 1], [1, 1], [1, -1]] : [[0, -1], [-1, 0], [0, 1], [1, 0]])[chair.getFace() & 3];
+  // Parlour chairs sit from the cardinal front (rsprox.net 257 ticks 526 and 114).
+  const [dx, dy] = [[0, -1], [-1, 0], [0, 1], [1, 0]][chair.getFace() & 3];
   const at = chair.getLocation();
   f.p.moveTo(at.transform(dx, dy)); f.p.setNeedsPlacement(false);
   const definition = ObjectDefinition.forPlayer(chair.getId(), f.p) ?? ObjectDefinition.forId(chair.getId());
@@ -154,25 +154,23 @@ test("refused once sat down on a chair, the player gets up off it (229/00275 tic
     return house.getFurnitureAt({ x: at.getX(), y: at.getY(), z: at.getZ() }, object.getId(), object.getType())?.buildableKey === "OAK_CHAIR";
   });
   assert.ok(chair, "the chair was built in the parlour");
-  const [dx, dy] = (chair.getType() === 11 ? [[-1, -1], [-1, 1], [1, 1], [1, -1]] : [[0, -1], [-1, 0], [0, 1], [1, 0]])[chair.getFace() & 3];
+  const [dx, dy] = [[0, -1], [-1, 0], [0, 1], [1, 0]][chair.getFace() & 3];
   const at = chair.getLocation(), front = at.transform(dx, dy);
   f.p.moveTo(front); f.p.setNeedsPlacement(false);
   const definition = ObjectDefinition.forPlayer(chair.getId(), f.p) ?? ObjectDefinition.forId(chair.getId());
   const option = definition.getInteractions().findIndex(o => o?.toLowerCase() === "sit-on");
   PM.emitObjectInteraction({ player: f.p, object: chair, objectId: chair.getId(), definition, clickType: option + 1,
     location: { x: at.getX(), y: at.getY(), z: at.getZ() }, sourceLocation: f.p.getLocation(), handled: false });
-  // Two ticks later the player has turned and sat down on the chair tile.
-  const cycle = core.World.getProcessCycle();
-  t.mock.method(core.World, "getProcessCycle", () => cycle + 2);
-  House.processOccupant(f.p, house);
   assert.ok(f.p.getLocation().equals(at), "sat down on the chair");
+  House.processOccupant(f.p, house);
   const ready = f.p.getSkillAnimation();
   openPanel(f);
   assert.deepEqual(press(f, 5), ["You cannot enter or leave building mode while sitting down."]);
   assert.equal(closed(f), true);
   assert.equal(House.isBuildingMode(f.p), false);
-  assert.ok(f.p.getLocation().equals(front), "back on the tile they sat down from");
-  assert.equal(f.p.getAnimation()?.getId(), core.CacheDefinitions.getSeqId("chair_get_up"), "chair_get_up");
+  const getUp = chair.getType() === 11 ? at.transform(1, 1) : front;
+  assert.ok(f.p.getLocation().equals(getUp), "back on the tile they stood up onto");
+  assert.equal(f.p.getAnimation()?.getId(), core.CacheDefinitions.getSeqId(chair.getType() === 11 ? "chair_get_up_diagonal_right" : "chair_get_up"), "get-up sequence");
   assert.notEqual(f.p.getSkillAnimation(), ready, "the seated ready pose is gone");
 });
 

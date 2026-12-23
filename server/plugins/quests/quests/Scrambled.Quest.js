@@ -883,7 +883,7 @@ module.exports = function registerScrambledQuest(api) {
 
   function layBones(player) {
     const ground = api.getItemOnGroundManager();
-    if (!ground.getGroundItem(player.getUsername(), ALANS_BONES_ITEM_ID, BONES_TILE)) {
+    if (!ground.getGroundItem(player.getUsername(), ALANS_BONES_ITEM_ID, BONES_TILE, player.getPrivateArea())) {
       ground.registerLocation(player, new Item(ALANS_BONES_ITEM_ID, 1), BONES_TILE);
     }
   }

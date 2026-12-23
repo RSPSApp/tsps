@@ -1,0 +1,7 @@
+{
+  "item": "Quests/Scrambled!",
+  "note": "2026-12-23, branch fix/royal-trouble-heavy-box: a login between the ending and its scroll lays no second set of Alan's bones beside the first. Verified by server/tests/quest-floor-items-once.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/tests/quest-floor-items-once.test.cjs"
+  ]
+}

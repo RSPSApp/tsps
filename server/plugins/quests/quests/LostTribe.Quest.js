@@ -448,7 +448,7 @@ module.exports = function registerLostTribeQuest(api) {
     if (held(player, ItemIdentifiers.BROOCH)) return;
     const tile = new Location(BROOCH_TILE.x, BROOCH_TILE.y, 0);
     const manager = api.getItemOnGroundManager();
-    if (manager.getGroundItem(player.getUsername(), ItemIdentifiers.BROOCH, tile)) return;
+    if (manager.getGroundItem(player.getUsername(), ItemIdentifiers.BROOCH, tile, player.getPrivateArea())) return;
     manager.registerLocation(player, new Item(ItemIdentifiers.BROOCH, 1), tile);
   }
 

@@ -31,10 +31,14 @@ const I = core.ItemIdentifiers;
 const N = core.NpcIdentifiers;
 const O = core.ObjectIdentifiers;
 const VARP = 302;
+// Which monument holds the iron key differs per player; these tests put it north-east of the well (MONUMENT_5).
+const KEY_PLACE = 'priest-in-peril:key-monument';
+const NORTH_EAST = 4;
 const STAGE = 'quest.priest_in_peril.stage';
 const MONUMENT_WINDOW = 272;
 const MONUMENT_WINDOW_TEXT_UID = (MONUMENT_WINDOW << 16) | 7;
 const MONUMENT_WINDOW_ITEM_UID = (MONUMENT_WINDOW << 16) | 8;
+const MONUMENT_WINDOW_ITEM_ZOOM = 250;
 const MAIN_MODAL_TARGET_UID = (161 << 16) | 16;
 const CHATBOX_MODAL_TARGET_UID = (162 << 16) | 568;
 
@@ -50,7 +54,7 @@ runtime.startTranscript = (_api, player, npcId, page, variant, select) => {
 runtime.startDialogue = (_api, _player, _context, steps) => played.push({ steps });
 
 function makePlayer() {
-  const attrs = new Map();
+  const attrs = new Map([[KEY_PLACE, NORTH_EAST]]);
   const items = new Map();
   const configs = [];
   const xp = [];
@@ -108,6 +112,7 @@ function makePlayer() {
     getLocation: () => location,
     moveTo(next) { location = next; },
     sendMessage: noop,
+    getMovementQueue: () => ({ didMovePreviousCycle: () => false }), // standing still: no arrive delay
     getUsername: () => 'pip-test',
   };
 }
@@ -160,6 +165,11 @@ function harness({ shieldOfArrav = false } = {}) {
     }
     return null;
   };
+  /** Shows one line of the quest's page: its `before` runs as it appears. */
+  h.say = (speaker, text) => h.emit('npc-dialogue:line', {
+    npcId: N.DREZEL, playing: { page: 'Priest in Peril' }, text,
+    step: speaker === 'player' ? { player: text } : { type: 'line', speaker, text },
+  }).before?.();
   h.condition = (text, npcId) => {
     for (const handler of conditions) {
       const value = handler({ player, text, npcId });
@@ -183,6 +193,11 @@ function harness({ shieldOfArrav = false } = {}) {
 }
 
 const lastPlayed = () => played.at(-1);
+// The lines the quest moves on with (priest-in-peril-talks.test.cjs plays them for real).
+const GET_BACK = ['King Roald', 'Now you get back there and get this mess sorted out. If you don\'t do whatever is necessary'];
+const RIGHT_SO = ['player', 'Right. So, I need to find the key to your cell and do something about the vampyre. Got it.'];
+const MEET_ME = ['Drezel', 'Excellent work, adventurer! Now, meet me down in the mausoleum.'];
+const FIFTY = ['Drezel', 'Exactly. If you could bring me fifty essence, I should be able to reverse the damage done.'];
 const drezelActor = () => {
   const anims = [];
   return { anims, performAnimation: (animation) => anims.push(animation.getId()) };
@@ -235,6 +250,7 @@ test('native Study opens 272, IF_CLOSE closes 161:16, and Study reopens it', asy
   const quest = runtime.getRegisteredQuests().find((entry) => entry.key === 'priest_in_peril');
   assert.ok(quest);
   quest.setStage(f.player, 40);
+  f.player.setAttribute(KEY_PLACE, NORTH_EAST);
   const location = new core.Location(3427, 9894, 0);
   const object = core.MapObjects.get(O.MONUMENT_5, location.clone(), null);
   assert.ok(object, 'the real cache MONUMENT_5 must exist at 3427,9894,0');
@@ -246,10 +262,10 @@ test('native Study opens 272, IF_CLOSE closes 161:16, and Study reopens it', asy
   const study = () => nativeSend(f, {
     type: 'object_option', id: object.getId(), x: 3427, y: 9894, action: 'Study',
   });
-  const text = 'Saradomin is the key that unlocks the mysteries of life.';
+  const text = 'Saradomin is the<br>key that unlocks<br>the mysteries<br>of life.';
   const open = encodeWidgetOpenSub(MAIN_MODAL_TARGET_UID, MONUMENT_WINDOW, 0);
   const setText = encodeWidgetSetText(MONUMENT_WINDOW_TEXT_UID, text);
-  const setItem = encodeWidgetSetItem(MONUMENT_WINDOW_ITEM_UID, I.IRON_KEY, 1);
+  const setItem = encodeWidgetSetItem(MONUMENT_WINDOW_ITEM_UID, I.IRON_KEY, MONUMENT_WINDOW_ITEM_ZOOM);
 
   f.frames.length = 0;
   await study();
@@ -294,6 +310,7 @@ test('joining or completing Shield of Arrav cannot hide Priest in Peril at King 
   assert.equal(h.talk(N.KING_ROALD), 'starting-the-quest', 'a leftover certificate after completion cannot block it');
   h.player.attrs.set(STAGE, 20);
   assert.equal(h.talk(N.KING_ROALD), 'you-killed-a-dog-talking-to-king-roald-about-the-now-dead-dog');
+  h.say(...GET_BACK);
   assert.equal(h.stage(), 30, 'the resumed Priest dialogue still updates the quest');
 });
 
@@ -315,6 +332,7 @@ test('unfinished Shield of Arrav hand-ins keep priority without advancing Priest
   }
   h.player.items.clear();
   assert.equal(h.talk(N.KING_ROALD), 'you-killed-a-dog-talking-to-king-roald-about-the-now-dead-dog');
+  h.say(...GET_BACK);
   assert.equal(h.stage(), 30, 'without a hand-in Priest in Peril regains the conversation');
 });
 
@@ -342,10 +360,13 @@ test('the route sends live varp 302 values from start to completion', () => {
   assert.equal(h.wire(), 3);
 
   assert.equal(h.talk(N.KING_ROALD), 'you-killed-a-dog-talking-to-king-roald-about-the-now-dead-dog');
+  assert.equal(h.wire(), 3, 'not before he has heard of it');
+  h.say(...GET_BACK);
   assert.equal(h.wire(), 4);
   // Live meets Drezel through the cell gate's Open (capture 2026-11-02 tick 11162).
   assert.ok(h.object('Cell gate', 'Open', ...CELL_GATE));
   assert.equal(lastPlayed().variant, 'saving-drezel-and-the-world-meeting-drezel');
+  h.say(...RIGHT_SO);
   assert.equal(h.wire(), 5);
   assert.equal(h.talk(N.DREZEL), 'saving-drezel-and-the-world-talking-to-drezel-again');
 
@@ -356,10 +377,13 @@ test('the route sends live varp 302 values from start to completion', () => {
   assert.ok(h.object('Cell gate', 'Open', ...CELL_GATE));
   assert.equal(lastPlayed().variant, 'saving-drezel-and-the-world-talking-to-drezel-with-the-golden-key',
     'the locked gate\'s Open talks to Drezel through it');
-  assert.equal(h.useOn(I.GOLDEN_KEY, O.MONUMENT_4, 3423, 9884, 0), false, 'the south monument holds the needle');
+  assert.ok(h.useOn(I.GOLDEN_KEY, O.MONUMENT_4, 3423, 9884, 0));
+  assert.equal(player.inventory.getAmount(I.GOLDEN_KEY), 1, 'another monument does not take the key');
   assert.ok(h.useOn(I.GOLDEN_KEY, O.MONUMENT_5, 3427, 9894, 0));
   assert.equal(player.inventory.getAmount(I.GOLDEN_KEY), 0);
   assert.equal(player.inventory.getAmount(I.IRON_KEY), 1);
+  assert.deepEqual(player.anims.splice(0), [538]);
+  assert.deepEqual(player.sounds.splice(0), [[2582, 0]]);
 
   player.inventory.adds(I.BUCKET);
   assert.ok(h.useOn(I.BUCKET, ...WELL));
@@ -398,8 +422,10 @@ test('the route sends live varp 302 values from start to completion', () => {
   assert.deepEqual(player.tileGraphics.splice(0), [[272, 34, 3413, 3486, 2], [272, 34, 3413, 3487, 2]]);
   assert.deepEqual(player.sounds.splice(0), [[1733, 30]]);
   assert.equal(h.talk(N.DREZEL), 'after-drezel-is-freed-and-the-vampyre-is-sealed');
+  h.say(...MEET_ME);
   assert.equal(h.wire(), 8);
   assert.equal(h.talk(N.DREZEL, MAUSOLEUM), 'repairing-the-barrier');
+  h.say(...FIFTY);
   assert.equal(h.wire(), 10, 'varp 302 = 60 minus the 50 essence owed');
 
   player.inventory.adds(I.RUNE_ESSENCE, 28);
@@ -415,9 +441,9 @@ test('the route sends live varp 302 values from start to completion', () => {
   assert.equal(h.talk(N.DREZEL, MAUSOLEUM), 'giving-drezel-the-last-of-the-essence');
   h.emit('npc-dialogue:action', { npcId: N.DREZEL, stepId: '4daSZa', kind: 'message' });
   assert.equal(player.inventory.getAmount(I.PURE_ESSENCE), 3, 'only the 22 still owed are taken');
-  assert.equal(h.wire(), 60, 'the last essence takes varp 302 to 60 (capture tick 13457)');
+  assert.equal(h.wire(), 59, 'the last essence takes varp 302 to 59 (rsprox.com f1af1a45 tick 1855)');
   h.emit('npc-dialogue:action', { npcId: N.DREZEL, stepId: '5wj46V', kind: 'action' });
-  assert.equal(h.wire(), 60, 'and "Quest complete!" keeps it there');
+  assert.equal(h.wire(), 60, 'and "Quest complete!" to 60 (tick 1884)');
   assert.ok(h.quest.isComplete(player));
   assert.deepEqual(player.xp, [[core.Skill.PRAYER.getIndex(), 1406]]);
   assert.equal(player.inventory.getAmount(I.WOLFBANE), 1);
@@ -492,18 +518,19 @@ test('saves from before the cell and coffin stages keep their meaning', () => {
   assert.equal(h.wire(), 8);
   assert.equal(h.talk(N.DREZEL), 'after-drezel-is-freed-and-the-vampyre-is-sealed-talking-to-drezel-again');
   assert.equal(h.talk(N.DREZEL, MAUSOLEUM), 'repairing-the-barrier');
+  h.say(...FIFTY);
   assert.equal(h.stage(), 55);
 });
 
 test('in-quest monument Study opens the quest monument window for every inscription', () => {
   const inscriptions = [
-    [O.MONUMENT, 'Saradomin is the vessel that keeps us safe from harm.', I.GOLDEN_POT],
-    [O.MONUMENT_2, 'Saradomin is the hammer that crushes evil everywhere.', I.GOLDEN_HAMMER],
-    [O.MONUMENT_3, 'Saradomin is the delicate touch that brushes us with love.', I.GOLDEN_FEATHER],
-    [O.MONUMENT_4, 'Saradomin is the needle that binds our lives together.', I.GOLDEN_NEEDLE],
-    [O.MONUMENT_5, 'Saradomin is the key that unlocks the mysteries of life.', I.IRON_KEY],
-    [O.MONUMENT_6, 'Saradomin is the spark that lights the fire in our hearts.', I.GOLDEN_TINDERBOX],
-    [O.MONUMENT_7, 'Saradomin is the light that shines throughout our lives.', I.GOLDEN_CANDLE],
+    [O.MONUMENT, 'Saradomin is the<br>vessel that<br>keeps us safe<br>from harm.', I.GOLDEN_POT],
+    [O.MONUMENT_2, 'Saradomin is the<br>hammer that<br>crushes evil<br>everywhere.', I.GOLDEN_HAMMER],
+    [O.MONUMENT_3, 'Saradomin is the<br>delicate touch<br>that brushes us<br>with love.', I.GOLDEN_FEATHER],
+    [O.MONUMENT_4, 'Saradomin is the<br>needle that binds<br>our lives<br>together.', I.GOLDEN_NEEDLE],
+    [O.MONUMENT_5, 'Saradomin is the<br>key that unlocks<br>the mysteries<br>of life.', I.IRON_KEY],
+    [O.MONUMENT_6, 'Saradomin is the<br>spark that lights<br>the fire in<br>our hearts.', I.GOLDEN_TINDERBOX],
+    [O.MONUMENT_7, 'Saradomin is the<br>light that shines<br>throughout<br>our lives.', I.GOLDEN_CANDLE],
   ];
   for (const [objectId, text, emblem] of inscriptions) {
     const h = harness();
@@ -511,7 +538,7 @@ test('in-quest monument Study opens the quest monument window for every inscript
     h.object('Monument', 'Study', objectId, 3423, 9890, 0);
     assert.deepEqual(h.player.interfaces, [MONUMENT_WINDOW], `monument ${objectId} opens 272`);
     assert.deepEqual(h.player.strings, [[MONUMENT_WINDOW_TEXT_UID, text]], 'only 272:7 gets the inscription');
-    assert.deepEqual(h.player.itemsOnInterfaces, [[MONUMENT_WINDOW_ITEM_UID, emblem, 1]],
+    assert.deepEqual(h.player.itemsOnInterfaces, [[MONUMENT_WINDOW_ITEM_UID, emblem, MONUMENT_WINDOW_ITEM_ZOOM]],
       `monument ${objectId} shows its canonical emblem on 272:8`);
     assert.deepEqual(h.player.statements, [], 'in-quest Study does not use messagebox 229');
   }
@@ -523,8 +550,8 @@ test('monuments guard their items until the coffin is sealed and give one souven
   h.object('Monument', 'Study', O.MONUMENT_5, 3427, 9894, 0);
   assert.deepEqual(h.player.interfaces, [MONUMENT_WINDOW]);
   assert.deepEqual(h.player.strings.at(-1),
-    [MONUMENT_WINDOW_TEXT_UID, 'Saradomin is the key that unlocks the mysteries of life.']);
-  assert.deepEqual(h.player.itemsOnInterfaces.at(-1), [MONUMENT_WINDOW_ITEM_UID, I.IRON_KEY, 1]);
+    [MONUMENT_WINDOW_TEXT_UID, 'Saradomin is the<br>key that unlocks<br>the mysteries<br>of life.']);
+  assert.deepEqual(h.player.itemsOnInterfaces.at(-1), [MONUMENT_WINDOW_ITEM_UID, I.IRON_KEY, MONUMENT_WINDOW_ITEM_ZOOM]);
   h.player.inventory.adds(I.HAMMER, 2);
   assert.ok(h.useOn(I.HAMMER, O.MONUMENT_2, 3423, 9895, 0));
   assert.equal(h.player.inventory.getAmount(I.GOLDEN_HAMMER), 1);
@@ -669,7 +696,8 @@ test('the temple monks punch, and now and then cast the spells the captures show
   const { ids, ctor } = h.combatProviders.at(-1);
   assert.deepEqual([...ids].sort((a, b) => a - b), [3484, 3485, 3486, 16271, 16272, 16273]);
   let accurate = true;
-  const run = (npcId, roll) => {
+  const run = (npcId, roll, pick = roll) => {
+    const rolls = [roll, pick];
     const method = new ctor();
     const log = [];
     let cast = null;
@@ -678,16 +706,16 @@ test('the temple monks punch, and now and then cast the spells the captures show
     method.magic.hits = () => [{ isAccurate: () => accurate, withoutHitsplat: () => log.push('no splat') }];
     const npc = { getId: () => npcId, getCombat: () => ({ setCastSpell: (s) => { cast = s; }, getSelectedSpell: () => cast }) };
     const original = Math.random;
-    Math.random = () => roll;
+    Math.random = () => rolls.shift();
     try { method.start(npc, {}); } finally { Math.random = original; }
     return { method, npc, log, cast: () => cast };
   };
   assert.deepEqual(run(3484, 0.9).log, ['melee'], 'most swings are punches');
-  assert.deepEqual(run(3484, 0.12).log, ['melee'], '3484 casts about 3 swings in 26');
-  assert.deepEqual(run(3485, 0.24).log, ['magic'], '3485 casts about 5 swings in 20');
+  assert.deepEqual(run(3484, 0.18).log, ['melee'], '3484 casts 13 swings in 76');
+  assert.deepEqual(run(3485, 0.17).log, ['magic'], '3485 casts 11 swings in 64');
   assert.equal(run(3484, 0.9).method.attackDistance(), 1);
 
-  // 3485 casts Weaken or Confuse; Weaken is the first entry.
+  // Weaken is the first entry.
   const weaken = run(3485, 0);
   assert.deepEqual(weaken.log, ['magic']);
   const lines = [];
@@ -714,7 +742,7 @@ test('the temple monks punch, and now and then cast the spells the captures show
   assert.equal(levels.get(core.Skill.STRENGTH), 26, 'strength 28 -> 26 as captured');
 
   // The hooded monk's spell is Fire Bolt, which still hits.
-  const bolt = run(3486, 0);
+  const bolt = run(3486, 0, 0.99);
   assert.deepEqual(bolt.log, ['magic']);
   assert.equal(bolt.cast().spellEffect === core.CombatSpells.FIRE_BOLT.spellEffect, true, 'Fire Bolt keeps its own effect');
   bolt.method.hits(bolt.npc, target);
@@ -732,9 +760,9 @@ test('the monks\' spells fly and land on the captured cycles and ticks', () => {
   // [npc, roll picking the spell, projectile, launch, end, cast gfx, impact gfx, hit delay]
   const cases = [
     [3485, 0, 106, 44, 60, 105, 107, 2],
-    [3485, 0.99, 103, 61, 90, 102, 104, 3],
+    [3485, 0.5, 103, 61, 90, 102, 104, 3],
     [3484, 0.99, 109, 51, 90, 108, 110, 3],
-    [3486, 0, 127, 51, 90, 126, 128, 3],
+    [3486, 0.99, 127, 51, 90, 126, 128, 3],
   ];
   for (const [npcId, pick, projectile, launch, end, castGfx, impactGfx, delay] of cases) {
     const method = new ctor();

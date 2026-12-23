@@ -22,6 +22,8 @@
  * (the bank when full) when they log out; a teleport or walk-away cancels the east exit.
  */
 
+const { died, landing } = require("../world/Landing");
+
 /** Cache inviswall (gameval `inviswall`); nameless, so it has no ObjectIdentifiers constant. */
 const INVISWALL = 38848;
 const DOOR_X = 2491;
@@ -201,7 +203,7 @@ function shutDoor(doorId) {
 
 /** Still at the door's east side: a teleport or walk-away during the exit cancels it (Ours). */
 function stillBeside(player, middle) {
-  if (player.isRegistered?.() === false) return false;
+  if (player.isRegistered?.() === false || died(player)) return false;
   const at = player.getLocation();
   return at.getZ() === middle.getZ() && at.getX() === middle.getX() && Math.abs(at.getY() - middle.getY()) <= 1;
 }
@@ -217,8 +219,8 @@ function letOut(player, doorId, row) {
       openDoors.delete(doorId);
       if (!stillBeside(player, middle)) return;
       openDoor(doorId, row, EXIT_SHUT_TICKS, true);
-      core.TaskManager.submit(new core.ForceMovementTask(player, 1,
-        new core.ForceMovement(middle.clone(), new core.Location(-2, 0, 0), 0, 30, 3, WALK_ANIMATION)));
+      core.TaskManager.submit(landing(new core.ForceMovementTask(player, 1,
+        new core.ForceMovement(middle.clone(), new core.Location(-2, 0, 0), 0, 30, 3, WALK_ANIMATION)), player));
     });
   });
 }

@@ -1,0 +1,5 @@
+{
+  "item": "Quests/The Ascent of Arceuus",
+  "note": "2026-12-23, branch fix/ascent-of-arceuus-rsprox-parity: the completion scroll has live's lines, model, zoom, place and jingle, varbit 7857 goes on with it, and Lord Trobin's last line and usual menu wait until it is closed: rsprox.com c8df92f4cf4b4463ae64a527ce666da5 ticks 1925-1930, 521d9861c8cf4d6b88f819b244ae9ee6 ticks 1875-1880, ec0ac4a8dcc448f7881f9295ec3c5f49 ticks 4988 and 5024, 58d96786c5ea4535bc5b0f6f51a45e55 ticks 2405-2409, f9557f420da644d390b337c3608a4ee9 ticks 16183-16186 and 3191da8428044e688cba2c652e1a1eee ticks 6522 and 7593 (revisions 242 and 243, normal worlds). Not sent, as shared quest code: the run energy refill, the silenced music, the recent-quests varps and the quest rating prompt. Verified by server/tests/ascent-of-arceuus-completion.test.cjs. Task statuses unchanged.",
+  "implementedIn": ["server/tests/ascent-of-arceuus-completion.test.cjs"]
+}

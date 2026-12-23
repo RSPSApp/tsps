@@ -40,7 +40,7 @@ const SEARCHED_VARBIT = "zep_already_searched";
 /** Players with the map open -> { from, npcId, at }. */
 const openMaps = new WeakMap();
 /** Players mid-flight -> their flight. */
-const flights = new WeakMap();
+const flights = new Map();
 /** Arrival payloads created only by a passenger flight that completed its landing. */
 const passengerArrivals = new WeakSet();
 
@@ -317,6 +317,15 @@ function logout({ player }) {
   flights.get(player)?.land(true);
 }
 
+/** A server stop saves everyone without a logout: the flights land, and the map and the fade go. */
+function landEveryone() {
+  for (const [player, flight] of [...flights]) {
+    flight.land(true);
+    player.getPacketSender().sendInterfaceRemoval();
+    Common.closeFade(player);
+  }
+}
+
 function login({ player }) {
   Common.sendRoutes(player);
   sendSearched(player);
@@ -343,8 +352,9 @@ function attach(api) {
   api.onCustomEvent("interface:closed", mapClosed);
   api.onPlayerLogin(login);
   api.onPlayerLogout(logout);
+  api.onServerShutdown(landEveryone);
 }
 
 module.exports = {
-  attach, openMap, flyNpc, useBasket, onAction, chooseDestination, travel, fly, logout, login, flying, weightKg, isPassengerArrival,
+  attach, openMap, flyNpc, useBasket, onAction, chooseDestination, travel, fly, logout, landEveryone, login, flying, weightKg, isPassengerArrival,
 };

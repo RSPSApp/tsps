@@ -21,6 +21,9 @@
  * Milli, 24 need clearance, 25 clerk permission, 26 hangover cure, 27 cured
  * Bravek (warrant), 28 freed Elena, 29 complete, 30 read scroll.
  */
+
+const { died, aboard } = require("../../world/Landing");
+
 module.exports = function registerPlagueCityQuest(api) {
   const {
     Skill, Equipment, ItemIdentifiers, NpcIdentifiers, ObjectIdentifiers, Animation, Sound, Sounds, Location,
@@ -234,6 +237,11 @@ module.exports = function registerPlagueCityQuest(api) {
   const tile = ([x, y, z = 0]) => new Location(x, y, z);
   const sound = (player, id) => Sounds.sendSound(player, new Sound(id, 1, 0, 0));
   const later = (player, ticks, fn) => TaskManager.submit(new CountdownTask(player, ticks, fn));
+  /** A way that ends without its landing: the player died on it. */
+  const stayed = (player) => {
+    fadeIn(player);
+    player.getMovementQueue().setBlockMovement(false);
+  };
   const statement = (player, text) => StatementDialogue.send(player, text);
   function itemBox(player, itemId, text) {
     player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new ItemStatementDialogue(0, itemId, text)));
@@ -836,6 +844,7 @@ module.exports = function registerPlagueCityQuest(api) {
     statement(player, text);
     later(player, 3, () => {
       digging.delete(player);
+      if (died(player)) return stayed(player);
       quest.setStage(player, STAGE_TUNNEL_OPEN);
       player.moveTo(tile(SEWER_LANDING));
       fadeIn(player);
@@ -968,12 +977,14 @@ module.exports = function registerPlagueCityQuest(api) {
     player.setForceMovement(new ForceMovement(from, new Location(0, PIPE_INSIDE[1] - PIPE_FOOT[1], 0), 30, 126, 2, PIPE_SQUEEZE_ANIMATION));
     player.performAnimation(new Animation(PIPE_SQUEEZE_ANIMATION, 30));
     sound(player, SQUEEZE_SOUND);
+    const inPipe = aboard(player);
     later(player, 1, () => {
       player.setForceMovement?.(null);
       fadeOut(player);
       statement(player, text);
     });
     later(player, 6, () => {
+      if (!inPipe()) return stayed(player);
       player.moveTo(tile(WEST_ARDOUGNE_MANHOLE_EXIT));
       if (!manholeOpen()) setManhole(true);
       sound(player, MANHOLE_OPEN_SOUND);
@@ -1029,6 +1040,7 @@ module.exports = function registerPlagueCityQuest(api) {
     fadeOut(player);
     statement(player, text);
     later(player, 3, () => {
+      if (died(player)) return stayed(player);
       player.moveTo(tile(MANHOLE_LANDING));
       fadeIn(player);
       statement(player, text);
@@ -1055,9 +1067,10 @@ module.exports = function registerPlagueCityQuest(api) {
     player.getMovementQueue().reset().setBlockMovement(true);
     player.performAnimation(new Animation(MUD_PILE_CLIMB_ANIMATION));
     later(player, 1, () => {
+      player.getMovementQueue().setBlockMovement(false);
+      if (died(player)) return;
       player.getPacketSender().sendTypedMessage(api.core.ChatType.SPAM, message);
       player.moveTo(tile(destination));
-      player.getMovementQueue().setBlockMovement(false);
     });
   }
 

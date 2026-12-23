@@ -1,0 +1,4 @@
+{
+  "item": "Quests/Fishing Contest",
+  "note": "2026-12-23, branch fix/fishing-contest-rsprox-parity: the chat says \"You've started a new quest: Fishing Contest\" on the tick the dwarf hands over the pass, as all six public recordings do. https://rsprox.com/recordings/4562c610668e49d4937365bd039b972d/?from=530&to=534#t532 Verified by server/tests/fishing-contest-capture.test.cjs. Task statuses are unchanged."
+}

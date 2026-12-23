@@ -4,6 +4,7 @@
  * family, the hidden room beneath the kitchen with its lock-picking chest and the dusty scroll,
  * and the last report to the guard.
  */
+const { died } = require("../../world/Landing");
 const { createQuestLockpicking } = require("../QuestLockpicking");
 const { questStartMessage } = require("../QuestRuntime");
 const { STAGE, EVIDENCE, TOLD, FAMILY, ATTRIBUTE } = require("./Stages.SecretsOfTheNorth");
@@ -353,6 +354,7 @@ module.exports = function createMansion(ctx) {
   function movePassage(player, destination, onArrival) {
     scenes.fade(player, true);
     ctx.later(player, 2, () => {
+      if (died(player)) return;
       player.moveTo(new Location(...destination));
       onArrival?.();
     });

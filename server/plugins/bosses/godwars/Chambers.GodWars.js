@@ -16,6 +16,7 @@
  *   and not in combat; Teleport leaves the chamber, in combat too (Wiki). The lines, the shared
  *   cooldown and the teleport's ticks are recorded (Common.prayAtAltar / altarTeleport).
  */
+const { died } = require("../../world/Landing");
 const fs = require("fs");
 const path = require("path");
 const Combat = require("./Combat.GodWars");
@@ -205,7 +206,7 @@ function leaveChamber(player, faction, area) {
     return;
   }
   Common.swingDoor(faction);
-  Common.later(1, () => player.isRegistered() && player.moveTo(Common.toLocation(faction.door.outside)));
+  Common.later(1, () => player.isRegistered() && !died(player) && player.moveTo(Common.toLocation(faction.door.outside)));
 }
 
 function openDoor({ player, objectId }) {
@@ -223,7 +224,7 @@ function openDoor({ player, objectId }) {
   if (!payEntry(player, faction)) return true;
   player.getMovementQueue().reset();
   Common.swingDoor(faction);
-  Common.later(1, () => player.isRegistered() && player.moveTo(Common.toLocation(faction.door.inside)));
+  Common.later(1, () => player.isRegistered() && !died(player) && player.moveTo(Common.toLocation(faction.door.inside)));
   return true;
 }
 
@@ -247,7 +248,7 @@ function startInstance({ player, objectId }) {
   const { overlay } = Common.data;
   player.getPacketSender().sendClientScript(overlay.faderScript, 1, 0, 1, (overlay.group << 16) | overlay.fader);
   Common.later(1, () => {
-    if (!player.isRegistered()) return;
+    if (!player.isRegistered() || died(player)) return;
     end(player);
     const area = new (instanceClass())(faction, player);
     instances.set(player, area);

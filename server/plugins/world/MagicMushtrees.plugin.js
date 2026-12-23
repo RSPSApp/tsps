@@ -19,6 +19,7 @@
 const fs = require("fs");
 const path = require("path");
 const { maySetOff, tileOf } = require("./LastClick");
+const { aboard } = require("./Landing");
 
 const INTERFACE = 608;
 const MENU_ATTRIBUTE = "magic-mushtrees:from";
@@ -102,6 +103,7 @@ function crawlTo(player, landing) {
   fade(player, true);
   const movement = player.getMovementQueue();
   movement.setBlockMovement(true).reset();
+  const stillAboard = aboard(player);
   let tick = 0;
   TaskManager.submit(new (class extends Task {
     constructor() { super(1, player, false); }
@@ -111,7 +113,7 @@ function crawlTo(player, landing) {
         this.stop();
         return;
       }
-      if (tick === MOVE_TICKS) player.moveTo(new Location(landing[0], landing[1], landing[2]));
+      if (tick === MOVE_TICKS && stillAboard()) player.moveTo(new Location(landing[0], landing[1], landing[2]));
       if (tick === FADE_IN_TICKS) {
         movement.setBlockMovement(false);
         fade(player, false);

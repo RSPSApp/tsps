@@ -1,0 +1,7 @@
+{
+  "item": "Quests/Priest in Peril",
+  "note": "2026-12-23, branch fix/priest-in-peril-rsprox-parity: The essence hand-in and the completion follow rsprox.com recordings on normal worlds from 8 November to 6 December (f1af1a4548214cc99975ccd2dddb7d5f t1245-1989, cd06b7e1b28f4a0b89f455018a1cbbd6 t2182-2277, e68afb9808ff4aff87ca11799ccae242 t1114-1720, fe1eb0e6708f4afc83d109e92ec258de t2151-2176, ff298b272aa3422bacb43862f3a02bec t19989-20010): varp 302 is 59 with the last essence and 60 on completion, essence can be used on Drezel, the scroll opens with the completion as live words it, and the talk goes on when it closes. What the last question leads to is in no public recording read. Verified by server/tests/priest-in-peril-hand-in.test.cjs. All task statuses remain done.",
+  "implementedIn": [
+    "server/tests/priest-in-peril-hand-in.test.cjs"
+  ]
+}

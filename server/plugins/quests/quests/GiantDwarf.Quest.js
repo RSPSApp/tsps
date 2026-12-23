@@ -65,6 +65,7 @@ module.exports = function registerGiantDwarfQuest(api) {
   const { registerQuest, startTranscript, loadTranscripts } = require("../QuestRuntime");
   const { createQuestScenes } = require("../QuestScenes");
   const { maySetOff, placeOf } = require("../../world/LastClick");
+  const { aboard } = require("../../world/Landing");
   const { journal } = require("../giantdwarf/Journal.GiantDwarf");
 
   // ==========================================================================
@@ -1903,11 +1904,12 @@ const AXE_PICKUP_VARIANT = "an-axe-fit-for-a-king-talking-to-santiri-again-tryin
     mq.setBlockMovement(true).reset();
     const hold = mq.getBlockMovementGeneration();
     const here = () => player.isRegistered?.() !== false;
+    const stillAboard = aboard(player);
     fade(player, true);
     TaskManager.submit(new CountdownTask(key, BOAT_RIDE_BUSY_TICKS, () => here() && sender.sendVarbit(BUSY_VARBIT, 1)));
     TaskManager.submit(new CountdownTask(key, BOAT_RIDE_MOVE_TICKS, () => {
       // A death or teleport that took its own hold ends the ride where the player is.
-      if (!here() || mq.getBlockMovementGeneration() !== hold) return;
+      if (!here() || mq.getBlockMovementGeneration() !== hold || !stillAboard()) return;
       player.sendMessage(message);
       player.moveTo(destination.clone());
     }));

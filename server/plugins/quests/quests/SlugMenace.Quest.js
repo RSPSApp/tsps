@@ -24,6 +24,9 @@
  *
  * Saves from the older plugin (its own stage numbers) are converted once at login (STAGE_FORMAT).
  */
+
+const { died } = require("../../world/Landing");
+
 module.exports = function registerSlugMenaceQuest(api) {
   const {
     Animation,
@@ -1106,6 +1109,7 @@ module.exports = function registerSlugMenaceQuest(api) {
     player.performAnimation(new Animation(ANIM_SIDESTEP));
     player.getPacketSender().sendSound(SOUND_SQUEEZE, 1, 0);
     later(player, ticks, () => {
+      if (died(player)) return;
       player.performAnimation(new Animation(-1));
       player.moveTo(new Location(tile.x, tile.y, tile.z));
     });

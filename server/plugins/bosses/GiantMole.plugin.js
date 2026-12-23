@@ -65,6 +65,7 @@
  */
 
 const Darkness = require("../world/Darkness.plugin");
+const { died } = require("../world/Landing");
 
 /** cws_warning_3 (568): "This area is very dark. Do not extinquish your light source!" */
 const MOLE_LAIR_WARNING = 3;
@@ -209,7 +210,7 @@ function digIn(core, player, ticks) {
   task.execute = () => {
     task.stop();
     diggingIn.delete(player);
-    if (player.isRegistered?.() === false) return;
+    if (player.isRegistered?.() === false || died(player)) return;
     player.moveTo(new Location(MOLE_LAIR_ENTRANCE.x, MOLE_LAIR_ENTRANCE.y, 0));
     player.getPacketSender().sendTypedMessage(core.ChatType.SPAM, DROPPED_IN_MESSAGE);
   };

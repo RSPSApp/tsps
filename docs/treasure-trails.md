@@ -769,6 +769,9 @@ PR #890 review verification independently decoded RSProx recordings
   - the Mogre Camp map dug;
   - Sherlock's hand-over and his "bring it to me" line before the task, on several Sherlock steps.
 - The six elite maps were matched in captures against the Wiki's images.
+- `tests/treasure-trails-withheld-steps.test.cjs` loads every plugin. It checks the two steps kept from some
+  players (`Withheld.TreasureTrails.js`), by quest stage and by Ironman mode, and which weapons reach the
+  Armadylean guard, who flies (`Wizards.TreasureTrails.js`).
 - `tests/treasure-trails-master.test.cjs` covers every master row. It checks:
   - the one-item meta trail (6-8 steps) and exactly the rows not rolled yet;
   - both box kinds, each master image's 24 pieces and its own box;

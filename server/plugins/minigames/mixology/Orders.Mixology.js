@@ -25,8 +25,10 @@
  *   "You deposit some <col=6800bf>Alco-augmentator</col> and fulfil an order." (or ", but fail
  *   to fulfil an order.") per potion, the resin varps, "You are rewarded <col=0000b2>336</col>/
  *   <col=06600c>448</col>/<col=e00a19>0</col>. You now have ...", every order cleared and
- *   re-drawn on the same tick, varbit 11334 (orders since the last digweed) up by one, a
- *   mm_conveor_travel_<potion> projectile per potion along the belt, and an invisible NPC
+ *   re-drawn on the same tick, varbit 11334 (orders since the last digweed) up by one, one
+ *   mm_conveor_travel_<potion> projectile along the belt however many potions go in, for the
+ *   potion the first "You deposit some" names (two or three at once, Leagues worlds only, read
+ *   by the maintainers: 1107, tick 8859; 4202, tick 126; 4209, tick 78), and an invisible NPC
  *   (13919) on the belt that says "<col=389cff>+336 Mox</col>   <col=11ff00>+448 Aga</col>"
  *   for ten ticks. Everyone up to three map zones from the belt, so also in the lobby, is
  *   sent the projectile (another player's hand-in: 4186, ticks 112 and 176; 4187, ticks 38, 42
@@ -158,9 +160,9 @@ function rewardMessage(player, gained) {
   return `You are rewarded ${part(gained)}. You now have ${part(now)}.`;
 }
 
-/** The "+N Mox" text over the belt, carried by an invisible NPC for ten ticks. */
+/** The "+N Mox" text over the belt, carried for ten ticks by an invisible NPC only this player has. */
 function showChatter(player, resin) {
-  const npc = Shared.api().spawnNpc({ id: Shared.NPC.CONVEYOR_CHATTER, x: Shared.LOC.CONVEYOR.x, y: Shared.LOC.CONVEYOR.y, z: Shared.LAB.z, wanderRadius: 0, owner: player });
+  const npc = Shared.api().spawnNpc({ id: Shared.NPC.CONVEYOR_CHATTER, x: Shared.LOC.CONVEYOR.x, y: Shared.LOC.CONVEYOR.y, z: Shared.LAB.z, wanderRadius: 0, owner: player, ownerOnly: true });
   if (!npc) return;
   const text = chatterText(resin);
   Shared.later(1, () => npc.forceChat(text));
@@ -233,7 +235,7 @@ function fulfil({ player }) {
   Shared.animate(player, "human_pickuptable_walkmerge");
   Shared.sound(player, SOUND_DEPOSIT, SOUND_DEPOSIT_DELAY);
   if (filled > 0) Shared.sound(player, SOUND_ORDER_FILLED, SOUND_ORDER_FILLED_DELAY);
-  for (const deposit of deposits) sendAlongBelt(player, deposit.entry);
+  sendAlongBelt(player, deposits[0].entry);
   showChatter(player, gained);
   Digweed.afterHandIn(player);
 }

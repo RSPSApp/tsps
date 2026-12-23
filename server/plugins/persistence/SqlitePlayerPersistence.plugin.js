@@ -5,7 +5,7 @@ const { Worker } = require("worker_threads");
 const { PrayerData } = require("../../src/main/typescript/elvarg/game/content/PrayerHandler");
 const { Skills } = require("../../src/main/typescript/elvarg/game/content/skill/SkillManager");
 const { PlayerPersistence } = require("../../src/main/typescript/elvarg/game/entity/impl/player/persistence/PlayerPersistence");
-const { MAIN_PROFILE, profileStorageKey, SaveLinks } = PlayerPersistence;
+const { MAIN_PROFILE, profileStorageKey, SaveLinks, SavesUnavailableError } = PlayerPersistence;
 const { PlayerSave } = require("../../src/main/typescript/elvarg/game/entity/impl/player/persistence/PlayerSave");
 const { Item } = require("../../src/main/typescript/elvarg/game/model/Item");
 const { Location } = require("../../src/main/typescript/elvarg/game/model/Location");
@@ -50,18 +50,24 @@ class SqlitePlayerPersistence extends PlayerPersistence {
 
     fs.mkdirSync(path.dirname(SqlitePlayerPersistence.DATABASE_PATH), { recursive: true });
     this.database = new DatabaseSync(SqlitePlayerPersistence.DATABASE_PATH);
-    this.database.exec(`
-      PRAGMA journal_mode = WAL;
-      PRAGMA foreign_keys = ON;
-      PRAGMA busy_timeout = 5000;
-      PRAGMA synchronous = NORMAL;
+    // The wait comes first: switching to WAL needs the file too, and fails at once without it.
+    try {
+      this.database.exec(`
+        PRAGMA busy_timeout = 5000;
+        PRAGMA journal_mode = WAL;
+        PRAGMA foreign_keys = ON;
+        PRAGMA synchronous = NORMAL;
 
-      CREATE TABLE IF NOT EXISTS player_saves (
-        username TEXT PRIMARY KEY,
-        save_json TEXT NOT NULL,
-        updated_at TEXT NOT NULL
-      );
-    `);
+        CREATE TABLE IF NOT EXISTS player_saves (
+          username TEXT PRIMARY KEY,
+          save_json TEXT NOT NULL,
+          updated_at TEXT NOT NULL
+        );
+      `);
+    } catch (error) {
+      this.database.close();
+      throw error;
+    }
     this.findSave = this.database.prepare(
       "SELECT save_json AS saveJson FROM player_saves WHERE username = ?"
     );
@@ -989,7 +995,12 @@ module.exports = {
   description: "Saves players to a SQLite database (data/saves/players.sqlite) and can import older JSON character saves.",
   register(api) {
     SkillManager = api.getSkillManager();
-    const persistence = new SqlitePlayerPersistence();
+    let persistence;
+    try {
+      persistence = new SqlitePlayerPersistence();
+    } catch (error) {
+      throw new SavesUnavailableError(SqlitePlayerPersistence.DATABASE_PATH, error);
+    }
     api.setPlayerPersistence(persistence);
     api.log("registered", {
       databasePath: path.relative(process.cwd(), SqlitePlayerPersistence.DATABASE_PATH),

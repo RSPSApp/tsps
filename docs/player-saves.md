@@ -267,6 +267,7 @@ The SQLite backend writes on its own thread (`plugins/persistence/SaveWorker.Sql
 - **When the disk fails a player's save** (it is full, for example), the backend keeps it in memory: `load()` and `exists()` read it, their next stored save replaces it, and a shutdown writes it once more, never over a newer save. Players saved together (a trade) stay joined until one write of theirs is stored: a save of either takes the other's newest state along, also while the trade's own write is still on its way. When that state is refused, the save goes again with the other's last state that could be stored, so the trade stays whole and only the refused character gets a recovery file. A trade is never stored on one side: if one side's save for it can't be stored at all, neither is. The JSON backend keeps failed saves too, each on its own. A hard kill before then loses them.
 - **`flush()`** waits for the writer; shutdown awaits it. It reports a save the writer refused (failed validation) until that player's next save succeeds; the refused save writes nothing, so their previous save stays.
 - **If the writer dies,** a new one is started and gets every unanswered save again, stored in one transaction, so no older save stands beside a newer one. After three consecutive startup failures, `flush()` reports failure and queued snapshots stay in memory. The next save retries the worker. Disk writes never fall back to the game thread.
+- **When another process holds the database,** each opening waits for it, up to 5 seconds. A database the server still can't open stops the startup (`Could not open the player saves at …`, exit code 1), so the world never runs on another backend's saves, or without any.
 - **A hard kill** loses queued snapshots and online changes that have not yet triggered a save; a fast writer does not protect progress between autosaves.
 - **Saves are stored without indentation** (loading doesn't care), about half the size.
 
@@ -345,5 +346,7 @@ yarn saves:rollback --before ... --player "Some name"        # one player
 `tests/recovery-login.test.cjs`: characters kept out by a recovery file, through real logins.
 
 `tests/shutdown-recovery.test.cjs`: recovery files, and saves the disk failed, through the real shutdown.
+
+`tests/save-database-open-wait.test.cjs`: a start while another process holds the database, for a moment and for longer than the wait.
 
 `tests/player-save-unused-attributes.test.cjs`: attributes a world doesn't register, across server processes that share one SQLite database.

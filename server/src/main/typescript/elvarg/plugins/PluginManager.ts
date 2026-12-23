@@ -8,6 +8,7 @@ import { CustomInterfaceRegistry } from "../game/interfaces/CustomInterfaceRegis
 import * as fs from "fs";
 import * as path from "path";
 import { GameConstants, WorldProfileConflictError } from "../game/GameConstants";
+import { SavesUnavailableError } from "../game/entity/impl/player/persistence/PlayerPersistence";
 import { PluginContext } from "./PluginContext";
 import { isMembersWorld, readWorldConfig } from "../game/definition/WorldDefinition";
 import {
@@ -2738,8 +2739,8 @@ export class PluginManager {
       }
       return api;
     } catch (err) {
-      // A conflicting deployment must reach Server.main's fatal bootstrap catch.
-      if (err instanceof WorldProfileConflictError) throw err;
+      // A conflicting deployment, or saves that can't be opened, must reach Server.main's fatal bootstrap catch.
+      if (err instanceof WorldProfileConflictError || err instanceof SavesUnavailableError) throw err;
       console.error(
         `[plugins] failed to initialize ${path.basename(candidate.pluginPath)}`,
         err

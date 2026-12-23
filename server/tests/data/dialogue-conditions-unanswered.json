@@ -4462,12 +4462,6 @@
     "If the player inputs more than 1:": 1
    }
   },
-  "Selim": {
-   "items": {
-    "If the player has no sq'irkjuice in their inventory": 1,
-    "If the player has sq'irkjuice in their inventory": 1
-   }
-  },
   "Seravel": {
    "items": {
     "If the player has at least 25gp:": 2,

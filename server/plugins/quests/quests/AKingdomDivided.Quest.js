@@ -193,12 +193,12 @@ module.exports = function registerAKingdomDividedQuest(api) {
    */
   const NATIVE_STAGES = new Map([
     [STAGE_STARTED, 4], // talk to Commander Fullore
-    [STAGE_FULLORE_KINGSTOWN, 12], // on to the pub in Lovakengj; live has no such stage and stays at 10 until Fuggy talks
+    [STAGE_FULLORE_KINGSTOWN, 10], // on to the pub in Lovakengj; live has no such stage: 12, where Herbert replaces Veos, comes when Fuggy talks
     [STAGE_FUGGY, 14], // talk to Cabin Boy Herbert
     [STAGE_FULLORE_OUTSIDE, 26], // talk to Martin again
     [STAGE_NOTE, 38], // read Rose's note
     [STAGE_NOTE_READ, 40], // talk to Martin about it
-    [STAGE_SETTLEMENT, 54], // off to the Settlement Ruins, where Martin stands until 56
+    [STAGE_SETTLEMENT, 54], // off to the Settlement Ruins; Martin is there from 52, and in Hosidius until 54
     [STAGE_ASSASSIN, 56], // the assassin at the Settlement Ruins
     [STAGE_SETTLEMENT_DONE, 66], // talk to Martin at the Settlement Ruins
     [STAGE_FAUN, 68], // meet Martin at The Legless Faun

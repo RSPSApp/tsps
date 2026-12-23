@@ -65,6 +65,16 @@ test("no stage of the story is sent as a value Quest Helper has no step for", ()
   values.forEach((v, i) => assert.ok(i === 0 || v >= values[i - 1], `stage ${story[i]} is not sent below the one before it`));
 });
 
+// rsprox.com 832babad1e2b4c2d95c87d16d32050e7: 10 until Fuggy talks.
+test("A Kingdom Divided: Veos is not replaced before Fuggy has been spoken to", () => {
+  const p = player();
+  quest.setStage(p, 11);
+  assert.equal(sent(p), 10);
+  assert.equal(shown(p, 11125), null);
+  quest.setStage(p, 12);
+  assert.equal(shown(p, 11125), "Cabin Boy Herbert");
+});
+
 test("the people of the next meeting stand there: Fullore outside the castle, Martin at The Legless Faun", () => {
   const p = player();
   quest.setStage(p, 25);
@@ -74,13 +84,16 @@ test("the people of the next meeting stand there: Fullore outside the castle, Ma
 });
 
 // rsprox.com 9405d6837b8244138374f753124a1f84: 54 at t5446 until the assassin comes at t6150, 80 at t6845 on the way down.
-test("A Kingdom Divided: Martin is at the Settlement Ruins until the assassin comes, and Rose is found after the way down", () => {
+test("A Kingdom Divided: Martin is still in Hosidius too until the assassin comes at the Settlement Ruins, and Rose is found after the way down", () => {
   const p = player();
   quest.setStage(p, 56);
   assert.equal(sent(p), 54);
-  assert.equal(shown(p, 7609), "Martin Holt");
+  assert.equal(shown(p, 7609), "Martin Holt", "Hosidius");
+  assert.equal(shown(p, 7896), "Martin Holt", "the Settlement Ruins");
   quest.setStage(p, 57);
   assert.equal(sent(p), 56);
+  assert.equal(shown(p, 7609), null);
+  assert.equal(shown(p, 7896), "Martin Holt");
   quest.setStage(p, 82);
   assert.equal(sent(p), 80);
 });
@@ -91,6 +104,7 @@ test("The Curse of Arrav: once Elias is told yes the value is the tomb's, the ca
   assert.equal(at(2), 4);
   assert.equal(at(4), 6);
   assert.equal(formAt(CacheDefinitions.getObject(50583), at(18)), 55779, "Trollweiss Cave with Enter");
+  assert.equal(formAt(CacheDefinitions.getNpc(12105), at(30)), 14129, "Arrav at the fort");
   assert.equal(formAt(CacheDefinitions.getObject(50538), at(50)), 50539, "Pedestal with Take-from");
   assert.equal(formAt(CacheDefinitions.getObject(50538), at(52)), 55777, "the empty Pedestal");
   const values = [2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 30, 32, 34, 38, 42, 44, 46, 48, 50, 52, 56, 58].map(at);

@@ -274,6 +274,7 @@ module.exports = function registerCurseOfArravQuest(api) {
   const ACTION_CODE_KEY_FOUND = "g3M02d"; // "You unlock the chest and find a code key inside."
   const ACTION_ELIAS_RESCUE = "On2cZY"; // "Elias then teleports the player and himself."
   const ACTION_QUEST_COMPLETE = "zKzGTb"; // "Congratulations! Quest complete!"
+  const ACTION_ARRAV_TOLD = "arrav-told"; // ours, after his last line
 
   const ACTION_IDS = new Set([
     ACTION_LEVER_FIRST_PULL,
@@ -291,6 +292,7 @@ module.exports = function registerCurseOfArravQuest(api) {
     ACTION_CODE_KEY_FOUND,
     ACTION_ELIAS_RESCUE,
     ACTION_QUEST_COMPLETE,
+    ACTION_ARRAV_TOLD,
   ]);
   const PAGE_NPC_IDS = new Set([ELIAS_NPC_ID, ARRAV_NPC_ID, GOLEM_GUARD_NPC_ID, ZEMOUREGAL_NPC_ID]);
 
@@ -804,6 +806,9 @@ module.exports = function registerCurseOfArravQuest(api) {
       case ACTION_ELIAS_DEPARTS:
         ensureStage(player, STAGE_ELIAS_DEPARTS);
         return;
+      case ACTION_ARRAV_TOLD:
+        ensureStage(player, STAGE_ARRAV_MET);
+        return;
       case ACTION_TAPESTRY_FOUND:
         if (!baseKeySpent(player) && !held(player, BASE_KEY_ITEM_ID)) {
           player.getInventory().adds(BASE_KEY_ITEM_ID, 1);
@@ -856,8 +861,9 @@ module.exports = function registerCurseOfArravQuest(api) {
     event.handled = true;
     const { player } = event;
     if (!questActive(player)) return true;
-    ensureStage(player, STAGE_ARRAV_MET);
-    startTranscript(api, player, ARRAV_NPC_ID, PAGE, "fort-invasion-talking-to-arrav-in-the-fort");
+    // The quest goes on once he has told it all: whoever leaves early can ask him again.
+    startTranscript(api, player, ARRAV_NPC_ID, PAGE, "fort-invasion-talking-to-arrav-in-the-fort",
+      (steps) => [...steps, { type: "action", id: ACTION_ARRAV_TOLD }]);
     return true;
   }
 
@@ -1279,10 +1285,10 @@ module.exports = function registerCurseOfArravQuest(api) {
   // QH 06da90's 58 is the final reward dialogue; cache DB completes coa at 60.
   // Saved 58 already records that reward, not a dialogue still waiting to be played.
   // A durable stage records what was done; OSRS's value is what comes next. Quest Helper's 2 is still the start talk and its 4 the
-  // way into the tomb, and the cache opens the Trollweiss cave at 20 and empties the pedestal at 54.
+  // way into the tomb, and the cache opens the Trollweiss cave at 20, has Arrav at the fort at 32 only and empties the pedestal at 53.
   const NEXT_PHASE = new Map([
     [STAGE_STARTED, 4], [STAGE_ENTERED_TOMB, 6], [STAGE_DOORS_OPEN, 10], [STAGE_GOLEM_DEAD, 12], [STAGE_JAR_TAKEN, 16],
-    [STAGE_JAR_FILLED, 18], [STAGE_JAR_SHOWN, 20], [STAGE_ARRAV_MET, 34], [STAGE_TAPESTRY_SEARCHED, 36],
+    [STAGE_JAR_FILLED, 18], [STAGE_JAR_SHOWN, 20], [STAGE_AT_FORT, 32], [STAGE_ARRAV_MET, 34], [STAGE_TAPESTRY_SEARCHED, 36],
     [STAGE_METAL_DOORS_OPEN, 52], [STAGE_GRAPPLED, 52], [STAGE_HEART_TAKEN, 54],
   ]);
   function nativeProgress(stage) {

@@ -203,7 +203,7 @@ test('completion uses the cache threshold on varbit 12276 and keeps stage-80 sav
   assert.equal(h.wire(p), 0);
   // The client stores this quest's progress on the native even grid; the durable
   // mid-conversation stages 31, 33, 35 and 41 are values OSRS never sends.
-  const NATIVE = { 10: 10, 14: 14, 20: 20, 22: 22, 30: 30, 31: 32, 32: 32, 33: 34, 35: 36,
+  const NATIVE = { 10: 10, 14: 16, 20: 20, 22: 22, 30: 30, 31: 32, 32: 32, 33: 34, 35: 36,
     40: 40, 41: 42, 44: 44, 48: 48, 50: 50, 52: 52, 56: 56, 78: 78, 79: 80 };
   for (const [durable, native] of Object.entries(NATIVE)) {
     h.quest.setStage(p, Number(durable));
@@ -358,6 +358,7 @@ test('registered mandatory handlers carry a fixture-started route to completion'
   h.fireAction({ player: p, npcId: STRANGER, stepId: 'T6VA-h' });
   assert.equal(p.items.get(I.RANIS_HEAD) ?? 0, 0, 'handing over the head consumes it');
   assert.equal(h.quest.getStage(p), 14);
+  assert.equal(h.wire(p), 16, 'as 1695 has it at the hand-over');
   h.fireAction({ player: p, npcId: STRANGER, stepId: 'evA_XO' });
   assert.equal(h.quest.getStage(p), 20);
 

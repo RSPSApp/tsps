@@ -2,14 +2,16 @@
  * Rag and Bone Man: vinegar into pots, bones into the vinegar, and polishing them on a fire or range, for the bones of
  * both quests. From the same two rev 243 recordings (I and II are their ticks):
  *
- * - A jug of vinegar on a pot: the pot becomes a pot of vinegar and the jug an empty jug, each in its own slot, with
+ * - Products go in the first free slot once what they are made of is gone, but the empty jug stays in its jug's slot (I
+ *   t1092, t1110, t1146-t1153; II t5123, t5340-t5360).
+ * - A jug of vinegar on a pot gives a pot of vinegar and an empty jug, with
  *   synth 1737 and a spam message on the click. With more than one to fill, skillmulti mode 38 asks how many first,
  *   opening on the most; then one a tick, the first on the choice's tick (I t1103-t1110).
  * - A raw bone on a pot of vinegar: every raw bone carried goes in, one a tick from the click, the used one first and
- *   the rest by slot, each in the first pot of vinegar, with synth 1741 (II t5467-t5476). On an empty pot: "You'll need
+ *   the rest by slot, each with the first pot of vinegar, with synth 1741 (II t5467-t5476). On an empty pot: "You'll need
  *   to fill the pot with vinegar first." (I t885).
- * - A potted bone on a fire: human_firecooking and synth 2577 on arrival, the polished bone in the pot's slot and the
- *   empty pot in a free one three ticks later, the next bone's animation a tick after that; the used one first, the
+ * - A potted bone on a fire: human_firecooking and synth 2577 on arrival, the polished bone and then the
+ *   empty pot three ticks later, the next bone's animation a tick after that; the used one first, the
  *   rest by slot (II t5279-t5302). No Cooking experience.
  *
  * Ours: a range animates as it does for cooking (both recordings used fires); with no free slot the empty pot drops to
@@ -51,9 +53,11 @@ function createVinegar(api, common) {
     TaskManager.submit(task);
   }
 
-  function replace(player, from, to) {
+  /** Takes one of each of `from` and puts `to` in the first slot free after that. */
+  function make(player, from, to) {
     const inventory = player.getInventory();
-    inventory.setItem(inventory.getSlotForItemId(from), new Item(to, 1));
+    for (const itemId of from) inventory.setItem(inventory.getSlotForItemId(itemId), new Item(-1, 0));
+    inventory.setItem(inventory.getItems().findIndex((item) => !item || item.getId() < 0), new Item(to, 1));
   }
 
   function spam(player, message, sound) {
@@ -68,8 +72,9 @@ function createVinegar(api, common) {
     let left = count;
     batch(player, () => {
       if (left <= 0 || fillable(player) <= 0) return false;
-      replace(player, JUG_OF_VINEGAR, ItemIdentifiers.JUG);
-      replace(player, POT, POT_OF_VINEGAR);
+      const inventory = player.getInventory();
+      inventory.setItem(inventory.getSlotForItemId(JUG_OF_VINEGAR), new Item(ItemIdentifiers.JUG, 1));
+      make(player, [POT], POT_OF_VINEGAR);
       player.getInventory().refreshItems();
       spam(player, "You pour some vinegar into the pot.", POUR_SOUND);
       return --left > 0;
@@ -103,8 +108,7 @@ function createVinegar(api, common) {
     batch(player, () => {
       const bone = amount(player, POT_OF_VINEGAR) > 0 ? next() : null;
       if (!bone) return false;
-      replace(player, POT_OF_VINEGAR, bone.potted);
-      player.getInventory().deleteNumber(bone.raw, 1);
+      make(player, [bone.raw, POT_OF_VINEGAR], bone.potted);
       player.getInventory().refreshItems();
       const name = api.core.ItemDefinition.forId(bone.raw).getName().toLowerCase();
       spam(player, `You add the ${name} to the pot of vinegar.`, ADD_SOUND);
@@ -156,7 +160,7 @@ function createVinegar(api, common) {
       }
       if (--wait > 0) return true;
       if (amount(player, bone.potted) > 0) {
-        replace(player, bone.potted, bone.polished);
+        make(player, [bone.potted], bone.polished);
         player.getInventory().refreshItems();
         giveReward(player, POT, 1);
         player.sendMessage(`You heat the pot and obtain a polished ${bone.polishedName} bone.`);

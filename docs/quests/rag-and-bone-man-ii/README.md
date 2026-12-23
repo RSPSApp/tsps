@@ -31,10 +31,12 @@ as started or complete.
 
 ## Facts the plugin relies on
 
-- **Start.** Only Rag and Bone Man I is needed. Yes starts it; No changes nothing.
+- **Start.** Only Rag and Bone Man I is needed. Yes starts it; No changes nothing. Below 40 Slayer or 20 Defence (Wiki)
+  a box first warns that skill levels are too low to complete it (rsprox 243/923124 tick 1630 and 243/970714 tick 1794, at
+  15 and 23 Slayer, as read in review; our recording's player had the levels).
 - **Hand-ins.** After each he says whether more, one or no bones are left (II t5316, t5392, t5612). The Wish-list opens the
   long scroll with the names handed in struck through (II t5327).
-- **Completion** (II t5697): 1 Quest Point, 5,000 Prayer XP, and both the ram skull helm and the bonesack. There is no
+- **Completion** (II t5697): 1 Quest Point, 5,000 Prayer XP, jingle 152, and both the ram skull helm and the bonesack. There is no
   choice of one.
 - **Afterwards** he replaces a helm or bonesack that is owned nowhere, and only offers the ones lost (II t5730-t5767).
   Asking about the displays gets "You do not meet all of the requirements to start the Rag and Bone Man III quest."

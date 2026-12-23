@@ -11,7 +11,11 @@
  *   two by slot, or the one. He then says whether more, one or none are left.
  * - After quest II he replaces a lost helm or bonesack and shows the menu again (II t5730-t5767).
  *
+ * - Below 40 Slayer or 20 Defence (Wiki) a box warns before quest II's question (rsprox 243/923124 t1630, 243/970714
+ *   t1794, at 15 and 23 Slayer); it doesn't stop the start.
+ *
  * Ours, where neither recording went:
+ * - A quest I start left before "Bye!", or saved before varp 714 = 2 was sent, moves to 2 on the next talk.
  * - "Could you remind me how to polish bones?" is answered with the recorded words he uses for unpolished bones.
  * - Quest I's partial hand-in uses quest II's recorded lines, and its hints leave out bones already in (the Wiki's
  *   transcript lists only what is owed).
@@ -23,6 +27,8 @@ const { ATTRIBUTE, VARBIT } = require("./Common.RagAndBoneMan");
 
 const SACK_HEAD = 1266; // talking_sack
 const WINE_SHOP = 1383; // shops.json "Wine Shop."
+const START_SECOND = "Start the Rag and Bone Man II quest?";
+const SKILL_WARNING = "Before starting this quest, be aware that one or more of your skill levels are lower than what is required to fully complete it.";
 const POLISH = "ust grab a pot, add some vinegar, stick the bones in, then boil them on a fire or range. I get my vinegar from a Wine Merchant in Draynor called Fortunato.";
 
 /** His hints in the order he gives them (I t353-t357), by the list's names. */
@@ -48,7 +54,7 @@ const run = (action) => ({ type: "action", text: "", run: action });
 const box = (text, ...items) => ({ type: "message", text, box: items.length ? { items } : { statement: true } });
 
 function createTalk(api, common) {
-  const { CountdownTask, ItemIdentifiers, NpcDefinition, NpcIdentifiers, ShopManager, TaskManager } = api.core;
+  const { CountdownTask, ItemIdentifiers, NpcDefinition, NpcIdentifiers, ShopManager, Skill, TaskManager } = api.core;
   const { questStartMessage } = require("../QuestRuntime");
   const { ownsAnywhere } = require("../OwnedItems.Quests");
   const { first, second, flag, setFlag } = common;
@@ -82,6 +88,12 @@ function createTalk(api, common) {
     player.sendMessage(questStartMessage(player, first.quest.name));
   }
 
+  function briefed(player) {
+    if (flag(player, ATTRIBUTE.BRIEFED)) return;
+    setFlag(player, ATTRIBUTE.BRIEFED);
+    common.sendStageI(player);
+  }
+
   const HELP = [
     man("Er...", 592), sack(),
     man("Yes, there is something you could do for me. I'm going to be busy... er...", 568), sack("Mumble."), man(SORTING, 556),
@@ -100,7 +112,7 @@ function createTalk(api, common) {
         me("So you just want me to bring you these bones and that will be that?", 555),
         man("Oh, no. You'll want them nice and sparkling white first. Grab a pot, add some vinegar, stick the bones in, then boil them on a fire or range. I get my vinegar from a Wine Merchant in Draynor called Fortunato.", 591),
         me("Fair enough. In that case, I'll be back later."),
-        run((player) => { setFlag(player, ATTRIBUTE.BRIEFED); common.sendStageI(player); }),
+        run(briefed),
         man("Bye!", 588)),
       option("No.",
         me("No."),
@@ -137,6 +149,7 @@ function createTalk(api, common) {
         sack("Mumblemumble. Mumblemumblemumble."),
         man("I'm collecting bones for the museum. They have asked me to rig up some displays of Second and Third Age creatures so that people can come and... well, look at them.", 591),
         man("I need to get all the bones I need into the right order before I begin, but I've run into a bit of a snag.", 589),
+        me("What sort of a snag?", 554),
         man("Well, I seem to have discovered that I am a few bones short.", 589),
         menu([OFFER_HELP, MUMBLING, LUCK])), leave]),
     ];
@@ -234,6 +247,13 @@ function createTalk(api, common) {
     player.sendMessage(questStartMessage(player, second.quest.name));
   }
 
+  /** Only quest II's own menu asks this; a warned player gets the box first, once a talk. */
+  function warnBeforeSecond(event) {
+    if (!ODD_OLD_MEN.has(event.npcId) || event.prompt !== START_SECOND) return;
+    const skills = event.player.getSkillManager();
+    if (skills.getMaxLevel(Skill.SLAYER) < 40 || skills.getMaxLevel(Skill.DEFENCE) < 20) event.warning = SKILL_WARNING;
+  }
+
   const MORE_BONES = [
     me("What is it?", 575),
     man("Well, while I'm sure I do have all the bones I need now, I do wonder if... well, maybe it might be good to have a few more...", 577),
@@ -251,7 +271,7 @@ function createTalk(api, common) {
       option("No.",
         me("Sorry, but I think one set of bones was enough for me.", 575),
         man("Oh, okay. That is a big shame, but you know where I am if you change your mind.", 611)),
-    ], "Start the Rag and Bone Man II quest?"),
+    ], START_SECOND),
   ];
   const AFTER_FIRST_SCROLL = [
     man("Hmm... You know, while you were out collecting bones, I did do another review of the ones I already had here, and I did notice something...", 577),
@@ -305,6 +325,7 @@ function createTalk(api, common) {
 
   function oddOldManSteps(player) {
     if (!first.complete(player)) {
+      if (first.active(player)) briefed(player);
       return first.active(player)
         ? during(first, man("Oh, hello again. Can I help you with something?", 554), "No. I'm good.")
         : beforeFirst(player);
@@ -404,7 +425,7 @@ function createTalk(api, common) {
     }
   }
 
-  return { dialogueAction, dialogueChoice, dialogueLine, fortunatoVariant, itemOnNpc, scrollClosed, talkToFortunato, talkToOddOldMan };
+  return { dialogueAction, dialogueChoice, dialogueLine, fortunatoVariant, itemOnNpc, scrollClosed, talkToFortunato, talkToOddOldMan, warnBeforeSecond };
 }
 
 module.exports = { createTalk };

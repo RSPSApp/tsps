@@ -58,6 +58,7 @@ function actor(t, attributes = {}, items = []) {
   assert.equal(core.World.getPlayers().add(p), true);
   p.moveTo(new core.Location(OOM_TILE[0], OOM_TILE[1] - 1, 0));
   p.setNeedsPlacement(false);
+  for (const [skill, level] of [['SLAYER', 40], ['DEFENCE', 20]]) p.getSkillManager().setMaxLevel(core.Skill[skill], level);
   for (const [key, value] of Object.entries(attributes)) p.setAttribute(key, value);
   for (const id of items) p.getInventory().adds(id, 1);
   const connection = new ClientConnection(channel);
@@ -73,6 +74,7 @@ function actor(t, attributes = {}, items = []) {
   spy(sender, 'sendTypedMessage', (type, text) => ['chat', type, text]);
   spy(p, 'sendMessage', (text) => ['chat', GAME, text]);
   spy(sender, 'sendSound', (id) => ['sound', id]);
+  spy(sender, 'sendJingle', (id) => ['jingle', id]);
   spy(p, 'performAnimation', (animation) => ['anim', animation?.getId?.()]);
   spy(sender, 'sendConfig', (id, value) => id === 714 && ['varp', id, value]);
   spy(sender, 'sendVarbit', (id, value) => [2044, 2047, 2048, 2049, 16875, 16876].includes(id) && ['varbit', id, value]);
@@ -174,6 +176,9 @@ test('quest I: the opening talk, the mumbling menu and the refusal (I t219-t301)
     'Anything I can do to help?', 'No.']);
   assert.equal(said[0], 'OOM: Oh, hello there. Can I help you with something?');
   assert.equal(said[1], "[Who are you, and what are all these bones doing here?|No. I'm good.]");
+  const snag = said.indexOf('ME: What sort of a snag?');
+  assert.match(said[snag - 1], /run into a bit of a snag\.$/);
+  assert.equal(said[snag + 1], 'OOM: Well, I seem to have discovered that I am a few bones short.');
   assert.ok(said.includes("[Anything I can do to help?|Where is that mumbling coming from?|Well, good luck with that.]"));
   assert.ok(said.includes("[Anything I can do to help?|Well, good luck with that.]"), 'the mumbling is asked once');
   assert.ok(said.includes('Start the Rag and Bone Man I quest? [Yes.|No.]'));
@@ -322,7 +327,7 @@ test('every bone has a potted and a polished form that the plugins know', async 
 });
 
 test('quest I: the last bones end it at varp 714 = 4, and he asks for more once the scroll is closed (I t1430-t1483)', async (t) => {
-  const a = actor(t, { [A.stageI]: 1 }, I_NAMES.map(polishedOf));
+  const a = actor(t, { [A.stageI]: 1, 'quest.rag_and_bone_man_i.briefed': 1 }, I_NAMES.map(polishedOf));
   a.take();
   const said = await a.talk(undefined, ['So about these bones I need to collect...']);
   const box = said.indexOf(`BOX ${polishedOf('GOBLIN_SKULL')},${polishedOf('BEAR_RIBS')}: You give some bones to the Odd Old Man.`);
@@ -334,7 +339,9 @@ test('quest I: the last bones end it at varp 714 = 4, and he asks for more once 
   ]);
   assert.equal(a.slots().every((id) => id === -1), true);
   assert.equal(questI().isComplete(a.p), true);
-  assert.deepEqual(a.take().filter((entry) => entry[0] === 'varp').map((entry) => entry[2]).filter((v, i, all) => v !== all[i - 1]), [3, 4]);
+  const log = a.take();
+  assert.deepEqual(log.filter((entry) => entry[0] === 'varp').map((entry) => entry[2]).filter((v, i, all) => v !== all[i - 1]), [3, 4]);
+  assert.deepEqual(log.filter((entry) => entry[0] === 'jingle'), [['jingle', 152]]);
   a.tick(2);
   assert.equal(a.p.getInterfaceId(), 153, 'the completion scroll');
   await a.send({ type: 'widget_action', widgetId: (153 << 16) | 16, groupId: 153, childId: 16, buttonNum: 1 });
@@ -390,6 +397,7 @@ test('quest II: the last bone gives both rewards and no choice (II t5676-t5697)'
   a.tick(2);
   const said = a.converse();
   assert.equal(said[0], `BOX ${polishedOf('BAT_WING')}: You give a bone to the Odd Old Man.`);
+  assert.deepEqual(a.take().filter((entry) => entry[0] === 'jingle'), [['jingle', 152]]);
   assert.equal(said.at(-1), 'OOM: Anyway, I have a couple of fun things here I can give to you as thanks. Enjoy!');
   assert.ok(!said.some((line) => line.startsWith('[')), 'no menu');
   assert.equal(questII().isComplete(a.p), true);
@@ -438,6 +446,51 @@ test('polishing with a full inventory drops the empty pot rather than losing it 
   assert.deepEqual([a.count(polishedOf('WOLF_BONE')), a.count(I.POT)], [1, 27]);
   const dropped = core.ItemOnGroundManager.ownedBy(a.p.getUsername()).filter((entry) => entry.getItem().getId() === I.POT);
   assert.equal(dropped.length, 1);
+});
+
+test('products go in the first free slot, the empty jug where its jug was (I t1092, t1110, t1146; II t5123, t5340)', async (t) => {
+  const set = (a, slots) => { for (const [slot, id] of Object.entries(slots)) a.p.getInventory().setItem(Number(slot), new core.Item(id, 1)); };
+  const held = (a) => Object.fromEntries(a.slots().flatMap((id, slot) => (id < 0 ? [] : [[slot, id]])));
+  const a = actor(t);
+  set(a, { 7: I.JUG_OF_VINEGAR, 3: I.POT });
+  await a.use(7, 3);
+  a.tick();
+  assert.deepEqual(held(a), { 0: I.POT_OF_VINEGAR, 7: I.JUG });
+  const b = actor(t);
+  set(b, { 0: I.WOLF_BONE, 1: I.POT, 5: I.BAT_WING, 20: I.POT_OF_VINEGAR, 21: I.POT_OF_VINEGAR });
+  await b.use(0, 20);
+  b.tick(2);
+  assert.deepEqual(held(b), { 0: pottedOf('WOLF_BONE'), 1: I.POT, 2: pottedOf('BAT_WING') });
+  const c = actor(t);
+  c.p.moveTo(new core.Location(FIRE_TILE[0], FIRE_TILE[1] - 1, 0));
+  c.tick();
+  set(c, { 0: I.POT, 11: pottedOf('WOLF_BONE') });
+  await c.use(11, 'fire');
+  c.tick(6);
+  assert.deepEqual(held(c), { 0: I.POT, 1: polishedOf('WOLF_BONE'), 2: I.POT });
+});
+
+test('quest II warns a player below 40 Slayer or 20 Defence before its question, and still starts', async (t) => {
+  const WARNING = 'TEXT: Before starting this quest, be aware that one or more of your skill levels are lower than what is required to fully complete it.';
+  for (const [slayer, defence, warned] of [[39, 20, true], [40, 19, true], [40, 20, false]]) {
+    const a = actor(t, { [A.stageI]: 2 });
+    a.p.getSkillManager().setMaxLevel(core.Skill.SLAYER, slayer);
+    a.p.getSkillManager().setMaxLevel(core.Skill.DEFENCE, defence);
+    const said = await a.talk(undefined, ['So how are those displays coming along?', 'Yes.', "I'd best get to it."]);
+    const at = said.indexOf('Start the Rag and Bone Man II quest? [Yes.|No.]');
+    assert.equal(said[at - 1] === WARNING, warned, `Slayer ${slayer}, Defence ${defence}`);
+    assert.equal(said.filter((line) => line === WARNING).length, warned ? 1 : 0);
+    assert.equal(questII().getStage(a.p), 1);
+    core.World.getNpcs().remove(a.old);
+  }
+});
+
+test('a quest I start left before "Bye!" reaches varp 714 = 2 on the next talk (ours)', async (t) => {
+  const a = actor(t, { [A.stageI]: 1 });
+  login(a);
+  assert.equal(a.varp(), 1);
+  await a.talk(undefined, ["No. I'm good."]);
+  assert.equal(a.varp(), 2);
 });
 
 test('the Wish-list opens the long scroll, struck through as bones go in (II t407, t5327)', async (t) => {

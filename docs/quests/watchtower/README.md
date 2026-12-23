@@ -246,6 +246,9 @@ Timing choices:
 - Ours: using a potion on the wizard after the quest does nothing (the Wiki says he takes it, with no words).
 - The other skavids' "already talked" lines: the Wiki gives only "[Cur tanath!/Gor nod!/...]".
 - The battlement guards' "Okay, okay, I'm going." lava push (the Wiki's prose) is not played.
-- The journal's uncaptured pages (see Journal.Watchtower.js).
+- The journal's uncaptured lines (see Journal.Watchtower.js). Toban's entry before he has the bones, the rock cake, 'Cur bidith' and
+  'Gor nod' are Quest Helper's texts, which it compares with the live journal. The fourth skavid itself says "Tanath gor"; the second
+  half of its line ('Tanath') is ours, the word the mad skavid takes for "Gor nod". From the shamans' death on the lines are RuneScape
+  3's (RuneScape Wiki, "Transcript:Watchtower/Journal"), so they count as ours until a recording shows them.
 - The city guards' "Hey, you can't go climbing all over the city! Use the path!" before the shortcut's
   refusal (2715, 3282); the shortcut's own message is the capture's.

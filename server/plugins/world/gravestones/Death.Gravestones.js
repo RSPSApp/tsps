@@ -46,7 +46,12 @@ function queryMakesGrave(query) {
   query.makesGrave = !query.playerKill && makesGrave(query.player, null);
   if (!query.playerKill || !query.item || !makesGrave(query.player, null)) return;
   const { player, item } = query;
-  if (item.isTradeable() || item.isLostOnDeath() || !player.getEquipment().getItems().includes(item)) return;
+  if (item.isTradeable() || item.isLostOnDeath()) return;
+  if (rulesFor(player, null).untradeablesToGrave === true) {
+    query.makesGrave = true;
+    return;
+  }
+  if (!player.getEquipment().getItems().includes(item)) return;
   // Read-only preview of an unprotected item. The mutating death nomination is never emitted here.
   const policy = { player, item, makesGrave: false };
   Common.api().emitCustomEvent("gravestones:pvp-item", policy);

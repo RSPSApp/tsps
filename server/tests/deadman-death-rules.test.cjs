@@ -149,6 +149,13 @@ test("a PvP death keeps nothing, drops the tradeable items for the killer and gr
 test("a monster's kill in the Revenant Caves keeps three, breaks the untradeable ones and graves them", (t) => {
   const p = character(t, { at: [3240, 10170, 0] });
   giveAll(p, 11802, 4151, 4153, RUNE_SCIMITAR, FIRE_CAPE);
+  // The Items Kept on Death screen asks this of each item.
+  const inGrave = p.getInventory().getItems().filter((item) => {
+    const query = { player: p, item, playerKill: true, makesGrave: false };
+    PM.emitCustomEvent("gravestones:makes-grave", query);
+    return query.makesGrave;
+  });
+  assert.deepEqual(inGrave.map((item) => item.getId()).filter((id) => id > 0), [FIRE_CAPE]);
   PM.emitCustomEvent("player:death-began", { player: p, killer: null });
   const { floor, grave, kept } = die(t, p, null, { skulled: false });
   assert.deepEqual(kept.sort((a, b) => a - b), [4151, 4153, 11802]);

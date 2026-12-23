@@ -49,7 +49,7 @@ function fixture() {
     emitCustomEvent: (name, request) => { for (const fn of events.get(name) ?? []) fn(request); },
     onPlayerLogout() {}, onPlayerDisconnect() {}, onPlayerLogin() {}, onPlayerDeath() {}, onNpcDeath() {},
     spawnNpc: def => {
-      const npc = { def, removed: false, hitpoints: 10, attacked: null, getLocation: () => new core.Location(def.x, def.y, def.z),
+      const npc = { def, removed: false, hitpoints: 10, attacked: null, said: null, forceChat: text => { npc.said = text; }, getLocation: () => new core.Location(def.x, def.y, def.z),
         getHitpoints() { return this.hitpoints; }, isRegistered() { return !this.removed; }, getCombat() { return { attack: target => { npc.attacked = target; } }; } };
       spawned.push(npc);
       return npc;
@@ -291,7 +291,7 @@ test("treasure-trails:holds-kill-step answers for the Shellbane gryphon step onl
 
 test("both elite guards must die before the dig gives the clue", () => {
   const f = fixture();
-  for (const id of [6587, 6588]) {
+  for (const [id, shout] of [[6587, "No warning! Be gone!"], [6588, "Gggggrrrrrrrrr!!!"]]) {
     const step = ofKind("coordinate").find(entry => entry.encounter.npcIds[0] === id);
     f.items.fill(null); f.spawned.length = 0;
     f.place(step);
@@ -299,6 +299,7 @@ test("both elite guards must die before the dig gives the clue", () => {
     f.digHere();
     assert.equal(f.spawned[0].def.id, id);
     assert.equal(f.spawned[0].attacked, f.player);
+    assert.equal(f.spawned[0].said, shout, "it calls out as it appears");
     f.digHere();
     assert.equal(f.state().completed, 1);
     f.spawned[0].hitpoints = 0;

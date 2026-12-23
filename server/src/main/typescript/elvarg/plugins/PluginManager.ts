@@ -414,7 +414,7 @@ export class PluginManager {
   private static spellCastHooks: PluginHook<PluginSpellCastEvent>[] = [];
   private static groundItemInteractionHooks: PluginHook<PluginGroundItemInteractionEvent>[] =
     [];
-  private static groundItemPickupHooks: PluginHook<PluginGroundItemInteractionEvent>[] = [];
+  private static groundItemPickupHooks: (PluginHook<PluginGroundItemInteractionEvent> & { atCast: boolean })[] = [];
   private static itemActionHooks: PluginHook<PluginItemActionEvent>[] = [];
   /** Named item actions registered with `fallback`: run when no other handler took the click. */
   private static itemActionFallbackHooks: PluginHook<PluginItemActionEvent>[] = [];
@@ -816,12 +816,12 @@ export class PluginManager {
   }
 
   public static emitPlayerLogin(event: PluginPlayerLoginEvent): void {
-    if (PluginManager.loginHooks.length === 0) {
-      return;
-    }
     for (const hook of PluginManager.loginHooks) {
       PluginManager.executeHook(hook, event, "login", "player_login");
     }
+    // Saved in a copied map that is gone, and no plugin's own login put them back: home, not the void.
+    // Required here, not at the top: whoever loads AreaManager first gets here before PrivateArea, its base class, is there.
+    require("../game/model/areas/impl/TemplatedInstanceArea").sendHomeIfStranded(event.player);
 
     // Do not flood login with non-visible replacement regions.
     // Visible replacements are sent during map-region packets.
@@ -2008,6 +2008,7 @@ export class PluginManager {
 
   public static emitGroundItemPickup(event: PluginGroundItemInteractionEvent): boolean {
     for (const hook of PluginManager.groundItemPickupHooks) {
+      if (event.casting && !hook.atCast) continue;
       PluginManager.executeHook(hook, event, "ground_item_pickup", "ground_item_pickup");
     }
     return event.handled === true;
@@ -4271,10 +4272,11 @@ export class PluginManager {
 
         registerGroundItemClickHook(clickType, itemIds, handler, "ground-item");
       },
-      onGroundItemPickup: (handler) => {
+      onGroundItemPickup: (handler, options) => {
         if (typeof handler !== "function") return;
         PluginManager.groundItemPickupHooks.push({
           ...hookProfile(handler),
+          atCast: options?.atCast === true,
           handler: (event) => {
             if (!event || event.handled || !event.player || !event.groundItem) return;
             handler(event);

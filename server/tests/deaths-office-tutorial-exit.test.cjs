@@ -77,7 +77,7 @@ test("stepping into the office tells the league (Visit Death's Domain, rsprox 17
 
 test("an account the plan set up as onboarded skips Death's tutorial on its first grave; a player's goes to it", (t) => {
   const api = PM.createApi("DeathsOfficeTutorialBotTest");
-  const firstGrave = (player) => { const ask = { player, accepted: false }; api.emitCustomEvent("gravestones:first-grave", ask); return ask.accepted; };
+  const firstGrave = (player) => { player.isDyingReturn = () => true; const ask = { player, accepted: false }; api.emitCustomEvent("gravestones:first-grave", ask); return ask.accepted; };
   assert.equal(firstGrave(actor(t)), true);
   const bot = actor(t);
   bot.setPlayerBot(true);

@@ -31,7 +31,7 @@ function deathCoins(item) {
 
 function toCoinsOnPvpDeath(event, api) {
   const { player, killer, item } = event;
-  if (event.kept || event.shouldDropItems === false || !killer || killer === player) return;
+  if (event.kept || event.shouldDropItems === false || !PlayerDeathTask.costsAsPvp(player, killer)) return;
   // A preset copy was never paid for: it does not turn into coins, or every free preset would mint them.
   if (item.isPresetItem?.() === true || item.isUntradeable?.() === true) return;
   const coins = deathCoins(item);
@@ -41,6 +41,12 @@ function toCoinsOnPvpDeath(event, api) {
   PlayerDeathTask.dropLoot(event, new api.core.Item(COINS, coins));
 }
 
+/** `items:lost-to-pvp-killer` { item, wildernessLevel, lost }: what toCoinsOnPvpDeath takes. */
+function answerLostToPvpKiller(query) {
+  const { item } = query;
+  if (item.isPresetItem?.() !== true && item.isUntradeable?.() !== true && deathCoins(item) > 0) query.lost = true;
+}
+
 module.exports = {
   name: "QuestRewardDeathCoins",
   description: "Turns the barrelchest anchor and barrows gloves into coins for the killer on a PvP death.",
@@ -48,5 +54,6 @@ module.exports = {
   _test: { deathCoins, COINS_BY_ID },
   register(api) {
     api.onPlayerDeathItemDrop((event) => toCoinsOnPvpDeath(event, api));
+    api.onCustomEvent("items:lost-to-pvp-killer", answerLostToPvpKiller);
   },
 };

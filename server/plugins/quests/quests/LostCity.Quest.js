@@ -40,7 +40,7 @@ module.exports = function registerLostCityQuest(api) {
   const { registerQuest, startTranscript, questStartMessage } = require("../QuestRuntime");
 
   const PAGE = "Lost City";
-  const TALK_PAGES = new Set([PAGE, "Cave monk"]);
+  const TALK_PAGES = new Set([PAGE, "Cave monk", "Warrior (Lost City)"]);
   const LINES = require("../lostcity/data/lines.json").lines;
 
   const ARCHER_NPC_ID = NpcIdentifiers.ARCHER;

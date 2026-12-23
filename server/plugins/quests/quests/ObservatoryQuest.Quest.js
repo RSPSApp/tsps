@@ -9,8 +9,8 @@
  *
  * What the player sees follows live OSRS (RSProx capture 20261110T110141-5ab63b4, rev 242,
  * docs/quests/observatory-quest/README.md has the facts and ticks):
- * - the start rolls the star sign (observatory_starsign 3828), the glass hand-in which marked
- *   dungeon chest holds the kitchen key (observatory_chestchoice 3827);
+ * - the start rolls the star sign (observatory_starsign 3828) and which marked dungeon chest
+ *   holds the kitchen key (observatory_chestchoice 3827);
  * - the surface stairs warn first (cws_warning_9, interface 560, shown by WarningScreens);
  * - the three marked chests open, are searched and close; the sleeping guard sleeps until
  *   prodded, when a goblin guard takes his place and attacks;
@@ -21,16 +21,31 @@
  *   cutscene (../observatory/Cutscene.ObservatoryQuest.js);
  * - the telescope shows the player's constellation in its own interface (552).
  */
+const { aboard } = require("../../world/Landing");
+
 module.exports = function registerObservatoryQuest(api) {
   const {
     Animation, Skill, Location, ItemIdentifiers, NpcIdentifiers, ObjectIdentifiers, ObjectManager, GameObject,
     TaskManager, CountdownTask, DialogueChainBuilder, ActionDialogue, StatementDialogue, ItemStatementDialogue,
   } = api.core;
   const { registerQuest, refreshQuestList, startTranscript, loadTranscripts } = require("../QuestRuntime");
+  const ArriveDelay = require("../../objects/ArriveDelay");
   const Cutscene = require("../observatory/Cutscene.ObservatoryQuest")(api, { onSeen: cutsceneSeen });
+  const searchChest = require("../observatory/Search.ObservatoryQuest");
   require("../observatory/Scorpius.ObservatoryQuest")(api, { isComplete: (player) => quest.isComplete(player) });
+  require("../observatory/Chests.ObservatoryQuest")(api);
+
+  const LocRevert = require("../../objects/LocRevert");
 
   const PAGE = "Observatory Quest";
+  /**
+   * The chat animation live sends with each line, by speaker and words: seven public rsprox.com recordings, which agree,
+   * and rsprox.net 2597 for the Treasure Trails talk (docs/quests/observatory-quest/README.md). A line with the player's name has the animation of its mood's one-line form
+   * here: live's follows the lines it wraps to, which the name's length decides.
+   */
+  const CHATHEADS = require("../data/observatory-quest-chatheads.json");
+  const TALK_PAGES = new Set([PAGE, "Observatory professor", "Observatory assistant"]);
+  const PLAYER_NAME = "[player name]";
 
   const VARP_OBSERVATORY_QUEST = 112;
   const VARBIT_GATE_UNLOCKED = 3826; // observatory_gatelock
@@ -39,6 +54,7 @@ module.exports = function registerObservatoryQuest(api) {
   const VARBIT_SCOPE_LOOKED = 3836; // observatory_scopelooked
   const VARBIT_MOULD_PRESENT = 3837; // observatory_mould_pres
   const VARBIT_CUTSCENE_SEEN = 3838; // observatory_cutscene_seen
+  const VARBIT_BUSY = 12393; // busy
 
   const STAGE_PLANKS = 1;
   const STAGE_BRONZE = 2;
@@ -56,7 +72,36 @@ module.exports = function registerObservatoryQuest(api) {
   const CHEST_CHOICE_ATTRIBUTE = "observatory-quest:chest-choice";
   const CUTSCENE_SEEN_ATTRIBUTE = "observatory-quest:cutscene-seen";
 
-  const START_HOOK = "quest:observatory-quest:start";
+  const { questStartMessage } = require("../QuestRuntime");
+  /** The quest starts as this line shows, not on "Yes." (rsprox.com 6fda120d t488; five more, docs README). */
+  const START_VARIANT = "starting-off";
+  const START_LINE = "Okay, I'll be right back.";
+  /**
+   * The line each hand-in follows. On its continue the chat closes and both hold out a hand; the item, the stage and the
+   * next line come a tick later (6fda120d t517-518, t567-568, t615-616, t1344-1345, t1382-1383).
+   */
+  const HAND_OVER_LINES = new Set([
+    "Yes, I've got them. Here they are.",
+    "I certainly do. Here you go.",
+    "Here it is.",
+    "You can use the mould with molten glass to make a new lens.",
+    "Yes, here it is. You may as well take this mould too.",
+  ]);
+  const HAND_OVER_TICKS = 1;
+  /** The last line of the lens hand-in: the screen fades out, and the closing box comes with the fade in (t1403-1405). */
+  const FAREWELL_LINE = "Okay. See you there.";
+  const FAREWELL_FADE_TICKS = 2;
+  const FADE_UID = (161 << 16) | 1;
+  const FADE_INTERFACE = 174;
+  const FADE_SCRIPT = 948;
+  const FADE_CYCLES = 50;
+
+  /** The scroll as live shows it: the telescope (telescope_dummy) on it, its size and place, and the reward lines. */
+  const SCROLL_ITEM_ID = 4557; // telescope_dummy
+  const SCROLL_ITEM_ZOOM = 400;
+  const SCROLL_ITEM_POSITION = [78, 128];
+  const SCROLL_REWARDS = ["2 Quest Points", "2,250 Crafting XP", "A payment depending on", "which constellation you", "observed"];
+  const QUEST_COMPLETE_JINGLE_1 = 152; // quest_complete_1
 
   /**
    * The signs in observatory_starsign order, which is also the professor's menu order (capture
@@ -80,7 +125,7 @@ module.exports = function registerObservatoryQuest(api) {
     { name: "Pisces", model: 27062, action: "hHQ5V3", items: [[ItemIdentifiers.TUNA, 3]] },
   ]);
   const SIGN_BY_NAME = new Map(SIGNS.map((sign) => [sign.name, sign]));
-  const SIGN_BY_ACTION = new Map(SIGNS.map((sign) => [sign.action, sign]));
+  const QUEST_COMPLETE_ACTIONS = new Set(SIGNS.map((sign) => sign.action));
 
   /** Item hand-in actions in the returning-with-* branches (stages 1-6). */
   const PLANK_HAND_IN_ACTION = "p1dp6a";
@@ -92,6 +137,8 @@ module.exports = function registerObservatoryQuest(api) {
   const GONE_AHEAD_MESSAGE = "vj7Nry";
   /** "The professor gives you back the molten glass.": an item box with the glass (tick 1023). */
   const GLASS_BACK_MESSAGE = "URgSXm";
+  /** The line the rewards arrive with, on every sign's branch; the scroll waits for the line after it. */
+  const REWARD_LINE = "By Saradomin's earlobes!";
   /** "The professor carries on with his studies.": a message box (tick 84). */
   const CARRIES_ON_MESSAGE = "Lmq76H";
   const WINE_MESSAGE_ACTION = "3f2Vz2";
@@ -121,6 +168,8 @@ module.exports = function registerObservatoryQuest(api) {
   const TELESCOPE_IDS = new Set([ObjectIdentifiers.TELESCOPE, ObjectIdentifiers.TELESCOPE_8, ObjectIdentifiers.TELESCOPE_9, 25591]);
   const SURFACE_STAIRS_ID = ObjectIdentifiers.STAIRS_129; // 25432, east hill
   const DUNGEON_STAIRS_ID = ObjectIdentifiers.STAIRS_127; // 25429, north + south
+  const TELESCOPE_STAIRS_ID = ObjectIdentifiers.STAIRS_128; // 25431, up from the Observatory's ground floor
+  const TELESCOPE_STAIRS_DOWN_ID = ObjectIdentifiers.STAIRS_131; // 25437
 
   // 2335,9351 is the south end (y is lower); 2355,9395 is the north end.
   const DUNGEON_STAIRS_SOUTH = { x: 2335, y: 9351 };
@@ -128,6 +177,9 @@ module.exports = function registerObservatoryQuest(api) {
   const SURFACE_STAIRS_LANDING = { x: 2458, y: 3185, z: 0 };
   const DUNGEON_NORTH_LANDING = { x: 2355, y: 9394, z: 0 };
   const OBSERVATORY_LANDING = { x: 2443, y: 3158, z: 0 };
+  /** Up: rsprox.com 6fda120d t1724, 76224f49 t13393. Down: Shortest Path's transport (no public recording). */
+  const TELESCOPE_FLOOR_LANDING = { x: 2442, y: 3159, z: 1 };
+  const GROUND_FLOOR_LANDING = { x: 2444, y: 3162, z: 0 };
 
   /** The tile north of the gate that traps the woken guard (Quest Helper; capture tick 856). */
   const GUARD_TRAP_TILE = { x: 2327, y: 9399 };
@@ -151,7 +203,6 @@ module.exports = function registerObservatoryQuest(api) {
     handOver: 6291, // dream_player_feed_cyrisus_standing, the hand-ins (ticks 140, 156, 171, 1022, 1040)
     openChest: 536, // human_openchest (also the stove's second box)
     closeChest: 535, // human_closechest
-    search: 6840, // generic_look_and_search
     chestOpens: 6851, // chest_kicked_open (loc)
     chestCloses: 6850, // chest_closes (loc)
     prod: 6839, // qip_observatory_human_wakes_up_goblin
@@ -161,6 +212,15 @@ module.exports = function registerObservatoryQuest(api) {
   const SOUND = { chestOpen: 52, chestClose: 51 };
 
   const TELESCOPE_INTERFACE = 552; // qip_obs_telescope
+  /** Where the player looks through it from, and what they turn to: its middle (all five recordings, docs README). */
+  const TELESCOPE_TILE = { x: 2439, y: 3160, z: 1 };
+  const TELESCOPE_MIDDLE = { x: 2441, y: 3161, z: 1 };
+  /** Ticks from View to the turn to its middle, to the look, and from the look to the stars. */
+  const TELESCOPE_TURN_TICKS = 2;
+  const TELESCOPE_LOOK_TICKS = 3;
+  const TELESCOPE_STARS_TICKS = 2;
+  /** Ours: a walk to the tile that takes longer than this is given up. */
+  const TELESCOPE_WALK_LIMIT = 12;
   const TELESCOPE_STARS = (TELESCOPE_INTERFACE << 16) | 7;
   const MAINMODAL_OPEN_SCRIPT = 2524; // toplevel_mainmodal_open
   /** cws_warning_9 (560): "Low level players beware." */
@@ -334,6 +394,58 @@ module.exports = function registerObservatoryQuest(api) {
     return null;
   }
 
+  /** Players who have the rewards but not the scroll yet: the professor's last line is still to be continued. */
+  const awaitingScroll = new WeakSet();
+
+  /** "By Saradomin's earlobes!": the stage, the points, the XP and the items arrive as the line is shown. */
+  function rewardWithLine(request) {
+    const { player, npcId, playing, text } = request;
+    if (!PROFESSOR_NPC_IDS.has(npcId) || playing?.variant !== TELESCOPE_VARIANT || !String(text).startsWith(REWARD_LINE)) return;
+    request.before = () => {
+      const sign = signOf(player);
+      if (!sign || quest.getStage(player) !== STAGE_TELESCOPE) return;
+      awaitingScroll.add(player);
+      grantConstellationReward(player, sign); // before the sapphire, as live fills the inventory
+      quest.complete(player, { scroll: false, announce: false });
+      watchForScroll(player);
+    };
+  }
+
+  /** The message, the jingle and the scroll, once: as the last line is continued, or after the talk was left early. */
+  function showScroll(player) {
+    if (awaitingScroll.delete(player)) quest.announceCompletion(player);
+  }
+
+  /**
+   * Ours (no public recording): a talk left between the rewards and its last line shows the scroll as soon as nothing else is
+   * open. A death or a logout drops it; the rewards are already theirs. The task is keyed to itself: whatever cancels the
+   * player's own tasks would drop the scroll and hold their level-ups for good.
+   */
+  function watchForScroll(player) {
+    const task = new api.core.Task(1, {});
+    task.execute = () => {
+      if (!awaitingScroll.has(player)) {
+        task.stop();
+        return;
+      }
+      if (player.isRegistered?.() === false || player.isDyingReturn?.() || player.getHitpoints?.() <= 0) {
+        awaitingScroll.delete(player);
+        task.stop();
+        return;
+      }
+      if (player.getDialogueManager().isActive?.() || api.core.MultiChatboxPrompt.getPending(player)
+        || player.isTeleportingReturn?.() || player.getInterfaceId?.() > 0) return;
+      task.stop();
+      showScroll(player);
+    };
+    TaskManager.submit(task);
+  }
+
+  /** The rewards' level-ups wait for the scroll, as they do for one shown with its rewards. */
+  function holdLevelUp(request) {
+    if (awaitingScroll.has(request.player)) request.hold = true;
+  }
+
   /** The page-1 Aquarius copy of "If the player did not see this sign:", the only one with the professor's reply. */
   const WRONG_SIGN_CONDITION_ID = "i43r18";
   const TELESCOPE_VARIANT = "after-viewing-the-telescope";
@@ -380,6 +492,9 @@ module.exports = function registerObservatoryQuest(api) {
     if (value.includes("has asked the observatory assistant about his real name")) {
       return player.getAttribute(PROFESSOR_NAME_ATTRIBUTE) === true;
     }
+    // Asked again after "Quest complete!", when the rewards may have filled the inventory: they have had them (our choice;
+    // no public recording has a full inventory, and in six the scroll ends the talk).
+    if (value.includes("for the reward") && quest.getStage(player) >= STAGE_COMPLETE) return false;
     if (value.includes("no free inventory space") || value.includes("does not have inventory space")) {
       return player.getInventory().isFull();
     }
@@ -410,11 +525,27 @@ module.exports = function registerObservatoryQuest(api) {
     return sign;
   }
 
-  function handleStartHook({ player, npcId, hook }) {
-    if (!PROFESSOR_NPC_IDS.has(npcId) || hook !== START_HOOK) return;
+  function startQuest(player) {
     if (quest.getStage(player) >= STAGE_PLANKS) return;
     ensureSign(player);
     quest.setStage(player, STAGE_PLANKS);
+    rollChestChoice(player);
+    player.sendMessage(questStartMessage(player, "Observatory Quest"));
+  }
+
+  /** The start, the hand-ins and the farewell, each at the line live has it at. */
+  function moveOnWithLine(request) {
+    const { player, npc, npcId, playing, text } = request;
+    if (!PROFESSOR_NPC_IDS.has(npcId) || playing?.page !== PAGE) return;
+    if (playing.variant === START_VARIANT && text === START_LINE) {
+      request.before = () => startQuest(player);
+    } else if (HAND_OVER_LINES.has(text)) {
+      request.pauseTicks = HAND_OVER_TICKS;
+      request.after = () => handOver(player, npc);
+    } else if (text === FAREWELL_LINE) {
+      request.pauseTicks = FAREWELL_FADE_TICKS;
+      request.after = () => fadeAround(player);
+    }
   }
 
   function grantConstellationReward(player, sign) {
@@ -424,25 +555,58 @@ module.exports = function registerObservatoryQuest(api) {
     if (sign.xp) player.getSkillManager().addExperiences(sign.xp[0], sign.xp[1]);
   }
 
-  /** Ours (when): the key's chest is picked as the professor asks for the mould. */
+  /** The key's chest is picked as the quest starts, after the stage (6fda120d t488, 76224f49 t12408). */
   function rollChestChoice(player) {
     const choice = Math.floor(Math.random() * DUNGEON_CHESTS.length);
     player.setAttribute(CHEST_CHOICE_ATTRIBUTE, choice);
     player.getPacketSender().sendVarbit(VARBIT_CHEST_CHOICE, choice);
   }
 
-  function handOver(player) {
+  /** The player and the professor both play the hand-over, he turned to the player. */
+  function handOver(player, professor) {
     player.performAnimation(new Animation(ANIM.handOver));
+    if (professor?.isRegistered?.() !== true) return;
+    professor.setPositionToFace(player.getLocation());
+    professor.performAnimation(new Animation(ANIM.handOver));
   }
 
-  function fadeAround(player) {
-    const sender = player.getPacketSender();
-    const uid = (161 << 16) | 1;
-    sender.mountSubInterface(uid, 174, 1, { postScripts: [{ scriptId: 948, args: [0, 255, 0, 0, 50] }] });
-    later(player, 2, () => {
-      const mount = sender.mountSubInterface(uid, 174, 1, { postScripts: [{ scriptId: 948, args: [0, 0, 0, 255, 50] }] });
-      later(player, 3, () => sender.closeSubInterfaceMount(mount));
+  function fade(player, out) {
+    return player.getPacketSender().mountSubInterface(FADE_UID, FADE_INTERFACE, 1, {
+      postScripts: [{ scriptId: FADE_SCRIPT, args: out ? [0, 255, 0, 0, FADE_CYCLES] : [0, 0, 0, 255, FADE_CYCLES] }],
     });
+  }
+
+  /**
+   * Out now and in again as the box comes, whether or not the player stayed for it. The clear overlay goes as the box
+   * is continued (t1409), or closed another way. The task is keyed to itself: anything that cancels the player's own tasks
+   * would leave the screen black. It cancels the talk's pause too, so that is ended here and the lens is asked for again.
+   */
+  function fadeAround(player) {
+    fade(player, true);
+    const task = new api.core.Task(1, {});
+    let ticks = 0, mount = null, waiting = null;
+    task.execute = () => {
+      if (player.isRegistered?.() === false) return task.stop();
+      const dialogues = player.getDialogueManager();
+      ticks++;
+      if (ticks < FAREWELL_FADE_TICKS) return;
+      if (ticks === FAREWELL_FADE_TICKS) {
+        waiting = dialogues.getCurrent?.() ?? null; // the pause, which the talk ends later on this tick
+        mount = fade(player, false);
+        return;
+      }
+      if (waiting && dialogues.getCurrent?.() === waiting) player.getPacketSender().sendInterfaceRemoval();
+      if (ticks < 2 * FAREWELL_FADE_TICKS || dialogues.isActive?.()) return;
+      task.stop();
+      player.getPacketSender().closeSubInterfaceMount(mount);
+    };
+    TaskManager.submit(task);
+  }
+
+  /** Ours (no public recording): the item is gone between the line and its hand-in, so the talk ends there. */
+  function refuse(event) {
+    event.handled = true;
+    event.end = true;
   }
 
   /** Item hand-ins, the assistant's wine and the after-viewing completion action. */
@@ -461,33 +625,28 @@ module.exports = function registerObservatoryQuest(api) {
     const stage = quest.getStage(player);
     switch (stepId) {
       case PLANK_HAND_IN_ACTION:
-        if (stage !== STAGE_PLANKS || !has(player, PLANK, 3)) return;
-        handOver(player);
+        if (stage !== STAGE_PLANKS || !has(player, PLANK, 3)) return refuse(event);
         player.getInventory().deleteNumber(PLANK, 3);
         quest.setStage(player, STAGE_BRONZE);
         return;
       case BRONZE_HAND_IN_ACTION:
-        if (stage !== STAGE_BRONZE || !has(player, BRONZE_BAR)) return;
-        handOver(player);
+        if (stage !== STAGE_BRONZE || !has(player, BRONZE_BAR)) return refuse(event);
         player.getInventory().deleteNumber(BRONZE_BAR, 1);
         quest.setStage(player, STAGE_GLASS);
         return;
       case GLASS_HAND_IN_ACTION:
-        if (stage !== STAGE_GLASS || !has(player, MOLTEN_GLASS)) return;
-        handOver(player);
+        if (stage !== STAGE_GLASS || !has(player, MOLTEN_GLASS)) return refuse(event);
         player.getInventory().deleteNumber(MOLTEN_GLASS, 1);
-        rollChestChoice(player);
         quest.setStage(player, STAGE_MOULD);
         return;
       case GLASS_RETURN_ACTION:
-        if (stage !== STAGE_MOULD || !has(player, LENS_MOULD)) return;
-        handOver(player);
+        if (stage !== STAGE_MOULD || !has(player, LENS_MOULD)) return refuse(event);
         if (!has(player, MOLTEN_GLASS)) player.getInventory().adds(MOLTEN_GLASS, 1);
         quest.setStage(player, STAGE_LENS);
         return;
       case LENS_HAND_IN_ACTION:
-        // Live hands it over here but takes it at the closing message (tick 1047).
-        if (stage === STAGE_LENS && has(player, OBSERVATORY_LENS)) handOver(player);
+        // Live has it held out here but takes it at the closing message (6fda120d t1405).
+        if (stage !== STAGE_LENS || !has(player, OBSERVATORY_LENS)) refuse(event);
         return;
       case CARRIES_ON_MESSAGE:
         if (kind === "message") event.box = { statement: true };
@@ -498,20 +657,19 @@ module.exports = function registerObservatoryQuest(api) {
       case GONE_AHEAD_MESSAGE:
         // A message box, as live shows it (tick 1047).
         if (kind === "message") event.box = { statement: true };
-        if (stage !== STAGE_LENS || !has(player, OBSERVATORY_LENS)) return;
+        if (stage !== STAGE_LENS || !has(player, OBSERVATORY_LENS)) return refuse(event);
         player.getInventory().deleteNumber(OBSERVATORY_LENS, 1);
         player.getInventory().deleteNumber(LENS_MOULD, 1);
         syncMouldPresence(player);
         quest.setStage(player, STAGE_TELESCOPE);
-        fadeAround(player);
+        event.after = () => player.getPacketSender().closeSubInterface(FADE_UID);
         return;
       default:
         break;
     }
-    const sign = SIGN_BY_ACTION.get(stepId);
-    if (!sign || stage < STAGE_TELESCOPE || quest.isComplete(player)) return;
-    quest.complete(player);
-    grantConstellationReward(player, sign);
+    // "Quest complete!", after the last line: the rewards came with the line before it.
+    // Under a teleport started on the same tick, the scroll waits for the landing.
+    if (QUEST_COMPLETE_ACTIONS.has(stepId) && !player.isTeleportingReturn?.()) showScroll(player);
   }
 
   /** Fill player names and record the assistant's actual name revelation. */
@@ -527,6 +685,19 @@ module.exports = function registerObservatoryQuest(api) {
     }
     if (!request.text.includes("[player name]")) return;
     request.text = request.text.replace(/\[player name\]/gi, request.player.getDisplayName());
+  }
+
+  /** Only on this quest's pages: the player says "Hi." or "Here it is." with another head elsewhere. */
+  function setRecordedHead(request) {
+    const { playing, step, definition } = request;
+    if (!TALK_PAGES.has(playing?.page)) return;
+    const speaker = typeof step.player === "string" ? "player" : step.speaker ?? definition?.getName?.();
+    const words = step.player ?? step.npc ?? step.text;
+    const animation = CHATHEADS[speaker]?.[words];
+    if (animation === undefined) return;
+    request.expression = words.includes(PLAYER_NAME)
+      ? animation + api.core.ChatTextLayout.wrap(request.text).length - 1
+      : animation;
   }
 
   // ==========================================================================
@@ -545,46 +716,62 @@ module.exports = function registerObservatoryQuest(api) {
     player.getDialogueManager().startDialogues(chain);
   }
 
-  /** Swaps a chest loc for its other form, for everyone, as live's loc_add_change does. */
-  function swapChest(object, nextId) {
-    const location = object.getLocation();
-    ObjectManager.deregister(object, true);
-    ObjectManager.register(new GameObject(nextId, location.clone(), object.getType(), object.getFace(), object.getPrivateArea?.() ?? null), true);
+  /** Chests mid-swap, so a second click on the same tick (by anyone) queues no second swap. */
+  const swapping = new WeakSet();
+
+  /** True while this exact loc still stands where it was clicked (nobody else has swapped it). */
+  function stillStands(object) {
+    const current = api.core.MapObjects.get(object.getId(), object.getLocation(), object.getPrivateArea?.() ?? null);
+    return current != null && current.getId() === object.getId();
   }
 
-  /** Open: the message, animation and sound on arrival, the open loc a tick later (ticks 466-467). */
+  /**
+   * Open or Close: the message, the animation and the sound, the other loc a tick later, `busy` in between
+   * (rsprox.com 6fda120d t735-736). The map's closed chest is back by itself 299 ticks after that (t736, t1035).
+   */
+  function swapChest(player, object, nextId, { message, animation, locAnimation, sound }) {
+    if (swapping.has(object) || !stillStands(object)) return;
+    swapping.add(object);
+    const sender = player.getPacketSender();
+    player.sendMessage(message);
+    sender.sendVarbit(VARBIT_BUSY, 1);
+    player.performAnimation(new Animation(animation));
+    sender.sendObjectAnimation(object, new Animation(locAnimation)).sendSound(sound, 1, 0);
+    later(object, 1, () => {
+      swapping.delete(object);
+      sender.sendVarbit(VARBIT_BUSY, 0);
+      if (!stillStands(object)) return;
+      const next = new GameObject(nextId, object.getLocation().clone(), object.getType(), object.getFace(), object.getPrivateArea?.() ?? null);
+      ObjectManager.replaceInPlace(object, next);
+      LocRevert.swapped(api.core, object, next);
+    });
+  }
+
   function openChest(player, object, chest) {
-    player.sendMessage(MESSAGES.openChest);
-    player.performAnimation(new Animation(ANIM.openChest));
-    player.getPacketSender().sendObjectAnimation(object, new Animation(ANIM.chestOpens)).sendSound(SOUND.chestOpen, 1, 0);
-    later(object, 1, () => swapChest(object, chest.open));
+    swapChest(player, object, chest.open,
+      { message: MESSAGES.openChest, animation: ANIM.openChest, locAnimation: ANIM.chestOpens, sound: SOUND.chestOpen });
   }
 
   function closeChest(player, object, chest) {
-    player.sendMessage(MESSAGES.closeChest);
-    player.performAnimation(new Animation(ANIM.closeChest));
-    player.getPacketSender().sendObjectAnimation(object, new Animation(ANIM.chestCloses)).sendSound(SOUND.chestClose, 1, 0);
-    later(object, 1, () => swapChest(object, chest.closed));
+    swapChest(player, object, chest.closed,
+      { message: MESSAGES.closeChest, animation: ANIM.closeChest, locAnimation: ANIM.chestCloses, sound: SOUND.chestClose });
   }
 
-  /** Search: the look animation, then two ticks later the key's box or an empty chest (703-705). */
-  function searchChest(player, chest) {
-    player.performAnimation(new Animation(ANIM.search));
-    later(player, 2, () => {
-      const stage = quest.getStage(player);
-      const holdsKey = stage >= STAGE_MOULD && stage <= STAGE_LENS && chest.choice === chestChoice(player);
-      if (!holdsKey) {
-        player.sendMessage(MESSAGES.emptyChest);
-        return;
-      }
-      if (has(player, GOBLIN_KITCHEN_KEY)) {
-        for (const message of MESSAGES.haveKey) player.sendMessage(message);
-        return;
-      }
-      // The key arrives as the box is continued (tick 707).
-      itemBox(player, GOBLIN_KITCHEN_KEY, MESSAGES.findKey, () => {
-        if (!has(player, GOBLIN_KITCHEN_KEY)) player.getInventory().adds(GOBLIN_KITCHEN_KEY, 1);
-      });
+  /** What a search finds: the key's box or an empty chest (6fda120d t741-743). */
+  function findInChest(player, chest) {
+    const stage = quest.getStage(player);
+    const holdsKey = stage >= STAGE_MOULD && stage <= STAGE_LENS && chest.choice === chestChoice(player);
+    if (!holdsKey) {
+      player.sendMessage(MESSAGES.emptyChest);
+      return;
+    }
+    if (has(player, GOBLIN_KITCHEN_KEY)) {
+      for (const message of MESSAGES.haveKey) player.sendMessage(message);
+      return;
+    }
+    // The key arrives as the box is continued (tick 707).
+    itemBox(player, GOBLIN_KITCHEN_KEY, MESSAGES.findKey, () => {
+      if (!has(player, GOBLIN_KITCHEN_KEY)) player.getInventory().adds(GOBLIN_KITCHEN_KEY, 1);
     });
   }
 
@@ -592,10 +779,13 @@ module.exports = function registerObservatoryQuest(api) {
     const { player, objectId, object } = event;
     const closed = CHEST_BY_CLOSED.get(objectId);
     const open = CHEST_BY_OPEN.get(objectId);
-    if (closed && option === "open") openChest(player, object, closed);
-    else if (open && option === "search") searchChest(player, open);
-    else if (open && option === "close") closeChest(player, object, open);
+    let act;
+    if (closed && option === "open") act = () => openChest(player, object, closed);
+    else if (open && option === "search") act = () => searchChest(api.core, player, () => findInChest(player, open));
+    else if (open && option === "close") act = () => closeChest(player, object, open);
     else return false;
+    // A tick later for a player who has just walked up (6fda120d t734-735, not t741).
+    ArriveDelay.afterArrival(api.core, player, act);
     event.handled = true;
     return true;
   }
@@ -792,9 +982,17 @@ module.exports = function registerObservatoryQuest(api) {
   // Stairs, the Observatory and its telescope
   // ==========================================================================
 
-  /** The player is below two ticks after Proceed regardless (237-239). */
+  /** The tick between the stairs' answer and the landing. Ours: moved or killed in it, the player stays where they are. */
+  function landNextTick(player, landing) {
+    const stillThere = aboard(player);
+    later(player, 1, () => {
+      if (stillThere()) land(player, landing);
+    });
+  }
+
+  /** The player is below the tick after Proceed closes the warning (rsprox.com 6fda120d t1445-1446, 76224f49 t12671-12672). */
   function descendToDungeon(player) {
-    later(player, 2, () => player.moveTo(new Location(DUNGEON_NORTH_LANDING.x, DUNGEON_NORTH_LANDING.y, DUNGEON_NORTH_LANDING.z)));
+    landNextTick(player, DUNGEON_NORTH_LANDING);
   }
 
   /** The surface stairs' "Low level players beware" box, counted each showing (227-236). */
@@ -809,10 +1007,27 @@ module.exports = function registerObservatoryQuest(api) {
     player.getPacketSender().sendVarbit(VARBIT_CUTSCENE_SEEN, 1);
   }
 
+  /** The stairs and the stove act a tick later for a player who has just walked up (arrive delay). */
+  function onceArrived(player, action) {
+    if (!ArriveDelay.isDelayed(api.core, player)) ArriveDelay.afterArrival(api.core, player, action);
+  }
+
+  /** The south stairs: the Observatory, by way of the cutscene the first time after the lens. */
+  function climbToObservatory(player) {
+    const firstVisit = quest.getStage(player) === STAGE_TELESCOPE && player.getAttribute(CUTSCENE_SEEN_ATTRIBUTE) !== true;
+    if (firstVisit && Cutscene.start(player)) return;
+    land(player, OBSERVATORY_LANDING);
+  }
+
+  function land(player, { x, y, z }) {
+    player.moveTo(new Location(x, y, z));
+  }
+
   /**
    * The two dungeon stair runs are far from anything ClimbLinks can pair, so give
    * them explicit destinations: the north stairs lead out to the east hill, the
-   * south stairs lead up into the Observatory, and the surface stairs lead down.
+   * south stairs lead up into the Observatory, and the surface stairs lead down. The Observatory's
+   * own stairs land where live has it, not on the nearest tile.
    */
   function claimObservatoryClimb(request) {
     if (request.handled) return;
@@ -821,7 +1036,12 @@ module.exports = function registerObservatoryQuest(api) {
     const location = object.getLocation?.();
     if (!location) return;
     if (objectId === SURFACE_STAIRS_ID) {
-      warnBeforeDungeon(player);
+      onceArrived(player, () => warnBeforeDungeon(player));
+      request.handled = true;
+      return;
+    }
+    if (objectId === TELESCOPE_STAIRS_ID || objectId === TELESCOPE_STAIRS_DOWN_ID) {
+      onceArrived(player, () => land(player, objectId === TELESCOPE_STAIRS_ID ? TELESCOPE_FLOOR_LANDING : GROUND_FLOOR_LANDING));
       request.handled = true;
       return;
     }
@@ -829,39 +1049,94 @@ module.exports = function registerObservatoryQuest(api) {
     const x = location.getX();
     const y = location.getY();
     if (x === DUNGEON_STAIRS_SOUTH.x && y === DUNGEON_STAIRS_SOUTH.y) {
-      const firstVisit = quest.getStage(player) === STAGE_TELESCOPE && player.getAttribute(CUTSCENE_SEEN_ATTRIBUTE) !== true;
-      if (!firstVisit || !Cutscene.start(player)) {
-        player.moveTo(new Location(OBSERVATORY_LANDING.x, OBSERVATORY_LANDING.y, OBSERVATORY_LANDING.z));
-      }
+      onceArrived(player, () => climbToObservatory(player));
     } else if (x === DUNGEON_STAIRS_NORTH.x && y === DUNGEON_STAIRS_NORTH.y) {
-      player.moveTo(new Location(SURFACE_STAIRS_LANDING.x, SURFACE_STAIRS_LANDING.y, SURFACE_STAIRS_LANDING.z));
+      // These alone take a tick more, walked up to (all six recordings) or not (2a59f747 t1427-1428).
+      onceArrived(player, () => landNextTick(player, SURFACE_STAIRS_LANDING));
     } else {
       return;
     }
     request.handled = true;
   }
 
+  /** Players on their way to the telescope or looking through it, until the stars open: their clicks are ignored. */
+  const viewing = new WeakSet();
+  const atTelescope = (player) => player.getLocation().equals(new Location(TELESCOPE_TILE.x, TELESCOPE_TILE.y, TELESCOPE_TILE.z));
+
   /**
-   * View: the message and animation on arrival; two ticks later the telescope's interface with
-   * the player's constellation (ticks 1604-1606), and observatory_scopelooked the first time.
+   * View (rsprox.com 36c98a27 t9508-9513; four more in the docs README): the player walks, never runs, to the telescope's
+   * west side, turns to its middle after two ticks and looks through it after three, and two ticks later its interface
+   * opens with their constellation. `busy` is on until the interface closes: from the action's own tick for a player who has
+   * just walked up (6fda120d t1731, look t1734; 2a59f747, 077a870d, 3feb9315), a tick later for one who stood there.
    */
   function viewTelescope(player) {
-    const stage = quest.getStage(player);
-    if (stage < STAGE_TELESCOPE) return false;
-    const sign = ensureSign(player);
-    player.sendMessage(MESSAGES.lookThroughScope);
-    player.performAnimation(new Animation(ANIM.lookThroughScope));
-    later(player, 2, () => {
-      if (stage === STAGE_TELESCOPE) {
-        player.setAttribute(VIEWED_ATTRIBUTE, true);
-        player.getPacketSender().sendVarbit(VARBIT_SCOPE_LOOKED, 1);
-      }
-      const sender = player.getPacketSender();
-      sender.sendInterfaceRawModel(TELESCOPE_STARS, sign.model);
-      sender.sendInterfaceScript(MAINMODAL_OPEN_SCRIPT, [0, 0]);
-      sender.sendInterface(TELESCOPE_INTERFACE);
-    });
+    if (quest.getStage(player) < STAGE_TELESCOPE) return false;
+    if (viewing.has(player)) return true;
+    const walkedUp = player.getMovementQueue().didMovePreviousCycle();
+    ArriveDelay.afterArrival(api.core, player, () => walkToTelescope(player, walkedUp));
     return true;
+  }
+
+  /** The task is keyed to itself: whatever cancels the player's own tasks would leave every click ignored. */
+  function walkToTelescope(player, walkedUp) {
+    if (viewing.has(player)) return;
+    viewing.add(player);
+    const queue = player.getMovementQueue();
+    queue.setClickRunOverride(false);
+    queue.walkToTile(new Location(TELESCOPE_TILE.x, TELESCOPE_TILE.y, TELESCOPE_TILE.z), () => {});
+    const sender = player.getPacketSender();
+    let ticks = 0, lookedAt = 0;
+    if (walkedUp) sender.sendVarbit(VARBIT_BUSY, 1);
+    const task = new api.core.Task(1, {});
+    const leave = () => {
+      task.stop();
+      viewing.delete(player);
+      sender.sendVarbit(VARBIT_BUSY, 0);
+    };
+    task.execute = () => {
+      if (player.isRegistered?.() === false) {
+        task.stop();
+        viewing.delete(player);
+        return;
+      }
+      ticks++;
+      const there = atTelescope(player);
+      // Ours: killed, or moved away by something other than a click, the player sees no stars.
+      if (player.isDyingReturn?.() || player.getHitpoints() <= 0 || (lookedAt && !there) || (!there && ticks > TELESCOPE_WALK_LIMIT)) return leave();
+      if (ticks === 1 && !walkedUp) sender.sendVarbit(VARBIT_BUSY, 1);
+      if (ticks === TELESCOPE_TURN_TICKS) player.setPositionToFace(new Location(TELESCOPE_MIDDLE.x, TELESCOPE_MIDDLE.y, TELESCOPE_MIDDLE.z));
+      if (!lookedAt && there && ticks >= TELESCOPE_LOOK_TICKS) {
+        lookedAt = ticks;
+        player.setPositionToFace(new Location(TELESCOPE_MIDDLE.x, TELESCOPE_MIDDLE.y, TELESCOPE_MIDDLE.z));
+        player.sendMessage(MESSAGES.lookThroughScope);
+        player.performAnimation(new Animation(ANIM.lookThroughScope));
+      } else if (lookedAt && ticks === lookedAt + TELESCOPE_STARS_TICKS) {
+        task.stop();
+        viewing.delete(player);
+        showStars(player);
+      }
+    };
+    TaskManager.submit(task);
+  }
+
+  /** The telescope's interface with the player's constellation, and observatory_scopelooked the first time. */
+  function showStars(player) {
+    const sender = player.getPacketSender();
+    if (quest.getStage(player) === STAGE_TELESCOPE) {
+      player.setAttribute(VIEWED_ATTRIBUTE, true);
+      sender.sendVarbit(VARBIT_SCOPE_LOOKED, 1);
+    }
+    sender.sendInterfaceRawModel(TELESCOPE_STARS, ensureSign(player).model);
+    sender.sendInterfaceScript(MAINMODAL_OPEN_SCRIPT, [0, 0]);
+    sender.sendInterface(TELESCOPE_INTERFACE);
+  }
+
+  function ignoreClicksWhileViewing(input) {
+    if (viewing.has(input.player)) input.handled = true;
+  }
+
+  function telescopeClosed({ player, interfaceId }) {
+    if (interfaceId === TELESCOPE_INTERFACE) player.getPacketSender().sendVarbit(VARBIT_BUSY, 0);
   }
 
   function telescopeClose(event) {
@@ -884,7 +1159,7 @@ module.exports = function registerObservatoryQuest(api) {
     if (GOBLIN_STOVE_IDS.has(objectId) && option.includes("inspect")) {
       if (quest.getStage(player) < STAGE_MOULD) return;
       event.handled = true;
-      inspectStove(player);
+      onceArrived(player, () => inspectStove(player));
       return;
     }
 
@@ -909,8 +1184,12 @@ module.exports = function registerObservatoryQuest(api) {
     questPoints: 2,
     xpRewards: [{ skillId: Skill.CRAFTING.getIndex(), amount: 2250, label: "Crafting" }],
     rewardItemId: ItemIdentifiers.UNCUT_SAPPHIRE,
-    rewardItemLabel: "An uncut sapphire",
-    otherRewards: ["A random reward based on the observed constellation"],
+    rewardText: SCROLL_REWARDS,
+    scrollTitle: "You have completed the Observatory Quest!",
+    scrollItemId: SCROLL_ITEM_ID,
+    scrollItemZoom: SCROLL_ITEM_ZOOM,
+    scrollItemPosition: SCROLL_ITEM_POSITION,
+    completionJingleId: QUEST_COMPLETE_JINGLE_1,
     buildJournal,
     onReward: grantReward,
   });
@@ -924,18 +1203,24 @@ module.exports = function registerObservatoryQuest(api) {
   api.onCustomEvent("player:bootstrap-complete", syncHelperState);
   api.onCustomEvent("item:discarded", handleMouldDiscarded);
   api.onPlayerDefeated(handleMouldAfterDeath);
+  api.onCustomEvent("npc-dialogue:line", rewardWithLine);
+  api.onCustomEvent("skill-level-up:hold", holdLevelUp);
   api.onNpcDialogueVariant(selectVariant);
   api.onNpcDialogueCondition(answerCondition);
   api.onNpcInteraction("Sleeping guard", { Prod: prodSleepingGuard });
   api.onNpcDeath(handleNpcDeath);
-  api.onCustomEvent("npc-dialogue:hook", handleStartHook);
   api.onCustomEvent("npc-dialogue:choice", handleSignChoice);
   api.onCustomEvent("npc-dialogue:action", handleAction);
   api.onCustomEvent("npc-dialogue:line", handleDialogueLine);
+  api.onCustomEvent("npc-dialogue:line", moveOnWithLine);
   api.onCustomEvent("ladders:climb", claimObservatoryClimb);
   api.onCustomEvent("door:toggle", handleKitchenGate);
   api.onInterfaceActionClick(telescopeClose);
+  api.onCustomEvent("npc-dialogue:line", setRecordedHead);
   api.onItemOnItem(handleItemOnItem);
+  api.onCustomEvent("player:world-input", ignoreClicksWhileViewing);
+  api.onCustomEvent("interface:closed", telescopeClosed);
   api.onObjectInteraction(handleObjectInteraction);
   api.onPlayerLogin(handleLogin);
+  ArriveDelay.ignoreInputWhenDue(api);
 };

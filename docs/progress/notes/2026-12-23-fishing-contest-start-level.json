@@ -1,0 +1,4 @@
+{
+  "item": "Quests/Fishing Contest",
+  "note": "2026-12-23, branch fix/fishing-contest-rsprox-parity: the start asks for 10 Fishing without boosts, as the OSRS Wiki says; a boosted 9 no longer starts it and a drained 10 does. Casting in the contest still looks at the current level. No public recording shows a refusal. Verified by server/tests/fishing-contest-capture.test.cjs. Task statuses are unchanged."
+}

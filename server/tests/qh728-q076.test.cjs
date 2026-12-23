@@ -13,6 +13,7 @@ require(root + '/dist/Server').Server.installProductionPathResolver();
 const core = require(root + '/dist/plugins/PluginManager').PluginManager.getCoreApi();
 const runtime = require(root + '/plugins/quests/QuestRuntime');
 const { PluginManager } = require(root + '/dist/plugins/PluginManager');
+const freeToAct = require('./free-to-act.cjs');
 const noop = () => {};
 
 const I = core.ItemIdentifiers;
@@ -32,6 +33,7 @@ function makePlayer({ items = [], attrs = [], freeSlots = 28, levels = new Map()
   const attributes = new Map(attrs), inventory = new Map(items), bank = new Set(bankItems);
   let location = new core.Location(3210, 3220, 0);
   let equipped = null;
+  let area = null;
   let free = freeSlots;
   const packet = new Proxy({
     sendInterfaceRemoval() {
@@ -82,6 +84,8 @@ function makePlayer({ items = [], attrs = [], freeSlots = 28, levels = new Map()
     }),
     getPacketSender: () => packet,
     getLocation: () => location,
+    getArea: () => area, getPrivateArea: () => area, setArea(value) { area = value; },
+    getIndex: () => 1, getAsPlayer: () => p, getHitpoints: () => 99,
     moveTo: to => { location = to; p.moves.push([to.getX(), to.getY(), to.getZ()]); },
     getBanks: () => [{
       contains: id => bank.has(id),
@@ -105,7 +109,7 @@ function makePlayer({ items = [], attrs = [], freeSlots = 28, levels = new Map()
   const { DialogueManager } = require(root + '/dist/game/model/dialogues/DialogueManager');
   p.manager = new DialogueManager(p);
   p.getDialogueManager = () => p.manager;
-  return p;
+  return freeToAct(p);
 }
 
 function register() {
@@ -144,7 +148,8 @@ function register() {
     },
     getWorld: () => ({ getNpcs: () => spawned }),
     spawnNpc(definition) {
-      let registered = true;
+      let registered = true, area = null;
+      const index = spawned.length + 1;
       const npc = {
         ...definition,
         getId: () => definition.id,
@@ -152,6 +157,8 @@ function register() {
         isRegistered: () => registered,
         getOwner: () => definition.owner ?? null,
         getCombat: () => ({ attack(target) { npc.target = target; } }),
+        isNpc: () => true, isPlayer: () => false, getIndex: () => index, getAsNpc: () => npc,
+        getArea: () => area, setArea(value) { area = value; },
         remove() { registered = false; },
       };
       spawned.push(npc);
@@ -302,8 +309,7 @@ function login(harness, p) {
   for (const fn of harness.hooks.onPlayerLogin ?? []) fn({ player: p });
 }
 
-function npcDeath(harness, p, npcId) {
-  const npc = harness.spawned.find(candidate => candidate.id === npcId) ?? {};
+function npcDeath(harness, p, npcId, npc = harness.spawned.find(candidate => candidate.id === npcId) ?? {}) {
   const event = { player: p, npc, npcId, killer: p };
   for (const fn of harness.hooks.onNpcDeath ?? []) fn(event);
 }
@@ -768,10 +774,15 @@ test('stage 0 to completion through the registered handlers and transcripts', ()
     object(harness, p, O.CAVERN_ENTRANCE_2, 'Enter');
     drive(p);
     expected(155);
-    npcDeath(harness, p, N.TORTURED_GORILLA_4);
-    npcDeath(harness, p, N.TORTURED_GORILLA_4);
-    npcDeath(harness, p, N.DEMONIC_GORILLA);
-    npcDeath(harness, p, N.DEMONIC_GORILLA);
+    // The four tortured gorillas by the entrance don't count; the two further in turn demonic.
+    const inCave = (...ids) => harness.spawned.filter(npc => ids.includes(npc.id) && npc.getArea() === p.getPrivateArea());
+    const tortured = inCave(N.TORTURED_GORILLA_4, N.TORTURED_GORILLA_5);
+    assert.equal(tortured.length, 6);
+    for (const npc of tortured) npcDeath(harness, p, npc.id, npc);
+    expected(155);
+    const demonic = inCave(N.DEMONIC_GORILLA, N.DEMONIC_GORILLA_2);
+    assert.equal(demonic.length, 2);
+    for (const npc of demonic) npcDeath(harness, p, npc.id, npc);
     expected(160);
 
     drive(p); // Complete the actual mutagen/retreat transcript before the fight.

@@ -220,7 +220,6 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
     "GcmILY",
     "QyHx26", // tree talk: never carried a chime
     "AocdR6", // post-quest lamp hand-out preamble
-    "3ZrkVR", // post-quest Longramble tail
   ]);
   const COMPLETE_STEP_ID = "Lv5xyo";
   const FINAL_READY_ACTION_IDS = new Set(["05g2kM", "5N6PuB"]);
@@ -1238,6 +1237,11 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
     return true;
   }
 
+  /** "persistence:window-items": the discs in the machine are still the player's, and every save has them. */
+  function savedDiscs({ player, items }) {
+    for (const itemId of machineProgress.get(player)?.slots ?? []) if (itemId != null) items.push(new api.core.Item(itemId, 1));
+  }
+
   function resetMachine(player) {
     if (!machineProgress.has(player)) return;
     returnMachineDiscs(player);
@@ -2083,5 +2087,6 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
   api.onZoneEnter(WARPED_DEPTHS_ZONE, handleWarpedDepthsZone);
   api.onPlayerLogin(handleLogin);
   api.onPlayerLogout(handleLogout);
+  api.onCustomEvent("persistence:window-items", savedDiscs);
   api.onRegionLoaded(handleRegionLoaded);
 };

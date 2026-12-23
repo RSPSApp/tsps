@@ -7,6 +7,7 @@
 // and variant, not a live dialogue playthrough.
 const assert = require('node:assert/strict');
 const { test, beforeEach, afterEach } = require('node:test');
+const freeToAct = require('./free-to-act.cjs');
 const { CacheDefinitions } = require('../dist/game/cache/CacheDefinitions');
 const { DialogueManager } = require('../dist/game/model/dialogues/DialogueManager');
 const { NPC } = require('../dist/game/entity/impl/npc/NPC');
@@ -128,7 +129,7 @@ function makePlayer() {
     setUntargetable: noop,
   };
   const movement = { blocked: false, didMovePreviousCycle: () => false, reset() { return movement; }, setBlockMovement(value) { movement.blocked = value; return movement; } };
-  return player;
+  return freeToAct(player);
 }
 
 /** Records what the quest draws for the player: loc animations, projectiles and tile graphics. */
@@ -225,7 +226,7 @@ function variant(h, player, npcId) {
 }
 
 function choose(h, player, npcId, option) {
-  emit(h, 'npc-dialogue:choice', { player, npcId, option });
+  emit(h, 'npc-dialogue:choice', { player, startedOn: player.getLocation(), npcId, option });
 }
 
 function condition(h, player, npcId, stepId, text) {
@@ -242,7 +243,7 @@ function condition(h, player, npcId, stepId, text) {
 /** A transcript step's event; message steps carry `kind: "message"`, as NpcDialogues sends them. */
 const GUIDE_STEP_IDS = new Set(['ciSH8i', 'BeeQDX', 'DoDThh', 'VDxtPz', '62M3zx', 'SNdZj5', 'Pt8oyf', 'Cm8dee', 'JLPzK4']);
 function action(h, player, npcId, stepId, kind = 'message', text = GUIDE_STEP_IDS.has(stepId) ? 'Elkoy guides you through the maze.' : '') {
-  const event = { player, npcId, stepId, kind, step: { type: kind === 'message' ? 'message' : 'action' }, text, handled: false, end: false };
+  const event = { player, startedOn: player.getLocation(), npcId, stepId, kind, step: { type: kind === 'message' ? 'message' : 'action' }, text, handled: false, end: false };
   emit(h, 'npc-dialogue:action', event);
   return event;
 }
@@ -606,7 +607,7 @@ test('Elkoy variants with no guide message walk the player as his next line show
   const said = { player: p, npcId: ELKOY_OUTSIDE, step: { player: 'Yes please.' }, text: 'Yes please.' };
   emit(h, 'npc-dialogue:line', said);
   assert.equal(said.before, undefined, "the player's own line is not Elkoy's");
-  const line = { player: p, npcId: ELKOY_OUTSIDE, step: { speaker: 'Elkoy' }, text: 'Here we are. Feel free to have a look around.' };
+  const line = { player: p, startedOn: p.getLocation(), npcId: ELKOY_OUTSIDE, step: { speaker: 'Elkoy' }, text: 'Here we are. Feel free to have a look around.' };
   emit(h, 'npc-dialogue:line', line);
   assert.equal(line.holdTicks, 5);
   line.before();

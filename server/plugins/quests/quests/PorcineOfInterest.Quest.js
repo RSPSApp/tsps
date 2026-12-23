@@ -25,8 +25,12 @@ module.exports = function registerPorcineOfInterestQuest(api) {
     ObjectManager,
     Skill,
   } = api.core;
-  const { registerQuest, refreshQuestList, startTranscript } = require("../QuestRuntime");
-  const Scenes = require("../QuestScenes").createQuestScenes(api);
+  const { registerQuest, refreshQuestList, startTranscript, questStartMessage } = require("../QuestRuntime");
+  const QuestScenes = require("../QuestScenes");
+  const Scenes = QuestScenes.createQuestScenes(api);
+
+  const ObstacleRunner = require("../../skills/agility/ObstacleRunner.Agility"); // both climbs: the hole and the blockage
+  ObstacleRunner.init(api);
 
   const SARAH_NPC_ID = NpcIdentifiers.SARAH; // 501, South Falador Farm
   const SPRIA_NPC_IDS = new Set([
@@ -75,6 +79,7 @@ module.exports = function registerPorcineOfInterestQuest(api) {
 
   const ROPE_ITEM_ID = ItemIdentifiers.ROPE; // 954
   const REINFORCED_GOGGLES_ITEM_ID = ItemIdentifiers.REINFORCED_GOGGLES; // 24942
+  const CUT_FOOT_SEQUENCE = 832;
   const SOURHOG_FOOT_ITEM_ID = ItemIdentifiers.SOURHOG_FOOT; // 24944
   const COINS_ITEM_ID = ItemIdentifiers.COINS; // 995
   const BRONZE_SCIMITAR_ITEM_ID = ItemIdentifiers.BRONZE_SCIMITAR; // 1321
@@ -86,6 +91,7 @@ module.exports = function registerPorcineOfInterestQuest(api) {
   /** Wiki exclusions: these look like slash weapons but do not cut the foot. */
   const EXCLUDED_SLASH_NAMES = ["abyssal whip", "abyssal tentacle", "noxious halberd", "dragon claws"];
 
+  const VARBIT_BUSY = 12393;
   const VARP_PORCINE = 2748;
   const VARBIT_PORCINE_STAGE = 10582;
   const VARBIT_FOOTCUT = 10583;
@@ -106,7 +112,11 @@ module.exports = function registerPorcineOfInterestQuest(api) {
   const STAGE_COMPLETE = 9;
 
   const PAGE = "A Porcine of Interest";
+  // The chat animation live sends with each line, by speaker and words: five public rsprox.com recordings, which agree
+  // on every line they show, and rsprox.net 465 for one (docs/quests/a-porcine-of-interest/README.md, "Chat heads").
+  const CHATHEADS = require("../data/a-porcine-of-interest-chatheads.json");
   const START_HOOK = "quest:a-porcine-of-interest:start";
+  const STORY_END = "It certainly did. I even lost my cart full of farm produce!";
 
   const CORPSE_ATTRIBUTE = "a-porcine-of-interest:corpse";
   const BITS_ATTRIBUTE = "quest.a_porcine_of_interest.bits";
@@ -129,6 +139,12 @@ module.exports = function registerPorcineOfInterestQuest(api) {
   const SLAYER_POINTS_REWARD = 30;
   const SLAYER_XP_REWARD = 1000;
 
+  /**
+   * The climb down, on the ticks of f63dde9689ae49f994b8686b3d13c38a t6823-6828 and four more public recordings:
+   * a slide onto the hole as the screen fades, the cave three ticks later. BUSY is on from the tick after the start.
+   */
+  const CLIMB_DOWN = Object.freeze({ tile: [3151, 3348], cycles: [0, 60], sequence: 844, sequenceDelay: 15, ticks: 3 });
+
   const SCIMITAR_TILE = { x: 3163, y: 9675 };
   const CAVE_LANDING_TILE = { x: 3158, y: 9713 };
   const HOLE_RETURN_TILE = { x: 3149, y: 3347 };
@@ -136,6 +152,11 @@ module.exports = function registerPorcineOfInterestQuest(api) {
   const SPRIA_HOUSE_TILE = { x: 3095, y: 3267 };
   /** The blockage spans x3156-3157 at y9704 (loc dump). */
   const BLOCKAGE_Y = 9704;
+  /**
+   * The climb over it, from f63dde9689ae49f994b8686b3d13c38a t6842 and ten more crossings in the five public recordings.
+   * BUSY is on from the tick after the start and off three ticks after it (t6843, t6845; the same in the other four), so `ticks` is 3.
+   */
+  const BLOCKAGE_CLIMB = Object.freeze({ cycles: [30, 100], sequence: 840, sequenceDelay: 30, sound: 2453, soundDelay: 40, ticks: 3 });
 
   const SURFACE_ZONE = { minX: 3075, maxX: 3170, minY: 3235, maxY: 3360, levels: [0] };
   const CAVE_ZONE = { minX: 3130, maxX: 3200, minY: 9650, maxY: 9740, levels: [0] };
@@ -143,15 +164,40 @@ module.exports = function registerPorcineOfInterestQuest(api) {
   let quest;
   let itemOnGroundManager = null;
 
+  /** The item each captured box shows: f63dde9689ae49f994b8686b3d13c38a t6612, t7050, t7334, t7355 (the foot's own is Um0TAs). */
+  const BOX_ITEMS = Object.freeze({
+    rRP1t0: ItemIdentifiers.SCRIBBLED_NOTE,
+    JYDuIu: REINFORCED_GOGGLES_ITEM_ID,
+    wBljDy: SOURHOG_FOOT_ITEM_ID,
+    fvC8GN: COINS_ITEM_ID,
+  });
+
   /** Transient branch context (never persisted). */
   const footAction = new WeakMap();
+  /** The cut under way: the last click's, so a double click takes one foot. */
+  const footCuts = new WeakMap();
   const blockageDestination = new WeakMap();
+  /**
+   * Said overhead in the Pig Thing's scene: f63dde9689ae49f994b8686b3d13c38a t6904, t6932 and t6944 and four more
+   * recordings. The gnome goggles line is the wiki transcript's (page "A Porcine of Interest").
+   */
+  const SCENE_CRIES = Object.freeze({
+    player: "Argh! My eyes!",
+    gnomeGoggles: "Argh! My eyes! The goggles do nothing!",
+    sniff: "*Sniff* *Sniff*",
+    snort: "*Snort*",
+  });
   const bossByPlayer = new Map();
+  /** The Sourhogs their owner has dealt damage of their own, however long ago. */
+  const hurtByOwner = new WeakSet();
   const corpseByPlayer = new Map();
   const caves = new WeakMap();
   const notes = new WeakSet();
+  const afterScroll = new WeakSet();
+  const { completionScrollKey } = require("../QuestRuntime");
   const SKELETON_VARIANT = "inside-the-cave-investigating-the-skeleton";
   const NOTE_GROUP = 222;
+  const COMPLETION_SCROLL_GROUP = 153;
   const NOTE_LINES = ["", "", "This is what I get for exploring uncharted caves.", "Looks like I'm trapped down here - My entry", "rope slipped off and now there's nowhere to go", "but deeper. I think I'd be safer just waiting and", "praying for rescue. If anyone finds this, get out", "while you can.", "", "", ""];
 
   const held = (player, itemId, amount = 1) =>
@@ -275,7 +321,7 @@ module.exports = function registerPorcineOfInterestQuest(api) {
   function controls(player, active) {
     player.getMovementQueue().setBlockMovement(active);
     player.setUntargetable(active);
-    player.getPacketSender().sendVarbit(6719, active ? 2 : 0).sendVarbit(12393, active ? 1 : 0);
+    player.getPacketSender().sendVarbit(6719, active ? 2 : 0).sendVarbit(VARBIT_BUSY, active ? 1 : 0);
   }
 
   const fade = Scenes.fade;
@@ -285,10 +331,17 @@ module.exports = function registerPorcineOfInterestQuest(api) {
     canTeleport() { return this.scene ? false : null; }
     canAttack() { return this.scene ? false : null; }
     postLeave(mobile, logout) {
+      // The Sourhog leaves the world dead, also with nobody credited (npc:death is only sent with a killer).
+      // An owner who leaves while he falls settles the kill then: he leaves the world with the cave.
+      const sourhog = bossByPlayer.get(this.owner);
+      if (sourhog?.getHitpoints() <= 0 && (mobile === sourhog || mobile === this.owner)) {
+        sourhogFell(this.owner, sourhog, sourhog.getLocation(), mobile === this.owner);
+        if (mobile === this.owner) api.removeNpc(sourhog);
+      }
       if (mobile === this.owner) {
         caves.delete(mobile); notes.delete(mobile); TaskManager.cancelTasks(this);
         removeSourhog(mobile); corpseByPlayer.delete(mobile);
-        controls(mobile, false); Scenes.closeFade(mobile); mobile.getPacketSender().sendCameraReset();
+        controls(mobile, false); QuestScenes.reopenSideTabs(mobile); Scenes.closeFade(mobile); mobile.getPacketSender().sendCameraReset();
         if (this.previousRender !== undefined) {
           mobile.setRenderAnimations(this.previousRender);
           mobile.getUpdateFlag().flag(Flag.APPEARANCE);
@@ -338,6 +391,8 @@ module.exports = function registerPorcineOfInterestQuest(api) {
   function noteClosed({ player, interfaceId }) {
     if (interfaceId !== NOTE_GROUP || !notes.has(player)) return;
     notes.delete(player); const cave = enterCave(player); cave.scene = true; controls(player, true);
+    // The skeleton's scene alone (rev 226 300-410, rev 241 810-918): the fight in the cave keeps its tabs.
+    QuestScenes.closeSideTabs(player);
     player.moveTo(new Location(3165, 9676, 0));
     camera(player, [3168, 9672, 500, 10, 10], [3165, 9676, 50, 232, 232]);
     later(cave, 1, () => continueSkeleton(player, "K_pMcL"));
@@ -359,11 +414,11 @@ module.exports = function registerPorcineOfInterestQuest(api) {
     camera(player, [3166, 9681, 500, 10, 10], [3166, 9676, 100, 10, 10]);
     later(cave, 1, () => {
       cave.pig?.performAnimation(new Animation(8770, 20));
-      player.performAnimation(new Animation(4177, 66)); player.performGraphic(new Graphic(1818, 86, 20));
+      player.performAnimation(new Animation(player.getBlockAnim(), 66)); player.performGraphic(new Graphic(1818, 86, 20));
       player.getPacketSender().sendProjectile(new Location(3167, 9676, 0), new Location(3165, 9676, 0), 0, 86, 1817, 43, 45, player, 77, 16, 64, cave.pig);
       player.getPacketSender().sendSoundEffect(2313, 1, 77).sendSoundEffect(3308, 1, 86);
     });
-    later(cave, 5, () => player.performAnimation(new Animation(836)));
+    later(cave, 5, () => { player.performAnimation(new Animation(836)); player.forceChat(wearingItem(player, GNOME_GOGGLES_ITEM_IDS) ? SCENE_CRIES.gnomeGoggles : SCENE_CRIES.player); });
     later(cave, 7, () => fade(player, true));
     later(cave, 15, () => player.getPacketSender().sendString("Some time passes...", (229 << 16) | 1));
     later(cave, 20, () => {
@@ -377,8 +432,10 @@ module.exports = function registerPorcineOfInterestQuest(api) {
     later(cave, 21, () => { camera(player, [3162, 9698, 300, 232, 232], [3163, 9699, 0, 232, 232]); fade(player, false); camera(player, [3162, 9698, 700, 1, 1]); });
     later(cave, 29, () => fade(player, true));
     later(cave, 31, () => { cave.pig = actor(player, PIG_THING_NPC_ID, 3169, 9702); camera(player, [3158, 9705, 800, 232, 232], [3166, 9700, 50, 232, 232]); fade(player, false); });
+    later(cave, 33, () => cave.pig?.forceChat(SCENE_CRIES.sniff));
     later(cave, 36, () => cave.pig?.getMovementQueue().addSteps(new Location(3164, 9701, 0)));
-    later(cave, 45, () => player.getPacketSender().sendSoundEffect(694, 1, 0));
+    later(cave, 44, () => cave.pig?.setPositionToFace(new Location(3163, 9699, 0)));
+    later(cave, 45, () => { cave.pig?.forceChat(SCENE_CRIES.snort); player.getPacketSender().sendSoundEffect(694, 1, 0); });
     for (const [tick, x, y] of [[47,3165,9700],[48,3165,9699],[49,3165,9698],[50,3165,9697],[51,3165,9696],[52,3165,9695],[54,3166,9694],[55,3167,9693],[56,3168,9692],[57,3169,9691],[58,3170,9690],[59,3171,9689],[60,3172,9689]]) {
       later(cave, tick, () => cave.pig?.getMovementQueue().addSteps(new Location(x, y, 0)));
     }
@@ -390,7 +447,7 @@ module.exports = function registerPorcineOfInterestQuest(api) {
     const cave = enterCave(player); player.getDialogueManager().reset();
     later(cave, 2, () => { cave.spria = actor(player, NpcIdentifiers.SPRIA_2, 3158, 9710); cave.spria?.getMovementQueue().addSteps(new Location(3157, 9705, 0)); });
     later(cave, 3, () => camera(player, [3159, 9714, 600, 232, 232], [3157, 9705, 50, 232, 232]));
-    later(cave, 8, () => { cave.spria?.moveTo(new Location(3157, 9703, 0)); cave.spria?.performAnimation(new Animation(840, 30)); camera(player, [3156, 9694, 800, 232, 232], [3158, 9701, 50, 232, 232]); player.getPacketSender().sendSoundEffect(2453, 1, 40); });
+    later(cave, 8, () => { cave.spria?.exactMove(new Location(3157, 9703, 0), { startCycles: 30, endCycles: 100, angle: 0 }); cave.spria?.performAnimation(new Animation(840, 30)); camera(player, [3156, 9694, 800, 232, 232], [3158, 9701, 50, 232, 232]); player.getPacketSender().sendSoundEffect(2453, 1, 40); });
     later(cave, 12, () => cave.spria?.getMovementQueue().addSteps(new Location(3158, 9701, 0)));
     later(cave, 16, () => continueSkeleton(player, "32r40G"));
   }
@@ -521,12 +578,33 @@ module.exports = function registerPorcineOfInterestQuest(api) {
     if (event.npcId !== QUEST_SOURHOG_NPC_ID) return;
     const owner = killer?.isPlayer?.() && bossByPlayer.get(killer) === npc ? killer : npc?.getOwner?.();
     if (!owner || !owner.isPlayer?.()) return;
-    bossByPlayer.delete(owner);
     const location = event.location ?? npc?.getLocation?.();
-    if (!location) return;
-    registerDeadSourhog(owner, location);
+    if (killer === owner) hurtByOwner.add(npc);
+    if (location) sourhogFell(owner, npc, location);
+  }
+
+  /** Damage of the owner's own; a rebound (a ring of recoil, Vengeance) and a poison splat are not. */
+  function sourhogHurt({ target, hit }) {
+    const source = hit.getSource();
+    if (!source || bossByPlayer.get(source) !== target) return;
+    if (!hit.isReflected() || hit.creditsItsSource()) hurtByOwner.add(target);
+  }
+
+  /** The body, and the quest's step, as he leaves the world (f63dde9689ae49f994b8686b3d13c38a t7215 and four more recordings). */
+  function sourhogFell(owner, npc, location, ownerLeaving = false) {
+    if (bossByPlayer.get(owner) === npc) bossByPlayer.delete(owner);
+    else removeSourhog(owner); // a second one, from a return to the cave while the first was falling
+    // Wiki, A Porcine of Interest: "To kill it with rings of recoil, one damage must be dealt by the player for kill
+    // credit." Without it there is no body and no step, and another Sourhog comes at once (ours: no public recording).
+    if (!hurtByOwner.has(npc)) {
+      if (inCaveZone(owner) && !ownerLeaving) ensureSourhog(owner);
+      return;
+    }
+    if (inCaveZone(owner) && !ownerLeaving) registerDeadSourhog(owner, location);
+    else owner.setAttribute(CORPSE_ATTRIBUTE, [location.x ?? location.getX(), location.y ?? location.getY(), 0]);
     if (quest.getStage(owner) !== STAGE_HAS_GOGGLES) return;
     quest.setStage(owner, STAGE_SOURHOG_DEAD);
+    if (ownerLeaving) return;
     const weapon = owner.getEquipment().get(Equipment.WEAPON_SLOT);
     if (weapon?.getId?.() === KATANA_ITEM_ID) {
       startTranscript(api, owner, SPRIA_DIALOGUE_NPC_ID, PAGE, "the-sourhog-killing-the-sourhog-with-a-katana");
@@ -663,11 +741,25 @@ module.exports = function registerPorcineOfInterestQuest(api) {
     if (quest.getStage(player) !== 0) return;
     resetQuestProgress(player);
     quest.setStage(player, STAGE_STARTED);
+    player.sendMessage(questStartMessage(player, PAGE)); // f63dde9689ae49f994b8686b3d13c38a t6622
   }
 
-  function handleChoice({ player, npcId, option }) {
-    if (npcId !== SARAH_NPC_ID || option !== "Talk about the bounty.") return;
-    if (quest.getStage(player) === STAGE_STARTED) quest.setStage(player, STAGE_TALKED_SARAH);
+  /**
+   * Sarah's story counts once its last line is continued, as her topics open: public recordings
+   * 554f05c8cb2a47e583ba6ae4fca47675 t674-675 and c5626bac1a624b5ba2c357712bce254c t5540-5545.
+   */
+  function hearStory(event) {
+    const { player, playing, step } = event;
+    if (playing?.page !== PAGE || step.speaker !== "Sarah" || step.text !== STORY_END) return;
+    event.after = () => advanceStage(player, STAGE_TALKED_SARAH);
+  }
+
+  /** Only on this quest's page: Sarah and Spria also greet the player on their own pages. */
+  function setRecordedHead(event) {
+    const { playing, step } = event;
+    if (playing?.page !== PAGE) return;
+    const lines = typeof step.player === "string" ? CHATHEADS.player : CHATHEADS[step.speaker];
+    event.expression = lines?.[step.player ?? step.text] ?? event.expression;
   }
 
   /** Spria's "still hunting" line carries wiki [task monster]/[amount] blanks. */
@@ -712,6 +804,13 @@ module.exports = function registerPorcineOfInterestQuest(api) {
     return true;
   }
 
+  /** The goggles and the stage come with Spria's box (f63dde9689ae49f994b8686b3d13c38a t7050), not once it is continued. */
+  function receiveGoggles(player) {
+    if (!giveGoggles(player)) return false;
+    advanceStage(player, STAGE_HAS_GOGGLES);
+    return true;
+  }
+
   function claimSlayerTask(player, npcId, definition) {
     const request = {
       player,
@@ -744,7 +843,15 @@ module.exports = function registerPorcineOfInterestQuest(api) {
   }
 
   function climbBlockage(player, destination) {
-    player.moveTo(destination);
+    if (ObstacleRunner.isBusy(player)) return;
+    const tile = [destination.getX(), destination.getY()];
+    const { cycles, sequence, sequenceDelay, sound, soundDelay, ticks } = BLOCKAGE_CLIMB;
+    ObstacleRunner.run({ player }, [
+      { move: tile, dir: destination.getY() > BLOCKAGE_Y ? "north" : "south", speed: cycles, ticks: 0, anim: sequence, delay: sequenceDelay },
+      { tele: tile, preserveForceMovement: true },
+      { sound, delay: soundDelay },
+      ...holdBusy(ticks),
+    ], { onFinish: () => clearBusy(player) });
     ensureSourhog(player);
   }
 
@@ -752,7 +859,8 @@ module.exports = function registerPorcineOfInterestQuest(api) {
   function handleBlockageClimb(player) {
     const destination = blockageDestination.get(player);
     blockageDestination.delete(player);
-    if (destination) climbBlockage(player, destination);
+    // Still beside it: the crossing is two tiles long.
+    if (destination && player.getLocation().isWithinDistance(destination, 2)) climbBlockage(player, destination);
   }
 
   function handleMessageAction(player, stepId) {
@@ -779,7 +887,8 @@ module.exports = function registerPorcineOfInterestQuest(api) {
         }
         return;
       }
-      event.box = { statement: true };
+      event.box = BOX_ITEMS[stepId] ? { items: [BOX_ITEMS[stepId]] } : { statement: true };
+      if (stepId === "JYDuIu" && !receiveGoggles(player)) event.end = true;
       handleMessageAction(player, stepId);
       return;
     }
@@ -795,9 +904,7 @@ module.exports = function registerPorcineOfInterestQuest(api) {
         handleBlockageClimb(player);
         return;
       case "LFxcPW":
-        event.handled = true;
-        giveGoggles(player);
-        if (held(player, REINFORCED_GOGGLES_ITEM_ID)) advanceStage(player, STAGE_HAS_GOGGLES);
+        event.handled = true; // The goggles came with their box.
         return;
       case "nT99T5":
         event.handled = true;
@@ -806,6 +913,11 @@ module.exports = function registerPorcineOfInterestQuest(api) {
       case "w1i1Mg":
         event.handled = true;
         if (quest.getStage(player) >= STAGE_BOUNTY_COLLECTED && !quest.isComplete(player)) {
+          event.end = true; // Her chatbox closes and the scroll opens on this tick; the offer follows the scroll.
+          afterScroll.add(player);
+          // Refilled on the scroll's tick in all five recordings (f63dde9689ae49f994b8686b3d13c38a t7423).
+          player.setRunEnergy(100);
+          player.getPacketSender().sendRunEnergy();
           quest.complete(player);
         }
         return;
@@ -819,6 +931,14 @@ module.exports = function registerPorcineOfInterestQuest(api) {
       default:
         return;
     }
+  }
+
+  /** Spria's task offer opens as the scroll closes (554f05c8cb2a47e583ba6ae4fca47675 t1427). */
+  function scrollClosed({ player, interfaceId }) {
+    if (interfaceId !== COMPLETION_SCROLL_GROUP || completionScrollKey(player) !== quest.key || !afterScroll.delete(player)) return;
+    if (!player.isRegistered() || player.getHitpoints() <= 0) return;
+    startTranscript(api, player, SPRIA_DIALOGUE_NPC_ID, PAGE, "finishing-up-talking-to-spria",
+      steps => steps.slice(steps.findIndex(step => step.id === "w1i1Mg") + 1));
   }
 
   // ==========================================================================
@@ -855,11 +975,42 @@ module.exports = function registerPorcineOfInterestQuest(api) {
       startTranscript(api, player, SPRIA_DIALOGUE_NPC_ID, PAGE, "the-sourhog-attempting-to-re-enter-the-sourhog-cave-with-a-sourhog-foot-in-the-player-s-inventory");
       return;
     }
-    if (stage < STAGE_COMPLETE) enterCave(player);
+    if (ObstacleRunner.isBusy(player)) return;
+    const from = player.getLocation().clone();
+    const { tile, cycles, sequence, sequenceDelay, ticks } = CLIMB_DOWN;
+    let landed = false;
+    ObstacleRunner.run({ player }, [
+      { move: tile, dir: "south", speed: cycles, ticks: 0, anim: sequence, delay: sequenceDelay },
+      { tele: tile, preserveForceMovement: true },
+      { run: () => fade(player, true) },
+      ...holdBusy(ticks),
+      { run: () => { landed = true; landInCave(player); } },
+    ], { onFinish: () => { clearBusy(player); if (!landed) climbCut(player, from); } });
+  }
+
+  /** The runner's wait for a climb: live turns BUSY on a tick into it (t6824) and off as it ends (t6826). */
+  function holdBusy(ticks) {
+    return [{ wait: 1 }, { varbit: [VARBIT_BUSY, 1] }, { wait: ticks - 1 }];
+  }
+
+  function clearBusy(player) {
+    player.getPacketSender().sendVarbit(VARBIT_BUSY, 0);
+  }
+
+  function landInCave(player) {
+    if (quest.getStage(player) < STAGE_COMPLETE) enterCave(player);
     player.getPacketSender().sendTypedMessage(ChatType.SPAM, "You climb down the rope.");
     player.moveTo(new Location(CAVE_LANDING_TILE.x, CAVE_LANDING_TILE.y, 0));
+    fade(player, false);
     ensureScimitar(player); ensureSourhog(player);
     restoreCorpse(player);
+  }
+
+  /** A climb cut short (a logout, a death, a teleport): the screen comes back, and nobody is left on the hole. */
+  function climbCut(player, from) {
+    Scenes.closeFade(player);
+    const at = player.getLocation();
+    if (at.getX() === CLIMB_DOWN.tile[0] && at.getY() === CLIMB_DOWN.tile[1]) player.moveTo(from);
   }
 
   function climbOut(player) {
@@ -892,6 +1043,21 @@ module.exports = function registerPorcineOfInterestQuest(api) {
 
   function startFootTranscript(player, action) {
     if (quest.getStage(player) < STAGE_SOURHOG_DEAD || quest.getStage(player) >= STAGE_BOUNTY_COLLECTED) return;
+    const sharp = action === "cut" ? hasSharp(player) : isSharp(action);
+    if (!sharp || hasFoot(player) || player.getInventory().isFull()) return playFootTranscript(player, action);
+    // The cut, and the foot on the next tick (f63dde9689ae49f994b8686b3d13c38a t7228-7229 and four more recordings).
+    const cut = { at: player.getLocation().clone() };
+    footCuts.set(player, cut);
+    player.performAnimation(new Animation(CUT_FOOT_SEQUENCE));
+    later(player, 1, () => {
+      if (footCuts.get(player) !== cut) return;
+      footCuts.delete(player);
+      if (!player.isRegistered() || player.getHitpoints() <= 0 || player.busy() || !player.getLocation().equals(cut.at)) return;
+      playFootTranscript(player, action);
+    });
+  }
+
+  function playFootTranscript(player, action) {
     footAction.set(player, action);
     startTranscript(api, player, SARAH_NPC_ID, PAGE, "the-sourhog-taking-the-sourhog-s-foot");
     footAction.delete(player);
@@ -1112,9 +1278,12 @@ module.exports = function registerPorcineOfInterestQuest(api) {
     completionValue: STAGE_COMPLETE,
     questPoints: 1,
     xpRewards: [{ skillId: Skill.SLAYER.getIndex(), amount: SLAYER_XP_REWARD, label: "Slayer" }],
-    scrollItemId: COINS_ITEM_ID,
-    rewardItemLabel: "5,000 Coins",
-    otherRewards: [`${SLAYER_POINTS_REWARD} Slayer reward points`],
+    // The scroll in five public recordings (f63dde9689ae49f994b8686b3d13c38a t7423): the coins were Sarah's, not on it.
+    scrollItemId: SOURHOG_FOOT_ITEM_ID,
+    scrollItemZoom: 400,
+    scrollItemPosition: [78, 128],
+    rewardText: ["1 Quest Point", "1,000 Slayer XP", `${SLAYER_POINTS_REWARD} Slayer Reward Points`, "Some Reinforced Goggles"],
+    completionJingleId: 152, // quest complete 1
     buildJournal,
     onReward: grantRewards,
   });
@@ -1127,22 +1296,26 @@ module.exports = function registerPorcineOfInterestQuest(api) {
   api.onNpcDialogueVariant(selectVariant);
   api.onNpcDialogueCondition(answerCondition);
   api.onCustomEvent("npc-dialogue:hook", handleStartHook);
+  api.onCustomEvent("npc-dialogue:line", setRecordedHead);
   api.onCustomEvent("npc-dialogue:line", handleDialogueLine);
   api.onCustomEvent("gravestones:grave-location", graveByHole);
-  api.onCustomEvent("npc-dialogue:choice", handleChoice);
+  api.onCustomEvent("npc-dialogue:line", hearStory);
   api.onCustomEvent("npc-dialogue:condition", handleConditionStep);
   api.onCustomEvent("npc-dialogue:action", handleAction);
   api.onCustomEvent("interface:closed", noteClosed);
+  api.onCustomEvent("interface:closed", scrollClosed);
   api.onBeforeObjectInteraction(gateCaveRope);
   api.onObjectInteraction(handleObjectInteraction);
   api.onItemOnObject(handleItemOnObject, { noted: false });
   api.registerNpcCombatMethodProvider([QUEST_SOURHOG_NPC_ID], QuestSourhogCombat, { singleton: false });
   api.onNpcDeath(handleNpcDeath);
+  api.onCustomEvent("combat:damage-applied", sourhogHurt);
   api.onCanUnequip(keepGogglesEquipped);
   api.onZoneEnter(SURFACE_ZONE, handleZoneEnter);
   api.onZoneEnter(CAVE_ZONE, handleZoneEnter);
   api.onPlayerLogin(handleLogin);
   api.onCustomEvent("player:bootstrap-complete", handleBootstrapComplete);
   api.onPlayerLogout(handlePlayerGone);
+  QuestScenes.holdSceneClicks(api, (player) => caves.get(player)?.scene === true);
   api.onPlayerDeath(handlePlayerGone);
 };

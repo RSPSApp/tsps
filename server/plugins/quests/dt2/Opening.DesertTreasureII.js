@@ -20,6 +20,7 @@
  */
 const CameraShake = require("../../interface/CameraShake.plugin");
 const { setCutsceneInterface } = require("../QuestScenes");
+const { died } = require("../../world/Landing");
 
 const OPENING_STEP = "desert-treasure-ii:opening-step";
 const VAULT_SCENE = "desert-treasure-ii:vault-scene";
@@ -192,7 +193,7 @@ module.exports = function createOpening(api, ctx) {
     p.getMovementQueue?.().reset?.();
     p.performAnimation(new api.core.Animation(WINCH_ANIM));
     if (stage(p) === S.DIG) setStep(p, 14);
-    later(p, 1, () => p.moveTo(new api.core.Location(...WINCH_LANDING)));
+    later(p, 1, () => died(p) || p.moveTo(new api.core.Location(...WINCH_LANDING)));
   }
 
   /**

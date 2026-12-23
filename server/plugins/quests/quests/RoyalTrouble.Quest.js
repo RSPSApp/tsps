@@ -76,6 +76,7 @@ module.exports = function registerRoyalTroubleQuest(api) {
     StatementDialogue,
   } = api.core;
   const { openBook, registerQuest, refreshQuestList, startTranscript } = require("../QuestRuntime");
+  const { ownsAnywhere } = require("../OwnedItems.Quests");
 
   const PAGE = "Royal Trouble";
 
@@ -267,9 +268,12 @@ module.exports = function registerRoyalTroubleQuest(api) {
 
   const DUNGEON_ZONE = { minX: 2494, maxX: 2625, minY: 10240, maxY: 10304, levels: [0, 1, 2] };
   const BOSS_ROOM_ZONE = { minX: 2608, maxX: 2622, minY: 10272, maxY: 10290, levels: [0] };
-  const BOSS_TILE = { x: 2615, y: 10280 };
+  // The snake is 5x5 and spawns by its south-west tile: from 2615,10280 it stands wholly in the
+  // water, out of melee reach. From here its south row lies along the fight ledge.
+  const BOSS_TILE = { x: 2613, y: 10278 };
   // Capture 91 drops the heavy box on the walkable fight ledge, not the boss island.
   const HEAVY_BOX_TILE = { x: 2613, y: 10278 };
+  const HEAVY_BOX_LIFETIME = 500; // despawn=500, neverturnpublic=true (rsprox 227/910409 t7121, 227/910508)
   const LIFT_BOTTOM_TILE = { x: 2508, y: 10288, z: 0 };
   const LIFT_TOP_TILE = { x: 2508, y: 10288, z: 1 };
   const CAVE_EXIT_TILE = { x: 2621, y: 3866, z: 0 };
@@ -1584,10 +1588,7 @@ module.exports = function registerRoyalTroubleQuest(api) {
     if (player) clearBoss(player);
   }
 
-  function ownsHeavyBox(player) {
-    if (api.core.Bank.owns(player, HEAVY_BOX_ITEM_ID)) return true;
-    return Boolean(api.getItemOnGroundManager?.().getGroundItemById?.(HEAVY_BOX_ITEM_ID, player));
-  }
+  const ownsHeavyBox = (player) => ownsAnywhere(api, player, HEAVY_BOX_ITEM_ID);
 
   /** A single reachable copy: death, expiry, relog and re-entry all use the captured tile. */
   function dropHeavyBox(player) {
@@ -1597,7 +1598,9 @@ module.exports = function registerRoyalTroubleQuest(api) {
     groundItems.registerLocation(
       player,
       new Item(HEAVY_BOX_ITEM_ID, 1),
-      new Location(HEAVY_BOX_TILE.x, HEAVY_BOX_TILE.y, 0)
+      new Location(HEAVY_BOX_TILE.x, HEAVY_BOX_TILE.y, 0),
+      undefined,
+      { goesGlobal: false, despawnDelay: HEAVY_BOX_LIFETIME }
     );
     return true;
   }
@@ -1622,7 +1625,9 @@ module.exports = function registerRoyalTroubleQuest(api) {
       owner: player,
       ownerOnly: true,
     });
-    if (npc) bosses.set(player, npc);
+    if (!npc) return;
+    bosses.set(player, npc);
+    royalTroubleCombat.rise(npc);
   }
 
   function clearBoss(player) {

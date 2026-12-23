@@ -12,7 +12,7 @@
  * lines that no longer apply (e.g. handing over an item the player does not have), a
  * mutable `text` to fill in blanks, optional bound scene `actors` for overhead lines, and
  * an `after` callback run once the player continues
- * past it. A message step's "npc-dialogue:action" (`kind: "message"`) can set
+ * past it; `steps` play right after the line (a box the Wiki leaves out). A message step's "npc-dialogue:action" (`kind: "message"`) can set
  * `box: { items }` (one or two item ids) to show it as an item box, as OSRS shows
  * hand-outs, instead of a chat message, `steps` to replace the box with transcript
  * lines (a refusal the Wiki writes as speech), and `after` to run once the player continues past
@@ -23,7 +23,8 @@
  * box is continued and waits that many ticks before carrying on. A line's `pauseTicks`
  * closes the chatbox after it and waits that many ticks before the conversation carries on (a
  * scene between two lines); an overhead line's `overheadTicks` replaces the generic 2-tick wait
- * before the next step. "npc-dialogue:start" plays a named variant on demand
+ * before the next step. Line, choice, action and hook events carry `startedOn`, the tile the player stood on as the talk
+ * began (world/LastClick.js). "npc-dialogue:start" plays a named variant on demand
  * and returns an optional request.cancel handle scoped to that playback's chain/chatbox.
  * Speech, choices, random alternatives and named shops run through existing systems; a shop
  * with versions emits "npc-dialogue:shop" ({ player, npcId, target, shops, shop }) to pick one.
@@ -48,6 +49,7 @@ const { PluginManager } = require("../../src/main/typescript/elvarg/plugins/Plug
 const { DialogueChainBuilder } = require("../../src/main/typescript/elvarg/game/model/dialogues/builders/DialogueChainBuilder");
 const { NpcDialogue } = require("../../src/main/typescript/elvarg/game/model/dialogues/entries/impl/NpcDialogue");
 const { commonCondition } = require("./npcdialogues/CommonConditions.NpcDialogues");
+const { tileOf } = require("../world/LastClick");
 const { PlayerDialogue } = require("../../src/main/typescript/elvarg/game/model/dialogues/entries/impl/PlayerDialogue");
 const { ActionDialogue } = require("../../src/main/typescript/elvarg/game/model/dialogues/entries/impl/ActionDialogue");
 const { ItemStatementDialogue } = require("../../src/main/typescript/elvarg/game/model/dialogues/entries/impl/ItemStatementDialogue");
@@ -784,6 +786,7 @@ function startDialogue(api, event, steps, branches = {}, context = {}) {
   }
   const npcId = event.npcId;
   const definition = event.definition;
+  const startedOn = player.getLocation?.()?.clone ? tileOf(player) : null;
   const close = () => player.getPacketSender().sendInterfaceRemoval();
   // Only warn when a conversation had nothing to show; a terminal wiki
   // "unavailable" marker after real dialogue is just the end of the branch.
@@ -1179,12 +1182,12 @@ function startDialogue(api, event, steps, branches = {}, context = {}) {
         // Quest-gated choices carry a slug like "quest:cook-s-assistant:start";
         // let the owning quest run its action, then play the branch.
         if (option.hook) {
-          const hook = { player, npc: event.npc, npcId, definition, hook: option.hook, quest: option.quest, option: option.text };
+          const hook = { player, npc: event.npc, startedOn, npcId, definition, hook: option.hook, quest: option.quest, option: option.text };
           api.emitCustomEvent("npc-dialogue:hook", hook);
           // The native option prompt is already closed; preserve any replacement UI.
           if (hook.end) return;
         }
-        const choice = { player, npc: event.npc, npcId, definition, option: option.text, prompt: step.prompt, stepId: option.id, pages: context.pages, playing: context.playing };
+        const choice = { player, npc: event.npc, startedOn, npcId, definition, option: option.text, prompt: step.prompt, stepId: option.id, pages: context.pages, playing: context.playing };
         api.emitCustomEvent("npc-dialogue:choice", choice);
         if (choice.end) return;
         const own = ownMenu(option);
@@ -1353,7 +1356,7 @@ function startDialogue(api, event, steps, branches = {}, context = {}) {
         const speech = typeof step.player === "string" ? step.player : typedLine ? step.text : step.npc;
         // Let a plugin skip a line through the mutable payload (as slayer:assignment),
         // e.g. a hand-over line for an item the player is no longer carrying.
-        const request = { player, npc: event.npc, npcId, definition, step, text: speech, pages: context.pages, playing: context.playing, skip: false };
+        const request = { player, npc: event.npc, startedOn, npcId, definition, step, text: speech, pages: context.pages, playing: context.playing, skip: false };
         api.emitCustomEvent("npc-dialogue:line", request);
         if (request.skip) {
           if (step.steps?.length) {
@@ -1469,7 +1472,7 @@ function startDialogue(api, event, steps, branches = {}, context = {}) {
         // timing (RSProx 20261121T071043 ticks 88-92, Legends' guards).
         const next = rest[0];
         if (!isPlayer && !hold && !step.steps?.length && pages.length === 1 && typeof request.after !== "function"
-          && !(Number.isInteger(request.pauseTicks) && request.pauseTicks > 0)
+          && !(Number.isInteger(request.pauseTicks) && request.pauseTicks > 0) && !request.steps?.length
           && next?.presentation === "overhead" && (next.npc ?? next.text) === speech) {
           // Not in the chain (the action below sends it), so it takes no chain index.
           const line = new NpcDialogue(-1, speakerId, pages[0], speakerName, expression, (request.side ?? step.side) === "right" ? 217 : 231);
@@ -1492,12 +1495,13 @@ function startDialogue(api, event, steps, branches = {}, context = {}) {
         const pause = Number.isInteger(request.pauseTicks) && request.pauseTicks > 0 ? request.pauseTicks : 0;
         // `after` (set by a line handler) runs once the player continues past the line,
         // before the conversation carries on: a teleport the wiki only narrates, say.
-        if (step.steps?.length || typeof request.after === "function" || pause) {
+        const added = Array.isArray(request.steps) ? request.steps : [];
+        if (step.steps?.length || typeof request.after === "function" || pause || added.length) {
           chain.add(new ActionDialogue(index++, { execute: () => {
             const current = manager.getCurrent?.();
             request.after?.();
             if (current && manager.getCurrent() !== current) return;
-            if (!pause) return run(rest, currentRecord);
+            if (!pause) return run([...added, ...rest], currentRecord);
             const waiting = new ActionDialogue(0, { execute: () => {} }, true);
             const idle = new DialogueChainBuilder();
             idle.add(waiting);
@@ -1509,7 +1513,7 @@ function startDialogue(api, event, steps, branches = {}, context = {}) {
             api.core.TaskManager.submit(new api.core.CountdownTask(player, pause, () => {
               // Another conversation or interface took over during the pause: it owns the chat now.
               if (cancelled || manager.getCurrent?.() !== waiting) return;
-              run(rest, currentRecord);
+              run([...added, ...rest], currentRecord);
             }));
           } }));
           startChain(chain);
@@ -1520,7 +1524,7 @@ function startDialogue(api, event, steps, branches = {}, context = {}) {
       chain.add(new ActionDialogue(index++, { execute: () => {
         // Action steps can carry a quest slug; emit it, then continue the branch.
         if (step.hook) {
-          const hook = { player, npc: event.npc, npcId, definition, hook: step.hook, quest: step.quest, action: step.action };
+          const hook = { player, npc: event.npc, startedOn, npcId, definition, hook: step.hook, quest: step.quest, action: step.action };
           const current = manager.getCurrent?.();
           api.emitCustomEvent("npc-dialogue:hook", hook);
           if (current && manager.getCurrent() !== current) return;
@@ -1533,7 +1537,7 @@ function startDialogue(api, event, steps, branches = {}, context = {}) {
         if (step.type === "message") {
           // Item hand-outs are also `message` steps; let quests hook their id.
           const message = {
-            player, npc: event.npc, npcId, definition, step, pages: context.pages, playing: context.playing,
+            player, npc: event.npc, startedOn, npcId, definition, step, pages: context.pages, playing: context.playing,
             text: step.text, target: step.target, stepId: step.id, kind: "message", handled: false,
           };
           const previous = manager.getCurrent?.();
@@ -1639,7 +1643,7 @@ function startDialogue(api, event, steps, branches = {}, context = {}) {
           return run(rest, currentRecord);
         }
         const action = {
-          player, npc: event.npc, npcId, definition, step, pages: context.pages, playing: context.playing,
+          player, npc: event.npc, startedOn, npcId, definition, step, pages: context.pages, playing: context.playing,
           text: step.text, action: step.action, target: step.target, stepId: step.id, handled: false,
         };
         const current = manager.getCurrent?.();

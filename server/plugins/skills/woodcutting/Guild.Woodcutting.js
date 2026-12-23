@@ -12,6 +12,7 @@
 const ObstacleRunner = require("../agility/ObstacleRunner.Agility");
 const ClimbLinks = require("../../objects/ClimbLinks");
 const GuildData = require("./GuildData.Woodcutting");
+const { died } = require("../../world/Landing");
 
 const GUILD_LEVEL = 60;
 const INVISIBLE_BOOST = 7;
@@ -127,14 +128,14 @@ const toLocation = ({ x, y, z }) => new core.Location(x, y, z ?? 0);
 
 function enterCave(event) {
   if (event.objectId !== DATA.cave.id) return false;
-  later(1, () => event.player.isRegistered() && event.player.moveTo(toLocation(DATA.cave.to)));
+  later(1, () => event.player.isRegistered() && !died(event.player) && event.player.moveTo(toLocation(DATA.cave.to)));
   return true;
 }
 
 function climbVine(event) {
   if (event.objectId !== DATA.vine.id) return false;
   event.player.performAnimation(new core.Animation(DATA.vine.anim));
-  later(1, () => event.player.isRegistered() && event.player.moveTo(toLocation(DATA.vine.to)));
+  later(1, () => event.player.isRegistered() && !died(event.player) && event.player.moveTo(toLocation(DATA.vine.to)));
   return true;
 }
 

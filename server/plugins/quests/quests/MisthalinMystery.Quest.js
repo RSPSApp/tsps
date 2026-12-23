@@ -1,12 +1,13 @@
 /** Misthalin Mystery: OSRS Wiki and supplied live capture. See docs/misthalin-mystery.md. */
 const CameraShake = require("../../interface/CameraShake.plugin");
+const { died } = require("../../world/Landing");
 
 module.exports = function registerMisthalinMysteryQuest(api) {
   const { Skill, Location, Direction, ObjectDefinition, PrivateArea, Boundary, Animation, ForceMovement, Graphic, CountdownTask, TaskManager, DialogueChainBuilder, ActionDialogue, StatementDialogue, GameObject, ObjectManager, Item, ItemOnGroundManager, Equipment, HitDamage, HitMask, ItemIdentifiers, NpcIdentifiers, ObjectIdentifiers } = api.core;
   const { registerQuest, startTranscript, refreshQuestList, loadTranscripts, questStartMessage } = require("../QuestRuntime");
   const ObstacleRunner = require("../../skills/agility/ObstacleRunner.Agility");
   const { crossingFor } = require("../../objects/WallDoor.Doors");
-  const { setCutsceneInterface } = require("../QuestScenes");
+  const { setCutsceneInterface, holdSceneClicks } = require("../QuestScenes");
 
   ObstacleRunner.init(api);
 
@@ -276,9 +277,8 @@ module.exports = function registerMisthalinMysteryQuest(api) {
     freezeScene(player);event.handled=true;
     later(area.cameraKey,ticks,()=>{if(area.scene===name)playScene(player,area,anchor);});
   }
-  function protectScene(event) {
-    // World input otherwise clears the dialogue before blocked movement rejects it.
-    const area=island(event.player);if(area?.scene||area?.leaving||rowingPlayers.has(event.player))event.handled=true;
+  function inScene(player) {
+    const area=island(player);return !!(area?.scene||area?.leaving||rowingPlayers.has(player));
   }
   class Manor extends PrivateArea {
     constructor(player){super([new Boundary(1600,1663,4792,4863,0)]);this.owner=player;this.actors=new Map();this.scene=null;this.fighting=false;this.reflections=0;this.pushing=false;}
@@ -1174,6 +1174,7 @@ module.exports = function registerMisthalinMysteryQuest(api) {
     player.getPacketSender().sendVarbit(12393,1).sendSubInterface((161<<16)|1,174,1,{postScripts:[{scriptId:948,args:[0,255,0,0,50]}]});
     // Capture: fade at4164, message/teleport4166, fade-in4167, close4169; approach walking is separate.
     later(player,2,()=>{
+      if(died(player))return;
       startTranscript(api,player,NpcIdentifiers.ABIGALE,PAGE,toIsland?"starting-out-board-rowboat-to-the-island":"starting-out-board-rowboat-to-lumbridge-swamp");
       if(toIsland){player.moveTo(new Location(1637,4802,0));enterIsland(player);}
       else{const area=island(player);if(area)area.leave(player,false);player.moveTo(new Location(3240,3142,0));}
@@ -1920,7 +1921,6 @@ module.exports = function registerMisthalinMysteryQuest(api) {
 
   function handleLogout({ player }) {
     if (!player) return;
-    TaskManager.cancelTasks(player);
     fuseLighting.delete(player);
     if(rowingPlayers.delete(player)){
       player.getMovementQueue().setBlockMovement(false);
@@ -1972,8 +1972,8 @@ module.exports = function registerMisthalinMysteryQuest(api) {
   api.onCustomEvent("npc-dialogue:hook", handleStartHook);
   api.onCustomEvent("npc-dialogue:action", handleAction);
   api.onCustomEvent("npc-dialogue:line", sceneLine);
-  api.onCustomEvent("player:world-input", protectScene);
-  api.onCustomEvent("interface:close", protectScene);
+  // A click otherwise clears the dialogue the scene goes on from.
+  holdSceneClicks(api, inScene);
   api.onNpcInteraction("<col=00ffff>Mirror</col>",{Push:pushMirror});
   api.onGroundItemPickup(protectGodswordProp);
   api.onCustomEvent("ground-items:take", protectGodswordProp);

@@ -39,9 +39,33 @@ test('the chest follows the Wiki: unique and pet chances, and the unique weights
   // 1% per 10,500 - 20 x RL points, RL scaled at 310 (a third) and 430 (a sixth).
   assert.equal(Rewards.uniqueChancePercent(20000, 300).toFixed(2), (20000 / 4500).toFixed(2));
   assert.equal(Rewards.uniqueChancePercent(20000, 430).toFixed(4), (20000 / (10500 - 20 * 350)).toFixed(4));
-  assert.equal(Rewards.uniqueChancePercent(90000, 600), Rewards.uniqueChancePercent(64000, 600), 'points capped at 64,000');
+  // The points are the party's: 64,000 is one raider's limit, so only the 55% stops three from having more.
+  assert.equal(Rewards.uniqueChancePercent(90000, 300), 20, 'three raiders on 30,000 each');
+  assert.equal(Rewards.uniqueChancePercent(177000, 300).toFixed(2), '39.33', 'three on the most each can have');
+  assert.equal(Rewards.uniqueChancePercent(177000, 600), 55, 'at most 55%');
   // 1% per 350,000 - 700 x RL points, RL scaled at 400 and 550.
   assert.equal(Rewards.petChancePercent(35000, 0).toFixed(2), '0.10', '35,000 points at raid level 0');
+  assert.equal(Rewards.petChancePercent(177000, 0).toFixed(3), '0.506', 'the party’s points, as for a unique');
+});
+
+test('each raider’s points raise the party’s chance of a unique and the pet, past what one raider can have', (t) => {
+  toaApi();
+  const Rewards = require('../plugins/minigames/toa/Loot.TombsOfAmascut');
+  const roll = (size, value) => {
+    const players = Array.from({ length: size }, (_, i) => playerStub(`sharer${size}${i}`));
+    t.mock.method(Math, 'random', () => value);
+    const result = Rewards.rollRaidLoot({
+      players, raidLevel: 300, totalDeaths: 0, lootPoints: () => 59000, pathLevels: [0, 0, 0, 0], settings: { isActive: () => false },
+    });
+    Math.random.mock.restore();
+    return result;
+  };
+  // 59,000 each at raid level 300: 13.1% alone, 39.3% for three (14.2% with one raider's limit on their sum).
+  assert.equal(roll(1, 0.3).uniqueWinner, null);
+  assert.ok(roll(3, 0.3).uniqueWinner, 'a roll of 30%');
+  // The pet: 1% per 140,000 points, so 0.42% alone and 1.26% for three (0.46% with that limit).
+  assert.equal(roll(1, 0.01).petWinner, null);
+  assert.ok(roll(3, 0.01).petWinner, 'a roll of 1%');
 });
 
 test('reward points: a 5,000 start, room points capped and added on completion, and the MVP bonus (Wiki)', () => {
@@ -1277,7 +1301,7 @@ test('the unique chance follows the Wiki worked example', () => {
   toaApi();
   const { uniqueChancePercent } = require('../plugins/minigames/toa/Loot.TombsOfAmascut');
   assert.equal(uniqueChancePercent(37000, 400).toFixed(2), '10.00', 'the Wiki: 1% per 3,700 points at raid level 400');
-  assert.equal(uniqueChancePercent(64000, 150), 64000 / (10500 - 3000), 'capped by points');
+  assert.equal(uniqueChancePercent(64000, 150), 64000 / (10500 - 3000));
 });
 
 test("titles: the Wiki's conditions in the varbits' order, The Leech never for the top damager", () => {
@@ -1855,7 +1879,7 @@ test('the challenge’s damage counters count from its own start, beside the rai
   sent.length = 0;
   land(attack(56));
   land(attack(2));
-  hooks.hit({ target: player, attacker: npc, hit: { getTotalDamage: () => 7 } });
+  hooks['combat:damage-applied']({ target: player, hit: { getHealthLost: () => 7, getSource: () => npc } });
   const values = (id) => sent.filter(([key, varbit]) => key === 'sendVarbit' && varbit === id).map(([, , value]) => value);
   assert.deepEqual(values(Shared.VARBIT.DAMAGE_DONE), [871, 873], 'the raid’s total keeps counting');
   assert.deepEqual(values(Shared.VARBIT.DAMAGE_DONE_CURRENT), [56, 58], 'the challenge’s counter starts from 0, not from the total');
@@ -2567,7 +2591,7 @@ function creditFixture(t, { hitpoints = 500, points = 1 } = {}) {
   const { api } = handlerApi({
     core,
     onPlayerDealtDamage: (handler) => { hooks.dealt = handler; },
-    onCombatHitResolved: (handler) => { hooks.hit = handler; },
+    onCustomEvent: (name, handler) => { hooks[name] = handler; },
   });
   require('../plugins/minigames/toa/Raid.TombsOfAmascut')(api);
   const method = new (class extends core.CombatMethod { type() { return core.CombatType.MELEE; } })();
@@ -3181,7 +3205,7 @@ test('the Path of Apmeken end barrier leaves its three tiles walkable, not merel
     getObjects: () => [],
     add(entity) { entity.setArea(area); this.entities.push(entity); },
     detach(entity) { this.entities = this.entities.filter((entry) => entry !== entity); },
-    removeTemplateObject() {}, restoreTemplateObject() {},
+    removeTemplateObject() {}, restoreTemplateObject() {}, isDestroyed: () => false,
     hasClip: (location) => clips.has(`${location.getX()},${location.getY()},${location.getZ()}`),
     getClip: (location) => clips.get(`${location.getX()},${location.getY()},${location.getZ()}`) ?? 0,
     setClip: (location, mask) => clips.set(`${location.getX()},${location.getY()},${location.getZ()}`, mask | 0),
@@ -5497,6 +5521,27 @@ test('the Water option on the palm resolves a tick later than using the containe
     assert.deepEqual(watered, ['c'], 'and waters on the next');
     hooks.onItemOnNpc[0]({ player, itemId: 27295, target: { __toaPalm: true }, handled: false });
     assert.deepEqual(watered, ['c', 'c'], 'the container on the palm is still immediate');
+  } finally {
+    Raid.roomOf = original;
+  }
+});
+
+test('a container is taken with the reach for it by hand, and without it by Telekinetic Grab', () => {
+  const Raid = require('../plugins/minigames/toa/RaidState.TombsOfAmascut');
+  const { hooks, Room } = roomUnit('../plugins/minigames/toa/Crondis.TombsOfAmascut', 'CRONDIS_PUZZLE');
+  const original = Raid.roomOf;
+  Raid.roomOf = () => Object.assign(Object.create(Room.prototype), { destroyed: false, isCompleted: () => false });
+  try {
+    const animations = (source) => {
+      const player = roomPlayerSeen('c', 3940, 5300);
+      const taken = [], played = [];
+      player.getInventory = () => ({ contains: () => false, getFreeSlots: () => 28, adds: (id) => taken.push(id) });
+      player.performAnimation = () => played.push('reach');
+      hooks.onGroundItemPickup[0]({ player, source, groundItem: { getItem: () => ({ getId: () => 27295 }) }, handled: false });
+      assert.deepEqual(taken, [27295], source);
+      return played;
+    };
+    assert.deepEqual([animations('pickup'), animations('telegrab')], [['reach'], []]);
   } finally {
     Raid.roomOf = original;
   }

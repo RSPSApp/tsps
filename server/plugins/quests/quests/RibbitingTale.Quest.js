@@ -34,16 +34,18 @@
  */
 module.exports = function registerRibbitingTaleQuest(api) {
   const {
-    Animation, Boundary, CountdownTask, DialogueChainBuilder, ActionDialogue,
+    Animation, Boundary, ChatTextLayout, CountdownTask, DialogueChainBuilder, ActionDialogue,
     ChatType, GameObject, Graphic, Location, ObjectManager, PrivateArea,
-    StatementDialogue, TaskManager,
+    StatementDialogue, Task, TaskManager,
     Equipment,
     ItemIdentifiers,
     NpcIdentifiers,
     ObjectIdentifiers,
     Skill,
   } = api.core;
+  const { holdSceneClicks, setCutsceneInterface } = require("../QuestScenes");
   const { registerQuest, refreshQuestList, startTranscript, questStartMessage } = require("../QuestRuntime");
+  const { afterArrival, ignoreInputWhenDue } = require("../../objects/ArriveDelay");
 
   const PAGE = "The Ribbiting Tale of a Lily Pad Labour Dispute";
   const START_HOOK = "quest:the-ribbiting-tale-of-a-lily-pad-labour-dispute:start";
@@ -69,7 +71,19 @@ module.exports = function registerRibbitingTaleQuest(api) {
   const STAGE_ACCEPTED = 30;
   const STAGE_COMPLETE = 32;
 
+  // Every line's chat head in the four public recordings (docs/quests/the-ribbiting-tale-of-a-lily-pad-labour-dispute),
+  // which agree. A line repeated in a talk none of them shows gets the same head there (inferred).
+  const CHATHEADS = require("../data/ribbiting-tale-chatheads.json");
+  const NAME_PLACEHOLDER = "[player name]";
+  const CHATHEAD_NAME = "a"; // the heads of lines with a name are kept for a name that adds no row
+
   const WOODCUTTING_REQUIREMENT = 15;
+  // The completion scroll, the same in all four public recordings (rsprox.com 00f9e47a tick 1368, 5c233a3a tick 1306,
+  // ebad4536 tick 5516, 1cd8a386 tick 8705).
+  const COMPLETION_JINGLE = 154;
+  const SCROLL_ITEM_ZOOM = 400;
+  const SCROLL_ITEM_POSITION = [78, 128];
+  const REWARD_TEXT = ["1 Quest Point", "Access to a new Hardwood", "Farming Patch", "2,000 Woodcutting XP"];
   const CHILDREN_OF_THE_SUN_KEY = "children_of_the_sun";
 
   const MARCELLUS_NPC_IDS = new Set([NpcIdentifiers.MARCELLUS, NpcIdentifiers.MARCELLUS_2]);
@@ -139,10 +153,18 @@ module.exports = function registerRibbitingTaleQuest(api) {
   const CUTHBERT_SHOUT = "You! Prepare to face the Lord of Dread!";
   const CUTHBERT_NAME = "Cuthbert, Lord of Dread";
   const LILY_PAD_APPROACH_RANGE = 2;
+  const PAD_TICKS = 4;
+  const PAD_STOOP_ANIMATION = 827, PAD_THROW_ANIMATION = 385; // human_pickupfloor, human_throw
+  const PAD_THROW_SOUND = 2708, PAD_THROW_SOUND_DELAY = 20; // thrown
+  const TREE_TICKS = 4;
+  const TREE_FALL_SOUND = 2734; // tree_fall
   const CHOP_MESSAGE = "You swing your axe at the tree.";
   // Live's two lines (recordings 1467 tick 31, 1509 ticks 52-56).
   const NO_AXE = "You need an axe to chop down this tree.<br>You do not have an axe which you have the woodcutting level to use.";
   const CUTHBERT_MUSIC_TRACK = 29; // "Attack 6": unlocked and played when he appears.
+  const LOOT_TRACKER_NPC_SCRIPT = 7191; // loottracker_register_source_npc: npc, the kill's key, count, -1
+  /** From his end (stage 28) to his health bar's fade out. */
+  const CUTHBERT_BAR_TICKS = 4;
   const LOCUS_LOGS_TILE = { x: 1683, y: 2975, z: 0 };
 
   const PATCH_UNLOCKED_ATTRIBUTE = "ribbiting-tale:patch-unlocked";
@@ -167,14 +189,34 @@ module.exports = function registerRibbitingTaleQuest(api) {
 
   const CHEST_INTERFACE = 809;
   const CHEST_CODE_ROW = 3511;
+  const CHEST_OPEN_ANIMATION = 536, CHEST_OPEN_ANIMATION_DELAY = 10; // human_openchest
+  const CHEST_UNLOCK_SOUND = 2419, CHEST_OPEN_SOUND = 52, CHEST_OPEN_SOUND_DELAY = 10; // unlock, chest_open
+  const CHEST_CLOSE_SOUND = 51, CHEST_CLOSE_SOUND_DELAY = 45; // chest_close
+  const DUNG_STOOP_ANIMATION = 827, DUNG_SOUND = 2285; // human_pickupfloor, apple_splat
   const NALIA_CODE = 334490; // Captured resume_p_countdialog value for the NALIA combination.
+  const BUSY_VARBIT = 12393; // busy
   const FADE_UID = (161 << 16) | 1;
+  const MINIMAP_STATE_VARBIT = 6719; // minimap_state
+  const MINIMAP_OFF = 2;
+  const DUNG_CHECK_TICKS = 4;
+  /** Live's view of the hop-off beside cutscene_status, the same in all four public recordings. */
+  const HOP_FOV_CLAMP = 3, HOP_AREA_SOUNDS_VOLUME = 25;
+  const FOV_CLAMP_VARBIT = 4606; // fov_clamp
+  const DRAW_DISTANCE_OVERRIDE_VARBIT = 18141; // draw_distance_max_override
+  const HIDE_ROOFTOPS_OVERRIDE_VARBIT = 17775; // option_hide_rooftops_override
+  const AREA_SOUNDS_VOLUME_VARP = 5589; // option_areasounds_override
+  const AREA_SOUNDS_OVERRIDE_VARP = 5588; // areasounds_override
+  const SET_DRAW_DISTANCE_SCRIPT = 6021, APPLY_REMOVE_ROOF_SCRIPT = 7917; // settings_set_draw_distance, settings_apply_remove_roof
+  const HIGHLIGHTING_OFF_SCRIPT = 5485, HIGHLIGHTING_ON_SCRIPT = 5487; // highlighting_off, highlighting_on
+  const XP_DROPS_UID = (161 << 16) | 9, XP_DROPS_GROUP = 122; // toplevel_osrs_stretch:xp_drops, xp_drops
   const HOP_VARIANT = "democracy-at-work-watching-the-frog-hop-off";
   const TERMS_VARIANT = "peace-talks-talking-to-gary-or-sue";
   const scenes = new WeakMap();
   const pendingChests = new WeakMap();
   const playerTasks = new WeakMap();
   const actions = new WeakSet();
+  const checkingDung = new WeakSet();
+  const busyPlayers = new WeakSet();
   const acceptedStarts = new WeakSet();
   const HEADS = { Marcellus: 13401, Gary: 13402, Dave: 13403, Sue: 13404, Jane: 13405, Cuthbert: 13406 };
   const HOP_ACTORS = [
@@ -203,11 +245,89 @@ module.exports = function registerRibbitingTaleQuest(api) {
       postScripts: [{ scriptId: 948, args: out ? [0, 255, 0, 0, 50] : [0, 0, 0, 255, 50] }],
     });
   }
+  /**
+   * The hop-off's client side: cutscene_status, no minimap, no side tabs, no npc or ground item menus, no experience
+   * drops, and the field of view, draw distance, roofs and area sounds of the scene.
+   */
+  function cutscene(player, scene, on) {
+    if (Boolean(scene.cutscene) === on) return;
+    scene.cutscene = on;
+    setCutsceneInterface(player, on);
+    const sender = player.getPacketSender();
+    sender.sendVarbit(FOV_CLAMP_VARBIT, on ? HOP_FOV_CLAMP : 0)
+      .sendConfig(AREA_SOUNDS_VOLUME_VARP, on ? HOP_AREA_SOUNDS_VOLUME : 0).sendConfig(AREA_SOUNDS_OVERRIDE_VARP, on ? 1 : 0)
+      .sendVarbit(DRAW_DISTANCE_OVERRIDE_VARBIT, on ? 1 : 0).sendVarbit(HIDE_ROOFTOPS_OVERRIDE_VARBIT, on ? 1 : 0)
+      .sendInterfaceScript(SET_DRAW_DISTANCE_SCRIPT).sendInterfaceScript(APPLY_REMOVE_ROOF_SCRIPT)
+      .sendInterfaceScript(on ? HIGHLIGHTING_OFF_SCRIPT : HIGHLIGHTING_ON_SCRIPT);
+    if (on) sender.closeSubInterface(XP_DROPS_UID);
+    else if (player.getAttribute(api.core.XPDROPS_ENABLED_ATTRIBUTE) === true) sender.sendSubInterface(XP_DROPS_UID, XP_DROPS_GROUP, 1);
+  }
+  /** The song that is on, sent again: live does at both ends of the hop-off. */
+  function repeatSong(player) {
+    const track = player.getSession?.()?.getCurrentMusicTrack?.() ?? -1;
+    if (track >= 0) player.getPacketSender().sendSong(track);
+  }
   function controls(player, active) {
     player.getMovementQueue().reset().setBlockMovement(active);
     player.setUntargetable(active);
     player.getPacketSender().sendVarbit(12393, active ? 1 : 0).sendVarbit(6719, active ? 2 : 0);
   }
+  /**
+   * Holds the player in place for a short action: `steps[n]` runs n ticks in, and the last one lets them go. One who is
+   * moved, killed or logged out first is let go there and then, and no more steps run. `busy` goes on with the action
+   * for a player who walked up to it and a tick later for one already there (rsprox.com 00f9e47a ticks 817 and 809),
+   * and stays on until the box or line the action opened closes (endBusy).
+   */
+  function act(player, walkedUp, steps) {
+    const sender = player.getPacketSender();
+    const movement = player.getMovementQueue().reset().setBlockMovement(true);
+    const generation = movement.getBlockMovementGeneration();
+    const start = player.getLocation().clone();
+    const area = player.getPrivateArea();
+    const last = Math.max(...Object.keys(steps).map(Number));
+    actions.add(player);
+    if (walkedUp) setBusy(player, true);
+    // Not keyed by the player: whatever cancels a player's tasks would leave them held.
+    let ticks = 0;
+    TaskManager.submit(new (class extends Task {
+      execute() {
+        ticks++;
+        const here = actions.has(player) && player.isRegistered() && !player.isDyingReturn() && player.getHitpoints() > 0
+          && player.getLocation().equals(start) && player.getPrivateArea() === area;
+        if (here && ticks < last) {
+          if (ticks === 1 && !walkedUp) setBusy(player, true);
+          return void steps[ticks]?.();
+        }
+        this.stop();
+        actions.delete(player);
+        if (movement.getBlockMovementGeneration() === generation) movement.setBlockMovement(false);
+        if (here) steps[last]();
+        else if (player.isRegistered()) sender.sendInterfaceRemoval(); // the action's box goes with it
+        if (!here || sender.getChatboxGroupId() < 0) setBusy(player, false);
+      }
+    })(1));
+  }
+
+  function setBusy(player, on) {
+    if (busyPlayers.has(player) === on) return;
+    if (on) busyPlayers.add(player);
+    else busyPlayers.delete(player);
+    player.getPacketSender().sendVarbit(BUSY_VARBIT, on ? 1 : 0);
+  }
+
+  /**
+   * `busy` goes off as the chat box closes, however it does: continued (rsprox.com 00f9e47a ticks 825 and 1245) or
+   * walked away from (816 and 1184). One line giving way to the next does not close it.
+   */
+  function endBusy({ player }) {
+    if (!actions.has(player) && player.getPacketSender().getChatboxGroupId() < 0) setBusy(player, false);
+  }
+
+  /** World clicks do nothing during an action, and leave its box up (rsprox.com 00f9e47a tick 820). */
+  function ignoreInputWhileActing(input) {
+    if (actions.has(input.player)) input.handled = true;
+  }
+
   function freeze(player) {
     player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(
       new ActionDialogue(0, { execute: () => StatementDialogue.send(player, "", false) }, true)
@@ -218,7 +338,10 @@ module.exports = function registerRibbitingTaleQuest(api) {
     canAttack() { return false; }
     canTeleport() { return false; }
     postLeave(actor, logout) {
-      if (actor === this.owner && scenes.get(actor)?.area === this) cleanScene(actor, false);
+      if (actor === this.owner && scenes.get(actor)?.area === this) {
+        scenes.get(actor).area = null; // it is being left already
+        cleanScene(actor, false);
+      }
       super.postLeave(actor, logout);
     }
   }
@@ -227,13 +350,47 @@ module.exports = function registerRibbitingTaleQuest(api) {
     if (!scene) return;
     scenes.delete(player);
     TaskManager.cancelTasks(scene);
+    if (!returnPlayer) player.getDialogueManager().reset(); // taken out of it: its line goes too
     for (const actor of scene.actors.values()) api.removeNpc(actor);
-    controls(player, false);
+    // Only the scene's own hold: a death or a teleport that has taken the player over keeps its own.
+    const movement = player.getMovementQueue();
+    if (movement.getBlockMovementGeneration() === scene.hold) movement.reset().setBlockMovement(false);
+    player.setUntargetable(false);
+    player.getPacketSender().sendVarbit(BUSY_VARBIT, 0);
+    cutscene(player, scene, false);
     player.getPacketSender().sendCameraUnlock(false).sendCameraReset().closeSubInterface(FADE_UID);
-    if (scene.area && player.getArea() === scene.area && returnPlayer) {
+    // One who died in it leaves the area with the respawn.
+    if (scene.area && player.getArea() === scene.area && (returnPlayer || isAlive(player))) {
       scene.area.leave(player, false);
-      player.moveTo(scene.returnTo);
+      if (returnPlayer) player.moveTo(scene.returnTo);
     }
+  }
+  const isAlive = (player) => !player.isDyingReturn() && player.getHitpoints() > 0;
+  /**
+   * Ends the scene, on every tick from its first dark to Sue's talk, for a player who is not where it has them: moved,
+   * teleported, dead or gone. Submitted before the scene's steps, so it runs ahead of them; no key, so nothing cancels it.
+   */
+  function watchScene(player, scene) {
+    TaskManager.submit(new (class extends Task {
+      execute() {
+        if (scenes.get(player) === scene) {
+          if (player.isRegistered() && isAlive(player) && player.getLocation().equals(scene.at)) return;
+          cleanScene(player, false);
+        }
+        this.stop();
+      }
+    })(1));
+  }
+  /** Closes the talk the scene ends in, on any tick, for a player who is no longer where it began. */
+  function watchTalk(player, tile) {
+    TaskManager.submit(new (class extends Task {
+      execute() {
+        const talking = player.isRegistered() && player.getPacketSender().getChatboxGroupId() >= 0;
+        if (talking && isAlive(player) && player.getLocation().equals(tile)) return;
+        if (talking) player.getPacketSender().sendInterfaceRemoval();
+        this.stop();
+      }
+    })(1));
   }
   function playHop(player, anchor) {
     startTranscript(api, player, MARCELLUS_NPC_ID, PAGE, HOP_VARIANT, steps => {
@@ -243,17 +400,28 @@ module.exports = function registerRibbitingTaleQuest(api) {
   }
   function beginHop(player) {
     if (scenes.has(player)) return;
-    const scene = { returnTo: player.getLocation().clone(), actors: new Map(), area: null };
+    const returnTo = player.getLocation().clone();
+    const scene = { returnTo, at: returnTo, actors: new Map(), area: null };
     scenes.set(player, scene);
-    controls(player, true); freeze(player); fade(player, true);
+    const movement = player.getMovementQueue();
+    movement.reset().setBlockMovement(true);
+    scene.hold = movement.getBlockMovementGeneration();
+    player.setUntargetable(true);
+    player.getPacketSender().sendVarbit(BUSY_VARBIT, 1);
+    watchScene(player, scene);
+    freeze(player); fade(player, true);
+    // In the dark, two ticks in (rsprox.com 00f9e47a tick 861, 5c233a3a 821, ebad4536 5029, 1cd8a386 7830).
     later(scene, 2, () => {
+      cutscene(player, scene, true);
       scene.area = new HopOff(player); scene.area.enter(player);
-      player.moveTo(new Location(1696, 2983, 0));
+      scene.at = new Location(1696, 2983, 0);
+      player.moveTo(scene.at.clone());
       player.forcePositionToFace(new Location(1694, 2983, 0)); // west, at the hoppers, with the teleport
       for (const [key, id, x, y, faceX, faceY] of HOP_ACTORS) {
         const npc = api.spawnNpc({ id, x, y, z: 0, owner: player, ownerOnly: true, wanderRadius: 0 });
         if (npc) { scene.actors.set(key, npc); scene.area.enter(npc); npc.setPositionToFace(new Location(faceX, faceY, 0)); }
       }
+      repeatSong(player);
     });
     later(scene, 3, () => {
       const rates = { rate: 232, rate2: 100, heightRelative: false };
@@ -292,19 +460,26 @@ module.exports = function registerRibbitingTaleQuest(api) {
     advance(player, STAGE_TERMS); freeze(player); fade(player, true);
     later(scene, 2, () => {
       const area = scene.area; scene.area = null;
+      scene.at = scene.returnTo;
       if (area) { area.leave(player, false); player.moveTo(scene.returnTo); }
+      // Two ticks into the closing dark: 00f9e47a tick 908, 5c233a3a 872, ebad4536 5079, 1cd8a386 7914.
+      cutscene(player, scene, false);
       player.getPacketSender().sendCameraUnlock(false).sendCameraReset();
     });
-    later(scene, 4, () => fade(player, false));
+    // With the light, live sends the song again (00f9e47a tick 910, 5c233a3a 877, ebad4536 5084, 1cd8a386 7916).
+    later(scene, 4, () => { fade(player, false); repeatSong(player); });
     later(scene, 6, () => {
       cleanScene(player);
       startTranscript(api, player, NpcIdentifiers.SUE, PAGE, TERMS_VARIANT);
+      watchTalk(player, scene.returnTo);
     });
   }
 
 
   /** Cuthbert, Lord of Dread spawn per player (owner-only). */
   const cuthbertByPlayer = new Map();
+  /** Players his arrival started the battle music for: the area's song comes back at his end. */
+  const battleMusic = new WeakSet();
 
   const held = (player, itemId, amount = 1) =>
     player.getInventory().getAmount(itemId) >= amount;
@@ -356,9 +531,54 @@ module.exports = function registerRibbitingTaleQuest(api) {
         sender.sendTypedMessage(ChatType.NPC_SAY, `${CUTHBERT_NAME}|${CUTHBERT_SHOUT}`);
         api.emitCustomEvent("music:unlock-track", { player, trackId: CUTHBERT_MUSIC_TRACK });
         sender.sendSong(CUTHBERT_MUSIC_TRACK);
+        battleMusic.add(player);
       }
+      watchCuthbert(player, npc, false);
       npc.getCombat().attack(player);
     }
+  }
+
+  /**
+   * His health bar, up from the tick he appears (rsprox.com 00f9e47a tick 1245, 5c233a3a 1187, ebad4536 5405,
+   * 1cd8a386 8535). Ours: it goes when the player leaves him out of sight and is back when they return.
+   *
+   * It also sees him gone from the world. `onNpcDeath` names a killer, and reflected or poison damage has none (a ring of
+   * recoil, Vengeance): killed that way the fight ends here, a tick later. Taken out alive, he comes back.
+   */
+  function watchCuthbert(player, npc, shown, arrived = false) {
+    if (cuthbertByPlayer.get(player) !== npc) return;
+    if (!npc.isRegistered()) {
+      if (npc.getHitpoints() <= 0) endFight(player);
+      else if (arrived) ensureCuthbert(player);
+      else later(player, 1, () => watchCuthbert(player, npc, shown)); // still waiting for a place in the world
+      return;
+    }
+    const near = npc.getLocation().isWithinDistance(player.getLocation(), player.getNpcViewDistance());
+    if (near && !shown) {
+      api.emitCustomEvent("boss-hud:show", { player, npcId: CUTHBERT_COMBAT_NPC_ID, current: npc.getHitpoints(), maximum: npc.getMaxHitpoints() });
+    } else if (!near && shown) hideBar(player);
+    later(player, 1, () => watchCuthbert(player, npc, near, true));
+  }
+
+  /** Its container is emptied as it clears (script 2249: rsprox.com 00f9e47a tick 1280, 5c233a3a 1203, ebad4536 5421, 1cd8a386 8555). */
+  function hideBar(player) {
+    api.emitCustomEvent("boss-hud:hide", { player, npcId: CUTHBERT_COMBAT_NPC_ID, clearContainer: true });
+  }
+
+  const isCuthbert = (mobile) => mobile?.isNpc?.() === true && mobile.getId() === CUTHBERT_COMBAT_NPC_ID;
+
+  function handleDamageApplied({ target }) {
+    if (!isCuthbert(target)) return;
+    const player = target.getOwner?.();
+    if (cuthbertByPlayer.get(player) !== target) return;
+    api.emitCustomEvent("boss-hud:update", { player, npcId: CUTHBERT_COMBAT_NPC_ID, current: target.getHitpoints() });
+  }
+
+  /** What played before the battle music: the area's song, or the player's own choice in the other music modes. */
+  function endBattleMusic(player) {
+    if (!battleMusic.delete(player)) return;
+    const track = player.getSession().getCurrentMusicTrack();
+    if (track >= 0) player.getPacketSender().sendSong(track);
   }
 
   /**
@@ -380,7 +600,9 @@ module.exports = function registerRibbitingTaleQuest(api) {
   function removeCuthbert(player) {
     const npc = cuthbertByPlayer.get(player);
     cuthbertByPlayer.delete(player);
+    battleMusic.delete(player);
     if (npc) {
+      hideBar(player);
       api.removeNpc(npc);
       player.getPacketSender().clearHintArrow?.();
     }
@@ -403,12 +625,24 @@ module.exports = function registerRibbitingTaleQuest(api) {
     const owner = killer?.isPlayer?.() && cuthbertByPlayer.get(killer) === npc
       ? killer
       : npc?.getOwner?.();
-    if (!owner || !owner.isPlayer?.()) return;
+    if (!owner || !owner.isPlayer?.() || cuthbertByPlayer.get(owner) !== npc) return;
+    endFight(owner);
+  }
+
+  /** His end, once per fight, whoever or whatever killed him. */
+  function endFight(owner) {
     cuthbertByPlayer.delete(owner);
     const stage = quest.getStage(owner);
     if (stage >= STAGE_PLANTED && stage < STAGE_CUTHBERT_DEAD) {
       quest.setStage(owner, STAGE_CUTHBERT_DEAD);
     }
+    // Live's loot tracker hears of him, who drops nothing, on this tick in all four (00f9e47a 1272, 5c233a3a 1195,
+    // ebad4536 5413, 1cd8a386 8547).
+    const kill = { player: owner, key: undefined };
+    api.emitCustomEvent("loot-tracker:next-key", kill);
+    if (Number.isInteger(kill.key)) owner.getPacketSender().sendClientScript(LOOT_TRACKER_NPC_SCRIPT, CUTHBERT_COMBAT_NPC_ID, kill.key, 1, -1);
+    endBattleMusic(owner);
+    later(owner, CUTHBERT_BAR_TICKS, () => hideBar(owner));
   }
 
   function resetRunState(player) {
@@ -552,7 +786,11 @@ module.exports = function registerRibbitingTaleQuest(api) {
         }
         event.box = { items: [PLUSHY_ITEM_ID] }; // captures 1695, 105696, 106075: a plushy item box
         return;
-      case "dYtaJi": // sabotaged the lily pad
+      case "1Fi7pF": // Marcellus goes to check on the dung
+        checkDung(player, event);
+        return;
+      case "dYtaJi": // sabotaged the lily pad: its continue comes as the stone has hit
+        event.box = { statement: true, holdTicks: PAD_TICKS };
         return;
       case "6_EtxY": // placed the plushy in the dung
         if (held(player, PLUSHY_ITEM_ID)) {
@@ -568,6 +806,56 @@ module.exports = function registerRibbitingTaleQuest(api) {
       default:
         return;
     }
+  }
+
+  /**
+   * Marcellus goes to look, in all four public recordings (rsprox.com 00f9e47a ticks 1294-1307, 5c233a3a 1215-1231,
+   * ebad4536 5430-5445, 1cd8a386 from 8573): the box and the fade out come on one tick, the minimap goes off the next,
+   * and on the fourth the screen and the minimap come back and the box gets its continue. Until then the player is held:
+   * ebad4536 and 5c233a3a click Marcellus twice for nothing.
+   */
+  function checkDung(player, event) {
+    event.box = { statement: true, holdTicks: DUNG_CHECK_TICKS };
+    const sender = player.getPacketSender();
+    const movement = player.getMovementQueue().reset().setBlockMovement(true);
+    const generation = movement.getBlockMovementGeneration();
+    const start = player.getLocation().clone();
+    checkingDung.add(player);
+    fade(player, true);
+    // Not keyed by the player: whatever cancels a player's tasks would leave them held in the dark.
+    let ticks = 0;
+    TaskManager.submit(new (class extends Task {
+      execute() {
+        if (!player.isRegistered()) {
+          checkingDung.delete(player);
+          return void this.stop();
+        }
+        ticks++;
+        const here = !player.isDyingReturn() && player.getHitpoints() > 0 && player.getLocation().equals(start);
+        if (here && ticks < DUNG_CHECK_TICKS) {
+          if (ticks === 1) sender.sendVarbit(MINIMAP_STATE_VARBIT, MINIMAP_OFF);
+          return;
+        }
+        this.stop();
+        checkingDung.delete(player);
+        if (movement.getBlockMovementGeneration() === generation) movement.setBlockMovement(false);
+        sender.sendVarbit(MINIMAP_STATE_VARBIT, 0);
+        fade(player, false);
+        if (!here) sender.sendInterfaceRemoval(); // moved or killed: the talk is over
+        closeFadeAfterTalk(player);
+      }
+    })(1));
+  }
+
+  /** The clear overlay stays up for the talk, as live's does; one that breaks off closes it the next tick. */
+  function closeFadeAfterTalk(player) {
+    TaskManager.submit(new (class extends Task {
+      execute() {
+        if (player.isRegistered() && player.getDialogueManager().getCurrent()) return;
+        this.stop();
+        if (player.isRegistered() && !scenes.has(player)) player.getPacketSender().closeSubInterface(FADE_UID);
+      }
+    })(1));
   }
 
   function handleAction(event) {
@@ -597,24 +885,38 @@ module.exports = function registerRibbitingTaleQuest(api) {
         event.handled = true;
         finishHop(player);
         return;
-      case "vUhq-Q": // Marcellus checks the dung behind the recorded fade.
+      case "vUhq-Q": // the fade comes with the box that follows it (checkDung)
         event.handled = true;
-        freeze(player); fade(player, true);
-        later(player, 4, () => fade(player, false));
-        later(player, 6, () => startTranscript(api, player, MARCELLUS_NPC_ID, PAGE,
-          "peace-talks-telling-marcellus-of-the-evidence", steps => steps.slice(steps.findIndex(step => step.id === stepId) + 1)));
-        later(player, 8, () => player.getPacketSender().closeSubInterface(FADE_UID));
         return;
       default:
         return;
     }
   }
 
+  /**
+   * The animation live gives a line's chat head. A talk head's last digit is the number of rows the words take (567 to
+   * 570 for one to four), as on every recorded line, so a line that names the player goes by the rows their name makes.
+   */
+  function recordedHead({ player, playing, step }) {
+    if (playing?.page !== PAGE) return undefined;
+    const words = step?.player ?? step?.text;
+    const head = CHATHEADS[step?.player === undefined ? step?.speaker : "player"]?.[words];
+    if (head === undefined || !words.includes(NAME_PLACEHOLDER)) return head;
+    const rows = (name) => ChatTextLayout.wrap(words.replaceAll(NAME_PLACEHOLDER, name)).length;
+    return head + rows(player.getDisplayName?.() ?? CHATHEAD_NAME) - rows(CHATHEAD_NAME);
+  }
+
   /** Stage changes carried by the final line of the wiki conversations. */
   function handleDialogueLine(event) {
     const { player, npcId } = event;
     if (!player || !OWNED_NPC_IDS.has(npcId)) return;
+    event.expression = recordedHead(event) ?? event.expression;
     const text = String(event.text ?? "");
+    // His shout comes with him (spawnCuthbert): over his head and as his own chat line, and no third time.
+    if (event.step?.presentation === "overhead" && text === CUTHBERT_SHOUT) {
+      event.skip = true;
+      return;
+    }
     const scene = scenes.get(player);
     const speaker = scene?.actors.get(String(event.step?.speaker ?? "").toLowerCase());
     if (speaker) event.speakerId = speaker.getId();
@@ -662,6 +964,7 @@ module.exports = function registerRibbitingTaleQuest(api) {
         event.before = () => advance(player, STAGE_BLAME);
       } else if (stage === STAGE_CUTHBERT_DEAD && text.includes("Tell them we have a deal")) {
         event.before = () => advance(player, STAGE_ACCEPTED);
+        event.after = () => player.getPacketSender().closeSubInterface(FADE_UID);
       }
       return;
     }
@@ -733,18 +1036,31 @@ module.exports = function registerRibbitingTaleQuest(api) {
       startTranscript(api, player, JANE_NPC_ID, PAGE, "democracy-at-work-attempting-to-sabotage-the-lily-pad");
       return;
     }
-    if (scenes.has(player) || actions.has(player)) return;
-    actions.add(player);
-    player.performAnimation(new Animation(827));
-    controls(player, true);
-    StatementDialogue.send(player, "You pick up a small stone from the shore and throw it at the lily pad. It leaves a barely noticeable hole in it.", false);
-    later(player, 1, () => player.getPacketSender().sendSoundEffect(2708, 1, 20));
-    later(player, 2, () => player.performAnimation(new Animation(385)));
-    later(player, 4, () => {
-      actions.delete(player);
-      advance(player, STAGE_DEMOCRACY_DONE); controls(player, false);
-      startTranscript(api, player, MARCELLUS_NPC_ID, PAGE, "democracy-at-work-sabotaging-the-lily-pad");
+    if (scenes.has(player)) return;
+    // The core runs an op with an approach range on the walk's last step. Live throws on the tick after it (00f9e47a ticks
+    // 816-817, 5c233a3a 765-766, 1cd8a386 7766-7767), and at once from in range (ebad4536 tick 4975).
+    const walkedUp = player.getMovementQueue().didMoveThisCycle();
+    if (!walkedUp) return throwStone(player, false);
+    const start = player.getLocation().clone();
+    TaskManager.submit(new CountdownTask(player, 1, () => {
+      if (player.isRegistered() && !player.isDyingReturn() && player.getHitpoints() > 0 && player.getLocation().equals(start)
+        && quest.getStage(player) === STAGE_SABOTAGED) throwStone(player, true);
+    }));
+  }
+
+  /**
+   * All four public recordings (rsprox.com 00f9e47a ticks 817-825, 5c233a3a 766-775, ebad4536 4975-4983, 1cd8a386
+   * 7767-7780): the box is up without its continue from the first tick, and with it from the fourth until the player goes on.
+   */
+  function throwStone(player, walkedUp) {
+    if (actions.has(player)) return;
+    player.performAnimation(new Animation(PAD_STOOP_ANIMATION));
+    act(player, walkedUp, {
+      1: () => player.getPacketSender().sendSoundEffect(PAD_THROW_SOUND, 1, PAD_THROW_SOUND_DELAY),
+      2: () => player.performAnimation(new Animation(PAD_THROW_ANIMATION)),
+      [PAD_TICKS]: () => advance(player, STAGE_DEMOCRACY_DONE),
     });
+    startTranscript(api, player, MARCELLUS_NPC_ID, PAGE, "democracy-at-work-sabotaging-the-lily-pad");
   }
 
   /**
@@ -767,17 +1083,24 @@ module.exports = function registerRibbitingTaleQuest(api) {
       player.sendMessage(NO_AXE);
       return;
     }
-    if (actions.has(player)) return;
-    actions.add(player);
-    controls(player, true);
-    player.performAnimation(new Animation(request.axe.animationId));
+    // One who walks up swings two ticks after the last step (rsprox.com 1cd8a386 ticks 7754-7756), one already there on
+    // the click (00f9e47a tick 808, 5c233a3a 748, ebad4536 4956).
+    const walkedUp = player.getMovementQueue().didMovePreviousCycle();
+    afterArrival(api.core, player, () => {
+      if (!actions.has(player) && quest.getStage(player) === STAGE_TREE) chopOrangeTree(player, request.axe, walkedUp);
+    });
+  }
+
+  function chopOrangeTree(player, axe, walkedUp) {
+    player.performAnimation(new Animation(axe.animationId));
     player.sendMessage(CHOP_MESSAGE); // the recorded spam-filtered line on the swing
-    later(player, 4, () => {
-      actions.delete(player);
-      player.performAnimation(new Animation(-1));
-      player.getPacketSender().sendSoundEffect(2734, 1, 0);
-      advance(player, STAGE_SABOTAGED); controls(player, false);
-      startTranscript(api, player, JANE_NPC_ID, PAGE, "democracy-at-work-after-chopping-down-the-orange-tree");
+    act(player, walkedUp, {
+      [TREE_TICKS]: () => {
+        player.performAnimation(new Animation(-1));
+        player.getPacketSender().sendSoundEffect(TREE_FALL_SOUND, 1, 0);
+        advance(player, STAGE_SABOTAGED);
+        startTranscript(api, player, JANE_NPC_ID, PAGE, "democracy-at-work-after-chopping-down-the-orange-tree");
+      },
     });
   }
 
@@ -791,9 +1114,15 @@ module.exports = function registerRibbitingTaleQuest(api) {
 
   function handleChest(event) {
     const { player } = event;
-    const stage = quest.getStage(player);
-    if (stage < STAGE_STEAL) return;
+    if (quest.getStage(player) < STAGE_STEAL) return;
     event.handled = true;
+    // Two ticks after the last step in all four public recordings (rsprox.com 00f9e47a ticks 1132-1134, 5c233a3a 1130-1132,
+    // ebad4536 5331-5333, 1cd8a386 8252-8254). At once for a player already there is inferred: none of them shows it.
+    afterArrival(api.core, player, () => { if (!actions.has(player)) openChest(player); });
+  }
+
+  function openChest(player) {
+    const stage = quest.getStage(player);
     if (stage >= STAGE_PLANTED) {
       startTranscript(api, player, MARCELLUS_NPC_ID, PAGE, "peace-talks-opening-the-chest-after-planting-the-evidence");
       return;
@@ -806,6 +1135,7 @@ module.exports = function registerRibbitingTaleQuest(api) {
     sender.sendInterface(CHEST_INTERFACE).sendInterfaceScript(6963, [
       (CHEST_INTERFACE << 16) | 1, (CHEST_INTERFACE << 16) | 4, 5, CHEST_CODE_ROW, 1, -1,
     ]);
+    setBusy(player, true); // with the lock, and until the found box closes (rsprox.com 00f9e47a ticks 1134 and 1184)
     pendingChests.set(player, player.getLocation().clone());
     player.setEnteredAmountAction({ execute: code => unlockChest(player, code) });
   }
@@ -813,33 +1143,44 @@ module.exports = function registerRibbitingTaleQuest(api) {
     const origin = pendingChests.get(player);
     pendingChests.delete(player);
     if (!origin || quest.getStage(player) !== STAGE_STEAL || player.getLocation().getDistance(origin) > 1) return;
+    const opens = code === NALIA_CODE && !player.getInventory().isFull();
+    if (opens) actions.add(player); // act() below takes over: the lock closes, and `busy` stays on for the box
     player.getPacketSender().sendInterfaceRemoval();
     if (code !== NALIA_CODE) { player.sendMessage("The combination doesn't seem to work."); return; }
-    if (player.getInventory().isFull()) { player.sendMessage("You don't have enough inventory space."); return; }
+    if (!opens) { player.sendMessage("You don't have enough inventory space."); return; }
     advance(player, STAGE_CHEST);
-    player.performAnimation(new Animation(536, 10));
-    player.getPacketSender().sendSoundEffect(2419, 1, 0).sendSoundEffect(52, 1, 10);
-    later(player, 1, () => {
+    player.performAnimation(new Animation(CHEST_OPEN_ANIMATION, CHEST_OPEN_ANIMATION_DELAY));
+    // The unlock sound goes out twice in all four (00f9e47a tick 1178, 5c233a3a 1155, ebad4536 5376, 1cd8a386 8322).
+    player.getPacketSender().sendSoundEffect(CHEST_UNLOCK_SOUND, 1, 0).sendSoundEffect(CHEST_UNLOCK_SOUND, 1, 0)
+      .sendSoundEffect(CHEST_OPEN_SOUND, 1, CHEST_OPEN_SOUND_DELAY);
+    act(player, true, { 1: () => {
       startTranscript(api, player, MARCELLUS_NPC_ID, PAGE, "peace-talks-unlocking-marcellus-chest");
-      player.getPacketSender().sendObject(new GameObject(50896, new Location(1676, 2974, 0), 10, 1, player.getPrivateArea()));
-      player.getPacketSender().sendSoundEffect(51, 1, 45);
-    });
+      player.getPacketSender().sendObject(new GameObject(ObjectIdentifiers.CHEST_247, new Location(1676, 2974, 0), 10, 1, player.getPrivateArea()));
+      player.getPacketSender().sendSoundEffect(CHEST_CLOSE_SOUND, 1, CHEST_CLOSE_SOUND_DELAY);
+    } });
     later(player, 3, () => player.getPacketSender().sendObject(new GameObject(CHEST_OBJECT_ID, new Location(1676, 2974, 0), 10, 1, player.getPrivateArea())));
   }
 
   function handleDung(event) {
     const { player } = event;
-    const stage = quest.getStage(player);
-    if (stage < STAGE_STEAL || stage > STAGE_CHEST) return;
+    if (!canPlant(player)) return;
     event.handled = true;
+    // Two ticks after the last step in all four public recordings (rsprox.com 00f9e47a ticks 1239-1241, 5c233a3a 1180-1182,
+    // ebad4536 5399-5401, 1cd8a386 8390-8392). At once for a player already there is inferred, as at the chest.
+    const walkedUp = player.getMovementQueue().didMovePreviousCycle();
+    afterArrival(api.core, player, () => { if (canPlant(player) && !actions.has(player)) plantEvidence(player, walkedUp); });
+  }
+
+  const canPlant = (player) => quest.getStage(player) >= STAGE_STEAL && quest.getStage(player) <= STAGE_CHEST;
+
+  function plantEvidence(player, walkedUp) {
     if (held(player, PLUSHY_ITEM_ID)) {
-      player.performAnimation(new Animation(827));
-      controls(player, true);
-      later(player, 1, () => {
-        controls(player, false);
-        player.getPacketSender().sendSoundEffect(2285, 1, 0);
+      player.performAnimation(new Animation(DUNG_STOOP_ANIMATION));
+      act(player, walkedUp, { 1: () => {
+        if (!held(player, PLUSHY_ITEM_ID)) return;
+        player.getPacketSender().sendSoundEffect(DUNG_SOUND, 1, 0);
         startTranscript(api, player, CUTHBERT_COMBAT_NPC_ID, PAGE, "peace-talks-planting-the-plushy");
-      });
+      } });
       return;
     }
     if (held(player, LOVE_LETTER_ITEM_ID)) {
@@ -898,6 +1239,7 @@ module.exports = function registerRibbitingTaleQuest(api) {
     cleanScene(player, false);
     pendingChests.delete(player);
     actions.delete(player);
+    busyPlayers.delete(player);
     acceptedStarts.delete(player);
     const key = playerTasks.get(player); if (key) TaskManager.cancelTasks(key);
     controls(player, false);
@@ -1047,7 +1389,11 @@ module.exports = function registerRibbitingTaleQuest(api) {
     completionValue: STAGE_COMPLETE,
     questPoints: 1,
     xpRewards: [{ skillId: Skill.WOODCUTTING.getIndex(), amount: 2000, label: "Woodcutting" }],
-    otherRewards: ["Access to a new Hardwood Farming patch"],
+    rewardText: REWARD_TEXT,
+    scrollItemId: ItemIdentifiers.ORANGE,
+    scrollItemZoom: SCROLL_ITEM_ZOOM,
+    scrollItemPosition: SCROLL_ITEM_POSITION,
+    completionJingleId: COMPLETION_JINGLE,
     buildJournal,
     onReward: grantReward,
   });
@@ -1070,6 +1416,11 @@ module.exports = function registerRibbitingTaleQuest(api) {
   api.onNpcClick([...MARCELLUS_NPC_IDS, CUTSCENE_MARCELLUS_NPC_ID], 1, handleMarcellusTalk);
   api.onNpcClick([NpcIdentifiers.FROG_12, NpcIdentifiers.FROG_16, 13402, 13404], 1, handleUnnamedFrog);
   api.onNpcDeath(handleNpcDeath);
+  api.onCustomEvent("combat:damage-applied", handleDamageApplied);
   api.onPlayerLogin(handleLogin);
   api.onPlayerLogout(handleLogout);
+  holdSceneClicks(api, (player) => scenes.has(player) || checkingDung.has(player));
+  api.onCustomEvent("player:world-input", ignoreInputWhileActing);
+  api.onCustomEvent("interface:closed", endBusy);
+  ignoreInputWhenDue(api);
 };

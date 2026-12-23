@@ -43,7 +43,8 @@ module.exports = function attachHassle(context) {
   const { Location, Boundary, Animation, Graphic, Projectile, HitDamage, HitMask, NpcDialogue, PlayerDialogue, ActionDialogue,
     DialogueChainBuilder, StatementDialogue, World, Sounds, CacheDefinitions, Skill, RegionManager, ItemIdentifiers } = core;
   const { loadTranscripts, startTranscript } = require("../QuestRuntime");
-  const { createQuestScenes } = require("../QuestScenes");
+  const { createQuestScenes, holdSceneClicks } = require("../QuestScenes");
+  const { onTheWay } = require("../../world/Landing");
   const Scenes = createQuestScenes(api);
 
   // ---------------------------------------------------------------------------
@@ -619,6 +620,7 @@ module.exports = function attachHassle(context) {
    */
   function castToMines(player, npc, { encounter = null, bankGuard = false } = {}) {
     if (dying(player) || (npc && gap(npc, player) > SPELL_RANGE)) {
+      closeChat(player);
       if (encounter) release(player, encounter, true);
       return;
     }
@@ -822,8 +824,10 @@ module.exports = function attachHassle(context) {
     closeChat(player);
     Scenes.fade(player, true);
     player.getMovementQueue().reset().setBlockMovement(true);
+    const leaving = onTheWay(player);
     common.later(player, T.EXIT_MINIMAP, (p) => Scenes.controls(p, true));
     common.later(player, T.EXIT_TELEPORT, (p) => {
+      if (!leaving()) return;
       state.set(p, VARBIT.MINE_PUNISHED, 1);
       p.moveTo(new Location(...MINE_EXIT));
     });
@@ -950,6 +954,8 @@ module.exports = function attachHassle(context) {
   api.registerArea(meiyerditch);
   api.registerArea(mine);
   api.onBeforeNpcInteraction(talkVyrewatch);
+  // The vyre's timed lines are what lets the player go again. The menu, where they are free, can still be walked off.
+  holdSceneClicks(api, (player) => encounters.has(player) && player.getMovementQueue().isMovementBlocked());
   api.onNpcInteraction("Vampyre Juvinate", { "Talk-to": talkGuard });
   api.onItemOnObject("Daeyalt ore", "Mine cart", useCart);
   api.onObjectInteraction("Mine cart", { Inspect: useCart });

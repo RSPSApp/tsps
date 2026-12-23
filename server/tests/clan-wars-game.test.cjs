@@ -574,7 +574,8 @@ async function lethalMelee(killer, victim, game, runDeathTick = true, combatTile
   core.World.processCycle++;
   HitQueue.processAll(core.World.processCycle);
   assert.equal(victim.getHitpoints(), 0, 'real incoming melee hit starts the production death task');
-  if (runDeathTick) tick();
+  // A death takes seven ticks: the dying event comes on the first, the respawn is two ticks later than it was.
+  if (runDeathTick) tick(3);
 }
 async function jailExit(player, game, waitTicks = 15) {
   // The death task moves after this fixture's player updates; complete that
@@ -733,7 +734,7 @@ test('kill-target finish protects two queued production death tasks before the s
   a.setHitpoints(0); b.setHitpoints(0);
   assert.equal(a.isDyingReturn(),true); assert.equal(b.isDyingReturn(),true);
   assert.equal(Match.dying.size,0,'both tasks are queued before either emits dying');
-  tick();
+  tick(3);
   assert.equal(game.phase,'over','the first queued death reaches the target');
   for (const p of [a,b]) {
     assert.equal(Match.dying.has(p),true,'cleanup retains both current and not-yet-started safe deaths');
@@ -793,7 +794,7 @@ for (const mode of [0, 1]) {
       const guards = { shouldDrop: PM.emitShouldDropItemsOnDeath(extra, b), bones: { player: extra, killer: b, allow: true }, pvp: { victim: extra, allow: true } };
       PM.emitCustomEvent('player:death-bones', guards.bones);
       PM.emitCustomEvent('pvp:count-stats', guards.pvp);
-      tick(6);
+      tick(8);
       console.log(JSON.stringify({ queuedDeparture: departure, mode, itemIds: inventory().map(item => item.id),
         location: [extra.getLocation().getX(), extra.getLocation().getY(), extra.getLocation().getZ()],
         shouldDrop: guards.shouldDrop, bones: guards.bones.allow, pvp: guards.pvp.allow }));
@@ -950,7 +951,7 @@ test('exact-deadline channel leave cannot change the result and queued real deat
     assert.equal(Match.dying.has(p), true);
     assert.equal(PM.emitShouldDropItemsOnDeath(p, a), false);
   }
-  tick(6);
+  tick(8);
   for (const p of [extra, b]) {
     assert.deepEqual(p.getInventory().getValidItems().map(item => item.getId()), [4151,1127,1079,1163,1201,995]);
     assert.equal(p.getInventory().getAmount(995), 77);
@@ -1015,7 +1016,7 @@ async function viewerGame(mode = 0) {
   const a = actor(true), viewer = actor(true), b = actor(true); channel(a, [viewer]); channel(b);
   const game = await negotiate(a, b, 2, mode); await join(a); await join(viewer); await join(b);
   core.World.processCycle = game.starts - 1; tick();
-  viewer.getCombat().addDamage(b, 10); viewer.setHitpoints(0); tick(6);
+  viewer.getCombat().addDamage(b, 10); viewer.setHitpoints(0); tick(8);
   assert.equal(game.jailed.has(viewer), true, 'real queued death has completed into the existing jail');
   assert.equal(viewer.getHitpoints() > 0, true); assert.equal(Match.dying.has(viewer), false);
   return { a, viewer, b, game };
@@ -1094,6 +1095,26 @@ test('native jail orb opens five actual views, emits camera targets and restores
   assert.deepEqual(position(viewer), at, 'stale view input after Close cannot move the player');
 });
 
+test('a view through the orb takes only its own controls', async () => {
+  const { viewer, b, game } = await viewerGame(); const origin = await openView(viewer, game);
+  const reached = [], emit = PM.emitCustomEvent;
+  PM.emitCustomEvent = function (name, payload) {
+    if (['player:world-input','player:widget-action'].includes(name)) reached.push(payload.packet.type);
+    return emit.call(this, name, payload);
+  };
+  try {
+    const connection = viewer.connection;
+    for (const packet of [
+      { type:'spell_on_player', targetIndex:b.getIndex(), spellWidget:(218<<16)|10, spellChild:-1, spellItemId:-1 },
+      { type:'widget_action', widgetId:(541<<16)|9, groupId:541, childId:9, buttonNum:1 },
+      { type:'object_option', id:1, x:1, y:1, clickType:1 },
+    ]) { await connection.dispatch([packet]); connection.processTurnPackets(); }
+  } finally { PM.emitCustomEvent = emit; }
+  assert.deepEqual(reached, []);
+  assert.equal(viewingUnit().active.has(viewer), true, 'the view goes on');
+  await wire(viewer, Buffer.from([VIEW_CLOSE_PACKET]));
+  restoredViewer(viewer, game, origin);
+});
 test('native viewing sends hidden appearance to two observers and visibility changes invalidate cached payloads', async () => {
   const { a, viewer, b, game } = await viewerGame();
   const origin = await openView(viewer, game);
@@ -1173,7 +1194,7 @@ test('viewer queued death retains safe ownership and death-task movement/targeta
   for (const id of [4151,1127,1079,1163,1201,995]) viewer.getInventory().add(new core.Item(id,id===995?77:1,{qa:`view-death-${id}`}),false);
   const before = viewer.getInventory().getValidItems().map(i=>({id:i.getId(),n:i.getAmount(),meta:structuredClone(i.getMeta())}));
   const scores = game.kills.slice(); viewer.getCombat().addDamage(b,10); viewer.setHitpoints(0);
-  tick();
+  tick(3);
   assert.equal(viewingUnit().active.has(viewer),false);
   assert.equal(Match.dying.has(viewer),true,'real jailed/viewing death receives independent safe ownership');
   assert.equal(viewer.getMovementQueue().isMovementBlocked(),true,'core death task owns its movement lock');
@@ -1659,7 +1680,7 @@ for (const leavingcc of [0,1]) {
     assert.equal(game.phase,'combat'); assert.equal(Match.dying.has(extra),true);
     assert.equal(game.kills[1-side],leavingcc===0?1:0,'only the selected departure policy has run');
     assert.equal(PM.emitShouldDropItemsOnDeath(extra,b),false);
-    tick(); assert.equal(game.kills[1-side],1,'the actual captured-killer callback resolves a genuine kill once');
+    tick(3); assert.equal(game.kills[1-side],1,'the actual captured-killer callback resolves a genuine kill once');
     assert.equal(Match.dying.get(extra).scoreResolved,true);
     tick(3); assert.equal(game.returnAt.has(key),false,'death animation has not reached the completed callback');
     tick(); const completed=C.now();
@@ -1729,7 +1750,7 @@ for (const mode of [1,16]) {
     // Queue another genuine death, then end the match before its first callback.
     await lethalMelee(b,extra,game,false); game.finish(null);
     assert.equal(game.returnAt.size,0); assert.equal(Match.dying.has(extra),true);
-    tick(6); assert.equal(Match.dying.has(extra),false);
+    tick(8); assert.equal(Match.dying.has(extra),false);
     assert.equal(game.returnAt.size,0,'late completed callback cannot repopulate a closed game');
     assert.deepEqual(carriedItems(extra),before);
     for (const p of [a,extra,b]) await wire(p,Buffer.from([VIEW_CLOSE_PACKET]));
@@ -1901,7 +1922,7 @@ test('paired real lethal hits reaching five on both sides use a neutral snapshot
     {damage:victim.getHitpoints(),rollAccuracy:false,handleAfterHitEffects:false,experience:false}));
   core.World.processCycle++;HitQueue.processAll(core.World.processCycle);
   for (const p of victims) assert.equal(p.getHitpoints(),0,'actual same-cycle hit queue starts a real death');
-  tick();assert.equal(game.phase,'combat');tick();
+  tick(3);assert.equal(game.phase,'combat');tick();
   assert.deepEqual(results.filter(([id])=>id===592).at(-1),[592,0,'The battle ended without a winner.']);
   for (const p of victims) assert.equal(PM.emitShouldDropItemsOnDeath(p,null),false);
   finishedMatch(game,players);tick(4);
@@ -1926,7 +1947,7 @@ test('Ignore 5 threshold finish restores an actual jailed viewing owner and rele
   assert.equal(viewer.isAppearanceHidden(),false);assert.equal(viewer.getPacketSender().getCameraState().mode,'follow');
   const { encodeCameraReset }=require('../dist/net/protocol/ClientProtocol');
   assert.ok(viewer.nativePackets.some(frame=>frame.equals(encodeCameraReset())),'real threshold cleanup emitted a camera reset');
-  tick(4);assert.equal(Match.dying.size,0);
+  tick(5);assert.equal(Match.dying.size,0);
 });
 
 // G: setup through ordinary packets; coordinates below are explicit TSPS choices.
@@ -4949,7 +4970,7 @@ test('native U unexpected inventory token Drop traverses actual widget canUse an
 for(const term of[0,1,2])test(`native U safe death jail delayed return late join and no export special${term}`,async()=>{
   const{a,b,ally,game}=await uGame(21,{specialattacks:term,rejoiningdelay:1},true);uCheckpoint(a,game,[3293,4958,0]);await uTake(a,uNpc(game));uHeld(a,game);
   give(a,core.ItemIdentifiers.COINS,'U-user-property');const inventory=contents(a.getInventory()),eq=contents(a.getEquipment()).map((i,n)=>n===core.Equipment.WEAPON_SLOT?{id:-1,n:0,meta:null}:i);
-  await lethalMelee(b,a,game,false,[[3294,4958,0],[3293,4958,0]],null,true);const before=game.points.slice();game.tick();assert.deepEqual(game.points,before,'pre-dying zero HP invalidates scoring');uNpc(game);tick(6);
+  await lethalMelee(b,a,game,false,[[3294,4958,0],[3293,4958,0]],null,true);const before=game.points.slice();game.tick();assert.deepEqual(game.points,before,'pre-dying zero HP invalidates scoring');uNpc(game);tick(8);
   assert.equal(game.jailed.has(a),true);assert.equal(uIssued(a).length,0);assert.deepEqual(contents(a.getInventory()),inventory);assert.deepEqual(contents(a.getEquipment()),eq);assert.equal(game.kills[game.members.get(b)],1);
   const until=game.returnAt.get(a.getLongUsername());assert.equal(until>C.now(),true);assert.equal(game.rejoin(a),false);await join(ally);assert.equal(game.fighters.has(ally),true,'normal late admission shares existing roster');
   while(C.now()<until)tick();await jailExit(a,game);assert.equal(game.fighters.has(a),true);assert.equal(game.jailed.has(a),false);assert.equal(uIssued(a).length,0);

@@ -494,6 +494,37 @@ for (const [name, cast] of Object.entries(SPELLS)) {
   });
 }
 
+test("a player moved off during a street vyre's last timed line gets no spell, and no line stays on screen", (t) => {
+  const asked = () => {
+    const f = player(t, "movedasked", STAGE.SARIUS_TALKED, [3594, 3300, 1]);
+    const { npc } = vyrewatch(t, 3750, [3593, 3297, 1]);
+    talk(f.p, npc);
+    proceed(f.p);
+    choose(f.p, "Send me to the mines.");
+    tick(1);
+    return f;
+  };
+  const stopped = () => {
+    const f = player(t, "movedstopped", STAGE.SENT_BACK);
+    vyrewatch(t, 3717, [3609, 3187, 0]);
+    notice(f.p, 2);
+    tick(14);
+    choose(f.p, "Send me to the mines! (Do a bit of menial work)");
+    tick(4);
+    return f;
+  };
+  for (const meet of [asked, stopped]) {
+    const { p, seen } = meet();
+    assert.ok(p.getDialogueManager().getCurrent(), "on a timed line");
+    p.moveTo(new core.Location(...RESPAWN));
+    tick(12);
+    assert.equal(seen.anims.includes(4731), false);
+    assert.equal(p.getDialogueManager().getCurrent() ?? null, null);
+    assert.equal(p.getMovementQueue().isMovementBlocked(), false);
+    assert.deepEqual(at(p), RESPAWN);
+  }
+});
+
 test("before the hideout, Talk-to is not this unit's", (t) => {
   const { p } = player(t, "hassletalkearly", STAGE.RAL_INTRODUCED, [3594, 3300, 1]);
   const { npc } = vyrewatch(t, 3750, [3593, 3297, 1]);

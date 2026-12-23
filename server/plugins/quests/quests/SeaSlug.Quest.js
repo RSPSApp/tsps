@@ -386,11 +386,18 @@ module.exports = function registerSeaSlugQuest(api) {
   }
 
   /** Hands a crossing to the Ferries plugin's rowing trip; without it, the plain move. */
-  function row(player, route, fallback) {
-    const request = { player, route, handled: false };
+  function row(player, route, npc, startedOn = null) {
+    const request = { player, route, npc, startedOn, handled: undefined };
     api.emitCustomEvent("ferries:travel", request);
-    if (!request.handled && fallback) player.moveTo(new api.core.Location(fallback.x, fallback.y, fallback.z));
-    return request.handled;
+    if (request.handled !== undefined) return;
+    const fallback = ROUTE_FALLBACK[route];
+    player.moveTo(new api.core.Location(fallback.x, fallback.y, fallback.z));
+    rowedOut({ player, route });
+  }
+
+  /** The first crossing to the island is the quest's next stage, from the moment Holgart rows out. */
+  function rowedOut({ player, route }) {
+    if (route === ROUTE_ISLAND) advance(player, STAGE_SPOKEN_TO_KENNITH, STAGE_SAILED_TO_KENT);
   }
 
   const ROUTE_FALLBACK = {
@@ -422,8 +429,7 @@ module.exports = function registerSeaSlugQuest(api) {
     if (!route) return false;
     event.handled = true;
     event.end = true;
-    if (route === ROUTE_ISLAND) advance(event.player, STAGE_SPOKEN_TO_KENNITH, STAGE_SAILED_TO_KENT);
-    row(event.player, route, ROUTE_FALLBACK[route]);
+    row(event.player, route, event.npc, event.startedOn);
     return true;
   }
 
@@ -614,7 +620,7 @@ module.exports = function registerSeaSlugQuest(api) {
     Math.max(Math.abs(position.getX() - tile.x), Math.abs(position.getY() - tile.y)) <= radius;
 
   /** Holgart's Travel option: the crossing the current stage's Talk-to offers, without words. */
-  function handleHolgartTravel({ player }) {
+  function handleHolgartTravel({ player, npc }) {
     const stage = quest.getStage(player);
     if (stage < STAGE_BOAT_REPAIRED) return false;
     // The Slug Menace takes his boat once he has told the player about it (its capture, ticks 1441
@@ -623,18 +629,14 @@ module.exports = function registerSeaSlugQuest(api) {
     api.emitCustomEvent("sea-slug:holgart-boat", boat);
     if (boat.lost) return false;
     const place = holgartPlace(player);
-    if (place === "island") return row(player, ROUTE_ISLAND_RETURN, PLATFORM_TILE);
-    if (place === "platform") {
+    if (place === "island") row(player, ROUTE_ISLAND_RETURN, npc);
+    else if (place === "platform") {
       // Ours: the stage 4 Talk-to is the only captured way to the island; Travel follows it
       // (and stage 5, as Talk-to does).
-      if (stage === STAGE_SPOKEN_TO_KENNITH || stage === STAGE_SAILED_TO_KENT) {
-        advance(player, STAGE_SPOKEN_TO_KENNITH, STAGE_SAILED_TO_KENT);
-        return row(player, ROUTE_ISLAND, ISLAND_TILE);
-      }
-      return row(player, ROUTE_WITCHAVEN, SHORE_TILE);
-    }
-    if (within(player.getLocation(), SHORE_TILE, 16)) return row(player, ROUTE_PLATFORM, PLATFORM_TILE);
-    return false;
+      row(player, stage === STAGE_SPOKEN_TO_KENNITH || stage === STAGE_SAILED_TO_KENT ? ROUTE_ISLAND : ROUTE_WITCHAVEN, npc);
+    } else if (within(player.getLocation(), SHORE_TILE, 16)) row(player, ROUTE_PLATFORM, npc);
+    else return false;
+    return true;
   }
 
   /** Use Broken glass on Damp sticks: the sticks dry (the glass is kept, capture tick 276). */
@@ -799,6 +801,7 @@ module.exports = function registerSeaSlugQuest(api) {
   api.onItemOnItem(BROKEN_GLASS_ITEM_NAME, DAMP_STICKS_ITEM_NAME, handleGlassOnSticks, { noted: false });
   api.onItemAction(DRY_STICKS_ITEM_NAME, { [RUB_TOGETHER_OPTION]: handleRubSticks });
   api.onNpcInteraction("Holgart", { Travel: handleHolgartTravel });
+  api.onCustomEvent("ferries:departed", rowedOut);
   api.onPlayerLogin(handleLogin);
   api.onCustomEvent("interface:closed", handleInterfaceClosed);
   api.onCustomEvent("teleport:landed", handleTeleportLanded);

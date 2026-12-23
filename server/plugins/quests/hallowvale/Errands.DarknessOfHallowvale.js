@@ -20,7 +20,9 @@
  * The NPCs are the world spawns live used (npc-spawns.json: 3773, 8277, 9805, 5215, 3774); this unit
  * spawns no copies of its own.
  */
-const { createQuestScenes } = require("../QuestScenes");
+const { talkMaySetOff } = require("../../world/LastClick");
+const { createQuestScenes, holdSceneClicks } = require("../QuestScenes");
+const { onTheWay } = require("../../world/Landing");
 
 module.exports = function attachErrands(context) {
   const { api, state, common, requirements, STAGE, VARBIT, PAGE } = context;
@@ -481,13 +483,11 @@ module.exports = function attachErrands(context) {
   }
 
   /**
-   * The werewolves' lines are the scene's only way on (their last continue tears it down), so a chat
-   * close (Esc) or a world click (which closes the chat) while the scene plays is taken; otherwise the
-   * player stayed in the copy.
+   * The search box brings the scene, and the werewolves' lines are its only way on (their last continue tears it
+   * down): a click that closed either left the player held at the bush or in the copy.
    */
-  function keepWerewolfChat(event) {
-    if (event?.player && wolfScenes.has(event.player)) event.handled = true;
-  }
+  const inWerewolfScene = (player) => wolfScenes.has(player)
+    || (searching.has(player) && player.getMovementQueue().isMovementBlocked());
 
   /** t3618: 2591 = 0 and the fade on the last line's continue; the teardown and 130 three ticks on. */
   function werewolvesDepart(event) {
@@ -584,6 +584,8 @@ module.exports = function attachErrands(context) {
     if (teleporting.has(player)) return;
     teleporting.add(player);
     player.getMovementQueue().reset().setBlockMovement(true);
+    const underTheSpell = onTheWay(player);
+    let landed = false;
     const aeonisig = nearestAeonisig(player);
     if (aeonisig) aeonisig.setPositionToFace(player.getLocation());
     common.later(player, TELEPORT_TICKS.CAST, () => {
@@ -600,18 +602,20 @@ module.exports = function attachErrands(context) {
     common.later(player, TELEPORT_TICKS.LAND, (p) => {
       teleporting.delete(p);
       p.getMovementQueue().setBlockMovement(false);
+      if (!underTheSpell()) return;
+      landed = true;
       p.moveTo(new Location(...TELEPORT_LANDING));
       common.anim(p, ANIM.RESET);
       common.cameraReset(p);
       state.advance(p, STAGE.BACK_AT_PATERDOMUS);
     });
-    if (onLanded) common.later(player, TELEPORT_TICKS.BOX, onLanded);
+    if (onLanded) common.later(player, TELEPORT_TICKS.BOX, () => { if (landed) onLanded(); });
   }
 
   /** The first talk's offer: the chat closes, the teleother plays and the box comes after landing (t4181). */
   function teleportMessage(event) {
     const { player } = event;
-    if (!within(player, STAGE.ROALD_TELEPORT, STAGE.ROALD_TELEPORT)) return;
+    if (!within(player, STAGE.ROALD_TELEPORT, STAGE.ROALD_TELEPORT) || !talkMaySetOff(event)) return;
     event.handled = true;
     event.box = { statement: true, delayTicks: TELEPORT_TICKS.BOX };
     teleother(player);
@@ -620,7 +624,7 @@ module.exports = function attachErrands(context) {
   /** The "again" talk's cast: the talk waits for the landing, then its own message. */
   function teleotherCast(event) {
     const { player } = event;
-    if (!within(player, STAGE.ROALD_TELEPORT, STAGE.ROALD_TELEPORT)) return;
+    if (!within(player, STAGE.ROALD_TELEPORT, STAGE.ROALD_TELEPORT) || !talkMaySetOff(event)) return;
     event.handled = true;
     event.wait = (resume) => teleother(player, () => resume());
   }
@@ -745,7 +749,6 @@ module.exports = function attachErrands(context) {
   api.onCustomEvent("npc-dialogue:action", handleAction);
   api.onCustomEvent("npc-dialogue:menu", handleMenu);
   api.onItemAction("Message", { Inspect: inspectMessage });
-  api.onCustomEvent("interface:close", keepWerewolfChat);
-  api.onCustomEvent("player:world-input", keepWerewolfChat);
+  holdSceneClicks(api, inWerewolfScene);
   api.onPlayerLogout(handleLogout);
 };

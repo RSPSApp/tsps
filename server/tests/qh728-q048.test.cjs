@@ -185,9 +185,9 @@ test('stage 0 start hook, varp bootstrap and stage-selected dialogue', () => {
   assert.equal(h.quest.getStage(h.player), 1);
   assert.equal(h.configs.get(180), 1, 'start writes varp 180');
   assert.equal(h.variant(N.GERTRUDE), 'starting-off-talking-to-gertrude-again');
-  // The talk is worded from the clicked boy's side (the revision 242 capture, ticks 148-290).
-  assert.deepEqual(h.variant(N.SHILOP), page('talking-to-shilop-and-wilough'));
-  assert.deepEqual(h.variant(N.WILOUGH), page('talking-to-shilop-and-wilough-talking-to-wilough'));
+  // The first talk goes by whether the boy sees his brother, so his click plays it (gertrudes-cat-boys.test.cjs).
+  assert.equal(h.variant(N.SHILOP), null);
+  assert.equal(h.variant(N.WILOUGH), null);
   h.quest.setStage(h.player, 2);
   assert.deepEqual(h.variant(N.SHILOP), page('talking-to-shilop-and-wilough-talking-to-them-again'));
   assert.deepEqual(h.variant(N.WILOUGH), page('talking-to-shilop-and-wilough-talking-to-wilough-again'));

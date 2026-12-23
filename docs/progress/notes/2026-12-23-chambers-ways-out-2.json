@@ -1,0 +1,7 @@
+{
+  "item": "Raids/Chambers of Xeric",
+  "note": "2026-12-23, branch fix/chambers-ways-out-2: a raider who leaves the raid while climbing through a floor's hole or up its rope ends up on Mount Quidamortem, and one who dies during the climb gets up at the respawn, not on the raid's next floor; one who leaves it or dies as they step off the tightrope gets nothing more of the crossing. Verified by server/tests/cox-rooms-and-party-page.test.cjs (real clicks and World ticks). Task statuses unchanged.",
+  "implementedIn": [
+    "server/tests/cox-rooms-and-party-page.test.cjs"
+  ]
+}

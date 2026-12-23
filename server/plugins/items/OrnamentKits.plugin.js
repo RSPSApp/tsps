@@ -13,6 +13,10 @@
  * tradeable <item> and ornament kit") needs a free slot, and a restricted (preset, untradeable,
  * unbankable) copy is refused, because the kit would come back as a free, unrestricted item.
  * The same refusal guards applying a kit. Echo Ahrim's takes the option "Detach" as well.
+ *
+ * `applies: false` is a form no kit is used to make: a poisoned dagger (cr) is a dagger (cr) with poison on it, a locked
+ * or uncharged one was ornamented first. It only comes apart. `needle: true` (the Masori crafting kit) asks for a needle
+ * or costume needle both ways (Wiki: Masori crafting kit; rsprox 227/04308 tick 2475).
  */
 const fs = require("fs");
 const path = require("path");
@@ -25,6 +29,10 @@ let byBase = new Map();
 let gracefulBaseByVariant = new Map();
 const GRACEFUL_BASES = new Set([11850, 11852, 11854, 11856, 11858, 11860]);
 
+/** rsprox 227/00560 tick 8554 (Amulet of fury (or)), 227/910484 tick 30682, 227/910572 tick 6596. */
+const KIT_REMOVED = "You remove the kit from the item.";
+const NEEDLE_TO_ATTACH = "A needle is required to work with this crafting kit.";
+const NEEDLE_TO_REMOVE = "A needle is required to remove this crafting kit.";
 const PRESET_TEXT = "Preset items cannot be used for this.";
 
 let pluginApi = null;
@@ -52,6 +60,10 @@ function loadKits() {
     consumeKit: entry.consumeKit !== false,
     revertable: entry.revertable !== false,
     allowGracefulVariants: entry.allowGracefulVariants === true,
+    applies: entry.applies !== false,
+    needle: entry.needle === true,
+    attached: entry.attached ?? null,
+    dismantled: entry.dismantled ?? null,
     materials: (entry.materials ?? []).map((material) => ({
       id: Number(material.id),
       amount: Number(material.amount),
@@ -84,6 +96,19 @@ function findEntry(usedItemId, usedWithItemId) {
 function refresh(player) {
   player.getInventory().refreshItems();
   player.getEquipment().refreshItems();
+}
+
+/** A box in the chat: with one or two items beside the text, or without any. */
+function box(player, text, ...itemIds) {
+  const { DialogueChainBuilder, StatementDialogue, ItemStatementDialogue, DoubleItemStatementDialogue } = core;
+  const Box = [StatementDialogue, ItemStatementDialogue, DoubleItemStatementDialogue][itemIds.length];
+  player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new Box(0, ...itemIds, text)));
+}
+
+function lacksNeedle(player, entry) {
+  const inventory = player.getInventory();
+  const { NEEDLE, COSTUME_NEEDLE } = core.ItemIdentifiers;
+  return entry.needle && !inventory.contains(NEEDLE) && !inventory.contains(COSTUME_NEEDLE);
 }
 
 /** True when the piece already is this entry's ornamented item (any Barrows stage of it, for Echo Ahrim's). */
@@ -127,6 +152,11 @@ function applyKit(event) {
     event.handled = true;
     return;
   }
+  if (lacksNeedle(player, match.entry)) {
+    box(player, NEEDLE_TO_ATTACH);
+    event.handled = true;
+    return;
+  }
   for (const material of match.entry.materials) {
     if (inventory.getAmount(material.id) < material.amount) {
       player.sendMessage(`You need ${material.amount.toLocaleString("en-US")} ${material.name} to use the ${match.entry.name.toLowerCase()}.`);
@@ -144,7 +174,8 @@ function applyKit(event) {
     ? match.entry.result
     : Barrows.stageItemIdFor(match.entry.result, stage) ?? match.entry.result);
   refresh(player);
-  player.sendMessage(`You apply the ${match.entry.name.toLowerCase()}.`);
+  if (match.entry.attached) box(player, match.entry.attached, baseItem.getId());
+  else player.sendMessage(`You apply the ${match.entry.name.toLowerCase()}.`);
   event.handled = true;
   // `ornament-kits:applied` { player, kit, result }: the kit's name ("Sanguine ornament kit") and the new item.
   pluginApi?.emitCustomEvent?.("ornament-kits:applied", { player, kit: match.entry.name, result: baseItem.getId() });
@@ -191,8 +222,7 @@ function deathRecolour(item) {
 /** Items Kept on Death rev15403330: an unprotected PvP recolour drops its base, destroying the dye. */
 function loseRecolourOnPvpDeath(event) {
   const entry = deathRecolour(event.item);
-  if (!entry || event.kept || event.shouldDropItems !== true || !event.killer
-    || event.killer === event.player || event.killer.isPlayer?.() !== true) return;
+  if (!entry || event.kept || event.shouldDropItems !== true || !core.PlayerDeathTask.costsAsPvp(event.player, event.killer)) return;
   // PlayerDeath already selected dangerous loss and captured the killer before its animation.
   // Do not requalify current tiles: that killer may have left the area while the victim was dying.
   // Keep the same item/count/metadata. Generic death routing retains loot ownership, keys and mode policy.
@@ -269,6 +299,11 @@ function revertItem(event) {
     event.handled = true;
     return;
   }
+  if (lacksNeedle(event.player, entry)) {
+    box(event.player, NEEDLE_TO_REMOVE);
+    event.handled = true;
+    return;
+  }
   if (kit && event.player.getInventory().getAddableAmount(kit) < 1) {
     event.player.sendMessage("You don't have enough inventory space to do that.");
     event.handled = true;
@@ -277,7 +312,8 @@ function revertItem(event) {
   event.item.setId(plain.id);
   if (kit) event.player.getInventory().add(kit, false);
   refresh(event.player);
-  event.player.sendMessage(`You revert the ${entry.name.toLowerCase()}.`);
+  if (entry.dismantled) box(event.player, entry.dismantled, plain.id, entry.kit);
+  else event.player.sendMessage(kit ? KIT_REMOVED : `You revert the ${entry.name.toLowerCase()}.`);
   event.handled = true;
 }
 
@@ -325,7 +361,7 @@ module.exports = {
       if (entry.worn > 0) gracefulBaseByVariant.set(entry.worn, entry.base);
     }
     for (const entry of entries) {
-      if (entry.kit > 0) {
+      if (entry.kit > 0 && entry.applies) {
         byKitAndBase.set(`${entry.kit}|${entry.base}`, entry);
         byBase.set(entry.base, entry);
       }

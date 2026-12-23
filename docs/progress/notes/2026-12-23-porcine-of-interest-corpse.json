@@ -1,0 +1,4 @@
+{
+  "item": "Quests/A Porcine of Interest",
+  "note": "2026-12-23, branch fix/porcine-of-interest-rsprox-parity: the player cuts the Sourhog's foot with the recorded sequence and has it a tick later, and a player who dealt him one damage of their own has his body and the quest's step whatever lands the last hit, and also when they leave before he is down; after a kill without it (a ring of recoil alone) another Sourhog comes at once. The cut is from rsprox.com recordings of revisions 241 to 243 on normal worlds, the damage rule from the OSRS Wiki's quest page. Verified by server/tests/porcine-of-interest-corpse.test.cjs, qh728-q088.test.cjs and p2p-skilling-parity.test.cjs. Existing task statuses unchanged."
+}

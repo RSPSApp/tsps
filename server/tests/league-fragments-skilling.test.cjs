@@ -260,6 +260,15 @@ test("Hot On The Trail: a lit log's tier of scroll box at its chance, Slash & Bu
   }
 });
 
+test("Hot On The Trail: a log the infernal axe burns is not burnt by hand, Slash & Burn's and a lit log are", () => {
+  const { owner } = cases(F.hotOnTheTrail);
+  Math.random = () => 0.01;
+  emit("league:log-burnt", { player: owner, itemId: I.REDWOOD_LOGS, amount: 1, tasks: true, source: "infernal" });
+  assert.equal(owner.getInventory().getAmount(I.SCROLL_BOX_MASTER_), 0, "the infernal axe's log");
+  emit("league:log-burnt", { player: owner, itemId: I.REDWOOD_LOGS, amount: 1, tasks: true });
+  assert.equal(owner.getInventory().getAmount(I.SCROLL_BOX_MASTER_), 1, "any other burnt log");
+});
+
 test("Slash & Burn's burnt logs reach Hot On The Trail", () => {
   require("../plugins/skills/firemaking/Logs.Firemaking").attach(new Proxy({ core }, {
     get: (target, key) => (key in target ? target[key] : key === "onCustomEvent"

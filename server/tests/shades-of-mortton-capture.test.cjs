@@ -339,6 +339,17 @@ test("a villager's reward still owed when the server went down comes at the next
   assert.match(JSON.stringify(PlayerSave.fromPlayer(f.player)), /villager-owes[^}]*permanent/);
 });
 
+test("varp 340: a cure keeps the player's pyre and temple resources, and a login sends the saved resources", async (t) => {
+  const units = 3000, PYRE = 21; // 20% of the pool of 15,000
+  const f = actor(t, 85, [I.SERUM_207_4_], { "shades-of-mortton:temple-resources": 20 });
+  const sender = f.player.getPacketSender();
+  h.PM.emitPlayerLogin({ player: f.player, username: f.player.getUsername() });
+  assert.equal(multi(f) >>> 14 & 0x3fff, units);
+  sender.sendConfig(340, sender.getVarp(340) | PYRE << 9);
+  await use(f, razmire(f), I.SERUM_207_4_);
+  assert.deepEqual([multi(f) >>> 9 & 31, multi(f) >>> 14 & 0x3fff, multi(f) & 15], [PYRE, units, RAZMIRE_CURED | RAZMIRE_EVER]);
+});
+
 test("the shelf and the smashed table show what they hold in a box, and nothing the second time", async (t) => {
   const { ObjectIdentifiers: O } = core;
   const near = (id) => {

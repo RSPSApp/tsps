@@ -1,6 +1,7 @@
 // After yarn build: node --test tests/canoes.test.cjs
 const assert = require("node:assert/strict");
 const { test, before } = require("node:test");
+const freeToAct = require("./free-to-act.cjs");
 const { Server } = require("../dist/Server");
 Server.installProductionPathResolver();
 const { CachePipeline } = require("../dist/game/cache/CachePipeline");
@@ -56,7 +57,7 @@ before(async () => {
       TaskManager: { submit: (task) => tasks.push(task), cancelTasks: (key) => { for (let i = tasks.length - 1; i >= 0; i--) if (tasks[i].key === key) tasks.splice(i, 1); } },
       WorldDefinition: { isMembersWorld: () => members },
     },
-    persistAttribute() {}, onObjectInteraction() {}, onNpcsInteraction() {}, onNpcDialogueCondition() {}, onInterfaceActionClick() {}, onCustomEvent() {}, onPlayerLogin() {}, onPlayerLogout() {},
+    persistAttribute() {}, onObjectInteraction() {}, onNpcsInteraction() {}, onNpcDialogueCondition() {}, onInterfaceActionClick() {}, onCustomEvent() {}, onPlayerLogin() {}, onPlayerLogout() {}, onPlayerBeforeDeath() {},
     spawnNpc: (spawn) => {
       const npc = { spawn, flags: new Set(), steps: [], getMovementQueue: () => ({ addSteps: (at) => npc.steps.push(at) }), setFlag: (flag) => npc.flags.add(flag), isRegistered: () => false };
       spawned.push(npc);
@@ -99,7 +100,7 @@ function player(station = stations[0], woodcutting = 99) {
     canWalkTo: () => true, stepWhileHeld: (dx, dy) => { p.held = [dx, dy]; return true; } };
   walkers.add(p);
   const sender = new Proxy({ sendVarbit: (id, value) => { vars.set(id, value); p.varbits.push([tick, id, value]); }, sendConfig: (id, value) => varps.set(id, value), getVarbit: (id) => vars.get(id) ?? 0, getVarp: (id) => varps.get(id) ?? 0 }, { get: (o, key) => o[key] ?? ((...args) => { p.packets.push([key, ...args]); return sender; }) });
-  return p;
+  return freeToAct(p);
 }
 function object(station) {
   return new GameObject(CacheDefinitions.getLocId(station.loc), new Location(...station.tree, 0), 10, 3);

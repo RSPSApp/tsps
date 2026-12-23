@@ -94,6 +94,7 @@
  *    Eyatlalli completes the quest. Attala's finishing line is optional.
  */
 const CameraShake = require("../../interface/CameraShake.plugin");
+const { died, landing } = require("../../world/Landing");
 
 module.exports = function registerPerilousMoonsQuest(api) {
   const {
@@ -107,7 +108,7 @@ module.exports = function registerPerilousMoonsQuest(api) {
     Skill,
   } = api.core;
   const { registerQuest, refreshQuestList, startTranscript } = require("../QuestRuntime");
-  const { createQuestScenes } = require("../QuestScenes");
+  const { createQuestScenes, holdSceneClicks } = require("../QuestScenes");
   // A copy is left on logout, death or a server stop; this saves the cavern's real landing meanwhile.
   const SCENE_EXIT_ATTRIBUTE = "perilous-moons:scene-exit";
   const Scenes = createQuestScenes(api, { recoveryAttribute: SCENE_EXIT_ATTRIBUTE });
@@ -1953,7 +1954,7 @@ module.exports = function registerPerilousMoonsQuest(api) {
     const from = player.getLocation().clone();
     const offset = new Location(to.getX() - from.getX(), to.getY() - from.getY(), 0);
     const movement = new ForceMovement(from, offset, 0, KNOCK_CYCLES, 0, KNOCKED_ANIMATION);
-    TaskManager.submit(new ForceMovementTask(player, 2, movement));
+    TaskManager.submit(landing(new ForceMovementTask(player, 2, movement), player));
   }
 
   /** She sinks away and is gone two ticks later (rec 1693 ticks 1945-1947). */
@@ -2169,6 +2170,7 @@ module.exports = function registerPerilousMoonsQuest(api) {
     Scenes.fade(player, true);
     Scenes.later(player, 1, () => Scenes.controls(player, true));
     Scenes.later(player, 2, () => {
+      if (died(player)) return;
       if (stageOf(player) === STAGE_IN_NEY) quest.setStage(player, STAGE_TRIO);
       travelTo(player, NEYPOTZLI_LANDING);
       syncNpcs(player);
@@ -2200,8 +2202,10 @@ module.exports = function registerPerilousMoonsQuest(api) {
     const cycles = toCity ? GATE_FADE_CYCLES : TUNNEL_FADE_CYCLES;
     Scenes.fade(player, true, cycles);
     Scenes.later(player, toCity ? 2 : 1, () => {
-      if (!toCity) player.getPacketSender().sendTypedMessage(api.core.ChatType.SPAM, TUNNEL_MESSAGE);
-      travelTo(player, destination);
+      if (!died(player)) {
+        if (!toCity) player.getPacketSender().sendTypedMessage(api.core.ChatType.SPAM, TUNNEL_MESSAGE);
+        travelTo(player, destination);
+      }
       Scenes.later(player, 1, () => {
         Scenes.fade(player, false, cycles);
         player.getMovementQueue().setBlockMovement(false);
@@ -2226,6 +2230,7 @@ module.exports = function registerPerilousMoonsQuest(api) {
     Scenes.later(player, 1, () => Scenes.fade(player, true));
     Scenes.later(player, 2, () => Scenes.controls(player, true));
     Scenes.later(player, 3, () => {
+      if (died(player)) return;
       player.moveTo(new Location(landing.x, landing.y, landing.z));
       arrived?.();
     });
@@ -2485,12 +2490,10 @@ module.exports = function registerPerilousMoonsQuest(api) {
   }
 
   /**
-   * The meeting walks the player and only its last line ends it. A world click or a close (Esc) would
-   * drop the chat and leave the player in the copy, so neither is taken.
+   * The meeting walks the player and only its last line ends it. A click that dropped the chat would
+   * leave the player in the copy, so none is taken.
    */
-  function protectMeeting(event) {
-    if (eclipseMeetings.has(event.player)) event.handled = true;
-  }
+  const inMeeting = (player) => eclipseMeetings.has(player);
 
   /** Quest plugins hear this before FreeMovement (plugins/world): keys do not move the player either. */
   function holdMeetingKeyboard({ player, packet }) {
@@ -2898,9 +2901,8 @@ module.exports = function registerPerilousMoonsQuest(api) {
   api.onNpcInteraction("Builder", { "Talk-to": talkBuilder });
   api.onNpcInteraction("Zuma", { "Talk-to": talkZuma });
   api.onCustomEvent("moons-of-peril:before-enter", handleBeforeMoonEnter);
-  api.onCustomEvent("player:world-input", protectMeeting);
+  holdSceneClicks(api, inMeeting);
   api.onCustomEvent("player:movement-input", holdMeetingKeyboard);
-  api.onCustomEvent("interface:close", protectMeeting);
   api.onCustomEvent("moons-of-peril:can-enter", handleCanEnter);
   api.onCustomEvent("moons-of-peril:killed", handleMoonKilled);
   api.onCustomEvent("moons-of-peril:camps-open", handleCampsOpen);

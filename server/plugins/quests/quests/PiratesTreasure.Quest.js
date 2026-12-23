@@ -2,6 +2,8 @@
 module.exports = function registerPiratesTreasureQuest(api) {
   const { Equipment, Item, Location, ItemIdentifiers, NpcIdentifiers, ObjectIdentifiers, GameObject, Animation, Task, TaskManager, CountdownTask, StatementDialogue } = api.core;
   const { registerQuest, startTranscript, questNamed } = require("../QuestRuntime");
+  const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
+  const { aboard } = require("../../world/Landing");
 
   const FRANK_NPC_ID = NpcIdentifiers.REDBEARD_FRANK;
   const WYDIN_NPC_ID = NpcIdentifiers.WYDIN;
@@ -498,6 +500,9 @@ module.exports = function registerPiratesTreasureQuest(api) {
       event.handled = true;
       return;
     }
+    const returnFare = SAIL_BACK_FARES.get(stepId);
+    const sails = SAIL_TO_KARAMJA_STEP_IDS.has(stepId) || stepId === SAIL_TO_PANDEMONIUM_STEP_ID || returnFare !== undefined;
+    if (sails && !talkMaySetOff(event)) return;
     if (SAIL_TO_KARAMJA_STEP_IDS.has(stepId)) {
       sailToKaramja(player);
       event.handled = true;
@@ -510,7 +515,6 @@ module.exports = function registerPiratesTreasureQuest(api) {
       event.end = true;
       return;
     }
-    const returnFare = SAIL_BACK_FARES.get(stepId);
     if (returnFare !== undefined) {
       // The talked-through crossing pays and sails as the Travel click does; the transcript's
       // "The ship arrives at Port Sarim." box is the pre-fade voyage's, so the chain ends here.
@@ -778,8 +782,11 @@ module.exports = function registerPiratesTreasureQuest(api) {
   /** Talk-to: the destination the player names in Seaman Morris's dialogue sails once they continue past it. */
   function handleMorrisDestination(event) {
     if (event.npcId !== SEAMAN_MORRIS_NPC_ID || !event.step?.player) return;
-    if (event.text === MORRIS_PORT_SARIM_LINE) event.after = () => travelFromPandemoniumToPortSarim(event);
-    else if (event.text === MORRIS_MUSA_POINT_LINE) event.after = () => travelFromPandemoniumToMusaPoint(event);
+    const travel = event.text === MORRIS_PORT_SARIM_LINE ? travelFromPandemoniumToPortSarim
+      : event.text === MORRIS_MUSA_POINT_LINE ? travelFromPandemoniumToMusaPoint : null;
+    if (travel) event.after = () => {
+      if (maySetOff(event.player, placeOf(event))) travel(event);
+    };
   }
 
   /**
@@ -813,10 +820,12 @@ module.exports = function registerPiratesTreasureQuest(api) {
     player.setUntargetable(true);
     sender.sendSong(SEA_SONG).sendJingle(SEA_JINGLE, 0);
     sender.mountSubInterface(OVERLAY_ATMOSPHERE_UID, FADE_OVERLAY, 1, { postScripts: [{ scriptId: FADE_SCRIPT, args: [0, 255, 0, 0, FADE_CYCLES] }] });
+    const stillAboard = aboard(player);
     const trip = { landed: false };
     trip.land = () => {
       if (trip.landed) return;
       trip.landed = true;
+      if (!stillAboard()) return;
       player.moveTo(destination);
       api.emitCustomEvent("ferries:arrived", { player, route });
     };

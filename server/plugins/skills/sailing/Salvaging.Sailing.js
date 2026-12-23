@@ -14,7 +14,7 @@ const { Task } = require("../../../src/main/typescript/elvarg/game/task/Task");
 const { TaskManager } = require("../../../src/main/typescript/elvarg/game/task/TaskManager");
 const { DialogueChainBuilder } = require("../../../src/main/typescript/elvarg/game/model/dialogues/builders/DialogueChainBuilder");
 const { StatementDialogue } = require("../../../src/main/typescript/elvarg/game/model/dialogues/entries/impl/StatementDialogue");
-const { content, setVarbit, playSound, spam, animateDeckLoc, later } = require("./SailingContent.Sailing");
+const { content, setVarbit, playSound, spam, animateDeckLoc, later, HANDS_TAKEN_EVENTS } = require("./SailingContent.Sailing");
 const facilities = require("./BoatFacilities.Sailing");
 const shipwrecks = require("./Shipwrecks.Salvaging");
 const { actionExperience, scaledTicks } = require("../SkillActions");
@@ -160,11 +160,21 @@ function stopSalvaging(player, session, sunk = false) {
 }
 
 /** The hook's reset, unless someone is working it again by then. */
-function windInLater(player, { boat, hook, anims }) {
-  later(player, HOOK_RESET_TICKS, () => {
+function windInLater(player, { boat, hook, anims }, ticks = HOOK_RESET_TICKS) {
+  later(player, ticks, () => {
     if (!player.isRegistered?.() || hookInUse(boat, hook)) return;
     animateDeckLoc(player, boat, hook, anims.locReset);
   });
+}
+
+/** Whether a player works a salvaging hook, from the cast on; the side panel has them there once it settles. */
+function isSalvaging(player) {
+  return sessions.get(player)?.hook !== undefined;
+}
+
+/** Whether a player works the hook on this hotspot. */
+function playerAt(boat, hotspot) {
+  return [...sessions.values()].some((session) => session.boat === boat && session.hook?.hotspot === hotspot);
 }
 
 function hookInUse(boat, hook) {
@@ -184,12 +194,26 @@ function begin(player, session, tick) {
       tick(this);
     }
   })();
+  session.stance = player.getLocation().clone();
   sessions.set(player, session);
   TaskManager.submit(session.task);
 }
 
-function moved(player) {
-  return player.getMovementQueue().size() > 0 || !player.isRegistered?.() || player.getHitpoints?.() <= 0;
+/** The player took something else in hand, which has a sequence of its own: a hook they worked winds back in. */
+function handsTaken({ player, by = player, hotspot }) {
+  const session = sessions.get(by);
+  if (!session || (session.hook && hotspot !== undefined && session.hook.hotspot === hotspot)) return;
+  stop(by, null);
+  if (session.hook) windInLater(by, session);
+}
+
+/**
+ * Whether the player left where they began, which ends a hook (rsprox 3792 ticks 101 to 110, 908 tick 10963)
+ * and sorting (1016 ticks 636 to 646). A step is over by the tick that looks.
+ */
+function moved(player, { stance }) {
+  return player.getMovementQueue().size() > 0 || !player.getLocation().equals(stance)
+    || !player.isRegistered?.() || player.getHitpoints?.() <= 0;
 }
 
 /** Where a hook on a deck is in the world. */
@@ -258,15 +282,18 @@ function deployHook(event) {
     inventoryFull(player, type);
     return;
   }
-  const owned = Sailing.instanceAboard(player) === boat ? Sailing.activeBoat(player) : undefined;
+  const owned = Sailing.ownedOf(boat);
   const hotspot = owned ? facilities.hotspotAt(owned, x, y) : undefined;
   const anims = hookAnims(hook.id);
   const session = {
     boat, hook, wreck, tier, anims, generation: wreck.generation, ticks: 0,
     hotspot: hotspot !== undefined && hotspot < AT_FACILITY_HOTSPOTS ? hotspot : undefined,
   };
-  // A crewmate working this hook leaves it to the captain (rsprox).
-  if (hotspot !== undefined) pluginApi?.emitCustomEvent("sailing:hook-taken", { player, boat, hotspot });
+  // A crewmate working this hook leaves it to the captain (rsprox). Ours: and to a guest, who
+  // works it as the captain does.
+  if (hotspot !== undefined) {
+    pluginApi?.emitCustomEvent("sailing:hook-taken", { player: Sailing.ownerOf(boat), by: player, boat, hotspot });
+  }
   player.sendMessage(CAST);
   player.setPositionToFace(outwardFrom(boat, hook, owned, hotspot));
   player.performAnimation(new Animation(anims.drop));
@@ -277,7 +304,11 @@ function deployHook(event) {
 
 function salvageTick(player, session) {
   const { boat, hook, wreck } = session;
-  if (moved(player) || BoatManager.getBoatAboard(player) !== boat) return stopSalvaging(player, session);
+  if (moved(player, session) || BoatManager.getBoatAboard(player) !== boat) {
+    stop(player);
+    // The step was on the last tick, and the hook winds in two after it (rsprox 3792 ticks 107 and 109).
+    return windInLater(player, session, HOOK_RESET_TICKS - 1);
+  }
   if (wreck.generation !== session.generation) {
     player.sendMessage(SUNK);
     return stopSalvaging(player, session, true);
@@ -446,6 +477,7 @@ function sortSalvage({ player }) {
     player.sendMessage(LEVEL_TOO_LOW);
     return;
   }
+  pluginApi?.emitCustomEvent("sailing:hands-taken", { player });
   player.sendMessage(SORT_BEGIN);
   player.performAnimation(new Animation(SEQ_SORT));
   playSortSound(player);
@@ -454,7 +486,7 @@ function sortSalvage({ player }) {
 }
 
 function sortTick(player, session) {
-  if (moved(player)) return stop(player);
+  if (moved(player, session)) return stop(player);
   session.ticks++;
   if (session.ticks % scaledTicks(pluginApi, "Sailing", SORT_TICKS) !== 0) return;
   const next = nextSalvage(player);
@@ -520,6 +552,8 @@ module.exports = {
   outwardFrom,
   hookTile,
   hookAnims,
+  isSalvaging,
+  playerAt,
   HOOK_RANGE,
   register(api) {
     pluginApi = api;
@@ -530,6 +564,7 @@ module.exports = {
     // are drawn. Ours: the reach is the scene's view distance.
     api.setDeckReach?.(Object.values(salvageData().wrecks).map((type) => type.active), WRECK_INSPECT_REACH);
     api.onObjectInteraction("Salvaging station", { "Sort-salvage": sortSalvage });
+    for (const event of HANDS_TAKEN_EVENTS) api.onCustomEvent(event, handsTaken);
     api.onPlayerLogout(forgetSession);
   },
 };

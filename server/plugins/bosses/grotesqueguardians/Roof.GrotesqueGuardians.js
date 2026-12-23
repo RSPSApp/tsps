@@ -8,7 +8,7 @@
  * - going through needs a gargoyle or Guardians task; the passageway takes the player up with a
  *   fade, arriving 5 ticks after the click;
  * - ringing the Cloister Bell (Ring / Quick-start): the player strikes it, the bell swings with its
- *   sound, and the statues come down about 4 ticks later; ringing again mid-fight:
+ *   sound, and the Guardians wake (Bell.GrotesqueGuardians.js); ringing again mid-fight:
  *   "Concentrate on your fight!";
  * - the Roof Exit (Escape / Quick-escape) takes the player down with a fade, 3 ticks after the
  *   click; a teleport, death or logging out ends the copy, and a player logging out on the roof
@@ -20,7 +20,9 @@
  *   arriving or the statues going back after a kill, and the bell stops it (Wiki; rsprox
  *   227/910264, 910266).
  */
+const { onTheWay } = require("../../world/Landing");
 const Common = require("./Common.GrotesqueGuardians");
+const Bell = require("./Bell.GrotesqueGuardians");
 const CombatAchievements = require("./CombatAchievements.GrotesqueGuardians");
 const { Fight } = require("./Fight.GrotesqueGuardians");
 const { EchoFight, BOSS: ECHO_BOSS } = require("./EchoFight.GrotesqueGuardians");
@@ -41,8 +43,13 @@ class Roof {
     this.dawn = null;
     /** An Echo roof's bell, in its no-op form for the whole visit. */
     this.bell = null;
-    /** The bell rung, the statues not down yet. */
+    /** The bell rung, the fight not begun yet. */
     this.waking = false;
+    /** The fight's music, which Ring starts before the fight. */
+    this.tempest = false;
+    /** The cycle from which the Guardians go for the player. */
+    this.engageAt = -1;
+    this.dawnHeld = false;
     this.startedAt = -1;
     /** The fight Dusk was finished in, until his death has played (Kills). */
     this.finished = null;
@@ -112,20 +119,56 @@ class Roof {
     npc.__ggRole = role;
   }
 
-  /** The bell: both statues come down and the fight starts. */
-  start() {
-    if (this.echo) return;
-    const { ids, data } = Common;
+  /** The statues gone, both Guardians in their place. */
+  bringGuardians(duskTile, dawnTile) {
+    const { ids } = Common;
     const sender = this.player.getPacketSender();
     sender.sendVarbit(ids.varbits.duskStatueHidden, 1);
     sender.sendVarbit(ids.varbits.dawnStatueHidden, 1);
-    this.dusk = this.spawn(ids.npcs.duskPhase1, data.roof.dusk, "dusk");
-    this.dawn = this.spawn(ids.npcs.dawnPhase1, data.roof.dawn, "dawn");
-    this.dusk.performAnimation(new Common.core.Animation(ids.seqs.duskSpawn));
-    this.dawn.performAnimation(new Common.core.Animation(ids.seqs.dawnSpawn));
+    this.dusk = this.spawn(ids.npcs.duskPhase1, duskTile, "dusk");
+    this.dawn = this.spawn(ids.npcs.dawnPhase1, dawnTile, "dawn");
+  }
+
+  /** Quick-start: both where their statues stood, looking to the player's tile. */
+  standGuardians() {
+    const { data, core } = Common;
+    this.bringGuardians(data.roof.dusk, data.roof.dawn);
+    this.dusk.setFace?.(core.Direction[data.bell.quick.duskFace]);
+    this.dawn.setFace?.(core.Direction[data.bell.quick.dawnFace]);
+    for (const npc of [this.dusk, this.dawn]) npc.faceTile?.(this.player.getLocation());
+  }
+
+  /** Ring: both beyond their plinths, in the forms they come in as until they have landed (formGuardians). */
+  perchGuardians() {
+    const { arena } = Common.data.echo;
+    this.bringGuardians(arena.dndSpawn, arena.dawnSpawn);
+    this.dusk.setNpcTransformationId(Common.echoIds.npcs.dndSpawn);
+    this.dawn.setNpcTransformationId(Common.echoIds.npcs.dawnSpawn);
+    Bell.perch(this.dusk, false, false);
+    Bell.perch(this.dawn, true, false);
+  }
+
+  formGuardians() {
+    this.dusk.setNpcTransformationId(Common.ids.npcs.duskPhase1);
+    this.dawn.setNpcTransformationId(Common.ids.npcs.dawnPhase1);
+  }
+
+  /** The fight starts, the Guardians going for the player as `opening` has it (data.bell's quick or ring). */
+  start(opening) {
+    if (this.echo) return;
+    const now = Common.core.World.getProcessCycle();
+    this.waking = false;
     this.fight = new Fight(this, this.dusk, this.dawn);
-    this.startedAt = Common.core.World.getProcessCycle();
+    this.startedAt = now;
     this.idleSince = null;
+    this.engageAt = now + (opening === Common.data.bell.quick ? opening.turnTicks : 0);
+    // Not a step of her own until she has the player to go for.
+    this.dawnHeld = this.engageAt > now;
+    this.dawn.getMovementQueue?.().setBlockMovement?.(this.dawnHeld);
+    this.dawn.getCombat().setAttackDelay(opening.dawnAttackTicks);
+    this.dusk.getCombat().setAttackDelay(opening.duskWalkTicks);
+    this.fight.duskWalks = opening.duskWalkTicks;
+    this.fight.holdDusk();
   }
 
   fighting() {
@@ -178,25 +221,27 @@ class Roof {
   /**
    * The Echo encounter complete, 7 ticks after Dusk's death: EchoBosses' kill count, time and Echo
    * equipment, then, once it has accepted the completion, the Guardians' normal loot on his middle
-   * tile; the statues come back.
+   * tile; the statues come back. `leaving`: the player is on the way out and the roof about to close, so all of it goes
+   * to the way up, or waits for the next login of one who leaves the world (NpcDrops' `exit`; ours).
    */
-  completeEcho(fight) {
+  completeEcho(fight, leaving = false) {
     if (this.fight !== fight || !this.dusk) return;
     const token = this.echo?.token;
     const dusk = this.dusk;
     // His middle tile: half his size in from his south-west corner.
     const half = Math.floor(Math.max(1, dusk.getSize?.() ?? 1) / 2);
     const location = dusk.getLocation().transform(half, half);
+    const where = leaving ? { area: this.area, exit: Common.toLocation(Common.data.roof.outside) } : {};
     if (token) {
       // Timed to his death, as the fight's duration is.
-      const completion = { player: this.player, boss: ECHO_BOSS, token, npcs: this.guardians(), location, endedAt: fight.downCycle,
+      const completion = { player: this.player, boss: ECHO_BOSS, token, npcs: this.guardians(), location, ...where, endedAt: fight.downCycle,
         completed: false };
       Common.api.emitCustomEvent("echo-boss:completed", completion);
       // The Guardians' table only for a completion the Echo service accepted (not a player who
       // died, or whose encounter ended, in the ticks before it).
       if (completion.completed) {
         CombatAchievements.timed(this.player, fight.downCycle - this.startedAt);
-        require("./Kills.GrotesqueGuardians").rollDrops(this.player, dusk, [], location);
+        require("./Kills.GrotesqueGuardians").rollDrops(this.player, dusk, [], { location, ...where });
       }
       // Done with: the orb's next Yes claims a new encounter.
       Common.api.emitCustomEvent("echo-boss:release", { player: this.player, token });
@@ -224,6 +269,7 @@ class Roof {
   reset() {
     this.fight?.stop();
     this.fight = null;
+    this.tempest = false;
     this.idle();
     const sender = this.player.getPacketSender();
     sender.sendVarbit(Common.ids.varbits.duskStatueHidden, 0);
@@ -232,9 +278,11 @@ class Roof {
 
   destroy() {
     // Dusk (Echo) already down: leaving during his death still completes the encounter.
-    if (this.fight instanceof EchoFight && this.fight.over) this.completeEcho(this.fight);
+    if (this.fight instanceof EchoFight && this.fight.over) this.completeEcho(this.fight, true);
     this.fight?.stop();
     this.fight = null;
+    this.waking = false;
+    Bell.release(this);
     if (this.bell) Common.core.ObjectManager.deregister(this.bell, true);
     this.bell = null;
     if (this.echo?.token) Common.api.emitCustomEvent("echo-boss:release", { player: this.player, token: this.echo.token });
@@ -255,9 +303,9 @@ function defineAreaClass() {
       return "Grotesque Guardians";
     }
 
-    /** Tempest from the Guardians coming down until the statues are back after the kill; silence otherwise. */
+    /** Tempest from the Guardians waking until the statues are back after the kill; silence otherwise. */
     getMusicTrack() {
-      return this.roof.fight ? Common.data.music.fight : Common.core.Music.SILENCE_TRACK;
+      return this.roof.fight || this.roof.tempest ? Common.data.music.fight : Common.core.Music.SILENCE_TRACK;
     }
 
     destroy() {
@@ -287,7 +335,12 @@ function defineAreaClass() {
         roof.fight.tick(players);
         return;
       }
-      for (const guardian of [roof.dusk, roof.dawn]) {
+      const engaged = Common.core.World.getProcessCycle() >= roof.engageAt;
+      if (engaged && roof.dawnHeld) {
+        roof.dawnHeld = false;
+        roof.dawn?.getMovementQueue?.().setBlockMovement?.(false);
+      }
+      for (const guardian of engaged ? [roof.dusk, roof.dawn] : []) {
         // Dawn in the sky (phase 2) doesn't chase the player round the roof.
         if (guardian === roof.dawn && roof.fight.phase === 2) continue;
         if (guardian && players[0] && guardian.getHitpoints() > 0 && guardian.getCombat().getTarget() !== players[0]) guardian.getCombat().attack(players[0]);
@@ -301,6 +354,10 @@ function defineAreaClass() {
         leaveRoof(mobile);
       }
       super.postLeave(mobile, logout);
+    }
+
+    canTeleport(player) {
+      return Bell.isHeld(player) ? false : null;
     }
 
     isMulti() {
@@ -328,11 +385,12 @@ function travel(player, ticks, messageKey, move) {
   const movement = player.getMovementQueue?.();
   movement?.setBlockMovement?.(true)?.reset?.();
   Common.box(player, Common.message(messageKey));
+  const onWay = onTheWay(player);
   Common.later(Math.max(1, ticks - 2), () => Common.fade(player, true));
   Common.later(ticks, () => {
     movement?.setBlockMovement?.(false);
     if (!player.isRegistered?.()) return;
-    move();
+    if (onWay()) move();
     Common.fade(player, false);
     Common.later(2, () => Common.closeFade(player));
   });
@@ -412,7 +470,7 @@ function keyOnEntrance(event) {
 
 /**
  * The Cloister Bell: the player strikes it, the bell swings (a loc animation) with its sound, and
- * the statues come down a few ticks later. Ring says so in a message box; Quick-start doesn't.
+ * the Guardians wake, with their entrance for Ring and without it for Quick-start.
  */
 function ringBell({ player, objectId, object, option }) {
   if (!Common.ids.locs.bell.includes(objectId)) return false;
@@ -431,13 +489,8 @@ function ringBell({ player, objectId, object, option }) {
   player.performAnimation?.(new Animation(ids.seqs.ringBell));
   if (object) sender.sendObjectAnimation(object, new Animation(ids.seqs.bell));
   sender.sendSound(data.bell.sound, 1, data.bell.soundDelay);
-  if (option !== "Quick-start") Common.box(player, Common.message("ring"));
-  roof.waking = true;
-  Common.later(data.bell.wakeTicks, () => {
-    roof.waking = false;
-    if (roof.area.isDestroyed?.() === true || !roof.players().length || roof.fighting()) return;
-    roof.start();
-  });
+  // A real click's option comes lower-cased.
+  Bell.wake(roof, option?.toLowerCase() === "quick-start");
   return true;
 }
 
@@ -540,6 +593,7 @@ function graveOutside(request) {
 
 function attach(api) {
   defineAreaClass();
+  Bell.attach(api);
   api.persistAttribute(Common.UNLOCKED_ATTRIBUTE, false);
   api.onObjectInteraction("Roof Entrance", { Unlock: entrance, "Go-through": entrance });
   api.onItemOnObject(keyOnEntrance);

@@ -28,6 +28,7 @@ const FERRYMEN = {
   R43aKV: [7819, [3363, 3454, 1]], uKHOcG: [7819, [3363, 3454, 1]], "B-Y2iJ": [7819, [3723, 3784, 1]], vZONeo: [7819, [3723, 3784, 1]],
   // The Aranei scouts, as spawned: multi-NPCs who show once the player has saved a scout (`traveller`).
   NoSsq9: [15751, [2577, 7818, 0]], rU1Wmd: [15753, [2655, 7817, 0]], _SRIkO: [15753, [2655, 7817, 0]],
+  vjxSGn: [15238, [2018, 2667, 0]],
 };
 const steps = () => Object.keys(Common.data.steps);
 const found = new Map();
@@ -168,16 +169,23 @@ test("a player moved away, or whose ferryman has gone, stays", async (t) => {
   }
 });
 
-test("a step with nobody standing by sails from where the player is, a held player included", async (t) => {
+test("a step with nobody standing by sails from the tile the talk began on, and nowhere else", async (t) => {
   for (const id of steps()) {
     // The Sailor's one step takes its side from the Sailor asked.
     if (Common.data.steps[id].byNpc) continue;
     const f = await lastLine(t, id, { npc: false });
-    f.player.moveTo(new h.core.Location(f.start[0] + 5, f.start[1], f.start[2]));
-    h.ticks(f, 2);
-    f.player.getMovementQueue().setBlockMovement(true);
     await click(f);
     assert.deepEqual(place(f.player), f.to, id);
+    const moved = await lastLine(t, id, { npc: false });
+    moved.player.moveTo(new h.core.Location(f.start[0] + 5, f.start[1], f.start[2]));
+    h.ticks(moved, 2);
+    await click(moved, 14);
+    assert.deepEqual(place(moved.player), [f.start[0] + 5, f.start[1], f.start[2]], `${id}, moved away`);
+    assert.ok(heard(moved, UNREACHED), id);
+    const held = await lastLine(t, id, { npc: false });
+    held.player.getMovementQueue().setBlockMovement(true);
+    await click(held, 14);
+    assert.deepEqual(place(held.player), f.start, `${id}, held`);
   }
 });
 

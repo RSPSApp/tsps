@@ -6,6 +6,7 @@ const Dialogue=require('./Dialogue.ChristmasDinner');
 const Rewards=require('./Rewards.ChristmasDinner');
 const Music=require('./Music.ChristmasDinner');
 const Presentation=require('./Presentation.ChristmasDinner');
+const {closeSideTabs,reopenSideTabs}=require('../../quests/QuestScenes');
 const {actors,cutsceneActors}=require('./data/christmas-2025-scene.json');
 const sessions=new Map();
 // The source establishes this sequence, not its exact walk/camera or emote ticks.
@@ -23,6 +24,7 @@ function clear(api,{player,keepFade=false},leaving=false,logout=false){
   if(!keepFade)Presentation.cancel(api,{player});
   const record=sessions.get(player);if(!record)return;
   sessions.delete(player);api.core.TaskManager.cancelTasks(record);
+  reopenSideTabs(player);
   if(!keepFade)Presentation.closeFade(record);
   Dialogue.clear({player,completion:record});
   const owned=player.getPrivateArea()===record.area;
@@ -124,6 +126,8 @@ function start(api,request){
     record.target=new c.Location(3222,object.getLocation().getY(),placement.z);
     cook.getMovementQueue().addSteps(record.target);
     Presentation.start(api,record);
+    // Ours: no recording of this event. Nearly every recorded cutscene closes the side tabs as it sets cutscene_status.
+    closeSideTabs(player);
     class DinnerTask extends c.Task{constructor(){super(1,record);}execute(){tick(api,record);}}
     c.TaskManager.submit(new DinnerTask());request.handled=true;
   }catch(error){clear(api,{player});api.log('Christmas completion: '+error.message);}

@@ -232,6 +232,11 @@ const EQUIPMENT_STATS_GROUP_ID = 84;
 const PRAYER_BOOK_GROUP_ID = 541;
 const EMOTES_GROUP_ID = 216;
 const EMOTE_CONTENTS_CHILD = 2;
+/** A play on the emote tab, for the "emote" message, which carries only the emote's slot. */
+const emoteTabClick = (slot: number) => ({
+  type: "widget_action" as const, widgetId: (EMOTES_GROUP_ID << 16) | EMOTE_CONTENTS_CHILD,
+  groupId: EMOTES_GROUP_ID, childId: EMOTE_CONTENTS_CHILD, buttonNum: 1, slot,
+});
 const COMBAT_AUTO_RETALIATE_CHILD = 32;
 /**
  * The combat tab's special attack bar. Rev 241 moved the visible bar to 57 (under 39); 41 is
@@ -340,6 +345,17 @@ function clickedNpc(player: Player, packet: ClientMessages[number]): NPC | undef
 
 /** Clicks that walk the player somewhere, replacing their interaction. */
 const WALK_CLICKS = new Set<string>(["move", "world_map_click", "pathfind", "teleport"]);
+
+/**
+ * Clicks on the world, which leave a scene's held chat box open. Recorded for objects and NPCs; Ours: spells, players and
+ * ground items follow them.
+ */
+const SCENE_HELD_CLICKS = new Set<string>([
+  "object_option", "npc_option", "player_option", "ground_item_action", "item_on_object", "item_on_npc", "item_on_player",
+  "item_on_ground", "spell_on_object", "spell_on_npc", "spell_on_player", "spell_on_ground",
+]);
+const isSceneHeldClick = (packet: ReturnType<typeof decodeClientPackets>[number]): boolean =>
+  SCENE_HELD_CLICKS.has(packet.type) || (packet.type === "inventory_use_on" && packet.target.kind !== "inventory");
 
 const WORLD_INTERACTIONS = new Set([
   "move",
@@ -893,6 +909,12 @@ export class ClientConnection {
       if (!turn && Server.isShuttingDown() && !SHUTDOWN_PACKETS.has(packet.type)) continue;
       if (this.player) LunarSpells.expireSpellbookSwap(this.player);
       if (this.player && !NON_INPUT_PACKETS.has(packet.type)) this.player.lastInputCycle = World.getProcessCycle();
+      if (this.player && PluginManager.hasCustomEventListeners("player:input")) {
+        // "player:input" { player, packet, handled }: every packet of a player in the world, before anything acts on it.
+        const input = { player: this.player, packet, handled: false };
+        PluginManager.emitCustomEvent("player:input", input);
+        if (input.handled) continue;
+      }
       if (this.player && worldInteraction) {
         if (inventoryTarget && !this.heldInventoryTargetIsCurrent(this.player, packet)) continue;
         if (this.player.getCombat().isAnimationStalled()) {
@@ -911,8 +933,12 @@ export class ClientConnection {
         const input = { player: this.player, packet, handled: false };
         PluginManager.emitCustomEvent("player:world-input", input);
         if (input.handled) continue;
+        // A scene holding the player keeps its chat box through a click on the world; an inventory
+        // option closes it (server/docs/dialogue-click-close.md, "Held boxes").
+        const canMove = this.player.getMovementQueue().getMobility().canMove();
+        const sceneKeepsChat = !canMove && isSceneHeldClick(packet) && this.player.getPacketSender().isChatboxHeld();
         if (
-          (packet.type !== "move" || this.player.getMovementQueue().getMobility().canMove()) &&
+          (packet.type !== "move" || canMove) && !sceneKeepsChat &&
           !(packet.type === "inventory_action" && EquipPacketListener.preservesInterfaceOnEquip(this.player))
         ) {
           this.player.closeInterruptibleInterfaces();
@@ -1080,7 +1106,7 @@ export class ClientConnection {
           if (this.player) {
             const target = packet.target;
             if (target.kind === "inventory") {
-              UseItemPacketListener.itemOnItem(this.player, packet.slot, target.slot);
+              UseItemPacketListener.itemOnItem(this.player, packet.slot, target.slot, packet.itemId, target.itemId);
             } else if (target.kind === "npc") {
               UseItemPacketListener.itemOnNpc(this.player, 3214, target.id, packet.itemId, packet.slot);
             } else if (target.kind === "player") {
@@ -1601,6 +1627,10 @@ export class ClientConnection {
           continue;
         case "emote":
           if (this.player) {
+            // The same click as the emote tab's own, so whatever holds that one (a quest scene) holds this.
+            const emote = { player: this.player, packet: emoteTabClick(packet.index), handled: false };
+            PluginManager.emitCustomEvent("player:widget-action", emote);
+            if (emote.handled) continue;
             this.player.getPacketSender().closeChatForPlayerAction();
             Emotes.doEmote(this.player, packet.index);
           }
@@ -1670,7 +1700,8 @@ export class ClientConnection {
       npc = World.getNpcs().get(index);
       if (!npc || !player.getLocalNpcs().includes(npc) || !npc.isRegistered() || !npc.isVisible()
         || BoatManager.syncArea(npc) !== BoatManager.syncArea(player) || npc.getContentId(player) !== id
-        || !CrossFloor.visible(BoatManager.rootLocation(player), BoatManager.rootLocation(npc), player.getNpcViewDistance())
+        || !(BoatManager.getBoatAboard(npc)
+          || CrossFloor.visible(BoatManager.rootLocation(player), npc.getLocation(), player.getNpcViewDistance()))
         || !BoatManager.canSeeAboard(player, npc) || (npc.isOwnerOnly() && npc.getOwner() !== player)) return;
     }
     const event = { player, npcId: id, npc, handled: false };

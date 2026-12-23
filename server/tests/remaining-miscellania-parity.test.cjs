@@ -58,7 +58,7 @@ function harness(questModule, completedQuests = new Set()) {
     removeNpc: (npc) => removed.push(npc),
     getItemOnGroundManager: () => ({
       registerLocation: (...args) => { ground.push(args); return args; },
-      getGroundItemById: (id) => ground.find((args) => args[1].getId() === id) ?? null,
+      ownedBy: (username) => ground.filter((args) => args[0].getUsername() === username).map((args) => ({ getItem: () => args[1] })),
     }),
   }, {
     get(target, key) {

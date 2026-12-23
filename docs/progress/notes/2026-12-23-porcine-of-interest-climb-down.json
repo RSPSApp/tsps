@@ -1,0 +1,4 @@
+{
+  "item": "Quests/A Porcine of Interest",
+  "note": "2026-12-23, branch fix/porcine-of-interest-rsprox-parity: climbing down the strange hole plays the recorded climb, a slide onto the hole with sequence 844 under a fade and then the cave three ticks later with the spam line, as five rsprox.com recordings (revisions 241 to 243, normal worlds) have it. A climb cut short by a logout, a death or a cancelled task never leaves the player on the hole. The climb after the quest is inferred to be the same. Verified by server/tests/porcine-of-interest-climb-down.test.cjs, qh728-q088.test.cjs and p2p-skilling-parity.test.cjs. Existing task statuses unchanged."
+}

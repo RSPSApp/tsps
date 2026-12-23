@@ -34,7 +34,8 @@
  * (1-10, "up to 10" on the Wiki; 9 recorded) and stun (four ticks; the capture's two stuns held the player three and
  * five); the escape door leaves the fight for the corridor; the freed High Priest stands where the fight left him.
  */
-const { createQuestScenes } = require("../QuestScenes");
+const { createQuestScenes, holdSceneClicks } = require("../QuestScenes");
+const { died } = require("../../world/Landing");
 const TEXTS = require("./data/texts.json");
 
 const RECOVERY_ATTRIBUTE = "quest.beneath_cursed_sands.tomb-exit";
@@ -172,7 +173,7 @@ function register(api, common, talk) {
     fade(player, true);
     common.later(player, 1, () => player.getPacketSender().sendVarbit(common.VARBIT.MINIMAP, 2));
     common.later(player, 2, () => {
-      if (tombs.get(player) !== state) return;
+      if (tombs.get(player) !== state || died(player)) return;
       common.closeChat(player);
       Scenes.end(player, false);
       player.moveTo(new Location(...TOMB.exit));
@@ -189,14 +190,9 @@ function register(api, common, talk) {
     };
   }
   /**
-   * Escape, or a click on the world, during the champion's scene keeps its line and its walk: the scene goes on only
-   * from the line's continue, so a dropped chat would leave the player held in the copy. Ours: no recording does it.
+   * The champion's scene goes on only from its line's continue, so its clicks are held.
    */
-  function keepScene(event) {
-    if (tombs.get(event.player)?.cutscene) event.handled = true;
-  }
-  api.onCustomEvent("interface:close", keepScene);
-  api.onCustomEvent("player:world-input", keepScene);
+  holdSceneClicks(api, (player) => tombs.get(player)?.cutscene === true);
   function tombEnded(player) {
     const state = tombs.get(player);
     if (!state) return;

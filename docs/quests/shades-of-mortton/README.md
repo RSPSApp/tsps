@@ -30,7 +30,7 @@ pyres, the catacombs and their chests are the minigame's (`server/plugins/miniga
 | | 45 | the box as Razmire takes two remains (t405) |
 | | 47 | the box as Ulsquire takes one (t929) |
 | | 50 | "I couldn't do it alone..." shown (t962) |
-| | 55, 60 | the first Repair click on the temple, the altar allowed |
+| | 55, 60 | the first build, the altar allowed |
 | | 65, 70 | sacred oil, pyre logs |
 | | 75, 80 | logs on a pyre, the fire |
 | | 85 | "Great! Well done my friend!" continued (t1218) |

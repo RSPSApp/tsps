@@ -177,14 +177,21 @@ function formatTicks(ticks) {
   return `${minutes}:${(seconds % 60).toFixed(2).padStart(5, "0")}`;
 }
 
+/**
+ * The kill, once. It stands from Zulrah's last hitpoint, also for a player who dies with it and has respawned by now
+ * (docs/npc-drops.md, "A kill as its player dies"): rsprox 227/910306, both at 0 hitpoints on tick 29797.
+ */
 function onZulrahDeath({ npc }) {
   const fight = npc?.__zulrahFight;
-  if (!fight || !Shared.isZulrah(npc) || fight.stage !== "fight") return;
+  if (!fight || !Shared.isZulrah(npc)) return;
   const player = fight.player;
-  fight.onZulrahDeath();
+  const settled = fight.fellBeforeEnd !== null && player.isRegistered();
+  if (fight.stage !== "fight" && !settled) return;
+  if (!settled) fight.onZulrahDeath();
   const kills = (Number(player.getAttribute(Shared.ATTR.KILLS)) || 0) + 1;
   player.setAttribute(Shared.ATTR.KILLS, kills);
   const ticks = Math.max(0, fight.duration() - KILL_TIMER_LAG_TICKS);
+  fight.fellBeforeEnd = null;
   CombatAchievements.killed(player, fight, kills, ticks);
   const best = Number(player.getAttribute(Shared.ATTR.BEST_TIME)) || 0;
   sendBossKillCount(player, `Your Zulrah kill count is: <col=ff0000>${kills}</col>.`);
@@ -195,14 +202,18 @@ function onZulrahDeath({ npc }) {
   } else {
     player.sendMessage(`Fight duration: <col=ff0000>${formatTicks(ticks)}</col>. Personal best: ${formatTicks(best)}`);
   }
-  placeTeleport(fight);
+  if (!settled) placeTeleport(fight);
 }
 
-/** Zulrah's loot lands under the player, not in the swamp. */
+/**
+ * Zulrah's loot lands under the player, not in the swamp. A player who dies with it loses the loot with the shrine
+ * (docs/npc-drops.md, "A death with the boss"): rsprox 227/910306, loot on t29803 and the respawn on t29805.
+ */
 function lootUnderPlayer(event) {
   const fight = event.npc?.__zulrahFight;
   if (!fight || !Shared.isZulrah(event.npc)) return;
   event.location = fight.player.getLocation().clone();
+  event.lostWithDeath = true;
 }
 
 function capDamage({ npc, hit }) {

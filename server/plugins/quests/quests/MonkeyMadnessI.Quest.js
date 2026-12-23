@@ -104,6 +104,7 @@ module.exports = function registerMonkeyMadnessIQuest(api) {
     TaskManager,
   } = api.core;
   const { loadTranscripts, registerQuest, questStartMessage, startTranscript } = require("../QuestRuntime");
+  const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
 
   // ==========================================================================
   // Ids and constants
@@ -1196,11 +1197,12 @@ module.exports = function registerMonkeyMadnessIQuest(api) {
         }, () => progress.raise(player, "garkor", 5));
         return;
       case "aogNZK": // Waydar flies the player back to the stronghold
+        if (!talkMaySetOff(event)) return;
         event.handled = true;
         trip(event, STRONGHOLD_LANDING);
         return;
       case "MOs3FO": // after the quest, Waydar on Crash Island drops the player off near the Gnomeball pitch
-        if (onCrashIsland(player)) scenes.travel(player, STRONGHOLD_LANDING);
+        if (onCrashIsland(player) && talkMaySetOff(event)) scenes.travel(player, STRONGHOLD_LANDING);
         return;
       case "aWGUt5": // the archers' arrows
         event.box = { items: [ARROW_ITEM] };
@@ -1293,6 +1295,9 @@ module.exports = function registerMonkeyMadnessIQuest(api) {
         }
         player.setAttribute(SIGIL_GIVEN_ATTRIBUTE, true);
         event.box = { items: [SQUAD_SIGIL_ITEM] };
+        return;
+      case "vEetSW": // Yes to the sigil: a walk may have gone on while its question was open
+        if (!sigilTeleports(player)) event.handled = event.end = true;
         return;
       case "HCYL75": // the sigil's teleport, the statue and the squad
         event.handled = true;
@@ -1543,7 +1548,8 @@ module.exports = function registerMonkeyMadnessIQuest(api) {
     { npcs: WAYDAR_IDS, start: "I am not sure. We appear to have landed", run: (player) => {
       player.setAttribute(WAYDAR_CRASH_TALK_ATTRIBUTE, true);
     } },
-    { npcs: WAYDAR_IDS, start: "As you wish.", run: (player) => {
+    { npcs: WAYDAR_IDS, start: "As you wish.", run: (player, event) => {
+      if (!maySetOff(player, placeOf(event))) return;
       if (onCrashIsland(player)) {
         if (stageOf(player) >= STAGE_ATOLL) scenes.travel(player, STRONGHOLD_LANDING);
         return;
@@ -1554,7 +1560,8 @@ module.exports = function registerMonkeyMadnessIQuest(api) {
       } });
     } },
     // Lumdo rows to whichever island the player is not on.
-    { npcs: LUMDO_IDS, start: "As you wish.", run: (player) => {
+    { npcs: LUMDO_IDS, start: "As you wish.", run: (player, event) => {
+      if (!maySetOff(player, placeOf(event))) return;
       scenes.travel(player, onCrashIsland(player) ? ATOLL_LANDING : CRASH_ISLAND_LANDING);
     } },
     { npcs: GARKOR_IDS, start: "Just go and find my squad mage, human.", run: (player) => {
@@ -1593,7 +1600,7 @@ module.exports = function registerMonkeyMadnessIQuest(api) {
     const { player, npcId, text } = event;
     if (!DIALOGUE_NPC_IDS.has(npcId) && npcId !== AWOWOGEI_CHATHEAD_ID && !SHIPYARD_WORKER_IDS.has(npcId)) return;
     const effect = LINE_EFFECTS.find(({ npcs, start }) => npcs.has(npcId) && text.startsWith(start));
-    if (effect) progress.afterLine(event, () => effect.run(player));
+    if (effect) progress.afterLine(event, () => effect.run(player, event));
     progress.line(event);
     if (MONKEY_MINDER_IDS.has(npcId)) handleMinderLine(event);
     if (ZOOKNOCK_IDS.has(npcId) && text.endsWith(AMULET_SPELL_LINE_END)) {
@@ -1741,14 +1748,29 @@ module.exports = function registerMonkeyMadnessIQuest(api) {
     wearSigil(player);
   }
 
+  /**
+   * Whether the sigil may take the player from where they stand; a refusal is told. It is a teleport the player
+   * chooses, so the teleport rules hold. Wiki (10th squad sigil): anywhere in the Wilderness it only answers with
+   * its own line. That is the Wilderness itself: on a PvP world the rest of the map is attackable too.
+   */
+  function sigilTeleports(player) {
+    if (scenes.isPlaying(player) || battle.isFighting(player) || jail.isCaught(player)) return false;
+    if (api.core.Wilderness.isGeographicPvp(player.getLocation())) {
+      player.sendMessage("You cannot teleport out of the Wilderness using the sigil.");
+      return false;
+    }
+    return api.core.TeleportHandler.checkReqs(player, battle.landing);
+  }
+
   /** The sigil stays in the pack and calls the squad (Wiki). */
   function wearSigil(player) {
     if (stageOf(player) < STAGE_CHAPTERS || !flag(player, SIGIL_GIVEN_ATTRIBUTE)) {
       player.sendMessage("You are not ready to use the sigil.");
       return;
     }
-    if (scenes.isPlaying(player) || battle.isFighting(player) || jail.isCaught(player)) return;
-    startTranscript(api, player, GARKOR_CHATHEAD_ID, PAGE, "chapter-4-equipping-the-sigil");
+    if (!sigilTeleports(player)) return;
+    api.core.TeleportHandler.confirm(player, battle.landing,
+      () => startTranscript(api, player, GARKOR_CHATHEAD_ID, PAGE, "chapter-4-equipping-the-sigil"));
   }
 
   // ==========================================================================

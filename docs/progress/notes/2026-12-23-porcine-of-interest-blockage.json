@@ -1,0 +1,4 @@
+{
+  "item": "Quests/A Porcine of Interest",
+  "note": "2026-12-23, branch fix/porcine-of-interest-rsprox-parity: climbing over the blockage in the Sourhog's cave is the recorded slide with its sequence and sound, on eleven crossings of five rsprox.com recordings (revisions 241 to 243, normal worlds). Verified by server/tests/porcine-of-interest-blockage.test.cjs. Existing task statuses unchanged."
+}

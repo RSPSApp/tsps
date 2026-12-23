@@ -1269,12 +1269,12 @@ function startFishing(player, npc, tool, activeSessions) {
  * rod clicked again 4 ticks after a catch caught the tick after, on the old 5-tick beat). Never on the click's own
  * tick: a spot must be interacted with for two consecutive ticks to roll (Wiki Tick_manipulation, 2-tick fishing), so
  * a timer running out on the click rolls the tick after. Once it has run out the first roll is the tool's `firstRoll`
- * after the start line, as recorded with the timer clear.
+ * after the start line, as recorded with the timer clear. `now` is the caller's own tick, for a rod at a deep sea shoal.
  */
-function firstCatchTick(player, tool) {
-  const ready = SkillingTimer.readyAt(player, fishingTick);
-  if (ready !== undefined && ready >= fishingTick) return Math.max(ready, fishingTick + 1);
-  return fishingTick + catchInterval(player, tool, tool.firstRoll ?? Infinity);
+function firstCatchTick(player, tool, now = fishingTick) {
+  const ready = SkillingTimer.readyAt(player, now);
+  if (ready !== undefined && ready >= now) return Math.max(ready, now + 1);
+  return now + catchInterval(player, tool, tool.firstRoll ?? Infinity);
 }
 
 /**
@@ -1539,6 +1539,7 @@ module.exports = {
   rollTable,
   findTool,
   catchInterval,
+  firstCatchTick,
   giveCatch,
   getSpotTool,
   hasHarpoon,

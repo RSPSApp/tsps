@@ -34,7 +34,8 @@
  * deleted only after the second successful wish.
  *
  * Route (capture 106029, rev 242, the main-game run; recording 101 is a Leagues run): the temple
- * ladder 20275 plays the climb and lands a tick later at 2765,5131; at the trapdoor 20340 the bank
+ * ladder 20275 plays the climb and lands a tick later at 2765,5131 (after the quest beside the bank, at
+ * 2799,5160: rec 331); at the trapdoor 20340 the bank
  * guard warns the player first (the whole warning once, then only "Be careful down there!"), then
  * the climb, and a tick later 2166,4409,2 with contact_been_downstairs; the maze traps
  * 20271/20272 are in ../contact/Traps.Contact.js (rec 3015); the boss ladder 20287 lands at
@@ -60,6 +61,9 @@
  * Source: https://oldschool.runescape.wiki/w/Contact! and
  * https://oldschool.runescape.wiki/w/Transcript:Contact!
  */
+
+const { died } = require("../../world/Landing");
+
 module.exports = function registerContactQuest(api) {
   const {
     Animation,
@@ -164,7 +168,7 @@ module.exports = function registerContactQuest(api) {
   // Objects (no generated identifier exists; names from the gameval loc dump)
   // ==========================================================================
 
-  const TEMPLE_LADDER_ID = 20275; // Temple of the Lesser Gods -> bank cellar
+  const TEMPLE_LADDER_ID = 20275; // Temple of the Lesser Gods -> the quest's cellar, or the bank after it
   const CELLAR_TRAPDOOR_ID = 20340; // bank cellar -> Sophanem dungeon
   const BOSS_LADDER_ID = 20287; // chasm climb-down beside the Giant Scarab
   const CAVERN_LADDER_ID = 20286; // the Giant Scarab cavern's Climb-up, back to the chasm
@@ -204,6 +208,7 @@ module.exports = function registerContactQuest(api) {
   // ==========================================================================
 
   const CELLAR_LANDING = new Location(2765, 5131, 0);
+  const BANK_LANDING = new Location(2799, 5160, 0); // rsprox 331 (rev 230, a normal world) ticks 15010 and 15165
   const MAZE_ENTRY = new Location(2166, 4409, 2); // captured trapdoor landing
   const BOSS_LANDING = new Location(2297, 4298, 0); // captured boss-ladder landing
   const CAVERN_LADDER_LANDING = new Location(2116, 4364, 2); // loc-teleports contact_boss_ug_ladder
@@ -348,7 +353,7 @@ module.exports = function registerContactQuest(api) {
   function climb(player, then) {
     player.getMovementQueue().reset();
     player.performAnimation(new Animation(CLIMB_ANIM));
-    later(player, 1, then);
+    later(player, 1, () => died(player) || then());
   }
 
   // ==========================================================================
@@ -907,9 +912,11 @@ module.exports = function registerContactQuest(api) {
     return true;
   }
 
+  /** Down to the bank once the quest is done (Wiki, Sophanem bank), and to the quest's cellar during it. */
   function useTempleLadder(player) {
-    if (quest.getStage(player) >= STAGE_JEX_TOLD || quest.isComplete(player)) {
-      climb(player, () => teleport(player, CELLAR_LANDING));
+    const complete = quest.isComplete(player);
+    if (complete || quest.getStage(player) >= STAGE_JEX_TOLD) {
+      climb(player, () => teleport(player, complete ? BANK_LANDING : CELLAR_LANDING));
       return;
     }
     startTranscript(
@@ -1327,8 +1334,6 @@ module.exports = function registerContactQuest(api) {
   api.onCustomEvent("npc-dialogue:choice", handleChoice);
   api.onCustomEvent("npc-dialogue:line", handleLine);
   api.onCustomEvent("npc-drops:location", placeKeris);
-  api.onCustomEvent("interface:close", scenes.protect);
-  api.onCustomEvent("player:world-input", scenes.protect);
   api.onCustomEvent("ladders:climb", handleLadderClaim);
   api.onCustomEvent("player:bootstrap-complete", syncContactVarps);
   api.onObjectInteraction(handleObjectInteraction);

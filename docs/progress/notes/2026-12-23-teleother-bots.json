@@ -1,0 +1,13 @@
+{
+  "item": "Client & interfaces/Spellbooks",
+  "note": "2026-12-23, branch fix/teleother-bots: a server bot (a bounty hunter bot or a script bot) is no longer asked anything that opens a window on it, because it can't answer. Teleother Lumbridge, Falador and Camelot refuse a bot as they refuse a player who isn't accepting aid (the same line, no runes or experience spent); a clan recruit does the same with its 'is not accepting aid' line; a founder's clan invite and a Slayer Partner offer answer 'busy' as for a player with a window open; a Burthorpe Games Room challenge and a Rat Pits challenge to a bot are refused with 'unavailable', before anything is asked. Ours: no recording or Wiki line covers casting on a bot, so the wording reuses what a player who can't be asked is told. Tele Group is left to its own review. Verified by server/tests/teleother.test.cjs, clans.test.cjs, slayer-partners.test.cjs, games-room-runtime.test.cjs and rat-pits-entry-lobby.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/combat/Teleother.plugin.js",
+    "server/plugins/interface/clans/Clans.plugin.js",
+    "server/plugins/interface/clans/Formation.Clans.js",
+    "server/plugins/skills/slayer/Partner.Slayer.js",
+    "server/plugins/minigames/gamesroom/Runtime.GamesRoom.js",
+    "server/plugins/minigames/ratpits/Challenge.RatPits.js",
+    "server/tests/teleother.test.cjs"
+  ]
+}

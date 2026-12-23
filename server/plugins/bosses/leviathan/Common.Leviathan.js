@@ -95,7 +95,10 @@ function damage(fight, amount, avoidable = true, reason = null) {
   if (fight.stopped || fight.over || fight.session.ended || fight.session.fight !== fight || fight.player.getHitpoints() <= 0) return;
   const hit = new core.HitDamage(Math.max(0, Math.floor(amount)), core.HitMask.RED);
   trackDamage(fight, hit, avoidable, reason);
-  fight.player.getCombat().getHitQueue().addPendingDamage([hit]);
+  const combat = fight.player.getCombat();
+  // It skips the ordinary hit path, so it starts the logout timer itself.
+  hit.onApplied(() => combat.markHeldHit(fight.boss));
+  combat.getHitQueue().addPendingDamage([hit]);
 }
 function trackDamage(fight, hit, avoidable = true, reason = null) {
   hit.setSource(fight.boss);

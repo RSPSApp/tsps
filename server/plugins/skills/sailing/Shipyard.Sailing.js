@@ -29,6 +29,7 @@ const parts = require("./BoatParts.Sailing");
 const facilities = require("./BoatFacilities.Sailing");
 const { MODE, openBoatSelection } = require("./BoatSelection.Sailing");
 const { unlessBeforePandemonium } = require("./shipwright/Pandemonium.Shipwright");
+const { died } = require("../../world/Landing");
 
 /** Where the player and their boat stand in the shipyard (map square 32, 42), as captured. */
 const SHIPYARD = {
@@ -186,7 +187,7 @@ function enterShipyard(player, dock, slot) {
   const from = standingAt(player);
   fade(player, true);
   later(player, 1, () => {
-    beginVisit(player, dock, slot, from);
+    if (!died(player)) beginVisit(player, dock, slot, from);
     later(player, 1, () => fade(player, false));
   });
 }
@@ -460,9 +461,11 @@ function exitShipyard({ player }) {
     const spot = from
       ? tileBeside(pluginApi.getRegionManager?.(), from, null, true)
       : new Location(fallback.x, fallback.y, fallback.z);
-    endVisit(player);
-    player.moveTo(spot);
-    pluginApi.emitCustomEvent("sailing:shipyard-exited", { player });
+    if (!died(player)) {
+      endVisit(player);
+      player.moveTo(spot);
+      pluginApi.emitCustomEvent("sailing:shipyard-exited", { player });
+    }
     later(player, 1, () => fade(player, false));
   });
 }

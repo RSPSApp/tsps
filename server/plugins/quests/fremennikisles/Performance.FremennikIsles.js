@@ -315,7 +315,7 @@ module.exports = function createPerformance(api, { onSuccess }) {
   function leave(scene) {
     const player = scene.owner;
     if (scene.area?.contains(player.getLocation()) !== true) return false;
-    scene.left = true;
+    scene.shownOut = true;
     scenes.end(player, false);
     player.moveTo(new Location(...EXIT));
     return true;
@@ -325,7 +325,7 @@ module.exports = function createPerformance(api, { onSuccess }) {
     if (logout) return;
     if (!scene.over) finish(scene);
     scenes.restoreTabs(player);
-    if (!scene.left) scenes.closeFade(player); // Cut short (an admin teleport): the black would otherwise stay up.
+    if (!scene.shownOut) scenes.closeFade(player); // Cut short (an admin teleport): the black would otherwise stay up.
   }
 
   function shout(scene, actor, text) {

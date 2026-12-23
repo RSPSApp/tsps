@@ -24,6 +24,8 @@ module.exports = function registerTreeGnomeVillageQuest(api) {
   const { registerQuest, refreshQuestList, startTranscript, questStartMessage } = require("../QuestRuntime");
   const { createQuestScenes } = require("../QuestScenes");
   const { afterArrival } = require("../../objects/ArriveDelay");
+  const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
+  const { aboard } = require("../../world/Landing");
 
   const PAGE = "Tree Gnome Village";
   const VARP_TREE_GNOME_VILLAGE = 111;
@@ -360,11 +362,12 @@ module.exports = function registerTreeGnomeVillageQuest(api) {
     guiding.add(player);
     Scenes.controls(player, true);
     Scenes.fade(player, true);
+    const stillAboard = aboard(player);
     Scenes.later(player, GUIDE_MOVE_TICKS, () => {
       guiding.delete(player);
       Scenes.controls(player, false);
       if (player.isRegistered?.() === false) return;
-      player.moveTo(destination.clone());
+      if (stillAboard()) player.moveTo(destination.clone());
       Scenes.fade(player, false);
     });
   }
@@ -385,7 +388,8 @@ module.exports = function registerTreeGnomeVillageQuest(api) {
     const previous = request.before;
     request.before = () => {
       previous?.();
-      guideThroughMaze(player, destination);
+      if (maySetOff(player, placeOf(request))) guideThroughMaze(player, destination);
+      else player.getPacketSender().sendInterfaceRemoval();
     };
   }
 
@@ -763,6 +767,10 @@ module.exports = function registerTreeGnomeVillageQuest(api) {
         return;
       }
       if (quest.getStage(player) >= STAGE_STARTED) {
+        if (!talkMaySetOff(event)) {
+          pendingGuides.delete(player);
+          return;
+        }
         guideWithMessage(event, player, pendingGuides.get(player) ?? guideDestination(player));
       }
       return;

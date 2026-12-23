@@ -112,7 +112,8 @@ highest). Every charted food stops burning by 150 on every cooker.
   `brimstone_lava_crater` (34335, "Sulphur Vent") powers bottled dragonbreath and is not a
   cooker.
 - **Lines** (spam channel). "You successfully cook a shark." / "an anglerfish" / "some shrimps"
-  for most fish; "You cook a bass.", "You manage to cook a tuna.", "You cook the rabbit.", "You
+  for most fish; "You cook a bass.", "You roast a lobster."
+  ([`d1b4ac36` t503](https://rsprox.com/recordings/d1b4ac363f014e87bfe3a96ee29a6fde/?from=502&to=504#t503)), "You manage to cook a tuna.", "You cook the rabbit.", "You
   cook a piece of meat.", "You cook the thin snail.", "You successfully bake some bread.", and for
   a karambwan before Tai Bwo Wannai Trio "You cook the karambwan. It looks very dodgy." The
   Sailing fish: "You successfully cook the giant krill." (and the haddock, yellowfin, halibut,
@@ -352,8 +353,7 @@ Wiki pages: [Iron spit](https://oldschool.runescape.wiki/w/Iron_spit),
     mushrooms and fried onions. Tuna and corn at 67: a bowl of sweetcorn and tuna with a knife,
     a bowl of sweetcorn and chopped tuna (one bowl back), or cooked sweetcorn and chopped tuna.
     None of these mixes gives XP but spicy sauce;
-  - without the knife the pair does nothing and says nothing (item-on-item has no fallback line
-    here; live presumably says "Nothing interesting happens."). The Wiki quotes no line
+  - without the knife the pair gets the usual "Nothing interesting happens.". The Wiki quotes no line
     for any of them, so they are made silently.
 - Leaping fish (`server/plugins/skills/cooking/LeapingFish.Cooking.js`), the only source of roe
   and caviar for Barbarian Herblore, cut with a knife at any Cooking level, Mod Ash's rates:
@@ -372,8 +372,9 @@ Wiki pages: [Iron spit](https://oldschool.runescape.wiki/w/Iron_spit),
   - each fish gives one plain or fine offcut and 2 Cooking XP, at any level. Members only;
   - one fish every 3 ticks, going on with the same kind. Using the knife again does not cut faster;
   - a haddock, yellowfin or marlin can also give a haddock eye, 3 yellow fin or 3 marlin scales, from
-    50/256 at level 1 to 255/256 at 99; a swordtip squid a beak 1 time in 1,024, a jumbo squid 1 in 512.
-    With a full inventory that item takes the fish's place and the offcuts fall to the floor.
+    51/256 at level 1 to every time at 99; a swordtip squid a beak 1 time in 1,024, a jumbo squid 1 in 512.
+    With a full inventory that item takes the fish's place and the offcuts fall to the floor;
+  - a boat's chum station cuts the same fish faster ([deep-sea-trawling.md](deep-sea-trawling.md)).
 
 ### Infernal eels
 
@@ -425,9 +426,11 @@ eel](https://oldschool.runescape.wiki/w/Infernal_eel):
 - Cutting leaping fish: the recordings show leaping fish caught and dropped, never cut, and the
   Wiki gives no message, animation or sound, so a cut sends and plays none. With a full inventory
   and no offcuts stack, the offcuts fall to the floor (unconfirmed).
-- Cutting raw fish: the Wiki gives no message or sound, so none is sent. In recording 3944 (ticks 125 to 170)
-  a player plays `brut_human_knifeuse` every 3 ticks, some of it while running; what they cut cannot be seen,
-  but it is the cache's only knife cut for fish, so it is used here.
+- Cutting raw fish: the Wiki gives no message or sound, so none is sent. The animation, `human_cut_food`, is
+  inferred: in two videos where the raw fish being cut can be seen (`QWWRnVCkE3Q`, 22 May 2026, 1072 s, and
+  `_sWbT4kc-DU`, 12 May 2026, 223 s) the player makes two strokes in 1.8 seconds, which are its 91 client cycles.
+  The barbarian fish cut, `brut_human_knifeuse`, has three. A player in recording 3944 (ticks 125 to 170) plays
+  that one every 3 ticks, but what they cut cannot be seen.
 
 - Churns other than milk to butter: the 10- and 26-tick rows play `player_churns_milk_short` and
   `_long` (the medium one fits the 19-tick rows), the first item a tick short of the cycle like

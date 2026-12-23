@@ -11,6 +11,7 @@
  * it takes the player straight out (no question).
  * Every other door and pew falls through to its own plugin.
  */
+const { died } = require("../../world/Landing");
 const Common = require("./Common.MadAngel");
 const Instance = require("./Instance.MadAngel");
 const { Fight } = require("./Fight.MadAngel");
@@ -31,7 +32,7 @@ function openDoor({ player, objectId }) {
   player.getMovementQueue().reset();
   player.performAnimation(new Animation(doors.anim));
   player.getPacketSender().sendSoundEffect(doors.sound.id, 1, doors.sound.delay);
-  Common.later(1, () => player.isRegistered() && player.moveTo(new Common.core.Location(toX, at.getY(), at.getZ())));
+  Common.later(1, () => player.isRegistered() && !died(player) && player.moveTo(new Common.core.Location(toX, at.getY(), at.getZ())));
   return true;
 }
 
@@ -78,7 +79,7 @@ function enterCathedral(player, object) {
     }
   }, () => {
     player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new StatementDialogue(0, pew.message)));
-  });
+  }, () => session.end());
 }
 
 function leaveCathedral(player) {

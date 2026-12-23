@@ -150,19 +150,41 @@ and restores input itself.
   10600; confirm makes one tablet every 4 ticks (`poh_create_magic_tablet`, synth 228), each
   taking soft clay and runes (staves and the rune pouch count). Levels, runes and experience per
   tablet are the Wiki's (Magic tablet).
+  The three lecterns out in the world use the same menu, each on its own spellbook: Arceuus
+  (28802, enum 2628, dark essence blocks), Lunar Isle (40358, enum 3253) and the Ancient Pyramid
+  (40357, enum 3256). Varbit 10599 picks the menu's title and border (cs2 3584 and 3588): 0 house,
+  1 Ancient, 2 Lunar, 3 Arceuus. Each kind keeps its own last tablet and amount for Create-last.
+  The refusals are recorded on normal worlds, rev 231: the Lunar ones in rsprox.net
+  [3027](https://rsprox.net/download/3027), the Ancient ones in
+  [3017](https://rsprox.net/download/3017).
 
 ### Portal nexus
 
 Its interfaces are the live ones (rsprox captures; cache enums 1375 and 1377 and their structs
 give each destination's name, runes, Magic level and alternate). The player's slots are varbits
 `poh_nexus_tele_<n>` and `poh_nexus_left_click`; the interfaces work on their `_temp` copies.
+Guests in another player's house see and use the owner's destinations and left-click option
+(Wiki: Player-owned house, Guest access). Diary alternates still use the guest's own rewards.
+Live leaves the guest's own `poh_nexus_tele_<n>` and `poh_nexus_left_click` as they were
+(rsprox 229/02529, 229/02530, 236/03951); the loc op name and the Teleport Menu `_temp`
+copies carry the owner's. A guest who picks Configuration is refused with "This is not your
+portal to configure." and `poh_nexus_id` is set to the nexus tier (the same line as the
+exit portal).
 
 - **Teleport** goes to the left-click destination (the menu when there is none): the player
   faces the portal and leaves two ticks after arriving, with `poh_nexus_id` set (captures,
-  revisions 228-239).
+  revisions 228-239). The saved choice is varbit `poh_nexus_left_click` (6653). The world
+  option text is a loc op override, not a cache rewrite: live house loads send the nexus
+  loc with `ops={0=Grand Exchange}` (rsprox 238/04248). Other ops keep their cache names, so
+  Configuration still works. With no left-click destination live hides the first option
+  (`opflags=0b11110`, no name: rsprox 230/02894 tick 3830, 02895 ticks 27 and 2386). After
+  Save & Close live resends the nexus with the new name (230/02894 ticks 927 and 1484).
+  Ours: if that destination is a diary alternate the player cannot use, the Teleport Menu
+  opens instead.
 - **Teleport Menu** opens `telenexus_teleport` (17) after script 2524 (-1, -1) (rsprox 2890,
   2966, 4248, 4260); a row teleports at once, and the second
-  list gives the Grand Exchange, Seers' Village and Yanille. Landings are the spell's: a standard
+  list gives the Grand Exchange, Seers' Village and Yanille. A pick uses the slots the menu
+  opened with; a destination the owner has since removed does not teleport. Landings are the spell's: a standard
   spellbook teleport lands anywhere in its 5x5 square (captures of Varrock, Lumbridge, Falador and
   the left-click Grand Exchange), as do the Grand Exchange and Seers' Village alternates; Yanille
   keeps its one captured tile. Framed portals in the portal chamber land the same way. Both ask
@@ -175,20 +197,35 @@ give each destination's name, runes, Magic level and alternate). The player's sl
   adventurers in the area.") and returns the player to the house. In building mode a pick is
   refused with "You cannot use the scrying function while in building mode." A Wilderness
   destination (Ghorrock, captured) gives only the adventurers line and no view (Wiki: Portal
-  nexus). Ours: sub 2 turns the mode off, the mode is kept across logins, "in the area" is 15
-  tiles, the line for one player reads "1 adventurer", and views other than Lumbridge, Falador,
-  the Grand Exchange, Seers' Village and Arceuus Library (captured view tiles) look from the
-  landing tile.
+  nexus). The scrying player is hidden as the pool's view is, the side tabs close for the view
+  (2901 tick 552), and a death ends the view. Ours: sub 2 turns the mode off, the
+  mode is kept across logins, "in the area" is 15 tiles, the line for one player reads "1
+  adventurer", and views other than Lumbridge, Falador, the Grand Exchange, Seers' Village and
+  Arceuus Library (captured view tiles) look from the landing tile.
 - **Configuration** opens `telenexus` (19) after the same script 2524 (-1, -1) (2890, 4260).
-  Dragging a slot onto the portal makes it the
-  left-click destination and its options pick it or its alternate; Done saves (captured). A
-  destination dragged from the available list goes in the first free slot, dragging one slot onto
-  another swaps them, and a slot dropped on the available list empties until Confirm closes the
-  slots up (recording 230/02894). Dropping a destination without its runes in the inventory prints
+  Live then runs script 149 on `confirm_details` with inventory 619 so the cost panel can
+  draw the runes (4248 tick 27, 4260 tick 39).
+  Rev 238+ enables slotted and available rows 1-41 and the Teleport Menu rows 0-40 (4248, 4260);
+  rev 230 used 1-31 and 0-30. `cost_bounds` stays visible over the slotted list with only
+  its press script (2269 sets onClick 2657; live sends no IfSetHide for interface 19). A
+  press there still reaches the slotted row, so the row can be dragged (4248). Dragging a slot onto the portal makes it the
+  left-click destination and its options pick it or its alternate (4248 ticks 260-261).
+  Save & Close runs cache script 2659: if the slot sums match, the client closes and sends
+  the Done button in the same tick (230/02894 tick 3829, 02895 ticks 2371 and 2385). That
+  Done saves a reorder or left-click. A plain close discards (230/02894 ticks 777-779 and
+  4160-4162; 238/04248 ticks 396-399 is a close after the slots changed). Saving resends
+  the nexus loc with op1 set to that destination's name so the world option updates. If the
+  slots changed, the cost panel opens and Confirm saves. A destination dragged from the available list goes in the first free slot,
+  dragging one slot onto another swaps them (2890 ticks 137 and 143), and a slot dropped on the
+  available list empties until Confirm closes the slots up (recording 230/02894). Dropping a
+  destination without its runes in the inventory prints
   "To use X as a destination:" with a "You need 1000 x law runes." line per rune and changes no
-  slot (recording 238/04248; ours: only the runes short are listed). New destinations cost 1,000x
+  slot (recording 238/04248; ours: only the runes short are listed). Boat is available-list row
+  41; dropping it without runes prints the captured 2000 law, earth and water refusal (4260 tick
+  45). Adding Boat needs Pandemonium and Magic 67 (Wiki). New destinations cost 1,000x
   the spell's runes from the inventory on Done and need its Magic level, removing refunds
-  nothing, and a nexus holds 4, 8 or 41 (Wiki).
+  nothing, and a nexus holds 4, 8 or 41 (Wiki). Using Teleport to Boat or Last Boat from the
+  nexus is not in any local or public recording, so a pick still has no landing.
 - Older saves' destination lists on the nexus become the player's slots.
 - **Remove** (building mode) first opens a message box, "Warning: If you remove this nexus you
   will have to pay for your upgrades and teleports to be used again." (rsprox recording 2904 on
@@ -386,12 +423,21 @@ the generic Ladders plugin's `ladders:climb`, which otherwise claims every Climb
   With money in it, no jar can be removed: "You can't remove the tip jar while there's money in it."
   is a message box after Yes to "Really remove it?" (rsprox.net 254, rev 229) and at once for its
   room in the house viewer (254, 2803), unless another room has a jar too (Wiki).
+- **During a scrying view** (pool or nexus) the side tabs are closed, as live closes them (rsprox 230/02901
+  tick 552), and the server takes nothing but Continue, talking, the lists that stay open and logging out;
+  nobody can target the player. A pool aimed at the Wilderness only counts the players there (Wiki:
+  Scrying pool). A logout, a lost connection or a server stop puts the player at the house's portal, and a
+  death is the house's.
 - **Scrying pool:** Scry offers the room's directed portals and the entrance, places the player
   at the destination with the captured overlay and "You view ..." ("You view the Yanille
   portal..." for the entrance), and when they continue says how many players are there ("You see
   no adventurers in the area.", "You see 2 adventurers in the area.") and brings them back to the
   pool (capture 2854). A Raging Echoes scrying pool returns them to the house entrance portal
-  instead (Wiki: Scrying pool). The live game hides the scrying player; tsps has no hidden players.
+  instead (Wiki: Scrying pool). The view tick hides the player and transforms them into NPC 716;
+  the next ticks stay hidden with the transform cleared, and returning unhides them (rsprox 2901
+  ticks 552, 555 and 557; 2899 ticks 1036 and 1056). The view tick also closes the side tabs
+  (2901 tick 552). Returning restores the hide and transform the player had before the view;
+  a death shows them.
 - **Garden plants:** furniture planted from a bagged plant (the `poh_sapling_*` objs: trees,
   plants, flowers and hedges) waters in, as rsprox captures show (rev 230-234, recordings 2856,
   3267, 3275). The pick plays `farming_watering` with
@@ -574,6 +620,8 @@ a blue 0. Ours: at 2 hitpoints it takes 1, as no recording touches at 2.
   is on, then the loc goes and the NPC stands in (rsprox.net 2877 ticks 59 and 186, 2904 tick
   2306). Ending the mode puts the loc back (2877 tick 471). In either mode they attack nearby
   players, including the owner (Wiki: Dungeon; 2877 ticks 197-198, a combat-126 owner).
+  Each statue makes one monster, on its own tile: one Rocnar in an oubliette (rsprox.net 2874
+  ticks 1336-1347, rev 230).
 - **Doors and cages** open and close; in challenge mode they are locked to guests, who pick or
   force them at the Wiki's odds.
 - **Oubliette cage Build-in:** the floor sits inside the cage, so the cage's Build-in (op4) opens
@@ -598,6 +646,34 @@ a blue 0. Ours: at 2 hitpoints it takes 1, as no recording touches at 2.
   mode it refuses with no loc change (rsprox.net recs 2902 tick 937, 2904 ticks 60 and 2315).
   The owner's Search on an open chest says the amount (ours: not recorded). The open loc keeps
   the chest's collision.
+- **Sitting:** Sit-on walks the player to the seat's front tile, then teleports them onto it
+  with `chair_sit` (delay 17) and an exactmove. The next tick plays the ready pose and swaps
+  the seat to its invisible loc. A walk click, or Sit-on on the seat already sat on, gets the
+  player up: teleport back, `chair_get_up`, exactmove, appearance, and the seat loc restored
+  (rsprox.net 257 ticks 464, 584 and 3394; 2860 tick 3727). The sit exactmove always glides from
+  the front onto the seat, and the get-up one from the seat back to the get-up tile. RSProx prints
+  POH tiles in template space but applies the world-space exactmove deltas to them, so in a rotated
+  room its `to1`/`to2` look off the seat; read the deltas instead (`T(old) - to2` is the start,
+  `T(old) - to1` the end, both from the new tile). Every seat is sat on from the tile south of it
+  at loc rotation 0, turning clockwise with the rotation, except dining benches (below): parlour
+  chairs (257 ticks 114, 526 and 701), thrones (2860 tick 6304), throne-room benches (2860 ticks
+  4132, 5130 and 5229) and garden benches (4276 tick 200; 2884 tick 15069). A corner chair (shape
+  11) uses `chair_sit_diagonal_right` / `chair_ready_diagonal_*` / `chair_get_up_diagonal_right`
+  and stands up onto the tile beside its front, north-east at rotation 2 and north-west at
+  rotation 1 (257 ticks 464 and 3560). Dining benches sit from the north-east diagonal at
+  rotation 0, draw `poh_diningchairs_*_inactive` on the tile north of the seat for one tick, then
+  delete it (275 ticks 7086-7087, 7168-7169, 8141-8146 and 11470-11476). Teak and gnome garden
+  benches sit on the clicked half (4276 ticks 183-190; 2884 ticks 15066-15094). An occupied seat says "Someone is already
+  sitting there!" (257 tick 5674). A refused building-mode toggle gets the player up in the
+  same tick (275 tick 11475). Wiki: seating space, chair space, throne space. Garden bench
+  faces 1 and 2, and dining faces other than 0, follow the recorded rotations. Marble and
+  obsidian garden benches keep Sit-on in the cache, so they sit the same way; the Wiki still
+  calls them decorative.
+- **Throne room:** thrones sit like chairs; the lever's Pull drops guests on a trapdoor floor
+  into the oubliette ("The trapdoor opens!") or cages them for the owner to release, drop or
+  expel (captured menus); its second op turns challenge mode on and off: "Challenge mode is
+  on." then "Treasure: Coins x N", and "Challenge mode has ended." (rec 1001168 ticks 115, 209,
+  242, a guest's view; ours: every occupant reads them, and no "Treasure:" line when empty).
 - **Throne room:** thrones sit like chairs; the lever's Pull works the floor trap. With a
   trapdoor and an oubliette below, Pull says "The trapdoor opens!", swings the lever, and
   turns the 2x2 floor into `deserttreasure_pitfall` for 7 ticks even when nobody is standing

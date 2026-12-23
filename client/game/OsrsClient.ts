@@ -349,6 +349,7 @@ import { isInTouchScrollLayer } from "./widgets/input/widgetTouchScrollInput";
 import { MobileChatKeyboard } from "./chat/MobileChatKeyboard";
 import { KeyboardButtonProbe } from "./chat/keyboardButtonProbe";
 import { keyboardMenuEntryAt } from "./chat/keyboardMenuTarget";
+import { closeMenuForLongPress, isOffOpenMenu } from "../widgets/gl/choose-option";
 import { keyboardTapKindAt, pendingKeyboardTapFor, type KeyboardTapKind } from "./chat/keyboardTap";
 import { collectInputWidgetsAtPoint } from "./widgets/interaction/widgetClickProbe";
 import { isChatboxClickThroughActive } from "./widgets/interaction/chatboxClickThrough";
@@ -2765,7 +2766,14 @@ export class OsrsClient {
         }
         this.inputManager.keepsTouchHover = () =>
             this.menuOpen || !!(this.renderer?.canvas as any)?.__ui?.menu?.open;
+        // The menu is laid out on the canvas the widgets are drawn to, which holds the input scale.
+        const menuCanvas = (): HTMLCanvasElement | undefined =>
+            (this.renderer as any)?.getWidgetsGLCanvas?.() ?? this.renderer.canvas;
+        this.inputManager.onCanvasTouchLongPress = (x, y) =>
+            closeMenuForLongPress(menuCanvas(), x, y, this.closeMenu);
         this.inputManager.onCanvasTouchTap = (x, y) => {
+            // This tap only closes the menu.
+            if (isOffOpenMenu(menuCanvas(), x, y)) return;
             switch (keyboardTapAt(x, y)) {
                 case "button":
                     this.mobileChatKeyboard.show();
@@ -6328,8 +6336,12 @@ export class OsrsClient {
      * replaces (and revokes) whatever this browser remembered before. A reconnect only renews its
      * own entry: another tab may have remembered a different account since. `loginFlags` are the
      * login's LOGIN_FLAG_*; a LOGIN_FLAG_SESSION token is never kept here.
+     *
+     * The varps go first, for a reconnect too: the server only sends the ones that aren't 0, and it
+     * sends them after the handshake that follows this. onLoginSuccess would be too late.
      */
     onLoginAccepted(loginToken: string | undefined, displayName: string | undefined, loginFlags: number): void {
+        this.varManager.resetVarps();
         const state = this.loginState;
         state.password = "";
         const previous = state.getRememberedLogin();
@@ -8334,10 +8346,17 @@ export class OsrsClient {
 
     /** Op flags the server sent with added locs, by `x|y|locId`; a loc without any shows every op. */
     private readonly locOpFlags = new Map<string, number>();
+    /** Named op overrides the server sent with added locs, by `x|y|locId`. */
+    private readonly locOpOverrides = new Map<string, Record<number, string>>();
 
     /** The op flags of the loc `locId` added at a tile, or undefined when it has none. */
     locOpFlagsAt(x: number, y: number, locId: number): number | undefined {
         return this.locOpFlags.get(`${x | 0}|${y | 0}|${locId | 0}`);
+    }
+
+    /** The override name of op `actionIdx` on the loc `locId` added at a tile, if the server sent one. */
+    locOpOverrideAt(x: number, y: number, locId: number, actionIdx: number): string | undefined {
+        return this.locOpOverrides.get(`${x | 0}|${y | 0}|${locId | 0}`)?.[actionIdx];
     }
 
     onLocAddChange(
@@ -8347,12 +8366,19 @@ export class OsrsClient {
         shape: number,
         rotation: number,
         opFlags?: number,
+        ops?: Record<number, string>,
     ): void {
         const prefix = `${tile.x | 0}|${tile.y | 0}|`;
         for (const key of this.locOpFlags.keys()) {
             if (key.startsWith(prefix)) this.locOpFlags.delete(key);
         }
+        if (this.locOpOverrides) {
+            for (const key of this.locOpOverrides.keys()) {
+                if (key.startsWith(prefix)) this.locOpOverrides.delete(key);
+            }
+        }
         if (opFlags !== undefined) this.locOpFlags.set(`${prefix}${locId | 0}`, opFlags);
+        if (ops && Object.keys(ops).length) this.locOpOverrides?.set(`${prefix}${locId | 0}`, ops);
         this.updateBurningLogMesh(tile, level, shape, locId, rotation);
         try {
             console.log(
@@ -8370,6 +8396,11 @@ export class OsrsClient {
         const prefix = `${tile.x | 0}|${tile.y | 0}|`;
         for (const key of this.locOpFlags.keys()) {
             if (key.startsWith(prefix)) this.locOpFlags.delete(key);
+        }
+        if (this.locOpOverrides) {
+            for (const key of this.locOpOverrides.keys()) {
+                if (key.startsWith(prefix)) this.locOpOverrides.delete(key);
+            }
         }
         this.updateBurningLogMesh(tile, level, shape);
         try {

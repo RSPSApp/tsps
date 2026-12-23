@@ -97,7 +97,7 @@ function die(t, tile, items, { killer = actor(t, tile), skulled = true, bot = fa
   });
   if (killer) victim.getCombat().addDamage(killer, 99);
   victim.setHitpoints(0);
-  for (let tick = 0; tick < 6; tick++) core.TaskManager.process();
+  for (let tick = 0; tick < 20 && victim.isDyingReturn(); tick++) core.TaskManager.process(); // until the respawn
   mock.mock.restore();
   const loot = floor.filter(([owner, id]) => owner === killer && id !== I.BONES && id !== I.COINS);
   return {
@@ -163,6 +163,11 @@ test("every ornamented item is lost as its plain item is, and its kit goes by wh
     assert.deepEqual(ornamented.held, [...plain.held, ...toVictim].sort(), "the victim's");
     assert.equal(ornamented.coins, plain.coins, "the coins");
   }
+});
+
+test("ornamented Dragon boots are lost as Dragon boots, and the Bounty hunter ornament kit stays with the victim", (t) => {
+  const death = die(t, ARENA, [I.DRAGON_BOOTS_CR_]);
+  assert.deepEqual([death.held, death.loot], [names([I.BOUNTY_HUNTER_ORNAMENT_KIT]), names([I.DRAGON_BOOTS])]);
 });
 
 test("the plain item keeps its charges, and the kit takes none", (t) => {

@@ -22,6 +22,8 @@ module.exports = function createSkrach(api, rfd) {
     ItemOnGroundManager, Location, NpcDialogue, NpcIdentifiers, ObjectIdentifiers, ObjectManager, PlayerDialogue,
     Skill, StatementDialogue, TaskManager,
   } = api.core;
+  const { settleAtShutdown } = require("../QuestShutdown");
+  const { hold } = require("../../interface/WindowItems");
   const startTranscript = (...args) => require("../QuestRuntime").startTranscript(...args);
   const { createQuestScenes } = require("../QuestScenes");
   const { progress, setProgress, setBit, active, freeRideTaken, FREE_RIDE_BIT } = rfd;
@@ -193,12 +195,12 @@ module.exports = function createSkrach(api, rfd) {
     if (KARAMJA_BOAT.has(npcId) && !freeRideTaken(player)) {
       // The capture's "Yes please" goes straight to the ride: no player line.
       startTranscript(api, player, NpcIdentifiers.OGRE_BOAT, PAGE, "ranting-with-rantz-boarding-the-ogre-boat",
-        (raw) => rewrite(raw, (step) => step.player === FREE_RIDE, (steps, index) => steps.splice(index, 1)));
+        (raw) => rewrite(raw, (step) => step.player === FREE_RIDE, (steps, index) => steps.splice(index, 1)), event.npc ?? null);
       return true;
     }
     const karamja = KARAMJA_BOAT.has(npcId);
     startTranscript(api, player, karamja ? NpcIdentifiers.OGRE_BOAT : NpcIdentifiers.OGRE_BOAT_2, "Ogre boat",
-      karamja ? "at-karamja" : "at-the-feldip-hills");
+      karamja ? "at-karamja" : "at-the-feldip-hills", undefined, event.npc ?? null);
     return true;
   }
 
@@ -232,20 +234,21 @@ module.exports = function createSkrach(api, rfd) {
       event.wait = (resume) => bowShot(player, npc, resume);
     } else if (stepId === "tOD_lg") {
       // The free ride (capture tick 1062): the game message, the minimap off and the trip.
-      event.handled = true;
-      player.sendMessage("You accept a free ride from Fycie and Bugs on the makeshift boat.");
-      sender(player).sendVarbit(6719, 2);
-      freeRiders.add(player);
-      if (!travel(player, "ogre-boat-feldip")) {
-        freeRiders.delete(player);
-        sender(player).sendVarbit(6719, 0);
-        event.end = true;
-      }
-    } else if (stepId === "f2OXgM" || stepId === "Lt1Y5S") {
-      event.handled = true;
-      pay(player, stepId === "f2OXgM");
-      if (!travel(player, stepId === "f2OXgM" ? "ogre-boat-karamja" : "ogre-boat-feldip")) event.end = true;
-    } else if (["oKXrmY", "DVr1eu", "LoE3tE", "b7QvlK"].includes(stepId)) {
+      travel(event, "ogre-boat-feldip", () => {
+        player.sendMessage("You accept a free ride from Fycie and Bugs on the makeshift boat.");
+        sender(player).sendVarbit(6719, 2);
+        freeRiders.add(player);
+      });
+    } else if (stepId === "f2OXgM") {
+      travel(event, "ogre-boat-karamja", () => pay(player, true));
+    } else if (stepId === "w1q9SW") {
+      // "You hand over two herbs...": the message, the herbs and the trip are one step.
+      const { text } = event;
+      travel(event, "ogre-boat-feldip", () => {
+        pay(player, false);
+        player.sendMessage(text);
+      });
+    } else if (["oKXrmY", "DVr1eu", "LoE3tE", "Lt1Y5S", "b7QvlK"].includes(stepId)) {
       // The trip itself says the arrival once it lands; the capture has no "ogre-propelled" line.
       event.handled = true;
     }
@@ -266,18 +269,38 @@ module.exports = function createSkrach(api, rfd) {
     }
   }
 
-  function travel(player, route) {
-    const request = { player, route, handled: false };
+  /** What the ogre boat takes and says as it leaves, by player. */
+  const boarding = new WeakMap();
+
+  /** A talk's step that sails; `leaves` runs when the boat does. */
+  function travel(event, route, leaves) {
+    const { player, npc, startedOn } = event;
+    event.handled = true;
+    boarding.set(player, { route, leaves });
+    const request = { player, route, npc, startedOn, handled: undefined };
     api.emitCustomEvent("ferries:travel", request);
-    return request.handled === true;
+    if (request.handled) return;
+    boarding.delete(player);
+    event.end = true;
+  }
+
+  function ferryDeparted({ player, route }) {
+    const trip = boarding.get(player);
+    if (trip?.route !== route) return;
+    boarding.delete(player);
+    trip.leaves();
   }
 
   /** The free ride lands at the Feldip Hills (tick 1073): the minimap back and varbit 1909 set. */
   function ferryArrived({ player, route }) {
-    if (route !== "ogre-boat-feldip" || !freeRiders.has(player)) return;
-    freeRiders.delete(player);
+    if (route === "ogre-boat-feldip" && freeRideOver(player)) setBit(player, FREE_RIDE_BIT | 8);
+  }
+
+  /** The minimap comes back however the free ride ends; false when the player isn't on it. */
+  function freeRideOver(player) {
+    if (!freeRiders.delete(player)) return false;
     sender(player).sendVarbit(6719, 0);
-    setBit(player, FREE_RIDE_BIT | 8);
+    return true;
   }
 
   // ---- Scenes -------------------------------------------------------------------------------------------------
@@ -831,14 +854,24 @@ module.exports = function createSkrach(api, rfd) {
         .add(new api.core.ItemStatementDialogue(0, ItemIdentifiers.COOKED_JUBBLY, "You decided not to eat the jubbly bird."))));
   }
 
+  function boatCame(player) {
+    if (pending.get(player) === "boat" && active(player)) setProgress(player, 100);
+  }
+
+  /** "persistence:window-items": a save made while the jubbly roasts has it raw with the player, as a logout does. */
+  function jubblyOnSpit({ player, items }) {
+    if (pending.get(player) === "roast") items.push(new Item(ItemIdentifiers.RAW_JUBBLY, 1));
+  }
+
   function logout({ player }) {
     TaskManager.cancelTasks(keyFor(player));
     // The chompy was cooked: the boat came, as a logout inside the scene leaves it. The jubbly comes off the spit raw.
-    if (pending.get(player) === "boat" && active(player)) setProgress(player, 100);
-    if (pending.get(player) === "roast") player.getInventory().adds(ItemIdentifiers.RAW_JUBBLY, 1);
+    boatCame(player);
+    if (pending.get(player) === "roast") hold(player, [new Item(ItemIdentifiers.RAW_JUBBLY, 1)]);
     pending.delete(player);
     holds.delete(player);
-    freeRiders.delete(player);
+    // The ferries land a passenger who logs out, some of them after this: a ride the player logs out of counts too.
+    ferryArrived({ player, route: "ogre-boat-feldip" });
     for (const [npc, bait] of [...baits]) {
       if (bait.player !== player) continue;
       baits.delete(npc);
@@ -857,7 +890,10 @@ module.exports = function createSkrach(api, rfd) {
   api.onCustomEvent("npc-dialogue:line", dialogueLine);
   api.onCustomEvent("npc-dialogue:choice", dialogueChoice);
   api.onCustomEvent("npc-dialogue:action", dialogueAction);
+  api.onCustomEvent("ferries:departed", ferryDeparted);
   api.onCustomEvent("ferries:arrived", ferryArrived);
+  // A passenger who dies doesn't land.
+  api.onCustomEvent("player:death-began", ({ player }) => freeRideOver(player));
   api.onCustomEvent("cooking:success", chompyCooked);
   api.onCustomEvent("npc-drops:claim", dropClaim);
   api.onCustomEvent("food:confirm", confirmJubblyEat);
@@ -878,6 +914,8 @@ module.exports = function createSkrach(api, rfd) {
   api.onNpcDeath(jubblyDied);
   api.onCanAttack(canAttack);
   api.onPlayerLogout(logout);
+  settleAtShutdown(api, boatCame);
+  api.onCustomEvent("persistence:window-items", jubblyOnSpit);
 
   return { RANTZ_IDS, OGRE_BOAT_IDS, rewrite };
 };

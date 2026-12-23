@@ -1,4 +1,4 @@
-// Ocean encounters met from a real skiff's deck (sailing-ocean-man.test.cjs): the boat, dialogues, tasks and items are the
+// Ocean encounters met from a real skiff's deck (sailing-ocean-man, sailing-giant-clam, sailing-castaway): the boat, dialogues, tasks and items are the
 // server's; the player walks a tile a tick and NPCs step at once. `tick()` runs a tick as the world does: tasks, the
 // encounters, the player's turn (a click, then a step).
 const assert = require("node:assert/strict");
@@ -9,6 +9,7 @@ const { CachePipeline } = require("../../dist/game/cache/CachePipeline");
 const { BoatMoveMode } = require("../../dist/game/content/sailing/Boat");
 const { BoatManager } = require("../../dist/game/content/sailing/BoatManager");
 const { Sailing } = require("../../dist/game/content/sailing/Sailing");
+const { Item } = require("../../dist/game/model/Item");
 const { Location } = require("../../dist/game/model/Location");
 const { Skill } = require("../../dist/game/model/Skill");
 const { DialogueManager } = require("../../dist/game/model/dialogues/DialogueManager");
@@ -39,7 +40,7 @@ function clearTasks() {
 function createHarness() {
   CachePipeline.initialize();
   clearTasks();
-  const real = { getPlayers: World.getPlayers, instanceAboard: Sailing.instanceAboard, activeBoat: Sailing.activeBoat };
+  const real = { getPlayers: World.getPlayers, instanceAboard: Sailing.instanceAboard, activeBoat: Sailing.activeBoat, ownedOf: Sailing.ownedOf };
   const h = { now: 0, level: 77, slots: 28, questDone: true, npcs: [], log: [], handlers: {}, events: [] };
   const skiff = boatType("skiff");
   const boat = BoatManager.spawn(INDEX, { ...skiff, stats: { baseSpeed: 320, speedCap: 384, speedBoostDuration: 30 } },
@@ -55,12 +56,18 @@ function createHarness() {
     const sender = new Proxy({}, {
       get: (_target, key) => (...args) => {
         if (key === "sendSoundEffect") note("sound", args[0]);
+        if (key === "sendVarbit") note("varbit", args);
         if (key === "sendInterfaceRemoval") note("closes the box", 0);
+        if (key === "closeChatForPlayerAction") note("closes the chat", 0);
         return key === "isChatboxInterface" ? true : sender;
       },
     });
     const who = {
-      registered: true, aboard: true, hitpoints: 99, route: [], items: [], messages: [],
+      registered: true, aboard: true, hitpoints: 99, route: [], items: [], messages: [], attributes: {},
+      /** What the inventory holds, by slot: items with getId() and getAmount(). */
+      bag: [],
+      getAttribute: (key) => who.attributes[key],
+      setAttribute: (key, value) => { who.attributes[key] = value; },
       getIndex: () => INDEX,
       getUsername: () => "Sailor",
       getDisplayName: () => "Sailor",
@@ -92,6 +99,12 @@ function createHarness() {
       getInventory: () => ({
         getFreeSlots: () => h.slots,
         canTake: () => h.slots > 0,
+        getItems: () => who.bag,
+        deleteAtSlot: (slot, amount) => {
+          const left = who.bag[slot].getAmount() - amount;
+          who.bag[slot] = left > 0 ? new Item(who.bag[slot].getId(), left) : undefined;
+          note("takes", slot);
+        },
         forceAdd: (_player, item) => { who.items.push([item.getId(), item.getAmount()]); note("item", item.getId()); },
       }),
       getPacketSender: () => sender,
@@ -111,6 +124,7 @@ function createHarness() {
   World.getPlayers = () => ({ get: (index) => (index === INDEX ? player : undefined) });
   Sailing.instanceAboard = (who) => (who === player && player.aboard ? boat : undefined);
   Sailing.activeBoat = () => undefined;
+  Sailing.ownedOf = (of) => (of === boat ? {} : undefined);
 
   const realCore = PluginManager.getCoreApi();
   const core = { ...realCore,
@@ -127,6 +141,7 @@ function createHarness() {
     core,
     spawnNpc: (definition) => {
       let at = new Location(definition.x, definition.y, definition.z);
+      const index = h.npcs.length + 1;
       const npc = {
         id: definition.id, steps: [], crawling: false, born: h.now,
         getId: () => definition.id,
@@ -135,14 +150,18 @@ function createHarness() {
         isRegistered: () => npc.gone === undefined,
         setCrawling: (crawling) => { npc.crawling = crawling; },
         setScriptedMovement() {}, setFlag() {},
+        isPlayer: () => false, isNpc: () => true, getAsNpc: () => npc, getIndex: () => index, getArea: () => null, setArea() {}, walkTo() {}, setSpawnPosition: (tile) => { npc.home = [tile.getX(), tile.getY()]; },
         performAnimation: (animation) => h.log.push([h.now, "npc", animation.getId()]),
-        getMovementQueue: () => ({ reset() {}, walkStep: (dx, dy) => { npc.steps.push(h.now); at = new Location(at.getX() + dx, at.getY() + dy, 0); } }),
+        getMovementQueue: () => ({ reset() {}, size: () => 0, walkStep: (dx, dy) => { npc.steps.push(h.now); at = new Location(at.getX() + dx, at.getY() + dy, 0); } }),
       };
       h.npcs.push(npc);
       return npc;
     },
     emitCustomEvent: (name, payload) => { h.events.push([h.now, name, payload]); },
-    onServerStartup() {}, onPlayerLogout() {}, onCustomEvent() {}, persistAttribute() {},
+    removeNpc: (npc) => { npc.gone = h.now; },
+    onServerStartup() {}, onPlayerLogout() {}, onPlayerLogin: (run) => { h.handlers.login = run; },
+    onItemOnNpc: (run) => { h.handlers.item = run; },
+    onCustomEvent: (name, run) => { (h.handlers.events ??= {})[name] ??= []; h.handlers.events[name].push(run); }, persistAttribute() {},
     registerCommand: (name, run) => { h.handlers[name] = run; },
     onNpcRoute: (run) => { h.handlers.route = run; },
     onAnyNpcInteraction: (actions) => { h.handlers.any = actions; },
@@ -174,7 +193,7 @@ function createHarness() {
   h.dispose = () => {
     trialRuns.delete(player);
     Object.assign(World, { getPlayers: real.getPlayers });
-    Object.assign(Sailing, { instanceAboard: real.instanceAboard, activeBoat: real.activeBoat });
+    Object.assign(Sailing, { instanceAboard: real.instanceAboard, activeBoat: real.activeBoat, ownedOf: real.ownedOf });
     BoatManager.dispose(boat);
     clearTasks();
   };

@@ -325,10 +325,10 @@ of Xeric and Leechfin are excluded; those do not run through this loop.
   run-out.
 - Only one main-game recording shows a re-click with the timer running (105518, a fly rod; 1108
   t16426 agrees but is a Leagues VI world); nets, cages and harpoons follow it unrecorded, and
-  Woodcutting's captures (docs/woodcutting.md). No recording shows 3-tick fishing, and
-  of the Wiki's delays the knife on teak or mahogany logs and herb tar send `skills:delay`; swamp
-  tar, food and kebbit claws don't yet. The timer is shared with Mining and Woodcutting
-  (`plugins/skills/SkillingTimer.js`).
+  Woodcutting's captures (docs/woodcutting.md). No recording shows 3-tick fishing.
+  The timer is shared with Mining and Woodcutting (`plugins/skills/SkillingTimer.js`; the delays that
+  set it are in [mining.md](mining.md)), and a rod at a deep sea shoal goes by it too
+  ([deep-sea-trawling.md](deep-sea-trawling.md)).
 
 ## Crystal harpoon signets
 

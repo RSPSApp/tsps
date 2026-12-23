@@ -19,7 +19,7 @@ const { Player } = require("../dist/game/entity/impl/player/Player");
 
 const WHIP = 4151, SHIELD = 1187, COINS = 995;
 const LOAD = { [SHIELD]: 1, [COINS]: 5000, [WHIP]: 1 };
-const DEATH_TICKS = 5;
+const DEATH_TICKS = 7;
 const UPDATING = 14;
 let core, engine, exit, writeAll;
 let next = 0;
@@ -377,8 +377,9 @@ const at = (player) => { const l = player.getLocation(); return [l.getX(), l.get
 async function flying() {
   const client = await enter(UZER, { [COINS]: 1000 });
   const { player } = client;
+  player.getPacketSender().sendInterfaceRemoval(); // the new character's design screen
   const step = { player: "That sounds good, take me there." };
-  const line = { player, npc: { getLocation: () => new core.Location(...UZER, 0) }, definition: { getName: () => "Rug Merchant" }, step };
+  const line = { player, npc: { getLocation: () => new core.Location(...UZER, 0), isRegistered: () => true, getSize: () => 1, getPrivateArea: () => null }, definition: { getName: () => "Rug Merchant" }, step };
   PM.emitCustomEvent("npc-dialogue:line", line);
   line.after();
   await ticks(20);

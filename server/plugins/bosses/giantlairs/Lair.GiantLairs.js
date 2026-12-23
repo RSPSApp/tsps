@@ -14,6 +14,7 @@ const Common = require("./Common.GiantLairs");
 const { later, toLocation, UNLOCKED_ATTRIBUTE, CHESTS_ATTRIBUTE } = Common;
 const CombatAchievements = require("./CombatAchievements.GiantLairs");
 const awardClue = require("../../treasuretrails/Award.ClueCapacity");
+const { died } = require("../../world/Landing");
 
 const BUSY_VARBIT = 12393;
 const OVERLAY_ATMOSPHERE_UID = (161 << 16) | 1;
@@ -61,12 +62,13 @@ function travel(player, lair, to, arrive) {
   fade(player, true);
   later(FADE_MOVE_TICKS, () => {
     if (!player.isRegistered()) return;
-    player.moveTo(to);
+    const landed = !died(player);
+    if (landed) player.moveTo(to);
     later(1, () => {
       if (!player.isRegistered()) return;
       fade(player, false);
       sender.sendVarbit(BUSY_VARBIT, 0);
-      arrive?.();
+      if (landed) arrive?.();
       later(FADE_CLOSE_TICKS, () => player.isRegistered() && sender.closeSubInterface(OVERLAY_ATMOSPHERE_UID));
     });
   });
@@ -226,7 +228,7 @@ function enter(player, lair, keyed) {
   }
   // The lair and its boss appear with the move, on the fade's landing tick, as captured.
   travel(player, lair, toLocation(lair.inside), arrive);
-  session.schedule(FADE_MOVE_TICKS, () => session.begin());
+  session.schedule(FADE_MOVE_TICKS, () => died(player) ? session.end() : session.begin());
 }
 
 /** The exit asks first. */
@@ -366,6 +368,14 @@ function onBossDeath({ npc }) {
   session.respawning = false;
 }
 
+/** The boss's own drop, for a player who has left alive before it falls: outside the lair, which is gone (ours). */
+function lootOutside(event) {
+  const session = sessionForNpc(event.npc);
+  if (!session?.ended) return;
+  event.location = toLocation(session.lair.outside);
+  event.area = null;
+}
+
 /** The chest count's varp, and a player who logged out in a lair put outside its gate. */
 function restore({ player }) {
   for (const lair of Common.lairs) {
@@ -397,6 +407,7 @@ function attach(pluginApi) {
   pluginApi.onObjectInteraction("Rock Pile", { Clamber: exitLair, "Quick-exit": quickExit });
   pluginApi.onObjectInteraction("Chest", { Open: openChest });
   pluginApi.onNpcDeath(onBossDeath);
+  pluginApi.onCustomEvent("npc-drops:location", lootOutside);
   pluginApi.onCustomEvent("collection-log:category-count", collectionLogCount);
   pluginApi.onCustomEvent("gravestones:grave-location", graveOutside);
 }

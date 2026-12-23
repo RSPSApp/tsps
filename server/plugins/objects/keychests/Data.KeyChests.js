@@ -31,6 +31,7 @@ function mains(list) {
     items: (entry.items ?? []).map(item),
     oneOf: entry.oneOf ? entry.oneOf.map(item) : null,
     fish: entry.fish ?? null,
+    found: entry.found,
   }));
 }
 

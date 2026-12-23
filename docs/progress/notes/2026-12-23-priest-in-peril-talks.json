@@ -1,0 +1,7 @@
+{
+  "item": "Quests/Priest in Peril",
+  "note": "2026-12-23, branch fix/priest-in-peril-rsprox-parity: The quest moves on with the line live moves it on with, so a talk broken off early is told again; Drezel's plan for a player who already has a key, his words in the mausoleum and the player's answer to the King are live's, from rsprox.com recordings on normal worlds (cd06b7e1b28f4a0b89f455018a1cbbd6 t679-1433, fe1eb0e6708f4afc83d109e92ec258de t671-1467, ff298b272aa3422bacb43862f3a02bec t18014-19003, b63de824bdba4e69aa92d65753388aa8 t651-1413). Two older recordings have the Wiki's words in the mausoleum; live changed them between 2 and 8 November. Verified by server/tests/priest-in-peril-talks.test.cjs. All task statuses remain done.",
+  "implementedIn": [
+    "server/tests/priest-in-peril-talks.test.cjs"
+  ]
+}

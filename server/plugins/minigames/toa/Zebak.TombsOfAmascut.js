@@ -329,7 +329,10 @@ class ZebakRoom extends Raid.Room {
   }
 
   onComplete() {
+    // The pool is part of the arena, so complete() leaves its swimmers where they are, and the steps out are for swimmers only.
+    const swimmers = [...this.swimmers.keys()];
     this.clearAll();
+    for (const player of swimmers) player.moveTo(Shared.loc(this.def.challenge));
     const survivors = this.deathlessPlayers();
     this.raid.completeTask(TASK.MELEE_ONLY, survivors);
     if (!INVOCATIONS.every((key) => this.settings.isActive(key))) return;

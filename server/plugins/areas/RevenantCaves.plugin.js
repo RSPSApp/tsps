@@ -84,6 +84,7 @@ function inCaves(location) {
   return !!location && CAVES.inside(location);
 }
 
+/** Not for a player who dies first: they stay where they fell. */
 function later(player, ticks, action) {
   core.TaskManager.submit(new (class extends core.Task {
     constructor() {
@@ -92,7 +93,7 @@ function later(player, ticks, action) {
 
     execute() {
       this.stop();
-      if (player.isRegistered?.() !== false) action();
+      if (player.isRegistered?.() !== false && player.isDyingReturn?.() !== true) action();
     }
   })());
 }
@@ -338,6 +339,51 @@ function configOption({ player }) {
 
 // ------------------------------------------------------------------ deaths
 
+/** How long what a death to no player leaves lies there (Wiki: "up to 60 minutes"). */
+const DEATH_DROP_TICKS = 6000;
+/** Who is dying a death that counts as PvP even if no player is credited with it. */
+const pvpDeaths = new WeakSet();
+
+/**
+ * `player:death-began`: dying in the caves without a player's damage "will be considered a player-versus-player death and
+ * follows its death mechanics accordingly" (Wiki, Revenant Caves, revision 15397220; Items Kept on Death, revision
+ * 15433911: "anywhere within the Revenant Caves"). Settled here, as the respawn comes some ticks later.
+ */
+function deathBegan({ player }) {
+  pvpDeaths.delete(player);
+  if (deathHereCountsAsPvp(player)) pvpDeaths.add(player);
+}
+
+/**
+ * Whether a death to no player where `player` stands counts as PvP. `revenant-caves:counts-as-pvp` { player, pvp }: a mode
+ * may answer no (a league's death makes a grave). Ours: a bot's death keeps its grave, so bots don't stock the floor.
+ */
+function deathHereCountsAsPvp(player) {
+  if (!inCaves(player.getLocation()) || player.isPlayerBot?.() === true) return false;
+  const request = { player, pvp: true };
+  api?.emitCustomEvent("revenant-caves:counts-as-pvp", request);
+  return request.pvp === true;
+}
+
+/** `items-kept-on-death:place` { player, pvp }: the Items Kept on Death screen, opened in the caves. */
+function previewDeath(query) {
+  if (deathHereCountsAsPvp(query.player)) query.pvp = true;
+}
+
+function deathOver({ player }) {
+  pvpDeaths.delete(player);
+}
+
+/** `player-death:counts-as-pvp` { player, pvp } (PlayerDeathTask.costsAsPvp): asked of a death to no player. */
+function countsAsPvp(query) {
+  if (pvpDeaths.has(query.player)) query.pvp = true;
+}
+
+/** `player-death:drop-options`: what a death to no player leaves. A player's kill has the usual times. */
+function deathDropOptions({ player, killer, options }) {
+  if (!killer && pvpDeaths.has(player)) options.despawnDelay ??= DEATH_DROP_TICKS;
+}
+
 /** Whether a player's kill is a PvP death; one long after their last fight is not (`wilderness:pvp-death`). */
 function killedByPlayer(player, killer) {
   const query = { player, pvp: killer?.isPlayer?.() === true };
@@ -455,6 +501,12 @@ module.exports = {
     pluginApi.onInterfaceActionClick(creviceWarning);
     pluginApi.onCustomEvent("interface:closed", warningClosed);
     pluginApi.onPlayerDeath(onDeath);
+    pluginApi.onCustomEvent("player:death-began", deathBegan);
+    pluginApi.onCustomEvent("player:died", deathOver);
+    pluginApi.onCustomEvent("player:death-failed", deathOver);
+    pluginApi.onCustomEvent("player-death:counts-as-pvp", countsAsPvp);
+    pluginApi.onCustomEvent("items-kept-on-death:place", previewDeath);
+    pluginApi.onCustomEvent("player-death:drop-options", deathDropOptions);
     pluginApi.onPlayerLogin(sendStateOnLogin);
     pluginApi.registerArea(createCavesArea());
   },

@@ -27,6 +27,7 @@ const { TaskManager } = require("../../src/main/typescript/elvarg/game/task/Task
 const { World } = require("../../src/main/typescript/elvarg/game/World");
 const { PlayerRights } = require("../../src/main/typescript/elvarg/game/model/rights/PlayerRights");
 const { findBestPickaxe } = require("../skills/Mining.plugin");
+const { died } = require("../world/Landing");
 
 const CRAB = 14779;
 const SHELL = 14780;
@@ -475,6 +476,7 @@ function crawl({ player, objectId, location }) {
   fade(player, true);
   later(player, 1, () => player.getPacketSender().sendVarbit(VARBIT_MINIMAP_STATE, 2));
   later(player, 2, () => {
+    if (died(player)) return;
     const [x, y] = destination.exit;
     player.moveTo(new Location(x, y, 0));
     player.setPositionToFace(new Location(x, y + 1, 0));

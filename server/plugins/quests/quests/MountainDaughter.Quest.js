@@ -55,6 +55,8 @@
  *   in the transcript). The rope-entry refusal uses local descriptive wording.
  * - Journal lines are written here (the wiki publishes no journal text).
  */
+const { died } = require("../../world/Landing");
+
 module.exports = function registerMountainDaughterQuest(api) {
   const {
     Equipment,
@@ -391,7 +393,7 @@ module.exports = function registerMountainDaughterQuest(api) {
   }
 
   function stillAt(player, tile) {
-    return player.getLocation().equals(tile);
+    return !died(player) && player.getLocation().equals(tile);
   }
 
   const has = (player, itemId) => player.getInventory().getAmount(itemId) > 0;
@@ -1022,7 +1024,7 @@ module.exports = function registerMountainDaughterQuest(api) {
       player.getInventory().full();
       return;
     }
-    setFlag(player, CORPSE_ATTRIBUTE, true);
+    if (!event.casting) setFlag(player, CORPSE_ATTRIBUTE, true);
   }
 
   function handleLairEnter({ player }) {
@@ -1618,7 +1620,7 @@ module.exports = function registerMountainDaughterQuest(api) {
   api.onNpcInteraction("Brundt the Chieftain", { "Talk-to": talkToBrundt });
   api.onCanAttack(handleCanAttack);
   api.onNpcDeath(handleNpcDeath);
-  api.onGroundItemPickup(handleGroundItemPickup);
+  api.onGroundItemPickup(handleGroundItemPickup, { atCast: true });
   api.onItemAction("Corpse of woman", { Bury: buryAsleif });
   api.onItemAction("White pearl", { Eat: eatWhitePearl });
   api.onItemOnObject(handleItemOnObject, { noted: false });

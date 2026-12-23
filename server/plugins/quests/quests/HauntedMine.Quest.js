@@ -1,3 +1,5 @@
+const { settleAtShutdown } = require("../QuestShutdown");
+const { landing } = require("../../world/Landing");
 const { hasKey } = require("../../items/KeyAvailability");
 /**
  * Haunted Mine (members).
@@ -974,8 +976,8 @@ module.exports = function registerHauntedMineQuest(api) {
     player.performAnimation(new Animation(CLIMB_CART_ANIMATION, CLIMB_CART_ANIMATION_DELAY));
     player.getPacketSender().sendSound(CLIMB_CART_SOUND, 1, CLIMB_CART_SOUND_DELAY);
     player.getMovementQueue().setBlockMovement(true).reset();
-    TaskManager.submit(new ForceMovementTask(player, 1, new ForceMovement(from.clone(), delta,
-      CLIMB_CART_EXACT_MOVE.start, CLIMB_CART_EXACT_MOVE.end, direction, -1)));
+    TaskManager.submit(landing(new ForceMovementTask(player, 1, new ForceMovement(from.clone(), delta,
+      CLIMB_CART_EXACT_MOVE.start, CLIMB_CART_EXACT_MOVE.end, direction, -1)), player));
     Scenes.later(player, CLIMB_CART_TICKS, () => player.getMovementQueue().setBlockMovement(false));
   }
 
@@ -1343,7 +1345,7 @@ module.exports = function registerHauntedMineQuest(api) {
     startTranscript(api, player, ZEALOT_NPC_ID, PAGE, V_VALVE);
   }
 
-  /** Players whose first descent has yet to soak their tinderbox (logout soaks it at once). */
+  /** Players whose first descent has yet to soak their tinderbox (a logout or a server stop soaks it at once). */
   const pendingDamp = new WeakSet();
 
   function dampTinderbox(player) {
@@ -1749,5 +1751,6 @@ module.exports = function registerHauntedMineQuest(api) {
   api.onCanTeleport(crumbleOnTeleport);
   api.onPlayerLogin(handleLogin);
   api.onPlayerLogout(handleLogout);
-  api.onCustomEvent("player:dying", handleDying);
+  settleAtShutdown(api, dampTinderbox);
+  api.onCustomEvent("player:death-held", handleDying);
 };

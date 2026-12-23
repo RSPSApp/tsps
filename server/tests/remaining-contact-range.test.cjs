@@ -472,8 +472,10 @@ test('Native18 primary spawn rows: Zembo, docks Korel and Sarim Will/Anne', () =
 
 test('Native18 Junior Jim world row uses parent 14972 and keeps both cache children', () => {
   const spawns = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/definitions/npc-spawns.json'), 'utf8'));
-  const jimRows = spawns.filter((entry) => entry.name === 'Junior Jim');
-  assert.equal(jimRows.length, 1, 'exactly one Junior Jim world row');
+  // The other Jim, on Limbo, has an id of his own (limbo-junior-jim.test.cjs).
+  const LIMBO_JIM = 15238;
+  const jimRows = spawns.filter((entry) => entry.name === 'Junior Jim' && entry.id !== LIMBO_JIM);
+  assert.equal(jimRows.length, 1, 'exactly one Junior Jim row at the dock');
   assert.deepEqual(jimRows[0], {
     level: 0,
     name: 'Junior Jim',

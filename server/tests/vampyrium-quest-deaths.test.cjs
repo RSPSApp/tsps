@@ -105,13 +105,33 @@ test("a death to Lowerniel in the hall lets the player start the fight again", a
   }
 });
 
-test("elsewhere, after the quest and to another player, a death is an ordinary one", async (t) => {
-  for (const [tile, stage] of [[[3222, 3218, 0], 45], [[2600, 7850, 0], 110]]) {
-    const f = actor(t, tile, stage);
-    die(f);
+test("after the quest a death in Vampyrium leaves a grave there and wakes by the portal, whatever the respawn point", async (t) => {
+  const RespawnPoints = require("../plugins/world/RespawnPoints.plugin")._test;
+  for (const point of [null, "falador"]) {
+    const f = actor(t, [2600, 7850, 0], 110);
+    h.PM.emitCustomEvent("gravestones:met-death", { player: f.player }); // the first grave ever leads to Death's Office
+    if (point) f.player.setAttribute(RespawnPoints.POINT_ATTRIBUTE, point);
+    const messages = die(f);
+    assert.equal(messages[0], "Oh dear, you are dead!");
+    assert.match(messages[1] ?? "", /gravestone, near where you died/);
     assert.equal(died[0].itemsLost, true);
-    assert.equal(at(f).split(",")[1] < 4000, true);
+    assert.equal(at(f), "2529,7837,0", String(point));
+    const crystal = { player: f.player, killer: null, escape: true, handled: false };
+    h.PM.emitCustomEvent("player:respawn", crystal);
+    assert.equal(crystal.handled, point !== null, "an escape crystal still leads to their own respawn point");
+
+    f.player.moveTo(new h.core.Location(3222, 3218, 0));
+    const home = RespawnPoints.locationOf(f.player);
+    die(f);
+    assert.equal(at(f), [home.getX(), home.getY(), home.getZ()].join(), "elsewhere their own respawn point stands");
   }
+});
+
+test("elsewhere and to another player, a death during the quest is an ordinary one", async (t) => {
+  const away = actor(t, [3222, 3218, 0], 45);
+  die(away);
+  assert.equal(died[0].itemsLost, true);
+  assert.equal(at(away).split(",")[1] < 4000, true);
   const f = actor(t, [2600, 7850, 0], 45, { [`${Q}blood-hunt`]: { nativeStage: 86 } });
   const killer = actor(t, [2601, 7850, 0], 45);
   assert.equal(h.PM.emitShouldDropItemsOnDeath(f.player, killer.player), null);

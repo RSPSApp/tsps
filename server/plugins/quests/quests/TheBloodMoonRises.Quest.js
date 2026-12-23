@@ -9137,7 +9137,7 @@ const enteringOldLab = new WeakSet();
   api.onNpcDeath(handleCastleNpcDeath);
   api.onNpcDeath(handleBloodHuntPursuerDeath);
   api.onPlayerBeforeDeath(handleFinalDrakanBeforeDeath);
-  require("../bmr/VampyriumDeaths.TheBloodMoonRises")({ api, wake: wakeInVampyrium,
+  require("../bmr/VampyriumDeaths.TheBloodMoonRises")({ api, wake: wakeInVampyrium, finished: (player) => quest.isComplete(player),
     inVampyrium: (player) => !quest.isComplete(player) && stage(player) >= STAGE.CASTLE &&
       (isInVampyriumRealm(player) || inWyrdFight(player)) });
   api.persistAttribute(HIDEOUT_DEFENSE_COMPLETE);

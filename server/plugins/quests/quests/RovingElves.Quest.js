@@ -60,7 +60,9 @@ module.exports = function registerRovingElvesQuest(api) {
   const ISLWYN_NPC_ID = NpcIdentifiers.ISLWYN; // 7780, the spawned start body
   const ELUNED_NPC_ID = NpcIdentifiers.ELUNED; // 8766, also the plant chathead
   const ILFEEN_NPC_ID = NpcIdentifiers.ILFEEN; // 8676
-  const ISLWYN_NPC_IDS = new Set([NpcIdentifiers.ISLWYN, NpcIdentifiers.ISLWYN_2]); // 7780, 8675
+  /** Islwyn in Prifddinas, with his own page's talk; the crystal equipment he sells there is this quest page's. */
+  const CITY_ISLWYN_NPC_IDS = new Set([NpcIdentifiers.ISLWYN_4, NpcIdentifiers.ISLWYN_8]); // 8819, 9146
+  const ISLWYN_NPC_IDS = new Set([NpcIdentifiers.ISLWYN, NpcIdentifiers.ISLWYN_2, ...CITY_ISLWYN_NPC_IDS]); // 7780, 8675
   const ELUNED_NPC_IDS = new Set([
     NpcIdentifiers.ELUNED, // 8766
     NpcIdentifiers.ELUNED_2, // 5304
@@ -307,10 +309,45 @@ module.exports = function registerRovingElvesQuest(api) {
 
   function selectVariant({ npcId, player }) {
     if (!player) return null;
+    if (CITY_ISLWYN_NPC_IDS.has(npcId)) return questComplete(player, "song_of_the_elves") ? CITY_ISLWYN_TALK : null;
     if (ISLWYN_NPC_IDS.has(npcId)) return islwynVariant(player);
     if (ELUNED_NPC_IDS.has(npcId)) return elunedVariant(player);
     if (ILFEEN_NPC_IDS.has(npcId)) return ilfeenVariant(player);
     return null;
+  }
+
+  const CITY_ISLWYN_TALK = { page: "Islwyn", variant: "after-song-of-the-elves" };
+  const BUSY_ISLWYN = { page: "Islwyn", variant: "during-regicide" };
+  const SALES = { page: "Roving Elves", variant: "post-quest-talking-to-islwyn" };
+  const SALES_QUESTION = "Actually, I wanted to talk about crystal equipment.";
+  const CITY_SALES = ["I'd like to buy a bow.", "I'd like to buy a shield."];
+  const HALBERD_OPTION = "I'd like to buy a halberd.";
+
+  const optionSteps = (steps, text) => steps?.find((step) => step.type === "choice")?.options.find((option) => option.text === text)?.steps;
+
+  function islwynTalk({ player, npc, npcId }, variant, select) {
+    const request = { player, npc, npcId, variant, exact: true, select };
+    api.emitCustomEvent("npc-dialogue:start", request);
+    return request.handled === true;
+  }
+
+  /** Islwyn's "Trade" (Wiki: "a right-click trade option for purchasing crystal equipment"): his talk's menu of it. */
+  function tradeWithIslwyn(event) {
+    if (!ISLWYN_NPC_IDS.has(event.npcId)) return false;
+    if (!quest.isComplete(event.player)) return islwynTalk(event, BUSY_ISLWYN);
+    return islwynTalk(event, SALES, (steps) => optionSteps(steps, SALES_QUESTION)?.filter((step) => step.type === "choice"));
+  }
+
+  /** His city page only has the answers for a player without the coins; the quest page's option has both. */
+  function handleCityPurchase(event) {
+    if (!CITY_ISLWYN_NPC_IDS.has(event.npcId) || event.playing?.page !== CITY_ISLWYN_TALK.page) return;
+    if (!quest.isComplete(event.player) || !CITY_SALES.includes(event.option)) return;
+    event.end = islwynTalk(event, SALES, (steps) => optionSteps(optionSteps(steps, SALES_QUESTION), event.option));
+  }
+
+  /** Ours: he doesn't offer the halberd yet. The Wiki sells it after the hard Western Provinces diary; his talk only has the refusal. */
+  function hideHalberd(notice) {
+    if (CITY_ISLWYN_NPC_IDS.has(notice.npcId)) notice.options = notice.options.filter((option) => option.text !== HALBERD_OPTION);
   }
 
   /** Prose conditions on the Roving Elves/Ilfeen pages this plugin owns. */
@@ -548,12 +585,15 @@ module.exports = function registerRovingElvesQuest(api) {
     onReward: grantReward,
   });
 
+  api.onNpcInteraction("Islwyn", { Trade: tradeWithIslwyn });
   api.onNpcDialogueVariant(selectVariant);
   api.onNpcDialogueCondition(answerCondition);
   api.onCustomEvent("npc-dialogue:hook", handleStartHook);
   api.onCustomEvent("npc-dialogue:action", handleAction);
   api.onCustomEvent("npc-dialogue:line", handleChantQuote);
   api.onCustomEvent("npc-dialogue:choice", handleRewardChoice);
+  api.onCustomEvent("npc-dialogue:choice", handleCityPurchase);
+  api.onCustomEvent("npc-dialogue:menu", hideHalberd);
   api.onCustomEvent("ladders:climb", claimTombLadder);
   api.onItemOnObject(handlePebbleOnTombstone, { noted: false });
   api.onItemAction(handleItemAction);

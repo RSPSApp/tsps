@@ -740,14 +740,6 @@
     "If the player is on a members world:": 1
    }
   },
-  "Bobawu": {
-   "refused": {
-    "If Monkey Madness II is not completed:": 1,
-    "If more than one lap has been completed:": 1,
-    "If no laps have been completed:": 1,
-    "If one lap has been completed:": 1
-   }
-  },
   "Bologa": {
    "own": {
     "If the player has at least level 50 Prayer while wearing a Zamorakian item and having 75,000 coins:": 1,
@@ -1275,13 +1267,6 @@
   "Damis (Nightmare Zone)": {
    "state": {
     "If Protect from Melee is active:": 1
-   }
-  },
-  "Dark Mage": {
-   "items": {
-    "If the Iban staff has full 120 charges left:": 1,
-    "If the player has at least 200,000 coins in inventory:": 1,
-    "If the player has less than 100,000 coins:": 1
    }
   },
   "Dark Mage (Abyss)": {
@@ -4290,17 +4275,6 @@
     "The gemstone crab is south west:": 1,
     "The gemstone crab is south:": 1,
     "While the gemstone crab is moving:": 1
-   },
-   "state": {
-    "If the gemstone crab is not nearby:": 1,
-    "The gemstone crab is nearby:": 1,
-    "The gemstone crab is north east:": 1,
-    "The gemstone crab is north west:": 1,
-    "The gemstone crab is north:": 1,
-    "The gemstone crab is south east:": 1,
-    "The gemstone crab is south west:": 1,
-    "The gemstone crab is south:": 1,
-    "While the gemstone crab is moving:": 1
    }
   },
   "Rune Mysteries": {
@@ -5242,12 +5216,6 @@
     "If the player reclaims one medallion:": 1
    }
   },
-  "The Collector": {
-   "items": {
-    "If the player does not have a collection log in their inventory or bank:": 1,
-    "If the player has a collection log in their inventory or bank:": 1
-   }
-  },
   "The Curse of Arrav": {
    "scene": {
     "If the player does not have a key:": 1,
@@ -5865,11 +5833,6 @@
    },
    "account": {
     "If the player is on a PvP world:": 1
-   }
-  },
-  "Yadech Strongarm": {
-   "state": {
-    "If the player has no tokens to claim:": 1
    }
   },
   "Yama": {

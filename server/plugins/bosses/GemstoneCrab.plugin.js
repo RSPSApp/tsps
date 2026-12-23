@@ -495,6 +495,51 @@ function start() {
   })());
 }
 
+/**
+ * Ru Merald, who stands at each mine and says where the crab is (Transcript:Ru Merald), by his talk and by his
+ * "Directions". Row: the mine he stands at; column: the crab's. The transcript's six directions are those six ways.
+ */
+const RU_MERALD_PAGE = "Ru Merald";
+const RU_MERALD_DIRECTIONS = "subsequent-dialogue-directions-option";
+const WAYS = [
+  [null, "south east", "south"],
+  ["north west", null, "south west"],
+  ["north", "north east", null],
+];
+const HERE = "here";
+const LOST = "lost";
+/** Step id -> the answer it is for. Ours: the option's "it's heading [direction]" (9Mxijo) isn't used, as nothing shows when he knows. */
+const RU_MERALD_ANSWERS = new Map([
+  ["EsFQs4", [HERE]], ["wTKqhu", [LOST, ...WAYS.flat()]], ["apAGdr", [LOST]],
+  ["kl3pnG", ["north"]], ["SuL5v6", ["north east"]], ["2pIcqK", ["north west"]],
+  ["RaAmSZ", ["south"]], ["RFPo49", ["south east"]], ["KEl5FG", ["south west"]],
+  ["Rn9-J2", [HERE]], ["-fQE1p", WAYS.flat()], ["rFF9vt", [LOST]], ["9Mxijo", []],
+]);
+
+/** Where the crab is from the mine nearest this player: "here", a direction, or "lost" while it burrows. */
+function wayToCrab(player) {
+  if (!crabActive()) return LOST;
+  const at = player.getLocation();
+  const distance = ({ crab: [x, y] }) => Math.max(Math.abs(at.getX() - x), Math.abs(at.getY() - y));
+  const mine = SPOTS.reduce((best, spot, index) => (distance(spot) < distance(SPOTS[best]) ? index : best), 0);
+  return WAYS[mine][state.spot] ?? HERE;
+}
+
+function ruMeraldCondition({ player, stepId, playing }) {
+  if (!player || playing?.page !== RU_MERALD_PAGE) return null;
+  return RU_MERALD_ANSWERS.get(stepId)?.includes(wayToCrab(player)) ?? null;
+}
+
+function ruMeraldLine(event) {
+  if (event.playing?.page === RU_MERALD_PAGE) event.text = event.text.replace("[direction]", wayToCrab(event.player));
+}
+
+function askDirections({ player, npc, npcId }) {
+  const request = { player, npc, npcId, variant: { page: RU_MERALD_PAGE, variant: RU_MERALD_DIRECTIONS }, exact: true };
+  pluginApi.emitCustomEvent("npc-dialogue:start", request);
+  return request.handled === true;
+}
+
 /** ::gemstonecrab - the crab burrows now. */
 function forceBurrow({ player }) {
   if (!crabActive()) return player.sendMessage("The gemstone crab isn't up.");
@@ -523,6 +568,9 @@ module.exports = {
     api.onNpcInteraction(mineShell);
     api.onObjectInteraction("Cave", { "Crawl-through": crawl });
     api.onCustomEvent("gemstone-crab:location", locate);
+    api.onNpcInteraction("Ru Merald", { Directions: askDirections });
+    api.onNpcDialogueCondition(ruMeraldCondition);
+    api.onCustomEvent("npc-dialogue:line", ruMeraldLine);
     for (const { zone, enter, exit } of AREA_HOOKS) {
       api.onZoneEnter(zone, enter);
       api.onZoneExit(zone, exit);

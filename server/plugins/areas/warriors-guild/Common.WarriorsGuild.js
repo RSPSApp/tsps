@@ -29,6 +29,7 @@ function init(api) {
     GHOMMAL: Npcs.GHOMMAL_3,
     HARRALLAK: Npcs.HARRALLAK_MENAROUS_5,
     SLOANE: Npcs.SLOANE_3,
+    YADECH_STRONGARM: Npcs.YADECH_STRONGARM,
     GAMFRED: Npcs.GAMFRED,
     AJJAT: Npcs.AJJAT,
     KAMFREENA: Npcs.KAMFREENA,
@@ -106,12 +107,12 @@ function at(player, x, y, z) {
   return location.getX() === x && location.getY() === y && location.getZ() === z;
 }
 
-/** The nearest NPC with this id within `range` of the player, if any. */
+/** The nearest NPC this player sees as `npcId` within `range`, if any. */
 function npcNear(player, npcId, range = 16) {
   const from = player.getLocation();
   let found = null;
   for (const npc of core.World.getNpcs()) {
-    if (!npc || npc.getId() !== npcId || npc.getLocation().getZ() !== from.getZ()) continue;
+    if (!npc || npc.getContentId(player) !== npcId || npc.getLocation().getZ() !== from.getZ()) continue;
     if (npc.getLocation().getDistance(from) <= range) found = npc;
   }
   return found;

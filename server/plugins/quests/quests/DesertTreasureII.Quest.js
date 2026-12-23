@@ -3395,6 +3395,26 @@ module.exports = function registerDesertTreasureII(api) {
       : "praefectus-classis-perseriya-talking-to-the-catalytic-guardian");
   }
 
+  /** The Guardian's ride. rsprox 1703:92216-93045: the screen fades and "The Scar" shows; the rift takes the player 16 ticks later. */
+  function rideToTheScar(p) {
+    p.getMovementQueue?.().reset?.();
+    const stillComing = onTheWay(p);
+    scarLive.fade(p, true);
+    if ((Number(p.getAttribute(SCAR_VARBIT_SENT)) || 0) < 6) showChapterTitle(p, "The Scar");
+    scarLive.later(p, 16, () => {
+      // Teleported out or dead meanwhile: the rift takes nobody, and the screen opens.
+      if (!stillComing()) return scarLive.reopen(p);
+      enterScar(p);
+      scarLive.fade(p, false);
+    });
+  }
+
+  /** "Travel", which the Guardian shows once the player has come back from the Scar: the ride without the questions. */
+  function travelToTheScar({ player: p }) {
+    if (!inChapter(p, "leviathan") || scarCampOf(p) || !p.getAttribute(SCAR_GUARDIAN_ACCEPTED)) return false;
+    rideToTheScar(p);
+  }
+
   function spawnScarPersten(p, area) {
     const owned = spawned.get(p) ?? {};
     spawned.set(p, owned);
@@ -4098,20 +4118,9 @@ module.exports = function registerDesertTreasureII(api) {
     }
     if (event.text === "Then may your death come quick, human. Good luck."
       || event.text === "Very well. Good luck.") {
-      // rsprox 1703:92216-93045: the screen fades and "The Scar" shows; the rift takes the player 16 ticks later.
       event.after = () => {
-        const p = event.player;
-        p.setAttribute(SCAR_GUARDIAN_ACCEPTED, true);
-        p.getMovementQueue?.().reset?.();
-        const stillComing = onTheWay(p);
-        scarLive.fade(p, true);
-        if (scarNow < 6) showChapterTitle(p, "The Scar");
-        scarLive.later(p, 16, () => {
-          // Teleported out or dead meanwhile: the rift takes nobody, and the screen opens.
-          if (!stillComing()) return scarLive.reopen(p);
-          enterScar(p);
-          scarLive.fade(p, false);
-        });
+        event.player.setAttribute(SCAR_GUARDIAN_ACCEPTED, true);
+        rideToTheScar(event.player);
       };
     }
   }
@@ -7826,7 +7835,7 @@ module.exports = function registerDesertTreasureII(api) {
   api.onNpcInteraction("Wizard Persten", { "Talk-to": progressBosses });
   api.onNpcInteraction("Captain Malleta", { "Talk-to": progressBosses });
   api.onNpcInteraction("Ketla", { "Talk-to": progressBosses });
-  api.onNpcInteraction("Catalytic Guardian", { "Talk-to": talkCatalyticGuardian });
+  api.onNpcInteraction("Catalytic Guardian", { "Talk-to": talkCatalyticGuardian, Travel: travelToTheScar });
   api.onNpcInteraction("<col=00ffff>Catalyst</col>", { Observe: inspectScarCatalyst });
   api.onNpcInteraction("Light leech", { "Take-lure": takeScarLightLure });
   // rsprox 1703:104339/105149: attacking an antibody is refused, aloud the first time.

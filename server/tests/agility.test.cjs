@@ -64,6 +64,7 @@ const agilityApi = {
   onPlayerLogin: (handler) => hooks.login.push(handler),
   onPlayerProcess() {},
   onNpcInteraction: (name, actions) => { hooks.npcs[name] = actions; },
+  onNpcDialogueCondition() {},
   onCustomEvent: (name, handler) => { hooks.listeners[name] = handler; },
   emitCustomEvent: (name, payload) => {
     hooks.events.push({ name, payload });

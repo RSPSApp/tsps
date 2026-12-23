@@ -10,9 +10,9 @@ const NPC_CAST_COST = 1;
 const PLAYER_CAST_COST = 2;
 const STAFF_RECHARGE_COST = 100000;
 const UPGRADED_RECHARGE_COST = 250000;
-/** Dark Mage transcript steps (npc-dialogues.json, "Can you recharge my Staff of Iban?"). */
-const FULLY_CHARGED_CONDITION_ID = "tD91in";
-const CANNOT_AFFORD_CONDITION_ID = "hReddn";
+/** Dark Mage transcript steps (npc-dialogues.json, "Can you recharge my Staff of Iban?", then his "Staves" option). */
+const FULLY_CHARGED_CONDITION_IDS = ["tD91in", "OEPkFi"];
+const CANNOT_AFFORD_CONDITION_IDS = ["hReddn", "n92utA"];
 const RECHARGE_PAYMENT_ACTION_ID = "LfIGD_";
 const IBAN_BLAST_SPELL = "IBAN_BLAST";
 
@@ -98,9 +98,8 @@ function isDarkMage(npcId) {
 function rechargeCondition({ player, npcId, stepId }) {
   if (!isDarkMage(npcId)) return null;
   const staff = rechargeableStaff(player);
-  if (!staff) return null;
-  if (stepId === FULLY_CHARGED_CONDITION_ID) return chargesOf(staff) >= capacityOf(staff.getId());
-  if (stepId === CANNOT_AFFORD_CONDITION_ID) return coinsHeld(player) < rechargeCost(staff);
+  if (FULLY_CHARGED_CONDITION_IDS.includes(stepId)) return !!staff && chargesOf(staff) >= capacityOf(staff.getId());
+  if (CANNOT_AFFORD_CONDITION_IDS.includes(stepId)) return coinsHeld(player) < (staff ? rechargeCost(staff) : STAFF_RECHARGE_COST);
   return null;
 }
 

@@ -305,7 +305,7 @@ function attach(api) {
   api.onObjectInteraction('Stepping Stone', { Cross: cross });
   api.onObjectInteraction('Scoreboard', { Read: readScoreboard });
   api.onBeforeObjectInteraction(readScoreboardParent);
-  api.onNpcInteraction('Catalytic Guardian', { 'Talk-to': guardian });
+  api.onNpcInteraction('Catalytic Guardian', { 'Talk-to': guardian, Travel: guardian });
   api.onPlayerLogin(recover);
   api.onPlayerDeath(death);
   api.onCustomEvent('gravestones:grave-location', grave);

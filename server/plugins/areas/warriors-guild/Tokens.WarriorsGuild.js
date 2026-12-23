@@ -24,7 +24,9 @@ function staff() {
   const { NPCS } = Guild;
   return new Map([
     [NPCS.GAMFRED, PLAIN], [NPCS.AJJAT, PLAIN], [NPCS.KAMFREENA, PLAIN], [NPCS.SHANOMI, SHANOMI],
-    [NPCS.REF_NORTH, PLAIN], [NPCS.REF_SOUTH, PLAIN], [NPCS.LORELAI, PLAIN], [NPCS.SLOANE, PLAIN],
+    [NPCS.REF_NORTH, PLAIN], [NPCS.REF_SOUTH, PLAIN], [NPCS.LORELAI, PLAIN],
+    // Yadech Strongarm takes Sloane's place during While Guthix Sleeps (varbit 10792).
+    [NPCS.SLOANE, PLAIN], [NPCS.YADECH_STRONGARM, PLAIN],
   ]);
 }
 
@@ -36,9 +38,9 @@ function hasRoom(player) {
 }
 
 function claimTokens({ player, npc }) {
-  const lines = STAFF.get(npc.getId());
+  const npcId = npc.getContentId(player);
+  const lines = STAFF.get(npcId);
   if (!lines) return false;
-  const npcId = npc.getId();
   const amount = Guild.ledger(player);
   const ask = { player: "May I claim my tokens please?" };
   if (amount <= 0) {
@@ -68,8 +70,8 @@ function tokenCondition({ player, npcId, text }) {
     case "If the player is not eligible to receive tokens:":
       return !earned;
     case "If the player has no inventory space:":
-      // Sloane's token branch; Gamfred asks the same about his shield (Catapult).
-      return npcId === Guild.NPCS.SLOANE ? !hasRoom(player) : null;
+      // Sloane's and Yadech's token branch; Gamfred asks the same about his shield (Catapult).
+      return npcId === Guild.NPCS.SLOANE || npcId === Guild.NPCS.YADECH_STRONGARM ? !hasRoom(player) : null;
     default:
       return null;
   }
@@ -114,7 +116,7 @@ module.exports = function attachTokens(api) {
   STAFF = staff();
   SPEAKERS = new Set([...STAFF.keys(), Guild.NPCS.GHOMMAL, Guild.NPCS.HARRALLAK, Guild.NPCS.JIMMY]);
   api.persistAttribute(Guild.LEDGER_ATTRIBUTE);
-  for (const name of ["Gamfred", "Ajjat", "Kamfreena", "Shanomi", "Ref", "Lorelai", "Sloane"]) {
+  for (const name of ["Gamfred", "Ajjat", "Kamfreena", "Shanomi", "Ref", "Lorelai", "Sloane", "Yadech Strongarm"]) {
     api.onNpcInteraction(name, { "Claim-Tokens": claimTokens });
   }
   api.onNpcDialogueCondition(tokenCondition);

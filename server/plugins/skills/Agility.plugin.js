@@ -415,6 +415,52 @@ function lapCountsText(player) {
     + `<br>Miscellaneous Course:<br><br>${OTHER_LAP_ROWS.map(row).join("")}`;
 }
 
+/** Bobawu, who counts the Ape Atoll laps (Transcript:Bobawu), by his talk and by his "Lap-count". */
+const BOBAWU_PAGE = "Bobawu";
+const BOBAWU_COURSE = "ape-atoll";
+const BOBAWU_QUESTION = "How many laps have I done?";
+const BOBAWU_QUEST = "monkey_madness_ii";
+/** Step id -> whether that answer is for a player with this many laps; the last three are the option's own. */
+const BOBAWU_ANSWERS = new Map([
+  ["yaqAXC", (laps) => laps === 0], ["5-bzmV", (laps) => laps === 1], ["Vddj4X", (laps) => laps > 1],
+  ["xbhZqu", (laps) => laps === 0], ["xY5Ruz", (laps) => laps === 1], ["Xv2ATp", (laps) => laps > 1],
+]);
+/** Both his "How many laps have I done?" and his "What can you offer me?" turn a player away before Monkey Madness II. */
+const BOBAWU_REFUSALS = new Set(["o64StY", "ln4NaQ"]);
+
+const apeAtollLaps = (player) => getLaps(player)[BOBAWU_COURSE] | 0;
+const talksAsBobawu = (playing) => playing?.page === BOBAWU_PAGE;
+
+function countsLapsFor(player) {
+  const quest = { player, key: BOBAWU_QUEST, complete: false };
+  pluginApi.emitCustomEvent("quest:is-complete", quest);
+  return quest.complete === true;
+}
+
+function bobawuCondition({ player, stepId, playing }) {
+  if (!player || !talksAsBobawu(playing)) return null;
+  if (BOBAWU_REFUSALS.has(stepId)) return !countsLapsFor(player);
+  return BOBAWU_ANSWERS.get(stepId)?.(apeAtollLaps(player)) ?? null;
+}
+
+function bobawuLine(event) {
+  if (!talksAsBobawu(event.playing) || !String(event.text).includes("[number] laps")) return;
+  event.text = event.text.replace("[number]", apeAtollLaps(event.player).toLocaleString("en-US"));
+}
+
+/** The option's transcript has no answer for a player he does not count for: that is his talk's. */
+function bobawuLapCount({ player, npc, npcId }) {
+  const request = countsLapsFor(player)
+    ? { player, npc, npcId, variant: { page: BOBAWU_PAGE, variant: "lap-count" }, exact: true }
+    : { player, npc, npcId, variant: { page: BOBAWU_PAGE, variant: "without-a-greegree-equipped" }, exact: true, select: lapAnswer };
+  pluginApi.emitCustomEvent("npc-dialogue:start", request);
+  return request.handled === true;
+}
+
+function lapAnswer(steps) {
+  return steps.find((step) => step.type === "choice")?.options.find((option) => option.text === BOBAWU_QUESTION)?.steps.slice(1);
+}
+
 function viewLaps({ player }) {
   const sender = player.getPacketSender();
   // toplevel_mainmodal_open [-1, -1] comes first in both captures (rec 3247 tick 1985, rec 3248 tick 728).
@@ -1044,6 +1090,9 @@ module.exports = {
     api.persistAttribute(LAST_SLIDE_ATTRIBUTE, 0);
     api.persistAttribute(Pyramid.PYRAMID_TOP_ATTRIBUTE, false);
     api.onNpcInteraction("Grace", { "View Laps": viewLaps, "Toggle Counter": toggleLapCounter });
+    api.onNpcInteraction("Bobawu", { "Lap-count": bobawuLapCount });
+    api.onNpcDialogueCondition(bobawuCondition);
+    api.onCustomEvent("npc-dialogue:line", bobawuLine);
     api.onCustomEvent("npc-dialogue:action", openLapCounterFromDialogue);
     api.onObjectRoute(routeToObstacle);
     api.onObjectFirstClick([...OBSTACLES_BY_OBJECT.keys()], operateObstacle);

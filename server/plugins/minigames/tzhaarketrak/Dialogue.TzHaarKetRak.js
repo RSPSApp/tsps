@@ -42,6 +42,7 @@ const PAUSE_BUTTON_EVENTS = 1;
 const pendingLines = new WeakMap();
 const pendingMenus = new WeakMap();
 let startChallenge = () => {};
+let refusal = () => null;
 
 const isKetRak = (definition) => definition?.getName?.() === NAME;
 
@@ -130,11 +131,14 @@ function say(player, variant, fill = {}) {
  * The cache's generic option menu ("menu", script 217): title, "a|b|c", numbered. The Infinite
  * Challenge follows the Sixth, with the label the recordings send, only once the Sixth is completed
  * (Wiki transcript; rsprox_transcripts/237/01161.txt: the menu before the first Sixth ends at it,
- * the one after lists the Infinite Challenge next).
+ * the one after lists the Infinite Challenge next). Those the player can't enter yet are grey, as
+ * recorded in leagues (237/01141, 227/00091); a pick of one still gets its refusal (Wiki transcript).
  */
-
 function openMenu(player) {
-  const labels = Common.data.ordinals.map((ordinal) => `${NAME}'s ${ordinal} Challenge`);
+  const labels = Common.data.ordinals.map((ordinal, index) => {
+    const label = `${NAME}'s ${ordinal} Challenge`;
+    return refusal(player, index + 1) ? `<col=5f5f5f>${label}</col>` : label;
+  });
   const infinite = Common.completions(player, Common.SIX) > 0;
   if (infinite) labels.push(Common.data.infinite.menuLabel);
   const special = infinite && Common.inLeague(player);
@@ -190,8 +194,9 @@ function onLogin({ player }) {
   sendMet(player);
 }
 
-function attach(api, { start }) {
+function attach(api, { start, refusal: refuse }) {
   startChallenge = start;
+  refusal = refuse;
   api.persistAttribute(Common.MET_ATTRIBUTE, false);
   api.onNpcDialogueVariant(chooseVariant);
   api.onNpcDialogueCondition(answerCondition);

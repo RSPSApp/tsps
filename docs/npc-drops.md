@@ -42,7 +42,7 @@ A player whose death begins in the instance has the kill, but its loot goes with
 - **Kept:** the kill count, the best time, tasks, the roll and what listens to it (collection log, broadcasts, pets) are as for any kill. The player's grave is outside as before.
 - **The quest's items** are never lost for good. The Temple key is found by searching the rocks at 1118,3428, the odd key at the asylum's gate ([Wiki](https://oldschool.runescape.wiki/w/Desert_Treasure_II_-_The_Fallen_Empire): "you can claim the odd key by interacting with the door to the Asylum"). The Whisperer's and the Leviathan's medallions are not loot: they stay in the entrails and in the debris by the ship.
 - **A death before the kill:** a dead player's own hits no longer land. Damage of the boss's own (poison, on Duke Sucellus and the Leviathan) can still end it, and that kill's loot is lost too.
-- **Zulrah and the Phantom Muspah:** the one recording of Zulrah (227/910306) shows its loot two ticks before the respawn, in the shrine. We have none of the Muspah. Loot that would fall after the respawn, or already lay there when the player died, is lost as well, in either order. What the player had dropped in the Muspah's lair is still carried out to the crevice.
+- **Zulrah and the Phantom Muspah:** the one recording of Zulrah (227/910306) shows its loot two ticks before the respawn, in the shrine. We have none of the Muspah. Loot that would fall after the respawn is lost as well. In the Muspah's lair, loot that already lay on the floor at the player's last hitpoint, of this kill or an earlier one, is carried out to the crevice, as what the player had dropped is.
 - **The quest's Whisperer:** her private cathedral ends a tick after the kill count. A death that begins after that is one in the open cathedral, where her loot stays on its tile.
 
 NpcDrops remembers the instance and the NPCs a player's last death began with. `npc-drops:died-with` { player, area, died } answers it for a plugin that moves loot out of an instance itself. A listener of `npc-drops:location` answers `lostWithDeath: true` for loot that belongs in the room and nowhere else: whatever its `area`, it is not laid down once a player who died with the NPC in there has lost their last hitpoint (their respawn is some ticks off), and does not wait for their login, so it never goes into a dead player's pack, nor from there into their grave. Zulrah and the Phantom Muspah do, and so do the Desert Treasure II bosses, which answer an `exit`. Other bosses' loot is as it was.
@@ -53,6 +53,18 @@ A private room closes with whatever lies on its floor. A kill's own loot is kept
 
 - **Leaving the world** (a logout, a lost connection, a kick): loot that fell up to 5 ticks before they began to leave, or later, while a fight or the kill's rewards held them ([logout.md](logout.md)). It waits for their next login, in every room, and goes into the pack then, or at the player's feet when that is full. The same holds for a group's room that goes on without them, and for a player who is out of the room but still held in the world as it closes. `npc-drops:kept` { player, items } tells a quest that its own item is among it (the Temple key counts as picked up).
 - **Leaving the room** (a teleport, its way out): loot that fell in the 5 ticks before the room closes goes to its exit, where the loot answers one (the table above). Not after a death in it: [a death with the boss](#a-death-with-the-boss).
+
+- **Gone before the loot falls:** the kill still counts, but its room is closed by then. The loot of these bosses lies in the open world, where the room's way out leads, with its owner's usual time to take it; before, it lay on a tile of the closed room, which nobody can reach. A Slayer key of the kill lies with it.
+
+| Boss | Where |
+| --- | --- |
+| The Phantom Muspah | 2909,10317, by the crevice; also loot that fell in the 5 ticks before |
+| Vorkath | 2272,4052, outside the rocks |
+| Skotizo | 1662,10049, by the altar |
+| The Grotesque Guardians, and their Echo with its equipment | 3426,3541 on the second floor, by the way up |
+| Obor and Bryophyta (their own drop; the chest is as it was) | 3095,9833 and 3174,9900, outside the lair |
+
+The Desert Treasure II bosses have their own table above, and Zulrah's and the Alchemical Hydra's loot lies under the player. No recording shows a player leaving before the loot falls, so the tiles are ours. Loot that had already fallen does stay in the room on live, for a player who leaves three ticks later (Vorkath, rsprox 227/00572 t23826; Bryophyta, 227/00569 t1468) or six (the Muspah, 227/01762 t15802, 227/01767 t1259), all on Leagues worlds. `server/tests/boss-loot-after-leaving.test.cjs` plays each.
 
 Loot that lay there longer goes with the room, as everything else on its floor does. No recording shows a player leaving the world in those ticks, so this is ours. Loot everyone sees at once (the Chambers of Xeric) is nobody's to keep. A plugin that lays a kill's loot itself takes its floor options from `npc-drops:ground-options`, which mark it as loot. `server/tests/private-room-loot-logout.test.cjs` plays three rooms.
 

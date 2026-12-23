@@ -25,6 +25,8 @@
  * used on him, being led out of the jungle, his conversations at stages 10 to 13, 15 and 25 to 35, the totem
  * given again.
  */
+const { talkMaySetOff } = require("../../world/LastClick");
+
 const P = "contacting-the-kharazi-tribe-";
 const V = Object.freeze({
   FIRST: `${P}swinging-the-bullroarer-inside-the-kharazi-jungle`,
@@ -153,6 +155,7 @@ function define(api, common, engine) {
   }
   function ledOut(event) {
     const { player } = event;
+    if (!talkMaySetOff(event)) return;
     event.handled = true;
     common.moveTo(player, OUT_OF_JUNGLE);
     leaves(player, { silent: true });

@@ -96,6 +96,7 @@ module.exports = function registerGreatBrainRobberyQuest(api) {
   } = api.core;
   const { registerQuest, refreshQuestList, startTranscript, loadTranscripts, giveReward } = require("../QuestRuntime");
   const ObstacleRunner = require("../../skills/agility/ObstacleRunner.Agility");
+  const { talkMaySetOff } = require("../../world/LastClick");
   ObstacleRunner.init(api);
   const doorWalks = new WeakMap();
 
@@ -1706,6 +1707,7 @@ module.exports = function registerGreatBrainRobberyQuest(api) {
     const player = event.player;
     switch (event.stepId) {
       case "rsYDSe":
+        if (!talkMaySetOff(event)) return;
         event.handled = true;
         advance(player, STAGE_STARTED);
         teleport(player, HARMONY_TILE);
@@ -1713,32 +1715,38 @@ module.exports = function registerGreatBrainRobberyQuest(api) {
         event.end = event.playing?.variant === BACK_AT_PORT;
         return;
       case "tfWNLf":
+        if (!talkMaySetOff(event)) return;
         event.handled = true;
         teleport(player, MOS_TILE);
         return;
       case "F6MVz8":
+        if (!talkMaySetOff(event)) return;
         event.handled = true;
         TaskManager.submit(new CountdownTask(player, 1, () => {
           if (canBeCarried(player)) carryAcross(player);
         }));
         return;
       case "HRJL7U":
+        if (!talkMaySetOff(event)) return;
         event.handled = true;
         advance(player, STAGE_REPORTED);
         teleport(player, MOS_TILE);
         return;
       case "RzcjDw":
+        if (!talkMaySetOff(event)) return;
         event.handled = true;
         advance(player, STAGE_GAS);
         teleport(player, HARMONY_TILE);
         return;
       case "UoQUsd":
+        if (!talkMaySetOff(event)) return;
         event.handled = true;
         advance(player, STAGE_DOCTOR_TASK);
         // His later talks end in this trip too, except at stage 14. With the doctor on Harmony, a player at Mos Le'Harmless needs the way back.
         teleport(player, quest.getStage(player) >= STAGE_LIST && atMosLeHarmless(player) ? HARMONY_TILE : MOS_TILE);
         return;
       case "JfLzr7":
+        if (!talkMaySetOff(event)) return;
         event.handled = true;
         advance(player, STAGE_LIST);
         teleport(player, HARMONY_TILE);

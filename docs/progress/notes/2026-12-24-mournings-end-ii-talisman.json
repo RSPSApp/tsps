@@ -1,0 +1,7 @@
+{
+  "item": "Quests/Mourning's End Part II",
+  "note": "2026-12-24, branch fix/mournings-end-ii-death-talisman: Thorgel takes the listed items and hands out the death talisman again; the plugin asked for step ids the current transcript no longer has. Verified by server/tests/mourning-thorgel-talisman.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/tests/mourning-thorgel-talisman.test.cjs"
+  ]
+}

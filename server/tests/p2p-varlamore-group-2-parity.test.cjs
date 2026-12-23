@@ -1,6 +1,7 @@
 // From server/: node --test tests/p2p-varlamore-group-2-parity.test.cjs (after yarn build).
 const assert = require('node:assert/strict');
 const { test, before } = require('node:test');
+const freeToAct = require('./free-to-act.cjs');
 const path = require('node:path');
 const { Server } = require('../dist/Server');
 Server.installProductionPathResolver();
@@ -179,7 +180,7 @@ function player() {
     getHitpoints: () => 99, setLocation: to => { location = to; }, setWalkingDirection: noop,
     getSkillAnimation: () => null, getTeleportSerial: () => 0, getWalkClipArea: () => area, setSkillAnimation: noop, getForceMovement: () => p.forceMovement,
     performAnimation: a => p.animations.push(a.getId()), sendMessage: text => p.messages.push(text),
-  }; p.manager = new DialogueManager(p); return p;
+  }; p.manager = new DialogueManager(p); return freeToAct(p);
 }
 const continueToMenu = (h,p) => h.continueUntil(p, () => Boolean(p.prompt));
 
@@ -1757,8 +1758,9 @@ test('Quetzals use cache destinations, reject closed or locked map clicks, and f
   assert.ok(slot >= 0); const site = sites[slot];
   const click = chosen => plugin._test.chooseSite({ player: p, groupId: 874, childId: 12, slot: chosen });
   click(slot); assert.notEqual(p.blocked, true);
+  h.namedNpcs.get('Renu').Travel({ player: p }); h.tick(1); const opened = h.tasks.length;
   p.setInterfaceId(874); click(sites.findIndex(site => !site.autoUnlocked)); assert.notEqual(p.blocked, true);
-  click(slot); assert.equal(p.blocked, true); click(slot); assert.equal(h.tasks.length, 1);
+  click(slot); assert.equal(p.blocked, true); click(slot); assert.equal(h.tasks.length, opened + 1);
   h.tick(3); assert.notEqual(p.getLocation().getX(), site.x);
   h.tick(1); assert.deepEqual([p.getLocation().getX(), p.getLocation().getY(), p.getLocation().getZ()], [site.x, site.y, site.z]);
   h.tick(3); assert.equal(p.blocked, false); assert.equal(p.varbits.get(6719), 0);
@@ -1773,7 +1775,7 @@ test('Primio opens the canonical first-trip menu and flies both ways only after 
   const frames = [], channel = { kind: 'test', remoteAddress: '127.0.0.1', isOpen: () => true,
     send: frame => { frames.push(Buffer.from(frame)); return true; }, close() {}, onData() {}, onError() {}, onClose() {} };
   const h = harness('ChildrenOfTheSun'), p = new Player(new PlayerSession(channel));
-  p.setIndex(2900); p.setUsername('PrimioParity'); p.setRegistered(true); p.setLocation(new core.Location(3210, 3220));
+  p.setIndex(2900); p.setUsername('PrimioParity'); p.setRegistered(true); p.setNeedsPlacement(false); p.setLocation(new core.Location(3210, 3220));
   p.manager = p.getDialogueManager(); p.messages = [];
   const sendMessage = p.sendMessage.bind(p);
   p.sendMessage = text => { p.messages.push(text); return sendMessage(text); };
@@ -1797,6 +1799,7 @@ test('Primio opens the canonical first-trip menu and flies both ways only after 
   assert.match(p.messages.at(-1), /complete Children of the Sun/i);
 
   h.quest.complete(p);
+  p.getPacketSender().sendInterfaceRemoval(); // the reward scroll
   const baselineTasks = h.tasks.length;
   primio({ player: p, npcId: N.PRIMIO_2 });
   assert.notEqual(p.varbits.get(9652), 2, 'opening the conversation alone does not agree to the trip');

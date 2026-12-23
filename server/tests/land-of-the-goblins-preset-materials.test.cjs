@@ -154,7 +154,7 @@ test("with only preset molten glass Oldak's dialogue takes the has-materials bra
   assert.equal(condition("PwO-Ik"), false, "not sent off for materials it holds");
   assert.equal(condition("4j8klO"), true);
   const at = f.p.getLocation().clone();
-  PM.emitCustomEvent("npc-dialogue:action", { player: f.p, npcId: OLDAK, stepId: "6cDx_0", handled: false });
+  PM.emitCustomEvent("npc-dialogue:action", { player: f.p, startedOn: at, npcId: OLDAK, stepId: "6cDx_0", handled: false });
   assert.equal(f.messages.at(-1), PRESET_TEXT);
   for (let tick = 0; tick < 12; tick++) core.TaskManager.process(); // a trip would land on the 11th tick
   assert.ok(f.p.getLocation().equals(at), "no teleport");

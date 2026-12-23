@@ -3,6 +3,7 @@
 const assert = require("node:assert/strict");
 const path = require("node:path");
 const { test, before } = require("node:test");
+const freeToAct = require("./free-to-act.cjs");
 
 const { Server } = require("../dist/Server");
 Server.installProductionPathResolver();
@@ -102,7 +103,7 @@ function player(varbits = {}) {
       sendInterfaceRemoval() {},
     }),
   };
-  return self;
+  return freeToAct(self);
 }
 
 /** Clicks `option` on the lever loc `name` at (x, y), a wall decoration of `shape` and `face`. */

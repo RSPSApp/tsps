@@ -277,9 +277,10 @@ test("a dropped orb stays the killer's and lies 18,000 ticks; the rest of the lo
   });
   NpcDrops.__internals.placeDrops(character("ground2"), [drops[0], { itemId: core.ItemIdentifiers.ASHES, amount: 1 }], new Location(3200, 3200, 0), { public: false });
   assert.deepEqual(placed, [
-    { id: ORB().ASGARNIA_ECHO_ORB, options: { public: false, goesGlobal: false, despawnDelay: 18000 } },
+    { id: ORB().ASGARNIA_ECHO_ORB, options: { loot: true, public: false, goesGlobal: false, despawnDelay: 18000 } },
+    // Both are a kill's loot, which its killer keeps if they leave the world as it falls (`loot`; NpcDrops ownerLeaves).
     // A tradeable monster drop lasts 200 ticks (Wiki, Drops; NpcDrops TRADEABLE_DROP_DESPAWN_TICKS).
-    { id: core.ItemIdentifiers.ASHES, options: { public: false, despawnDelay: 200 } },
+    { id: core.ItemIdentifiers.ASHES, options: { loot: true, public: false, despawnDelay: 200 } },
   ]);
 });
 

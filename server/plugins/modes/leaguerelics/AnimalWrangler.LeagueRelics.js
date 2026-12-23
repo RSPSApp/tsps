@@ -73,6 +73,8 @@ function gather(request) {
   if (Common.bank(player, banked, fish)) {
     request.stored = amount;
     if (cooking > 0) player.getSkillManager().addExperiences(core.Skill.COOKING, cooking * fish);
+    // Counts for "Cook a shark ..." (Wiki, Grid Master/Guide). Not "skills:produced": no relic adds to it.
+    if (banked !== itemId) api.emitCustomEvent("items:made", { player, itemId: banked, amount: fish });
     return;
   }
   // The cooked fish has no room: the catch itself, as it is.

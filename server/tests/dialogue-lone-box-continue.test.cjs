@@ -98,7 +98,7 @@ test('a chain still advances through its boxes rather than closing', () => {
 
 test("Holgart's rowing arrival box closes on the continue packet (capture tick 88)", async () => {
   const actor = connected(2720, 3305);
-  const request = { player: actor.p, route: 'sea-slug-platform', handled: false };
+  const request = { player: actor.p, from: actor.p.getLocation().clone(), route: 'sea-slug-platform', handled: false };
   PluginManager.emitCustomEvent('ferries:travel', request);
   assert.equal(request.handled, true);
   for (let tick = 0; tick < 12; tick++) core.TaskManager.process();

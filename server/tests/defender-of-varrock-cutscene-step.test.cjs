@@ -360,3 +360,56 @@ test('#7614 a pet taking the follower slot retires Elias without clearing the pe
   assert.equal(p.getPacketSender().getVarp(447), pet);
   assert.equal(p.getPacketSender().getVarbit(9658), 0);
 });
+
+// ---------------------------------------------------------------------------------------------------------------
+// The invaded Varrock's red tint (interface 79 in the atmosphere slot), on every way out of the copy
+// ---------------------------------------------------------------------------------------------------------------
+
+const ATMOSPHERE = (161 << 16) | 1, TINT = 79, FADE = 174;
+const overlayOf = p => p.getPacketSender().getSubInterfaceAt(ATMOSPHERE)?.groupId ?? null;
+const INVADED = [3917, 4914, 0], SQUARE = [3213, 3424, 0], ROAD = [3213, 3442, 0];
+
+/** A player who has walked into the invaded Varrock and stands under its tint. */
+function invaded(t) {
+  const f = actor(t, 38, 0, [3213, 3441, 0]);
+  f.tick();
+  assert.equal(overlayOf(f.p), null);
+  f.p.setLocation(new core.Location(...ROAD));
+  f.tick(4);
+  assert.deepEqual([at(f.p), overlayOf(f.p)], [INVADED, TINT], 'the walk in brings the tint');
+  return f;
+}
+
+test('a teleport out of the invaded Varrock takes the red tint away, and walking in again brings it back', (t) => {
+  const f = invaded(t), { p } = f;
+  core.TeleportHandler.teleport(p, new core.Location(...SQUARE), core.TeleportType.NORMAL, false);
+  f.tick(6);
+  assert.deepEqual([at(p), overlayOf(p)], [SQUARE, null]);
+  p.setLocation(new core.Location(...ROAD));
+  f.tick(4);
+  assert.deepEqual([at(p), overlayOf(p)], [INVADED, TINT]);
+});
+
+test('a player who logged out at the south edge of the invaded Varrock loses the tint with a teleport too', (t) => {
+  // (3918, 4906) is a tile outside the walk-out zone, where a logout during the three-tick walk out saves them.
+  const f = actor(t, 38, 0, [3918, 4906, 0]), { p } = f;
+  PM.emitPlayerLogin({ player: p, username: p.getUsername() });
+  f.tick();
+  assert.equal(overlayOf(p), TINT, 'the login brings the tint');
+  p.moveTo(new core.Location(...SQUARE));
+  f.tick();
+  assert.equal(overlayOf(p), null);
+});
+
+test('leaving the invaded Varrock closes only the tint: the walk out keeps its fade, and another overlay stays', (t) => {
+  const walked = invaded(t);
+  walked.p.setLocation(new core.Location(3918, 4906, 0));
+  walked.tick(5);
+  assert.deepEqual([at(walked.p), overlayOf(walked.p)], [[3214, 3434, 0], FADE]);
+
+  const other = invaded(t);
+  other.p.getPacketSender().sendSubInterface(ATMOSPHERE, FADE, 1);
+  other.p.moveTo(new core.Location(...SQUARE));
+  other.tick();
+  assert.equal(overlayOf(other.p), FADE, 'the fade of whatever moved the player');
+});

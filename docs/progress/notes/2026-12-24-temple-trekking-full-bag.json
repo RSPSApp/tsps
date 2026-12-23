@@ -1,0 +1,7 @@
+{
+  "item": "Minigames/Temple Trekking",
+  "note": "2026-12-24, branch fix/trek-snake-hides-full-bag: skinning a swamp snake with too little room no longer loses hides; what does not fit lands under the player. Verified by server/tests/temple-trekking-full-bag.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/tests/temple-trekking-full-bag.test.cjs"
+  ]
+}

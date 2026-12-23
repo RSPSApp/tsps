@@ -1,0 +1,9 @@
+{
+  "item": "Holiday & seasonal events/Christmas events",
+  "note": "2026-12-23, branch holiday/christmas-2026: the 2026 event, A Change of Claus, is playable from start to finish in its live window (16 December 2026 to 13 January 2027): decorating the square, Santa's letter, the five-letter lock, the children's presents, the invasion cutscene, the Magic dust and the rewards, with snow over Varrock. Dialogue is the Wiki transcript's; the people, scenery, varbits, models and map squares come from OpenRS2 cache 2807. The calendar no longer repeats Christmas 2025 in 2026, as live runs one event; its progress and rewards are kept, and finishing the 2026 event unlocks them at Diango. Verified in game through the agent MCP and by server/tests/christmas-2026-event.test.cjs. Chosen without a source: two of Anti-Santa's tiles, the cutscene's camera, paths and length, and the timing of 'Moo!' (server/docs/christmas-2026-source.md). Not built: the winter outfits of other NPCs and snow in RuneLite. Scheduling is proposed as done: a forced window opens and closes both events without leftovers. The other three tasks stay in-progress because earlier Christmas events are not covered.",
+  "implementedIn": [
+    "server/plugins/world/ChangeOfClaus.plugin.js",
+    "server/docs/christmas-2026-source.md",
+    "server/tests/christmas-2026-event.test.cjs"
+  ]
+}

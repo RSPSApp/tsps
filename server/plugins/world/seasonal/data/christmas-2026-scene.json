@@ -1,0 +1,71 @@
+{
+  "_source": "server/docs/christmas-2026-source.md says where each value comes from, and which ones have no source.",
+  "actors": [
+    { "role": "start", "symbol": "xmas26_anti_santa_start_multi", "x": 3214, "y": 3436, "face": "SOUTH", "wander": 0 },
+    { "role": "decorating", "symbol": "xmas26_anti_santa_decorating_multi", "x": 3217, "y": 3422, "face": "SOUTH", "wander": 0 },
+    { "role": "presentsBox", "symbol": "xmas26_anti_santa_presents_box_multi", "x": 3234, "y": 3434, "face": "SOUTH", "wander": 0 },
+    { "role": "house", "symbol": "xmas26_anti_santa_house_multi", "x": 3238, "y": 3413, "face": "SOUTH", "wander": 0 },
+    { "role": "square", "symbol": "xmas26_anti_santa_minion_conversation_multi", "x": 3217, "y": 3430, "face": "EAST", "wander": 0 },
+    { "role": "felix", "symbol": "xmas26_child_1", "x": 3220, "y": 3386, "face": "SOUTH", "wander": 2 },
+    { "role": "madeline", "symbol": "xmas26_child_2", "x": 3187, "y": 3407, "face": "SOUTH", "wander": 2 },
+    { "role": "roland", "symbol": "xmas26_child_3", "x": 3261, "y": 3401, "face": "SOUTH", "wander": 2 },
+    { "role": "angela", "symbol": "xmas26_child_not_moo_multi", "x": 3238, "y": 3413, "face": "SOUTH", "wander": 2 },
+    { "role": "angelaMoo", "symbol": "xmas26_child_moo_multi", "x": 3238, "y": 3413, "face": "SOUTH", "wander": 2 },
+    { "role": "icefiend", "symbol": "xmas26_minion_icefiend_multi", "x": 3219, "y": 3430, "face": "WEST", "wander": 0 },
+    { "role": "spider", "symbol": "xmas26_minion_spider_multi", "x": 3243, "y": 3404, "face": "SOUTH", "wander": 2 },
+    { "role": "crab", "symbol": "xmas26_minion_crab_multi", "x": 3207, "y": 3408, "face": "SOUTH", "wander": 2 }
+  ],
+  "moo": { "text": "Moo!", "ticks": 15 },
+  "supplies": {
+    "respawn": 100,
+    "items": [
+      { "symbol": "xmas26_chocchip_crunchies", "tiles": [[3189, 3405], [3222, 3385], [3262, 3400], [3236, 3413]] },
+      { "symbol": "beer", "tiles": [[3188, 3405], [3221, 3385], [3261, 3400], [3236, 3412]] }
+    ]
+  },
+  "lock": { "code": "JOLLY", "dataset": "xmas26_combination_lock_dataset_alphabetic", "datasetId": 17370, "digits": [5, 6, 4, 3, 9] },
+  "letter": {
+    "firstLine": 3,
+    "lines": [
+      "I see that you are trying to help Anti-Santa learn what",
+      "Christmas is about, thank you. I am very busy delivering",
+      "presents around Gielinor. I would greatly appreciate your help",
+      "with delivering the presents to the children around Varrock. I",
+      "hope this can help Anti-Santa understand the meaning of",
+      "Christmas. You can find the crate of presents to the east of",
+      "Varrock Square, near a fountain. It is magically sealed to",
+      "prevent any mischievous Anti-Santas from interfering with it."
+    ]
+  },
+  "cutscene": {
+    "sourceChunk": [402, 422],
+    "size": 13,
+    "bounds": [3216, 3319, 3376, 3479, 0],
+    "player": [3258, 3428, 0],
+    "camera": { "from": [3261, 3428, 500], "lookAt": [3272, 3428, 100] },
+    "marchTicks": 9,
+    "cast": [
+      { "symbol": "xmas26_minion_icefiend_cutscene", "from": [3276, 3428], "to": [3267, 3428] },
+      { "symbol": "xmas26_minion_spider_cutscene", "from": [3278, 3428], "to": [3269, 3428] },
+      { "symbol": "xmas26_minion_spider_cutscene", "from": [3277, 3429], "to": [3268, 3429] },
+      { "symbol": "xmas26_minion_spider_cutscene", "from": [3279, 3430], "to": [3270, 3430] },
+      { "symbol": "xmas26_minion_crab_cutscene", "from": [3280, 3429], "to": [3271, 3429] },
+      { "symbol": "xmas26_minion_crab_cutscene", "from": [3279, 3427], "to": [3270, 3427] },
+      { "symbol": "xmas26_minion_crab_cutscene", "from": [3281, 3426], "to": [3272, 3427] }
+    ]
+  },
+  "rewards": {
+    "title": "A Change of Claus",
+    "scroll": ["Wrapping paper", "A set of pyjamas"],
+    "farewell": "The Old School team wishes you a Happy Holidays!",
+    "model": "xmas26_sleepy_pyjamas_top",
+    "typeModel": "santa_hat",
+    "items": ["xmas26_wrapping_paper", "xmas26_sleepy_pyjamas_top", "xmas26_sleepy_pyjamas_bottoms"],
+    "tradeables": [
+      "cert_red_partyhat", "cert_yellow_partyhat", "cert_blue_partyhat", "cert_green_partyhat", "cert_purple_partyhat",
+      "cert_white_partyhat", "cert_santa_hat", "cert_christmas_cracker"
+    ],
+    "tradeableAmount": 2,
+    "tradeablePlaySeconds": 86400
+  }
+}

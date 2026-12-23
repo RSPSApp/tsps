@@ -45,7 +45,8 @@ same glyph and the same special at the same time. Health is each player's own. T
 its hitpoints locked; a player's hits come off their own 500 (`pmoon_boss_hp`, the boss HUD, and
 the Moon's head bar on the tick they hit), and so does what they deal it without attacking: a ring
 of recoil or of suffering, Vengeance, a thrall (`combat:locked-damage`; Wiki, each Moon's page:
-"The ring of recoil now correctly loses charges against the boss"; no recording has any of them). A kill sets `pmoon_boss_hide_npc` for that player,
+"The ring of recoil now correctly loses charges against the boss"; recording 1693 shows
+recoil on all three, as at ticks 2686-2688; none shows Vengeance, or what a thrall's hit does). A kill sets `pmoon_boss_hide_npc` for that player,
 which turns the Moon into its empty form (13485-13487) for them alone. The pieces of a special
 (jaguars, pools, ice blocks, ice floors, storms, braziers, clones, the shield) are each player's
 own: owner-only NPCs and locs only they are sent. No recording has a second player in an arena,

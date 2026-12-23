@@ -133,3 +133,43 @@ test("Recipe for Disaster's Murphy sees a cat in the inventory, and no cat in a 
     });
   }
 });
+
+test("cat ears put their own menu before her talk, with a cat and without", async (t) => {
+  const EARS = "MENU[Select an Option]: Show the Sphinx your cat ears.|Talk about something else.";
+  for (const [name, ears] of [["cat ears", I.CAT_EARS], ["hell cat ears", I.HELL_CAT_EARS]]) await t.test(name, async (s) => {
+    const wear = (f) => f.player.getEquipment().setItem(core.Equipment.HEAD_SLOT, item(ears));
+    const f = setUp(s, { stage: 70, prepare: wear });
+    const shown = await f.ask(["Show the Sphinx your cat ears."]);
+    assert.equal(shown[0].toLowerCase(), EARS.toLowerCase());
+    assert.ok(has(shown, "Paw-don me, I have something to show mew."), JSON.stringify(shown));
+    assert.ok(shown.at(-1).includes("You should leave, before I deliver retribution for your actions."), JSON.stringify(shown));
+    const other = await f.ask(["Talk about something else.", SPARE]);
+    assert.ok(has(other, "The Sphinx hands you an amulet of catspeak."), JSON.stringify(other));
+    const alone = await setUp(s, { stage: 70, cat: null, prepare: wear }).ask(["Talk about something else."]);
+    assert.ok(has(alone, REFUSAL), JSON.stringify(alone));
+  });
+});
+
+test("while Bob waits with her in Dragon Slayer II, something else is her own talk, with a cat and without", async (t) => {
+  const dream = (s, cat) => setUp(s, { stage: 70, cat, prepare: (f) => {
+    h.quest("dragon_slayer_ii").setStage(f.player, 7);
+    f.player.setAttribute("dragon-slayer-ii:dream-progress", 1);
+  } });
+  await t.test("with a cat", async (s) => {
+    const f = dream(s, I.PET_CAT);
+    const lines = await f.ask(["Talk about something else.", SPARE]);
+    assert.ok(has(lines, "Ah, how interesting... a cat."), JSON.stringify(lines));
+    assert.equal(carried(f, AMULET), 1);
+  });
+  await t.test("without a cat", async (s) => {
+    const lines = await dream(s, null).ask(["Talk about something else."]);
+    assert.ok(has(lines, REFUSAL) && !has(lines, "Ah, how interesting"), JSON.stringify(lines));
+  });
+  await t.test("and her help with Bob's memories goes as before", async (s) => {
+    const f = dream(s, null);
+    f.player.getEquipment().setItem(core.Equipment.AMULET_SLOT, item(AMULET));
+    const lines = await f.ask(["Ask the Sphinx for help with Bob's memories."]);
+    assert.ok(has(lines, "Bob was just telling me about your dungeon."), JSON.stringify(lines));
+    assert.equal(f.player.getAttribute("dragon-slayer-ii:dream-progress"), 2);
+  });
+});

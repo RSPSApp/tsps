@@ -560,6 +560,9 @@ test('stage 0 to completion through the registered handlers and transcripts', ()
     expected(15);
 
     object(harness, p, O.GNOME_STATUE_7, 'Investigate');
+    drive(p);
+    object(harness, p, O.GNOME_STATUE_7, 'Investigate');
+    assert.equal(p.messages.at(-1), 'You have already activated the statue.');
     object(harness, p, O.CUPBOARD_68, 'Search');
     object(harness, p, O.GNOME_CRATES_2, 'Search');
     object(harness, p, O.FIRE_REMAINS_8, 'Investigate');

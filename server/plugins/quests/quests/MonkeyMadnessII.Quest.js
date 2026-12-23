@@ -385,6 +385,7 @@ module.exports = function registerMonkeyMadnessIIQuest(api) {
   const TREE_UP_ID = ObjectIdentifiers.TREE_122; // 28657, floor 2 -> 3
   const TREE_DOWN_ID = ObjectIdentifiers.TREE_124; // 28660, floor 3 -> 2
   const STATUE_ID = ObjectIdentifiers.GNOME_STATUE_7; // 28670
+  const turnedStatue = new WeakSet();
   const CUPBOARD_IDS = new Set([
     ObjectIdentifiers.CUPBOARD_68, // 28664, closed
     ObjectIdentifiers.CUPBOARD_69, // 28665, open
@@ -1604,7 +1605,16 @@ const CRASH_OUTSIDE = new Location(2026, 5611, 0); // where the cavern's entranc
         player.sendMessage("The statue seems to be fixed to the floor.");
         return;
       }
-      player.sendMessage("You turn the gnome statue; something clicks nearby.");
+      // Both texts are the ones Quest Helper reads from live (MonkeyMadnessII.java, openedCupboard); no recording has them.
+      // Kept for the login only: after a relog the guide needs the box again.
+      if (turnedStatue.has(player)) {
+        player.sendMessage("You have already activated the statue.");
+        return;
+      }
+      turnedStatue.add(player);
+      const { DialogueChainBuilder, StatementDialogue } = api.core;
+      player.getDialogueManager().startDialogues(new DialogueChainBuilder()
+        .add(new StatementDialogue(0, "You turn the statue and hear a clicking sound in the room.")));
       return;
     }
     if (CUPBOARD_IDS.has(objectId) && (option === "Open" || option === "Search")) {

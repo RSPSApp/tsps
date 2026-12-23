@@ -1,10 +1,12 @@
 /**
  * The two ways the Cloister Bell wakes the Guardians, by ticks from the bell (_bell in the data):
- * - Quick-start: 2 ticks on both stand where their statues stood, and come for the player from there;
+ * - Quick-start: the player is held for 2 ticks, with nothing shown; then both stand where their
+ *   statues stood, and come for the player from there;
  * - Ring: the entrance is played out. The player is held with the bell's message up, the camera
  *   goes to the roof's far side, the gargoyles appear beyond their plinths, fly and leap onto them,
  *   and the player is let go as they turn to fight.
- * What the player clicks during the entrance does nothing, but a prayer: that is switched as it ends.
+ * What the player clicks while held does nothing, up to and on the tick the hold ends, but a prayer:
+ * that is switched as it ends, and the first one takes Ring's message down.
  */
 const Common = require("./Common.GrotesqueGuardians");
 
@@ -14,7 +16,7 @@ const PRAYER_BOOK = "prayerbook";
 const PRAYER_ORBS = ["orbs:prayerbutton", "orbs_nomap:prayerbutton", "orbs_osm:prayerbutton"];
 const HELD_INTERFACES = ["inventory", "wornitems", "magic_spellbook"];
 
-/** The players held by an entrance: the roof, and the prayer clicks kept for its end. */
+/** The players held: the roof, Ring's entrance or not, its message still up, the hold over this tick, and the prayer clicks kept for then. */
 const held = new Map();
 
 /** A gargoyle beyond its plinth, turned toward it: nobody's to attack, and staying there. */
@@ -59,14 +61,17 @@ function wake(roof, quick) {
     action();
   });
   if (quick) {
+    hold(roof, data.bell.quick.standTicks);
     at(data.bell.quick.standTicks, () => {
+      letGo(roof);
       roof.standGuardians();
       roof.start(data.bell.quick);
     });
     return;
   }
   const { ring } = data.bell;
-  hold(roof);
+  hold(roof, ring.freeTicks);
+  showEntrance(roof.player);
   at(ring.cameraTicks, () => {
     roof.tempest = true;
     camera(roof.player);
@@ -87,7 +92,7 @@ function wake(roof, quick) {
     }
   });
   at(ring.freeTicks, () => {
-    release(roof);
+    letGo(roof);
     roof.start(ring);
   });
 }
@@ -105,14 +110,18 @@ function fovClamp(player, value) {
   player.getPacketSender().sendVarbit(Common.core.CacheDefinitions.getVarbitId(FOV_CLAMP), value);
 }
 
-/** Held with the bell's message, which has nothing to continue. */
-function hold(roof) {
+function hold(roof, ticks) {
   const { player } = roof;
-  const { ActionDialogue, DialogueChainBuilder, StatementDialogue } = Common.core;
-  held.set(player, { roof, prayers: [] });
+  held.set(player, { roof, entrance: false, message: false, over: false, prayers: [] });
   player.getMovementQueue().reset().setBlockMovement(true);
   player.getCombat().holdFullStall(true);
-  player.delayFor(Common.data.bell.ring.freeTicks);
+  player.delayFor(ticks);
+}
+
+/** Ring's view and message, which has nothing to continue. */
+function showEntrance(player) {
+  const { ActionDialogue, DialogueChainBuilder, StatementDialogue } = Common.core;
+  Object.assign(held.get(player), { entrance: true, message: true });
   // Before the box, as recorded: the client sizes the view for the clamp as the box opens and closes.
   fovClamp(player, 1);
   player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(
@@ -120,7 +129,25 @@ function hold(roof) {
   ));
 }
 
-/** The entrance over, or the roof left during it: the player and the camera are their own again. */
+function closeMessage(player, hold) {
+  if (!hold.message) return;
+  hold.message = false;
+  player.getDialogueManager().reset();
+  player.getPacketSender().sendInterfaceRemoval();
+}
+
+/** The hold ends this tick, once the player's clicks of the tick are in: live drops those too (freeHeld). */
+function letGo(roof) {
+  const hold = held.get(roof.player);
+  if (hold?.roof === roof) hold.over = true;
+}
+
+function freeHeld({ player }) {
+  const hold = held.get(player);
+  if (hold?.over) release(hold.roof);
+}
+
+/** The hold over, or the roof left during it: the player and the camera are their own again. */
 function release(roof) {
   const { player } = roof;
   const hold = held.get(player);
@@ -129,10 +156,11 @@ function release(roof) {
   player.getMovementQueue().setBlockMovement(false);
   player.getCombat().releaseFullStall();
   player.endDelay();
-  fovClamp(player, 0);
-  player.getPacketSender().sendCameraReset();
-  player.getDialogueManager().reset();
-  player.getPacketSender().sendInterfaceRemoval();
+  if (hold.entrance) {
+    fovClamp(player, 0);
+    player.getPacketSender().sendCameraReset();
+    closeMessage(player, hold);
+  }
   if (player.isRegistered() && !player.isLoggingOut() && player.getHitpoints() > 0) hold.prayers.forEach((packet) => pray(player, packet));
 }
 
@@ -148,7 +176,7 @@ function button({ buttonNum, opId }) {
 }
 
 let ids = null;
-/** Prayer clicks wait for the entrance's end; the inventory's, worn items' and spells' are dropped. */
+/** Prayer clicks wait for the hold's end; the inventory's, worn items' and spells' are dropped. */
 function holdButtons(event) {
   const { player, packet } = event;
   const hold = held.get(player);
@@ -160,13 +188,16 @@ function holdButtons(event) {
     orbs: new Set(PRAYER_ORBS.map((name) => cache.getComponentId(name)).filter(Number.isInteger)),
   };
   const prayer = packet.groupId === ids.book || (ids.orbs.has(packet.widgetId) && button(packet) === 1);
-  if (prayer) hold.prayers.push(packet);
+  if (prayer) {
+    hold.prayers.push(packet);
+    closeMessage(player, hold);
+  }
   if (prayer || ids.groups.has(packet.groupId)) event.handled = true;
 }
 
 /** The message stays up: closing it does not end the entrance. */
 function holdBox(event) {
-  if (held.has(event.player)) event.handled = true;
+  if (held.get(event.player)?.message) event.handled = true;
 }
 
 function isHeld(player) {
@@ -176,6 +207,7 @@ function isHeld(player) {
 function attach(api) {
   api.onCustomEvent("player:widget-action", holdButtons);
   api.onCustomEvent("interface:close", holdBox);
+  api.onPlayerProcess(freeHeld);
 }
 
 module.exports = { attach, wake, release, isHeld, perch, land };

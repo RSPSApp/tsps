@@ -13,6 +13,7 @@ const { CachePipeline } = require("../dist/game/cache/CachePipeline");
 const { PluginManager: PM } = require("../dist/plugins/PluginManager");
 const { Player } = require("../dist/game/entity/impl/player/Player");
 const { PlayerSession } = require("../dist/net/PlayerSession");
+const { ClientConnection } = require("../dist/net/NetworkBuilder");
 const { AreaManager } = require("../dist/game/model/areas/AreaManager");
 const { NpcDefinitionLoader } = require("../dist/game/definition/loader/impl/NpcDefinitionLoader");
 const { ObjectDefinition } = require("../dist/game/definition/ObjectDefinition");
@@ -61,7 +62,10 @@ function onRoof(t) {
   player.setAutoRetaliate(false);
   const sender = player.getPacketSender();
   sender.sendConfig(KILLS_VARP, 5);
-  const f = { player, roof: Roof.goUp(player), sent: [], rung: null };
+  const connection = new ClientConnection(transport);
+  connection.player = player;
+  player.getSession().setTurnPacketProcessor(() => connection.processTurnPackets());
+  const f = { player, connection, roof: Roof.goUp(player), sent: [], rung: null };
   const note = (...entry) => f.sent.push([f.rung === null ? null : now() - f.rung, ...entry]);
   for (const name of ["sendVarbit", "sendInterfaceRemoval", "sendCameraMoveTo", "sendCameraLookAt", "sendCameraReset"]) {
     const send = sender[name].bind(sender);
@@ -115,14 +119,35 @@ const messageUp = (f) => f.player.getPacketSender().isChatboxHeld();
 /** A click as the client's packet reaches the plugins; whether one took it. */
 const click = (f, event, packet) => { const input = { player: f.player, packet, handled: false }; PM.emitCustomEvent(event, input); return input.handled; };
 
+/** A walk click from the client, handled on the next tick. */
+const walkTo = (f, x, y) => f.connection.dispatch([{ type: "move", worldX: x, worldY: y, modifierFlags: 0, run: false }]);
+/** The prayer book's Protect from Melee, as a click's packet. */
+function meleePrayer(f) {
+  const { CacheDefinitions, PrayerHandler } = core;
+  const book = CacheDefinitions.getInterfaceId("prayerbook");
+  const childId = [...Array(60).keys()].find((child) => {
+    PrayerHandler.togglePrayer(f.player, child);
+    const on = praying(f);
+    PrayerHandler.deactivatePrayers(f.player);
+    return on;
+  });
+  assert.ok(childId >= 0, "the prayer book's Protect from Melee");
+  return { groupId: book, childId, widgetId: (book << 16) | childId, buttonNum: 1, slot: -1 };
+}
+const praying = (f) => core.PrayerHandler.isActivated(f.player, core.PrayerHandler.PROTECT_FROM_MELEE);
+const inventoryClick = () => ({ groupId: 149, childId: 0, widgetId: 149 << 16, buttonNum: 1, slot: 0 });
+const isHeld = (f) => f.player.getMovementQueue().isMovementBlocked();
+
 test("Quick-start: they stand in their statues' place at 2, turn to the player at 3, Dawn attacks at 5 and Dusk walks at 6", (t) => {
   const f = onRoof(t);
   ring(f, t, "Quick-start");
   assert.equal(messageUp(f), false, "no message");
-  assert.equal(f.player.getMovementQueue().isMovementBlocked(), false, "not held");
+  assert.ok(isHeld(f), "held at 0");
   toTick(f, 1);
+  assert.ok(isHeld(f), "held at 1");
   assert.ok(!f.roof.dusk, "not yet");
   toTick(f, 2);
+  assert.deepEqual([isHeld(f), f.player.getCombat().isHeldStall(), f.player.isDelayed()], [false, false, false], "free at 2");
   const { dusk, dawn } = f.roof;
   assert.deepEqual(statues(f), [[2, DUSK_STATUE, 1], [2, DAWN_STATUE, 1]]);
   assert.deepEqual([dusk.getId(), at(dusk), dawn.getId(), at(dawn)], [DUSK, [1689, 4573], DAWN, [1701, 4573]]);
@@ -140,8 +165,46 @@ test("Quick-start: they stand in their statues' place at 2, turn to the player a
   assert.deepEqual(at(dusk), [1690, 4574]);
   toTick(f, 10);
   assert.deepEqual(anims(f, DUSK), [[10, Common.ids.seqs.duskSlashDefensive]]);
-  assert.deepEqual([sentAt(f, "sendCameraMoveTo"), sentAt(f, "sendCameraReset")], [[], []]);
+  assert.deepEqual([sentAt(f, "sendCameraMoveTo"), sentAt(f, "sendCameraReset"), sentAt(f, "sendInterfaceRemoval")], [[], [], []]);
+  assert.deepEqual(sentAt(f, "sendVarbit").filter(([, id]) => id === FOV_CLAMP), []);
 });
+
+test("Quick-start: walk clicks on ticks 0 to 2 are dropped and the first step is on 3", async (t) => {
+  const f = onRoof(t);
+  ring(f, t, "Quick-start");
+  const from = at(f.player);
+  for (const ticks of [1, 2]) {
+    await walkTo(f, from[0], from[1] - 4);
+    toTick(f, ticks);
+    assert.deepEqual(at(f.player), from, `still at ${ticks}`);
+  }
+  tick(f);
+  assert.deepEqual(at(f.player), from, "a click on 2 is not kept for 3");
+  // A second bell's worth: the click for tick 3 itself.
+  const g = onRoof(t);
+  ring(g, t, "Quick-start");
+  toTick(g, 2);
+  await walkTo(g, from[0], from[1] - 4);
+  toTick(g, 3);
+  assert.notDeepEqual(at(g.player), from, "the first step");
+});
+
+for (const ticks of [0, 1]) {
+  test(`Quick-start: a prayer clicked after tick ${ticks} is switched at 2, and other clicks do nothing`, async (t) => {
+    const f = onRoof(t);
+    const prayer = meleePrayer(f);
+    ring(f, t, "Quick-start");
+    toTick(f, ticks);
+    assert.ok(click(f, "player:widget-action", prayer));
+    assert.ok(click(f, "player:widget-action", inventoryClick()));
+    assert.equal(f.player.getArea().canTeleport(f.player, 20), false, "no teleport");
+    assert.equal(praying(f), false);
+    toTick(f, 2);
+    assert.equal(praying(f), true);
+    assert.equal(click(f, "player:widget-action", inventoryClick()), false, "free again");
+    assert.deepEqual(sentAt(f, "sendInterfaceRemoval"), []);
+  });
+}
 
 test("Ring: the entrance plays out with the player held, and the fight and its time start at 22", (t) => {
   const f = onRoof(t);
@@ -188,29 +251,28 @@ test("Ring: the entrance plays out with the player held, and the fight and its t
   assert.deepEqual(at(dusk), [1690, 4574]);
 });
 
-test("Ring: clicks during the entrance do nothing, but a prayer's is switched as it ends", (t) => {
+test("Ring: clicks during the entrance do nothing, but a prayer's takes the message down and is switched as it ends", (t) => {
   const f = onRoof(t);
-  const { CacheDefinitions, PrayerHandler } = core;
+  const prayer = meleePrayer(f);
   ring(f, t, "Ring");
   toTick(f, 3);
-  const book = CacheDefinitions.getInterfaceId("prayerbook");
-  const childId = [...Array(60).keys()].find((child) => {
-    PrayerHandler.togglePrayer(f.player, child);
-    const on = PrayerHandler.isActivated(f.player, PrayerHandler.PROTECT_FROM_MELEE);
-    PrayerHandler.deactivatePrayers?.(f.player);
-    return on;
-  });
-  assert.ok(childId >= 0, "the prayer book's Protect from Melee");
-  assert.ok(click(f, "player:widget-action", { groupId: book, childId, widgetId: (book << 16) | childId, buttonNum: 1, slot: -1 }));
-  assert.ok(click(f, "player:widget-action", { groupId: CacheDefinitions.getInterfaceId("inventory"), childId: 0, widgetId: 149 << 16, buttonNum: 1, slot: 0 }));
+  assert.ok(click(f, "player:widget-action", inventoryClick()));
   assert.ok(click(f, "interface:close"), "the message can't be closed");
+  assert.ok(messageUp(f), "still up");
+  assert.ok(click(f, "player:widget-action", prayer));
+  assert.equal(messageUp(f), false, "the prayer's click closes it");
+  assert.deepEqual(sentAt(f, "sendInterfaceRemoval"), [[3]]);
+  assert.ok(isHeld(f), "the hold goes on");
   assert.equal(click(f, "player:widget-action", { groupId: 164, childId: 55, widgetId: (164 << 16) | 55, buttonNum: 1, slot: -1 }), false, "the side tabs still open");
   assert.ok(f.player.getCombat().isHeldStall(), "clicks on the world are dropped");
   assert.equal(f.player.getArea().canTeleport(f.player, 20), false, "no teleport");
   toTick(f, 21);
-  assert.equal(PrayerHandler.isActivated(f.player, PrayerHandler.PROTECT_FROM_MELEE), false);
+  assert.ok(isHeld(f));
+  assert.equal(praying(f), false);
   toTick(f, 22);
-  assert.equal(PrayerHandler.isActivated(f.player, PrayerHandler.PROTECT_FROM_MELEE), true);
+  assert.equal(praying(f), true);
+  assert.deepEqual(sentAt(f, "sendInterfaceRemoval"), [[3]], "nothing left to close");
+  assert.deepEqual(sentAt(f, "sendCameraReset"), [[22]]);
   assert.equal(f.player.getArea().canTeleport(f.player, 20), null, "free to teleport again");
 });
 

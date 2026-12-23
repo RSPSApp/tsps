@@ -86,7 +86,7 @@
     "upTicks": 5,
     "downTicks": 3
   },
-  "_bell": "rsprox.net: the player slashes the bell and the bell loc swings with synth sound 3879 (delay 20). Quick-start (22 bells in 2189, 2194, 2201, 2205, 2214, 2216, 2219 and 2224) and Ring (12 bells in 100, 1143, 1144, 1754 and 1863) each ran the same to the tick every time. Ticks are from the bell; dawnAttackTicks and duskWalkTicks from the fight's start, which is standTicks and freeTicks, where the kill's time starts too. The gargoyles' tiles and angles beyond their plinths are echo.arena's. turnTicks is when they turn to the player (from the fight's start for Quick-start).",
+  "_bell": "rsprox.net: the player slashes the bell and the bell loc swings with synth sound 3879 (delay 20). Quick-start (22 bells in 2189, 2194, 2201, 2205, 2214, 2216, 2219 and 2224) and Ring (12 bells in 100, 1143, 1144, 1754 and 1863) each ran the same to the tick every time. Ticks are from the bell; dawnAttackTicks and duskWalkTicks from the fight's start, which is standTicks and freeTicks, where the kill's time starts too. The player is held until standTicks and freeTicks, that tick's clicks dropped too (first steps at 3 and 23); prayers clicked meanwhile are switched then, and the first one closes Ring's message (1754 t4961). The gargoyles' tiles and angles beyond their plinths are echo.arena's. turnTicks is when they turn to the player (from the fight's start for Quick-start).",
   "bell": {
     "sound": 3879,
     "soundDelay": 20,

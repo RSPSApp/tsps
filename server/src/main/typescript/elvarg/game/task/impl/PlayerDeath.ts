@@ -120,6 +120,13 @@ export class PlayerDeathTask extends Task {
                     const pluginShouldDropItems =
                         PluginManager.emitShouldDropItemsOnDeath(this.player, this.killer ?? null);
                     this.loseItems = pluginShouldDropItems ?? true;
+                    // `player:death-dangerous` { player, killer, itemsLost, dangerous, groupDangerous }: whether the death
+                    // counts against a Hardcore Ironman, and against the Hardcore groups and Hardcore Worlds, which count
+                    // some that are safe for him. As a rule those that lose items; content that says otherwise (a raid
+                    // that takes the items itself) answers here, before a death hook moves the player.
+                    const danger = { player: this.player, killer: this.killer ?? null, itemsLost: this.loseItems,
+                        dangerous: this.loseItems, groupDangerous: this.loseItems };
+                    PluginManager.emitCustomEvent("player:death-dangerous", danger);
                     const deathPosition = this.player.getLocation();
                     // `player:death-bones` may move where the death's drops fall (`location`): a deck goes with its boat.
                     // A death hook that takes the respawn also takes the player out of their area.
@@ -183,6 +190,8 @@ export class PlayerDeathTask extends Task {
                         player: this.player,
                         killer: this.killer ?? null,
                         itemsLost: this.loseItems,
+                        dangerous: danger.dangerous,
+                        groupDangerous: danger.dangerous || danger.groupDangerous,
                         area: deathArea,
                     });
 

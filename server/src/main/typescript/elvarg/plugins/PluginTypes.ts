@@ -665,7 +665,7 @@ export interface PluginCanUnequipEvent {
 export interface PluginPlayerDeathEvent {
   player: any;
   killer: any;
-  /** Whether the player lost items (a dangerous death); false for a safe one (minigames). */
+  /** Whether the death itself took items; false in a safe place (minigames) and where the content takes them later (raids). */
   itemsLost?: boolean;
   handled: boolean;
 }

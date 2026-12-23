@@ -14,6 +14,7 @@ module.exports = function registerTheBloodMoonRises(api) {
   const { registerQuest, loadTranscripts, startTranscript } = require("../QuestRuntime");
   const { createQuestScenes } = require("../QuestScenes");
   const { handleDrakanDodgeRoll } = require("../bmr/DrakanDodgeRoll.TheBloodMoonRises");
+  const calledOffDeath = require("../bmr/Death.TheBloodMoonRises");
   const refinery = require("../bmr/Refinery.TheBloodMoonRises")(api, stage);
   require("../bmr/FinalCastleDeposit.TheBloodMoonRises")(api);
   require("../bmr/CastleMap.TheBloodMoonRises")(api);
@@ -1088,6 +1089,8 @@ module.exports = function registerTheBloodMoonRises(api) {
     // Wiki: death in the Wyrd fight returns the player outside with all items intact.
     event.preventDeath = true;
     encounter.finished = true;
+    player.setHitpoints(player.getSkillManager().getMaxLevel(api.core.Skill.HITPOINTS));
+    calledOffDeath(api, player);
     clearWyrdPools(encounter, false);
     api.removeNpc(encounter.boss);
     player.getCombat()?.getHitQueue?.().clear?.();
@@ -1095,7 +1098,6 @@ module.exports = function registerTheBloodMoonRises(api) {
     area.leave(player, false);
     wyrdEncounters.delete(area);
     player.setAttribute(WYRD_AREA_ATTRIBUTE, null);
-    player.setHitpoints(player.getSkillManager().getMaxLevel(api.core.Skill.HITPOINTS));
     player.moveTo(new Location(3506, 9838, 0));
     player.sendMessage("The Wyrd knocks you unconscious. You wake outside the laboratory with your belongings intact.");
   }
@@ -2051,6 +2053,7 @@ module.exports = function registerTheBloodMoonRises(api) {
     player.getSkillManager().setCurrentLevel(Skill.PRAYER,
       player.getSkillManager().getMaxLevel(Skill.PRAYER), true);
     fight.finished = true;
+    calledOffDeath(api, player);
     api.removeNpc(fight.boss);
     area.leave(player, false);
     drakanEncounters.delete(area);

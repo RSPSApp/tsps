@@ -87,6 +87,13 @@ level 60 and 89% at 99, for 1,000 Hunter XP and a damaged tail, or an undamaged 
 (Wiki). A miss leaves the bare boulder, free to set again. The banana goes either way, and with Dismantle (ours).
 Not built: a caught monkey is hidden for a while instead of walking on while its tail grows back.
 
+### The Stronghold's gorillas (Chapter IV)
+
+Four tortured gorillas (7097) come in for the player once Nieve is recruited. Recording 920747 (revision 243, rsprox.com)
+shows one appear at (2438, 3455) and walk to the player a tile a tick, then fight; ours: the other three come in
+beside it, and they go on walking until they are within six tiles, wherever the player stands. They are the player's
+own, gone on logout, and a logged-out player gets them again when talking to Nieve.
+
 ### Glough (Chapter V)
 
 Glough attacks every six ticks. Melee (4666) lands one tick after the swing, with a splash

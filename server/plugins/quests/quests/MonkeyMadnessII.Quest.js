@@ -472,11 +472,13 @@ module.exports = function registerMonkeyMadnessIIQuest(api) {
     new Location(2207, 5474, 0),
     new Location(2209, 5474, 0),
   ];
+  // Recorded (rsprox.com 920747, revision 243): a Stronghold gorilla (7097) appears at (2438, 3455) and walks to the
+  // player, one tile a tick. The other three stand beside it (ours: that recording shows one).
   const STRONGHOLD_GORILLA_TILES = [
-    new Location(2436, 3518, 0),
-    new Location(2439, 3516, 0),
-    new Location(2437, 3512, 0),
-    new Location(2432, 3510, 0),
+    new Location(2438, 3455, 0),
+    new Location(2440, 3455, 0),
+    new Location(2440, 3457, 0),
+    new Location(2438, 3457, 0),
   ];
   const CRASH_LANDING = new Location(2130, 5645, 0);
   const CRASH_ZONE = { minX: 2050, maxX: 2167, minY: 5640, maxY: 5695, levels: [0] };
@@ -831,6 +833,42 @@ module.exports = function registerMonkeyMadnessIIQuest(api) {
       if (alive(existing)) return existing;
       return spawnOwnerNpc(player, STRONGHOLD_GORILLA_ID, tile);
     }).filter(Boolean);
+    assaultStronghold(player);
+  }
+
+  /** Recording 920747: the gorilla walks to the player a tile a tick, then fights; it does not wait where it came in. */
+  const STRONGHOLD_ASSAULT_REACH = 6;
+  const assaulting = new WeakSet(), engaged = new WeakSet();
+  function assaultStronghold(player) {
+    if (assaulting.has(player)) return;
+    assaulting.add(player);
+    const { Task, TaskManager, PathFinder } = api.core;
+    TaskManager.submit(new (class extends Task {
+      execute() {
+        const gorillas = npcs.get(player)?.stronghold.filter(alive) ?? [];
+        if (!player.isRegistered() || !gorillas.length || stageOf(player) !== STAGE_NIEVE_RECRUITED) {
+          assaulting.delete(player);
+          for (const gorilla of gorillas) gorilla.setScriptedMovement(false);
+          this.stop();
+          return;
+        }
+        for (const gorilla of gorillas) {
+          const at = gorilla.getLocation(), to = player.getLocation();
+          const near = at.getZ() === to.getZ() && Math.max(Math.abs(at.getX() - to.getX()), Math.abs(at.getY() - to.getY())) <= STRONGHOLD_ASSAULT_REACH;
+          if (near) {
+            if (!engaged.has(gorilla)) {
+              engaged.add(gorilla);
+              gorilla.setScriptedMovement(false);
+              gorilla.setSpawnPosition(at); // the leash it would otherwise keep to where it came in
+              gorilla.getCombat().attack(player);
+            }
+          } else if (gorilla.getMovementQueue().size() === 0) {
+            gorilla.setScriptedMovement(true);
+            PathFinder.calculateWalkRoute(gorilla, to.getX(), to.getY());
+          }
+        }
+      }
+    })(1, false));
   }
 
   function spawnDemonicGlough(player) {

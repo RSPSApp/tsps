@@ -576,7 +576,9 @@ test('a door open across a region boundary is re-applied once as either region l
     assert.ok(RegionManager.reloadRegion(east));
     h.regionLoaded(east);
     assert.equal(mapCopies(1536, x + 1, y), 1, 'reloading the open leaf\'s region puts it back once');
-    assert.equal(clipAt(x + 1, y), openClip);
+    // The cache's own wall on the last column (979) flags this tile too, as it did before the door was put there. Opening the
+    // door took that flag off with the door's, and the neighbour's objects put it back on the reload.
+    assert.equal(clipAt(x + 1, y), openClip | 128);
     h.submitted.at(-1).execute();
     assert.equal(mapCopies(1536, x + 1, y), 0);
     assert.equal(mapCopies(1535, x, y), 1);

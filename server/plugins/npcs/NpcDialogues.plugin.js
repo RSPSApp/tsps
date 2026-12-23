@@ -12,7 +12,7 @@
  * lines that no longer apply (e.g. handing over an item the player does not have), a
  * mutable `text` to fill in blanks, optional bound scene `actors` for overhead lines, and
  * an `after` callback run once the player continues
- * past it. A message step's "npc-dialogue:action" (`kind: "message"`) can set
+ * past it; `steps` play right after the line (a box the Wiki leaves out). A message step's "npc-dialogue:action" (`kind: "message"`) can set
  * `box: { items }` (one or two item ids) to show it as an item box, as OSRS shows
  * hand-outs, instead of a chat message, `steps` to replace the box with transcript
  * lines (a refusal the Wiki writes as speech), and `after` to run once the player continues past
@@ -1472,7 +1472,7 @@ function startDialogue(api, event, steps, branches = {}, context = {}) {
         // timing (RSProx 20261121T071043 ticks 88-92, Legends' guards).
         const next = rest[0];
         if (!isPlayer && !hold && !step.steps?.length && pages.length === 1 && typeof request.after !== "function"
-          && !(Number.isInteger(request.pauseTicks) && request.pauseTicks > 0)
+          && !(Number.isInteger(request.pauseTicks) && request.pauseTicks > 0) && !request.steps?.length
           && next?.presentation === "overhead" && (next.npc ?? next.text) === speech) {
           // Not in the chain (the action below sends it), so it takes no chain index.
           const line = new NpcDialogue(-1, speakerId, pages[0], speakerName, expression, (request.side ?? step.side) === "right" ? 217 : 231);
@@ -1495,12 +1495,13 @@ function startDialogue(api, event, steps, branches = {}, context = {}) {
         const pause = Number.isInteger(request.pauseTicks) && request.pauseTicks > 0 ? request.pauseTicks : 0;
         // `after` (set by a line handler) runs once the player continues past the line,
         // before the conversation carries on: a teleport the wiki only narrates, say.
-        if (step.steps?.length || typeof request.after === "function" || pause) {
+        const added = Array.isArray(request.steps) ? request.steps : [];
+        if (step.steps?.length || typeof request.after === "function" || pause || added.length) {
           chain.add(new ActionDialogue(index++, { execute: () => {
             const current = manager.getCurrent?.();
             request.after?.();
             if (current && manager.getCurrent() !== current) return;
-            if (!pause) return run(rest, currentRecord);
+            if (!pause) return run([...added, ...rest], currentRecord);
             const waiting = new ActionDialogue(0, { execute: () => {} }, true);
             const idle = new DialogueChainBuilder();
             idle.add(waiting);
@@ -1512,7 +1513,7 @@ function startDialogue(api, event, steps, branches = {}, context = {}) {
             api.core.TaskManager.submit(new api.core.CountdownTask(player, pause, () => {
               // Another conversation or interface took over during the pause: it owns the chat now.
               if (cancelled || manager.getCurrent?.() !== waiting) return;
-              run(rest, currentRecord);
+              run([...added, ...rest], currentRecord);
             }));
           } }));
           startChain(chain);

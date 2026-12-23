@@ -90,6 +90,7 @@ module.exports = function registerFishingContestQuest(api) {
   const BOTH_DWARVES = "Vestri/Austri";
   const BONZO_NPC_ID = NpcIdentifiers.BONZO;
   const GATE_VARIANT = "entering-the-competition-clicking-on-the-gate";
+  const GARLIC_ALREADY_VARIANT = "the-contest-searching-the-pipe-after-stuffing-garlic-in-it";
   const MORRIS_PAGE = "Morris";
   const BONZO_PAGE = "Bonzo";
   const GATE_WITHOUT_PASS_VARIANT = "standard-dialogue-entering-the-gate";
@@ -895,7 +896,7 @@ module.exports = function registerFishingContestQuest(api) {
     if (event.objectId !== WALL_PIPE_OBJECT_ID || !inHemenster(event.object.getLocation())) return false;
     event.handled = true;
     if (garlicPlaced(event.player)) {
-      event.player.sendMessage("I shoved some garlic up here.");
+      startTranscript(api, event.player, BONZO_NPC_ID, PAGE, GARLIC_ALREADY_VARIANT);
       return;
     }
     startTranscript(api, event.player, BONZO_NPC_ID, PAGE, "the-contest-searching-the-wall-pipe");
@@ -910,7 +911,8 @@ module.exports = function registerFishingContestQuest(api) {
       return;
     }
     if (garlicPlaced(player)) {
-      player.sendMessage("I shoved some garlic up here.");
+      // Ours: the Wiki has this line for searching the pipe, and none for a second clove.
+      startTranscript(api, player, BONZO_NPC_ID, PAGE, GARLIC_ALREADY_VARIANT);
       return;
     }
     startTranscript(api, player, BONZO_NPC_ID, PAGE, "the-contest-putting-the-garlic-into-the-wall-pipe",

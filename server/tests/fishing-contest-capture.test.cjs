@@ -521,3 +521,14 @@ test("Bonzo's Pay after the win says so in the chat and takes nothing", async (t
     assert.deepEqual([held(f, h.core.ItemIdentifiers.COINS), h.stage(f)], [10, stage]);
   }
 });
+
+// Wiki, Transcript:Fishing Contest, "Searching the pipe after stuffing garlic in it". Not in any public recording that could be read.
+test("the player says the garlic is in the pipe already, and a second clove is kept", async (t) => {
+  const { ItemIdentifiers: I } = h.core;
+  for (const act of [(f) => h.clickObject(f, PIPE.objectId, [PIPE.x, PIPE.y]),
+    (f) => h.dispatch(f, { type: "item_on_object", itemId: I.GARLIC, slot: 0, widgetId: 149 << 16, ...PIPE })]) {
+    const f = actor(t, { stage: 3, items: [I.GARLIC], at: [2638, 3445, 0] });
+    assert.deepEqual(await h.converse(f, () => act(f)), ["PLAYER: I shoved some garlic up here."]);
+    assert.equal(held(f, I.GARLIC), 1);
+  }
+});

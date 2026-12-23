@@ -54,6 +54,7 @@ Vestri: `4562c610668e49d4937365bd039b972d` (t460-1020), `3c2b27edff574d7d80fbd9f
   not ask again until the next login; 2053 stays on for a player who walks off from his reply until that answer opens the gate or they log in.
 - Bonzo's Pay after the win gives the Wiki's chat line (Transcript:Bonzo). The Wiki has it under "After Fishing Contest"; using it
   from the trophy on is ours.
+- "I shoved some garlic up here." is the player speaking (OSRS Wiki, Transcript:Fishing Contest), not a chat line. Not recorded.
 
 ## Runs
 

@@ -16,12 +16,27 @@ const REACH_LADDER = 828;
 const TRAPDOOR_OPEN_SOUND = 91;
 const PRISON_DOOR_SOUND = 1631; // lockeddoor
 
+/**
+ * How long a scripted walk is given: the distance to its tile (the longer of the two sides) and two ticks more, or
+ * nothing for someone already there. Five public recordings agree for the King, the player and the guard
+ * (docs/quests/grand-tree/README.md, "Scripted walks").
+ */
+function walkTicks(from, [x, y]) {
+  const distance = Math.max(Math.abs(from.getX() - x), Math.abs(from.getY() - y));
+  return distance ? distance + 2 : 0;
+}
+
 /** Under the Grand Tree with the King (t10204-10222 down, t10346-10356 up). */
 const FOUNDATIONS = {
   trapdoor: { closed: 2446, open: 2445, x: 2463, y: 3497, z: 0, type: 22, face: 0 },
+  kingAbove: [2464, 3498, 0],
+  kingBelow: [2464, 9898, 0],
   above: [2464, 3497, 0],
   below: [2463, 9896, 0],
   ladder: [2464, 9897, 0],
+  ladderLoc: [2463, 9897, 0],
+  /** From the landing below to the player's first line there. */
+  talkTicks: 6,
 };
 
 /** Glough's arrest and the cell (t11147-11190). */
@@ -29,8 +44,13 @@ const ARREST = {
   guard: 1433, // grandtree_spawnedguard
   guardFrom: [2477, 3462, 1],
   guardTo: [2479, 3463, 1],
+  /** Where he comes up for a player west of the ladder; one recording shows it (9fc75a7e tick 3313). */
+  guardWest: [2475, 3462, 1],
   ladder: [2477, 3463, 1],
+  ladderLoc: [2475, 3463, 1],
   cell: [2464, 3496, 3],
+  /** How far one let out can have run before the next line. */
+  cellRange: 8,
   kingFrom: [2467, 3495, 3],
   kingAtDoor: [2465, 3496, 3],
   kingAside: [2465, 3495, 3],
@@ -45,17 +65,29 @@ const ESCAPE = {
   pilot: 6091,
 };
 
-/** The foreman takes the player to his office (t11400-11421). */
+/**
+ * The foreman takes the player to his office (t11401-11421; 84756ca9 ticks 3618-3638): ticks from the continue of
+ * "Follow me.".
+ */
 const OFFICE = {
   walk: [3001, 3047, 0],
+  fadesOut: 2, // and the player sets off
+  arrives: 5,
   arrival: [2955, 3033, 0],
+  /** The corners of the player's walk through the office, a tile a tick from the tick after they arrive. */
+  route: [[2957, 3034], [2955, 3032], [2954, 3031], [2954, 3025]],
   foremanFrom: [2954, 3031, 0],
-  seat: [2954, 3025, 0],
+  foremanSeat: [2954, 3024, 0],
+  fadesIn: 7,
+  foremanWalks: 8,
+  turns: 19,
+  speaks: 20,
 };
 
-/** Femi's cart into the stronghold (t11606-11614). */
+/** Femi's cart into the stronghold (t11607-11614; 3c2b27ed ticks 7055-7062). */
 const CART = {
   boarding: [2461, 3379, 0],
+  faces: [2460, 3379, 0],
   inside: [2459, 3409, 0],
   femi: [2458, 3409, 0],
   cart: { id: 308, x: 2458, y: 3410, z: 0, type: 10, face: 0 }, // cart_boxes
@@ -94,8 +126,8 @@ module.exports = function createGrandTreeScenes(api, { onPrisonKing, onReleased,
   const kings = new WeakMap();
   const leftovers = new WeakMap();
   const cartFemis = new WeakMap();
-  /** The world tick until which Glough's arrest holds the player (the guard's climb, then the escort). */
-  const arrests = new WeakMap();
+  /** Players Glough's arrest is holding (the guard's climb, then the escort). */
+  const arrests = new WeakSet();
   /** Players with Femi's boxes in hand. */
   const lifting = new WeakSet();
 
@@ -128,50 +160,113 @@ module.exports = function createGrandTreeScenes(api, { onPrisonKing, onReleased,
     }));
   }
 
-  /** Down: the King says "Down here." as the trapdoor opens, the player climbs in and the talk goes on below. */
+  /**
+   * A scene the player is held through: `step(tick)` runs once a tick, at once for tick 0, until it returns true; then
+   * they are let go and `done` runs. No click or teleport of theirs gets through, so every step is a held one. If
+   * anything else moves, kills or logs them out the scene stops, they are let go and `gone` runs. Its task is keyed by
+   * no one: whatever cancels a player's own tasks would leave them held.
+   */
+  function heldScene(player, step, { done, gone } = {}) {
+    const movement = player.getMovementQueue().reset().setBlockMovement(true);
+    const generation = movement.getBlockMovementGeneration();
+    const area = player.getPrivateArea();
+    let tick = 0;
+    let last;
+    const finish = (then) => {
+      movement.clearHeldStep();
+      if (movement.getBlockMovementGeneration() === generation) movement.setBlockMovement(false);
+      then?.();
+    };
+    const play = () => {
+      const over = step(tick++) === true;
+      last = player.getLocation().clone();
+      return over;
+    };
+    if (play()) return finish(done);
+    api.core.TaskManager.submit(new (class extends api.core.Task {
+      execute() {
+        const at = player.getLocation();
+        const here = player.isRegistered() && !player.isDyingReturn() && player.getHitpoints() > 0
+          && player.getPrivateArea() === area && at.getZ() === last.getZ() && at.getDistance(last) <= 1;
+        if (here && !play()) return;
+        this.stop();
+        finish(here ? done : gone);
+      }
+    })(1));
+  }
+
+  /** Sends an NPC to a tile a scene waits for, and returns the ticks the scene gives him. */
+  function sendNpc(npc, tile) {
+    const ticks = npc ? walkTicks(npc.getLocation(), tile) : 0;
+    if (ticks) {
+      npc.setScriptedMovement(true); // or his wandering takes him off again
+      npc.getMovementQueue().reset().addCheckpoint(loc(tile));
+    }
+    return ticks;
+  }
+
+  /**
+   * The same for a scene that starts from a continue. NPCs move before a player's packets are read, so his first step
+   * is taken here: live's is on that tick (e8be9229 ticks 1062 and 1955). A scene's own task runs before the NPCs
+   * move, so one sent from there steps in his own turn.
+   */
+  function sendNpcOnContinue(npc, tile) {
+    const ticks = sendNpc(npc, tile);
+    const queue = npc?.getMovementQueue();
+    if (ticks && !queue.steppedThisWorldCycle()) queue.process();
+    return ticks;
+  }
+
+  /** Down: the King walks to the trapdoor and says "Down here." as it opens, and the player follows him in. */
   function foundationsDown(event, king, npcId) {
     const { player } = event;
     event.handled = event.end = true;
-    player.getMovementQueue().reset().setBlockMovement(true);
-    later(player, 5, () => {
-      king?.forceChat("Down here.");
-      const { trapdoor } = FOUNDATIONS;
-      // Ours: the capture leaves before it shuts; it closes once the player is below.
-      restoreLater(trapdoor, swap(trapdoor, trapdoor.closed, trapdoor.open, trapdoor.face),
-        trapdoor.open, trapdoor.closed, trapdoor.face, 9);
-      player.getPacketSender().sendSoundEffect(TRAPDOOR_OPEN_SOUND, 1, 0);
-      walk(player, FOUNDATIONS.above);
-    });
-    later(player, 11, () => {
-      player.getMovementQueue().setBlockMovement(true);
-      player.setPositionToFace(new Location(FOUNDATIONS.trapdoor.x, FOUNDATIONS.trapdoor.y, 0));
-      player.performAnimation(new Animation(REACH_FLOOR));
-    });
-    later(player, 12, () => player.moveTo(loc(FOUNDATIONS.below)));
-    later(player, 18, () => {
-      player.getMovementQueue().setBlockMovement(false);
-      const below = nearby(player, npcId);
-      startTranscript(api, player, npcId, PAGE, "the-dying-tree-foundations-cutscene", null, below);
+    const { trapdoor } = FOUNDATIONS;
+    const speaks = sendNpcOnContinue(king, FOUNDATIONS.kingAbove);
+    let reaches;
+    heldScene(player, (tick) => {
+      if (tick < speaks) return false;
+      if (tick === speaks) {
+        king?.setScriptedMovement(false);
+        king?.setPositionToFace(new Location(trapdoor.x, trapdoor.y, 0));
+        king?.forceChat("Down here.");
+        reaches = tick + walkTicks(player.getLocation(), FOUNDATIONS.above);
+        // Ours: no recording stays to see it shut; it closes once the player is below.
+        restoreLater(trapdoor, swap(trapdoor, trapdoor.closed, trapdoor.open, trapdoor.face),
+          trapdoor.open, trapdoor.closed, trapdoor.face, reaches - tick + 4);
+        player.getPacketSender().sendSoundEffect(TRAPDOOR_OPEN_SOUND, 1, 0);
+      }
+      if (tick < reaches) stepTowards(player, FOUNDATIONS.above);
+      if (tick === reaches) player.setPositionToFace(new Location(trapdoor.x, trapdoor.y, 0));
+      if (tick === reaches + 1) player.performAnimation(new Animation(REACH_FLOOR));
+      if (tick === reaches + 2) player.moveTo(loc(FOUNDATIONS.below));
+      return tick === reaches + 2 + FOUNDATIONS.talkTicks;
+    }, {
+      done: () => startTranscript(api, player, npcId, PAGE, "the-dying-tree-foundations-cutscene", null, nearby(player, npcId)),
+      gone: () => king?.setScriptedMovement(false),
     });
   }
 
-  /** Up: "Up here.", the player walks to the ladder, reaches and is back beside the trapdoor. */
+  /** Up: the King walks to the ladder and says "Up here."; the player follows him up, back beside the trapdoor. */
   function foundationsUp(event, npcId) {
     const { player } = event;
     event.handled = event.end = true;
-    player.getMovementQueue().reset().setBlockMovement(true);
-    later(player, 4, () => {
-      nearby(player, npcId)?.forceChat("Up here.");
-      walk(player, FOUNDATIONS.ladder);
-    });
-    later(player, 9, () => {
-      player.getMovementQueue().setBlockMovement(true);
-      player.performAnimation(new Animation(REACH_LADDER));
-    });
-    later(player, 10, () => {
-      player.getMovementQueue().setBlockMovement(false);
-      player.moveTo(loc(FOUNDATIONS.above));
-    });
+    const king = nearby(player, npcId);
+    const speaks = sendNpcOnContinue(king, FOUNDATIONS.kingBelow);
+    let reaches;
+    heldScene(player, (tick) => {
+      if (tick === speaks) {
+        king?.setScriptedMovement(false);
+        king?.setPositionToFace(loc(FOUNDATIONS.ladderLoc));
+        king?.forceChat("Up here.");
+        reaches = tick + 1 + walkTicks(player.getLocation(), FOUNDATIONS.ladder);
+      }
+      if (tick > speaks && tick < reaches) stepTowards(player, FOUNDATIONS.ladder);
+      if (tick === reaches) player.setPositionToFace(loc(FOUNDATIONS.ladderLoc));
+      if (tick === reaches + 1) player.performAnimation(new Animation(REACH_LADDER));
+      if (tick === reaches + 2) player.moveTo(loc(FOUNDATIONS.above));
+      return tick === reaches + 2;
+    }, { gone: () => king?.setScriptedMovement(false) });
   }
 
   function nearby(player, npcId) {
@@ -186,49 +281,77 @@ module.exports = function createGrandTreeScenes(api, { onPrisonKing, onReleased,
     // already standing there rather than calling a second one.
     let guard = (leftovers.get(player) ?? []).find((npc) => npc?.getId?.() === ARREST.guard && npc.isRegistered?.());
     if (!guard) {
-      guard = api.spawnNpc({ id: ARREST.guard, x: ARREST.guardFrom[0], y: ARREST.guardFrom[1], z: ARREST.guardFrom[2],
+      const playerX = player.getLocation().getX();
+      const from = playerX < ARREST.guardFrom[0] ? ARREST.guardWest : ARREST.guardFrom;
+      guard = api.spawnNpc({ id: ARREST.guard, x: from[0], y: from[1], z: from[2],
         wanderRadius: 0, owner: player, ownerOnly: true });
       if (!guard) return;
       guard.__skipDefaultRespawn = true;
       leftovers.set(player, [...(leftovers.get(player) ?? []), guard]);
-      guard.getMovementQueue().addCheckpoint(loc(ARREST.guardTo));
+      // He stops short of a player in his way; one already beside the ladder has him where he came up.
+      const [guardX, guardY, guardZ] = ARREST.guardTo;
+      const stopX = Math.min(guardX, playerX - 1);
+      if (stopX > from[0]) {
+        guard.setScriptedMovement(true);
+        guard.getMovementQueue().addCheckpoint(loc([stopX, guardY, guardZ])); // the tick after he appears
+      }
     }
-    holdForArrest(player, 5);
-    event.wait = (resume) => later(player, 5, () => {
+    const comes = walkTicks(player.getLocation(), ARREST.guardFrom);
+    event.wait = (resume) => arrest(player, (tick) => tick === comes, () => {
       guard.setPositionToFace(player.getLocation());
       resume();
     });
   }
 
-  /**
-   * Ours: no capture clicks during these waits (the chat is closed); a click on Glough would start his talk
-   * again, so the arrest holds the player until "Come with me!" and again until the cell.
-   */
-  function holdForArrest(player, ticks) {
-    arrests.set(player, api.core.World.getProcessCycle() + ticks);
+  /** A part of the arrest: the player is held, and a click on Glough or his guard starts nothing. */
+  function arrest(player, step, done) {
+    arrests.add(player);
+    heldScene(player, step, {
+      done: () => {
+        arrests.delete(player);
+        done();
+      },
+      gone: () => {
+        arrests.delete(player);
+        clearLeftovers(player);
+        player.getDialogueManager().reset(); // the talk holding for "Come with me!"
+      },
+    });
   }
 
   function arresting(player) {
-    return (arrests.get(player) ?? -1) > api.core.World.getProcessCycle();
+    return arrests.has(player);
   }
 
-  /** "You are escorted...": the player walks to the ladder, climbs and is in the cell; the King comes. */
+  /**
+   * "You are escorted...": the player goes to the ladder and up to the cell; the King comes. The guard goes to the
+   * ladder first, unless the player is right next to him: then he stands, though the wait for his walk is the same.
+   * Inferred from five recordings (docs/quests/grand-tree/README.md, "The arrest"): he stands in the four with the
+   * player a tile away and walks in the one with them four tiles away.
+   */
   function escort(event) {
     const { player } = event;
     event.handled = event.end = true;
-    player.getMovementQueue().reset().setBlockMovement(true);
-    holdForArrest(player, 13);
-    // Held steps, a tile a tick, so a click on the way can't pull the player off the guard's route.
-    for (let tick = 6; tick < 12; tick++) later(player, tick, () => stepTowards(player, ARREST.ladder));
-    later(player, 12, () => {
-      player.performAnimation(new Animation(REACH_LADDER));
-    });
-    later(player, 13, () => {
+    const guard = (leftovers.get(player) ?? []).find((npc) => npc?.getId?.() === ARREST.guard && npc.isRegistered?.());
+    const starts = (guard ? walkTicks(guard.getLocation(), ARREST.ladder) : 0) + 1;
+    const reaches = starts + walkTicks(player.getLocation(), ARREST.ladder);
+    if (guard && player.getLocation().getDistance(guard.getLocation()) > 1) sendNpcOnContinue(guard, ARREST.ladder);
+    arrest(player, (tick) => {
+      if (tick >= starts && tick < reaches) stepTowards(player, ARREST.ladder);
+      if (tick === reaches) player.setPositionToFace(loc(ARREST.ladderLoc));
+      if (tick === reaches + 1) player.performAnimation(new Animation(REACH_LADDER));
+      if (tick < reaches + 2) return false;
       clearLeftovers(player);
       player.moveTo(loc(ARREST.cell));
-      player.getMovementQueue().setBlockMovement(false);
-    });
-    later(player, 16, () => kingComes(player, () => onPrisonKing?.(player, kings.get(player))));
+      return true;
+    }, () => later(player, 3, () => {
+      if (byCell(player)) kingComes(player, () => onPrisonKing?.(player, kings.get(player)));
+    }));
+  }
+
+  /** Whether the player is still up by the cell: a teleport out of it leaves the King's talk behind. */
+  function byCell(player) {
+    return player.getHitpoints() > 0 && player.getLocation().getDistance(loc(ARREST.cell)) <= ARREST.cellRange;
   }
 
   function stepTowards(player, [x, y]) {
@@ -249,6 +372,7 @@ module.exports = function createGrandTreeScenes(api, { onPrisonKing, onReleased,
       king.getMovementQueue().addCheckpoint(loc(ARREST.kingAtDoor));
     }
     later(player, 4, () => {
+      if (!byCell(player)) return removePrisonKing(player);
       kings.get(player)?.setPositionToFace(player.getLocation());
       then();
     });
@@ -268,8 +392,12 @@ module.exports = function createGrandTreeScenes(api, { onPrisonKing, onReleased,
     player.getPacketSender().sendSoundEffect(PRISON_DOOR_SOUND, 1, 0);
     event.wait = (resume) => {
       later(player, 1, () => kings.get(player)?.moveTo(loc(ARREST.kingAside)));
-      later(player, 2, () => walk(player, ARREST.outside));
+      later(player, 2, () => {
+        // One who has already walked out keeps walking (9fc75a7e ticks 3342-3345).
+        if (player.getLocation().equals(loc(ARREST.cell))) walk(player, ARREST.outside);
+      });
       later(player, 3, () => {
+        if (!byCell(player)) return removePrisonKing(player);
         onReleased?.(player);
         resume();
       });
@@ -323,25 +451,40 @@ module.exports = function createGrandTreeScenes(api, { onPrisonKing, onReleased,
   /** "You follow the Foreman to his office": a walk, the fade, the office, and his questions. */
   function followForeman(event) {
     const { player } = event;
-    event.wait = (resume) => {
-      later(player, 3, () => {
-        scenes.fade(player, true);
-        walk(player, OFFICE.walk);
-      });
-      later(player, 6, () => {
-        player.getMovementQueue().reset();
-        player.moveTo(loc(OFFICE.arrival));
-        onOffice?.(player, OFFICE.foremanFrom);
-      });
-      // The walks start a tick after the move, as the capture's do (t11407, the foreman t11409).
-      later(player, 7, () => walk(player, OFFICE.seat));
-      later(player, 9, () => onOffice?.(player, OFFICE.foremanFrom)?.getMovementQueue().addCheckpoint(loc(OFFICE.seat)));
-      later(player, 8, () => scenes.fade(player, false));
-      later(player, 21, () => {
-        player.getMovementQueue().reset();
-        resume();
-      });
+    const corners = [...OFFICE.route];
+    let dark = false;
+    let foreman = null;
+    const fade = (out) => {
+      dark = out;
+      scenes.fade(player, out);
     };
+    event.wait = (resume) => heldScene(player, (tick) => {
+      if (tick === OFFICE.fadesOut) fade(true);
+      if (tick >= OFFICE.fadesOut && tick < OFFICE.arrives) stepTowards(player, OFFICE.walk);
+      if (tick === OFFICE.arrives) {
+        player.moveTo(loc(OFFICE.arrival));
+        foreman = onOffice?.(player, OFFICE.foremanFrom);
+      }
+      if (tick > OFFICE.arrives && corners.length) {
+        const [x, y] = corners[0];
+        if (player.getLocation().getX() === x && player.getLocation().getY() === y) corners.shift();
+        if (corners.length) stepTowards(player, corners[0]);
+      }
+      if (tick === OFFICE.fadesIn) fade(false);
+      if (tick === OFFICE.foremanWalks) sendNpc(foreman, OFFICE.foremanSeat);
+      if (tick === OFFICE.turns) player.setPositionToFace(loc(OFFICE.foremanSeat));
+      return tick === OFFICE.speaks;
+    }, {
+      done: () => {
+        foreman?.setScriptedMovement(false); // a wrong answer has him attack
+        resume();
+      },
+      gone: () => {
+        foreman?.setScriptedMovement(false);
+        if (dark) fade(false);
+        player.getDialogueManager().reset();
+      },
+    });
   }
 
   /** Runs `callback` after `ticks` whoever is still online: a world loc goes back even if its lifter logged out. */
@@ -402,16 +545,16 @@ module.exports = function createGrandTreeScenes(api, { onPrisonKing, onReleased,
   /** Femi's cart: the player walks to it, climbs in and is dropped inside the gate, Femi and the cart beside them. */
   function femiCart(event) {
     const { player } = event;
-    event.wait = (resume) => {
-      player.getMovementQueue().reset().setBlockMovement(true);
-      later(player, 1, () => walk(player, CART.boarding));
-      later(player, 7, () => {
-        player.getMovementQueue().setBlockMovement(true);
-        player.performAnimation(new Animation(REACH_LADDER));
-      });
-      later(player, 8, () => {
-        player.moveTo(loc(CART.inside));
-        player.getMovementQueue().setBlockMovement(false);
+    const reaches = walkTicks(player.getLocation(), CART.boarding);
+    event.wait = (resume) => heldScene(player, (tick) => {
+      if (tick < reaches) stepTowards(player, CART.boarding);
+      if (tick === reaches) player.setPositionToFace(loc(CART.faces));
+      if (tick === reaches + 1) player.performAnimation(new Animation(REACH_LADDER));
+      if (tick === reaches + 2) player.moveTo(loc(CART.inside));
+      return tick === reaches + 2;
+    }, {
+      gone: () => player.getDialogueManager().reset(),
+      done: () => {
         const femi = api.spawnNpc({ id: NpcIdentifiers.FEMI, x: CART.femi[0], y: CART.femi[1], z: CART.femi[2],
           wanderRadius: 0, owner: player, ownerOnly: true });
         if (femi) {
@@ -428,8 +571,8 @@ module.exports = function createGrandTreeScenes(api, { onPrisonKing, onReleased,
           clearLeftovers(player);
         });
         resume();
-      });
-    };
+      },
+    });
   }
 
   function isCartFemi(player, npc) {

@@ -58,6 +58,7 @@ module.exports = function registerGettingAheadQuest(api) {
   const CLAY_HEAD_ITEM_ID = ItemIdentifiers.CLAY_HEAD; // 25145
   const FUR_HEAD_ITEM_ID = ItemIdentifiers.FUR_HEAD; // 25146
   const BLOODY_HEAD_ITEM_ID = ItemIdentifiers.BLOODY_HEAD; // 25147
+  const SCROLL_HEAD_ITEM_ID = 25151; // the head on the reward scroll; an unnamed cache item, so no generated constant
   const NEILANS_JOURNAL_ITEM_ID = ItemIdentifiers.NEILANS_JOURNAL; // 25152
   const PLANK_ITEM_ID = ItemIdentifiers.PLANK; // 960
   const NEEDLE_ITEM_ID = ItemIdentifiers.NEEDLE; // 1733
@@ -1351,9 +1352,13 @@ module.exports = function registerGettingAheadQuest(api) {
       { skillId: Skill.CRAFTING.getIndex(), amount: CRAFTING_XP, label: "Crafting" },
       { skillId: Skill.CONSTRUCTION.getIndex(), amount: CONSTRUCTION_XP, label: "Construction" },
     ],
-    scrollItemId: COINS_ITEM_ID,
+    // The jingle, model and lines of the public recordings (docs/quests/getting-ahead/README.md).
+    scrollItemId: SCROLL_HEAD_ITEM_ID,
+    scrollItemZoom: 400,
+    scrollItemPosition: [78, 128],
+    completionJingleId: 154,
     rewardItemLabel: "3,000 Coins",
-    otherRewards: ["Access to a tannery in the Kebos Lowlands"],
+    otherRewards: ["Kebos Tannery Access"],
     buildJournal,
     onReward: grantRewards,
   });

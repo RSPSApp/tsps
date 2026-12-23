@@ -1300,7 +1300,7 @@ function dropFor(player, npc, npcId, location, damagers = []) {
   pluginApi.emitCustomEvent("npc-drops:location", where);
   const landed = [];
   const items = placeDrops(player, drops, where.location, where.public === true ? { public: true } : {}, where.area, landed);
-  keepForExit(player, landed, where);
+  keepForExit(landed, where.exit);
   reportLoot(player, npcId, drops);
   // After every `npc-drops:generated` listener ran and the loot lies on the ground: `items` are the placed piles,
   // for a plugin that takes them through the ground pickup path (the League minion's auto-loot).
@@ -1355,7 +1355,8 @@ function placeDrops(player, drops, location, placement = {}, area = undefined, l
     if (!validDrop(drop)) {
       continue;
     }
-    const options = drop.ground ? { ...placement, ...drop.ground } : placement;
+    // Loot everyone sees at once (the Chambers of Xeric) is nobody's to keep.
+    const options = { loot: placement.public !== true, ...placement, ...drop.ground };
     let amount = drop.amount;
     if (drop.autoCollect === true || (CURRENCY_IDS.has(drop.itemId) && isWearingRingOfWealth(player) && autoCollectCurrencies(player))) {
       // Into the pack up to the stack cap; anything past it drops to the ground as usual.
@@ -1389,28 +1390,39 @@ function placeDrops(player, drops, location, placement = {}, area = undefined, l
 
 /** A player already on the way out as the loot falls (a teleport under way, a logout) is gone within these ticks. */
 const EXIT_TICKS = 5;
-/** Each instance's fresh loot: [{ piles, exit, cycle }]. */
-const leavable = new WeakMap();
 
-/** Remembers loot that fell in an instance with an `exit`: see {@link instanceClosing}. */
-function keepForExit(player, piles, { area = player.getPrivateArea?.(), exit }) {
-  if (!area || !exit || !piles.length) return;
-  const cycle = pluginApi.core.World.getProcessCycle();
-  const fresh = (leavable.get(area) ?? []).filter((loot) => cycle - loot.cycle <= EXIT_TICKS);
-  leavable.set(area, [...fresh, { piles, exit, cycle }]);
+/** Loot that fell in an instance with an `exit` goes there when it closes: see {@link instanceClosing}. */
+function keepForExit(piles, exit) {
+  if (exit) for (const pile of piles) if (pile.loot) pile.loot.exit = exit;
+}
+
+/** The kills' loot lying in `area` that fell in the EXIT_TICKS before `cycle`, or later. */
+function freshLoot(area, cycle) {
+  return [...pluginApi.core.World.getItems()].filter((pile) => pile?.loot && !pile.isPendingRemoval()
+    && pile.getPrivateArea() === area && cycle - pile.loot.cycle <= EXIT_TICKS);
 }
 
 /** "private-area:closing": loot that has only just fallen goes to its exit, in the open world; older loot goes with the instance. */
 function instanceClosing({ area }) {
-  const loot = leavable.get(area);
-  if (!loot) return;
-  leavable.delete(area);
-  const cycle = pluginApi.core.World.getProcessCycle();
-  const lying = new Set(pluginApi.core.World.getItems());
-  for (const { piles, exit, cycle: fell } of loot) {
-    if (cycle - fell > EXIT_TICKS) continue;
-    for (const pile of new Set(piles)) {
-      if (lying.delete(pile) && !pile.isPendingRemoval() && pile.getPrivateArea() === area) itemOnGroundManager.relocate(pile, exit.clone(), null);
+  for (const pile of freshLoot(area, pluginApi.core.World.getProcessCycle())) {
+    if (pile.loot.exit) itemOnGroundManager.relocate(pile, pile.loot.exit.clone(), null);
+  }
+}
+
+/**
+ * "player:leaving-world": a player leaves from an instance, before it closes or goes on without them. Their own loot that
+ * fell as they began to leave, or while a fight held them, is still theirs: it goes to its exit, or waits for their next
+ * login when the room has none.
+ */
+function ownerLeaves({ player }) {
+  const area = player.getPrivateArea?.();
+  if (!area) return;
+  for (const pile of freshLoot(area, player.leavingSince())) {
+    if (pile.getOwner() !== player.getUsername()) continue;
+    if (pile.loot.exit) itemOnGroundManager.relocate(pile, pile.loot.exit.clone(), null);
+    else {
+      itemOnGroundManager.deregister(pile);
+      player.keepForNextLogin([pile.getItem()]);
     }
   }
 }
@@ -1431,12 +1443,13 @@ function dropLifetime(player, itemId, options, area = player.getPrivateArea?.())
 /**
  * "npc-drops:ground-options" { player, itemId, area?, options? }: the ground options a kill's loot placed by its own
  * plugin (a boss's loot tile, a corpse's pack overflow) should pass to registerLocation, so it gets the monster-drop
- * lifetime as placeDrops gives it. Answered in `options`; `area` is the registerLocation privateArea, if not the player's.
+ * lifetime as placeDrops gives it, and is its killer's to keep as they leave ({@link ownerLeaves}). Answered in
+ * `options`; `area` is the registerLocation privateArea, if not the player's.
  */
 function groundOptions(event) {
   if (!event?.player || !Number.isInteger(event.itemId)) return;
   const area = Object.hasOwn(event, "area") && event.area !== undefined ? event.area : event.player.getPrivateArea?.();
-  event.options = dropLifetime(event.player, event.itemId, event.options ?? {}, area);
+  event.options = { loot: true, ...dropLifetime(event.player, event.itemId, event.options ?? {}, area) };
 }
 
 /**
@@ -1447,7 +1460,7 @@ function groundOptions(event) {
 function placeRolled({ player, drops, location, area, exit, npcId }) {
   const landed = [];
   placeDrops(player, drops, location, {}, area, landed);
-  keepForExit(player, landed, { area, exit });
+  keepForExit(landed, exit);
   if (Number.isInteger(npcId)) reportLoot(player, npcId, drops);
 }
 
@@ -1513,6 +1526,7 @@ module.exports = {
     });
     api.onCustomEvent("npc-drops:place", placeRolled);
     api.onCustomEvent("private-area:closing", instanceClosing);
+    api.onCustomEvent("player:leaving-world", ownerLeaves);
     api.onCustomEvent("npc-drops:ground-options", groundOptions);
     api.onCustomEvent("npc-drops:report", reportRolled);
 

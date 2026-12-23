@@ -1821,13 +1821,13 @@ module.exports = function registerDragonSlayerII(api) {
       const dy = Math.abs(here.getY() - pending.y);
       if (pending.kind === "fireball") {
         const damage = galvekFireballDamage(player.getHitpoints(), Math.max(dx, dy));
-        if (damage > 0) player.getCombat().getHitQueue().addPendingDamage([new HitDamage(damage, HitMask.RED)]);
+        if (damage > 0) player.getCombat().getHitQueue().addPendingDamage([new HitDamage(damage, HitMask.RED).markAttack()]);
       } else if (pending.kind === "hurricane") {
         if (Math.max(dx, dy) <= 1) galvekHurricaneDrain(player);
       } else if (pending.kind === "earth") {
         if (Math.max(dx, dy) <= 1) {
           player.sendMessage("Galvek's earth attack entombs you in stone.");
-          player.getCombat().getHitQueue().addPendingDamage([new HitDamage(30, HitMask.RED)]);
+          player.getCombat().getHitQueue().addPendingDamage([new HitDamage(30, HitMask.RED).markAttack()]);
         } else player.sendMessage("The earth projectile smashes into the deck beside you.");
       }
     }
@@ -1947,7 +1947,7 @@ module.exports = function registerDragonSlayerII(api) {
     wave.hit = true;
     const t = GALVEK_TSUNAMI;
     const damage = t.minDamage + Math.floor(Math.random() * (t.maxDamage - t.minDamage + 1));
-    player.getCombat().getHitQueue().addPendingDamage([new HitDamage(damage, HitMask.RED)]);
+    player.getCombat().getHitQueue().addPendingDamage([new HitDamage(damage, HitMask.RED).markAttack()]);
   }
   function clearGalvekTsunami(area) {
     const wave = area.galvekWave;

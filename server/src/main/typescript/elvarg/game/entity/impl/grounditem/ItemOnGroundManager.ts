@@ -396,14 +396,17 @@ export class ItemOnGroundManager {
         return this.registerLocation(player, item, player.getLocation().clone());
     }
 
-    /** `goesGlobal: false` keeps the stack owner-only; `despawnDelay` replaces {@link DESPAWN_DELAY}; `public` shows it to everyone at once. */
+    /** `goesGlobal: false` keeps the stack owner-only; `despawnDelay` replaces {@link DESPAWN_DELAY}; `public` shows it to everyone at once;
+     * `loot` marks a kill's loot, which its owner keeps on leaving the world soon after (NpcDrops). */
     public static registerLocation(player: Player, item: Item, position: Location, privateArea = player.getPrivateArea(),
-        options: { goesGlobal?: boolean; despawnDelay?: number; public?: boolean; enabledOps?: number } = {}): ItemOnGround {
+        options: { goesGlobal?: boolean; despawnDelay?: number; public?: boolean; enabledOps?: number; loot?: boolean } = {}): ItemOnGround {
         let i = new ItemOnGround(options.public ? State.SEEN_BY_EVERYONE : State.SEEN_BY_PLAYER, player.getUsername(), position, item, options.goesGlobal ?? true,
             -1, privateArea);
         if (options.enabledOps != null) i.setEnabledOps(options.enabledOps);
         if (options.despawnDelay != null) i.setDespawnDelay(options.despawnDelay);
-        return this.register(this.cameFrom(player, i));
+        const pile = this.register(this.cameFrom(player, i));
+        if (options.loot && pile) pile.loot = { cycle: World.getProcessCycle(), exit: pile.loot?.exit ?? null };
+        return pile;
     }
 
     /**

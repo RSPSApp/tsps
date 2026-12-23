@@ -1,5 +1,5 @@
 /** OSRS Wiki fellowship: mercenaries, spy, enriched seed, and seven heroes. */
-module.exports=function registerFellowship({api,stage,advance,held,give,val,play,hit,ATTRIBUTES}){
+module.exports=function registerFellowship({api,stage,advance,held,give,val,play,hit,strike,ATTRIBUTES}){
  const {Area,PrivateArea,Boundary,Location,HitDamage,HitMask,PrayerHandler,World}=api.core;
  const MERCENARIES_ATTRIBUTE='while-guthix-sleeps:mercenaries-defeated', RECRUITS_ATTRIBUTE='while-guthix-sleeps:recruits';
  const SEED_ATTRIBUTE='while-guthix-sleeps:seed-on-counter',FREE_SEED_ATTRIBUTE='while-guthix-sleeps:free-seed',HERB_PICKED_ATTRIBUTE='while-guthix-sleeps:herb-picked';
@@ -50,7 +50,7 @@ module.exports=function registerFellowship({api,stage,advance,held,give,val,play
     if(!n||n.getHitpoints()<=0||n.getArea?.()===null||(n.getIndex&&(n.getIndex()<0||World.getNpcs().get(n.getIndex())!==n))){p.setAttribute(MERCENARIES_ATTRIBUTE,val(p,MERCENARIES_ATTRIBUTE)|(1<<i));return;}
     if(i===2&&n.getHitpoints()<30){p.setAttribute(MERCENARIES_ATTRIBUTE,val(p,MERCENARIES_ATTRIBUTE)|4);api.removeNpc(n);this.enemies[i]=null;return;}
     n.getCombat().getLastAttack().reset();
-    if(this.ticks%5===0){const prayer=i===2?PrayerHandler.PROTECT_FROM_MAGIC:PrayerHandler.PROTECT_FROM_MELEE;hit(p,p.getPrayerActive()[prayer]?0:Math.floor(Math.random()*19));}
+    if(this.ticks%5===0){const prayer=i===2?PrayerHandler.PROTECT_FROM_MAGIC:PrayerHandler.PROTECT_FROM_MELEE;strike(p,p.getPrayerActive()[prayer]?0:Math.floor(Math.random()*19));}
     // Idria also fights; waiting for her is an explicit Wiki route.
     if(this.ticks%8===0)n.getCombat().getHitQueue().addPendingDamage([new HitDamage(8,HitMask.RED)]);
    });

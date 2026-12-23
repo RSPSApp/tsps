@@ -231,7 +231,7 @@ for (const [name, fight] of Object.entries(FIGHTS)) {
         if (counted(v)) break;
         leave();
       }
-      v.ticks(16);
+      v.ticks(way === "logging out" ? 24 : 16); // a hit just before the kill holds them for 16 ticks
       // The quest's island boat is inert from the kill count: a click on that very tick leaves nothing to test.
       if (!go && fight.inert && v.player.getPrivateArea() === from) break;
       assert.ok(v.player.getPrivateArea() !== from, `${what}: gone`);

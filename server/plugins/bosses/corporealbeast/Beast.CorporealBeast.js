@@ -67,7 +67,7 @@ function stomp(npc, players) {
   npc.performAnimation(new Animation(STOMP.anim));
   for (const player of victims) {
     player.sendMessage("You get trampled under the Beast's massive legs.");
-    player.getCombat().getHitQueue().addPendingDamage([new HitDamage(Shared.randomInclusive(STOMP.min, STOMP.max), HitMask.RED)]);
+    player.getCombat().getHitQueue().addPendingDamage([new HitDamage(Shared.randomInclusive(STOMP.min, STOMP.max), HitMask.RED).markAttack()]);
   }
 }
 

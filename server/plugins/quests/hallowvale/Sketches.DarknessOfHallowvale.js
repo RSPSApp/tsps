@@ -1000,7 +1000,7 @@ module.exports = function attachSketches(context) {
     const prayed = PrayerHandler.isActivated(player, PrayerHandler.PROTECT_FROM_MELEE);
     const accurate = !prayed && AccuracyFormulasDpsCalc.rollAccuracy(vanstrom, player, CombatType.MELEE);
     const damage = accurate ? Math.floor(Math.random() * (VANSTROM_MAX_HIT + 1)) : 0;
-    player.getCombat().getHitQueue().addPendingDamage([new HitDamage(damage, damage > 0 ? HitMask.RED : HitMask.BLUE)]);
+    player.getCombat().getHitQueue().addPendingDamage([new HitDamage(damage, damage > 0 ? HitMask.RED : HitMask.BLUE).markAttack()]);
     if (attack.knockout) {
       animate(player, ANIM.KNOCKED_OUT, 40);
       common.sound(player, SOUND.STUNNED, 40);

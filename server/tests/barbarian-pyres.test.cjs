@@ -248,6 +248,12 @@ test("peaceful spirit rewards use the 128-weight table and the 1-in-256 dragon h
   assert.deepEqual(T.rollPeacefulReward(() => rolls.shift() ?? 0), { id: 867, amount: 20 });
 });
 
+test("a boosted helm chance widens the 1-in-256 pre-roll", () => {
+  const rolls = () => { const draws = [3 / 256, 127 / 128, 0]; return () => draws.shift() ?? 0; };
+  assert.deepEqual(T.rollPeacefulReward(rolls(), 5), { id: 11335, amount: 1 });
+  assert.equal(T.rollPeacefulReward(rolls()).id, 867);
+});
+
 test("using magic logs on the site builds a magic pyre even with maple logs carried", () => {
   const f = fixture();
   const p = player({ inventory: { ...CARRY, 1513: 1, 1517: 1, 11338: 1 } });

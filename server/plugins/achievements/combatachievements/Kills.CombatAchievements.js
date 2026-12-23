@@ -52,9 +52,38 @@ function sendKillCount(player, monster) {
   player.getPacketSender().sendConfig(monster.killVarps[0], killCount(player, monster));
 }
 
+/**
+ * The monsters an Echo boss's kill counts for (Raging Echoes, 10 December 2024: "Echo boss kills now count
+ * towards the Kill Count tasks of Combat Achievements"), by echo-boss key. Sol Heredit and the Corrupted
+ * Hunllef are not here: the Colosseum and the Gauntlet report their Echo kills themselves (rsprox.net 1158).
+ */
+const ECHO_MONSTERS = {
+  cerberus: ["Cerberus"], "kalphite-queen": ["Kalphite Queen"],
+  "dagannoth-kings": ["DK: Rex", "DK: Prime", "DK: Supreme"],
+  "thermonuclear-smoke-devil": ["Thermonuclear Smoke Devil"], "grotesque-guardians": ["Grotesque Guardians"],
+  "king-black-dragon": ["King Black Dragon"], hespori: ["Hespori"], amoxliatl: ["Amoxliatl"],
+};
+
+/** The saved Echo kills that count for `name`: added for the tasks only, never to the normal kill count. */
+function echoKills(player, name) {
+  const request = { player };
+  pluginApi?.emitCustomEvent?.("echo-boss:progress", request);
+  let total = 0;
+  for (const [boss, names] of Object.entries(ECHO_MONSTERS)) if (names.includes(name)) total += request.kills?.[boss] ?? 0;
+  return total;
+}
+
+/** "league:echo-statistics" { player }: after an Echo kill's own lines, and at login. */
+function onEchoStatistics({ player }) {
+  for (const name of Object.values(ECHO_MONSTERS).flat()) {
+    const monster = Data.monsterNamed(name);
+    if (monster) checkTasks(player, monster);
+  }
+}
+
 /** Finishes the monster's kill-count tasks its count now reaches. */
 function checkTasks(player, monster, { silent = false } = {}) {
-  const count = killCount(player, monster);
+  const count = killCount(player, monster) + echoKills(player, monster.name);
   for (const task of monster.tasks) {
     if (task.killCount !== null && count >= task.killCount) Progress.complete(player, task, { silent });
   }
@@ -254,8 +283,9 @@ module.exports = function attachKills(api) {
   api.persistAttribute(KILLS_ATTRIBUTE, {});
   api.onNpcDeath(onNpcDeath);
   api.onCustomEvent("combat-achievements:kill", onKill);
+  api.onCustomEvent("league:echo-statistics", onEchoStatistics);
   api.onCustomEvent("combat-achievements:count", onCount);
   api.onCustomEvent("collection-log:category-count", onCollectionLogCount);
 };
 
-Object.assign(module.exports, { KILLS_ATTRIBUTE, counts, killCount, setCount, addKill, checkTasks, onNpcDeath, onKill, onCount, onCollectionLogCount, collectionLogCategories, logKey, restore, reset });
+Object.assign(module.exports, { KILLS_ATTRIBUTE, counts, killCount, setCount, addKill, checkTasks, onNpcDeath, onKill, onEchoStatistics, ECHO_MONSTERS, onCount, onCollectionLogCount, collectionLogCategories, logKey, restore, reset });

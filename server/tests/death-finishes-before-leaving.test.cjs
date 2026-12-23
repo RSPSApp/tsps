@@ -721,6 +721,226 @@ test("a kill that is settled after the limit still pays: on the floor, and the p
   ticks(1);
 });
 
+/** Boss and minigame areas with a logout spot of their own: [name, start, the way in, what a retrieval service holds]. */
+const boss = (file) => require(`../plugins/bosses/${file}`);
+const AREAS = [
+  ["Skotizo", [1662, 10049, 0], (p) => boss("skotizo/Lair.Skotizo").arrive(p)],
+  ["Vardorvis", [1116, 3431, 0], (p) => boss("vardorvis/Site.Vardorvis").enterQuest(p)],
+  ["Phantom Muspah", [2909, 10319, 0], (p) => boss("phantommuspah/Lair.PhantomMuspah").enter(p)],
+  ["Mad Angel", [2539, 2216, 0], (p) => { const C = boss("madangel/Instance.MadAngel"); C.enter(C.open(p)); }],
+  ["the Shellbane gryphon", [3176, 2476, 0], (p) => boss("shellbane/Cave.ShellbaneGryphon").goIn(p)],
+  ["Tempoross", [3137, 2840, 0], (p) => new (require("../plugins/minigames/tempoross/Cove.Tempoross").Cove)().arrive(p, 0)],
+  ["Elvarg", [2848, 9636, 0], (p) => PM.emitCustomEvent("elvarg:enter", { player: p, handled: false })],
+  ["Nex", [2905, 5203, 0], (p) => {
+    const Nex = boss("nex/Instance.Nex");
+    const instance = new Nex.Instance(p);
+    Nex.instances.set(p, instance);
+    instance.addPlayer(p);
+    instance.area.enter(p);
+    p.moveTo(instance.tile(boss("nex/Common.Nex").data.chamber.entry));
+  }, (p) => p.getAttribute("nex:reclaim")],
+  ["the Alchemical Hydra", [1354, 10259, 0], (p) => boss("alchemicalhydra/Lair.AlchemicalHydra").enterLair(p),
+    (p) => boss("alchemicalhydra/Retrieval.AlchemicalHydra").held(p)?.items],
+  ["the Grotesque Guardians", [3426, 3541, 2], (p) => boss("grotesqueguardians/Roof.GrotesqueGuardians").goUp(p),
+    (p) => boss("grotesqueguardians/Retrieval.GrotesqueGuardians").held(p)?.items],
+  // These three save a mark of being inside, which brings a player back in at the login.
+  ["the private Kraken", [3205, 3225, 0], (p) => {
+    const Kraken = boss("kraken/Instance.Kraken");
+    Kraken.enter(Kraken.create(p), p);
+    p.moveTo(new core.Location(2280, 10022, 0));
+  }],
+  ["the private Hueycoatl", [1525, 3296, 0], (p) => {
+    p.getInventory().adds(COINS, 50000);
+    objectAction.executeAction(p, boss("hueycoatl/Shared.Hueycoatl").LOC.FLAG, 1525, 3295, 1);
+    core.TaskManager.processWalkTo(p.getIndex());
+    choosePrompt(p, 2);
+  }],
+  ["the private King Black Dragon", [3067, 10254, 0], (p) => {
+    const Lair = boss("kingblackdragon/Instance.KingBlackDragon");
+    Lair._test.create(p).enter(p);
+    p.moveTo(new core.Location(2271, 4680, 0));
+    p.setAttribute(Lair.PRIVATE_INSIDE_ATTRIBUTE, true);
+  }],
+  ["the Royal Titans", [2950, 9574, 0], (p) => {
+    p.setAttribute("royal-titans:skip-warning", true);
+    const Shared = boss("royaltitans/Shared.RoyalTitans");
+    PM.emitObjectInteraction({ player: p, object: new core.GameObject(Shared.ENTRANCE_OBJECT, p.getLocation().clone(), 10, 0, null),
+      objectId: Shared.ENTRANCE_OBJECT, clickType: 3, location: p.getLocation().clone(), handled: false });
+  }],
+];
+const { ObjectActionPacketListener } = require("../dist/net/packet/impl/ObjectActionPacketListener");
+const objectAction = new ObjectActionPacketListener();
+const choosePrompt = (player, slot) => core.MultiChatboxPrompt.handleInterfaceActionClick({
+  player, buttonId: core.MultiChatboxPrompt.OPTIONS_WIDGET_ID, groupId: 219, slot, action: 1,
+});
+const tileOf = (player) => [player.getLocation().getX(), player.getLocation().getY(), player.getLocation().getZ()];
+
+/** Goes into an area by its own code, the load carried. */
+function enterArea(start, goIn) {
+  const client = enter("open");
+  const { player } = client;
+  core.RegionManager.loadMapFiles(start[0], start[1], true);
+  player.moveTo(new core.Location(...start));
+  World.process();
+  goIn(player);
+  for (let i = 0; i < 40 && !player.getPrivateArea(); i++) World.process();
+  assert.ok(player.getPrivateArea(), "inside");
+  World.process();
+  return client;
+}
+
+for (const [name, start, goIn, held] of AREAS) {
+  test(`${name}: a death ends the same way with the connection lost as with it up`, async () => {
+    const die = (first) => {
+      const client = enterArea(start, goIn);
+      if (first) client.player.setAttribute("gravestones:met-death", null);
+      client.player.setHitpoints(0);
+      World.process();
+      return client;
+    };
+    const outcome = (player) => ({ tile: tileOf(player), hitpoints: player.getHitpoints(), carried: player.getInventory().getValidItems().length,
+      grave: player.getAttribute("gravestones:grave")?.items.length ?? null, held: JSON.stringify(held?.(player) ?? null) });
+
+    const up = die();
+    ticks(DEATH_TICKS);
+    assert.equal(up.player.isFinishingDeath(), false);
+    const expected = outcome(up.player);
+    up.socket.close();
+    ticks(2);
+
+    for (const first of held ? [false] : [false, true]) {
+      const lost = die(first);
+      lost.socket.close();
+      ticks(DEATH_TICKS);
+      assert.equal(online(lost), false, "gone as the death ends");
+      await saved();
+      const back = login(lost.name);
+      // A first death ends in Death's Office, which has a logout spot of its own and takes them back in at the login.
+      const tile = first ? require("../plugins/areas/deathsoffice/Common.DeathsOffice").DATA.loginArrival : expected.tile;
+      assert.deepEqual({ ...outcome(back.player), tile: tileOf(lost.player) }, { ...expected, tile: [...tile, 0].slice(0, 3) }, first ? "a first death" : "a later one");
+      if (!first) assert.deepEqual(tileOf(back.player), expected.tile, "and at the login");
+      back.socket.close();
+      World.process();
+    }
+
+    const alive = enterArea(start, goIn);
+    // A fight that never stops (the titans) would keep a leaving player in the world: the combat wait is not under test.
+    alive.player.inLogoutCombat = () => false;
+    alive.socket.close();
+    for (let i = 0; i < 60 && online(alive); i++) World.process();
+    await saved();
+    const again = login(alive.name);
+    assert.notDeepEqual(tileOf(again.player), expected.tile, "alive, still the area's own logout spot");
+    assert.equal(again.player.getInventory().getValidItems().length > 0, true);
+    again.socket.close();
+    World.process();
+  });
+}
+
+/** Teleports out of an area with the connection lost in time for the landing tick, and comes back. */
+async function teleportAndLose(start, goIn, target) {
+  const client = enterArea(start, goIn);
+  client.player.inLogoutCombat = () => false;
+  client.player.setHitpoints(99);
+  core.TeleportHandler.teleport(client.player, new core.Location(...target), core.TeleportType.NORMAL, false);
+  ticks(2);
+  client.socket.close();
+  World.process();
+  assert.equal(online(client), false, "gone on this tick");
+  await saved();
+  return login(client.name);
+}
+
+for (const [name, start, goIn] of AREAS) {
+  test(`${name}: a teleport that lands as the connection is lost is saved where it landed`, async () => {
+    const back = await teleportAndLose(start, goIn, [3213, 3424, 0]);
+    assert.deepEqual(tileOf(back.player), [3213, 3424, 0]);
+    World.process();
+    assert.ok(!back.player.getPrivateArea(), "not back in");
+    back.socket.close();
+    World.process();
+  });
+}
+
+test("a teleport into an area with a logout spot of its own, landing as the connection is lost, ends at that spot", async (t) => {
+  class Hall extends core.Area {
+    postLeave(mobile, logout) { if (logout) mobile.moveTo(new core.Location(3205, 3225, 0)); }
+  }
+  const hall = new Hall([new core.Boundary(3212, 3214, 3423, 3425, 0)]);
+  core.AreaManager.areas.unshift(hall);
+  t.after(() => core.AreaManager.areas.splice(core.AreaManager.areas.indexOf(hall), 1));
+  const [, start, goIn] = AREAS.find(([name]) => name === "Phantom Muspah");
+  const back = await teleportAndLose(start, goIn, [3213, 3424, 0]);
+  assert.deepEqual(tileOf(back.player), [3205, 3225, 0]);
+  back.socket.close();
+  World.process();
+});
+
+test("a teleport out of Ferox's free-for-all arena, landing as the connection is lost, restores as with it up", async () => {
+  const Arena = require("../plugins/areas/ferox/FreeForAll.FeroxEnclave");
+  const { READY_AT_ATTRIBUTE } = require("../plugins/items/imbuedheart/Timers.ImbuedHeart");
+  const leave = async (lost) => {
+    const client = enter("open");
+    const { player } = client;
+    core.RegionManager.loadMapFiles(Arena.LANDING.getX(), Arena.LANDING.getY(), true);
+    player.moveTo(Arena.LANDING.clone());
+    World.process();
+    assert.equal(player.getAttribute(Arena.IN_FFA_ATTRIBUTE), true, "inside");
+    PM.emitCustomEvent("disease:inflict", { player, value: 20 });
+    assert.equal(player.getAttribute("disease:value"), 20);
+    player.setAttribute(READY_AT_ATTRIBUTE, Date.now() + 400_000);
+    core.TeleportHandler.teleport(player, new core.Location(3213, 3424, 0), core.TeleportType.NORMAL, false);
+    ticks(2);
+    if (!lost) World.process();
+    client.socket.close();
+    World.process();
+    assert.equal(online(client), false, "gone on this tick");
+    await saved();
+    await GameConstants.PLAYER_PERSISTENCE.flush();
+    const save = stored(client);
+    return { tile: tileOf(save), disease: save.getAttribute("disease:value"), heart: save.getAttribute(READY_AT_ATTRIBUTE) };
+  };
+  const stayed = await leave(false);
+  assert.deepEqual(stayed, { tile: [3213, 3424, 0], disease: -1, heart: 0 });
+  assert.deepEqual(await leave(true), stayed);
+});
+
+/** A private fight keeps a place for a partner who leaves alive, but not for one whose death brought them out. */
+test("the Royal Titans with a partner: a death ending as one leaves keeps the fight for the other", async () => {
+  const Titans = boss("royaltitans/Area.RoyalTitans"), Shared = boss("royaltitans/Shared.RoyalTitans");
+  const INSIDE = "royal-titans:inside";
+  const [, start, goIn] = AREAS.find(([name]) => name === "the Royal Titans");
+  const dead = enterArea(start, goIn), partner = enter("open");
+  const session = Titans.sessionOfPlayer(dead.player);
+  session.players.push(partner.player);
+  session.area.enter(partner.player);
+  partner.player.moveTo(new core.Location(...Object.values(Shared.instanceTile(session.area, ...Shared.ARENA_ENTRY))));
+  partner.player.setAttribute(INSIDE, true);
+  partner.player.inLogoutCombat = () => false;
+  dead.player.setHitpoints(0);
+  World.process();
+  dead.socket.close();
+  ticks(DEATH_TICKS);
+  assert.equal(online(dead), false, "gone as the death ends");
+  await saved();
+  assert.equal(session.area.isDestroyed(), false, "the partner's fight goes on");
+  assert.deepEqual(session.players.map((p) => p.getUsername()), [partner.name], "only the partner is in it");
+  const saved1 = stored(dead);
+  assert.equal(saved1.getAttribute(INSIDE), false, "no mark of being inside for the one who died");
+  const back = login(dead.name);
+  assert.deepEqual(tileOf(back.player), [3222, 3218, 0], "at the respawn");
+  assert.ok(!Titans.sessionOfPlayer(back.player), "not back in the fight");
+
+  // The partner who then leaves alive is saved inside, as before.
+  partner.socket.close();
+  for (let i = 0; i < 60 && online(partner); i++) World.process();
+  await saved();
+  assert.equal(stored(partner).getAttribute(INSIDE), true, "saved inside");
+  assert.equal(session.area.isDestroyed(), true, "a fight left by its last player is gone");
+  back.socket.close();
+  World.process();
+});
+
 // Last: the server is shut down after it.
 test("a shutdown saves a dying player's items as they are", async (t) => {
   const clients = [];

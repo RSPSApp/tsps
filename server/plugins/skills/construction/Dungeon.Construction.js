@@ -302,7 +302,9 @@ function breakIn(event, skill) {
   }
   const level = player.getSkillManager().getCurrentLevel(skill);
   const odds = skill === Skill.THIEVING && player.getInventory().contains(LOCKPICK) ? found.door.lockpick : found.door.pick;
-  if (Math.random() >= chance(odds, level)) {
+  const rolled = { player, success: Math.random() < chance(odds, level) };
+  if (skill === Skill.THIEVING) PluginManager.emitCustomEvent("thieving:roll", rolled);
+  if (!rolled.success) {
     player.sendMessage(skill === Skill.THIEVING ? "You fail to pick the lock." : "You fail to force the door open.");
     return true;
   }
@@ -418,9 +420,10 @@ function takeTreasure(player, house, open) {
     // Only what the inventory can hold leaves the chest: the rest stays for the next guest (it was zeroed and lost).
     coins = player.getInventory().getAddableAmount(new Item(COINS, treasure.coins));
     if (coins <= 0) return player.getInventory().full(), true;
+    if (!House.canSaveBoth(house, player)) return player.sendMessage("The treasure could not be taken. It stays in the chest."), true; // Ours
     treasure.coins -= coins;
     player.getInventory().adds(COINS, coins);
-    House.saveHouse(house);
+    House.saveHouse(house, player);
     player.sendMessage(`In the chest you find ${coins.toLocaleString("en-US")} coins!`);
   }
   player.performAnimation(new Animation(CHEST_SEQ));

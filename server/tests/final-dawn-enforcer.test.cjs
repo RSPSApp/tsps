@@ -323,6 +323,9 @@ test('the room: prayers, gear and teleports are refused while he fights the play
 
   assert.equal(f.player.getEquipment().getAmount(1115), 0, 'still in the pack');
   assert.equal(f.messages.at(-1)[1], BLOCKED_MESSAGE, '3128 758');
+  const said = f.messages.length;
+  assert.equal(PM.emitCanEquip(f.player, core.Equipment.AMMUNITION_SLOT, new core.Item(884, 1), true), false);
+  assert.equal(f.messages.length, said, "no message for an item the player didn't put on (an Ava's device's find)");
   assert.equal(PM.emitCanTeleport(f.player, 20), false, 'Wiki: no teleporting');
 
   // When he is gone the rules go with him.

@@ -10,8 +10,9 @@
  * reads the same inventory). The server owns the board: slots 0-24 row-major, piece i belongs in slot i
  * with the blank last, and only a piece next to the blank may move.
  *
- * Not recorded: no rsprox capture of the puzzle was found, so the scramble (a puzzle box's 101 random
- * slides from solved) and the closing of the interface on the last slide are this plugin's own.
+ * Recorded: if1 7 with inventory 221 as it opens, and the interface closing on the last slide
+ * (rsprox.com 317dacf489ae4a2db13f59e894d3a491, ticks 1049 and 1275).
+ * Ours: the scramble, a puzzle box's 101 random slides from solved.
  */
 const { solvedBoard, isSolved, slide, scramble, CELLS, BLANK } = require("../../treasuretrails/trails/Puzzle.TreasureTrails");
 
@@ -55,8 +56,10 @@ module.exports = function createReinitialisationPuzzle(api, { onSolved, isActive
   }
 
   function click({ player, slot }) {
+    // Puzzle boxes (Treasure Trails) listen on the same pieces, and any answer but false ends the click here.
+    if (!open.has(player)) return false;
     const board = boards.get(player);
-    if (!board || !open.has(player) || !Number.isInteger(slot)) return;
+    if (!board || !Number.isInteger(slot)) return;
     // Reinitialised another way (Glough's fee) while the puzzle stayed open: nothing left to solve.
     if (!isActive(player)) return leave({ player });
     const moved = slide(board, slot);

@@ -9,6 +9,9 @@
  * Nothing is thrown away: a group that ends with items still stored (Grouping refuses that, but a
  * leaver's deposit could still land in a group as it ends) keeps its record, marked ended, for an
  * administrator to return.
+ *
+ * Beside its slots a storage keeps its journal, entries for Saves whose player's own save isn't stored
+ * yet (Journal), in the same write.
  */
 
 const fs = require("fs");
@@ -20,7 +23,7 @@ const DEFAULT_FILE = path.join("data", "saves", "group-storage.json");
 const CAPACITY = 80;
 const MAX_CAPACITY = 200;
 
-/** groupId -> { slots: Array<{ id, amount } | null>, ended: ms (0 while the group lasts) } */
+/** groupId -> { slots: Array<{ id, amount } | null>, ended: ms (0 while the group lasts), journal: entries (Journal) } */
 let storages = null;
 
 function file() {
@@ -36,7 +39,7 @@ function revive(record) {
   for (const [slot, id, amount] of record.items ?? []) {
     if (Number.isInteger(slot) && slot >= 0 && slot < MAX_CAPACITY && id > 0 && amount > 0) slots[slot] = { id, amount };
   }
-  return { slots, ended: Number(record.ended) || 0 };
+  return { slots, ended: Number(record.ended) || 0, journal: Array.isArray(record.journal) ? record.journal : [] };
 }
 
 function load() {
@@ -56,17 +59,19 @@ function load() {
   return storages;
 }
 
-function serialise(groupId, { slots, ended }) {
+function serialise(groupId, { slots, ended, journal }) {
   const items = [];
   slots.forEach((item, slot) => item && items.push([slot, item.id, item.amount]));
-  return { groupId, items, ...(ended ? { ended } : {}) };
+  return { groupId, items, ...(ended ? { ended } : {}), ...(journal.length ? { journal } : {}) };
 }
+
+const isKept = ({ slots, journal }) => slots.some(Boolean) || journal.length > 0;
 
 function save() {
   const target = file();
   fs.mkdirSync(path.dirname(target), { recursive: true });
   const temporary = `${target}.tmp`;
-  const records = [...load()].filter(([, storage]) => storage.slots.some(Boolean)).map(([id, storage]) => serialise(id, storage));
+  const records = [...load()].filter(([, storage]) => isKept(storage)).map(([id, storage]) => serialise(id, storage));
   fs.writeFileSync(temporary, JSON.stringify({ storages: records }, null, 2));
   fs.renameSync(temporary, target);
 }
@@ -86,21 +91,57 @@ function isEmpty(groupId) {
   return !load().get(Number(groupId))?.slots.some(Boolean);
 }
 
-/** Replaces the group's slots with `slots` and saves. */
-function commit(groupId, slots) {
+/** Sets these storages ([groupId, storage]) in one write; when it fails they stay as they were, and it throws. */
+function write(changes) {
+  const before = load();
+  storages = new Map([...before, ...changes]);
+  try {
+    save();
+  } catch (error) {
+    storages = before;
+    throw error;
+  }
+}
+
+function filled(slots) {
   const kept = emptySlots(MAX_CAPACITY);
   slots.slice(0, MAX_CAPACITY).forEach((item, slot) => {
     if (item && item.amount > 0) kept[slot] = { id: item.id, amount: item.amount };
   });
-  load().set(Number(groupId), { slots: kept, ended: 0 });
-  save();
+  return kept;
 }
 
-/** The group has ended: an empty storage goes, one with items is kept and marked ended. */
+/** Replaces the group's slots with `slots`, and its journal if one is given, and saves. */
+function commit(groupId, slots, journal = journalOf(groupId)) {
+  write([[Number(groupId), { slots: filled(slots), ended: 0, journal }]]);
+}
+
+/** The same for several storages at once ([groupId, slots, journal]), each staying ended if it was. */
+function replace(changes) {
+  write(changes.map(([groupId, slots, journal]) => [groupId, { slots: filled(slots), ended: endedAt(groupId), journal }]));
+}
+
+/** Every storage, as [groupId, { slots, ended, journal }]. */
+function all() {
+  return [...load()];
+}
+
+function journalOf(groupId) {
+  return load().get(Number(groupId))?.journal ?? [];
+}
+
+/** Drops the journal entries `covered` accepts. */
+function forget(covered) {
+  const changes = all().filter(([, { journal }]) => journal.some(covered))
+    .map(([groupId, storage]) => [groupId, { ...storage, journal: storage.journal.filter((entry) => !covered(entry)) }]);
+  if (changes.length) write(changes);
+}
+
+/** The group has ended: an empty storage goes, one with items or a journal is kept and marked ended. */
 function end(groupId, now = Date.now()) {
   const storage = load().get(Number(groupId));
   if (!storage) return;
-  if (storage.slots.some(Boolean)) storage.ended = now;
+  if (isKept(storage)) storage.ended = now;
   else storages.delete(Number(groupId));
   save();
 }
@@ -114,4 +155,4 @@ function reset() {
   storages = null;
 }
 
-module.exports = { FILE_ENV, CAPACITY, MAX_CAPACITY, slotsOf, isEmpty, commit, end, endedAt, reset };
+module.exports = { FILE_ENV, CAPACITY, MAX_CAPACITY, slotsOf, isEmpty, commit, replace, all, journalOf, forget, end, endedAt, reset };

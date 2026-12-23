@@ -30,6 +30,9 @@ const LAY_GROUND_OPTION = 4;
 
 module.exports = {
   name: "Hunter",
+  config: {
+    "Hunter:tickRateMultiplier": require("./SkillActions").tickRateConfig("idle trap lure checks"),
+  },
   description: "Hunter: traps, birdhouses, crabs, drift nets, implings, rumours, tracking, aerial fishing and herbiboar.",
   members: true,
   register(api) {

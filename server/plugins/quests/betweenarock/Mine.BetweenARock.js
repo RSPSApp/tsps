@@ -206,10 +206,10 @@ function jumpThrough(event) {
   return true;
 }
 
-/** Client orientations 0 south, 512 west, 1024 north, 1536 east. */
+/** Client orientations 512 west, 1024 north, 1536 east; south is index 2 (a raw 0 is sent as north). */
 function angleOf(dx, dy) {
   if (Math.abs(dx) >= Math.abs(dy)) return dx < 0 ? 512 : 1536;
-  return dy < 0 ? 0 : 1024;
+  return dy < 0 ? 2 : 1024;
 }
 
 function leap(player, from, to, angle, pan) {

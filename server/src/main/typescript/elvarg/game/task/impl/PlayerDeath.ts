@@ -58,6 +58,23 @@ export class PlayerDeathTask extends Task {
         };
         this.damagers = entries.map((entry) => entry.player);
         this.killer = player.getCombat().getKiller(true);
+        if (this.killer?.hasLeftWorld?.()) PlayerDeathTask.absentKillers.set(player, this.killer);
+        else PlayerDeathTask.absentKillers.delete(player);
+        // `player:death-began` { player, killer }: the death exists as the killing blow lands, a tick or so before `player:dying`.
+        PluginManager.emitCustomEvent("player:death-began", { player, killer: this.killer ?? null });
+    }
+
+    /** Whether a bot killed a bot: what it leaves never goes public. */
+    public static botKillsBot(player: Player, killer: Player | null | undefined): boolean {
+        return !!killer && killer !== player && killer.isPlayerBot?.() === true && player.isPlayerBot?.() === true;
+    }
+
+    /** Who had already left the world when each player's death began. */
+    private static readonly absentKillers = new WeakMap<Player, Player>();
+
+    /** Whether `killer` had left the world before `player`'s death began: nothing is paid to them for it (a coffer, a ring's coins). */
+    public static killerLeftBefore(player: Player, killer: Player | null | undefined): boolean {
+        return !!killer && PlayerDeathTask.absentKillers.get(player) === killer;
     }
 
     /**
@@ -114,7 +131,8 @@ export class PlayerDeathTask extends Task {
                             this.killer ? this.killer : this.player,
                             new Item(ItemIdentifiers.BONES),
                             deathPosition,
-                            PlayerDeathTask.dropArea({ player: this.player })
+                            PlayerDeathTask.dropArea({ player: this.player }),
+                            PlayerDeathTask.botKillsBot(this.player, this.killer) ? { goesGlobal: false } : {}
                         );
                     }
                     // Moved drops lie in the open world, not in the area the player died in.
@@ -343,6 +361,7 @@ export class PlayerDeathTask extends Task {
         // Asked after the item hooks: one can make an item tradeable (an emptied Webweaver bow, an unimbued ring), so it
         // reaches here past the hooks' own eligibility check.
         const owner = PlayerDeathTask.lootOwner(player, killer);
+        const botsOnly = PlayerDeathTask.botKillsBot(player, killer);
         const floor = droppedItems.length > 0 ? PlayerDeathTask.floorSpot(player, killer, position, dropArea) : null;
         for (const item of droppedItems) {
             // A mode may give its death drops a different lifetime (Ultimate Ironman's one-hour
@@ -351,9 +370,12 @@ export class PlayerDeathTask extends Task {
             PluginManager.emitCustomEvent("player-death:drop-options", { player, item, options });
             // In the area the player died in, not in an instance the killer has gone into since.
             const area = PlayerDeathTask.dropArea({ player, area: floor.area });
+            // What a bot's kill of a bot leaves stays the killer's alone: it never goes public.
             const groundItem = ItemOnGroundManager.registerLocation(owner, item, floor.position, area, {
                 despawnDelay: options.despawnDelay,
+                ...(botsOnly ? { goesGlobal: false } : {}),
             });
+            ItemOnGroundManager.cameFrom(player, groundItem);
             PluginManager.emitCustomEvent("player-death:dropped", { player, item, groundItem });
             dropped = true;
         }
@@ -437,8 +459,10 @@ export class PlayerDeathTask extends Task {
     public static dropLoot(death: { player: Player; killer?: Player | null; location?: Location; area?: PrivateArea | null },
         item: Item, options: { goesGlobal?: boolean } = {}): void {
         const at = death.location ?? death.player.getLocation();
-        ItemOnGroundManager.registerLocation(PlayerDeathTask.lootOwner(death.player, death.killer), item, at.clone?.() ?? at,
-            PlayerDeathTask.dropArea(death), options);
+        // What a bot leaves after killing a bot stays the killer's alone, whichever plugin drops it, unless the caller says otherwise.
+        const settled = options.goesGlobal === undefined && PlayerDeathTask.botKillsBot(death.player, death.killer) ? { ...options, goesGlobal: false } : options;
+        ItemOnGroundManager.cameFrom(death.player, ItemOnGroundManager.registerLocation(
+            PlayerDeathTask.lootOwner(death.player, death.killer), item, at.clone?.() ?? at, PlayerDeathTask.dropArea(death), settled));
     }
 
     /**

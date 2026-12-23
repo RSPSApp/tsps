@@ -1,0 +1,7 @@
+{
+  "item": "Quests/Mourning's End Part II",
+  "note": "2026-12-24, branch fix/thorgel-talisman: each finished list gives one death talisman, as the Wiki says, and another one takes a new list. With a full pack the talisman waits until there is room. Verified by server/tests/mourning-thorgel-talisman.test.cjs, which also plays a lost talisman, a new list of 50 items and the rest of the quest from there. Task statuses unchanged.",
+  "implementedIn": [
+    "server/tests/mourning-thorgel-talisman.test.cjs"
+  ]
+}

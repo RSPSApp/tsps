@@ -25,7 +25,7 @@
  *   6  PUZZLE         crystal dispenser reset; altar light door (varbit 1158) opens
  *   7  ALTAR          Thorgel met at the Death Altar (GOaSlo)
  *   8  LIST           Thorgel's item list received (w-k6Vo)
- *   9  TALISMAN       last of Thorgel's items handed in (D9BEmz)
+ *   9  TALISMAN       last of Thorgel's items handed in (IP61t_)
  *   10 POWERED        newly made crystal charged on the altar (vExKj3)
  *   11 RESEALED       powered crystal placed among the shards (IvFJds)
  *   60 COMPLETE       Arianwyn told the temple is safe (uE8R1r; cache DB value)
@@ -246,7 +246,7 @@ module.exports = function registerMourningsEndPartIIQuest(api) {
   ]);
   const CONDITION_STEP_IDS = new Set([
     "moiZQH", "u8yH7K", "A-zdhj", "8jrXeC", "nKELKC", "EKz9kc", "PMOAnI",
-    "CtRddU", "HMxi_o", "XK9eNO", "4mvfGW", "D9BEmz", "ax9rpu", "yACKOx",
+    "CtRddU", "HMxi_o", "XK9eNO", "g6Q3-3", "IP61t_", "ax9rpu", "yACKOx",
     "yt4j4P",
   ]);
 
@@ -601,9 +601,9 @@ module.exports = function registerMourningsEndPartIIQuest(api) {
         return hasItem(player, DEATH_TALISMAN);
       case "XK9eNO":
         return !hasItem(player, DEATH_TALISMAN);
-      case "4mvfGW":
+      case "g6Q3-3":
         return stageOf(player) >= STAGE_LIST && hasAnyOutstanding(player) && !hasAllOutstanding(player);
-      case "D9BEmz":
+      case "IP61t_":
         // "After the player has turned in all the items": true on the final trip
         // (all remaining items held) and on repeat visits once the list is done.
         return stageOf(player) >= STAGE_LIST && (hasAllOutstanding(player) || outstandingIds(player).length === 0);
@@ -638,14 +638,18 @@ module.exports = function registerMourningsEndPartIIQuest(api) {
       if (!hasItem(player, ITEM_LIST)) player.getInventory().adds(ITEM_LIST, 1);
       return;
     }
-    if (stepId === "4mvfGW") {
+    if (stepId === "g6Q3-3") {
       deleteHeldOutstanding(player);
       return;
     }
-    if (stepId === "D9BEmz") {
+    if (stepId === "IP61t_") {
       if (stageOf(player) < STAGE_LIST) return;
       deleteHeldOutstanding(player);
-      if (!hasItem(player, DEATH_TALISMAN)) player.getInventory().adds(DEATH_TALISMAN, 1);
+      if (freeSlots(player) < 1) return; // The list stays handed in: they get the talisman once there is room.
+      player.getInventory().adds(DEATH_TALISMAN, 1);
+      // One talisman for each list (Wiki, Death talisman): another one needs a new list.
+      player.setAttribute(THORGEL_LIST_ATTRIBUTE, "");
+      player.setAttribute(THORGEL_TURNED_IN_ATTRIBUTE, "");
       if (stageOf(player) < STAGE_TALISMAN) setStage(player, STAGE_TALISMAN);
     }
   }

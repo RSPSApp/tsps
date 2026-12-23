@@ -8,6 +8,16 @@
   "arenaPete": "pvptut_tutor_instance",
   "claimTotalLevel": 750,
   "noRoomMessage": "You don't have enough inventory space.",
+  "loadouts": {
+    "spellbooks": 4389,
+    "discardSound": 2381,
+    "wornSlots": { "hat": 0, "back": 1, "front": 2, "rhand": 3, "torso": 4, "lhand": 5, "legs": 7, "hands": 9, "feet": 10, "ring": 12, "quiver": 13 },
+    "tabs": [
+      { "name": "expert", "letter": "a", "items": 6002, "limits": 5999, "row": "pvptut_boss_expert", "spellbookVarbits": ["pvptut_loadout_a_spellbook", "pvptut_loadout_c_spellbook"] },
+      { "name": "intermediate", "letter": "b", "items": 6003, "limits": 5999, "row": "pvptut_boss_medium", "spellbookVarbits": ["pvptut_loadout_b_spellbook"] },
+      { "name": "combo", "letter": "c", "items": 6004, "limits": 6000, "kit": 6008, "spellbookVarbits": [] }
+    ]
+  },
   "outside": {
     "npc": "pvptut_tutor",
     "callEvery": [20, 34],
@@ -91,7 +101,6 @@
     ]
   },
   "combo": {
-    "kitEnum": 6008,
     "crate": "pvptut_combo_eating_supply_crate",
     "partner": "pvptut_combo_eating_npc_agsmaul_spec",
     "restTicks": 8,

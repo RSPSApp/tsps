@@ -1,0 +1,326 @@
+// Run after `yarn build`: node --test tests/pete-kayers-loadouts.test.cjs
+//
+// The load-out menu (971): every plugin loaded, opened and used by client packets through ClientConnection.dispatch, and
+// read back from the varbits the client draws it from.
+const assert = require("node:assert/strict");
+const path = require("node:path");
+const { before, after, test } = require("node:test");
+require("../dist/Server").Server.installProductionPathResolver();
+const { CachePipeline } = require("../dist/game/cache/CachePipeline");
+const { PluginManager: PM } = require("../dist/plugins/PluginManager");
+const { Player } = require("../dist/game/entity/impl/player/Player");
+const { PlayerSession } = require("../dist/net/PlayerSession");
+const { ClientConnection } = require("../dist/net/NetworkBuilder");
+const { PlayerSave } = require("../dist/game/entity/impl/player/persistence/PlayerSave");
+
+const Common = require("../plugins/minigames/petekayer/Common.PeteKayer");
+const Session = require("../plugins/minigames/petekayer/Session.PeteKayer");
+const Combo = require("../plugins/minigames/petekayer/Combo.PeteKayer");
+const Loadouts = require("../plugins/minigames/petekayer/Loadouts.PeteKayer");
+const Menu = require("../plugins/minigames/petekayer/Menu.PeteKayer");
+
+const { data } = Common;
+const { wornSlots } = data.loadouts;
+const [EXPERT, INTERMEDIATE, COMBO] = data.loadouts.tabs;
+const { component, menuId } = Loadouts._test;
+const BESIDE_PETE = [3139, 3631];
+const CRATE = [3138, 3633];
+const OPTIONS = 219;
+const INVENTORY = 149;
+const ADD = 1;
+const EXAMINE = 10;
+const LUNAR = 2;
+const ANCIENT = 1;
+const MOST_SHARKS = 10;
+const EMPTY = -1;
+
+let core;
+let next = 6900;
+const D = () => core.CacheDefinitions;
+
+before(async () => {
+  await CachePipeline.initialize(path.resolve(__dirname, ".."));
+  PM.loadFromDirectory(path.resolve(__dirname, "../plugins"));
+  core = PM.getCoreApi();
+  core.RegionManager.init();
+  core.RegionManager.loadMapFiles(...BESIDE_PETE);
+  PM.emitServerStartup({});
+});
+after(() => PM.emitServerShutdown({}));
+
+function actor(t) {
+  const channel = {
+    kind: "test", remoteAddress: "127.0.0.1", isOpen: () => true, send: () => true,
+    close() {}, onData() {}, onError() {}, onClose() {},
+  };
+  const p = new Player(new PlayerSession(channel));
+  p.setIndex(next++);
+  p.setUsername("loadoutqa" + p.getIndex());
+  p.setRegistered(true);
+  p.setLocation(new core.Location(BESIDE_PETE[0], BESIDE_PETE[1], 0));
+  p.setNeedsPlacement(false);
+  const c = new ClientConnection(channel);
+  c.player = p;
+  t.after(() => {
+    Session.end(p);
+    PM.emitPlayerLogout({ player: p, username: p.getUsername() });
+    p.setRegistered(false);
+    core.TaskManager.cancelTasks(p.getIndex());
+  });
+  return { p, c, inv: p.getInventory(), sender: p.getPacketSender() };
+}
+
+const id = (name) => D().getObjId(name);
+const varbit = (f, name) => f.sender.getVarbit(D().getVarbitId(name));
+const isOpen = (f) => f.sender.isSubInterfaceOpen(menuId());
+const list = (tab) => D().getEnumValues(tab.items);
+const value = (tab, name) => [...list(tab)].find(([, item]) => Number(item) === id(name))[0];
+const carried = (f, tab, slot) => list(tab).get(varbit(f, `pvptut_loadout_${tab.letter}_inv_${String(slot).padStart(2, "0")}`));
+const worn = (f, tab, name) => list(tab).get(varbit(f, `pvptut_loadout_${tab.letter}_worn_${name}`));
+const all = (f, tab) => Array.from({ length: 28 }, (_, slot) => Number(carried(f, tab, slot)));
+
+async function send(f, packet) {
+  await f.c.dispatch([packet]);
+  f.c.processTurnPackets();
+}
+
+function press(f, uid, slot, buttonNum = 1) {
+  return send(f, { type: "widget_action", widgetId: uid, groupId: uid >> 16, childId: uid & 0xffff, buttonNum, slot, itemId: -1 });
+}
+
+const dragOnto = (f, sourceWidgetId, sourceSlot, targetWidgetId, targetSlot) =>
+  send(f, { type: "widget_drag", sourceWidgetId, sourceSlot, sourceItemId: -1, targetWidgetId, targetSlot, targetItemId: -1 });
+
+function opened(t, tab = 0) {
+  const f = actor(t);
+  Loadouts.open(f.p, tab);
+  assert.equal(isOpen(f), true);
+  return f;
+}
+
+/** The kit a challenge's row hands out, as [slot, item id]. */
+const rowItems = (tab, inventory) => Common.row(tab.row).items.filter(([where]) => where === inventory).map(([, slot, item]) => [slot, item]);
+/** The carried half as the menu shows it: the row's, up to ten sharks. */
+function carriedKit(tab) {
+  let sharks = 0;
+  return rowItems(tab, 93).map(([, item]) => (item === id("br_shark") && ++sharks > MOST_SHARKS ? EMPTY : item));
+}
+
+test("each tab starts as its challenge's own kit", (t) => {
+  const f = opened(t);
+  for (const tab of [EXPERT, INTERMEDIATE]) {
+    assert.deepEqual(all(f, tab), carriedKit(tab));
+    const names = new Map(Object.entries(wornSlots).map(([name, slot]) => [slot, name]));
+    const expected = rowItems(tab, 94);
+    assert.equal(expected.length, Object.keys(wornSlots).length);
+    for (const [slot, item] of expected) assert.equal(worn(f, tab, names.get(slot)), item, names.get(slot));
+  }
+  assert.deepEqual(all(f, COMBO), [...D().getEnumValues(COMBO.kit).values()].map(Number));
+});
+
+test("Pete's menu, his crate and the supply crate each open it, on the tab they are for", async (t) => {
+  const f = actor(t);
+  await press(f, D().getComponentId(Menu.LOADOUT_BUTTON), 1);
+  assert.equal(isOpen(f), false, "his menu isn't open");
+  for (const tab of [0, 1, 2]) {
+    Menu.open(f.p);
+    await press(f, D().getComponentId(Menu.LOADOUT_BUTTON), tab);
+    assert.equal(isOpen(f), true);
+    assert.equal(varbit(f, "pvptut_loadout_default_tab"), tab);
+  }
+  f.sender.sendInterfaceRemoval();
+
+  assert.equal(isOpen(f), false);
+  await send(f, { type: "object_option", id: D().getLocId("pvptut_reward_crate"), x: CRATE[0], y: CRATE[1], clickType: 2 });
+  for (let i = 0; i < 12 && !isOpen(f); i++) {
+    core.TaskManager.processWalkTo(f.p.getIndex());
+    f.p.getMovementQueue().process();
+    core.TaskManager.process();
+  }
+  assert.equal(isOpen(f), true, "his crate");
+  assert.equal(varbit(f, "pvptut_loadout_default_tab"), 0);
+  f.sender.sendInterfaceRemoval();
+
+  Session.start(f.p, Common.row(Combo.NAME), Combo.begin);
+  f.sender.sendInterfaceRemoval();
+  const slot = 27;
+  const crate = f.inv.getItems()[slot].getId();
+  const op = D().getItem(crate).inventoryActions.indexOf("Load-out");
+  assert.ok(op > 0);
+  await send(f, { type: "widget_action", widgetId: INVENTORY << 16, groupId: INVENTORY, childId: 0, buttonNum: op + 2, slot, itemId: crate });
+  assert.equal(isOpen(f), true, "the supply crate");
+  assert.equal(varbit(f, "pvptut_loadout_default_tab"), 2);
+});
+
+test("asked about customising load-outs, Pete opens it", async (t) => {
+  const f = actor(t);
+  const pete = core.NPC.create(D().getNpcId(data.outside.npc), new core.Location(3139, 3630, 0));
+  PM.emitCustomEvent("npc-dialogue:start", {
+    player: f.p, npc: pete, npcId: pete.getId(), variant: "standard-dialogue-right-click-information-option", exact: true, handled: false,
+  });
+  for (let i = 0; i < 6 && f.sender.getChatboxGroupId() !== OPTIONS; i++) {
+    await send(f, { type: "dialogue_continue", widgetId: f.sender.getChatboxGroupId() << 16, childIndex: -1 });
+  }
+  assert.equal(f.sender.getChatboxGroupId(), OPTIONS);
+  await send(f, { type: "dialogue_continue", widgetId: (OPTIONS << 16) | 1, childIndex: 1 });
+  for (let i = 0; i < 4 && !isOpen(f); i++) core.TaskManager.process();
+  assert.equal(isOpen(f), true);
+});
+
+test("a click in the list adds to the first free slot, and a click on what is held discards it", async (t) => {
+  const f = opened(t);
+  const [bag, menu] = [component(EXPERT, "inventory"), component(EXPERT, "menu")];
+  const fish = value(EXPERT, "br_anglerfish");
+  await press(f, menu, fish);
+  assert.deepEqual([carried(f, EXPERT, 16), varbit(f, "pvptut_loadout_a_inv_04") > 0], [id("br_anglerfish"), true], "where the eleventh shark was");
+  const full = all(f, EXPERT);
+  await press(f, menu, fish);
+  assert.deepEqual(all(f, EXPERT), full, "no room");
+  await press(f, bag, 9);
+  await press(f, bag, 4);
+  assert.deepEqual([4, 9].map((slot) => varbit(f, `pvptut_loadout_a_inv_0${slot}`)), [0, 0]);
+  await press(f, menu, fish);
+  assert.deepEqual([carried(f, EXPERT, 4), varbit(f, "pvptut_loadout_a_inv_09")], [id("br_anglerfish"), 0]);
+  await press(f, component(EXPERT, "slot0"), 1);
+  assert.equal(varbit(f, "pvptut_loadout_a_worn_hat"), 0);
+  await press(f, menu, 0);
+  await press(f, menu, 200);
+  assert.equal(varbit(f, "pvptut_loadout_a_inv_09"), 0, "nothing in the list there");
+});
+
+test("drags move things as the client's own copy does", async (t) => {
+  const f = opened(t);
+  const part = (name) => component(EXPERT, name);
+  const bag = part("inventory");
+  const from = (name) => value(EXPERT, name);
+  const [helm, sword, chaps] = ["br_torva_helm", "br_voidwaker", "br_masori_chaps_fortified"].map(id);
+
+  await dragOnto(f, bag, 0, bag, 1);
+  assert.deepEqual([carried(f, EXPERT, 0), carried(f, EXPERT, 1)], [id("br_dragonfire_shield"), sword], "swapped");
+  await dragOnto(f, bag, 1, part("slot3"), 1);
+  assert.deepEqual([worn(f, EXPERT, "rhand"), carried(f, EXPERT, 1)], [sword, id("br_sotd")], "worn, for what was there");
+  await dragOnto(f, bag, 2, part("slot0"), 1);
+  assert.deepEqual([worn(f, EXPERT, "hat"), carried(f, EXPERT, 2)], [helm, chaps], "legs aren't a hat");
+  await dragOnto(f, bag, 5, part("slot3"), 1);
+  assert.equal(worn(f, EXPERT, "rhand"), sword, "a two-handed weapon is only carried");
+  await dragOnto(f, part("slot0"), 1, bag, 2);
+  assert.deepEqual([worn(f, EXPERT, "hat"), carried(f, EXPERT, 2)], [helm, chaps], "nor would the legs fit back");
+  await dragOnto(f, bag, 2, part("trash"), -1);
+  await dragOnto(f, part("slot0"), 1, bag, 2);
+  assert.deepEqual([varbit(f, "pvptut_loadout_a_worn_hat"), carried(f, EXPERT, 2)], [0, helm], "taken off");
+  await dragOnto(f, part("slot5"), 1, part("trash"), -1);
+  assert.equal(varbit(f, "pvptut_loadout_a_worn_lhand"), 0);
+
+  await dragOnto(f, part("menu"), from("br_dragonfire_shield"), part("slot5"), 1);
+  assert.equal(worn(f, EXPERT, "lhand"), id("br_dragonfire_shield"), "from the list");
+  await dragOnto(f, part("menu"), from("br_shark"), part("slot0"), 1);
+  assert.equal(varbit(f, "pvptut_loadout_a_worn_hat"), 0);
+  await dragOnto(f, bag, 20, part("trash"), -1);
+  await dragOnto(f, bag, 3, part("trash"), -1);
+  await dragOnto(f, part("menu"), from("br_anglerfish"), bag, 18);
+  assert.equal(carried(f, EXPERT, 20), id("br_anglerfish"), "onto something: the next free slot after it");
+  assert.equal(varbit(f, "pvptut_loadout_a_inv_03"), 0);
+  await dragOnto(f, part("menu"), from("br_anglerfish"), bag, 25);
+  assert.equal(carried(f, EXPERT, 3), id("br_anglerfish"), "and round to the top");
+
+  const before = all(f, EXPERT);
+  await dragOnto(f, bag, 0, component(INTERMEDIATE, "inventory"), 0);
+  await dragOnto(f, bag, 0, bag, 28);
+  await dragOnto(f, bag, 40, bag, 0);
+  await dragOnto(f, bag, 0, INVENTORY << 16, 0);
+  assert.deepEqual(all(f, EXPERT), before);
+  assert.deepEqual(all(f, INTERMEDIATE), carriedKit(INTERMEDIATE));
+});
+
+test("nothing changes while it is closed", async (t) => {
+  const f = opened(t);
+  f.sender.sendInterfaceRemoval();
+  const before = all(f, EXPERT);
+  await press(f, component(EXPERT, "inventory"), 0);
+  await dragOnto(f, component(EXPERT, "inventory"), 0, component(EXPERT, "inventory"), 1);
+  assert.deepEqual(all(f, EXPERT), before);
+  assert.equal(f.p.getAttribute(Loadouts._test.SAVED) ?? null, null);
+});
+
+test("each fight's spellbook is where the client looks for it, and Combo Eating has none to pick", async (t) => {
+  const f = opened(t);
+  const pick = async (tab, option) => {
+    await press(f, component(tab, "spellbook_menu"), option);
+    // pvptut_loadout_spellbook_write reads the third tab's varbit for the first tab.
+    return [varbit(f, "pvptut_loadout_c_spellbook"), varbit(f, "pvptut_loadout_b_spellbook")];
+  };
+  assert.deepEqual(await pick(EXPERT, 3), [LUNAR, 0]);
+  assert.equal(varbit(f, "pvptut_loadout_a_spellbook"), LUNAR);
+  assert.deepEqual(await pick(INTERMEDIATE, 1), [LUNAR, ANCIENT]);
+  assert.deepEqual(await pick(COMBO, 1), [LUNAR, ANCIENT]);
+  assert.deepEqual(await pick(EXPERT, 9), [LUNAR, ANCIENT]);
+  assert.deepEqual(await pick(EXPERT, 2), [0, ANCIENT]);
+});
+
+test("Examine names the item, whichever part of the menu it is in", async (t) => {
+  const f = opened(t);
+  const said = [];
+  t.mock.method(f.p.getPacketSender(), "sendMessage", (text) => void said.push(String(text)));
+  const before = all(f, EXPERT);
+  await press(f, component(EXPERT, "menu"), value(EXPERT, "br_shark"), EXAMINE);
+  await press(f, component(EXPERT, "inventory"), 0, EXAMINE);
+  await press(f, component(EXPERT, "slot0"), 1, EXAMINE);
+  const examines = ["br_shark", "br_voidwaker", "br_torva_helm"].map((name) => D().getItem(id(name)).examine);
+  assert.deepEqual(examines.map((text) => said.some((line) => line.includes(text))), [true, true, true], said.join("\n"));
+  assert.deepEqual(all(f, EXPERT), before);
+});
+
+test("a changed load-out is saved, and the others stay as they were", async (t) => {
+  const f = opened(t);
+  await press(f, component(INTERMEDIATE, "inventory"), 6);
+  const reloaded = JSON.parse(JSON.stringify(PlayerSave.fromPlayer(f.p).attributes));
+  const g = actor(t);
+  g.p.setAttribute(Loadouts._test.SAVED, reloaded[Loadouts._test.SAVED]);
+  Loadouts.open(g.p);
+  assert.equal(varbit(g, "pvptut_loadout_b_inv_06"), 0);
+  assert.equal(carried(g, INTERMEDIATE, 7), id("br_shark"));
+  assert.deepEqual(all(g, EXPERT), carriedKit(EXPERT));
+});
+
+test("Combo Eating hands out the player's load-out, and an opened crate puts it back as it is then", async (t) => {
+  const f = opened(t, 2);
+  const bag = component(COMBO, "inventory");
+  await dragOnto(f, bag, 0, bag, 1);
+  await press(f, bag, 2);
+  Session.start(f.p, Common.row(Combo.NAME), Combo.begin);
+  const held = (slot) => f.inv.getItems()[slot]?.getId() ?? -1;
+  const [shark, brew] = ["br_shark", "br_1dosepotionofsaradomin"].map(id);
+  assert.deepEqual([held(0), held(1), held(2), held(3)], [brew, shark, -1, shark]);
+
+  Loadouts.open(f.p, 2);
+  await press(f, bag, 3);
+  f.sender.sendInterfaceRemoval();
+  assert.equal(held(3), shark, "not before the crate is opened");
+  f.inv.setItem(0, new core.Item(-1, 0));
+  const crate = held(27);
+  await send(f, { type: "widget_action", widgetId: INVENTORY << 16, groupId: INVENTORY, childId: 0, buttonNum: 2, slot: 27, itemId: crate });
+  assert.deepEqual([held(0), held(1), held(2), held(3), held(27)], [brew, shark, -1, -1, crate]);
+});
+
+test("what is over its limit isn't handed out: the later ones, counting what is worn first", async (t) => {
+  const f = opened(t, 2);
+  const bag = component(COMBO, "inventory");
+  for (const slot of [1, 2]) {
+    await press(f, bag, slot);
+    await press(f, component(COMBO, "menu"), value(COMBO, "br_shark"));
+  }
+  const sharks = (kit) => kit.inventory.filter(([, item]) => item === id("br_shark")).map(([slot]) => slot);
+  assert.deepEqual(sharks(Loadouts.kit(f.p, "combo")), [0, 1, 2, 3, 6, 9, 12, 15, 18], "nine");
+
+  const fight = component(EXPERT, "inventory");
+  await press(f, component(EXPERT, "menu"), value(EXPERT, "br_torva_helm"));
+  assert.equal(carried(f, EXPERT, 16), id("br_torva_helm"));
+  const { worn: on, inventory } = Loadouts.kit(f.p, "expert");
+  assert.equal(on.some(([slot, item]) => slot === 0 && item === id("br_torva_helm")), true);
+  assert.equal(inventory.some(([slot]) => slot === 16), false);
+  assert.equal(inventory.filter(([, item]) => item === id("br_shark")).length, MOST_SHARKS);
+  await press(f, fight, 16);
+  await press(f, component(EXPERT, "menu"), value(EXPERT, "br_shark"));
+  assert.equal(all(f, EXPERT).filter((item) => item === id("br_shark")).length, MOST_SHARKS + 1, "the menu takes it, and marks it");
+  assert.equal(Loadouts.kit(f.p, "expert").inventory.filter(([, item]) => item === id("br_shark")).length, MOST_SHARKS);
+});

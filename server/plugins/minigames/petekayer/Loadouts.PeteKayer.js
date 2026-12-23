@@ -1,0 +1,208 @@
+/**
+ * The load-out menu, interface 971 (pvp_tut_2026_setup_interface): one tab each for the final fight (Expert), the one
+ * before it (Intermediate) and Combo Eating. The client draws a tab from the pvptut_loadout_* varbits, where a slot holds
+ * an item's place in the tab's list, and moves things in its own copy before it tells the server. Both have to end up
+ * with the same load-out, so the rules here are its own: pvptut_loadout_menuop, _insert and _rearrange.
+ */
+const Common = require("./Common.PeteKayer");
+const { examineItem } = require("../../../src/main/typescript/elvarg/game/content/ExaminePrice");
+
+const { data } = Common;
+const { loadouts } = data;
+const { tabs, wornSlots } = loadouts;
+const SAVED = "pete-kayer:loadouts";
+const MENU = "pvp_tut_2026_setup_interface";
+const MODAL = "toplevel_osrs_stretch:mainmodal";
+const TAB_VARBIT = "pvptut_loadout_default_tab";
+const COMBO = "combo";
+const INVENTORY_SIZE = 28;
+/** The cache's worn inventory, in a challenge's row. */
+const WORN = 94;
+/** The slot an item is worn in, by the cache's param. A two-handed weapon has none, so it is only ever carried. */
+const WORN_SLOT_PARAM = 1564;
+/** Of anything the tab's limits don't name (the enum's default). */
+const USUAL_LIMIT = 1;
+const EXAMINE = 10;
+const OP1 = 1 << 1;
+const OP10 = 1 << EXAMINE;
+const DRAGGED_WITHIN = (layers) => layers << 17;
+const DRAG_TARGET = 1 << 20;
+
+const cache = () => Common.core.CacheDefinitions;
+const menuId = () => cache().getInterfaceId(MENU);
+const component = (tab, part) => cache().getComponentId(`${MENU}:${tab.letter}${part}`);
+const tabNamed = (name) => tabs.find((tab) => tab.name === name);
+
+const listOf = (tab) => cache().getEnumValues(tab.items);
+/** The item a load-out's value stands for, or -1; 0 is an empty slot. */
+const itemOf = (tab, value) => (value > 0 ? Number(listOf(tab).get(value) ?? -1) : -1);
+const limitOf = (tab, id) => Number(cache().getEnumValues(tab.limits).get(id) ?? USUAL_LIMIT);
+const fits = (tab, value, slot) => cache().getItem(itemOf(tab, value))?.params?.get(WORN_SLOT_PARAM) === slot;
+
+/**
+ * Without what is over an item's limit. The client marks that, counting what is worn first (pvptut_loadout_drawloadout),
+ * and asks for it to be discarded.
+ */
+function withinLimits(tab, { worn, inventory, spellbook }) {
+  const given = new Map();
+  const allowed = (value) => {
+    given.set(value, (given.get(value) ?? 0) + 1);
+    return given.get(value) <= limitOf(tab, itemOf(tab, value)) ? value : 0;
+  };
+  const slots = Object.keys(worn).map(Number).sort((a, b) => b - a);
+  return { worn: Object.fromEntries(slots.map((slot) => [slot, allowed(worn[slot])])), inventory: inventory.map(allowed), spellbook };
+}
+
+/** What a tab holds until the player changes it: its challenge's own kit, from the cache (both fights' have a shark or two too many). */
+function original(tab) {
+  const places = new Map([...listOf(tab)].map(([value, id]) => [Number(id), Number(value)]));
+  const kit = tab.kit ? [...cache().getEnumValues(tab.kit)].map(([slot, id]) => [0, Number(slot), Number(id)]) : Common.row(tab.row).items;
+  const loadout = { worn: {}, inventory: Array(INVENTORY_SIZE).fill(0), spellbook: 0 };
+  for (const [inventory, slot, id] of kit) (inventory === WORN ? loadout.worn : loadout.inventory)[slot] = places.get(id) ?? 0;
+  return withinLimits(tab, loadout);
+}
+
+const loadoutOf = (player, tab) => player.getAttribute(SAVED)?.[tab.name] ?? original(tab);
+
+function send(player, tab, loadout) {
+  const prefix = `pvptut_loadout_${tab.letter}`;
+  loadout.inventory.forEach((value, slot) => Common.varbit(player, `${prefix}_inv_${String(slot).padStart(2, "0")}`, value));
+  for (const [name, slot] of Object.entries(wornSlots)) Common.varbit(player, `${prefix}_worn_${name}`, loadout.worn[slot] ?? 0);
+  for (const name of tab.spellbookVarbits) Common.varbit(player, name, loadout.spellbook);
+}
+
+/** Opens on a tab: 0 Expert, 1 Intermediate, 2 Combo eating. */
+function open(player, index = 0) {
+  const sender = player.getPacketSender();
+  for (const tab of tabs) send(player, tab, loadoutOf(player, tab));
+  Common.varbit(player, TAB_VARBIT, index);
+  sender.sendSubInterface(cache().getComponentId(MODAL), menuId(), 0);
+  for (const tab of tabs) {
+    sender.sendInterfaceFlagsRange(component(tab, "inventory"), 0, INVENTORY_SIZE - 1, OP1 | OP10 | DRAGGED_WITHIN(2) | DRAG_TARGET);
+    for (const slot of Object.values(wornSlots)) {
+      sender.sendInterfaceFlagsRange(component(tab, `slot${slot}`), 1, 1, OP1 | OP10 | DRAGGED_WITHIN(3) | DRAG_TARGET);
+    }
+    sender.sendInterfaceFlagsRange(component(tab, "trash"), -1, -1, DRAG_TARGET);
+    sender.sendInterfaceFlagsRange(component(tab, "menu"), 1, listOf(tab).size - 1, OP1 | OP10 | DRAGGED_WITHIN(3));
+    sender.sendInterfaceFlagsRange(component(tab, "spellbook_menu"), 1, cache().getEnumValues(loadouts.spellbooks).size, OP1);
+  }
+}
+
+/** The tab and part of the menu a component is, or null: { tab, part }, and the slot it is for if it is worn. */
+function partOf(uid) {
+  for (const tab of tabs) {
+    for (const part of ["inventory", "menu", "trash", "spellbook_menu"]) if (component(tab, part) === uid) return { tab, part };
+    for (const slot of Object.values(wornSlots)) if (component(tab, `slot${slot}`) === uid) return { tab, part: "worn", slot };
+  }
+  return null;
+}
+
+/** `edit(loadout)` changes a copy, which is then saved and sent. */
+function change(player, tab, edit) {
+  const { worn, inventory, spellbook } = loadoutOf(player, tab);
+  const loadout = { worn: { ...worn }, inventory: [...inventory], spellbook };
+  edit(loadout);
+  player.setAttribute(SAVED, { ...player.getAttribute(SAVED), [tab.name]: loadout });
+  send(player, tab, loadout);
+}
+
+/** Into the first free slot from `from` on, starting again at the top. */
+function add({ inventory }, value, from) {
+  for (let i = 0; i < INVENTORY_SIZE; i++) {
+    const slot = (from + i) % INVENTORY_SIZE;
+    if (!inventory[slot]) return void (inventory[slot] = value);
+  }
+}
+
+const isOpen = (player) => player.getPacketSender().isSubInterfaceOpen(menuId());
+
+function click({ player, buttonId, slot, opId }) {
+  const where = partOf(buttonId);
+  if (!where || !isOpen(player)) return true;
+  const { tab, part } = where;
+  if (opId === EXAMINE) {
+    const { inventory, worn } = loadoutOf(player, tab);
+    const id = itemOf(tab, part === "menu" ? slot : part === "worn" ? worn[where.slot] : inventory[slot]);
+    if (id > 0) examineItem(player, id, 1);
+  } else if (part === "menu") {
+    if (itemOf(tab, slot) > 0) change(player, tab, (loadout) => add(loadout, slot, 0));
+  } else if (part === "spellbook_menu") {
+    const spellbook = cache().getEnumValues(loadouts.spellbooks).get(slot - 1);
+    if (spellbook != null && tab.spellbookVarbits.length > 0) change(player, tab, (loadout) => void (loadout.spellbook = Number(spellbook)));
+  } else {
+    discard(player, tab, part === "worn" ? { worn: where.slot } : { carried: slot });
+    player.getPacketSender().sendSound(loadouts.discardSound, 100, 0);
+  }
+  return true;
+}
+
+function discard(player, tab, { worn, carried }) {
+  change(player, tab, (loadout) => {
+    if (worn != null) loadout.worn[worn] = 0;
+    else if (loadout.inventory[carried]) loadout.inventory[carried] = 0;
+  });
+}
+
+/** From the list, onto a slot; or from one slot to another or the bin. Things stay within their tab. */
+function drag(event) {
+  const { player, packet } = event;
+  const from = partOf(packet.sourceWidgetId);
+  if (!from) return;
+  event.handled = true;
+  const to = partOf(packet.targetWidgetId);
+  if (!to || to.tab !== from.tab || !isOpen(player)) return;
+  const target = place(to, packet.targetSlot);
+  if (from.part === "menu") {
+    if (target && itemOf(from.tab, packet.sourceSlot) > 0) change(player, from.tab, (loadout) => insert(from.tab, loadout, packet.sourceSlot, target));
+    return;
+  }
+  const source = place(from, packet.sourceSlot);
+  if (!source) return;
+  if (to.part === "trash") discard(player, from.tab, source.half === "worn" ? { worn: source.slot } : { carried: source.slot });
+  else if (target) change(player, from.tab, (loadout) => swap(from.tab, loadout, source, target));
+}
+
+/** A slot of the load-out: which half of it, and which one. */
+function place({ part, slot }, sub) {
+  if (part === "worn") return { half: "worn", slot };
+  return part === "inventory" && Number.isInteger(sub) && sub >= 0 && sub < INVENTORY_SIZE ? { half: "inventory", slot: sub } : null;
+}
+
+function insert(tab, loadout, value, { half, slot }) {
+  if (half === "worn") {
+    if (fits(tab, value, slot)) loadout.worn[slot] = value;
+  } else if (itemOf(tab, loadout.inventory[slot]) > 0) add(loadout, value, slot);
+  else loadout.inventory[slot] = value;
+}
+
+function swap(tab, loadout, from, to) {
+  const moved = loadout[from.half][from.slot] ?? 0;
+  const there = loadout[to.half][to.slot] ?? 0;
+  if (!moved || (to.half === "worn" && !fits(tab, moved, to.slot))) return;
+  if (there && from.half === "worn" && !fits(tab, there, from.slot)) return;
+  loadout[to.half][to.slot] = moved;
+  loadout[from.half][from.slot] = there;
+}
+
+/** What a challenge hands out: { worn, inventory }, each a list of [slot, item id]. */
+function kit(player, name) {
+  const tab = tabNamed(name);
+  const { worn, inventory } = withinLimits(tab, loadoutOf(player, tab));
+  const items = (half) => Object.entries(half).map(([slot, value]) => [Number(slot), itemOf(tab, value)]).filter(([, id]) => id > 0);
+  return { worn: items(worn), inventory: items(inventory) };
+}
+
+/** Everything a tab's list has to offer. */
+const offered = (name) => [...listOf(tabNamed(name)).values()].map(Number).filter((id) => id > 0);
+
+function attachLoadouts(api) {
+  api.persistAttribute(SAVED, null);
+  const clickable = tabs.flatMap((tab) => [
+    ...["inventory", "menu", "spellbook_menu"].map((part) => component(tab, part)),
+    ...Object.values(wornSlots).map((slot) => component(tab, `slot${slot}`)),
+  ]);
+  api.onInterfaceActionButton(clickable, click);
+  api.onCustomEvent("player:widget-action", drag);
+}
+
+module.exports = { COMBO, attachLoadouts, open, kit, offered, _test: { SAVED, tabs, component, menuId, loadoutOf, original } };

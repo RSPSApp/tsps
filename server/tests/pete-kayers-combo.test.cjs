@@ -384,7 +384,7 @@ async function kitInWindow(t) {
   }
   const inside = f.p.__priceCheckerContainer.getValidItems().map((item) => item.getId());
   assert.deepEqual([inside.filter((id) => id === Ids.COAL).length, inside.filter((id) => id === shark).length], [1, KIT_ROWS - 1]);
-  for (const [slot, id] of Combo._test.kit()) f.inv.setItem(slot, new Item(id, 1));
+  for (const [slot, id] of Combo._test.kit(f.p)) f.inv.setItem(slot, new Item(id, 1));
   assert.equal(f.inv.getFreeSlots(), 0);
   return f;
 }

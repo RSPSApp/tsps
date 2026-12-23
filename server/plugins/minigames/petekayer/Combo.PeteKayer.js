@@ -10,6 +10,7 @@ const Common = require("./Common.PeteKayer");
 const Session = require("./Session.PeteKayer");
 const Completion = require("./Completion.PeteKayer");
 const Talk = require("./Talk.PeteKayer");
+const Loadouts = require("./Loadouts.PeteKayer");
 const { withDoses } = require("../../items/ItemCopies");
 
 const { data } = Common;
@@ -24,6 +25,7 @@ const MAX_SCORE = 1023;
 const MAX_HITPOINTS = 99;
 const SOUTH = 6;
 const OPEN = "Open";
+const LOADOUT_TAB = 2;
 const NEIGHBOURS = [[-1, 0], [1, 0], [0, -1], [0, 1], [-1, -1], [1, -1], [-1, 1], [1, 1]];
 
 const objId = (name) => Common.core.CacheDefinitions.getObjId(name);
@@ -33,11 +35,11 @@ const comboSession = (player) => {
   return session?.row.name === NAME ? session : null;
 };
 
-/** The client's own starting kit: a slot's item, by slot. */
-const kit = () => [...Common.core.CacheDefinitions.getEnumValues(combo.kitEnum)].map(([slot, id]) => [Number(slot), Number(id)]);
+/** The player's own load-out for it: [slot, item id]. */
+const kit = (player) => Loadouts.kit(player, Loadouts.COMBO).inventory;
 
-/** Everything the kit is or can become: its brews pour together into fuller ones, and leave a vial. */
-const handsOut = () => withDoses(Common.core, kit().map(([, id]) => id));
+/** Everything a kit can be or become: its brews pour together into fuller ones, and leave a vial. */
+const handsOut = () => withDoses(Common.core, Loadouts.offered(Loadouts.COMBO));
 
 const stageOf = (session) => combo.stages[session.stage - 1];
 
@@ -71,10 +73,12 @@ function supply(player) {
   const { Item } = Common.core;
   const session = comboSession(player);
   const inventory = player.getInventory();
-  for (const [slot, id] of kit()) {
-    const held = inventory.getItems()[slot]?.getId() ?? -1;
-    if (held <= 0 || session.handsOut.has(held)) inventory.setItem(slot, new Item(id, 1));
-  }
+  const items = new Map(kit(player));
+  inventory.getItems().forEach((item, slot) => {
+    const held = item?.getId() ?? -1;
+    const id = items.get(slot);
+    if (held <= 0 || session.handsOut.has(held)) inventory.setItem(slot, id ? new Item(id, 1) : new Item(-1, 0));
+  });
   inventory.refreshItems();
 }
 
@@ -253,9 +257,15 @@ function openCrate({ player, itemId }) {
   return true;
 }
 
+function changeLoadout({ player, itemId }) {
+  if (itemId !== objId(combo.crate) || !comboSession(player)) return false;
+  Loadouts.open(player, LOADOUT_TAB);
+  return true;
+}
+
 function attachCombo(api) {
   api.onCustomEvent("potions:drunk", capBrew);
-  api.onItemAction("Supply crate", { [OPEN]: openCrate });
+  api.onItemAction("Supply crate", { [OPEN]: openCrate, "Load-out": changeLoadout });
 }
 
 module.exports = { NAME, attachCombo, begin, _test: { EXTENDED, kit, handsOut } };

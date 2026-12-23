@@ -3,7 +3,7 @@
 The safe, solo PvP tutorial in the Ferox Enclave
 ([Wiki](https://oldschool.runescape.wiki/w/Pete_Kayer%27s_Challenges)), issue #7855. Built: Pete's menu,
 the session every challenge runs in, Prayer Protection, Power of Freezes, Special Attacks, Gear Switching, Combo
-Eating, Taste Vengeance, and the rewards. The two fights are not, so nothing in the game completes the final
+Eating, Taste Vengeance, the load-out menu, and the rewards. The two fights are not, so nothing in the game completes the final
 challenge or hands out vouchers yet.
 
 Recordings from revisions 242 and 243 show Pete at 3139,3630 facing south (243/930110 and 242/930066, read by
@@ -95,11 +95,30 @@ there. One Ice Barrage can catch both partners, as in multicombat, because Pete 
 them both. A player who falls starts that stage over. After stage 3, Pete's Talk-to offers it again or the way out. The first
 completion gives 100 blighted ancient ice sacks and 100 blighted entangle sacks.
 
+## Load-outs
+
+`Loadouts.PeteKayer.js`, interface 971. Three tabs: Expert for the final fight, Intermediate for the one before it, and
+Combo Eating. It opens from Load-outs beside Start in Pete's menu, on that challenge's tab, from "Can I customise my
+load-outs?", from Load-outs on his crate, and from Load-out on Combo Eating's supply crate.
+
+The client draws a tab from the `pvptut_loadout_*` varbits, where a slot holds an item's place in the tab's list (enums
+6002 to 6004). It moves things in its own copy before it tells the server, so the server follows the same rules as its
+scripts: a click in the list adds to the first free slot, a click on something held discards it, a drag swaps two slots
+if both things fit, and one onto a full slot from the list goes to the next free one. A two-handed weapon has no worn
+slot in the cache, so it is only ever carried. Until the player changes a tab it holds the challenge's own kit.
+
+The limits are the cache's (enums 5999 and 6000): 10 sharks, 3 Saradomin brews, 2 super restores and 2 karambwan for the
+fights, 9 of each food for Combo Eating, and one of anything else. The menu takes more than that, marks it and asks for it
+to be discarded; the challenge leaves it out. Load-outs are saved with the player.
+
+The Expert tab shows the spellbook in `pvptut_loadout_c_spellbook`, which by its name is Combo Eating's, so the server
+sends it there as well. Combo Eating's own tab always says Ancient Magicks, and its list does nothing.
+
 ## Combo Eating
 
-`Combo.PeteKayer.js`. The kit is the client's own (enum 6008): nine rows of shark, Saradomin brew and
-karambwan, and a supply crate whose Open fills the same slots again. Stepping up to Blink begins a stage;
-Walter Blue freezes the player, and the opponents' hits are fixed, because the Wiki says a stage always plays
+`Combo.PeteKayer.js`. The kit is the player's load-out, which starts as the client's own (enum 6008): nine rows of
+shark, Saradomin brew and karambwan, and a supply crate whose Open fills the same slots again. Stepping up to Blink
+begins a stage; Walter Blue freezes the player, and the opponents' hits are fixed, because the Wiki says a stage always plays
 out the same way. Each stage is a list of ticks in the data file.
 
 | Stage | Opponents | Survived by |
@@ -263,6 +282,9 @@ at 1; Justine and the crate read the same varbit on the server.
   cache the fighter torso's copy asks for 40 of it and the rune platelegs' copy for none; `item-gameplay.json` asks for
   40 for the platelegs and the black d'hide body and 20 for the mystic pieces, and for none for the torso.
 - What makes a player "eligible for rewards": a total level of 750 and supplies not yet claimed.
+- That what is over an item's limit in a load-out stays behind, and that both fights' own kits start without the shark
+  or two they have too many; that Standard in the spellbook list is Ancient Magicks; the sound of a click that discards
+  (Last Man Standing's); and that the menu opens on Expert unless it is opened for a challenge.
 - That the supplies are noted, that a challenge's supplies come together or wait until all of them fit (a full
   stack counts as no room), the line that says so, and no teleporting out.
 - "You apply the ancient fabric." and the crate's four lines.
@@ -271,8 +293,7 @@ at 1; Justine and the crate read the same varbit on the server.
 
 ## Not done
 
-- Both fights, and the load-out menu (971), which the supply
-  crate's Load-out also opens.
+- Both fights. Their load-outs can be made already, and nothing hands them out yet.
 - The locked imbued god capes, "(l)", don't take the fabric: the Wiki names only the unlocked ones. The
   cache has a locked imbued ancient cape (34637) but no locked max cape.
 - Pete's shorter conversation that opens with "Can I practice fighting please?": the Wiki doesn't know when he uses it.
@@ -284,4 +305,3 @@ at 1; Justine and the crate read the same varbit on the server.
 - Vengeance in Special Attacks' extended training, against Larry (16986) and Joe (16987): the update of 25 November 2026
   added both. The rune pouch in the client's list of weapons waits for it, as nothing else there takes runes.
 - Kinetic Katara's Stop option in the extended challenge: no source says what it does.
-- The crate's Load-outs option and Pete's "Can I customise my load-outs?", which belong to the load-out menu.

@@ -83,11 +83,30 @@ From the user's capture 20261110T110141-5ab63b4 (revision 242, start to finish).
   [2a59f747 t1427-1428](https://rsprox.com/recordings/2a59f747c2a14bbb8db78e853b8a30cb/?from=1419&to=1440#t1427)).
   The Observatory's
   stairs land on 2442,3159 upstairs in all six recordings that climb them.
-- **Chests (466-717):** Open: "You open the chest.", 536, loc anim 6851, sound 52, the open loc a tick later.
-  Search: 6840, then two ticks later "The chest is empty." or the key's item box ("You find a kitchen key.", key
-  given on its continue), or "You already have a kitchen key." / "Another one will be of no use." Close: "You close
-  the chest.", 535, loc anim 6850, sound 51. observatory_chestchoice (3827) picks the chest: 0 is 2364,9355 (this
-  capture), 2 is 2351,9361 (Quest Helper's note).
+- **Chests (466-717):** Open: "You open the chest.", 536, loc anim 6851, sound 52, the open loc a tick later; a tick
+  after the arrival for a player who has just walked up ([6fda120d
+  t705-708](https://rsprox.com/recordings/6fda120df59944eb819955286a075c63/?from=697&to=720#t705), [6fda120d
+  t735-736](https://rsprox.com/recordings/6fda120df59944eb819955286a075c63/?from=727&to=748#t735)). Search: 6840, then
+  two ticks later "The chest is empty." or the key's item box ("You find a kitchen key.", key given on its continue),
+  or "You already have a kitchen key." / "Another one will be of no use." ([6fda120d
+  t741-743](https://rsprox.com/recordings/6fda120df59944eb819955286a075c63/?from=733&to=755#t741), [6fda120d
+  t1079-1092](https://rsprox.com/recordings/6fda120df59944eb819955286a075c63/?from=1071&to=1104#t1079)). `busy`
+  (12393) is on between the message and the open loc, and for the search's second tick. **Ours:** a second search does
+  nothing while one runs. Close: "You close the chest.",
+  535, loc anim 6850, sound 51. Left open, a chest shuts by itself 299 ticks after its open loc came ([6fda120d
+  t736](https://rsprox.com/recordings/6fda120df59944eb819955286a075c63/?from=728&to=748#t736), [6fda120d
+  t1035](https://rsprox.com/recordings/6fda120df59944eb819955286a075c63/?from=1027&to=1047#t1035), [2a59f747
+  t817](https://rsprox.com/recordings/2a59f747c2a14bbb8db78e853b8a30cb/?from=809&to=829#t817), [2a59f747
+  t1116](https://rsprox.com/recordings/2a59f747c2a14bbb8db78e853b8a30cb/?from=1108&to=1128#t1116), [2a59f747
+  t961](https://rsprox.com/recordings/2a59f747c2a14bbb8db78e853b8a30cb/?from=953&to=973#t961), [2a59f747
+  t1260](https://rsprox.com/recordings/2a59f747c2a14bbb8db78e853b8a30cb/?from=1252&to=1272#t1260)), as household
+  chests do. observatory_chestchoice (3827) picks the chest: 0 is 2364,9355 ([a9b64555
+  t5123](https://rsprox.com/recordings/a9b6455537984b13a826b1e85179f995/?from=5115&to=5135#t5123), [3feb9315
+  t18210](https://rsprox.com/recordings/3feb9315596347b8b5c75fbf3080178d/?from=18202&to=18222#t18210)), 1 is 2360,9366
+  ([76224f49 t12712](https://rsprox.com/recordings/76224f498a3f477ba7cd59ff7be580f8/?from=12704&to=12724#t12712),
+  [6fda120d t1081](https://rsprox.com/recordings/6fda120df59944eb819955286a075c63/?from=1073&to=1093#t1081), [2a59f747
+  t1255](https://rsprox.com/recordings/2a59f747c2a14bbb8db78e853b8a30cb/?from=1247&to=1267#t1255)), 2 is 2351,9361
+  ([077a870d t9612](https://rsprox.com/recordings/077a870d54774c10ab03f6426de8bc2b/?from=9604&to=9624#t9612)).
 - **Guard (806-808):** the sleeping guard (5368) stands on 2327,9394. Prod plays 6839 on the player and 6827 on
   him; two ticks later he is replaced by a goblin guard (5369), who says "Oi, how dare you wake me up!" and attacks.
 - **Kitchen gate (816-920):** while that guard is up and free: "You need to get rid of that goblin guard first."

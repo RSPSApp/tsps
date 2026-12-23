@@ -169,8 +169,9 @@ function setup({ realWire = false, realTranscript = false } = {}) {
     ObjectManager: {
       deregister(object) { locs.push({ removed: object.getId() }); },
       register(object) { locs.push({ added: object.getId() }); },
+      replaceInPlace(outgoing, incoming) { locs.push({ removed: outgoing.getId() }, { added: incoming.getId() }); },
     },
-    MapObjects: { get: () => null },
+    MapObjects: { get: (id) => ({ getId: () => id }), getType: () => null },
   };
   const api = new Proxy({
     core: coreForPlugin,

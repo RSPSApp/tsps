@@ -1,0 +1,4 @@
+{
+  "item": "Quests/Desert Treasure II - The Fallen Empire",
+  "note": "2026-12-23, branch fix/whisperer-kill-and-exit: a kill of the Whisperer, Vardorvis, the Leviathan or Duke Sucellus, after the quest or in it, stands from the last hitpoint. The kill count, the loot and the quest's step come once, also for a player who leaves during the death animation, whose loot lies outside the instance (docs/npc-drops.md). Verified by server/tests/dt2-boss-kill-settled.test.cjs. Task statuses unchanged. Not tried in a live client."
+}

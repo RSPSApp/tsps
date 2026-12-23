@@ -12,9 +12,10 @@ function formatTicks(ticks) {
   return `${minutes}:${String(seconds).padStart(2, "0")}.${String(centis % 100).padStart(2, "0")}`;
 }
 
+/** The fight `npc` was beaten in. A player who has left since its last hitpoint still has the kill, with its loot. */
 function current(npc, player = null) {
   const f = own(npc);
-  return f && f.boss === npc && f.over && !f.stopped && !f.session.ended && f.session.fight === f &&
+  return f && f.boss === npc && f.over && f.session.fight === f &&
     npc.getHitpoints() === 0 && (!player || f.player === player) ? f : null;
 }
 function context(event) {
@@ -23,11 +24,17 @@ function context(event) {
 }
 /**
  * rsprox 227 (286 kills): the loot (and its spotanim 85) lands on 18 different tiles, wherever the
- * player stood, never on one fixed spot. Off the arena floor it falls back to the authored tile.
+ * player stood, never on one fixed spot. Off the arena floor it falls back to the authored tile. The
+ * island is gone once its player has left: the loot then lies where its boat returns to.
  */
 function location(event) {
   const fight = current(event.npc, event.player);
   if (!fight) return;
+  if (fight.session.ended) {
+    event.location = Common.location(Common.data.site.campReturn);
+    event.area = null;
+    return;
+  }
   const at = fight.hazards.playerTile();
   event.location = fight.session.tile(fight.hazards.floor.has(`${at[0]},${at[1]}`) ? [...at, 0] : Common.data.arena.loot);
 }
@@ -65,6 +72,7 @@ function died({ npc, killer }) {
     if (!fight.onSlayerTask) for (const [name, seconds] of [['Trialist', 110], ['Chaser', 85], ['Runner', 70]])
       if (ticks * 0.6 < seconds) complete(`Leviathan Speed-${name}`);
   }
+  if (session.ended) return;
   session.scheduleRespawn?.(fight);
   // The island rowboat becomes "Leave" (49214) at the kill, and the rubble crumbles a tick later.
   session.killed?.();

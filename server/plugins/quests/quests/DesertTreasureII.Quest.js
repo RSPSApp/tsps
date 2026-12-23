@@ -3913,9 +3913,8 @@ module.exports = function registerDesertTreasureII(api) {
   }
   function handleVardorvisGroundItemPickup(event) {
     const { player: p, groundItemId } = event;
-    const area = p.getAttribute(ATTR_VARDORVIS_AREA);
     if (groundItemId !== I.TEMPLE_KEY_3 || !inChapter(p, "vardorvis")
-      || Number(p.getAttribute(VARDORVIS_PROGRESS)) !== 17 || !area || p.getPrivateArea?.() !== area) return;
+      || Number(p.getAttribute(VARDORVIS_PROGRESS)) !== 17) return;
     if (p.getInventory().getFreeSlots() < 1) {
       event.handled = true;
       p.sendMessage("You need inventory space for the Temple key.");
@@ -6673,6 +6672,24 @@ module.exports = function registerDesertTreasureII(api) {
     owned.kasondeInjured = injured;
     return injured;
   }
+  /**
+   * Where the chapter boss's loot lies for a player who left its instance after its last hitpoint, its own floor gone
+   * with it: outside, where the instance lets its player out. Null while they are still there.
+   */
+  function chapterLootAway(p, npc) {
+    const [key, exit] = npc?.__dt2Leviathan ? [ATTR_LEVIATHAN_AREA, SCAR_EXIT]
+      : npc?.__dt2Sucellus ? [SUCELLUS_AREA, SUCELLUS_EXIT] : [];
+    if (!key) return null;
+    const area = p.getPrivateArea?.();
+    return area && area === p.getAttribute(key) ? null : new api.core.Location(...exit);
+  }
+  function chapterLootLocation(event) {
+    const away = chapterLootAway(event.player, event.npc);
+    if (!away) return;
+    event.location = away;
+    event.area = null;
+  }
+
   function handleDeath({ killer, npc }) {
     if (npc?.__dt2ScarAntibody) {
       const owner = npc.getOwner?.();
@@ -6778,10 +6795,11 @@ module.exports = function registerDesertTreasureII(api) {
       killer.setAttribute("duke-sucellus:kills", count);
       killer.getPacketSender().sendConfig?.(DUKE.killCountVarp, count);
       if (has(killer, I.ODD_KEY)) return;
-      const location = area instanceof SucellusArea && !area.isDestroyed()
-        ? area.tile(3039 - 2872, 6451 - 6336, 0) : deathTile;
+      const away = chapterLootAway(killer, npc);
+      const location = away ?? (area instanceof SucellusArea && !area.isDestroyed()
+        ? area.tile(3039 - 2872, 6451 - 6336, 0) : deathTile);
       const groundItems = api.getItemOnGroundManager?.();
-      if (location && groundItems?.registerLocation) groundItems.registerLocation(killer, new Item(I.ODD_KEY, 1), location);
+      if (location && groundItems?.registerLocation) groundItems.registerLocation(killer, new Item(I.ODD_KEY, 1), location, away ? null : undefined);
       else killer.getInventory().adds(I.ODD_KEY, 1);
       killer.sendMessage("<col=ef1020>Untradeable drop: Odd key</col>");
       return;
@@ -7655,6 +7673,7 @@ module.exports = function registerDesertTreasureII(api) {
   api.onNpcInteraction("Duke Sucellus", { "Talk-to": talkSucellusBoss });
   api.onNpcInteraction("Assassin", { "Talk-to": talkSucellusWestAssassin });
   api.onNpcDeath(handleDeath);
+  api.onCustomEvent("npc-drops:location", chapterLootLocation);
   api.onNpcBeforeDeath(kasondeBeforeDeath);
   api.registerNpcCombatMethodProvider(N.THE_FORSAKEN_ASSASSIN, FinalAssassinCombat);
   api.registerNpcCombatMethodProvider(N.KASONDE_7, KasondeCombat);

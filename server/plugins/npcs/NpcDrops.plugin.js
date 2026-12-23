@@ -1293,10 +1293,11 @@ function dropFor(player, npc, npcId, location, damagers = []) {
   pluginApi.emitCustomEvent("npc-drops:generated", event);
   if (event.handled) return drops.length;
   // Where the loot lands; a boss whose body is out of reach (Zulrah) moves it under the killer,
-  // and `public` gives it to everyone at once (the Chambers of Xeric).
-  const where = { player, npc, npcId, location, public: false };
+  // and `public` gives it to everyone at once (the Chambers of Xeric). `area` is the instance it lies in, the
+  // killer's own unless answered; null is the open world (a kill that finishes after its player has left).
+  const where = { player, npc, npcId, location, public: false, area: undefined };
   pluginApi.emitCustomEvent("npc-drops:location", where);
-  const items = placeDrops(player, drops, where.location, where.public === true ? { public: true } : {});
+  const items = placeDrops(player, drops, where.location, where.public === true ? { public: true } : {}, where.area);
   reportLoot(player, npcId, drops);
   // After every `npc-drops:generated` listener ran and the loot lies on the ground: `items` are the placed piles,
   // for a plugin that takes them through the ground pickup path (the League minion's auto-loot).
@@ -1344,7 +1345,7 @@ function droppedItemId(drop) {
  * ({ goesGlobal, despawnDelay }, as ItemOnGroundManager.registerLocation takes them) for a stack
  * that lies longer or stays the killer's; every other drop keeps the placement's options. Returns the placed piles.
  */
-function placeDrops(player, drops, location, placement = {}) {
+function placeDrops(player, drops, location, placement = {}, area = undefined) {
   const placed = [];
   for (const drop of drops) {
     if (!validDrop(drop)) {
@@ -1361,18 +1362,18 @@ function placeDrops(player, drops, location, placement = {}) {
       if (amount <= 0) continue;
     }
     const itemId = droppedItemId(drop);
-    const lifetime = dropLifetime(player, itemId, options);
+    const lifetime = dropLifetime(player, itemId, options, area);
     const item = new Item(itemId, amount);
     const stackable = item.getDefinition && item.getDefinition()
       ? item.getDefinition().isStackable()
       : false;
     if (stackable) {
       // A stackable drop merges into the player's own stack on that tile: only a pile the kill made is reported.
-      const pile = itemOnGroundManager.registerLocation(player, item, location, undefined, lifetime);
+      const pile = itemOnGroundManager.registerLocation(player, item, location, area, lifetime);
       if (pile?.getItem?.() === item) placed.push(pile);
     } else {
       for (let i = 0; i < amount; i++) {
-        placed.push(itemOnGroundManager.registerLocation(player, new Item(itemId, 1), location, undefined, lifetime));
+        placed.push(itemOnGroundManager.registerLocation(player, new Item(itemId, 1), location, area, lifetime));
       }
     }
   }

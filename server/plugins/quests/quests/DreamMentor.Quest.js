@@ -102,9 +102,15 @@ module.exports = function registerDreamMentorQuest(api) {
   const STAGE_DEFEATED = 28;
   const STAGE_COMPLETE = 30;
 
-  const HEALTH_THRESHOLD = 70;
-  const SPIRIT_THRESHOLD = 75;
-  const WAKE_HEALTH = 30;
+  // Health: four meals wake him, and Quest Helper has the player feed him to 40, 70 and, once he is dressed, 100.
+  // Spirit: the Wiki names 72 "before you leave the cave" for his armour; the steps before it are ours, beside the health.
+  const WAKE_HEALTH = 20;
+  const NAME_HEALTH = 40;
+  const NAME_SPIRIT = 40;
+  const ARMOUR_HEALTH = 70;
+  const ARMOUR_SPIRIT = 72;
+  const CHECKPOINT_1_SPIRIT = 20;
+  const CHECKPOINT_2_SPIRIT = 60;
   const HEALTH_PER_FOOD = 5;
   const SPIRIT_PER_TALK = 10;
   const COMBAT_REQUIREMENT = 85;
@@ -272,12 +278,21 @@ module.exports = function registerDreamMentorQuest(api) {
   function setHealth(player, value) {
     player.setAttribute(HEALTH_ATTRIBUTE, value | 0);
     player.getPacketSender().sendVarbit(VARBIT_HEALTH, value | 0);
+    publishProgress(player);
   }
 
   function setSpirit(player, value) {
     player.setAttribute(SPIRIT_ATTRIBUTE, value | 0);
     player.getPacketSender().sendVarbit(VARBIT_SPIRIT, value | 0);
+    publishProgress(player);
   }
+
+  /** The main varbit has steps of the recovery that are no saved stage: sent as he gets better. */
+  function publishProgress(player) {
+    player.getPacketSender().sendVarbit(VARBIT_STAGE, nativeProgress(stageOf(player), player));
+  }
+
+  const restored = (player) => healthOf(player) >= 100 && spiritOf(player) >= 100;
 
   function addSpirit(player, amount) {
     setSpirit(player, Math.min(100, spiritOf(player) + amount));
@@ -526,33 +541,29 @@ module.exports = function registerDreamMentorQuest(api) {
     const health = healthOf(player);
     const spirit = spiritOf(player);
     if (!nameKnown(player)) {
-      if (health >= HEALTH_THRESHOLD && spirit >= SPIRIT_THRESHOLD) {
+      if (health >= NAME_HEALTH && spirit >= NAME_SPIRIT) {
         player.setAttribute(NAME_KNOWN_ATTRIBUTE, true);
         setStage(player, STAGE_NAMED);
         startTranscript(api, player, npcId, PAGE, "spirit-reaching-food-and-spirit-threshold");
         return;
       }
-    } else {
-      if (spirit >= 100 && player.getAttribute(CHECKPOINT_2_ATTRIBUTE) !== true) {
-        player.setAttribute(CHECKPOINT_2_ATTRIBUTE, true);
-        startTranscript(api, player, npcId, PAGE, "spirit-checkpoint-reached-2");
+      if (spirit >= CHECKPOINT_1_SPIRIT && player.getAttribute(CHECKPOINT_1_ATTRIBUTE) !== true) {
+        player.setAttribute(CHECKPOINT_1_ATTRIBUTE, true);
+        publishProgress(player);
+        startTranscript(api, player, npcId, PAGE, "spirit-checkpoint-reached");
         return;
       }
-      if (health >= 100 && spirit >= 100) {
+    } else {
+      if (health >= ARMOUR_HEALTH && spirit >= ARMOUR_SPIRIT) {
         setStage(player, STAGE_ARMOUR);
         startTranscript(api, player, npcId, PAGE, "spirit-reaching-both-thresholds-again");
         return;
       }
-    }
-    if (spirit >= 100 && player.getAttribute(CHECKPOINT_2_ATTRIBUTE) !== true) {
-      player.setAttribute(CHECKPOINT_2_ATTRIBUTE, true);
-      startTranscript(api, player, npcId, PAGE, "spirit-checkpoint-reached-2");
-      return;
-    }
-    if (spirit >= 50 && player.getAttribute(CHECKPOINT_1_ATTRIBUTE) !== true) {
-      player.setAttribute(CHECKPOINT_1_ATTRIBUTE, true);
-      startTranscript(api, player, npcId, PAGE, "spirit-checkpoint-reached");
-      return;
+      if (spirit >= CHECKPOINT_2_SPIRIT && player.getAttribute(CHECKPOINT_2_ATTRIBUTE) !== true) {
+        player.setAttribute(CHECKPOINT_2_ATTRIBUTE, true);
+        startTranscript(api, player, npcId, PAGE, "spirit-checkpoint-reached-2");
+        return;
+      }
     }
     startSpiritConversation(player);
   }
@@ -582,9 +593,10 @@ module.exports = function registerDreamMentorQuest(api) {
     player.getInventory().deleteNumber(itemId, 1);
     player.setAttribute(LAST_FOOD_ATTRIBUTE, itemId);
     const health = Math.min(100, healthOf(player) + HEALTH_PER_FOOD);
+    const wakes = player.getAttribute(WOKEN_ATTRIBUTE) !== true && health >= WAKE_HEALTH;
+    if (wakes) player.setAttribute(WOKEN_ATTRIBUTE, true);
     setHealth(player, health);
-    if (player.getAttribute(WOKEN_ATTRIBUTE) !== true && health >= WAKE_HEALTH) {
-      player.setAttribute(WOKEN_ATTRIBUTE, true);
+    if (wakes) {
       startTranscript(api, player, npcId, PAGE, "recovery-waking-up");
       return;
     }
@@ -652,6 +664,10 @@ module.exports = function registerDreamMentorQuest(api) {
     if (!player.getAttribute(CHECKPOINT_ATTRIBUTE)) {
       player.setAttribute(CHECKPOINT_ATTRIBUTE, true);
       startTranscript(api, player, npcId, PAGE, "gearing-up-checkpoint-reached");
+      return;
+    }
+    if (!restored(player)) {
+      startSpiritConversation(player);
       return;
     }
     if (!player.getAttribute(FEAR_TOLD_ATTRIBUTE)) {
@@ -1108,7 +1124,7 @@ module.exports = function registerDreamMentorQuest(api) {
     const { player, npcId, itemId } = event;
     if (!CAVE_NPC_IDS.has(npcId)) return;
     const stage = stageOf(player);
-    if (stage < STAGE_STARTED || stage >= STAGE_ARMOUR) return;
+    if (stage < STAGE_STARTED || stage >= STAGE_FEAR || itemId === CHEST_ITEM_ID) return;
     event.handled = true;
     feedFallenMan(player, npcId, itemId);
   }
@@ -1375,15 +1391,20 @@ module.exports = function registerDreamMentorQuest(api) {
 
   persistDreamAttributes();
 
-  // QH 06da90: native 4 is feeding, 24 includes the potion and all dream fights,
-  // 26 returns to the Oneiromancer, and cache DB 28 completes. Saved 26/28/30 keep
-  // their encounter/reward meanings; no native completion is published before reward.
-  function nativeProgress(stage) {
+  // Quest Helper's steps: 4 feeds him awake, 6 talks, 8 feeds him to 40 and talks, 12 feeds him to 70 and talks, 16 is
+  // his armour and then the last meals and talks, 18 what he fears, 24 the potion and all dream fights, 26 the
+  // Oneiromancer again; the cache completes at 28. Saved 26/28/30 keep their encounter/reward meanings; no native
+  // completion is published before the reward.
+  function nativeProgress(stage, player) {
     stage |= 0;
     if (stage >= STAGE_COMPLETE) return 28;
     if (stage >= STAGE_DEFEATED) return 26;
     if (stage >= STAGE_POTION) return 24;
-    return stage === STAGE_STARTED ? 4 : stage;
+    if (stage === STAGE_DRESSED && player?.getAttribute && !restored(player)) return STAGE_ARMOUR;
+    if (stage === STAGE_NAMED) return 12;
+    if (stage !== STAGE_STARTED) return stage;
+    if (player?.getAttribute?.(WOKEN_ATTRIBUTE) !== true) return 4;
+    return player.getAttribute(CHECKPOINT_1_ATTRIBUTE) === true ? 8 : 6;
   }
 
   quest = registerQuest(api, {

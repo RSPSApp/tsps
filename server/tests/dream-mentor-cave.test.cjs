@@ -5,8 +5,10 @@
 const assert = require("node:assert/strict");
 const { before, after, test } = require("node:test");
 const h = require("./quest-capture-harness.cjs");
+const { MultiChatboxPrompt } = h;
 
 const ENTRANCE = 11399;
+const LOBSTER = 379, SWORDFISH = 373;
 const at = (f) => { const l = f.player.getLocation(); return [l.getX(), l.getY(), l.getZ()]; };
 
 before(async () => {
@@ -34,4 +36,51 @@ test("the mine's cave entrance warns, then leads to the fallen man, and back out
   await h.clickObject(f, ENTRANCE, [2341, 10355]);
   h.ticks(f, 10);
   assert.deepEqual(at(f), [2335, 10345, 2], "the way out asks nothing");
+});
+
+test("his recovery sends the guide's steps: fed awake, talked to, fed to 40 and 70 for his armour, and to 100 once dressed", async (t) => {
+  const f = h.actor(t, { at: [2347, 10361, 2], stage: 2, done: [], items: [...Array(10).fill(LOBSTER), ...Array(10).fill(SWORDFISH)] });
+  const man = h.spawn(f, h.core.NpcIdentifiers.FALLEN_MAN, [2348, 10362, 2]);
+  const guide = () => f.player.getPacketSender().getVarbit(3618);
+  const feed = async (meals) => {
+    for (let i = 0; i < meals; i++) {
+      const itemId = f.player.getAttribute("quest.dream_mentor.last-food") === LOBSTER ? SWORDFISH : LOBSTER;
+      const slot = f.player.getInventory().getSlotForItemId(itemId);
+      h.PM.emitItemOnNpc({ player: f.player, target: man, definition: man.getCurrentDefinition(f.player), npcId: man.getId(),
+        targetIndex: man.getIndex(), interfaceId: 149 << 16, item: f.player.getInventory().forSlot(slot), itemId, slot, handled: false });
+      f.player.getDialogueManager().reset();
+    }
+  };
+  const cheer = (spirit) => f.player.setAttribute("quest.dream_mentor.spirit", spirit);
+  const talk = async () => { await h.talk(f, man); f.player.getDialogueManager().reset(); };
+
+  await feed(3);
+  assert.equal(guide(), 4);
+  await feed(1);
+  assert.equal(guide(), 6, "awake at 20: talk to him");
+  cheer(20);
+  await talk();
+  assert.equal(guide(), 8, "feed him to 40, then talk");
+  await feed(4);
+  cheer(40);
+  await talk();
+  assert.equal(h.stage(f), 6, "he tells his name");
+  assert.equal(guide(), 12, "feed him to 70, then talk");
+  cheer(72);
+  await talk();
+  assert.equal(h.stage(f), 6, "not at 40 health");
+  await feed(6);
+  await talk();
+  if (h.stage(f) === 6) await talk(); // "How are you feeling?" comes first at 60 spirit
+  assert.equal(h.stage(f), 16, "his armour is asked for at 70 and 72");
+
+  h.quest().setStage(f.player, 18);
+  assert.equal(guide(), 16, "dressed, but not yet well");
+  await feed(6);
+  await talk();
+  assert.notEqual(h.stage(f), 20, "nothing is told before he is cheerful too");
+  cheer(95);
+  await h.talk(f, man);
+  await h.choose(f, MultiChatboxPrompt.getPending(f.player).options[0]);
+  assert.equal(guide(), 18, "well again: he has something to tell");
 });

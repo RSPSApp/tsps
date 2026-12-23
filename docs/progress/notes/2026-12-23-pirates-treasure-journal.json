@@ -1,0 +1,8 @@
+{
+  "item": "Quests/Pirate's Treasure",
+  "note": "2026-12-23, branch fix/journals-helper-lines-2: the journal says when the crate is filled, when Wydin has given the player a job, that the rum is off Karamja and that Frank's key is lost, so Quest Helper's guide moves on from the crate to Luthas. No recording opens those pages: they are RuneScape 3's words (docs/quests/pirates-treasure/README.md). Verified by server/tests/pirates-treasure-journal.test.cjs and the real Quest Helper bridge at seven part-steps. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/PiratesTreasure.Quest.js",
+    "server/tests/pirates-treasure-journal.test.cjs"
+  ]
+}

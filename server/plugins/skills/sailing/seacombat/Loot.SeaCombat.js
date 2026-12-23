@@ -15,6 +15,7 @@
 //   shared kill, members items on a free world and the collection log apply as to any drop.
 const common = require("./Common.SeaCombat");
 const { playSound } = require("../SailingContent.Sailing");
+const { castNet, ANIM_PICK_UP, GRAPHIC, SLOT } = require("./LootNet.SeaCombat");
 
 /** Wiki: corpses despawn after two minutes. */
 const CORPSE_TICKS = 200;
@@ -24,11 +25,6 @@ const RESPAWN_TICKS = 49;
 const PICK_UP_DISTANCE = 1;
 /** How far a net is thrown (ours). */
 const NET_RANGE = 10;
-const ANIM_PICK_UP = 827;
-const ANIM_NET = 13273;
-const GRAPHIC = Object.freeze({ NET_CAST: 3519, NET_PROJECTILE: 3520, NET_IMPACT: 3521, NET_DRAG: 3522, NET_DESPAWN: 3523 });
-/** rsprox prints map_projanim_v2 heights four times over: 128 there is 32. */
-const NET_PROJECTILE = Object.freeze({ delay: 30, cycles: 90, angle: 255, progress: 112, startHeight: 32, endHeight: 0 });
 /** The net's impact on the player, 60 cycles in (rsprox), in spotanim slot 5; the cast in slot 1. */
 const NET_IMPACT_DELAY = 60;
 /** Ticks the net drags the corpse in, then the despawn tick, then the loot (rsprox: 920 cast, 923-926 drag, 927 despawn, 929 loot). */
@@ -148,19 +144,15 @@ function harvest(event) {
   const distance = aboard ? common.distanceToBoat(npc, aboard.boat) : 0;
   corpse.harvesting = true;
   player.getMovementQueue().reset();
-  const { Animation, Graphic, Projectile, BoatManager } = common.core();
+  const { Animation, Graphic } = common.core();
   player.setPositionToFace(npc.getLocation());
   if (distance <= PICK_UP_DISTANCE) {
     player.performAnimation(new Animation(ANIM_PICK_UP));
     later(player, 1, () => loot(player, npc, corpse));
     return true;
   }
-  player.performAnimation(new Animation(ANIM_NET));
-  player.performGraphic(new Graphic(GRAPHIC.NET_CAST));
-  player.performGraphic(Graphic.delayed(GRAPHIC.NET_IMPACT, NET_IMPACT_DELAY));
-  new Projectile(BoatManager.rootLocation(player), Projectile.centreOf(npc), npc, GRAPHIC.NET_PROJECTILE,
-    NET_PROJECTILE.delay, NET_PROJECTILE.cycles, NET_PROJECTILE.startHeight, NET_PROJECTILE.endHeight, null)
-    .withAngle(NET_PROJECTILE.angle).withProgress(NET_PROJECTILE.progress).sendProjectile();
+  castNet(player, npc);
+  player.performGraphicInSlot(SLOT.CATCH, Graphic.delayed(GRAPHIC.NET_IMPACT, NET_IMPACT_DELAY));
   for (let tick = 0; tick < NET_DRAG_TICKS; tick++) {
     later(npc, NET_DRAG_START + tick, () => npc.isRegistered?.() && npc.performGraphic(new Graphic(GRAPHIC.NET_DRAG)));
   }

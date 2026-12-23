@@ -8992,7 +8992,7 @@ test('Desert Treasure II last medallion route traps the player, requires solving
       },
       getDialogueManager: () => ({ startDialogues(chain) { dialogues.push(chain); }, reset() {}, getCurrent: () => null }),
       setEnteredAmountAction(action) { this.amountAction = action; }, getEnteredAmountAction() { return this.amountAction ?? null; },
-      moveTo(location) { this.location = location; }, sendMessage(message) { messages.push(message); },
+      moveTo(location) { this.location = location; }, sendMessage(message) { messages.push(message); }, keepForNextLogin() {},
     };
     const packets = [], dialogues = [], messages = [];
     const tick = (count = 1) => { for (let i = 0; i < count; i++) core.TaskManager.process(); };
@@ -15013,7 +15013,8 @@ test('Prince Ali key print and bronze bar go to Osman, then Leela gives the key'
   assert.equal(quest.getStage(player), 21);
   assert.equal(items.get(I.KEY_PRINT), 0);
   assert.equal(items.get(I.BRONZE_BAR), 0);
-  assert.match(quest.buildJournal(player, quest).join('\n'), /collect the bronze key from.*Leela/);
+  assert.match(quest.buildJournal(player, quest).join('\n').replace(/<col=\w+>/g, ''),
+    /Using the Imprint and a Bronze Bar, I have\nmade a copy of the key to his cell\. Leela has it for me\./);
   const event = { player, npcId: N.LEELA, stepId: 'NVdPNU' };
   handlers.custom.get('npc-dialogue:action').forEach((h) => h(event));
   assert.equal(quest.getStage(player), 22);
@@ -18455,16 +18456,28 @@ test('Death Plateau keeps Eohric and Harold dialogue in order', () => {
   const { EOHRIC, HAROLD, DENULTH } = api.core.NpcIdentifiers;
   const select = handlers.variant.at(-1);
   const talk = npcId => select({ npcId, player });
+  // Each stage changes as its line comes up (tests/death-plateau-stages.test.cjs), never on Talk-to.
+  const say = (npcId, text) => {
+    const line = { player, npcId, text, step: { text }, playing: { page: 'Death Plateau' } };
+    handlers.custom.get('npc-dialogue:line').forEach(handler => handler(line));
+    line.before();
+  };
   quest.setStage(player, 10);
   assert.equal(talk(DENULTH), 'getting-started-talking-to-denulth-again');
   assert.equal(talk(EOHRIC), 'finding-the-combination-talking-to-eohric');
+  assert.equal(quest.getStage(player), 10);
+  say(EOHRIC, 'Harold is staying at the Toad and Chicken.');
   assert.equal(quest.getStage(player), 20);
   assert.equal(talk(EOHRIC), 'finding-the-combination-talking-to-eohric-talking-to-eohric-again');
   assert.equal(quest.getStage(player), 20, 'revisiting Eohric cannot pretend Harold was met');
   assert.equal(talk(HAROLD), 'finding-the-combination-talking-to-harold');
+  assert.equal(quest.getStage(player), 20);
+  say(HAROLD, "I don't want to talk about it!");
   assert.equal(quest.getStage(player), 30);
   assert.equal(talk(HAROLD), 'finding-the-combination-talking-to-harold-again');
   assert.equal(talk(EOHRIC), 'finding-the-combination-talking-to-eohric-after-talking-to-harold');
+  assert.equal(quest.getStage(player), 30);
+  say(EOHRIC, 'Hmm. Harold has got in trouble a few times over his drinking and gambling.');
   assert.equal(quest.getStage(player), 40);
   assert.equal(talk(EOHRIC), 'finding-the-combination-talking-to-eohric-again-after-learning-harold-s-weakness');
   assert.equal(talk(HAROLD), 'finding-the-combination-talking-to-harold-after-learning-his-weakness');
@@ -21386,7 +21399,7 @@ test('Duke prison recovery retains earned items, kit metadata, overflow and fail
   const attrs = new Map([['quest.desert_treasure_ii.stage', 9], ['desert-treasure-ii:sucellus-prison-gear', saved]]);
   const messages = [];
   const player = { getAttribute: key => attrs.get(key), setAttribute: (key, value) => attrs.set(key, value),
-    getInventory: () => bag, getEquipment: () => worn, getBank: () => bank, sendMessage: text => messages.push(text) };
+    getInventory: () => bag, getEquipment: () => worn, getBank: () => bank, sendMessage: text => messages.push(text), keepForNextLogin() {} };
   const recover = handlers.custom.get('dt2:sucellus-prison-return-stash')[0];
   bank.items = [new Item(I.COINS, 1), new Item(I.AIR_RUNE, 1)];
   const before = JSON.stringify([bag.items, worn.items, bank.items]);
@@ -21431,7 +21444,7 @@ test('Desert Treasure II gear chests keep one two-hander, the stack limit, unnot
     const p = { inventory: container(28, bag), equipment: container(14, wearing), bank: container(4, bankItems), messages: [],
       getAttribute: key => attrs.get(key), setAttribute: (key, value) => attrs.set(key, value) };
     Object.assign(p, { getInventory: () => p.inventory, getEquipment: () => p.equipment, getBank: () => p.bank,
-      sendMessage: text => p.messages.push(text) });
+      sendMessage: text => p.messages.push(text), keepForNextLogin() {} });
     const request = { player: p, restored: false };
     recover(request);
     return { ...p, restored: request.restored };
@@ -23239,7 +23252,7 @@ test('a quest not started yet opens the overview with its start sentence', () =>
     const player = {
       getAttribute: () => undefined, setAttribute: () => {}, getPacketSender: () => sender,
       getSkillManager: () => ({ getCombatLevel: () => 3, getMaxLevel: () => 1, getCurrentLevel: () => 1 }),
-      getInventory: () => ({ contains: () => false, getAmount: () => 0 }), getEquipment: () => ({ contains: () => false }),
+      getInventory: () => ({ contains: () => false, getAmount: () => 0 }), getEquipment: () => ({ contains: () => false, get: () => null }),
     };
     // The Enchanted Key's row before Making History: live's overview text for it is not recorded,
     // so it opens nothing (docs/quests/the-enchanted-key/README.md).

@@ -1,0 +1,8 @@
+{
+  "item": "Quests/The Fremennik Trials",
+  "note": "2026-12-23, branch fix/journals-helper-lines-2: the Merchant's part of the journal says what each person asked wants, from a live recording and, for two of them, Quest Helper's texts, so its guide moves on along the chain; the Warrior's line is the recorded one. Sources are in docs/quests/fremennik-trials/README.md. Verified by server/tests/fremennik-trials-merchant-journal.test.cjs and the real Quest Helper bridge at each request. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/fremenniktrials/Journal.FremennikTrials.js",
+    "server/tests/fremennik-trials-merchant-journal.test.cjs"
+  ]
+}

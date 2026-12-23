@@ -1,0 +1,7 @@
+{
+  "item": "Quests/Death Plateau",
+  "note": "2026-12-23, branch fix/death-plateau-scouting-rsprox-parity: the two messages about the secret path and the player's line come on the tick after the step in, not on it, and the player runs on, as five rsprox.com recordings (revisions 241 to 243, normal worlds) have it: 3fcb0403010546d3b54fd899e04a13cc ticks 3740-3741, 8fd9be94da2142159ab9018bb7c331c7 ticks 25336-25337, 105a3ef2f012432689795ce221c7ac21 ticks 11250-11251, dd5606754e6e443e95fc6a6ff5bd0e10 ticks 6339-6340 and 617bcca175814499a883d0959ff2959c ticks 3521-3522. A dying player is told nothing, which is ours: no public recording shows it. Verified by server/tests/death-plateau-scouting.test.cjs. Task statuses are unchanged.",
+  "implementedIn": [
+    "server/tests/death-plateau-scouting.test.cjs"
+  ]
+}

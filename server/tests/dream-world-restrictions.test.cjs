@@ -166,7 +166,7 @@ test("a death in Lunar Diplomacy's dream is safe: Hardcore status, items and wor
 });
 
 // Wiki (Group Ironman Mode 15401984): "The Dream World during Lunar Diplomacy" is unsafe for a Hardcore group.
-test("a death in Lunar Diplomacy's dream still costs a Hardcore group a life", async (t) => {
+test("a death in Lunar Diplomacy's dream still costs a Hardcore group a life, and counts on a Hardcore World", async (t) => {
   const { Common, Store } = require("../plugins/modes/GroupIronman.plugin")._test;
   const record = { groupId: "g", variant: "hardcore", formed: 1, lives: 2 };
   t.mock.method(Common, "groupOf", () => ({ group: { id: "g", ironman: true, members: [] } }));
@@ -176,6 +176,7 @@ test("a death in Lunar Diplomacy's dream still costs a Hardcore group a life", a
   const f = await inLunarDream(t, CARRIED);
   die(f, "group-hardcore");
   assert.equal(record.lives, 1);
+  assert.equal(require("../plugins/modes/hardcore/GroupDeaths.Hardcore").counts(died[0]), true, "what a Hardcore World asks");
   assert.deepEqual([carried(f), wearing(f), grave(f)], [CARRIED.length, CEREMONIAL.length, 0]);
 });
 

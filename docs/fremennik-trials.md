@@ -488,7 +488,7 @@ Wiki only / Ours:
   the player's "...now that I have been accepted as a member of the Fremennik clan." (t7860).
 - Wiki (data -dImPE): killing form 4 removes him with a smokepuff, gives the Fremennik blade,
   "Congratulations! you have completed the warriors trial!" (WSyuYN), trial passed.
-- Wiki "safe death" in forms 1-3. Ours: death prevented, no item loss, HP/prayer restored,
+- Wiki "safe death" in forms 1-3, but not for a Hardcore group or on a Hardcore World (`player:died` with `groupDangerous`). Ours: death prevented, no item loss, HP/prayer restored,
   "Oh dear, you are dead!", moved to 2666,3694,0, trial still started.
 - Ours: the arena ladder 4188 (no capture): the fight resets, seq 828, 2666,3694,0 a tick later.
 - Ours: leaving the arena any other way (teleport) or logging out removes Koschei; the trial stays

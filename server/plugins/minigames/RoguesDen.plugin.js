@@ -20,6 +20,10 @@ module.exports = {
     Run.attach(api);
     // The maze is entered with nothing; the lobby has its bank.
     shutRemoteSupplies(api, (player) => Run.runOf(player) !== null);
+    // A death in the maze is safe (Wiki), though a Hardcore group and a Hardcore World count it (GroupDeaths).
+    api.onShouldDropItemsOnDeath((event) => {
+      if (Run.runOf(event.player)) event.shouldDrop = false;
+    });
     require("./roguesden/Lobby.RoguesDen").attach(api);
     require("./roguesden/Interactions.RoguesDen").attach(api);
     require("./roguesden/Puzzles.RoguesDen").attach(api);

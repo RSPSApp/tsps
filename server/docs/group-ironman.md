@@ -9,7 +9,7 @@ Ironman's own rules. It sits on three other plugins and talks to them only throu
   and step-down periods, group names.
 - **GroupStorage** (`server/docs/group-storage.md`): the shared storage.
 
-Data: `plugins/modes/data/group-ironman.json` (variants, sizes, wealth caps, Hardcore unsafe areas,
+Data: `plugins/modes/data/group-ironman.json` (variants, sizes, wealth caps,
 every message with its source) and `group-ironman-restricted.json` (prestige-bound items).
 Records: `data/saves/group-ironman.json` (`TSPS_GROUP_IRONMAN_FILE` overrides it), one per group
 id: `{ groupId, variant, formed, prestige, lives, originals, received }`, plus the leavers whose
@@ -51,11 +51,14 @@ Node's portal to the mainland, or picks Ranked after leaving a group.
 
 A formed Hardcore group has a life per member it was formed with. A member's dangerous death
 costs one (`groupDangerous` on `player:died`; [ironman.md](../../docs/ironman.md)); so does a death in an activity that is safe for others but not for Hardcore groups
-(`hardcoreUnsafeAreas`: matched by the plugin that owns the area died in, which `player:died` carries), and a member leaving or being
+(`plugins/modes/data/hardcore-group-deaths.json`, matched by the plugin that owns the area died in, which `player:died` carries;
+[Hardcore Worlds](../../docs/hardcore-worlds.md) ask the same list, through `modes/hardcore/GroupDeaths.Hardcore.js`), and a member leaving or being
 removed. The members online are told. At none the group is a ranked Group Ironman group, its
 members Group Ironmen. Nightmare Zone counts, and so does the Camelot training room ([Knight Waves](../../docs/knight-waves.md)). The PvM
 Arena doesn't exist here; Lunar Diplomacy's Dream World, safe for a Hardcore Ironman, answers for itself that it
-costs a group a life (`player:death-dangerous`).
+costs a group a life (`player:death-dangerous`), as do Koschei's first three forms in The Fremennik Trials (Wiki
+15437795). A house death counts in its combat rings too. An instance area names its plugin itself (`pluginName`): one
+opened from a chat option is built outside any plugin's code.
 
 The Ring of Life's effect, and the Defence and max capes', works for a Hardcore Group Ironman in
 the minigames the update of 2 March 2022 lists, where teleports are otherwise refused: the Fight

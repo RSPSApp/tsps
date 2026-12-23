@@ -193,6 +193,9 @@ function give(player, itemId, amount) {
 // Each run is its own private copy of the cave, built on first use once api.core exists.
 function createArea() {
   FightCaveArea ??= class extends core.PrivateArea {
+    /** Whatever opened it (a chat option runs as no plugin): the Hardcore and Ring of Life lists match it. */
+    pluginName = "TzhaarFightCaves";
+
     constructor() {
       super([new core.Boundary(BOUNDS.minX, BOUNDS.maxX, BOUNDS.minY, BOUNDS.maxY, 0)]);
     }

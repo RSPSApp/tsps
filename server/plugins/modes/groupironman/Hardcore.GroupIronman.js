@@ -5,7 +5,7 @@
  *
  * - A formed Hardcore group has one life per member it was formed with (Variants.form).
  * - A member's dangerous death costs one, and so does a death in an activity that is safe for
- *   others but not for Hardcore groups (data: hardcoreUnsafeAreas). A member leaving or being
+ *   others but not for Hardcore groups (hardcore/GroupDeaths, with the Hardcore Worlds). A member leaving or being
  *   removed costs one too (launch post).
  * - The members online are told how many are left. At none the group is a Group Ironman group:
  *   its members become Group Ironmen, those away at their next login (Variants.login).
@@ -13,10 +13,7 @@
 
 const Common = require("./Common.GroupIronman");
 const Store = require("./Store.GroupIronman");
-
-function unsafeArea(area) {
-  return !!area && Common.data.hardcoreUnsafeAreas.plugins.includes(area.pluginName);
-}
+const GroupDeaths = require("../hardcore/GroupDeaths.Hardcore");
 
 /** Takes a life from the record; at none the group loses Hardcore status. */
 function loseLife(record, group, name, key) {
@@ -45,9 +42,9 @@ function hardcoreRecord(group) {
  * told at the next login, as "player:died-away" { player, dangerous, groupDangerous }.
  */
 function death(event) {
-  const { player, itemsLost, groupDangerous = itemsLost, area } = event;
+  const { player } = event;
   if (Common.modeOf(player) !== Common.modeOfVariant("hardcore")) return;
-  if (groupDangerous !== true && !unsafeArea(area)) return;
+  if (!GroupDeaths.counts(event)) return;
   const { group } = Common.groupOf(player);
   const record = hardcoreRecord(group);
   if (record) loseLife(record, group, player.getDisplayName?.() ?? player.getUsername(), "lifeLost");
@@ -72,4 +69,4 @@ function ringOfLifeEscape(request) {
   if (area && Common.data.ringOfLifeAreas.plugins.includes(area.pluginName)) request.allowed = true;
 }
 
-module.exports = { unsafeArea, loseLife, death, departed, ringOfLifeEscape };
+module.exports = { loseLife, death, departed, ringOfLifeEscape };

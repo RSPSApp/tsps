@@ -625,6 +625,13 @@ function cleanup({ player }) {
   if (Teleports.hasSession(player)) Teleports.departed(player, false);
 }
 
+/** A death on an event's stay is safe for a Hardcore Ironman (Wiki, Ironman Mode), not for a Hardcore group or World. */
+function safeForHardcore(death) {
+  if (!Teleports.hasSession(death.player)) return;
+  death.dangerous = false;
+  death.groupDangerous = true;
+}
+
 function removeLeaving(player) {
   for (const active of [...(players.get(player)?.leaving ?? [])]) finish(active);
 }
@@ -663,4 +670,4 @@ function advanceTime({ player, ms, handledBy }) {
   handledBy.push("RandomEvents");
 }
 
-module.exports = { DEFINITIONS_EVENT, leave, initialize, login, processPlayer, spawnCommand, listEvents, startEvent, talk, chooseSandwich, chooseCerter, dismiss, cleanup, logoutCleanup, shutdown, activeFor, finish, serve, valid, advanceTime };
+module.exports = { DEFINITIONS_EVENT, leave, initialize, login, processPlayer, spawnCommand, listEvents, startEvent, talk, chooseSandwich, chooseCerter, dismiss, cleanup, logoutCleanup, safeForHardcore, shutdown, activeFor, finish, serve, valid, advanceTime };

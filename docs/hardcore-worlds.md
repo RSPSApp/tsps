@@ -123,8 +123,13 @@ The crystal itself is the EscapeCrystal plugin's (`server/plugins/items/EscapeCr
 ## Death
 
 - **Which deaths count:** a death that loses items, or that its content says is dangerous to a Hardcore
-  group (`groupDangerous`, [ironman.md](ironman.md)): the Gauntlet, every raid but the Chambers of Xeric,
-  and Lunar Diplomacy's Dream World (Wiki: these worlds follow the Hardcore groups' rules).
+  group (`groupDangerous`, [ironman.md](ironman.md)), and one in an activity that is safe for others but
+  not for a Hardcore group. The Wiki gives these worlds the Hardcore groups' rules (Hardcore Worlds, revision
+  15437759), so both ask the same list, `server/plugins/modes/hardcore/GroupDeaths.Hardcore.js`
+  ([group-ironman.md](../server/docs/group-ironman.md)).
+- **Which don't:** the safe places the Wiki names: Castle Wars, Clan Wars, the Emir's Arena, Soul Wars, the Fight Pit,
+  Pete Kayer's Challenges, the quest replays, Koschei's fourth form, a capsized boat, and the elite diaries'
+  resurrections in the Fight Cave and at Zulrah, which stop the death itself.
 - **How it's heard:** on `player:died`, which every death reaches whichever plugin takes the
   respawn.
   A logout in a fight that the Theatre of Blood or the Tombs of Amascut counts as a death

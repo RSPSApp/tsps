@@ -497,6 +497,9 @@ function resetStructures(structures, replace) {
 const dyingInMatch = new WeakSet();
 
 class PestControlMatchArea extends PrivateArea {
+  /** Whatever opened it (a chat option runs as no plugin): the Hardcore and Ring of Life lists match it. */
+  pluginName = "PestControl";
+
   constructor(match) {
     super([GAME_BOUNDS]);
     this.match = match;

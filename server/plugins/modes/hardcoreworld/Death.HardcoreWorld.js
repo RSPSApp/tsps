@@ -1,9 +1,9 @@
 "use strict";
 
 /**
- * A Hardcore character's death that counts (it lost items, or its content says it is dangerous to a
- * Hardcore group, whose rules these worlds follow: `player:death-dangerous`) is told to the whole
- * world, then the character must choose how to go on (Choice). It listens on `player:died`, which every death reaches, rather than `onPlayerDeath`,
+ * A Hardcore character's death that counts (as it would against a Hardcore group, whose rules these
+ * worlds follow: hardcore/GroupDeaths) is told to the whole world, then the character must choose how
+ * to go on (Choice). It listens on `player:died`, which every death reaches, rather than `onPlayerDeath`,
  * which stops at the first handler that takes the respawn (a quest's, Death's first-grave visit).
  *
  * The broadcast, as live sends it to everyone (every session on worlds 634-670, 2026-11-04/05):
@@ -16,6 +16,7 @@
  */
 const Common = require("./Common.HardcoreWorld");
 const Choice = require("./Choice.HardcoreWorld");
+const GroupDeaths = require("../hardcore/GroupDeaths.Hardcore");
 
 const CHATBOX_TRANSPARENCY = 4608;
 
@@ -50,8 +51,8 @@ function broadcast(text) {
 }
 
 function death(event) {
-  const { player, itemsLost, groupDangerous = itemsLost } = event;
-  if (!Common.isHardcore(player) || groupDangerous === false) return;
+  const { player } = event;
+  if (!Common.isHardcore(player) || !GroupDeaths.counts(event)) return;
   if (player.getAttribute(Common.CHOICE_PENDING_ATTRIBUTE) === true) return;
   if (!event.away) {
     const hit = player.getCombat?.()?.getHitQueue?.()?.getLastAppliedHit?.() ?? null;

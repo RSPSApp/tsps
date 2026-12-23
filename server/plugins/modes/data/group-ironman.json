@@ -16,10 +16,6 @@
     "$comment": "Update:Group Ironman Improvements (2 March 2022): the Ring of Life's effect (and the max and Defence capes') works here for Hardcore Group Ironmen. Matched against the plugin that owns the area. Not here: the Fragment of Seren, Galvek and Glough replays, which don't exist.",
     "plugins": ["TzhaarFightCaves", "Inferno", "KnightWaves", "MageTrainingArena", "Nightmare Zone", "PestControl"]
   },
-  "hardcoreUnsafeAreas": {
-    "$comment": "Wiki (Group Ironman Mode, Hardcore): deaths in these cost a Hardcore group a life although they keep items for others. Matched against the plugin that owns the area the player died in (Construction: a death in a player-owned house). Lunar Diplomacy's Dream World answers for itself (player:death-dangerous). KnightWaves is the Camelot training room. Not here: the PvM Arena.",
-    "plugins": ["BarbarianAssault", "ChambersOfXeric", "FishingTrawler", "Inferno", "KnightWaves", "MageTrainingArena", "Nightmare Zone", "PestControl", "TzhaarFightCaves", "RoguesDen", "RandomEvents", "Construction"]
-  },
   "messages": {
     "formed": { "text": "Your group has been formed.", "source": "ours" },
     "formedPrestige": { "text": "Your group has Group Prestige.", "source": "ours (Wiki: prestige is shown as a gold star)" },

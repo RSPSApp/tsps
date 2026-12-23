@@ -76,6 +76,9 @@ function closeOverlay(player) {
 function areaClass() {
   if (DreamArea) return DreamArea;
   DreamArea = class NightmareZoneDream extends Common.core.TemplatedInstanceArea {
+    /** Whatever opened it (a chat option runs as no plugin): the Hardcore and Ring of Life lists match it. */
+    pluginName = "Nightmare Zone";
+
     constructor() {
       const { chunk, size } = Common.data.arena;
       super(size[0], size[1]);

@@ -1529,7 +1529,7 @@
   {"id":964,"location":{"x":3256,"y":3744,"z":0},"amt":1,"respawn":100,"description":"Wilderness"},
   {"id":964,"location":{"x":2485,"y":2928,"z":0},"amt":1,"respawn":100,"members":true,"description":"Feldip Hills"},
   {"id":964,"location":{"x":3752,"y":9781,"z":0},"amt":1,"respawn":100,"members":true,"description":"UNDIFINED"},
-  {"id":4083,"location":{"x":2804,"y":3785,"z":0},"amt":1,"respawn":30,"description":"Trollweiss Mountain"},
+  {"id":4084,"location":{"x":2804,"y":3785,"z":0},"amt":1,"respawn":30,"members":true,"description":"Trollweiss Mountain"},
   {"id":7080,"location":{"x":3629,"y":3381,"z":0},"amt":1,"respawn":100,"members":true,"description":"Darkmeyer"},
   {"id":733,"location":{"x":3481,"y":3277,"z":0},"amt":1,"respawn":100,"members":true,"description":"UNDIFINED"},
   {"id":733,"location":{"x":3482,"y":3276,"z":0},"amt":1,"respawn":100,"members":true,"description":"UNDIFINED"},

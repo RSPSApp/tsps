@@ -355,6 +355,29 @@ test("a capture-confirmed tile swaps its legacy item in place; other occupants s
  assert.deepEqual(coins.definitions,[axe]);
 });
 
+test("a row the Wiki leaves open between versions takes the version recordings show; others stay held",()=>{
+ const sled=(extra={})=>row({page:"Sled",name:"Sled",id:null,x:2804,y:3785,quantity:1,members:true,infobox_respawn_ticks:null,
+  location:"[[Trollweiss Mountain]] - first slide down",candidate_ids:[4083,4084],
+  item_versions:[{version:"1",id:4083,respawn_raw:"30"},{version:"2",id:4084,respawn_raw:"30"}],
+  unresolved_reasons:["ambiguous-item-id","missing-positive-infobox-respawn"],...extra});
+ const legacy={id:4083,location:{x:2804,y:3785,z:0},amt:1,respawn:30,description:"Trollweiss Mountain"};
+ const result=importSpawns(source([sled()]),[legacy]);
+ assert.deepEqual(result.definitions,[{...legacy,id:4084,members:true}]);
+ assert.equal(result.report.counts["replaced-capture-confirmed-id"],1);
+ assert.deepEqual(importSpawns(source([sled()]),result.definitions).definitions,result.definitions);
+ for (const held of [sled({x:2805}),sled({page:"Metal spade"}),sled({item_versions:[]}),
+  sled({unresolved_reasons:["ambiguous-item-id","unparsed-coordinate"]})]) {
+  const kept=importSpawns(source([held]),[legacy]);
+  assert.deepEqual(kept.definitions,[legacy]);
+  assert.equal(kept.report.counts["unresolved-source"],1);
+ }
+});
+
+test("committed Trollweiss Mountain sled is the waxed one the recordings show",()=>{
+ const data=JSON.parse(readFileSync(new URL("../data/definitions/ground-items.json",import.meta.url),"utf8"));
+ assert.deepEqual(data.filter(d=>d.location.x===2804&&d.location.y===3785).map(d=>[d.id,d.amt,d.respawn]),[[4084,1,30]]);
+});
+
 test("a capture-measured respawn replaces the infobox timer on its own row only",()=>{
  const blue=row({page:"Blue cog",id:22,x:2574,y:9633,quantity:1,members:true,location:"[[Clock Tower Dungeon]]"});
  const black=row({page:"Black cog",id:21,x:2613,y:9639,quantity:1,members:true,location:"[[Clock Tower Dungeon]]"});

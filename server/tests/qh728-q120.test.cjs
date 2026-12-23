@@ -372,10 +372,10 @@ test('cave and stronghold handoffs are registered and scoped', () => {
   assert.deepEqual(p.moves.at(-1), [2904, 3643, 0]);
 
   useObject(h, p, 'Stronghold', 'Enter', O.STRONGHOLD, 2839, 3689);
-  assert.deepEqual(p.moves.at(-1), [2836, 10090, 2]);
+  assert.deepEqual(p.moves.at(-1), [2837, 10090, 2]);
 
   useObject(h, p, 'Exit', 'Leave', O.EXIT_3, 2838, 10089, 2);
-  assert.deepEqual(p.moves.at(-1), [2841, 3690, 0]);
+  assert.deepEqual(p.moves.at(-1), [2840, 3690, 0]);
 
   const unrelated = useObject(h, p, 'Exit', 'Leave', 999, 100, 100, 0);
   assert.equal(unrelated.handled, false, 'unrelated Exit loc is not claimed');

@@ -47,7 +47,8 @@ function generate(first) {
 function inspect({ player, object, definition }) {
   const position = tile(object.getLocation());
   const name = definition?.getName() ?? object.getDefinition().getName();
-  if (name === "Burrow") {
+  // A polar kebbit's trail starts at a hole (19640, 19641: Wiki, Hole (Hunter)), every other creature's at a burrow.
+  if (name === "Burrow" || name === "Hole") {
     const starts = data.segments.filter(s => s.burrow && near(s.start, position, 2));
     if (!starts.length) return false;
     if (!nearby(player, object) || !requireLevel(player, data.creatures[starts[0].kebbit].level)) return true;

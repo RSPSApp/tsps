@@ -63,6 +63,16 @@ captures 3, 738-742 and 1633 (none of those shows Dad's arena).
 - Open: after the quest Dunstan answers "How is your son getting on?" with "He was captured by those blasted trolls! ..."
   and "Talk to Denulth, ..."; live says "He is getting on fine! ..." (3252 t2062, head 569). Paying for his law talisman
   ends the talk before the coins change hands; live hands it over (3252 t1953-1954).
+- Fixed: the first Attack on Dad brings up "Tiny human brave. Dad squish!", from up to 10 tiles away, and
+  the fight starts on the tick the line goes, with his roar and an arrow over him that every hit sets
+  again (ddea51bf t515-523, eccb0e89 t479-488, 13e499ba t7433-7437, 6246aaf5 t22032-22036). He gives in
+  on the hit that leaves him under 20 hitpoints, whatever dealt it. His health bar gives ranges: he
+  fights on with 19 or 20 left (ddea51bf t606, eccb0e89 t596) and stops with 19 or 20 (13e499ba t7474),
+  17 to 20 (6246aaf5 t22137) and 9 to 12 (eccb0e89 t601, ddea51bf t611); only "on at 20, stopped at 19"
+  fits them all.
+- Ours: Dad stays on the player he is fighting. A second player's Attack, or taking up his challenge in his talk, gets
+  "Someone else is fighting that." and nothing else until the first has won, left or died. No public recording shows
+  two challengers.
 - Fixed: the arena entrance and exit open (pass-through gates); Dad blocks the exit until beaten.
 - Fixed: the pass tunnel comes out at the end it leads to (ddea51bf t665, t690; eccb0e89 t658, t684;
   13e499ba t7545, t7568; 6246aaf5 t22211, t22239). The way back is inferred; no public recording shows it.

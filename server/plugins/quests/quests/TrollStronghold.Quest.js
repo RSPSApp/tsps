@@ -100,7 +100,7 @@ function wakePickpocketGuard(request) {
 module.exports = function registerTrollStrongholdQuest(api) {
   const {
     Skill, Location, GameObject, ObjectManager, ItemIdentifiers, NpcIdentifiers, ObjectIdentifiers,
-    World, TaskManager, CountdownTask, Sound, Sounds, Area, Boundary, Animation, CacheDefinitions,
+    World, TaskManager, CountdownTask, CombatType, Sound, Sounds, Area, Boundary, Animation, CacheDefinitions,
   } = api.core;
   const { registerQuest, refreshQuestList, startTranscript, questStartMessage } = require("../QuestRuntime");
   const { startDialogue } = require("../../npcs/NpcDialogues.plugin.js");
@@ -161,7 +161,7 @@ module.exports = function registerTrollStrongholdQuest(api) {
   const ARENA_ENTRANCE_X = 2897;
   const ARENA_EXIT_Y = 3629;
   const ARENA_SEARCH_RADIUS = 24;
-  // Inside the arena's walls, where Dad and his spectators stand (the arena's multi-combat zone).
+  // Inside the arena's walls, where Dad and his spectators stand. Single-way combat: one challenger at a time.
   const TROLL_ARENA = { minX: 2896, maxX: 2927, minY: 3595, maxY: 3630, z: 0 };
   const ARENA_SPECTATOR_IDS = new Set([
     NpcIdentifiers.TROLL_SPECTATOR, NpcIdentifiers.TROLL_SPECTATOR_2, NpcIdentifiers.TROLL_SPECTATOR_3,
@@ -705,12 +705,142 @@ module.exports = function registerTrollStrongholdQuest(api) {
     return true;
   }
 
-  /** Wiki: once Dad has been defeated he can no longer be attacked. */
+  /** The player has taken up Dad's challenge; anyone who has beaten him has. */
+  const DAD_ACCEPTED_ATTRIBUTE = "troll-stronghold:dad-accepted";
+  const VARBIT_DAD_ACCEPTED = 3;
+  const VARBIT_DAD_BEATEN = 5;
+  const DAD_ACCEPTED_TEXT = "Tiny human brave. Dad squish!";
+  const DAD_ACCEPTED_BY_ATTACK_ACTION_ID = "troll-stronghold:accepted-by-attack";
+  /** Player -> { dad, line }: Dad's answer to their first Attack, until the fight starts. */
+  const answers = new WeakMap();
+  /** The recorded clicks were answered from as far as this (6246aaf5: clicked at 14 tiles, answered once within 10). */
+  const DAD_ANSWER_RANGE = 10;
+
+  const acceptedChallenge = (player) => player.getAttribute(DAD_ACCEPTED_ATTRIBUTE) === true || dadDefeated(player);
+
+  function syncDadFight(player) {
+    player.getPacketSender().sendVarbit(VARBIT_DAD_ACCEPTED, acceptedChallenge(player) ? 1 : 0);
+    player.getPacketSender().sendVarbit(VARBIT_DAD_BEATEN, dadDefeated(player) ? 1 : 0);
+  }
+
+  /** Kept from the start of the quest on: anyone may talk to Dad, and fight him, before it. */
+  function acceptChallenge(player) {
+    if (quest.getStage(player) < STAGE_STARTED) return;
+    player.setAttribute(DAD_ACCEPTED_ATTRIBUTE, true);
+    syncDadFight(player);
+  }
+
+  /**
+   * Dad stays on the player he is fighting (ours: no public recording has two challengers): the one he is after, or
+   * whoever hit him last, as the engine's single-way combat has it.
+   */
+  function dadIsTaken(player, dad) {
+    const target = dad.getCombat().getTarget(), attacker = dad.getCombat().getAttacker();
+    const another = (mobile) => mobile?.isPlayer?.() && mobile !== player && mobile.isRegistered();
+    return another(attacker) || (another(target) && target.getHitpoints() > 0 && arena.hasMember(target));
+  }
+  const DAD_IS_TAKEN_MESSAGE = "Someone else is fighting that.";
+
+  /**
+   * The first Attack takes up Dad's challenge (ddea51bf t515, eccb0e89 t479, 13e499ba t7433, 6246aaf5 t22032);
+   * the next ones just attack. Once he has been defeated he
+   * can no longer be attacked. While somebody else fights him the click is an ordinary attack, which is refused.
+   */
   function attackDad(event) {
-    const { player, npcId } = event;
-    if (npcId !== DAD_NPC_ID || !dadDefeated(player)) return;
-    player.sendMessage(DAD_REFIGHT_MESSAGE);
-    event.handled = true;
+    const { player, npc, npcId } = event;
+    if (npcId !== DAD_NPC_ID) return;
+    if (dadDefeated(player)) {
+      player.sendMessage(DAD_REFIGHT_MESSAGE);
+      event.handled = true;
+    } else if (quest.getStage(player) >= STAGE_STARTED && !acceptedChallenge(player) && !dadIsTaken(player, npc)) {
+      event.handled = true;
+      player.getMovementQueue().walkToEntity(npc, () => answerAttack(player, npc), DAD_ANSWER_RANGE);
+    }
+  }
+
+  function answerAttack(player, dad) {
+    if (player.busy() || dad.getHitpoints() <= 0 || acceptedChallenge(player)) return;
+    if (dadIsTaken(player, dad)) {
+      player.sendMessage(DAD_IS_TAKEN_MESSAGE);
+      return;
+    }
+    acceptChallenge(player);
+    startTranscript(api, player, DAD_NPC_ID, PAGE, DAD_ARENA_VARIANT, acceptedLine, dad);
+    answers.set(player, { dad, line: player.getDialogueManager().getCurrent() });
+  }
+
+  /** The line was continued: both fight, on that tick. */
+  function continueAnswer(player) {
+    const answer = answers.get(player);
+    answers.delete(player);
+    player.getPacketSender().sendInterfaceRemoval(); // first: closing it ends Dad's talk, and a target he has with it
+    startDadFight(player, answer?.dad, true);
+  }
+
+  /** The line was closed by something else: Dad comes on that tick, and the player does as they were (6246aaf5 t22036). */
+  function checkAnswer(player) {
+    const answer = answers.get(player);
+    if (!answer || player.getDialogueManager().getCurrent() === answer.line) return;
+    answers.delete(player);
+    startDadFight(player, answer.dad, false);
+  }
+
+  const acceptedLine = (steps) => steps.flatMap((step) => step.options ?? []).flatMap((option) => option.steps ?? [])
+    .filter((step) => step.text === DAD_ACCEPTED_TEXT)
+    .concat({ type: "action", id: DAD_ACCEPTED_BY_ATTACK_ACTION_ID, text: "" });
+
+  /**
+   * His roar and the arrow over him, on the tick the line goes: ddea51bf t523, eccb0e89 t488, 13e499ba t7437,
+   * 6246aaf5 t22036.
+   */
+  function startDadFight(player, dad, playerAttacks) {
+    if (!player.isRegistered() || player.getHitpoints() <= 0 || !arena.hasMember(player) || dadDefeated(player)) return;
+    if (player.isTeleportingReturn() || !dad?.isRegistered() || dad.getHitpoints() <= 0) return;
+    if (dadIsTaken(player, dad)) { // since the line came up
+      if (playerAttacks) player.sendMessage(DAD_IS_TAKEN_MESSAGE);
+      return;
+    }
+    const at = dad.getLocation();
+    const sender = player.getPacketSender();
+    sender.sendAreaSound(DAD_FIGHT_SOUND_ID, at.getX(), at.getY(), at.getZ(), 1, 0, DAD_FIGHT_SOUND_RANGE);
+    pointAtDad(player, dad);
+    dad.getCombat().attack(player);
+    if (playerAttacks) player.getCombat().attack(dad);
+  }
+
+  const DAD_FIGHT_SOUND_ID = 167;
+  const DAD_FIGHT_SOUND_RANGE = 10;
+  /** current_hint_arrow, and its value for an arrow over an NPC. */
+  const VARBIT_HINT_ARROW = 14192;
+  const HINT_ARROW_NPC = 7;
+  /** Player -> the Dad their arrow is over. */
+  const arrows = new Map();
+
+  /** Live takes the arrow away and sets it again each time. */
+  function pointAtDad(player, dad) {
+    arrows.set(player, dad);
+    const sender = player.getPacketSender();
+    sender.sendVarbit(VARBIT_HINT_ARROW, 0);
+    sender.sendEntityHintRemoval();
+    sender.sendVarbit(VARBIT_HINT_ARROW, HINT_ARROW_NPC);
+    sender.sendEntityHint(dad);
+  }
+
+  function clearDadArrow(player) {
+    if (!arrows.delete(player)) return;
+    player.getPacketSender().sendVarbit(VARBIT_HINT_ARROW, 0);
+    player.getPacketSender().sendEntityHintRemoval();
+  }
+
+  /**
+   * Every hit of a challenger's sets the arrow again, a 0 too, and so does the one he gives in on; a splash doesn't.
+   * So it is back for one who left the arena and returned.
+   */
+  function renewDadArrow({ attacker, target, hit }) {
+    if (target?.getId?.() !== DAD_NPC_ID || !attacker?.isPlayer?.() || !arena.hasMember(attacker)) return;
+    if (arrows.get(attacker) !== target && (dadDefeated(attacker) || !acceptedChallenge(attacker))) return;
+    if (hit.getCombatType() === CombatType.MAGIC && !hit.isAccurate()) return;
+    pointAtDad(attacker, target);
   }
 
   const refusesRefight = (player, npc) => player?.isPlayer?.() && npc?.isNpc?.()
@@ -720,7 +850,8 @@ module.exports = function registerTrollStrongholdQuest(api) {
    * The troll arena keeps a player who has beaten Dad from fighting him again by any route:
    * a combat spell cast on him is refused like the Attack option (attackDad), and the combat
    * permission refuses whatever else would start the fight. Dad's own attacks, and the
-   * scripted killing blow, are untouched.
+   * scripted killing blow, are untouched. It also ends what goes with being there: the arrow over
+   * Dad, when the player or Dad leaves, and an answer of his that has not come to a fight.
    */
   function createArenaArea() {
     class TrollArena extends Area {
@@ -735,12 +866,30 @@ module.exports = function registerTrollStrongholdQuest(api) {
       }
 
       canAttack(attacker, target) {
-        return refusesRefight(attacker, target) ? false : null;
+        if (refusesRefight(attacker, target)) return false;
+        // The engine refuses once the other has hit him; this also while Dad is only after them.
+        if (target?.getId?.() !== DAD_NPC_ID || !attacker?.isPlayer?.() || !dadIsTaken(attacker, target)) return null;
+        attacker.sendMessage(DAD_IS_TAKEN_MESSAGE);
+        return false;
+      }
+
+      process(character) {
+        if (character.isPlayer()) checkAnswer(character.getAsPlayer());
+      }
+
+      postLeave(character) {
+        if (character.isPlayer()) {
+          answers.delete(character.getAsPlayer());
+          clearDadArrow(character.getAsPlayer());
+          return;
+        }
+        for (const [player, dad] of [...arrows]) if (dad === character) clearDadArrow(player);
       }
     }
     const { minX, maxX, minY, maxY, z } = TROLL_ARENA;
     return new TrollArena([new Boundary(minX, maxX, minY, maxY, z)]);
   }
+  const arena = createArenaArea();
 
   /**
    * Doors' arena gates ask before opening. Dad speaks up as the entrance opens (ddea51bf t506, eccb0e89 t467,
@@ -778,30 +927,72 @@ module.exports = function registerTrollStrongholdQuest(api) {
   }
 
   /**
-   * Dad stops the fight just before he dies (Wiki: "Stop! You win."): he keeps
-   * his life, the fight ends and the player may pass. Only the transcript's
-   * "Prepare to die!" lets the killing blow through.
+   * Dad gives in on the hit that leaves him under 20 hitpoints. His health bar's fill, over the hits, gives ranges:
+   * he fights on with 19 or 20 left (ddea51bf t606, eccb0e89 t596) and stops with 19 or 20 (13e499ba t7474), 17 to
+   * 20 (6246aaf5 t22137) and 9 to 12 (eccb0e89 t601, ddea51bf t611). On at 20 and stopped at 19 is the only whole
+   * number that fits them all.
+   */
+  const DAD_FIGHTS_ON_AT = 20;
+  /** The world cycle each Dad gave in on: other hits landing then, or before his health is back, count for nobody. */
+  const gaveInOn = new WeakMap();
+  const hasGivenIn = (dad) => World.getProcessCycle() - (gaveInOn.get(dad) ?? -Infinity) <= 1;
+
+  /**
+   * Who made him give in, among those who have not beaten him yet: whoever hurt him most, else whose hit it was (a
+   * ring of recoil's or Vengeance's damage is credited to nobody), else whom he is fighting.
+   */
+  function winnerOver(dad, source = null) {
+    const combat = dad.getCombat();
+    return [combat.getKiller(false), source, combat.getTarget()]
+      .find((mobile) => mobile?.isPlayer?.() && mobile.isRegistered() && !dadDefeated(mobile)) ?? null;
+  }
+
+  /** After any damage of his: a weapon's, poison's, a recoil's. */
+  function dadIsHit({ target, hit }) {
+    if (target?.getId?.() !== DAD_NPC_ID || target.isDyingFunction() || hasGivenIn(target)) return;
+    if (target.getHitpoints() < DAD_FIGHTS_ON_AT) surrender(target, winnerOver(target, hit.getSource()));
+  }
+
+  /**
+   * A hit that would kill him outright ends the same way: he keeps his life and the player may pass. Only
+   * the transcript's "Prepare to die!" lets the killing blow through.
    */
   function spareDad(event) {
     const { npc } = event;
     if (npc?.getId?.() !== DAD_NPC_ID) return;
     // The killing blow goes through once; a respawned Dad surrenders again.
     if (dadExecutions.delete(npc)) return;
-    const player = npc.getCombat().getKiller(false);
-    if (!player) return;
     event.preventDeath = true;
-    npc.setHitpoints(npc.getMaxHitpoints());
+    const player = hasGivenIn(npc) ? null : winnerOver(npc);
+    // With nobody to give in to yet, the hit that brought him here follows (dadIsHit).
+    npc.setHitpoints(player || hasGivenIn(npc) ? npc.getMaxHitpoints() : 1);
+    if (player) surrender(npc, player);
+  }
+
+  /**
+   * He stops. Without a `player` (they logged out, or have beaten him before) nobody wins; one who died on that tick
+   * wins, but is not shown his talk.
+   */
+  function surrender(npc, player) {
+    gaveInOn.set(npc, World.getProcessCycle());
     endDadFight(npc, player);
     // Hits still in flight this tick retaliate and pick the fight up again; end it once more after them.
-    TaskManager.submit(new CountdownTask(npc, 1, () => endDadFight(npc, player)));
+    // His health comes back then too, so the last hit's bar shows what it left him.
+    TaskManager.submit(new CountdownTask(npc, 1, () => {
+      endDadFight(npc, player);
+      if (npc.getHitpoints() > 0) npc.setHitpoints(npc.getMaxHitpoints());
+    }));
+    if (!player) return;
+    clearDadArrow(player);
     if (quest.getStage(player) >= STAGE_STARTED && !dadDefeated(player)) quest.setStage(player, STAGE_DAD_KILLED);
-    startTranscript(api, player, DAD_NPC_ID, PAGE, DAD_DEFEATED_VARIANT, undefined, npc);
+    syncDadFight(player);
+    if (player.getHitpoints() > 0) startTranscript(api, player, DAD_NPC_ID, PAGE, DAD_DEFEATED_VARIANT, undefined, npc);
   }
 
   function endDadFight(dad, player) {
     dad.getCombat().reset();
     dad.getCombat().clearDamageMap();
-    if (player.getCombat().getTarget() === dad) player.getCombat().reset();
+    if (player?.getCombat().getTarget() === dad) player.getCombat().reset();
   }
 
   /** Killing Dad after he surrendered turns the arena's spectators on the player. */
@@ -815,11 +1006,14 @@ module.exports = function registerTrollStrongholdQuest(api) {
     }
   }
 
-  /** After the dialogue has closed: closing it ends Dad's talk, which would also drop a target set now. */
-  function dadAttacks(player) {
-    TaskManager.submit(new CountdownTask(player, 1, () => {
-      if (player.isRegistered()) findDad(player.getLocation())?.getCombat().attack(player);
-    }));
+  /** Taking up the challenge in his talk: he comes, on that tick. */
+  function acceptByTalk(player) {
+    const dad = findDad(player.getLocation());
+    const taken = dad && dadIsTaken(player, dad);
+    if (!taken) acceptChallenge(player);
+    player.getPacketSender().sendInterfaceRemoval(); // first, as in continueAnswer
+    if (taken) player.sendMessage(DAD_IS_TAKEN_MESSAGE);
+    else startDadFight(player, dad, false);
   }
 
   /** Which transcript variant each speaker plays, by quest stage. */
@@ -1039,8 +1233,12 @@ module.exports = function registerTrollStrongholdQuest(api) {
       }
       return;
     }
+    if (npcId === DAD_NPC_ID && stepId === DAD_ACCEPTED_BY_ATTACK_ACTION_ID) {
+      continueAnswer(player);
+      return;
+    }
     if (npcId === DAD_NPC_ID && stepId === DAD_ACCEPT_ACTION_ID) {
-      dadAttacks(player);
+      acceptByTalk(player);
       return;
     }
     if (npcId === DAD_NPC_ID && stepId === DAD_FATAL_BLOW_ACTION_ID) {
@@ -1053,6 +1251,7 @@ module.exports = function registerTrollStrongholdQuest(api) {
     refreshQuestList(player);
     syncStrongholdEntered(player);
     syncDadChallenged(player);
+    syncDadFight(player);
     syncFreedHelperState(player);
   }
 
@@ -1094,13 +1293,16 @@ module.exports = function registerTrollStrongholdQuest(api) {
   api.persistAttribute(PRISON_DOOR_ATTRIBUTE, false);
   api.persistAttribute(STRONGHOLD_ENTERED_ATTRIBUTE, false);
   api.persistAttribute(DAD_CHALLENGED_ATTRIBUTE, false);
+  api.persistAttribute(DAD_ACCEPTED_ATTRIBUTE, false);
 
   api.onNpcDialogueVariant(selectVariant);
   api.onNpcDialogueCondition(answerCondition);
   api.onNpcInteraction("Dad", { "Talk-to": talkToDad });
   api.onNpcAttackOption(attackDad);
-  api.registerArea(createArenaArea());
+  api.registerArea(arena);
   api.onNpcBeforeDeath(spareDad);
+  api.onCustomEvent("combat:damage-applied", dadIsHit);
+  api.onCombatHitResolved(renewDadArrow);
   api.onNpcInteraction("Twig", { Pickpocket: pickpocketTwig });
   api.onNpcInteraction("Berry", { Pickpocket: pickpocketBerry });
   api.onNpcBeforeDeath(noteGuardKiller);

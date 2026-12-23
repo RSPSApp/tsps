@@ -32,7 +32,7 @@ function halveMeleeDamage(entity, hitDamage, context = {}) {
   }
   const weaponId = core.CombatSpecial.weaponIdFor(player);
   if (!staffIds.has(weaponId)) {
-    clearPowerOfDeath(player);
+    if (!context.landsAsNothing) clearPowerOfDeath(player);
     return;
   }
   if (context.type === core.CombatType.MELEE) {
@@ -51,7 +51,7 @@ module.exports = function registerPowerOfDeath(api, { id, itemId, animation, gra
   if (!hookedApis.has(api)) {
     hookedApis.add(api);
     core = api.core;
-    api.registerIncomingDamageModifier(halveMeleeDamage);
+    api.registerIncomingDamageModifier(halveMeleeDamage, { reducesRoll: true });
     api.onCustomEvent("rejuvenation-pool:restored", clearOnRejuvenation);
   }
   staffIds.add(itemId);

@@ -139,7 +139,7 @@ function regen(event) {
 module.exports = function attach(api) {
   core = api.core;
   emitEvent = (name, payload) => api.emitCustomEvent(name, payload);
-  api.registerIncomingDamageModifier(combatDamageTaken);
+  api.registerIncomingDamageModifier(combatDamageTaken, { reducesRoll: true });
   api.onCustomEvent("combat:damage-apply", damageTaken);
   api.onCustomEvent("stats:hitpoints-regen", regen);
   ({ quickShot: quick, fluidStrikes: fluid, doubleCast: cast } = Common.data.effects);

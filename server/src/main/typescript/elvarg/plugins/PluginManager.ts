@@ -4988,9 +4988,10 @@ export class PluginManager {
         require("../game/content/combat/EquipmentEffects").registerSpecialEnergyCostModifier(
           modifier
         ),
-      registerIncomingDamageModifier: (modifier) =>
+      registerIncomingDamageModifier: (modifier, options) =>
         require("../game/content/combat/EquipmentEffects").registerIncomingDamageModifier(
-          modifier
+          modifier,
+          options
         ),
       registerPrayerDrainModifier: (modifier) =>
         require("../game/content/combat/EquipmentEffects").registerPrayerDrainModifier(

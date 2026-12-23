@@ -305,6 +305,11 @@ export class PendingHit {
         return this.totalDamage;
     }
 
+    /** getTotalDamage before the splats were cut to the health the target had left (HitDamage.capTo). */
+    public getUncappedDamage(): number {
+        return this.hits.reduce((sum, damage) => sum + damage.getUncappedDamage(), 0);
+    }
+
     public capDamageToBudget(): void {
         if (!this.damageBudget) return;
         for (const damage of this.hits) {

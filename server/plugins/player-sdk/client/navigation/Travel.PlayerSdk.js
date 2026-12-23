@@ -304,12 +304,15 @@ function createTravel(core) {
     if (!long?.steps) return long;
     return { legs: toLegs(long.steps), cost: long.cost };
   }
+  // Whether the client was told it is in an instance (its region rebuild carried a palette): what a script can know, not the server's area.
+  // Read from the decoded scene, as ClientWorld does (clientScene has no region). A boat deck's palette is not an instance, so it plans as the main world.
+  const inInstance = (p) => require("../mirror/ClientView.PlayerSdk").track(p, core.World).scene.region?.instance != null;
   // For actions.walkTo, which walks a long route while it plans it: the coarse hops from where the player stands to `goal` (with the
   // transports this player may use), `{ hops, cost }`, or null when the route is not long (start and goal within one area of each
   // other, or inside an instance) or the coarse map finds none (the full search answers then).
   function* hopsFor(p, goal, { exact = false, failed, reach: goalReach = null, slice } = {}) {
     const { usable, start } = context(p, { failed });
-    if (p?.getPrivateArea?.() != null || !Areas.farApart(start, goal)) return null;
+    if (inInstance(p) || !Areas.farApart(start, goal)) return null;
     const endReach = exact ? 0 : goalReach ?? 1;
     const route = yield* coarseRoute(nowhereKey(p, goal, endReach, failed, false))(start, goal, { goalReach: endReach, usable, slice: slice ?? Infinity });
     // null from the coarse map (every area it could reach on the static map): `none`, so the walk asks planTravel with the coarse map
@@ -325,7 +328,7 @@ function createTravel(core) {
     return steps ? toLegs([{ x: hop.from.x, y: hop.from.y, z: hop.from.z }, ...steps]) : null;
   }
   const longRoute = (p, start, goal, maxExpansions) => {
-    if (maxExpansions != null || p?.getPrivateArea?.() != null) return false;
+    if (maxExpansions != null || inInstance(p)) return false;
     if (start.z !== goal.z) return true;
     return Math.max(Math.abs((start.x >> 5) - (goal.x >> 5)), Math.abs((start.y >> 5) - (goal.y >> 5))) > 1;
   };

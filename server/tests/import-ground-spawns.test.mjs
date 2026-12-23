@@ -434,3 +434,7 @@ test("rev242 map42 projects all eight Wiki potato cactus positions onto the Hive
   [3467,9493,0],[3470,9502,0],[3474,9509,0],[3479,9483,0],[3486,9517,0],
   [3460,9484,2],[3461,9480,2],[3465,9477,2]]);
 });
+test("drops the walkway barrel's inventory form a live recording never shows on the ground",()=>{
+ const barrel=(id)=>({id,location:{x:2710,y:10157,z:0},amt:1,respawn:0});
+ assert.deepEqual(importSpawns(source([]),[barrel(11045),barrel(11044)]).definitions,[barrel(11044)]);
+});

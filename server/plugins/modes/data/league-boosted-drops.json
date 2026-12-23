@@ -99,7 +99,7 @@
     { "name": "Fountain of Rune", "items": ["Amulet of eternal glory"], "leagues": [2, 3, 4, 5, 6, 1001] },
     { "name": "Larran's big chest", "items": ["/^Dagon'hai /"], "leagues": [2, 3, 4, 5, 6, 1001] },
     { "name": "Corporeal beast", "npcs": ["Corporeal Beast"], "items": ["Arcane sigil", "Spectral sigil", "Elysian sigil"], "leagues": [2, 3, 4, 5, 6, 1001] },
-    { "name": "Corporeal beast (Raging Echoes)", "npcs": ["Corporeal Beast"], "items": ["Holy elixir"], "leagues": [5, 6] },
+    { "name": "Corporeal beast (Holy elixir)", "npcs": ["Corporeal Beast"], "items": ["Holy elixir"], "leagues": [4, 5, 6] },
     { "name": "Zombie pirate", "npcs": ["/^Zombie pirate/"], "items": ["Teleport anchoring scroll"], "leagues": [5, 6] },
     { "name": "Zombie Pirate's Locker", "items": ["Teleport anchoring scroll"], "leagues": [5, 6] },
     { "name": "Elder chaos druid", "npcs": ["Elder Chaos druid"], "items": ["/^Elder chaos /"], "leagues": [5, 6] },
@@ -148,7 +148,7 @@
     { "name": "Cerberus (Shattered Relics)", "npcs": ["Cerberus"], "items": ["Primordial crystal", "Pegasian crystal", "Eternal crystal"], "leagues": [3] },
     { "name": "Wintertodt (Shattered Relics)", "npcs": ["Wintertodt"], "items": ["Warm gloves", "Bruma torch", "/^Pyromancer /", "/^Tome of fire/", "Dragon axe", "Burnt page"], "leagues": [3] },
     { "name": "Tempoross (Shattered Relics)", "npcs": ["Tempoross"], "items": ["Big harpoonfish"], "leagues": [3] },
-    { "name": "Warriors' Guild (Shattered Relics)", "npcs": ["Cyclops"], "items": ["Dragon defender"], "leagues": [3] },
+    { "name": "Warriors' Guild (Trailblazer and Shattered Relics)", "npcs": ["Cyclops"], "items": ["Dragon defender"], "leagues": [2, 3] },
     { "name": "God Wars bodyguards (Shattered Relics)", "npcs": ["Sergeant Strongstack", "Sergeant Steelwill", "Sergeant Grimspike", "Flight Kilisa", "Wingman Skree", "Flockleader Geerin", "Starlight", "Growler", "Bree", "Tstanon Karlak", "Zakl'n Gritch", "Balfrug Kreeyath"], "items": ["/^Godsword shard [123]$/"], "leagues": [3] }
   ],
   "rollers": {

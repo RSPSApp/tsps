@@ -16,7 +16,8 @@ Two sources agree on the ids:
 ## Changed
 
 `before` is the sound the plugin sent at activation; `after` is what it now sends. Area sounds
-are positional at the attacker, as in the capture; synth sounds are private to the attacker.
+are positional at the attacker, as in the capture; synth sounds are private to the attacker (and, for the
+dragon dagger and granite maul, to a player they strike: see [the attacker, the target and the rest](#the-attacker-the-target-and-the-rest)).
 Delays are client cycles (20 ms).
 
 | Weapon | Before | After | Evidence |
@@ -26,7 +27,7 @@ Delays are client cycles (20 ms).
 | Burning claws | 2500 (inherited normal attack) | 9316 @29, 9316 @60, synth | Wiki Burning claws; RSProx 3327 |
 | Rune claws | 2500 (inherited normal attack) | 2534 area | Wiki Rune claws (`Impale.wav`); RSProx `impale` |
 | Dragon scimitar | 2500 (normal attack) | 2540 synth | Special is `Sever`; RSProx `sever` and 4152 |
-| Dragon halberd | 2548 (`stabsword_slash`, the normal attack) | 2533 area | Special is `Sweep`; RSProx `halberd_swipe` |
+| Dragon halberd | 2548 (`stabsword_slash`, the normal attack) | 2533 synth | Special is `Sweep`; RSProx `halberd_swipe`; private in every recorded sweep (241/900140, 228/640) |
 | Dragon warhammer | 2567 (`warhammer_crush`, the normal attack) | 2520 area | Wiki Dragon warhammer (`tzhaar_ket_om_crush`) |
 | Statius's warhammer (both) | 2567 (normal attack) | 2520 area | Same `Smash` special as the dragon warhammer |
 | Granite maul | 2567 (normal attack) | 2715 synth | Wiki Granite maul (`quicksmash`); RSProx 3142 |
@@ -41,7 +42,7 @@ Delays are client cycles (20 ms).
 | Toxic blowpipe | 2696 (`THROW_DART`) only | 2696, then 800 @32 | Wiki Toxic blowpipe (`snake_hit`); RSProx 4121 |
 | Dark bow | 2700 (`SHOOT_BOW_QUIET`) | 3731, then 3733 for dragon arrows / 3736 otherwise | Wiki Dark bow; RSProx 273 (dragon arrows: 3731 + 3733, impacts 3737) |
 | Emberlight | 2500 (inherited normal attack) | 9319 @11, 9320 @28, 9321 @53 | Wiki Emberlight; RSProx 3333 |
-| Voidwaker | 2500 (inherited normal attack) | 5027, then 6182 @30 | Wiki Voidwaker (demonbane cast + wardens' thunder); RSProx 1698 |
+| Voidwaker | 2500 (inherited normal attack) | 5027, then 6182 @30: synth on an npc, area on a player | Wiki Voidwaker (demonbane cast + wardens' thunder); RSProx 1698 (npc), 242/900253 (player) |
 
 `RangedCombatMethod` gained a `fireSound()` hook so the magic longbow and Seercull can replace
 the normal bow shot sound without duplicating the ranged start sequence.
@@ -176,6 +177,21 @@ impact audio and animation/projectile synchronization need a reproducible case w
 listener position and both sound-volume settings identified; this follow-up does not claim
 complete combat-audio parity.
 
+### The attacker, the target and the rest
+
+#9342 asked what each of them hears. Counted over all 13,747 recordings:
+
+| Special | Recorded |
+| --- | --- |
+| Dragon dagger 2537 | Private to the attacker (241/900122, 242/900243) and to a player it strikes (21 times: 241/900122 tick 492, 227/910460 tick 920). Played 3,488 times in all, never as an area sound, so nobody watching hears it |
+| Granite maul 2715 | Private to a player it strikes (241/900122 tick 1853) as well as to the attacker |
+| Voidwaker 5027 and 6182 @30 | Private on an npc (100 times), area with range 5 on a player (6: 242/900252, 900253, 900257) |
+| Halberd 2533 | Private all 164 times, on npcs and on players (228/640). The 396 area plays (range 6) are all the Chambers of Xeric's Guardian npcs |
+| Whip 2713, dragon scimitar 2540 | Private to the attacker, never an area sound. No recording has one used on a player, so whether they hear it is unknown and it stays the attacker's |
+
+`Sounds.sendSoundToFighters` sends a private special to the attacker and the player struck. The block sounds of a 0 are in
+[block-sounds.md](block-sounds.md).
+
 ### Recorded browser playback checks
 
 The follow-up records actual mono PCM after the effects and area gain buses in running Chrome
@@ -187,7 +203,7 @@ distinguished from controlled accurate-zero cases by the resolved accuracy flag.
 not the physical speaker, every bot AI or complete OSRS audience parity.
 
 - DDS normal 2501 and special 2537, whip normal 2720 and special 2713 are present in attacker
-  playback. The target retains its own hurt voices. Unrelated observers get neither those private
+  playback (the DDS special has since reached the struck player too). The target retains its own hurt voices. Unrelated observers get neither those private
   weapon synths nor ordinary hurt voices from these fights.
 - ZGS activation 3869 is recorded for combatants and observers. Observer gains are 0.8 at two
   tiles and 0.4 at four tiles; at six tiles the packet is admitted but no source is scheduled,
@@ -195,7 +211,7 @@ not the physical speaker, every bot AI or complete OSRS audience parity.
   remain outside the combat sound's range.
 - Positive Fire Strike has impact 161 and the participants' hurt voice. Accurate zero damage
   retains impact 161 without a hurt voice; a genuine failed accuracy roll has splash 227 without
-  a hurt voice. The target's existing block 511 is distinct from the hurt variants.
+  a hurt voice. The target's block sound is distinct from the hurt variants (a splash no longer makes one).
 - Native settings-panel mouse clicks independently mute effects and area sounds. Both muted
   produces exact zero PCM even while the sound packets and source starts are observed. With
   effects on and area muted, the unrelated observer remains silent during the ZGS special.

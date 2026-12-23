@@ -6603,6 +6603,18 @@ export class OsrsClient {
                 );
                 break;
 
+            case LoginErrorCode.PROFILE_ERROR:
+                // Live's 24 is an error loading the profile. This server sends it for a character
+                // whose unsaved progress staff still have to restore (docs/player-saves.md).
+                this.loginState.loginIndex = LoginIndex.TRY_AGAIN;
+                this.loginState.setResponse(
+                    "",
+                    "Your character is being restored.",
+                    "Please contact staff.",
+                    "",
+                );
+                break;
+
             case LoginErrorCode.UNEXPECTED_RESPONSE:
                 this.loginState.loginIndex = LoginIndex.TRY_AGAIN;
                 this.loginState.setResponse(

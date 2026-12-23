@@ -33,7 +33,7 @@
  *   (varbit 3721: Pendant 24780 / Rock 24781), answered by its shown child;
  * - the beanstalk is the cache map's own multiloc 24884 at 2921,3424 (varbit 3714: Earth Mound
  *   24730, Bean Mound 24731, Beanstalk 24733 and, shrunk, 24735, Beanstump 24738), so each player
- *   sees their own. Climbing down lands beside it, on a tile inferred from the map;
+ *   sees their own. The climbs and Glod's fight are in Glod.GrimTales.js;
  * - the piano has no cache interface: Play opens a two-step chatbox prompt
  *   (right-hand keys, then left-hand keys) instead of the piano interface;
  * - the music sheet is given silently (the transcript page has no line for
@@ -53,6 +53,8 @@
  * - Miazrqa's pendant menu "jump above"/"previous" jumps re-enter the branch they
  *   are in, so stage 3's variant is preprocessed (fixPendantSteps) to keep the
  *   "I need a key for the house." branch reachable;
+ * - the import sends the right answer to Grimgnash into the next answer's attack, so his
+ *   first conversation is preprocessed too (joinBedtimeStory);
  * - the finishing-up page's "Quest complete!" action sits after an end marker and
  *   never plays, so completion is driven by Sylas's last epilogue line.
  */
@@ -60,7 +62,6 @@ module.exports = function registerGrimTalesQuest(api) {
   const {
     Equipment,
     GameObject,
-    Item,
     ItemDefinition,
     ItemIdentifiers,
     Location,
@@ -186,23 +187,23 @@ module.exports = function registerGrimTalesQuest(api) {
   const GRATE_OBJECT_ID = ObjectIdentifiers.GRATE; // 24802
   const NAILS_UP_OBJECT_ID = ObjectIdentifiers.NAILS; // 24795
   const NAILS_DOWN_OBJECT_ID = ObjectIdentifiers.NAILS_2; // 24796
-  const WITCH_HOUSE_DOOR_OBJECT_ID = ObjectIdentifiers.DOOR_102; // 2861
   const BEANSTALK_OBJECT_IDS = new Set([BEANSTALK_OBJECT_ID, SHRUNK_BEANSTALK_OBJECT_ID]);
   const PIANO_OBJECT_IDS = new Set([PIANO_OBJECT_ID, PIANO_OPEN_OBJECT_ID]);
 
   // World tiles (wiki pins; the mound/beanstalk objects come from the cache map
   // signpost and the "Earth Mound" page: x=2921 y=3424 pin, 3x3 object).
   const EARTH_MOUND_TILE = { x: 2921, y: 3424, z: 0 }; // multiloc 24884, 3x3
-  const BEANSTALK_FOOT_TILE = { x: 2921, y: 3423, z: 0 };
   const BEARD_GROUND_TILE = { x: 2966, y: 3464, z: 0 };
   const BEARD_TOP_TILE = { x: 2966, y: 3468, z: 2 };
   const TOWER_TOP_TILE = { x: 2968, y: 3468, z: 2 };
   const PIANO_TILE = { x: 2907, y: 9870, z: 0 }; // cache parent 24881, 2x1 piano
   const MUSIC_STAND_TILE = { x: 2900, y: 9875, z: 0 };
   const PENDANT_TILE = { x: 2279, y: 5555, z: 3 }; // cache multiloc 24886 (varbit 3721)
-  const MOUSE_HOLE_ENTRY_TILE = { x: 2275, y: 5530, z: 0 };
+  /** In front of the mouse hole (24799 at 2275,5528); the tiles beside the hole are solid. No recording shows live's tile. */
+  const MOUSE_HOLE_ENTRY_TILE = { x: 2276, y: 5528, z: 0 };
+  /** Where the potion used to put the player, inside the wall: someone who logged out there is still on it. */
+  const OLD_MOUSE_HOLE_ENTRY_TILE = { x: 2275, y: 5530, z: 0 };
   const CELLAR_TILE = { x: 2907, y: 9876, z: 0 };
-  const GLOD_TILE = { x: 2148, y: 5528, z: 3 };
 
   const MOUSE_HOLE_AREA = { minX: 2895, maxX: 2915, minY: 3455, maxY: 3480 };
   const CELLAR_AREA = { minX: 2890, maxX: 2940, minY: 9855, maxY: 9885 };
@@ -233,6 +234,9 @@ module.exports = function registerGrimTalesQuest(api) {
   const BIT_PIANO_OPEN = 1 << 5;
   const BIT_PIANO_SEARCHED = 1 << 6;
 
+  const GOBLIN_VARIANT = "the-final-battle-speaking-to-sylas-after-defeating-glod";
+  const GREETING_OPTION = "I heard you were a great and mighty Griffin!";
+  const STORY_VARIANT = "obtaining-grimgnash-s-feather-putting-grimgnash-to-sleep";
   // The Grimgnash story's "fast asleep" endings (message step ids).
   const GRIFFIN_SLEEP_STEP_IDS = new Set(["iJPYA9", "S259BU", "0aew0m", "aXvQHi"]);
   // The wrong-story lash-outs (action step ids).
@@ -245,7 +249,11 @@ module.exports = function registerGrimTalesQuest(api) {
   let worldInstalled = false;
   let messageIndex = null;
   const installedObjects = [];
-  const glodByPlayer = new WeakMap();
+  /** Glod is fought until his goblin is owned: once lost, it is won again from him (Wiki, Golden goblin). */
+  const glod = require("./Glod.GrimTales")(api, {
+    fights: (player) => quest.getStage(player) === STAGE_BEANSTALK_GROWN
+      || (quest.getStage(player) === STAGE_GOBLIN_OBTAINED && !api.core.Bank.owns(player, GOLDEN_GOBLIN_ITEM_ID)),
+  });
 
   // ---------------------------------------------------------------------------
   // Small helpers
@@ -443,32 +451,6 @@ module.exports = function registerGrimTalesQuest(api) {
     // Spawning 5119 here produced a second griffin at a different tile.
   }
 
-  function ensureGlod(player) {
-    if (glodByPlayer.has(player)) return;
-    const npc = api.spawnNpc({
-      id: GLOD_NPC_ID,
-      x: GLOD_TILE.x,
-      y: GLOD_TILE.y,
-      z: GLOD_TILE.z,
-      wanderRadius: 0,
-      owner: player,
-      ownerOnly: true,
-    });
-    if (npc) glodByPlayer.set(player, npc);
-  }
-
-  function removeGlod(player) {
-    const npc = glodByPlayer.get(player);
-    if (!npc) return;
-    api.removeNpc(npc);
-    glodByPlayer.delete(player);
-  }
-
-  function syncNpcs(player) {
-    if (quest.getStage(player) === STAGE_BEANSTALK_GROWN) ensureGlod(player);
-    else removeGlod(player);
-  }
-
   // ---------------------------------------------------------------------------
   // Dialogue: variant selection, conditions, lines, choices, actions
   // ---------------------------------------------------------------------------
@@ -499,7 +481,7 @@ module.exports = function registerGrimTalesQuest(api) {
     if (stage <= STAGE_BEAN_PLANTED) return "getting-sylas-magic-bean-asking-sylas-about-the-bean-again";
     if (stage === STAGE_BEANSTALK_GROWN || stage === STAGE_GOBLIN_OBTAINED) {
       if (stage === STAGE_GOBLIN_OBTAINED && held(player, GOLDEN_GOBLIN_ITEM_ID)) {
-        return "the-final-battle-speaking-to-sylas-after-defeating-glod";
+        return GOBLIN_VARIANT;
       }
       return "the-final-battle-talking-to-sylas-after-growing-the-beanstalk";
     }
@@ -510,6 +492,25 @@ module.exports = function registerGrimTalesQuest(api) {
         : "finishing-the-quest-finishing-up";
     }
     return null;
+  }
+
+  /**
+   * "Excellent work, Player!": the one line on this page that kept the RuneScape Wiki's stand-in for the player's
+   * name, which the others write as "[player name]".
+   */
+  function namePlayer(steps) {
+    return steps.map((step) => (step.speaker === "Sylas" && step.text?.startsWith("Excellent work, Player!")
+      ? { ...step, text: step.text.replace("Player", "[player name]") }
+      : step));
+  }
+
+  /** The goblin's hand-in uses the player's name; every other talk keeps the page-context path. */
+  function talkToSylas(event) {
+    const { player, npc, npcId } = event;
+    if (npcId !== SYLAS_NPC_ID || sylasVariant(player, quest.getStage(player)) !== GOBLIN_VARIANT) return false;
+    event.handled = true;
+    api.emitCustomEvent("npc-dialogue:start", { player, npc, npcId, variant: GOBLIN_VARIANT, select: namePlayer });
+    return true;
   }
 
   function selectBeanReceiptSteps(steps) {
@@ -607,8 +608,8 @@ module.exports = function registerGrimTalesQuest(api) {
     if (hasBit(player, BIT_GRIFFIN_ASLEEP)) return "obtaining-grimgnash-s-feather-trying-to-talk-to-grimgnash-after-he-s-asleep";
     if (stage >= STAGE_STARTED && stage < STAGE_COMPLETE) {
       return hasBit(player, BIT_STORY_INTRO)
-        ? "obtaining-grimgnash-s-feather-putting-grimgnash-to-sleep"
-        : "obtaining-grimgnash-s-feather-initial-conversation-with-grimgnash";
+        ? STORY_VARIANT
+        : { variant: "obtaining-grimgnash-s-feather-initial-conversation-with-grimgnash", select: joinBedtimeStory };
     }
     return { page: "Grimgnash", variant: "before-grim-tales" };
   }
@@ -623,13 +624,29 @@ module.exports = function registerGrimTalesQuest(api) {
     return null;
   }
 
+  /**
+   * The transcript's "below" after GREETING_OPTION is the bedtime story, but the import points that jump at the menu's
+   * next option, where he attacks. The RuneScape Wiki's transcript prints the reply in place: his "Hmm. When Grimgnash
+   * little grifflet", then the story as told on a later visit.
+   */
+  function joinBedtimeStory(steps) {
+    const story = loadTranscripts(api)?.[PAGE]?.variants?.[STORY_VARIANT] ?? [];
+    const from = story.findIndex((step) => step.speaker === "Grimgnash" && step.text?.startsWith("Hmm. When Grimgnash little grifflet"));
+    if (from < 0) return steps;
+    const joined = (option) => {
+      const jump = option.text === GREETING_OPTION ? option.steps.findIndex((step) => step.type === "jump") : -1;
+      return jump < 0 ? option : { ...option, steps: [...option.steps.slice(0, jump), ...story.slice(from)] };
+    };
+    return steps.map((step) => (step.type === "choice" ? { ...step, options: step.options.map(joined) } : step));
+  }
+
   /** Grimgnash's cache option is "Talk-To" (capital T), so he has no generic Talk-to. */
   function talkToGrimgnash(event) {
     const { player } = event;
     const choice = grimgnashVariant(player, quest.getStage(player));
     const variant = typeof choice === "string" ? choice : choice.variant;
     const page = typeof choice === "object" && choice.page ? choice.page : PAGE;
-    startTranscript(api, player, GRIMGNASH_NPC_ID, page, variant);
+    startTranscript(api, player, GRIMGNASH_NPC_ID, page, variant, choice.select);
     event.handled = true;
   }
 
@@ -657,7 +674,7 @@ module.exports = function registerGrimTalesQuest(api) {
   function handleDialogueChoice(event) {
     const { player, npcId, option } = event;
     if (!player || typeof option !== "string") return;
-    if (npcId === GRIMGNASH_NPC_ID && option === "I heard you were a great and mighty Griffin!") {
+    if (npcId === GRIMGNASH_NPC_ID && option === GREETING_OPTION) {
       setBit(player, BIT_STORY_INTRO);
       return;
     }
@@ -784,7 +801,7 @@ module.exports = function registerGrimTalesQuest(api) {
         if (quest.getStage(player) === STAGE_PENDANT_FOUND) quest.setStage(player, STAGE_RUPERT_FREED);
         break;
       case "i7lDh5": // The player shrinks and enters the mouse hole.
-        player.moveTo(new Location(MOUSE_HOLE_ENTRY_TILE.x, MOUSE_HOLE_ENTRY_TILE.y, MOUSE_HOLE_ENTRY_TILE.z));
+        enterMouseHole(player);
         break;
       case "kDhVWf": // Congratulations! Quest complete!
         if (quest.getStage(player) === STAGE_STALK_CUT) quest.complete(player);
@@ -895,17 +912,6 @@ module.exports = function registerGrimTalesQuest(api) {
   // ---------------------------------------------------------------------------
   // Miazrqa's pendant (witch's house and mouse hole)
   // ---------------------------------------------------------------------------
-
-  function openWitchHouseDoor(event) {
-    const { player } = event;
-    if (!quest.isStarted(player) || quest.isComplete(player)) return; // Witch's House owns it otherwise
-    event.handled = true;
-    if (!held(player, DOOR_KEY_ITEM_ID)) {
-      player.sendMessage("This door appears to be securely locked.");
-      return;
-    }
-    stepThrough(player, event.location);
-  }
 
   /**
    * Outside the piano step the Witch's House lines answer instead, as game messages (Witch's
@@ -1084,7 +1090,6 @@ module.exports = function registerGrimTalesQuest(api) {
       event.handled = true;
       playVariant(player, SYLAS_NPC_ID, "the-final-battle-watering-the-bean-mound");
       quest.setStage(player, STAGE_BEANSTALK_GROWN);
-      ensureGlod(player);
       return;
     }
     if (objectId !== EARTH_MOUND_OBJECT_ID) return;
@@ -1097,17 +1102,20 @@ module.exports = function registerGrimTalesQuest(api) {
     const { player } = event;
     event.handled = true;
     if (quest.getStage(player) < STAGE_BEANSTALK_GROWN || quest.isComplete(player)) return;
+    if (quest.getStage(player) >= STAGE_GOBLIN_GIVEN) {
+      playVariant(player, SYLAS_NPC_ID, "finishing-the-quest-trying-to-climb-back-up");
+      return;
+    }
     if (player.getSkillManager().getCurrentLevel(Skill.AGILITY) < 59) {
       player.sendMessage("You need an Agility level of 59 to climb up here.");
       return;
     }
-    ensureGlod(player);
-    player.moveTo(new Location(GLOD_TILE.x, GLOD_TILE.y + 2, GLOD_TILE.z));
+    glod.climbUp(player);
   }
 
   function climbDownBeanstalk(event) {
     event.handled = true;
-    event.player.moveTo(new Location(BEANSTALK_FOOT_TILE.x, BEANSTALK_FOOT_TILE.y, BEANSTALK_FOOT_TILE.z));
+    glod.climbDown(event.player);
   }
 
   function shrinkBeanstalk(event) {
@@ -1157,21 +1165,9 @@ module.exports = function registerGrimTalesQuest(api) {
     playVariant(player, SYLAS_NPC_ID, "finishing-the-quest-using-any-item-besides-axe-on-the-stalk");
   }
 
-  function handleNpcDeath(event) {
-    const { killer, npc, npcId } = event;
-    if (npcId !== GLOD_NPC_ID || !killer || !npc) return;
-    const owner = npc.getOwner?.();
-    if (owner && owner !== killer) return;
-    if (glodByPlayer.get(killer) !== npc) return;
-    glodByPlayer.delete(killer);
-    const location = npc.getLocation?.() ?? npc.getSpawnLocation?.();
-    if (location) {
-      api.getItemOnGroundManager()?.registerLocation(
-        killer,
-        new Item(GOLDEN_GOBLIN_ITEM_ID, 1),
-        new Location(location.getX(), location.getY(), location.getZ())
-      );
-    }
+  /** The golden goblin itself is a row of his drop table (npc-drops.json). */
+  function handleNpcDeath({ killer, npc, npcId }) {
+    if (npcId !== GLOD_NPC_ID || !killer || !glod.killed(killer, npc)) return;
     if (quest.getStage(killer) === STAGE_BEANSTALK_GROWN) quest.setStage(killer, STAGE_GOBLIN_OBTAINED);
   }
 
@@ -1247,10 +1243,6 @@ module.exports = function registerGrimTalesQuest(api) {
     }
     if (objectId === NAILS_UP_OBJECT_ID || objectId === NAILS_DOWN_OBJECT_ID) {
       climbMouseNails(event);
-      return;
-    }
-    if (objectId === WITCH_HOUSE_DOOR_OBJECT_ID) {
-      openWitchHouseDoor(event);
     }
   }
 
@@ -1384,15 +1376,21 @@ module.exports = function registerGrimTalesQuest(api) {
     skills.addExperiences(Skill.HITPOINTS, 5000);
   }
 
+  function enterMouseHole(player) {
+    player.moveTo(new Location(MOUSE_HOLE_ENTRY_TILE.x, MOUSE_HOLE_ENTRY_TILE.y, MOUSE_HOLE_ENTRY_TILE.z));
+  }
+
   function handleLogin({ player }) {
     installWorld();
-    syncNpcs(player);
+    const { x, y, z } = OLD_MOUSE_HOLE_ENTRY_TILE;
+    if (player.getLocation().equals(new Location(x, y, z))) enterMouseHole(player);
+    glod.begin(player);
     syncQuestHelperState(player);
     refreshQuestList(player);
   }
 
   function handleLogout({ player }) {
-    if (player) removeGlod(player);
+    if (player) glod.logout(player);
   }
 
   // ---------------------------------------------------------------------------
@@ -1436,6 +1434,7 @@ module.exports = function registerGrimTalesQuest(api) {
   api.persistAttribute(PIANO_PROGRESS_ATTRIBUTE, 0);
   api.onNpcInteraction("Grimgnash", { "Talk-To": talkToGrimgnash });
   api.onNpcInteraction("Miazrqa", { "Talk-to": talkToMiazrqa });
+  api.onNpcInteraction("Sylas", { "Talk-to": talkToSylas });
   api.onNpcDialogueVariant(selectVariant);
   api.onNpcDialogueCondition(answerCondition);
   api.onCustomEvent("npc-dialogue:choice", handleDialogueChoice);

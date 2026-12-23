@@ -5,10 +5,13 @@
  * - Vardorvis Speed-Trialist / Speed-Chaser / Speed-Runner: under 1:15, 1:05 and 0:55, off a slayer
  *   task, timed like the "Fight duration" message.
  * - Vardorvis Sleeper: a kill of the awakened Vardorvis.
+ * - Budget Cutter: worn equipment and inventory worth 2m or less together as he falls
+ *   (Budget.Vardorvis). Live says nothing when it's missed (Wiki, Budget Cutter).
  * The kill-count tasks (Vardorvis Adept, Vardorvis Master) finish from the count. An awakened kill
  * has its own count (varp 3971) and isn't one of these.
  */
 const Common = require("./Common.Vardorvis");
+const Budget = require("./Budget.Vardorvis");
 
 const MONSTER = "Vardorvis";
 const SPEED_TASKS = [["Vardorvis Speed-Trialist", 75], ["Vardorvis Speed-Chaser", 65], ["Vardorvis Speed-Runner", 55]];
@@ -39,6 +42,11 @@ function onSlayerTask(player, npc) {
   return request.onTask === true;
 }
 
+/** His hitpoints reached 0: what the player has on them is the gear that beat him. */
+function fell(fight) {
+  fight.withinBudget = !fight.awakened && !fight.quest && Budget.withinBudget(fight.player);
+}
+
 /** The fight's own tasks, judged after the kill's messages. */
 function judge(fight, ticks) {
   const { player } = fight;
@@ -52,6 +60,7 @@ function judge(fight, ticks) {
     if (fight.session.perfectKills >= PERFECT_KILLS) complete("Perfect Vardorvis");
   }
   if (fight.axeEnrageTicks >= AXE_SURVIVAL_TICKS && !fight.leftAxeCentre) complete("Axe Enthusiast");
+  if (fight.withinBudget) complete("Budget Cutter");
   if (onSlayerTask(player, fight.boss)) return;
   for (const [task, seconds] of SPEED_TASKS) if (ticks * 0.6 < seconds) complete(task);
 }
@@ -92,4 +101,4 @@ function attachCombatAchievements(api) {
   api.onCustomEvent("combat-achievements:personal-best", answerPersonalBest);
 }
 
-module.exports = { attachCombatAchievements, killed, judge, tick };
+module.exports = { attachCombatAchievements, killed, fell, judge, tick };

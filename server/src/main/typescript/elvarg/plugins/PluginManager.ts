@@ -1382,8 +1382,14 @@ export class PluginManager {
     if (PluginManager.npcDeathHooks.length === 0) {
       return;
     }
-    for (const hook of PluginManager.npcDeathHooks) {
-      PluginManager.executeHook(hook, event, "npc_death", "npc_death");
+    // "npc-death:started" and "npc-death:finished" bracket the hooks, for what must wait until every plugin has heard it.
+    PluginManager.emitCustomEvent("npc-death:started", event);
+    try {
+      for (const hook of PluginManager.npcDeathHooks) {
+        PluginManager.executeHook(hook, event, "npc_death", "npc_death");
+      }
+    } finally {
+      PluginManager.emitCustomEvent("npc-death:finished", event);
     }
   }
 

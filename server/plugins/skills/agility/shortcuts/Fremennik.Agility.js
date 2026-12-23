@@ -14,6 +14,8 @@ const BASALT_WASHED_MESSAGE = "The tide sweeps you back to shore.";
 /** horrorbridgeleft (36) and horrorbridgeright (37): Horror from the Deep's planks on the broken bridge. */
 const BRIDGE_PLANK_VARBITS = [36, 37];
 const BRIDGE_BALANCE_SOUND = 2451; // balancing_ledge
+/** The south ends of Neitiznot's rope bridges; each north end is the next id. */
+const NEITIZNOT_SOUTH_ENDS = new Set([21306, 21308, 21310, 21312]);
 
 function tileDistance(a, x, y) {
   return Math.max(Math.abs(a[0] - x), Math.abs(a[1] - y));
@@ -98,10 +100,28 @@ module.exports = {
     };
   },
 
-  /** Neitiznot: the rope bridges, `length` tiles to the far side. */
-  neitiznotRopeBridge: ({ length }) => ({
-    steps: ({ pos, obj }) => [{ walk: [[pos.x, pos.y + (pos.y > obj.y ? -length : length)]] }],
-  }),
+  /**
+   * Neitiznot's rope bridges, from the tile beside the clicked end to the one past the other end: three tiles a tick
+   * apart, two pairs of tiles over the middle (still at a walk) and two more tiles, then the player faces along the bridge.
+   * North in capture 3026 (rev 231) and 243/970784 (tick 7224), south in 243/970784 (ticks 4374-4381, 4449-4456).
+   */
+  neitiznotRopeBridge: () => {
+    // The end clicked, not where the player is: much of the north banks lies south of their bridge's end.
+    const northwards = ({ obj }) => NEITIZNOT_SOUTH_ENDS.has(obj.id);
+    const step = (context) => (northwards(context) ? 1 : -1);
+    return {
+      route: (context) => [context.obj.x, context.obj.y - step(context), context.obj.z],
+      steps: (context) => {
+        const tile = (n) => [context.obj.x, context.obj.y + n * step(context)];
+        return [
+          { walk: [tile(0), tile(1), tile(2)], traversalType: 1 },
+          { walk: [tile(4), tile(6)], tilesPerTick: 2, traversalType: 1 },
+          { walk: [tile(7), tile(8)], traversalType: 1 },
+          { faceDir: northwards(context) ? "north" : "south" },
+        ];
+      },
+    };
+  },
 
   /**
    * One pair of the Lighthouse basalt rocks: the player jumps from the end of `pair` nearest them to

@@ -37,6 +37,7 @@ neither in these recordings nor in the Wiki it is marked **estimate**.
 | `Shield.PhantomMuspah.js` | The shockwave, the prayer shield and Soul Split. |
 | `Corruption.PhantomMuspah.js` | The corruption status its magic attack and shockwave inflict. |
 | `Hits.PhantomMuspah.js` | Styled hits through prayer, typeless damage, map animations, projectiles. |
+| `CombatAchievements.PhantomMuspah.js` | Its own Combat Achievements. |
 | `Loot.PhantomMuspah.js` | Kill count, fight duration, Charged ice, the Venator shard rule, the frozen cache. |
 | `StrangeCreature.PhantomMuspah.js` | Secrets of the North's Strange Creature: this fight with the creature's numbers. |
 | `Commands.PhantomMuspah.js` | Developer commands for testing. |
@@ -215,7 +216,7 @@ Loot is the Wiki table in `npc-drops.json`, plus:
 - A Venator shard comes with no other main-table loot (Wiki).
 - The frozen cache opens into the Wiki's table (pre-roll 1/50: another cache, Ancient icon,
   Venator shard), with "You open the frozen cache and find... another frozen cache inside! How
-  peculiar." for a cache.
+  peculiar." for a cache. The reward fills its collection log slot.
 
 ## The scoreboard
 
@@ -293,12 +294,35 @@ How it all looks (graphics, the overlay, spikes rising and moving) is left to pl
   break at zero. The cited recordings show that presentation for Smite and contain no
   Clear Mind proc on the shield.
 
+## Combat Achievements
+
+`CombatAchievements.PhantomMuspah.js` keeps one record per fight and judges it between the kill-count
+line and the fight's length, where live prints these tasks (rsprox 227/910663 tick 799). The kill-count and
+speed tasks are told there too (`combat-achievements:tell`). The failure lines, their order (the
+Manipulator's first) and their missing full stops are rsprox.net 227/1762's, 39 fights on a Leagues V
+world. The rules are the Wiki's, but for Can't Escape's.
+
+- **Can't Escape** fails when the player takes any step with Run on. In 227/1762 turning Run on fails
+  nothing by itself and the first run step does, 12 times of 12 (on at tick 12986, stood until 12987,
+  ran at 12988, the line at 12990; here the line comes a tick after the step, not two). The Wiki
+  (revision 15118524) has turning it on during the fight fail it too. The recording is of a Leagues V
+  world, whose league doesn't change this rule.
+- **Walk Straight Pray True** fails when a cloud, a spike, the shockwave, the melee hit, the magic
+  orb or an unprayed ranged hit does damage, or when Protect from Magic wasn't on as the orb was
+  launched.
+- **Space is Tight** needs a spike on each of the tiles around it, corners included, as it falls.
+- **Phantom Muspah Manipulator** needs all three. An attack that reaches the player without its
+  protection prayer fails it too, with no line, even if it does nothing (Wiki).
+- **Essence Farmer** counts ten kills in one stay in the lair.
+- **Versatile Drainer** needs three different sources to drain the prayer shield: Smite, enchanted
+  sapphire bolts and the Ancient mace's special attack, which drains it by its damage. The corruption
+  spells, the Wiki's fourth source, only work on players here.
+- **More than just a ranged weapon** needs every point of damage, on the shield too, to come from a
+  salamander. A thrall, recoil or Vengeance spoils it.
+
 ## Not in yet
 
 - Corruption spells draining the shield.
-- Combat Achievements counts the kill from the Muspah's death, so its task messages come before
-  the kill count (live sends the kill count first). Counting it by event instead would lose the
-  speed and other tasks derived from the fight.
 - Estimates, to check against a normal-world recording: the melee form's still-standing bonus, spike and homing
   spike damage, how many tiles each post-shield growth adds, where clouds start and what they hit
   for.

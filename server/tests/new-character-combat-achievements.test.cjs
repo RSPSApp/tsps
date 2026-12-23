@@ -49,10 +49,12 @@ function login(t, profile, type) {
 }
 const names = (player) => CAProgress.completedTasks(player).map((task) => task.name).sort();
 
-test("a new Demonic Pacts character has Back to Our Roots and Demonic Rebound (6 points) and no task line for them", (t) => {
+// The April recordings have 6 points: "I was here first!" (4) came with the 6 May 2026 update (Wiki, Demonic Pacts
+// League, Changes), and a recording of 9 May gets it with no task line (rsprox 238/01219 tick 32: 533 to 537 points).
+test("a new Demonic Pacts character has its area's two Combat Achievements and I was here first! (10 points), with no task line", (t) => {
   const { player, messages } = login(t, "league", 6);
-  assert.deepEqual(names(player), ["Back to Our Roots", "Demonic Rebound"]);
-  assert.equal(CAProgress.points(player), 6);
+  assert.deepEqual(names(player), ["Back to Our Roots", "Demonic Rebound", "I was here first!"]);
+  assert.equal(CAProgress.points(player), 10);
   assert.deepEqual(messages.filter((text) => /combat task|Combat Achievement tasks to unlock/.test(text)), []);
 });
 

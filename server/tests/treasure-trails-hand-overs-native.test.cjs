@@ -8,7 +8,7 @@ const h = require("./quest-capture-harness.cjs");
 let Tiers, Runtime, Dialogue;
 before(async () => {
   h.key = "tai_bwo_wannai_trio"; // the harness's actor sets a quest stage
-  await h.setup([[3209, 3392], [2613, 3269], [3462, 3557], [3243, 3208]]);
+  await h.setup([[3209, 3392], [2613, 3269], [3462, 3557], [3243, 3208], [2802, 2765], [2544, 3170]]);
   Tiers = require("../plugins/treasuretrails/trails/Tiers.TreasureTrails").byName;
   Runtime = require("../plugins/treasuretrails/trails/Runtime.TreasureTrails");
   Dialogue = require("../plugins/treasuretrails/trails/Dialogue.TreasureTrails");
@@ -20,7 +20,7 @@ const items = f => f.player.getInventory().getItems();
 const held = f => items(f).filter(item => item && item.getId() > 0).map(nameOf);
 
 /** A player beside the NPC of step `key`, holding its clue with `completed` of five steps done. */
-function holding(t, tierName, key, [x, y, z], { completed = 1, token = "native-hand-over", done = [] } = {}) {
+function holding(t, tierName, key, [x, y, z], { completed = 1, token = "native-hand-over", done = [], npcId = null } = {}) {
   const tier = Tiers.get(tierName);
   const step = Runtime.data(tier).steps.find(entry => entry.key === key);
   const f = h.actor(t, { at: [x, y + 1, z], done });
@@ -29,7 +29,7 @@ function holding(t, tierName, key, [x, y, z], { completed = 1, token = "native-h
   f.clue = () => new h.core.Item(step.itemId).setMetaValue(Runtime.metaKey(tier),
     { version: 1, token, revision: 0, completed, length: 5, row: step.row });
   f.player.getInventory().setItem(0, f.clue());
-  f.npc = h.spawn(f, step.npcIds[0], [x, y, z]);
+  f.npc = h.spawn(f, npcId ?? step.npcIds[0], [x, y, z]);
   f.scrollName = `Challenge scroll (${tierName})`;
   f.prompts = [];
   const sender = f.player.getPacketSender(), ask = sender.sendEnterAmountPrompt.bind(sender);
@@ -61,6 +61,7 @@ async function read(f) {
 const CHARLIE = ["medium", "cluehelper_anagram_medium_charlie_the_tramp", [3209, 3392, 0]];
 const ZOO = ["medium", "cluehelper_anagram_medium_zoo_keeper", [2613, 3269, 0]];
 const CRONE = ["elite", "cluehelper_anagram_elite_old_crone", [3462, 3557, 0]];
+const BY_CHURCH = [3243, 3208, 0];
 const WRONG_MEDIUM = "No, try again.";
 
 test("Charlie the Tramp takes 0 for an answer, and a wrong one keeps the scroll", async t => {
@@ -152,6 +153,101 @@ test("the Strange Old Man's words are found though his transcript names no tier"
   assert.deepEqual(await enter(f, step.challenge.answer + 1), ["How can that be? Try again!"]);
   await talk(f);
   assert.deepEqual(await enter(f, step.challenge.answer), ["Spot on!", "The strange man has given you another clue scroll!"]);
+});
+
+/** A player holding the clue of a loc step, beside the world's own object. */
+function atLoc(t, { key, loc, at, beside, done }, { completed = 1 } = {}) {
+  const tier = Tiers.get("hard");
+  const step = Runtime.data(tier).steps.find(entry => entry.key === key);
+  const f = h.actor(t, { at: [...beside, 0], done });
+  f.player.getInventory().resetItems();
+  f.player.getInventory().setItem(0, new h.core.Item(step.itemId).setMetaValue(Runtime.metaKey(tier),
+    { version: 1, token: "loc-question", revision: 0, completed, length: 5, row: step.row }));
+  f.scrollName = "Challenge scroll (hard)";
+  f.state = () => items(f)[0].getMetaValue(Runtime.metaKey(tier));
+  f.click = clickType => h.clickObject(f, loc, at, clickType);
+  return f;
+}
+
+// Wiki "Treasure Trails/Guide/Challenge scrolls" and both transcripts: these two are locs, and ask like the NPCs do.
+const LOC_QUESTIONS = [
+  { key: "cluehelper_anagram_hard_king_awowogei", loc: 4771, at: [2802, 2765], beside: [2802, 2764], talk: 1, head: 5264, answer: 24, done: ["monkey_madness_i"],
+    first: ["Ah! Here you go!", "What?", "I need you to answer this for me.", "King Awowogei has given you a challenge scroll!"],
+    right: "Spot on!", clue: "King Awowogei has given you another clue scroll!", casket: "King Awowogei has given you a casket!" },
+  { key: "cluehelper_cryptic_hard_ent", loc: 1293, at: [2543, 3168], beside: [2545, 3167], talk: 2, head: 4982, answer: 13112221, done: ["tree_gnome_village"],
+    first: ["Ah! A challenge for you.", "What?", "I need to test your mental strength before you can proceed.", "The spirit tree magically gives you a challenge scroll!"],
+    right: "I am most impressed!", clue: "The spirit tree magically gives you another clue scroll!", casket: "You've obtained a casket!" },
+];
+for (const step of LOC_QUESTIONS) {
+  const { key, answer, first, right } = step;
+  test(`${key} asks its question before the next clue`, async t => {
+    for (const [completed, reward] of [[1, step.clue], [4, step.casket]]) {
+      const f = atLoc(t, step, { completed });
+      const talkTo = async () => { await f.click(step.talk); return rest(f); };
+      await f.click(step.talk);
+      assert.equal(h.shown(f)?.npcId, step.head, "its own chathead");
+      assert.deepEqual(await rest(f), first);
+      assert.deepEqual(held(f), ["Clue scroll (hard)", f.scrollName]);
+      assert.equal(f.state().completed, completed, "the step isn't done yet");
+      assert.deepEqual(await talkTo(), ["Please enter the answer to the question."]);
+      assert.deepEqual(await enter(f, answer + 1), ["How can that be? Go check again!"]);
+      assert.deepEqual(held(f), ["Clue scroll (hard)", f.scrollName]);
+      assert.deepEqual(await talkTo(), ["Please enter the answer to the question."]);
+      assert.deepEqual(await enter(f, answer), [right, reward]);
+      assert.deepEqual(held(f), [completed === 4 ? "Reward casket (hard)" : "Clue scroll (hard)"]);
+      if (completed < 4) assert.equal(f.state().completed, completed + 1);
+    }
+  });
+}
+
+test("the spirit tree's Travel still travels with its clue in hand", async t => {
+  const f = atLoc(t, LOC_QUESTIONS[1]);
+  await f.click(1);
+  assert.deepEqual(held(f), ["Clue scroll (hard)"]);
+  assert.equal(f.state().completed, 1);
+  assert.ok(f.calls.some(({ name, args }) => name === "sendSubInterface" || /187/.test(String(args[0]))), "the location menu opens");
+});
+
+// Both quests move their NPC, who is another NPC in the new place.
+test("Eluned in Prifddinas asks her question", async t => {
+  const f = holding(t, "hard", "cluehelper_cipher_hard_1", BY_CHURCH, { npcId: 9145, done: ["song_of_the_elves"] });
+  assert.equal((await talk(f)).at(-1), "Eluned has given you a challenge scroll!");
+  assert.deepEqual(held(f), ["Clue scroll (hard)", f.scrollName]);
+  await talk(f);
+  assert.equal((await enter(f, 53000)).at(-1), "Eluned has given you another clue scroll!");
+  assert.deepEqual(held(f), ["Clue scroll (hard)"]);
+});
+
+test("Jardric after Dragon Slayer II hands over his question", async t => {
+  const f = holding(t, "elite", "cluehelper_anagram_elite_jardric", BY_CHURCH, { npcId: 7498, done: ["dragon_slayer_ii"] });
+  await talk(f);
+  assert.deepEqual(held(f), ["Clue scroll (elite)", f.scrollName]);
+  await read(f);
+  assert.deepEqual(await enter(f, 1), [Dialogue.SOLVED]);
+  await talk(f);
+  assert.deepEqual(held(f), ["Clue scroll (elite)"]);
+});
+
+// Wiki "Laidee Gnonock": "Laidee Gnonock replaces Ghommal for the purpose of the master clue".
+test("Laidee Gnonock hands over Ghommal's torn part in the Warriors' Guild after While Guthix Sleeps", async t => {
+  const master = Tiers.get("master"), { steps } = Runtime.data(master);
+  const row = key => steps.find(entry => entry.key === key).row;
+  const parts = ["ghommal", "key_master", "biblia"].map(name => row(`cluehelper_cryptic_master_${name}`));
+  for (const [npcId, done, name] of [[13646, [], "Ghommal"], [13647, ["while_guthix_sleeps"], "Laidee Gnonock"]]) {
+    const f = h.actor(t, { at: [BY_CHURCH[0], BY_CHURCH[1] + 1, 0], done });
+    h.PM.emitPlayerLogin({ player: f.player, username: f.player.getUsername() }); // the quest's own varbit swaps them
+    f.player.getInventory().resetItems();
+    f.player.getInventory().setItem(0, new h.core.Item(h.core.ItemIdentifiers.CLUE_SCROLL_MASTER_).setMetaValue(Runtime.metaKey(master),
+      { version: 1, token: "laidee", revision: 0, completed: 1, length: 7, row: row("cluehelper_skillchallenge_master_25"), parts, found: [false, false, false] }));
+    // Over the 100 strength bonus both ask for.
+    f.player.getEquipment().setItem(h.core.Equipment.WEAPON_SLOT, new h.core.Item(h.core.ItemIdentifiers.ARMADYL_GODSWORD));
+    f.npc = h.spawn(f, npcId, BY_CHURCH);
+    await h.talk(f, f.npc);
+    assert.deepEqual([h.shown(f).who, h.shown(f).text], [name, "Here you go."]);
+    await h.continueLine(f);
+    assert.ok(held(f).includes("Torn clue scroll (part 1)"), name);
+    assert.deepEqual(items(f)[0].getMetaValue(Runtime.metaKey(master)).found, [true, false, false]);
+  }
 });
 
 test("each hard puzzle box always has its own picture", t => {

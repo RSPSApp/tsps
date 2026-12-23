@@ -24,6 +24,7 @@ const Pouches = require("./runecrafting/Pouches.Runecrafting");
 const Combination = require("./runecrafting/Combination.Runecrafting");
 const ElementalAmulets = require("./runecrafting/ElementalAmulets.Runecrafting");
 const Raiments = require("./runecrafting/Raiments.Runecrafting");
+const Lantern = require("./runecrafting/Lantern.Runecrafting");
 const BloodEssence = require("./runecrafting/BloodEssence.Runecrafting");
 const Extracts = require("./runecrafting/Extracts.Runecrafting");
 const DarkEssence = require("./runecrafting/DarkEssence.Runecrafting");
@@ -494,14 +495,19 @@ function craftOurania(player) {
     entry.essenceIds.add(essence.id);
     crafted.set(rune, entry);
   }
-  // The raiments' bonus runes, a share of each colour's base runes and no XP (Wiki: Ourania Altar).
+  // The raiments' and the abyssal lantern's bonus runes, a share of each colour's base runes and no XP (Wiki:
+  // Ourania Altar). Ours: the lantern's line comes once for the whole craft.
+  let lanternExtra = false;
   for (const [rune, entry] of crafted) {
-    const bonus = Raiments.bonusRunes(player, entry.base);
+    const lantern = Lantern.roll(player, rune.runeId, entry.base);
+    lanternExtra ||= lantern.extra;
+    const bonus = Raiments.bonusRunes(player, entry.base) + lantern.amount;
     if (bonus <= 0) continue;
     inventory.addItem(new Item(rune.runeId, bonus));
     entry.runeAmount += bonus;
     entry.bonus = bonus;
   }
+  Lantern.announce(player, { extra: lanternExtra });
 
   player.performGraphic(CRAFT_RUNES_GRAPHIC);
   player.performAnimation(CRAFT_RUNES_ANIMATION);
@@ -628,7 +634,9 @@ function handleCraftRunes(event) {
   // Runic extracts, one an essence; they go before the runes are added, so a last one frees its slot.
   const extracts = Extracts.plan(player, runeData.runeId, essences);
   Extracts.take(preview, extracts);
-  let bonus = Raiments.bonusRunes(player, essences * amountPerEssence) + blood.amount;
+  // The abyssal lantern's share of the base runes, not of the raiments' or the blood essence's (Wiki).
+  const lantern = Lantern.roll(player, runeData.runeId, essences * amountPerEssence);
+  let bonus = Raiments.bonusRunes(player, essences * amountPerEssence) + lantern.amount + blood.amount;
   const bonusRunes = bonus;
   bonus += extracts.runes;
   for (const essenceId of essenceIds) {
@@ -663,6 +671,7 @@ function handleCraftRunes(event) {
 
   if (craftedEssence > 0) {
     BloodEssence.spend(player, blood);
+    Lantern.announce(player, lantern);
     player.performGraphic(CRAFT_RUNES_GRAPHIC);
     player.performAnimation(CRAFT_RUNES_ANIMATION);
     Sounds.sendSound(player, Sound.CRAFT_RUNES);
@@ -1378,6 +1387,7 @@ module.exports = {
     Combination.attach(api, { standIns });
     ElementalAmulets.attach(api);
     Raiments.attach(api);
+    Lantern.attach(api);
     BloodEssence.attach(api);
     Extracts.attach(api);
     DarkEssence.attach(api);

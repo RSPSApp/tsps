@@ -18,8 +18,13 @@ export type WidgetTransmitProcessorDeps = {
     isSceneHeld?: () => boolean;
 };
 
-/** fade_overlay, the screen fade. Its timer takes one step of the fade each time it runs. */
+/** fade_overlay, the screen fade. */
 const FADE_OVERLAY_GROUP = 174;
+/**
+ * Its layer that fades (948 hands it to 7058): the timer takes one step of the fade each time it runs and
+ * is cleared at the end. Component 3's timer is the HUD layout's (4730) and runs for as long as the overlay is open.
+ */
+const FADE_LAYER_UID = (FADE_OVERLAY_GROUP << 16) | 2;
 
 /**
  * Timer scripts that rebuild a box at the mouse: 4725, the enhanced client's mouseover text
@@ -129,7 +134,7 @@ export class WidgetTransmitProcessor {
         if (this.deps.isSceneHeld?.() === true) return true;
         if (!this.fadeDelayed) return false;
         const timers = this.deps.getWidgetManager()?.getActiveTimerWidgets() ?? [];
-        for (const node of timers) if (node.uid >>> 16 === FADE_OVERLAY_GROUP) return true;
+        for (const node of timers) if (node.uid === FADE_LAYER_UID) return true;
         return false;
     }
 
@@ -150,7 +155,7 @@ export class WidgetTransmitProcessor {
         // Here the map builds while the client runs on, and the fade would lift on the old one.
         const sceneHeld = this.deps.isSceneHeld?.() === true;
         for (const node of widgetManager.getActiveTimerWidgets()) {
-            if (sceneHeld && node.uid >>> 16 === FADE_OVERLAY_GROUP) {
+            if (sceneHeld && node.uid === FADE_LAYER_UID) {
                 this.fadeDelayed = true;
                 continue;
             }

@@ -1,5 +1,0 @@
-{
-  "item": "Skills/Construction",
-  "note": "2026-12-23, branch feat/poh-throne-challenge-cages: a guest held by a throne-room cage or trapdoor is freed if they or the owner leave the house; the open trapdoor pit is not saved with the house and re-entry draws the floor shut; steel-cage Cancel closes the menu and leaves the cage and hold as they were. No recording picks Cancel. Verified by server/tests/construction-throne-cages.test.cjs, server/tests/construction-throne-trapdoor.test.cjs and docs/construction.md. Task statuses unchanged.",
-  "implementedIn": ["server/plugins/skills/construction/ThroneRoom.Construction.js", "server/plugins/skills/construction/House.Construction.js", "server/tests/construction-throne-cages.test.cjs", "server/tests/construction-throne-trapdoor.test.cjs"]
-}

@@ -1,4 +1,0 @@
-{
-  "item": "Skills/Construction",
-  "note": "2026-12-23, branch fix/menagerie-with-pets: a menagerie, indoors or outdoors, can't be removed while pets are stored in it. The doorway, the house viewer and stairs answer \"You must remove all pets from the room before removing the room itself.\" at once, as recorded (rsprox.net 2793 tick 62), and Remove on its pet house answers \"You can't remove the pet house while there are pets in it.\" (2779 tick 1122, 2793 tick 94). Verified by server/tests/construction-remove-holding-items.test.cjs. Task statuses unchanged. Not tried in a live client."
-}

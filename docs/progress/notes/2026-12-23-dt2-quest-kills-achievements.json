@@ -1,4 +1,0 @@
-{
-  "item": "Clues, achievements & collections/Combat achievements",
-  "note": "2026-12-23, branch fix/dt2-quest-kills-achievements: Desert Treasure II's own kill of Vardorvis, the Leviathan, Duke Sucellus and the Whisperer is in the kill count but finishes no Combat Achievement, then or at a later login (Wiki; rsprox 1703 shows all four). The first kill after the quest finishes the Adept task. Finished tasks stay. Verified by server/tests/dt2-quest-kill-achievements.test.cjs. Task statuses unchanged. Not tried in a live client."
-}

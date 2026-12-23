@@ -1,9 +1,0 @@
-{
-  "item": "Clues, achievements & collections/Master clues",
-  "note": "2026-12-23, branch fix/master-clues-jorral-rsprox-parity: Jorral's talk about the master strange device follows the recordings (rsprox 1034 ticks 2338-2655 and 2770): the clue is shown to him, he asks about the enchanted key, the device comes with its box, a full pack ends the talk with his request for room. A player who already has the device need not go back to him for a new clue, the first Feel sets the target (rsprox 3929 tick 783, 3931 ticks 3736 and 3958; both players already owned it); that Feel does not check Making History is an inference. Without a hot/cold clue the device shows \"The strange device is inactive.\" (rsprox 1042 ticks 31 and 131, with no master clue; with one on another kind of step is an inference). Verified by server/tests/master-clue-jorral.test.cjs. Statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/treasuretrails/trails/HotCold.TreasureTrails.js",
-    "server/tests/master-clue-jorral.test.cjs",
-    "server/tests/strange-device-readings.test.cjs"
-  ]
-}

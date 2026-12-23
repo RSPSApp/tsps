@@ -384,12 +384,15 @@ module.exports = function attachAhZaRhoon(api, sv) {
     // Ours: no source shows the sacks searched again during the quest; the Wiki's line for them empty stands for it.
     if (sv.owns(player, ITEM.CRUMPLED_SCROLL)) return sv.scene(player, NPC.TRUFITUS, "post-quest-ah-za-rhoon-search-old-sacks");
     if (!hasRoom(player)) return;
-    sv.give(player, ITEM.CRUMPLED_SCROLL);
+    sv.giveFind(player, [ITEM.CRUMPLED_SCROLL]);
     sv.scene(player, NPC.TRUFITUS, "visiting-ah-za-rhoon-search-old-sacks");
   }
 
+  /** The corpse and what comes of it. */
+  const CORPSE_FORMS = [ITEM.ZADIMUS_CORPSE, ITEM.BONE_SHARD, ITEM.BONE_KEY];
+
   function corpseTaken(player) {
-    return sv.owns(player, ITEM.ZADIMUS_CORPSE, ITEM.BONE_SHARD, ITEM.BONE_KEY);
+    return sv.owns(player, ...CORPSE_FORMS);
   }
 
   /** "You search the gallows..." in chat, and the box three ticks later (t2723-2733, t2755-2758). */
@@ -449,7 +452,7 @@ module.exports = function attachAhZaRhoon(api, sv) {
       { wait: 1 },
       { run: () => {
         if (!sv.held(player, ITEM.CHISEL) || !hasRoom(player)) return;
-        sv.give(player, ITEM.STONE_PLAQUE);
+        sv.giveFind(player, [ITEM.STONE_PLAQUE]);
         player.getSkillManager().addExperiences(Skill.CRAFTING, PLAQUE_XP);
         sv.scene(player, NPC.TRUFITUS, "visiting-ah-za-rhoon-use-chisel-on-strange-looking-stone");
       } },
@@ -621,12 +624,12 @@ module.exports = function attachAhZaRhoon(api, sv) {
         event.end = true;
         return;
       }
-      sv.give(player, ITEM.TATTERED_SCROLL);
+      sv.giveFind(player, [ITEM.TATTERED_SCROLL]);
       player.getSkillManager().addExperiences(Skill.AGILITY, LOOSE_ROCKS_XP);
       return;
     }
     if (stepId === STEP_CORPSE_FROM_GALLOWS) {
-      if (!corpseTaken(player)) sv.give(player, ITEM.ZADIMUS_CORPSE);
+      if (!corpseTaken(player)) sv.giveFind(player, CORPSE_FORMS);
       sv.mechSet(player, MECH.FOUND_CORPSE, true);
       return;
     }

@@ -529,7 +529,7 @@ module.exports = function attachBervirius(api, sv) {
       sv.teleport(player, BERVIRIUS_TOMB_TILE);
     } else if (DOLMEN_GIVES.has(stepId)) {
       const forms = DOLMEN_GIVES.get(stepId);
-      if (!sv.owns(player, ...forms)) giveOrDrop(player, forms[0]);
+      if (!sv.owns(player, ...forms)) sv.giveFind(player, forms, giveOrDrop);
     } else if (stepId && pendingCraft.get(player)?.step === stepId) {
       const craft = pendingCraft.get(player);
       pendingCraft.delete(player);

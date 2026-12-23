@@ -75,3 +75,81 @@ test("the old sacks: a full inventory is refused, with no scroll said to be foun
   assert.deepEqual([said, carried(f, "CRUMPLED_SCROLL"), onFloor(f, "CRUMPLED_SCROLL")], [[], 0, 0]);
   assert.ok(h.lines(f).includes("Not enough space in your inventory."));
 });
+
+const KEYS = "steel-key-ring:keys";
+const stored = (...names) => names.map((name) => ({ id: id(name), amount: 1 }));
+const idsIn = (records) => (records ?? []).filter(Boolean).map((entry) => entry.id);
+
+test("a bone key on a steel key ring counts for the corpse, the ring carried or banked", async (t) => {
+  const [name, , stage, at, find] = FINDS.find(([item]) => item === "ZADIMUS_CORPSE");
+  for (const [banked, on, expected] of [[false, true, 0], [true, true, 0], [false, false, 1]]) {
+    const f = h.actor(t, { at, stage, attributes: { [KEYS]: on ? [id("BONE_KEY")] : [] } });
+    const ring = new h.core.Item(id("STEEL_KEY_RING"), 1);
+    if (banked) f.player.getBank(3).setItem(0, ring);
+    else f.player.getInventory().add(ring, false);
+    await find(f);
+    assert.equal(carried(f, name), expected, `ring ${banked ? "banked" : "carried"}, key ${on ? "on it" : "not on it"}`);
+  }
+});
+
+for (const [name, counts, stage, at, find] of FINDS) {
+  test(`${name}: found again after a death, the copy in the grave and Death's Office is gone`, async (t) => {
+    for (const kept of counts) {
+      const f = h.actor(t, { at, stage, items: [id("CHISEL")], attributes: {
+        "gravestones:grave": { x: 3222, y: 3218, z: 0, duration: 1500, items: stored(kept, "ROPE"), feePaid: true },
+        "gravestones:office": stored(kept, "SPADE"),
+      } });
+      f.player.getSkillManager().setCurrentLevel(h.core.Skill.HITPOINTS, 99, false);
+      await find(f);
+      assert.equal(carried(f, name), 1, `found with ${kept} in the grave`);
+      assert.deepEqual(idsIn(f.player.getAttribute("gravestones:grave").items), [id("ROPE")], "the rest stays in the grave");
+      assert.deepEqual(idsIn(f.player.getAttribute("gravestones:office")), [id("SPADE")], "and in Death's Office");
+    }
+  });
+}
+
+test("the beads lost in a real death: the dolmen gives the pommel again, and a grave with nothing else in it goes", async (t) => {
+  const { HitDamage, HitMask, World } = h.core;
+  const f = h.actor(t, { at: [2766, 9366], stage: 9, beads: true, items: ["DRAGON_SCIMITAR", "DRAGON_DAGGER", "DRAGON_MACE"].map(id) });
+  for (const name of ["LOCATING_CRYSTAL", "BERVIRIUS_NOTES"]) f.player.getBank(3).add(new h.core.Item(id(name), 1), false);
+  const queue = f.player.getCombat().getHitQueue();
+  queue.addPendingDamage([new HitDamage(f.player.getHitpoints(), HitMask.RED)]);
+  queue.process(World.getProcessCycle());
+  for (let i = 0; i < 12; i++) h.tick(f);
+  assert.deepEqual(idsIn(f.player.getAttribute("gravestones:grave")?.items), [id("BEADS_OF_THE_DEAD")], "control: only the beads are in the grave");
+  f.player.moveTo(new h.core.Location(2766, 9366, 0));
+  h.ticks(f, 2);
+  await dolmen(f);
+  assert.equal(carried(f, "SWORD_POMMEL"), 1);
+  assert.equal(f.player.getAttribute("gravestones:grave") ?? null, null);
+});
+
+test("the corpse for a full inventory: one is left, with the player or in Death's Office", async (t) => {
+  const [, , stage, at, find] = FINDS.find(([item]) => item === "ZADIMUS_CORPSE");
+  const f = h.actor(t, { at, stage, attributes: { "gravestones:office": stored("ZADIMUS_CORPSE") } });
+  h.fill(f);
+  await find(f);
+  const has = carried(f, "ZADIMUS_CORPSE") + onFloor(f, "ZADIMUS_CORPSE");
+  assert.equal(has + idsIn(f.player.getAttribute("gravestones:office")).length, 1);
+});
+
+test("Yanni buys none of the finds before the quest is finished, and nothing is found again after it", async (t) => {
+  const coins = (f) => f.player.getInventory().getAmount(id("COINS"));
+  const sell = async (f, name) => {
+    const yanni = h.spawn(f, 5361, [f.player.getLocation().getX() + 1, f.player.getLocation().getY(), 0]);
+    await h.converse(f, () => h.dispatch(f, { type: "item_on_npc", itemId: id(name), slot: f.player.getInventory().getSlotForItemId(id(name)), targetIndex: yanni.getIndex(), widgetId: 3214 }));
+  };
+  for (const [name, counts, , at, find] of FINDS) {
+    for (const item of counts) {
+      const f = h.actor(t, { at: [2836, 2983], stage: 14, items: [id(item)] });
+      await sell(f, item);
+      assert.deepEqual([coins(f), carried(f, item)], [0, 1], `${item} during the quest`);
+    }
+    const done = h.actor(t, { at, stage: 15, items: [id("CHISEL")] });
+    await find(done);
+    assert.equal(carried(done, name) + onFloor(done, name), 0, `${name} after the quest`);
+  }
+  const f = h.actor(t, { at: [2836, 2983], stage: 15, items: [id("TATTERED_SCROLL")] });
+  await sell(f, "TATTERED_SCROLL");
+  assert.deepEqual([coins(f), carried(f, "TATTERED_SCROLL")], [100, 0], "control: he buys after it");
+});

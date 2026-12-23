@@ -157,8 +157,10 @@ palm trees' Search, t3972), 2 hillside entrance. The palm trees themselves stay,
   chance"); the number of Mosol's undead (1-3: the capture shows three and one); his undead going after 500 ticks;
   "Don't warn me again" being remembered; the crystal's brighter tiers and their distances.
 - One of each find: the plaque only "if unowned" (Wiki, Strange looking stone), the sacks' scroll once (Wiki, Old
-  sacks), the pommel again "if lost" (Wiki, Sword pommel). An item counts while it is carried, worn, in any bank tab
-  or on the floor, and so does what is made from it (beads, shard, key); a bank placeholder doesn't.
+  sacks), the pommel again "if lost" (Wiki, Sword pommel). An item counts while it is carried, worn, in any bank tab, on
+  a steel key ring (the bone key) or on the floor, and so does what is made from it (beads, shard, key); a bank
+  placeholder doesn't. Ours: a copy in the player's grave or Death's Office doesn't count either, as the way to a grave
+  in Rashiliyia's tomb needs the beads; it is gone once the find is given again (`gravestones:discard`).
 - Ours, with no public recording: refusing the plaque and the two scrolls to a full inventory before anything is
   taken, the words for too low a Crafting level at the stone, the sacks' "You notice nothing significant about this."
   and the dolmen leaving out the box of a find the player still has.

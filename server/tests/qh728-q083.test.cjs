@@ -203,7 +203,7 @@ test('completion uses the cache threshold on varbit 12276 and keeps stage-80 sav
   assert.equal(h.wire(p), 0);
   // The client stores this quest's progress on the native even grid; the durable
   // mid-conversation stages 31, 33, 35 and 41 are values OSRS never sends.
-  const NATIVE = { 10: 10, 14: 14, 20: 20, 22: 22, 30: 30, 31: 32, 32: 32, 33: 34, 35: 36,
+  const NATIVE = { 10: 10, 14: 16, 20: 20, 22: 22, 30: 30, 31: 32, 32: 32, 33: 34, 35: 36,
     40: 40, 41: 42, 44: 44, 48: 48, 50: 50, 52: 52, 56: 56, 78: 78, 79: 80 };
   for (const [durable, native] of Object.entries(NATIVE)) {
     h.quest.setStage(p, Number(durable));
@@ -326,7 +326,7 @@ test('registered mandatory handlers carry a fixture-started route to completion'
   const h = harness();
   const p = makePlayer();
   // Fixture prerequisites only: helper-required saw and a normal free inventory.
-  p.items.set(I.SAW, 1);
+  p.items.set(I.AMYS_SAW, 1);
 
   h.events['npc-dialogue:hook'].forEach(handler => handler({ player: p, npcId: STRANGER, hook: 'quest:a-night-at-the-theatre:start' }));
   assert.equal(h.quest.getStage(p), 10);
@@ -358,6 +358,7 @@ test('registered mandatory handlers carry a fixture-started route to completion'
   h.fireAction({ player: p, npcId: STRANGER, stepId: 'T6VA-h' });
   assert.equal(p.items.get(I.RANIS_HEAD) ?? 0, 0, 'handing over the head consumes it');
   assert.equal(h.quest.getStage(p), 14);
+  assert.equal(h.wire(p), 16, 'as 1695 has it at the hand-over');
   h.fireAction({ player: p, npcId: STRANGER, stepId: 'evA_XO' });
   assert.equal(h.quest.getStage(p), 20);
 
@@ -707,6 +708,22 @@ test('the captured hand-out and hand-over messages are item boxes', () => {
   const shown = { player: p, npcId: STRANGER, stepId: 'uDIzPe', kind: 'message' };
   h.fireAction(shown);
   assert.deepEqual(shown.box, { items: [25962] }, 'tobquest_eggs, as 1695 tick 9630 shows');
+});
+
+// RSProx 1695: the head's removal sets varbit 12276 to 14, which is what sends Quest Helper on from the coffin.
+test('taking the head off sends native 14, now and at the next login, while the durable stage waits for the hand-over', () => {
+  const h = harness(), p = makePlayer();
+  h.quest.setStage(p, 12);
+  p.items.set(I.AMYS_SAW, 1);
+  assert.equal(h.wire(p), 12);
+  h.fireObject(42532, 'Search', p);
+  h.runChains(p);
+  assert.equal(p.items.get(I.RANIS_HEAD), 1);
+  assert.equal(h.wire(p), 14);
+  assert.equal(h.quest.getStage(p), 12);
+  p.log.length = 0;
+  runtime.sendQuestVarps({ player: p });
+  assert.equal(h.wire(p), 14);
 });
 
 test('a repeat coffin Search during the head removal gives no second head', () => {

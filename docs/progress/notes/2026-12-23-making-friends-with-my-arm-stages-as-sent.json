@@ -1,0 +1,4 @@
+{
+  "item": "Quests/Making Friends with My Arm",
+  "note": "2026-12-23, branch fix/quests-progress-and-camp-objects: the started quest is sent as varbit 6528 value 10 (talk to My Arm), not 5 (Quest Helper's talk with Burntmeat), and the mined stage 76 as 80, from which the cache shows Snowflake. Verified by server/tests/quest-stages-native.test.cjs. Saves are unchanged. Task statuses unchanged."
+}

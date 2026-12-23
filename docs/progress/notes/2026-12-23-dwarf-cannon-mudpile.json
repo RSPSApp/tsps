@@ -1,0 +1,4 @@
+{
+  "item": "Quests/Dwarf Cannon",
+  "note": "2026-12-22, branch fix/dwarf-cannon-mudpile-rsprox-parity: the goblin cave's mud pile is climbed 2 ticks after the last step and leads outside a tick later, a tick sooner than before, as in rsprox.com recordings 835c79e4 (t5358) and a1f3b1ae (t2856); a death or a teleport during the climb no longer moves the player outside afterwards, a second click no longer starts a second climb, and none of them leaves the player held. Covered by server/tests/dwarf-cannon-mudpile.test.cjs. All tasks were already done; no status change."
+}

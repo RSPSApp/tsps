@@ -27,6 +27,7 @@ Carpets.register({
   onCustomEvent: (_name, handler) => { hooks.line = handler; },
   onCanTeleport: (handler) => { hooks.canTeleport = handler; },
   onPlayerLogout: (handler) => { hooks.logout = handler; },
+  onServerShutdown() {},
   sendMultiChatboxPrompt: (player, title, ...pairs) => {
     player.prompt = { title, options: pairs.filter((entry) => typeof entry === "string"), pairs };
     return true;

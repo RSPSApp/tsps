@@ -85,6 +85,13 @@ The fence's unbroken parts (`mcannon_dwarf_railing_fixed`, 15601) answer Inspect
 of the railing seems fine." (chat_right, chatneu1), and nothing else (1001618 tick 3397, varp 0 = 1, with railings 2-6
 already fixed). The one recording doesn't vary the stage, so every stage gives the same line.
 
+**A fixed railing.** Inspect says "I think I've already fixed this one." (chat_right, chathap1 567), with other railings
+still broken (rsprox.com c35b54b017f44af5bd22eb63602ba855 t1999-2000 and t2041) and with all six fixed
+(59a6ff70e49b49f29d121f34b536292e t2647-2648, 483e34495bdf4903bddcc1b51892195c t3433). The Wiki transcript gives "I've fixed
+all these railings now." there; live says that once, as the last railing is fixed (59a6ff70 t2646, 483e3449 t3432), with
+head 567. Ours has those words at that moment, but still with the default head, 589. After the report to Lawgof, and for
+a railing used on a fixed one, there is no public recording, so both keep the Wiki's line.
+
 **The remains.** Take plays the player's "I had better take these remains." first; the remains go into the pack,
 and off the floor for that player (a `loc_del`), as the line closes. No chat message.
 
@@ -93,7 +100,9 @@ dwarf child, tied up!" with `human_pickuptable` (832, delay 30); 2 ticks later "
 and Lollk (5190) appears at 2571,9851 facing south saying "Hooray!" as his first line opens. With "The dwarf child
 runs off into the caverns." he walks to 2570,9851, 2569,9850, 2568,9849, 2567,9848 and is gone the tick after.
 
-**The mud pile.** `human_reachforladder` (828) two ticks after arriving, then the move to 2623,3391.
+**The mud pile.** `human_reachforladder` (828) two ticks after the last step up to it, and the move to 2623,3391 a tick
+later (rsprox.com 835c79e45b2b4b4780a9079678645039 t5358-5362, a1f3b1aef1b04ca39ea2dc302b13ceec t2856-2860). Both walked up to
+it; from a standing start there is no public recording, and ours climbs a tick after the click.
 
 **The repair puzzle** (IF1 409). A tool click sets its `mcannonmulti_tool<n>` varbit and the selected model; it
 stays selected after it is used. The spring set without the safety plays `mcannon_interface_gun_attach_spring`

@@ -79,7 +79,6 @@ function immune(player) {
 /** Araxxor spawned for this player: a fight starts. */
 function spawned(player, boss) {
   const at = boss.getLocation();
-  if (states.get(player)?.ended) states.delete(player);
   stateOf(player).fight = {
     spawnedAt: tick(),
     bossTile: { x: at.getX(), y: at.getY() },
@@ -180,10 +179,11 @@ function npcDeath({ npc }) {
 /**
  * Araxxor is dead: the kill goes to Combat Achievements, `announce(kills)` tells the player
  * (with Combat Achievements' total, or `ownKills` when it is not running) before any task
- * message, as live orders them, and then the tasks the fight earned are finished. Returns
+ * message, as live orders them, and then the tasks the fight earned are finished. `fallen` is that
+ * fight, from `fell`; without it, the player's current one. Returns
  * Combat Achievements' total, or null.
  */
-function killed(player, ownKills, announce) {
+function killed(player, ownKills, announce, fallen = null) {
   let announced = false;
   const request = {
     player,
@@ -198,10 +198,9 @@ function killed(player, ownKills, announce) {
   const total = Number.isInteger(request.total) ? request.total : null;
   if (!announced) announce?.(ownKills);
 
-  const state = stateOf(player);
-  const fight = state.fight;
-  state.fight = null;
-  if (state.ended) states.delete(player);
+  const state = fallen?.state ?? stateOf(player);
+  const fight = fallen?.fight ?? state.fight;
+  if (state.fight === fight) state.fight = null;
   if (!fight) return total;
   // A task lost on the kill tick, before this tick's flush, is still told.
   flushFailures(player, fight, true);
@@ -222,16 +221,15 @@ function killed(player, ownKills, announce) {
   return total;
 }
 
-/** She falls: this fight's kill is still to be counted. */
+/** She falls: the fight and the run of kills it belongs to, for `killed`, also when the player has left by then. */
 function fell(player) {
-  const fight = fightOf(player);
-  if (fight) fight.fell = true;
+  const state = states.get(player);
+  return state?.fight ? { state, fight: state.fight } : null;
 }
 
-/** Leaving the lair ends the run of kills, after the one still to be counted. */
+/** Leaving the lair ends the run of kills. */
 function left(player) {
-  if (fightOf(player)?.fell) stateOf(player).ended = true;
-  else states.delete(player);
+  states.delete(player);
 }
 
 function answerKillCount({ player, counts }) {

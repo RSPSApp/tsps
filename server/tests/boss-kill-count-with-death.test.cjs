@@ -143,7 +143,7 @@ for (const [name, fight] of Object.entries(FIGHTS)) {
       assert.equal(v.lines.filter(({ text }) => /^Fight duration/.test(text)).length, 1, "the fight's length once");
       assert.ok(v.seen.kills.filter((monster) => monster === fight.monster).length <= 1, "one kill for its tasks");
       assert.equal(v.seen.rolls, 1, "one roll of its loot");
-      assert.equal(v.player.getPrivateArea(), null, "the player has respawned");
+      assert.ok(v.player.getPrivateArea() === null, "the player has respawned");
     });
   }
 
@@ -161,7 +161,7 @@ for (const [name, fight] of Object.entries(FIGHTS)) {
     const v = await visit(t, fight);
     v.die();
     v.ticks(RESPAWNED);
-    assert.equal(v.player.getPrivateArea(), null, "the player has respawned");
+    assert.ok(v.player.getPrivateArea() === null, "the player has respawned");
     v.killBoss();
     v.ticks(SETTLED);
     assert.equal(counts(v).length, 0, JSON.stringify(v.lines));
@@ -169,3 +169,22 @@ for (const [name, fight] of Object.entries(FIGHTS)) {
     assert.equal(v.seen.kills.length, 0, "no kill for its tasks");
   });
 }
+
+test("Araxxor: each kill's tasks are judged on its own fight", async (t) => {
+  const CombatAchievements = require("../plugins/bosses/araxxor/CombatAchievements.Araxxor");
+  const v = await visit(t, FIGHTS.Araxxor);
+  const fightNow = () => CombatAchievements._test.states.get(v.player)?.fight ?? null;
+  CombatAchievements.avoidableDamage(v.player, 5);
+  const first = fightNow();
+  assert.ok(first.avoidableDamage >= 5);
+  v.killBoss();
+  v.ticks(2);
+  // A new fight begins before the first one's kill is counted.
+  CombatAchievements.left(v.player);
+  CombatAchievements.spawned(v.player, v.boss);
+  const second = fightNow();
+  assert.ok(second !== first && counts(v).length === 0);
+  v.until(() => counts(v).length === 1, SETTLED, "the kill count");
+  assert.ok(!v.met.includes("Perfect Araxxor"), "the first fight had avoidable damage");
+  assert.ok(fightNow() === second, "the second fight goes on with its own record");
+});

@@ -17,7 +17,7 @@ const { GameConstants } = require("../dist/game/GameConstants");
 const { InterfaceLayoutDefinitionLoader } = require("../dist/game/definition/loader/impl/InterfaceLayoutDefinitionLoader");
 
 const WHIP = 4151, COINS = 995, LOGS = 1511;
-const DEATH_TICKS = 5, WILDERNESS = [3100, 3600];
+const DEATH_TICKS = 7, WILDERNESS = [3100, 3600];
 let core, next = 0;
 
 before(async () => {
@@ -273,7 +273,7 @@ for (const side of ["loser", "winner"]) test(`when the ${side} can't be saved, a
   const broken = side === "loser" ? client : opponent;
   spoil(broken);
   client.player.appendDeath();
-  ticks(6);
+  ticks(8);
   assert.equal(sessions.size, 0);
   assert.deepEqual([client, opponent].map((each) => [held(each, WHIP), held(each, COINS)]), [[1, 100], [0, 700]]);
   mend(broken);

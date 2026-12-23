@@ -213,6 +213,20 @@ Newest first.
   two ticks later (rsprox.net #365). The quest walked the player through instead: from stage 30, or
   from inside at any stage. Fixed in #1817; the walk-through became a teleport, replaced for
   issue 4130 (above).
+- **fixed (live capture, 2026-12-23)** The dog is fought in a copy of the mausoleum of the player's own. Once the player has
+  agreed to deal with it, the climb down the north trapdoor lands in the copy, where a guardian has just been made at
+  3405,9900: rsprox.com recordings b63de824bdba4e69aa92d65753388aa8 tick 522, ff298b272aa3422bacb43862f3a02bec 17755,
+  fa1a85db5eac42f38cefcc2750ca4b91 19932, 6128eda81d784b418a1c97bb20e92d65 624, e17eda3ce5a24aaea111ee7aba5d8353 7847,
+  cd06b7e1b28f4a0b89f455018a1cbbd6 587 and fe1eb0e6708f4afc83d109e92ec258de 578, normal worlds; the Wiki has it from 19
+  January 2017. It used to be the guardian everyone shares. There is no climb message on that climb; on any other it is a
+  spam line (b63de824 1106, cd06b7e1 1042). The quest moves on two ticks after the dog dies, and nobody speaks: the Wiki's
+  "There we go, one dead dog..." is in none of the seven.
+  The copy's gate stays shut with its box and sound (b63de824 566) and its ladder goes up
+  to the yard (b63de824 575 to 577, cd06b7e1 611 to 613). These ticks also show, and this does not send, `busy` (varbit
+  12393) during the climb up (b63de824 576), and clientscript 7191 (`loottracker_register_source_npc`) as varp 302 moves
+  (ff298b27 17903, fa1a85db 20180, 6128eda8 766, cd06b7e1 604, fe1eb0e6 592). **Ours:** a player who has started the quest
+  but not agreed yet still climbs down to the shared mausoleum; a logout in the copy is saved in the yard, and a death
+  there leaves the grave in the yard. Covered by `tests/priest-in-peril-dog-fight.test.cjs`.
 - **fixed** The guardian could be attacked before the quest and was not immune to magic.
   An Area over the ladder room refuses both with the transcript's "You have no reason to do
   that!" and "Your spells do not seem to affect it.". Fixed in #1817.

@@ -25,6 +25,7 @@ module.exports = function registerPriestInPerilQuest(api) {
   } = api.core;
   const { registerQuest, startTranscript, startDialogue, refreshQuestList, completionScrollKey } = require("../QuestRuntime");
   const { afterArrival, ignoreInputWhenDue } = require("../../objects/ArriveDelay");
+  const { createQuestScenes } = require("../QuestScenes");
 
   const QUEST_KEY = "priest_in_peril";
   const PAGE = "Priest in Peril";
@@ -319,6 +320,21 @@ module.exports = function registerPriestInPerilQuest(api) {
   /** Drezel's cell spawn is on the temple's top floor; the mausoleum one is underground. */
   const MAUSOLEUM_MIN_Y = 9000;
 
+  /**
+   * The dog's fight: a player who has agreed to it climbs down into a copy of the mausoleum of their own, with a guardian
+   * made for it at 3405,9900. Climbing up, walking out or teleporting leaves it; the next climb down makes a new one.
+   */
+  const FIGHT_SCENE = "temple-guardian";
+  const FIGHT_COPY = { sourceChunk: [424, 1235], size: [7, 5] };
+  const FIGHT_BOUNDS = [[3392, 3447, 9880, 9919, 0]];
+  const FIGHT_GUARDIAN_ID = 3487;
+  const FIGHT_GUARDIAN_TILE = [3405, 9900, 0];
+  const FIGHT_GUARDIAN_WANDER = 3;
+  const FIGHT_LANDING = [3405, 9906, 0];
+  const FIGHT_EXIT = [3405, 3506, 0];
+  const FIGHT_EXIT_ATTRIBUTE = "priest-in-peril:fight-exit";
+  const MAUSOLEUM_LADDER_ID = ObjectIdentifiers.LADDER_216; // 17385
+  const MAUSOLEUM_LADDER_TILE = { x: 3405, y: 9907, z: 0 };
   /** The mausoleum's ladder room, where the guardian roams (north of gate 3444). */
   const GUARDIAN_ROOM = new api.core.Boundary(3398, 3412, 9896, 9910, 0);
 
@@ -941,7 +957,32 @@ module.exports = function registerPriestInPerilQuest(api) {
     if (!killer || !TEMPLE_GUARDIAN_NPC_IDS.has(npcId)) return;
     if (quest.getStage(killer) !== STAGE_STARTED || !agreedToKillDog(killer)) return;
     quest.setStage(killer, STAGE_GUARDIAN_KILLED);
-    startTranscript(api, killer, DREZEL_NPC_ID, PAGE, "you-killed-a-dog");
+  }
+
+  const Fights = createQuestScenes(api, { recoveryAttribute: FIGHT_EXIT_ATTRIBUTE });
+  const FIGHT_RULES = {
+    canTeleport: () => null, // as anywhere else
+    npcAggression: () => null,
+    canAttack: (attacker, target, method) => guardianAttack(attacker, target, method),
+  };
+
+  function openFight(player) {
+    const scene = Fights.open(player, FIGHT_SCENE, FIGHT_BOUNDS, FIGHT_RULES,
+      { instance: FIGHT_COPY, at: FIGHT_LANDING, exit: FIGHT_EXIT });
+    Fights.actor(scene, FIGHT_GUARDIAN_ID, FIGHT_GUARDIAN_TILE, undefined, { wanderRadius: FIGHT_GUARDIAN_WANDER });
+  }
+
+  function facesGuardian(player) {
+    return quest.getStage(player) === STAGE_STARTED && agreedToKillDog(player);
+  }
+
+  /** The copy's own ladder; the real one is LocTeleports'. */
+  function claimFightLadder(request) {
+    const { player } = request;
+    if (request.handled || request.objectId !== MAUSOLEUM_LADDER_ID || !Fights.get(player)) return;
+    if (!sameTile(Fights.toSource(player, request.object.getLocation()), MAUSOLEUM_LADDER_TILE)) return;
+    api.emitCustomEvent("ladders:climbUp", { player, destination: new Location(...FIGHT_EXIT), arriveDelay: true });
+    request.handled = true;
   }
 
   /**
@@ -1090,13 +1131,18 @@ module.exports = function registerPriestInPerilQuest(api) {
    * The open north trapdoor's Climb-down, as captured (rsprox.net #365, #4288): the
    * message and the floor animation, then the tile beside the mausoleum ladder. The
    * capture sync left this one to the quest, so Ladders would only guess from the map.
+   * On the way to the dog there is no message, and the landing is in the player's own copy.
    */
   function claimNorthTrapdoorClimb(request) {
     if (request.handled || request.objectId !== NORTH_TRAPDOOR_OPEN_ID) return;
     const location = request.object?.getLocation?.();
     if (!location || location.getX() !== NORTH_TRAPDOOR_LOCATION.x || location.getY() !== NORTH_TRAPDOOR_LOCATION.y) return;
-    request.player.sendMessage("You climb down through the trapdoor...");
-    api.emitCustomEvent("ladders:climbDown", { player: request.player, destination: NORTH_TRAPDOOR_LANDING.clone() });
+    const { player } = request;
+    const fight = facesGuardian(player);
+    if (!fight) player.getPacketSender().sendTypedMessage(api.core.ChatType.SPAM, "You climb down through the trapdoor...");
+    api.emitCustomEvent("ladders:climbDown", {
+      player, destination: NORTH_TRAPDOOR_LANDING.clone(), onArrival: fight ? () => openFight(player) : undefined,
+    });
     request.handled = true;
   }
 
@@ -1210,11 +1256,13 @@ module.exports = function registerPriestInPerilQuest(api) {
    */
   function handleMausoleumGate(request) {
     if (request.handled || request.objectId !== MAUSOLEUM_GATE_ID) return;
-    const location = request.object?.getLocation?.();
-    if (!location || location.getX() !== MAUSOLEUM_GATE_LOCATION.x || location.getY() !== MAUSOLEUM_GATE_LOCATION.y) return;
     const { player } = request;
+    const place = request.object?.getLocation?.();
+    // The fight's copy has the gate too.
+    const location = place && Fights.toSource(player, place);
+    if (!location || location.getX() !== MAUSOLEUM_GATE_LOCATION.x || location.getY() !== MAUSOLEUM_GATE_LOCATION.y) return;
     if (quest.getStage(player) >= STAGE_CELL_UNLOCKED || player.getAttribute(MAUSOLEUM_GATE_UNLOCKED_ATTRIBUTE)) return;
-    if (player.getLocation().getY() < MAUSOLEUM_GATE_LOCATION.y) return;
+    if (Fights.toSource(player).getY() < MAUSOLEUM_GATE_LOCATION.y) return;
     if (held(player, GOLDEN_KEY_ITEM_ID)) {
       player.setAttribute(MAUSOLEUM_GATE_UNLOCKED_ATTRIBUTE, true);
       return;
@@ -1485,19 +1533,21 @@ module.exports = function registerPriestInPerilQuest(api) {
    */
   class GuardianRoomArea extends api.core.Area {
     getName() { return "Paterdomus mausoleum"; }
-    canAttack(attacker, target, method) {
-      if (!attacker?.isPlayer?.() || !TEMPLE_GUARDIAN_NPC_IDS.has(target?.getId?.())) return null;
-      const player = attacker.getAsPlayer();
-      if (!quest.isStarted(player)) {
-        player.sendMessage("You have no reason to do that!");
-        return false;
-      }
-      if (isMagicAttack(player, method)) {
-        player.sendMessage("Your spells do not seem to affect it.");
-        return false;
-      }
-      return null;
+    canAttack(attacker, target, method) { return guardianAttack(attacker, target, method); }
+  }
+
+  function guardianAttack(attacker, target, method) {
+    if (!attacker?.isPlayer?.() || !TEMPLE_GUARDIAN_NPC_IDS.has(target?.getId?.())) return null;
+    const player = attacker.getAsPlayer();
+    if (!quest.isStarted(player)) {
+      player.sendMessage("You have no reason to do that!");
+      return false;
     }
+    if (isMagicAttack(player, method)) {
+      player.sendMessage("Your spells do not seem to affect it.");
+      return false;
+    }
+    return null;
   }
 
   function handleLogin({ player }) {
@@ -1559,6 +1609,7 @@ module.exports = function registerPriestInPerilQuest(api) {
   api.onCustomEvent("npc-dialogue:line", advanceOnLine);
   api.onCustomEvent("npc-dialogue:line", showVoiceHeads);
   api.onCustomEvent("npc-dialogue:line", animateHead);
+  api.onCustomEvent("ladders:climb", claimFightLadder);
   api.onCustomEvent("ladders:climb", claimNorthTrapdoorClimb);
   api.onNpcDeath(handleGuardianDeath);
   api.onNpcDeath(handleHoodedMonkDeath);

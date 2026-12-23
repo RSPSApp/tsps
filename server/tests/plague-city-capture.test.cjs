@@ -92,8 +92,9 @@ const action = (player, npcId, stepId, kind = "message") => {
   return event;
 };
 const line = (player, npcId, text, step = {}) => {
-  const event = { player, npcId, text, step, skip: false };
+  const event = { player, npcId, text, step, playing: { page: "Plague City" }, skip: false };
   PluginManager.emitCustomEvent("npc-dialogue:line", event);
+  event.before?.(); // as NpcDialogues runs it when the line is shown
   return event;
 };
 const itemOnObject = (player, itemId, objectId, x, y, z = 0) => PluginManager.emitItemOnObject({
@@ -109,6 +110,7 @@ test("hand-outs show in the item box live uses, statements in a message box", (t
   assert.deepEqual(action(player, core.NpcIdentifiers.ALRENA, "JytUi6").box, { items: [I.DWELLBERRIES] });
   assert.equal(player.getInventory().getAmount(I.DWELLBERRIES), 1, "the berries go with the mask, not the first box (tick 126)");
   assert.deepEqual(action(player, core.NpcIdentifiers.ALRENA, "GOZhMg").box, { statement: true });
+  line(player, core.NpcIdentifiers.ALRENA, "There we go, all done. While in West Ardougne you must wear this at all times, or you could catch the plague.");
   assert.deepEqual(action(player, core.NpcIdentifiers.ALRENA, "Br9tOd").box, { items: [I.GAS_MASK] });
   assert.equal(player.getInventory().getAmount(I.GAS_MASK), 1);
   assert.equal(quest.getStage(player), 2);
@@ -205,8 +207,8 @@ test("Jethick moves the stage as he knows the picture; a declined book is offere
   const { player, inv } = actor(t, 10, 2538, 3306);
   const I = core.ItemIdentifiers, jethick = core.NpcIdentifiers.JETHICK;
   inv.adds(I.PICTURE, 1);
-  line(player, jethick, "Ah yes. She came over here to help the plague victims. I think she is staying over with the Rehnison family.");
-  assert.equal(quest.getStage(player), 20, "tick 384, before the book is offered");
+  line(player, jethick, "They live in the small timbered building at the far north side of town. I've not seen her around here in a while, mind.");
+  assert.equal(quest.getStage(player), 20, "before the book is offered");
   assert.equal(inv.getAmount(I.BOOK_2), 0);
   const book = action(player, jethick, "_dk_wV");
   assert.equal(inv.getAmount(I.BOOK_2), 1);
@@ -217,15 +219,15 @@ test("Jethick moves the stage as he knows the picture; a declined book is offere
 test("the Rehnisons, Milli and the mourner move the stage on their own lines", (t) => {
   const { player } = actor(t, 21, 2531, 3330);
   const N = core.NpcIdentifiers;
-  line(player, N.MARTHA_REHNISON, "Yes she was staying here, but slightly over a week ago she was getting ready to go back. However she never managed to leave.");
+  line(player, N.MARTHA_REHNISON, "My daughter Milli was playing near the west wall when she saw some shadowy figures jump out and grab her. Milli is upstairs if you wish to speak to her.");
   assert.equal(quest.getStage(player), 22);
   line(player, N.MILLI_REHNISON, "It was the boarded up building with no windows in the south east corner of West Ardougne.");
   assert.equal(quest.getStage(player), 23);
   const door = action(player, N.MOURNER, "LILHam");
   assert.equal(quest.getStage(player), 23, "the black cross is not the clearance");
   assert.deepEqual(door.box, { statement: true });
-  line(player, N.MOURNER, "Well you'd need to apply to the head mourner, or I suppose Bravek the city warder.");
-  assert.equal(quest.getStage(player), 24, "tick 544");
+  line(player, N.MOURNER, "I wouldn't get your hopes up though.");
+  assert.equal(quest.getStage(player), 24);
 });
 
 test("Bravek: the note at the third talk, the stage with the cure, then the warrant", (t) => {

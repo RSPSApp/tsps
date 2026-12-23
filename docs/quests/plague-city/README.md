@@ -32,11 +32,14 @@ too secure.<br>You can't pull it off alone."), the pipe (317), the manhole (332)
 McGrubor's Wood" (60; six public recordings, 4d03aefa t540); 2 with the mask (126);
 3 on Edmond's four-buckets line (147); 4-7 a bucket each; 8 three ticks after the dig (191); 9 as
 the rope is tied (242); 10 at the end of the grill scene (301); 20 as Jethick knows the picture,
-before the book is offered (384); 21 at the Rehnisons' door (423); 22 on Martha's first line (431);
-23 on Milli's "boarded up building" line (456); 24 on the mourner's "apply to the head mourner, or I
-suppose Bravek" (544); 25 on Bravek's "If they keep it short." (604); 26 with the note on the third
+on "They live in the small timbered building" (384); 21 at the Rehnisons' door (423); 22 on Martha's or Ted's
+"My daughter Milli was playing" (431); 23 on Milli's "boarded up building" line (456); 24 on the mourner's
+"I wouldn't get your hopes up though." (544); 25 on Bravek's "If they keep it short." (604); 26 with the note on the third
 talk to Bravek (649; the first two only show his headache); 27 as Bravek drinks the cure (672);
-28 once Elena's last line is continued (798); 29 with the reward (883).
+28 once Elena's last line is continued (798); 29 with the reward (883). A line does what it does as it is
+shown: six public rsprox.com recordings, among them 4d03aefa18874e2e89b6fca6b576a56e (t646 stage 3, t924
+stage 20, t986 stage 22, t1016 stage 23, t1100 stage 24, t1165 stage 25), agree on each. Ours: a talk stops at the
+step that needs an item the player has dropped meanwhile (the dwellberries, the picture, the book), and nothing moves on.
 
 **Varbits.** `plaguecity_dug_mud_pile` 1785 and `plaguecity_can_see_edmond_up_top` 1783 go to 1 with
 the dig (191); 1783 picks which of Edmond's two spawns the client shows (6204 in the garden at 0,
@@ -47,7 +50,8 @@ one around somewhere" (765).
 
 **Animations and sounds.** Pour 2283 + 2446; dig 830 + 1470; grill pull 3192 + 72; rope tie 3191 +
 1731; Milli's `gnome_cry` 12039 with her "*sniff*" line (454); Alrena becomes 4251 while mixing and
-4250 with the mask (125-126), back four ticks later; Bravek becomes 4253 as he gulps (672-675).
+4250 with the mask (125-126), each for four ticks, so she is herself again before the mask when the player is slow
+(public recordings: ff5de9ca t533-545), and 4250 is her head on "There we go, all done."; Bravek becomes 4253 as he gulps (672-675).
 
 **The dig (188-194).** Spade on the soft mud: the animation, the fade out and the box; three ticks
 later the player is on 2518,9759 in the sewer, the fade comes back in and the box shows again.

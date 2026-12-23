@@ -67,6 +67,7 @@ module.exports = function registerPlagueCityQuest(api) {
   /** Alrena while she mixes the paste (alrena_gasmask_mix) and holds the mask (alrena_gasmask_mask). */
   const ALRENA_MIXING_NPC_ID = 4251;
   const ALRENA_MASK_NPC_ID = 4250;
+  const ALRENA_LOOK_TICKS = 4; // each of the two, b5689ba0 t945-949 and t950-954
   /** Bravek gulping the cure (bravek_hangover_cure_anim). */
   const BRAVEK_DRINKING_NPC_ID = 4253;
 
@@ -217,6 +218,19 @@ module.exports = function registerPlagueCityQuest(api) {
     "uflJGj", "0kLoiV", // 734
     "Gtrtgc", // 762
   ]);
+
+  /**
+   * The line each stage moves with, as six public rsprox.com recordings show it (docs/quests/plague-city/README.md,
+   * "Stages"): who says it, how it begins, the stage before and after.
+   */
+  const LINE_STAGES = [
+    [new Set([EDMOND_NPC_ID]), "I've already tried digging down to them", STAGE_GAS_MASK, STAGE_SOFTEN_MUD],
+    [JETHICK_NPC_IDS, "They live in the small timbered building", STAGE_PIPE_OPEN, STAGE_SHOWN_PICTURE],
+    [new Set([MARTHA_REHNISON_NPC_ID, TED_REHNISON_NPC_ID]), "My daughter Milli was playing", STAGE_RETURNED_BOOK, STAGE_SPOKE_TO_REHNISONS],
+    [new Set([MILLI_REHNISON_NPC_ID]), "It was the boarded up building", STAGE_SPOKE_TO_REHNISONS, STAGE_SPOKE_TO_MILLI],
+    [new Set([NpcIdentifiers.MOURNER]), "I wouldn't get your hopes up though.", STAGE_SPOKE_TO_MILLI, STAGE_NEED_CLEARANCE],
+    [CLERK_NPC_IDS, "I suppose they can come in then.", STAGE_NEED_CLEARANCE, STAGE_CLERK_PERMISSION],
+  ];
 
   const BLACK_CROSS_STEPS = new Set(["LILHam", "X74Wy9"]);
   const ELENA_LOCKED_VARIANT = "freeing-elena-attempting-to-open-the-basement-door-of-the-plague-house-without-the-key";
@@ -519,6 +533,24 @@ module.exports = function registerPlagueCityQuest(api) {
     if (revertTicks) later(npc, revertTicks, () => { if (npc.getNpcTransformationId?.() === id) npc.setNpcTransformationId(-1); });
   }
 
+  /**
+   * Ours: a talk stops at the step that needs an item the player no longer has, so nothing is said, shown or moved on for
+   * it. No public recording drops one mid-talk. `endAction` for a message step, `needs` for a line about to be shown.
+   */
+  function endAction(event) {
+    event.handled = true;
+    event.end = true;
+  }
+
+  function endTalk(player) {
+    player.getDialogueManager().reset();
+    player.getPacketSender().sendInterfaceRemoval();
+  }
+
+  function needs(event, has) {
+    whenShown(event, () => { if (!has(event.player)) endTalk(event.player); });
+  }
+
   /** Message steps shown in the box live uses for them. */
   function boxMessage(event) {
     if (event.kind !== "message") return;
@@ -535,13 +567,8 @@ module.exports = function registerPlagueCityQuest(api) {
     const stage = quest.getStage(player);
     const inventory = player.getInventory();
     if (ALRENA_NPC_IDS.has(npcId) || npcId === ALRENA_MIXING_NPC_ID || npcId === ALRENA_MASK_NPC_ID) {
-      if (stepId === "GOZhMg" && stage === STAGE_FIND_DWELLBERRIES) transform(event.npc, ALRENA_MIXING_NPC_ID);
-      // Tick 126: the berries become the mask in the same slot, with the stage.
-      if (stepId === "Br9tOd" && stage === STAGE_FIND_DWELLBERRIES && held(player, DWELLBERRIES_ITEM_ID)) {
-        inventory.deleteNumber(DWELLBERRIES_ITEM_ID, 1);
-        inventory.adds(GAS_MASK_ITEM_ID, 1);
-        quest.setStage(player, STAGE_GAS_MASK);
-      }
+      if (["JytUi6", "GOZhMg"].includes(stepId) && !held(player, DWELLBERRIES_ITEM_ID)) return void endAction(event);
+      if (stepId === "GOZhMg" && stage === STAGE_FIND_DWELLBERRIES) transform(event.npc, ALRENA_MIXING_NPC_ID, ALRENA_LOOK_TICKS);
       if (stepId === "jG6mG3" && stage >= STAGE_GAS_MASK && !held(player, GAS_MASK_ITEM_ID) && !wearingGasMask(player) && inventory.getFreeSlots() > 0) inventory.adds(GAS_MASK_ITEM_ID, 1);
     }
     if (npcId === EDMOND_NPC_ID && stepId === PULL_GRILL_ACTION_ID && stage === STAGE_ROPE_TIED) {
@@ -550,6 +577,8 @@ module.exports = function registerPlagueCityQuest(api) {
       pullGrill(player);
       return;
     }
+    if (npcId === TED_REHNISON_NPC_ID && stepId === "zQse1w" && !held(player, BOOK_ITEM_ID)) return void endAction(event);
+    if (JETHICK_NPC_IDS.has(npcId) && stepId === "k0c15m" && !held(player, PICTURE_ITEM_ID) && stage < STAGE_SHOWN_PICTURE) return void endAction(event);
     if (npcId === TED_REHNISON_NPC_ID && stepId === "zQse1w" && stage === STAGE_SHOWN_PICTURE && held(player, BOOK_ITEM_ID)) {
       inventory.deleteNumber(BOOK_ITEM_ID, 1);
       quest.setStage(player, STAGE_RETURNED_BOOK);
@@ -664,29 +693,50 @@ module.exports = function registerPlagueCityQuest(api) {
     return near;
   }
 
+  function whenShown(event, action) {
+    const { before } = event;
+    event.before = () => {
+      before?.();
+      action();
+    };
+  }
+
+  /** Live swaps the dwellberries for the mask in their slot, with the stage, on "There we go, all done." False without them. */
+  function takeBerriesForMask(player) {
+    const inventory = player.getInventory();
+    const slot = inventory.getSlotForItemId(DWELLBERRIES_ITEM_ID);
+    if (quest.getStage(player) !== STAGE_FIND_DWELLBERRIES || slot < 0) return false;
+    inventory.setItem(slot, new api.core.Item(GAS_MASK_ITEM_ID, 1));
+    inventory.refreshItems();
+    quest.setStage(player, STAGE_GAS_MASK);
+    return true;
+  }
+
   function handleLine(event) {
     const { player, npcId, text } = event;
     if (!player) return;
     const stage = quest.getStage(player);
-    if (CLERK_NPC_IDS.has(npcId) && text === "I suppose they can come in then. If they keep it short." && stage === STAGE_NEED_CLEARANCE) quest.setStage(player, STAGE_CLERK_PERMISSION);
-    if (npcId === EDMOND_NPC_ID && text === "I've already tried digging down to them but the soil is rock hard. You'll need to pour on several buckets of water to soften it up. I reckon four buckets should do it." && stage === STAGE_GAS_MASK) quest.setStage(player, STAGE_SOFTEN_MUD);
-    if (ALRENA_NPC_IDS.has(npcId) && String(text).startsWith("There we go, all done.")) transform(event.npc, ALRENA_MASK_NPC_ID, 4);
-    if (JETHICK_NPC_IDS.has(npcId) && String(text).startsWith("Ah yes. She came over here to help the plague victims.") && stage === STAGE_PIPE_OPEN) {
-      quest.setStage(player, STAGE_SHOWN_PICTURE);
+    const says = (words) => String(text).startsWith(words);
+    // A talk's lines are all announced as it begins, so what a line does waits until it is shown.
+    for (const [npcIds, words, from, to] of LINE_STAGES) {
+      if (npcIds.has(npcId) && says(words) && event.playing?.page === PAGE) {
+        whenShown(event, () => { if (quest.getStage(player) === from) quest.setStage(player, to); });
+      }
     }
-    if ((npcId === MARTHA_REHNISON_NPC_ID || npcId === TED_REHNISON_NPC_ID) && String(text).startsWith("Yes she was staying here") && stage === STAGE_RETURNED_BOOK) {
-      quest.setStage(player, STAGE_SPOKE_TO_REHNISONS);
+    if (ALRENA_NPC_IDS.has(npcId) && says("There we go, all done.")) {
+      event.speakerId = ALRENA_MASK_NPC_ID; // the head live shows with it: hers as she holds the mask
+      whenShown(event, () => {
+        if (takeBerriesForMask(player)) transform(event.npc, ALRENA_MASK_NPC_ID, ALRENA_LOOK_TICKS);
+        else endTalk(player);
+      });
     }
-    if (npcId === MILLI_REHNISON_NPC_ID && String(text).startsWith("*sniff*")) event.npc?.performAnimation?.(new Animation(MILLI_CRY_ANIMATION));
-    if (npcId === MILLI_REHNISON_NPC_ID && String(text).startsWith("It was the boarded up building") && stage === STAGE_SPOKE_TO_REHNISONS) {
-      quest.setStage(player, STAGE_SPOKE_TO_MILLI);
-    }
-    if (String(text).startsWith("Well you'd need to apply to the head mourner, or I suppose Bravek") && stage === STAGE_SPOKE_TO_MILLI) {
-      quest.setStage(player, STAGE_NEED_CLEARANCE);
-    }
-    if (ELENA_NPC_IDS.has(npcId) && String(text).startsWith("I think there may be one around somewhere.")) {
-      player.setAttribute(KEY_ASKED_ATTRIBUTE, true);
-      player.getPacketSender().sendVarbit(VARBIT_KEY_ASKED, 1);
+    if (ALRENA_NPC_IDS.has(npcId) && says("Yes I've got some here.")) needs(event, (who) => held(who, DWELLBERRIES_ITEM_ID));
+    if (npcId === MILLI_REHNISON_NPC_ID && says("*sniff*")) whenShown(event, () => event.npc?.performAnimation?.(new Animation(MILLI_CRY_ANIMATION)));
+    if (ELENA_NPC_IDS.has(npcId) && says("I think there may be one around somewhere.")) {
+      whenShown(event, () => {
+        player.setAttribute(KEY_ASKED_ATTRIBUTE, true);
+        player.getPacketSender().sendVarbit(VARBIT_KEY_ASKED, 1);
+      });
     }
     // Tick 798: Elena leaves once the player has heard her out.
     if (ELENA_NPC_IDS.has(npcId) && String(text).startsWith("Go and see my father") && stage === STAGE_HAVE_WARRANT) {

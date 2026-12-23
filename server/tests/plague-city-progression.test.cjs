@@ -24,7 +24,8 @@ before(async () => {
   }, {get: (target, key) => key in target ? target[key] : () => {}}));
   quest = require('../plugins/quests/QuestRuntime').getRegisteredQuests().find(q => q.key === 'plague_city');
   action = event => dispatch('npc-dialogue:action', event);
-  line = event => dispatch('npc-dialogue:line', event);
+  // A line as it is shown: announced with the transcript it is from, then what it does before it shows.
+  line = event => { dispatch('npc-dialogue:line', Object.assign(event, {playing: {page: 'Plague City'}})); event.before?.(); };
 });
 function fixture(stage) {
   const player = new Player(null), vars = new Map(), messages = [];
@@ -43,11 +44,12 @@ test('Alrena handover is atomic, repeat safe, and a cancelled talk spends nothin
   variant({player, npcId});
   assert.equal(inv.getAmount(I.DWELLBERRIES), 1);
   assert.equal(quest.getStage(player), 1);
-  act(player, npcId, 'Br9tOd');
+  const done = () => line({player, npcId, text: 'There we go, all done. While in West Ardougne you must wear this at all times, or you could catch the plague.'});
+  done();
   assert.equal(inv.getAmount(I.DWELLBERRIES), 0);
   assert.equal(inv.getAmount(I.GAS_MASK), 1);
   assert.equal(quest.getStage(player), 2);
-  act(player, npcId, 'Br9tOd');
+  done();
   assert.equal(inv.getAmount(I.GAS_MASK), 1);
 });
 test('Edmond instruction unlocks exactly four conserved bucket exchanges', () => {
@@ -156,7 +158,7 @@ test('mask replacement has capacity and repeat guards, including an equipped mas
 test('full inventory can exchange its dwellberry for a mask without dropping either item', () => {
  const {player,inv}=fixture(1),I=core.ItemIdentifiers;
  give(inv,I.DWELLBERRIES);for(let n=0;n<27;n++)give(inv,I.BUCKET);
- act(player,core.NpcIdentifiers.ALRENA,'Br9tOd');
+ line({player,npcId:core.NpcIdentifiers.ALRENA,text:'There we go, all done.'});
  assert.equal(inv.getAmount(I.DWELLBERRIES),0);assert.equal(inv.getAmount(I.GAS_MASK),1);assert.equal(inv.getFreeSlots(),0);
 });
 test('clerk permission waits for the actual permission line', () => {

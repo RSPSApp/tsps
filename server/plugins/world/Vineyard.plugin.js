@@ -270,10 +270,7 @@ function handIn(player) {
   const payment = new core.Item(core.ItemIdentifiers.GRAPES_2, PAYMENT);
   // Ours (no recording with a full pack): what doesn't fit lands at the player's feet, theirs.
   if (player.getInventory().getAddableAmount(payment) >= PAYMENT) player.getInventory().adds(payment.getId(), PAYMENT);
-  else {
-    core.ItemOnGroundManager.register(new core.ItemOnGround(core.GroundItemState.SEEN_BY_PLAYER, player.getUsername(),
-      player.getLocation().clone(), payment, false, -1, player.getPrivateArea?.() ?? null));
-  }
+  else core.ItemOnGroundManager.registerNonGlobal(player, payment);
   ripen(player);
   api.emitCustomEvent("vineyard:barrel-handed-in", { player });
 }

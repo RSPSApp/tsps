@@ -16,6 +16,7 @@ const Common = require("./Common.Zalcano");
 const { Fight, DOWN, DEAD } = require("./Fight.Zalcano");
 const Tephra = require("./Tephra.Zalcano");
 const Rewards = require("./Rewards.Zalcano");
+const Achievements = require("./CombatAchievements.Zalcano");
 
 const prison = {
   area: null,
@@ -124,7 +125,8 @@ function zalcanoDied(fight) {
   if (prison.fight !== fight) return;
   fight.died();
   const contributions = new Map([...fight.contributions].filter(([player]) => players().includes(player)));
-  Rewards.share(contributions, Math.random, fight.npc);
+  const loot = Rewards.share(contributions, Math.random, fight.npc);
+  Achievements.killed(fight, contributions, [...loot.keys()]);
   prison.fight = null;
   prison.depletedRocks = fight.rocks;
   fight.rocks = [];
@@ -161,6 +163,7 @@ function defineArea() {
       player.__zalPrison = null;
       Tephra.actions.delete(player);
       Tephra.removeTephra(player);
+      Achievements.left(player);
     }
 
     isMulti() {
@@ -317,6 +320,7 @@ function claimDrops(claim) {
   const request = { player, npcId: Common.ids.npcs.golem, drops: [] };
   Common.api.emitCustomEvent("npc-drops:roll-table", request);
   Common.api.emitCustomEvent("npc-drops:place", { player, drops: request.drops, location: npc.getLocation(), npcId: Common.ids.npcs.golem });
+  Achievements.golemLoot(player, request.drops);
 }
 
 /** Her world spawn stays out: the prison spawns her while anyone is there. */

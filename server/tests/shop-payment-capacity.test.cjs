@@ -1,6 +1,8 @@
 // Plugins load with the player bots off: a booted bot plugin may rescan the map and write
 // server/data/saves/bot-object-index.json, which a test has no need for.
 process.env.DISABLE_PLAYER_BOTS = "1";
+// The world config page takes any free port: a server already running here holds 49600, and that error would fail the test.
+process.env.WORLD_ADMIN_PORT = "0";
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const {before, after, test} = require('node:test');

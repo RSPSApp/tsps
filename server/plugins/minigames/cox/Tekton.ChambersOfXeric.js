@@ -413,6 +413,11 @@ class TektonRoom extends Raid.Room {
     return npc.getNpcTransformationId() === FORM.ANVIL || hit.getCombatType?.() === Shared.core().CombatType.RANGED;
   }
 
+  /** Only at his anvil; that one hurts him as he fights is ours (239/930011 t1020 has one land as he dies, a 0). */
+  blocksRebounds(npc) {
+    return npc === this.tekton && npc.getNpcTransformationId() === FORM.ANVIL;
+  }
+
   /** Magic's fifth, on the rolled hitsplats (Room.resistance). */
   resistance(npc, hit) {
     return npc === this.tekton && hit.getCombatType?.() === Shared.core().CombatType.MAGIC ? MAGIC_FACTOR : 1;

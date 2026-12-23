@@ -1,6 +1,7 @@
 "use strict";
 
 const Common = require("./Common.MaggotKing");
+const { Challenges } = require("./CombatAchievements.MaggotKing");
 
 const FLOOR = { minX: 2904, maxX: 2918, minY: 8033, maxY: 8036 };
 /** The boss's 5x5 body stands on the bone wall north of the arena: melee row 8037, far row 8039, 8038 crossed in between. */
@@ -125,8 +126,8 @@ class Fight {
     this.launch = null;
     this.stopped = false;
     this.screechPulseHit = false;
-    // Combat Achievement failure bookkeeping, one fight at a time.
-    this.ca = { cordoned: false, digging: false, moved: 0, lastTile: null };
+    // The Combat Achievements this fight has ruled out.
+    this.ca = new Challenges(session);
   }
 
   start() {
@@ -283,13 +284,24 @@ class Fight {
     Common.api().emitCustomEvent("boss-hud:update", { player: this.player, current });
   }
 
-  /** "Trying to fit in" fails as the fight begins with a weapon outside Vampyrium. */
-  checkWeaponTask() {
+  /** Whether the weapon in hand, if any, can be found in Vampyrium. */
+  wieldsVampyriumWeapon() {
     const equipment = this.player.getEquipment?.();
     const weapon = equipment?.getItems?.()?.[Common.core().Equipment.WEAPON_SLOT];
     const id = weapon?.getId?.() ?? -1;
-    if (id <= 0 || vampyriumWeapons().has(id)) return;
+    return id <= 0 || vampyriumWeapons().has(id);
+  }
+
+  /** "Trying to fit in" fails as the fight begins with a weapon outside Vampyrium. */
+  checkWeaponTask() {
+    if (this.wieldsVampyriumWeapon()) return;
+    this.ca.fitting = true;
     this.failChallenge(CA.fitting);
+  }
+
+  /** His poison took hold: damage from it from now on is his. */
+  poison() {
+    if (Common.core().CombatFactory.poisonEntity(this.player, BILE_POISON_SEVERITY)) this.session.poisoned = true;
   }
 
   failChallenge([task, reason]) {
@@ -360,6 +372,7 @@ class Fight {
     }
     if (!touched) { hit.withoutHitsplat(); hit.silentImpact = true; }
     else hit.setTotalDamage(damage);
+    if (damage > 0) this.ca.imperfect = true;
     if (spec.larva) {
       for (const part of hit.getHits()) part.onApplied(actual => {
         if (this.valid() && this.larvae.has(spec.larva)) this.heal(actual);
@@ -394,7 +407,7 @@ class Fight {
     // The impact sound goes out on the cast tick, landing with the projectile (60 cycles).
     this.areaSound(style === "ranged" ? SFX.rangedImpact : SFX.magicImpact, tx, ty, 60, 1);
     // The ranged spit poisons on the cast tick, before (and regardless of) the hit.
-    if (style === "ranged") Common.core().CombatFactory.poisonEntity(this.player, BILE_POISON_SEVERITY);
+    if (style === "ranged") this.poison();
     this.at(2, () => this.blow("spit", style));
     this.attacksLeft--;
     this.nextAttack = this.tick + (this.screeched ? 5 : 6);
@@ -453,7 +466,11 @@ class Fight {
    */
   placePool(location, id) {
     if (!this.inFloor(location)) return;
-    if (location.equals(this.player.getLocation())) { this.contact(id); return; }
+    if (location.equals(this.player.getLocation())) {
+      this.ca.imperfect = true; // struck by it as it falls, whatever protects from the bile
+      this.contact(id);
+      return;
+    }
     this.placeFloor(location, id, rand(0, 3));
   }
 
@@ -490,9 +507,10 @@ class Fight {
 
   /** Bile contact: poisonous bile hits with the poison splat, sticky with splat 4 and a stat drain. */
   contact(id) {
-    const { HitDamage, HitMask, Skill, CombatFactory } = Common.core();
+    const { HitDamage, HitMask, Skill } = Common.core();
     if (id !== BILE_POISON && id !== BILE_STICKY) return;
     if (id === BILE_POISON && poisonousBileProtected(this.player)) return;
+    this.ca.imperfect = true;
     // Only the pool's placement path names the id directly; a pool placed under the player has no loc to remove.
     const amount = rand(2, 4);
     if (id === BILE_STICKY) {
@@ -511,7 +529,7 @@ class Fight {
       this.player.sendMessage(POISON_MESSAGE);
       clock.reduceProtection(BILE_IMMUNITY_SECONDS);
     } else {
-      CombatFactory.poisonEntity(this.player, BILE_POISON_SEVERITY);
+      this.poison();
     }
   }
 
@@ -610,7 +628,9 @@ class Fight {
     this.windup = false;
     this.animate(Common.data.combat.animations.melee);
     // The punish window is the impact tick, two ticks after the cast (the head is down), not the cast tick.
-    this.impactCycle = this.cycle() + 2;
+    const impact = this.cycle() + 2;
+    this.impactCycle = impact;
+    this.at(3, () => this.ca.slamOver(this.punishSpent === impact));
     const [bx, by] = this.source(this.npc.getLocation());
     const minX = bx + 1;
     const maxX = bx + 3;
@@ -701,6 +721,7 @@ class Fight {
   }
   heal(amount) {
     if (!(amount > 0)) return;
+    this.ca.imperfect = true;
     const hp = this.npc.getHitpoints();
     this.npc.setHitpoints(Math.min(BOSS_MAX_HITPOINTS, hp + amount));
     this.npc.showHitsplat?.(amount, { mine: SPLAT.heal, others: SPLAT.heal });
@@ -763,6 +784,7 @@ class Fight {
   stop() {
     if (this.stopped) return;
     this.stopped = true;
+    this.ca.close();
     Common.api().emitCustomEvent("combat:clear-burn", { target: this.npc });
     this.task?.stop();
     this.events = [];
@@ -802,8 +824,11 @@ function timing(event) {
   if (event.method?.type() === Common.core().CombatType.RANGED && standardAirborne(event.attacker, event.target)) event.ignoreDelay = true;
 }
 function started({ attacker, target, method }) {
+  const larvaFight = target?.__maggotLarva?.fight;
+  if (larvaFight?.player === attacker && !larvaFight.wieldsVampyriumWeapon()) larvaFight.ca.fitting = true;
   const fight = fightOf(attacker, target);
   if (!fight) return;
+  if (!fight.wieldsVampyriumWeapon()) fight.ca.fitting = true;
   fight.launch = { punish: punishEligible(fight, method), defenceUsed: false, damageUsed: false };
   if (fight.launch.punish) fight.punishSpent = fight.cycle();
 }

@@ -20,6 +20,10 @@ module.exports = function registerWhileGuthixSleeps(api) {
   const held = (p,id) => p.getInventory().contains(id);
   const stage = p => quest.getStage(p);
   const advance = (p,s) => { if(stage(p)<s) quest.setStage(p,s); };
+  // The chasm, the temple and its demons are open once the quest is done, and to a Raging Echoes character
+  // without it (Wiki, Raging Echoes League: "the only requirement is a Sapphire Lantern").
+  const open = p => stage(p)>=900 || leagueOf(p)===5;
+  const leagueOf = p => { const request={player:p,league:null}; api.emitCustomEvent('league:profile',request); return request.league; };
   const play = (p,id,variant) => startTranscript(api,p,id,PAGE,variant);
   const equipped = (p,id) => p.getEquipment().getItems().some(i=>i?.getId()===id);
   function give(p,id,amount=1) {
@@ -200,7 +204,7 @@ module.exports = function registerWhileGuthixSleeps(api) {
     return true;
   }
   function login({player}){player.getPacketSender().sendVarbit(10840,val(player,TRAIL_ATTRIBUTE));showMovario(player);}
-  const context={api,quest,stage,advance,held,give,val,play,replace,hit,ATTRIBUTES};
+  const context={api,quest,stage,open,advance,held,give,val,play,replace,hit,ATTRIBUTES};
   require('../wgs/Movario.WhileGuthixSleeps')(context);
   require('../wgs/Fellowship.WhileGuthixSleeps')(context);
   require('../wgs/DarkSquall.WhileGuthixSleeps')(context);

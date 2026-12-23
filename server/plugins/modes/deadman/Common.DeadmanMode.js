@@ -16,7 +16,7 @@ const ITERATIONS = require("./data/iterations.json");
 
 let api = null;
 
-/** Whether the selected iteration (DeadmanMode:iteration) has this unit: one with no `units` list has them all. */
+/** Whether the selected iteration (DeadmanMode:iteration) has this unit: one with no `units` list has all but its `without`. */
 function iteration(pluginApi = api) {
   const rows = ITERATIONS.iterations;
   const id = pluginApi.getPluginConfig("DeadmanMode:iteration", "permanent");
@@ -24,7 +24,8 @@ function iteration(pluginApi = api) {
 }
 
 function includes(unit, pluginApi = api) {
-  return iteration(pluginApi).units?.includes(unit) ?? true;
+  const { units, without } = iteration(pluginApi);
+  return units?.includes(unit) ?? !without?.includes(unit);
 }
 
 /** Whether the world opted in; remembers the api for the queries below. */

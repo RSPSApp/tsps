@@ -20,13 +20,13 @@ class ActionsActionsTradingWithPlayers {
     }
   }
 
-  /** Offer items on the open trade screen: `[{ item, amount }]` (amount "all" for every one). */
+  /** Offer items on the open trade screen: `[{ item, amount }]` (a string is the item's whole name, a RegExp as written; amount "all" for every one). */
   async offerTradeItems(items) {
     if (!this.sdk.client.read.getTradeState().isOpen) return fail("no_trade", "No trade is open");
     for (const { item, amount = 1 } of items) {
       const held = this._inv(item);
       if (!held) return fail("no_item", `No ${item} to offer`);
-      this.sdk.client.write.offerItem(held.slot, amount === "all" ? this.sdk.client.read.countInventoryItems(held.name) : amount);
+      this.sdk.client.write.offerItem(held.slot, amount === "all" ? this._countIds(held.id) : amount);
       await this.sdk.client.actions.waitForTicks(1);
     }
     return ok("Offered", { offer: this.sdk.client.read.getTradeState().myOffer });

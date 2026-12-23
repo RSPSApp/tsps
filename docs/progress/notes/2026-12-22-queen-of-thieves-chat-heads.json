@@ -1,0 +1,4 @@
+{
+  "item": "Quests/The Queen of Thieves",
+  "note": "2026-12-22, branch fix/queen-of-thieves-chat-heads-rsprox-parity: the quest's 110 recorded lines carry the chat animations live sends, as five rsprox.com recordings (revisions 242 and 243, normal worlds) have them; the recordings' wording is the dump's. A recorded line repeated in a talk no public recording shows gets its recorded head there too (inferred). Verified by server/tests/queen-of-thieves-chat-heads.test.cjs. Existing task statuses unchanged."
+}

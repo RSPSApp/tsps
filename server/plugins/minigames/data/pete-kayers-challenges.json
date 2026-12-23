@@ -4,7 +4,7 @@
   "menuEnum": 6013,
   "activeVarp": "pvptut_active_tutorial",
   "exit": [3139, 3629],
-  "arena": { "chunk": [344, 736], "size": [8, 8], "player": [2783, 5917], "opponent": [2783, 5920], "pete": [2780, 5922] },
+  "arena": { "chunk": [328, 736], "size": [8, 8], "player": [2660, 5927], "opponent": [2660, 5930], "pete": [2657, 5932] },
   "arenaPete": "pvptut_tutor_instance",
   "claimTotalLevel": 750,
   "bestScores": ["pvptut_prayer_switching_highest_count", "pvptut_combo_eating_highest_count"],
@@ -13,6 +13,11 @@
       "complete": "pvptut_prayer_complete",
       "claimed": "pvptut_prayer_rewards_claimed",
       "rewards": [["blighted_4dose2restore", 20]]
+    },
+    "pvptut_freeze": {
+      "complete": "pvptut_freeze_complete",
+      "claimed": "pvptut_freeze_rewards_claimed",
+      "rewards": [["blighted_sack_icebarrage", 100], ["blighted_sack_entangle", 100]]
     },
     "pvptut_combo_eating": {
       "complete": "pvptut_combo_eating_complete",
@@ -49,10 +54,10 @@
     "partner": "pvptut_combo_eating_npc_agsmaul_spec",
     "restTicks": 8,
     "cast": {
-      "pvptut_combo_eating_npc_wizard": [2785, 5921],
-      "pvptut_combo_eating_npc_harm_orb_spec": [2786, 5919],
-      "pvptut_combo_eating_npc_ranged_dbow_spec_1": [2781, 5917],
-      "pvptut_combo_eating_npc_ranged_dbow_spec_2": [2785, 5917]
+      "pvptut_combo_eating_npc_wizard": [2662, 5931],
+      "pvptut_combo_eating_npc_harm_orb_spec": [2663, 5929],
+      "pvptut_combo_eating_npc_ranged_dbow_spec_1": [2658, 5927],
+      "pvptut_combo_eating_npc_ranged_dbow_spec_2": [2662, 5927]
     },
     "stages": [
       { "ends": 10, "events": [
@@ -109,8 +114,70 @@
       ]
     }
   },
+  "freeze": {
+    "partner": "pvptut_freeze_npc",
+    "flower": "FLOWERS_12",
+    "hideTicks": 3,
+    "attack": { "style": "RANGED", "everyTicks": 4, "maxHit": 25, "anim": 7552, "projectile": 27 },
+    "seedEveryTicks": 4,
+    "stages": [
+      {
+        "partners": [[2660, 5930]],
+        "under": true,
+        "talk": [
+          ["pvptut_tutor_instance", "Greetings! In this challenge, you'll learn how to use freeze spells to either escape from your opponent, or to stop them escaping themselves. I've equipped you with the magic gear you'll need."],
+          ["pvptut_tutor_instance", "Use an ice spell to freeze your partner, then run underneath him and stay there long enough to complete the first challenge."],
+          ["pvptut_tutor_instance", "Your partner will fight back with ranged attacks, so make sure to pray correctly to reduce the damage you take."]
+        ],
+        "fallen": "Don't give up! Freeze your partner, then move underneath him!"
+      },
+      {
+        "partners": [[2660, 5931]],
+        "seeds": true,
+        "talk": [
+          ["pvptut_tutor_instance", "Well done! From now on, your partner may use mithril or adamant seeds to move east or west if he's frozen."],
+          ["pvptut_tutor_instance", "For your second challenge, you'll learn a safer escape technique: freeze your partner, then run behind the tree and stay out of his line of sight."],
+          ["pvptut_tutor_instance", "Be sure to use prayers to reduce the damage you take while making your escape. If you lose all your health, you'll have to restart this challenge."]
+        ],
+        "fallen": "Remember to freeze him, then run behind a tree!"
+      },
+      {
+        "partners": [[2658, 5931], [2662, 5932]],
+        "seeds": true,
+        "talk": [
+          ["pvptut_tutor_instance", "Excellent work! Only one challenge remains."],
+          ["pvptut_tutor_instance", "You'll be facing two opponents this time, so protect yourself from their ranged attacks while using the tree to draw them together."],
+          ["pvptut_tutor_instance", "When the moment is right, freeze them both, take cover behind the tree and stay out of their line of sight to complete the challenge!"]
+        ],
+        "fallen": "Don't give up! Freeze your partners then run behind a tree!"
+      }
+    ],
+    "won": [
+      ["pvptut_freeze_npc", "No... You escaped us!"],
+      ["pvptut_freeze_npc", "We have failed."],
+      ["pvptut_tutor_instance", "Congratulations! You have completed the challenge!"],
+      ["pvptut_tutor_instance", "Come and talk to me if you'd like to replay the final challenge or leave."]
+    ],
+    "again": {
+      "replay": "Let me replay the final challenge!",
+      "leave": "Let me leave."
+    },
+    "overhead": {
+      "notFrozen": "You need to freeze your partner first, then move under him.",
+      "frozen": "Your partner is frozen! Quickly, move under him!",
+      "count": ["Good! 3...", "That's it! 2...", "Almost there! 1..."],
+      "planted": "You can't stop me!",
+      "planting": "He's using seeds to move while frozen!",
+      "onFlowers": "He can't plant seeds where flowers are already growing!",
+      "unfrozen": "I'm unfrozen!",
+      "tooFar": "Moving too far away will remove my freeze!"
+    },
+    "tooFarMessage": "Moving further than ten tiles away from your opponent will remove their freeze."
+  },
   "ours": [
-    "arena: the basic challenges use the middle platform of the template region that holds the cache's exit portals (62532); its canal cuts the portals off, so Pete's Quick-exit is the way out",
+    "arena.player, arena.opponent and arena.pete: where the three stand in the yard",
+    "freeze.hideTicks (the stay in stage 1 and the count in 2 and 3, a tick a number), freeze.attack, freeze.seedEveryTicks and the side he steps to (random), where the partners stand, that they can't be beaten, and full prayer points for each stage",
+    "freeze.again: the Wiki says Pete offers the final challenge again or the way out, not in which words; and in a stage his Talk-to repeats what it asks for",
     "prayer.everyTicks, fasterTicks and warningTicks: the client only says the partner attacks far faster than normal, and the Wiki that he speeds up once the seven are done; the weapon shows this long before it strikes",
     "prayer.attacks maxHit: hits never kill, the client's text only gives the 40% a prayer takes off",
     "the endless mode's score goes back to 0 on an attack that isn't protected against",

@@ -17,6 +17,14 @@ No native playthrough recorded; natural completion pending.
 
 ## Findings
 
+- **The jail's ladder leads to the keep.** Climb-up on `kr_underground_jail_ladder` (25663 at 1887,4269,0) left the
+  player on plane 1 over the jail, with no way out: the cache places the same ladder there too, so Ladders took it for
+  the other end. It now lands beside `kr_underground_jail_laddertop` (25662 at 1696,4262,0) on the keep's ground floor,
+  and that ladder, which did nothing, leads back down (`loc-teleports.json`). Found by a player on a live TSPS world.
+  The pairing comes from the cache and [Quest Helper](https://github.com/Zoinkwiz/quest-helper/blob/master/src/main/java/com/questhelper/helpers/quests/kingsransom/KingsRansom.java);
+  no RSProx capture of either ladder was found (rsprox.net, 2026-12-22), so the exact landing tiles and the timing are
+  inferred. Test: `server/tests/loc-teleports.test.cjs`.
+
 - **Partial fix for [#8835](https://github.com/RSPSApp/tsps/issues/8835).**
   The [reporter's walkthrough](https://youtu.be/CjuSY543Scc?t=144) shows entry through the
   east window. Cache revision 243 places the wall between (2748,3577) and (2747,3577).

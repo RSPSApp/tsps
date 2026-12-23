@@ -714,9 +714,9 @@
     },
     "spikes": {
       "knock": {
-        "minDamage": 6,
-        "maxDamage": 14,
-        "$comment": "6: the one knock-back in capture 1694"
+        "minDamage": 5,
+        "maxDamage": 8,
+        "$comment": "estimate: half of the Muspah's 11-17, as most of its maximum hits are (Wiki); the one knock-back in capture 1694 was a 6"
       }
     },
     "clouds": {

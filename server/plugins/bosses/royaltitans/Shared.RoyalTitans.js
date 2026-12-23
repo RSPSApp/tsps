@@ -163,7 +163,7 @@ const WALL_MAX = 12;
 /** Each pulse of the Elemental Blast: up to 30 (Wiki); 15 at least (rsprox 3398, 3402). */
 const BLAST_MIN = 15;
 const BLAST_MAX = 30;
-/** An elemental's explosion: 10 at most (Wiki, rsprox 2283); 3 is the lowest recorded, where the Wiki says 8. */
+/** An elemental's explosion: 3 to 10 on a normal world (rsprox 231/911269, 52 of them; 2283). The Wiki says 8-10. */
 const EXPLODE_MIN = 3;
 const EXPLODE_MAX = 10;
 /** Ranged accuracy x6 while the titan is out of melee distance (Wiki). */

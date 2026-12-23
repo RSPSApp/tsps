@@ -239,7 +239,7 @@ file replaces the Muspah's values: ids 12073-12076, 550 hitpoints, a melee start
 and 275 (clouds first) and the shockwave at 110. It gives no kill count or loot and never dies: the
 killing blow hands over to the quest. Source: normal-world recording
 226/1694 (ticks 7956-8260) and the Wiki
-(`Secrets_of_the_North`); the form-switch thresholds are an **estimate**. Its spikes hit 6-14: the only knock-back in 1694 was a 6, so the 6 is ours as the least.
+(`Secrets_of_the_North`); the form-switch thresholds are an **estimate**. Its spikes hit 5-8, an **estimate**: half of the Muspah's 11-17, as most of its other maximum hits are about half the Muspah's (Wiki). The only knock-back in 1694 was a 6.
 
 Where the two differ the Wiki's numbers are used: the Quest infobox gives the shielded and
 post-shield forms an attack speed of 6 and the post-shield form a magic max of 33, while recording 1694

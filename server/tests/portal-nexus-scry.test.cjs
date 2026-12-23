@@ -155,6 +155,57 @@ test('Scry Mode: a pick views the destination, then counts the players there and
   // 2901 tick 557: visible again.
   assert.equal(f.p.isAppearanceHidden(), false);
   assert.equal(f.p.getNpcTransformationId(), -1);
+  assert.equal(f.p.isUntargetable(), false);
+});
+
+test('Scry Mode: a player hidden before the view stays hidden afterwards', async t => {
+  const f = actor(t, { slots: ['lumbridge teleport'] });
+  f.p.setAppearanceHidden(true);
+  f.p.setNpcTransformationId(1);
+  await scryOn(f);
+  await pause(f, 'rows1', 0);
+  assert.equal(f.p.isAppearanceHidden(), true);
+  await continueBox(f);
+  for (let tick = 0; tick < 4; tick++) core.TaskManager.process();
+  assert.ok(House.houseFor(f.p), 'back in the house');
+  assert.equal(f.p.isAppearanceHidden(), true);
+  assert.equal(f.p.getNpcTransformationId(), 1);
+});
+
+test('Scry Mode: the view closes the side tabs and ignores a world click', async t => {
+  const f = actor(t, { slots: ['lumbridge teleport'] });
+  const sender = f.p.getPacketSender(), closed = [];
+  const closeSub = sender.closeSubInterface.bind(sender);
+  t.mock.method(sender, 'closeSubInterface', (uid, ...rest) => { closed.push(uid); return closeSub(uid, ...rest); });
+  await scryOn(f);
+  await pause(f, 'rows1', 0);
+  // rsprox 2901 tick 552: combat, skills, inventory and the other side tabs close.
+  assert.ok(closed.includes((161 << 16) | 76), JSON.stringify(closed));
+  assert.equal(f.p.isUntargetable(), true);
+  const viewAt = at(f);
+  await f.conn.dispatch([{ type: 'move', worldX: viewAt[0] + 1, worldY: viewAt[1], modifierFlags: 0, run: false }]);
+  f.conn.processTurnPackets();
+  core.TaskManager.process();
+  assert.deepEqual(at(f), viewAt);
+  await continueBox(f);
+  for (let tick = 0; tick < 4; tick++) core.TaskManager.process();
+  assert.ok(House.houseFor(f.p), 'back in the house');
+  assert.equal(f.p.isUntargetable(), false);
+});
+
+test('Scry Mode: a death during the view ends it and shows the player', async t => {
+  const f = actor(t, { slots: ['lumbridge teleport'] });
+  f.p.setAppearanceHidden(true);
+  f.p.setNpcTransformationId(1);
+  await scryOn(f);
+  await pause(f, 'rows1', 0);
+  assert.equal(f.p.isAppearanceHidden(), true);
+  f.p.setHitpoints(0);
+  for (let tick = 0; tick < 12 && (f.p.isAppearanceHidden() || f.p.getHitpoints() <= 0); tick++) core.TaskManager.process();
+  assert.equal(f.p.isAppearanceHidden(), false);
+  assert.equal(f.p.getNpcTransformationId(), -1);
+  for (let tick = 0; tick < 50; tick++) core.TaskManager.process();
+  assert.equal(House.houseFor(f.p), null, 'death does not return the view to the house');
 });
 
 test('Scry Mode: other players near the view are counted', async t => {

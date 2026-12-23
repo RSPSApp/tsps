@@ -29,9 +29,11 @@ const Scrying = require("./Scrying.Construction");
 //   destination."); Done saves the temp varbits, clears poh_nexus_id and closes (captured), or,
 //   when the slots changed, the client shows the cost panel and Confirm saves. Live draws that
 //   cost list with script 149 on confirm_details / inventory 619 (rsprox 238/04248 tick 27).
-//   When the slot sums match, Done if_closes and the close itself saves a reorder or left-click
-//   (4248 tick 396 writes temp left-click 3). The world option is the loc op override, not a
-//   varbit rewrite: house loads send the nexus with ops={0=Grand Exchange} (4248).
+//   When the slot sums match, Done if_closes and sends if_button1 on telenexus_donebutton in
+//   the same tick (230/02894 tick 3829, 02895 ticks 2371 and 2385). A plain close discards
+//   (230/02894 ticks 777-779 and 4160-4162; 238/04248 ticks 396-399). The world option is the
+//   loc op override, not a varbit rewrite: house loads send the nexus with ops={0=Grand Exchange}
+//   (4248). With no destination live hides op1 (opflags 0b11110: 230/02894 tick 3830).
 //   Removing: a slotted row dropped on the non-slotted panel (list1) empties that temp slot and
 //   leaves the rows after it in place; Confirm saves the slots closed up (rsprox 230/02894 ticks
 //   849-850 and 927, 238/04248 line 9437). Adding (non_slotted row i is enum 1375's i-th
@@ -345,9 +347,9 @@ function slotsUnchanged(player, session) {
 }
 
 /**
- * Done (client script telenexus_okbutton_click): equal slot sums if_close, so a reorder or a
- * new left-click destination saves on that close; different, the client shows the cost panel
- * and waits for Confirm. A transmitted Done packet still saves the equal-sum case.
+ * Done (client script telenexus_okbutton_click): equal slot sums if_close and send the Done
+ * button in the same tick; different, the client shows the cost panel and waits for Confirm.
+ * The Done packet is what saves a reorder or left-click. A transmitted Done still saves.
  */
 function doneClicked(player, session) {
   if (slotsUnchanged(player, session)) return done(player, session);
@@ -485,9 +487,9 @@ function forgetDestinations({ player, furniture, room }) {
  * Live house loads send the nexus loc three times; the last packet overrides op1 with the
  * saved left-click destination name (rsprox 238/04248: ops={0=Grand Exchange}). Cache locs
  * stay "Teleport". Other ops keep their cache names: Configuration (op 3) still works after
- * that override. Unset left-click is not captured; the loc is resent without an override so
- * the cache "Teleport" shows again. 4248 tick 396 saves a new left-click and does not resend
- * the loc; we resend it so the world option updates without leaving the house.
+ * that override. With no destination live hides op1 (opflags 0b11110: 230/02894 tick 3830,
+ * 02895 ticks 27 and 2386). After Save & Close live resends the nexus with the new name
+ * (230/02894 ticks 927 and 1484, 02895 tick 2371).
  */
 function applyLeftClickOp(player) {
   const house = House.houseFor(player);
@@ -498,7 +500,8 @@ function applyLeftClickOp(player) {
     const at = object.getLocation();
     const furniture = house.getFurnitureAt({ x: at.getX(), y: at.getY(), z: at.getZ() }, object.getId(), object.getType());
     if (!furniture || !TIERS[furniture.buildableKey]) continue;
-    player.getPacketSender().sendObject(object, name ? { 0: name } : undefined);
+    if (name) player.getPacketSender().sendObject(object, { 0: name });
+    else player.getPacketSender().sendObject(object, undefined, 0x1e);
   }
 }
 
@@ -518,13 +521,27 @@ function attachNexus(api) {
   api.onCustomEvent("player:widget-action", drag);
   api.onCustomEvent("interface:close", ({ player }) => {
     const session = open.get(player);
-    // Live Done with unchanged slot sums if_closes (script 2659) and sends CloseModal, not a
-    // Done click: rsprox 238/04248 tick 396 saves left-click Varrock that way. The same close
-    // after a left-click or reorder has to save here. Changed slots wait for Confirm.
-    if (session?.mode === "config" && slotsUnchanged(player, session)) done(player, session);
+    if (!session) return;
+    // Live Done sends close_modal then if_button1 on telenexus_donebutton in the same tick
+    // (230/02894 tick 3829). Keep the configuration session until that Done arrives; a close
+    // without it discards (230/02894 ticks 777-779 and 4160-4162; 238/04248 ticks 396-399).
+    if (session.mode === "config") {
+      session.pendingClose = true;
+      TaskManager.submit(new CountdownTask(player, 1, () => {
+        const current = open.get(player);
+        if (current === session && current.pendingClose) open.delete(player);
+      }));
+      return;
+    }
     open.delete(player);
   });
-  api.onCustomEvent("interface:closed", restoreChatInput);
+  api.onCustomEvent("interface:closed", (event) => {
+    restoreChatInput(event);
+    const session = open.get(event.player);
+    // A server close of the configuration window drops the session, unless the client's
+    // close_modal is waiting for Done in this tick. A chatbox close is a different interface.
+    if (event.interfaceId === CONFIG && session?.mode === "config" && !session.pendingClose) open.delete(event.player);
+  });
   api.onPlayerLogin(({ player }) => {
     const state = player.getAttribute(STATE_ATTRIBUTE);
     if (state) sendState(player, state.slots, state.left, SLOT_VARBITS, LEFT);

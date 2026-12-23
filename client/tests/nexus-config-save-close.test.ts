@@ -1,6 +1,7 @@
 // Portal nexus Save & Close: cache script 2659 if_closes when the slot sums match, otherwise
-// it unhides the cost panel. Live Done sends CloseModal, not an If3Button on 19:15
-// (rsprox 238/04248 tick 396). cost_bounds still sits over the button with onClick 2657.
+// it unhides the cost panel. Live Done sends close_modal and if_button1 on 19:15 in the same
+// tick (rsprox 230/02894 tick 3829). 238/04248 tick 396 is a plain close. cost_bounds still
+// sits over the button with onClick 2657.
 import assert from "node:assert/strict";
 
 import { createCacheVm } from "../scripts/cache/cs2-sweep";

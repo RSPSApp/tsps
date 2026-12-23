@@ -5,6 +5,7 @@ const Ids = require("./Ids.Construction");
 const Estate = require("./Estate.Construction");
 const House = require("./House.Construction");
 const Portals = require("./Portals.Construction");
+const { closeSideTabs, reopenSideTabs, holdSceneClicks } = require("../../quests/QuestScenes");
 
 // The scrying pool (rsprox captures): Scry asks "Observe which location?" with the room's directed
 // portals and "Entrance portal" ("You cannot use the scrying pool while in building mode."), then
@@ -16,6 +17,7 @@ const Portals = require("./Portals.Construction");
 // Direct-portal is the portal chamber's (Portals). Live hides the scrying player and, on the view
 // tick, transforms them into NPC 716 (rsprox 2901 tick 552, 2899 ticks 1036/1056/1251/1315/1328;
 // continue keeps hidden and clears the transform, return unhides: 2901 ticks 555 and 557).
+// The same tick closes the side tabs (2901 tick 552).
 const OVERLAY = Ids.iface("poh_scrying_pool");
 const OVERLAY_ATMOSPHERE_UID = Ids.component("toplevel_osrs_stretch:overlay_atmosphere");
 const LOOK_TICKS = 50;
@@ -36,15 +38,23 @@ const scrying = new WeakMap();
 function hideViewer(player) {
   player.setAppearanceHidden(true);
   player.setNpcTransformationId(SCRY_NPC);
+  player.setUntargetable(true);
+  closeSideTabs(player);
   TaskManager.submit(new CountdownTask(player, 1, () => {
     if (!scrying.has(player) || !player.isRegistered()) return;
     player.setNpcTransformationId(-1);
   }));
 }
 
-function showViewer(player) {
-  player.setNpcTransformationId(-1);
-  player.setAppearanceHidden(false);
+/** Puts back the hide, transform, targeting and tabs the view found, as Clan Wars viewing does. */
+function showViewer(player, back, dying = false) {
+  player.setNpcTransformationId(back?.transform ?? -1);
+  player.setAppearanceHidden(back?.hidden === true);
+  if (!dying) {
+    player.setUntargetable(back?.untargetable === true);
+    player.getMovementQueue().setBlockMovement(back?.blocked === true);
+  }
+  reopenSideTabs(player);
 }
 
 function poolAt(event) {
@@ -114,7 +124,8 @@ function look(player, house, name, destination, entrance = false) {
   const position = house.getRoomPositionAt({ x: at.getX(), y: at.getY(), z: at.getZ() });
   const corner = house.roomCorner(position);
   const tile = destination.clone ? destination.clone() : new Location(destination.getX(), destination.getY(), destination.getZ());
-  const back = { owner: house.owner.getUsername(), own: house.owner === player, position, dx: at.getX() - corner.getX(), dy: at.getY() - corner.getY(), exit: Estate.houseExit(house.save), houseLocation: Estate.houseLocation(house.save).id, tile, entrance: !!entrance };
+  const back = { owner: house.owner.getUsername(), own: house.owner === player, position, dx: at.getX() - corner.getX(), dy: at.getY() - corner.getY(), exit: Estate.houseExit(house.save), houseLocation: Estate.houseLocation(house.save).id, tile, entrance: !!entrance,
+    hidden: player.isAppearanceHidden(), transform: player.getNpcTransformationId(), untargetable: player.isUntargetable(), blocked: player.getMovementQueue().isMovementBlocked() };
   scrying.set(player, back);
   house.exitHouse(player, tile.clone());
   hideViewer(player);
@@ -135,9 +146,8 @@ function comeBack(player, continued = false) {
   const back = scrying.get(player);
   if (!back || !player.isRegistered()) return;
   scrying.delete(player);
-  showViewer(player);
+  showViewer(player, back);
   if (continued) player.sendMessage(adventurers(player, back.tile));
-  player.getMovementQueue().setBlockMovement(false);
   player.getPacketSender().closeSubInterface(OVERLAY_ATMOSPHERE_UID);
   player.getPacketSender().sendInterfaceRemoval();
   if (back.own) House.enterHouse(player, false);
@@ -158,13 +168,25 @@ function loggedOut({ player }) {
   const back = scrying.get(player);
   if (!back) return;
   scrying.delete(player);
-  showViewer(player);
+  showViewer(player, back);
   player.moveTo(back.exit);
+}
+
+/** A death ends the view at once, so the player is not left hidden through the respawn. */
+function died({ player }) {
+  const back = scrying.get(player);
+  if (!back) return;
+  scrying.delete(player);
+  // Death respawn shows the player; do not put a pre-view hide back on.
+  showViewer(player, { ...back, hidden: false, transform: -1 }, true);
+  player.getPacketSender().closeSubInterface(OVERLAY_ATMOSPHERE_UID);
+  player.getPacketSender().sendInterfaceRemoval();
 }
 
 function attachScrying(api) {
   api.onObjectInteraction("Scrying pool", { Scry: scry });
   api.onPlayerLogout(loggedOut);
+  holdSceneClicks(api, (player) => scrying.has(player), (player) => died({ player }));
 }
 
 Object.assign(module.exports, { attachScrying, look, viewName, viewTile, adventurers, entranceName });

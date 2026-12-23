@@ -1,9 +1,10 @@
 {
   "item": "Skills/Construction",
-  "note": "2026-12-23, branch main: portal nexus left-click now names the world option. Live house loads send the nexus loc with ops={0=Grand Exchange} (rsprox 238/04248); the saved choice is varbit poh_nexus_left_click, and Save & Close persists it. After a save the nexus loc is resent with op1 set to that destination name (Varrock, Lumbridge, Grand Exchange). Live 4248 tick 396 does not resend the loc after that close. Unset left-click is not captured; the loc is sent without an override so cache Teleport shows. Using Teleport to Boat or Last Boat from the nexus is still unimplemented. Verified by server/tests/ape-poh-configuration.test.cjs, client/tests/loc-op-flags-packet.test.ts and docs/construction.md. Task statuses unchanged.",
+  "note": "2026-12-23, branch fix/portal-nexus-configuration: portal nexus left-click now names the world option. Live house loads send the nexus loc with ops={0=Grand Exchange} (rsprox 238/04248); the saved choice is varbit poh_nexus_left_click, and Save & Close persists it. After a save live resends the nexus with op1 set to that destination name (230/02894 ticks 927 and 1484, 02895 tick 2371). With no destination live hides the first option (opflags 0b11110: 230/02894 tick 3830, 02895 ticks 27 and 2386). Using Teleport to Boat or Last Boat from the nexus is still unimplemented. Verified by server/tests/ape-poh-configuration.test.cjs, client/tests/loc-op-flags-packet.test.ts and docs/construction.md. Task statuses unchanged.",
   "implementedIn": [
     "server/plugins/skills/construction/Nexus.Construction.js",
     "server/src/main/typescript/elvarg/net/protocol/ClientProtocol.ts",
+    "server/src/main/typescript/elvarg/net/packet/PacketSender.ts",
     "client/render/render/interact/check.ts",
     "server/tests/ape-poh-configuration.test.cjs",
     "client/tests/loc-op-flags-packet.test.ts",

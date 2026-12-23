@@ -162,8 +162,9 @@ give each destination's name, runes, Magic level and alternate). The player's sl
   revisions 228-239). The saved choice is varbit `poh_nexus_left_click` (6653). The world
   option text is a loc op override, not a cache rewrite: live house loads send the nexus
   loc with `ops={0=Grand Exchange}` (rsprox 238/04248). Other ops keep their cache names, so
-  Configuration still works. Unset left-click is not captured; the loc is sent without an
-  override and the cache option stays Teleport.
+  Configuration still works. With no left-click destination live hides the first option
+  (`opflags=0b11110`, no name: rsprox 230/02894 tick 3830, 02895 ticks 27 and 2386). After
+  Save & Close live resends the nexus with the new name (230/02894 ticks 927 and 1484).
 - **Teleport Menu** opens `telenexus_teleport` (17) after script 2524 (-1, -1) (rsprox 2890,
   2966, 4248, 4260); a row teleports at once, and the second
   list gives the Grand Exchange, Seers' Village and Yanille. Landings are the spell's: a standard
@@ -179,7 +180,8 @@ give each destination's name, runes, Magic level and alternate). The player's sl
   adventurers in the area.") and returns the player to the house. In building mode a pick is
   refused with "You cannot use the scrying function while in building mode." A Wilderness
   destination (Ghorrock, captured) gives only the adventurers line and no view (Wiki: Portal
-  nexus). The scrying player is hidden as the pool's view is. Ours: sub 2 turns the mode off, the
+  nexus). The scrying player is hidden as the pool's view is, the side tabs close for the view
+  (2901 tick 552), and a death ends the view. Ours: sub 2 turns the mode off, the
   mode is kept across logins, "in the area" is 15 tiles, the line for one player reads "1
   adventurer", and views other than Lumbridge, Falador, the Grand Exchange, Seers' Village and
   Arceuus Library (captured view tiles) look from the landing tile.
@@ -191,11 +193,12 @@ give each destination's name, runes, Magic level and alternate). The player's sl
   its press script (2269 sets onClick 2657; live sends no IfSetHide for interface 19). A
   press there still reaches the slotted row, so the row can be dragged (4248). Dragging a slot onto the portal makes it the
   left-click destination and its options pick it or its alternate (4248 ticks 260-261).
-  Save & Close runs cache script 2659: if the slot sums match, the client closes and the
-  close saves the reorder or left-click (4248 tick 396 writes temp left-click 3). Saving
-  resends the nexus loc with op1 set to that destination's name so the world option updates.
-  Live 4248 does not resend the loc after that close; the override is captured on house
-  load. If the slots changed, the cost panel opens and Confirm saves. A destination dragged from the available list goes in the first free slot,
+  Save & Close runs cache script 2659: if the slot sums match, the client closes and sends
+  the Done button in the same tick (230/02894 tick 3829, 02895 ticks 2371 and 2385). That
+  Done saves a reorder or left-click. A plain close discards (230/02894 ticks 777-779 and
+  4160-4162; 238/04248 ticks 396-399 is a close after the slots changed). Saving resends
+  the nexus loc with op1 set to that destination's name so the world option updates. If the
+  slots changed, the cost panel opens and Confirm saves. A destination dragged from the available list goes in the first free slot,
   dragging one slot onto another swaps them (2890 ticks 137 and 143), and a slot dropped on the
   available list empties until Confirm closes the slots up (recording 230/02894). Dropping a
   destination without its runes in the inventory prints
@@ -410,7 +413,8 @@ the generic Ladders plugin's `ladders:climb`, which otherwise claims every Climb
   pool (capture 2854). A Raging Echoes scrying pool returns them to the house entrance portal
   instead (Wiki: Scrying pool). The view tick hides the player and transforms them into NPC 716;
   the next ticks stay hidden with the transform cleared, and returning unhides them (rsprox 2901
-  ticks 552, 555 and 557; 2899 ticks 1036 and 1056).
+  ticks 552, 555 and 557; 2899 ticks 1036 and 1056). The view tick also closes the side tabs
+  (2901 tick 552). Returning restores the hide and transform the player had before the view.
 - **Garden plants:** furniture planted from a bagged plant (the `poh_sapling_*` objs: trees,
   plants, flowers and hedges) waters in, as rsprox captures show (rev 230-234, recordings 2856,
   3267, 3275). The pick plays `farming_watering` with

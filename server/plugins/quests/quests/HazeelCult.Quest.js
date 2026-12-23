@@ -18,6 +18,7 @@ module.exports = function registerHazeelCultQuest(api) {
   const { Item, Skill, Location, Animation, ItemIdentifiers, NpcIdentifiers, ObjectIdentifiers, CountdownTask, TaskManager, GameObject,
     TimedObjectReplacementTask, ChatTextLayout } = api.core;
   const ArriveDelay = require("../../objects/ArriveDelay");
+  const PassThroughLoc = require("../../objects/PassThroughLoc");
   const { registerQuest, refreshQuestList, QUEST_POINTS_ATTRIBUTE } = require("../QuestRuntime");
   const { onTheWay } = require("../../world/Landing");
 
@@ -82,7 +83,13 @@ module.exports = function registerHazeelCultQuest(api) {
   const HIDDEN_LADDER_DOWN_ID = 16679;
   const HIDDEN_LADDER_TILE = { x: 2573, y: 3271, z: 1 };
   const HIDDEN_ROOM_TILE = { x: 2572, y: 3271, z: 1 };
-  const HIDDEN_ROOM_EXIT_TILE = { x: 2571, y: 3270, z: 1 };
+  const WALL_TILE = { x: 2572, y: 3270, z: 1 };
+  const WALL_ID = 46902; // carnilleanbookcase
+  const WALL_OPEN_ID = 38848;
+  const WALL_TURNED_ID = 2855; // inaccarnilleanbookcase
+  const WALL_OPEN_TICKS = 2;
+  const WALL_SOUND = 62;
+  const WALL_KNOCK_MESSAGE_ID = "lfAXf4";
   const HIDDEN_LADDER_TOP_TILE = { x: 2573, y: 3271, z: 2 };
   const HIDEOUT_TILE = { x: 2606, y: 9692, z: 0 };
   const CAVE_RAFT_TILE = { x: 2567, y: 9679, z: 0 };
@@ -518,6 +525,10 @@ module.exports = function registerHazeelCultQuest(api) {
       event.box = { items: MESSAGE_BOX_ITEMS.get(stepId) };
       return;
     }
+    if (kind === "message" && stepId === WALL_KNOCK_MESSAGE_ID) {
+      event.box = { statement: true };
+      return;
+    }
     if (kind === "message" && stepId === CLIVET_LEAVES_MESSAGE_ID) {
       clivetLeaves(player);
       event.box = { statement: true, holdTicks: CLIVET_LEAVES_HOLD_TICKS };
@@ -543,8 +554,7 @@ module.exports = function registerHazeelCultQuest(api) {
     }
     if (stepId === "w_5wEv") {
       if (side(player) === SIDE_HAZEEL && quest.getStage(player) >= STAGE_FINISHED_SIDE_TASK) {
-        player.moveTo(new Location(HIDDEN_ROOM_TILE.x, HIDDEN_ROOM_TILE.y, HIDDEN_ROOM_TILE.z));
-        player.sendMessage("You push against the wall and slip into the hidden room.");
+        passWall(player, HIDDEN_ROOM_TILE);
       }
       return;
     }
@@ -771,8 +781,34 @@ module.exports = function registerHazeelCultQuest(api) {
       player.sendMessage("You search the crate and find an old key hidden at the bottom, but you don't have enough room to take it.");
       return;
     }
-    give(player, CHEST_KEY);
-    player.sendMessage("You search the crate and find an old key hidden at the bottom.");
+    ArriveDelay.afterArrival(api.core, player, () => {
+      if (has(player, CHEST_KEY) || player.getInventory().isFull?.() === true) return;
+      give(player, CHEST_KEY);
+      player.getPacketSender().sendSound(ITEM_FOUND_SOUND, 1, 0);
+      const { DialogueChainBuilder, ItemStatementDialogue } = api.core;
+      player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(
+        new ItemStatementDialogue(0, CHEST_KEY, "You search the crate and find an old key hidden at the bottom.")));
+    });
+  }
+
+  const standsOn = (player, { x, y, z }) => player.getLocation().equals(new Location(x, y, z));
+
+  /**
+   * The false wall turns, the player walks a tile through it, and it is back two ticks later: in on the answer, out on the
+   * click (rsprox.com d4cf049a51874054b417a1a712bddfcc [2319-2321, 2350-2352]).
+   */
+  function passWall(player, to) {
+    const { x, y, z } = WALL_TILE;
+    const at = player.getLocation();
+    // The answer comes after a box and a menu: only a player still at the wall goes in.
+    if (at.getZ() !== z || Math.max(Math.abs(at.getX() - x), Math.abs(at.getY() - y)) > 1) return;
+    const close = PassThroughLoc.swapLocs(api.core, [[WALL_ID, x, y, z]],
+      [[WALL_OPEN_ID, x, y, z, 0, 1], [WALL_TURNED_ID, HIDDEN_ROOM_TILE.x, HIDDEN_ROOM_TILE.y, HIDDEN_ROOM_TILE.z, 0, 2]]);
+    // Not the player's task: the wall closes whatever becomes of them.
+    TaskManager.submit(new CountdownTask({}, WALL_OPEN_TICKS, close));
+    player.getPacketSender().sendSoundEffect(WALL_SOUND, 1, 0);
+    const steps = to === HIDDEN_ROOM_TILE && !standsOn(player, WALL_TILE) ? [WALL_TILE, to] : [to];
+    PassThroughLoc.walk(api, player, steps.map((step) => [step.x, step.y, step.z]));
   }
 
   /** Hidden wall on the first floor; knocking opens the ladder room. */
@@ -786,15 +822,7 @@ module.exports = function registerHazeelCultQuest(api) {
       player.sendMessage("You knock on the wall but hear nothing unusual.");
       return;
     }
-    const location = player.getLocation();
-    const inHiddenRoom = location.getZ() === 1
-      && Math.abs(location.getX() - HIDDEN_ROOM_TILE.x) <= 1
-      && location.getY() === HIDDEN_ROOM_TILE.y;
-    if (inHiddenRoom) {
-      player.moveTo(new Location(HIDDEN_ROOM_EXIT_TILE.x, HIDDEN_ROOM_EXIT_TILE.y, HIDDEN_ROOM_EXIT_TILE.z));
-      player.sendMessage("You push the wall aside and step back into the corridor.");
-      return;
-    }
+    if (standsOn(player, HIDDEN_ROOM_TILE)) return void passWall(player, WALL_TILE);
     const { startTranscript } = require("../QuestRuntime");
     startTranscript(api, player, NpcIdentifiers.CERIL_CARNILLEAN, "Hazeel Cult",
       "the-scroll-using-the-knock-at-wall");

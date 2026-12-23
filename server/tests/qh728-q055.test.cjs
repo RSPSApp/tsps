@@ -203,7 +203,8 @@ function player() {
     getSkillManager: () => ({ addExperiences: (skill, amount) => xp.push([skill.getIndex(), amount]),
       getCombatLevel: () => 3, getCurrentLevel: () => 99, getMaxLevel: skill => p.levels[skill.getIndex()] ?? 99 }),
     getLocation: () => p.loc, moveTo: loc => { p.loc = loc; }, getUsername: () => 'Q055', getDisplayName: () => 'Q055',
-    getMovementQueue: () => ({ setBlockMovement(blocked) { p.blocked = blocked; return this; }, reset() { return this; }, didMovePreviousCycle: () => false, isMovementBlocked: () => p.blocked === true }),
+    getMovementQueue: () => ({ setBlockMovement(blocked) { p.blocked = blocked; return this; }, reset() { return this; }, didMovePreviousCycle: () => false, isMovementBlocked: () => p.blocked === true,
+      addSteps(tile) { p.loc = tile; return this; } }),
     getHitpoints: () => 99, isDyingReturn: () => false, performAnimation: noop, getPrivateArea: () => null,
     sendMessage: text => p.messages.push(text), isRegistered: () => true, isPlayerBot: () => false,
     // QuestScenes (the arrest scene): area, cutscene and side-tab hooks.
@@ -310,6 +311,7 @@ test('Hazeel side: poison, mark, raft, crate key, hidden wall, ladder, scroll ch
   h.object(p, O.CRATE_21, 'Search');
   assert.equal(p.items.get(I.CHEST_KEY_3), 1);
 
+  p.loc = new core.Location(2572, 3270, 1);
   h.object(p, 46902, 'Knock-at');
   h.toPrompt(p, 'Yes.');
   h.finish(p);
@@ -777,11 +779,10 @@ test('canonical outside wall approaches offer Yes while the north room tile exit
   for(const x of [2571,2572]) {
     const p=player();p.attrs.set('quest.hazeel_cult.stage',6);p.attrs.set('quest.hazeel_cult.side',1);
     p.moveTo(new core.Location(x,3270,1));h.object(p,46902,'Knock-at',{x:2572,y:3270,z:1});
-    assert.ok(p.prompt?.options.includes('Yes.'),'corridor tile is outside, not the hidden-room exit');
-    h.choose(p,'Yes.');h.finish(p);
+    h.toPrompt(p,'Yes.');h.finish(p);
     assert.deepEqual([p.loc.getX(),p.loc.getY(),p.loc.getZ()],[2572,3271,1]);
     h.object(p,46902,'Knock-at',{x:2572,y:3270,z:1});
-    assert.deepEqual([p.loc.getX(),p.loc.getY(),p.loc.getZ()],[2571,3270,1]);
+    assert.deepEqual([p.loc.getX(),p.loc.getY(),p.loc.getZ()],[2572,3270,1]);
   }
 });
 

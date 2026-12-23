@@ -36,6 +36,7 @@ Both endings completed on fresh accounts: the Carnillean side against live captu
 - **fixed** Post-quest Alomone and Jones were unavailable; fixed and natively verified.
 - **fixed** The cave and the mansion's ladder moved the player with no animation, and the valves turned in silence. Live crouches (sequence 2796) with sound 2454 (two loops, delay 4) two ticks after the last step and is in the sewer a tick later (rsprox.com 27244c3571ca431f87a34e7dd54baf61 ticks 6021-6024, and the other six); the ladder plays 827 down and 828 up the same way (d4cf049a51874054b417a1a712bddfcc ticks 1768-1771, 1791-1794); each turned valve plays 2372 (27244c3571ca431f87a34e7dd54baf61 ticks 5826-5990). The staircase keeps the player's column, 2568 or 2569 (27244c3571ca431f87a34e7dd54baf61 tick 6312, d4cf049a51874054b417a1a712bddfcc tick 2302), and the raft back lands on 2567,9680 (tick 2172 there). A ride whose tasks are cancelled no longer leaves the screen dark (ours).
 - **fixed** Upstairs door/wall and chest needed a shared-world ownership fix.
+- **fixed** The crate's key and the knock were chat lines, and the false wall teleported the player with words of our own. Live shows the key in an item box with sound 2582 and the knock in a box; on "Yes." the wall turns (46902 to 38848, with 2855 beyond it) with sound 62, the player walks the one tile through, and it is back two ticks later. From inside, the click alone does it. rsprox.com d4cf049a51874054b417a1a712bddfcc ticks 2283-2291, 2310-2321 and 2350-2352.
 
 ## Runs
 

@@ -425,9 +425,11 @@ eel](https://oldschool.runescape.wiki/w/Infernal_eel):
 - Cutting leaping fish: the recordings show leaping fish caught and dropped, never cut, and the
   Wiki gives no message, animation or sound, so a cut sends and plays none. With a full inventory
   and no offcuts stack, the offcuts fall to the floor (unconfirmed).
-- Cutting raw fish: the Wiki gives no message or sound, so none is sent. In recording 3944 (ticks 125 to 170)
-  a player plays `brut_human_knifeuse` every 3 ticks, some of it while running; what they cut cannot be seen,
-  but it is the cache's only knife cut for fish, so it is used here.
+- Cutting raw fish: the Wiki gives no message or sound, so none is sent. The animation, `human_cut_food`, is
+  inferred: in two videos where the raw fish being cut can be seen (`QWWRnVCkE3Q`, 22 May 2026, 1072 s, and
+  `_sWbT4kc-DU`, 12 May 2026, 223 s) the player makes two strokes in 1.8 seconds, which are its 91 client cycles.
+  The barbarian fish cut, `brut_human_knifeuse`, has three. A player in recording 3944 (ticks 125 to 170) plays
+  that one every 3 ticks, but what they cut cannot be seen.
 
 - Churns other than milk to butter: the 10- and 26-tick rows play `player_churns_milk_short` and
   `_long` (the medium one fits the 19-tick rows), the first item a tick short of the cycle like

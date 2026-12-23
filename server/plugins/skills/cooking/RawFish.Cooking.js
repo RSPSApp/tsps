@@ -6,8 +6,9 @@
  * - a raw haddock, yellowfin or marlin can also give a Herblore secondary, on its Wiki success chart (50 at level 1
  *   to 255 at 99), and a squid a squid beak. That item takes the fish's place, so with a full pack the offcuts drop
  *   (Wiki: Squid beak).
- * The fish are in cooking.json ("fishOffcuts"). The animation is the cache's knife cut for barbarian fish: in rsprox
- * recording 3944 (ticks 125-170) a player plays it every 3 ticks, though what they cut cannot be seen. No line or
+ * The fish are in cooking.json ("fishOffcuts"). The animation is inferred: players seen cutting raw fish make two
+ * strokes in 1.8 seconds (videos QWWRnVCkE3Q, 22 May 2026, 1072 s, and _sWbT4kc-DU, 12 May 2026, 223 s), as
+ * human_cut_food does in its 91 client cycles, while the cache's knife cut for barbarian fish has three. No line or
  * sound is known, so none is sent. Stopping works as for leaping fish.
  */
 const { scheduledTicks } = require("../SkillActions");
@@ -16,7 +17,7 @@ const DATA = require("../data/cooking.json").fishOffcuts;
 
 /** The game tick from which the player can cut their next raw fish. */
 const NEXT_CUT_TICK_ATTRIBUTE = "cooking:raw-fish-next-cut-tick";
-const CUT_ANIMATION = "brut_human_knifeuse";
+const CUT_ANIMATION = "human_cut_food";
 
 let fishById = null;
 

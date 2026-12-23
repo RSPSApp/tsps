@@ -17,7 +17,10 @@ function inBox(location, [minX, minY, maxX, maxY]) {
   return x >= minX && x <= maxX && y >= minY && y <= maxY;
 }
 
-/** One of the place's bosses is near the player, in the same instance (or the same open world). */
+/**
+ * One of the place's bosses is near the player, in the same instance (or the same open world), and not another player's
+ * own. All three conditions are ours: the Wiki only says "during the fight against".
+ */
 function inFight(player, ids) {
   return core.World.getNpcsNear(player.getLocation(), PLACES.fightRadius, player.getPrivateArea())
     .some((npc) => ids.includes(npc.getId()) && (!npc.isOwnerOnly?.() || npc.getOwner?.() === player));

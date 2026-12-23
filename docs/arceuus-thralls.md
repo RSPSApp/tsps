@@ -120,6 +120,8 @@ stands); the extra tile of range the Wiki gives against 2x2 and larger targets f
   nothing. No recording shows this.
 - **Outlines that are ours:** the single-way part of Jormungand's Prison (by the monsters' spawns), the Theatre's bank
   area (the bankers' room), and Castle Wars and Soul Wars without their open lobbies.
+- **When a fight counts is ours too:** one of its bosses within 40 tiles of the player, in the same instance, and not a
+  boss that belongs to another player only. The Wiki says no more than "during the fight against".
 - **Not done:** "certain Temple Trekking encounters". The Wiki doesn't say which.
 
 New content adds a line to the data file, or answers `magic:can-resurrect-thrall` { player, refusal } itself.

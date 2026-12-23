@@ -1,5 +1,5 @@
 {
-  "_description": "Where thralls can't be resurrected: the OSRS Wiki's list (Thrall, Restrictions). A place is any of: boxes ([minX, minY, maxX, maxY], both ends inside, every plane unless 'plane' is given), outline (a polygon of [x, y] tile corners), areas (the getName() of the player's area), areaPlugins (the plugin a private area belongs to), npcs (a fight: one of these ids near the player, in the same instance), boat (standing on a sailing boat). 'source' says where an outline comes from.",
+  "_description": "Where thralls can't be resurrected: the OSRS Wiki's list (Thrall, Restrictions). A place is any of: boxes ([minX, minY, maxX, maxY], both ends inside, every plane unless 'plane' is given), outline (a polygon of [x, y] tile corners), areas (the getName() of the player's area), areaPlugins (the plugin a private area belongs to), npcs (a fight: one of these ids within fightRadius tiles of the player, in the same instance and not another player's own; those conditions are ours), boat (standing on a sailing boat). 'source' says where an outline comes from.",
   "refusal": "You can't resurrect a thrall here.",
   "_refusal": "Recorded in Ungael's crater (rsprox 227/910530 t16994) and the Prifddinas rabbit's cave (232/3153 t3846). The Wiki quotes it for the Chasm of Fire and the Fragment of Seren.",
   "fightRadius": 40,

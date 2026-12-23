@@ -1,0 +1,7 @@
+{
+  "item": "Quests/The Blood Moon Rises",
+  "note": "2026-12-23, branch fix/quest-trip-talks-2: The trips to Ivandis' tomb and to Burgh de Rott follow the rules of the click that opened the talk; one that doesn't go leaves the player where they are. Verified by server/tests/transport-last-clicks.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/TheBloodMoonRises.Quest.js"
+  ]
+}

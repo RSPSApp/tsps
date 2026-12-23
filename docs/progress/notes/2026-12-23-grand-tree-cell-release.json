@@ -1,0 +1,8 @@
+{
+  "item": "Quests/The Grand Tree",
+  "note": "2026-12-23, branch fix/grand-tree-cell-release: a player who logged out in the cell before the King spoke and is freed through Charlie's talk now moves on to stage 80, as with the King's own talk; it stayed at 70. The King leaves after that talk too. Outside the cell Charlie's talk ends before the King, and a player already let out at stage 70 goes on by Glough's arrest. No recording shows Charlie's talk after a return to the cell. Verified by server/tests/grand-tree-walks.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/GrandTree.Quest.js",
+    "server/tests/grand-tree-walks.test.cjs"
+  ]
+}

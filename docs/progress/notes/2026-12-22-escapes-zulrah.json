@@ -1,0 +1,7 @@
+{
+  "item": "Bosses/Zulrah",
+  "note": "2026-12-22, branch fix/boss-logout-and-squad-sigil: the tail whip counts as combat for the logout button, as Zulrah's Ranged and Magic attacks did (docs/logout.md). Verified by server/tests/boss-scripted-hits-logout.test.cjs and in game. Task statuses unchanged.",
+  "implementedIn": [
+    "server/tests/boss-scripted-hits-logout.test.cjs"
+  ]
+}

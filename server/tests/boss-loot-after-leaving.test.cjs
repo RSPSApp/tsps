@@ -57,7 +57,8 @@ const ROOMS = {
     Roof.goUp(v.player);
     v.ticks(12);
     const roof = Roof.roofOf(v.player);
-    roof.start();
+    roof.standGuardians();
+    roof.start(require("../plugins/bosses/data/grotesque-guardians.json").bell.quick);
     v.ticks(20);
     roof.fight.dawnDied();
     roof.fight.enraging = null;

@@ -29,6 +29,7 @@ module.exports = function registerBiohazardQuest(api) {
     ItemIdentifiers, NpcIdentifiers, ObjectIdentifiers,
   } = api.core;
   const { registerQuest, refreshQuestList, startTranscript } = require("../QuestRuntime");
+  const { talkMaySetOff } = require("../../world/LastClick");
   const { died } = require("../../world/Landing");
   const ObstacleRunner = require("../../skills/agility/ObstacleRunner.Agility");
   let obstacleRunnerReady = false;
@@ -1020,6 +1021,10 @@ module.exports = function registerBiohazardQuest(api) {
       return true;
     }
     if (LADDER_CLIMBS.has(stepId)) {
+      if (!talkMaySetOff(event)) {
+        endLadderScene(player);
+        return true;
+      }
       climbRopeLadder(player, LADDER_CLIMBS.get(stepId));
       return true;
     }

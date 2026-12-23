@@ -51,3 +51,13 @@ does; the rev 231 Elixir capture (392 tick 523) sends no busy, which is the only
 Not covered: Buried Alive (22424) has no capture of its Read, so it is not in the data yet.
 The deed's scroll arrived one tick after the click in its only capture (391); ours opens it on
 the click, like the long scroll (392, same tick).
+
+## Brewin' guide (rsprox recording 1849, rev 227)
+
+An indexed book (680, `data/reading-indexed-books.json`) of 14 spreads, with eleven chapter links on its contents page.
+Read is at tick 438, page turns and links at ticks 763-783 and 876-885.
+
+- **Recorded:** pages 1-18 and 21-24, with their item pictures (zoom 200). The links "1: Ingredients" and "5: Plunder" were
+  clicked; the other nine lead to the spread their chapter starts on.
+- **From the Wiki:** pages 19-20 and 25-28, which the player did not turn to. The text is the Wiki transcript's, and the line
+  breaks and pictures follow its screenshots of those pages. The whole book matches the transcript word for word.

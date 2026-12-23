@@ -6,6 +6,7 @@ import { importSpawns, projectMapSpawns, loadProjectedMapAreas } from "../script
 const row = (extra={}) => ({page:"Fire rune",id:554,x:3304,y:3311,plane:0,members:false,
   quantity:3,infobox_respawn_ticks:100,tile_respawn_raw:null,location:"[[Al Kharid mine]]",
   unresolved_reasons:[],...extra});
+const committed=()=>JSON.parse(readFileSync(new URL("../data/definitions/ground-items.json",import.meta.url),"utf8"));
 const source=(rows)=>({schema:1,input_sha256:"f".repeat(64),rows});
 
 test("adds exact ordinary spawn and preserves all legacy state/order",()=>{
@@ -355,6 +356,29 @@ test("a capture-confirmed tile swaps its legacy item in place; other occupants s
  assert.deepEqual(coins.definitions,[axe]);
 });
 
+test("a row the Wiki leaves open between versions takes the version recordings show; others stay held",()=>{
+ const sled=(extra={})=>row({page:"Sled",name:"Sled",id:null,x:2804,y:3785,quantity:1,members:true,infobox_respawn_ticks:null,
+  location:"[[Trollweiss Mountain]] - first slide down",candidate_ids:[4083,4084],
+  item_versions:[{version:"1",id:4083,respawn_raw:"30"},{version:"2",id:4084,respawn_raw:"30"}],
+  unresolved_reasons:["ambiguous-item-id","missing-positive-infobox-respawn"],...extra});
+ const legacy={id:4083,location:{x:2804,y:3785,z:0},amt:1,respawn:30,description:"Trollweiss Mountain"};
+ const result=importSpawns(source([sled()]),[legacy]);
+ assert.deepEqual(result.definitions,[{...legacy,id:4084,members:true}]);
+ assert.equal(result.report.counts["replaced-capture-confirmed-id"],1);
+ assert.deepEqual(importSpawns(source([sled()]),result.definitions).definitions,result.definitions);
+ for (const held of [sled({x:2805}),sled({page:"Metal spade"}),sled({item_versions:[]}),
+  sled({unresolved_reasons:["ambiguous-item-id","unparsed-coordinate"]})]) {
+  const kept=importSpawns(source([held]),[legacy]);
+  assert.deepEqual(kept.definitions,[legacy]);
+  assert.equal(kept.report.counts["unresolved-source"],1);
+ }
+});
+
+test("committed Trollweiss Mountain sled is the waxed one the recordings show",()=>{
+ const data=JSON.parse(readFileSync(new URL("../data/definitions/ground-items.json",import.meta.url),"utf8"));
+ assert.deepEqual(data.filter(d=>d.location.x===2804&&d.location.y===3785).map(d=>[d.id,d.amt,d.respawn]),[[4084,1,30]]);
+});
+
 test("a capture-measured respawn replaces the infobox timer on its own row only",()=>{
  const blue=row({page:"Blue cog",id:22,x:2574,y:9633,quantity:1,members:true,location:"[[Clock Tower Dungeon]]"});
  const black=row({page:"Black cog",id:21,x:2613,y:9639,quantity:1,members:true,location:"[[Clock Tower Dungeon]]"});
@@ -437,4 +461,55 @@ test("rev242 map42 projects all eight Wiki potato cactus positions onto the Hive
 test("drops the walkway barrel's inventory form a live recording never shows on the ground",()=>{
  const barrel=(id)=>({id,location:{x:2710,y:10157,z:0},amt:1,respawn:0});
  assert.deepEqual(importSpawns(source([]),[barrel(11045),barrel(11044)]).definitions,[barrel(11044)]);
+});
+test("the Brine Rat Cavern rope piles hold only the ground form, though the Wiki lists the ordinary rope there too",()=>{
+ const rope=(id,respawn)=>({id,location:{x:2700,y:10163,z:0},amt:1,respawn});
+ const listed=row({page:"Rope",id:954,x:2700,y:10163,quantity:1,members:true,location:"[[Brine Rat Cavern]] - [[Rope (Olaf's Quest)|special]] spawn"});
+ const result=importSpawns(source([listed]),[rope(954,100),rope(11046,0)]);
+ assert.deepEqual(result.definitions,[rope(11046,0)]);
+ assert.equal(result.report.counts["possible-replaced-id-review"],1);
+ const at=(id)=>committed().filter(d=>d.id===id&&d.location.y>10100&&d.location.y<10230&&d.location.x>2690&&d.location.x<2740)
+  .map(d=>[d.location.x,d.location.y]);
+ assert.deepEqual(at(954),[[2728,10220],[2731,10202]],"the polar eagle lair keeps its ordinary ropes");
+ assert.deepEqual(at(11046),[[2700,10163],[2703,10155],[2718,10163]]);
+});
+test("Trouble Brewing's guides are the display copies, the two in its arena included",()=>{
+ const guide=(extra={})=>row({page:"Brewin' guide (unobtainable item)",id:null,x:3811,y:2953,quantity:1,members:true,infobox_respawn_ticks:null,
+  location:"[[Trouble Brewing]]",candidate_ids:[],item_versions:[],unresolved_reasons:["ambiguous-item-id","missing-positive-infobox-respawn"],...extra});
+ const result=importSpawns(source([guide(),guide({x:3812})]),[]);
+ assert.deepEqual(result.definitions.map(d=>[d.id,d.location.x,d.members]),[[8990,3811,true]],"a tile no recording shows stays held");
+ assert.deepEqual(importSpawns(source([guide()]),result.definitions).definitions,result.definitions);
+ assert.deepEqual(committed().filter(d=>d.id===8989),[]);
+ assert.deepEqual(committed().filter(d=>d.id===8990).map(d=>[d.location.x,d.location.y]),
+  [[3804,3010],[3812,3017],[3818,3010],[3813,3014],[3823,3001],[3818,2998],[3817,2953],[3811,2953]]);
+});
+test("Meiyerditch's buckets take the ids recordings show, in place and once; other buckets keep theirs",()=>{
+ const bucket=(extra={})=>row({page:"Bucket",id:1925,x:3624,y:3211,quantity:1,members:true,location:"[[Meiyerditch]] - all around the city",...extra});
+ const legacy=(id,x)=>({id,location:{x,y:3211,z:0},amt:1,respawn:100,members:true,description:"Meiyerditch"});
+ const result=importSpawns(source([bucket(),bucket({x:3700})]),[legacy(1925,3624),legacy(1925,3700)]);
+ assert.deepEqual(result.definitions,[legacy(9660,3624),legacy(1925,3700)]);
+ assert.equal(result.report.counts["existing-exact"],2);
+ assert.deepEqual(importSpawns(source([bucket(),bucket({x:3700})]),result.definitions).definitions,result.definitions);
+ const inCity=(id)=>committed().filter(d=>d.id===id&&d.location.x>=3590&&d.location.x<3640&&d.location.y>=3190&&d.location.y<3324).length;
+ // The one ordinary bucket left, 3604,3320, has no recording and no Wiki row.
+ assert.deepEqual([9660,9659,1925,1929].map(inCity),[18,20,1,0]);
+});
+test("the candle lantern near the Twilight Temple is the unlit one with a white candle",()=>{
+ const lantern=row({page:"Candle lantern",id:null,x:1700,y:3272,quantity:1,members:true,infobox_respawn_ticks:null,location:"North-east of [[Twilight Temple]]",
+  candidate_ids:[4529,4531,4532,4534],item_versions:[4529,4531,4532,4534].map(id=>({id,respawn_raw:id===4529?"100":"No"})),
+  unresolved_reasons:["ambiguous-item-id","missing-positive-infobox-respawn"]});
+ assert.deepEqual(importSpawns(source([lantern]),[]).definitions.map(d=>[d.id,d.respawn,d.members]),[[4529,100,true]]);
+ assert.deepEqual(committed().filter(d=>d.location.x===1700&&d.location.y===3272).map(d=>[d.id,d.respawn,d.location.z]),[[4529,100,0]]);
+});
+test("the Overlook's cabbage and potato and the Palace's papyrus and bread each have their recorded tile",()=>{
+ const cabbage=row({page:"Cabbage",id:null,x:1645,y:3285,quantity:1,members:true,infobox_respawn_ticks:null,candidate_ids:[],item_versions:[],
+  unresolved_reasons:["ambiguous-item-id","missing-positive-infobox-respawn"]});
+ const rows=source([cabbage,row({page:"Potato",id:1942,x:1645,y:3284,quantity:1,members:true})]);
+ const potato={id:1942,location:{x:1645,y:3284,z:0},amt:1,respawn:100,members:true,description:"kept"};
+ const result=importSpawns(rows,[potato]);
+ assert.deepEqual(result.definitions.map(d=>[d.id,d.location.x,d.location.y,d.description==="kept"]),[[1942,1646,3284,true],[1965,1645,3284,false]]);
+ assert.deepEqual(importSpawns(rows,result.definitions).definitions,result.definitions,"a second run changes nothing");
+ const at=(x,y,z)=>committed().filter(d=>d.location.x===x&&d.location.y===y&&d.location.z===z).map(d=>d.id);
+ assert.deepEqual([at(1645,3284,0),at(1646,3284,0),at(1645,3285,0)],[[1965],[1942],[]]);
+ assert.deepEqual([at(1671,3159,1),at(1672,3159,1)],[[970],[2309]]);
 });

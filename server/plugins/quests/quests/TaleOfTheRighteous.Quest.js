@@ -193,7 +193,9 @@ module.exports = function registerTaleOfTheRighteousQuest(api) {
 
   // Phileas' lounge: the room the shayzienquest_* furniture stands in (walls at
   // x 1536/1548 and y 3566/3575 in the cache map).
-  const PHILEAS_HOUSE_ZONE = { minX: 1538, maxX: 1547, minY: 3567, maxY: 3574, levels: [0] };
+  // The door is on the east side of 1540,3570: in five public recordings, players stood outside it for ticks and saw
+  // nothing until they stepped inside (docs/quests/tale-of-the-righteous/README.md).
+  const PHILEAS_HOUSE_ZONE = { minX: 1541, maxX: 1547, minY: 3567, maxY: 3574, levels: [0] };
   const CAVE_ZONE = { minX: 1158, maxX: 1210, minY: 9920, maxY: 9985, levels: [0] };
 
   let quest;
@@ -584,6 +586,18 @@ module.exports = function registerTaleOfTheRighteousQuest(api) {
     startTranscript(api, player, MYSTERIOUS_VOICE_NPC_ID, PAGE, "finishing-up-entering-phileas-home");
   }
 
+  const HOUSE_LOOK_TICKS = 1;
+
+  /** The player takes in the room the tick after stepping into it, if they are still there. */
+  function lookAroundHouse({ player }) {
+    if (quest.getStage(player) !== STAGE_LORD_TOLD) return;
+    scenes.later(player, HOUSE_LOOK_TICKS, () => {
+      if (!inZone(PHILEAS_HOUSE_ZONE, player.getLocation())) return;
+      if (player.getHitpoints() <= 0 || player.isDyingReturn() || player.isTeleportingReturn()) return;
+      handleHouseZoneEnter({ player });
+    });
+  }
+
   // ==========================================================================
   // Objects
   // ==========================================================================
@@ -806,7 +820,7 @@ module.exports = function registerTaleOfTheRighteousQuest(api) {
   api.onNpcClick([ARCHEIO_NPC_ID], 3, handleArcheioTeleportOption);
   api.onCustomEvent("npc-dialogue:line", handlePagidaLine);
   api.onNpcDeath(handleNpcDeath);
-  api.onZoneEnter(PHILEAS_HOUSE_ZONE, handleHouseZoneEnter);
+  api.onZoneEnter(PHILEAS_HOUSE_ZONE, lookAroundHouse);
   api.onZoneEnter(CAVE_ZONE, handleCaveZoneEnter);
   api.onZoneExit(CAVE_ZONE, handleCaveZoneExit);
   api.onCustomEvent("player:bootstrap-complete", handleBootstrapComplete);

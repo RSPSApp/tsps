@@ -66,7 +66,7 @@ const ACTION = {
   COMPLETE: 'Iz9UXn',
   ARCHEIO_TELEPORT: 'CggcE8',
 };
-const HOUSE_ZONE = { minX: 1538, maxX: 1547, minY: 3567, maxY: 3574, levels: [0] };
+const HOUSE_ZONE = { minX: 1541, maxX: 1547, minY: 3567, maxY: 3574, levels: [0] };
 
 let transcriptCalls = [];
 const originalStartTranscript = runtime.startTranscript;
@@ -178,6 +178,12 @@ function makePlayer() {
   return freeToAct(player);
 }
 
+/** The delays themselves are played with real packets in tale-of-the-righteous-house.test.cjs. */
+class InstantTask {
+  constructor(key, ticks, run) { this.run = run; }
+}
+const instantTasks = { CountdownTask: InstantTask, TaskManager: { submit: (task) => task.run(), cancelTasks: noop } };
+
 function harness() {
   const events = new Map();
   const variants = [];
@@ -222,7 +228,7 @@ function harness() {
     return npc;
   };
   const api = new Proxy({
-    core: { ...core, CountdownTask: undefined, TaskManager: undefined },
+    core: { ...core, ...instantTasks },
     persistAttribute: noop,
     registerArea: noop,
     onNpcDialogueVariant: (handler) => variants.push(handler),
@@ -468,6 +474,7 @@ test('the complete registered mandatory route reaches stage 17 and completion wi
   assert.equal(h.stage(), 15);
   assert.equal(h.variant(NPC.LORD), 'finishing-up-reporting-to-lord-shayzien-talking-to-lord-shayzien-again');
 
+  Object.assign(h.player, { getHitpoints: () => 10, isDyingReturn: () => false, isTeleportingReturn: () => false });
   h.player.setLocation(1542, 3571, 0);
   h.enterZone();
   assert.equal(h.stage(), 16);

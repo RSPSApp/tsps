@@ -153,6 +153,27 @@ landing cannot bypass either required gate. This retains existing shared floor
 item policy; it does not implement a new item-loss rule from the unverified
 in-cave warning.
 
+**Public recordings: Phileas' trashed house.** "Err, this doesn't look good. I'd better tell Lord Shayzien." and varbit 6358 = 16 come the tick after the player steps inside, in all
+five public recordings that show it (normal worlds, revision 243). The door is on the east side of 1540,3570, and nobody saw anything
+while standing at it for up to four ticks after it opened. The first tile inside is 1541.
+
+| | opens the door | inside | the line and the stage |
+| --- | --- | --- | --- |
+| [44d8e050](https://rsprox.com/recordings/44d8e050b28d435994838b4c3f8d6dbf/?from=2078&to=2090#t2084) | t2080 | t2083, 1542,3570 | t2084 |
+| [4489e72b](https://rsprox.com/recordings/4489e72b748545f59b1bfe4957adf49f/?from=3676&to=3690#t3683) | t3679 | t3682, 1542,3570 | t3683 |
+| [fbaa54ea](https://rsprox.com/recordings/fbaa54ea908c4aa683981e972b6369d3/?from=309&to=320#t317) | t311 | t316, 1542,3570 | t317 |
+| [be1e80f4](https://rsprox.com/recordings/be1e80f43c344a03bb0a57572c8a9f60/?from=484&to=495#t491) | t486 | t490, 1542,3570 | t491 |
+| [47cb7ca3](https://rsprox.com/recordings/47cb7ca3962f4eb3be3ced2916a2cf40/?from=412&to=422#t418) | t413 | t417, 1541,3571 | t418 |
+
+Live also sets `busy` (12393) while the line is up, and sends the recent-quests varp 6230; ours does neither. The player's head animation is 589 on both. No public recording
+shows a player who does not stay, so the rest is ours:
+
+- A player who dies, logs out, is teleporting or is moved out of the room before the line comes has seen nothing, and sees it on the next visit.
+- A player who clicks back out before the line comes gets the stage, and the click closes the line at once. It is not said again; the
+  journal then says that the house has been trashed and that Lord Shayzien should hear of it.
+
+Covered by `server/tests/tale-of-the-righteous-house.test.cjs`.
+
 On death in the private visit, existing supply-pile, Ultimate Ironman and
 Graves-disabled rules still apply. New battle graves use the existing surface
 exit outside the crevice, as the Wiki specifies. Older shared in-cave graves

@@ -24366,7 +24366,8 @@
             "2026-11-24, main 74609edfe: The quest is aligned with two revision 242 captures (https://github.com/RSPSApp/tsps/pull/6109); the light creatures answer Attract and grow, carry and shrink as recorded, and the chasm rocks climb one tile (https://github.com/RSPSApp/tsps/pull/5875, https://github.com/RSPSApp/tsps/pull/5928). Verified by server/tests/tears-of-guthix-chasm.test.cjs, server/tests/tears-of-guthix.test.cjs, docs/quests/tears-of-guthix/README.md. Existing task statuses are unchanged.",
             "2026-12-19, branch fix/tears-of-guthix-start-base-skill-gates: Juna starts the quest for any player with 43 Quest Points; the start no longer refuses players below 49 Firemaking, 20 Mining or 20 Crafting (base levels). Source: https://oldschool.runescape.wiki/w/Tears_of_Guthix (Firemaking, Crafting and Mining are Boostable yes, Questreqstart no; no recording shows a refused start). Verified by server/tests/qh728-q113.test.cjs. Limits: the rock and bowl keep their boostable 20 Mining and 20 Crafting checks; no live run.",
             "2026-12-22, branch fix/dialogue-conditions-extra-lines: the stories of Nature Spirit and A New Leaf are told to Juna only once those quests are complete. server/tests/dialogue-condition-lines.test.cjs. Statuses unchanged.",
-            "2026-12-22, branch fix/tears-of-guthix-rsprox-parity: checked against seven normal-world runs on rsprox.com (rev 242 and 243). Juna wakes and sleeps as recorded. Ids and ticks in docs/quests/tears-of-guthix/README.md. Statuses unchanged."
+            "2026-12-22, branch fix/tears-of-guthix-rsprox-parity: checked against seven normal-world runs on rsprox.com (rev 242 and 243). Juna wakes and sleeps as recorded. Ids and ticks in docs/quests/tears-of-guthix/README.md. Statuses unchanged.",
+            "2026-12-22, branch fix/tears-of-guthix-lantern-rsprox-parity: a light creature more than 8 tiles away is too far to see the lantern, and from more than 10 the player walks to within 10 first (inferred from six refusals; rsprox.com 97d9f5be, 117ff6dd, 100229f7, rsprox.net 1698). Table in docs/quests/tears-of-guthix/README.md. Statuses unchanged."
           ],
           "taskDetails": [
             {
@@ -24637,9 +24638,11 @@
                   }
                 ],
                 "uncovered": [
-                  "On main: using the lantern beyond 8 tiles walks until within 8 tiles (live runs until within 10 tiles in 97d9f5be t569-t571 and 117ff6dd t16031/t16039, then refuses in place at 9-10 tiles in 100229f7 t456, 97d9f5be t575 and rsprox.net 1698 t6848).",
+                  "The lantern walks the player until within 10 tiles, then a creature more than 8 tiles away is refused. The 10 is inferred from six recorded refusals (after a run in 97d9f5be t569-t571 and 117ff6dd t16031/t16039, in place in 100229f7 t456, 97d9f5be t575 and rsprox.net 1698 t6848); no public recording states it.",
+                  "Known difference: at 117ff6dd t16046 live also ran 2 tiles for a creature 6 tiles away, probably to get it in sight. Ours does not ask for sight: the creature comes at once.",
                   "How near a player keeps Juna awake is only bounded: 3 tiles does, 5 does not. The 4 on main is our choice.",
-                  "The northbound crossing, Attract after the quest, the refusals for missing tools, levels or space, and a logout mid-crossing have no public recording."
+                  "The northbound crossing, the refusals for missing mining or chiselling tools, levels or space, and a logout mid-crossing have no public recording.",
+                  "Attract after the quest: rsprox.net 3308 (rev 234, Grid Master, While Guthix Sleeps complete) shows the refusal without the lantern (t171) and the menu a tick after the click (t436), both as on main. After this quest but before While Guthix Sleeps opens the way down it does nothing on main; no public recording shows that."
                 ]
               },
               {

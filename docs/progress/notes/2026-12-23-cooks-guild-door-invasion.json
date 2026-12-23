@@ -1,0 +1,8 @@
+{
+  "item": "World, NPCs & transport/Object interactions",
+  "note": "2026-12-23, branch fix/cooks-guild-door-invasion: the Cooks' Guild door in Defender of Varrock's invaded Varrock is walked through on the spot, with the guild's own rule. That the rule holds there too is ours. Verified by server/tests/cooks-guild-invasion-door.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/areas/CooksGuild.plugin.js",
+    "server/tests/cooks-guild-invasion-door.test.cjs"
+  ]
+}

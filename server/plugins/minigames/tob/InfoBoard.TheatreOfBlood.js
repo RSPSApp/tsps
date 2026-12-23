@@ -36,9 +36,9 @@ function damageOf(member) {
   return Object.values(member.rooms ?? {}).reduce((sum, stats) => sum + (stats.damage ?? 0), 0);
 }
 
-/** Who took part: the party at Verzik's defeat, else whoever is in the raid now. */
+/** Who took part: those in the raid at Verzik's defeat, else whoever is in it now. */
 function rosterOf(raid) {
-  return raid.roster ?? [...raid.members].map(([player, member]) => ({ name: Shared.displayName(player), member }));
+  return raid.roster ?? raid.takingPart();
 }
 
 /** The member with the most damage after the death penalty; null with nobody scored. */

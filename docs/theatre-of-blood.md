@@ -235,6 +235,7 @@ A barrier of a room the party has already left lets anyone through, and Verzik's
 - Inside means in a room or in the entrance's fade on the way in. Members who are logged out, or who never went in, don't keep it open; those who never went in leave the party where they are ("Your party has disbanded.").
 - Members who logged out return outside: with their items after a logout outside a fight, without them (in the retrieval chest) after one in a fight or the jail.
 - A member who never went in leaves the raid by logging out, by the notice board or by leaving Ver Sinhaza, and simply leaves the raid when it ends, keeping their place, hitpoints and fight (ours).
+- A raid's rooms and rewards are for the members who went in before Verzik's defeat, also those who died or are logged out since: the restore and lines of a won room, supply points and their average, Combat Achievements, the completion, the strategy table and a chest (ours: the Wiki is silent; the leader's warning at the entrance says anyone not ready "will be abandoned").
 - Each room is started by the party's leader; while the leader is logged out, by the next member inside in party order, and the leader leads again on returning (ours: recordings show "Your leader, …, must go first." but never a leader away).
 - Once a room is won, a member still in it isn't fighting, whatever room the party has reached: a relog there is safe and leads to the party's room. A member who dies there gets up in the party's room and is in it from then on.
 - The vault is no fight, and its chests are settled once per raid.
@@ -296,7 +297,7 @@ No capture shows any of this, so the menu's and the messages' words are ours. Th
 
 ## Spectating
 
-From the entrance without a party, or Abigaila (Lumbridge general store, the Grand Exchange): by a member's or spectator's name, or the most recent party; carrying nothing but an oculus orb, not poisoned or diseased (Wiki). A spectator sees the raid's area from the room's `spectate` tile, follows the party's rooms, can't attack and is put out when the raid ends. They leave by teleporting (our rule).
+From the entrance without a party, or Abigaila (Lumbridge general store, the Grand Exchange): by a member's or spectator's name, or the most recent party; carrying nothing but an oculus orb, not poisoned or diseased (Wiki). A spectator sees the raid's area from the room's `spectate` tile, follows the party's rooms, can't attack and is put out when the raid ends. They leave by teleporting (our rule) or by the HUD's Exit, and however they leave they are an ordinary player again from that tick.
 
 Not built: the rooms' "Arena: View" ledges (a loc with that option exists, id 8718), the camera's chatbox buttons, and the war table. The named-player Friends Only check uses the named participant or spectator's friends list. Recent Party retains its existing admission behavior; its privacy selection is not established here.
 

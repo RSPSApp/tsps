@@ -1,0 +1,7 @@
+{
+  "item": "Raids/Theatre of Blood",
+  "note": "2026-12-23, branch fix/theatre-raid-members: a raid's rooms, supply points, Combat Achievements, completion and chests are for the members who went in before Verzik's defeat, also those who died or lost connection on the way (ours; the Wiki is silent). A spectator is an ordinary player again however they leave. Verified by server/tests/theatre-raid-members.test.cjs in all three modes and parties of three in the running game, over the agent MCP. Task statuses are unchanged.",
+  "implementedIn": [
+    "server/tests/theatre-raid-members.test.cjs"
+  ]
+}

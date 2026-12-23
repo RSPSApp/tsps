@@ -25,7 +25,7 @@ const NatureOfferings = require("./woodcutting/NatureOfferings.Woodcutting");
 const TwitchersGloves = require("./woodcutting/TwitchersGloves.Woodcutting");
 const EntSeeds = require("./woodcutting/EntSeeds.Woodcutting");
 const FarmedRedwood = require("./farming/Redwood.Farming");
-const { pauseForLevelUp, modalPause, actionInterval, actionExperience, giveBonusItem } = require("./SkillActions");
+const { pauseForLevelUp, modalPause, scaledTicks, actionInterval, actionExperience, giveBonusItem } = require("./SkillActions");
 const SkillingTimer = require("./SkillingTimer");
 
 const DEFAULT_TREE_STUMP_ID = ObjectIds.TREE_STUMP_2;
@@ -1462,7 +1462,7 @@ function startWoodcutting(player, treeObject, tree, activeSessions) {
 function firstRollTick(player, tree) {
   const ready = SkillingTimer.readyAt(player, woodcuttingTick);
   if (ready !== undefined && ready >= woodcuttingTick) return ready;
-  return woodcuttingTick + (tree.firstRollTicks ?? FIRST_ROLL_DELAY_TICKS);
+  return woodcuttingTick + scaledTicks(pluginApi, "Woodcutting", tree.firstRollTicks ?? FIRST_ROLL_DELAY_TICKS);
 }
 
 /** `only`: a single player's session, rolled outside the task on the tick its timer runs out (startWoodcutting). */
@@ -1750,6 +1750,9 @@ function endWoodcuttingSession({ player }) {
 
 module.exports = {
   name: "Woodcutting",
+  config: {
+    "Woodcutting:tickRateMultiplier": require("./SkillActions").tickRateConfig("chopping attempts and splitting logs"),
+  },
   AXES_BEST_FIRST,
   TREES,
   description: "Woodcutting: chopping trees with the Forestry despawn timer, stump respawns, the logs-chopped tracker, bird's nest and ring drops, and Varlamore's ent seeds.",

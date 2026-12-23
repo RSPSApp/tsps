@@ -1341,7 +1341,10 @@ test("skills:action-interval: unanswered, a loop keeps its own pace; never under
   const emitter = { emitCustomEvent: (name, request) => seen.push([name, { ...request }]) };
   const player = character("pace", "main");
   assert.equal(actionInterval(emitter, player, Skill.MINING, "mine", 5), 5);
-  assert.deepEqual(seen, [["skills:action-interval", { player, skill: Skill.MINING, kind: "mine", ticks: 5 }]]);
+  assert.deepEqual(seen, [
+    ["skills:action-interval", { player, skill: Skill.MINING, kind: "mine", ticks: 5 }],
+    ["skills:action-scheduled", { player, skill: Skill.MINING, ticks: 5 }],
+  ]);
   assert.equal(actionInterval({ emitCustomEvent: (name, request) => (request.ticks = 0) }, player, Skill.MINING, "mine", 5), 1);
   assert.equal(actionInterval(null, player, Skill.MINING, "mine", 4), 4);
 });

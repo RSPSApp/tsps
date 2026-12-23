@@ -62,7 +62,7 @@ async function decline(t) {
 
 test("after the cutscene the recorded people wait, and each has their own talk", async (t) => {
   const f = await decline(t);
-  assert.equal(h.stage(f), 25);
+  assert.equal(h.stage(f), 26);
   for (const id of CUTSCENE) assert.ok(!find(f, id), `cutscene copy ${id} is gone`);
   for (const [id, [x, y]] of Object.entries(WAITING)) {
     const at = find(f, Number(id))?.getLocation();
@@ -76,7 +76,7 @@ test("after the cutscene the recorded people wait, and each has their own talk",
   const queen = await h.converse(f, () => h.talk(f, find(f, QUEEN)), [DECLINE]);
   assert.match(queen[0], /^Queen Zyanyi Arkan: .*, do you wish to travel with us to Cam Torum\?$/);
   assert.equal(queen.at(-1), "Queen Zyanyi Arkan: Very well, but let me know if you change your mind.");
-  assert.equal(h.stage(f), 25);
+  assert.equal(h.stage(f), 26);
 });
 
 test("they still wait for a player who leaves the basement and comes back, and the Queen still takes them", async (t) => {
@@ -95,7 +95,7 @@ test("they still wait for a player who leaves the basement and comes back, and t
   assert.deepEqual(tile(f), [1644, 9492, 0]);
   assert.deepEqual(await h.converse(f, () => h.talk(f, find(f, SERVIUS))), [SERVIUS_WAITS]);
   await h.talk(f, find(f, QUEEN));
-  for (let i = 0; i < 40 && h.stage(f) === 25; i++) {
+  for (let i = 0; i < 40 && h.stage(f) === 26; i++) {
     const line = h.shown(f);
     if (line?.who === "menu") await h.choose(f, "Yes, let's go.");
     else if (line) await h.continueLine(f);

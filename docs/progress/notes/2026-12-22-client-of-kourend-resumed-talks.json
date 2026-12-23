@@ -1,0 +1,4 @@
+{
+  "item": "Quests/Client of Kourend",
+  "note": "2026-12-22, branch fix/client-of-kourend-resumed-talks-rsprox-parity: a talk with Veos about his client that is cut short after the player agrees to the last task, or after the client takes Veos over, goes on from there instead of playing other lines or starting over; the possession is saved (veos_progress 6) and has live's journal text. From rsprox.com 68af9cfd89fc42c7ba5ec91a8eedd215 (revision 241, normal world), ticks 4997-5011 and 5391-5423. Inferred: the same for a talk closed later, and after a logout. Verified by server/tests/client-of-kourend-resumed-talks.test.cjs. Existing task statuses unchanged."
+}

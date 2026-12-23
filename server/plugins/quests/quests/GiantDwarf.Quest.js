@@ -1259,7 +1259,7 @@ const AXE_PICKUP_VARIANT = "an-axe-fit-for-a-king-talking-to-santiri-again-tryin
       }
       out = out.split("[number]").join(String(task.amount));
       out = out.replace("[copper ore/tin ore/clay/iron ore/silver ore/coal/gold ore/mithril ore]", task.name);
-      out = out.replace("[bronze/iron/steel/silver/gold/mithril]", task.name);
+      out = out.replace("[bronze/iron/steel/silver/gold/mithril]", task.name.replace(/ bar$/, ""));
     }
     const company =
       companyForNpc(npcId) ?? (VELDABAN_NPC_IDS.has(npcId) ? COMPANY_BY_ID.get(companyId(player)) : null);

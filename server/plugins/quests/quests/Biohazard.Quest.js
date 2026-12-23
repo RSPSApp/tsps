@@ -124,6 +124,13 @@ module.exports = function registerBiohazardQuest(api) {
 
   const FREE_GOWN_ATTRIBUTE = "biohazard:free-gown-given";
   const MET_JULIE_ATTRIBUTE = "biohazard:met-julie";
+  /**
+   * Omart has asked for a distraction: he and Jerico then speak of it (the Wiki's "after talking to Omart" and "again").
+   * biohazard_met_omart is set as he names the pigeons (74938f9aaa0948ed964b0af3a92708aa t18983).
+   */
+  const VARBIT_MET_OMART = 9104;
+  const MET_OMART_ATTRIBUTE = "biohazard:met-omart";
+  const OMART_PIGEONS_LINE = "I reckon some of Jerico's pigeons might help us out here.";
   const GIVEN_VIALS_ATTRIBUTE = "biohazard:given-vials";
   /** Refunded wrong-vial transactions, one entry per failed courier hand-over. */
   const CHANCY_REFUND_ATTRIBUTE = "biohazard:chancy-refunds";
@@ -678,19 +685,21 @@ module.exports = function registerBiohazardQuest(api) {
     return START_VARIANT;
   }
 
-  function jericoVariant(stage) {
+  const metOmart = (player, stage) => stage >= STAGE_USED_BIRD_FEED || Number(player.getAttribute(MET_OMART_ATTRIBUTE)) === 1;
+
+  function jericoVariant(stage, player) {
     if (stage >= STAGE_CLIMBED_LADDER) return "infiltrating-the-mourner-hq-talking-to-jerico-after-entering-west-ardougne";
     if (stage >= STAGE_RELEASED_PIGEONS) return "getting-started-talking-to-jerico-after-freeing-the-birds";
-    if (stage >= STAGE_USED_BIRD_FEED) return "getting-started-talking-to-jerico-after-talking-to-omart";
+    if (stage >= STAGE_SPOKEN_TO_JERICO && metOmart(player, stage)) return "getting-started-talking-to-jerico-after-talking-to-omart";
     if (stage >= STAGE_SPOKEN_TO_JERICO) return "getting-started-talking-to-jerico-again";
     return "getting-started-talking-to-jerico";
   }
 
-  function omartVariant(stage) {
+  function omartVariant(stage, player) {
     if (stage >= STAGE_GIVEN_DISTILLATOR) return "delivering-the-samples-talking-to-omart-after-returning-the-distillator";
     if (stage >= STAGE_CLIMBED_LADDER) return "getting-started-talking-to-omart-after-entering-west-ardougne";
     if (stage >= STAGE_RELEASED_PIGEONS) return "getting-started-talking-to-omart-after-freeing-the-birds";
-    if (stage >= STAGE_USED_BIRD_FEED) return "getting-started-talking-to-omart-talking-to-omart-again";
+    if (metOmart(player, stage)) return "getting-started-talking-to-omart-talking-to-omart-again";
     return "getting-started-talking-to-omart";
   }
 
@@ -745,10 +754,10 @@ module.exports = function registerBiohazardQuest(api) {
       if (stage < STAGE_STARTED && !plagueCityComplete(player)) return null;
       return elenaVariant(stage, player);
     }
-    if (npcId === JERICO_NPC_ID) return jericoVariant(stage);
+    if (npcId === JERICO_NPC_ID) return jericoVariant(stage, player);
     if (OMART_NPC_IDS.has(npcId)) {
       // Crossing is an action at the end of the menu, not on opening it.
-      return omartVariant(stage);
+      return omartVariant(stage, player);
     }
     if (KILRON_NPC_IDS.has(npcId)) {
       if (stage < STAGE_CLIMBED_LADDER) return null;
@@ -936,6 +945,13 @@ module.exports = function registerBiohazardQuest(api) {
       whenShown(request, () => {
         player.setAttribute(MET_JULIE_ATTRIBUTE, 1);
         player.getPacketSender().sendVarbit(VARBIT_MET_JULIE, 1);
+      });
+      return;
+    }
+    if (value.startsWith(OMART_PIGEONS_LINE)) {
+      whenShown(request, () => {
+        player.setAttribute(MET_OMART_ATTRIBUTE, 1);
+        player.getPacketSender().sendVarbit(VARBIT_MET_OMART, 1);
       });
       return;
     }
@@ -1575,6 +1591,7 @@ module.exports = function registerBiohazardQuest(api) {
   function handleLogin({ player }) {
     refreshQuestList(player);
     player.getPacketSender().sendVarbit(VARBIT_FREE_CLOTHES, Number(player.getAttribute(FREE_GOWN_ATTRIBUTE)) === 1 ? 1 : 0);
+    player.getPacketSender().sendVarbit(VARBIT_MET_OMART, Number(player.getAttribute(MET_OMART_ATTRIBUTE)) === 1 ? 1 : 0);
     player.getPacketSender().sendVarbit(VARBIT_MET_JULIE, Number(player.getAttribute(MET_JULIE_ATTRIBUTE)) === 1 ? 1 : 0);
   }
 
@@ -1634,6 +1651,7 @@ module.exports = function registerBiohazardQuest(api) {
 
   api.persistAttribute(FREE_GOWN_ATTRIBUTE, 0);
   api.persistAttribute(MET_JULIE_ATTRIBUTE, 0);
+  api.persistAttribute(MET_OMART_ATTRIBUTE, 0);
   api.persistAttribute(GIVEN_VIALS_ATTRIBUTE, "");
   api.persistAttribute(CHANCY_REFUND_ATTRIBUTE, "");
 

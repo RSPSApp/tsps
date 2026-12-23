@@ -27,6 +27,8 @@ below are that recording's. `Biohazard.Quest.js` follows it:
   a8eb6d76 t543), 10 → 12 with the box "The chemist gives you some touch paper." (3dbbd0ed t1163), 14 → 15 on Elena's
   "Yes. King Lathas of East Ardougne." (a8eb6d76 t1861); a player who leaves sooner has the talk again.
   The chemist's second touch paper "falls to ground with full inventory" (the Wiki's transcript).
+- **After Omart.** Once he has named Jerico's pigeons (still stage 2; biohazard_met_omart 9104, 74938f9a t18983), both speak of the distraction: the Wiki's
+  "Talking to Omart again" and "Talking to Jerico after talking to Omart".
 - **Boxes.** Every Wiki `{{tbox}}` line is a message box (229) or, with the Wiki's picture, an
   item box (193, or 11 for Elena's sample and broline); its `{{mes}}` lines are chat ("The pigeons
   don't want to leave.", the gas mask/gown/trapdoor refusals, the empty cupboard and crate).

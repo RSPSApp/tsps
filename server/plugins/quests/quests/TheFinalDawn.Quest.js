@@ -716,8 +716,12 @@ module.exports = function registerTheFinalDawnQuest(api) {
     recoveryAttribute: SERMON_EXIT_ATTRIBUTE,
     onEnd: (player, scene, logout) => scene.rules.afterEnd?.(logout),
   });
-  // Only the trap's own lines lead to its end, which lets the player go: no other click may close one.
-  holdSceneClicks(api, (player) => Scenes.get(player)?.name === "safehouse-trap");
+  // Only their own lines lead to the end of the trap, which lets the player go, and of Janus' interrogation, which gives the
+  // camera back: no other click may close one. The talk after the interrogation can be left as any other.
+  holdSceneClicks(api, (player) => {
+    const name = Scenes.get(player)?.name;
+    return name === "safehouse-trap" || (name === "janus-interrogation" && player.getMovementQueue().isMovementBlocked());
+  });
   let quest;
 
   // ==========================================================================

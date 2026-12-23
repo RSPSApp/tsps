@@ -17,7 +17,7 @@ before(async () => {
   await h.setup([[2598, 3084], [3315, 2778], [2795, 3420], [3609, 3186], [3522, 3357], [3572, 3331], [3391, 3480], [3617, 3530],
     [3378, 2792], [3340, 2725], [3412, 2848], [3437, 9245], [3400, 9248], [2809, 3354], [3158, 3430], [2333, 4646], [1465, 9632],
     [1615, 4828], [2647, 3221], [3107, 9563], [3214, 3425], [3281, 2772], [3290, 2804], [3511, 2970], [3306, 9199], [3087, 9260], [2958, 5809], [2081, 5344],
-    [3277, 9171], [1650, 3093], [3222, 3218], [1684, 2974]], { definitions: true });
+    [3277, 9171], [1650, 3093], [1650, 9493], [3601, 9484], [3222, 3218], [1684, 2974]], { definitions: true });
   api = h.PM.createApi("QuestSceneClicksTest");
   // The world tick's part the harness leaves out: a scene's own NPCs near the player, and their walks.
   const tick = h.tick;
@@ -142,6 +142,8 @@ const SCENES = [
     items: ["HOLY_SYMBOL_3"], start: ceremony },
   { name: "The Final Dawn, the safe house trap", key: "the_final_dawn", at: [1651, 3094, 0], stage: 22, done: 23, held: 10, quests: ["the_heart_of_darkness"],
     items: ["EMPTY_SACK", "MAKESHIFT_BLACKJACK"], start: safehouse },
+  { name: "The Final Dawn, Janus' interrogation", key: "the_final_dawn", at: [1644, 3092, 0], stage: 24, done: 25, held: 8, quests: ["the_heart_of_darkness"],
+    start: (f) => h.clickObject(f, 56512, [1643, 3092]) },
   { name: "Misthalin Mystery, the first night", key: "misthalin_mystery", at: [1615, 4828, 0], stage: 15, done: 20, held: 21,
     start: (f) => { h.PM.emitPlayerLogin({ player: f.player, username: f.player.getUsername(), isNewAccount: false }); } },
   { name: "Perilous Moons, the Eclipse Moon", key: "perilous_moons", at: [1465, 9632, 0], stage: 28, done: 29, held: 3, attributes: { "moons-of-peril:no-warning": true },
@@ -334,6 +336,33 @@ test("Temple of the Eye, the arrival: a move out leaves nothing of the scene on 
     WAYS_OUT["a move out"](f);
     h.ticks(f, AFTER_TICKS);
     await isFree(f, when);
+  }
+});
+
+test("Temple of the Eye: a death in the arrival, the vision, the rift's opening or its closing lets the player go", async (t) => {
+  const scene = SCENES.find((entry) => entry.key === "temple_of_the_eye"), PERSTEN = 11438, GREAT_GUARDIAN = 11456, MEDIUM_CELL = 70;
+  const login = (f) => {
+    h.PM.emitPlayerLogin({ player: f.player, username: f.player.getUsername(), isNewAccount: false });
+    h.ticks(f, 3);
+  };
+  const temple = { key: scene.key, at: [3601, 9484, 0] };
+  const vision = { ...temple, stage: 105, start: (f) => { login(f); action(PERSTEN, "Wc3Ys0")(f); } };
+  const closing = { ...temple, stage: 115, items: ["ELEMENTAL_GUARDIAN_STONE"], start: async (f) => {
+    f.player.setAttribute("temple-of-the-eye:tutorial", MEDIUM_CELL);
+    login(f);
+    await h.talk(f, [...h.core.World.getNpcs()].find((npc) => npc?.getId() === GREAT_GUARDIAN && npc.getOwner?.() === f.player));
+  } };
+  for (const [from, line, stage] of [[scene, /^Where are we\?/, 95], [vision, /^Saradomin be with you\./, 105], [vision, /^Persten!/, 110], [closing, /^We are safe, for now\./, 120]]) {
+    const f = await begin(t, from);
+    f.player.setAttribute(MET_DEATH, true);
+    for (let i = 0; i < 400 && !line.test(h.shown(f)?.text ?? ""); i++) await step(f, from);
+    assert.match(h.shown(f)?.text ?? "", line);
+    assert.equal(inScene(f), true);
+    WAYS_OUT["a death"](f);
+    h.ticks(f, AFTER_TICKS);
+    assert.equal(h.stage(f), stage);
+    assert.equal(f.player.getPrivateArea(), null, "it does not pull them back");
+    await isFree(f, String(line));
   }
 });
 

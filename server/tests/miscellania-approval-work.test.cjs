@@ -234,6 +234,24 @@ test("killing a Miscellania civilian costs 6, an Etceteria Skraeling nothing", a
   }
 });
 
+test("a felling axe's chop that gives no log gives no approval", async (t) => {
+  const random = Math.random;
+  t.after(() => { Math.random = random; });
+  for (const [id, at, log] of [[9036, [2593, 3893], "TEAK_LOGS"], [9034, [2607, 3895], "MAHOGANY_LOGS"]]) {
+    const f = actor(t, standBeside(id, at), { royalTrouble: true });
+    f.inv.add(new core.Item(I.RUNE_FELLING_AXE, 1));
+    f.inv.add(new core.Item(I.FORESTERS_RATION, 50));
+    Math.random = () => 0.19; // under the ration's one in five, over the tree's one in eight to fall
+    await send(f, { type: "object_option", id, x: at[0], y: at[1], clickType: optionOf(id, "Chop down") });
+    for (let i = 0; i < 100 && f.inv.getAmount(I.FORESTERS_RATION) > 48; i++) tick(f);
+    Math.random = random;
+    assert.ok(f.inv.getAmount(I.FORESTERS_RATION) <= 48, "two chops with a ration");
+    assert.equal(f.inv.getAmount(I[log]), 0);
+    assert.equal(approval(f.player), 60, log);
+    core.TaskManager.cancelTasks(f.player.getIndex());
+  }
+});
+
 test("each teak and mahogany log cut on Etceteria raises approval by 1 after Royal Trouble", async (t) => {
   for (const [id, at, log] of [[9036, [2593, 3893], "TEAK_LOGS"], [9034, [2607, 3895], "MAHOGANY_LOGS"]]) {
     for (const royalTrouble of [true, false]) {

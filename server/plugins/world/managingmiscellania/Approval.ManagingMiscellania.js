@@ -25,7 +25,10 @@ function raise(player, amount) {
   Common.getApi().emitCustomEvent("miscellania:approval-changed", { player, value: Common.favour(player), max: Common.DATA.favourMax });
 }
 
-/** Theft and killing. The Wiki gives no floor for these (its 25% is the daily fall's), so ours is 0. */
+/**
+ * Theft and killing. Ours: a floor of 0. The Wiki's range is 25% to 100%, but it names no floor for these, and its
+ * Bottle of the endless night page has ratings stored below 25%.
+ */
 function lower(player, amount) {
   Common.catchUp(player);
   Common.setFavour(player, Math.max(0, Common.favour(player) - amount));
@@ -57,8 +60,9 @@ function onGem({ player, itemId }) {
   raise(player, 2);
 }
 
-function onChopped({ player, logId }, random = Math.random) {
-  if (!eligible(player)) return;
+/** `logAmount` 0 is a felling axe's chop on Forester's rations that gave no log; the Wiki's approval is per log. */
+function onChopped({ player, logId, logAmount }, random = Math.random) {
+  if (logAmount === 0 || !eligible(player)) return;
   const i = Common.items();
   if (logId === i.MAPLE_LOGS) {
     if (random() < 0.5) raise(player, 1);

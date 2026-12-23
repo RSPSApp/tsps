@@ -290,6 +290,7 @@ function createStash({ source, attribute, keepEffects = false, onHeld = () => {}
       skills.setExperiences(skill, experience, false);
       skills.setCurrentLevel(skill, level, true);
     });
+    source.core.Spell.endSpellbookSwap(player); // One cast in the game: left running, it would turn their own book Lunar later.
     const book = MagicSpellbook[stash.spellbook] ?? MagicSpellbook.NORMAL;
     player.setSpellbook(book);
     player.getPacketSender().sendTabInterface(6, book.getInterfaceId());

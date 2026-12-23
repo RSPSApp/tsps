@@ -136,6 +136,33 @@ test("Last Man Standing: the spell a player autocasts is held with their things,
   theirs(f.player);
 });
 
+test("Last Man Standing: a Spellbook Swap cast in a game ends with it, and never turns the player's own book Lunar", async (t) => {
+  const { core } = h;
+  const { MagicSpellbook, ItemIdentifiers: I } = core;
+  const fs = [actor(t, LMS_LOBBY), actor(t, LMS_LOBBY), actor(t, LMS_LOBBY)];
+  const [{ player }] = fs;
+  player.setSpellbook(MagicSpellbook.ANCIENT);
+  await enterLms(fs);
+  const quests = require("../plugins/quests/QuestRuntime").getRegisteredQuests();
+  for (const key of ["lunar_diplomacy", "dream_mentor"]) {
+    const quest = quests.find((entry) => entry.key === key);
+    quest.setStage(player, quest.completionValue);
+  }
+  const game = new (lms("Match").Game)(fs.map((entry) => entry.player), lms("Common").data.modes.find((mode) => mode.key === "casual"));
+  game.start();
+  h.ticks(fs[0], 3);
+  player.getSkillManager().setMaxLevels(core.Skill.MAGIC, 99, false).setCurrentLevel(core.Skill.MAGIC, 99, false);
+  player.setSpellbook(MagicSpellbook.LUNAR);
+  player.getInventory().resetItems();
+  for (const rune of [I.ASTRAL_RUNE, I.COSMIC_RUNE, I.LAW_RUNE]) player.getInventory().add(new core.Item(rune, 10), false);
+  core.LunarSpells.handleSelf(player, "spellbook swap", 2);
+  assert.equal(player.getSpellbook() === MagicSpellbook.NORMAL, true, "control: swapped in the game");
+  game.forfeit(player);
+  h.ticks(fs[0], 8);
+  core.Spell.endSpellbookSwap(player); // As the next cast, or two minutes, would.
+  assert.equal(player.getSpellbook() === MagicSpellbook.ANCIENT, true, "their own book");
+});
+
 test("Last Man Standing: a save in a game holds no poison or venom from it, and one in the waiting area holds the player's own", async (t) => {
   const { CombatFactory } = require("../dist/game/content/combat/CombatFactory");
   const fs = await lmsGame(t);

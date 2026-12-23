@@ -447,6 +447,10 @@ module.exports = function registerMonkeyMadnessIIQuest(api) {
   // Ours: the free tile beside the rowboat's guard (2693,2784); no source shows where the boat puts the player down.
   const ROWBOAT_LANDING = new Location(2694, 2784, 0);
   const LAB_ENTRY = new Location(2207, 5447, 0);
+  // The laboratory's destroyed copy, map square 45_142 (Wiki), with its passage (28683) at (2911,9093): the same tile
+  // beside the passage as in the laboratory.
+  const HUNTER_AREA_ENTRY = new Location(2911, 9095, 0);
+  const HUNTER_AREA_MIN_X = 2880;
   // The free tile before the passage in Kruk's Dungeon (28813 at 2510,9213).
   const LAB_PASSAGE_LANDING = new Location(2510, 9212, 1);
   // Quest Helper: the stunted gorilla stands in the holding area on the ground floor (25369 at 2213,5464).
@@ -1527,7 +1531,7 @@ module.exports = function registerMonkeyMadnessIIQuest(api) {
     if (LAB_PASSAGE_IDS.has(objectId) && option === "Enter") {
       event.handled = true;
       const location = event.location ?? {};
-      if ((location.y ?? 0) > 9000) {
+      if ((location.y ?? 0) > 9000 && (location.x ?? 0) < HUNTER_AREA_MIN_X) {
         enterLab(player);
       } else {
         player.moveTo(LAB_PASSAGE_LANDING.clone());
@@ -1672,7 +1676,8 @@ module.exports = function registerMonkeyMadnessIIQuest(api) {
     const lostPaw = stage === STAGE_KRUK_KILLED && !ownsItem(player, KRUKS_PAW_ITEM);
     // From Garkor's order on the way to the laboratory stays open until its work is done.
     const toLab = stage >= STAGE_GARKOR_LAB && stage < STAGE_GARKOR_AFTER_LAB;
-    if (stage === STAGE_ARCHER_ASKED || lostPaw || toLab) {
+    // Wiki (Maniacal monkey (Hunter)): after the quest the same way leads to the hunter area.
+    if (stage === STAGE_ARCHER_ASKED || lostPaw || toLab || stage >= STAGE_COMPLETE) {
       api.sendMultiChatboxPrompt(player, "Enter the hidden trapdoor?", "Yes.", () => {
         player.moveTo(DUNGEON_ENTRY);
         player.sendMessage("You enter the Ape Atoll dungeon.");
@@ -1705,6 +1710,10 @@ module.exports = function registerMonkeyMadnessIIQuest(api) {
     if (stage >= STAGE_LAB_ARRIVED && stage < STAGE_GARKOR_AFTER_LAB) {
       player.moveTo(LAB_ENTRY);
       if (stage === STAGE_LAB_ARRIVED) spawnLabGorillas(player);
+      return;
+    }
+    if (stage >= STAGE_COMPLETE) {
+      player.moveTo(HUNTER_AREA_ENTRY.clone());
       return;
     }
     player.sendMessage("You see a long passage ahead.");

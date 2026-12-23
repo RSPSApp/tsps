@@ -1392,7 +1392,8 @@ export class ClientConnection {
               const handled = InterfaceActionClickOpcode.handle(this.player, actionPacket.widgetId, actionPacket.buttonNum, {
                 groupId: actionPacket.groupId,
                 childId: actionPacket.childId,
-                opId: actionPacket.opId,
+                // IF_BUTTON1 to 10 carry the option clicked as buttonNum alone.
+                opId: actionPacket.opId ?? actionPacket.buttonNum,
                 itemId: actionPacket.itemId,
                 slot: actionPacket.slot,
                 option: actionPacket.option,

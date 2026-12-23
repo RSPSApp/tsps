@@ -289,6 +289,18 @@ module.exports = function registerQueenOfThievesQuest(api) {
   const hasStew = (player) => held(player, STEW_ITEM_ID) || held(player, STEW_ITEM_ID_2);
   const hasLetter = (player) => held(player, LETTER_ITEM_ID);
 
+  // The chat animation live sends with each line, by speaker and words: five public rsprox.com recordings
+  // (docs/quests/the-queen-of-thieves/README.md), which agree on every line they show. A line repeated in a talk
+  // none of them shows gets the same head there (inferred).
+  const CHATHEADS = require("../data/queen-of-thieves-chatheads.json");
+
+  /** Only for this quest's page: the player says "Hello." or "Okay." with another head elsewhere. */
+  function recordedHead({ playing, step, definition }) {
+    if (playing?.page !== PAGE) return undefined;
+    if (typeof step.player === "string") return CHATHEADS.player[step.player];
+    return CHATHEADS[step.speaker ?? definition?.getName?.()]?.[step.npc ?? step.text];
+  }
+
   function takeStew(player) {
     if (held(player, STEW_ITEM_ID)) {
       player.getInventory().deleteNumber(STEW_ITEM_ID, 1);
@@ -368,6 +380,7 @@ module.exports = function registerQueenOfThievesQuest(api) {
   function handleDialogueLine(event) {
     const text = String(event.text ?? "");
     const player = event.player;
+    event.expression = recordedHead(event) ?? event.expression;
     const queen = [THE_QUEEN_OF_THIEVES_NPC_ID, LADY_SHAUNA_NPC_ID].includes(event.npcId);
     if (queen && text === "Looking for your reward, idiot? Take it and get lost." && lostMemoirPage(player)) {
       chain(event, "after", () => {

@@ -305,6 +305,13 @@ Two quest plugins handled a loc by id alone, so every placement of it went to th
 
 The sync had left these ladders and tunnels alone as another plugin's. With the quests fixed, the captures cover them.
 
+**Dragon Slayer II** did the same with a loc that has one placement: it answered every click on the Shayzien Crypts' entrance
+(32403) and refused outside Camorra's step, so nobody could enter the crypts, which are open to everyone
+([Wiki](https://oldschool.runescape.wiki/w/Shayzien_Crypts?oldid=15419251)). It now takes the click only on
+Camorra's step, while the player doesn't hold his key piece. The entrance and the ladder out (32401) have rows added by
+hand, with a `source` on each: rsprox's LOC search finds neither in any recording (2026-12-23), so the landings are the
+agent `transports.json`'s and the timing is ours.
+
 ## The Karamja volcano
 
 The Karamja and TzHaar plugins skipped the volcano dungeon: the rocks went straight to the TzHaar city, and the city's exit straight to the surface. Now it goes as in the game:

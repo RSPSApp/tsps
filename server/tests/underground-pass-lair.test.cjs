@@ -708,3 +708,48 @@ test("a bridge jumped southwards faces south: ForceMovement direction 2, sent as
   H.ticks(f, 3);
   assert.deepEqual(H.xy(f.player.getLocation()), [2162, 4662, 1]);
 });
+
+/** Into the temple for the first time: Iban speaking and the player held (t5709). */
+async function inSpeech(t) {
+  const f = player(t, { stage: STAGE.CHEST, bits: (1 << BIT.READ_IBAN_BOOK) | ALL_ELEMENTS, at: [2144, 4648, 1], items: [ITEM.DOLL],
+    worn: [ITEM.ZAMORAK_TOP, ITEM.ZAMORAK_BOTTOM] });
+  await H.objectOption(f, 3333, [2143, 4648]);
+  H.ticks(f, 6);
+  assert.equal(f.player.getPacketSender().getChatboxGroupId(), 231, "Iban's line is up");
+  assert.equal(f.player.getPacketSender().isChatboxHeld(), true, "without a continue (t5709: events=[])");
+  return f;
+}
+
+test("a click on the well during Iban's speech leaves his line up until it ends (#8322)", async (t) => {
+  const f = await inSpeech(t);
+  await H.objectOption(f, LOC.ALTAR, [2136, 4647]);
+  H.ticks(f, 10);
+  assert.equal(f.player.getPacketSender().getChatboxGroupId(), 231);
+  H.ticks(f, 10);
+  assert.equal(f.player.getPacketSender().getChatboxGroupId(), -1, "closed with the hold (t5733)");
+  assert.equal(f.player.getMovementQueue().isMovementBlocked(), false);
+});
+
+test("the doll searched during Iban's speech closes his line and does nothing else; afterwards it is searched (#8322)", async (t) => {
+  const f = await inSpeech(t);
+  const slot = f.player.getInventory().getSlotForItemId(ITEM.DOLL);
+  const search = () => f.connection.dispatch([{ type: "widget_action", widgetId: 149 << 16, groupId: 149, childId: 0, buttonNum: 2, slot, itemId: ITEM.DOLL }]);
+  await search();
+  H.ticks(f, 1);
+  assert.equal(f.player.getPacketSender().getChatboxGroupId(), -1);
+  assert.ok(!texts(f).includes("You carefully search the doll..."));
+  H.ticks(f, 18);
+  await search();
+  H.ticks(f, 1);
+  assert.ok(texts(f).includes("You carefully search the doll..."));
+});
+
+test("opening the history of Iban is enough for the brew: no page has to be turned (t4459; #8322)", async (t) => {
+  const f = player(t, { stage: STAGE.CHEST, at: [2357, 9799, 0], items: [ITEM.OLD_JOURNAL, ITEM.DWARF_BREW, ITEM.DOLL] });
+  await f.connection.dispatch([{ type: "widget_action", widgetId: 149 << 16, groupId: 149, childId: 0, buttonNum: 2,
+    slot: f.player.getInventory().getSlotForItemId(ITEM.OLD_JOURNAL), itemId: ITEM.OLD_JOURNAL }]);
+  H.ticks(f, 1);
+  await H.useOnObject(f, ITEM.DWARF_BREW, LOC.TOMBS[0], [2356, 9800]);
+  H.ticks(f, 3);
+  assert.ok(texts(f).includes("You pour the brew over the tomb."));
+});

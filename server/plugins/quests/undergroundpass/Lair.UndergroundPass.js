@@ -751,8 +751,7 @@ function register(api, common) {
       execute: () => {
         new api.core.NpcDialogue(0, NPC.IBAN,
           "The doll? You mean to destroy Iban? No! I am the son of Zamorak! I can't die! And you... You are his slave now! Even if you kill me you will hear his calls forever! You have already fallen!",
-          "Iban", 617).send(player);
-        player.getPacketSender().sendString("", (231 << 16) | 5);
+          "Iban", 617).sendHeld(player);
       },
     }, true)));
     // No round until the speech's hold ends (t5733); its shout is then the recording's (t5735), and later
@@ -943,6 +942,10 @@ function register(api, common) {
 
   function itemAction(event) {
     const option = String(event.option ?? "").toLowerCase();
+    // Held in Iban's speech (or a fall), an item's option closes the box and does nothing else, as live
+    // (server/docs/dialogue-click-close.md, "Held boxes").
+    if ([ITEM.OLD_JOURNAL, ITEM.DOLL].includes(event.itemId) && ["read", "search"].includes(option)
+      && (held(event.player) || speaking.has(event.player))) { event.handled = true; return true; }
     if (event.itemId === ITEM.OLD_JOURNAL && option === "read") { event.handled = true; readJournal(event.player); return true; }
     if (event.itemId === ITEM.DOLL && option === "search") { event.handled = true; searchDoll(event.player); return true; }
     return undefined;

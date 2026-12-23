@@ -341,6 +341,11 @@ function clickedNpc(player: Player, packet: ClientMessages[number]): NPC | undef
 /** Clicks that walk the player somewhere, replacing their interaction. */
 const WALK_CLICKS = new Set<string>(["move", "world_map_click", "pathfind", "teleport"]);
 
+/** Clicks on an object or NPC, which leave a scene's held chat box open. */
+const SCENE_HELD_CLICKS = new Set<string>(["object_option", "npc_option", "item_on_object", "item_on_npc"]);
+const isSceneHeldClick = (packet: ReturnType<typeof decodeClientPackets>[number]): boolean => SCENE_HELD_CLICKS.has(packet.type)
+  || (packet.type === "inventory_use_on" && (packet.target.kind === "loc" || packet.target.kind === "npc"));
+
 const WORLD_INTERACTIONS = new Set([
   "move",
   "pathfind",
@@ -911,8 +916,12 @@ export class ClientConnection {
         const input = { player: this.player, packet, handled: false };
         PluginManager.emitCustomEvent("player:world-input", input);
         if (input.handled) continue;
+        // A scene holding the player keeps its chat box through a click on an object or NPC; an
+        // inventory option closes it (server/docs/dialogue-click-close.md, "Held boxes").
+        const canMove = this.player.getMovementQueue().getMobility().canMove();
+        const sceneKeepsChat = !canMove && isSceneHeldClick(packet) && this.player.getPacketSender().isChatboxHeld();
         if (
-          (packet.type !== "move" || this.player.getMovementQueue().getMobility().canMove()) &&
+          (packet.type !== "move" || canMove) && !sceneKeepsChat &&
           !(packet.type === "inventory_action" && EquipPacketListener.preservesInterfaceOnEquip(this.player))
         ) {
           this.player.closeInterruptibleInterfaces();

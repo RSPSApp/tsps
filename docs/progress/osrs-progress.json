@@ -24843,7 +24843,7 @@
               "npc:6241",
               "interface:461"
             ],
-            "verifiedCommit": "0a801bedb61cf9b40b2ea97a2428674939dbf6b5",
+            "verifiedCommit": "8ff8499aa19d0f7013804bc0fdcc1fb48f2c31b5",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "wikiConflicts": [],
             "captureRequest": {
@@ -24944,9 +24944,10 @@
                   }
                 ],
                 "uncovered": [
-                  "On main nearly every line has the default chat animation, and Holgart and Kennith have the head of the form they show (7324, 7789, 5070, 5063) where live sends the spawn's (5071, 6241, 5065).",
+                  "66 of the quest's 150 spoken lines are in no public recording read and keep the chat animation main had; that their NPC lines have the spawn's head too is inferred. Three more have an animation from a revision 242 recording that is not public.",
                   "Caroline, Holgart, Kennith, Bailey and Kent between steps, Bailey before Kent, a lost torch and a full inventory: no public recording found."
-                ]
+                ],
+                "notes": "The 81 lines in five public recordings now have live's chat animations, and Holgart and Kennith the spawn's head (5071, 6241, 5065) (#9689: 82ae8a2e t258-t918, 961aabd8 t1651-t2361, 342140e7 t4695-t5372, 53fafec2 t24772-t25598, dc66ff42 t13641-t14372)."
               },
               {
                 "id": "implement-objectives-and-world-interactions",

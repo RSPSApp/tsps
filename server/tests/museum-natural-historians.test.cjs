@@ -144,3 +144,32 @@ test("a logout during a lecture saves the player where they asked", async (t) =>
   assert.deepEqual(at(f), home);
   assert.equal(sceneNpcs(f).length, 0);
 });
+
+test("the tabs are closed during a lecture, and a drop clicked just before stays in the pack", async (t) => {
+  const COINS = 995, INVENTORY = 149, INVENTORY_TAB = (161 << 16) | 79;
+  const f = visit(t, NORTH, { [MET]: true });
+  const home = at(f);
+  f.player.getInventory().add(new h.core.Item(COINS, 50), false);
+  const sender = f.player.getPacketSender();
+  const closed = [], opened = [];
+  const close = sender.closeSubInterface.bind(sender), tab = sender.sendTabInterface.bind(sender);
+  sender.closeSubInterface = (id, ...rest) => { closed.push(id); return close(id, ...rest); };
+  sender.sendTabInterface = (slot, id, ...rest) => { opened.push(id); return tab(slot, id, ...rest); };
+  await h.talk(f, f.historian);
+  for (let i = 0; i < 40 && !inCopy(f); i++) {
+    const line = h.shown(f);
+    if (line?.who === "menu") await h.choose(f, "Tell me about lizards.");
+    else if (line) await h.continueLine(f);
+    else h.tick(f);
+  }
+  assert.equal(inCopy(f), true);
+  assert.ok(closed.includes(INVENTORY_TAB));
+  assert.ok(!opened.includes(INVENTORY));
+  const slot = f.player.getInventory().getItems().findIndex((item) => item?.getId() === COINS);
+  await f.connection.dispatch([{ type: "widget_action", widgetId: INVENTORY << 16, groupId: INVENTORY, childId: 0, buttonNum: 7, opId: 7, option: "Drop", slot, itemId: COINS }]);
+  h.ticks(f, 5);
+  assert.equal(f.player.getInventory().getAmount(COINS), 50);
+  assert.equal(inCopy(f), false);
+  assert.deepEqual(at(f), home);
+  assert.ok(opened.includes(INVENTORY));
+});

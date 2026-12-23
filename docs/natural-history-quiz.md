@@ -80,7 +80,7 @@ From the cache:
 
 - `vm_natural_historian_north`, `_south`, `_east` and `_west`: which historian belongs to which section.
 - `vm_natural_historian_cutscene` (6006) lectures, with one pose per animal (`vm_natural_historian_lizard_hop` and so on).
-- `vm_nathis_got_spiel` (3687): the introduction was heard. Twenty-one recordings (such as local 2818, rev 230) log in with
+- `vm_nathis_got_spiel` (3687): the introduction was heard. Recordings (such as local 2818, rev 230) log in with
   the whole quiz done and this bit still 0, so neither the quiz nor Orlando sets it.
 
 From the OSRS Wiki ([transcript](https://oldschool.runescape.wiki/w/Transcript:Natural_historian)):
@@ -96,3 +96,5 @@ Ours (no recording has a talk with a natural historian):
 - The fades, where everyone stands, which teacher and children come, and the private copy of the hall. The camera stays
   as the player has it, and the animals in the cases stay still.
 - The player ends up where they asked. Closing the chat ends the lecture.
+- The side tabs are closed during a lecture, as in recorded cutscenes, and nothing can be dropped in one: the copy goes
+  with whatever lies on its floor.

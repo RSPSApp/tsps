@@ -133,6 +133,7 @@ module.exports = function attach(api) {
     const rules = { barsFollowers: true, process: (mobile) => attend(mobile, player, state) };
     const scene = Scenes.open(player, "museum-lecture", HALL, rules, { instance: HALL_COPY, at: [...lecture.player, 0], exit: state.exit });
     Scenes.controls(player, true, true);
+    Scenes.hideTabs(player);
     for (const [id, x, y] of DATA.displays) Scenes.actor(scene, id, [x, y, 0]);
     state.historian = Scenes.actor(scene, lecturer, [...lecture.historian, 0], lecture.player);
     for (const [who, x, y] of lecture.audience) Scenes.actor(scene, visitors[who], [x, y, 0], lecture.historian);
@@ -169,15 +170,23 @@ module.exports = function attach(api) {
     Scenes.fade(player, false);
   }
 
-  /** The copy ended some other way: a logout, or something moved the player out. */
+  /** The copy is gone: after the lecture, or some other way (a logout, or something moved the player out). */
   function sceneEnded(player, scene, logout) {
-    if (!attending.delete(player) || logout) return;
-    Scenes.fade(player, false);
+    const cutShort = attending.delete(player);
+    if (logout) return;
+    Scenes.restoreTabs(player);
+    if (cutShort) Scenes.fade(player, false);
+  }
+
+  /** A drop clicked as the tabs close stays in the pack: the copy goes with whatever lies on its floor. */
+  function keepInLecture(event) {
+    if (Scenes.get(event.player)) event.handled = true;
   }
 
   api.persistAttribute(MET_ATTRIBUTE, false);
   api.onNpcDialogueVariant(selectVariant);
   api.onCustomEvent("npc-dialogue:line", onLine);
   api.onCustomEvent("npc-dialogue:action", onAction);
+  api.onItemDropPolicy(keepInLecture);
   api.onPlayerLogin(({ player }) => sendMet(player));
 };

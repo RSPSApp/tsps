@@ -1597,17 +1597,22 @@ module.exports = function registerTheWritingsOnTheWallQuest(api) {
     return true;
   }
 
-  /** The guards in Jensen's house: standing next to either one sends the player back to the cell (an unconfirmed guess; the Wiki gives no rule). */
+  /**
+   * The guards in Jensen's house: walking past the front of one sends the player back to the cell. Nobody is seen behind their backs: both
+   * recorded players (rsprox 923220, 923503) clicked the doorway at 1757,3775, one tile off guard two's back, on the way in. How far
+   * a guard sees ahead is a guess; no recording has anyone caught, and the Wiki gives no rule.
+   */
+  const GUARD_VIEWS = [["guard-one", TILES.guardOne, [-1, 0]], ["guard-two", TILES.guardTwo, [0, -1]]];
   const beingCaught = new WeakSet();
   function jensenGuards({ player }) {
     const here = player.getLocation();
     if (here.getZ() !== 0 || !inArea(here, JENSEN_HOUSE) || beingCaught.has(player)) return;
     const stage = stageOf(player);
     if (stage < STAGE_ESCAPED || stage >= STAGE_CELL_BLOOD) return;
-    const guard = ["guard-one", "guard-two"].find((key, i) => {
-      const spot = [TILES.guardOne, TILES.guardTwo][i];
-      return Math.abs(here.getX() - spot.x) <= 1 && Math.abs(here.getY() - spot.y) <= 1;
-    });
+    const guard = GUARD_VIEWS.find(([, spot, facing]) => {
+      const dx = here.getX() - spot.x, dy = here.getY() - spot.y;
+      return Math.abs(dx) <= 1 && Math.abs(dy) <= 1 && dx * facing[0] + dy * facing[1] > 0;
+    })?.[0];
     if (!guard) return;
     beingCaught.add(player);
     // As footage shows it: the shout and the box together, then the fade into the cell.

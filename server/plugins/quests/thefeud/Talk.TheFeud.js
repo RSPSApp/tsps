@@ -29,8 +29,8 @@ module.exports = function createTalk(api, ids, state, script, hooks) {
   const carried = (player, id) => player.getInventory().getAmount(id);
   const has = (player, id, amount = 1) => carried(player, id) >= amount;
   const worn = (player, slot) => player.getEquipment().getItems()[slot]?.getId?.() ?? -1;
-  const owns = (player, id) => has(player, id) || (player.getBank?.()?.getAmount?.(id) ?? 0) > 0
-    || player.getEquipment().getItems().some((item) => item?.getId?.() === id);
+  /** Carried, worn or in any bank tab. */
+  const owns = (player, id) => api.core.Bank.owns(player, id);
   const free = (player) => player.getInventory().getFreeSlots();
   const take = (player, id, amount = 1) => player.getInventory().deleteNumber(id, amount);
   const give = (player, id, amount = 1) => giveReward(player, id, amount);

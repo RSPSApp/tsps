@@ -259,7 +259,7 @@ function recoverPreform(player) {
     const amount = container?.getAmount(Shared.ITEM.PREFORM) ?? 0;
     if (amount > 0) container.delete(Shared.ITEM.PREFORM, amount);
   }
-  Shared.api().emitCustomEvent("gravestones:delete", { player, itemId: Shared.ITEM.PREFORM });
+  Shared.api().emitCustomEvent("gravestones:discard", { player, itemIds: [Shared.ITEM.PREFORM] });
   Shared.set(player, Shared.VARBIT.PREFORM_STORED, 1);
 }
 

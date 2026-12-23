@@ -18,6 +18,7 @@ const Shield = require("../plugins/bosses/tormenteddemons/Shield.TormentedDemons
 const Temple = require("../plugins/bosses/tormenteddemons/Temple.TormentedDemons");
 const Combat = require("../plugins/bosses/tormenteddemons/Combat.TormentedDemons");
 const CombatAchievements = require("../plugins/bosses/tormenteddemons/CombatAchievements.TormentedDemons");
+const { withRolls } = require("./helpers/roll-hit.cjs");
 
 const core = PluginManager.getCoreApi();
 let gamevals = null;
@@ -122,13 +123,13 @@ function fakeDemon(x) {
 
 function fakeHit(attacker, combatType, damages) {
   const parts = damages.map((damage) => new core.HitDamage(damage, damage > 0 ? core.HitMask.RED : core.HitMask.BLUE));
-  return {
+  return withRolls({
     getAttacker: () => attacker,
     getCombatType: () => combatType,
     getHits: () => parts,
     updateTotalDamage() {},
     total: () => parts.reduce((sum, part) => sum + part.getDamage(), 0),
-  };
+  });
 }
 
 function land(npc, player, combatType, damages, entry) {

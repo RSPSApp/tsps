@@ -9,6 +9,7 @@ before(async () => {
 });
 
 const { PluginManager } = require('../dist/plugins/PluginManager');
+const { withRolls } = require('./helpers/roll-hit.cjs');
 const apiMethods = new Set(Object.keys(PluginManager.createApi('QuestTest')));
 const questTestButtons = new Map();
 const noopPacketSender = new Proxy({}, { get: (_target, key) => key === 'getVarbit' ? () => 0 : () => noopPacketSender });
@@ -444,7 +445,7 @@ test('completed Desert Treasure I players can ask Rasolo for a replacement Ring 
       adds: (id, amount) => items.set(id, (items.get(id) ?? 0) + amount),
       isFull: () => full,
     }),
-    getEquipment: () => ({ get: () => null }),
+    getEquipment: () => ({ get: () => null, getAmount: () => 0 }),
     getBanks: () => banks,
     sendMessage() {},
   };
@@ -462,7 +463,7 @@ test('completed Desert Treasure I players can ask Rasolo for a replacement Ring 
   assert.equal(reward.handled, true);
   assert.equal(items.get(ring), 1);
 
-  banks = [{ contains: id => id === ring }];
+  banks = [{ getAmount: id => Number(id === ring) }];
   assert.equal(condition({ player, npcId: api.core.NpcIdentifiers.RASOLO, text: 'If the player has a Ring of visibility in their inventory or bank:' }), true);
   assert.equal(condition({ player, npcId: api.core.NpcIdentifiers.RASOLO, text: 'If the player does not have a Ring of visibility in their inventory or bank, and has inventory space:' }), false);
 });
@@ -5895,6 +5896,7 @@ test('The Wyrd transcript action starts a private encounter with the cache-mappe
     damage,
     getTotalDamage() { return this.damage; },
     setTotalDamage(value) { this.damage = value; },
+    changeRolls(change) { this.damage = Math.floor(change(this.damage)); },
   });
   meleeMethod.hits = () => [combatHit(nextMeleeDamage)];
   magicMethod.hits = () => [combatHit(nextMagicDamage)];
@@ -7583,6 +7585,10 @@ test('DT2 enters the barricaded house through its ruins scene and restores Kason
     attrs.set('desert-treasure-ii:stranglewood-hideout',{defended:true,isDestroyed:()=>false,leave(){},postLeave(){},destroy(){}});
     logout({player});
     assert.deepEqual([player.tile.getX(),player.tile.getY(),player.tile.getZ()],[1193,3405,0],'logout leaves the instance at its public house');
+    assert.equal(attrs.get('desert-treasure-ii:vardorvis-progress'),18,'a later visit to the defended hideout keeps the chapter where it is');
+    attrs.set('desert-treasure-ii:vardorvis-progress',8);
+    attrs.set('desert-treasure-ii:stranglewood-hideout',{defended:true,isDestroyed:()=>false,leave(){},postLeave(){},destroy(){}});
+    logout({player});
     assert.equal(attrs.get('desert-treasure-ii:vardorvis-progress'),9,'a completed defense is retained');
   } finally { runtime.startTranscript = original; }
 });
@@ -7912,8 +7918,10 @@ test('Desert Treasure II requires both Stranglewood ingredients and defeating te
     add(npc) { this.entities.push(npc); }
     isDestroyed() { return false; }
     destroy() { this.destroyed = true; }
+    resolveObject(id, location) { return { id, location }; }
   }
   const queues = { add: [], remove: [] };
+  const doors = new Set([48725, 48724]);
   const core = {
     ...base.core, TemplatedInstanceArea: TestInstance,
     NPC: { create: (id, location) => ({
@@ -7921,6 +7929,8 @@ test('Desert Treasure II requires both Stranglewood ingredients and defeating te
       isNpc() { return true; }, getAsNpc() { return this; },
     }) },
     World: { getAddNPCQueue: () => queues.add, getRemoveNPCQueue: () => queues.remove },
+    GameObject: class { constructor(id, location) { this.id = id; this.location = location; } },
+    ObjectManager: { register: (object) => doors.add(object.id), deregister: (object) => doors.delete(object.id) },
   };
   const api = new Proxy(base, {
     get: (target, prop) => prop === 'core' ? core
@@ -7984,7 +7994,7 @@ test('Desert Treasure II requires both Stranglewood ingredients and defeating te
     const area = attrs.get('desert-treasure-ii:stranglewood-temple');
     assert.equal(area.width, 2);
     assert.equal(area.height, 5);
-    assert.deepEqual([p.location.x, p.location.y], [8198, 1616]);
+    assert.deepEqual([p.location.x, p.location.y], [8199, 1604], 'rsprox 1703 [3027]: 1183,9812, beside the stairs');
     // rsprox 1703 [3027]: two Strangled (12279, 12280) and Kasonde 12259 behind them, 28 -> 32.
     const attackers = area.entities.filter((npc) => npc.__dt2TempleEnemy);
     assert.deepEqual(attackers.map((npc) => npc.id), [N.STRANGLED_12, N.STRANGLED_13]);
@@ -8034,7 +8044,11 @@ test('Desert Treasure II requires both Stranglewood ingredients and defeating te
     const scene = attrs.get('desert-treasure-ii:stranglewood-temple');
     assert.notEqual(scene,confrontation,'rsprox 1703 [3974]: a new copy for the cutscene');
     assert.ok(scene.entities.some(npc=>npc.id===N.KASONDE_5),'Kasonde 12260 comes to meet the player');
-    for (let i = 0; i < 9; i++) core.TaskManager.process();
+    assert.deepEqual([...doors],[48729,48728],'rsprox 1703 [3974]: the Large doors, without their Open');
+    for (let i = 0; i < 4; i++) core.TaskManager.process();
+    assert.deepEqual([...doors],[48727,48726],'rsprox 1703 [3978]: open for him to walk through');
+    for (let i = 0; i < 5; i++) core.TaskManager.process();
+    assert.deepEqual([...doors],[48729,48728],'rsprox 1703 [3981]: and shut behind him');
     assert.equal(argued,true,'rsprox 1703 [3983]: the argument starts nine ticks after the move');
     giveSerum('4muMDK');
     assert.equal(counts.get(I.TEMPLE_KEY_3),0);
@@ -8515,13 +8529,14 @@ test('Desert Treasure II requires each medallion on its matching Vault statue an
   assert.equal(varbits.get(14862), 54);
   assert.equal(varbits.get(15132), 1);
   assert.equal(boxes.length, 1, 'the medallion shows in an objectbox');
-  // After the quest the vault still opens (rsprox 1827, 3168), with Smith gone.
+  // After the quest the door leads to the opened vault, not to the player's own copy (rsprox 1827, 3168).
   attrs.set('desert-treasure-ii:ancient-vault', null);
   quest.setStage(p, 12);
+  const travels = [];
+  base.onCustomEvent('loc-teleports:travel', (event) => travels.push(event));
   assert.equal(objectHooks[0]({ player: p, objectId: O.VAULT_DOOR_2, location: { x: 3511, y: 2970, z: 0 } }), true);
-  const after = attrs.get('desert-treasure-ii:ancient-vault');
-  assert.ok(after, 'the completed quest enters the vault');
-  assert.equal(after.entities.some((npc) => npc.id === 12291 || npc.id === 12292), false, 'no Smith after his betrayal');
+  assert.equal(attrs.get('desert-treasure-ii:ancient-vault'), null);
+  assert.deepEqual(travels.map(({ player, entry }) => [player === p, entry.id, entry.to]), [[true, O.VAULT_DOOR_2, [3161, 6431, 1]]]);
 });
 
 /** The finale's scenes run on the shared TaskManager: drop tasks other tests left behind, so one that throws cannot stall them. */
@@ -11487,7 +11502,8 @@ test('DT2 Lassar: ground items lie on both realms from arrival and leave togethe
   const before = h.ground.length;
   h.lassar.process({ player });
   assert.equal(h.ground.length, before, 'items already lying are not added again');
-  for (const handler of h.handlers.ground) handler({ player, groundItemId: I.BASIC_SHADOW_TORCH_SCHEMATIC, location: new h.core.Location(2353, 6367, 0) });
+  h.emit('ground-items:taken', { player, itemId: I.BASIC_SHADOW_TORCH_SCHEMATIC, groundItem: { getPosition: () => new h.core.Location(2353, 6367, 0) } });
+  h.give(I.BASIC_SHADOW_TORCH_SCHEMATIC);
   assert.equal(h.groundRemoved.at(-1)?.x, 2609, 'the material twin goes too');
   assert.equal(h.state().torchSchematicFound, true);
   h.lassar.process({ player });
@@ -12781,7 +12797,7 @@ test('Elite knights show adapting prayers, spend prayer on attacks and apply sev
  require('../plugins/quests/wgs/DarkSquall.WhileGuthixSleeps')({api,ATTRIBUTES:[],stage:()=>490});
  let icon;const npc={getId:()=>13463,getArea:()=>area,setHeadIcon:v=>icon=v,isNpc:()=>true};
  const p={isPlayer:()=>true,sendMessage(){}};
- function hit(type){let damage=20;const splat={getDamage:()=>damage,setDamage:d=>damage=d};modify({npc,hit:{getAttacker:()=>p,getCombatType:()=>type,getCombatMethod:()=>({attackSpeed:()=>4}),setTotalDamage:d=>damage=d,getHits:()=>[splat],updateTotalDamage(){}}});return damage;}
+ function hit(type){let damage=20;const splat={getDamage:()=>damage,setDamage:d=>damage=d};modify({npc,hit:withRolls({getAttacker:()=>p,getCombatType:()=>type,getCombatMethod:()=>({attackSpeed:()=>4}),setTotalDamage:d=>damage=d,getHits:()=>[splat],updateTotalDamage(){}})});return damage;}
  const {CombatType}=api.core;
  assert.equal(hit(CombatType.MELEE),0);assert.equal(icon,0);
  for(let i=0;i<100;i++)area.process(npc);assert.equal(hit(CombatType.MELEE),0,'waiting does not drain the knight’s prayer');
@@ -15397,7 +15413,9 @@ function lunarPlayer(api, { stage = 0, items = {}, attributes = {}, spellbook = 
       deleteNumber: (id, amount = 1) => inventory.set(id, Math.max(0, (inventory.get(id) ?? 0) - amount)),
       getFreeSlots: () => 28 - [...inventory.values()].filter((amount) => amount > 0).length,
     }),
+    getBanks: () => [],
     getEquipment: () => ({
+      getAmount: () => 0,
       get: (slot) => equipment.has(slot) ? { getId: () => equipment.get(slot) } : null,
       hasStaffEquipped: () => false,
     }),
@@ -15718,7 +15736,7 @@ test('after leaving the dream the Oneiromancer replaces the kindling and vial, a
     [170, 'after-talking-to-the-ethereal-being', 'mmhSS4'],
   ]) {
     const fixture = lunarPlayer(api, { stage });
-    fixture.player.getEquipment = () => ({ get: () => null, contains: (id) => id === LUNAR_STAFF, hasStaffEquipped: () => true });
+    fixture.player.getEquipment = () => ({ get: () => null, contains: (id) => id === LUNAR_STAFF, getAmount: (id) => Number(id === LUNAR_STAFF), hasStaffEquipped: () => true });
     assert.equal(variant({ player: fixture.player, npcId: ONEIROMANCER }), `visiting-the-dream-world-talking-to-the-oneiromancer-${slug}`);
     const event = { player: fixture.player, npcId: ONEIROMANCER, stepId, pages: [{ page: 'Lunar Diplomacy' }], handled: false };
     action(event);
@@ -18207,8 +18225,8 @@ test('DT2 aftermath answers the ring branch, speaks with live chatheads and move
   const farewell = line('Azzanadra', 'And on that note, I must leave you. Farewell.');
   farewell.after();
   assert.equal(spawned[1].graphic, 2390, 'Azzanadra leaves with spotanim 2390 before the scroll');
-  // Live leaves the sealed static rooms by teleport (rsprox 1703 t18138-18142); a logout there
-  // comes back at the vault entrance, at any finale step and after completion.
+  // Until the quest is done the static rooms have no way out on foot: a logout there comes back at
+  // the vault entrance, at any finale step.
   const location = (x, y, z) => new api.core.Location(x, y, z);
   const where = () => [player.location.getX(), player.location.getY(), player.location.getZ()];
   player.getLocation = () => player.location;
@@ -18225,8 +18243,7 @@ test('DT2 aftermath answers the ring branch, speaks with live chatheads and move
   quest.setStage(player, 12);
   player.location = location(3296, 6442, 0);
   handlers.playerLogin.forEach(hook => hook({ player }));
-  assert.deepEqual(where(), [3510, 2971, 0], 'after completion too');
-  assert.equal(varbits.get(15158), 0, 'dt2_hornroom is clear outside the chamber');
+  assert.deepEqual(where(), [3296, 6442, 0], 'a finished player walks out by its door, so the login leaves them there');
   assert.equal(varbits.get(15175), 1);
   player.location = location(3200, 3200, 0);
   handlers.playerLogin.forEach(hook => hook({ player }));
@@ -18900,7 +18917,7 @@ test('Elite Kinshra protection follows attack style and wears down on unblocked 
   require('../plugins/quests/wgs/DarkSquall.WhileGuthixSleeps')({...api.context,api,stage:()=>490});
   player.isPlayer=()=>true;
   const npc={getId:()=>13463,getArea:()=>area,isNpc:()=>true,setHeadIcon(){}};let amount=12,type=api.core.CombatType.MELEE;
-  const hit={getAttacker:()=>player,getCombatType:()=>type,setTotalDamage:n=>{amount=n;},getCombatMethod:()=>({attackSpeed:()=>4}),getHits:()=>[],updateTotalDamage(){}};
+  const hit=withRolls({getAttacker:()=>player,getCombatType:()=>type,setTotalDamage:n=>{amount=n;},getCombatMethod:()=>({attackSpeed:()=>4}),getHits:()=>[],updateTotalDamage(){}});
   modify({npc,hit});assert.equal(amount,0);
   type=api.core.CombatType.MAGIC;amount=12;modify({npc,hit});assert.equal(amount,12);
   for(let i=0;i<25;i++){type=i%2?api.core.CombatType.MAGIC:api.core.CombatType.MELEE;amount=12;modify({npc,hit});assert.equal(amount,12);}
@@ -21386,14 +21403,14 @@ test('DT2 Kasonde uses melee/ranged basics, healing, avoidable potions and pilla
   const {api:base,handlers}=mockApi();let cycle=0,lineOpen=false,Combat;const damage=[],removed=[],messages=[],prayers=[],venom=[];
   class Instance {
     constructor(){this.entities=[]}setChunk(){}enter(){}leave(){}postLeave(){}destroy(){}isDestroyed(){return false}
-    getBaseX(){return 8192}getBaseY(){return 1600}tile(x,y,z){return new base.core.Location(8192+x,1600+y,z)}add(n){this.entities.push(n)}
+    getBaseX(){return 8192}getBaseY(){return 1600}tile(x,y,z){return new base.core.Location(8192+x,1600+y,z)}add(n){this.entities.push(n)}resolveObject(){return null}
   }
   class Melee {type(){return base.core.CombatType.MELEE}}
   class Ranged {type(){return base.core.CombatType.RANGED}hits(){return ['ranged-hit']}}
   const core={...base.core,TemplatedInstanceArea:Instance,MeleeCombatMethod:Melee,RangedCombatMethod:Ranged,
     PendingHit:class{constructor(n,p,method){this.style=method.type()}},
     NPC:{create:(id,location)=>({id,location,hp:240,registered:false,setOwner(){},setOwnerOnly(){},getHitpoints(){return this.hp},getMaxHitpoints(){return 240},setHitpoints(v){this.hp=v},getLocation(){return this.location},moveTo(v){this.location=v},performAnimation(){},setScriptedMovement(v){this.scripted=v},isRegistered(){return this.registered},getCombat(){return {attack(){}}}})},
-    GameObject:class{constructor(id,tile){this.id=id;this.tile=tile}},ObjectManager:{deregister:o=>removed.push(o)},
+    GameObject:class{constructor(id,tile){this.id=id;this.tile=tile}},ObjectManager:{register(){},deregister:o=>removed.push(o)},
     World:{getProcessCycle:()=>cycle,getAddNPCQueue:()=>[],getRemoveNPCQueue:()=>[]},
     Projectile:class{sendProjectile(){}static createProjectile(){return {sendProjectile(){}}}},
     // The barricade's exact move lands at once here; the real task moves over two ticks.
@@ -21409,7 +21426,7 @@ test('DT2 Kasonde uses melee/ranged basics, healing, avoidable potions and pilla
     getCombat:()=>({getHitQueue:()=>({addPendingDamage:h=>damage.push(...h)})})};
   quest.setStage(p,7);handlers.objects.find(h => h.name === 'handleObjectInteraction')({player:p,objectId:core.ObjectIdentifiers.ENTRY_21,location:{x:1174,y:3428,z:0}});
   const area=attrs.get('desert-treasure-ii:stranglewood-temple'),boss=area.entities.find(n=>n.id===core.NpcIdentifiers.KASONDE_7);boss.registered=true;
-  const method=new Combat();assert.equal(method.attackSpeed(),3);assert.equal(method.hits(boss,p)[0].style,core.CombatType.MELEE);
+  const method=new Combat();p.moveTo(area.tile(8,23,0));assert.equal(method.attackSpeed(),3);assert.equal(method.hits(boss,p)[0].style,core.CombatType.MELEE);
   p.moveTo(area.tile(7,20,0));assert.deepEqual(method.hits(boss,p),['ranged-hit']);
   area.process(p);boss.hp=70;cycle=15;area.process(p);assert.equal(boss.hp,86,'healing increases in the last80HP');
   cycle=18;area.process(p);assert.equal(area.kasondeFight.throws.length,1);

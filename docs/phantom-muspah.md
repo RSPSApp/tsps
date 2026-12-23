@@ -123,7 +123,7 @@ Waves:
 - **After the shield:** every fourth attack, one under the player and a growing number next to the
   existing clusters, so the arena slowly fills. Leagues V/Grid Master capture (the timing); **estimate** (how many).
 
-Knock-back damage: the captures cluster at 9-15. **estimate**: 9-15.
+Knock-back damage: 11-17. The recorded hits are 10-15, in Leagues V and Grid Master, where combat masteries take 15% off damage taken: a hit of `d` shows as `d - floor(0.15 x d)`. 179 hits fit 11-17 and no other range; 13 and 14 both show as 12, which is twice as common as the rest.
 
 ## Specials
 
@@ -145,7 +145,7 @@ diagonally and never through a standing spike, with spot 2326 and area sounds 66
 (delay 30) each step; the tile it left clears on the same tick. Reaching the player knocks them
 back like a rising spike. After 34 ticks, or when the shield goes up, they harden where they stand
 into ordinary spikes. Leagues V/Grid Master capture; Wiki (34 ticks, the shield ending them: the 22 July 2026 update.
-Every Leagues V and Grid Master capture predates it and shows the old 50 ticks, with the spikes moving through the shield). Damage: **estimate** 9-15, as the other spikes.
+Every Leagues V and Grid Master capture predates it and shows the old 50 ticks, with the spikes moving through the shield). Damage: **estimate**, 11-17 as the other spikes. The knock-backs recorded during the special are in the same range, but they don't tell which kind of spike hit.
 
 ### Lightning clouds
 
@@ -239,7 +239,7 @@ file replaces the Muspah's values: ids 12073-12076, 550 hitpoints, a melee start
 and 275 (clouds first) and the shockwave at 110. It gives no kill count or loot and never dies: the
 killing blow hands over to the quest. Source: normal-world recording
 226/1694 (ticks 7956-8260) and the Wiki
-(`Secrets_of_the_North`); the form-switch thresholds are an **estimate**.
+(`Secrets_of_the_North`); the form-switch thresholds are an **estimate**. Its spikes hit 5-8, an **estimate**: half of the Muspah's 11-17, as most of its other maximum hits are about half the Muspah's (Wiki). The only knock-back in 1694 was a 6.
 
 Where the two differ the Wiki's numbers are used: the Quest infobox gives the shielded and
 post-shield forms an attack speed of 6 and the post-shield form a magic max of 33, while recording 1694

@@ -84,6 +84,7 @@ The animations in `npc-combat-defs.json` are RuneLite's names: attack 1683, bloc
 **Damage reduction** (Wiki): melee and ranged deal half unless the weapon is Corpbane and used on a stab style.
 - Corpbane: spears (not hastas), halberds, Osmumten's fang, the Thunder khopesh, King's barrage.
 - Matched by name. Magic does full damage.
+- Any weapon can finish it. A hit is cut to the Beast's hitpoints when it is rolled, so it is the roll that is halved, not what is left of it: half of its last hitpoint would always be 0. The hitsplats of one hit share what the full hit would have dealt. Anything else that lets only part of a hit through should do the same, with `PendingHit.multiplyRolls` or `changeRolls`.
 
 **Health bar:** type 22, 160 wide, over its head (capture). No boss health HUD is opened; the capture shows only the Corp overlay.
 

@@ -13,6 +13,8 @@ const SOAKED_KINDLING = 9095, RING_OF_LIFE = 2570, DEFENCE_CAPE = 9753, VARROCK_
 const DREAM_POTION = 11154, ESCAPE_CRYSTAL = 22517, CYRISUS = { id: 6125, at: [2074, 3911, 0] };
 const REFUSAL = ["StatementDialogue: You can't teleport now, you need to wake up first!", "StatementDialogue: Now is not the time!"];
 const PROTECT_FROM_MELEE = 18;
+/** Varrock Teleport's runes, [id, amount]: without them the cast is refused for the runes, wherever the player is. */
+const VARROCK_RUNES = [[563, 1], [556, 3], [554, 1]];
 let core;
 
 before(async () => {
@@ -60,16 +62,17 @@ const ATTEMPTS = {
   "a tablet": { start: (f) => click(f, VARROCK_TABLET, "Break") },
   "a glory's menu": { start: (f) => click(f, GLORY, "Rub"), picks: ["Edgeville"] },
   // With an interface open a spell does not get this far: the engine says "You cannot do that right now."
-  "a spell": { start: (f) => cast(f, "Varrock Teleport"), alone: true },
+  "a spell": { start: (f) => cast(f, "Varrock Teleport"), alone: true, items: VARROCK_RUNES },
 };
 
 for (const [place, enter] of [["Dream Mentor's arena", (t) => inArena(t, { items: [VARROCK_TABLET, GLORY] })],
   ["Lunar Diplomacy's dream", (t) => inLunarDream(t, [VARROCK_TABLET, GLORY])]]) {
-  for (const [attempt, { start, picks, alone }] of Object.entries(ATTEMPTS)) {
+  for (const [attempt, { start, picks, alone, items = [] }] of Object.entries(ATTEMPTS)) {
     for (const open of alone ? [false] : [false, true]) {
       test(`${attempt} in ${place} is refused with both boxes${open ? ", with another interface open" : ""}`, async (t) => {
         const f = await enter(t);
         const from = at(f);
+        for (const [id, amount] of items) f.player.getInventory().add(new core.Item(id, amount), false);
         if (open) f.player.getPacketSender().sendInterface(84);
         const said = (await h.converse(f, () => start(f), picks)).filter((line) => !line.startsWith("MENU"));
         assert.deepEqual(said, REFUSAL);
@@ -77,6 +80,7 @@ for (const [place, enter] of [["Dream Mentor's arena", (t) => inArena(t, { items
         assert.deepEqual(at(f), from);
         assert.equal(h.shown(f), null, "the chat is closed again");
         assert.deepEqual([VARROCK_TABLET, GLORY].map((id) => f.player.getInventory().getAmount(id)), [1, 1]);
+        assert.deepEqual(items.map(([id]) => [id, f.player.getInventory().getAmount(id)]), items, "nothing is spent");
       });
     }
   }

@@ -277,12 +277,13 @@ function tradedTotal(offer) {
   return Number.isSafeInteger(offer?.traded) ? offer.traded : Number(offer?.total) || 0;
 }
 
-/** Coins as stacks: a full stack and over is paid as platinum tokens plus the remaining coins. */
+/** Coins as stacks: a full stack and over is paid as platinum tokens plus the remaining coins, if any. */
 function coinStacks(total) {
   if (total <= 0) return [];
   if (total <= MAX) return [{ itemId: COINS, amount: total }];
   const tokens = Math.min(MAX, Math.floor(total / COINS_PER_TOKEN));
-  return [{ itemId: PLATINUM_TOKEN, amount: tokens }, { itemId: COINS, amount: total - tokens * COINS_PER_TOKEN }];
+  const stacks = [{ itemId: PLATINUM_TOKEN, amount: tokens }, { itemId: COINS, amount: total - tokens * COINS_PER_TOKEN }];
+  return stacks.filter(({ amount }) => amount > 0);
 }
 
 /** Scripts 773/779 price controls: -1, +1, -5%, guide, +5% (custom entry is handled separately). */
@@ -480,6 +481,12 @@ function scheduleCompletion(player, offer) {
 
 function restoreCompletedOffers({ player }) {
   let historyUpdated = false;
+  // Saved when a payout in platinum tokens alone still had a part of 0 coins: everything else was taken, so nothing waits.
+  for (const [slot, offer] of Object.entries(completedOffers(player))) {
+    if (!offer?.finished || !collectedParts(offer).length || collection(offer).slots.length) continue;
+    delete completedOffers(player)[slot];
+    historyUpdated = true;
+  }
   // Offers that filled while offline complete in the order they filled, not slot order: the buy-limit window opens
   // at the first item bought (Wiki), so a later fill in a lower slot must not open it first.
   const byFill = Object.values(completedOffers(player))
@@ -1138,7 +1145,8 @@ function collect(player, action, slot = viewing.get(player), forceNotes = false,
   const taken = collectedParts(offer);
   const all = payout(offer);
   const wanted = all.map((paid, index) => ({ paid, index }))
-    .filter(({ index }) => !taken.includes(index) && (part === null || index === part));
+    // Only two slots are drawn: the coins left over beside a refund in platinum tokens come with the second.
+    .filter(({ index }) => !taken.includes(index) && (part === null || Math.min(index, 1) === part));
   if (!wanted.length) return;
   // A bank collection must obey the same account restrictions as bank access.
   if (action === 3 && pluginApi.emitCanBank(player, "grand-exchange-collect") === false) return false;
@@ -1184,7 +1192,7 @@ function collect(player, action, slot = viewing.get(player), forceNotes = false,
     if (heard) heard.add(sound);
     else playSound(player, sound);
   }
-  const remaining = all.length - taken.length - wanted.length;
+  const remaining = all.filter((_, index) => !taken.includes(index)).length - wanted.length;
   if (remaining > 0) offer.collected = [...taken, ...wanted.map(({ index }) => index)];
   else delete completedOffers(player)[slot];
   saveOffers(player);
@@ -1398,8 +1406,9 @@ function handleCollectionButton({ player, buttonId, slot, action }) {
   const child = buttonId & 0xffff;
   if ((child === 3 || child === 4) && action === 1) {
     collectAll(player, child === 4 ? 2 : 1);
-  } else if (child >= 5 && child <= 12 && slot === 3 && action >= 1 && action <= 3) {
-    collect(player, action, child - 5);
+  } else if (child >= 5 && child <= 12 && (slot === 3 || slot === 4) && action >= 1 && action <= 3) {
+    // Scripts 791/792 give the offer's two collection slots their own options at 3 and 4; each click takes only its own, as on 465:24.
+    collect(player, action, child - 5, false, slot - 3);
   }
   return true;
 }

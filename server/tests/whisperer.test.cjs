@@ -11,6 +11,7 @@ const Common = require('../plugins/bosses/whisperer/Common.Whisperer');
 const { Fight, beforeDeath, modifyHit, dropContext, bindingCounter } = require('../plugins/bosses/whisperer/Fight.Whisperer');
 const Specials = require('../plugins/bosses/whisperer/Specials.Whisperer');
 const Site = require('../plugins/bosses/whisperer/Site.Whisperer');
+const { withRolls } = require('./helpers/roll-hit.cjs');
 let core;
 const scoreboardFile = path.resolve(__dirname,'../data/saves/whisperer-scoreboard.json');
 beforeEach(t => {
@@ -397,7 +398,7 @@ test('the enrage keeps the combat XP bonus of her full hitpoints', () => {
 test('special incoming damage reduction uses current realm and soul vulnerability', () => {
     const f = fixture();
     f.fight.special = { kind: 'seeds' };
-    const hit = { parts: [new core.HitDamage(100, core.HitMask.RED)], getHits() { return this.parts; }, updateTotalDamage() { } };
+    const hit = withRolls({ parts: [new core.HitDamage(100, core.HitMask.RED)], getHits() { return this.parts; }, updateTotalDamage() { } });
     modifyHit({ npc: f.boss, hit });
     assert.equal(hit.parts[0].getDamage(), 30);
     f.fight.shadow = true;
@@ -577,7 +578,7 @@ test('final death cancels queued encounter damage instead of hitting after the k
     f.apply();
     assert.equal(f.player.getHitpoints(), 99);
 });
-test('a kill in the Shadow Realm fades out with script 1833 and leaves the realm a tick later (rsprox 3281 2759, 1703 16251)', t => {
+test('a kill in the Shadow Realm fades out with script 1833 and leaves the realm a tick later, before the kill count (rsprox 3281 2755-2761)', t => {
     const f = fixture();
     const scripts = [], sounds = [];
     const sender = new Proxy({}, { get: (_target, key) => (...args) => {
@@ -591,9 +592,12 @@ test('a kill in the Shadow Realm fades out with script 1833 and leaves the realm
     const queued = [];
     t.mock.method(Common, 'later', (ticks, action) => queued.push([ticks, action]));
     f.fight.finish();
-    assert.deepEqual(scripts, [], 'no fade on the lethal hit: live fades with the kill count (1703 16244 -> 16251)');
-    const { onDeath } = require('../plugins/bosses/whisperer/Fight.Whisperer');
-    try { onDeath({ npc: f.fight.boss }); } catch { /* the fixture lacks the reward plumbing after the fade */ }
+    const { onDeathAnimation } = require('../plugins/bosses/whisperer/Fight.Whisperer');
+    f.boss.getCurrentDefinition = () => ({ getDeathTicks: () => 6 });
+    onDeathAnimation({ npc: f.boss });
+    assert.deepEqual(scripts, [], 'no fade on the lethal hit or the death animation (2754, 2755)');
+    assert.deepEqual(queued.map(([after]) => after), [4], 'the fade is two ticks before the kill count (2759, 2761)');
+    queued[0][1]();
     assert.deepEqual(scripts[0], [1833, 0, 255, 0, 0, 20]);
     assert.ok(sounds.includes(3963));
     assert.equal(f.fight.shadow, true, 'still in the Shadow Realm behind the fade');
@@ -878,8 +882,8 @@ test('only pursuit after the third special stops below 100 HP and leaves the rem
         assert.equal(f.player.getTimers().has(core.TimerKey.FREEZE), true);
     }
 });
-test('normal source spawn suppression leaves quest and unrelated spawns untouched', () => {
-    for (const [npcId, x, expected] of [[12204, 2655, false], [12206, 2399, null], [12204, 3000, null]]) {
+test('neither of the map\'s own Whisperers spawns in a cathedral, and unrelated spawns are untouched', () => {
+    for (const [npcId, x, expected] of [[12204, 2655, false], [12206, 2399, false], [12206, 3000, null], [12204, 3000, null], [12234, 2399, null]]) {
         const event = { npcId, location: new core.Location(x, 6369, 0), allow: null };
         Site.suppressSpawn(event);
         assert.equal(event.allow, expected);
@@ -2187,7 +2191,7 @@ test('awakened: five shots, eight special thresholds, 16 souls, five screeches a
     fight.entrance = () => {};
     fight.over = true;
     require('../plugins/bosses/whisperer/Fight.Whisperer').attach({
-        registerNpcCombatMethodProvider() {}, onNpcBeforeDeath() {}, onNpcHitModify() {}, onCombatHitRoll() {},
+        registerNpcCombatMethodProvider() {}, onNpcBeforeDeath() {}, onNpcDeathAnimation() {}, onNpcHitModify() {}, onCombatHitRoll() {},
         onCustomEvent(name, handler) { if (name === 'npc-drops:chance') handler({ npc: f.boss, rules }); },
         onNpcDeath(handler) { handler({ npc: f.boss }); },
     });

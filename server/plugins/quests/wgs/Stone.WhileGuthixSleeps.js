@@ -80,7 +80,7 @@ module.exports=function registerStone({api,stage,advance,play,replace,hit}){
   const s=demonStates.get(npc);if(!s)return;if(s.prayer===style)h.setTotalDamage(0);else{
    // Quest demons retain their shield; the Stone's boost supplies the damage.
    const weapon=weaponName(p),spell=p.getCombat().getCastSpell()??p.getCombat().getSelectedSpell();
-   if(!DEMONBANE.includes(weapon)&&!weapon.startsWith('abyssal')&&!BANE_SPELLS.includes(spell))h.setTotalDamage(Math.floor(h.getTotalDamage()*0.8));s.damage+=h.getTotalDamage();if(s.damage>=150){s.damage=0;s.prayer=style;npc.setHeadIcon(style);}
+   if(!DEMONBANE.includes(weapon)&&!weapon.startsWith('abyssal')&&!BANE_SPELLS.includes(spell))h.multiplyRolls(0.8);s.damage+=h.getTotalDamage();if(s.damage>=150){s.damage=0;s.prayer=style;npc.setHeadIcon(style);}
   }
  }
  function death({npc}){const p=npc.getOwner?.(),a=p&&sessions.get(p);if(a&&npc===a.boss){advance(p,820);afterBalance(a);p.sendMessage('The Balance Elemental falls. Touch the Stone of Jas.');}}

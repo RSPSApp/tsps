@@ -232,7 +232,7 @@ function snapshot(targets) {
 /**
  * Packs non-empty custom tabs contiguously and clamps currentBankTab without calling Bank.open()
  * while the bank UI is closed (Bank.refreshItems() calls Bank.reconfigureTabs(), which opens the
- * bank UI whenever currentBankTab > getTabCount() and only shifts one empty slot per pass).
+ * bank UI whenever currentBankTab > getTabCount()).
  */
 function syncBank(player) {
   const { Bank } = core;

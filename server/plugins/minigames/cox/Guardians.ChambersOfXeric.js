@@ -241,8 +241,7 @@ class GuardiansRoom extends Raid.Room {
     if (!this.guardians.includes(npc) || (!npc.__coxCrumbled && hit.rolledResistance)) return;
     const factor = npc.__coxCrumbled ? 0 : this.resistance(npc, hit);
     if (factor === 1) return;
-    for (const part of hit.getHits()) part.setDamage(Math.floor(part.getDamage() * factor));
-    hit.updateTotalDamage();
+    hit.multiplyRolls(factor);
   }
 
   /** A pickaxe's scaling (Wiki: by Mining and the pickaxe), on the rolled hitsplats (Room.resistance). */

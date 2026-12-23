@@ -3,6 +3,7 @@ const assert = require("node:assert/strict");
 const { test } = require("node:test");
 
 const Common = require("../plugins/bosses/yama/Common.Yama");
+const { withRolls } = require("./helpers/roll-hit.cjs");
 
 const strings = [];
 const events = [];
@@ -52,7 +53,7 @@ const contracts = () => Common.data.contracts.list;
 
 function fakeHit(...rolls) {
   const parts = rolls.map((roll) => ({ damage: roll, getDamage() { return this.damage; }, setDamage(value) { this.damage = value; } }));
-  return { parts, getHits: () => parts, updateTotalDamage() {} };
+  return withRolls({ parts, getHits: () => parts, updateTotalDamage() {} });
 }
 
 test("a protection prayer lets a share of the roll through, rounded down", () => {

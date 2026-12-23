@@ -105,6 +105,11 @@ did the spring first, then the safety, then the gear.
 (2235-2246) goes back to 0, so the railings show broken again. The scroll shows the toolkit and four lines:
 "1 Quest Point", "750 Crafting XP", "Ability to use a", "Dwarf Multicannon".
 
+**The scroll's model** is the toolkit at zoom 400, placed at 78,128 (`if_setobject` and `if_setposition` on 153:5), in the
+five recordings read to the end: rsprox.com eb578e8de56041d48c724740d2af2a04 t1284,
+a1f3b1aef1b04ca39ea2dc302b13ceec t3286, 835c79e45b2b4b4780a9079678645039 t5895, 59a6ff70e49b49f29d121f34b536292e t3461 and
+f2d78b6760e1404bb83717557c94b738 t7215.
+
 **Recorded differences kept as the Wiki has them.** Dialogue wording: "The Black Guard? What's that?" (live
 "The Black Guard, what's that?"), "seems to have stopped" (live "seem"), "Please traveler" (live "traveller"),
 "It fires mould?" (live "It fires a mould?"), "Select an Option" (live "Select an option"), "You search the

@@ -182,6 +182,7 @@ function combatHarness({ others = [] } = {}) {
     }
     getTotalDamage() { return this.damage; }
     setTotalDamage(damage) { this.damage = damage; }
+    changeRolls(change) { this.damage = Math.floor(change(this.damage)); }
     isAccurate() { return true; }
   }
   const projectile = (id, end) => ({ withProgress() { return this; }, sendProjectile: () => { log.push(`projectile ${id}`); ends.push(end); } });

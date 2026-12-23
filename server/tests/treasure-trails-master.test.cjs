@@ -948,7 +948,7 @@ test("Watson takes one clue of each lower tier, says which he still needs, then 
   const blocked = masterFixture();
   blocked.api.onCustomEvent("treasure-trails:can-receive", request => { if (request.tier === "master") request.allowed = false; });
   for (const tier of Watson.LOWER_TIERS) blocked.attributes.set(`treasure-trails:watson-${tier}`, true);
-  assert.equal(Watson.settle(blocked.player, watsonId), false, "no room for another master clue");
+  assert.equal(Watson.settle(blocked.player, watson, watsonId), false, "no room for another master clue");
   const master = masterFixture();
   master.place(ofKind("emote")[0]);
   played.length = 0;

@@ -76,13 +76,13 @@ class Session {
       return;
     const figure = this.figure;
     this.figure = null;
-    const [x, y] = Common.data.site.boss;
-    const npc = figure ?? this.spawn(Common.data.npcs.boss, x, y);
+    const [x, y] = Common.data.site.boss, { boss } = Common.formsOf(this);
+    const npc = figure ?? this.spawn(boss, x, y);
     if (!npc)
       return;
-    npc.setNpcTransformationId(Common.data.npcs.boss);
+    npc.setNpcTransformationId(boss);
     const awakened = this.awakened ? Common.data.awakened : null;
-    const hitpoints = awakened?.hitpoints ?? 900;
+    const hitpoints = (awakened ?? (this.quest ? Common.data.questFight : null))?.hitpoints ?? 900;
     npc.setCombatOverride(awakened ? { stats: Common.awakenedStats(awakened) } : null);
     npc.setStatDrainImmune(!!awakened);
     npc.setMaxHitpoints(hitpoints);
@@ -96,7 +96,7 @@ class Session {
     this.player.getPacketSender().sendSubInterface(Common.data.sanity.helper, Common.data.sanity.interface, 1);
     this.fight.wake();
     Common.fragment(this.fight, false);
-    Common.api.emitCustomEvent('boss-hud:show', { player: this.player, npcId: Common.data.npcs.boss, current: hitpoints, maximum: hitpoints });
+    Common.api.emitCustomEvent('boss-hud:show', { player: this.player, npcId: boss, current: hitpoints, maximum: hitpoints });
   }
   begin() {
     if (this.ended || this.starting || this.fight?.alive())
@@ -366,14 +366,27 @@ function grave(request) {
   if ((Number(request.player.getAttribute(Common.KILLS_ATTRIBUTE)) || 0) < 5)
     request.feeMultiplier = .25;
 }
+/**
+ * She is only ever spawned for a fight, in its private area. The map's own copies stay out: the quest's one stood in the
+ * Shadow Realm's cathedral, outside any fight.
+ */
 function suppressSpawn(event) {
-  const p = event.location;
-  if (event.npcId === Common.data.npcs.boss && Common.inBounds(Common.data.site.arena, p))
+  const { npcs, questFight, site } = Common.data, [minX, maxX, ...rest] = site.arena;
+  const arenas = [site.arena, [minX - site.realmOffset, maxX - site.realmOffset, ...rest]];
+  if ([npcs.boss, questFight.npcs.boss].includes(event.npcId) && arenas.some(arena => Common.inBounds(arena, event.location)))
     event.allow = false;
 }
 function startup() {
   const [x, y, z] = Common.data.site.boss;
-  Common.api.spawnNpc({ id: Common.data.npcs.figure, x, y, z, wanderRadius: 0 });
+  const figure = Common.api.spawnNpc({ id: Common.data.npcs.figure, x, y, z, wanderRadius: 0 });
+  figure?.setObserverFilter(seesFigure);
+}
+/**
+ * Desert Treasure II's player sees her from the end of the cathedral's cutscene until the kill (rsprox 1703: 12203 from
+ * 15829, none from 16251 until they leave Lassar), and again once the quest is done.
+ */
+function seesFigure(player) {
+  return complete(player) || questFight(player);
 }
 function counts({ player, counts }) {
   counts[Common.MONSTER] = Number(player.getAttribute(Common.KILLS_ATTRIBUTE)) || 0;

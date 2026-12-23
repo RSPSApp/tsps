@@ -182,7 +182,16 @@ Wiki's:
   transaction, and a withdrawal tells members. **Ours:** the other wording. clans.json and the player's save commit separately, so each transfer is
   journalled in the clan, per character, under a number the player's save carries with its inventory. At
   login, a number above the saved one is undone: a crash loses the transfer rather than duplicating or
-  destroying coins. Entries the save covers stay until `flush()` says that save has been committed.
+  destroying coins. A deposit others have since spent is owed by the player, out of their own coins (inventory, then
+  bank), and what the coffer has no room for goes to them; that part is an entry in turn, until their save has it.
+  What is owed never comes out of the coffer, whatever others put in since. **Ours:** what the player can't cover stays
+  owed, and is taken at a later login or when they next open the coffer.
+  Coffers in more than one clan are one sum, and what Group Storage gives back counts too (`journals:settle`).
+  Entries the save covers stay until `flush()` says that save has been committed, asked at the next login or when the
+  coffer is opened. The coffer opens once the player's
+  entries are settled, and a player who can't be saved moves nothing (**ours:** "The coffer can't be used right now.
+  Please try again."). As the server starts, every coffer is first settled with the stored saves, as Group Storage is
+  (`docs/group-storage.md`).
 - Piano: 698 and script 4321. Entertain sends each clicked note, from enum 3799, to the hall; Play-quietly
   doesn't; Background-music unlocks Rhapsody. **Keyboard keys play only for the player**: they stay in the
   client's script and send nothing.

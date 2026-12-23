@@ -227,9 +227,7 @@ test("the hand holds out: a message box, then out of the cave as it is continued
   assert.equal(at(f)[1] > 9000, true, "still inside while the box shows");
   assert.ok(!messages(f).includes("You climb the rocks back out of the cave."));
   await h.continueLine(f);
-  assert.equal(at(f)[1] > 9000, true, "the tick it is continued, still inside (tick 1049)");
-  h.tick(f);
-  assert.deepEqual(at(f), CAVE_OUTSIDE, "out the tick after (tick 1050)");
+  assert.deepEqual(at(f), CAVE_OUTSIDE, "out on the tick it is continued");
 });
 
 // Only the Jungle Potion plugin's rolls are fixed: other tasks call Math.random while these tests tick.

@@ -61,6 +61,13 @@ five herbs, Pothole Cave and the post-quest talk). Tick numbers are that recordi
   some experience in Herblore." in a messagebox (229); as it is continued varp 175 11 -> 12, villagers_visible
   (varbit 887, varp 533 bit 20) 0 -> 1, the completion message and the quest scroll with marrentill (251) as its
   model, "1 Quest Point" and "775 Herblore XP".
+  Five rsprox.com recordings show the same tick, with jingle 153, the model's zoom 400 and its place 78,128:
+  f1b344438d2e40c9aff4ee9d2567d0bd t2589, eccb0e8991794333b2b680e655c7bfc1 t2704, 04a1ebe93855449b8c2fcc6ad53851e5
+  t3567, b5c8010aca0e4fc9aa766cdf4cd5d3af t7505 and 9e5ba8058b764116bd114d8879690ee4 t7001.
+  Open: on that tick live also silences the area track (`midi_song_v2` 147, just before the jingle). Ours starts the
+  track again there, in the jingle code every quest shares.
+- **The villagers:** on that tick the ten villagers' chat varbits (892-901, varp 534) go 0 -> 1 in all five. At 0 a villager
+  is hidden, so all ten are away until the quest is complete. The Cleanup's Villagers unit sends them.
 - **Post-quest (ticks 1127-1131):** his four lines; continuing the last sets varp 175 12 -> 13. Every quest that
   needs Jungle Potion reads `>= 12`. Ours: talking again at 13 replays the same lines (not recorded).
 - **Pothole Cave (ticks 936-951):** Search on the rocks shows "You search the rocks... You find an entrance into some
@@ -68,7 +75,10 @@ five herbs, Pothole Cave and the post-quest talk). Tick numbers are that recordi
   stay where you are!"; "Yes" is the messagebox "You decide to enter the caves. You climb down several steep rock
   faces into the cavern below." and the move to 2830,9520 comes as it is continued.
 - **Climbing out (ticks 1046-1050):** Climb on the hand holds shows "You attempt to climb the rocks back out." in a
-  messagebox; it is continued at 1049 and the player is at 2823,3120 the tick after (1050).
+  messagebox; as it is continued the box closes and the player is at 2823,3120, on one tick
+  (04a1ebe93855449b8c2fcc6ad53851e5 t3448, eccb0e8991794333b2b680e655c7bfc1 t2606). Where a recording has the click a
+  tick earlier (1049-1050 here, f1b344438d2e40c9aff4ee9d2567d0bd t2483-2484, b5c8010aca0e4fc9aa766cdf4cd5d3af t7382-7383,
+  9e5ba8058b764116bd114d8879690ee4 t6879-6880), the box and the move still share a tick.
 - The dump turns every Wiki `{{tbox}}` into the same plain message step as `{{mes}}`, so the quest plugin names the
   boxes itself.
 
@@ -81,8 +91,7 @@ five herbs, Pothole Cave and the post-quest talk). Tick numbers are that recordi
   offers "Trufitus sent me." in the first menu at any Jungle Potion stage and has no "You again!" talk. That
   belongs to the Trio quest's own plugin and transcript.
 - The villagers' "thanks for helping out Trufitus" greetings after the quest (ticks 1133-1407) are the Tai Bwo
-  Wannai Cleanup villagers'; not compared here. Live also sets their chat varbits (892-901) and chat_control (902)
-  at tick 1122, beside villagers_visible; nothing here sets those.
+  Wannai Cleanup villagers'; not compared here.
 
 ## Findings
 

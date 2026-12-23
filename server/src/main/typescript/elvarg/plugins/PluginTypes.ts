@@ -998,8 +998,9 @@ export interface PluginItemDropEvent {
   slot: number;
   dropToGround: boolean;
   /** How the dropped stack lies on the floor, if not as an ordinary drop: a policy may keep it the owner's
-   * (`goesGlobal: false`) or give it its own lifetime in ticks (`despawnDelay`, a juggled clue scroll's hour). */
-  ground?: { goesGlobal?: boolean; despawnDelay?: number };
+   * (`goesGlobal: false`) or give it its own lifetime in ticks (`despawnDelay`, a juggled clue scroll's hour).
+   * `public` decides whether everyone sees it at once, instead of the Wilderness doing so. */
+  ground?: { goesGlobal?: boolean; despawnDelay?: number; public?: boolean };
   handled: boolean;
 }
 
@@ -1679,8 +1680,13 @@ export interface PluginApi {
   registerSpecialEnergyCostModifier(
     modifier: (entity: any, cost: number) => number
   ): void;
+  /**
+   * Reduces a hit as it lands, or reacts to it. `reducesRoll`: it only changes the damage, so it is also asked about
+   * a splat that lands as 0 because the ones before it took the last hitpoints (`context.landsAsNothing`).
+   */
   registerIncomingDamageModifier(
-    modifier: (entity: any, hitDamage: any) => void
+    modifier: (entity: any, hitDamage: any, context: any) => void,
+    options?: { reducesRoll?: boolean }
   ): void;
   /** Reduces an NPC/environmental Prayer drain; return the points actually drained. */
   registerPrayerDrainModifier(

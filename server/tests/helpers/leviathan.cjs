@@ -4,6 +4,7 @@ const { CachePipeline } = require('../../dist/game/cache/CachePipeline');
 const { PluginManager } = require('../../dist/plugins/PluginManager');
 const { NpcDefinitionLoader } = require('../../dist/game/definition/loader/impl/NpcDefinitionLoader');
 const { Player } = require('../../dist/game/entity/impl/player/Player');
+const { withRolls } = require('./roll-hit.cjs');
 let core;
 async function initialize() {
   await CachePipeline.initialize(require('node:path').resolve(__dirname, '../..'));
@@ -104,7 +105,7 @@ function harness(t, awakened = false, startingHitpoints = 99) {
       for (const task of [...tasks]) if (task.isRunning()) task.tick();
     }
   };
-  const hit = (amount, type = core.CombatType.RANGED) => ({
+  const hit = (amount, type = core.CombatType.RANGED) => withRolls({
     damage: [new core.HitDamage(amount, core.HitMask.RED)],
     getAttacker: () => p, getCombatType: () => type,
     getHits() { return this.damage; }, updateTotalDamage() {},

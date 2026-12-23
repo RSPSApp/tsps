@@ -179,8 +179,10 @@ function knockBack(npc, bear, player) {
     x += dx;
     y += dy;
     moved++;
-    if (Traps.at(bear.key, x, y)) {
+    const trap = Traps.at(bear.key, x, y);
+    if (trap) {
       trapped = true;
+      trap.damageAfterTicks = KNOCKBACK.damageAfterTicks; // captured: both hits on the same tick
       break;
     }
   }
@@ -338,4 +340,4 @@ function attach(pluginApi) {
   for (const bear of Object.values(BEARS)) Common.FIGHTS.set(bear.key, { spawned, reset, playerTick: Traps.playerTick });
 }
 
-module.exports = { attach, _test: { BEARS, awayStep, checkRoar, lairOf, RANGED, rangedHitTicks, impactGraphic, ranged, melee } };
+module.exports = { attach, _test: { BEARS, awayStep, knockBack, checkRoar, lairOf, RANGED, rangedHitTicks, impactGraphic, ranged, melee } };

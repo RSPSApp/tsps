@@ -1,0 +1,4 @@
+{
+  "item": "Quests/Monk's Friend",
+  "note": "2026-12-22: The player is busy during the party: clicks in the world and Read journal do nothing until the quest completes, and a player who leaves the party is let go. Omad and the monks say their lines only when the player sees them, so it lasts 21 to 36 ticks (six public rsprox.com recordings, docs/quests/monks-friend/README.md). Verified by server/tests/monks-friend-party.test.cjs. Existing task statuses are unchanged."
+}

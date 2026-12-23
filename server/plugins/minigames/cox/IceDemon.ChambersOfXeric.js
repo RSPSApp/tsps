@@ -362,8 +362,7 @@ class IceDemonRoom extends Raid.Room {
     const player = attacker.getAsPlayer();
     const { factor, fire } = this.hitFactor(player, hit);
     if (!hit.rolledResistance) {
-      for (const part of hit.getHits()) part.setDamage(Math.floor(part.getDamage() * factor));
-      hit.updateTotalDamage();
+      hit.multiplyRolls(factor);
     }
     if (hit.getTotalDamage() >= npc.getHitpoints()) this.fireFinisher = fire ? player : null;
   }

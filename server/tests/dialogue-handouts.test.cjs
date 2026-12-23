@@ -39,7 +39,7 @@ function player({ coins = 0, glasses = 0, hp = 10, maxHp = 50, items = [] } = {}
       forceAdd: (_p, item) => add(item.id, item.amount),
       getFreeSlots: () => 28 - [...held.values()].filter((n) => n > 0).length,
     }),
-    getEquipment: () => ({ contains: () => false }),
+    getEquipment: () => ({ contains: () => false, getAmount: () => 0 }),
     getBanks: () => [],
     getSkillManager: () => ({
       getMaxLevel: () => maxHp,

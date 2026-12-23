@@ -12,8 +12,8 @@
  *   tile, not the death's), left null without a grave.
  * - `gravestones:expire` { player }: the grave collapses now (Death collecting it early).
  * - `gravestones:forfeit` { player }: the grave and Death's Office's items are destroyed.
- * - `gravestones:delete` { player, itemId }: that item is deleted from the grave and Death's Office (one its content has
- *   given back elsewhere).
+ * - `gravestones:discard` { player, itemIds }: these items in the grave and in Death's Office are gone, as a quest gives
+ *   the player another (Shilo Village's finds). A grave left empty goes.
  * - `gravestones:pay-fee` { player, amount, office } -> source, message, lines: the death-fee payment. For a retrieval
  *   service, `amount` comes from the first source that covers it ("coffer", "inventory" or "bank", else null), so a
  *   service asks once for each source's part. With `office`, Death's Office's fee: every source that pays its part, the
@@ -83,21 +83,11 @@ function forfeit({ player }) {
   Storage.setOffice(player, []);
 }
 
-/** `gravestones:delete` { player, itemId }: a grave left empty goes, as it does when its last item is taken. */
-function deleteItem({ player, itemId }) {
-  const others = (entry) => entry?.id !== itemId;
-  const held = Storage.grave(player);
-  if (held && !held.items.every(others)) {
-    held.items = held.items.filter(others);
-    if (held.items.length === 0) {
-      Grave.remove(player);
-    } else {
-      Storage.setGrave(player, held);
-      Grave.refresh(player, held);
-    }
-  }
-  const office = Storage.office(player);
-  if (!office.every(others)) Storage.setOffice(player, office.map((entry) => (others(entry) ? entry : null)));
+function discard({ player, itemIds }) {
+  const listed = (entry) => entry != null && itemIds.includes(entry.id);
+  Grave.discard(player, listed);
+  const records = Storage.office(player);
+  if (records.some(listed)) Storage.setOffice(player, records.map((entry) => (listed(entry) ? null : entry)));
 }
 
 function payFee(request) {
@@ -176,7 +166,7 @@ function attach(api) {
   api.onCustomEvent("world-map:markers", worldMapMarkers);
   api.onCustomEvent("gravestones:expire", expire);
   api.onCustomEvent("gravestones:forfeit", forfeit);
-  api.onCustomEvent("gravestones:delete", deleteItem);
+  api.onCustomEvent("gravestones:discard", discard);
   api.onCustomEvent("gravestones:pay-fee", payFee);
   api.onCustomEvent("gravestones:office-take", officeTake);
   api.onCustomEvent("gravestones:coffer-adjust", cofferAdjust);

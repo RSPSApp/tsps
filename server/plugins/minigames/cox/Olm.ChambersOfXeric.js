@@ -1293,8 +1293,7 @@ class OlmRoom extends Raid.Room {
       return;
     }
     if (factor !== 1) {
-      for (const part of hit.getHits()) part.setDamage(Math.floor(part.getDamage() * factor));
-      hit.updateTotalDamage();
+      hit.multiplyRolls(factor);
     }
     if (hit.getTotalDamage() > 0) {
       if (npc === this.leftClaw) this.clawHitAt.left = this.raid.ticks;

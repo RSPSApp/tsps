@@ -100,7 +100,8 @@ Guild animator is with Shanomi, and the private King Black Dragon lair's fee is 
 Content asks it before something changes hands, as a trade does: a Legacy Duel's stakes and a Rat Pits match's bets then go
 back to their owners, and Group Storage moves nothing. Nor does giving a bond, pulling a Christmas cracker, or a guest's tip
 or chest coins in a player-owned house. Group Storage and a clan's coffer are files of their own: each keeps a journal of
-what it moved until the player's save is stored, and settles it at their login (`server/docs/group-storage.md`).
+what it moved until the player's save is stored, and settles it as the server starts and at their login
+(`server/docs/group-storage.md`).
 
 A raid that fails for good takes what is in an open window with the rest of the player's items. `window-items:hold`
 `{ player }` moves the price checker's items and the player's own trade offer into the inventory, and what doesn't fit
@@ -154,7 +155,7 @@ calls it off there, without a result, and gives each their own back; the ordinar
 
 A backend's `save` must return at once when `this.holdBack(player, reason)` is true, and `flush()` fails while a held save is missing.
 
-A shutdown save stores players where they stand, without the logout steps, so nobody leaves their area or instance. A death or kill still running then counts for neither side. Content inside an instance must put a player right at their next login.
+A shutdown save stores players where they stand, without the logout steps, so nobody leaves their area or instance. A death or kill still running then counts for neither side. Content inside an instance must put a player right at their next login. What a logout ends without a hook of its own isn't restored at login: Tele Block and Vengeance (`PlayerSave.applyToPlayer`). A trip that only a logout would finish lands on `api.onServerShutdown` (`Ferries`, `MagicCarpets`), and must leave the player fit to play on in case the shutdown is cancelled.
 
 ## Recovery files
 

@@ -128,8 +128,11 @@ function tick(f) {
   }
   f.connection.processTurnPackets();
   AreaManager.process(f.player);
+  // `f.serverOrder`: the player steps, then looks for an arrival, as Player.process does. The order without it looks
+  // first, so an op after a walk runs a tick later there than on the server.
+  if (f.serverOrder) f.player.getMovementQueue().process();
   core.TaskManager.processWalkTo(f.player.getIndex());
-  f.player.getMovementQueue().process();
+  if (!f.serverOrder) f.player.getMovementQueue().process();
   f.player.getCombat?.()?.process?.();
   f.player.getCombat?.()?.getHitQueue?.()?.process?.(core.World.processCycle);
   f.player.getSession().flushClient(core.World.processCycle);

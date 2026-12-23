@@ -216,6 +216,19 @@ function remove(player) {
   sync(player);
 }
 
+/** The entries `listed` picks are gone from the grave, and an empty grave with them. */
+function discard(player, listed) {
+  const held = Storage.grave(player);
+  if (!held?.items.some(listed)) return;
+  held.items = held.items.filter((entry) => !listed(entry));
+  if (held.items.length === 0) {
+    remove(player);
+    return;
+  }
+  Storage.setGrave(player, held);
+  refresh(player, held);
+}
+
 // ---------------------------------------------------------------- taking items
 
 /**
@@ -493,5 +506,5 @@ function store(player, location, records, layout, relocate) {
 
 module.exports = {
   DURATION, ACCESS_RANGE, spawn, despawn, npcOf, owns, pointAt, clearHint, sync, isOpen, fee, open, close,
-  refresh, remove, takeSlot, takeFree, quote, payOrTake, lootable, loot, store, graveSpot, graveTile,
+  remove, discard, takeSlot, takeFree, quote, payOrTake, lootable, loot, store, graveSpot, graveTile,
 };

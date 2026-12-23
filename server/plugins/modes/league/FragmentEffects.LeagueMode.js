@@ -242,7 +242,7 @@ function incomingDamage(victim, hitDamage, context = {}) {
   const set = effects().sets.absoluteUnit;
   const percent = atTier(victim, set.set, set.reductionPercent);
   if (percent === null) return;
-  hitDamage.setDamage(Math.floor(hitDamage.getDamage() * (100 - percent) / 100));
+  hitDamage.changeRoll((rolled) => rolled * (100 - percent) / 100);
 }
 
 // ---- Slay All Day: healed by an on-task kill ----
@@ -385,7 +385,7 @@ module.exports = function attach(api) {
   api.registerSpecialEnergyRestoreModifier(specialRestore);
   api.onCustomEvent("league:login", startTicking);
   api.onCombatHitResolved(hitResolved);
-  api.registerIncomingDamageModifier(incomingDamage);
+  api.registerIncomingDamageModifier(incomingDamage, { reducesRoll: true });
   api.onCustomEvent("slayer:task-kill", slayerKill);
   api.onCustomEvent("slayer:task-reward", slayerPoints);
   api.onCustomEvent("slayer:superior-spawn", superiorChance);

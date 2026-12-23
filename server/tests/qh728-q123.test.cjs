@@ -120,10 +120,11 @@ function makePlayer() {
     setAttribute: (key, value) => attrs.set(key, value),
     getInventory: () => inventory,
     getEquipment: () => ({
+      getAmount: () => 0,
       get: (slot) => equipment.get(slot) ?? null,
       getValidItems: () => [...equipment.values()],
     }),
-    getBank: () => ({ getAmount: (id) => bank.get(id) ?? 0 }),
+    getBanks: () => [{ getAmount: (id) => bank.get(id) ?? 0 }],
     getSkillManager: () => ({
       getCurrentLevel: (skill) => skills.get(skill) ?? 99,
       addExperiences: (skill, amount) => skills.set(skill, (skills.get(skill) ?? 0) + amount),

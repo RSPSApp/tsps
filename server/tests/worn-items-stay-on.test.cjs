@@ -18,6 +18,8 @@ const { ClientConnection } = require("../dist/net/NetworkBuilder");
 const { AreaManager } = require("../dist/game/model/areas/AreaManager");
 const Foundry = require("../plugins/minigames/giantsfoundry/Shared.GiantsFoundry");
 const Preform = require("../plugins/minigames/giantsfoundry/Preform.GiantsFoundry");
+const Grave = require("../plugins/world/gravestones/Grave.Gravestones");
+const GraveCommon = require("../plugins/world/gravestones/Common.Gravestones");
 const SoulWars = require("../plugins/minigames/soulwars/Match.SoulWars");
 
 /** The worn tab (387) of each slot. */
@@ -154,14 +156,69 @@ test("a preform carried in the pack goes to the storage when its owner enters th
   assert.equal(f.p.getBanks()[0]?.getAmount(I.PREFORM) ?? 0, 0);
 });
 
-test("a player who dies with the preform in hand finds it in the storage on coming back", (t) => {
-  const f = actor(t, [3222, 3218, 0]);
-  underWay(f); // The item went to the gravestone; the varbits still have the preform under way.
+const preformIn = (list) => (list ?? []).filter((entry) => entry?.id === I.PREFORM).length;
+const graveOf = (f) => f.p.getAttribute("gravestones:grave")?.items;
+const officeOf = (f) => f.p.getAttribute("gravestones:office");
+
+/** Dies where they stand, through the engine's own death. */
+function die(f) {
+  f.p.resetAttributes();
+  f.p.setSkullTimer(100); // Nothing is kept.
+  f.p.setHitpoints(0);
+  for (let i = 0; i < 9; i++) {
+    core.World.processCycle++;
+    core.TaskManager.process();
+  }
   AreaManager.process(f.p);
-  assert.equal(Foundry.get(f.p, Foundry.VARBIT.PREFORM_STORED), 0);
+  assert.ok(f.p.getHitpoints() > 0, "alive again");
+}
+
+/** Takes everything from their grave, with "Auto-equip & sort" on. */
+function lootGrave(f) {
+  GraveCommon.setVarbit(f.p, "autoEquip", 1);
+  f.p.setLocation(new core.Location(...FOUNDRY));
+  Grave.loot(f.p);
+  for (let i = 0; i < 3; i++) core.TaskManager.process();
+}
+
+test("dying with the preform in hand puts it in the storage, not in the gravestone", (t) => {
+  const f = actor(t, FOUNDRY, { pack: [I.RUNE_SCIMITAR] });
+  AreaManager.process(f.p);
+  underWay(f);
+  Preform.equip(f.p);
+  die(f);
+  assert.equal(Foundry.get(f.p, Foundry.VARBIT.PREFORM_STORED), 1);
+  assert.equal(Foundry.get(f.p, Foundry.VARBIT.COMPLETION), 400);
+  assert.deepEqual(graveOf(f).map((entry) => entry.id), [I.RUNE_SCIMITAR]);
+  lootGrave(f);
+  AreaManager.process(f.p);
+  assert.deepEqual(packIds(f), [I.RUNE_SCIMITAR]);
+  assert.equal(wornId(f, "WEAPON_SLOT"), -1);
+  assert.equal(Foundry.get(f.p, Foundry.VARBIT.PREFORM_STORED), 1, "still the one in the storage");
+});
+
+test("a preform an earlier death left in the gravestone or Death's Office goes when the storage has it back", (t) => {
+  const f = actor(t, [3222, 3218, 0], { pack: [I.RUNE_SCIMITAR, I.PREFORM] });
+  die(f); // Carried, so the death takes it as an old save's did.
+  assert.equal(preformIn(graveOf(f)), 1);
+  f.p.setAttribute("gravestones:office", [{ id: I.PREFORM, amount: 1 }, { id: I.RUNE_KITESHIELD, amount: 1 }]);
+  underWay(f);
+  PM.emitPlayerLogin({ player: f.p, username: f.p.getUsername(), isNewAccount: false });
+  assert.equal(Foundry.get(f.p, Foundry.VARBIT.PREFORM_STORED), 1);
+  assert.deepEqual(graveOf(f).map((entry) => entry.id), [I.RUNE_SCIMITAR]);
+  assert.deepEqual(officeOf(f), [null, { id: I.RUNE_KITESHIELD, amount: 1 }]);
+});
+
+test("a gravestone that held only the preform goes with it", (t) => {
+  const f = actor(t, [3222, 3218, 0], { pack: [I.PREFORM] });
+  die(f);
+  assert.equal(preformIn(graveOf(f)), 1);
+  underWay(f);
   f.p.setLocation(new core.Location(...FOUNDRY));
   AreaManager.process(f.p);
   assert.equal(Foundry.get(f.p, Foundry.VARBIT.PREFORM_STORED), 1);
+  assert.equal(f.p.getAttribute("gravestones:grave"), null);
+  assert.equal(Grave.npcOf(f.p), null);
 });
 
 test("the storage stays empty with no preform under way, or with it worn", (t) => {

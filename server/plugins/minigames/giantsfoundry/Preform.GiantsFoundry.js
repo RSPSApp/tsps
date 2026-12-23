@@ -242,9 +242,15 @@ function storeOnLeave(player) {
   if (Shared.wornPreform(player)) store(player);
 }
 
+/** So does dying: this comes just before the death takes what is worn, which would put it in the gravestone. */
+function storeOnDeath({ player }) {
+  storeOnLeave(player);
+}
+
 /**
- * A preform under way that is neither worn nor stored (left in a gravestone, or an old save: swapped for another weapon,
- * then lost) is back in the storage, where leaving the cave puts it. Its heat and progress are in the varbits, not in the item.
+ * A preform under way that is neither worn nor stored (an old save: swapped for another weapon then lost, or left in a
+ * gravestone) is back in the storage, where leaving the cave puts it. Its heat and progress are in the varbits, not in the
+ * item, so any item left is deleted: there is only ever one.
  */
 function recoverPreform(player) {
   if (Shared.get(player, Shared.VARBIT.PREFORM_DIFFICULTY) <= 0 || Shared.wornPreform(player)
@@ -253,6 +259,7 @@ function recoverPreform(player) {
     const amount = container?.getAmount(Shared.ITEM.PREFORM) ?? 0;
     if (amount > 0) container.delete(Shared.ITEM.PREFORM, amount);
   }
+  Shared.api().emitCustomEvent("gravestones:delete", { player, itemId: Shared.ITEM.PREFORM });
   Shared.set(player, Shared.VARBIT.PREFORM_STORED, 1);
 }
 
@@ -286,6 +293,7 @@ module.exports = function attachPreform(api) {
   api.onItemOnObject(coolMould, { noted: false });
   api.onCanUnequip(keepPreformWorn);
   api.onPlayerLogin(checkLogin);
+  api.onCustomEvent("player:death-announce", storeOnDeath);
 };
 
 Object.assign(module.exports, {

@@ -248,6 +248,7 @@ module.exports = function registerKingsRansomQuest(api) {
     ObjectIdentifiers.STURDY_WOODEN_GATE,
     ObjectIdentifiers.STURDY_WOODEN_GATE_2,
   ]);
+  const KEEP_LADDER_DOWN_ID = ObjectIdentifiers.LADDER_328; // 25662, 1696,4262
   const BKF_BASEMENT_LADDER_DOWN_ID = ObjectIdentifiers.LADDER_332; // 25843, 3016,3519
   const BKF_BASEMENT_LADDER_UP_ID = ObjectIdentifiers.LADDER_333; // 25844, 1867,4244
 
@@ -1443,6 +1444,16 @@ module.exports = function registerKingsRansomQuest(api) {
     return true;
   }
 
+  /**
+   * The keep's ladder never leads back to the jail (Wiki transcript, "Attempting to go down the ladder").
+   * Who has to go back does so by the Camelot gates (needsGateJailRecovery).
+   */
+  function handleKeepLadderClaim(request) {
+    if (!request.player || request.handled || request.objectId !== KEEP_LADDER_DOWN_ID) return;
+    request.handled = true;
+    play(request.player, NpcIdentifiers.MERLIN, "prison-break-attempting-to-go-down-the-ladder");
+  }
+
   function handleLadderClaim(request) {
     const { player, objectId } = request;
     if (!player || objectId !== BKF_BASEMENT_LADDER_DOWN_ID && objectId !== BKF_BASEMENT_LADDER_UP_ID) return;
@@ -1797,6 +1808,7 @@ module.exports = function registerKingsRansomQuest(api) {
   api.onItemAction(handleItemAction);
   api.onCustomEvent("ladders:climb", handleStairsClaim);
   api.onCustomEvent("ladders:climb", handleLadderClaim);
+  api.onCustomEvent("ladders:climb", handleKeepLadderClaim);
   api.onCustomEvent("door:toggle", handleGateToggleClaim);
   api.onCustomEvent("door:toggle", handleCellDoorToggle);
   api.onCustomEvent("quest:stage-changed", handleStageChange);

@@ -18,12 +18,17 @@ No native playthrough recorded; natural completion pending.
 ## Findings
 
 - **The jail's ladder leads to the keep.** Climb-up on `kr_underground_jail_ladder` (25663 at 1887,4269,0) left the
-  player on plane 1 over the jail, with no way out: the cache places the same ladder there too, so Ladders took it for
-  the other end. It now lands beside `kr_underground_jail_laddertop` (25662 at 1696,4262,0) on the keep's ground floor,
-  and that ladder, which did nothing, leads back down (`loc-teleports.json`). Found by a player on a live TSPS world.
+  player on plane 1 over the jail, with no way out but a teleport: the cache places the same ladder there too, so Ladders took it for
+  the other end. It now lands beside `kr_underground_jail_laddertop` (25662 at 1696,4262,0) on the keep's ground floor
+  (`loc-teleports.json`). Found by a player on a live TSPS world.
   The pairing comes from the cache and [Quest Helper](https://github.com/Zoinkwiz/quest-helper/blob/master/src/main/java/com/questhelper/helpers/quests/kingsransom/KingsRansom.java);
-  no RSProx capture of either ladder was found (rsprox.net, 2026-12-22), so the exact landing tiles and the timing are
+  no RSProx capture of either ladder was found (rsprox.net, 2026-12-22), so the exact landing tile and the timing are
   inferred. Test: `server/tests/loc-teleports.test.cjs`.
+- **The keep's ladder does not lead back to the jail.** Climb-down on 25662 answers "Why would you want to go back to
+  jail?" ([Wiki transcript](https://oldschool.runescape.wiki/w/Transcript:King%27s_Ransom), "Attempting to go down the
+  ladder"). For a short while it led down (#9601), and before that it did nothing. A player who has to return to the cell
+  does so by the Camelot gates. The Wiki gives the line no condition, so it is the same at every stage. Test:
+  `server/tests/kings-ransom-cell-door.test.cjs`.
 
 - **Partial fix for [#8835](https://github.com/RSPSApp/tsps/issues/8835).**
   The [reporter's walkthrough](https://youtu.be/CjuSY543Scc?t=144) shows entry through the

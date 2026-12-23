@@ -1,13 +1,15 @@
 // Run after `yarn build`: node --test tests/kings-ransom-cell-door.test.cjs
 // King's Ransom: picking the lock of the Keep Le Faye cell takes the player through the door. The door
 // (25876 at 1904,4273) closes the south edge of its tile, so a player inside the cell clicks it from that tile.
+// The keep's ladder does not lead back to the jail (Wiki, Transcript:King's Ransom, "Attempting to go down the ladder").
+// Who has to go back to the cell does so by the Camelot gates (camelot-gate.test.cjs).
 const assert = require("node:assert/strict");
 const { after, before, test } = require("node:test");
 const h = require("./quest-capture-harness.cjs");
 
 const DOOR = 25876, OPEN_DOOR = 25877, LOCKPICK = 1523;
 const DOOR_TILE = [1904, 4273, 0], OUTSIDE = [1904, 4272, 0];
-const JAIL_LADDER = [25663, [1887, 4269, 0]], KEEP = [1695, 4262, 0];
+const JAIL_LADDER = [25663, [1887, 4269, 0]], KEEP_LADDER = [25662, [1696, 4262, 0]], KEEP = [1695, 4262, 0];
 
 before(async () => {
   h.key = "kings_ransom";
@@ -82,3 +84,14 @@ test("once it is picked, the door opens like any other and the open door is walk
   h.ticks(other, 25);
   assert.deepEqual([tile(other), h.stage(other)], [KEEP, 55], "walking out picks no lock");
 });
+
+for (const stage of [55, 65, 70, 85]) {
+  test(`stage ${stage}: the keep's ladder answers its line and leads nowhere`, async (t) => {
+    const f = prisoner(t, stage, [1695, 4260, 0]);
+    await h.clickObject(f, ...KEEP_LADDER);
+    h.ticks(f, 8);
+    const said = [...f.said, ...f.messages].filter(({ text }) => text === "Why would you want to go back to jail?");
+    assert.equal(said.length, 1);
+    assert.deepEqual([tile(f), h.stage(f)], [KEEP, stage]);
+  });
+}

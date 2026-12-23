@@ -1,7 +1,7 @@
 // Run after `yarn build`: node --test tests/wilderness-supply-drops.test.cjs
-// Food and potions dropped in the Wilderness stay the dropper's and go after 15 seconds; raw food stays the dropper's
-// for the usual three minutes; everything else shows to everyone at once (Wiki: Wilderness, Drop; update of 10 April
-// 2024). Real client messages through ClientConnection.dispatch, every plugin loaded.
+// Food, raw food and potions dropped in the Wilderness stay the dropper's and go after 15 seconds; everything else shows
+// to everyone at once (Wiki: Wilderness, Drop; rsprox 224/01548 tick 47 for raw food, 224/01542 tick 199 for a potion).
+// Real client messages through ClientConnection.dispatch, every plugin loaded.
 const assert = require("node:assert/strict");
 const path = require("node:path");
 const { before, after, test } = require("node:test");
@@ -15,8 +15,8 @@ const { ClientConnection } = require("../dist/net/NetworkBuilder");
 const { ItemOnGroundManager } = require("../dist/game/entity/impl/grounditem/ItemOnGroundManager");
 const { World } = require("../dist/game/World");
 
-const LOBSTER = 379, NOTED_LOBSTER = 380, PRAYER_POTION = 2434, BEER = 1917, RAW_SHARK = 383, RAW_BIRD_MEAT = 9978;
-const UNCOOKED_PIZZA = 2287, SWAMP_PASTE = 1940, BRONZE_DAGGER = 1205, VIAL_OF_WATER = 227, HARD_CLUE = 2722;
+const LOBSTER = 379, NOTED_LOBSTER = 380, PRAYER_POTION = 2434, BEER = 1917, RAW_BIRD_MEAT = 9978;
+const RAW_SHARK = 383, RAW_SWORDFISH = 371, UNCOOKED_PIZZA = 2287, SWAMP_PASTE = 1940, BRONZE_DAGGER = 1205, VIAL_OF_WATER = 227, HARD_CLUE = 2722;
 const WILDERNESS = [3200, 3528], LUMBRIDGE_ROAD = [3200, 3300], FEROX = [3130, 3631];
 /** The drop's own cycle counts as the stack's first tick, so it is gone one cycle short of its lifetime. */
 const SUPPLY_GONE = 24, USUAL_REVEAL = 99, USUAL_GONE = 299;
@@ -81,7 +81,10 @@ function scene(t, tile, items) {
   return { dropper, other, cycle, stackOf, seen, watch };
 }
 
-for (const [name, id] of [["a cooked lobster", LOBSTER], ["a prayer potion", PRAYER_POTION], ["a beer", BEER]]) {
+for (const [name, id] of [
+  ["a cooked lobster", LOBSTER], ["a prayer potion", PRAYER_POTION], ["a beer", BEER], ["a raw swordfish", RAW_SWORDFISH],
+  ["raw meat for a spit", RAW_BIRD_MEAT], ["an uncooked pizza", UNCOOKED_PIZZA],
+]) {
   test(`${name} dropped in the Wilderness never shows to others and goes after 15 seconds`, async (t) => {
     const { dropper, other, seen, watch } = scene(t, WILDERNESS, [id]);
     await dropper.drop(id);
@@ -102,17 +105,6 @@ test("the dropper can pick their food up again before it goes", async (t) => {
   assert.equal(dropper.holds(LOBSTER), 1);
   assert.equal(stackOf(LOBSTER), undefined);
 });
-
-for (const [name, id] of [["a raw shark", RAW_SHARK], ["raw meat for a spit", RAW_BIRD_MEAT], ["an uncooked pizza", UNCOOKED_PIZZA]]) {
-  test(`${name} dropped in the Wilderness never shows to others and stays the usual three minutes`, async (t) => {
-    const { dropper, other, seen, watch } = scene(t, WILDERNESS, [id]);
-    await dropper.drop(id);
-    assert.equal(seen(dropper, id), true);
-    await other.take(id);
-    assert.equal(other.holds(id), 0);
-    assert.deepEqual(watch(id), { shown: null, gone: USUAL_GONE });
-  });
-}
 
 for (const [name, id] of [["a dagger", BRONZE_DAGGER], ["a noted lobster", NOTED_LOBSTER], ["a vial of water", VIAL_OF_WATER], ["swamp paste", SWAMP_PASTE]]) {
   test(`${name} dropped in the Wilderness still shows to everyone at once`, async (t) => {

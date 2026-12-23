@@ -53,7 +53,7 @@ Compared on 23 December 2026.
 | Terms that make no battle are refused | Script 590 | The same terms, in the script's own words |
 | Clans as well as chat-channels | [Wiki, Clan Settings](https://oldschool.runescape.wiki/w/Clan_Settings); varbit `clanwars_useclansystem` | [Both](#teams) |
 | Watching a battle from the lobby | [Wiki, Challenge portal, revision 15368084](https://oldschool.runescape.wiki/w/Challenge_portal?oldid=15368084) | [Through the Challenge portal](#watching) |
-| Stats restored on leaving | [Wiki, Exit portal, revision 14843334](https://oldschool.runescape.wiki/w/Exit_portal_(Clan_Wars)?oldid=14843334) | The free-for-all portal's restore |
+| Stats restored on leaving | [Wiki, Exit portal, revision 14843334](https://oldschool.runescape.wiki/w/Exit_portal_(Clan_Wars)?oldid=14843334) | The free-for-all portal's restore, also after logging out or losing the connection |
 | Four members' arenas | Enum 935 | Refused on a free world |
 | Attack isn't the left click on a teammate, "as if you were all wearing the same team cape" | [Update of 24 July 2014](https://oldschool.runescape.wiki/w/Update:F2P_Trial_Expansion_%26_More?oldid=13217193); the cache's `clanwars_teamcape_*` | [The same capes](#teams) |
 | Leaving the chat-channel during a battle needs a right-click | Script 1658 | The client's own script, from `clanwars_myteam` |
@@ -188,8 +188,10 @@ description of the term.
 - Magic Disabled or Binding only also stops powered staves, magical specials and Power of Death
   ([Wiki, Staff of the Dead](https://oldschool.runescape.wiki/w/Staff_of_the_Dead?oldid=15361545)).
 - The terms bind players. A ghast attacks whatever they say.
-- A term is asked when an attack starts. A hit already in the air lands, except as noted under
-  [TSPS choices](#tsps-choices).
+- A term is asked when an attack starts. A hit already in the air lands, unless one of the two has
+  died, left or joined since ([TSPS choices](#tsps-choices)).
+- On a PvP world the terms alone decide. The world's level range and its ban on powered staves stay
+  outside the battle.
 
 Two core hooks serve this, and any area can use them: `canFreeze` and `canHitSecondary`
 (`server/docs/agents/areas.md`).
@@ -274,8 +276,9 @@ No source settles these. A recording of a team battle would replace them.
 | Chat-channel or clan | The chat-channel first, for somebody in both |
 | Magic Disabled | Also shuts the other spellbooks' spells on oneself and friends, such as Vengeance and Heal Other |
 | Spells from the jail | The jailed and the watching can cast the standard spellbook only, so nobody heals or empowers a fighter from outside the team |
-| Hits in the air | Dropped when a fighter joins, dies or leaves, if the terms allow any Magic. What they cost stays spent |
+| Hits in the air | Dropped when a fighter joins, dies or leaves, or the battle ends, so none lands at Ferox. What they cost stays spent |
 | Power of Death from before | Runs out as usual; joining doesn't end it |
+| No Food | A phoenix necklace still heals: it is worn, not eaten |
 
 ## Tests
 

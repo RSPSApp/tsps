@@ -141,11 +141,10 @@ function prepare(player, rules) {
   }
 }
 /**
- * TSPS policy where Magic is allowed: hits still in the air when a fighter joins, falls, leaves or the battle ends land
- * on nobody. Their runes and charges stay spent.
+ * TSPS policy: hits still in the air when a fighter joins, falls, leaves or the battle ends land on nobody. At Ferox
+ * they would kill for real. Their ammunition, runes and charges stay spent.
  */
-function discardQueuedHits(player, rules) {
-  if (rules.magic === MAGIC.NONE) return;
+function discardQueuedHits(player) {
   player.getCombat().getHitQueue().clearIncoming();
   C.core.HitQueue.dropHitsFrom(player);
   player.getCombat().setCastSpell(null);

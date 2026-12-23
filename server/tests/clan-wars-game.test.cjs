@@ -5276,8 +5276,8 @@ async function nmQueued(t,{claws=false}={}){
   return{...f,trace,queue,release(){holding=false;queue.process(C.now());},process(){process(C.now());}};
 }
 
-for(const transition of['eliminate','rejoin','departure','finish','fresh-entry'])nmTest(`already-produced actual melee hit is preserved across ${transition} with supplied impact-processing hold`,async t=>{
-  const f=await nmQueued(t),before=f.b.getHitpoints(),hit=f.trace.queued[0];
+for(const transition of['eliminate','rejoin','departure','finish','fresh-entry'])nmTest(`a melee hit not yet landed lands on nobody after ${transition}, with Magic Disabled`,async t=>{
+  const f=await nmQueued(t),hit=f.trace.queued[0];assert.equal(f.game.rules.magic,4);
   if(transition==='eliminate'||transition==='rejoin'){
     // Supplied post-elimination jail checkpoint, not a naturally completed death.
     f.game.eliminate(f.b);f.game.jailed.add(f.b);const side=f.game.members.get(f.b);f.b.moveTo(f.game.area.at(f.game.layout.jails[side]));f.b.setNeedsPlacement(false);
@@ -5290,20 +5290,17 @@ for(const transition of['eliminate','rejoin','departure','finish','fresh-entry']
     const next=await negotiate(f.a,f.b,2,1,{melee:1,ranged:0});await join(f.a);await join(f.b);completePreparation(next);
     assert.equal(next.rules.melee,1);assert.notEqual(next,f.game);assert.equal(next.area.canAttack(f.a,f.b,CombatFactory.MELEE_COMBAT),false);
   }
-  assert.equal(f.queue.hasPendingHit(hit),true,'transition itself did not cancel already-produced hit');f.b.setNeedsPlacement(false);f.release();
-  assert.ok(f.trace.resolved.includes(hit));assert.ok(f.b.getHitpoints()<before);assert.equal(f.trace.queued.length,1,'no new posttransition melee launch was supplied');
-  console.log('MELEE_PREVENTION_LIMIT '+JSON.stringify({transition,suppliedImpactProcessingHold:true,damage:before-f.b.getHitpoints(),oldRule:0,newRule:transition==='fresh-entry'?1:null}));
+  assert.equal(f.queue.hasPendingHit(hit),false);const hitpoints=f.b.getHitpoints();f.b.setNeedsPlacement(false);f.release();
+  assert.equal(f.trace.resolved.includes(hit),false);assert.equal(f.b.getHitpoints(),hitpoints);assert.equal(f.trace.queued.length,1,'no other hit was launched');
 });
 
-for(const transition of['departure','finish'])nmTest(`already-split canonical claw splats survive ${transition} without cancellation or refund`,async t=>{
+for(const transition of['departure','finish'])nmTest(`the rest of a dragon claws special lands on nobody after ${transition}, without a refund`,async t=>{
   const f=await nmQueued(t,{claws:true}),hit=f.trace.queued[0];assert.deepEqual(hit.getHitDelays(),[0,0,1,1]);assert.equal(f.a.getSpecialPercentage(),50);
   f.process();assert.ok(f.trace.resolved.includes(hit));assert.equal(f.trace.applied.length,2,'first two canonical splats applied before supplied transition');
   assert.ok(hit.getHits().slice(2).some(x=>x.getDamage()>0));
   if(transition==='departure')await nmForfeit(f.b,f.game);else{f.game.finish(null);tick(3);}
-  // Leaving restores Hitpoints at Ferox; the remaining splats then land on the restored total.
-  const before=f.b.getHitpoints();assert.equal(before,f.b.getSkillManager().getMaxLevel(core.Skill.HITPOINTS));
-  f.b.setNeedsPlacement(false);f.release();assert.equal(f.trace.applied.length,4);assert.ok(f.b.getHitpoints()<before);assert.equal(f.a.getSpecialPercentage(),50,'already paid energy is not refunded');
-  console.log('MELEE_SPLIT_LIMIT '+JSON.stringify({transition,suppliedImpactProcessingHold:true,hitDelays:hit.getHitDelays(),splats:f.trace.applied,paid:50}));
+  const full=f.b.getSkillManager().getMaxLevel(core.Skill.HITPOINTS);assert.equal(f.b.getHitpoints(),full,'restored at Ferox');
+  f.b.setNeedsPlacement(false);f.release();tick(3);f.release();assert.equal(f.trace.applied.length,2);assert.equal(f.b.getHitpoints(),full);assert.equal(f.a.getSpecialPercentage(),50,'already paid energy is not refunded');
 });
 
 nmTest('Oddskull remains playable with melee disabled while an opposing native melee start refuses',async t=>{
@@ -5525,6 +5522,15 @@ for(const phase of['before-landing','after-landing'])test(`standard-bow finish $
   const paid=contents(a.getEquipment());game.finish(null);assert.equal(game.area.isDestroyed(),true);bowImpacts(shot.delay+4);
   assert.equal(bowFloor(game,id).length,0);assert.deepEqual(contents(a.getEquipment()),paid);assert.equal(bowAmount(a),3);
   assert.equal(core.World.getItems().some(i=>i.getPrivateArea()===null&&i.getOwner()===a.getUsername()&&i.getItem().getId()===id&&!i.isPendingRemoval()),false,'no late lobby arrow');
+});
+
+// Ranging allowed and Magic Disabled: at Ferox such an arrow would kill for real, items and Hardcore status with it.
+for(const way of['Forfeit','the end of the battle'])test(`standard-bow an arrow in the air lands on nobody at Ferox after ${way}`,async t=>{
+  const{a,b,game}=await bowGame();assert.equal(game.rules.magic,4);await bowEquip(a);bowPlace(a,b,game,6);
+  const shot=await bowFire(t,a,b),queue=b.getCombat().getHitQueue();assert.ok(shot.delay>=2);assert.equal(queue.hasPendingHitFrom(a),true,'the arrow is on its way');
+  if(way==='Forfeit')await nmForfeit(b,game);else game.finish(null);
+  lobby(b);b.setNeedsPlacement(false);const hitpoints=b.getHitpoints();bowImpacts(shot.delay+5);
+  assert.equal(b.getHitpoints(),hitpoints);assert.equal(bowAmount(a),3,'the arrow stays spent');
 });
 
 test('standard-bow gear change during flight cannot refund or retarget already-paid arrow',async t=>{
@@ -6022,11 +6028,11 @@ mTest('entry and rejoin clear foreign incoming generation while preserving owner
   await jailReturn(a,game);assert.equal(game.fighters.has(a),true);assert.ok(queue.getIncomingGeneration()>before);assert.equal(queue.hasPendingHit(next),false);
 });
 
-mTest('native MagicDisabled control refuses ordinary casts and preserves default entry queue behavior',async t=>{
+mTest('Magic Disabled refuses ordinary casts, and entry drops the hits on their way as under any other terms',async t=>{
   mInstall();const a=actor(true),b=actor(true);ruleStats(a,99);ruleStats(b,99);channel(a);channel(b);const game=await negotiate(a,b,2,1,{magic:4});
-  const queue=a.getCombat().getHitQueue(),generation=queue.getIncomingGeneration();const hit=new core.PendingHit(b,a,CombatFactory.MELEE_COMBAT,{damage:1,rollAccuracy:false,experience:false,delay:500});CombatFactory.addPendingHit(hit);
-  await join(a);await join(b);assert.equal(queue.getIncomingGeneration(),generation);assert.equal(queue.hasPendingHit(hit),true,'defaultDisabled does not adopt Standard boundary cancellation');
-  queue.clear();completePreparation(game);mPosition(game,a,b);mFund(a);magicTurns=true;const trace=mTrace(a,b),before=mInventory(a);await mSpell(a,b,'WIND_STRIKE');tick(12);
+  const queue=a.getCombat().getHitQueue();const hit=new core.PendingHit(b,a,CombatFactory.MELEE_COMBAT,{damage:1,rollAccuracy:false,experience:false,delay:500});CombatFactory.addPendingHit(hit);
+  await join(a);await join(b);assert.equal(queue.hasPendingHit(hit),false);
+  completePreparation(game);mPosition(game,a,b);mFund(a);magicTurns=true;const trace=mTrace(a,b),before=mInventory(a);await mSpell(a,b,'WIND_STRIKE');tick(12);
   assert.deepEqual(mInventory(a),before);assert.equal(trace.commits.length,0);assert.equal(trace.hits.length,0);
 });
 
@@ -7102,6 +7108,53 @@ test('leaving a battle alive restores the player at Ferox like the free-for-all 
   core.World.processCycle=glade.starts;tick();
   assert.equal(glade.phase,'over','an empty side ends the battle');
   lobby(b);restored(b);
+});
+
+test('logging out of a battle, losing the connection and a server stop all restore the player too, but not one who is dying', async () => {
+  const skills=p=>p.getSkillManager(),level=p=>skills(p).getCurrentLevel(core.Skill.HITPOINTS);
+  const hurt=p=>{skills(p).setCurrentLevels(core.Skill.HITPOINTS,3).setCurrentLevels(core.Skill.ATTACK,1);p.setPoisonDamage(6);p.setVenomed(true);p.setRunEnergy(10);};
+  const restored=p=>{
+    for(const skill of [core.Skill.HITPOINTS,core.Skill.ATTACK])assert.equal(skills(p).getCurrentLevel(skill),skills(p).getMaxLevel(skill));
+    assert.equal(p.getPoisonDamage(),0);assert.equal(p.isVenomed(),false);assert.equal(p.getRunEnergy(),100);
+  };
+  const [first,second]=[[actor(),actor()],[actor()]];channel(first[0],[first[1]]);channel(second[0]);const [a,ally]=first,[b]=second;
+  const game=await negotiate(a,b,null,1);for(const p of [a,ally,b])await join(p);begin(game);
+  hurt(a);PM.emitPlayerLogout({player:a,username:a.getUsername()});restored(a);
+  hurt(b);PM.emitPlayerDisconnect({player:b,username:b.getUsername(),source:'removed'});restored(b);
+  assert.equal(PlayerSave.fromPlayer(b).position.getX(),C.RETURN[0]);
+  ally.setHitpoints(0);assert.equal(ally.isDyingReturn(),true);
+  PM.emitPlayerLogout({player:ally,username:ally.getUsername()});assert.equal(level(ally),0,'a death keeps its own reset');
+  // A server that stopped without logging anybody out left the save as it was in the battle.
+  const back=actor();hurt(back);back.setAttribute(C.IN_MATCH_ATTRIBUTE,true);
+  PM.emitPlayerLogin({player:back,username:back.getUsername(),isNewAccount:false});restored(back);
+});
+
+// "player:death-failed" (PlayerDeathTask): a mark left behind would make the player's next death anywhere a safe one.
+test('a battle death that stops on an error still ends in the jail, and leaves no mark behind', async t => {
+  const {a,b,game}=await battle(),ordinary=p=>{const q={player:p,killer:null,allow:true};PM.emitCustomEvent('player:death-bones',q);return q.allow;};
+  for(const [victim,emitter] of [[a,'emitPlayerDefeated'],[b,'emitPlayerDeath']]) {
+    const real=PM[emitter].bind(PM);
+    const broken=t.mock.method(PM,emitter,(...args)=>{if(emitter==='emitPlayerDeath')real(...args);throw new Error(`${emitter} broke`);});
+    const death=new PlayerDeathTask(victim,false);for(let i=0;i<5;i++)death.execute();broken.mock.restore();
+    assert.ok(errors.splice(0).some(line=>line.includes(`${emitter} broke`)));
+    assert.equal(Match.dying.has(victim),false);assert.equal(game.jailed.has(victim),true);assert.equal(victim.getPrivateArea(),game.area);
+  }
+  assert.equal(Match.leave({player:a}),true);lobby(a);assert.equal(ordinary(a),true,'the next death is an ordinary one');
+  PM.emitCustomEvent('player:dying',{player:b,killer:null});assert.equal(Match.dying.has(b),true);
+  PM.emitCustomEvent('player:death-failed',{player:b,handled:false,hooksRan:true});assert.equal(Match.dying.has(b),false);
+});
+
+test('one refused join, one line', async () => {
+  const a=actor(),extra=actor(),b=actor();channel(a,[extra]);channel(b);
+  const game=await negotiate(a,b,1,1,{rejoiningdelay:1});await join(b);
+  await join(extra,false);await join(a);let lines=messagesOf(extra);
+  await click(extra,'clanwars_confirm:button');assert.deepEqual(lines,['Your team has reached the agreed fighter cap.']);
+  assert.equal(game.members.has(extra),false);
+  game.remove(a,false);tick(2);game.returnAt.set(a.getLongUsername(),C.now()+100);
+  await join(a,false);lines=messagesOf(a);await click(a,'clanwars_confirm:button');
+  assert.deepEqual(lines,['You must wait 60 seconds after death before returning to this Clan Wars battle.']);
+  await join(extra,false);lines=messagesOf(extra);const busy=extra.busy;extra.busy=()=>true;
+  await click(extra,'clanwars_confirm:button');extra.busy=busy;assert.deepEqual(lines,['You cannot enter this battle now.']);
 });
 
 // H: three higher stat curses. Same canonical cInstall/mGame/native producers; no new loader.
@@ -8367,6 +8420,20 @@ mTest('powered staves reach players only where they are allowed',async t=>{
     assert.equal(f.game.area.canAttack(f.a,f.b,method),tots===1);
     if(tots===0)assert.equal(lines.at(-1),"Powered staves can't be used against players in this battle.");
     f.game.finish(null);for(const p of[f.a,f.b])await wire(p,Buffer.from([VIEW_CLOSE_PACKET]));
+  }
+});
+mTest('a trident follows the terms on a PvP world too, where every tile is PvP ground',async t=>{
+  const{WORLD_ZONE_BOUNDARIES}=require('../dist/game/definition/WorldDefinition'),pvp=new core.Boundary(0,0x3fff,0,0x3fff,0);
+  WORLD_ZONE_BOUNDARIES.pvp.push(pvp);t.after(()=>WORLD_ZONE_BOUNDARIES.pvp.splice(WORLD_ZONE_BOUNDARIES.pvp.indexOf(pvp),1));
+  for(const tots of[0,1]){
+    const f=await mGame(t,{rules:{tots}}),lines=messagesOf(f.a);await mEquip(f.a,core.ItemIdentifiers.TRIDENT_OF_THE_SEAS);
+    assert.equal(core.Wilderness.isIn(f.a),true);const trident=f.a.getEquipment().get(core.Equipment.WEAPON_SLOT);trident.setMetaValue('trident-charges',20);
+    await bowAttackInput(f.a,f.b);tick(6);f.a.getCombat().reset();
+    assert.equal(trident.getMetaValue('trident-charges')<20,tots===1);
+    assert.equal(lines.some(line=>/dangerous PvP/.test(line)),false);
+    assert.equal(lines.includes("Powered staves can't be used against players in this battle."),tots===0);
+    f.game.finish(null);for(const p of[f.a,f.b])await wire(p,Buffer.from([VIEW_CLOSE_PACKET]));
+    const query={attacker:f.a,target:f.b,safe:false};PM.emitCustomEvent('combat:safe-pvp',query);assert.equal(query.safe,false,'not back at Ferox');
   }
 });
 test('a spell cast by hand is that spell, with a powered staff\'s special armed or not',async()=>{

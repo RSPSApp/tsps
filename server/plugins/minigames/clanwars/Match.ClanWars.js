@@ -23,6 +23,7 @@ const REJOIN_DELAY_TICKS = 100;
  */
 const RETURN_TICKS = 200;
 const TEAM_FULL = "Your team has reached the agreed fighter cap.";
+const NOT_NOW = "You cannot enter this battle now.";
 // Rev242 varbits4290/4291 are 16 bits; HUD script595 renders this value as "Lots!".
 const MAX_HUD_KILLS = 65535;
 const active = new Set();
@@ -85,6 +86,12 @@ function arenaClass() {
     }
   };
   return Arena;
+}
+
+/** Says why, and answers false: one line for each refusal. */
+function refused(player, message) {
+  player.sendMessage(message);
+  return false;
 }
 
 function changedBit(player, name, value) {
@@ -176,13 +183,11 @@ class Game {
   }
   enter(player) {
     const side = this.sideOf(player);
-    if (side < 0 || !this.canJoin() || !this.admissible(player) || !this.returnReady(player)) return false;
-    if (!this.hasRoom(player, side)) {
-      player.sendMessage(TEAM_FULL);
-      return false;
-    }
+    if (side < 0 || !this.canJoin() || !this.admissible(player)) return refused(player, NOT_NOW);
+    if (!this.returnReady(player)) return false;
+    if (!this.hasRoom(player, side)) return refused(player, TEAM_FULL);
     this.returning.delete(player);
-    Restrictions.discardQueuedHits(player, this.rules);
+    Restrictions.discardQueuedHits(player);
     this.fighters.set(player, side);
     Restrictions.prepare(player, this.rules);
     this.admit(player, side, this.layout.landings[side]);
@@ -195,7 +200,7 @@ class Game {
    */
   observe(player) {
     const side = this.sideOf(player);
-    if (side < 0 || this.phase !== "combat" || !this.admissible(player)) return false;
+    if (side < 0 || this.phase !== "combat" || !this.admissible(player)) return refused(player, NOT_NOW);
     this.observers.add(player);
     this.jailed.add(player);
     this.admit(player, side, this.layout.jails[side]);
@@ -341,7 +346,7 @@ class Game {
   }
   eliminate(player) {
     Oddskull.release(this, player);
-    Restrictions.discardQueuedHits(player, this.rules);
+    Restrictions.discardQueuedHits(player);
     Viewing.stop(player); this.fighters.delete(player); Ghasts.playerLeft(this, player); player.getCombat().reset();
   }
   remove(player, logout) {
@@ -367,12 +372,10 @@ class Game {
     // Remove ownership before moving so Area.leave can safely re-enter without recursion.
     this.area.leave(player, logout);
     if (logout) player.setLocation(C.location(C.RETURN));
-    else {
-      player.moveTo(C.location(C.RETURN));
-      // Back at Ferox restored, as the free-for-all portal does (approved TSPS policy; the Wiki is silent).
-      // A queued death keeps its own reset; restoring Hitpoints under it would race the death task.
-      if (!player.isDyingReturn()) C.api.emitCustomEvent("ferox:restore", { player });
-    }
+    else player.moveTo(C.location(C.RETURN));
+    // Back at Ferox restored, as the free-for-all portal does (approved TSPS policy; the Wiki is silent). Logging out
+    // too, before the save. A queued death keeps its own reset; restoring Hitpoints under it would race the death task.
+    if (!player.isDyingReturn()) C.api.emitCustomEvent("ferox:restore", { player });
   }
   finish(winner) {
     if (this.phase === "over") return;
@@ -452,7 +455,9 @@ function joinClicked(event) {
   joining.delete(player);
   if (player.getInterfaceId() !== C.group("clanwars_confirm")) return;
   player.getPacketSender().sendInterfaceRemoval();
-  if (!open || !(watch ? game.observe(player) : game.enter(player))) player.sendMessage("You cannot enter this battle now.");
+  if (!open) refused(player, NOT_NOW);
+  else if (watch) game.observe(player);
+  else game.enter(player);
 }
 function joinClosed({ player, interfaceId }) {
   if (interfaceId === C.group("clanwars_confirm")) joining.delete(player);
@@ -492,6 +497,11 @@ function died(event) {
     hud(state.game, event.player);
   }
 }
+/** "player:death-failed": it still ends as a battle's death does. Once the death hooks have run, only the mark is left. */
+function deathFailed(event) {
+  if (event.hooksRan) dying.delete(event.player);
+  else died(event);
+}
 function leave({ player }) { const game = C.matches.get(player); if (!game) return false; game.remove(player, false); return true; }
 function forfeit(event) {
   const game = C.matches.get(event.player);
@@ -526,16 +536,21 @@ function recover({ player }) {
   if (player.getAttribute(C.IN_MATCH_ATTRIBUTE) !== true) return;
   player.setAttribute(C.IN_MATCH_ATTRIBUTE, false);
   player.setLocation(C.location(C.RETURN));
+  C.api.emitCustomEvent("ferox:restore", { player });
 }
 function presets(event) { if (C.matches.has(event.player) || dying.has(event.player)) { event.allow = false; event.message = "Leave Clan Wars before loading a preset."; } }
 function noPvpRewards(event) {
   if (C.matches.has(event.victim) || dying.has(event.victim)) event.allow = false;
 }
-/** Wiki, each (bh) weapon's page: Clan Wars is one of the places it works. The battle's own rules still decide who may attack. */
-function allowBountyHunterWeapons(event) {
-  const game = C.matches.get(event.attacker);
-  if (game && event.attacker.getArea() === game.area && event.target.getArea() === game.area) event.allowed = true;
+/** The battle's own rules still decide who may attack. */
+function inOneBattle({ attacker, target }) {
+  const game = C.matches.get(attacker);
+  return game != null && attacker.getArea() === game.area && target.getArea() === game.area;
 }
+/** Wiki, each (bh) weapon's page: Clan Wars is one of the places it works. */
+function allowBountyHunterWeapons(event) { if (inOneBattle(event)) event.allowed = true; }
+/** "combat:safe-pvp": a battle is safe on a PvP world too, so a trident works there where the terms allow it. */
+function describeSafePvp(event) { if (inOneBattle(event)) event.safe = true; }
 function shutdown() { for (const game of [...active]) game.finish(null); }
 function attach(api) {
   Ghasts.attach(api);
@@ -544,10 +559,12 @@ function attach(api) {
   api.onInterfaceActionClick(joinClicked);
   api.onCustomEvent("interface:closed", joinClosed);
   api.onCustomEvent("player:dying", dyingStarts);
+  api.onCustomEvent("player:death-failed", deathFailed);
   api.onCustomEvent("player:death-bones", noBones);
   api.onCustomEvent("presets:can-use", presets);
   api.onCustomEvent("pvp:count-stats", noPvpRewards);
   api.onCustomEvent("bounty-hunter:weapon-area", allowBountyHunterWeapons);
+  api.onCustomEvent("combat:safe-pvp", describeSafePvp);
   api.onShouldDropItemsOnDeath(keepItems);
   api.onPlayerDeath(died);
   api.onCustomEvent("friends-chat:left", channelLeft);

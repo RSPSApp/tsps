@@ -72,6 +72,7 @@ module.exports = function registerCabinFeverQuest(api) {
   const { openBook, registerQuest, refreshQuestList, startTranscript } = require("../QuestRuntime");
   const BOOK = require("../data/cabin-fever-book");
   const Scenes = require("../QuestScenes").createQuestScenes(api);
+  const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
   // The end cutscene in The Other Inn (cabinfever/Scenes.CabinFever.js).
   const EndScene = require("../cabinfever/Scenes.CabinFever")(api, { onBook: handOverBook, onFinished: finishQuest });
 
@@ -1003,7 +1004,7 @@ module.exports = function registerCabinFeverQuest(api) {
     if (battleStage(player)) {
       // Back at port after running home (capture tick 1072).
       return startTranscript(
-        api, player, BILL_SHIP, PAGE, "dealing-with-the-cannon-talking-to-bill-teach-on-the-adventurous-after-running-away"
+        api, player, BILL_SHIP, PAGE, "dealing-with-the-cannon-talking-to-bill-teach-on-the-adventurous-after-running-away", undefined, event.npc
       );
     }
     if (stage !== STAGE_STARTED && stage !== STAGE_SAILING) return false;
@@ -1028,7 +1029,9 @@ module.exports = function registerCabinFeverQuest(api) {
     if (option === "Let's go Cap'n!") {
       const stage = quest.getStage(player);
       if (stage === STAGE_STARTED || stage === STAGE_SAILING) sail(player);
-      else whenIdle(player, () => sailBack(player));
+      else whenIdle(player, () => {
+        if (maySetOff(player, placeOf(event))) sailBack(player);
+      });
     }
   }
 
@@ -1155,7 +1158,7 @@ module.exports = function registerCabinFeverQuest(api) {
   function billReturnHome(event) {
     const { player, npcId } = event;
     if (!player || npcId !== BILL_SHIP || !battleStage(player) || !inBattle(player)) return false;
-    if (!startTranscript(api, player, BILL_SHIP, PAGE, "dealing-with-the-cannon-choosing-the-return-home-option")) {
+    if (!startTranscript(api, player, BILL_SHIP, PAGE, "dealing-with-the-cannon-choosing-the-return-home-option", undefined, event.npc)) {
       return false;
     }
     event.handled = true;
@@ -1244,6 +1247,7 @@ module.exports = function registerCabinFeverQuest(api) {
         whenIdle(player, () => EndScene.playEnd(player));
         return;
       case "8EJUBr": // the screen fades to black; the player returns to Port Phasmatys
+        if (!talkMaySetOff(event)) return;
         event.handled = true;
         returnToPort(player);
         return;
@@ -1261,12 +1265,12 @@ module.exports = function registerCabinFeverQuest(api) {
         giveBookOfPiracy(player);
         return;
       case "ovllfq": // lift to Mos Le'Harmless
-        if (!quest.isComplete(player)) return;
+        if (!quest.isComplete(player) || !talkMaySetOff(event)) return;
         event.handled = true;
         player.moveTo(MOS_LE_HARMLESS);
         return;
       case "fvjsNS": // lift to Port Phasmatys
-        if (!quest.isComplete(player)) return;
+        if (!quest.isComplete(player) || !talkMaySetOff(event)) return;
         event.handled = true;
         player.moveTo(PORT_PHASMATYS);
         return;

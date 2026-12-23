@@ -19,6 +19,8 @@
  * - Mosol Rei: the undead he points out (t826-832, t1097-1100) and, after the quest, his way into the
  *   village (Talk-to's Yes t5392-5397, Follow t5430-5433: a box, a fade, the player inside at 2866,2952).
  */
+const { talkMaySetOff } = require("../../world/LastClick");
+
 module.exports = function attachVillage(api, sv) {
   const { ObstacleRunner, STAGE, MECH, NPC, LOC } = sv;
   const { Graphic, Location, Area, Boundary } = api.core;
@@ -324,6 +326,7 @@ module.exports = function attachVillage(api, sv) {
       return;
     }
     if (event.kind === "message" && String(event.text) === MOSOL_LEADS) {
+      if (!talkMaySetOff(event)) return;
       // Talk-to's Yes reaches the box: the lead-in plays it itself, with the fade.
       event.handled = true;
       event.end = true;

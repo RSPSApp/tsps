@@ -282,8 +282,8 @@ function startArenas() {
 
 /**
  * The Moons' own NPCs have no name in the cache, so the stat loader skips them: they take their
- * visible forms' stats (500 hitpoints, the Wiki infobox's levels and bonuses), and never fight
- * back through the engine - their attacks are the loop's.
+ * visible forms' stats (500 hitpoints, the Wiki infobox's levels and bonuses) and their immunity to
+ * poison and venom, and never fight back through the engine - their attacks are the loop's.
  */
 function copyStats() {
   const { NpcDefinition } = Common.core;
@@ -297,6 +297,8 @@ function copyStats() {
       hitpoints: shown.getHitpoints(),
       attackSpeed: shown.getAttackSpeed(),
       maxHit: shown.getMaxHit(),
+      immunePoison: shown.isPoisonImmune(),
+      immuneVenom: shown.isVenomImmune(),
       aggressive: false,
       members: true,
     });

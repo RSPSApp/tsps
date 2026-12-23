@@ -21,6 +21,7 @@ const { GameConstants } = require("../../src/main/typescript/elvarg/game/GameCon
 const { Location } = require("../../src/main/typescript/elvarg/game/model/Location");
 const { Task } = require("../../src/main/typescript/elvarg/game/task/Task");
 const QuestRuntime = require("../quests/QuestRuntime");
+const { maySetOff, tileOf } = require("./LastClick");
 
 const GLIDER_MAP = 138;
 const PILOT_JOURNEY_VARP = 153;
@@ -53,6 +54,9 @@ const DESTINATIONS = DATA.destinations.map((entry) => ({
 const BY_BUTTON = new Map(DESTINATIONS.map((destination) => [destination.button, destination]));
 const BY_OPTION = new Map(DESTINATIONS.map((destination) => [`Glider-to ${destination.name}`, destination]));
 const PILOT_NAMES = [...new Set(DESTINATIONS.flatMap((destination) => destination.pilots))];
+
+/** The tile each player opened the map on. */
+const openedOn = new WeakMap();
 
 let TaskManager;
 let api;
@@ -181,6 +185,7 @@ function openMap(event) {
   if (claimedByContent(player, npc)) return true;
   if (!mayFly(player) || player.getAttribute(FLYING_ATTRIBUTE)) return true;
   player.setAttribute(ORIGIN_ATTRIBUTE, origin.index);
+  openedOn.set(player, tileOf(player));
   player.getPacketSender().sendInterface(GLIDER_MAP);
   TaskManager.submit(new SetBusyTask(player));
   return true;
@@ -205,6 +210,10 @@ function chooseDestination(event) {
   const to = BY_BUTTON.get(childId);
   const origin = DESTINATIONS.find((destination) => destination.index === player.getAttribute(ORIGIN_ATTRIBUTE));
   if (!to || !origin || to.index === origin.index || !questComplete(player, to.requires)) return;
+  if (!maySetOff(player, { from: openedOn.get(player), menu: GLIDER_MAP })) {
+    player.getPacketSender().sendInterfaceRemoval();
+    return;
+  }
   fly(player, origin, to, false);
 }
 

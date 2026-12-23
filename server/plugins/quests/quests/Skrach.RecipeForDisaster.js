@@ -272,10 +272,10 @@ module.exports = function createSkrach(api, rfd) {
 
   /** A talk's step that sails; `leaves` runs when the boat does. */
   function travel(event, route, leaves) {
-    const { player, npc } = event;
+    const { player, npc, startedOn } = event;
     event.handled = true;
     boarding.set(player, { route, leaves });
-    const request = { player, route, npc, handled: undefined };
+    const request = { player, route, npc, startedOn, handled: undefined };
     api.emitCustomEvent("ferries:travel", request);
     if (request.handled) return;
     boarding.delete(player);

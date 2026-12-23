@@ -11,6 +11,7 @@
  */
 
 const { loadTranscripts } = require("../quests/QuestRuntime");
+const { talkMaySetOff } = require("../world/LastClick");
 
 /** Loc id -> where it takes you. */
 let PASSAGES = new Map();
@@ -137,8 +138,9 @@ function ferry(player, npcId, fare = Math.min(FERRY_FARE, coins(player))) {
 }
 
 /** The transcript's "The dwarf ferries you across the river." step is the crossing. */
-function ferrymanCrosses({ player, npcId, text, stepId, kind }) {
-  if (kind !== "message" || text !== FERRY_MESSAGE || !FERRYMEN.has(npcId)) return;
+function ferrymanCrosses(event) {
+  const { player, npcId, text, stepId, kind } = event;
+  if (kind !== "message" || text !== FERRY_MESSAGE || !FERRYMEN.has(npcId) || !talkMaySetOff(event)) return;
   ferry(player, npcId, CHARM_CROSSINGS.has(stepId) ? 0 : undefined);
 }
 

@@ -5,6 +5,8 @@
 // recordings on rsprox.net that has him (those three) rides with him, so the landing tiles are ones
 // already known: the Mountain Guide's in the gorge and the rowboat's in the forest (rsprox 1703). One
 // NPC id stands at both ends, so the side is where he stands.
+const { talkMaySetOff } = require("../world/LastClick");
+
 const NAVIGATOR_ID = 14145;
 const PAGE = "League Navigator";
 const LEAGUE_TYPE_CONFIG = "league:type";
@@ -39,7 +41,7 @@ function navigatorVariant({ npc, npcId }) {
 
 /** The transcript's "Player is taken to ..." step. */
 function travelFromDialogue(event) {
-  if (event.npcId !== NAVIGATOR_ID || event.action !== "teleport") return;
+  if (event.npcId !== NAVIGATOR_ID || event.action !== "teleport" || !talkMaySetOff(event)) return;
   event.handled = true;
   moveTo(event.player, String(event.text).includes("Stranglewood") ? STRANGLEWOOD : GORGE);
 }

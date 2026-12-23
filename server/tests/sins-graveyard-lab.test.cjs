@@ -164,6 +164,7 @@ test("the boats: Darkness of Hallowvale's before 42, the menu from 42, Slepe fro
 test("the first sail: 44 three ticks in, landing at 3684,3177, the walk and the greeting; later sails just land", async (t) => {
   const f = actor(t, { stage: 42, at: [3525, 3170, 0] });
   f.player.getPacketSender().sendVarbit(SEA_BOAT_VARBIT, 1);
+  tick(f); // placed
   board(f, ...BURGH_BOAT);
   await h.choose(f, "Icyene Graveyard.");
   const pick = f.tick - 1;
@@ -178,6 +179,7 @@ test("the first sail: 44 three ticks in, landing at 3684,3177, the walk and the 
 
   const g = actor(t, { stage: 70, at: [3525, 3170, 0] });
   g.player.getPacketSender().sendVarbit(SEA_BOAT_VARBIT, 1);
+  tick(g); // placed
   board(g, ...BURGH_BOAT);
   await h.choose(g, "Icyene Graveyard.");
   tick(g, 20);

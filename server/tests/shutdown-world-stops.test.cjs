@@ -377,8 +377,9 @@ const at = (player) => { const l = player.getLocation(); return [l.getX(), l.get
 async function flying() {
   const client = await enter(UZER, { [COINS]: 1000 });
   const { player } = client;
+  player.getPacketSender().sendInterfaceRemoval(); // the new character's design screen
   const step = { player: "That sounds good, take me there." };
-  const line = { player, npc: { getLocation: () => new core.Location(...UZER, 0) }, definition: { getName: () => "Rug Merchant" }, step };
+  const line = { player, npc: { getLocation: () => new core.Location(...UZER, 0), isRegistered: () => true, getSize: () => 1, getPrivateArea: () => null }, definition: { getName: () => "Rug Merchant" }, step };
   PM.emitCustomEvent("npc-dialogue:line", line);
   line.after();
   await ticks(20);

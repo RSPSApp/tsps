@@ -104,6 +104,7 @@ module.exports = function registerMonkeyMadnessIQuest(api) {
     TaskManager,
   } = api.core;
   const { loadTranscripts, registerQuest, questStartMessage, startTranscript } = require("../QuestRuntime");
+  const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
 
   // ==========================================================================
   // Ids and constants
@@ -1196,11 +1197,12 @@ module.exports = function registerMonkeyMadnessIQuest(api) {
         }, () => progress.raise(player, "garkor", 5));
         return;
       case "aogNZK": // Waydar flies the player back to the stronghold
+        if (!talkMaySetOff(event)) return;
         event.handled = true;
         trip(event, STRONGHOLD_LANDING);
         return;
       case "MOs3FO": // after the quest, Waydar on Crash Island drops the player off near the Gnomeball pitch
-        if (onCrashIsland(player)) scenes.travel(player, STRONGHOLD_LANDING);
+        if (onCrashIsland(player) && talkMaySetOff(event)) scenes.travel(player, STRONGHOLD_LANDING);
         return;
       case "aWGUt5": // the archers' arrows
         event.box = { items: [ARROW_ITEM] };
@@ -1543,7 +1545,8 @@ module.exports = function registerMonkeyMadnessIQuest(api) {
     { npcs: WAYDAR_IDS, start: "I am not sure. We appear to have landed", run: (player) => {
       player.setAttribute(WAYDAR_CRASH_TALK_ATTRIBUTE, true);
     } },
-    { npcs: WAYDAR_IDS, start: "As you wish.", run: (player) => {
+    { npcs: WAYDAR_IDS, start: "As you wish.", run: (player, event) => {
+      if (!maySetOff(player, placeOf(event))) return;
       if (onCrashIsland(player)) {
         if (stageOf(player) >= STAGE_ATOLL) scenes.travel(player, STRONGHOLD_LANDING);
         return;
@@ -1554,7 +1557,8 @@ module.exports = function registerMonkeyMadnessIQuest(api) {
       } });
     } },
     // Lumdo rows to whichever island the player is not on.
-    { npcs: LUMDO_IDS, start: "As you wish.", run: (player) => {
+    { npcs: LUMDO_IDS, start: "As you wish.", run: (player, event) => {
+      if (!maySetOff(player, placeOf(event))) return;
       scenes.travel(player, onCrashIsland(player) ? ATOLL_LANDING : CRASH_ISLAND_LANDING);
     } },
     { npcs: GARKOR_IDS, start: "Just go and find my squad mage, human.", run: (player) => {
@@ -1593,7 +1597,7 @@ module.exports = function registerMonkeyMadnessIQuest(api) {
     const { player, npcId, text } = event;
     if (!DIALOGUE_NPC_IDS.has(npcId) && npcId !== AWOWOGEI_CHATHEAD_ID && !SHIPYARD_WORKER_IDS.has(npcId)) return;
     const effect = LINE_EFFECTS.find(({ npcs, start }) => npcs.has(npcId) && text.startsWith(start));
-    if (effect) progress.afterLine(event, () => effect.run(player));
+    if (effect) progress.afterLine(event, () => effect.run(player, event));
     progress.line(event);
     if (MONKEY_MINDER_IDS.has(npcId)) handleMinderLine(event);
     if (ZOOKNOCK_IDS.has(npcId) && text.endsWith(AMULET_SPELL_LINE_END)) {

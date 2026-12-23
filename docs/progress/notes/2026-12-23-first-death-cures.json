@@ -1,0 +1,7 @@
+{
+  "item": "Combat, prayers & spellbooks/Death mechanics",
+  "note": "2026-12-22, branch fix/combat-smoke-bugs: an account's first grave death cures disease and resets the imbued heart, as every later death did. That death goes to Death's Office, which ends the onPlayerDeath hook before the two plugins saw it; they now listen to player:died, sent for every death. Sources: Disease (revision 15389788), \"cured upon death and respawn\"; Imbued heart (15361731), \"The cooldown resets on death\". Tests: server/tests/recovery-rules.test.cjs.",
+  "implementedIn": [
+    "server/tests/recovery-rules.test.cjs"
+  ]
+}

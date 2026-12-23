@@ -416,9 +416,6 @@ module.exports = function registerShadowsOfCustodiaQuest(api) {
     return true;
   }
 
-  const longbowCaseUnderReinforced = () =>
-    JSON.stringify(dumped("helping-around-town-talking-to-aemilia-or-francis")).includes('"1588Np"');
-
   // ==========================================================================
   // The Wiki's prose conditions
   // ==========================================================================
@@ -445,14 +442,12 @@ module.exports = function registerShadowsOfCustodiaQuest(api) {
       case "VUkRy-": return stage < STAGE.FABRIC_FOUND; // parents: the fabric
       case "JAMzez": return stage >= STAGE.FABRIC_FOUND && held(player, WET_FABRIC_SCRAP_ITEM_ID);
       case "3Zcn7L": return stage >= STAGE.FABRIC_FOUND && !held(player, WET_FABRIC_SCRAP_ITEM_ID);
-      // "You're back. How's it going?". The longbow case for a reinforced wall is 1588Np under
-      // SVrFyl; older dumps nest it (WTjypu) under "not reinforced", which then answers for it.
-      case "SVrFyl": return wall && !tasksDone && (bows === 0 || longbowCaseUnderReinforced());
-      case "YHJ4xt": return (!wall && bows === 0) || (wall && bows > 0 && !tasksDone && !longbowCaseUnderReinforced());
+      // "You're back. How's it going?".
+      case "SVrFyl": return wall && !tasksDone;
+      case "YHJ4xt": return !wall && bows === 0;
       case "nKSjoK":
       case "Qf3QS8": return bows === 0;
-      case "1588Np":
-      case "WTjypu": return bows > 0;
+      case "1588Np": return bows > 0;
       case "1fB80N": return false; // repeats "not reinforced"; its longbow case is missing from the Wiki
       case "ozNjKq": return tasksDone;
       case "Y078tl": // the hand-in's two endings

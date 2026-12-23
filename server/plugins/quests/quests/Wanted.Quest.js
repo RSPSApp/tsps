@@ -819,11 +819,11 @@ module.exports = function registerWantedQuest(api) {
     return playClaimedVariant(player, npcId, daquariusVariantKey(player));
   }
 
-  function talkToMage({ player, npcId }) {
+  function talkToMage({ player, npcId, npc }) {
     const stage = quest.getStage(player);
     if (stage < STAGE_FUR || stage > STAGE_MAGE_DEAL) return false;
     if (npcId !== WILDERNESS_MAGE_NPC_ID) return false;
-    return startTranscript(api, player, npcId, "Mage of Zamorak", "standard-dialogue-wilderness");
+    return startTranscript(api, player, npcId, "Mage of Zamorak", "standard-dialogue-wilderness", undefined, npc);
   }
 
   function mageDealMenu([menu]) {

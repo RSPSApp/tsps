@@ -238,6 +238,14 @@ module.exports = function registerGreatBrainRobberyQuest(api) {
   const MONASTERY_ENTRANCE_OBJECT_ID = 22119; // Open; cache transforms on varbit 3393
   const VARBIT_MONASTERY_ENTRANCE = 3393;
   const MONASTERY_ENTRANCE_TILE = new Location(3805, 2844, 0);
+  // brain_barrel_setup: 0 the door, 2 with the keg against it, 3 with the fuse on the keg, 4 crumbling, 5 the hole.
+  const DOOR_WITH_KEG = 2, DOOR_WITH_FUSE = 3, DOOR_CRUMBLING = 4, DOOR_BLOWN = 5;
+  // The fuse in front of the door, two map multilocs: 0 nothing, 1 unlit, 2 burning.
+  const FUSE_OBJECT_IDS = new Set([22491, 22492]); // 3804,2844 and 3803,2844
+  const VARBIT_FUSE_NEAR = 3394, VARBIT_FUSE_FAR = 3395;
+  const FUSE_LIGHT_SOUND = 3471, EXPLOSION_SOUND = 3469; // brain_fuse_light, brain_explosion
+  /** How long each half of the fuse burns. Ours: no recording shows it. */
+  const FUSE_BURN_TICKS = 2;
 
   const CRATE_OBJECT_IDS = new Set([
     CRATE_HOTSPOT_OBJECT_ID,
@@ -282,6 +290,8 @@ module.exports = function registerGreatBrainRobberyQuest(api) {
   const DOCTOR_TOLD_ATTRIBUTE = `${ATTRIBUTE_PREFIX}.doctor-told`;
   const DOCTOR_LIST_ATTRIBUTE = `${ATTRIBUTE_PREFIX}.doctor-list`;
   const CATS_ATTRIBUTE = `${ATTRIBUTE_PREFIX}.cats`;
+  /** What stands at the monastery door: DOOR_WITH_KEG or DOOR_WITH_FUSE. */
+  const DOOR_ATTRIBUTE = `${ATTRIBUTE_PREFIX}.door`;
   const PENDING_LAMP_REWARD_ATTRIBUTE = "great-brain-robbery:pending-lamp-reward";
 
   const CAT_TARGET = 10;
@@ -315,7 +325,8 @@ module.exports = function registerGreatBrainRobberyQuest(api) {
 
   const bookAction = new WeakMap();
   const stairsAction = new WeakMap();
-  const fuseNearDoor = new WeakMap();
+  const lightingFuse = new WeakSet();
+  const burningFuse = new WeakSet();
   const lampPending = new WeakMap();
   const XP_REWARD_INTERFACE_ID = 240;
   const npcsByPlayer = new Map();
@@ -1211,6 +1222,28 @@ module.exports = function registerGreatBrainRobberyQuest(api) {
       );
       return;
     }
+    if (objectId === MONASTERY_ENTRANCE_OBJECT_ID && quest.getStage(player) === STAGE_LIST) {
+      if (KEG_ITEM_IDS.includes(itemId) && doorSetup(player) === 0) {
+        event.handled = true;
+        player.getInventory().deleteNumber(itemId, 1);
+        setDoor(player, DOOR_WITH_KEG);
+      } else if (itemId === FUSE_ITEM_ID && doorSetup(player) !== DOOR_WITH_FUSE) {
+        event.handled = true;
+        if (doorSetup(player) === 0) {
+          useFuse(player);
+          return;
+        }
+        player.getInventory().deleteNumber(FUSE_ITEM_ID, 1);
+        setDoor(player, DOOR_WITH_FUSE);
+      }
+      return;
+    }
+    if (FUSE_OBJECT_IDS.has(objectId) && itemId === TINDERBOX_ITEM_ID) {
+      if (quest.getStage(player) !== STAGE_LIST || doorSetup(player) !== DOOR_WITH_FUSE) return;
+      event.handled = true;
+      if (!burningFuse.has(player)) useFuse(player, true);
+      return;
+    }
     if (CRATE_OBJECT_IDS.has(objectId)) {
       if (quest.getStage(player) < STAGE_RUFUS) return;
       event.handled = true;
@@ -1218,13 +1251,87 @@ module.exports = function registerGreatBrainRobberyQuest(api) {
     }
   }
 
+  function doorSetup(player) {
+    return Number(player.getAttribute(DOOR_ATTRIBUTE)) || 0;
+  }
+
+  function setDoor(player, setup) {
+    player.setAttribute(DOOR_ATTRIBUTE, setup);
+    showDoor(player);
+  }
+
+  /** The door and the fuse before it, as the player left them. */
+  function showDoor(player) {
+    const blown = quest.getStage(player) >= STAGE_DOOR_BLOWN;
+    const setup = blown ? DOOR_BLOWN : quest.getStage(player) === STAGE_LIST ? doorSetup(player) : 0;
+    const fuse = setup === DOOR_WITH_FUSE ? 1 : 0;
+    player.getPacketSender().sendVarbit(VARBIT_MONASTERY_ENTRANCE, setup)
+      .sendVarbit(VARBIT_FUSE_NEAR, fuse).sendVarbit(VARBIT_FUSE_FAR, fuse);
+  }
+
+  /** The far half of the fuse burns, then the near one, then the door goes. A player who leaves the game first can light it again. */
+  function burnFuse(player) {
+    if (burningFuse.has(player) || quest.getStage(player) !== STAGE_LIST || doorSetup(player) !== DOOR_WITH_FUSE) return;
+    burningFuse.add(player);
+    const sender = player.getPacketSender();
+    const steps = [
+      [FUSE_BURN_TICKS, () => sender.sendVarbit(VARBIT_FUSE_FAR, 0).sendVarbit(VARBIT_FUSE_NEAR, 2)],
+      [FUSE_BURN_TICKS, () => sender.sendVarbit(VARBIT_FUSE_NEAR, 0).sendVarbit(VARBIT_MONASTERY_ENTRANCE, DOOR_CRUMBLING)
+        .sendSound(EXPLOSION_SOUND, 0, 0)],
+      [1, () => {
+        burningFuse.delete(player);
+        player.setAttribute(DOOR_ATTRIBUTE, 0);
+        if (quest.getStage(player) === STAGE_LIST) quest.setStage(player, STAGE_DOOR_BLOWN);
+        showDoor(player);
+        player.sendMessage("The temple door explodes, leaving a sizeable hole.");
+      }],
+    ];
+    const next = () => {
+      const [ticks, action] = steps.shift();
+      // Its own key: a move or a new action must not stop the fuse.
+      TaskManager.submit(new CountdownTask({}, ticks, () => {
+        if (player.isRegistered?.() === false) return;
+        action();
+        if (steps.length) next();
+      }));
+    };
+    sender.sendVarbit(VARBIT_FUSE_FAR, 2).sendSound(FUSE_LIGHT_SOUND, 0, 0);
+    next();
+  }
+
+  /** Harmony Island with its ship, and the cellars and tunnel under it. */
+  function onHarmony(location) {
+    const x = location.getX(), y = location.getY();
+    return x >= 3771 && x <= 3840 && ((y >= 2813 && y <= 2881) || (y >= 9213 && y <= 9281));
+  }
+
+  /** Wiki transcript, "Teleporting away": the gunpowder and the fuse stay on the island. */
+  function leaveExplosives(player, target) {
+    if (!player.isPlayer?.() || player.getHitpoints() <= 0 || !onHarmony(player.getLocation()) || onHarmony(target)) return;
+    const keg = held(player, PACK_KEG_ITEM_ID);
+    if (!keg && !held(player, FUSE_ITEM_ID)) return;
+    removeExplosives(player);
+    player.sendMessage(`For the sake of safety, you have to leave the ${keg ? "gunpowder" : "fuse"} behind when you teleport.`);
+  }
+
+  function removeExplosives(player) {
+    for (const itemId of [PACK_KEG_ITEM_ID, FUSE_ITEM_ID]) {
+      const amount = player.getInventory().getAmount(itemId);
+      if (amount > 0) player.getInventory().deleteNumber(itemId, amount);
+    }
+  }
+
   function handleItemOnItem(event) {
     const ids = [event.usedItemId, event.usedWithItemId];
     if (!ids.includes(FUSE_ITEM_ID) || !KEG_ITEM_IDS.some((itemId) => ids.includes(itemId))) return;
     event.handled = true;
-    const player = event.player;
-    if (quest.getStage(player) < STAGE_LIST || quest.getStage(player) > STAGE_DOOR_BLOWN) return;
-    fuseNearDoor.set(player, nearLocation(player.getLocation(), MONASTERY_ENTRANCE_TILE, 1));
+    if (quest.getStage(event.player) === STAGE_LIST) useFuse(event.player);
+  }
+
+  /** The Wiki's lines for the fuse: with the keg not at the door yet, or lighting it. */
+  function useFuse(player, lighting = false) {
+    if (lighting) lightingFuse.add(player);
+    else lightingFuse.delete(player);
     startTranscript(
       api,
       player,
@@ -1482,7 +1589,7 @@ module.exports = function registerGreatBrainRobberyQuest(api) {
     ["NlnahY", (player) => player.getInventory().getFreeSlots() >= 1],
     ["-sgLFX", () => false],
     ["Tuzetx", () => false],
-    ["tX9fK6", (player) => !fuseNearDoor.get(player)],
+    ["tX9fK6", (player) => !lightingFuse.has(player)],
     ["CnQmqi", (player) => !held(player, TINDERBOX_ITEM_ID)],
     ["QgHr_7", (player) => held(player, TINDERBOX_ITEM_ID)],
     ["-6aApd", () => false],
@@ -1547,15 +1654,6 @@ module.exports = function registerGreatBrainRobberyQuest(api) {
       (player) => {
         swapObjectAt(player, CRATE_TILE, new Set([CRATE_EMPTY_OBJECT_ID]), CRATE_FILLED_OBJECT_ID);
         if (quest.getStage(player) < STAGE_CATS_FILLED) quest.setStage(player, STAGE_CATS_FILLED);
-      },
-    ],
-    [
-      "QgHr_7",
-      (player) => {
-        player.getInventory().deleteNumber(FUSE_ITEM_ID, 1);
-        player.getInventory().deleteNumber(heldKeg(player) ?? PACK_KEG_ITEM_ID, 1);
-        player.getPacketSender().sendVarbit(VARBIT_MONASTERY_ENTRANCE, 5);
-        if (quest.getStage(player) < STAGE_DOOR_BLOWN) quest.setStage(player, STAGE_DOOR_BLOWN);
       },
     ],
     [
@@ -1674,8 +1772,7 @@ module.exports = function registerGreatBrainRobberyQuest(api) {
         return;
       case "LvauA0":
         event.handled = true;
-        player.sendMessage("The temple door explodes, leaving a sizeable hole.");
-        if (quest.getStage(player) < STAGE_DOOR_BLOWN) quest.setStage(player, STAGE_DOOR_BLOWN);
+        burnFuse(player);
         return;
       case "95z_Qu":
         event.handled = true;
@@ -1690,6 +1787,7 @@ module.exports = function registerGreatBrainRobberyQuest(api) {
         event.handled = true;
         player.sendMessage("Mi-Gor teleports away and Barrelchest strikes the player with its anchor.");
         removeMiGor(player);
+        removeExplosives(player); // Wiki, Keg (The Great Brain Robbery): the fight takes both
         spawnBarrelchest(player);
         return;
       case "0ayRsR":
@@ -1764,10 +1862,7 @@ module.exports = function registerGreatBrainRobberyQuest(api) {
     if (quest.getStage(player) >= STAGE_OPERATION) {
       player.getPacketSender().sendVarbit(BRAIN_MULTI_MONK_VARBIT, 1);
     }
-    player.getPacketSender().sendVarbit(
-      VARBIT_MONASTERY_ENTRANCE,
-      quest.getStage(player) >= STAGE_DOOR_BLOWN ? 5 : 0
-    );
+    showDoor(player);
     refreshQuestList(player);
   }
 
@@ -1914,6 +2009,7 @@ module.exports = function registerGreatBrainRobberyQuest(api) {
   api.persistAttribute(DOCTOR_TOLD_ATTRIBUTE);
   api.persistAttribute(DOCTOR_LIST_ATTRIBUTE);
   api.persistAttribute(CATS_ATTRIBUTE);
+  api.persistAttribute(DOOR_ATTRIBUTE);
   api.persistAttribute(PENDING_LAMP_REWARD_ATTRIBUTE, false);
 
   quest = registerQuest(api, {
@@ -1964,4 +2060,5 @@ module.exports = function registerGreatBrainRobberyQuest(api) {
   api.onPlayerLogout(handleLogout);
   api.onPlayerDeath(stopDoorWalk);
   api.core.Mobile.onBeforeTeleport(interruptDoorWalk);
+  api.core.Mobile.onBeforeTeleport(leaveExplosives);
 };

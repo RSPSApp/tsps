@@ -444,10 +444,14 @@ test('fresh stage 0 reaches the Barrelchest hand-in through the registered handl
   assert.equal(h.doorToggle(22119).handled, true, 'the monastery entrance stays shut before the blast');
   h.itemOnItem(I.FUSE_2, I.KEG_2);
   assert.equal(h.transcripts.at(-1).variant, 'retrieving-the-items-for-dr-fenkenstrain-lighting-the-fuse');
+  assert.equal(h.answer('tX9fK6'), true, 'the keg goes on the door before the fuse');
+  h.itemOnObject(I.KEG_2, 22119, new core.Location(3805, 2844, 0));
+  h.itemOnObject(I.FUSE_2, 22119, new core.Location(3805, 2844, 0));
+  h.itemOnObject(I.TINDERBOX, 22492, new core.Location(3803, 2844, 0));
   assert.equal(h.answer('tX9fK6'), false);
   assert.equal(h.answer('CnQmqi'), false);
-  h.condition('QgHr_7');
   h.action('LvauA0');
+  for (let i = 0; i < 8; i++) core.TaskManager.process();
   assert.equal(h.quest.getStage(h.player), 16);
   assert.equal(h.varbits.get(3393), 5, 'the entrance transforms into the blasted opening');
   assert.equal(h.doorToggle(22119).handled, true, 'the quest owns passage through the blasted entrance');

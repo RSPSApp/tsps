@@ -1,0 +1,9 @@
+{
+  "item": "Combat, prayers & spellbooks/Death mechanics",
+  "note": "2026-12-23, branch fix/first-death-hooks: a player's first death that makes a grave takes them to Death's Office at the respawn (a respawn policy, after every death hook and player:died observer), not in the first death hook. Every plugin that loads after the office (pets, Last Stand's cooldown, the leagues' death counts, Deadman's grace for the killer, the Gnome Restaurant, Port Tasks' cargo, random events, the Abyss trip, Treasure Trails) now sees the first death as any other. A death hook that makes the respawn itself (a quest's, a respawn point's, a boss instance's) is followed by the office, which takes the player last. The grave's timer starts when the player leaves the office, and at once for a grave made without a death (a failed run of the Fractured Archive). The items, the grave and the tutorial are as they were. Verified by server/tests/first-death-hooks.test.cjs.",
+  "implementedIn": [
+    "server/plugins/areas/deathsoffice/Tutorial.DeathsOffice.js",
+    "server/src/main/typescript/elvarg/game/task/impl/PlayerDeath.ts",
+    "server/tests/first-death-hooks.test.cjs"
+  ]
+}

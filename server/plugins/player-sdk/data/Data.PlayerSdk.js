@@ -215,6 +215,7 @@ function build(core) {
         bonuses: definition.getBonuses?.() ?? [],
         twoHanded: definition.isDoubleHanded?.() === true,
         stackable: definition.isStackable?.() === true,
+        tradeable: definition.isTradeable?.() === true,
         equipSlot: definition.getEquipmentType?.()?.getSlot?.() ?? -1,
         weaponInterface: interfaces.get(definition.getWeaponInterface?.()) ?? null,
         value: Number(definition.getGrandExchangeValue?.() ?? 0),

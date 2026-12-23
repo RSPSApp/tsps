@@ -93,6 +93,13 @@ function groundTileOccupied(player, kind, location) {
   return H.core.MapObjects.getType(location, 10, area) || H.core.MapObjects.getType(location, 22, area);
 }
 
+/** Whether the player rides a gorilla in the hunter area (quests/monkeymadnessii/Ride.MonkeyMadnessII). */
+function ridesGorilla(player) {
+  const request = { player, riding: false };
+  H.api.emitCustomEvent("maniacal-monkey:riding", request);
+  return request.riding;
+}
+
 function canLay(player, kind, location, base, ground) {
   const def = H.data.traps[kind];
   const pit = kind === "pit" && base ? H.data.creatures.find(c => c.trap === "pit"
@@ -108,6 +115,10 @@ function canLay(player, kind, location, base, ground) {
   }
   if (kind === "monkey" && (!hasTool(player, H.core.ItemIdentifiers.KRUK_MONKEY_GREEGREE) || !questComplete(player, "monkey_madness_ii"))) {
     player.sendMessage("You need Monkey Madness II and a Kruk monkey greegree to hunt here."); return false;
+  }
+  // Wiki (Maniacal monkey (Hunter)): "To set a trap, mount a stunted demonic gorilla". The refusal's words are ours.
+  if (kind === "monkey" && !ridesGorilla(player)) {
+    player.sendMessage("You need to be riding a stunted demonic gorilla to set this trap."); return false;
   }
   if (kind === "box" && !boxTrapsUnlocked(player)) {
     player.sendMessage("You need to learn how to use box traps from Nickolaus during Eagles' Peak."); return false;

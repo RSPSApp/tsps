@@ -265,6 +265,13 @@ function meetsMaster(player, master) {
   return request.allowed;
 }
 
+/** The combat level `master` asks of this player (a league may ask another). */
+function combatNeeded(player, master) {
+  const request = { player, master, allowed: false };
+  api.emitCustomEvent("slayer:master-access", request);
+  return request.combat ?? master.combat;
+}
+
 // --- Assigning
 
 function weightedPick(entries, random) {
@@ -1159,6 +1166,7 @@ module.exports = {
   stillHunting,
   clear,
   meetsMaster,
+  combatNeeded,
   countsFor,
   meetsQuests,
   hasUnlockBit,

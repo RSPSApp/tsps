@@ -139,6 +139,7 @@ function forestryEventOdds(request) {
 function slayerMasterAccess(request) {
   if (request?.player && Common.leagueOf(request.player) === 6) request.allowed = true;
   const rules = request?.player ? passive(request.player, "slayerMasters") : null;
+  if (rules) request.combat = rules.combat;
   if (rules) request.allowed = request.player.getSkillManager().getCombatLevel() >= rules.combat
     && request.player.getSkillManager().getMaxLevel(Common.api.core.Skill.SLAYER) >= request.master.slayer;
 }
@@ -151,14 +152,15 @@ function slayerBasePoints(request) {
   if (rules) request.points = rules.points;
 }
 
-/** `slayer:task-weights`: one weight for a task whichever master is asked (rows are copied, not changed). */
+/**
+ * `slayer:task-weights`: one weight for a task whichever master is asked (rows are copied, not changed). A task off the
+ * league's list is given only when the master has none on it.
+ */
 function slayerTaskWeights(request) {
   const rules = passive(request.player, "slayerMasters");
   if (!rules) return;
-  request.choices = request.choices.map((entry) => {
-    const weight = rules.weights[entry.task.displayName];
-    return weight === undefined ? entry : { ...entry, weight };
-  });
+  const listed = request.choices.filter((entry) => rules.weights[entry.task.displayName] !== undefined);
+  if (listed.length) request.choices = listed.map((entry) => ({ ...entry, weight: rules.weights[entry.task.displayName] }));
 }
 
 /** `slayer:keys-anywhere`: a task target killed in the Wilderness may drop Larran's key, whoever gave the task. */

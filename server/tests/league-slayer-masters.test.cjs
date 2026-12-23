@@ -52,3 +52,19 @@ test("level 5 combat is all a master asks", (t) => {
   player.getSkillManager().setMaxLevel(core.Skill.STRENGTH, 20);
   assert.equal(allowed(), true);
 });
+
+test("every weight names a task some master gives, unlisted ones drop out, and the refusal names level 5", (t) => {
+  const Data = require("../plugins/skills/slayer/Data.Slayer");
+  const league = require("../plugins/modes/data/leagues.json");
+  const rules = (league.leagues ?? league)["4"].passives.slayerMasters;
+  const names = new Set([...Data.get().masters.values()].flatMap((master) => master.tasks.map((entry) => entry.task.displayName)));
+  assert.deepEqual(Object.keys(rules.weights).filter((name) => !names.has(name)), []);
+
+  const player = character(t, 4);
+  const weigh = (...list) => asked("slayer:task-weights", { player, master: 1, choices: list.map((displayName) => ({ task: { displayName }, weight: 9 })) })
+    .choices.map((entry) => [entry.task.displayName, entry.weight]);
+  assert.deepEqual(weigh("Cave Bugs", "Cows"), [["Cows", 1]]);
+  assert.deepEqual(weigh("Cave Bugs"), [["Cave Bugs", 9]]);
+  const Tasks = require("../plugins/skills/slayer/Tasks.Slayer");
+  assert.equal(Tasks.combatNeeded(player, { combat: 85, slayer: 1 }), 5);
+});

@@ -318,6 +318,9 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
   const HIDEOUT_CHEST_ID = ObjectIdentifiers.CLOSED_CHEST_37;
   const HIDEOUT_CHEST_TILE = { x: 3600, y: 9617, z: 0 };
   const VYRE_NOBLE_OUTFIT = [ItemIdentifiers.VYRE_NOBLE_TOP, ItemIdentifiers.VYRE_NOBLE_LEGS, ItemIdentifiers.VYRE_NOBLE_SHOES];
+  // The formula gives him 69 from the cache's strength; the highest of the 23 hits recorded in the chase is 37
+  // (rsprox 4288, ticks 18159-18347).
+  const BLOOD_HUNT_PURSUER_COMBAT = Object.freeze({ maxHit: 37 });
   const HUNT_TRAPDOOR_ID = 61848;
   const TRAPDOOR_UNLOCK_SOUND = 2419;
   // rsprox 4288, ticks 15616-15618: the message and a fade out, the chapel behind the bank on the next tick, a fade in.
@@ -6390,12 +6393,15 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
     if (!actors || !actors[0] || actors[0].isDestroyed?.() === true) {
       actors = [];
       const fromBlacksmith = hunt.pursuitSpawn === "blacksmith";
+      Object.assign(api.core.NpcDefinition.forId(BLOOD_HUNT_PURSUER_ID) ?? {}, BLOOD_HUNT_PURSUER_COMBAT);
       const pursuer = api.spawnNpc({ id: BLOOD_HUNT_PURSUER_ID,
         x: fromBlacksmith ? 2594 : 2599, y: fromBlacksmith ? 7808 : 7853, z: 0,
         wanderRadius: 0, owner: player, ownerOnly: true });
       if (pursuer) {
         pursuer.setMovementSteps?.(fromBlacksmith ? 2 : 1);
         pursuer.setScriptedMovement?.(true);
+        // He hunts the player all over Sangvesti: the distance at which an NPC gives up and walks home isn't his.
+        pursuer.setFlag?.("combat:no-retreat");
         BLOOD_HUNT_PURSUER_OWNERS.set(pursuer, player);
         bloodHuntPursuitArea?.enter(pursuer);
         actors.push(pursuer);

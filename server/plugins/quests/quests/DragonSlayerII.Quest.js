@@ -2065,7 +2065,7 @@ module.exports = function registerDragonSlayerII(api) {
     }
     const nativeStage = (p.getAttribute(ATTR_CRYPT_KEY_COLLECTED) || has(p, KEY_PARTS[3])) ? 36
       : Object.keys(placed).length === 4 ? 30
-        : p.getAttribute(ATTR_CRYPT_INSPECTED) || Object.keys(placed).length ? 25 : 4;
+        : p.getAttribute(ATTR_CRYPT_INSPECTED) || Object.keys(placed).length ? 25 : 5; // the tomb offers Inspect from 5
     sender?.sendVarbit?.(6105, nativeStage);
   }
   function resetCryptPuzzle(p, area, randomize = true, revealClues = true) {

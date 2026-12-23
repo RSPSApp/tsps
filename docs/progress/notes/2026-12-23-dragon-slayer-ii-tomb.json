@@ -1,0 +1,7 @@
+{
+  "item": "Quests/Dragon Slayer II",
+  "note": "2026-12-23, branch fix/ds2-camorra-tomb-inspect: Camorra's tomb offers Inspect on a first visit (quest varbit 6105 was one short). Verified by server/tests/dragon-slayer-ii-tomb.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/tests/dragon-slayer-ii-tomb.test.cjs"
+  ]
+}

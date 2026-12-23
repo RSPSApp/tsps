@@ -4,6 +4,7 @@
  * and their ops are the cache's and the rules the Wiki's (docs/clans.md).
  */
 
+const { settlement } = require("../../persistence/SettleJournal");
 const Contents = require("./Contents.Clans");
 const Core = require("./Core.Clans");
 const Store = require("./Store.Clans");
@@ -35,20 +36,28 @@ const MAX_COINS = 2147483647;
  * The last coffer transfer this player's save includes. clans.json and the player's save commit
  * separately, so each transfer is journalled in the clan under the player's next number, and the
  * number moves in the same snapshot as the inventory. At login a journalled number above the saved
- * one means the player's save never got the transfer, so the coffer gives it back. Entries are per
+ * one means the player's save never got the transfer, so it is undone; the player's own part of that
+ * (recoverCoffer) is an entry in turn, so that it is settled once too. Entries are per
  * character: a league character has its own save and its own number under the same name.
  */
 const COFFER_SEQUENCE_ATTRIBUTE = "clans:coffer-sequence";
+
+const UNAVAILABLE = "The coffer can't be used right now. Please try again.";
 
 let api = null;
 let core = null;
 const halls = new Map();
 const hallOfPlayer = new Map();
+/** Players whose coffers are being settled now. */
+const settling = new WeakSet();
 
 function init(pluginApi) {
   api = pluginApi;
   core = pluginApi.core;
   pluginApi.persistAttribute(COFFER_SEQUENCE_ATTRIBUTE, 0);
+  pluginApi.onCustomEvent("journals:settle", (request) => {
+    if (!recoverCoffer(request.player)) request.settled = false;
+  });
 }
 
 function hallFor(clan) {
@@ -178,22 +187,36 @@ function isCharacter(entry, { account, profile }) {
   return entry.account === account && entry.profile === profile;
 }
 
+const sequenceOf = (player) => player.getAttribute(COFFER_SEQUENCE_ATTRIBUTE) ?? 0;
+
+/** Sets these coffers, as [{ clan, coffer, cofferJournal }], in one write; when it fails they stay as they were. */
+function writeCoffers(changes) {
+  const before = changes.map(({ clan, coffer, cofferJournal }) => {
+    const old = { coffer: clan.coffer, cofferJournal: clan.cofferJournal };
+    Object.assign(clan, { coffer, cofferJournal });
+    return old;
+  });
+  try {
+    Store.save();
+    return true;
+  } catch (error) {
+    changes.forEach(({ clan }, at) => Object.assign(clan, before[at]));
+    console.error("[clans] Couldn't save a coffer", error);
+    return false;
+  }
+}
+
 /**
  * Writes the coffer and its journal entry before anything of the player's changes, so a failed
  * write moves nothing. The caller moves the coins straight after, with no chance of a save between.
  */
 function commitTransfer(player, clan, delta) {
-  const { coffer, cofferJournal } = clan;
-  const sequence = (player.getAttribute(COFFER_SEQUENCE_ATTRIBUTE) ?? 0) + 1;
-  clan.coffer = coins(clan) + delta;
-  clan.cofferJournal = [...(cofferJournal ?? []), { ...characterOf(player), sequence, delta }];
-  try {
-    Store.save();
-  } catch (error) {
-    clan.coffer = coffer;
-    clan.cofferJournal = cofferJournal;
-    console.error("[clans] Couldn't save a coffer transfer", error);
-    player.sendMessage("The coffer can't be used right now. Please try again.");
+  const sequence = sequenceOf(player) + 1;
+  const saving = { players: [player], allowed: true };
+  api.emitCustomEvent("persistence:can-save", saving);
+  const entry = { ...characterOf(player), sequence, delta };
+  if (!saving.allowed || !writeCoffers([{ clan, coffer: coins(clan) + delta, cofferJournal: [...(clan.cofferJournal ?? []), entry] }])) {
+    player.sendMessage(UNAVAILABLE);
     return false;
   }
   player.setAttribute(COFFER_SEQUENCE_ATTRIBUTE, sequence);
@@ -206,55 +229,110 @@ function finishTransfer(player, clan) {
   sendCofferToAll(clan);
 }
 
+const isPlainCoins = (item) => item?.getId() === core.ItemIdentifiers.COINS && item.isTradeable() && item.getMeta() == null;
+
 function plainCoinSlot(inventory) {
-  return inventory.getItems().findIndex((item) => item?.getId() === core.ItemIdentifiers.COINS && item.isTradeable() && item.getMeta() == null);
+  return inventory.getItems().findIndex(isPlainCoins);
 }
 
-/** The coffer as if this transfer never happened. If others have since spent a deposit, it's made up from the depositor's coins. */
-function undoTransfer(player, clan, delta) {
-  const inventory = player.getInventory();
-  const undone = coins(clan) - delta;
-  clan.coffer = Math.max(0, Math.min(MAX_COINS, undone));
-  if (undone > MAX_COINS) inventory.forceAdd(player, new core.Item(core.ItemIdentifiers.COINS, undone - MAX_COINS));
-  const slot = plainCoinSlot(inventory);
-  if (undone < 0 && slot >= 0) {
-    const taken = Math.min(-undone, inventory.getItems()[slot].getAmount());
-    inventory.deletedItem(new core.Item(core.ItemIdentifiers.COINS, taken), slot, true);
+/** The player's plain coins, as { container, slot, amount }: in the inventory, then the bank (its search tab repeats the others). */
+function plainCoinsOf(player) {
+  const tabs = player.getBanks().filter((_, tab) => tab !== core.Bank.BANK_SEARCH_TAB_INDEX);
+  return [player.getInventory(), ...tabs].filter(Boolean).flatMap((container) => container.getItems()
+    .flatMap((item, slot) => (isPlainCoins(item) && item.getAmount() > 0 ? [{ container, slot, amount: item.getAmount() }] : [])));
+}
+
+/** The player's part of what was undone: coins taken from them (above 0) or given to them (below 0). */
+function settleCoins(player, owed) {
+  if (owed < 0) player.getInventory().forceAdd(player, new core.Item(core.ItemIdentifiers.COINS, -owed));
+  let left = owed;
+  for (const { container, slot, amount } of plainCoinsOf(player)) {
+    const taken = Math.min(left, amount);
+    if (taken <= 0) break;
+    container.deleteAtSlot(slot, taken, false);
+    left -= taken;
   }
+  for (const bank of player.getBanks()) bank?.sortItems();
+  player.getInventory().refreshItems();
 }
 
 /**
- * A load can return a save still waiting for the writer, so an entry it covers isn't safe to forget
- * yet: a crash now would leave the older row with nothing to reconcile it. flush(player) resolves once
- * the writer has committed their newest save, which has what that one held.
+ * Lets go of the player's entries up to their sequence now, once their newest save is stored. A load
+ * can return a save still waiting for the writer, so an entry it covers isn't safe to forget before
+ * flush(player) resolves: until then the older row has nothing else to reconcile it.
  */
-function forgetOnceDurable(player, clan, character, saved) {
+function forgetOnceDurable(player) {
+  const character = characterOf(player);
+  const sequence = sequenceOf(player);
+  const covered = (entry) => isCharacter(entry, character) && entry.sequence <= sequence;
+  const withCovered = () => [...Store.all()].filter((clan) => clan.cofferJournal?.some(covered));
+  if (!withCovered().length) return;
   core.GameConstants.PLAYER_PERSISTENCE.flush(player)
     .then(() => {
-      if (Store.byName(clan.name) !== clan) return;
-      clan.cofferJournal = (clan.cofferJournal ?? []).filter((entry) => !isCharacter(entry, character) || entry.sequence > saved);
-      Store.save();
+      const changes = withCovered()
+        .map((clan) => ({ clan, coffer: clan.coffer, cofferJournal: clan.cofferJournal.filter((entry) => !covered(entry)) }));
+      if (changes.length) writeCoffers(changes);
     })
     .catch((error) => console.error("[clans] Keeping coffer journal entries: the player save isn't durable yet", error));
 }
 
-/** At login: anything journalled that the save doesn't hold is undone, and the rest is let go once it's durable. */
+/** Whether what else the player has in a journal is settled: it can give them what they owe here. */
+function settledElsewhere(player) {
+  const request = { player, settled: true };
+  api.emitCustomEvent("journals:settle", request);
+  return request.settled;
+}
+
+/**
+ * At login, and before the coffer opens: undoes what the player's save doesn't hold, and lets the rest
+ * go once it is stored. A deposit others have since spent is owed by the player, out of their own coins,
+ * and what the coffer has no room for goes to them (SettleJournal); that part is an entry of its own until
+ * their save has it. False when it couldn't be written: the coffers and the player then stay as they were.
+ */
 function recoverCoffer(player) {
-  const character = characterOf(player);
-  const saved = player.getAttribute(COFFER_SEQUENCE_ATTRIBUTE) ?? 0;
-  for (const clan of Store.all()) {
-    const journal = clan.cofferJournal ?? [];
-    const mine = journal.filter((entry) => isCharacter(entry, character));
-    const lost = mine.filter((entry) => entry.sequence > saved);
-    if (lost.length > 0) {
-      clan.cofferJournal = journal.filter((entry) => !lost.includes(entry));
-      for (const { delta } of lost.reverse()) undoTransfer(player, clan, delta);
-      Store.save();
-      sendCofferToAll(clan);
-      player.sendMessage("The server restarted before your coffer transfer was saved, so it was undone.");
-    }
-    if (mine.length > lost.length) forgetOnceDurable(player, clan, character, saved);
+  if (settling.has(player)) return true;
+  settling.add(player);
+  try {
+    return settleCoffers(player);
+  } finally {
+    settling.delete(player);
   }
+}
+
+/** The coffer without `net` coins, and what it is short of (above 0) or has no room for (below 0). */
+function cofferWithout(clan, net) {
+  const undone = coins(clan) - (net[0]?.[1] ?? 0);
+  const coffer = Math.max(0, Math.min(MAX_COINS, undone));
+  return { state: coffer, left: coffer === undone ? [] : [[core.ItemIdentifiers.COINS, coffer - undone]] };
+}
+
+const itemsOf = ({ delta }) => [[core.ItemIdentifiers.COINS, delta]];
+const entryOf = (fields, items) => ({ ...fields, delta: items[0]?.[1] ?? 0 });
+
+function settleCoffers(player) {
+  const character = characterOf(player);
+  const saved = sequenceOf(player);
+  const settled = settlement({
+    character, saved, itemsOf, entryOf, without: cofferWithout,
+    isLost: (entry) => isCharacter(entry, character) && entry.sequence > saved,
+    stores: [...Store.all()].map((clan) => ({ key: clan, journal: clan.cofferJournal ?? [] })),
+    held: () => plainCoinsOf(player).reduce((sum, { amount }) => sum + amount, 0),
+    elsewhere: () => settledElsewhere(player),
+  });
+  if (settled === false) return false;
+  if (settled) {
+    const { changes, own, moved } = settled;
+    if (changes.length && !writeCoffers(changes.map(({ key, state, journal }) => ({ clan: key, coffer: state, cofferJournal: journal })))) return false;
+    if (moved) {
+      player.setAttribute(COFFER_SEQUENCE_ATTRIBUTE, saved + 1);
+      settleCoins(player, own[0]?.[1] ?? 0);
+      api.emitCustomEvent("persistence:save", { player, reason: "clan-coffer" });
+    }
+    for (const { key } of changes) sendCofferToAll(key);
+    if (changes.length || moved) player.sendMessage("The server restarted before your coffer transfer was saved, so it was undone.");
+  }
+  forgetOnceDurable(player);
+  return true;
 }
 
 function deposit(player, clan, amount) {
@@ -329,7 +407,8 @@ function useCoffer({ player }) {
     player.sendMessage("Only members of the clan can use its coffer.");
     return true;
   }
-  openCoffer(player, clan);
+  if (recoverCoffer(player)) openCoffer(player, clan);
+  else player.sendMessage(UNAVAILABLE);
   return true;
 }
 

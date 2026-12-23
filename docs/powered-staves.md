@@ -51,6 +51,47 @@ tick late. For the `46 + 10 × tiles` staves the delay against an NPC is the Wik
 and the Lithic sceptre's quicker projectiles land sooner from two tiles on. Tumeken's shadow's delay,
 `floor(travel / 30)`, already shows its hit on `ceil(end / 30)` against an NPC.
 
+## On other players
+
+Asked by each staff's own method and special, before a charge, energy or stacks are spent, so a cast, an autocast, a
+special and hitting back all meet it. The answer is the same on every kind of world.
+
+| Staff | On a player |
+| --- | --- |
+| Thammaron's and the accursed sceptre, Condemn included | Anywhere players can fight |
+| Tridents, Sanguinesti staff, Tumeken's shadow, warped sceptre, lithic sceptre, Nature's reprisal, Zorya's tome | Castle Wars, the TzHaar Fight Pit, Soul Wars, Clan Wars' free-for-all, a house's combat room |
+| Eye of Ayak, Bone staff, Dawnbringer | Nowhere |
+
+Anywhere else: "You can't use the Sanguinesti staff against other players.", with the staff's name.
+
+From the Wiki:
+- [Powered staff, revision 15414781](https://oldschool.runescape.wiki/w/Powered_staff?oldid=15414781): the built-in spells
+  can't be cast on players in the Wilderness, except with the two sceptres, and "the only way" to use the others on a player is
+  Castle Wars, the TzHaar Fight Pit, Soul Wars, and Clan Wars if the leaders enable it.
+- [Eye of Ayak, revision 15414522](https://oldschool.runescape.wiki/w/Eye_of_Ayak?oldid=15414522): not in those four either,
+  "despite all other powered staves being usable against players in those areas".
+- The staves' own pages agree where they say anything: [trident of the seas, 15438277](https://oldschool.runescape.wiki/w/Trident_of_the_Seas?oldid=15438277)
+  (Castle Wars and the Fight Pit), [Sanguinesti staff, 15435562](https://oldschool.runescape.wiki/w/Sanguinesti_staff?oldid=15435562)
+  (only safe minigames), [Tumeken's shadow, 15411592](https://oldschool.runescape.wiki/w/Tumeken%27s_shadow?oldid=15411592)
+  (not outside minigames), [Zorya's tome, 15432223](https://oldschool.runescape.wiki/w/Zorya%27s_tome?oldid=15432223)
+  (only some PvP minigames), [warped sceptre, 15400310](https://oldschool.runescape.wiki/w/Warped_sceptre?oldid=15400310)
+  (not in the Wilderness), [Thammaron's sceptre, 15365646](https://oldschool.runescape.wiki/w/Thammaron%27s_sceptre?oldid=15365646)
+  (players outside minigames too).
+- [Bone staff](https://oldschool.runescape.wiki/w/Bone_staff?oldid=15192241): only rats, which it says itself.
+  [Dawnbringer](https://oldschool.runescape.wiki/w/Dawnbringer?oldid=15235020): destroyed outside Verzik's room.
+- [Combat ring, revision 14913428](https://oldschool.runescape.wiki/w/Combat_ring?oldid=14913428): all weapons and spells are allowed.
+
+TSPS's own, with no source for what live does:
+- The general rule for the trident of the swamp, the lithic sceptre and Nature's reprisal (all three styles), whose pages say nothing about players.
+- Deadman: neither [Deadman Mode, revision 15437964](https://oldschool.runescape.wiki/w/Deadman_Mode?oldid=15437964), nor
+  [Deadman: Annihilation, revision 15275551](https://oldschool.runescape.wiki/w/Deadman:_Annihilation?oldid=15275551), mentions
+  powered staves, so the same rule holds.
+- The PvP Arena, Last Man Standing and Bounty Hunter, which no page names: refused, as "the only way" reads.
+- The free-for-all has no leaders to enable anything; it counts as Clan Wars. A Clan Wars battle has no powered staves yet and says so itself.
+- The other rings and the ranging pedestals of the combat room, which keep their own weapon rules.
+- The refusal's wording. No recording has it.
+
+A minigame names itself when it answers `combat:safe-pvp` (`safe`, `place`); `PVP_PLACES` in `PoweredStaff.js` lists the ones that count.
 ## Tridents
 
 | | Seas | Swamp |
@@ -85,18 +126,13 @@ From the Wiki:
 - 3 ticks, 6 tiles (8 on Longrange).
 - 50,000 charges, one a cast. Each charge is a demon tear, or two death runes and a chaos rune.
 - It holds one kind at a time. Uncharging returns all of it.
-- Its spell can't be used on players. Outside minigames only Thammaron's and the accursed sceptre's
-  can ([Powered staff, revision 15414781](https://oldschool.runescape.wiki/w/Powered_staff?oldid=15414781)),
-  and in Castle Wars, Clan Wars, the TzHaar Fight Pit and Soul Wars, where the others work, this one
-  doesn't ([Eye of Ayak, revision 15414522](https://oldschool.runescape.wiki/w/Eye_of_Ayak?oldid=15414522)).
+- Its spell can't be used on players anywhere ([On other players](#on-other-players)).
 
 The whole weapon "Cannot be used in PvP"
 ([news post of its release, revision 14978338](https://oldschool.runescape.wiki/w/Update:Varlamore:_The_Final_Dawn_Out_Now?oldid=14978338)),
 so Soul Rend is refused on players too.
 
-TSPS's own, with no source for what live does:
-- A spellbook spell cast by hand at a player with it still works.
-- The refusal's wording. No recording has it.
+TSPS's own, with no source for what live does: a spellbook spell cast by hand at a player with it still works.
 
 The cast (rsprox 3080, revision 231):
 - Animation `human_eye_of_ayak_normal` (12397).

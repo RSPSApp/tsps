@@ -973,11 +973,11 @@ class FriendsChatManager {
             this.sendSnapshot(member);
     }
     /**
-     * What a player typed, trimmed and cut. "<" and ">" stay as typed (a message can pass here twice),
-     * so whatever sends the text escapes them last, with Misc.escapeTags.
+     * What a player typed, on one line, trimmed and cut. "<", ">" and "@" stay as typed (a message can
+     * pass here twice), so whatever sends the text escapes them last, with Misc.escapeTags.
      */
     static cleanMessage(value, maxLength) {
-        return String(value ?? "").trim().slice(0, maxLength);
+        return Misc.typedText(value, maxLength);
     }
     static allowChat(player, text) {
         if (PlayerPunishment.muted(player.getUsername()) || PlayerPunishment.IPMuted(player.getHostAddress())) {

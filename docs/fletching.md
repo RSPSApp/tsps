@@ -27,6 +27,7 @@ Status:
     - atlatl dart tips (100 from a broken antler);
     - the toxic blowpipe;
     - the hunters' sunlight crossbow.
+  - **Seeking arrows:** bloodwood sap on logs, shafts, headless arrows and arrows, sap-treated logs into shafts, feathers and arrowtips, and seeking headless arrows on made arrows ([Bloodwood sap](#bloodwood-sap-and-seeking-arrows)).
   - **Other assembled items:** the mith grapple, the light and heavy ballistae, the webweaver bow (u).
   - **Requirements:**
     - Big Chompy Bird Hunting started (ogre arrows);
@@ -91,6 +92,33 @@ From the Wiki recipes:
 - **Ogre arrow shafts and wolfbone tips:** 2 to 6 per log or bone.
 
 No capture covers javelin timing or the Varlamore and Sailing recipes, nor messages for the other knife products, crossbows, ogre arrows, kebbit and antler bolts or atlatl dart tips (the tips use the antler bolts' animation). Their timing follows the Wiki. The bow string spool's chat is Transcript:Bow string spool. Where no animation is recorded, the generic `human_fletching` plays; a recipe recorded with none (the grapple's rope) sets `"animation": false`. Two grapple tips (or two grapples and two ropes) at once open the generic make menu: no capture shows more than one held. The rope's tick follows recording 801 (+1); Leagues recording 4308 attached it on the click's own tick, and neither is a main-game world.
+
+## Bloodwood sap and seeking arrows
+
+No recording shows any of this. Sources: the Wiki's pages for the [sap](https://oldschool.runescape.wiki/w/Bucket_of_bloodwood_sap?oldid=15438221), the sap-treated logs, the seeking shafts, headless arrows and each seeking arrow (levels, XP, ticks, amounts), and Jagex's release post of 30 June 2026 (sap on arrow shafts and headless arrows, 15 a bucket; not on poisoned or fire arrows).
+
+| Use | Makes |
+| --- | --- |
+| Sap on logs (normal to redwood, no level) | One sap-treated log a bucket, one a tick. |
+| Knife on sap-treated logs | 15 to 105 seeking arrow shafts, at the levels and XP of ordinary shafts. The pace is theirs too, except that a fletching knife saves its tick from the first log on: the Wiki's one-log delay is for arrow shafts only. |
+| Any feather on seeking arrow shafts | 15 seeking headless arrows, 15 XP. |
+| Arrowtips on seeking headless arrows | 15 seeking arrows, at the ordinary arrow's level and XP. |
+| Seeking headless arrows on made arrows | 150 seeking arrows a set, up to 28 sets, no level and no XP. Fewer than 150 convert as one smaller set. |
+| Sap on arrows, headless arrows or arrow shafts | 15 a bucket, one bucket a tick, no level and no XP. |
+| A lit fire arrow with sap | "The sap begins to violently shrivel from the fire. You cannot apply it to this arrow." |
+
+Ours:
+- no message on any of them, the ordinary steps' animations and sounds, none for the sap and the 150 sets;
+- the Make-X menus and their titles, and a first bucket one tick after the click;
+- the bucket goes with the sap: the Wiki's recipes list no empty bucket among what they make;
+- fewer than 150 made arrows convert too, as a smaller last set does in the game's other one-for-one arrow steps. The Wiki only says "sets of 150";
+- seeking steel arrows give 75 XP, as steel arrows do. The Wiki's page says level 30 and 70 XP in its text and iron's 15 and 37.5 in its recipe; every other metal matches its ordinary arrow.
+
+Brown and black feathers now work wherever another coloured feather does (Wiki, [Black feather](https://oldschool.runescape.wiki/w/Black_feather)).
+
+The buckets come from the two Aranei bucket dealers on Vampyrium (`server/plugins/npcs/AraneiBuckets.plugin.js`): Take gives one, Take-many fills the inventory, both offered once the player has talked to either dealer. The bloodwood trees and the engorged tree, the only source of the sap, are not implemented: they wait for a recording.
+
+`node --test tests/bloodwood-sap.test.cjs`.
 
 ## Testing
 

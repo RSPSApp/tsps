@@ -16,7 +16,8 @@
  *
  * `applies: false` is a form no kit is used to make: a poisoned dagger (cr) is a dagger (cr) with poison on it, a locked
  * or uncharged one was ornamented first. It only comes apart. `needle: true` (the Masori crafting kit) asks for a needle
- * or costume needle both ways (Wiki: Masori crafting kit; rsprox 227/04308 tick 2475).
+ * or costume needle both ways (Wiki: Masori crafting kit; rsprox 227/04308 tick 2475). `hood` is a max cape's: the kit
+ * needs the hood in the inventory and turns it into the ornamented cape's (Wiki: Masori assembler max cape).
  */
 const fs = require("fs");
 const path = require("path");
@@ -34,6 +35,7 @@ const KIT_REMOVED = "You remove the kit from the item.";
 const NEEDLE_TO_ATTACH = "A needle is required to work with this crafting kit.";
 const NEEDLE_TO_REMOVE = "A needle is required to remove this crafting kit.";
 const PRESET_TEXT = "Preset items cannot be used for this.";
+const HOOD_TO_ATTACH = "You need your max cape hood to be able to combine those.";
 
 let pluginApi = null;
 
@@ -62,6 +64,7 @@ function loadKits() {
     allowGracefulVariants: entry.allowGracefulVariants === true,
     applies: entry.applies !== false,
     needle: entry.needle === true,
+    hood: entry.hood ?? null,
     attached: entry.attached ?? null,
     dismantled: entry.dismantled ?? null,
     materials: (entry.materials ?? []).map((material) => ({
@@ -157,6 +160,13 @@ function applyKit(event) {
     event.handled = true;
     return;
   }
+  // The restrictions of a preset hood would go with it, so only another copy is taken.
+  const hood = match.entry.hood && inventory.getItems().find((item) => item?.getId() === match.entry.hood.base && !restricted(item));
+  if (match.entry.hood && !hood) {
+    player.sendMessage(HOOD_TO_ATTACH);
+    event.handled = true;
+    return;
+  }
   for (const material of match.entry.materials) {
     if (inventory.getAmount(material.id) < material.amount) {
       player.sendMessage(`You need ${material.amount.toLocaleString("en-US")} ${material.name} to use the ${match.entry.name.toLowerCase()}.`);
@@ -173,6 +183,7 @@ function applyKit(event) {
   baseItem.setId(baseItem.getId() === match.entry.base
     ? match.entry.result
     : Barrows.stageItemIdFor(match.entry.result, stage) ?? match.entry.result);
+  hood?.setId(match.entry.hood.result);
   refresh(player);
   if (match.entry.attached) box(player, match.entry.attached, baseItem.getId());
   else player.sendMessage(`You apply the ${match.entry.name.toLowerCase()}.`);
@@ -246,6 +257,11 @@ function plainForm(itemId) {
     ? entry.base
     : Barrows.stageItemId(barrowsBase, Barrows.stageOf(itemId) ?? 0);
   return { entry, id };
+}
+
+/** `ornament-kits:plain-form` { itemId, plainId }: the id an ornamented item has without its kit; null for any other. */
+function answerPlainForm(query) {
+  query.plainId = plainForm(query.itemId)?.id ?? query.plainId;
 }
 
 /** What dismantling an ornamented item gives, where the kit comes back: the plain item, which keeps its metadata, and the kit. */
@@ -373,6 +389,7 @@ module.exports = {
     api.onItemOnItem(applyKit, { noted: false });
     api.onItemOnItem(cleanDye, { noted: false });
     api.onItemAction(revertItem);
+    api.onCustomEvent("ornament-kits:plain-form", answerPlainForm);
     api.onCustomEvent("player-death:cosmetic", cosmeticOnDeath);
     api.onPlayerDeathItemDrop(loseRecolourOnPvpDeath);
     api.onCustomEvent("items:lost-to-pvp-killer", lostRecolourToPvpKiller);

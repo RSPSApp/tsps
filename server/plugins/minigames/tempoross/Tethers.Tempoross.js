@@ -181,7 +181,8 @@ function repairSite(event) {
   untetherFor(player);
   if (!site.broken) return true;
   // A second click leaves the running repair alone: no new sound, and it ends on its own tick (rsprox
-  // d02b70914fed4bcdbca06ced647950ac@2661-2665, 4399f2c5f87048d18fc15430e5959947@1286-1290).
+  // d02b70914fed4bcdbca06ced647950ac@2661-2665, 4399f2c5f87048d18fc15430e5959947@1286-1290,
+  // e0b3f7529ba940e1a44e0531cbc12f83@3047-3051).
   if (Shared.actionOf(player) === "repair" && repairing.get(player) === site) {
     player.sendMessage("You're already repairing that.");
     return true;

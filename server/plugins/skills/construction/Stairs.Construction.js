@@ -1,5 +1,6 @@
 "use strict";
 
+const { died } = require("../../world/Landing");
 const { api, Animation, CountdownTask, ItemIdentifiers, Location, Skill, TaskManager, DialogueChainBuilder, StatementDialogue } = require("./Core.Construction");
 const Ids = require("./Ids.Construction");
 const Data = require("./Data.Construction");
@@ -112,7 +113,7 @@ function climb(event, direction) {
   }
   player.performAnimation(new Animation(CLIMB_LADDER));
   TaskManager.submit(new CountdownTask(player, 1, () => {
-    if (House.houseFor(player) === house) player.moveTo(arrive);
+    if (House.houseFor(player) === house && !died(player)) player.moveTo(arrive);
   }));
   return true;
 }

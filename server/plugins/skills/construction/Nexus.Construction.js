@@ -1,5 +1,6 @@
 "use strict";
 
+const { died } = require("../../world/Landing");
 const { api, CacheDefinitions, CountdownTask, ItemDefinition, Location, Skill, TaskManager, TeleportHandler, Wilderness } = require("./Core.Construction");
 const Ids = require("./Ids.Construction");
 const House = require("./House.Construction");
@@ -199,7 +200,7 @@ function teleport(event) {
   if (!available(player, state.left, state.slots)) return true;
   player.setPositionToFace(new Location(event.location.x, event.location.y, event.location.z));
   TaskManager.submit(new CountdownTask(player.getIndex(), LEFT_CLICK_DELAY_TICKS, () => {
-    if (House.houseFor(player) !== found.house) return;
+    if (died(player) || House.houseFor(player) !== found.house) return;
     player.getPacketSender().sendVarbit(NEXUS_ID, found.tier.id);
     teleportTo(player, found.house, state.left);
   }));

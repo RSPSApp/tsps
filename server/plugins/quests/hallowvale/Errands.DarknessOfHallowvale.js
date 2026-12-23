@@ -22,6 +22,7 @@
  */
 const { talkMaySetOff } = require("../../world/LastClick");
 const { createQuestScenes, holdSceneClicks } = require("../QuestScenes");
+const { onTheWay } = require("../../world/Landing");
 
 module.exports = function attachErrands(context) {
   const { api, state, common, requirements, STAGE, VARBIT, PAGE } = context;
@@ -583,6 +584,8 @@ module.exports = function attachErrands(context) {
     if (teleporting.has(player)) return;
     teleporting.add(player);
     player.getMovementQueue().reset().setBlockMovement(true);
+    const underTheSpell = onTheWay(player);
+    let landed = false;
     const aeonisig = nearestAeonisig(player);
     if (aeonisig) aeonisig.setPositionToFace(player.getLocation());
     common.later(player, TELEPORT_TICKS.CAST, () => {
@@ -599,12 +602,14 @@ module.exports = function attachErrands(context) {
     common.later(player, TELEPORT_TICKS.LAND, (p) => {
       teleporting.delete(p);
       p.getMovementQueue().setBlockMovement(false);
+      if (!underTheSpell()) return;
+      landed = true;
       p.moveTo(new Location(...TELEPORT_LANDING));
       common.anim(p, ANIM.RESET);
       common.cameraReset(p);
       state.advance(p, STAGE.BACK_AT_PATERDOMUS);
     });
-    if (onLanded) common.later(player, TELEPORT_TICKS.BOX, onLanded);
+    if (onLanded) common.later(player, TELEPORT_TICKS.BOX, () => { if (landed) onLanded(); });
   }
 
   /** The first talk's offer: the chat closes, the teleother plays and the box comes after landing (t4181). */

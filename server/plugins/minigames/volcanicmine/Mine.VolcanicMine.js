@@ -4,6 +4,7 @@
  *
  * Handlers see the instance tile; `templateOf` gives the source tile the data is keyed on.
  */
+const { died } = require("../../world/Landing");
 const Common = require("./Common.VolcanicMine");
 const Game = require("./Game.VolcanicMine");
 
@@ -42,7 +43,7 @@ function stairs(event) {
   }
   Common.animate(player, "ladder");
   Common.later(1, () => {
-    if (Game.gameOf(player) === game) player.moveTo(game.area.at(to));
+    if (Game.gameOf(player) === game && !died(player)) player.moveTo(game.area.at(to));
   });
   return true;
 }
@@ -207,7 +208,7 @@ function feel(event) {
     Common.sound(player, "jump");
   });
   Common.later(4, () => {
-    if (still()) player.moveTo(game.area.at(to));
+    if (still() && !died(player)) player.moveTo(game.area.at(to));
   });
   Common.later(6, () => {
     if (!still()) return;

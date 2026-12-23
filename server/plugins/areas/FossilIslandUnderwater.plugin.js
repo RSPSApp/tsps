@@ -26,6 +26,7 @@ const Tears = require("./fossilislandunderwater/Tears.FossilIslandUnderwater");
 const Mairin = require("./fossilislandunderwater/Mairin.FossilIslandUnderwater");
 const Training = require("./fossilislandunderwater/Training.FossilIslandUnderwater");
 const MerfolkTrident = require("./fossilislandunderwater/MerfolkTrident.FossilIslandUnderwater");
+const { died } = require("../world/Landing");
 
 const OXYGEN_VARBIT = 5811; // fossil_underwater_oxygen
 const OVERLAY_ATMOSPHERE_UID = (161 << 16) | 1;
@@ -91,8 +92,10 @@ function travel(player, to) {
   fade(player, true);
   later(MOVE_TICKS, () => {
     if (!player.isRegistered()) return;
-    player.moveTo(toLocation(to));
-    if (isUnderwater(player.getLocation())) return;
+    if (!died(player)) {
+      player.moveTo(toLocation(to));
+      if (isUnderwater(player.getLocation())) return;
+    }
     fade(player, false);
     later(MOVE_TICKS, () => player.isRegistered() && !oxygen.has(player) && player.getPacketSender().closeSubInterface(OVERLAY_ATMOSPHERE_UID));
   });
@@ -184,7 +187,7 @@ function climbRope(request) {
   request.handled = true;
   const { player } = request;
   player.performGraphic(new core.Graphic(BUBBLES_GRAPHIC));
-  later(MOVE_TICKS, () => player.isRegistered() && player.moveTo(toLocation(DATA.surface)));
+  later(MOVE_TICKS, () => player.isRegistered() && !died(player) && player.moveTo(toLocation(DATA.surface)));
 }
 
 function sendOxygen(player) {

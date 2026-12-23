@@ -21,6 +21,8 @@
  *   cutscene (../observatory/Cutscene.ObservatoryQuest.js);
  * - the telescope shows the player's constellation in its own interface (552).
  */
+const { died } = require("../../world/Landing");
+
 module.exports = function registerObservatoryQuest(api) {
   const {
     Animation, Skill, Location, ItemIdentifiers, NpcIdentifiers, ObjectIdentifiers, ObjectManager, GameObject,
@@ -794,7 +796,7 @@ module.exports = function registerObservatoryQuest(api) {
 
   /** The player is below two ticks after Proceed regardless (237-239). */
   function descendToDungeon(player) {
-    later(player, 2, () => player.moveTo(new Location(DUNGEON_NORTH_LANDING.x, DUNGEON_NORTH_LANDING.y, DUNGEON_NORTH_LANDING.z)));
+    later(player, 2, () => !died(player) && player.moveTo(new Location(DUNGEON_NORTH_LANDING.x, DUNGEON_NORTH_LANDING.y, DUNGEON_NORTH_LANDING.z)));
   }
 
   /** The surface stairs' "Low level players beware" box, counted each showing (227-236). */

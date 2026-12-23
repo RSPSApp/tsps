@@ -116,7 +116,30 @@ const TRIPS = {
   "iceberg, the hide unfinished": { npc: [828, 2707, 3734, 0], at: [2707, 3733, 0], op: "Talk-to", stages: { cold_war: 5 }, attributes: { "cold-war:hide": 1 }, picks: ["Yes"] },
 };
 
-before(() => h.setup(Object.values(TRIPS).map(({ at }) => at.slice(0, 2)), { definitions: true }));
+/** More ways of the same trips, for the deaths alone: on one click where there are no `picks`. */
+const ONE_CLICK = {
+  "Captain Tobias, Travel": { npc: [14978, 3028, 3221, 0], at: [3028, 3220, 0], op: "Travel" },
+  "customs officer, Travel": { npc: [14984, 2954, 3147, 0], at: [2954, 3148, 0], op: "Travel" },
+  "customs officer, The Pandemonium": { npc: [14985, 2954, 3147, 0], at: [2954, 3148, 0], op: "The Pandemonium" },
+  "Seaman Morris, Port Sarim": { npc: [8631, 3064, 3003, 0], at: [3064, 3002, 0], op: "Port Sarim" },
+  "Seaman Morris, Musa Point": { npc: [8631, 3064, 3003, 0], at: [3064, 3002, 0], op: "Musa Point" },
+  "Dwarven Boatman, Travel": { npc: [2433, 2888, 10227, 0], at: [2888, 10226, 0], op: "Travel" },
+  "Dwarven Boatman, back": { npc: [7726, 2838, 10128, 0], at: [2838, 10127, 0], op: "Travel" },
+  "Ferryman Sathwood": { npc: [10610, 3272, 3144, 0], at: [3272, 3143, 0], op: "Ferry" },
+  "Ferryman Nathwood": { npc: [10611, 3148, 2843, 0], at: [3148, 2842, 0], op: "Ferry" },
+  "Sorceress's apprentice, Teleport": { npc: [1808, 3321, 3139, 0], at: [3321, 3138, 0], op: "Teleport", attributes: { "sorceress-s-garden:teleported": true } },
+  "Cyreg Paddlehorn": { npc: [5046, 3521, 3284, 0], at: [3521, 3283, 0], op: "Travel" },
+  "Larry, to the iceberg": { npc: [828, 2706, 3734, 0], at: [2706, 3733, 0], op: "Travel" },
+  "Bill Teach, Travel": { npc: [4016, 3683, 2948, 1], at: [3683, 2947, 1], op: "Travel" },
+  "Bill Teach, Return-Home": { npc: [4014, 1816, 4833, 1], at: [1815, 4833, 1], op: "Return-Home", stages: { cabin_fever: 3 }, picks: [/back now/] },
+  "Elkoy, Follow": { npc: [4968, 2514, 3159, 0], at: [2514, 3160, 0], op: "Follow" },
+  "Mistag, Cellar": { npc: [7299, 3318, 9613, 0], at: [3318, 9612, 0], op: "Cellar" },
+  "Mistag, Watermill": { npc: [7299, 3318, 9613, 0], at: [3318, 9612, 0], op: "Watermill" },
+  "Kazgar, Mines": { npc: [7301, 3231, 9610, 0], at: [3231, 9609, 0], op: "Mines" },
+  "Dartog, Mines": { npc: [997, 3231, 9610, 0], at: [3231, 9609, 0], op: "Mines" },
+};
+
+before(() => h.setup(Object.values({ ...TRIPS, ...ONE_CLICK }).map(({ at }) => at.slice(0, 2)), { definitions: true }));
 after(() => h.teardown());
 
 const place = (f) => { const l = f.player.getLocation(); return [l.getX(), l.getY(), l.getZ()]; };
@@ -132,6 +155,7 @@ const STATES = {
 };
 
 function traveller(t, trip) {
+  h.core.World.getNpcs().releaseHeldSlots();
   h.key = "lost_city";
   // As the world does each cycle; without it the NPC slots run out over this many travellers.
   h.core.World.getNpcs().releaseHeldSlots();
@@ -254,6 +278,78 @@ for (const [name, trip] of Object.entries(TRIPS)) {
     });
     h.ticks(frozen, trip.ticks ?? 30);
     assert.deepEqual([landing(frozen, trip), spent(frozen, trip)], [landing(plain, trip), spent(plain, trip)], "frozen");
+  });
+}
+
+// A player who dies on the way stays where they fell: the trip neither lands nor pulls them back later.
+const VALUABLES = [1127, 1079, 1163, 1201, 1333];
+const RESPAWN_TICKS = 60;
+
+/** Whether all the death left, in a grave or on the ground, is where the player fell, or as near as there is room for a grave. */
+function leftWhere(f, [x, y, z]) {
+  const grave = f.player.getAttribute("gravestones:grave");
+  const floor = h.core.World.getItems().filter((entry) => entry.getOwner() === f.player.getUsername() && !entry.isPendingRemoval())
+    .map((entry) => entry.getPosition()).map((tile) => ({ x: tile.getX(), y: tile.getY(), z: tile.getZ() }));
+  const left = [...(grave ? [grave] : []), ...floor];
+  return left.length > 0 && left.every((tile) => tile.z === z && Math.abs(tile.x - x) <= 2 && Math.abs(tile.y - y) <= 2);
+}
+
+/** The trip up to its last click, then each tick with `each(n)` after it, n from 1, while it returns true. */
+async function ride(f, trip, each) {
+  const plain = h.tick;
+  let last = null;
+  h.tick = (g) => {
+    plain(g);
+    if (g === f && last !== null) each(g.tick - last);
+  };
+  try {
+    if (trip.picks) await click(f, trip, (n) => { if (n === f.lastClick) last = f.tick; });
+    else {
+      const definition = f.npc.getCurrentDefinition?.(f.player) ?? f.npc.getDefinition();
+      const option = definition.getActions().indexOf(trip.op);
+      assert.ok(option >= 0, `${trip.op} in ${JSON.stringify(definition.getActions())}`);
+      last = f.tick;
+      await f.connection.dispatch([{ type: "npc_option", index: f.npc.getIndex(), clickType: option + 1 }]);
+    }
+    h.ticks(f, (trip.ticks ?? 30) + RESPAWN_TICKS);
+  } finally {
+    h.tick = plain;
+  }
+}
+
+for (const [name, trip] of Object.entries({ ...TRIPS, ...ONE_CLICK })) {
+  test(`a death on the way: ${name}`, async (t) => {
+    let clicks = null;
+    if (trip.picks) clicks = await click(traveller(t, trip), trip) - 1;
+    const plain = traveller(t, trip);
+    plain.lastClick = clicks;
+    let was = place(plain).join(), landed = 0;
+    await ride(plain, trip, (n) => {
+      if (place(plain).join() !== was) [was, landed] = [place(plain).join(), n];
+    });
+    assert.ok(landed > 0, "control: the trip is made");
+    const failed = [];
+    for (let death = 1; death < landed; death++) {
+      const f = traveller(t, trip);
+      f.lastClick = clicks;
+      h.PM.emitCustomEvent("gravestones:met-death", { player: f.player });
+      f.player.getInventory().resetItems();
+      for (const id of [...(trip.items ?? []), ...VALUABLES]) f.player.getInventory().adds(id, 1);
+      trip.with?.(f);
+      f.player.getInventory().adds(COINS, CARRIED);
+      let fell = null, respawned = null;
+      const moves = [];
+      await ride(f, trip, (n) => {
+        if (n === death) {
+          f.player.setHitpoints(0);
+          fell = place(f).join();
+        } else if (fell && !respawned && !f.player.isDyingReturn()) respawned = place(f).join();
+        else if (fell && place(f).join() !== (respawned ?? fell)) moves.push([n, place(f).join()]);
+      });
+      const there = leftWhere(f, fell.split(",").map(Number));
+      if (!respawned || moves.length || !there) failed.push(`${death}: fell ${fell}, ${moves.length ? "moved " + moves[0].join(" ") : "stayed"}, respawned ${respawned}${there ? "" : ", items elsewhere"}`);
+    }
+    assert.deepEqual(failed, []);
   });
 }
 

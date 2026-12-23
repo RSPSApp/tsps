@@ -44,6 +44,7 @@ module.exports = function attachHassle(context) {
     DialogueChainBuilder, StatementDialogue, World, Sounds, CacheDefinitions, Skill, RegionManager, ItemIdentifiers } = core;
   const { loadTranscripts, startTranscript } = require("../QuestRuntime");
   const { createQuestScenes, holdSceneClicks } = require("../QuestScenes");
+  const { onTheWay } = require("../../world/Landing");
   const Scenes = createQuestScenes(api);
 
   // ---------------------------------------------------------------------------
@@ -823,8 +824,10 @@ module.exports = function attachHassle(context) {
     closeChat(player);
     Scenes.fade(player, true);
     player.getMovementQueue().reset().setBlockMovement(true);
+    const leaving = onTheWay(player);
     common.later(player, T.EXIT_MINIMAP, (p) => Scenes.controls(p, true));
     common.later(player, T.EXIT_TELEPORT, (p) => {
+      if (!leaving()) return;
       state.set(p, VARBIT.MINE_PUNISHED, 1);
       p.moveTo(new Location(...MINE_EXIT));
     });

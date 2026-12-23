@@ -13,6 +13,7 @@
  * - Piecing the map scraps together (1025).
  */
 
+const { died } = require("../../world/Landing");
 const State = require("./State.GhostsAhoy");
 const ObstacleRunner = require("../../skills/agility/ObstacleRunner.Agility");
 
@@ -360,6 +361,7 @@ function crossGangplank(event) {
   const plank = GANGPLANKS.find(({ at: [x, y, z] }) => location.x === x && location.y === y && location.z === z);
   if (!plank) return false;
   later(player, 1, () => {
+    if (died(player)) return;
     player.getPacketSender().sendTypedMessage(core.ChatType.SPAM, MESSAGE.GANGPLANK);
     player.moveTo(new core.Location(...plank.to));
   });

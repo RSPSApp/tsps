@@ -127,6 +127,9 @@ The crystal itself is the EscapeCrystal plugin's (`server/plugins/items/EscapeCr
   and Lunar Diplomacy's Dream World (Wiki: these worlds follow the Hardcore groups' rules).
 - **How it's heard:** on `player:died`, which every death reaches whichever plugin takes the
   respawn.
+  A logout in a fight that the Theatre of Blood or the Tombs of Amascut counts as a death
+  ([ironman.md](ironman.md)) is heard on `player:died-away` at the next login, and opens the choice without a
+  broadcast (ours: no blow ended it, and no recording has one).
 - **The broadcast (captured):** sent to every player as a game message.
   - With an NPC killer: `@mes_hl_ora@TzHaar-Ket killed Died Quick(33) with a 10 damage hit in Karamja.</col>`
   - Without one: `@mes_hl_ora@Fast Plank(33) was killed by a 1 damage hit in Misthalin.</col>`

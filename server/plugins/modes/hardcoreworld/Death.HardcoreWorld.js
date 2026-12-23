@@ -53,12 +53,16 @@ function death(event) {
   const { player, itemsLost, groupDangerous = itemsLost } = event;
   if (!Common.isHardcore(player) || groupDangerous === false) return;
   if (player.getAttribute(Common.CHOICE_PENDING_ATTRIBUTE) === true) return;
-  const hit = player.getCombat?.()?.getHitQueue?.()?.getLastAppliedHit?.() ?? null;
-  broadcast(broadcastText(player, hit, player.getLocation()));
+  if (Common.logoutSettled(player.getUsername(), event.id)) return;
+  if (!event.away) {
+    const hit = player.getCombat?.()?.getHitQueue?.()?.getLastAppliedHit?.() ?? null;
+    broadcast(broadcastText(player, hit, player.getLocation()));
+  }
   const today = Common.today();
   player.setAttribute(Common.DIED_DATE_ATTRIBUTE, today);
   player.setAttribute(Common.CHOICE_PENDING_ATTRIBUTE, true);
   player.setAttribute(Common.DEATH_OPTION_ATTRIBUTE, 0);
+  player.setAttribute(Common.DIED_LOGOUT_ATTRIBUTE, event.id ?? null);
   Common.setVarbit(player, "diedDate", today);
   Common.api().emitCustomEvent("persistence:save", { player, reason: "hardcore-death" });
   Choice.afterDeath(player);
@@ -66,6 +70,8 @@ function death(event) {
 
 module.exports = function attach(api) {
   api.onCustomEvent("player:died", death);
+  // A logout that counts as a death, told at the next login. No blow ended it, so no broadcast line fits (ours).
+  api.onCustomEvent("player:died-away", (event) => death({ ...event, away: true }));
 };
 
 Object.assign(module.exports, { death, broadcastText, regionName });

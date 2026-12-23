@@ -258,8 +258,9 @@ module.exports = function registerTheFremennikIslesQuest(api) {
   const STAGE_COMPLETE = 340; // dbTable 0 row 56 column 19
 
   /**
-   * Live's fris_quest value for each saved stage: Quest Helper's The Fremennik Isles (the steps it shows at each value);
-   * 330 also rsprox 243/970784 t8048. Saved stages keep their own numbers, so saves need no change.
+   * Live's fris_quest value for each saved stage, and in `stageWire` for the steps inside one: rsprox 243/970784 (not public),
+   * which has the whole quest. Only 100, the ropes asked for, is Quest Helper's alone: that player already had them, and went
+   * from 90 to 110. Saved stages keep their own numbers, so saves need no change.
    */
   const STAGE_WIRE = Object.freeze({
     [STAGE_STARTED]: 5,
@@ -379,6 +380,7 @@ module.exports = function registerTheFremennikIslesQuest(api) {
     isOver: (player) => quest.isComplete(player),
     killsLeft: (player) => (stageOf(player) >= STAGE_TEN_TROLLS ? 0 : Math.max(1, 10 - trollKills(player))),
     hasTakenHead: (player) => stageOf(player) >= STAGE_HEAD_TAKEN,
+    onSlain: publishStage,
     ownsHead: (player) => hasItem(player, TROLL_HEAD)
       || (stageOf(player) >= STAGE_HEAD_TAKEN && headGiven(player))
       || player.getBanks().some((bank) => (bank?.getAmount(TROLL_HEAD) ?? 0) > 0),
@@ -410,11 +412,13 @@ module.exports = function registerTheFremennikIslesQuest(api) {
     if (quest.getStage(player) !== value) quest.setStage(player, value);
   }
 
-  /** Live's value for where the player is. Four steps that live counts are attributes here, inside one saved stage. */
+  /** Live's value for where the player is. Six steps that live counts are attributes here, inside one saved stage. */
   function stageWire(stage, player) {
     if (stage === STAGE_SPY_REPORTED && hasFlag(player, ROPE_REQUESTED_ATTRIBUTE, 1)) return 100;
     if (stage === STAGE_BEARD_PAID && hasFlag(player, MISSION2_ATTRIBUTE, 2)) return 240;
     if (stage === STAGE_BEARD_PAID && hasFlag(player, MISSION2_ATTRIBUTE, 1)) return 235;
+    if (stage === STAGE_CHAMPION && (hasFlag(player, createCaveEntry.SEEN_ATTRIBUTE, 1) || trollKills(player) > 0)) return 310;
+    if (stage === STAGE_TEN_TROLLS && hasFlag(player, createKingEncounter.KING_SLAIN_ATTRIBUTE, 1)) return 320;
     if (stage === STAGE_HEAD_TAKEN && headGiven(player)) return 330;
     return STAGE_WIRE[stage] ?? stage;
   }
@@ -2003,7 +2007,7 @@ module.exports = function registerTheFremennikIslesQuest(api) {
   api.persistAttribute(TROLL_KILLS_ATTRIBUTE);
   api.persistAttribute(HEAD_GIVEN_ATTRIBUTE, 0);
   api.persistAttribute(COMBAT_XP_ATTRIBUTE, 0);
-  const caveEntry = createCaveEntry(api, { trollKills, isOver: (player) => stageOf(player) > STAGE_CHAMPION });
+  const caveEntry = createCaveEntry(api, { trollKills, isOver: (player) => stageOf(player) > STAGE_CHAMPION, onSeen: publishStage });
 
   const jesterShow = createPerformance(api, { onSuccess: performed });
 

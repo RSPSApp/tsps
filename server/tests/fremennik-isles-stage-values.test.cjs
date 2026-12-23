@@ -1,6 +1,6 @@
 // Run after `yarn build`: node --test tests/fremennik-isles-stage-values.test.cjs
 // The Fremennik Isles: the client is sent live's own stage values (varbit 3311, fris_quest) and the trolls still to kill
-// (3312, fris_task), not the plugin's own stage numbers. Values: Quest Helper's The Fremennik Isles, and rsprox 243/970784 for 330.
+// (3312, fris_task), not the plugin's own stage numbers. Values: rsprox 243/970784 (not public), the whole quest; 100 is Quest Helper's.
 const assert = require("node:assert/strict");
 const path = require("node:path");
 const { before, after, test } = require("node:test");
@@ -76,6 +76,17 @@ test("the Troll King's head: 325 while it is carried, 330 once Mawnis has it", (
   assert.equal(sent.get(FRIS_QUEST), 325);
   PM.emitCustomEvent("npc-dialogue:action", { player: p, npcId: 1878, stepId: "xq4Jp-", kind: "box", text: "", handled: false });
   assert.equal(sent.get(FRIS_QUEST), 330);
+});
+
+test("steps kept as attributes keep their value at login: the fight 310, the King dead 320, his head handed over 330", (t) => {
+  for (const [stage, attribute, value, expected] of [
+    [18, "cave-scene", 1, 310], [18, "troll-kills", 3, 310], [19, "king-slain", 1, 320], [20, "head-given", 1, 330],
+  ]) {
+    const { p, sent } = actor(t, stage);
+    p.setAttribute("quest.the_fremennik_isles." + attribute, value);
+    PM.emitPlayerLogin({ player: p, username: p.getUsername(), isNewAccount: false });
+    assert.equal(sent.get(FRIS_QUEST), expected, attribute);
+  }
 });
 
 test("the trolls still to kill count down from ten and end at none", (t) => {

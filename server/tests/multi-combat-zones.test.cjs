@@ -359,6 +359,9 @@ test("Kruk's Dungeon and the Ape Atoll Dungeon are multi-combat, bar the trapdoo
   [2380, 9210, 1, true, "the lower floor, the archers' cave"], [2350, 9250, 1, true, "the lower floor, north"],
   [2640, 9060, 1, true, "the tanking route, south-east"], [2658, 9175, 1, true, "the tanking route, east"],
   [2580, 9265, 1, true, "the northern corridor"],
+  [2637, 9114, 0, true, "the tanking route, down the steps in the east"], [2653, 9119, 1, true, "up those steps"],
+  [2504, 9064, 0, true, "down the steps in the south-west"], [2675, 9038, 0, true, "down the steps in the south-east"],
+  [2631, 9265, 0, true, "down the steps in the north"], [2455, 9163, 1, true, "the lower floor, its eastern end"],
   // Ours: live fights Kruk in an instance, and nothing shows the exit rope's room, left single-way.
   [2530, 9215, 1, true, "Kruk's room"], [2510, 9208, 1, false, "the exit rope's room"],
   // rsprox c083e0bca0444119b7e065a14d8b64d3 through the Ape Atoll Dungeon.

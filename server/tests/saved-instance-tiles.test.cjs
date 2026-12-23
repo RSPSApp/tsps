@@ -24,43 +24,27 @@ const { Location } = require("../dist/game/model/Location");
 const { World } = require("../dist/game/World");
 const net = require("../dist/net/NetworkBuilder");
 const { PluginManager: PM } = require("../dist/plugins/PluginManager");
-const { TemplatedInstanceArea, isStrandedInstanceTile } = require("../dist/game/model/areas/impl/TemplatedInstanceArea");
+const { TemplatedInstanceArea, inInstanceRange, sendHomeIfStranded } = require("../dist/game/model/areas/impl/TemplatedInstanceArea");
 
 before(() => {
   CachePipeline.initialize();
   RegionManager.init();
 });
 
-test("a copy's tile is stranded once the copy is gone, and not while it is held", () => {
+test("the copies' range is the places copies are made in, held or not", () => {
   const area = new TemplatedInstanceArea(2, 2);
-  const at = area.tile(0, 3, 3);
-  assert.equal(isStrandedInstanceTile(at.getX(), at.getY()), false, "held");
-  assert.ok(at.getX() >= 8192, "in the copies' range");
-  area.destroy();
-  assert.equal(isStrandedInstanceTile(at.getX(), at.getY()), true, "destroyed");
-  const next = new TemplatedInstanceArea(2, 2);
   try {
-    const again = next.tile(0, 3, 3);
-    assert.equal(isStrandedInstanceTile(again.getX(), again.getY()), false, "a new copy in the freed place holds the tile again");
-  } finally { next.destroy(); }
+    const at = area.tile(0, 3, 3);
+    assert.ok(at.getX() >= 8192, "in the copies' range");
+    assert.equal(inInstanceRange(at.getX(), at.getY()), true);
+  } finally { area.destroy(); }
+  assert.equal(inInstanceRange(8192, 1600), true, "the first tile of the range");
 });
 
-test("one copy's logout leaves another player's copy tiles alone", () => {
-  const a = new TemplatedInstanceArea(1, 1);
-  const b = new TemplatedInstanceArea(1, 1);
-  try {
-    const tb = b.tile(0, 1, 1);
-    a.destroy();
-    assert.equal(isStrandedInstanceTile(tb.getX(), tb.getY()), false);
-  } finally { b.destroy(); }
-});
-
-test("the real map, boat decks, houses and the edges of the range are never stranded", () => {
-  for (const [x, y] of [[3222, 3218], [3089, 3524], [2130, 5645], [4000, 5000], [8191, 1700], [8192, 1599], [9536 + 8, 1700], [9600 * 1, 9600 * 1], [9700, 9700], [20000, 20000], [0, 0], [-5, -5]]) {
-    assert.equal(isStrandedInstanceTile(x, y), false, `${x},${y}`);
+test("the real map, boat decks, houses and the edges of the range are outside it", () => {
+  for (const [x, y] of [[3222, 3218], [3089, 3524], [2130, 5645], [4000, 5000], [8191, 1700], [8192, 1599], [9536 + 8, 1700], [9600, 9600], [9700, 9700], [20000, 20000], [0, 0], [-5, -5]]) {
+    assert.equal(inInstanceRange(x, y), false, `${x},${y}`);
   }
-  // the first tile of the range, with no copy there
-  assert.equal(isStrandedInstanceTile(8192, 1600), true);
 });
 // The real login path (NetworkBuilder), with a save whose tile is chosen by the test.
 const REVISION = 435;
@@ -118,11 +102,51 @@ test("login: a plugin's own login that puts the player back goes first and is le
   assert.deepEqual(at, [2130, 5645, 0]);
 });
 
-test("login: a held copy and the real map stay where they were saved", async () => {
+test("login: the real map stays where it was saved", async () => {
+  assert.deepEqual((await loginSavedAt([3200, 3200, 0])).at, [3200, 3200, 0]);
+});
+
+test("login: a saved tile in somebody else's copy starts at the home tile", async () => {
+  // After a restart new copies take the first free place, so another player's copy is soon on the saved place.
+  const home = GameConstants.DEFAULT_LOCATION;
   const area = new TemplatedInstanceArea(1, 1);
   try {
     const held = area.tile(0, 1, 1);
-    assert.deepEqual((await loginSavedAt([held.getX(), held.getY(), 0])).at, [held.getX(), held.getY(), 0]);
-    assert.deepEqual((await loginSavedAt([3200, 3200, 0])).at, [3200, 3200, 0]);
+    const { player, at } = await loginSavedAt([held.getX(), held.getY(), 0]);
+    assert.deepEqual(at, [home.getX(), home.getY(), home.getZ()]);
+    assert.ok(player.getPrivateArea() == null);
+  } finally { area.destroy(); }
+});
+
+test("login: a player a plugin's login put into a copy stays there", async () => {
+  const area = new TemplatedInstanceArea(1, 1);
+  const held = area.tile(0, 1, 1);
+  const api = PM.createApi("zz-saved-instance-into-copy");
+  let live = true;
+  api.onPlayerLogin(({ player }) => {
+    if (live && player.getLocation().getX() === held.getX() && player.getLocation().getY() === held.getY()) area.add(player);
+  });
+  try {
+    const { player, at } = await loginSavedAt([held.getX(), held.getY(), 0]);
+    assert.ok(player.getPrivateArea() === area);
+    assert.deepEqual(at, [held.getX(), held.getY(), 0]);
+  } finally { live = false; area.destroy(); }
+});
+
+test("the bot host's login path: the same check after emitPlayerLogin", async () => {
+  const home = GameConstants.DEFAULT_LOCATION;
+  const { player } = await loginSavedAt([3200, 3200, 0]);
+  const area = new TemplatedInstanceArea(1, 1);
+  try {
+    const held = area.tile(0, 1, 1);
+    player.setLocation(new Location(held.getX(), held.getY(), 0));
+    PM.emitPlayerLogin({ player, username: player.getUsername(), isNewAccount: false });
+    assert.deepEqual([player.getLocation().getX(), player.getLocation().getY()], [home.getX(), home.getY()], "in no area on a copy's tile");
+    player.setLocation(new Location(held.getX(), held.getY(), 0));
+    area.add(player);
+    PM.emitPlayerLogin({ player, username: player.getUsername(), isNewAccount: false });
+    assert.deepEqual([player.getLocation().getX(), player.getLocation().getY()], [held.getX(), held.getY()], "in an area");
+    sendHomeIfStranded(player);
+    assert.deepEqual([player.getLocation().getX(), player.getLocation().getY()], [held.getX(), held.getY()], "the function leaves them too");
   } finally { area.destroy(); }
 });

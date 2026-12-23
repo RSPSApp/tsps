@@ -239,6 +239,24 @@ const FULL = () => Array.from({ length: Store.MAX_CAPACITY }, (_, slot) => ({ id
 const unsaved = (player, groupId, slots, sequence, id, amount) =>
   Store.commit(groupId, slots, [{ account: String(encoded(player.getUsername())), profile: "main", sequence, items: [[id, amount]] }]);
 
+test("what a member owes never comes out of what others put in since, and stays owed until they have it", async (t) => {
+  const { id, members: [player] } = groupOf(1);
+  player.getInventory().adds(WHIP, 2);
+  const save = saveOf(player);
+  t.after(holdWrites());
+  unsaved(player, id, [], 1, WHIP, 5);
+  for (let round = 0; round < 2; round++) {
+    assert.equal(heldBy(login(player, save), WHIP), 0, `login ${round + 1}`);
+    assert.deepEqual([stored(id, WHIP), Store.journalOf(id).map(({ items }) => items)], [round * 7, [[[WHIP, 2]], [[WHIP, 3]]]]);
+    Store.commit(id, [{ id: WHIP, amount: 7 }]);
+  }
+  const back = login(player, saveOf(login(player, save)));
+  back.getInventory().adds(NOTED_WHIP, 4);
+  assert.equal(Journal.recover(back), true);
+  assert.deepEqual([heldBy(back, WHIP, NOTED_WHIP), stored(id, WHIP)], [1, 7]);
+  assert.equal(heldBy(login(player, saveOf(back)), WHIP, NOTED_WHIP), 1);
+});
+
 for (const [title, given, left] of [["just as much", 5, 0], ["more", 7, 2], ["less", 3, 0]]) {
   test(`one storage has no room and another is short: the first gives back ${title}`, async (t) => {
     const { id: short, members: [player] } = groupOf(1);
@@ -249,7 +267,7 @@ for (const [title, given, left] of [["just as much", 5, 0], ["more", 7, 2], ["le
     unsaved(player, full, FULL(), 2, WHIP, -given);
     for (let round = 0; round < 2; round++) {
       assert.equal(heldBy(login(player, save), WHIP, NOTED_WHIP), left, `login ${round + 1}`);
-      assert.deepEqual([short, full].map((id) => Store.journalOf(id).map(({ items }) => items)), [[[[WHIP, Math.min(5, given)]]], [[[WHIP, -given]]]]);
+      assert.deepEqual([short, full].map((id) => Store.journalOf(id).map(({ items }) => items)), [given < 5 ? [[[WHIP, given]], [[WHIP, 5 - given]]] : [[[WHIP, 5]]], [[[WHIP, -given]]]]);
     }
   });
 }
@@ -279,7 +297,7 @@ test("the bank's search tab holds nothing of its own", async (t) => {
   unsaved(player, id, [], 1, WHIP, 5);
   assert.equal(Journal.recover(player), true);
   assert.equal(player.getBank(0).getAmount(WHIP), 0);
-  assert.deepEqual(Store.journalOf(id).map(({ items }) => items), [[[WHIP, 2]]]);
+  assert.deepEqual(Store.journalOf(id).map(({ items }) => items), [[[WHIP, 2]], [[WHIP, 3]]]);
 });
 
 test("a member who can't be saved moves nothing", async () => {

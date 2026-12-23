@@ -3,7 +3,8 @@
 /**
  * Which deaths make a grave, and what goes in it (Wiki: Grave, Death):
  * - a PvM death puts every lost item in the grave, untradeables included; a PvP death drops
- *   them for the killer as before, and Ultimate Ironmen drop everything on the floor;
+ *   them for the killer as before (or for nobody: a death to no player in the Revenant Caves, where
+ *   "there are no graves", counts as one), and Ultimate Ironmen drop everything on the floor;
  * - what a PvM death drops on the floor of an instance lies where a grave would stand, not in an
  *   instance that is about to go (Wiki: Ultimate Ironman Mode, "Inside instances and the God Wars
  *   Dungeon items will still be put outside"; Items Kept on Death, "the tile other players would
@@ -59,7 +60,7 @@ function queryMakesGrave(query) {
  */
 function takePvpExceptions(event) {
   const { player, killer, location } = event;
-  if (!killer || killer === player) return;
+  if (!Common.core().PlayerDeathTask.costsAsPvp(player, killer)) return;
   if (!Common.api().getPluginConfig(ENABLED_CONFIG, true) || Common.ironmanMode(player) === "ultimate") return;
   const worn = player.getEquipment().getItems();
   const eligible = new Set(event.untradeables.filter(item => !item.isTradeable() && worn.includes(item)));
@@ -108,7 +109,7 @@ function rulesFor(player, killer) {
 function takeDeathDrops(event) {
   const { player, killer, location } = event;
   const rules = rulesFor(player, killer);
-  const playerKill = !!killer && killer !== player;
+  const playerKill = Common.core().PlayerDeathTask.costsAsPvp(player, killer);
   const graves = playerKill ? rules.untradeablesToGrave === true && makesGrave(player, null) : makesGrave(player, killer);
   if (!graves) {
     takePvpExceptions(event);

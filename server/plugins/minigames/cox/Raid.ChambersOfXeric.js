@@ -240,8 +240,9 @@ function refuseDeviceDrop(request) {
 // ---------------------------------------------------------------- logging in
 
 /**
- * Raid-only items can't leave the raid; a logout drops them inside. A save made mid-raid (shutdown, saveall, a
- * requested save) still holds them, so they go here when the party can't be re-found.
+ * Raid-only items can't leave the raid; a logout drops them inside, except in the Olm's chamber. A raider who logged out
+ * there, or a save made mid-raid (shutdown, saveall, a requested save), still holds them, so they go here when the
+ * party can't be re-found.
  */
 function removeRaidItems(player) {
   const { Item } = Shared.core();
@@ -267,6 +268,7 @@ function returnOnLogin({ player }) {
     raid.admit(player);
     return;
   }
+  raid?.forget(player.getUsername());
   if (!away && !player.getAttribute(Shared.ATTR.INSIDE)) return;
   player.setAttribute(Shared.ATTR.INSIDE, null);
   removeRaidItems(player);
@@ -368,7 +370,8 @@ module.exports = function registerCoxRaid(api) {
   api.onCustomEvent("player:dying", markRaidDeath);
   api.onCustomEvent("combat:damage-apply", buffRaiderDamage);
   api.onCustomEvent("price-checker:logout", ({ player }) => {
-    Raid.raidOf(player)?.dropRaidItems(player, player.getLocation().clone(), Shared.loc(Shared.OUTSIDE));
+    const raid = Raid.raidOf(player);
+    if (raid && !Raid.keepsItemsAtLogout(raid, player)) raid.dropRaidItems(player, player.getLocation().clone(), Shared.loc(Shared.OUTSIDE));
   });
   // Every death is heard here once it is over, whichever hook took its respawn: the mark goes with it.
   api.onCustomEvent("player:died", ({ player }) => Raid.raidDeaths.delete(player));

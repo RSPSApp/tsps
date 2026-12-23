@@ -27,6 +27,7 @@ The shop is Petrified Pete's Ore Shop (1457, generated data, opened by Shopkeepe
 
 - **Entering.**
   - Pay Pete 30 Numulites (or 3,000 for permanent access, per the Wiki). Mining 50 is required.
+  - A free inventory slot is needed for the vessel; without one the paid visit is not spent. The Wiki's transcript of Pete lists an answer for a full inventory on the way in, but not its words. Ours: "You don't have enough inventory space."
   - Climb down: "Pete quickly hands you a heat-proof vessel filled with some water." and "The mine is currently dormant, and will awaken within the next 30 seconds."
   - The player is put in an instance of the mine (3776-3839 x 10112-10239, every plane) at (3808,10193,3), with music 507 and the HUD.
 - **One game a world.** Whoever comes down in the 51-tick lobby joins it. Once "The volcano awakens!" Pete turns newcomers away ("…mid way through a mine out session…") until the game is over.
@@ -96,7 +97,7 @@ The Wiki writes "Okay then, let's do it." as the same as "Yes, let's do it.". Th
 ## Tests
 
 `server/tests/volcanic-mine.test.cjs` uses real instances of the mine and covers:
-- the entrance's gates and the lobby; payment; the start and refusals; stairs;
+- the entrance's gates and the lobby (a full inventory: `minigame-full-pack.test.cjs`); payment; the start and refusals; stairs;
 - chambers and rocks; vents and drift;
 - stability calibrated against G1's rise and G2's hold;
 - the warning, eruption and collapse;

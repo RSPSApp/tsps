@@ -28,7 +28,7 @@
  * inventory fills), "make" (inputs into outputs, at `at` or from the inventory), "use" (an item's own option), "lap" (an Agility
  * course), "offer" (an input used on a loc and used up there for the XP, no outputs: bones on an altar; `spareChance`, when there is
  * one, the chance an offering keeps the input; `at.tile`, the altar's own tile where another loc shares its name). `tools`: item names, any one of each entry (`["Bronze axe", ...]` means an axe). `inputs`: `[{ name, count }]` used per
- * action (`any`: any one of these names). `outputs`: item names (`makes`: how many one action makes, when more than one: amethyst tips, silver bolts; a farming row's `harvestXp`, and `checkXp` for a tree, fruit tree or bush's health check). `at`: `{ locs, npcs, option }`: what to click, by name (find it with sdk.data.cache.objectSites or
+ * action (`any`: any one of these names). `outputs`: item names (`makes`: how many one action makes, when more than one: amethyst tips, arrow shafts, nails; `makesMax`: the most it can make, where the number is random, `makes` then the least: ogre arrow shafts; a farming row's `harvestXp`, and `checkXp` for a tree, fruit tree or bush's health check). `at`: `{ locs, npcs, option }`: what to click, by name (find it with sdk.data.cache.objectSites or
  * sdk.data.server.npcClusters), or null when it is done from the inventory (`at.use`: the item used on the loc instead of an option; `at.jewellery`: "gold" or "silver", the furnace's jewellery interface, sdk.client.actions.craftJewelry); `at.locIds`, on a stall, the loc ids that give that row (a name the
  * cache reuses elsewhere for another stall, Port Roberts' "Silver stall", is that place's own row: match sdk.data.cache.objectSites' `id`);
  * `at.watch`, on a stall, who catches a thief there: `{ owners, guards, radius, safeUnderOwner? }` (see the stall rows below);
@@ -80,6 +80,8 @@ function build(core) {
   const membersItem = (id) => Number.isInteger(id) && id > 0 && core.CacheDefinitions.getItem?.(id)?.isMembers === true;
   const methods = [];
   const add = (method) => methods.push({ tools: [], inputs: [], outputs: [], at: null, members: false, ...method });
+  /** `makes` for a recipe that makes more than one at a time, and `makesMax` where the number is random. */
+  const makes = (amount, most = amount) => ({ ...(amount > 1 ? { makes: amount } : {}), ...(most > amount ? { makesMax: most } : {}) });
 
   const Woodcutting = require("../plugins/skills/Woodcutting.plugin");
   const axes = (Woodcutting.AXES_BEST_FIRST ?? []).flatMap((axe) => [axe.itemId ?? axe.id].flat()).map(itemName).filter(Boolean).reverse();
@@ -143,7 +145,7 @@ function build(core) {
     const cooked = typeof food.cooked === "number" ? itemName(food.cooked) : named(food.cooked);
     if (!raw || !cooked) continue;
     add({ skill: "cooking", kind: "make", name: cooked, level: food.level ?? null, xp: food.xp ?? null, inputs: [{ name: raw, count: 1 }],
-      outputs: [cooked], at: { locs: food.rangeOnly ? ["Range", "Cooking range"] : ["Range", "Cooking range", "Fire"], npcs: [], use: raw },
+      outputs: [cooked], ...makes(food.cookedAmount), at: { locs: food.rangeOnly ? ["Range", "Cooking range"] : ["Range", "Cooking range", "Fire"], npcs: [], use: raw },
       members: food.members === true });
   }
 
@@ -172,7 +174,7 @@ function build(core) {
     for (const product of Smithing.productsFor?.(bar) ?? []) {
       add({ skill: "smithing", kind: "make", name: itemName(product.itemId) ?? product.label, level: Math.max(1, Number(product.level) || 1), xp: product.xp ?? null,
         tools: [[named("hammer")].filter(Boolean)], inputs: [{ name: itemName(bar), count: product.bars ?? 1 }],
-        outputs: [itemName(product.itemId)].filter(Boolean), at: { locs: ["Anvil"], npcs: [], use: itemName(bar) }, members: product.members === true,
+        outputs: [itemName(product.itemId)].filter(Boolean), ...makes(product.amount), at: { locs: ["Anvil"], npcs: [], use: itemName(bar) }, members: product.members === true,
         ...(product.quest ? { quests: smithQuest(product.quest) } : {}) });
     }
   }
@@ -186,8 +188,9 @@ function build(core) {
     if (!named(recipe.product)) continue;
     const quests = questNamesOf([recipe.quest, recipe.questStage != null ? recipe.questKey : null]);
     add({ skill: "herblore", kind: "make", name: named(recipe.product), level: recipe.level ?? null, xp: recipe.xp ?? null,
+      tools: recipe.tool ? [[named(recipe.tool)]] : [],
       inputs: (recipe.ingredients ?? []).map(([gameval, count]) => ({ name: named(gameval), count })), outputs: [named(recipe.product)], at: null,
-      ...(quests.length ? { quests } : {}), ...(recipe.unlock ? { unlocks: [recipe.unlock] } : {}) });
+      ...makes(recipe.amount), ...(quests.length ? { quests } : {}), ...(recipe.unlock ? { unlocks: [recipe.unlock] } : {}) });
   }
 
   const bones = require("../plugins/skills/data/bones.json");
@@ -307,7 +310,7 @@ function build(core) {
         // A group ("FEATHERS") is any one of its items (fletching.json alternatives).
         const any = [fletching.alternatives?.[gameval] ?? gameval].flat().map((entry) => named(entry?.item ?? entry)).filter(Boolean);
         return any.length > 1 ? { name: any[0], count, any } : { name: any[0] ?? named(gameval), count };
-      }), outputs: [named(recipe.output)].filter(Boolean),
+      }), outputs: [named(recipe.output)].filter(Boolean), ...makes(recipe.amount, recipe.amountMax),
       at: null, members: recipe.members === true, ...(quests.length ? { quests } : {}), ...(recipe.unlock ? { unlocks: [recipe.unlock] } : {}) });
   }
 

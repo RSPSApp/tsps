@@ -366,6 +366,14 @@ function onBossDeath({ npc }) {
   session.respawning = false;
 }
 
+/** The boss's own drop, for a player who has left alive before it falls: outside the lair, which is gone (ours). */
+function lootOutside(event) {
+  const session = sessionForNpc(event.npc);
+  if (!session?.ended) return;
+  event.location = toLocation(session.lair.outside);
+  event.area = null;
+}
+
 /** The chest count's varp, and a player who logged out in a lair put outside its gate. */
 function restore({ player }) {
   for (const lair of Common.lairs) {
@@ -397,6 +405,7 @@ function attach(pluginApi) {
   pluginApi.onObjectInteraction("Rock Pile", { Clamber: exitLair, "Quick-exit": quickExit });
   pluginApi.onObjectInteraction("Chest", { Open: openChest });
   pluginApi.onNpcDeath(onBossDeath);
+  pluginApi.onCustomEvent("npc-drops:location", lootOutside);
   pluginApi.onCustomEvent("collection-log:category-count", collectionLogCount);
   pluginApi.onCustomEvent("gravestones:grave-location", graveOutside);
 }

@@ -3181,7 +3181,7 @@ test('the Path of Apmeken end barrier leaves its three tiles walkable, not merel
     getObjects: () => [],
     add(entity) { entity.setArea(area); this.entities.push(entity); },
     detach(entity) { this.entities = this.entities.filter((entry) => entry !== entity); },
-    removeTemplateObject() {}, restoreTemplateObject() {},
+    removeTemplateObject() {}, restoreTemplateObject() {}, isDestroyed: () => false,
     hasClip: (location) => clips.has(`${location.getX()},${location.getY()},${location.getZ()}`),
     getClip: (location) => clips.get(`${location.getX()},${location.getY()},${location.getZ()}`) ?? 0,
     setClip: (location, mask) => clips.set(`${location.getX()},${location.getY()},${location.getZ()}`, mask | 0),

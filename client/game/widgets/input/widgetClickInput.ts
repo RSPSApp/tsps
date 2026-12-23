@@ -190,6 +190,10 @@ export function processWidgetClickInput(
                 // the container whose op is Apply Changes) runs its onClick and lets the click
                 // reach the widget beneath that offers the op. "No op" is no op offered in the
                 // menu (no op text): the face also carries an onOp script, 9126, for ops it has none of.
+                // OSRS Client.clickedWidget is only a drag source: clickWidget keeps a widget
+                // only when it has a drag parent (flag depth or cc_setdraggable). A press-only
+                // layer with noClickThrough unset therefore cannot take the drag from a
+                // draggable row underneath, even though that layer is the top hit.
                 const clickOnly =
                     hasHandlers &&
                     !!(w.eventHandlers?.onClick || w.onClick) &&
@@ -198,7 +202,10 @@ export function processWidgetClickInput(
                     !isPauseButtonWidget &&
                     !hasSpellAction &&
                     !(!isDynamicWidget && hasTransmitOps && !opsCleared);
-                if (clickOnly && clickHits.slice(0, i).some((below: any) => offersMenuOp(below, getWidgetFlags, getWidgetOpMask))) {
+                const pressReachesBeneath = (below: any) =>
+                    offersMenuOp(below, getWidgetFlags, getWidgetOpMask) ||
+                    widgetInteraction.isWidgetDraggable(below);
+                if (clickOnly && clickHits.slice(0, i).some(pressReachesBeneath)) {
                     const scaleX = w._absScaleX ?? 1;
                     const scaleY = w._absScaleY ?? 1;
                     const pressCtx: Partial<ScriptEvent> = {

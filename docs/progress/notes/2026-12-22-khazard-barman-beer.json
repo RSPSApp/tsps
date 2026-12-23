@@ -1,0 +1,7 @@
+{
+  "item": "Quests/Fight Arena",
+  "note": "2026-12-22, branch fix/stash-charges-barman-kraken: the Khazard barman's beer, news and goodbye options work again beside the Khali brew, with the lines of his own Wiki transcript; they did nothing from the brew stage on. Verified by server/tests/stash-barman-whirlpool.test.cjs and a replay in the running game. Existing task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/FightArena.Quest.js"
+  ]
+}

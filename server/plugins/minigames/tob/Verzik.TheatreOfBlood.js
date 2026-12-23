@@ -260,6 +260,8 @@ class VerzikRoom extends Raid.Room {
   onArrive(player) {
     const member = this.raid.member(player);
     if (this.isStarted()) this.joinFight(member);
+    // Taken from the skeleton after her shield fell, it is no more use than the others'.
+    if (this.phase > 1) this.takeDawnbringer(player);
   }
 
   joinFight(member) {
@@ -269,9 +271,11 @@ class VerzikRoom extends Raid.Room {
 
   /**
    * Wiki/Mod Kieren: the Dawnbringer "is supposed to drop instantly on death so other players
-   * can use it". A death therefore leaves it on the floor before the jail takes the player.
+   * can use it". A death therefore leaves it on the floor before the jail takes the player. So does
+   * leaving her first phase alive: by escape crystal (Wiki, Dawnbringer, 3 March 2021, when it was still
+   * named Verzik's crystal shard), and by any other way out (ours).
    */
-  onMemberDied(player) {
+  onMemberGone(player) {
     if (this.phase !== 1 || !this.isStarted()) return;
     if (Shared.takeDawnbringer(player)) this.dropDawnbringerAt(Shared.tileOf(player));
   }
@@ -305,6 +309,17 @@ class VerzikRoom extends Raid.Room {
       if (!ground.isPendingRemoval()) ItemOnGroundManager.deregister(ground);
     }
     this.looseDawnbringers.clear();
+  }
+
+  /**
+   * An Entry Mode wipe starts her room again, shield and all, with the skeleton out of reach: the party's staff lies
+   * where they arrive (ours: the Wiki is silent). Not if the skeleton still has it, or a member who wasn't in the fight.
+   */
+  onRetry() {
+    const { raid } = this;
+    const away = [...raid.away.values()].map(({ player }) => player);
+    if (!raid.dawnbringerFound || [...raid.players, ...away].some(Shared.holdsDawnbringer)) return;
+    this.dropDawnbringerAt(this.def.entrance);
   }
 
   destroy() {
@@ -1652,24 +1667,27 @@ function dropDawnbringerItem(event) {
   event.handled = true;
 }
 
-/** Only a live phase-1 raid in her room may pick the loose staff up. */
+/** The loose staff can be picked up in her room until her shield falls. */
 function pickupDawnbringer(event) {
   if (event.groundItemId !== DAWNBRINGER) return;
   const room = roomOf(event.player);
-  if (!room || room.phase !== 1) event.handled = true;
+  if (!room || room.phase > 1) event.handled = true;
 }
 
-/** The skeleton in Xarpus' room holds the Dawnbringer once Xarpus is beaten. */
+/**
+ * The skeleton in Xarpus' room holds one Dawnbringer for each party once Xarpus is beaten, also for whoever is still there
+ * after the first has gone on to Verzik (the party's room is hers from then on).
+ */
 function searchSkeleton(event) {
   const { player } = event;
   const raid = Raid.raidOf(player);
   if (!raid) return false;
-  const xarpus = raid.room;
-  if (!xarpus || xarpus.key !== "XARPUS" || !xarpus.isCompleted()) {
+  if (raid.dawnbringerFound) return true;
+  if (raid.member(player).roomKey !== "XARPUS" || (raid.room.key === "XARPUS" && !raid.room.isCompleted())) {
     player.sendMessage("You can't search this until the challenge is complete.");
     return true;
   }
-  const { Item, ObjectManager } = Shared.core();
+  const { Item } = Shared.core();
   const inventory = player.getInventory();
   if (inventory.getFreeSlots() <= 0) {
     player.sendMessage("You don't have enough inventory space to take the Dawnbringer.");
@@ -1677,14 +1695,20 @@ function searchSkeleton(event) {
   }
   inventory.add(new Item(DAWNBRINGER, 1), false);
   inventory.refreshItems();
-  const skeleton = event.object;
-  if (skeleton) {
-    const location = skeleton.getLocation();
-    ObjectManager.deregister(skeleton, true);
-    xarpus.placeObject(OBJECT.SKELETON_SEARCHED, { x: location.getX(), y: location.getY(), z: location.getZ() }, skeleton.getType(), skeleton.getFace());
-  }
+  raid.dawnbringerFound = true;
+  if (event.object) showSearched(raid, event.object);
   Shared.statement(player, "You find the Dawnbringer; you feel a pulse of energy burst through it.");
   return true;
+}
+
+/**
+ * The searched skeleton lies over the map's own in this party's area alone: the map's is every party's. It belongs to the
+ * area, not to a room, so it stays when the party goes on. Removed for the clients first, as the supply chest is.
+ */
+function showSearched(raid, skeleton) {
+  const { GameObject, ObjectManager } = Shared.core();
+  for (const player of raid.area.getPlayers()) player.getPacketSender().sendObjectRemoval(skeleton);
+  ObjectManager.register(new GameObject(OBJECT.SKELETON_SEARCHED, skeleton.getLocation().clone(), skeleton.getType(), skeleton.getFace(), raid.area), true);
 }
 
 /** Combat forms only; presentation forms and room scenery do not qualify. */

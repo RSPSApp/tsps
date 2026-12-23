@@ -848,6 +848,7 @@ class PlayerHouseInstance extends PrivateArea {
     for (const object of this.extraObjects) player.getPacketSender().sendObject(object);
     if (this.furnitureObjects.length) {
       for (const object of this.furnitureObjects) player.getPacketSender().sendObject(object);
+      require("./Nexus.Construction").applyLeftClickOp(player);
       return;
     }
     // A category chosen on the house save is drawn on every piece, including one saved plain.
@@ -886,6 +887,7 @@ class PlayerHouseInstance extends PrivateArea {
         }
       }
     }
+    require("./Nexus.Construction").applyLeftClickOp(player);
   }
 
   /**

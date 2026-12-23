@@ -8,6 +8,7 @@
  */
 const S = require("./State.DigSite");
 const CameraShake = require("../../interface/CameraShake.plugin");
+const { died } = require("../../world/Landing");
 
 const { STAGE, PAGE } = S;
 
@@ -87,6 +88,7 @@ function play(player, npcId, variant, page = PAGE) {
 }
 
 function moveTo(player, [x, y]) {
+  if (died(player)) return;
   player.moveTo(new S.shared.core.Location(x, y, 0));
 }
 

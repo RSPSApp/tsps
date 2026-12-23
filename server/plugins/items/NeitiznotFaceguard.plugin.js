@@ -183,6 +183,12 @@ function revertOnPvpDeath(event) {
   event.extraDrops?.push(new core.Item(core.ItemIdentifiers.BASILISK_JAW, 1));
 }
 
+/** `items:lost-to-pvp-killer` { item, wildernessLevel, lost }: what revertOnPvpDeath takes apart. */
+function answerLostToPvpKiller(query) {
+  const { item } = query;
+  if (item.getId() === core.ItemIdentifiers.NEITIZNOT_FACEGUARD && item.isPresetItem?.() !== true) query.lost = true;
+}
+
 function dismantle({ player, item }) {
   if (restricted(item)) {
     player.sendMessage(PRESET_TEXT);
@@ -214,5 +220,6 @@ module.exports = {
     api.onItemOnNpc(showJaw, { noted: false });
     api.onPlayerLogin(login);
     api.onPlayerDeathItemDrop(revertOnPvpDeath);
+    api.onCustomEvent("items:lost-to-pvp-killer", answerLostToPvpKiller);
   },
 };

@@ -16,15 +16,18 @@
  * - A tick that damages the preform (the stage needs another tool, or the preform is outside
  *   the tool's heat zone) makes no progress, costs 5 quality and plays synth 2724.
  * - Sweet spots: on a machine tick the HUD's border turns gold (script 6122 [1]). Clicking the
- *   machine within it turns it green ([2]) and works the preform at once with 50 extra
- *   progress, synth 2192 and "Your quick reactions allow you to find the perfect position to
- *   work the preform!", then clears ([0]). Unclicked, it clears after 9 ticks.
- * - Clicking the machine again outside a sweet spot: "Your attempt to overwork the preform
- *   causes you to miss the action altogether." and the next machine tick does nothing.
+ *   machine within it turns it green ([2]) at once, and the machine's next tick works the preform
+ *   with 50 extra progress and double XP, wins back 5 lost quality, plays synth 2192 in place of
+ *   the tool's own sound, and clears the border ([0]). Its line is "Your quick reactions allow you
+ *   to find the perfect position to work the preform!", or "...to repair some of the quality of
+ *   your preform!" when quality came back. Unclicked, it clears after 9 ticks.
+ * - Any other click on the machine being worked overworks the preform: the machine's next tick
+ *   does nothing, heat included, and says "Your attempt to overwork the preform causes you to
+ *   miss the action altogether.".
  *
  * The heat zones and the stage the completion bar is in are the HUD's own (scripts 6120 and
  * 6121), so the server judges a tick exactly as the HUD draws it. XP per tick, the sweet spot
- * count and quality regain and the Smiths' uniform's bonus are the Wiki's.
+ * count and the Smiths' uniform's bonus are the Wiki's.
  */
 
 const Shared = require("./Shared.GiantsFoundry");
@@ -60,10 +63,11 @@ const SWEET_SPOT_BONUS = 50;
 const SOUND_SWEET_SPOT = 2192;
 
 /** Persisted per preform. */
-const FIELD = { SWEET_PLAN: "sweetSpots", DOUBLE_XP: "doubleXp" };
+const FIELD = { SWEET_PLAN: "sweetSpots" };
 
 const MESSAGE = {
   SWEET_SPOT: "<col=229628>Your quick reactions allow you to find the perfect position to work the preform!",
+  SWEET_SPOT_REPAIR: "<col=229628>Your quick reactions allow you to repair some of the quality of your preform!",
   OVERWORK: "<col=ff3045>Your attempt to overwork the preform causes you to miss the action altogether.",
   FINISHED: "Looks like the sword is finished. I should take it to Kovac.",
   RUINED: "<col=ff3045>This sword is too damaged to keep working. You should give it to Kovac and try again.",
@@ -132,9 +136,8 @@ function sweetSpot(player, value) {
   player.getPacketSender().sendClientScript(SCRIPT_SWEET_SPOT, value);
 }
 
-function closeSweetSpot(player, state, value = SWEET_SPOT.CLEAR) {
+function closeSweetSpot(player, state) {
   if (!state?.sweet) return;
-  if (value !== SWEET_SPOT.CLEAR) sweetSpot(player, value);
   sweetSpot(player, SWEET_SPOT.CLEAR);
   state.sweet = null;
 }
@@ -162,19 +165,26 @@ function damage(player) {
 }
 
 /** One machine tick: heat changes either way; progress only with the right tool and heat. */
-function machineTick(player, state, bonus = 0) {
+function machineTick(player, state) {
+  if (state.overworked) {
+    state.overworked = false;
+    player.sendMessage(MESSAGE.OVERWORK);
+    if (state.sweet?.hit) closeSweetSpot(player, state);
+    return;
+  }
   const spec = TOOLS[state.tool];
   const difficulty = Shared.get(player, Shared.VARBIT.PREFORM_DIFFICULTY);
   const stages = stageCount(difficulty);
   const completion = Shared.get(player, Shared.VARBIT.COMPLETION);
   const temperature = Shared.get(player, Shared.VARBIT.TEMPERATURE);
   const right = stageTool(player, stageOf(completion, stages)) === state.tool && inZone(state.tool, difficulty, temperature);
-  if (state.overworked) {
-    state.overworked = false;
-    setTemperature(player, temperature + spec.heat);
-    return;
-  }
+  const hit = state.sweet?.hit === true;
   if (!right) {
+    if (hit) {
+      player.sendMessage(MESSAGE.SWEET_SPOT);
+      Shared.sound(player, SOUND_SWEET_SPOT);
+      closeSweetSpot(player, state);
+    }
     setTemperature(player, temperature + spec.heat);
     damage(player);
     const requiredTool = stageTool(player, stageOf(completion, stages));
@@ -184,15 +194,15 @@ function machineTick(player, state, bonus = 0) {
     if (request.stop) stop(player);
     return;
   }
-  let progress = spec.progress + bonus;
+  if (hit) repairQuality(player);
+  let progress = spec.progress + (hit ? SWEET_SPOT_BONUS : 0);
   if (Math.random() < smithsUniformChance(player)) progress += spec.uniformBonus;
   const next = Math.min(MAX_COMPLETION, completion + progress);
-  Shared.sound(player, spec.sound);
+  Shared.sound(player, hit ? SOUND_SWEET_SPOT : spec.sound);
   Shared.set(player, Shared.VARBIT.COMPLETION, next);
   setTemperature(player, temperature + spec.heat);
-  const doubled = Shared.field(player, FIELD.DOUBLE_XP, false) === true;
-  Shared.addXp(player, "SMITHING", doubled ? spec.xp * 2 : spec.xp);
-  Shared.setField(player, FIELD.DOUBLE_XP, null);
+  Shared.addXp(player, "SMITHING", hit ? spec.xp * 2 : spec.xp);
+  if (hit) closeSweetSpot(player, state);
   const finishedStage = stageOf(next, stages) !== stageOf(completion, stages) || next >= MAX_COMPLETION;
   if (finishedStage) Shared.step(player, spec.step);
   if (next >= MAX_COMPLETION) {
@@ -202,7 +212,7 @@ function machineTick(player, state, bonus = 0) {
     Shared.playerSays(player, MESSAGE.FINISHED);
     return;
   }
-  if (bonus === 0) maybeOpenSweetSpot(player, state, next, stages);
+  if (!hit) maybeOpenSweetSpot(player, state, next, stages);
 }
 
 function maybeOpenSweetSpot(player, state, completion, stages) {
@@ -215,21 +225,26 @@ function maybeOpenSweetSpot(player, state, completion, stages) {
   if (due) live.splice(live.indexOf(due), 1);
   Shared.setField(player, FIELD.SWEET_PLAN, live);
   if (!due) return;
-  state.sweet = { openedAt: state.ticks };
+  state.sweet = { openedAt: state.ticks, hit: false };
   sweetSpot(player, SWEET_SPOT.OPEN);
 }
 
-/** Clicking the machine in a gold window: works it now with the bonus, and wins back quality. */
-function hitSweetSpot(player, state) {
-  closeSweetSpot(player, state, SWEET_SPOT.HIT);
-  Shared.sound(player, SOUND_SWEET_SPOT);
-  player.sendMessage(MESSAGE.SWEET_SPOT);
+/** A sweet spot wins back one unit of lost quality, never above what the preform started with. */
+function repairQuality(player) {
   const quality = Shared.get(player, Shared.VARBIT.PREFORM_QUALITY);
   const start = Shared.get(player, Shared.VARBIT.PREFORM_START_QUALITY);
   if (quality < start) Shared.set(player, Shared.VARBIT.PREFORM_QUALITY, Math.min(start, quality + DAMAGE));
-  state.sinceAction = 0;
-  machineTick(player, state, SWEET_SPOT_BONUS);
-  Shared.setField(player, FIELD.DOUBLE_XP, true);
+  player.sendMessage(quality < start ? MESSAGE.SWEET_SPOT_REPAIR : MESSAGE.SWEET_SPOT);
+}
+
+/** A click on the machine already being worked: the machine's next tick acts on it. */
+function clickWhileWorking(player, state) {
+  if (state.sweet && !state.sweet.hit) {
+    state.sweet.hit = true;
+    sweetSpot(player, SWEET_SPOT.HIT);
+    return;
+  }
+  state.overworked = true;
 }
 
 function stop(player) {
@@ -256,11 +271,7 @@ function useTool(player, tool) {
   }
   const current = Shared.workOf(player);
   if (current?.kind === "tool" && current.tool === tool) {
-    if (current.sweet) hitSweetSpot(player, current);
-    else {
-      current.overworked = true;
-      player.sendMessage(MESSAGE.OVERWORK);
-    }
+    clickWhileWorking(player, current);
     return true;
   }
   Shared.stopWork(player);
@@ -306,17 +317,17 @@ function tick(player, now) {
   state.ticks++;
   state.sinceAction++;
   Shared.animate(player, spec.animLoop);
-  if (state.sweet && state.ticks - state.sweet.openedAt >= SWEET_SPOT_TICKS) closeSweetSpot(player, state);
+  if (state.sweet && !state.sweet.hit && state.ticks - state.sweet.openedAt >= SWEET_SPOT_TICKS) closeSweetSpot(player, state);
   if (due(state, now)) {
     state.sinceAction = 0;
     machineTick(player, state);
   }
 }
 
-/** A new preform starts with a fresh sweet spot plan and no doubled XP. */
+/** A new preform starts with a fresh sweet spot plan. */
 function resetPreform(player) {
   Shared.setField(player, FIELD.SWEET_PLAN, null);
-  Shared.setField(player, FIELD.DOUBLE_XP, null);
+  Shared.setField(player, "doubleXp", null); // Saves from before the double XP came with the hit itself.
 }
 
 module.exports = function attachTools(api) {

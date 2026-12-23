@@ -44,6 +44,8 @@ shops share his Trade with no Default, so his Trade still opens nothing.
   lightness: Temple of Ikov started), a god cape came from the Mage Arena statues, the collection
   log has the item (Colossal blade, Thread of Elidinis), or, for the diary rows, a tier's reward
   was claimed. Rows whose quest or miniquest this server doesn't have stay hidden.
+- Ava's assembler needs Vorkath's head in the inventory (Wiki), and each one bought takes a head with the coins
+  (rsprox 227/910530 t34186). It asks how many, as the other two devices do (t34184).
 - An entry also hides while the player owns one (inventory, worn or bank, not a bank placeholder), unless the item is on
   the Wiki's exceptions list (diary rewards, god capes and books, Ava's devices, and so on).
 - Buy takes the entry's price (inventory coins, then the bank) and gives one item, then reopens
@@ -51,7 +53,7 @@ shops share his Trade with no Default, so his Trade still opens nothing.
   have space to take that."
 - The god cape, imbued god cape and Ava's device entries close the list for a "Select an option"
   menu of the unlocked items ("Saradomin|Zamorak|Guthix|Cancel", "Ava's Attractor|Ava's
-  Accumulator|Cancel"). The regular god capes, attractor and accumulator offer a quantity.
+  Accumulator|Cancel"). The regular god capes and Ava's devices offer a quantity.
   The Chronicle does too (capture 1001441). The god books, Book of the Dead, Lunar ring and
   Beacon ring use the same quantity control based on the Wiki; their prompts lack a recording.
   Cancel reopens the list with the entry picked.
@@ -63,7 +65,7 @@ shops share his Trade with no Default, so his Trade still opens nothing.
 
 Ours: which refusal comes first when the player has neither room nor coins (space is checked
 first); the imbued capes' and the assembler's menu labels follow the captured ones, and the
-assembler and imbued capes sell one at a time; "Don't buy any more." reopens the list as Cancel does. Not done:
+imbued capes sell one at a time; "Don't buy any more." reopens the list as Cancel does. Not done:
 items stored in the player-owned house counting as owned. A full inventory rejects the purchase
 and keeps the coins, as in capture 3178; the Wiki describes a ground drop instead.
 

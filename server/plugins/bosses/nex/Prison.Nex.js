@@ -17,6 +17,7 @@
  *   room's door. Its lines, cooldown (shared with the generals' altars) and teleport ticks are
  *   recorded: see godwars/Common.GodWars.js prayAtAltar / altarTeleport.
  */
+const { died } = require("../../world/Landing");
 const Common = require("./Common.Nex");
 const GodWars = require("../godwars/Common.GodWars");
 const Rules = require("../godwars/Rules.GodWars");
@@ -173,7 +174,7 @@ function walkThrough(player, object, dx) {
     if (!player.isRegistered()) return;
     swing(object);
     for (const id of DOOR_SOUNDS) Common.areaSound([player], object.getLocation(), [id, 0, 5]);
-    Common.later(1, () => player.isRegistered() && player.moveTo(player.getLocation().transform(dx, 0)));
+    Common.later(1, () => player.isRegistered() && !died(player) && player.moveTo(player.getLocation().transform(dx, 0)));
   });
 }
 

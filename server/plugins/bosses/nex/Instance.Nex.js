@@ -12,6 +12,7 @@
  * - Wiki: it costs 100,000 coins and needs the Hard Combat Achievements. It lasts while anyone is
  *   in it (not captured).
  */
+const { died } = require("../../world/Landing");
 const Common = require("./Common.Nex");
 const Fight = require("./Fight.Nex");
 
@@ -254,7 +255,7 @@ function bringIn(player, resolve) {
   player.getPacketSender().sendInterfaceRemoval();
   player.getPacketSender().sendClientScript(spec.faderScript, 1, 1, 1, (spec.fader[0] << 16) | spec.fader[1]);
   Common.later(1, () => {
-    if (!player.isRegistered()) return;
+    if (!player.isRegistered() || died(player)) return;
     const instance = resolve();
     if (!instance || instance.ended) return;
     if (!require("./Chamber.Nex").mayJoin(player, [...instance.players])) return;

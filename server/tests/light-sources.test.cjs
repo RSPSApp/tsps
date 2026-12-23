@@ -371,7 +371,7 @@ test("dry sticks used on the torch do nothing: that is Rub-together's job, not a
   f.inv.setItem(1, item(I.DRY_STICKS));
   await useOn(f, 1, 0);
   assert.deepEqual(carried(f), [I.UNLIT_TORCH, I.DRY_STICKS], "the torch stays unlit and the sticks are kept");
-  assert.deepEqual(f.messages, []);
+  assert.deepEqual(f.messages, ["Nothing interesting happens."]);
 });
 
 /** The torch used on `name`, through the real hook chain (so Cooking's fallback is in play). */

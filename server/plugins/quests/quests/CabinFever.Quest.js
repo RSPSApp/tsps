@@ -73,6 +73,7 @@ module.exports = function registerCabinFeverQuest(api) {
   const BOOK = require("../data/cabin-fever-book");
   const Scenes = require("../QuestScenes").createQuestScenes(api);
   const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
+  const { aboard, died } = require("../../world/Landing");
   // The end cutscene in The Other Inn (cabinfever/Scenes.CabinFever.js).
   const EndScene = require("../cabinfever/Scenes.CabinFever")(api, { onBook: handOverBook, onFinished: finishQuest });
 
@@ -1106,7 +1107,7 @@ module.exports = function registerCabinFeverQuest(api) {
     clearOwnedLocs(player, true);
     Scenes.fade(player, true);
     sequence(player, [
-      [3, () => player.moveTo(PORT_SHIP_DECK)],
+      [3, () => died(player) || player.moveTo(PORT_SHIP_DECK)],
       [6, () => Scenes.fade(player, false)],
     ]);
     return true;
@@ -1116,12 +1117,17 @@ module.exports = function registerCabinFeverQuest(api) {
   function sailBack(player) {
     if (!battleStage(player) || inBattle(player)) return false;
     Scenes.fade(player, true);
+    let landed = false;
     sequence(player, [
-      [3, () => player.moveTo(BATTLE_DECK)],
+      [3, () => {
+        if (died(player)) return;
+        landed = true;
+        player.moveTo(BATTLE_DECK);
+      }],
       [6, () => Scenes.fade(player, false)],
       [9, () => {
         const variant = RETURNING_VARIANTS.get(quest.getStage(player));
-        if (variant) startTranscript(api, player, BILL_SHIP, PAGE, variant);
+        if (landed && variant) startTranscript(api, player, BILL_SHIP, PAGE, variant);
       }],
     ]);
     return true;
@@ -1139,7 +1145,7 @@ module.exports = function registerCabinFeverQuest(api) {
     event.handled = true;
     if (travelling.has(player)) return true;
     travelling.add(player);
-    const from = player.getLocation().clone();
+    const stillAboard = aboard(player);
     const to = isAtPortPhasmatys(player) ? MOS_SHIP_DECK : PORT_SHIP_DECK;
     player.getMovementQueue().reset().setBlockMovement(true);
     Scenes.fade(player, true);
@@ -1147,7 +1153,7 @@ module.exports = function registerCabinFeverQuest(api) {
       [3, () => {
         travelling.delete(player);
         player.getMovementQueue().setBlockMovement(false);
-        if (player.getLocation().equals(from)) player.moveTo(to);
+        if (stillAboard()) player.moveTo(to);
       }],
       [4, () => Scenes.fade(player, false)],
     ]);
@@ -2309,6 +2315,7 @@ module.exports = function registerCabinFeverQuest(api) {
       const yardarm = (player.getLocation()?.getX?.() ?? 0) < 1819 ? WEST_YARDARM : EAST_YARDARM;
       animate(player, ANIM.CLIMB_NET);
       later(player, 2, () => {
+        if (died(player)) return;
         player.sendMessage("You climb up the net.");
         player.moveTo(yardarm);
       });

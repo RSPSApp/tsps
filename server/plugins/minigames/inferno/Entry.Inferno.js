@@ -2,6 +2,7 @@
 // Rules: https://oldschool.runescape.wiki/w/The_Inferno#Getting_there
 // TzHaar-Ket-Keh's talk is the wiki transcript (NpcDialogues plugin); this answers its
 // conditions and carries out the fire cape hand-over.
+const { landing } = require("../../world/Landing");
 const run = require("./Run.Inferno");
 
 let api;
@@ -166,8 +167,8 @@ function fall(player) {
   player.getMovementQueue().setBlockMovement(true);
   player.getMovementQueue().reset();
   // North (direction 0), from where they stand into the chasm.
-  TaskManager.submit(new ForceMovementTask(player, 1,
-    new ForceMovement(from, new Location(0, FALL.leapTiles, 0), FALL.leapStartCycles, FALL.leapEndCycles, 0, FALL.jumpAnim)));
+  TaskManager.submit(landing(new ForceMovementTask(player, 1,
+    new ForceMovement(from, new Location(0, FALL.leapTiles, 0), FALL.leapStartCycles, FALL.leapEndCycles, 0, FALL.jumpAnim)), player));
   const live = () => player.isRegistered() && player.getAttribute(ATTR_FALLING) === token;
   for (const [ticks, text] of FALL.boxes) {
     later(ticks, () => live() && StatementDialogue.send(player, text, false));

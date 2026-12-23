@@ -534,6 +534,13 @@ core.BonusManager.update = () => {};
 const jorral = () => steps().find(step => step.key === "cluehelper_cryptic_master_jorral");
 const threePart = () => steps().find(step => step.key === "cluehelper_skillchallenge_master_25");
 const part = key => steps().find(step => step.key === `cluehelper_cryptic_master_${key}`);
+// The Wiki's seven kinds of master step, as the cache's rows hold them.
+const KINDS = { anagram: step => step.family === "anagram", coordinate: step => step.family === "coordinate", emote: step => step.family === "emote",
+  sherlock: step => step.family === "skillchallenge" && step.target !== "none", falo: step => step.falo === true,
+  hotcold: step => step === jorral(), cryptic: step => step === threePart() };
+const kindOf = step => Object.keys(KINDS).find(kind => KINDS[kind](step));
+/** The first random value that rolls `step`'s kind: a kind's place is its first step's place in the catalogue. */
+const kindRoll = step => ([...new Set(rollable().map(kindOf))].indexOf(kindOf(step)) + 0.5) / Object.keys(KINDS).length;
 const deviceId = () => C.getObjId("master_device");
 const feel = f => HotCold.feel({ player: f.player, itemId: deviceId(), slot: f.items.findIndex(item => item?.getId() === deviceId()) });
 const messages = f => f.sent.filter(([name]) => name === "message").map(([, text]) => text);
@@ -722,10 +729,10 @@ test("Viggora's part is drawn and handed over only with Curse of the Empty Lord 
   /** Whether 300 three-part steps drawn for the player ever hold Viggora's part. */
   const draws = ready => {
     progress.ready = ready;
-    const rows = Runtime.data(MASTER).rollable;
+    const threePartRoll = kindRoll(threePart());
     for (let i = 0; i < 300; i++) {
       let seed = i * 7919 + 3, first = true;
-      const random = () => first ? (first = false, (rows.indexOf(threePart()) + 0.5) / rows.length) : (seed = (seed * 16807) % 2147483647) / 2147483647;
+      const random = () => first ? (first = false, threePartRoll) : (seed = (seed * 16807) % 2147483647) / 2147483647;
       f.place(jorral(), { completed: 1, length: 7 });
       const state = Runtime.nextItem({ tier: MASTER, state: f.state() }, random, f.player).item.getMetaValue(Runtime.metaKey(MASTER));
       assert.equal(state.row, threePart().row);
@@ -893,15 +900,76 @@ test("a three-part step draws three different parts this server can finish", () 
     f.place(jorral(), { completed: 1, length: 7 });
     let seed = i * 7919 + 1;
     const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-    const next = Runtime.nextItem({ tier: MASTER, state: f.state() }, () => {
-      const rows = Runtime.data(MASTER).rollable;
-      return (rows.indexOf(threePart()) + 0.5) / rows.length;
-    });
+    const next = Runtime.nextItem({ tier: MASTER, state: f.state() }, () => kindRoll(threePart()));
     const state = next.item.getMetaValue(Runtime.metaKey(MASTER));
     assert.equal(state.row, threePart().row);
     assert.equal(new Set(state.parts).size, 3);
     assert.ok(state.parts.every(row => Runtime.data(MASTER).parts.some(step => step.row === row)));
     assert.ok(state.parts.every(row => !Object.keys(MASTER_PARTS.unrolled).includes(Runtime.data(MASTER).byRow.get(row).key)));
+  }
+});
+
+test("a master step's kind is rolled first, all seven alike, and then one of that kind's steps", () => {
+  const f = masterFixture();
+  const random = Math.random;
+  /** Every step `roll` gives over an even grid: seven kind values, and `within` values for the step. */
+  const sweep = (roll, within) => {
+    const given = new Map();
+    for (let kind = 0; kind < 7; kind++) for (let i = 0; i < within; i++) {
+      const values = [(kind + 0.5) / 7, (i + 0.5) / within];
+      Math.random = () => values.shift() ?? random();
+      try {
+        const step = Runtime.data(MASTER).byRow.get(roll());
+        given.set(step, (given.get(step) ?? 0) + 1);
+      } finally { Math.random = random; }
+    }
+    return given;
+  };
+  const kinds = given => [...given].reduce((sum, [step, times]) => ({ ...sum, [kindOf(step)]: (sum[kindOf(step)] ?? 0) + times }), {});
+  const alike = times => ({ anagram: times, coordinate: times, emote: times, sherlock: times, falo: times, hotcold: times, cryptic: times });
+
+  const fresh = () => { // a new clue, read
+    f.items.fill(null);
+    f.items[0] = new core.Item(I.CLUE_SCROLL_MASTER_, 1);
+    f.actions.get("Clue scroll (master)").Read(f.event());
+    return f.state().row;
+  };
+  const next = () => { // a step solved
+    f.items.fill(null);
+    f.place(ofKind("emote")[0]);
+    assert.equal(Runtime.advance(f.player, { state: f.state() }), true);
+    return f.state().row;
+  };
+  for (const roll of [fresh, next]) assert.deepEqual(kinds(sweep(roll, 100)), alike(100), roll.name);
+  // 72800 is a multiple of 16, 28, 25 and 26, so the steps of each kind come up exactly as often as each other.
+  const given = sweep(() => Runtime.nextItem({ tier: MASTER, state: { completed: 1, length: 7 } }, Math.random, f.player).item.getMetaValue(Runtime.metaKey(MASTER)).row, 72800);
+  assert.equal(given.size, rollable().length, "every step can still come up");
+  for (const [step, times] of given) assert.equal(times, 72800 / rollable().filter(KINDS[kindOf(step)]).length, step.key);
+});
+
+test("a kind with no step the player may be given takes no share", () => {
+  const f = masterFixture();
+  // Leagues II gave no Falo or Sherlock steps (league-clue-areas.json excludedKinds).
+  f.api.onCustomEvent("league:profile", query => { query.league = 2; });
+  const kinds = new Map();
+  for (let i = 0; i < 500; i++) {
+    const values = [(i + 0.5) / 500];
+    const row = Runtime.nextItem({ tier: MASTER, state: { completed: 1, length: 7 } }, () => values.shift() ?? 0, f.player).item.getMetaValue(Runtime.metaKey(MASTER)).row;
+    const kind = kindOf(Runtime.data(MASTER).byRow.get(row));
+    kinds.set(kind, (kinds.get(kind) ?? 0) + 1);
+  }
+  assert.deepEqual(Object.fromEntries(kinds), { anagram: 100, coordinate: 100, emote: 100, hotcold: 100, cryptic: 100 });
+});
+
+test("the other tiers still roll all their steps alike", () => {
+  const f = masterFixture();
+  for (const name of ["easy", "medium", "hard", "elite"]) {
+    const tier = byName.get(name), all = Runtime.data(tier).rollable;
+    const rows = all.map((_, i) => {
+      const values = [(i + 0.5) / all.length];
+      return Runtime.nextItem({ tier, state: { completed: 1, length: 9 } }, () => values.shift() ?? 0, f.player).item.getMetaValue(Runtime.metaKey(tier)).row;
+    });
+    assert.deepEqual(rows, all.map(step => step.row), name);
   }
 });
 

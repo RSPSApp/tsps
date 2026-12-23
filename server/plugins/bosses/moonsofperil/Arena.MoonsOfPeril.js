@@ -16,6 +16,7 @@ const Curses = require("./Curses.MoonsOfPeril");
 const { Fight } = require("./Fight.MoonsOfPeril");
 const Kill = require("./Kill.MoonsOfPeril");
 const Scoreboard = require("./Scoreboard.MoonsOfPeril");
+const { died } = require("../../world/Landing");
 
 const QUEST = "perilous_moons";
 const ALREADY_SUBDUED = (name) => `You have already subdued the ${name}. Claim your reward from the Lunar Chest first.`;
@@ -168,7 +169,7 @@ function enter(player, moon) {
   Common.portal(player, spec.portal);
   Common.later(Common.data.portal.moveTicks, () => {
     if (!player.isRegistered()) return;
-    player.moveTo(arrival(arena));
+    if (!died(player)) player.moveTo(arrival(arena));
     Common.closePortal(player);
   });
 }
@@ -201,7 +202,7 @@ function leaveByStairs({ player, objectId }) {
   Common.portal(player, Common.data.portal.leave);
   Common.later(Common.data.portal.moveTicks, () => {
     if (!player.isRegistered()) return;
-    player.moveTo(Common.location(Common.data.exit));
+    if (!died(player)) player.moveTo(Common.location(Common.data.exit));
     Common.closePortal(player);
   });
   return true;
@@ -254,6 +255,16 @@ function hurtMoon({ target, hit }) {
   fight.showHeadBar();
 }
 
+/** The Moons are immune to strong burns (Wiki, on each Moon). The one that fights has no name to go by. */
+function burnImmune(query) {
+  if (Cycle.arenaOfNpc(query.target)) query.immune = true;
+}
+
+/** The Demonic Pacts' fire burn asks too: the same Moons, and only them. */
+function pactBurnAllowed(query) {
+  if (Cycle.arenaOfNpc(query.target)) query.allow = false;
+}
+
 // ------------------------------------------------------------------ logging in, dying
 
 /** A player saved inside an arena comes back in the antechamber. */
@@ -291,6 +302,8 @@ function attachArena(api) {
   api.onObjectRoute(approachStairs);
   api.onNpcHitModify(hitMoon);
   api.onCustomEvent("combat:locked-damage", hurtMoon);
+  api.onCustomEvent("combat:burn-immune", burnImmune);
+  api.onCustomEvent("league-pacts:burn", pactBurnAllowed);
   api.onPlayerLogin(recoverOnLogin);
   api.onPlayerLogin(Kill.resendKills);
   api.onPlayerDeath(endOnDeath);

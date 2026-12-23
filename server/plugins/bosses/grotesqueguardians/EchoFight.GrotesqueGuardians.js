@@ -19,6 +19,7 @@
  * It runs on the roof's tick (Roof.GrotesqueGuardians.js), not the combat engine's attack turn:
  * their combat methods (Combat.GrotesqueGuardians.js) give the Echo gargoyles no attack of their own.
  */
+const Bell = require("./Bell.GrotesqueGuardians");
 const Common = require("./Common.GrotesqueGuardians");
 const { bind, knockOut } = require("./Fight.GrotesqueGuardians");
 
@@ -241,7 +242,6 @@ class EchoFight {
    * steps onto it a tile a tick, and can be attacked once they land.
    */
   bringIn(role) {
-    const { Animation } = Common.core;
     const { arena } = echo();
     const ids = Common.echoIds;
     const dawn = role === "dawn";
@@ -251,29 +251,10 @@ class EchoFight {
     npc.__ggFight = this;
     npc.__ggEcho = true;
     npc.__ggActive = false;
-    npc.setUntargetable?.(true);
-    npc.getMovementQueue?.().setBlockMovement?.(true);
-    // Added already turned toward their perch (live's spawn angle), then held at the recorded angle.
-    npc.setFace?.(Common.core.Direction[dawn ? arena.dawnSpawnFace : arena.dndSpawnFace]);
-    npc.setFaceAngle?.(dawn ? arena.dawnFaceAngle : arena.dndFaceAngle);
-    npc.performAnimation(new Animation(dawn ? ids.seqs.dawnSpawn : ids.seqs.dndSpawn));
+    Bell.perch(npc, dawn);
     const statue = dawn ? Common.ids.varbits.dawnStatueHidden : Common.ids.varbits.duskStatueHidden;
     this.roof.player.getPacketSender().sendVarbit(statue, 1);
-    const step = dawn ? -1 : 1;
-    const moveAt = dawn ? settings.flyAfterTicks : settings.jumpAfterTicks;
-    // Live moves them a tile a tick without the jump flag (to the tile beside the plinth they were
-    // added on) while the jump or flight plays. That sequence delays a walk until it ends, so
-    // clients that queue those moves as walks hold them on the plinth and the jump lands inside it.
-    // One exact move over the same ticks carries them off it as the sequence plays, at their angle.
-    this.at(moveAt, () => {
-      npc.performAnimation(new Animation(dawn ? ids.seqs.dawnFly : ids.seqs.dndJump));
-      const to = npc.getLocation().transform(step * arena.perchSteps, 0);
-      if (npc.exactMove) {
-        npc.exactMove(to, { endCycles: arena.perchSteps * CYCLES_PER_TICK, angle: dawn ? arena.dawnFaceAngle : arena.dndFaceAngle });
-      } else {
-        npc.moveTo(to);
-      }
-    });
+    this.at(dawn ? settings.flyAfterTicks : settings.jumpAfterTicks, () => Bell.land(npc, dawn));
     this.at(settings.activeTicks, () => {
       if (npc.getHitpoints() <= 0) return;
       npc.setNpcTransformationId(dawn ? ids.npcs.dawn : ids.npcs.dnd);

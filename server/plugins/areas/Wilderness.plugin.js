@@ -1,3 +1,4 @@
+const { landing } = require("../world/Landing");
 const { Equipment } = require("../../src/main/typescript/elvarg/game/model/container/impl/Equipment");
 const { Animation } = require("../../src/main/typescript/elvarg/game/model/Animation");
 const { BonusManager } = require("../../src/main/typescript/elvarg/game/model/equipment/BonusManager");
@@ -721,8 +722,8 @@ function wadeThroughWeb(api, player, object) {
   const dy = to.getY() - from.getY();
   if (dx === 0 && dy === 0) return;
   const direction = dy > 0 ? 0 : dx > 0 ? 1 : dy < 0 ? 2 : 3;
-  api.getTaskManager().submit(new ForceMovementTask(player, 1,
-    new ForceMovement(from.clone(), new Location(dx, dy), 0, WADE_CYCLES, direction, ARANEA_WADE_ANIMATION)));
+  api.getTaskManager().submit(landing(new ForceMovementTask(player, 1,
+    new ForceMovement(from.clone(), new Location(dx, dy), 0, WADE_CYCLES, direction, ARANEA_WADE_ANIMATION)), player));
 }
 
 function webKey(object) {
@@ -798,6 +799,7 @@ module.exports = {
     require("./wilderness/DemonicRuins.Wilderness")(api);
     require("./wilderness/EscapeDeath.Wilderness")(api);
     require("./wilderness/SupplyPickups.Wilderness")(api, underPickupRule);
+    require("./wilderness/TradeAfterCombat.Wilderness")(api, () => api.core.WorldDefinition.hasGlobalWorldTag("pvp"));
     pluginApi = api;
     const levelDifference = api.getPluginConfig(PVP_WORLD_LEVEL_DIFFERENCE_CONFIG, PVP_WORLD_ATTACK_RANGE);
     unlevelledPvpRange = Number.isInteger(levelDifference) && levelDifference >= 0 ? levelDifference : PVP_WORLD_ATTACK_RANGE;

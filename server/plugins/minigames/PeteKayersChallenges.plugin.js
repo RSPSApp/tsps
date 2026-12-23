@@ -1,6 +1,6 @@
 /**
  * Pete Kayer's Challenges (https://oldschool.runescape.wiki/w/Pete_Kayer%27s_Challenges), the PvP
- * tutorial in the Ferox Enclave (docs/pete-kayers-challenges.md): his menu, the session every
+ * tutorial in the Ferox Enclave (docs/pete-kayers-challenges.md): what he says, his menu, the session every
  * challenge runs in (petekayer/) and the crate beside him. Prayer Protection, Power of Freezes and Combo
  * Eating are the challenges built, so nothing completes the final one yet.
  *
@@ -11,6 +11,7 @@
 const Combo = require("./petekayer/Combo.PeteKayer");
 const Common = require("./petekayer/Common.PeteKayer");
 const Completion = require("./petekayer/Completion.PeteKayer");
+const Conversation = require("./petekayer/Conversation.PeteKayer");
 const Freeze = require("./petekayer/Freeze.PeteKayer");
 const Menu = require("./petekayer/Menu.PeteKayer");
 const Prayer = require("./petekayer/Prayer.PeteKayer");
@@ -56,6 +57,7 @@ module.exports = {
     Menu.starters.set(Freeze.NAME, Freeze.begin);
     Combo.attachCombo(api);
     Menu.attachMenu(api);
+    Conversation.attachConversation(api);
     api.onObjectInteraction("Pete's crate", { Loot: lootCrate });
   },
   _test: { FINAL_CHALLENGE_VARBIT, TOTAL_LEVEL, TEXT },

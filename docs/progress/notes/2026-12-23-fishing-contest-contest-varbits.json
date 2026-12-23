@@ -1,0 +1,4 @@
+{
+  "item": "Quests/Fishing Contest",
+  "note": "2026-12-23, branch fix/fishing-contest-rsprox-parity: the client is told that the fee is paid (varbit 2052), the garlic is in the pipe (2051) and the Stranger has moved (2054), on the recorded ticks and at login, so Quest Helper stops asking for garlic once it is in the pipe. Varp 12 in all six public recordings, for example https://rsprox.com/recordings/4562c610668e49d4937365bd039b972d/?from=706&to=752#t750. Verified by server/tests/fishing-contest-capture.test.cjs. Task statuses are unchanged."
+}

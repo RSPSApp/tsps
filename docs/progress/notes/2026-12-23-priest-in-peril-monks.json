@@ -1,0 +1,7 @@
+{
+  "item": "Quests/Priest in Peril",
+  "note": "2026-12-23, branch fix/priest-in-peril-rsprox-parity: Paterdomus has one hooded Monk of Zamorak, who is gone for a player who has had his key (varbit 15615), and every monk casts Weaken, Confuse and Curse, as eight rsprox.com recordings on normal worlds show (b63de824bdba4e69aa92d65753388aa8 t919, ff298b272aa3422bacb43862f3a02bec t18224-18275, cd06b7e1b28f4a0b89f455018a1cbbd6 t856-862, e17eda3ce5a24aaea111ee7aba5d8353 t8306-8358). An older save that holds the golden or iron key, carried or banked, counts him as gone. The Wiki has him back for a player who has lost the key; where and when is in no public recording read: here on logging in or at the temple door. Verified by server/tests/priest-in-peril-monks.test.cjs. All task statuses remain done.",
+  "implementedIn": [
+    "server/tests/priest-in-peril-monks.test.cjs"
+  ]
+}

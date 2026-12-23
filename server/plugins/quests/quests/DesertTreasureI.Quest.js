@@ -55,6 +55,9 @@
  * Landings and links checked against the cache collision and, where Shortest
  * Path's transport table (live) has them, against its coordinates.
  */
+
+const { onTheWay, died } = require("../../world/Landing");
+
 module.exports = function registerDesertTreasureIQuest(api) {
   const {
     Skill, Equipment, Location, GameObject, Item, Bank, CombatFactory, HitDamage, HitMask,
@@ -1070,6 +1073,7 @@ module.exports = function registerDesertTreasureIQuest(api) {
   function liftToChild(player) {
     dt1.fade(player, true);
     dt1.later(player, TROLL_LIFT_MOVE, () => {
+      if (died(player)) return;
       player.moveTo(TROLL_CHILD_LANDING.clone());
       icePath.checkBoots({ player });
     });
@@ -1952,6 +1956,7 @@ module.exports = function registerDesertTreasureIQuest(api) {
   function squeezeThroughGate(player, gate, set) {
     if (squeezing.has(player)) return;
     squeezing.add(player);
+    const onWay = onTheWay(player);
     const at = player.getLocation();
     const z = at.getZ();
     const row = Math.max(gate.y - 1, Math.min(gate.y + 1, at.getY()));
@@ -1982,7 +1987,7 @@ module.exports = function registerDesertTreasureIQuest(api) {
         appearance();
       }],
     ];
-    if (set.landing) steps.push([set.landing.tick, () => player.moveTo(set.landing.at.clone())]);
+    if (set.landing) steps.push([set.landing.tick, () => { if (onWay()) player.moveTo(set.landing.at.clone()); }]);
     const last = Math.max(...steps.map(([tick]) => tick));
     let tick = 0;
     const task = new (class extends Task {

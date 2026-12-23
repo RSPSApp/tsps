@@ -5,6 +5,7 @@
  * Wiki: "No external gear or supplies can be used in the challenges, and no experience can be gained in them."
  */
 const Common = require("./Common.PeteKayer");
+const Talk = require("./Talk.PeteKayer");
 const { createStash, closeWindows } = require("../belongings/Stash.Belongings");
 const { besideInventory, hold, takeOut } = require("../../interface/WindowItems");
 const { shutRemoteSupplies } = require("../../interface/RemoteSupplies");
@@ -12,7 +13,8 @@ const { shutRemoteSupplies } = require("../../interface/RemoteSupplies");
 const { data } = Common;
 const STASH_KEY = "pete-kayer:stash";
 const SCOREBOARD = "pvptut_scoreboard_ui";
-const SCOREBOARD_SLOT = "toplevel_osrs_stretch:pvp_icons";
+/** Ends short of the side panel and the minimap, which the scoreboard doesn't keep clear of by itself. */
+const SCOREBOARD_SLOT = "toplevel_osrs_stretch:overlay_hud";
 const NO_CHALLENGE = -1;
 const PETE_REACH = 5;
 /** The client's own maximum for the health orb in a challenge (orbs_update_health). */
@@ -144,7 +146,7 @@ function start(player, row, begin) {
   if (sessionOf(player) || stash.stashed(player)) return null;
   const { PrayerHandler, CacheDefinitions } = Common.core;
   const area = new (arenaClass())(player);
-  const session = { player, row, area, npcs: new Set(), tick: 0, over: false, onEnd: null };
+  const session = { player, row, area, npcs: new Set(), tick: 0, over: false };
   sessions.set(player, session);
   player.getCombat().reset();
   PrayerHandler.deactivatePrayers(player);
@@ -172,6 +174,7 @@ function every(session) {
         return;
       }
       session.tick++;
+      Talk.closing(session);
       session.process?.(session);
     }
   })());
@@ -258,10 +261,11 @@ function onTheGround(player, area) {
  * What came into the emptied inventory from outside is the player's own, so it leaves with them, also from the arena's
  * ground (`left`). What the challenge itself hands out (`session.handsOut`, item ids) does not.
  */
-function gainedItems(player, handsOut, left) {
+function gainedItems(player, handsOut, left, saving = false) {
   // Guide prices takes items out of the inventory while it is open; a logout keeps what no longer fits beside it.
+  // Only a save asks what else holds the player's items: finish has closed the windows, and a quest keeps what it holds.
   const inWindows = [];
-  Common.api.emitCustomEvent("persistence:window-items", { player, items: inWindows });
+  if (saving) Common.api.emitCustomEvent("persistence:window-items", { player, items: inWindows });
   return [...player.getInventory().getItems(), ...player.getEquipment().getItems(), ...inWindows, ...besideInventory(player), ...left]
     .filter((item) => item?.getId() > 0 && item.getAmount() > 0 && !handsOut?.has(item.getId()))
     .map((item) => item.clone());
@@ -296,9 +300,8 @@ function finish(player, left) {
   stash.restore(player);
   handBack(player, gained);
   sendActive(player, NO_CHALLENGE);
-  Common.api.emitCustomEvent("pvp-icons:remount", { player });
+  player.getPacketSender().closeSubInterface(Common.core.CacheDefinitions.getComponentId(SCOREBOARD_SLOT));
   session.area.destroy();
-  session.onEnd?.(session);
 }
 
 /** Leaves the challenge for Pete's side. The move comes first, so anything dropped for want of room lands there. */
@@ -356,7 +359,7 @@ function noAlchemy(policy) {
 /** STASH_KEY itself is never saved: the save has nothing that only this plugin could give back. */
 function snapshot({ player, save }) {
   const session = sessionOf(player);
-  if (session) stash.snapshot(player, save, { exit: data.exit, gained: gainedItems(player, session.handsOut, onTheGround(player, session.area)) });
+  if (session) stash.snapshot(player, save, { exit: data.exit, gained: gainedItems(player, session.handsOut, onTheGround(player, session.area), true) });
 }
 
 function attachSession(api) {

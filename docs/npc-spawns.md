@@ -266,6 +266,8 @@ The sync read a map line only when it began with `{{Map}}`, and only its first m
 
 **Frost Crabs' Ice blocks** on the middle floor of the Ruins of Tapoyauik (plane 1) are placed from rsprox 226/01695 (normal world, rev 226) instead of the Wiki's sixteen: eight Ice blocks, 13790 at 1707,9604, 1709,9604, 1708,9610, 1718,9607 and 1722,9611, and 13792 at 1708,9606, 1719,9609 and 1718,9611, added in one scene load as consecutive npc indices 58503-58510 while the player walked the floor from 1704,9607 to 1714,9632 (tick 4396 on). No other Frost Crab or Ice block appeared, so the Wiki's other eight rows are not placed, and `npc-spawn-sync.json` skips the box so a sync does not add them back. One recording; the bottom floor's seven stay the Wiki's.
 
+**The Observatory dungeon's poison spiders** are no longer placed: the sync had put the Wiki's eleven there as level 64 spiders (3023). They come out of chests, at level 31 (5373), and seven recordings show none about ([Observatory Quest](quests/observatory-quest/README.md#the-other-chests)). `npc-spawn-sync.json` skips the dungeon's box.
+
 ## Doubled spawns
 
 132 Wiki spawns stood on the tile of another spawn of the same name, two NPCs where the game has one. Two faults in the sync, both fixed:
@@ -527,6 +529,14 @@ The *Jury* (`kr_jury_dummy`, 4334) at 1815,4272 has `wanderRadius` 0. It is the 
 (locs 25944-25947 around it): "Why, that's a very good argument." appears over the jury box in the trial of
 [this playthrough](https://youtu.be/CjuSY543Scc?t=304). With the default radius it walked the courtroom and took the remark with it.
 No recording of the trial was found (rsprox.net, 2026-12-21), so that it stands still is read from that video and from where it is placed.
+
+## The monks of Paterdomus
+
+Three *Monk of Zamorak* rows have their id set by hand; tiles are unchanged: 3410,3484 is 3485 (was 3484), 3415,3485 is 3484 and
+3416,3491,1 is 3484 (both were 3486, the hooded monk). Eight rsprox.com recordings show two 3484, two 3485 and one 3486 on the ground
+floor, and nine show three 3484 and two 3485 on the floor above, for example
+[cd06b7e1](https://rsprox.com/recordings/cd06b7e1b28f4a0b89f455018a1cbbd6/) (ticks 850-889 below, 889-901 above). Which tile has which
+monk is read from the order of their NPC indexes. See [Priest in Peril](quests/priest-in-peril/README.md).
 
 ## Limbo
 

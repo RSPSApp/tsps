@@ -11,6 +11,8 @@
  * not, and both lead to the graveyard.
  */
 const STAGE = require("./Stages.SinsOfTheFather");
+const { talkMaySetOff } = require("../../world/LastClick");
+const { onTheWay } = require("../../world/Landing");
 
 const PAGE = "Sins of the Father";
 const SCENE_NAME = "castle";
@@ -137,11 +139,14 @@ module.exports = function createSinsCastle(api, { cutscenes, stageOf, advance, p
 
   /** "You and Safalaan return to the graveyard.": a held box over a fade, 124 on the way (1140 t22182-22188). */
   function returnFromWalk(event) {
+    if (!talkMaySetOff(event)) return;
     const { player } = event;
     event.box = { statement: true, holdTicks: 6, advance: true };
+    const aboard = onTheWay(player);
     Scenes.controls(player, true);
     Scenes.fade(player, true);
     Scenes.later(player, 3, () => {
+      if (!aboard()) return;
       if (stageOf(player) < STAGE.SAFALAAN_BACK) advance(player, STAGE.SAFALAAN_BACK);
       player.moveTo(new api.core.Location(...GRAVEYARD));
     });

@@ -1,5 +1,6 @@
 /** Tapoyauik's route, icon puzzle and quest Amoxliatl; RSProx 1695 / OSRS Wiki. */
 const CameraShake = require("../../interface/CameraShake.plugin");
+const { died } = require("../../world/Landing");
 
 module.exports = function ruins(shared) {
   const { api, S, NPC, Scenes, play, after, advance, held, stage, stopFollowing } = shared;
@@ -309,6 +310,7 @@ module.exports = function ruins(shared) {
     if (stage(player) >= S.FIGHT) { beginFight(player); return true; }
     Scenes.fade(player, true); Scenes.controls(player, true, true); Scenes.hold(player);
     Scenes.later(player, 2, () => {
+      if (died(player)) { Scenes.fade(player, false); Scenes.controls(player, false); return; }
       advance(player, S.AMOXLIATL);
       const scene = Scenes.open(player, 'amoxliatl-intro', [[1344, 1407, 4480, 4543, 0]]);
       Scenes.controls(player, true, true);

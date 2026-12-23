@@ -59,6 +59,7 @@ module.exports = function registerForgettableTaleQuest(api) {
     Skill,
   } = api.core;
   const { registerQuest, loadTranscripts, startTranscript } = require("../QuestRuntime");
+  const { talkMaySetOff } = require("../../world/LastClick");
 
   const PAGE = "Forgettable Tale...";
 
@@ -970,6 +971,7 @@ module.exports = function registerForgettableTaleQuest(api) {
         );
         return;
       case "KmAed5":
+        if (!talkMaySetOff(event)) return;
         event.handled = true;
         if (stageOf(player) === 0) {
           if (missingSkillRequirements(player).length > 0) {

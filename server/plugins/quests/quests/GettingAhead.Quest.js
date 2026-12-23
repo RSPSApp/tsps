@@ -1,6 +1,8 @@
 /** Getting Ahead: recorded dialogue boundaries, crafting, encounter and final inspection.
 * RSProx1692 (rev226); current-cache ids. See docs/p2p-kourend-parity.md.
 */
+const { died } = require("../../world/Landing");
+
 module.exports = function registerGettingAheadQuest(api) {
   const { Animation, Boundary, ChatType, ItemStatementDialogue, CountdownTask, TaskManager, TemplatedInstanceArea, StatementDialogue, DialogueChainBuilder, ActionDialogue, GameObject, ObjectManager, ItemIdentifiers, Location, NpcIdentifiers, ObjectIdentifiers, Skill, MeleeCombatMethod, Graphic, HitDamage, HitMask, PrivateArea, Equipment } = api.core;
   const { registerQuest, refreshQuestList, startTranscript } = require("../QuestRuntime");
@@ -785,6 +787,9 @@ module.exports = function registerGettingAheadQuest(api) {
         fade(player, true);
         later(token, 2, () => {
           if (actions.get(player) !== token) {
+            return;
+          }
+          if (died(player)) {
             return;
           }
           player.moveTo(new Location(CAVE_INSIDE_TILE.x, CAVE_INSIDE_TILE.y, 0));

@@ -3,6 +3,7 @@
  * (lines 174400-205800; the prison instance de-instances at -8768/+4160). The progress attribute
  * is dt2_ghorrock (15127) from 22, when the Assassin leaves the player at the cell door, to 60.
  */
+const { died } = require("../../world/Landing");
 const createGhorrock = require("./Ghorrock.DesertTreasureII");
 
 module.exports = function registerSucellusPrison(api) {
@@ -167,6 +168,7 @@ module.exports = function registerSucellusPrison(api) {
     player.sendMessage(crevice.text);
     sound(player, SQUEEZE.start, 17);
     fadeMove(player, crevice.ticks, () => {
+      if (died(player)) return;
       player.moveTo(areaLocation(area, ...crevice.to));
       player.performAnimation?.(new api.core.Animation(SQUEEZE.anim));
       sound(player, SQUEEZE.land);
@@ -631,6 +633,7 @@ module.exports = function registerSucellusPrison(api) {
   function climbToAsylum(player, area) {
     fadeOut(player, 0, FADE_CYCLES, PRISON_FADE_OPACITY);
     later(player, 3, () => {
+      if (died(player)) return;
       player.moveTo(areaLocation(area, 3039, 6417, 0));
       advance(player, 58, 60);
     });

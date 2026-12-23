@@ -201,6 +201,12 @@ function deathItemDrop(event) {
   if (event.kept) event.handled = true;
 }
 
+/** `items:lost-to-pvp-killer` { item, wildernessLevel, lost }: a charged bow falls uncharged, as any tradeable item. */
+function answerLostToPvpKiller(query) {
+  const { item } = query;
+  if (activated(item) && !restricted(item) && new core.Item(core.ItemIdentifiers.WEBWEAVER_BOW_U_, 1).isPlayerTradeable()) query.lost = true;
+}
+
 module.exports = {
   name: "WebweaverBow",
   description: "Adds the webweaver bow: activation and charging with revenant ether, Uncharge and Dismantle, and its damage bonus including an imbued Slayer helmet on task.",
@@ -216,5 +222,6 @@ module.exports = {
     pluginApi.onCustomEvent("slayer:imbued-ranged-bonus", addToSlayerBonus);
     pluginApi.registerRangedCombatModifier({ modifyMaxHit: damageBoost, modifyAttackRoll: boost });
     pluginApi.onPlayerDeathItemDrop(deathItemDrop);
+    pluginApi.onCustomEvent("items:lost-to-pvp-killer", answerLostToPvpKiller);
   },
 };

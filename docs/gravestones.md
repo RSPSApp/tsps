@@ -29,7 +29,7 @@ custom events (listed in `gravestones/Events.Gravestones.js`). Core gives them t
 
 ## Which deaths make a grave
 - **PvM deaths** put every lost item in the grave, untradeables included. Before, untradeables outside the kept ones were always kept.
-- **PvP deaths** drop as before. So do Ultimate Ironmen's deaths, bots' deaths, and every death in a world with `pluginConfig` `"Gravestones:enabled": false`.
+- **PvP deaths** drop as before, and so does a death to a monster in the Revenant Caves, which counts as one ([items kept on death](items-kept-on-death.md#in-the-revenant-caves)). So do Ultimate Ironmen's deaths, bots' deaths, and every death in a world with `pluginConfig` `"Gravestones:enabled": false`.
 - **Plugins that already handle death items** (minigames, item retrieval services) run first. A grave only gets what they leave.
 - **A looting bag's contents, and a charged bracelet of ethereum,** go with the other lost items after a PvM death: to the retrieval service where there is one, else to the grave.
 - **Adding a retrieval service:** use the shared one, [below](#item-retrieval-services). One that takes items one by one in `onPlayerDeathItemDrop` (Nex, Hespori) also calls `takeLost` (`Extras.Gravestones.js`) for the untradeables and for what other items paid out, such as a looting bag's contents.
@@ -134,7 +134,7 @@ A death on the Slayer Tower roof stores every lost item in the Magical Chest by 
 - **A tick later:** "Some of your dropped items are being held in a gravestone, near where you died."
 - **Hint arrow:** within 20 tiles, every grave tick resets the arrow and points it at the grave again (`current_hint_arrow` 9 → 0 → 9).
 - **Contents:** stacked like a bank (two of an unstackable in one slot), at most 120 stacks. The server orders and retains them by the per-item fee value, sending the least valuable excess to the Office. This overflow priority is a server policy; live selection at capacity is unverified.
-- **Check** works from up to 7 tiles away. It sends, in order:
+- **Check** works from up to 7 tiles away, in sight: with a wall in between, the player walks towards the grave until they see it (ours; no recording shows a wall). It sends, in order:
   1. the fee thresholds;
   2. the grave's inventory (inv 525);
   3. `gravestone_generic` (672) as an overlay in the floater;
@@ -246,6 +246,8 @@ With auto-equip on, the next tick puts the worn items back on, and in revision 2
   - `deaths-office:exit` { player, destination } can change where the portal leads, and
     `deaths-office:left` { player, destination } follows once it has.
   - Hardcore Worlds use all six ([hardcore-worlds.md](hardcore-worlds.md)).
+- `deaths-office:outside` { player, tile } answers the portal's tile for a player who is in the office or
+  logged out in it: a boss's loot for one who has lost connection lies there (Nex, the Nightmare).
 
 ## Death's Coffer (captured)
 - **Sacrifice** opens `death_coffer` (670) with `death_coffer_side` (671) over the inventory (`interface_inv_init`, "Select"), the display blank.
@@ -258,7 +260,7 @@ With auto-equip on, the next tick puts the worn items back on, and in revision 2
 - **Refused:** items worth under 10,000 each, untradeables and bonds. Ultimate Ironmen aren't invited.
 
 ## First-death tutorial (Wiki)
-- **Trigger:** the first death that makes a grave, for a player who hasn't met Death. The respawn goes to Death's Office, and the grave's timer shows 1501 and holds.
+- **Trigger:** the first death that makes a grave, for a player who hasn't met Death. The respawn goes to Death's Office, and the grave's timer shows 1501 and holds. The office takes the player at the respawn (`player:respawn`, or `player:respawned` when a death hook made the respawn itself: a quest's, a respawn point's), after every death hook and `player:died` observer has run, so the first death reaches every plugin as any other death does and the office has the player last. The timer starts when the player leaves the office, and at once for a grave made without a death (a failed run of the Fractured Archive).
 - **The menu:** Death explains graves, then offers four topics, struck through once heard.
   - "I think I'm done here." and the exit portal wait until all four are heard ("I haven't finished talking to you yet, …").
   - Afterwards the portal leads to the respawn point.

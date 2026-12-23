@@ -583,7 +583,9 @@ module.exports = function registerTailOfTwoCatsQuest(api) {
     return null; // Bob's own page before the quest and after it
   }
 
-  function selectCatVariant(player, stage) {
+  /** The cat's chore talk, for the cats the dialogue index lists it for (not the wily and lazy ones). */
+  function selectCatVariant(stage, pages) {
+    if (!pages?.some((entry) => entry.page === PAGE)) return null;
     if (stage === STAGE_CHORES) return "unferth-s-chores-talking-to-your-cat-about-chores";
     if (stage === STAGE_CHORES_DONE) return "unferth-s-chores-talking-to-your-cat-after-finishing-the-chores";
     return null;
@@ -615,11 +617,11 @@ module.exports = function registerTailOfTwoCatsQuest(api) {
     return null; // his own standard page after the quest
   }
 
-  function selectVariant({ npcId, player }) {
+  function selectVariant({ npcId, player, pages }) {
     const stage = quest.getStage(player);
     if (UNFERTH_NPC_IDS.has(npcId)) return selectUnferthVariant(player, stage);
     if (BOB_NPC_IDS.has(npcId)) return selectBobVariant(player, stage);
-    if (CAT_FOLLOWER_NPC_IDS.has(npcId)) return selectCatVariant(player, stage);
+    if (CAT_FOLLOWER_NPC_IDS.has(npcId)) return selectCatVariant(stage, pages);
     if (HILD_NPC_ID === npcId) return selectHildVariant(player, stage);
     if (RELDO_NPC_IDS.has(npcId)) return selectReldoVariant(player, stage);
     if (APOTHECARY_NPC_ID === npcId) return selectApothecaryVariant(player, stage);

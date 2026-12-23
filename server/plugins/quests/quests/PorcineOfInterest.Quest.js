@@ -25,7 +25,7 @@ module.exports = function registerPorcineOfInterestQuest(api) {
     ObjectManager,
     Skill,
   } = api.core;
-  const { registerQuest, refreshQuestList, startTranscript } = require("../QuestRuntime");
+  const { registerQuest, refreshQuestList, startTranscript, questStartMessage } = require("../QuestRuntime");
   const QuestScenes = require("../QuestScenes");
   const Scenes = QuestScenes.createQuestScenes(api);
 
@@ -111,6 +111,7 @@ module.exports = function registerPorcineOfInterestQuest(api) {
   // on every line they show, and rsprox.net 465 for one (docs/quests/a-porcine-of-interest/README.md, "Chat heads").
   const CHATHEADS = require("../data/a-porcine-of-interest-chatheads.json");
   const START_HOOK = "quest:a-porcine-of-interest:start";
+  const STORY_END = "It certainly did. I even lost my cart full of farm produce!";
 
   const CORPSE_ATTRIBUTE = "a-porcine-of-interest:corpse";
   const BITS_ATTRIBUTE = "quest.a_porcine_of_interest.bits";
@@ -669,11 +670,17 @@ module.exports = function registerPorcineOfInterestQuest(api) {
     if (quest.getStage(player) !== 0) return;
     resetQuestProgress(player);
     quest.setStage(player, STAGE_STARTED);
+    player.sendMessage(questStartMessage(player, PAGE)); // f63dde9689ae49f994b8686b3d13c38a t6622
   }
 
-  function handleChoice({ player, npcId, option }) {
-    if (npcId !== SARAH_NPC_ID || option !== "Talk about the bounty.") return;
-    if (quest.getStage(player) === STAGE_STARTED) quest.setStage(player, STAGE_TALKED_SARAH);
+  /**
+   * Sarah's story counts once its last line is continued, as her topics open: public recordings
+   * 554f05c8cb2a47e583ba6ae4fca47675 t674-675 and c5626bac1a624b5ba2c357712bce254c t5540-5545.
+   */
+  function hearStory(event) {
+    const { player, playing, step } = event;
+    if (playing?.page !== PAGE || step.speaker !== "Sarah" || step.text !== STORY_END) return;
+    event.after = () => advanceStage(player, STAGE_TALKED_SARAH);
   }
 
   /** Only on this quest's page: Sarah and Spria also greet the player on their own pages. */
@@ -1144,7 +1151,7 @@ module.exports = function registerPorcineOfInterestQuest(api) {
   api.onCustomEvent("npc-dialogue:line", setRecordedHead);
   api.onCustomEvent("npc-dialogue:line", handleDialogueLine);
   api.onCustomEvent("gravestones:grave-location", graveByHole);
-  api.onCustomEvent("npc-dialogue:choice", handleChoice);
+  api.onCustomEvent("npc-dialogue:line", hearStory);
   api.onCustomEvent("npc-dialogue:condition", handleConditionStep);
   api.onCustomEvent("npc-dialogue:action", handleAction);
   api.onCustomEvent("interface:closed", noteClosed);

@@ -314,6 +314,13 @@ function setup() {
     api.emitCustomEvent('npc-dialogue:choice', event);
     return event;
   };
+  /** A spoken line of the page, continued. */
+  const line = (speaker, text, npcId = SARAH) => {
+    const event = { player, npcId, step: { type: 'line', speaker, text }, text, playing: { page: PAGE } };
+    api.emitCustomEvent('npc-dialogue:line', event);
+    event.after?.();
+    return event;
+  };
   const hook = (name, npcId = SARAH) => {
     const event = { player, npcId, hook: name, quest: 'A Porcine of Interest', definition: { getId: () => npcId } };
     api.emitCustomEvent('npc-dialogue:hook', event);
@@ -352,6 +359,7 @@ function setup() {
     addSlayerUnlock(name) { slayerUnlocks.add(name); },
     variant, condition, conditionChosen, action, message, choice, hook, objectInteract, itemOnObject, death, login, bootstrap, give, equip,
     transcripts,
+    line,
     setObserver(fn) { transcriptObserver = fn; },
     stage: () => quest.getStage(player),
     setStage: (value) => quest.setStage(player, value),
@@ -405,6 +413,8 @@ test('fresh stage 0 reaches completion through the registered mandatory handlers
   assert.equal(h.varbits.get(VARBIT_STAGE), 5);
 
   h.choice('Talk about the bounty.');
+  assert.equal(h.stage(), 1, 'her story is not heard yet');
+  h.line('Sarah', 'It certainly did. I even lost my cart full of farm produce!');
   assert.equal(h.stage(), 2);
   assert.equal(h.varbits.get(VARBIT_STAGE), 10);
 

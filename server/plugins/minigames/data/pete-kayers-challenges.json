@@ -22,7 +22,7 @@
     }
   },
   "invite": { "text": "When you're ready, stand next to me!", "everyTicks": 12 },
-  "bestScores": ["pvptut_prayer_switching_highest_count", "pvptut_combo_eating_highest_count", "pvptut_special_attack_highest_count"],
+  "bestScores": ["pvptut_prayer_switching_highest_count", "pvptut_combo_eating_highest_count", "pvptut_special_attack_highest_count", "pvptut_gear_switch_highest_count"],
   "challenges": {
     "pvptut_prayer": {
       "complete": "pvptut_prayer_complete",
@@ -42,6 +42,11 @@
     "pvptut_special_attack": {
       "complete": "pvptut_special_attack_complete",
       "claimed": "pvptut_special_attack_rewards_claimed",
+      "rewards": [["blighted_4dose2restore", 20]]
+    },
+    "pvptut_gear_switch": {
+      "complete": "pvptut_gear_switch_complete",
+      "claimed": "pvptut_gear_switch_rewards_claimed",
       "rewards": [["blighted_4dose2restore", 20]]
     }
   },
@@ -304,14 +309,7 @@
     "practice": {
       "partner": "Kevin",
       "roam": { "everyTicks": 4, "tiles": 3 },
-      "ask": {
-        "explain": "Can you explain the scenario?",
-        "training": "Can I start the extended training?",
-        "stay": "I'd like to keep practising.",
-        "leave": "Let me leave."
-      },
       "opening": [["pvptut_tutor_instance", "Good luck...", "overhead"]],
-      "notYet": "Finish Pete's challenge first.",
       "starts": "Your sparring partner starts to defend himself.",
       "stops": "Your sparring partner stops defending himself.",
       "prayers": ["Your sparring partner will use prayers.", "Your sparring partner won't use prayers."],
@@ -335,6 +333,84 @@
       "seen": "He saw your weapon before the attack! Try again."
     }
   },
+  "gear": {
+    "partner": { "MELEE": "pvptut_gear_switch_npc_melee", "RANGED": "pvptut_gear_switch_npc_ranged", "MAGIC": "pvptut_gear_switch_npc_magic" },
+    "sets": {
+      "MELEE": ["br_barbassault_penance_fighter_torso", "br_rune_platelegs", "br_abyssal_whip"],
+      "RANGED": ["br_blackdhide_body", "br_blackdhide_chaps", "br_xbows_crossbow_runite"],
+      "MAGIC": ["br_mystic_body", "br_mystic_legs", "br_sotd"]
+    },
+    "counters": { "MELEE": "MAGIC", "RANGED": "MELEE", "MAGIC": "RANGED" },
+    "stages": [
+      {
+        "goal": 1,
+        "look": "RANGED",
+        "talk": [
+          ["pvptut_tutor_instance", "Greetings! In this scenario, you'll master gear switching."],
+          ["pvptut_tutor_instance", "First of all, you'll need to change gear to a style that your opponent is not praying against. Good luck!"]
+        ],
+        "hint": "Use a style that counters your opponent!",
+        "praise": {
+          "MELEE": "Excellent! Melee gear is optimal against ranged gear.",
+          "MAGIC": "Well done! You used magic against your opponent's ranged prayer."
+        }
+      },
+      {
+        "goal": 8,
+        "ticks": 10,
+        "talk": [
+          ["pvptut_tutor_instance", "Well done! Now your opponent will start to change their gear and prayer. Make sure you switch to the correct gear to counter that when attacking them."]
+        ]
+      },
+      {
+        "goal": 8,
+        "ticks": 7,
+        "talk": [
+          ["pvptut_tutor_instance", "Excellent! Now faster!"]
+        ]
+      },
+      {
+        "goal": 8,
+        "ticks": 10,
+        "triangle": true,
+        "talk": [
+          ["pvptut_tutor_instance", "Well done! Now to make it more tricky, you need to attack while respecting the combat triangle."],
+          ["pvptut_tutor_instance", "Magic counters melee, melee counters range, and range counters magic. Should be simple enough?"]
+        ]
+      },
+      {
+        "goal": 8,
+        "ticks": 7,
+        "triangle": true,
+        "talk": [
+          ["pvptut_tutor_instance", "Excellent! Carry on!"]
+        ]
+      }
+    ],
+    "won": [
+      ["pvptut_tutor_instance", "Excellent work! You've mastered switching to the correct gear to counter your opponent and have completed the challenge!"],
+      ["pvptut_tutor_instance", "If you want to keep practicing, you can change the speed of their gear changes by asking them nicely."],
+      ["pvptut_tutor_instance", "Speak to me when you're ready to call it a day."]
+    ],
+    "practice": {
+      "partner": "Sparring partner",
+      "fastest": 6,
+      "slowest": 12,
+      "faster": ["Your sparring partner will change his gear faster.", "Your sparring partner can't change his gear any faster."],
+      "slower": ["Your sparring partner will change his gear slower.", "Your sparring partner won't change his gear any slower."]
+    },
+    "overhead": {
+      "slow": "Too slow! Streak reset.",
+      "partial": "You need to switch to a full set of gear. Streak reset.",
+      "wrong": "Wrong gear. Streak reset.",
+      "counter": "Use the counter gear!",
+      "praise": ["Go on!", "Perfect!", "Great job!", "Nice one!", "Lovely!", "Well done!", "Great switches!", "You're doing it!", "Speedy!"]
+    }
+  },
+  "practice": {
+    "ask": { "explain": "Can you explain the scenario?", "training": "Can I start the extended training?", "stay": "I'd like to keep practising.", "leave": "Let me leave." },
+    "notYet": "Finish Pete's challenge first."
+  },
   "ours": [
     "outside.show's tile, ticks and hits, and noRoomMessage",
     "arena.player, arena.opponent and arena.pete: where the three stand in the yard",
@@ -355,7 +431,12 @@
     "special.comboTicks (how long the granite maul may follow the godsword), boastEvery, downTicks (how long a beaten opponent lies there) and where the opponents stand",
     "special: from stage 2 the player carries the client's own list (enum 6015) with nothing wielded, less its rune pouch, which only Vengeance would need; special.stack is how many of each arrow, knife and thrownaxe",
     "special: a blow a stage asks for always hits, and in stages 1 and 2 beats the opponent whatever it hits; energy costs nothing; Talk-to on Pete hands the stage's kit again; missing in stage 3 doesn't set the count back",
-    "special.practice.ask: the Wiki says that a player who has completed the challenge can go straight to the extended training, not how; Pete is asked, in the words of Taste Vengeance's transcript",
-    "special.practice: the client has the options and the score, but no source gives the lines, how he moves, or what counts (specials in a row that got past the prayer he had up; one made while he has none up counts for nothing, and two in one tick count once)"
+    "practice.ask.explain and training: the Wiki says that a player who has completed the challenge can go straight to Special Attacks' extended training, not how; Pete is asked, in the words of Taste Vengeance's transcript",
+    "special.practice: the client has the options and the score, but no source gives the lines, how he moves, or what counts (specials in a row that got past the prayer he had up; one made while he has none up counts for nothing, and two in one tick count once)",
+    "gear.stages ticks (how long he can be attacked before he changes again), practice.fastest and slowest: the Wiki only says that the third and fifth stages are faster and that the speed can be changed",
+    "gear: he changes the tick after an attack, or once it is too late for one, and always prays against the style he wears, as he does in stage 1; an attack in the very tick he changes counts for nothing",
+    "gear.sets: a full set is the body, the legs and the weapon of a style, the pieces the kit has three of; in stage 1 any style but ranged will do, in any gear",
+    "what a challenge lends can be worn at any level: Gear Switching raises every combat stat but Defence, and in the cache the fighter torso's copy asks for 40 of it and the rune platelegs' copy for none",
+    "gear.practice: by the last stage's rules; the client has the two options and the score, but no source gives the lines"
   ]
 }

@@ -1,8 +1,8 @@
 /**
  * Pete Kayer's Challenges (https://oldschool.runescape.wiki/w/Pete_Kayer%27s_Challenges), the PvP
  * tutorial in the Ferox Enclave (docs/pete-kayers-challenges.md): what he says, his menu, the session every
- * challenge runs in (petekayer/) and the crate beside him. Prayer Protection, Power of Freezes, Combo Eating
- * and Special Attacks are the challenges built, so nothing completes the final one yet.
+ * challenge runs in (petekayer/) and the crate beside him. Prayer Protection, Power of Freezes, Special Attacks,
+ * Gear Switching and Combo Eating are the challenges built, so nothing completes the final one yet.
  *
  * Pete's crate (Wiki, "Pete's crate"): its Loot gives an ancient fabric to a player who has completed
  * the final challenge and has a total level of 750. Completion is the cache's own varbit, which
@@ -13,6 +13,7 @@ const Common = require("./petekayer/Common.PeteKayer");
 const Completion = require("./petekayer/Completion.PeteKayer");
 const Conversation = require("./petekayer/Conversation.PeteKayer");
 const Freeze = require("./petekayer/Freeze.PeteKayer");
+const Gear = require("./petekayer/Gear.PeteKayer");
 const Menu = require("./petekayer/Menu.PeteKayer");
 const Prayer = require("./petekayer/Prayer.PeteKayer");
 const Session = require("./petekayer/Session.PeteKayer");
@@ -52,7 +53,7 @@ function registerKits() {
 
 module.exports = {
   name: "PeteKayersChallenges",
-  description: "Pete Kayer's Challenges in the Ferox Enclave: his menu, the Prayer Protection, Power of Freezes, Combo Eating and Special Attacks challenges, and his crate.",
+  description: "Pete Kayer's Challenges in the Ferox Enclave: his menu, the Prayer Protection, Power of Freezes, Special Attacks, Gear Switching and Combo Eating challenges, and his crate.",
   members: true,
   register(api) {
     core = api.core;
@@ -63,9 +64,11 @@ module.exports = {
     Menu.starters.set(Combo.NAME, Combo.begin);
     Menu.starters.set(Freeze.NAME, Freeze.begin);
     Menu.starters.set(Special.NAME, Special.begin);
+    Menu.starters.set(Gear.NAME, Gear.begin);
     api.onServerStartup(registerKits);
     Combo.attachCombo(api);
     Special.attachSpecial(api);
+    Gear.attachGear(api);
     Menu.attachMenu(api);
     Conversation.attachConversation(api);
     api.onObjectInteraction("Pete's crate", { Loot: lootCrate });

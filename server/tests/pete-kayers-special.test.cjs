@@ -510,7 +510,7 @@ test("Kevin practises only once it is done, and does what his options say", asyn
     await wait(f, session, 2);
     return f.messages;
   };
-  assert.equal((await press(START)).includes(practice.notYet), true);
+  assert.equal((await press(START)).includes(data.practice.notYet), true);
   for (let i = 0; i < 5; i++) await catchKevin(f, session);
   await listen(f);
   await wait(f, session, 3);
@@ -710,7 +710,7 @@ test("a player who has completed it can go to Kevin's practice straight away, an
   await listen(f);
   assert.equal(session.stage, 1, "it begins as it always does");
   await askPete(f, session);
-  assert.deepEqual(optionsOf(f), [practice.ask.explain, practice.ask.training, practice.ask.leave]);
+  assert.deepEqual(optionsOf(f), [data.practice.ask.explain, data.practice.ask.training, data.practice.ask.leave]);
   await choose(f, 1);
   assert.deepEqual(await listen(f), lines(special.stages[0].talk.slice(1)));
   await askPete(f, session);
@@ -727,7 +727,7 @@ test("a player who has completed it can go to Kevin's practice straight away, an
   await catchKevin(f, session);
   assert.equal(score(f), 1);
   await askPete(f, session);
-  assert.deepEqual(optionsOf(f), [practice.ask.stay, practice.ask.leave]);
+  assert.deepEqual(optionsOf(f), [data.practice.ask.stay, data.practice.ask.leave]);
 
   const g = actor(t);
   const other = begin(g);
@@ -1077,7 +1077,7 @@ test("once it is done Pete offers more practice or the way out", async (t) => {
   await listen(f);
   const ask = async (option) => {
     await askPete(f, session);
-    assert.deepEqual(optionsOf(f), [practice.ask.stay, practice.ask.leave]);
+    assert.deepEqual(optionsOf(f), [data.practice.ask.stay, data.practice.ask.leave]);
     await choose(f, option);
   };
   await ask(1);

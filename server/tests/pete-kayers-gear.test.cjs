@@ -1,0 +1,522 @@
+// Run after `yarn build`: node --test tests/pete-kayers-gear.test.cjs
+//
+// Gear Switching: every plugin loaded, real clicks, and each tick in the server's own order: the challenge's task, then
+// the opponents' turn (the hits that land on them), then the player's (clicks, timers, combat).
+const assert = require("node:assert/strict");
+const path = require("node:path");
+const { before, after, test } = require("node:test");
+require("../dist/Server").Server.installProductionPathResolver();
+const { CachePipeline } = require("../dist/game/cache/CachePipeline");
+const { PluginManager: PM } = require("../dist/plugins/PluginManager");
+const { Player } = require("../dist/game/entity/impl/player/Player");
+const { PlayerSession } = require("../dist/net/PlayerSession");
+const { ClientConnection } = require("../dist/net/NetworkBuilder");
+const { AccuracyFormulasDpsCalc } = require("../dist/game/content/combat/formula/AccuracyFormulasDpsCalc");
+
+const Common = require("../plugins/minigames/petekayer/Common.PeteKayer");
+const Session = require("../plugins/minigames/petekayer/Session.PeteKayer");
+const Gear = require("../plugins/minigames/petekayer/Gear.PeteKayer");
+
+const { data } = Common;
+const { gear } = data;
+const { overhead, practice } = gear;
+const LAST = gear.stages.length;
+const BESIDE_PETE = [3139, 3631];
+const INVENTORY = 149;
+const OPTIONS = 219;
+const [TALK_TO, ATTACK] = [1, 2];
+const [FASTER, SLOWER] = [3, 4];
+
+let core;
+let cycle = 1000;
+let next = 6500;
+const D = () => core.CacheDefinitions;
+const id = (name) => D().getObjId(name);
+
+let realProcessCycle;
+before(async () => {
+  await CachePipeline.initialize(path.resolve(__dirname, ".."));
+  PM.loadFromDirectory(path.resolve(__dirname, "../plugins"));
+  core = PM.getCoreApi();
+  core.RegionManager.init();
+  core.RegionManager.loadMapFiles(...BESIDE_PETE);
+  PM.emitServerStartup({});
+  realProcessCycle = core.World.getProcessCycle;
+  core.World.getProcessCycle = () => cycle;
+});
+after(() => {
+  if (realProcessCycle) core.World.getProcessCycle = realProcessCycle;
+  PM.emitServerShutdown({});
+});
+
+function actor(t) {
+  const channel = {
+    kind: "test", remoteAddress: "127.0.0.1", isOpen: () => true, send: () => true,
+    close() {}, onData() {}, onError() {}, onClose() {},
+  };
+  const p = new Player(new PlayerSession(channel));
+  p.setIndex(next++);
+  p.setUsername("gearqa" + p.getIndex());
+  p.setRegistered(true);
+  p.setLocation(new core.Location(BESIDE_PETE[0], BESIDE_PETE[1], 0));
+  p.setNeedsPlacement(false);
+  const c = new ClientConnection(channel);
+  c.player = p;
+  const messages = [];
+  const { sendMessage } = p.getPacketSender();
+  p.getPacketSender().sendMessage = function (text, ...rest) {
+    messages.push(text);
+    return sendMessage.call(this, text, ...rest);
+  };
+  t.after(() => {
+    Session.end(p);
+    PM.emitPlayerLogout({ player: p, username: p.getUsername() });
+    p.setRegistered(false);
+    core.TaskManager.cancelTasks(p.getIndex());
+  });
+  return { p, c, inv: p.getInventory(), sender: p.getPacketSender(), messages };
+}
+
+const varbit = (f, name) => f.sender.getVarbit(D().getVarbitId(name));
+const stage = (f) => varbit(f, "pvptut_score_gear_switch_stage");
+const score = (f) => varbit(f, "pvptut_score_gear_switch");
+const best = (f) => varbit(f, "pvptut_gear_switch_highest_count");
+/** 0: the stage; 1: the stage and the streak; 2: the score and the best. */
+const shows = (f) => varbit(f, "pvptut_score_gear_switch_update");
+const box = (f) => f.sender.getChatboxGroupId();
+/** What the player sees of the partner: the style of his gear, and the one he prays against. */
+const gearOf = ({ partner }) => Object.keys(gear.partner).find((style) => D().getNpcId(gear.partner[style]) === partner.getId());
+const praying = ({ partner }) => Object.entries({ MAGIC: "MAGIC", RANGED: "MISSILES", MELEE: "MELEE" })
+  .filter(([, name]) => core.PrayerHandler.isActivated(partner, core.PrayerHandler[`PROTECT_FROM_${name}`])).map(([style]) => style).join();
+const others = (style) => Object.keys(gear.partner).filter((other) => other !== style);
+
+function begin(f) {
+  const session = Session.start(f.p, Common.row(Gear.NAME), Gear.begin);
+  f.p.setNeedsPlacement(false);
+  return session;
+}
+
+/** One server tick; `clicks` are made in the player's own turn, after the challenge's task has run. */
+async function tick(f, session, ...clicks) {
+  core.TaskManager.process();
+  f.p.setNeedsPlacement(false);
+  cycle++;
+  session.partner.process();
+  for (const click of clicks) {
+    await f.c.dispatch([click(f)]);
+    f.c.processTurnPackets();
+  }
+  f.p.process();
+}
+
+async function wait(f, session, times) {
+  for (let i = 0; i < times; i++) await tick(f, session);
+}
+
+const wield = (name) => (f) => {
+  const slot = f.inv.getItems().findIndex((item) => item?.getId() === id(name));
+  assert.notEqual(slot, -1, `${name} is carried`);
+  const op = D().getItem(id(name)).inventoryActions.findIndex((action) => action === "Wield" || action === "Wear" || action === "Equip");
+  return { type: "widget_action", widgetId: INVENTORY << 16, groupId: INVENTORY, childId: 0, buttonNum: op + 2, slot, itemId: id(name) };
+};
+const npcOption = (npc, clickType) => () => ({ type: "npc_option", index: npc.getIndex(), clickType });
+
+
+/** Everything that Pete and the partner say over their heads. */
+function overheads(session) {
+  const said = [];
+  for (const npc of [session.pete, session.partner]) npc.forceChat = (text) => said.push(text);
+  return said;
+}
+
+const NOBODY = "nobody";
+/** Clicks through what is being said, up to a choice. */
+async function listen(f) {
+  const heard = [];
+  for (let i = 0; i < 12 && box(f) >= 0 && box(f) !== OPTIONS; i++) {
+    const line = f.p.getDialogueManager().getCurrent();
+    heard.push([line instanceof core.StatementDialogue ? NOBODY : line.getNpcId(), line.getText()]);
+    await f.c.dispatch([{ type: "dialogue_continue", widgetId: (box(f) << 16) | (box(f) === 229 ? 4 : 5), childIndex: -1 }]);
+    f.c.processTurnPackets();
+  }
+  return heard;
+}
+const lines = (talk) => talk.map(([who, text]) => [who === null ? NOBODY : D().getNpcId(who), text]);
+
+const beside = (f, npc) => f.p.setLocation(npc.getLocation().transform(0, -1));
+const isWorn = (f, name) => f.p.getEquipment().getItems().some((item) => item?.getId() === id(name));
+/** Clicks on whatever of a style's gear isn't worn yet, less `without`. */
+const dress = (f, style, without = []) => gear.sets[style].filter((name) => !isWorn(f, name) && !without.includes(name)).map(wield);
+
+const bloodBarrage = () => D().getSpellByName("Blood Barrage");
+/** An attack in that style: a click on him, or on the spell and then on him. */
+const strike = (session, style) => () => {
+  const targetIndex = session.partner.getIndex();
+  if (style !== "MAGIC") return { type: "npc_option", index: targetIndex, clickType: ATTACK };
+  const spell = bloodBarrage();
+  return { type: "spell_on_npc", targetIndex, spellWidget: spell.widgetId, spellChild: -1, spellItemId: spell.itemId };
+};
+
+/** Waits for his next change and out of the last attack's cooldown, and is dressed and struck at in `style(look)`. */
+async function answer(f, session, style, without = []) {
+  f.p.getCombat().reset();
+  const { stage: from, changedAt } = session;
+  for (let i = 0; i < 4 && session.changedAt === changedAt && session.stage === from; i++) await tick(f, session);
+  assert.equal(session.stage, from, "still the same stage");
+  const chosen = style(gearOf(session));
+  await tick(f, session, ...dress(f, chosen, without));
+  while (f.p.getCombat().getAttackDelay() > 1) await tick(f, session);
+  await tick(f, session, strike(session, chosen));
+  return chosen;
+}
+const off = (look) => others(look)[0];
+const counter = (look) => gear.counters[look];
+const right = (session) => (gear.stages[session.stage - 1].triangle ? counter : off);
+
+/** Goes through the stages before `wanted`, or all of them for one past the last. */
+async function reach(f, wanted) {
+  const session = begin(f);
+  beside(f, session.partner);
+  await listen(f);
+  await tick(f, session);
+  while (session.stage < wanted && !session.practice) {
+    const from = session.stage;
+    for (let i = 0; i < 9 && session.stage === from && session.score < gear.stages[from - 1].goal; i++) await answer(f, session, right(session));
+    f.p.getCombat().reset();
+    await tick(f, session);
+    if (session.stage < wanted && !session.practice) await listen(f);
+    if (from === LAST) break;
+    assert.equal(session.stage, from + 1);
+  }
+  return session;
+}
+
+test("the row's kit is worn and carried, on the Ancient spellbook, and he starts in ranged gear", async (t) => {
+  const f = actor(t);
+  const session = begin(f);
+  for (const [inventory, slot, item, amount] of session.row.items) {
+    const held = (inventory === 94 ? f.p.getEquipment() : f.inv).getItems()[slot];
+    assert.deepEqual([held.getId(), held.getAmount()], [item, amount]);
+  }
+  for (const names of Object.values(gear.sets)) {
+    for (const name of names) assert.equal(session.row.items.some(([, , item]) => item === id(name)), true, `${name} is in the kit`);
+  }
+  assert.equal(f.p.getSpellbook() === core.MagicSpellbook.ANCIENT, true);
+  assert.deepEqual([gearOf(session), praying(session)], ["RANGED", "RANGED"]);
+  assert.deepEqual([shows(f), stage(f), score(f)], [0, 1, 0]);
+  assert.deepEqual(await listen(f), lines(gear.stages[0].talk));
+  const said = overheads(session);
+  await wait(f, session, 30);
+  assert.deepEqual(said, [gear.stages[0].hint], "said once, and there is no hurry yet");
+  assert.equal(gearOf(session), "RANGED");
+});
+
+test("stage 1 takes melee or magic, not the ranged he prays against", async (t) => {
+  for (const style of ["MELEE", "MAGIC"]) {
+    const f = actor(t);
+    const session = begin(f);
+    beside(f, session.partner);
+    await listen(f);
+    await tick(f, session);
+    const said = overheads(session);
+    await answer(f, session, () => "RANGED");
+    assert.deepEqual(said.splice(0), [gear.stages[0].hint]);
+    await wait(f, session, 2);
+    assert.deepEqual([session.stage, gearOf(session)], [1, "RANGED"]);
+    await answer(f, session, () => style, gear.sets[style].slice(0, 2));
+    assert.deepEqual(said, [gear.stages[0].praise[style]], "the weapon alone will do here");
+    await tick(f, session);
+    assert.deepEqual([shows(f), stage(f), score(f)], [1, 2, 0]);
+    assert.deepEqual(await listen(f), lines(gear.stages[1].talk));
+  }
+});
+
+test("from stage 2 he changes after every attack, never twice to the same, and prays against what he wears", async (t) => {
+  const f = actor(t);
+  const session = await reach(f, 2);
+  assert.equal(gearOf(session), "RANGED", "not before Pete is heard out");
+  await wait(f, session, 5);
+  assert.equal(gearOf(session), "RANGED");
+  await listen(f);
+  const said = overheads(session);
+  const seen = [gearOf(session)];
+  for (let i = 1; i <= 8; i++) {
+    await answer(f, session, off);
+    seen.push(gearOf(session));
+    assert.equal(praying(session), gearOf(session));
+    assert.equal(score(f), i);
+  }
+  seen.forEach((style, i) => assert.equal(i > 0 && style === seen[i - 1], false, seen.join()));
+  assert.equal(said.length, 7, "the eighth ends the stage");
+  assert.equal(said.every((line) => overhead.praise.includes(line)), true);
+  await tick(f, session);
+  assert.deepEqual([shows(f), stage(f), score(f)], [1, 3, 0]);
+  assert.deepEqual(await listen(f), lines(gear.stages[2].talk));
+});
+
+test("too slow, in the wrong style or in part of the gear, and the streak starts again", async (t) => {
+  const f = actor(t);
+  const session = await reach(f, 2);
+  await listen(f);
+  const said = overheads(session);
+  const streak = async () => {
+    await answer(f, session, off);
+    await answer(f, session, off);
+    assert.equal(score(f), 2);
+    said.length = 0;
+  };
+  await streak();
+  await answer(f, session, (style) => style);
+  assert.deepEqual([score(f), said.splice(0)], [0, [overhead.wrong]]);
+  for (const missing of [0, 1]) {
+    await streak();
+    f.p.getCombat().reset();
+    await answer(f, session, (style) => {
+      const chosen = off(style);
+      const worn = f.p.getEquipment();
+      const piece = gear.sets[chosen][missing];
+      if (isWorn(f, piece)) worn.getItems().forEach((item, slot) => { if (item?.getId() === id(piece)) { worn.setItem(slot, new core.Item(-1, 0)); f.inv.adds(id(piece), 1); } });
+      return chosen;
+    }, Object.values(gear.sets).map((names) => names[missing]));
+    assert.deepEqual([score(f), said.splice(0)], [0, [overhead.partial]]);
+  }
+  await streak();
+  f.p.getCombat().reset();
+  await tick(f, session);
+  const before = gearOf(session);
+  await wait(f, session, gear.stages[1].ticks);
+  assert.deepEqual([score(f), said, gearOf(session)], [2, [], before], "there is still time");
+  await tick(f, session);
+  assert.deepEqual([score(f), said.splice(0)], [0, [overhead.slow]]);
+  assert.notEqual(gearOf(session), before, "and he has changed again");
+});
+
+test("stages 3 and 5 leave less time than 2 and 4", async (t) => {
+  const f = actor(t);
+  const session = await reach(f, LAST);
+  const allowed = [];
+  for (const number of [2, 3, 4, 5]) {
+    session.stage = number;
+    session.due = null;
+    f.p.getCombat().reset();
+    await listen(f);
+    await tick(f, session);
+    allowed.push(session.due - session.tick);
+  }
+  assert.deepEqual(allowed, gear.stages.slice(1).map(({ ticks }) => ticks));
+  assert.equal(allowed[1] < allowed[0] && allowed[3] < allowed[2], true);
+});
+
+test("stage 4 wants the counter of what he wears, not just any other style", async (t) => {
+  const f = actor(t);
+  const session = await reach(f, 4);
+  assert.deepEqual(await listen(f), lines(gear.stages[3].talk));
+  const said = overheads(session);
+  for (let i = 0; i < 6; i++) {
+    await answer(f, session, counter);
+    assert.equal(score(f), 1);
+    said.length = 0;
+    await answer(f, session, i % 2 ? (style) => style : (style) => others(style).find((other) => other !== counter(style)));
+    assert.deepEqual([score(f), said.splice(0)], [0, [overhead.counter]]);
+  }
+});
+
+test("the fifth stage completes it, with the supplies Pete owes for it", async (t) => {
+  const f = actor(t);
+  const session = await reach(f, LAST + 1);
+  assert.equal(session.practice, true);
+  assert.equal(varbit(f, "pvptut_gear_switch_complete"), 1);
+  assert.equal(Common.saved(f.p, "pvptut_gear_switch_complete"), 1, "kept across logins");
+  assert.deepEqual([shows(f), score(f), best(f)], [2, 0, 0]);
+  assert.deepEqual(await listen(f), lines(gear.won));
+  assert.deepEqual(data.challenges[Gear.NAME].rewards, [["blighted_4dose2restore", 20]]);
+});
+
+test("in practice the scoreboard keeps the best streak, and he is faster or slower when asked", async (t) => {
+  const f = actor(t);
+  const early = begin(f);
+  await listen(f);
+  await tick(f, early, npcOption(early.partner, FASTER));
+  assert.equal(f.messages.includes(data.practice.notYet), true);
+  Session.end(f.p);
+  const session = await reach(f, LAST + 1);
+  await listen(f);
+  const said = overheads(session);
+  await answer(f, session, counter);
+  await answer(f, session, counter);
+  assert.deepEqual([score(f), best(f)], [2, 2]);
+  await answer(f, session, (style) => style);
+  assert.deepEqual([score(f), best(f)], [0, 2]);
+  assert.equal(Common.saved(f.p, "pvptut_gear_switch_highest_count"), 2);
+  f.p.getCombat().reset();
+  said.length = 0;
+  await wait(f, session, 40);
+  assert.deepEqual(said, [], "no streak, nothing to be slow about");
+
+  const press = async (option) => {
+    f.messages.length = 0;
+    beside(f, session.partner);
+    await tick(f, session, npcOption(session.partner, option));
+    return f.messages;
+  };
+  const allowed = async () => {
+    session.due = null;
+    await tick(f, session);
+    return session.due - session.tick;
+  };
+  assert.equal(await allowed(), gear.stages[LAST - 1].ticks);
+  for (let ticks = gear.stages[LAST - 1].ticks - 1; ticks >= practice.fastest; ticks--) {
+    assert.equal((await press(FASTER)).includes(practice.faster[0]), true);
+    assert.equal(await allowed(), ticks);
+  }
+  assert.equal((await press(FASTER)).includes(practice.faster[1]), true);
+  assert.equal(await allowed(), practice.fastest);
+  for (let ticks = practice.fastest + 1; ticks <= practice.slowest; ticks++) {
+    assert.equal((await press(SLOWER)).includes(practice.slower[0]), true);
+    assert.equal(await allowed(), ticks);
+  }
+  assert.equal((await press(SLOWER)).includes(practice.slower[1]), true);
+  assert.equal(await allowed(), practice.slowest);
+});
+
+test("one click is enough, made before the weapon is ready", async (t) => {
+  const f = actor(t);
+  const session = await reach(f, 2);
+  await listen(f);
+  await answer(f, session, off);
+  assert.equal(score(f), 1);
+  let { changedAt } = session;
+  for (let i = 2; i <= 5; i++) {
+    for (let j = 0; j < 4 && session.changedAt === changedAt; j++) await tick(f, session);
+    changedAt = session.changedAt;
+    // The whip or the crossbow, whichever he doesn't pray against: only a spell has to be cast again.
+    const style = gearOf(session) === "RANGED" ? "MELEE" : "RANGED";
+    await tick(f, session, ...dress(f, style));
+    await tick(f, session, strike(session, style));
+    for (let j = 0; j < 8 && score(f) < i; j++) await tick(f, session);
+    assert.equal(score(f), i);
+  }
+});
+
+test("an attack that misses counts like any other, and he comes round to all three styles", async (t) => {
+  const { rollAccuracy } = AccuracyFormulasDpsCalc;
+  t.after(() => { AccuracyFormulasDpsCalc.rollAccuracy = rollAccuracy; });
+  const f = actor(t);
+  const session = await reach(f, LAST + 1);
+  await listen(f);
+  AccuracyFormulasDpsCalc.rollAccuracy = () => false;
+  const struck = new Set();
+  for (let i = 1; i <= 40 && struck.size < 3; i++) {
+    struck.add(await answer(f, session, counter));
+    assert.equal(score(f), i);
+  }
+  assert.deepEqual([...struck].sort(), ["MAGIC", "MELEE", "RANGED"]);
+});
+
+test("the kit can be worn whatever the player's Defence, and nothing else can", async (t) => {
+  const f = actor(t);
+  const { DEFENCE } = core.Skill;
+  assert.equal(f.p.getSkillManager().getMaxLevel(DEFENCE) < 20, true);
+  const session = begin(f);
+  await listen(f);
+  for (const style of ["MELEE", "MAGIC", "RANGED"]) {
+    await tick(f, session, ...dress(f, style));
+    assert.equal(gear.sets[style].every((name) => isWorn(f, name)), true, style);
+  }
+  f.inv.adds(id("rune_platelegs"), 1);
+  await tick(f, session, wield("rune_platelegs"));
+  assert.equal(isWorn(f, "rune_platelegs"), false);
+  assert.equal(f.messages.some((line) => line.includes("Defence level of at least 40")), true);
+});
+
+test("an attack in the very tick he changes counts for nothing", async (t) => {
+  const f = actor(t);
+  const session = await reach(f, 2);
+  await listen(f);
+  await answer(f, session, off);
+  assert.equal(score(f), 1);
+  f.p.getCombat().reset();
+  const worn = ["MELEE", "MAGIC", "RANGED"].find((style) => gear.sets[style].every((name) => isWorn(f, name)));
+  await tick(f, session);
+  await wait(f, session, gear.stages[1].ticks - 1);
+  session.score = 5;
+  session.due = session.tick; // Too late with the next tick, in which he changes and the player strikes.
+  const said = overheads(session);
+  await tick(f, session, strike(session, worn));
+  assert.deepEqual([score(f), said], [0, [overhead.slow]]);
+  assert.notEqual(session.due, null, "and he can still be answered");
+});
+
+test("his prayer takes 40% off as a player's does, and he is never worn down", async (t) => {
+  const f = actor(t);
+  const session = begin(f);
+  await listen(f);
+  const { partner } = session;
+  beside(f, partner);
+  const shares = [];
+  const { addPendingHit } = core.CombatFactory;
+  t.after(() => { core.CombatFactory.addPendingHit = addPendingHit; });
+  core.CombatFactory.addPendingHit = (hit) => {
+    const before = hit.getTotalDamage();
+    addPendingHit.call(core.CombatFactory, hit);
+    if (hit.getTarget() === partner && before > 0) shares.push([before, hit.getTotalDamage()]);
+  };
+  for (let i = 0; i < 25; i++) {
+    f.p.getCombat().reset();
+    await wait(f, session, 7);
+    await tick(f, session, strike(session, "RANGED"));
+  }
+  assert.equal(shares.length > 0, true);
+  for (const [before, after] of shares) assert.equal(after, Math.floor(before * 0.6), `${before}`);
+  await wait(f, session, 3);
+  assert.equal(partner.getHitpoints(), partner.getDefinition().getHitpoints());
+});
+
+test("asked again Pete repeats the stage, waits with the clock, and makes the kit whole only if some is gone", async (t) => {
+  const f = actor(t);
+  const session = await reach(f, 2);
+  await listen(f);
+  await answer(f, session, off);
+  await tick(f, session);
+  const askAgain = async () => {
+    f.p.setLocation(session.pete.getLocation().transform(1, 0));
+    f.p.getCombat().reset();
+    session.due = null;
+    await tick(f, session, npcOption(session.pete, TALK_TO));
+    for (let i = 0; i < 6 && box(f) < 0; i++) await tick(f, session);
+    const left = session.due - session.tick;
+    await wait(f, session, 20);
+    assert.equal(session.due - session.tick, left, "nobody is too slow while Pete talks");
+    return listen(f);
+  };
+  await tick(f, session, ...dress(f, "MELEE"));
+  assert.deepEqual(await askAgain(), lines(gear.stages[1].talk));
+  assert.equal(gear.sets.MELEE.every((name) => isWorn(f, name)), true, "nothing was changed for them");
+  const slot = f.inv.getItems().findIndex((item) => item?.getId() === id("br_sotd"));
+  f.inv.setItem(slot, new core.Item(-1, 0));
+  await askAgain();
+  const held = [...f.inv.getValidItems(), ...f.p.getEquipment().getValidItems()].map((item) => item.getId()).sort();
+  assert.deepEqual(held, session.row.items.map(([, , item]) => item).sort(), "all of it, and nothing twice");
+});
+
+test("once it is done Pete offers more practice or the way out, and none of the kit leaves", async (t) => {
+  const f = actor(t);
+  f.inv.setItem(0, new core.Item(core.ItemIdentifiers.COAL, 3));
+  const session = await reach(f, LAST + 1);
+  await listen(f);
+  const ask = async (option) => {
+    f.p.setLocation(session.pete.getLocation().transform(1, 0));
+    await tick(f, session, npcOption(session.pete, TALK_TO));
+    for (let i = 0; i < 6 && box(f) < 0; i++) await tick(f, session);
+    assert.deepEqual(f.p.getDialogueManager().getCurrent().getOptions(), [data.practice.ask.stay, data.practice.ask.leave]);
+    await f.c.dispatch([{ type: "dialogue_continue", widgetId: (OPTIONS << 16) | 1, childIndex: option }]);
+    f.c.processTurnPackets();
+  };
+  await ask(1);
+  assert.equal(session.over, false);
+  await ask(2);
+  assert.equal(session.over, true);
+  assert.deepEqual(f.inv.getValidItems().map((item) => [item.getId(), item.getAmount()]), [[core.ItemIdentifiers.COAL, 3]]);
+  assert.equal(f.p.getEquipment().getValidItems().length, 0);
+  assert.equal(f.p.getSpellbook() === core.MagicSpellbook.NORMAL, true);
+});

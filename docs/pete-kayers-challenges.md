@@ -2,8 +2,8 @@
 
 The safe, solo PvP tutorial in the Ferox Enclave
 ([Wiki](https://oldschool.runescape.wiki/w/Pete_Kayer%27s_Challenges)), issue #7855. Built: Pete's menu,
-the session every challenge runs in, Prayer Protection, Power of Freezes, Combo Eating, Special Attacks, and the
-rewards. Gear Switching, Taste Vengeance and the two fights are not, so nothing in the game completes the final
+the session every challenge runs in, Prayer Protection, Power of Freezes, Special Attacks, Gear Switching, Combo
+Eating, and the rewards. Taste Vengeance and the two fights are not, so nothing in the game completes the final
 challenge or hands out vouchers yet.
 
 Recordings from revisions 242 and 243 show Pete at 3139,3630 facing south (243/930110 and 242/930066, read by
@@ -144,6 +144,28 @@ up, and keeps the best. Talking to Pete offers more of it or the way out. A play
 ask him in any stage to start this extended training straight away. The first completion gives 20 blighted super
 restores.
 
+## Gear Switching
+
+`Gear.PeteKayer.js`. The sparring partner wears one style's gear (three npcs, 16608 to 16610) and prays against that
+style. He doesn't hit back, and can't be beaten.
+
+| Stage | He | An attack counts when |
+| --- | --- | --- |
+| 1 | stays in ranged gear | it isn't ranged; one is enough |
+| 2 | changes after every attack, never twice to the same | it comes within 10 ticks, in a style he doesn't pray against, in all of that style's gear; eight in a row |
+| 3 | the same | the same, within 7 ticks |
+| 4 | the same | it is the counter to what he wears by the combat triangle, within 10 ticks; eight in a row |
+| 5 | the same | the same, within 7 ticks |
+
+A full set is the body, the legs and the weapon. Too slow, too little of the gear or the wrong style sets the streak
+back to 0, and Pete says which it was. An attack that misses counts like any other. His prayer takes 40% off, as a
+player's would. The time stands still while Pete is being listened to. Talking to him repeats what the stage asks for,
+and makes the kit whole again for a player who has lost some of it.
+
+Then he can be practised on by the last stage's rules. Increase speed and Lower speed give the player less time or
+more, from 6 to 12 ticks. The scoreboard counts the streak and keeps the best. The first completion gives 20 blighted
+super restores.
+
 ## The kits
 
 A kit is the cache's own copies of real items (`br_ags`, `fake_deathrune`). `server/plugins/items/ItemCopies.js`
@@ -194,6 +216,11 @@ at 1; Justine and the crate read the same varbit on the server.
   way to the list in stage 2.
 - Kevin's practice: his answers to the four options, how he moves, and what scores. That Pete is the one to ask for it
   straight away, and the words: the Wiki only says it can be done, and these are Taste Vengeance's.
+- Gear Switching's ticks (how long there is for each attack, and how far the partner can be sped up or slowed down),
+  that he changes the tick after an attack or once it is too late, that he always prays against the style he wears,
+  what counts as a full set, and his answers to the two options.
+- That what a challenge lends can be worn at any level. Gear Switching raises every combat stat but Defence; in the
+  cache the fighter torso's copy asks for 40 of it, and the rune platelegs' copy for none.
 - What makes a player "eligible for rewards": a total level of 750 and supplies not yet claimed.
 - That the supplies are noted, the line when there is no room for them, and no teleporting out.
 - "You apply the ancient fabric." and the crate's four lines.
@@ -202,7 +229,7 @@ at 1; Justine and the crate read the same varbit on the server.
 
 ## Not done
 
-- Gear switch, vengeance, both fights, and the load-out menu (971), which the supply
+- Vengeance, both fights, and the load-out menu (971), which the supply
   crate's Load-out also opens.
 - The locked imbued god capes, "(l)", don't take the fabric: the Wiki names only the unlocked ones. The
   cache has a locked imbued ancient cape (34637) but no locked max cape.

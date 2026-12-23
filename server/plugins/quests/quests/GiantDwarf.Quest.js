@@ -1212,7 +1212,9 @@ module.exports = function registerGiantDwarfQuest(api) {
     }
     if (npcId === THURGO_NPC_ID && text.startsWith("I did find something washed up on the beach.")) {
       if (lostRepairedAxe(player)) {
-        player.getInventory().adds(flag(player, FIXED_AXE_ATTRIBUTE) ? AXE_RESTORED_ITEM : AXE_SHARPENED_ITEM, 1);
+        // The OSRS Wiki's Dwarven battleaxe page: Thurgo supplies another axe if lost, but the three sapphires
+        // have to be set again. Even after a full restoration it is the sharpened axe he gives back.
+        player.getInventory().adds(AXE_SHARPENED_ITEM, 1);
       }
       return;
     }
@@ -2257,11 +2259,15 @@ module.exports = function registerGiantDwarfQuest(api) {
   }
 
   function axePart(player) {
-    const restored = hasItem(player, AXE_RESTORED_ITEM) || flag(player, FIXED_AXE_ATTRIBUTE);
+    // What the player carries decides the lines: a lost axe is back at "find King Alvis' axe" (Santiri, or
+    // Thurgo for one that was repaired, hands it back), and the sapphires and the sharpened blade show only on
+    // an axe that has them.
+    const carried = hasAnyAxe(player);
     return {
-      state: hasModelBit(player, MODEL_AXE) ? "given" : restored ? "restored" : axeStarted(player) ? "started" : "none",
+      state: hasModelBit(player, MODEL_AXE) ? "given"
+        : hasItem(player, AXE_RESTORED_ITEM) ? "restored" : carried ? "started" : "none",
       sapphires: hasItem(player, AXE_SAPPHIRES_ITEM),
-      sharpened: axeRepaired(player),
+      sharpened: hasItem(player, AXE_SHARPENED_ITEM),
       librarian: flag(player, AXE_LIBRARIAN_ATTRIBUTE),
       reldo: flag(player, AXE_RELDO_ATTRIBUTE),
       thurgo: flag(player, PIE_ATTRIBUTE),

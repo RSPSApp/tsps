@@ -75,3 +75,52 @@ test("no second set while the clothes are carried or after Riki has them", async
   assert.equal(count(given, CLOTHES), 0);
   assert.equal(count(given, COINS), 1000);
 });
+
+const SANTIRI = 2357, ASK_AXE = "Yes, I'm looking for a particular battleaxe.", LOST_RESTORED = "I've lost that axe you repaired for me.";
+const open = (f) => journal(f).filter((line) => line && !line.startsWith("<str>")).join(" ");
+
+async function santiri(f) {
+  await h.talk(f, h.spawn(f, SANTIRI, [2845, 10208, 0]));
+  await h.until(f, "Welcome, human, to the Quality Weapons Shop");
+  await h.finishChat(f);
+  await h.choose(f, ASK_AXE);
+  await h.finishChat(f, 80);
+}
+
+test("the restored axe lost: Santiri sends the player to Thurgo, who returns the sharpened axe, and the sapphires go on again", async (t) => {
+  const f = actor(t, { attributes: { "axe-started": true, "fixed-axe": true }, items: [[SAPPHIRE, 3]], at: [2845, 10208, 0] });
+  assert.equal(journal(f).some((line) => line.includes(QH_GIVE_AXE)), false, "the journal does not claim the axe is carried");
+  assert.match(open(f), /original axe/);
+  await santiri(f);
+  assert.equal(count(f, AXE_RUSTY) + count(f, AXE_SHARP) + count(f, AXE_RESTORED), 0, "Santiri sends the player on, he does not give it");
+  // The same player at Thurgo's forge in Asgarnia: a second actor carries the same quest state.
+  const g = actor(t, { attributes: { "axe-started": true, "fixed-axe": true }, items: [[SAPPHIRE, 3]], at: [3000, 3145, 0] });
+  await h.talk(g, h.spawn(g, THURGO, [3000, 3145, 0]));
+  await h.choose(g, LOST_RESTORED);
+  await h.finishChat(g, 40);
+  assert.equal(count(g, AXE_SHARP), 1);
+  assert.equal(count(g, AXE_RESTORED), 0, "not the restored axe: the sapphires have to be set again");
+  assert.match(open(g), /three sapphires/);
+  g.player.getSkillManager().setCurrentLevel(h.core.Skill.CRAFTING, 99);
+  const inventory = g.player.getInventory();
+  const sapphireSlot = inventory.getSlotForItemId(SAPPHIRE);
+  const axeSlot = inventory.getSlotForItemId(AXE_SHARP);
+  h.PM.emitItemOnItem({
+    player: g.player,
+    usedItem: inventory.get(sapphireSlot), usedItemId: SAPPHIRE, usedItemSlot: sapphireSlot,
+    usedWithItem: inventory.get(axeSlot), usedWithItemId: AXE_SHARP, usedWithItemSlot: axeSlot,
+    handled: false,
+  });
+  assert.equal(count(g, SAPPHIRE), 0);
+  assert.equal(count(g, AXE_RESTORED), 1);
+  assert.equal(count(g, AXE_SHARP), 0);
+  assert.equal(journal(g).some((line) => line.includes(QH_GIVE_AXE)), true);
+});
+
+test("the rusty axe lost: Santiri gives another, and the journal follows what is carried", async (t) => {
+  const f = actor(t, { attributes: { "axe-started": true }, at: [2845, 10208, 0] });
+  assert.match(open(f), /original axe/);
+  await santiri(f);
+  assert.equal(count(f, AXE_RUSTY), 1);
+  assert.doesNotMatch(open(f), /original axe/);
+});

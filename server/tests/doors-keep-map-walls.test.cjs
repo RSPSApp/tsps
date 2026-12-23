@@ -146,3 +146,32 @@ test("a wall's removal in an instance restores the template's walls beside it, t
   }
   area.destroy();
 });
+
+test("a map wall an instance swapped for another stays gone when that one goes, and comes back with its own id", () => {
+  // The same mine gate on the map's own coordinates, in an instance that takes it away.
+  const [id, x, y] = [1417, 3095, 9501];
+  core.RegionManager.loadMapFiles(x, y);
+  const mapWall = core.MapObjects.get(id, new core.Location(x, y, 0), null);
+  const area = new core.PrivateArea([new core.Boundary(x - 8, x + 8, y - 8, y + 8)]);
+  const [dx, dy] = [[-1, 0], [0, 1], [1, 0], [0, -1]][mapWall.getFace()];
+  const free = () => core.RegionManager.canMove(x, y, x + dx, y + dy, 0, 1, 1, area);
+  const wall = (wallId) => new core.GameObject(wallId, new core.Location(x, y, 0), 0, mapWall.getFace(), area);
+  assert.equal(free(), false);
+  core.ObjectManager.deregister(wall(id), true);
+  assert.equal(free(), true, "taken away");
+  for (let use = 0; use < 2; use++) {
+    for (const other of [1573, 1574]) {
+      const swapped = wall(other);
+      core.ObjectManager.register(swapped, true);
+      assert.equal(free(), false, `${other} stands there`);
+      core.ObjectManager.deregister(swapped, true);
+      assert.equal(free(), true, `${other} is gone`);
+    }
+  }
+  core.ObjectManager.register(wall(id), true);
+  assert.equal(free(), false, "the map's own is back");
+  const records = core.World.getRemovedObjects().onTile(x, y, 0).filter((object) => object.getPrivateArea() === area);
+  assert.equal(records.length, 0, "nothing is left to hide it when the scene reloads");
+  area.destroy();
+  assert.equal(core.MapObjects.get(id, new core.Location(x, y, 0), null) === mapWall, true, "the shared world kept it");
+});

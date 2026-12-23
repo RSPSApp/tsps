@@ -293,12 +293,12 @@ test('Prayer smited to 0 on the tick a prayer is switched on still switches ever
   assert.equal(f.player.isDrainingPrayer(), false);
 });
 
-/** Retribution's hook on `player:dying`, the real death task and what its fire sends out. */
+/** Retribution's hook on `player:death-held`, the real death task and what its fire sends out. */
 function deathRig(t) {
   const handlers = [];
   const api = new Proxy({
     core: PluginManager.getCoreApi(),
-    onCustomEvent: (name, handler) => { if (name === 'player:dying') handlers.push(handler); },
+    onCustomEvent: (name, handler) => { if (name === 'player:death-held') handlers.push(handler); },
     emitCustomEvent() {},
   }, { get: (target, key) => target[key] ?? (() => {}) });
   Retribution.register(api);
@@ -309,7 +309,7 @@ function deathRig(t) {
   t.mock.method(World, 'getPlayers', () => []);
   t.mock.method(World, 'getNpcsNear', () => []);
   t.mock.method(PluginManager, 'emitCustomEvent', (name, event) => {
-    if (name === 'player:dying') for (const handler of handlers) handler(event);
+    if (name === 'player:death-held') for (const handler of handlers) handler(event);
   });
   /** The death task's ticks up to the death animation's: the respawn (its last) is left out. */
   const playDeath = () => {

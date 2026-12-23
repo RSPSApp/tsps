@@ -434,6 +434,7 @@ function takeAll(player, destination) {
 }
 
 function clickBankAll({ player }) {
+  if (player.getInterfaceId() !== CHEST_INTERFACE || !Shared.core().Bank.takesDeliveries(player)) return;
   takeAll(player, "bank");
 }
 

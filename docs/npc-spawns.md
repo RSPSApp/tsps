@@ -563,3 +563,9 @@ Gilbert (`pride22_gilbert`, 11658) at 3127,3399 and Sir Kit Breaker (`pride24_ki
 standing still. On rsprox.net, 227/01718 (tick 3319), 227/01858 (tick 32453), 232/03219 (which also talks to Gilbert,
 ticks 13957-13967) and 234/03275 (tick 6902) have them on these tiles, and the Wiki's pin for Gilbert is the same tile. They come
 into view facing north or south, whichever way a player last turned them, so `direction` 1 is the usual south.
+
+## Scruffy (Hazeel Cult)
+
+Scruffy (11979) is a row placed by hand at 2562,3278, facing south, `wanderRadius` 0. The recording is
+rsprox.com d4cf049a51874054b417a1a712bddfcc (tick 1745). The client shows and hides him by `hazeelcult` (varbit 14779). See
+[Hazeel Cult](quests/hazeel-cult/README.md).

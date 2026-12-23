@@ -2146,6 +2146,8 @@ const AXE_PICKUP_VARIANT = "an-axe-fit-for-a-king-talking-to-santiri-again-tryin
       return;
     }
     if (groundItemId !== LEFT_BOOT_ITEM && groundItemId !== RIGHT_BOOT_ITEM) return;
+    // The spell on the right boot is handleTelekineticGrab's.
+    if (groundItemId === RIGHT_BOOT_ITEM && event.source === "telegrab") return;
     // The cat guards only the boot on its table; one dropped elsewhere is an ordinary pickup.
     const at = event.location;
     if (groundItemId === RIGHT_BOOT_ITEM && (at?.x !== RIGHT_BOOT_TILE.getX() || at?.y !== RIGHT_BOOT_TILE.getY())) return;
@@ -2159,7 +2161,7 @@ const AXE_PICKUP_VARIANT = "an-axe-fit-for-a-king-talking-to-santiri-again-tryin
       startTranscript(api, player, DROMUND_NPC_ID, PAGE, BOOT_BEFORE_VARIANT);
       return;
     }
-    if (groundItemId === LEFT_BOOT_ITEM && hasItem(player, LEFT_BOOT_ITEM)) return;
+    if (event.casting || (groundItemId === LEFT_BOOT_ITEM && hasItem(player, LEFT_BOOT_ITEM))) return;
     if (groundItemId === LEFT_BOOT_ITEM) {
       if (skillLevel(player, Skill.THIEVING) < BOOT_THIEVING_LEVEL) {
         event.handled = true;
@@ -2377,7 +2379,7 @@ const AXE_PICKUP_VARIANT = "an-axe-fit-for-a-king-talking-to-santiri-again-tryin
   api.onItemOnObject(handleItemOnObject, { noted: false });
   api.onItemOnItem(handleItemOnItem);
   api.onItemAction(handleItemAction);
-  api.onGroundItemPickup(handleGroundItemPickup);
+  api.onGroundItemPickup(handleGroundItemPickup, { atCast: true });
   api.onCustomEvent("magic:telekinetic-grab", handleTelekineticGrab);
   api.onObjectInteraction(handleObjectInteraction);
   api.onPlayerLogin(handleLogin);

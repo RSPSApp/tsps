@@ -7,6 +7,7 @@
  * player's messages follow Near-Reality's port.
  */
 const Guild = require("./Common.WarriorsGuild");
+const { refuseTelegrab } = require("../../items/NoTelegrab");
 
 const DOOR_STRENGTH = 50;
 const DOOR_PUSH_ANIMATION = 4188;
@@ -204,6 +205,7 @@ module.exports = function attachShotPut(pluginApi) {
   api.onObjectRoute(routeToLane);
   api.onObjectInteraction("Shot", { Throw: takeShot });
   api.onGroundItemPickup(keepShotsInTheRoom);
+  refuseTelegrab(api, (_player, groundItem) => LANES.some((lane) => lane.shot === groundItem.getItem().getId()));
   api.onItemOnItem("Ashes", "Pestle and mortar", grindAshes);
   api.onItemAction("Ground ashes", { "Dust-hands": dustHands });
 };

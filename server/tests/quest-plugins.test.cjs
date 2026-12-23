@@ -3119,6 +3119,7 @@ test('Blood Moon Castle gilded bookcase uses the eight House slots and places th
   let openedInterface = 0;
   let removedInterface = false;
   const slots = new Map();
+  const flags = [];
   api.getItemOnGroundManager = () => ({
     getGroundItem: () => null,
     registerLocation: (_player, item, location) => ground.push({ item, location }),
@@ -3142,6 +3143,7 @@ test('Blood Moon Castle gilded bookcase uses the eight House slots and places th
     getPacketSender: () => new Proxy({
       sendVarbit: (id, value) => slots.set(id, value),
       sendInterface: id => { openedInterface = id; },
+      sendInterfaceFlagsRange: (...args) => { flags.push(args); },
       sendInterfaceRemoval: () => { removedInterface = true; },
     }, { get: (target, key) => target[key] ?? (() => {}) }),
   };
@@ -3181,10 +3183,28 @@ test('Blood Moon Castle gilded bookcase uses the eight House slots and places th
   const widget = handlers.custom.get('player:widget-action').find(handler => handler.name === 'handleCastleBookWidgetAction');
   assert.ok(widget);
   const varbits = [15550, 15551, 15552, 15553, 15554, 15555, 15556, 15557];
+  // The books only have a Drag option, so the client can only send IF_BUTTOND, and only once the
+  // server has allowed it (rsprox 4288: IF_SETEVENTS_V2 962:5 slots 0-7 0x120000, then the drags).
+  const books = (962 << 16) | 5;
+  assert.deepEqual(flags.at(-1), [books, 0, 7, 0x120000, 1], 'the eight books can be dragged onto each other');
+  const drag = (sourceSlot, targetSlot, targetWidgetId = books) => {
+    const event = { player, packet: { type: 'widget_drag', sourceWidgetId: books, sourceSlot, sourceItemId: -1,
+      targetWidgetId, targetSlot, targetItemId: -1 }, handled: false };
+    widget(event);
+    return event;
+  };
+  const start = varbits.map(id => slots.get(id));
+  assert.equal(drag(3, 0).handled, true);
+  assert.deepEqual(varbits.map(id => slots.get(id)), [start[3], start[1], start[2], start[0], ...start.slice(4)],
+    'a dragged book swaps places with the one it lands on (rsprox 4288, tick 11343)');
+  drag(3, 0);
+  drag(0, 9);
+  drag(0, 1, (962 << 16) | 6);
+  assert.deepEqual(varbits.map(id => slots.get(id)), start, 'a drop beside the books moves nothing');
   for (let index = 0; index < 8; index++) {
     if (slots.get(varbits[index]) === index + 1) continue;
     const other = varbits.findIndex(id => slots.get(id) === index + 1);
-    for (const slot of [index, other]) widget({ player, packet: { type: 'widget_action', groupId: 962, slot }, handled: false });
+    drag(other, index);
   }
   assert.deepEqual(varbits.map(id => slots.get(id)), [1, 2, 3, 4, 5, 6, 7, 8]);
   assert.equal(slots.get(15525), 2, 'the cache varbit reveals the solved bookcase and passage');
@@ -3346,10 +3366,11 @@ test('Blood Moon Castle new-moon key requires the corpse syringe, weapon statues
     adds: (id, amount) => { items.set(id, (items.get(id) ?? 0) + amount); return true; },
     deleteNumber: (id, amount) => { const count = items.get(id) ?? 0; if (count < amount) return false; items.set(id, count - amount); return true; },
   };
+  const messages = [];
   const player = {
     getAttribute: key => attrs.get(key), setAttribute: (key, value) => attrs.set(key, value),
     getInventory: () => inventory, getUsername: () => 'newmoon', getDisplayName: () => 'newmoon', getPrivateArea: () => null,
-    sendMessage() {}, getPacketSender: () => new Proxy({ sendVarbit: (id, value) => varbits.set(id, value) },
+    sendMessage: text => messages.push(text), getPacketSender: () => new Proxy({ sendVarbit: (id, value) => varbits.set(id, value) },
       { get: (target, key) => target[key] ?? (() => {}) }),
   };
   quest.setStage(player, 40);
@@ -3378,8 +3399,9 @@ test('Blood Moon Castle new-moon key requires the corpse syringe, weapon statues
     assert.ok(index >= 0, `the prompt offers ${option}`);
     prompt.options[index + 1]();
   };
-  const useOn = (itemId, id, x, y) => {
-    const event = { player, itemId, objectId: id, definition: { id }, location: { x, y, z: 0 }, handled: false };
+  // `definition` is what the player sees of the loc: a statue without a weapon shows as 61746 (UseItemPacketListener).
+  const useOn = (itemId, id, x, y, seen = id) => {
+    const event = { player, itemId, objectId: id, definition: { id: seen }, location: { x, y, z: 0 }, handled: false };
     onObject(event);
     assert.equal(event.handled, true, `item ${itemId} on Castle object ${id} was handled`);
   };
@@ -3439,10 +3461,16 @@ test('Blood Moon Castle new-moon key requires the corpse syringe, weapon statues
   prompt.options[7](); // battleaxe
   click(61741, 2579, 7382);
   prompt.options[5](); // second mace, as in the captured armoury puzzle
-  useOn(33759, 61743, 2577, 7380);
-  useOn(33760, 61744, 2569, 7386);
-  useOn(33760, 61745, 2569, 7380);
-  useOn(33757, 61742, 2565, 7386);
+  useOn(33759, 61743, 2577, 7380, 61746);
+  assert.equal(messages.at(-1), 'You give the statue a battleaxe.');
+  useOn(33760, 61744, 2569, 7386, 61746);
+  assert.equal(items.get(33760), 1, 'the mace is on the statue');
+  useOn(33760, 61744, 2569, 7386, 61749);
+  assert.equal(messages.at(-1), 'That statue already has a weapon.');
+  assert.equal(items.get(33760), 1, 'an armed statue takes no second mace');
+  useOn(33760, 61745, 2569, 7380, 61746);
+  useOn(33757, 61742, 2565, 7386, 61746);
+  assert.equal(messages.at(-1), 'You give the statue a sword and hear a click come from the nearby chest as you do so.');
   assert.deepEqual([15545, 15546, 15547, 15548].map(id => varbits.get(id)), [1, 1, 1, 1],
     'the four cache varbits mark the correct mirrored weapons in place');
   click(61685, 2570, 7380);

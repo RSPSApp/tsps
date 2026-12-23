@@ -21,6 +21,7 @@ const { WeaponInterfaceManager } = require("../dist/game/content/combat/WeaponIn
 const Common = require("../plugins/bosses/yama/Common.Yama");
 const Domain = require("../plugins/bosses/yama/Domain.Yama");
 const Fight = require("../plugins/bosses/yama/Fight.Yama");
+const Glyphs = require("../plugins/bosses/yama/Glyphs.Yama");
 const Hazards = require("../plugins/bosses/yama/Hazards.Yama");
 const Hits = require("../plugins/bosses/yama/Hits.Yama");
 const Progress = require("../plugins/achievements/combatachievements/Progress.CombatAchievements");
@@ -946,7 +947,7 @@ function landed(pilot, each = () => {}) {
   return hit;
 }
 
-test("an attack that beats the player's defence poisons from 20 the tick after it lands, blocked to a 0 or not (rsprox 788, 3284)", (t) => {
+test("a cast that beats the player's defence poisons from 20 the tick after it lands, blocked to a 0 or not (rsprox 788, 3284)", (t) => {
   t.mock.method(core.AccuracyFormulasDpsCalc, "rollAccuracy", () => true);
   const client = login(t);
   const pilot = new Pilot(client, { immune: false });
@@ -970,6 +971,48 @@ test("an attack that misses doesn't poison", (t) => {
     assert.equal(client.player.getPoisonDamage(), 0, `attack ${i}`);
   }
 });
+
+test("a swing poisons as it starts, a tick before it lands, unless it misses (rsprox 241/900090 ticks 273, 305, 383, 415)", (t) => {
+  let accurate = true;
+  t.mock.method(core.AccuracyFormulasDpsCalc, "rollAccuracy", () => accurate);
+  const client = login(t);
+  const pilot = new Pilot(client, { immune: false });
+  pilot.close = true;
+  const swing = () => client.player.getCombat().getHitQueue().pendingHits.find(({ hit }) => hit.__yamaStrike?.style === "melee")?.hit;
+  for (let i = 0; i < 8; i++) {
+    accurate = i % 2 === 0;
+    pilot.until(() => !swing());
+    client.player.setPoisonDamage(0);
+    // A cast before he has come near poisons too, but a tick after it lands.
+    pilot.until(() => { if (!swing()) client.player.setPoisonDamage(0); return swing(); });
+    const hit = swing();
+    assert.equal(hit.isAccurate(), accurate);
+    assert.equal(client.player.getPoisonDamage(), accurate ? POISON : 0, `swing ${i}, still to land`);
+    client.player.setPoisonDamage(0);
+    pilot.play(2);
+    assert.notEqual(swing(), hit, "landed");
+    assert.equal(client.player.getPoisonDamage(), 0, `swing ${i}, not again as it lands`);
+  }
+});
+
+for (const [slip, element] of [["rockfall", "fire"], ["spike", "shadow"]]) {
+  test(`phase 1's ${slip} poisons from 20 the tick after it hurts, and not when a glyph takes it (rsprox 241/900090 ticks 223, 255)`, (t) => {
+    // His standard attacks miss, so that only the special can poison.
+    t.mock.method(core.AccuracyFormulasDpsCalc, "rollAccuracy", () => false);
+    const client = login(t);
+    const pilot = new Pilot(client, { immune: false });
+    const blocked = t.mock.method(Glyphs, "blocked");
+    const taken = () => blocked.mock.calls.filter(({ arguments: [fight, by] }) => fight === pilot.fight && by === element).length;
+    pilot.until(() => taken() > 0).play(2);
+    assert.equal(client.player.getPoisonDamage(), 0, "a glyph took it");
+    pilot.slip = slip;
+    pilot.until(() => pilot.slipped);
+    assert.equal(pilot.fight.phase, 1);
+    assert.equal(client.player.getPoisonDamage(), 0, "not yet");
+    pilot.play(1);
+    assert.equal(client.player.getPoisonDamage(), POISON);
+  });
+}
 
 test("an attack that a glyph takes doesn't poison (rsprox 788 tick 25476)", (t) => {
   t.mock.method(core.AccuracyFormulasDpsCalc, "rollAccuracy", () => true);

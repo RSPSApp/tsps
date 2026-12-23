@@ -78,6 +78,7 @@ module.exports = function registerTaleOfTheRighteousQuest(api) {
     Skill,
   } = api.core;
   const { registerQuest, refreshQuestList, startTranscript } = require("../QuestRuntime");
+  const scenes = require("../QuestScenes").createQuestScenes(api);
 
   const PAGE = "Tale of the Righteous";
   const START_HOOK = "quest:tale-of-the-righteous:start";
@@ -202,6 +203,11 @@ module.exports = function registerTaleOfTheRighteousQuest(api) {
   });
   /** Players who have just attached the rope and are being asked to enter. */
   const pendingCreviceEntry = new WeakSet();
+
+  /** Players for whom the team is leaving right now, and when: ticks from the end of Duffy's last line. */
+  const leaving = new WeakSet();
+  const TEAM_GONE_TICKS = 2;
+  const SCREEN_BACK_TICKS = 3;
 
   const held = (player, itemId) => player.getInventory().getAmount(itemId) > 0;
 
@@ -345,7 +351,7 @@ module.exports = function registerTaleOfTheRighteousQuest(api) {
       if (stage === STAGE_PERMISSION && text === "Alright, I'll start there.") {
         quest.setStage(player, STAGE_DUFFY_TOLD);
       } else if (stage === STAGE_ALTAR_INSPECTED && text === "Well in that case, we'll go take a look.") {
-        quest.setStage(player, STAGE_DUFFY_RETURNED);
+        event.after = () => sendTeamToCave(player);
       } else if (stage === STAGE_DUFFY_RETURNED && String(text).includes("I'd recommend you talk to Gnosi")) {
         quest.setStage(player, STAGE_DUFFY_CAVE);
       }
@@ -356,6 +362,23 @@ module.exports = function registerTaleOfTheRighteousQuest(api) {
         quest.setStage(player, STAGE_GNOSI_TOLD);
       }
     }
+  }
+
+  /** Duffy, Gnosi and the historian leave for the cave behind a black screen, once his last line is continued. */
+  function sendTeamToCave(player) {
+    if (quest.getStage(player) !== STAGE_ALTAR_INSPECTED || leaving.has(player)) return;
+    const movement = player.getMovementQueue().reset().setBlockMovement(true);
+    const hold = movement.getBlockMovementGeneration();
+    leaving.add(player);
+    scenes.fade(player, true);
+    scenes.later(player, TEAM_GONE_TICKS, () => {
+      if (quest.getStage(player) === STAGE_ALTAR_INSPECTED) quest.setStage(player, STAGE_DUFFY_RETURNED);
+    });
+    scenes.later(player, SCREEN_BACK_TICKS, () => {
+      leaving.delete(player);
+      if (movement.getBlockMovementGeneration() === hold) movement.setBlockMovement(false);
+      scenes.fade(player, false);
+    });
   }
 
   function handleAction(event) {

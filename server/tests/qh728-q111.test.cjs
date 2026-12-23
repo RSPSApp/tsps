@@ -149,12 +149,19 @@ function makePlayer() {
     setRunEnergy: noop,
     sendMessage: (text) => messages.push(text),
     isRegistered: () => true,
+    getMovementQueue: () => movement,
     isPlayer: () => true,
     isNpc: () => false,
     isPlayerBot: () => false,
   };
   return player;
 }
+
+/** The delays themselves are played with real packets in tale-of-the-righteous-duffy-leaves.test.cjs. */
+class InstantTask {
+  constructor(key, ticks, run) { this.run = run; }
+}
+const movement = { reset: () => movement, setBlockMovement: () => movement, getBlockMovementGeneration: () => 0 };
 
 function harness() {
   const events = new Map();
@@ -196,7 +203,7 @@ function harness() {
     return npc;
   };
   const api = new Proxy({
-    core: { ...core, CountdownTask: undefined, TaskManager: undefined },
+    core: { ...core, CountdownTask: InstantTask, TaskManager: { submit: (task) => task.run(), cancelTasks: noop } },
     persistAttribute: noop,
     registerArea: noop,
     onNpcDialogueVariant: (handler) => variants.push(handler),
@@ -238,7 +245,11 @@ function harness() {
       h.emit('npc-dialogue:action', event);
       return event;
     },
-    line(npcId, text) { h.emit('npc-dialogue:line', { player, npcId, text }); },
+    line(npcId, text) {
+      const event = { player, npcId, text };
+      h.emit('npc-dialogue:line', event);
+      event.after?.();
+    },
     hook(npcId, hook = START_HOOK) { h.emit('npc-dialogue:hook', { player, npcId, hook }); },
     choice(npcId, option) { h.emit('npc-dialogue:choice', { player, npcId, option }); },
     object(objectId) {

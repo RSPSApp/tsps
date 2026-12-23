@@ -84,3 +84,18 @@ ticks with `rumbling` (1678, range 6) at x+1 of the tile it leaves, and 2 ticks 
 the last step it is replaced by loc 32505 at (1200, 9953). Both actions face (x+1, y+1)
 of the boulder's origin.
 This is not a new full-quest playthrough or a claim of retail instance parity.
+
+## Public recordings: Duffy's team leaves for the cave
+
+Three recordings (normal worlds, revision 243) agree. "Well in that case, we'll go take a look." is continued, the chat closes and the screen
+fades to black; two ticks later varbit 6358 is 12 and Duffy, Gnosi and the historian are gone; one tick after that the screen fades back in
+and `busy` (12393) ends.
+
+| | black | team gone | back |
+| --- | --- | --- | --- |
+| [44d8e050](https://rsprox.com/recordings/44d8e050b28d435994838b4c3f8d6dbf/?from=1573&to=1584#t1577) | t1577 | t1579 | t1580 |
+| [4489e72b](https://rsprox.com/recordings/4489e72b748545f59b1bfe4957adf49f/?from=3213&to=3224#t3217) | t3217 | t3219 | t3220 |
+| [d5c9e001](https://rsprox.com/recordings/d5c9e001d17c4dc9b85964168fe95575/?from=70&to=81#t74) | t74 | t76 | t77 |
+
+`busy` is on during the whole talk on live; ours sends none, but holds the player from the fade out to the fade in. A player who leaves
+before that line is continued hears it again (inferred). Covered by `server/tests/tale-of-the-righteous-duffy-leaves.test.cjs`.

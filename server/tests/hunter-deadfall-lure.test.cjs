@@ -84,3 +84,35 @@ test('deadfalls still lure pyre foxes in Avium Savannah and kebbits in Piscatori
   assert.equal(lures(t, 1613, 3002, core.NpcIdentifiers.PYRE_FOX), 'luring');
   assert.equal(lures(t, 2306, 3541, core.NpcIdentifiers.WILD_KEBBIT), 'luring');
 });
+
+test('a missed deadfall shows the failing boulder for 3 ticks, then can be set again at once', t => {
+  // At the level each needs: a higher one can stop missing altogether.
+  for (const [x, y, npcId, level] of [[1613, 3002, core.NpcIdentifiers.PYRE_FOX, 57], [2306, 3541, core.NpcIdentifiers.WILD_KEBBIT, 23]]) {
+    t.mock.method(core.PathFinder, 'calculateWalkRoute', () => {});
+    t.mock.method(Math, 'random', () => 0.9999);
+    const trap = deadfallAt(t, x, y), p = trap.player;
+    const bait = [core.ItemIdentifiers.JERBOA_TAIL, 1];
+    p.getSkillManager().setCurrentLevels(core.Skill.HUNTER, level);
+    trap.bait = { id: bait[0], amount: bait[1] };
+    nearbyNpcs = [prey(npcId, trap.location.clone().add(1, 0))];
+    H.tick = trap.next;
+    Traps.process();
+    const step = () => { tick(); Traps.process(); };
+    step();
+    const loc = () => trap.objects.map(o => core.CacheDefinitions.getLocNames().get(o.getId())).join();
+    nearbyNpcs = [];
+    for (let i = 0; i < 3; i++) {
+      assert.equal(loc(), 'hunting_deadfall_failing', `tick ${i} after the miss`);
+      step();
+    }
+    assert.equal(H.traps.has(trap), false);
+    const left = core.World.getItems().filter(item => item.getItem().getId() === bait[0] && item.getPosition().equals(trap.location));
+    assert.equal(left.length, 1, 'the bait lies there');
+
+    p.getInventory().adds(core.ItemIdentifiers.LOGS, 1);
+    Traps.lay(p, 'deadfall', trap.base.getLocation(), trap.base);
+    for (let i = 0; i < 3; i++) tick();
+    assert.equal([...H.traps].filter(entry => entry.player === p && entry.state === 'idle').length, 1);
+    H.traps.clear();
+  }
+});

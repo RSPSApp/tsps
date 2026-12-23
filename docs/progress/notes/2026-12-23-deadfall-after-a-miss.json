@@ -1,0 +1,7 @@
+{
+  "item": "Skills/Hunter",
+  "note": "2026-12-23, branch fix/deadfall-after-a-miss: a deadfall that misses shows its failing loc for 3 ticks and is then the bare boulder, free to set again at once (rsprox 242/911691 tick 8757, 242/920303 tick 17415, 242/920514 tick 5150). Ours: pyre foxes the same, and the bait is left where the trap was. Verified by server/tests/hunter-deadfall-lure.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/tests/hunter-deadfall-lure.test.cjs"
+  ]
+}

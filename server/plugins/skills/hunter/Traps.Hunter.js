@@ -13,7 +13,8 @@ const { H, ANIM, level, requireLevel, hasTool, distance, nearby, active, availab
 const TIMER_SCRIPT = 5474;
 const TIMER_ID = 4;
 const TIMER_COLOURS = { idle: 16765184, caught: 2031427, failed: 16711696 };
-// A caught or missed creature shows the trapping/failing loc this many ticks before the full or failed one.
+// A caught or missed creature shows the trapping/failing loc this many ticks before the full or failed one, unless its
+// trap data sets failingTicks for a miss.
 const CLOSING_TICKS = 2;
 // Reset lays the trap again three ticks after the dismantle (captures 1108, 1871, 4002).
 const RESET_LAY_TICKS = 3;
@@ -581,8 +582,8 @@ function attempt(trap) {
   releasePrey(trap);
   const closing = closingLoc(trap, creature, success);
   if (closing) {
-    trap.closing = { due: H.tick + CLOSING_TICKS, success, creature };
     const def = H.data.traps[trap.kind];
+    trap.closing = { due: H.tick + (success ? CLOSING_TICKS : def.failingTicks ?? CLOSING_TICKS), success, creature };
     // A miss on a net trap also plays the trapping sound on the failing loc's tile when that isn't the net's.
     setState(trap, "closing", null, closing);
     const at = trap.objects.at(-1).getLocation();
@@ -600,7 +601,7 @@ function attempt(trap) {
 /** The loc a trap shows while it closes: the cache's trapping/catching loc of the catch, or the trap's failing loc. */
 function closingLoc(trap, creature, success) {
   const def = H.data.traps[trap.kind];
-  if (!success) return creature.npc === H.core.NpcIdentifiers.PYRE_FOX ? null : def.failing ?? null;
+  if (!success) return def.failing ?? null;
   const full = H.core.CacheDefinitions.getLocNames().get(creature.caught) ?? "";
   const stage = full.replace(/_full_/, full.startsWith("hunting_sapling_") ? "_catching_" : "_trapping_");
   if (stage === full) return null;
@@ -645,7 +646,12 @@ function process() {
       if (trap.closing && H.tick >= trap.closing.due) {
         const { success, creature } = trap.closing;
         trap.closing = null;
-        if (!success && H.data.traps[trap.kind].freeOnMiss) { remove(trap); continue; }
+        if (!success && H.data.traps[trap.kind].freeOnMiss) {
+          // Ours: the bait is left where the trap was, as when a trap collapses.
+          drop(trap.player, returnedItems(trap), trap.location, trap.area);
+          remove(trap);
+          continue;
+        }
         setState(trap, success ? "caught" : "failed", success ? creature : null);
         if (success) trapSound(trap, H.data.traps[trap.kind].fullSound);
       }

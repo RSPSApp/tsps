@@ -115,6 +115,9 @@ butterflies and moths 95, 1634, 3279, 4051; herbiboar 127, 552, 554, 1858; bird 
 - A catch shows the creature's trapping loc (the cache's `_full_` loc renamed `_trapping_`, or
   `_catching_` for saplings; box traps add the side opposite the one the creature came from) and a miss the failing
   loc, with the trap's sound; the full or failed loc follows two ticks later. No message is sent.
+  A missed deadfall shows its failing loc for 3 ticks, then the bare boulder, free to set again (rsprox 242/911691
+  tick 8757, set again at 8774; 242/920303 tick 17415; 242/920514 tick 5150; kebbits, other players' traps). Ours:
+  pyre foxes the same, as no recording has one missed, and the bait is left where the trap was.
   Since the 7 October 2026 update a missed net trap then stands as the cache's `hunting_sapling_up_reset_<colour>`
   and `hunting_sapling_net_reset_<colour>` locs (Dismantle, Reset) two ticks after the failing loc (rsprox
   241/911545 tick 1969 to 1971, 242/911710 6882 to 6884, 242/912180 1566 to 1568; all normal members worlds). The

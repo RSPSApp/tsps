@@ -33,7 +33,10 @@ function build(core) {
       fail: loc("hunting_boxtrap_failed"), animation: 5208, ...BOX },
     magic: { level: 71, item: I.MAGIC_BOX, lureRange: 2, idle: O.MAGIC_BOX, fail: O.MAGIC_BOX_FAILED, animation: 5212 },
     deadfall: { level: 23, idle: loc("hunting_deadfall_trap"), fail: loc("hunting_deadfall_boulder"), setting: loc("hunting_deadfall_setting"),
-      failing: loc("hunting_deadfall_failing"), animation: 5212, knife: true, logs: true, max: 2, layTicks: 1, keepsAnimation: true,
+      // A miss: the failing loc for 3 ticks, then the bare boulder (rsprox 242/911691 tick 8757, set again at 8774;
+      // 242/920303 tick 17415; 242/920514 tick 5150). All three are kebbits; no recording has a pyre fox's miss, and
+      // the cache has the one failing loc.
+      failing: loc("hunting_deadfall_failing"), failingTicks: 3, freeOnMiss: true, animation: 5212, knife: true, logs: true, max: 2, layTicks: 1, keepsAnimation: true,
       // What the catch completes comes before the dismantle lines (rsprox captures 1105, 1108, 1757: 22 of 23).
       successBeforeLines: true, layMessage: "You begin setting up a trap.", laySound: 2645, dismantle: 5212, trappingSound: 2631,
       // rsprox captures (20261112T001359 tick 36, rev 242; rsprox.net 1108 ticks 17710, 18947): Set-trap

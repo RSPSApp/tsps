@@ -228,6 +228,9 @@ test('registered Mountain Daughter start after actual rope entry', async t => {
     assert.equal(quest.getStage(f.p),10);
     f.p.getPacketSender().sendInterfaceRemoval();f.p.getDialogueManager().reset();
     assert.equal(crossRockslide(f),true);
+    // rsprox.com a35486c4 t884-t900: the guard says his two lines, then the climb starts.
+    for(let i=0;i<20&&f.p.getDialogueManager().isActive();i++) {f.p.getDialogueManager().advance();core.World.process();}
+    for(let i=0;i<4;i++) core.World.process();
     // Live climbs keep the rockslide column and land one tile past it (t21183: 2761,3660 -> 2761,3657).
     assert.equal(f.p.getLocation().getY(),3660);
     assert.ok([2760,2761].includes(f.p.getLocation().getX()));

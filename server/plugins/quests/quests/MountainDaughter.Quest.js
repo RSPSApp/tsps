@@ -45,12 +45,10 @@
  * - The transcript's "another corpse" and "rock already split" flavour steps
  *   are unreachable (one corpse and one rock are issued, and re-taking after a
  *   drop would otherwise soft-lock); a dropped half a rock can be mined again.
- * - Crossing the lake moves the player to the tiles live lands on (rsprox 105827)
- *   with live's animations, but in one step rather than live's exact-move and
- *   walk frames; the flat-stone fall lands on the north shore without the wade.
+ * - The lake, rope and rockslide crossings are in mountaindaughter/Crossings.MountainDaughter.js.
  *   Both lair exits return to the surface cave mouth.
- * - The 'tree bar' and 'plant your staff' wordings are the wiki transcript's;
- *   live says 'tree bark' and names the pole. They need a dumper fix.
+ * - The crossings' messages are live's; the wiki transcript's 'tree bar' and 'plant your staff'
+ *   differ and need a dumper fix.
  * - Other skill requirements are not enforced (no failed-check dialogue exists
  *   in the transcript). The rope-entry refusal uses local descriptive wording.
  * - Journal lines are written here (the wiki publishes no journal text).
@@ -76,6 +74,7 @@ module.exports = function registerMountainDaughterQuest(api) {
   } = api.core;
   const { registerQuest, refreshQuestList, startTranscript } = require("../QuestRuntime");
   const Woodcutting = require("../../skills/Woodcutting.plugin");
+  const crossings = require("../mountaindaughter/Crossings.MountainDaughter")(api);
 
   // ==========================================================================
   // Ids and tiles
@@ -93,6 +92,7 @@ module.exports = function registerMountainDaughterQuest(api) {
   const STAGE_COMPLETE = 70;
 
   const PAGE = "Mountain Daughter";
+  const GUARD_PAGE = "Guard (Mountain Camp)";
   const FREMENNIK_TRIALS_KEY = "fremennik_trials";
   const THRONE_OF_MISCELLANIA_KEY = "throne_of_miscellania";
   /** Chathead placeholder for scenery transcripts; they only carry message/player lines. */
@@ -189,6 +189,7 @@ module.exports = function registerMountainDaughterQuest(api) {
   const TENT_DOOR_X = { [ObjectIdentifiers.TENT_DOOR_6]: 2799, [ObjectIdentifiers.TENT_DOOR_7]: 2800 };
   const TENT_GUARD_NPC_ID = 1371; // the camp's Guard
   const LEAVE_TENT_STEP = "leave-tent";
+  const CLIMB_ROCKSLIDE_STEP = "climb-rockslide";
   const IGNORE_CLIPPING_FLAG = "movement:ignore-clipping"; // MovementQueue.IGNORE_CLIPPING_FLAG
   /** The flap a player is on the way out through, while the guard talks. */
   const leavingTent = new WeakMap();
@@ -202,21 +203,11 @@ module.exports = function registerMountainDaughterQuest(api) {
 
   // Landing tiles are the recorder's tiles in rsprox 105827 (rev 242, 2026-11-06).
   const ROCKSLIDE_TILE = new Location(2760, 3658, 0);
-  /** The rope boulder (2765,3666): t21598 lands on 2766,3663 (from 2766,3665). */
-  const CAMP_DROP_TILE = new Location(2766, 3663, 0);
   const CAMP_ENTRY_AGILITY_LEVEL = 10;
-  /** The rockslide: t21183 climbs from 2761,3660 to 2761,3657 (x kept). */
-  const CAMP_SIDE_Y = 3660;
-  const OUTSIDE_SIDE_Y = 3657;
   /** Back to shore over the flat stones with a plank: t20976 lands on 2772,3678. */
   const SHORE_TILE = new Location(2772, 3678, 0);
-  /** Falling off the flat stone without a plank: t23449-t23457 wades to 2776,3699. */
-  const NORTH_SHORE_TILE = new Location(2776, 3699, 0);
-  const ISLAND_ONE_TILE = new Location(2772, 3684, 0);
-  const ISLAND_TWO_TILE = new Location(2773, 3691, 0);
   /** The clump of rocks (2773,3688) stands in the lake: the north end of island one is two tiles off, with water between. */
   const CLUMP_APPROACH_RANGE = 2;
-  const ISLAND_THREE_TILE = new Location(2778, 3691, 0);
   const CORPSE_TILE = new Location(2784, 10078, 0);
   const KENDAL_TILE = new Location(2788, 10081, 0);
   /** Cave entrance 2809,3703 -> 2807,10104 (t23496); cave exit -> 2808,3703 (t23790). */
@@ -224,12 +215,8 @@ module.exports = function registerMountainDaughterQuest(api) {
   const CAVE_MOUTH_TILE = new Location(2808, 3703, 0);
 
   // Animations seen in rsprox 105827.
-  const TREE_CLIMB_SEQ = 1765; // t20728
-  const POLE_VAULT_SEQ = 1766; // t20744
-  const CROUCH_SEQ = 1767; // mud (t20665), plank (t20755), rope (t21597), cairn (t24417)
+  const CROUCH_SEQ = 1767; // cairn (t24417)
   const BURY_SEQ = 1768; // t24402
-  const ROPE_DROP_SEQ = 1772; // t21598
-  const ROCKSLIDE_CLIMB_SEQ = 839; // t21183
 
   // Varp 423's other varbits (cache: 261-274 share it with the stage, 260). Live sets them
   // through the quest (rsprox 105827 t20719-t24421); the client draws the burial site from 273.
@@ -299,8 +286,8 @@ module.exports = function registerMountainDaughterQuest(api) {
 
   /** "ok" | "broken" | "bad": the item used on the clump of rocks. */
   const clumpUse = new WeakMap();
-  /** "yes" | "no": whether a plank was used on the flat stones. */
-  const plankUse = new WeakMap();
+  /** The rockslide climb a player is about to make, while the guard talks. */
+  const climbing = new WeakMap();
   /** True while the white pearl's Eat action plays the fruit transcript. */
   const pearlEaten = new WeakSet();
 
@@ -606,10 +593,6 @@ module.exports = function registerMountainDaughterQuest(api) {
         return clumpUse.get(player) === "ok";
       case "gPOlgk":
         return clumpUse.get(player) === "bad";
-      case "nE3LdB":
-        return plankUse.get(player) === "yes";
-      case "3DNRiT":
-        return plankUse.get(player) === "no";
       // Diplomacy chain.
       case "9qwT9e":
         return relationsOf(player) < 30;
@@ -844,6 +827,13 @@ module.exports = function registerMountainDaughterQuest(api) {
         if (has(player, WHITE_PEARL_ITEM_ID)) player.getInventory().deleteNumber(WHITE_PEARL_ITEM_ID, 1);
         if (!has(player, WHITE_PEARL_SEED_ITEM_ID)) give(player, WHITE_PEARL_SEED_ITEM_ID);
         return;
+      case CLIMB_ROCKSLIDE_STEP: {
+        const climb = climbing.get(player);
+        climbing.delete(player);
+        event.handled = true;
+        if (climb && stillAt(player, climb.from)) crossings.climbRockslide(player, climb.column, climb.entering);
+        return;
+      }
       case LEAVE_TENT_STEP: {
         const flap = leavingTent.get(player);
         leavingTent.delete(player);
@@ -1048,25 +1038,7 @@ module.exports = function registerMountainDaughterQuest(api) {
       player.sendMessage(`You need an Agility level of ${CAMP_ENTRY_AGILITY_LEVEL} to climb down here.`);
       return;
     }
-    // Live: crouch to tie it, drop down the slope a tick later, the rope comes loose on landing
-    // (t21597 rope tied, t21598 exact move to 2766,3663, t21602 rope loose). The rope is kept.
-    animate(player, CROUCH_SEQ);
-    player.sendMessage("You tie the rope around the boulder and prepare to climb down.");
-    const start = player.getLocation().clone();
-    const hold = lockMovement(player);
-    let dropped = false;
-    later(player, 1, () => {
-      if (!stillAt(player, start)) return;
-      dropped = true;
-      player.moveTo(CAMP_DROP_TILE);
-      animate(player, ROPE_DROP_SEQ);
-    });
-    TaskManager.submit(new CountdownTask(player, 5, () => {
-      unlockMovement(player, hold);
-      if (dropped && player.isRegistered?.() !== false && stillAt(player, CAMP_DROP_TILE)) {
-        player.sendMessage("You pull on the rope and miraculously, it comes loose.");
-      }
-    }));
+    crossings.climbDownRope(player);
   }
 
   function climbRockslide(event) {
@@ -1077,32 +1049,30 @@ module.exports = function registerMountainDaughterQuest(api) {
     const entering = player.getLocation().getY() < ROCKSLIDE_TILE.getY();
     // The rockslide is 2 tiles wide (2760-2761); the climb keeps the column the player stands in.
     const column = Math.min(ROCKSLIDE_TILE.getX() + 1, Math.max(ROCKSLIDE_TILE.getX(), player.getLocation().getX()));
-    const landing = new Location(column, entering ? CAMP_SIDE_Y : OUTSIDE_SIDE_Y, 0);
-    if (stage >= STAGE_COMPLETE) {
-      playVariant(player, GUARD_ENTRANCE_NPC_ID, "guard-at-entrance-to-mountain-camp-climbing-over-the-rockslide-entering-or-exiting-after-mountain-daughter-quest");
-    } else if (stage >= STAGE_STARTED) {
-      playVariant(
-        player,
-        GUARD_ENTRANCE_NPC_ID,
-        entering
-          ? "guard-at-entrance-to-mountain-camp-climbing-over-the-rockslide-entering-during-mountain-daughter-quest"
-          : "guard-at-entrance-to-mountain-camp-climbing-over-the-rockslide-exiting-before-or-during-mountain-daughter-quest"
-      );
-    } else {
-      playVariant(player, GUARD_ENTRANCE_NPC_ID, "guard-at-entrance-to-mountain-camp-climbing-over-the-rockslide-entering-before-mountain-daughter-quest");
+    if (stage < STAGE_STARTED) {
+      startTranscript(api, player, GUARD_ENTRANCE_NPC_ID, GUARD_PAGE, "guard-at-entrance-to-mountain-camp-climbing-over-the-rockslide-entering-before-mountain-daughter-quest");
       return;
     }
-    animate(player, ROCKSLIDE_CLIMB_SEQ);
-    player.moveTo(landing);
+    const says = stage >= STAGE_COMPLETE ? "entering-or-exiting-after-mountain-daughter-quest"
+      : entering ? "entering-during-mountain-daughter-quest" : "exiting-before-or-during-mountain-daughter-quest";
+    // The guard has his say first, and the climb follows once it is continued (a35486c4 t897-t900).
+    climbing.set(player, { from: player.getLocation().clone(), column, entering });
+    startTranscript(api, player, GUARD_ENTRANCE_NPC_ID, GUARD_PAGE, `guard-at-entrance-to-mountain-camp-climbing-over-the-rockslide-${says}`,
+      (steps) => [...steps, { type: "action", id: CLIMB_ROCKSLIDE_STEP }]);
   }
 
   function digMud(event) {
     const { player } = event;
     event.handled = true;
     if (has(player, MUD_ITEM_ID)) return;
-    animate(player, CROUCH_SEQ);
-    playVariant(player, SCENERY_SPEAKER_NPC_ID, "crisis-the-shining-pool-gathering-the-mud");
-    give(player, MUD_ITEM_ID);
+    if (freeSlots(player) <= 0) {
+      player.getInventory().full();
+      return;
+    }
+    crossings.digMud(player, () => {
+      if (has(player, MUD_ITEM_ID) || !give(player, MUD_ITEM_ID)) return;
+      playVariant(player, SCENERY_SPEAKER_NPC_ID, "crisis-the-shining-pool-gathering-the-mud");
+    });
   }
 
   /**
@@ -1147,9 +1117,7 @@ module.exports = function registerMountainDaughterQuest(api) {
       playVariant(player, SCENERY_SPEAKER_NPC_ID, "crisis-the-shining-pool-attempting-to-climbing-the-slippery-tree");
       return;
     }
-    playVariant(player, SCENERY_SPEAKER_NPC_ID, "crisis-using-the-mud-on-the-tree-climbing-the-tree");
-    animate(player, TREE_CLIMB_SEQ);
-    player.moveTo(ISLAND_ONE_TILE);
+    crossings.climbTree(player);
   }
 
   function useMudOnTree(event) {
@@ -1159,7 +1127,7 @@ module.exports = function registerMountainDaughterQuest(api) {
     if (flag(player, MUD_ATTRIBUTE)) return;
     player.getInventory().deleteNumber(MUD_ITEM_ID, 1);
     setFlag(player, MUD_ATTRIBUTE, true);
-    playVariant(player, SCENERY_SPEAKER_NPC_ID, "crisis-using-the-mud-on-the-tree");
+    player.sendMessage("Great, now the tree bark isn't slippery anymore!"); // a35486c4 t527
   }
 
   function useItemOnClump(event) {
@@ -1167,9 +1135,12 @@ module.exports = function registerMountainDaughterQuest(api) {
     if (objectId !== CLUMP_OF_ROCKS_OBJECT_ID) return;
     const use = isBrokenPole(itemId) ? "broken" : isPoleOrStaff(itemId) ? "ok" : "bad";
     event.handled = true;
+    if (use === "ok") {
+      crossings.vaultRocks(player, toolWord(itemId));
+      return;
+    }
     clumpUse.set(player, use);
     playVariant(player, SCENERY_SPEAKER_NPC_ID, "crisis-using-the-mud-on-the-tree-jumping-across-the-clump-of-rocks");
-    if (use === "ok") vaultClump(player);
     if (use === "bad") player.moveTo(SHORE_TILE);
   }
 
@@ -1183,24 +1154,24 @@ module.exports = function registerMountainDaughterQuest(api) {
     if (objectId !== CLUMP_OF_ROCKS_OBJECT_ID) return;
     event.handled = true;
     const equipped = player.getEquipment().get(Equipment.WEAPON_SLOT)?.getId?.();
-    const use = isPoleOrStaff(equipped) || hasPoleOrStaff(player) ? "ok" : "bad";
-    clumpUse.set(player, use);
+    const tool = isPoleOrStaff(equipped) ? equipped : heldPoleOrStaff(player);
+    if (tool !== null) {
+      crossings.vaultRocks(player, toolWord(tool));
+      return;
+    }
+    clumpUse.set(player, "bad");
     playVariant(player, SCENERY_SPEAKER_NPC_ID, "crisis-using-the-mud-on-the-tree-jumping-across-the-clump-of-rocks");
-    if (use === "ok") vaultClump(player);
-    else player.moveTo(SHORE_TILE);
+    player.moveTo(SHORE_TILE);
   }
 
-  function vaultClump(player) {
-    animate(player, POLE_VAULT_SEQ);
-    player.moveTo(ISLAND_TWO_TILE);
-  }
+  const toolWord = (itemId) => (/staff/i.test(itemName(itemId)) ? "staff" : "pole");
 
-  function hasPoleOrStaff(player) {
+  function heldPoleOrStaff(player) {
     for (const item of player.getInventory().getItems()) {
       const itemId = item?.getId?.();
-      if (Number.isInteger(itemId) && itemId >= 0 && isPoleOrStaff(itemId)) return true;
+      if (Number.isInteger(itemId) && itemId >= 0 && isPoleOrStaff(itemId)) return itemId;
     }
-    return false;
+    return null;
   }
 
   /** Jump-across without a plank: live falls in and wades out on the north shore (t23447-t23457). */
@@ -1208,9 +1179,7 @@ module.exports = function registerMountainDaughterQuest(api) {
     const { player, objectId } = event;
     if (objectId !== FLAT_STONE_RETURN_OBJECT_ID) return;
     event.handled = true;
-    plankUse.set(player, "no");
-    playVariant(player, SCENERY_SPEAKER_NPC_ID, "crisis-using-the-mud-on-the-tree-using-the-plank-on-the-flat-stones");
-    player.moveTo(NORTH_SHORE_TILE);
+    crossings.fallOffStones(player);
   }
 
   // rsprox 923175 (rev 243, members world, Woodcutting 55, bronze axe): the tree splinters 10, 2, 6 and 2 ticks after
@@ -1301,10 +1270,7 @@ module.exports = function registerMountainDaughterQuest(api) {
     if (!isPlank(itemId)) return;
     if (objectId === FLAT_STONE_OBJECT_ID) {
       event.handled = true;
-      plankUse.set(player, "yes");
-      animate(player, CROUCH_SEQ);
-      playVariant(player, SCENERY_SPEAKER_NPC_ID, "crisis-using-the-mud-on-the-tree-using-the-plank-on-the-flat-stones");
-      player.moveTo(ISLAND_THREE_TILE);
+      crossings.walkPlank(player);
       return;
     }
     if (objectId === FLAT_STONE_RETURN_OBJECT_ID) {

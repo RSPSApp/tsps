@@ -216,7 +216,7 @@ test('jumping the flat stone without a plank falls in and lands on the north sho
   const f = actor(t, 2777, 3691);
   quest.setStage(f.p, 30);
   assert.equal(PluginManager.emitObjectInteraction(objectEvent(f.p, core.ObjectIdentifiers.FLAT_STONE_2, 2777, 3691)), true);
-  for (let i = 0; i < 4; i++) core.World.process();
+  for (let i = 0; i < 10; i++) core.World.process();
   assert.ok(f.messages.includes('You slip and fall into the water!'));
   assert.deepEqual([f.p.getLocation().getX(), f.p.getLocation().getY()], [2776, 3699]);
 });
@@ -226,7 +226,7 @@ async function click(f, id, x, y) {
   const connection = new ClientConnection({ kind: 'test', remoteAddress: '127.0.0.1', isOpen: () => true, send: () => true, close() {}, onData() {}, onError() {}, onClose() {} });
   connection.player = f.p;
   await connection.dispatch([{ type: 'object_option', id, x, y, clickType: 1 }]);
-  for (let i = 0; i < 10; i++) { connection.processTurnPackets(); core.World.process(); }
+  for (let i = 0; i < 10;i++) { connection.processTurnPackets(); core.World.process(); }
 }
 
 // Wiki: Mountain Daughter, "take some mud from the roots along the edge of the bubbling mud pond".

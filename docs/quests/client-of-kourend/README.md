@@ -19,6 +19,7 @@ All five houses, the Munty door, orb collection and Dark Altar were played natur
 
 - **fixed** The Munty door needed a cache-pair fix before the natural route could pass it.
 - **open** Destroyed unused-lamp recovery remains under investigation.
+- **fixed** Chat heads: 117 lines of the quest carry the animation live sends with each, as six public rsprox.com recordings on normal worlds show them: 5c8ae8c829da478b939bae20312d2231, 80acaac968e048b783354933a3e92d69 (revision 242), 68af9cfd89fc42c7ba5ec91a8eedd215 (241), a6d139491b9347aba9bc1bfa4d65f92c, fdc9b203a59649b395a57324299c9322 and 580bbfa57c3c4f9ab8a3d97b3b2c87d4 (243). They agree on every one. The heads go by speaker and words, so a recorded line repeated in a talk none of them shows gets its recorded head there too: inferred. Five of the lines are worded a little differently in the dump and have the head live sends at the same place: "As a matter of fact, [player name], I do...", "What is there to do in Lovakenj?", Regath's "Our library is something to behold..." and "Through its power...", and Veos's "Yes, I heard it too...". Lines none of them shows keep the default head.
 
 ## Revision 242 capture parity (#5157)
 

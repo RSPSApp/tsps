@@ -66,6 +66,8 @@ module.exports = function registerClientOfKourendQuest(api) {
   const { registerQuest, refreshQuestList, startTranscript } = require("../QuestRuntime");
 
   const PAGE = "Client of Kourend";
+  /** Speaker and words to chat-head animation, from six public recordings (docs/quests/client-of-kourend/README.md). */
+  const CHATHEADS = require("../data/client-of-kourend-chatheads.json");
   const START_HOOK = "quest:client-of-kourend:start";
   const X_MARKS_KEY = "x_marks_the_spot";
 
@@ -857,6 +859,13 @@ module.exports = function registerClientOfKourendQuest(api) {
     }
   }
 
+  /** The chat head live sends with the line. Only for this quest's page: the player says "Thanks." with another head elsewhere. */
+  function recordedHead({ playing, step, definition }) {
+    if (playing?.page !== PAGE) return undefined;
+    if (typeof step?.player === "string") return CHATHEADS.player[step.player];
+    return CHATHEADS[step?.speaker ?? definition?.getName?.()]?.[step?.npc ?? step?.text];
+  }
+
   /**
    * Lines the quest acts on: the player's overhead pain lines play with the box after them, the
    * agreement to Veos's last task (live's veos_progress 3), the orb handed with Veos's line (4, tick
@@ -865,6 +874,7 @@ module.exports = function registerClientOfKourendQuest(api) {
   function handleQuestLine(event) {
     const { npcId, npc, player, step, text } = event;
     if (!isPiscariliusVeos(npcId) && !HOUSE_BY_NPC.has(npcId)) return;
+    event.expression = recordedHead(event) ?? event.expression;
     if (step?.presentation === "overhead" && OVERHEAD_PAIN_LINES.has(text)) {
       event.skip = true;
       return;

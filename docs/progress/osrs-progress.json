@@ -66223,7 +66223,8 @@
             "server/src/main/typescript/elvarg/game/content/combat/magic/CombatSpells.ts",
             "server/src/main/typescript/elvarg/net/NetworkBuilder.ts",
             "server/data/definitions/world.json",
-            "server/tests/world-members.test.cjs"
+            "server/tests/world-members.test.cjs",
+            "server/tests/f2p-free-areas.test.cjs"
           ],
           "devNotes": [
             "PR #228 (b9d9c628): setting \"membersWorld\": false in world.json runs the server as an OSRS free-to-play world; omitted it stays a members world. WorldDefinition validates that a free world declares \"f2p\"-tagged zones with the spawn inside them, and isMembersWorld/isMembersArea are exposed to plugins.",
@@ -66233,7 +66234,8 @@
             "Main 3b61a15a8 (6 November 2026): #2229 NPCs: bound aggression and pursuit to the spawn's aggression range. Existing completion credit and documented limitations are retained unless explicitly updated below.",
             "Main 3e9ee2d67 (11 November 2026) changes touching recorded implementation: #4321 Freeze resistance: read the Wiki's per-NPC value. #3990 Restrict free-world jewellery enchanting to amulets. #3627 Archers: draw the arrow on the bow and fire the captured arrow tier. 4 merged PRs changed recorded implementation files for this entry.",
             "2026-11-24, main 74609edfe: The Cooks' Guild bank room door and its bank booths refuse free-to-play worlds (https://github.com/RSPSApp/tsps/pull/5401, https://github.com/RSPSApp/tsps/pull/5710), and Modify on a members' Grand Exchange slot on a free world no longer drops the offer (https://github.com/RSPSApp/tsps/pull/6509). Verified by server/tests/cooks-guild-entry-native.test.cjs and server/tests/grand-exchange-modify.test.cjs. The listed PRs touching world/NPC definition files are other content. All four tasks stay done.",
-            "2026-11-29, pr/grid-master: Grid Master runs on free-to-play worlds: the mode, league mode, diaries and item storage stay loaded (freeWorldPlugins), members land, items and skills stay shut. Checked on a live free-world server (start kit, the 1,500 total tile and its reward). See server/docs/gridmaster.md. Not covered: the Echo axe's Fletching on a free world. Statuses unchanged."
+            "2026-11-29, pr/grid-master: Grid Master runs on free-to-play worlds: the mode, league mode, diaries and item storage stay loaded (freeWorldPlugins), members land, items and skills stay shut. Checked on a live free-world server (start kit, the 1,500 total tile and its reward). See server/docs/gridmaster.md. Not covered: the Echo axe's Fletching on a free world. Statuses unchanged.",
+            "2026-12-22, branch fix/free-to-play-zones: free places a free world threw players out of as members-only are free land: Tutorial Island's mine (nobody could finish the tutorial on a free world), Death's Office, Lumbridge Castle's cellar, Edgeville Dungeon's hill giants and the passage to them from Edgeville, Obor's and Bryophyta's lairs, the Phoenix Gang's hideout, The Node, and the north side of the Shantay Pass. The Edgeville Dungeon's Wilderness half, which was marked free, is members-only again. Sources: Wiki, members = No on Tutorial Island (revision 15432793), Death's Office (15394837), Lumbridge Castle (15399576), Bryophyta (15439224), The Node (15401324) and Shantay Pass (15426859), 'No (excluding Wilderness area)' on Edgeville Dungeon (15420425); edges from the cache's map. Verified by server/tests/f2p-free-areas.test.cjs and on a running free world with new accounts. Castle Wars, which the Wiki's free-to-play map marks free, is still members' land here. Statuses unchanged."
           ],
           "taskDetails": [
             {

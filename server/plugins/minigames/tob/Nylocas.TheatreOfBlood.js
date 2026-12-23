@@ -135,6 +135,19 @@ const BOSS = {
   prinkipasMax: 38,
   /** Captured: forms last 10 ticks (Entry 15), the first a tick less. */
   formTicks: { entry: 15, normal: 10, hard: 10 },
+  /**
+   * Captured (rsprox.net 553, 554, 1764, 1833, 1837, 3299 and nine more; 384 form changes followed by an attack): a form
+   * change drops the old attack timer, whenever the last attack was. The new form's first attack is 2 ticks after the
+   * change (218), or 3 when the change also drops its target: its facing resets on the change and it faces a player
+   * the next tick (147 resets, 143 of them at +3). Never sooner than 2. The other 23 (13 at +3 without a reset, 10 at
+   * +4 or +5) are the melee form stepping into reach first (15), which its combat does here too, or the boss turning
+   * between players first (8; not modelled). The drop is 2 changes in 5 whatever the forms (a fit: 147 of 384;
+   * nothing in the captures tells when). It never attacks on the change's tick (0 of 384), so the tick before, after
+   * its own combat (`onNpcProcessed`), an attack still due is held `holdTicks`. Prinkipas does the same (1837, 1852: 17
+   * changes followed by an attack, 9 at +2 and 8 at +3, every +3 but one after a reset facing; none on the change's
+   * tick; 8 drops in 19 changes).
+   */
+  formChange: { attackTicks: 2, retargetAttackTicks: 3, retargetChance: 0.4, holdTicks: 2 },
 };
 const PRINKIPAS_WAVES = [10, 20, 30];
 const VASILIAS_DELAY_TICKS = 16;
@@ -527,7 +540,7 @@ class NylocasRoom extends Raid.Room {
     this.tickBoss(npc);
   }
 
-  /** Vasilias' and Prinkipas' forms: each change stops attacks on it. */
+  /** Vasilias' and Prinkipas' forms: each change stops attacks on it and drops the boss's attack timer. */
   tickBoss(npc) {
     const boss = npc.__boss;
     if (boss.arriving > 0) {
@@ -545,12 +558,39 @@ class NylocasRoom extends Raid.Room {
       for (const player of this.fighters()) {
         if (player.getCombat().getTarget?.() === npc) player.getCombat().reset?.();
       }
+      this.restartAttacks(npc);
     }
+    // A dropped target is picked again the tick after the change.
+    if (boss.retargetAt > Shared.cycle()) return;
     const target = npc.getCombat().getTarget?.();
     if (!target || target.getHitpoints?.() <= 0) {
       const next = this.nearestFighter(npc);
       if (next) npc.getCombat().attack(next);
     }
+  }
+
+  /**
+   * After the boss's own combat this tick and after the raid's tick (RaidState's area `process`), whichever came
+   * first: on the tick before a change, an attack still due is held past the change's tick, where live never attacks
+   * (0 of 384). Here both have run, so an attack due this tick has gone and the form clock is this tick's.
+   */
+  onNpcProcessed(npc) {
+    const boss = npc.__boss;
+    if (!boss || boss.arriving > 0 || npc.getHitpoints() <= 0) return;
+    if (boss.formTicks === boss.formLength - 1) npc.getCombat().extendAttackDelay(BOSS.formChange.holdTicks);
+  }
+
+  /** A form change's attack timer (BOSS.formChange): the old one is dropped, and sometimes the target with it. */
+  restartAttacks(npc) {
+    const { attackTicks, retargetAttackTicks, retargetChance } = BOSS.formChange;
+    const combat = npc.getCombat();
+    if (Math.random() < retargetChance) {
+      combat.reset();
+      npc.__boss.retargetAt = Shared.cycle() + 1;
+      combat.setAttackDelay(retargetAttackTicks);
+      return;
+    }
+    combat.setAttackDelay(attackTicks);
   }
 
   changeForm(npc, style) {

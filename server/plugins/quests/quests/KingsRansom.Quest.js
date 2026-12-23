@@ -591,6 +591,30 @@ module.exports = function registerKingsRansomQuest(api) {
     quest.setStage(player, STAGE_STARTED);
   }
 
+  // The form on the library shelf (Wiki: it can't be telegrabbed). A Take gives it while the Sinclairs' guard asks for
+  // evidence and the player has neither shown nor carries it; otherwise the text on it shows and it stays (rsprox 930079 tick 1378).
+  const FORM_TILE = { x: 2739, y: 3581, z: 1 };
+  const FORM_TEXT = "The form says: Apply now for great savings! Don't let this great deal pass you by...";
+  const isShelfForm = (groundItem) => {
+    const at = groundItem?.getPosition?.();
+    return groundItem?.isStaticSpawn?.() === true && groundItem.getItem().getId() === ADDRESS_FORM_ITEM && Boolean(at)
+      && at.getX() === FORM_TILE.x && at.getY() === FORM_TILE.y && at.getZ() === FORM_TILE.z;
+  };
+  function takeForm(event) {
+    const { player, groundItem } = event;
+    if (event.handled || !isShelfForm(groundItem)) return;
+    const stage = stageOf(player);
+    if (stage >= STAGE_INVESTIGATE && stage < STAGE_EVIDENCE_SHOWN && !(evidence(player) & EVIDENCE_FORM) && !hasItem(player, ADDRESS_FORM_ITEM)) return;
+    event.handled = true;
+    const chain = new api.core.DialogueChainBuilder();
+    chain.add(new api.core.StatementDialogue(0, FORM_TEXT));
+    chain.add(new api.core.EndDialogue(1));
+    player.getDialogueManager().startDialogues(chain);
+  }
+  function refuseFormTelegrab(request) {
+    if (isShelfForm(request.groundItem)) request.allow = false;
+  }
+
   function handleChoice(event) {
     const { player, npcId, option, stepId } = event;
     const stage = stageOf(player);
@@ -1807,6 +1831,8 @@ module.exports = function registerKingsRansomQuest(api) {
   api.onItemOnObject(handleItemOnObject);
   api.onItemAction(handleItemAction);
   api.onCustomEvent("ladders:climb", handleStairsClaim);
+  api.onGroundItemPickup(takeForm);
+  api.onCustomEvent("magic:can-telekinetic-grab", refuseFormTelegrab);
   api.onCustomEvent("ladders:climb", handleLadderClaim);
   api.onCustomEvent("ladders:climb", handleKeepLadderClaim);
   api.onCustomEvent("door:toggle", handleGateToggleClaim);

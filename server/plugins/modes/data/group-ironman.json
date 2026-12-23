@@ -13,12 +13,12 @@
     "restrictedWeeks": 5
   },
   "ringOfLifeAreas": {
-    "$comment": "Update:Group Ironman Improvements (2 March 2022): the Ring of Life's effect (and the max and Defence capes') works here for Hardcore Group Ironmen. Matched against the plugin that owns the area. Not here: Knight Waves and the Fragment of Seren, Galvek and Glough replays, which don't exist.",
-    "plugins": ["TzhaarFightCaves", "Inferno", "MageTrainingArena", "Nightmare Zone", "PestControl"]
+    "$comment": "Update:Group Ironman Improvements (2 March 2022): the Ring of Life's effect (and the max and Defence capes') works here for Hardcore Group Ironmen. Matched against the plugin that owns the area. Not here: the Fragment of Seren, Galvek and Glough replays, which don't exist.",
+    "plugins": ["TzhaarFightCaves", "Inferno", "KnightWaves", "MageTrainingArena", "Nightmare Zone", "PestControl"]
   },
   "hardcoreUnsafeAreas": {
-    "$comment": "Wiki (Group Ironman Mode, Hardcore): deaths in these cost a Hardcore group a life although they keep items for others. Matched against the plugin that owns the area the player died in (Construction: a death in a player-owned house). Lunar Diplomacy's Dream World answers for itself (player:death-dangerous). Not matched yet: the Camelot training room and the PvM Arena.",
-    "plugins": ["BarbarianAssault", "ChambersOfXeric", "FishingTrawler", "Inferno", "MageTrainingArena", "Nightmare Zone", "PestControl", "TzhaarFightCaves", "RoguesDen", "RandomEvents", "Construction"]
+    "$comment": "Wiki (Group Ironman Mode, Hardcore): deaths in these cost a Hardcore group a life although they keep items for others. Matched against the plugin that owns the area the player died in (Construction: a death in a player-owned house). Lunar Diplomacy's Dream World answers for itself (player:death-dangerous). KnightWaves is the Camelot training room. Not here: the PvM Arena.",
+    "plugins": ["BarbarianAssault", "ChambersOfXeric", "FishingTrawler", "Inferno", "KnightWaves", "MageTrainingArena", "Nightmare Zone", "PestControl", "TzhaarFightCaves", "RoguesDen", "RandomEvents", "Construction"]
   },
   "messages": {
     "formed": { "text": "Your group has been formed.", "source": "ours" },

@@ -1,0 +1,4 @@
+{
+  "item": "Quests/Dwarf Cannon",
+  "note": "2026-12-22, branch fix/dwarf-cannon-look-rsprox-parity: with \"That's fantastic, well done!\" Captain Lawgof walks to the repaired cannon while the talk goes on, and his verdict opens 3 ticks after the chat closes. From rsprox.com recordings a1f3b1ae (t2989-2995), 835c79e4 (t5510-5516) and 59a6ff70 (t3153-3159) (docs/quests/dwarf-cannon/README.md, which lists what still differs on the walk and in his wander range); covered by server/tests/dwarf-cannon-look.test.cjs. All tasks were already done; no status change."
+}

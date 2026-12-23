@@ -1,0 +1,4 @@
+{
+  "item": "Quests/The Queen of Thieves",
+  "note": "2026-12-22, branch fix/queen-of-thieves-manhole-rsprox-parity: the Port Piscarilius manhole is climbed down the tick after the last step and the Warrens ladder's message comes with its climb, with the busy varbit until the landing for a player who walked up to it, as five rsprox.com recordings (revisions 242 and 243, normal worlds) have both. Verified by server/tests/queen-of-thieves-manhole.test.cjs and qh728-q090.test.cjs. Existing task statuses unchanged."
+}

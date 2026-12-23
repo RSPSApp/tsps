@@ -73,6 +73,7 @@ module.exports = function registerDreamMentorQuest(api) {
   } = api.core;
   const { registerQuest, refreshQuestList, startTranscript, loadTranscripts } = require("../QuestRuntime");
   const { refuseTeleport, silenceEscapes } = require("../lunardiplomacy/Dream.LunarDiplomacy");
+  const registerCave = require("../dreammentor/Cave.DreamMentor");
 
   const PAGE = "Dream Mentor";
   const START_HOOK = "quest:dream-mentor:start";
@@ -1409,6 +1410,7 @@ module.exports = function registerDreamMentorQuest(api) {
     onReward: grantReward,
   });
 
+  registerCave(api);
   api.onNpcInteraction("Fallen Man", { "Talk-to": talkCaveNpc });
   api.onNpcInteraction("Cyrisus", { "Talk-to": talkCyrisus });
   api.onNpcInteraction("Oneiromancer", { "Talk-to": talkOneiromancer });

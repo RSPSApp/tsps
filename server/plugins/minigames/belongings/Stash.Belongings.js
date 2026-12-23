@@ -1,7 +1,8 @@
 /**
  * A player's own belongings while a minigame plays with its own (Last Man Standing, Pete Kayer's Challenges):
- * - save: the inventory, the equipment (with each item's meta), the combat skills, the spellbook, the attack styles,
- *   special and run energy and the timers go into one saved attribute, and the inventory and equipment are emptied;
+ * - save: the inventory, the equipment (with each item's meta), the combat skills, the spellbook, the autocast spell,
+ *   the attack styles, special and run energy and the timers go into one saved attribute, and the inventory and
+ *   equipment are emptied;
  * - restore: everything is put back as it was;
  * - snapshot: a save made in the middle ("persistence:snapshot") gets the player's own character in place of the lent one.
  * Each minigame has its own attribute. Last Man Standing writes its own snapshot (Snapshot.LastManStanding.js), and
@@ -30,6 +31,19 @@ function snapshotStyles(save, { styles }) {
 /** Closes what is open, so items a window holds (price checker, trade) are back in the inventory. */
 function closeWindows(player) {
   if (player.getInterfaceId() > 0) player.getPacketSender().sendInterfaceRemoval();
+}
+
+/** The autocast spell by its id, as a save has it, and whether it is cast defensively. */
+function autocastOf(player) {
+  const combat = player.getCombat();
+  const spell = combat.getAutocastSpell();
+  return spell ? { spell: spell.spellId(), defensive: combat.isAutocastDefensive() } : null;
+}
+
+/** Puts the held autocast into a save, in place of the game's. */
+function snapshotAutocast(save, { autocast }) {
+  save.autocastSpellId = autocast?.spell ?? -1;
+  save.autocastDefensive = autocast?.defensive === true;
 }
 
 /** A container as the stash holds it: [id, amount, meta] for each slot, or null. */
@@ -70,6 +84,7 @@ function createStash({ source, attribute, keepEffects = false, onHeld = () => {}
       skills: skillsOf(player),
       spellbook: spellbookName(player),
       styles: { ...player.getAttribute(STYLES_ATTRIBUTE) },
+      autocast: autocastOf(player),
       special: player.getSpecialPercentage(),
       run: player.getRunEnergy(),
       timers: timersOf(player),
@@ -81,6 +96,7 @@ function createStash({ source, attribute, keepEffects = false, onHeld = () => {}
     }
     clear(player);
     turnOffSpecial(player);
+    player.getCombat().setAutocastSpell(null);
     stopTimers(player);
     player.setHasVengeance(false);
     onHeld(player);
@@ -214,6 +230,7 @@ function createStash({ source, attribute, keepEffects = false, onHeld = () => {}
       skills.experience[at] = experience;
     });
     save.setSpellBook(MagicSpellbook[stash.spellbook] ?? MagicSpellbook.NORMAL);
+    snapshotAutocast(save, stash);
     save.setSpecPercentage(stash.special ?? 100);
     save.setRunEnergy(stash.run ?? 100);
     snapshotEffects(save, stash);
@@ -246,6 +263,13 @@ function createStash({ source, attribute, keepEffects = false, onHeld = () => {}
     save.attributes = attributes;
   }
 
+  /** Set on Combat itself: choosing it (Autocasting.setAutocast) would tell a player without a staff to wear one. */
+  function restoreAutocast(player, held) {
+    if (held === undefined) return; // A save from before the stash kept it.
+    player.getCombat().setAutocastSpell(held ? source.core.CombatSpells.getCombatSpell(held.spell) : null);
+    player.getCombat().setAutocastDefensive(held?.defensive === true);
+  }
+
   /** Everything back as it was before the game; nothing to do when nothing is held. */
   function restore(player) {
     const stash = stashed(player);
@@ -270,6 +294,7 @@ function createStash({ source, attribute, keepEffects = false, onHeld = () => {}
     player.setSpellbook(book);
     player.getPacketSender().sendTabInterface(6, book.getInterfaceId());
     turnOffSpecial(player);
+    restoreAutocast(player, stash.autocast);
     player.setSpecialPercentage(stash.special ?? 100);
     CombatSpecial.updateBar(player);
     CombatSpecial.ensureRestoreTask(player); // Theirs stopped when the game filled it.
@@ -289,4 +314,4 @@ function createStash({ source, attribute, keepEffects = false, onHeld = () => {}
   return { save, restore, stashed, clear, snapshot };
 }
 
-module.exports = { createStash, closeWindows, itemsOf, snapshotStyles, COMBAT_SKILLS };
+module.exports = { createStash, closeWindows, itemsOf, snapshotAutocast, snapshotStyles, COMBAT_SKILLS };

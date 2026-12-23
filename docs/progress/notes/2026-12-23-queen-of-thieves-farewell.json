@@ -1,0 +1,4 @@
+{
+  "item": "Quests/The Queen of Thieves",
+  "note": "2026-12-22, branch fix/queen-of-thieves-farewell-rsprox-parity: continuing Lady Shauna's \"Why are you still here?\" after the completion scroll opens her usual menu, as two rsprox.com recordings (revision 243, normal worlds) have it. Verified by server/tests/queen-of-thieves-farewell.test.cjs. Existing task statuses unchanged."
+}

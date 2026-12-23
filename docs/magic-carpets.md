@@ -99,4 +99,4 @@ The plugin shows 5614 in the weapon slot and an empty shield for the flight (`Pl
 
 Pollnivneach → Menaphos has no capture. Its path is the captured Menaphos flight reversed, with Sophanem's take-off camera and a landing shot like Sophanem's. Only one capture exists of Shantay Pass → Pollnivneach (revision 227), and it uses `cam_target`; its `moveto`/`lookat` shots are kept.
 
-**A logout mid-flight lands the rider** on the destination's walk-off tile, and the diary task still counts. Teleports are refused while flying.
+**A logout or a server stop mid-flight lands the rider** on the destination's walk-off tile, and the diary task still counts. If the stop is called off, they play on from there. Teleports are refused while flying.

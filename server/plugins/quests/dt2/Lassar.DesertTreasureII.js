@@ -4,6 +4,8 @@
  * hands this module its Lassar objects, items, doors, dialogue steps and ticks. The fight itself is
  * the Whisperer boss plugin's, started for a quest player through "whisperer:quest-eligible".
  */
+const { ownsAnywhere } = require("../OwnedItems.Quests");
+
 module.exports = function registerLassar(api, ctx) {
   const { LASSAR, setLassar, has, talk, nextTicks, showChapterTitle, statement } = ctx;
   const core = api.core;
@@ -374,18 +376,19 @@ module.exports = function registerLassar(api, ctx) {
   }
 
   // ---- Ground items ---------------------------------------------------------------------------
-  // Live tiles from arrival, one in each realm; taking either takes both (rsprox 1703).
+  // Live tiles from arrival, one in each realm; taking either takes both (rsprox 1703). `spent` is set once the
+  // item has done its work: its door or chest is open, or Ketla has the schematic.
   const GROUND = [
-    { item: () => I.SHADOW_BLOCKER_SCHEMATIC, tile: [2590, 6380], flag: "blockerSchematic" },
-    { item: () => I.SHADOW_KEY_5, tile: [2581, 6387], flag: "greenKey" },
-    { item: () => I.SHADOW_KEY, tile: [2593, 6352], flag: "purpleKey" },
-    { item: () => I.BASIC_SHADOW_TORCH_SCHEMATIC, tile: [2609, 6367], flag: "torchSchematicFound" },
-    { item: () => I.REVITALISING_IDOL_SCHEMATIC, tile: [2677, 6422], flag: "idolSchematicFound" },
-    { item: () => I.SHADOW_KEY_2, tile: [2672, 6443], flag: "blueKey" },
-    { item: () => I.SUPERIOR_SHADOW_TORCH_SCHEMATIC, tile: [2637, 6423], flag: "superiorSchematicFound" },
-    { item: () => I.ANIMA_PORTAL_SCHEMATIC, tile: [2580, 6402], flag: "animaSchematicFound" },
-    { item: () => I.SHADOW_KEY_3, tile: [2597, 6392], flag: "whiteKey" },
-    { item: () => I.SHADOW_KEY_4, tile: [2638, 6405], flag: "redKey" },
+    { item: () => I.SHADOW_BLOCKER_SCHEMATIC, tile: [2590, 6380], flag: "blockerSchematic", spent: "blockerDesigned" },
+    { item: () => I.SHADOW_KEY_5, tile: [2581, 6387], flag: "greenKey", spent: "greenKeyUsed" },
+    { item: () => I.SHADOW_KEY, tile: [2593, 6352], flag: "purpleKey", spent: "doorUnlocked" },
+    { item: () => I.BASIC_SHADOW_TORCH_SCHEMATIC, tile: [2609, 6367], flag: "torchSchematicFound", spent: "torchSchematic" },
+    { item: () => I.REVITALISING_IDOL_SCHEMATIC, tile: [2677, 6422], flag: "idolSchematicFound", spent: "idolSchematic" },
+    { item: () => I.SHADOW_KEY_2, tile: [2672, 6443], flag: "blueKey", spent: "pubOpened" },
+    { item: () => I.SUPERIOR_SHADOW_TORCH_SCHEMATIC, tile: [2637, 6423], flag: "superiorSchematicFound", spent: "superiorTorchSchematic" },
+    { item: () => I.ANIMA_PORTAL_SCHEMATIC, tile: [2580, 6402], flag: "animaSchematicFound", spent: "animaSchematic" },
+    { item: () => I.SHADOW_KEY_3, tile: [2597, 6392], flag: "whiteKey", spent: "fakeSchematicFound" },
+    { item: () => I.SHADOW_KEY_4, tile: [2638, 6405], flag: "redKey", spent: "redKeyUsed" },
   ];
   const groundTiles = (entry) => [entry.tile, [entry.tile[0] - SHADOW, entry.tile[1]]];
   function groundItem(p, itemId, x, y) {
@@ -398,15 +401,18 @@ module.exports = function registerLassar(api, ctx) {
     for (const entry of GROUND) {
       if (state.taken?.[entry.item()]) continue;
       for (const [x, y] of groundTiles(entry)) {
-        if (!groundItem(p, entry.item(), x, y)) manager.registerLocation(p, new core.Item(entry.item(), 1), new core.Location(x, y, 0));
+        if (groundItem(p, entry.item(), x, y)) continue;
+        // Owner-only: one that went public would be found here for the next player, who can neither see nor take it.
+        manager.registerLocation(p, new core.Item(entry.item(), 1), new core.Location(x, y, 0), undefined, { goesGlobal: false });
       }
     }
   }
+  /** "ground-items:taken": the item is in the pack. A take refused for want of room never gets here, so it stays lying. */
   function pickUp(event) {
-    const { player: p, groundItemId, location } = event;
-    if (!inChapter(p)) return;
+    const { player: p, itemId: groundItemId, groundItem: taken } = event;
+    if (!p || !inChapter(p)) return;
     const entry = GROUND.find((candidate) => candidate.item() === groundItemId);
-    const tile = tileOf(location);
+    const tile = tileOf(taken?.getPosition?.());
     if (!entry || !tile || !groundTiles(entry).some(([x, y]) => x === tile.x && y === tile.y)) return;
     const state = stateOf(p);
     update(p, { taken: { ...(state.taken ?? {}), [groundItemId]: true }, [entry.flag]: true });
@@ -417,6 +423,45 @@ module.exports = function registerLassar(api, ctx) {
       const twin = groundItem(p, groundItemId, x, y);
       if (twin) manager.deregister?.(twin);
     }
+  }
+
+  // ---- What Ketla gives back -------------------------------------------------------------------
+  /** The quest items the player has had, still needs and has nowhere. */
+  function lostItems(p, state) {
+    const had = [
+      ...GROUND.map((entry) => [entry.item(), state.taken?.[entry.item()] && !state[entry.spent]]),
+      [I.PERFECTED_SHADOW_TORCH_SCHEMATIC_2, state.fakeSchematicFound && !state.perfectSchematicGiven],
+      [I.ICON_SEGMENT, state.iconSegment1 && !state.strangeIcon],
+      [I.ICON_SEGMENT_2, state.iconSegment2 && !state.strangeIcon],
+      [I.STRANGE_ICON_2, state.strangeIcon && !state.iconUsed],
+    ];
+    return had.filter(([itemId, needed]) => needed && !ownsAnywhere(api, p, itemId)).map(([itemId]) => itemId);
+  }
+  /**
+   * Wiki (Desert Treasure II, rev 15401542, change of 27 March 2024): "Players in Lassar during the quest
+   * can now reclaim lost quest items from Ketla." No transcript or recording has that talk: her line and
+   * the box are the ones she gives a lost blackstone fragment with. The items are in the pack before she
+   * speaks, so walking away loses nothing; `then` is her usual talk, and `reserved` the slots it needs.
+   */
+  function returnLost(p, npcId, then, reserved = 0) {
+    const state = stateOf(p);
+    if (!state.cameTo) return false;
+    const lost = lostItems(p, state);
+    if (!lost.length) return false;
+    const given = lost.slice(0, Math.max(0, freeSlots(p) - reserved));
+    if (!given.length) {
+      if (freeSlots(p) < 1) p.sendMessage("You don't have enough inventory space.");
+      return false;
+    }
+    const { DialogueChainBuilder, NpcDialogue, ItemStatementDialogue, ActionDialogue, ItemDefinition } = core;
+    const chain = new DialogueChainBuilder().add(new NpcDialogue(0, npcId, "You will need this."));
+    given.forEach((itemId, index) => {
+      p.getInventory().adds(itemId, 1);
+      chain.add(new ItemStatementDialogue(index + 1, itemId, `Ketla gives you the ${ItemDefinition.forId(itemId).getName().toLowerCase()}.`));
+    });
+    chain.add(new ActionDialogue(given.length + 1, { execute() { p.getDialogueManager().reset(); then(); } }));
+    p.getDialogueManager().startDialogues(chain);
+    return true;
   }
 
   // ---- Tentacle barriers ----------------------------------------------------------------------
@@ -1209,12 +1254,12 @@ module.exports = function registerLassar(api, ctx) {
   api.onCustomEvent("whisperer:quest-eligible", questEligible);
   api.onCustomEvent("whisperer:quest-kill", questKill);
   api.onNpcDialogueCondition?.(dialogueCondition);
-  api.onGroundItemPickup?.(pickUp);
+  api.onCustomEvent("ground-items:taken", pickUp);
   api.onCanEquip?.(blockRing);
   api.onPlayerLogout?.(onLogout);
 
   return {
-    handleObject, handleItemAction, handleItemOnObject, handleItemOnItem, process, syncScene, clearLocs,
+    returnLost, handleObject, handleItemAction, handleItemOnObject, handleItemOnItem, process, syncScene, clearLocs,
     // for tests
     PUDDLES, BARRIERS, GROUND, SLOTS, workbenchItems, questEligible, questKill, dialogueAction, dialogueLine, dialogueCondition,
     doorToggle, pickUp, blockRing, onTick,

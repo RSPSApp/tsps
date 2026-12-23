@@ -333060,7 +333060,7 @@
             "text": "Dialogue 4",
             "steps": [
               {
-                "npc": "What did you need of the White Chisel?"
+                "npc": "What did you need of the Brown Engine?"
               }
             ]
           },
@@ -333097,7 +333097,7 @@
                 "player": "Who are you?"
               },
               {
-                "npc": "I am the head secretary of the White Chisel."
+                "npc": "I am the head secretary of the Brown Engine."
               },
               {
                 "player": "The what?"
@@ -333119,7 +333119,7 @@
                 "player": "Where am I?"
               },
               {
-                "type": "choice",
+                "type": "random",
                 "options": [
                   {
                     "text": "Dialogue 1",
@@ -333130,7 +333130,7 @@
                       {
                         "type": "jump",
                         "reference": "continues",
-                        "id": "ra-ivG"
+                        "id": "FNGX5m"
                       }
                     ]
                   },
@@ -333143,7 +333143,7 @@
                       {
                         "type": "jump",
                         "reference": "continues",
-                        "id": "2eBPoA"
+                        "id": "YhRjRI"
                       }
                     ]
                   },
@@ -333156,7 +333156,7 @@
                       {
                         "type": "jump",
                         "reference": "continues",
-                        "id": "kYH5iU"
+                        "id": "B-zuNt"
                       }
                     ]
                   }
@@ -732748,7 +732748,7 @@
                 "player": "Where am I?"
               },
               {
-                "type": "choice",
+                "type": "random",
                 "options": [
                   {
                     "text": "Dialogue 1",
@@ -732759,7 +732759,7 @@
                       {
                         "type": "jump",
                         "reference": "continues",
-                        "id": "3oY-Ea"
+                        "id": "SLffoh"
                       }
                     ]
                   },
@@ -732772,7 +732772,7 @@
                       {
                         "type": "jump",
                         "reference": "continues",
-                        "id": "UPgX1G"
+                        "id": "ERANP-"
                       }
                     ]
                   },
@@ -732785,7 +732785,7 @@
                       {
                         "type": "jump",
                         "reference": "continues",
-                        "id": "Qi76JM"
+                        "id": "rKuO1f"
                       }
                     ]
                   }
@@ -1336275,7 +1336275,7 @@
             "text": "Dialogue 4",
             "steps": [
               {
-                "npc": "What did you need of the White Chisel?"
+                "npc": "What did you need of the Silver Cog?"
               }
             ]
           },
@@ -1336312,7 +1336312,7 @@
                 "player": "Who are you?"
               },
               {
-                "npc": "I am the head secretary of the White Chisel."
+                "npc": "I am the head secretary of the Silver Cog."
               },
               {
                 "player": "The what?"
@@ -1336334,7 +1336334,7 @@
                 "player": "Where am I?"
               },
               {
-                "type": "choice",
+                "type": "random",
                 "options": [
                   {
                     "text": "Dialogue 1",
@@ -1336345,7 +1336345,7 @@
                       {
                         "type": "jump",
                         "reference": "continues",
-                        "id": "1MTk5L"
+                        "id": "s0an4Q"
                       }
                     ]
                   },
@@ -1336358,7 +1336358,7 @@
                       {
                         "type": "jump",
                         "reference": "continues",
-                        "id": "zMn-Ls"
+                        "id": "x1GQsI"
                       }
                     ]
                   },
@@ -1336371,7 +1336371,7 @@
                       {
                         "type": "jump",
                         "reference": "continues",
-                        "id": "8Or1kN"
+                        "id": "qxUxbw"
                       }
                     ]
                   }
@@ -1582302,7 +1582302,7 @@
       "the-first-dungeon-reading-the-stone-tablet": [
         {
           "type": "message",
-          "text": "As you finish reading, you spot a note on the floor.",
+          "text": "As you finish reading, you spot a note stuck to the back of the tablet.",
           "id": "fhVAxZ"
         },
         {
@@ -1797948,7 +1797948,7 @@
                 "player": "Where am I?"
               },
               {
-                "type": "choice",
+                "type": "random",
                 "options": [
                   {
                     "text": "Dialogue 1",
@@ -1797959,7 +1797959,7 @@
                       {
                         "type": "jump",
                         "reference": "continues",
-                        "id": "RJpwgZ"
+                        "id": "naLEr3"
                       }
                     ]
                   },
@@ -1797972,7 +1797972,7 @@
                       {
                         "type": "jump",
                         "reference": "continues",
-                        "id": "le01A7"
+                        "id": "7fUL82"
                       }
                     ]
                   },
@@ -1797985,7 +1797985,7 @@
                       {
                         "type": "jump",
                         "reference": "continues",
-                        "id": "AqL3hF"
+                        "id": "12t-aL"
                       }
                     ]
                   }

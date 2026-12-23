@@ -206,6 +206,11 @@ function finishOnLogout({ player }) {
   player.getAttribute(RIDE_ATTRIBUTE)?.fastForward();
 }
 
+/** A server stop saves players where they are, with no logout: every rider is landed first. */
+function finishEveryRide() {
+  for (const player of core.World.getPlayers()) if (player) finishOnLogout({ player });
+}
+
 function hideTabs(player) {
   const sender = player.getPacketSender();
   for (const slot of [COMBAT_TAB, MAGIC_TAB, ...HIDDEN_TABS.map(([tab]) => tab)]) {
@@ -374,9 +379,8 @@ function createRideTask(Task) {
       this.pending = [x, y];
     }
 
-    /** Death aloft: undoes what the ride changed and moves nothing, as the respawn is the death's. */
-    abandon() {
-      if (this.finished) return;
+    /** Undoes what the ride changed, on the rider and on their screen. */
+    undo() {
       const { player, route, flightTick } = this;
       const sender = player.getPacketSender();
       this.pending = null;
@@ -387,20 +391,24 @@ function createRideTask(Task) {
       }
       if (flightTick >= 0 && flightTick <= route.land) restoreTabs(player);
       sender.sendCameraReset();
+    }
+
+    /** Death aloft: undoes the ride and moves nothing, as the respawn is the death's. */
+    abandon() {
+      if (this.finished) return;
+      this.undo();
       this.finish(false);
     }
 
-    /** Lands the rider at once (logout mid-flight). */
+    /** Lands the rider at once: a logout mid-flight, or a server stop, which they play on from if it is called off. */
     fastForward() {
       if (this.finished) return;
       if (this.player.isDyingReturn?.() === true) {
         this.abandon();
         return;
       }
-      const { player, route } = this;
-      player.setForceMovement(null);
-      if (this.flightTick >= 1) setFlying(player, false);
-      player.setLocation(toLocation(player, route.walkOff));
+      this.undo();
+      this.player.moveTo(toLocation(this.player, this.route.walkOff));
       this.arrive();
     }
 
@@ -451,5 +459,6 @@ module.exports = {
     api.onCustomEvent("npc-dialogue:line", travelLine);
     api.onCanTeleport(blockTeleport);
     api.onPlayerLogout(finishOnLogout);
+    api.onServerShutdown(finishEveryRide);
   },
 };

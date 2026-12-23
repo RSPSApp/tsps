@@ -319,10 +319,19 @@ export class Bank extends ItemContainer {
     public canTake(item: Item): boolean {
         if (this.getFreeSlots() > 0) return true;
         const id = ItemDefinition.forId(item.getId()).unNote();
-        const meta = JSON.stringify(item.getMeta() ?? null);
+        const meta = JSON.stringify(item.clone().toPlainForm().getMeta() ?? null);
         return this.items.some((held) => held != null && (
             (held.getId() === id && (held.getAmount() === 0 || JSON.stringify(held.getMeta() ?? null) === meta))
             || (held.getAmount() === 0 && Bank.sharesPlaceholder(held.getId(), id))));
+    }
+
+    /** Whichever way it comes in, a fresh item is banked as its plain form. */
+    public add(item: Item, refresh: boolean = true): ItemContainer {
+        return super.add(item.toPlainForm(), refresh);
+    }
+
+    public getAddableAmount(item: Item): number {
+        return super.getAddableAmount(item.clone().toPlainForm());
     }
 
     public isEmpty(): boolean {
@@ -1440,9 +1449,7 @@ export class Bank extends ItemContainer {
      * @return
      */
     public static getTabForItem(player: Player, itemID: number): number {
-        if (ItemDefinition.forId(itemID).isNoted()) {
-            itemID = ItemDefinition.forId(itemID).unNote();
-        }
+        itemID = ItemDefinition.forId(itemID).unNote();
         for (let k = 0; k < this.TOTAL_BANK_TABS; k++) {
             if (k === this.BANK_SEARCH_TAB_INDEX) {
                 continue;

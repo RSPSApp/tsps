@@ -61,11 +61,12 @@
     "specialEvery": 4
   },
   "knockback": {
-    "max": 30,
+    "_damage": "Wiki: up to 30; recorded 18, 23, 23, 24 and 24 (docs/gryphons.md), so the lower end is ours",
+    "damage": [15, 30],
     "weight": 40,
-    "warnTicks": 2,
     "stunTicks": 2,
-    "push": 3,
+    "_cycles": "when the slide starts and ends, recorded",
+    "cycles": [10, 25],
     "_heavyWeight": "a heavy player's knockback weight against 1 for each other special: the Wiki's 'prioritises' gives no figure",
     "heavyWeight": 0.25
   },
@@ -90,12 +91,11 @@
     "radius": [0, 1, 2, 3, 99]
   },
   "messages": {
-    "_unverified": "noTask, noLevel, devastating, heavyEquipment and regains are the Wiki's own wording, not a capture; the whirlwind, burst and corrosion lines are recorded (rsprox 3456), colours included",
+    "_unverified": "noTask, noLevel and devastating are the Wiki's own wording, not a capture; the whirlwind, burst and corrosion lines are recorded (rsprox 3456), colours included, and so is regains (docs/gryphons.md). The knockback's other lines are in plugins/npcs/data/gryphons.json",
     "noTask": "You can only fight the gryphon in this cave if you've been assigned to do so by a Slayer Master.",
     "noLevel": "You need a Slayer level of 51 to fight the Shellbane gryphon.",
     "devastating": "<col=ff3045>The gryphon's attacks are devastating! You need some sort of protection!</col>",
-    "heavyEquipment": "The gryphon tries to pick you up, but fails thanks to your heavy equipment.",
-    "regains": "<col=ff3045>The gryphon regains its focus and strikes!</col>",
+    "regains": "<col=ff3045>The gryphon regains its focus and strikes!",
     "corroding": "<col=ff3045>Your armour has started to corrode!</col>",
     "stopsCorroding": "<col=229628>Your armour stops corroding.</col>",
     "whirlwind": "<col=ff3045>The gryphon aggressively flaps its wings...",

@@ -162,6 +162,32 @@ function announce(paid = []) {
 }
 
 /**
+ * A death took five ticks before it was set to the recorded seven. A player whose death began that long before the
+ * loot falls would have respawned by then, and found it where they stood: they still do, once the respawn is over,
+ * not under her in the chamber they died in. (A death begun later lies in the chamber, as it always has.)
+ */
+const SHORT_DEATH_TICKS = 5;
+const diedAt = new WeakMap();
+const diedLongAgo = (player) => player.isFinishingDeath?.() === true && diedAt.has(player) &&
+  Common.core.World.getProcessCycle() - diedAt.get(player) >= SHORT_DEATH_TICKS;
+
+/** Runs `action` on the first tick the player's death is over (at most twenty ticks), in the world still or not. */
+function afterDeath(player, action) {
+  const { Task, TaskManager } = Common.core;
+  let waited = 0;
+  TaskManager.submit(new (class extends Task {
+    constructor() {
+      super(1, null, false);
+    }
+    execute() {
+      if (player.isFinishingDeath?.() === true && ++waited < 20) return;
+      this.stop();
+      action();
+    }
+  })());
+}
+
+/**
  * The kill's loot, for each player who is owed some: under her by default; `placeOf(player)` gives { where, area }
  * otherwise. Returns what each got, for announce().
  */
@@ -183,16 +209,20 @@ function reward(fight, players, where, placeOf = () => ({ where, area: fight.are
     const request = { player, npc: fight.boss, npcId: Common.data.npcs.nex, drops: entry.drops, damagers, countKill: false, ownNotices: true };
     Common.api.emitCustomEvent("npc-drops:roll", request);
     player.sendMessage(dropped);
-    for (const drop of request.drops) {
-      if (!Number.isInteger(drop.itemId) || drop.amount <= 0) continue;
-      const noteId = ItemDefinition.forId(drop.itemId).getNoteId();
-      const itemId = drop.noted && noteId >= 0 && ItemDefinition.forId(noteId).isNoted() ? noteId : drop.itemId;
-      if (ItemDefinition.forId(itemId).isStackable()) {
-        manager.registerLocation(player, new Item(itemId, drop.amount), spot, area, lootOptions(player, itemId, area));
-      } else {
-        for (let i = 0; i < drop.amount; i++) manager.registerLocation(player, new Item(itemId, 1), spot, area, lootOptions(player, itemId, area));
+    const put = (spot, area) => {
+      for (const drop of request.drops) {
+        if (!Number.isInteger(drop.itemId) || drop.amount <= 0) continue;
+        const noteId = ItemDefinition.forId(drop.itemId).getNoteId();
+        const itemId = drop.noted && noteId >= 0 && ItemDefinition.forId(noteId).isNoted() ? noteId : drop.itemId;
+        if (ItemDefinition.forId(itemId).isStackable()) {
+          manager.registerLocation(player, new Item(itemId, drop.amount), spot, area, lootOptions(player, itemId, area));
+        } else {
+          for (let i = 0; i < drop.amount; i++) manager.registerLocation(player, new Item(itemId, 1), spot, area, lootOptions(player, itemId, area));
+        }
       }
-    }
+    };
+    if (diedLongAgo(player)) afterDeath(player, () => { const later = placeOf(player); put(later.where, later.area); });
+    else put(spot, area);
     player.sendMessage(entry.mvp ? kill.mvp : kill.otherMvp.replace("[name]", () => mvp.getDisplayName()));
     return { player, drops: request.drops, uniques: entry.uniques, tertiary: entry.tertiary };
   });
@@ -208,6 +238,7 @@ function ironmanKeeps(request) {
 }
 
 function attach(api) {
+  api.onCustomEvent("player:death-began", ({ player }) => { diedAt.set(player, Common.core.World.getProcessCycle()); });
   api.onCustomEvent("ironman:shared-kill-keeps", ironmanKeeps);
 }
 

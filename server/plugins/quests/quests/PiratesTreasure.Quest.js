@@ -2,6 +2,7 @@
 module.exports = function registerPiratesTreasureQuest(api) {
   const { Equipment, Item, Location, ItemIdentifiers, NpcIdentifiers, ObjectIdentifiers, GameObject, Animation, Task, TaskManager, CountdownTask, StatementDialogue } = api.core;
   const { registerQuest, startTranscript, questNamed } = require("../QuestRuntime");
+  const { maySetOff, talkMaySetOff } = require("../../world/LastClick");
 
   const FRANK_NPC_ID = NpcIdentifiers.REDBEARD_FRANK;
   const WYDIN_NPC_ID = NpcIdentifiers.WYDIN;
@@ -498,6 +499,9 @@ module.exports = function registerPiratesTreasureQuest(api) {
       event.handled = true;
       return;
     }
+    const returnFare = SAIL_BACK_FARES.get(stepId);
+    const sails = SAIL_TO_KARAMJA_STEP_IDS.has(stepId) || stepId === SAIL_TO_PANDEMONIUM_STEP_ID || returnFare !== undefined;
+    if (sails && !talkMaySetOff(event)) return;
     if (SAIL_TO_KARAMJA_STEP_IDS.has(stepId)) {
       sailToKaramja(player);
       event.handled = true;
@@ -510,7 +514,6 @@ module.exports = function registerPiratesTreasureQuest(api) {
       event.end = true;
       return;
     }
-    const returnFare = SAIL_BACK_FARES.get(stepId);
     if (returnFare !== undefined) {
       // The talked-through crossing pays and sails as the Travel click does; the transcript's
       // "The ship arrives at Port Sarim." box is the pre-fade voyage's, so the chain ends here.
@@ -778,8 +781,11 @@ module.exports = function registerPiratesTreasureQuest(api) {
   /** Talk-to: the destination the player names in Seaman Morris's dialogue sails once they continue past it. */
   function handleMorrisDestination(event) {
     if (event.npcId !== SEAMAN_MORRIS_NPC_ID || !event.step?.player) return;
-    if (event.text === MORRIS_PORT_SARIM_LINE) event.after = () => travelFromPandemoniumToPortSarim(event);
-    else if (event.text === MORRIS_MUSA_POINT_LINE) event.after = () => travelFromPandemoniumToMusaPoint(event);
+    const travel = event.text === MORRIS_PORT_SARIM_LINE ? travelFromPandemoniumToPortSarim
+      : event.text === MORRIS_MUSA_POINT_LINE ? travelFromPandemoniumToMusaPoint : null;
+    if (travel) event.after = () => {
+      if (maySetOff(event.player, { npc: event.npc })) travel(event);
+    };
   }
 
   /**

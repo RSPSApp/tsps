@@ -33,6 +33,7 @@
 const Gardens = require("./Gardens.SorceresssGarden");
 const ObstacleRunner = require("../../skills/agility/ObstacleRunner.Agility");
 const { loadTranscripts } = require("../../quests/QuestRuntime");
+const { maySetOff, talkMaySetOff } = require("../../world/LastClick");
 
 const {
   APPRENTICE_TILE,
@@ -223,13 +224,15 @@ function handleLine(event) {
   if (event.text === TRANSCRIPT_SPELL_LINE) {
     event.skip = true;
   } else if (event.text === FIRST_VISIT_LAST_LINE) {
-    event.after = () => teleportIn(event.player, event.npc);
+    event.after = () => {
+      if (maySetOff(event.player, { npc: event.npc })) teleportIn(event.player, event.npc);
+    };
   }
 }
 
 /** "The player is teleported to the Sorceress's Garden" (returning visits). */
 function handleAction(event) {
-  if (!isApprentice(event) || event.handled || event.action !== "teleport") return;
+  if (!isApprentice(event) || event.handled || event.action !== "teleport" || !talkMaySetOff(event)) return;
   event.handled = true;
   event.end = true;
   teleportIn(event.player, event.npc);

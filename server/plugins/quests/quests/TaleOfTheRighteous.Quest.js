@@ -78,6 +78,7 @@ module.exports = function registerTaleOfTheRighteousQuest(api) {
     Skill,
   } = api.core;
   const { registerQuest, refreshQuestList, startTranscript } = require("../QuestRuntime");
+  const { talkMaySetOff } = require("../../world/LastClick");
 
   const PAGE = "Tale of the Righteous";
   const START_HOOK = "quest:tale-of-the-righteous:start";
@@ -384,6 +385,7 @@ module.exports = function registerTaleOfTheRighteousQuest(api) {
         }
         return;
       case ARCHEIO_TELEPORT_ACTION_ID: // the standard Archeio dialogue teleports visitors
+        if (!talkMaySetOff(event)) return;
         event.handled = true;
         moveTo(player, ARCHIVE_LANDING_TILE);
         return;

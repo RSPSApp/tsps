@@ -1,0 +1,4 @@
+{
+  "item": "Minigames/TzHaar-Ket-Rak's Challenges",
+  "note": "2026-12-23, branch fix/ket-rak-league-third-challenge-line: in Leagues IV to VI the first Second Challenge win says the Third needs the Inferno and Ket-Rak leaves out the new challenge, as recorded (rsprox 237/01141, Leagues VI; 227/00091 and 227/910484, Leagues V). The Third can still be entered without it. Verified by server/tests/tzhaar-ket-rak.test.cjs. Task statuses unchanged."
+}

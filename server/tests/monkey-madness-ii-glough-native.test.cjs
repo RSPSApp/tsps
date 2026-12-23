@@ -1132,11 +1132,11 @@ test('dying inside the copy closes it, and the player is brought back to a fresh
   const inside = [...scene.inside.keys()][0];
   PM.emitNpcDeath({ killer: f.p, npc: inside, npcId: inside.getId(), location: { x: 1, y: 1, z: 0 }, remains: null });
   let diedAt = null;
-  PM.createApi('CaveDeath' + Date.now()).onPlayerBeforeDeath(({ player }) => { if (player === f.p) diedAt = [player.getLocation().getX(), player.getLocation().getY()]; });
+  PM.createApi('CaveDeath' + Date.now()).onPlayerDeathDrops(({ player, location }) => { if (player === f.p) diedAt = [location.getX(), location.getY()]; });
   f.p.setHitpoints(0);
   for (let i = 0; i < 60 && (f.p.getHitpoints() <= 0 || f.p.isDyingReturn()); i++) tick();
   tick(3);
-  assert.deepEqual(diedAt, [2130, 5645], 'the death, and its drops, are at the real cavern');
+  assert.deepEqual(diedAt, [2130, 5645], 'the death, its drops and its grave are at the real cavern, not in a new copy');
   assert.equal(scene.closing, true, 'the copy is closed');
   assert.equal(f.p.getPrivateArea(), null);
   assert.equal(caveGorillas(f, [7150, 7151, 7144, 7145]).length, 0, 'none left behind');

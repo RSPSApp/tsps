@@ -82,6 +82,8 @@ function attach(api, { progress, active }) {
 
   /** The player's copy of the cave, with what is still to be beaten in it; null when there is no room for one. */
   function enter(player) {
+    // Not for a player who is dying: they die at the cavern and the grave is made there, not in a new copy.
+    if (player.getHitpoints() <= 0 || player.isDyingReturn?.()) return null;
     const open = scenes.get(player);
     if (open && !open.closing) return open;
     const scene = new CaveScene(player);

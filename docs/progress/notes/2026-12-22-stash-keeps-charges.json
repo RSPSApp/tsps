@@ -1,0 +1,7 @@
+{
+  "item": "Clues, achievements & collections/Easy clues",
+  "note": "2026-12-22, branch fix/stash-charges-barman-kraken: a STASH unit of any tier hands an item back with the charges it went in with (Bryophyta's staff came back empty, a used Iban's staff full). Units filled earlier still open. Verified by server/tests/stash-barman-whirlpool.test.cjs and a replay in the running game; no recording of a charged item in a unit is known. Existing task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/treasuretrails/trails/Stash.TreasureTrails.js"
+  ]
+}

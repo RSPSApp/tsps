@@ -24,7 +24,8 @@
  * Gaps: the Khazard barman (1214) is indexed
  * to the "Khazard Barman" page, whose flat transcript has no Khali-brew
  * option, so this plugin plays the Fight Arena barman branch directly
- * through startTranscript once the brew is known.
+ * through startTranscript once the brew is known. Its other three options are
+ * his ordinary ones, written without lines there, so they borrow his own page's.
  */
 module.exports = function registerFightArenaQuest(api) {
   const {
@@ -36,7 +37,7 @@ module.exports = function registerFightArenaQuest(api) {
     CountdownTask,
     TaskManager,
   } = api.core;
-  const { registerQuest, startTranscript, refreshQuestList } = require("../QuestRuntime");
+  const { loadTranscripts, registerQuest, startTranscript, refreshQuestList } = require("../QuestRuntime");
   const createFightArenaScenes = require("../fightarena/Scenes.FightArena");
 
   const VARP_FIGHT_ARENA = 17;
@@ -149,6 +150,7 @@ module.exports = function registerFightArenaQuest(api) {
   ]);
 
   const PAGE = "Fight Arena";
+  const BARMAN_PAGE = "Khazard Barman";
   const START_HOOK = "quest:fight-arena:start";
   // "Talking to Sammy Servil after getting the keys": live plays all of it from the keys on
   // his door (rsprox recording local 1001680 tick 7444), its cutscene from "A cutscene begins.".
@@ -687,6 +689,21 @@ module.exports = function registerFightArenaQuest(api) {
     );
   }
 
+  /** The beer, the news and the goodbye beside the Khali brew: the Wiki marks them as his ordinary lines. */
+  function playBarmansOwnOption(choice) {
+    if (choice.npcId !== KHAZARD_BARMAN_NPC_ID || choice.playing?.page !== PAGE) return;
+    const menu = loadTranscripts(api)?.[BARMAN_PAGE]?.steps?.find((step) => step.type === "choice");
+    const steps = menu?.options?.find(({ text }) => text === choice.option)?.steps;
+    if (!steps) return;
+    if (!steps.some((step) => step.type === "condition")) {
+      choice.steps = steps;
+      return;
+    }
+    // The beer: Trail.SecretsOfTheNorth.js counts the coins and sells it, for his own page only.
+    choice.end = true;
+    api.emitCustomEvent("npc-dialogue:start", { player: choice.player, npc: choice.npc, npcId: choice.npcId, select: () => steps });
+  }
+
   // ==========================================================================
   // Object interactions
   // ==========================================================================
@@ -1072,6 +1089,7 @@ module.exports = function registerFightArenaQuest(api) {
   api.onCustomEvent("npc-dialogue:hook", handleStartHook);
   api.onCustomEvent("npc-dialogue:action", handleAction);
   api.onCustomEvent("npc-dialogue:line", handleLine);
+  api.onCustomEvent("npc-dialogue:choice", playBarmansOwnOption);
   api.onCustomEvent("door:toggle", handleDoorToggle);
   api.onCustomEvent("interface:closed", chestBoxClosed);
   api.onNpcInteraction(handleNpcInteraction);

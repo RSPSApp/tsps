@@ -223,6 +223,11 @@ export interface PluginNpcInteractionEvent {
 
 export interface PluginNpcRouteEvent extends PluginNpcInteractionEvent {
   range: number;
+  /**
+   * How close to the NPC the walk aims, `range` when unset. With 1 the player walks on towards it, as a spell's
+   * caster does, and stops at the first tile within `range` that has it in sight.
+   */
+  routeRange?: number;
   /** Inventory item used when the route was requested by item-on-NPC. */
   itemId?: number;
   /** A plugin-owned interaction that ignores the normal projectile clip within `range`. */

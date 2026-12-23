@@ -236,6 +236,8 @@ function npcRoute(event) {
     if (event.definition?.getActions?.()?.[event.clickType - 1] !== "Disturb") return;
   }
   event.range = DISTURB_RANGE;
+  // Walk towards the pool until it is in sight: the first tile in range can have a rock in between.
+  event.routeRange = 1;
 }
 
 function later(ticks, action) {

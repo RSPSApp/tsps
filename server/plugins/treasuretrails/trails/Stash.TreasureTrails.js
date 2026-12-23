@@ -56,11 +56,19 @@ function stored(player) {
   return value && typeof value === "object" && !Array.isArray(value) ? value : {};
 }
 
+/** A stored entry is an item id, or `{ id, meta }` for an item with state of its own, such as a staff's charges. */
+const idOf = entry => typeof entry === "object" ? entry?.id : entry;
+
+function entryFor(item) {
+  const meta = item.getMeta();
+  return meta && Object.keys(meta).length ? { id: item.getId(), meta: core.Item.cloneMeta(meta) } : item.getId();
+}
+
 /** Read-only ownership question; a built unit alone does not own any outfit items. */
 function containsAnyItem(request) {
   if (!request?.player || !Array.isArray(request.itemIds)) return;
   if (Object.values(stored(request.player)).some(items => Array.isArray(items)
-      && items.some(id => request.itemIds.includes(id)))) request.contains = true;
+      && items.some(entry => request.itemIds.includes(idOf(entry))))) request.contains = true;
 }
 
 function nails(inventory) {
@@ -135,8 +143,7 @@ function finishBuild(player, unit) {
 const PRESET_TEXT = "Preset items cannot be used for this.";
 
 /**
- * A STASH keeps only item ids, so what comes back is a plain copy: a preset or meta-untradeable copy
- * (Presets.PvpMode tags them) is never stored, or it would come back tradeable.
+ * A preset or meta-untradeable copy (Presets.PvpMode tags them) is never stored: it is not the player's own item.
  */
 function restricted(item) {
   return item.isPresetItem?.() === true || item.isUntradeable?.() === true || item.isUnbankable?.() === true;
@@ -157,7 +164,7 @@ function findOutfit(outfit, sources) {
       const free = (item, index) => item && item.getAmount() > 0 && fits(item.getId())
         && !taken.some(entry => entry.container === container && entry.slot === index);
       const slot = container.getItems().findIndex((item, index) => free(item, index) && !restricted(item));
-      if (slot >= 0) { found = { container, slot, id: container.getItems()[slot].getId() }; break; }
+      if (slot >= 0) { found = { container, slot, entry: entryFor(container.getItems()[slot]) }; break; }
       if (container.getItems().some(free)) restrictedOnly = true;
     }
     if (!found) return { taken: null, restrictedOnly };
@@ -189,7 +196,7 @@ function deposit(player, unit) {
     player.getUpdateFlag().flag(core.Flag.APPEARANCE);
     api.emitCustomEvent("equipment:changed", { player });
   }
-  player.setAttribute(STORED_ATTRIBUTE, { ...stored(player), [unit.step.stash.locId]: taken.map(entry => entry.id) });
+  player.setAttribute(STORED_ATTRIBUTE, { ...stored(player), [unit.step.stash.locId]: taken.map(({ entry }) => entry) });
   player.sendMessage("You deposit your items into the STASH unit.");
   // A STASH filled, by its tier ("fill a Medium STASH unit"): content that credits the deed.
   api.emitCustomEvent("stash:filled", { player, tier: unit.tier.name });
@@ -202,7 +209,9 @@ function withdraw(player, unit, items) {
     player.sendMessage(`You do not have enough free space to withdraw your items from the STASH unit; you need at least ${items.length} free slots.`);
     return;
   }
-  for (const id of items) inventory.adds(id, 1);
+  // As it went in: a STASH takes a staff at any charge (Wiki, STASH: Iban's staff "can be uncharged"), so an empty one
+  // must not come back full, nor a charged one empty.
+  for (const entry of items) inventory.forceAdd(player, new core.Item(idOf(entry), 1, entry?.meta));
   const remaining = { ...stored(player) };
   delete remaining[unit.step.stash.locId];
   player.setAttribute(STORED_ATTRIBUTE, remaining);
@@ -256,7 +265,7 @@ function readNoticeboard(player) {
     const [first, last] = coordXZ(Number(coord));
     capacity = Math.max(capacity, last + 1);
     if (!isFilled(locId)) continue;
-    filled[locId].slice(0, last - first + 1).forEach((id, index) => { slots[first + index] = { id, amount: 1 }; });
+    filled[locId].slice(0, last - first + 1).forEach((entry, index) => { slots[first + index] = { id: idOf(entry), amount: 1 }; });
   }
   const words = [0, 0, 0];
   for (const [locId, coord] of C.getEnumValues(FILLED_BITS_ENUM)) {

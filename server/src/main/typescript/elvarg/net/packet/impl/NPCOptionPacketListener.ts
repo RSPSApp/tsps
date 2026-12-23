@@ -6,6 +6,7 @@ import { Spell } from "../../../game/content/combat/magic/Spell";
 import { NpcInteractionManager } from "../../../game/entity/impl/npc/NpcInteractionManager";
 import { NPC } from "../../../game/entity/impl/npc/NPC";
 import { PluginManager } from "../../../plugins/PluginManager";
+import type { PluginNpcRouteEvent } from "../../../plugins/PluginTypes";
 import { Combat } from "../../../game/content/combat/Combat";
 import { NpcDefinition } from "../../../game/definition/NpcDefinition";
 import { BoatManager } from "../../../game/content/sailing/BoatManager";
@@ -53,7 +54,7 @@ export class NPCOptionPacketListener {
 
     if (playerRoot.getZ() !== npcRoot.getZ()) return;
     player.setPositionToFace(npc.getLocation());
-    const routeEvent = {
+    const routeEvent: PluginNpcRouteEvent = {
       player, npc, definition, npcId: npc.getContentId(player), npcIndex: index, clickType,
       location: { x: npc.getLocation().getX(), y: npc.getLocation().getY(), z: npc.getLocation().getZ() },
       handled: false, range: 1, ignoreProjectileClip: false, reachDiagonal: false,
@@ -78,7 +79,7 @@ export class NPCOptionPacketListener {
         npc.setMobileInteraction?.(player);
         npc.setPositionToFace?.(player.getLocation());
       }
-    }, routeEvent.range, routeEvent.ignoreProjectileClip === true, false, routeEvent.range,
+    }, routeEvent.range, routeEvent.ignoreProjectileClip === true, false, routeEvent.routeRange ?? routeEvent.range,
     routeEvent.reachDiagonal === true);
   }
 

@@ -489,7 +489,8 @@ page has the rules:
 
   Building sets the unit's varbit.
 - **Search a built unit:** it stores the step's complete outfit (any one, where the step lists
-  several), or returns it if the inventory has room for all of it. Item-group slots take any item of
+  several), or returns it if the inventory has room for all of it, each item with the charges it went
+  in with. Item-group slots take any item of
   the group; "nothing worn" slots store nothing.
 - **Saved state:** built units and their contents are saved per player
   (`treasure-trails:stash-built`, `treasure-trails:stash-stored`), and the varbits are re-sent at

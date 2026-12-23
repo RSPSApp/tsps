@@ -1,8 +1,8 @@
 // Run after `yarn build`: node --test tests/stash-units-preset-items.test.cjs
-// A STASH unit keeps only item ids and hands back plain copies, so it never stores a preset or meta-untradeable
-// copy (Presets.PvpMode tags them untradeable, unbankable and preset), or a preset outfit would come back
-// tradeable. Real engine: every plugin loaded, a real Player and Inventory, the unit's own interaction handler
-// (store, then take) as it registers it, and a real STASH unit from the clue data.
+// A STASH unit never stores a preset or meta-untradeable copy (Presets.PvpMode tags them untradeable, unbankable
+// and preset): it is not the player's own item. Everything else comes back as it went in
+// (stash-barman-whirlpool.test.cjs). Real engine: every plugin loaded, a real Player and Inventory, the unit's own
+// interaction handler (store, then take) as it registers it, and a real STASH unit from the clue data.
 const assert = require("node:assert/strict");
 const path = require("node:path");
 const { before, after, test } = require("node:test");

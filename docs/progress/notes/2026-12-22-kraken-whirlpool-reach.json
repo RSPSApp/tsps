@@ -1,0 +1,7 @@
+{
+  "item": "Bosses/Kraken",
+  "note": "2026-12-22, branch fix/stash-charges-barman-kraken: Disturb on the nearest small whirlpool works from the way into the Kraken's room; the walk goes on until the pool is in sight. Verified by server/tests/stash-barman-whirlpool.test.cjs and a replay in the running game. Existing task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/bosses/kraken/Disturb.Kraken.js"
+  ]
+}

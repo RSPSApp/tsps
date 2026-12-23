@@ -35,7 +35,7 @@ teleports (`loc-teleports.json`: cave entrance/exit 30177/30178), kill tracking
 
 - **Whirlpool (493)** Disturb: becomes **Cave kraken (492)**, anim 7135, aggros the disturber.
   Fishing explosives do nothing here (Wiki).
-- **Reach:** the pools sit in water with no adjacent tile, past the engine's 2-tile water fallback, so Disturb works from up to 10 tiles with line of sight (estimate; the engine still enforces the sight line).
+- **Reach:** the pools sit in water with no adjacent tile, past the engine's 2-tile water fallback, so Disturb works from up to 10 tiles with line of sight (estimate; the engine still enforces the sight line). The player walks on towards the pool until it is in sight (`routeRange` 1), not only to the first tile within 10.
 - **Whirlpool (5534)** Disturb: becomes **Enormous Tentacle (5535)**, anim 3860, aggros.
 - **Whirlpool (496)** wakes from a fishing explosive or from Disturb after the four
   nearby tentacle whirlpools have surfaced. Disturbing the boss early says "Nothing happens."

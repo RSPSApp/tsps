@@ -18,6 +18,7 @@ Played from Tomas Lawry to Lady Shauna's reward against an RSProx revision 242 r
 ## Findings
 
 - **fixed** Stage varbit 6037 skipped live's 5 (first climb into the Warrens) and 9 (the Queen names herself), and moved when a conversation ended instead of on the recorded line.
+- **fixed** The quest starts as Tomas says "Excellent.", not on "Yes.", and a poor looking man or woman moves it on as they name Robert O'Reilly, not on Talk-to; the start has its "You've started a new quest" message; walking off before those lines changes nothing. Their chat box carries their own name, not "Poor looking man/woman". Five public rsprox.com recordings show the start ([217b60fc](https://rsprox.com/recordings/217b60fcdf4c450c8b336b8448cf4714/?from=338&to=397#t345) t345 is one), two the talk (217b60fc t379-397, [d1745173](https://rsprox.com/recordings/d174517363d44f45a4cc72e23763a6b9/?from=405&to=425#t419) t405-425).
 - **fixed** The manhole climb was taken by the generic ladder handler: no message, no stage change and a landing one tile west.
 - **fixed** Councillor Hughes's chest was a private overlay; it is now the map's own Picklock chest with the recorded messages, animations and two-tick steps.
 - **fixed** Conrad's murder, the tent doorway (a one-tile walk, kept by Devan until Conrad is dead), the item boxes for the stew and the letter, and the completion scroll (letter, reward lines, jingle, Lady Shauna's line when it closes).
@@ -35,7 +36,7 @@ Played from Tomas Lawry to Lady Shauna's reward against an RSProx revision 242 r
 - **Source:** RSProx recording of the full quest, revision 242 (11 November 2026).
 - **Start:** fresh account; Client of Kourend set complete, Thieving set to 20, one stew spawned, teleport to Tomas Lawry only.
 - **Baseline:** varbit 6037 = 0, 6038 = 0, 12143 = 0, 12144 = 0, 12145 = 0; QP 1; Thieving 4,470 XP; inventory: stew.
-- **Stages seen:** 1 on "Absolutely.", 3 on Robert's price, 4 on the stew, 5 down the manhole, 6 on Devan's task, 7 four ticks into the murder, 8 on Devan's line at the doorway, 9 (with 12145 = 1) as the Queen names herself, 10 on her instructions, 11 with the letter, 12 as Tomas takes it, 13 at the reward.
+- **Stages seen:** 1 on "Absolutely." (since 22 December 2026 on the line after it, as live), 3 on Robert's price, 4 on the stew, 5 down the manhole, 6 on Devan's task, 7 four ticks into the murder, 8 on Devan's line at the doorway, 9 (with 12145 = 1) as the Queen names herself, 10 on her instructions, 11 with the letter, 12 as Tomas takes it, 13 at the reward.
 - **Result:** varbit 6037 = 13, 6038 = 1, 12143 = 1, 12144 = 1; QP 1->2, Thieving +2,000 XP, 2,000 coins, a memoir page; scroll lines as recorded.
 - **Checked:** chest timing tick by tick and the emptied chest, doorway both ways, Lady Shauna's line on closing the scroll, repeat talk, relog, Tomas gone from the port and present with Sophia Hughes in the castle.
 - **Not checked:** the client's view of the item boxes and scroll (read through the test tools only), the "Softly." murder, declining the quest, Memoir use.

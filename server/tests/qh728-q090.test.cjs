@@ -219,6 +219,7 @@ function harness({ realObjects = false } = {}) {
 }
 
 const h = harness();
+const EXCELLENT = 'Excellent. The Saviours of Kourend must have their headquarters somewhere nearby. You should ask around town and see if anyone knows where they are. Good luck.';
 
 function completeClientOfKourend(p) {
   p.attrs.set('quest.client_of_kourend.stage', 5);
@@ -254,21 +255,23 @@ test('fresh stage 0 follows every mandatory helper leg and completes on wire 13'
   p.setThieving(19);
   assert.equal(h.conditions[0]({ player: p, stepId: 'vvd2A9' }), true, 'below 20 Thieving takes the refusal branch');
   assert.equal(h.conditions[0]({ player: p, stepId: 'uYbU9d' }), false);
-  const refused = { player: p, npcId: core.NpcIdentifiers.TOMAS_LAWRY, hook: 'quest:the-queen-of-thieves:start', handled: false };
-  h.events['npc-dialogue:hook'].forEach(handler => handler(refused));
-  assert.equal(h.quest.getStage(p), 0, 'the start hook refuses below 20 Thieving');
+  line(p, core.NpcIdentifiers.TOMAS_LAWRY, EXCELLENT).before();
+  assert.equal(h.quest.getStage(p), 0, 'the start is refused below 20 Thieving');
   p.setThieving(20);
   assert.equal(h.conditions[0]({ player: p, stepId: 'vvd2A9' }), false);
   assert.equal(h.conditions[0]({ player: p, stepId: 'uYbU9d' }), true);
 
-  const start = { player: p, npcId: core.NpcIdentifiers.TOMAS_LAWRY, hook: 'quest:the-queen-of-thieves:start', handled: false };
-  h.events['npc-dialogue:hook'].forEach(handler => handler(start));
-  assert.equal(h.quest.getStage(p), 1, 'Tomas start hook');
+  const start = line(p, core.NpcIdentifiers.TOMAS_LAWRY, EXCELLENT);
+  assert.equal(h.quest.getStage(p), 0, 'building the conversation starts nothing');
+  start.before();
+  assert.equal(h.quest.getStage(p), 1, "the quest starts on Tomas's last line");
   assert.equal(wireValue(p), 1);
 
   const poor = { player: p, npcId: core.NpcIdentifiers.POOR_LOOKING_MAN, handled: false };
   h.npcOption('Poor looking man', 'Talk-to', poor);
   assert.equal(poor.handled, true, 'the quest owns the Poor looking man Talk-to');
+  assert.equal(h.quest.getStage(p), 1, 'the talk itself moves nothing');
+  line(p, core.NpcIdentifiers.POOR_LOOKING_MAN, "However, word on the streets is that Robert O'Reilly has been working with them. Perhaps he could help you. He lives in the middle of town.").before();
   assert.equal(h.quest.getStage(p), 2, 'locals name Robert');
   assert.equal(wireValue(p), 2);
 

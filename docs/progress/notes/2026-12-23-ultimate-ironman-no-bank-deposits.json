@@ -1,0 +1,4 @@
+{
+  "item": "Account types & game modes/Ultimate Ironman",
+  "note": "2026-12-23, branch fix/uim-no-bank-deposits: reward chests' Bank-all, herb boxes and seed packs, drift nets, the tip jar and the crew's Bank-cargo leave an Ultimate Ironman's things where they are, and what a full inventory sends to the bank (abyssal pearls, bounty coins, a pet rock, the Blue Moon's frozen weapon) lies at their feet. The Fractured Archive's unclaimed rewards go to their inventory, and the rest waits. A frozen weapon with no room for it as its owner leaves the world, whatever their mode, stays in the save and comes back at the login. Source for no bank: Wiki Ultimate Ironman Mode; where the things go instead is ours. Verified by server/tests/ultimate-ironman-deliveries.test.cjs, reward-room.test.cjs and blue-moon-frozen-weapon-logout.test.cjs. Existing task statuses unchanged."
+}

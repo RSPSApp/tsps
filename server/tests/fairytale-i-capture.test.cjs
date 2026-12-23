@@ -415,10 +415,13 @@ test("the grove at 70: the Gate Keeper, the box, the sidestep and synth 1107, th
   assert.equal(hit(I.MAGIC_SECATEURS), 7);
   assert.equal(f.messages.length, from + 1, "no message with the secateurs");
   // The kill's drop is taken: 80 (3997).
-  // Taken by hand or by Telekinetic Grab: both credit the item through ground-items:taken.
-  h.PM.emitCustomEvent("ground-items:taken", { player: f.player, groundItem: null, source: "telegrab", itemId: I.QUEENS_SECATEURS, amount: 0, discarded: 0 });
+  // Telekinetic Grab can't take them (Wiki); by hand they are credited through ground-items:taken.
+  const grab = { player: f.player, groundItem: { getItem: () => new h.core.Item(I.QUEENS_SECATEURS, 1) }, allow: true };
+  h.PM.emitCustomEvent("magic:can-telekinetic-grab", grab);
+  assert.equal(grab.allow, false);
+  h.PM.emitCustomEvent("ground-items:taken", { player: f.player, groundItem: null, source: "pickup", itemId: I.QUEENS_SECATEURS, amount: 0, discarded: 0 });
   assert.equal(h.stage(f), 70, "nothing credited, no stage");
-  h.PM.emitCustomEvent("ground-items:taken", { player: f.player, groundItem: null, source: "telegrab", itemId: I.QUEENS_SECATEURS, amount: 1, discarded: 0 });
+  h.PM.emitCustomEvent("ground-items:taken", { player: f.player, groundItem: null, source: "pickup", itemId: I.QUEENS_SECATEURS, amount: 1, discarded: 0 });
   assert.equal(h.stage(f), 80);
   await h.dispatch(f, { type: "object_option", id: h.core.ObjectIdentifiers.A_GAP_THROUGH_THE_WALL, x: copyTile.getX() + 1, y: copyTile.getY(), clickType: 1 });
   for (let i = 0; i < 15 && !h.shown(f); i++) h.tick(f);

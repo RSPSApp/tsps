@@ -679,7 +679,8 @@ module.exports = function registerSotfaForest({ api, stage, STAGE, nativeStage, 
     if (!current?.started || !scene || stage(player) !== STAGE.BLOOD_HUNT) return false;
     const id = event.definition?.id ?? event.objectId;
     if (!event.location) return false;
-    const at = Scenes.toSource(player, event.location);
+    // A click's `location` is a plain { x, y, z } (ObjectActionPacketListener).
+    const at = Scenes.toSource(player, new Location(event.location.x, event.location.y, event.location.z));
     const entry = DOORS.find((d) => d.id === id && d.x === at.getX() && d.y === at.getY());
     if (!entry) return false;
     event.handled = true;

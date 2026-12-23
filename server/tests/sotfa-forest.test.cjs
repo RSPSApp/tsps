@@ -67,12 +67,16 @@ const boxed = (f, text) => f.boxes.find((d) => d.getText?.() === text);
 const copy = (f) => f.p.getArea();
 const inCopy = (f, x, y) => { const a = copy(f); return new core.Location(x - a.sourceX + a.getBaseX(), y - a.sourceY + a.getBaseY(), 0); };
 
-function useDoor(f, x, y) {
-  const object = new core.GameObject(DOOR_ID, inCopy(f, x, y), 10, 0);
-  const event = { player: f.p, object, objectId: DOOR_ID, location: object.getLocation(), clickType: 1, option: "Enter" };
-  PM.emitObjectInteraction(event);
+/** A click as ObjectActionPacketListener sends it: `location` is plain numbers, not a Location. */
+function click(f, object, clickType = 1, option) {
+  const at = object.getLocation();
+  const event = { player: f.p, object, definition: core.ObjectDefinition.forPlayer(object.getId(), f.p) ?? undefined,
+    objectId: object.getId(), location: { x: at.getX(), y: at.getY(), z: at.getZ() }, clickType, option, handled: false };
+  event.result = PM.emitObjectInteraction(event);
   return event;
 }
+
+const useDoor = (f, x, y) => click(f, new core.GameObject(DOOR_ID, inCopy(f, x, y), 10, 0), 1, "enter");
 
 const tile = (f) => {
   const area = copy(f);
@@ -136,7 +140,7 @@ test("the last door ends the section and starts the ambush at quest step 96", (t
 const BRONZE_AXE = 1351;
 const wait = (n = 5) => { for (let i = 0; i < n; i++) core.TaskManager.process(); };
 const locAt = (f, x, y, ids) => core.MapObjects.getObjectsAt(inCopy(f, x, y), copy(f)).find((o) => ids.includes(o.getId()));
-const interact = (f, object, clickType = 1) => PM.emitObjectInteraction({ player: f.p, object, objectId: object.getId(), location: object.getLocation(), clickType });
+const interact = (f, object, clickType = 1) => click(f, object, clickType).result;
 
 function maze(t) {
   const f = flee(t);
@@ -263,7 +267,7 @@ test("dying in the forest wakes the player at the start of their section with ev
   assert.equal(f.p.getHitpoints(), f.p.getSkillManager().getMaxLevel(core.Skill.HITPOINTS));
   assert.deepEqual(f.p.getInventory().getItems().filter(Boolean).map((i) => i.getId()).sort(), items, "items kept");
   assert.equal(beasts(f).filter((n) => n.isRegistered?.()).length, 3, "the section starts again");
-  PM.emitObjectInteraction({ player: f.p, object: new core.GameObject(61992, inCopy(f, 2928, 7892), 10, 1), objectId: 61992, location: inCopy(f, 2928, 7892), clickType: 1 });
+  click(f, new core.GameObject(61992, inCopy(f, 2928, 7892), 10, 1)).result;
   assert.equal(f.varbits.get(SECTION), 4, "and the way on still works");
 });
 
@@ -305,12 +309,12 @@ test("a beast next to the player knocks them down for 30-50, once per cooldown (
 test("the cave entrance and exit carry the player through sections 4 and 5", (t) => {
   const f = cave(t);
   f.p.setAttribute(FOREST, { ...f.p.getAttribute(FOREST), section: 3 });
-  assert.equal(PM.emitObjectInteraction({ player: f.p, object: new core.GameObject(61992, inCopy(f, 2928, 7892), 10, 1), objectId: 61992, location: inCopy(f, 2928, 7892), clickType: 1 }), true);
+  assert.equal(click(f, new core.GameObject(61992, inCopy(f, 2928, 7892), 10, 1)).result, true);
   assert.equal(f.varbits.get(SECTION), 4);
   assert.deepEqual(tile(f), [2997, 7848]);
   assert.ok(f.messages.includes("You enter the cave..."));
   assert.equal(beasts(f).filter((n) => n.isRegistered?.()).length, 0, "the beasts stay behind");
-  PM.emitObjectInteraction({ player: f.p, object: new core.GameObject(61995, inCopy(f, 2993, 7866), 0, 3), objectId: 61995, location: inCopy(f, 2993, 7866), clickType: 1 });
+  click(f, new core.GameObject(61995, inCopy(f, 2993, 7866), 0, 3)).result;
   assert.equal(f.varbits.get(SECTION), 5);
   assert.deepEqual(tile(f), [2913, 7835]);
   assert.ok(f.messages.includes("You exit the cave..."));
@@ -418,7 +422,7 @@ const { PendingHit } = require("../dist/game/content/combat/hit/PendingHit");
 function nylocas(t) {
   const f = flee(t);
   f.p.setAttribute(FOREST, { ...f.p.getAttribute(FOREST), section: 4 });
-  PM.emitObjectInteraction({ player: f.p, object: new core.GameObject(61995, inCopy(f, 2993, 7866), 0, 3), objectId: 61995, location: inCopy(f, 2993, 7866), clickType: 1 });
+  click(f, new core.GameObject(61995, inCopy(f, 2993, 7866), 0, 3)).result;
   assert.equal(f.varbits.get(SECTION), 5);
   return f;
 }

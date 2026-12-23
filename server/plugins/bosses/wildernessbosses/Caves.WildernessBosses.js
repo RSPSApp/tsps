@@ -379,10 +379,16 @@ function mapSquareChanged({ player }) {
   }
 }
 
-/** Killed by a player since the last visit: the fee is lost, and the killer gets it. */
+/**
+ * Killed by a player since the last visit: the fee is lost, and the killer gets it. Not in a death long after their last
+ * fight, which is a PvM one (`wilderness:pvp-death`).
+ */
 function playerDied({ player, killer }) {
   if (!feePaid(player) || !killer?.isPlayer?.()) return;
   if (player.getAttribute(Common.VISITED_ATTRIBUTE) !== true) return;
+  const query = { player, pvp: true };
+  api.emitCustomEvent("wilderness:pvp-death", query);
+  if (!query.pvp) return;
   const amount = Number(player.getAttribute(Common.FEE_AMOUNT_ATTRIBUTE)) || 0;
   player.setAttribute(Common.FEE_PAID_ATTRIBUTE, false);
   player.setAttribute(Common.FEE_AMOUNT_ATTRIBUTE, 0);

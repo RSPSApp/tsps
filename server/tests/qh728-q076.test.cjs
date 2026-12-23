@@ -526,8 +526,8 @@ test('ship sabotage satchels can be refilled after some have already been plante
   assert.equal(p.items.get(I.SATCHEL_2) ?? 0, 6, 'only the remaining empty satchels are filled');
 
   p.getInventory().deleteNumber(I.SATCHEL_2, 3);
-  object(harness, p, O.CRATE_237, 'Search');
-  assert.equal(p.items.get(I.SATCHEL) ?? 0, 3, 'crate replaces used satchels');
+  for (let i = 0; i < 3; i++) object(harness, p, O.CRATE_237, 'Search');
+  assert.equal(p.items.get(I.SATCHEL) ?? 0, 3, 'the crate gives one a search');
   object(harness, p, O.BARREL_136, 'Search');
   assert.equal(p.items.get(I.SATCHEL) ?? 0, 0);
   assert.equal(p.items.get(I.SATCHEL_2) ?? 0, 6, 'the empty replacements can be filled and used');
@@ -674,9 +674,9 @@ test('stage 0 to completion through the registered handlers and transcripts', ()
 
     talk(harness, p, N.MONKEY_GUARD_4);
     drive(p, ["What's going on here?", 'Construction platform?', 'Can I visit the platform?']);
-    assert.deepEqual(p.moves.at(-1), [2078, 5397, 1]);
+    assert.deepEqual(p.moves.at(-1), [2066, 5404, 1]);
 
-    object(harness, p, O.CRATE_237, 'Search');
+    for (let i = 0; i < 6; i++) object(harness, p, O.CRATE_237, 'Search');
     assert.equal(p.items.get(I.SATCHEL) ?? 0, 6);
     object(harness, p, O.BARREL_136, 'Search');
     assert.equal(p.items.get(I.SATCHEL) ?? 0, 0);
@@ -687,6 +687,14 @@ test('stage 0 to completion through the registered handlers and transcripts', ()
       O.GAS_CYLINDER, O.GAS_CYLINDER_2,
     ]) object(harness, p, id, 'Investigate');
     assert.equal(p.items.get(I.SATCHEL_2) ?? 0, 0, 'each sabotage point consumes one filled satchel');
+    expected(80);
+    drive(p);
+    harness.api.emitCustomEvent('ladders:climb', {
+      player: p, objectId: O.LADDER_346, clickType: 1, handled: false,
+      object: { getDefinition: () => ({ getActions: () => ['Climb-down'] }) },
+    });
+    drive(p);
+    assert.deepEqual(p.moves.at(-1), [2694, 2784, 0], 'the ladder leads to the boat');
     expected(82);
 
     talk(harness, p, N.GARKOR_3);

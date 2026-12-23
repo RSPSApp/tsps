@@ -1,8 +1,0 @@
-{
-  "item": "Minigames/Bounty Hunter",
-  "note": "2026-12-23, branch fix/bounty-hunter-gear-on-death: on a PvP death, activated Bounty Hunter equipment pays the killer its activation coins and leaves the victim the inactive item, an imbued weapon goes to the killer as the plain weapon and leaves the scroll, and an ornamented item comes apart into the plain item and its kit (an untradeable kit stays with the victim). Verified by server/tests/pvp-death-parts.test.cjs. Activate, Uncharge, imbuing and Dismantle still do nothing for (bh) items. Tasks unchanged.",
-  "implementedIn": [
-    "server/plugins/items/BountyHunterDeath.plugin.js",
-    "server/tests/pvp-death-parts.test.cjs"
-  ]
-}

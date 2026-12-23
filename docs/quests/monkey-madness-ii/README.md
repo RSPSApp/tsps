@@ -17,6 +17,50 @@ Deferred on 2026-10-23 as long/complex; no native playthrough recorded.
 
 ## Findings
 
+### Kruk (Chapter II)
+
+Kruk follows the player anywhere in his arena. Wiki (Kruk): he can be fought by attacking and running,
+"similar to fighting Commander Zilyana", or lured into the north-west corner and flinched there. He has
+no ranged attack here; the Wiki gives him one (up to 37), but no recording shows it.
+
+### The Airship Platform (Chapter III)
+
+`server/plugins/quests/monkeymadnessii/Platform.MonkeyMadnessII.js`. No recording has the platform, so it
+follows the Wiki ([Airship Platform](https://oldschool.runescape.wiki/w/Airship_Platform) and the quest
+guide), its map of the platform, Quest Helper and the cache's collision map.
+
+- The boat lands at (2066, 5404, 1), beside the ladder: the map's starting point.
+- 22 Monkey Guards patrol the walkways and turn back at the ends. A player one sees is thrown into the
+  sea and is back at the start, and so is one who stands in a guard's way past a bend; filled satchels
+  become empty, planted charges and empty satchels stay.
+- The crate gives one empty satchel a search, the barrel fills every empty one at once, and a filled one
+  is planted by using it on a weak point or investigating it. The words are the transcript's.
+- The vines on plane 2 (28654) cross the gap both ways, for 2 Agility experience.
+- The ladder (28620) leads to the boat at any time. The sabotage is done when the player leaves by it
+  with all six charges planted; after that the boat no longer goes there.
+
+Ours: each guard's stretch and the three ticks at its ends; the sight, which is the guard's own tile and
+the two ahead of him along the walkway (it covers every "semi-safespot" on the map and leaves its
+safespots, apart from the vine's two bank tiles on y 5409, free); and the landing beside the boat's guard.
+
+### Kruk's form and Glough's laboratory (Chapter III)
+
+The trapdoor takes any greegree off, and greegrees work again by the monkeybars ([docs](../../greegrees.md)).
+Only Kruk's form gets a grip on them (Transcript, Monkeybars). The laboratory's stunted gorilla is the
+player's own, at Quest Helper's tile. On it the player fights the tortured gorillas in the lower room, down the
+stairs (12263), and steps off on a holding area. The passage leads back to Kruk's Dungeon.
+
+- The stairs down need the gorilla until the three are beaten, and the holding areas work after that
+  (Transcript). The passage needs the player to get off first (Wiki); its message is ours.
+- On the gorilla the player has its levels (Wiki: "using your stunted gorilla's stats"): Attack 180,
+  Strength 90 and Defence 110, from the cache's rider, `mm2_player_gorilla` (7099).
+- After a logout only the gorillas still to be beaten are there.
+
+After the quest the same way leads to the hunter area ([Maniacal monkey (Hunter)](https://oldschool.runescape.wiki/w/Maniacal_monkey_(Hunter)):
+"investigating the jungle grass", over the monkeybars, "then continue north through the passage"). The player
+lands at (2911, 9095), the tile beside the passage as in the laboratory (ours).
+Riding the stunted gorillas there is not built: a trap needs only the greegree.
+
 ### Glough (Chapter V)
 
 Glough attacks every six ticks. Melee (4666) lands one tick after the swing, with a splash

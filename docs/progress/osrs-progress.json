@@ -8610,8 +8610,7 @@
                   }
                 ],
                 "uncovered": [
-                  "On main the water controls, the lava trough and the workbench act a tick early for a player who has just walked up.",
-                  "On main the player can walk off while a water control turns, the bowl fills or the furnace works; live keeps them busy. On main the bar comes out six ticks after the ore; live four (6e2a t873-t877, f1b3 t1372-t1376, c6dc t2199-t2203, 6b75 t13652-t13656).",
+                  "On main the workbench acts a tick early for a player who has just walked up.",
                   "On main the odd wall is crossed a tick after it opens; live on the same tick. From beside its west end live steps in front of it with the message and opens it two ticks later (f1b3 t1121-t1123, c6dc t1906-t1908); main opens it at once.",
                   "The controls and levers out of order, a stopped wheel or bellows, a second bowl of lava, an elemental left alone: no public recording found."
                 ],

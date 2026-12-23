@@ -150,7 +150,7 @@ export class WorldEntitySync {
     }
 
     /** Boats near the player's root tile, nearest first, with the one they're on always shown. */
-    private static boatsInView(player: Player): Boat[] {
+    public static boatsInView(player: Player): Boat[] {
         const root = BoatManager.rootLocation(player);
         const aboard = BoatManager.getBoatAboard(player);
         const distance = (boat: Boat) =>

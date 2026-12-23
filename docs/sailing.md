@@ -128,7 +128,7 @@ tsps has no world views, but it has `PrivateArea` (used by Construction's house)
 - **Sync**:
   - `REBUILD_WORLDENTITY` sends a boat's deck scene (template chunks) to each client that sees it.
   - `WORLDENTITY_INFO` is per viewer: each tick, boats whose world tile is in a viewer's range are added, moved or removed, like NPC sync.
-  - Player and NPC sync measure range from root tiles, and a deck area counts as the main world for who-sees-whom. When a player on a deck enters a viewer's list, the encoder writes its world-view id, and a player the viewer already sees who boards or leaves a boat is removed for one frame and added back with the new one. The client places them on the boat.
+  - Player and NPC sync measure range from root tiles, and a deck area counts as the main world for who-sees-whom. An NPC aboard is in a player's view exactly while its boat is, whatever the NPC view distance: live sends a world entity's NPCs along with it (rsprox 907, 936, 944, 948, 966, 1004, 3467 and 3863). When a player on a deck enters a viewer's list, the encoder writes its world-view id, and a player the viewer already sees who boards or leaves a boat is removed for one frame and added back with the new one. The client places them on the boat.
   - `NPC_INFO` gains the viewer's root tile in its header (server and client), so a player on a deck sees main-world NPCs where they are.
   - While a player is on a deck, the normal map keeps following their root tile, so the sea streams as the boat moves.
 - **Deck locs** (helm, sails) are sent per viewer as loc spawns in the deck scene.

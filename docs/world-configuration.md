@@ -156,7 +156,8 @@ amount. Only a league relic's bonus XP (Equilibrium, Barbarian Gathering) is add
 
 `npcViewDistance` is how many tiles away players see NPCs and their projectiles (default `15`, the
 OSRS distance; a whole number from 1 to 127). Content that sets its own distance for a fight,
-such as the Doom of Mokhaiotl's 32, still does, and goes back to this one afterwards.
+such as the Doom of Mokhaiotl's 32, still does, and goes back to this one afterwards. NPCs aboard a
+boat are seen for as long as the boat is, whatever this says.
 
 ```json
 {

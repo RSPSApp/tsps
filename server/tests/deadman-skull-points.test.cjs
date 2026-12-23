@@ -139,3 +139,18 @@ test("the Grotesque Guardians pay on Dusk", (t) => {
   kill(player, "Dusk");
   assert.equal(balance(), BOSS_POINTS["Grotesque Guardians"].first);
 });
+
+test("the fights that end without an NPC death pay from their own kill events", (t) => {
+  const { player } = actor(t);
+  const emit = PluginManager.emitCustomEvent.bind(PluginManager);
+  const paid = [];
+  t.mock.method(PluginManager, "emitCustomEvent", (name, event) => {
+    if (name === "deadman:skull-points" && event.source === "boss") paid.push(event.amount);
+    return emit(name, event);
+  });
+  const rows = ["Nex", "The Hueycoatl", "The Nightmare", "Phosani's Nightmare"];
+  for (const monster of ["Nex", "Hueycoatl, The", "The Nightmare", "Phosani's Nightmare", "Zulrah"]) emit("combat-achievements:kill", { player, monster, count: 1 });
+  emit("doom:delve-defeated", { player, level: 7 });
+  emit("doom:delve-defeated", { player, level: 8 });
+  assert.deepEqual(paid, [...rows, "Doom of Mokhaiotl"].map((row) => BOSS_POINTS[row].first), "Zulrah pays on death, Doom from level 8");
+});

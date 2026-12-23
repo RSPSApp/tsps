@@ -3,6 +3,7 @@
 * See docs/p2p-kourend-parity.md for coverage and remaining unrecorded branches.
 */
 module.exports = function registerGardenOfDeathQuest(api) {
+  const { journal } = require("./Journal.GardenOfDeath");
   const { Animation, Area, Boundary, CountdownTask, TaskManager, DialogueChainBuilder, ActionDialogue, StatementDialogue, ItemStatementDialogue, ForceMovement, ForceMovementTask, GameObject, ItemIdentifiers, Location, NpcIdentifiers, ObjectIdentifiers, ObjectManager, Skill, Equipment } = api.core;
   const { registerQuest, refreshQuestList, startTranscript, openBook, completionScrollKey } = require("../QuestRuntime");
   const reading = require("../data/garden-of-death.json");
@@ -525,13 +526,16 @@ module.exports = function registerGardenOfDeathQuest(api) {
   }
   const CONTEXT_BASE = { needed: "need", arrived: "arrive", destroyed: "destroy", fail: "failure" };
 
+  function tabletTranslated(index, known) {
+    return CONTEXT_WORDS[index].every(word => word === "Zema-Tal" || known.has(CONTEXT_BASE[word.toLowerCase()] || word.toLowerCase()));
+  }
+
   function fullyTranslated(player) {
     if (player.getAttribute(FULLY_TRANSLATED_ATTRIBUTE)) {
       return false;
     }
     const known = translations(player);
-    const complete = CONTEXT_WORDS.flat().every(word => word === "Zema-Tal" || known.has(CONTEXT_BASE[word.toLowerCase()] || word.toLowerCase()));
-    if (!complete) {
+    if (!CONTEXT_WORDS.every((_, index) => tabletTranslated(index, known))) {
       return false;
     }
     player.setAttribute(FULLY_TRANSLATED_ATTRIBUTE, 1);
@@ -797,24 +801,15 @@ module.exports = function registerGardenOfDeathQuest(api) {
   }
 
   function buildJournal(player) {
-    const stage = quest.getStage(player);
-    if (stage >= 56) {
-      return ["<str>I discovered the fate of the Old Ones and Kasonde's warning.</str>", "", "<col=ff0000>QUEST COMPLETE!</col>"];
-    }
-    if (stage >= 4) {
-      return ["I found and read Kasonde's journal.", "I should explore the ancient ruins and translate the stone tablets."];
-    }
-    if (stage >= 2) {
-      return ["I found Kasonde's journal. I should read it."];
-    }
-    return ["I can start this quest by searching the Tent at the campsite in the southern Kebos Lowlands.", "I need level 20 Farming."];
+    const known = translations(player);
+    return journal(quest.getStage(player), [1, 2, 3, 4].filter(number => !tabletTranslated(number - 1, known)));
   }
   api.persistAttribute(LEGACY_WORDS_ATTRIBUTE);
   api.persistAttribute(VERSION_ATTRIBUTE, 0);
   api.persistAttribute(WORDS_ATTRIBUTE, "");
   api.persistAttribute(SEEN_WORDS_ATTRIBUTE, "");
   api.persistAttribute(FULLY_TRANSLATED_ATTRIBUTE, 0);
-  quest = registerQuest(api, { key: QUEST_KEY, name: PAGE, varpId: VARP_ID, varbitId: VARBIT_ID, startedValue: 2, completionValue: 56, questPoints: 1, scrollItemId: TABLETS[0], scrollItemZoom: SCROLL_ITEM_ZOOM, scrollItemPosition: SCROLL_ITEM_POSITION, xpRewards: [{ skillId: Skill.FARMING.getIndex(), amount: 10000, label: "Farming" }], buildJournal, onReward: player => player.getSkillManager().addExperiences(Skill.FARMING, 10000) });
+  quest = registerQuest(api, { key: QUEST_KEY, name: PAGE, varpId: VARP_ID, varbitId: VARBIT_ID, startedValue: 2, completionValue: 56, questPoints: 1, scrollItemId: TABLETS[0], scrollItemZoom: SCROLL_ITEM_ZOOM, scrollItemPosition: SCROLL_ITEM_POSITION, xpRewards: [{ skillId: Skill.FARMING.getIndex(), amount: 10000, label: "Farming" }], buildJournal, journalAsSent: true, onReward: player => player.getSkillManager().addExperiences(Skill.FARMING, 10000) });
   api.onNpcDialogueCondition(condition);
   api.onCustomEvent("npc-dialogue:hook", start);
   api.onCustomEvent("npc-dialogue:action", action);

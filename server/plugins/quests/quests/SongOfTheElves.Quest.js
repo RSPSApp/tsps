@@ -43,6 +43,9 @@ module.exports = function registerSongOfTheElves(api) {
   const LATE_CHAPTER = "quest.song_of_the_elves.late-chapter";
   const WAR_END_ARIANWYN_DONE = "quest.song_of_the_elves.war-end-arianwyn-done";
   const VALLEY_FIGURE = "quest.song_of_the_elves.valley-figure";
+  /** Where the enchanted seed lands, and the Mysterious Figure two tiles up from there (rev 236 capture, 4507). */
+  const VALLEY_LANDING = [3050, 4484, 0], VALLEY_FIGURE_TILE = { x: 3051, y: 4486 };
+  const FIGURE_VARIANT = "preparing-to-enter-prifddinas-a-mysterious-figure";
   const LIBRARY_INSTANCE = "quest.song_of_the_elves.library-instance";
   const LIBRARY_SEALS = "quest.song_of_the_elves.library-seals";
   const LIBRARY_PUZZLE = "quest.song_of_the_elves.library-puzzle";
@@ -971,14 +974,6 @@ module.exports = function registerSongOfTheElves(api) {
     if (chapter !== undefined && (event.stepId !== "jtPiC1" || wearingDisguise(player))) {
       setChapter(player, chapter);
     }
-    if (event.stepId === "UeAKgA") {
-      clearPreparationActors(player);
-      player.moveTo(new Location(3050,4485,0));
-      player.setAttribute(VALLEY_FIGURE, true);
-      const figure = api.spawnNpc({ id: NpcIdentifiers.MYSTERIOUS_FIGURE, x: 3051, y: 4485, z: 0,
-        wanderRadius: 0, owner: player, ownerOnly: true });
-      if (figure) PREPARATION_ACTORS.set(player,[figure]);
-    }
     if (event.stepId === "v3r3p_") player.moveTo(new Location(2353, 3172, 0));
     if (event.stepId === "D1wXY6") {
       player.setAttribute(VALLEY_FIGURE, false);
@@ -1711,11 +1706,9 @@ module.exports = function registerSongOfTheElves(api) {
         : "after-the-attack-talking-to-baxtorian";
       return startTranscript(api, player, event.npcId, PAGE, variant);
     }
-    if (currentChapter(player) === 11 && npcName === "lord ieuan amlodd" && player.getAttribute(VALLEY_FIGURE) === true) {
-      player.setAttribute(VALLEY_FIGURE, false);
-      player.moveTo(new Location(2353, 3172, 0));
-      return startTranscript(api, player, event.npcId, PAGE,
-        "preparing-to-enter-prifddinas-a-mysterious-figure-talking-to-lord-amlodd-once-he-is-in-lletya");
+    if (event.npcId === NpcIdentifiers.MYSTERIOUS_FIGURE && currentChapter(player) === 11 && player.getAttribute(VALLEY_FIGURE) === true) {
+      // The page's first step is the seed's teleport, which has brought the player here.
+      return startTranscript(api, player, event.npcId, PAGE, FIGURE_VARIANT, (steps) => steps.filter((step) => step.id !== "UeAKgA"), event.npc);
     }
     if (npcName === "edmond" && currentChapter(player) >= 3) {
       return startTranscript(api, player, event.npcId, PAGE,
@@ -3013,7 +3006,7 @@ module.exports = function registerSongOfTheElves(api) {
       if(elders&1)specs.push({id:NpcIdentifiers.LORD_IEUAN_AMLODD_2,x:2349,y:3171});
       if(elders&2)specs.push({id:NpcIdentifiers.LADY_TANGWEN_TRAHAEARN,x:2348,y:3172});
     }
-    if(player.getAttribute(VALLEY_FIGURE)===true && from.getX()>=3040 && from.getX()<=3060 && from.getY()>=4475 && from.getY()<=4495)specs.push({id:NpcIdentifiers.MYSTERIOUS_FIGURE,x:3051,y:4485});
+    if(player.getAttribute(VALLEY_FIGURE)===true && from.getX()>=3040 && from.getX()<=3060 && from.getY()>=4475 && from.getY()<=4495)specs.push({id:NpcIdentifiers.MYSTERIOUS_FIGURE,...VALLEY_FIGURE_TILE});
     if(specs.length)PREPARATION_ACTORS.set(player,specs.map(spec=>api.spawnNpc({...spec,z:0,wanderRadius:0,owner:player,ownerOnly:true})).filter(Boolean));
   }
   class PreparationStoryArea extends Area {
@@ -4189,7 +4182,16 @@ module.exports = function registerSongOfTheElves(api) {
     if (!player || event.itemId !== ItemIdentifiers.CRYSTAL_SEED_5 || String(event.option).toLowerCase()!=="rub" || currentChapter(player) !== 11 || quest.isComplete(player)) return;
     if(player.getInventory().getAmount(ItemIdentifiers.CRYSTAL_SEED_5)<1)return;
     event.handled = true;
-    startTranscript(api, player, 0, PAGE, "preparing-to-enter-prifddinas-a-mysterious-figure");
+    // The standard teleport, and no talk on landing: the figure waits to be spoken to (rev 236 capture, 4504-4513).
+    const { TeleportHandler, TeleportType } = api.core, valley = new Location(...VALLEY_LANDING);
+    if (!TeleportHandler.checkReqs(player, valley)) return;
+    TeleportHandler.confirm(player, valley, () => TeleportHandler.teleport(player, valley, TeleportType.NORMAL, false, () => {
+      clearPreparationActors(player);
+      // Once found, Lord Amlodd is in Lletya and the valley is empty.
+      if (!((Number(player.getAttribute(PREPARATION_ELDERS)) || 0) & 1)) player.setAttribute(VALLEY_FIGURE, true);
+      ensurePreparationActors(player);
+      player.setPositionToFace(new Location(valley.getX(), valley.getY() + 1, 0));
+    }), 20, { item: event.itemId });
   }
 
   function useIorwerthCampTeleport(event) {
@@ -4354,7 +4356,7 @@ module.exports = function registerSongOfTheElves(api) {
 
   const ACTION_CHAPTER = {
     "jtPiC1": 2, "LeWWCS": 3,
-    "Rc0W1H": 7, "UeAKgA": 11,
+    "Rc0W1H": 7,
     "x04RMY": 11, "D1wXY6": 11, "EMxiFg": 11,
     "ycGZ1J": 12, "koxQh3": 13, "FoLVmk": 14,
     "XhOxpi": 15, "SCHkko": 19, "FK0kOz": 19,

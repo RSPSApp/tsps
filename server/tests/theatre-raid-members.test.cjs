@@ -317,3 +317,31 @@ test("a spectator stays one while the party goes on, and leaves with the raid's 
   ticks(3);
   assertOrdinary(raid, viewer);
 });
+
+/** The Combat Achievements the raid completes, as "name:task". */
+function tasksHeard() {
+  const got = [];
+  PM.createApi("TheatreRaidDeathsTest").onCustomEvent("combat-achievements:complete", ({ player, task }) => { got.push(`${player.getUsername()}:${task}`); });
+  return got;
+}
+
+for (const [mode, task] of [["normal", "Perfect Theatre"], ["hard", "Pack Like a Yak"]]) {
+  for (const [what, died] of [["nobody has died", null], ["a member logged out in the fight, and is not back", "logout"], ["a member died, then logged out", "dead"]]) {
+    test(`${mode}: ${task} when ${what}`, async (t) => {
+      const got = tasksHeard();
+      const { raid, party } = await startRaid(t, 2, "VERZIK", { mode });
+      const [alive, other] = party;
+      for (const client of party) raid.room.joinFight(raid.member(client.player));
+      raid.room.start();
+      raid.startCycle = Shared.cycle();
+      if (died === "dead") {
+        other.player.setHitpoints(0);
+        for (let i = 0; i < 12 && !raid.members.get(other.player)?.jailed; i++) ticks(1);
+      }
+      if (died) await logout(other);
+      raid.room.complete();
+      ticks(4);
+      assert.equal(got.includes(`${alive.player.getUsername()}:${task}`), died === null, `${task} for the one who stayed`);
+    });
+  }
+}

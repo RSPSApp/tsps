@@ -488,6 +488,8 @@ class Raid {
     this.spectators = new Set();
     /** Combat Achievement tasks already failed this raid. */
     this.failedTasks = new Set();
+    /** Whether anyone has died in the raid, kept here: a member who died and is logged out is in no list of members. */
+    this.hadDeath = false;
     this.over = false;
     this.failed = false;
     for (const player of party.members) this.add(player);
@@ -806,6 +808,7 @@ class Raid {
       return;
     }
     member.deaths++;
+    this.hadDeath = true;
     member.roomStats(room.key).deaths++;
     member.deathTile = Shared.tileOf(player);
     // A room can take something off the dead before the jail: Verzik's Dawnbringer is dropped
@@ -1057,6 +1060,9 @@ class Raid {
     const fight = this.isFighting(player);
     if (fight) {
       member.deaths++;
+      // A logout in a fight is a death (Wiki), also for the tasks that need none; the member may not be back by the end.
+      this.hadDeath = true;
+      this.failTask("Perfect Theatre", `${Shared.displayName(player)} has died.`);
       // As in any death here, what the party still needs stays with it: Verzik's Dawnbringer.
       this.room.onMemberGone?.(player);
     }

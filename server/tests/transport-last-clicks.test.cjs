@@ -16,7 +16,7 @@ const LEVER_WARNING = 219;
 /** fever_gold: Bill Teach has paid up after Cabin Fever. */
 const BILLS_GOLD = 1765;
 const ECTO_TOKEN = 4278, GHOSTSPEAK = 552, LAW_RUNE = 563, MOLTEN_GLASS = 1775, VIAL = 229, MAGICAL_ORB = 6950, OAK_PLANK = 8778, STEEL_NAILS = 1539, HAMMER = 2347, EYE_AMULET = 26903, INCANTATION = 26905, WATER = 1929, PRAYER_BOOK = 10890, HOLY_SYMBOL = 1718, LIMPWURT_ROOT = 225;
-const POT = 1931, POT_LID = 4440, CRYSTAL_SEED = 23810, GOLD_HELMET = 4567, DIRECTIONS = 6770, GROWN_CAT = 1561, GAS_MASK = 1506, AXE = 5056, REDBERRY_PIE = 2325, SAPPHIRE = 1607, GREEGREE = 19525, CATSPEAK = 6544, IRON_BAR = 2351;
+const POT = 1931, POT_LID = 4440, GOLD_HELMET = 4567, DIRECTIONS = 6770, GROWN_CAT = 1561, GAS_MASK = 1506, AXE = 5056, REDBERRY_PIE = 2325, SAPPHIRE = 1607, GREEGREE = 19525, CATSPEAK = 6544, IRON_BAR = 2351;
 /** Copies of the map for one player start here. */
 const COPIES = 6400;
 const ROBES = [29566, 29568, 29570];
@@ -126,7 +126,7 @@ const TRIPS = {
   "iceberg, the hide unfinished": { npc: [828, 2707, 3734, 0], at: [2707, 3733, 0], op: "Talk-to", stages: { cold_war: 5 }, attributes: { "cold-war:hide": 1 }, picks: ["Yes"] },
   "Fishing Colony": { npc: [1783, 2991, 3269, 0], at: [2991, 3268, 0], op: "Talk-to", stages: { swan_song: 120 }, items: [POT, POT_LID],
     attributes: { "quest.swan_song.bones-given": 7, "quest.swan_song.crafter-told": 1 }, picks: [/spoken to the master crafter/], once: true },
-  "Lletya from the valley": { read: [CRYSTAL_SEED, "Rub"], at: [3050, 4485, 0], stages: { song_of_the_elves: 120 }, picks: ["Beautiful."], to: [2353, 3172, 0] },
+  "Lletya from the valley": { npc: [8897, 3051, 4486, 0], at: [3051, 4485, 0], op: "Talk-to", stages: { song_of_the_elves: 120 }, attributes: { "quest.song_of_the_elves.valley-figure": true }, picks: ["Beautiful."], to: [2353, 3172, 0] },
   "Burthorpe from the Sphinx": { npc: [4209, 3300, 2784, 0], at: [3300, 2783, 0], op: "Talk-to", stages: { a_tail_of_two_cats: 6 }, worn: [CATSPEAK], picks: [/^Ask/, /^View/, /teleport me/] },
   "Burthorpe after Bob's voyage": { npc: [8034, 3186, 3423, 0], at: [3186, 3422, 0], op: "Talk-to", stages: { a_tail_of_two_cats: 50, dragon_slayer_ii: 0 }, worn: [CATSPEAK], picks: [] },
   "Dondakan's mine": { npc: [4891, 2822, 10167, 0], at: [2822, 10166, 0], op: "Talk-to", with: (f) => { wear(f, "HEAD_SLOT", GOLD_HELMET); evenly(f); }, picks: [/shoot me/], ticks: 80 },
@@ -379,7 +379,7 @@ for (const [name, trip] of Object.entries({ ...TRIPS, ...ONE_CLICK })) {
       f.lastClick = clicks;
       h.PM.emitCustomEvent("gravestones:met-death", { player: f.player });
       f.player.getInventory().resetItems();
-      for (const id of [...(trip.items ?? []), ...VALUABLES]) f.player.getInventory().adds(id, 1);
+      for (const id of [...(trip.read ?? []).slice(0, 1), ...(trip.items ?? []), ...VALUABLES]) f.player.getInventory().adds(id, 1);
       trip.with?.(f);
       f.player.getInventory().adds(COINS, CARRIED);
       let fell = null, respawned = null;
@@ -395,6 +395,28 @@ for (const [name, trip] of Object.entries({ ...TRIPS, ...ONE_CLICK })) {
       if (!respawned || moves.length || !there) failed.push(`${death}: fell ${fell}, ${moves.length ? "moved " + moves[0].join(" ") : "stayed"}, respawned ${respawned}${there ? "" : ", items elsewhere"}`);
     }
     assert.deepEqual(failed, []);
+  });
+}
+
+for (const name of ["Dondakan's mine", "Auburnvale, the two boys", "Auburnvale, Antos", "Koftik leads out", "the graveyard with Safalaan", "Braindeath Island", "Port Phasmatys from Braindeath Island"]) {
+  test(`a death on the way leaves out what follows the arrival: ${name}`, async (t) => {
+    const trip = TRIPS[name];
+    const clicks = await click(traveller(t, trip), trip) - 1;
+    const f = traveller(t, trip);
+    f.lastClick = clicks;
+    h.PM.emitCustomEvent("gravestones:met-death", { player: f.player });
+    const stages = () => h.QuestRuntime.getRegisteredQuests().map((quest) => [quest.key, quest.getStage(f.player)]);
+    let before = null, talk = null;
+    await ride(f, trip, (n) => {
+      if (n === 2) {
+        before = stages();
+        f.player.setHitpoints(0);
+      } else if (n > 2 && h.shown(f) && !f.player.isDyingReturn()) talk ??= h.shown(f);
+    });
+    assert.deepEqual(stages(), before, "no quest moves on");
+    assert.equal(talk, null, "no talk follows them");
+    assert.equal(f.player.getMovementQueue().isMovementBlocked(), false, "and they can walk");
+    assert.equal(f.player.busy(), false, "and act");
   });
 }
 

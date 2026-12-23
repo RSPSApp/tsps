@@ -172,6 +172,9 @@ function settled(name) {
   player.setInterfaceId(CLASS);
   click(player, CLASS, 6);
   click(player, CLASS, 26);
+  // The class choice pays the tutorial task's renown; these tests count from none.
+  emit("league:spend-renown", { player, amount: 1 });
+  player.sent.messages.length = 0;
   return player;
 }
 
@@ -238,7 +241,7 @@ test("Shattered Relics has the Wiki's 1,260 tasks: points and renown by tier, an
   const player = settled("tasks");
   const points = () => { const query = { player, points: 0, tasks: 0 }; emit("league:points", query); return query.points; };
   const renown = () => emit("league:renown", { player }).renown;
-  let expectedPoints = 0, expectedRenown = renown();
+  let expectedPoints = points(), expectedRenown = renown();
   for (const [tier, awarded, paid] of [[1, 5, 1], [2, 25, 2], [3, 50, 3], [4, 125, 4], [5, 250, 5]]) {
     const task = byTier(tier);
     assert.equal(task.points, awarded, `${task.id}: tier ${tier} points`);
@@ -1092,6 +1095,21 @@ test("Camelot II and Troll III ask for what they give beyond quests (Wiki /Unloc
     click(player, UNLOCKS, 47);
   }
   assert.deepEqual(heard, ["knight-waves:auto-complete", "fire-pits:light-all"]);
+});
+
+test("choosing a class completes the Leagues Tutorial task", () => {
+  const player = settled("tutored");
+  assert.equal(emit("league:complete-task", { player, id: "complete-the-leagues-tutorial" }).completed, false, "paid by the class choice");
+});
+
+test("a character with a class already chosen gets the tutorial task at login", () => {
+  const player = settled("older");
+  const sent = [];
+  const api = require("../plugins/modes/league/Common.LeagueMode").api;
+  const real = api.emitCustomEvent.bind(api);
+  api.emitCustomEvent = (name, payload) => { sent.push([name, payload.id]); return real(name, payload); };
+  try { emit("league:login", { player }); } finally { api.emitCustomEvent = real; }
+  assert.ok(sent.some(([name, id]) => name === "league:complete-task" && id === "complete-the-leagues-tutorial"));
 });
 
 test("the League Tutor's Claim-trophies answers on a league world", () => {

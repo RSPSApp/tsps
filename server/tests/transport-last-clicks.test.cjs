@@ -335,6 +335,7 @@ for (const [name, trip] of Object.entries({ ...TRIPS, ...ONE_CLICK })) {
       h.PM.emitCustomEvent("gravestones:met-death", { player: f.player });
       f.player.getInventory().resetItems();
       for (const id of [...(trip.items ?? []), ...VALUABLES]) f.player.getInventory().adds(id, 1);
+      trip.with?.(f);
       f.player.getInventory().adds(COINS, CARRIED);
       let fell = null, respawned = null;
       const moves = [];

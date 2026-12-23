@@ -9,12 +9,13 @@ const Altars = require("../plugins/minigames/guardiansoftherift/Altars.Guardians
 const Common = require("../plugins/bosses/nightmare/Common.Nightmare");
 const { VARS_ATTRIBUTE } = require("../plugins/quests/hallowvale/State.DarknessOfHallowvale");
 const Dream = require("../plugins/bosses/nightmare/Dream.Nightmare");
+const { tileOf } = require("../plugins/world/LastClick");
 
 const GAS_MASK = 1506, ECTO_TOKEN = 4278;
 const VYRE_NOBLE = [[4, "VYRE_NOBLE_TOP"], [7, "VYRE_NOBLE_LEGS"], [10, "VYRE_NOBLE_SHOES"]];
 const HALLOWVALE = "darkness_of_hallowvale";
 const action = (event) => (f) => {
-  const step = { player: f.player, definition: h.core.NpcDefinition.forId(event.npcId), ...event };
+  const step = { player: f.player, definition: h.core.NpcDefinition.forId(event.npcId), startedOn: tileOf(f.player), ...event };
   h.PM.emitCustomEvent("npc-dialogue:action", step);
   step.wait?.(() => { f.resumed = true; });
 };

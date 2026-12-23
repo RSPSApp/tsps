@@ -634,7 +634,7 @@ module.exports = function createWantedScenes(api, hooks) {
     // Live sends the bones with the barrage, revealed 100 client cycles later (tick 4225).
     later(84, () => {
       for (const [x, y] of FINALE.rangers) {
-        ItemOnGroundManager.registerLocation(player, new Item(BONES, 1), Scenes.tileFor(player, [x, y, 0]), scene.area, { goesGlobal: false });
+        Scenes.prop(ItemOnGroundManager.registerLocation(player, new Item(BONES, 1), Scenes.tileFor(player, [x, y, 0]), scene.area, { goesGlobal: false }));
       }
     });
     later(85, () => {

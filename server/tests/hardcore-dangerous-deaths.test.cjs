@@ -133,6 +133,7 @@ const DANGEROUS = {
   "The Blood Moon Rises' theatre rooms": { at: [3663, 3219, 0], enter: bloodMoon },
   "the Tombs of Amascut": { at: [3550, 5280, 0], enter: tombs },
   "the Fractured Archive": { at: [4128, 5559, 0], enter: archive },
+  "the Blood Moon Rises' Wyrd fight": { at: [3541, 3257, 0], enter: (_t, who) => bloodMoonFight(who, { stage: 90, step: "4G5OZg" }) },
 };
 
 async function gauntlet(player, corrupted) {
@@ -205,7 +206,6 @@ for (const [place, { at, enter }] of Object.entries(DANGEROUS)) {
  */
 const CALLED_OFF = {
   "the Sotfa Forest": { stage: 50, step: "OD8Uux", wakes: null },
-  "the Wyrd fight": { stage: 90, step: "4G5OZg", wakes: [3506, 9838, 0] },
   "the last fight with Lowerniel Drakan": { stage: 100, step: "t7FMNM", wakes: [2507, 7383, 0] },
 };
 

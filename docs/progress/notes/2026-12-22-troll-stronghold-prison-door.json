@@ -1,0 +1,5 @@
+{
+  "item": "Quests/Troll Stronghold",
+  "note": "2026-12-22, branch fix/troll-stronghold-prison-door-rsprox-parity: unlocking the prison door is stage 30 (varp 317), with live's line, the key used up and an ordinary step through (live's on the unlock's tick, ours one tick later: shared door code); the general's death no longer moves the quest on (rsprox.com ddea51bff7a64971af5b0ad9cd810bb4 t972, eccb0e8991794333b2b680e655c7bfc1 t1077, 13e499ba511e42998cd4ae7c54da083c t8011, 6246aaf50a0b49e09046af97d38ae021 t22744). That the door then stays unlocked for the player is inferred. Existing task statuses are unchanged.",
+  "implementedIn": ["server/tests/troll-stronghold-prison-door.test.cjs"]
+}

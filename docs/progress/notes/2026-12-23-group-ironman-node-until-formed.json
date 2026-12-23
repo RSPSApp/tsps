@@ -1,0 +1,7 @@
+{
+  "item": "Account types & game modes/Group Ironman",
+  "note": "2026-12-23, branch fix/node-leaves-with-a-group: a Group Ironman whom Tutorial Island sent to The Node leaves it once their group is formed, or as another game mode at its portal, whichever way they go: a teleport off the islands is refused until then and a death there respawns there. Members trade, take each other's drops and use the group storage once the leader has confirmed the group; a group's only member can take out what is stored. Everyone else, existing accounts included, comes and goes as they are. Sources: Update:Group Ironman (choosing another mode before being teleported to the mainland), Wiki Group Ironman Mode (a group exists once confirmed). Verified by server/tests/group-ironman.test.cjs. Existing task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/modes/groupironman/Newcomers.GroupIronman.js"
+  ]
+}

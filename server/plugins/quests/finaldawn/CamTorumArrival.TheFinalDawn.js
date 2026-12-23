@@ -29,8 +29,8 @@ const CAST = [
   [14368, 1437, 9520, NORTH], // vmq4_kualti_scimitar
   [QUEEN, 1439, 9520, NORTH],
   [SERVIUS, 1439, 9519, NORTH],
+  [ATTALA, 1440, 9531, SOUTH], // before Katlo, who is two tiles wide and finds Attala in the way otherwise: they step off together
   [KATLO, 1439, 9529, SOUTH],
-  [ATTALA, 1440, 9531, SOUTH],
   // cam_torum_guard_1_cs to _3_cs
   [14530, 1441, 9516, SOUTH],
   [14531, 1438, 9516, SOUTH],
@@ -175,7 +175,13 @@ module.exports = function attach(api, { Scenes, play, setStage, stages }) {
     if (Scenes.get(event.player)?.name === SCENE) event.handled = true;
   }
 
+  /** A second click on the Queen, handled as the copy opens, would close the chat that has just opened. */
+  function refuseClicks(input) {
+    if (arriving.has(input.player)) input.handled = true;
+  }
+
   api.onCustomEvent("npc-dialogue:action", onAction);
+  api.onCustomEvent("player:world-input", refuseClicks);
   api.onItemDropPolicy(keepInScene);
   return { begin };
 };

@@ -35,10 +35,12 @@ export class DropItemPacketListener {
    * { player, item, itemId, slot, answered, warned, proceed } lets a plugin ask first: unless its
    * warning is in `answered` or another plugin already `warned`, it sets `warned` and calls
    * `proceed(name)` on the player's yes, which drops again so the next warning can ask. Once every
-   * warning is answered, "item:dropping" { player, item, itemId, slot, inWilderness } fires just before
-   * the item lands, for a change the drop itself makes to the item. `inWilderness` starts as the core
+   * warning is answered, "item:dropping" { player, item, itemId, slot, inWilderness, ground } fires just
+   * before the item lands, for a change the drop itself makes to the item. `inWilderness` starts as the core
    * zone test and decides whether the stack shows to everyone at once (Wiki: Drop); the Wilderness
-   * plugin corrects it for the safe ground only it knows (the Ferox Enclave, issue 8552).
+   * plugin corrects it for the safe ground only it knows (the Ferox Enclave, issue 8552). `ground` starts as
+   * the drop policy's floor options, which a plugin that needs the corrected zone may set here instead: its
+   * `public` wins over `inWilderness` (food dropped in the Wilderness stays the dropper's).
    */
   public static drop(player: any, id: number, interfaceId: number, itemSlot: number, confirmed: boolean | readonly string[] = false): void {
     if (player == null || player.getHitpoints() <= 0) {
@@ -108,14 +110,14 @@ export class DropItemPacketListener {
       }
       // Every warning is answered and the item now leaves the inventory: what it turns into on the floor (a
       // Barrows piece breaks) changes here, not in the drop policy, so a cancelled warning leaves it as it was.
-      const dropping = { player, item, itemId: id, slot: itemSlot, inWilderness: Wilderness.isIn(player) };
+      const dropping = { player, item, itemId: id, slot: itemSlot, inWilderness: Wilderness.isIn(player), ground: dropEvent.ground };
       PluginManager.emitCustomEvent("item:dropping", dropping);
       if (dropEvent.dropToGround !== false) {
         const toFloor = item.clone();
-        if (dropEvent.ground) {
-          // A policy's own floor options; the Wilderness still shows the stack to everyone at once.
+        if (dropping.ground) {
+          // A plugin's own floor options; the Wilderness still shows the stack to everyone at once unless they say not.
           ItemOnGroundManager.registerLocation(player, toFloor, player.getLocation().clone(), player.getPrivateArea(),
-            { ...dropEvent.ground, public: dropping.inWilderness });
+            { public: dropping.inWilderness, ...dropping.ground });
         } else if (dropping.inWilderness) {
           ItemOnGroundManager.registerGlobal(player, toFloor);
         } else {

@@ -6,7 +6,7 @@
  * Dad, Twig and Berry (all indexed), the start hook, the prose-condition
  * answers, the prison-key drops and the prison break that completes the quest.
  *
- * Stages (varp 317): 10 started, 20 Dad killed, 30 prison key looted, 40 both
+ * Stages (varp 317): 10 started, 20 Dad killed, 30 prison door unlocked, 40 both
  * cell keys, 45 Godric and Eadgar freed, 50 complete.
  *
  * Requires Death Plateau. The rock climbs and stile are the shared Agility
@@ -120,7 +120,7 @@ module.exports = function registerTrollStrongholdQuest(api) {
   const VARBIT_EADGAR_FREED = 0;
   const STAGE_STARTED = 10;
   const STAGE_DAD_KILLED = 20;
-  const STAGE_HAS_PRISON_KEY = 30;
+  const STAGE_HAS_PRISON_KEY = 30; // reached by using it: the prison door is unlocked
   const STAGE_HAS_CELL_KEYS = 40;
   const STAGE_GODRIC_FREED = 45;
   const STAGE_COMPLETE = 50;
@@ -256,7 +256,7 @@ module.exports = function registerTrollStrongholdQuest(api) {
     }
     if (stage >= STAGE_HAS_PRISON_KEY) {
       return [
-        "I defeated a Troll General and found the prison key.",
+        "I unlocked the prison with a Troll General's key.",
         "I need the two cell keys carried by <col=800000>Twig and Berry</col>.",
       ];
     }
@@ -457,7 +457,12 @@ module.exports = function registerTrollStrongholdQuest(api) {
     ObjectManager.register(closed, true);
   }
 
-  /** The prison key opens the prison door; once unlocked (or after the quest) it no longer needs one. */
+  /**
+   * The prison key opens the prison door, which is the quest's next stage (ddea51bf t972, eccb0e89 t1077,
+   * 13e499ba t8011, 6246aaf5 t22744), and is gone from the inventory on that tick. No recording comes back to the door
+   * during the quest: that it then stays open for this player, key or not, is inferred from the key being used up.
+   * After the quest it needs none (capture 740).
+   */
   function unlockPrisonDoor(event) {
     const { player, object, objectId } = event;
     if (objectId !== PRISON_DOOR_ID) return false;
@@ -469,7 +474,11 @@ module.exports = function registerTrollStrongholdQuest(api) {
     }
     if (firstUnlock) {
       player.setAttribute(PRISON_DOOR_ATTRIBUTE, true);
-      player.sendMessage("You unlock the door.");
+      player.getInventory().deleteNumber(PRISON_KEY_ITEM_ID, 1);
+      if (quest.getStage(player) >= STAGE_DAD_KILLED && quest.getStage(player) < STAGE_HAS_PRISON_KEY) {
+        quest.setStage(player, STAGE_HAS_PRISON_KEY);
+      }
+      player.sendMessage("You unlock the prison door.");
     }
     Sounds.sendSound(player, new Sound(PRISON_DOOR_UNLOCK_SOUND_ID, 1, 0, 0));
     if (object) api.emitCustomEvent("door:open", { player, object, handled: false });
@@ -822,16 +831,12 @@ module.exports = function registerTrollStrongholdQuest(api) {
     if (!player || !owesPrisonKey(player)) context.handledItemIds.add(PRISON_KEY_ITEM_ID);
   }
 
-  /** Dad's death opens the stronghold; a Troll General drops the prison key. */
+  /** Dad's death opens the stronghold. */
   function handleNpcDeath({ killer, npcId }) {
     if (!killer) return;
     const stage = quest.getStage(killer);
     if (npcId === DAD_NPC_ID && stage >= STAGE_STARTED) {
       if (stage < STAGE_DAD_KILLED) quest.setStage(killer, STAGE_DAD_KILLED);
-      return;
-    }
-    if (TROLL_GENERAL_NPC_IDS.has(npcId) && stage >= STAGE_DAD_KILLED && stage < STAGE_HAS_PRISON_KEY) {
-      quest.setStage(killer, STAGE_HAS_PRISON_KEY);
       return;
     }
     // QH supports killing Twig/Berry when the player lacks 30 Thieving.

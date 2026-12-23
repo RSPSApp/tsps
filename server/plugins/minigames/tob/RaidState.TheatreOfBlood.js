@@ -475,6 +475,8 @@ class Raid {
     this.roster = null;
     /** The vault's chests, as first set out (Rewards.*). */
     this.vault = null;
+    /** Whether the party has taken the Dawnbringer from the skeleton in Xarpus' room (Verzik.*). */
+    this.dawnbringerFound = false;
     this.lastCycle = -1;
     /** Players watching (Spectate.*): never members; they see what the raid's area sees. */
     this.spectators = new Set();
@@ -1020,7 +1022,11 @@ class Raid {
   onLogout(player) {
     const member = this.member(player);
     const fight = this.isFighting(player);
-    if (fight) member.deaths++;
+    if (fight) {
+      member.deaths++;
+      // As in any death here, what the party still needs stays with it: Verzik's Dawnbringer.
+      this.room.onMemberDied?.(player, member);
+    }
     // Once the raid has failed, the dead have paid: their items are in the chest already.
     const died = !this.failed && (fight || member.jailed);
     // The member (deaths, damage, supply points) is kept for when they come back.

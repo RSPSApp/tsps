@@ -1,0 +1,155 @@
+// Run after `yarn build`: node --test tests/tale-of-the-righteous-stages.test.cjs
+//
+// The line each stage of Tale of the Righteous comes with, as public rsprox.com recordings on normal worlds show it
+// (docs/quests/tale-of-the-righteous/README.md has the ticks). Real packets, every plugin, the real transcripts.
+const assert = require("node:assert/strict");
+const { before, after, test } = require("node:test");
+const h = require("./quest-capture-harness.cjs");
+
+const STAGE_VARBIT = 6358;
+const STRENGTH_LEVEL = 16, MINING_LEVEL = 10;
+const PLAYER_CONTINUE = (217 << 16) | 5, NPC_CONTINUE = (231 << 16) | 5;
+const UNSTABLE_ALTAR = 32508;
+const PHILEAS = [1543, 3571, 0], PAGIDA = [1554, 10221, 0], LORD = [1486, 3635, 1], SUMMIT = [1277, 3562, 0], CAVE = [1171, 9935, 0];
+const ALTAR = [1171, 9928, 0], ALTAR_FRONT = [1172, 9931, 0];
+const HELP = "Do you need help with anything?";
+const PRISON_MENU = ["I have a question about King Shayzien VII."];
+
+/** [talk, NPC, tile, stage and varbit before, picks, the line, stage and varbit from that line on]. */
+const TALKS = [
+  ["Phileas asks for help", "PHILEAS_RIMOR", PHILEAS, [0, 0], [HELP, "Yes."], "We need to find out more about that expedition.", [1, 1]],
+  ["Pagida offers the prison", "PAGIDA", PAGIDA, [1, 1], [...PRISON_MENU, "No thanks."], "Well the prison is abandoned", [2, 3]],
+  ["Phileas hears of the writing", "PHILEAS_RIMOR", PHILEAS, [3, 5], [], "First things first, you'll need to talk to Lord Shayzien.", [4, 6]],
+  ["Lord Shayzien approves", "LORD_SHIRO_SHAYZIEN_4", LORD, [4, 6], [], "Excellent. Consider your research approved.", [5, 7]],
+  ["Duffy tells of the crevice", "HISTORIAN_DUFFY_2", SUMMIT, [5, 7], [], "We recently found a small crevice", [6, 8]],
+  ["Duffy in the cave", "HISTORIAN_DUFFY", CAVE, [12, 12], [], "Anyway, I'm going to carry on with my research.", [13, 13]],
+  ["Gnosi in the cave", "GNOSI", CAVE, [13, 13], [], "Hmm, I can see why he would take an interest.", [14, 14]],
+  ["Lord Shayzien wants the parcel", "LORD_SHIRO_SHAYZIEN_4", LORD, [14, 14], [], "Well you need to find out. Go to Phileas Rimor", [15, 15]],
+];
+
+before(async () => {
+  h.key = "tale_of_the_righteous";
+  await h.setup([[1543, 3571], [1554, 10221], [1486, 3635], [1277, 3562], [1171, 9935]], { definitions: true });
+});
+after(h.teardown);
+
+function actor(t, stage, [x, y, z], { strength = STRENGTH_LEVEL, mining = MINING_LEVEL } = {}) {
+  const f = h.actor(t, { stage, at: [x, y, z], done: ["client_of_kourend"] });
+  f.player.getSkillManager().setMaxLevels(h.core.Skill.STRENGTH, strength);
+  f.player.getSkillManager().setMaxLevels(h.core.Skill.MINING, mining);
+  return f;
+}
+function meet(t, npc, [x, y, z], stage, levels) {
+  const f = actor(t, stage, [x, y - 1, z], levels);
+  return { f, npc: h.spawn(f, h.core.NpcIdentifiers[npc], [x, y, z]) };
+}
+const state = (f) => [h.stage(f), f.player.getPacketSender().getVarbit(STAGE_VARBIT)];
+const started = (f) => f.messages.filter(({ text }) => /^You've started a new quest/.test(text));
+
+/** Goes on with a talk until a line starts with `until` (or to its end): { text, state, tick } of each line shown. */
+async function follow(f, picks = [], until = null) {
+  const seen = [], queue = [...picks];
+  for (let i = 0; i < 90; i++) {
+    const line = h.shown(f);
+    if (!line) break;
+    seen.push({ text: line.text, state: state(f), tick: f.tick });
+    if (until !== null && line.text.startsWith(until)) break;
+    if (line.who === "menu") {
+      if (!queue.length) break;
+      await h.choose(f, queue.shift());
+    } else await h.continueLine(f);
+  }
+  return seen;
+}
+async function play(f, npc, picks, until) {
+  await h.talk(f, npc);
+  return follow(f, picks, until);
+}
+/** Every line before `line` has the old state, that line and all after it the new one. */
+function assertChange(seen, line, from, to) {
+  const at = seen.findIndex(({ text }) => text.startsWith(line));
+  assert.ok(at > 0, `${line} in ${JSON.stringify(seen.map(({ text }) => text))}`);
+  seen.forEach(({ text, state: now }, i) => assert.deepEqual(now, i < at ? from : to, text));
+  return seen[at];
+}
+const LEAVE = {
+  "walking off": async (f) => {
+    const { player } = f;
+    await h.dispatch(f, { type: "move", worldX: player.getLocation().getX(), worldY: player.getLocation().getY() - 1, modifierFlags: 0 });
+    h.ticks(f, 3);
+  },
+  "a teleport": (f) => {
+    h.core.TeleportHandler.teleport(f.player, new h.core.Location(3222, 3218, 0), h.core.TeleportType.NORMAL, false);
+    h.ticks(f, 6);
+  },
+  "a death": (f) => { f.player.appendDeath(); h.ticks(f, 8); },
+};
+
+for (const [name, npc, at, from, picks, line, to] of TALKS) {
+  test(`${name}: the stage comes with its line`, async (t) => {
+    const m = meet(t, npc, at, from[0]);
+    const change = assertChange(await play(m.f, m.npc, picks), line, from, to);
+    assert.deepEqual(started(m.f).map(({ tick }) => tick), from[0] === 0 ? [change.tick] : []);
+  });
+
+  test(`${name}: leaving one line earlier changes nothing`, async (t) => {
+    const probe = meet(t, npc, at, from[0]);
+    const lines = (await play(probe.f, probe.npc, picks, line)).filter(({ text }) => !text.includes("|"));
+    const previous = lines.at(-2).text;
+    for (const [how, leave] of Object.entries(LEAVE)) {
+      const { f, npc: other } = meet(t, npc, at, from[0]);
+      await play(f, other, picks, previous);
+      assert.ok(h.shown(f), how);
+      await leave(f);
+      await h.continueLine(f);
+      h.ticks(f, 2);
+      assert.deepEqual(state(f), from, how);
+      assert.equal(started(f).length, 0, how);
+    }
+  });
+}
+
+test("the altar: the stage comes with the player's last line, not with the voice", async (t) => {
+  const f = actor(t, 10, ALTAR_FRONT);
+  await h.clickObject(f, UNSTABLE_ALTAR, ALTAR);
+  assertChange(await follow(f), "Oh well, I may as well go and tell Historian Duffy", [10, 10], [11, 11]);
+});
+
+test("the altar left at the voice can be inspected again", async (t) => {
+  const f = actor(t, 10, ALTAR_FRONT);
+  await h.clickObject(f, UNSTABLE_ALTAR, ALTAR);
+  await follow(f, [], "Hello? Is anyone there?");
+  await LEAVE["walking off"](f);
+  assert.deepEqual([h.shown(f), ...state(f)], [null, 10, 10]);
+  await h.clickObject(f, UNSTABLE_ALTAR, ALTAR);
+  await follow(f);
+  assert.deepEqual(state(f), [11, 11]);
+});
+
+test("saying no, or a level short, starts nothing", async (t) => {
+  const no = meet(t, "PHILEAS_RIMOR", PHILEAS, 0);
+  const seen = await play(no.f, no.npc, [HELP, "No."]);
+  assert.ok(seen.some(({ text }) => text === "Oh, okay then."));
+  assert.deepEqual(state(no.f), [0, 0]);
+  for (const levels of [{ strength: STRENGTH_LEVEL - 1 }, { mining: MINING_LEVEL - 1 }]) {
+    const low = meet(t, "PHILEAS_RIMOR", PHILEAS, 0, levels);
+    await play(low.f, low.npc, [HELP, "Yes."]);
+    assert.deepEqual([...state(low.f), started(low.f).length], [0, 0, 0]);
+  }
+});
+
+test("two continues at once start it once", async (t) => {
+  const { f, npc } = meet(t, "PHILEAS_RIMOR", PHILEAS, 0);
+  await play(f, npc, [HELP, "Yes."], "What do you need?");
+  const packet = (widgetId) => ({ type: "dialogue_continue", widgetId, childIndex: -1 });
+  await f.connection.dispatch([packet(PLAYER_CONTINUE), packet(PLAYER_CONTINUE), packet(NPC_CONTINUE)]);
+  h.ticks(f, 3);
+  assert.deepEqual([...state(f), started(f).length], [1, 1, 1]);
+});
+
+test("Pagida never moves a later stage back, and still offers the prison", async (t) => {
+  const { f, npc } = meet(t, "PAGIDA", PAGIDA, 5);
+  const seen = await play(f, npc, [...PRISON_MENU, "No thanks."]);
+  assert.ok(seen.some(({ text }) => text.startsWith("Well the prison is abandoned")));
+  assert.deepEqual(state(f), [5, 7]);
+});

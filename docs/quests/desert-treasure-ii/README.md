@@ -60,7 +60,8 @@ Newest first.
 
 - **fixed** (2026-12-23) The Stranglewood temple: a teleport tablet broken as Kasonde's cutscene starts
   ends the cutscene. Its argument, camera and interface used to follow the player to where they landed,
-  and its doors were placed in the copy of the temple that was gone. The next visit plays the cutscene and the fight. Not recorded.
+  and its doors were placed in the copy of the temple that was gone. A death just before the argument
+  ends it too; the argument used to stay open after the respawn. The next visit plays the cutscene and the fight. Not recorded.
 - **fixed** (2026-12-22) Points where the quest could not go on, and saves already there go on too.
   - The Stranglewood temple: the player, both guards and Kasonde stand on the capture's tiles
     (1703 [3027], [3028], [3959], [3999]; its map starts at 1176,9808). One guard stood inside a

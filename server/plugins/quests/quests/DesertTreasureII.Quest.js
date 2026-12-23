@@ -4564,7 +4564,7 @@ module.exports = function registerDesertTreasureII(api) {
       p.setAttribute("desert-treasure-ii:vault-scene", false);
       p.setAttribute("desert-treasure-ii:final-altar-scene", false);
       p.__dt2BoardingScene = null;
-      stranglewood?.clearCutscene?.(p);
+      stranglewood?.leaveCutscene?.(p); // with its chat: the argument can open while the player is dying
       setCutsceneInterface(p, false);
       p.getPacketSender().sendCameraReset?.();
     }

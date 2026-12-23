@@ -379,20 +379,17 @@ module.exports = function createStranglewood(api, ctx) {
     return true;
   }
 
-  /** The player left the temple with the cutscene still playing (a teleport cast before it): its chat, camera and Kasonde go. */
+  /** The player left the temple (a teleport cast before it) or died with the cutscene still playing: its chat, camera and Kasonde go. */
   function leaveCutscene(p) {
     if (p.__dt2KasondeScene !== true) return;
-    clearCutscene(p);
-    p.getDialogueManager().reset();
-    p.getPacketSender().sendInterfaceRemoval();
-    setCutsceneInterface(p, false);
-    p.getPacketSender().sendCameraReset();
-  }
-  function clearCutscene(p) {
     const kasonde = owned(p).cutsceneKasonde;
     if (kasonde?.isRegistered?.()) api.removeNpc?.(kasonde);
     owned(p).cutsceneKasonde = null;
     p.__dt2KasondeScene = false;
+    p.getDialogueManager().reset();
+    p.getPacketSender().sendInterfaceRemoval();
+    setCutsceneInterface(p, false);
+    p.getPacketSender().sendCameraReset();
   }
 
   /** "Then you leave me no choice..." ends the cutscene; the fight's Kasonde (12262) stands five north (rsprox 1703 [3997]-[3999]). */
@@ -560,7 +557,7 @@ module.exports = function createStranglewood(api, ctx) {
 
   return {
     STEP, KEY_GIVEN, setStep, stepValue, keyGiven, inCutscene: (p) => p.__dt2KasondeScene === true,
-    clearCutscene, leaveCutscene, ruinsAction, guardTemple, templeCleared, templeKasondeTile, setTempleDoors, TEMPLE_LANDING, TEMPLE_MEETING, TEMPLE_DOORS,
+    leaveCutscene, ruinsAction, guardTemple, templeCleared, templeKasondeTile, setTempleDoors, TEMPLE_LANDING, TEMPLE_MEETING, TEMPLE_DOORS,
     enterArena, arenaOf, keyAction, keyLine, kasondeCutscene, kasondeFight, ambush, startPursuerMeeting, endPursuerMeeting,
   };
 };

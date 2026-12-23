@@ -159,42 +159,69 @@ test("the Stranglewood temple: with the key, Kasonde walks in through the Large 
   assert.equal(progress(f, "vardorvis"), 19);
 });
 
+/** One whole world tick, the player's packets included. */
+const turn = (f) => { f.connection.processTurnPackets(); h.core.World.process(); };
+/** Kasonde's talk with the Temple key, on through its lines until `done`. */
+async function talkKey(f, done) {
+  await h.talk(f, npcs(f, KASONDE.freed)[0]);
+  for (let i = 0; i < 80 && !done(); i++) h.shown(f) ? await h.continueLine(f) : turn(f);
+}
+/** In the temple with the key given, at the start of the fade into Kasonde's cutscene. */
+async function atCutscene(t, ...items) {
+  const f = await enterTemple(t, 18, [I.TEMPLE_KEY_3, ...items]);
+  await talkKey(f, () => f.player.getAttribute(dt2("temple-key-given")) === true);
+  while (h.shown(f)) await h.continueLine(f);
+  return f;
+}
+/** Back in by the Entry: Kasonde plays the cutscene again, and the fight follows. */
+async function fightsNextVisit(f) {
+  at(f, 1174, 3427);
+  await h.dispatch(f, { type: "object_option", id: 48723, x: 1174, y: 3428, clickType: 1 });
+  h.ticks(f, 10);
+  await talkKey(f, () => progress(f, "vardorvis") === 19);
+  for (let i = 0; i < 5; i++) turn(f);
+  assert.equal(npcs(f, KASONDE.fight).length, 1, "the fight");
+}
+
 test("the Stranglewood temple: a teleport tablet broken as Kasonde's cutscene starts ends the cutscene, and the next visit plays on to the fight", async (t) => {
-  const f = await enterTemple(t, 18, [I.TEMPLE_KEY_3, I.VARROCK_TELEPORT]);
+  const f = await atCutscene(t, I.VARROCK_TELEPORT);
   const temple = () => areaOf(f, "stranglewood-temple");
   const entry = temple();
-  const turn = () => { f.connection.processTurnPackets(); h.core.World.process(); };
-  const talkUntil = async (done) => {
-    await h.talk(f, npcs(f, KASONDE.freed)[0]);
-    for (let i = 0; i < 80 && !done(); i++) h.shown(f) ? await h.continueLine(f) : turn();
-  };
-  await talkUntil(() => f.player.getAttribute(dt2("temple-key-given")) === true);
-  while (h.shown(f)) await h.continueLine(f);
   // The fade: a walk click ends the chat that waits for the scene, so the tablet can be broken on the next tick.
   await f.connection.dispatch([{ type: "move", worldX: f.player.getLocation().getX(), worldY: f.player.getLocation().getY() - 1, modifierFlags: 0, run: false }]);
-  turn();
+  turn(f);
   await f.connection.dispatch([{ type: "inventory_action", slot: f.player.getInventory().getSlotForItemId(I.VARROCK_TELEPORT), itemId: I.VARROCK_TELEPORT, widgetId: 3214, option: "Break" }]);
   const inTemple = () => f.player.getPrivateArea() instanceof entry.constructor;
   let scene = entry;
-  for (let i = 0; i < 10 && inTemple(); i++) { scene = temple(); turn(); }
+  for (let i = 0; i < 10 && inTemple(); i++) { scene = temple(); turn(f); }
   assert.ok(scene !== entry && !inTemple(), "gone from the cutscene's copy of the temple");
   assert.ok(scene.isDestroyed());
   const doors = scene.templeDoors, landed = f.player.getLocation().clone();
   assert.equal(f.player.getPacketSender().getVarbit(542), 0, "cutscene_status");
   for (let i = 0; i < 20; i++) {
-    turn();
+    turn(f);
     assert.equal(h.shown(f), null, "no argument with Kasonde in Varrock");
   }
   assert.ok(f.player.getLocation().equals(landed));
   assert.ok(scene.templeDoors === doors, "no doors placed in the copy that is gone");
   assert.equal(npcs(f, KASONDE.scene).length, 0);
 
-  at(f, 1174, 3427);
-  await h.dispatch(f, { type: "object_option", id: 48723, x: 1174, y: 3428, clickType: 1 });
-  h.ticks(f, 10);
-  await talkUntil(() => progress(f, "vardorvis") === 19);
-  for (let i = 0; i < 5; i++) turn();
-  assert.equal(npcs(f, KASONDE.fight).length, 1, "the fight");
+  await fightsNextVisit(f);
+});
+
+test("the Stranglewood temple: a death as Kasonde's cutscene plays ends it with its chat, and the next visit plays on to the fight", async (t) => {
+  for (let wait = 5; wait <= 11; wait++) {
+    const what = `died ${wait} ticks after the fade began`;
+    const f = await atCutscene(t);
+    for (let i = 0; i < wait; i++) turn(f);
+    assert.equal(f.player.getPacketSender().getVarbit(542), 1, `${what}: in the cutscene`);
+    f.player.setHitpoints(0);
+    for (let i = 0; i < 20; i++) turn(f);
+    assert.equal(f.player.getPrivateArea(), null, `${what}: respawned`);
+    assert.equal(h.shown(f), null, `${what}: no argument with Kasonde where they respawn`);
+    assert.equal(f.player.getPacketSender().getVarbit(542), 0, what);
+    await fightsNextVisit(f);
+  }
 });
 
 test("the Stranglewood temple: Kasonde stands where the recording has him at every later visit, and can be walked up to", async (t) => {

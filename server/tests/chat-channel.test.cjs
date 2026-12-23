@@ -299,7 +299,8 @@ test('the social tab mounts side_channels with the chat-channel inside it', () =
 });
 
 function panel({ members = true, emitCustomEvent } = {}) {
-  const hooks = { custom: new Map() };
+  const logins = [];
+  const hooks = { custom: new Map(), login: (event) => logins.forEach((hook) => hook(event)) };
   const plugin = require('../plugins/interface/SideChannels.plugin.js');
   plugin.register({
     core: {
@@ -308,7 +309,8 @@ function panel({ members = true, emitCustomEvent } = {}) {
       WorldDefinition: { isMembersWorld: () => members },
     },
     persistAttribute() {},
-    onPlayerLogin: (hook) => { hooks.login = hook; },
+    onPlayerLogin: (hook) => logins.push(hook),
+    onPlayerProcess() {},
     onInterfaceActionClick: (hook) => { hooks.click = hook; },
     onInterfaceActionButton: (_stones, hook) => { hooks.stone = hook; },
     onCustomEvent: (name, hook) => hooks.custom.set(name, hook),
@@ -336,7 +338,8 @@ test("Grouping's Switch world button never shows: one world, so no activity sugg
   for (const members of [true, false]) {
     const { hooks, sent, someone } = panel({ members });
     hooks.login({ player: someone });
-    assert.deepEqual(sent, [
+    // The clock (varbit 8354) has its own test: side-channels-clock.test.cjs.
+    assert.deepEqual(sent.filter(([kind, id]) => kind !== 'varbit' || id !== 8354), [
       ['content', 'grouping-tab', [{ key: 'enumOverrides', rows: [{ enumId: 850, valueType: 'I', defaultValue: -1, entries: [[1, -1], [5, -1], [7, -1]] }] }]],
       // Live's playermember (828) as the social tab mounts: script 435 then reads Castle Wars from the enum too.
       ['script', 828, members ? 1 : 0],

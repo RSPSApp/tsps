@@ -218,7 +218,7 @@ test('Getting Ahead defers all3000 coins with a full inventory and reclaims them
 
 test('Garden supports contextual synonyms and the optional full-translation flag without another quest reward',()=>{
   const h=harness('GardenOfDeath'),p=player();h.quest.setStage(p,56);p.items.set(I.WORD_TRANSLATIONS,1);
-  for(const word of ['little','time','soul','vessel','success','send','north','life','water','island','many','body','feed','knowledge','transfer','west','poison','land','arrive','death','create','deliver','south','east','failure','plant','dark','home','destroy','no']) { translate(h,p,word);p.manager.advance(); }
+  for(const word of ['little','time','soul','vessel','success','send','north','life','water','lake','island','many','body','feed','knowledge','transfer','west','poison','land','arrive','death','create','deliver','south','east','failure','plant','dark','home','destroy','no']) { translate(h,p,word);p.manager.advance(); }
   assert.equal(p.attrs.get('garden-of-death:fully-translated'),undefined);
   translate(h,p,'forest');p.manager.advance();assert.equal(p.attrs.get('garden-of-death:fully-translated'),1);assert.equal(p.varbits.get(14675),1);assert.equal(p.xp.length,0);assert.match(p.text,/fully understand/);
 });

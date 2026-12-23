@@ -7580,7 +7580,8 @@
             "Main 0a219d100 (2026-11-03): #1945 restores Lawgof’s post-remains rescue reminder and the native repair puzzle’s selected tools, mechanism animation and click capture; toolkit/open-interface guards prevent repeat completion.",
             "Main 8403b60db (4 November 2026): #1997 — The committed unwatched MCP route reaches completion and checks rewards/relog. It is headless server evidence; client presentation is not certified.",
             "Main 3e9ee2d67 (11 November 2026) changes touching recorded implementation: #3523 Dwarf Cannon: keep varp 0 at 1 until the railings are reported.",
-            "2026-11-24, main 74609edfe: The railing lines follow the transcript (https://github.com/RSPSApp/tsps/pull/4612) and the whole quest was aligned with the rsprox captures (https://github.com/RSPSApp/tsps/pull/6039). Verified by docs/quests/dwarf-cannon/README.md, server/tests/dwarf-cannon-capture.test.cjs and server/tests/qh728-q027.test.cjs. All tasks were already done; no status change."
+            "2026-11-24, main 74609edfe: The railing lines follow the transcript (https://github.com/RSPSApp/tsps/pull/4612) and the whole quest was aligned with the rsprox captures (https://github.com/RSPSApp/tsps/pull/6039). Verified by docs/quests/dwarf-cannon/README.md, server/tests/dwarf-cannon-capture.test.cjs and server/tests/qh728-q027.test.cjs. All tasks were already done; no status change.",
+            "2026-12-22, branch fix/dwarf-cannon-scroll-rsprox-parity: the completion scroll shows the toolkit at live's zoom (400) and place (78,128), as in five rsprox.com recordings (eb578e8d t1284, a1f3b1ae t3286, 835c79e4 t5895, 59a6ff70 t3461, f2d78b67 t7215). Covered by server/tests/dwarf-cannon-capture.test.cjs. All tasks were already done; no status change."
           ],
           "taskDetails": [
             {

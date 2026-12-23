@@ -355,7 +355,7 @@ drop to a bot killer as they do to any player (the old `Bots.plugin.js` handler 
 
 `randomEvents` and `fullSpeed` are put on the run's bots by the plan keeper (`syncBotRules`, `Player.setBotRules`) within 5 ticks of a bot's login or a live edit, and taken off when the run ends. They never touch a real player a row names.
 
-**Not plan options, on purpose:** kills of bots in the PvP statistics and the Ardougne Ice Barrage diary task. Those are a real player's records, and a plan could be used to boost them; a server that wants them different needs a world setting. Every other place that asks whether a player is a bot is listed with its reason in `tests/content-bot-checks.test.cjs`, which fails on a new one: make a new difference a plan option instead. Tests: `tests/plan-bot-flags.test.cjs`, `tests/bot-kill-drops.test.cjs`.
+**Not a plan option, on purpose:** kills of bots in the PvP statistics. Those are a real player's records, and a plan could be used to boost them; a server that wants them different needs a world setting. Every other place that asks whether a player is a bot is listed with its reason in `tests/content-bot-checks.test.cjs`, which fails on a new one: make a new difference a plan option instead. Tests: `tests/plan-bot-flags.test.cjs`, `tests/bot-kill-drops.test.cjs`.
 
 **Saved bot accounts (persistent rows).** A row with `persistent: true` logs in *saved players*: the
 accounts of the script's pool (`bots:pool`, set when an account is made) that are offline and match the

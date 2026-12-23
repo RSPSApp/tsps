@@ -25,6 +25,28 @@ The chat closes before the action runs, so a dialogue the action opens itself (a
 spell's menu) is the one left showing. Only the chatbox closes; a main modal follows its own rule
 (the equipment-stats screen stays open through Wield, for example).
 
+## Held boxes
+
+A scene can hold its box open: sent without a continue (`if_setevents` events=[], blank text) while the player can't
+move. `PacketSender.isChatboxHeld` knows such a box; send one with `StatementDialogue.send(player, text, false)` or
+`NpcDialogue.sendHeld`, not by blanking the continue's text.
+
+| Click during it | Live | Code |
+|---|---|---|
+| Walk, object, NPC (Ours: also spells on a target, players and ground items, which no recording has) | the box stays its usual length | `isSceneHeldClick` in `NetworkBuilder.ts`; a walk click never closes while the player can't move |
+| Inventory option other than Examine, worn option, prayer | closes the box; the scene keeps its own timing | `closesChatBeforeAction` |
+
+The scene is never cut short: the player stays held, with the chat gone, until it ends. The clicked inventory option itself
+does nothing on live (a gas mask clicked in Biohazard's pigeon scene isn't put on, 243/1002939 tick 674; clicked again
+as the scene ends, it is, tick 676-677). Ours still runs it, except where a scene refuses its own items (Iban's speech).
+
+Measured over every transcript, comparing a clicked box with unclicked ones showing the same text. Counted: boxes with at
+least three unclicked samples of one steady length, first clicked two or more ticks before that length was up; usual
+means within a tick of it. Of those with a walk, object or NPC click, 69 of 74 lasted their usual length, 3 longer and 2
+shorter. Every box with an
+inventory, worn or prayer click made that early closed within a tick of it (some recordings are in the index twice). Examples:
+the pigeon scene (243/1002824 tick 18820, 243/1002939 tick 674) and the Smokey Cave's entrance (237/01161 tick 7790).
+
 ## Quest list rows
 
 A row's journal or overview replaces whatever is open. In the recordings of revisions 239-243, all 112

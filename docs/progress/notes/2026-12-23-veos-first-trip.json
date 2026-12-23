@@ -1,0 +1,8 @@
+{
+  "item": "Quests/Client of Kourend",
+  "note": "2026-12-23, branch fix/quest-crossings: Veos's first trip to Great Kourend is his ship's own, as his later ones are. Verified by server/tests/quest-crossings.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/ClientOfKourend.Quest.js",
+    "server/tests/quest-crossings.test.cjs"
+  ]
+}

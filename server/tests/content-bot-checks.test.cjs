@@ -22,7 +22,6 @@ const ALLOWED = {
   // PvP fairness: what killing a server-run account is worth (world-configurable), left as is.
   "combat/PvpStatistics.plugin.js": "bot kills and deaths counted apart",
   "areas/wilderness/Statistics.Wilderness.js": "Wilderness statistics count people",
-  "achievements/diaries/ArdougneIceBarrageDiary.AchievementDiaries.js": "the diary task needs a real opponent",
   // Random events would stop every bot script that doesn't answer them.
   "npcs/random-events/Common.RandomEvents.js": "bots get no random events unless their plan asks (randomEvents)",
 };
@@ -52,7 +51,7 @@ const ENGINE_ALLOWED = {
   "game/content/combat/Combat.ts": [1, "debug trace"],
   "game/entity/impl/Mobile.ts": [2, "no messages to a bot nobody watches"],
   "game/entity/impl/grounditem/ItemOnGroundManager.ts": [1, "no ground item packets to a bot nobody watches"],
-  "game/entity/impl/player/Player.ts": [8, "the label itself, client-only packets, logging, area checks (fullSpeed), no wait for rewards on logout"],
+  "game/entity/impl/player/Player.ts": [7, "the label itself, client-only packets, logging, area checks (fullSpeed)"],
   "game/model/container/shop/ShopManager.ts": [1, "no shop refresh to a bot nobody watches"],
   "game/model/movement/MovementQueue.ts": [5, "client-only packets, repath throttle, logging"],
   "game/model/movement/path/PathFinder.ts": [1, "how often a blocked path is reported"],

@@ -1,0 +1,8 @@
+{
+  "item": "Quests/Monkey Madness II",
+  "note": "2026-12-23, branch fix/monkey-madness-ii-cave (refs #9754): at the quest the Crash Site cavern is the player's own copy, as the Wiki's Quick guide has the fight in an instance: four tortured gorillas outside, and inside two tortured gorillas, each of which has a demonic gorilla drop in when beaten; only those two pairs count, the cave's static gorillas stay for everyone else and after the quest, and a player half way through (kills are saved) gets a fresh copy with only what is still to be beaten. Ours: the tiles, and that what is left outside goes when both pairs are beaten. Not built: Nieve helping, the caging. Verified by server/tests/monkey-madness-ii-glough-native.test.cjs. Task statuses are unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/monkeymadnessii/Cave.MonkeyMadnessII.js",
+    "server/plugins/quests/quests/MonkeyMadnessII.Quest.js"
+  ]
+}

@@ -1,0 +1,8 @@
+{
+  "item": "Quests/A Kingdom Divided",
+  "note": "2026-12-23, branch fix/bentley-seal-and-quest-trips: on a members world Cabin Boy Herbert offers his ports when asked for a trip during the quest, and the last click is one on his travel option. Verified by server/tests/quest-ferry-talks.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/AKingdomDivided.Quest.js",
+    "server/tests/quest-ferry-talks.test.cjs"
+  ]
+}

@@ -47,7 +47,7 @@ const PROJECTILE = { DELAY: 56, LENGTH: 16, PER_TILE: 10, START_HEIGHT: 62, END_
 const MAGIC_ATTACK = 3; // BonusManager.ATTACK_MAGIC
 const MAGIC_DAMAGE = 12; // BonusManager.MAGIC_STRENGTH among the "other" bonuses
 
-const { definePoweredStaff, distance, restricted, plainAmount, takePlain, PRESET_TEXT } = require("./PoweredStaff");
+const { definePoweredStaff, distance, restricted, plainAmount, takePlain, PRESET_TEXT, refusesPlayer } = require("./PoweredStaff");
 
 let api = null;
 let staff = null;
@@ -99,10 +99,7 @@ function look({ Animation, Graphic, GraphicHeight, Projectile }) {
 
 /** Not against players; the passive depends on being in the tombs, so it is refreshed for the cast. */
 function canAttack(player, target) {
-  if (target?.isPlayer?.()) {
-    player.sendMessage("You can't use Tumeken's shadow against other players.");
-    return false;
-  }
+  if (refusesPlayer(player, target, "Tumeken's shadow")) return false;
   api.getBonusManager().update(player);
   return true;
 }

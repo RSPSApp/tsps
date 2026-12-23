@@ -324,18 +324,14 @@ module.exports = function registerBiohazardQuest(api) {
     return request.owns === true;
   }
 
-  function hasElenaLoan(player) {
-    const courierVials = courierHeldVials(player);
-    return held(player, PLAGUE_SAMPLE_ITEM_ID) &&
-      [ETHENEA_ITEM_ID, LIQUID_HONEY_ITEM_ID, SULPHURIC_BROLINE_ITEM_ID]
-        .every((itemId) => held(player, itemId) || courierVials.has(itemId));
-  }
+  /** What Elena hands out, in the order it lands in the backpack (3dbbd0ed t1011: the first in the distillator's slot). */
+  const ELENA_LOAN = [LIQUID_HONEY_ITEM_ID, ETHENEA_ITEM_ID, SULPHURIC_BROLINE_ITEM_ID, PLAGUE_SAMPLE_ITEM_ID];
+  const hasElenaLoan = (player) => elenaMissingItems(player).length === 0;
 
   /** Elena's sample/vials that are neither held nor already with a courier. */
   function elenaMissingItems(player) {
     const courierVials = courierHeldVials(player);
-    return [PLAGUE_SAMPLE_ITEM_ID, ETHENEA_ITEM_ID, LIQUID_HONEY_ITEM_ID, SULPHURIC_BROLINE_ITEM_ID]
-      .filter((itemId) => !held(player, itemId) && !courierVials.has(itemId));
+    return ELENA_LOAN.filter((itemId) => !held(player, itemId) && !courierVials.has(itemId));
   }
 
   /** Adds each missing item only when the bag can hold all of them. */
@@ -1210,7 +1206,7 @@ module.exports = function registerBiohazardQuest(api) {
         if (stage === STAGE_FOUND_DISTILLATOR && !held(player, DISTILLATOR_ITEM_ID)) return stop();
         const takes = stage === STAGE_FOUND_DISTILLATOR;
         if (takes) player.getInventory().deleteNumber(DISTILLATOR_ITEM_ID, 1);
-        if (!giveMissingItems(player, [PLAGUE_SAMPLE_ITEM_ID, ETHENEA_ITEM_ID, LIQUID_HONEY_ITEM_ID, SULPHURIC_BROLINE_ITEM_ID], ELENA_CAPACITY_MESSAGE)) {
+        if (!giveMissingItems(player, ELENA_LOAN, ELENA_CAPACITY_MESSAGE)) {
           if (takes) player.getInventory().adds(DISTILLATOR_ITEM_ID, 1);
           return stop();
         }

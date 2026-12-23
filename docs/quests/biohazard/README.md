@@ -77,7 +77,8 @@ below are that recording's. `Biohazard.Quest.js` follows it:
   and the key will still drop.").
 - **Distillator crate** (2064): item box, stage 6 → 7 (574).
 - **Elena**: before the crossing "Hello friend. Any luck finding my distillator?" (29); with the
-  distillator she takes it as she hands out the sample and vials, stage 7 → 10 (723).
+  distillator she takes it as she hands out the sample and vials, stage 7 → 10 (723); they land as liquid
+  honey, ethenea, sulphuric broline and the sample, the first in the distillator's slot (3dbbd0ed t1011).
 - **South-east Varrock**: the guard searches at the gate (2050/2051 at 3264,3405-3406) and the gate
   opens after "You may now pass." (944-959).
 - **Guidor's door** (2032): without the priest gown Julie asks for a priest and

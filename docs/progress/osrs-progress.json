@@ -64573,7 +64573,8 @@
             "2026-12-22 (pr/l3-zalcano-lock): a locked Zalcano now refuses the way through her barrier (before, she could be mined without the unlock). Verified by server/tests/zalcano.test.cjs; no recording exists. Existing task statuses are unchanged.",
             "2026-12-22 (pr/l3-tutorial-task): choosing a Shattered Relics class completes Complete the Leagues Tutorial (our call: the class choice is this league's onboarding; the opening cinematic is not built). Verified by league tests; no recording exists. Existing task statuses are unchanged.",
             "2026-12-22 (pr/l3-catherby-league-tutor): a Shattered Relics world spawns the League Tutor (11233) at Catherby with Trade (the Leagues Reward Shop) and Claim-trophies. Verified by server/tests/league-shattered.test.cjs; no recording exists. Existing task statuses are unchanged.",
-            "2026-12-22 (pr/l3-kourend-favour-tasks): buying the Kourend III pack completes the five Friend of House tasks and Architectural Alliance (the server has no favour or miniquest). Verified by league-task-deeds tests; no recording exists. Existing task statuses are unchanged."
+            "2026-12-22 (pr/l3-kourend-favour-tasks): buying the Kourend III pack completes the five Friend of House tasks and Architectural Alliance (the server has no favour or miniquest). Verified by league-task-deeds tests; no recording exists. Existing task statuses are unchanged.",
+            "2026-12-22 (pr/l3-unlock-pack-extras): Camelot II now does the eight Knight Waves, Troll III lights the fire pits, and the Sage owes Gnome I's M'speak amulet. Verified by league-shattered, knight-waves and fire-of-eternal-light tests; no recording exists. Existing task statuses are unchanged."
           ],
           "taskDetails": [
             {

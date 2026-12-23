@@ -2,6 +2,7 @@
 const assert = require("node:assert/strict");
 const { test, before } = require("node:test");
 const path = require("node:path");
+const freeToAct = require("./free-to-act.cjs");
 
 const { Server } = require("../dist/Server");
 Server.installProductionPathResolver();
@@ -121,7 +122,7 @@ function createPlayer({ at, coins = 10000, ring = 0, items = [], varbits = {}, v
     setBlockMovement: (value) => { blocked = value; return movement; },
     reset: () => movement,
   };
-  return {
+  return freeToAct({
     sent,
     moves,
     get balance() { return balance; },
@@ -147,7 +148,7 @@ function createPlayer({ at, coins = 10000, ring = 0, items = [], varbits = {}, v
     isRegistered: () => true,
     getAttribute: (key) => attributes.get(key),
     setAttribute: (key, value) => attributes.set(key, value),
-  };
+  });
 }
 
 const row = (slug) => CharterShips._test.destinations().find((entry) => entry.slug === slug);

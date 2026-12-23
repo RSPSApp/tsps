@@ -30,6 +30,7 @@ const Extracts = require("./runecrafting/Extracts.Runecrafting");
 const DarkEssence = require("./runecrafting/DarkEssence.Runecrafting");
 const BarkArmour = require("./runecrafting/BarkArmour.Runecrafting");
 const { actionExperience } = require("./SkillActions");
+const { talkMaySetOff } = require("../world/LastClick");
 let RUINS;
 /** The exit portal's sound (synth 200). */
 const EXIT_PORTAL_SOUND = 200;
@@ -1170,6 +1171,8 @@ function handleDialogueAction(event) {
   }
 
   const player = event.player;
+  if (event.stepId !== ABYSS_TELEPORT_STEP && event.stepId !== CROMPERTY_ESSENCE_TELEPORT_STEP && !ESSENCE_TELEPORT_STEPS.has(event.stepId)) return;
+  if (!talkMaySetOff(event)) return;
   if (event.stepId === ABYSS_TELEPORT_STEP) {
     teleportToAbyss(player, event.npc);
   } else if (event.stepId === CROMPERTY_ESSENCE_TELEPORT_STEP) {
@@ -1180,14 +1183,10 @@ function handleDialogueAction(event) {
     } else {
       teleportToEssenceMine(player, event.npc);
     }
-  } else if (ESSENCE_TELEPORT_STEPS.has(event.stepId)) {
-    if (!hasCompletedRuneMysteries(player)) {
-      player.sendMessage(ESSENCE_REFUSAL);
-    } else {
-      teleportToEssenceMine(player, event.npc);
-    }
+  } else if (!hasCompletedRuneMysteries(player)) {
+    player.sendMessage(ESSENCE_REFUSAL);
   } else {
-    return;
+    teleportToEssenceMine(player, event.npc);
   }
 
   event.handled = true;

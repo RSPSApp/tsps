@@ -18,6 +18,7 @@
  */
 const Common = require("./Common.Ferries");
 const Voyages = require("./Voyages.Ferries");
+const Routes = require("./Routes.Ferries");
 const { loadTranscripts } = require("../../quests/QuestRuntime");
 
 const PAGE = "Sandicrahb";
@@ -27,8 +28,6 @@ const OUT = "crabclaw-isle";
 const BACK = "crabclaw-isle-back";
 const FULL_FARE = 10000;
 const EASY_FARE = 5000;
-/** How near the conversation's Sandicrahb must be for him to sail (talking needs him beside the player). */
-const NEAR = 15;
 
 /** The transcript's step ids: the fare's branches, the lines that start a trip and the menu the Wiki lacks. */
 const FARE_CONDITIONS = { "YgG-4_": FULL_FARE, "EPSM-q": EASY_FARE, Z_LcvD: 0 };
@@ -113,7 +112,7 @@ function shapeMenu(notice) {
 
 function dialogueAction(event) {
   if (event.handled || !isSandicrahb(event)) return;
-  const { player, stepId } = event;
+  const { stepId } = event;
   if (stepId === STEPS.missingMenu) {
     event.handled = true;
     event.steps = [tooMuchMenu()];
@@ -124,11 +123,7 @@ function dialogueAction(event) {
   event.handled = true;
   // The trip's box replaces the conversation; anything that stops the trip ends it instead.
   event.end = true;
-  // A conversation started during an earlier trip's fade (NPC clicks still work then) can outlast it.
-  const boatman = event.npc?.getLocation?.();
-  if (boatman && !boatman.isWithinDistance(player.getLocation(), NEAR)) return;
-  if (!out) Voyages.travel(player, BACK);
-  else if (!sailOut(player)) event.steps = refusalSteps();
+  Routes.besideFerryman(event, () => travelOption(event));
 }
 
 function travelOption(event) {

@@ -8,6 +8,8 @@
  *
  * OSRS Wiki: Lady of the Waves, Transcript:Captain Shanks.
  */
+const { talkMaySetOff } = require("./LastClick");
+
 const SHANKS = 5364; // NpcIdentifiers.CAPTAIN_SHANKS
 const SHIP_TICKET = 621; // ItemIdentifiers.SHIP_TICKET
 const MIN_PRICE = 20;
@@ -107,10 +109,11 @@ function buyTicket({ player, definition, text }) {
 }
 
 /** The narrated arrival is where the ship lands; the ticket is taken as he said it would be. */
-function sail({ player, definition, kind, text }) {
+function sail(event) {
+  const { player, definition, kind, text } = event;
   if (!isShanks(definition) || kind !== "message") return;
   const destination = DESTINATIONS.get(text);
-  if (!destination) return;
+  if (!destination || !talkMaySetOff(event)) return;
   const inventory = player.getInventory();
   if (!shiloComplete(player) || !hasTicket(player)) {
     player.sendMessage("You need a ship ticket to sail.");

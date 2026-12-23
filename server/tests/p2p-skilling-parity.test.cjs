@@ -36,7 +36,7 @@ function register(name, key, overrides = {}) {
       const npc = { spec, getId: () => spec.id, getOwner: () => spec.owner, getIndex: () => id, getLocation: () => location,
         getMovementQueue: () => ({ addSteps: to => { location = to; }, reset() {} }), getArea: () => area, setArea: a => { area = a; },
         isPlayer: () => false, isNpc: () => true, getAsNpc: () => npc, isRegistered: () => false,
-        moveTo: to => { location = to; }, performAnimation() {}, setPositionToFace() {}, setNpcTransformationId() {},
+        moveTo: to => { location = to; }, exactMove: to => { location = to; }, forceChat() {}, performAnimation() {}, setPositionToFace() {}, setNpcTransformationId() {},
       }; spawned.push(npc); return npc;
     }, removeNpc: npc => removed.push(npc),
     getItemOnGroundManager: () => ({ getGroundItem: () => null, registerLocation: (...args) => ground.push(args) }),
@@ -85,7 +85,7 @@ function player() {
     getMovementQueue: () => ({ setBlockMovement: value => { blocked = value; }, reset() {}, requestWalk: to => { location = to; } }), isBlocked: () => blocked,
     getSkillManager: () => ({ getMaxLevel: () => 50, getCurrentLevel: () => 50, addExperiences: (skill, amount) => xp.push([skill, amount]) }),
     forcePositionToFace: to => { p.facing = to; },
-    sendMessage: text => messages.push(text), setUntargetable() {}, performAnimation() {}, performGraphic() {},
+    sendMessage: text => messages.push(text), getBlockAnim: () => 424, forceChat() {}, setUntargetable() {}, performAnimation() {}, performGraphic() {},
     getCombat: () => ({ reset() {} }), setForceMovement: value => { force = value; }, getForceMovement: () => force,
   }; return p;
 }

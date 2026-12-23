@@ -62,6 +62,19 @@ Five public rsprox.com recordings on normal worlds play the quest from the notic
   known from five deaths, so it stays 40349.
 - **fixed** Foot and Sarah wire values were corrected to match source.
 
+### The Pig Thing's scene
+
+- **fixed** Nobody spoke overhead. Four ticks after the acid the player says "Argh! My eyes!" (with sequence 836); 32
+  ticks after it the Pig Thing says "*Sniff* *Sniff*", and 44 after it "*Snort*" with sound 694, having turned to the
+  player's tile (3163,9699) the tick before (f63dde9689ae49f994b8686b3d13c38a t6900, 6904, 6932, 6943, 6944;
+  554f05c8cb2a47e583ba6ae4fca47675 t830, 834, 862, 873, 874; 657b862185944d3ca694360fa98f96e1 t637, 641, 669, 680, 681;
+  1c2f1fe142bd49ffa18ac4313701507b t5291, 5295, 5323, 5334, 5335;
+  c5626bac1a624b5ba2c357712bce254c t5814, 5818, 5846, 5858). The line for gnome goggles is the wiki transcript's; no public recording wears them.
+- **fixed** The player always flinched with sequence 4177. The recordings have 1156, 4177, 420 and 424, delayed 66
+  cycles: read as each player's own block sequence.
+- **fixed** Spria jumped over the blockage. Spria slides from (3157,9705) to (3157,9703), cycles 30 to 100 (f63dde96 t6965,
+  554f05c8 t895, 657b8621 t703, 1c2f1fe1 t5358, c5626bac t5880).
+
 ## Runs
 
 ### 2026-11-09 · agent · claude-sonnet-5-5

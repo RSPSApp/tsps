@@ -177,6 +177,16 @@ module.exports = function registerPorcineOfInterestQuest(api) {
   /** The cut under way: the last click's, so a double click takes one foot. */
   const footCuts = new WeakMap();
   const blockageDestination = new WeakMap();
+  /**
+   * Said overhead in the Pig Thing's scene: f63dde9689ae49f994b8686b3d13c38a t6904, t6932 and t6944 and four more
+   * recordings. The gnome goggles line is the wiki transcript's (page "A Porcine of Interest").
+   */
+  const SCENE_CRIES = Object.freeze({
+    player: "Argh! My eyes!",
+    gnomeGoggles: "Argh! My eyes! The goggles do nothing!",
+    sniff: "*Sniff* *Sniff*",
+    snort: "*Snort*",
+  });
   const bossByPlayer = new Map();
   /** The Sourhogs their owner has dealt damage of their own, however long ago. */
   const hurtByOwner = new WeakSet();
@@ -404,11 +414,11 @@ module.exports = function registerPorcineOfInterestQuest(api) {
     camera(player, [3166, 9681, 500, 10, 10], [3166, 9676, 100, 10, 10]);
     later(cave, 1, () => {
       cave.pig?.performAnimation(new Animation(8770, 20));
-      player.performAnimation(new Animation(4177, 66)); player.performGraphic(new Graphic(1818, 86, 20));
+      player.performAnimation(new Animation(player.getBlockAnim(), 66)); player.performGraphic(new Graphic(1818, 86, 20));
       player.getPacketSender().sendProjectile(new Location(3167, 9676, 0), new Location(3165, 9676, 0), 0, 86, 1817, 43, 45, player, 77, 16, 64, cave.pig);
       player.getPacketSender().sendSoundEffect(2313, 1, 77).sendSoundEffect(3308, 1, 86);
     });
-    later(cave, 5, () => player.performAnimation(new Animation(836)));
+    later(cave, 5, () => { player.performAnimation(new Animation(836)); player.forceChat(wearingItem(player, GNOME_GOGGLES_ITEM_IDS) ? SCENE_CRIES.gnomeGoggles : SCENE_CRIES.player); });
     later(cave, 7, () => fade(player, true));
     later(cave, 15, () => player.getPacketSender().sendString("Some time passes...", (229 << 16) | 1));
     later(cave, 20, () => {
@@ -422,8 +432,10 @@ module.exports = function registerPorcineOfInterestQuest(api) {
     later(cave, 21, () => { camera(player, [3162, 9698, 300, 232, 232], [3163, 9699, 0, 232, 232]); fade(player, false); camera(player, [3162, 9698, 700, 1, 1]); });
     later(cave, 29, () => fade(player, true));
     later(cave, 31, () => { cave.pig = actor(player, PIG_THING_NPC_ID, 3169, 9702); camera(player, [3158, 9705, 800, 232, 232], [3166, 9700, 50, 232, 232]); fade(player, false); });
+    later(cave, 33, () => cave.pig?.forceChat(SCENE_CRIES.sniff));
     later(cave, 36, () => cave.pig?.getMovementQueue().addSteps(new Location(3164, 9701, 0)));
-    later(cave, 45, () => player.getPacketSender().sendSoundEffect(694, 1, 0));
+    later(cave, 44, () => cave.pig?.setPositionToFace(new Location(3163, 9699, 0)));
+    later(cave, 45, () => { cave.pig?.forceChat(SCENE_CRIES.snort); player.getPacketSender().sendSoundEffect(694, 1, 0); });
     for (const [tick, x, y] of [[47,3165,9700],[48,3165,9699],[49,3165,9698],[50,3165,9697],[51,3165,9696],[52,3165,9695],[54,3166,9694],[55,3167,9693],[56,3168,9692],[57,3169,9691],[58,3170,9690],[59,3171,9689],[60,3172,9689]]) {
       later(cave, tick, () => cave.pig?.getMovementQueue().addSteps(new Location(x, y, 0)));
     }
@@ -435,7 +447,7 @@ module.exports = function registerPorcineOfInterestQuest(api) {
     const cave = enterCave(player); player.getDialogueManager().reset();
     later(cave, 2, () => { cave.spria = actor(player, NpcIdentifiers.SPRIA_2, 3158, 9710); cave.spria?.getMovementQueue().addSteps(new Location(3157, 9705, 0)); });
     later(cave, 3, () => camera(player, [3159, 9714, 600, 232, 232], [3157, 9705, 50, 232, 232]));
-    later(cave, 8, () => { cave.spria?.moveTo(new Location(3157, 9703, 0)); cave.spria?.performAnimation(new Animation(840, 30)); camera(player, [3156, 9694, 800, 232, 232], [3158, 9701, 50, 232, 232]); player.getPacketSender().sendSoundEffect(2453, 1, 40); });
+    later(cave, 8, () => { cave.spria?.exactMove(new Location(3157, 9703, 0), { startCycles: 30, endCycles: 100, angle: 0 }); cave.spria?.performAnimation(new Animation(840, 30)); camera(player, [3156, 9694, 800, 232, 232], [3158, 9701, 50, 232, 232]); player.getPacketSender().sendSoundEffect(2453, 1, 40); });
     later(cave, 12, () => cave.spria?.getMovementQueue().addSteps(new Location(3158, 9701, 0)));
     later(cave, 16, () => continueSkeleton(player, "32r40G"));
   }

@@ -2066,6 +2066,9 @@ module.exports = function registerGiantDwarfQuest(api) {
   function handleGroundItemPickup(event) {
     const { player, groundItemId } = event;
     if (groundItemId !== LEFT_BOOT_ITEM && groundItemId !== RIGHT_BOOT_ITEM) return;
+    // The cat guards only the boot on its table; one dropped elsewhere is an ordinary pickup.
+    const at = event.location;
+    if (groundItemId === RIGHT_BOOT_ITEM && (at?.x !== RIGHT_BOOT_TILE.getX() || at?.y !== RIGHT_BOOT_TILE.getY())) return;
     if (hasModelBit(player, MODEL_BOOTS) || hasItem(player, EXQUISITE_BOOTS_ITEM)) {
       event.handled = true;
       startTranscript(api, player, DROMUND_NPC_ID, PAGE, BOOTS_DONE_VARIANT);

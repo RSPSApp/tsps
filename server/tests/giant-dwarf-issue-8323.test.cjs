@@ -60,6 +60,13 @@ test("the right boot cannot be picked up by hand", (t) => {
   assert.equal(event.handled, true);
 });
 
+test("a right boot dropped elsewhere is picked up as any item", () => {
+  const p = player();
+  const event = { player: p, groundItem: { getItem: () => ({ getId: () => 5063 }) }, groundItemId: 5063, clickType: 3, location: { x: 3222, y: 3218, z: 0 }, handled: false };
+  PM.emitGroundItemPickup(event);
+  assert.equal(event.handled, false);
+});
+
 test("a consortium secretary is shown by the company's name", () => {
   const p = player();
   const request = { player: p, npcId: 5992, variant: { page: "The Giant Dwarf", variant: "the-head-of-a-dwarf-talking-to-a-company-secretary" }, handled: false };

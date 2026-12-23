@@ -593,6 +593,7 @@ export interface PluginCanShopEvent {
   allow: boolean | null;
 }
 
+/** Asked once, as the death begins: a death is judged by where it began (PlayerDeathTask). */
 export interface PluginShouldDropItemsOnDeathEvent {
   player: any;
   killer: any;

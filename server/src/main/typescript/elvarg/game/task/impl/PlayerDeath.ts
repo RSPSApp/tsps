@@ -10,6 +10,7 @@ import { SkullType } from "../../model/SkullType";
 import { PrayerData, PrayerHandler } from "../../content/PrayerHandler";
 import { Skill } from "../../model/Skill";
 import { Location } from "../../model/Location";
+import type { Area } from "../../model/areas/Area";
 import type { PrivateArea } from "../../model/areas/impl/PrivateArea";
 import { Animation } from "../../model/Animation";
 import { PluginManager } from "../../../plugins/PluginManager";
@@ -29,7 +30,14 @@ export class PlayerDeathTask extends Task {
     private killer: Player | undefined;
     /** Everyone whose damage counted when the player died. */
     private readonly damagers: Player[];
-    private loseItems = true;
+    /**
+     * A death is judged by where it began: the five ticks it takes may see an activity end and let the player go, or one
+     * begin and take them along. So the area, whether items are lost and whom it is dangerous to are settled here.
+     */
+    private readonly area: Area | null;
+    private readonly loseItems: boolean;
+    private readonly dangerous: boolean;
+    private readonly groupDangerous: boolean;
     private itemsToKeep: Item[] = [];
     // rsprox 426, 1084, 1085 and 2508: respawn four ticks after animation 836 starts.
     private ticks = 4;
@@ -60,6 +68,16 @@ export class PlayerDeathTask extends Task {
         this.killer = player.getCombat().getKiller(true);
         if (this.killer?.hasLeftWorld?.()) PlayerDeathTask.absentKillers.set(player, this.killer);
         else PlayerDeathTask.absentKillers.delete(player);
+        this.area = player.getArea?.() ?? null;
+        this.loseItems = PluginManager.emitShouldDropItemsOnDeath(player, this.killer ?? null) ?? true;
+        // `player:death-dangerous` { player, killer, itemsLost, dangerous, groupDangerous }: whether the death counts against a
+        // Hardcore Ironman, and against the Hardcore groups and Hardcore Worlds, which count some that are safe for him. As
+        // a rule those that lose items; content that says otherwise (a raid that takes the items itself) answers here.
+        const danger = { player, killer: this.killer ?? null, itemsLost: this.loseItems,
+            dangerous: this.loseItems, groupDangerous: this.loseItems };
+        PluginManager.emitCustomEvent("player:death-dangerous", danger);
+        this.dangerous = danger.dangerous;
+        this.groupDangerous = danger.dangerous || danger.groupDangerous;
         // `player:death-began` { player, killer }: the death exists as the killing blow lands, a tick or so before `player:dying`.
         PluginManager.emitCustomEvent("player:death-began", { player, killer: this.killer ?? null });
     }
@@ -117,20 +135,8 @@ export class PlayerDeathTask extends Task {
                         this.player.getPacketSender().sendJingle(90);
                     }
 
-                    const pluginShouldDropItems =
-                        PluginManager.emitShouldDropItemsOnDeath(this.player, this.killer ?? null);
-                    this.loseItems = pluginShouldDropItems ?? true;
-                    // `player:death-dangerous` { player, killer, itemsLost, dangerous, groupDangerous }: whether the death
-                    // counts against a Hardcore Ironman, and against the Hardcore groups and Hardcore Worlds, which count
-                    // some that are safe for him. As a rule those that lose items; content that says otherwise (a raid
-                    // that takes the items itself) answers here, before a death hook moves the player.
-                    const danger = { player: this.player, killer: this.killer ?? null, itemsLost: this.loseItems,
-                        dangerous: this.loseItems, groupDangerous: this.loseItems };
-                    PluginManager.emitCustomEvent("player:death-dangerous", danger);
                     const deathPosition = this.player.getLocation();
                     // `player:death-bones` may move where the death's drops fall (`location`): a deck goes with its boat.
-                    // A death hook that takes the respawn also takes the player out of their area.
-                    const deathArea = this.player.getArea() ?? null;
                     const bones = { player: this.player, killer: this.killer ?? null, location: deathPosition, allow: true };
                     PluginManager.emitCustomEvent("player:death-bones", bones);
                     if (bones.allow) {
@@ -190,9 +196,9 @@ export class PlayerDeathTask extends Task {
                         player: this.player,
                         killer: this.killer ?? null,
                         itemsLost: this.loseItems,
-                        dangerous: danger.dangerous,
-                        groupDangerous: danger.dangerous || danger.groupDangerous,
-                        area: deathArea,
+                        dangerous: this.dangerous,
+                        groupDangerous: this.groupDangerous,
+                        area: this.area,
                     });
 
                     if (!handledDeath) {

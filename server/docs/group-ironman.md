@@ -51,7 +51,7 @@ Node's portal to the mainland, or picks Ranked after leaving a group.
 
 A formed Hardcore group has a life per member it was formed with. A member's dangerous death
 costs one (`groupDangerous` on `player:died`; [ironman.md](../../docs/ironman.md)); so does a death in an activity that is safe for others but not for Hardcore groups
-(`plugins/modes/data/hardcore-group-deaths.json`, matched by the plugin that owns the area died in, which `player:died` carries;
+(`plugins/modes/data/hardcore-group-deaths.json`, matched by the plugin that owns the area the death began in, which `player:died` carries;
 [Hardcore Worlds](../../docs/hardcore-worlds.md) ask the same list, through `modes/hardcore/GroupDeaths.Hardcore.js`), and a member leaving or being
 removed. A logout that counts as a death is paid for once (`settledLogouts` in the group's record). The members online are told. At none the group is a ranked Group Ironman group, its
 members Group Ironmen. Nightmare Zone counts, and so does the Camelot training room ([Knight Waves](../../docs/knight-waves.md)). The PvM

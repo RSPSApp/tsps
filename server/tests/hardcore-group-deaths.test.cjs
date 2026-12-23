@@ -115,9 +115,9 @@ function goTo(player, at) {
 
 /**
  * Dies, and who counts it: the Hardcore World itself, and as if the player were a Hardcore Ironman and a member of a
- * Hardcore group with two lives.
+ * Hardcore group with two lives. `meanwhile` runs while they fall.
  */
-function die(t, player, how = () => player.setHitpoints(0)) {
+function die(t, player, how = () => player.setHitpoints(0), meanwhile = null) {
   const Ironman = plugin("modes/ironman/Common.Ironman");
   const { Common: Group, Store } = plugin("modes/GroupIronman.plugin")._test;
   const record = { groupId: "g", variant: "hardcore", formed: 1, lives: 2 };
@@ -136,7 +136,13 @@ function die(t, player, how = () => player.setHitpoints(0)) {
   died.delete(player);
   player.lines.length = 0;
   how();
-  for (let i = 0; i < 14; i++) World.process();
+  for (let i = 0; i < 14; i++) {
+    if (i === 2 && meanwhile) {
+      assert.ok(player.isDying && !died.has(player), "still falling");
+      meanwhile();
+    }
+    World.process();
+  }
   mocks.forEach((mock) => mock.mock.restore());
   const told = player.lines.filter((line) => /was killed by a \d+ damage hit|killed .* with a \d+ damage hit/.test(line)).length;
   return {
@@ -260,6 +266,94 @@ for (const [name, enter] of Object.entries(PLACES)) {
     assert.deepEqual(judged, COUNTS_FOR_GROUPS);
   });
 }
+
+/** How each place lets a player go who is dying in it. A house's rule stops the death itself, with nothing to wait for. */
+const ENDS = {
+  BarbarianAssault: (player) => player.getAttribute("barbarian-assault:match").finish(true, ""),
+  ChambersOfXeric: (player) => {
+    const { x, y, z } = plugin("minigames/cox/Shared.ChambersOfXeric").OUTSIDE;
+    goTo(player, [x, y, z]);
+  },
+  FishingTrawler(player) {
+    const Sea = plugin("minigames/fishingtrawler/Sea.FishingTrawler");
+    Sea.dock(Sea.sea.voyage, [player]);
+  },
+  Inferno: (player) => plugin("minigames/inferno/Run.Inferno").leave(player),
+  KnightWaves: (player) => goTo(player, LUMBRIDGE),
+  MageTrainingArena: (player) => goTo(player, LUMBRIDGE),
+  "Nightmare Zone": (player) => plugin("minigames/nightmarezone/Dream.NightmareZone").wake({ player }),
+  PestControl: (player) => player.getAttribute("pest-control:match").finish(true, ""),
+  TzhaarFightCaves: (player) => clickObject(player, core.ObjectIdentifiers.CAVE_ENTRANCE_45),
+  RoguesDen: (player) => plugin("minigames/roguesden/Run.RoguesDen").teleportLobby(player),
+  RandomEvents(player) {
+    const Teleports = plugin("npcs/random-events/Teleports.RandomEvents");
+    Teleports.finish(Teleports.sessionOf(player));
+  },
+};
+/** The two where a safe death still leaves a grave. */
+const LEAVES_A_GRAVE = ["FishingTrawler", "RandomEvents"];
+
+test("every place that can let a dying player go does so here", () => {
+  assert.deepEqual([...Object.keys(ENDS), "Construction"].sort(), [...LISTED].sort());
+});
+
+for (const [name, end] of Object.entries(ENDS)) {
+  test(`${name}: a death that began there is judged as one there, though the player is let go meanwhile`, (t) => {
+    const player = PLACES[name](t);
+    ticks(2);
+    const place = player.getArea();
+    const { event, judged } = die(t, player, undefined, () => {
+      end(player);
+      ticks(1);
+      assert.ok(!died.has(player), "still falling");
+      assert.ok(player.getArea() !== place, "out of it");
+    });
+    assert.deepEqual(judged, COUNTS_FOR_GROUPS);
+    assert.equal(event.itemsLost, LEAVES_A_GRAVE.includes(name));
+
+    // Only that death: the next, out here, is an ordinary one.
+    player.setAttribute(CHOICE_PENDING, false);
+    goTo(player, LUMBRIDGE);
+    ticks(2);
+    assert.deepEqual(die(t, player).judged, COUNTS_FOR_ALL);
+  });
+}
+
+test("a death that began elsewhere is an ordinary one, though the trawler takes the player aboard meanwhile", (t) => {
+  const Sea = plugin("minigames/fishingtrawler/Sea.FishingTrawler");
+  const player = character(t);
+  const voyage = Sea.launch([player]);
+  t.after(() => { if (Sea.sea.voyage === voyage) Sea.sea.voyage = null; });
+  const { event, judged } = die(t, player, undefined, () => {
+    Sea.arrive(voyage);
+    ticks(1);
+    assert.ok(!died.has(player) && player.getArea() === Sea.sea.boatArea, "aboard, still falling");
+  });
+  assert.equal(event.itemsLost, true);
+  assert.deepEqual(judged, COUNTS_FOR_ALL);
+});
+
+test("a death that began elsewhere is an ordinary one, though a Pest Control game starts meanwhile", (t) => {
+  let player;
+  const { event, judged } = die(t, player = character(t), undefined, () => {
+    const { PestControlMatch, BOATS } = plugin("minigames/PestControl.plugin")._test;
+    const match = new PestControlMatch(BOATS[0], [player], () => {});
+    t.after(() => match.finish?.(false));
+  });
+  assert.equal(event.itemsLost, true);
+  assert.deepEqual(judged, COUNTS_FOR_ALL);
+});
+
+test("a connection lost while dying in a dream changes nothing", (t) => {
+  const player = PLACES["Nightmare Zone"](t);
+  ticks(2);
+  const { event, judged } = die(t, player, undefined, () => {
+    PM.emitPlayerDisconnect({ player });
+    World.getRemovePlayerQueue().push(player);
+  });
+  assert.equal(event.itemsLost, false);
+  assert.deepEqual(judged, COUNTS_FOR_GROUPS);
+});
 
 // ---------------------------------------------------------------- Koschei (The Fremennik Trials, Wiki 15437795)
 

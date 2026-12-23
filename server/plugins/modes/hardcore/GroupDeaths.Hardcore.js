@@ -7,7 +7,7 @@
  */
 const DATA = require("../data/hardcore-group-deaths.json");
 
-/** Whether `area`, the one died in, is an activity that is safe only for others. */
+/** Whether `area`, the one the death began in, is an activity that is safe only for others. */
 function unsafeArea(area) {
   return !!area && DATA.plugins.includes(area.pluginName);
 }

@@ -511,6 +511,8 @@ module.exports = function attachFremennikTrialsBard(api, ctx) {
   // Fossegrimen
 
   function spawnFossegrimen(player) {
+    const standing = otherFossegrimen(player).npc;
+    if (standing) return standing;
     const current = fossegrimen.get(player);
     if (current && current.isRegistered?.() !== false) return current;
     const [x, y, z] = FOSSEGRIMEN_TILE;
@@ -522,7 +524,14 @@ module.exports = function attachFremennikTrialsBard(api, ctx) {
     return npc;
   }
 
-  /** She stays until the player leaves her view (1002236 t4825, 1001364 t2728). */
+  /** The one The Fremennik Exiles keeps at the altar for this player (`npc`), if any, and whether she is `busy` with it. */
+  function otherFossegrimen(player) {
+    const request = { player, npc: null, busy: false };
+    api.emitCustomEvent("fossegrimen:at-altar", request);
+    return request;
+  }
+
+  /** She stays until the player leaves her view (1002236 t4825, 1001364 t2728), or The Fremennik Exiles brings its own. */
   function watchFossegrimen(player, npc) {
     const task = new api.core.Task(1, false);
     task.execute = () => {
@@ -530,7 +539,7 @@ module.exports = function attachFremennikTrialsBard(api, ctx) {
       const far = !gone && (player.getLocation().getZ() !== npc.getLocation().getZ()
         || Math.max(Math.abs(player.getLocation().getX() - npc.getLocation().getX()),
           Math.abs(player.getLocation().getY() - npc.getLocation().getY())) > FOSSEGRIMEN_VIEW);
-      if (!gone && !far) return;
+      if (!gone && !far && !otherFossegrimen(player).npc) return;
       task.stop();
       removeFossegrimen(player, npc);
     };
@@ -547,28 +556,39 @@ module.exports = function attachFremennikTrialsBard(api, ctx) {
     player.setPositionToFace(npc.getLocation().clone());
   }
 
+  const TRIAL_BLESSING = {
+    lyre: I.ENCHANTED_LYRE,
+    messages: ["Fossegrimen has enchanted your lyre so that you may play it."],
+    line: FOSSEGRIMEN_BLESSING,
+  };
+
   /** The blessing, all in one tick (1002236 t4800): the enchanted lyre goes into the fish's slot. */
   function enchantLyre(player, fishSlot, blessingAfterRunner = false) {
     const fish = player.getInventory().forSlot(fishSlot)?.getId();
     if (!WORTHY_FISH.includes(fish)) return false;
     const lyreSlot = slotOf(player, I.LYRE);
     if (lyreSlot < 0) return false;
+    bless(player, { lyreSlot, fishSlot, ...TRIAL_BLESSING, blessingAfterRunner });
+    return true;
+  }
+
+  /** Swaps the lyre and the fish for the `lyre` she gives, with her `messages` and spoken `line`. */
+  function bless(player, { lyreSlot, fishSlot, lyre, messages, line, blessingAfterRunner }) {
     const inventory = player.getInventory();
     inventory.setItem(lyreSlot, empty());
-    inventory.setItem(fishSlot, new api.core.Item(I.ENCHANTED_LYRE, 1));
+    inventory.setItem(fishSlot, new api.core.Item(lyre, 1));
     inventory.refreshItems();
-    player.sendMessage("Fossegrimen has enchanted your lyre so that you may play it.");
+    for (const message of messages) player.sendMessage(message);
     animate(player, SEQ_LYRE_ENCHANT);
     player.performGraphic(new Graphic(SPOTANIM_ENCHANT));
     player.getPacketSender().sendSound(SOUND_ENCHANT, 1, 0);
     const npc = spawnFossegrimen(player);
     if (npc) faceEachOther(player, npc);
-    const bless = () => startLines(player, [{ npcId: NPC.FOSSEGRIMEN, name: "Fossegrimen", text: FOSSEGRIMEN_BLESSING, expression: CHATNEU2 }]);
+    const speak = () => startLines(player, [{ npcId: NPC.FOSSEGRIMEN, name: "Fossegrimen", text: line, expression: CHATNEU2 }]);
     // From the Summon menu the runner is still finishing the menu's branch (its jump leaves the record and
     // ends the chat): the blessing opens once it has, in the same tick.
-    if (blessingAfterRunner) queueMicrotask(bless);
-    else bless();
-    return true;
+    if (blessingAfterRunner) queueMicrotask(speak);
+    else speak();
   }
 
   /** A worthy raw fish on the altar with the strung lyre held (1002236 t4795, 1001364 t2690, 1002247). */
@@ -821,6 +841,8 @@ module.exports = function attachFremennikTrialsBard(api, ctx) {
   }
 
   api.persistAttribute(BARD_ATTRIBUTE, 0);
+  // The altar after the quest (Altar.FremennikTrials.js) raises her and blesses lyres the same way.
+  ctx.altar = { bless, faceEachOther, otherFossegrimen, raise: spawnFossegrimen, isRaised: (player, npc) => fossegrimen.get(player) === npc };
   ctx.variant(NPC.OLAF, olafVariant);
   ctx.variant(NPC.LALLI, lalliVariant);
   ctx.variant(NPC.ASKELADDEN, askeladdenVariant);

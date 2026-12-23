@@ -32,6 +32,7 @@ const BALLAD = ["The thought of lots of questing,", "Leaves some people unfulfil
 let core;
 let I;
 let next = 7600;
+const easyDiaryDone = new WeakSet();
 
 before(async () => {
   await CachePipeline.initialize(path.resolve(__dirname, ".."));
@@ -42,6 +43,9 @@ before(async () => {
   core.RegionManager.init();
   for (const spot of [TREE, ALTAR, CAULDRON, WHEEL, DOOR]) core.RegionManager.loadMapFiles(spot.x, spot.y);
   PM.emitServerStartup({});
+  PM.createApi("FremennikTrialsBardTest").onCustomEvent("diary:is-complete", (query) => {
+    if (query.diary === "fremennik" && query.tier === "easy" && easyDiaryDone.has(query.player)) query.complete = true;
+  });
 });
 after(() => PM.emitServerShutdown({}));
 
@@ -291,6 +295,111 @@ test("Summon: Fossegrimen rises and asks; a fish not held is a message box", asy
   await choose(f, "Present offering of a single fish.");
   await choose(f, "Raw manta ray.");
   assert.equal(shown(f)?.text, "You do not have a raw manta ray to offer.");
+});
+
+/** A player at the altar once the quest is complete. */
+function fremennik(t, items, { easyDiary = false, charos = false } = {}) {
+  const f = actor(t, { at: ALTAR.stand, bard: 2, items });
+  quest().setStage(f.player, 8);
+  if (easyDiary) easyDiaryDone.add(f.player);
+  if (charos) f.player.getEquipment().setItem(core.Equipment.RING_SLOT, new core.Item(I.RING_OF_CHAROS_A_, 1));
+  f.messages.length = 0;
+  return f;
+}
+const fossegrimens = (f) => [...core.World.getNpcs()].filter((n) => n?.getId?.() === FOSSEGRIMEN && n.getOwner?.() === f.player);
+const LYRE_ENCHANTED = ["Your lyre is now enchanted. You can use it to teleport to Rellekka.",
+  "When the enchantment wears off you will need to re-enchant it."];
+
+test("after the quest one fish on the altar charges the lyre, by its size and the easy diary", async (t) => {
+  const cases = [
+    [I.RAW_SHARK, I.LYRE, {}, I.ENCHANTED_LYRE_2_],
+    [I.RAW_MANTA_RAY, I.LYRE, {}, I.ENCHANTED_LYRE_3_],
+    [I.RAW_SEA_TURTLE, I.LYRE, {}, I.ENCHANTED_LYRE_4_],
+    [I.RAW_SEA_TURTLE, I.ENCHANTED_LYRE, { easyDiary: true }, I.ENCHANTED_LYRE_5_],
+    [I.RAW_BASS, I.LYRE, { charos: true }, I.ENCHANTED_LYRE_2_],
+  ];
+  for (const [fish, lyre, options, charged] of cases) {
+    const f = fremennik(t, [lyre, fish, fish], options);
+    const slot = slotOf(f, fish);
+    await useOnObject(f, fish, ALTAR);
+    for (let i = 0; i < 3 && f.messages.length === 0; i++) tick(f);
+    assert.deepEqual(f.messages, LYRE_ENCHANTED);
+    assert.equal(f.player.getInventory().forSlot(slot).getId(), charged);
+    assert.deepEqual([held(f, lyre), held(f, fish)], [0, 1], "one fish and the lyre are used");
+    assert.deepEqual(shown(f), { who: "NpcDialogue", npc: FOSSEGRIMEN, text: "I offer you this enchantment for your worthy offering." });
+    assert.equal(fossegrimens(f).length, 1);
+    // The charged lyre can't take a second fish.
+    await continueLine(f);
+    f.messages.length = 0;
+    await useOnObject(f, fish, ALTAR);
+    for (let i = 0; i < 3 && !shown(f); i++) tick(f);
+    if (fish !== I.RAW_BASS || options.charos) assert.match(shown(f).text, /^You do not have a lyre with you that I can enchant\./);
+    assert.deepEqual([held(f, charged), held(f, fish), f.messages.length], [1, 1, 0]);
+  }
+});
+
+test("after the quest a raw bass is refused without the ring of Charos(a)", async (t) => {
+  const f = fremennik(t, [I.LYRE, I.RAW_BASS]);
+  await useOnObject(f, I.RAW_BASS, ALTAR);
+  for (let i = 0; i < 3 && !shown(f); i++) tick(f);
+  assert.equal(shown(f).text, "A raw bass? You should know that is not a worthy offering, outerlander.");
+  assert.deepEqual([held(f, I.LYRE), held(f, I.RAW_BASS)], [1, 1]);
+});
+
+test("after the quest Summon raises one Fossegrimen, whose menu takes a fish and offers no permanent lyre", async (t) => {
+  const f = fremennik(t, [I.LYRE, I.RAW_MANTA_RAY]);
+  await objectOption(f, ALTAR, 1);
+  for (let i = 0; i < 3 && !shown(f); i++) tick(f);
+  assert.equal(shown(f).text, "What can I do for you?");
+  await untilLine(f, "Can I help you with anything else?");
+  await continueLine(f);
+  assert.deepEqual(shown(f).options, ["Present offering of a single fish.", "Nothing."]);
+  await choose(f, "Present offering of a single fish.");
+  await choose(f, "Raw shark.");
+  assert.equal(shown(f)?.text, "You do not have a raw shark to offer.");
+  await continueLine(f);
+  await objectOption(f, ALTAR, 1);
+  for (let i = 0; i < 3 && !shown(f); i++) tick(f);
+  assert.equal(fossegrimens(f).length, 1, "a second Summon brings no second one");
+  await untilLine(f, "Can I help you with anything else?");
+  await continueLine(f);
+  await choose(f, "Present offering of a single fish.");
+  await choose(f, "Raw manta ray.");
+  await new Promise(setImmediate);
+  assert.deepEqual(f.messages, LYRE_ENCHANTED);
+  assert.deepEqual([held(f, I.ENCHANTED_LYRE_3_), held(f, I.RAW_MANTA_RAY), held(f, I.LYRE)], [1, 0, 0]);
+  assert.equal(shown(f).text, "I offer you this enchantment for your worthy offering.");
+});
+
+test("during The Fremennik Exiles the altar uses that quest's Fossegrimen, and its sigil menu charges a lyre too", async (t) => {
+  const f = fremennik(t, [I.LYRE, I.RAW_SHARK]);
+  await objectOption(f, ALTAR, 1);
+  for (let i = 0; i < 3 && !shown(f); i++) tick(f);
+  assert.equal(fossegrimens(f).length, 1);
+  const exiles = QuestRuntime.getRegisteredQuests().findLast((entry) => entry.key === "the_fremennik_exiles");
+  const components = 50; // STAGE_COMPONENTS: the sigil can be brought
+  exiles.setStage(f.player, components);
+  PM.emitPlayerLogin({ player: f.player, username: f.player.getUsername() });
+  ticks(f, 2);
+  assert.equal(fossegrimens(f).length, 1, "the altar's own one makes way");
+  f.messages.length = 0;
+  await useOnObject(f, I.RAW_SHARK, ALTAR);
+  for (let i = 0; i < 3 && f.messages.length === 0; i++) tick(f);
+  assert.equal(held(f, I.ENCHANTED_LYRE_2_), 1);
+  assert.equal(fossegrimens(f).length, 1);
+  await continueLine(f);
+  for (const id of [I.V_SIGIL, I.LYRE, I.RAW_SHARK]) f.player.getInventory().add(new core.Item(id, 1), false);
+  f.messages.length = 0;
+  await objectOption(f, ALTAR, 1);
+  for (let i = 0; i < 3 && !shown(f); i++) tick(f);
+  await untilLine(f, "Can I help you with anything else?");
+  await continueLine(f);
+  assert.deepEqual(shown(f).options, ["Present offering of a single fish.", "Ask about V's Sigil.", "Nothing."]);
+  await choose(f, "Present offering of a single fish.");
+  await choose(f, "Raw shark.");
+  await new Promise(setImmediate);
+  assert.deepEqual(f.messages, LYRE_ENCHANTED);
+  assert.deepEqual([held(f, I.ENCHANTED_LYRE_2_), held(f, I.RAW_SHARK), held(f, I.LYRE)], [2, 0, 0]);
 });
 
 test("the rock soup: each vegetable has its line and Lalli asks; the fourth item plays the done talk", async (t) => {

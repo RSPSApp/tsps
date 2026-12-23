@@ -67,6 +67,7 @@ Each rule comes from the rsprox capture database (https://rsprox.net/database) o
 | No presets: this server's PvP loadouts hand out items. Covers `::presets`, the interface, and the automatic opening after a death, which is skipped quietly | all | "As an Ironman, you cannot use presets." *(ours)* |
 | No staking in the Duel Arena; a free duel is still allowed (Wiki: Ironmen can't stake) | all | "As an Ironman, you cannot take part in a staked duel." *(ours)* |
 | No bank (the Ironman tutor, captured) | Ultimate | "As an Ultimate Ironman, you cannot use the bank." *(ours)* |
+| What content sends to the bank isn't sent: Peer the Seer's bank spell leaves them their items, the Fishing Trawler's net gives them what fits in the inventory and keeps the rest *(ours)*, and Advisor Ghrim collects nothing (Wiki, Ultimate Ironman Mode: no resources from Managing Miscellania) | Ultimate | the bank's line above; the net's own *(ours)* |
 | No Seed Vault access ([Jagex update](https://oldschool.runescape.wiki/w/Update%3AThe_Seed_Vault)) | Ultimate | no Vault-specific line |
 | All items dropped on death, none kept (the Ironman tutor, captured) | Ultimate | none |
 | A death in an instance or a God Wars boss room drops the items just outside it, where another player's grave would stand (Wiki, Ultimate Ironman Mode and Items Kept on Death); the spots are in [gravestones.md](gravestones.md#deaths-in-an-instance) | Ultimate | none |

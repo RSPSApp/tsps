@@ -153,6 +153,15 @@ test("the panel with a partner says who, drops the button line, and offers to di
   assert.deepEqual(a.sent.find(([kind, id]) => kind === "script" && id === Partner.LABEL_SCRIPT), ["script", Partner.LABEL_SCRIPT, "Dismiss partner"]);
 });
 
+test("a bot is not offered a partnership: nothing opens on it", () => {
+  const a = player("alpha");
+  const b = player("beta");
+  b.isPlayerBot = () => true;
+  assert.equal(Partner.offer(a, b), false);
+  assert.equal(b.dialogues.length, 0);
+  assert.ok(a.messages.includes("That player is currently busy."), JSON.stringify(a.messages));
+});
+
 test("an invite tells the inviter it is sending, and offers the target Accept. or Decline.", () => {
   const a = player("alpha", { combat: 126 });
   const b = player("beta");

@@ -172,7 +172,8 @@ function invite(player, target) {
     player.sendMessage(`${target.getDisplayName()} is already in a clan.`);
     return;
   }
-  if (target.getDialogueManager?.()?.isActive?.()) {
+  // A bot can't answer the invitation.
+  if (target.getDialogueManager?.()?.isActive?.() || target.isPlayerBot?.() === true) {
     player.sendMessage(`${target.getDisplayName()} is busy at the moment.`);
     return;
   }

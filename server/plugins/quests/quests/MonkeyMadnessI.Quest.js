@@ -1293,6 +1293,9 @@ module.exports = function registerMonkeyMadnessIQuest(api) {
         player.setAttribute(SIGIL_GIVEN_ATTRIBUTE, true);
         event.box = { items: [SQUAD_SIGIL_ITEM] };
         return;
+      case "vEetSW": // Yes to the sigil: a walk may have gone on while its question was open
+        if (!sigilTeleports(player)) event.handled = event.end = true;
+        return;
       case "HCYL75": // the sigil's teleport, the statue and the squad
         event.handled = true;
         event.wait = resume => battle.summon(player, resume);
@@ -1741,22 +1744,27 @@ module.exports = function registerMonkeyMadnessIQuest(api) {
   }
 
   /**
-   * The sigil stays in the pack and calls the squad (Wiki). It is a teleport the player chooses, so the teleport
-   * rules come first. Wiki (10th squad sigil): anywhere in the Wilderness it only answers with its own line.
+   * Whether the sigil may take the player from where they stand; a refusal is told. It is a teleport the player
+   * chooses, so the teleport rules hold. Wiki (10th squad sigil): anywhere in the Wilderness it only answers with
+   * its own line. That is the Wilderness itself: on a PvP world the rest of the map is attackable too.
    */
+  function sigilTeleports(player) {
+    if (scenes.isPlaying(player) || battle.isFighting(player) || jail.isCaught(player)) return false;
+    if (api.core.Wilderness.isGeographicPvp(player.getLocation())) {
+      player.sendMessage("You cannot teleport out of the Wilderness using the sigil.");
+      return false;
+    }
+    return api.core.TeleportHandler.checkReqs(player, battle.landing);
+  }
+
+  /** The sigil stays in the pack and calls the squad (Wiki). */
   function wearSigil(player) {
     if (stageOf(player) < STAGE_CHAPTERS || !flag(player, SIGIL_GIVEN_ATTRIBUTE)) {
       player.sendMessage("You are not ready to use the sigil.");
       return;
     }
-    if (scenes.isPlaying(player) || battle.isFighting(player) || jail.isCaught(player)) return;
-    if (api.core.Wilderness.isIn(player)) {
-      player.sendMessage("You cannot teleport out of the Wilderness using the sigil.");
-      return;
-    }
-    const { TeleportHandler } = api.core;
-    if (!TeleportHandler.checkReqs(player, battle.landing)) return;
-    TeleportHandler.confirm(player, battle.landing,
+    if (!sigilTeleports(player)) return;
+    api.core.TeleportHandler.confirm(player, battle.landing,
       () => startTranscript(api, player, GARKOR_CHATHEAD_ID, PAGE, "chapter-4-equipping-the-sigil"));
   }
 

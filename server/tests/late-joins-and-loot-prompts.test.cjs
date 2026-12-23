@@ -21,6 +21,7 @@ const TombsLoot = require("../plugins/minigames/toa/Loot.TombsOfAmascut");
 const Inferno = require("../plugins/minigames/inferno/Run.Inferno");
 const { INTERFACE } = require("../plugins/minigames/toa/Shared.TombsOfAmascut");
 const Titans = require("../plugins/bosses/royaltitans/Shared.RoyalTitans");
+const TitansArea = require("../plugins/bosses/royaltitans/Area.RoyalTitans");
 
 // Assertions compare names, ids, amounts and booleans: printing a player or a fight that differs takes gigabytes.
 const TOMBS_LOBBY = { x: 3359, y: 9113, z: 0 };
@@ -93,7 +94,15 @@ function login(name) {
   return { name, connection, player, lines };
 }
 
-const ticks = (n) => { for (let i = 0; i < n; i++) World.process(); };
+/** Ticks, the players kept at full health: none of these tests is about a fight being lost. */
+const ticks = (n) => {
+  for (let i = 0; i < n; i++) {
+    for (const player of World.getPlayers()) {
+      if (player && player.getSkillManager().getCurrentLevel(core.Skill.HITPOINTS) < 99) player.getSkillManager().setCurrentLevel(core.Skill.HITPOINTS, 99, false);
+    }
+    World.process();
+  }
+};
 const at = ({ player }) => { const l = player.getLocation(); return [l.getX(), l.getY(), l.getZ()]; };
 const place = ({ player }, tile) => { player.moveTo(new core.Location(tile.x, tile.y, tile.z ?? 0)); ticks(1); };
 
@@ -119,6 +128,7 @@ async function clients(size, prefix, tile) {
   const party = Array.from({ length: size }, () => {
     const client = login(`${prefix}${next++}`);
     client.player.getSkillManager().setMaxLevels(core.Skill.HITPOINTS, 99, false).setCurrentLevel(core.Skill.HITPOINTS, 99, false);
+    client.player.setAutoRetaliate(false); // the owner stands in a live fight: it is the test that clicks, not the player that fights back
     place(client, tile);
     return client;
   });
@@ -227,6 +237,22 @@ for (const [when, wait] of [["one after the other", 12], ["on the same tick", 0]
   });
 }
 
+test("Royal Titans: a friend on the way when the owner's fight ends is told why they are not in", async (t) => {
+  const { owner, others: [friend] } = await titansFight(t, 1);
+  await askedAtTheTitans(friend, owner);
+  const stood = at(friend);
+  await answer(friend, "Yes.", 1);
+  // The owner's fight ends (its instance goes, as with its last member leaving) while the friend is still in the tunnel.
+  const arena = owner.player.getArea();
+  TitansArea.sessions.delete(arena);
+  arena.destroy();
+  ticks(20);
+  assert.equal(together(owner, [friend]), 0);
+  assert.deepEqual(at(friend), stood);
+  assert.ok(friend.lines.includes("That player isn't fighting the Royal Titans."), "they hear why");
+  assert.equal(friend.player.busy(), false);
+});
+
 test("Royal Titans: a fight gone critical since the question is not joined", async (t) => {
   const { owner, others: [friend], titan } = await titansFight(t, 1);
   await askedAtTheTitans(friend, owner);
@@ -235,7 +261,7 @@ test("Royal Titans: a fight gone critical since the question is not joined", asy
   assert.equal(together(owner, [friend]), 0);
 });
 
-test("Royal Titans: a claim's loot reaches a player who leaves the world before it lands", async (t) => {
+for (const full of [false, true]) test(`Royal Titans: a claim's loot reaches a player who leaves the world before it lands (${full ? "full pack" : "room in the pack"})`, async (t) => {
   const { owner, titan } = await titansFight(t, 0);
   ticks(5);
   const corpses = [Titans.BRANDA_ID, Titans.ELDRIC_ID].map(titan);
@@ -261,9 +287,19 @@ test("Royal Titans: a claim's loot reaches a player who leaves the world before 
   await owner.connection.dispatch([{ type: "npc_option", index: corpse.getIndex(), clickType: corpse.getCurrentDefinition(owner.player).getActions().indexOf("Loot") + 1 }]);
   for (let i = 0; i < 8 && !started; i++) ticks(1);
   assert.ok(started, "the claim is under way");
+  if (full) {
+    const pack = owner.player.getInventory();
+    while (pack.getFreeSlots() > 0) pack.adds(1511, 1);
+  }
   assert.equal(claimed.length, 0);
   await logout(owner);
   assert.deepEqual(claimed, [true]);
+  if (full) {
+    const waiting = owner.player.getAttribute("inventory:window-items") ?? [];
+    assert.ok(waiting.length > 0, "what did not fit waits for the next login");
+    const floor = World.getItems().filter((item) => item.getOwner?.() === owner.player.getUsername());
+    assert.equal(floor.length, 0, "nothing is left on the arena's floor");
+  }
   const back = login(owner.name);
   assert.ok(back.player.getInventory().getValidItems().length > 0, "the loot is theirs after the login");
 });
@@ -356,4 +392,24 @@ test("Inferno: a connection lost on the tick TzKal-Zuk falls leaves the run won"
   assert.equal(Inferno.completions(client.player), 1);
   assert.equal(client.player.getInventory().getAmount(core.ItemIdentifiers.INFERNAL_CAPE), 1);
   assert.equal(Inferno.sessionOf(client.player) == null, true);
+});
+
+test("Inferno: a win with a full pack, the connection gone, keeps the cape and the TokKul for the next login", async (t) => {
+  const [client] = await clients(1, "zukfull", TOMBS_LOBBY);
+  endFights(t);
+  client.player.setAttribute(Inferno.ATTR_WAVE, 69);
+  client.player.setAttribute("inferno:start-wave", 69);
+  Inferno.enter(client.player);
+  const session = Inferno.sessionOf(client.player);
+  for (let i = 0; i < 60 && !session.zuk?.zuk?.isRegistered(); i++) ticks(1);
+  assert.ok(session.zuk.zuk.isRegistered(), "TzKal-Zuk is up");
+  const pack = client.player.getInventory();
+  while (pack.getFreeSlots() > 0) pack.adds(1511, 1);
+  session.zuk.zuk.setHitpoints(0);
+  const old = client.player;
+  await logout(client);
+  const waiting = (old.getAttribute("inventory:window-items") ?? []).map(({ id, amount }) => [id, amount]);
+  assert.ok(waiting.some(([id]) => id === core.ItemIdentifiers.INFERNAL_CAPE), "the cape waits");
+  assert.ok(waiting.some(([id]) => id === core.ItemIdentifiers.TOKKUL), "the TokKul waits");
+  assert.equal(waiting.filter(([id]) => id === core.ItemIdentifiers.INFERNAL_CAPE).length, 1, "the cape once");
 });

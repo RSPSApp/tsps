@@ -323,7 +323,7 @@ function crawlInto(session, player, mayEnter = () => true) {
   player.performAnimation(new core.Animation(CRAWL_ANIMATION));
   player.getPacketSender().sendSoundEffect(CRAWL_SOUND, CRAWL_SOUND_LOOPS, CRAWL_SOUND_DELAY);
   travel(player, ENTRY_TIMING, () => {
-    if (session.area.isDestroyed() || !mayEnter()) return;
+    if (!mayEnter() || session.area.isDestroyed()) return;
     entered = true;
     if (!session.players.includes(player)) {
       session.players.push(player);

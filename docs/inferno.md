@@ -228,7 +228,7 @@ damage, so the next login resumes there. A logout forced with a wave under way r
 logout never pays TokKul.
 
 Once TzKal-Zuk is down the run is won, from the tick his killing hit lands: a connection lost then is the win, as a
-death on that tick is.
+death on that tick is. The cape and the TokKul that don't fit in the pack of a player who is gone wait for the next login.
 
 The resumed run leaves the player on the tile they logged out on, as live's did (out and back in on
 the same tile north of a support, not the arena's middle). Live's resumed run sent the Inferno track on

@@ -363,7 +363,7 @@ function abandonUnentered(session) {
 /** `mayEnter` is asked again as they arrive: a friend's fight may have filled up on the way. */
 function intoPrivate(player, session, mayEnter = () => true) {
   travel(player, () => {
-    if (session.area.isDestroyed() || !mayEnter()) return;
+    if (!mayEnter() || session.area.isDestroyed()) return;
     session.area.enter(player);
     session.members.add(player);
     player.moveTo(session.tile(Shared.PRIVATE_LANDING));

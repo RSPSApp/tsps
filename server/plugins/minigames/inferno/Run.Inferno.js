@@ -264,6 +264,11 @@ function give(player, itemId, amount) {
     inventory.adds(itemId, amount);
     return;
   }
+  // Leaving the world, there is nobody to pick it up: what doesn't fit waits for the next login.
+  if (player.isLeavingWorld?.() || player.hasLeftWorld?.()) {
+    player.keepForNextLogin([new core.Item(itemId, amount)]);
+    return;
+  }
   core.ItemOnGroundManager.registerLocation(player, new core.Item(itemId, amount), player.getLocation().clone(), null);
 }
 

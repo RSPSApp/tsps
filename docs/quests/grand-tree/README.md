@@ -126,10 +126,39 @@ reset by 1,168 in 105728). "Sorry, I'm a bit busy." and Talk-to afterwards ("The
 follow the Wiki; no capture shows either. The player's line after the choice stays the transcript's "OK then." (live:
 "Okay then.").
 
+## Chat heads (public rsprox.com recordings)
+
+Live sends a chat animation with every spoken line. `server/plugins/quests/data/grand-tree-chatheads.json` holds it for the
+202 of the quest's lines that the recordings show, by speaker and words; they agree on every line that more than one of
+them shows: `6f2576e1aa094a54a3d02ad6234cccfc` (ticks 10190-12894), `9fc75a7e293e46fba628daa8d19911e8` (2360-4936),
+`3c2b27edff574d7d80fbd9f9d85d1f32` (5740-8218), `e8be92291af84c4582362643002b3f38` (1035-3554) and
+`84756ca9ddc540208c9cf60b7f5ebcb2` (2566-4938), all on normal worlds, revisions 242 and 243. Without it most lines had the default, 589.
+
+Femi's talk about her boxes is on her own page, so it has its own section in the file: "Hello there." 567, "Hi!" 567, "Could
+you help me lift these boxes?..." 555, "Okay then." 567, "Thanks traveller!" 567 and "Thanks again friend!" 567, the same in all
+eight recordings of it (e8be9229 ticks 919-946, 84756ca9 2450-2476, `728aadba6aac4523a418204b50b283c2` 5764-5787,
+`2a829bf8edd8456d8be2fd037d3ea0a7` 6527-6547, `d6cfc3ea671d48f8b9c212de8c00dd2c` 7015-7034,
+`8e49e9fb32d543ecbdc664779e55929f` 4532-4554, `9fea59ec00954c7b9f854a9521545510` 19336-19358 and
+`ed8f50f43012463eaa6831e80b7f2fee` 11660-11681).
+
+- **Inferred:** a recorded line repeated in a talk none of them shows has the same head there.
+- Four lines are worded a little differently live (a comma, a capital, an exclamation mark, "Do this carefully!") and take
+  the recorded line's head. "Right answer. I have to watch for imposters. What's Glough's favourite
+  dish?" is two pages live (567, then 588) and one of ours: it has the first page's.
+- 232 of the page's lines keep 589, because no public recording shows them: every line rsprox.com lists for these speakers was
+  compared with them, and each was searched on rsprox.net by its exact text and by the speakers' names (2026-12-23). They are
+  the offer turned down or "I'll be off now."; the King, Charlie and Captain Errdo when talked to again; a wrong translation;
+  the King after Charlie's first talk; Charlie and the King after the arrest; Glough and the King after the lumber order; the guards
+  at the gate; Errdo after "Sorry about that."; a wrong password, the other shipyard gate answers and the workers inside; wrong
+  answers to the foreman; Femi paid 1,000 coins, and in her cart; Anita refused or again; Charlie and the King with the plans; lost
+  items; the King before the demon is beaten or the rock found; Glough and the jogres' overhead words; Glough after the quest;
+  Femi's "Oh, okay, I'll do it myself."
+
 ## Findings
 
 Newest first. One line each, linked to its issue or PR when there is one.
 
+- **fixed** Most of the quest's lines had the default chat animation.
 - **fixed** ([#6544](https://github.com/RSPSApp/tsps/issues/6544)) A click on Glough while his guard climbed up
   restarted his talk and spawned a second guard; the shipyard gate's open leaves stood east of it, split apart.
 - **fixed** The whole quest follows rsprox capture local 1002189 (above): stage timing, kept items, boxes, the

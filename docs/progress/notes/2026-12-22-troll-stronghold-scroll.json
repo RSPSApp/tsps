@@ -1,0 +1,5 @@
+{
+  "item": "Quests/Troll Stronghold",
+  "note": "2026-12-22, branch fix/troll-stronghold-scroll-rsprox-parity: the reward scroll has live's jingle (152), talisman zoom and place, and three lines (rsprox.com ddea51bff7a64971af5b0ad9cd810bb4 t1282, eccb0e8991794333b2b680e655c7bfc1 t1504, 13e499ba511e42998cd4ae7c54da083c t8286, 6246aaf50a0b49e09046af97d38ae021 t22975). Existing task statuses are unchanged.",
+  "implementedIn": ["server/tests/troll-stronghold-scroll.test.cjs"]
+}

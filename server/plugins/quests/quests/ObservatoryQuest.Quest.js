@@ -87,6 +87,13 @@ module.exports = function registerObservatoryQuest(api) {
   const FADE_SCRIPT = 948;
   const FADE_CYCLES = 50;
 
+  /** The scroll as live shows it: the telescope (telescope_dummy) on it, its size and place, and the reward lines. */
+  const SCROLL_ITEM_ID = 4557; // telescope_dummy
+  const SCROLL_ITEM_ZOOM = 400;
+  const SCROLL_ITEM_POSITION = [78, 128];
+  const SCROLL_REWARDS = ["2 Quest Points", "2,250 Crafting XP", "A payment depending on", "which constellation you", "observed"];
+  const QUEST_COMPLETE_JINGLE_1 = 152; // quest_complete_1
+
   /**
    * The signs in observatory_starsign order, which is also the professor's menu order (capture
    * tick 1626: Aquarius|Capricorn|Sagittarius|Scorpio, then Libra|Virgo|Leo, Cancer|Gemini|Taurus;
@@ -109,7 +116,7 @@ module.exports = function registerObservatoryQuest(api) {
     { name: "Pisces", model: 27062, action: "hHQ5V3", items: [[ItemIdentifiers.TUNA, 3]] },
   ]);
   const SIGN_BY_NAME = new Map(SIGNS.map((sign) => [sign.name, sign]));
-  const SIGN_BY_ACTION = new Map(SIGNS.map((sign) => [sign.action, sign]));
+  const QUEST_COMPLETE_ACTIONS = new Set(SIGNS.map((sign) => sign.action));
 
   /** Item hand-in actions in the returning-with-* branches (stages 1-6). */
   const PLANK_HAND_IN_ACTION = "p1dp6a";
@@ -121,6 +128,8 @@ module.exports = function registerObservatoryQuest(api) {
   const GONE_AHEAD_MESSAGE = "vj7Nry";
   /** "The professor gives you back the molten glass.": an item box with the glass (tick 1023). */
   const GLASS_BACK_MESSAGE = "URgSXm";
+  /** The line the rewards arrive with, on every sign's branch; the scroll waits for the line after it. */
+  const REWARD_LINE = "By Saradomin's earlobes!";
   /** "The professor carries on with his studies.": a message box (tick 84). */
   const CARRIES_ON_MESSAGE = "Lmq76H";
   const WINE_MESSAGE_ACTION = "3f2Vz2";
@@ -376,6 +385,58 @@ module.exports = function registerObservatoryQuest(api) {
     return null;
   }
 
+  /** Players who have the rewards but not the scroll yet: the professor's last line is still to be continued. */
+  const awaitingScroll = new WeakSet();
+
+  /** "By Saradomin's earlobes!": the stage, the points, the XP and the items arrive as the line is shown. */
+  function rewardWithLine(request) {
+    const { player, npcId, playing, text } = request;
+    if (!PROFESSOR_NPC_IDS.has(npcId) || playing?.variant !== TELESCOPE_VARIANT || !String(text).startsWith(REWARD_LINE)) return;
+    request.before = () => {
+      const sign = signOf(player);
+      if (!sign || quest.getStage(player) !== STAGE_TELESCOPE) return;
+      awaitingScroll.add(player);
+      grantConstellationReward(player, sign); // before the sapphire, as live fills the inventory
+      quest.complete(player, { scroll: false, announce: false });
+      watchForScroll(player);
+    };
+  }
+
+  /** The message, the jingle and the scroll, once: as the last line is continued, or after the talk was left early. */
+  function showScroll(player) {
+    if (awaitingScroll.delete(player)) quest.announceCompletion(player);
+  }
+
+  /**
+   * Ours (no public recording): a talk left between the rewards and its last line shows the scroll as soon as nothing else is
+   * open. A death or a logout drops it; the rewards are already theirs. The task is keyed to itself: whatever cancels the
+   * player's own tasks would drop the scroll and hold their level-ups for good.
+   */
+  function watchForScroll(player) {
+    const task = new api.core.Task(1, {});
+    task.execute = () => {
+      if (!awaitingScroll.has(player)) {
+        task.stop();
+        return;
+      }
+      if (player.isRegistered?.() === false || player.isDyingReturn?.() || player.getHitpoints?.() <= 0) {
+        awaitingScroll.delete(player);
+        task.stop();
+        return;
+      }
+      if (player.getDialogueManager().isActive?.() || api.core.MultiChatboxPrompt.getPending(player)
+        || player.isTeleportingReturn?.() || player.getInterfaceId?.() > 0) return;
+      task.stop();
+      showScroll(player);
+    };
+    TaskManager.submit(task);
+  }
+
+  /** The rewards' level-ups wait for the scroll, as they do for one shown with its rewards. */
+  function holdLevelUp(request) {
+    if (awaitingScroll.has(request.player)) request.hold = true;
+  }
+
   /** The page-1 Aquarius copy of "If the player did not see this sign:", the only one with the professor's reply. */
   const WRONG_SIGN_CONDITION_ID = "i43r18";
   const TELESCOPE_VARIANT = "after-viewing-the-telescope";
@@ -422,6 +483,9 @@ module.exports = function registerObservatoryQuest(api) {
     if (value.includes("has asked the observatory assistant about his real name")) {
       return player.getAttribute(PROFESSOR_NAME_ATTRIBUTE) === true;
     }
+    // Asked again after "Quest complete!", when the rewards may have filled the inventory: they have had them (our choice;
+    // no public recording has a full inventory, and in six the scroll ends the talk).
+    if (value.includes("for the reward") && quest.getStage(player) >= STAGE_COMPLETE) return false;
     if (value.includes("no free inventory space") || value.includes("does not have inventory space")) {
       return player.getInventory().isFull();
     }
@@ -594,10 +658,9 @@ module.exports = function registerObservatoryQuest(api) {
       default:
         break;
     }
-    const sign = SIGN_BY_ACTION.get(stepId);
-    if (!sign || stage < STAGE_TELESCOPE || quest.isComplete(player)) return;
-    quest.complete(player);
-    grantConstellationReward(player, sign);
+    // "Quest complete!", after the last line: the rewards came with the line before it.
+    // Under a teleport started on the same tick, the scroll waits for the landing.
+    if (QUEST_COMPLETE_ACTIONS.has(stepId) && !player.isTeleportingReturn?.()) showScroll(player);
   }
 
   /** Fill player names and record the assistant's actual name revelation. */
@@ -1099,8 +1162,12 @@ module.exports = function registerObservatoryQuest(api) {
     questPoints: 2,
     xpRewards: [{ skillId: Skill.CRAFTING.getIndex(), amount: 2250, label: "Crafting" }],
     rewardItemId: ItemIdentifiers.UNCUT_SAPPHIRE,
-    rewardItemLabel: "An uncut sapphire",
-    otherRewards: ["A random reward based on the observed constellation"],
+    rewardText: SCROLL_REWARDS,
+    scrollTitle: "You have completed the Observatory Quest!",
+    scrollItemId: SCROLL_ITEM_ID,
+    scrollItemZoom: SCROLL_ITEM_ZOOM,
+    scrollItemPosition: SCROLL_ITEM_POSITION,
+    completionJingleId: QUEST_COMPLETE_JINGLE_1,
     buildJournal,
     onReward: grantReward,
   });
@@ -1114,6 +1181,8 @@ module.exports = function registerObservatoryQuest(api) {
   api.onCustomEvent("player:bootstrap-complete", syncHelperState);
   api.onCustomEvent("item:discarded", handleMouldDiscarded);
   api.onPlayerDefeated(handleMouldAfterDeath);
+  api.onCustomEvent("npc-dialogue:line", rewardWithLine);
+  api.onCustomEvent("skill-level-up:hold", holdLevelUp);
   api.onNpcDialogueVariant(selectVariant);
   api.onNpcDialogueCondition(answerCondition);
   api.onNpcInteraction("Sleeping guard", { Prod: prodSleepingGuard });

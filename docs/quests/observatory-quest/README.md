@@ -164,8 +164,27 @@ From the user's capture 20261110T110141-5ab63b4 (revision 242, start to finish).
   model is on 552:7: Taurus 27059, Capricorn 27061, Cancer 27067, Scorpio 27055 and Pisces 27062 are recorded; the
   other signs' models were matched to the Wiki's star chart images: Aquarius 27064, Sagittarius 27056, Libra 27057,
   Virgo 27060, Leo 27058, Gemini 27068, Aries 27066.
-- **Ending (1638-1644):** the reward and varp 112 = 7 arrive with "By Saradomin's earlobes!"; the scroll after
-  the last line.
+- **Ending (1638-1644):** the stage (varp 112 = 7), the quest points, the XP and the items
+  (the constellation's first) arrive as "By Saradomin's
+  earlobes!" shows; the chat message, jingle 152 and the scroll once the last line is continued, and a level-up the
+  tick after the scroll closes. The scroll has the telescope (`telescope_dummy`, 4557) at zoom 400 and 78,128, "You
+  have completed the Observatory Quest!" and five reward lines that do not name the sapphire. Six rsprox.com
+  recordings agree, reward and scroll: [6fda120d
+  t1767](https://rsprox.com/recordings/6fda120df59944eb819955286a075c63/?from=1759&to=1779#t1767), [6fda120d
+  t1773](https://rsprox.com/recordings/6fda120df59944eb819955286a075c63/?from=1765&to=1785#t1773), [76224f49
+  t13485](https://rsprox.com/recordings/76224f498a3f477ba7cd59ff7be580f8/?from=13477&to=13497#t13485), [76224f49
+  t13494](https://rsprox.com/recordings/76224f498a3f477ba7cd59ff7be580f8/?from=13486&to=13506#t13494), [3feb9315
+  t18970](https://rsprox.com/recordings/3feb9315596347b8b5c75fbf3080178d/?from=18962&to=18982#t18970), [3feb9315
+  t18980](https://rsprox.com/recordings/3feb9315596347b8b5c75fbf3080178d/?from=18972&to=18992#t18980), [36c98a27
+  t9582](https://rsprox.com/recordings/36c98a27a4b94de0876a59342c1129e2/?from=9574&to=9594#t9582), [36c98a27
+  t9594](https://rsprox.com/recordings/36c98a27a4b94de0876a59342c1129e2/?from=9586&to=9606#t9594), [077a870d
+  t10467](https://rsprox.com/recordings/077a870d54774c10ab03f6426de8bc2b/?from=10459&to=10479#t10467), [077a870d
+  t10476](https://rsprox.com/recordings/077a870d54774c10ab03f6426de8bc2b/?from=10468&to=10488#t10476), [2a59f747
+  t1917](https://rsprox.com/recordings/2a59f747c2a14bbb8db78e853b8a30cb/?from=1909&to=1929#t1917), [2a59f747
+  t1923](https://rsprox.com/recordings/2a59f747c2a14bbb8db78e853b8a30cb/?from=1915&to=1935#t1923); the level-up:
+  [2a59f747 t1925-1926](https://rsprox.com/recordings/2a59f747c2a14bbb8db78e853b8a30cb/?from=1917&to=1938#t1925).
+  **Ours:** a talk left between the two shows the scroll once nothing else is open; a death or a logout drops it.
+  Rewards that fill the inventory end the talk with the scroll too: he does not ask for free spaces over it.
 
 ## Spirit of Scorpius (after the quest)
 

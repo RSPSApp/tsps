@@ -294,6 +294,13 @@ function setup({ realWire = false, realTranscript = false } = {}) {
     isVisible: () => sleeper.visible,
     setVisible(value) { sleeper.visible = value; },
   };
+  /** The professor's reward line is shown: its handler's `before` runs. */
+  const rewardLine = (npcId = N.OBSERVATORY_PROFESSOR) => {
+    const request = { player, npcId, text: "By Saradomin's earlobes! You must be a friend of the gods indeed.",
+      step: {}, playing: { page: PAGE, variant: 'after-viewing-the-telescope' } };
+    api.emitCustomEvent('npc-dialogue:line', request);
+    request.before?.();
+  };
   const ticks = (count) => { for (let i = 0; i < count; i++) core.TaskManager.process(); };
   const gate = (objectId = O.KITCHEN_GATE, from = new core.Location(2327, 9394, 0)) => {
     location = from;
@@ -349,6 +356,7 @@ function setup({ realWire = false, realTranscript = false } = {}) {
     setStage: (value) => quest.setStage(player, value),
     setFreeSlots: (value) => { freeSlots = value; },
     location: () => location,
+    rewardLine,
   };
 }
 
@@ -493,14 +501,15 @@ test('registered route: stage 0 through the canonical completion wire and wine c
   assert.equal(h.variant(N.OBSERVATORY_PROFESSOR), 'after-viewing-the-telescope');
 
   h.attributes.set(CONSTELLATION, 'Aquarius');
-  h.action('RZIxJd');
-  assert.equal(h.stage(), 7, 'the completion action reaches 7');
+  h.rewardLine();
+  assert.equal(h.stage(), 7, 'the reward line reaches 7');
   assert.equal(h.quest.isComplete(h.player), true);
   assert.equal(h.varbits.get(VARP), 7, 'completion writes the canonical varp 112 = 7');
   assert.equal(h.items.get(I.UNCUT_SAPPHIRE), 1);
   assert.equal(h.items.get(I.WATER_RUNE), 25);
-  // The telescope left the main modal's backdrop black ([0, 0]); the scroll, opened on the completion tick, clears it first (tick 1644).
-  h.ticks(1);
+  // The telescope left the main modal's backdrop black ([0, 0]); the scroll, opened after the last line, clears it first (tick 1644).
+  assert.equal(h.modals.some(([kind, id]) => kind === 'open' && id === 153), false, 'the scroll waits for the last line');
+  h.action('RZIxJd');
   const scroll = h.modals.findIndex(([kind, id]) => kind === 'open' && id === 153);
   assert.ok(scroll > 0, 'the quest scroll opens');
   assert.ok(h.modals.findIndex(([kind, id]) => kind === 'open' && id === 552) < scroll, 'after the telescope');
@@ -509,6 +518,7 @@ test('registered route: stage 0 through the canonical completion wire and wine c
   assert.ok(h.xp.some((entry) => entry.amount === 2250));
 
   const rewards = { sapphire: h.items.get(I.UNCUT_SAPPHIRE), water: h.items.get(I.WATER_RUNE), xp: h.xp.length };
+  h.rewardLine();
   h.action('RZIxJd');
   assert.deepEqual(
     { sapphire: h.items.get(I.UNCUT_SAPPHIRE), water: h.items.get(I.WATER_RUNE), xp: h.xp.length },
@@ -626,11 +636,12 @@ test('a one-slot completion keeps both the sapphire and the constellation item',
   h.attributes.set(CONSTELLATION, 'Aquarius');
   h.setFreeSlots(1);
 
-  h.action('RZIxJd');
+  h.rewardLine();
   assert.equal(h.stage(), 7);
-  assert.equal(h.items.get(I.UNCUT_SAPPHIRE), 1);
+  const sapphire = h.items.get(I.UNCUT_SAPPHIRE) ?? h.ground.find((entry) => entry.id === I.UNCUT_SAPPHIRE)?.amount;
+  assert.equal(sapphire, 1, 'what the last slot does not hold is on the floor');
   const water = h.items.get(I.WATER_RUNE) ?? h.ground.find((entry) => entry.id === I.WATER_RUNE)?.amount;
-  assert.equal(water, 25, 'the constellation reward is not silently lost when the sapphire takes the last slot');
+  assert.equal(water, 25, 'the constellation reward is not silently lost in the last slot');
 });
 
 test('a full bag leaves the assistant wine claimable instead of advancing without the jug', () => {

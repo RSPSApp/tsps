@@ -991,7 +991,7 @@ test('only the leagues the Wiki names waive the Inferno and offer the League-onl
   }
 });
 
-test('in a league the second completed the first time without TzKal-Zuk unlocks the third', () => {
+test('in a league the second completed without TzKal-Zuk still says the third needs the Inferno, and the third is open', () => {
   const emit = Common.api.emitCustomEvent;
   Common.api.emitCustomEvent = (name, payload) => { if (name === 'league:profile') payload.league = 6; else emit.call(Common.api, name, payload); };
   try {
@@ -1001,8 +1001,9 @@ test('in a league the second completed the first time without TzKal-Zuk unlocks 
     player.messages = [];
     spawned.forEach((npc) => { npc.hp = 0; });
     tick(challenge);
-    assert.ok(!player.messages.some((m) => m.includes('complete the Inferno')), player.messages.join(' | '));
-    assert.equal(challenge.result.unlocked, true);
+    assert.ok(player.messages.includes("You need to complete the Inferno to unlock TzHaar-Ket-Rak's Third Challenge."), player.messages.join(' | '));
+    assert.equal(challenge.result.unlocked, false, 'his line leaves out the new challenge');
+    assert.equal(Challenge.refusal(player, 3), null, 'it can be entered all the same');
     Challenge.end(player);
   } finally {
     Common.api.emitCustomEvent = emit;

@@ -322,7 +322,7 @@ class PlayerHouseInstance extends PrivateArea {
     }
     // The cape on the hanger is saved beside `storage`, and would go with the gallery.
     if (furniture.mountedCape) return "Empty this storage before removing it.";
-    return null;
+    return require("./Menagerie.Construction").furnitureRemovalProblem(this.owner, furniture);
   }
 
   /** Whether there is money in the tip jars, which all show one balance (TipJar.Construction). */
@@ -487,7 +487,7 @@ class PlayerHouseInstance extends PrivateArea {
     if ((room.roomKey === "GARDEN" || room.roomKey === "FORMAL_GARDEN") && this.hasExitPortal(room) && this.getExitPortalCount() === 1) {
       return messageBox("Your house must have at least one exit portal.");
     }
-    return null;
+    return require("./Menagerie.Construction").roomRemovalProblem(this.owner, room);
   }
 
   removeRoom(position) {

@@ -1,0 +1,4 @@
+{
+  "item": "Economy, trading & banking/Item drops",
+  "note": "2026-12-23, branch fix/varlamore-two-spawns: the cabbage in the Salvager Overlook's east tower is there (1645,3284), with the potato one tile east of it, and the papyrus in the Sunrise Palace lies one tile west of the bread, as all recordings of the two rooms show. Written by server/scripts/import-osrs-ground-spawns.mjs; verified by server/tests/import-ground-spawns.test.mjs. Task statuses are unchanged."
+}

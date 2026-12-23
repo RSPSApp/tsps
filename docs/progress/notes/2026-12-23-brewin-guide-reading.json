@@ -1,0 +1,4 @@
+{
+  "item": "Minigames/Trouble Brewing",
+  "note": "2026-12-23, branch feat/brewin-guide-reading: Read on a Brewin' guide opens the book, 28 pages with chapter links, from rsprox recording 1849 and, for the six pages not turned to there, the Wiki's transcript and pictures. Verified by server/tests/reading-books.test.cjs. Task statuses are unchanged."
+}

@@ -174,7 +174,18 @@ module.exports = function registerMountainDaughterQuest(api) {
   const PASSAGE_DEAD_TREE_OBJECT_ID = ObjectIdentifiers.DEAD_TREE_20; // 5904
   const PASSAGE_TREE_STUMP_OBJECT_ID = ObjectIdentifiers.TREE_STUMP_28; // 5905
   const PASSAGE_TREE_RESPAWN_TICKS = 11; // rsprox 105827: stump t23482, tree back t23493
-  const MUD_OBJECT_ID = ObjectIdentifiers.MUD_2; // 5883, "Dig-up"
+  /** The pond's mud and the roots along its edge, which the Wiki's guide and Quest Helper send players to. */
+  const MUD_OBJECT_IDS = new Set([
+    ObjectIdentifiers.MUD_2, // 5883, "Dig-up"
+    ObjectIdentifiers.ROOTS_22, // 5885, "Dig-below"
+  ]);
+  /** The two flaps of the southern tent, where the Ancient Rock stands: "Go-through", in the wall on their tile's edge. */
+  const TENT_DOOR_OBJECT_IDS = new Set([
+    ObjectIdentifiers.TENT_DOOR_6, // 5891
+    ObjectIdentifiers.TENT_DOOR_7, // 5893
+  ]);
+  /** The tile past a wall object, by its facing. */
+  const WALL_SIDES = [[-1, 0], [0, 1], [1, 0], [0, -1]];
   const ANCIENT_ROCK_OBJECT_ID = ObjectIdentifiers.ANCIENT_ROCK; // 5895
   const SHINING_POOL_OBJECT_IDS = new Set([
     ObjectIdentifiers.SHINING_POOL, // 5855
@@ -1071,13 +1082,21 @@ module.exports = function registerMountainDaughterQuest(api) {
   }
 
   function digMud(event) {
-    const { player, objectId } = event;
-    if (objectId !== MUD_OBJECT_ID) return;
+    const { player } = event;
     event.handled = true;
     if (has(player, MUD_ITEM_ID)) return;
     animate(player, CROUCH_SEQ);
     playVariant(player, SCENERY_SPEAKER_NPC_ID, "crisis-the-shining-pool-gathering-the-mud");
     give(player, MUD_ITEM_ID);
+  }
+
+  /** Steps the player to the other side of the flap it stands at. */
+  function goThroughTentDoor(event) {
+    const { player, object } = event;
+    event.handled = true;
+    const door = object.getLocation(), here = player.getLocation(), [dx, dy] = WALL_SIDES[object.getFace()];
+    const inside = here.getX() === door.getX() && here.getY() === door.getY();
+    player.moveTo(new Location(door.getX() + (inside ? dx : 0), door.getY() + (inside ? dy : 0), door.getZ()));
   }
 
   function climbTallTree(event) {
@@ -1360,7 +1379,8 @@ module.exports = function registerMountainDaughterQuest(api) {
     if (objectId === TALL_TREE_OBJECT_ID) return climbTallTree(event);
     if (objectId === CLUMP_OF_ROCKS_OBJECT_ID) return jumpAcrossClump(event);
     if (objectId === FLAT_STONE_RETURN_OBJECT_ID) return jumpFlatStone(event);
-    if (objectId === MUD_OBJECT_ID) return digMud(event);
+    if (MUD_OBJECT_IDS.has(objectId)) return digMud(event);
+    if (TENT_DOOR_OBJECT_IDS.has(objectId)) return goThroughTentDoor(event);
     if (SHINING_POOL_OBJECT_IDS.has(objectId)) return listenToShiningPool(event);
     if (objectId === THORNY_BUSHES_OBJECT_ID) return pickThornyBush(event);
     if (objectId === CAVE_ENTRANCE_OBJECT_ID) return enterCave(event);

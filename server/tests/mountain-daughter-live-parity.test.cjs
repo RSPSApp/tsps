@@ -220,3 +220,29 @@ test('jumping the flat stone without a plank falls in and lands on the north sho
   assert.ok(f.messages.includes('You slip and fall into the water!'));
   assert.deepEqual([f.p.getLocation().getX(), f.p.getLocation().getY()], [2776, 3699]);
 });
+
+/** Clicks an object as a client does and lets the walk and the click happen. */
+async function click(f, id, x, y) {
+  const connection = new ClientConnection({ kind: 'test', remoteAddress: '127.0.0.1', isOpen: () => true, send: () => true, close() {}, onData() {}, onError() {}, onClose() {} });
+  connection.player = f.p;
+  await connection.dispatch([{ type: 'object_option', id, x, y, clickType: 1 }]);
+  for (let i = 0; i < 10; i++) { connection.processTurnPackets(); core.World.process(); }
+}
+
+// Wiki: Mountain Daughter, "take some mud from the roots along the edge of the bubbling mud pond".
+test('the roots along the mud pond give mud, as the pond itself does', async t => {
+  const f = actor(t, 2804, 3661), mud = core.ItemIdentifiers.MUD;
+  quest.setStage(f.p, 10);
+  await click(f, 5885, 2805, 3661);
+  assert.equal(f.p.getInventory().getAmount(mud), 1);
+});
+
+for (const [id, x] of [[5891, 2799], [5893, 2800]]) {
+  test(`the southern tent's flap ${id} lets a player in to the Ancient Rock and out again`, async t => {
+    const f = actor(t, x, 3667), at = () => [f.p.getLocation().getX(), f.p.getLocation().getY()];
+    await click(f, id, x, 3665);
+    assert.deepEqual(at(), [x, 3665]);
+    await click(f, id, x, 3665);
+    assert.deepEqual(at(), [x, 3666]);
+  });
+}

@@ -13,7 +13,7 @@
  * The other villagers (rsprox 231/03088 t3515-t3520): the dose goes and they are cured, a line of thanks, and as it is
  * continued a box with the reward. The rewards' odds are the Wiki's (Mort'ton local).
  *
- * Ours: how long he keeps looking cured with nobody talking to him, and how long a villager stays cured, are not known.
+ * Ours: a villager also pays when his thanks are cut short. How long Razmire or Ulsquire keeps looking cured with nobody talking to him, and how long a villager stays cured, are not known.
  * Before the player has made a serum of their own he complains it isn't fresh (Wiki) and is afflicted again. Serum 207 on
  * one already cured for good gets the Wiki's answer to more serum 208, and is kept.
  */
@@ -22,6 +22,7 @@ const LOOKS_CURED_TICKS = 300;
 const VILLAGER_CURED_TICKS = 100;
 const POUR_SOUND = 1772; // oil_pour
 const BABBLE_EXPRESSION = 571; // chatshock1
+const OWED_ATTRIBUTE = "shades-of-mortton:villager-owes"; // this session only
 const WORDS = ["ughugh", "knows'is", "nots", "pirsl", "wot's", "zurgle", "gurghl", "mee's", "seysyi", "sfriess", "says"];
 
 function createCure(api, { stage, setMulti, STAGE_READ_DIARY, STAGE_MADE_SERUM, attributes }) {
@@ -202,14 +203,35 @@ function createCure(api, { stage, setMulti, STAGE_READ_DIARY, STAGE_MADE_SERUM, 
     if (stage(player) < STAGE_READ_DIARY || !takeDose(player, doses, itemId, slot)) return;
     npc?.getCombat?.()?.reset?.();
     lookLike(npc, VILLAGERS.get(npcId), VILLAGER_CURED_TICKS);
-    talk.villagerThanks(player, npc, VILLAGERS.get(npcId), permanent, () => {
-      const [, reward, least, most, called] = rollReward(permanent ? REWARDS_208 : REWARDS_207);
-      giveReward(player, reward, between(least, most));
-      return { item: reward, text: `The local gives you ${called}.` };
-    });
+    settle(player); // an earlier villager's, if his thanks were cut short
+    const owed = { permanent };
+    player.setAttribute(OWED_ATTRIBUTE, owed);
+    talk.villagerThanks(player, npc, VILLAGERS.get(npcId), permanent, () => (owedTo(player, owed) ? settle(player) : null));
+    payWhenClosed(player, owed);
   }
 
-  return { PEOPLE, RAZMIRE, ULSQUIRE, babble, isCured, login, lookCured, personOf, useSerum };
+  const owedTo = (player, owed) => player.getAttribute(OWED_ATTRIBUTE) === owed;
+
+  /** Gives what a cured villager still owes: { item, text } for its box, or null. */
+  function settle(player) {
+    const owed = player.getAttribute(OWED_ATTRIBUTE);
+    if (!owed) return null;
+    player.setAttribute(OWED_ATTRIBUTE, null);
+    const [, item, least, most, called] = rollReward(owed.permanent ? REWARDS_208 : REWARDS_207);
+    giveReward(player, item, between(least, most));
+    return { item, text: `The local gives you ${called}.` };
+  }
+
+  /** The dose is spent, so thanks cut short (an attack, a step, another click) still pay, with the box's words in chat. */
+  function payWhenClosed(player, owed) {
+    TaskManager.submit(new CountdownTask(null, 1, () => {
+      if (!owedTo(player, owed)) return;
+      if (player.getDialogueManager().isActive()) return payWhenClosed(player, owed);
+      player.sendMessage(settle(player).text);
+    }));
+  }
+
+  return { PEOPLE, RAZMIRE, ULSQUIRE, babble, isCured, login, logout: settle, lookCured, personOf, useSerum };
 }
 
 module.exports = { createCure };

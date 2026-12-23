@@ -1341,6 +1341,7 @@ module.exports = function registerShadesOfMorttonQuest(api) {
     quest: () => quest, cure, setMulti, attributes, countRemains: remainingCount, takeRemains: removeRemains,
     store: (player, which) => api.core.ShopManager.open(player, which === GENERAL ? RAZMIRE_GENERAL_STORE : RAZMIRE_BUILDERS_STORE, true),
   });
+  api.onPlayerLogout(({ player }) => { cure.logout(player); });
   for (const person of cure.PEOPLE) {
     api.onNpcInteraction(person.name, { "Talk-to": talk.talkTo });
     api.onNpcInteraction(person.afflictedName, { "Talk-to": talk.talkTo });

@@ -93,6 +93,15 @@ test("oil on the flame, then the serum 4 ticks later without another click (5da7
   assert.equal(pours(f, at).length, 2);
 });
 
+test("below 10% the oil is refused in a message box and kept (rsprox 227/1000574 t71)", async (t) => {
+  const f = await actor(t, [I.OLIVE_OIL_4_], 99);
+  const at = await useOnFlame(f, I.OLIVE_OIL_4_);
+  h.ticks(f, 8);
+  assert.deepEqual(lines(f, at).map(([, type, text]) => [type, text]), [[core.ChatType.MESBOX,
+    "You need to increase your sanctity to at least 10% before you can use the sacred flame. Using the sacred flame reduces your sanctity."]]);
+  assert.equal(count(f, I.OLIVE_OIL_4_), 1);
+});
+
 test("below 20% the serum is refused in a message box, with no reach or pour, and kept (ea271680 t173-t177)", async (t) => {
   const f = await actor(t, [I.OLIVE_OIL_4_, I.SERUM_207_2_], 200);
   const at = await useOnFlame(f, I.OLIVE_OIL_4_);

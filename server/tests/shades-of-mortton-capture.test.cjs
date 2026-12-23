@@ -284,6 +284,29 @@ test("a villager is cured, thanks the player and pays as that is continued", asy
   }
 });
 
+test("a villager pays once however his thanks end: a second click, a closed chat or a logout", async (t) => {
+  const gained = (f) => f.player.getInventory().getItems().some((item) => item.getId() > 0 && ![I.SERUM_207_3_, I.VIAL].includes(item.getId()));
+  const local = (f) => f.messages.filter(({ text }) => /^The local gives you /.test(text)).length;
+  for (const end of ["click", "close", "logout"]) {
+    const f = actor(t, 85, [I.SERUM_207_4_]);
+    const random = t.mock.method(Math, "random", () => 0); // coins
+    const npc = h.spawn(f, N.AFFLICTED_3, BESIDE);
+    for (let i = 0; i < 10 && f.player.busy(); i++) h.tick(f);
+    const packet = { type: "item_on_npc", targetIndex: npc.getIndex(), itemId: I.SERUM_207_4_, slot: slotOf(f, I.SERUM_207_4_), widgetId: 149 << 16 };
+    await f.connection.dispatch([packet]);
+    if (end === "click") await f.connection.dispatch([packet]);
+    if (end === "close") { h.tick(f); assert.ok(!gained(f)); close(f); }
+    if (end === "logout") { h.tick(f); h.PM.emitPlayerLogout({ player: f.player, username: f.player.getUsername() }); }
+    if (end !== "logout") h.ticks(f, 4);
+    assert.equal(amount(f, I.COINS), 10, end);
+    if (end !== "logout") assert.equal(local(f), 1, end);
+    h.ticks(f, 4);
+    assert.equal(amount(f, I.COINS), 10, `${end}: once`);
+    random.mock.restore();
+    core.World.getNpcs().remove(npc);
+  }
+});
+
 test("the shelf and the smashed table show what they hold in a box, and nothing the second time", async (t) => {
   const { ObjectIdentifiers: O } = core;
   const near = (id) => {

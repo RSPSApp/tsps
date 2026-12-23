@@ -73,6 +73,7 @@ pyres, the catacombs and their chests are the minigame's (`server/plugins/miniga
 - With nobody talking to them Razmire and Ulsquire look cured for 300 ticks and a villager for 100: no recording shows
   when they turn back by themselves.
 - The journal at the stages no recording opened it (10, 40, 47, 55 to 65, 85) is worded from the recorded lines around it.
+- A villager whose thanks are cut short (an attack, another click, a logout) still gives the reward.
 - The words for the villagers' rewards other than coins ("The local gives you some coins.").
 
 ## To record

@@ -426,14 +426,14 @@ function createTalk(api, { quest, cure, store, setMulti, countRemains, takeRemai
   /** `then` puts him back to his nonsense. */
   const notFresh = (player, npc, person, then) => play(player, npc, person.cured, [voice(person)(person.stale), run(then)]);
 
-  /** `reward()` gives it: { item, text } for its box. */
+  /** `reward()` gives it: { item, text } for its box, or null when it has been given. */
   function villagerThanks(player, npc, npcId, permanent, reward) {
     const speaker = NpcDefinition.forId(npcId).getName();
     play(player, npc, npcId, [
       said(speaker)(`Oh... thank you, you used the ${permanent ? "permanent " : ""}serum on me. Here have something for your trouble.`, 568),
       run(() => {
-        const { item, text } = reward();
-        return [box(text, item)];
+        const given = reward();
+        return given ? [box(given.text, given.item)] : [];
       }),
     ]);
   }

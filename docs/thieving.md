@@ -102,7 +102,7 @@ Success is out of 256, at level 1 / level 99. A `*` marks a target whose page ha
 
 Lines below are spam messages unless an item says otherwise (rsprox captures 335, 338, 339, 691, 2601, 3059 and the Leagues and Grid Master recordings).
 
-1. **The click tick:** the checks run, the attempt message is sent ("You attempt to pick the man's pocket.") and the two-tick cooldown starts. The checks are the level, the requirement, the stun, combat, the coin pouch limit and inventory space.
+1. **The click tick:** the checks run, the attempt message is sent ("You attempt to pick the man's pocket.") and the two-tick cooldown starts. The checks are the level, the requirement, the stun, combat, the coin pouch limit and inventory space. In combat it is refused with "You can't pickpocket during combat.", a game message ([`3bff7d1d` t2202](https://rsprox.com/recordings/3bff7d1d321e45c3ad668aed1297a52e/?from=2199&to=2206#t2202)).
 2. **The outcome tick, either way:** the player stops tracking the NPC and faces the tile it stood on, so a walking NPC isn't followed round.
 3. **The next tick, on success:** the pickpocket animation (881), the loot, "You pick the man's pocket.", the loot's own lines, the pickpocket sound (2581) and the experience. The loot's lines, as captured:
    - the Master Farmer counts his seeds: "You steal 3 potato seeds.", "You steal 1 redberry bush seed.", "You steal 6 Krandorian hop seeds." (335, 338; bush and hop seeds are named as their gamevals, not their item names);

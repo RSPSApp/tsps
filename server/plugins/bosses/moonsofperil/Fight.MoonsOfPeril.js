@@ -2,7 +2,8 @@
  * One player's fight with a Moon (docs/moons-of-peril.md). The Moon is shared, its health is not:
  * each fighter has their own 500 hitpoints (pmoon_boss_hp and the boss HUD), their own curse
  * stacks (pmoon_boss_condition), and their own copy of a special's pieces. The Moon's NPC keeps its
- * hitpoints locked; a player's hits come off their Fight instead (onNpcHitModify).
+ * hitpoints locked; a player's hits come off their Fight instead (onNpcHitModify), and so do their recoil,
+ * Vengeance and thralls ("combat:locked-damage").
  */
 const Common = require("./Common.MoonsOfPeril");
 const CombatAchievements = require("./CombatAchievements.MoonsOfPeril");

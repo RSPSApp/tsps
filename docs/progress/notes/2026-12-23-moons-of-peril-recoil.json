@@ -1,0 +1,4 @@
+{
+  "item": "Bosses/Moons of Peril",
+  "note": "2026-12-23, branch fix/moons-recoil: a ring of recoil, a ring of suffering, Vengeance and thralls take health off the player's own Moon (they showed a splat and did nothing), without counting as attacks for Back to Our Roots and The Clone Zone (Wiki); the Moons can't be poisoned or envenomed. Verified by server/tests/moons-of-peril-combat-achievements.test.cjs (real fights) and docs/moons-of-peril.md; no recording has recoil, Vengeance or a thrall on a Moon. Existing task statuses are unchanged."
+}

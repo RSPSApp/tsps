@@ -213,10 +213,14 @@ function approachStairs(event) {
 
 // ------------------------------------------------------------------ hits on the Moon
 
+/** The splats of attacks, which hitMoon has already taken off their fight when they reach the Moon's locked health. */
+const attacks = new WeakSet();
+
 /** A player's hit on a Moon comes off their own fight; the shared Moon keeps its health. */
 function hitMoon({ npc, hit }) {
   const arena = Cycle.arenaOfNpc(npc);
   if (!arena) return;
+  for (const part of hit.getHits()) attacks.add(part);
   const attacker = hit?.getAttacker?.();
   const fight = attacker?.isPlayer?.() ? arena.fights.get(attacker.getAsPlayer()) : null;
   if (!fight || !fight.canHit()) {
@@ -230,6 +234,23 @@ function hitMoon({ npc, hit }) {
   if (sound) Common.sound(fight.player, sound);
   fight.damage(damage);
   // Every hitsplat, a miss too, shows the hitter's own Moon on the head bar.
+  fight.showHeadBar();
+}
+
+/**
+ * "combat:locked-damage": what a player deals a Moon without attacking it (a ring of recoil, Vengeance, a thrall) comes
+ * off their own fight too. It is no attack to the Combat Achievements (docs/moons-of-peril.md), nor to the curses.
+ */
+function hurtMoon({ target, hit }) {
+  const arena = Cycle.arenaOfNpc(target);
+  if (!arena || attacks.has(hit)) return;
+  const source = hit.getSource();
+  const fight = source?.isPlayer?.() ? arena.fights.get(source.getAsPlayer()) : null;
+  if (!fight?.canHit()) {
+    hit.setDamage(0);
+    return;
+  }
+  fight.damage(hit.getDamage());
   fight.showHeadBar();
 }
 
@@ -269,6 +290,7 @@ function attachArena(api) {
   api.onObjectInteraction("Stairs", { "Quick-escape": leaveByStairs, Escape: leaveByStairs });
   api.onObjectRoute(approachStairs);
   api.onNpcHitModify(hitMoon);
+  api.onCustomEvent("combat:locked-damage", hurtMoon);
   api.onPlayerLogin(recoverOnLogin);
   api.onPlayerLogin(Kill.resendKills);
   api.onPlayerDeath(endOnDeath);

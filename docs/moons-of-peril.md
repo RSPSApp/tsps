@@ -43,14 +43,16 @@ The arenas are not instances. Each has one Moon NPC, `pmoon_boss_*_moon` (13016-
 everyone in it sees. Its loop runs on the world's tick, so every fighter in an arena sees the
 same glyph and the same special at the same time. Health is each player's own. The Moon keeps
 its hitpoints locked; a player's hits come off their own 500 (`pmoon_boss_hp`, the boss HUD, and
-the Moon's head bar on the tick they hit). A kill sets `pmoon_boss_hide_npc` for that player,
+the Moon's head bar on the tick they hit), and so does what they deal it without attacking: a ring
+of recoil or of suffering, Vengeance, a thrall (`combat:locked-damage`; Wiki, each Moon's page:
+"The ring of recoil now correctly loses charges against the boss"; no recording has any of them). A kill sets `pmoon_boss_hide_npc` for that player,
 which turns the Moon into its empty form (13485-13487) for them alone. The pieces of a special
 (jaguars, pools, ice blocks, ice floors, storms, braziers, clones, the shield) are each player's
 own: owner-only NPCs and locs only they are sent. No recording has a second player in an arena,
 so that part is a choice, not a capture. When a special takes the Moon away, it goes for everyone.
 
 The Moons' own NPC ids have no name in the cache, so the stat loader skips them; they take
-their visible forms' stats (13011-13013).
+their visible forms' stats and immunity to poison and venom (13011-13013).
 
 ### Lobby observation
 
@@ -528,9 +530,9 @@ so the shared tracker of NPC deaths has nothing to go on. Descriptions are the c
 | Fortified | Nothing eaten or drunk from walking in to the kill. Fails on the bite or sip. | 1693 tick 2764 (failed on the tick of eating), 3042; Wiki |
 | Betrayal | The Moon's own weapon worn as it falls: the dual macuahuitl, Blue Moon spear or Eclipse atlatl, whatever did the damage before. Fails on the kill. | Wiki (it can be equipped just before the death); 1693 ticks 2805, 3037, 3341 |
 | High Hitter | Fewer than two specials begun with the player inside; one already running on the way in isn't counted. | Wiki; 1693 (in at 2637 during Frost Storm, Weapon Freeze from 2711, down at 2805, done) |
-| The Clone Zone | The Eclipse Moon itself never attacked. Parried clones are fine. Fails as the hit lands. | 1693 tick 3245; Wiki |
+| The Clone Zone | The Eclipse Moon itself never attacked. Parried clones are fine, and so are recoil, Vengeance and thralls. Fails as the hit lands. | 1693 tick 3245; Wiki |
 | Fat of the Land | 30 Moons subdued without leaving Neypotzli. The count is saved, so a logout keeps it. Fails on leaving with 1 to 29. | Wiki; 1693 tick 3636 (left with three) |
-| Back to Our Roots | Every attack on a Moon or a clone in the run is melee with a dragon scimitar, the (or) included, judged by the weapon the attack was made with, and Neypotzli isn't left before the third Moon falls. Fails as the first other hit lands, or on leaving. A logout inside isn't leaving. | Wiki ([oldid 14958248](https://oldschool.runescape.wiki/w/Back_to_Our_Roots?oldid=14958248): "without leaving Neypotzli"); 1693 tick 2674 |
+| Back to Our Roots | Every attack on a Moon or a clone in the run is melee with a dragon scimitar, the (or) included, judged by the weapon the attack was made with, and Neypotzli isn't left before the third Moon falls. Recoil and thralls are no attacks: a run on recoil alone earns it. Fails as the first other hit lands, or on leaving. A logout inside isn't leaving. | Wiki ([oldid 14958248](https://oldschool.runescape.wiki/w/Back_to_Our_Roots?oldid=14958248): "without leaving Neypotzli"); 1693 tick 2674 |
 | Perilous Dancer | No damage in the run but the regular attacks'. The off-glyph burn fails it, the jaguars' first drain doesn't. Fails a tick after the damage. | Wiki; 1693 ticks 2867-2868 (a burn of 1); 2278 ticks 335-336 |
 | Speed-Trialist, Speed-Chaser | All three Moons down in under 8:00 (800 ticks) or 6:00 (600), to the third kill. | 1693 (704 ticks: Trialist and no Chaser) |
 | Lunar Triplet | The chest opened with all three down, told right after the count. | 1693 tick 3604 |

@@ -253,6 +253,7 @@ module.exports = function registerHazeelCultQuest(api) {
   // Semantic Gameval IDs in the active cache; QH's old numeric comments differ.
   const VARBIT_CLIVET_LOCATION = 14769;
   const VARBIT_ALOMONE_VIS = 14770;
+  const VARBIT_ALOMONE_MET = 14771;
   const VARBIT_GIVEN_ARMOUR = 14772;
   const VARBIT_JONES_CUTSCENE = 14773;
   const VARBIT_POISON_SUCCESS = 14775;
@@ -263,6 +264,9 @@ module.exports = function registerHazeelCultQuest(api) {
   const VARBIT_GIVEN_POISON = 14782;
   const MARK_GIVEN_ATTRIBUTE = "hazeel-cult:mark-given";
   const ALOMONE_HOSTILE_ATTRIBUTE = "hazeel-cult:alomone-hostile";
+  const ALOMONE_THREAT = "Well you won't live long enough";
+  const ALOMONE_STRIKE_TICKS = 2;
+  const ALOMONE_REACH = 10; // ours: he does not strike at a player who has gone meanwhile
 
   function syncAuxiliaryState(player) {
     const stage = quest.getStage(player);
@@ -270,7 +274,8 @@ module.exports = function registerHazeelCultQuest(api) {
     const sender = player.getPacketSender();
     sender.sendVarbit(VARBIT_CLIVET_LOCATION, carnillean && stage >= STAGE_CHOSEN_SIDE ? 1 : 0);
     sender.sendVarbit(VARBIT_ALOMONE_VIS, carnillean && stage >= STAGE_FINISHED_SIDE_TASK ? 2
-      : carnillean && player.getAttribute(ALOMONE_HOSTILE_ATTRIBUTE) === true ? 1 : 0);
+      : carnillean && alomoneHostile(player) ? 1 : 0);
+    sender.sendVarbit(VARBIT_ALOMONE_MET, carnillean && (alomoneHostile(player) || stage >= STAGE_FINISHED_SIDE_TASK) ? 1 : 0);
     sender.sendVarbit(VARBIT_GIVEN_ARMOUR, carnillean && stage >= STAGE_RETURNED_ARMOUR ? 1 : 0);
     sender.sendVarbit(VARBIT_JONES_CUTSCENE, carnillean && stage >= STAGE_COMPLETE ? 1 : 0);
     sender.sendVarbit(VARBIT_POISON_SUCCESS, !carnillean && stage >= STAGE_POISONED_FOOD ? 1 : 0);
@@ -765,31 +770,42 @@ module.exports = function registerHazeelCultQuest(api) {
     player.sendMessage("You unlock the chest and find a scroll inside.");
   }
 
-  /** Defeating Alomone on the Carnillean side recovers the family armour. */
-  function handleNpcDeath(event) {
-    const player = event.killer ?? event.player;
-    const { npcId } = event;
-    if (!player || !ALOMONE_IDS.has(npcId) || !event.npc
-      || event.npc !== npcsByPlayer.get(player)?.alomone) return;
-    const stage = quest.getStage(player);
-    if (side(player) !== SIDE_CARNILLEAN || stage < STAGE_CHOSEN_SIDE || stage >= STAGE_FINISHED_SIDE_TASK) return;
-    // Capture 106134 [17850]: the stage moves with no chat line.
-    setStage(player, STAGE_FINISHED_SIDE_TASK);
+  /**
+   * The dead Alomone leaves the world: the stage moves on that tick, with no chat line (capture 106134 [17850]).
+   * "npc:respawn-ticks" comes with every death, whoever or whatever killed him.
+   */
+  function alomoneDied({ npc }) {
+    if (!ALOMONE_IDS.has(npc?.getId())) return;
+    const player = npc.getOwner?.();
+    const entry = player && npcsByPlayer.get(player);
+    if (entry?.alomone !== npc) return;
+    delete entry.alomone;
+    if (side(player) === SIDE_CARNILLEAN && quest.getStage(player) === STAGE_CHOSEN_SIDE) setStage(player, STAGE_FINISHED_SIDE_TASK);
   }
 
+  const alomoneHostile = (player) => player.getAttribute(ALOMONE_HOSTILE_ATTRIBUTE) === true;
+
   /**
-   * When Alomone's last line lands he turns into the attackable variant. There is
-   * no transcript action to hang this off, so watch the line itself.
+   * Alomone's threat: with the line he turns attackable, and two ticks after it is continued he strikes first (rsprox.com
+   * 27244c3571ca431f87a34e7dd54baf61 [6074-6080]). A player who leaves before that can still come back and fight him.
    */
   function handleAlomoneLine(request) {
     const { npc, npcId, text, player } = request;
-    if (npcId !== NpcIdentifiers.ALOMONE || !npc?.setNpcTransformationId) return;
-    if (!String(text ?? "").toLowerCase().includes("live long enough")) return;
-    npc.setNpcTransformationId(NpcIdentifiers.ALOMONE_2);
-    if (player) {
+    if (!ALOMONE_IDS.has(npcId) || !player || !npc?.setNpcTransformationId) return;
+    if (!String(text ?? "").startsWith(ALOMONE_THREAT)) return;
+    request.before = () => {
+      npc.setNpcTransformationId(NpcIdentifiers.ALOMONE_2);
       setAttr(player, ALOMONE_HOSTILE_ATTRIBUTE, true);
       syncAuxiliaryState(player);
-    }
+    };
+    request.after = () => TaskManager.submit(new CountdownTask(player, ALOMONE_STRIKE_TICKS, () => alomoneStrikes(player, npc)));
+  }
+
+  function alomoneStrikes(player, npc) {
+    if (player.isRegistered?.() === false || player.getHitpoints() <= 0 || !npc.isRegistered() || npc.getHitpoints() <= 0) return;
+    const at = player.getLocation();
+    if (at.getZ() !== npc.getLocation().getZ() || at.getDistance(npc.getLocation()) > ALOMONE_REACH) return;
+    npc.getCombat().attack(player);
   }
 
   /** Cave entrance, sewer stairs and the mansion basement ladder travel. */
@@ -1083,7 +1099,10 @@ module.exports = function registerHazeelCultQuest(api) {
     const entry = npcsByPlayer.get(player) ?? {};
     if (!entry[key]) {
       const npc = api.spawnNpc({ ...tile, id, owner: player, ownerOnly: true, wanderRadius: 0 });
-      if (npc) entry[key] = npc;
+      if (npc) {
+        npc.__skipDefaultRespawn = true;
+        entry[key] = npc;
+      }
     }
     npcsByPlayer.set(player, entry);
   }
@@ -1115,6 +1134,7 @@ module.exports = function registerHazeelCultQuest(api) {
     const alomoneDead = side(player) === SIDE_CARNILLEAN && quest.getStage(player) >= STAGE_FINISHED_SIDE_TASK;
     if (!alomoneDead) {
       spawnTracked(player, "alomone", NpcIdentifiers.ALOMONE, ALOMONE_TILE);
+      if (side(player) === SIDE_CARNILLEAN && alomoneHostile(player)) npcsByPlayer.get(player).alomone?.setNpcTransformationId?.(NpcIdentifiers.ALOMONE_2);
     } else {
       const entry = npcsByPlayer.get(player);
       if (entry?.alomone) api.removeNpc(entry.alomone);
@@ -1250,7 +1270,7 @@ module.exports = function registerHazeelCultQuest(api) {
   api.onObjectInteraction(handleTravel);
   api.onObjectInteraction(handleHideoutChest);
   ArriveDelay.ignoreInputWhenDue(api);
-  api.onNpcDeath(handleNpcDeath);
+  api.onCustomEvent("npc:respawn-ticks", alomoneDied);
   api.onZoneEnter(MANSION_ZONE, handleZoneEnter);
   api.onZoneEnter(SEWER_ZONE, handleZoneEnter);
   api.onPlayerLogin(handleLogin);

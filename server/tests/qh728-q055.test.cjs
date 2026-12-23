@@ -68,7 +68,7 @@ function harness({ realNpcs = false, withNorth = false, northFirst = false } = {
         npc.removed = false;npc.isRegistered = () => !npc.removed;
         npcs.push(npc);return npc;
       }
-      const npc = { ...definition, removed: false, getId: () => definition.id, getIndex: () => npc.index,
+      const npc = { ...definition, removed: false, getOwner: () => definition.owner, getId: () => definition.id, getIndex: () => npc.index,
         index: nextIndex++, getLocation: () => new core.Location(definition.x, definition.y, definition.z),
         isRegistered: () => !npc.removed, performAnimation: noop, forceChat: noop,
         setArea: noop, isPlayer: () => false, isNpc: () => true, setPositionToFace: noop, getAsNpc: () => npc,
@@ -459,7 +459,10 @@ test('Ceril side: Alomone death, armour chest, Ceril hand-in, cupboard accusatio
   assert.ok(!h.npcs.some(npc => npc.getId() === N.CLIVET && npc.owner === p && !npc.removed), 'and does not come back');
 
   const npc = { transformed: null, setNpcTransformationId(id) { this.transformed = id; } };
-  h.emit('npc-dialogue:line', { player: p, npc, npcId: N.ALOMONE, text: 'Well you won\'t live long enough to tell anyone! Die!' });
+  const threat = { player: p, npc, npcId: N.ALOMONE, text: 'Well you won\'t live long enough to tell anyone! Die!' };
+  h.emit('npc-dialogue:line', threat);
+  assert.equal(npc.transformed, null, 'not before the line is shown');
+  threat.before();
   assert.equal(npc.transformed, N.ALOMONE_2);
   assert.equal(p.varbits.get(14770), 1, 'threat line exposes the attackable Alomone');
   p.varbits.clear();
@@ -478,11 +481,10 @@ test('Ceril side: Alomone death, armour chest, Ceril hand-in, cupboard accusatio
   const other = player(); h.login(other);
   const foreignAlomone = h.npcs.find(npc => npc.getId() === N.ALOMONE && npc.owner === other);
   for (const npc of [undefined, foreignAlomone]) {
-    for (const fn of h.hooks.onNpcDeath ?? []) fn({ killer: p, npcId: N.ALOMONE_2, npc });
+    h.emit('npc:respawn-ticks', { npc });
     assert.equal(h.quest.getStage(p), 4, 'missing/foreign same-ID deaths cannot advance the quest');
   }
-  const death = { player: p, killer: p, npcId: N.ALOMONE_2, npc: trackedAlomone };
-  for (const fn of h.hooks.onNpcDeath ?? []) fn(death);
+  h.emit('npc:respawn-ticks', { npc: trackedAlomone });
   assert.equal(h.quest.getStage(p), 6);
 
   p.freeSlots = 0;
@@ -677,7 +679,7 @@ test('post-quest Hazeel side: Clivet reclaims a lost mark through the NPC transc
 
 test('earned Hazeel auxiliary state replays native poison checkpoint and preserves varp siblings', () => {
   const h = harness(), p = player();
-  const ids = { HAZEELCULT_CLIVET_LOCATION: 14769, HAZEELCULT_ALOMONE_VIS: 14770,
+  const ids = { HAZEELCULT_CLIVET_LOCATION: 14769, HAZEELCULT_ALOMONE_VIS: 14770, HAZEELCULT_ALOMONE_MET: 14771,
     HAZEELCULT_GIVEN_ARMOUR: 14772, HAZEELCULT_JONES_CUTSCENE: 14773,
     HAZEELCULT_POISON_SUCCESS: 14775, HAZEELCULT_GIVEN_AMULET: 14776, HAZEELCULT_GIVEN_SCROLL: 14780,
     CARNILLEAN_DOG_VIS: 14779, HAZEELCULT_GIVEN_POISON: 14782 };

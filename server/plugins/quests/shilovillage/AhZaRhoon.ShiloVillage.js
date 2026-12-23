@@ -374,19 +374,25 @@ module.exports = function attachAhZaRhoon(api, sv) {
   // --- Ah Za Rhoon ------------------------------------------------------------------------------
   function searchLooseRocks(player) {
     if (sv.complete(player)) return sv.scene(player, NPC.TRUFITUS, "post-quest-ah-za-rhoon-search-loose-rocks");
-    sv.scene(player, NPC.TRUFITUS, sv.held(player, ITEM.TATTERED_SCROLL)
+    sv.scene(player, NPC.TRUFITUS, sv.owns(player, ITEM.TATTERED_SCROLL)
       ? "visiting-ah-za-rhoon-search-loose-rocks-after-taking-the-scroll"
       : "visiting-ah-za-rhoon-search-loose-rocks");
   }
 
   function searchOldSacks(player) {
     if (sv.complete(player)) return sv.scene(player, NPC.TRUFITUS, "post-quest-ah-za-rhoon-search-old-sacks");
-    if (!sv.held(player, ITEM.CRUMPLED_SCROLL)) sv.give(player, ITEM.CRUMPLED_SCROLL);
+    // Ours: no source shows the sacks searched again during the quest; the Wiki's line for them empty stands for it.
+    if (sv.owns(player, ITEM.CRUMPLED_SCROLL)) return sv.scene(player, NPC.TRUFITUS, "post-quest-ah-za-rhoon-search-old-sacks");
+    if (!hasRoom(player)) return;
+    sv.giveFind(player, [ITEM.CRUMPLED_SCROLL]);
     sv.scene(player, NPC.TRUFITUS, "visiting-ah-za-rhoon-search-old-sacks");
   }
 
+  /** The corpse and what comes of it. */
+  const CORPSE_FORMS = [ITEM.ZADIMUS_CORPSE, ITEM.BONE_SHARD, ITEM.BONE_KEY];
+
   function corpseTaken(player) {
-    return [ITEM.ZADIMUS_CORPSE, ITEM.BONE_SHARD, ITEM.BONE_KEY].some((id) => sv.held(player, id));
+    return sv.owns(player, ...CORPSE_FORMS);
   }
 
   /** "You search the gallows..." in chat, and the box three ticks later (t2723-2733, t2755-2758). */
@@ -432,7 +438,7 @@ module.exports = function attachAhZaRhoon(api, sv) {
       return;
     }
     if (ObstacleRunner.isBusy(player)) return;
-    if (sv.held(player, ITEM.STONE_PLAQUE)) {
+    if (sv.owns(player, ITEM.STONE_PLAQUE)) {
       player.sendMessage("It looks as if something has been cut from this stone.");
       return;
     }
@@ -446,7 +452,7 @@ module.exports = function attachAhZaRhoon(api, sv) {
       { wait: 1 },
       { run: () => {
         if (!sv.held(player, ITEM.CHISEL) || !hasRoom(player)) return;
-        sv.give(player, ITEM.STONE_PLAQUE);
+        sv.giveFind(player, [ITEM.STONE_PLAQUE]);
         player.getSkillManager().addExperiences(Skill.CRAFTING, PLAQUE_XP);
         sv.scene(player, NPC.TRUFITUS, "visiting-ah-za-rhoon-use-chisel-on-strange-looking-stone");
       } },
@@ -611,19 +617,19 @@ module.exports = function attachAhZaRhoon(api, sv) {
       return;
     }
     if (stepId === STEP_SCROLL_FROM_ROCKS) {
-      if (sv.held(player, ITEM.TATTERED_SCROLL)) return;
+      if (sv.owns(player, ITEM.TATTERED_SCROLL)) return;
       if (!hasRoom(player)) {
         // The inventory filled up behind the first box.
         event.handled = true;
         event.end = true;
         return;
       }
-      sv.give(player, ITEM.TATTERED_SCROLL);
+      sv.giveFind(player, [ITEM.TATTERED_SCROLL]);
       player.getSkillManager().addExperiences(Skill.AGILITY, LOOSE_ROCKS_XP);
       return;
     }
     if (stepId === STEP_CORPSE_FROM_GALLOWS) {
-      if (!corpseTaken(player)) sv.give(player, ITEM.ZADIMUS_CORPSE);
+      if (!corpseTaken(player)) sv.giveFind(player, CORPSE_FORMS);
       sv.mechSet(player, MECH.FOUND_CORPSE, true);
       return;
     }

@@ -29,7 +29,7 @@ custom events (listed in `gravestones/Events.Gravestones.js`). Core gives them t
 
 ## Which deaths make a grave
 - **PvM deaths** put every lost item in the grave, untradeables included. Before, untradeables outside the kept ones were always kept.
-- **PvP deaths** drop as before. So do Ultimate Ironmen's deaths, bots' deaths, and every death in a world with `pluginConfig` `"Gravestones:enabled": false`.
+- **PvP deaths** drop as before, and so does a death to a monster in the Revenant Caves, which counts as one ([items kept on death](items-kept-on-death.md#in-the-revenant-caves)). So do Ultimate Ironmen's deaths, bots' deaths, and every death in a world with `pluginConfig` `"Gravestones:enabled": false`.
 - **Plugins that already handle death items** (minigames, item retrieval services) run first. A grave only gets what they leave.
 - **A looting bag's contents, and a charged bracelet of ethereum,** go with the other lost items after a PvM death: to the retrieval service where there is one, else to the grave.
 - **Adding a retrieval service:** use the shared one, [below](#item-retrieval-services). One that takes items one by one in `onPlayerDeathItemDrop` (Nex, Hespori) also calls `takeLost` (`Extras.Gravestones.js`) for the untradeables and for what other items paid out, such as a looting bag's contents.

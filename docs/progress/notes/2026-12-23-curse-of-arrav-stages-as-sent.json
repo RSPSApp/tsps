@@ -1,0 +1,4 @@
+{
+  "item": "Quests/The Curse of Arrav",
+  "note": "2026-12-23, branch fix/quests-progress-and-camp-objects: saved stages are sent as varbit 11479's next phase, as Quest Helper's stage map and the cache have it. Before, Quest Helper kept pointing at the start talk after it, the Trollweiss cave had no Enter once Elias had seen the jar, and the pedestal still offered the heart after it was taken. The quest now goes on from Arrav at the fort (32 to 34) after his last line, not his first. No recording of the quest was found. Verified by server/tests/quest-stages-native.test.cjs. Saves are unchanged. Task statuses unchanged."
+}

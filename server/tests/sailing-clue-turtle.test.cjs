@@ -107,6 +107,7 @@ function setup({ sailable = () => true } = {}) {
     },
     onServerStartup: (fn) => { handlers.startup = fn; },
     onNpcRoute: (fn) => { handlers.route = fn; },
+    onNpcInteraction() {}, onItemOnNpc() {}, onPlayerLogin() {}, persistAttribute() {},
     onAnyNpcInteraction: (actions) => { handlers.retrieve = actions.Retrieve; },
     onCustomEvent: (name, fn) => { handlers[name] = fn; },
     onPlayerLogout: (fn) => { handlers.logout = fn; },

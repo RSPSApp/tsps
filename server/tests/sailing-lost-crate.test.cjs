@@ -155,8 +155,10 @@ beforeEach(() => {
       return npc;
     },
     emitCustomEvent: (name) => { if (name === "sailing:leave-helm") log.push([now, "leaves the helm", 0]); },
-    onServerStartup() {}, onCustomEvent() {}, onPlayerLogout() {}, registerCommand: (name, run) => { handlers[name] = run; },
+    onServerStartup() {}, onCustomEvent() {}, onPlayerLogout() {}, onPlayerLogin() {}, onItemOnNpc() {}, persistAttribute() {},
+    registerCommand: (name, run) => { handlers[name] = run; },
     onNpcRoute: (run) => { handlers.route = run; },
+    onNpcInteraction() {},
     onAnyNpcInteraction: ({ Retrieve }) => { handlers.retrieve = Retrieve; },
   });
 });

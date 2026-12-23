@@ -1,0 +1,5 @@
+{
+  "item": "Quests/Tale of the Righteous",
+  "note": "2026-12-23, branch fix/tale-of-the-righteous-scroll-rsprox-parity: the completion scroll has live's model (22366 at zoom 400) and its four lines (1 Quest Point, 1,500 Mining XP, 8,000 Coins, A Memoir Page) and jingle (154), and opens as Lord Shayzien's last line is continued; closing it goes on to \"Need anything else citizen?\" and his ordinary questions. Before, that line came first and the scroll listed three lines live does not. Five public rsprox.com recordings, listed in docs/quests/tale-of-the-righteous/README.md. Verified by server/tests/tale-of-the-righteous-scroll.test.cjs. The rewards themselves and task statuses are unchanged.",
+  "implementedIn": ["server/tests/tale-of-the-righteous-scroll.test.cjs"]
+}

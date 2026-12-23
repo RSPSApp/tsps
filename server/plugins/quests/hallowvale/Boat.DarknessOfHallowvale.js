@@ -592,10 +592,10 @@ module.exports = function attachBoat(context) {
   }
 
   function sail(player) {
-    const request = { player, route: "morytania-meiyerditch", handled: false };
+    const request = { player, route: "morytania-meiyerditch", handled: undefined };
     api.emitCustomEvent("ferries:travel", request);
     // Ours: without the ferries plugin the trip is a plain move.
-    if (!request.handled) player.moveTo(at(DOCK));
+    if (request.handled === undefined) player.moveTo(at(DOCK));
   }
 
   /** t512-526, from the tick the player faces the boat. */

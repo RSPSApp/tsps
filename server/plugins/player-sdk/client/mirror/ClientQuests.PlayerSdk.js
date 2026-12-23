@@ -115,4 +115,10 @@ function diaryStates(vars, query = {}) {
   return out;
 }
 
-module.exports = { questComplete, diaryComplete, questStates, questPoints, diaryStates };
+/** The quest's row in the quest list, by its name: the slot a click on that row sends. Null for a quest the list does not have. */
+function questListSlot(core, name) {
+  const slot = questRows(core).rows.find(({ quest }) => quest.name === name)?.row.id?.[0];
+  return Number.isInteger(slot) && slot >= 0 ? slot : null;
+}
+
+module.exports = { questListSlot, questComplete, diaryComplete, questStates, questPoints, diaryStates };

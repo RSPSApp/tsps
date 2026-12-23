@@ -1,0 +1,5 @@
+{
+  "item": "Quests/The Final Dawn",
+  "note": "2026-12-23, branch fix/final-dawn-queen-place: Queen Zyanyi, Servius, Ikniu and four Kualti stand on the Sunrise Palace's top floor at stages 3-24 (14293, 14376, 14378, 14381-14384); the Queen, Ikniu and four Kualti are at the throne only once the quest is complete (14295, 14379, 14385-14388), and Servius is then in the Teomat (14312). All show by the cache's varbits, and Servius leaves the ground floor at stage 3 (varbit 16668). The meeting ends beside the Queen upstairs, as recorded, and the journal names who to see at stages 1, 10, 25, 44 and 45. If the meeting is cut short at stage 1, Servius takes the player to it again. Verified by server/tests/final-dawn-queen-place.test.cjs. Task statuses unchanged.",
+  "implementedIn": ["server/plugins/quests/quests/TheFinalDawn.Quest.js", "server/data/definitions/npc-spawns.json"]
+}

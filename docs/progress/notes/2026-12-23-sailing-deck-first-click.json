@@ -1,0 +1,7 @@
+{
+  "item": "Skills/Sailing",
+  "note": "2026-12-23: From a boat's deck, an ocean encounter (a lost crate, a clue turtle) is taken on the first click when the deck tile nearest it has something built on it, as a raft's bow tile does with its cargo hold: the player goes to the nearest tile they can walk to. The sails are likewise used from a free tile beside them.",
+  "implementedIn": [
+    "server/tests/sailing-deck-first-click.test.cjs"
+  ]
+}

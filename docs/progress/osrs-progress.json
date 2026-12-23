@@ -19681,7 +19681,6 @@
                   }
                 ],
                 "uncovered": [
-                  "On main the journal has three general sentences where live has its own text at each stage.",
                   "Every tablet fully translated, and the journal after it: no public recording found."
                 ],
                 "notes": "The scroll now shows the stone tablet at zoom 400, and the last box opens as the scroll closes."
@@ -22193,11 +22192,10 @@
                   }
                 ],
                 "uncovered": [
-                  "On main a chop at the Dramen tree can miss; live cuts a branch two ticks after every swing.",
                   "The Tree spirit's combat stats and its ten-minute limit (Wiki) were not compared.",
                   "The Dramen tree before Shamus, without an axe or below 36 Woodcutting, carving below 31 Crafting, the spirit left alive, and the item search refusing the player on this quest: no public recording found."
                 ],
-                "notes": "Shamus now leaves as his last box is continued, and stays if it is closed another way. The ladder now gives its message and leaves 5% of the prayer points, rounded up, as recorded. The Tree spirit now comes for the player on the next tick and strikes on the third at the soonest, as recorded (577cff7c t2505-t2508)."
+                "notes": "Shamus now leaves as his last box is continued, and stays if it is closed another way. The ladder now gives its message and leaves 5% of the prayer points, rounded up, as recorded. The Tree spirit now comes for the player on the next tick and strikes on the third at the soonest, as recorded (577cff7c t2505-t2508). A chop at the Dramen tree now cuts a branch two ticks after every swing, as recorded."
               },
               {
                 "id": "implement-journal-rewards-and-completion",

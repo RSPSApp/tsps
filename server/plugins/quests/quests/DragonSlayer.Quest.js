@@ -1,6 +1,7 @@
 const { hasKey } = require("../../items/KeyAvailability");
 /** Dragon Slayer I: revision240 RSProx stages, offerings, voyage and Elvarg proof. See docs/f2p-adventure-parity.md. */
 const CameraShake = require("../../interface/CameraShake.plugin");
+const { died } = require("../../world/Landing");
 
 module.exports = function registerDragonSlayerQuest(api) {
   const { Skill, Item, Location, Animation, Graphic, GameObject, ForceMovement, TaskManager, CountdownTask, TemplatedInstanceArea, DialogueChainBuilder, Area, Boundary, ChatType, CombatSpells, CombatType, MagicCombatMethod, PendingHit, Projectile, ActionDialogue, StatementDialogue, ItemIdentifiers, NpcIdentifiers, ObjectIdentifiers } = api.core;
@@ -565,6 +566,7 @@ module.exports = function registerDragonSlayerQuest(api) {
     });
     later(scene, 20, () => {
       // rev242 capture tick 3158: the player stands south of Ned the whole voyage, facing east at first.
+      if (died(player)) { scene.release(); scene.destroy(); return; }
       player.moveTo(scene.sourceTile(2066, 5516)); scene.enter(player);
       player.setPositionToFace(scene.sourceTile(2067, 5516));
       scene.ned = sceneActor(scene, NED_SCENE_ID, 2066, 5517);
@@ -1575,7 +1577,10 @@ module.exports = function registerDragonSlayerQuest(api) {
     for (let axis = 0; axis < 5; axis++) CameraShake.send(player.getPacketSender(), "atmospheric", axis, 0);
     // rev242 capture ticks 3420-3440: the player waits out of shot in the scene's south-west corner (+3);
     // Elvarg appears facing west (+4), seven footsteps sound (+9) and she walks five tiles west (+10..+14).
-    later(scene, 3, () => { player.moveTo(scene.sourceTile(2840, 9624)); scene.enter(player); });
+    later(scene, 3, () => {
+      if (died(player)) { scene.release(); scene.destroy(); return; }
+      player.moveTo(scene.sourceTile(2840, 9624)); scene.enter(player);
+    });
     later(scene, 4, () => {
       scene.elvarg = sceneActor(scene, ELVARG_INTRO_NPC_ID, 2854, 9638);
       scene.elvarg?.setPositionToFace(scene.sourceTile(2840, 9639));
@@ -1699,7 +1704,9 @@ module.exports = function registerDragonSlayerQuest(api) {
     });
     later(token, 4, () => {
       if (actions.get(player) !== token) return;
-      actions.delete(player); player.setForceMovement(null); player.moveTo(end); player.getMovementQueue().setBlockMovement(false);
+      actions.delete(player); player.setForceMovement(null); player.getMovementQueue().setBlockMovement(false);
+      if (died(player)) return;
+      player.moveTo(end);
       if (entering && !saved(player, ELVARG_KILLED_ATTRIBUTE)) api.emitCustomEvent("elvarg:enter", {player, handled:false, aggressive:true});
       else if (!entering) api.emitCustomEvent("elvarg:leave", {player});
     });

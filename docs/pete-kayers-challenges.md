@@ -9,9 +9,23 @@ Recordings from revisions 242 and 243 show Pete at 3139,3630 facing south (243/9
 the reviewer of #9101; they are not on rsprox.net). None shows his menu or a challenge, so that behaviour is the
 Wiki's and the cache's (revision 243), and the lines marked "ours" are placeholders for a recording's.
 
+## Pete in the enclave
+
+`Conversation.PeteKayer.js`, on the Wiki's words (Transcript:Pete Kayer, in `npc-dialogues.json`). He says who he is
+once, kept in the cache's own varbit `pvptut_tutor_intro_chat_complete`; after that Talk-to goes straight to his
+options. Asking to be taught, or for more challenges, opens his menu. Asked to prove his skills, he kills Bowman67
+(16578), who appears for that player alone. Now and then he calls out one of four lines to passers-by.
+
+Information > "How am I doing for rewards?" hands over what finished challenges left, noted, at a total level of 750,
+and says what came. What doesn't fit waits. Reclaim-items always finds him holding nothing, because a challenge
+gives everything back as it ends.
+
+Deadman worlds refuse Pete (Wiki: "The challenges are not accessible on Deadman Mode worlds") with his own line and
+message box.
+
 ## The menu
 
-Pete (16576, at 3139,3630 beside his crate) opens interface 970 on Challenges. The client draws all of it:
+Pete (16576, at 3139,3630 beside his crate) opens interface 970 on Challenges, or from what he says. The client draws all of it:
 the pages, ticks and padlocks come from the completion varbits. The server answers one button,
 `tutorial_btn_start`, whose sub is the challenge's index in enum 6013. The server repeats the client's
 padlock rule, and Start on a challenge that isn't built does nothing.
@@ -25,7 +39,8 @@ ivy, broken armour, blood and arrows of the Wiki's picture of the second challen
 `minigames/belongings/Stash.Belongings.js`, which Last Man Standing also uses. A pet waits outside. Hitpoints and the stats in the
 challenge's `pvp_tutorial` row replace theirs, and no experience is gained. Varp 5850
 (`pvptut_active_tutorial`) holds the row while the challenge runs and -1 otherwise; the client raises its
-prayer levels and shows the scoreboard (972) from it.
+prayer levels and shows the scoreboard (972) from it. The scoreboard is mounted in `overlay_hud`, like the other
+minigames' overlays: `pvp_icons` is as wide as the window, which puts it behind the minimap.
 
 Everything is given back on every way out: Pete's Quick-exit, anything else that moves the player off the
 copy, and logging out. Teleports are refused, as in Last Man Standing. An item that reaches the player in the
@@ -37,8 +52,11 @@ A save made during a challenge (a timed one, a restart, a crash) holds the playe
 the PvP Arena's saves do, so no plugin is needed to read it. An item gained in the arena is in it too, or in the
 bank when the inventory has no room.
 
-Deadman worlds refuse Pete (Wiki: "The challenges are not accessible on Deadman Mode worlds") with his own
-message box. What he says before it is not in yet.
+What Pete and the opponents say is Transcript:Pete Kayer's Challenges, in the data file (`Talk.PeteKayer.js`). A
+challenge waits while something is being said in the chat box, until it is read or walked away from; a round of Combo
+Eating that has begun does not. The lines the page marks as overhead are marked so in the data too: one that opens a
+talk is said over the speaker's head as the chat box opens, one that ends it once the chat box is closed. A partner
+calls over a player who keeps away.
 
 ## Prayer Protection
 
@@ -49,8 +67,8 @@ the scoreboard counts a score and keeps the best. He attacks only a player stand
 puts an attack off, and it comes with the same weapon on the way back. The player's
 hitpoints and prayer points are filled each tick (Wiki: "Your health never depletes").
 
-The first completion gives 20 blighted super restores, noted, at a total level of 750. They are handed over
-when the challenge ends, however it ends; if the level or the room is short, they wait for the next time one does.
+He says how each attack went, with words of their own for the Voidwaker and the granite maul. Once the seven are done,
+talking to him ends the challenge. The first completion gives 20 blighted super restores.
 
 ## Power of Freezes
 
@@ -85,8 +103,9 @@ out the same way. Each stage is a list of ticks in the data file.
 | 4 | two dark bows, then dragon claws and Dharok's, then two dark bows | the same, on the Wiki's ticks |
 
 Stage 4 is the Wiki's table, tick for tick and hit for hit. Eating as it says leaves 5 hitpoints after each
-pair, with the server's own food. After stage 4 the extended challenge counts attacks survived: Kinetic
-Katara's Fire Surge, with Combo Cameron's whip and granite maul now and then.
+pair, with the server's own food. After stage 4, Pete's Talk-to offers the extended challenge or the way out. It begins
+at once, where the player stands, and counts attacks survived: Kinetic Katara's Fire Surge, with Combo Cameron's whip
+and granite maul now and then. A player who falls in it asks him again.
 
 A stage that would kill the player starts over instead; nobody dies in any challenge. Brews don't lift
 hitpoints over 99 here, and the row's level 1 Prayer rules out overhead prayers (both from the client's page).
@@ -124,20 +143,24 @@ at 1; Justine and the crate read the same varbit on the server.
   places, a seed every 4 ticks to a random side, and that they can't be beaten. Prayer points fill with the hitpoints between stages. Also the two options once it is complete, and that Pete's
   Talk-to repeats what a stage asks for.
 - Combo Eating's hits and ticks in stages 1 to 3 (sized so exactly that food survives), where the opponents
-  stand, the full hitpoints and kit and the short pause between stages, the extended challenge's hits, and
-  the line for a stage lost.
-- How the supplies are handed over, and no teleporting out.
+  stand, the full hitpoints and kit and the short pause between stages, the extended challenge's hits, which tick each call falls on,
+  and Pete's praise every 5 attacks survived.
+- How often Pete and the partners call out, and what Talk-to does in the middle of a stage.
+- That an overhead line after a talk's others waits until the chat box is closed, and the 5 ticks Power of Freezes'
+  last two partners stay to be heard.
+- Bowman67's place, and the ticks and hits he falls to.
+- What makes a player "eligible for rewards": a total level of 750 and supplies not yet claimed.
+- That the supplies are noted, the line when there is no room for them, and no teleporting out.
 - "You apply the ancient fabric." and the crate's four lines.
 - The line for exchanged vouchers is the recorded one for Last Man Standing points earned.
 - The crate gives a fabric on every Loot; the Wiki sets no limit.
 
 ## Not done
 
-- Pete outside: his first conversation, Information, Reclaim-items and the lines over his head. The words are in
-  `npc-dialogues.json`; Talk-to always plays the later conversation, and nothing opens the menu from it.
-- What he and the opponents say in Prayer Protection and Combo Eating.
 - Special attack, gear switch, vengeance, both fights, and the load-out menu (971), which the supply
   crate's Load-out also opens.
 - The locked imbued god capes, "(l)", don't take the fabric: the Wiki names only the unlocked ones. The
   cache has a locked imbued ancient cape (34637) but no locked max cape.
-- The crate's Load-outs option, which belongs to the load-out menu.
+- Pete's shorter conversation that opens with "Can I practice fighting please?": the Wiki doesn't know when he uses it.
+- Kinetic Katara's Stop option in the extended challenge: no source says what it does.
+- The crate's Load-outs option and Pete's "Can I customise my load-outs?", which belong to the load-out menu.

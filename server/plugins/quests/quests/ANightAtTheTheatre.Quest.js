@@ -3,6 +3,7 @@
  * https://oldschool.runescape.wiki/w/A_Night_at_the_Theatre/Quick_guide
  * Cache gamevals tobquest (12276 / varp 3055), dump:loc and NPC definitions.
  */
+const { landing } = require("../../world/Landing");
 const Saws = require("../../items/Saws");
 
 module.exports = function registerANightAtTheTheatre(api) {
@@ -427,7 +428,7 @@ module.exports = function registerANightAtTheTheatre(api) {
   function hop(player, x) {
     const { ForceMovementTask, ForceMovement, TaskManager } = api.core;
     const start = player.getLocation().clone();
-    TaskManager.submit(new ForceMovementTask(player, 2, new ForceMovement(start, new Location(x - start.getX(), 0, 0), 15, 45, 1, STONE_SEQ)));
+    TaskManager.submit(landing(new ForceMovementTask(player, 2, new ForceMovement(start, new Location(x - start.getX(), 0, 0), 15, 45, 1, STONE_SEQ)), player));
     player.getPacketSender().sendSound(STONE_SOUND, 1, 15);
   }
   /** Players whose bark swing is playing: a repeat Chop in those ticks starts nothing. */

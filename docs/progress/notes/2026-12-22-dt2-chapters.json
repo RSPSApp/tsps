@@ -1,0 +1,7 @@
+{
+  "item": "Quests/Desert Treasure II - The Fallen Empire",
+  "note": "2026-12-22, branch fix/desert-treasure-ii-chapters: a death in the quest's private rooms leaves its grave outside them, not in Lumbridge. The scene at the Stranglewood ruins can't be clicked away or fought through, starts over after an interruption or a relog, and Kasonde stands there only while live shows him. In the Scar a teleport out of a flooded room ends the breath count, the smoke in the second and the final passage hurts (Wiki, rsprox 1703), and the Catalytic Guardian lets a player who teleported out back in. In Lassar the damage at no sanity follows the Wiki. Played in game and in server/tests/dt2-chapters.test.cjs. Statuses unchanged.",
+  "implementedIn": [
+    "server/tests/dt2-chapters.test.cjs"
+  ]
+}

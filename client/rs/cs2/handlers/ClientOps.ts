@@ -90,6 +90,8 @@ function scriptPitchAngle(cameraPitch: number): number {
     return 128 + Math.floor((pitch * 255) / 512);
 }
 
+const IN_INSTANCE_SCRIPT = 1935;
+
 export function registerClientOps(handlers: HandlerMap): void {
     // === Clock ===
     // clientclock returns Client.cycleCntr (20ms cycles)
@@ -274,7 +276,13 @@ export function registerClientOps(handlers: HandlerMap): void {
 
     handlers.set(Opcodes.COORDX, (ctx) => {
         const packed = ctx.intStack[--ctx.intStackSize];
-        ctx.pushInt((packed >> 14) & 0x3fff);
+        const x = (packed >> 14) & 0x3fff;
+        // Script 1935 asks whether the player is in an instance (x 6400 or more, where the real
+        // game builds them); the raid's party panel and boss health bar (script 2297) show only
+        // then. The Theatre of Blood runs on its own map squares here, so 1935 is told they are one.
+        const y = packed & 0x3fff;
+        const inTheatre = x >= 3136 && x <= 3391 && y >= 4224 && y <= 4479;
+        ctx.pushInt(ctx.currentScriptId === IN_INSTANCE_SCRIPT && inTheatre ? x + 6400 : x);
     });
 
     handlers.set(Opcodes.COORDY, (ctx) => {

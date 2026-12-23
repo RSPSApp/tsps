@@ -81,6 +81,13 @@ function onComplete(hook) {
   completeHooks.push(hook);
 }
 
+/** Units' work for a raider back in a raid that was completed while they were logged out: `hook(raid, player)`. */
+const returnHooks = [];
+
+function onReturn(hook) {
+  returnHooks.push(hook);
+}
+
 function raidOf(player) {
   const raid = player?.getAttribute?.(ATTR_RAID);
   return raid && raids.has(raid) ? raid : null;
@@ -271,12 +278,34 @@ class EntranceRoom extends Room {
 
 registerRoom("RAID_START", EntranceRoom);
 
+/**
+ * Wiki (6 January 2017): "It is no longer possible to logout within the Olm room in order to drop supplies without
+ * losing points." They stay with the raider, and login takes them if the raid is over by then.
+ */
+function keepsItemsAtLogout(raid, player) {
+  return raid.map?.inOlmChamber(player.getLocation()) === true;
+}
+
+function runHooks(hooks, what, ...args) {
+  for (const hook of hooks) {
+    try {
+      hook(...args);
+    } catch (error) {
+      console.warn(`[cox] ${what} hook failed`, error);
+    }
+  }
+}
+
 class Raid {
   constructor(party, { random = Math.random } = {}) {
     this.party = party;
     this.random = random;
     this.players = new Set();
     this.original = new Set();
+    /** Raiders who are logged out and may come back while the raid lasts: username -> the player as they left. */
+    this.absent = new Map();
+    /** Of those, who has the completion's messages and counts waiting for them. */
+    this.owed = new Set();
     this.points = new Map();
     this.totalPoints = 0;
     this.stage = STAGE.WAITING;
@@ -366,17 +395,28 @@ class Raid {
 
   admit(player) {
     if (this.destroyed || !player.isRegistered?.()) return;
+    this.absent.delete(player.getUsername());
     this.players.add(player);
     player.setAttribute(ATTR_RAID, this);
     player.setAttribute(Shared.ATTR.INSIDE, true);
     Shared.sound(player, ENTER_SOUND);
     player.getPacketSender().sendVarbit(Shared.VARBIT.REWARD_LIGHT, 0);
+    // Supplies a logout kept beside a full inventory would come back where they logged in, before the fade is over.
+    this.takeFromWindows(player, this.respawn);
     Shared.fadeMove(player, () => {
       this.map.enter(player);
       player.moveTo(this.respawn);
       this.showRaidHud(player);
+      if (this.owed.delete(player.getUsername())) runHooks(returnHooks, "return", this, player);
     });
     this.refreshTabs();
+  }
+
+  /** A raider who was logged out is not coming back to this raid: they left it, and what waited for them goes. */
+  forget(username) {
+    this.absent.delete(username);
+    this.owed.delete(username);
+    this.rewards?.delete(username);
   }
 
   /** The party tab replaces the chat-channel tab, and the points overlay goes up. */
@@ -460,13 +500,8 @@ class Raid {
     for (const player of this.players) {
       player.getPacketSender().sendVarbit(Shared.VARBIT.TIMER, this.duration).sendVarbit(Shared.VARBIT.STAGE, STAGE_COMPLETE);
     }
-    for (const hook of completeHooks) {
-      try {
-        hook(this);
-      } catch (error) {
-        console.warn("[cox] completion hook failed", error);
-      }
-    }
+    for (const name of this.absent.keys()) this.owed.add(name);
+    runHooks(completeHooks, "completion", this);
   }
 
   ticksSinceStart() {
@@ -638,27 +673,42 @@ class Raid {
     Shared.api().emitCustomEvent("price-checker:close", { player, overflowAt: comeBackAt, everyone: this.destroyed });
   }
 
-  /** The raid's items drop at `spot`: carried, in Guide prices or on offer in a trade. */
+  /**
+   * The raid's items drop at `spot`: carried, in Guide prices or on offer in a trade. A raider who has just logged in is
+   * not on the raid's map until the fade is over: theirs drop where they would have come in.
+   */
   takeBack(player, spot) {
-    const { ItemOnGroundManager, Item } = Shared.core();
-    Shared.api().emitCustomEvent("price-checker:remove-temporary-items", {
-      player, keepOpen: true,
-      discard: (id, item) => {
-        if (!Shared.isRaidItem(id)) return false;
-        ItemOnGroundManager.registerLocation(player, new Item(id, item.getAmount(), item.getMeta()), spot);
-        return true;
-      },
-    });
+    const at = this.map?.contains?.(spot) === false && this.respawn ? this.respawn : spot;
+    this.takeFromWindows(player, at);
+    const { Item } = Shared.core();
     const inventory = player.getInventory();
     const items = inventory.getItems?.() ?? [];
     let dropped = false;
     items.forEach((item, slot) => {
       if (!item || item.getId() < 0 || !Shared.isRaidItem(item.getId())) return;
-      ItemOnGroundManager.registerLocation(player, new Item(item.getId(), item.getAmount(), item.getMeta()), spot);
+      this.dropItem(player, item, at);
       inventory.setItem(slot, new Item(-1, 0));
       dropped = true;
     });
     if (dropped) inventory.refreshItems();
+  }
+
+  /** The raid's items in Guide prices, on offer in a trade, or kept from those beside a full inventory (OpenWindowItems). */
+  takeFromWindows(player, spot) {
+    Shared.api().emitCustomEvent("price-checker:remove-temporary-items", {
+      player, keepOpen: true,
+      discard: (id, item) => {
+        if (!Shared.isRaidItem(id)) return false;
+        this.dropItem(player, item, spot);
+        return true;
+      },
+    });
+  }
+
+  /** On the raid's floor, and gone with it, wherever the player is. */
+  dropItem(player, item, spot) {
+    const { ItemOnGroundManager, Item } = Shared.core();
+    ItemOnGroundManager.registerLocation(player, new Item(item.getId(), item.getAmount(), item.getMeta()), spot, this.map ?? player.getPrivateArea());
   }
 
   // ---------------------------------------------------------------- leaving
@@ -704,7 +754,10 @@ class Raid {
       if (leaving.delete(player) && logout && this.map?.contains?.(player.getLocation())) player.moveTo(Shared.loc(Shared.OUTSIDE));
       return;
     }
-    if (logout && this.stage !== STAGE.WAITING) rejoining.set(player.getUsername(), this);
+    if (logout && this.stage !== STAGE.WAITING) {
+      rejoining.set(player.getUsername(), this);
+      if (this.original.has(player.getUsername())) this.absent.set(player.getUsername(), player);
+    }
     this.removePlayer(player, logout);
     // Already off the map: there is no move out to wait for.
     leaving.delete(player);
@@ -726,7 +779,7 @@ class Raid {
     }
     // Out of the raid: stats go back to base. Not on a logout: the raider may rejoin, and login resets them if not.
     if (!logout) Shared.restoreStats(player);
-    this.dropRaidItems(player, player.getLocation().clone(), Shared.loc(Shared.OUTSIDE));
+    if (!logout || !keepsItemsAtLogout(this, player)) this.dropRaidItems(player, player.getLocation().clone(), Shared.loc(Shared.OUTSIDE));
     if (logout) this.hideRaidHud(player);
     for (const hook of leaveHooks) hook(this, player, logout);
   }
@@ -761,6 +814,8 @@ class Raid {
     // Nobody can rejoin a raid that's gone: drop its entries, or a raider who never came back kept this raid (its map,
     // rooms and party) in memory until a restart.
     for (const [username, raid] of rejoining) if (raid === this) rejoining.delete(username);
+    this.absent.clear();
+    this.owed.clear();
     this.timer?.stop?.();
     raids.delete(this);
     if (this.party.raid === this) this.party.raid = null;
@@ -800,4 +855,4 @@ function takeRejoin(username) {
   return raid && !raid.destroyed && raid.original.has(username) ? raid : null;
 }
 
-module.exports = { raidDeaths, leaving, ATTR_RAID, STAGE, DEATH, POINTS_PER_DAMAGE, Room, EntranceRoom, Raid, registerRoom, onTick, onComplete, onLeave, onRaidArea: CoxMap.onRaidArea, raidOf, all, takeRejoin, roomTypes, _test: { rejoining } };
+module.exports = { raidDeaths, leaving, ATTR_RAID, STAGE, DEATH, POINTS_PER_DAMAGE, Room, EntranceRoom, Raid, registerRoom, onTick, onComplete, onReturn, onLeave, onRaidArea: CoxMap.onRaidArea, raidOf, all, takeRejoin, keepsItemsAtLogout, roomTypes, _test: { rejoining } };

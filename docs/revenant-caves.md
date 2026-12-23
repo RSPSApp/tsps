@@ -39,6 +39,7 @@ All entrances are one-way. The trapdoors (31557) have no options.
   - The killer gets the 100,000 coins as loot (Wiki; the capture is from the victim's side).
   - A death to a revenant sends no message.
   - A death more than 30 seconds after the last fight with a player is no player's kill ([items kept on death](items-kept-on-death.md#long-after-the-last-fight)): in the caves the fee is lost without a message or loot, elsewhere it stays paid.
+- **The items:** a death to a monster or poison costs them as a player's kill does, on the floor for an hour and without a grave ([items kept on death](items-kept-on-death.md#in-the-revenant-caves)).
 - **Leaving by the stairs keeps the fee** (Wiki).
 - **World setting:** `pluginConfig` `"RevenantCaves:entryFee"` sets the fee (default `100000`). The prompt and the
   coins lost on a PvP death follow it. At `0` the entrances let everyone straight in, with no prompt, and there is

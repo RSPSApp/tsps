@@ -118,8 +118,9 @@ class VanguardRoom extends Raid.Room {
     this.blockExit(CRYSTAL_TILES, CRYSTAL);
   }
 
+  /** Of the three's hitpoints, as in the other combat rooms. */
   combatPoints() {
-    return Number.MAX_SAFE_INTEGER;
+    return Math.floor(5 * this.vanguards.reduce((sum, npc) => sum + npc.getMaxHitpoints(), 0) * 1.05);
   }
 
   living() {

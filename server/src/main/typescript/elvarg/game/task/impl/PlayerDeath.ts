@@ -262,6 +262,9 @@ export class PlayerDeathTask extends Task {
                             this.player.moveTo(GameConstants.DEFAULT_LOCATION);
                         }
                     }
+                    // `player:respawned` { player, killer }: this death's respawn is made, a death hook's own too
+                    // (`player:respawn` is not asked when a hook took the death).
+                    PluginManager.emitCustomEvent("player:respawned", { player: this.player, killer: this.killer ?? null });
                     this.respawnDone = true;
                     // A death that lost nothing: what was in an open window and doesn't fit comes back at the respawn.
                     PluginManager.emitCustomEvent("window-items:return", { player: this.player });
@@ -414,8 +417,7 @@ export class PlayerDeathTask extends Task {
         for (const item of droppedItems) {
             // A mode may give its death drops a different lifetime (Ultimate Ironman's one-hour
             // deathpile); the options are generic so the mode plugin owns the policy.
-            const options: { despawnDelay?: number } = {};
-            PluginManager.emitCustomEvent("player-death:drop-options", { player, item, options });
+            const options = PlayerDeathTask.dropOptions(player, killer, item);
             // In the area the player died in, not in an instance the killer has gone into since.
             const area = PlayerDeathTask.dropArea({ player, area: floor.area });
             // What a bot's kill of a bot leaves stays the killer's alone, unless its plan says otherwise.
@@ -505,7 +507,11 @@ export class PlayerDeathTask extends Task {
      * hook's event, or just { player, killer }: a plugin with death loot of its own (repair coins, ether, fees) drops it here.
      */
     public static dropLoot(death: { player: Player; killer?: Player | null; location?: Location; area?: PrivateArea | null },
-        item: Item, options: { goesGlobal?: boolean } = {}): void {
+        item: Item, options: { goesGlobal?: boolean; despawnDelay?: number } = {}): void {
+        // With no player to take it, it lies with the rest of what the death drops, for as long.
+        if (!PlayerDeathTask.hasPlayerKiller(death.player, death.killer) && PlayerDeathTask.costsAsPvp(death.player, death.killer)) {
+            options = { ...PlayerDeathTask.dropOptions(death.player, death.killer, item), ...options };
+        }
         const at = death.location ?? death.player.getLocation();
         // What a bot leaves after killing a bot stays the killer's alone, whichever plugin drops it, unless the caller or its plan says otherwise.
         const settled = options.goesGlobal === undefined && PlayerDeathTask.staysWithBot(death.player, death.killer) ? { ...options, goesGlobal: false } : options;
@@ -574,15 +580,39 @@ export class PlayerDeathTask extends Task {
         return query.level;
     }
 
+    private static hasPlayerKiller(player: Player, killer: Player | null | undefined): boolean {
+        return !!killer && killer !== player && killer.isPlayer?.() !== false;
+    }
+
+    /** `player-death:drop-options` { player, killer, item, options }: how long what a death drops lies there (`despawnDelay`). */
+    private static dropOptions(player: Player, killer: Player | null | undefined, item: Item): { despawnDelay?: number } {
+        const options: { despawnDelay?: number } = {};
+        PluginManager.emitCustomEvent("player-death:drop-options", { player, killer: killer ?? null, item, options });
+        return options;
+    }
+
+    /**
+     * Whether a death costs its items as a kill by another player does: such a kill, wherever it is, or a death to no
+     * player that its content counts as one (`player-death:counts-as-pvp` { player, pvp }: the Revenant Caves). Nobody takes
+     * the loot of the second kind: it is the victim's (`lootOwner`) until it shows to everyone.
+     */
+    public static costsAsPvp(player: Player, killer: Player | null | undefined): boolean {
+        if (PlayerDeathTask.hasPlayerKiller(player, killer)) return true;
+        const query = { player, pvp: false };
+        PluginManager.emitCustomEvent("player-death:counts-as-pvp", query);
+        return query.pvp;
+    }
+
     /**
      * Whether a death is a dangerous PvP one, which the items that break, split or lose their ether to a player killer
      * ask (docs/items-kept-on-death.md, "Which deaths are PvP deaths"): killed by another player, on Wilderness or
-     * PvP-world ground (`Wilderness.isIn`) or on ground its content claims (`player-death:pvp-ground`). Only the victim's
-     * tile counts: a killer who leaves during the death animation does not undo the loss.
+     * PvP-world ground (`Wilderness.isIn`) or on ground its content claims (`player-death:pvp-ground`), or a death to no
+     * player that counts as one (`costsAsPvp`). Only the victim's tile counts: a killer who leaves during the death
+     * animation does not undo the loss.
      */
     public static isPvpDeath(player: Player, killer: Player | null | undefined,
         location: Location | null | undefined = player.getLocation()): boolean {
-        if (!killer || killer === player || killer.isPlayer?.() === false) return false;
+        if (!PlayerDeathTask.hasPlayerKiller(player, killer)) return PlayerDeathTask.costsAsPvp(player, killer);
         return Wilderness.isInLocation(location) || PlayerDeathTask.claimedPvpLevel(player, location) != null;
     }
 

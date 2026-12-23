@@ -753,8 +753,9 @@ function maxCapeDeathAmmo(event) {
   store(player, null);
 }
 
+/** By another player, or a death that costs what one does (PlayerDeathTask.costsAsPvp). */
 function killedByPlayer({ player, killer }) {
-  return Boolean(killer) && killer !== player && killer.isPlayer?.() === true;
+  return PlayerDeathTask.costsAsPvp(player, killer);
 }
 
 /**

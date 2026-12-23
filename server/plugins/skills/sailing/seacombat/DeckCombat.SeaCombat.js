@@ -22,7 +22,8 @@ const CANT_REACH = "I can't reach that!";
 const FACILITY_LINE_RANGE = 10;
 
 function atHelm(player) {
-  return common.core().BoatManager.getBoatAboard(player)?.helmPlayerId === player.getIndex();
+  const boat = common.core().BoatManager.getBoatAboard(player);
+  return !!boat && boat.helmPlayerId === player.getIndex();
 }
 
 function atFacility(player) {

@@ -523,7 +523,8 @@ function strike(npc, player, style, maxHit, delay, { prayable = true, prayerMult
 
 /**
  * Walks a player tile by tile (one a tick, through anything) to `destination` with a walk
- * animation, as the Agility plugin crosses tightropes; then `done()`.
+ * animation, as the Agility plugin crosses tightropes; then `done(true)`. The walk belongs to the area it began in: it
+ * ends where the player is, with `done(false)`, once they are out of that area or no longer on their way.
  */
 function balanceWalk(player, destination, walkAnimation, done) {
   const { Flag, Direction, Location } = core();
@@ -531,6 +532,12 @@ function balanceWalk(player, destination, walkAnimation, done) {
     player.setSkillAnimation(id);
     player.getUpdateFlag().flag(Flag.APPEARANCE);
   };
+  const area = player.getPrivateArea?.() ?? null;
+  const tilesLeft = () => {
+    const at = player.getLocation();
+    return Math.max(Math.abs(destination.getX() - at.getX()), Math.abs(destination.getY() - at.getY()));
+  };
+  let left = tilesLeft();
   player.getMovementQueue().reset();
   setRender(walkAnimation);
   player.__coxBalancing = true;
@@ -538,12 +545,15 @@ function balanceWalk(player, destination, walkAnimation, done) {
     const at = player.getLocation();
     const dx = Math.sign(destination.getX() - at.getX());
     const dy = Math.sign(destination.getY() - at.getY());
-    if ((dx === 0 && dy === 0) || !player.isRegistered?.() || player.getHitpoints() <= 0) {
+    const onTheWay = player.isRegistered?.() && player.getHitpoints() > 0
+      && (player.getPrivateArea?.() ?? null) === area && at.getZ() === destination.getZ() && tilesLeft() <= left;
+    if ((dx === 0 && dy === 0) || !onTheWay) {
       setRender(-1);
       player.__coxBalancing = false;
-      done?.();
+      done?.(onTheWay === true);
       return false;
     }
+    left--;
     player.setLocation(new Location(at.getX() + dx, at.getY() + dy, at.getZ()));
     player.setWalkingDirection(Direction.fromDeltas(dx, dy));
     player.getMovementQueue().handleRegionChange();

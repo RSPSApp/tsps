@@ -11,6 +11,7 @@
  * The room is shared, but each player's knight is an owner-only spawn, so two players can use it
  * at once without seeing or attacking each other's wave.
  */
+const { died } = require("../../world/Landing");
 const Common = require("./Common.KnightWaves");
 
 /** player -> { npc } while they are in a wave. */
@@ -225,7 +226,7 @@ function handleTrainingDoorToggle(request) {
   const start = player.getLocation();
   const from = [start.getX(), start.getY(), start.getZ()];
   Common.later(1, () => {
-    if (player.isRegistered?.() === false) return;
+    if (player.isRegistered?.() === false || died(player)) return;
     const here = player.getLocation();
     // Do not carry a player who moved or left the room after clicking.
     if (here.getX() !== from[0] || here.getY() !== from[1] || here.getZ() !== from[2] || Common.inRoom(player) !== inside) return;

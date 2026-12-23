@@ -19,6 +19,7 @@
 const Shared = require("./Shared.Tempoross");
 const { Cove } = require("./Cove.Tempoross");
 const { Fight } = require("./Fight.Tempoross");
+const { died, onTheWay } = require("../../world/Landing");
 
 const { DATA, LOC, INTERFACE, LOBBY_HUD, JINGLE, SOUND, ANIM } = Shared;
 const LOBBY = DATA.lobby;
@@ -120,7 +121,7 @@ function climbLadder(player, after) {
   player.getMovementQueue().reset();
   Shared.later(player, 1, () => Shared.animate(player, ANIM.LADDER));
   Shared.later(player, 2, () => {
-    if (player.isRegistered()) after();
+    if (player.isRegistered() && !died(player)) after();
   });
 }
 
@@ -171,6 +172,7 @@ function soloStart({ player, objectId }) {
 function depart(players) {
   const crew = players.filter((player) => player.isRegistered());
   if (crew.length === 0) return;
+  const onWay = new Map(crew.map((player) => [player, onTheWay(player)]));
   for (const player of crew) {
     lobby.aboard.delete(player);
     Shared.spam(player, "The Spirit Anglers weigh anchor and sail you out to face Tempoross.");
@@ -180,7 +182,9 @@ function depart(players) {
     Shared.fade(player, true);
   }
   Shared.later(lobby, SAIL_TICKS, () => {
-    const sailing = crew.filter((player) => player.isRegistered());
+    const present = crew.filter((player) => player.isRegistered());
+    const sailing = present.filter((player) => onWay.get(player)());
+    for (const player of present) if (!sailing.includes(player)) Shared.fade(player, false);
     if (sailing.length === 0) return;
     const cove = new Cove();
     sailing.forEach((player, index) => cove.arrive(player, index));
@@ -205,6 +209,7 @@ function ferry(player, tile, arrive) {
   Shared.fade(player, true);
   Shared.later(player, FERRY_TICKS, () => {
     if (!player.isRegistered()) return;
+    if (died(player)) return void Shared.fade(player, false);
     player.moveTo(Shared.loc(tile));
     arrive();
     player.getPacketSender().sendJingle(JINGLE.BOAT, 0);

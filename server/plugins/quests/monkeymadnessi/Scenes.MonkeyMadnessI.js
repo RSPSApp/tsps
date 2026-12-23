@@ -18,6 +18,7 @@
  * `wait`, and the transcript's `end` step closes the scene.
  */
 const { createQuestScenes } = require("../QuestScenes");
+const { died } = require("../../world/Landing");
 const CameraShake = require("../../interface/CameraShake.plugin");
 
 const SCENE_EXIT_ATTRIBUTE = "monkey-madness-i:scene-exit";
@@ -211,12 +212,15 @@ module.exports = function createMonkeyMadnessScenes(api, { hangar }) {
     holdStill(player, true);
     Scenes.fade(player, true);
     Scenes.later(player, teleportTicks, () => {
-      player.moveTo(to);
-      landed?.();
+      const alive = !died(player);
+      if (alive) {
+        player.moveTo(to);
+        landed?.();
+      }
       Scenes.later(player, fadeInTicks, () => {
         Scenes.fade(player, false);
         holdStill(player, false);
-        arrived?.();
+        if (alive) arrived?.();
       });
     });
     return true;
@@ -231,8 +235,10 @@ module.exports = function createMonkeyMadnessScenes(api, { hangar }) {
     sender.sendInterface(GLIDER_MAP);
     Scenes.fade(player, true, FLIGHT_CYCLES, 255, FLIGHT_COLOUR);
     Scenes.later(player, 1, () => {
-      player.moveTo(to);
-      landed?.();
+      if (!died(player)) {
+        player.moveTo(to);
+        landed?.();
+      }
       Scenes.later(player, FADE_TICKS, () => {
         Scenes.fade(player, false, FLIGHT_CYCLES, 255, FLIGHT_COLOUR);
         if (player.getInterfaceId?.() === GLIDER_MAP) sender.closeInterface(GLIDER_MAP);

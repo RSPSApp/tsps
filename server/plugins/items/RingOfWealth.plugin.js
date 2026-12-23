@@ -325,7 +325,8 @@ module.exports = {
       if (!ring || !isRingOfWealth(ring.getId()) || isImbuedRingOfWealth(ring.getId())) {
         return;
       }
-      event.handled = imbue(event.player, ring);
+      event.handled = true;
+      imbue(event.player, ring);
     });
 
     api.onPlayerDeathItemDrop((event) => removeImbueOnDeath(event, itemOnGroundManager));

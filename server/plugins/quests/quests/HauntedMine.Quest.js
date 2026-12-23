@@ -1,3 +1,4 @@
+const { landing } = require("../../world/Landing");
 const { hasKey } = require("../../items/KeyAvailability");
 /**
  * Haunted Mine (members).
@@ -974,8 +975,8 @@ module.exports = function registerHauntedMineQuest(api) {
     player.performAnimation(new Animation(CLIMB_CART_ANIMATION, CLIMB_CART_ANIMATION_DELAY));
     player.getPacketSender().sendSound(CLIMB_CART_SOUND, 1, CLIMB_CART_SOUND_DELAY);
     player.getMovementQueue().setBlockMovement(true).reset();
-    TaskManager.submit(new ForceMovementTask(player, 1, new ForceMovement(from.clone(), delta,
-      CLIMB_CART_EXACT_MOVE.start, CLIMB_CART_EXACT_MOVE.end, direction, -1)));
+    TaskManager.submit(landing(new ForceMovementTask(player, 1, new ForceMovement(from.clone(), delta,
+      CLIMB_CART_EXACT_MOVE.start, CLIMB_CART_EXACT_MOVE.end, direction, -1)), player));
     Scenes.later(player, CLIMB_CART_TICKS, () => player.getMovementQueue().setBlockMovement(false));
   }
 

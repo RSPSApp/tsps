@@ -191,6 +191,22 @@ test("a player moved away while his last line is up stays there", async (t) => {
   }
 });
 
+test("his stepping aside while his last line is up doesn't stop the trip, a corner tile included", async (t) => {
+  for (const [end, to] of [[VARROCK, FORTIS], [FORTIS, VARROCK]]) {
+    const [x, y, z] = end.npcAt;
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [1, 1], [-1, 1]]) {
+      const f = visitor(t, end);
+      await answer(f, YES);
+      f.regulus.moveTo(new h.core.Location(x + dx, y + dy, z));
+      h.tick(f);
+      await h.continueLine(f);
+      h.ticks(f, 12);
+      assert.deepEqual(where(f), to.landing, `${end.npc} aside by ${dx},${dy}`);
+      assert.equal(f.messages.some(({ text }) => text === "I can't reach that!"), false);
+    }
+  }
+});
+
 test("dying while his last line is up ends the trip", async (t) => {
   const f = visitor(t, VARROCK);
   await answer(f, YES);

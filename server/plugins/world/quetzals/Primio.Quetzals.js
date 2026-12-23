@@ -145,17 +145,22 @@ function agreeToTrip(event) {
   };
 }
 
+/** He can wander a tile or two while his last line is up, once somebody else has talked to him. */
+const STILL_WITH_HIM = 3;
+
 /**
- * The last click as one on his Travel option: a stun or a hold refuses it in the same way. Ours: a player who has been
- * moved away from him since isn't walked back, as Travel would do.
+ * The last click as one on his Travel option: it walks up to him if he has stepped aside, and a stun or a hold refuses
+ * it in the same way. Ours: a player who has been moved further away isn't walked back, as Travel would do.
  */
 function travelBeside(player, npc, npcId) {
   if (!npc || player.busy()) return;
-  if (!Common.core.PathFinder.reachedEntity(player, npc)) {
+  if (!player.getLocation().isWithinDistance(npc.getLocation(), STILL_WITH_HIM)) {
     player.sendMessage("I can't reach that!");
     return;
   }
-  player.getMovementQueue().walkToEntity(npc, () => travel({ player, npcId }));
+  player.getMovementQueue().walkToEntity(npc, () => {
+    if (!player.busy()) travel({ player, npcId });
+  });
 }
 
 /** "Yes please." in his talk at either end, a quest's own menu included: the flight his Travel option gives. */

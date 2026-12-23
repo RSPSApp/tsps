@@ -15,7 +15,8 @@
  * by this runtime.
  */
 module.exports = function registerHazeelCultQuest(api) {
-  const { Item, Skill, Location, Animation, ItemIdentifiers, NpcIdentifiers, ObjectIdentifiers, CountdownTask, TaskManager } = api.core;
+  const { Item, Skill, Location, Animation, ItemIdentifiers, NpcIdentifiers, ObjectIdentifiers, CountdownTask, TaskManager, GameObject,
+    TimedObjectReplacementTask } = api.core;
   const ArriveDelay = require("../../objects/ArriveDelay");
   const { registerQuest, refreshQuestList, QUEST_POINTS_ATTRIBUTE } = require("../QuestRuntime");
   const { onTheWay } = require("../../world/Landing");
@@ -61,7 +62,11 @@ module.exports = function registerHazeelCultQuest(api) {
   const MANSION_BASEMENT_LADDER_ID = ObjectIdentifiers.LADDER_428; // 46717
   const BASEMENT_LADDER_ID = ObjectIdentifiers.LADDER_427; // 46716
   const HIDEOUT_CHEST_ID = ObjectIdentifiers.CHEST_178; // 46713
-  const HIDEOUT_CHEST_TICKS = 4;
+  // Both chests, live: the reach and its sound, and a tick later the find, with the open chest for two ticks.
+  const CHEST_REACH = new Animation(536, 10);
+  const CHEST_OPEN_TICKS = 2;
+  const HIDEOUT_CHEST_OPEN_ID = ObjectIdentifiers.CHEST_179; // 46714
+  const SCROLL_CHEST_OPEN_ID = 2857; // carnilleanopenchest, a transform parent without a name
   const CHEST_OPEN_SOUND = 52;
   const CHEST_CLOSE_SOUND = 51;
   const ITEM_FOUND_SOUND = 2582;
@@ -260,6 +265,7 @@ module.exports = function registerHazeelCultQuest(api) {
   const VARBIT_GIVEN_AMULET = 14776;
   // Scruffy (0), nothing (1), or his grave in place of the potted flower (2): NPC 11979 and loc 46904 go by it.
   const VARBIT_SCRUFFY = 14779;
+  const VARBIT_FOUND_ARMOUR = 14778;
   const VARBIT_GIVEN_SCROLL = 14780;
   const VARBIT_GIVEN_POISON = 14782;
   const MARK_GIVEN_ATTRIBUTE = "hazeel-cult:mark-given";
@@ -277,6 +283,7 @@ module.exports = function registerHazeelCultQuest(api) {
       : carnillean && alomoneHostile(player) ? 1 : 0);
     sender.sendVarbit(VARBIT_ALOMONE_MET, carnillean && (alomoneHostile(player) || stage >= STAGE_FINISHED_SIDE_TASK) ? 1 : 0);
     sender.sendVarbit(VARBIT_GIVEN_ARMOUR, carnillean && stage >= STAGE_RETURNED_ARMOUR ? 1 : 0);
+    sender.sendVarbit(VARBIT_FOUND_ARMOUR, carnillean && (stage >= STAGE_RETURNED_ARMOUR || has(player, ARMOUR)) ? 1 : 0);
     sender.sendVarbit(VARBIT_JONES_CUTSCENE, carnillean && stage >= STAGE_COMPLETE ? 1 : 0);
     sender.sendVarbit(VARBIT_POISON_SUCCESS, !carnillean && stage >= STAGE_POISONED_FOOD ? 1 : 0);
     sender.sendVarbit(VARBIT_GIVEN_AMULET, player.getAttribute(MARK_GIVEN_ATTRIBUTE) === true || has(player, HAZEEL_MARK) ? 1 : 0);
@@ -761,13 +768,49 @@ module.exports = function registerHazeelCultQuest(api) {
       player.sendMessage("The chest is locked. It looks like it needs a key.");
       return;
     }
-    if (player.getInventory().isFull?.() === true) {
-      player.sendMessage("You unlock the chest and find a scroll inside, but you don't have enough room to take it.");
-      return;
-    }
-    give(player, HAZEEL_SCROLL);
-    setStage(player, STAGE_RETURNED_ARMOUR);
-    player.sendMessage("You unlock the chest and find a scroll inside.");
+    searchChest(event, {
+      openId: SCROLL_CHEST_OPEN_ID,
+      itemId: HAZEEL_SCROLL,
+      found: "You unlock the chest and find a scroll inside.",
+      ready: () => quest.getStage(player) >= STAGE_FINISHED_SIDE_TASK && !quest.isComplete(player) && has(player, CHEST_KEY),
+      taken: () => { if (quest.getStage(player) < STAGE_RETURNED_ARMOUR) setStage(player, STAGE_RETURNED_ARMOUR); },
+    });
+  }
+
+  /**
+   * A chest with something in it (rsprox.com 27244c3571ca431f87a34e7dd54baf61 [6101-6104], d4cf049a51874054b417a1a712bddfcc
+   * [2337-2340]): the reach, and a tick later the item with its box, unless the player has left or no longer qualifies.
+   */
+  function searchChest({ player, object }, { openId, itemId, found, ready, taken }) {
+    ArriveDelay.afterArrival(api.core, player, () => {
+      const start = player.getLocation().clone();
+      player.performAnimation(CHEST_REACH);
+      player.getPacketSender().sendSound(CHEST_OPEN_SOUND, 1, 10);
+      TaskManager.submit(new CountdownTask(player, 1, () => {
+        if (player.isRegistered?.() === false || player.getHitpoints() <= 0 || !player.getLocation().equals(start)
+          || !ready() || has(player, itemId)) return;
+        openChest(object, openId);
+        player.getPacketSender().sendSound(CHEST_CLOSE_SOUND, 1, 45);
+        const { DialogueChainBuilder, ItemStatementDialogue } = api.core;
+        const box = (text) => player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new ItemStatementDialogue(0, itemId, text)));
+        // The Wiki's words for a full pack; no recording has one.
+        if (player.getInventory().isFull?.() === true) return void box(`${found.slice(0, -1)}, but you don't have enough room to take it.`);
+        give(player, itemId);
+        taken?.();
+        player.getPacketSender().sendSound(ITEM_FOUND_SOUND, 1, 0);
+        box(found);
+      }));
+    });
+  }
+
+  /** Chests standing open, by their loc id: two players at one chest open it once. */
+  const openChests = new Set();
+  function openChest(object, openId) {
+    if (!object?.getType || openChests.has(openId)) return;
+    openChests.add(openId);
+    const open = new GameObject(openId, object.getLocation(), object.getType(), object.getFace(), object.getPrivateArea());
+    TaskManager.submit(new TimedObjectReplacementTask(object, open, CHEST_OPEN_TICKS, true));
+    TaskManager.submit(new CountdownTask(open, CHEST_OPEN_TICKS, () => openChests.delete(openId)));
   }
 
   /**
@@ -929,25 +972,13 @@ module.exports = function registerHazeelCultQuest(api) {
       player.sendMessage("You search the chest but find nothing.");
       return;
     }
-    if (player.getInventory().isFull?.() === true) {
-      player.sendMessage("You search the chest and find some armour, but you don't have enough room to take it.");
-      return;
-    }
-    // Capture 106134 [17853-17857]: chest sounds, then the armour and its item box four ticks on.
-    player.getPacketSender().sendSound(CHEST_OPEN_SOUND, 1, 10);
-    TaskManager.submit(new CountdownTask(player, HIDEOUT_CHEST_TICKS, () => {
-      if (player.isRegistered?.() === false || has(player, ARMOUR)) return;
-      // The bag can fill during the four ticks: check it again where the armour is given.
-      if (player.getInventory().isFull?.() === true) {
-        player.sendMessage("You search the chest and find some armour, but you don't have enough room to take it.");
-        return;
-      }
-      give(player, ARMOUR);
-      player.getPacketSender().sendSound(CHEST_CLOSE_SOUND, 1, 45).sendSound(ITEM_FOUND_SOUND, 1, 0);
-      const { DialogueChainBuilder, ItemStatementDialogue } = api.core;
-      player.getDialogueManager().startDialogues(
-        new DialogueChainBuilder().add(new ItemStatementDialogue(0, ARMOUR, "You find some armour in the chest.")));
-    }));
+    searchChest(event, {
+      openId: HIDEOUT_CHEST_OPEN_ID,
+      itemId: ARMOUR,
+      found: "You find some armour in the chest.",
+      ready: () => side(player) === SIDE_CARNILLEAN && quest.getStage(player) >= STAGE_FINISHED_SIDE_TASK && !quest.isComplete(player),
+      taken: () => syncAuxiliaryState(player),
+    });
   }
 
   /** Clivet rides off on the raft after the player refuses him; he does not come back. */

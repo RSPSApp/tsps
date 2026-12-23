@@ -658,6 +658,8 @@ export interface PluginCanUnequipEvent {
   slot: number;
   item: any;
   allow: boolean | null;
+  /** The item whose Wield or Wear pushes this one off; null when it is only taken off. */
+  replacement: any;
 }
 
 export interface PluginPlayerDeathEvent {

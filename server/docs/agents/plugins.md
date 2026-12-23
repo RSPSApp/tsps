@@ -350,6 +350,9 @@ started at startup (docs/player-sdk.md).
   too. Never message from one; refuse with `event.allow = false` and set `event.message` (sent
   once, on the player's own attack) or `event.response` (a `CanAttackResponse` name such as
   `"ALREADY_UNDER_ATTACK"`, which gets the core's own message and handling).
+- `onCanUnequip` is asked for every worn item about to leave its slot: a Remove, a deposit, and
+  an item pushed off by wearing another. `event.replacement` is the item taking its place, null
+  otherwise; read it when a swap should be allowed. `onCanEquip` judges the new item.
 - Keep changes incremental and isolated. Avoid large rewrites of core systems unless asked.
 - Removing a dead smoke script and its `package.json` entry is a welcome PR on its own:
   ~75 exist, none run in CI, and most have never run twice.

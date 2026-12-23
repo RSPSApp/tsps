@@ -409,7 +409,7 @@ export class PendingHit {
     }
 
     /**
-     * Changes what each splat rolled (a boss that takes half, a prayer that lets a third through) and
+     * Changes what each splat rolled (a boss that takes half, a prayer that lets a share through) and
      * cuts it to the target's health again, as OSRS does: the roll is reduced first. Reducing the
      * damage already cut to the health left would turn the 1 that finishes the target into a 0.
      * The splats of a cut hit share that health, so a later one can use what an earlier, now

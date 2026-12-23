@@ -12,7 +12,7 @@ const ARRIVAL = "As the cultist dies, Attala arrives in the chamber...";
 
 before(async () => {
   h.key = "the_final_dawn";
-  await h.setup([[1362, 9513], [1375, 9537], [1373, 9664], [1345, 9590], [1236, 3105]], { definitions: true });
+  await h.setup([[1362, 9513], [1375, 9537], [1373, 9664], [1345, 9590], [1236, 3105], [1440, 9549]], { definitions: true });
 });
 after(() => h.teardown());
 
@@ -34,6 +34,28 @@ function present(f) {
     return true;
   }).length;
 }
+function kill(f) {
+  for (const npc of [LUCIUS, CHIMALLI].map((id) => own(f, id))) {
+    npc.getCombat().addDamage(f.player, npc.getHitpoints());
+    npc.setHitpoints(0);
+    h.tick(f);
+  }
+}
+/** The box about her arrival has been shown (its text goes to the chat too, as on live). */
+const heard = (f) => f.messages.some(({ text }) => text === ARRIVAL);
+/** The player's save, read back from its file format by a new login. */
+function relogin(t, f) {
+  const { PlayerSave } = require("../dist/game/entity/impl/player/persistence/PlayerSave");
+  const { JsonPlayerPersistence } = require("../plugins/persistence/JsonPlayerPersistence.plugin");
+  const codec = new JsonPlayerPersistence();
+  const text = JSON.stringify(PlayerSave.fromPlayer(f.player), codec.replacer.bind(codec));
+  h.PM.emitPlayerLogout({ player: f.player, username: f.player.getUsername() });
+  const next = h.actor(t, { at: [3222, 3218, 0], done: [] });
+  codec.hydratePlayerSave(JSON.parse(text, codec.reviver.bind(codec))).applyToPlayer(next.player);
+  h.PM.emitPlayerLogin({ player: next.player, username: next.player.getUsername() });
+  h.ticks(next, 4);
+  return next;
+}
 async function talkToAttala(f) {
   await f.connection.dispatch([{ type: "npc_option", index: own(f, 14340).getIndex(), clickType: 1 }]);
   for (let i = 0; i < 25 && !h.shown(f); i++) h.tick(f);
@@ -53,16 +75,20 @@ test("the twins' fight ends with Attala and her guards in the chamber, and a tal
   await click(f, ENTRANCE, 1375, 9537);
   h.ticks(f, 6);
   assert.equal(present(f), 0);
-  for (const npc of [LUCIUS, CHIMALLI].map((id) => own(f, id))) {
-    npc.getCombat().addDamage(f.player, npc.getHitpoints());
-    npc.setHitpoints(0);
-    h.ticks(f, 1);
+  f.messages.length = 0;
+  kill(f);
+  for (let i = 0; i < 25 && !heard(f); i++) h.tick(f);
+  // The box is up as the screen goes dark; the group and the player's place come three ticks later, its continue at four.
+  assert.ok(heard(f), "the box");
+  assert.equal(h.stage(f), 44, "the kill is saved at once");
+  const opened = f.tick, seen = {};
+  for (let i = 0; i < 8; i++) {
+    if (present(f) === 4) seen.group ??= f.tick - opened;
+    if (String(at(f)) === "1362,9511,0") seen.place ??= f.tick - opened;
+    if (h.shown(f)?.text === ARRIVAL) seen.next ??= f.tick - opened;
+    h.tick(f);
   }
-  for (let i = 0; i < 25 && !h.shown(f); i++) h.tick(f);
-  assert.equal(h.shown(f)?.text, ARRIVAL);
-  assert.equal(h.stage(f), 44);
-  assert.deepEqual(at(f), [1362, 9511, 0]);
-  assert.equal(present(f), 4);
+  assert.deepEqual(seen, { group: 3, place: 3, next: 4 });
   h.ticks(f, 6);
   assert.equal(h.shown(f)?.text, ARRIVAL, "the fade leaves the line up");
   await h.continueLine(f);
@@ -73,6 +99,53 @@ test("the twins' fight ends with Attala and her guards in the chamber, and a tal
   assert.match((await talkToAttala(f)).text, /^There you are/);
   await finish(f);
   assert.ok(own(f, SERVIUS_TEKLAN), "Servius waits in Tal Teklan");
+});
+
+/** The fight won, `ticks` after the screen starts to go dark. */
+async function inTheDark(t, ticks) {
+  const f = actor(t, 43, [1375, 9538, 0]);
+  h.ticks(f, 3);
+  await click(f, ENTRANCE, 1375, 9537);
+  h.ticks(f, 6);
+  f.messages.length = 0;
+  kill(f);
+  for (let i = 0; i < 25 && !heard(f); i++) h.tick(f);
+  h.ticks(f, ticks);
+  return f;
+}
+
+test("a logout in the dark: the kill is kept, and Attala is there at the next login", async (t) => {
+  for (const ticks of [0, 1, 2, 3, 4]) {
+    const f = relogin(t, await inTheDark(t, ticks));
+    assert.equal(h.stage(f), 44, `after ${ticks}`);
+    assert.equal(present(f), 4, `after ${ticks}`);
+    assert.match((await talkToAttala(f)).text, /^There you are/);
+    await finish(f);
+  }
+});
+
+test("a player who gets out in the dark is not fetched back, and the talk does not follow", async (t) => {
+  for (const ticks of [0, 1, 2]) {
+    const f = await inTheDark(t, ticks);
+    f.player.moveTo(new h.core.Location(3222, 3218, 0));
+    h.ticks(f, 10);
+    assert.deepEqual(at(f), [3222, 3218, 0]);
+    assert.equal(h.shown(f), null, "no talk in Lumbridge");
+    assert.equal(h.stage(f), 44);
+    assert.equal(present(f), 4);
+  }
+});
+
+test("Attala in Cam Torum keeps her own talk at stage 44", async (t) => {
+  const f = actor(t, 44, [1440, 9548, 1]);
+  const attala = h.spawn(f, 13099, [1440, 9549, 1]);
+  h.ticks(f, 3);
+  await f.connection.dispatch([{ type: "npc_option", index: attala.getIndex(), clickType: 1 }]);
+  for (let i = 0; i < 12 && !h.shown(f); i++) h.tick(f);
+  assert.match(h.shown(f).text, /^Hello there/);
+  await h.converse(f, async () => {});
+  h.ticks(f, 6);
+  assert.equal(h.stage(f), 44);
 });
 
 test("a player at stage 44 can leave by the symbol, and comes back through the Ancient Prison to finish the talk", async (t) => {

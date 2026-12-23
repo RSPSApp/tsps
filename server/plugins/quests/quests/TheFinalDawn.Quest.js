@@ -1069,7 +1069,7 @@ module.exports = function registerTheFinalDawnQuest(api) {
       syncTracked(player, "lucius", null);
     }
     for (const [key, [id, x, y]] of Object.entries(CHAMBER_GROUP)) {
-      syncTracked(player, key, stage === STAGE_TWINS ? { id, x, y, z: 0, face: 1, wanderRadius: 0 } : null);
+      syncTracked(player, key, stage === STAGE_TWINS && !groupArriving.has(player) ? { id, x, y, z: 0, face: 1, wanderRadius: 0 } : null);
     }
     // A saved stage-62 fight resumes with the captured Metzli actor; spawnMetzli is idempotent.
     if (stage === STAGE_METZLI) spawnMetzli(player);
@@ -1329,6 +1329,9 @@ module.exports = function registerTheFinalDawnQuest(api) {
     return false;
   }
 
+  /** Players for whom the screen is going dark after the twins' fight: Attala and her guards are not there yet. */
+  const groupArriving = new WeakSet();
+
   function talkAttala(event) {
     const npcId = npcIdOf(event);
     if (!ATTALA_IDS.has(npcId)) return false;
@@ -1358,7 +1361,8 @@ module.exports = function registerTheFinalDawnQuest(api) {
       play(player, npcId, "dwarven-traitor-talking-to-servius-or-attala-2");
       return true;
     }
-    if (stage === STAGE_TWINS) {
+    // The chamber's own (a click on 14340 arrives as the form the player sees, 14339): Cam Torum's keeps her usual talk.
+    if (stage === STAGE_TWINS && (npcId === ATTALA_CHAMBER_ID || npcId === NpcIdentifiers.ATTALA_4)) {
       // Talked to again she starts at "There you are" (1162 tick 9441), without the line about her arrival.
       play(player, ATTALA_CHAMBER_ID, "interlopers-in-neypotzli-upon-defeating-lucius-and-chimalli",
         (steps) => steps.filter((step) => step.id !== ACTION_TWINS_DEFEATED));
@@ -3101,16 +3105,25 @@ module.exports = function registerTheFinalDawnQuest(api) {
     if (npcId === CHIMALLI_ID || npcId === LUCIUS_ID) {
       if (stage !== STAGE_TWINS_FIGHT) return;
       if (ownedNpcAlive(player, new Set([CHIMALLI_ID, LUCIUS_ID]))) return;
-      // 3128 ticks 2050-2055: the screen goes dark, and Attala, her guards and the player have their places when it clears.
+      // 3128 ticks 2051-2055, 1162 ticks 9434-9438: the box opens as the screen goes dark, the group and the player have
+      // their places three ticks later, and a tick after that the screen clears and the box can be continued.
       // The stage is set at once, so nobody has to fight again after a logout in the dark.
+      groupArriving.add(player);
       setStage(player, STAGE_TWINS);
+      const fell = player.getHitpoints() <= 0;
       fadedStep(player, () => {
+        groupArriving.delete(player);
+        ensureQuestNpcs(player);
         // Nobody who fell with the last of the pair, or got out in the dark, is fetched back.
         const at = player.getLocation();
-        if (player.getHitpoints() <= 0 || Math.abs(at.getX() - 1363) > 20 || Math.abs(at.getY() - 9515) > 20) return;
+        if (fell || player.getHitpoints() <= 0) return;
+        if (Math.abs(at.getX() - 1363) > 20 || Math.abs(at.getY() - 9515) > 20) {
+          player.getPacketSender().sendInterfaceRemoval();
+          return;
+        }
         player.moveTo(new Location(CHAMBER_TALK_TILE.x, CHAMBER_TALK_TILE.y, CHAMBER_TALK_TILE.z));
-        play(player, ATTALA_CHAMBER_ID, "interlopers-in-neypotzli-upon-defeating-lucius-and-chimalli");
       }, 3);
+      if (!fell) play(player, ATTALA_CHAMBER_ID, "interlopers-in-neypotzli-upon-defeating-lucius-and-chimalli");
     }
   }
 
@@ -3378,7 +3391,7 @@ module.exports = function registerTheFinalDawnQuest(api) {
         return;
       case ACTION_TWINS_DEFEATED:
         if (!ATTALA_IDS.has(npcId)) return;
-        event.box = { statement: true }; // the stage is set as the last of the pair dies
+        event.box = { statement: true, holdTicks: 4 }; // the stage is set as the last of the pair dies
         return;
       case ACTION_ATTALA_DEPARTS:
         if (!ATTALA_IDS.has(npcId)) return;

@@ -203,7 +203,8 @@ function player() {
     getSkillManager: () => ({ addExperiences: (skill, amount) => xp.push([skill.getIndex(), amount]),
       getCombatLevel: () => 3, getCurrentLevel: () => 99, getMaxLevel: skill => p.levels[skill.getIndex()] ?? 99 }),
     getLocation: () => p.loc, moveTo: loc => { p.loc = loc; }, getUsername: () => 'Q055', getDisplayName: () => 'Q055',
-    getMovementQueue: () => ({ setBlockMovement(blocked) { p.blocked = blocked; return this; }, reset() { return this; } }),
+    getMovementQueue: () => ({ setBlockMovement(blocked) { p.blocked = blocked; return this; }, reset() { return this; }, didMovePreviousCycle: () => false }),
+    getHitpoints: () => 99, isDyingReturn: () => false, performAnimation: noop, getPrivateArea: () => null,
     sendMessage: text => p.messages.push(text), isRegistered: () => true, isPlayerBot: () => false,
     // QuestScenes (the arrest scene): area, cutscene and side-tab hooks.
     area: null, getArea: () => p.area, setArea: area => { p.area = area; }, setLocation: loc => { p.loc = loc; },
@@ -678,7 +679,8 @@ test('earned Hazeel auxiliary state replays native poison checkpoint and preserv
   const h = harness(), p = player();
   const ids = { HAZEELCULT_CLIVET_LOCATION: 14769, HAZEELCULT_ALOMONE_VIS: 14770,
     HAZEELCULT_GIVEN_ARMOUR: 14772, HAZEELCULT_JONES_CUTSCENE: 14773,
-    HAZEELCULT_POISON_SUCCESS: 14775, HAZEELCULT_GIVEN_AMULET: 14776, HAZEELCULT_GIVEN_SCROLL: 14780 };
+    HAZEELCULT_POISON_SUCCESS: 14775, HAZEELCULT_GIVEN_AMULET: 14776, HAZEELCULT_GIVEN_SCROLL: 14780,
+    CARNILLEAN_DOG_VIS: 14779, HAZEELCULT_GIVEN_POISON: 14782 };
   for (const [name, id] of Object.entries(ids)) assert.equal(CacheDefinitions.getVarbitId(name.toLowerCase()), id);
   p.attrs.set('quest.hazeel_cult.stage', 4);
   p.attrs.set('quest.hazeel_cult.side', 1);

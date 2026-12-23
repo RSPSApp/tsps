@@ -25,6 +25,7 @@ Both endings completed on fresh accounts: the Carnillean side against live captu
 - **fixed** Hazeel ending fell through to "Nope, sorry." after the scroll hand-in.
 - **fixed** (review) The arrest scene now runs through QuestScenes: closing or replacing the chat, logging out or leaving the floor ends it and restores the camera, controls and side tabs. Its tiles follow the rebuild's zone table (+7992/+12600): player at (2574,3269,1), camera (2567,3273) looking at (2571,3268). It now sends cutscene_status, minimap_state and the side tabs; hidelocops has no packet here, so the cupboard refuses clicks during the scene instead.
 - **fixed** (review) Cupboard Open/Shut are `loc-swaps.json` rows (Open: anim and sound at tick 2, swap at tick 3, from 2 recordings; Shut: op 2 from the cache options, no recording). The hideout chest checks the bag again when it gives the armour.
+- **fixed** Clivet's poison and amulet and the pour were chat lines, and Scruffy was not in the world. Live has item boxes for all three; the pour brings stage 5, sounds 3120 (three loops) and 2401 on the same tick (rsprox.com d4cf049a51874054b417a1a712bddfcc ticks 1701, 1780 and 2076). Scruffy (NPC 11979 at 2562,3278) goes with it, and Alomone's last line puts his grave where the potted flower is: `carnillean_dog_vis` 0, 1, 2 (ticks 1780 and 2151). A second poison gets the Wiki's "You've already done enough poisoning."
 
 - **fixed** Post-quest Alomone and Jones were unavailable; fixed and natively verified.
 - **fixed** Upstairs door/wall and chest needed a shared-world ownership fix.

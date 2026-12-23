@@ -16,6 +16,7 @@
  */
 module.exports = function registerHazeelCultQuest(api) {
   const { Item, Skill, Location, Animation, ItemIdentifiers, NpcIdentifiers, ObjectIdentifiers, CountdownTask, TaskManager } = api.core;
+  const ArriveDelay = require("../../objects/ArriveDelay");
   const { registerQuest, refreshQuestList, QUEST_POINTS_ATTRIBUTE } = require("../QuestRuntime");
   const { onTheWay } = require("../../world/Landing");
 
@@ -43,6 +44,9 @@ module.exports = function registerHazeelCultQuest(api) {
   ]);
 
   const POISON_RANGE_ID = ObjectIdentifiers.RANGE;
+  const SOUP_SOUND = 3120;
+  const SOUP_SOUND_LOOPS = 3;
+  const POUR_SOUND = 2401;
   const EVIDENCE_CUPBOARD_IDS = [ObjectIdentifiers.CUPBOARD_22, ObjectIdentifiers.CUPBOARD_23];
   const VALVE_IDS = [
     ObjectIdentifiers.SEWER_VALVE,
@@ -253,7 +257,10 @@ module.exports = function registerHazeelCultQuest(api) {
   const VARBIT_JONES_CUTSCENE = 14773;
   const VARBIT_POISON_SUCCESS = 14775;
   const VARBIT_GIVEN_AMULET = 14776;
+  // Scruffy (0), nothing (1), or his grave in place of the potted flower (2): NPC 11979 and loc 46904 go by it.
+  const VARBIT_SCRUFFY = 14779;
   const VARBIT_GIVEN_SCROLL = 14780;
+  const VARBIT_GIVEN_POISON = 14782;
   const MARK_GIVEN_ATTRIBUTE = "hazeel-cult:mark-given";
   const ALOMONE_HOSTILE_ATTRIBUTE = "hazeel-cult:alomone-hostile";
 
@@ -268,7 +275,9 @@ module.exports = function registerHazeelCultQuest(api) {
     sender.sendVarbit(VARBIT_JONES_CUTSCENE, carnillean && stage >= STAGE_COMPLETE ? 1 : 0);
     sender.sendVarbit(VARBIT_POISON_SUCCESS, !carnillean && stage >= STAGE_POISONED_FOOD ? 1 : 0);
     sender.sendVarbit(VARBIT_GIVEN_AMULET, player.getAttribute(MARK_GIVEN_ATTRIBUTE) === true || has(player, HAZEEL_MARK) ? 1 : 0);
+    sender.sendVarbit(VARBIT_SCRUFFY, carnillean || stage < STAGE_POISONED_FOOD ? 0 : stage < STAGE_FINISHED_SIDE_TASK ? 1 : 2);
     sender.sendVarbit(VARBIT_GIVEN_SCROLL, !carnillean && stage >= STAGE_COMPLETE ? 1 : 0);
+    sender.sendVarbit(VARBIT_GIVEN_POISON, !carnillean && (stage >= STAGE_POISONED_FOOD || has(player, POISON)) ? 1 : 0);
   }
 
   function setStage(player, stage) {
@@ -452,12 +461,15 @@ module.exports = function registerHazeelCultQuest(api) {
     }
     if (kind === "message" && MESSAGE_ITEMS.has(stepId)) {
       const itemId = MESSAGE_ITEMS.get(stepId);
+      // Every one of them is an item box (rsprox.com d4cf049a51874054b417a1a712bddfcc [1701, 2076]).
+      event.box = { items: [itemId] };
       if (!has(player, itemId) && player.getInventory().isFull?.() !== true) {
         give(player, itemId);
         if (itemId === HAZEEL_MARK && has(player, HAZEEL_MARK)) {
           setAttr(player, MARK_GIVEN_ATTRIBUTE, true);
           syncAuxiliaryState(player);
         }
+        if (itemId === POISON) syncAuxiliaryState(player);
         if (itemId === HAZEEL_SCROLL && side(player) === SIDE_HAZEEL
           && !quest.isComplete(player) && quest.getStage(player) < STAGE_RETURNED_ARMOUR) {
           setStage(player, STAGE_RETURNED_ARMOUR);
@@ -488,19 +500,30 @@ module.exports = function registerHazeelCultQuest(api) {
     }
   }
 
-  /** Pouring the poison into the mansion range advances the Hazeel side. */
+  /** Pouring the poison into the mansion range advances the Hazeel side (d4cf049a51874054b417a1a712bddfcc [1779-1780]). */
   function handlePoisonRange(event) {
     if (event.objectId !== POISON_RANGE_ID || event.itemId !== POISON) return;
+    event.handled = true;
     const { player } = event;
-    if (side(player) !== SIDE_HAZEEL || quest.getStage(player) !== STAGE_CHOSEN_SIDE) {
-      player.sendMessage("You decide not to put poison in the food.");
-      event.handled = true;
+    if (side(player) === SIDE_HAZEEL && quest.getStage(player) >= STAGE_POISONED_FOOD) {
+      player.sendMessage("You've already done enough poisoning.");
       return;
     }
+    if (side(player) !== SIDE_HAZEEL || quest.getStage(player) !== STAGE_CHOSEN_SIDE) {
+      player.sendMessage("You decide not to put poison in the food.");
+      return;
+    }
+    ArriveDelay.afterArrival(api.core, player, () => pourPoison(player));
+  }
+
+  function pourPoison(player) {
+    if (side(player) !== SIDE_HAZEEL || quest.getStage(player) !== STAGE_CHOSEN_SIDE || !has(player, POISON)) return;
     take(player, POISON);
     setStage(player, STAGE_POISONED_FOOD);
-    player.sendMessage("You pour the poison into the bubbling food.");
-    event.handled = true;
+    player.getPacketSender().sendSoundEffect(SOUP_SOUND, SOUP_SOUND_LOOPS, 0).sendSoundEffect(POUR_SOUND, 1, 0);
+    const { DialogueChainBuilder, ItemStatementDialogue } = api.core;
+    player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(
+      new ItemStatementDialogue(0, POISON, "You pour the poison into the pot and it dissolves into the soup.")));
   }
 
   /**
@@ -1226,6 +1249,7 @@ module.exports = function registerHazeelCultQuest(api) {
   api.onObjectInteraction(handleRaft);
   api.onObjectInteraction(handleTravel);
   api.onObjectInteraction(handleHideoutChest);
+  ArriveDelay.ignoreInputWhenDue(api);
   api.onNpcDeath(handleNpcDeath);
   api.onZoneEnter(MANSION_ZONE, handleZoneEnter);
   api.onZoneEnter(SEWER_ZONE, handleZoneEnter);

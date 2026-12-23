@@ -21931,6 +21931,7 @@
   {"level":0,"name":"Bones","x":2562,"y":3319,"id":4576},
   {"level":0,"name":"Jimmy Dazzler","x":2562,"y":3320,"id":4589},
   {"level":0,"name":"Ceril Carnillean","x":2565,"y":3271,"id":1198},
+  {"level":0,"name":"Scruffy","x":2562,"y":3278,"id":11979,"direction":6,"wanderRadius":0},
   {"level":0,"name":"Philipe Carnillean","x":2565,"y":3273,"id":1201,"wanderRadius":2},
   {"level":0,"name":"Butler Jones","x":2569,"y":3272,"id":1203},
   {"level":0,"name":"Knight of Ardougne","x":2569,"y":3299,"id":8799},

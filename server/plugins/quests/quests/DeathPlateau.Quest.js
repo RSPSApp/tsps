@@ -884,10 +884,21 @@ module.exports = function registerDeathPlateauQuest(api) {
     startTranscript(api, player, TENZING_NPC_ID, "Death Plateau", "new-route-up-death-plateau-walking-far-enough-up-the-death-plateau-trail");
   }
 
+  /**
+   * Live tells the player on the tick after the step in, while they run on: five rsprox.com recordings, among them
+   * 617bcca175814499a883d0959ff2959c (in on tick 3521, told on 3522). The area sees them on the step's own tick first.
+   * A dying player is told nothing (ours; no public recording has a death there).
+   */
   function createScoutArea() {
+    const inside = new WeakSet();
     class ScoutArea extends api.core.Area {
-      postEnter(mobile) { if (mobile.isPlayer()) scoutPath(mobile.getAsPlayer()); }
-      process(mobile) { if (mobile.isPlayer()) scoutPath(mobile.getAsPlayer()); }
+      postLeave(mobile) { inside.delete(mobile); }
+      process(mobile) {
+        if (!mobile.isPlayer()) return;
+        const player = mobile.getAsPlayer();
+        if (!inside.has(mobile)) inside.add(mobile);
+        else if (!player.isDyingReturn?.()) scoutPath(player);
+      }
     }
     return new ScoutArea([SCOUT_BOUNDS]);
   }

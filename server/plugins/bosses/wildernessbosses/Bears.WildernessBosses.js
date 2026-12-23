@@ -3,8 +3,8 @@
  * https://oldschool.runescape.wiki/w/Artio/Strategies), as captured (docs/wilderness-bosses.md):
  *
  * - Melee (npc_callisto_attack_melee01) on a target next to it, diagonals too: 35-55 for
- *   Callisto, 15-35 for Artio, halved by Protect from Melee, and the same blow lands on anyone
- *   standing next to the target. Six ticks to the next attack.
+ *   Callisto, 15-35 for Artio; Protect from Melee leaves half of Callisto's and a third of
+ *   Artio's. The same blow lands on anyone standing next to the target. Six ticks to the next attack.
  * - Ranged (attack_ranged01) when it can't reach: a crescent at everyone in the lair (up to 31 /
  *   17, blocked by Protect from Missiles), landing as the projectile does. Each crescent rolls accuracy as an
  *   ordinary NPC ranged attack does (the bear's Ranged level and +100/+60 attack bonus against the player's
@@ -25,10 +25,10 @@ const SIZE = Object.freeze({ callisto: 5, artio: 3 });
 
 const BEARS = Object.freeze({
   6609: Object.freeze({
-    key: "callisto", meleeMin: 35, meleeMax: 55, rangedMax: 31, roarGraphic: 2352, // fx_callisto_enrage
+    key: "callisto", meleeMin: 35, meleeMax: 55, protectedMelee: 2, rangedMax: 31, roarGraphic: 2352, // fx_callisto_enrage
   }),
   11992: Object.freeze({
-    key: "artio", meleeMin: 15, meleeMax: 35, rangedMax: 17, roarGraphic: 2353, // fx_callisto_enrage_small
+    key: "artio", meleeMin: 15, meleeMax: 35, protectedMelee: 3, rangedMax: 17, roarGraphic: 2353, // fx_callisto_enrage_small
   }),
 });
 
@@ -117,7 +117,7 @@ function melee(npc, bear, method, target) {
   if (!struck.includes(target) && target.isPlayer()) struck.push(target);
   for (const player of struck) {
     const rolled = Common.randomBetween(bear.meleeMin, bear.meleeMax);
-    const damage = protects(player, PrayerHandler.PROTECT_FROM_MELEE) ? Math.floor(rolled / 2) : rolled;
+    const damage = protects(player, PrayerHandler.PROTECT_FROM_MELEE) ? Math.floor(rolled / bear.protectedMelee) : rolled;
     Common.bossHit(npc, method, player, damage, 0);
   }
 }
@@ -179,8 +179,10 @@ function knockBack(npc, bear, player) {
     x += dx;
     y += dy;
     moved++;
-    if (Traps.at(bear.key, x, y)) {
+    const trap = Traps.at(bear.key, x, y);
+    if (trap) {
       trapped = true;
+      trap.damageAfterTicks = KNOCKBACK.damageAfterTicks; // captured: both hits on the same tick
       break;
     }
   }
@@ -338,4 +340,4 @@ function attach(pluginApi) {
   for (const bear of Object.values(BEARS)) Common.FIGHTS.set(bear.key, { spawned, reset, playerTick: Traps.playerTick });
 }
 
-module.exports = { attach, _test: { BEARS, awayStep, checkRoar, lairOf, RANGED, rangedHitTicks, impactGraphic, ranged, melee } };
+module.exports = { attach, _test: { BEARS, awayStep, knockBack, checkRoar, lairOf, RANGED, rangedHitTicks, impactGraphic, ranged, melee } };

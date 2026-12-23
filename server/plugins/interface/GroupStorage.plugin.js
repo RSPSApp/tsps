@@ -39,6 +39,7 @@ module.exports = {
     api.onCustomEvent("player:widget-action", Buttons.drag);
     api.onInterfaceActionClick(Buttons.click);
     api.onCustomEvent("player:bootstrap-complete", Access.login);
+    api.onServerStartup(Journal.settleStored);
     api.onPlayerLogout(Access.logout);
   },
   _test: { Access, Buttons, Items, Journal, Session, Store, View },

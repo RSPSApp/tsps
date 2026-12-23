@@ -1,12 +1,16 @@
 /**
- * The Stronghold's doors, as captured. Doors come in pairs with a gap between them; entering the
- * gap is free, leaving it asks a security question - unless that door is the one the player last
- * answered, or the whole Stronghold is done (Wiki). Any answer lets the player through: the
- * door gives its response, then opens.
+ * The Stronghold's doors, as captured. Doors come in pairs with a gap between them. Entering the
+ * gap is free. Each click to leave it either asks a security question or, by chance, lets the
+ * player through. Leagues and Grid Master never ask, and nothing asks once the whole Stronghold is
+ * done (Wiki). Any answer lets the player through: the door gives its response, then opens.
  *
  * Passing a door: busy, the drag animation (4282) and sound 2858; a tick later the player is on
  * the other side; a tick after that busy clears and the door's appear animation (4283) plays.
- * After a question the door opens on the response's continue, the move landing that same tick.
+ * After a question this starts on the response's continue. A player who has just walked up is
+ * held by the arrive delay first.
+ *
+ * Some doors are two leaves side by side, and a leaf can be opened from in front of the other one.
+ * The player still lands behind the leaf they clicked.
  */
 const { Location } = require("../../../src/main/typescript/elvarg/game/model/Location");
 const { Animation } = require("../../../src/main/typescript/elvarg/game/model/Animation");
@@ -19,6 +23,7 @@ const { DialogueChainBuilder } = require("../../../src/main/typescript/elvarg/ga
 const { ActionDialogue } = require("../../../src/main/typescript/elvarg/game/model/dialogues/entries/impl/ActionDialogue");
 const { DoorChatDialogue } = require("./Dialogues.StrongholdOfSecurity");
 const Data = require("./Data.StrongholdOfSecurity");
+const ArriveDelay = require("../../objects/ArriveDelay");
 
 const BUSY_VARBIT = 12393;
 const DRAG = new Animation(4282);
@@ -28,7 +33,11 @@ const DOOR_SOUND = new Sound(2858, 1, 0, 0);
 const SIDE = [[-1, 0], [0, 1], [1, 0], [0, -1]];
 /** How far a door's partner can be. */
 const PAIR_RANGE = 4;
-const LAST_ANSWERED_ATTRIBUTE = "sos.last-answered-door";
+/**
+ * How often a click on the way out of a gap passes without a question. An estimate: 38 of the 123 such clicks in recordings
+ * of ordinary worlds, by players who had not finished the Stronghold (31%, 95% range 23-40%). The chance itself isn't published.
+ */
+const FREE_CHANCE = 0.3;
 const ASK = "To pass you must answer me this: ";
 
 let pluginApi;
@@ -39,8 +48,14 @@ function bind(api) {
   TaskManager = api.getTaskManager();
 }
 
-const doorKey = (location) => `${location.getX()},${location.getY()},${location.getZ()}`;
 const distance = (a, b) => Math.abs(a.getX() - b.getX()) + Math.abs(a.getY() - b.getY());
+
+/** How far `at` is from the door's tile along the passage: above 0 is behind the door's wall. */
+function depth(door, at) {
+  const doorTile = door.getLocation();
+  const [dx, dy] = SIDE[door.getFace() & 3];
+  return (at.getX() - doorTile.getX()) * dx + (at.getY() - doorTile.getY()) * dy;
+}
 
 /** The tile on the far side of a door's wall. */
 function across(door) {
@@ -69,30 +84,33 @@ function partnerOf(door, name) {
   return best;
 }
 
-/** Where passing `door` takes a player standing at `from`. */
+/** Where passing `door` takes a player standing at `from`: the other side of its wall, also from in front of the leaf beside it. */
 function passage(door, from) {
-  const doorTile = door.getLocation();
-  return from.getX() === doorTile.getX() && from.getY() === doorTile.getY() ? across(door) : doorTile.clone();
+  return depth(door, from) > 0 ? door.getLocation().clone() : across(door);
 }
 
 /** Leaving the gap: the move takes the player away from the door's partner. */
 function leavesGap(door, name, from, to) {
   const partner = partnerOf(door, name);
-  return partner != null && distance(to, partner.getLocation()) > distance(from, partner.getLocation());
+  if (!partner) return false;
+  const gap = depth(door, partner.getLocation());
+  return Math.abs(depth(door, to) - gap) > Math.abs(depth(door, from) - gap);
 }
 
 class PassTask extends Task {
-  constructor(player, to, immediate) {
+  constructor(player, to) {
     super(1);
     this.player = player;
+    this.from = player.getLocation().clone();
     this.to = to;
-    this.step = immediate ? 1 : 0;
+    this.step = 0;
   }
 
   execute() {
     this.step++;
     if (this.step === 1) {
-      this.player.moveTo(this.to);
+      // Moved elsewhere meanwhile (a teleport, a respawn): the door does not fetch them back.
+      if (this.player.getLocation().equals(this.from)) this.player.moveTo(this.to);
     } else {
       this.stop();
       this.player.getPacketSender().sendVarbit(BUSY_VARBIT, 0);
@@ -103,14 +121,13 @@ class PassTask extends Task {
 }
 
 /** Opens the door: the captured animations, sound and one-tile move. */
-function pass(player, to, { immediate = false } = {}) {
+function pass(player, to) {
   player.getMovementQueue().reset();
   player.getMovementQueue().setBlockMovement(true);
   player.getPacketSender().sendVarbit(BUSY_VARBIT, 1);
   player.performAnimation(DRAG);
   Sounds.sendSound(player, DOOR_SOUND);
-  if (immediate) player.moveTo(to);
-  TaskManager.submit(new PassTask(player, to, immediate));
+  TaskManager.submit(new PassTask(player, to));
 }
 
 function randomQuestion(random = Math.random) {
@@ -119,7 +136,7 @@ function randomQuestion(random = Math.random) {
 }
 
 /** A security question; whatever the answer, its response, then through the door. */
-function ask(player, name, door, to, random = Math.random) {
+function ask(player, name, to, random = Math.random) {
   const question = randomQuestion(random);
   const floor = Data.FLOORS.find((entry) => entry.door === name);
   const say = (index, text) => new DoorChatDialogue(index, floor.doorHead, floor.doorSpeaker, text);
@@ -127,12 +144,11 @@ function ask(player, name, door, to, random = Math.random) {
   chain.add(say(0, `${ASK}${question.question}`));
   chain.add(new ActionDialogue(1, { execute: () => {
     pluginApi.sendMultiChatboxPrompt(player, "Select an option", ...question.options.flatMap((option) => [option.text, () => {
-      player.setAttribute(LAST_ANSWERED_ATTRIBUTE, doorKey(door.getLocation()));
       player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(
         say(0, option.response),
         new ActionDialogue(1, { execute: () => {
           player.getPacketSender().sendInterfaceRemoval();
-          pass(player, to, { immediate: true });
+          pass(player, to);
         } }),
       ));
     }]));
@@ -141,17 +157,23 @@ function ask(player, name, door, to, random = Math.random) {
 }
 
 function open(event) {
+  ArriveDelay.afterArrival(pluginApi.core, event.player, () => openNow(event));
+  return true;
+}
+
+/** The doors never speak on a Deadman world either (Wiki, Stronghold of Security, Changes, 27 November 2024); Count Check's offer is not theirs. */
+const deadmanWorld = () => pluginApi.getPluginConfig("DeadmanMode:enabled", false) === true;
+
+function openNow(event) {
   const { player, object } = event;
   const name = event.definition?.getName?.() ?? ObjectDefinition.forId(object.getId())?.getName?.();
   const from = player.getLocation();
   const to = passage(object, from);
-  const answered = player.getAttribute(LAST_ANSWERED_ATTRIBUTE) === doorKey(object.getLocation());
-  if (!answered && !Data.isComplete(player) && leavesGap(object, name, from, to)) {
-    ask(player, name, object, to);
+  if (leavesGap(object, name, from, to) && !Data.isComplete(player) && !Data.inSpecialMode(pluginApi, player) && !deadmanWorld() && Math.random() >= FREE_CHANCE) {
+    ask(player, name, to);
   } else {
     pass(player, to);
   }
-  return true;
 }
 
-module.exports = { LAST_ANSWERED_ATTRIBUTE, bind, open, pass, ask, passage, partnerOf, leavesGap, across };
+module.exports = { FREE_CHANCE, bind, open, pass, ask, passage, partnerOf, leavesGap, across };

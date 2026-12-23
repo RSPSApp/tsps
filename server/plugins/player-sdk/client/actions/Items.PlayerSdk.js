@@ -21,7 +21,7 @@ class ActionsActionsItems {
     }
   }
 
-  /** Drop matching items: `amount` stacks/slots, or "all". */
+  /** Drop an item (a string is its whole name, a RegExp as written): `amount` stacks/slots, or "all". */
   async dropItem(target, amount = "all") {
     let dropped = 0;
     const limit = amount === "all" ? Infinity : amount;
@@ -37,7 +37,7 @@ class ActionsActionsItems {
 
   /** Wield or wear an inventory item; with the bank open, from its side panel, and the bank stays open. */
   async equipItem(target) {
-    const item = this._inv(target, (entry) => itemOptions(this.core, entry.id).some((o) => /^(wield|wear|equip)$/i.test(o)));
+    const item = this._inv(target, (entry) => itemOptions(this.core, entry.id).some((o) => /^(wield|wear|equip)$/i.test(o)), { similar: true });
     if (!item) return fail("no_item", `No wearable ${target} in the inventory`);
     const option = itemOptions(this.core, item.id).find((o) => /^(wield|wear|equip)$/i.test(o));
     // With the bank open the backpack is the bank's side panel, whose worn view has Wear/Wield: the bank stays open (Wiki: Bank).
@@ -77,7 +77,7 @@ class ActionsActionsItems {
   /** Eat (or drink) the given food, or the first edible item. */
   async eatFood(target) {
     const edible = (entry) => itemOptions(this.core, entry.id).some((o) => /^(eat|drink)$/i.test(o));
-    const item = target === undefined ? this.sdk.client.read.getInventory().find(edible) : this._inv(target, edible);
+    const item = target === undefined ? this.sdk.client.read.getInventory().find(edible) : this._inv(target, edible, { similar: true });
     if (!item) return fail("no_food", "Nothing to eat", { hpGained: 0 });
     const before = this.sdk.client.read.getPlayer().hitpoints;
     this.sdk.client.write.useItem(item.slot, itemOptions(this.core, item.id).find((o) => /^(eat|drink)$/i.test(o)));

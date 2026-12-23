@@ -74,7 +74,8 @@ module.exports = function registerMonksFriendQuest(api) {
    * The party as live plays it (RSProx 105422 ticks 984-1020, 105691 2237-2267): the overheads of
    * the transcript's "brother-cedric-dancing-cutscene", each with the dance, three ticks apart from
    * the tick "OK, let's party!" is continued; the quest completes three ticks after the last. The
-   * player keeps control throughout (105422 pops a balloon at 1011).
+   * player keeps control here; live keeps the player busy (varbit 12393) and ignores clicks (public rsprox.com
+   * recordings 29dea326 t1011, 35a6a565 t880).
    */
   const PARTY_LINES = [
     ["omad", "Party!"], ["player", "Woop!"], ["monk", "Yeah!"],
@@ -523,6 +524,22 @@ module.exports = function registerMonksFriendQuest(api) {
     }
   }
 
+  /**
+   * The player's heads for lines other conversations share, which so stay out of chathead-animations.json: six public
+   * rsprox.com recordings, e.g. 29dea3267cbf4eecba1aada91edf2acd ticks 536, 749, 909 and 935.
+   */
+  const SHARED_LINE_HEADS = new Map([
+    ["Can I help at all?", 554],
+    ["Hello, how are you?", 588],
+    ["Are you okay?", 554],
+    ["Here you go!", 567],
+  ]);
+
+  function setSharedLineHead(request) {
+    if (request.npcId !== BROTHER_OMAD_NPC_ID && request.npcId !== BROTHER_CEDRIC_NPC_ID) return;
+    if (typeof request.step?.player === "string") request.expression ??= SHARED_LINE_HEADS.get(request.step.player);
+  }
+
   function isCaveLadder(location) {
     return location?.x === CAVE_LADDER_TILE.x && location?.y === CAVE_LADDER_TILE.y && location?.z === CAVE_LADDER_TILE.z;
   }
@@ -585,4 +602,5 @@ module.exports = function registerMonksFriendQuest(api) {
   api.onObjectInteraction(handleBalloonInteraction);
   api.onCustomEvent("ladders:climb", claimLadder);
   api.registerArea(createStoneCircleArea());
+  api.onCustomEvent("npc-dialogue:line", setSharedLineHead);
 };

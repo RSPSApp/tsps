@@ -144,6 +144,9 @@ Combat and equipment: `attack`, `attackPlayer`, `castSpell`, `castSpellOnPlayer`
 `activatePrayer`, `deactivatePrayer`, `deactivateAllPrayers`.
 Skills: `chopTree`, `mineRock`, `burnLogs`, `fletchLogs`, `craftLeather`, `smithAtAnvil` (the anvil's smithing grid: the product's
 component from the cache's layout, All of them), `craftJewelry`, `enchantItem`, `stringAmulet`.
+An action that uses, drops, casts on or offers an inventory item (`dropItem`, `useItemOnLoc`, `useItemOnNpc`, `useItemOnItem`, `enchantItem`,
+`offerTradeItems`, the skills above) also takes a string as the item's whole name: `dropItem("Logs")` leaves Oak logs alone, and a RegExp
+is for anything wider. `equipItem` and `eatFood` try the whole name first, then a name that contains it ("Prayer potion" for any dose).
 Groups: `sdk.client.read.getClan(clanType)` (the clan packets: 0 your clan, 1 your Group Ironman group, 2 a guest clan),
 `sdk.client.queries.getGroup()` (the group as its tab draws it: leader, who is online, prestige, Hardcore lives) and
 `sdk.client.queries.accountMode()` (the ironman varbit). Group chat arrives in `getChat` as type `clan` with the group's `channel`.

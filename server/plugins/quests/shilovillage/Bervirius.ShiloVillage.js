@@ -70,10 +70,11 @@ module.exports = function attachBervirius(api, sv) {
     yell: "Arrggghhhhhh!",
     out: "You manage to climb back out again!",
   });
+  /** Step -> what it gives, then what else counts as having it: what is made from it, or its other forms. */
   const DOLMEN_GIVES = new Map([
-    ["AUHqGK", ITEM.SWORD_POMMEL],
-    ["EV3xG1", ITEM.LOCATING_CRYSTAL],
-    ["GbBn5Q", ITEM.BERVIRIUS_NOTES],
+    ["AUHqGK", [ITEM.SWORD_POMMEL, ITEM.BONE_BEADS, ITEM.BEADS_OF_THE_DEAD]],
+    ["EV3xG1", ITEM.LOCATING_CRYSTALS],
+    ["GbBn5Q", [ITEM.BERVIRIUS_NOTES, ITEM.BERVIRIUS_NOTES_2]],
   ]);
 
   // --- Crafting ---------------------------------------------------------------------------------
@@ -303,7 +304,13 @@ module.exports = function attachBervirius(api, sv) {
       sv.scene(player, NPC.TRUFITUS, VARIANTS.postQuestDolmen);
       return;
     }
-    sv.scene(player, NPC.TRUFITUS, clickType === 1 ? VARIANTS.inspectDolmen : VARIANTS.searchDolmen);
+    if (clickType === 1) {
+      sv.scene(player, NPC.TRUFITUS, VARIANTS.inspectDolmen);
+      return;
+    }
+    // Ours: the box of a find the player still has is left out (no source shows the dolmen searched again).
+    const missing = (step) => !DOLMEN_GIVES.has(step.id) || !sv.owns(player, ...DOLMEN_GIVES.get(step.id));
+    require("../QuestRuntime").startTranscript(api, player, NPC.TRUFITUS, sv.PAGE, VARIANTS.searchDolmen, (steps) => steps.filter(missing));
   }
 
   /**
@@ -521,8 +528,8 @@ module.exports = function attachBervirius(api, sv) {
       if (sv.stage(player) >= STAGE.LEFT_TEMPLE) sv.advance(player, STAGE.ENTERED_BERVIRIUS);
       sv.teleport(player, BERVIRIUS_TOMB_TILE);
     } else if (DOLMEN_GIVES.has(stepId)) {
-      const itemId = DOLMEN_GIVES.get(stepId);
-      if (!sv.held(player, itemId)) giveOrDrop(player, itemId);
+      const forms = DOLMEN_GIVES.get(stepId);
+      if (!sv.owns(player, ...forms)) sv.giveFind(player, forms, giveOrDrop);
     } else if (stepId && pendingCraft.get(player)?.step === stepId) {
       const craft = pendingCraft.get(player);
       pendingCraft.delete(player);

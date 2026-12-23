@@ -8,8 +8,9 @@
  * None of them recovers anything while the player wears a metal torso from the Wiki's
  * Metallic interference table (data/avas-metallic-interference.json); Dizana's quiver, which
  * answers for itself, is not affected.
- * The Skillcapes plugin gathers metal items for the worn device as it does for a Ranging cape
- * (MetalAttraction.SkillCapes.js), and asks here which one that is ("avas-device:worn").
+ * The Skillcapes plugin gathers metal items for the worn device as it does for a Ranging or max cape
+ * (MetalAttraction.SkillCapes.js), and asks here which one that is and whether the torso stops it
+ * ("avas-device:worn").
  * OSRS Wiki: Ava's device, Ava's assembler, Ranging cape, Max cape.
  */
 
@@ -59,7 +60,7 @@ function recoveryFor(player) {
 /**
  * "avas-device:worn" `{ player, device, blocked }`: the device in the cape slot ("attractor",
  * "accumulator" or "assembler", its max cape and locked forms included; null without one), and
- * whether the worn torso stops it.
+ * whether the worn torso stops it, or the Ranging or max cape worn instead.
  */
 function describeWorn(request) {
   const capeId = worn(request.player, Equipment.CAPE_SLOT);

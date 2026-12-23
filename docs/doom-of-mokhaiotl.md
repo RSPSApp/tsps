@@ -5,7 +5,7 @@ The delve boss beneath the Ruins of Mokhaiotl (`server/plugins/bosses/DoomOfMokh
 - `doom.txt`: the ruins and about a minute of delve 1.
 - `doom-wave1-5.txt`: delves 1 to 4 completed, then death at delve 5 from a melee-charge beam.
 
-The car phase from delve 6 and the larvae's crawl also come from rsprox recordings 1164 and 1168 (rev 237, delves 6 to 8).
+The car phase from delve 6 and the larvae's crawl also come from rsprox recordings 1164 and 1168 (rev 237, delves 6 to 8). Rocks between delves, the delve 8+ double throw and the orbs' flight from delve 6 come from those two and 3285, 3340, 3342 and 3343 (revs 234-235, delves 1 to 49).
 
 Anything from neither source is listed under [Guesses](#guesses). That covers the reward screen's claiming and chest views, delves 6+, and parts of the Wiki the captures didn't show.
 
@@ -66,7 +66,7 @@ Capture: a run copies two map squares, and the arena sits at the same local tile
 
 Each run is one `PrivateArea` over delve 1's arena (y 9557+, so not the lobby) and the whole deeper square, at real coordinates. The code is written in delve 1's frame. `Shared.shift` moves a tile into the deeper square and `Shared.frame` brings one back.
 
-Rocks and acid stay from delve to delve. Delve 2 leaves delve 1's behind with the square, and delve 6 starts clean (Wiki). Nothing re-sends the map after a run, so leaving shows the lobby's gap again and takes away the run's rocks and hole.
+Acid stays from delve to delve, but rocks don't: every descent takes away each standing rock (the live game puts an invisible loc on its tile; all of about 60 in six recordings), and the acid that lay under a rock isn't brought back. Delve 2 leaves delve 1's behind with the square, and delve 6 starts clean (Wiki). Nothing re-sends the map after a run, so leaving shows the lobby's gap again and takes away the run's rocks and hole.
 
 ## A delve
 
@@ -99,12 +99,12 @@ Five ticks later the burrow hole (57285) opens where the Doom was, with loc anim
 | 3 | 575 | 5 | 50 | 175 | 15 | 2 | 2 | any prayer | 60 | 7 |
 | 4 | 600 | 5 | 50 | 175 | 17 | 3 | 2 | coloured | 80 | 7 |
 | 5 | 625 | 5 | 53 | 145 | 18 | 3 | 3 | 2× coloured | 80 | 7 |
-| 6 | 650 | 5 | 53 | 115 | 19 | 3 | 3 | 2× coloured | 99 | 7 |
-| 7 | 650 | 4 | 57 | 115 | 20 | 3 | 4 | 2× coloured | 99 | 6 |
-| 8 | 675 | 4 | 65 | 115 | 21 | 2×3 | 5 | giant | 99 | 6 |
-| 9+ | 625 | 4 | 65 | 115 | 21 | 2×3 | 5 | giant | 99 | 6 |
+| 6 | 650 | 5 | 53 | 145 | 19 | 3 | 3 | 2× coloured | 99 | 7 |
+| 7 | 650 | 4 | 57 | 145 | 20 | 3 | 4 | 2× coloured | 99 | 6 |
+| 8 | 675 | 4 | 65 | 145 | 21 | 2×3 | 5 | giant | 99 | 6 |
+| 9+ | 625 | 4 | 65 | 145 | 21 | 2×3 | 5 | giant | 99 | 6 |
 
-The orb and rock-piece columns from delve 6 on are guesses. The punish delay is the Wiki's, counted from the attack; the captures show the next attack that many ticks less one after the hit lands.
+The rock-piece column from delve 6 on is a guess; the orb column's 145 from delve 5 is the recordings' (58 orbs at delves 5-8 and 14 at 9+), not the Wiki's 115. The punish delay is the Wiki's, counted from the attack; the captures show the next attack that many ticks less one after the hit lands.
 
 ## Attacks
 
@@ -127,7 +127,8 @@ The Doom's own combat does nothing; the run attacks on its own timer. None of it
     - a player on a piece's tile is hit (Wiki: up to 21);
     - a player on the rock's tile is thrown aside (anim 1114);
     - the rock's orbs leave together from the pieces' tiles, landing a tick apart from cycle 90 (150 at delve 2), alternating styles from the rock's.
-  - At delve 8, two rocks (Wiki).
+  - **From delve 8, two rocks** (Wiki: identical, and the second cannot target the first's tiles): one throw animation launches both on the same tick to the same tile, flying 180 and 270 cycles. They burst 6 and 9 ticks on and each lands 3 ticks after its burst with its own 3 orbs (10 of 10 throws at delves 8 to 49). The Doom's next attack comes 12 ticks after the throw (the one sample with a plain orb; the rest were charges, a death or fewer ticks), here when the second rock lands.
+    - The second rock's target: the player's tile is left out when it is one of the first rock's tiles at the second burst, before the first rock's push (7 of 7 bursts: 235/3342 t2007, 2074, 2281, 2364, 235/3343 t536, 571, 237/1168 t2348), and the rock lands on one of its own pieces instead (235/3343 t574 at 3548,6431; 237/1168 t2351 at 3556,6433). Off the first rock's tiles, the player's tile is targeted (3 of 3: 234/3285 t9661, 237/1168 t1279, 3223). Its pieces leave out all of the first rock's tiles; live, 0 to 2 of them are shared, and it has fewer pieces than the first (15 to 20 against 21 to 26), which this also gives.
 - **The melee charge** (capture): 2 ticks after about one throw in three. Never with throws before a shockwave (Wiki).
   - Headbar 81 (100 wide) fills over 390 cycles (`npc.showHeadbar`), and the Doom shows headicon 6 (Magic and Ranged). When the charge ends the bar empties (0 to 0 over 1 cycle).
   - Anim 12408, then 12409 with graphic 3412 each tick.
@@ -271,7 +272,7 @@ Where the sources leave it open, here:
   - the chest's "The chest is empty.";
   - a unique coming on top of the regular roll;
   - the moon key half (30105).
-- **Delves 6+:** orb timings (cycle 115), rock pieces (one more a delve) and rock-orb timings from delve 7 (from cycle 30).
+- **Delves 6+:** rock pieces (one more a delve; the recordings show 18-21 at delve 6, 20-24 at 7, 22-26 for the first rock at 8, so slightly more).
 - **Burrowing:**
   - 24–28 rocks at delves 5–7 (24 and 26 seen), 16 from delve 8, never on the player's tile, and 3 ticks of grace;
   - speeds from delve 9 (8, as at delve 8);

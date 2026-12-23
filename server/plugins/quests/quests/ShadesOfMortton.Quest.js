@@ -53,11 +53,14 @@ module.exports = function registerShadesOfMorttonQuest(api) {
     Skill,
     Location,
     GameObject,
+    Graphic,
+    ChatType,
     ObjectManager,
     ItemIdentifiers,
     NpcIdentifiers,
     ObjectIdentifiers,
     Equipment,
+    Animation,
     CountdownTask,
     TaskManager,
   } = api.core;
@@ -157,6 +160,25 @@ module.exports = function registerShadesOfMorttonQuest(api) {
   const CURE_TICKS_VILLAGER = 100;
   // The temple island, where the HUD shows and shade kills count.
   const TEMPLE_AREA = { minX: 3496, maxX: 3516, minY: 3306, maxY: 3326 };
+
+  // rsprox.com ea2716803db74e4eaff10031ee015b01 t61-t160 and 5da7a0577277491b8173df00b3aa4767 t60-t159: the lit
+  // altar burns for 99 ticks, then is broken (4092) until the walls are worked on again.
+  const ALTAR_FLAME_TICKS = 99;
+  const ALTAR_RESTORED_MESSAGE = "The holy fire altar appears sanctified. It can now be lit!";
+  const ALTAR_SMOKE_GRAPHIC = 188;
+  const ALTAR_SMOKE_DELAY = 30;
+  /** [sound, delay, radius]: a puff of smoke and a placed stone; the light. */
+  const ALTAR_RESTORED_SOUNDS = [[1930, 0, 3], [1703, 10, 3]];
+  const ALTAR_LIT_SOUND = [2594, 0, 2];
+  // Other players lighting it (ea271680 t58-t61, t163-t166; 5da7a057 t57-t60): the animation, and the flame 3 ticks
+  // later. Open: on live an attempt can fail (5da7a057 t50 and t54 lit nothing). No public recording or Wiki page gives
+  // the chance, so here every attempt lights it.
+  const ALTAR_LIGHT_ANIMATION = 832;
+  const ALTAR_LIGHT_ANIMATION_DELAY = 30;
+  const ALTAR_LIGHT_TICKS = 3;
+  // Wiki, Fire altar (Flamtaer), "Firemaking info": "Fire altar", xp 100, no level. No public recording shows it. The
+  // minigame's page says "the fire altar may need to be relit several times" and names no limit on the experience.
+  const ALTAR_LIGHT_XP = 100;
 
   const STAGE_NOT_STARTED = 0;
   const STAGE_READ_DIARY = 5;
@@ -381,6 +403,8 @@ module.exports = function registerShadesOfMorttonQuest(api) {
   let altarObject = null;
   let altarRestored = false;
   let altarLit = false;
+  /** The flame now burning: a new light replaces it, so an older one's end is not this one's. */
+  let altarFlame = null;
   // The wall loc each temple wall currently shows (null until first swapped from the cache's).
   const wallObjects = TEMPLE_WALLS.map(() => null);
   let wallStep = 0;
@@ -506,9 +530,36 @@ module.exports = function registerShadesOfMorttonQuest(api) {
     return altarLit ? ObjectIdentifiers.FLAMING_FIRE_ALTAR : ObjectIdentifiers.FIRE_ALTAR;
   }
 
-  /** The altar comes back at full repair, goes out and crumbles again as repair falls. */
+  function altarSounds(sounds) {
+    const [x, y, z] = [FIRE_ALTAR_LOCATION.getX(), FIRE_ALTAR_LOCATION.getY(), FIRE_ALTAR_LOCATION.getZ()];
+    for (const player of world.getPlayers()) {
+      if (!player || !FIRE_ALTAR_LOCATION.isViewableFrom(player.getLocation())) continue;
+      for (const [sound, delay, radius] of sounds) player.getPacketSender().sendAreaSound(sound, x, y, z, 1, delay, radius);
+    }
+  }
+
+  /** A build on the fully repaired temple brings a broken altar back, and everyone at the temple is told. */
+  function restoreAltar() {
+    if (altarRestored || templeRepaired < 100) return;
+    altarRestored = true;
+    refreshAltar();
+    const smoke = Graphic.delayed(ALTAR_SMOKE_GRAPHIC, ALTAR_SMOKE_DELAY);
+    for (const player of world.getPlayers()) {
+      if (!player || !FIRE_ALTAR_LOCATION.isViewableFrom(player.getLocation())) continue;
+      if (inTempleArea(player)) player.getPacketSender().sendTypedMessage(ChatType.SPAM, ALTAR_RESTORED_MESSAGE);
+      player.getPacketSender().sendGraphic(smoke, FIRE_ALTAR_LOCATION);
+    }
+    altarSounds(ALTAR_RESTORED_SOUNDS);
+  }
+
+  function burnOut(flame) {
+    if (altarFlame !== flame || !altarLit) return;
+    altarRestored = false;
+    refreshAltar();
+  }
+
+  /** The altar goes out and crumbles as repair falls. */
   function refreshAltar() {
-    if (templeRepaired >= 100) altarRestored = true;
     if (templeRepaired < ALTAR_BREAKS_BELOW) altarRestored = false;
     if (!altarRestored || templeRepaired < ALTAR_GOES_OUT_BELOW) altarLit = false;
     if (!templeRegionLoaded) return;
@@ -523,13 +574,17 @@ module.exports = function registerShadesOfMorttonQuest(api) {
 
   function setTempleRepaired(value) {
     const next = Math.max(0, Math.min(100, value));
-    if (next === templeRepaired) return;
+    if (next === templeRepaired) {
+      if (value > next) restoreAltar();
+      return;
+    }
     templeRepaired = next;
     for (const player of world.getPlayers()) {
       if (player && !hudShown.has(player)) player.getPacketSender().sendConfig(VARP_TEMPLE_REPAIRED, templeRepaired);
     }
     refreshWalls();
     refreshAltar();
+    restoreAltar();
   }
 
   /**
@@ -1643,7 +1698,7 @@ module.exports = function registerShadesOfMorttonQuest(api) {
       );
       return;
     }
-    if (!altarRestored) {
+    if (!altarHoldsFlame()) {
       player.sendMessage("The temple needs to be repaired before the fire altar can be lit.");
       return;
     }
@@ -1655,9 +1710,39 @@ module.exports = function registerShadesOfMorttonQuest(api) {
       player.sendMessage("The fire altar is already lit.");
       return;
     }
+    // A build or a sanctify loop ends here.
+    player.setAttribute(ACTION_ATTRIBUTE, null);
+    attemptAltarLight(player, player.getLocation().clone());
+  }
+
+  /** Below 90% repair a flame would go out at once, so it cannot be lit. */
+  function altarHoldsFlame() {
+    return altarRestored && templeRepaired >= ALTAR_GOES_OUT_BELOW;
+  }
+
+  function mayLightAltar(player, start) {
+    return isOnline(player) && player.getLocation().equals(start) && !(player.getHitpoints?.() <= 0)
+      && !player.isTeleportingReturn?.() && altarHoldsFlame() && !altarLit && held(player, ItemIdentifiers.TINDERBOX);
+  }
+
+  /** The task is the player's own, so another click, a step or a fight ends the attempt. */
+  function attemptAltarLight(player, start) {
+    player.performAnimation(new Animation(ALTAR_LIGHT_ANIMATION, ALTAR_LIGHT_ANIMATION_DELAY));
+    TaskManager.submit(new CountdownTask(player.getIndex(), ALTAR_LIGHT_TICKS, () => {
+      if (mayLightAltar(player, start)) igniteAltar(player);
+    }));
+  }
+
+  /** The one whose flame it is gets the experience: once a flame, and only for one that burns. */
+  function igniteAltar(player) {
     altarLit = true;
     refreshAltar();
+    altarSounds([ALTAR_LIT_SOUND]);
+    const flame = {};
+    altarFlame = flame;
+    later(ALTAR_FLAME_TICKS, () => burnOut(flame));
     player.sendMessage("You light the temple fire.");
+    player.getSkillManager().addExperiences(Skill.FIREMAKING, ALTAR_LIGHT_XP);
   }
 
   /** The minigame's funeral pyres (minigames/ShadesOfMortton.plugin.js) bring the quest's two steps. */

@@ -68,8 +68,13 @@ function mayStart(raid, player, confirms) {
   return false;
 }
 
+/** The questions' answers count for the party's leader of the moment, still in that raid. */
+function leads(raid, player) {
+  return Raid.raidOf(player) === raid && raid.party.isLeader(player);
+}
+
 function beginRaid(raid, player) {
-  if (raid.stage !== Raid.STAGE.WAITING || !mayStart(raid, player, false)) return;
+  if (raid.stage !== Raid.STAGE.WAITING || !leads(raid, player) || !mayStart(raid, player, false)) return;
   raid.start();
   if (raid.stage !== Raid.STAGE.STARTED) return;
   Shared.api().emitCustomEvent("group-pvm:started", { players: [...raid.players], activity: "the Chambers of Xeric" });
@@ -101,7 +106,7 @@ function reloadRaid(event) {
     return true;
   }
   Shared.options(player, "Reload the raid to generate a new layout?",
-    "Yes, reload the raid.", () => raid.reload(player),
+    "Yes, reload the raid.", () => leads(raid, player) && inside(player) === raid && raid.reload(player),
     "No, keep the existing layout.", () => {});
   return true;
 }
@@ -389,6 +394,7 @@ module.exports.enterPassage = enterPassage;
 module.exports.enterHole = enterHole;
 module.exports.climbRope = climbRope;
 module.exports.startRaid = startRaid;
+module.exports.reloadRaid = reloadRaid;
 module.exports.damagePoints = damagePoints;
 module.exports.returnOnLogin = returnOnLogin;
 /** A league's raids hit harder ("combat:damage-apply" { target, hit }). */

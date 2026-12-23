@@ -17,9 +17,10 @@ Fresh natural route to the party and completion with exact rewards once. A later
 
 ## Findings
 
+- **open** The player can move and click during the party. An earlier run took that for live's behaviour, but live keeps the player busy (varbit 12393) and ignores clicks: a balloon at [29dea326 t1011](https://rsprox.com/recordings/29dea3267cbf4eecba1aada91edf2acd/?from=978&to=1034#t1011), Talk-to Omad at [35a6a565 t880](https://rsprox.com/recordings/35a6a5651a824063a17fb1a434cc158e/?from=868&to=908#t880).
 - **fixed** The 8 law runes were paid at Omad's item box; all four live captures add them at completion (varp 30 = 80).
 - **fixed** Blanket, water and wood hand-overs sent game messages ("You help Cedric repair the cart." has no live source); live shows item boxes only.
-- **fixed** The party played as a 2-tick dialogue cutscene; live is twelve overheads 3 ticks apart with dance 818, the player free to move, and party balloons in the monastery yard.
+- **fixed** The party played as a 2-tick dialogue cutscene; live is twelve overheads 3 ticks apart with dance 818 and party balloons in the monastery yard.
 - **correct** The dump's wood transcript ends with "Ok! I'll see you later!". An earlier run found no capture showing it; five of the six recordings below do, e.g. [35a6a565 t808](https://rsprox.com/recordings/35a6a5651a824063a17fb1a434cc158e/?from=795&to=815#t808). In the sixth, 29dea326, the player closes the chat a line earlier.
 - **fixed** (2026-12-22) Stages and hand-overs came early: at the menu choice, the item box or the start of a talk. They now come at the line where live has them (table below), so leaving before that line changes nothing.
 
@@ -95,3 +96,16 @@ No public recording found hands over a plank; it follows the logs.
 - **Checked:** full-bag rune drop and pickup, relog after rune handover, repeat dialogue, logout/offline.
 - **Not checked:** A Wiki-marked later dialogue and overlay unchecked; Plank-only branch, interrupted pending-box relog and post-window selector unchecked on the newer revision.
 - **PRs:** [#1144](https://github.com/RSPSApp/tsps/pull/1144).
+
+## Chat heads
+
+The heads of Omad, Cedric and the player (2026-12-22) come from six public rsprox.com recordings of the whole quest, normal worlds. They agree on every line they show; `server/tests/monks-friend-chat-heads.test.cjs` lists all 55.
+
+| Recording | Revision | "Ok! I'll see you later!", head 567 |
+|---|---|---|
+| [29dea326](https://rsprox.com/recordings/29dea3267cbf4eecba1aada91edf2acd/?from=930&to=945#t940) | 241 | not shown: the player opens the journal at t940, which closes the chat |
+| [0dba39ab](https://rsprox.com/recordings/0dba39ab814c4739a04638b69b08c918/?from=3614&to=3632#t3629) | 241 | t3629 |
+| [2eb3dce4](https://rsprox.com/recordings/2eb3dce4281d41f5bdb5b7a54ad9d273/?from=2160&to=2180#t2174) | 241 | t2174 |
+| [2ffabf3c](https://rsprox.com/recordings/2ffabf3c62dd482587cd002761c781e9/?from=27948&to=27967#t27960) | 242 | t27960 |
+| [35a6a565](https://rsprox.com/recordings/35a6a5651a824063a17fb1a434cc158e/?from=795&to=815#t808) | 243 | t808 |
+| [64d3e30e](https://rsprox.com/recordings/64d3e30e43ad471484756cf1939fcdfe/?from=650&to=668#t661) | 243 | t661 |

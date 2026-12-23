@@ -376,3 +376,15 @@ test("the course's jumps, falls, slips and slide make the capture's sounds", (t)
   assert.deepEqual(slipped[0], [3371, 2]);
   assert.ok(slipped.slice(1).some(hurt));
 });
+
+test("Larry offers another clockwork book only to a player with none in any bank tab", async (t) => {
+  const LOST = "I've lost the clockwork book, could I have another?";
+  const offered = async (tab) => {
+    const f = character(t, { stage: 135, at: [2595, 3268, 0] });
+    if (tab !== null) f.player.getBank(tab).setItem(0, new core.Item(I.CLOCKWORK_BOOK, 1));
+    f.talk(core.NpcIdentifiers.LARRY);
+    await f.until(() => MultiChatboxPrompt.getPending(f.player), "Larry's menu");
+    return MultiChatboxPrompt.getPending(f.player).options.some((option) => (option.text ?? option) === LOST);
+  };
+  assert.deepEqual([await offered(null), await offered(0), await offered(3)], [true, false, false]);
+});

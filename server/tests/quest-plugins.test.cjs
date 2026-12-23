@@ -444,7 +444,7 @@ test('completed Desert Treasure I players can ask Rasolo for a replacement Ring 
       adds: (id, amount) => items.set(id, (items.get(id) ?? 0) + amount),
       isFull: () => full,
     }),
-    getEquipment: () => ({ get: () => null }),
+    getEquipment: () => ({ get: () => null, getAmount: () => 0 }),
     getBanks: () => banks,
     sendMessage() {},
   };
@@ -462,7 +462,7 @@ test('completed Desert Treasure I players can ask Rasolo for a replacement Ring 
   assert.equal(reward.handled, true);
   assert.equal(items.get(ring), 1);
 
-  banks = [{ contains: id => id === ring }];
+  banks = [{ getAmount: id => Number(id === ring) }];
   assert.equal(condition({ player, npcId: api.core.NpcIdentifiers.RASOLO, text: 'If the player has a Ring of visibility in their inventory or bank:' }), true);
   assert.equal(condition({ player, npcId: api.core.NpcIdentifiers.RASOLO, text: 'If the player does not have a Ring of visibility in their inventory or bank, and has inventory space:' }), false);
 });
@@ -15397,7 +15397,9 @@ function lunarPlayer(api, { stage = 0, items = {}, attributes = {}, spellbook = 
       deleteNumber: (id, amount = 1) => inventory.set(id, Math.max(0, (inventory.get(id) ?? 0) - amount)),
       getFreeSlots: () => 28 - [...inventory.values()].filter((amount) => amount > 0).length,
     }),
+    getBanks: () => [],
     getEquipment: () => ({
+      getAmount: () => 0,
       get: (slot) => equipment.has(slot) ? { getId: () => equipment.get(slot) } : null,
       hasStaffEquipped: () => false,
     }),
@@ -15718,7 +15720,7 @@ test('after leaving the dream the Oneiromancer replaces the kindling and vial, a
     [170, 'after-talking-to-the-ethereal-being', 'mmhSS4'],
   ]) {
     const fixture = lunarPlayer(api, { stage });
-    fixture.player.getEquipment = () => ({ get: () => null, contains: (id) => id === LUNAR_STAFF, hasStaffEquipped: () => true });
+    fixture.player.getEquipment = () => ({ get: () => null, contains: (id) => id === LUNAR_STAFF, getAmount: (id) => Number(id === LUNAR_STAFF), hasStaffEquipped: () => true });
     assert.equal(variant({ player: fixture.player, npcId: ONEIROMANCER }), `visiting-the-dream-world-talking-to-the-oneiromancer-${slug}`);
     const event = { player: fixture.player, npcId: ONEIROMANCER, stepId, pages: [{ page: 'Lunar Diplomacy' }], handled: false };
     action(event);

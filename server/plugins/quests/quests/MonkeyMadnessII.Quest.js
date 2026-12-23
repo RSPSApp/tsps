@@ -576,16 +576,13 @@ module.exports = function registerMonkeyMadnessIIQuest(api) {
     return hasItem(player, CHARGED_ONYX_ITEM) || hasItem(player, DECONSTRUCTED_ONYX_ITEM);
   }
 
-  function bankHasItem(player, itemId) {
-    for (const bank of player.getBanks?.() ?? []) {
-      if (bank?.contains?.(itemId) === true || (bank?.getAmount?.(itemId) ?? 0) > 0) return true;
-    }
-    return false;
+  /** Carried, worn or banked; a bank placeholder is not the item. */
+  function ownsItem(player, itemId) {
+    return api.core.Bank.owns(player, itemId);
   }
 
   function hasKrukGreegree(player) {
-    return hasItem(player, KRUK_GREEGREE_ITEM) || equippedKrukGreegree(player)
-      || bankHasItem(player, KRUK_GREEGREE_ITEM);
+    return ownsItem(player, KRUK_GREEGREE_ITEM);
   }
 
   /** Add one non-stackable quest item only when a slot is free; false means retry later. */
@@ -931,17 +928,13 @@ module.exports = function registerMonkeyMadnessIIQuest(api) {
       && event.pages?.some(page => page.page === ZOOKNOCK_PAGE && page.variants?.includes(POST_QUEST));
   }
 
-  function hasReclaim(player, itemId) {
-    return hasItem(player, itemId) || bankHasItem(player, itemId);
-  }
-
   function handleZooknockReclaim(event) {
     const itemId = ZOOKNOCK_RECLAIM_MESSAGES.get(event.stepId);
     if (event.kind !== "message" || !itemId || !isPostquestZooknock(event)) return false;
     event.handled = true;
     // Recheck at delivery, not just while resolving the condition. Never replace
     // an already-owned item or drop a free reward on a full inventory.
-    if (hasReclaim(event.player, itemId)) {
+    if (ownsItem(event.player, itemId)) {
       event.player.sendMessage("You already have one of those.");
       event.end = true;
     } else if (!tryAddItem(event.player, itemId)) {
@@ -1342,7 +1335,7 @@ module.exports = function registerMonkeyMadnessIIQuest(api) {
 
   function answerCondition(event) {
     if (isPostquestZooknock(event) && ZOOKNOCK_RECLAIM_CONDITIONS.has(event.stepId)) {
-      return hasReclaim(event.player, ZOOKNOCK_RECLAIM_CONDITIONS.get(event.stepId));
+      return ownsItem(event.player, ZOOKNOCK_RECLAIM_CONDITIONS.get(event.stepId));
     }
     const { player, stepId } = event;
     if (!DIALOGUE_NPC_IDS.has(event.npcId)) return null;
@@ -1590,7 +1583,7 @@ module.exports = function registerMonkeyMadnessIIQuest(api) {
         player.sendMessage("There is nothing to take.");
         return;
       }
-      if (hasItem(player, KRUKS_PAW_ITEM) || bankHasItem(player, KRUKS_PAW_ITEM)) {
+      if (ownsItem(player, KRUKS_PAW_ITEM)) {
         player.sendMessage("You have already taken Kruk's remains.");
         return;
       }
@@ -1617,7 +1610,7 @@ module.exports = function registerMonkeyMadnessIIQuest(api) {
 
   function handleJungleGrass(player) {
     const stage = stageOf(player);
-    const lostPaw = stage === STAGE_KRUK_KILLED && !hasItem(player, KRUKS_PAW_ITEM) && !bankHasItem(player, KRUKS_PAW_ITEM);
+    const lostPaw = stage === STAGE_KRUK_KILLED && !ownsItem(player, KRUKS_PAW_ITEM);
     if (stage === STAGE_ARCHER_ASKED || lostPaw || stage === STAGE_GARKOR_LAB) {
       if (stage === STAGE_GARKOR_LAB && !equippedKrukGreegree(player)) {
         player.sendMessage("You need to wear the Kruk monkey greegree to enter the dungeon.");

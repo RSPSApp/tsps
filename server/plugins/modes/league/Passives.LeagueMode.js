@@ -154,11 +154,15 @@ function slayerBasePoints(request) {
 
 /**
  * `slayer:task-weights`: one weight for a task whichever master is asked (rows are copied, not changed). A task off the
- * league's list is given only when the master has none on it.
+ * league's list is given only when the master has none on it, and one the player has outgrown (`belowCombat`) only when
+ * the master has nothing else.
  */
 function slayerTaskWeights(request) {
   const rules = passive(request.player, "slayerMasters");
   if (!rules) return;
+  const combat = request.player.getSkillManager().getCombatLevel();
+  const fitting = request.choices.filter((entry) => combat < (rules.belowCombat[entry.task.displayName] ?? Infinity));
+  if (fitting.length) request.choices = fitting;
   const listed = request.choices.filter((entry) => rules.weights[entry.task.displayName] !== undefined);
   if (listed.length) request.choices = listed.map((entry) => ({ ...entry, weight: rules.weights[entry.task.displayName] }));
 }

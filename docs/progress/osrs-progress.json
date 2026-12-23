@@ -22332,7 +22332,7 @@
               "loc:6911",
               "loc:6916"
             ],
-            "verifiedCommit": "ab109ec6a9b54581dcd5ea8897d019bf93761a12",
+            "verifiedCommit": "3c377dddadb831db013388d2802edcfbe55185d8",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "wikiConflicts": [],
             "captureRequest": {
@@ -22566,8 +22566,7 @@
                   }
                 ],
                 "uncovered": [
-                  "On main: from the witness's tale until the Duke gives his permission, the journal names Bob as the resident who saw the goblin, whoever it was.",
-                  "The journal's text is paraphrased; it was not opened in any public recording read here."
+                  "The journal's text is paraphrased, though it names the resident who saw the goblin as the player's own witness; it was not opened in any public recording read here."
                 ]
               }
             ]
@@ -27099,7 +27098,7 @@
               "npc:5784",
               "seq:2046"
             ],
-            "verifiedCommit": "ab109ec6a9b54581dcd5ea8897d019bf93761a12",
+            "verifiedCommit": "3c377dddadb831db013388d2802edcfbe55185d8",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "wikiConflicts": [
               "Weekly login reminders: Wiki Juna and Tears of Guthix Changes (23 June 2016) say players speak to Juna to enable reminders, but rev 243 normal-world recordings (609f0313 t0, 133b499a t18, d6035f9f t0, 303ae327 t21) show reminders enabled by default."
@@ -27109,7 +27108,7 @@
               "targetMode": "normal",
               "steps": [
                 "Talk to Juna before the quest with fewer than 43 Quest Points.",
-                "Use Attract on a light creature without a sapphire lantern, and again after the quest.",
+                "Use Attract on a light creature without a sapphire lantern during the quest, and again after it but before While Guthix Sleeps opens the way down.",
                 "Cross the chasm back from the south shelf to the north ledge.",
                 "Mine the magical rocks without a pickaxe, below 20 Mining, with a full inventory, and after the quest.",
                 "Log out or teleport during the crossing."
@@ -27288,7 +27287,7 @@
                   "Known difference: at 117ff6dd t16046 live also ran 2 tiles for a creature 6 tiles away, probably to get it in sight. Ours does not ask for sight: the creature comes at once.",
                   "How near a player keeps Juna awake is only bounded: 3 tiles does, 5 does not. The 4 on main is our choice.",
                   "The northbound crossing, the refusals for missing mining or chiselling tools, levels or space, and a logout mid-crossing have no public recording.",
-                  "Attract after the quest: rsprox.net 3308 (rev 234, Grid Master, While Guthix Sleeps complete) shows the refusal without the lantern (t171) and the menu a tick after the click (t436), both as on main. After this quest but before While Guthix Sleeps opens the way down it does nothing on main; no public recording shows that."
+                  "Attract after the quest: no normal-world public recording. rsprox.net 3308 is public but a Grid Master world (rev 234, While Guthix Sleeps complete); it shows the refusal without the lantern (t171) and the travel menu a tick after the click (t436), both as on main. After this quest but before While Guthix Sleeps opens the way down Attract does nothing on main; no public recording shows that."
                 ]
               },
               {
@@ -53952,7 +53951,7 @@
             "searchHints": [
               "text:Tears of Guthix"
             ],
-            "verifiedCommit": "943d7a424f16832614f3abb8b46a5582e1aadbc6",
+            "verifiedCommit": "3c377dddadb831db013388d2802edcfbe55185d8",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "wikiConflicts": [],
             "captureRequest": {
@@ -53996,13 +53995,15 @@
                   }
                 ],
                 "uncovered": [
-                  "Live 4-tick varbit 5099 batching vs TSPS per-tick varbit 5099 sync; live weekly-cooldown and free-hands refusal transcripts not re-captured in rev 243."
+                  "The weekly cooldown and free-hands refusals: no public recording read.",
+                  "How near a player keeps Juna awake: 3 tiles does and 5 does not; the 4 on main is our choice.",
+                  "The login reminder is on until the player turns it off, as rsprox.com 609f0313 t0, d6035f9f t0, 133b499a t18 and 303ae327 t21 show; the Wiki says it is off until asked for."
                 ],
                 "audit": {
                   "ref": "https://github.com/RSPSApp/tsps/pull/8899",
                   "date": "2026-12-21"
                 },
-                "notes": "Live rev 243 audit and parity fix merged in PR #8899 (943d7a4)."
+                "notes": "Audited in #8899. Since #9381 the countdown varbit 5099 is sent on the first tick and every fourth after it (133b499a t64), and the walk in takes 9 ticks with a pause by Juna's tail (133b499a t53-t62, 303ae327 t53-t62), both as recorded."
               },
               {
                 "id": "core-collection-loop-and-mechanics",
@@ -54061,13 +54062,15 @@
                   }
                 ],
                 "uncovered": [
-                  "Exact walk-in/walk-out pause ticks around Juna's tail (live walk-in 9-10t vs 7t, walk-out pauses after timeout/tail) and live client visual animation rendering."
+                  "Live crosses Juna's tail in one step of two tiles; on main it is two single steps that land on the same tick.",
+                  "Asking Juna to leave early: no public recording read.",
+                  "How it looks in a client was not compared."
                 ],
                 "audit": {
                   "ref": "https://github.com/RSPSApp/tsps/pull/8899",
                   "date": "2026-12-21"
                 },
-                "notes": "Live rev 243 audit and parity fix merged in PR #8899 (943d7a4)."
+                "notes": "Audited in #8899. Since #9381 the walk out starts 2 ticks after time is up and pauses inside (133b499a t200-t212, 303ae327 t225-t235), and the cave is shared, as recorded (303ae327 t60-t154)."
               },
               {
                 "id": "rewards-xp-formula-and-diary-bonus",

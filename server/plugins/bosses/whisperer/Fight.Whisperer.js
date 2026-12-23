@@ -524,8 +524,7 @@ function modifyHit({ npc, hit }) {
         part.setDamage(0);
   }
   else if (fight.special)
-    for (const part of hit.getHits())
-      part.setDamage(Math.floor(part.getDamage() * (fight.shadow ? .4 : .3)));
+    hit.multiplyRolls(fight.shadow ? .4 : .3);
   hit.updateTotalDamage();
 }
 function dropContext({ player, npc, context }) {

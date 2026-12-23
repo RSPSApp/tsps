@@ -21,6 +21,7 @@ const Attacks = require('../plugins/bosses/corporealbeast/Attacks.CorporealBeast
 const DarkCore = require('../plugins/bosses/corporealbeast/DarkCore.CorporealBeast');
 const Shields = require('../plugins/bosses/corporealbeast/SpiritShields.CorporealBeast');
 const Commands = require('../plugins/bosses/corporealbeast/Commands.CorporealBeast');
+const { withRolls } = require('./helpers/roll-hit.cjs');
 
 const hooks = { objects: {}, zones: [], prompts: [], startup: [], methods: {}, hitModify: [], death: [] };
 let modeApi;
@@ -306,7 +307,7 @@ test('a blow on it is halved and counted on the overlay', () => {
   player.getEquipment = () => ({ getItems: () => [] });
   player.getFightType = () => ({ getBonusType: () => 1 });
   const parts = [new HitDamage(30, HitMask.RED)];
-  const hit = { getAttacker: () => player, getCombatType: () => CombatType.MELEE, getHits: () => parts, updateTotalDamage() {}, getTotalDamage: () => parts[0].getDamage() };
+  const hit = withRolls({ getAttacker: () => player, getCombatType: () => CombatType.MELEE, getHits: () => parts, updateTotalDamage() {}, getTotalDamage: () => parts[0].getDamage() });
   hooks.hitModify.forEach((handler) => handler({ npc: corp, hit }));
   assert.equal(parts[0].getDamage(), 15);
   assert.equal(player.varbits.get(999), 15);

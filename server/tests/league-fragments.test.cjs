@@ -454,12 +454,17 @@ test("Larger Recharger, Divine Restoration and Slay All Day", () => {
 test("Absolute Unit and Drakan's Touch at their set tiers", () => {
   const player = warrior("unit", 300);
   equip(player, 9, 20);
-  const hit = { damage: 20, getDamage() { return this.damage; }, setDamage(value) { this.damage = value; } };
+  const { HitDamage, HitMask } = PluginManager.getCoreApi();
+  const hit = new HitDamage(20, HitMask.RED);
   Effects.incomingDamage(player, hit, { attacker: { isNpc: () => true } });
-  assert.equal(hit.damage, 14, "30% less from monsters at 2 pieces");
-  const pvp = { damage: 20, getDamage() { return this.damage; }, setDamage(value) { this.damage = value; } };
+  assert.equal(hit.getDamage(), 14, "30% less from monsters at 2 pieces");
+  const last = new HitDamage(20, HitMask.RED);
+  last.capTo(1);
+  Effects.incomingDamage(player, last, { attacker: { isNpc: () => true } });
+  assert.equal(last.getDamage(), 1, "the share comes off the roll");
+  const pvp = new HitDamage(20, HitMask.RED);
   Effects.incomingDamage(player, pvp, { attacker: { isNpc: () => false } });
-  assert.equal(pvp.damage, 20, "not from players");
+  assert.equal(pvp.getDamage(), 20, "not from players");
   const touch = warrior("touch", 300);
   equip(touch, 3, 5);
   assert.equal(Fragments.setTier(touch, 6), 1, "Unholy Ranger and Unholy Wizard both list Drakan's Touch");

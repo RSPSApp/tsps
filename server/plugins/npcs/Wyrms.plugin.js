@@ -102,7 +102,7 @@ function methodFor(family) {
       // Rolled up to the NPC's max hit (the magic one), with protection prayers applied; melee's is lower.
       const rolledUpTo = character.getCurrentDefinition?.()?.getMaxHit?.() ?? 0;
       const styleMax = (melee ? family.melee : family.magic).maxHit;
-      if (rolledUpTo > styleMax) hit.setTotalDamage(Math.floor((hit.getTotalDamage() * styleMax) / rolledUpTo));
+      if (rolledUpTo > styleMax) hit.changeRolls((rolled) => (rolled * styleMax) / rolledUpTo);
       return [hit];
     }
 

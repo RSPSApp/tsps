@@ -153,18 +153,12 @@ function strike(npc, player, style, maxHit, delay, { prayed = null, landed = nul
   const { PendingHit, CombatFactory, World } = core;
   const hit = new PendingHit(npc, player, styleMethod(style), { delay, rollAccuracy: true });
   CombatFactory.applyStyleDamage(hit, Math.max(0, Math.floor(maxHit)), { bypassProtectionPrayer: true });
-  const rolled = hit.getHits().map((part) => part.getDamage());
   const land = () => {
     if (!player.isRegistered() || player.getHitpoints() <= 0) return;
     const factor = prayed ? prayed(protectedStyle(player)) : 1;
-    let total = 0;
-    hit.getHits().forEach((part, index) => {
-      part.setDamage(Math.floor(rolled[index] * factor));
-      total += part.getDamage();
-    });
-    hit.updateTotalDamage();
+    hit.multiplyRolls(factor);
     player.getCombat().getHitQueue().addPendingHit(hit, World.getProcessCycle());
-    landed?.(total, hit.isAccurate());
+    landed?.(hit.getTotalDamage(), hit.isAccurate());
   };
   if (delay <= 0) land();
   else later(delay, land);

@@ -163,7 +163,7 @@ module.exports=function registerDarkSquall({api,stage,advance,held,give,val,play
   if(blocked){hit.setTotalDamage(0);hit.getAttacker().sendMessage('The elite guard’s protection prayer blocks your attack. Switch combat styles.');}
   else {
    prayer.remaining=Math.max(0,prayer.remaining-hit.getCombatMethod().attackSpeed(hit.getAttacker()));
-   if(KNIGHTS.includes(npc.getId())&&type!==CombatType.MAGIC){for(const splat of hit.getHits())splat.setDamage(Math.max(0,splat.getDamage()-7));hit.updateTotalDamage();}
+   if(KNIGHTS.includes(npc.getId())&&type!==CombatType.MAGIC)hit.changeRolls(rolled=>Math.max(0,rolled-7));
   }
   prayer.style=type;
   npc.setHeadIcon(prayer.remaining>0?type===CombatType.MELEE?0:type===CombatType.RANGED?1:2:-1);

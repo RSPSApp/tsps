@@ -53364,6 +53364,7 @@
             "server/src/main/typescript/elvarg/game/entity/impl/npc/NPC.ts",
             "server/tests/corporeal-beast.test.cjs",
             "server/tests/corporeal-beast-last-hit.test.cjs",
+            "server/tests/reduced-damage-last-hitpoint.test.cjs",
             "docs/corporeal-beast.md"
           ],
           "devNotes": [
@@ -53374,7 +53375,8 @@
             "Main 3b61a15a8 (6 November 2026): #2379 Fix Castle Wars practice bot patrols and flag runs. Existing completion credit and documented limitations are retained unless explicitly updated below.",
             "Main 3e9ee2d67 (11 November 2026) changes touching recorded implementation: #2977 Spirit shields: blessing or adding a sigil keeps a preset shield preset. #2931 Respect floor-decoration collision in plugin walkable-tile checks. #2902 Document Corporeal Beast teleport anchor. 5 merged PRs changed recorded implementation files for this entry.",
             "2026-11-24, main 74609edfe: The Corp passage Look-inside gives the captured headcount line (https://github.com/RSPSApp/tsps/pull/5291). Verified by server/tests/corporeal-beast.test.cjs and docs/corporeal-beast.md. Access remains in-progress: the ironman room, private clan arena and NPC 384 are still open. Existing task statuses are otherwise unchanged.",
-            "2026-12-22: weapons it takes half damage from (a whip, a crossbow, a scythe) can finish it. It used to stop at 1 hitpoint, because a hit was cut to its hitpoints first and halved after. The reduction itself is unchanged: OSRS Wiki, Corporeal Beast (15435860) and its Strategies page (15399011). Verified by server/tests/corporeal-beast-last-hit.test.cjs with real attacks; not played in a client. Remaining work and task statuses are unchanged."
+            "2026-12-22: weapons it takes half damage from (a whip, a crossbow, a scythe) can finish it. It used to stop at 1 hitpoint, because a hit was cut to its hitpoints first and halved after. The reduction itself is unchanged: OSRS Wiki, Corporeal Beast (15435860) and its Strategies page (15399011). Verified by server/tests/corporeal-beast-last-hit.test.cjs with real attacks; not played in a client. Remaining work and task statuses are unchanged.",
+            "2026-12-23, branch fix/reduced-damage-last-hitpoint: the Beast halves a hit through the shared PendingHit.multiplyRolls, with the same numbers as before; other reductions that came after the cut to the hitpoints left use it or changeRolls too. Verified by server/tests/corporeal-beast-last-hit.test.cjs and server/tests/reduced-damage-last-hitpoint.test.cjs. Task statuses unchanged."
           ],
           "taskDetails": [
             {

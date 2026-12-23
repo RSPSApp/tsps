@@ -515,8 +515,7 @@ function strike(npc, player, style, maxHit, delay, { prayable = true, prayerMult
   const hit = new PendingHit(npc, player, styleMethod(style), delay);
   CombatFactory.applyStyleDamage(hit, maxHit, { bypassProtectionPrayer: true });
   if (prayable && isProtected(player, style)) {
-    for (const part of hit.getHits()) part.setDamage(Math.floor(part.getDamage() * prayerMultiplier));
-    hit.updateTotalDamage();
+    hit.multiplyRolls(prayerMultiplier);
   }
   player.getCombat().getHitQueue().addPendingHit(hit, cycle() + Math.max(0, delay));
   return hit;

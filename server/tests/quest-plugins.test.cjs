@@ -9,6 +9,7 @@ before(async () => {
 });
 
 const { PluginManager } = require('../dist/plugins/PluginManager');
+const { withRolls } = require('./helpers/roll-hit.cjs');
 const apiMethods = new Set(Object.keys(PluginManager.createApi('QuestTest')));
 const questTestButtons = new Map();
 const noopPacketSender = new Proxy({}, { get: (_target, key) => key === 'getVarbit' ? () => 0 : () => noopPacketSender });
@@ -5895,6 +5896,7 @@ test('The Wyrd transcript action starts a private encounter with the cache-mappe
     damage,
     getTotalDamage() { return this.damage; },
     setTotalDamage(value) { this.damage = value; },
+    changeRolls(change) { this.damage = Math.floor(change(this.damage)); },
   });
   meleeMethod.hits = () => [combatHit(nextMeleeDamage)];
   magicMethod.hits = () => [combatHit(nextMagicDamage)];
@@ -12781,7 +12783,7 @@ test('Elite knights show adapting prayers, spend prayer on attacks and apply sev
  require('../plugins/quests/wgs/DarkSquall.WhileGuthixSleeps')({api,ATTRIBUTES:[],stage:()=>490});
  let icon;const npc={getId:()=>13463,getArea:()=>area,setHeadIcon:v=>icon=v,isNpc:()=>true};
  const p={isPlayer:()=>true,sendMessage(){}};
- function hit(type){let damage=20;const splat={getDamage:()=>damage,setDamage:d=>damage=d};modify({npc,hit:{getAttacker:()=>p,getCombatType:()=>type,getCombatMethod:()=>({attackSpeed:()=>4}),setTotalDamage:d=>damage=d,getHits:()=>[splat],updateTotalDamage(){}}});return damage;}
+ function hit(type){let damage=20;const splat={getDamage:()=>damage,setDamage:d=>damage=d};modify({npc,hit:withRolls({getAttacker:()=>p,getCombatType:()=>type,getCombatMethod:()=>({attackSpeed:()=>4}),setTotalDamage:d=>damage=d,getHits:()=>[splat],updateTotalDamage(){}})});return damage;}
  const {CombatType}=api.core;
  assert.equal(hit(CombatType.MELEE),0);assert.equal(icon,0);
  for(let i=0;i<100;i++)area.process(npc);assert.equal(hit(CombatType.MELEE),0,'waiting does not drain the knight’s prayer');
@@ -18902,7 +18904,7 @@ test('Elite Kinshra protection follows attack style and wears down on unblocked 
   require('../plugins/quests/wgs/DarkSquall.WhileGuthixSleeps')({...api.context,api,stage:()=>490});
   player.isPlayer=()=>true;
   const npc={getId:()=>13463,getArea:()=>area,isNpc:()=>true,setHeadIcon(){}};let amount=12,type=api.core.CombatType.MELEE;
-  const hit={getAttacker:()=>player,getCombatType:()=>type,setTotalDamage:n=>{amount=n;},getCombatMethod:()=>({attackSpeed:()=>4}),getHits:()=>[],updateTotalDamage(){}};
+  const hit=withRolls({getAttacker:()=>player,getCombatType:()=>type,setTotalDamage:n=>{amount=n;},getCombatMethod:()=>({attackSpeed:()=>4}),getHits:()=>[],updateTotalDamage(){}});
   modify({npc,hit});assert.equal(amount,0);
   type=api.core.CombatType.MAGIC;amount=12;modify({npc,hit});assert.equal(amount,12);
   for(let i=0;i<25;i++){type=i%2?api.core.CombatType.MAGIC:api.core.CombatType.MELEE;amount=12;modify({npc,hit});assert.equal(amount,12);}

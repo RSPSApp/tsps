@@ -392,7 +392,7 @@ function rollDamage(hit, target, style, maxHit) {
   const { PrayerHandler } = core;
   const prayer = style === "MELEE" ? PrayerHandler.PROTECT_FROM_MELEE : PrayerHandler.PROTECT_FROM_MAGIC;
   if (target.isPlayer?.() && PrayerHandler.isActivated(target, prayer)) {
-    hit.setTotalDamage(Math.floor(hit.getTotalDamage() * PROTECTED_DAMAGE_FACTOR));
+    hit.multiplyRolls(PROTECTED_DAMAGE_FACTOR);
   }
 }
 

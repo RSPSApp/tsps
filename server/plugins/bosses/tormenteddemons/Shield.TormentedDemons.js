@@ -181,13 +181,13 @@ function onHitModify({ npc, hit }) {
   const entry = (player && fight.launches.get(player)?.shift()) ?? { shielded: fight.shield !== "down", bonus: 0 };
   const style = Shared.styleOf(hit.getCombatType());
   const prayed = Shared.prayerOf(npc) === style;
-  const parts = hit.getHits().map((part) => part.getDamage());
   let amounts;
   if (prayed) {
-    amounts = parts.map((_, i) => (i === 0 ? Math.floor(entry.bonus / 3) : 0));
+    amounts = hit.getHits().map((_, i) => (i === 0 ? Math.floor(entry.bonus / 3) : 0));
   } else {
     const cut = entry.shielded && !(player && pierces(player));
-    amounts = parts.map((value, i) => (cut ? Math.floor((value * SHIELD_DAMAGE_PERCENT) / 100) : value) + (i === 0 ? entry.bonus : 0));
+    if (cut) hit.changeRolls((rolled) => (rolled * SHIELD_DAMAGE_PERCENT) / 100);
+    amounts = hit.getHits().map((part, i) => part.getDamage() + (i === 0 ? entry.bonus : 0));
   }
   setDamage(hit, amounts);
   const total = amounts.reduce((sum, value) => sum + value, 0);

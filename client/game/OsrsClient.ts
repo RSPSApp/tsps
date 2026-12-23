@@ -6328,8 +6328,12 @@ export class OsrsClient {
      * replaces (and revokes) whatever this browser remembered before. A reconnect only renews its
      * own entry: another tab may have remembered a different account since. `loginFlags` are the
      * login's LOGIN_FLAG_*; a LOGIN_FLAG_SESSION token is never kept here.
+     *
+     * The varps go first, for a reconnect too: the server only sends the ones that aren't 0, and it
+     * sends them after the handshake that follows this. onLoginSuccess would be too late.
      */
     onLoginAccepted(loginToken: string | undefined, displayName: string | undefined, loginFlags: number): void {
+        this.varManager.resetVarps();
         const state = this.loginState;
         state.password = "";
         const previous = state.getRememberedLogin();

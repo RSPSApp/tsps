@@ -14,8 +14,9 @@ import {
     LOGIN_FLAG_SESSION,
     LOGIN_FLAG_TOKEN,
 } from "../network/serverConnection/constants";
-import { sendLogin, suppressReconnection } from "../network/serverConnection/login";
+import { sendLogin, subscribeLoginResponse, suppressReconnection } from "../network/serverConnection/login";
 import { state } from "../network/serverConnection/state";
+import { VarManager } from "../rs/config/vartype/VarManager";
 
 // OsrsClient pulls in the renderer: PicoGL reads `self` as it loads, the shaders are text and the images are not needed.
 (globalThis as any).self = globalThis;
@@ -33,6 +34,8 @@ const localStorage = {
 const tab = Object.assign(new EventTarget(), { localStorage, location: { hostname: "localhost" } });
 (globalThis as any).window = tab;
 (globalThis as any).localStorage = localStorage;
+
+const newVars = () => new VarManager({ load: () => undefined, getCount: () => 0 } as any, { load: () => ({ persist: false }), getCount: () => 3 } as any);
 
 /** Issue 782: another tab's write survives this tab's, and this tab sees it. */
 async function twoTabs(): Promise<void> {
@@ -58,7 +61,7 @@ async function twoTabs(): Promise<void> {
     login.username = "Rvb1";
     const accepted = (token: string | undefined, flags: number) => {
         login.password = "typed";
-        OsrsClient.prototype.onLoginAccepted.call({ loginState: login } as any, token, login.username, flags);
+        OsrsClient.prototype.onLoginAccepted.call({ loginState: login, varManager: newVars() } as any, token, login.username, flags);
         assert.equal(login.password, "", "the typed password is dropped once the login is accepted");
         return login.getRememberedLogin();
     };
@@ -93,8 +96,25 @@ async function twoTabs(): Promise<void> {
     assert.equal(changes, 2);
 }
 
-/** A dropped session logs back in with the server's token, flagged as a reconnect, not the password. */
+/**
+ * A dropped session logs back in with the server's token, flagged as a reconnect, not the password.
+ * It is a new login: the varps of the lost one are gone before the server sends its own.
+ */
 async function reconnect(): Promise<void> {
+    const { OsrsClient } = await import("../game/OsrsClient");
+    const PRAYERS = 83, OTHER = 84;
+    const varManager = newVars();
+    const varpsAtLogin: number[][] = [];
+    const unsubscribe = subscribeLoginResponse((response) => {
+        const client = { loginState: new LoginState(), varManager };
+        OsrsClient.prototype.onLoginAccepted.call(client as any, response.loginToken, response.displayName, state.sessionLoginFlags);
+        varpsAtLogin.push([varManager.getVarp(PRAYERS), varManager.serverValues[PRAYERS], varManager.getVarp(OTHER)]);
+        // Protect from Melee turned on, and an unsaved varp, before the connection drops.
+        varManager.setServerVarp(PRAYERS, 16384);
+        varManager.setServerVarp(OTHER, 7);
+        varManager.setVarcInt(1, 5);
+        if (varpsAtLogin.length === 2) twice();
+    });
     const server = new WebSocketServer({ port: 0, host: "127.0.0.1" });
     await once(server, "listening");
     const logins: any[] = [];
@@ -106,9 +126,8 @@ async function reconnect(): Promise<void> {
             const packet: any = decodeClientPacket(Buffer.from(bytes as any));
             if (packet.type !== "login") return;
             logins.push(packet);
-            if (logins.length === 2) return twice();
             socket.send(encodeLoginResponse(true, -1, "", "Rvb1", "session-token"));
-            setTimeout(() => socket.terminate(), 50);
+            if (logins.length === 1) setTimeout(() => socket.terminate(), 50);
         });
     });
     state.autoSendHandshake = false;
@@ -121,6 +140,9 @@ async function reconnect(): Promise<void> {
     assert.equal(logins[1].password, "session-token");
     assert.equal(logins[1].flags, LOGIN_FLAG_TOKEN | LOGIN_FLAG_SESSION | LOGIN_FLAG_RECONNECT);
     assert.equal(state.sessionPassword, "session-token", "the password is no longer held");
+    assert.deepEqual(varpsAtLogin, [[0, 0, 0], [0, 0, 0]], "a reconnect starts with no varp of the lost session");
+    assert.equal(varManager.getVarcInt(1), 5, "varcs are the client's own and stay");
+    unsubscribe();
     suppressReconnection();
     state.socket?.close();
     server.close();

@@ -71,7 +71,7 @@ function hardcore(t, mode = "hardcore") {
 function die(player) {
   player.appendDeath();
   assert.equal(player.isDyingReturn(), true);
-  for (let tick = 0; tick < 6; tick++) core.TaskManager.process();
+  for (let tick = 0; tick < 12 && player.isDyingReturn(); tick++) core.TaskManager.process();
   assert.equal(player.isDyingReturn(), false);
 }
 

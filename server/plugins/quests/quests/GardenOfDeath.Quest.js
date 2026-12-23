@@ -4,11 +4,14 @@
 */
 module.exports = function registerGardenOfDeathQuest(api) {
   const { Animation, Area, Boundary, CountdownTask, TaskManager, DialogueChainBuilder, ActionDialogue, StatementDialogue, ItemStatementDialogue, ForceMovement, ForceMovementTask, GameObject, ItemIdentifiers, Location, NpcIdentifiers, ObjectIdentifiers, ObjectManager, Skill, Equipment } = api.core;
-  const { registerQuest, refreshQuestList, startTranscript, openBook } = require("../QuestRuntime");
+  const { registerQuest, refreshQuestList, startTranscript, openBook, completionScrollKey } = require("../QuestRuntime");
   const reading = require("../data/garden-of-death.json");
   const PAGE = "The Garden of Death", TRANSCRIPT_NPC_ID = NpcIdentifiers.KASONDE;
   const INTERFACE_SELECT_SOUND = 2266; // interface_select1
   const VARP_ID = 3713, VARBIT_ID = 14609, FULLY_TRANSLATED_VARBIT = 14675;
+  const QUEST_KEY = "the_garden_of_death", COMPLETION_SCROLL_GROUP = 153;
+  // The scroll shows the first stone tablet (rsprox.com 4dfe341f t2502, cb452112 t2845).
+  const SCROLL_ITEM_ZOOM = 400, SCROLL_ITEM_POSITION = [78, 128];
   const FARMING_REQUIREMENT = 20;
   // The box before "Take the note?" shows the note (rsprox.com 4dfe341f t1630 and t2482); the menu follows its Continue.
   const FIRST_NOTE_STEP = "fhVAxZ", LAST_NOTE_STEP = "9BxwoT";
@@ -172,7 +175,7 @@ module.exports = function registerGardenOfDeathQuest(api) {
     },
   };
   let quest;
-  const opened = new WeakMap(), ownedScenery = new WeakMap(), pending = new WeakMap();
+  const opened = new WeakMap(), ownedScenery = new WeakMap(), pending = new WeakMap(), afterScroll = new WeakSet();
   const has = (player, id) => player.getInventory().getAmount(id) > 0;
   const hasSecateurs = player => [SECATEURS, MAGIC_SECATEURS].some(id => has(player, id)) || player.getEquipment().get(Equipment.WEAPON_SLOT)?.getId() === MAGIC_SECATEURS;
   const later = (key, ticks, fn) => TaskManager.submit(new CountdownTask(key, ticks, fn));
@@ -637,9 +640,19 @@ module.exports = function registerGardenOfDeathQuest(api) {
     else if (interfaceId === NOTE_GROUP) {
       opened.delete(player);
       if (open === "warning" && quest.getStage(player) === 54) {
+        afterScroll.add(player);
         quest.complete(player);
-        later(player, 3, () => statement(player, "Although you've now discovered the fate of the Old Ones, you feel that there could be more to find. Perhaps you should continue exploring and see if you can fully translate the stone tablets."));
       }
+    }
+  }
+
+  /** Live's last box opens as the completion scroll closes, however long it was up (cb452112 t2859, 4dfe341f t2516, 68af9cfd t8069). */
+  function scrollClosed({ player, interfaceId }) {
+    if (interfaceId !== COMPLETION_SCROLL_GROUP || completionScrollKey(player) !== QUEST_KEY || !afterScroll.delete(player)) {
+      return;
+    }
+    if (player.isRegistered() && player.getHitpoints() > 0) {
+      statement(player, "Although you've now discovered the fate of the Old Ones, you feel that there could be more to find. Perhaps you should continue exploring and see if you can fully translate the stone tablets.");
     }
   }
 
@@ -739,6 +752,7 @@ module.exports = function registerGardenOfDeathQuest(api) {
   function logout({ player }) {
     clearScenery(player);
     opened.delete(player);
+    afterScroll.delete(player);
     const token = pending.get(player);
     if (token) {
       TaskManager.cancelTasks(token);
@@ -765,7 +779,7 @@ module.exports = function registerGardenOfDeathQuest(api) {
   api.persistAttribute(WORDS_ATTRIBUTE, "");
   api.persistAttribute(SEEN_WORDS_ATTRIBUTE, "");
   api.persistAttribute(FULLY_TRANSLATED_ATTRIBUTE, 0);
-  quest = registerQuest(api, { key: "the_garden_of_death", name: PAGE, varpId: VARP_ID, varbitId: VARBIT_ID, startedValue: 2, completionValue: 56, questPoints: 1, xpRewards: [{ skillId: Skill.FARMING.getIndex(), amount: 10000, label: "Farming" }], buildJournal, onReward: player => player.getSkillManager().addExperiences(Skill.FARMING, 10000) });
+  quest = registerQuest(api, { key: QUEST_KEY, name: PAGE, varpId: VARP_ID, varbitId: VARBIT_ID, startedValue: 2, completionValue: 56, questPoints: 1, scrollItemId: TABLETS[0], scrollItemZoom: SCROLL_ITEM_ZOOM, scrollItemPosition: SCROLL_ITEM_POSITION, xpRewards: [{ skillId: Skill.FARMING.getIndex(), amount: 10000, label: "Farming" }], buildJournal, onReward: player => player.getSkillManager().addExperiences(Skill.FARMING, 10000) });
   api.onNpcDialogueCondition(condition);
   api.onCustomEvent("npc-dialogue:hook", start);
   api.onCustomEvent("npc-dialogue:action", action);
@@ -775,6 +789,7 @@ module.exports = function registerGardenOfDeathQuest(api) {
   api.onCustomEvent("ladders:climb", rope);
   api.onInterfaceActionButton([(TRANSLATIONS_GROUP << 16) | 5], button);
   api.onCustomEvent("interface:closed", closed);
+  api.onCustomEvent("interface:closed", scrollClosed);
   api.registerArea(new Ruins(DUNGEONS.map(d => new Boundary(...d.bounds))));
   api.onPlayerLogin(login);
   api.onPlayerLogout(logout);

@@ -17,8 +17,8 @@
  *   3 Mori sent me to Lord Arceuus in the Tower of Magic
  *   4 entered the Tower (5 Tormented Souls, action l8anSu)
  *   5 souls dealt with, Asteros upstairs
- *   6 Asteros sent me to the Tasakaal at Mount Karuulm
- *   7 the Tasakaal are talking (transient)
+ *   6 Asteros is telling me what happened (Thana's body and Mori are gone)
+ *   7 Asteros sent me to the Tasakaal at Mount Karuulm
  *   8 task given: free the trapped soul (grave opens; 34602 at 1347,3736
  *     resolves to 33578 "Ancient Grave" Inspect from value 8)
  *   9 grave inspected, tracks found (trail objects 34621-34625 resolve to
@@ -83,11 +83,10 @@ module.exports = function registerAscentOfArceuusQuest(api) {
     NpcIdentifiers,
     ObjectIdentifiers,
   } = api.core;
-  const { registerQuest, refreshQuestList, startTranscript } = require("../QuestRuntime");
+  const { registerQuest, refreshQuestList, startTranscript, questStartMessage } = require("../QuestRuntime");
   const { createQuestScenes } = require("../QuestScenes");
 
   const PAGE = "The Ascent of Arceuus";
-  const START_HOOK = "quest:the-ascent-of-arceuus:start";
   const CLIENT_OF_KOUREND_KEY = "client_of_kourend";
   const AKD_KEY = "a_kingdom_divided";
   // A Kingdom Divided's Lord Arceuus favour window owns the shared Tasakaal.
@@ -364,7 +363,8 @@ module.exports = function registerAscentOfArceuusQuest(api) {
   }
 
   function trailVarbitCount(player) {
-    if (quest.isComplete(player) || quest.getStage(player) < STAGE_TRACKING) return 0;
+    // Live clears them as the Tasakaal's second task comes (c8df92f4 tick 1630).
+    if (quest.getStage(player) < STAGE_TRACKING || quest.getStage(player) >= STAGE_DEVICE) return 0;
     return Math.min(TRAIL_VARBITS.length, trailProgress(player) + 1);
   }
 
@@ -457,8 +457,9 @@ module.exports = function registerAscentOfArceuusQuest(api) {
     }
     if (TOWER_MAGE_NPC_IDS.has(npcId)) return selectTowerMageVariant(stage);
     if (ASTEROS_NPC_IDS.has(npcId)) {
-      if (stage === STAGE_SOULS_CLEARED) return "a-death-talking-to-asteros-arceuus";
-      if (stage >= STAGE_ASTEROS && stage <= STAGE_DEVICE) {
+      // Ours at 6 (no public recording leaves this talk half-way): from the top, as he has not named the Tasakaal yet.
+      if (stage === STAGE_SOULS_CLEARED || stage === STAGE_ASTEROS) return "a-death-talking-to-asteros-arceuus";
+      if (stage >= STAGE_TASAKAAL && stage <= STAGE_DEVICE) {
         return "a-death-talking-to-asteros-arceuus-talking-to-asteros-again";
       }
       if (stage === STAGE_DEVICE_DESTROYED) return "finishing-up-talking-to-asteros";
@@ -520,21 +521,40 @@ module.exports = function registerAscentOfArceuusQuest(api) {
     return null;
   }
 
-  function handleStartHook({ player, npcId, hook }) {
-    if (hook !== START_HOOK || !MORI_NPC_IDS.has(npcId)) return;
-    if (quest.getStage(player) === 0 && meetsRequirements(player)) {
-      quest.setStage(player, STAGE_STARTED);
-    }
+  /**
+   * The lines live moves the quest on with, in six public rsprox.com recordings that agree (ticks: c8df92f4cf4b4463ae64a527ce666da5):
+   * who the talk is with, the line's first words, the stages it moves on from, and the new one.
+   */
+  const STAGE_LINES = [
+    { npcs: MORI_NPC_IDS, line: "Thank you... Could you head to Kourend Castle", from: [0], to: STAGE_STARTED }, // 438
+    { npcs: ANDREWS_NPC_IDS, line: "If I could do something, I would.", from: [STAGE_STARTED], to: STAGE_ANDREWS }, // 514
+    { npcs: MORI_NPC_IDS, line: "He'll be in the Tower of Magic", from: [STAGE_ANDREWS], to: STAGE_MORI_RETURNED }, // 639
+    { npcs: ASTEROS_NPC_IDS, line: "Alas, whatever happened", from: [STAGE_SOULS_CLEARED], to: STAGE_ASTEROS }, // 896
+    { npcs: ASTEROS_NPC_IDS, line: "I'd better not waste any time then.", from: [STAGE_ASTEROS], to: STAGE_TASAKAAL }, // 979
+    { npcs: TASAKAAL_NPC_IDS, line: "Free this soul.", from: [STAGE_ASTEROS, STAGE_TASAKAAL], to: STAGE_GRAVE }, // 1268
+    { npcs: TASAKAAL_NPC_IDS, line: "So I just have to go to the Dark Altar", from: [STAGE_SOUL_FREED], to: STAGE_DEVICE }, // 1630
+  ];
+
+  /** The stage changes as its line shows, not as the conversation is built. */
+  function moveOnWithLine(event) {
+    const { player, npcId, text } = event;
+    const hop = STAGE_LINES.find((entry) => entry.npcs.has(npcId) && text.startsWith(entry.line));
+    if (!hop) return;
+    const previous = event.before;
+    event.before = () => {
+      previous?.();
+      if (!hop.from.includes(quest.getStage(player))) return;
+      if (hop.to === STAGE_STARTED && !meetsRequirements(player)) return;
+      if (hop.to === STAGE_DEVICE) {
+        player.setAttribute(DEVICE_ATTRIBUTE, Math.floor(Math.random() * DEVICE_ROCK_TILES.length));
+      }
+      quest.setStage(player, hop.to);
+      if (hop.to === STAGE_STARTED) player.sendMessage(questStartMessage(player, PAGE));
+      if (hop.to === STAGE_DEVICE) syncVarbits(player); // clears the trail, places the device
+    };
   }
 
-  function handleDialogueChoice({ npcId, player, option }) {
-    if (!ANDREWS_NPC_IDS.has(npcId)) return;
-    if (option === "There's been a death in Arceuus." && quest.getStage(player) === STAGE_STARTED) {
-      quest.setStage(player, STAGE_ANDREWS);
-    }
-  }
-
-  /** Stage hops that are only scripted as dialogue lines, keyed off the wiki text. */
+  /** What a line of the quest's talks does besides being said. */
   function handleDialogueLine(event) {
     const { player, npcId, text } = event;
     if (!player || typeof text !== "string") return;
@@ -556,36 +576,11 @@ module.exports = function registerAscentOfArceuusQuest(api) {
       event.holdTicks = GHOST_BUSTING_HOLD_TICKS;
       return;
     }
-    if (MORI_NPC_IDS.has(npcId) && stage === STAGE_ANDREWS &&
-        text === "He'll be in the Tower of Magic, north west of here.") {
-      quest.setStage(player, STAGE_MORI_RETURNED);
-      return;
-    }
-    if (ASTEROS_NPC_IDS.has(npcId) && stage === STAGE_SOULS_CLEARED &&
-        text === "Thank you friend. You'll find Mount Karuulm on the other side of Lovakengj. Please hurry.") {
-      quest.setStage(player, STAGE_ASTEROS);
-      syncNpcs(player);
-      return;
-    }
     if (LORD_TROBIN_NPC_IDS.has(npcId) && text === LOST_PAGE_GIFT_LINE && lostPagePending(player)) {
       grantItem(player, DARK_DISPOSITION_ITEM_ID);
       return;
     }
-    if (!TASAKAAL_NPC_IDS.has(npcId)) return;
-    if (stage === STAGE_ASTEROS && text === "Human.") {
-      quest.setStage(player, STAGE_TASAKAAL);
-      return;
-    }
-    if (stage === STAGE_TASAKAAL && text === "Free this soul. In return, we will provide our help.") {
-      quest.setStage(player, STAGE_GRAVE);
-      return;
-    }
-    if (stage === STAGE_SOUL_FREED && text === "Find it. Destroy it.") {
-      player.setAttribute(DEVICE_ATTRIBUTE, Math.floor(Math.random() * DEVICE_ROCK_TILES.length));
-      quest.setStage(player, STAGE_DEVICE);
-      syncVarbits(player);
-      syncNpcs(player);
-    }
+    moveOnWithLine(event);
   }
 
   // ==========================================================================
@@ -727,7 +722,7 @@ module.exports = function registerAscentOfArceuusQuest(api) {
       if (quest.getStage(player) === STAGE_DEVICE_DESTROYED && !quest.isComplete(player)) {
         quest.complete(player);
         syncNpcs(player);
-        syncVarbits(player); // clears the trail footprint varbits at stage 14
+        syncVarbits(player);
       }
       return;
     }
@@ -922,10 +917,10 @@ module.exports = function registerAscentOfArceuusQuest(api) {
     } else if (stage === STAGE_TOWER) {
       lines.push("I entered the <col=800000>Tower of Magic</col>. I should",
         "deal with the <col=800000>tormented souls</col> and head upstairs.");
-    } else if (stage === STAGE_SOULS_CLEARED) {
+    } else if (stage === STAGE_SOULS_CLEARED || stage === STAGE_ASTEROS) {
       lines.push("The tormented souls are dealt with. I should speak to",
         "<col=800000>Asteros Arceuus</col> upstairs.");
-    } else if (stage === STAGE_ASTEROS) {
+    } else if (stage === STAGE_TASAKAAL) {
       lines.push("Asteros asked me to find the <col=800000>Tasakaal</col> at",
         "<col=800000>Mount Karuulm</col>.");
     } else if (stage <= STAGE_GRAVE) {
@@ -1007,8 +1002,6 @@ module.exports = function registerAscentOfArceuusQuest(api) {
   api.onNpcDialogueVariant(selectVariant);
   api.onNpcDialogueCondition(answerCondition);
   api.onCustomEvent("npc-dialogue:line", handleDialogueLine);
-  api.onCustomEvent("npc-dialogue:choice", handleDialogueChoice);
-  api.onCustomEvent("npc-dialogue:hook", handleStartHook);
   api.onCustomEvent("npc-dialogue:action", handleAction);
   api.onCustomEvent("npc-dialogue:menu", handleDialogueMenu);
   api.onCustomEvent("door:toggle", guardTowerDoor);

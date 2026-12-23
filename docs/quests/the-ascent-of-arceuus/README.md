@@ -15,12 +15,20 @@ travel:
 
 Natural main route from stage 0 to completion across one saved checkpoint, with the grave/trail/altar steps and rewards paid once. Accepted for the exact reviewed plugin revision.
 
-## Capture search
+## Public recordings
 
-RSProx database and issue #600 capture list checked on 2026-11-03: no Ascent of Arceuus
-recording was found. The database has no quest start/completion message or quest dialogue;
-the `arcquest_main` (2071) hits are completed accounts (stage 14) and unrelated text, not a
-quest run. No capture audit was possible, so the quest was skipped.
+All on rsprox.com, normal worlds, each playing the whole quest:
+
+| Recording | Date | Revision | World | Quest |
+| --- | --- | --- | --- | --- |
+| [f9557f42](https://rsprox.com/recordings/f9557f420da644d390b337c3608a4ee9/?from=14370&to=14430#t14416) | 2026-11-17 | 242 | 309 | ticks 14370-16186 |
+| [3191da84](https://rsprox.com/recordings/3191da8428044e688cba2c652e1a1eee/?from=3910&to=4020#t4005) | 2026-11-20 | 242 | 439 | ticks 3910-6545 |
+| [58d96786](https://rsprox.com/recordings/58d96786c5ea4535bc5b0f6f51a45e55/?from=575&to=640#t628) | 2026-12-08 | 243 | 343 | ticks 575-2415 |
+| [c8df92f4](https://rsprox.com/recordings/c8df92f4cf4b4463ae64a527ce666da5/?from=382&to=445#t438) | 2026-12-19 | 243 | 620 | ticks 382-1937 |
+| [ec0ac4a8](https://rsprox.com/recordings/ec0ac4a8dcc448f7881f9295ec3c5f49/?from=3080&to=3150#t3139) | 2026-12-21 | 243 | 464 | ticks 3080-5030 |
+| [521d9861](https://rsprox.com/recordings/521d9861c8cf4d6b88f819b244ae9ee6/?from=275&to=340#t333) | 2026-12-21 | 243 | 438 | ticks 275-1885 |
+
+The first three are the captures the sections below name local 1002701, 1002734 and 1002943: the same ticks.
 
 ## Findings
 
@@ -56,6 +64,26 @@ The original native prompt's Up and Down choices were also checked to reach the
 existing landings. This is **Refs [#5158](https://github.com/RSPSApp/tsps/issues/5158),
 item 4 only**; it does not certify the other reported doors, souls, chathead,
 shortcut-facing or full quest parity, nor a rendered retail comparison.
+
+## The lines that move the quest on
+
+Varbit 7856 changes on the tick the line shows, in all six recordings (ticks of c8df92f4):
+
+| Line | Stage | Tick |
+| --- | --- | --- |
+| Mori: "Thank you... Could you head to Kourend Castle…", with "You've started a new quest: The Ascent of Arceuus" | 0 → 1 | 438 |
+| Councillor Andrews: "If I could do something, I would…" | 1 → 2 | 514 |
+| Mori: "He'll be in the Tower of Magic, north west of here." | 2 → 3 | 639 |
+| Asteros: "Alas, whatever happened seemed to cause them great pain…" | 5 → 6 | 896 |
+| Player to Asteros: "I'd better not waste any time then." | 6 → 7 | 979 |
+| Kaal-Mej-San: "Free this soul. In return, we will provide our help." | 7 → 8 | 1268 |
+| Player to the Tasakaal: "So I just have to go to the Dark Altar…"; the six trail varbits back to 0, and 7865 set | 11 → 12 | 1630 |
+
+On these ticks live also re-sends its recent-quests varps (6230, and with the start 6231 to 6236), and `busy` is on from
+the tick after each talk opens until it closes; the server sends neither.
+
+No public recording leaves Asteros half-way. Ours: at stage 6 he has his whole talk again; the Tasakaal have theirs at 6
+as at 7.
 
 ## Tower of Magic, Lord Trobin and Mount Karuulm — issue #5158 items 1-3, 5-7
 

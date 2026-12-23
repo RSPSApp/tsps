@@ -188,6 +188,7 @@ function setup(options = {}) {
     getFrameUpdater: () => ({ clear() {} }),
     getAppearance: () => ({ isMale: () => true }),
     getUsername: () => 'Tester',
+    getDisplayName: () => 'Tester',
   };
   player.getDialogueManager = () => player.manager;
   player.manager = new DialogueManager(player);
@@ -245,6 +246,14 @@ function setup(options = {}) {
   };
 }
 
+/** A line of a talk shows: what it does waits in 'before' until then. */
+function showLine(h, npcId, text) {
+  const event = { player: h.player, npcId, text };
+  h.api.emitCustomEvent('npc-dialogue:line', event);
+  event.before?.();
+}
+const START_LINE = "Thank you... Could you head to Kourend Castle and let Councillor Andrews know what's happened? He's in charge of the council.";
+
 function exposeOwnedPageDrops(h) {
   const world = h.core.World;
   const original = world.getItems;
@@ -284,40 +293,28 @@ function locAt(id, x, y, z) {
 
 test('Ascent of Arceuus: fresh stage 0 start gate requires Client of Kourend and 12 Hunter', () => {
   const blocked = setup({ clientOfKourend: false });
-  blocked.emit('npc-dialogue:hook', {
-    npcId: blocked.core.NpcIdentifiers.MORI,
-    hook: 'quest:the-ascent-of-arceuus:start',
-  });
+  showLine(blocked, blocked.core.NpcIdentifiers.MORI, START_LINE);
   assert.equal(blocked.quest.getStage(blocked.player), 0);
 
   const lowHunter = setup({ hunter: 11 });
-  lowHunter.emit('npc-dialogue:hook', {
-    npcId: lowHunter.core.NpcIdentifiers.MORI,
-    hook: 'quest:the-ascent-of-arceuus:start',
-  });
+  showLine(lowHunter, lowHunter.core.NpcIdentifiers.MORI, START_LINE);
   assert.equal(lowHunter.quest.getStage(lowHunter.player), 0);
 
   const started = setup({ hunter: 12 });
-  started.emit('npc-dialogue:hook', {
-    npcId: started.core.NpcIdentifiers.MORI,
-    hook: 'quest:the-ascent-of-arceuus:start',
-  });
+  showLine(started, started.core.NpcIdentifiers.MORI, START_LINE);
   assert.equal(started.quest.getStage(started.player), 1);
 });
 
-test('Ascent of Arceuus: interrupting the first Tasakaal talk at stage 7 can be resumed', () => {
+test('Ascent of Arceuus: the first Tasakaal talk can be had again until they give the task', () => {
   const h = setup();
   const tasakaal = h.core.NpcIdentifiers.KAAL_KET_JOR;
-  h.quest.setStage(h.player, 6);
+  h.quest.setStage(h.player, 7);
 
-  h.emit('npc-dialogue:line', { npcId: tasakaal, text: 'Human.' });
+  showLine(h, tasakaal, 'Human.');
   assert.equal(h.quest.getStage(h.player), 7);
   const variant = h.hooks.variants.at(-1)({ npcId: tasakaal, player: h.player });
   assert.equal(variant, 'the-tasakaal-first-encounter');
-  h.emit('npc-dialogue:line', {
-    npcId: tasakaal,
-    text: 'Free this soul. In return, we will provide our help.',
-  });
+  showLine(h, tasakaal, 'Free this soul. In return, we will provide our help.');
   assert.equal(h.quest.getStage(h.player), 8);
 });
 
@@ -389,11 +386,11 @@ test('Ascent of Arceuus: stage handler contract reaches completion once', () => 
   const TASAKAAL = N.KAAL_KET_JOR, TROBIN = 8505;
   const SOULS = [N.TORMENTED_SOUL, N.TORMENTED_SOUL_2];
 
-  h.emit('npc-dialogue:hook', { npcId: N.MORI, hook: 'quest:the-ascent-of-arceuus:start' });
+  showLine(h, N.MORI, START_LINE);
   assert.equal(h.quest.getStage(h.player), 1);
-  h.emit('npc-dialogue:choice', { npcId: 11152, option: "There's been a death in Arceuus." });
+  showLine(h, 11152, "If I could do something, I would. However, I'm afraid this is out of our hands.");
   assert.equal(h.quest.getStage(h.player), 2);
-  h.emit('npc-dialogue:line', { npcId: N.MORI, text: "He'll be in the Tower of Magic, north west of here." });
+  showLine(h, N.MORI, "He'll be in the Tower of Magic, north west of here.");
   assert.equal(h.quest.getStage(h.player), 3);
   const goIn = { player: h.player, npcId: N.TOWER_MAGE,
     text: "A death? This isn't good. The death you speak of may be connected to the issue we are currently facing. You'd better go in." };
@@ -405,13 +402,11 @@ test('Ascent of Arceuus: stage handler contract reaches completion once', () => 
     for (const death of h.hooks.deaths) death({ player: h.player, npcId: SOULS[killed % 2], killer: h.player });
   }
   assert.equal(h.quest.getStage(h.player), 5);
-  h.emit('npc-dialogue:line', {
-    npcId: N.ASTEROS_ARCEUUS,
-    text: "Thank you friend. You'll find Mount Karuulm on the other side of Lovakengj. Please hurry.",
-  });
+  showLine(h, N.ASTEROS_ARCEUUS, "Alas, whatever happened seemed to cause them great pain, making them to go feral. They are now at peace though, thanks to you.");
   assert.equal(h.quest.getStage(h.player), 6);
-  h.emit('npc-dialogue:line', { npcId: TASAKAAL, text: 'Human.' });
-  h.emit('npc-dialogue:line', { npcId: TASAKAAL, text: 'Free this soul. In return, we will provide our help.' });
+  showLine(h, N.ASTEROS_ARCEUUS, "I'd better not waste any time then.");
+  assert.equal(h.quest.getStage(h.player), 7);
+  showLine(h, TASAKAAL, 'Free this soul. In return, we will provide our help.');
   assert.equal(h.quest.getStage(h.player), 8);
 
   const inspect = h.hooks.objects.at(-1);
@@ -422,7 +417,7 @@ test('Ascent of Arceuus: stage handler contract reaches completion once', () => 
   assert.equal(h.quest.getStage(h.player), 10);
   for (const death of h.hooks.deaths) death({ player: h.player, npcId: N.TRAPPED_SOUL, killer: h.player });
   assert.equal(h.quest.getStage(h.player), 11);
-  h.emit('npc-dialogue:line', { npcId: TASAKAAL, text: 'Find it. Destroy it.' });
+  showLine(h, TASAKAAL, 'So I just have to go to the Dark Altar, find this device and then destroy it. Sounds easy enough.');
   assert.equal(h.quest.getStage(h.player), 12);
 
   transcripts.length = 0;
@@ -565,6 +560,8 @@ test('Ascent of Arceuus: real Karuulm elevator dispatch reaches the Tasakaal and
   assert.deepEqual([h.player.getLocation().getX(), h.player.getLocation().getY(), h.player.getLocation().getZ()], down.to);
 
   assert.equal(h.talk(h.core.NpcIdentifiers.KAAL_XIL_DAR), 'Human.');
+  assert.equal(h.quest.getStage(h.player), 6, 'nothing yet on their first line');
+  for (let i = 0; i < 60 && !h.text()?.startsWith('Free this soul.'); i++) h.advance();
   assert.equal(h.quest.getStage(h.player), 8, 'the real Talk-to path plays the first meeting through the task hand-off');
 
   h.resetDialogue();

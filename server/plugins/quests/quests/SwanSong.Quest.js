@@ -108,7 +108,7 @@ module.exports = function registerSwanSongQuest(api) {
   const RAMARA_NPC_ID = NpcIdentifiers.RAMARA_DU_CROISSANT; // 4296
   const MALIGNIUS_NPC_ID = NpcIdentifiers.MALIGNIUS_MORTIFER; // 1783
   const FRUMSCONE_NPC_ID = NpcIdentifiers.WIZARD_FRUMSCONE; // 3246
-  const HELPFUL_MASTER_CRAFTER_ID = NpcIdentifiers.MASTER_CRAFTER_2; // 5811, southernmost (door side)
+  const HELPFUL_MASTER_CRAFTER_ID = NpcIdentifiers.MASTER_CRAFTER_3; // 5812, the one with dreadlocks nearest the door (Wiki quick guide)
   const MASTER_CRAFTER_IDS = new Set([
     NpcIdentifiers.MASTER_CRAFTER, // 5810
     NpcIdentifiers.MASTER_CRAFTER_2, // 5811
@@ -180,7 +180,6 @@ module.exports = function registerSwanSongQuest(api) {
   const CATCH_COUNT_ATTRIBUTE = "quest.swan_song.catch-count";
   const MALIGNIUS_MET_ATTRIBUTE = "quest.swan_song.malignius-met";
   const BONES_GIVEN_ATTRIBUTE = "quest.swan_song.bones-given";
-  const CRAFTER_ASKED_ATTRIBUTE = "quest.swan_song.crafter-asked";
   const CRAFTER_TOLD_ATTRIBUTE = "quest.swan_song.crafter-told";
   const FRUMSCONE_DECLINED_ATTRIBUTE = "quest.swan_song.frumscone-declined";
   const JOB_ATTRIBUTES = new Set([FRANKLIN_MET_ATTRIBUTE, FIREBOX_LOADED_ATTRIBUTE, FIREBOX_LIT_ATTRIBUTE,
@@ -521,14 +520,14 @@ module.exports = function registerSwanSongQuest(api) {
     }
 
     if (MASTER_CRAFTER_IDS.has(npcId)) {
+      if (stage === STAGE_CRAFTER && npcId === HELPFUL_MASTER_CRAFTER_ID) {
+        return "talking-to-a-master-crafter-talking-to-the-master-crafter-near-the-door-again";
+      }
       if (stage !== STAGE_MALIGNIUS || flag(player, BONES_GIVEN_ATTRIBUTE) < 7) return null;
-      if (flag(player, CRAFTER_TOLD_ATTRIBUTE)) return null;
       if (npcId !== HELPFUL_MASTER_CRAFTER_ID) {
         return "talking-to-a-master-crafter-talking-to-any-other-master-crafter-including-the-one-with-a-skillcape";
       }
-      return flag(player, CRAFTER_ASKED_ATTRIBUTE)
-        ? "talking-to-a-master-crafter-talking-to-the-master-crafter-near-the-door-again"
-        : "talking-to-a-master-crafter-talking-to-the-non-descript-master-crafter-closest-to-the-door";
+      return "talking-to-a-master-crafter-talking-to-the-non-descript-master-crafter-closest-to-the-door";
     }
 
     return null;
@@ -735,9 +734,6 @@ module.exports = function registerSwanSongQuest(api) {
     }
 
     if (MASTER_CRAFTER_IDS.has(npcId)) {
-      if (text === "Yeah?" || text.startsWith("Hello, and welcome to the Crafting Guild")) {
-        setFlag(player, CRAFTER_ASKED_ATTRIBUTE);
-      }
       if (
         npcId === HELPFUL_MASTER_CRAFTER_ID &&
         text === "Yeah, yeah. You need to chill out more, dude."
@@ -1437,7 +1433,6 @@ module.exports = function registerSwanSongQuest(api) {
   api.persistAttribute(CATCH_COUNT_ATTRIBUTE);
   api.persistAttribute(MALIGNIUS_MET_ATTRIBUTE);
   api.persistAttribute(BONES_GIVEN_ATTRIBUTE);
-  api.persistAttribute(CRAFTER_ASKED_ATTRIBUTE);
   api.persistAttribute(CRAFTER_TOLD_ATTRIBUTE);
   api.persistAttribute(FRUMSCONE_DECLINED_ATTRIBUTE);
   api.persistAttribute(ENTERED_COLONY_ATTRIBUTE);

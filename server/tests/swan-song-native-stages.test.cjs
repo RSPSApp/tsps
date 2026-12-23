@@ -11,7 +11,7 @@ const COLONY_WISE_OLD_MAN = 3365;
 
 before(async () => {
   h.key = "swan_song";
-  await h.setup([[2354, 3683]], { definitions: true });
+  await h.setup([[2354, 3683], [2937, 3288]], { definitions: true });
 });
 after(h.teardown);
 
@@ -30,4 +30,20 @@ test("each saved stage sends the step that follows it", (t) => {
   const { transforms } = h.core.CacheDefinitions.getNpc(COLONY_WISE_OLD_MAN);
   assert.equal(transforms[sent(140)] ?? -1, -1, "the Wise Old Man is not at his place while the queen is fought");
   assert.notEqual(transforms[sent(150)] ?? -1, -1, "and is back once she is dead");
+});
+
+// The Wiki's quick guide: "Talk to the Master Crafter with dreadlocks"; its transcript has him nearest the door.
+test("the Master Crafter with dreadlocks is the one who knows about pot lids", async (t) => {
+  const f = h.actor(t, { at: [2937, 3289, 0], stage: 110, done: [], attributes: { "quest.swan_song.bones-given": 7 } });
+  const hear = async (id, tile) => {
+    const said = [];
+    await h.talk(f, h.spawn(f, id, tile));
+    for (let i = 0; i < 20 && h.shown(f); i++) { said.push(h.shown(f).text); await h.continueLine(f); }
+    return said.join(" ");
+  };
+  assert.match(await hear(5811, [2937, 3288, 0]), /That's horrible - ask someone else!/);
+  assert.equal(h.stage(f), 110);
+  assert.match(await hear(5812, [2937, 3290, 0]), /you just need a pot with a lid/);
+  assert.equal(h.stage(f), 120);
+  assert.match(await hear(5812, [2937, 3290, 0]), /A pot with a lid\. Nothing more, nothing less\./);
 });

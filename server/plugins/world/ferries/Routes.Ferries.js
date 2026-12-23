@@ -10,6 +10,7 @@
  * The transcript's conditions are answered the same way, plus its impling jar and supply crate.
  */
 const Common = require("./Common.Ferries");
+const { maySetOff, stillThere } = require("../LastClick");
 const Voyages = require("./Voyages.Ferries");
 
 const ENTRANA_ROUTE = "entrana";
@@ -187,16 +188,6 @@ function stepRoute(step, event) {
   return step;
 }
 
-/** A ferryman can wander a tile or two while his last line is up. */
-const STILL_WITH_HIM = 3;
-
-/** Within {@link STILL_WITH_HIM} of any tile he covers: the ogre boat is an NPC of 5x5. */
-function stillWith(location, npc) {
-  const at = npc.getLocation(), reach = npc.getSize() - 1 + STILL_WITH_HIM;
-  const dx = location.getX() - at.getX(), dy = location.getY() - at.getY();
-  return location.getZ() === at.getZ() && dx >= -STILL_WITH_HIM && dy >= -STILL_WITH_HIM && dx <= reach && dy <= reach;
-}
-
 /**
  * The last click of a ferryman's talk is one on his travel option: it walks up to him if he has stepped aside, and what
  * stops the option stops it. Ours: a player further away than that isn't walked back, as the option would do. A
@@ -209,21 +200,13 @@ function besideFerryman({ player, npc, from = null, stay = !!from }, action) {
     action();
     return true;
   }
-  if (player.busy()) return false;
-  if (from ? !from.equals(player.getLocation()) : !npc.isRegistered() || !stillWith(player.getLocation(), npc)) {
-    player.sendMessage("I can't reach that!");
-    return false;
-  }
-  const queue = player.getMovementQueue();
   if (stay) {
-    const mobility = queue.getMobilityIgnoringFreeze();
-    if (!mobility.canMove()) {
-      mobility.sendMessage(player);
-      return false;
-    }
+    if (!maySetOff(player, { npc, from })) return false;
     action();
     return true;
   }
+  if (player.busy() || !stillThere(player, { npc, from })) return false;
+  const queue = player.getMovementQueue();
   let there = false;
   queue.walkToEntity(npc, () => {
     there = true;

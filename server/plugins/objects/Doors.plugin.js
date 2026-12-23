@@ -2140,6 +2140,9 @@ function defineDoorData({ ObjectIdentifiers: O, Sound }) {
     // Its upstairs door to the sickest mourner (mournerstewdoorup 2034 -> 2035 at 2547,3325,1),
     // the same capture's ticks 499 (in) and 586 (out).
     [O.DOOR_49, { open: O.DOOR_50 }],
+    // Guidor's bedroom door in Varrock (3282,3382): rsprox.com 3dbbd0ed20244e8bbb768da411822849 ticks 1451-1453.
+    // Biohazard decides who may pass and opens it through door:open.
+    [O.BEDROOM_DOOR, { open: O.BEDROOM_DOOR_2 }],
     // Plague City (revision 242 capture 20261110T113734-5ab63b4): the Rehnisons' door (ticks 424-426,
     // 480-482), Bravek's door (614-616, 695-697), the plague house's two doors (734-736, 838-840) and
     // Elena's cell door (752-754, 757-759, 788-790). PlagueCity.Quest decides who may pass (door:toggle).

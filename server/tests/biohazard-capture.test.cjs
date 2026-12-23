@@ -473,7 +473,7 @@ test("Julie asks for a priest at Guidor's door and sets biohazard_met_julie; in 
   wear(priest, core.Equipment.LEG_SLOT, core.ItemIdentifiers.PRIEST_GOWN_3);
   objectOption(priest, 2032, 3282, 3382, 0, "Open");
   assert.equal(current(priest), undefined, "no line in the gown");
-  assert.ok(objectAt(2033, 3282, 3382) ?? objectAt(2033, 3283, 3382));
+  assert.ok(objectAt(2033, 3283, 3382));
 });
 
 test("the gas mask stays on in West Ardougne during the quest (ticks 270, 275)", () => {

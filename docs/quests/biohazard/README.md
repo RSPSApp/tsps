@@ -75,7 +75,8 @@ below are that recording's. `Biohazard.Quest.js` follows it:
 - **South-east Varrock**: the guard searches at the gate (2050/2051 at 3264,3405-3406) and the gate
   opens after "You may now pass." (944-959).
 - **Guidor's door** (2032): without the priest gown Julie asks for a priest and
-  biohazard_met_julie (9105) is set (1064-1071); in the gown it opens without a word (1077).
+  biohazard_met_julie (9105) is set (1064-1071); in the gown it opens without a word (1077), lets
+  the player through and shuts two ticks later (3dbbd0ed t1451-1453). Ours: on the way out it opens for everyone.
 - **Guidor** takes the sample, the vials and the touch paper, and the stage moves 12 → 14, as he says "This result can
   only mean one thing..." (3dbbd0ed t1521, a8eb6d76 t1705). Ours: one of them gone since he looked for them ends the talk
   there.

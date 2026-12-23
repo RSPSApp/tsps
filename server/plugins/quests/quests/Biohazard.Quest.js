@@ -121,7 +121,6 @@ module.exports = function registerBiohazardQuest(api) {
   const GATE_LOCKED_MESSAGE = "The gate is locked. You need a key.";
   const MOURNER_CRATE_ID = 2064;
   const BEDROOM_DOOR_CLOSED_ID = 2032;
-  const BEDROOM_DOOR_OPEN_ID = 2033;
 
   const FREE_GOWN_ATTRIBUTE = "biohazard:free-gown-given";
   const MET_JULIE_ATTRIBUTE = "biohazard:met-julie";
@@ -431,7 +430,7 @@ module.exports = function registerBiohazardQuest(api) {
     return null;
   }
 
-  function replaceObject(object, newId, face = object.getFace()) {
+  function replaceObject(object, newId) {
     const location = object.getLocation();
     ObjectManager.deregister(object, true);
     ObjectManager.register(
@@ -439,7 +438,7 @@ module.exports = function registerBiohazardQuest(api) {
         newId,
         new Location(location.getX(), location.getY(), location.getZ()),
         object.getType(),
-        face,
+        object.getFace(),
         object.getPrivateArea() ?? null
       ),
       true
@@ -1417,13 +1416,18 @@ module.exports = function registerBiohazardQuest(api) {
   /**
    * Guidor's door: before the chemist, the player's own refusal; after it Julie asks for a
    * priest (ticks 1064-1071, which set biohazard_met_julie); in both priest gown pieces it
-   * opens without a word (tick 1077).
+   * opens without a word (tick 1077), walks the player through and is shut two ticks later (3dbbd0ed t1451-1453).
+   * Ours: nobody is asked for a gown on the way out.
    */
   function openBedroomDoor(event) {
     if (event.objectId !== BEDROOM_DOOR_CLOSED_ID) return false;
     const { player, object } = event;
     event.handled = true;
     const stage = quest.getStage(player);
+    if (player.getLocation().getX() > object.getLocation().getX()) {
+      api.emitCustomEvent("door:open", { player, object, handled: false });
+      return true;
+    }
     if (stage < STAGE_SPOKEN_TO_CHEMIST) {
       startTranscript(api, player, JULIE_NPC_ID, "Biohazard", "visiting-south-east-varrock-entering-guidor-s-room-before-talking-to-the-chemist");
       return true;
@@ -1436,9 +1440,7 @@ module.exports = function registerBiohazardQuest(api) {
       }
       return true;
     }
-    // Open leaf swings one quarter turn from the closed wall face; copying the
-    // closed face leaves the doorway clipped on its west->east approach.
-    replaceObject(object, BEDROOM_DOOR_OPEN_ID, (object.getFace() + 1) & 3);
+    api.emitCustomEvent("door:open", { player, object, handled: false });
     return true;
   }
 

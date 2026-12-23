@@ -92,3 +92,32 @@ test("Julie's request counts once she has made it", async (t) => {
   assert.equal(h.shown(f).text, "Thank you, but I just want him to see a priest.");
   assert.equal(met(), 1);
 });
+
+// 3dbbd0ed t1451-1453: the open leaf and its sound as the player steps in, and the door shut two ticks later.
+test("in the gown his bedroom door lets the player through and shuts behind them", async (t) => {
+  const at = (f) => [f.player.getLocation().getX(), f.player.getLocation().getY()];
+  const door = (id, x) => h.core.MapObjects.get(id, new h.core.Location(x, 3382, 0));
+  for (const [name, from, to, gown] of [["in", 3282, 3283, true], ["out", 3283, 3282, true], ["out without the gown", 3283, 3282, false]]) {
+    const { f } = visit(t, { gown, at: [from, 3382, 0] });
+    await h.dispatch(f, { type: "object_option", id: 2032, x: 3282, y: 3382, clickType: 1 });
+    for (let i = 0; i < 4 && !door(2033, 3283); i++) h.tick(f);
+    assert.equal(h.shown(f), null, name);
+    assert.ok(door(2033, 3283) && !door(2032, 3282), `${name}: open`);
+    assert.equal(f.calls.filter((c) => c.name === "sendSoundEffect" && c.args[0] === 62).length, 1, name);
+    h.ticks(f, 1);
+    assert.deepEqual(at(f), [to, 3382], name);
+    h.ticks(f, 2);
+    assert.ok(door(2032, 3282) && !door(2033, 3283), `${name}: shut`);
+  }
+});
+
+test("without the gown nobody gets in", async (t) => {
+  for (const stage of [10, 12, 14]) {
+    const { f } = visit(t, { gown: false, at: [3282, 3382, 0] });
+    h.quest().setStage(f.player, stage);
+    await h.clickObject(f, 2032, [3282, 3382]);
+    assert.ok(h.shown(f), String(stage));
+    h.ticks(f, 3);
+    assert.equal(f.player.getLocation().getX(), 3282);
+  }
+});

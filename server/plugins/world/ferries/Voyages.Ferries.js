@@ -364,7 +364,8 @@ function larryVoyage(player, trip, weiss) {
   } };
   Common.begin(player, pending);
   if (weiss) {
-    out.sendSoundEffect(LARRY_DEPART_SOUND, 1, 0).sendSoundEffect(LARRY_ROW_SOUND, 1, 20);
+    // The way back from Weiss (`"sounds": false`) sends none (rsprox 227/910597 ticks 21746-21758).
+    if (trip.sounds !== false) out.sendSoundEffect(LARRY_DEPART_SOUND, 1, 0).sendSoundEffect(LARRY_ROW_SOUND, 1, 20);
     Common.later(player, 1, () => {
       if (Common.trips.get(player) !== pending) return;
       StatementDialogue.send(player, voyageText, false);
@@ -385,14 +386,12 @@ function larryVoyage(player, trip, weiss) {
         out.sendInterface(CacheDefinitions.getInterfaceId("peng_ship_journey"));
       }
     }, () => {
-      const arrive = () => {
+      Common.later(player, 1, () => {
         if (Common.travelling(player) || !player.getLocation().equals(Common.toLocation(trip.to))) return;
         fade(player, false);
         if (weiss) player.getDialogueManager().startDialogues(new DialogueChainBuilder()
           .add(new StatementDialogue(0, voyageText)));
-      };
-      if (trip.arriveDelay === 0) arrive();
-      else Common.later(player, trip.arriveDelay ?? 1, arrive);
+      });
     }, () => {
       if (weiss && journeyVarp != null) out.sendConfig(journeyVarp, 0);
     });

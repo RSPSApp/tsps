@@ -1220,8 +1220,9 @@ test("the Sailor mid-Trials and Mord and Maria between the Trials and the Isles 
   assert.equal(starts.at(-1).variant, "before-the-fremennik-trials");
 });
 
-
-test("Larry's recorded Weiss return boards at +2 and lands in Rellekka at +11", () => {
+// rsprox 227/910597, by ticks from the click at 21746: +1 the box, +2 the ship, +11 the pier, +12 the box again with the
+// fade back in, and no sound at any of them.
+test("Larry's recorded Weiss return boards at +2, lands in Rellekka at +11 and shows its box again at +12", () => {
   const player = createPlayer({ at: new Location(2843, 3967, 0) });
   const line = "You navigate Larry's boat back to Rellekka...";
   const journey = CacheDefinitions.getVarpId("journey_number");
@@ -1242,10 +1243,15 @@ test("Larry's recorded Weiss return boards at +2 and lands in Rellekka at +11", 
   assert.equal(player.sent.boxes.length, 1);
   tick(1);
   assert.deepEqual([player.getLocation().getX(), player.getLocation().getY(), player.getLocation().getZ()], [2706, 3735, 0]);
-  assert.deepEqual(player.sent.boxes, [line, line], "arrival message repeats on the landing tick");
+  assert.deepEqual(player.sent.boxes, [line], "the message is not repeated on the landing tick");
+  assert.deepEqual(player.sent.subs.at(-1).id, CacheDefinitions.getInterfaceId("my2arm_boatride"), "nor is the fade back in");
   assert.equal(player.sent.configs.get(journey), 0);
   assert.equal(player.blocked, false);
   assert.equal(Common.travelling(player), false);
+  tick(1);
+  assert.deepEqual(player.sent.boxes, [line, line], "it comes a tick later");
+  assert.deepEqual(player.sent.subs.at(-1).options.postScripts[0].args, [0, 0, 0, 255, 50], "with the fade back in");
+  assert.deepEqual(player.sent.sounds, [], "the way back sends no departure sounds");
 });
 
 for (const beforeBoarding of [true, false]) {

@@ -504,9 +504,9 @@ module.exports = function registerQueenOfThievesQuest(api) {
   /** The poor-looking locals are unindexed for the quest page, so claim Talk-to. */
   function talkPoorLooking(event) {
     const { player } = event;
-    if (!POOR_LOOKING_NPC_IDS.has(event.npcId)) return;
-    if (quest.isComplete(player)) return; // fall through to their default page
-    if (quest.getStage(player) < STAGE_STARTED) return;
+    // false, as a bare return counts as handled: before and after the quest their own page answers.
+    if (!POOR_LOOKING_NPC_IDS.has(event.npcId)) return false;
+    if (quest.isComplete(player) || quest.getStage(player) < STAGE_STARTED) return false;
     event.handled = true;
     if (quest.getStage(player) >= STAGE_ASKED_LOCALS) {
       startTranscript(api, player, event.npcId, PAGE, POOR_LOOKING_AGAIN_VARIANT);

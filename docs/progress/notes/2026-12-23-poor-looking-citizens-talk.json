@@ -1,0 +1,4 @@
+{
+  "item": "Quests/The Queen of Thieves",
+  "note": "2026-12-23, branch fix/poor-looking-citizens-talk: the five poor looking men and women of Port Piscarilius answer Talk-to before the quest starts and after it is done, with their own Wiki transcript. Verified by server/tests/queen-of-thieves-stages.test.cjs; no recording shows this talk. Existing task statuses unchanged."
+}

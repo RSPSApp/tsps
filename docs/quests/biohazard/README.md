@@ -21,6 +21,8 @@ A complete run, start to finish, recorded with RSProx: `20261110T121228-5ab63b4`
 world 360, SHA-256 `1c5b796f8939229ce34dbde7e604c35dee7ae412b0177a7c3733800dbd28f3df`). Ticks
 below are that recording's. `Biohazard.Quest.js` follows it:
 
+- **Start.** Stage 1, with "You've started a new quest", on Elena's "My father's friend Jerico is in
+  communication with West Ardougne." (six public rsprox.com recordings, 3dbbd0ed t300), two lines after "Yes.".
 - **Boxes.** Every Wiki `{{tbox}}` line is a message box (229) or, with the Wiki's picture, an
   item box (193, or 11 for Elena's sample and broline); its `{{mes}}` lines are chat ("The pigeons
   don't want to leave.", the gas mask/gown/trapdoor refusals, the empty cupboard and crate).

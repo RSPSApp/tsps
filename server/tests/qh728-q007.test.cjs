@@ -226,13 +226,14 @@ function setup({ stage = 0, completed = [], freeSlots = 28 } = {}) {
     variant: (npcId) => handlers.variant.at(-1)({ player, npcId }),
     condition: (text, stepId = 'test', pages = [{ page: 'Biohazard' }]) =>
       handlers.condition.at(-1)({ player, text, stepId, pages }),
-    line: (npcId, text, pages = [{ page: 'Biohazard' }]) => {
-      const event = { player, npcId, text, pages };
-      handlers.custom.get('npc-dialogue:line').at(-1)(event);
+    // A spoken line as NpcDialogues emits it, then shown (its `before`).
+    line: (npcId, text, pages = [{ page: 'Biohazard' }], variant = undefined) => {
+      const event = { player, npcId, text, pages, playing: { page: pages[0].page, variant } };
+      for (const handler of handlers.custom.get('npc-dialogue:line')) handler(event);
+      event.before?.();
       return event;
     },
-    hook: (npcId, hook = 'quest:biohazard:start') =>
-      handlers.custom.get('npc-dialogue:hook').at(-1)({ player, npcId, hook }),
+    start: (npcId) => invoke.line(npcId, "My father's friend Jerico is in communication with West Ardougne.", undefined, 'getting-started-talking-to-elena'),
     action: (npcId, stepId, text, action) => {
       const event = { player, npcId, stepId, text, action, startedOn: location, handled: false };
       handlers.custom.get('npc-dialogue:action').at(-1)(event);
@@ -346,7 +347,7 @@ test('Biohazard defers Elena to the registered Plague City completion, not a raw
     null,
     'unfinished Plague City must keep ownership of Elena'
   );
-  incomplete.invoke.hook(N.ELENA_2);
+  incomplete.invoke.start(N.ELENA_2);
   assert.equal(incomplete.attributes.get(BIOHAZARD_STAGE), 0, 'Biohazard cannot start early');
   assert.ok(
     incomplete.questRequests.some((request) => request.key === 'plague_city'),
@@ -357,24 +358,24 @@ test('Biohazard defers Elena to the registered Plague City completion, not a raw
   const rawOnly = setup({ stage: 0 });
   rawOnly.attributes.set(PLAGUE_CITY_STAGE, 29);
   assert.equal(rawOnly.invoke.variant(N.ELENA_2), null);
-  rawOnly.invoke.hook(N.ELENA_2);
+  rawOnly.invoke.start(N.ELENA_2);
   assert.equal(rawOnly.attributes.get(BIOHAZARD_STAGE), 0, 'raw quest.plague_city.stage is ignored');
 
   // An answer for some other quest key also does not count.
   const wrongKey = setup({ stage: 0, completed: ['plague_city_wrong'] });
   assert.equal(wrongKey.invoke.variant(N.ELENA_2), null);
-  wrongKey.invoke.hook(N.ELENA_2);
+  wrongKey.invoke.start(N.ELENA_2);
   assert.equal(wrongKey.attributes.get(BIOHAZARD_STAGE), 0);
 
   const complete = setup({ stage: 0, completed: ['plague_city'] });
   assert.equal(complete.invoke.variant(N.ELENA_2), 'getting-started-talking-to-elena');
-  complete.invoke.hook(N.ELENA_2);
+  complete.invoke.start(N.ELENA_2);
   assert.equal(complete.attributes.get(BIOHAZARD_STAGE), 1);
 
   // Completion comes from the registry even when the raw attribute is still 0.
   const completeRawZero = setup({ stage: 0, completed: ['plague_city'] });
   completeRawZero.attributes.set(PLAGUE_CITY_STAGE, 0);
-  completeRawZero.invoke.hook(N.ELENA_2);
+  completeRawZero.invoke.start(N.ELENA_2);
   assert.equal(completeRawZero.attributes.get(BIOHAZARD_STAGE), 1);
 });
 
@@ -382,7 +383,7 @@ test('Biohazard stage 0 route reaches completion through its real handlers', () 
   const run = setup({ stage: 0, completed: ['plague_city'] });
 
   run.invoke.variant(N.ELENA_2);
-  run.invoke.hook(N.ELENA_2);
+  run.invoke.start(N.ELENA_2);
   assert.equal(run.attributes.get(BIOHAZARD_STAGE), 1);
 
   assert.equal(run.invoke.variant(N.JERICO), 'getting-started-talking-to-jerico');

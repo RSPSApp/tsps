@@ -28,7 +28,7 @@ module.exports = function registerBiohazardQuest(api) {
     Skill, Equipment, Location, GameObject, ObjectManager,
     ItemIdentifiers, NpcIdentifiers, ObjectIdentifiers,
   } = api.core;
-  const { registerQuest, refreshQuestList, startTranscript } = require("../QuestRuntime");
+  const { registerQuest, refreshQuestList, startTranscript, questStartMessage } = require("../QuestRuntime");
   const { talkMaySetOff } = require("../../world/LastClick");
   const { died } = require("../../world/Landing");
   const ObstacleRunner = require("../../skills/agility/ObstacleRunner.Agility");
@@ -213,7 +213,9 @@ module.exports = function registerBiohazardQuest(api) {
   const SULPHURIC_BROLINE_ITEM_ID = ItemIdentifiers.SULPHURIC_BROLINE;
   const COINS_ITEM_ID = ItemIdentifiers.COINS;
 
-  const START_HOOK = "quest:biohazard:start";
+  const PAGE = "Biohazard";
+  const START_VARIANT = "getting-started-talking-to-elena";
+  const START_LINE = "My father's friend Jerico is in communication with West Ardougne.";
   const COMPLETE_ACTION_ID = "vxKtyO";
 
   const ASYFF_NPC_ID = NpcIdentifiers.ASYFF; // 2887
@@ -660,7 +662,7 @@ module.exports = function registerBiohazardQuest(api) {
     if (stage >= STAGE_STARTED) {
       return "infiltrating-the-mourner-hq-talking-to-elena-without-the-distillator";
     }
-    return "getting-started-talking-to-elena";
+    return START_VARIANT;
   }
 
   function jericoVariant(stage) {
@@ -867,10 +869,27 @@ module.exports = function registerBiohazardQuest(api) {
     return null;
   }
 
-  function handleStartHook({ player, npcId, hook }) {
-    if (!ELENA_NPC_IDS.has(npcId) || hook !== START_HOOK) return;
-    if (!plagueCityComplete(player)) return;
-    if (quest.getStage(player) < STAGE_STARTED) quest.setStage(player, STAGE_STARTED);
+  /** Runs `action` as the line is shown: a talk's lines are all announced as it begins. */
+  function whenShown(event, action) {
+    const { before } = event;
+    event.before = () => {
+      before?.();
+      action();
+    };
+  }
+
+  /**
+   * Live starts the quest as Elena names Jerico, two lines after "Yes.", with its message
+   * (rsprox.com 3dbbd0ed20244e8bbb768da411822849 ticks 289-300, and five more recordings).
+   */
+  function startOnLine(event) {
+    const { player, npcId, playing, text } = event;
+    if (!ELENA_NPC_IDS.has(npcId) || playing?.page !== PAGE || playing.variant !== START_VARIANT || !String(text).startsWith(START_LINE)) return;
+    whenShown(event, () => {
+      if (!plagueCityComplete(player) || quest.getStage(player) >= STAGE_STARTED) return;
+      quest.setStage(player, STAGE_STARTED);
+      player.sendMessage(questStartMessage(player, PAGE));
+    });
   }
 
   /** Lines the quest acts on: the feed, Julie's request, and the doors a conversation opens. */
@@ -1501,7 +1520,7 @@ module.exports = function registerBiohazardQuest(api) {
 
   api.onNpcDialogueVariant(selectVariant);
   api.onNpcDialogueCondition(answerCondition);
-  api.onCustomEvent("npc-dialogue:hook", handleStartHook);
+  api.onCustomEvent("npc-dialogue:line", startOnLine);
   api.onCustomEvent("npc-dialogue:line", handleLine);
   api.onCustomEvent("npc-dialogue:choice", handleChoice);
   api.onCustomEvent("npc-drops:roll", keepKeyForQuest);

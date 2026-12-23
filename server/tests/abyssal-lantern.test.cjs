@@ -207,8 +207,8 @@ test("bonusFor: the whole percent, and the remainder's chance of the one more th
   assert.deepEqual(bonusFor(28, 0, () => 0), { amount: 0, extra: false });
 });
 
-function craft(f, objectId, essence = 28) {
-  fill(f, new Array(essence).fill(I.PURE_ESSENCE));
+function craft(f, objectId, essence = 28, essenceId = I.PURE_ESSENCE) {
+  fill(f, new Array(essence).fill(essenceId));
   receipts = [];
   f.log.length = 0;
   const object = new core.GameObject(objectId, f.p.getLocation().clone(), 10, 0, null);
@@ -250,6 +250,31 @@ test("a carried lantern works too, and blisterwood is for blood runes alone (Wik
   blood.p.getEquipment().set(core.Equipment.SHIELD_SLOT, new core.Item(I.ABYSSAL_LANTERN_BLISTERWOOD_LOGS_, 1));
   assert.equal(Lantern.runePercent(blood.p, I.BLOOD_RUNE), 20);
   assert.equal(Lantern.runePercent(blood.p, I.AIR_RUNE), 0);
+});
+
+test("on a free world a lantern gives nothing, carried or worn", (t) => {
+  for (const place of ["carried", "worn"]) {
+    const f = actor(t);
+    const lantern = new core.Item(I.ABYSSAL_LANTERN_MAGIC_LOGS_, 1);
+    if (place === "carried") f.inv.setItem(27, lantern);
+    else f.p.getEquipment().set(core.Equipment.SHIELD_SLOT, lantern);
+    const world = t.mock.method(core.WorldDefinition, "isMembersWorld", () => false);
+    const roll = t.mock.method(Math, "random", () => 0);
+    craft(f, core.ObjectIdentifiers.ALTAR_33, 20, I.RUNE_ESSENCE);
+    roll.mock.restore();
+    world.mock.restore();
+    assert.deepEqual(spam(f), [], place);
+    assert.equal(Lantern.runePercent(f.p, I.AIR_RUNE), 10, place + ": it does on a members world");
+    assert.equal(receipts.find((entry) => entry.source === "altar").bonusRunes, 0, place);
+    assert.equal(f.inv.getAmount(I.AIR_RUNE), 20, place);
+  }
+});
+
+test("Destroy on every lit lantern says where to find another (Wiki)", () => {
+  const notes = require("../plugins/interface/data/destroy-notes.json").items;
+  const noted = Object.keys(notes).filter((name) => name.startsWith("abyssal_lantern"));
+  assert.deepEqual(noted.map((name) => core.CacheDefinitions.getObjId(name)).sort(), lanternIds().map(([, , lit]) => lit).sort());
+  for (const name of noted) assert.equal(notes[name], "You will have to find another in the Rewards Rift.");
 });
 
 test("the Ourania Altar gives each colour its share and the line once", (t) => {

@@ -135,8 +135,12 @@ function inspect({ player, item }) {
 
 // ------------------------------------------------------------------ bonus runes
 
-/** The percent of bonus `runeId` runes the player's lit lantern gives, worn or carried (Wiki). */
+/**
+ * The percent of bonus `runeId` runes the player's lit lantern gives, worn or carried (Wiki). None on a free world: a
+ * carried lantern is never clicked, so FreeToPlay's item gate doesn't see it.
+ */
 function runePercent(player, runeId) {
+  if (!core.WorldDefinition.isMembersWorld()) return 0;
   let best = 0;
   for (const container of [player.getEquipment(), player.getInventory()]) {
     for (const item of container?.getItems?.() ?? []) {

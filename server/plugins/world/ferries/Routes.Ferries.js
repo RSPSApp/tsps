@@ -356,7 +356,7 @@ function besideEvent(request) {
 /**
  * `ferries:travel` { player, route, npc? }: a quest plugin hands its crossing over. `handled`: true when it goes, false
  * when it doesn't. With `npc`, the crossing is the last click of a talk with them, as `ferries:beside`; without, it goes
- * from where the player is, held or not (a scene, a boat).
+ * from where the player is (a scene, a boat).
  */
 function travelEvent(request) {
   if (!request?.player) return;

@@ -107,7 +107,7 @@ test("beside the ferryman the last click sails", async (t) => {
   }
 });
 
-test("a player moved away, held, stunned or with the port closed to them stays, and the quest too", async (t) => {
+test("a trip that doesn't go leaves the player and the quest where they are", async (t) => {
   const { TimerKey, Location } = h.core;
   const states = {
     moved: (f) => { const { x, y, z } = tileOf(f.npc); f.player.moveTo(new Location(x + 5, y, z)); h.ticks(f, 2); },

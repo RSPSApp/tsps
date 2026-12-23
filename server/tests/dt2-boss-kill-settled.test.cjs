@@ -40,7 +40,7 @@ async function visit(t, { at, quest = false, progress = {}, ...setup }) {
   v.PM.createApi(`Dt2BossKill-${v.username}`).onCustomEvent("npc-drops:placed", (event) => {
     if (event.player !== v.player) return;
     v.lootEvents++;
-    v.loot.push(...event.items);
+    v.loot.push(...event.items.map((pile) => [pile.getItem().getId(), pile.getItem().getAmount()]));
   });
   const { ObjectActionPacketListener } = require("../dist/net/packet/impl/ObjectActionPacketListener");
   v.operate = (id, at, option) => v.input(() => new ObjectActionPacketListener().executeAction(v.player, id, at.getX(), at.getY(), 1, option));
@@ -181,27 +181,43 @@ const WAYS = { "a teleport": (v) => teleport(v), "logging out": (v) => v.player.
 const counted = (v) => v.messages.some((text) => /kill count is/.test(text));
 const at = (v) => [v.player.getLocation().getX(), v.player.getLocation().getY()];
 
-/** The kill count, the loot and the quest's step, each once. `outside`: the loot lies there, in the open world. */
+/**
+ * The kill count, the loot and the quest's step, each once. `outside`: the loot lies there, in the open world, for a
+ * player who left the room; for one who left the world it waits.
+ */
 function assertSettled(v, { kills, outside, key, step }, what, left = true) {
   assert.equal(v.lootEvents, 1, `${what}: one roll of the loot`);
   assert.equal(v.player.getAttribute(kills), 1, `${what}: the kill count`);
   assert.equal(v.messages.filter((text) => /kill count is/.test(text)).length, 1, `${what}: the kill count is told once`);
   // By id: the quest's Whisperer loot is laid again as her cathedral opens. The odd key is placed beside the roll.
-  const rolled = new Set([...v.loot.map((item) => item.getItem().getId()), key]);
+  const rolled = new Set([...v.loot.map(([id]) => id), key]);
   const placed = [...v.core.World.getItems()].filter((item) => item.getOwner() === v.player.getUsername());
   const loot = placed.filter((item) => rolled.has(item.getItem().getId()));
-  assert.ok(loot.length > 0, `${what}: loot`);
-  if (left) for (const item of loot) {
-    const tile = item.getPosition();
-    assert.deepEqual([tile.getX(), tile.getY(), item.getPrivateArea() === null], [outside[0], outside[1], true], `${what}: where ${item.getItem().getId()} lies`);
+  const waiting = (v.player.getAttribute("inventory:window-items") ?? []).filter(({ id }) => rolled.has(id));
+  if (!v.player.isRegistered()) {
+    // Out of the world: all of it waits for the next login, once, and none of theirs lies anywhere.
+    assert.deepEqual(placed, [], `${what}: nothing lies on a floor`);
+    const total = (rows) => rows.reduce((sum, [id, amount]) => ({ ...sum, [id]: (sum[id] ?? 0) + amount }), {});
+    const expected = total(v.loot);
+    if (key) expected[key] = 1;
+    assert.deepEqual(total(waiting.map(({ id, amount }) => [id, amount])), expected, `${what}: what waits`);
+  } else {
+    assert.deepEqual(waiting, [], `${what}: nothing waits`);
+    assert.ok(loot.length > 0, `${what}: loot`);
+    if (left) for (const item of loot) {
+      const tile = item.getPosition();
+      assert.deepEqual([tile.getX(), tile.getY(), item.getPrivateArea() === null], [outside[0], outside[1], true], `${what}: where ${item.getItem().getId()} lies`);
+    }
+    if (key) assert.equal(loot.filter((item) => item.getItem().getId() === key).length, 1, `${what}: the quest's key`);
   }
-  if (key) assert.equal(loot.filter((item) => item.getItem().getId() === key).length, 1, `${what}: the quest's key`);
   // The quest's own kill counts for no Combat Achievement, wherever its player is by then.
   const quests = Object.values(v.player.getAttribute("combat-achievements:quest-kills") ?? {});
   assert.deepEqual(quests, step ? [1] : [], `${what}: the quest's kills`);
   if (step) {
     const [name, expected, read = (value) => value] = step;
-    assert.equal(read(v.progress(name)), expected, `${what}: the quest's step`);
+    // The Temple key waiting for its player counts as one picked up.
+    const now = key === TEMPLE_KEY && !v.player.isRegistered() ? 18 : expected;
+    assert.equal(read(v.progress(name)), now, `${what}: the quest's step`);
   }
 }
 
@@ -243,6 +259,23 @@ for (const [name, fight] of Object.entries(FIGHTS)) {
     assert.ok(left > 0);
   });
 }
+
+test("a player who leaves the world after the room itself: the loot waits for them", async (t) => {
+  for (const ticks of [0, 1, 2]) {
+    const v = await FIGHTS["Vardorvis"].enter(t);
+    const from = v.boss.getPrivateArea();
+    kill(v);
+    v.until(() => v.lootEvents === 1, 15, "the loot");
+    v.player.getCombat().markHeldHit(v.boss);
+    teleport(v);
+    v.ticks(ticks);
+    v.player.requestLogout();
+    v.until(() => from.isDestroyed(), 10, "the room closes");
+    assert.ok(v.player.isRegistered(), "held by the hit");
+    v.ticks(24);
+    assertSettled(v, FIGHTS["Vardorvis"], `a logout ${ticks} ticks into a teleport`);
+  }
+});
 
 test("the Temple key counts for the quest wherever it is picked up", async (t) => {
   const v = await FIGHTS["Vardorvis in the quest"].enter(t);

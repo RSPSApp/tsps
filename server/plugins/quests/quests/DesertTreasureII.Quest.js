@@ -3938,6 +3938,11 @@ module.exports = function registerDesertTreasureII(api) {
     }
     p.setAttribute(VARDORVIS_PROGRESS, 18);
   }
+  /** "npc-drops:kept": a Temple key that waits for its player's next login is theirs, as one picked up is. */
+  function handleKeptLoot({ player: p, items }) {
+    if (inChapter(p, "vardorvis") && Number(p.getAttribute(VARDORVIS_PROGRESS)) === 17
+      && items.some((item) => item.getId() === I.TEMPLE_KEY_3)) p.setAttribute(VARDORVIS_PROGRESS, 18);
+  }
 
   function handleDialogueLine(event) {
     opening.dialogueLine(event);
@@ -7735,6 +7740,7 @@ module.exports = function registerDesertTreasureII(api) {
   api.onNpcDeathAnimation(handleSucellusDeathAnimation);
   api.onGroundItemPickup(handleSucellusGroundItemPickup);
   api.onGroundItemPickup(handleVardorvisGroundItemPickup);
+  api.onCustomEvent("npc-drops:kept", handleKeptLoot);
   api.onPlayerLogin(handleLogin);
   api.onPlayerDeath(handleLassarPlayerDeath);
   api.onPlayerLogout(removeWhispererRemains);

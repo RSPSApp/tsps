@@ -1,8 +1,9 @@
 // Run after `yarn build`: node --test tests/private-room-loot-logout.test.cjs
 // A kill in a private room whose player is leaving the world: what it dropped stays theirs, also when a hit just before the
 // kill holds them there for 16 ticks (docs/npc-drops.md, "Leaving a private room"). Every plugin is loaded and the world ticks.
-// Supplied, not played: the account, the way in, the hit that holds the player and the killing hit's damage, bones as loot. Rooms with an exit
-// of their own are in dt2-boss-kill-settled.test.cjs.
+// Supplied, not played: the account, the way in, the hit that holds the player and the killing hit's damage, bones
+// as loot. Desert Treasure II's rooms, whose loot has an exit for a player who only leaves the room, are in
+// dt2-boss-kill-settled.test.cjs.
 const assert = require("node:assert/strict");
 const { before, test } = require("node:test");
 const { boot } = require("./helpers/scenario.cjs");

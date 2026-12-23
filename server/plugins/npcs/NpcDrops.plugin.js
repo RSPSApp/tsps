@@ -1402,29 +1402,37 @@ function freshLoot(area, cycle) {
     && pile.getPrivateArea() === area && cycle - pile.loot.cycle <= EXIT_TICKS);
 }
 
-/** "private-area:closing": loot that has only just fallen goes to its exit, in the open world; older loot goes with the instance. */
+/** Loot of a player who leaves the world, off the floor: it waits for their next login. */
+function keepForLogin(player, piles) {
+  if (piles.length === 0) return;
+  const items = piles.map((pile) => pile.getItem());
+  for (const pile of piles) itemOnGroundManager.deregister(pile);
+  player.keepForNextLogin(items);
+  pluginApi.emitCustomEvent("npc-drops:kept", { player, items });
+}
+
+/**
+ * "private-area:closing": loot that has only just fallen goes to its exit, in the open world, for an owner who is there
+ * to take it. One already on the way out of the world has it at their next login. Older loot goes with the instance.
+ */
 function instanceClosing({ area }) {
-  for (const pile of freshLoot(area, pluginApi.core.World.getProcessCycle())) {
-    if (pile.loot.exit) itemOnGroundManager.relocate(pile, pile.loot.exit.clone(), null);
+  const { World } = pluginApi.core;
+  for (const pile of freshLoot(area, World.getProcessCycle())) {
+    if (!pile.loot.exit) continue;
+    const owner = pile.getOwner() ? World.getPlayerByName(pile.getOwner()) : null;
+    if (owner?.isQueuedToLeave()) keepForLogin(owner, [pile]);
+    else itemOnGroundManager.relocate(pile, pile.loot.exit.clone(), null);
   }
 }
 
 /**
  * "player:leaving-world": a player leaves from an instance, before it closes or goes on without them. Their own loot that
- * fell as they began to leave, or while a fight held them, is still theirs: it goes to its exit, or waits for their next
- * login when the room has none.
+ * fell as they began to leave, or while a fight held them, is still theirs: it waits for their next login.
  */
 function ownerLeaves({ player }) {
   const area = player.getPrivateArea?.();
   if (!area) return;
-  for (const pile of freshLoot(area, player.leavingSince())) {
-    if (pile.getOwner() !== player.getUsername()) continue;
-    if (pile.loot.exit) itemOnGroundManager.relocate(pile, pile.loot.exit.clone(), null);
-    else {
-      itemOnGroundManager.deregister(pile);
-      player.keepForNextLogin([pile.getItem()]);
-    }
-  }
+  keepForLogin(player, freshLoot(area, player.leavingSince()).filter((pile) => pile.getOwner() === player.getUsername()));
 }
 
 /**

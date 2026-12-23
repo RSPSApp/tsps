@@ -215,11 +215,6 @@ test("hard: advanced spike chain, the Salve rocks, farming patches, mithril and 
   assert.ok(has(player, "harvest-some-bittercap-mushrooms-from-the-patch"));
   assert.ok(has(player, "fertilize-the-morytania-herb-patch-using-lunar-m"));
 
-  // A failed climb still gets up the chain.
-  const ripped = createPlayer();
-  emit("agility:failed-crossing", { player: ripped, shortcut: "Spikey chain (Slayer Tower)", location: { x: 3447, y: 3576, z: 1 } });
-  assert.ok(has(ripped, "climb-the-advanced-spike-chain-within-slayer-tow"));
-
   // The basic spike chain, a non-Lunar fertilise and another ore do not count.
   const other = createPlayer();
   emit("agility:obstacle", { player: other, shortcut: "Spikey chain (Slayer Tower)", location: { x: 3422, y: 3550, z: 1 } });

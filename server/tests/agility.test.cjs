@@ -1841,11 +1841,9 @@ test("Slayer Tower's spikey chains: a failed climb still arrives, with the recor
     { id: 16537, at: [3447, 3576, 1], from: [3447, 3577, 1], level: 71, to: 2 },
     { id: 16538, at: [3447, 3576, 2], from: [3447, 3577, 2], level: 71, to: 1 },
   ];
-  const crossings = [];
-  hooks.answers["agility:failed-crossing"] = ({ player, shortcut }) => {
-    assert.equal(shortcut, "Spikey chain (Slayer Tower)");
-    crossings.push(player);
-  };
+  // The Morytania Diary counts this event: only a climb without damage does (Wiki).
+  const cleared = [];
+  hooks.answers["agility:obstacle"] = ({ player }) => cleared.push(player);
   try {
     for (const { id, at, from, level, to } of chains) {
       Math.random = () => 0.99;
@@ -1859,8 +1857,7 @@ test("Slayer Tower's spikey chains: a failed climb still arrives, with the recor
       assert.equal(ticks[arrival].xp, 6);
       assert.equal(ripped.state.xp, 6);
       assert.deepEqual(ripped.state.damage, [5], "the most it hurts");
-      assert.deepEqual(crossings, [ripped], "the failed climb still counts as a crossing");
-      crossings.length = 0;
+      assert.deepEqual(cleared, [], "a failed climb is no diary climb");
 
       // The climb's roll fails, the damage rolls its lowest.
       let rolls = 0;
@@ -1868,7 +1865,7 @@ test("Slayer Tower's spikey chains: a failed climb still arrives, with the recor
       const scratched = createPlayer(...from, level);
       timeline(scratched, id, at);
       assert.deepEqual(scratched.state.damage, [2], "the least");
-      crossings.length = 0;
+      assert.deepEqual(cleared, []);
 
       Math.random = () => 0;
       const climbed = createPlayer(...from, level);
@@ -1877,10 +1874,11 @@ test("Slayer Tower's spikey chains: a failed climb still arrives, with the recor
       assert.equal(climbed.state.xp, 3);
       assert.equal(climbed.state.hits, 0);
       assert.deepEqual(climbed.state.messages, []);
-      assert.deepEqual(crossings, []);
+      assert.deepEqual(cleared, [climbed]);
+      cleared.length = 0;
     }
   } finally {
-    delete hooks.answers["agility:failed-crossing"];
+    delete hooks.answers["agility:obstacle"];
     Math.random = random;
   }
 });

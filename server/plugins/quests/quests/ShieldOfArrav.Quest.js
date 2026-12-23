@@ -1238,6 +1238,7 @@ module.exports = function registerShieldOfArravQuest(api) {
   }
 
   function protectPhoenixCrossbows(event) {
+    if (event.source === "telegrab") return; // Wiki (Weaponsmaster): either gang can take them by the spell.
     if (event.groundItem?.getItem?.()?.getId?.() !== CROSSBOW_ID) return;
     const tile = event.groundItem.getPosition();
     if (tile.getZ() !== 1 || tile.getX() < 3242 || tile.getX() > 3253 || tile.getY() < 3380 || tile.getY() > 3390) return;

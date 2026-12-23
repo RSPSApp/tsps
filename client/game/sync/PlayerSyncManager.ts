@@ -694,6 +694,7 @@ export class PlayerSyncManager {
                         prayer: decoded.headIconPrayer,
                         skull: decoded.headIconPk >= 0 ? decoded.headIconPk : undefined,
                     },
+                    colorTextureOverrides: decoded.colorTextureOverrides,
                 },
                 anim: {
                     idle: decoded.anim.idle,

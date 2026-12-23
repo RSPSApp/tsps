@@ -120,6 +120,19 @@ test("held-weapon stances are the game's own families", () => {
   assert.deepEqual(rows.filter((row) => row.standAnim === 8980).map((row) => row.name), []);
 });
 
+test("a clan vexillum uses the two-handed vexillum gait, and the noted copy does not", () => {
+  const byId = new Map(rows.map((row) => [row.id, row]));
+  const gait = (row) => [row.standAnim, row.walkAnim, row.runAnim, row.standTurnAnim, row.turn180Anim, row.turn90CWAnim, row.turn90CCWAnim, row.blockAnim];
+  // Cache seqs dh_vex_ready/walk/run and the Kourend protester NPCs that hold the same two-handed vexillum:
+  // idle 9018, walk 9017, walk back 9017, walk left 9021, walk right 9020. No dedicated turn seq, so stand turn is ready.
+  const vexillum = [9018, 9017, 9019, 9018, 9017, 9021, 9020, 1429];
+  for (const id of [25721, 25723, 25724, 25725, 25726, 25727, 25728, 25729]) {
+    assert.deepEqual(gait(byId.get(id)), vexillum, `${id} vexillum gait`);
+  }
+  assert.deepEqual(gait(byId.get(4037)), [1421, 1422, 1427, 1426, 1423, 1424, 1425, 1429], "Castle Wars banners keep the banner gait");
+  assert.deepEqual(gait(byId.get(25722)), [808, 819, 824, 823, 820, 821, 821, 424], "noted vexillum keeps the human gait");
+});
+
 test("issue #795: worn Barrows weapons block as recorded, degraded or not", () => {
   // RSProx: the sequences players played while the appearance packet showed each weapon worn.
   const expected = [

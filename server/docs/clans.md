@@ -156,7 +156,7 @@ Built:
 - Interests (691): the list toggles on the server, Save stores setting 7 (rsprox 3886 has 65535), Settings
   and the board show them, and the board's filters mark wanted, unwanted or neither through varps 807 and 808.
 - Outfit (694): `script4432` answers with the edited value, stored in setting 11, which the Settings
-  button draws. Cloaks and vexilla take its colour: the Clerk hands out that variant, and a new motif or a login swaps what a member carries and wears. No capture shows the motif's icons on the items, so they don't appear.
+  button draws. Cloaks and vexilla take its colour: the Clerk hands out that variant, and a new motif or a login swaps what a member carries and wears. The two motif icons are enum 3821 textures, sent as appearance retextures on the worn cloak and vexillum and drawn on the local inventory icons. A worn vexillum uses the two-handed `dh_vex_*` gait (ready 9018, walk 9017, run 9019, walk back 9017, walk left 9021, walk right 9020), the same set the Kourend protesters use.
 - Events (703, 704): list, Edit mode, create, save, delete, rank to view, up to 10 and 30 days. The
   form's values are ours to choose: the cache's dropdown components have no script here that fills
   them, so lists are chatbox options, and date, world and duration are prompts.

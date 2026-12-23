@@ -34,6 +34,7 @@ import {
   GraphicView,
   NpcSyncState,
   NpcView,
+  PlayerAppearance,
   PlayerSyncState,
   PlayerView,
   SONG_NO_FADES,
@@ -950,15 +951,22 @@ export class PlayerSession {
               transformedNpc.walkRightSeqId,
               transformedNpc.runSeqId,
             ]
-        : [
-            weapon?.getStandAnim?.() ?? 808,
-            823,
-            weapon?.getWalkAnim?.() ?? 819,
-            820,
-            821,
-            822,
-            weapon?.getRunAnim?.() ?? 824,
-          ];
+        : (() => {
+            const standAnim = weapon?.getStandAnim?.() ?? 808;
+            // Castle Wars banners and the clan vexillum store their own turns; other rows keep the human set the packet has always sent.
+            const storedTurns = standAnim === 1421 || standAnim === 9018;
+            return [
+              standAnim,
+              storedTurns ? (weapon?.getStandTurnAnim?.() ?? 823) : 823,
+              weapon?.getWalkAnim?.() ?? 819,
+              storedTurns ? (weapon?.getTurn180Anim?.() ?? 820) : 820,
+              storedTurns ? (weapon?.getTurn90CWAnim?.() ?? 821) : 821,
+              storedTurns ? (weapon?.getTurn90CCWAnim?.() ?? 822) : 822,
+              weapon?.getRunAnim?.() ?? 824,
+            ];
+          })();
+      const motif = { player, customisations: undefined as PlayerAppearance["customisations"] };
+      PluginManager.emitCustomEvent("player:appearance-customisations", motif);
       payload = encodePlayerAppearance(
         {
           gender: look[Appearance.GENDER] ?? 0,
@@ -983,6 +991,7 @@ export class PlayerSession {
           equip: player.getAppearanceEquipmentIds(),
           npcTransformationId,
           equipQty: equipment.map((item) => item?.getAmount?.() ?? 0),
+          customisations: motif.customisations,
           headIcons: {
             skull: player.getHeadSkullIcon(),
             prayer: player.getAppearance().getHeadHint(),

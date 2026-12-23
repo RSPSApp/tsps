@@ -24,6 +24,12 @@ const OUTFIT_GROUP = 694;
 const OUTFIT_SCRIPT = 4431; // clan_outfit(popup)
 const OUTFIT_SETTING = 11;
 const ICONS_SETTING = 25;
+const MOTIF_TEXTURE_ENUM = 3821;
+const ICON_MASK = 0x3ff;
+const BOTTOM_ICON_SHIFT = 10;
+const DEFAULT_MOTIF_TEXTURES = [88, 12];
+const CAPE_WEARPOS = 1;
+const WEAPON_WEARPOS = 3;
 
 const EVENTS_GROUP = 703;
 const events = (child) => (EVENTS_GROUP << 16) | child;
@@ -176,7 +182,10 @@ function openOutfit(player, clan) {
     Core.setSettingValue(clan, OUTFIT_SETTING, value);
     for (const member of clan.members) {
       const online = Core.onlinePlayer(member.account);
-      if (online) wearColours(online, clan);
+      if (!online) continue;
+      wearColours(online, clan);
+      // Icon-only edits keep the same item ids, so equipment refresh would not resend appearance.
+      flagAppearance(online);
     }
     openSettings(player);
   });
@@ -206,6 +215,44 @@ function vexillumFor(clan) {
 
 function isVexillum(id) {
   return vexilla().includes(id);
+}
+
+function isCloak(id) {
+  return cloaks().includes(id);
+}
+
+/** Outfit setting 11 stores each icon as index + 1; 0 leaves that slot on the item default. */
+function motifIconIndex(clan, shift) {
+  return ((Core.settingValue(clan, OUTFIT_SETTING) >> shift) & ICON_MASK) - 1;
+}
+
+function motifTexture(iconIndex, fallback) {
+  if (iconIndex < 0) return fallback;
+  const mapped = core.CacheDefinitions.getEnumValues(MOTIF_TEXTURE_ENUM).get(iconIndex);
+  return typeof mapped === "number" ? mapped : fallback;
+}
+
+function motifTextures(clan) {
+  return [
+    motifTexture(motifIconIndex(clan, 0), DEFAULT_MOTIF_TEXTURES[0]),
+    motifTexture(motifIconIndex(clan, BOTTOM_ICON_SHIFT), DEFAULT_MOTIF_TEXTURES[1]),
+  ];
+}
+
+/** Worn cloak and vexillum retextures for this player's clan, or none. */
+function appearanceCustomisations(player) {
+  const clan = Core.clanOf(player);
+  if (!clan) return [];
+  const worn = player.getEquipment?.()?.getItems?.() ?? [];
+  const textures = motifTextures(clan).map((texture, index) => [index, texture]);
+  const customisations = [];
+  if (isCloak(worn[CAPE_WEARPOS]?.getId?.())) customisations.push({ wearpos: CAPE_WEARPOS, textures });
+  if (isVexillum(worn[WEAPON_WEARPOS]?.getId?.())) customisations.push({ wearpos: WEAPON_WEARPOS, textures });
+  return customisations;
+}
+
+function flagAppearance(player) {
+  player.getUpdateFlag?.()?.flag?.(core.Flag.APPEARANCE);
 }
 
 /** Swaps what a member carries and wears for the clan's colour. */
@@ -506,8 +553,10 @@ function varpTransmitted(event) {
 }
 
 module.exports = {
+  appearanceCustomisations,
   cloakFor,
   isVexillum,
+  motifTextures,
   vexillumFor,
   wearColours,
   clickEvents,

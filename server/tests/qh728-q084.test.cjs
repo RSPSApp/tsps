@@ -149,7 +149,7 @@ function setup({ realWire = false, realTranscript = false } = {}) {
     getMovementQueue: () => movement,
     getDialogueManager: () => player.manager ?? { startDialogues(chain) { dialogues.push(chain); } },
   };
-  const movement = { reset() { return movement; }, setBlockMovement() { return movement; } };
+  const movement = { reset() { return movement; }, setBlockMovement() { return movement; }, didMovePreviousCycle: () => false };
 
   if (realWire) wire = new PacketSender(player);
   if (realTranscript) { player.manager = new DialogueManager(player);player.getDialogueManager = () => player.manager; }
@@ -590,8 +590,7 @@ test('the surface stairs warn first; the north stairs return; the south stairs p
   h.ladder(O.STAIRS_129, 2458, 3186);
   assert.equal(h.player.getPacketSender().getVarbit(3859), 2);
   h.button(560, 17);
-  h.ticks(1);
-  assert.deepEqual([h.location().getX(), h.location().getY()], [2442, 3186], 'proceeding takes two ticks');
+  assert.deepEqual([h.location().getX(), h.location().getY()], [2442, 3186], 'proceeding takes a tick');
   h.ticks(1);
   assert.deepEqual([h.location().getX(), h.location().getY(), h.location().getZ()], [2355, 9394, 0]);
   assert.equal(RegionManager.blocked(h.location(), null), false, 'the landing tile is walkable in the cache');
@@ -606,6 +605,7 @@ test('the surface stairs warn first; the north stairs return; the south stairs p
 
   const north = h.ladder(O.STAIRS_127, 2355, 9395);
   assert.equal(north.handled, true);
+  h.ticks(1);
   assert.deepEqual([h.location().getX(), h.location().getY(), h.location().getZ()], [2458, 3185, 0]);
 
   const unrelated = h.ladder(O.STAIRS_127, 2400, 9395);

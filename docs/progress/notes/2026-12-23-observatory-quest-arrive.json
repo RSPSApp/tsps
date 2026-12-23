@@ -1,0 +1,7 @@
+{
+  "item": "Quests/Observatory Quest",
+  "note": "2026-12-23, branch fix/observatory-quest-rsprox-parity: The surface, dungeon and Observatory stairs and the goblins' stove answer on live's tick (a tick later after walking up), Proceed takes one tick, and the stairs to the telescope land on 2442,3159 (seven rsprox.com recordings, revisions 241-243, normal worlds). Verified by server/tests/observatory-quest-arrive.test.cjs and docs/quests/observatory-quest/README.md. All task statuses remain done.",
+  "implementedIn": [
+    "server/tests/observatory-quest-arrive.test.cjs"
+  ]
+}

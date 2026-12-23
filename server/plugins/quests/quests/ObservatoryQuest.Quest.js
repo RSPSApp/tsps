@@ -21,7 +21,7 @@
  *   cutscene (../observatory/Cutscene.ObservatoryQuest.js);
  * - the telescope shows the player's constellation in its own interface (552).
  */
-const { died } = require("../../world/Landing");
+const { aboard } = require("../../world/Landing");
 
 module.exports = function registerObservatoryQuest(api) {
   const {
@@ -29,6 +29,7 @@ module.exports = function registerObservatoryQuest(api) {
     TaskManager, CountdownTask, DialogueChainBuilder, ActionDialogue, StatementDialogue, ItemStatementDialogue,
   } = api.core;
   const { registerQuest, refreshQuestList, startTranscript, loadTranscripts } = require("../QuestRuntime");
+  const ArriveDelay = require("../../objects/ArriveDelay");
   const Cutscene = require("../observatory/Cutscene.ObservatoryQuest")(api, { onSeen: cutsceneSeen });
   require("../observatory/Scorpius.ObservatoryQuest")(api, { isComplete: (player) => quest.isComplete(player) });
 
@@ -145,6 +146,8 @@ module.exports = function registerObservatoryQuest(api) {
   const TELESCOPE_IDS = new Set([ObjectIdentifiers.TELESCOPE, ObjectIdentifiers.TELESCOPE_8, ObjectIdentifiers.TELESCOPE_9, 25591]);
   const SURFACE_STAIRS_ID = ObjectIdentifiers.STAIRS_129; // 25432, east hill
   const DUNGEON_STAIRS_ID = ObjectIdentifiers.STAIRS_127; // 25429, north + south
+  const TELESCOPE_STAIRS_ID = ObjectIdentifiers.STAIRS_128; // 25431, up from the Observatory's ground floor
+  const TELESCOPE_STAIRS_DOWN_ID = ObjectIdentifiers.STAIRS_131; // 25437
 
   // 2335,9351 is the south end (y is lower); 2355,9395 is the north end.
   const DUNGEON_STAIRS_SOUTH = { x: 2335, y: 9351 };
@@ -152,6 +155,9 @@ module.exports = function registerObservatoryQuest(api) {
   const SURFACE_STAIRS_LANDING = { x: 2458, y: 3185, z: 0 };
   const DUNGEON_NORTH_LANDING = { x: 2355, y: 9394, z: 0 };
   const OBSERVATORY_LANDING = { x: 2443, y: 3158, z: 0 };
+  /** Up: rsprox.com 6fda120d t1724, 76224f49 t13393. Down: Shortest Path's transport (no public recording). */
+  const TELESCOPE_FLOOR_LANDING = { x: 2442, y: 3159, z: 1 };
+  const GROUND_FLOOR_LANDING = { x: 2444, y: 3162, z: 0 };
 
   /** The tile north of the gate that traps the woken guard (Quest Helper; capture tick 856). */
   const GUARD_TRAP_TILE = { x: 2327, y: 9399 };
@@ -860,9 +866,17 @@ module.exports = function registerObservatoryQuest(api) {
   // Stairs, the Observatory and its telescope
   // ==========================================================================
 
-  /** The player is below two ticks after Proceed regardless (237-239). */
+  /** The tick between the stairs' answer and the landing. Ours: moved or killed in it, the player stays where they are. */
+  function landNextTick(player, landing) {
+    const stillThere = aboard(player);
+    later(player, 1, () => {
+      if (stillThere()) land(player, landing);
+    });
+  }
+
+  /** The player is below the tick after Proceed closes the warning (rsprox.com 6fda120d t1445-1446, 76224f49 t12671-12672). */
   function descendToDungeon(player) {
-    later(player, 2, () => !died(player) && player.moveTo(new Location(DUNGEON_NORTH_LANDING.x, DUNGEON_NORTH_LANDING.y, DUNGEON_NORTH_LANDING.z)));
+    landNextTick(player, DUNGEON_NORTH_LANDING);
   }
 
   /** The surface stairs' "Low level players beware" box, counted each showing (227-236). */
@@ -877,10 +891,27 @@ module.exports = function registerObservatoryQuest(api) {
     player.getPacketSender().sendVarbit(VARBIT_CUTSCENE_SEEN, 1);
   }
 
+  /** The stairs and the stove act a tick later for a player who has just walked up (arrive delay). */
+  function onceArrived(player, action) {
+    if (!ArriveDelay.isDelayed(api.core, player)) ArriveDelay.afterArrival(api.core, player, action);
+  }
+
+  /** The south stairs: the Observatory, by way of the cutscene the first time after the lens. */
+  function climbToObservatory(player) {
+    const firstVisit = quest.getStage(player) === STAGE_TELESCOPE && player.getAttribute(CUTSCENE_SEEN_ATTRIBUTE) !== true;
+    if (firstVisit && Cutscene.start(player)) return;
+    land(player, OBSERVATORY_LANDING);
+  }
+
+  function land(player, { x, y, z }) {
+    player.moveTo(new Location(x, y, z));
+  }
+
   /**
    * The two dungeon stair runs are far from anything ClimbLinks can pair, so give
    * them explicit destinations: the north stairs lead out to the east hill, the
-   * south stairs lead up into the Observatory, and the surface stairs lead down.
+   * south stairs lead up into the Observatory, and the surface stairs lead down. The Observatory's
+   * own stairs land where live has it, not on the nearest tile.
    */
   function claimObservatoryClimb(request) {
     if (request.handled) return;
@@ -889,7 +920,12 @@ module.exports = function registerObservatoryQuest(api) {
     const location = object.getLocation?.();
     if (!location) return;
     if (objectId === SURFACE_STAIRS_ID) {
-      warnBeforeDungeon(player);
+      onceArrived(player, () => warnBeforeDungeon(player));
+      request.handled = true;
+      return;
+    }
+    if (objectId === TELESCOPE_STAIRS_ID || objectId === TELESCOPE_STAIRS_DOWN_ID) {
+      onceArrived(player, () => land(player, objectId === TELESCOPE_STAIRS_ID ? TELESCOPE_FLOOR_LANDING : GROUND_FLOOR_LANDING));
       request.handled = true;
       return;
     }
@@ -897,12 +933,10 @@ module.exports = function registerObservatoryQuest(api) {
     const x = location.getX();
     const y = location.getY();
     if (x === DUNGEON_STAIRS_SOUTH.x && y === DUNGEON_STAIRS_SOUTH.y) {
-      const firstVisit = quest.getStage(player) === STAGE_TELESCOPE && player.getAttribute(CUTSCENE_SEEN_ATTRIBUTE) !== true;
-      if (!firstVisit || !Cutscene.start(player)) {
-        player.moveTo(new Location(OBSERVATORY_LANDING.x, OBSERVATORY_LANDING.y, OBSERVATORY_LANDING.z));
-      }
+      onceArrived(player, () => climbToObservatory(player));
     } else if (x === DUNGEON_STAIRS_NORTH.x && y === DUNGEON_STAIRS_NORTH.y) {
-      player.moveTo(new Location(SURFACE_STAIRS_LANDING.x, SURFACE_STAIRS_LANDING.y, SURFACE_STAIRS_LANDING.z));
+      // These alone take a tick more, walked up to (all six recordings) or not (2a59f747 t1427-1428).
+      onceArrived(player, () => landNextTick(player, SURFACE_STAIRS_LANDING));
     } else {
       return;
     }
@@ -952,7 +986,7 @@ module.exports = function registerObservatoryQuest(api) {
     if (GOBLIN_STOVE_IDS.has(objectId) && option.includes("inspect")) {
       if (quest.getStage(player) < STAGE_MOULD) return;
       event.handled = true;
-      inspectStove(player);
+      onceArrived(player, () => inspectStove(player));
       return;
     }
 
@@ -1006,4 +1040,5 @@ module.exports = function registerObservatoryQuest(api) {
   api.onItemOnItem(handleItemOnItem);
   api.onObjectInteraction(handleObjectInteraction);
   api.onPlayerLogin(handleLogin);
+  ArriveDelay.ignoreInputWhenDue(api);
 };

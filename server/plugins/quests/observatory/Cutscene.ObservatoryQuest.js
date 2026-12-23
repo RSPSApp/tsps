@@ -3,7 +3,7 @@
  * when the player first climbs from the dungeon into the Observatory after handing over the lens
  * (RSProx capture 20261110T110141-5ab63b4, rev 242, ticks 1402-1588).
  *
- * - The climb fades the screen out a tick after the player reaches the stairs; three ticks later
+ * - The climb fades the screen out (a tick later when the player has just walked up); three ticks later
  *   the player is rebuilt into a copy of the Observatory (x 2432-2463, y 3136-3183, every plane,
  *   unturned) on 2438,3163 with the cutscene professor (5367) on 2439,3161 facing south, the
  *   "observatory telescope cutscene" track (368) playing, and the cutscene varbits set.
@@ -31,8 +31,7 @@ const BOUNDS = [[2432, 2463, 3136, 3183, 0], [2432, 2463, 3136, 3183, 1], [2432,
 const EXIT = [2438, 3163, 0];
 const SCENE_EXIT_ATTRIBUTE = "observatory-quest:scene-exit";
 const MUSIC_TRACK = 368; // "observatory telescope cutscene" (Look to the Stars)
-/** Ticks from the climb to the fade, and from the fade to the rebuild (ticks 1414, 1415, 1418). */
-const FADE_DELAY = 1;
+/** Ticks from the fade, which starts with the climb, to the rebuild (ticks 1415, 1418). */
 const REBUILD_DELAY = 3;
 /** Set with cutscene_status on the rebuild tick and cleared on the exit tick (1418, 1584). */
 const SCENE_VARBITS = [["fov_clamp", 1], ["draw_distance_max_override", 1]];
@@ -177,12 +176,9 @@ module.exports = function createObservatoryCutscene(api, { onSeen }) {
     playing.set(player, state);
     // Held from the climb; cutscene_status and the minimap follow on the rebuild tick.
     player.getMovementQueue().reset().setBlockMovement(true);
-    Scenes.later(player, FADE_DELAY, () => {
-      if (playing.get(player) !== state) return;
-      Scenes.hold(player);
-      Scenes.fade(player, true);
-    });
-    Scenes.later(player, FADE_DELAY + REBUILD_DELAY, () => {
+    Scenes.hold(player);
+    Scenes.fade(player, true);
+    Scenes.later(player, REBUILD_DELAY, () => {
       if (playing.get(player) !== state) return;
       if (player.isRegistered?.() === false) {
         playing.delete(player);

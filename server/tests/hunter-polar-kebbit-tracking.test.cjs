@@ -4,6 +4,8 @@
 // Inspect shows the first tracks, the logs and tunnels show the next ones, and the noose wand takes the kebbit from the
 // snow drift at the end, from Hunter level 1. A whole world: every plugin loaded, a new account, the map's own objects,
 // each click through the object packet handler and the walk that follows it.
+// - The lines, the catch in one tick and the kebbit that runs from an unworn wand: rsprox 75 (rev 227, Leagues V,
+//   ticks 14704-14805). Wiki, Noose wand: "the player must equip the wand to catch it".
 process.env.DISABLE_PLAYER_BOTS = "1";
 const assert = require("node:assert/strict");
 const path = require("node:path");
@@ -21,8 +23,9 @@ const STOPS = [[19422, 2708, 3825], [19419, 2711, 3819], [19418, 2712, 3815], [1
   [19420, 2715, 3820], [19424, 2718, 3829], [19426, 2718, 3832], [19421, 2721, 3827]];
 const DRIFTS = [[19435, 2708, 3819], [19435, 2712, 3831], [19435, 2716, 3827], [19435, 2718, 3820]];
 const START = [2714, 3825, 1];
-const MOVING = "Something is moving here. Use your noose wand to catch it.";
-const LINES = new RegExp(`^(You find no new tracks here\\.|You find more tracks\\.|${MOVING})$`);
+const FOUND = "It looks like there might be something hiding under this snowdrift.";
+const INTO_TUNNEL = "You can just make out some tracks leading into the tunnel.";
+const LINES = ["Nothing seems to be out of place here.", "You find more tracks.", INTO_TUNNEL, FOUND];
 
 let core;
 before(async () => {
@@ -61,33 +64,57 @@ function hunter(t) {
     for (let i = 0; i < ticks && !messages.length; i++) core.World.process();
     return messages[0] ?? null;
   };
-  return { player, click };
+  return { player, click, messages };
+}
+
+/** Starts at `hole` and looks at every stop until the snow drift that hides the kebbit; that drift. */
+function track(click, hole) {
+  assert.equal(click(hole), "Closer inspection reveals tracks leading away from the burrow.");
+  const look = (stop) => {
+    const line = click(stop);
+    assert.ok(LINES.includes(line), `${stop}: ${line}`);
+    return line;
+  };
+  for (let step = 0; step < 14; step++) {
+    for (const stop of STOPS) assert.notEqual(look(stop), FOUND, `${stop} is no snow drift`);
+    const drift = DRIFTS.find((stop) => look(stop) === FOUND);
+    if (drift) return drift;
+  }
+  return assert.fail("the trail ends at a snow drift");
 }
 
 for (const hole of HOLES) {
   test(`the hole ${hole[0]} starts a trail that ends in a caught polar kebbit`, (t) => {
-    const { player, click } = hunter(t);
+    const { player, click, messages } = hunter(t);
     const I = core.ItemIdentifiers;
-    player.getInventory().add(new core.Item(I.NOOSE_WAND, 1));
     const { Skill } = core;
+    player.getEquipment().setItem(core.Equipment.WEAPON_SLOT, new core.Item(I.NOOSE_WAND, 1));
     assert.equal(player.getSkillManager().getMaxLevel(Skill.HUNTER), 1);
-
-    assert.equal(click(hole), "You discover tracks. Search along the trail to follow them.");
-    // Look at every stop until the drift the trail ends at has the kebbit; the log just before it may say so too.
-    let drift = null;
-    for (let step = 0; step < 14 && !drift; step++) {
-      for (const stop of STOPS) assert.match(click(stop) ?? "", LINES, `${stop}`);
-      drift = DRIFTS.find((stop) => {
-        const line = click(stop) ?? "";
-        assert.match(line, LINES, `${stop}`);
-        return line === MOVING;
-      });
-    }
-    assert.ok(drift, "the trail ends at a snow drift");
+    const drift = track(click, hole);
 
     const xp = player.getSkillManager().getExperience(Skill.HUNTER);
-    assert.equal(click(drift, 2), "You catch a polar kebbit!");
+    const sounds = [], animations = [];
+    const sender = player.getPacketSender();
+    t.mock.method(sender, "sendSound", (id) => { sounds.push(id); return sender; });
+    const animate = player.performAnimation.bind(player);
+    t.mock.method(player, "performAnimation", (animation) => { animations.push(animation.getId()); return animate(animation); });
+    assert.equal(click(drift, 2), "You manage to noose a polar kebbit that is hiding in the snowdrift.");
+    assert.deepEqual([messages.length, sounds, animations], [1, [2566, 2637], [5256]]);
     assert.equal(player.getSkillManager().getExperience(Skill.HUNTER) - xp, 30);
     for (const item of [I.POLAR_KEBBIT_FUR, I.RAW_BEAST_MEAT, I.BONES]) assert.equal(player.getInventory().getAmount(item), 1);
   });
 }
+
+test("with the wand only in the pack the kebbit runs off, and the trail is gone", (t) => {
+  const { player, click, messages } = hunter(t);
+  const I = core.ItemIdentifiers;
+  player.getInventory().add(new core.Item(I.NOOSE_WAND, 1));
+  const drift = track(click, HOLES[0]);
+  const xp = player.getSkillManager().getExperience(core.Skill.HUNTER);
+  click(drift, 2);
+  assert.deepEqual(messages, ["As you kick randomly, a creature scrabbles out from the snowdrift and runs off.", "Maybe you would be better off using a noose wand."]);
+  assert.equal(player.getSkillManager().getExperience(core.Skill.HUNTER), xp);
+  assert.equal(player.getInventory().getAmount(I.POLAR_KEBBIT_FUR), 0);
+  player.getEquipment().setItem(core.Equipment.WEAPON_SLOT, new core.Item(I.NOOSE_WAND, 1));
+  assert.notEqual(click(drift, 2, 10), "You manage to noose a polar kebbit that is hiding in the snowdrift.", "a new trail is needed");
+});

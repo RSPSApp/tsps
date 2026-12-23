@@ -231,10 +231,11 @@ test("the guild's top floor covers its walls on plane 2 only", () => {
 
 test("a noose-wand catch puts its fur in an open fur pouch", (t) => {
   const Tracking = require("../plugins/skills/hunter/Tracking.Hunter");
-  const { player, messages } = actor(t, [[I.NOOSE_WAND, 1], [I.SMALL_FUR_POUCH, 1]]);
+  const { player, messages } = actor(t, [[I.SMALL_FUR_POUCH, 1]]);
+  player.getEquipment().setItem(core.Equipment.WEAPON_SLOT, new core.Item(I.NOOSE_WAND, 1));
   player.getSkillManager().setCurrentLevels(core.Skill.HUNTER, 99).setMaxLevel(core.Skill.HUNTER, 99);
   option(player, I.SMALL_FUR_POUCH, "Open");
-  player.getInventory().adds(I.LOGS, 23); // three slots left: room for the whole catch
+  player.getInventory().adds(I.LOGS, 23); // four slots left: room for the whole catch
   const varbits = new Map();
   t.mock.method(player.getPacketSender(), "sendVarbit", (id, value) => { varbits.set(id, value); return player.getPacketSender(); });
   const at = ([x, y, z]) => new core.GameObject(1, new core.Location(x, y, z), 10, 0, null);

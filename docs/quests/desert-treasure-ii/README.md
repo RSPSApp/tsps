@@ -79,6 +79,15 @@ Newest first.
     With a full pack he keeps the lockpick and the talk ends there.
     The cell's letter, knife, chisel and lockpick, and the lockpick he gives, are found again where
     they came from ("You might be able to reobtain it nearby.", their Destroy text).
+- **fixed** (2026-12-22) The vault after the quest. A finished player's Vault Door (46743) led to the
+  quest's private copy, which has no steps down, and the horn room's south door had no option, so the
+  Mysterious Bandit, and the ring and lamps he keeps for a full pack, could not be reached on foot.
+  - The door leads to the opened vault at 3161,6431,1 (3168 t10446, 1827 t477) and its steps 48797 to
+    3296,6416 beside him (3168 t11097, 1827 t524).
+  - `dt2_hornroom` (15158) is 1 for as long as the player is in the horn room, by the ring (2337 t56), by
+    door 49507 (3168 t12571) or after the aftermath (1703 to t18142). It shows Exit on door 49508, which
+    leads to 3296,6425 (2337 t66, 3168 t12667).
+  - A finished player who logs out in these rooms stays there; before that they still return to 3510,2971.
 - **fixed** (2026-12-22) Ghorrock, the asylum: the Duke's room follows the boss's on what the
   quest's capture shows (1703 ticks 10463-11235): the supplies two ticks after the arrival and the
   room's clocks from the arrival's tick; a feeding faces the Duke for a tick and he roars the tick
@@ -148,8 +157,7 @@ Newest first.
   schematic from the north, the red key from the east. Each can be taken from another side.
 - **open** (2026-12-10, in-game check) Not fixed: the cell escape crosses the door at run speed
   (live walks, two ticks); the ruins cutscene
-  stopped after "Ah..." twice with a Strangled and a random event nearby; vault door 49507 answers
-  "I can't reach that!" (the capture clicks 49508); aftermath lines show speaker "null" after the
+  stopped after "Ah..." twice with a Strangled and a random event nearby; aftermath lines show speaker "null" after the
   scene changes; the quest Leviathan kill counts for Leviathan combat achievements.
 - **open** (2026-12-10) Transcript data, for osrsreboxed-db: Elissa's "Sorry I need to go." (live
   "Sorry, I need to go."); Azzanadra's ring line (live "Allow me to grant you an upgraded

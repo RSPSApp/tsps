@@ -31,8 +31,11 @@ const SIDE_JOURNAL_DIARY_ICON_UID = (SIDE_JOURNAL_GROUP_ID << 16) | 18;
 const ACHIEVEMENT_DIARY_TASKBOX_UID = (INTERFACE_ACHIEVEMENT_DIARY_ID << 16) | 2;
 const ACHIEVEMENT_DIARY_COUNT = 12;
 
-const ROOT_INTERFACE_ID = 161;
-const QUEST_TAB_ICON_UID = (ROOT_INTERFACE_ID << 16) | 61;
+// The journal's tab stone in each layout; mirrors QUEST_TAB_ICON_CHILD_BY_ROOT (ClientProtocol.ts).
+const QUEST_TAB_ICON_UIDS = [(161 << 16) | 61, (548 << 16) | 66, (164 << 16) | 54, (601 << 16) | 118];
+/** [clientscript,toplevel_sidebutton_switch] brings a side tab to the front; 2 is the journal's. */
+const SIDE_BUTTON_SWITCH_SCRIPT = 915;
+const JOURNAL_SIDE_TAB = 2;
 const OP_CHARACTER_SUMMARY = 2;
 const OP_QUEST_LIST = 3;
 const OP_ACHIEVEMENT_DIARIES = 4;
@@ -210,6 +213,8 @@ function journalMenuClicked({ player, opId }) {
   const tabIndex = [OP_CHARACTER_SUMMARY, OP_QUEST_LIST, OP_ACHIEVEMENT_DIARIES].indexOf(opId);
   if (tabIndex < 0) return false;
   mountSideJournalContent(player, DEFAULT_CONTENT_GROUP_BY_TAB[tabIndex], tabIndex);
+  // The client only switches tabs by itself on the stone's first option.
+  player.getPacketSender().sendClientScript(SIDE_BUTTON_SWITCH_SCRIPT, JOURNAL_SIDE_TAB);
   return true;
 }
 
@@ -253,7 +258,7 @@ module.exports = {
     api.onPlayerLogout(stopPlayTime);
 
     api.onInterfaceActionButton(JOURNAL_TAB_BUTTONS, journalTabClicked);
-    api.onInterfaceActionButton(QUEST_TAB_ICON_UID, journalMenuClicked);
+    api.onInterfaceActionButton(QUEST_TAB_ICON_UIDS, journalMenuClicked);
     api.onInterfaceActionButton(ACCOUNT_SUMMARY_ENTRY_LIST_UID, nativeSummaryClicked);
 
     api.log("registered");

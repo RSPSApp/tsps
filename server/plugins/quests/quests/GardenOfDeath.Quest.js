@@ -4,11 +4,15 @@
 */
 module.exports = function registerGardenOfDeathQuest(api) {
   const { Animation, Area, Boundary, CountdownTask, TaskManager, DialogueChainBuilder, ActionDialogue, StatementDialogue, ItemStatementDialogue, ForceMovement, ForceMovementTask, GameObject, ItemIdentifiers, Location, NpcIdentifiers, ObjectIdentifiers, ObjectManager, Skill, Equipment } = api.core;
-  const { registerQuest, refreshQuestList, startTranscript, openBook } = require("../QuestRuntime");
+  const { registerQuest, refreshQuestList, startTranscript, openBook, completionScrollKey } = require("../QuestRuntime");
   const reading = require("../data/garden-of-death.json");
+  const { afterArrival, isDelayed, ignoreInputWhenDue } = require("../../objects/ArriveDelay");
   const PAGE = "The Garden of Death", TRANSCRIPT_NPC_ID = NpcIdentifiers.KASONDE;
   const INTERFACE_SELECT_SOUND = 2266; // interface_select1
   const VARP_ID = 3713, VARBIT_ID = 14609, FULLY_TRANSLATED_VARBIT = 14675;
+  const QUEST_KEY = "the_garden_of_death", COMPLETION_SCROLL_GROUP = 153;
+  // The scroll shows the first stone tablet (rsprox.com 4dfe341f t2502, cb452112 t2845).
+  const SCROLL_ITEM_ZOOM = 400, SCROLL_ITEM_POSITION = [78, 128];
   const FARMING_REQUIREMENT = 20;
   // The box before "Take the note?" shows the note (rsprox.com 4dfe341f t1630 and t2482); the menu follows its Continue.
   const FIRST_NOTE_STEP = "fhVAxZ", LAST_NOTE_STEP = "9BxwoT";
@@ -24,6 +28,7 @@ module.exports = function registerGardenOfDeathQuest(api) {
   const TABLE_SEARCH_WIDE = ObjectIdentifiers.STONE_TABLE_21, TABLE_SEARCH_BIG = ObjectIdentifiers.STONE_TABLE_29, TABLE_SEARCH_SMALL = ObjectIdentifiers.STONE_TABLE_34;
   const VINES_TRANSFORM = 46437, MOLCH_HOLE_TRANSFORM = 46434, XERIC_HOLE_TRANSFORM = 46435, MORRA_HOLE_TRANSFORM = 46436;
   const VINES = new Set([VINES_TRANSFORM, ObjectIdentifiers.VINES_23, ObjectIdentifiers.VINES_24, ObjectIdentifiers.VINES_25]); // cache tgod_vines multi-loc
+  const BUSY_VARBIT = 12393; // busy
   const TRANSLATIONS_GROUP = 804, TABLET_GROUP = 748, NOTE_GROUP = 625;
   const WORDS_ATTRIBUTE = "garden-of-death:translations", SEEN_WORDS_ATTRIBUTE = "garden-of-death:seen-words";
   const VERSION_ATTRIBUTE = "garden-of-death:stage-version";
@@ -170,7 +175,7 @@ module.exports = function registerGardenOfDeathQuest(api) {
     },
   };
   let quest;
-  const opened = new WeakMap(), ownedScenery = new WeakMap(), pending = new WeakMap();
+  const opened = new WeakMap(), ownedScenery = new WeakMap(), pending = new WeakMap(), afterScroll = new WeakSet();
   const has = (player, id) => player.getInventory().getAmount(id) > 0;
   const hasSecateurs = player => [SECATEURS, MAGIC_SECATEURS].some(id => has(player, id)) || player.getEquipment().get(Equipment.WEAPON_SLOT)?.getId() === MAGIC_SECATEURS;
   const later = (key, ticks, fn) => TaskManager.submit(new CountdownTask(key, ticks, fn));
@@ -234,22 +239,43 @@ module.exports = function registerGardenOfDeathQuest(api) {
     ownedScenery.set(player, objects);
   }
 
-  function travel(player, to, animation, after) {
-    if (pending.has(player)) {
+  /**
+   * A hole or rope: after live's arrive delay (none for a player already standing there) `begin`, the animation and the
+   * `busy` varbit, on only for a player who walked up; the move a tick later (rsprox.com 4dfe341f t1602-1605, 55232d01 t602-603).
+   */
+  function travel(player, to, animation, begin) {
+    if (pending.has(player) || isDelayed(api.core, player)) {
       return;
     }
-    const token = {};
-    pending.set(player, token);
-    player.getMovementQueue().reset().setBlockMovement(true);
-    player.performAnimation(new Animation(animation));
-    later(token, 1, () => {
-      if (pending.get(player) !== token) {
+    const walkedUp = player.getMovementQueue().didMovePreviousCycle();
+    afterArrival(api.core, player, () => {
+      if (pending.has(player)) {
         return;
       }
-      pending.delete(player);
-      player.moveTo(new Location(...to, 0));
-      player.getMovementQueue().setBlockMovement(false);
-      after?.();
+      const token = {}, start = player.getLocation().clone();
+      pending.set(player, token);
+      player.getMovementQueue().reset().setBlockMovement(true);
+      begin?.();
+      if (walkedUp) {
+        player.getPacketSender().sendVarbit(BUSY_VARBIT, 1);
+      }
+      player.performAnimation(new Animation(animation));
+      later(token, 1, () => {
+        if (pending.get(player) !== token) {
+          return;
+        }
+        pending.delete(player);
+        if (walkedUp) {
+          player.getPacketSender().sendVarbit(BUSY_VARBIT, 0);
+        }
+        if (player.getHitpoints() <= 0) {
+          return; // the death holds the player still until the respawn
+        }
+        player.getMovementQueue().setBlockMovement(false);
+        if (player.getLocation().equals(start)) {
+          player.moveTo(new Location(...to, 0));
+        }
+      });
     });
   }
 
@@ -266,10 +292,10 @@ module.exports = function registerGardenOfDeathQuest(api) {
           statement(player, "You don't have enough inventory space.");
           return;
         }
-        startTranscript(api, player, TRANSCRIPT_NPC_ID, PAGE, "starting-the-quest-searching-the-tent");
+        afterArrival(api.core, player, () => startTranscript(api, player, TRANSCRIPT_NPC_ID, PAGE, "starting-the-quest-searching-the-tent"));
       }
       else if (!has(player, KASONDES_JOURNAL)) {
-        give(player, KASONDES_JOURNAL, "You search the tent and find a journal. You take it.");
+        afterArrival(api.core, player, () => give(player, KASONDES_JOURNAL, "You search the tent and find a journal. You take it."));
       }
       return;
     }
@@ -285,15 +311,13 @@ module.exports = function registerGardenOfDeathQuest(api) {
         player.sendMessage("You have no reason to go down there.");
         return;
       }
-      if (pending.has(player)) {
-        return;
-      }
-      // Capture 106172 sends both later-ruin stages (e.g. 18 and 20) on the climb animation tick, before the teleport.
-      if (dungeon > 0 && stage < ENTERED_STAGES[dungeon]) {
-        advance(player, ENTERED_STAGES[dungeon] - 2);
-      }
-      advance(player, ENTERED_STAGES[dungeon]);
-      travel(player, DUNGEONS[dungeon].inside, 827);
+      travel(player, DUNGEONS[dungeon].inside, 827, () => {
+        // Capture 106172 sends both later-ruin stages (e.g. 18 and 20) on the climb animation tick, before the teleport.
+        if (dungeon > 0 && stage < ENTERED_STAGES[dungeon]) {
+          advance(player, ENTERED_STAGES[dungeon] - 2);
+        }
+        advance(player, ENTERED_STAGES[dungeon]);
+      });
       return;
     }
     if (VINES.has(objectId) && location?.x === 1375 && location?.y === 10024) {
@@ -325,9 +349,11 @@ module.exports = function registerGardenOfDeathQuest(api) {
       if (stage < ENTERED_STAGES[table]) {
         return;
       }
-      if (give(player, TABLETS[table], "You search the table and find a stone tablet. You take it.")) {
-        advance(player, FOUND_STAGES[table]);
-      }
+      afterArrival(api.core, player, () => {
+        if (give(player, TABLETS[table], "You search the table and find a stone tablet. You take it.")) {
+          advance(player, FOUND_STAGES[table]);
+        }
+      });
       return;
     }
     const key = `${location?.x},${location?.y}`, type = SPOT_TYPE_BY_KEY.get(key);
@@ -635,9 +661,19 @@ module.exports = function registerGardenOfDeathQuest(api) {
     else if (interfaceId === NOTE_GROUP) {
       opened.delete(player);
       if (open === "warning" && quest.getStage(player) === 54) {
+        afterScroll.add(player);
         quest.complete(player);
-        later(player, 3, () => statement(player, "Although you've now discovered the fate of the Old Ones, you feel that there could be more to find. Perhaps you should continue exploring and see if you can fully translate the stone tablets."));
       }
+    }
+  }
+
+  /** Live's last box opens as the completion scroll closes, however long it was up (cb452112 t2859, 4dfe341f t2516, 68af9cfd t8069). */
+  function scrollClosed({ player, interfaceId }) {
+    if (interfaceId !== COMPLETION_SCROLL_GROUP || completionScrollKey(player) !== QUEST_KEY || !afterScroll.delete(player)) {
+      return;
+    }
+    if (player.isRegistered() && player.getHitpoints() > 0) {
+      statement(player, "Although you've now discovered the fate of the Old Ones, you feel that there could be more to find. Perhaps you should continue exploring and see if you can fully translate the stone tablets.");
     }
   }
 
@@ -736,6 +772,7 @@ module.exports = function registerGardenOfDeathQuest(api) {
   function logout({ player }) {
     clearScenery(player);
     opened.delete(player);
+    afterScroll.delete(player);
     const token = pending.get(player);
     if (token) {
       TaskManager.cancelTasks(token);
@@ -762,16 +799,18 @@ module.exports = function registerGardenOfDeathQuest(api) {
   api.persistAttribute(WORDS_ATTRIBUTE, "");
   api.persistAttribute(SEEN_WORDS_ATTRIBUTE, "");
   api.persistAttribute(FULLY_TRANSLATED_ATTRIBUTE, 0);
-  quest = registerQuest(api, { key: "the_garden_of_death", name: PAGE, varpId: VARP_ID, varbitId: VARBIT_ID, startedValue: 2, completionValue: 56, questPoints: 1, xpRewards: [{ skillId: Skill.FARMING.getIndex(), amount: 10000, label: "Farming" }], buildJournal, onReward: player => player.getSkillManager().addExperiences(Skill.FARMING, 10000) });
+  quest = registerQuest(api, { key: QUEST_KEY, name: PAGE, varpId: VARP_ID, varbitId: VARBIT_ID, startedValue: 2, completionValue: 56, questPoints: 1, scrollItemId: TABLETS[0], scrollItemZoom: SCROLL_ITEM_ZOOM, scrollItemPosition: SCROLL_ITEM_POSITION, xpRewards: [{ skillId: Skill.FARMING.getIndex(), amount: 10000, label: "Farming" }], buildJournal, onReward: player => player.getSkillManager().addExperiences(Skill.FARMING, 10000) });
   api.onNpcDialogueCondition(condition);
   api.onCustomEvent("npc-dialogue:hook", start);
   api.onCustomEvent("npc-dialogue:action", action);
+  ignoreInputWhenDue(api);
   api.onObjectInteraction(handleObject);
   api.onItemOnObject(handleItemOnObject);
   api.onItemAction(handleItem);
   api.onCustomEvent("ladders:climb", rope);
   api.onInterfaceActionButton([(TRANSLATIONS_GROUP << 16) | 5], button);
   api.onCustomEvent("interface:closed", closed);
+  api.onCustomEvent("interface:closed", scrollClosed);
   api.registerArea(new Ruins(DUNGEONS.map(d => new Boundary(...d.bounds))));
   api.onPlayerLogin(login);
   api.onPlayerLogout(logout);

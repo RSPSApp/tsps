@@ -1,0 +1,8 @@
+{
+  "item": "Combat, prayers & spellbooks/Wilderness rules",
+  "note": "2026-12-23, branch fix/pvp-world-trade-after-combat: on a PvP world a player who hit, or was hit by, another player within the last 20 ticks can't trade, nor can anyone trade with them, outside multi-combat. It holds for a request, for answering one, and for each accept of a trade already open (that trade closes). Source: the update of 1 October 2025 (Interface Uplift Round 2, 'Trading Restrictions in PvP': 'If you've been in combat within the last 20 ticks in Deadman or PvP worlds, you can't trade either', 'Multi-combat zones are unaffected') and the PvP world page. Our reading: combat means a hit by or on another player, as for the 15-tick pickup rule of the same update (a monster's hit doesn't count), either side of a trade is enough, the Wilderness on an ordinary world is no part of it, an instance on a PvP world isn't left out, and the refusal's line is the usual 'You cannot trade here.'. No recording shows a refused trade. Deadman characters keep their own rule. Verified by server/tests/pvp-world-trade-after-combat.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/areas/wilderness/TradeAfterCombat.Wilderness.js",
+    "server/tests/pvp-world-trade-after-combat.test.cjs"
+  ]
+}

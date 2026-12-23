@@ -1,0 +1,7 @@
+{
+  "item": "Bosses/Zulrah",
+  "note": "2026-12-23, branch fix/zulrah-muspah-loot-lost-with-death: a player who dies with Zulrah loses the kill's loot with the shrine, as at the Desert Treasure II bosses; before, loot that fell after the respawn lay under them at the respawn point. One Leagues recording shows the loot in the shrine two ticks before the respawn (rsprox 227/910306 t29803, t29805); the rest is ours. The kill still counts. Verified by server/tests/zulrah-muspah-loot-lost-with-death.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/tests/zulrah-muspah-loot-lost-with-death.test.cjs"
+  ]
+}

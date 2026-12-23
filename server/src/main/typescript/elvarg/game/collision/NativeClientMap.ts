@@ -58,11 +58,11 @@ export class NativeClientMap {
   /** Every place whose objects differ between the cache's square and the one installed over it. */
   private static changesIn(regionId: number): readonly Change[] {
     const objectData = MapRegionReplacementManager.getReplacementMapData(regionId)?.objectData;
-    const cached = CacheMaps.getRegion(regionId)?.objectData;
-    // Terrain only, or a square the client's cache doesn't have: there is nothing to change.
-    if (!objectData || !cached) return [];
+    if (!objectData) return []; // terrain only
     const known = NativeClientMap.squares.get(regionId);
     if (known?.objectData === objectData) return known.changes;
+    // Unpacking the cache's square takes milliseconds, so only once. A square it doesn't have has nothing to change.
+    const cached = CacheMaps.getRegion(regionId)?.objectData;
     const places = new Map<string, { native: GameObject[]; replaced: GameObject[] }>();
     const collect = (data: Uint8Array, side: "native" | "replaced") => {
       for (const object of NativeClientMap.objectsOf(regionId, data)) {
@@ -73,8 +73,10 @@ export class NativeClientMap {
         place[side].push(object);
       }
     };
-    collect(cached, "native");
-    collect(objectData, "replaced");
+    if (cached) {
+      collect(cached, "native");
+      collect(objectData, "replaced");
+    }
     const changes: Change[] = [];
     for (const { native, replaced } of places.values()) {
       if (native.length === replaced.length && native.every((object, at) => NativeClientMap.same(object, replaced[at]))) continue;

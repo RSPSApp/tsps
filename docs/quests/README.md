@@ -5,7 +5,7 @@ Every quest the server registers, with the latest result recorded in its page he
 test a quest is in [server/docs/agents/quest-testing.md](https://github.com/RSPSApp/tsps/blob/main/server/docs/agents/quest-testing.md);
 how to record the result is in [_template/README.md](_template/README.md).
 
-202 quests · ✅ passed: 18 · ⚠️ passed with issues: 22 · 🔄 in progress: 15 · ❌ failed: 0 · 🔁 needs recheck: 98 · untested: 49
+202 quests · ✅ passed: 17 · ⚠️ passed with issues: 20 · 🔄 in progress: 15 · ❌ failed: 0 · 🔁 needs recheck: 101 · untested: 49
 
 "Needs recheck" means the quest's plugin has changed since the commit its result was proven on.
 
@@ -49,16 +49,16 @@ how to record the result is in [_template/README.md](_template/README.md).
 | [Defender of Varrock](defender-of-varrock/README.md) | 🔁 needs recheck | 2026-12-09 | agent | claude-fable-5-2 | 5 |
 | [Demon Slayer](demon-slayer/README.md) | 🔁 needs recheck | 2026-12-08 | agent | claude-opus-5-5 | 6 |
 | [Desert Treasure I](desert-treasure-i/README.md) | 🔁 needs recheck | 2026-12-19 | agent | claude-opus-5-5 | 2 |
-| [Desert Treasure II - The Fallen Empire](desert-treasure-ii/README.md) | 🔁 needs recheck | 2026-12-10 | agent | claude-opus-5-5 | 13 |
+| [Desert Treasure II - The Fallen Empire](desert-treasure-ii/README.md) | 🔁 needs recheck | 2026-12-10 | agent | claude-opus-5-5 | 14 |
 | [Devious Minds](devious-minds/README.md) | 🔁 needs recheck | 2026-12-23 | agent | claude-opus-5-6 | 5 |
 | [Doric's Quest](dorics-quest/README.md) | 🔁 needs recheck | 2026-12-07 | agent | claude-opus-5-5 |  |
 | [Dragon Slayer I](dragon-slayer-i/README.md) | ⚠️ passed with issues | 2026-10-25 | community |  | 1 |
 | Dragon Slayer II | untested |  |  |  |  |
 | Dream Mentor | untested |  |  |  |  |
 | [Druidic Ritual](druidic-ritual/README.md) | 🔁 needs recheck | 2026-12-07 | agent | claude-opus-5-5 |  |
-| [Dwarf Cannon](dwarf-cannon/README.md) | ⚠️ passed with issues | 2026-12-06 | agent | claude-opus-5-5 | 2 |
+| [Dwarf Cannon](dwarf-cannon/README.md) | 🔁 needs recheck | 2026-12-06 | agent | claude-opus-5-5 | 2 |
 | [Eadgar's Ruse](eadgars-ruse/README.md) | 🔁 needs recheck | 2026-12-06 | agent | claude-opus-5-5 | 1 |
-| [Eagles' Peak](eagles-peak/README.md) | ⚠️ passed with issues | 2026-11-27 | agent | claude-opus-5-5 | 1 |
+| [Eagles' Peak](eagles-peak/README.md) | 🔁 needs recheck | 2026-11-27 | agent | claude-opus-5-5 | 1 |
 | [Elemental Workshop I](elemental-workshop-i/README.md) | ✅ passed | 2026-11-19 | agent | claude-opus-5-5 |  |
 | [Elemental Workshop II](elemental-workshop-ii/README.md) | 🔄 in progress | 2026-11-19 | agent | claude-opus-5-5 |  |
 | [Enakhra's Lament](enakhras-lament/README.md) | untested |  |  |  |  |
@@ -138,12 +138,12 @@ how to record the result is in [_template/README.md](_template/README.md).
 | [Rune Mysteries](rune-mysteries/README.md) | 🔁 needs recheck | 2026-12-01 | agent | claude-sonnet-5-5 | 4 |
 | [Scorpion Catcher](scorpion-catcher/README.md) | 🔁 needs recheck | 2026-10-29 | agent | grok-4.7 | 6 |
 | [Scrambled!](scrambled/README.md) | 🔁 needs recheck | 2026-12-01 | agent | claude-sonnet-5-5 | 3 |
-| [Sea Slug](sea-slug/README.md) | ✅ passed | 2026-11-10 | agent | claude-opus-5-5 | 3 |
+| [Sea Slug](sea-slug/README.md) | ✅ passed | 2026-11-10 | agent | claude-opus-5-5 | 4 |
 | [Secrets of the North](secrets-of-the-north/README.md) | 🔁 needs recheck | 2026-12-01 | agent | claude-sonnet-5-5 |  |
 | [Shades of Mort'ton](shades-of-mortton/README.md) | untested |  |  |  | 1 |
 | [Shadow of the Storm](shadow-of-the-storm/README.md) | 🔄 in progress | 2026-11-24 | agent | claude-opus-5-5 |  |
 | [Shadows of Custodia](shadows-of-custodia/README.md) | 🔁 needs recheck | 2026-12-01 | agent | claude-sonnet-5-5 | 2 |
-| [Sheep Herder](sheep-herder/README.md) | ✅ passed | 2026-12-22 | agent | claude-opus-5-6 | 3 |
+| [Sheep Herder](sheep-herder/README.md) | 🔁 needs recheck | 2026-12-22 | agent | claude-opus-5-6 | 4 |
 | [Sheep Shearer](sheep-shearer/README.md) | 🔁 needs recheck | 2026-11-30 | agent | claude-sonnet-5-5 | 4 |
 | [Shield of Arrav](shield-of-arrav/README.md) | 🔁 needs recheck | 2026-12-07 | agent | claude-opus-5-5 |  |
 | [Shilo Village](shilo-village/README.md) | 🔁 needs recheck | 2026-11-16 | agent | claude-opus-5-5 |  |
@@ -176,7 +176,7 @@ how to record the result is in [_template/README.md](_template/README.md).
 | [The Frozen Door](the-frozen-door/README.md) | 🔄 in progress |  | agent | claude-sonnet-5-5 |  |
 | The Garden of Death | untested |  |  |  |  |
 | [The General's Shadow](the-generals-shadow/README.md) | 🔁 needs recheck | 2026-11-29 | agent | claude-sonnet-5-5 | 4 |
-| [The Giant Dwarf](giant-dwarf/README.md) | untested |  |  |  |  |
+| [The Giant Dwarf](giant-dwarf/README.md) | untested |  |  |  | 1 |
 | [The Golem](the-golem/README.md) | 🔄 in progress | 2026-11-24 | agent | claude-opus-5-5 |  |
 | [The Grand Tree](grand-tree/README.md) | 🔁 needs recheck | 2026-10-29 | agent | claude-haiku-5-5 | 4 |
 | [The Great Brain Robbery](great-brain-robbery/README.md) | untested |  |  |  |  |

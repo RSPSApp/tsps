@@ -1,0 +1,7 @@
+{
+  "item": "Quests/Getting Ahead",
+  "note": "2026-12-23, branch fix/getting-ahead-rsprox-parity: the Headless Beast's stomp (sounds, rock, rumble, shake, damage eight ticks after it) and death (sound; stage a tick later, the player's line two) follow the public recordings listed in docs/quests/getting-ahead/README.md (stomp: rsprox.com 6246aaf50a0b49e09046af97d38ae021 t20531-20539; death: c65e44a145be470a911dd08078b46c53 t4952-4954). The 1 in 6 chance of a stomp stays an estimate. Existing task statuses are unchanged.",
+  "implementedIn": [
+    "server/tests/getting-ahead-beast.test.cjs"
+  ]
+}

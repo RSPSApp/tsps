@@ -44,6 +44,14 @@ test("every row joins an item and its own cosmetic form", () => {
   assert.deepEqual(wrong, []);
 });
 
+// item-alch.json has an entry for every item with a page on the Wiki. The cache also has test copies of the same name
+// without one: 25484 "Soulreaper axe" (cache name beta_item_1), where a player's axe is 28338 (soulreaper).
+test("every row starts from an item a player can have", () => {
+  const known = require("../data/definitions/item-alch.json");
+  const wrong = kits.filter(({ base }) => !(base in known)).map(({ base, name }) => `${name}: ${base} ${core.CacheDefinitions.getItem(base)?.name}`);
+  assert.deepEqual(wrong, []);
+});
+
 const held = (it) => it.getInventory().getValidItems().map((item) => item.getId()).sort((a, b) => a - b);
 /** Uses the item in slot 0 on the one in slot 1, or the other way round, as the client does. */
 async function use(it, from = 0, to = 1) {
@@ -63,6 +71,18 @@ test("the Bounty hunter ornament kit goes on Dragon boots and comes off again", 
     World.tick(2);
     assert.deepEqual(held(it), [I.DRAGON_BOOTS, I.BOUNTY_HUNTER_ORNAMENT_KIT]);
   }
+});
+
+test("the Demonic axe ornament kit goes on the assembled Soulreaper axe and Dismantle gives that axe back", async (t) => {
+  const axe = core.CacheDefinitions.getObjId("soulreaper"); // what SoulreaperAxe.plugin.js makes of the four components
+  const it = World.player(t, TILE);
+  it.getInventory().adds(I.DEMONIC_AXE_ORNAMENT_KIT, 1);
+  it.getInventory().adds(axe, 1);
+  await use(it);
+  assert.deepEqual(held(it), [I.SOULREAPER_AXE_O_]);
+  await World.clickItem(it, I.SOULREAPER_AXE_O_, "Dismantle");
+  World.tick(2);
+  assert.deepEqual(held(it), [axe, I.DEMONIC_AXE_ORNAMENT_KIT]);
 });
 
 test("the kit does nothing on an item it has no form for", async (t) => {

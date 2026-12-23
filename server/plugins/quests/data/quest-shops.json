@@ -19,7 +19,7 @@
     { "shops": ["King Narnode's Royal Seed Pods"], "quest": "Monkey Madness II" },
     { "shops": ["Oobapohk's Javelin Store"], "quest": "Monkey Madness II", "npc": "OOBAPOHK", "lines": ["Sorry, I'm currently out of javelins."] },
     { "shops": ["Magic Guild Store (Runes and Staves)"], "quest": "The Hand in the Sand", "npc": "WIZARD_AKUTHA", "lines": ["I don't know if I can trust you with any of my supplies..."], "statement": "You must have completed The Hand in the Sand to use the Guild's shop." },
-    { "shops": ["Razmire Builders Merchants."], "quest": "Shades of Mort'ton" },
+    { "shops": ["Razmire Builders Merchants."], "quest": "Shades of Mort'ton", "started": true },
     { "shops": ["Razmire General Store."], "quest": "Shades of Mort'ton", "started": true },
     { "shops": ["Tamayu's Spear Stall (Default)", "Tiadeche's Karambwan Stall"], "quest": "Tai Bwo Wannai Trio" },
     { "shops": ["The Lighthouse Store"], "quest": "Horror from the Deep" },

@@ -1219,7 +1219,7 @@ test('NPC route clip permission calls the real walkToEntity callback once', () =
   const { MovementQueue } = require('../dist/game/model/movement/MovementQueue');
   const { Location } = require('../dist/game/model/Location');
   const player = {
-    getIndex: () => 1, isPlayer: () => true, getAsPlayer: () => player,
+    getIndex: () => 1, isPlayer: () => true, getAsPlayer: () => player, getAttribute: () => undefined,
     getLocation: () => new Location(2545, 10146, 0), getPrivateArea: () => null,
     getSize: () => 1, getHitpoints: () => 99, isRegistered: () => true,
     setMobileInteraction() {}, getMovementQueue: () => queue,

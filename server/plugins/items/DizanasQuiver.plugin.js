@@ -696,7 +696,8 @@ function spendCharge({ attacker, hit }) {
   if (hit?.getCombatType?.() !== core().CombatType.RANGED) return;
   const weaponId = player.getEquipment().getItems()[core().Equipment.WEAPON_SLOT]?.getId?.() ?? -1;
   const I = itemIdentifiers();
-  if (weaponId === I.VENATOR_BOW || weaponId === I.VENATOR_BOW_UNCHARGED_) return;
+  // The echo venator bow is the same bow (ItemAliases).
+  if ([I.VENATOR_BOW, I.VENATOR_BOW_UNCHARGED_].some((id) => core().ItemAliases.same(weaponId, id))) return;
   if (activeAmmoId(player) <= 0) return;
   if (core().Misc.getRandom(2) !== 0) return;
   const left = itemCharges(quiver) - 1;

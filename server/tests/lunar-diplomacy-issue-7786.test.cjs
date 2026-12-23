@@ -130,6 +130,12 @@ test("item 17: Jack's booth has nobody at it until Dream Mentor brings him; the 
   }
   assert.deepEqual(messages.filter((line) => line === closed).length, 2);
   assert.equal(core.Bank.isOpen(p), false);
+  const { COINS } = core.ItemIdentifiers;
+  p.getInventory().adds(COINS, 5000);
+  const object = core.MapObjects.mapObjects.get(core.MapObjects.getHash(2099, 3920, 0)).find((loc) => loc.getId() === 16700);
+  PM.emitItemOnObject({ player: p, item: p.getInventory().getItems()[0], itemId: COINS, itemSlot: 0, objectId: 16700, object, location: object.getLocation() });
+  assert.equal(messages.filter((line) => line === closed).length, 3, "coins used on it");
+  assert.equal(p.getDialogueManager().getCurrent() ?? null, null, "no offer to exchange them");
   click(16700, 2098, 3920, "Bank");
   turn(4);
   assert.equal(core.Bank.isOpen(p), true);
@@ -138,5 +144,5 @@ test("item 17: Jack's booth has nobody at it until Dream Mentor brings him; the 
   click(16700, 2099, 3920, "Bank");
   turn(4);
   assert.equal(core.Bank.isOpen(p), true);
-  assert.equal(messages.filter((line) => line === closed).length, 2);
+  assert.equal(messages.filter((line) => line === closed).length, 3);
 });

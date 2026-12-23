@@ -141,6 +141,8 @@ module.exports = function registerGettingAheadQuest(api) {
     [BLOODY_HEAD_ITEM_ID, [STAGE_BLOODY_MADE, STAGE_BLOODY_SHOWN]],
   ]);
   const MET_GORDON_ATTRIBUTE = "quest.getting_ahead.met-gordon";
+  /** Gordon knows the player from this line on, the last before his first menu (rsprox.net 1692 t970): varbit 697. */
+  const MET_GORDON_LINE = "When we heard, we decided to come up here and start up our own farm.";
   const COINS_PENDING_ATTRIBUTE = "quest.getting_ahead.coins-pending";
   const COINS_CLAIMED_ATTRIBUTE = "getting-ahead:coins-claimed";
   const PICKAXE_TAKEN_ATTRIBUTE = "quest.getting_ahead.pickaxe-taken";
@@ -1012,7 +1014,7 @@ module.exports = function registerGettingAheadQuest(api) {
     if (!GORDON_NPC_IDS.has(npcId) && !MARY_NPC_IDS.has(npcId)) {
       return;
     }
-    if (GORDON_NPC_IDS.has(npcId) && !player.getAttribute(MET_GORDON_ATTRIBUTE)) {
+    if (GORDON_NPC_IDS.has(npcId) && text === MET_GORDON_LINE && !player.getAttribute(MET_GORDON_ATTRIBUTE)) {
       event.before = () => {
         player.setAttribute(MET_GORDON_ATTRIBUTE, 1);
         player.getPacketSender().sendVarbit(697, 1);

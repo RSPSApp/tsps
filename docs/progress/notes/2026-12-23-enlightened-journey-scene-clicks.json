@@ -1,0 +1,10 @@
+{
+  "item": "Quests/Enlightened Journey",
+  "note": "2026-12-23, branch fix/scene-click-guards: The run orb, a quest list row, a side tab click or an emote during the two experiments no longer closes the line they wait for, which left the player held in them. Ours: no recording shows a player trying it. Verified by server/tests/quest-scene-clicks.test.cjs. A death or a move out during an experiment, or a death in the basket scene, ends it: the clicks and the controls come back, and an experiment not yet done can be played again (ours). Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/QuestScenes.js",
+    "server/plugins/quests/enlightenedjourney/Scenes.EnlightenedJourney.js",
+    "server/tests/quest-scene-clicks.test.cjs",
+    "server/plugins/quests/quests/EnlightenedJourney.Quest.js"
+  ]
+}

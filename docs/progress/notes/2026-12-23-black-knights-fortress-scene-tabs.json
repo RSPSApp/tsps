@@ -1,0 +1,9 @@
+{
+  "item": "Quests/Black Knights' Fortress",
+  "note": "2026-12-23, branch fix/own-code-scene-tabs: the side tabs close in the sabotage scene and come back when it ends, as recorded. Escape, the run orb, clicks on the ground and clicks in the tabs no longer close the line the scene waits for, which held the player there until a relog (ours; no recording tries them). A death before the scene opens ends it at the respawn. Verified by server/tests/own-scene-side-tabs.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/QuestScenes.js",
+    "server/plugins/quests/quests/BlackKnightsFortress.Quest.js",
+    "server/tests/own-scene-side-tabs.test.cjs"
+  ]
+}

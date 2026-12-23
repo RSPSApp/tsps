@@ -232,7 +232,7 @@ function crawlInto(player, lair, at) {
   player.getMovementQueue().reset();
   player.performAnimation(new core.Animation(Common.ANIMATION.CRAWL));
   Common.later(lair.entrance.crawlTicks, () => {
-    if (!player.isRegistered()) return;
+    if (!Common.canTravel(player)) return;
     player.moveTo(Common.randomTile(lair.entrance.arrive));
     player.performAnimation(new core.Animation(Common.ANIMATION.LAND));
     claim(player, areas.get(lair.key));
@@ -326,7 +326,7 @@ function exitLair(event) {
   if (!lair || event.objectId !== lair.exit.id) return false;
   const { player } = event;
   Common.later(1, () => {
-    if (!player.isRegistered()) return;
+    if (!Common.canTravel(player)) return;
     const destination = exitDestination(lair);
     player.moveTo(destination);
     if (Common.inEscapeCaves(destination)) EscapeCaves.enteredFromLair(player);
@@ -343,7 +343,7 @@ function enterEscapeCaves(event) {
     player.getMovementQueue().reset();
     player.performAnimation(new core.Animation(LONG_CRAWL));
     Common.later(1, () => {
-      if (!player.isRegistered()) return;
+      if (!Common.canTravel(player)) return;
       player.moveTo(Common.randomTile(entrance.arrive));
       claim(player, EscapeCaves.area());
       EscapeCaves.enteredFromSurface(player);
@@ -360,7 +360,7 @@ function exitEscapeCaves(event) {
   player.getMovementQueue().reset();
   player.performAnimation(new core.Animation(exit.animation));
   Common.later(1, () => {
-    if (player.isRegistered()) player.moveTo(Common.randomTile(exit.to));
+    if (Common.canTravel(player)) player.moveTo(Common.randomTile(exit.to));
   }, player);
   return true;
 }

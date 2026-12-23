@@ -1,0 +1,7 @@
+{
+  "item": "Quests/The Grand Tree",
+  "note": "2026-12-23, branch fix/grand-tree-arrive-rsprox-parity: Glough's cupboard, chest and trapdoor and the Grand Tree's roots act two ticks after the last step of a player who walks up, as in five public rsprox.com recordings of the whole quest; the pillars, which those recordings show without that delay, are unchanged. Verified by server/tests/grand-tree-arrive.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/tests/grand-tree-arrive.test.cjs"
+  ]
+}

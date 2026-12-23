@@ -1327,8 +1327,6 @@ module.exports = function registerContactQuest(api) {
   api.onCustomEvent("npc-dialogue:choice", handleChoice);
   api.onCustomEvent("npc-dialogue:line", handleLine);
   api.onCustomEvent("npc-drops:location", placeKeris);
-  api.onCustomEvent("interface:close", scenes.protect);
-  api.onCustomEvent("player:world-input", scenes.protect);
   api.onCustomEvent("ladders:climb", handleLadderClaim);
   api.onCustomEvent("player:bootstrap-complete", syncContactVarps);
   api.onObjectInteraction(handleObjectInteraction);

@@ -42,6 +42,11 @@ checkout.
 
 ## Working through issues
 
+For an individual contribution, follow [CONTRIBUTING.md](CONTRIBUTING.md) before branching and
+again before submission: check for overlapping work, group related changes, and correct the
+PR you already have instead of opening another. Write the PR body from the
+[template](.github/pull_request_template.md), including through a CLI.
+
 To fix GitHub issues unattended (claim, fix, verify in game, PR, next), follow
 [the repo-owned bugfix skill](.agents/skills/tsps-bugfix-loop/SKILL.md).
 Its helpers are in `scripts/agents/`; [docs/bug-loop.md](docs/bug-loop.md) is the docs entry point.

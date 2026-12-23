@@ -1,0 +1,9 @@
+{
+  "item": "Quests/The Ribbiting Tale of a Lily Pad Labour Dispute",
+  "note": "2026-12-23, branch fix/scene-click-guards: while Marcellus checks the dung in the dark, Escape, the run orb, a spell, a quest list row, a side tab click or an emote no longer closes his box, after which he had to be told again. World clicks were held already. Ours: the public recordings only show clicks on Marcellus there. Verified by server/tests/quest-scene-clicks.test.cjs and server/tests/ribbiting-tale-evidence.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/RibbitingTale.Quest.js",
+    "server/tests/quest-scene-clicks.test.cjs",
+    "server/tests/ribbiting-tale-evidence.test.cjs"
+  ]
+}

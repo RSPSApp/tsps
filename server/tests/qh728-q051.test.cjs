@@ -79,6 +79,7 @@ function playerFixture(inventory = inventoryFixture(), start = { x: 2466, y: 349
       return () => sender;
     },
   });
+  movement.didMovePreviousCycle = () => false;
   return {
     inventory,
     messages,
@@ -97,6 +98,7 @@ function playerFixture(inventory = inventoryFixture(), start = { x: 2466, y: 349
     performAnimation() {},
     forceChat() {},
     getPrivateArea: () => null,
+    getHitpoints: () => 99,
     getAttribute: (key) => attributes.get(key),
     setAttribute(key, value) { attributes.set(key, value); },
     getInventory: () => inventory,

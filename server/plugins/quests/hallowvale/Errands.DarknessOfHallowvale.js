@@ -20,7 +20,7 @@
  * The NPCs are the world spawns live used (npc-spawns.json: 3773, 8277, 9805, 5215, 3774); this unit
  * spawns no copies of its own.
  */
-const { createQuestScenes } = require("../QuestScenes");
+const { createQuestScenes, holdSceneClicks } = require("../QuestScenes");
 
 module.exports = function attachErrands(context) {
   const { api, state, common, requirements, STAGE, VARBIT, PAGE } = context;
@@ -481,13 +481,11 @@ module.exports = function attachErrands(context) {
   }
 
   /**
-   * The werewolves' lines are the scene's only way on (their last continue tears it down), so a chat
-   * close (Esc) or a world click (which closes the chat) while the scene plays is taken; otherwise the
-   * player stayed in the copy.
+   * The search box brings the scene, and the werewolves' lines are its only way on (their last continue tears it
+   * down): a click that closed either left the player held at the bush or in the copy.
    */
-  function keepWerewolfChat(event) {
-    if (event?.player && wolfScenes.has(event.player)) event.handled = true;
-  }
+  const inWerewolfScene = (player) => wolfScenes.has(player)
+    || (searching.has(player) && player.getMovementQueue().isMovementBlocked());
 
   /** t3618: 2591 = 0 and the fade on the last line's continue; the teardown and 130 three ticks on. */
   function werewolvesDepart(event) {
@@ -745,7 +743,6 @@ module.exports = function attachErrands(context) {
   api.onCustomEvent("npc-dialogue:action", handleAction);
   api.onCustomEvent("npc-dialogue:menu", handleMenu);
   api.onItemAction("Message", { Inspect: inspectMessage });
-  api.onCustomEvent("interface:close", keepWerewolfChat);
-  api.onCustomEvent("player:world-input", keepWerewolfChat);
+  holdSceneClicks(api, inWerewolfScene);
   api.onPlayerLogout(handleLogout);
 };

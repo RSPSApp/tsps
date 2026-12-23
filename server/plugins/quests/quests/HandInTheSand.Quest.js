@@ -33,7 +33,7 @@
 module.exports = function registerHandInTheSandQuest(api) {
   const { Animation, Graphic, Location, Skill, ItemIdentifiers, NpcIdentifiers, ObjectIdentifiers } = api.core;
   const { registerQuest, startTranscript, refreshQuestList } = require("../QuestRuntime");
-  const { createQuestScenes } = require("../QuestScenes");
+  const { createQuestScenes, holdSceneClicks } = require("../QuestScenes");
   const { createWizardsGuildBell } = require("../WizardsGuildBell");
 
   const PAGE = "The Hand in the Sand";
@@ -335,6 +335,8 @@ module.exports = function registerHandInTheSandQuest(api) {
   const distractionRolls = new WeakMap();
   /** The sandpit scene each player is in, with its Bert. */
   const cutscenes = new Map();
+  /** Back at the bell, until Zavistic's next line: a click before it would keep the line from coming. */
+  const awaitingZavistic = new WeakSet();
 
   const held = (player, itemId) => player.getInventory().getAmount(itemId) > 0;
 
@@ -1237,7 +1239,6 @@ module.exports = function registerHandInTheSandQuest(api) {
       if (cutscenes.get(player) !== state) return;
       state.scene = Scenes.open(player, "sandpit", SANDPIT_BOUNDS, {}, { instance: SANDPIT, at: CUTSCENE_AT, exit: BELL_RETURN });
       Scenes.controls(player, true, true);
-      if (state.leaveOnOpen) return leaveSandpit(player);
       player.getPacketSender().sendJingle(CUTSCENE_JINGLE, 0);
       Scenes.later(state.scene, CUTSCENE.BERT_TICKS - CUTSCENE.ENTER_TICKS, () => {
         state.bert = Scenes.actor(state.scene, BERT_SANDPIT_NPC_ID, CUTSCENE_BERT, null, { direction: api.core.Direction.SOUTH.id });
@@ -1250,12 +1251,7 @@ module.exports = function registerHandInTheSandQuest(api) {
   /** From the second box's continue (t8625): the fade at 8633, back at the bell with Zavistic beside it at 8635. */
   function leaveSandpit(player) {
     const state = cutscenes.get(player);
-    if (!state || state.leaving) return;
-    if (!state.scene) {
-      // Still fading in: leave as soon as the copy of the sandpit is open.
-      state.leaveOnOpen = true;
-      return;
-    }
+    if (!state?.scene || state.leaving) return;
     state.leaving = true;
     Scenes.later(player, CUTSCENE.FADE_OUT_AFTER_SECOND_BOX, () => Scenes.fade(player, true));
     Scenes.later(player, CUTSCENE.RETURN_AFTER_SECOND_BOX, () => {
@@ -1265,15 +1261,9 @@ module.exports = function registerHandInTheSandQuest(api) {
       bell.summon(player, ZAVISTIC_AFTER_CUTSCENE, api.core.Direction.SOUTH_WEST.id);
       Scenes.restoreTabs(player);
       Scenes.fade(player, false);
+      awaitingZavistic.add(player);
+      Scenes.later(player, CUTSCENE.LINE_AFTER_SECOND_BOX - CUTSCENE.RETURN_AFTER_SECOND_BOX, () => awaitingZavistic.delete(player));
     });
-  }
-
-  /**
-   * Ours: a chat closed (Esc) during the sandpit cutscene would never reach the second box's continue, so the
-   * scene leaves as that continue does: the fade, back at the bell, the step to play again by ringing it.
-   */
-  function closeInSandpit({ player }) {
-    if (player && cutscenes.has(player)) leaveSandpit(player);
   }
 
   function sceneEnded(player, scene, logout) {
@@ -1286,6 +1276,7 @@ module.exports = function registerHandInTheSandQuest(api) {
   function handleLogout({ player }) {
     const state = cutscenes.get(player);
     if (state && !state.scene) cutscenes.delete(player);
+    awaitingZavistic.delete(player);
   }
 
   // ==========================================================================
@@ -1552,7 +1543,8 @@ module.exports = function registerHandInTheSandQuest(api) {
   api.onObjectInteraction(handleObjectInteraction);
   api.onItemAction(handleItemAction);
   api.onPlayerLogin(handleLogin);
-  api.onCustomEvent("interface:close", closeInSandpit);
+  // The sandpit is left from its second box's continue.
+  holdSceneClicks(api, (player) => cutscenes.has(player) || awaitingZavistic.has(player));
   api.onPlayerLogout(handleLogout);
   api.onCustomEvent("player:bootstrap-complete", syncAuxiliaries);
 };

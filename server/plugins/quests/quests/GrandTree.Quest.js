@@ -17,8 +17,14 @@
  * only gains its Climb-down option once stage 130 is set.
  */
 const ObstacleRunner = require("../../skills/agility/ObstacleRunner.Agility");
+const ArriveDelay = require("../../objects/ArriveDelay");
 const { boxFor, showBox } = require("../grandtree/Boxes.GrandTree");
 const createQuiz = require("../grandtree/Quiz.GrandTree");
+/**
+ * The chat animation live sends with each line, by speaker and words: five public rsprox.com recordings of the quest
+ * and eight of Femi's boxes (docs/quests/grand-tree/README.md, "Chat heads"), which agree on every line they share.
+ */
+const CHATHEADS = require("../data/grand-tree-chatheads.json");
 
 module.exports = function registerGrandTreeQuest(api) {
   const {
@@ -98,6 +104,7 @@ module.exports = function registerGrandTreeQuest(api) {
   /** Transcript action: the player lifts Femi's boxes. */
   const FEMI_BOXES_ACTION_ID = "CWsctI";
   /** Femi's own page: before and after the player's first way into the stronghold. */
+  const FEMI_PAGE = "Femi";
   const FEMI_FIRST_VISIT = "attemping-to-enter-the-tree-gnome-stronghold-for-the-first-time";
   const FEMI_AFTER_ENTERING = "attempting-to-talk-after-entering-the-tree-gnome-stronghold";
   /** Transcript actions that sneak the player back into the stronghold. */
@@ -359,7 +366,7 @@ module.exports = function registerGrandTreeQuest(api) {
   function femiAtGate(entry) {
     const { player } = entry;
     if (entry.handled || quest.getStage(player) !== STAGE_NOT_STARTED || metFemi(player)) return;
-    entry.handled = startTranscript(api, player, NpcIdentifiers.FEMI, "Femi", FEMI_FIRST_VISIT);
+    entry.handled = startTranscript(api, player, NpcIdentifiers.FEMI, FEMI_PAGE, FEMI_FIRST_VISIT);
   }
 
   /**
@@ -406,7 +413,7 @@ module.exports = function registerGrandTreeQuest(api) {
     }
     if (npcId === NpcIdentifiers.FEMI) {
       if (stage === STAGE_NOT_STARTED) {
-        return { page: "Femi", variant: metFemi(player) ? FEMI_AFTER_ENTERING : FEMI_FIRST_VISIT };
+        return { page: FEMI_PAGE, variant: metFemi(player) ? FEMI_AFTER_ENTERING : FEMI_FIRST_VISIT };
       }
       if (stage < STAGE_RELEASED || stage >= STAGE_CHARLIE_CLUE) return null;
       // The Femi who brought the player in with her cart; the one at the gate sneaks them in (capture
@@ -540,6 +547,15 @@ module.exports = function registerGrandTreeQuest(api) {
     if (quest.getStage(player) < stage) quest.setStage(player, stage);
   }
 
+  /** The recorded head of a line in this quest's own talks only: the same words have other heads elsewhere. */
+  function recordedHead({ playing, step, definition }) {
+    const boxes = playing?.page === FEMI_PAGE && playing.variant === FEMI_FIRST_VISIT;
+    if (playing?.page !== PAGE && !boxes) return undefined;
+    const heads = boxes ? CHATHEADS["Femi's boxes"] : CHATHEADS;
+    if (typeof step?.player === "string") return heads.player[step.player];
+    return heads[step?.speaker ?? definition?.getName?.()]?.[step?.npc ?? step?.text];
+  }
+
   /** Lines and choices that move the stage on, keyed by page text. */
   function handleLine(event) {
     const { player, npcId, text } = event;
@@ -549,9 +565,12 @@ module.exports = function registerGrandTreeQuest(api) {
     if (npcId === SHIPYARD_WORKER_ID && text.startsWith("Sorry to have kept you.")) {
       if (String(player.getAttribute(PASSWORD_ATTRIBUTE) ?? "") !== CORRECT_PASSWORD) {
         event.text = "You have no idea!";
+        return;
       }
+      event.expression = recordedHead(event) ?? event.expression;
       return;
     }
+    event.expression = recordedHead(event) ?? event.expression;
     const stage = quest.getStage(player);
     if (event.npc && event.npc === scenes.prisonKing(player) && text === "I'm sorry again Traveller!") {
       event.after = () => scenes.removePrisonKing(player);
@@ -852,6 +871,13 @@ module.exports = function registerGrandTreeQuest(api) {
     };
     api.core.TaskManager.submit(task);
   };
+  /** What a reach brings a tick later, unless something moved or killed the player in between. */
+  const afterReach = (player, callback) => {
+    const start = player.getLocation().clone();
+    after(player, 1, () => {
+      if (player.getHitpoints() > 0 && player.getLocation().equals(start)) callback();
+    });
+  };
   /** A loc put back after `ticks` for everyone, even if the player who opened it logs out. */
   const worldAfter = (ticks, callback) => api.core.TaskManager.submit(new api.core.CountdownTask({}, ticks, callback));
 
@@ -869,15 +895,21 @@ module.exports = function registerGrandTreeQuest(api) {
     return replacement;
   }
 
+  /** A loc op after live's arrive delay (ArriveDelay.js; docs/quests/grand-tree/README.md, "Arriving at the locs"). */
+  const onArrival = (player, action) => ArriveDelay.afterArrival(api.core, player, action);
+
   /** Open: the cupboard swings open a tick after the reach (capture t11116-11117); Search then looks inside. */
   function openCupboard(event) {
     if (event.objectId !== GLOUGHS_CUPBOARD_CLOSED_ID || !event.object) return false;
     const { player, object } = event;
-    animate(player, OPEN_CUPBOARD_ANIMATION);
-    sound(player, CUPBOARD_OPEN_SOUND);
-    after(player, 1, () => {
-      const current = standing(GLOUGHS_CUPBOARD_CLOSED_ID, object);
-      if (current) replaceObject(current, GLOUGHS_CUPBOARD_OPEN_ID);
+    onArrival(player, () => {
+      if (!standing(GLOUGHS_CUPBOARD_CLOSED_ID, object)) return;
+      animate(player, OPEN_CUPBOARD_ANIMATION);
+      sound(player, CUPBOARD_OPEN_SOUND);
+      worldAfter(1, () => {
+        const current = standing(GLOUGHS_CUPBOARD_CLOSED_ID, object);
+        if (current) replaceObject(current, GLOUGHS_CUPBOARD_OPEN_ID);
+      });
     });
     return true;
   }
@@ -918,28 +950,32 @@ module.exports = function registerGrandTreeQuest(api) {
    */
   function openChest(event) {
     if (event.objectId !== GLOUGHS_CHEST_ID) return false;
-    const player = event.player;
+    onArrival(event.player, () => searchChest(event));
+    return true;
+  }
+
+  function searchChest({ player, object }) {
     if (has(player, INVASION_PLANS_ITEM_ID)) {
       player.sendMessage("The chest is empty.");
-      return true;
+      return;
     }
     const stage = quest.getStage(player);
     const recovering = stage >= STAGE_INVASION_PLANS;
     if (!recovering && (stage < STAGE_CHARLIE_CLUE || !has(player, GLOUGHS_KEY_ITEM_ID))) {
       player.sendMessage("The chest is locked. Glough's key should open it.");
-      return true;
+      return;
     }
     if (freeSlots(player) < 1) {
       player.sendMessage("You need more inventory space to pick up the invasion plans.");
-      return true;
+      return;
     }
     animate(player, OPEN_CHEST_ANIMATION);
     sound(player, CHEST_OPEN_SOUND);
-    after(player, 1, () => {
+    afterReach(player, () => {
       if (has(player, INVASION_PLANS_ITEM_ID)) return;
       player.getInventory().adds(INVASION_PLANS_ITEM_ID, 1);
       advance(player, STAGE_INVASION_PLANS);
-      const closed = event.object && standing(GLOUGHS_CHEST_ID, event.object);
+      const closed = object && standing(GLOUGHS_CHEST_ID, object);
       if (closed) {
         const opened = replaceObject(closed, GLOUGHS_CHEST_OPEN_ID);
         worldAfter(CHEST_OPEN_TICKS, () => {
@@ -949,7 +985,6 @@ module.exports = function registerGrandTreeQuest(api) {
       }
       showBox(api, player, "You have found a scroll!");
     });
-    return true;
   }
 
   function useKeyOnChest(event) {
@@ -1056,8 +1091,10 @@ module.exports = function registerGrandTreeQuest(api) {
       || at.getZ() !== GLOUGHS_TRAPDOOR_TILE.z)) return false;
     if (quest.getStage(event.player) < STAGE_TRAPDOOR) return false;
     event.handled = true;
-    if (quest.getStage(event.player) === STAGE_TRAPDOOR) demonEncounter.start(event.player);
-    else teleport(event.player, CAVE_DESTINATION);
+    onArrival(event.player, () => {
+      if (quest.getStage(event.player) === STAGE_TRAPDOOR) demonEncounter.start(event.player);
+      else teleport(event.player, CAVE_DESTINATION);
+    });
     return true;
   }
 
@@ -1097,10 +1134,13 @@ module.exports = function registerGrandTreeQuest(api) {
    */
   function searchRoot(event) {
     if (!ROOT_IDS.has(event.objectId)) return false;
-    const player = event.player;
-    const { x, y } = event.location;
+    onArrival(event.player, () => reachIntoRoot(event));
+    return true;
+  }
+
+  function reachIntoRoot({ player, location: { x, y } }) {
     animate(player, SEARCH_FLOOR_ANIMATION);
-    after(player, 1, () => {
+    afterReach(player, () => {
       const searching = quest.getStage(player) === STAGE_SEARCHING_DACONIA && !has(player, DACONIA_ROCK_ITEM_ID);
       if (!searching || daconiaRoot(player) !== `${x},${y}`) {
         player.sendMessage("You search the root but don't find anything.");
@@ -1112,7 +1152,6 @@ module.exports = function registerGrandTreeQuest(api) {
       }
       showBox(api, player, "You've found a Daconia rock!", () => grant(player, DACONIA_ROCK_ITEM_ID));
     });
-    return true;
   }
 
   function demonDefeated(player) {
@@ -1195,6 +1234,7 @@ module.exports = function registerGrandTreeQuest(api) {
   api.onCustomEvent("gnome-gliders:glider", fleeOnGlider);
   api.onCustomEvent("stronghold-gate:enter", femiAtGate);
   api.onCustomEvent("player:world-input", scenes.holdBoxes);
+  ArriveDelay.ignoreInputWhenDue(api);
   api.onObjectInteraction("Cupboard", { Open: openCupboard, Search: searchCupboard, Close: closeCupboard });
   api.onObjectInteraction("Closed chest", { Open: openChest });
   api.onItemOnObject(useKeyOnChest);

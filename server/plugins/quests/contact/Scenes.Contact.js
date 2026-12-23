@@ -26,7 +26,7 @@
  * Ours (no capture): the lancer's tile and the summon cycle after the third (the Wiki: they keep coming),
  * and coming back down at contact 100 straight into the fight copy without the cut scene.
  */
-const { createQuestScenes } = require("../QuestScenes");
+const { createQuestScenes, holdSceneClicks } = require("../QuestScenes");
 const CameraShake = require("../../interface/CameraShake.plugin");
 
 const EXIT_ATTRIBUTE = "contact:scene-exit";
@@ -664,11 +664,11 @@ function createContactScenes(api, ctx) {
     }
   }
 
-  /** Escape or a world click during a scene line would drop the chat and leave the scene stuck. */
-  function protect(event) {
-    const state = playing.get(event.player);
-    if (state && !state.fight && event.player.getDialogueManager().isActive()) event.handled = true;
-  }
+  /** A click that dropped a scene's line would leave the scene stuck. */
+  holdSceneClicks(api, (player) => {
+    const state = playing.get(player);
+    return !!state && !state.fight;
+  });
 
   /** The scene went some other way (teleport, logout, death): none of it may keep running. */
   function sceneEnded(player, scene, logout) {
@@ -725,7 +725,7 @@ function createContactScenes(api, ctx) {
   }
 
   return {
-    playBridge, playSpy, playCavern, startFight, enterFight, bossDied, kerisTile, leaveCavern, osmanLeaves, handleLine, protect, loggedOut, sourceOf,
+    playBridge, playSpy, playCavern, startFight, enterFight, bossDied, kerisTile, leaveCavern, osmanLeaves, handleLine, loggedOut, sourceOf,
     isPlaying: (player) => playing.has(player),
     inFight: (player) => !!playing.get(player)?.fight,
     VARBIT, CAVERN,

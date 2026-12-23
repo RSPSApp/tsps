@@ -8,6 +8,7 @@ import { CustomInterfaceRegistry } from "../game/interfaces/CustomInterfaceRegis
 import * as fs from "fs";
 import * as path from "path";
 import { GameConstants, WorldProfileConflictError } from "../game/GameConstants";
+import { sendHomeIfStranded } from "../game/model/areas/impl/TemplatedInstanceArea";
 import { SavesUnavailableError } from "../game/entity/impl/player/persistence/PlayerPersistence";
 import { PluginContext } from "./PluginContext";
 import { isMembersWorld, readWorldConfig } from "../game/definition/WorldDefinition";
@@ -816,12 +817,11 @@ export class PluginManager {
   }
 
   public static emitPlayerLogin(event: PluginPlayerLoginEvent): void {
-    if (PluginManager.loginHooks.length === 0) {
-      return;
-    }
     for (const hook of PluginManager.loginHooks) {
       PluginManager.executeHook(hook, event, "login", "player_login");
     }
+    // Saved in a copied map that is gone, and no plugin's own login put them back: home, not the void.
+    sendHomeIfStranded(event.player);
 
     // Do not flood login with non-visible replacement regions.
     // Visible replacements are sent during map-region packets.

@@ -36,6 +36,11 @@ const XP_DISABLED_ATTRIBUTE = "fight-pits:combat-xp-disabled";
 const DISABLE_XP_PROMPT = "Disable XP gains?";
 const ENABLE_XP_PROMPT = "Enable XP gains?";
 const COMBAT_SKILLS = ["ATTACK", "STRENGTH", "DEFENCE", "RANGED", "MAGIC", "HITPOINTS"];
+/** The TokKul a champion has won and not collected yet. Saved, so a logout or a restart keeps it. */
+const TOKKUL_OWED_ATTRIBUTE = "fight-pits:tokkul-owed";
+/** TzHaar-Mej-Kah to the champion, with the chat animation sent (rsprox 1754 t365, t382). */
+const WIN_LINE = ["Well done you were the last person in the pit and won that fight! The next round will start soon, wait for my signal before fighting.", 569];
+const TOKKUL_LINE = ["Well done in the pit, here take TokKul as reward.", 567];
 
 const state = {
   phase: "idle", // idle | countdown | active
@@ -62,6 +67,14 @@ function inside(player, zone) {
 
 function tile({ x, y }) {
   return new core.Location(x, y, 0);
+}
+
+function say(player, [text, expression]) {
+  const { DialogueChainBuilder, EndDialogue, NpcDialogue, NpcIdentifiers } = core;
+  player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(
+    new NpcDialogue(0, NpcIdentifiers.TZHAAR_MEJ_KAH, text, undefined, expression),
+    new EndDialogue(1),
+  ));
 }
 
 // Monsters join the arena on the wiki's timeline; past each mark the newest kind keeps
@@ -159,10 +172,9 @@ function forfeitFight(player) {
   if (remaining.length <= 1) endGame(remaining[0] ?? null);
 }
 
-// The last one standing takes Tokkul worth the combat levels of everyone beaten this game,
+// The last one standing wins Tokkul worth the combat levels of everyone beaten this game (collectTokkul),
 // and the red champion skull.
 function endGame(winner) {
-  const { ItemIdentifiers: Items } = core;
   // The final blow lands before its victim's death hook runs, so count anyone still falling.
   for (const player of state.participants) {
     if (player !== winner && player.isRegistered() && player.getHitpoints() <= 0) {
@@ -186,11 +198,25 @@ function endGame(winner) {
   if (!winner) return;
   state.champion = winner.getDisplayName();
   api.emitCustomEvent("fight-pits:champion", { player: winner });
-  if (state.defeatedLevels > 0) winner.getInventory().adds(Items.TOKKUL, state.defeatedLevels);
+  winner.setAttribute(TOKKUL_OWED_ATTRIBUTE, (winner.getAttribute(TOKKUL_OWED_ATTRIBUTE) ?? 0) + state.defeatedLevels);
+  say(winner, WIN_LINE);
   // Wiki (Skull (status)): the champion's skull "is purely cosmetic and has no effect on gameplay or items kept on
   // death", so it is drawn on its own and never sets (or, going, clears) a real PvP skull.
   champions.set(winner, core.World.getProcessCycle() + CHAMPION_SKULL_TICKS);
   winner.setSkullIconOverride(FIGHT_PIT_SKULL_ICON, true);
+}
+
+/**
+ * The champion is given their Tokkul as they come back to the waiting room, not as the fight ends: rsprox 1754 wins at t365,
+ * steps out at t381 and has it that tick; the Wiki too has it collected there. Ours: what the pack has no room for
+ * falls at their feet, as other rewards do.
+ */
+function collectTokkul({ player }) {
+  const owed = player.getAttribute(TOKKUL_OWED_ATTRIBUTE);
+  if (!(owed > 0)) return;
+  player.setAttribute(TOKKUL_OWED_ATTRIBUTE, 0);
+  player.getInventory().forceAdd(player, new core.Item(core.ItemIdentifiers.TOKKUL, owed));
+  say(player, TOKKUL_LINE);
 }
 
 function syncOverlay(player) {
@@ -394,6 +420,7 @@ module.exports = {
     enterArena, leaveArena, ATTACK_OPTION_SLOT, endGame, dropChampionSkull, forfeitFight, restoreFighter,
     championTeleports, championChangesGear, championPrays, championHitByMonster, processPits,
     fightPitXpEnabled, noteXpPrompt, chooseXpToggle, blockFightPitXp, XP_DISABLED_ATTRIBUTE,
+    TOKKUL_OWED_ATTRIBUTE,
     isChampion: (player) => champions.has(player),
     state,
   },
@@ -401,11 +428,13 @@ module.exports = {
     api = pluginApi;
     core = pluginApi.core;
     pluginApi.persistAttribute(XP_DISABLED_ATTRIBUTE, false);
+    pluginApi.persistAttribute(TOKKUL_OWED_ATTRIBUTE, 0);
     pluginApi.onNpcDialogueCondition(fightPitXpEnabled);
     pluginApi.onCustomEvent("npc-dialogue:menu", noteXpPrompt);
     pluginApi.onCustomEvent("npc-dialogue:choice", chooseXpToggle);
     pluginApi.onCanGainExperience(blockFightPitXp);
     pluginApi.onZoneEnter(WAITING, enterPit);
+    pluginApi.onZoneEnter(WAITING, collectTokkul);
     pluginApi.onZoneExit(WAITING, leavePit);
     pluginApi.onZoneEnter(ARENA, enterArena);
     pluginApi.onZoneExit(ARENA, leaveArena);

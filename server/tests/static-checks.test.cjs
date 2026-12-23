@@ -8,7 +8,7 @@
 //   - hooks match by name or a named constant, never a bare number (rule 4);
 //   - plugins reach core through api.core, never by requiring src/ or dist/ (rule 2);
 //   - no NPC spawns twice on the same tile.
-// The lists at the bottom hold what was already there when a check was added (18 December 2026). Only a new case
+// The lists at the bottom hold what main already had when they were last matched to it (23 December 2026). Only a new case
 // fails: a file not on its list, or one over its count. A fix needs no list edit, so fix PRs don't touch (or conflict
 // on) the lists; an entry that no longer applies is reported as a test diagnostic, and can be lowered at any time.
 const assert = require("node:assert/strict");
@@ -19,10 +19,20 @@ const { test } = require("node:test");
 const ROOT = path.resolve(__dirname, "..");
 const relative = (file) => path.relative(ROOT, file).split(path.sep).join("/");
 
+/**
+ * What .gitignore keeps out of the repository under data/ and plugins/: a developer's own saves, downloads and edits.
+ * Checking them would fail the repository for a file only that machine has, such as a half-written save.
+ */
+const NOT_IN_REPOSITORY = new Set([
+  "data/saves", "data/player-state.json", "data/gamemodes", "data/sources", "data/map-edits", "data/map-editor-backups",
+  "data/client-artwork", "data/definitions/world.local.json", "data/definitions/world-admin.restart.json", "plugins/imported",
+]);
+
 function filesUnder(dir, pattern) {
   return fs.readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
     const full = path.join(dir, entry.name);
-    if (entry.isDirectory()) return entry.name === "node_modules" ? [] : filesUnder(full, pattern);
+    if (entry.name === "node_modules" || NOT_IN_REPOSITORY.has(relative(full))) return [];
+    if (entry.isDirectory()) return filesUnder(full, pattern);
     return pattern.test(entry.name) ? [full] : [];
   });
 }
@@ -115,9 +125,15 @@ function note(map, key, location) {
 }
 
 const HOOK_CALL = /\.((?:on|register)[A-Z]\w*)\(/g;
-const BARE_ID = /^-?\d+$|^\[\s*-?\d+(?:\s*,\s*-?\d+)*\s*,?\s*\]$/;
+const BARE_NUMBER = /^-?\d+$/;
 const CORE_REQUIRE = /\brequire\(\s*["'`](?:\.\.\/)+(?:src|dist)\//g;
 const NO_RANK = /^(?:undefined|null|void 0)$/;
+
+/** Whether a hook's first argument is a bare number, or a list with one anywhere among its entries. */
+function hasBareId(argument = "") {
+  return BARE_NUMBER.test(argument)
+    || (/^\[[^]*\]$/.test(argument) && (callArguments(argument, 1) ?? []).some((entry) => BARE_NUMBER.test(entry)));
+}
 
 /** Everything the tests compare, read from the files as they are now. */
 function scan() {
@@ -137,7 +153,7 @@ function scan() {
         result.commands.push({ file, line: lineOf(text, match.index), args });
         if (args.length < 3 || NO_RANK.test(args[2])) note(result.unranked, file, `line ${lineOf(text, match.index)}: ${args[0]}`);
       }
-      else if (BARE_ID.test(args[0] ?? "")) note(result.bareIds, file, `line ${lineOf(text, match.index)}: ${match[1]}(${args[0]}, ...)`);
+      else if (hasBareId(args[0])) note(result.bareIds, file, `line ${lineOf(text, match.index)}: ${match[1]}(${args[0]}, ...)`);
     }
     for (const match of text.matchAll(CORE_REQUIRE)) note(result.coreRequires, file, `line ${lineOf(text, match.index)}`);
   }
@@ -163,8 +179,9 @@ function againstList(found, list) {
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
-// The lists: what was already there on 18 December 2026. Never add to them. A fix may lower a count or take an entry
-// off, but needn't: a stale entry only shows up as a diagnostic.
+// The lists: what main already had when they were last matched to it, on 23 December 2026. Never add to them to let new
+// code through; only matching them to main again may. A fix may lower a count or take an entry off, but needn't: a stale
+// entry only shows up as a diagnostic.
 
 /** Commands with no rank, or an `undefined`/`null` one (rule 8): pass the lowest PlayerRights that may run it. */
 const UNRANKED_COMMANDS = new Map([
@@ -174,7 +191,8 @@ const UNRANKED_COMMANDS = new Map([
 
 /** Hooks given a bare number (rule 4): give the id a named constant from the cache, or hook by name. */
 const BARE_ID_HOOKS = new Map([
-  ["plugins/quests/quests/DragonSlayerII.Quest.js", 1],
+  ["plugins/quests/quests/DragonSlayerII.Quest.js", 2],
+  ["plugins/quests/quests/RibbitingTale.Quest.js", 1],
 ]);
 
 /** Plugins that require core from src/ or dist/ (rule 2): take it from api.core instead. */
@@ -371,24 +389,6 @@ const DUPLICATE_SPAWNS = new Map([
   ["3544,3375,9305,0", 2], // Desert snake / Snake
   ["3544,3375,9307,0", 2], // Desert snake / Snake
   ["3544,3375,9309,0", 2], // Desert snake / Snake
-  ["5823,2390,10286,1", 2], // Ice troll runt / Frenzied ice troll runt
-  ["5823,2393,10286,1", 2], // Ice troll runt / Frenzied ice troll runt
-  ["5823,2396,10286,1", 2], // Ice troll runt / Frenzied ice troll runt
-  ["5824,2376,10280,1", 2], // Ice troll male / Frenzied ice troll male
-  ["5824,2378,10271,1", 2], // Ice troll male / Frenzied ice troll male
-  ["5824,2386,10268,1", 2], // Ice troll male / Frenzied ice troll male
-  ["5824,2397,10271,1", 2], // Ice troll male / Frenzied ice troll male
-  ["5824,2401,10285,1", 2], // Ice troll male / Frenzied ice troll male
-  ["5825,2381,10285,1", 2], // Ice troll female / Frenzied ice troll female
-  ["5825,2382,10275,1", 2], // Ice troll female / Frenzied ice troll female
-  ["5825,2388,10272,1", 2], // Ice troll female / Frenzied ice troll female
-  ["5825,2388,10283,1", 2], // Ice troll female / Frenzied ice troll female
-  ["5825,2393,10280,1", 2], // Ice troll female / Frenzied ice troll female
-  ["5825,2398,10278,1", 2], // Ice troll female / Frenzied ice troll female
-  ["5825,2420,10274,1", 2], // Ice troll female / Frenzied ice troll female
-  ["5826,2383,10281,1", 2], // Ice troll grunt / Frenzied ice troll grunt
-  ["5826,2388,10277,1", 2], // Ice troll grunt / Frenzied ice troll grunt
-  ["5826,2394,10274,1", 2], // Ice troll grunt / Frenzied ice troll grunt
   ["7074,1479,3873,0", 3], // <col=ff9040>Blasted ore</col>
   ["7074,1498,3870,0", 3], // <col=ff9040>Blasted ore</col>
   ["9233,2299,3328,0", 2], // Mourner
@@ -403,6 +403,8 @@ test("the scanner finds what it should (guards against matching nothing)", () =>
   assert.ok(found.hookCalls > 10000, `found ${found.hookCalls} hook calls`);
   assert.ok(found.commands.length > 250, `found ${found.commands.length} registerCommand calls`);
   assert.ok(found.spawnRows > 30000, `read ${found.spawnRows} spawn rows`);
+  for (const argument of ["29871", "[1, 2]", "[O.SKELETON_82, 29871]", "[29871, ...IDS]"]) assert.ok(hasBareId(argument), argument);
+  for (const argument of ["O.SKELETON_82", "[O.A, O.B]", "[ids[0], first(2)]", "[0, 1].map((i) => IDS[i])", '"Ladder"']) assert.ok(!hasBareId(argument), argument);
   assert.deepEqual(found.unreadCalls, [], "the argument reader lost its place in these calls: fix callArguments or stripComments");
 });
 

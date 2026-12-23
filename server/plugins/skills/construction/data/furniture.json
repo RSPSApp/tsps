@@ -494,6 +494,7 @@
   {"key": "ORNATE_TROPHY_PEDESTAL", "experience": 2106, "menuRowId": 6009, "buildAnimationId": 3676, "objectIds": [41050, 41080, 41110], "objectIdByHotspot": {"LEAGUE_PEDESTAL_1": 41050, "LEAGUE_PEDESTAL_2": 41080, "LEAGUE_PEDESTAL_3": 41110}, "materials": []},
   {"key": "LEAGUE_HALL_RUG", "experience": 60, "menuRowId": 6010, "buildAnimationId": 3683, "objectIds": [41125, 41127, 41129], "materials": []},
   {"key": "LEAGUE_OPULENT_RUG", "experience": 360, "menuRowId": 6011, "buildAnimationId": 3683, "objectIds": [41126, 41128, 41130], "materials": []},
+  {"key": "TRAILBLAZER_RUG", "experience": 60, "menuRowId": 6012, "buildAnimationId": 3683, "objectIds": [41131, 41132, 41133, 41134, 41135, 41136, 41137, 41138, 41139, 41140, 41141, 41142, 41143, 41144, 41145, 41146, 41147, 41148, 41149, 41150, 41151, 41152, 41153, 41154], "requiresItem": 25096, "returnsItem": true, "materials": []},
   {"key": "OAK_TROPHY_CASE", "experience": 360, "menuRowId": 6013, "buildAnimationId": 3676, "objectIds": [41155], "materials": []},
   {"key": "MAHOGANY_TROPHY_CASE", "experience": 1440, "menuRowId": 6014, "buildAnimationId": 3676, "objectIds": [41157], "materials": []},
   {"key": "BANNER_STAND", "experience": 40, "menuRowId": 6015, "buildAnimationId": 3676, "objectIds": [41159], "materials": []},

@@ -20,7 +20,7 @@ covers something, this page says so.
 | `JewelleryBox`, `Mounted`, `SuperiorGarden`, `Lectern` | Teleport furniture, the spirit tree's spade rotation, and teleport tablets |
 | `Workshop`, `Workbench`, `Kitchen`, `Tea`, `Study`, `CombatRoom` | Tool stores, clockmaker's bench, repair stand, flatpacks, larders, shelves, barrels, kettles and tea, telescope, crystal ball, clock, adventure log, combat dummies |
 | `Heraldry` | Family-crest looks on oak/teak/gilded wall decorations and the round, square and kite shields |
-| `Bookcase`, `TipJar`, `Scrying`, `CapeHanger`, `Trophies` | Bookcases, tip jars, the scrying pool, the cape hanger, skill hall trophy displays |
+| `Bookcase`, `TipJar`, `Scrying`, `CapeHanger`, `Trophies`, `LeagueHall` | Bookcases, tip jars, the scrying pool, the cape hanger, skill hall trophy displays, League hall displays |
 | `DropWarning` | The question a guest gets before dropping an item |
 | `CombatRings` | Boxing, fencing and combat rings, ranging pedestals, racks, the balance beam |
 | `GamesRoom` with `Prizes`, `RangingGames`, `Hangman`, `ElementalBalance`, `AttackStone`, `Jester`, `TreasureHunt` | The games room |
@@ -394,6 +394,17 @@ the generic Ladders plugin's `ladders:climb`, which otherwise claims every Climb
 - **Cape hanger:** cape and hood mount as their `poh_mounted_*` loc; Take, Admire and, for the
   owner, the cape's options through `skillcape:operate` in the SkillCapes plugin. Untrimmed
   skillcapes show trimmed once the owner has two 99s (Wiki).
+- **League hall:** using a League trophy, banner or Relic Hunter set on the matching piece
+  stores it on the furniture and draws that item's `poh_leaguehall_*` loc (rsprox.net 687-691,
+  2632, 2635, rev 229). Inspect plays `vm_display_case_ponder`; Remove-trophy / Remove-banner /
+  Remove-outfit gives the item back. A filled piece asks to swap. The oak and mahogany trophy
+  cases Open to `*_open` and open `league_trophies` (447); View-trophies does the same, Close
+  shuts them (701, 702). The hall rug space also takes the Trailblazer rug (locs 41131-41154,
+  every tile at the room's rotation, rsprox 2635) and the Raging Echoes rug. A stored tier 3
+  outfit sets varbit 11757 so Relic unlock works, including on login. Removing the hall while
+  the Trailblazer rug is built is refused
+  (688 tick 3093). A filled pedestal, banner stand or outfit stand must be emptied before
+  the piece or the room can be removed. Spin-globe and statue Inspect are still unbuilt.
 - **Trophies:** the head and fishing spaces take teak/mahogany/gilded and oak/teak/mahogany
   displays (upgrades keep the trophy). Trophies opens `poh_trophy_menu` (912) and
   `poh_trophy_side` (911) with varps 261 (wood), 262 (shown), 263 (2 heads, 4 fish) and 264
@@ -1014,7 +1025,7 @@ rev 230; 3897, rev 235; local 1001171, a guest):
 
 ## Not done yet
 
-- The League hall (a Leagues-only room; the cache has its rows, `rooms.json` leaves it out).
+- League hall Spin-globe and statue Inspect.
 - The spice rack's build menu text: live shows "Spice rack|Teak plank: 3<br>Soft clay: 6<br>4 dose
   spice shaker<br>of each colour" (captures). Ours lists the cache name and its first four materials.
 - Fish trophy experience the Wiki doesn't list (haddock and orangefin on teak use the

@@ -219,13 +219,18 @@ function payToll(event) {
     walkThrough(player, barrier);
     return true;
   }
+  const at = player.getLocation();
+  const path = crossing(barrier, at.getX(), at.getY(), at.getZ());
+  if (path && !entering(barrier, at.getX(), at.getY())) {
+    // Walking out is free, for a player who can't understand the guard too, as with Pass.
+    walkThrough(player, barrier);
+    return true;
+  }
   if (!understandsGhosts(player)) {
     player.sendMessage(MAY_NOT_PASS);
     return true;
   }
-  const at = player.getLocation();
-  const path = crossing(barrier, at.getX(), at.getY(), at.getZ());
-  if (path && entering(barrier, at.getX(), at.getY()) && !hasToll(player)) {
+  if (path && !hasToll(player)) {
     // Too few tokens: the message, then the guard asks for his toll (ticks 105-106).
     player.sendMessage(TOO_FEW_TOKENS);
     startGuard(player, VARIANT.BEFORE);

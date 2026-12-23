@@ -235,6 +235,9 @@ A barrier of a room the party has already left lets anyone through, and Verzik's
 - Members who logged out return outside: with their items after a logout outside a fight, without them (in the retrieval chest) after one in a fight or the jail.
 - A member who never went in leaves the raid by logging out, by the notice board or by leaving Ver Sinhaza, and simply leaves the raid when it ends, keeping their place, hitpoints and fight (ours).
 - Each room is started by the party's leader; while the leader is logged out, by the next member inside in party order, and the leader leads again on returning (ours: recordings show "Your leader, …, must go first." but never a leader away).
+- Once a room is won, a member still in it isn't fighting, whatever room the party has reached: a relog there is safe and leads to the party's room. A member who dies there gets up in the party's room and is in it from then on.
+- The vault is no fight, and its chests are settled once per raid.
+- The entrance's questions only count in Ver Sinhaza, for someone still in that party.
 - Back in the jail with nobody left fighting, the wipe follows (ours).
 - While the raid runs, the party details screen can only remove a member who hasn't gone in, and its buttons leave the raid's HUD in place.
 - A wipe waits for a death still under way to finish (ours).

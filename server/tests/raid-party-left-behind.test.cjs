@@ -2,6 +2,7 @@
 // A raid party doesn't move as one: somebody goes first, somebody is away, somebody never went in.
 // - Tombs of Amascut: the way out of a beaten room works for the second player as for the first; a member who died and
 //   logged out stands up if the party has won meanwhile; one who never went in leaves the raid where they stand.
+// - A relog, a death or a late answer to a question leaves the party's raid as it is.
 // - Theatre of Blood: Verzik's treasure room door stays for the second player, and a vault chest for whoever relogs.
 // Real engine: every plugin loaded, real logins, logouts and clicks through the connection, and World ticks.
 process.env.DISABLE_PLAYER_BOTS = "1";
@@ -407,4 +408,247 @@ test("Theatre of Blood: a player who relogs in the vault still has their own che
   }
   // Unclaimed rewards are lost on logging out (Wiki), so theirs is empty now.
   assert.ok(back.lines.includes("Your reward chest is empty."));
+});
+
+// ---------------------------------------------------------------- a relog, or a late answer
+
+const theatreLoot = ({ player }) => (player.getAttribute("tob:loot") ?? []).map(({ id, amount }) => `${id}x${amount}`).join();
+const sharks = ({ player }) => player.getInventory().getAmount(SHARK);
+
+for (const mode of ["entry", "normal", "hard"]) {
+  test(`Theatre of Blood, ${mode}: a relog in the arena after the raid is won keeps the raid as it is`, async (t) => {
+    for (const size of [2, 4]) {
+      const { raid, party } = await beatVerzik(t, size, mode);
+      await openDoor(party[0]);
+      const vault = raid.room;
+      party[0].player.setAttribute("tob:loot", null); // taken
+      const others = party.slice(2).map(theatreLoot);
+      for (let i = 1; i < size; i++) {
+        party[i] = await relog(party[i]);
+        assert.equal(raid.over, false, "the raid goes on");
+        assert.equal(raid.room === vault && !vault.destroyed, true, "in the same vault");
+        assert.equal(inRoom(raid, party[i]), "REWARDS");
+        const { jailed, deaths } = raid.member(party[i].player);
+        assert.deepEqual([jailed, deaths, sharks(party[i])], [false, 0, 3], "not a death");
+        assert.equal(theatreLoot(party[0]), "", "the first's chest stays empty");
+        if (i === 1) assert.deepEqual(party.slice(2).map(theatreLoot), others);
+      }
+      raid.dispose();
+      ticks(1);
+    }
+  });
+
+  test(`Theatre of Blood, ${mode}: a member who died and logged out joins the party in the vault`, async (t) => {
+    const party = await clients(3, "fallen", TheatreShared.OUTSIDE);
+    const group = TheatreParties.create(party[0].player);
+    group.mode = mode;
+    for (const { player } of party.slice(1)) { group.apply(player); group.accept(player); }
+    const raid = Theatre.begin(party[0].player);
+    t.after(() => raid.dispose());
+    raid.buildRoom("VERZIK");
+    for (const { player } of party) raid.enter(player);
+    ticks(6);
+    raid.room.start();
+    raid.jail(party[2].player, raid.room);
+    await logout(party[2]);
+    raid.room.complete();
+    ticks(6);
+    for (const client of party.slice(0, 2)) place(client, { x: DOOR.x + 1, y: DOOR.y - 3 });
+    await openDoor(party[0]);
+    const vault = raid.room;
+    const back = login(party[2].name);
+    ticks(8);
+    assert.equal(raid.over, false);
+    assert.equal(raid.room === vault, true, "in the same vault");
+    assert.equal(inRoom(raid, back), "REWARDS");
+    assert.equal(raid.member(back.player).jailed, false);
+    assert.equal(sharks(back), 3);
+  });
+}
+
+test("Theatre of Blood: the vault is settled once", async (t) => {
+  const { raid, party } = await beatVerzik(t, 3);
+  await openDoor(party[0]);
+  await openDoor(party[1]);
+  const { x, y, id } = chestTile(0);
+  place(party[0], { x: x + 1, y: y - 1 });
+  await clickObject(party[0], id, { x, y }, "Open");
+  party[0].player.setAttribute("tob:loot", null);
+  const before = party.map(theatreLoot);
+  raid.buildRoom("REWARDS");
+  assert.deepEqual(party.map(theatreLoot), before);
+  assert.deepEqual(party.map(({ player }) => raid.room.slotOf(player)), [0, 1, 2]);
+  assert.equal(raid.room.opened.has(0), true, "an opened chest stays open");
+  assert.equal([32994, 41746].includes(raid.room.chests[0].getId()), true);
+});
+
+test("Theatre of Blood: a member who dies in the arena after the party went on is in the vault with them", async (t) => {
+  const { raid, party } = await beatVerzik(t, 2);
+  await openDoor(party[0]);
+  party[1].player.setHitpoints(0);
+  ticks(16);
+  assert.equal(inRoom(raid, party[1]), "REWARDS");
+  const { x, y, id } = chestTile(1);
+  place(party[1], { x: x + 1, y: y - 1 });
+  assert.equal(await clickObject(party[1], id, { x, y }, "Open"), true);
+  assert.equal(party[1].player.getInterfaceId(), 23, "their chest opens");
+});
+
+test("Theatre of Blood: a logout in a fight is still a death", async (t) => {
+  const { raid, party } = await beatVerzik(t, 2);
+  raid.buildRoom("VERZIK");
+  for (const { player } of party) raid.arrive(player, raid.room);
+  raid.room.start();
+  const back = await relog(party[1]);
+  const { jailed, deaths } = raid.member(back.player);
+  assert.deepEqual([jailed, deaths], [true, 1]);
+});
+
+const answer = async (client, option) => {
+  const choice = (core.MultiChatboxPrompt.getPending(client.player)?.options ?? []).indexOf(option) + 1;
+  assert.ok(choice > 0, `asked: ${option}`);
+  await client.connection.dispatch([{ type: "dialogue_continue", widgetId: core.OptionDialogue.OPTIONS_WIDGET_ID, childIndex: choice }]);
+  ticks(12);
+};
+
+/** The entrance's warning, up to its question. */
+async function askedAtTheTombs(client) {
+  place(client, { x: 3359, y: 9113, z: 0 });
+  loadMap(client);
+  ticks(5);
+  await client.connection.dispatch([{ type: "object_option", id: 46089, x: 3357, y: 9112, clickType: 1 }]);
+  ticks(15);
+  await client.connection.dispatch([{ type: "dialogue_continue", widgetId: (229 << 16) | 4, childIndex: -1 }]);
+  ticks(1);
+}
+
+test("Tombs of Amascut: the entrance's question lets a waiting member in", async (t) => {
+  const { raid, party: [, waiting] } = await tombs(t, 2, { waiting: 1 });
+  await askedAtTheTombs(waiting);
+  await answer(waiting, "Yes.");
+  assert.equal(roomOf(raid, waiting), "MAIN_HALL");
+});
+
+test("Tombs of Amascut: the entrance's question is void once the party has moved on or the player has left the lobby", async (t) => {
+  for (const leaves of [false, true]) {
+    const { raid, party: [leader, second, waiting] } = await tombs(t, 3, { waiting: 1 });
+    await askedAtTheTombs(waiting);
+    if (leaves) waiting.player.moveTo(new core.Location(VARROCK.x, VARROCK.y, 0));
+    else await abandon(raid, leader);
+    ticks(2);
+    const room = begin(raid, [leader, second], "HET_PUZZLE");
+    const from = at(waiting);
+    await answer(waiting, "Yes.");
+    assert.equal(raid.room === room && !room.destroyed && room.isStarted(), true, "the party's room stands");
+    assert.equal(raid.players.includes(waiting.player), false);
+    assert.deepEqual(at(waiting), from);
+    raid.dispose();
+  }
+});
+
+test("Tombs of Amascut: a question about going on is void for a member the party has left behind", async (t) => {
+  const { raid, party: [leader, other] } = await tombs(t, 2);
+  begin(raid, [leader, other], "HET_PUZZLE").complete();
+  raid.advance(other.player, false);
+  raid.advance(leader.player, true);
+  ticks(8);
+  await abandon(raid, leader);
+  const room = raid.room;
+  room.start();
+  await answer(other, "Yes.");
+  assert.equal(raid.players.includes(other.player), false);
+  assert.equal(raid.room === room && !room.destroyed, true);
+  assert.equal(TombsShared.inLobby(other.player.getLocation()), true);
+});
+
+test("Tombs of Amascut: a member who dies in a beaten room after the party went on is in the Nexus with them", async (t) => {
+  const { raid, party } = await tombs(t, 3);
+  begin(raid, party, "HET_BOSS").complete();
+  ticks(2);
+  for (const client of party.slice(0, 2)) assert.equal(await clickNpc(client, "Osmumten", "Talk-to"), true);
+  const [leader, , dead] = party;
+  dead.player.setHitpoints(0);
+  ticks(16);
+  assert.equal(roomOf(raid, dead), "MAIN_HALL");
+  assert.equal(raid.hasStragglers(), false);
+  const path = TombsShared.PATHS.find(({ key }) => !raid.pathsCompleted.includes(key));
+  raid.room.choosePath(leader.player, path, true);
+  ticks(8);
+  assert.equal(roomOf(raid, leader), path.first);
+  assert.equal(raid.players.includes(dead.player), true);
+});
+
+test("Tombs of Amascut: quitting for another party is void once their own has gone in", async (t) => {
+  const party = await clients(2, "quit", LOBBY);
+  const [other] = await clients(1, "quit", LOBBY);
+  const lobby = TombsParties.createParty(party[0].player);
+  lobby.addPlayer(party[1].player);
+  const elsewhere = TombsParties.createParty(other.player);
+  const { PARTY_OVERVIEW, PARTY_MANAGEMENT } = TombsShared.INTERFACE;
+  const click = (group, child, slot) => party[1].connection.dispatch([{ type: "dialogue_continue", widgetId: (group << 16) | child, childIndex: slot }]);
+  TombsParties.stateOf(party[1].player).listed = [elsewhere];
+  await click(PARTY_OVERVIEW, 16, 0);
+  await click(PARTY_MANAGEMENT, 1, 4);
+  ticks(1);
+  const raid = Tombs.begin(party[0].player);
+  t.after(() => { raid.dispose(); elsewhere.disband(); });
+  await answer(party[1], "Quit that one and apply to this one.");
+  assert.equal(lobby.players.includes(party[1].player), true);
+  assert.equal(elsewhere.applicants.includes(party[1].player), false);
+});
+
+test("Theatre of Blood: the entrance's question is void away from it, or out of the party", async (t) => {
+  for (const change of ["none", "away", "left"]) {
+    const party = await clients(2, "gate", TheatreShared.OUTSIDE);
+    const group = TheatreParties.create(party[0].player);
+    group.apply(party[1].player);
+    group.accept(party[1].player);
+    const raid = Theatre.begin(party[0].player);
+    t.after(() => raid.dispose());
+    raid.enter(party[0].player);
+    ticks(4);
+    const [, waiting] = party;
+    waiting.player.setAttribute("tob:death-warning", true);
+    askAtTheTheatre(waiting);
+    if (change === "away") { waiting.player.moveTo(new core.Location(VARROCK.x, VARROCK.y, 0)); }
+    if (change === "left") raid.letGo(waiting.player);
+    const from = change === "none" ? null : at(waiting);
+    await answer(waiting, "Enter the Theatre without any escape crystals.");
+    assert.equal(waiting.player.getArea?.() === raid.area, change === "none", change);
+    if (from) assert.deepEqual(at(waiting), from);
+    raid.dispose();
+    ticks(2);
+  }
+});
+
+function askAtTheTheatre({ player }) {
+  require("../plugins/minigames/tob/Lobby.TheatreOfBlood").useEntrance({ player });
+  ticks(1);
+}
+
+test("Chambers of Xeric: the entrance's warning is void away from it", async (t) => {
+  const CoxLobby = require("../plugins/minigames/cox/Lobby.ChambersOfXeric");
+  const CoxShared = require("../plugins/minigames/cox/Shared.ChambersOfXeric");
+  const CoxParties = require("../plugins/minigames/cox/Parties.ChambersOfXeric");
+  const CoxRaid = require("../plugins/minigames/cox/RaidState.ChambersOfXeric");
+  const [client] = await clients(1, "xeric", CoxShared.OUTSIDE);
+  const { player } = client;
+  const { FriendsChatManager, FriendsChatRank } = require("../plugins/interface/FriendsChatManager");
+  FriendsChatManager.registerSystemChannel("xeric test", { ownerName: "xeric test", channelName: "xeric test", rankOf: () => FriendsChatRank.Owner });
+  CoxShared.joinChannel(player, "xeric test");
+  ticks(3);
+  for (const away of [true, false]) {
+    if (!CoxParties.partyOf(player)) CoxParties.create(player, CoxShared.channelOf(player));
+    player.setAttribute(CoxShared.ATTR.WARNED, null);
+    place(client, CoxShared.OUTSIDE);
+    CoxLobby.enterChambers({ player });
+    ticks(1);
+    await client.connection.dispatch([{ type: "dialogue_continue", widgetId: (229 << 16) | 4, childIndex: -1 }]);
+    ticks(1);
+    if (away) place(client, VARROCK);
+    await answer(client, "Accept warning and proceed.");
+    assert.equal(!!CoxRaid.raidOf(player), !away);
+  }
+  CoxParties.disband(CoxParties.partyOf(player));
+  ticks(12);
 });

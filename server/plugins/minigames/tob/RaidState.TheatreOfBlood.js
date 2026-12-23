@@ -470,6 +470,8 @@ class Raid {
     this.startCycle = 0;
     this.overallTicks = 0;
     this.roster = null;
+    /** The vault's chests, as first set out (Rewards.*). */
+    this.vault = null;
     this.lastCycle = -1;
     /** Players watching (Spectate.*): never members; they see what the raid's area sees. */
     this.spectators = new Set();
@@ -747,13 +749,15 @@ class Raid {
 
   /**
    * A death in the theatre. In a fight that isn't won, the player waits in the room's jail
-   * until it is (or everyone is down); otherwise they get up at the entrance.
+   * until it is (or everyone is down); otherwise they get up at the entrance of the party's room,
+   * and are in that room from then on, also if the party had left them behind in an earlier one.
    */
   onPlayerDied(player) {
     const member = this.member(player);
     const room = this.room;
-    if (!room || member.roomKey !== room.key || !room.isStarted() || !member.inFight) {
-      player.moveTo(Shared.loc(this.room?.def.entrance ?? Shared.OUTSIDE));
+    if (!this.isFighting(player)) {
+      if (room && member.roomKey !== room.key) this.arrive(player, room);
+      else player.moveTo(Shared.loc(room?.def.entrance ?? Shared.OUTSIDE));
       return;
     }
     member.deaths++;
@@ -846,14 +850,21 @@ class Raid {
     });
   }
 
+  /** Whether a member is up and fighting in the party's room. One left behind in a won room isn't, whatever the party is doing by then. */
+  isFighting(player) {
+    const { room } = this;
+    const member = this.member(player);
+    return !!room?.isStarted() && member.roomKey === room.key && member.inFight && !member.jailed;
+  }
+
   /** The raid fails once every member in the fight is jailed. */
   checkWipe() {
-    if (this.over) return;
+    if (this.over || !this.room?.isStarted()) return;
     const inFight = this.fightMembers();
     if (inFight.length === 0 || inFight.some((player) => !this.member(player).jailed)) return;
     Shared.later(this, WIPE_DELAY, () => {
       const waiting = this.fightMembers();
-      if (this.over || waiting.length === 0 || waiting.some((player) => !this.member(player).jailed)) return;
+      if (this.over || !this.room?.isStarted() || waiting.length === 0 || waiting.some((player) => !this.member(player).jailed)) return;
       // A death still under way finishes first.
       if (waiting.some((player) => player.isDyingReturn?.())) {
         this.checkWipe();
@@ -995,7 +1006,7 @@ class Raid {
    */
   onLogout(player) {
     const member = this.member(player);
-    const fight = !!this.room?.isStarted() && member.inFight && !member.jailed;
+    const fight = this.isFighting(player);
     if (fight) member.deaths++;
     // Once the raid has failed, the dead have paid: their items are in the chest already.
     const died = !this.failed && (fight || member.jailed);

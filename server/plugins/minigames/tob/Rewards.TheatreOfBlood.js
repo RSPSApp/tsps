@@ -292,20 +292,31 @@ function logLoot(player) {
 
 // ------------------------------------------------------------------ the vault
 
+/**
+ * The raid's loot and whose chest is whose, settled once as the party first reaches the vault. By name: a player
+ * who logs out and back in is a new Player, and the chest is still theirs.
+ */
+function fillVault(raid) {
+  const slots = new Map(raid.players.map((player, slot) => [player.getUsername(), slot]));
+  const { loot, uniques } = rollRaid(raid);
+  for (const [player, items] of loot) setLoot(player, items);
+  return { slots, opened: new Set(), uniqueSlots: new Set([...uniques.keys()].map((player) => slots.get(player.getUsername()))) };
+}
+
+/** Nothing is fought here, so the room never starts. */
 class RewardsRoom extends Raid.Room {
   onBuild() {
-    const raid = this.raid;
-    // By name: a player who logs out and back in is a new Player, and the chest is still theirs.
-    this.slots = new Map(raid.players.map((player, slot) => [player.getUsername(), slot]));
-    this.opened = new Set();
-    this.chests = [];
-    const { loot, uniques } = rollRaid(raid);
-    for (const [player, items] of loot) setLoot(player, items);
-    this.uniqueSlots = new Set([...uniques.keys()].map((player) => this.slotOf(player)));
-    raid.players.forEach((player, slot) => {
+    this.raid.vault ??= fillVault(this.raid);
+    const { slots, opened, uniqueSlots } = this.raid.vault;
+    Object.assign(this, { slots, opened, uniqueSlots, chests: [] });
+    for (const slot of slots.values()) {
       const chest = CHESTS[slot];
-      if (chest) this.chests[slot] = this.placeObject(chest.id, chest, 10, chest.face);
-    });
+      if (chest) this.chests[slot] = this.placeObject(opened.has(slot) ? this.openedId(slot) : chest.id, chest, 10, chest.face);
+    }
+  }
+
+  openedId(slot) {
+    return this.uniqueSlots.has(slot) ? OPENED.UNIQUE : OPENED.REGULAR;
   }
 
   slotOf(player) {
@@ -313,7 +324,6 @@ class RewardsRoom extends Raid.Room {
   }
 
   onArrive(player) {
-    this.start();
     this.sendChests(player);
   }
 
@@ -349,7 +359,7 @@ class RewardsRoom extends Raid.Room {
     // unique's line, the collection log's chat line and the loot interface a tick later.
     this.later(1, () => {
       ObjectManager.deregister(this.chests[slot], true);
-      this.chests[slot] = this.placeObject(this.uniqueSlots.has(slot) ? OPENED.UNIQUE : OPENED.REGULAR, chest, 10, chest.face);
+      this.chests[slot] = this.placeObject(this.openedId(slot), chest, 10, chest.face);
     });
     this.later(2, () => openLoot(player));
     return true;

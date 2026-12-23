@@ -101,15 +101,35 @@ test("skillMethods: a gated skill names its quest, as TSPS gates it (Herblore: D
   assert.match(src, /function canUseHerblore\(player\) \{\s*if \(questDone\(player, "druidic_ritual"\)\)/);
 });
 
-test("skillMethods: a Herblore recipe lists the tool Mixing.hasTool asks for, and how many it makes", async (t) => {
+test("skillMethods: a Herblore recipe lists the tool Mixing.hasTool asks for", async (t) => {
   const bot = await scenario(t, { at: [3222, 3218, 0] });
   const herb = bot.sdk.data.server.skillMethods({ skill: "herblore" });
   const salt = herb.find((m) => m.name === "Anti-odour salt");
-  assert.deepEqual([salt.tools, salt.makes], [[["Pestle and mortar"]], 15]);
-  const attack = herb.find((m) => m.name === "Attack potion(3)");
-  assert.deepEqual([attack.tools, attack.makes], [[], undefined], "a potion needs no tool and makes one");
+  assert.deepEqual(salt.tools, [["Pestle and mortar"]]);
   const withTool = require("../plugins/skills/data/herblore.json").recipes.filter((r) => r.tool).length;
   assert.equal(herb.filter((m) => m.tools.length > 0).length, withTool);
+});
+
+test("skillMethods: a recipe that makes more than one at a time says how many", async (t) => {
+  const bot = await scenario(t, { at: [3222, 3218, 0] });
+  const rows = (skill) => bot.sdk.data.server.skillMethods({ skill });
+  const makes = (skill, name) => rows(skill).filter((m) => m.name === name && m.makes).map((m) => m.makes);
+  assert.deepEqual(makes("herblore", "Anti-odour salt"), [15]);
+  assert.deepEqual(makes("cooking", "Soda ash"), [6]);
+  assert.deepEqual(makes("fletching", "Arrow shaft"), [15, 30, 45, 60, 75, 90, 105], "a better log makes more");
+  assert.deepEqual([makes("smithing", "Bronze nails"), makes("smithing", "Bronze dart tip"), makes("smithing", "Bronze dagger")], [[15], [10], []]);
+  // Every row of each skill's own data that makes more than one, and no other.
+  const many = (list, amount) => list.map(amount).filter((n) => n > 1).sort((a, b) => a - b);
+  const listed = (skill, keep = () => true) => rows(skill).filter((m) => m.makes && keep(m)).map((m) => m.makes).sort((a, b) => a - b);
+  const fletching = require("../plugins/skills/data/fletching.json").recipes;
+  assert.deepEqual(listed("fletching"), many(fletching, (r) => r.amount));
+  assert.deepEqual(listed("herblore"), many(require("../plugins/skills/data/herblore.json").recipes, (r) => r.amount));
+  assert.deepEqual(listed("cooking"), many(require("../plugins/skills/data/cooking.json").cookables, (r) => r.cookedAmount));
+  const Smithing = require("../plugins/skills/smithing/Data.Smithing");
+  assert.deepEqual(listed("smithing", (m) => m.at.locs.includes("Anvil")), many(Smithing.anvilBars().flatMap((bar) => Smithing.productsFor(bar)), (p) => p.amount));
+  // A random number: the least and the most (fletching.json amountMax).
+  const random = rows("fletching").filter((m) => m.makesMax).map((m) => [m.name, m.makes, m.makesMax]);
+  assert.deepEqual(random, [["Ogre arrow shaft", 2, 6], ["Wolfbone arrowtips", 2, 6]]);
 });
 
 test("skillMethods: a fletching recipe names the quest TSPS gates it on (fletching.json quest: ogre arrows, brutal arrows)", async (t) => {

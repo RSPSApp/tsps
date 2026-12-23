@@ -522,3 +522,11 @@ test("Remove-rat takes one rat off the pole; an empty pole has none to take", as
   await remove(empty);
   assert.equal(amount(f, empty), 1);
 });
+
+test("the manual's Read leaves another item called Book to its own quest", async (t) => {
+  const arrav = require("../plugins/quests/QuestRuntime").getRegisteredQuests().findLast((quest) => quest.key === "shield_of_arrav");
+  const f = actor(t, { at: [2830, 5070, 0], items: [I.BOOK] });
+  arrav.setStage(f.player, 1);
+  await h.dispatch(f, { type: "inventory_action", itemId: I.BOOK, slot: 0, widgetId: 149 << 16, option: "Read", optionIndex: 1 });
+  assert.equal(arrav.getStage(f.player), 2, "the Shield of Arrav book was read");
+});

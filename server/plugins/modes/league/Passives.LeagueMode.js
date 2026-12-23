@@ -169,6 +169,12 @@ function wildernessTaskKeys(request) {
   if (Common.api.core.Wilderness.isInLocation(request.npc.getLocation())) request.masters.push(KRYSTILIA);
 }
 
+/** `nightmare-zone:point-price`: the league's Dominic sells reward points. */
+function nightmarePointPrice(request) {
+  const price = passive(request.player, "nightmarePointPrice");
+  if (price) request.coins = price.coins;
+}
+
 /** `slayer:task-reward` { player, master, freeTasks, multiplier }: 5x task points, from the first task. */
 function slayerTaskReward(request) {
   const slayer = request?.player ? passive(request.player, "slayer") : null;
@@ -408,6 +414,7 @@ module.exports = function attach(api) {
   api.onCustomEvent("slayer:base-points", slayerBasePoints);
   api.onCustomEvent("slayer:task-weights", slayerTaskWeights);
   api.onCustomEvent("slayer:keys-anywhere", wildernessTaskKeys);
+  api.onCustomEvent("nightmare-zone:point-price", nightmarePointPrice);
   api.onCustomEvent("revenant-caves:fee", revenantFee);
   api.onCustomEvent("agility-dispenser:rules", wildernessAgility);
   api.onCustomEvent("agility:mark-overlevel", markOverlevel);

@@ -15015,7 +15015,8 @@
           "rarity": 0.05,
           "section": "Tertiary",
           "notes": [
-            "Frozen key pieces are only dropped during The Frozen Door miniquest."
+            "Frozen key pieces are only dropped during The Frozen Door miniquest.",
+            "Quest requirement: WikiQuestDropRequirement(questKey=quest_thefrozendoor, mode=RequiresDuring)"
           ]
         },
         {
@@ -41211,7 +41212,8 @@
           "rarity": 0.05,
           "section": "Tertiary",
           "notes": [
-            "Frozen key pieces are only dropped during The Frozen Door miniquest."
+            "Frozen key pieces are only dropped during The Frozen Door miniquest.",
+            "Quest requirement: WikiQuestDropRequirement(questKey=quest_thefrozendoor, mode=RequiresDuring)"
           ]
         },
         {
@@ -55102,7 +55104,8 @@
           "rarity_raw": "Always",
           "section": "100%",
           "notes": [
-            "Frozen key pieces are only dropped during The Frozen Door miniquest."
+            "Frozen key pieces are only dropped during The Frozen Door miniquest.",
+            "Quest requirement: WikiQuestDropRequirement(questKey=quest_thefrozendoor, mode=RequiresDuring)"
           ]
         },
         {
@@ -81675,7 +81678,8 @@
           "rarity": 0.05,
           "section": "Tertiary",
           "notes": [
-            "Frozen key pieces are only dropped during The Frozen Door miniquest."
+            "Frozen key pieces are only dropped during The Frozen Door miniquest.",
+            "Quest requirement: WikiQuestDropRequirement(questKey=quest_thefrozendoor, mode=RequiresDuring)"
           ]
         },
         {
@@ -81943,7 +81947,8 @@
           "rarity": 0.05,
           "section": "Tertiary",
           "notes": [
-            "Frozen key pieces are only dropped during The Frozen Door miniquest."
+            "Frozen key pieces are only dropped during The Frozen Door miniquest.",
+            "Quest requirement: WikiQuestDropRequirement(questKey=quest_thefrozendoor, mode=RequiresDuring)"
           ]
         },
         {
@@ -85675,7 +85680,8 @@
           "rarity_raw": "Always",
           "section": "100%",
           "notes": [
-            "Frozen key pieces are only dropped during The Frozen Door miniquest."
+            "Frozen key pieces are only dropped during The Frozen Door miniquest.",
+            "Quest requirement: WikiQuestDropRequirement(questKey=quest_thefrozendoor, mode=RequiresDuring)"
           ]
         },
         {
@@ -97395,7 +97401,8 @@
           "rarity": 0.05,
           "section": "Tertiary",
           "notes": [
-            "Frozen key pieces are only dropped during The Frozen Door miniquest."
+            "Frozen key pieces are only dropped during The Frozen Door miniquest.",
+            "Quest requirement: WikiQuestDropRequirement(questKey=quest_thefrozendoor, mode=RequiresDuring)"
           ]
         },
         {
@@ -122941,7 +122948,8 @@
           "rarity_raw": "Always",
           "section": "100%",
           "notes": [
-            "Frozen key pieces are only dropped during The Frozen Door miniquest."
+            "Frozen key pieces are only dropped during The Frozen Door miniquest.",
+            "Quest requirement: WikiQuestDropRequirement(questKey=quest_thefrozendoor, mode=RequiresDuring)"
           ]
         },
         {
@@ -123344,7 +123352,8 @@
           "rarity_raw": "Always",
           "section": "100%",
           "notes": [
-            "Frozen key pieces are only dropped during The Frozen Door miniquest."
+            "Frozen key pieces are only dropped during The Frozen Door miniquest.",
+            "Quest requirement: WikiQuestDropRequirement(questKey=quest_thefrozendoor, mode=RequiresDuring)"
           ]
         },
         {
@@ -138935,7 +138944,8 @@
           "always": true,
           "rarity_raw": "Always",
           "notes": [
-            "Only dropped when defeated without using any weapons, armour, spells, or recoil damage, during Hopespear's Will."
+            "Only dropped when defeated without using any weapons, armour, spells, or recoil damage, during Hopespear's Will.",
+            "Quest requirement: WikiQuestDropRequirement(questKey=quest_hopespearswill, mode=RequiresDuring)"
           ]
         }
       ],
@@ -155018,7 +155028,8 @@
           "always": true,
           "rarity_raw": "Always",
           "notes": [
-            "Only dropped when defeated without using any weapons, armour, spells, or recoil damage, during Hopespear's Will."
+            "Only dropped when defeated without using any weapons, armour, spells, or recoil damage, during Hopespear's Will.",
+            "Quest requirement: WikiQuestDropRequirement(questKey=quest_hopespearswill, mode=RequiresDuring)"
           ]
         }
       ],
@@ -178943,7 +178954,8 @@
           "rarity": 0.05,
           "section": "Tertiary",
           "notes": [
-            "Frozen key pieces are only dropped during The Frozen Door miniquest."
+            "Frozen key pieces are only dropped during The Frozen Door miniquest.",
+            "Quest requirement: WikiQuestDropRequirement(questKey=quest_thefrozendoor, mode=RequiresDuring)"
           ]
         },
         {
@@ -179575,7 +179587,8 @@
           "rarity": 0.05,
           "section": "Tertiary",
           "notes": [
-            "Frozen key pieces are only dropped during The Frozen Door miniquest."
+            "Frozen key pieces are only dropped during The Frozen Door miniquest.",
+            "Quest requirement: WikiQuestDropRequirement(questKey=quest_thefrozendoor, mode=RequiresDuring)"
           ]
         },
         {
@@ -179878,7 +179891,8 @@
           "rarity": 0.05,
           "section": "Tertiary",
           "notes": [
-            "Frozen key pieces are only dropped during The Frozen Door miniquest."
+            "Frozen key pieces are only dropped during The Frozen Door miniquest.",
+            "Quest requirement: WikiQuestDropRequirement(questKey=quest_thefrozendoor, mode=RequiresDuring)"
           ]
         },
         {
@@ -191380,7 +191394,8 @@
           "always": true,
           "rarity_raw": "Always",
           "notes": [
-            "Only dropped when defeated without using any weapons, armour, spells, or recoil damage, during Hopespear's Will."
+            "Only dropped when defeated without using any weapons, armour, spells, or recoil damage, during Hopespear's Will.",
+            "Quest requirement: WikiQuestDropRequirement(questKey=quest_hopespearswill, mode=RequiresDuring)"
           ]
         }
       ],
@@ -191533,7 +191548,8 @@
           "always": true,
           "rarity_raw": "Always",
           "notes": [
-            "Only dropped when defeated without using any weapons, armour, spells, or recoil damage, during Hopespear's Will."
+            "Only dropped when defeated without using any weapons, armour, spells, or recoil damage, during Hopespear's Will.",
+            "Quest requirement: WikiQuestDropRequirement(questKey=quest_hopespearswill, mode=RequiresDuring)"
           ]
         }
       ],
@@ -198252,7 +198268,8 @@
           "rarity": 0.05,
           "section": "Tertiary",
           "notes": [
-            "Frozen key pieces are only dropped during The Frozen Door miniquest."
+            "Frozen key pieces are only dropped during The Frozen Door miniquest.",
+            "Quest requirement: WikiQuestDropRequirement(questKey=quest_thefrozendoor, mode=RequiresDuring)"
           ]
         },
         {
@@ -199892,7 +199909,8 @@
           "always": true,
           "rarity_raw": "Always",
           "notes": [
-            "Only dropped when defeated without using any weapons, armour, spells, or recoil damage, during Hopespear's Will."
+            "Only dropped when defeated without using any weapons, armour, spells, or recoil damage, during Hopespear's Will.",
+            "Quest requirement: WikiQuestDropRequirement(questKey=quest_hopespearswill, mode=RequiresDuring)"
           ]
         }
       ],
@@ -212500,7 +212518,8 @@
           "rarity": 0.05,
           "section": "Tertiary",
           "notes": [
-            "Frozen key pieces are only dropped during The Frozen Door miniquest."
+            "Frozen key pieces are only dropped during The Frozen Door miniquest.",
+            "Quest requirement: WikiQuestDropRequirement(questKey=quest_thefrozendoor, mode=RequiresDuring)"
           ]
         },
         {
@@ -226945,7 +226964,8 @@
           "rarity": 0.05,
           "section": "Tertiary",
           "notes": [
-            "Frozen key pieces are only dropped during The Frozen Door miniquest."
+            "Frozen key pieces are only dropped during The Frozen Door miniquest.",
+            "Quest requirement: WikiQuestDropRequirement(questKey=quest_thefrozendoor, mode=RequiresDuring)"
           ]
         },
         {
@@ -230200,7 +230220,8 @@
           "rarity": 0.05,
           "section": "Tertiary",
           "notes": [
-            "Frozen key pieces are only dropped during The Frozen Door miniquest."
+            "Frozen key pieces are only dropped during The Frozen Door miniquest.",
+            "Quest requirement: WikiQuestDropRequirement(questKey=quest_thefrozendoor, mode=RequiresDuring)"
           ]
         },
         {
@@ -234354,9 +234375,13 @@
             1
           ],
           "weight": 1,
-          "out_of": 4,
-          "rarity": 0.25,
-          "section": "Tertiary"
+          "out_of": 1,
+          "rarity": 1.0,
+          "section": "Tertiary",
+          "notes": [
+            "Only dropped during Rag and Bone Man II.",
+            "Quest requirement: WikiQuestDropRequirement(questKey=quest_ragandboneman2, mode=RequiresDuring)"
+          ]
         },
         {
           "item_id": 6807,

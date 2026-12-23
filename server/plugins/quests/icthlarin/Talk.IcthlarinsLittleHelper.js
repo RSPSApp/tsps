@@ -499,8 +499,9 @@ function createTalk(api, state, common, { STAGE, VARBIT, JARS, start, pyramid, c
   /**
    * Her own page once the quest is done. A cat with the player: "Good day.", which has a carried one follow, then the
    * Wiki's talk (revision 243: t3570-t3583). No cat: she isn't interested, but to a player she has granted the cats' speech
-   * in Dragon Slayer II she says "What do you need human?" at once (recording 331, t4113 and t4237). Cat ears worn, hell
-   * ones too, put a menu before all of it (Wiki: Transcript:Sphinx, Cat ears, Hell cat ears).
+   * in Dragon Slayer II she says "What do you need human?" at once (recording 331, t4113 and t4237). Cat ears worn
+   * (Wiki, Transcript:Sphinx), hell cat ears too (Wiki, the Hell cat ears item page), put a menu before all of it. Ours:
+   * a quest's own menu comes before that one.
    */
   function standardSphinxSteps(player) {
     const talk = catOrNoCatSteps(player);

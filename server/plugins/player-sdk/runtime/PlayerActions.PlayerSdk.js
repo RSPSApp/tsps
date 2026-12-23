@@ -424,6 +424,13 @@ class PlayerActions {
       return { from: run[0].from, to: run.at(-1).to, box };
     };
     const reset = () => { ahead = []; pending?.job.cancel(); pending = null; hops = []; };
+    // Stuck on a fresh plan: a door that stood open when it was planned can have been shut by someone since. Planned again once from each
+    // tile it gets stuck on; stuck there a second time, the way is not open.
+    const stuckOn = new Set();
+    const shutSince = (walked) => {
+      const { x: sx, y: sy, z: sz } = at(), key = `${sx},${sy},${sz}`;
+      return walked.reason === "stuck" && !stuckOn.has(key) && !!stuckOn.add(key);
+    };
     // The coarse planning failed or found nothing: the full plan, in one search (not the coarse map again).
     let coarseFailed = false;
     // A planning job's answer, or null when it threw: a bug or a bad row in the new paths falls back to the full plan; a stop goes on up.
@@ -529,7 +536,7 @@ class PlayerActions {
         for (const walk of steps) {
           const walked = await this._walkTiles(walk.tiles, deadline);
           legs.push({ walk: walk.tiles.length - 1, to: walk.tiles.at(-1) });
-          if (!walked.success && !planned) { stale = true; break; }
+          if (!walked.success && (!planned || shutSince(walked))) { stale = true; break; }
           if (!walked.success) return done(walked);
         }
         if (stale) { reset(); continue; }
@@ -540,7 +547,7 @@ class PlayerActions {
       if (next.kind === "walk") {
         const walked = await this._walkTiles(next.tiles, deadline);
         legs.push({ walk: next.tiles.length - 1, to: next.tiles.at(-1) });
-        if (!walked.success && !planned) { reset(); continue; }
+        if (!walked.success && (!planned || shutSince(walked))) { reset(); continue; }
         if (!walked.success) return done(walked);
         ahead.shift();
         planned = false;

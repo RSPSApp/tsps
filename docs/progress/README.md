@@ -65,7 +65,8 @@ one note per file, named `YYYY-MM-DD-short-slug.json` in lower case:
 
 `implementedIn` is optional: paths to add to the item's list, which conflicts the same way.
 Task statuses, `taskDetails` and `parity` are still edited in `osrs-progress.json`.
-`node scripts/check-content-progress.mjs` validates waiting notes too.
+`node scripts/check-content-progress.mjs` validates waiting notes too, and runs on every PR
+that touches `docs/progress/`.
 
 Anyone can collect the waiting notes, in a small PR of its own every so often:
 `node scripts/collect-progress-notes.mjs` appends them to `devNotes` in file-name order and

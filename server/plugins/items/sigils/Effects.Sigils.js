@@ -100,7 +100,7 @@ module.exports = function attach(api) {
       damage.setDamage(Math.ceil(damage.getUncappedDamage() * 1.05));
       if (cap !== undefined) damage.capTo(cap);
     }
-  });
+  }, { reducesRoll: true });
 
   const accuracy = (entity, roll) => {
     const mine = has(entity);

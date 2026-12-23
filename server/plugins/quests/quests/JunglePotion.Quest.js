@@ -66,7 +66,7 @@ module.exports = function registerJunglePotionQuest(api) {
    * cave comes as the player continues past "You decide to enter the caves..." (JunglePotion ticks 942-951).
    */
   const CAVE_BOX_MESSAGE_IDS = new Set(["iUByGE", ENTER_CAVE_MESSAGE_ID, "2QAKDk"]);
-  /** The hand holds out: this message box, then the move out as it is continued (JunglePotion ticks 1046-1050). */
+  /** The hand holds out: this message box, then the move out as it is continued (climbOut). */
   const CLIMB_OUT_MESSAGE = "You attempt to climb the rocks back out.";
 
   /** search_vine, played by both slow searches (rsprox captures). */
@@ -363,26 +363,20 @@ module.exports = function registerJunglePotionQuest(api) {
   }
 
   /**
-   * The hand holds: the message box, then out of the cave the tick after it is continued (JunglePotion: continued
-   * at 1049, moved at 1050).
+   * The hand holds: the message box, then out of the cave on the tick it is continued: the box closes and the player
+   * moves on one tick (rsprox.com 04a1ebe93855449b8c2fcc6ad53851e5 t3448, eccb0e8991794333b2b680e655c7bfc1 t2606,
+   * f1b344438d2e40c9aff4ee9d2567d0bd t2484, b5c8010aca0e4fc9aa766cdf4cd5d3af t7383, 9e5ba8058b764116bd114d8879690ee4
+   * t6880).
    */
   function climbOut(player) {
-    const { DialogueChainBuilder, StatementDialogue, ActionDialogue, Task } = api.core;
+    const { DialogueChainBuilder, StatementDialogue, ActionDialogue } = api.core;
     player.getDialogueManager().startDialogues(
       new DialogueChainBuilder()
         .add(new StatementDialogue(0, CLIMB_OUT_MESSAGE))
         .add(new ActionDialogue(1, { execute: () => {
           player.getPacketSender().sendInterfaceRemoval();
-          api.getTaskManager().submit(new (class extends Task {
-            constructor() {
-              super(1, player);
-            }
-            execute() {
-              this.stop();
-              if (player.isRegistered?.() === false) return;
-              player.moveTo(new Location(POTHOLE_EXTERIOR.x, POTHOLE_EXTERIOR.y, POTHOLE_EXTERIOR.z));
-            }
-          })());
+          if (player.isRegistered?.() === false) return;
+          player.moveTo(new Location(POTHOLE_EXTERIOR.x, POTHOLE_EXTERIOR.y, POTHOLE_EXTERIOR.z));
         } }))
     );
   }

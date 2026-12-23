@@ -640,7 +640,10 @@ module.exports = function registerMakingFriendsWithMyArmQuest(api) {
 
   function talkToBoulder(event) {
     const { player, npcId } = event;
-    if (npcId !== BOULDER_NPC_ID) return;
+    if (npcId !== BOULDER_NPC_ID) return false;
+    // His own page has only the talk after the quest ("Hey, friend of Snowflake!"). Between this quest's talk and its
+    // end no source has him say anything, so he stays silent there.
+    if (quest.isComplete(player)) return false;
     const stage = quest.getStage(player);
     if (stage < STAGE_ARRIVED || stage >= STAGE_BOULDER) return;
     event.handled = true;

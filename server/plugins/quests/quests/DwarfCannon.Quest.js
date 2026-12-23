@@ -791,6 +791,9 @@ module.exports = function registerDwarfCannonQuest(api) {
     xpRewards: [{ skillId: Skill.CRAFTING.getIndex(), amount: 750, label: "Crafting" }],
     // Captured scroll (1001565 tick 5895): the toolkit, and these four lines.
     scrollItemId: I.TOOLKIT,
+    // rsprox.com eb578e8d tick 1284, and four more.
+    scrollItemZoom: 400,
+    scrollItemPosition: [78, 128],
     rewardText: ["1 Quest Point", "750 Crafting XP", "Ability to use a", "Dwarf Multicannon"],
     buildJournal,
     onReward: grantReward,

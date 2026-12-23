@@ -305,6 +305,11 @@ export class PendingHit {
         return this.totalDamage;
     }
 
+    /** getTotalDamage before the splats were cut to the health the target had left (HitDamage.capTo). */
+    public getUncappedDamage(): number {
+        return this.hits.reduce((sum, damage) => sum + damage.getUncappedDamage(), 0);
+    }
+
     public capDamageToBudget(): void {
         if (!this.damageBudget) return;
         for (const damage of this.hits) {
@@ -409,7 +414,7 @@ export class PendingHit {
     }
 
     /**
-     * Changes what each splat rolled (a boss that takes half, a prayer that lets a third through) and
+     * Changes what each splat rolled (a boss that takes half, a prayer that lets a share through) and
      * cuts it to the target's health again, as OSRS does: the roll is reduced first. Reducing the
      * damage already cut to the health left would turn the 1 that finishes the target into a 0.
      * The splats of a cut hit share that health, so a later one can use what an earlier, now

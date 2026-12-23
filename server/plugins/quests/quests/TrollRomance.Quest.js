@@ -111,6 +111,9 @@ module.exports = function registerTrollRomanceQuest(api) {
   const WAXING_SOUND_ID = 1871;
   const QUEST_COMPLETE_JINGLE_ID = 152;
 
+  /** Live's animation for a line the player only thinks: the head keeps still. */
+  const STILL_HEAD = -1;
+
   /** Chathead animations by spoken line, from the capture. */
   const CHATHEADS = new Map(Object.entries({
     "Arrrghhh, die man-thing!": 614,
@@ -126,11 +129,13 @@ module.exports = function registerTrollRomanceQuest(api) {
     "Errrr... thanks... I think?": 589,
     "I will go and talk to Aga.": 588,
     "What you want, man-thing?": 614,
+    "(I can't believe I am asking a troll about her love life!!)": STILL_HEAD,
     "So... how's your... um... love life?": 588,
     "It ok, I with Arrg, he very strong and mighty but sometimes...": 589,
     "I not know if he love Aga, He say he will show he love by bringing me flower Trollweiss.": 612,
     "It a very rare, beautiful flower, it very special!": 567,
     "It grow somewhere in these mountains.": 567,
+    "(Maybe trolls DO have a romantic streak!)": STILL_HEAD,
     "And Arrg said he would get you the flower?": 588,
     [AGA_TOLD_LINE]: 588,
     "Errr... I've got to go.": 588,
@@ -164,6 +169,10 @@ module.exports = function registerTrollRomanceQuest(api) {
     "Haha, very funny! Aren't you a bit old for rolling around in the snow?": 568,
     "Yes.": 567,
     "So why do you need a sled then?": 567,
+    "No.": 567,
+    "Hahahaha.": 567,
+    "No, I actually still like rolling around in the snow.": 588,
+    "Well, I guess some of us never grow up!": 567,
     "I need the sled to get to a certain location in the mountains.": 589,
     "Well, since you've helped my family out a couple of times, I'd be glad to build a sled for you.": 568,
     "Let me think...": 554,

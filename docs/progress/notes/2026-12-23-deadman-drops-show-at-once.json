@@ -1,0 +1,4 @@
+{
+  "item": "Account types & game modes/Deadman Mode",
+  "note": "2026-12-23, branch fix/deadman-drops-show-at-once: what a Deadman character drops by hand outside the Wilderness shows to everyone at once, in the guarded towns too, and stays the usual three minutes; food outside the towns never shows to others. Sources: rsprox 241/911423 (ticks 7424, 11325, 11342), 241/911424 (ticks 4258, 6172) and 241/911427 (ticks 2405 to 3174) on world 345, 236/03915 (tick 220) on world 678 during Annihilation. Not recorded and left as on other worlds: food in a guarded town, a drink outside one, raw food, the Ferox Enclave, instances. Verified by server/tests/deadman-ground-items.test.cjs. Task statuses are unchanged."
+}

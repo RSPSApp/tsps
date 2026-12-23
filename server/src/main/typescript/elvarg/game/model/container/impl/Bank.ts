@@ -1390,18 +1390,19 @@ export class Bank extends ItemContainer {
     }
 
     /**
-     * Reconfigures our bank tabs
-     *
-     * @param player
+     * Closes the gaps emptied tabs leave: the tabs that hold something move down in order, however many emptied at
+     * once (Remove placeholders, a cleared filler). The client draws one new-tab button at the first empty tab and
+     * getTabCount stops there, so a gap would hide the tabs after it.
      */
     public static reconfigureTabs(player: Player): boolean {
-        let updateRequired = false;
-        for (let k = 1; k < this.BANK_SEARCH_TAB_INDEX - 1; k++) {
-            if (this.isEmpty(player.getBank(k)) || updateRequired) {
-                player.setBank(k, player.getBank(k + 1));
-                player.setBank(k + 1, new Bank(player));
-                updateRequired = true;
+        let next = 1;
+        for (let k = 1; k < this.BANK_SEARCH_TAB_INDEX; k++) {
+            if (this.isEmpty(player.getBank(k))) continue;
+            if (k !== next) {
+                player.setBank(next, player.getBank(k));
+                player.setBank(k, new Bank(player));
             }
+            next++;
         }
 
         // Check if we're in a tab that's empty

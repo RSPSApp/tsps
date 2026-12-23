@@ -66,6 +66,14 @@ Iteration: permanent Deadman (world 345). Brugsen Bursen's transcript offers, on
 
 Iteration: permanent Deadman (world 345). A Deadman character's Warriors' Guild cyclopes drop bronze to rune defenders at 1/25 and the dragon defender at 1/50, twice the ordinary rates (Wiki: Deadman Mode).
 
+## Dropped items (`deadman/GroundItems.DeadmanMode.js`)
+
+Iterations: permanent Deadman (world 345) and Annihilation. What a Deadman character drops by hand outside the Wilderness shows to everyone at once, in the guarded towns too, and stays the usual three minutes. A drink in a guarded town does as well. Food outside the towns never shows to others.
+
+Recorded on world 345 (rsprox 241/911423, 911424, 911426, 911427; ticks in the file's header) and, for one drop in Lumbridge during Annihilation, world 678 (236/03915 tick 220). The Wiki says it of chinchompas only: Deadman Mode (changes of 14 September 2017 and 22 February 2018), Black chinchompa and Deadman: Reborn.
+
+**Not recorded, so as on other worlds:** food in a guarded town, a drink outside one, raw food, the Ferox Enclave and instances. The food rule rests on one recorded drop, on the permanent world. Wilderness ground follows the Wilderness plugin. Monster loot and what a death leaves are not changed.
+
 ## Single-way spells (`deadman/Spells.DeadmanMode.js`)
 
 Iteration: permanent Deadman (world 345). Teleother, Tele Group (the caster, and each passenger standing in one), Energy Transfer and Vengeance Other are refused to a Deadman character outside multicombat, as in the single-way Wilderness (Wiki: Deadman Mode). The spell code asks `magic:single-way-restricted`, which only this unit answers. Not built: Energy Transfer's refusal on a player recently in combat (no source gives the length).
@@ -221,7 +229,7 @@ Iteration: permanent Deadman (world 345). With the charm held, each altar craft 
 
 ## Iterations (`DeadmanMode:iteration`)
 
-Each Deadman is its own ruleset, keyed in `plugins/modes/deadman/data/iterations.json`. `permanent` (World 345, the default) loads every unit but `Skull` and `Points` (`without`); the others load only what their Wiki page supports (Annihilation: the disabled content, guards, looting bag and the Skull Store with Skull Points; Reborn, Apocalypse, Armageddon: character entry only). A new unit is permanent-only until listed; add it to the plugin with `load("Name")`, not `require`.
+Each Deadman is its own ruleset, keyed in `plugins/modes/deadman/data/iterations.json`. `permanent` (World 345, the default) loads every unit but `Skull` and `Points` (`without`); the others load only what their Wiki page supports (Annihilation: the disabled content, guards, looting bag and the Skull Store with Skull Points, and from a recording how dropped items show; Reborn, Apocalypse, Armageddon: character entry only). A new unit is permanent-only until listed; add it to the plugin with `load("Name")`, not `require`.
 
 Missing from Annihilation, because they also hold permanent-only values and are not split yet: `Death` (Protect Item, the items kept on death), `Gates` ("No Peeking! It's Deadman.") and `Attack` (no attacking into or out of guarded towns, brackets and risk). All iterations share one Deadman character, so levels, items, charms and sigils carry over when the setting changes.
 

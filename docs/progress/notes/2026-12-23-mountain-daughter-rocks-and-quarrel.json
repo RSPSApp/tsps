@@ -1,0 +1,9 @@
+{
+  "item": "Quests/Mountain Daughter",
+  "note": "2026-12-23, branch fix/mountain-daughter-clump-of-rocks: the clump of rocks can be jumped, or crossed with a pole, from the first island's shore two tiles away (it answered \"I can't reach that!\"); Hamal explains the quarrel with Rellekka and names Svidi until Brundt asks for the rock, as the Wiki's transcript orders it. No recording of either. Verified by server/tests/mountain-daughter-live-parity.test.cjs and mountain-daughter-start-native.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/MountainDaughter.Quest.js",
+    "server/tests/mountain-daughter-live-parity.test.cjs",
+    "server/tests/mountain-daughter-start-native.test.cjs"
+  ]
+}

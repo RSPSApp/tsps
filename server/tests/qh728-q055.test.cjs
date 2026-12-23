@@ -501,7 +501,7 @@ test('Ceril side: Alomone death, armour chest, Ceril hand-in, cupboard accusatio
   assert.equal(p.items.get(I.CARNILLEAN_ARMOUR) ?? 0, 0);
   assert.equal(p.items.get(I.COINS), 5);
   h.tick(3);
-  assert.ok(p.log.some(([kind, group]) => kind === 'sendInterface' && group === 153), 'the fake reward scroll opens');
+  assert.ok(p.log.some(([kind]) => kind === 'afterInterfaceRemoval'), 'the mock scroll waits for the chat to close (hazeel-cult-hand-in shows it opening)');
 
   h.object(p, O.CUPBOARD_23, 'Search');
   // The arrest scene pauses the conversation twice (ticks 18104-18120 and 18158-18168).

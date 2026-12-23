@@ -176,10 +176,9 @@ module.exports = function registerHazeelCultQuest(api) {
     ["4avyol", HAZEEL_SCROLL],
   ]);
 
-  // Transcript messages that live shows as item boxes (capture 106134): the armour
-  // hand-in [18011] (193 with 2405) and the cupboard find [18096] (11 with 273 and 2406).
+  // A transcript message that live shows as an item box (capture 106134): the cupboard find
+  // [18096] (11 with 273 and 2406).
   const MESSAGE_BOX_ITEMS = new Map([
-    ["ht4uSq", [ARMOUR]],
     ["IX61mv", [POISON, HAZEEL_MARK]],
   ]);
   // "Clivet jumps onto the nearby raft..." [17540-17544]: the box without its continue
@@ -193,6 +192,13 @@ module.exports = function registerHazeelCultQuest(api) {
   const CARNILLEAN_COMPLETE_ACTION = "LtuQhV";
   const HAZEEL_COMPLETE_ACTION = "O8EM1e";
 
+  // Handing the armour in: the box takes it, and the last box pays once it is continued. Saved between the two, so a player
+  // who leaves there has their pay when they talk to Ceril again (ours: no recording leaves the talk).
+  const ARMOUR_GIVEN_ATTRIBUTE = "hazeel-cult:armour-given";
+  const ARMOUR_BOX_ID = "ht4uSq";
+  const LINES_BEFORE_ARMOUR_BOX = new Set(["You're back. Have you had any luck yet?", "Look! I've recovered your armour!",
+    "Well done! I must say I am very impressed! Come on, hand it over."]);
+
   let quest;
 
   const attr = (player, key) => Number(player.getAttribute(key)) || 0;
@@ -202,6 +208,7 @@ module.exports = function registerHazeelCultQuest(api) {
     if (request?.player) request.side = side(request.player);
   }
   const has = (player, itemId) => player.getInventory().getAmount(itemId) > 0;
+  const armourGiven = (player) => player.getAttribute(ARMOUR_GIVEN_ATTRIBUTE) === true;
   const take = (player, itemId, amount = 1) => player.getInventory().deleteNumber(itemId, amount);
   const give = (player, itemId, amount = 1) => player.getInventory().adds(itemId, amount);
   const actionOf = (event) =>
@@ -282,8 +289,8 @@ module.exports = function registerHazeelCultQuest(api) {
     sender.sendVarbit(VARBIT_ALOMONE_VIS, carnillean && stage >= STAGE_FINISHED_SIDE_TASK ? 2
       : carnillean && alomoneHostile(player) ? 1 : 0);
     sender.sendVarbit(VARBIT_ALOMONE_MET, carnillean && (alomoneHostile(player) || stage >= STAGE_FINISHED_SIDE_TASK) ? 1 : 0);
-    sender.sendVarbit(VARBIT_GIVEN_ARMOUR, carnillean && stage >= STAGE_RETURNED_ARMOUR ? 1 : 0);
-    sender.sendVarbit(VARBIT_FOUND_ARMOUR, carnillean && (stage >= STAGE_RETURNED_ARMOUR || has(player, ARMOUR)) ? 1 : 0);
+    sender.sendVarbit(VARBIT_GIVEN_ARMOUR, carnillean && (stage >= STAGE_RETURNED_ARMOUR || armourGiven(player)) ? 1 : 0);
+    sender.sendVarbit(VARBIT_FOUND_ARMOUR, carnillean && (stage >= STAGE_RETURNED_ARMOUR || armourGiven(player) || has(player, ARMOUR)) ? 1 : 0);
     sender.sendVarbit(VARBIT_JONES_CUTSCENE, carnillean && stage >= STAGE_COMPLETE ? 1 : 0);
     sender.sendVarbit(VARBIT_POISON_SUCCESS, !carnillean && stage >= STAGE_POISONED_FOOD ? 1 : 0);
     sender.sendVarbit(VARBIT_GIVEN_AMULET, player.getAttribute(MARK_GIVEN_ATTRIBUTE) === true || has(player, HAZEEL_MARK) ? 1 : 0);
@@ -309,10 +316,7 @@ module.exports = function registerHazeelCultQuest(api) {
       return "joining-the-hazeel-side-talking-to-ceril";
     }
     if (stage >= STAGE_COMPLETE) return "after-quest-completion-talking-to-ceril";
-    if (stage === STAGE_FINISHED_SIDE_TASK && has(player, ARMOUR)) {
-      take(player, ARMOUR);
-      give(player, COINS, 5);
-      setStage(player, STAGE_RETURNED_ARMOUR);
+    if (stage === STAGE_FINISHED_SIDE_TASK && (has(player, ARMOUR) || armourGiven(player))) {
       return "joining-the-carnillean-side-returning-the-armour";
     }
     if (stage >= STAGE_FINISHED_SIDE_TASK) {
@@ -460,8 +464,38 @@ module.exports = function registerHazeelCultQuest(api) {
     };
   }
 
+  function takeArmour(player) {
+    if (armourGiven(player)) return true;
+    if (!has(player, ARMOUR)) return false;
+    take(player, ARMOUR);
+    player.setAttribute(ARMOUR_GIVEN_ATTRIBUTE, true);
+    syncAuxiliaryState(player);
+    return true;
+  }
+
+  /** Jones's smirk continued: the stage, the five coins and the mock scroll, all on that tick. */
+  function payForArmour(player) {
+    if (quest.getStage(player) !== STAGE_FINISHED_SIDE_TASK || !armourGiven(player)) return;
+    player.setAttribute(ARMOUR_GIVEN_ATTRIBUTE, false);
+    setStage(player, STAGE_RETURNED_ARMOUR);
+    player.getInventory().forceAdd(player, new Item(COINS, PARTIAL_SCROLL_REWARD));
+    showPartialCompletionScroll(player);
+  }
+
+  /** Back with Ceril after leaving once the armour was his: the talk goes on from there. */
+  function skipToAfterArmour(request) {
+    if (CERIL_IDS.has(request.npcId) && request.player && armourGiven(request.player)
+      && quest.getStage(request.player) === STAGE_FINISHED_SIDE_TASK && LINES_BEFORE_ARMOUR_BOX.has(request.text)) request.skip = true;
+  }
+
   function handleAction(event) {
     const { player, npcId, stepId, kind } = event;
+    if (kind === "message" && stepId === ARMOUR_BOX_ID) {
+      if (armourGiven(player)) event.handled = true;
+      else if (takeArmour(player)) event.box = { items: [ARMOUR] };
+      else event.end = true;
+      return;
+    }
     if (kind === "message" && MESSAGE_BOX_ITEMS.has(stepId)) {
       event.box = { items: MESSAGE_BOX_ITEMS.get(stepId) };
       return;
@@ -498,7 +532,8 @@ module.exports = function registerHazeelCultQuest(api) {
     }
     if (quest.isComplete(player)) return;
     if (stepId === PARTIAL_SCROLL_MESSAGE_ID && kind === "message" && CERIL_IDS.has(npcId)) {
-      showPartialCompletionScroll(player);
+      event.box = { statement: true };
+      event.after = () => payForArmour(player);
       return;
     }
     if (stepId === CARNILLEAN_COMPLETE_ACTION && CERIL_IDS.has(npcId) && side(player) === SIDE_CARNILLEAN) {
@@ -967,7 +1002,8 @@ module.exports = function registerHazeelCultQuest(api) {
       side(player) !== SIDE_CARNILLEAN ||
       quest.getStage(player) < STAGE_FINISHED_SIDE_TASK ||
       quest.isComplete(player) ||
-      has(player, ARMOUR)
+      has(player, ARMOUR) ||
+      armourGiven(player)
     ) {
       player.sendMessage("You search the chest but find nothing.");
       return;
@@ -976,7 +1012,8 @@ module.exports = function registerHazeelCultQuest(api) {
       openId: HIDEOUT_CHEST_OPEN_ID,
       itemId: ARMOUR,
       found: "You find some armour in the chest.",
-      ready: () => side(player) === SIDE_CARNILLEAN && quest.getStage(player) >= STAGE_FINISHED_SIDE_TASK && !quest.isComplete(player),
+      ready: () => side(player) === SIDE_CARNILLEAN && quest.getStage(player) >= STAGE_FINISHED_SIDE_TASK && !quest.isComplete(player)
+        && !armourGiven(player),
       taken: () => syncAuxiliaryState(player),
     });
   }
@@ -1222,19 +1259,11 @@ module.exports = function registerHazeelCultQuest(api) {
     }
   }
 
-  /** The hand-in dialogue closes right after its last message, so open the scroll a tick later. */
+  /** The chat closes as its last box is continued; the scroll opens once it has, that same tick. */
   function showPartialCompletionScroll(player) {
-    if (player.isRegistered?.() === false) return;
-    TaskManager.submit(
-      new CountdownTask(player, 1, () => {
-        if (player.isRegistered?.() === false) return;
-        if (player.getDialogueManager?.()?.isActive?.() === true) {
-          showPartialCompletionScroll(player);
-          return;
-        }
-        openPartialCompletionScroll(player);
-      })
-    );
+    player.getPacketSender().afterInterfaceRemoval(() => {
+      if (player.isRegistered?.() !== false) openPartialCompletionScroll(player);
+    });
   }
 
   function handleBootstrapComplete({ player }) {
@@ -1275,6 +1304,7 @@ module.exports = function registerHazeelCultQuest(api) {
   api.onCustomEvent("player:bootstrap-complete", handleBootstrapComplete);
   api.persistAttribute(MARK_GIVEN_ATTRIBUTE, false);
   api.persistAttribute(ALOMONE_HOSTILE_ATTRIBUTE, false);
+  api.persistAttribute(ARMOUR_GIVEN_ATTRIBUTE, false);
   api.persistAttribute(SIDE_ATTR);
   api.persistAttribute(VALVES_ATTR, VALVE_INITIAL);
 
@@ -1282,6 +1312,7 @@ module.exports = function registerHazeelCultQuest(api) {
   api.onNpcDialogueCondition(answerCondition);
   api.onCustomEvent("npc-dialogue:line", moveStageWithLine);
   api.onCustomEvent("npc-dialogue:action", handleAction);
+  api.onCustomEvent("npc-dialogue:line", skipToAfterArmour);
   api.onCustomEvent("npc-dialogue:line", handleAlomoneLine);
   api.onCustomEvent("npc-dialogue:line", fillPlayerName);
   api.onCustomEvent("npc-dialogue:line", handleArrestLine);

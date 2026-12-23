@@ -102,8 +102,9 @@ module.exports = function registerDwarfCannonQuest(api) {
   // Captured timings and ids.
   const LADDER_ANIMATION = 828; // human_reachforladder
   const CHATNEU1 = 588; // the intact railing's player head
-  const MUDPILE_ANIMATION_TICKS = 2; // from arrival
-  const MUDPILE_MOVE_TICKS = 3;
+  // From the click's own tick, which comes a tick after the last step: 2 and 3 from arrival, as captured.
+  const MUDPILE_ANIMATION_TICKS = 1;
+  const MUDPILE_MOVE_TICKS = 2;
   const SEARCH_ANIMATION = 827; // human_pickupfloor
   const UNTIE_ANIMATION = 832; // human_pickuptable, client delay 30
   const UNTIE_ANIMATION_DELAY = 30;
@@ -142,6 +143,7 @@ module.exports = function registerDwarfCannonQuest(api) {
   const TAKEN_CORPSE_VARBIT = 2246; // set with railing 6 in all three captures
   const RAILS_REQUIRED = RAILING_FIXED_VARBITS.length;
   const RAILING_REPAIR_ANIMATION = 4190; // mcannon_hammer_anim
+  const CHATHAP1 = 567; // the player's head on inspecting a fixed one
   const RAILING_REPAIR_SOUND = 2721; // anvil_4
   // From "You attempt to replace": the hammering 2 ticks on, the outcome 2 after it; a stat
   // drain swings again 4 ticks after its outcome, a hit ends the attempt (all three captures).
@@ -412,7 +414,12 @@ module.exports = function registerDwarfCannonQuest(api) {
 
   function inspectRailing(player, railingIndex) {
     const current = stage(player);
-    if (current >= STAGE_CHECK_WATCHTOWER || (current === STAGE_FIX_RAILINGS && railingFixed(player, railingIndex))) {
+    if (current === STAGE_FIX_RAILINGS && railingFixed(player, railingIndex)) {
+      sayAboutRailing(player, "I think I've already fixed this one.", CHATHAP1);
+      return;
+    }
+    // Once reported there is no public recording: the Wiki's line.
+    if (current >= STAGE_CHECK_WATCHTOWER) {
       sayFixedAll(player);
       return;
     }
@@ -425,9 +432,14 @@ module.exports = function registerDwarfCannonQuest(api) {
    * still broken): the player's line, chatneu1, with no stage condition in the capture.
    */
   function inspectIntactRailing(player) {
+    sayAboutRailing(player, "This part of the railing seems fine.", CHATNEU1);
+  }
+
+  /** One line of the player's that the transcript doesn't have. */
+  function sayAboutRailing(player, text, animation) {
     const { DialogueChainBuilder, PlayerDialogue, EndDialogue } = api.core;
     const chain = new DialogueChainBuilder()
-      .add(new PlayerDialogue(0, "This part of the railing seems fine.", CHATNEU1))
+      .add(new PlayerDialogue(0, text, animation))
       .add(new EndDialogue(1));
     player.getDialogueManager().startDialogues(chain);
   }
@@ -633,13 +645,33 @@ module.exports = function registerDwarfCannonQuest(api) {
     World.getNpcs().remove(which);
   }
 
-  /** Captured: the reach-for-ladder animation 2 ticks after arrival, outside a tick later. */
+  /** Players climbing the mud pile. */
+  const climbing = new WeakSet();
+
+  /**
+   * Captured (rsprox.com 835c79e4 ticks 5358-5362, a1f3b1ae 2856-2860): the reach-for-ladder animation 2 ticks
+   * after the last step, outside a tick later. The tasks have a key of their own, so nothing that cancels the
+   * player's tasks leaves the movement hold behind; a player who died, left or was moved stays where they are.
+   */
   function climbMudPile(player) {
-    player.getMovementQueue().reset().setBlockMovement(true);
-    TaskManager.submit(new CountdownTask(player, MUDPILE_ANIMATION_TICKS, () => player.performAnimation(new Animation(LADDER_ANIMATION))));
-    TaskManager.submit(new CountdownTask(player, MUDPILE_MOVE_TICKS, () => {
-      player.getMovementQueue().setBlockMovement(false);
-      player.moveTo(new Location(OUTSIDE_CAVE_TILE.x, OUTSIDE_CAVE_TILE.y, OUTSIDE_CAVE_TILE.z));
+    if (climbing.has(player)) return;
+    const queue = player.getMovementQueue().reset().setBlockMovement(true);
+    const from = player.getLocation().clone();
+    const hold = queue.getBlockMovementGeneration();
+    const key = {};
+    climbing.add(player);
+    const stillClimbing = () => player.isRegistered() && player.getHitpoints() > 0 && !player.isDyingReturn()
+      && player.getLocation().equals(from) && queue.getBlockMovementGeneration() === hold;
+    TaskManager.submit(new CountdownTask(key, MUDPILE_ANIMATION_TICKS, () => {
+      if (stillClimbing()) player.performAnimation(new Animation(LADDER_ANIMATION));
+    }));
+    TaskManager.submit(new CountdownTask(key, MUDPILE_MOVE_TICKS, () => {
+      climbing.delete(player);
+      const outside = stillClimbing();
+      // A dying player's hold is the death's own to give back.
+      const dying = player.getHitpoints() <= 0 || player.isDyingReturn();
+      if (!dying && queue.getBlockMovementGeneration() === hold) queue.setBlockMovement(false);
+      if (outside) player.moveTo(new Location(OUTSIDE_CAVE_TILE.x, OUTSIDE_CAVE_TILE.y, OUTSIDE_CAVE_TILE.z));
     }));
   }
 
@@ -759,6 +791,8 @@ module.exports = function registerDwarfCannonQuest(api) {
     event.handled = true;
     if (itemId !== I.RAILING) {
       startTranscript(api, player, LAWGOF, PAGE, "fixing-the-railings-using-other-items-on-fixed-railing");
+    } else if (railingFixed(player, railingIndex)) {
+      sayFixedAll(player);
     } else {
       inspectRailing(player, railingIndex);
     }

@@ -35,6 +35,9 @@ match. The run died twice to the ice trolls and used `::tele` once to recover, s
 - **fixed** Dunstan's wax questions did not drop the one just asked, "Talk about something else." did nothing during
   the quest, and after it he offered the quest's material hand-in instead of his own menu.
 - **fixed** The start sent no "You've started a new quest" message and lines had no captured chatheads.
+- **fixed** The spare sled on the first slide down (2804,3785) was the unwaxed one, which can't be ridden. It is the waxed
+  one in all five public recordings (rsprox.com 6a2e12566b9e46298af1fce846130f3c, 8fa6a7185b82467daaa48024ce01b99b,
+  0fa27169aa2042b38b4e7adc9fb0ff7b, b42dff9d4d424090bf7645134461ba64, 78796958eaa94c7f876c99f2734fd7cf) and on the Wiki.
 - **open** "I need a sled!!" is in Dunstan's opening menu instead of the menu after "Talk about a quest.". The Wiki
   page is mis-indented; the fix is a captured correction in osrsreboxed-db, to be imported once it merges.
 - **open** The slide that ends in the rocks is not done: the Wiki gives no chance for it and no capture shows it.

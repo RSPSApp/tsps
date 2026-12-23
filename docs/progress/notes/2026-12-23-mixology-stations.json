@@ -1,0 +1,4 @@
+{
+  "item": "Minigames/Mastering Mixology",
+  "note": "2026-12-22, fix/mixology-stations-rsprox-parity: \"You start crystallising/homogenising/concentrating ...\" is a spam-type message, every click on a working station plays its idle02 and then its interact01 loop, a click turns the player to the nearest tile of the station, and the retort's bar stands still. Evidence: rsprox.net 4186 (t160), 4187 (t115), 4191 (t141) and 4197 (t78-84), world 367, revision 238; the alembic's and retort's clicks, a mistimed agitator click and the retort's bar rest on Leagues recording 1107 (revision 237), and the retort's start line is by analogy with the other two. Verified by server/tests/mixology-stations.test.cjs. Task statuses are unchanged."
+}

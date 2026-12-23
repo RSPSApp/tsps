@@ -37,7 +37,7 @@ const WALKING = 1;
 const SLED_XP = 25;
 const AGILITY_REQUIREMENT = 28;
 
-const SOUND = { start: 1868, startLonger: 1863, loop: 1866, jump: 1865, stop: 1869 };
+const SOUND = { start: 1868, startLonger: 1863, loop: 1866, jump: 1865, stop: 1869, remove: 2238 };
 
 const moveTo = (x, y, height) => ["moveTo", x, y, height, 20, 50];
 const lookAt = (x, y, height) => ["lookAt", x, y, height, 50, 50];
@@ -141,6 +141,26 @@ module.exports = function attachMountain(api, { quest, slopeStage, flowerStage }
   /** Leaving the mountain gets the player off the sled; logging out there does not. */
   function leftMountain(player, logout) {
     if (logout || !player.isPlayer?.() || riding.has(player) || !sitting(player)) return;
+    getOffSled(player);
+  }
+
+  const onMountain = (at) => at.getZ() === 0 && at.getX() >= MOUNTAIN.minX && at.getX() <= MOUNTAIN.maxX
+    && at.getY() >= MOUNTAIN.minY && at.getY() <= MOUNTAIN.maxY;
+
+  /**
+   * A teleport away takes the sled off with a line and a sound, on landing and before the teleport's
+   * own message. Recorded for the games necklace (rsprox.com 6a2e12566b9e46298af1fce846130f3c tick 3969,
+   * 8fa6a7185b82467daaa48024ce01b99b tick 2037); by inference shown on every spell, jewellery, tablet,
+   * scroll, home and minigame teleport. Silent on forced moves, death, logout, a sled that is only
+   * carried, and the tunnel (b42dff9d4d424090bf7645134461ba64 tick 2279,
+   * 78796958eaa94c7f876c99f2734fd7cf tick 6030, 0fa27169aa2042b38b4e7adc9fb0ff7b tick 26168).
+   */
+  function teleportedAway({ player, from, to }) {
+    if (!from || !to || !onMountain(from) || onMountain(to) || riding.has(player) || !sitting(player)) return;
+    if (player.getInventory().getFreeSlots() > 0) {
+      player.sendMessage("You remove the sled.");
+      player.getPacketSender().sendSoundEffect(SOUND.remove, 1, 0, 0);
+    }
     getOffSled(player);
   }
 
@@ -312,6 +332,7 @@ module.exports = function attachMountain(api, { quest, slopeStage, flowerStage }
   api.registerArea(new TrollweissMountain([new Boundary(MOUNTAIN.minX, MOUNTAIN.maxX, MOUNTAIN.minY, MOUNTAIN.maxY, 0)]));
   api.onObjectInteraction(handleObjectInteraction);
   api.onItemAction("Sled", { Ride: ride });
+  api.onCustomEvent("teleport:landed", teleportedAway);
   api.onCustomEvent("equipment:changed", syncStance);
   api.onPlayerLogin(syncStance);
   api.onPlayerLogout(({ player }) => player && abandonRide(player));

@@ -812,12 +812,8 @@
   },
   "Brundt the Chieftain": {
    "own": {
-    "If the player does not have at least 50,000 coins:": 1,
-    "If the player has at least 50,000 coins:": 1,
     "If the player has completed Mountain Daughter:": 1,
-    "If the player has lost V's shield:": 1,
-    "If the player has not completed Mountain Daughter:": 1,
-    "If the player still has V's shield:": 1
+    "If the player has not completed Mountain Daughter:": 1
    },
    "scene": {
     "If the player has completed Lunar Diplomacy:": 1,
@@ -4054,11 +4050,6 @@
     "If the player drinks the \"grog\" whilst on a boat:": 1
    }
   },
-  "Purple Pewter Secretary": {
-   "own": {
-    "If the player is talking to the Purple Pewter Secretary and wearing H.A.M. robes:": 1
-   }
-  },
   "Quiz Master": {
    "scene": {
     "If the player does not respond in time:": 1,
@@ -4131,7 +4122,6 @@
   },
   "Recipe for Disaster/Another Cook's Quest": {
    "scene": {
-    "If the player has asked at least one question": 1,
     "If the player has inspected Evil Dave:": 1,
     "If the player has inspected Pirate Pete:": 1,
     "If the player has inspected Skrach Uglogwee:": 1,

@@ -1,0 +1,7 @@
+{
+  "item": "Minigames/Nightmare Zone",
+  "note": "2026-12-22, branch fix/window-option-number: the reward shop sells again. Buy-1, 5, 10, 50 and X on Resources and Benefits did nothing, because the shop reads the clicked option as `opId` and a client click carries it only as the packet's number; every window click now carries both (server/src/main/typescript/elvarg/net/NetworkBuilder.ts). Bought 1, 5 and X, a benefit and an imbue in the web client. Verified by server/tests/window-option-clicks.test.cjs, which sends the client's own bytes. Task statuses unchanged.",
+  "implementedIn": [
+    "server/tests/window-option-clicks.test.cjs"
+  ]
+}

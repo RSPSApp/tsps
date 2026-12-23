@@ -187,8 +187,6 @@ module.exports = function registerElementalWorkshopIQuest(api) {
   const SMELT_TICKS = 6;
   /** Trough: the bowl fills two ticks after the scoop (397 -> 399). */
   const FILL_TICKS = 2;
-  /** Stairs: the player lands a tick after the click (203 -> 204, 232 -> 233). */
-  const STAIRS_TICKS = 1;
   /** Mined rock: it rises with the emerge animation and becomes the elemental two ticks later (436 -> 438). */
   const ROCK_RISE_TICKS = 2;
   /** Its first attack: four ticks after its line, in all four rsprox.com recordings (docs/quests/elemental-workshop-i/README.md). */
@@ -452,17 +450,21 @@ module.exports = function registerElementalWorkshopIQuest(api) {
     if (request.handled && !inside && !hasBit(player, BIT.enteredWall)) setBit(player, BIT.enteredWall);
   }
 
+  /**
+   * Both ways the player lands as the staircase is used: the tick after their last step, or on the click's own tick when they
+   * already stand there (rsprox.com, docs/quests/elemental-workshop-i/README.md).
+   */
   function climbDown(player) {
-    later(player, STAIRS_TICKS, () => {
-      player.moveTo(new Location(WORKSHOP_LANDING[0], WORKSHOP_LANDING[1], 0));
-      if (hasBit(player, BIT.stairs)) return;
-      setBit(player, BIT.stairs);
-      player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new PlayerDialogue(0, MSG.exploreLine)));
-    });
+    if (player.getHitpoints() <= 0) return;
+    player.moveTo(new Location(WORKSHOP_LANDING[0], WORKSHOP_LANDING[1], 0));
+    if (hasBit(player, BIT.stairs)) return;
+    setBit(player, BIT.stairs);
+    player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new PlayerDialogue(0, MSG.exploreLine)));
   }
 
   function climbUp(player) {
-    later(player, STAIRS_TICKS, () => player.moveTo(new Location(SURFACE_LANDING[0], SURFACE_LANDING[1], 0)));
+    if (player.getHitpoints() <= 0) return;
+    player.moveTo(new Location(SURFACE_LANDING[0], SURFACE_LANDING[1], 0));
   }
 
   // ==========================================================================

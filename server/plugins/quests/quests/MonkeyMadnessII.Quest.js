@@ -44,7 +44,7 @@
  *   77  Garkor revealed Le Smith is on Ape Atoll
  *   78  Le Smith revealed the airship fleet
  *   80  Garkor's order: sabotage the airships (and arrival on the platform)
- *   82  six charges planted
+ *   82  six charges planted and the platform left by its ladder
  *   83  Garkor's order: find Glough's secret laboratory
  *   85  entered the laboratory (tortured gorillas out)
  *   90  the three laboratory gorillas subdued
@@ -84,10 +84,11 @@
  *    the player reaches Kruk through the cache's cavern entrance after traversing
  *    it. Dungeon.MonkeyMadnessII handles its obstacles, falls and shortcuts. The lab passage
  *    now leads to the stunted-gorilla interaction; its climb starts the encounter,
- *    and the holding-area Use action is required before the device can be reached.
+ *    and the holding-area Use action is required before the device can be reached. The
+ *    player fights there with the gorilla's own Attack, Strength and Defence.
  *    Airship satchels are filled at the barrel and each ship target consumes a
- *    filled satchel, but the upper-floor/guard-catch stealth route remains outside
- *    this plugin. The Crash Site cave's own Enter teleport (LocTeleports) is left
+ *    filled satchel; Platform.MonkeyMadnessII handles its guards, vines and the ladder
+ *    to the boat. The Crash Site cave's own Enter teleport (LocTeleports) is left
  *    in place and a zone hook plays the arrival dialogue.
  *  - Instanced fights are owner-only spawns: Kruk (6805), Kob (7107), Keef (7105),
  *    the three lab gorillas (7095), four Stronghold gorillas (7097) and demonic
@@ -115,10 +116,14 @@
  */
 module.exports = function registerMonkeyMadnessIIQuest(api) {
   const {
+    CacheDefinitions,
+    CombatType,
+    DialogueChainBuilder,
     Equipment,
     GameObject,
     Item,
     ItemIdentifiers,
+    ItemStatementDialogue,
     Location,
     NpcIdentifiers,
     ObjectIdentifiers,
@@ -128,6 +133,7 @@ module.exports = function registerMonkeyMadnessIIQuest(api) {
     TeleportType,
   } = api.core;
   const { registerQuest, startTranscript } = require("../QuestRuntime");
+  const platform = require("../monkeymadnessii/Platform.MonkeyMadnessII");
 
   // ==========================================================================
   // Ids and constants
@@ -439,9 +445,25 @@ module.exports = function registerMonkeyMadnessIIQuest(api) {
   const KRUK_SPAWN = new Location(2535, 9213, 1);
   const KOB_SPAWN = new Location(2831, 10061, 2);
   const KEEF_SPAWN = new Location(2543, 3031, 0);
-  const PLATFORM_ENTRY = new Location(2078, 5397, 1);
+  const PLATFORM_ENTRY = new Location(...platform.START);
+  // Ours: the free tile beside the rowboat's guard (2693,2784); no source shows where the boat puts the player down.
+  const ROWBOAT_LANDING = new Location(2694, 2784, 0);
   const LAB_ENTRY = new Location(2207, 5447, 0);
+  // The laboratory's destroyed copy, map square 45_142 (Wiki), with its passage (28683) at (2911,9093): the same tile
+  // beside the passage as in the laboratory.
+  const HUNTER_AREA_ENTRY = new Location(2911, 9095, 0);
+  const HUNTER_AREA_MIN_X = 2880;
+  // The free tile before the passage in Kruk's Dungeon (28813 at 2510,9213).
+  const LAB_PASSAGE_LANDING = new Location(2510, 9212, 1);
+  // Quest Helper: the stunted gorilla stands in the holding area on the ground floor (25369 at 2213,5464).
+  const LAB_STUNTED_GORILLA_TILE = new Location(2213, 5464, 0);
   const LAB_STUNTED_GORILLA_ID = NpcIdentifiers.STUNTED_DEMONIC_GORILLA; // 7098, Climb-on
+  // Quest Helper: the tortured gorillas roam the lower room (2207,5474,0), which the cache's map puts on the same plane
+  // as the rest. The stairs (12263, two by three tiles from 2207,5466) have the upper floor south of them, the room north.
+  const LAB_STAIRS_UPPER_Y = 5465;
+  const LAB_STAIRS_LOWER_Y = 5469;
+  // The upper floor's holding area, and the lower room's: Wiki, "go onto the nearby holding area to dismount".
+  const LAB_HOLDING_AREAS = new Set(["2213,5464,0", "2210,5480,0"]);
   const LAB_RIDE_ATTRIBUTE = "monkey-madness-ii:lab-gorilla-ride";
   const LAB_DEVICE_STAND = new Location(2209, 5488, 0);
   const LAB_GORILLA_TILES = [
@@ -460,7 +482,6 @@ module.exports = function registerMonkeyMadnessIIQuest(api) {
   const GRAND_TREE_KING = new Location(2465, 3496, 0);
   const AWOWOGEI_SPAWN = new Location(2803, 2764, 0);
 
-  const SATCHELS_PER_RUN = 6;
   const START_SKILLS = [
     [Skill.SLAYER, 69],
     [Skill.CRAFTING, 70],
@@ -494,7 +515,7 @@ module.exports = function registerMonkeyMadnessIIQuest(api) {
     CRASH_TORTURED_ATTRIBUTE, CRASH_DEMONIC_ATTRIBUTE, LAB_RIDE_ATTRIBUTE,
   ];
 
-  const npcs = new Map(); // player -> { kruk, lab: [], stronghold: [], glough, awowogei, kob, keef }
+  const npcs = new Map(); // player -> { kruk, lab: [], stronghold: [], glough, awowogei, kob, keef, mount }
 
   let quest;
   let gloughEncounter;
@@ -550,7 +571,7 @@ module.exports = function registerMonkeyMadnessIIQuest(api) {
   function playerState(player) {
     let state = npcs.get(player);
     if (!state) {
-      state = { kruk: null, lab: [], stronghold: [], glough: null, awowogei: null, kob: null, keef: null };
+      state = { kruk: null, lab: [], stronghold: [], glough: null, awowogei: null, kob: null, keef: null, mount: null };
       npcs.set(player, state);
     }
     return state;
@@ -676,7 +697,12 @@ module.exports = function registerMonkeyMadnessIIQuest(api) {
   /** Entering the arena always starts a new fight, however the last one ended. */
   function spawnKruk(player) {
     removeKruk(player);
-    playerState(player).kruk = spawnOwnerNpc(player, NpcIdentifiers.KRUK_3, KRUK_SPAWN);
+    const kruk = spawnOwnerNpc(player, NpcIdentifiers.KRUK_3, KRUK_SPAWN);
+    playerState(player).kruk = kruk;
+    // The arena is wider than an open-world monster's range, and the Wiki's ways to fight him run all over it: keep
+    // running as with Commander Zilyana, or lure him into the north-west and flinch him around the corner. He walks
+    // the naive way, so the corner still stops him.
+    kruk?.setFlag?.("combat:keep-target");
   }
 
   /** The fight is the player's own instance (Wiki), so leaving ends it. */
@@ -728,16 +754,70 @@ module.exports = function registerMonkeyMadnessIIQuest(api) {
     state.keef = spawnOwnerNpc(player, NpcIdentifiers.KEEF_2, KEEF_SPAWN);
   }
 
+  /** The gorilla to climb on. npc-spawns.json has none in the quest's laboratory, only in the hunter area. */
+  function spawnStuntedGorilla(player) {
+    const state = playerState(player);
+    if (alive(state.mount)) return;
+    state.mount = spawnOwnerNpc(player, LAB_STUNTED_GORILLA_ID, LAB_STUNTED_GORILLA_TILE);
+  }
+
+  function removeStuntedGorilla(player) {
+    const state = playerState(player);
+    if (state.mount) api.removeNpc(state.mount);
+    state.mount = null;
+  }
+
+  function inLab(player) {
+    const at = player.getLocation();
+    return at.getX() >= 2196 && at.getX() <= 2223 && at.getY() >= 5441 && at.getY() <= 5495;
+  }
+
+  const ridesInLab = (player) => player.getAttribute(LAB_RIDE_ATTRIBUTE) === true && inLab(player);
+
+  /** Whether the player is on the laboratory's gorilla, in Kruk's form. */
+  function gorillaFights(entity) {
+    if (!entity.isPlayer() || !ridesInLab(entity.getAsPlayer())) return false;
+    const request = { player: entity.getAsPlayer(), form: null };
+    api.emitCustomEvent("greegree:form", request);
+    return request.form === "kruk";
+  }
+
+  /**
+   * Wiki (Monkey Madness II): on the gorilla "you do not need combat equipment for this section as you will be in monkey
+   * form and using your stunted gorilla's stats". The levels are those of the cache's rider, mm2_player_gorilla (7099):
+   * Attack 180, Strength 90, Defence 110. No attack style or prayer counts with them.
+   */
+  function gorillaLevel(entity, level, { combatType, purpose }) {
+    if (combatType !== CombatType.MELEE || !gorillaFights(entity)) return level;
+    const rider = CacheDefinitions.getNpc(NpcIdentifiers.KRUK_4);
+    return (purpose === "damage" ? rider.strengthLevel : rider.attackLevel) + 8;
+  }
+
+  const gorillaDefence = (entity, level) => (gorillaFights(entity)
+    ? CacheDefinitions.getNpc(NpcIdentifiers.KRUK_4).defenceLevel + 8 : level);
+
+  /** The laboratory's stairs, which join its two floors without a change of plane. */
+  function climbLabStairs(event) {
+    if (event.handled || event.objectId !== ObjectIdentifiers.STAIRS_53 || !inLab(event.player)) return;
+    const at = event.player.getLocation();
+    if (at.getZ() !== 0) return;
+    event.handled = true;
+    const down = at.getY() <= LAB_STAIRS_UPPER_Y;
+    if (down && stageOf(event.player) < STAGE_LAB_GORILLAS && !ridesInLab(event.player)) {
+      play(event.player, GLOUGH_LAB_ID, `${LAB}attempting-to-climb-down-without-riding-a-stunted-gorilla`);
+      return;
+    }
+    event.player.moveTo(new Location(at.getX(), down ? LAB_STAIRS_LOWER_Y : LAB_STAIRS_UPPER_Y, 0));
+  }
+
   function spawnLabGorillas(player) {
     const state = playerState(player);
-    const kills = attribute(player, LAB_KILLS_ATTRIBUTE);
-    const needed = LAB_GORILLA_TILES.length - kills;
-    if (needed <= 0 || state.lab.filter(alive).length >= needed) return;
-    state.lab = LAB_GORILLA_TILES.map((tile, index) => {
-      const existing = state.lab[index];
-      if (alive(existing)) return existing;
-      return spawnOwnerNpc(player, LAB_GORILLA_ID, tile);
-    }).filter(Boolean);
+    const left = LAB_GORILLA_TILES.length - attribute(player, LAB_KILLS_ATTRIBUTE);
+    state.lab = state.lab.filter(alive);
+    for (let index = state.lab.length; index < left; index++) {
+      const gorilla = spawnOwnerNpc(player, LAB_GORILLA_ID, LAB_GORILLA_TILES[index]);
+      if (gorilla) state.lab.push(gorilla);
+    }
   }
 
   function spawnStrongholdGorillas(player) {
@@ -1071,7 +1151,9 @@ module.exports = function registerMonkeyMadnessIIQuest(api) {
   function handleBoatGuardTalk(event) {
     const { player, npcId } = event;
     event.handled = true;
-    play(player, npcId, "chapter-iii-talking-to-the-monkey-guard");
+    // Wiki (Airship Platform): "The player cannot return to the platform after destroying it."
+    play(player, npcId, stageOf(player) >= STAGE_SHIPS_SABOTAGED
+      ? "chapter-iii-talking-to-the-monkey-guard-after-the-sabotage" : "chapter-iii-talking-to-the-monkey-guard");
     return true;
   }
 
@@ -1104,6 +1186,8 @@ module.exports = function registerMonkeyMadnessIIQuest(api) {
         return;
       }
       player.setAttribute(LAB_RIDE_ATTRIBUTE, true);
+      player.sendMessage("You utilise your agile abilities and mount the gorilla.");
+      removeStuntedGorilla(player);
       advance(player, STAGE_LAB_ARRIVED);
       play(player, GLOUGH_LAB_ID, "chapter-iii-at-glough-s-secret-lab-upon-arrival");
       spawnLabGorillas(player);
@@ -1137,6 +1221,12 @@ module.exports = function registerMonkeyMadnessIIQuest(api) {
     const { player, stepId } = event;
     if (!DIALOGUE_NPC_IDS.has(event.npcId)) return;
     switch (stepId) {
+      case "0nwKH7": // the gas cylinder, before a satchel
+      case "wm0Hol": // the gas cylinder, with one
+      case "BjBkP7": // the floorboards
+      case "XSBU2U": // rowing away from the platform
+        event.box = { statement: true }; // text boxes in the transcript; the platform's other words are chat messages
+        return;
       case "1cZ5q5": // Anita's handkerchief returned
         player.getInventory().deleteNumber(HANDKERCHIEF_ITEM, 1);
         advance(player, STAGE_ANITA);
@@ -1470,11 +1560,14 @@ module.exports = function registerMonkeyMadnessIIQuest(api) {
     if (LAB_PASSAGE_IDS.has(objectId) && option === "Enter") {
       event.handled = true;
       const location = event.location ?? {};
-      if ((location.y ?? 0) > 9000) {
+      if ((location.y ?? 0) > 9000 && (location.x ?? 0) < HUNTER_AREA_MIN_X) {
         enterLab(player);
+      } else if (ridesInLab(player)) {
+        // Wiki (Stunted demonic gorilla): to leave by the passage "the player must first disembark the gorilla in a
+        // holding area", while teleporting works. The words are ours.
+        player.sendMessage("You need to dismount the gorilla in a holding area first.");
       } else {
-        player.moveTo(new Location(2910, 9096, 0));
-        player.sendMessage("You head back into the Ape Atoll dungeon.");
+        player.moveTo(LAB_PASSAGE_LANDING.clone());
       }
       return;
     }
@@ -1521,10 +1614,13 @@ module.exports = function registerMonkeyMadnessIIQuest(api) {
     if (objectId === SATCHEL_CRATE_ID && option === "Search") {
       event.handled = true;
       if (stageOf(player) < STAGE_PLATFORM || stageOf(player) >= STAGE_SHIPS_SABOTAGED) return;
-      const missing = SATCHELS_PER_RUN - player.getInventory().getAmount(SATCHEL_ITEM)
-        - player.getInventory().getAmount(FILLED_SATCHEL_ITEM);
-      if (missing > 0) addItem(player, SATCHEL_ITEM, missing);
-      player.sendMessage("You take satchels from the crate.");
+      if (player.getInventory().getFreeSlots() < 1) {
+        player.sendMessage("You don't have enough inventory space."); // the common wording, as no source has this one
+        return;
+      }
+      // One a search, by the transcript's words. Wiki (Crate): "Players can take as many satchels as they like".
+      addItem(player, SATCHEL_ITEM);
+      play(player, NpcIdentifiers.MONKEY_GUARD_4, "chapter-iii-searching-the-crate");
       return;
     }
     if (objectId === EXPLOSIVE_BARREL_ID && option === "Search") {
@@ -1532,12 +1628,13 @@ module.exports = function registerMonkeyMadnessIIQuest(api) {
       if (stageOf(player) < STAGE_PLATFORM || stageOf(player) >= STAGE_SHIPS_SABOTAGED) return;
       const emptySatchels = player.getInventory().getAmount(SATCHEL_ITEM);
       if (emptySatchels < 1) {
-        player.sendMessage("You need an empty satchel before filling it with explosives.");
+        player.sendMessage("You need something to pack the explosives into.");
         return;
       }
+      // Quick guide: "Click the barrel to fill all 6 satchels."
       player.getInventory().deleteNumber(SATCHEL_ITEM, emptySatchels);
       addItem(player, FILLED_SATCHEL_ITEM, emptySatchels);
-      player.sendMessage("You fill your empty satchels with explosives.");
+      player.sendMessage("You pack some explosives into the satchel.");
       return;
     }
     if (SABOTAGE_TARGET_INDEX.has(objectId) && option === "Investigate") {
@@ -1568,11 +1665,16 @@ module.exports = function registerMonkeyMadnessIIQuest(api) {
       return;
     }
     if (objectId === LAB_HOLDING_AREA_ID && option === "Use") {
-      const location = event.location;
-      if (stageOf(player) < STAGE_LAB_GORILLAS || stageOf(player) >= STAGE_MUTAGEN_TAKEN
-        || location?.getX?.() !== 2213 || location?.getY?.() !== 5464 || location?.getZ?.() !== 0
-        || player.getAttribute(LAB_RIDE_ATTRIBUTE) !== true) return;
+      if (!LAB_HOLDING_AREAS.has(locationKey) || stageOf(player) < STAGE_LAB_ARRIVED) return;
       event.handled = true;
+      if (player.getAttribute(LAB_RIDE_ATTRIBUTE) !== true) {
+        play(player, GLOUGH_LAB_ID, `${LAB}interacting-with-a-holding-pen-while-not-on-a-gorilla`);
+        return;
+      }
+      if (stageOf(player) < STAGE_LAB_GORILLAS) {
+        play(player, GLOUGH_LAB_ID, `${LAB}attempting-to-dismount-before-defeating-all-of-the-gorillas`);
+        return;
+      }
       player.setAttribute(LAB_RIDE_ATTRIBUTE, false);
       player.sendMessage("You dismount the stunted gorilla.");
       return;
@@ -1611,17 +1713,16 @@ module.exports = function registerMonkeyMadnessIIQuest(api) {
   function handleJungleGrass(player) {
     const stage = stageOf(player);
     const lostPaw = stage === STAGE_KRUK_KILLED && !ownsItem(player, KRUKS_PAW_ITEM);
-    if (stage === STAGE_ARCHER_ASKED || lostPaw || stage === STAGE_GARKOR_LAB) {
-      if (stage === STAGE_GARKOR_LAB && !equippedKrukGreegree(player)) {
-        player.sendMessage("You need to wear the Kruk monkey greegree to enter the dungeon.");
-        return;
-      }
+    // From Garkor's order on the way to the laboratory stays open until its work is done.
+    const toLab = stage >= STAGE_GARKOR_LAB && stage < STAGE_GARKOR_AFTER_LAB;
+    // Wiki (Maniacal monkey (Hunter)): after the quest the same way leads to the hunter area.
+    if (stage === STAGE_ARCHER_ASKED || lostPaw || toLab || stage >= STAGE_COMPLETE) {
       api.sendMultiChatboxPrompt(player, "Enter the hidden trapdoor?", "Yes.", () => {
         player.moveTo(DUNGEON_ENTRY);
         player.sendMessage("You enter the Ape Atoll dungeon.");
-        // Wiki (Monkey Madness II): entering Kruk's Dungeon to find Kruk, the greegree will "wrench itself from your
-        // hands", dropping to the ground with a full inventory. The later Kruk-greegree entry needs it worn.
-        if (stage === STAGE_ARCHER_ASKED) api.emitCustomEvent("greegree:wrench-off", { player });
+        // Wiki (Kruk's Dungeon): the greegree "will lose its effectiveness when you enter the cave and \"wrench itself
+        // from your hands\"", dropping to the ground with a full inventory. It works again at the monkeybars.
+        api.emitCustomEvent("greegree:wrench-off", { player });
       }, "No.", () => player.getPacketSender().sendInterfaceRemoval());
       return;
     }
@@ -1641,6 +1742,7 @@ module.exports = function registerMonkeyMadnessIIQuest(api) {
     const stage = stageOf(player);
     if (stage === STAGE_GARKOR_LAB) {
       player.moveTo(LAB_ENTRY);
+      spawnStuntedGorilla(player);
       player.sendMessage("You enter the laboratory. A stunted gorilla waits nearby.");
       return;
     }
@@ -1649,7 +1751,42 @@ module.exports = function registerMonkeyMadnessIIQuest(api) {
       if (stage === STAGE_LAB_ARRIVED) spawnLabGorillas(player);
       return;
     }
+    if (stage >= STAGE_COMPLETE) {
+      player.moveTo(HUNTER_AREA_ENTRY.clone());
+      return;
+    }
     player.sendMessage("You see a long passage ahead.");
+  }
+
+  /**
+   * A platform guard threw the player into the sea. Wiki (Monkey Madness II): "the explosives will be soaked and become
+   * useless", but "you will keep the empty satchels and any charges you've already planted will stay". Ours: a filled
+   * satchel becomes an empty one, as the Wiki has only the barrel to visit again.
+   */
+  function caughtOnPlatform(player) {
+    const filled = player.getInventory().getAmount(FILLED_SATCHEL_ITEM);
+    if (filled > 0) {
+      player.getInventory().deleteNumber(FILLED_SATCHEL_ITEM, filled);
+      addItem(player, SATCHEL_ITEM, filled);
+    }
+    play(player, NpcIdentifiers.MONKEY_GUARD_4, "chapter-iii-getting-caught-by-the-guards");
+  }
+
+  /** All six charges are in place. */
+  function platformRigged(player) {
+    return SABOTAGE_TARGET_IDS.every((_, index) => attribute(player, PLANTED_MASK_ATTRIBUTE) & (1 << index));
+  }
+
+  /**
+   * Down the ladder to the boat and back to Ape Atoll. With the last charge in place this blows the platform up; until
+   * then the player can come back. Wiki (Monkey Madness II): "When you finish planting all the charges, if you teleport
+   * out; you will need to come back via the boat and then go down then leave via the same ladder you came in."
+   */
+  function leavePlatform(player) {
+    player.moveTo(ROWBOAT_LANDING.clone());
+    if (stageOf(player) !== STAGE_PLATFORM || !platformRigged(player)) return;
+    advance(player, STAGE_SHIPS_SABOTAGED);
+    play(player, NpcIdentifiers.MONKEY_GUARD_4, "chapter-iii-leaving-the-platform");
   }
 
   /** What each compromised location says before the player has a filled satchel (its own transcript section). */
@@ -1669,25 +1806,27 @@ module.exports = function registerMonkeyMadnessIIQuest(api) {
       player.sendMessage("Sabotaging this would be pointless.");
       return;
     }
-    if (!hasItem(player, FILLED_SATCHEL_ITEM)) {
-      play(player, NpcIdentifiers.MONKEY_GUARD_4, investigateVariant(objectId));
-      return;
-    }
     const index = SABOTAGE_TARGET_INDEX.get(objectId);
     const mask = attribute(player, PLANTED_MASK_ATTRIBUTE);
     const bit = 1 << index;
+    const carrying = hasItem(player, FILLED_SATCHEL_ITEM);
     if (mask & bit) {
-      player.sendMessage("A charge is already planted here.");
+      const cylinder = objectId === ObjectIdentifiers.GAS_CYLINDER || objectId === ObjectIdentifiers.GAS_CYLINDER_2;
+      play(player, NpcIdentifiers.MONKEY_GUARD_4, cylinder && !carrying
+        ? "chapter-iii-investigating-gas-cylinder-investigating-after-placing-an-explosive-on-it"
+        : "chapter-iii-planting-a-filled-satchel-attempting-to-place-another-satchel-on-the-same-thing");
+      return;
+    }
+    if (!carrying) {
+      // The supports' section starts with a step the transcript marks as missing.
+      play(player, NpcIdentifiers.MONKEY_GUARD_4, investigateVariant(objectId),
+        (steps) => steps.filter((step) => step.type !== "missing"));
       return;
     }
     player.setAttribute(PLANTED_MASK_ATTRIBUTE, mask | bit);
     player.getInventory().deleteNumber(FILLED_SATCHEL_ITEM, 1);
-    const planted = SABOTAGE_TARGET_IDS.filter((_, i) => (mask | bit) & (1 << i)).length;
-    player.sendMessage("You plant a satchel of explosives.");
-    if (planted >= SABOTAGE_TARGET_IDS.length) {
-      play(player, NpcIdentifiers.MONKEY_GUARD_4, "chapter-iii-after-planting-the-last-explosive");
-      advance(player, STAGE_SHIPS_SABOTAGED);
-    }
+    player.sendMessage("You carefully strap down the satchel of explosives.");
+    if (platformRigged(player)) play(player, NpcIdentifiers.MONKEY_GUARD_4, "chapter-iii-after-planting-the-last-explosive");
   }
 
   function enterCrashSite(player) {
@@ -1796,6 +1935,12 @@ module.exports = function registerMonkeyMadnessIIQuest(api) {
       play(player, GLOUGH_LAB_ID, `${LAB}returning-the-gem-to-the-device`);
       return;
     }
+    // Quick guide: "Use a satchel on the weakened floorboards."
+    if (SABOTAGE_TARGET_INDEX.has(objectId) && itemId === FILLED_SATCHEL_ITEM) {
+      event.handled = true;
+      plantCharge(player, objectId);
+      return;
+    }
     if (objectId !== CANDLES_ID) return;
     if (itemId === MYSTERIOUS_NOTE_LEMON_ITEM) {
       event.handled = true;
@@ -1896,6 +2041,14 @@ module.exports = function registerMonkeyMadnessIIQuest(api) {
       // Wiki (Royal seed pod): it "can teleport up to level 30 wilderness"; the usual teleport rules apply otherwise.
       if (!TeleportHandler.checkReqs(player, SEED_POD_LANDING, SEED_POD_WILDERNESS_LIMIT)) return;
       TeleportHandler.confirm(player, SEED_POD_LANDING, () => seedPodTeleport(player), SEED_POD_WILDERNESS_LIMIT);
+      return;
+    }
+    if (option === "inspect" && (itemId === SATCHEL_ITEM || itemId === FILLED_SATCHEL_ITEM)) {
+      event.handled = true;
+      // The transcript has a picture of the satchel beside the words.
+      const text = itemId === SATCHEL_ITEM ? "The satchel is empty." : "The satchel is primed with explosives.";
+      player.getDialogueManager().startDialogues(
+        new DialogueChainBuilder().add(new ItemStatementDialogue(0, itemId, text)));
       return;
     }
     if (option !== "read") return;
@@ -2010,6 +2163,10 @@ module.exports = function registerMonkeyMadnessIIQuest(api) {
     // The peaceful Kob or Keef stays hidden during his challenge, so the one who fights has to be there.
     if (stageOf(player) === STAGE_KOB_CHALLENGE) spawnKob(player);
     if (stageOf(player) === STAGE_KEEF_CHALLENGE) spawnKeef(player);
+    if (inLab(player)) {
+      if (stageOf(player) === STAGE_GARKOR_LAB) spawnStuntedGorilla(player);
+      if (stageOf(player) === STAGE_LAB_ARRIVED) spawnLabGorillas(player);
+    }
   }
 
   /** The player's own spawns leave with them; the next login has a new Player and spawns its own. */
@@ -2020,7 +2177,7 @@ module.exports = function registerMonkeyMadnessIIQuest(api) {
     const state = npcs.get(player);
     if (!state) return;
     npcs.delete(player);
-    for (const npc of [state.kruk, state.awowogei, state.kob, state.keef, ...state.lab, ...state.stronghold]) {
+    for (const npc of [state.kruk, state.awowogei, state.kob, state.keef, state.mount, ...state.lab, ...state.stronghold]) {
       if (npc) api.removeNpc(npc);
     }
   }
@@ -2148,6 +2305,13 @@ module.exports = function registerMonkeyMadnessIIQuest(api) {
         "<str>I planted charges on the airship platform but I am not sure it worked.</str>",
         "",
         "I should report back to <col=800000>Garkor</col>.",
+      ];
+    }
+    if (stage >= STAGE_PLATFORM && platformRigged(player)) {
+      return [
+        "<str>I planted explosives all over the airship platform.</str>",
+        "",
+        "I should get back to the <col=800000>boat</col> and leave.",
       ];
     }
     if (stage >= STAGE_PLATFORM) {
@@ -2386,6 +2550,17 @@ module.exports = function registerMonkeyMadnessIIQuest(api) {
     isComplete: player => quest.isComplete(player),
     experienceWithheld: player => quest.experienceWithheld(player),
   });
+
+  api.onCustomEvent("ladders:climb", climbLabStairs);
+
+  // On the stunted gorilla the player fights the tortured ones while still in Kruk's form.
+  api.onCustomEvent("greegree:fights", (request) => {
+    if (ridesInLab(request.player)) request.fights = true;
+  });
+  api.registerCombatEffectiveLevelModifier?.(gorillaLevel);
+  api.registerMeleeDefenseModifier?.(gorillaDefence);
+
+  platform.attach(api, { onCaught: caughtOnPlatform, onLeave: leavePlatform });
 
   require("../monkeymadnessii/Dungeon.MonkeyMadnessII").attach(api, {
     hasAccess: player => stageOf(player) >= STAGE_ARCHER_ASKED,

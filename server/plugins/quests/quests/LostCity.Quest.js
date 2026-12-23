@@ -108,6 +108,11 @@ module.exports = function registerLostCityQuest(api) {
   const ENTRANA_DUNGEON_LANDING = { x: 2822, y: 9774, z: 0 };
 
   const CAVE_DESCENT_ACTION_ID = "u31XRz";
+  /**
+   * The descent leaves 5% of the prayer points, rounded up. The share is worked out from nine rsprox.com recordings, points
+   * before and after: 64 to 4, 60 to 3, 50 to 3, 47 to 3, 44 to 3, 37 to 2, 30 to 2, 28 to 2, 17 to 1.
+   */
+  const DESCENT_PRAYER_PERCENT = 5;
   const ENTRANA_LADDER_OBJECT_ID = 2408;
   const ENTRANA_LADDER_TILE = { x: 2820, y: 3374, z: 0 };
 
@@ -447,6 +452,21 @@ module.exports = function registerLostCityQuest(api) {
   }
 
   /**
+   * Live completes the quest once the client has loaded Zanaris, one tick after the landing at the soonest (rsprox.com
+   * f4478f73c7bc4581a3e045833ec148e6 t1340-1341, dfada83c21a54d1d860128f41d0471ce t16274-16275). Our client does not
+   * report its load, so ours is always that one tick. A player who logs out in it keeps the staff and the last stage.
+   */
+  function completeAfterLanding(player) {
+    TaskManager.submit(new (class extends Task {
+      constructor() { super(1, player, false); }
+      execute() {
+        this.stop();
+        if (player.isRegistered?.() !== false) quest.complete(player);
+      }
+    })());
+  }
+
+  /**
    * The Zanaris shed entry shared by the staff, elite diary and clue choices: the message on
    * the click tick, a forced step onto the shed tile on the next (rsprox 3173 ticks 6684-6685),
    * then the recorded vanish/teleport on the tick after the step (6686 -> arrival 6689).
@@ -512,8 +532,8 @@ module.exports = function registerLostCityQuest(api) {
         pendingEntries.delete(player);
         this.stop();
         TeleportHandler.teleport(player, new Location(ZANARIS_TILE.x, ZANARIS_TILE.y, ZANARIS_TILE.z), SHED_TELEPORT, false, () => {
-          if (completesQuest && !quest.isComplete(player)) quest.complete(player);
           reapTrackedNpcs(player);
+          if (completesQuest && !quest.isComplete(player)) completeAfterLanding(player);
         });
       }
     })();
@@ -621,6 +641,9 @@ module.exports = function registerLostCityQuest(api) {
     }
     if (stepId === CAVE_DESCENT_ACTION_ID) {
       if (event.npcId !== CAVE_MONK_NPC_ID) return;
+      player.sendMessage("You climb down the ladder.");
+      const skills = player.getSkillManager();
+      skills.setCurrentLevel(Skill.PRAYER, Math.ceil(skills.getCurrentLevel(Skill.PRAYER) * DESCENT_PRAYER_PERCENT / 100), true);
       player.moveTo(new Location(ENTRANA_DUNGEON_LANDING.x, ENTRANA_DUNGEON_LANDING.y, ENTRANA_DUNGEON_LANDING.z));
       event.handled = true;
     }
@@ -645,6 +668,7 @@ module.exports = function registerLostCityQuest(api) {
   }
 
   pluginApi = api;
+  const COMPLETION_JINGLE = 153; // quest complete 2
   // The 3 November 2026 update's quest XP (Wiki: Update:Quest Month Kick Off, TFA Tweaks & More),
   // paid on completion; held back for a completion not played through (experience: false).
   const COMPLETION_XP = [[api.core.Skill.WOODCUTTING, 1500, "Woodcutting"], [api.core.Skill.CRAFTING, 1500, "Crafting"]];
@@ -663,11 +687,12 @@ module.exports = function registerLostCityQuest(api) {
     questPoints: 3,
     xpRewards: COMPLETION_XP.map(([skill, amount, label]) => ({ skillId: skill.getIndex(), amount, label })),
     scrollItemId: DRAMEN_STAFF_ITEM_ID,
-    otherRewards: [
-      "Access to Zanaris",
-      "Ability to craft Cosmic Runes",
-      "Ability to buy and wield Dragon Daggers & Longswords",
-    ],
+    completionJingleId: COMPLETION_JINGLE,
+    // The scroll as sent on rsprox.com 577cff7c3c554709a8a85bb1017992dc t2688 (revision 243).
+    scrollItemZoom: 400,
+    scrollItemPosition: [78, 128],
+    rewardOrder: ["other", "xp"],
+    otherRewards: ["Access to Zanaris"],
     buildJournal,
     onReward: grantCompletionXp,
   });

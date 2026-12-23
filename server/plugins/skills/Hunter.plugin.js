@@ -55,8 +55,8 @@ module.exports = {
     api.onCustomEvent("hunter:rumours-completed", Rumours.completedCount);
     api.onPlayerLogin(Runtime.login);
     api.onCustomEvent("agent:advance-time", Birdhouses.advanceTime);
-    api.onPlayerLogout(Runtime.cleanup);
-    api.onPlayerDisconnect(Runtime.cleanup);
+    api.onPlayerLogout(Runtime.leave);
+    api.onPlayerDisconnect(Runtime.leave);
     api.onPlayerDeath(Runtime.cleanup);
     api.onCanEquip(Runtime.equipment);
     api.onCanUnequip(Runtime.equipment);

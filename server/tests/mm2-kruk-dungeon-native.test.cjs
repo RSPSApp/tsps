@@ -539,7 +539,7 @@ for (const way of ["a teleport", "a death"]) {
     assert.equal(first.isRegistered(), false);
     assert.equal(ownNpcs(f, 6805).length, 1);
     assert.ok(krukOf(other) === theirs);
-    assert.equal(theirs.getHitpoints(), 60);
+    assert.ok(theirs.getHitpoints() > 50 && theirs.getHitpoints() <= 60, "the same fight: they may have hit back once");
   });
 }
 
@@ -551,7 +551,7 @@ test("entering again while Kruk is dying leaves only his remains", async (t) => 
   lastHit(f, first);
   ticks(1);
   await click(f, 28685, 2531, 9225, "Exit", 2);
-  await click(f, 28684, 2531, 9227, "Enter", 2);
+  await click(f, 28684, 2531, 9227, "Enter", 1);
   assert.equal(h.stage(f), 65);
   assert.equal(ownNpcs(f, 6805).length, 1);
   ticks(12);
@@ -623,3 +623,237 @@ for (const { name, id, count, stage, items, meet, at } of [
     assert.deepEqual([ownNpcs(other, id).length, ownNpcs(other, 6812).length], [count, 1]);
   });
 }
+
+test("Kruk follows a player who runs across the arena, and keeps fighting", async (t) => {
+  const f = actor(t, [2531, 9228, 1]);
+  const kruk = await enterArena(f);
+  assert.ok(kruk.getCombat().getTarget() === f.player);
+  // Runs to the far west of the arena, by the third exit: 17 tiles from where Kruk stands at first.
+  await f.connection.dispatch([{ type: "move", worldX: 2518, worldY: 9210, modifierFlags: 0, run: true }]);
+  for (let i = 0; i < 40; i++) {
+    f.player.getSkillManager().setCurrentLevels(h.core.Skill.HITPOINTS, 99, false);
+    ticks(1);
+    assert.ok(kruk.getCombat().getTarget() === f.player, `Kruk let go on tick ${i + 1}`);
+  }
+  assert.deepEqual(position(f), [2518, 9210, 1]);
+  assert.ok(kruk.getLocation().getDistance(f.player.getLocation()) <= 2, `Kruk stopped at ${kruk.getLocation()}`);
+});
+
+const KRUK_GREEGREE = 19525;
+const NINJA_GREEGREE = 4025;
+const REFUSED = "A magical force prevents you from gripping the monkeybars.";
+const worn = (f) => f.player.getEquipment().getItems()[h.core.Equipment.WEAPON_SLOT]?.getId?.();
+const formOf = (f) => {
+  const request = { player: f.player, form: null };
+  h.PM.emitCustomEvent("greegree:form", request);
+  return request.form;
+};
+
+function hold(f, id) {
+  const slot = f.player.getInventory().getItems().findIndex((item) => item?.getId() === id);
+  assert.ok(slot >= 0);
+  const wear = h.core.CacheDefinitions.getItem(id).inventoryActions.indexOf("Hold");
+  assert.ok(wear >= 0);
+  return input(f, { type: "widget_action", widgetId: 149 << 16, groupId: 149, childId: 0, slot, itemId: id,
+    buttonNum: [2, 3, 4, 6, 7][wear] }, 2);
+}
+
+async function clear(f) {
+  for (let i = 0; i < 6 && h.shown(f); i++) await h.continueLine(f);
+}
+
+test("the trapdoor takes the greegree off, and it works again by the monkeybars", async (t) => {
+  const f = actor(t, [2714, 2787, 0], [], 83);
+  h.PM.emitPlayerLogin({ player: f.player, username: f.player.getUsername() });
+  f.player.getInventory().adds(KRUK_GREEGREE, 1);
+  await hold(f, KRUK_GREEGREE);
+  assert.equal(formOf(f), "kruk");
+  await click(f, 28810, 2714, 2788, "Investigate", 4);
+  await h.choose(f, "Yes.");
+  ticks(2);
+  assert.deepEqual(position(f), [2509, 9169, 1]);
+  assert.equal(formOf(f), null);
+  await clear(f);
+  await hold(f, KRUK_GREEGREE); // still by the entrance
+  assert.equal(formOf(f), null);
+  await input(f, { type: "move", worldX: 2505, worldY: 9189, modifierFlags: 0, run: true }, 20);
+  assert.deepEqual(position(f), [2505, 9189, 1]);
+  await click(f, 28724, 2504, 9190, "Swing across", 4);
+  assert.deepEqual(position(f), [2504, 9189, 1]);
+  assert.ok(said(f).some((m) => m.text === REFUSED));
+  await hold(f, KRUK_GREEGREE);
+  assert.equal(formOf(f), "kruk");
+  await click(f, 28724, 2504, 9190, "Swing across", 22);
+  assert.deepEqual(position(f), [2504, 9203, 1]);
+  assert.equal(formOf(f), "kruk");
+  await click(f, 28727, 2504, 9202, "Swing across", 22);
+  assert.deepEqual(position(f), [2504, 9189, 1]);
+  // Away from the bars it comes off again.
+  await input(f, { type: "move", worldX: 2509, worldY: 9173, modifierFlags: 0, run: true }, 20);
+  assert.equal(formOf(f), null);
+  assert.ok(worn(f) !== KRUK_GREEGREE);
+});
+
+test("another greegree gets no grip on the monkeybars", async (t) => {
+  const f = actor(t, [2504, 9189, 1], [NINJA_GREEGREE], 83);
+  h.PM.emitPlayerLogin({ player: f.player, username: f.player.getUsername() });
+  await hold(f, NINJA_GREEGREE);
+  assert.equal(formOf(f), "medium-ninja-monkey");
+  await click(f, 28724, 2504, 9190, "Swing across", 22);
+  assert.deepEqual(position(f), [2504, 9189, 1]);
+  assert.ok(said(f).some((m) => m.text === REFUSED));
+});
+
+test("Kruk's form goes through the passage, onto the stunted gorilla and against the laboratory's gorillas", async (t) => {
+  h.core.RegionManager.loadMapFiles(2207, 5450);
+  h.core.RegionManager.loadMapFiles(2207, 5480);
+  const f = actor(t, [2504, 9204, 1], [KRUK_GREEGREE], 83);
+  h.PM.emitPlayerLogin({ player: f.player, username: f.player.getUsername() });
+  await hold(f, KRUK_GREEGREE);
+  await click(f, 28813, 2510, 9213, "Enter", 15);
+  assert.deepEqual(position(f), [2207, 5447, 0]);
+  assert.equal(formOf(f), "kruk");
+  h.core.World.wakeRegions();
+  const [mount] = ownNpcs(f, 7098);
+  assert.ok(mount);
+  await click(f, 777, 2207, 5461, "Open", 20);
+  await input(f, { type: "npc_option", index: mount.getIndex(), clickType: 1 }, 20);
+  assert.equal(h.stage(f), 85);
+  assert.equal(ownNpcs(f, 7098).length, 0);
+  await clear(f);
+  const gorillas = ownNpcs(f, 7095);
+  assert.equal(gorillas.length, 3);
+  await click(f, 12263, 2207, 5466, "Climb", 10);
+  assert.deepEqual([position(f)[1], position(f)[2]], [5469, 0]);
+  const clickType = gorillas[0].getCurrentDefinition(f.player).getActions().indexOf("Attack") + 1;
+  await input(f, { type: "npc_option", index: gorillas[0].getIndex(), clickType }, 8);
+  assert.ok(!said(f).some((m) => /can't attack while you're a monkey/.test(m.text)));
+  assert.ok(f.player.getCombat().getTarget() === gorillas[0]);
+  assert.ok(f.player.getLocation().getDistance(gorillas[0].getLocation()) <= 2, `player at ${position(f)}`);
+  assert.ok(gorillas[0].getCombat().getTarget() === f.player, "it was hit, and fights back");
+  for (const gorilla of gorillas) {
+    lastHit(f, gorilla);
+    ticks(8);
+  }
+  assert.equal(h.stage(f), 90);
+  await clear(f);
+  await click(f, 25369, 2210, 5480, "Use", 20);
+  assert.ok(said(f).some((m) => m.text === "You dismount the stunted gorilla."));
+  // Upstairs again and out of the greegree for the sabotage.
+  await click(f, 27100, 2209, 5468, "Search", 10);
+  await click(f, 12263, 2207, 5466, "Climb", 20);
+  assert.deepEqual([position(f)[1], position(f)[2]], [5465, 0]);
+  assert.equal(h.core.EquipPacketListener.unequip(f.player, h.core.Equipment.WEAPON_SLOT), true);
+  ticks(2);
+  assert.equal(formOf(f), null);
+  await click(f, 23117, 2207, 5488, "Tamper", 45);
+  await clear(f);
+  const slotOf = (id) => f.player.getInventory().getSlotForItemId(id);
+  const { CHISEL, CHARGED_ONYX, DECONSTRUCTED_ONYX } = h.core.ItemIdentifiers;
+  await input(f, { type: "inventory_use_on", slot: slotOf(CHISEL), itemId: CHISEL,
+    target: { kind: "inventory", slot: slotOf(CHARGED_ONYX), id: CHARGED_ONYX } }, 4);
+  await clear(f);
+  await input(f, { type: "item_on_object", widgetId: 149 << 16, objectId: 23117, x: 2207, y: 5488,
+    itemId: DECONSTRUCTED_ONYX, slot: slotOf(DECONSTRUCTED_ONYX) }, 10);
+  await clear(f);
+  assert.equal(h.stage(f), 95);
+  await click(f, 28805, 2215, 5479, "Investigate", 25);
+  await clear(f);
+  assert.equal(h.stage(f), 100);
+  await click(f, 28683, 2207, 5445, "Enter", 45);
+  assert.deepEqual(position(f), [2510, 9212, 1]);
+  assert.equal(h.core.RegionManager.blocked(f.player.getLocation(), null), false);
+});
+
+test("the stunted gorilla leaves with a player who logs out and is there again at login", async (t) => {
+  h.core.RegionManager.loadMapFiles(2207, 5450);
+  const f = actor(t, [2510, 9212, 1], [], 83);
+  await click(f, 28813, 2510, 9213, "Enter", 6);
+  const [mount] = ownNpcs(f, 7098);
+  assert.ok(mount);
+  const back = relog(t, f);
+  assert.equal(mount.isRegistered(), false);
+  assert.equal(h.stage(back), 83);
+  assert.equal(ownNpcs(back, 7098).length, 1);
+});
+
+test("after the quest the trapdoor and the passage lead to the hunter area, and its passage back", async (t) => {
+  h.core.RegionManager.loadMapFiles(2910, 9120);
+  const unfinished = actor(t, [2510, 9212, 1], [], 110);
+  await click(unfinished, 28813, 2510, 9213, "Enter", 6);
+  assert.deepEqual(position(unfinished), [2510, 9212, 1]);
+
+  const f = actor(t, [2714, 2787, 0], [KRUK_GREEGREE], 195);
+  h.PM.emitPlayerLogin({ player: f.player, username: f.player.getUsername() });
+  await click(f, 28810, 2714, 2788, "Investigate", 4);
+  await h.choose(f, "Yes.");
+  ticks(2);
+  assert.deepEqual(position(f), [2509, 9169, 1]);
+  await input(f, { type: "move", worldX: 2505, worldY: 9189, modifierFlags: 0, run: true }, 20);
+  await hold(f, KRUK_GREEGREE);
+  await click(f, 28724, 2504, 9190, "Swing across", 22);
+  await click(f, 28813, 2510, 9213, "Enter", 15);
+  assert.deepEqual(position(f), [2911, 9095, 0]);
+  assert.equal(h.core.RegionManager.blocked(f.player.getLocation(), null), false);
+  assert.equal(formOf(f), "kruk");
+  assert.equal(ownNpcs(f, 7098).length, 0);
+  await click(f, 28683, 2911, 9093, "Enter", 6);
+  assert.deepEqual(position(f), [2510, 9212, 1]);
+});
+
+/** In the laboratory as Kruk, upstairs; from stage 85 on the gorilla. */
+async function inLab(t, stage, attributes = {}) {
+  h.core.RegionManager.loadMapFiles(2207, 5450);
+  h.core.RegionManager.loadMapFiles(2207, 5480);
+  const f = actor(t, [2207, 5462, 0], [KRUK_GREEGREE], stage);
+  f.player.setAttribute("monkey-madness-ii:lab-gorilla-ride", stage >= 85);
+  for (const [key, value] of Object.entries(attributes)) f.player.setAttribute(key, value);
+  h.PM.emitPlayerLogin({ player: f.player, username: f.player.getUsername() });
+  await hold(f, KRUK_GREEGREE);
+  await clear(f);
+  return f;
+}
+const boxed = (f, text) => JSON.stringify([f.messages, f.packets]).includes(text);
+const onStairs = (f) => click(f, 12263, 2207, 5466, "Climb", 15);
+
+test("the laboratory's stairs, holding area and passage refuse until the gorillas are beaten", async (t) => {
+  const onFoot = await inLab(t, 83);
+  await onStairs(onFoot);
+  assert.ok(boxed(onFoot, "Those creatures will crush me in an instant"));
+  assert.equal(position(onFoot)[1] <= 5465, true);
+
+  const f = await inLab(t, 85);
+  await click(f, 25369, 2213, 5464, "Use", 20);
+  assert.ok(boxed(f, "It wouldn't be wise to get off whilst those creatures are still about!"));
+  assert.equal(f.player.getAttribute("monkey-madness-ii:lab-gorilla-ride"), true);
+  await clear(f);
+  await click(f, 28683, 2207, 5445, "Enter", 45);
+  assert.ok(said(f).some((m) => m.text === "You need to dismount the gorilla in a holding area first."));
+  assert.ok(position(f)[1] < 5495 && position(f)[0] < 2230);
+  await onStairs(f);
+  assert.ok(position(f)[1] >= 5469);
+
+  const done = await inLab(t, 90);
+  await click(done, 25369, 2213, 5464, "Use", 20);
+  assert.ok(said(done).some((m) => m.text === "You dismount the stunted gorilla."));
+  await click(done, 28683, 2207, 5445, "Enter", 45);
+  assert.deepEqual(position(done), [2510, 9212, 1]);
+});
+
+test("after a login the laboratory has only the gorillas still to beat", async (t) => {
+  for (const [beaten, left] of [[0, 3], [1, 2], [2, 1]]) {
+    const f = await inLab(t, 85, { "quest.monkey_madness_ii.lab-kills": beaten });
+    assert.equal(ownNpcs(f, 7095).length, left);
+  }
+});
+
+test("on the gorilla the player fights with its levels, and off it with their own", async (t) => {
+  const { AccuracyFormulasDpsCalc: A } = require("../dist/game/content/combat/formula/AccuracyFormulasDpsCalc");
+  const f = await inLab(t, 85);
+  ticks(1);
+  assert.equal(A.effectiveAttackLevel(f.player), 188);
+  assert.equal(A.effectiveDefenseLevel(f.player), 118);
+  f.player.moveTo(new h.core.Location(2504, 9204, 1));
+  ticks(1);
+  assert.ok(A.effectiveAttackLevel(f.player) < 120);
+});

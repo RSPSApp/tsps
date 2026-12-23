@@ -61,7 +61,7 @@ function refusal(player) {
   return null;
 }
 
-/** The Volcano Entrance's Climb-down: 50 Mining, the fee, no session running; then the lobby. */
+/** The Volcano Entrance's Climb-down: 50 Mining, the fee, no session running, room for the vessel; then the lobby. */
 function climbDown({ player }) {
   const { data } = Common;
   if (Game.gameOf(player)) return true;
@@ -76,6 +76,12 @@ function climbDown({ player }) {
   const refused = refusal(player);
   if (refused) {
     Common.chat(player, refused);
+    return true;
+  }
+  // Ours: the Wiki's transcript of Pete notes an answer for a full inventory on the way in, without its words. Said before
+  // the trip is spent: with no room for the vessel there is no water to throw.
+  if (player.getInventory().getFreeSlots() < 1) {
+    player.sendMessage(Common.message("noSpace"));
     return true;
   }
   const game = Game.joinable();

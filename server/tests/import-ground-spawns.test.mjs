@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { importSpawns, projectMapSpawns, loadProjectedMapAreas } from "../scripts/import-osrs-ground-spawns.mjs";
+import { importSpawns, projectMapSpawns, loadProjectedMapAreas, untimedSpawns, staleSpawnCorrections } from "../scripts/import-osrs-ground-spawns.mjs";
 const row = (extra={}) => ({page:"Fire rune",id:554,x:3304,y:3311,plane:0,members:false,
   quantity:3,infobox_respawn_ticks:100,tile_respawn_raw:null,location:"[[Al Kharid mine]]",
   unresolved_reasons:[],...extra});
@@ -512,4 +512,22 @@ test("the Overlook's cabbage and potato and the Palace's papyrus and bread each 
  const at=(x,y,z)=>committed().filter(d=>d.location.x===x&&d.location.y===y&&d.location.z===z).map(d=>d.id);
  assert.deepEqual([at(1645,3284,0),at(1646,3284,0),at(1645,3285,0)],[[1965],[1942],[]]);
  assert.deepEqual([at(1671,3159,1),at(1672,3159,1)],[[970],[2309]]);
+});
+
+test("a legacy spawn with no respawn timer takes its listed one, and any other comes back as untimed",()=>{
+ const legacy=[{id:10010,location:{x:1500,y:3423,z:0},amt:1,respawn:0,description:"Lands End"},
+   {id:5586,location:{x:2473,y:4941,z:0},amt:1,respawn:0},{id:995,location:{x:3000,y:3000,z:0},amt:5,respawn:0}];
+ const result=importSpawns(source([]),legacy);
+ assert.deepEqual(result.definitions.map(d=>d.respawn),[100,7,0],"an entry in the list is timed, and only a 0 is replaced");
+ assert.deepEqual(untimedSpawns(result.definitions).map(d=>d.id),[995]);
+ assert.deepEqual(importSpawns(source([]),result.definitions).definitions,result.definitions,"a second run changes nothing");
+ const kept=importSpawns(source([]),[{...legacy[0],respawn:45}]);
+ assert.equal(kept.definitions[0].respawn,45,"a timer already there stays");
+ assert.deepEqual(staleSpawnCorrections([]).length>0,true,"every listed correction needs a definition");
+});
+test("the committed spawns all come back after a pickup, bar the ones a plugin keeps in place",()=>{
+ const definitions=committed();
+ assert.deepEqual(untimedSpawns(definitions),[]);
+ assert.deepEqual(staleSpawnCorrections(definitions),[]);
+ assert.equal(definitions.some(d=>d.location.y>20000),false,"no tile runs two coordinates together");
 });

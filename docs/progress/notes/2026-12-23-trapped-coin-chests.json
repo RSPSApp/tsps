@@ -1,0 +1,8 @@
+{
+  "item": "Skills/Thieving",
+  "note": "2026-12-23, branch fix/skilling-smoke-bugs: the 10 coins, nature rune and 50 coins chests are the trapped, locked chests their Wiki pages describe. Search for traps takes the page's level, gives its XP and loot and locks the chest for its time; Open sets the trap off and gives nothing. They share server/plugins/skills/thieving/TrappedChests.Thieving.js with the Chaos Druid Tower chests; lines, animations and ticks are the Rogues' Castle chest's (rsprox.net 462), as no recording opens one of these. Verified by server/tests/thieving-trapped-chests.test.cjs, server/tests/thieving-chaos-druid-tower-chests.test.cjs and a server run over the agent MCP; no rendered client. Ours: the two coin chests' damage and the loot lines (docs/thieving.md). Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/skills/thieving/TrappedChests.Thieving.js",
+    "server/tests/thieving-trapped-chests.test.cjs"
+  ]
+}

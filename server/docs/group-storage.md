@@ -135,6 +135,7 @@ arrive as the group ends.
 | `group-storage:amount` | answered | `{ player, itemId, amount }`: adds how many of `itemId` the saved storage of the player's Group Ironman group holds (Araxxor's halberd piece seed) |
 | `group-storage:limit` | emitted at opening | `{ player, groupId, remaining }`: coins' worth the player may still take out (null: no limit) |
 | `group-storage:can-withdraw` | emitted at Save | `{ player, groupId, items, allowed, reason }` with what the Save takes out; `allowed: false` keeps the Save from happening |
+| `group-storage:can-deposit` | emitted at Save | the same, with what the Save puts in |
 | `group-storage:withdrawn` | emitted after Save | `{ player, groupId, items }` |
 | `grouping:changed` | listened | re-checks an open session, and ends a disbanded group's storage |
 | `interface:closed`, logout | listened | end the session without saving |

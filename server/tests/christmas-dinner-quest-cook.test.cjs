@@ -20,12 +20,13 @@ function talk(t,attributes){
 }
 
 test('the Cook gives the steak sandwich recipe to a player Marley sent, event or not (Below Ice Mountain)',t=>{
-  const sent=talk(t,{'quest.below_ice_mountain.marley':5});
-  assert.deepEqual(sent,{started:[],handled:false});
+  // 1 is the same errand in an old save (memberState in BelowIceMountain.Quest.js).
+  for(const marley of [5,'5',1])assert.deepEqual(talk(t,{'quest.below_ice_mountain.marley':marley}),{started:[],handled:false},String(marley));
 });
 
 test('everyone else, and a player who has the recipe, gets the event',t=>{
-  for(const attributes of [{},{'quest.below_ice_mountain.marley':10},{'quest.below_ice_mountain.marley':40}]){
+  for(const attributes of [{},{'quest.below_ice_mountain.marley':10},{'quest.below_ice_mountain.marley':40},
+    {'quest.below_ice_mountain.marley':1,'quest.below_ice_mountain.cook-talked':1},{'quest.below_ice_mountain.marley':2}]){
     const event=talk(t,attributes);
     assert.equal(event.handled,true);assert.equal(event.started.length,1);
   }

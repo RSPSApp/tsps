@@ -58,8 +58,12 @@ function cookVariant(state,hasPlatter){
     default:return null;
   }
 }
-// Below Ice Mountain: Marley sent the player to this Cook for the steak sandwich recipe (BelowIceMountain.Quest.js, 5 until he gives it).
-const wantsRecipe=player=>Number(player.getAttribute('quest.below_ice_mountain.marley'))===5;
+// Below Ice Mountain: Marley sent the player to this Cook for the steak sandwich recipe (memberState in BelowIceMountain.Quest.js:
+// 5 until he gives it; an old save has 1, with cook-talked set once he has).
+function wantsRecipe(player){
+  const marley=Number(player.getAttribute('quest.below_ice_mountain.marley'));
+  return marley===5||(marley===1&&!Number(player.getAttribute('quest.below_ice_mountain.cook-talked')));
+}
 function interact(api,event){
   const {player,npc}=event;
   const definition=npc.getCurrentDefinition(player);

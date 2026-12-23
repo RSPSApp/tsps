@@ -269,6 +269,29 @@ test("the scene at the ruins starts over when something else closed its chat, an
   assert.deepEqual(await playRuins(back), RUINS_TALK);
 });
 
+test("a death during the scene at the ruins ends it: nothing follows the player to the respawn point, and a return plays it", async (t) => {
+  for (let line = 0; line < RUINS_TALK.length; line++) {
+    const f = ruins(t);
+    place(f, [1194, 3396]);
+    for (let i = 0; i < line; i++) await nextLine(f);
+    assert.equal(h.shown(f)?.text, RUINS_TALK[line]);
+    f.player.getCombat().getHitQueue().addPendingDamage([new h.core.HitDamage(200, h.core.HitMask.RED)]);
+    world(f); // the hit; the death closes the chat a tick later
+    const shown = [];
+    for (let i = 0; i < 20; i++) {
+      world(f);
+      if (h.shown(f)) shown.push(h.shown(f).text);
+    }
+    const respawn = at(f);
+    assert.ok(respawn[1] < 3300 && hitpoints(f) === 99, `respawned, at ${respawn}`);
+    assert.deepEqual(shown, [], `killed at "${RUINS_TALK[line]}"`);
+    assert.equal(kasonde(f).length, 0);
+    assert.ok(!f.player.getAttribute(dt2("city-entered")), "the scene is still to come");
+    place(f, [1194, 3396]);
+    assert.deepEqual(await playRuins(f), RUINS_TALK);
+  }
+});
+
 test("Kasonde stands at the ruins only while live shows him there", (t) => {
   for (const [progress, shown, extra] of [[6, 1], [7, 1], [9, 1], [10, 1], [11, 1], [11, 0, { "stranglewood-herb-taken": true, "stranglewood-berries-taken": true }],
     [12, 0], [14, 0], [17, 0], [18, 0], [20, 0], [22, 0]]) {

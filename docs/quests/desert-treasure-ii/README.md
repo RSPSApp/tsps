@@ -68,8 +68,9 @@ Newest first.
     bosses' own graves are unchanged.
   - The Stranglewood ruins: the scene can't be clicked away, no Strangled reaches the player in it (live plays
     it in a copy, 1703 [2043]-[2094]), it starts over when something else closed its chat, and a login in the
-    closed building beside the ruins starts it again. Kasonde up there is 12400, which the cache shows while
-    `dt2_stranglewood` is 16-18 and 22-24 ([2074]), so he no longer stands there while he waits below.
+    closed building beside the ruins starts it again. A death ends it until the player is back. Kasonde up
+    there is 12400, which the cache shows while `dt2_stranglewood` is 16-18 and 22-24 ([2074]), so he no
+    longer stands there while he waits below.
   - The Scar's flooded rooms: leaving a passage by any way, a teleport too, ends the breath count. It ran on,
     and the next visit was drowned on dry land.
   - The Scar's smoke: every 50 ticks from the landing, 10 from a bare face in the second and the final passage

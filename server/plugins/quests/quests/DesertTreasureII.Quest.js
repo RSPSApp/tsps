@@ -2381,7 +2381,7 @@ module.exports = function registerDesertTreasureII(api) {
     && !p.getAttribute(STRANGLEWOOD_CITY_ENTERED);
   function enterStranglewoodRuins(p) {
     if (!inChapter(p, "vardorvis") || Number(p.getAttribute(VARDORVIS_PROGRESS)) !== 6
-      || p.getAttribute(STRANGLEWOOD_CITY_ENTERED) || ruinsStarted.has(p)) return;
+      || p.getAttribute(STRANGLEWOOD_CITY_ENTERED) || ruinsStarted.has(p) || p.getHitpoints?.() <= 0) return;
     ruinsStarted.set(p, 0);
     // A player walking in to attack something would keep pathing after it and walk out of the
     // scene (live moves them into a cutscene, rsprox 1703 [2043]): drop the target as well.
@@ -2397,6 +2397,8 @@ module.exports = function registerDesertTreasureII(api) {
   /** Live plays the scene in a copy (rsprox 1703 [2043]), where no Strangled can reach the player. */
   const ruinsCanAttack = (attacker, target) => ([attacker, target].some((mobile) => mobile?.isPlayer?.() && inRuinsScene(mobile)) ? false : undefined);
   function processRuinsScene(p) {
+    // The death closed the chat, and nothing opens it again: the respawn point is no longer the ruins, which ends the scene.
+    if (p.getHitpoints?.() <= 0) return;
     const pending = ruinsScenePending(p);
     if (!ruinsStarted.has(p)) {
       // A login after the hop over the barricade: nothing leads out of the building until the scene has ended.

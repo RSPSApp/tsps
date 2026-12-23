@@ -109,7 +109,7 @@ function fight(t, { id, dragonAt, at, hitpoints = 99 }) {
   const perform = dragon.performAnimation.bind(dragon);
   dragon.performAnimation = (animation) => {
     const anim = animation.getId?.() ?? animation.id;
-    if (anim === DRAGONFIRE_ANIMATION || anim === 80) log.attacks.push([cycle(), anim]);
+    if (anim === DRAGONFIRE_ANIMATION || anim === 80 || anim === 6722) log.attacks.push([cycle(), anim]);
     return perform(animation);
   };
 
@@ -455,7 +455,7 @@ test("against an NPC the specials become a plain ranged shot; the house's rune d
 
 // Reuse the vault fight harness for ordinary blue dragons. The NPC and player are
 // adjacent. Pin 0..5 rolls through the first attack and check the resulting style.
-for (const id of [265, 266, 268]) {
+for (const id of [265, 266, 267, 268]) {
   for (const [style, roll, animation, sound] of [["melee", 1, 80, 408], ["firebreath", 0, 81, 3750]]) {
     test(`blue dragon ${id} plays only its ${style} sound on launch (#4745)`, (t) => {
       const f = fight(t, { id, dragonAt: [1554, 5072], at: [1553, 5073] });
@@ -467,4 +467,129 @@ for (const id of [265, 266, 268]) {
       assert.deepEqual(f.log.sounds.filter(([, s]) => s === 408 || s === 3750), [[launch, sound, 0]]);
     });
   }
+}
+
+// Rev 243, 9d2729d2 (970004) and a916d5c9 (970002): brutal green 2918 and brutal mithril 2919 breathe (anim 81,
+// sound 3750), bite (80, 408) and cast or shoot (6722, 408, projectile 136 or 16), each sound on the swing's tick.
+// The rolls are a fixture seam: 0..99 picks come from the queue (default 99), the 0..5 roll is the old green rule.
+const CLOSE = [1553, 5073];
+const FAR = [1554, 5067];
+function rolled(t, queue, close = 1) {
+  const random = core.Misc.randomInclusive;
+  t.mock.method(core.Misc, "randomInclusive", (min, max) => {
+    if (min === 0 && max === 99 && queue.length) return queue.shift();
+    if (min === 0 && max === 99) return 99;
+    return min === 0 && max === 5 ? close : random.call(core.Misc, min, max);
+  });
+}
+const launchSounds = (f) => f.log.sounds.filter(([, s]) => s === 408 || s === 3750);
+/** Records the dragon's createProjectile calls ([id, start, end]) while still sending them. */
+function castProjectiles(t) {
+  const sent = [];
+  const create = core.Projectile.createProjectile;
+  t.mock.method(core.Projectile, "createProjectile", function (source, victim, id, start, end, ...rest) {
+    sent.push([id, start, end]);
+    return create.call(this, source, victim, id, start, end, ...rest);
+  });
+  return sent;
+}
+// Rev 243 970002/970004: cast projectiles launch at 51 and end 75 + 5 a tile from the dragon's centre (1555,5073).
+const FAR_9 = [1554, 5064];
+const CASES = [
+  // [dragon, where, rolls, close roll, anim, sound, hit delay or null]
+  [2919, CLOSE, [0], 1, 80, 408, null, "melee beside the player"],
+  [2919, CLOSE, [99, 99], 1, 6722, 408, 3, "magic beside the player"],
+  [2919, CLOSE, [99, 0], 1, 81, 3750, null, "breath beside the player"],
+  [2919, FAR, [0, 99], 1, 6722, 408, 3, "ranged from range"],
+  [2919, FAR, [99, 99], 1, 6722, 408, 3, "magic from range"],
+  [2919, FAR, [0, 0], 1, 81, 3750, null, "breath from range"],
+  [2919, FAR_9, [0, 99], 1, 6722, 408, 4, "ranged from nine tiles"],
+  [2919, FAR_9, [99, 99], 1, 6722, 408, 4, "magic from nine tiles"],
+  [2918, FAR, [99], 1, 6722, 408, 3, "magic from range"],
+  [2918, FAR, [0], 1, 81, 3750, null, "breath from range"],
+  [2918, CLOSE, [], 1, 80, 408, null, "melee beside the player"],
+  [2918, CLOSE, [], 0, 81, 3750, null, "breath beside the player"],
+];
+for (const [id, at, queue, close, animation, sound, delay, name] of CASES) {
+  test(`brutal dragon ${id} ${name}: anim ${animation}, one ${sound} on the swing tick (#4745)`, (t) => {
+    const f = fight(t, { id, dragonAt: [1554, 5072], at });
+    rolled(t, queue, close);
+    sureHits.add(f.dragon);
+    const shots = castProjectiles(t);
+    const launch = firstAttack(f);
+    assert.equal(f.log.attacks[0][1], animation);
+    if (animation === 6722) {
+      // 136 is the magic cast, 16 the mithril's ranged one; 6 tiles from FAR, 9 from FAR_9, 2 from CLOSE.
+      const tiles = at === FAR_9 ? 9 : at === FAR ? 6 : 2;
+      assert.deepEqual(shots, [[name.startsWith("ranged") ? 16 : 136, 51, 75 + 5 * tiles]]);
+    }
+    assert.deepEqual(launchSounds(f), [[launch, sound, 0]]);
+    if (delay !== null) {
+      f.turn(6);
+      const first = f.log.hits.find(([tick]) => tick > launch);
+      assert.ok(first, "the cast hit");
+      assert.equal(first[0] - launch, delay);
+      assert.ok(first[1] <= 18);
+    }
+  });
+}
+
+test("a steel dragon's melee and breath keep their old sounds (control)", (t) => {
+  for (const [roll, animation] of [[1, 80], [0, 81]]) {
+    const f = fight(t, { id: 139, dragonAt: [1554, 5072], at: CLOSE });
+    const random = core.Misc.randomInclusive;
+    const mock = t.mock.method(core.Misc, "randomInclusive", (min, max) =>
+      min === 0 && max === 5 ? roll : random.call(core.Misc, min, max));
+    firstAttack(f);
+    assert.equal(f.log.attacks[0][1], animation);
+    assert.deepEqual(f.log.sounds.filter(([, s]) => s === 3750 || s === 408), []);
+    mock.mock.restore();
+    core.TaskManager.cancelTasks(f.dragon);
+    f.dragon.getCombat().reset?.();
+  }
+});
+
+for (const [pick, name] of [[50, "ranged"], [70, "magic"]]) {
+  test(`brutal mithril ${name} hits never top 18 and some reach it`, (t) => {
+    const f = fight(t, { id: 2919, dragonAt: [1554, 5072], at: FAR });
+    const random = core.Misc.randomInclusive;
+    t.mock.method(core.Misc, "randomInclusive", (min, max) =>
+      min === 0 && max === 99 ? pick : random.call(core.Misc, min, max));
+    sureHits.add(f.dragon);
+    // Fixture seam: the dragon walks up to the player on its own; this pins the picks to the range ones.
+    t.mock.method(f.dragon, "calculateDistance", () => 5);
+    f.dragon.getCombat().attack(f.p);
+    f.turn(300);
+    // Only the hits that follow a cast count.
+    const casts = f.log.attacks.filter(([, anim]) => anim === 6722).map(([tick]) => tick);
+    const damage = f.log.hits.filter(([tick]) => casts.some((c) => tick - c >= 3 && tick - c <= 4)).map(([, dmg]) => dmg);
+    assert.ok(damage.length > 20, `control: many casts (${damage.length}, ${f.log.attacks.length} swings)`);
+    assert.ok(Math.max(...damage) <= 18, `max ${Math.max(...damage)}`);
+    assert.ok(Math.max(...damage) >= 14, `some hits near the maximum (${damage})`);
+  });
+}
+
+// Wiki (Mithril dragon): its ranged attack is magical ranged, stopped by Protect from Missiles; its magic by
+// Protect from Magic. Each prayer must stop its own cast and not the other.
+for (const [pick, prayer, stops] of [
+  [50, "PROTECT_FROM_MISSILES", true], [50, "PROTECT_FROM_MAGIC", false],
+  [70, "PROTECT_FROM_MAGIC", true], [70, "PROTECT_FROM_MISSILES", false],
+]) {
+  test(`brutal mithril ${pick === 50 ? "ranged" : "magic"} cast against ${prayer}: ${stops ? "stopped" : "lands"}`, (t) => {
+    const f = fight(t, { id: 2919, dragonAt: [1554, 5072], at: FAR });
+    const random = core.Misc.randomInclusive;
+    t.mock.method(core.Misc, "randomInclusive", (min, max) =>
+      min === 0 && max === 99 ? pick : random.call(core.Misc, min, max));
+    sureHits.add(f.dragon);
+    t.mock.method(f.dragon, "calculateDistance", () => 5);
+    core.PrayerHandler.activatePrayerPrayerId(f.p, core.PrayerHandler[prayer]);
+    assert.equal(core.PrayerHandler.isActivated(f.p, core.PrayerHandler[prayer]), true, "control: praying");
+    f.dragon.getCombat().attack(f.p);
+    f.turn(200);
+    const casts = f.log.attacks.filter(([, anim]) => anim === 6722).map(([tick]) => tick);
+    const damage = f.log.hits.filter(([tick]) => casts.some((c) => tick - c >= 3 && tick - c <= 4)).map(([, d]) => d);
+    assert.ok(damage.length > 10, `control: casts landed (${damage.length})`);
+    const total = damage.reduce((a, b) => a + b, 0);
+    if (stops) assert.equal(total, 0); else assert.ok(total > 0);
+  });
 }

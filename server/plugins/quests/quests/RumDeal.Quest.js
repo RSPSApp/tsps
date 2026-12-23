@@ -333,11 +333,23 @@ module.exports = function registerRumDealQuest(api) {
     }
   }
 
+  /** Players sent for water in this talk, whose empty bucket Braindeath has yet to hand over. */
+  const bucketDue = new WeakSet();
+
   function braindeathLine(request, player, text, stage, isPlayer) {
     if (isPlayer) {
       if (stage === STAGES.BLINDWEED_ADDED && text === "When is it ever...") {
-        request.after = () => { if (quest.getStage(player) === STAGES.BLINDWEED_ADDED) quest.setStage(player, STAGES.FETCH_WATER); };
+        request.after = () => {
+          if (quest.getStage(player) !== STAGES.BLINDWEED_ADDED) return;
+          quest.setStage(player, STAGES.FETCH_WATER);
+          if (!held(player, I.BUCKET)) bucketDue.add(player);
+        };
       }
+      return;
+    }
+    // The bucket is given in this talk only, so it comes with the line that opens as the stage moves.
+    if (text === "Don't ferget yer bucket!" && bucketDue.delete(player)) {
+      giveIfMissing(player, I.BUCKET);
       return;
     }
     if (text.includes("I'll give ye the seed you'll need") && stage <= STAGES.MET_BRAINDEATH) {

@@ -46,7 +46,7 @@ function spawnCreatures(session, random) {
 /** The three kings at their spawns, dressed as the session's encounter's Echo actors. */
 function spawnKings(session) {
   const { player } = session;
-  session.npcs = []; session.kings = {}; session.damaged = new Map();
+  session.npcs = []; session.kings = {}; session.damaged = new Map(); session.gone = new Map(); session.credited = false;
   for (const role of KING_ORDER) {
     const [x, y, z] = ECHO.spawns[role], npc = Common.api.spawnNpc({ id: KINGS[role], x, y, z, owner: player, wanderRadius: 0 });
     if (!npc) throw new Error("Echo King could not spawn");
@@ -106,8 +106,11 @@ function start(request) {
 function complete(session, killed) {
   if (session.ended || session.completed) return;
   session.completed = true;
-  Common.api.emitCustomEvent("echo-boss:completed", { player: session.player, boss: BOSS, token: session.token,
-    npcs: session.npcs, location: killed.getLocation(), privateArea: session.area });
+  const completion = { player: session.player, boss: BOSS, token: session.token,
+    npcs: session.npcs, location: killed.getLocation(), privateArea: session.area, completed: false };
+  Common.api.emitCustomEvent("echo-boss:completed", completion);
+  session.credited = completion.completed;
+  judgeTasks(session);
   const { Task, TaskManager } = Common.core;
   TaskManager.submit(new (class extends Task {
     constructor() { super(Math.max(1, ECHO.respawn.afterKillTicks - ECHO.death.completeAfterTicks), null, false); }
@@ -171,21 +174,51 @@ function keepCredit(session) {
 }
 
 /** A king dead some other way than a hit (its hitpoints set to 0): the fight ends all the same. */
-function kingDied({ npc }) {
-  const fight = npc?.__echoKings?.fight;
-  if (fight && !fight.stopped && !fight.over) fight.finish(npc);
+function kingDied(event) {
+  const fight = event.npc?.__echoKings?.fight;
+  if (!fight || fight.stopped) return;
+  if (!fight.over) fight.finish(event.npc);
+  if (fight.fallsAtOnce(event.npc)) event.animateNow = true;
+}
+
+/** A king the player damaged is gone from the room (the others' deaths are nobody's kill, and don't come here). */
+function kingGone({ npc }) {
+  const session = npc?.__echoKings;
+  if (!session || session.kings[npc.__echoKingRole] !== npc) return;
+  session.gone.set(npc, Common.core.World.getProcessCycle());
+  judgeTasks(session);
+}
+
+/**
+ * The kings' two Combat Achievements about dying together, once the kill has counted and every king the
+ * player damaged is gone. Recorded in Leagues V (rsprox 227): only kings the player damaged count, however
+ * early in the encounter. Eleven kills in 910469 where Prime was never hurt completed neither task.
+ * - Rapid Succession: all three; sharing one pool, they are always within the 9 seconds.
+ * - Toppling the Diarchy: Rex and another gone on one tick (910477: not on kill 12, where each went on a tick
+ *   of its own, nor on kill 13, where Prime went with Rex unhurt; done on kill 14, both hurt).
+ */
+function judgeTasks(session) {
+  if (session.ended || !session.credited) return;
+  const damaged = KING_ORDER.map((role) => session.kings[role]).filter((king) => session.damaged.get(king) > 0);
+  if (!damaged.every((king) => session.gone.has(king))) return;
+  session.credited = false;
+  const done = (task) => Common.api.emitCustomEvent("combat-achievements:complete", { player: session.player, task });
+  const { rex } = session.kings;
+  if (damaged.includes(rex) && damaged.some((king) => king !== rex && session.gone.get(king) === session.gone.get(rex))) done("Toppling the Diarchy");
+  if (damaged.length === KING_ORDER.length) done("Rapid Succession");
 }
 
 function recover({ player }) { if (!player.getAttribute(RETURN_ATTRIBUTE) || sessions.has(player)) return; player.setAttribute(RETURN_ATTRIBUTE, null); player.moveTo(Common.location(Common.OUTSIDE_TILE)); Common.api.emitCustomEvent("persistence:save", { player, reason: "echo-dagannoth-kings-recovery" }); }
 function grave(request) { if (sessions.has(request.player)) { const [x, y, z] = Common.OUTSIDE_TILE; request.tile = { x, y, z }; } }
 function shutdown() { for (const session of [...sessions.values()]) { session.player.moveTo(Common.location(Common.OUTSIDE_TILE)); end(session); } }
 function attach(api) {
-  api.persistAttribute(RETURN_ATTRIBUTE, null);
+  api.persistAttribute(RETURN_ATTRIBUTE, null, { boundToPlace: true });
   api.onCustomEvent("echo-boss:start", start);
   api.onCustomEvent("gravestones:grave-location", grave);
   api.onCustomEvent("combat:hit-queued", hitQueued);
   api.onCustomEvent("combat:damage-applied", damageApplied);
   api.onNpcBeforeDeath(kingDied);
+  api.onNpcDeath(kingGone);
   api.onPlayerLogin(recover);
   api.onServerShutdown(shutdown);
 }

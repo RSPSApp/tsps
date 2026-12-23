@@ -41,14 +41,26 @@ function itemName(itemId) {
   return definition && definition.noteTemplate < 0 && definition.placeholderTemplate < 0 ? definition.name : undefined;
 }
 
-/** The id of the real item named `name`, the lowest when several share it, or null. */
+/** Whether an item has an inventory option of its own (Wear, Wield, ...), not just Drop or Destroy. */
+function hasOwnOption(itemId) {
+  const actions = core.CacheDefinitions.getItem(itemId)?.inventoryActions ?? [];
+  return actions.some((action) => action && action !== "Drop" && action !== "Destroy");
+}
+
+/**
+ * The id of the real item named `name`, or null. When several share the name, the lowest with an
+ * option of its own wins, else the lowest: "Infernal max cape" is 21285, the cape players wear,
+ * not 21284 (`skillcape_max_infernalcape_dummy`, no options).
+ */
 function idOf(name) {
   if (!idsByName) {
     idsByName = new Map();
     const { items } = core.CacheDefinitions.getCounts();
     for (let id = 0; id < items; id++) {
       const name = itemName(id);
-      if (name && !idsByName.has(name)) idsByName.set(name, id);
+      if (!name) continue;
+      const first = idsByName.get(name);
+      if (first === undefined || (!hasOwnOption(first) && hasOwnOption(id))) idsByName.set(name, id);
     }
   }
   return idsByName.get(name) ?? null;

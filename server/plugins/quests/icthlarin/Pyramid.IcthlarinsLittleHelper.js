@@ -21,6 +21,7 @@
 function createPyramid(api, state, common, { STAGE, VARBIT, JARS }) {
   const { Location, NpcIdentifiers, Misc, Skill, ForceMovement, TaskManager, CountdownTask } = api.core;
   const { createQuestScenes } = require("../QuestScenes");
+  const crushers = require("../QuestWallCrushers").createWallCrushers(api);
 
   const RECOVERY_ATTRIBUTE = "icthlarins-little-helper:pyramid-exit";
   const Scenes = createQuestScenes(api, { onEnd: sceneEnded, recoveryAttribute: RECOVERY_ATTRIBUTE });
@@ -44,6 +45,7 @@ function createPyramid(api, state, common, { STAGE, VARBIT, JARS }) {
   /** Ours: the box round the four recorded swarm spawns (3296-3300, 9176-9178). */
   const SCARAB_ZONE = { minX: 3295, maxX: 3301, minY: 9175, maxY: 9179 };
   const SCARAB_SWARM = 4192; // ics_scarab_swarm
+  const GROUND_CRACKS = 356; // deserttreasure_cracks_floor_spotanim, on the swarm's tile (local 1002681 t1037, 1003078 t295)
   const JAR_ROOM = { minX: 3276, maxX: 3288, minY: 9191, maxY: 9199 };
   const EAST_ROOM = { minX: 3299, maxX: 3312, minY: 9191, maxY: 9199 };
   /** The doors' walls sit on the north edge of their tile (rotation 1): the room is south. */
@@ -761,8 +763,17 @@ function createPyramid(api, state, common, { STAGE, VARBIT, JARS }) {
     if (swarm) {
       v.swarm = swarm;
       common.animate(swarm, "scarab_spiral");
+      player.getPacketSender().sendGraphic(api.core.Graphic.atHeight(GROUND_CRACKS, 0), swarm.getLocation());
     }
     common.sfx(player, "scarabs_appear", 10);
+  }
+
+  /**
+   * The copy's wall crushers (local 1002681 t1003 and t2249, 1003078 t288): the Sophanem Dungeon's, shared code, told the
+   * source tile the player stands on.
+   */
+  function moved({ player, location }) {
+    if (inPyramid(player)) crushers.stepped(player, Scenes.toSource(player, location));
   }
 
   function inBox(location, box) {
@@ -794,7 +805,7 @@ function createPyramid(api, state, common, { STAGE, VARBIT, JARS }) {
   return {
     LOC, Scenes, build, inPyramid, inFlashback, visit, syncJarTable, enterFlashback, leaveFlashback, toTown,
     pyramidDoor, catOpensDoor, ladder, leaveFlashbackEarly, pit, westDoor, eastDoor, jarClicked, apparitionDied,
-    sarcophagus, symbolOnSarcophagus, symbolOnTable, dropJar, died, logout, setPuzzle, setCeremonySetup, onlyLines,
+    sarcophagus, symbolOnSarcophagus, symbolOnTable, dropJar, died, logout, moved, setPuzzle, setCeremonySetup, onlyLines,
     restorePresent, stepThrough, startPending, steps, inBounds, EXIT, ENTRY, SOUTH_OF_PIT, EAST_ROOM, EAST_DOOR,
     _test: { jumpChance, resumeAt, TELEPORT_BLOCKED, MUMMIES, SCARAB_ZONE, RECOVERY_ATTRIBUTE },
   };

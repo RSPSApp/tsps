@@ -682,8 +682,10 @@ module.exports = function registerIdesOfMilkQuest(api) {
     arena.nextSpecial = quest.isComplete(arena.player) && Math.random() < 0.5 ? "stomp" : "charge";
     arena.stompsRemaining = 0;
     arena.respawnTask = null;
-    // ponytail: timed from the bull entering; live may start it at the first hit.
+    // Timed from the bull entering to the killing hit, as recorded (docs/ides-of-milk.md); two ticks is the fastest kill,
+    // by a halberd clicked as he spawns (Wiki talk, Brutus Speed-Trialist: 1.2 seconds).
     arena.startTick = World.getProcessCycle();
+    arena.killTick = null;
     arena.enter(npc);
     if (quest.isComplete(arena.player)) {
       api.emitCustomEvent("ides-of-milk:brutus-spawn", { player: arena.player });
@@ -750,6 +752,33 @@ module.exports = function registerIdesOfMilkQuest(api) {
     bullsByPlayer.delete(player);
   }
 
+  /** A death in the field leaves the grave by its gate, where one was recorded (rsprox 911393: killed by Brutus at 3262, 3294). */
+  function graveByGate(request) {
+    if (fightsByPlayer.has(request.player)) request.tile = { x: 3264, y: 3291, z: 0 };
+  }
+
+  /** The killing hit, before the death animation: the end of the fight's time. */
+  function handleKillingHit({ npc }) {
+    const arena = npc?.getArea?.();
+    if (arena instanceof BullArena && arena.bull === npc) arena.killTick = World.getProcessCycle();
+  }
+
+  /**
+   * After the quest: Brutus' kill count, duration and tasks, once a kill. Heard as his death starts, before his loot is
+   * rolled, which live drops after them (all 91 recorded kills with a count, such as rsprox 241/911391 tick 1219).
+   */
+  function tellBrutusKill({ killer, npc }) {
+    const arena = npc?.getArea?.();
+    if (!(arena instanceof BullArena) || arena.bull !== npc || arena.told === npc) return;
+    const player = arena.player;
+    if (killer !== player || !quest.isComplete(player) || arena.demonic) return;
+    arena.told = npc;
+    const ticks = (arena.killTick ?? World.getProcessCycle()) - arena.startTick;
+    countBrutusKill(player, ticks, true);
+    // After his count and duration, in the same tick: the order recorded for the tasks a kill finishes.
+    api.emitCustomEvent("ides-of-milk:brutus-slain", { player, ticks });
+  }
+
   function handleNpcDeath({ killer, npc }) {
     const arena = npc?.getArea?.();
     if (!(arena instanceof BullArena) || arena.bull !== npc) return;
@@ -757,7 +786,7 @@ module.exports = function registerIdesOfMilkQuest(api) {
     const player = arena.player;
     if (killer !== player) return;
     if (quest.isComplete(player)) {
-      if (!arena.demonic) countBrutusKill(player, World.getProcessCycle() - arena.startTick, true);
+      tellBrutusKill({ killer, npc });
       arena.bull = null;
       arena.demonic = false;
       bullsByPlayer.delete(player);
@@ -1128,7 +1157,10 @@ module.exports = function registerIdesOfMilkQuest(api) {
   api.onObjectInteraction(handleObjectInteraction);
   api.onItemAction(handleItemAction);
   api.onItemOnNpc(feedAbyssalPotato);
+  api.onNpcBeforeDeath(handleKillingHit);
+  api.onCustomEvent("npc-death:started", tellBrutusKill);
   api.onNpcDeath(handleNpcDeath);
+  api.onCustomEvent("gravestones:grave-location", graveByGate);
   api.registerNpcCombatMethodProvider([QUEST_BRUTUS_NPC_ID], BrutusCombat);
   api.onCustomEvent("combat-achievements:personal-best", answerBrutusBest);
   api.onPlayerLogout(handleLogout);

@@ -13,7 +13,7 @@ const { Server } = require("../dist/Server");
 Server.installProductionPathResolver();
 const { CachePipeline } = require("../dist/game/cache/CachePipeline");
 const { PluginManager } = require("../dist/plugins/PluginManager");
-const Doors = require("../plugins/player-sdk/Doors.PlayerSdk");
+const Doors = require("../plugins/player-sdk/client/navigation/Doors.PlayerSdk");
 
 const ROOT = path.resolve(__dirname, "..");
 let core;
@@ -46,7 +46,7 @@ test("every door path of the SDK takes its option from passName", () => {
   // The waypoint doors (Sdk #doorsAt) and planTravel's map doors (Travel doorAt) chose the first of open|release|pay-toll,
   // which on the toll gate is Open; neither may choose on its own again.
   for (const file of ["Sdk.PlayerSdk.js", "Travel.PlayerSdk.js"]) {
-    const source = fs.readFileSync(path.join(ROOT, "plugins/player-sdk", file), "utf8");
+    const source = require("./helpers/sdk-files.cjs").textOf(file);
     assert.doesNotMatch(source, /pay-toll\\\(\\d\+gp\\\)\)\$/i, `${file} picks a door option itself`);
     assert.match(source, /Doors(\.PlayerSdk"\))?\.passName\(/, `${file} uses passName`);
   }

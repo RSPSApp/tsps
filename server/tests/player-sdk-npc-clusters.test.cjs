@@ -7,8 +7,8 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { scenario } = require("./helpers/scenario.cjs");
-const { npcClustersFor, nearestClusters } = require("../plugins/player-sdk/NpcClusters.PlayerSdk");
-const { NPC_CLUSTER_KINDS, clusterForms } = require("../plugins/player-sdk/Queries.PlayerSdk");
+const { npcClustersFor, nearestClusters } = require("../plugins/player-sdk/data/NpcClusters.PlayerSdk");
+const { NPC_CLUSTER_KINDS, clusterForms } = require("../plugins/player-sdk/runtime/Queries.PlayerSdk");
 
 // A world whose spawn file holds the given rows, with the real cache behind it.
 const worldWith = (core, rows) => ({

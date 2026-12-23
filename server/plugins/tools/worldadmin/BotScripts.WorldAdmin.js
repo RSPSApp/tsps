@@ -43,7 +43,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { HttpError, readJson, send } = require("./Http.WorldAdmin");
 const { originAllowed } = require("./Access.WorldAdmin");
-const { templateTile } = require("../../player-sdk/Sdk.PlayerSdk");
+const { templateTile } = require("../../player-sdk/runtime/Sdk.PlayerSdk");
 
 const USERNAME = /^[a-z0-9][a-z0-9 _-]{0,19}$/i;
 const DEFAULT_LOCATION = Object.freeze({ x: 3222, y: 3218, z: 0 });

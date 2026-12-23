@@ -274,20 +274,28 @@ test("spottier cape trade takes 2 dashing kebbit furs and 800 coins, with no Hun
   assert.equal(poor.player.getInventory().getAmount(Y.DASHING_KEBBIT_FUR), 2);
 });
 
-test("only Asyff's Custom Fur Clothing dialogue opens the spottier cape service", (t) => {
+test("Asyff's and Pellem's Custom Fur Clothing dialogues open the spottier cape service; Nia's doesn't", (t) => {
   const f = serviceFixture(t, asyff);
   let started = 0;
   t.mock.method(f.player, "getDialogueManager", () => ({ startDialogues: () => { started++; } }));
-  for (const npcId of [core.NpcIdentifiers.NIA, core.NpcIdentifiers.PELLEM]) {
+  const open = (npcId) => {
     const event = { player: f.player, npcId, action: "open_interface", target: Y.CUSTOM_FUR_TARGET, handled: false };
     f.api.emitCustomEvent("npc-dialogue:action", event);
-    assert.equal(event.handled, false, "other fur merchants must keep their own service");
-  }
+    return event.handled;
+  };
+  assert.equal(open(core.NpcIdentifiers.NIA), false, "Nia keeps her own service");
   assert.equal(started, 0);
-  const event = { player: f.player, npcId: core.NpcIdentifiers.ASYFF, action: "open_interface", target: Y.CUSTOM_FUR_TARGET, handled: false };
-  f.api.emitCustomEvent("npc-dialogue:action", event);
-  assert.equal(event.handled, true);
+  // Pellem runs the same service from 46 Hunter (Wiki, Pellem: "Players must have 46 Hunter to be able to use any
+  // of Pellem's services"), as his own dialogue transcript's Custom Fur Clothing action shows.
+  f.player.getSkillManager().setMaxLevel(core.Skill.HUNTER, 45);
+  assert.equal(open(core.NpcIdentifiers.PELLEM), true);
+  assert.equal(started, 0, "below 46 Hunter Pellem refuses");
+  assert.match(f.messages.at(-1), /46 Hunter/);
+  f.player.getSkillManager().setMaxLevel(core.Skill.HUNTER, 46);
+  assert.equal(open(core.NpcIdentifiers.PELLEM), true);
   assert.equal(started, 1);
+  assert.equal(open(core.NpcIdentifiers.ASYFF), true);
+  assert.equal(started, 2);
 });
 
 test("Asyff's Fur Clothing option opens the made-to-order trade", (t) => {

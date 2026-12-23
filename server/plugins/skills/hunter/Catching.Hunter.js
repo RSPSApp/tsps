@@ -7,6 +7,7 @@ const Matthias = require("./Matthias.Hunter");
 const { boostSkill } = require("../../items/ConsumableEffects");
 const SkillActions = require("../SkillActions");
 const falcons = new Map();
+const flights = new Map();
 const returning = new Map();
 const caught = new Map();
 // Players wearing a falconer's glove, so leaving the falconry grounds is checked for them only.
@@ -26,15 +27,29 @@ const NO_JAR_MESSAGE = "You don't have an empty impling jar in which to keep an 
 // Matthias's transcript (npc-dialogues.json): the line that shows the falcon landing on the lent glove.
 const GLOVE_HAND_OUT = "The falconer gives you a large leather glove";
 const LOST_PREY_MESSAGE = "Your falcon has left its prey. You see it heading back toward the falconer.";
-// The yellow arrow over the falcon with its catch (Wiki, Falconry; rsprox 920669, rev 243, t5812/t5818):
-// current_hint_arrow 5, a reset and the NPC arrow with the catch line, before the falcon is drawn (the
-// client resolves the NPC index each frame); 0 and a reset when it is retrieved.
+// The yellow arrow over the falcon with its catch (Wiki, Falconry; rsprox rev 242 ee08cc19 t17495,
+// rev 243 00650d2d t4967 / 920669 t5812): current_hint_arrow 5, a reset, the NPC arrow, overlay timer
+// script 5471, sound 528, and the spam catch line on the catch tick; 0, reset, sound 2581, and the spam
+// retrieve line when retrieved.
 const CATCH_MESSAGE = "The falcon successfully swoops down and captures the kebbit.";
-// rsprox 920669 (rev 243): the fur and bones fit (t5818), or the pack is full and nothing is given (t6067).
+const MISS_MESSAGE = "The falcon swoops down on the kebbit, but just misses catching it.";
+// rsprox rev 242 ee08cc19 t17501, rev 243 00650d2d t4975 / 920669 t5818 & t6067.
 const RETRIEVE_MESSAGE = "You retrieve the falcon as well as the fur of the dead kebbit.";
 const RETRIEVE_EMPTY_MESSAGE = "You retrieve the falcon.";
 const HINT_ARROW_VARBIT = "current_hint_arrow";
 const HINT_ARROW_NPC = 5;
+const FALCON_OVERLAY_SCRIPT = 5471; // add_overlaytimer_npc: npc_uid, type, ticks, colour, 1
+const FALCON_OVERLAY_TYPE = 4;
+const FALCON_OVERLAY_TICKS = 109;
+const FALCON_OVERLAY_COLOUR = 2031427;
+// 10/10 natural unretrieved expiries in rev 243 normal-world captures (6358fd9e t12426->t12527, etc.).
+const FALCON_EXPIRY_TICKS = 101;
+// Live first-person falconry sounds (rev 242 ee08cc19 & rev 243 00650d2d): hunting_falcon_fly (2633)
+// and hunting_falcon_swoop (2634) on launch, kebbit_hit (528) on catch, pick (2581) on retrieve.
+const FALCON_LAUNCH_FLY_SOUND = 2633;
+const FALCON_LAUNCH_SWOOP_SOUND = 2634;
+const FALCON_CATCH_SOUND = 528;
+const FALCON_RETRIEVE_SOUND = 2581;
 const NO_SPACE_MESSAGE = "You'll need to clear some space in your pack to catch this impling without a jar.";
 // A barehanded butterfly or moth (rsprox captures 95, 1634, 3279, 4051) or one netted without a jar
 // (capture 1001961, rev 242): the grab or throw, the creature's out-of-hands graphic and sound 7870
@@ -60,19 +75,16 @@ const JARRED_MOTH_MESSAGE = "You catch the creature in a jar.";
 // Ours: clicking again throws the net no sooner than this after the last throw.
 const NET_THROW_TICKS = 2;
 const lastNetThrow = new WeakMap();
-// The falcon's own graphics (cache gamevals falcon_launch_anim, falcon_travel_anim, falcon_hit_anim) with
-// the numbers rsprox capture 3414 records for the Falconry grounds' falconers: spotanim 918 at height 150
-// on the sender, then falcon_travel_anim 922 starting at client cycle 24 and flying 8 cycles per tile
-// (start height 150, angle 10, progress 64) locked on to the kebbit. On a kebbit the hit is spotanim 923 on
-// the kebbit, delayed to the projectile's end. The falconers use 918 and 927 whichever way the kebbit lies, so there is no
-// direction-picked graphic here.
+// The falcon's own graphics (cache gamevals falcon_launch_anim 918, falcon_travel_anim 922,
+// falcon_hit_anim 923) verified in first-person rev 242 ee08cc19 & rev 243 00650d2d: spotanim 918 at
+// height 150 on the player with seq human_falconer_attack (5162), falcon_travel_anim 922 starting at
+// cycle 24 and flying 8 cycles per tile (start height 150, end height 5, angle 10, progress 64) locked
+// on to the kebbit, and falcon_hit_anim 923 sent on the launch tick delayed to the projectile's end.
 const FALCON_LAUNCH_GRAPHIC = 918;
 const FALCON_TRAVEL_PROJECTILE = 922;
 const FALCON_HIT_GRAPHIC = 923;
 const FALCON_LAUNCH_CYCLES = 24;
 const FALCON_CYCLES_PER_TILE = 8;
-// falcon_hit (seq 5200) is 26 client cycles long.
-const FALCON_HIT_CYCLES = 26;
 const FALCON_START_HEIGHT = 150;
 const FALCON_END_HEIGHT = 5;
 const FALCON_ANGLE = 10;
@@ -132,56 +144,63 @@ function dialogueLend(event) {
   event.end = true;
 }
 
+function spam(player, text) {
+  player.getPacketSender().sendTypedMessage(H.core.ChatType.SPAM, text);
+}
+
+function sendFalconOverlayTimer(player, falcon) {
+  const index = falcon.getIndex?.() ?? 0;
+  const npcUid = ((falcon.getId() << 16) | (index & 0xFFFF)) >>> 0;
+  player.getPacketSender().sendClientScript(
+    FALCON_OVERLAY_SCRIPT,
+    npcUid,
+    FALCON_OVERLAY_TYPE,
+    FALCON_OVERLAY_TICKS,
+    FALCON_OVERLAY_COLOUR,
+    1,
+  );
+}
+
+function cancelFlight(player) {
+  const flight = flights.get(player);
+  if (!flight) return;
+  flights.delete(player);
+  if (H.reserved.get(flight.npc) === flight.reservation) H.reserved.delete(flight.npc);
+}
+
 function catchFalcon(player, npc, def) {
   const I = H.core.ItemIdentifiers;
+  if (!active(player) || player.busy() || H.actions.has(player)) return;
   if (!hasFalcon(player)) { player.sendMessage("Borrow a falcon from Matthias first."); return; }
-  if (falcons.has(player) || player.getEquipment().get(H.core.Equipment.WEAPON_SLOT).getId() !== I.FALCONERS_GLOVE_2) {
+  if (falcons.has(player) || flights.has(player) || returning.has(player)
+    || player.getEquipment().get(H.core.Equipment.WEAPON_SLOT).getId() !== I.FALCONERS_GLOVE_2) {
     player.sendMessage("Retrieve your falcon before sending it out again."); return;
   }
   if (!requireLevel(player, def.level) || !nearby(player, npc, 8) || !available(npc)) return;
-  const reservation = { player };
-  H.reserved.set(npc, reservation);
-  const cancel = () => { if (H.reserved.get(npc) === reservation) H.reserved.delete(npc); if (hasFalcon(player) && !returning.has(player)) gloves(player, I.FALCONERS_GLOVE_2); };
-  // The farther the kebbit, the longer the falcon flies (Wiki: running up to it shortens the travel). The catch
-  // resolves on the last tick that starts before the projectile lands; the hit graphic covers the rest.
+  player.getSkillManager().stopSkillable();
+  H.players.add(player);
+  // Flight runs independently of player movement (OSRS Wiki 19 Aug 2026 Summer Sweep Up). Live rolls the
+  // catch on the launch tick and resolves at floor(cycles / 30) + 1 ticks for both catches (arrival) and
+  // misses (returnCycles), including distance-4 misses where returnCycles === 120 -> 5 ticks (c998521c, 9471df2d).
   const from = player.getLocation().clone(), to = npc.getLocation().clone();
   const arrival = H.core.Projectile.arrivalCycles(from, npc, FALCON_LAUNCH_CYCLES, FALCON_CYCLES_PER_TILE);
-  const ticks = Math.max(1, Math.floor(arrival / 30));
-  const hitDelay = Math.max(0, arrival - ticks * 30);
-  const hitTicks = Math.ceil((hitDelay + FALCON_HIT_CYCLES) / 30);
-  // Live rolls the catch on the launch tick and sends the miss's out-and-back pair then (rsprox
-  // 1001530, rev 242), so the outcome is known before the bird is drawn on its way.
-  let hit = false;
-  if (!begin(player, ticks, ANIM.FALCON, () => {
-    H.reserved.delete(npc);
-    if (!hasFalcon(player) || !available(npc) || !nearby(player, npc, 8) || !requireLevel(player, def.level)) { cancel(); return; }
-    if (!hit) {
-      cancel(); player.sendMessage("The kebbit evades your falcon."); return;
-    }
-    const falcon = H.api.spawnNpc({ id: def.falcon, x: npc.getLocation().getX(), y: npc.getLocation().getY(),
-      z: npc.getLocation().getZ(), wanderRadius: 0, owner: player, ownerOnly: true });
-    if (!falcon) { cancel(); return; }
-    if (player.getPrivateArea()) falcon.setArea(player.getPrivateArea());
-    falcon.getMovementQueue().setBlockMovement(true);
-    falcon.untargetable = true;
-    // The falcon strikes first (its hit graphic), then settles on the prey and can be retrieved.
-    falcon.setVisible(false);
-    const state = { falcon, player, def, due: H.tick + 100, appearAt: H.tick + hitTicks };
-    falcons.set(player, state); caught.set(falcon, state);
-    npc.performGraphic(H.core.Graphic.delayed(FALCON_HIT_GRAPHIC, hitDelay));
-    hide(npc, 10, hitTicks);
-    pointAtFalcon(state);
-    player.sendMessage(CATCH_MESSAGE);
-  }, cancel)) { cancel(); return; }
-  hit = chance(player, def);
+  const hit = chance(player, def);
+  const sender = player.getPacketSender();
+  player.performAnimation(new H.core.Animation(ANIM.FALCON));
   gloves(player, I.FALCONERS_GLOVE);
   player.performGraphic(H.core.Graphic.delayed(FALCON_LAUNCH_GRAPHIC, 0, FALCON_START_HEIGHT));
+  sender.sendSound(FALCON_LAUNCH_FLY_SOUND, 1, 0);
+  sender.sendSound(FALCON_LAUNCH_SWOOP_SOUND, 1, 0);
   if (hit) {
+    const reservation = { player };
+    H.reserved.set(npc, reservation);
     new H.core.Projectile(from, to, npc, FALCON_TRAVEL_PROJECTILE, FALCON_LAUNCH_CYCLES, arrival,
       FALCON_START_HEIGHT, FALCON_END_HEIGHT, player.getPrivateArea()).withAngle(FALCON_ANGLE).withProgress(FALCON_PROGRESS).sendProjectile();
+    npc.performGraphic(H.core.Graphic.delayed(FALCON_HIT_GRAPHIC, arrival));
+    flights.set(player, { npc, def, area: player.getPrivateArea(), due: H.tick + Math.floor(arrival / 30) + 1, reservation });
   } else {
     const returnCycles = missFlight(from, to, player, arrival);
-    returning.set(player, H.tick + Math.ceil(returnCycles / 30));
+    returning.set(player, H.tick + Math.floor(returnCycles / 30) + 1);
   }
 }
 
@@ -226,7 +245,8 @@ function retrieve({ player, npc }) {
   if (!npc.isVisible() || !nearby(player, npc)) return true;
   begin(player, 1, ANIM.PICKUP, () => {
     if (caught.get(npc) !== state) return;
-    player.sendMessage(collect(player, npc, state.def) ? RETRIEVE_MESSAGE : RETRIEVE_EMPTY_MESSAGE);
+    spam(player, collect(player, npc, state.def) ? RETRIEVE_MESSAGE : RETRIEVE_EMPTY_MESSAGE);
+    player.getPacketSender().sendSound(FALCON_RETRIEVE_SOUND, 1, 0);
     xp(player, state.def.xp, "falconry", state.def.npc);
     removeFalcon(state);
   });
@@ -405,7 +425,7 @@ function catchImpling(player, npc, npcId, def) {
   const net = [I.INSECT_NET, I.MAGIC_INSECT_NET].includes(weapon);
   const jarred = player.getInventory().contains(I.IMPLING_JAR);
   const puro = inPuroPuro(player);
-  if (!jarred && (net || puro)) { player.sendMessage(NO_JAR_MESSAGE); return; }
+  if (!jarred && puro) { player.sendMessage(NO_JAR_MESSAGE); return; }
   const required = net ? def.level : def.hands;
   if (level(player) < required) {
     player.sendMessage(`You need a Hunter level of at least ${required} to catch this impling${net ? "" : " barehanded"}.`);
@@ -582,7 +602,7 @@ function rewards(player, def) {
     EARTH: [["MEDIUM", 100]], ESSENCE: [["MEDIUM", 50]], ECLECTIC: [["MEDIUM", 25]], NATURE: [["HARD", 100]],
     MAGPIE: [["HARD", 50]], NINJA: [["HARD", 25]], DRAGON: [["ELITE", 50]], CRYSTAL: [["ELITE", 50]] };
   for (const [tier, denominator] of clues[def.key] ?? []) {
-    const id = I[`${C.questComplete(player, "x_marks_the_spot") ? "SCROLL_BOX" : "CLUE_SCROLL"}_${tier}_`];
+    const id = C.clueItem(player, I[`CLUE_SCROLL_${tier}_`]);
     // Content may make the jar's clue likelier ("hunter:impling-clue-chance", a league relic): 1 in `oneIn`.
     const chance = { player, impling: def.key, tier: tier.toLowerCase(), oneIn: denominator };
     H.api.emitCustomEvent("hunter:impling-clue-chance", chance);
@@ -597,7 +617,11 @@ function rewards(player, def) {
 
 /** Receipt events follow the successful exchange, including unjarred catches. */
 function receivedRewards(player, def, result) {
-  for (const [itemId] of result) H.api.emitCustomEvent("hunter:impling-reward", { player, impling: def.key, itemId });
+  for (const [itemId, amount] of result) {
+    H.api.emitCustomEvent("hunter:impling-reward", { player, impling: def.key, itemId });
+    // The crystal impling's elven signet, and a lucky impling's clue items (Wiki: they fill their slots).
+    H.api.emitCustomEvent("collection-log:obtain", { player, itemId: H.core.ItemDefinition.forId(itemId)?.unNote?.() ?? itemId, amount });
+  }
 }
 
 function loot(event) {
@@ -635,28 +659,54 @@ function login({ player }) {
 }
 
 function process() {
-  for (const [player, due] of returning) {
-    if (H.tick < due) continue;
-    returning.delete(player);
-    if (hasFalcon(player)) gloves(player, H.core.ItemIdentifiers.FALCONERS_GLOVE_2);
-  }
-  for (const state of caught.values()) {
-    if (state.appearAt !== undefined && H.tick >= state.appearAt && state.falcon.isRegistered()) {
-      state.falcon.setVisible(true);
-      state.appearAt = undefined;
-    }
-    if (H.tick < state.due && state.falcon.isRegistered()) continue;
-    if (H.tick >= state.due) state.player.sendMessage(LOST_PREY_MESSAGE);
-    removeFalcon(state);
-  }
   for (const player of gloved) {
     const p = player.getLocation();
     if (!hasFalcon(player)) gloved.delete(player);
     else if (p.getZ() !== 0 || p.getX() < 2360 || p.getX() > 2399 || p.getY() < 3570 || p.getY() > 3620) cleanup({ player });
   }
+  const I = H.core.ItemIdentifiers;
+  for (const [player, flight] of flights) {
+    if (H.tick < flight.due) continue;
+    flights.delete(player);
+    const { npc, def, area, reservation } = flight;
+    if (H.reserved.get(npc) === reservation) H.reserved.delete(npc);
+    const restoreGlove = () => { if (hasFalcon(player)) gloves(player, I.FALCONERS_GLOVE_2); };
+    if (!active(player) || !hasFalcon(player) || player.getPrivateArea() !== area
+      || !npc.isRegistered() || !npc.isVisible() || npc.getHitpoints() <= 0 || npc.isDyingFunction() || H.hidden.has(npc)) {
+      restoreGlove();
+      continue;
+    }
+    const falcon = H.api.spawnNpc({ id: def.falcon, x: npc.getLocation().getX(), y: npc.getLocation().getY(),
+      z: npc.getLocation().getZ(), wanderRadius: 0, owner: player, ownerOnly: true });
+    if (!falcon) { restoreGlove(); continue; }
+    if (area) falcon.setArea(area);
+    falcon.getMovementQueue().setBlockMovement(true);
+    falcon.untargetable = true;
+    const state = { falcon, player, def, due: H.tick + FALCON_EXPIRY_TICKS };
+    falcons.set(player, state); caught.set(falcon, state);
+    hide(npc, 10, 0);
+    pointAtFalcon(state);
+    sendFalconOverlayTimer(player, falcon);
+    player.getPacketSender().sendSound(FALCON_CATCH_SOUND, 1, 0);
+    spam(player, CATCH_MESSAGE);
+  }
+  for (const [player, due] of returning) {
+    if (H.tick < due) continue;
+    returning.delete(player);
+    if (active(player) && hasFalcon(player)) {
+      gloves(player, I.FALCONERS_GLOVE_2);
+      spam(player, MISS_MESSAGE);
+    }
+  }
+  for (const state of caught.values()) {
+    if (H.tick < state.due && state.falcon.isRegistered()) continue;
+    if (H.tick >= state.due) state.player.sendMessage(LOST_PREY_MESSAGE);
+    removeFalcon(state);
+  }
 }
 
 function cleanup({ player }) {
+  cancelFlight(player);
   returning.delete(player);
   const state = falcons.get(player);
   if (state) removeFalcon(state);

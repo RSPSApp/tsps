@@ -47,6 +47,7 @@ const { Skill } = require("../../src/main/typescript/elvarg/game/model/Skill");
 const { PluginManager } = require("../../src/main/typescript/elvarg/plugins/PluginManager");
 const { DialogueChainBuilder } = require("../../src/main/typescript/elvarg/game/model/dialogues/builders/DialogueChainBuilder");
 const { NpcDialogue } = require("../../src/main/typescript/elvarg/game/model/dialogues/entries/impl/NpcDialogue");
+const { commonCondition } = require("./npcdialogues/CommonConditions.NpcDialogues");
 const { PlayerDialogue } = require("../../src/main/typescript/elvarg/game/model/dialogues/entries/impl/PlayerDialogue");
 const { ActionDialogue } = require("../../src/main/typescript/elvarg/game/model/dialogues/entries/impl/ActionDialogue");
 const { ItemStatementDialogue } = require("../../src/main/typescript/elvarg/game/model/dialogues/entries/impl/ItemStatementDialogue");
@@ -187,7 +188,8 @@ const FEMALE_ADDRESS_WORDS = new Set([
 
 /** The gender an alternative addresses, or null when it addresses neither or both. */
 function genderedForm(text) {
-  const words = String(text).toLowerCase().match(/[a-z']+/g) ?? [];
+  // "He's", "Sir's": the word without its ending.
+  const words = (String(text).toLowerCase().match(/[a-z']+/g) ?? []).map((word) => word.replace(/'s$/, ""));
   const male = words.some((word) => MALE_ADDRESS_WORDS.has(word));
   const female = words.some((word) => FEMALE_ADDRESS_WORDS.has(word));
   return male === female ? null : male ? "male" : "female";
@@ -218,6 +220,12 @@ function formatPlayerText(text, player) {
     const parts = body.split("/").map((part) => part.trim());
     return parts.length < 2 ? whole : pickAlternative(parts, name, pronouns) ?? whole;
   });
+}
+
+/** The first of `pages` that `accept`s and has `wanted`: by the index's variant list, then by the dump's own variants. */
+function findVariantPage(data, pages, wanted, accept) {
+  return pages.find((entry) => accept(entry) && entry.variants.includes(wanted))
+    ?? pages.find((entry) => accept(entry) && Object.hasOwn(data[entry.page]?.variants ?? {}, wanted));
 }
 
 /**
@@ -812,7 +820,8 @@ function startDialogue(api, event, steps, branches = {}, context = {}) {
     PluginManager.emitNpcDialogueCondition({
       player, npc: event.npc, npcId, definition, pages: context.pages, playing: context.playing,
       text: step.text, stepId: step.id,
-    }) ?? combatLevelCondition(player, step.text) ?? skillLevelCondition(player, step.text);
+    }) ?? combatLevelCondition(player, step.text) ?? skillLevelCondition(player, step.text)
+      ?? commonCondition(api, player, context.playing?.page, step.id, step.text);
 
   // "shows other/previous/initial options" ({{tact|other}} etc.) replays a menu
   // that has already been shown. "previous2/3" walk further back, "initial" is
@@ -1596,6 +1605,8 @@ function startDialogue(api, event, steps, branches = {}, context = {}) {
               const open = packets.getChatboxGroupId?.() ?? -1;
               if (open >= 0) packets.closeInterface(open);
               startChain(idle);
+              // Let the caller recognise this exact pause until the conversation moves on.
+              message.box.onPause?.(waiting);
               api.core.TaskManager.submit(new api.core.CountdownTask(player, pause, () => {
                 if (cancelled || manager.getCurrent?.() !== waiting) return;
                 run(rest, currentRecord);
@@ -1907,8 +1918,11 @@ module.exports = {
           const page = wantedPage
             ? pages.find((entry) => entry.page === wantedPage)
             // The id index sometimes slugifies a variant differently from the dump
-            // (drops words), so fall back to whichever page actually has it.
-            : pages.find((entry) => entry.variants.includes(wanted)) ?? pages.find((entry) => Object.hasOwn(data[entry.page]?.variants ?? {}, wanted));
+            // (drops words), so fall back to whichever page actually has it. A bare variant name
+            // looks at the NPC's ordinary pages before its seasonal-event ones: the index lists the
+            // Cook's 2019 Birthday event "starting-off" ahead of Cook's Assistant's.
+            : findVariantPage(data, pages, wanted, (entry) => data[entry.page]?.activation !== "explicit")
+              ?? findVariantPage(data, pages, wanted, () => true);
           if (page) {
             const record = data[page.page];
             // Flat pages hold `steps` directly (no variants); use their default.

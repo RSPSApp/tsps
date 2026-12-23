@@ -4,7 +4,7 @@
  * number its equipped level gives in the cache (Fragments.equippedValue), each set with its tier
  * (Fragments.setTier). They hear the skills' own events: `skills:produced` and
  * `skills:actions-per-cycle` (the make-X loops, by `kind`), `herblore:mix`, `runecrafting:success`,
- * `construction:materials`, `magic:enchant-pieces`, `magic:spell-batch`, `magic:alchemy-policy`,
+ * `runecrafting:ourania-weights`, `construction:materials`, `magic:enchant-pieces`, `magic:spell-batch`, `magic:alchemy-policy`,
  * and `league:fragment-tick` for Unchained Talent's boost.
  */
 const Common = require("./Common.LeagueMode");
@@ -211,7 +211,17 @@ function unchainedTalent({ player }) {
   else boosted.delete(player);
 }
 
+/** Rune Escape: the Ourania Altar drops mind runes, then body, then elemental by level (Wiki); the rest keep their odds. */
+function runeEscape(request) {
+  const { fragment, runesByLevel } = effects().runeEscape;
+  const level = request?.player ? Fragments.equippedLevel(request.player, fragment) : 0;
+  if (level <= 0) return;
+  const runes = runesByLevel.slice(0, level).flat();
+  request.weights = request.weights.map((weight, index) => (runes.includes(request.runes[index]) ? 0 : weight));
+}
+
 module.exports = function attach(api) {
+  api.onCustomEvent("runecrafting:ourania-weights", runeEscape);
   api.onCustomEvent("skills:actions-per-cycle", allAtOnce);
   api.onCustomEvent("skills:produced", produced);
   api.onCustomEvent("herblore:mix", mix);

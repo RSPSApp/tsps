@@ -198,6 +198,7 @@ The fix to the version pairing above, on the 60 spawns it affected (32 Wiki page
 - **The id corrected** (the place was right, the version wasn't): Maisa in Sophanem (11474), a gnome traveller, Zanaris's grey and light-grey sheep (swapped), Queen Zyanyi Arkan on her throne (14296), four of the Knights of Varlamore, Furia Tullus (the royal servant), Primio in Civitas (12889), the Darkfrost workers and seers (swapped), Ikniu, the chameleons, two Aranei scouts (swapped), Forebearer Janus at his home (the civilian, 14241).
 - **Azzanadra's surface pin removed:** the Wiki's map for ghostly Azzanadra (730) pins him at 3233,2889, by the pyramid's southern tunnel, where he never stands. He exists inside the altar room as the cache multinpc 1973 at 3233,9317, shown per player at Desert Treasure I stages 13-14 (`npc-spawns.json`). The exterior row was removed and 730 is skipped in `npc-spawn-sync.json`, so a rerun does not add it back.
 - **The Hunter Guild:** the *Injured hunter* (12931) is the quest's version; Guild Hunter Fox stands there after *At First Light*. He is spawned as the multinpc live uses, `afl_hunter_fox_normal` (13422), which each player's client shows as 13426 from stage 11 and hides before it (the user's rev 243 capture, tick 1476). In live OSRS he walks within about 2 tiles (13 recordings), so `wanderRadius` 2.
+- **Blackjack seller (Pollnivneach):** `wanderRadius` 1. Four recordings have him at his stall (3351,2971), once stepping to (3352,2972) (rsprox 3170).
 - **Boulders (Viyeldi caves, Legends' Quest):** the three *Boulder* (3967) rows have `wanderRadius` 0. In the user's rev 243 recording they stay at (2373,4692), (2386,4689) and (2392,4678) and never walk.
 - **Elemental rocks (Elemental Workshop):** the 47 *Elemental rock* (1368) rows have `wanderRadius` 0. A mined one becomes the earth elemental in place (ElementalWorkshopI.Quest.js), and in the user's rev 242 Elemental Workshop I recording the rocks are added 75 times and never walk.
 - **Quest stages removed:** Attala and the builder at the Ralos' Rise camp (in Cam Torum after *Perilous Moons*, where they already are); Antos, Shas and Etz injured; Forebearer Janus as a cultist, captured and bound; Furia Tullus as a cultist; Junior Jim's "limbo".
@@ -457,6 +458,13 @@ tick of its first `add` there. Recordings are normal worlds unless marked.
   (`rsprox:RFD-Finish`), in the Lumbridge dining room. The user's RFD-Finish recording (revision 243.1, indexed as
   243/930084) adds her at 3212,3226 (tick 66), 3209,3226 (326) and 3209,3225 (616). See
   [Recipe for Disaster](quests/recipe-for-disaster/README.md).
+- **Pollnivneach, The Feud (#9007):** nine rows now hold the multinpc parent live adds, on the tiles they had, in place of the
+  bare visible NPC, and one row is new; all with `wanderRadius` 0. Recording 243/930113 adds each parent (tick of its first
+  `add`): Ali the Operator 11888 (630), Ali the Camel 11884 (442) and 11885 (443), Ali the Hag 11880 (376), Ali the Camel Man
+  11877 (430), Ali the Kebab seller 11875 (426), Ali the Snake Charmer 11882 (438), Drunken Ali 11871 (436) and Ali The barman
+  11873 (437). The Operator, camels, hag, camel man, kebab seller and barman wander a few tiles there; ours stand still, as
+  before. New: the second Menaphite Leader `feud_menap_boss2` (6137) at 3334,2956 (4658), beside the first, 6136 (4508), whose
+  row was already there. See [The Feud](quests/the-feud/README.md).
 - **Wandering dogs (#7698):** nine rows, one multinpc per lost dog: Border Collie (16399), Corgi (16401), Greyhound
   (16403), Samoyed (16405), Bernese Mountain Dog (16407), Shiba (16409) and Yorkie (16413) from normal-world recordings of
   revisions 241-243 and their Wiki rectangles, Chihuahua (16397) and Husky (16411) from their Wiki rectangles alone. Each
@@ -481,3 +489,25 @@ west, east and north sides; the ruby harvests' 10 is half the widest single crea
 242 recordings. The engine has only a square radius, and the ground south of the area is mostly wall (y 3390-3391), so
 on that side 10 adds only a few open tiles on y 3391 (x 2973-2977, 2981-2982 and 2985); 9 already reached row 3392,
 and no recording goes south of z 3393. Details and recordings: [npc-spawn-captures.md](npc-spawn-captures.md).
+
+## Scorpion Catcher's third scorpion
+
+The Edgeville Monastery's quest scorpion (`questscorpionc`, 5230) stays at 3058,3488,1, the Wiki's tile, in the bedroom north of
+the ladder, with `wanderRadius` 4. Every recording that shows it (`rsprox:469,1517,3131,920598,923357`, all normal worlds) keeps it
+on x 3055-3059, y 3484-3492, four tiles north and south of that tile. 232/03131 watches it for over 850 ticks (from 14144), up to the
+bedroom's far wall (3059,3492) and never through the shut door at 3058,3485. In 243/920598 (3059,3485, tick 1228) and 243/923357
+(3055,3484, tick 977) it is in the ladder's own room as the player climbs up: it walks through the door while somebody has left it
+open, as the Wiki says of the two rooms. The old radius of 3 reached neither end.
+
+## Brundt on the Island of Stone
+
+One row's id is set by hand: Brundt the Chieftain at 2466,4010 is `vikingexile_brundt_island_multi` (9269), as recorded
+(rsprox 227/01768 t3705, shown there as 9267), not its visible form 9267. Varbit 9459 shows 9267 (Talk-to) at 85-99 and 9268 (Talk-to,
+Collect) at 100-115, and hides him otherwise. See [Quest item retrieval services](gravestones.md#quest-item-retrieval-services).
+
+## The King's Ransom jury
+
+The *Jury* (`kr_jury_dummy`, 4334) at 1815,4272 has `wanderRadius` 0. It is the unseen dummy that speaks for the seated jury
+(locs 25944-25947 around it): "Why, that's a very good argument." appears over the jury box in the trial of
+[this playthrough](https://youtu.be/CjuSY543Scc?t=304). With the default radius it walked the courtroom and took the remark with it.
+No recording of the trial was found (rsprox.net, 2026-12-21), so that it stands still is read from that video and from where it is placed.

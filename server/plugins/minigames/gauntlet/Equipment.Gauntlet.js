@@ -3,6 +3,7 @@
 // The Gauntlet stores carried items, including for Ultimate Ironmen (Wiki: The Gauntlet).
 // A full stall holds item transfers until each snapshot's save has actually finished writing.
 const Shared = require("./Shared.Gauntlet");
+const { besideInventory, hold } = require("../../interface/WindowItems");
 const ESCROW_ATTRIBUTE = "gauntlet:equipment-escrow";
 const LEGACY_ECHO_ATTRIBUTE = "gauntlet:echo-equipment-escrow";
 const pending = new WeakMap();
@@ -34,13 +35,13 @@ function lock(player, held) {
   else { locked.delete(player); player.getCombat().releaseFullStall(); }
 }
 
-/** save() only queues a snapshot; flush() is the backend's durable-write/error boundary. */
+/** save() only queues a snapshot; flush(player) is the backend's durable-write/error boundary for them. */
 function commit(player, done, failed) {
   try {
     const persistence = Shared.core().GameConstants.PLAYER_PERSISTENCE;
     if (!persistence?.flush) throw new Error("Gauntlet item storage requires durable player persistence");
     persistence.save(player, "gauntlet-equipment");
-    const write = persistence.flush();
+    const write = persistence.flush(player);
     if (write?.then) write.then(done).catch(failed);
     else done(); // Synchronous persistence implementations (the in-process fixture).
   } catch (error) { failed(error); }
@@ -80,8 +81,19 @@ function begin(run, enter) {
   });
 }
 
-/** Restore by replacement, never addition, so a saved recovery can be retried without duplication. */
-function recover(player) {
+/** What the player came by since the save the escrow is from: all they have now that no run hands out. */
+function ownSince(player) {
+  const kit = require("./Items.Gauntlet").allItemIds();
+  return [...player.getInventory().getValidItems(), ...player.getEquipment().getValidItems(), ...besideInventory(player)]
+    .filter(item => !kit.has(item.getId())).map(item => item.clone());
+}
+
+/**
+ * Restore by replacement, never addition, so a saved recovery can be retried without duplication.
+ * At a `login` the player may have been on other worlds since: what they came by there stays theirs,
+ * and they are moved to the lobby only from where a run left them (`move`).
+ */
+function recover(player, { login = false, move = true } = {}) {
   const inFlight = pending.get(player);
   if (inFlight) { inFlight.cancelled = true; return true; }
   const key = player.getAttribute(ESCROW_ATTRIBUTE) ? ESCROW_ATTRIBUTE : LEGACY_ECHO_ATTRIBUTE;
@@ -95,14 +107,21 @@ function recover(player) {
     return true;
   }
   if (escrow.stored !== false) {
+    const own = login ? ownSince(player) : [];
+    // Emptied before a window closes: what it holds is the run's, and goes with the rest.
+    Shared.clearItems(player);
+    Shared.api().emitCustomEvent("price-checker:close", { player });
+    // The same, as a save kept it beside the inventory (PlayerSave).
+    player.setAttribute("inventory:window-items", null);
     player.getInventory().setItems(inventory).refreshItems();
     player.getEquipment().setItems(equipment).refreshItems();
+    hold(player, own); // What has no room waits beside the inventory, until the recovery is saved.
     player.resetAttributes(); // Combat interface, bonuses and appearance must use the restored gear.
     lock(player, true); // resetAttributes releases movement; the recovery write is still pending.
   }
   player.setAttribute(key, null);
   player.setAttribute(require("./RunState.Gauntlet").ATTR_RUN, null);
-  player.moveTo(Shared.loc(Shared.LOBBY));
+  if (move) player.moveTo(Shared.loc(Shared.LOBBY));
   pending.set(player, { entering: false });
   const shape = () => JSON.stringify([snapshot(player.getInventory()), snapshot(player.getEquipment())]);
   let savedShape = shape();
@@ -115,12 +134,13 @@ function recover(player) {
     }
     pending.delete(player);
     lock(player, false);
+    if (login && player.isRegistered?.() !== false) Shared.api().emitCustomEvent("window-items:return", { player });
   };
   const saveFailed = error => {
     pending.delete(player);
-    // The write may have succeeded before another write failed. Keep the idempotent record
-    // and the transfer lock either way; a reconnect can safely replace these same slots again.
-    player.setAttribute(key, escrow);
+    // The write may have succeeded before another write failed. Keep the record and the transfer lock
+    // either way. What is carried now is the recovered whole, so a reconnect leaves it as it is.
+    player.setAttribute(key, { ...escrow, stored: false, inventory: snapshot(player.getInventory()), equipment: snapshot(player.getEquipment()) });
     failed(player, error);
   };
   commit(player, finish, saveFailed);
@@ -145,9 +165,55 @@ function entered(run) {
   lock(run.player, false);
 }
 
+/**
+ * A save taken during a run (an autosave, a crash, a restart) holds the player's own things and
+ * levels, standing in the lobby, as recover() would leave them, instead of the run's kit with theirs
+ * put aside. The save is then whole by itself, whether or not the plugin is on when it is next loaded.
+ * The live player is not touched. A save from before this still holds the escrow, for recover().
+ * Before the kit replaces their things (`stored` false) the save already has them, and is left as it is.
+ */
+function snapshotSave({ player, save }) {
+  const key = player.getAttribute(ESCROW_ATTRIBUTE) ? ESCROW_ATTRIBUTE : LEGACY_ECHO_ATTRIBUTE;
+  const escrow = player.getAttribute(key);
+  if (!escrow || escrow.stored === false) return;
+  const inventory = decode(escrow.inventory, player.getInventory().getItems().length);
+  const equipment = decode(escrow.equipment, player.getEquipment().getItems().length);
+  if (escrow.version !== 1 || !inventory || !equipment) return; // Kept as it is, for assistance.
+  save.setInventory(inventory);
+  save.setEquipment(equipment);
+  // The rest is what recover()'s resetAttributes gives back.
+  const { Skill, SkullType } = Shared.core();
+  const skills = save.getSkills();
+  for (const skill of Skill.values()) skills.level[skill.getIndex()] = player.getSkillManager().getRestingLevel(skill);
+  save.setRunEnergy(100);
+  save.setHasVengeance(false);
+  save.setPoisonDamage(0);
+  save.setVenomed(false);
+  save.lastVenomDamage = undefined;
+  save.setPoisonImmunityTimer(0);
+  save.poisonClock = undefined;
+  save.setSkullTimer(0);
+  save.setSkullType(SkullType.WHITE_SKULL);
+  save.setPosition(Shared.loc(Shared.LOBBY));
+  const attributes = { ...(save.attributes ?? {}) };
+  delete attributes[key];
+  delete attributes[require("./RunState.Gauntlet").ATTR_RUN];
+  save.attributes = attributes;
+}
+
 function refuseTransfer(event) {
   if (event.action === "bonus") return; // Equipment-stat reads never move an item.
   if (locked.has(event.player) || locked.has(event.target)) event.allow = false;
+}
+/** The Grand Exchange stays shut from the entry until the player's own things are back. */
+function exchangeEntry(event) {
+  if (locked.has(event.player) || has(event.player) || require("./RunState.Gauntlet").runOf(event.player)) event.allow = false;
+}
+/** Shops stay shut from the entry until the player's own things are back, as the Grand Exchange does. */
+function shopsInRun(event) {
+  if (!(locked.has(event.player) || has(event.player) || require("./RunState.Gauntlet").runOf(event.player))) return;
+  event.allow = false;
+  if ("message" in event) event.message = "You can't open shops here.";
 }
 function blockWidget(event) {
   if (locked.has(event.player)) event.handled = true;
@@ -158,13 +224,17 @@ function register(api) {
   api.onCanBank(refuseTransfer);
   api.onCanBankItem(refuseTransfer);
   api.onCanShop(refuseTransfer);
+  api.onCanShop(shopsInRun);
+  api.onCustomEvent("custom-shops:can-open", shopsInRun);
   api.onCanTrade(refuseTransfer);
   api.onCanEquip(refuseTransfer);
   api.onCanUnequip(refuseTransfer);
   api.onCanUseItem(refuseTransfer);
   api.onCustomEvent("player:widget-action", blockWidget);
+  api.onCustomEvent("grand-exchange:can-open", exchangeEntry);
+  api.onCustomEvent("persistence:snapshot", snapshotSave);
 }
 
-function hold(player) { lock(player, true); }
+function holdPlayer(player) { lock(player, true); }
 
-module.exports = { ESCROW_ATTRIBUTE, LEGACY_ECHO_ATTRIBUTE, snapshot, decode, has, begin, replace, recover, entered, hold, register };
+module.exports = { ESCROW_ATTRIBUTE, LEGACY_ECHO_ATTRIBUTE, snapshot, decode, has, begin, replace, recover, entered, hold: holdPlayer, snapshotSave, register };

@@ -29,7 +29,7 @@ const VARIANTS = {
   safe: "while-inside-the-maze-interacting-with-the-wall-safes",
   caught: "while-inside-the-maze-getting-caught-by-the-rogue-guards-hit-by-the-moving-spin-blade-obstacles-or-hit-by-any-other-less-dangerous-obstacles-except-for-the-contortion-bars",
   firstPendulum: "while-inside-the-maze-hit-by-the-first-pendulum",
-  jewel: "while-inside-the-maze-activating-the-mystic-jewel",
+  jewel: "while-inside-the-maze-activating-the-mystic-jewel-inside-the-maze",
 };
 
 class Run {
@@ -228,12 +228,13 @@ function left(player, logout) {
 /** A saved mid-run player comes back in the lobby; a fresh login is not in the maze. */
 function recoverOnLogin({ player }) {
   if (runOf(player)) return;
-  if (player.getAttribute(RETURN_ATTRIBUTE)) {
+  const away = Common.api().displacedAttribute(player, RETURN_ATTRIBUTE);
+  if (away || player.getAttribute(RETURN_ATTRIBUTE)) {
     player.setAttribute(RETURN_ATTRIBUTE, false);
     player.setAttribute(IN_MAZE_ATTRIBUTE, false);
     restore(player);
     removeMazeItems(player);
-    teleportLobby(player);
+    if (!away) teleportLobby(player);
   }
 }
 
@@ -247,7 +248,7 @@ function endOnLogout({ player }) {
 
 function attach(api) {
   api.persistAttribute(IN_MAZE_ATTRIBUTE, false);
-  api.persistAttribute(RETURN_ATTRIBUTE, false);
+  api.persistAttribute(RETURN_ATTRIBUTE, false, { boundToPlace: true });
   api.persistAttribute(ACCESS_ATTRIBUTE, false);
   api.persistAttribute(LAST_XP_ATTRIBUTE, null);
   api.onPlayerLogin(recoverOnLogin);

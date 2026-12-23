@@ -6,7 +6,8 @@
  * (used on them at or below the threshold). With the matching unlock (Gargoyle Smasher, Slug
  * Salter, Reptile Freezer, 'Shroom Sprayer) and the item in the inventory, the killing hit does
  * it on its own; an `equipped` item (the granite hammer) does it without the unlock; a brine
- * sabre kills rockslugs outright. Fungicide refills a spray.
+ * sabre kills rockslugs outright. Fungicide refills a spray. The kill is whoever's it was at the last
+ * damage, however long the item takes to come.
  */
 const DATA = require("../data/slayer-finishers.json");
 const Tasks = require("./Tasks.Slayer");
@@ -66,6 +67,7 @@ function finish(player, npc, finisher, item) {
   if (finisher.animation) player.performAnimation(new core.Animation(finisher.animation));
   player.sendMessage(finisher.finished);
   npc.setAttribute?.(FINISHED_ATTRIBUTE, true);
+  npc.getCombat?.()?.keepDamageCredit?.();
   npc.setHitpoints(0);
 }
 

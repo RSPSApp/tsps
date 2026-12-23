@@ -246,6 +246,7 @@ import { SpotAnimTypeLoader } from "../rs/config/spotanimtype/SpotAnimTypeLoader
 import { VarManager } from "../rs/config/vartype/VarManager";
 import { chatHistory, isOverheadChatFiltered } from "../rs/cs2/ChatHistory";
 import { addExaminePriceLine, EXAMINE_PRICE_ALCH_VARBIT, EXAMINE_PRICE_GE_VARBIT } from "./examinePrice";
+import { itemExamineText } from "./itemExamine";
 import { alchemyValues, guidePrice, itemPricesPending } from "../network/serverConnection/domain/itemPrices";
 import { FriendLoginUpdates, friendLoginNoticesShown } from "./chat/FriendLoginUpdates";
 import { Cs2Vm, ScriptArgMagic, type ScriptEvent, createScriptEvent } from "../rs/cs2/Cs2Vm";
@@ -6602,6 +6603,18 @@ export class OsrsClient {
                 );
                 break;
 
+            case LoginErrorCode.PROFILE_ERROR:
+                // Live's 24 is an error loading the profile. This server sends it for a character
+                // whose unsaved progress staff still have to restore (docs/player-saves.md).
+                this.loginState.loginIndex = LoginIndex.TRY_AGAIN;
+                this.loginState.setResponse(
+                    "",
+                    "Your character is being restored.",
+                    "Please contact staff.",
+                    "",
+                );
+                break;
+
             case LoginErrorCode.UNEXPECTED_RESPONSE:
                 this.loginState.loginIndex = LoginIndex.TRY_AGAIN;
                 this.loginState.setResponse(
@@ -8163,8 +8176,8 @@ export class OsrsClient {
         const itemId = item?.itemId ?? -1;
         if (!(itemId >= 0)) return false;
         try {
-            const examine = this.objTypeLoader?.load?.(itemId)?.examine;
-            if (typeof examine !== "string" || examine.length === 0 || examine === "null") {
+            const examine = itemExamineText(itemId, (id) => this.objTypeLoader?.load?.(id));
+            if (!examine) {
                 return false;
             }
             chatHistory.addMessage("game", examine);

@@ -57,6 +57,9 @@ function rings(player) {
   });
 }
 
+/** `spirit-trees:arrived` as the mushroom lands at a tree: live credits the Western Provinces task for it (234/3275 ticks 10113-10114). */
+const arrivedAt = (player, tree) => () => Common.api.emitCustomEvent("spirit-trees:arrived", { player, tree });
+
 /** The spirit trees' own menu; a pick teleports with the mushroom's cast. */
 function trees(player) {
   Common.api.emitCustomEvent("spirit-trees:menu", {
@@ -68,10 +71,22 @@ function trees(player) {
           return;
         }
         const location = new Common.core.Location(to[0], to[1], to[2] ?? 0);
-        Teleports.go(player, KEY, { label: name, location, wildernessLevel: SPIRIT_TREE_WILDERNESS_LEVEL }, { cast: mushroomCast() });
+        Teleports.go(player, KEY, { label: name, location, wildernessLevel: SPIRIT_TREE_WILDERNESS_LEVEL },
+          { cast: mushroomCast(), onArrival: arrivedAt(player, name) });
       },
     },
   });
+}
+
+/** The code of the fairy ring in the player's own house: its last destination is the house's portal, then on inside. */
+const HOUSE_CODE = "DIQ";
+const intoHouse = (player) => () => Common.api.emitCustomEvent("construction:fairy-ring-travel", { player });
+
+/** Last-destination; a spirit tree is remembered by its name, a fairy ring by its code. */
+function last(player) {
+  const label = player.getAttribute(Teleports.lastAttribute(KEY))?.label;
+  const tree = Teleports.ask("spirit-trees:destinations", { player }).some(({ name }) => name === label);
+  Teleports.goLast(player, KEY, { cast: mushroomCast(), onArrival: tree ? arrivedAt(player, label) : label === HOUSE_CODE ? intoHouse(player) : null });
 }
 
 /** The tool leprechauns, each named after the nearest fairy ring (ours: they have no names of their own). */
@@ -137,7 +152,7 @@ module.exports = function attach(api) {
   Teleports.attachMenu(api);
   api.onItemAction(effect.toolName, {
     Teleport: only(teleport),
-    "Last-destination": only((player) => Teleports.goLast(player, KEY, { cast: mushroomCast() })),
+    "Last-destination": only(last),
     "Fairy-Ring": only(rings),
     "Spirit-tree": only(trees),
     "Tool-leprechauns": only(tools),

@@ -241,6 +241,11 @@ function raidNotice(player, text) {
   player.getPacketSender().sendTypedMessage(core().ChatType.FRIENDS_CHAT_NOTIFICATION, text);
 }
 
+/** A line about the player's own action: live sends these as spam (rsprox captures, docs/chambers-of-xeric.md). */
+function spam(player, text) {
+  player.getPacketSender().sendTypedMessage(core().ChatType.SPAM, text);
+}
+
 /** Pink raid announcements (rsprox captures). */
 function raidMessage(player, text) {
   raidNotice(player, `<col=ef20ff>${text}</col>`);
@@ -597,7 +602,7 @@ module.exports = {
   bind, core, api,
   OUTSIDE, MOUNT_QUIDAMORTEM, OBJECT, NPC, INTERFACE, VARBIT, VARP, SCRIPT, BOARD_ROWS, MAX_RAIDERS,
   MAX_POINTS, PARTY_SKILLS, ATTR, OVERLAY_UID, MAIN_MODAL_UID, EVENT,
-  LAYOUT_POOL, LAYOUT_NAMES, isRaidItem, restoreStats, loc, inBox, onMount, cycle, later, repeat, statement, options, raidNotice, raidMessage, fadeMove, sound,
+  LAYOUT_POOL, LAYOUT_NAMES, isRaidItem, restoreStats, loc, inBox, onMount, cycle, later, repeat, statement, options, raidNotice, spam, raidMessage, fadeMove, sound,
   channelOf, channelByKey, joinChannel, leaveChannel, formatTicks, displayName,
   balanceWalk, crossFire, random, randomOf, shuffle, gfx, graphicAt, areaSound, healSplat, damage, isProtected, projectile, besideFootprint, walkStraight, styleMethod, strike,
   onObjectIds, replaceObject, action, stopAction, level, baseLevel, addXp, has, wielding, give, animate, axeOf, pickaxeOf,

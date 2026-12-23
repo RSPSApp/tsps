@@ -1102,7 +1102,7 @@ test("kill-each: one death of each NPC, in the task's area (Defeat a Moss, Fire 
 function killWith(f, name, opts = {}) {
   const { NPC } = require("../dist/game/entity/impl/npc/NPC");
   const { NPCDeathTask } = require("../dist/game/task/impl/NPCDeathTask");
-  const id = core.CacheDefinitions.getNpcId(name) ?? [...Array(20000).keys()].find((each) => core.CacheDefinitions.getNpc(each)?.name === name);
+  const id = typeof name === "number" ? name : core.CacheDefinitions.getNpcId(name) ?? [...Array(20000).keys()].find((each) => core.CacheDefinitions.getNpc(each)?.name === name);
   assert.ok(id !== undefined && id !== null, `no NPC ${name}`);
   const at = f.player.getLocation();
   const npc = new NPC(id, new core.Location(at.getX() + 1, at.getY(), at.getZ()));
@@ -1285,6 +1285,17 @@ test("kill-each with noLeave: every king without leaving; a step outside wipes i
   assert.ok(done(f, "defeat-the-dagannoth-kings-without-leaving"), f.messages.join(" | "));
 });
 
+test("an area's gift completes its task though the task's own area is locked (The Garden of Death with the Desert)", (t) => {
+  const f = pactsCharacter(t);
+  f.player.setAttribute("league:type", 5);
+  f.player.setAttribute("league:areas", [6]);
+  const id = "complete-the-garden-of-death";
+  PM.emitCustomEvent("league:complete-task", { player: f.player, id });
+  assert.ok(!done(f, id), "its own area, Kourend, is locked");
+  PM.emitCustomEvent("league:complete-task", { player: f.player, id, gift: true });
+  assert.ok(done(f, id), f.messages.join(" | "));
+});
+
 test("ca-complete: the task is a Combat Achievement, from its completion (Defeat Awakened Vardorvis)", (t) => {
   const f = pactsCharacter(t);
   PM.emitCustomEvent("combat-achievements:completed", { player: f.player, silent: false, task: { id: 1, name: "Vardorvis Sleeper", tier: "Elite" } });
@@ -1328,8 +1339,10 @@ test("conditional/area kills: the monster and the place (Snail, Elf, Tortoise, S
   killWith(elf, "Elf Warrior");
   assert.ok(done(elf, "defeat-an-elf-in-tirannwn"));
   const tortoise = at(2700, 3400); // Kandarin
-  killWith(tortoise, "Tortoise");
-  assert.ok(done(tortoise, "defeat-a-tortoise-with-riders-in-kandarin"));
+  killWith(tortoise, 6075);
+  assert.ok(!done(tortoise, "defeat-a-tortoise-with-riders-in-kandarin"), "the tortoise without riders");
+  killWith(tortoise, 6076);
+  assert.ok(done(tortoise, "defeat-a-tortoise-with-riders-in-kandarin"), "the tortoise with riders");
   const spinners = at(2660, 2600); // Pest Control's arena, Asgarnia
   for (let i = 0; i < 5; i++) killWith(spinners, "Spinner");
   assert.ok(done(spinners, "defeat-5-spinners"), spinners.messages.join(" | "));
@@ -1671,7 +1684,11 @@ test("pest-control: a real match won on the novice boat (Novice or higher, not I
   const match = new plugin._test.PestControlMatch(boat, [f.player], () => {});
   match.players.get(f.player).activity = 100;
   match.finish(true, "won");
-  assert.ok(f.messages.some((text) => /Void Knight commendation points/.test(text)), `rewarded: ${f.messages}`);
+  assert.match(
+    String(f.player.getDialogueManager().getCurrent()?.getText() ?? ""),
+    /Void Knight Commendation points/,
+    "rewarded Squire dialogue"
+  );
   assert.ok(done(f, "complete-a-game-of-novice-pest-control"));
   assert.ok(!done(f, "complete-a-game-of-intermediate-pest-control"));
 });
@@ -1749,6 +1766,11 @@ test("equip in an area: worn there, also as the player walks in wearing it (Equi
 test("tempoross: subdued, as the real fight rewards it (no NPC dies)", (t) => {
   const f = pactsCharacter(t);
   const { Fight } = require("../plugins/minigames/tempoross/Fight.Tempoross");
+  const { VARBIT } = require("../plugins/minigames/tempoross/Shared.Tempoross");
+  f.player.getPacketSender().sendVarbit(VARBIT.POINTS, 1999);
+  Fight.prototype.reward.call({}, f.player, 300);
+  assert.ok(!done(f, "defeat-tempoross-1-time"), "a win without a permit is no kill");
+  f.player.getPacketSender().sendVarbit(VARBIT.POINTS, 2000);
   Fight.prototype.reward.call({}, f.player, 300);
   assert.ok(f.messages.some((text) => /Tempoross kill count/.test(text)), `the real reward: ${f.messages}`);
   assert.ok(done(f, "defeat-tempoross-1-time"));
@@ -4103,6 +4125,15 @@ test("memoriam crystals fill the device; its rematch with the Fragment counts as
   assert.deepEqual([f.player.getLocation().getX(), f.player.getLocation().getY()], [3264, 6075]);
 });
 
+test("Varlamore rabbits count toward Defeat 5 Bunnies", (t) => {
+  const f = pactsCharacter(t, [1732, 3114, 0]);
+  const rabbit = core.NPC.create(core.NpcIdentifiers.RABBIT_14, f.player.getLocation().clone());
+  for (let i = 0; i < 4; i++) PM.emitNpcDeath({ killer: f.player, npc: rabbit });
+  assert.ok(!done(f, "defeat-5-bunnies"));
+  PM.emitNpcDeath({ killer: f.player, npc: rabbit });
+  assert.ok(done(f, "defeat-5-bunnies"));
+});
+
 test("blast mining on a real rock: one light per pot, ore rolled at the spawn's level, disintegrating", (t) => {
   core.RegionManager.loadMapFiles(1471, 3870);
   const f = pactsCharacter(t, [1470, 3870, 0], [20]);
@@ -5716,6 +5747,7 @@ test("deed: Raging Echoes' Bob and Tramp are credited on the player's own line a
   ]) {
     const f = pactsCharacter(t);
     f.player.setAttribute("league:type", 5);
+    f.player.getInventory().adds(995, 1); // the Tramp shows his menu only to someone with a coin
     const manager = talkTo(f, npcId);
     chooseDialogueOption(f, manager, choice);
     assert.equal(manager.getCurrent?.()?.getText?.(), choice, `${task}: the player's own line shows`);
@@ -6527,4 +6559,12 @@ test("Trailblazer League (2020): Daeyalt shards, 60 clean agility tickets and th
   player.getEquipment().setItem(core.Equipment.CAPE_SLOT, new core.Item(item("Princely monkey"), 1));
   PM.emitCustomEvent("equipment:changed", { player });
   assert.equal(done(f, "equip-a-prince-awowogei-monkey-back"), true);
+});
+
+test("Shattered Relics: a fragment's cooked fish count for the Cooking tasks (league:food-cooked)", (t) => {
+  const f = pactsCharacter(t);
+  f.player.setAttribute("league:type", 3);
+  PM.emitCustomEvent("league:food-cooked", { player: f.player, itemId: item("Shrimps"), amount: 5, skill: core.Skill.COOKING, kind: "hotfoot" });
+  assert.ok(done(f, "cook-a-shrimp"));
+  assert.ok(done(f, "successfully-cook-5-pieces-of-food"));
 });

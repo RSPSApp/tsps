@@ -14,15 +14,14 @@ const { CachePipeline } = require("../dist/game/cache/CachePipeline");
 before(() => CachePipeline.initialize(path.resolve(__dirname, "..")));
 const Host = require("../plugins/bots/Host.Bots");
 const Control = require("../plugins/bots/Control.Bots");
-const Scripts = require("../plugins/player-sdk/Script.PlayerSdk");
-const Briefing = require("../plugins/bots/bot-scripts/Briefing.BotScripts");
-const { bindServer } = require("../plugins/bots/bot-scripts/pvp/Game.BotScripts");
-const { PvpDefensiveActionNode } = require("../plugins/bots/bot-scripts/pvp/PvpDefensiveActionNode.BotScripts");
-const { PARAMS_ATTRIBUTE } = require("../plugins/player-sdk/ScriptRuntime.PlayerSdk");
-const Runner = require("../plugins/player-sdk/Runner.PlayerSdk");
-const pvpFighter = require("../plugins/bots/bot-scripts/PvpFighterScript.plugin").script;
+const Scripts = require("../plugins/player-sdk/runtime/Script.PlayerSdk");
+const Fighter = require("../plugins/bots/bot-scripts/pvp-fighter/Fighter.BotScripts");
+const Gear = require("../plugins/bots/bot-scripts/pvp-fighter/Gear.BotScripts");
+const Movement = require("../plugins/bots/bot-scripts/pvp-fighter/Movement.BotScripts");
+const { PARAMS_ATTRIBUTE } = require("../plugins/player-sdk/runtime/ScriptRuntime.PlayerSdk");
+const Runner = require("../plugins/player-sdk/runtime/Runner.PlayerSdk");
+const pvpFighter = require("../plugins/bots/bot-scripts/PvpFighter.script").script;
 const BotsPlugin = require("../plugins/bots/Bots.plugin");
-const { createInitialState } = require("../plugins/bots/bot-scripts/BotState.BotScripts");
 
 function fakeBot(username) {
   const attributes = new Map();
@@ -36,15 +35,15 @@ function fakeBot(username) {
 
 /** A pvp_fighter bot on the host, with the world's setting at `worldChance` (undefined: not set); `entry.world.chance` changes it. */
 function botOnHost(t, worldChance) {
-  const saved = { api: Host.host.api, scripts: Host.host.scripts, worldRetreatChance: Host.host.worldRetreatChance };
+  const saved = { api: Host.host.api, scripts: Host.host.scripts, worldDefaults: Host.host.worldDefaults };
   const world = { chance: worldChance };
-  Host.host.worldRetreatChance = undefined;
-  Host.host.api = { getPluginConfig: (key, fallback) => (key === "Bots:retreatTeleportChance" && world.chance !== undefined ? world.chance : fallback), emitCustomEvent() {} };
+  Host.host.worldDefaults = undefined;
+  Host.host.api = { getPluginConfig: (key, fallback) => (key === "Bots:smarterPrayer" ? world.smarter ?? fallback : key === "Bots:retreatTeleportChance" && world.chance !== undefined ? world.chance : fallback), emitCustomEvent() {} };
   Scripts.resetScripts([pvpFighter]);
   Host.host.scripts = new Map([[pvpFighter.id, pvpFighter]]);
   Host.host.entries.clear();
   const player = fakeBot("retreater");
-  const entry = { player, username: "retreater", script: pvpFighter, state: createInitialState({ x: 3094, y: 3520, z: 0 }, Host.BEHAVIOR_MODE), action: null, source: "test", held: null, ready: false, playing: null };
+  const entry = { player, username: "retreater", script: pvpFighter, state: { home: { x: 3094, y: 3520, z: 0 } }, action: null, source: "test", held: null, ready: false, playing: null };
   entry.world = world;
   Host.host.entries.set("retreater", entry);
   Control.registerControl({ core: { PlayerRights: { ADMINISTRATOR: 2 } }, emitCustomEvent() {}, onCustomEvent() {}, registerCommand() {} });
@@ -68,24 +67,34 @@ function running(t, entry) {
   return ctx;
 }
 
-/** Whether a bot with these params, out of food, decides to teleport when Math.random() gives `roll`. */
+/**
+ * Whether a bot with these params, out of food, decides to teleport when Math.random() gives `roll`: the script hands its
+ * `retreatChance` to the fighter's turn, and the retreat rolls by it (pvp-fighter/Movement.BotScripts.js).
+ */
 function triesTeleport(t, botParams, roll) {
-  const self = { id: "retreater" };
-  Briefing.keep({ sdk: { client: { read: { name: () => "retreater", self: () => self } } }, params: botParams });
-  bindServer({
-    self: () => self, name: () => "retreater", hitpoints: () => 10, dying: () => false, inventory: () => [],
-    autoRetaliate: () => false, forceMoving: () => false,
-  });
+  let chance;
+  const turn = t.mock.method(Fighter, "turn", (sdk, state, options) => { chance = options.retreatChance; return "idle"; });
+  const self = {};
+  const sdk = {
+    client: {
+      read: { self: () => self, location: () => ({ x: 3094, y: 3700, z: 0 }), autoRetaliate: () => false },
+      queries: {},
+      write: { setAutoRetaliate() {} },
+    },
+    data: { server: { wildernessHotspots: () => [] }, cache: { items: {}, membersWorld: () => true } },
+  };
+  t.mock.method(Gear, "combatIds", () => ({}));
+  const ctx = { sdk, state: {}, params: { ...botParams }, nowMs: 0 };
+  pvpFighter.onStart(ctx);
+  pvpFighter.tick(ctx);
+  turn.mock.restore();
   const random = t.mock.method(Math, "random", () => roll);
   try {
-    const node = new PvpDefensiveActionNode({ setPhase() {} });
-    node.retreat = () => ({ handled: true, status: "running" });
-    const state = { pvp: {}, home: { x: 3094, y: 3520, z: 0 } };
-    node.tick({ player: self, state, nowMs: 0 });
-    return state.pvp.retreat.tryTeleport;
+    const state = {};
+    Movement.beginRetreat(sdk, state, Number.isFinite(chance) ? chance : 25, 0);
+    return state.retreat.tryTeleport;
   } finally {
     random.mock.restore();
-    bindServer(null);
   }
 }
 
@@ -167,4 +176,22 @@ test("describe and setParams don't freeze the world's value into the bot's param
   assert.equal(params(entry).retreatChance, undefined, "a merge keeps it empty");
   entry.world.chance = 10;
   assert.equal(handed(entry).retreatChance, 10, "so the world's new value is what the script gets");
+});
+
+test("smarter prayer: off unless the world turns it on, live, and a bot's own on or off wins", (t) => {
+  assert.deepEqual([BotsPlugin.config["Bots:smarterPrayer"].type, BotsPlugin.config["Bots:smarterPrayer"].default], ["boolean", false]);
+  const entry = botOnHost(t, 25);
+  Host.assign("retreater", "pvp_fighter", {});
+  const ctx = running(t, entry);
+  Host.refreshWorldDefaults([entry]);
+  assert.equal(handed(entry).smarterPrayer, "off");
+  entry.world.smarter = true;
+  Host.refreshWorldDefaults([entry]);
+  assert.equal(ctx.params.smarterPrayer, "on", "the running script takes the changed setting");
+  assert.equal(params(entry).smarterPrayer, "default", "not stored as its own");
+  Host.assign("retreater", "pvp_fighter", { smarterPrayer: "off" });
+  assert.equal(handed(entry).smarterPrayer, "off", "its own off over the world's on");
+  entry.world.smarter = false;
+  Host.assign("retreater", "pvp_fighter", { smarterPrayer: "on" });
+  assert.equal(handed(entry).smarterPrayer, "on", "its own on over the world's off");
 });

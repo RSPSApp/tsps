@@ -390,13 +390,17 @@ test("revenant deaths skip generic loot while other NPCs still roll their tables
   const NpcDrops = require("../plugins/npcs/NpcDrops.plugin");
   const registered = [];
   const genericKills = [];
-  const ground = { registerLocation: (_owner, drop) => registered.push(drop.getId()) };
+  const groundItems = [];
+  const ground = { registerLocation: (_owner, drop) => {
+    registered.push(drop.getId());
+    groundItems.push({ id: drop.getId(), amount: drop.getAmount() });
+  } };
   NpcDrops.register({ ...PluginManager.createApi("NpcDrops"), getItemOnGroundManager: () => ground });
   const api = PluginManager.createApi("Revenants");
   Revenants.init({ ...api, core: { ...core, ItemOnGroundManager: ground } });
   Loot(api);
   api.onCustomEvent("npc-drops:generated", ({ npcId }) => genericKills.push(npcId));
-  t.mock.method(Math, "random", () => 0.999);
+  const random = t.mock.method(Math, "random", () => 0.999);
 
   const at = new Location(3222, 3218, 0);
   const killer = player({ at });
@@ -441,6 +445,26 @@ test("revenant deaths skip generic loot while other NPCs still roll their tables
   assert.ok(registered.includes(ITEMS.ETHER), "the other drops still land under the revenant");
   assert.deepEqual(killWithRing({ ring: item(RING_OF_WEALTH), collect: false }), { packed: 0, ground: 1 }, "collection off: coins on the ground");
   assert.deepEqual(killWithRing({ ring: null }), { packed: 0, ground: 1 }, "no ring: coins on the ground");
+
+  // Drive the real death hook, custom placement event and NpcDrops noting conversion together.
+  const avarice = player({ at, amulet: item(ITEMS.AMULET_OF_AVARICE) });
+  avarice.getPacketSender = () => ({ sendClientScript() {} });
+  for (const shared of [24589, 24598]) {
+    const rolls = [0.5, 0.999, 0.5, weightedRoll(Drops.MAIN, Drops.MAIN_TOTAL, shared), 0,
+      0, weightedRoll(Drops.BLIGHTED, 100, shared), 0, 0.999];
+    random.mock.mockImplementation(() => {
+      assert.ok(rolls.length, 'unchanged RNG consumption');
+      return rolls.shift();
+    });
+    groundItems.length = 0;
+    PluginManager.emitNpcDeath({ killer: avarice, npc: { ...revenant(7940), getLocation: () => at }, npcId: 7940 });
+    random.mock.mockImplementation(() => 0.999);
+    assert.equal(rolls.length, 0);
+    const note = core.ItemDefinition.forId(shared).getNoteId();
+    assert.ok(note > 0);
+    assert.deepEqual(groundItems.filter(drop => drop.id === note), [{ id: note, amount: shared === 24589 ? 10 : 1 }], 'main-table item becomes an actual bank note');
+    assert.deepEqual(groundItems.filter(drop => drop.id === shared), [{ id: shared, amount: 1 }], 'same item from secondary roll stays usable on the floor');
+  }
 });
 
 // ------------------------------------------------------------------ spawns
@@ -477,17 +501,19 @@ test("the freeze's Ice Barrage impact is on the ground; the revenant impact at h
 const Maledictus = require("../plugins/npcs/revenants/Maledictus.Revenants");
 const Avarice = require("../plugins/npcs/revenants/Avarice.Revenants");
 
-function maledictusHarness({ players = [] } = {}) {
+function maledictusHarness({ players = [], order = null } = {}) {
   const spawned = [];
   const ground = [];
   const surged = [];
   const obtains = [];
   const tracked = [];
+  const places = [];
+  const received = [];
   const fakeCore = {
     ...core,
     World: { ...core.World, getProcessCycle: () => 0, getPlayers: () => players },
     TaskManager: { submit() {} },
-    ItemOnGroundManager: { registerLocation: (owner, i) => ground.push([owner.name, i.getId(), i.getAmount()]) },
+    ItemOnGroundManager: { registerLocation: (owner, i, at) => { ground.push([owner.name, i.getId(), i.getAmount()]); places.push([owner.name, i.getId(), at.getX(), at.getY()]); } },
   };
   const api = {
     spawnNpc: (def) => {
@@ -497,16 +523,22 @@ function maledictusHarness({ players = [] } = {}) {
     },
     removeNpc() {},
     emitCustomEvent(name, event) {
-      if (name === "collection-log:obtain") obtains.push(event);
+      if (name === "collection-log:obtain") { obtains.push(event); order?.push(`log ${event.player.name} ${event.itemId}`); }
       if (name === "loot-tracker:add-npc") tracked.push(event);
+      if (name === "drops:received") { received.push(event); order?.push(`valuable ${event.player.name}`); }
     },
   };
-  const m = Maledictus.createMaledictus(api, fakeCore, { inCaves: Data.inCaves, surge: { grant: (p) => surged.push(p.name) } });
-  return { m, spawned, ground, surged, obtains, tracked };
+  const m = Maledictus.createMaledictus(api, fakeCore, { inCaves: Data.inCaves, surge: { grant: (p) => { surged.push(p.name); order?.push(`surge ${p.name}`); } } });
+  return { m, spawned, ground, surged, obtains, tracked, places, received };
 }
 
-function caver(name, at = new Location(3200, 10100, 0)) {
-  const p = player({ at });
+/** A dead maledictus: a 5x5 NPC whose south-west tile is (x, y), as rsprox_transcripts/235/03396.txt deletes it at (3239, 10201). */
+function deadBoss(entries, at = new Location(3239, 10201, 0)) {
+  return { getId: () => Maledictus.ID, getSize: () => 5, getLocation: () => at, getCombat: () => ({ getRecentDamagerEntries: () => entries }) };
+}
+
+function caver(name, at = new Location(3200, 10100, 0), amulet = null) {
+  const p = player({ at, amulet });
   p.name = name;
   p.getUsername = () => name;
   p.getDisplayName = () => name;
@@ -553,7 +585,7 @@ test("maledictus loot: the top damager's artefact and dragon rolls, blighted sup
   const top = caver("top");
   const helper = caver("helper");
   const { m, ground, surged, obtains, tracked } = maledictusHarness({ players: [top, helper] });
-  const npc = { getId: () => Maledictus.ID, getCombat: () => ({ getRecentDamagerEntries: () => [{ player: helper, damage: 100 }, { player: top, damage: 900 }] }) };
+  const npc = deadBoss([{ player: helper, damage: 100 }, { player: top, damage: 900 }]);
   m.rememberDamagers({ npc });
   m.dropLoot({ npc });
   const topItems = ground.filter(([owner]) => owner === "top").map(([, id]) => id);
@@ -574,6 +606,147 @@ test("maledictus loot: the top damager's artefact and dragon rolls, blighted sup
   assert.ok(topTrack?.items.some(([id]) => id === 21807 || id === 21810), "top damager's unique reaches Loot Tracker");
   assert.equal(helperTrack?.npcId, Maledictus.ID);
   assert.ok(helperTrack?.items.some(([id]) => id === 24598), "helper's supplies reach Loot Tracker");
+});
+
+/** A seeded random(), so the kill's rolls can be replayed. */
+function seeded(seed) {
+  let state = seed >>> 0;
+  return () => { state = (Math.imul(state, 1664525) + 1013904223) >>> 0; return state / 4294967296; };
+}
+
+test("maledictus loot with an amulet of avarice: main-table rolls noted, supply and unique rolls, the emblem or totem and the others' supplies not", () => {
+  const killOnce = (seed, amulet) => {
+    const top = caver("top", undefined, amulet);
+    const helper = caver("helper", undefined, amulet ? item(ITEMS.AMULET_OF_AVARICE) : null);
+    const { m, ground } = maledictusHarness({ players: [top, helper] });
+    const npc = deadBoss([{ player: helper, damage: 100 }, { player: top, damage: 900 }]);
+    m.rememberDamagers({ npc });
+    const real = Math.random;
+    Math.random = seeded(seed);
+    try { m.dropLoot({ npc }); } finally { Math.random = real; }
+    return ground;
+  };
+  const noteOf = (id) => core.ItemDefinition.forId(id).getNoteId();
+  const totals = (rows) => {
+    const sums = new Map();
+    for (const [, id, amount] of rows) sums.set(id, (sums.get(id) ?? 0) + amount);
+    return sums;
+  };
+  let notedMain = 0;
+  for (let seed = 1; seed <= 400; seed++) {
+    const rng = seeded(seed);
+    const first = rng(); // which of the emblem and totem
+    const rolled = [0, 1].flatMap(() => Drops.rollDrops({ npcId: 7940, combat: 135, skulled: false, random: rng, boost: () => 1 }).slice(1));
+    const expected = new Map();
+    for (const drop of rolled) {
+      const noted = drop.noted === true || drop.rollGroup === undefined;
+      const id = noted && noteOf(drop.itemId) >= 0 ? noteOf(drop.itemId) : drop.itemId;
+      if (id !== drop.itemId) notedMain += 1;
+      expected.set(id, (expected.get(id) ?? 0) + drop.amount);
+    }
+    expected.set(first < 0.5 ? 21807 : 21810, 1);
+    const worn = totals(killOnce(seed, item(ITEMS.AMULET_OF_AVARICE)).filter(([owner]) => owner === "top"));
+    assert.deepEqual([...worn].sort(), [...expected].sort(), `seed ${seed}: the top damager's drops with the amulet`);
+    const helperWorn = killOnce(seed, item(ITEMS.AMULET_OF_AVARICE)).filter(([owner]) => owner === "helper").map(([, id]) => id);
+    assert.ok(helperWorn.every((id) => id === 24598 || [24589, 24592, 24595].includes(id)), `seed ${seed}: the others' supplies stay unnoted`);
+  }
+  assert.ok(notedMain > 20, "the seeds cover noted main-table rolls");
+});
+
+test("maledictus loot: the rolls lie on the boss's centre tile, the supplies under each recipient; a sole damager gets the pack, the top damager with a helper does not", () => {
+  const tile = (rows) => [...new Set(rows.map(([, , x, y]) => `${x},${y}`))];
+  const kill = (entries, players) => {
+    const h = maledictusHarness({ players });
+    const npc = deadBoss(entries); // south-west tile (3239, 10201): centre (3241, 10203)
+    h.m.rememberDamagers({ npc });
+    h.m.dropLoot({ npc });
+    return { ...h, at: (name) => h.places.filter(([owner]) => owner === name) };
+  };
+  // Alone: the main rolls on the centre tile, then a restore and two of one food on their own tile.
+  const solo = caver("solo", new Location(3241, 10198, 0));
+  const alone = kill([{ player: solo, damage: 900 }], [solo]);
+  const soloRows = alone.at("solo");
+  const pack = soloRows.slice(-3);
+  assert.equal(pack[0][1], 24598, "a blighted super restore");
+  assert.ok([24589, 24592, 24595].includes(pack[1][1]) && pack[1][1] === pack[2][1], "and two of one blighted food");
+  assert.deepEqual(tile(pack), ["3241,10198"], "on their own tile");
+  assert.deepEqual(tile(soloRows.slice(0, -3)), ["3241,10203"], "the emblem or totem and the dragon rolls on the boss's centre tile");
+  assert.ok(alone.tracked.find((e) => e.player === solo).items.some(([id]) => id === 24598), "the pack reaches Loot Tracker with the kill");
+  // With a helper: the top damager has no pack, the helper does.
+  const top = caver("top", new Location(3241, 10198, 0));
+  const helper = caver("helper", new Location(3238, 10201, 0));
+  const group = kill([{ player: helper, damage: 100 }, { player: top, damage: 900 }], [top, helper]);
+  assert.deepEqual(tile(group.at("top")), ["3241,10203"], "only the centre-tile loot, no pack under the top damager (a main-table roll can also be a restore)");
+  assert.deepEqual(group.at("helper").map(([, id]) => id).slice(0, 1), [24598]);
+  assert.equal(group.at("helper").length, 3);
+  assert.deepEqual(tile(group.at("helper")), ["3238,10201"]);
+  // A helper who left before the drop takes no pack, so the top damager is the only one left and gets it.
+  const gone = caver("gone");
+  gone.isRegistered = () => false;
+  const left = kill([{ player: gone, damage: 100 }, { player: top, damage: 900 }], [top]);
+  assert.equal(left.at("gone").length, 0);
+  assert.equal(left.at("top").slice(-3)[0][1], 24598, "the top damager is the sole recipient");
+});
+
+test("maledictus announcements: the emblem or totem to the other players only, the dragon rolls to no one, supplies to their owner; the top damager's piles go to the loot notifications", () => {
+  const dropLines = (p) => p.messages.filter((x) => / received a drop: /.test(x));
+  // Alone: the emblem or totem has no one else to be announced to; only the pack is announced.
+  const solo = caver("solo");
+  const alone = maledictusHarness({ players: [solo] });
+  const npcSolo = deadBoss([{ player: solo, damage: 900 }]);
+  alone.m.rememberDamagers({ npc: npcSolo });
+  alone.m.dropLoot({ npc: npcSolo });
+  assert.equal(dropLines(solo).length, 2, "a restore and the food");
+  assert.ok(dropLines(solo).every((x) => /Blighted/.test(x)), "no line for their own emblem, totem or rolls");
+  // With a helper: the helper hears of the emblem or totem and of nothing the top damager rolled.
+  const top = caver("top");
+  const helper = caver("helper");
+  const group = maledictusHarness({ players: [top, helper] });
+  const npc = deadBoss([{ player: helper, damage: 100 }, { player: top, damage: 900 }]);
+  group.m.rememberDamagers({ npc });
+  group.m.dropLoot({ npc });
+  const heard = dropLines(helper).filter((x) => /^<col=005f00>top received/.test(x));
+  assert.equal(heard.length, 1, "one line about the top damager's piles");
+  assert.match(heard[0], /Ancient (emblem|totem)<\/col>/);
+  assert.deepEqual(dropLines(top).filter((x) => /^<col=005f00>top received/.test(x)), [], "none for their own piles");
+  // The notifications setting hears the top damager's emblem or totem and rolls, never the supplies.
+  assert.equal(group.received.length, 1);
+  assert.equal(group.received[0].player, top);
+  assert.ok([21807, 21810].includes(group.received[0].drops[0].itemId));
+  assert.ok(group.received[0].drops.length >= 2, "and its dragon rolls");
+});
+
+test("maledictus loot: the chat order is the surge line, the Valuable drop lines, the log lines, the packs, then the emblem or totem to the others", () => {
+  const spy = (p, order) => {
+    const send = p.sendMessage;
+    p.sendMessage = (m) => { send(m); if (/received a drop/.test(m)) order.push(`line ${p.name}: ${m.replace(/<[^>]*>/g, "")}`); };
+  };
+  const kind = (x) => (x.startsWith("line") ? (/Blighted/.test(x) ? "pack-line" : "unique-line") : x.split(" ")[0]);
+  // Alone: surge, Valuable, the log lines of the emblem or totem and each roll, then the pack (log, line, log, line).
+  const solo = caver("solo");
+  const soloOrder = [];
+  spy(solo, soloOrder);
+  const alone = maledictusHarness({ players: [solo], order: soloOrder });
+  const npcSolo = deadBoss([{ player: solo, damage: 900 }]);
+  alone.m.rememberDamagers({ npc: npcSolo });
+  alone.m.dropLoot({ npc: npcSolo });
+  const piles = alone.received[0].drops.length; // the emblem or totem and the rolls
+  assert.deepEqual(soloOrder.map(kind), ["surge", "valuable", ...Array(piles).fill("log"), "log", "pack-line", "log", "pack-line"]);
+  // With a helper: the helper hears of its own pack, and only then of the top damager's emblem or totem.
+  const top = caver("top");
+  const helper = caver("helper");
+  const groupOrder = [];
+  spy(top, groupOrder);
+  spy(helper, groupOrder);
+  const group = maledictusHarness({ players: [top, helper], order: groupOrder });
+  const npc = deadBoss([{ player: helper, damage: 100 }, { player: top, damage: 900 }]);
+  group.m.rememberDamagers({ npc });
+  group.m.dropLoot({ npc });
+  const n = group.received[0].drops.length;
+  assert.deepEqual(groupOrder.map(kind), ["surge", "valuable", ...Array(n).fill("log"),
+    "log", "pack-line", "pack-line", "log", "pack-line", "pack-line", "unique-line"], "the top damager's own piles are not announced to them");
+  assert.match(groupOrder.at(-1), /^line helper: top received a drop: Ancient (emblem|totem) \(Revenant maledictus\)$/);
+  assert.match(groupOrder.at(-2), /^line helper: helper received a drop: 2 x /);
 });
 
 test("maledictus blood: heals half of what lands, so Protect from Magic read later heals nothing (#4067)", () => {
@@ -644,6 +817,21 @@ test("the amulet of avarice: +20% against revenants in the caves, and Forinthry 
   assert.equal(Avarice.boost(outside, 1000), 1000, "outside the caves");
 });
 
+test("Forinthry surge lines as captured: granted with the amulet, refused without (rev 235 03393, 03396; 03387, 03388)", () => {
+  Avarice(PluginManager.createApi("RevenantSurgeTest"));
+  const worn = player({ amulet: item(ITEMS.AMULET_OF_AVARICE) });
+  worn.getSkullType = () => core.SkullType.WHITE_SKULL;
+  worn.setSkullType = () => {};
+  worn.getUpdateFlag = () => ({ flag() {} });
+  Avarice.grant(worn);
+  assert.deepEqual(worn.messages, ["<col=006000>You feel the power of Forinthry Surge granting you additional strength against the revenants.</col>"]);
+  assert.ok(Avarice.surgeActive(worn));
+  const bare = player();
+  Avarice.grant(bare);
+  assert.deepEqual(bare.messages, ["<col=7f007f>You can't have Forinthry Surge without wearing an Amulet of Avarice</col>"]);
+  assert.ok(!Avarice.surgeActive(bare));
+});
+
 // Issue 8086: worn, both bracelets offer "Check" and "Toggle absorption" (cache params 451-452,
 // no hyphen); the inventory spells it "Toggle-absorption".
 test("a worn bracelet's Check and Toggle absorption work, charged or not", () => {
@@ -671,5 +859,77 @@ test("a worn bracelet's Check and Toggle absorption work, charged or not", () =>
     click("Toggle absorption");
     assert.equal(messages.at(-1), "Your bracelet will no longer automatically absorb ether from defeated revenants.", `${id} toggles off`);
     assert.ok(!messages.includes("Nothing interesting happens."), `${id}: ${messages.join(" | ")}`);
+  }
+});
+
+
+// Table provenance must survive until avarice conversion: the same supply can be on both tables.
+function weightedRoll(rows, total, id) {
+  let before = 0;
+  for (const row of rows) {
+    if (row[0] === id) return (before + row[1] / 2) / total;
+    before += row[1];
+  }
+  throw new Error(`Missing test row ${id}`);
+}
+
+for (const amulet of [false, true]) {
+  for (const secondary of Drops.BLIGHTED) {
+    test(`avarice ${amulet}: secondary ${secondary[0]} stays usable alongside main-table loot`, t => {
+      const placed = [], obtains = [];
+      Revenants.init({ core, getPluginConfig: (_key, fallback) => fallback, emitCustomEvent(name, event) {
+        if (name === 'npc-drops:place') placed.push(event);
+        if (name === 'collection-log:obtain') obtains.push(event);
+        if (name === 'looting-bag:owned') event.owned = true;
+      } });
+      let death;
+      Loot({ onCustomEvent() {}, onNpcDeath(handler) { death = handler; } });
+      const killer = player({ amulet: amulet ? item(ITEMS.AMULET_OF_AVARICE) : null });
+      const sharedMain = [24589, 24598].includes(secondary[0]) ? secondary[0] : 24589;
+      const rolls = [0.5, 0.999, 0.5, weightedRoll(Drops.MAIN, Drops.MAIN_TOTAL, sharedMain),
+        0, 0, weightedRoll(Drops.BLIGHTED, 100, secondary[0]), 0, 0.999];
+      const random = t.mock.method(Math, 'random', () => {
+        assert.ok(rolls.length, 'the fix must not add random rolls');
+        return rolls.shift();
+      });
+      const at = new Location(3240, 10200, 0);
+      const npc = { getDefinition: () => ({ getCombatLevel: () => 135 }), getLocation: () => at };
+      death({ killer, npc, npcId: 7940 });
+      random.mock.restore();
+      assert.equal(rolls.length, 0, 'all expected rolls are consumed in the same order');
+      assert.equal(placed.length, 1, 'one placement/loot-tracker event per kill');
+      const drops = placed[0].drops;
+      assert.equal(drops.length, 3, 'ether, main and secondary; no extra rewards');
+      assert.deepEqual(drops[1], { itemId: sharedMain, amount: sharedMain === 24589 ? 10 : 1, noted: amulet });
+      assert.deepEqual(drops[2], { itemId: secondary[0], amount: secondary[2], noted: false });
+      assert.equal(obtains.length, 3, 'collection logging still receives every roll');
+      assert.ok(drops.every(drop => !('rollGroup' in drop)), 'private roll metadata does not leak into placement');
+      assert.equal(placed[0].player, killer);
+      assert.ok(placed[0].location.equals(at));
+    });
+  }
+}
+
+test('avarice leaves uniques unnoted and preserves an inherently noted main-table drop', t => {
+  const placed = [];
+  Revenants.init({ core, getPluginConfig: (_key, fallback) => fallback, emitCustomEvent(name, event) {
+    if (name === 'npc-drops:place') placed.push(event);
+    if (name === 'looting-bag:owned') event.owned = true;
+  } });
+  const killer = player({ amulet: item(ITEMS.AMULET_OF_AVARICE) });
+  const npc = { getDefinition: () => ({ getCombatLevel: () => 135 }), getLocation: () => new Location(3240, 10200, 0) };
+  const random = t.mock.method(Math, 'random', () => 0);
+  Loot.dropLoot({ killer, npc, npcId: 7940 });
+  assert.equal(placed[0].drops.find(drop => drop.itemId === ITEMS.AMULET_OF_AVARICE).noted, false);
+  assert.equal(placed[0].drops.find(drop => drop.itemId === 24607).noted, false);
+  random.mock.restore();
+  for (const amulet of [false, true]) {
+    const p = player({ amulet: amulet ? item(ITEMS.AMULET_OF_AVARICE) : null });
+    const rolls = [0.5, 0.999, 0.5, weightedRoll(Drops.MAIN, Drops.MAIN_TOTAL, 453), 0, 0.999, 0.999];
+    const normal = t.mock.method(Math, 'random', () => rolls.shift());
+    Loot.dropLoot({ killer: p, npc, npcId: 7940 });
+    normal.mock.restore();
+    assert.equal(rolls.length, 0);
+    assert.equal(placed.at(-1).drops.find(drop => drop.itemId === 453).noted, true);
   }
 });

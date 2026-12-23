@@ -127,6 +127,13 @@ const NAMELESS_DOOR_LEAF_IDS = Object.freeze({
   // (242/911785 tick 24473, 243/921456 ticks 7342, 8619); actionless and nameless in the cache, so
   // ObjectIdentifiers has none.
   WARRIORS_GUILD_DOOR_OPEN: 24320,
+  // warguild_door_inactive_armour_l/r (24308/24311): Kamfreena's top-floor cyclops room double door (24306/24309)
+  // open leaves (rev 242 6b0bfc11 t2483/7078/7098, 23aa1883 t2747/3809, d2db050d t12055; rev 243 6f2d0236 t814/1644).
+  WARRIORS_GUILD_CYCLOPS_DOOR_SOUTH_OPEN: 24308,
+  WARRIORS_GUILD_CYCLOPS_DOOR_NORTH_OPEN: 24311,
+  // warguild_basement_door_inactive (10044): Lorelai's basement cyclops room door (10043) open leaf
+  // (rev 242 4bdb1923 t808-810, rev 243 fe1eb0e6 t7604-7606).
+  WARRIORS_GUILD_BASEMENT_DOOR_OPEN: 10044,
 });
 
 let SELF_OPENING_DOOR_IDS, IN_PLACE_DOOR_IDS, OWN_TILE_DOOR_IDS, SINGLE_DOOR_OPEN_IDS, COMPOSITE_DOOR_OPENINGS, WOODEN_GATES, WOODEN_GATE_BY_ID;
@@ -575,6 +582,38 @@ function defineDoorData({ ObjectIdentifiers: O, Sound }) {
       operateBeforeMovementApproachDelay: 1,
       deferInitialFaceUntilApproachDelay: true,
       faceTowardDoorOnCross: true,
+      closeTicks: 2,
+      openSoundId: 62,
+    }),
+    // The Temple of Marimbo Dungeon's bamboo door to the monkey skull. Not recorded: played as Marim's warehouse door
+    // (rsprox 1003132 tick 2113, Village.MonkeyMadnessI.js), whose open leaf (mm_jail_door_inactive) has this door's own
+    // model. areas/TempleOfMarimbo.plugin.js decides who may go in and opens it through door:open.
+    Object.freeze({
+      closed: [[core.CacheDefinitions.getLocId("mm_door_unopenable"), 2777, 9195, 0, 0]],
+      opened: [
+        [NAMELESS_DOOR_LEAF_IDS.INVISWALL, 2777, 9195, 0, 0],
+        [core.CacheDefinitions.getLocId("mm_jail_door_inactive"), 2776, 9195, 0, 1],
+      ],
+      crossX: 2777,
+      walkOver: true,
+      closeTicks: 2,
+      openSoundId: 38,
+    }),
+    // Ali the Mayor's front door in Pollnivneach (recording 243/930113, revision 243, t2690-2692). The Feud keeps it locked
+    // (door:toggle) until the keys have been used.
+    Object.freeze({
+      closed: [
+        [core.CacheDefinitions.getLocId("feud_closed_door_right"), 3370, 2970, 0, 2],
+        [core.CacheDefinitions.getLocId("feud_closed_door_left"), 3370, 2971, 0, 2],
+      ],
+      opened: [
+        [NAMELESS_DOOR_LEAF_IDS.INVISWALL, 3370, 2970, 0, 2],
+        [core.CacheDefinitions.getLocId("feud_open_door_right"), 3371, 2970, 0, 3],
+        [NAMELESS_DOOR_LEAF_IDS.INVISWALL, 3370, 2971, 0, 2],
+        [core.CacheDefinitions.getLocId("feud_open_door_left"), 3371, 2971, 0, 1],
+      ],
+      crossX: 3371,
+      walkOver: true,
       closeTicks: 2,
       openSoundId: 62,
     }),
@@ -1104,6 +1143,22 @@ function defineDoorData({ ObjectIdentifiers: O, Sound }) {
       crossDelay: (from) => (from.getX() >= 3094 ? 2 : 0),
       closeTicks: 2,
       openSoundId: 2410,
+    }),
+    // Hemenster, rev 243: 4562c610668e49d4937365bd039b972d t680-682 and
+    // 680ffe9f6eb74e66b30e63dae54e657b t3246-3248. Morris checks entry in FishingContest.
+    Object.freeze({
+      closed: [[O.GATE_4, 2642, 3442, 0, 2], [O.GATE_5, 2642, 3441, 0, 2]],
+      opened: [
+        [NAMELESS_DOOR_LEAF_IDS.INVISWALL, 2642, 3442, 0, 2],
+        [O.GATE_6, 2643, 3442, 0, 1],
+        [NAMELESS_DOOR_LEAF_IDS.INVISWALL, 2642, 3441, 0, 2],
+        [O.GATE_7, 2644, 3442, 0, 1],
+      ],
+      crossX: 2643,
+      walkOver: true,
+      strictCrossing: true,
+      closeTicks: 2,
+      openSoundId: 67,
     }),
     // Observatory Quest's kitchen gate (keepgate_closed/_left), RSProx 20261110T110141-5ab63b4
     // ticks 856-858, 888-890 and 914-920 (rev 242): Open puts inviswall 38848 on both doorway
@@ -1712,6 +1767,45 @@ function defineDoorData({ ObjectIdentifiers: O, Sound }) {
       closeTicks: 2,
       openSoundId: 79,
     }),
+    // Warriors' Guild top-floor cyclops room double door (24306/24309, west edge of x=2847). Live, both
+    // ways in and out (rev 242 6b0bfc11 t2483-2485, 5796-5798, 7078-7080, 7098-7100; 23aa1883 t2747,
+    // 3809-3811; d2db050d t12055-12057; rev 243 6f2d0236 t814-816, 1644, 5041-5043): INVISWALL on both
+    // doorway tiles, actionless open leaves 24308 (rot 3) and 24311 (rot 1) on x=2846, private synth 44
+    // (big_wooden_door_open), and the closed leaves return two ticks later. Cyclopes.WarriorsGuild gates
+    // entry and opens it through door:open.
+    Object.freeze({
+      closed: [
+        [O.DOOR_477, 2847, 3540, 2, 0],
+        [O.DOOR_479, 2847, 3541, 2, 0],
+      ],
+      opened: [
+        [NAMELESS_DOOR_LEAF_IDS.INVISWALL, 2847, 3540, 2, 0],
+        [NAMELESS_DOOR_LEAF_IDS.WARRIORS_GUILD_CYCLOPS_DOOR_SOUTH_OPEN, 2846, 3540, 2, 3],
+        [NAMELESS_DOOR_LEAF_IDS.INVISWALL, 2847, 3541, 2, 0],
+        [NAMELESS_DOOR_LEAF_IDS.WARRIORS_GUILD_CYCLOPS_DOOR_NORTH_OPEN, 2846, 3541, 2, 1],
+      ],
+      crossX: 2847,
+      walkOver: true,
+      strictCrossing: true,
+      closeTicks: 2,
+      openSoundId: 44,
+    }),
+    // Warriors' Guild basement cyclops room door (10043, east edge of 2911,9968,0). Live (rev 242
+    // 4bdb1923 t808-810, rev 243 fe1eb0e6 t7604-7606): INVISWALL on the doorway (rot 2) and actionless
+    // open leaf 10044 on 2912,9968,0 (rot 3), private synth 79 (new_door_open), and the closed leaf
+    // returns two ticks later. Cyclopes.WarriorsGuild gates entry and opens it through door:open.
+    Object.freeze({
+      closed: [[O.DOOR_232, 2911, 9968, 0, 2]],
+      opened: [
+        [NAMELESS_DOOR_LEAF_IDS.INVISWALL, 2911, 9968, 0, 2],
+        [NAMELESS_DOOR_LEAF_IDS.WARRIORS_GUILD_BASEMENT_DOOR_OPEN, 2912, 9968, 0, 3],
+      ],
+      crossX: 2912,
+      walkOver: true,
+      strictCrossing: true,
+      closeTicks: 2,
+      openSoundId: 79,
+    }),
     // Tower of Life's entrance (21814 tol_tower_wall_door, a south-edge wall, face 3, at 2649,3225; the
     // tower is south). The Wiki: the builder's outfit is needed to enter the tower at any time during the
     // quest, so the door lets only the checked player through and shuts behind them, as the guild doors
@@ -2007,6 +2101,13 @@ function defineDoorData({ ObjectIdentifiers: O, Sound }) {
     // who may pass (door:toggle).
     [O.GATE_290, { open: NAMELESS_DOOR_LEAF_IDS.DOV_BASE_GATE_OPEN, openSoundId: 71 }],
     [O.GATE_291, { open: NAMELESS_DOOR_LEAF_IDS.DOV_BASE_GATE_OPEN, openSoundId: 71 }],
+    // The way into the base's inner section: the door (dov_base_door_closed 50152 at 3576,4604) and the gates
+    // past it (mah3_base_gate_closed2 50537: the kitchen 3605,4603, the storage room 3609,4572 and the
+    // corridor 3602,4592). rsprox 3227 (rev 232), both ways: the door at ticks 7-9, the kitchen gate at
+    // 707-711 from the west and 785-790 from the east. CurseOfArrav.Quest decides who may open the door
+    // (door:toggle); the gates have no lock.
+    [O.DOOR_699, { open: O.DOOR_698, openSoundId: 71 }],
+    [O.GATE_293, { open: O.GATE_292, openSoundId: 71 }],
   ].map(([closed, family]) => [closed, Object.freeze({ openSoundId: 62, closeTicks: 2, ...family })]));
   DOUBLE_DOOR_FAMILY_IDS_BY_ID = new Map(
     DOUBLE_DOOR_ID_FAMILIES.flatMap((familyIds) =>

@@ -10,13 +10,26 @@ The collection log lives in `server/plugins/achievements/collectionlog/`. What i
     - ToA: as in OSRS, when the loot is claimed, i.e. when the sarcophagus is searched or a chest opened, each entry once;
     - Wintertodt: each crate reward;
     - the Colosseum: each wave's loot;
-    - the Inferno and the Fight Caves: their capes.
+    - the Inferno and the Fight Caves: their capes;
+    - the Volcanic Mine's ore pack: its pickaxe fills "Dragon pickaxe (broken)", also in Raging Echoes, where the pack gives the finished one (recorded, rsprox 227/910574 tick 7697);
+    - the Frozen cache: another cache, the ancient icon, a Venator shard and ancient essence. No recording shows a first one from a cache;
+    - pickpocketing: a blood shard (rsprox 234/3273 tick 9939, 237/1140 tick 28246) and an enhanced crystal teleport seed (234/3273 tick 10510, 237/1104 tick 13369);
+    - the raids' capes, once however often they are taken: Sinhaza shrouds (rsprox 231/410 tick 877), Icthlarin's shrouds and the Xeric's capes for Challenge Mode;
+    - a port task's shark paint, when the task pays it (242/912183 tick 1742), also when it then waits at the port master;
+    - Fishing: the big bass, swordfish and shark and Camdozaal's barronite handle, also when a bank or container takes the catch, and the golden tench;
+    - Camdozaal: a crushed deposit's barronite head and ancient relics, and the mace and Imcando hammer Ramarno makes;
+    - an impling jar's or catch's loot: the elven signet, and a lucky impling's clue items;
+    - the picklocked chests' Medallion fragment and Xeric's talisman, and the Dark Chest's shield left half;
+    - golem crafting's Jeweller's chisel, a bounty crate's ancient artefacts and a sacred eel's scales.
+
+    Not logged, as on the Wiki: a dragon cannonball from the cannonball stall, dragon nails from a port reward bag (nothing is known of the bag's other logged items, so none is logged), a chromium ingot from the Stranglewood, and an uncut onyx bought or stolen. Of the raids, chests and activities in the last seven lines only the Sinhaza shroud and the shark paint are recorded; the Wiki lists the others as collection log items, and says an entry is tracked by the item, not by where it came from.
 
     ToA, Wintertodt, the Colosseum and the Inferno roll only their pets through `npc-drops:roll` (Pets takes them from there), so no loot is counted twice.
 - **Kills tally the category of the same name,** e.g. killing Zulrah adds to "Zulrah". Plugins that keep their own count answer for it instead (Zulrah, the Kalphite Queen; Guardians of the Rift's rifts closed and searches, varps 2048 and 2941).
 - **Pets** report through the log (owned pets are synced silently on login).
 - **Barrows:** each chest's rolled loot is logged once, even when it overflows onto the ground. The category's chest count comes from Barrows' existing saved tally.
 - **Reward shops:** successful purchases of original stock in the shops listed in `plugins/achievements/collectionlog/data/reward-shops.json` log their trackable items through `shop:purchase`. General-store resale and unrelated shops do not grant collection credit. The event reports the quantity actually paid for and delivered.
+- **A league's finished items** (Raging Echoes and Demonic Pacts) fill the slot of the part they replace: an item with no slot of its own is asked about through `collection-log:resolve`, and the league answers with the part (`server/docs/leagues.md`).
 
 A category's **count** (the "Zulrah kills: 1" line) is the content's own record. Boss pages take the
 Combat Achievement kill count (`combat-achievements:kills`, the same number the boss page shows).
@@ -57,6 +70,9 @@ api.emitCustomEvent("collection-log:obtain", { player, itemId, amount: 1 });   /
 api.emitCustomEvent("collection-log:count", { player, category: "Barrows Chests", amount: 1 });
 api.onCustomEvent("collection-log:category-count", (request) => {             // a kept count
   if (request.category === "Zulrah") request.count = kills(request.player);
+});
+api.onCustomEvent("collection-log:resolve", (request) => {                    // an item without a slot
+  if (request.itemId === FINISHED) request.loggedId = PART;                   // shownId: another name in the line
 });
 api.onCustomEvent("collection-log:category-shown", ({ player, category }) => {
   if (category === "My page") player.getPacketSender().sendVarbit(MY_COUNT_VARBIT, myCount(player));
@@ -141,6 +157,34 @@ The client reads the log straight from its cache too. It used to override these 
 | The tick it's obtained | `collection_count_unsynced` + 1; `New item added to your collection log: <col=ff0000>{name}</col>`; sound 2304; `notification_display` (660) into the notifications slot (161:13) with script 3343 `["Collection Log", "New item:<br><br><col=ffffff>{name}</col>", -1]` |
 | 5 ticks later | The total, highscore and tab counts, and the recent items shifted down |
 | 13 ticks after the popup opened | The popup is closed |
+
+**When the popup opens.** Every recording with a "New item added to your collection log" line was checked: 1,140 lines in 464 recordings. In 914 of them a popup (660, script 3343) followed. Of those, 890 had no popup already showing, and in all 890 the popup came on the line's tick or one tick after it. Grouped by where the item came from (the tick's client input, then the line's neighbours):
+
+| Where the item came from | Live: same tick | Live: 1 tick later | Ours before | Ours now |
+| --- | --- | --- | --- | --- |
+| A loc or NPC option in that tick (oploc, opnpc) | 3 | 71 | 71 match | 71 match |
+| A kill's drop (kill count, drop line or ground drop), champion scrolls apart | about 26 | 349 | about 26 match | 349 match |
+| A champion scroll (7 of 7, e.g. 242/920224 t350) | 7 | 0 | 7 match | 7 match |
+| A raid chest's "found something special" (8 Theatre of Blood, 1 Chambers of Xeric) | 1 | 8 | 1 match | 9 match |
+| A Treasure Trail reward casket | 70 | 0 | 70 match | 70 match |
+| Another interface or inventory click (if_button, resume) | 68 | 4 | 68 match | 68 match |
+| No client input, other | 117 | 157 | 117 match | about 201 match |
+| Other (walk clicks, challenge timeboard, an item op) | 4 | 5 | 4 match | 4 match |
+
+The rule now:
+- **A tick after the line:** loot, meaning every `npc-drops:roll` (a kill's drop, and the reward rolls of Wintertodt, Tempoross, the Guardians of the Rift, the Gauntlet, the raids and the rest), the Theatre of Blood chest and salvage sorting (`popupLater` on `collection-log:obtain`; sorting 7 of 7 late, e.g. 242/900184 t875, 243/921434 t315), and an item handed over while a loc or NPC option is being handled (`api.inLocOrNpcInteraction(player)`). A roll, or one drop in it, opts out with `popupLater: false`. A drop with `logAnnounceAfter: n` (Nex's uniques) is logged at once and told n ticks later, after its "Valuable drop" line (234/00806 t1922).
+- **On the line's tick:** everything else, including champion scrolls (`gateScrollDrops` marks the scroll it keeps), the Doom of Mokhaiotl's loot, skilling rolls and pets (Hespori seed, Rocky, rock golem), marks of grace, interface rewards (Treasure Trail caskets, the Rogues' Den crates, Kovac's reward) and random events.
+
+**The Doom of Mokhaiotl's loot is logged when it is claimed, not on the kill.** All 7 recorded Doom lines (6 claims) come as the player confirms "Are you sure you want to claim your loot?", while the end-of-level interface (919) reopens on its claiming screen, after any number of levels: on the confirm's own tick in 235/03340 t3322, t4189 and t4711, 234/03285 t9700 and 237/01164 t661 (two lines), and one tick after it in 235/03342 (confirm t519, line t520). The popup comes on the line's tick for 5 of the 7; the Demon tear's in 234/03285 (t9731, behind three Combat Achievement popups) and in 237/01164 (t674, behind the waystone's) opens later, queued behind another popup. Its roll passes `collectionLog: false`, and the run logs its pile as it is kept (`keepLoot`: Claim & Leave, or leaving with the loot sent to the lobby's chest). Loot lost to a death is never logged. Ours asks the same question (popup 289, script 4212) and claims and logs on its Confirm, so the line comes on the confirm's tick. The Dom pet is not part of this: Pets takes it out of the delve's roll and logs it on the kill (`syncCollectionLog`). No recording shows the lobby-chest route or the Dom's line.
+
+The line and the sound always stay on their own tick. Several items queue as ever, each popup a tick after its line. A player who leaves the world in that tick gets no popup; the item is logged either way.
+
+The no-input row is estimated from the items' sources: 118 of its 157 late lines are loot or loc rewards, and 72 of its 117 same-tick lines are skilling, pets or interface rewards. In all, about 779 of the 890 now match, up from 364. About 111 are left that no rule we found separates:
+- about 26 kill drops that came on the line's tick (the 7 champion scrolls are taken out of the earlier 33);
+- about 73 in the no-input row, 38 of them items we could not place;
+- 3 loc or NPC options on the line's tick;
+- 4 interface clicks a tick later;
+- 5 in the "Other" row.
 
 **The Collection log book** (item 22711), as captured (rsprox local 1001237, rev 231): "Read" opens the log as above on the **next** tick (ticks 2185 and 2245, both one tick late); "Collections overview" opens the overview on the click's tick (tick 2197), sending `current_runeday` first. From the book there is no log to close, so no `if_closesub` or script 2158 comes before it; with the log already open it is closed first, as from the burger.
 

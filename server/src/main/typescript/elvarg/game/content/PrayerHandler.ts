@@ -548,7 +548,12 @@ export class PrayerHandler {
         const defenceLevel = prayer === PrayerData.CHIVALRY ? 65
             : prayer === PrayerData.PIETY || prayer === PrayerData.RIGOUR || prayer === PrayerData.AUGURY ? 70
             : 0;
+        // `prayer:defence-level` { player, prayer, waived }: a game mode may drop the requirement (Deadman).
+        const waiver = { player, prayer: prayer.getPrayerName(), waived: false };
         if (defenceLevel > 0 && player.getSkillManager().getMaxLevel(Skill.DEFENCE) < defenceLevel) {
+            require("../../plugins/PluginManager").PluginManager.emitCustomEvent("prayer:defence-level", waiver);
+        }
+        if (defenceLevel > 0 && !waiver.waived && player.getSkillManager().getMaxLevel(Skill.DEFENCE) < defenceLevel) {
             if (msg) {
                 PrayerHandler.sendState(player, prayer, false);
                 player.sendMessage(`You need a Defence level of at least ${defenceLevel} to use ${prayer.getPrayerName()}.`);

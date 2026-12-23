@@ -940,35 +940,15 @@
       "Risk averse, are we?"
     ]
   },
-  "retrieval": {
-    "about": "OSRS keeps a death here in a gravestone by the Voice; tsps has none, so the Voice holds the items. The gravestone's fee per item by value (Wiki: Gravestone), capped, halved for Ironmen, then 75% off until 10 kills (Wiki: Yama).",
-    "tiers": [
-      [
-        100000,
-        0
-      ],
-      [
-        1000000,
-        1000
-      ],
-      [
-        10000000,
-        10000
-      ],
-      [
-        null,
-        100000
-      ]
-    ],
-    "cap": 500000,
-    "ironmanFactor": 0.5,
+  "graveFee": {
+    "about": "The grave by the Voice costs what any grave does, with 75% off until 10 successes (Wiki: Yama).",
     "discountedKills": 10,
-    "discountFactor": 0.25,
-    "heldMessage": "The Voice of Yama holds what you dropped. Talk to him to get it back.",
+    "discountFactor": 0.25
+  },
+  "heldItems": {
+    "about": "Said as the Voice gives back what a save from before December 2026 left with it (ours; live's Voice holds nothing).",
     "collectedMessage": "You successfully retrieved everything from the Voice of Yama.",
-    "partialMessage": "You don't have enough inventory space to collect all of your items.",
-    "feeLine": "My master's bargain has a price. [fee] coins, human, or begone.",
-    "lostMessage": "The Voice of Yama no longer holds your items."
+    "partialMessage": "You don't have enough inventory space to collect all of your items."
   },
   "arena": {
     "about": "The arena floor as one captured shadow wave covered it: rows of [y, [[minX, maxX], ...]].",

@@ -3,7 +3,7 @@
  * Fossils (data/league-shattered.json `minigameEffects`; Wiki /Fragments). Each level's number in
  * the cache (Fragments.equippedValue) is the percent more a minigame pays (`minigame:points`: Pest
  * Control, Soul Wars, the Tithe Farm, the Mage Training Arena) or the percent likelier a find is
- * (`minigame:chance`: the Motherlode Mine's golden nuggets, Fossil Island's fossils). Rogues'
+ * (`minigame:chance`: the Motherlode Mine's golden nuggets, Fossil Island's fossils, the Rogues' Den maze safe). Rogues'
  * Chompy Farm also counts a chompy kill several times (`big-chompy-bird-hunting:kill-credit`).
  */
 const Fragments = require("./Fragments.LeagueMode");
@@ -42,10 +42,19 @@ function chompyKills(request) {
   if (level > 0) request.kills = Math.max(request.kills, effect.chompyKills[level - 1]);
 }
 
+/** The maze safe: 10, 20 or 40% likelier by the fragment's level (its cache number is the points' percent). */
+function likelierSafe(request) {
+  if (request.minigame !== "rogues-den" || request.kind !== "maze-safe") return;
+  const effect = effects().roguesChompyFarm;
+  const level = Fragments.equippedLevel(request.player, effect.fragment);
+  if (level > 0) request.multiplier *= (100 + effect.mazeSafeChance[level - 1]) / 100;
+}
+
 module.exports = function attach(api) {
+  api.onCustomEvent("minigame:chance", likelierSafe);
   api.onCustomEvent("minigame:points", morePoints);
   api.onCustomEvent("minigame:chance", likelier);
   api.onCustomEvent("big-chompy-bird-hunting:kill-credit", chompyKills);
 };
 
-module.exports._test = { morePoints, likelier, chompyKills };
+module.exports._test = { morePoints, likelier, likelierSafe, chompyKills };

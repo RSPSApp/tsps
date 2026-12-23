@@ -146,6 +146,20 @@ test("easy producers credit their own task only after success", () => {
   assert.equal(fired("browse-the-stonemasons-shop"), 1);
 });
 
+test("completing another task starts the rock crab count again (rsprox 227/70)", () => {
+  reset();
+  const p = player();
+  const stage = (n) => `<col=0040ff>Achievement Diary Stage Task - Current stage: ${n}.</col>`;
+  const crab = () => fire("npc:death", { killer: p, npc: npc(100, "Rock Crab") });
+  crab();
+  fire("diary:task-completed", { player: p, diary: "fremennik", task: "catch-a-cerulean-twitch", tier: "easy" });
+  for (let i = 0; i < 4; i++) crab();
+  assert.deepEqual(p.messages, [1, 1, 2, 3, 4].map(stage));
+  assert.equal(fired("kill-5-rock-crabs"), 0);
+  crab();
+  assert.equal(fired("kill-5-rock-crabs"), 1);
+});
+
 test("the Rellekka tiara needs mine, bar and furnace in order, and resets on another task", () => {
   reset();
   const p = granted(player(2616, 3666), "fremennik_trials");
@@ -187,6 +201,19 @@ test("easy province actions: stronghold, oak, and tiara negatives", () => {
   fire("woodcutting:success", { player: outsider, itemId: Item.OAK_LOGS });
   fire("firemaking:success", { player: outsider, itemId: Item.OAK_LOGS });
   assert.equal(fired("chop-and-burn-some-oak-logs-in-the-fremennik-pro"), 1);
+
+  // Oaks near the Sinclair Mansion, in Kandarin (cache: 2681,3551 and 2656,3566).
+  for (const [x, y] of [[2682, 3551], [2657, 3565]]) {
+    const kandarin = player(x, y);
+    fire("woodcutting:success", { player: kandarin, itemId: Item.OAK_LOGS });
+    fire("firemaking:success", { player: kandarin, itemId: Item.OAK_LOGS });
+  }
+  assert.equal(fired("chop-and-burn-some-oak-logs-in-the-fremennik-pro"), 1, "Kandarin's oaks do not count");
+  // rsprox 227/102, tick 5927: live completed it with a fire at 2679,3628.
+  const live = player(2679, 3628);
+  fire("woodcutting:success", { player: live, itemId: Item.OAK_LOGS });
+  fire("firemaking:success", { player: live, itemId: Item.OAK_LOGS });
+  assert.equal(fired("chop-and-burn-some-oak-logs-in-the-fremennik-pro"), 2);
 
   const noOre = player(2660, 3700);
   fire("mining:success", { player: noOre, itemId: Item.SILVER_ORE });
@@ -295,9 +322,18 @@ test("hard producers, including quest gates and the 56-astral guard", () => {
   fire("spell:teleport-arrival", { player: granted(player(), "lunar_diplomacy"), name: "Waterbirth teleport" });
   assert.equal(fired("teleport-to-waterbirth-island"), 1);
 
-  fire("npc-dialogue:line", { player: started(player(0, 0, 0, 60), "giant_dwarf"), npcId: Npc.BLAST_FURNACE_FOREMAN, text: "A human has level 60 smithing? How extraordinary!" });
+  // rsprox 1757: "How extraordinary!" (tick 22778), "Feel free to use the furnace..." (22779), and the task as that closes (22780).
+  const foreman = (level, text) => {
+    const line = { player: started(player(0, 0, 0, level), "giant_dwarf"), npcId: Npc.BLAST_FURNACE_FOREMAN, text };
+    fire("npc-dialogue:line", line);
+    return line;
+  };
+  foreman(60, "A human has level 60 smithing? How extraordinary!").after?.();
+  const permission = foreman(60, T.FOREMAN_PERMISSION_LINE);
+  assert.equal(fired("obtain-the-blast-furnace-foreman-s-permission-to"), 0, "not as the line is queued");
+  permission.after();
   assert.equal(fired("obtain-the-blast-furnace-foreman-s-permission-to"), 1);
-  fire("npc-dialogue:line", { player: started(player(0, 0, 0, 59), "giant_dwarf"), npcId: Npc.BLAST_FURNACE_FOREMAN, text: "A human has level 60 smithing? How extraordinary!" });
+  foreman(59, T.FOREMAN_PERMISSION_LINE).after();
   assert.equal(fired("obtain-the-blast-furnace-foreman-s-permission-to"), 1);
 
   const astral = granted(player(), "lunar_diplomacy");

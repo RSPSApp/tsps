@@ -17,6 +17,7 @@
  */
 const fs = require("fs");
 const path = require("path");
+const { actionInterval } = require("../SkillActions");
 
 const DATA = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "data", "house-robbery.json"), "utf8"));
 /** The house a player broke into, saved so a relog puts them outside (Wiki: logging out "automatically" leaves). */
@@ -522,7 +523,11 @@ function sendLifetime(player, total) {
   if (id !== null) player.getPacketSender().sendConfig(id, total);
 }
 
-function steal(player, visit, count, xp, line = true) {
+function steal(player, visit, base, xp, line = true) {
+  // `house-robbery:loot` { player, amount }: content may change how many valuables a theft gives (a league relic's tenfold).
+  const request = { player, amount: base };
+  pluginApi.emitCustomEvent("house-robbery:loot", request);
+  const count = request.amount;
   player.getInventory().adds(itemId("valuable"), count);
   // `house-robbery:stole` { player, amount }: valuables taken from a house (a league's "Steal 25 Valuables").
   pluginApi.emitCustomEvent("house-robbery:stole", { player, amount: count });
@@ -572,11 +577,12 @@ function extraValuable(player, rng = Math.random) {
   if (statuette) pluginApi.emitCustomEvent("house-robbery:statuette", { player, itemId });
 }
 
-/** Every 3 ticks: one roll off the object, the animation again, and a valuable on a success. */
+/** Every 3 ticks (or the content's pace): one roll off the object, the animation again, and a valuable on a success. */
 function searchTask(player, visit) {
   const task = new (class extends core.Task {
     constructor() {
-      super(DATA.search.cycleTicks, player.getIndex(), false);
+      // Content may search faster ("skills:action-interval", a league relic's 2-tick pace).
+      super(actionInterval(pluginApi, player, core.Skill.THIEVING, "house-robbery", DATA.search.cycleTicks), player.getIndex(), false);
     }
 
     execute() {
@@ -593,7 +599,9 @@ function searchTask(player, visit) {
       visit.progress -= 1;
       setVarbit(player, "lootProgress", visit.progress);
       animate(player, "search");
-      if (Math.random() < successChance(player)) {
+      const rolled = { player, success: Math.random() < successChance(player) };
+      pluginApi.emitCustomEvent("thieving:roll", rolled);
+      if (rolled.success) {
         steal(player, visit, DATA.search.valuables, DATA.search.xp);
         extraValuable(player);
       }
@@ -733,5 +741,5 @@ module.exports.LIFETIME_ATTRIBUTE = LIFETIME_ATTRIBUTE;
 module.exports._test = {
   DATA, houses, cycle, visits, start, processCycle, processShinies, openDoor, search, catchThieves, successChance,
   leftByWindow, windowQuestion, onLogin, onLogout, insideHouse, answerState, INSIDE_ATTRIBUTE,
-  extraValuable,
+  extraValuable, steal,
 };

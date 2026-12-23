@@ -35,8 +35,10 @@ const MESSAGE = {
   merged: "Some of your items have been added to your previous gravestone.",
   pruned: "Some items have been moved to Death's Office from your gravestone.",
   retrieved: "You successfully retrieved everything from your gravestone.",
-  // UNVERIFIED: no capture took an item with too little space or before paying.
-  noSpace: "You don't have enough inventory space.",
+  // Nothing fitted: Loot (237/01197 t8497) and one item (242/930021 t5641). When some of it fits, no line is sent.
+  full: "Your inventory is too full.",
+  fullForItem: "Your inventory is too full to take that.",
+  // UNVERIFIED: no capture took an item before paying, or was short of coins.
   payFirst: "You need to pay the fee before you can take that item.",
   cannotPay: "You don't have enough coins with you or in your bank to pay the fee.",
 };
@@ -237,62 +239,71 @@ function giveBack(player, held, entry, sort) {
   }
 }
 
-/**
- * Worn items (kept ones too) go back on: "auto-equip any items that were equipped when you died".
- * Each worn slot is tried once per take, so a failed requirement isn't repeated.
- */
-function reequip(player, held, tried) {
-  const worn = held.layout?.equipment ?? [];
+function autoEquips(player) {
+  return Common.getVarbit(player, "autoEquip") === 1;
+}
+
+/** Worn items (kept ones too) go back on: "auto-equip any items that were equipped when you died". */
+function reequip(player, layout) {
+  const worn = layout?.equipment ?? [];
   const inventory = player.getInventory();
   const equipment = player.getEquipment();
   const { EquipPacketListener } = Common.core();
   const inventoryInterface = inventory.constructor.INTERFACE_ID;
   for (let slot = 0; slot < worn.length; slot++) {
     const id = worn[slot];
-    if (id == null || id < 0 || tried.has(slot) || !equipment.isSlotFree(slot)) continue;
+    if (id == null || id < 0 || !equipment.isSlotFree(slot)) continue;
     const from = inventory.getItems().findIndex((item) => item && item.getId() === id);
     if (from < 0) continue;
-    tried.add(slot);
     EquipPacketListener.equip(player, id, from, inventoryInterface);
     if (!equipment.isSlotFree(slot)) worn[slot] = -1;
   }
 }
 
 /**
- * Moves the grave's `slots` into the inventory, equippable items first. Returns whether the grave
- * is now empty (and gone).
+ * Moves as much of the grave's `slots` as fits into the inventory, equippable items first, and sends `full` if nothing
+ * did. With "Auto-equip & sort" on, what was worn goes back on a tick later, and after a Loot (`all`) that tick also
+ * takes what then fits (rsprox 243/930006 t1649-1650).
  */
-function take(player, slots) {
+function take(player, slots, { full = MESSAGE.full, all = false } = {}) {
   const held = Storage.grave(player);
-  if (!held) return true;
-  const sort = Common.getVarbit(player, "autoEquip") === 1;
-  const tried = new Set();
-  if (sort) reequip(player, held, tried);
+  if (!held) return;
+  const inventory = player.getInventory();
+  const sort = autoEquips(player);
   const order = [...new Set(slots)].filter((slot) => held.items[slot])
     .sort((a, b) => Number(isEquipable(held.items[b].id)) - Number(isEquipable(held.items[a].id)));
-  const taken = new Set();
-  let noSpace = false;
+  let taken = false;
   for (const slot of order) {
     const entry = held.items[slot];
-    if (!Common.fits(player, entry)) {
-      noSpace = true;
-      continue;
-    }
-    giveBack(player, held, entry, sort);
-    taken.add(slot);
+    const count = Common.room(player, entry);
+    if (count <= 0) continue;
+    giveBack(player, held, { ...entry, amount: count }, sort);
+    entry.amount -= count;
+    taken = true;
   }
-  held.items = held.items.filter((_, slot) => !taken.has(slot));
-  if (sort) reequip(player, held, tried);
-  player.getInventory().refreshItems();
-  if (noSpace) player.sendMessage(MESSAGE.noSpace);
+  inventory.refreshItems();
+  if (sort) reequipLater(player, held, all);
+  if (order.length > 0 && !taken && full) player.sendMessage(full);
+  held.items = held.items.filter((entry) => entry.amount > 0);
   if (held.items.length === 0) {
     player.sendMessage(MESSAGE.retrieved);
     remove(player);
-    return true;
+    return;
   }
   Storage.setGrave(player, held);
   refresh(player, held);
-  return false;
+}
+
+/** A second death in between replaces the layout, and what it lost isn't taken. */
+function reequipLater(player, held, all) {
+  const { layout } = held;
+  Common.later(player, 1, () => {
+    if (!player.isRegistered() || player.getHitpoints() <= 0) return;
+    reequip(player, layout);
+    const now = Storage.grave(player);
+    if (!all || !now || now.layout !== layout || fee(player, now) > 0) return;
+    if (now.items.some((entry) => Common.room(player, entry) > 0)) take(player, [...now.items.keys()], { all });
+  });
 }
 
 function isEquipable(id) {
@@ -315,7 +326,7 @@ function takeSlot(player, slot) {
     player.sendMessage(MESSAGE.payFirst);
     return;
   }
-  take(player, [slot]);
+  take(player, [slot], { full: MESSAGE.fullForItem });
 }
 
 function takeFree(player) {
@@ -323,32 +334,56 @@ function takeFree(player) {
   if (held) take(player, freeSlots(held));
 }
 
+/** What each source would pay of the fee, or null when they can't. */
+function quote(player, held = Storage.grave(player)) {
+  return Fees.quote(player, fee(player, held), { stored: held.items });
+}
+
+/** Pays the fee. False, and nothing taken, when it can't be paid. */
+function payFee(player, held) {
+  const paid = Fees.pay(player, fee(player, held), { stored: held.items });
+  if (!paid) {
+    player.sendMessage(MESSAGE.cannotPay);
+    return false;
+  }
+  for (const line of paid.lines) player.sendMessage(line);
+  held.items = paid.stored.filter(Boolean);
+  held.feePaid = true;
+  Storage.setGrave(player, held);
+  return true;
+}
+
 /** The pay button: pays the fee, or once it's paid (or there's none) takes the paid items. */
 function payOrTake(player) {
   const held = Storage.grave(player);
   if (!held) return;
-  const owed = fee(player, held);
-  if (owed <= 0) {
-    take(player, paySlots(held));
-    return;
-  }
-  const source = Fees.pay(player, owed);
-  if (!source) {
-    player.sendMessage(MESSAGE.cannotPay);
-    return;
-  }
-  player.sendMessage(Fees.paymentMessage(source, owed));
-  held.feePaid = true;
-  Storage.setGrave(player, held);
-  refresh(player, held);
+  if (fee(player, held) <= 0) take(player, paySlots(held));
+  else if (payFee(player, held)) refresh(player, held);
 }
 
-/** Loot: what Take-free would take. UNVERIFIED that it takes nothing from the paid section. */
+/**
+ * Whether a Loot would take anything. Ours: with no room at all the fee isn't asked for, but what was worn still goes
+ * back on, which can make room.
+ */
+function lootable(player) {
+  const held = Storage.grave(player);
+  if (!held) return false;
+  if (held.items.some((entry) => Common.room(player, entry) > 0)) return true;
+  player.sendMessage(MESSAGE.full);
+  if (autoEquips(player)) reequipLater(player, held, true);
+  return false;
+}
+
+/**
+ * Loot pays the fee and takes everything that fits, on one tick (rsprox 237/01196 t2440 and 41 others). Ours: without the
+ * coins it takes the free items.
+ */
 function loot(player) {
   const held = Storage.grave(player);
   if (!held) return;
   Fees.sendThresholds(player, held.items);
-  take(player, freeSlots(held));
+  const paid = fee(player, held) <= 0 || payFee(player, held);
+  take(player, paid ? [...held.items.keys()] : freeSlots(held), { full: paid ? MESSAGE.full : null, all: paid });
 }
 
 // ---------------------------------------------------------------- storing a death
@@ -393,7 +428,10 @@ function graveSpot(player, location) {
   if (!request.tile && player.getPrivateArea?.()) {
     const point = { player, location: null };
     Common.api().emitCustomEvent("respawn-point:location", point);
-    const respawn = point.location ?? Common.core().GameConstants.DEFAULT_LOCATION;
+    // A league may land that respawn elsewhere (`league:respawn-tile`).
+    const landing = { player, tile: point.location ?? Common.core().GameConstants.DEFAULT_LOCATION };
+    Common.api().emitCustomEvent("league:respawn-tile", landing);
+    const respawn = landing.tile;
     request.tile = { x: respawn.getX(), y: respawn.getY(), z: respawn.getZ() };
   }
   return { tile: request.tile, feeMultiplier: feeMultiplier(request.feeMultiplier) };
@@ -455,5 +493,5 @@ function store(player, location, records, layout, relocate) {
 
 module.exports = {
   DURATION, ACCESS_RANGE, spawn, despawn, npcOf, owns, pointAt, clearHint, sync, isOpen, fee, open, close,
-  remove, takeSlot, takeFree, payOrTake, loot, store,
+  remove, takeSlot, takeFree, quote, payOrTake, lootable, loot, store, graveSpot, graveTile,
 };

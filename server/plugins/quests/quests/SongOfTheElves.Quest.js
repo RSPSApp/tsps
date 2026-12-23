@@ -119,6 +119,8 @@ module.exports = function registerSongOfTheElves(api) {
   const LLETYA_ARIANWYN_CONFRONTED = "quest.song_of_the_elves.lletya-arianwyn-confronted";
   const LLETYA_BOSS = "quest.song_of_the_elves.lletya-boss";
   const FRAGMENT_DEFEATED = "quest.song_of_the_elves.fragment-defeated";
+  // Set once her quest fight has begun: the scout's cave only asks to go back to it after that (returnToBattle).
+  const FRAGMENT_FOUGHT = "quest.song_of_the_elves.fragment-fought";
   const ORB_CAVE_AREA = "quest.song_of_the_elves.orb-cave-area";
   const ORB_CAVE_ENTRY_PENDING = "song-of-the-elves:orb-cave-entry-pending";
   const YSGAWYN_RETURN_MEETING = "quest.song_of_the_elves.ysgawyn-return-meeting";
@@ -129,6 +131,9 @@ module.exports = function registerSongOfTheElves(api) {
   // the older, non-stackable Castle Wars barricade potion.
   const CAMP_EXPLOSIVE_ITEM = ItemIdentifiers.EXPLOSIVE_POTION_3;
   const CAMP_EXPLOSIVES = "quest.song_of_the_elves.camp-explosives";
+  // Set by Baxtorian's chapter 17 talk at the camp. Elena hands out the
+  // explosive potions only after it (236/911325: Baxtorian t3225-3240, Elena t3247).
+  const CAMP_BAXTORIAN_BRIEFED = "quest.song_of_the_elves.camp-baxtorian-briefed";
   const CAMP_DEFENSE = "quest.song_of_the_elves.camp-defense";
   const CAMP_DEFENSE_COMPLETE = "quest.song_of_the_elves.camp-defense-complete";
   const CAMP_BATTLE = "quest.song_of_the_elves.camp-battle";
@@ -138,6 +143,8 @@ module.exports = function registerSongOfTheElves(api) {
   const CAMP_CAVE_ID = ObjectIdentifiers.CAVE_STAIRS_2;
   const CAMP_HOLE_TILES = [[2439, 6126], [2444, 6129], [2450, 6127], [2452, 6122], [2456, 6119], [2459, 6114], [2457, 6109]];
   const CAMP_CENTER = new Location(2445, 6092, 0);
+  // rsprox 236/911325 t3178: where the Underground Pass scout's cave lands in the camp.
+  const CAMP_CAVE_LANDING = new Location(2464, 6082, 0);
   const LIBRARY_SEAL_DATA = [
     { name: "ithell", id: ObjectIdentifiers.SEAL_OF_ITHELL, mapId: 36730, memory: NpcIdentifiers.MEMORY_OF_SEREN_2, tile: [2676, 6101, 1], tileRotation: 1, source: [2651, 6102, 1], sourceDirection: "south", steps: ["E", "N", "E", "N", "E", "S", "W", "S", "E", "N", "E", "N", "E"], targets: [[2651, 6098, 1], [2655, 6098, 1], [2655, 6106, 1], [2659, 6106, 1], [2659, 6110, 1], [2663, 6110, 1], [2663, 6098, 1], [2659, 6098, 1], [2659, 6094, 1], [2667, 6094, 1], [2667, 6098, 1], [2671, 6098, 1], [2671, 6102, 1]] },
     { name: "cadarn", id: ObjectIdentifiers.SEAL_OF_CADARN, mapId: 36725, memory: NpcIdentifiers.MEMORY_OF_SEREN_3, tile: [2622, 6097, 0], tileRotation: 2, source: [2609, 6130, 1], sourceDirection: "north", steps: ["E", "D", "S", "W", "S", "red", "E", "S"], targets: [[2609, 6158, 1], [2623, 6158, 1], [2623, 6158, 0], [2623, 6130, 0], [2609, 6130, 0], [2609, 6116, 0], [2609, 6102, 0], [2623, 6102, 0]] },
@@ -284,6 +291,7 @@ module.exports = function registerSongOfTheElves(api) {
     [Skill.SMITHING, "Smithing"], [Skill.WOODCUTTING, "Woodcutting"],
   ];
   let quest;
+  let retrieval;
   const battleInstances = new Map();
   const arianwynInstances = new Map();
   const libraryInstances = new Map();
@@ -421,6 +429,11 @@ module.exports = function registerSongOfTheElves(api) {
 
     postLeave(mobile, logout) {
       super.postLeave(mobile, logout);
+      // The logout step below puts back only a player who logs out in the battle, not one who died or teleported out.
+      if (mobile?.isPlayer?.() && mobile.getAttribute(BATTLE_AREA) === this
+        && !(logout && this.getBoundaries().some((boundary) => boundary.inside(mobile.getLocation())))) {
+        mobile.setAttribute(BATTLE_AREA, null);
+      }
       if (this.isDestroyed?.()) battleInstances.delete(this);
     }
   }
@@ -800,7 +813,12 @@ module.exports = function registerSongOfTheElves(api) {
     clearEarlyStoryActors(player);
     clearFallsActors(player);
     clearPreparationActors(player);
-    const guide=player.getAttribute(LLETYA_GUIDE_NPC);if(guide)api.removeNpc(guide);player.setAttribute(LLETYA_GUIDE_NPC,null);
+    for (const key of [LLETYA_GUIDE_NPC, LLETYA_ARIANWYN_NPC, LLETYA_BAXTORIAN_NPC, ITHELL_KELYN_NPC,
+      MEILYR_FFION_NPC, YSGAWYN_CLEARING_NPC, HEFIN_GUIDE_SPAWNED]) {
+      const npc = player.getAttribute(key);
+      if (npc) api.removeNpc(npc);
+      player.setAttribute(key, null);
+    }
     const area = player.getAttribute(BATTLE_AREA);
     if (area instanceof ArdougneBattleArea) {
       if (!area.isDestroyed()) area.leave(player, true);
@@ -972,7 +990,7 @@ module.exports = function registerSongOfTheElves(api) {
       inventory.deleteNumber(ItemIdentifiers.ORB_OF_LIGHT_5, inventory.getAmount(ItemIdentifiers.ORB_OF_LIGHT_5));
       setChapter(player, 15);
     }
-    if (event.stepId === "eIlh1C") {
+    if (event.stepId === "whAnp6") {
       // The chapter was already entered earlier in this transcript, so its
       // stage write can be a no-op. Sync the newly earned native milestone now.
       player.setAttribute(LLETYA_TRAITOR_REVEALED, true);
@@ -986,7 +1004,7 @@ module.exports = function registerSongOfTheElves(api) {
       setChapter(player, 19);
       if (!startFragmentBattle(player)) player.setAttribute(TEMPLE_CUTSCENE_STARTED, false);
     }
-    if (event.stepId === "YAPX-R") {
+    if (event.stepId === "SCHkko") {
       event.handled = true;
       beginEssylltEncounter(player);
     }
@@ -1329,6 +1347,7 @@ module.exports = function registerSongOfTheElves(api) {
         return true;
       }
       if (player.getAttribute(LLETYA_ARIANWYN_CONFRONTED) === true) {
+        if (retrieval.warn(player, "lletya")) return true;
         player.sendMessage("Arianwyn stands in your way. Prepare to fight.");
         return startArianwynBattle(player);
       }
@@ -1466,6 +1485,7 @@ module.exports = function registerSongOfTheElves(api) {
         return true;
       }
       if (player.getAttribute(LLETYA_ARIANWYN_CONFRONTED) === true) {
+        if (retrieval.warn(player, "lletya")) return true;
         player.sendMessage("Arianwyn stands in your way. Prepare to fight.");
         return startArianwynBattle(player);
       }
@@ -1539,6 +1559,7 @@ module.exports = function registerSongOfTheElves(api) {
     if (npcName === "baxtorian" && currentChapter(player) === 17) {
       const wasAtCamp = player.getArea?.() instanceof DwarvenCampArea;
       ensureDwarvenCamp(player);
+      if (wasAtCamp) player.setAttribute(CAMP_BAXTORIAN_BRIEFED, true);
       return startTranscript(api, player, event.npcId, PAGE, wasAtCamp
         ? "preparations-at-the-dwarf-camp-talking-to-baxtorian"
         : "preparations-at-the-dwarf-camp-talking-to-baxtorian-at-lletya");
@@ -1546,11 +1567,19 @@ module.exports = function registerSongOfTheElves(api) {
     if (npcName === "baxtorian" && currentChapter(player) === 19 &&
       player.getAttribute(CAMP_DEFENSE_COMPLETE) === true &&
       player.getAttribute(FRAGMENT_DEFEATED) !== true && !(player.getArea?.() instanceof DwarvenCampArea)) {
+      if (retrieval.warn(player, "pass")) return true;
       ensureDwarvenCamp(player);
       player.sendMessage("Baxtorian leads you back to the dwarven camp to face Essyllt.");
       return true;
     }
     if (npcName === "elena" && currentChapter(player) === 17 && player.getArea?.() instanceof DwarvenCampArea) {
+      // Saves from before the flag already have potions out or placed: count them as briefed.
+      const briefed = player.getAttribute(CAMP_BAXTORIAN_BRIEFED) === true ||
+        player.getAttribute(CAMP_EXPLOSIVES) != null || (Number(player.getAttribute(CAMP_HOLES)) || 0) > 0 ||
+        player.getInventory().getAmount(CAMP_EXPLOSIVE_ITEM) > 0;
+      if (!briefed) {
+        return startTranscript(api, player, event.npcId, PAGE, "preparations-at-the-dwarf-camp-talking-to-elena-before-talking-to-baxtorian");
+      }
       if (!player.getInventory().getAmount(CAMP_EXPLOSIVE_ITEM)) {
         if (player.getInventory().getFreeSlots() < 1) {
           player.sendMessage("Make one inventory space so Elena can hand you the stackable explosive potions.");
@@ -2872,6 +2901,34 @@ module.exports = function registerSongOfTheElves(api) {
     return true;
   }
 
+  /** Whose battle a death now is in, for the Rebel Scouts (Retrieval.SongOfTheElves.js); the rematch loses nothing. */
+  function retrievedBattle(player) {
+    const area = player.getPrivateArea?.();
+    if (area instanceof LletyaArianwynArea) return "lletya";
+    if (area instanceof DwarvenCampArea) return "pass";
+    return area instanceof FragmentArea && !inRematch(player) ? "pass" : null;
+  }
+
+  /**
+   * The cave by the Underground Pass scout (3222) leads back to the battle once the scout has nothing of the player's.
+   * After a fight with the Fragment it asks to go back to her (rsprox 236/911325 t5443-5449: Yes goes straight into her
+   * arena); before the first one it isn't asked (the same recording meets her through Iorwerth's scene, t4176-4189).
+   * Otherwise, from chapter 17 until she is beaten, it leads down to the dwarven camp, by its cave: the recording does
+   * so while the charges are still to be placed (t3170-3178, the first at t3275), and the Wiki's way back after a
+   * death at the camp is the Underground Pass. True when it did.
+   */
+  function returnToBattle(player) {
+    const chapter = currentChapter(player);
+    if (quest.isComplete(player) || chapter < 17 || chapter > 19 || player.getAttribute(FRAGMENT_DEFEATED) === true) return false;
+    if (chapter === 19 && player.getAttribute(CAMP_BATTLE) === true && player.getAttribute(FRAGMENT_FOUGHT) === true) {
+      api.sendMultiChatboxPrompt(player, "Return to the Temple of Light?", "Yes.", () => startFragmentBattle(player, true), "No.", () => {});
+      return true;
+    }
+    ensureDwarvenCamp(player);
+    player.moveTo(CAMP_CAVE_LANDING);
+    return true;
+  }
+
   function handleQuestPlayerDeath(event) {
     const player = event?.player;
     if (!player) return;
@@ -2903,7 +2960,7 @@ module.exports = function registerSongOfTheElves(api) {
     const area = player.getAttribute(FRAGMENT_AREA);
     const state = area && fragmentInstances.get(area);
     if (!state || state.player !== player || state.finished) return;
-    event.handled = true;
+    // The player then stands up at their usual respawn (rsprox 236/911325 t4333).
     state.finished = true;
     for (const npc of [...state.beams, ...state.clones, state.boss]) api.removeNpc(npc);
     state.beams.clear();
@@ -2912,9 +2969,6 @@ module.exports = function registerSongOfTheElves(api) {
     area.leave(player, false);
     player.setAttribute(FRAGMENT_AREA, null);
     player.setAttribute(TEMPLE_CUTSCENE_STARTED, false);
-    ensureDwarvenCamp(player);
-    player.moveTo(CAMP_CENTER);
-    player.sendMessage("You can return through the cave by the camp and face the Fragment again.");
   }
 
   class FallsStoryArea extends Area {
@@ -3402,6 +3456,7 @@ module.exports = function registerSongOfTheElves(api) {
     area.enter(boss);
     player.setAttribute(FRAGMENT_AREA, area);
     player.setAttribute(FRAGMENT_DEFEATED, false);
+    player.setAttribute(FRAGMENT_FOUGHT, true);
     player.moveTo(spawn);
     fragmentInstances.set(area, {
       // Captured: her first cast four ticks after she appears.
@@ -4302,7 +4357,7 @@ module.exports = function registerSongOfTheElves(api) {
     "Rc0W1H": 7, "UeAKgA": 11,
     "x04RMY": 11, "D1wXY6": 11, "EMxiFg": 11,
     "ycGZ1J": 12, "koxQh3": 13, "FoLVmk": 14,
-    "XhOxpi": 15, "YAPX-R": 19, "FK0kOz": 19,
+    "XhOxpi": 15, "SCHkko": 19, "FK0kOz": 19,
   };
   quest = registerQuest(api, {
     key: "song_of_the_elves",
@@ -4326,6 +4381,8 @@ module.exports = function registerSongOfTheElves(api) {
   api.onNpcDialogueVariant(selectVariant);
   api.onNpcDialogueCondition(fallsInventoryCondition);
   api.onNpcDialogueCondition(preparationCondition);
+  // Before the quest's own login hooks, so they run after the scouts' reminder.
+  retrieval = require("./Retrieval.SongOfTheElves")(api, { battle: retrievedBattle, back: returnToBattle });
   api.onPlayerLogin(syncPreparationLogin);
   api.onPlayerLogin(syncLibraryLogin);
   api.onPlayerLogin(syncYsgawynReturnMeeting);
@@ -4469,12 +4526,14 @@ module.exports = function registerSongOfTheElves(api) {
   api.persistAttribute(ITHELL_RECRUITED);
   api.persistAttribute(CAMP_HOLES);
   api.persistAttribute(CAMP_EXPLOSIVES);
+  api.persistAttribute(CAMP_BAXTORIAN_BRIEFED);
   api.persistAttribute(CAMP_DEFENSE);
   api.persistAttribute(CAMP_DEFENSE_COMPLETE);
   api.persistAttribute(CAMP_BATTLE);
   api.persistAttribute(CAMP_ARRIVAL_STARTED);
   api.persistAttribute(TEMPLE_CUTSCENE_STARTED);
   api.persistAttribute(FRAGMENT_DEFEATED);
+  api.persistAttribute(FRAGMENT_FOUGHT);
   api.persistAttribute(LLETYA_CHILDREN);
   api.persistAttribute(LLETYA_TRAITOR_REVEALED);
   api.persistAttribute(LLETYA_ARIANWYN_CONFRONTED);

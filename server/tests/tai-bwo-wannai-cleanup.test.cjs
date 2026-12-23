@@ -710,6 +710,35 @@ test('a gem rock: Mine at 40 with a pickaxe, a gem a swing, 65 XP, three gems an
   assert.equal(GemRock._sessions.has(p), false);
 });
 
+test('a red topaz from a cleanup gem rock completes the Karamja Diary task; an opal does not', (t) => {
+  const Progress = require('../plugins/achievements/diaries/Progress.AchievementDiaries');
+  const karamja = require('../plugins/achievements/diaries/Data.AchievementDiaries').BY_KEY.get('karamja');
+  const done = (p) => Progress.doneTasks(p, karamja).has('mine-a-red-topaz-from-a-gem-rock');
+  const table = Common.data.events.gem.table;
+  const mineAll = (gemName) => {
+    const p = villager(t, { events: true });
+    p.setLocation(new Location(LIGHT[0] + 1, LIGHT[1], 0));
+    p.getSkillManager().setMaxLevel(core.Skill.MINING, 60).setCurrentLevel(core.Skill.MINING, 60);
+    p.getInventory().add(new Item(obj('rune_pickaxe'), 1));
+    Common.data.events.gem.table = table.filter(([item]) => item === gemName);
+    try {
+      mockRandom(t, () => 0);
+      Events.revealGemRock(p, Common.data.jungle[0], MapObjects.get(loc('tai_bwo_jungle_vegetation_easy_1'), at(LIGHT), null));
+      const rock = MapObjects.get(loc('village_gem_rock1'), at(LIGHT), null);
+      PluginManager.emitObjectInteraction({ player: p, object: rock, objectId: rock.getId(), definition: ObjectDefinition.forPlayer(rock.getId(), p), clickType: 1, location: { x: LIGHT[0], y: LIGHT[1], z: 0 }, handled: false });
+      tick(40);
+    } finally {
+      Common.data.events.gem.table = table;
+    }
+    assert.equal(p.getInventory().getAmount(obj(gemName)), 3);
+    for (const entry of [...Locs._changed.values()]) entry.due = -1;
+    Locs.process();
+    return p;
+  };
+  assert.equal(done(mineAll('uncut_opal')), false);
+  assert.equal(done(mineAll('uncut_red_topaz')), true);
+});
+
 function spawnFor(t, p, key) {
   const n = Events.spawn(p, entry(key), new Location(LIGHT[0] + 2, LIGHT[1], 0));
   tick(entry(key).turnAfter);

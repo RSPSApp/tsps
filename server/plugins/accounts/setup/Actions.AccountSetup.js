@@ -175,7 +175,7 @@ function wear(player, id, amount = 1, slot = core().ItemDefinition.forId(id).get
  */
 function loadKit(player, kit) {
   const presets = require("../../modes/pvp/Presets.PvpMode");
-  const { gameData } = require("../../player-sdk/Data.PlayerSdk");
+  const { gameData } = require("../../player-sdk/data/Data.PlayerSdk");
   const autocastSpellId = kit.autocast ? gameData().combatSpell(kit.autocast)?.id ?? -1 : -1;
   const preset = presets.presetFromKit({ ...kit, autocastSpellId });
   player.setAttribute(presets.CURRENT_PRESET_ATTRIBUTE, preset);
@@ -237,13 +237,13 @@ function setSpecialEnergy(player, value) {
 
 function setRunning(player, on) {
   player.setRunning(on);
-  player.getPacketSender().sendConfig?.(require("../../player-sdk/Messages.PlayerSdk").VARP_RUN, on ? 1 : 0);
+  player.getPacketSender().sendConfig?.(require("../../player-sdk/client/write/Messages.PlayerSdk").VARP_RUN, on ? 1 : 0);
   player.getPacketSender().sendRunStatus?.();
 }
 
 function setAutoRetaliate(player, on) {
   player.setAutoRetaliate(on);
-  player.getPacketSender().sendConfig?.(require("../../player-sdk/Messages.PlayerSdk").VARP_AUTO_RETALIATE, on ? 0 : 1);
+  player.getPacketSender().sendConfig?.(require("../../player-sdk/client/write/Messages.PlayerSdk").VARP_AUTO_RETALIATE, on ? 0 : 1);
 }
 
 /** "white" or "red" for a 20-minute skull, false for none. */

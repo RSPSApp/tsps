@@ -40,6 +40,7 @@ const SlaughterBracelet = require("./SlaughterBracelet.Slayer");
 const ExpeditiousBracelet = require("./ExpeditiousBracelet.Slayer");
 const MorytaniaDiary = require("./MorytaniaDiary.Slayer");
 const { actionExperience } = require("../SkillActions");
+const { JEWELLERY } = require("../../items/Teleports.Jewellery");
 
 const COMPLETE = "<col=ef1020>You have completed your task! You killed</col> {amount} {name}<col=ef1020>. You gained</col> {xp} xp<col=ef1020>.";
 const FREE_TASK = "<col=ef1020>You've completed </col>{streak} {tasks}<col=ef1020> and will need </col>{more} more<col=ef1020> before you start receiving Slayer points; return to a Slayer master.</col>";
@@ -48,6 +49,9 @@ const MORTIMER_POINTS = "<col=ef1020>You've completed </col>{streak} Mortimer ta
 /** Ours: no capture shows a Mortimer task without a points modifier. */
 const MORTIMER_NO_POINTS = "<col=ef1020>You've completed </col>{streak} Mortimer tasks<col=ef1020>; return to a Slayer master.</col>";
 const NO_POINTS_MASTER = "<col=ef1020>You've completed </col>{streak} tasks<col=ef1020>. You'll be eligible to earn reward points if you complete tasks from a more advanced Slayer Master.";
+
+const COUNT_REMINDER = "You still need to kill {remaining} monsters to complete your current Slayer assignment.";
+const COUNT_REMINDER_STEP = 10;
 
 /** Masters whose tasks give no points and say so (Turael/Aya, Spria). */
 const NO_POINTS = 0;
@@ -261,6 +265,13 @@ function meetsMaster(player, master) {
   return request.allowed;
 }
 
+/** The combat level `master` asks of this player (a league may ask another). */
+function combatNeeded(player, master) {
+  const request = { player, master, allowed: false };
+  api.emitCustomEvent("slayer:master-access", request);
+  return request.combat ?? master.combat;
+}
+
 // --- Assigning
 
 function weightedPick(entries, random) {
@@ -385,7 +396,10 @@ function assign(player, master, random = Math.random, gate = partnerFor(player, 
   if (refused) return { refused };
   const short = partnerShortfall(player, master, partner);
   if (short) return { refused: short };
-  const choices = assignable(player, master, partner);
+  // "slayer:task-weights" { player, master, choices }: content may weigh the tasks its own way.
+  const weighing = { player, master: master.id, choices: assignable(player, master, partner) };
+  api.emitCustomEvent("slayer:task-weights", weighing);
+  const choices = weighing.choices;
   const previous = choices.find((entry) => entry.task.id === player.getAttribute(PREVIOUS_TASK_ATTRIBUTE));
   const repeat = previous && hasSlayerCape(player, true) && random() < CAPE_REPEAT_CHANCE;
   const entry = repeat ? previous : weightedPick(choices, random);
@@ -746,20 +760,20 @@ function taskOnlyEvent(request) {
   }
 }
 
-function npcKilled({ killer, npc, npcId }) {
+function npcKilled({ killer, npc, npcId, lootLater = false }) {
   if (!killer?.isPlayer?.() || !npc) return;
   if (creditedEarly.delete(npc)) return;
   const player = killer;
   const task = current(player);
   const killed = killedAs(npc, npcId);
   if (!countsFor(task, npc, player, killed)) {
-    if (!encounterKill(player, task, npc, killed)) offTaskKill(player, npc, killed);
+    if (!encounterKill(player, task, npc, killed)) offTaskKill(player, npc, killed, lootLater);
     return;
   }
   const hitpoints = killed.definition.getHitpoints();
   // Superiors.Slayer.js may spawn a superior, or zero this for a superior's own XP. A boss with its own
   // Slayer XP sets it here; `npcId` is the id it died as (`npc` may have turned into its corpse since).
-  const kill = { player, npc, npcId: killed.id, xp: hitpoints };
+  const kill = { player, npc, npcId: killed.id, xp: hitpoints, lootLater };
   api.emitCustomEvent("slayer:task-kill", kill);
   // `slayer:on-task-kill` { player, npcName }: a kill that counts for the player's own task (not an always-on-task
   // kill without one), the NPC's name flat for triggers ("Slay 250 creatures", "Kill an Abyssal Demon on task").
@@ -789,8 +803,24 @@ function npcKilled({ killer, npc, npcId }) {
   // The kill counts for a Slayer partner's task too (Partner.Slayer.js), before this one can complete
   // and drop its partner mark. A slaughter bracelet keeps only its wearer's count where it was.
   api.emitCustomEvent("slayer:partner-kill", { player, npc, killed, task });
-  if (prevented || remaining > 0) return;
+  if (prevented) return;
+  if (remaining > 0) {
+    if (remaining % COUNT_REMINDER_STEP === 0 && wearsChargedCombatBracelet(player)) {
+      player.sendMessage(fill(COUNT_REMINDER, { remaining }));
+    }
+    return;
+  }
   complete(player, task);
+}
+
+/**
+ * Wiki (Combat bracelet): a charged one "informs its wearer of their current Slayer task count every 10 kills", as the
+ * count changes (https://rsprox.com/recordings/9fea59ec00954c7b9f854a9521545510/?from=2875&to=2878#t2877). Unrecorded, so
+ * silent: a Slayer partner's kill, and extra credit that steps over a multiple of 10.
+ */
+function wearsChargedCombatBracelet(player) {
+  const worn = player.getEquipment().getItems()[core.Equipment.HANDS_SLOT]?.getId();
+  return JEWELLERY.find(({ key }) => key === "combat").charged.some(([id]) => id === worn);
 }
 
 /**
@@ -837,14 +867,15 @@ function contributed(own, total) {
 const creditedEarly = new WeakSet();
 
 /**
- * "slayer:credit-kill" { player, npc, npcId?, credited? }: credits `player` with the kill of `npc` now, for content
+ * "slayer:credit-kill" { player, npc, npcId?, credited?, lootLater? }: credits `player` with the kill of `npc` now, for content
  * whose kill counts before the death event ends (TzTok-Jad's, as his death animation starts, recorded). Its death
  * event then gives no second credit. `credited: true` only marks it, for a kill already credited before a save
- * (the fight resumed at login).
+ * (the fight resumed at login). `lootLater: true`: its loot comes with its death event, so a Slayer key waits for that
+ * (Keys.Slayer.js).
  */
-function creditKillEvent({ player, npc, npcId, credited = false }) {
+function creditKillEvent({ player, npc, npcId, credited = false, lootLater = false }) {
   if (!player || !npc || creditedEarly.has(npc)) return;
-  if (!credited) npcKilled({ killer: player, npc, npcId });
+  if (!credited) npcKilled({ killer: player, npc, npcId, lootLater });
   creditedEarly.add(npc);
 }
 
@@ -860,10 +891,10 @@ function unlockKills(player, npc) {
 }
 
 /** A kill counted as on task with no task covering it ("slayer:always-on-task"): its XP and superior, no count. */
-function offTaskKill(player, npc, killed = killedAs(npc)) {
+function offTaskKill(player, npc, killed = killedAs(npc), lootLater = false) {
   if (!alwaysOnTask(player, npc, killed.id, killed.name)) return;
   const hitpoints = killed.definition.getHitpoints();
-  const kill = { player, npc, npcId: killed.id, xp: hitpoints, offTask: true };
+  const kill = { player, npc, npcId: killed.id, xp: hitpoints, offTask: true, lootLater };
   api.emitCustomEvent("slayer:task-kill", kill);
   // The Morytania Diary counts it too (not Mortimer's modifier: there is no task).
   const xp = kill.xp * MorytaniaDiary.boost(player, npc);
@@ -925,7 +956,10 @@ function complete(player, task) {
   const streakVarbit = task.masterId === KRYSTILIA ? "slayer_wilderness_tasks_completed" : "slayer_tasks_completed";
   const streak = State.varbit(player, streakVarbit) + 1;
   State.setVarbit(player, streakVarbit, streak);
-  const base = basePoints(player, master);
+  // "slayer:base-points" { player, master, points }: content may give every master the same.
+  const awarded = { player, master: master?.id ?? null, points: basePoints(player, master) };
+  api.emitCustomEvent("slayer:base-points", awarded);
+  const base = awarded.points;
   if (base === NO_POINTS) {
     tellNextTick(player, fill(NO_POINTS_MASTER, { streak }));
     return;
@@ -1132,6 +1166,7 @@ module.exports = {
   stillHunting,
   clear,
   meetsMaster,
+  combatNeeded,
   countsFor,
   meetsQuests,
   hasUnlockBit,

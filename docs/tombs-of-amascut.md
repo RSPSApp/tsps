@@ -428,18 +428,47 @@ be asked for. The completion jingle and the silence before it stay the generic m
 Measured on 46 Path of Crondis rooms and 2 Zebak fights of the public rsprox.net archive plus the local
 captures of this raid; the ids are the cache's.
 
-**Path of Crondis.** A spear trap hurts the whole row it covers, the trap's own column and the far side
-alike, as it did. Across the 46 rooms live lands 45 trap hits on 479 row-exposures (9.4 %): 17 of them
-on the trap's own column (17 of 39 exposures, 43.6 %) and 25 on the row's far side (25 of 430, 5.8 %),
-`223/00014` tick 192 among them (a player on x 3931, four tiles past the trap). A hit off the column
-is live's, so the room does not arm one column; the split covers 42 of the 45 hits and 469 of the 479
-exposures. One tsps room converted 7 of 15 (46.7 %) while the plugin hit anybody anywhere in the row,
-so it still hurts more often than live does; where on the row the player stood does not explain the gap,
-and what does is open.
+**Path of Crondis.** A spear trap hurts one row: its own, from the spear tile to two tiles past it (spear+0..+2),
+on the three ticks after the spear shows (the plugin's `since` 4, 5, 6), and at most once an activation (the
+three tick cooldown). The tiles behind the spear and the rows beside it are never hit. A trap reads the tile the
+player ended the *previous* tick on, as it already did: the room ticks from the area hook of the first mobile
+processed, and NPCs (the palm among them) are processed before players, so no player has moved yet. The plugin
+reads `lastTile`, the same tile, so that holds whichever mobile runs the tick. Acid reads the same tile.
 
-**Open: the spear's conversion rate.** What separates a row-exposure that hits from one that does not is
-not the column. A recording that walks each row ten times at the same tile, across the trap's cycle,
-would show whether it is the strike's timing against the step.
+Replayed tick by tick on 45 player-rooms of 20 public rsprox.net captures (revisions 223-235, 14 of the worlds Leagues
+ones; 74 trap hits, 20 of them spears that no acid cloud could explain): the plugin as it was (a spear hurts its
+whole row) lands 72 of the 74 but hurts on 189 ticks live does not. With the footprint above it lands 67 and hurts on
+3 ticks live does not. The local captures of this raid (three rooms, 274 trap hits, 118 of them spears) agree: the
+whole row lands 252 of 274 with 139 false, the footprint 250 with none. The earlier reading that live hits "off the trap's own column" (25 of 45 hits, 9.4 % of the row's
+exposures) counted the whole row as exposed; `223/00014` tick 192, a player on x 3931, is the east statue's spear+2
+and is hit with this footprint. Which cells count at the edge does not fall out of the public archive, where every
+player is running: a reach one tile wider (spear-1..+3) lands the same 74 hits there and no more false ones, and
+spear-1..+2 is free there too. The stand-still runs of the local captures are what separate them - spear-1..+3 would
+hurt on 97 of their ticks that live never takes, spear-1..+2 on 25 - so the reach above is the one those runs support,
+not one this archive can prove.
+
+**A run's middle tile.** The one thing a 2-tile step adds: the trap also reads the tile *between* the two steps. On
+the tick a run starts (the tick before it does not move) that tile counts one tick later; on the tick a run ends (the
+tick after it does not move) it counts two ticks later (`spearTiles`). So a player who runs through a firing row is hit
+even though neither the tile they started from nor the tile they stopped on is in reach. The interior ticks of a run never expose it (0 of 88 passes, and a
+2-tile-a-tick dodge back and forth over a row was never hit). It takes the public archive from 67 of the 74 hits to all
+74, and the local captures from 250 of 274 to 266, at 4 false hits publicly instead of 3 and 7 locally instead of 0.
+
+Those are the only two ticks the tick order allows: a trap checks inside the room's tick, when the latest steps it has
+been told of (`onStep`, reported after the room's tick) are the previous tick's, so only a run's first or last tick can
+be told apart from the ticks in the middle of one.
+Nothing here has to know how the run continues.
+
+What is left:
+
+- No public hit is missed. The 4 false ones are two acid hits a tick off (`227/00553` tick 9938, `227/01759` tick 9167),
+  one run's middle tile on a firing row that live did not punish (`234/00844` tick 332), the same shape as the hits it
+  explains, and `231/00389` tick 183: this rule is right about most runs and wrong on a few.
+- 8 hits in the local captures are still missed: the first capture's ticks 1946, 2168, 2464 and 2537 and the third
+  capture's 433 and 1209 are spears, its 281 and 301 are acid-or-spear. None of them is a run's middle tile: they are
+  the same class as the 7 false hits - the tick a spear's cell is read on is not the tick this rule says - and no
+  shape tried (a middle tile at its own tick, a reach one row over, a window a tick wider) lands them without hurting
+  on a hundred ticks live never does.
 
 - A trap's hit now also plays the pose of what the player is holding (`getBlockAnim`: block, spear,
   shield or parry on 52 live hits). The hurt voice that goes with it is the engine-wide gap.
@@ -576,8 +605,21 @@ full-inventory line, which no capture shows.
   blocked to a 0 sends none: 0 of 30 such ticks). Both captures carry it on the hit
   tick as an area sound and never as a synth on the attacker, so the shared combat-sound table never sends it for him:
   the miner's scoped list keeps it for the other NPC that makes it and leaves it to the room.
-- **Wording and ordering:** the trailing orbs materialise *around* you, and the "Akkha is currently immune" line goes out
-  with the shadows a tick after the crossing hit (both live 4 of 4), not on the crossing tick.
+- **Wording and ordering:** the trailing orbs materialise *around* you, and the shadows line goes out a tick after the
+  crossing hit (live 4 of 4).
+- **Thresholds:** a roll is no more than the hitpoints he has above the next threshold as the attack is made, and pays
+  XP for that (1751 with 25, 31, 4 and 47 left is paid for exactly those; the same in 844, 1753, 1757, 1759, 3280, 3429
+  and 3431, and no swing there pays for more). It is cut again as it lands if other hits have used up the room, and he
+  stops exactly on the threshold (no crossing in 20 recordings goes past it). Attacks made with the crossing shot
+  still in the air are rolled and paid the same way and land what is left (3280 pays for 17 and 6 at 5821 and 5822; 6
+  lands at 5823). All the hits of one player's attack share the room (ours: no recording has a multi-hit attack crossing a
+  threshold); other players' attacks have their own. A thrall's hit stops at the threshold too (1759, 930108 and 1838: 23
+  crossings, none past it).
+- **Immunity:** what is rolled at Akkha in a shaded quadrant, in the style he prays against, or on the tick he reaches a
+  threshold is a 0 that pays no damage XP (`onNpcImmune`; 192 "currently immune" ticks in ten recordings,
+  none with XP). "Akkha is currently immune to your attacks" goes to the attacker as the attack is made (recording 14
+  shadows 2312, swing and line 2316; 1753 swing and line 1158, shadows 1159), never twice within 6 ticks (581 ticks 7615, 7621,
+  7627). An immune shadow says so on the swing too (1753 tick 9213).
 - **Stay Vigilant** keeps his style when he has not attacked since the last special: an auto landed is what lets the next
   special switch him, and the special still runs either way. It is latent here, not demonstrable: the room only runs a
   special once its autos are spent, so the no-attack case cannot arise. Live's specials are not gated on landing autos,
@@ -639,7 +681,11 @@ corpus's with the one sample it contradicts said out loud.
 alike: 53 appears in all 42 fights with a shield hit, 55 as the max hit in 22 of them, and the rev-243 kill alone is
 87 x 53 and 4 x 55. A hit that does nothing - the wrong style, or any hit while the siphons are up - is the block
 splat **12** (13 on the shield forms in one kill, 294 on the final Warden, 100 on a siphon over the corpus), not the
-red zero the engine draws when a hit's damage is zeroed.
+red zero the engine draws when a hit's damage is zeroed. What is rolled at the final Warden while the skulls are out,
+or at a siphon with ranged or magic, is a 0 from the roll (`onNpcImmune`; Wiki). A shot already on its way as the skulls go out
+lands in full: 19 recordings from 227 to 243 show damage 2 or 3 ticks after the skulls, 101 swings 13069 and 13122 with the
+XP for the 13 and 29 that land, 930108 for 9 and 7. Only 14 (rev 223) has a 0 (4109). No thrall attacks the Warden while the
+skulls are out, or a siphon (930108). A burn does hurt a siphon: the Wiki says so of the Eclipse atlatl's set effect. The combat masteries' 60% prayer penetration lets 60% of an attack made during the skulls through, with XP for that: in Leagues V 101, 1753 and 1852 land 13 to 36 (the 60% is the Wiki's; the shots are too few to measure it).
 
 The splat goes on each **part** of the hit. What `onNpcHitModify` hands over is the `PendingHit` wrapper, which has
 neither `setSplatTypes` nor `isMaxHit` - its `HitDamage` parts do - so setting it on the wrapper was a silent no-op
@@ -833,7 +879,10 @@ distance is the fix, not a line in the room.
 
 ## Simplifications
 
-- **Logout and failure:** see `Raid.onLogout`, `Raid.rejoin` and `Retrieval.*` (built from the Wiki and 227/01762).
+- **Logout and failure:** see `Raid.onLogout`, `Raid.rejoin` and `Retrieval.*` (built from the Wiki and 227/01762; the chest is the [shared retrieval service](gravestones.md#item-retrieval-services), its fee a grave's by value). A raid that fails with no attempts left loses what every other retrieval service holds; any other death here doesn't, and an unsafe death elsewhere loses the chest's items (Wiki, Death mechanics).
+  - A member who has died in the encounter is still in it until the party completes or fails the challenge. Their logout is the death they already had, not a second, and an escape crystal does nothing for them: back while the party is still in the raid, they rejoin as a ghost; otherwise a death invocation's wipe takes their items at login, as a living member's logout in the encounter does. A living member's crystal still turns that logout into an eject with everything kept.
+  - A member whose death is still under way counts as standing: the team wipe check waits for that death to finish as the raid's, so a failed run stores everyone's items in the chest, also the last to die. A failure also waits for any death under way elsewhere in the raid (10 ticks at most).
+  - Every death begun in the tombs is the raid's, as is one under way when the raid lets its member go (a failure, a teammate's abandon) or when the leave's fade moves them out, wherever it finishes: the items stay with the player, nothing a failure stored in the chest is lost, and someone already out of the raid gets up in the lobby. A death that stops on an error before its death hooks ran is the raid's as well: a member in the raid is down as after any death. One that stops after them has been settled already and is not counted again. Either way the mark goes with it (`player:death-failed`), as it does on logout and login.
 - **Restart recovery:** logging in inside the tombs without an active raid returns you to the lobby. The raid exit also returns stranded players to the lobby.
 - **Lobby scoreboard** (46071, interface 775): personal records only; the world columns show "-" (no world-wide records).
 
@@ -867,6 +916,27 @@ The first version was written without access to the Wiki or the cache, so it fol
   - The palm needs 175 water, plus 125 for each extra player.
   - A crocodile bites for 18, plus 3 for each acid or spear hit in the last 30 seconds, up to 36.
   - Crocodiles go for anyone carrying water nearby, then a watered palm, then someone without a container who hit them.
+    A player holding an *empty* container is safe, as the Wiki says: in a local solo capture of the room, with the palm dry
+    and nobody carrying water, the player (container in hand, empty) hits a crocodile ten times over 258 ticks and it only
+    turns to face them. The crocodile's combat method refuses a swing at such a player too, so a target the engine sets
+    when they hit it never lands a bite. No capture has a player without a container hit one, so the third step is the
+    Wiki's.
+  - Left out: in that capture the crocodiles keep crawling about and closing in on the waterless player. Here they drop their
+    target and wait while the palm is dry and nobody carries water; how they choose where to crawl is not measured.
+  - One crocodile per corner every 46–50 ticks, at most 8 alive: `231/00389` fills to 8 over eight waves 46-50 ticks apart, and
+    `227/01838`, a seven player room, spawns 4 and then 4 and stops. The wave is ceil(players / 2): the rooms' waves are 1, 2,
+    3 and 4 as their parties grow.
+  - A bite takes half of the water carried and says nothing - the container reads 25 % and then 13 % across one, with no spill
+    line and no sound. A trap's hit is the loud one. Both keep the larger half, so neither ever empties a container: in the same
+    capture the player fills once and takes 21 trap hits, each with its spill line, before filling again, and a crocodile
+    still goes for them after 19 of them (a player with no water gets no spill line). This rests on that one solo capture,
+    which is also the only place a crocodile bites a player at all: the public captures' crocodile attacks (25 over the 20
+    captures) all land on the palm.
+  - A bite still fails Perfect Crondis: the Wiki's task is "without anyone losing water from their container", and the capture
+    cannot say otherwise - it carries no Perfect Crondis line at all, not even after its trap hits.
+  - A palm bite is 2–5 from a solo palm in that capture: of its 31 bites the splats read 2 ten times, 3 seven, 4 nine
+    and 5 five. The public rooms' eight solo bites are 3, 4 and 5, so 3–5 is the floor the archive itself shows; the
+    party figures below stay a fit.
   - From OpenRune: crocodiles enter from one of three sides, a wave comes every 46–50 ticks, and they wake 4 ticks after spawning.
 - **Invocations:**
   - On a Diet blocks all food, honey locusts included.

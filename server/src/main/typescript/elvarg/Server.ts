@@ -21,6 +21,7 @@ import { Flooder } from "./util/flood/Flooder";
 import { ServerLogger } from "./util/ServerLogger";
 import { PlayerPunishment } from "./util/PlayerPunishment";
 import { Accounts } from "./game/entity/impl/player/Accounts";
+import type { PlayerPersistence } from "./game/entity/impl/player/persistence/PlayerPersistence";
 
 export interface ShutdownOptions {
   /**
@@ -46,6 +47,18 @@ function notifyCancelled(options: ShutdownOptions, reason: string): void {
   } catch (err) {
     console.error("[shutdown] onCancelled hook failed", err);
   }
+}
+
+/** How long a shutdown waits for its saves to be written before it is cancelled and the world goes on. */
+const SHUTDOWN_SAVE_LIMIT_MS = 30_000;
+
+function withinSaveTime<T>(writes: Promise<T>): Promise<T> {
+  let timer: NodeJS.Timeout | undefined;
+  const limit = new Promise<never>((_, reject) => {
+    timer = setTimeout(
+      () => reject(new Error(`not written within ${SHUTDOWN_SAVE_LIMIT_MS / 1000} seconds`)), SHUTDOWN_SAVE_LIMIT_MS);
+  });
+  return Promise.race([writes, limit]).finally(() => clearTimeout(timer));
 }
 
 export class Server {
@@ -219,6 +232,12 @@ export class Server {
       return;
     }
 
+    let recoveryFiles: string[] = [];
+
+    // From here no tick runs (GameEngine) and no login or packet is acted on (ClientConnection). A countdown
+    // or a command calls this from within a tick, which is finished first, whole.
+    await new Promise<void>((resolve) => setImmediate(resolve));
+
     try {
       const onlinePlayers = World.getPlayers().sizeReturn();
       console.info(
@@ -226,14 +245,25 @@ export class Server {
       );
       PluginManager.emitServerShutdown({ timestamp: Date.now() });
       const saved = World.savePlayers("shutdown");
+      GameConstants.PLAYER_PERSISTENCE.holdSaves();
       // Last-played times are written lazily (Accounts.touchLastPlayed).
       Accounts.flush();
-      await Promise.all([GameConstants.PLAYER_PERSISTENCE.flush(), PlayerPunishment.flush()]);
-      if (saved.failed > 0) throw new Error(`${saved.failed} player snapshot(s) failed`);
+      const persistence = GameConstants.PLAYER_PERSISTENCE;
+      const written = typeof persistence.refusedAtShutdown === "function"
+        ? persistence.refusedAtShutdown() : (persistence as PlayerPersistence).flush().then(() => []);
+      const [refused] = await withinSaveTime(Promise.all([written, PlayerPunishment.flush()]));
+      if (saved.failed > refused.length) throw new Error(`${saved.failed} player snapshot(s) failed`);
+      if (refused.length > 0) {
+        recoveryFiles = persistence.writeRecoveryFiles(refused);
+        refused.forEach(({ key, refusal }, index) => console.error(
+          `[shutdown] ${key} COULD NOT BE SAVED (${refusal}). Their unsaved progress is in ${recoveryFiles[index]}. `
+          + 'They can\'t log in until it is restored or dismissed with "yarn saves:recover".'
+        ));
+      }
       console.info("[shutdown] Player persistence completed.");
     } catch (err) {
       console.error("[shutdown] Persistence failed; shutdown cancelled. Fix the error and retry the shutdown.", err);
-      Server.shuttingDown = false;
+      Server.resumeWorld();
       notifyCancelled(options, `saving players failed (${err instanceof Error ? err.message : String(err)})`);
       return;
     }
@@ -242,7 +272,15 @@ export class Server {
       options.afterPersist?.();
     } catch (err) {
       console.error("[shutdown] afterPersist hook failed; shutdown cancelled.", err);
-      Server.shuttingDown = false;
+      // The world goes on with these characters: the next shutdown writes their state then.
+      for (const file of recoveryFiles) {
+        try {
+          fs.rmSync(file, { force: true });
+        } catch (error) {
+          console.error(`[shutdown] ${file} could not be removed. The server goes on, so it is out of date: remove it by hand.`, error);
+        }
+      }
+      Server.resumeWorld();
       notifyCancelled(options, err instanceof Error ? err.message : String(err));
       return;
     }
@@ -266,6 +304,12 @@ export class Server {
     }
 
     process.exit(options.exitCode ?? 0);
+  }
+
+  /** A cancelled shutdown: the world ticks, logs players in and saves them again. */
+  private static resumeWorld(): void {
+    Server.shuttingDown = false;
+    GameConstants.PLAYER_PERSISTENCE.resumeSaves();
   }
 
   public static async main(args: string[]): Promise<void> {
@@ -307,6 +351,7 @@ export class Server {
       console.info(`[cache] active ${cache.name} (revision ${cache.revision})`);
 
       PluginManager.loadFromDirectory(path.join(process.cwd(), "plugins"));
+      GameConstants.PLAYER_PERSISTENCE.opened?.();
 
       console.debug(
         `[server] initializing in ${

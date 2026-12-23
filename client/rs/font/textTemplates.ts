@@ -88,8 +88,14 @@ function resolveText(text: string, keepEscapes: boolean, placeMacros = true): st
     if (cached !== undefined) return cached;
 
     const source = resolveNumericTextTemplates(resolveConditionalTextTemplates(placeMacros ? expandTextMacros(text) : text));
+    // One pass in text order, as the native formatter does: a reference reads the closest
+    // definition before it, so a name defined twice draws each value in its place.
     const values = new Map<string, string>();
-    let stripped = "";
+    // Only a name that was defined is a reference: `<str>` alone is strikethrough.
+    const place = (part: string) => part.replace(/<str([a-z0-9_]+)>/gi, (tag, name: string) =>
+        values.has(name.toLowerCase()) ? values.get(name.toLowerCase())! : name.startsWith("_") ? "" : tag);
+    let placed = "";
+    let pending = "";
     let i = 0;
     while (i < source.length) {
         const start = source.indexOf(DEFINITION_PREFIX, i);
@@ -98,22 +104,19 @@ function resolveText(text: string, keepEscapes: boolean, placeMacros = true): st
         const close = source.indexOf(">", start);
         const name = equals === -1 ? "" : source.slice(start + DEFINITION_PREFIX.length, equals);
         if (equals === -1 || (close !== -1 && close < equals) || !NAME.test(name)) {
-            // A reference (or not a template at all): kept for the second pass.
-            stripped += source.slice(i, start + 1);
+            // A reference (or not a template at all): placed with the values defined before it.
+            pending += source.slice(i, start + 1);
             i = start + 1;
             continue;
         }
         const end = textTemplateValueEnd(source, equals + 1);
         if (end === -1) break;
-        stripped += source.slice(i, start);
+        placed += place(pending + source.slice(i, start));
+        pending = "";
         values.set(name.toLowerCase(), source.slice(equals + 1, end));
         i = end + 1;
     }
-    stripped += source.slice(i);
-
-    // Only a name that was defined is a reference: `<str>` alone is strikethrough.
-    const placed = stripped.replace(/<str([a-z0-9_]+)>/gi, (tag, name: string) =>
-        values.has(name.toLowerCase()) ? values.get(name.toLowerCase())! : name.startsWith("_") ? "" : tag);
+    placed += place(pending + source.slice(i));
     const out = keepEscapes ? placed : placed.replace(/<at>/g, "@");
     if (!keepEscapes) {
         if (resolved.size >= MAX_CACHED) resolved.delete(resolved.keys().next().value as string);

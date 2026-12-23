@@ -276,7 +276,7 @@ function diedAtSite({ victim: player }) {
 
 function attachSite(api) {
   const { site } = Common.data;
-  api.persistAttribute(Common.INSIDE_ATTRIBUTE, false);
+  api.persistAttribute(Common.INSIDE_ATTRIBUTE, false, { boundToPlace: true });
   api.onPlayerLogin(recoverOnLogin);
   api.onObjectFirstClick([site.entryLoc], climbOver);
   api.onObjectSecondClick([site.exitLoc], leaveByRocks);

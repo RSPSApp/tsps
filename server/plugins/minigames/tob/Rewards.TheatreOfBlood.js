@@ -38,6 +38,7 @@
 
 const Shared = require("./Shared.TheatreOfBlood");
 const Raid = require("./RaidState.TheatreOfBlood");
+const awardClue = require("../../treasuretrails/Award.ClueCapacity");
 
 const ATTR_LOOT = "tob:loot";
 const INTERFACE = 23;
@@ -128,10 +129,10 @@ function noted(id) {
   return note > 0 ? note : id;
 }
 
-function addLoot(loot, id, amount) {
+function addLoot(loot, id, amount, extra = null) {
   const existing = loot.find((entry) => entry.id === id);
   if (existing) existing.amount += amount;
-  else loot.push({ id, amount });
+  else loot.push({ id, amount, ...extra });
 }
 
 /** The source the chest's unique roll names on "drops:chance". */
@@ -173,23 +174,34 @@ function rollRaid(raid, random = Math.random) {
   };
   const shares = players.reduce((sum, player) => sum + shareOf(player), 0);
   const boost = shares > 0 ? players.reduce((sum, player) => sum + shareOf(player) * boosts.get(player), 0) / shares : 1;
+  // player -> the unique in their chest: the finder's, and with team uniques everyone's own.
+  const uniques = new Map();
+  const giveUnique = (player) => {
+    // "drops:rolled" { player, source, drops }: content may change the unique before it is kept (a league's finished items).
+    const drops = [{ id: weightedPick(uniqueTable(I, table.hilt), ([, weight]) => weight, random)[0], amount: 1 }];
+    Shared.api()?.emitCustomEvent?.("drops:rolled", { player, source: CHANCE_SOURCE, drops });
+    if (drops[0]?.id >= 0) uniques.set(player, drops[0].id);
+  };
   if (random() < table.unique * teamStanding * boost) {
     const pick = weightedPick(players, (player) => shareOf(player) * boosts.get(player), random);
     if (pick) {
       uniqueWinner = pick;
-      // "drops:rolled" { player, source, drops }: content may change the unique before it is kept (a league's finished items).
-      const drops = [{ id: weightedPick(uniqueTable(I, table.hilt), ([, weight]) => weight, random)[0], amount: 1 }];
-      Shared.api()?.emitCustomEvent?.("drops:rolled", { player: pick, source: CHANCE_SOURCE, drops });
-      uniqueId = drops[0]?.id ?? -1;
+      giveUnique(pick);
+      uniqueId = uniques.get(pick) ?? -1;
       if (uniqueId < 0) uniqueWinner = null;
+      // "raid:team-uniques" { player, raid, hardMode, raidLevel, team }: content may give every raider a unique of their own (the leagues' Hard Mode).
+      const request = { player: pick, raid: "tob", hardMode: raid.mode === "hard", team: false };
+      if (uniqueWinner) Shared.api()?.emitCustomEvent?.("raid:team-uniques", request);
+      if (request.team) for (const player of players) if (player !== pick) giveUnique(player);
     }
   }
   const commons = commonTable(I);
   for (const player of players) {
     const member = raid.member(player);
     const loot = [];
-    if (player === uniqueWinner) {
-      loot.push({ id: uniqueId, amount: 1 });
+    if (uniques.has(player)) {
+      // Marked so the party hears of it when its finder first opens the loot (announceUnique).
+      loot.push({ id: uniques.get(player), amount: 1, unique: true });
     } else if (damageDealt(member) <= 0) {
       loot.push({ id: I.CABBAGE, amount: 1 }, { id: DEADWEIGHT_MESSAGE, amount: 1 });
     } else {
@@ -200,16 +212,20 @@ function rollRaid(raid, random = Math.random) {
       }
     }
     const own = standing(member);
-    if (random() < table.clue * own) addLoot(loot, I.CLUE_SCROLL_ELITE_, 1);
+    if (random() < table.clue * own) {
+      const clue = awardClue(Shared.api(), player, "elite", I.CLUE_SCROLL_ELITE_);
+      if (clue !== null) addLoot(loot, clue, 1);
+    }
     if (random() < table.pet * own) addLoot(loot, I.LIL_ZIK, 1);
     if (inTarget) {
-      if (random() < table.dust * own) addLoot(loot, I.SANGUINE_DUST, 1);
-      if (random() < table.sanguineKit * own) addLoot(loot, I.SANGUINE_ORNAMENT_KIT, 1);
-      if (random() < table.holyKit * own) addLoot(loot, I.HOLY_ORNAMENT_KIT, 1);
+      // The dust and the kits are announced like a unique (Leagues V 227/910318, 227/910403, 227/910344).
+      if (random() < table.dust * own) addLoot(loot, I.SANGUINE_DUST, 1, { unique: true });
+      if (random() < table.sanguineKit * own) addLoot(loot, I.SANGUINE_ORNAMENT_KIT, 1, { unique: true });
+      if (random() < table.holyKit * own) addLoot(loot, I.HOLY_ORNAMENT_KIT, 1, { unique: true });
     }
     result.set(player, loot);
   }
-  return { loot: result, uniqueWinner, uniqueId };
+  return { loot: result, uniqueWinner, uniqueId, uniques };
 }
 
 function lootOf(player) {
@@ -237,6 +253,12 @@ function enterRaid({ raid, player }) {
   if (!(raid.room instanceof RewardsRoom)) loseLoot(player);
 }
 
+/** The collection log takes the raid's own weapon, also when a league got it as the megarare voucher (rsprox 227/01757 t26210). */
+function loggedId(id) {
+  const { CacheDefinitions, ItemIdentifiers } = Shared.core();
+  return id === CacheDefinitions.getObjId("leagues_megarare_voucher") ? ItemIdentifiers.SCYTHE_OF_VITUR_UNCHARGED_ : id;
+}
+
 /**
  * The chest's loot reaches the collection log when the interface is opened, as the Tombs' loot
  * does. Lil' Zik is left to the pet delivery (`npc-drops:roll`), which already logs it, so it
@@ -253,7 +275,8 @@ function logLoot(player) {
     const amount = entry.amount - seen;
     if (amount > 0 && entry.id !== LIL_ZIK) {
       tracked.push([entry.id, amount]);
-      Shared.api().emitCustomEvent("collection-log:obtain", { player, itemId: entry.id, amount });
+      // The popup a tick after the line, as for other loot (227/01779 t8334-8335, 227/01837 t7061-7062).
+      Shared.api().emitCustomEvent("collection-log:obtain", { player, itemId: loggedId(entry.id), amount, popupLater: true });
     }
     if (entry.loggedAmount !== entry.amount) {
       entry.loggedAmount = entry.amount;
@@ -275,18 +298,13 @@ class RewardsRoom extends Raid.Room {
     this.slots = new Map(raid.players.map((player, slot) => [player, slot]));
     this.opened = new Set();
     this.chests = [];
-    const { loot, uniqueWinner, uniqueId } = rollRaid(raid);
+    const { loot, uniques } = rollRaid(raid);
     for (const [player, items] of loot) setLoot(player, items);
-    this.uniqueSlot = uniqueWinner ? this.slots.get(uniqueWinner) : -1;
+    this.uniqueSlots = new Set([...uniques.keys()].map((player) => this.slots.get(player)));
     raid.players.forEach((player, slot) => {
       const chest = CHESTS[slot];
       if (chest) this.chests[slot] = this.placeObject(chest.id, chest, 10, chest.face);
     });
-    if (uniqueWinner) {
-      const name = Shared.core().ItemDefinition.forId(uniqueId)?.getName?.() ?? "a unique";
-      // Captured (227/01852, 227/01764): both names in red.
-      for (const player of raid.players) player.sendMessage(`<col=ff0000>${Shared.displayName(uniqueWinner)}</col> found something special: <col=ff0000>${name}</col>`);
-    }
   }
 
   onArrive(player) {
@@ -298,7 +316,7 @@ class RewardsRoom extends Raid.Room {
     const mine = this.slots.get(player);
     const sender = player.getPacketSender();
     CHESTS.forEach((chest, slot) => {
-      const unique = slot === this.uniqueSlot;
+      const unique = this.uniqueSlots.has(slot);
       const state = slot === mine ? (unique ? CHEST_STATE.MINE_UNIQUE : CHEST_STATE.MINE) : (unique ? CHEST_STATE.OTHERS_UNIQUE : CHEST_STATE.OTHERS);
       sender.sendVarbit(chest.varbit, state);
     });
@@ -322,11 +340,13 @@ class RewardsRoom extends Raid.Room {
     const { Animation, ObjectManager } = Shared.core();
     player.performAnimation(new Animation(OPEN_ANIMATION));
     const chest = CHESTS[slot];
+    // Live (227/01779 t8332-8334, 227/01837 t7059-7061): the opened chest the tick after the Open, then the
+    // unique's line, the collection log's chat line and the loot interface a tick later.
     this.later(1, () => {
       ObjectManager.deregister(this.chests[slot], true);
-      this.chests[slot] = this.placeObject(slot === this.uniqueSlot ? OPENED.UNIQUE : OPENED.REGULAR, chest, 10, chest.face);
-      openLoot(player);
+      this.chests[slot] = this.placeObject(this.uniqueSlots.has(slot) ? OPENED.UNIQUE : OPENED.REGULAR, chest, 10, chest.face);
     });
+    this.later(2, () => openLoot(player));
     return true;
   }
 }
@@ -336,6 +356,7 @@ class RewardsRoom extends Raid.Room {
 function openLoot(player) {
   // Includes persisted rewards recovered outside the Theatre, not only this raid's chest.
   claimPetLoot(player);
+  announceUnique(player);
   logLoot(player);
   const loot = lootOf(player);
   if (loot.length === 0) {
@@ -347,6 +368,29 @@ function openLoot(player) {
   sender.sendInterface(INTERFACE);
   sender.sendClientScript(SCRIPT_ITEM_OPS, ITEMS_UID, LOOT_INVENTORY, 2, 3, 0, -1, "Take", "", "", "", "");
   sender.sendInterfaceFlagsRange(ITEMS_UID, 0, LOOT_SLOTS - 1, OPS);
+}
+
+/**
+ * The first time the finder opens loot holding a unique, an ornament kit or Sanguine dust, the party hears of each (captured: 227/01779 t8334 and
+ * 227/01837 t7061 for the finder, 227/01779 t10738 for a teammate in the vault, both names in red). Claimed at the
+ * Rewards Chest in Ver Sinhaza, out of the raid, only the finder sees it (our choice, as the Tombs of Amascut's
+ * chest does; no recording has it). Loot lost unopened (a logout, a new raid) is never announced.
+ */
+function announceUnique(player) {
+  const loot = lootOf(player);
+  const found = loot.filter((item) => item.unique && !item.announced);
+  if (found.length === 0) return;
+  // Live's order (227/910403 t11150): the unique, the kits, then the dust.
+  const { SANGUINE_DUST } = Shared.core().ItemIdentifiers;
+  const entries = [...found.filter((item) => item.id !== SANGUINE_DUST), ...found.filter((item) => item.id === SANGUINE_DUST)];
+  for (const entry of entries) entry.announced = true;
+  player.setAttribute(ATTR_LOOT, loot);
+  const raid = Raid.raidOf(player);
+  for (const entry of entries) {
+    const name = Shared.core().ItemDefinition.forId(entry.id)?.getName?.() ?? "a unique";
+    const line = `<col=ff0000>${Shared.displayName(player)}</col> found something special: <col=ff0000>${name}</col>`;
+    for (const member of raid ? raid.players : [player]) member.sendMessage(line);
+  }
 }
 
 /** The pet follows on looting; Pets owns insurance, duplicates and full-backpack delivery. */
@@ -517,6 +561,7 @@ module.exports = function registerTheatreRewards(api) {
   Shared.bind(api);
   Raid.registerRoom("REWARDS", RewardsRoom);
   api.persistAttribute(ATTR_LOOT);
+  api.onCustomEvent("treasure-trails:unclaimed", ({ player, items }) => items.push(...lootOf(player)));
   Shared.onObject(api, ["Monumental chest", ...CHESTS.map((chest) => chest.id)], useChest);
   Shared.onObject(api, Shared.OBJECT.TELEPORT_CRYSTAL, useCrystal);
   Shared.onObject(api, CLAIM_CHEST.id, claimChest);

@@ -342,8 +342,8 @@ course's `marks` block:
   at the pipes, slope and slide, not the hurdles, and his line is "...whiskers plucking!!!!" (the
   Wiki's transcript says "perking"). The stick's projectile flies 30 tiles north of the Agility
   Boss wherever the stick lands (captured landings 3538,9912 and 3543,9911).
-- **The stick** goes when the player leaves by the ladder ("The werewolf trainer removes your
-  stick as you leave.", 1849) or logs out (Wiki).
+- **The stick** goes when the player leaves by the ladder or teleports, even to elsewhere on the course ("The
+  werewolf trainer removes your stick as you leave.", 1849 and 910371, on the landing tick), or logs out (Wiki).
 - **Not done:** the helmet refusal is the Agility Trainer's chathead dialogue in 1858, but stays a
   game message (a precondition can only send a message); the stick trainer's idle shouts; the
   Skullball course; putting a logged-out player back at the entrance (the Wiki's "may").
@@ -504,6 +504,10 @@ course's `marks` block:
   teleport, not a third squeeze).
 - **Tickets:** a lap only marks the dispenser's ticket as available; the item itself comes from the
   dispenser's Tag, as in 449 ("You received ... a Wilderness agility ticket ...").
+- **Leagues:** for Raging Echoes and Demonic Pacts characters the dispenser's Pay costs nothing, and dying on the
+  course keeps the reward streak (`wildernessAgilityFree` in `server/plugins/modes/data/leagues.json`; both leagues'
+  Areas/Wilderness Wiki pages). After a death they use Pay again and the streak goes on. Walking or teleporting out
+  still ends it. That Pay is still a click, and its wording without a fee, are ours: no recording has it.
 - **Not done:** the exit prompt after paying, and the warning before a new lap loses an unclaimed
   ticket/reward (shortcut entries).
 
@@ -652,7 +656,8 @@ row stays 0 (ours).
   (`por_agility_progress`, `por_agility_laptime_best`, `por_agility_chest_opened`,
   `por_agility_fast_routes_completed`). What is built: The Graveyard's mooring point, so the island
   can be reached ([sailing.md](sailing.md)), and the Fremennik graceful ornament kit on a plain
-  graceful piece (`server/plugins/items/data/ornament-kits.json`). Not built with it: the reward
-  chest and sunken treasure, Volf Olafson's exchange (post-quest NPC 16983), the secret chest and
-  ghostly sail fabric, the sail fabrics' patterns, and the Fremennik warriors' boat between
-  Rellekka and the island.
+  graceful piece (`server/plugins/items/data/ornament-kits.json`), and the patterns both sail
+  fabrics make at a shipyard ([sailing-osrs-reference.md](sailing-osrs-reference.md), Sail
+  patterns). Not built with it: the reward chest and sunken treasure, Volf Olafson's exchange
+  (post-quest NPC 16983) and the secret chest, so nothing gives either fabric yet, and the
+  Fremennik warriors' boat between Rellekka and the island.

@@ -376,6 +376,9 @@ module.exports = function registerMountainDaughterQuest(api) {
   }
 
   const has = (player, itemId) => player.getInventory().getAmount(itemId) > 0;
+  const guaranteeBanked = (player) => (player.getBanks?.() ?? [])
+    .some((bank) => Number(bank?.getAmount?.(SAFETY_GUARANTEE_ITEM_ID) ?? 0) > 0);
+  const guaranteeLost = (player) => !has(player, SAFETY_GUARANTEE_ITEM_ID) && !guaranteeBanked(player);
   const rockCount = (player) => player.getInventory().getAmount(MUDDY_ROCK_ITEM_ID);
 
   function freeSlots(player) {
@@ -461,7 +464,7 @@ module.exports = function registerMountainDaughterQuest(api) {
         ? "fighting-the-kendal-talking-to-hamal-again"
         : "fighting-the-kendal-talking-to-hamal-about-the-kendal-for-the-first-time";
     }
-    if (stage >= STAGE_KENDAL) return "finding-food-talking-to-hamal-before-fighting-the-kendal";
+    if (stage >= STAGE_KENDAL) return "fighting-the-kendal-talking-to-hamal-before-fighting-the-kendal";
     if (stage >= STAGE_HELPING) {
       if (has(player, WHITE_PEARL_SEED_ITEM_ID)) return "finding-food-talking-to-hamal-after-obtaining-the-white-pearl";
       if (relationsOf(player) >= 40) {
@@ -492,8 +495,7 @@ module.exports = function registerMountainDaughterQuest(api) {
   function ragnarVariant(player, stage) {
     if (stage >= STAGE_COMPLETE) return null; // own post-quest page
     if (stage >= STAGE_BURIAL) {
-      // The receipt flag stops Ragnar from handing over a second necklace.
-      return flag(player, NECKLACE_ATTRIBUTE) ? null : "fighting-the-kendal-talking-to-ragnar-again";
+      return needsNecklace(player) ? "fighting-the-kendal-talking-to-ragnar-again" : null;
     }
     if (stage >= STAGE_CORPSE) return "fighting-the-kendal-talking-to-ragnar-before-hamal";
     if (stage >= STAGE_HELPING) return "crisis-speaking-with-ragnar-again";
@@ -598,6 +600,12 @@ module.exports = function registerMountainDaughterQuest(api) {
         return relationsOf(player) < 60;
       case "mpfkmm":
         return relationsOf(player) >= 60;
+      // Svidi asks to see the guarantee; Brundt replaces a lost one.
+      case "uNsunA":
+        return !has(player, SAFETY_GUARANTEE_ITEM_ID) && guaranteeBanked(player);
+      case "dyJhiP":
+      case "Kg7hP8":
+        return guaranteeLost(player);
       // White pearl bush (also drives the Eat action).
       case "INNns-":
         return wearingGloves(player) && !has(player, WHITE_PEARL_ITEM_ID) && !has(player, WHITE_PEARL_SEED_ITEM_ID);
@@ -721,10 +729,48 @@ module.exports = function registerMountainDaughterQuest(api) {
     setFood(player, 20);
   }
 
+  /** The necklace is still the player's: carried, in a bank tab, in their grave or with Death, or kept by an item retrieval service. */
+  function necklaceOwned(player) {
+    if (hasNecklace(player) || player.getBanks().some((bank) => (bank?.getAmount(NECKLACE_ITEM_ID) ?? 0) > 0)) return true;
+    const stored = { player, grave: null, office: [] };
+    api.emitCustomEvent("gravestones:state", stored);
+    if ([...(stored.grave?.items ?? []), ...(stored.office ?? [])].some((item) => item?.id === NECKLACE_ITEM_ID && item.amount > 0)) return true;
+    const kept = { player, items: [] };
+    api.emitCustomEvent("item-retrieval:items", kept);
+    return kept.items.some((item) => item?.itemId === NECKLACE_ITEM_ID && item.amount > 0);
+  }
+
+  /** The player dropped it and it still lies there: Ragnar refuses a second one. */
+  const necklaceDropped = (player) => api.getItemOnGroundManager().ownedBy(player.getUsername())
+    .some((dropped) => dropped.getItem().getId() === NECKLACE_ITEM_ID);
+
+  /**
+   * The burial needs the necklace, so until then Ragnar plays the same talk again for a lost one. That talk is ours: no
+   * recording has a lost necklace. For one dropped and still on the ground it ends in the Wiki's refusal.
+   */
+  const needsNecklace = (player) => !flag(player, BURIED_ATTRIBUTE)
+    && (!flag(player, NECKLACE_ATTRIBUTE) || !necklaceOwned(player));
+
+  /** False when he refuses, which ends the talk. */
   function receiveNecklace(player) {
-    if (hasNecklace(player)) return;
-    setFlag(player, NECKLACE_ATTRIBUTE, true);
-    if (!has(player, NECKLACE_ITEM_ID)) give(player, NECKLACE_ITEM_ID);
+    if (necklaceOwned(player)) return true;
+    if (necklaceDropped(player)) {
+      // Wiki (Asleif's necklace): "If you try to obtain two necklaces using the drop trick, a message will yield ...".
+      player.sendMessage("You only need one piece of jewelry.");
+      return false;
+    }
+    // With no room he keeps it: the flag is for a necklace handed over.
+    if (give(player, NECKLACE_ITEM_ID)) setFlag(player, NECKLACE_ATTRIBUTE, true);
+    return true;
+  }
+
+  /** Brundt hands over another guarantee as he says so; the transcript has no step for it. */
+  function handleLine(event) {
+    const { player, npcId, text } = event;
+    if (!BRUNDT_NPC_IDS.has(npcId) || !String(text).startsWith("Okay, here's another")) return;
+    event.before = () => {
+      if (relationsOf(player) === 50 && guaranteeLost(player)) give(player, SAFETY_GUARANTEE_ITEM_ID);
+    };
   }
 
   /** Mud on the tree, the tree climb and the pool transcripts' message hooks. */
@@ -750,7 +796,7 @@ module.exports = function registerMountainDaughterQuest(api) {
         event.handled = true;
         return;
       case "kxrT5o":
-        receiveNecklace(player);
+        if (!receiveNecklace(player)) event.end = true;
         event.handled = true;
         return;
       case "MHEmJQ":
@@ -824,7 +870,7 @@ module.exports = function registerMountainDaughterQuest(api) {
     player.getInventory().deleteNumber(CORPSE_ITEM_ID, 1);
     if (has(player, NECKLACE_ITEM_ID)) player.getInventory().deleteNumber(NECKLACE_ITEM_ID, 1);
     setFlag(player, CORPSE_ATTRIBUTE, false);
-    // The necklace flag stays set so Ragnar does not offer a second one.
+    // The necklace flag stays set, as live's does. Once she is buried Ragnar has no other to give.
     // The varbit draws the mound on this player's client only (5861 multiloc).
     setFlag(player, BURIED_ATTRIBUTE, true);
   }
@@ -1347,7 +1393,7 @@ module.exports = function registerMountainDaughterQuest(api) {
       playVariant(player, BRUNDT_NPC_ID, "making-peace-talking-to-brundt-the-chieftain-after-obtaining-half-a-rock");
       return true;
     }
-    playVariant(player, BRUNDT_NPC_ID, "making-peace-talking-to-brundt-before-receiving-the-rock");
+    playVariant(player, BRUNDT_NPC_ID, "making-peace-talking-to-brundt-the-chieftain-again");
     return true;
   }
 
@@ -1498,6 +1544,7 @@ module.exports = function registerMountainDaughterQuest(api) {
   api.onNpcDialogueCondition(answerCondition);
   api.onCustomEvent("npc-dialogue:choice", handleChoice);
   api.onCustomEvent("npc-dialogue:action", handleAction);
+  api.onCustomEvent("npc-dialogue:line", handleLine);
   api.onCustomEvent("quest:stage-changed", handleStageChanged);
   api.onNpcInteraction("Brundt the Chieftain", { "Talk-to": talkToBrundt });
   api.onCanAttack(handleCanAttack);

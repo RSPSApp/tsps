@@ -463,7 +463,9 @@ test("the Grand Exchange Clerk's unpaid-voucher branch never plays: Talk-to pays
 test("Lumbridge tutor conditions use actual Adventure Path participation", (t) => {
     const f = actor(t);
     login(f.p);
-    const npcId = 3218 /* the retired Magic combat tutor */;
+    // The Magic combat tutor is gone in revision 243 (3218 is Farmer Bea, whom the tutor hooks leave alone). Captain Harlan
+    // talks in Mudfoot's Big Adventure and is no tutor of Tutors.plugin.js, so a tutor that still stands answers: Finlay.
+    const npcId = core.NpcIdentifiers.FINLAY;
     assert.equal(
         PluginManager.emitNpcDialogueCondition({
             player: f.p,

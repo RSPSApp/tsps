@@ -432,6 +432,59 @@ test('the door at stage 7: no cat, the High Priest\'s reminder; with one, "Hey p
   assert.equal(f.varbit(407), 1, 'the Apmeken jar is gone from its table');
 });
 
+/** The npc id of the player's follower, or null. */
+function followerId(f) {
+  const request = { player: f.p, pet: null };
+  PM.emitCustomEvent('pets:current', request);
+  return request.pet?.getId() ?? null;
+}
+
+/** At the pyramid door on stage 8 with the cat in slot 3, through it twice; `follower` is the pet that is out. */
+async function doorWithCarriedCat(t, { follower, full = false } = {}) {
+  const f = fixture(t, [3294, 2779, 0]);
+  setStage(f, 8);
+  f.p.setAttribute(VARS_KEY, { [VARBIT.JAR]: 2, [VARBIT.KLENTER]: 1 });
+  if (follower) PM.emitCustomEvent('pets:summon', { player: f.p, itemId: follower });
+  f.give(I().LOGS, 3);
+  f.give(CAT_ITEM);
+  if (full) f.give(I().LOGS, f.p.getInventory().getFreeSlots());
+  for (let i = 0; i < 2; i++) {
+    f.p.moveTo(new core.Location(3294, 2779, 0));
+    f.step();
+    await f.clickLoc(6614, 3294, 2778);
+    await f.talk();
+    f.step(3);
+    assert.ok(f.p.getArea()?.sourceTile, 'inside the copy');
+  }
+  return f;
+}
+
+test('the door with the cat carried: it comes out to follow, from a full inventory too', async (t) => {
+  for (const full of [false, true]) {
+    const f = await doorWithCarriedCat(t, { full });
+    assert.equal(followerId(f), 1620, 'the cat follows');
+    assert.equal(f.has(CAT_ITEM), 0);
+    assert.equal(f.has(I().LOGS), full ? 27 : 3, 'the rest of the inventory is untouched');
+  }
+});
+
+test('the door with the cat carried: the quest follows the pet system\'s answer', async (t) => {
+  for (const full of [false, true]) {
+    const f = await doorWithCarriedCat(t, { follower: 11995, full });
+    assert.equal(followerId(f), 2055, 'the other pet follows');
+    assert.equal(f.slot(CAT_ITEM), 3);
+    assert.equal(f.has(CAT_ITEM), 1);
+  }
+});
+
+test('the door with the cat carried and no pet system: the cat stays in its slot', async (t) => {
+  const emit = PM.emitCustomEvent.bind(PM);
+  t.mock.method(PM, 'emitCustomEvent', (name, ...rest) => (name.startsWith('pets:') ? undefined : emit(name, ...rest)));
+  const f = await doorWithCarriedCat(t);
+  assert.equal(f.slot(CAT_ITEM), 3);
+  assert.equal(f.has(CAT_ITEM), 1);
+});
+
 /** Into the pyramid at a stage, through the door with a cat (the present's copy). */
 async function enterPyramid(f, value, vars = {}) {
   setStage(f, value);
@@ -911,9 +964,11 @@ test('the swarm past the first mummies (once a copy), a sarcophagus searched, th
   f.give(4679);
   await enterPyramid(f, 13);
   assert.equal([...core.World.getNpcs()].filter((npc) => npc?.__questSceneOwner === f.p && npc.getId() >= 949 && npc.getId() <= 953).length, 5, 'five mummies');
+  const sendGraphic = t.mock.method(f.p.getPacketSender(), 'sendGraphic');
   place(f, 3298, 9177);
   f.step(2);
   assert.ok(f.log.some((e) => e[1] === 'sendMessage' && e[2] === "You've disturbed a swarm of scarabs!"));
+  assert.equal(sendGraphic.mock.calls.filter((c) => c.arguments[0].id === 356).length, 1, 'the ground cracks (local 1002681 t1037)');
   assert.equal([...core.World.getNpcs()].filter((npc) => npc?.__questSceneOwner === f.p && npc.getId() === 4192).length, 1);
   place(f, 3297, 9176); f.step(2);
   assert.equal(f.log.filter((e) => e[1] === 'sendMessage' && e[2] === "You've disturbed a swarm of scarabs!").length, 1, 'once a copy');
@@ -931,6 +986,25 @@ test('the swarm past the first mummies (once a copy), a sarcophagus searched, th
   await g.clickLoc(6621, 3323, 2857);
   until(g, () => at(g)[1] < 2800, 8);
   assert.deepEqual(at(g), [3320, 2796, 0]);
+});
+
+test("the copy's wall crushers: thrown off the crusher, 8 damage a tick later (local 1002681 t1003, 1003078 t288)", async (t) => {
+  const f = fixture(t, [3294, 2779, 0]);
+  f.give(4679);
+  await enterPyramid(f, 13);
+  for (const [crusher, landing] of [[[3293, 9171], [3293, 9170]], [[3303, 9184], [3303, 9185]]]) {
+    place(f, ...landing);
+    f.step(3);
+    f.p.setHitpoints(60);
+    const from = f.tick();
+    place(f, ...crusher);
+    f.step(1);
+    assert.deepEqual(sourceOf(f).slice(0, 2), landing);
+    assert.equal(f.since(from).filter((e) => e[1] === 'sendMessage' && e[2] === 'You run into a wall crusher!').length, 1);
+    f.step(1);
+    assert.equal(f.p.getHitpoints(), 52);
+    f.step(2);
+  }
 });
 
 test('dying in a flashback costs the cat (Wiki, Flashback Mechanics)', async (t) => {

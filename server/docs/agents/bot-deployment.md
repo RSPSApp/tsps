@@ -91,14 +91,18 @@ runtime refusal), `tests/minigame-bot-scripts.test.cjs` (the minigames know noth
   or `{ matches: "regex" }`, tested on the params with their defaults), and `pvpKit` (`"random"`, a kit id
   or `"$param"`) rolls a PvP kit per bot. `sdk.plan.expandSetup` shows what a row hands out; the plan
   preview lists it.
+- **Post-quest gear requirements.** PvP and Bounty Hunter use `postQuestEquipment: true` alongside
+  `pvpKit` and `quests: { all: "complete" }`. Once the required quest is complete, this grants the
+  extra unlocks for worn and inventory items in that setup part, including weapon switches.
+  Completing a quest alone leaves optional training untouched.
 - **A script never changes its own account (hard rule).** `sdk.admin.setup` throws for a script; only the agent MCP and
   the bot host call it. Everything a bot starts with (items, tools, levels, spellbook, a PvP kit) is the plan's setup or
   the script's default plan, so a script that needs a tinderbox, a rake or bait **checks that it carries it** and fails
   or waits if not. The `tools: ["axe", "pickaxe"]` setup field gives the best axe and pickaxe its levels allow;
   `ensure` gives named items. What a script *does* with them it does as a player: wield through the client
-  (`clicks(bot).sendUseItem(slot, "Wield")`), teleport by casting a spell with runes (`sendSpellOnTarget`), re-gear in
-  PvP through the presets interface (`::presets`, then `sdk.data.server.presetsLoadButton()`). A PvP bot's kit is its
-  assignment's, given to the account at login by the host. If a script ever truly needs spawned items it uses a command
+  (`clicks(bot).sendUseItem(slot, "Wield")`), teleport by casting a spell with runes (`sendSpellOnTarget`), a PvP bot's
+  gear after a death is the plan's (`onDeath` restores its loadout). A PvP bot's kit is its
+  assignment's, drawn by the plan and given to the account at login. If a script ever truly needs spawned items it uses a command
   as a player would (needs admin rights; bots usually have none), never a server hack.
 
 | Question | Script (JS, `bot-scripts/`) | Plan (JSON, `plans/`) |
@@ -192,7 +196,7 @@ saved one winning. Editing a shipped plan at runtime saves an edited copy (`sour
 1. **Prototype.** In `execute_code`: `sdk.plan.defineTrigger({ id, name, description, question?, every?, check?, args?, run })` defines a trigger for this session; `sdk.plan.registerTrigger(trigger)` adds a ready-made one. Try it with `bot_plan { op: "run", plan: { id, rows, trigger: { id } } }` and watch it fire. Nothing here is saved.
 2. **Ship a trigger.** Put it in `plugins/bots/` (a plugin file that calls `Plan.configure({ triggers: [...] })` or `Plan.defineTrigger`, as the minigame triggers do), reference it from a plan's JSON (`trigger: { id, args }`), never from a script. Triggers live with plans.
 3. **Ship an orchestration function.** Add it to `plugins/player-sdk/plan/` (`Plan.PlayerSdk.js` exports it; it shows in the generated `sdk.plan` section of `API.md`) and, if the agent should drive it, an op or argument on `bot_plan`.
-3b. **Record the reason.** Add the function to `plugins/player-sdk/Reasons.PlayerSdk.js` as `plan.<name>`: why it is orchestration (who plays what, where and when) and that it is optional and backward compatible. A missing reason fails `tests/player-sdk-reasons.test.cjs`; the line shows as "Why here" in `API.md`. [How to extend each namespace](../player-sdk.md#how-to-extend-each-namespace).
+3b. **Record the reason.** Add the function to `plugins/player-sdk/runtime/Reasons.PlayerSdk.js` as `plan.<name>`: why it is orchestration (who plays what, where and when) and that it is optional and backward compatible. A missing reason fails `tests/player-sdk-reasons.test.cjs`; the line shows as "Why here" in `API.md`. [How to extend each namespace](../player-sdk.md#how-to-extend-each-namespace).
 4. **The rules.** An extension is **optional** (a new argument has a default, a new function changes no existing one) and **backward compatible**: every existing plan, saved plan and trigger keeps working unchanged. It is general (other plans could use it), not a one-off.
 5. **The test.** Every extension ships a test that shows it works and that an existing behaviour did not change (see `tests/player-sdk-plan-access.test.cjs` for registering a trigger without touching the others, and `tests/bot-scripts-plans.test.cjs`). Regenerate `API.md` (`node scripts/player-sdk-api.cjs`).
 
@@ -231,10 +235,23 @@ Two halves, and only these two:
 
 ## The host allowlist: what the bots host may do
 
-The bots host (`Host.Bots.js`, `Bots.plugin.js`, `Control.Bots.js`) is the hands of `sdk.plan`: it carries out what the plan asks and decides nothing. So that gameplay logic cannot settle there by accident, `tests/bot-host-allowlist.test.cjs` pins:
+The bots host (`Host.Bots.js`, `Bots.plugin.js`, `Control.Bots.js`) is a **dumb operator**: the hands of `sdk.plan`. It carries out what the plan asks and decides nothing: no *when*, no *what for*, no *whether*. Everything about how a bot is deployed is the plan's data, including whether it has already finished the welcome screen and Death's tutorial.
 
-- **The events it listens to** (server startup, logout, `sdk:run-started`, the two onboarding skips, `bots:control`): bookkeeping and surfaces. No combat, death, kill, hit or item hook; the plan keeper listens to `player:defeated` (`onDeath`, `onKill`), not the host.
-- **The primitives the plan drives** (`Plan.useHost` in `Control.Bots.js`): log in (`deployBots`), log out (`removeBot`), apply a setup (`setup`), restore a loadout (`restoreLoadout`, with `restoreWait` as a flag to the script), change a running script's parameters, run or stop a script on a player, and reads (`entries`, `scripts`, `runs`, `api`).
+**Who decides what**
+
+| Question | Plan (`sdk.plan`, data) | Host (operator) |
+| --- | --- | --- |
+| Who plays which script, where, how many, when | rows, variables, trigger | logs the bots in and out (`deployBots`, `removeBot`) |
+| What a bot carries and its levels at login | the row's `setup`, a kit draw (`rollKit`) | applies the setup it was handed (`setup`) |
+| What happens after a death or a kill | `onDeath`, `onKill` | puts the loadout back **when asked** (`restoreLoadout`) |
+| Whether a new bot is onboarded (welcome screen, Death's tutorial, designer, Tutorial Island, Ironman choice done) | the `onboarded` setup field, default true for new bots | sets it before login; with `false`, logs a new account in as a new player and a saved one where it left off |
+| A changed goal for a running script | `params`, live edits | hands the parameters in (`setParams`) |
+| Anything about combat, items, hits, restocking | the plan, or the script as a player | **nothing**: no hook, no refill, no restock |
+
+A rule of thumb: if you are about to write an `if` in the host that looks at the game, it belongs in a plan option. The host only does what a plan row, a trigger or an operator (`::bots`, the panel, the agent MCP) asked for, one thing at a time. So that gameplay logic cannot settle there by accident, `tests/bot-host-allowlist.test.cjs` pins:
+
+- **The events it listens to** (server startup, logout, `sdk:run-started`, `sdk:collect-scripts` for the script files, `bots:control`; the welcome-screen and Death's-tutorial skips are no longer the host's: the plan's `onboarded` option covers them): bookkeeping and surfaces. No combat, death, kill, hit or item hook; the plan keeper listens to `player:defeated` (`onDeath`, `onKill`), not the host.
+- **The primitives the plan drives** (`Plan.useHost` in `Control.Bots.js`): log in (`deployBots`), log out (`removeBot`), apply a setup (`setup`), restore a loadout (`restoreLoadout`), change a running script's parameters, run or stop a script on a player, and reads (`entries`, `scripts`, `runs`, `api`).
 - **A mutation ceiling**: the writes to inventory, equipment, hitpoints, teleports, run energy and the special bar in the bots plugin outside scripts (today `Host.Bots.js` 3, for `restoreLoadout`, and `Spawn.Bots.js` 2, for login placement). It only goes down; never raise it.
 - **No refill, restock or "after a kill" code** in the host or the plugin: that is the plan's `onKill`.
 - **Scripts require no server or core module** and hold no game object (also `tests/bot-scripts-sdk-only.test.cjs`).
@@ -274,7 +291,7 @@ The bots host (`Host.Bots.js`, `Bots.plugin.js`, `Control.Bots.js`) is the hands
 | `stop` / `stop_all` | stop a run (its name) or every copy of a plan (its id) / stop every run |
 | `triggers` | the triggers a plan can name |
 
-**Change a shipped plan**: edit its file in `bots/plans/`. `tests/bot-scripts-plans.test.cjs`
+**Change a shipped plan**: edit its file in `bots/plans/` and call `reload_scripts` (or `::bot reload`): no restart, but stop and run a running copy again to use it. `tests/bot-scripts-plans.test.cjs`
 checks every shipped plan is valid and names real scripts and triggers.
 
 **Add a trigger**: in the plan's JSON, `"trigger": { "id", "name", "uses": "fill-areas", "ask", "question", "args": { "areas": [...] } }`
@@ -322,9 +339,11 @@ Without `onDeath` a death changes nothing, exactly as before (the shipped PvP pl
 `sdk.plan` (`tests/plan-on-death.test.cjs`). Bots no longer have a currency veto: a bot kill pays and a bot's carried coins and blood money
 drop to a bot killer as they do to any player (the old `Bots.plugin.js` handler is gone).
 
-**What happens after a bot kills a player: `onKill` (the plan's too).** The same two places (a row, or the plan for every row without its own), a list of `"restore"` and/or `{ "restock": { ...an account setup } }`. It runs once the killer has been out of combat for 50 ticks (30 seconds) after the kill, and an attack on it puts the wait back to 50: no target, no attacker, 50 ticks since it was last attacked and no hit on its way. A script that wants to hold still meanwhile (the PvP fighter does) is told by the plan (`restoreWait`). **The PvP refill lives here now:** the shipped `plans/default/default-pvp_fighter.json` carries `"onKill": ["restore"]` for every `pvp_fighter` run, and the bots host no longer has any kill, refill or restock logic: it only keeps what a bot logged in with and puts it back when the plan asks (`Host.restoreLoadout`, the one primitive; a player the host does not run is never restored). Machinery: `Plans.killActions` / `runKill` / `runKills` (`tests/plan-on-kill.test.cjs`, the host primitive in `tests/pvp-sdk-parity.test.cjs`).
+**What happens after a bot kills a player: `onKill` (the plan's too).** The same two places (a row, or the plan for every row without its own), a list of `"restore"` and/or `{ "restock": { ...an account setup } }`. It runs once the killer has been out of combat for 50 ticks (30 seconds) after the kill, and an attack on it puts the wait back to 50: no target, no attacker, 50 ticks since it was last attacked and no hit on its way. The script does not hold still for it (there is no `restoreWait`). **The PvP refill lives here now:** the shipped `plans/default/default-pvp_fighter.json` carries `"onKill": ["restore"]` for every `pvp_fighter` run, and the bots host no longer has any kill, refill or restock logic: it only keeps what a bot logged in with and puts it back when the plan asks (`Host.restoreLoadout`, the one primitive; a player the host does not run is never restored). Machinery: `Plans.killActions` / `runKill` / `runKills` (`tests/plan-on-kill.test.cjs`, the host primitive in `tests/bot-host-allowlist.test.cjs`).
 
-**Currency from a bot-versus-bot kill: `noBotDrops` (the plan's too, off by default).** A boolean on a row, the plan or a script's default plan (`row ?? plan ?? default-<script>`, like `onDeath` and `onKill`). It is not an `onDeath` action: it applies at the moment of death. When it is `true` for the *killer's* run and a bot kills a bot, the death pays no coins or blood money: the dead bot's currency is not dropped to the killer (`player:death-item-drop` handled) and the game's own separate payouts are refused (`player-death:allow-loot`). Other items, human killers, human victims and self-deaths are never touched; with it unset or `false` the kill pays as for a player. This is the old host rule, now plan data: the plan keeper answers the two game hooks (`Plans.withholdsCurrency`, reading the plan; the bots host has no part in it). The shipped `default-pvp_fighter.json` sets it, so PvP fighters behave as they always did. Tests: `tests/plan-no-bot-drops.test.cjs`, and the real engine in `tests/bot-death-player-rules.test.cjs`.
+**What a failing script does next: `retry` (the plan's, so you can adjust it).** `{ "max": 6, "backoffSeconds": [5, 15, 30, 60] }` on a row, the plan or a script's default plan (`row ?? plan ?? default plan ?? built-in`, each part on its own: a row can set only `max`). `max` is how many failures **in a row** end the bot's run (it is shown as failed in `::bots`); `backoffSeconds` is the wait before each next start, and the last wait repeats. A script that ends normally resets the count. The supervisor (`runtime/ScriptRuntime`, started by the host) only asks `sdk.plan` (`retryOf`); it has no constants of its own beyond the built-in default above. Tests: `tests/plan-retry.test.cjs`.
+
+**Currency from a bot-versus-bot kill: `noBotDrops` (the plan's too, off by default).** A boolean on a row, the plan or a script's default plan (`row ?? plan ?? default-<script>`, like `onDeath` and `onKill`). It is not an `onDeath` action: it applies at the moment of death. When it is `true` for the *killer's* run and a bot kills a bot, the death pays no coins or blood money: the dead bot's currency is not dropped to the killer (`player:death-item-drop` handled) and the game's own separate payouts are refused (`player-death:allow-loot`). Other items, human killers, human victims and self-deaths are never touched; with it unset or `false` the kill pays as for a player. This is the old host rule, now plan data: the plan keeper answers the two game hooks (`Plans.withholdsCurrency`, reading the plan; the bots host has no part in it). The shipped `default-pvp_fighter.json` sets it, so PvP fighters behave as they always did, and so does `default-bounty_hunter.json`: in the crater a bot's kill of a bot pays no repair coins, carried coins or coffer cost. The answer is settled when the death begins, on the killing blow (`player:death-began`, a tick or so before `player:dying`), so the run ending while the death plays out does not change it. Whatever else a bot leaves after killing a bot (its items and bones) is the killer's alone: it never goes public. Tests: `tests/plan-no-bot-drops.test.cjs`, and the real engine in `tests/bot-death-player-rules.test.cjs` and `tests/bounty-hunter-bot-kills.test.cjs`.
 
 **Saved bot accounts (persistent rows).** A row with `persistent: true` logs in *saved players*: the
 accounts of the script's pool (`bots:pool`, set when an account is made) that are offline and match the
@@ -363,3 +382,7 @@ lists, where a shipwreck rose, another bot's decision) is worked out by the **pl
 script as a parameter, updated live with `bot_plan params` / `applyToRuns` for a script with `onParams`/`liveParams`, or said in game
 (chat, clan chat, a trade). If `sdk.plan` cannot yet say it, extend `sdk.plan` with a general optional capability; never add the
 read to `sdk`. Full recipe: [bot-scripts.md](bot-scripts.md#insider-knowledge-the-plan-knows-the-script-is-told).
+
+## PvP kits and draws (`sdk.plan.rollKit`)
+
+A `setup` may hold `"$name"` values resolved from the row's params. `pvpKit` is an object draw, resolved by `Plan.rollKit(pvpKit)` into `{ setup, params }`: the kit's setup (weighted draw from `pvp-kits.json`, by hotspot band, free-to-play or members) and the params it pins (the kit and the `fighter` param). The host merges `rolled.params` into the bot's params, so the script reads its own kit and style from `ctx.params`. A minigame row draws with `{ "game": "bounty_hunter" | "castle_wars" }` instead of a hotspot. After a death `onDeath` runs `restore` and `return` (a `pvp_fighter` re-gears and goes back to its hotspot); after a kill `onKill` runs `restore` or `{ "restock": ... }`. Each capability has a test (`plan-pvp-kit`, `plan-on-death`, `plan-on-kill`).

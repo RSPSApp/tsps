@@ -27,5 +27,7 @@ From rsprox captures (local 1001337, 1001364, 1001399, 1001842, 1001944, and rsp
   at many other moments. It sets client varcs (script 1446 sets varc 103 from the first argument)
   for the membership details the pages draw. The server sends none of it today; what the
   arguments mean per account isn't known yet.
-- The pages' own buttons (Inbox, Store, polls, news, the Useful Links entries) are client-side or
-  open web pages.
+- The pages' own buttons (Inbox, Store, news, the Useful Links entries) are client-side or open web
+  pages.
+- The poll buttons (109:60, 109:61 and 109:67) open the poll window live; here they
+  do nothing yet. The window itself is in [poll-booths.md](poll-booths.md).

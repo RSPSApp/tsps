@@ -319,6 +319,8 @@ class Fight {
     sender.sendPlayerOption(FIGHT_OPTION, "", false);
     sender.closeSubInterface(Common.component("toplevel_osrs_stretch:overlay_atmosphere"));
     Common.core.PrayerHandler.deactivatePrayers(player);
+    // The entire fight load-out is temporary. Restore the original inventory afterwards.
+    Common.api.emitCustomEvent("price-checker:remove-temporary-items", { player, discard: () => true });
     Stash.restore(player);
     if (logout) player.setLocation(Common.location(this.exits.get(player)));
     else Common.api.emitCustomEvent("prayer:sync-unlocks", { player });

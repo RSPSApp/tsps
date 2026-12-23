@@ -7,14 +7,17 @@
  * As captured (rsprox 3080, revision 231): human_eye_of_ayak_special (12394) with
  * vfx_ayak_player_special_spotanim (3364), vfx_ayak_impact_special_spotanim (3365) on the target
  * at once, no projectile, synth sounds 10313 / 10322 / 10319 / 10311 (delays 21, 81, 108, 122),
- * and the hit 5 ticks later with synth sound 3533. It spends one of the staff's charges.
+ * and the hit 5 ticks later with synth sound 3533 (hitDelayFor takes off the engine's NPC tick). It
+ * spends one of the staff's charges.
  */
+const { hitDelayFor } = require("../../items/PoweredStaff");
+
 module.exports = function registerEyeOfAyakSpecialAttack(api) {
   const { Animation, CombatMethod, CombatSpecial, CombatType, Graphic, ItemIdentifiers, PendingHit, Sound, Sounds } = api.core;
 
   const DRAIN = 50;
   const ATTACK_SPEED = 5;
-  const HIT_DELAY = 5;
+  const HIT_TICKS = 5;
   const SPECIAL_ANIMATION = new Animation(12394);
   const PLAYER_GRAPHIC = 3364;
   const TARGET_GRAPHIC = 3365;
@@ -77,7 +80,7 @@ module.exports = function registerEyeOfAyakSpecialAttack(api) {
       const previous = combat.getCastSpell?.() ?? null;
       combat.setCastSpell(spell);
       try {
-        return [new PendingHit(character, target, this, HIT_DELAY).setSpell(spell)];
+        return [new PendingHit(character, target, this, hitDelayFor(api.core, target, HIT_TICKS)).setSpell(spell)];
       } finally {
         combat.setCastSpell(previous);
       }

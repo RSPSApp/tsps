@@ -52,12 +52,14 @@ export class HitDamage {
     }
 
     public setDamage(damage: number): void {
+        if (this.blocked) return;
         this.damage = damage;
         this.uncapped = undefined;
         this.update();
     }
 
     public incrementDamage(damage: number): void {
+        if (this.blocked) return;
         this.damage += damage;
         this.uncapped = undefined;
         this.update();
@@ -96,12 +98,42 @@ export class HitDamage {
      * health a multi-splat hit has left for this splat), else to what it was cut to.
      */
     public multiplyDamage(mod: number, limit?: number): void {
+        if (this.blocked) return;
         const scaled = (this.uncapped ?? this.damage) * mod;
         const cap = limit ?? (this.uncapped !== undefined ? this.damage : undefined);
         this.uncapped = undefined;
         this.damage = scaled;
         this.update();
         if (cap !== undefined) this.capTo(cap);
+    }
+
+    /** Rolled at a target immune to it: see block. */
+    private blocked = false;
+
+    /**
+     * Makes this splat a 0 for good, for a target immune to the hit as it was rolled: whatever sets, adds to or
+     * scales the damage afterwards (a scythe's later hits, a special's own roll, a life leech) changes nothing.
+     * getUncappedDamage still gives what was rolled.
+     */
+    public block(): HitDamage {
+        this.capTo(0);
+        this.blocked = true;
+        return this;
+    }
+
+    /**
+     * Rolled while its target could be hurt: it lands in full even if the target has stopped taking
+     * damage by then (NPC.setTakesNoDamage). Damage without this is decided as it lands.
+     */
+    private counted = false;
+
+    public markCounted(): HitDamage {
+        this.counted = true;
+        return this;
+    }
+
+    public isCounted(): boolean {
+        return this.counted;
     }
 
     /** Damage is always whole: anything scaled (prayer, the Elysian, bolt effects) rounds down. */

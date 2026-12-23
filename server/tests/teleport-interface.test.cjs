@@ -71,6 +71,7 @@ function player() {
     sendMessage(message) { messages.push(message); return this; },
   };
   return {
+    getTeleportStarts: () => 0,
     texts, items, hidden, messages, attributes,
     getAttribute: (key) => attributes.get(key),
     setAttribute: (key, value) => attributes.set(key, value),
@@ -338,6 +339,25 @@ test("Count Draynor readies his crypt's instance for a teleport in", () => {
   arriving({ player: p });
   assert.equal(p.getAttribute(ATTR_PENDING_INSTANCE), true);
   assert.equal(Destinations.byKey("count-draynor").arrival, "count-draynor:arriving");
+});
+
+test("the four Desert Treasure II bosses land outside their lairs, with their own kill counts", () => {
+  const lairs = {
+    "duke-sucellus": ["duke-sucellus", (site) => site.outside, "Duke Sucellus"],
+    "the-leviathan": ["leviathan", (site) => site.campReturn, "Leviathan, The"],
+    "the-whisperer": ["whisperer", (site) => site.outside, "Whisperer, The"],
+    vardorvis: ["vardorvis", (site) => site.outside, "Vardorvis"],
+  };
+  const p = player();
+  run(p);
+  for (const [key, [file, outside, monster]] of Object.entries(lairs)) {
+    const entry = Destinations.byKey(key);
+    assert.ok(entry, `${key}: no ::teleports row`);
+    assert.deepEqual(entry.tile, outside(require(`../plugins/bosses/data/${file}.json`).site), key);
+    assert.equal(entry.kc, monster, `${key}: the name its kills are counted under`);
+    assert.match(entry.terms, /\bdt2\b/, `${key}: found by searching dt2`);
+    assert.ok(rows(p, TAB.BOSSES).some((row) => row.id === entry.id), `${key}: on the Bosses tab`);
+  }
 });
 
 test("ports and house portals follow the Sailing and skillcape data they come from", () => {

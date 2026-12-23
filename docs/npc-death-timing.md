@@ -51,7 +51,10 @@ gives the ticks still to wait (Araxxor times her brood's death and her health ba
 Venenatis and Spindel dismiss their brood five ticks after their own animation).
 A plugin that plays the death itself from `onNpcBeforeDeath` sets the event's `animateAtOnce`: the
 death task then animates on its first run even if the NPC was walking (the Alchemical Hydra, and
-Lucien in Temple of Ikov, who vanishes in smoke, the Mysterious Figure and Damien). The Nylocas
+Lucien in Temple of Ikov, who vanishes in smoke, the Mysterious Figure and Damien). The Hunllef sets `animateNow`
+instead: live plays its death animation and sound with the killing hit's own tick, walking or not
+(`docs/gauntlet.md`); the animation and the death sound play from `onNpcBeforeDeath`'s tick, and `deathTicks`
+still counts from the animation. The Nylocas
 room also opts its small/big wave NPCs out: their existing room-owned effects and splits keep
 counting from the killing tick. Vasilias and Prinkipas retain the general movement wait, and
 Vasilias' room completes when he is actually removed. This preserves the room's existing timing;
@@ -68,15 +71,16 @@ writing).
 the current cache's ids. Two runs over the same transcripts write the same file. Regenerate it
 to pick up new captures; hand-set values in `npc-combat-defs.json` keep winning.
 
-Of the 37 hand-set `deathTicks` with captures, all match (33 before the kings' fix). The Dagannoth Kings' 5 had no capture
+Of the 41 hand-set `deathTicks` with captures, 40 match; the 37 that are not the Hunllef's all do (33 before the kings' fix). The one that differs is meant to: the Crystalline Hunllef's Ranged form (9022) was captured at 6 ticks, its death animation to its removal, and is set to 3, the ticks to its death form, which the Gauntlet then leaves in the world 3 more (`docs/gauntlet.md`). The Dagannoth Kings' 5 had no capture
 behind it and is now 2. Void Flare's was 2 against 15 captured deaths saying 3; the Yama recordings
 (4 kills, 37 flares killed, all removed 3 ticks after animation 12134) are the check it was waiting for, and it is now 3
 (`docs/yama.md`).
 
 Not covered: a death that transforms the NPC first. The row is filed under the id that started
-dying, while `NPCDeathTask` reads the transformed one: the Alchemical Hydra's captured 7 is on
-8621, and our death runs as 8622 (no row, 2). Live (rec 1000143, rev 227): animation 8257 on
-tick 494, `hydraboss_finaldeath` with 8258 on 497, loot on 504.
+dying and counts from the second form's animation: the Alchemical Hydra's captured 7 is on 8621.
+Live (rec 1000143, rev 227): animation 8257 on tick 494, `hydraboss_finaldeath` with 8258 on 497,
+loot on 504. Her 8621 has a hand-set `deathTicks` of 9 (`npc-combat-defs.json`), counted as every
+other from the tick after the killing hit, so the whole death ends on the recorded tick.
 
 Also not covered: 26 NPCs play a different death animation for us than in the captures (Giant
 spider 2477, Corrupted Hunllef 9035-9037, Xarpus 8340 ...). Their own rows apply, but they can't

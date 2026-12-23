@@ -512,15 +512,18 @@ test('the dying event fires during the death animation, before respawning', t =>
   });
   t.mock.method(victim, 'moveTo', () => order.push('respawn'));
   t.mock.method(PluginManager, 'emitCustomEvent', (name, event) => {
-    assert.equal(name, 'player:dying');
+    if (name === 'window-items:hold') return void order.push('hold');
+    assert.ok(name === 'player:death-began' || name === 'player:dying', name);
     assert.equal(event.player, victim);
     assert.equal(event.killer, killer);
-    order.push('dying');
+    order.push(name === 'player:dying' ? 'dying' : 'began');
   });
-  new PlayerDeathTask(victim).execute();
+  const task = new PlayerDeathTask(victim);
+  assert.deepEqual(order, ['began'], 'the death begins on the killing blow, before the animation');
+  task.execute();
   // The message and jingle 90 wait for the respawn tick (0277f01c0; rsprox 426: animation 836 at tick 1131, the
   // message at 1135), so the animation tick holds only the animation and the dying event.
-  assert.deepEqual(order, ['animation', 'dying']);
+  assert.deepEqual(order, ['began', 'hold', 'animation', 'dying']);
 });
 
 test('ordinary death completes four ticks after animation, preserving final lifecycle order', t => {

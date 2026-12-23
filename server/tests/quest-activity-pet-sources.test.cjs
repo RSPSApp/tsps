@@ -28,7 +28,7 @@ before(async () => {
   const api = new Proxy({
     core,
     getWorld: () => world,
-    getRegionManager: () => ({ blocked: () => true, canMovestart: () => true }),
+    getRegionManager: () => ({ blocked: () => true, canMovestart: () => true, canProjectileMove: () => true, getClipping: () => 0 }),
     getItemOnGroundManager: () => ({ registerNonGlobal() {}, registerLocation() {} }),
     onPlayerLogout: handler => { syntheticLogoutHooks.push(handler); },
     onCustomEvent: (name, handler) => events.set(name, [...(events.get(name) ?? []), handler]),
@@ -98,6 +98,9 @@ function catNpc(player, npcId) {
     getOwner: () => player,
     getLocation: () => new core.Location(3222, 3219, 0),
     getDefinition: () => ({ getName: () => "cat" }),
+    forceChat() {},
+    exactMove() {},
+    performAnimation() {},
   };
 }
 
@@ -109,7 +112,7 @@ function follow(player, npcId) {
 }
 
 function vermin(name) {
-  const npc = { isRegistered: () => true, getLocation: () => new core.Location(3223, 3219, 0), getDefinition: () => ({ getName: () => name }) };
+  const npc = { isRegistered: () => true, getLocation: () => new core.Location(3223, 3219, 0), getDefinition: () => ({ getName: () => name }), forceChat() {} };
   worldNpcs.length = 0;
   worldNpcs.push(npc);
   return npc;
@@ -122,6 +125,7 @@ function catchOne(player, name) {
   Math.random = () => 0;
   try {
     assert.equal(Pets.__internals.chaseVermin(player, npc, Pets.__internals.PET_BY_ID.get(npc.getId())), true);
+    for (let tick = 0; tick < 9; tick++) core.TaskManager.process();
   } finally {
     Math.random = realRandom;
   }
@@ -245,7 +249,7 @@ test("an adult cat becomes a hellcat on its seventh hell-rat, keeps its age, and
   assert.equal(state.stage, "hellcat");
   assert.equal(state.growth, 230, "a cat that turns hell continues to age (Wiki, Mod Ash)");
   assert.equal(state.colour, 1);
-  assert.equal(messages.at(-1), "Your cat catches the hell-rat and turns into a hellcat.");
+  assert.equal(messages.at(-1), "Your cat suddenly transforms!");
 
   inventory.add(new core.Item(core.ItemIdentifiers.BUCKET_OF_MILK, 1), false);
   Pets.__internals.handleItemOnCat({ player, target: player.getAttribute("pets:current"), itemId: core.ItemIdentifiers.BUCKET_OF_MILK });
@@ -423,7 +427,7 @@ test('native Felkrash training control reaches naming interface after quest comp
   assert.equal(p.getInterfaceId(), 61, 'editing a letter leaves the naming interface open');
   await send({type:'widget_action', widgetId:(61 << 16) | 32, groupId:61, childId:32, buttonNum:1});
   assert.notEqual(p.getInterfaceId(), 61, 'enter closes the naming interface');
-  assert.equal(p.getAttribute('ratcatchers:cat-name'), 'BAAAAA', 'the chosen shared name is saved');
+  assert.equal(p.getAttribute('ratcatchers:cat-name'), 'A     ', 'the chosen shared name is saved');
   const spokenCat = lines.find(line => /finally got around to naming/i.test(line.text));
   assert.ok(spokenCat, 'catspeak continuation is shown after enter');
   assert.equal(spokenCat.speakerId, p.getAttribute('pets:current').getId(), 'real cat supplies the dialogue head');
@@ -435,7 +439,7 @@ test('native Felkrash training control reaches naming interface after quest comp
   await send({type:'widget_action', widgetId:(61 << 16) | 32, groupId:61, childId:32, buttonNum:1});
   assert.equal(p.getDialogueManager().getCurrent(), reply, 'duplicate enter cannot close the active cat reply');
   await next();
-  assert.match(p.getDialogueManager().getCurrent()?.getText?.() ?? '', /Sorry I took so long, BAAAAA/i,
+  assert.match(p.getDialogueManager().getCurrent()?.getText?.() ?? '', /Sorry I took so long, A\b/i,
     'player dialogue actually presents the selected name');
   assert.equal(sender.getChatboxGroupId(), 217, 'normal cat-to-player transition mounts player dialogue');
   assert.equal(p.getDialogueManager().getOwner(), replyOwner, 'normal transition retains named playback owner');
@@ -456,10 +460,10 @@ test('native Felkrash training control reaches naming interface after quest comp
   t.after(cleanupRestored);
   restored.setIndex(nativeIndex++); restored.setUsername('felkrash-reloaded'); restored.setRegistered(true);
   NativePlayerSave.fromPlayer(p).applyToPlayer(restored);
-  assert.equal(restored.getAttribute('ratcatchers:cat-name'), 'BAAAAA', 'real player save roundtrip retains the shared name');
+  assert.equal(restored.getAttribute('ratcatchers:cat-name'), 'A     ', 'real player save roundtrip retains the shared name');
   restored.setAttribute('bot-skip-persistence', true);
   PluginManager.emitPlayerLogin({player:restored, username:restored.getUsername(), isNewAccount:false});
-  assert.equal(restored.getAttribute('ratcatchers:cat-name'), 'BAAAAA', 'production login hooks retain the saved name');
+  assert.equal(restored.getAttribute('ratcatchers:cat-name'), 'A     ', 'production login hooks retain the saved name');
   cleanupRestored();
 
   async function openRename() {
@@ -480,12 +484,12 @@ test('native Felkrash training control reaches naming interface after quest comp
   await openRename();
   for (const child of [20, 22, 24, 26]) await send(button(child));
   await send(button(27));
-  assert.deepEqual(namingWrites.at(-1), {value:'B', child:15}, 'final right arrow increments sixth letter');
+  assert.deepEqual(namingWrites.at(-1), {value:'A', child:15}, 'final right arrow increments sixth letter');
   await send(button(28));
-  assert.deepEqual(namingWrites.at(-1), {value:'A', child:15}, 'final left arrow decrements sixth letter');
-  await send(button(17)); await send(button(17));
+  assert.deepEqual(namingWrites.at(-1), {value:' ', child:15}, 'final left arrow decrements sixth letter');
+  await send(button(17));
   await send(enter);
-  let sharedName = ' BBBBA';
+  let sharedName = ' AAAA ';
   assert.equal(p.getAttribute('ratcatchers:cat-name'), sharedName,
     'all six columns, the reversed final arrows and a space edit the shared name');
   await openRename();
@@ -648,8 +652,8 @@ test('native Felkrash training control reaches naming interface after quest comp
   await send(arrow);
   await send(enter);
   assert.notEqual(p.getInterfaceId(), 61, 'a carried eligible cat can be named');
-  assert.equal(p.getAttribute('ratcatchers:cat-name'), 'ABBBBA', 'carried cat commits a distinct edited name');
-  sharedName = 'ABBBBA';
+  assert.equal(p.getAttribute('ratcatchers:cat-name'), 'AAAAA ', 'carried cat commits a distinct edited name');
+  sharedName = 'AAAAA ';
   assert.equal(lines.slice(beforeCarried).some(line => /finally got around to naming|Miaaow!/i.test(line.text)), false,
     'a carried cat does not speak from the ground');
   p.getPacketSender().sendInterfaceRemoval();

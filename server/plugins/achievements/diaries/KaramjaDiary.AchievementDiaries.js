@@ -23,16 +23,25 @@ const SEAWEED_ATTRIBUTE = "karamja-diary:seaweed-collected";
 const BANANA_PLANTATION = { minX: 2880, maxX: 2950, minY: 3140, maxY: 3178 };
 /** The three fishing spots north of it (npc spawns 1521/1522 at 2923-2926, 3179-3181). */
 const BANANA_FISHING_SPOTS = { minX: 2900, maxX: 2950, minY: 3170, maxY: 3195 };
-/** North Brimhaven mine, the Wiki's "north-west peninsula" and "horse shoe mine". */
-const NORTH_BRIMHAVEN_MINE = { minX: 2690, maxX: 2770, minY: 3180, maxY: 3260 };
+/**
+ * North Brimhaven mine, the Wiki's "north-west peninsula" and "horse shoe mine": the peninsula around its ten
+ * gold rocks (2731-2735, 3223-3227) and poison scorpions. Water parts it from Brimhaven town (x 2757 and up)
+ * at every row here; the two only join south of y 3206.
+ */
+const NORTH_BRIMHAVEN_MINE = { minX: 2700, maxX: 2755, minY: 3210, maxY: 3250 };
+/** The underground part of the Shilo Village mine (its gem rocks stand at 2826-2852, 9377-9398). */
+const SHILO_UNDERGROUND_MINE = { minX: 2816, maxX: 2879, minY: 9344, maxY: 9407 };
 /** Brimhaven dock, including Barnaby's wandering tiles around 2773,3229. */
 const BRIMHAVEN_DOCK = { minX: 2760, maxX: 2785, minY: 3215, maxY: 3240 };
 /** The Pothole dungeon's jogre spawns (2825-2836, 9499-9526). */
 const POTHOLE_DUNGEON = { minX: 2800, maxX: 2870, minY: 9470, maxY: 9570 };
 /** The Shaman Caves' death wing spawns (2796-2811, 9292-9308). */
 const SHAMAN_CAVES = { minX: 2780, maxX: 2830, minY: 9280, maxY: 9320 };
-/** Brimhaven Dungeon's metal dragons (2632-2670, 9418-9459). */
-const BRIMHAVEN_DUNGEON = { minX: 2600, maxX: 2700, minY: 9400, maxY: 9500 };
+/**
+ * Brimhaven Dungeon's metal dragons (2632-2740, 9417-9492), as the noted dragon bones reward bounds it
+ * (NotedDrops). rsprox 227/91 (tick 5120) credited a steel dragon killed from 2717,9466.
+ */
+const BRIMHAVEN_DUNGEON = { minX: 2600, maxX: 2760, minY: 9400, maxY: 9600 };
 /** The TzHaar Fight Cave's cave. */
 const FIGHT_CAVE = { minX: 2368, maxX: 2431, minY: 5056, maxY: 5119 };
 /** Mor Ul Rek and its outskirts, as the Fight Pit plugin bounds them. */
@@ -54,10 +63,11 @@ function onKaramja(location) {
 const METAL_DRAGONS = new Set(["Bronze dragon", "Iron dragon", "Steel dragon"]);
 /** Duradel/Kuradal: slayer_master_task.master_id (skills/data/slayer-masters.json). */
 const SHILO_SLAYER_MASTER = 5;
-const CAIRN_SHORTCUTS = new Set([
-  "Rock slide (Cairn Isle, heading east)",
-  "Rock slide (Cairn Isle, heading west)",
-]);
+/**
+ * Cairn Isle, past its bridge: the task comes on reaching it, not at the rock slide before the bridge (rsprox
+ * 227/73 tick 2844 and 237/1102 tick 15957, both on the step off the bridge from 2775,2979 to 2773,2979).
+ */
+const CAIRN_ISLE = { minX: 2752, maxX: 2773, minY: 2968, maxY: 2990, levels: [0] };
 const MOSS_GIANT_ISLAND_SHORTCUT = "Ropeswing (Moss Giant Island, to the island)";
 const BANANA_TASK = "pick-5-bananas-from-the-plantation-located-east";
 const SEAWEED_TASK = "collect-5-seaweed-from-anywhere-on-karamja";
@@ -99,12 +109,25 @@ function seaweedTaken({ player, groundItem, source, itemId, amount }) {
   count(player, SEAWEED_ATTRIBUTE, SEAWEED, SEAWEED_TASK);
 }
 
-function mined({ player, itemId }) {
+/**
+ * Wiki: the red topaz task's gem rocks are in Shilo Village (its mine is above and below ground) and, rarely, in
+ * the Tai Bwo Wannai Cleanup. The Lunar Isle and Onyx Crest gem rocks are not on Karamja.
+ */
+function redTopaz(player, location) {
+  if (player?.getPrivateArea?.() != null) return;
+  if (onKaramja(location) || inBox(location, SHILO_UNDERGROUND_MINE)) complete(player, "mine-a-red-topaz-from-a-gem-rock");
+}
+
+function cleanupGemMined({ player, itemId, location }) {
+  if (itemId === core.ItemIdentifiers.UNCUT_RED_TOPAZ) redTopaz(player, location);
+}
+
+function mined({ player, itemId, location }) {
   const I = core.ItemIdentifiers;
   if (itemId === I.GOLD_ORE && inBox(here(player), NORTH_BRIMHAVEN_MINE)) {
     complete(player, "mine-some-gold-from-the-rocks-on-the-north-west");
   }
-  if (itemId === I.UNCUT_RED_TOPAZ) complete(player, "mine-a-red-topaz-from-a-gem-rock");
+  if (itemId === I.UNCUT_RED_TOPAZ) redTopaz(player, location ?? here(player));
 }
 
 function caught({ player, itemId }) {
@@ -119,14 +142,23 @@ function cooked({ player, itemId }) {
   if (itemId === I.COOKED_KARAMBWAN) complete(player, "cook-a-karambwan-thoroughly");
 }
 
+/**
+ * Wiki: the teak and mahogany tasks are for Karamja's trees, in the Hardwood Grove or the Kharazi
+ * Jungle, so a chop elsewhere (Ape Atoll, Fossil Island, Castle Wars, Uzer, Prifddinas) does not count.
+ */
 function chopped({ player, logId }) {
   const I = core.ItemIdentifiers;
+  if (player?.getPrivateArea?.() != null || !onKaramja(here(player))) return;
   if (logId === I.TEAK_LOGS) complete(player, "cut-a-log-from-a-teak-tree");
   if (logId === I.MAHOGANY_LOGS) complete(player, "cut-a-log-from-a-mahogany-tree");
 }
 
-function runecrafted({ player, runeId, rolls, amountPerEssence, bonusRunes }) {
-  if (runeId !== core.ItemIdentifiers.NATURE_RUNE) return;
+/**
+ * Wiki, hard task 4 and elite task 1: pure or daeyalt essence and access to the Nature Altar. Ourania and the
+ * Guardians of the Rift's own altars report no "altar" source, so neither counts.
+ */
+function runecrafted({ player, source, runeId, rolls, amountPerEssence, bonusRunes }) {
+  if (source !== "altar" || runeId !== core.ItemIdentifiers.NATURE_RUNE) return;
   complete(player, "craft-some-nature-runes-from-essence");
   if (Number(rolls) * Number(amountPerEssence) + (Number(bonusRunes) || 0) >= NATURE_RUNES_SIMULTANEOUSLY) {
     complete(player, "craft-56-nature-runes-simultaneously-from-essenc");
@@ -169,7 +201,6 @@ function npcKilled({ killer, npc, location }) {
 }
 
 function obstacle({ player, shortcut }) {
-  if (CAIRN_SHORTCUTS.has(shortcut)) complete(player, "explore-cairn-island-to-the-west-of-karamja");
   if (shortcut === MOSS_GIANT_ISLAND_SHORTCUT) complete(player, "use-the-rope-swing-to-travel-to-the-small-island");
 }
 
@@ -189,7 +220,12 @@ function fightPitEntered({ player }) {
   complete(player, "attempt-the-tzhaar-fight-pits-or-fight-cave");
 }
 
-function fightCaveEntered({ player }) {
+function cairnIsleReached({ player }) {
+  complete(player, "explore-cairn-island-to-the-west-of-karamja");
+}
+
+/** "Attempt" the Fight Cave: with the first wave's "Wave: 1", not on the way in (rsprox 73, 1102 and 3276). */
+function fightCaveWaveStarted({ player }) {
   complete(player, "attempt-the-tzhaar-fight-pits-or-fight-cave");
 }
 
@@ -213,6 +249,7 @@ module.exports = {
     api.onCustomEvent("banana-tree:picked", bananaPicked);
     api.onCustomEvent("ground-items:taken", seaweedTaken);
     api.onCustomEvent("mining:success", mined);
+    api.onCustomEvent("tai-bwo-wannai-cleanup:gem-mined", cleanupGemMined);
     api.onCustomEvent("fishing:success", caught);
     api.onCustomEvent("cooking:success", cooked);
     api.onCustomEvent("woodcutting:success", chopped);
@@ -227,7 +264,8 @@ module.exports = {
     api.onCustomEvent("gnome-gliders:arrived", glided);
     api.onCustomEvent("charter-ships:arrived", chartered);
     api.onCustomEvent("fight-pits:entered", fightPitEntered);
-    api.onCustomEvent("fight-caves:entered", fightCaveEntered);
+    api.onCustomEvent("fight-caves:wave-started", fightCaveWaveStarted);
+    api.onZoneEnter(CAIRN_ISLE, cairnIsleReached);
     api.onCustomEvent("fight-pits:champion", fightPitChampion);
     api.onCustomEvent("tai-bwo-wannai-cleanup:favour-gained", taiBwoFavour);
     api.onNpcDeath(npcKilled);
@@ -238,6 +276,6 @@ module.exports = {
     BRIMHAVEN_DUNGEON, FIGHT_CAVE, MOR_UL_REK, KARAMJA_SQUARES, onKaramja,
     bananaPicked, seaweedTaken, mined, caught, cooked, chopped, runecrafted, mixed, eaten,
     equipmentChanged, trapped, slayerAssigned, npcKilled, obstacle, ferried, glided, chartered,
-    fightPitEntered, fightCaveEntered, fightPitChampion, taiBwoFavour,
+    fightPitEntered, fightCaveWaveStarted, cairnIsleReached, CAIRN_ISLE, fightPitChampion, taiBwoFavour,
   },
 };

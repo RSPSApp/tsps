@@ -23,10 +23,6 @@
  * The attacks first come ~49 ticks after Tempoross surfaces, then every 50-55 ticks, wave and
  * lightning in turn. Wiki: none at or below 10% energy; a wave puts out every fire; standing in a
  * fire costs items every 2 ticks; dousing gives 40 points.
- *
- * The fire's Douse has to be claimed through the attack-option hook: Royal Titans registers
- * "Douse" with `registerNpcCombatOption`, so core routes every Douse click as an attack before
- * NPC interaction hooks run (found in-game: the click produced CANT_ATTACK_IN_AREA).
  */
 
 const Shared = require("./Shared.Tempoross");
@@ -543,7 +539,7 @@ function douse(event) {
   player.getInventory().delete(ITEM.BUCKET_OF_WATER, 1);
   player.getInventory().adds(ITEM.BUCKET, 1);
   player.getInventory().refreshItems();
-  player.sendMessage("You extinguish the fire.");
+  Shared.spam(player, "You extinguish the fire.");
   cove.fight.addPoints(player, DATA.points.douse);
   CombatAchievements.doused(cove.fight, player);
   cove.fight.attacks.extinguish(fire);
@@ -559,26 +555,8 @@ function waterOnFire(event) {
   douse({ player: event.player, npc: event.target });
 }
 
-/**
- * Royal Titans registers "Douse" with `registerNpcCombatOption`, so core routes our fire's
- * Douse through the attack-option hook before any NPC interaction hook. Claim it here while
- * the NPC is one of our fires; other Douse NPCs (the Titans) fall through.
- */
-function fireCombatOption(event) {
-  if (event?.npc?.getId?.() !== NPC.FIRE) return;
-  const actions = event.npc.getCurrentDefinition?.(event.player)?.getActions?.() ?? [];
-  if (String(actions[event.clickType - 1] ?? "").toLowerCase() !== "douse") return;
-  if (!coveOfNpc(event.npc)?.fight?.attacks.fireOf(event.npc)) return;
-  event.handled = true;
-  untetherFor(event.player);
-  event.player.getMovementQueue().walkToEntity(event.npc, () => {
-    douse({ player: event.player, npc: event.npc });
-  }, 1, false, true);
-}
-
 function attachAttacks(api) {
   api.onNpcInteraction("<col=00ffff>Fire</col>", { Douse: douse });
-  api.onNpcAttackOption(fireCombatOption);
   api.onItemOnNpc(waterOnFire);
 }
 

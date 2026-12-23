@@ -23,6 +23,7 @@
 const DATA = require("./data/fossil-island-underwater.json");
 const ObstacleRunner = require("../skills/agility/ObstacleRunner.Agility");
 const Tears = require("./fossilislandunderwater/Tears.FossilIslandUnderwater");
+const Mairin = require("./fossilislandunderwater/Mairin.FossilIslandUnderwater");
 const Training = require("./fossilislandunderwater/Training.FossilIslandUnderwater");
 const MerfolkTrident = require("./fossilislandunderwater/MerfolkTrident.FossilIslandUnderwater");
 
@@ -103,6 +104,11 @@ function isUnderwater(location) {
   return location.getZ() === DATA.underwater.plane && x >= minX && x <= maxX && y >= minY && y <= maxY;
 }
 
+/** "avas-device:drop": an Ava's device can't leave its find on the sea floor (Wiki: Ava's device). */
+function refuseDeviceDrop(request) {
+  if (isUnderwater(request.player.getLocation())) request.refused = true;
+}
+
 function breathingGear(player) {
   const { ItemIdentifiers: Items } = core;
   const equipment = player.getEquipment();
@@ -120,11 +126,21 @@ function row(player, destination) {
   travel(player, to);
 }
 
+// `fossil-island:dive` { player, refused }: a game mode may keep the player out (Deadman: the skulled).
+function diveRefused(player) {
+  const request = { player, refused: false };
+  pluginApi.emitCustomEvent("fossil-island:dive", request);
+  return request.refused;
+}
+
+/** Asked again here: the warning box can be answered after the click's check no longer holds. */
 function descend(player) {
+  if (diveRefused(player)) return;
   travel(player, DATA.arrival);
 }
 
 function stopWarning(player) {
+  if (diveRefused(player)) return;
   player.setAttribute(NO_DIVE_WARNING_ATTRIBUTE, true);
   player.sendMessage(NO_WARNING_MESSAGE);
   descend(player);
@@ -142,6 +158,7 @@ function warnBeforeDiving(player) {
 }
 
 function dive({ player }) {
+  if (diveRefused(player)) return true;
   if (breathingGear(player) || player.getAttribute(NO_DIVE_WARNING_ATTRIBUTE)) descend(player);
   else warnBeforeDiving(player);
   return true;
@@ -289,11 +306,13 @@ module.exports = {
     api.persistAttribute(SEA_FOUND_ATTRIBUTE, false);
     api.onObjectInteraction("Rowboat", { Travel: boatMenu, Dive: boatDive });
     api.onCustomEvent("ladders:climb", climbRope);
+    api.onCustomEvent("avas-device:drop", refuseDeviceDrop);
     api.onPlayerLogin(login);
     api.onPlayerMapSquareChange(mapSquareChanged);
     api.onPlayerLogout(logout);
     Tears.attach(api, shared, DATA.tears);
     Training.attach(api, DATA.training);
+    Mairin.attach(api);
     MerfolkTrident.attach(api, shared, DATA.tears);
   },
 };

@@ -1,4 +1,4 @@
-// Owned source extraction only: no product modules, cache, actors, native code or database.
+// Owned source extraction, with no cache or database. Only the save test runs product modules: the real PlayerSave and Player.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -12,7 +12,7 @@ const tutorial = read('plugins/modes/league/Tutorial.LeagueMode.js');
 const listeners = tutorial.slice(tutorial.indexOf('const STAGE_ATTRIBUTE'));
 const packet = read('src/main/typescript/elvarg/net/packet/PacketSender.ts');
 const playerSource = read('src/main/typescript/elvarg/game/entity/impl/player/Player.ts');
-const ClientView = require('../plugins/player-sdk/ClientView.PlayerSdk');
+const ClientView = require('../plugins/player-sdk/client/mirror/ClientView.PlayerSdk');
 function methodBody(source, signature) {
   const start = source.indexOf('{', source.indexOf(signature));
   assert.ok(start >= 0);
@@ -102,7 +102,7 @@ function harness(options = {}) {
       emit('interface:opened', { player: p, targetUid, groupId, type });
       options.onMount?.(mount, p, sender, emit);
     };
-    // The agent MCP's client recorder: the player SDK's client view (plugins/player-sdk/ClientView.PlayerSdk.js).
+    // The agent MCP's client recorder: the player SDK's client view (plugins/player-sdk/client/mirror/ClientView.PlayerSdk.js).
     client = ClientView.track(p, { getProcessCycle: () => 0 }).client;
   }
   const sandbox = { Common, data, FLAG_OP1: 2, module: { exports: {} }, queueMicrotask: fn => microtasks.push(fn) };
@@ -211,16 +211,24 @@ for (const duringGroup of [653, 263, 677]) test(`reentrant skip while mounting $
 });
 test('actual persistent-key projection and restoration retain skip across login', () => {
   const h = initial(); h.login(); h.skip();
-  const saveSource = read('src/main/typescript/elvarg/game/entity/impl/player/persistence/PlayerSave.ts');
-  const start = saveSource.indexOf('playerSave.attributes = Object.fromEntries(');
-  const end = saveSource.indexOf('\n        );', start) + '\n        );'.length;
-  const PlayerSave = { persistentAttributeKeys: h.persistent, attributeDefaults: new Map(), cloneAttribute: (_key, value) => canonical(value) };
-  const playerSave = {};
-  vm.runInNewContext(saveSource.slice(start, end).replace('key as string', 'key'), { PlayerSave, playerSave, player: h.p });
-  const attributes = JSON.parse(JSON.stringify(playerSave.attributes));
+  // The real save and restore, on real players, through the JSON a save is stored as.
+  require('../dist/Server').Server.installProductionPathResolver();
+  const { Player } = require('../dist/game/entity/impl/player/Player');
+  const { PlayerSave } = require('../dist/game/entity/impl/player/persistence/PlayerSave');
+  assert.ok(h.persistent.has('league:tutorial-stage'), 'the tutorial registers its stage to be saved');
+  for (const key of h.persistent) PlayerSave.persistAttribute(key);
+  const saved = new Player(null), loaded = new Player(null);
+  for (const [key, value] of h.attributes) saved.setAttribute(key, value);
+  const { SkillManager } = require('../dist/game/content/skill/SkillManager');
+  let codec;
+  require('../plugins/persistence/JsonPlayerPersistence.plugin').register({
+    getSkillManager: () => SkillManager, setPlayerPersistence(persistence) { codec = persistence; }, log() {},
+  });
+  const stored = JSON.stringify(PlayerSave.fromPlayer(saved), codec.replacer.bind(codec));
+  codec.hydratePlayerSave(JSON.parse(stored, codec.reviver.bind(codec))).applyToPlayer(loaded);
   const restored = initial();
-  const a = saveSource.indexOf('for (const key of PlayerSave.persistentAttributeKeys)');
-  vm.runInNewContext('(function(){' + saveSource.slice(a, saveSource.indexOf('        PlayerSave.applyAttributeDefaults(player);', a)) + '}).call(saved)', { PlayerSave, saved: { attributes }, player: restored.p });
+  restored.attributes.delete('league:tutorial-stage');
+  for (const key of h.persistent) if (loaded.hasAttribute(key)) restored.attributes.set(key, loaded.getAttribute(key));
   restored.login(); restored.flush(); assert.equal(restored.attributes.get('league:tutorial-stage'), 12);
   assert.equal(restored.p.main, -1); assert.equal(restored.sender.subInterfaceTargets.size, 0);
 });

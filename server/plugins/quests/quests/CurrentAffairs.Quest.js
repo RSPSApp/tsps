@@ -71,6 +71,7 @@
 module.exports = function registerCurrentAffairsQuest(api) {
   const { Item, Skill, ItemIdentifiers, Location, NpcIdentifiers, ObjectIdentifiers } = api.core;
   const {
+    questClosed,
     registerQuest,
     refreshQuestList,
     startDialogue,
@@ -304,6 +305,7 @@ module.exports = function registerCurrentAffairsQuest(api) {
     const pandemonium = { player, key: "pandemonium", complete: false };
     api.emitCustomEvent("quest:is-complete", pandemonium);
     return (
+      !questClosed(api, player, "current_affairs") &&
       skills.getMaxLevel(Skill.SAILING) >= SAILING_LEVEL &&
       skills.getMaxLevel(Skill.FISHING) >= FISHING_LEVEL &&
       pandemonium.complete === true &&

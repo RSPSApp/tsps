@@ -63,7 +63,7 @@ function fakeNpc(id, x, y, { hp, max = hp, size = 4 } = {}) {
     setFaceAngle: (angle) => { npc.faceAngle = angle; },
     setFace: (direction) => { npc.spawnFace = direction; },
     setMobileInteraction: (mobile) => { npc.interacting = mobile; },
-    setHitpointsLocked: () => {},
+    setTakesNoDamage: () => {},
     getCombat: () => ({ reset: () => {} }),
     getMovementQueue: () => ({ setBlockMovement: () => {} }),
     isRegistered: () => true,
@@ -499,8 +499,10 @@ test("every style hurts Dusk (Echo) and Definitely Not Dusk; plain melee can't r
   for (const [npc, type, lands] of [[dusk, CombatType.MELEE, true], [dusk, CombatType.MAGIC, true], [dusk, CombatType.RANGED, true],
     [dawn, CombatType.MELEE, false], [dawn, CombatType.RANGED, true], [dnd, CombatType.MELEE, true], [dnd, CombatType.MAGIC, true]]) {
     const h = hit(type);
+    const event = { npc, hit: h, combatType: type, attacker, immune: false };
+    Roof.guardianImmune(event);
     Roof.guardianHit({ npc, hit: h });
-    assert.equal(h.parts[0].getDamage(), lands ? 12 : 0, `${npc.__ggRole ?? 'dusk'} ${type}`);
+    assert.equal(event.immune ? 0 : h.parts[0].getDamage(), lands ? 12 : 0, `${npc.__ggRole ?? 'dusk'} ${type}`);
   }
 });
 

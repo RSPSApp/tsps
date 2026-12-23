@@ -35,6 +35,8 @@ import { PlayerStatus } from "../../../model/PlayerStatus";
 import { SecondsTimer } from "../../../model/SecondsTimer";
 import { Skill } from "../../../model/Skill";
 import { AreaManager } from "../../../model/areas/AreaManager";
+import { CacheMaps } from "../../../cache/CacheMaps";
+import { RegionManager } from "../../../collision/RegionManager";
 import { Bank } from "../../../model/container/impl/Bank";
 import { Equipment } from "../../../model/container/impl/Equipment";
 import { Inventory } from "../../../model/container/impl/Inventory";
@@ -72,6 +74,8 @@ import { type LocMergeBounds, validateLocMerge } from "../../../../net/protocol/
 import { Music } from "../../../Music";
 
 const ATTR_SKIP_PERSISTENCE = "bot-skip-persistence";
+/** All Settings: this server's main interface, but an overlay on live (IF_OPENSUB type 1), so play goes on behind it. */
+const ALL_SETTINGS_INTERFACE_ID = 134;
 const DEFAULT_AUDIO_SETTINGS: Readonly<Record<number, number>> = {
     18: 0,
     // The music settings the client sets: only their bits of varp 19 (Music.SETTINGS_MASK).
@@ -94,6 +98,8 @@ export class Player extends Mobile {
     public static readonly BANK_QUANTITY_MODE_ATTRIBUTE = "bank:quantity-mode";
     public static readonly BANK_CUSTOM_QUANTITY_ATTRIBUTE = "bank:custom-quantity";
     public static readonly BANK_PLACEHOLDERS_ATTRIBUTE = "bank:placeholders";
+    /** Items of a closed window that the inventory had no room for, given back at the next login: [{ id, amount, meta }], or null. */
+    public static readonly WINDOW_ITEMS_ATTRIBUTE = "inventory:window-items";
 
     getSize(): number {
         return 1;
@@ -158,8 +164,16 @@ export class Player extends Mobile {
     private disconnectSource: string | null = null;
     /** Cycle a removal in combat started waiting, -1 when not waiting. */
     private logoutHoldCycle = -1;
+    /** The latest death's task: it takes this player's items, so the player waits for it before leaving (`heldByDeath`). */
+    private deathTask: PlayerDeathTask | null = null;
+    private deathHoldCycle = -1;
+    private rewardHoldCycle = -1;
     /** True from the start of onLogout: a task stopped by a logout sweep can tell it apart from a cancel. */
     private loggingOut = false;
+    /** Out of the world, with the last save made (`saveLast`). */
+    private leftWorld = false;
+    /** World.removeNow is taking them out of the world. */
+    private removingNow = false;
     // Trading
     private trading = new Trading(this);
     // Owned boats and where they are
@@ -379,6 +393,8 @@ export class Player extends Mobile {
         try {
             this.onLogout();
         } finally {
+            // A logout step that failed before the save doesn't cost the player it.
+            this.saveLast();
             // The NPCs and players it fought forget it, so they don't keep it in memory after it leaves,
             // even when a logout step fails.
             this.getCombat().forgetFights();
@@ -386,6 +402,9 @@ export class Player extends Mobile {
     }
 
     public appendDeath() {
+        // Someone who has left the world (saved by onLogout) can't die in it. One still held in it, for
+        // combat or for a death, can.
+        if (this.loggingOut) return;
         if (!this.isDying) {
             const beforeDeath: { player: Player; preventDeath: boolean; announce: boolean; message?: string } =
                 { player: this, preventDeath: false, announce: true };
@@ -400,8 +419,9 @@ export class Player extends Mobile {
             World.getPlayers().forEach((other) => {
                 if (other !== this) other.getCombat().removeDamager(this);
             });
-            TaskManager.submit(new PlayerDeathTask(this, beforeDeath.announce !== false,
-                typeof beforeDeath.message === "string" ? beforeDeath.message : undefined));
+            this.deathTask = new PlayerDeathTask(this, beforeDeath.announce !== false,
+                typeof beforeDeath.message === "string" ? beforeDeath.message : undefined);
+            TaskManager.submit(this.deathTask);
             this.isDying = true;
         }
     }
@@ -520,6 +540,19 @@ export class Player extends Mobile {
     /** An arrival-step animation held for one cycle (see performAnimation). */
     private arrivalAnimation: Animation | null = null;
 
+    isArrivalAnimation(request: Animation): boolean {
+        return this.arrivalAnimation === request;
+    }
+
+    /** Use a distinct Animation instance per action. Never reset a newer action. */
+    cancelOwnedAnimation(request: Animation): void {
+        if (this.isArrivalAnimation(request)) {
+            this.arrivalAnimation = null;
+        } else if (!this.arrivalAnimation && this.isLastAppliedAnimation(request)) {
+            this.performAnimation(Animation.DEFAULT_RESET_ANIMATION);
+        }
+    }
+
     /**
      * OSRS p_arrivedelay, applied globally: the client drops a priority-1 seq
      * (skilling loops) that lands in the same update as a step, so one started on
@@ -567,8 +600,11 @@ export class Player extends Mobile {
         const timed = <T>(phase: string, fn: () => T): T =>
             ServerPerf.measurePhase(`player.process.${phase}`, fn);
 
+        // A reward hold under way ends on the first tick nothing is owed (`heldByRewards`).
+        if (this.rewardHoldCycle >= 0) this.heldByRewards();
         // Client input first: packets received since the last turn act now, on the tick.
         timed("client_input", () => this.getSession()?.processPackets());
+        if (this.leftWorld) return;
         // The tick count, every tick, as live sends it (varp map_clock): the client's timers
         // (buff bar cooldowns, script4678 and script5940) count against it.
         // Client-only packets: a bot an administrator drives has their client, so it gets them as a player does.
@@ -815,6 +851,10 @@ export class Player extends Mobile {
     public static readonly LOGOUT_COMBAT_TICKS = 16;
     /** Ticks a player removed in combat stays in the world before being forced out: 60 seconds (OSRS Wiki). */
     public static readonly LOGOUT_HOLD_TICKS = 100;
+    /** Ticks a leaving player waits for their death to finish: twice the 5 a death takes, so only a stuck one runs out. */
+    public static readonly DEATH_HOLD_TICKS = 10;
+    /** Ticks a leaving player waits for the rewards due to them: the longest NPC death (Skotizo's) takes 19. */
+    public static readonly REWARD_HOLD_TICKS = 20;
 
     /** Whether the player was hit in combat too recently to log out. */
     inLogoutCombat(): boolean {
@@ -823,7 +863,12 @@ export class Player extends Mobile {
 
     /** Why the logout button is refused right now, or null when it works. Plugins add their own refusals. */
     logoutRefusal(): string | null {
-        return this.inLogoutCombat() ? "You can't log out until 10 seconds after the end of combat." : null;
+        // A live line (rsprox 227/00069, 227/910251), recorded for other waits; its use while dying, or while a
+        // kill's rewards are due, is our choice.
+        const wait = "You need to wait a few moments before you can log out.";
+        if (this.isFinishingDeath()) return wait;
+        if (this.inLogoutCombat()) return "You can't log out until 10 seconds after the end of combat.";
+        return this.heldByRewards() ? wait : null;
     }
 
     /** Records why the connection ended; the first reason wins. */
@@ -835,17 +880,63 @@ export class Player extends Mobile {
         return this.disconnectSource;
     }
 
+    /** Whether a death is still running: from the killing blow until the respawn. */
+    isFinishingDeath(): boolean {
+        return this.deathTask?.isRunning() === true;
+    }
+
     /**
-     * Whether a player queued for removal leaves the world this tick. Out of combat they
-     * leave at once; a player hit in the last 16 ticks stays (and can still be attacked)
-     * until combat ends or 60 seconds pass, as after a disconnect in live OSRS.
+     * Whether a player queued for removal must wait for their death to finish, so that what is saved is the death's
+     * outcome. Every way out waits (a lost connection, a kick, an update). A death that never ends holds them for
+     * DEATH_HOLD_TICKS; `onLogout` then drops it.
+     */
+    heldByDeath(): boolean {
+        if (!this.isFinishingDeath()) {
+            this.deathHoldCycle = -1;
+            return false;
+        }
+        const cycle = World.getProcessCycle();
+        if (this.deathHoldCycle < 0) this.deathHoldCycle = cycle;
+        return cycle - this.deathHoldCycle < Player.DEATH_HOLD_TICKS;
+    }
+
+    /**
+     * Whether a leaving player must wait for a kill of theirs to be settled: someone they fought is still dying, and the
+     * rewards come as that ends (`Task.owes`). Counted from the first time it is asked, on a logout click or in the
+     * removal queue; kills that follow one another without a break don't extend it. Once nothing is owed it ends
+     * (`process` asks every tick while it runs), so a later kill starts it again.
+     */
+    heldByRewards(): boolean {
+        if (this.isPlayerBot() || !TaskManager.owesRewards(this)) {
+            this.rewardHoldCycle = -1;
+            return false;
+        }
+        const cycle = World.getProcessCycle();
+        if (this.rewardHoldCycle < 0) this.rewardHoldCycle = cycle;
+        return cycle - this.rewardHoldCycle < Player.REWARD_HOLD_TICKS;
+    }
+
+    /** Whether a death, theirs or one they are rewarded for, keeps a leaving player in the world for now. Every way out waits. */
+    heldToSettle(): boolean {
+        return this.heldByDeath() || this.heldByRewards();
+    }
+
+    /**
+     * Whether a player queued for removal leaves the world this tick. A dying player finishes
+     * their death first (`heldByDeath`), and one with a kill's rewards due gets them first
+     * (`heldByRewards`). Out of combat they leave at once; a player hit in the last 16 ticks stays
+     * (and can still be attacked) until combat ends or 60 seconds pass, as after a disconnect in
+     * live OSRS.
      */
     readyToLeaveWorld(): boolean {
-        if (this.forcedLogoutTimer.isRunning() && this.forcedLogoutTimer.finished()) return true;
-        if (!this.inLogoutCombat()) return true;
-        const cycle = World.getProcessCycle();
-        if (this.logoutHoldCycle < 0) this.logoutHoldCycle = cycle;
-        return cycle - this.logoutHoldCycle >= Player.LOGOUT_HOLD_TICKS;
+        if (this.heldByDeath()) return false;
+        const forced = this.forcedLogoutTimer.isRunning() && this.forcedLogoutTimer.finished();
+        if (!forced && this.inLogoutCombat()) {
+            const cycle = World.getProcessCycle();
+            if (this.logoutHoldCycle < 0) this.logoutHoldCycle = cycle;
+            if (cycle - this.logoutHoldCycle < Player.LOGOUT_HOLD_TICKS) return false;
+        }
+        return !this.heldByRewards();
     }
 
     /**
@@ -870,8 +961,91 @@ export class Player extends Mobile {
         return this.loggingOut;
     }
 
+    /**
+     * Whether this player is on the way out: `onLogout` is running, or the removal queue takes them as they are now. A lost
+     * connection closes their trade, and the disconnect hooks their windows, before `onLogout`. One whom a fight, a death or
+     * a kill's rewards still hold in the world is not leaving yet.
+     */
+    public isLeavingWorld(): boolean {
+        return this.loggingOut || this.removingNow || (World.getRemovePlayerQueue().includes(this) && World.canRemoveNow(this));
+    }
+
+    public setRemovingNow(): void {
+        this.removingNow = true;
+    }
+
+    /** Whether World.removeNow is taking them out: what a window has no room for is always kept, never put on the floor. */
+    public isRemovingNow(): boolean {
+        return this.removingNow;
+    }
+
+    /** Whether this player's connection is gone, or they asked to leave: they are out of the world now or once nothing holds them. */
+    public isQueuedToLeave(): boolean {
+        return this.loggingOut || World.getRemovePlayerQueue().includes(this);
+    }
+
+    /** Whether their connection is gone and a fight, a death or a kill's rewards still hold them in an instance (or on a boat). */
+    public isHeldInInstance(): boolean {
+        return this.isQueuedToLeave() && this.getPrivateArea() != null && !this.isLeavingWorld();
+    }
+
+    /**
+     * Whether what a closing window has no room for waits for the next login (`keepForNextLogin`) and not on the floor: as
+     * they leave the world, and already while they are held in an instance, whose floor may be gone by then. A dying
+     * player's waits for the death, which counts it with the rest of what they own.
+     */
+    public keepsOverflow(): boolean {
+        return this.isLeavingWorld() || this.isHeldInInstance() || this.isFinishingDeath();
+    }
+
+    /**
+     * Items of a closing window that the inventory has no room for, as the player leaves: they wait beside it and come back
+     * at the next login (OpenWindowItems), which may be somewhere else. An activity being left can still take its own.
+     */
+    public keepForNextLogin(items: Item[]): void {
+        if (items.length === 0) return;
+        const waiting = this.getAttribute(Player.WINDOW_ITEMS_ATTRIBUTE);
+        this.setAttribute(Player.WINDOW_ITEMS_ATTRIBUTE, [...(Array.isArray(waiting) ? waiting : []),
+            ...items.map((item) => ({ id: item.getId(), amount: item.getAmount(), meta: item.getMeta() ?? null }))]);
+    }
+
+    /** Whether this player is out of the world, with their last save made: they are not saved again. */
+    public hasLeftWorld(): boolean {
+        return this.leftWorld;
+    }
+
+    private saveLast(): void {
+        if (this.leftWorld) return;
+        try {
+            if (this.getAttribute?.(ATTR_SKIP_PERSISTENCE) !== true) {
+                GameConstants.PLAYER_PERSISTENCE.cancelRequestedSave(this);
+                GameConstants.PLAYER_PERSISTENCE.save(this, "logout");
+            }
+        } finally {
+            this.leftWorld = true;
+        }
+    }
+
+    /**
+     * A death or a teleport that ended on the tick they leave the world has moved the player out of the area they are
+     * still recorded in. They leave it here as their own turn would have done, so its logout spot is not used for them;
+     * an area they now stand in has its say at the logout. A tile off the world map that no area holds can't be saved:
+     * the old area's logout spot stands.
+     */
+    public leaveAreaBehind(): void {
+        const area = this.getArea();
+        if (area == null) return;
+        const at = this.getLocation();
+        if (AreaManager.inside(at, area)) return;
+        if (CacheMaps.getArchiveIds(RegionManager.regionIdForTile(at.getX(), at.getY())) || AreaManager.get(at) != null) AreaManager.process(this);
+    }
+
     onLogout() {
         this.loggingOut = true;
+        // A death still running here (stuck past its hold) ends with this session: the save below has the items as
+        // they are now, and nothing may take them from it afterwards. The task has no key for cancelTasks to match.
+        this.deathTask?.stop();
+        this.deathTask = null;
         // Notify us
         if (!this.isPlayerBot()) {
             console.log("[World] Deregistering player - [username, host] : [" + this.getUsername() + ", " + this.getHostAddress() + "]");
@@ -912,10 +1086,7 @@ export class Player extends Mobile {
         this.getVengeanceTimer().stop();
         ArceuusSpells.clearStatuses(this);
         LunarSpells.clearStatuses(this);
-        if (this.getAttribute?.(ATTR_SKIP_PERSISTENCE) !== true) {
-            GameConstants.PLAYER_PERSISTENCE.cancelRequestedSave(this);
-            GameConstants.PLAYER_PERSISTENCE.save(this, "logout");
-        }
+        this.saveLast();
 
         const ch: any = this.getSession()?.getChannel();
         if (ch && ch.connected) {
@@ -991,6 +1162,7 @@ export class Player extends Mobile {
     }
 
     private mainInterfaceAllowsGameplay(groupId: number): boolean {
+        if (groupId === ALL_SETTINGS_INTERFACE_ID) return true;
         const { CustomInterfaceRegistry } = require("../../../interfaces/CustomInterfaceRegistry") as typeof import("../../../interfaces/CustomInterfaceRegistry");
         return CustomInterfaceRegistry.get(groupId)?.lifecycle?.blocksGameplay === false;
     }
@@ -1869,6 +2041,11 @@ export class Player extends Mobile {
         this.skullIconOverride = normalizedIconId;
         this.skullIconOverrideAlways = normalizedAlways;
         this.getUpdateFlag().flag(Flag.APPEARANCE);
+    }
+
+    /** Whether the skull drawn is one that shows whatever the player's own skull is (risk skulls, the Fight Pits champion's). */
+    public hasFixedSkullIcon(): boolean {
+        return this.skullIconOverrideAlways;
     }
 
     /** The skull drawn over the player's head, or -1 for none. */

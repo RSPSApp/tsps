@@ -159,7 +159,7 @@ function register(api, common) {
   const talking = new WeakMap();
   const stateOf = (event) => {
     const state = event?.player && talking.get(event.player);
-    if (!state || !event.playing || event.playing.page !== PAGE || event.playing.variant !== state.variant) return null;
+    if (!state || event.playing?.page !== PAGE || event.playing.variant !== state.variant) return null;
     return state;
   };
 

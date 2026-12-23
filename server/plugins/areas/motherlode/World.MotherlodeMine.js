@@ -5,8 +5,9 @@ const { MapObjects } = require("../../../src/main/typescript/elvarg/game/entity/
 const { Location } = require("../../../src/main/typescript/elvarg/game/model/Location");
 const { World } = require("../../../src/main/typescript/elvarg/game/World");
 
-/** How far away a player still hears the mine's area sounds and sees its projectiles. */
+/** How far away a player still hears the mine's local effects, and the sessionless scene fallback. */
 const VIEW_DISTANCE = 15;
+const SCENE_VIEW_DISTANCE = 32;
 
 function loc(id, [x, y], type, face) {
   return new GameObject(id, new Location(x, y, 0), type, face, null);
@@ -31,7 +32,7 @@ function findLoc(id, [x, y]) {
 function nearbyPlayers(x, y, z = 0, distance = VIEW_DISTANCE) {
   const players = [];
   for (const player of World.getPlayers()) {
-    if (!player) continue;
+    if (!player || player.getPrivateArea?.() != null) continue;
     const at = player.getLocation();
     if (at.getZ() === z && Math.abs(at.getX() - x) <= distance && Math.abs(at.getY() - y) <= distance) {
       players.push(player);
@@ -40,10 +41,30 @@ function nearbyPlayers(x, y, z = 0, distance = VIEW_DISTANCE) {
   return players;
 }
 
+/**
+ * Main-world players whose loaded scene includes (x, y, z), matching ObjectManager loc updates and
+ * rev 241 d6cfc3ea where vein 5474 timers and rockfall collapses reach players 23-29 tiles away.
+ */
+function scenePlayers(x, y, z = 0) {
+  const players = [];
+  for (const player of World.getPlayers()) {
+    if (!player || player.getPrivateArea?.() != null) continue;
+    const at = player.getLocation();
+    if (at.getZ() !== z) continue;
+    const session = player.getSession?.();
+    if (typeof session?.isTileInScene === "function") {
+      if (session.isTileInScene(x, y, z)) players.push(player);
+    } else if (Math.abs(at.getX() - x) <= SCENE_VIEW_DISTANCE && Math.abs(at.getY() - y) <= SCENE_VIEW_DISTANCE) {
+      players.push(player);
+    }
+  }
+  return players;
+}
+
 function areaSound(soundId, [x, y], { delay = 0, radius = 5 } = {}) {
-  for (const player of nearbyPlayers(x, y)) {
+  for (const player of scenePlayers(x, y)) {
     player.getPacketSender().sendAreaSound(soundId, x, y, 0, 1, delay, radius);
   }
 }
 
-module.exports = { loc, swapLoc, findLoc, nearbyPlayers, areaSound, ObjectManager };
+module.exports = { loc, swapLoc, findLoc, nearbyPlayers, scenePlayers, areaSound, ObjectManager };

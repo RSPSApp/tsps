@@ -96,7 +96,7 @@ function fakePlayer(at = new Location(3485, 3321, 0)) {
     getBank: tab => p.banks[tab], getEquipment: () => ({getItems: () => [], getAmount: () => 0}),
     getLocation: () => p.location, moveTo(l) { p.location = l; },
     getInventory: () => p.inventory, sendMessage: (m) => p.messages.push(m), performAnimation() {},
-    getPacketSender: () => ({ sendSound() {}, sendInterfaceRemoval() {} }),
+    getPacketSender: () => ({ sendSound() {}, sendInterfaceRemoval() {}, sendVarbit() {}, sendTypedMessage: (type, m) => p.messages.push(m) }),
     getDialogueManager: () => ({
       startDialogues(builder) { for (const page of builder.getDialogues().values()) if (page.getText) p.pages.push(page.getText()); },
       reset() {},
@@ -210,9 +210,12 @@ test('a funeral pyre: logs, then remains, then Light; the fire, the experience, 
   ticks(3);
   // Wiki "Cremating shade remains": Loar remains on magic pyre logs give 35 Prayer experience (not the flat 25).
   assert.deepEqual(p.xp, [['Prayer', 35], ['Firemaking', 404.5]]);
+  const burning = () => hooks.events.emitted.filter(([name]) => name === 'shades-of-mortton:burning').map(([, event]) => event.wood);
+  assert.deepEqual(burning(), ['magic'], "the Morytania Diary's cremation comes with the fire (rsprox 227/1846)");
   ticks(2 + 4 + 1);
+  assert.deepEqual(burning(), ['magic'], 'once');
   const names = hooks.events.emitted.map(([name]) => name).filter((name) => name.startsWith('shades-of-mortton:'));
-  assert.deepEqual(names, ['shades-of-mortton:pyre-logs', 'shades-of-mortton:cremated'], 'the quest hears of both');
+  assert.deepEqual(names, ['shades-of-mortton:pyre-logs', 'shades-of-mortton:burning', 'shades-of-mortton:cremated'], 'the quest hears of both ends');
   const reward = hooks.events.emitted.find(([name]) => name === 'shades-of-mortton:cremated')[1].reward;
   assert.ok(reward.id === 995 || Common.keyOf(reward.id)?.metal === 'bronze', 'Loar remains give coins or a bronze key');
 });
@@ -382,6 +385,7 @@ function realBurner() {
   p.getSession = () => ({ sendClientPacket() {}, write() {} });
   p.messages = [];
   p.sendMessage = (m) => p.messages.push(m);
+  p.getPacketSender().sendTypedMessage = (type, m) => p.messages.push(m);
   p.stage = 85;
   p.setUsername(`Burner ${++realBurners}`);
   const skills = p.getSkillManager();
@@ -627,7 +631,7 @@ test('a cremation reward stays private for 500 world cycles', async t => {
       if (position) for (const object of World.getObjects()) if (!priorObjects.has(object) && object.getLocation().equals(position) && !ownedObjects.includes(object)) ownedObjects.push(object);
       for (const object of ownedObjects) if (World.getObjects().includes(object)) core.ObjectManager.deregister(object,true);
       if(position && actors[0]) for(const npc of [...World.getNpcs(),...World.getAddNPCQueue(),...World.getRemoveNPCQueue()]) {
-        if (!priorNpcs.has(npc) && npc.getId()===Common.npcId(Common.data.pyres.spirit) && npc.getLocation().equals(position)
+        if (!priorNpcs.has(npc) && npc.getId()===Common.npcId(Common.data.pyres.spirit) && npc.getLocation().getDistance(position)<=1
           && npc.getPrivateArea()===actors[0].getPrivateArea() && !ownedNpcs.includes(npc)) ownedNpcs.push(npc);
       }
       for (const npc of ownedNpcs) {
@@ -707,11 +711,11 @@ test('a cremation reward stays private for 500 world cycles', async t => {
   assert.equal(PluginManager.emitObjectInteraction({player:owner,object:ready,objectId:ready.getId(),definition,clickType,handled:false}),true);
   function worldTurn() {
     for (const npc of [...World.getAddNPCQueue(),...World.getRemoveNPCQueue()]) if (!priorNpcs.has(npc)
-      && npc.getId()===Common.npcId(Common.data.pyres.spirit) && npc.getLocation().equals(position)
+      && npc.getId()===Common.npcId(Common.data.pyres.spirit) && npc.getLocation().getDistance(position)<=1
       && npc.getPrivateArea()===owner.getPrivateArea() && !ownedNpcs.includes(npc)) ownedNpcs.push(npc);
     World.process();
     for (const npc of World.getNpcs()) if (!priorNpcs.has(npc) && npc.getId()===Common.npcId(Common.data.pyres.spirit)
-      && npc.getLocation().equals(position) && npc.getPrivateArea()===owner.getPrivateArea() && !ownedNpcs.includes(npc)) ownedNpcs.push(npc);
+      && npc.getLocation().getDistance(position)<=1 && npc.getPrivateArea()===owner.getPrivateArea() && !ownedNpcs.includes(npc)) ownedNpcs.push(npc);
     for (const object of World.getObjects()) if (!priorObjects.has(object) && object.getLocation().equals(position) && !ownedObjects.includes(object)) ownedObjects.push(object);
   }
   for(let i=0;i<30 && !reward;i++) worldTurn();
@@ -871,7 +875,7 @@ test('scroll gate chooses the first book, then the corresponding runescroll afte
   }
 });
 
-test('clue capacity excludes the hard clue weight and resolves accepted rewards into boxes', () => {
+test('clue capacity excludes the hard clue weight, and a rolled clue carries its tier', () => {
   const emit=Common.api.emitCustomEvent;
   try {
     Common.api.emitCustomEvent=(name,q)=>{
@@ -881,11 +885,10 @@ test('clue capacity excludes the hard clue weight and resolves accepted rewards 
     assert.notEqual(silverRoll(fakePlayer(),[0.99,0.99,84/150,0]).id,2722);
     Common.api.emitCustomEvent=(name,q)=>{
       if(name==='treasure-trails:can-receive')q.allowed=true;
-      if(name==='treasure-trails:clue-item')q.itemId=core.ItemIdentifiers.SCROLL_BOX_HARD_;
     };
     const rows=Rewards.mainRows('bloodred',false,true),i=rows.findIndex(r=>r.id===2722);
     const before=rows.slice(0,i).reduce((s,r)=>s+r.weight,0);
-    assert.equal(silverRoll(fakePlayer(),[0.99,0.99,(before+1)/152,0]).id,core.ItemIdentifiers.SCROLL_BOX_HARD_);
+    assert.deepEqual(silverRoll(fakePlayer(),[0.99,0.99,(before+1)/152,0]),{id:2722,amount:1,tier:'hard'});
     assert.ok(!Rewards.mainRows('bloodred',false,false).some(r=>r.id===2722));
   } finally {Common.api.emitCustomEvent=emit;}
 });

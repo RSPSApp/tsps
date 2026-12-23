@@ -46,6 +46,21 @@ Example note (replace placeholders with actual evidence):
 > <public documentation/tests and actual results>. <Task name> remains in progress:
 > <specific remaining behavior or evidence gap>.
 
+## Parity block
+
+All 526 items carry a `parity` block recording aspect-level 1:1 OSRS verification state alongside
+generated `rsprox.net` and OSRS Wiki metadata in
+[`docs/parity/generated-index.json`](https://github.com/RSPSApp/tsps/blob/main/docs/parity/generated-index.json). See
+[`docs/parity/README.md`](../parity/README.md) for the schema and rules.
+
+If you touch an item's `parity` block or `searchHints`, validate it (and refresh the generated index
+if `searchHints` or `wiki` changed):
+
+```bash
+node scripts/check-parity-ledger.mjs
+node scripts/refresh-parity-ledger.mjs --item "<Category>/<Item>"
+```
+
 ## Website integration
 
 The inventory retains the website's existing JSON structure and status values.
@@ -79,4 +94,3 @@ after the import ([#6691](https://github.com/RSPSApp/tsps/pull/6691)). Each cred
 `2026-11-24, main 74609edfe` note recording the outcome and what remains; 57 touched items were
 reviewed and left unchanged (listed in that PR). Statuses move to done only where a task's full
 acceptance is met, and to in-progress where a slice is delivered.
-

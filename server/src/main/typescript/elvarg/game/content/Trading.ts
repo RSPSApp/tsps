@@ -1,3 +1,4 @@
+import type { PlayerPersistence } from "../entity/impl/player/persistence/PlayerPersistence";
 import { GameConstants } from "../GameConstants";
 import { ItemDefinition } from "../definition/ItemDefinition";
 import { ItemOnGroundManager } from "../entity/impl/grounditem/ItemOnGroundManager";
@@ -41,6 +42,8 @@ class PlayerItemContainer extends ItemContainer {
   }
 
 export class Trading {
+    /** How far apart the two may be as they accept: as far as players see each other. */
+    private static readonly MAX_DISTANCE = 15;
     public static readonly INVENTORY_CONTAINER_INTERFACE: number = 3322;
     private static readonly OFFER_INTERFACE = 335;
     private static readonly CONFIRM_INTERFACE = 334;
@@ -48,6 +51,7 @@ export class Trading {
     private static readonly TRADE_REQUEST_CHAT_TYPE = 101;
     /** The completed trade's line (rsprox: "Accepted trade.", type=trade). */
     public static readonly ACCEPTED_MESSAGE = "Accepted trade.";
+    private static readonly NOT_COMPLETED_MESSAGE = "The trade could not be completed. Your items were returned.";
     /** All Settings "Accept trade delay" (205): while 1, Accept waits six game ticks after any change to the offers. */
     private static readonly ACCEPT_DELAY_SETTING_VARBIT = 13130;
     private static readonly ACCEPT_DELAY_COUNTDOWN_VARBIT = 13141;
@@ -153,6 +157,12 @@ export class Trading {
         return PluginManager.emitCanTrade(player, target) !== false;
     }
 
+    /** Whether the two still stand together: a game or raid that starts moves its players with their trades open. */
+    private static together(player: Player, target: Player): boolean {
+        return (player.getPrivateArea?.() ?? null) === (target.getPrivateArea?.() ?? null)
+            && player.getLocation?.()?.isWithinDistance(target.getLocation(), Trading.MAX_DISTANCE) !== false;
+    }
+
     public requestTrade(t_: Player) {
         if (!Trading.canTrade(this.player, t_)) {
             this.player.sendMessage("You cannot trade here.");
@@ -232,24 +242,33 @@ export class Trading {
         this.abort("Trade declined.");
         if (partner != null && partner.getTrading().getInteract() == this.player
             && partner.getTrading().getState() >= TradeState.TRADE_SCREEN) {
-            partner.getTrading().abort("Other player declined trade.");
+            // The other one is leaving the world or dying, not declining: in an instance, whose floor goes with it, what
+            // doesn't fit waits for room (their own connection may be next).
+            const area = partner.getPrivateArea?.();
+            partner.getTrading().abort("Other player declined trade.",
+                (this.player.isQueuedToLeave?.() === true || this.player.isFinishingDeath?.() === true) && area != null && !area.countsAsMainWorld());
         }
     }
 
-    private abort(message: string) {
+    private abort(message: string, holdOverflow = false) {
         this.player.getSession().sendClientPacket(encodeTradeClose(message));
         const inventory = this.player.getInventory();
         let dropped = false;
+        // Not on the floor as a player leaves: the next login may be elsewhere, and an instance's floor goes with it.
+        const waiting: Item[] = [];
         this.container.getItems().forEach((item, slot) => {
             if (item == null || item.getId() <= 0 || item.getAmount() <= 0) return;
             if (Trading.canHold(inventory, item)) {
                 this.container.switchItem(inventory, item.clone(), false, slot, false);
+            } else if (holdOverflow || this.player.keepsOverflow?.()) {
+                waiting.push(item.clone());
             } else {
                 // resetAttributes clears the container below.
                 ItemOnGroundManager.registers(this.player, item.clone());
                 dropped = true;
             }
         });
+        if (waiting.length > 0) this.player.keepForNextLogin(waiting);
         inventory.refreshItems();
         this.resetAttributes();
         this.player.sendMessage(message);
@@ -257,10 +276,14 @@ export class Trading {
             this.player.sendMessage("Your inventory is full, so some of your offered items were dropped on the floor.");
         }
         this.player.getPacketSender().sendInterfaceRemoval();
+        if (waiting.length > 0 && !this.player.isQueuedToLeave() && !this.player.isFinishingDeath()) {
+            this.player.sendMessage("Your inventory is full, so some of your offered items will be returned once there is room.");
+            PluginManager.emitCustomEvent("window-items:return", { player: this.player });
+        }
     }
 
     public acceptTrade() {
-        if (this.interact && !Trading.canTrade(this.player, this.interact)) {
+        if (this.interact && (!Trading.canTrade(this.player, this.interact) || !Trading.together(this.player, this.interact))) {
             this.closeTrade();
             return;
         }
@@ -310,6 +333,13 @@ export class Trading {
                     Trading.sendCannotHold(short);
                     return;
                 }
+                // Both are saved with the trade below: one who can't be saved keeps what they have, and so does the other.
+                if (![this.player, interact_].every(Trading.canSave)) {
+                    const partner = interact_.getTrading();
+                    this.abort(Trading.NOT_COMPLETED_MESSAGE);
+                    partner.abort(Trading.NOT_COMPLETED_MESSAGE);
+                    return;
+                }
                 // Give items to both players...
                 const receivingItems = interact_.getTrading().getContainer().getValidItems();
                 for (const item of receivingItems) {
@@ -337,8 +367,7 @@ export class Trading {
                 // Reset attributes for both players...
                 this.resetAttributes();
                 interact_.getTrading().resetAttributes();
-                Trading.save(this.player);
-                Trading.save(interact_);
+                Trading.saveBoth(this.player, interact_);
                 this.player.getSession().sendClientPacket(encodeTradeClose(Trading.ACCEPTED_MESSAGE));
                 interact_.getSession().sendClientPacket(encodeTradeClose(Trading.ACCEPTED_MESSAGE));
                 // Send interface removal for both players...
@@ -487,12 +516,30 @@ export class Trading {
             && JSON.stringify(held.getMeta() ?? null) === meta);
     }
 
-    private static save(player: Player): void {
-        if (player.getAttribute?.(ATTR_SKIP_PERSISTENCE) === true) return;
+    private static canSave(player: Player): boolean {
+        if (player.getAttribute?.(ATTR_SKIP_PERSISTENCE) === true) return true;
         try {
-            GameConstants.PLAYER_PERSISTENCE.save(player, "trade");
+            GameConstants.PLAYER_PERSISTENCE.checkSave?.(player);
+            return true;
         } catch (err) {
-            console.error(`[trade] Failed to save ${player.getUsername()} after a trade`, err);
+            console.error(`[trade] ${player.getUsername()} can't be saved; the trade is called off`, err);
+            return false;
+        }
+    }
+
+    /** Both in one write where the backend can: a trade is stored for the two of them or for neither. */
+    private static saveBoth(...traders: Player[]): void {
+        const persistence = GameConstants.PLAYER_PERSISTENCE;
+        const players = traders.filter((player) => player.getAttribute?.(ATTR_SKIP_PERSISTENCE) !== true);
+        try {
+            // A bot isn't saved, but what it hands on may have come from a player (SaveLinks).
+            for (const bot of traders.filter((trader) => !players.includes(trader))) {
+                for (const player of players) persistence.received?.(player, persistence.withGiver?.(null, bot));
+            }
+            if (typeof persistence.saveTogether === "function") persistence.saveTogether(players, "trade");
+            else for (const player of players) (persistence as PlayerPersistence).save(player, "trade");
+        } catch (err) {
+            console.error(`[trade] Failed to save ${players.map((player) => player.getUsername()).join(" and ")} after a trade`, err);
         }
     }
 

@@ -208,12 +208,16 @@ test("Leagues Tutor hands out missing starter supplies and relics through either
   assert.match(clickAndContinue(), /enough inventory space/);
   inventory.delete(I.BUCKET, 2);
   assert.match(clickAndContinue(), /receive some items/);
-  assert.deepEqual([I.SPADE, I.IMPLING_JAR, beginner, master, relic].map((id) => inventory.getAmount(id)), [1, 1, 0, 0, 0]);
-  inventory.delete(I.BUCKET, 3);
+  // The staff comes although one is banked, first of all, then the devices (rsprox 237/01156 t22016, 237/01098 t300).
+  assert.deepEqual([I.DRAMEN_STAFF, master, beginner, I.SPADE, I.IMPLING_JAR, relic].map((id) => inventory.getAmount(id)), [1, 1, 0, 0, 0, 0]);
+  assert.deepEqual(manager.getCurrent().getItemIds(), [I.DRAMEN_STAFF, master], "one box with both");
+  inventory.delete(I.BUCKET, 5);
   const claim = emit("npc-dialogue:action", { player, npcId, text: "Player receives missing items" });
   assert.equal(claim.handled, true);
-  assert.deepEqual([I.DRAMEN_STAFF, I.SPADE, I.IMPLING_JAR, beginner, master, relic].map((id) => inventory.getAmount(id)), [0, 1, 1, 1, 1, 1]);
-  assert.match(clickAndContinue(), /no League items/);
+  assert.deepEqual([I.DRAMEN_STAFF, I.SPADE, I.IMPLING_JAR, beginner, master, relic].map((id) => inventory.getAmount(id)), [2, 1, 1, 1, 1, 1]);
+  inventory.delete(I.BUCKET, 1);
+  assert.equal(clickAndContinue(), "You receive an item from the Tutor.");
+  assert.deepEqual([I.DRAMEN_STAFF, I.SPADE, I.IMPLING_JAR, beginner, master, relic].map((id) => inventory.getAmount(id)), [3, 1, 1, 1, 1, 1], "only the staff again");
   assert.equal(collect({ player: character("normal", "main"), npcId }), false);
   assert.equal(collect({ player, npcId: core.NpcIdentifiers.LEAGUES_TUTOR_2 }), false);
 });
@@ -782,6 +786,16 @@ test("Larcenist: sure pickpockets, ten times the pouches, loot noted and tenfold
   }
 });
 
+test("Larcenist and Flow State on stealing valuables: ten a theft; a search roll every 2 ticks", () => {
+  const larcenist = cases(LARCENIST);
+  assert.equal(emit("house-robbery:loot", { player: larcenist.relic, amount: 14 }).amount, 140);
+  for (const player of others(larcenist)) assert.equal(emit("house-robbery:loot", { player, amount: 1 }).amount, 1);
+  const flow = cases(FLOW_STATE);
+  const pace = (player) => emit("skills:action-interval", { player, skill: Skill.THIEVING, kind: "house-robbery", ticks: 3 }).ticks;
+  assert.equal(pace(flow.relic), 2);
+  for (const player of others(flow)) assert.equal(pace(player), 3);
+});
+
 test("Larcenist: newly delivered notes leave older plain and preset copies untouched", () => {
   const who = cases(LARCENIST);
   const inventory = who.relic.getInventory();
@@ -1327,7 +1341,10 @@ test("skills:action-interval: unanswered, a loop keeps its own pace; never under
   const emitter = { emitCustomEvent: (name, request) => seen.push([name, { ...request }]) };
   const player = character("pace", "main");
   assert.equal(actionInterval(emitter, player, Skill.MINING, "mine", 5), 5);
-  assert.deepEqual(seen, [["skills:action-interval", { player, skill: Skill.MINING, kind: "mine", ticks: 5 }]]);
+  assert.deepEqual(seen, [
+    ["skills:action-interval", { player, skill: Skill.MINING, kind: "mine", ticks: 5 }],
+    ["skills:action-scheduled", { player, skill: Skill.MINING, ticks: 5 }],
+  ]);
   assert.equal(actionInterval({ emitCustomEvent: (name, request) => (request.ticks = 0) }, player, Skill.MINING, "mine", 5), 1);
   assert.equal(actionInterval(null, player, Skill.MINING, "mine", 4), 4);
 });
@@ -1695,6 +1712,16 @@ test("Barbarian Gathering: bare hands chop and mine as the crystal axe and picka
 
   assert.equal(pickaxe.animation.getId(), 13869);
 
+  // The Great Guardians' weight, asked of empty hands: a dragon pickaxe's (50 + Mining + 61) / 150.
+  const Shared = require("../plugins/minigames/cox/Shared.ChambersOfXeric");
+  const Guardians = require("../plugins/minigames/cox/Guardians.ChambersOfXeric");
+  Shared.bind(skillApi());
+  assert.equal(Guardians.pickaxeFactor(who.relic), (50 + Shared.level(who.relic, "MINING") + 61) / 150);
+  for (const player of others(who)) assert.equal(Guardians.pickaxeFactor(player), 0);
+  const hit = (type) => ({ getCombatType: () => type });
+  assert.ok(Guardians.pickaxeFactor(who.relic, hit(core.CombatType.MELEE)) > 0, "a punch");
+  assert.equal(Guardians.pickaxeFactor(who.relic, hit(core.CombatType.MAGIC)), 0, "not a spell");
+
   who.relic.getInventory().add(new core.Item(I.BRONZE_AXE, 1));
   who.relic.getInventory().add(new core.Item(I.BRONZE_PICKAXE, 1));
   assert.equal(Woodcutting.findBestUsableAxe(who.relic).id, I.BRONZE_AXE, "a held axe is used before bare hands");
@@ -1952,7 +1979,7 @@ test("Map of Alacrity: each destination's tile is in its menu's area, so that un
   // These tiles belong to a neighbouring area by the server's borders; none is Misthalin (1), which this league never opens.
   assert.deepEqual(elsewhere, [
     "Ice dungeon: Giants tunnel: 2", "Trollheim: Wilderness climb: 11",
-    "Barbarian outpost: Basalt causeway: 8", "Sinclair mansion: Log balance: 8", "Stronghold slayer cave: Tunnel: 7",
+    "Barbarian outpost: Basalt causeway: 8", "Sinclair mansion: Log balance: 8",
   ]);
 });
 
@@ -2946,6 +2973,31 @@ test("Minion: each unique Zamorak item used on the whistle raises the max hit by
   }
 });
 
+test("Minion: an echo item offered to the whistle is refused and kept", () => {
+  const who = cases(MINION);
+  const player = who.relic;
+  const fang = core.CacheDefinitions.getObjId("fang_of_the_hound") ?? Array.from({ length: core.CacheDefinitions.getCounts().items }, (_, id) => id)
+    .find((id) => core.CacheDefinitions.getItem(id)?.name === "Fang of the hound");
+  player.setAttribute(Minion().ITEMS_ATTRIBUTE, null);
+  const inventory = player.getInventory();
+  inventory.resetItems();
+  inventory.adds(I.MINION_WHISTLE, 1);
+  inventory.adds(fang, 1);
+  const said = [];
+  Minion().minions.set(player, { npc: { forceChat: (text) => said.push(text) }, ticksLeft: 100 });
+  const event = { player, usedItemId: fang, usedItemSlot: 1, usedWithItemId: I.MINION_WHISTLE, usedWithItemSlot: 0, handled: false };
+  hooks.onItemOnItem(event);
+  Minion().minions.delete(player);
+  assert.equal(event.handled, true);
+  assert.deepEqual(said, ["Master won't take kindly to me having that..."]);
+  assert.equal(inventory.getAmount(fang), 1);
+  // The form the blowpipe drops in, without charges.
+  inventory.adds(30373, 1);
+  const empty = { player, usedItemId: 30373, usedItemSlot: 2, usedWithItemId: I.MINION_WHISTLE, usedWithItemSlot: 0, handled: false };
+  hooks.onItemOnItem(empty);
+  assert.equal(empty.handled, true);
+});
+
 test("Minion: its owner's placed kill drops worth the threshold are taken through the ground pickup (noted by the setting) while the minion is out; nobody else's, and none without it", (t) => {
   t.mock.method(PluginManager, "emitCustomEvent", (name, payload) => emit(name, payload));
   const who = cases(MINION);
@@ -3640,12 +3692,24 @@ test("Fairy mushroom: live's chat, then the real fairy ring dials (no staff aske
     assert.ok(ge, "the Grand Exchange tree");
     player.getMovementQueue().addStep(3201, 3200, 0);
     assert.ok(player.getMovementQueue().size() > 0);
+    // Live credits the Western Provinces spirit tree task for the mushroom's trip (234/3275 ticks 10113-10114).
+    const arrived = [];
+    const savedArrived = custom["spirit-trees:arrived"];
+    custom["spirit-trees:arrived"] = [...(savedArrived ?? []), (event) => arrived.push([event.player === player, event.tree])];
     pick(player, "Grand Exchange");
     assert.equal(player.getMovementQueue().size(), 0, "the mushroom stops the queued walk too");
     assert.equal(player.getMovementQueue().isMovementBlocked(), true);
     assert.equal(player.getAnimation()?.getId(), core.CacheDefinitions.getSeqId("human_fairy_vanish"), "the mushroom's own cast (234/3275)");
     const landed = ticksTo(player, { x: ge.location.getX(), y: ge.location.getY(), z: ge.location.getZ() });
     assert.equal(landed, 3, "at the tree, three ticks after the pick");
+    assert.deepEqual(arrived, [[true, "Grand Exchange"]], "reported once, on landing");
+    relocate(player, new Location(3200, 3200, 0));
+    arrived.length = 0;
+    click(player, I.FAIRY_MUSHROOM, "Last-destination");
+    assert.deepEqual(arrived, [], "cast, not there yet");
+    assert.equal(ticksTo(player, { x: ge.location.getX(), y: ge.location.getY(), z: ge.location.getZ() }), 3);
+    assert.deepEqual(arrived, [[true, "Grand Exchange"]], "Last-destination to a tree too");
+    arrived.length = 0;
 
     // Fairy rings: the real dials, with no staff or quest; Confirm keeps the relic's areas.
     relocate(player, new Location(3200, 3200, 0));
@@ -3666,6 +3730,13 @@ test("Fairy mushroom: live's chat, then the real fairy ring dials (no staff aske
     hooks.onInterfaceActionClick({ player, groupId: 398, childId: 26, handled: false });
     assert.ok(ticksTo(player, { x: open.location.getX(), y: open.location.getY(), z: open.location.getZ() }) > 0, `${open.code} by the dials`);
     assert.equal(player.getAttribute("league:last-destination:fairy-mushroom")?.label, open.code, "its Last-destination");
+    for (let tick = 0; tick < 5; tick++) core.TaskManager.process(); // the ring's trip ends a few ticks after its landing
+    relocate(player, new Location(3200, 3200, 0));
+    click(player, I.FAIRY_MUSHROOM, "Last-destination");
+    for (let tick = 0; tick < 5; tick++) core.TaskManager.process();
+    assert.ok(player.getLocation().getDistance(open.location) <= 4, "back at the ring, beside it when its tile is solid");
+    assert.deepEqual(arrived, [], "a fairy ring is no spirit tree");
+    if (savedArrived) custom["spirit-trees:arrived"] = savedArrived; else delete custom["spirit-trees:arrived"];
 
     // The grant ends with the dials: closed, a late Confirm is a ring's own (a staff asked); so too once the relic is gone.
     const wield = /only works for those who wield fairy magic/;

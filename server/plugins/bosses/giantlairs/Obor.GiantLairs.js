@@ -15,6 +15,7 @@ const CameraShake = require("../../interface/CameraShake.plugin");
 const ObstacleRunner = require("../../skills/agility/ObstacleRunner.Agility");
 const Common = require("./Common.GiantLairs");
 const Lair = require("./Lair.GiantLairs");
+const CombatAchievements = require("./CombatAchievements.GiantLairs");
 
 let DATA = null;
 const BUSY_VARBIT = 12393;
@@ -113,6 +114,7 @@ function knockbackPath(npc, target) {
 function knockback(npc, target) {
   const { tile, moved, facing } = knockbackPath(npc, target);
   if (moved === 0) return false;
+  CombatAchievements.knockedBack(npc, moved);
   const sender = target.getPacketSender();
   sender.sendVarbit(BUSY_VARBIT, 1);
   const [start, end] = DATA.knockback.cycles;

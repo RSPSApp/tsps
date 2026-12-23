@@ -6,17 +6,19 @@
  */
 const Common = require("./alchemicalhydra/Common.AlchemicalHydra");
 const Lair = require("./alchemicalhydra/Lair.AlchemicalHydra");
+const Retrieval = require("./alchemicalhydra/Retrieval.AlchemicalHydra");
 const Combat = require("./alchemicalhydra/Combat.AlchemicalHydra");
 const Kills = require("./alchemicalhydra/Kills.AlchemicalHydra");
 const Loot = require("./alchemicalhydra/Loot.AlchemicalHydra");
 
 module.exports = {
   name: "AlchemicalHydra",
-  description: "The Alchemical Hydra in Karuulm Slayer Dungeon: its private chamber, four-phase fight with vents, poison, lightning and fire, the kill, and its brimstone ring pieces in order.",
+  description: "The Alchemical Hydra in Karuulm Slayer Dungeon: its private chamber, four-phase fight with vents, poison, lightning and fire, the kill, its brimstone ring pieces in order, and Orrvor quo Maten's item retrieval service.",
   members: true,
   register(api) {
     Common.init(api);
     Lair.attach(api);
+    Retrieval.attach(api);
     Combat.attach(api);
     Kills.attach(api);
     Loot.attach(api);

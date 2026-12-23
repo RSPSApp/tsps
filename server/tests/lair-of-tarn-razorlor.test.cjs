@@ -185,7 +185,7 @@ test('several amulets ask how many, then all turn the next tick with the plural 
   assert.deepEqual(messages, ['You enchant the Salve amulets.']);
 });
 
-test('Odovacar: the coinless variant without 100 coins, a 100-coin charge before his bank opens', (t) => {
+test('Odovacar: the coinless variant without 100 coins, a 100-coin charge as his bank opens', (t) => {
   const { player, messages } = makePlayer(t);
   const definition = api.core.NpcDefinition.forId(8133);
   const { variant, condition, bankAction } = Odovacar._test;
@@ -195,7 +195,9 @@ test('Odovacar: the coinless variant without 100 coins, a 100-coin charge before
   assert.equal(condition({ player, definition, text: 'If the player has never paid Odovacar 100 coins:' }), true);
   const event = { player, definition, action: 'open_interface', target: 'Bank', handled: false };
   bankAction(event);
-  assert.equal(event.handled, false, 'BankBooths opens the bank after the charge');
+  assert.equal(event.handled, false, 'BankBooths opens the bank');
+  assert.equal(player.getInventory().getAmount(COINS), 150, 'nothing yet');
+  player.getBank(0).open();
   assert.equal(player.getInventory().getAmount(COINS), 50);
   assert.deepEqual(messages, ['You pay 100 coins to use the travelling bank.']);
   assert.equal(condition({ player, definition, text: 'If the player has never paid Odovacar 100 coins:' }), false);

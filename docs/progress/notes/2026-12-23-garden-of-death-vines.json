@@ -1,0 +1,7 @@
+{
+  "item": "Quests/The Garden of Death",
+  "note": "2026-12-23, branch fix/garden-of-death-vines-rsprox-parity: squeezing through the vines starts a tick later for a player who has just walked up, at once for one beside them, and holds the player for three ticks: clicks and movement keys meanwhile do nothing and the busy varbit is on (rsprox.com 68af9cfd t7332-7335 and t7419-7427, 4dfe341f t1992-1995). That the keys are held like clicks is inferred: no public recording shows them. Verified by server/tests/garden-of-death-vines.test.cjs. All task statuses remain done.",
+  "implementedIn": [
+    "server/tests/garden-of-death-vines.test.cjs"
+  ]
+}

@@ -13,6 +13,7 @@ const { Player } = require('../dist/game/entity/impl/player/Player');
 const { PlayerSession } = require('../dist/net/PlayerSession');
 const Runtime = require('../plugins/quests/QuestRuntime');
 
+const FADE_OUT = [0, 255, 0, 0, 50], FADE_IN = [0, 0, 0, 255, 50];
 const GLOD = 5129, GOLDEN_GOBLIN = 11210, BUSY = 12393;
 const STAGE = { GROWN: 9, GOBLIN: 10, GOBLIN_GIVEN: 11 };
 /** Rolls: 0.99 fails every chance and lands no hit; 0 passes every chance. */
@@ -58,6 +59,16 @@ function scene(t, { stage = STAGE.GROWN, at = [2920, 3426, 0], login = true } = 
   const varbit = sender.sendVarbit.bind(sender), sound = sender.sendSoundEffect.bind(sender);
   t.mock.method(sender, 'sendVarbit', (id, value) => { if (id === BUSY) note('busy', value); return varbit(id, value); });
   t.mock.method(sender, 'sendSoundEffect', (id, ...rest) => { note('sound', id); return sound(id, ...rest); });
+  const mount = sender.mountSubInterface.bind(sender), unmount = sender.closeSubInterfaceMount.bind(sender);
+  t.mock.method(sender, 'mountSubInterface', (target, group, type, options) => {
+    if (group === 174) note('fade', options.postScripts[0].args);
+    return mount(target, group, type, options);
+  });
+  t.mock.method(sender, 'closeSubInterfaceMount', handle => {
+    const closed = unmount(handle);
+    if (closed) note('fade', 'closed');
+    return closed;
+  });
   t.mock.method(p, 'sendMessage', message => { note('message', String(message)); return p; });
   if (login) PM.emitPlayerLogin({ player: p, username: p.getUsername() });
 
@@ -141,7 +152,7 @@ test('the climb up takes the recorded ticks, and Glod appears when it ends', t =
   assert.deepEqual(s.place(), [2920, 3426, 0]);
   s.tick();
   assert.deepEqual(s.place(), [2142, 5530, 3]);
-  assert.equal(s.p.getDialogueManager().isActive(), true, 'You climb the huge stalk...');
+  assert.equal(s.p.getPacketSender().getChatboxGroupId(), 229, 'You climb the huge stalk...');
   s.tick(2);
   assert.equal(s.glods().length, 0);
   s.tick();
@@ -150,6 +161,9 @@ test('the climb up takes the recorded ticks, and Glod appears when it ends', t =
   const free = { player: s.p, packet: { type: 'move' }, handled: false };
   PM.emitCustomEvent('player:world-input', free);
   assert.equal(free.handled, false);
+  assert.equal(s.p.getPacketSender().getChatboxGroupId(), -1, 'the box closes by itself');
+  s.tick(2);
+  assert.deepEqual(s.of('fade').map(e => [e.tick - start, e.value]), [[0, FADE_OUT], [6, FADE_IN], [8, 'closed']]);
 });
 
 test('Glod walks up and swings every 4 ticks with his recorded animation and sound', t => {
@@ -350,6 +364,7 @@ test('the climb down takes the recorded ticks and leaves Glod behind; the next c
   assert.equal(s.glods().length, 0);
   s.tick(2);
   assert.deepEqual(s.of('busy', start).map(e => [e.tick - start, e.value]), [[0, 1], [4, 0]]);
+  assert.deepEqual(s.of('fade', start).map(e => [e.tick - start, e.value]), [[0, FADE_OUT], [2, FADE_IN], [4, 'closed']]);
   s.climbUp();
   s.tick(6);
   assert.equal(s.glod().getHitpoints(), 160);

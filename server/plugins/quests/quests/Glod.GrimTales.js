@@ -36,6 +36,9 @@ const CHANCE = Object.freeze({ charge: 1 / 3, heal: 1 / 4, shout: 1 / 4, smash: 
 const ANIMATION = Object.freeze({ attack: 6501, taunt: 6524, climb: 828 });
 const SOUND = Object.freeze({ smash: 2672, flee: 3686, charge: 3687 });
 const BUSY_VARBIT = 12393;
+const MESSAGE_BOX = 229;
+/** fade_overlay in the atmosphere slot; script 948 takes [from colour, from alpha, to colour, to alpha, cycles]. */
+const FADE = Object.freeze({ slot: (161 << 16) | 1, overlay: 174, script: 948, out: [0, 255, 0, 0, 50], in: [0, 0, 0, 255, 50], clearTicks: 2 });
 
 /** Recorded: "Glod bash!" and "Glod smash!"; the others are the Wiki transcript's. */
 const SHOUTS = Object.freeze([
@@ -57,7 +60,7 @@ const CLIMB_DOWN = Object.freeze({ animationDelay: 10, landing: 2, end: 4 });
 
 module.exports = function attachGlod(api, { fights: needsFight }) {
   const { Animation, CombatFactory, CombatMethod, CombatRange, CombatType, Location, PendingHit, PrayerHandler,
-    Skill, Task, TaskManager, World } = api.core;
+    Skill, StatementDialogue, Task, TaskManager, World } = api.core;
 
   /** player -> { player, npc, spawned, quietAt } */
   const fights = new Map();
@@ -112,11 +115,21 @@ module.exports = function attachGlod(api, { fights: needsFight }) {
     player.getPacketSender().sendVarbit(BUSY_VARBIT, 0);
   }
 
+  function fade(player, args) {
+    return player.getPacketSender().mountSubInterface(FADE.slot, FADE.overlay, 1, { postScripts: [{ scriptId: FADE.script, args }] });
+  }
+
+  function fadeIn(player) {
+    const mount = fade(player, FADE.in);
+    later({}, FADE.clearTicks, () => player.getPacketSender().closeSubInterfaceMount(mount));
+  }
+
   function climb(player, { animationDelay, landing, end }, tile, landed, done) {
     if (holds.has(player)) return;
     player.getCombat().reset();
     player.getMovementQueue().reset();
     const key = hold(player, end, done);
+    fade(player, FADE.out);
     player.performAnimation(new Animation(ANIMATION.climb, animationDelay));
     later(key, landing, () => {
       player.moveTo(new Location(...tile));
@@ -125,15 +138,21 @@ module.exports = function attachGlod(api, { fights: needsFight }) {
   }
 
   function climbUp(player) {
-    climb(player, CLIMB_UP, TOP_TILE, () => {
-      const { DialogueChainBuilder, EndDialogue, StatementDialogue } = api.core;
-      player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(
-        new StatementDialogue(0, "You climb the huge stalk..."), new EndDialogue(1)));
-    }, () => begin(player));
+    // The box has no "Click here to continue": it closes by itself when the screen comes back.
+    climb(player, CLIMB_UP, TOP_TILE,
+      () => StatementDialogue.send(player, "You climb the huge stalk...", false),
+      () => {
+        fadeIn(player);
+        player.getPacketSender().closeInterface(MESSAGE_BOX);
+        begin(player);
+      });
   }
 
   function climbDown(player) {
-    climb(player, CLIMB_DOWN, FOOT_TILE, () => end(player));
+    climb(player, CLIMB_DOWN, FOOT_TILE, () => {
+      fadeIn(player);
+      end(player);
+    });
   }
 
   /** Runs the route already in the player's queue, then gives them back their target. */

@@ -20,11 +20,11 @@ Any entry can be made likelier per kill on `npc-drops:chance` { player, npc, npc
 
 A boss's uniques can be made likelier world-wide with `pluginConfig` `"NpcDrops:bossRareMultiplier"` ([world-configuration.md](world-configuration.md)). Tables of NPCs the cache marks as bosses (param 1361), plus the bosses `npc-drop-overrides.json` lists under `bossNpcs`, get `boss: true` on load. An eligible row must be an individual item rarer than 1/10, and either be in a unique section or appear in the cache's boss collection-log tab (which includes rings, pets, jars and visages even when their drop sections are not called "Uniques"). Rarity or pre-roll placement alone never qualifies a row: ordinary supplies, equipment, clue scrolls and shared drop tables keep their rates. The cache lookup is independent of whether the Collection Log plugin is enabled. Eligible rows roll that many times likelier, on top of any tertiary multiplier. Pre-roll, separate and tertiary rows are rolled as before; a unique on the main weighted roll is rolled separately at its boosted chance, so ordinary main loot keeps its exact rate. Raid and other reward chests roll their own loot and are not affected.
 
-Where the loot lies is answered on `npc-drops:location` { player, npc, npcId, location, public, area, exit }: a listener moves `location`, gives it to everyone (`public`), or sets the instance it lies in. `area` is the killer's own instance unless answered; null is the open world. `exit` is for loot that falls in an instance: if the instance closes within 5 ticks (`private-area:closing`), what still lies there of it moves to that tile of the open world, unless its owner is leaving the world. See [Leaving a private room](#leaving-a-private-room). `npc-drops:place` takes the same `area` and `exit`, and a Slayer key passes them on, so it lies with the kill's loot.
+Where the loot lies is answered on `npc-drops:location` { player, npc, npcId, location, public, area, exit }: a listener moves `location`, gives it to everyone (`public`), or sets the instance it lies in. `area` is the killer's own instance unless answered; null is the open world. `exit` is for loot that falls in an instance: if the instance closes within 5 ticks (`private-area:closing`), what still lies there of it moves to that tile of the open world, unless its owner is leaving the world. See [Leaving a private room](#leaving-a-private-room). `npc-drops:place` takes the same `npc`, `area` and `exit`, and a Slayer key passes them on, so it lies with the kill's loot, or is lost with it ([a death with the boss](#a-death-with-the-boss)).
 
 ## Desert Treasure II's bosses
 
-The Whisperer, Vardorvis, the Leviathan and Duke Sucellus are beaten at their last hitpoint. The kill count, the loot and, in the quest, the chapter's step come together at the end of the death animation, once, also for a player who is no longer there: one who teleports out or takes the way out in between still has the kill. Their instance is gone by then, so the loot lies outside it, in the open world. One who is already on the way out of the room as the loot falls (a teleport under way) finds it there too; for one who leaves the world it [waits for the next login](#leaving-a-private-room):
+The Whisperer, Vardorvis, the Leviathan and Duke Sucellus are beaten at their last hitpoint. The kill count, the loot and, in the quest, the chapter's step come together at the end of the death animation, once, also for a player who is no longer there: one who teleports out or takes the way out in between still has the kill. Their instance is gone by then, so the loot lies outside it, in the open world. For one who died in there it is lost: see [a death with the boss](#a-death-with-the-boss). One who is already on the way out of the room as the loot falls (a teleport under way) finds it there too; for one who leaves the world it [waits for the next login](#leaving-a-private-room):
 
 | Boss | After the quest | In the quest |
 | --- | --- | --- |
@@ -35,12 +35,23 @@ The Whisperer, Vardorvis, the Leviathan and Duke Sucellus are beaten at their la
 
 No recording we have shows a player leaving in those few ticks, so the tiles are our choice. A kill's own graphics, song, respawn and opened exit are only for a player still there. `server/tests/dt2-boss-kill-settled.test.cjs` plays each of them, leaving on every tick.
 
+### A death with the boss
+
+A player whose death begins in the instance has the kill, but its loot goes with the instance as they respawn, normal, awakened or in the quest. It lies nowhere afterwards, for nobody, and does not wait for a login. Live: an awakened Leviathan falls on the tick its player respawns (rsprox 227/01751 t13118): the kill count, the fight's duration and the combat task come, the loot is laid on the arena's floor, and the player is in Lumbridge on the same tick. Vorkath's and Zulrah's rooms do the same up to five ticks before the respawn (227/00543 t2153, 227/00572 t22318, 227/910492 t1744, 227/910530 t23233, Zulrah 227/910306 t29803).
+
+- **Kept:** the kill count, the best time, tasks, the roll and what listens to it (collection log, broadcasts, pets) are as for any kill. The player's grave is outside as before.
+- **The quest's items** are never lost for good. The Temple key is found by searching the rocks at 1118,3428, the odd key at the asylum's gate ([Wiki](https://oldschool.runescape.wiki/w/Desert_Treasure_II_-_The_Fallen_Empire): "you can claim the odd key by interacting with the door to the Asylum"). The Whisperer's and the Leviathan's medallions are not loot: they stay in the entrails and in the debris by the ship.
+- **A death before the kill:** a dead player's own hits no longer land. Damage of the boss's own (venom) can still end it, and that kill's loot is lost too.
+- **The quest's Whisperer:** her private cathedral ends a tick after the kill count. A death that begins after that is one in the open cathedral, where her loot stays on its tile.
+
+NpcDrops remembers the instance and the NPCs a player's last death began with. `npc-drops:died-with` { player, area, died } answers it for a plugin that moves loot out of an instance itself.
+
 ## Leaving a private room
 
 A private room closes with whatever lies on its floor. A kill's own loot is kept for a player who is on the way out as it falls:
 
 - **Leaving the world** (a logout, a lost connection, a kick): loot that fell up to 5 ticks before they began to leave, or later, while a fight or the kill's rewards held them ([logout.md](logout.md)). It waits for their next login, in every room, and goes into the pack then, or at the player's feet when that is full. The same holds for a group's room that goes on without them, and for a player who is out of the room but still held in the world as it closes. `npc-drops:kept` { player, items } tells a quest that its own item is among it (the Temple key counts as picked up).
-- **Leaving the room** (a teleport, its way out): loot that fell in the 5 ticks before the room closes goes to its exit, where the loot answers one (the table above).
+- **Leaving the room** (a teleport, its way out): loot that fell in the 5 ticks before the room closes goes to its exit, where the loot answers one (the table above). Not after a death in it: [a death with the boss](#a-death-with-the-boss).
 
 Loot that lay there longer goes with the room, as everything else on its floor does. No recording shows a player leaving the world in those ticks, so this is ours. Loot everyone sees at once (the Chambers of Xeric) is nobody's to keep. A plugin that lays a kill's loot itself takes its floor options from `npc-drops:ground-options`, which mark it as loot. `server/tests/private-room-loot-logout.test.cjs` plays three rooms.
 

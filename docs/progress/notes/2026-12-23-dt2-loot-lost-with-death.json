@@ -1,0 +1,4 @@
+{
+  "item": "Quests/Desert Treasure II - The Fallen Empire",
+  "note": "2026-12-23, branch fix/dt2-loot-lost-with-death: a player who dies with Duke Sucellus, Vardorvis, the Whisperer or the Leviathan, normal, awakened or in the quest, has the kill, but its loot is now lost with the room, as live (rsprox 227/01751 t13118); before, it was moved outside. The Temple key and the odd key can be had again at the rocks and at the asylum's gate, and the other two medallions are not loot. Verified by server/tests/dt2-boss-kill-settled.test.cjs with deaths from a tick before the kill to the kill count. Task statuses are unchanged."
+}

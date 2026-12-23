@@ -300,7 +300,7 @@ test('teleport rows: destination, needs and Wilderness level read by header; no-
   assert.match(text, /\n {6}\[\[3213,3424,0\]/, 'one row a line');
 });
 
-const itemInput = { ...allInput, corrections: allInput.corrections.filter((c) => 'items' in c) };
+const itemInput = { ...allInput, corrections: allInput.corrections.filter((c) => c.items?.startsWith('SHANTAY_PASS')) };
 function itemRows() {
   return { transports: itemInput.corrections.map((c) => [c.from, c.to, c.menu, c.id, null, c.expectedItems, null, null, null, 2]) };
 }

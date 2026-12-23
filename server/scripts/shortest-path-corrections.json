@@ -380,6 +380,148 @@
       "menu": "Climb-over Battlement",
       "id": 2832,
       "added": { "ticks": 4 }
+    },
+    {
+      "table": "transports",
+      "from": [3659, 3509, 0],
+      "to": [3659, 3507, 0],
+      "menu": "Pay-toll(2-Ecto) Energy Barrier",
+      "id": 16105,
+      "expectedItems": null,
+      "items": "4278=2&552=1|4250=1|13113=1|13114=1|13115=1"
+    },
+    {
+      "table": "transports",
+      "from": [3660, 3509, 0],
+      "to": [3660, 3507, 0],
+      "menu": "Pay-toll(2-Ecto) Energy Barrier",
+      "id": 16105,
+      "expectedItems": null,
+      "items": "4278=2&552=1|4250=1|13113=1|13114=1|13115=1"
+    },
+    {
+      "table": "transports",
+      "from": [3651, 3486, 0],
+      "to": [3653, 3486, 0],
+      "menu": "Pay-toll(2-Ecto) Energy Barrier",
+      "id": 16105,
+      "expectedItems": null,
+      "items": "4278=2&552=1|4250=1|13113=1|13114=1|13115=1"
+    },
+    {
+      "table": "transports",
+      "from": [3651, 3485, 0],
+      "to": [3653, 3485, 0],
+      "menu": "Pay-toll(2-Ecto) Energy Barrier",
+      "id": 16105,
+      "expectedItems": null,
+      "items": "4278=2&552=1|4250=1|13113=1|13114=1|13115=1"
+    },
+    {
+      "table": "transports",
+      "from": [3669, 3452, 0],
+      "to": [3669, 3454, 0],
+      "menu": "Pay-toll(2-Ecto) Energy Barrier",
+      "id": 16105,
+      "expectedItems": null,
+      "items": "4278=2&552=1|4250=1|13113=1|13114=1|13115=1"
+    },
+    {
+      "table": "transports",
+      "from": [3670, 3452, 0],
+      "to": [3670, 3454, 0],
+      "menu": "Pay-toll(2-Ecto) Energy Barrier",
+      "id": 16105,
+      "expectedItems": null,
+      "items": "4278=2&552=1|4250=1|13113=1|13114=1|13115=1"
+    },
+    {
+      "table": "transports",
+      "from": [3659, 3509, 0],
+      "to": [3659, 3507, 0],
+      "menu": "Pass Energy Barrier",
+      "id": 16105,
+      "added": { "varbits": "217>6", "ticks": 2 }
+    },
+    {
+      "table": "transports",
+      "from": [3660, 3509, 0],
+      "to": [3660, 3507, 0],
+      "menu": "Pass Energy Barrier",
+      "id": 16105,
+      "added": { "varbits": "217>6", "ticks": 2 }
+    },
+    {
+      "table": "transports",
+      "from": [3651, 3486, 0],
+      "to": [3653, 3486, 0],
+      "menu": "Pass Energy Barrier",
+      "id": 16105,
+      "added": { "varbits": "217>6", "ticks": 2 }
+    },
+    {
+      "table": "transports",
+      "from": [3651, 3485, 0],
+      "to": [3653, 3485, 0],
+      "menu": "Pass Energy Barrier",
+      "id": 16105,
+      "added": { "varbits": "217>6", "ticks": 2 }
+    },
+    {
+      "table": "transports",
+      "from": [3669, 3452, 0],
+      "to": [3669, 3454, 0],
+      "menu": "Pass Energy Barrier",
+      "id": 16105,
+      "added": { "varbits": "217>6", "ticks": 2 }
+    },
+    {
+      "table": "transports",
+      "from": [3670, 3452, 0],
+      "to": [3670, 3454, 0],
+      "menu": "Pass Energy Barrier",
+      "id": 16105,
+      "added": { "varbits": "217>6", "ticks": 2 }
+    },
+    {
+      "table": "transports",
+      "from": [2929, 9517, 0],
+      "to": [2929, 9515, 0],
+      "menu": "Open Ancient metal gate",
+      "id": 2256,
+      "added": { "items": "616=1", "ticks": 4 }
+    },
+    {
+      "table": "transports",
+      "from": [2928, 9517, 0],
+      "to": [2929, 9515, 0],
+      "menu": "Open Ancient metal gate",
+      "id": 2255,
+      "added": { "items": "616=1", "ticks": 4 }
+    },
+    {
+      "table": "transports",
+      "from": [2929, 9516, 0],
+      "to": [2929, 9518, 0],
+      "menu": "Open Ancient metal gate",
+      "id": 2256,
+      "added": { "items": "616=1", "ticks": 4 }
+    },
+    {
+      "table": "transports",
+      "from": [2929, 9515, 0],
+      "to": [2928, 9511, 0],
+      "menu": "Climb Rocks",
+      "id": 2257,
+      "added": { "items": "616=1", "ticks": 8 }
+    },
+    {
+      "table": "transports",
+      "from": [2928, 9511, 0],
+      "to": [2929, 9515, 0],
+      "menu": "Climb Rocks",
+      "id": 2257,
+      "added": { "ticks": 8 }
     }
   ]
 }

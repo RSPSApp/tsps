@@ -302,8 +302,8 @@ the generic Ladders plugin's `ladders:climb`, which otherwise claims every Climb
   `poh_wallchart_4`): Construction 40, a bolt of cloth and a S.T.A.S.H blueprint, 16 experience,
   `human_poh_build_wall` and synth 938 (rsprox.net rec 2804, rev 229, ticks 4949 and 5330). View
   opens the same STASH units chart as Watson's noticeboard (ticks 5337-5338; see
-  [treasure-trails.md](treasure-trails.md)). The blueprint is Watson's (500 coins, rec 2804
-  tick 5098); his sale is not wired yet.
+  [treasure-trails.md](treasure-trails.md)). Watson sells the blueprint (500 coins, rec 2804
+  ticks 5098-5100).
 - **Build menu names:** the furniture row's name, sentence-cased ("Spice Rack" is sent as
   "Spice rack", "Oak Telescope" as "Oak telescope"; recs 271 and 2804).
 - **Crystal ball, elemental sphere, crystal of power:** change an elemental staff's element;
@@ -334,6 +334,9 @@ the generic Ladders plugin's `ladders:climb`, which otherwise claims every Climb
 - **Tip jars:** guests tip coins or platinum tokens (amount prompt ours); the owner sees the
   captured contents box and takes them to the inventory or bank; Setup shows and switches
   notifications and banking on logout. One balance per house; Ironmen can't tip (Wiki).
+  With money in it, no jar can be removed: "You can't remove the tip jar while there's money in it."
+  is a message box after Yes to "Really remove it?" (rsprox.net 254, rev 229) and at once for its
+  room in the house viewer (254, 2803), unless another room has a jar too (Wiki).
 - **Scrying pool:** Scry offers the room's directed portals and the entrance, places the player
   at the destination with the captured overlay and "You view ..." ("You view the Yanille
   portal..." for the entrance), and when they continue says how many players are there ("You see
@@ -391,7 +394,9 @@ the generic Ladders plugin's `ladders:climb`, which otherwise claims every Climb
   needs a recorded death of npc `vorkath` (`construction:topiary-vorkath-killed`); a kill count
   alone can't tell them apart. Ours: the refusal "You need to have killed <boss> to clip that shape.",
   owner-only reshaping, and None giving the plain bush back.
-- **Cape hanger:** cape and hood mount as their `poh_mounted_*` loc; Take, Admire and, for the
+- **Cape hanger:** while a cape hangs there, neither the gallery nor its room can be removed, as with
+  any furniture that holds items (Wiki: Costume room); the line is the other storage's, not captured.
+  Cape and hood mount as their `poh_mounted_*` loc; Take, Admire and, for the
   owner, the cape's options through `skillcape:operate` in the SkillCapes plugin. Untrimmed
   skillcapes show trimmed once the owner has two 99s (Wiki).
 - **League hall:** using a League trophy, banner or Relic Hunter set on the matching piece

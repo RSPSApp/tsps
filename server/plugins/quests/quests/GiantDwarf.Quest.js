@@ -1246,8 +1246,6 @@ module.exports = function registerGiantDwarfQuest(api) {
     const company =
       companyForNpc(npcId) ?? (VELDABAN_NPC_IDS.has(npcId) ? COMPANY_BY_ID.get(companyId(player)) : null);
     if (company) out = out.split("[company name]").join(company.name);
-    // The Silver Cog's and Brown Engine's secretary pages name the White Chisel in two lines, and their own company next.
-    if (SECRETARY_NPC_IDS.has(npcId)) out = out.replace("White Chisel", company.name);
     const chosenId = meetingCompany.get(player) ?? companyId(player);
     if (chosenId && out.includes("[chosen company name]")) {
       out = out.replace("[chosen company name]", COMPANY_BY_ID.get(chosenId)?.name ?? "");
@@ -1953,14 +1951,9 @@ module.exports = function registerGiantDwarfQuest(api) {
     return true;
   }
 
-  /**
-   * What a secretary answers to an option of her own page, which the quest page's menus leave without lines. Four
-   * pages lack the "random" mark on the three "Where am I?" answers, so the data has them as a menu.
-   */
+  /** What a secretary answers to an option of their own page, which the quest page's menus leave without lines. */
   function secretaryAnswer(npcId, option) {
-    const steps = findOptionSteps(loadTranscripts(api)[companyForNpc(npcId).secretaryName]?.steps, option);
-    return steps?.map((step) => step.type === "choice" && step.options?.every((entry) => /^Dialogue \d+$/.test(entry.text))
-      ? { ...step, type: "random" } : step);
+    return findOptionSteps(loadTranscripts(api)[companyForNpc(npcId).secretaryName]?.steps, option);
   }
 
   /**

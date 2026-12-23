@@ -52,8 +52,11 @@ module.exports = function registerJunglePotionQuest(api) {
   const LESSON_MESSAGE = "Trufitus shows you some techniques in Herblore.";
   /** villagers_visible (varp 533 bit 20): live sets it to 1 as the quest completes (JunglePotion tick 1122). */
   const VILLAGERS_VISIBLE_VARBIT = 887;
-  /** The completion scroll's model (questscroll:quest_model, JunglePotion tick 1122). */
+  /** The completion scroll's model, its zoom and place (questscroll:quest_model; docs/quests/jungle-potion/README.md). */
   const SCROLL_ITEM_ID = ItemIdentifiers.MARRENTILL;
+  const SCROLL_ITEM_ZOOM = 400;
+  const SCROLL_ITEM_POSITION = [78, 128];
+  const COMPLETION_JINGLE = 153; // quest complete 2
 
   const POTHOLE_ENTRANCE_LOC_ID = ObjectIdentifiers.ROCKS_4; // 2584
   const POTHOLE_EXIT_LOC_ID = ObjectIdentifiers.HAND_HOLDS; // 2585
@@ -646,6 +649,9 @@ module.exports = function registerJunglePotionQuest(api) {
     questPoints: 1,
     xpRewards: [{ skillId: Skill.HERBLORE.getIndex(), amount: 775, label: "Herblore" }],
     scrollItemId: SCROLL_ITEM_ID,
+    scrollItemZoom: SCROLL_ITEM_ZOOM,
+    scrollItemPosition: SCROLL_ITEM_POSITION,
+    completionJingleId: COMPLETION_JINGLE,
     buildJournal,
     onReward: grantReward,
   });

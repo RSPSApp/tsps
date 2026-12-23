@@ -1,0 +1,5 @@
+{
+  "item": "Quests/The Final Dawn",
+  "note": "2026-12-23, branch fix/final-dawn-own-way: a player who answers \"I'll make my own way there.\" finds the Queen's group at Cam Torum's gate, and talking to her or Servius starts the meeting with Katlo; a meeting that was cut short starts again the same way. The offer opens stage 26, the trip lands at 1440,9519 and the meeting ends at 1440,9525, as recorded. Verified by server/tests/final-dawn-own-way.test.cjs. Task statuses unchanged.",
+  "implementedIn": ["server/plugins/quests/quests/TheFinalDawn.Quest.js"]
+}

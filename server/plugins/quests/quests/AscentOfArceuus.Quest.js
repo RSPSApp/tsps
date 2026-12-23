@@ -78,6 +78,7 @@
  *    to during the fight says the one-line ghost-busting variant instead.
  */
 module.exports = function registerAscentOfArceuusQuest(api) {
+  const { settleAtShutdown } = require("../QuestShutdown");
   const { giveReward } = require("../QuestRuntime");
   const {
     Location,
@@ -1222,9 +1223,14 @@ module.exports = function registerAscentOfArceuusQuest(api) {
     refreshQuestList(player);
   }
 
-  function handleLogout({ player }) {
+  /** A soul killed and not yet gone counts, for a logout and a server stop. */
+  function freeKilledSoul(player) {
     const soul = trackedNpcs.get(player)?.get("trapped");
-    if (soul && !alive(soul)) soulGone(player, soul); // killed, and not yet gone
+    if (soul && !alive(soul)) soulGone(player, soul);
+  }
+
+  function handleLogout({ player }) {
+    freeKilledSoul(player);
     clearNpcs(player);
   }
 
@@ -1282,4 +1288,5 @@ module.exports = function registerAscentOfArceuusQuest(api) {
   api.onZoneEnter(TOWER_ZONE, handleZoneEnter);
   api.onPlayerLogin(handleLogin);
   api.onPlayerLogout(handleLogout);
+  settleAtShutdown(api, freeKilledSoul);
 };

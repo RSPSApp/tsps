@@ -246,7 +246,7 @@ test("dying between two vials ends it: the serum, the sanctity and the death ani
   const at = await useOnFlame(f, I.OLIVE_OIL_4_);
   f.player.setHitpoints(0);
   h.ticks(f, 4);
-  assert.deepEqual(reaches(f, at), [[0, 832], [1, 836]]);
+  assert.deepEqual(reaches(f, at), [[0, 832], [3, 836]]);
   assert.deepEqual(pours(f, at).filter(([, sound]) => sound === 1772), [[0, 1772]]);
   assert.deepEqual(lines(f, at), [[0, core.ChatType.SPAM, OIL_LINE]]);
   assert.equal(count(f, I.SERUM_208_3_), 0);

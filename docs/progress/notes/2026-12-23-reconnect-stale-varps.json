@@ -1,0 +1,7 @@
+{
+  "item": "Client & interfaces/Prayer book",
+  "note": "2026-12-23, branch fix/reconnect-stale-varps: after an automatic reconnect the client clears its varps, as live's VARP_RESET at login does, so prayers the server turned off no longer look on. Verified by client/tests/session-reconnect.test.ts and in a browser client with the connection cut. Task statuses unchanged.",
+  "implementedIn": [
+    "client/tests/session-reconnect.test.ts"
+  ]
+}

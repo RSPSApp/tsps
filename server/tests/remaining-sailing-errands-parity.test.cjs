@@ -1064,17 +1064,20 @@ test('Troubled Tortugans spawns the cache multinpcs and leaves the materials as 
   }
 });
 
-test('Troubled Tortugans shuts the west gryphon cave until the quest is done', () => {
+test('Troubled Tortugans shuts both gryphon caves until the quest is done', () => {
   const h = makeHarness(TT);
-  const enter = () => {
-    const event = { player: h.player, objectId: 57908, option: 'enter' };
+  const enter = (objectId) => {
+    const event = { player: h.player, objectId, option: 'enter' };
     for (const fn of h.hooks.beforeObject) fn(event);
     return event.handled === true;
   };
-  assert.equal(enter(), true);
-  assert.match(h.messages.at(-1), /hear a loud screeching/);
+  for (const cave of [57908, 57915]) {
+    h.messages.length = 0;
+    assert.equal(enter(cave), true);
+    assert.match(h.messages.at(-1), /hear a loud screeching/);
+  }
   h.quest.setStage(h.player, 44);
-  assert.equal(enter(), false);
+  for (const cave of [57908, 57915]) assert.equal(enter(cave), false);
 });
 
 test('Troubled Tortugans leaves jatoba trees to Woodcutting', () => {

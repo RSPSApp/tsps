@@ -266,6 +266,8 @@ The sync read a map line only when it began with `{{Map}}`, and only its first m
 
 **Frost Crabs' Ice blocks** on the middle floor of the Ruins of Tapoyauik (plane 1) are placed from rsprox 226/01695 (normal world, rev 226) instead of the Wiki's sixteen: eight Ice blocks, 13790 at 1707,9604, 1709,9604, 1708,9610, 1718,9607 and 1722,9611, and 13792 at 1708,9606, 1719,9609 and 1718,9611, added in one scene load as consecutive npc indices 58503-58510 while the player walked the floor from 1704,9607 to 1714,9632 (tick 4396 on). No other Frost Crab or Ice block appeared, so the Wiki's other eight rows are not placed, and `npc-spawn-sync.json` skips the box so a sync does not add them back. One recording; the bottom floor's seven stay the Wiki's.
 
+**The Observatory dungeon's poison spiders** are no longer placed: the sync had put the Wiki's eleven there as level 64 spiders (3023). They come out of chests, at level 31 (5373), and seven recordings show none about ([Observatory Quest](quests/observatory-quest/README.md#the-other-chests)). `npc-spawn-sync.json` skips the dungeon's box.
+
 **The Poison Waste Dungeon's warped creatures** (36 terrorbirds, 15 tortoises) stand on the Wiki's tiles, with the terrorbird ids rsprox 226/01694 shows ([Warped creatures](slayer.md#warped-creatures)). The tortoise by the entrance (1476, 4237) is on the lower floor there, not the Wiki's upper one, and the two tortoises the Wiki puts in the entrance's copy from before The Path of Glouphrie (1360, 4235 and 1352, 4235) are left out. `npc-spawn-sync.json` skips both places.
 
 ## Doubled spawns

@@ -22,6 +22,8 @@ module.exports = function createSkrach(api, rfd) {
     ItemOnGroundManager, Location, NpcDialogue, NpcIdentifiers, ObjectIdentifiers, ObjectManager, PlayerDialogue,
     Skill, StatementDialogue, TaskManager,
   } = api.core;
+  const { settleAtShutdown } = require("../QuestShutdown");
+  const { hold } = require("../../interface/WindowItems");
   const startTranscript = (...args) => require("../QuestRuntime").startTranscript(...args);
   const { createQuestScenes } = require("../QuestScenes");
   const { progress, setProgress, setBit, active, freeRideTaken, FREE_RIDE_BIT } = rfd;
@@ -852,11 +854,20 @@ module.exports = function createSkrach(api, rfd) {
         .add(new api.core.ItemStatementDialogue(0, ItemIdentifiers.COOKED_JUBBLY, "You decided not to eat the jubbly bird."))));
   }
 
+  function boatCame(player) {
+    if (pending.get(player) === "boat" && active(player)) setProgress(player, 100);
+  }
+
+  /** "persistence:window-items": a save made while the jubbly roasts has it raw with the player, as a logout does. */
+  function jubblyOnSpit({ player, items }) {
+    if (pending.get(player) === "roast") items.push(new Item(ItemIdentifiers.RAW_JUBBLY, 1));
+  }
+
   function logout({ player }) {
     TaskManager.cancelTasks(keyFor(player));
     // The chompy was cooked: the boat came, as a logout inside the scene leaves it. The jubbly comes off the spit raw.
-    if (pending.get(player) === "boat" && active(player)) setProgress(player, 100);
-    if (pending.get(player) === "roast") player.getInventory().adds(ItemIdentifiers.RAW_JUBBLY, 1);
+    boatCame(player);
+    if (pending.get(player) === "roast") hold(player, [new Item(ItemIdentifiers.RAW_JUBBLY, 1)]);
     pending.delete(player);
     holds.delete(player);
     // The ferries land a passenger who logs out, some of them after this: a ride the player logs out of counts too.
@@ -903,6 +914,8 @@ module.exports = function createSkrach(api, rfd) {
   api.onNpcDeath(jubblyDied);
   api.onCanAttack(canAttack);
   api.onPlayerLogout(logout);
+  settleAtShutdown(api, boatCame);
+  api.onCustomEvent("persistence:window-items", jubblyOnSpit);
 
   return { RANTZ_IDS, OGRE_BOAT_IDS, rewrite };
 };

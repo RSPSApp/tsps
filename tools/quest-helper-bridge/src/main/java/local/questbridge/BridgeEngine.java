@@ -17,6 +17,9 @@ import net.runelite.api.events.*;
  * session-owned.
  */
 public final class BridgeEngine implements AutoCloseable {
+  /** A caller's events the snapshots already tell of (npcEvents). */
+  static final Set<String> SNAPSHOT_EVENTS = Set.of("npcSpawned", "npcDespawned", "npcChanged");
+
   public static final String SOURCE = "06da90f982518a093f2fe1c9cfac5547fa7053d3";
   static final Gson GSON = new Gson();
   static final int DEFAULT_MAX_SESSIONS = 128;
@@ -180,6 +183,9 @@ public final class BridgeEngine implements AutoCloseable {
           s.snapshot.npcsTold(); // it read the scene as it started
           s.started = true;
         }
+        // Before updateQuest: a step that starts there reads the scene itself, and would count an NPC told after it twice.
+        for (Object event : s.snapshot.npcEvents()) s.services.bus.post(event);
+        s.snapshot.npcsTold();
         boolean changed = s.updateQuest();
         // QuestManager.handleVarbitChanged: a quest that has just become finished (or whose
         // helper has no step left) is shut down and the sidebar returns to the quest list.
@@ -198,15 +204,15 @@ public final class BridgeEngine implements AutoCloseable {
         if (req.has("lockSection") && req.get("lockSection").isJsonObject()) s.lock(req.getAsJsonObject("lockSection"));
         for (Object event : s.snapshot.deltaEvents) s.services.bus.post(event);
         s.snapshot.deltaEvents.clear();
-        for (Object event : s.snapshot.npcEvents()) s.services.bus.post(event);
-        s.snapshot.npcsTold();
         s.services.flush();
         s.replayHistory();
         boolean actualTick = false;
         if (req.has("events"))
           for (JsonElement event : req.getAsJsonArray("events")) {
             JsonObject dto = event.getAsJsonObject();
-            if (dto.get("type").getAsString().equals("gameTick")) actualTick = true;
+            String type = dto.get("type").getAsString();
+            if (SNAPSHOT_EVENTS.contains(type)) continue;
+            if (type.equals("gameTick")) actualTick = true;
             s.event(dto);
           }
         if (!actualTick) s.services.bus.post(new GameTick());

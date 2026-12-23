@@ -3,7 +3,7 @@
  *
  * The words come from the "Hazeel Cult" transcript page. This plugin supplies the
  * variant selector for Ceril, Clivet, Alomone, Butler Jones, the mansion guard,
- * Henryeta and the cultists; the start hook; the side choice; the prose-condition
+ * Henryeta and the cultists; the lines the stages move with; the prose-condition
  * answers; the poison-on-range, evidence cupboard and Alomone death; the sewer
  * valves / raft; the Hazeel-side crate key, secret wall, hidden ladder and scroll
  * chest; and the two completion actions.
@@ -180,7 +180,7 @@ module.exports = function registerHazeelCultQuest(api) {
   const CLIVET_LEAVES_HOLD_TICKS = 4;
   const CLIVET_LEAVES_REMOVE_TICKS = 3;
 
-  const START_HOOK = "quest:hazeel-cult:start";
+  const TRANSCRIPT_PAGE = "Hazeel Cult";
   const CARNILLEAN_COMPLETE_ACTION = "LtuQhV";
   const HAZEEL_COMPLETE_ACTION = "O8EM1e";
 
@@ -303,10 +303,7 @@ module.exports = function registerHazeelCultQuest(api) {
   function clivetVariant(player) {
     const stage = quest.getStage(player);
     if (stage < STAGE_STARTED) return null;
-    if (stage === STAGE_STARTED) {
-      setStage(player, STAGE_SPOKEN_TO_CLIVET);
-      return "confronting-the-hazeel-cult";
-    }
+    if (stage === STAGE_STARTED) return "confronting-the-hazeel-cult";
     if (stage === STAGE_SPOKEN_TO_CLIVET) {
       return "confronting-the-hazeel-cult-talking-to-clivet-again-before-joining";
     }
@@ -327,10 +324,7 @@ module.exports = function registerHazeelCultQuest(api) {
       if (stage >= STAGE_COMPLETE) return { page: "Alomone", variant: "after-hazeel-cult" };
       if (stage >= STAGE_RETURNED_ARMOUR) return "the-scroll-talking-to-alomone-after-obtaining-the-scroll";
       if (stage >= STAGE_FINISHED_SIDE_TASK) return "the-scroll-talking-to-alomone-again";
-      if (stage >= STAGE_POISONED_FOOD) {
-        setStage(player, STAGE_FINISHED_SIDE_TASK);
-        return "the-scroll-talking-to-alomone";
-      }
+      if (stage >= STAGE_POISONED_FOOD) return "the-scroll-talking-to-alomone";
       return null;
     }
     if (stage >= STAGE_FINISHED_SIDE_TASK) return "joining-the-carnillean-side-if-alomone-is-alive";
@@ -418,26 +412,31 @@ module.exports = function registerHazeelCultQuest(api) {
     return null;
   }
 
-  /** The Hazeel-side choice carries no hook; set the side from the words. */
-  function handleChoice({ player, npcId, option }) {
-    if (!CLIVET_IDS.has(npcId)) return;
-    if (quest.getStage(player) > STAGE_CHOSEN_SIDE) return;
-    const text = String(option ?? "").toLowerCase();
-    if (text.includes("i'll help you") || text.includes("i will help") || text.includes("i'll help the cult")) {
-      setAttr(player, SIDE_ATTR, SIDE_HAZEEL);
-      setStage(player, STAGE_CHOSEN_SIDE);
-    } else if (text.includes("won't help you") || text.includes("i will stop you") || text.includes("i won't help")) {
-      // Varp 223 moves to 4 while Clivet leaves on the raft (clivetLeaves).
-      setAttr(player, SIDE_ATTR, SIDE_CARNILLEAN);
-    }
-  }
+  /**
+   * The line each stage moves with, as it is shown (docs/quests/hazeel-cult/README.md, "Stages"): who says it, how it
+   * begins, the stage before and after, and the side it settles. A refusal moves with Clivet's raft instead (clivetLeaves).
+   */
+  const LINE_STAGES = [
+    [CERIL_IDS, "No, it's okay. Jones, a replacement", STAGE_NOT_STARTED, STAGE_STARTED, SIDE_CARNILLEAN],
+    [CLIVET_IDS, "Help us bring about the return of Lord Hazeel", STAGE_STARTED, STAGE_SPOKEN_TO_CLIVET, SIDE_CARNILLEAN],
+    [CLIVET_IDS, "Here, take this poison and pour it", STAGE_SPOKEN_TO_CLIVET, STAGE_CHOSEN_SIDE, SIDE_HAZEEL],
+    [ALOMONE_IDS, "Now, go with haste.", STAGE_POISONED_FOOD, STAGE_FINISHED_SIDE_TASK, SIDE_HAZEEL],
+  ];
 
-  function handleStartHook({ player, npcId, hook }) {
-    if (!CERIL_IDS.has(npcId) || hook !== START_HOOK) return;
-    if (quest.getStage(player) < STAGE_STARTED) {
-      setAttr(player, SIDE_ATTR, SIDE_CARNILLEAN);
-      setStage(player, STAGE_STARTED);
-    }
+  /** A talk's lines are all announced before they are shown, so the stage waits for the line itself. */
+  function moveStageWithLine(request) {
+    const { player, npcId, playing, text } = request;
+    if (!player || playing?.page !== TRANSCRIPT_PAGE) return;
+    const moved = LINE_STAGES.find(([npcIds, words]) => npcIds.has(npcId) && String(text).startsWith(words));
+    if (!moved) return;
+    const [, , from, to, chosen] = moved;
+    const { before } = request;
+    request.before = () => {
+      before?.();
+      if (quest.getStage(player) !== from) return;
+      setAttr(player, SIDE_ATTR, chosen);
+      setStage(player, to);
+    };
   }
 
   function handleAction(event) {
@@ -1207,8 +1206,7 @@ module.exports = function registerHazeelCultQuest(api) {
 
   api.onNpcDialogueVariant(selectVariant);
   api.onNpcDialogueCondition(answerCondition);
-  api.onCustomEvent("npc-dialogue:hook", handleStartHook);
-  api.onCustomEvent("npc-dialogue:choice", handleChoice);
+  api.onCustomEvent("npc-dialogue:line", moveStageWithLine);
   api.onCustomEvent("npc-dialogue:action", handleAction);
   api.onCustomEvent("npc-dialogue:line", handleAlomoneLine);
   api.onCustomEvent("npc-dialogue:line", fillPlayerName);

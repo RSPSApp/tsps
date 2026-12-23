@@ -443,8 +443,9 @@ test('Ceril side: Alomone death, armour chest, Ceril hand-in, cupboard accusatio
   const h = harness();
   const p = player();
   startQuest(h, p);
-  assert.equal(h.quest.getStage(p), 3);
+  assert.equal(h.quest.getStage(p), 2, 'the stage waits for the offer');
   h.toPrompt(p, "Alright, I've made my decision.");
+  assert.equal(h.quest.getStage(p), 3);
   h.toPrompt(p, "I won't help you.");
   h.continueUntil(p, () => p.manager.getCurrent()?.constructor?.name === 'ActionDialogue');
   assert.equal(h.quest.getStage(p), 3, 'capture 106134: varp 223 stays 3 while the raft box fades out');

@@ -19,6 +19,7 @@ Both endings completed on fresh accounts: the Carnillean side against live captu
 
 - **fixed** Jones's arrest played as plain dialogue with no scene; the cupboard could be searched without opening. Live fades to Ceril, Jones and a guard upstairs, then back down beside Ceril (captures 106134/106251).
 - **fixed** Clivet stayed in the cave after "I won't help you"; live fades out, sets varp 223 = 4 three ticks later and removes him.
+- **fixed** The stages moved as a talk began or an option was picked, so walking off left them moved, and agreeing with Clivet and then asking for time had already chosen Hazeel's side. **Stages (varp 223)** come with their own line: 2 on Ceril's "No, it's okay. Jones, a replacement" (rsprox.com 27244c3571ca431f87a34e7dd54baf61 tick 5572, with the start message), 3 on Clivet's "Help us bring about the return" (tick 5735), 4 on "Here, take this poison" (d4cf049a51874054b417a1a712bddfcc tick 1697) and 6 on Alomone's "Now, go with haste." (tick 2151). The first two are the same in 9dbeb87b378044638c5bcda25600e9b9, 413f63545a9a43f68cd884ee46c17681, c65ee31d35c54cd39459f96f85505d43 and d4cf049a51874054b417a1a712bddfcc.
 - **fixed** Armour hand-in, hideout chest and cupboard finds were chat lines, not item boxes; an invented "Alomone falls" line; Alomone dropped nothing (live: bones).
 - **fixed** Staircase landing (2570,3268,1) instead of live's (2568,3267,1); invented chat lines on the cave, sewer stairs and staircase.
 - **fixed** Hazeel ending fell through to "Nope, sorry." after the scroll hand-in.

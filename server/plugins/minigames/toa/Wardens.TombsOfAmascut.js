@@ -1192,9 +1192,15 @@ class WardensRoom extends WardenRoomBase {
       if (!this.movingCanAttack) return;
       for (const player of this.challengePlayers().filter((member) => players.includes(member))) {
         Shared.sound(player, kind.sound);
-        if (Shared.isProtected(player, kind.style)) continue;
+        const damage = Shared.random(this.maxHit(Math.floor(MAX_HIT[this.movingKey] / 2)), this.maxHit(MAX_HIT[this.movingKey]));
+        // Prayed against, nothing lands - but for Quiet Prayers' share: 227/01844 takes 4, 4 and 3 four ticks after the
+        // line (3934, 3969, 4033), where those hit in full take 32 to 53.
+        if (Shared.isProtected(player, kind.style)) {
+          Shared.damage(player, damage * this.throughPrayer());
+          continue;
+        }
         this.avoidable(player, "the Warden's attack");
-        Shared.damage(player, Shared.random(this.maxHit(Math.floor(MAX_HIT[this.movingKey] / 2)), this.maxHit(MAX_HIT[this.movingKey])));
+        Shared.damage(player, damage);
       }
     });
   }
@@ -2309,7 +2315,7 @@ class WardensFinalRoom extends WardenRoomBase {
             if (!standingOn(player, location)) continue;
             this.avoidable(player, "Kephri's Phantom");
             const damage = Shared.random(Math.floor(top * 0.75), Math.floor(top));
-            Shared.damage(player, Shared.isProtected(player, "magic") ? Math.floor(damage * 0.75) : damage);
+            Shared.damage(player, Shared.isProtected(player, "magic") ? Math.floor(damage * this.throughPrayer(0.75)) : damage);
           }
         }
       });

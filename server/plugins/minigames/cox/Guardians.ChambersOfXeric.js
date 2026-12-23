@@ -49,7 +49,11 @@ const BASE = { MELEE: 20, STOMP: 20 };
 const ANIM = { ATTACK: 1203, STOMP: 4278, SWEEP: 440, KNOCKED: 1258, CRUMBLE: 836 };
 const SOUND = { SWEEP: 2524, ATTACK: 2533, STOMP: 3188, STOMP_HIT: 360, CRUMBLE: 977 };
 const DRAGON_PICKAXE_LEVEL = 61;
-const KNOCK_BACK = { POINTS: 38, MAX: 15 };
+/**
+ * Wiki (Gaining points): the knock-back's points have a cap of their own that grows with the raiders, "but the exact
+ * formula is not currently known". Ours: ten knock-backs from both for each raider.
+ */
+const KNOCK_BACK = { POINTS: 38, MAX: 15, CAP_PER_RAIDER: 760 };
 /** Noxifer, golpar and buchu seeds. */
 const SEEDS = [20903, 20906, 20909];
 const SEEDS_EACH = { MIN: 3, MAX: 5 };
@@ -103,9 +107,11 @@ class GuardiansRoom extends Raid.Room {
     this.guardians = [];
     this.blockers = [];
     this.hitByRocks = new Set();
+    this.knockBackPoints = 0;
   }
 
   load() {
+    this.knockBackPoints = KNOCK_BACK.CAP_PER_RAIDER * this.raid.teamSize;
     const variant = this.record.variant;
     const tiles = GUARDIAN_TILES[variant];
     const scaling = this.raid.scaling ?? this.raid.scalingInputs();
@@ -173,7 +179,9 @@ class GuardiansRoom extends Raid.Room {
       new ForceMovement(at.clone(), new Location(dx, dy), 0, 10, direction, ANIM.KNOCKED)));
     for (const guardian of living) {
       Shared.damage(player, Shared.random(0, KNOCK_BACK.MAX));
-      this.raid.addPoints(player, KNOCK_BACK.POINTS);
+      const points = Math.min(KNOCK_BACK.POINTS, this.knockBackPoints);
+      this.knockBackPoints -= points;
+      this.raid.addPoints(player, points);
     }
   }
 

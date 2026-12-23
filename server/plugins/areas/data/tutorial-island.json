@@ -1107,7 +1107,7 @@
   "Before you get started, you'll need to set the appearance of your character. Please use the open interface to set your appearance."
  ],
  "passages": {
-  "$comment": "Tutorial doors and gates, as captured: the player is walked through and the closed leaves are swapped for these open ones for `ticks` ticks (OSRS also puts an inviswall in the doorway meanwhile). Each closed leaf is a wall on side `rotation` of its tile (0 west, 1 north, 2 east, 3 south).",
+  "$comment": "Tutorial doors and gates, as captured: the player is walked through and the closed leaves are swapped for these open ones for `ticks` ticks, with an inviswall (`doorway`, by its cache name) where each closed leaf was meanwhile. Each closed leaf is a wall on side `rotation` of its tile (0 west, 1 north, 2 east, 3 south).",
   "doors": [
    {
     "closed": [
@@ -1388,6 +1388,7 @@
     "sound": 71
    }
   ],
+  "doorway": 38848,
   "ticks": 2
  }
 }

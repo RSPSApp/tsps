@@ -27,13 +27,16 @@
  *   and the locker shows open for everyone; a tick after that the animation again; then sound 51,
  *   the loot with its line, the count and any valuable-drop line, and the locker closes. It needs
  *   two free inventory slots.
+ * - The Ancient Vault's chest takes a quartz for a key, and each of the four has its own loot: the quartz goes with the
+ *   open-chest animation and sound 52; a tick later the line, the loot, sounds 51 and 2582 and a box of the item, and the
+ *   chest shows open for a tick (rsprox 1827). Without one, its line comes as spam and in a box, with sound 2402 (3168).
  *
  * A player who walked up opens the chest after live's arrive delay (../ArriveDelay.js): the crystal
  * chest's recording 2963 steps at tick S, faces the chest at S+1 and plays the animation at S+2.
  * A chest with an open loc that someone else opened during the delay is left alone.
  *
  * Ours: a logout while a chest opens keeps the key and gives no loot, as the save is written before the loot; the
- * locker, which takes the key first, gives it back, or drops it under the player when it no longer fits.
+ * locker and the quartz chest, which take the key first, give it back, or drop it under the player when it no longer fits.
  */
 const Data = require("./Data.KeyChests");
 const Loot = require("./Loot.KeyChests");
@@ -59,12 +62,14 @@ const SLAYER_CHEST_START_DELAY = 5;
 /** Poison severity per point of the first hit (Wiki: Poison). */
 const SEVERITY_PER_HIT = 5;
 const LOCKER_SOUNDS = { open: 58, loot: 51 };
+/** [sound, delay], and the animation's delay (rsprox 1827). */
+const GEM_CHEST = { unlock: [52, 10], loot: [[51, 15], [2582, 0]], animDelay: 10 };
 /** Slot 2 of the equipment: the amulet of avarice notes a locker's loot (not its pre-roll). */
 const AMULET_SLOT = 2;
 const AMULET_OF_AVARICE = "wild_cave_amulet";
 
-/** Players whose key the locker has taken while its loot is still to come, with their chest. */
-const lockerKeys = new Map();
+/** Players whose key the locker or the quartz chest has taken while its loot is still to come, with their chest. */
+const takenKeys = new Map();
 
 let api = null;
 let core = null;
@@ -185,7 +190,10 @@ function finish(player) {
 
 function sayLocked(chest, player) {
   if (chest.lockedSound) player.getPacketSender().sendSound(OPEN_CHEST_SOUND, 1, 0);
-  player.sendMessage(chest.locked);
+  if (!chest.lockedBox) return player.sendMessage(chest.locked);
+  player.getPacketSender().sendTypedMessage(core.ChatType.SPAM, chest.locked);
+  const { DialogueChainBuilder, StatementDialogue, EndDialogue } = core;
+  player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new StatementDialogue(0, chest.locked), new EndDialogue(1)));
 }
 
 function openChest(chest, player, object) {
@@ -205,6 +213,7 @@ function beginOpening(chest, player, object) {
   player.setAttribute(OPENING_ATTRIBUTE, true);
   if (chest.slayerChest) openSlayerChest(chest, player, object);
   else if (chest.locker) openLocker(chest, player, object);
+  else if (chest.gemChest) openGemChest(chest, player, object);
   else openTreasureChest(chest, player, object);
 }
 
@@ -307,13 +316,13 @@ function openLocker(chest, player, object) {
   sounds.sendSound(LOCKER_SOUNDS.open, 1, 0);
   later(1, () => {
     if (!takeKey(chest, player)) return finish(player);
-    lockerKeys.set(player, chest);
+    takenKeys.set(player, chest);
     const close = showOpen(chest, player, object);
     later(1, () => {
       animate(player, "human_openchest");
       later(1, () => {
         // The key went back to the player: the locker only closes.
-        if (!lockerKeys.delete(player)) {
+        if (!takenKeys.delete(player)) {
           close?.();
           return finish(player);
         }
@@ -330,31 +339,64 @@ function openLocker(chest, player, object) {
   });
 }
 
-/** Gives back the key of a locker whose loot is still to come, before the player is saved. */
-function returnLockerKey(player) {
-  const chest = lockerKeys.get(player);
+/** The Ancient Vault's chest: "You open the chest and find 400 gold ores inside!", in the chat and in a box of the item. */
+function openGemChest(chest, player, object) {
+  if (!takeKey(chest, player)) return finish(player);
+  takenKeys.set(player, chest);
+  animate(player, "human_openchest", GEM_CHEST.animDelay);
+  playSound(player, GEM_CHEST.unlock);
+  later(1, () => {
+    // The quartz went back to the player: the chest stays shut.
+    if (!takenKeys.delete(player)) return finish(player);
+    const drops = reward(chest, player);
+    const [{ itemId, amount }] = drops;
+    // Without a wording of its own (a league's finished item) it is named as the locker names its loot.
+    const found = chest.loot.main.find((entry) => entry.items[0].itemId === itemId)?.found
+      ?? `${amount} x ${core.ItemDefinition.forId(itemId).getName()}`;
+    const text = chest.lootLine.replace("{loot}", found);
+    player.getPacketSender().sendTypedMessage(core.ChatType.SPAM, text);
+    for (const sound of GEM_CHEST.loot) playSound(player, sound);
+    const { DialogueChainBuilder, ItemStatementDialogue, EndDialogue } = core;
+    player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new ItemStatementDialogue(0, itemId, text), new EndDialogue(1)));
+    const close = showOpen(chest, player, object);
+    later(1, () => {
+      close?.();
+      finish(player);
+    });
+  });
+}
+
+/** Gives back a key whose loot is still to come, before the player is saved. */
+function returnTakenKey(player) {
+  const chest = takenKeys.get(player);
   if (!chest) return;
-  lockerKeys.delete(player);
+  takenKeys.delete(player);
   Loot.give(player, [{ itemId: chest.keyId, amount: 1 }]);
 }
 
 function returnKeyOnLogout({ player }) {
-  returnLockerKey(player);
+  returnTakenKey(player);
 }
 
 /** A shutdown saves the players without logging them out. */
 function returnKeysOnShutdown() {
-  for (const player of [...lockerKeys.keys()]) returnLockerKey(player);
+  for (const player of [...takenKeys.keys()]) returnTakenKey(player);
 }
 
 /**
  * The chest this interaction is on: by loc id first (the Taverley and sinister chests are each a "Closed chest", the
- * moon key chest a plain "Chest"), then by name (the varbit chests' multilocs).
+ * moon key chest a plain "Chest"), then by name (the varbit chests' multilocs). The Ancient Vault's chest has an entry for
+ * each quartz: the one used on it, else the first in the data that the player carries (ours: live's choice isn't recorded).
  */
 function chestFor(event) {
   const name = (event.definition ?? core.ObjectDefinition.forPlayer(event.objectId, event.player))?.getName?.();
   const { chests } = Data.get();
-  return chests.find((chest) => chest.locId === event.objectId) ?? chests.find((chest) => chest.name === name) ?? null;
+  const here = chests.filter((chest) => chest.locId === event.objectId);
+  if (here.length > 1) {
+    return here.find((chest) => chest.keyId === event.itemId)
+      ?? here.find((chest) => event.player.getInventory().contains(chest.keyId)) ?? here[0];
+  }
+  return here[0] ?? chests.find((chest) => chest.name === name) ?? null;
 }
 
 /** Runs `action` (opening, by default) on the chest after the arrive delay. */
@@ -399,6 +441,7 @@ const CHEST_OPTIONS = [
   ["Grubby Chest", "Open"],
   ["Zombie Pirate's Locker", "Open"],
   ["Chest", "Open"],
+  ["Chest", "Unlock"],
   ["Small chest", "Open"],
 ];
 const KEYS = [
@@ -415,6 +458,10 @@ const KEYS = [
   ["Bronze key", "Small chest"],
   ["Silver key", "Small chest"],
   ["Iron key", "Small chest"],
+  ["Blood quartz", "Chest"],
+  ["Ice quartz", "Chest"],
+  ["Shadow quartz", "Chest"],
+  ["Smoke quartz", "Chest"],
 ];
 
 function attach(pluginApi) {

@@ -1,0 +1,7 @@
+{
+  "item": "Quests/Ghosts Ahoy",
+  "note": "2026-12-23, branch fix/quest-trip-talks: the Ghost captain's boat to and from Dragontooth Island, asked for in his talk, follows the rules of the click that opened the talk, and takes the ectotokens as it leaves; one that doesn't go leaves the quest as it was, and the talk can be had again. Verified by server/tests/transport-last-clicks.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/tests/transport-last-clicks.test.cjs"
+  ]
+}

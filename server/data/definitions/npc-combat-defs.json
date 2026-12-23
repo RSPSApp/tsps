@@ -1070,6 +1070,7 @@
     "12818": {"name": "Manticore", "anims": {"attack": 10868, "block": -1, "death": 10866}},
     "12819": {"name": "Shockwave Colossus", "anims": {"attack": 10903, "block": -1, "death": 10895}},
     "12821": {"name": "Sol Heredit", "anims": {"attack": 10883, "block": -1, "death": 10888}},
+    "12957": {"name": "Cuthbert, Lord of Dread", "anims": {"attack": 1793, "block": 1794, "death": 1795}, "sounds": {"hit": 844, "death": 843}},
     "13016": {"name": "Blood Moon", "anims": {"attack": -1, "block": -1, "death": -1}, "respawn": 0},
     "13017": {"name": "Blue Moon", "anims": {"attack": -1, "block": -1, "death": -1}, "respawn": 0},
     "13018": {"name": "Eclipse Moon", "anims": {"attack": -1, "block": -1, "death": -1}, "respawn": 0},

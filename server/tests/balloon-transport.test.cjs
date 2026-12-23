@@ -213,7 +213,7 @@ test('the map opens after Enlightened Journey only: Fly, Use on a basket, and th
   assert.equal(basket.interface, 469);
   assert.equal(Travel.useBasket({ player: fakePlayer({ at: [3200, 3200] }), location: { x: 3200, y: 3200, z: 0 } }), false, 'not a station basket');
   const talk = fakePlayer({ at: [2938, 3421] });
-  const action = { player: talk, npcId: 4723, action: 'open_interface', target: 'Balloon transport system', handled: false };
+  const action = { player: talk, startedOn: talk.getLocation(), npcId: 4723, action: 'open_interface', target: 'Balloon transport system', handled: false };
   Travel.onAction(action);
   assert.deepEqual([action.handled, action.end], [true, true]);
   tick();

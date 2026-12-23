@@ -53,6 +53,8 @@ const GATE_OPEN_TICKS = 2;
 /** dt2_ghorrock_chest_open: every prison chest shows it while its box is up, then shuts two ticks later (1703). */
 const CHEST_OPEN = 49117;
 const CHEST_OPEN_TICKS = 2;
+/** What one powder adds to the sleeping Duke's poison bar, of 200. */
+const POWDER_METER = 5;
 
 module.exports = function createGhorrock(api) {
   const core = () => api.core;
@@ -383,15 +385,19 @@ module.exports = function createGhorrock(api) {
   }
   /**
    * A poison on the sleeping Duke (1703, 219475-219566): anim 9401, the feeding's facing and roar (Common.fed) and the
-   * poison bar up by 125 of 200; full, he wakes the next tick.
+   * poison bar up by 125 of 200; full, he wakes the next tick. A powder is worth 5 (Wiki, the quest's page, rev
+   * 15401542: "each powder inflicts 5 damage to him"), one a tick, as the boss's.
    */
-  function feedDuke(prep, boss) {
+  function feedDuke(prep, boss, item = Common.data.items.poison) {
     const { items, normal, meters, messages } = Common.data;
     const player = prep.player;
-    if (player.getInventory().getAmount(items.poison) < 1) return false;
-    const result = Model.feed(prep.meter, normal.poison, normal.meter);
+    if (player.getInventory().getAmount(item) < 1) return false;
+    const powder = item !== items.poison;
+    if (powder && prep.lastPowderTick === prep.tick) return false;
+    const result = Model.feed(prep.meter, powder ? POWDER_METER : normal.poison, normal.meter);
     if (!result.consumed) return false;
-    player.getInventory().deleteNumber(items.poison, 1);
+    if (powder) prep.lastPowderTick = prep.tick;
+    player.getInventory().deleteNumber(item, 1);
     player.performAnimation(new (core().Animation)(9401));
     Common.fed(player, boss);
     prep.meter = result.meter;

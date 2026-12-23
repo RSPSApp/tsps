@@ -404,6 +404,11 @@ function processPlayer(state, player, api) {
   state.tiles.set(player, facts);
 }
 
+/** Where food and potions stay on the floor in a fight (SupplyPickups.Wilderness): Wilderness ground and a whole PvP world. */
+function underPickupRule(player) {
+  return !player.getPrivateArea() && (tileFactsOf(player)?.inWilderness === true || pluginApi.core.WorldDefinition.hasGlobalWorldTag("pvp"));
+}
+
 /**
  * "item:dropping" { player, itemId, inWilderness, ground }: a dropped stack shows to everyone at once only on
  * Wilderness ground (Wiki: Drop), and food and potions not even there (SupplyDrops.Wilderness). Core's zone test
@@ -792,6 +797,7 @@ module.exports = {
     require("./wilderness/FountainOfRune.Wilderness")(api);
     require("./wilderness/DemonicRuins.Wilderness")(api);
     require("./wilderness/EscapeDeath.Wilderness")(api);
+    require("./wilderness/SupplyPickups.Wilderness")(api, underPickupRule);
     pluginApi = api;
     const levelDifference = api.getPluginConfig(PVP_WORLD_LEVEL_DIFFERENCE_CONFIG, PVP_WORLD_ATTACK_RANGE);
     unlevelledPvpRange = Number.isInteger(levelDifference) && levelDifference >= 0 ? levelDifference : PVP_WORLD_ATTACK_RANGE;

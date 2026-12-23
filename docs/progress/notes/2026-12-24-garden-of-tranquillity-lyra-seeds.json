@@ -1,0 +1,7 @@
+{
+  "item": "Quests/Garden of Tranquillity",
+  "note": "2026-12-24, branch fix/stale-dialogue-steps: Lyra replaces the kinds of orchid seed the player neither holds nor has planted, with a space for each; she always said there was none, as the plugin asked for step ids the transcript has since renamed. Verified by server/tests/barmaid-secret-and-lyra-seeds.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/tests/barmaid-secret-and-lyra-seeds.test.cjs"
+  ]
+}

@@ -1,0 +1,135 @@
+// Run after `yarn build`: node --test tests/cox-rooms-and-party-page.test.cjs
+// Chambers of Xeric:
+// - A crossing (the tightrope, a barrier, tendrils) belongs to the raid's map: it ends with the raider's stay there.
+// - Wiki (Gaining points): every way to gain points has a cap that scales with the party.
+// - The party page's settings are the party leader's.
+const cox = require("./helpers/cox-party.cjs");
+const assert = require("node:assert/strict");
+const { before, test } = require("node:test");
+
+const TIGHTROPE = 29750;
+const PARTY_PAGE = 507;
+const BUTTON = { ADVERTISE: 1, DISBAND: 2, SIZE: 5, SCALING: 8, CHALLENGE: 9, LAYOUT: 10 };
+
+before(() => cox.start());
+
+const xp = ({ player }) => player.getSkillManager().getExperience(cox.core.Skill.AGILITY);
+
+/** A raider at the near end of the rope, the guards out of the way. */
+async function atTheRope(t) {
+  const { raid, clients } = await cox.party(t, 3, { challenge: true });
+  const room = cox.room(raid, "DEATHLY_ROOM");
+  const [rope] = room.templateObjects(TIGHTROPE);
+  const end = room.farEnd(rope);
+  for (const guard of [...room.guards]) room.removeNpc(guard);
+  const at = rope.getLocation();
+  const walker = clients[1];
+  cox.place(walker, new cox.core.Location(at.getX() - Math.sign(end.getX() - at.getX()), at.getY() - Math.sign(end.getY() - at.getY()), at.getZ()));
+  return { raid, clients, room, rope, end, walker };
+}
+
+test("the tightrope takes a raider to its far end, with the experience", async (t) => {
+  const { rope, end, walker } = await atTheRope(t);
+  const before = xp(walker);
+  await cox.clickObject(walker, rope, "Cross");
+  cox.until(() => xp(walker) > before, 40);
+  assert.ok(walker.player.getLocation().getDistance(end) <= 1);
+  assert.equal(walker.player.__coxBalancing, false);
+});
+
+test("a raider who is out of the raid stands still outside, wherever they were in it", async (t) => {
+  for (const after of [1, 5]) {
+    const { raid, rope, walker } = await atTheRope(t);
+    const before = xp(walker);
+    await cox.clickObject(walker, rope, "Cross");
+    cox.until(() => walker.player.__coxBalancing);
+    cox.ticks(after);
+    await walker.connection.dispatch([{ type: "friends_chat_action", action: { action: "leave" } }]);
+    cox.until(() => !raid.map.contains(walker.player.getLocation()));
+    const outside = cox.at(walker);
+    assert.ok(cox.Shared.onMount(walker.player), "on Mount Quidamortem");
+    for (let i = 0; i < 15; i++) {
+      cox.ticks(1);
+      assert.deepEqual(cox.at(walker), outside);
+    }
+    assert.equal(xp(walker), before, "no experience for a crossing that wasn't made");
+    assert.equal(walker.player.__coxBalancing, false, "free to walk");
+    assert.equal(walker.player.getSkillAnimation(), -1);
+    raid.destroy("empty");
+    cox.ticks(6);
+  }
+});
+
+test("a raider who dies on the tightrope gets up at the respawn, off the rope", async (t) => {
+  const { raid, rope, walker } = await atTheRope(t);
+  const before = xp(walker);
+  await cox.clickObject(walker, rope, "Cross");
+  cox.until(() => walker.player.__coxBalancing);
+  cox.ticks(5);
+  cox.Shared.damage(walker.player, 200);
+  cox.until(() => walker.player.getLocation().equals(raid.respawn));
+  cox.ticks(10);
+  assert.ok(walker.player.getLocation().equals(raid.respawn));
+  assert.equal(walker.player.__coxBalancing, false);
+  assert.equal(xp(walker), before);
+});
+
+test("the Guardians' and the Vanguards' rooms have a cap on points, larger for a larger party", async (t) => {
+  const caps = [];
+  for (const size of [1, 3]) {
+    const { raid, clients: [{ player }] } = await cox.party(t, size, { challenge: true });
+    const guardians = cox.room(raid, "GUARDIANS");
+    const total = () => raid.pointsOf(player);
+    player.isFinishingDeath = () => false;
+    cox.place({ player }, guardians.behind[0]);
+    const knocks = (n) => {
+      for (let i = 0; i < n; i++) {
+        player.getSkillManager().setCurrentLevel(cox.core.Skill.HITPOINTS, 99, true);
+        guardians.knockBack(player, 0);
+      }
+    };
+    const from = total();
+    knocks(1);
+    assert.equal(total() - from, 2 * 38, "38 from each");
+    knocks(400);
+    const knocked = total();
+    knocks(5);
+    assert.equal(total(), knocked, "no more past the cap");
+    const vanguards = cox.room(raid, "VANGUARD");
+    const hitpoints = vanguards.vanguards.reduce((sum, npc) => sum + npc.getMaxHitpoints(), 0);
+    assert.equal(vanguards.pointsCap, Math.floor(5 * hitpoints * 1.05));
+    vanguards.rise();
+    assert.equal(vanguards.vanguards.reduce((sum, npc) => sum + npc.getMaxHitpoints(), 0), hitpoints, "the same hitpoints in every form");
+    caps.push([knocked, vanguards.pointsCap]);
+    raid.destroy("empty");
+    cox.ticks(6);
+  }
+  assert.ok(caps[1][0] > caps[0][0] && caps[1][1] > caps[0][1]);
+});
+
+test("the party page's settings are the leader's; anyone in the channel can read it", async (t) => {
+  const { raid, party, clients: [leader, member] } = await cox.party(t, 2, { begin: false });
+  const Lobby = require("../plugins/minigames/cox/Lobby.ChambersOfXeric");
+  // Nobody inside: the settings are open.
+  for (const { player } of [leader, member]) raid.leave(player);
+  cox.ticks(6);
+  party.raid = null;
+  const press = async (client, slot) => {
+    Lobby.openParty(client.player, party);
+    await client.connection.dispatch([{ type: "dialogue_continue", widgetId: (PARTY_PAGE << 16) | 3, childIndex: slot }]);
+    cox.ticks(1);
+  };
+  const settings = () => [cox.Parties.all().includes(party), party.challenge, party.isAdvertised(), party.layoutPool, party.scaling, party.preferredSize];
+  const before = settings();
+  for (const slot of Object.values(BUTTON)) {
+    await press(member, slot);
+    assert.deepEqual(settings(), before, `button ${slot}`);
+    assert.equal(member.player.getInterfaceId(), PARTY_PAGE, "the page is still there to read");
+  }
+  await press(leader, BUTTON.CHALLENGE);
+  assert.equal(party.challenge, true);
+  await press(leader, BUTTON.ADVERTISE);
+  assert.equal(party.isAdvertised(), true);
+  await press(leader, BUTTON.DISBAND);
+  assert.equal(cox.Parties.all().includes(party), false);
+});

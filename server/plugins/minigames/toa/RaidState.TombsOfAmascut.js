@@ -418,6 +418,11 @@ class Room {
     return Math.floor(base * this.damageFactor());
   }
 
+  /** What a protection prayer lets through (0-1) of an attack in its style: `through` of it, and 10% more under Quiet Prayers. */
+  throughPrayer(through = 0) {
+    return Math.min(1, through + (this.settings.isActive("QUIET_PRAYERS") ? 0.1 : 0));
+  }
+
   /**
    * A boss attack in one style: accuracy rolls as normal and damage is capped at `maxHit`
    * (scaled for raid and path level). The matching protection prayer lets through
@@ -429,8 +434,7 @@ class Room {
     const hit = new PendingHit(npc, target, method, delay);
     CombatFactory.applyStyleDamage(hit, scale ? this.maxHit(baseMaxHit) : baseMaxHit, { bypassProtectionPrayer: true });
     if (prayable && target.isPlayer?.() && Shared.isProtected(target, style)) {
-      const through = Math.min(1, prayerMultiplier + (this.settings.isActive("QUIET_PRAYERS") ? 0.1 : 0));
-      hit.multiplyRolls(through);
+      hit.multiplyRolls(this.throughPrayer(prayerMultiplier));
     }
     return hit;
   }

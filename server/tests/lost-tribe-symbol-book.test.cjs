@@ -12,6 +12,7 @@ const { before, after, test } = require('node:test');
 require('../dist/Server').Server.installProductionPathResolver();
 const { CachePipeline } = require('../dist/game/cache/CachePipeline');
 const { PluginManager: PM } = require('../dist/plugins/PluginManager');
+const { MapObjects } = require('../dist/game/entity/impl/object/MapObjects');
 const { Player } = require('../dist/game/entity/impl/player/Player');
 const { PlayerSession } = require('../dist/net/PlayerSession');
 const { ClientConnection } = require('../dist/net/NetworkBuilder');
@@ -23,6 +24,7 @@ const SPREADS = [33, 38, 42, 46, 15, 14];
 const RIGHT = 16, LEFT = 17, RIGHT_LAYER = 18, LEFT_LAYER = 19;
 // lost_tribe_bookmark: each arrow click writes the new spread (5 -> 4 at 03222.txt:36009); Read reopens there.
 const BOOKMARK = 541;
+const LIBRARY_BOOKCASE = 6916;
 const uid = (child) => (BOOK << 16) | child;
 
 let core;
@@ -92,4 +94,34 @@ test('the goblin symbol book opens its own interface, turns through six spreads 
   assert.equal(hidden.get(uid(RIGHT_LAYER)), false);
   assert.equal(quest.getStage(p), 8);
   sender.sendInterfaceRemoval();
+});
+
+test('the library shelf gives a lost symbol book again until it has been read, and not a second copy', (t) => {
+  const BOOK_ID = core.ItemIdentifiers.GOBLIN_SYMBOL_BOOK;
+  const channel = { kind: 'test', remoteAddress: '127.0.0.1', isOpen: () => true, send: () => true, close() {}, onData() {}, onError() {}, onClose() {} };
+  const p = new Player(new PlayerSession(channel)); p.setIndex(2744); p.setUsername('losttribelost');
+  p.setRegistered(true); p.setLocation(new core.Location(3208, 3496, 0)); p.needsPlacement = false;
+  t.after(() => { p.setRegistered(false); core.TaskManager.cancelTasks(p.getIndex()); });
+  const quest = QuestRuntime.getRegisteredQuests().find((entry) => entry.key === 'the_lost_tribe');
+  quest.setStage(p, 7);
+  core.RegionManager.init(); core.RegionManager.loadMapFiles(3207, 3496);
+  const object = MapObjects.getObjectsAt(new core.Location(3207, 3496, 0), null).find((o) => o.getId() === LIBRARY_BOOKCASE);
+  assert.ok(object, 'the library shelf in the map');
+  const amount = () => p.getInventory().getAmount(BOOK_ID);
+  const search = () => {
+    p.getDialogueManager().reset();
+    PM.emitObjectInteraction({ player: p, object, objectId: LIBRARY_BOOKCASE, definition: object.getDefinition(),
+      location: { x: 3207, y: 3496, z: 0 }, clickType: 1, option: 'Search', handled: false });
+    p.getDialogueManager().advance(); // "'A History of the Goblin Race'. This must be it."
+    for (let tick = 0; tick < 8; tick++) core.TaskManager.process();
+  };
+  search(); assert.equal(amount(), 1);
+  search(); assert.equal(amount(), 1, 'the book is still held');
+  p.getInventory().deleteNumber(BOOK_ID, 1);
+  p.getBank(0).add(new core.Item(BOOK_ID, 1), false);
+  search(); assert.equal(amount(), 0, 'the book is in the bank');
+  p.getBank(0).deleteNumber(BOOK_ID, 1);
+  search(); assert.equal(amount(), 1, 'a lost book is given again');
+  p.getInventory().deleteNumber(BOOK_ID, 1); quest.setStage(p, 8);
+  search(); assert.equal(amount(), 0, 'nothing once the symbols have been read');
 });

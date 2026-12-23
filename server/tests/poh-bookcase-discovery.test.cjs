@@ -143,9 +143,51 @@ test('actual Exam Centre recovery before EWII completion cannot unlock premature
   await take(f, 61, 9717); assert.equal(held(f, 9717), 1);
 });
 
-for (const [key, stage, slot, itemId] of [['the_dig_site', 9, 4, 711], ['grand_tree', 160, 9, 784]]) {
-  test(`${key} completion gates both legacy found flags and recovery`, async t => {
-    const f = actor(t), q = quest(key); q.setStage(f.p, 1);
+// [slot, item, quest]: each book's own Wiki page (docs/construction.md has the revisions).
+const QUEST_BOOKS = [[3, 5, 'dwarf_cannon'], [4, 711, 'the_dig_site'], [6, 4616, 'the_golem'], [7, 5009, 'the_lost_tribe'],
+  [8, 4655, 'desert_treasure_i'], [9, 784, 'grand_tree'], [10, 785, 'grand_tree'], [11, 3845, 'horror_from_the_deep'],
+  [13, 3847, 'horror_from_the_deep'], [15, 730, 'legends_quest'], [16, 3901, 'throne_of_miscellania'], [19, 1494, 'underground_pass'],
+  [25, 1856, 'tribal_totem'], [27, 4568, 'between_a_rock'], [29, 6749, 'shadow_of_the_storm'], [31, 6767, 'ratcatchers'],
+  [33, 6649, 'mournings_end_part_ii'], [38, 6755, 'making_history'], [44, 7951, 'swan_song'], [49, 7144, 'cabin_fever'],
+  [51, 11001, 'what_lies_below'], [52, 10587, 'lair_of_tarn_razorlor'], [53, 10173, 'eagles_peak'], [54, 10179, 'eagles_peak'],
+  [57, 10890, 'great_brain_robbery'], [58, 7634, 'in_aid_of_the_myreque'], [59, 7635, 'in_aid_of_the_myreque'],
+  [60, 7633, 'in_aid_of_the_myreque'], [61, 9717, 'elemental_workshop_ii'], [64, 10999, 'another_slice_of_ham'],
+  [71, 19515, 'monkey_madness_ii'], [112, 23796, 'song_of_the_elves']];
+
+test('every book found by an old save shows, except those waiting for a quest, a tutorial or a restored tome', t => {
+  const f = actor(t), slots = [...core.CacheDefinitions.getEnumValues(5210).keys()];
+  f.p.setAttribute(FOUND, slots); search(f, ownHouse(f));
+  assert.deepEqual(slots.filter(slot => !shown(f, slot)).sort((a, b) => a - b),
+    [...QUEST_BOOKS.map(([slot]) => slot), 39, 40, 109, 110, 111].sort((a, b) => a - b));
+});
+
+test('a gnome tutorial finished and a tome restored free their books', async t => {
+  const f = actor(t), object = ownHouse(f), Tutorial = require('../plugins/minigames/gnomerestaurant/Tutorial.GnomeRestaurant');
+  f.p.setAttribute(FOUND, [39, 40, 109, 110, 111]);
+  for (const [slot, itemId, tutor] of [[39, 2167, 'aluft'], [40, 2023, 'blurberry']]) {
+    f.p.setAttribute(`gnome-restaurant:tutorial-${tutor}`, 5); search(f, object);
+    assert.equal(shown(f, slot), false, `${tutor}'s last dish is still to hand in`);
+    f.p.setAttribute(`gnome-restaurant:tutorial-${tutor}`, 6); search(f, object);
+    assert.equal(shown(f, slot), true); await take(f, slot, itemId); assert.equal(held(f, itemId), 1);
+  }
+  assert.equal(Tutorial.completed(f.p), true, 'the restaurant reads the same two stages as finished');
+  const Items = core.ItemIdentifiers;
+  for (const [slot, tome, page] of [[109, 23506, Items.TATTERED_SUN_PAGE], [110, 23504, Items.TATTERED_MOON_PAGE], [111, 23508, Items.TATTERED_TEMPLE_PAGE]]) {
+    for (const [pages, restored] of [[3, false], [1, true]]) {
+      f.p.getInventory().adds(tome, 1); f.p.getInventory().adds(page, pages);
+      PM.emitItemOnItem({ player: f.p, usedItem: new core.Item(page, pages), usedItemId: page,
+        usedWithItem: new core.Item(tome, 1), usedWithItemId: tome, handled: false });
+      assert.equal(held(f, page), 0, 'the pages go in the tome');
+      f.p.getInventory().deleteNumber(tome, 1); search(f, object);
+      assert.equal(shown(f, slot), restored);
+      await take(f, slot, tome); assert.equal(held(f, tome), restored ? 1 : 0);
+    }
+  }
+});
+
+for (const [slot, itemId, key] of QUEST_BOOKS) {
+  test(`${key} completion gates both legacy found flags and recovery of book ${slot}`, async t => {
+    const f = actor(t), q = quest(key), stage = q.completionValue;
     f.p.setAttribute(FOUND, [slot]); // A legacy save may already contain the premature flag.
     const object = ownHouse(f); search(f, object);
     assert.equal(shown(f, slot), false, 'legacy memory is masked until completion');

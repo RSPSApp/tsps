@@ -920,7 +920,7 @@ module.exports = function registerLostTribeQuest(api) {
       return;
     }
     if (stepId === TAKE_BOOK_ACTION_ID) {
-      if (!hasBit(player, BIT_BOOKMARK)) {
+      if (!hasSymbolBook(player)) {
         // A full inventory keeps the book on the shelf: no "You take the book" box.
         if (!giveItem(player, ItemIdentifiers.GOBLIN_SYMBOL_BOOK)) {
           event.end = true;
@@ -1206,6 +1206,10 @@ module.exports = function registerLostTribeQuest(api) {
     playVariant(player, SIGMUND_ID, "property-recovery-opening-sigmund-s-chest");
   }
 
+  /** The book was taken and is still in the inventory or bank: a lost one can be taken again (ours). */
+  const hasSymbolBook = (player) => hasBit(player, BIT_BOOKMARK)
+    && api.core.Bank.owns(player, ItemIdentifiers.GOBLIN_SYMBOL_BOOK);
+
   /**
    * The first search takes the book; the take box is where live ends it (ticks 363-369). Live
    * searched it straight after the Duke, without asking Reldo first.
@@ -1214,7 +1218,7 @@ module.exports = function registerLostTribeQuest(api) {
     const { player } = event;
     const stage = quest.getStage(player);
     event.handled = true;
-    if ((stage !== STAGE_FIND_RELDO && stage !== STAGE_FIND_BOOK) || hasBit(player, BIT_BOOKMARK)) {
+    if ((stage !== STAGE_FIND_RELDO && stage !== STAGE_FIND_BOOK) || hasSymbolBook(player)) {
       // rsprox 20261112T152024-5ab63b4, ticks 370-374: any other search, the book already taken.
       player.sendMessage("You search the bookcase...");
       later(player, BOOKCASE_EMPTY_TICKS, () => player.sendMessage("You find nothing of interest."));

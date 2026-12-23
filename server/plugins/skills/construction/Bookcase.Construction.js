@@ -9,7 +9,7 @@ const House = require("./House.Construction");
 // each) is set. A click takes a copy: "You take: <col=ef1020>Name</col>" with
 // poh_larder_examine, "You're already carrying a copy of that book." or "You have not found that
 // book yet.". Remember successful acquisitions immediately; Search/login also migrate books
-// already held by older saves. Wiki item pages gate the three quest books below on completion.
+// already held by older saves. Wiki item pages hold back the quest and stage books below.
 const INTERFACE = Ids.iface("poh_bookcase");
 const BOOKS_COMPONENT = 5;
 const BOOK_ACTION_FLAGS = (1 << 1) | (1 << 10); // Captured OP1 (Take/Check) and OP10 (Examine).
@@ -21,10 +21,51 @@ const TAKE_BOOK = Ids.seq("poh_larder_examine");
 // RSProx230/02922 tick1738; active242 sound index4 archive2582.
 const TAKE_BOOK_SOUND = 2582;
 const QUEST_BOOKS = new Map([
-  [Ids.obj("digsitebook"), "the_dig_site"],
-  [Ids.obj("grandtree_translationbook"), "grand_tree"],
-  [Ids.obj("elemental_workshop_helm_book"), "elemental_workshop_ii"],
-]);
+  ["mcannonbook", "dwarf_cannon"],
+  ["digsitebook", "the_dig_site"],
+  ["golem_notes", "the_golem"],
+  ["lost_tribe_book", "the_lost_tribe"],
+  ["four_diamonds_translation_primer", "desert_treasure_i"],
+  ["grandtree_translationbook", "grand_tree"],
+  ["grandtree_journal", "grand_tree"],
+  ["horror_diary1", "horror_from_the_deep"],
+  ["horror_diary3", "horror_from_the_deep"],
+  ["book_of_binding", "legends_quest"],
+  ["misc_ghrimbook", "throne_of_miscellania"],
+  ["old_journal", "underground_pass"],
+  ["ardougne_book", "tribal_totem"],
+  ["dwarf_rock_book", "between_a_rock"],
+  ["agrith_book", "shadow_of_the_storm"],
+  ["ratpits_manual", "ratcatchers"],
+  ["mourning_ederns_journal", "mournings_end_part_ii"],
+  ["makinghistory_journal", "making_history"],
+  ["swan_book", "swan_song"],
+  ["fever_piracy_book", "cabin_fever"],
+  ["surok_tome", "what_lies_below"],
+  ["lotr_diary", "lair_of_tarn_razorlor"],
+  ["hunting_book_of_birds", "eagles_peak"],
+  ["ep_transport_book01", "eagles_peak"],
+  ["brain_inv_saradomin_book", "great_brain_robbery"],
+  ["burgh_book_historiesofhallowland", "in_aid_of_the_myreque"],
+  ["burgh_book_moderndaymorytania", "in_aid_of_the_myreque"],
+  ["burgh_book_sevenwarriors", "in_aid_of_the_myreque"],
+  ["elemental_workshop_helm_book", "elemental_workshop_ii"],
+  ["slice_goblin_history_book", "another_slice_of_ham"],
+  ["mm2_spy_book", "monkey_madness_ii"],
+  ["sote_baxtorian_book", "song_of_the_elves"],
+].map(([book, key]) => [Ids.obj(book), key]));
+// The other conditions on the books' Wiki pages: a gnome tutorial finished (stage 6 of its tutor), a
+// Forthos tome with all 4 of its pages back.
+const TUTORIAL_DONE = 6;
+const TOME_PAGES = 4;
+const tomePages = player => player.getAttribute("in-search-of-knowledge:pages");
+const STAGE_BOOKS = new Map([
+  ["giannes_cook_book", player => player.getAttribute("gnome-restaurant:tutorial-aluft") >= TUTORIAL_DONE],
+  ["cocktail_guide", player => player.getAttribute("gnome-restaurant:tutorial-blurberry") >= TUTORIAL_DONE],
+  ["hosdun_sun_tome", player => tomePages(player)?.sun >= TOME_PAGES],
+  ["hosdun_moon_tome", player => tomePages(player)?.moon >= TOME_PAGES],
+  ["hosdun_temple_tome", player => tomePages(player)?.temple >= TOME_PAGES],
+].map(([book, reached]) => [Ids.obj(book), reached]));
 // Books the case has whether or not the player ever got one (their Wiki pages): the Construction guide
 // in any house (null), the Embalming manual once Icthlarin's Little Helper is complete. Both are found
 // in recordings 230/02922, 230/911208, 231/911268, 231/911269 and 239/04282, all with that quest done.
@@ -77,13 +118,15 @@ function questComplete(player, key) {
   return query.complete === true;
 }
 
-/** Whether the case offers this book: got before (`found`) or given to everyone, and its quest done. */
+/** Whether the case offers this book: got before (`found`) or given to everyone, and its quest or stage done. */
 function isAvailable(player, slot, itemId, found) {
   if (GIVEN_BOOKS.has(itemId)) {
     const key = GIVEN_BOOKS.get(itemId);
     if (!key || questComplete(player, key)) return true;
   }
   if (!found.has(slot)) return false;
+  const reached = STAGE_BOOKS.get(itemId);
+  if (reached) return reached(player);
   const key = QUEST_BOOKS.get(itemId);
   return !key || questComplete(player, key);
 }

@@ -1,0 +1,7 @@
+{
+  "item": "Skills/Construction",
+  "note": "2026-12-23, branch fix/house-bookcase-quest-books: a house bookcase holds back 37 of its 161 books until the condition on the book's own Wiki page is met: 32 until a quest or miniquest is complete, Gianne's cook book and the Cocktail guide until their gnome tutorial is finished, and the three Forthos tomes until all four pages are back. Three were held back before. The library shelf (The Lost Tribe) and Rolad (Between a Rock...) now replace a book lost before it was read. Not done: the Ancient Diary, Atlax's diary and Akila's journal need to have been read first, which is not recorded. Verified by server/tests/poh-bookcase-discovery.test.cjs, lost-tribe-symbol-book.test.cjs and between-a-rock.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/tests/poh-bookcase-discovery.test.cjs"
+  ]
+}

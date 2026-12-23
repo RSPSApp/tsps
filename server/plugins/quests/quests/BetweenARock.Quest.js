@@ -432,6 +432,11 @@ module.exports = function registerBetweenARockQuest(api) {
     return "an-unbreakable-rock-or-stone-engineer-i-need-your-attention";
   }
 
+  function giveLostBook(player) {
+    addItem(player, DWARVEN_LORE_ITEM);
+    return "finding-the-schematics-talking-to-rolad-while-having-lost-the-dwarven-lore-book";
+  }
+
   function selectRoladVariant(player) {
     // After the quest they say their own things (the Dwarven Engineer, tick 6113).
     if (quest.isComplete(player)) return null;
@@ -446,14 +451,15 @@ module.exports = function registerBetweenARockQuest(api) {
       ) {
         return "finding-the-schematics-talking-to-rolad-after-finding-the-schematic";
       }
-      if (!hasItem(player, DWARVEN_LORE_ITEM)) {
-        addItem(player, DWARVEN_LORE_ITEM);
-        return "finding-the-schematics-talking-to-rolad-while-having-lost-the-dwarven-lore-book";
-      }
+      if (!hasItem(player, DWARVEN_LORE_ITEM)) return giveLostBook(player);
       return "finding-the-schematics-back-to-rolad";
     }
     if (stage >= STAGE_DONDAKAN_BOOK) return "an-unbreakable-rock-or-stone-talking-to-rolad-after-reading-the-book";
-    if (stage >= STAGE_BOOK) return "an-unbreakable-rock-or-stone-talking-to-rolad-before-reading-the-book";
+    if (stage >= STAGE_BOOK) {
+      // Ours: his later lost-book talk, as the quest waits here until the book is read.
+      if (!hasItem(player, DWARVEN_LORE_ITEM) && hasSpace(player)) return giveLostBook(player);
+      return "an-unbreakable-rock-or-stone-talking-to-rolad-before-reading-the-book";
+    }
     return null;
   }
 

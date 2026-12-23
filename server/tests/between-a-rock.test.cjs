@@ -181,6 +181,18 @@ test("the Dwarven lore book: Read opens its three spreads; at stage 40 opening r
   assert.equal(H.shown(f)?.text, "That certainly was an interesting read! You now have enough info for Dondakan. You should go back to him.");
 });
 
+test("Rolad replaces a Dwarven lore book lost before it was read, and only a lost one", async (t) => {
+  const f = H.actor(t, { stage: 40, at: [2863, 9876, 0] });
+  const npc = H.spawn(f, 4894, [2862, 9876, 0]);
+  await H.talk(f, npc);
+  assert.equal(H.shown(f)?.text, "Say, you wouldn't happen to have another copy of that book, would you?");
+  assert.equal(amount(f, ITEMS.book), 1);
+  await H.finishChat(f);
+  await H.talk(f, npc);
+  assert.equal(H.shown(f)?.text, "Thanks again for that book, I really appreciate it.");
+  assert.equal(amount(f, ITEMS.book), 1);
+});
+
 test("tearing out the schematic: from stage 80 closing the book shows the picture, asks, and the base schematic takes the book's slot (ticks 2151-2170)", async (t) => {
   const f = H.actor(t, { stage: 80, items: [ITEMS.book], at: [3022, 3450, 0] });
   const slot = f.player.getInventory().getSlotForItemId(ITEMS.book);

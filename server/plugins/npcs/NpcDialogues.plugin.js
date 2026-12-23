@@ -23,8 +23,8 @@
  * box is continued and waits that many ticks before carrying on. A line's `pauseTicks`
  * closes the chatbox after it and waits that many ticks before the conversation carries on (a
  * scene between two lines); an overhead line's `overheadTicks` replaces the generic 2-tick wait
- * before the next step. Line, choice, action and hook events carry `startedOn`, the tile the player stood on as the talk
- * began (world/LastClick.js). "npc-dialogue:start" plays a named variant on demand
+ * before the next step. Line, choice, action and hook events carry `startedOn`, the tile the
+ * player stood on as the talk began (world/LastClick.js). "npc-dialogue:start" plays a named variant on demand
  * and returns an optional request.cancel handle scoped to that playback's chain/chatbox.
  * Speech, choices, random alternatives and named shops run through existing systems; a shop
  * with versions emits "npc-dialogue:shop" ({ player, npcId, target, shops, shop }) to pick one.
@@ -49,6 +49,7 @@ const { PluginManager } = require("../../src/main/typescript/elvarg/plugins/Plug
 const { DialogueChainBuilder } = require("../../src/main/typescript/elvarg/game/model/dialogues/builders/DialogueChainBuilder");
 const { NpcDialogue } = require("../../src/main/typescript/elvarg/game/model/dialogues/entries/impl/NpcDialogue");
 const { commonCondition } = require("./npcdialogues/CommonConditions.NpcDialogues");
+const { tileOf } = require("../world/LastClick");
 const { PlayerDialogue } = require("../../src/main/typescript/elvarg/game/model/dialogues/entries/impl/PlayerDialogue");
 const { ActionDialogue } = require("../../src/main/typescript/elvarg/game/model/dialogues/entries/impl/ActionDialogue");
 const { ItemStatementDialogue } = require("../../src/main/typescript/elvarg/game/model/dialogues/entries/impl/ItemStatementDialogue");
@@ -785,7 +786,7 @@ function startDialogue(api, event, steps, branches = {}, context = {}) {
   }
   const npcId = event.npcId;
   const definition = event.definition;
-  const startedOn = player.getLocation?.()?.clone?.() ?? null;
+  const startedOn = player.getLocation?.()?.clone ? tileOf(player) : null;
   const close = () => player.getPacketSender().sendInterfaceRemoval();
   // Only warn when a conversation had nothing to show; a terminal wiki
   // "unavailable" marker after real dialogue is just the end of the branch.

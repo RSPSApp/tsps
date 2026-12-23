@@ -190,18 +190,20 @@ function stepRoute(step, event) {
 
 /**
  * The last click of a ferryman's talk is one on his travel option: it walks up to him if he has stepped aside, and what
- * stops the option stops it. Ours: a player further away than that isn't walked back, as the option would do.
+ * stops the option stops it, also if he has wandered further off while the player stayed where the talk began
+ * (`startedOn`, as on a dialogue event). Ours: a player further away than that isn't walked back, as the option would do.
  * `stay`: a scene timed from that click starts where the player stands, without the walk. `from`: the tile the player
- * has to be on, where nobody stands by: a boat, or a talk a quest starts itself (a dialogue event's `startedOn`). False
- * when nothing comes of it, as without either.
+ * has to be on, where nobody stands by: a boat, or a talk a quest starts itself (its `startedOn` does then too). False
+ * when nothing comes of it, as without an NPC or a tile.
  */
-function besideFerryman({ player, npc = null, startedOn = null, from = npc ? null : startedOn, stay = !!from }, action) {
+function besideFerryman({ player, npc = null, from = null, startedOn = null, stay = !!from || !npc }, action) {
+  const place = { npc, from: from ?? startedOn };
   if (stay) {
-    if (!maySetOff(player, { npc, from })) return false;
+    if (!maySetOff(player, place)) return false;
     action();
     return true;
   }
-  if (player.busy() || !stillThere(player, { npc, from })) return false;
+  if (player.busy() || !stillThere(player, place)) return false;
   const queue = player.getMovementQueue();
   let there = false;
   queue.walkToEntity(npc, () => {
@@ -318,8 +320,8 @@ function talkVariant(event) {
 }
 
 /**
- * `ferries:beside` { player, npc | from, stay?, action }: a quest's own trip, asked for with the last click of `npc`'s talk, under
- * the rules of a ferryman's ({@link besideFerryman}). `handled`: false when it doesn't go; `walking`: true while the
+ * `ferries:beside` { player, npc | from, startedOn?, stay?, action }: a quest's own trip, asked for with the last click of
+ * `npc`'s talk, under the rules of a ferryman's ({@link besideFerryman}). `handled`: false when it doesn't go; `walking`: true while the
  * player is still on the way to the NPC.
  */
 function besideEvent(request) {
@@ -333,15 +335,15 @@ function besideEvent(request) {
 }
 
 /**
- * `ferries:travel` { player, route, npc | from }: a quest plugin hands its crossing over. `handled`: true when it goes, false
+ * `ferries:travel` { player, route, npc | from, startedOn? }: a quest plugin hands its crossing over. `handled`: true when it goes, false
  * when it doesn't. The crossing is the last click of a talk, as `ferries:beside`; a boat clicked directly or a quest's scene
  * gives the player's own tile as `from` (tileOf in LastClick.js). Without either it doesn't go.
  */
 function travelEvent(request) {
   if (!request?.player) return;
-  const { player, npc, from, route } = request;
+  const { player, npc, from, startedOn, route } = request;
   let sailed = null;
-  const trip = { player, npc, from, action: () => { sailed = sail(player, route); } };
+  const trip = { player, npc, from, startedOn, action: () => { sailed = sail(player, route); } };
   besideEvent(trip);
   request.handled = sailed ?? trip.handled;
   request.walking = trip.walking;

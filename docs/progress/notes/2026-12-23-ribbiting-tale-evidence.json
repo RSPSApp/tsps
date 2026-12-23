@@ -1,0 +1,4 @@
+{
+  "item": "Quests/The Ribbiting Tale of a Lily Pad Labour Dispute",
+  "note": "2026-12-23, branch fix/ribbiting-tale-evidence-rsprox-parity: when Marcellus goes to check the dung, the box saying so and the fade out come on the player's continue, the minimap goes off a tick later, and four ticks after the continue the screen and minimap come back with the box's own continue; the talk then waits for the player. All four public rsprox.com recordings play it so (00f9e47ab3884a55b2c1fd82c66653b4 ticks 1294-1307, 5c233a3a07df4e2fa5e7d38ec2bddf4c 1215-1231, ebad4536d9a847b387ba6cc5a537950c 5430-5445, 1cd8a386473d4f2b84efdddabdd26aea from 8573). Verified by server/tests/ribbiting-tale-evidence.test.cjs. Task statuses are unchanged."
+}

@@ -1,0 +1,7 @@
+{
+  "item": "Quests/Gertrude's Cat",
+  "note": "2026-12-23, branch fix/gertrudes-cat-scroll-rsprox-parity: the completion scroll shows the kitten at zoom 400 placed at 79,126 and plays jingle 152, as six rsprox.com recordings (revisions 242 and 243, normal worlds; docs/quests/gertrudes-cat/README.md) have it. It was at zoom 1 in the default place, with jingle 238. Verified by server/tests/gertrudes-cat-scroll.test.cjs. Task statuses unchanged. Not tried in a live client.",
+  "implementedIn": [
+    "server/tests/gertrudes-cat-scroll.test.cjs"
+  ]
+}

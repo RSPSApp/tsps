@@ -6,16 +6,33 @@
 /** A ferryman can wander a tile or two while his last line is up. */
 const STILL_WITH_HIM = 3;
 
+/** The copy of the map each {@link tileOf} is in, where it is an instance's. */
+const copies = new WeakMap();
+const copyOf = (mobile) => mobile.getPrivateArea?.() ?? null;
+
 /** Within {@link STILL_WITH_HIM} of any tile he covers: the ogre boat is an NPC of 5x5. */
-function stillWith(location, npc) {
+function stillWith(player, npc) {
+  const location = player.getLocation();
   const at = npc.getLocation(), reach = npc.getSize() - 1 + STILL_WITH_HIM;
   const dx = location.getX() - at.getX(), dy = location.getY() - at.getY();
-  return location.getZ() === at.getZ() && dx >= -STILL_WITH_HIM && dy >= -STILL_WITH_HIM && dx <= reach && dy <= reach;
+  return copyOf(player) === copyOf(npc) && location.getZ() === at.getZ() && dx >= -STILL_WITH_HIM && dy >= -STILL_WITH_HIM && dx <= reach && dy <= reach;
 }
 
-/** Beside the `npc` of a talk, or on the tile (`from`) where a menu was opened. One of them is needed: nobody is there without. */
+/** Within `reach` tiles of the tile `from`, in the same copy of the map. */
+function stillOn(player, from, reach) {
+  const at = player.getLocation();
+  if (copies.has(from) && copies.get(from) !== copyOf(player)) return false;
+  return at.getZ() === from.getZ() && Math.max(Math.abs(at.getX() - from.getX()), Math.abs(at.getY() - from.getY())) <= reach;
+}
+
+/**
+ * For a talk, beside its `npc`, or on or next to the tile it began on (`from`): he may wander off while the player reads.
+ * For a menu, or a talk nobody stands by, on the tile it was opened on (`from`). One of them is needed: nobody is there without.
+ */
 function stillThere(player, { npc = null, from = null }) {
-  if (from ? from.equals(player.getLocation()) : npc?.isRegistered() && stillWith(player.getLocation(), npc)) return true;
+  const there = npc ? npc.isRegistered() && (stillWith(player, npc) || (from && stillOn(player, from, 1)))
+    : from && stillOn(player, from, 0);
+  if (there) return true;
   player.sendMessage("I can't reach that!");
   return false;
 }
@@ -35,8 +52,8 @@ function maySetOff(player, { npc = null, from = null, menu = null } = {}) {
   return false;
 }
 
-/** Where a dialogue event's talk is had: beside its NPC, or on the tile it began on where a quest or a loc speaks for one. */
-const placeOf = (event) => event.npc ? { npc: event.npc } : { from: event.startedOn };
+/** Where a dialogue event's talk is had: its NPC (none where a quest or a loc speaks for one), and the tile it began on. */
+const placeOf = (event) => ({ npc: event.npc, from: event.startedOn });
 
 /** {@link maySetOff} for a transcript's travel step ("npc-dialogue:action"): the talk ends there when the trip doesn't go. */
 function talkMaySetOff(event, place = placeOf(event)) {
@@ -46,7 +63,11 @@ function talkMaySetOff(event, place = placeOf(event)) {
   return false;
 }
 
-/** The tile a menu is opened on, for `from`. */
-const tileOf = (player) => player.getLocation().clone();
+/** The tile a talk or menu is opened on, for `from`. */
+function tileOf(player) {
+  const tile = player.getLocation().clone();
+  copies.set(tile, copyOf(player));
+  return tile;
+}
 
 module.exports = { maySetOff, talkMaySetOff, stillThere, placeOf, tileOf };

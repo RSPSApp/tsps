@@ -1,0 +1,9 @@
+{
+  "item": "Combat, prayers & spellbooks/Death mechanics",
+  "note": "2026-12-23, branch fix/kit-and-harpoon-gaps: an unprotected infernal axe or harpoon lost to another player at level 20 Wilderness or higher turns into 11,976 or 11,000 coins for the killer (Wiki: Infernal axe, revision 15372562; Infernal harpoon, revision 15372684), charged or not, after a Trailblazer kit comes off. The infernal pickaxe's page has no such rule. Locked Void with an ornament kit stays with its owner whole in a death to no player, worn when it was worn. Verified by server/tests/cosmetic-kits-returned.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/items/QuestRewardDeathCoins.plugin.js",
+    "server/plugins/items/data/quest-reward-death-coins.json",
+    "server/plugins/items/brokenitems/Death.BrokenItems.js"
+  ]
+}

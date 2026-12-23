@@ -97,7 +97,12 @@ function answerRepairCost(query) {
   query.cost = Common.repairCost(found.entry);
 }
 
-const isLocked = (item) => Common.lookup(item.getId())?.form.kind === "locked";
+/** A locked item, or one with an ornament kit on it: a Void knight top (l)(or) (Items Kept on Death, "Locked items with tradeable ornament kit"). */
+function isLocked(item) {
+  const query = { itemId: item.getId(), plainId: null };
+  Common.getApi().emitCustomEvent("ornament-kits:plain-form", query);
+  return Common.lookup(query.plainId ?? query.itemId)?.form.kind === "locked";
+}
 
 /** `player-death:stays-worn`: a worn locked item such a death keeps is still worn after it. */
 function stayWorn(query) {

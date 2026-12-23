@@ -33,9 +33,14 @@ const ACHIEVEMENT_DIARY_COUNT = 12;
 
 // The journal's tab stone in each layout; mirrors QUEST_TAB_ICON_CHILD_BY_ROOT (ClientProtocol.ts).
 const QUEST_TAB_ICON_UIDS = [(161 << 16) | 61, (548 << 16) | 66, (164 << 16) | 54, (601 << 16) | 118];
-/** [clientscript,toplevel_sidebutton_switch] brings a side tab to the front; 2 is the journal's. */
+/**
+ * [clientscript,toplevel_sidebutton_switch] brings a side tab to the front; 2 is the journal's. The stone's Character
+ * Summary, Quest List and Achievement Diaries each send it with this sound, then open the page (rsprox 241/911413
+ * ticks 128, 762 and 766); its first option sends neither (tick 59).
+ */
 const SIDE_BUTTON_SWITCH_SCRIPT = 915;
 const JOURNAL_SIDE_TAB = 2;
+const SIDE_BUTTON_SWITCH_SOUND = 2266;
 const OP_CHARACTER_SUMMARY = 2;
 const OP_QUEST_LIST = 3;
 const OP_ACHIEVEMENT_DIARIES = 4;
@@ -212,9 +217,10 @@ function journalTabClicked({ player, buttonId }) {
 function journalMenuClicked({ player, opId }) {
   const tabIndex = [OP_CHARACTER_SUMMARY, OP_QUEST_LIST, OP_ACHIEVEMENT_DIARIES].indexOf(opId);
   if (tabIndex < 0) return false;
-  mountSideJournalContent(player, DEFAULT_CONTENT_GROUP_BY_TAB[tabIndex], tabIndex);
   // The client only switches tabs by itself on the stone's first option.
   player.getPacketSender().sendClientScript(SIDE_BUTTON_SWITCH_SCRIPT, JOURNAL_SIDE_TAB);
+  player.getPacketSender().sendSound(SIDE_BUTTON_SWITCH_SOUND, 0, 0);
+  mountSideJournalContent(player, DEFAULT_CONTENT_GROUP_BY_TAB[tabIndex], tabIndex);
   return true;
 }
 

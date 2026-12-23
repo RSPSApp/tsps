@@ -128,17 +128,21 @@ test("::teleports: right-click Teleport goes there, and Favourite keeps the plac
 for (const [layout, stone] of [["Resizable - Classic", (161 << 16) | 61], ["Fixed", (548 << 16) | 66],
   ["Resizable - Modern", (164 << 16) | 54], ["mobile", (601 << 16) | 118]]) {
   test(`the Character Summary tab's right-click options open their page and bring the tab forward (${layout})`, async t => {
-    const f = online(t), sender = f.player.getPacketSender(), scripts = [];
+    const f = online(t), sender = f.player.getPacketSender(), scripts = [], sounds = [];
     t.mock.method(sender, "sendClientScript", (...args) => { scripts.push(args); return sender; });
+    t.mock.method(sender, "sendSound", (id) => { sounds.push(id); return sender; });
+    // rsprox 241/911413 ticks 762, 766 and 768: each option sends the script and the sound.
     for (const [op, tab] of [[3, 1], [4, 2], [2, 0]]) {
-      scripts.length = 0;
+      scripts.length = sounds.length = 0;
       await click(f, stone, op);
       assert.equal(sender.getVarbit(8168), tab);
       assert.ok(scripts.some(([id, side]) => id === 915 && side === 2), "toplevel_sidebutton_switch [2]");
+      assert.deepEqual(sounds, [2266]);
     }
-    scripts.length = 0;
+    scripts.length = sounds.length = 0;
     await click(f, stone, 1);
     assert.ok(!scripts.some(([id]) => id === 915), "the client switches by itself on the first option");
+    assert.deepEqual(sounds, []);
   });
 }
 

@@ -311,7 +311,8 @@ test("Piscatoris tracking assigns the Falconry-side burrows to razor-backed kebb
     assert.deepEqual(sorted(starts), sorted(row.starts), row.creature + " starting burrows");
     assert.deepEqual(sorted(Tracking.data.creatures[row.creature].finals), sorted(row.finals), row.creature + " hiding bushes");
     for (const start of row.starts) {
-      const { player, messages } = actor(t, [[I.NOOSE_WAND, 1]], new core.Location(...start));
+      const { player, messages } = actor(t, [], new core.Location(...start));
+      player.getEquipment().setItem(core.Equipment.WEAPON_SLOT, new core.Item(I.NOOSE_WAND, 1));
       player.getSkillManager().setCurrentLevels(core.Skill.HUNTER, row.level).setMaxLevel(core.Skill.HUNTER, row.level);
       const updates = [];
       t.mock.method(player.getPacketSender(), "sendVarbit", (id, value) => { if (value) updates.push({ id, value }); return player.getPacketSender(); });

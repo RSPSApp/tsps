@@ -1,7 +1,0 @@
-{
-  "item": "Bosses/Grotesque Guardians",
-  "note": "2026-12-23, branch fix/muspah-loot-after-leaving: a player who leaves alive before the loot of the kill falls finds it by the way up to the roof; before, it lay on a tile of the closed room, which nobody can reach. A Slayer key lies with the loot. The Echo's loot, its equipment included, goes there too when the player leaves in the 7 ticks between Dusk (Echo)'s death and the completion, or waits for the next login after a logout; before, it was laid on the roof as that closed, and lost. No recording shows it: ours (docs/npc-drops.md, 'Leaving a private room'). Verified by server/tests/boss-loot-after-leaving.test.cjs. Task statuses unchanged.",
-  "implementedIn": [
-    "server/tests/boss-loot-after-leaving.test.cjs"
-  ]
-}

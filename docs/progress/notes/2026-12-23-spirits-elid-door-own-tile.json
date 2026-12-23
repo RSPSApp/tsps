@@ -1,0 +1,8 @@
+{
+  "item": "Quests/Spirits of the Elid",
+  "note": "2026-12-23, branch fix/elid-door-from-its-own-tile: the ancestral door lets in a player who uses the key from the door's own tile, where recording 3023 clicks Open; it sent them back to the entrance side. Verified by server/tests/spirits-elid-lake-door.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/SpiritsOfTheElid.Quest.js",
+    "server/tests/spirits-elid-lake-door.test.cjs"
+  ]
+}

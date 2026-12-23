@@ -205,6 +205,10 @@ export class HitQueue {
             }
         }
         if (applied.getHitmask() === HitMask.GREEN && applied.getDamage() > 0) this.poisonSplats++;
+        // An ordinary attack marked its target as it resolved (CombatFactory.executeHit); this is the rest of an NPC's hits.
+        if (this.character.isPlayer() && hit.countsAsAttack() && hit.getSource()?.hasFlag?.(CombatFactory.BYSTANDER_FLAG) !== true) {
+            this.character.getCombat().markHeldHit(hit.getSource());
+        }
         hit.notifyApplied(applied.getHealthLost());
         if (hit.isReflected() && applied.getHealthLost() > 0) {
             // "combat:reflected-damage" { target, source, hit, taken }: a rebound that cost its target

@@ -387,7 +387,7 @@ class BorkRoom extends Raid.Room {
         this.burns.delete(player);
         return false;
       }
-      Shared.damageNow(player, DAMAGE.BURN);
+      Shared.damageNow(player, DAMAGE.BURN, "RED", { attack: false });
       return true;
     });
   }

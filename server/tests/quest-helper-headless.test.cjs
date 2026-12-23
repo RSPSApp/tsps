@@ -111,7 +111,7 @@ test('the client result is tapped without changing what the browser receives',as
 function scenePlayer(overrides={}) {
  const at={x:3206,y:3214,z:0,...overrides};
  return {
-  getLocation:()=>({getX:()=>at.x,getY:()=>at.y,getZ:()=>at.z}),getIndex:()=>7,getUsername:()=>'Fixture',
+  getLocation:()=>({getX:()=>at.x,getY:()=>at.y,getZ:()=>at.z}),getIndex:()=>7,getUsername:()=>'Fixture',getWeightKg:()=>12,
   getInventory:()=>({getItems:()=>[{getId:()=>1933,getAmount:()=>1}]}),getEquipment:()=>({getItems:()=>[]}),
   getFrameUpdater:()=>({interfaceTextMap:new Map([[65536,{currentState:'Hello'}]])}),
  };
@@ -139,6 +139,13 @@ test('the snapshot uses the client scene base and the bridge field names',()=>{
  assert.deepEqual(snapshot.skills,{HITPOINTS:{real:10,boosted:10,xp:1154}});
  assert.equal(snapshot.instanceTemplateChunks,undefined);
  assert.equal(snapshot.hintArrowNpcIndex,-1);
+ assert.equal(snapshot.weight,12);
+});
+
+test('a multi-NPC keeps its type id and gives the shown form as its composition',()=>{
+ const shown={...scene(),npcs:[{...scene().npcs[0],shownId:4626}]};
+ const [npc]=collectQuestHelperSnapshot(sceneDeps(()=>shown),scenePlayer()).npcs;
+ assert.deepEqual([npc.id,npc.transformedId],[2,4626]);
 });
 
 test('the scene base always contains the player tile',()=>{

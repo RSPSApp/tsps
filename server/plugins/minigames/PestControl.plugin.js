@@ -922,7 +922,7 @@ class PestControlMatch {
     for (const player of this.players.keys()) {
       if (player.getLocation().getDistance(npc.getLocation()) <= 1) {
         player.getCombat().getHitQueue().addPendingDamage([
-          new HitDamage(5 + Math.floor(Math.random() * 20), HitMask.RED),
+          new HitDamage(5 + Math.floor(Math.random() * 20), HitMask.RED).markAttack(),
         ]);
       }
     }

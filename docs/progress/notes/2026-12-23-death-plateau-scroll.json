@@ -1,0 +1,7 @@
+{
+  "item": "Quests/Death Plateau",
+  "note": "2026-12-23, branch fix/death-plateau-scroll-rsprox-parity: the completion scroll reads \"Some Steel Claws\" and \"Ability to make Claws\", shows the claws at zoom 400 placed at 78,128, and plays jingle 152, as five rsprox.com recordings (revisions 241 to 243, normal worlds) have it: 3fcb0403010546d3b54fd899e04a13cc tick 3867, 8fd9be94da2142159ab9018bb7c331c7 tick 25427, 105a3ef2f012432689795ce221c7ac21 tick 11406, dd5606754e6e443e95fc6a6ff5bd0e10 tick 6412 and 617bcca175814499a883d0959ff2959c tick 3592. Verified by server/tests/death-plateau-scroll.test.cjs. Task statuses are unchanged.",
+  "implementedIn": [
+    "server/tests/death-plateau-scroll.test.cjs"
+  ]
+}

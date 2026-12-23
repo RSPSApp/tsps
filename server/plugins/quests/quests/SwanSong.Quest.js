@@ -102,6 +102,8 @@ module.exports = function registerSwanSongQuest(api) {
   const STAGE_COMPLETE = 190;
 
   const HERMAN_NPC_ID = NpcIdentifiers.HERMAN_CARANOS; // 4291
+  /** The floor of Herman's house on the near side of his desk. The map blocks every tile round him, so nobody can stand next to him. */
+  const HERMANS_ROOM = { minX: 2352, maxX: 2355, minY: 3678, maxY: 3682 };
   const FRANKLIN_NPC_ID = NpcIdentifiers.FRANKLIN_CARANOS; // 4292
   const PAGE_OF_FRANKLIN = "Franklin Caranos";
   const ARNOLD_NPC_ID = NpcIdentifiers.ARNOLD_LYDSPOR; // 4293
@@ -1452,6 +1454,14 @@ module.exports = function registerSwanSongQuest(api) {
     onReward: grantReward,
   });
 
+  // Inside his house Herman is spoken to across the desk; the nearest free tile would be outside, behind the wall.
+  api.onNpcRoute((event) => {
+    const at = event.npcId === HERMAN_NPC_ID ? event.player.getLocation() : null;
+    if (!at || at.getZ() !== 0 || at.getX() < HERMANS_ROOM.minX || at.getX() > HERMANS_ROOM.maxX
+      || at.getY() < HERMANS_ROOM.minY || at.getY() > HERMANS_ROOM.maxY) return;
+    event.range = 5;
+    event.ignoreProjectileClip = true;
+  });
   api.onNpcDialogueVariant(selectVariant);
   api.onNpcDialogueCondition(answerCondition);
   api.onCustomEvent("npc-dialogue:choice", handleChoice);

@@ -15,6 +15,23 @@
     { "role": "spider", "symbol": "xmas26_minion_spider_multi", "x": 3243, "y": 3404, "face": "SOUTH", "wander": 2 },
     { "role": "crab", "symbol": "xmas26_minion_crab_multi", "x": 3207, "y": 3408, "face": "SOUTH", "wander": 2 }
   ],
+  "examines": {
+    "npc": {
+      "xmas26_anti_santa": "Destroyer of Christmas, a little warmer than usual.",
+      "xmas26_child_1": "A little boy who looks like he wants a Christmas present.",
+      "xmas26_child_2": "A little girl who looks like she wants a Christmas present.",
+      "xmas26_child_3": "A little boy who looks like he wants a Christmas present.",
+      "xmas26_child_not_moo": "A little girl who looks like she wants a Christmas present.",
+      "xmas26_child_moo": "A little girl who looks like she wants a Christmas present.",
+      "xmas26_minion_crab": "A frosty crab ready to grab presents with its claws.",
+      "xmas26_minion_spider": "Seems like it would be good at climbing down chimneys to break into joyous houses.",
+      "xmas26_minion_icefiend": "A fiendish commander of Anti-Santa's minions."
+    },
+    "loc": {
+      "xmas26_decoration_box": "Filled with Christmas decorations.",
+      "xmas26_present_box": "Filled with Christmas presents."
+    }
+  },
   "moo": { "text": "Moo!", "ticks": 15 },
   "supplies": {
     "respawn": 100,

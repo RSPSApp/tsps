@@ -377,6 +377,30 @@ test("the event's items read, eat and stay out of the bank", async t => {
   assert.deepEqual([food.heal, food.eatDelay, food.message], [0, 0, "You eat the festive choc chip crunchies. Yum!"]);
 });
 
+test("the event's people and boxes have the Wiki's examine texts", async t => {
+  const f = fixture(t), cache = core.CacheDefinitions, seen = [];
+  t.mock.method(f.player.getPacketSender(), "sendTypedMessage", (type, text) => { seen.push([type, text]); return f.player.getPacketSender(); });
+  const examine = async (kind, symbol) => {
+    await f.connection.dispatch([{ type: kind === "npc" ? "examine_npc" : "examine_object", id: cache.getArchivedId("christmas-2026", kind, symbol) }], true);
+    return seen.pop();
+  };
+  const { NPC_EXAMINE, LOC_EXAMINE } = core.ChatType;
+  for (const [symbol, text] of [["xmas26_anti_santa_coal_sack", "Destroyer of Christmas, a little warmer than usual."],
+    ["xmas26_child_2", "A little girl who looks like she wants a Christmas present."], ["xmas26_child_moo", "A little girl who looks like she wants a Christmas present."],
+    ["xmas26_minion_icefiend_cutscene", "A fiendish commander of Anti-Santa's minions."]]) assert.deepEqual(await examine("npc", symbol), [NPC_EXAMINE, text]);
+  assert.deepEqual(await examine("loc", "xmas26_decoration_box"), [LOC_EXAMINE, "Filled with Christmas decorations."]);
+  assert.deepEqual(await examine("loc", "xmas26_present_box_open"), [LOC_EXAMINE, "Filled with Christmas presents."]);
+  for (const kind of ["npc", "loc"]) for (const row of archive.bundle.definitions.filter(row => row.kind === kind)) {
+    assert.ok(Object.keys(data.examines[kind]).some(name => row.symbol.startsWith(name)), row.symbol);
+  }
+});
+
+test("a child gets no parcel that isn't theirs", async t => {
+  const f = fixture(t, { stage: STAGE.PRESENTS });
+  await talk(f, "felix");
+  assert.deepEqual(f.messages, ["You don't have a present for Felix"]);
+});
+
 test("the inn's Cosy Cat can be petted while the event runs", t => {
   const f = fixture(t), cat = tileObjects(3201, 3424).find(object => /Cosy Cat/.test(core.CacheDefinitions.getObject(object.getId()).name));
   assert.ok(cat, "the event's map has the cat");
@@ -406,6 +430,10 @@ test("the food in the children's houses comes back, and the plate in Angela's ho
     return event.allow;
   };
   assert.equal(take(at(3236, 3413)), false);
+  // Telekinetic Grab asks before it spends its runes.
+  const grab = groundItem => { const event = { player: f.player, groundItem, allow: true }; PM.emitCustomEvent("magic:can-telekinetic-grab", event); return event.allow; };
+  assert.equal(grab(at(3236, 3413)), false);
+  assert.equal(grab(at(3189, 3405)), true);
   assert.equal(take(at(3189, 3405)), true);
   assert.equal(at(3189, 3405), undefined);
   tick(data.supplies.respawn - 1);
@@ -462,6 +490,67 @@ test("a fire on a box's tile holds up that box, not the event", () => {
   tick(10);
   assert.equal(core.ObjectManager.objectsAt(fire.getLocation()).length, 0);
   setWindow(PM, "christmas-2026", true);
+});
+
+test("an official client is sent the objects of the squares it can't load, and has its own back afterwards", t => {
+  const { NativeClientMap } = require("../dist/game/collision/NativeClientMap");
+  const { NATIVE_CLIENT_ATTRIBUTE } = require("../dist/net/protocol/ClientProtocol");
+  const { CacheMaps } = require("../dist/game/cache/CacheMaps");
+  // The scene around Varrock Square, and the client's own objects in it: one per tile, plane and layer.
+  const base = { x: 3168, y: 3384 }, f = fixture(t, {}, new core.Location(3224, 3434, 0)), other = fixture(t);
+  const inScene = ({ x, y }) => x >= base.x && x < base.x + 104 && y >= base.y && y < base.y + 104;
+  const layer = shape => shape <= 3 ? 0 : shape <= 8 ? 1 : shape < 22 ? 2 : 3;
+  const key = object => { const { x, y, z } = object.getLocation(); return [x, y, z, layer(object.getType())].join(); };
+  const own = () => new Map(archive.squares.flatMap(({ region }) => NativeClientMap.objectsOf(region, CacheMaps.getRegion(region).objectData))
+    .filter(object => inScene(object.getLocation())).map(object => [key(object), object.getId()]));
+  const client = own(), sent = [];
+  const sender = f.player.getPacketSender();
+  t.mock.method(sender, "sendObject", object => { client.set(key(object), object.getId()); return sender; });
+  t.mock.method(sender, "sendObjectRemoval", object => { client.delete(key(object)); return sender; });
+  t.mock.method(other.player.getPacketSender(), "sendObject", object => { sent.push(object); return other.player.getPacketSender(); });
+  f.player.setAttribute(NATIVE_CLIENT_ATTRIBUTE, true);
+  Object.assign(f.player.getSession(), { hasReplayedScene: true, replayedSceneBaseX: base.x, replayedSceneBaseY: base.y });
+  t.mock.method(core.World, "getPlayers", () => [f.player, other.player]);
+  t.mock.method(core.World, "forEachNetworkPlayer", visit => [f.player, other.player].forEach(visit));
+
+  const at = (x, y) => new core.Location(x, y, 0), OAK = [3223, 3434], shownAt = ([x, y]) => client.get([x, y, 0, 2].join());
+  const clicked = tile => core.MapObjects.getPrivateArea(f.player, shownAt(tile), at(...tile));
+  const nativeOak = shownAt(OAK);
+  assert.equal(clicked(OAK), null, "the client's own Oak is not on the snowy map");
+  core.ObjectManager.onRegionChange(f.player, base.x, base.y);
+  assert.notEqual(shownAt(OAK), nativeOak);
+  assert.ok(core.ObjectDefinition.forPlayer(clicked(OAK).getId(), f.player).getInteractions().includes("Chop down"));
+  // Everything it can click is there for the server, and everything the server blocks it with is shown.
+  const cache = core.CacheDefinitions;
+  for (const [place, id] of client) {
+    const [x, y, z] = place.split(",").map(Number);
+    if (z !== 0 || !cache.getObject(id).actions?.some(Boolean)) continue;
+    assert.ok(core.MapObjects.get(id, new core.Location(x, y, z), null), cache.getObject(id).name + " at " + place);
+  }
+  assert.ok(cache.getObject(shownAt([3206, 3422])).actions.includes("Search"), "the STASH unit, not the snowy bush on its tile");
+  let solid = 0;
+  for (let x = base.x; x < base.x + 104; x++) for (let y = base.y; y < base.y + 104; y++) for (const object of core.MapObjects.mapObjects.get(core.MapObjects.getHash(x, y, 0)) ?? []) {
+    if (!archive.squares.some(({ region }) => region === core.RegionManager.regionIdForTile(x, y)) || object.getPrivateArea() || layer(object.getType()) === 3) continue;
+    if (cache.getObject(object.getId()).clipType === 0) continue;
+    const stack = core.MapObjects.mapObjects.get(core.MapObjects.getHash(x, y, 0)).filter(each => key(each) === key(object));
+    assert.ok(stack.some(each => each.getId() === client.get(key(object))), cache.getObject(object.getId()).name + " at " + key(object));
+    solid++;
+  }
+  assert.ok(solid > 500);
+
+  // A browser client loads the squares themselves and is sent none of this.
+  core.ObjectManager.onRegionChange(other.player, base.x, base.y);
+  assert.ok(!sent.some(object => key(object) === [...OAK, 0, 2].join()));
+
+  // The square's change reaches a player who is already looking at it, both ways.
+  setWindow(PM, "christmas-2026", false);
+  assert.equal(shownAt(OAK), nativeOak);
+  const native = own();
+  assert.deepEqual([...client].filter(([place, id]) => native.get(place) !== id && place.endsWith(",0,2")), []);
+  assert.deepEqual([...native.keys()].filter(place => !client.has(place)), []);
+  setWindow(PM, "christmas-2026", true);
+  assert.notEqual(shownAt(OAK), nativeOak);
+  assert.ok(clicked(OAK));
 });
 
 test("a tree felled across the change of map comes back as that map's own", t => {

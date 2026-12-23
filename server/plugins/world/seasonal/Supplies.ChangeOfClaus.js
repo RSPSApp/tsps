@@ -26,6 +26,7 @@ function close(api) {
   for (const item of placed.keys()) if (!item.isPendingRemoval()) api.core.ItemOnGroundManager.deregister(item);
   placed.clear();
 }
+/** Answers a take by hand and Telekinetic Grab, which asks before it spends its runes. */
 function refuseFixed(event) {
   const row = placed.get(event.groundItem);
   if (row && row.symbol === FIXED.symbol && row.tile[0] === FIXED.x && row.tile[1] === FIXED.y) event.allow = false;

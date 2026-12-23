@@ -102,7 +102,7 @@ function talkToChild(api, player, npc, role) {
   const state = Progress.read(player), index = CHILDREN.indexOf(role), name = NAMES[role];
   if (Progress.has(state.delivered, index)) return start(api, { player, npc, variant: BOX + "talking-to-" + role + "-again" });
   if (state.stage !== STAGE.PRESENTS || !Progress.holds(api, player, Progress.present(index))) {
-    player.sendMessage(messageText("YmSWRy").replace("[Roland/Felix/Madeline]", name) + ".");
+    player.sendMessage(messageText("YmSWRy").replace("[Roland/Felix/Madeline]", name));
     return true;
   }
   const last = (state.delivered | (1 << index)) === Progress.all(Progress.PRESENTS);

@@ -12,6 +12,8 @@ const Objects = require("./seasonal/Objects.ChangeOfClaus");
 const Cutscene = require("./seasonal/Cutscene.ChangeOfClaus");
 const Rewards = require("./seasonal/Rewards.ChangeOfClaus");
 const Sync = require("./seasonal/Sync.ChangeOfClaus");
+const { registerArchiveExamines } = require("./seasonal/ArchiveExamines");
+const { examines } = require("./seasonal/data/christmas-2026-scene.json");
 
 function open(api) {
   const scene = Scene.open(api), result = scene.handled ? Actors.open(api) : scene;
@@ -59,10 +61,12 @@ module.exports = {
     api.onItemOnNpc(Dialogue.itemOnNpc.bind(null, api));
     api.onBeforeObjectInteraction(Objects.interact.bind(null, api));
     api.onObjectInteraction("<col=ffff00>Cosy Cat</col>", { Pet: Objects.petCat });
+    registerArchiveExamines(api, Progress.BUNDLE, examines);
     api.onNpcDialogueCondition(Dialogue.condition.bind(null, api));
     api.onCustomEvent("npc-dialogue:line", Dialogue.line.bind(null, api));
     api.onCustomEvent("npc-dialogue:action", Dialogue.action.bind(null, api));
     api.onCustomEvent("ground-items:take", Supplies.refuseFixed);
+    api.onCustomEvent("magic:can-telekinetic-grab", Supplies.refuseFixed);
     api.onCustomEvent("ground-items:taken", Supplies.taken.bind(null, api));
     api.onItemAction("Letter from santa", { Read: Items.readLetter.bind(null, api) });
     for (const colour of ["Red", "Yellow", "Blue"]) api.onItemAction(colour + " christmas present", { "Read-tag": Items.readTag.bind(null, api) });

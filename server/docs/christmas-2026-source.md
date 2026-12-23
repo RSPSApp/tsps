@@ -9,9 +9,10 @@ live's release cache (OpenRS2 2806); the end is the Wiki's end date at the same 
 
 Live runs one Christmas event at a time, so the earlier plan to repeat Christmas 2025
 (Christmas Din-Dins) from 10 December 2026 to 7 January 2027 is gone from the calendar.
-Nothing of a player's 2025 progress or rewards changes, `christmas-2025` keeps its 2025 window
-and can still be forced on, and finishing the 2026 event unlocks every earlier Christmas item
-at Diango, the 2025 ones included, as the Wiki says it does.
+Nothing of a player's 2025 progress or rewards changes, and finishing the 2026 event unlocks every
+earlier Christmas item at Diango, the 2025 ones included, as the Wiki says it does.
+`christmas-2025` keeps its 2025 window. It can still be forced on, but only with `christmas-2026`
+forced off first: Din-Dins needs the Blue Moon Inn's usual scenery, which the snowy map replaces.
 
 ## The event
 
@@ -40,9 +41,10 @@ it, so an event that closes and opens again continues where the player was.
 - **Dialogue:** the Wiki's transcript, which `data/definitions/event-dialogues.json` already
   holds. Its text is used unchanged. The one join is Anti-Santa's failsafe line, which the
   transcript splits over two boxes of the same sentence.
-- **Recordings:** the rsprox database's recordings that name this event's NPCs and varbits are
-  all of passers-by at stage 0. They give Anti-Santa's first tile, the children's tiles and
-  wander areas (radius 2) and the snow. None shows a later stage.
+- **Recordings:** the recordings on [rsprox.com](https://rsprox.com) that name this event's NPCs
+  (revision 243, 191 of them on 23 December 2026) are all of passers-by at stage 0. They give
+  Anti-Santa's first tile (such as `13f13180`, `4541e88d`, `906d6a4b`), the children's tiles and
+  wander areas (radius 2; `e0026b10` passes all three) and the snow. None shows a later stage.
 - **Wiki pages** of the event, its NPCs, scenery and items: the other tiles, the lock's word,
   what each item does, the 24-hour rule and the reward list.
 
@@ -90,6 +92,10 @@ or named in the module that uses it.
 - **"Have we met?"**: Anti-Santa takes the "never" branch for everyone, because no save records
   the earlier years' meetings.
 - **The lock** opens with the right word whether or not the player has read the letter.
+- **Finishing** opens the event scroll and names the three items. It plays no jingle and sends no
+  "You've completed" or Diango message, as the 2025 event does here.
+- **The plate in Angela's house** refuses to be taken, by hand or by Telekinetic Grab (Wiki), without
+  a message.
 - **After the event:** a leftover letter or Magic dust stays in the inventory.
 - **An account under 24 hours of play** can finish; the partyhats, santa hats and crackers then
   wait with Anti-Santa until the window closes.
@@ -98,10 +104,12 @@ or named in the module that uses it.
 
 - **Seasonal looks:** the winter outfits live gives about 425 other NPCs for the season.
 - **Two sounds** (13683 and 13684) that this server's cache lacks.
-- **Hitting other players with the wrapping paper**, as its examine text jokes: no recording
-  shows what live does.
-- **Snow in RuneLite:** the RuneLite gateway sends no replacement map squares, so its players
-  see the event's people, boxes and items on Varrock's ordinary ground.
+- **Bonking other players with the wrapping paper.** The
+  [Wiki](https://oldschool.runescape.wiki/w/Wrapping_paper) says whoever wears it can right-click
+  another player to bonk them. It has no option name, animation or message, and no recording shows it.
+- **Snow on the ground in RuneLite:** an official client can't load a replacement map square. It is
+  sent the square's objects instead (`NativeClientMap.ts`), so its players see and use the snowy
+  trees, crates and snowmen, on Varrock's ordinary ground.
 - Cache changes of the same update that belong to other content (enums 1701, 4026 and 4992,
   struct 1783, inventory 637, dbrow 17369).
 
@@ -109,7 +117,7 @@ or named in the module that uses it.
 
 `tests/christmas-2026-event.test.cjs` plays the event from start to finish and covers the calendar,
 the lock, a full inventory, the 24-hour rule, a logout or death in the cutscene, the Diango unlocks,
-the item options, the order of the login packets, and the change of map (walls along the squares'
-borders, a fire on a box's tile, a felled tree). `tests/archived-definition-bytes.test.cjs` and
+the item options, the examine texts, the order of the login packets, and the change of map (walls along
+the squares' borders, a fire on a box's tile, a felled tree, the objects an official client is sent). `tests/archived-definition-bytes.test.cjs` and
 `tests/archived-definition-registry.test.cjs` cover the additions to the cache;
 `ArchivedDefinitionsTest.kt` covers what the RuneLite gateway serves.

@@ -42,8 +42,8 @@ Two rules follow from how clients take them:
 - **Varbits need the archive first.** A browser client drops a varbit it has no definition for.
   Send an event's varbits on `definition-archives:sent { player }`, which fires after a player is
   sent the snapshot (at login and at each change), not on login.
-- **The snapshot is one packet of at most 65,535 bytes.** The additions below and all five
-  events forced on together come to about 64,000. Real windows don't overlap, but weigh a new
+- **The snapshot is one packet of at most 65,535 bytes.** The additions below and the
+  bundles of all five events come to about 64,000. Real windows don't overlap, but weigh a new
   bundle before adding it.
 
 ## Permanent additions to the cache

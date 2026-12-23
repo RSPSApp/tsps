@@ -1201,6 +1201,12 @@ const AXE_PICKUP_VARIANT = "an-axe-fit-for-a-king-talking-to-santiri-again-tryin
       if (event.step) event.step.steps = [];
       return;
     }
+    // The invitation is for a player the director would now accept, not for every delivery.
+    if (DIRECTOR_NPC_IDS.has(npcId) && text.startsWith("Have you ever considered joining") &&
+      (points(player, npcId) < JOIN_POINTS || joined(player))) {
+      event.skip = true;
+      return;
+    }
     applyLineEffects(player, npcId, text);
     const speaker = event.step?.speaker;
     if (speaker?.includes("[company name]")) event.speakerName = fillPlaceholders(player, npcId, speaker);

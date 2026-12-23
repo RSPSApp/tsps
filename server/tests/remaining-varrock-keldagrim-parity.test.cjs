@@ -548,6 +548,10 @@ test('Giant Dwarf director named dispatch handles company3 tasks and join, and d
   task.items.set(itemId, amount);
   h.line(task, N.BLUE_OPAL_DIRECTOR_2, "I've completed your task! Here are your bars!");
   assert.equal(task.attrs.get('quest.giant_dwarf.points'), 92);
+  const invitation = 'Have you ever considered joining the [company name], [player name]? You would truly make a marvelous member.';
+  assert.equal(h.line(task, N.BLUE_OPAL_DIRECTOR_2, invitation).skip, true, 'no invitation the director would then refuse');
+  task.attrs.set('quest.giant_dwarf.points', 100);
+  assert.notEqual(h.line(task, N.BLUE_OPAL_DIRECTOR_2, invitation).skip, true, 'invited at 100 points');
 
   const join = player(); h.quest.setStage(join, 30);
   join.attrs.set('quest.giant_dwarf.company', 3);

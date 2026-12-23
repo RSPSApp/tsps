@@ -23,6 +23,9 @@ module.exports = function registerMurderMysteryQuest(api) {
     STAGES, VARPS, PAGE, ATTRIBUTES, EVIDENCE, POISON, NPCS, SERVANTS, SUSPECTS, MESSAGE_STEPS, MESSAGE_VARIANT, STEPS,
   } = require("../murdermystery/State.MurderMystery");
   const { journal } = require("../murdermystery/Journal.MurderMystery");
+  // The chat animation live sends with each line, by speaker and words: six public rsprox.com recordings
+  // (docs/quests/murder-mystery/README.md, "Chat heads"), which agree on every line they show.
+  const CHATHEADS = require("../data/murder-mystery-chatheads.json");
 
   const GUARDS = new Set([NPCS.GUARD, NPCS.HOUSE_GUARD]);
   const SERVANT_FRAGMENT = new Map(SERVANTS);
@@ -228,6 +231,14 @@ module.exports = function registerMurderMysteryQuest(api) {
     notice.direct = true;
   }
 
+  /** Only on this quest's page: other guards say "Thanks a lot!" and players ask "What's going on here?" elsewhere. */
+  function setRecordedHead(event) {
+    const { playing, step, definition } = event;
+    if (playing?.page !== PAGE) return;
+    const lines = typeof step.player === "string" ? CHATHEADS.player : CHATHEADS[step.speaker ?? definition?.getName?.()];
+    event.expression = lines?.[step.player ?? step.npc ?? step.text] ?? event.expression;
+  }
+
   function handleLogin({ player }) {
     refreshQuestList(player);
     sendMurdererVarp(player);
@@ -264,6 +275,7 @@ module.exports = function registerMurderMysteryQuest(api) {
   api.onNpcFirstClick(MANSION_MULTIS, talkInMansion);
   api.onCustomEvent("npc-dialogue:hook", startQuest);
   api.onCustomEvent("npc-dialogue:action", handleAction);
+  api.onCustomEvent("npc-dialogue:line", setRecordedHead);
   api.onCustomEvent("npc-dialogue:menu", evidenceMenu);
   api.onPlayerLogin(handleLogin);
   api.onCustomEvent("player:bootstrap-complete", handleBootstrap);

@@ -1,0 +1,4 @@
+{
+  "item": "Quests/Murder Mystery",
+  "note": "2026-12-22, branch fix/murder-mystery-chat-heads-rsprox-parity: the quest's recorded lines carry the chat animations live sends, as six rsprox.com recordings (revisions 241 to 243, normal worlds; Carol, David or Frank the murderer) have them. Inferred: the guard's naming of Anna, Bob or Elizabeth, and a recorded line in a talk no public recording shows. Verified by server/tests/murder-mystery-chat-heads.test.cjs. Existing task statuses unchanged."
+}

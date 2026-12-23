@@ -160,7 +160,7 @@ Item data (`item-gameplay.json`) is still per id: `tests/cosmetic-weapon-special
 Some forms have an animation of their own, because an animation can draw the held weapon itself (`replaceheldright`):
 
 - the ornamented godswords' specials: 7645, 7643, 7641 and 7639, one above the plain sword's (cache `ags/bgs/sgs/zgs_special_ornate_player`; Wiki, Armadyl godsword (or), Changes);
-- the Blazing blowpipe's shot: 10656 (rsprox 243/930004, tick 112).
+- the Blazing blowpipe's shot: 10656 (cache `snakeboss_blowpipe_attack_ornament`; a live recording has a player shooting with it).
 
 Not done: the Rune crossbow (or) and the Heavy ballista (or) have animations in the cache too (`human_xbows_league03_attack`, `ballista02_attack` and `ballista02_special_attack`). No recording was found of a player using them, so both still play the plain weapon's.
 

@@ -55,10 +55,9 @@ function behaviour(id) {
 /** The differences the game itself has: form -> what differs. */
 const OWN = {
   "Dragon kiteshield (g)": ["bonuses"], // Wiki: Ranged attack -2, the plain one's is -3
-  "Soulreaper axe (o)": ["bonuses"], // the cache's own params: strength 125, the plain one's is 121
   "Rune crossbow (or)": ["stance"], // human_xbows_league03_*
   "Heavy ballista (or)": ["stance"], // ballista02_ready
-  "Blazing blowpipe": ["swing"], // snakeboss_blowpipe_attack_ornament (rsprox 243/930004 tick 112)
+  "Blazing blowpipe": ["swing"], // snakeboss_blowpipe_attack_ornament, seen in a live recording
 };
 /** Not looked into here: the gilded skirt's stance has no effect while a weapon or nothing is held. */
 const NOT_FOUGHT_WITH = { "Dragon plateskirt (g)": ["stance"] };

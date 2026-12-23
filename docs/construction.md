@@ -320,7 +320,11 @@ the generic Ladders plugin's `ladders:climb`, which otherwise claims every Climb
   [Beaten book](https://oldschool.runescape.wiki/w/Beaten_book) become recoverable only after
   The Dig Site, The Grand Tree and Elemental Workshop II respectively. Both the displayed
   found state and Take enforce these requirements, including for older premature saved flags;
-  acquisition history itself is retained. Original recovery sources remain separate, including
+  acquisition history itself is retained. Two books need no acquisition: the
+  [Construction guide](https://oldschool.runescape.wiki/w/Construction_guide?oldid=15282398) is in
+  every house's bookcase, and the
+  [Embalming manual](https://oldschool.runescape.wiki/w/Embalming_manual?oldid=15282364) is there
+  once Icthlarin's Little Helper is complete. Original recovery sources remain separate, including
   the Exam Centre. These three requirements do not constitute an audit of every catalog entry.
   Grand Exchange collection uses its committed receipt event, since it stages items on a copy
   before replacing the inventory or bank contents. A failed collection discovers nothing.
@@ -486,6 +490,11 @@ Puppies aren't extras (Wiki: Dog), so nothing happens when one is used. Pick-up 
 rock emits `construction:menagerie-pet-picked-up`, which completes the Fremennik Diary's "Pick up
 your Pet Rock from your POH Menagerie" (Wiki: "use your pet rock on a pet house, then retrieve it
 off the ground").
+
+While any pet is stored, neither menagerie room can be removed (a doorway, the house viewer or
+stairs): "You must remove all pets from the room before removing the room itself." (2793, rev 229,
+tick 62). Nor can the pet house: "You can't remove the pet house while there are pets in it." (2779
+tick 1122, 2793 tick 94). Both are message boxes before any question.
 
 With no pet house built, a pet used on other menagerie furniture gets "There does not appear to
 be a pet house to store pets in this house." (2777 ticks 3172-3173). Ours: "Your menagerie can't

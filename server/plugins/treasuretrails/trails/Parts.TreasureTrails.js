@@ -15,6 +15,19 @@ const { playDig } = require("./Dig.TreasureTrails");
 const { byName } = require("./Tiers.TreasureTrails");
 const PASS = ["treasure-trails-master", "treasure-trails-master-with-inventory-space-available"];
 const NO_SPACE = "Hey, I have something for you but you don't have any space for it!";
+// Chathead sequences, by their cache names.
+const CHATHAP1 = 567, CHATHAP2 = 568, CHATSHOCK1 = 571, CHATNEU1 = 588;
+const HERE_YOU_GO = "Here you go.";
+// The hand-over lines' recorded chatheads. "Here you go." has 567 from all six givers recorded (Robin, Juna, Wizard
+// Cromperty, Logosia, Ewesey, Laidee Gnonock); for the others it is inferred. Then each NPC's own words by its name.
+// `npc` is the recorded wording where the transcript's differs.
+const RECORDED = {
+  [HERE_YOU_GO]: { animation: CHATHAP1 }, // rsprox 3929 ticks 1974, 2072 and 2183; 3931 ticks 138, 206, 2350, 3088 and 3175
+  "Robin": { "As THE Master Bowman, I am most impressed by your equipment, peasant.": { animation: CHATHAP2 } }, // 3929 tick 2069
+  "Juna": { "Your dedication to balance is astounding adventurer.": { animation: CHATNEU1 } }, // 3929 tick 2187
+  "Wizard Cromperty": { "Your magical prowess... it is most impressive.": { animation: CHATHAP1 } }, // 3931 tick 142
+  "Laidee Gnonock": { "Your gear is adequate, I'm impressed.": { npc: "Your gear is adequate. I'm impressed.", animation: CHATSHOCK1 } }, // 3931 tick 3177
+};
 const HANDED = "You are handed a torn part of a clue scroll.";
 const FOUND = "You find a torn part of a clue scroll.";
 const ALREADY_FOUND = "You distinctly remember already finding a torn clue scroll part here and there isn't another one to take.";
@@ -146,7 +159,13 @@ function handOverLines(steps) {
     if (step.type === "message" && /torn/i.test(step.text ?? "")) handed = true;
     else if (typeof step.npc === "string") (handed ? after : before).push({ npc: step.npc });
   }
-  return before.length || after.length ? { before, after } : { before: [{ npc: "Here you go." }], after: [] };
+  return before.length || after.length ? { before, after } : { before: [{ npc: HERE_YOU_GO }], after: [] };
+}
+
+/** A hand-over line with its recorded wording and chathead, where one is known. */
+function recorded(line, npcId) {
+  const name = core.CacheDefinitions.getNpc(npcId)?.name;
+  return { ...line, ...(line.npc === HERE_YOU_GO ? RECORDED[HERE_YOU_GO] : RECORDED[name]?.[line.npc]) };
 }
 
 function speaker(npcId) {
@@ -159,9 +178,11 @@ function handOver(player, npc, npcId, found) {
     Dialogue.play(player, speaker(npcId), [{ npc: NO_SPACE }]);
     return;
   }
-  const steps = npc ? (rule.pass ? Dialogue.transcript(player, npc, npcId, rule.pass) : PASS.map(variant => Dialogue.transcript(player, npc, npcId, variant)).find(Boolean)) : null;
+  const id = speaker(npcId);
+  const steps = rule.pass ? Dialogue.transcript(player, npc, id, rule.pass) : PASS.map(variant => Dialogue.transcript(player, npc, id, variant)).find(Boolean);
   const { before, after } = handOverLines(steps);
-  Dialogue.playHandOver(player, speaker(npcId), before, () => give(player, found), partIds()[found.index], HANDED, after);
+  const live = lines => lines.map(line => recorded(line, id));
+  Dialogue.playHandOver(player, id, live(before), () => give(player, found), partIds()[found.index], HANDED, live(after));
 }
 
 function talk(event) {

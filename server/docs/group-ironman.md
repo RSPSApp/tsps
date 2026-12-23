@@ -50,12 +50,12 @@ Node's portal to the mainland, or picks Ranked after leaving a group.
 ## Hardcore lives (Hardcore)
 
 A formed Hardcore group has a life per member it was formed with. A member's dangerous death
-costs one; so does a death in an activity that is safe for others but not for Hardcore groups
+costs one (`groupDangerous` on `player:died`; [ironman.md](../../docs/ironman.md)); so does a death in an activity that is safe for others but not for Hardcore groups
 (`hardcoreUnsafeAreas`: matched by the plugin that owns the area died in, which `player:died` carries), and a member leaving or being
 removed. The members online are told. At none the group is a ranked Group Ironman group, its
 members Group Ironmen. Nightmare Zone counts. The Camelot training room (Knight Waves) and the PvM
-Arena don't exist here; a death in Lunar Diplomacy's Dream World is an ordinary one here (no safe
-death there), so it costs a life already.
+Arena don't exist here; Lunar Diplomacy's Dream World, safe for a Hardcore Ironman, answers for itself that it
+costs a group a life (`player:death-dangerous`).
 
 The Ring of Life's effect, and the Defence and max capes', works for a Hardcore Group Ironman in
 the minigames the update of 2 March 2022 lists, where teleports are otherwise refused: the Fight

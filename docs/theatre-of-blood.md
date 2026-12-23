@@ -241,6 +241,7 @@ A barrier of a room the party has already left lets anyone through, and Verzik's
 - Back in the jail with nobody left fighting, the wipe follows (ours).
 - While the raid runs, the party details screen can only remove a member who hasn't gone in, and its buttons leave the raid's HUD in place.
 - A wipe waits for a death still under way to finish (ours).
+- A death ends Hardcore Ironman status whether or not the party goes on to win, in Entry Mode too (Wiki); see [ironman.md](ironman.md).
 
 **Teleports** are blocked, except for spectators and by escape crystal.
 

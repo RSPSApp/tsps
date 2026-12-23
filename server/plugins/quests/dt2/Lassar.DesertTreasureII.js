@@ -175,9 +175,12 @@ module.exports = function registerLassar(api, ctx) {
     sound(p, 3952);
     minimap(p, true);
     freeze(p, true);
+    // Teleported out or dead meanwhile: the puddle does not take them, and the screen, minimap and movement are given back.
+    let here = onTheWay(p);
     nextTicks(p, 1, () => {
-      if (died(p)) return;
+      if (!here()) return;
       p.moveTo(new core.Location(destination[0], destination[1], 0));
+      here = onTheWay(p);
       const state = update(p, { ...patch, inShadow: toShadow });
       shadowLeftAt.delete(p);
       if (!toShadow) shadowLeftAt.set(p, now());
@@ -190,8 +193,8 @@ module.exports = function registerLassar(api, ctx) {
     });
     nextTicks(p, 4, () => {
       switching.delete(p);
-      if (toShadow) showQuestHud(p);
-      else sender(p).closeSubInterface?.(OVERLAY);
+      if (toShadow && here()) showQuestHud(p);
+      else if ([undefined, TRANSITION].includes(sender(p).getSubInterfaceAt?.(OVERLAY)?.groupId)) sender(p).closeSubInterface?.(OVERLAY);
     });
   }
   const FRAGMENTS = () => [I.BLACKSTONE_FRAGMENT, I.BLACKSTONE_FRAGMENT_2, I.BLACKSTONE_FRAGMENT_3];
@@ -1026,6 +1029,10 @@ module.exports = function registerLassar(api, ctx) {
     sender(p).sendSubInterface?.(OVERLAY, SANITY_HUD, 1);
     questHud.add(p);
   }
+  /** A login in the Shadow Realm, once the client has its game frame. Inferred: no recording logs in there. */
+  function onBootstrap({ player: p }) {
+    if (p && inChapter(p) && stateOf(p).inShadow && inLassar(tileOf(p.getLocation())) && !inside(p)) showQuestHud(p);
+  }
   function closeQuestHud(p) {
     if (!questHud.delete(p) || inside(p)) return;
     if ((sender(p).getSubInterfaceAt?.(OVERLAY)?.groupId ?? SANITY_HUD) === SANITY_HUD) sender(p).closeSubInterface?.(OVERLAY);
@@ -1312,6 +1319,7 @@ module.exports = function registerLassar(api, ctx) {
   api.onCustomEvent("ground-items:taken", pickUp);
   api.onCanEquip?.(blockRing);
   api.onPlayerLogout?.(onLogout);
+  api.onCustomEvent("player:bootstrap-complete", onBootstrap);
 
   return {
     returnLost, handleObject, handleItemAction, handleItemOnObject, handleItemOnItem, process, syncScene, clearLocs,

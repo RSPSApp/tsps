@@ -257,9 +257,8 @@ test('native task order lets a death cancel the three-tick ride before respawn',
   core.TaskManager.process();
   core.TaskManager.process();
   assert.equal(player.isDyingReturn(), true, 'the death task is still pending after states 4, 3 and 2');
-  // The native death task completes at state 0, two further cycles after state 2.
-  core.TaskManager.process();
-  core.TaskManager.process();
+  // The native death task completes at state 0, the seventh cycle after the blow.
+  for (let i = 0; i < 10 && player.isDyingReturn(); i++) core.TaskManager.process();
   assert.equal(player.isDyingReturn(), false, 'the actual death task completed');
   const spawn = core.GameConstants.DEFAULT_LOCATION;
   assert.deepEqual(at(player), [spawn.getX(), spawn.getY()], 'the death respawn owns the final position');

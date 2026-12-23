@@ -438,6 +438,29 @@ module.exports = function registerTaleOfTheRighteousQuest(api) {
     caveEncounters.set(player, { lizard });
   }
 
+  const ObstacleRunner = require("../../skills/agility/ObstacleRunner.Agility");
+  ObstacleRunner.init(api);
+  /**
+   * The magic gate's two columns, and the tiles beside it to the north and the south. GATE_NORTH_TILE is on the altar's
+   * side, the south: the north end of the altar's room.
+   */
+  const GATE = { minX: GATE_NORTH_TILE.x, maxX: 1172, north: 9948, south: GATE_NORTH_TILE.y };
+  const BUSY_VARBIT = 12393;
+  const WALK = 1;
+
+  /** The player is walked through the gate, either way, from the tick after the click on it. */
+  function walkThroughGate(player) {
+    if (ObstacleRunner.isBusy(player)) return;
+    const at = player.getLocation();
+    const x = Math.min(Math.max(at.getX(), GATE.minX), GATE.maxX);
+    const y = at.getY() >= GATE.north ? GATE.south : GATE.north;
+    ObstacleRunner.run({ player }, [
+      { wait: 1 },
+      { varbit: [BUSY_VARBIT, 1] },
+      { walk: [[x, y]], traversalType: WALK },
+    ], { onFinish: () => player.getPacketSender().sendVarbit(BUSY_VARBIT, 0) });
+  }
+
   function clearCaveNpcs(player) {
     const tracked = caveEncounters.get(player);
     if (!tracked) return;
@@ -558,7 +581,7 @@ module.exports = function registerTaleOfTheRighteousQuest(api) {
         return;
       case MAGIC_GATE_OBJECT_ID:
         event.handled = true;
-        if (quest.getStage(player) >= STAGE_LIZARD_KILLED) moveTo(player, GATE_NORTH_TILE);
+        if (quest.getStage(player) >= STAGE_LIZARD_KILLED) walkThroughGate(player);
         else ensureCaveNpcs(player);
         return;
       case CAVE_ROPE_OBJECT_ID:

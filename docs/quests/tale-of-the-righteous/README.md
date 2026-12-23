@@ -19,6 +19,27 @@ No native playthrough recorded; natural completion pending.
 
 None recorded.
 
+## Public recordings: the temple's magic gate
+
+Six recordings (normal worlds, revision 243) go through the gate (32507) nine times, and agree. The player walks up to it, stands for one
+tick, and is then walked three tiles through it, a tile a tick, in the column they stood in; `busy` (12393) is on from the first of those
+tiles to the tick after the last. It works both ways.
+
+| | way | at the gate | through it |
+| --- | --- | --- | --- |
+| [44d8e050](https://rsprox.com/recordings/44d8e050b28d435994838b4c3f8d6dbf/?from=1408&to=1420#t1414) | south | t1412, 1172,9948 | t1414-1416, to 1172,9945 |
+| [44d8e050](https://rsprox.com/recordings/44d8e050b28d435994838b4c3f8d6dbf/?from=1460&to=1471#t1465) | north | t1463, 1171,9945 | t1465-1467, to 1171,9948 |
+| [44d8e050](https://rsprox.com/recordings/44d8e050b28d435994838b4c3f8d6dbf/?from=1669&to=1680#t1674) | south | t1672, 1172,9948 | t1674-1676, to 1172,9945 |
+| [4489e72b](https://rsprox.com/recordings/4489e72b748545f59b1bfe4957adf49f/?from=3052&to=3064#t3058) | south | t3056, 1172,9948 | t3058-3060, to 1172,9945 |
+| [4489e72b](https://rsprox.com/recordings/4489e72b748545f59b1bfe4957adf49f/?from=3101&to=3112#t3107) | north | t3105, 1172,9945 | t3107-3109, to 1172,9948 |
+| [2cb95ba6](https://rsprox.com/recordings/2cb95ba6b64e4410b2a93b7bb350556b/?from=2068&to=2079#t2074) | south | t2072, 1172,9948 | t2074-2076, to 1172,9945 |
+| [d5c9e001](https://rsprox.com/recordings/d5c9e001d17c4dc9b85964168fe95575/?from=179&to=190#t185) | south | t183, 1171,9948 | t185-187, to 1171,9945 |
+| [a03a176f](https://rsprox.com/recordings/a03a176f822a44968f20fea5886ba882/?from=189&to=200#t195) | south | t193, 1172,9948 | t195-197, to 1172,9945 |
+| [a4194b0c](https://rsprox.com/recordings/a4194b0ce5594b41a2879c8973cdca86/?from=197&to=208#t203) | south | t201, 1172,9948 | t203-205, to 1172,9945 |
+
+All nine times the player had just walked up; one already standing there starts on the tick after the click (inferred). No public recording clicks the
+gate while the lizardman lives: it stays shut without a message, as before. Covered by `server/tests/tale-of-the-righteous-gate.test.cjs`.
+
 ## Runs
 
 No run yet. Tracked in issue [#728](https://github.com/RSPSApp/tsps/issues/728) active (q111); PRs: [#1172](https://github.com/RSPSApp/tsps/pull/1172).

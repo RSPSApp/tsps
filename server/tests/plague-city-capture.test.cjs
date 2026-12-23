@@ -148,6 +148,7 @@ test("the grill: pull, then rope; the rope's box comes a tick after the tie", (t
   assert.equal(messages.includes("The grill is too secure. You can't pull it off alone."), false, "a message box, not chat");
   player.getDialogueManager().reset();
   assert.equal(itemOnObject(player, I.ROPE, 11422, 2514, 9739), true);
+  tick(4);
   assert.equal(quest.getStage(player), 9);
   assert.equal(player.getInventory().getAmount(I.ROPE), 0);
   assert.equal(varbits.get(1787), 1);
@@ -163,9 +164,7 @@ test("Edmond's pull ends the transcript and plays the scene; the pipe opens at i
   tick(10);
   const current = box(player);
   assert.ok(current, "Edmond's advice after the pull");
-  player.getDialogueManager().advance?.();
-  player.getDialogueManager().advance?.();
-  tick(4);
+  tick(22);
   assert.equal(quest.getStage(player), 10);
   assert.equal(varbits.get(1787), 2);
   assert.deepEqual(at(player), [2514, 9740, 0], "back in the real sewer at the pipe (tick 301)");

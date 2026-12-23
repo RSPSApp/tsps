@@ -136,10 +136,13 @@ test('water and barrel handlers leave unrelated objects and missing supplies alo
 test('grill requires attempted opening before accepting one rope and publishes native rope/removed morphs', () => {
  const {player,inv,vars}=fixture(8),I=core.ItemIdentifiers,O=core.ObjectIdentifiers,location={x:2514,y:9739,z:0};
  give(inv,I.ROPE);
+ player.setRegistered(true);player.setLocation(new core.Location(2514,9740,0));
+ const ticks=n=>{while(n--)core.TaskManager.process();};
  // The pre-attempt branch starts the existing transcript; isolate the actual opening and accepted handover here.
  named.get('Grill').Open({player,objectId:11422,location});
- assert.equal(vars.get(1786),1);
- itemOnObject({player,itemId:I.ROPE,objectId:11422,location});
+ ticks(1);assert.equal(vars.get(1786),1);
+ itemOnObject({player,itemId:I.ROPE,objectId:11422,location});assert.equal(quest.getStage(player),8);
+ ticks(3);
  assert.equal(quest.getStage(player),9);assert.equal(inv.getAmount(I.ROPE),0);assert.equal(vars.get(1787),1);
  itemOnObject({player,itemId:I.ROPE,objectId:11422,location});assert.equal(quest.getStage(player),9);
  // The pull is Edmond's scene now (capture ticks 268-301); the stage moves at its end.

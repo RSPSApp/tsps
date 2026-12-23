@@ -10,8 +10,9 @@ import java.util.logging.Logger
  *
  * The opcode table follows tsps's ObjType decoder for revision 241, plus the legacy u16 model
  * opcodes of archived obj types; every opcode is consumed so the fields after it decode correctly.
+ * [archived] holds the items tsps adds to the cache or changes in it ([ArchivedDefinitions]).
  */
-class ObjTypes(private val cache: Cache) {
+class ObjTypes(private val cache: Cache, private val archived: () -> Map<Int, ObjType> = { emptyMap() }) {
     class ObjType(val wearpos: Int, val wearpos2: Int, val wearpos3: Int)
 
     private val types = ConcurrentHashMap<Int, ObjType>()
@@ -19,33 +20,33 @@ class ObjTypes(private val cache: Cache) {
     /** Every obj's config, split out of its group once. */
     private val files: Map<Int, ByteArray> by lazy { cache.files(CONFIG_ARCHIVE, OBJ_GROUP) }
 
-    operator fun get(id: Int): ObjType = types.computeIfAbsent(id, ::load)
+    operator fun get(id: Int): ObjType = archived()[id] ?: types.computeIfAbsent(id, ::load)
 
     private fun load(id: Int): ObjType {
         val data = files[id] ?: return NONE
         return try {
-            decode(ByteBuffer.wrap(data))
+            decode(data)
         } catch (e: RuntimeException) {
             log.warning("obj $id: ${e.message}")
             NONE
         }
     }
 
-    private fun decode(buffer: ByteBuffer): ObjType {
-        var wearpos = -1
-        var wearpos2 = -1
-        var wearpos3 = -1
-        walk(buffer) { opcode, segment ->
-            when (opcode) {
-                13 -> wearpos = segment[1].toInt() and 0xFF
-                14 -> wearpos2 = segment[1].toInt() and 0xFF
-                27 -> wearpos3 = segment[1].toInt() and 0xFF
-            }
-        }
-        return ObjType(wearpos, wearpos2, wearpos3)
-    }
-
     internal companion object {
+        fun decode(data: ByteArray): ObjType {
+            var wearpos = -1
+            var wearpos2 = -1
+            var wearpos3 = -1
+            walk(ByteBuffer.wrap(data)) { opcode, segment ->
+                when (opcode) {
+                    13 -> wearpos = segment[1].toInt() and 0xFF
+                    14 -> wearpos2 = segment[1].toInt() and 0xFF
+                    27 -> wearpos3 = segment[1].toInt() and 0xFF
+                }
+            }
+            return ObjType(wearpos, wearpos2, wearpos3)
+        }
+
         /**
          * Walks a whole config to its terminator, handing each opcode and its bytes to [visit]; throws
          * on an unknown opcode or bytes after the terminator, so a bad table can't misread a field.

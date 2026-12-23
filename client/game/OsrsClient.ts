@@ -1471,6 +1471,7 @@ export class OsrsClient {
         });
         this.clientScripts = new ClientScriptLoader({
             getCacheSystem: () => this.cacheSystem,
+            getArchivedScript: (id) => this.loaderFactory?.getArchivedFile?.("script", id),
         });
         this.chatTextMetrics = new ChatTextMetrics({
             getCacheSystem: () => this.cacheSystem,
@@ -2077,7 +2078,7 @@ export class OsrsClient {
             npcTypeLoader: this.npcTypeLoader,
             locTypeLoader: this.locTypeLoader,
             mapElementTypeLoader: this.mapElementTypeLoader,
-            dbRepository: new DbRepository(this.cacheSystem),
+            dbRepository: new DbRepository(this.cacheSystem, () => this.loaderFactory.getArchivedDbRows?.()),
             // Stat functions - read from skillsMap populated by server
             getStatLevel: (skillId: number) => {
                 const skill = self.skillsMap.get(skillId);

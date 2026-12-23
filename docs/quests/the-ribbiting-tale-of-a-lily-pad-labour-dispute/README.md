@@ -27,6 +27,11 @@ stay on the Wiki transcript.
 
 ## Findings
 
+- **fixed** The completion scroll played jingle 238, showed no item and worded its rewards its own way. Live
+  plays 154 and shows the orange (zoom 400, at 78,128) over "1 Quest Point", "Access to a new Hardwood", "Farming
+  Patch" and "2,000 Woodcutting XP" (rsprox.com 00f9e47ab3884a55b2c1fd82c66653b4 tick 1368,
+  5c233a3a07df4e2fa5e7d38ec2bddf4c tick 1306, ebad4536d9a847b387ba6cc5a537950c tick 5516,
+  1cd8a386473d4f2b84efdddabdd26aea tick 8705).
 - **open** The recorded wording differs from the Wiki transcript the dialogue is generated from:
   "Well," with a comma in about twenty lines ("Well, provided that doesn't happen", "Well, I had a
   chat with them"), "Cuthbert." in place of "Cuthbert?", "This is a dark day" in place of "This is

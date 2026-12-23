@@ -221,6 +221,8 @@ bit and 1 in 200, which a listener may unlock or shorten; the toggle-off always 
 - **XP:** a monster's hitpoints in Slayer XP.
 - **Shared by two players** (Wiki, Slayer/Experience table): half the XP goes to the player who dealt the most
   damage and half to the one who attacked last, each rounded down to one decimal; one who did both gets it all.
+  Recordings agree: half the XP and one kill off the task for the last hit without the loot (rsprox 922948 tick 7867)
+  and for a player who got the loot (900105 tick 18241).
   - **Attacked last** is the last attack made, not the last to land: a 0 counts, also while another player's arrow is
     still in the air. Burns, poison, recoil and thralls are no attack. `Combat.getLastToAttack`, sent with the death
     event as `lastToAttack`. Like damage, an attack counts for 60 seconds, and until its player leaves the world (ours).

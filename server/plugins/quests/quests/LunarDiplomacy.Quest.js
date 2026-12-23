@@ -63,8 +63,8 @@
  *  - The Pirate's Cove jinx symbols can be rubbed from any cannon/wallchart/chest/
  *    support/crate on either ship deck, one symbol per object; the wiki's exact
  *    five tiles are not enforced.
- *  - The "no Seal of Passage" teleport-off-Lunar-Isle rule and the boat cutscenes
- *    are not played. The Astral Altar's permission refusals and its post-quest
+ *  - The Moon Clan's rule for a player without the seal is world/MoonClanSeal.plugin.js.
+ *  - The Astral Altar's permission refusals and its post-quest
  *    Lunar/Standard spellbook toggle are handled.
  *  - Crew members the wiki gives no "before setting sail" variant fall back to
  *    their "after sailing in a circle" lines while the ship is still at
@@ -1543,10 +1543,7 @@ module.exports = function registerLunarDiplomacyQuest(api) {
         return;
       case "szE3tO":
         if (!BENTLEY_IDS.has(npcId) || stageOf(player) < STAGE_LUNAR_ISLE) return;
-        if (!hasSeal(player)) {
-          reject(player, "Captain Bentley will not sail without a Seal of Passage.");
-          return;
-        }
+        // Only the first crossing needs the seal: rsprox 227/01754 t3932 sails without one.
         if (!inShipBox(npcLocation) || !nearTile(npcLocation, PIRATES_COVE_DOCKS, 40)) return;
         event.handled = true;
         ferry(player, "lunar-isle", LUNAR_ISLE_DOCKS);

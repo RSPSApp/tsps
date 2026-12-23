@@ -1,0 +1,9 @@
+{
+  "item": "Quests/Lunar Diplomacy",
+  "note": "2026-12-23, branch fix/bentley-seal-and-quest-trips: Captain Bentley's trips after his first crossing go without a Seal of Passage (rsprox 227/01754 t3932). On Lunar Isle and in Baba Yaga's house the Moon Clan asks a player without the seal what they are doing there and sends them back to Rellekka (227/01754 t4022, 227/910352 t4216; Wiki: Seal of Passage), except after the elite Fremennik Diary. Verified by server/tests/moon-clan-seal.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/LunarDiplomacy.Quest.js",
+    "server/plugins/world/MoonClanSeal.plugin.js",
+    "server/tests/moon-clan-seal.test.cjs"
+  ]
+}

@@ -1049,6 +1049,7 @@
     "12080": {"name": "Phantom Muspah", "anims": {"attack": -1, "block": -1, "death": 9941}, "deathTicks": 5, "respawn": 0},
     "12082": {"name": "Phantom Muspah", "anims": {"attack": -1, "block": -1, "death": 9941}, "deathTicks": 5, "respawn": 0},
     "12083": {"name": "Lightning cloud", "anims": {"attack": -1, "block": -1, "death": -1}, "respawn": 0},
+    "12204": {"name": "The Whisperer", "deathTicks": 6, "$comment": "Her kill count and loot come 6 ticks after the death animation in the recorded kills (rsprox 3281 ticks 5845 and 5851; Desert Treasure II's in 1703, 16245 and 16251). The captured 5 is the tick the player leaves the Shadow Realm and loses sight of her"},
     "12223": {"name": "Vardorvis", "anims": {"attack": 10340, "block": -1, "death": 10346, "spawn": 10345}, "deathTicks": 4, "respawn": 0},
     "12328": {"name": "The Forsaken Assassin", "projectile": 12, "projectileArc": {"startHeight": 43, "endHeight": 36, "angle": 12, "progress": 32}, "$comment": "Desert Treasure II final fight: mithril_arrow_travel at 43 -> 36 (quarter units), angle 12, progress 32 (rsprox_transcripts/226/01703.txt, 10 shots)"},
     "12596": {"name": "Branda the Fire Queen", "anims": {"attack": 11974, "block": -1, "death": 11990}, "deathTicks": 1},

@@ -629,8 +629,8 @@ function decrementAmmo(player, pos, amount, delayTicks = 0, target) {
   const dropChance = 80 - PluginManager.rangedAmmoRecovery(player);
   // Content may keep some shots out of the roll altogether (a league relic), as the core asks for
   // worn ammunition. `extra`: shots given back on top (Demonic Pacts' Regenerate),
-  // added to the same stack.
-  const saving = { player, target, itemId: ammoId, amount, saved: 0, extra: 0 };
+  // added to the same stack. `ownSpending`: this handler claims the shot, so no other is asked for it.
+  const saving = { player, target, itemId: ammoId, amount, saved: 0, extra: 0, ownSpending: true };
   pluginApi.emitCustomEvent("ranged:ammo-saving", saving);
   const rolled = amount - Math.min(amount, Math.max(0, saving.saved | 0));
   const extra = Math.max(0, saving.extra | 0);

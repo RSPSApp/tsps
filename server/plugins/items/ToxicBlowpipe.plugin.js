@@ -685,8 +685,11 @@ function dartSaved(player, blowpipeItem) {
   return (saving.saved | 0) > 0;
 }
 
-/** A scaled pipe's dart, apart from its scales: content may save it on its own roll ("combat:dart-saving"). */
-function loadedDartSaved(player, blowpipeItem) {
+/**
+ * A scaled pipe's dart or scale: content may save it ("combat:dart-saving"), asked once for each so each has its own
+ * roll. The shot spends both here, never through CombatFactory.decrementAmmo.
+ */
+function fragmentSaves(player, blowpipeItem) {
   if (kindOf(blowpipeItem)?.scales === false) return false;
   const saving = { player, saved: false };
   pluginApi.emitCustomEvent("combat:dart-saving", saving);
@@ -694,7 +697,7 @@ function loadedDartSaved(player, blowpipeItem) {
 }
 
 function maybeConsumeLoadedDart(player, blowpipeItem) {
-  if (loadedDartSaved(player, blowpipeItem) || dartSaved(player, blowpipeItem)) {
+  if (fragmentSaves(player, blowpipeItem) || dartSaved(player, blowpipeItem)) {
     return false;
   }
   // An Ava's device keeps its share of the darts out of the pipe's count (Wiki: 60/72/80%).
@@ -710,7 +713,7 @@ function maybeConsumeLoadedDart(player, blowpipeItem) {
 }
 
 function maybeConsumeScale(player, blowpipeItem) {
-  if (kindOf(blowpipeItem)?.scales === false) {
+  if (kindOf(blowpipeItem)?.scales === false || fragmentSaves(player, blowpipeItem)) {
     return false;
   }
   if (core.Misc.getRandom(2) !== 0) {

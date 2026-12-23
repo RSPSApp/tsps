@@ -505,12 +505,13 @@ test("the blowpipe spends a dart a shot, saves the Ava's share and two scales in
   });
 });
 
-test("content may save a scaled blowpipe's dart on its own roll (combat:dart-saving), the scales apart", (t) => {
-  const emit = (name, event) => { if (name === "combat:dart-saving") event.saved = true; };
+test("content may save a scaled blowpipe's dart on its own roll (combat:dart-saving), the scale on another", (t) => {
+  let asked = 0;
+  const emit = (name, event) => { if (name === "combat:dart-saving") { asked++; event.saved = true; } };
   const scene = blowpipeScene(t, { scales: 10, darts: 10, emit });
   t.mock.method(Misc, "getRandom", () => 0);
   for (let shot = 1; shot <= 3; shot++) throwOnce(scene);
-  assert.equal(scene.state().dartAmount, 10);
+  assert.deepEqual([scene.state().dartAmount, scene.state().scales, asked], [10, 10, 6]);
 });
 
 test("with no Ava's the blowpipe spends a dart on every shot", (t) => {

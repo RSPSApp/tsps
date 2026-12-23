@@ -67,8 +67,8 @@ function ammoSaving(request) {
 }
 
 /**
- * `combat:dart-saving`: a blowpipe's dart, which Bottomless Quiver rolls apart from the scales
- * (the charge, saved through `combat:ammo-saving`; Wiki /Fragments: rolled separately).
+ * `combat:dart-saving`: a blowpipe's dart or scale, each on Bottomless Quiver's own roll
+ * (Wiki /Fragments: rolled separately).
  */
 function dartSaving(request) {
   if (request.saved) return;

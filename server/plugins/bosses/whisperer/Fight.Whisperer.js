@@ -646,12 +646,15 @@ function wonQuest(fight) {
 }
 /**
  * The quest's player stays standing in the cathedral, so what lies in her arena (the loot) outlasts the fight's
- * instance. Outside it lie the instance's copies of the quest's own keys and schematics, which end with it.
+ * instance. Outside it lie the instance's copies of the quest's own keys and schematics, which end with it. So does the
+ * loot of a player whose death began in there (docs/npc-drops.md).
  */
 function keepFloor(player, area) {
   const { ItemOnGroundManager } = Common.core;
+  const query = { player, area, died: false };
+  Common.api.emitCustomEvent('npc-drops:died-with', query);
   for (const item of ItemOnGroundManager.ownedBy(player.getUsername()))
-    if (item.getPrivateArea() === area && Common.inBounds(Common.data.site.arena, item.getPosition()))
+    if (item.getPrivateArea() === area && !(query.died && item.loot) && Common.inBounds(Common.data.site.arena, item.getPosition()))
       ItemOnGroundManager.relocate(item, item.getPosition(), null);
 }
 /** Its own kill count and Combat Achievement; the normal count and records stay put. */

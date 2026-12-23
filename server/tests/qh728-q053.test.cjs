@@ -286,12 +286,6 @@ function setup() {
     completeQuest(key) { completedQuests.add(key); },
     login(targetPlayer = player) { for (const handler of loginHandlers) handler({ player: targetPlayer }); },
     logout() { for (const handler of logoutHandlers) handler({ player }); },
-    killGlod() {
-      const npc = spawned.find((entry) => entry.id === core.NpcIdentifiers.GLOD);
-      assert.ok(npc, 'Glod was not spawned at the grown beanstalk');
-      for (const handler of npcDeathHandlers) handler({ killer: player, npc, npcId: npc.id });
-      return npc;
-    },
   };
 }
 
@@ -435,13 +429,10 @@ function routeToCompletion(h) {
   assert.equal(stage(), 8);
   h.onObject(I.WATERING_CAN_8_, O.BEAN_MOUND);
   assert.equal(stage(), 9);
-  assert.ok(h.spawned.some((npc) => npc.id === N.GLOD), 'watering spawns the owned Glod');
+  assert.ok(!h.spawned.some((npc) => npc.id === N.GLOD), 'Glod waits until the player climbs to him');
 
-  // Glod drops the golden goblin; the fixture picks it up.
-  h.killGlod();
-  assert.equal(stage(), 10);
-  const drops = h.groundItems.map((entry) => entry.item.getId());
-  assert.ok(drops.includes(I.GOLDEN_GOBLIN));
+  // The climb, his fight, his drop and the stage it sets are grim-tales-glod.test.cjs; the fixture wins it.
+  h.quest.setStage(h.player, 10);
   h.give(I.GOLDEN_GOBLIN, 1);
 
   // Golden goblin hand-in.

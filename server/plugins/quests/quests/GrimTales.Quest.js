@@ -33,7 +33,7 @@
  *   (varbit 3721: Pendant 24780 / Rock 24781), answered by its shown child;
  * - the beanstalk is the cache map's own multiloc 24884 at 2921,3424 (varbit 3714: Earth Mound
  *   24730, Bean Mound 24731, Beanstalk 24733 and, shrunk, 24735, Beanstump 24738), so each player
- *   sees their own. Climbing down lands beside it, on a tile inferred from the map;
+ *   sees their own. The climbs and Glod's fight are in Glod.GrimTales.js;
  * - the piano has no cache interface: Play opens a two-step chatbox prompt
  *   (right-hand keys, then left-hand keys) instead of the piano interface;
  * - the music sheet is given silently (the transcript page has no line for
@@ -60,7 +60,6 @@ module.exports = function registerGrimTalesQuest(api) {
   const {
     Equipment,
     GameObject,
-    Item,
     ItemDefinition,
     ItemIdentifiers,
     Location,
@@ -193,7 +192,6 @@ module.exports = function registerGrimTalesQuest(api) {
   // World tiles (wiki pins; the mound/beanstalk objects come from the cache map
   // signpost and the "Earth Mound" page: x=2921 y=3424 pin, 3x3 object).
   const EARTH_MOUND_TILE = { x: 2921, y: 3424, z: 0 }; // multiloc 24884, 3x3
-  const BEANSTALK_FOOT_TILE = { x: 2921, y: 3423, z: 0 };
   const BEARD_GROUND_TILE = { x: 2966, y: 3464, z: 0 };
   const BEARD_TOP_TILE = { x: 2966, y: 3468, z: 2 };
   const TOWER_TOP_TILE = { x: 2968, y: 3468, z: 2 };
@@ -202,7 +200,6 @@ module.exports = function registerGrimTalesQuest(api) {
   const PENDANT_TILE = { x: 2279, y: 5555, z: 3 }; // cache multiloc 24886 (varbit 3721)
   const MOUSE_HOLE_ENTRY_TILE = { x: 2275, y: 5530, z: 0 };
   const CELLAR_TILE = { x: 2907, y: 9876, z: 0 };
-  const GLOD_TILE = { x: 2148, y: 5528, z: 3 };
 
   const MOUSE_HOLE_AREA = { minX: 2895, maxX: 2915, minY: 3455, maxY: 3480 };
   const CELLAR_AREA = { minX: 2890, maxX: 2940, minY: 9855, maxY: 9885 };
@@ -245,7 +242,11 @@ module.exports = function registerGrimTalesQuest(api) {
   let worldInstalled = false;
   let messageIndex = null;
   const installedObjects = [];
-  const glodByPlayer = new WeakMap();
+  /** Glod is fought until his goblin is owned: once lost, it is won again from him (Wiki, Golden goblin). */
+  const glod = require("./Glod.GrimTales")(api, {
+    fights: (player) => quest.getStage(player) === STAGE_BEANSTALK_GROWN
+      || (quest.getStage(player) === STAGE_GOBLIN_OBTAINED && !api.core.Bank.owns(player, GOLDEN_GOBLIN_ITEM_ID)),
+  });
 
   // ---------------------------------------------------------------------------
   // Small helpers
@@ -441,32 +442,6 @@ module.exports = function registerGrimTalesQuest(api) {
     registerQuestObject(MUSIC_STAND_OBJECT_ID, MUSIC_STAND_TILE);
     // Grimgnash is already a cache spawn (6274, transformed to 5119 by grim_griffin_asleep).
     // Spawning 5119 here produced a second griffin at a different tile.
-  }
-
-  function ensureGlod(player) {
-    if (glodByPlayer.has(player)) return;
-    const npc = api.spawnNpc({
-      id: GLOD_NPC_ID,
-      x: GLOD_TILE.x,
-      y: GLOD_TILE.y,
-      z: GLOD_TILE.z,
-      wanderRadius: 0,
-      owner: player,
-      ownerOnly: true,
-    });
-    if (npc) glodByPlayer.set(player, npc);
-  }
-
-  function removeGlod(player) {
-    const npc = glodByPlayer.get(player);
-    if (!npc) return;
-    api.removeNpc(npc);
-    glodByPlayer.delete(player);
-  }
-
-  function syncNpcs(player) {
-    if (quest.getStage(player) === STAGE_BEANSTALK_GROWN) ensureGlod(player);
-    else removeGlod(player);
   }
 
   // ---------------------------------------------------------------------------
@@ -1084,7 +1059,6 @@ module.exports = function registerGrimTalesQuest(api) {
       event.handled = true;
       playVariant(player, SYLAS_NPC_ID, "the-final-battle-watering-the-bean-mound");
       quest.setStage(player, STAGE_BEANSTALK_GROWN);
-      ensureGlod(player);
       return;
     }
     if (objectId !== EARTH_MOUND_OBJECT_ID) return;
@@ -1101,13 +1075,12 @@ module.exports = function registerGrimTalesQuest(api) {
       player.sendMessage("You need an Agility level of 59 to climb up here.");
       return;
     }
-    ensureGlod(player);
-    player.moveTo(new Location(GLOD_TILE.x, GLOD_TILE.y + 2, GLOD_TILE.z));
+    glod.climbUp(player);
   }
 
   function climbDownBeanstalk(event) {
     event.handled = true;
-    event.player.moveTo(new Location(BEANSTALK_FOOT_TILE.x, BEANSTALK_FOOT_TILE.y, BEANSTALK_FOOT_TILE.z));
+    glod.climbDown(event.player);
   }
 
   function shrinkBeanstalk(event) {
@@ -1157,21 +1130,9 @@ module.exports = function registerGrimTalesQuest(api) {
     playVariant(player, SYLAS_NPC_ID, "finishing-the-quest-using-any-item-besides-axe-on-the-stalk");
   }
 
-  function handleNpcDeath(event) {
-    const { killer, npc, npcId } = event;
-    if (npcId !== GLOD_NPC_ID || !killer || !npc) return;
-    const owner = npc.getOwner?.();
-    if (owner && owner !== killer) return;
-    if (glodByPlayer.get(killer) !== npc) return;
-    glodByPlayer.delete(killer);
-    const location = npc.getLocation?.() ?? npc.getSpawnLocation?.();
-    if (location) {
-      api.getItemOnGroundManager()?.registerLocation(
-        killer,
-        new Item(GOLDEN_GOBLIN_ITEM_ID, 1),
-        new Location(location.getX(), location.getY(), location.getZ())
-      );
-    }
+  /** The golden goblin itself is a row of his drop table (npc-drops.json). */
+  function handleNpcDeath({ killer, npc, npcId }) {
+    if (npcId !== GLOD_NPC_ID || !killer || !glod.killed(killer, npc)) return;
     if (quest.getStage(killer) === STAGE_BEANSTALK_GROWN) quest.setStage(killer, STAGE_GOBLIN_OBTAINED);
   }
 
@@ -1386,13 +1347,13 @@ module.exports = function registerGrimTalesQuest(api) {
 
   function handleLogin({ player }) {
     installWorld();
-    syncNpcs(player);
+    glod.begin(player);
     syncQuestHelperState(player);
     refreshQuestList(player);
   }
 
   function handleLogout({ player }) {
-    if (player) removeGlod(player);
+    if (player) glod.logout(player);
   }
 
   // ---------------------------------------------------------------------------

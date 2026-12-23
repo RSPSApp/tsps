@@ -197,6 +197,28 @@ test("a boat with its sails set catches them; from the next tick only high gusts
   assert.equal(winds.areas.size, 0);
 });
 
+test("the gusts face a quarter turn on from the boat's heading, also after it turns (rsprox 231/381 t11906)", () => {
+  const off = (npc) => ((npc.angle - boat.angle - 512 + 1024 + 4096) % 2048) - 1024;
+  const facing = (spread) => {
+    assert.ok(npcs.length >= 10);
+    assert.ok(npcs.every((npc) => Math.abs(off(npc)) <= spread), npcs.map(off).join());
+    npcs.length = 0;
+  };
+  boat.moveMode = BoatMoveMode.Stopped;
+  winds.spawn(player, { x: TILE, y: TILE, z: 0 }, roll);
+  play(19);
+  facing(250);
+  boat.angle = 1900;
+  play(39);
+  facing(250);
+  trim.windFor(boat);
+  boat.moveMode = BoatMoveMode.Full;
+  play(40);
+  assert.deepEqual(ticksOf(winds.CAUGHT), [40]);
+  play(55);
+  facing(130);
+});
+
 test("winds out of the hull's reach, or on another level, aren't caught", () => {
   trim.windFor(boat);
   winds.spawn(player, { x: TILE + 12, y: TILE, z: 0 }, roll);
@@ -214,6 +236,20 @@ test("the recorded trims bring the recorded gusts (rsprox 235/939 t714)", () => 
   assert.deepEqual(ticksOf(LULL), [42], "each trim starts the 30-tick boost over");
   play(62);
   assert.deepEqual(ticksOf(GUST), [0, 6, 11, 62], "then 50 ticks after the last trim, as ever");
+});
+
+test("a Barracuda Trial's start ends winds already caught", () => {
+  catchAfter(20);
+  play(2, { 2: catchTrim });
+  trim.clearTrimExtension(boat); // Run.BarracudaTrials calls it as a trial starts
+  assert.equal(trim.inStrongWinds(boat), false);
+  const blown = npcs.length;
+  play(51);
+  assert.deepEqual(ticksOf(GUST), [0], "no early gusts");
+  assert.equal(npcs.length, blown, "nor any around the boat");
+  assert.equal(winds.areas.size, 0);
+  play(52);
+  assert.deepEqual(ticksOf(GUST), [0, 52]);
 });
 
 test("a gust left alone in strong winds dies down after 14 ticks and the next comes 3 later", () => {

@@ -266,9 +266,10 @@ function burstStart(boat) {
   return wind?.boostEnds === undefined ? undefined : wind.burstAt;
 }
 
-/** Entering a timed trial drops any extension left over from the approach. */
+/** Entering a timed trial drops any extension and strong winds left over from the approach. */
 function clearTrimExtension(boat) {
   const wind = winds.get(boat);
+  if (wind) wind.strongEnds = undefined;
   if (!wind?.extraBoostTicks || wind.boostEnds === undefined) return;
   wind.boostEnds -= wind.extraBoostTicks;
   wind.extraBoostTicks = 0;

@@ -42,14 +42,10 @@ function isFountain(object) {
 function getFountainObjects() {
   if (fountainObjects) return fountainObjects;
   const found = [];
-  for (const objects of core.MapObjects.mapObjects.values()) {
-    for (const object of objects) {
-      // Only the ruin around the Fountain is worth resolving: this reads each loc's cache type.
-      const at = object.getLocation();
-      if (at.getX() < FOUNTAIN_BOX.minX || at.getX() > FOUNTAIN_BOX.maxX
-        || at.getY() < FOUNTAIN_BOX.minY || at.getY() > FOUNTAIN_BOX.maxY) continue;
-      if (isFountain(object)) found.push(object);
-    }
+  // Only the ruin around the Fountain is worth resolving: this reads each loc's cache type.
+  const { minX, minY, maxX, maxY } = FOUNTAIN_BOX;
+  for (const object of core.MapObjects.mapObjects.inArea(minX, minY, maxX, maxY)) {
+    if (isFountain(object)) found.push(object);
   }
   // A player can arrive before the map's scenery has finished loading. Leave the cache
   // unset when empty so the next check can discover the loaded Fountain.

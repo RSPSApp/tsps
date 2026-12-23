@@ -172,9 +172,10 @@ test('the Fountain of Rune waives runes and Magic XP and credits a successful Lo
   const fountain = { getId: () => objectId, getLocation: () => new core.Location(3380, 3895, 0) };
   const mapObjects = core.MapObjects.mapObjects;
   const regionManager = core.RegionManager;
-  const existingObjects = mapObjects.get(-2435);
+  const tile = core.MapObjects.getHash(3380, 3895, 0);
+  const existingObjects = mapObjects.get(tile);
   const originalCanProjectileAttack = regionManager.canProjectileAttack;
-  mapObjects.set(-2435, [fountain]);
+  mapObjects.set(tile, [fountain]);
   regionManager.canProjectileAttack = () => true;
 
   try {
@@ -196,8 +197,8 @@ test('the Fountain of Rune waives runes and Magic XP and credits a successful Lo
     assert.deepEqual(tasks(), ['wilderness:cast-low-alchemy-at-the-fountain-of-rune']);
   } finally {
     regionManager.canProjectileAttack = originalCanProjectileAttack;
-    if (existingObjects) mapObjects.set(-2435, existingObjects);
-    else mapObjects.delete(-2435);
+    if (existingObjects) mapObjects.set(tile, existingObjects);
+    else mapObjects.delete(tile);
   }
 });
 

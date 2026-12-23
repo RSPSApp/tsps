@@ -414,14 +414,8 @@ function clearStrayDroppedFlags() {
   // The dropped-standard ids are Castle Wars-only, so every instance goes no matter the
   // floor: AreaManager.inside is z-gated and never matched the flag rooms upstairs, which
   // let orphaned drops pile up there across matches.
-  const ids = new Set(Object.values(data.TEAM_DATA).map((team) => team.droppedFlagObjectId));
-  for (const list of [...core.MapObjects.mapObjects.values()]) {
-    for (const object of [...list]) {
-      if (ids.has(object.getId())) {
-        ObjectManager.deregister(object, true);
-      }
-    }
-  }
+  const ids = Object.values(data.TEAM_DATA).map((team) => team.droppedFlagObjectId);
+  for (const object of core.MapObjects.mapObjects.withIds(ids)) ObjectManager.deregister(object, true);
   droppedFlagObjects[data.TEAM.SARADOMIN] = null;
   droppedFlagObjects[data.TEAM.ZAMORAK] = null;
 }

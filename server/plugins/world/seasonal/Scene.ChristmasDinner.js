@@ -27,7 +27,9 @@ function repairClipping(core,rows){
   // one footprint may clear a neighbouring object's bit. Reapply only standing
   // geometry overlapping the changed footprints, never a saved clip snapshot
   // that would undo legitimate world changes made during the activity.
-  for(const objects of core.MapObjects.mapObjects.values())for(const object of objects){
+  // Only what can reach the changed footprints: the cache's largest object is 33 tiles wide.
+  const near=new Set(affected.flatMap(r=>core.MapObjects.mapObjects.inArea(r.x-33,r.y-33,r.maxX+1,r.maxY+1,r.z)));
+  for(const object of near){
     if(!globalObject(object))continue;
     const box=bounds(object);
     if(affected.some(r=>box.z===r.z&&box.x<=r.maxX&&box.maxX>=r.x&&box.y<=r.maxY&&box.maxY>=r.y))core.RegionManager.addObjectClipping(object);

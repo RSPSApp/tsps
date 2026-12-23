@@ -600,18 +600,18 @@ class PestControlMatch {
 
   initializeStructures() {
     RegionManager.loadMapFiles(2656, 2592);
-    for (const list of MapObjects.mapObjects.values()) {
-      for (const base of list) {
-        const id = base.getId();
-        const location = base.getLocation();
-        if (!GAME_BOUNDS.inside(location) || id < STRUCTURE_MIN_ID || id > STRUCTURE_MAX_ID) continue;
-        if (id >= ObjectIdentifiers.BARRICADE_6 && id <= ObjectIdentifiers.BARRICADE_14) {
-          const shape = (id - ObjectIdentifiers.BARRICADE_6) % 3;
-          this.addStructure("barricade", ObjectIdentifiers.BARRICADE_6 + shape, base);
-        } else if (id >= ObjectIdentifiers.GATE_120 && id <= ObjectIdentifiers.GATE_123) {
-          const closedId = id % 2 === 0 ? id - 1 : id;
-          this.addStructure("gate", closedId, base, gateGroupKey(location));
-        }
+    // By id, the order the map lists them in: closestStandingStructure takes the first of two that are equally near.
+    const bases = MapObjects.mapObjects.inArea(GAME_BOUNDS.getX(), GAME_BOUNDS.getY(), GAME_BOUNDS.getX2(), GAME_BOUNDS.getY2(),
+      GAME_BOUNDS.height).sort((a, b) => a.getId() - b.getId());
+    for (const base of bases) {
+      const id = base.getId();
+      if (id < STRUCTURE_MIN_ID || id > STRUCTURE_MAX_ID) continue;
+      if (id >= ObjectIdentifiers.BARRICADE_6 && id <= ObjectIdentifiers.BARRICADE_14) {
+        const shape = (id - ObjectIdentifiers.BARRICADE_6) % 3;
+        this.addStructure("barricade", ObjectIdentifiers.BARRICADE_6 + shape, base);
+      } else if (id >= ObjectIdentifiers.GATE_120 && id <= ObjectIdentifiers.GATE_123) {
+        const closedId = id % 2 === 0 ? id - 1 : id;
+        this.addStructure("gate", closedId, base, gateGroupKey(base.getLocation()));
       }
     }
   }

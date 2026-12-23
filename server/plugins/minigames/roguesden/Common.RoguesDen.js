@@ -213,10 +213,9 @@ function scan() {
       RegionManager.loadMapFiles(x, y);
     }
   }
-  for (const list of MapObjects.mapObjects.values()) {
-    for (const object of list) {
+  for (const { minX, minY, maxX, maxY, z } of [DATA.bounds.maze, DATA.bounds.lobby]) {
+    for (const object of MapObjects.mapObjects.inArea(minX, minY, maxX, maxY, z)) {
       const location = object.getLocation();
-      if (!inBounds(location) && !inLobby(location)) continue;
       const id = object.getId();
       if (!objectsById.has(id)) objectsById.set(id, []);
       objectsById.get(id).push(object);

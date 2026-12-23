@@ -238,47 +238,15 @@ function createObjectIndex(api, options = {}) {
     const { absX, absY } = regionBounds(regionId);
 
     let matches = 0;
-    for (let z = 0; z < 4; z++) {
-      for (let localX = 0; localX < 64; localX++) {
-        for (let localY = 0; localY < 64; localY++) {
-          const x = absX + localX;
-          const y = absY + localY;
-          const hash = MapObjects.getHash(x, y, z);
-          const objects = MapObjects.mapObjects.get(hash);
-          if (!objects || objects.length === 0) {
-            continue;
-          }
-          for (const object of objects) {
-            const objectId = object?.getId?.();
-            if (!trackedObjectIds.has(objectId)) {
-              continue;
-            }
-            const loc = object.getLocation?.();
-            if (!loc) {
-              continue;
-            }
-            const localXFromLoc = loc.getX() - absX;
-            const localYFromLoc = loc.getY() - absY;
-            if (
-              localXFromLoc < 0 ||
-              localXFromLoc > 63 ||
-              localYFromLoc < 0 ||
-              localYFromLoc > 63
-            ) {
-              continue;
-            }
-            addIndexedLocation(
-              regionId,
-              objectId,
-              localXFromLoc,
-              localYFromLoc,
-              loc.getZ()
-            );
-            matches++;
-          }
-        }
-      }
-    }
+    // Ids and tiles only: reading each tile's objects would make every object of the map.
+    MapObjects.mapObjects.visitRegion(regionId, (objectId, x, y, z) => {
+      if (!trackedObjectIds.has(objectId)) return;
+      const localX = x - absX;
+      const localY = y - absY;
+      if (localX < 0 || localX > 63 || localY < 0 || localY > 63) return;
+      addIndexedLocation(regionId, objectId, localX, localY, z);
+      matches++;
+    });
     return matches;
   }
 

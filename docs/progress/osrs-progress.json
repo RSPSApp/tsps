@@ -22042,7 +22042,7 @@
               "npc:1163",
               "npc:1164"
             ],
-            "verifiedCommit": "3c329fb2c72da61d951ce903f60e6420d33f1c92",
+            "verifiedCommit": "8ff8499aa19d0f7013804bc0fdcc1fb48f2c31b5",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "wikiConflicts": [],
             "captureRequest": {
@@ -22142,10 +22142,10 @@
                   }
                 ],
                 "uncovered": [
-                  "On main every line but Shamus's \"Hey! Yer big elephant! Don't go choppin' down me house, now!\" has the default chat animation, which is right for only 3 of the 36 recorded lines.",
-                  "The Archer, the Monk, the Wizard's answers, the Warrior's other branches, the adventurers after Shamus, Shamus before the quest and his later answers: no public recording found."
+                  "Lines no public recording shows keep the default chat animation on main. A recorded line keeps its own where the same words come in a talk no recording shows, by inference.",
+                  "Before Shamus is found, the Archer, the Wizard's answers and the Monk (but for \"None of your business. Get lost.\"); the Warrior's other branches; and Shamus before the quest: no public recording found."
                 ],
-                "notes": "\"The leprechaun magically disappears.\" is now shown in its message box."
+                "notes": "\"The leprechaun magically disappears.\" is now shown in its message box. The 55 recorded lines now have live's chat animations: the quest's talks in nine rsprox.com recordings and the Monk's answer (#9698: 577cff7c t1940-t2012, 4f8a1d72 t3591-t3667, 2accb152 t34612-t34652), and the adventurers once Shamus is found, the Warrior after the quest and Shamus's later answers (#9792: rsprox.net 3174 t1853-t1855, t1952-t1957, t2087-t2091, t2275; 3175 t401, t593-t594, t686-t688)."
               },
               {
                 "id": "implement-objectives-and-world-interactions",

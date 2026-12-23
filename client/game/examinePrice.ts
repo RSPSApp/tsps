@@ -9,6 +9,8 @@ export type ExaminePriceDefinition = {
     isTradable?: boolean;
     noteTemplate?: number;
     note?: number;
+    placeholderTemplate?: number;
+    placeholder?: number;
 };
 
 export type ExaminePriceDeps = {
@@ -34,8 +36,13 @@ export function examinePriceLine(itemId: number, amount: number, deps: ExaminePr
     const showAlch = deps.varbit(EXAMINE_PRICE_ALCH_VARBIT) === 1;
     if (!showGe && !showAlch) return null;
     const own = deps.definition(itemId);
-    const pricedId = own && (own.noteTemplate ?? -1) !== -1 && (own.note ?? -1) >= 0 ? own.note! : itemId;
-    const def = pricedId === itemId ? own : deps.definition(pricedId);
+    // A note is priced as the item it notes; a bank placeholder as the item it stands in for.
+    const baseId = own && (own.noteTemplate ?? -1) !== -1 && (own.note ?? -1) >= 0
+        ? own.note!
+        : own && (own.placeholderTemplate ?? -1) !== -1 && (own.placeholder ?? -1) >= 0
+            ? own.placeholder!
+            : itemId;
+    const def = baseId === itemId ? own : deps.definition(baseId);
     if (!def?.isTradable || !def.name || def.name === "null") return null;
     const count = Math.max(1, Math.floor(amount) || 1);
     const parts: string[] = [];
@@ -43,9 +50,9 @@ export function examinePriceLine(itemId: number, amount: number, deps: ExaminePr
         if (!(each > 0)) return;
         parts.push(count > 1 ? `${label} ${red(each * count)} (${red(each)}ea)` : `${label} ${red(each)}`);
     };
-    if (showGe) add("GE", Math.floor(deps.guidePrice(pricedId) ?? 0));
+    if (showGe) add("GE", Math.floor(deps.guidePrice(baseId) ?? 0));
     if (showAlch) {
-        const alchemy = deps.alchemy(pricedId);
+        const alchemy = deps.alchemy(baseId);
         add("HA", Math.floor(alchemy?.ha ?? 0));
         add("LA", Math.floor(alchemy?.la ?? 0));
     }

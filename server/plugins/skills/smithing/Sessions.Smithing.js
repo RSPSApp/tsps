@@ -3,11 +3,12 @@
  * session. Each cycle starts `firstDelay` ticks after the session (then every `interval`
  * ticks, or `interval(player)` read as each cycle opens): `begin(player)` runs the cycle's
  * opening (a message, the animation), and
- * `step(player)` makes the item `finishDelay` ticks later. Either returning false ends the
- * session, as do `remaining` running out and the player moving, dying or logging out.
+ * `step(player)` makes the item `finishDelay` ticks later, or on the cycle's last tick if that comes
+ * first. Either returning false ends the session, as do `remaining` running out and the player
+ * moving, dying or logging out.
  */
 const Core = require("./Core.Smithing");
-const { pauseForLevelUp, actionInterval } = require("../SkillActions");
+const { pauseForLevelUp, actionInterval, scaledTicks } = require("../SkillActions");
 
 const SESSIONS = new Map();
 /** Other per-tick work (closing menus a player walked away from). */
@@ -17,7 +18,9 @@ let tick = 0;
 function start(player, { type, skill = null, remaining, interval, firstDelay = 0, finishDelay = 0, begin, step, onStop }) {
   stop(player, false);
   SESSIONS.set(player, {
-    type, skill, remaining, interval, finishDelay, begin, step, onStop,
+    type, skill, remaining, interval, begin, step, onStop,
+    // The opening tick counts towards the furnace duration. A one-tick cycle finishes on that same tick.
+    finishDelay: finishDelay ? scaledTicks(Core.api, (skill ?? Core.Skill.SMITHING).getName(), finishDelay + 1) - 1 : 0,
     // Movement before admission (such as approaching a furnace) belongs to the old action.
     startLocation: player.getLocation().clone(),
     // The task's next run is the tick the session started on (offset 0).
@@ -78,7 +81,8 @@ function advance(player, session) {
     const pace = typeof session.interval === "function" ? session.interval(player) : session.interval;
     session.nextCycle = tick + actionInterval(Core.api, player, session.skill ?? Core.Skill.SMITHING, session.type, pace);
     if (session.begin && !session.begin(player)) return false;
-    session.finishAt = tick + session.finishDelay;
+    // A shortened cycle finishes before the next one opens, as a full one does.
+    session.finishAt = tick + Math.min(session.finishDelay, session.nextCycle - tick - 1);
   }
   if (session.finishAt == null || tick < session.finishAt) return true;
   session.finishAt = null;

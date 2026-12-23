@@ -605,8 +605,21 @@ full-inventory line, which no capture shows.
   blocked to a 0 sends none: 0 of 30 such ticks). Both captures carry it on the hit
   tick as an area sound and never as a synth on the attacker, so the shared combat-sound table never sends it for him:
   the miner's scoped list keeps it for the other NPC that makes it and leaves it to the room.
-- **Wording and ordering:** the trailing orbs materialise *around* you, and the "Akkha is currently immune" line goes out
-  with the shadows a tick after the crossing hit (both live 4 of 4), not on the crossing tick.
+- **Wording and ordering:** the trailing orbs materialise *around* you, and the shadows line goes out a tick after the
+  crossing hit (live 4 of 4).
+- **Thresholds:** a roll is no more than the hitpoints he has above the next threshold as the attack is made, and pays
+  XP for that (1751 with 25, 31, 4 and 47 left is paid for exactly those; the same in 844, 1753, 1757, 1759, 3280, 3429
+  and 3431, and no swing there pays for more). It is cut again as it lands if other hits have used up the room, and he
+  stops exactly on the threshold (no crossing in 20 recordings goes past it). Attacks made with the crossing shot
+  still in the air are rolled and paid the same way and land what is left (3280 pays for 17 and 6 at 5821 and 5822; 6
+  lands at 5823). All the hits of one player's attack share the room (ours: no recording has a multi-hit attack crossing a
+  threshold); other players' attacks have their own. A thrall's hit stops at the threshold too (1759, 930108 and 1838: 23
+  crossings, none past it).
+- **Immunity:** what is rolled at Akkha in a shaded quadrant, in the style he prays against, or on the tick he reaches a
+  threshold is a 0 that pays no damage XP (`onNpcImmune`; 192 "currently immune" ticks in ten recordings,
+  none with XP). "Akkha is currently immune to your attacks" goes to the attacker as the attack is made (recording 14
+  shadows 2312, swing and line 2316; 1753 swing and line 1158, shadows 1159), never twice within 6 ticks (581 ticks 7615, 7621,
+  7627). An immune shadow says so on the swing too (1753 tick 9213).
 - **Stay Vigilant** keeps his style when he has not attacked since the last special: an auto landed is what lets the next
   special switch him, and the special still runs either way. It is latent here, not demonstrable: the room only runs a
   special once its autos are spent, so the no-attack case cannot arise. Live's specials are not gated on landing autos,
@@ -668,7 +681,11 @@ corpus's with the one sample it contradicts said out loud.
 alike: 53 appears in all 42 fights with a shield hit, 55 as the max hit in 22 of them, and the rev-243 kill alone is
 87 x 53 and 4 x 55. A hit that does nothing - the wrong style, or any hit while the siphons are up - is the block
 splat **12** (13 on the shield forms in one kill, 294 on the final Warden, 100 on a siphon over the corpus), not the
-red zero the engine draws when a hit's damage is zeroed.
+red zero the engine draws when a hit's damage is zeroed. What is rolled at the final Warden while the skulls are out,
+or at a siphon with ranged or magic, is a 0 from the roll (`onNpcImmune`; Wiki). A shot already on its way as the skulls go out
+lands in full: 19 recordings from 227 to 243 show damage 2 or 3 ticks after the skulls, 101 swings 13069 and 13122 with the
+XP for the 13 and 29 that land, 930108 for 9 and 7. Only 14 (rev 223) has a 0 (4109). No thrall attacks the Warden while the
+skulls are out, or a siphon (930108). A burn does hurt a siphon: the Wiki says so of the Eclipse atlatl's set effect. The combat masteries' 60% prayer penetration lets 60% of an attack made during the skulls through, with XP for that: in Leagues V 101, 1753 and 1852 land 13 to 36 (the 60% is the Wiki's; the shots are too few to measure it).
 
 The splat goes on each **part** of the hit. What `onNpcHitModify` hands over is the `PendingHit` wrapper, which has
 neither `setSplatTypes` nor `isMaxHit` - its `HitDamage` parts do - so setting it on the wrapper was a silent no-op
@@ -862,7 +879,10 @@ distance is the fix, not a line in the room.
 
 ## Simplifications
 
-- **Logout and failure:** see `Raid.onLogout`, `Raid.rejoin` and `Retrieval.*` (built from the Wiki and 227/01762).
+- **Logout and failure:** see `Raid.onLogout`, `Raid.rejoin` and `Retrieval.*` (built from the Wiki and 227/01762; the chest is the [shared retrieval service](gravestones.md#item-retrieval-services), its fee a grave's by value). A raid that fails with no attempts left loses what every other retrieval service holds; any other death here doesn't, and an unsafe death elsewhere loses the chest's items (Wiki, Death mechanics).
+  - A member who has died in the encounter is still in it until the party completes or fails the challenge. Their logout is the death they already had, not a second, and an escape crystal does nothing for them: back while the party is still in the raid, they rejoin as a ghost; otherwise a death invocation's wipe takes their items at login, as a living member's logout in the encounter does. A living member's crystal still turns that logout into an eject with everything kept.
+  - A member whose death is still under way counts as standing: the team wipe check waits for that death to finish as the raid's, so a failed run stores everyone's items in the chest, also the last to die. A failure also waits for any death under way elsewhere in the raid (10 ticks at most).
+  - Every death begun in the tombs is the raid's, as is one under way when the raid lets its member go (a failure, a teammate's abandon) or when the leave's fade moves them out, wherever it finishes: the items stay with the player, nothing a failure stored in the chest is lost, and someone already out of the raid gets up in the lobby. A death that stops on an error before its death hooks ran is the raid's as well: a member in the raid is down as after any death. One that stops after them has been settled already and is not counted again. Either way the mark goes with it (`player:death-failed`), as it does on logout and login.
 - **Restart recovery:** logging in inside the tombs without an active raid returns you to the lobby. The raid exit also returns stranded players to the lobby.
 - **Lobby scoreboard** (46071, interface 775): personal records only; the world columns show "-" (no world-wide records).
 

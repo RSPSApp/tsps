@@ -24,10 +24,10 @@ The captures are all from Leagues V/VI and Grid Master worlds (revisions 227-237
 | `Loot.Nightmare.js` | Who gets loot and where it lands. |
 | `Sanctuary.Nightmare.js` | The Pool of Nightmares, Sister Senga's introduction, Shura's and Senga's Collect. |
 | `Retrieval.Nightmare.js` | Shura and Sister Senga keeping what a death leaves behind. |
-| `CombatAchievements.Nightmare.js` | Kill counts and best times for Combat Achievements. |
+| `CombatAchievements.Nightmare.js` | Combat Achievements: kill counts, best times and every task the fight decides. |
 | `Commands.Nightmare.js` | Developer commands. |
 
-Two small generic changes outside the plugin: `api.registerNpcCombatOption(option)` makes an NPC menu option other than "Attack" start a fight (the totems' "Charge"; spells can then be cast on them too), and NpcDrops' `"npc-drops:roll-table"` takes `npcId` to roll that NPC's own table (every eligible player in a group gets a roll). `data/definitions/npc-combat-defs.json` gives every form of both bosses, the totems, husks, parasites and sleepwalkers their captured animations (none for her and the totems; the minions' deaths), so the engine's human block animation never plays on them.
+Two small generic changes outside the plugin: `api.registerNpcCombatOption(option, npcIds)` makes a menu option other than "Attack" start a fight on those NPCs (the totems' "Charge"; spells can then be cast on them too), and NpcDrops' `"npc-drops:roll-table"` takes `npcId` to roll that NPC's own table (every eligible player in a group gets a roll). `data/definitions/npc-combat-defs.json` gives every form of both bosses, the totems, husks, parasites and sleepwalkers their captured animations (none for her and the totems; the minions' deaths), so the engine's human block animation never plays on them.
 
 ## The way in
 
@@ -43,7 +43,7 @@ Two small generic changes outside the plugin: `api.registerNpcCombatOption(optio
 | The Pool of Nightmares | Multiloc 29710 shows Drink-from while varbit `nightmare_challenge_enabled` (10237) is 1, set at login: open to all since August 2022 (Wiki). The first drink plays Sister Senga's introduction as captured (setting varbits 12419 and 10240); later ones the Phosani warning, "The Nightmare pulls you into Phosani's dream as you drink from the pool.", and a 10-second countdown. Phosani's dream is the player's own. | capture |
 | Energy Barrier | Pass-through (or Escape during the fight): "Are you sure you want to leave?", then "You pull yourself out of the dream." with the portal overlay (634, scripts 2893/2894) and the move to (3808, 9756, 1) (Phosani's: by the Pool). | capture |
 
-Logging out in a dream puts the player back in the sanctuary. A death in one wakes them by the Pool of Nightmares (Wiki, August 2025); their items stay with Shura (Sister Senga for Phosani's: "Sister Senga has retrieved some of your items. You can collect them from her in the Sisterhood Sanctuary.") for a flat 60,000 coins (Wiki). Collect, or "Do you have any of my items?" in their transcripts, opens the shared Item Retrieval Service (602 over inv 525; if1 25/26 Shura's, 27/28 Senga's, cache enum 1753): its button pays the fee through the gravestones fee contract ("Death charges you 60,000 x Coins. You have nothing left in Death's Coffer." in 1148 5368), then takes what fits.
+Logging out in a dream puts the player back in the sanctuary. A death in one wakes them by the Pool of Nightmares (Wiki, August 2025); their items, untradeables (rsprox 237/1148 lists a fire cape and a rune pouch), a looting bag's contents and a charged bracelet of ethereum included, stay with Shura (Sister Senga for Phosani's: "Sister Senga has retrieved some of your items. You can collect them from her in the Sisterhood Sanctuary.") for a flat 60,000 coins (Wiki). Collect, or "Do you have any of my items?" in their transcripts, opens the [shared retrieval service](gravestones.md#item-retrieval-services) (if1 25/26 Shura's, 27/28 Senga's, cache enum 1753), whose button asks, then pays ("Death charges you 60,000 x Coins. You have nothing left in Death's Coffer." in 1148 5368), then takes what fits.
 
 ## The fight
 
@@ -111,6 +111,8 @@ drowsiness but does not specify re-infection timing.
 
 Everyone in the dream who hurt both her shield and a totem gets a roll of her table; big bones go to whoever did the most, plain bones only with a unique (Wiki). Phosani's always drops big bones. Each player's loot lands on their own tile (3389: three kills, three tiles).
 
+The reward goes to everyone in the dream when she dies, with the damage they had done then (Wiki, 14 April 2021: drops "factor in the total contribution that is present when the boss dies"), although it comes as her death ends. A player who leaves the dream during her death (a teleport, a death) still gets their roll, kill count, personal best, Combat Achievements and collection log count, once. A dream can't be entered again once the fight has begun, so the loot of someone no longer in it lands where they now stand, as theirs, where they can pick it up: by the Pool of Nightmares after a death, wherever a teleport took them, or on a new login; someone who has left the world finds it where they logged out. Neither the Wiki nor any recording says what live does here. Logging out waits for the reward, whichever way it comes (the button, a lost connection, a kick, a server update), as for any kill's rewards ([logging out](./logout.md)). The button is refused until then, so that player can take their loot in the dream before they go; one held there on the way out by a lost connection, a kick or a server update gets their loot at the dream's exit, where they are saved, to pick up on their next login. Someone who has left the world all the same, because that hold ran out, gets their kill count and best time in their save, their loot where they logged out and a pet insured (or everything on their new login, if they are back by then); Combat Achievements and the collection log count are not given then. If the last player leaves during her death, the kill is paid as the dream ends. No recording shows anyone leaving during her death.
+
 ## Scoreboards
 
 Two "Scoreboard" locs in the sanctuary, both Read into interface `nightmare_scoreboard` (530):
@@ -125,7 +127,31 @@ are the kill messages' own, a death counts when it wakes the player by the Pool,
 numbers are kept in `data/saves/nightmare-scoreboard.json` (written once per kill). A team kill
 counts once for each player credited.
 
+## Combat Achievements
+
+All 24 tasks of the two bosses can be earned. The rules are the cache's descriptions; what they leave open:
+
+| Task | Rule | Source |
+| --- | --- | --- |
+| Speed tasks | The time in the kill message, under the limit. "(Solo)" and "(5-Scale)" are the team she woke to: one, or exactly five. Someone still on their way in as she wakes is in it. | captures (1875 19669: four players in 2:22, no 5-Scale task; 555 686: five in 2:37, all three); Wiki (Strategies: she scales to "the amount of players present when the fight starts") |
+| Sleep Tight | The same team of one, and the first task of the kill. | capture (1148 4426, 1757 4872) |
+| Perfect Nightmare | One player's mistake loses it for the whole team, those who then leave included: a rift or standing under her as they open, a corpse flower, her surge, an uncured parasite bursting out, being infected by her spores, or her own attack at a player not praying against it, whatever it hits for. Her magic and ranged are judged as the shot leaves her, the tick before it lands. Husks may hit off prayer. | cache; captures (552, 553, 555; husks 553 1776-1778 with the kill at 2382; spores 554 16507) |
+| A Long Trip | No prayer point lost by anyone from the tick she wakes until she dies. A thrall's cost is free. | cache; captures (553 76-85, 552 22183); Wiki (thralls) |
+| Terrible Parent | Alone, with at most 100 put back on her shield by parasites. | cache |
+| Explosion! | The same player's hits kill two husks on one tick; it completes there, not at the kill. Phosani's husks don't count. | capture (1875 14640); Wiki |
+| Can't Wake Up | Five kills of Phosani's in one dream; leaving it in any way starts the count over. | cache |
+
+Perfect Nightmare and A Long Trip tell everyone in the dream who lost them, once a fight: "You have failed A Long Trip: Name was the first to lose a prayer point." (the tick after the point goes), "You have failed Perfect Nightmare: Name got hit by a magic attack off prayer." (or "ranged"; "got hit by a rift.", "got hit by standing under the Nightmare."), as captured.
+
+The captures are Leagues V and VI worlds.
+
 ## Not captured, so ours
+
+- Perfect Nightmare's failure lines for a corpse flower, her surge, an uncured parasite and her spores. The other tasks send no failure line.
+- Perfect Nightmare's line for The Nightmare's melee off prayer, as it lands, is Phosani's (1156 28765-28767); no recording has hers. No recording has a Phosani's attack off prayer that hits for nothing; it loses Perfect Phosani's Nightmare, as The Nightmare's does (555 417).
+- A parasite's own shots don't lose Perfect Nightmare, as husks' don't.
+- Perfect Nightmare and A Long Trip stop being watched as her death begins.
+- Only what a parasite's heal really put back counts for Terrible Parent, not what went over her full shield.
 
 - The Nightmare's scoreboard was never read in a recording; it follows Phosani's layout under the
   cache title.

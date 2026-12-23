@@ -190,7 +190,7 @@ function returnToLobby({ player }) {
 
 module.exports = function registerColosseumArena(api) {
   Shared.bind(api);
-  api.persistAttribute(Run.ATTR_RUN);
+  api.persistAttribute(Run.ATTR_RUN, undefined, { boundToPlace: true });
   api.onNpcRoute(reachMinimus);
   api.onNpcInteraction("Minimus", { "Start-wave": startWave, Leave: leave });
   api.onInterfaceActionButton(MOD_BUTTONS, pickModifier);

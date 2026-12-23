@@ -14,6 +14,8 @@ const EliteTaskProgress = require("../plugins/achievements/diaries/ArdougneElite
 
 let core;
 let emit;
+const zones = [];
+const submitted = [];
 const diary = DiaryData.BY_KEY.get("karamja");
 const T = KaramjaDiary._test;
 
@@ -25,13 +27,14 @@ before(async () => {
   const api = new Proxy({
     core,
     persistAttribute() {},
-    getTaskManager: () => ({ submit() {} }),
+    getTaskManager: () => ({ submit: (task) => submitted.push(task) }),
     onCustomEvent(name, handler) {
       const entries = listeners.get(name) ?? [];
       entries.push(handler);
       listeners.set(name, entries);
     },
     emitCustomEvent: emit,
+    onZoneEnter: (zone, handler) => { zones.push({ zone, handler }); },
   }, { get: (target, key) => key in target ? target[key] : () => {} });
   Progress(api);
   api.onCustomEvent("diary:task", Diaries._test.onTask);
@@ -139,7 +142,7 @@ test("five Karamja seaweed pickups count; another item or island does not", () =
   for (const [x, y] of [[2760, 3178], [2920, 3170], [2850, 2955], [2765, 2975]]) assert.ok(T.onKaramja(new core.Location(x, y, 0)), `${x},${y}`);
 });
 
-test("gold only in the north-west mine; red topaz from any gem rock", () => {
+test("gold only in the north-west mine", () => {
   const [x, y] = at(T.NORTH_BRIMHAVEN_MINE);
   const inMine = playerAt(x, y);
   emit("mining:success", { player: inMine, itemId: core.ItemIdentifiers.GOLD_ORE });
@@ -148,9 +151,41 @@ test("gold only in the north-west mine; red topaz from any gem rock", () => {
   const elsewhere = playerAt(3200, 3200);
   emit("mining:success", { player: elsewhere, itemId: core.ItemIdentifiers.GOLD_ORE });
   assert.equal(done(elsewhere).has("mine-some-gold-from-the-rocks-on-the-north-west"), false);
+});
 
-  emit("mining:success", { player: elsewhere, itemId: core.ItemIdentifiers.UNCUT_RED_TOPAZ });
-  assert.ok(done(elsewhere).has("mine-a-red-topaz-from-a-gem-rock"));
+test("a red topaz counts from Karamja's gem rocks only", () => {
+  const TASK = "mine-a-red-topaz-from-a-gem-rock";
+  const topaz = core.ItemIdentifiers.UNCUT_RED_TOPAZ;
+  const mine = (event, x, y, z = 0) => {
+    const p = playerAt(x, y, z);
+    emit(event, { player: p, itemId: topaz, location: new core.Location(x, y, z) });
+    return done(p).has(TASK);
+  };
+  // Placed gem rocks (11380/11381, yarn dump:loc): Shilo Village above and below ground.
+  assert.equal(mine("mining:success", 2825, 3001), true);
+  assert.equal(mine("mining:success", 2826, 9389), true);
+  assert.equal(mine("mining:success", 2852, 9390), true);
+  // Lunar Isle's mine (map square 36,161, level 2) and the Onyx Crest (46,35).
+  assert.equal(mine("mining:success", 2335, 10336, 2), false);
+  assert.equal(mine("mining:success", 2970, 2270), false);
+  // The Tai Bwo Wannai Cleanup's own gem rocks.
+  assert.equal(mine("tai-bwo-wannai-cleanup:gem-mined", 2770, 3061), true);
+  const opal = playerAt(2770, 3061);
+  emit("tai-bwo-wannai-cleanup:gem-mined", { player: opal, itemId: core.ItemIdentifiers.UNCUT_OPAL, location: opal.getLocation() });
+  assert.equal(done(opal).has(TASK), false);
+});
+
+test("the horse shoe mine is its peninsula, not Brimhaven town", () => {
+  const TASK = "create-an-antivenom-potion-whilst-standing-in-th";
+  const mix = (x, y) => {
+    const p = playerAt(x, y);
+    emit("herblore:made", { player: p, itemId: obj("antivenom4") });
+    return done(p).has(TASK);
+  };
+  // Among the gold rocks, and by the poison scorpions west of them.
+  for (const [x, y] of [[2732, 3225], [2720, 3212], [2741, 3230]]) assert.equal(mix(x, y), true, `${x},${y}`);
+  // Garth's fruit tree patch, Shipwright Steve, the pirates and the west shore path into town.
+  for (const [x, y] of [[2766, 3212], [2769, 3228], [2763, 3186], [2740, 3195]]) assert.equal(mix(x, y), false, `${x},${y}`);
 });
 
 test("cooked spider on stick or shaft, and thoroughly cooked karambwan", () => {
@@ -172,12 +207,23 @@ test("cooked spider on stick or shaft, and thoroughly cooked karambwan", () => {
   assert.equal(done(poor).has("cook-a-karambwan-thoroughly"), false);
 });
 
-test("teak, mahogany, karambwan, oomlie wrap and nature runes", () => {
+test("teak and mahogany count only on Karamja (#8882)", () => {
+  const chop = (player) => {
+    emit("woodcutting:success", { player, logId: core.ItemIdentifiers.TEAK_LOGS });
+    emit("woodcutting:success", { player, logId: core.ItemIdentifiers.MAHOGANY_LOGS });
+    return ["cut-a-log-from-a-teak-tree", "cut-a-log-from-a-mahogany-tree"].map((task) => done(player).has(task));
+  };
+  // The Hardwood Grove in Tai Bwo Wannai and the Kharazi Jungle.
+  assert.deepEqual(chop(playerAt(2823, 3084)), [true, true]);
+  assert.deepEqual(chop(playerAt(2830, 2910)), [true, true]);
+  // Teaks and mahoganies elsewhere: Ape Atoll, Castle Wars, Uzer, Fossil Island, Prifddinas.
+  for (const [x, y] of [[2772, 2701], [2333, 3048], [3510, 3073], [3712, 3833], [3290, 6120]]) {
+    assert.deepEqual(chop(playerAt(x, y)), [false, false], `${x},${y}`);
+  }
+});
+
+test("karambwan, oomlie wrap and nature runes", () => {
   const player = playerAt(3000, 3000);
-  emit("woodcutting:success", { player, logId: core.ItemIdentifiers.TEAK_LOGS });
-  emit("woodcutting:success", { player, logId: core.ItemIdentifiers.MAHOGANY_LOGS });
-  assert.ok(done(player).has("cut-a-log-from-a-teak-tree"));
-  assert.ok(done(player).has("cut-a-log-from-a-mahogany-tree"));
 
   emit("fishing:success", { player, itemId: core.ItemIdentifiers.RAW_KARAMBWAN });
   assert.ok(done(player).has("catch-a-karambwan"));
@@ -185,18 +231,27 @@ test("teak, mahogany, karambwan, oomlie wrap and nature runes", () => {
   emit("food:eaten", { player, itemId: core.ItemIdentifiers.COOKED_OOMLIE_WRAP });
   assert.ok(done(player).has("eat-an-oomlie-wrap"));
 
-  emit("runecrafting:success", { player, runeId: core.ItemIdentifiers.NATURE_RUNE, rolls: 28, amountPerEssence: 2 });
+  emit("runecrafting:success", { player, source: "altar", runeId: core.ItemIdentifiers.NATURE_RUNE, rolls: 28, amountPerEssence: 2 });
   assert.ok(done(player).has("craft-some-nature-runes-from-essence"));
   assert.ok(done(player).has("craft-56-nature-runes-simultaneously-from-essenc"));
 
   const small = playerAt(3000, 3000);
-  emit("runecrafting:success", { player: small, runeId: core.ItemIdentifiers.NATURE_RUNE, rolls: 27, amountPerEssence: 2 });
+  emit("runecrafting:success", { player: small, source: "altar", runeId: core.ItemIdentifiers.NATURE_RUNE, rolls: 27, amountPerEssence: 2 });
   assert.ok(done(small).has("craft-some-nature-runes-from-essence"));
   assert.equal(done(small).has("craft-56-nature-runes-simultaneously-from-essenc"), false);
 
   // The Raiments of the Eye's bonus runes count toward the total (Wiki: Raiments of the Eye).
-  emit("runecrafting:success", { player: small, runeId: core.ItemIdentifiers.NATURE_RUNE, rolls: 27, amountPerEssence: 2, bonusRunes: 2 });
+  emit("runecrafting:success", { player: small, source: "altar", runeId: core.ItemIdentifiers.NATURE_RUNE, rolls: 27, amountPerEssence: 2, bonusRunes: 2 });
   assert.ok(done(small).has("craft-56-nature-runes-simultaneously-from-essenc"));
+});
+
+test("nature runes from Ourania or the Guardians of the Rift do not count", () => {
+  // As Runecrafting.plugin.js (Ourania) and Altars.GuardiansOfTheRift.js report them: no source.
+  const p = playerAt(2455, 3231);
+  emit("runecrafting:success", { player: p, runeId: core.ItemIdentifiers.NATURE_RUNE, rolls: 60, amountPerEssence: 1 });
+  emit("runecrafting:success", { player: p, runeId: core.ItemIdentifiers.NATURE_RUNE, rolls: 28, amountPerEssence: 2 });
+  assert.equal(done(p).has("craft-some-nature-runes-from-essence"), false);
+  assert.equal(done(p).has("craft-56-nature-runes-simultaneously-from-essenc"), false);
 });
 
 test("Horseshoe mine antivenom, Mor Ul Rek cape, graahk and Shilo Slayer master", () => {
@@ -241,15 +296,65 @@ test("area-scoped NPC kills, including the Fight Cave Ket-Zek", () => {
   assert.ok(done(kill("Death wing", { x: 2800, y: 9300, z: 0 })).has("kill-a-deathwing-in-the-dungeon-under-the-kharaz"));
   assert.ok(done(kill("Iron dragon", { x: 2650, y: 9440, z: 0 })).has("kill-a-metal-dragon-in-brimhaven-dungeon"));
   assert.equal(done(kill("Iron dragon", { x: 2150, y: 9290, z: 0 })).has("kill-a-metal-dragon-in-brimhaven-dungeon"), false);
+  // Every metal dragon the server spawns in the dungeon, the eastern half included (rsprox 227/91: 2717,9466).
+  const dragons = require("../data/definitions/npc-spawns.json").filter(({ name, x, y }) =>
+    /^(Bronze|Iron|Steel) dragon$/.test(name ?? "") && x >= 2560 && x < 2816 && y >= 9344 && y < 9664);
+  assert.ok(dragons.length > 20);
+  for (const { name, x, y, level } of dragons) {
+    assert.ok(done(kill(name, { x, y, z: level })).has("kill-a-metal-dragon-in-brimhaven-dungeon"), `${name} ${x},${y}`);
+  }
   assert.ok(done(kill("Ket-Zek", { x: 2400, y: 5080, z: 0 })).has("successfully-kill-a-ket-zek-in-the-fight-caves"));
+});
+
+test("Cairn Isle counts past its bridge, not at the rock slide before it", () => {
+  const TASK = "explore-cairn-island-to-the-west-of-karamja";
+  const player = playerAt(2791, 2979);
+  emit("agility:obstacle", { player, shortcut: "Rock slide (Cairn Isle, heading west)" });
+  emit("agility:obstacle", { player, shortcut: "Rock slide (Cairn Isle, heading east)" });
+  assert.equal(done(player).has(TASK), false);
+  const isle = zones.find(({ zone }) => zone === T.CAIRN_ISLE);
+  const inside = (x, y) => x >= isle.zone.minX && x <= isle.zone.maxX && y >= isle.zone.minY && y <= isle.zone.maxY;
+  // rsprox 227/73, ticks 2841-2844: along the bridge, then onto the isle.
+  assert.deepEqual([2779, 2777, 2775, 2773].map((x) => inside(x, 2979)), [false, false, false, true]);
+  assert.equal(inside(2791, 2979), false, "the rock slide's landing");
+  isle.handler({ player });
+  assert.ok(done(player).has(TASK));
+});
+
+test("an easy, medium or hard Karamja tier finishes a tick after its last task: line, varbit and box together", () => {
+  // rsprox 237/1102 ticks 16679-16680 and 227/73 ticks 2907-2908.
+  const finish = (tier) => {
+    const player = playerAt(2413, 5117);
+    const log = [];
+    const sender = { sendVarbit(id, value) { log.push(`varbit ${id}=${value}`); return sender; } };
+    player.getPacketSender = () => sender;
+    player.sendMessage = (text) => log.push(text);
+    player.getDialogueManager = () => ({ isActive: () => false, startDialogues: () => log.push("box") });
+    const { tasks, countVarbit, completeVarbit, completeValue = 1 } = diary.tiers[tier];
+    for (const task of tasks.slice(0, -1)) Progress.completeTask(player, diary, task.key);
+    log.length = 0;
+    submitted.length = 0;
+    Progress.completeTask(player, diary, tasks.at(-1).key);
+    const onTheTask = log.splice(0);
+    for (const task of submitted.splice(0)) task.execute();
+    return { onTheTask, after: log, count: `varbit ${countVarbit}=${tasks.length}`, complete: `varbit ${completeVarbit}=${completeValue}` };
+  };
+  for (const tier of ["easy", "medium", "hard"]) {
+    const { onTheTask, after, count, complete } = finish(tier);
+    assert.deepEqual(onTheTask, [count], `${tier}: no chat line on the task's own tick`);
+    assert.deepEqual(after, [`You have completed all of the ${tier} tasks in the Karamja area. Speak to Pirate Jackie the Fruit to claim your reward.`,
+      complete, "box"]);
+  }
+  const elite = finish("elite");
+  assert.match(elite.onTheTask[0], /Well done! You have completed an elite task/);
+  assert.deepEqual(elite.after, [elite.complete, "box"]);
+  assert.match(Progress.tierCompleteText(diary, "elite"), /Speak to Jackie the Fruit to claim your reward\.$/, "rsprox 227/910377");
 });
 
 test("shortcuts, ferries, glider, charter, Fight Pits and Tai Bwo Wannai favour", () => {
   const player = playerAt(3000, 3000);
   emit("agility:obstacle", { player, shortcut: "Ropeswing (Moss Giant Island, to the island)" });
-  emit("agility:obstacle", { player, shortcut: "Rock slide (Cairn Isle, heading east)" });
   assert.ok(done(player).has("use-the-rope-swing-to-travel-to-the-small-island"));
-  assert.ok(done(player).has("explore-cairn-island-to-the-west-of-karamja"));
 
   emit("ferries:departed", { player, route: "barnaby-ardougne", from: new core.Location(2773, 3229, 0) });
   assert.ok(done(player).has("travel-to-ardougne-via-the-port-near-brimhaven"));
@@ -265,6 +370,11 @@ test("shortcuts, ferries, glider, charter, Fight Pits and Tai Bwo Wannai favour"
 
   emit("fight-pits:entered", { player });
   assert.ok(done(player).has("attempt-the-tzhaar-fight-pits-or-fight-cave"));
+  const cave = playerAt(2412, 5117);
+  emit("fight-caves:entered", { player: cave });
+  assert.equal(done(cave).has("attempt-the-tzhaar-fight-pits-or-fight-cave"), false, "not on the way in");
+  emit("fight-caves:wave-started", { player: cave, wave: 1 });
+  assert.ok(done(cave).has("attempt-the-tzhaar-fight-pits-or-fight-cave"));
   emit("fight-pits:champion", { player });
   assert.ok(done(player).has("become-the-champion-of-the-fight-pits"));
 

@@ -39,7 +39,7 @@ export class NPCOptionPacketListener {
 
     const definition = npc.getCurrentDefinition(player);
     const option = definition?.getActions()?.[clickType - 1]?.toLowerCase();
-    if (NpcDefinition.isCombatOption(option)) {
+    if (NpcDefinition.isCombatOption(option, definition?.getId?.())) {
       if (!definition?.isAttackable() || npc.getHitpoints?.() <= 0) {
         trace("DROPPED: not attackable / hp<=0", npc);
         return;
@@ -60,11 +60,14 @@ export class NPCOptionPacketListener {
     };
     PluginManager.emitNpcRoute(routeEvent);
     player.getMovementQueue().walkToEntity(npc, () => {
+      // The click only starts the walk. A trade that opened, a teleport or a death on the way ends
+      // the option, as clickDropReason refuses the click itself.
+      if (player.busy()) return;
       player.setPositionToFace(npc.getLocation());
 
       const definition = npc.getCurrentDefinition(player);
       const option = definition?.getActions()?.[clickType - 1]?.toLowerCase();
-      if (NpcDefinition.isCombatOption(option)) return;
+      if (NpcDefinition.isCombatOption(option, definition?.getId?.())) return;
 
       NPCOptionPacketListener.operate(player, npc, index, clickType, definition, option);
 
@@ -89,6 +92,7 @@ export class NPCOptionPacketListener {
     if (!npc) return "npc slot empty";
     const npcOwner = npc.getOwner?.();
     if (npcOwner && npcOwner !== player) return "foreign owner";
+    if (npc.canBeObservedBy?.(player) === false) return "hidden from player";
     const npcBoat = BoatManager.getBoatAboard(npc);
     if (npcBoat && npcBoat !== BoatManager.getBoatAboard(player)) {
       // An NPC ship's crew (a Barracuda Trial's master) is spoken to from your own boat or the
@@ -107,7 +111,7 @@ export class NPCOptionPacketListener {
   private static operateAcross(player: any, npc: any, index: number, clickType: number): void {
     const definition = npc.getCurrentDefinition(player);
     const option = definition?.getActions()?.[clickType - 1]?.toLowerCase();
-    if (!option || NpcDefinition.isCombatOption(option)) return;
+    if (!option || NpcDefinition.isCombatOption(option, definition?.getId?.())) return;
     if (!BoatManager.rootLocation(player).isWithinDistance(BoatManager.rootLocation(npc), OTHER_SHIP_REACH_TILES)) {
       player.sendMessage("I can't reach that!");
       return;
@@ -233,7 +237,11 @@ export class NPCOptionPacketListener {
       if (approached) return false;
       player.getMovementQueue().walkToEntity(
         npc,
-        () => NPCOptionPacketListener.castSpellOnScriptedNpc(player, index, npc, spell, true),
+        () => {
+          // As for an option: a trade, a teleport or a death on the way ends the cast.
+          if (player.busy()) return;
+          NPCOptionPacketListener.castSpellOnScriptedNpc(player, index, npc, spell, true);
+        },
         10,
         !needsLineOfSight,
         false,

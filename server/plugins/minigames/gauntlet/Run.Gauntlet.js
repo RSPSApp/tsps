@@ -9,6 +9,7 @@ const Shared = require("./Shared.Gauntlet");
 const GauntletMap = require("./Map.Gauntlet");
 const Run = require("./RunState.Gauntlet");
 const Monsters = require("./Monsters.Gauntlet");
+const { UNSAFE_DEATH_EVENT } = require("../../world/gravestones/Extras.Gravestones");
 
 // Instances sit at tile 8192+ (TemplatedInstanceArea); a player saved there was in a run.
 
@@ -148,10 +149,15 @@ function keepNothingOnDeath(event) {
   if (runIn(event.player)) event.shouldDrop = false;
 }
 
+/**
+ * Wiki (The Gauntlet): "a dangerous minigame, so [...] ultimate ironmen will lose items in instanced banks should they
+ * die", its link to Item Retrieval Service, whose rule has every account lose them. Leaving or logging out isn't a death.
+ */
 function dieInRun(event) {
   const run = runIn(event.player);
   if (!run) return;
   event.handled = true;
+  if (run.stage !== "ended") Shared.api().emitCustomEvent(UNSAFE_DEATH_EVENT, { player: event.player });
   run.end("death");
 }
 
@@ -178,12 +184,12 @@ function hitHunllef(event) {
 }
 
 /**
- * The Hunllef's death animation does not wait for it to stand still, as another NPC's would: live
- * plays it with the killing hit in both recorded kills (rsprox 3285 ticks 2348 and 3413), sooner
- * than a death that waits could come. The Echo's is the same (docs/echo-corrupted-hunllef.md).
+ * The Hunllef's death animation comes with the killing hit, on its own tick, and does not wait for it to stand
+ * still as another NPC's would: live (rsprox 3285 tick 2348, Corrupted 3413) shows the hit, the death
+ * animation and its sound (4167) together. The Echo's is the same (docs/echo-corrupted-hunllef.md).
  */
 function hunllefDying(event) {
-  if (event.npc?.__gauntletHunllef) event.animateAtOnce = true;
+  if (event.npc?.__gauntletHunllef) event.animateNow = true;
 }
 
 /** How long the Hunllef's death form stays, and how long after it appears the run's times are told. */
@@ -223,14 +229,18 @@ function blockTeleports(event) {
 /**
  * A player saved inside a maze (the server stopped mid-run) comes back to the lobby, empty-handed.
  * Only the run's own saved attribute counts: every copied instance (the Gauntlet's, the Mad
- * Angel's cathedral, ...) lives in the same tile range, so a position there says nothing.
+ * Angel's cathedral, ...) lives in the same tile range, so a position there says nothing. A player
+ * who has left that range and the lobby since stays where they are; the run's kit goes either way.
  */
 function recoverOnLogin({ player }) {
   Run.sendCompletionVarp(player);
-  if (require("./Equipment.Gauntlet").recover(player)) return;
+  const { recover } = require("./Equipment.Gauntlet");
+  const inside = Shared.whereRunsAre(player.getLocation());
+  if (recover(player, { login: true, move: inside })) return;
   if (!player.getAttribute(Run.ATTR_RUN) || Run.runOf(player)) return;
   player.setAttribute(Run.ATTR_RUN, null);
-  Shared.clearItems(player);
+  Shared.takeKit(player);
+  if (!inside) return;
   player.moveTo(Shared.loc(Shared.LOBBY));
   player.sendMessage("Your Gauntlet run is no longer available. You have been returned to the lobby.");
 }

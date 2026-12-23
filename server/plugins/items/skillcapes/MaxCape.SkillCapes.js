@@ -10,7 +10,9 @@
  *   Boost), and worn Home, Crafting Guild, Guild Teleports, Skilling Areas and POH Portals.
  * - Combining: one of the listed capes used on it, with the max hood carried ("You need your max
  *   cape hood to be able to combine those."), makes the combined cape and hood. A knife takes a
- *   combined cape apart again into the max cape and the original item. Preset (untradeable,
+ *   combined cape apart again into the max cape and the original item. Ancient fabric turns an
+ *   imbued god max cape and its hood into the ancient pair for good (Wiki: Imbued ancient max
+ *   cape); no recording has it, so its line is ours. Preset (untradeable,
  *   unbankable) copies never combine: refused at the prompt, and only unrestricted instances are
  *   consumed at Yes.
  */
@@ -373,6 +375,36 @@ function combineOnUse(event) {
   }
 }
 
+/** Ancient fabric used on an imbued god max cape: the cape and its hood change where they lie. */
+function applyFabric(event) {
+  const { player, usedItem, usedWithItem, usedItemId, usedWithItemId } = event;
+  const { DATA, COMBINED_BY_CAPE, objId } = Capes;
+  const fabricId = objId(DATA.fabric.item);
+  if (usedItemId !== fabricId && usedWithItemId !== fabricId) return;
+  const [fabric, cape] = usedItemId === fabricId ? [usedItem, usedWithItem] : [usedWithItem, usedItem];
+  if (!DATA.fabric.capes.some((name) => objId(name) === cape.getId())) return;
+  event.handled = true;
+  if (restricted(fabric) || restricted(cape)) {
+    player.sendMessage(PRESET_TEXT);
+    return;
+  }
+  const inventory = player.getInventory();
+  const items = inventory.getItems();
+  const hood = items[plainSlot(inventory, COMBINED_BY_CAPE.get(cape.getId()).hood)];
+  if (!hood) {
+    player.sendMessage("You need your max cape hood to be able to combine those.");
+    return;
+  }
+  const fabricSlot = items.indexOf(fabric);
+  if (fabricSlot < 0 || !items.includes(cape)) return;
+  const ancient = COMBINED_BY_CAPE.get(objId(DATA.fabric.makes));
+  inventory.deleteAtSlot(fabricSlot, 1);
+  cape.setId(ancient.cape);
+  hood.setId(ancient.hood);
+  inventory.refreshItems();
+  player.sendMessage("You apply the ancient fabric.");
+}
+
 function disassemble(player, combined) {
   const inventory = player.getInventory();
   if (!inventory.contains(combined.cape)) return;
@@ -438,7 +470,8 @@ module.exports = function attachMaxCape(pluginApi) {
   // A mounted cape (house cape hanger) runs its option as the item would: { player, itemId, option }.
   api.onCustomEvent("skillcape:operate", (request) => { if (!request.handled) maxCapeOption(request); });
   api.onItemOnItem(combineOnUse);
+  api.onItemOnItem(applyFabric);
   api.onItemOnItem(disassembleOnUse);
 };
 
-module.exports._test = { macVariant, macCondition, macAction, buyMaxCape, sellBack, combineOnUse, combine, disassemble, maxCapeOption, TELEPORT_CHOICES };
+module.exports._test = { macVariant, macCondition, macAction, buyMaxCape, sellBack, combineOnUse, applyFabric, combine, disassemble, maxCapeOption, TELEPORT_CHOICES };

@@ -7,7 +7,7 @@
  * wires the diary start hook, the shade kills, the remains hand-ins, the temple
  * repair, sacred oil and pyre logs; the funeral pyres themselves are the minigame's
  * (minigames/ShadesOfMortton.plugin.js), which tells the quest of the logs placed and the
- * cremation for its stages 75 and 80.
+ * fire for its stages 75 and 80.
  *
  * Stages (varp 339, LostCity "morttonquest"): 5 read the diary, 10 made serum
  * 207, 15 accepted Razmire's shade hunt, 20/25/30/35/40 one..five shades
@@ -903,7 +903,8 @@ module.exports = function registerShadesOfMorttonQuest(api) {
     }
     if (stepId === "BYUtF3") {
       if (!player.getAttribute(OLIVE_OIL_ATTRIBUTE)) {
-        player.getInventory().adds(ItemIdentifiers.OLIVE_OIL_3_, 1);
+        // Given once: with no room it lies by the player.
+        give(player, ItemIdentifiers.OLIVE_OIL_3_, 1);
         player.setAttribute(OLIVE_OIL_ATTRIBUTE, true);
       }
       event.handled = true;
@@ -1186,7 +1187,8 @@ module.exports = function registerShadesOfMorttonQuest(api) {
     if (is208 && !player.getAttribute(PERM_GIFT_ATTRIBUTE)) {
       player.setAttribute(PERM_GIFT_ATTRIBUTE, true);
       const coins = 180 + Math.floor(Math.random() * 41);
-      player.getInventory().adds(ItemIdentifiers.COINS, coins);
+      // Given once: with no room they lie by the player.
+      give(player, ItemIdentifiers.COINS, coins);
       player.sendMessage(`You've been given ${coins} coins.`);
     }
   }
@@ -1611,6 +1613,7 @@ module.exports = function registerShadesOfMorttonQuest(api) {
     if (stage >= STAGE_CREATED_PYRE_LOGS && stage < STAGE_LOGS_ON_PYRE) quest.setStage(player, STAGE_LOGS_ON_PYRE);
   }
 
+  /** At the fire, 4 ticks before the reward (rsprox.com ea2716803db74e4eaff10031ee015b01 t273). */
   function cremated({ player }) {
     const stage = player ? quest.getStage(player) : 0;
     if (stage >= STAGE_CREATED_PYRE_LOGS && stage < STAGE_LIT_PYRE) quest.setStage(player, STAGE_LIT_PYRE);
@@ -1730,7 +1733,7 @@ module.exports = function registerShadesOfMorttonQuest(api) {
   api.onObjectInteraction(handleObjectInteraction);
   api.onNpcDeath(handleNpcDeath);
   api.onCustomEvent("shades-of-mortton:pyre-logs", pyreLogsPlaced);
-  api.onCustomEvent("shades-of-mortton:cremated", cremated);
+  api.onCustomEvent("shades-of-mortton:burning", cremated);
   api.onRegionLoaded(installAltar);
   api.onPlayerLogin(handleLogin);
 };

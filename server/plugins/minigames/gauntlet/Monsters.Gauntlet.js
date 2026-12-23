@@ -3,10 +3,11 @@
 /**
  * The Gauntlet's monsters: who a lit room holds, and what they drop.
  *
- * Rooms (Near-Reality): a room marked for monsters gets, three times in four away from the rim,
- * 1-4 weak monsters (rat, spider, bat); otherwise 2 strong ones (unicorn, scorpion, wolf). Each
- * demi-boss room (bear, dragon, dark beast; two of each per maze) holds its demi-boss on the
- * room's pad (DEMI_PADS). Stats, attack styles and aggression come from the monster data (Wiki).
+ * Rooms, by the kind Resources.Gauntlet.js settled (rsprox 3276, 3285 and 1158): three weak
+ * monsters (rat, spider, bat), two strong ones (unicorn, scorpion, wolf), or up to two rats in a
+ * mixed room; a resource room has none. Each demi-boss room (bear, dragon, dark beast; two of
+ * each per maze) holds its demi-boss on the room's pad (DEMI_PADS). Stats, attack styles and
+ * aggression come from the monster data (Wiki).
  *
  * Drops (Wiki, the Corrupted Gauntlet pages, whose weights are exact; the crystalline pages
  * only say common/uncommon, so both modes use them):
@@ -38,7 +39,12 @@ const MONSTERS = {
 const WEAK = ["rat", "spider", "bat"];
 const STRONG = ["unicorn", "scorpion", "wolf"];
 const COMPONENTS = ["spike", "orb", "bowstring"];
-const WANDER = { monster: 3, demi: 0 };
+/**
+ * How far from its spawn each walks about while it has no target. A demi-boss takes random steps in its room until
+ * it notices the player (rsprox 3276 and 3285: 2 to 16 steps in view before it first faces them), so its radius is
+ * the room's and `demiBounds` keeps it on the floor, off the doorway strips.
+ */
+const WANDER = { monster: 3, demi: 8 };
 /**
  * Where a demi-boss stands as its room is lit. Each edge room has a 4x4 pad clear of the vines,
  * which turns with the room, and every demi-boss - the 4x4 dragon, the 3x3 bear and dark beast
@@ -109,24 +115,13 @@ function freeSquares(map, room, size) {
   return squares;
 }
 
-/** A pad's south-western tile once its room is turned: the 4x4 pad turns as one piece. */
-function turnPad(pad, rotation) {
-  const last = GauntletMap.ROOM_TILES - DEMI_PAD_SIZE;
-  switch (rotation & 3) {
-    case 1: return { x: pad.y, y: last - pad.x };
-    case 2: return { x: last - pad.x, y: last - pad.y };
-    case 3: return { x: last - pad.y, y: pad.x };
-    default: return { x: pad.x, y: pad.y };
-  }
-}
-
 /**
  * The room tile a demi-boss of `size` appears on: its room's pad, or - should scenery ever stand
  * there, or the room have no pad on record - the free square nearest it.
  */
 function demiSpot(map, room, size) {
   const pad = DEMI_PADS[room.template?.chunkY];
-  const spot = pad && room.type === "EDGE" ? turnPad(pad, room.rotation) : DEMI_FALLBACK;
+  const spot = pad && room.type === "EDGE" ? GauntletMap.turnSquare(pad, DEMI_PAD_SIZE, room.rotation) : DEMI_FALLBACK;
   if (fits(map, room, spot.x, spot.y, size)) return spot;
   const distance = (other) => Math.max(Math.abs(other.x - spot.x), Math.abs(other.y - spot.y));
   return freeSquares(map, room, size).reduce((best, other) => (best && distance(best) <= distance(other) ? best : other), null) ?? spot;
@@ -143,7 +138,30 @@ function spawn(run, room, id, spot, wander) {
   return npc;
 }
 
-/** Populates a newly lit room. Returns the NPCs spawned. */
+/**
+ * The south-western tiles a demi-boss of `size` may walk about on: the box round the room's free floor away from its
+ * doorways (freeSquares), where it can neither be reached through the vines nor reach them (#8878).
+ */
+function demiBounds(map, room, size) {
+  const squares = freeSquares(map, room, size);
+  const origin = map.roomTile(room, 0, 0);
+  if (squares.length === 0) return { minX: origin.getX() + 3, minY: origin.getY() + 3, maxX: origin.getX() + 13 - size, maxY: origin.getY() + 13 - size };
+  const xs = squares.map((square) => square.x), ys = squares.map((square) => square.y);
+  return {
+    minX: origin.getX() + Math.min(...xs), maxX: origin.getX() + Math.max(...xs),
+    minY: origin.getY() + Math.min(...ys), maxY: origin.getY() + Math.max(...ys),
+  };
+}
+
+/** Which monsters a room of that kind draws from, and how many it gets. */
+function roomMonsters(kind, random) {
+  if (kind === "weak") return [WEAK, 3];
+  if (kind === "strong") return [STRONG, 2];
+  if (kind === "mixed") return [["rat"], randomInt(random, 0, 2)];
+  return [[], 0];
+}
+
+/** Populates a newly lit room, once it is stocked. Returns the NPCs spawned. */
 function populateRoom(run, room, random = run.random) {
   if (room.special || room.populated) return [];
   room.populated = true;
@@ -151,16 +169,16 @@ function populateRoom(run, room, random = run.random) {
   if (room.demiBoss) {
     const id = MONSTERS[room.demiBoss].ids[run.mode];
     const npc = spawn(run, room, id, demiSpot(run.map, room, npcSize(id)), WANDER.demi);
-    if (npc) spawned.push(npc);
+    if (npc) {
+      npc.getMovementCoordinator?.().setWanderBounds(demiBounds(run.map, room, npcSize(id)));
+      spawned.push(npc);
+    }
     return spawned;
   }
-  if (!room.monsters) return spawned;
-  const rim = room.gridX === 0 || room.gridY === 0 || room.gridX === 6 || room.gridY === 6;
-  const weak = !rim && random() < 0.75;
-  const count = weak ? randomInt(random, 1, 4) : 2;
+  const [keys, count] = roomMonsters(room.kind, random);
   const taken = [];
   for (let i = 0; i < count; i++) {
-    const key = pick(weak ? WEAK : STRONG, random);
+    const key = pick(keys, random);
     const id = MONSTERS[key].ids[run.mode];
     const size = npcSize(id);
     const spots = freeSquares(run.map, room, size).filter((spot) =>
@@ -222,6 +240,10 @@ function rollDrops(run, player, npcId, random = run.random) {
       break;
     }
     roll -= weight;
+  }
+  // Since the 22 July 2026 update both the guaranteed and bonus shards go into the pack.
+  for (const drop of drops) {
+    if (drop.itemId === items.shards) drop.autoCollect = true;
   }
   return drops;
 }

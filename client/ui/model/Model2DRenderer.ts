@@ -6,6 +6,7 @@ import { Rasterizer2D } from "../../rs/graphics/Rasterizer2D";
 import { Rasterizer3D } from "../../rs/graphics/Rasterizer3D";
 import { Model } from "../../rs/model/Model";
 import type { ModelLoader } from "../../rs/model/ModelLoader";
+import { interpolationFrame, type FrameInterpolation } from "../../rs/model/seq/FrameInterpolation";
 import type { SeqFrameLoader } from "../../rs/model/seq/SeqFrameLoader";
 import type { SkeletalSeqLoader } from "../../rs/model/skeletal/SkeletalSeqLoader";
 import type { TextureLoader } from "../../rs/texture/TextureLoader";
@@ -32,6 +33,8 @@ export type Model2DParams = {
     sequenceId?: number;
     /** Optional frame index for the widget model sequence (Widget.modelFrame). */
     sequenceFrame?: number;
+    /** Blend towards the sequence's next frame (Animation Smoothing); keyframe sequences only. */
+    interpolation?: FrameInterpolation;
     // Lighting parameters
     ambient?: number;
     contrast?: number;
@@ -170,7 +173,7 @@ export class Model2DRenderer {
         params: Model2DParams,
         reuseCanvas?: HTMLCanvasElement,
     ): { canvas: HTMLCanvasElement; offsetX: number; offsetY: number } | undefined {
-        model = this.applySequence(model, params.sequenceId, params.sequenceFrame);
+        model = this.applySequence(model, params.sequenceId, params.sequenceFrame, params.interpolation);
         return this.renderModelExtents(model, params, (model as any)?.id, reuseCanvas);
     }
 
@@ -223,7 +226,12 @@ export class Model2DRenderer {
         return { canvas: can, offsetX: (sw / 2) | 0, offsetY: (sh / 2) | 0 };
     }
 
-    private applySequence(model: Model, sequenceId?: number, sequenceFrame?: number): Model {
+    private applySequence(
+        model: Model,
+        sequenceId?: number,
+        sequenceFrame?: number,
+        interpolation?: FrameInterpolation,
+    ): Model {
         if (sequenceId == null || sequenceId < 0 || !this.seqTypeLoader) {
             return model;
         }
@@ -263,13 +271,20 @@ export class Model2DRenderer {
             }
         }
 
+        const nextFrame = interpolationFrame(seq, interpolation, this.seqFrameLoader);
         const shallowAlpha =
-            !baseFrame.hasAlphaTransform && !(overlayFrame && overlayFrame.hasAlphaTransform);
+            !baseFrame.hasAlphaTransform && !nextFrame?.hasAlphaTransform &&
+            !(overlayFrame && overlayFrame.hasAlphaTransform);
         const shallowColors =
-            !baseFrame.hasColorTransform && !(overlayFrame && overlayFrame.hasColorTransform);
+            !baseFrame.hasColorTransform && !nextFrame?.hasColorTransform &&
+            !(overlayFrame && overlayFrame.hasColorTransform);
 
         const animated = Model.copyAnimated(model, shallowAlpha, shallowColors);
-        animated.animate(baseFrame, undefined, !!seq.op14);
+        if (nextFrame) {
+            animated.animateInterpolated(baseFrame, nextFrame, interpolation!.alpha, !!seq.op14);
+        } else {
+            animated.animate(baseFrame, undefined, !!seq.op14);
+        }
         if (overlayFrame) {
             animated.animate(overlayFrame, undefined, !!seq.op14);
         }
@@ -408,11 +423,13 @@ export class Model2DRenderer {
         // A model larger than that which fills its widget (the spyglass's frame, a full-screen
         // overlay) is cut to what the widget shows, around the widget's centre where it is
         // drawn, rather than to its first 1024 pixels from the left (which drew half the frame).
+        // A model may well be drawn outside a small widget (The Feud's safe: 32 by 32 pixels), so
+        // never to less than the cap.
         let maxW = MAX_BBOX;
         let maxH = MAX_BBOX;
         if (widget && (maxX - minX > MAX_BBOX || maxY - minY > MAX_BBOX)) {
-            const halfW = Math.ceil(Math.max(1, widget.width | 0) / 2) + BORDER;
-            const halfH = Math.ceil(Math.max(1, widget.height | 0) / 2) + BORDER;
+            const halfW = Math.ceil(Math.max(MAX_BBOX, widget.width | 0) / 2) + BORDER;
+            const halfH = Math.ceil(Math.max(MAX_BBOX, widget.height | 0) / 2) + BORDER;
             minX = Math.max(minX, -halfW);
             maxX = Math.min(maxX, halfW);
             minY = Math.max(minY, -halfH);

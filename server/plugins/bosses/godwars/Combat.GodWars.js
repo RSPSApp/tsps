@@ -54,9 +54,9 @@ function sendProjectile(npc, target, projectile) {
 
 /**
  * A combat method that plays `choose(npc, target)`'s attack. `reach` is how far the NPC attacks
- * from (melee only: 1).
+ * from (melee only: 1); `onAttack(npc, attack)` runs as an attack starts.
  */
-function createMethod({ choose, reach = 1, onHit = null }) {
+function createMethod({ choose, reach = 1, onHit = null, onAttack = null }) {
   const { CombatMethod, CombatType, CombatFactory, PendingHit, Animation } = Common.core;
   return class GodWarsCombatMethod extends CombatMethod {
     constructor() {
@@ -82,6 +82,7 @@ function createMethod({ choose, reach = 1, onHit = null }) {
       this.attack = attack;
       this.landing.clear();
       if (!attack) return;
+      onAttack?.(npc, attack);
       npc.performAnimation(new Animation(attack.anim));
       if (attack.npcGfx) npc.performGraphic(Common.graphic(attack.npcGfx[0], { height: attack.npcGfx[1] ?? 0 }));
       if (attack.sound) Common.areaSound(npc, attack.sound);

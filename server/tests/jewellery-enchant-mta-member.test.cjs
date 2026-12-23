@@ -2,7 +2,7 @@
 process.env.DISABLE_PLAYER_BOTS = '1';
 const assert = require('node:assert/strict');
 const path = require('node:path');
-const { before, after, test } = require('node:test');
+const { before, after, test, mock } = require('node:test');
 const fs = require('node:fs'), os = require('node:os');
 const temp = fs.mkdtempSync(path.join(os.tmpdir(),'enchant-world-'));
 process.env.PLAYER_SAVE_DATABASE_PATH = path.join(temp,'players.sqlite');
@@ -23,11 +23,21 @@ const { ClientConnection } = require('../dist/net/NetworkBuilder');
 let core, savedPersistence, next = 9400;
 before(async () => {
   assert.equal(world.isMembersWorld(),true,'private configured world before plugin load');
-  assert.deepEqual({...world.readWorldConfig(),membersWorld:true},JSON.parse(fs.readFileSync(worldFile,'utf8')),'effective loader configuration matches private world');
   await CachePipeline.initialize(path.resolve(__dirname, '..'));
   core = PM.getCoreApi();
-  try { PM.loadFromDirectory(path.resolve(__dirname, '../plugins')); }
-  finally { savedPersistence = core.GameConstants.PLAYER_PERSISTENCE; }
+  // The plugin loader reads the world file again: give it the private one, without this checkout's gitignored world.local.json.
+  const read = fs.readFileSync, exists = fs.existsSync;
+  const worldPath = path.resolve('data/definitions/world.json');
+  const localPath = path.resolve('data/definitions/world.local.json');
+  const worldRead = mock.method(fs, 'readFileSync', (file, ...args) => read(file === worldPath ? worldFile : file, ...args));
+  const localExists = mock.method(fs, 'existsSync', file => file !== localPath && exists(file));
+  try {
+    assert.deepEqual(world.readWorldConfig(),JSON.parse(read(worldFile,'utf8')),'effective loader configuration matches private world');
+    PM.loadFromDirectory(path.resolve(__dirname, '../plugins'));
+  } finally {
+    worldRead.mock.restore(); localExists.mock.restore();
+    savedPersistence = core.GameConstants.PLAYER_PERSISTENCE;
+  }
   assert.ok(PM.loadedPlugins.includes('EnchantJewellery'),'EnchantJewellery registered');
   core.GameConstants.PLAYER_PERSISTENCE = { requestSave() {}, flush: () => Promise.resolve() };
   core.RegionManager.init(); core.RegionManager.loadMapFiles(3222, 3218);

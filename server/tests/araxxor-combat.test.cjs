@@ -27,6 +27,7 @@ test("Araxxor access requires boosted Slayer 92, Priest in Peril and an araxyte 
   Area.attach({
     core,
     registerArea() {},
+    onCustomEvent() {},
     emitCustomEvent(name, request) {
       events.push(name);
       if (name === "quest:is-complete") request.complete = request.player.priestInPeril;
@@ -428,6 +429,7 @@ test("Araxxor cleanup leaves incoming hits alone for players without a lair", ()
   Area.attach({
     core: { Area: class {}, Boundary: class {}, PrivateArea: class {} },
     registerArea() {},
+    onCustomEvent() {},
   });
   const attrs = new Map();
   const player = {

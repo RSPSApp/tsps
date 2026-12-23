@@ -6564,19 +6564,17 @@ test('the trailing orbs materialise around you, as live says', (t) => {
     'live 2046 and 2140; 227/00553 says the same, with the client’s purple tag');
 });
 
-test('the immune line goes out with the shadows, not on the crossing tick', (t) => {
+test('the shadows line goes out alone: the immune line answers an attack', (t) => {
   const { room, player } = akkhaFixture(t);
   player.messages.length = 0;
   room.spawnShadows(true);
-  assert.equal(player.messages[0], '@mes_hl_mag@Shadows appear throughout the room!</col>',
-    'the shadows line first, both lines on the same tick, one after the hit (live 1867 -> 1868, 4 of 4)');
-  assert.equal(player.messages[1], '@mes_hl_mag@Akkha is currently immune to your attacks, but his shadows are still disrupted.</col>',
-    'and the immune line second (1868, 1925, 2017 and 2155)');
+  assert.deepEqual(player.messages, ['@mes_hl_mag@Shadows appear throughout the room!</col>'],
+    'live 234/00014 tick 2312; its immune line comes with the next swing, at 2316');
   player.messages.length = 0;
   room.immune = false;
   room.isImmune = () => true;
   room.tickImmunity();
-  assert.deepEqual(player.messages, [], 'the tick loop no longer sends it on the crossing tick');
+  assert.deepEqual(player.messages, [], 'nor does the tick loop send it');
 });
 
 test('Stay Vigilant keeps his style when he has not attacked since the last special', (t) => {
@@ -6685,7 +6683,7 @@ function akkhaCombatMethod(t) {
   const providers = [];
   Akkha({
     core: PluginManager.getCoreApi(), emitCustomEvent: () => {},
-    onCustomEvent() {}, onNpcHitModify() {}, onNpcBeforeDeath() {}, onPlayerDealtDamage() {},
+    onCustomEvent() {}, onNpcImmune() {}, onNpcHitModify() {}, onNpcBeforeDeath() {}, onPlayerDealtDamage() {},
     registerNpcCombatMethodProvider: (ids, ctor) => providers.push({ ids, ctor }),
   });
   const entry = providers[providers.length - 1];
@@ -6803,7 +6801,7 @@ test('the living shadows do not block him, and he still holds his own tiles', (t
   assert.equal(engine('holdsNpcFlag'), true, 'and he keeps his own NPC tiles');
 });
 
-test('the immune and shadow lines come one tick after the crossing hit, in the real tick order', (t) => {
+test('the shadows line comes one tick after the crossing hit, in the real tick order', (t) => {
   const { room, player, State, queue } = akkhaFixture(t);
   room.stage = State.STAGE.STARTED;
   room.akkha.max = 1090;
@@ -6815,9 +6813,8 @@ test('the immune and shadow lines come one tick after the crossing hit, in the r
   // The crossing hit lands after that tick and stops exactly on the floor (live 872 of 1,090).
   room.akkha.hitpoints = 872;
   room.tick();
-  assert.deepEqual(player.messages, ['@mes_hl_mag@Shadows appear throughout the room!</col>',
-    '@mes_hl_mag@Akkha is currently immune to your attacks, but his shadows are still disrupted.</col>'],
-  'both lines on the tick after the hit, the shadows line first, as live (1867 -> 1868, 4 of 4)');
+  assert.deepEqual(player.messages, ['@mes_hl_mag@Shadows appear throughout the room!</col>'],
+    'on the tick after the hit, as live (1867 -> 1868, 4 of 4)');
   assert.equal(room.shadows.filter(Boolean).length, 4, 'and the shadows are there with them');
   assert.equal(queue.filter((entry) => entry.ticks === 1).length, 0,
     'nothing is deferred a further tick, which put the lines at +2');
@@ -6922,6 +6919,7 @@ test('the room’s lines use the client’s highlight tags, and an orb’s spawn
   room.challengePlayers = () => [player];
   player.messages.length = 0;
   room.spawnShadows(true);
+  room.sayImmune(player);
   room.finalStand();
   runLater();
   room.trailTicks = 21;
@@ -7198,6 +7196,8 @@ test('a wrong style on the shield or a siphon is the block splat, and melee on a
   room.forms = { magic: Ids.ELIDINIS_WARDEN_3, ranged: Ids.ELIDINIS_WARDEN_4 };
   room.down = false;
   npc.__toaRoom = room;
+  assert.equal(room.movingImmune(CombatType.RANGED), true);
+  hit.getBlockedDamage = () => 17;
   hitModify({ npc, hit });
   assert.equal(hit.getTotalDamage(), 0, 'a wrong style still does nothing');
   assert.deepEqual(hit.getHits().map((part) => [part.getSplatType(true), part.getSplatType(false)]), [[12, 13]],
@@ -7798,3 +7798,38 @@ test('the core shows no overhead bar, and every other NPC keeps live’s', (t) =
   assert.equal(room.moving.isHealthBarVisible(), true);
 });
 })();
+
+test('a league unique at raid level 500+ gives every raider one of their own', () => {
+  const { PluginManager } = require('../dist/plugins/PluginManager');
+  const { ItemIdentifiers: I } = require('../dist/util/ItemIdentifiers');
+  const Shared = require('../plugins/minigames/toa/Shared.TombsOfAmascut');
+  const Rewards = require('../plugins/minigames/toa/Loot.TombsOfAmascut');
+  const core = PluginManager.getCoreApi();
+  require('../plugins/modes/league/Common.LeagueMode').init({ core, getPluginConfig: (key, fallback) => fallback, emitCustomEvent: () => {} });
+  const handlers = [];
+  const api = { core, onCustomEvent: (name, handler) => handlers.push([name, handler]) };
+  require('../plugins/modes/league/Passives.LeagueMode')(new Proxy(api, { get: (target, key) => target[key] ?? (() => {}) }));
+  Shared.bind({ core, emitCustomEvent: (name, event) => handlers.filter(([key]) => key === name).forEach(([, handler]) => handler(event)) });
+  const sealed = (type, raidLevel) => {
+    const players = [0, 1, 2].map(() => {
+      const attributes = new Map([['league:type', type]]);
+      const empty = { contains: () => false };
+      return {
+        getAttribute: (key) => attributes.get(key), setAttribute: (key, value) => attributes.set(key, value),
+        getProfile: () => 'league', getInventory: () => empty, getEquipment: () => empty, getBank: () => empty,
+      };
+    });
+    Rewards.rollRaidLoot({
+      players, raidLevel, totalDeaths: 1, lootPoints: () => 0, settings: { isActive: () => false },
+      forcedLoot: { player: players[0], unique: I.OSMUMTENS_FANG },
+    });
+    const uniques = new Set(Rewards.uniqueTable(I, raidLevel).map((entry) => entry.id));
+    assert.equal(players.filter((player) => Rewards.sealedUnique(player) !== -1).length, 1, 'only the finder’s is sealed');
+    return players.filter((player) => Rewards.sealedUnique(player) !== -1
+      || Rewards.lootOf(player).some((entry) => uniques.has(entry.id))).length;
+  };
+  assert.equal(sealed(5, 500), 3);
+  assert.equal(sealed(6, 540), 3);
+  assert.equal(sealed(5, 495), 1);
+  assert.equal(sealed(4, 500), 1);
+});

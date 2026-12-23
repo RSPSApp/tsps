@@ -16,11 +16,19 @@ function slotsNeeded(api, player) {
   return Data.REWARDS.length + (inventory.getAmount(jugs(api).getId()) > 0 ? 0 : 1);
 }
 function missingSlots(api, player) { return Math.max(0, slotsNeeded(api, player) - player.getInventory().getFreeSlots()); }
+/**
+ * Any completed birthday event unlocks these (Wiki: Smooth dance, Crazy dance, Party; Birthday event lists
+ * this one as 2026's). The line is the one live sends in Halloween's event.
+ */
+function unlockEmotes(api, player, announce = true) {
+  for (const varbit of ["emote_hotline_bling", "emote_gangnam", "emote_party"]) api.emitCustomEvent("emotes:unlock", { player, varbit, announce });
+}
 function unlock(api, player) {
   const names = api.core.CacheDefinitions.getObjNames();
   const request = { player, items: items(api).map(item => names.get(item.getId())), accepted: false };
   api.emitCustomEvent("holiday-rewards:unlock", request);
   if (!request.accepted) api.log("25th Anniversary rewards are not in Diango's holiday catalogue", { items: request.items });
+  unlockEmotes(api, player);
 }
 function grant(api, { player }) {
   if (Progress.rewarded(player) || !Progress.complete(player)) return;
@@ -52,7 +60,11 @@ function record(api, player) {
   api.emitCustomEvent("events:record-completion", { player, completion: Data.EVENT_KEY });
 }
 /** Saves rewarded before EventScheduler kept completions are imported on login. */
-function importClaim(api, { player }) { if (Progress.rewarded(player)) record(api, player); }
+function importClaim(api, { player }) {
+  if (!Progress.rewarded(player)) return;
+  record(api, player);
+  unlockEmotes(api, player, false);
+}
 /**
  * After the window, a player who finished but never had room for the hand-out keeps the
  * cosmetics through Diango. The reward is then settled, so a reopened window cannot hand

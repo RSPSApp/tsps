@@ -1,0 +1,122 @@
+{
+  "$comment": "Pete Kayer's Challenges (docs/pete-kayers-challenges.md). Names are the cache's; each challenge's title, stat changes and items are read from its pvp_tutorial row. `ours` lists what no source gives.",
+  "table": "pvp_tutorial",
+  "menuEnum": 6013,
+  "activeVarp": "pvptut_active_tutorial",
+  "exit": [3139, 3629],
+  "arena": { "chunk": [344, 736], "size": [8, 8], "player": [2783, 5917], "opponent": [2783, 5920], "pete": [2780, 5922] },
+  "arenaPete": "pvptut_tutor_instance",
+  "claimTotalLevel": 750,
+  "bestScores": ["pvptut_prayer_switching_highest_count", "pvptut_combo_eating_highest_count"],
+  "challenges": {
+    "pvptut_prayer": {
+      "complete": "pvptut_prayer_complete",
+      "claimed": "pvptut_prayer_rewards_claimed",
+      "rewards": [["blighted_4dose2restore", 20]]
+    },
+    "pvptut_combo_eating": {
+      "complete": "pvptut_combo_eating_complete",
+      "claimed": "pvptut_combo_eating_rewards_claimed",
+      "rewards": [["blighted_mantaray", 100], ["blighted_karambwan", 50]]
+    }
+  },
+  "locks": { "type": 3, "basics": 6, "basicsAfterMedium": 5, "medium": "pvptut_boss_medium_complete", "needsMedium": "pvptut_boss_expert",
+    "count": ["pvptut_prayer_complete", "pvptut_freeze_complete", "pvptut_special_attack_complete", "pvptut_gear_switch_complete", "pvptut_combo_eating_complete", "pvptut_vengeance_complete"] },
+  "prayer": {
+    "goal": 7,
+    "everyTicks": 4,
+    "fasterTicks": 3,
+    "warningTicks": 2,
+    "attacks": [
+      { "npc": "pvptut_prayer_npc_ags_spec", "style": "MELEE", "maxHit": 60, "anim": 7644, "spot": 1211 },
+      { "npc": "pvptut_prayer_npc_voidwaker", "style": "MAGIC", "maxHit": 60, "anim": 11275, "spot": 2834, "impact": 2363 },
+      { "npc": "pvptut_prayer_npc_gmaul_spec", "style": "MELEE", "maxHit": 50, "anim": 1667, "spot": 340, "spotHeight": 96 },
+      { "npc": "pvptut_prayer_npc_dclaws_spec", "style": "MELEE", "maxHit": 55, "anim": 7514, "spot": 1171 },
+      { "npc": "pvptut_prayer_npc_crossbow", "style": "RANGED", "maxHit": 45, "anim": 7552, "projectile": 27 },
+      { "npc": "pvptut_prayer_npc_ranged_dbow_spec", "style": "RANGED", "maxHit": 60, "anim": 426, "projectile": 1099 },
+      { "npc": "pvptut_prayer_npc_spell", "style": "MAGIC", "maxHit": 30, "anim": 1979, "impact": 369 }
+    ]
+  },
+  "combo": {
+    "kitEnum": 6008,
+    "crate": "pvptut_combo_eating_supply_crate",
+    "brew": {
+      "name": "Saradomin brew",
+      "doses": ["br_4dosepotionofsaradomin", "br_3dosepotionofsaradomin", "br_2dosepotionofsaradomin", "br_1dosepotionofsaradomin"],
+      "emptyVial": "br_vial_empty"
+    },
+    "fallenMessage": "You didn't eat enough to survive. Step up to Blink to try again.",
+    "partner": "pvptut_combo_eating_npc_agsmaul_spec",
+    "restTicks": 8,
+    "cast": {
+      "pvptut_combo_eating_npc_wizard": [2785, 5921],
+      "pvptut_combo_eating_npc_harm_orb_spec": [2786, 5919],
+      "pvptut_combo_eating_npc_ranged_dbow_spec_1": [2781, 5917],
+      "pvptut_combo_eating_npc_ranged_dbow_spec_2": [2785, 5917]
+    },
+    "stages": [
+      { "ends": 10, "events": [
+        { "at": 1, "npc": "pvptut_combo_eating_npc_wizard", "anim": 1979, "impact": 369, "holds": 12 },
+        { "at": 3, "npc": "pvptut_combo_eating_npc_agsmaul_spec", "anim": 7045, "hits": [45] },
+        { "at": 9, "npc": "pvptut_combo_eating_npc_agsmaul_spec", "anim": 7644, "spot": 1211, "hits": [55, 32] }
+      ] },
+      { "ends": 7, "events": [
+        { "at": 1, "npc": "pvptut_combo_eating_npc_wizard", "anim": 1979, "impact": 369, "holds": 9 },
+        { "at": 2, "npc": "pvptut_combo_eating_npc_elder_maul_spec" },
+        { "at": 2, "npc": "pvptut_combo_eating_npc_dragon_dagger_spec" },
+        { "at": 4, "npc": "pvptut_combo_eating_npc_elder_maul_spec", "anim": 11124, "spot": 2804, "impact": 2805, "hits": [70] },
+        { "at": 6, "npc": "pvptut_combo_eating_npc_dragon_dagger_spec", "anim": 1062, "spot": 252, "spotHeight": 96, "hits": [44, 34] }
+      ] },
+      { "ends": 6, "events": [
+        { "at": 1, "npc": "pvptut_combo_eating_npc_wizard", "anim": 1979, "impact": 369, "holds": 8 },
+        { "at": 2, "npc": "pvptut_combo_eating_npc_elder_maul_spec" },
+        { "at": 2, "npc": "pvptut_combo_eating_npc_dragon_dagger_spec" },
+        { "at": 4, "npc": "pvptut_combo_eating_npc_elder_maul_spec", "anim": 11124, "spot": 2804, "impact": 2805, "hits": [70] },
+        { "at": 5, "npc": "pvptut_combo_eating_npc_dragon_dagger_spec", "anim": 1062, "spot": 252, "spotHeight": 96, "hits": [44, 34] }
+      ] },
+      { "ends": 28, "survivedAt": [6, 17, 28], "events": [
+        { "at": 1, "npc": "pvptut_combo_eating_npc_wizard", "anim": 1979, "impact": 369, "holds": 30 },
+        { "at": 1, "npc": "pvptut_combo_eating_npc_ranged_dbow_spec_1" },
+        { "at": 1, "npc": "pvptut_combo_eating_npc_ranged_dbow_spec_2" },
+        { "at": 2, "npc": "pvptut_combo_eating_npc_ranged_dbow_spec_1", "anim": 426, "projectile": 1099 },
+        { "at": 2, "npc": "pvptut_combo_eating_npc_ranged_dbow_spec_2", "anim": 426, "projectile": 1099 },
+        { "at": 4, "impact": 1100, "hits": [42, 42] },
+        { "at": 5, "impact": 1100, "hits": [32, 32] },
+        { "at": 12, "npc": "pvptut_combo_eating_npc_dclaws_spec" },
+        { "at": 12, "npc": "pvptut_combo_eating_npc_dharoks_spec" },
+        { "at": 15, "npc": "pvptut_combo_eating_npc_dclaws_spec", "anim": 7514, "spot": 1171, "hits": [16, 32] },
+        { "at": 16, "hits": [8, 7] },
+        { "at": 16, "npc": "pvptut_combo_eating_npc_dharoks_spec", "anim": 2067, "hits": [79] },
+        { "at": 24, "npc": "pvptut_combo_eating_npc_ranged_dbow_spec_1", "anim": 426, "projectile": 1099 },
+        { "at": 24, "npc": "pvptut_combo_eating_npc_ranged_dbow_spec_2", "anim": 426, "projectile": 1099 },
+        { "at": 26, "impact": 1100, "hits": [42, 42] },
+        { "at": 27, "impact": 1100, "hits": [32, 32] }
+      ] }
+    ],
+    "extended": {
+      "firstAt": 4,
+      "everyTicks": 4,
+      "extraEvery": 5,
+      "opening": [
+        { "at": 1, "npc": "pvptut_combo_eating_npc_wizard", "anim": 1979, "impact": 369, "holds": 32000 },
+        { "at": 2, "npc": "pvptut_combo_eating_npc_harm_orb_spec" },
+        { "at": 2, "npc": "pvptut_whip_maul_combo_spec" }
+      ],
+      "attack": { "npc": "pvptut_combo_eating_npc_harm_orb_spec", "anim": 7855, "spot": 1464, "spotHeight": 92, "projectile": 1465, "impact": 1466, "hits": [50] },
+      "extra": [
+        { "npc": "pvptut_whip_maul_combo_spec", "anim": 1658, "hits": [15] },
+        { "npc": "pvptut_whip_maul_combo_spec", "anim": 1667, "spot": 340, "spotHeight": 96, "hits": [15] }
+      ]
+    }
+  },
+  "ours": [
+    "arena: the basic challenges use the middle platform of the template region that holds the cache's exit portals (62532); its canal cuts the portals off, so Pete's Quick-exit is the way out",
+    "prayer.everyTicks, fasterTicks and warningTicks: the client only says the partner attacks far faster than normal, and the Wiki that he speeds up once the seven are done; the weapon shows this long before it strikes",
+    "prayer.attacks maxHit: hits never kill, the client's text only gives the 40% a prayer takes off",
+    "the endless mode's score goes back to 0 on an attack that isn't protected against",
+    "combo.stages 1 to 3: the Wiki gives the attackers, their order and what has to be eaten; the hits are sized so exactly that food survives (5 hitpoints left, as the Wiki's own stage 4 leaves), and the ticks are ours",
+    "combo.cast: where the opponents stand; the hand-to-hand ones take a free tile beside the player",
+    "combo.extended: the Wiki gives the attackers and that anything short of three foods at a time falls behind; the hits, their speed and how often Combo Cameron joins are ours (three foods every 3 ticks last for good, two don't), and it begins as the other stages do",
+    "combo.fallenMessage, and combo.restTicks: a stage ends with full hitpoints and a full kit, and the next one waits this long for a player who stays beside Blink"
+  ]
+}

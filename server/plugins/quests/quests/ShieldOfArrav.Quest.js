@@ -146,6 +146,7 @@ module.exports = function registerShieldOfArravQuest(api) {
   // shows; action-type steps are consumed with handled=true.
   const BARAEK_COINS_TEXT = "You give 20 coins to Baraek.";
   const CHARLIE_COIN_TEXT = "You give a coin to Charlie.";
+  const CHARLIE_COIN_ACTION = "SPAjYU"; // his own page's "(Player gives Charlie 1 coin.)"
   const CHARLIE_PAYMENTS = new Map([["You give ten coins to Charlie.", CHARLIE_FULL_PAYMENT], ["You give five coins to Charlie.", 5]]);
   /** The first five coins buy nothing yet, and live's one bit (11511) can't remember them for a later talk. */
   const CHARLIE_FIRST_FIVE_MESSAGE = "4B02GK";
@@ -755,6 +756,13 @@ module.exports = function registerShieldOfArravQuest(api) {
       return;
     }
 
+    // His own page has the coin as a direction; it shows the same box (rsprox 243/930097).
+    if (npcId === CHARLIE_NPC_ID && stepId === CHARLIE_COIN_ACTION && event.text !== CHARLIE_COIN_TEXT) {
+      event.handled = true;
+      event.steps = [{ type: "message", id: stepId, text: CHARLIE_COIN_TEXT }];
+      return;
+    }
+
     if (npcId === CHARLIE_NPC_ID && event.text === CHARLIE_COIN_TEXT) {
       // Rechecked here: the coins may have gone since the condition was answered.
       if (coins(player) <= 0) {
@@ -1097,7 +1105,8 @@ module.exports = function registerShieldOfArravQuest(api) {
         if (!hasItem(player, itemId)) return;
         const location = player.getLocation().clone();
         if (player.getPrivateArea() !== target.getPrivateArea() || !target.getLocation().isWithinDistance(location, 1)) return;
-        groundItems.registerLocation(target, new Item(itemId, 1), location);
+        const stack = groundItems.registerLocation(target, new Item(itemId, 1), location);
+        groundItems.cameFrom(player, stack);
         player.getInventory().deleteNumber(itemId, 1);
         player.sendMessage(`${target.getDisplayName()} can now take the item from the ground.`);
         target.sendMessage(`<col=ef1020>${player.getDisplayName()} has dropped something for you to take.</col>`);

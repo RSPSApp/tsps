@@ -140,9 +140,12 @@ function recoverMissingRaid({ player }) {
  */
 function loggedIn(event) {
   const { player } = event;
+  Raid.tombsDeaths.delete(player);
   const noted = player.getAttribute(Raid.ATTR_LOGOUT);
   const raid = Raid.absentees.get(player.getUsername());
-  if (raid && raid.rejoin(player)) return;
+  // Somewhere else than they left the raid: they are no longer in it, and stay where they are.
+  const away = Shared.api().displacedAttribute(player, Raid.ATTR_LOGOUT);
+  if (raid && !away && raid.rejoin(player)) return;
   if (raid) Raid.absentees.delete(player.getUsername());
   if (noted) {
     player.setAttribute(Raid.ATTR_LOGOUT, null);
@@ -180,15 +183,50 @@ function talkToOsmumten({ player }) {
 
 // ------------------------------------------------------------------ deaths
 
+/**
+ * Every death in the tombs is the raid's: it keeps the items until a failure takes them. So is a death
+ * begun in the tombs, or under way as the raid let the member go (a failure, a teammate's abandon),
+ * wherever it finishes: what a failure stored stays in the chest.
+ */
+function markTombsDeath({ player }) {
+  if (Shared.inTombs(player.getLocation())) Raid.tombsDeaths.add(player);
+}
+
 function keepItemsOnDeath(event) {
-  if (Raid.raidOf(event.player) && Shared.inTombs(event.player.getLocation())) event.shouldDrop = false;
+  if (Shared.inTombs(event.player.getLocation()) || Raid.tombsDeaths.has(event.player)) event.shouldDrop = false;
 }
 
 function respawnInRaid(event) {
-  const raid = Raid.raidOf(event.player);
-  if (!raid || !Shared.inTombs(event.player.getLocation())) return;
-  event.handled = true;
-  raid.onPlayerDied(event.player);
+  if (takeRespawn(event.player)) event.handled = true;
+}
+
+/** The respawn of a death that is the tombs': into the raid, or the lobby for someone already out of it. */
+function takeRespawn(player) {
+  const raid = Raid.raidOf(player);
+  const inTombs = Shared.inTombs(player.getLocation());
+  const tombs = Raid.tombsDeaths.delete(player);
+  if (raid && inTombs) {
+    raid.onPlayerDied(player);
+    return true;
+  }
+  if (!tombs && !inTombs) return false;
+  // Out of the raid already: up again in the lobby, with what they carry.
+  Raid.removeRaidItems(player);
+  player.moveTo(Shared.loc(Shared.LOBBY_RETURN));
+  return true;
+}
+
+/**
+ * A death that stopped on an error is still the raid's: a member is down as after any death (the wipe
+ * check follows), not up and standing elsewhere, and the mark goes with it.
+ */
+function deathFailed(event) {
+  // After the death hooks ran, the raid has had its death: only the mark goes.
+  if (event.hooksRan) {
+    Raid.tombsDeaths.delete(event.player);
+    return;
+  }
+  if (takeRespawn(event.player)) event.handled = true;
 }
 
 // ------------------------------------------------------------------ combat
@@ -387,7 +425,7 @@ function ghostsCantEquip(event) {
 module.exports = function registerTombsRaid(api) {
   module.exports.followParty = followParty;
   Shared.bind(api);
-  api.persistAttribute(Raid.ATTR_LOGOUT);
+  api.persistAttribute(Raid.ATTR_LOGOUT, undefined, { boundToPlace: true });
   api.onPlayerLogin(loggedIn);
   api.onCustomEvent("combat-special:cost", specialCost);
   api.onCustomEvent("collection-log:category-count", collectionLogCount);
@@ -400,6 +438,12 @@ module.exports = function registerTombsRaid(api) {
   api.onNpcInteraction("Osmumten", { "Talk-to": talkToOsmumten, Proceed: talkToOsmumten });
   api.onShouldDropItemsOnDeath(keepItemsOnDeath);
   api.onPlayerDeath(respawnInRaid);
+  api.onCustomEvent("player:dying", markTombsDeath);
+  // Every death is heard here once it is over, whichever hook took its respawn: the mark goes with it.
+  api.onCustomEvent("player:died", ({ player }) => Raid.tombsDeaths.delete(player));
+  api.onCustomEvent("player:death-failed", deathFailed);
+  // A mark outlives no session: a logout waits for the death it belongs to.
+  api.onPlayerLogout(({ player }) => Raid.tombsDeaths.delete(player));
   api.onPlayerDealtDamage(trackDamage);
   api.onCombatHitResolved(afterPlayerHit);
   Raid.onRaidArea("canAttack", blockScriptedNpcs);

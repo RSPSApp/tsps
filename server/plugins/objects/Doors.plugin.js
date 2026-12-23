@@ -585,6 +585,38 @@ function defineDoorData({ ObjectIdentifiers: O, Sound }) {
       closeTicks: 2,
       openSoundId: 62,
     }),
+    // The Temple of Marimbo Dungeon's bamboo door to the monkey skull. Not recorded: played as Marim's warehouse door
+    // (rsprox 1003132 tick 2113, Village.MonkeyMadnessI.js), whose open leaf (mm_jail_door_inactive) has this door's own
+    // model. areas/TempleOfMarimbo.plugin.js decides who may go in and opens it through door:open.
+    Object.freeze({
+      closed: [[core.CacheDefinitions.getLocId("mm_door_unopenable"), 2777, 9195, 0, 0]],
+      opened: [
+        [NAMELESS_DOOR_LEAF_IDS.INVISWALL, 2777, 9195, 0, 0],
+        [core.CacheDefinitions.getLocId("mm_jail_door_inactive"), 2776, 9195, 0, 1],
+      ],
+      crossX: 2777,
+      walkOver: true,
+      closeTicks: 2,
+      openSoundId: 38,
+    }),
+    // Ali the Mayor's front door in Pollnivneach (recording 243/930113, revision 243, t2690-2692). The Feud keeps it locked
+    // (door:toggle) until the keys have been used.
+    Object.freeze({
+      closed: [
+        [core.CacheDefinitions.getLocId("feud_closed_door_right"), 3370, 2970, 0, 2],
+        [core.CacheDefinitions.getLocId("feud_closed_door_left"), 3370, 2971, 0, 2],
+      ],
+      opened: [
+        [NAMELESS_DOOR_LEAF_IDS.INVISWALL, 3370, 2970, 0, 2],
+        [core.CacheDefinitions.getLocId("feud_open_door_right"), 3371, 2970, 0, 3],
+        [NAMELESS_DOOR_LEAF_IDS.INVISWALL, 3370, 2971, 0, 2],
+        [core.CacheDefinitions.getLocId("feud_open_door_left"), 3371, 2971, 0, 1],
+      ],
+      crossX: 3371,
+      walkOver: true,
+      closeTicks: 2,
+      openSoundId: 62,
+    }),
     // Shield of Arrav's gang doors (revision 243 captures): inviswall in the doorway, the open leaf on the tile
     // across, and the door back two ticks later. The quest decides who may go in (door:toggle).
     // The Phoenix Gang's hideout (ShieldOfArrav-PhoenixGang ticks 1330-1332), their weapons store
@@ -1111,6 +1143,22 @@ function defineDoorData({ ObjectIdentifiers: O, Sound }) {
       crossDelay: (from) => (from.getX() >= 3094 ? 2 : 0),
       closeTicks: 2,
       openSoundId: 2410,
+    }),
+    // Hemenster, rev 243: 4562c610668e49d4937365bd039b972d t680-682 and
+    // 680ffe9f6eb74e66b30e63dae54e657b t3246-3248. Morris checks entry in FishingContest.
+    Object.freeze({
+      closed: [[O.GATE_4, 2642, 3442, 0, 2], [O.GATE_5, 2642, 3441, 0, 2]],
+      opened: [
+        [NAMELESS_DOOR_LEAF_IDS.INVISWALL, 2642, 3442, 0, 2],
+        [O.GATE_6, 2643, 3442, 0, 1],
+        [NAMELESS_DOOR_LEAF_IDS.INVISWALL, 2642, 3441, 0, 2],
+        [O.GATE_7, 2644, 3442, 0, 1],
+      ],
+      crossX: 2643,
+      walkOver: true,
+      strictCrossing: true,
+      closeTicks: 2,
+      openSoundId: 67,
     }),
     // Observatory Quest's kitchen gate (keepgate_closed/_left), RSProx 20261110T110141-5ab63b4
     // ticks 856-858, 888-890 and 914-920 (rev 242): Open puts inviswall 38848 on both doorway
@@ -2053,6 +2101,13 @@ function defineDoorData({ ObjectIdentifiers: O, Sound }) {
     // who may pass (door:toggle).
     [O.GATE_290, { open: NAMELESS_DOOR_LEAF_IDS.DOV_BASE_GATE_OPEN, openSoundId: 71 }],
     [O.GATE_291, { open: NAMELESS_DOOR_LEAF_IDS.DOV_BASE_GATE_OPEN, openSoundId: 71 }],
+    // The way into the base's inner section: the door (dov_base_door_closed 50152 at 3576,4604) and the gates
+    // past it (mah3_base_gate_closed2 50537: the kitchen 3605,4603, the storage room 3609,4572 and the
+    // corridor 3602,4592). rsprox 3227 (rev 232), both ways: the door at ticks 7-9, the kitchen gate at
+    // 707-711 from the west and 785-790 from the east. CurseOfArrav.Quest decides who may open the door
+    // (door:toggle); the gates have no lock.
+    [O.DOOR_699, { open: O.DOOR_698, openSoundId: 71 }],
+    [O.GATE_293, { open: O.GATE_292, openSoundId: 71 }],
   ].map(([closed, family]) => [closed, Object.freeze({ openSoundId: 62, closeTicks: 2, ...family })]));
   DOUBLE_DOOR_FAMILY_IDS_BY_ID = new Map(
     DOUBLE_DOOR_ID_FAMILIES.flatMap((familyIds) =>

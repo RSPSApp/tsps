@@ -25,7 +25,7 @@ const NatureOfferings = require("./woodcutting/NatureOfferings.Woodcutting");
 const TwitchersGloves = require("./woodcutting/TwitchersGloves.Woodcutting");
 const EntSeeds = require("./woodcutting/EntSeeds.Woodcutting");
 const FarmedRedwood = require("./farming/Redwood.Farming");
-const { pauseForLevelUp, modalPause, actionInterval, actionExperience, giveBonusItem } = require("./SkillActions");
+const { pauseForLevelUp, modalPause, scaledTicks, actionInterval, actionExperience, giveBonusItem } = require("./SkillActions");
 const SkillingTimer = require("./SkillingTimer");
 
 const DEFAULT_TREE_STUMP_ID = ObjectIds.TREE_STUMP_2;
@@ -101,10 +101,13 @@ function inventoryBlocks(player, tree) {
 
 /** Storage takes the logs first; retain an unstored yield until the pet opportunity resolves. */
 function prepareLog(player, logId, xp = 0, amount = 1, storage = true, after = undefined) {
-  if (!storage) return new Item(logId, amount);
+  if (!storage) return { pendingLog: new Item(logId, amount), bonusAmount: 0 };
   const request = { player, itemId: logId, amount, stored: 0, skill: Skill.WOODCUTTING, xp, after };
   pluginApi.emitCustomEvent("storage:gather", request);
-  return request.stored < amount ? new Item(logId, amount - request.stored) : null;
+  return {
+    pendingLog: request.stored < amount ? new Item(logId, amount - request.stored) : null,
+    bonusAmount: request.bonusAmount ?? 0,
+  };
 }
 
 function deliverLog(player, log) {
@@ -1335,7 +1338,8 @@ function rollRespawnTicks(tree) {
  */
 function depleteTree(player, treeObject, tree) {
   const respawnTicks = rollRespawnTicks(tree);
-  const event = { player, object: treeObject, tree, respawnTicks, handled: false, felled: false };
+  // `respawnTicks` is a wild tree's wait, which content may change; `patchTicks` is a farming patch's, which stays the main game's.
+  const event = { player, object: treeObject, tree, respawnTicks, patchTicks: respawnTicks, handled: false, felled: false };
   pluginApi.emitCustomEvent("woodcutting:deplete-tree", event);
   if (event.handled) return event.felled === true;
   // Content may shorten the wait ("woodcutting:deplete-tree" `respawnTicks`): the stump's timer and its return follow.
@@ -1458,7 +1462,7 @@ function startWoodcutting(player, treeObject, tree, activeSessions) {
 function firstRollTick(player, tree) {
   const ready = SkillingTimer.readyAt(player, woodcuttingTick);
   if (ready !== undefined && ready >= woodcuttingTick) return ready;
-  return woodcuttingTick + (tree.firstRollTicks ?? FIRST_ROLL_DELAY_TICKS);
+  return woodcuttingTick + scaledTicks(pluginApi, "Woodcutting", tree.firstRollTicks ?? FIRST_ROLL_DELAY_TICKS);
 }
 
 /** `only`: a single player's session, rolled outside the task on the tick its timer runs out (startWoodcutting). */
@@ -1584,12 +1588,13 @@ function processWoodcuttingTick(activeSessions, currentTick, only = null) {
         && state.tree.petBase > 0 && logId !== ItemIds.BARK;
       const logAmount = rolled?.amount ?? KandarinHeadgear.logsPerChop(player, logId);
       let pendingLog = null;
+      let bonusAmount = 0;
       const after = [];
       let burnt = false;
       if (!felling.skipLog) {
         burnt = InfernalAxe.tryBurnLog(player, state.axe.id, logId);
         if (!burnt) {
-          pendingLog = prepareLog(player, logId, xp, logAmount, state.tree.storage !== false, after);
+          ({ pendingLog, bonusAmount } = prepareLog(player, logId, xp, logAmount, state.tree.storage !== false, after));
           if (isLog && state.tree.countsLogs !== false) countLog(player);
         }
       }
@@ -1628,7 +1633,7 @@ function processWoodcuttingTick(activeSessions, currentTick, only = null) {
         location: state.location,
         // Resource-count consumers distinguish a felling omission from the successful action.
         // A burnt log still reports one (as before the headgear), never the doubled amount.
-        logAmount: felling.skipLog ? 0 : burnt ? 1 : logAmount,
+        logAmount: felling.skipLog ? 0 : burnt ? 1 : logAmount + bonusAmount,
         axeId: state.axe?.id ?? null,
       });
       // A relic's "You bank the Logs ..." after "You get some logs." and woodcutting:success's lines.
@@ -1745,6 +1750,9 @@ function endWoodcuttingSession({ player }) {
 
 module.exports = {
   name: "Woodcutting",
+  config: {
+    "Woodcutting:tickRateMultiplier": require("./SkillActions").tickRateConfig("chopping attempts and splitting logs"),
+  },
   AXES_BEST_FIRST,
   TREES,
   description: "Woodcutting: chopping trees with the Forestry despawn timer, stump respawns, the logs-chopped tracker, bird's nest and ring drops, and Varlamore's ent seeds.",

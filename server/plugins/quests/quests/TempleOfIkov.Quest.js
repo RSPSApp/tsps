@@ -172,7 +172,7 @@ module.exports = function registerTempleOfIkovQuest(api) {
 
 
   const START_LINE_PREFIX = "Here is my pendant.";
-  const SKILL_WARNING_STEP_ID = "HHJ-zD";
+  const SKILL_WARNING_STEP_ID = "UdGTse";
   const LOST_PENDANT_STEP_ID = "BH3ct0";
   /** Winelda's root hand-in (UB9hSI) and her repeat teleport (7xhwuW). */
   const WINELDA_ROOT_TELEPORT_STEP_ID = "UB9hSI";
@@ -409,7 +409,8 @@ module.exports = function registerTempleOfIkovQuest(api) {
     const value = String(text).toLowerCase();
     if (value.includes("inventory is full")) return player.getInventory().isFull();
     // Wiki transcript: a warning before the start, not a refusal; the levels are needed to finish.
-    if (value.includes("skill levels are lower")) return startWarning(player) !== null;
+    // Re-fetched (2026-12-22) as "Without the required skills or recommended combat level to complete it:".
+    if (value.includes("skill levels are lower") || value.includes("without the required skills")) return startWarning(player) !== null;
     if (value.includes("lost the pendant")) return !ownsQuestItem(player, PENDANT_OF_LUCIEN_ITEM_ID);
     if (value.includes("still has the pendant")) return ownsQuestItem(player, PENDANT_OF_LUCIEN_ITEM_ID);
     if (value.includes("with 42 thieving")) return thievingLevel(player) >= 42;

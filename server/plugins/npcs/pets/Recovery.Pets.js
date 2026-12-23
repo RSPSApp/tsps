@@ -12,7 +12,7 @@ function safe(player, context) {
   return player.isRegistered() && player.getHitpoints() > 0 &&
     player.getStatus() === core.PlayerStatus.NONE && !player.isNeedsPlacement() &&
     !player.isTeleportingReturn() && !player.getForceMovement() && !player.getCombat().getAttacker() &&
-    context.npc.isRegistered() && context.npc.getId() === core.NpcIdentifiers.PROBITA &&
+    context.npc.isRegistered() && (context.insurer || context.npc.getId() === core.NpcIdentifiers.PROBITA) &&
     player.getPrivateArea() === context.area && context.npc.getPrivateArea() === context.area &&
     player.getLocation().isWithinDistance(context.origin, 0) &&
     player.getLocation().isWithinDistance(context.npc.getLocation(), 3);
@@ -42,7 +42,7 @@ function locationOf(player, family) {
   api.emitCustomEvent("gravestones:state", storage);
   const stored = [...(storage.grave?.items ?? []), ...(storage.office ?? [])];
   if (variants.some(p => stored.some(entry => entry && entry.id === p.itemId && entry.amount > 0))) return 4;
-  // So is one an item-retrieval NPC keeps after a death (Zulrah, Vorkath, the Voice of Yama, ...).
+  // So is one an item-retrieval NPC keeps after a death (Zulrah, Vorkath, the Nightmare, ...).
   const retrieval = {player, items: []};
   api.emitCustomEvent("item-retrieval:items", retrieval);
   if (variants.some(p => retrieval.items.some(entry => entry && entry.itemId === p.itemId && entry.amount > 0))) return 4;
@@ -92,18 +92,21 @@ function openNow(player, context) {
   SESSIONS.set(player, context);
   player.getPacketSender().sendInterface(group());
   sync(player, context);
-  if (context.area === null) {
-    api.emitCustomEvent("diary:task", {
-      player,
-      diary: "ardougne",
-      task: "check-what-pets-you-have-insured-with-probita-in",
-    });
-  }
+  if (!context.insurer) awardDiary(player, context);
+}
+/** Probita's task counts on opening her screen; at a league's tutor on the reclaim (rsprox 227/01753, 237/01098). */
+function awardDiary(player, context) {
+  if (context.area !== null) return;
+  api.emitCustomEvent("diary:task", {
+    player,
+    diary: "ardougne",
+    task: "check-what-pets-you-have-insured-with-probita-in",
+  });
 }
 function open(event) {
   const {player, npc} = event;
   if (!player || !npc) return;
-  const context = {npc, origin: player.getLocation().clone(), area: player.getPrivateArea(), selected: null};
+  const context = {npc, insurer: event.insurer === true, origin: player.getLocation().clone(), area: player.getPrivateArea(), selected: null};
   if (!safe(player, context)) return;
   PENDING.set(player, context);
   // The transcript's terminal action closes its chat after dispatch; open next tick.
@@ -137,6 +140,7 @@ function confirm(player, context) {
   player.sendMessage(`You reclaim your ${services.getPetDisplayName(services.getPetForItemId(live.itemId))}.`);
   services.syncCollectionLog(player);
   api.emitCustomEvent("persistence:save", {player, reason: "pet-retrieval"});
+  if (context.insurer) awardDiary(player, context);
   sync(player, context);
 }
 function resumeConfirmation(player, context) {
@@ -177,6 +181,8 @@ function attach(pluginApi, helpers) {
   api = pluginApi; core = api.core; services = helpers;
   api.onInterfaceActionClick(click);
   api.onNpcInteraction("Probita", {Check: check});
+  // "pets:reclaim-open" { player, npc }: another insurer's counter (a league's tutor).
+  api.onCustomEvent("pets:reclaim-open", ({player, npc}) => open({player, npc, insurer: true}));
   api.onCustomEvent("interface:closed", closed);
   api.onPlayerLogout(logout);
   api.onPlayerDisconnect(logout);

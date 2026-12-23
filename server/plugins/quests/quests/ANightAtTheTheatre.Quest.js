@@ -547,8 +547,9 @@ module.exports = function registerANightAtTheTheatre(api) {
   function caveEntered({ player, objectId }) {
     if (objectId === SPIDER_CAVE_ENTRANCE && stage(player) >= 20 && stage(player) < 22) advance(player, 22);
   }
+  // The hespori's nest across the stepping stone; the swamp around it is open ground.
   function login({ player }) {
-    if (player.getLocation().getX() >= 3500 && player.getLocation().getX() <= 3520 && player.getLocation().getY() >= 3345 && player.getLocation().getY() <= 3370) player.moveTo(new Location(3497, 3355, 0));
+    if (player.getLocation().getX() >= 3501 && player.getLocation().getX() <= 3513 && player.getLocation().getY() >= 3350 && player.getLocation().getY() <= 3364) player.moveTo(new Location(3497, 3355, 0));
   }
   for (const key of [LAMPS_ATTRIBUTE, NOTE_ATTRIBUTE, ACID_ATTRIBUTE, HEAD_ATTRIBUTE, GATE_ATTRIBUTE, EGGS_OPENED_ATTRIBUTE]) api.persistAttribute(key);
   api.onNpcInteraction("Mysterious Stranger", { "Talk-to": talkStranger });

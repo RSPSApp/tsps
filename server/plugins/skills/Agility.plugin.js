@@ -483,7 +483,10 @@ function rollMarkOfGrace(player, course) {
   if (minute < (player.getAttribute(MARK_COOLDOWN_ATTRIBUTE) ?? 0)) return [];
   let chance = marks.chance ?? MARK_LAP_CHANCE;
   const unboosted = player.getSkillManager().getMaxLevel(core.Skill.AGILITY);
-  if (marks.overlevelPenalty !== false && unboosted >= marks.level + MARK_OVERLEVEL_THRESHOLD) {
+  const overlevel = { player, applies: marks.overlevelPenalty !== false && unboosted >= marks.level + MARK_OVERLEVEL_THRESHOLD };
+  // Content may spare the player the cut ("agility:mark-overlevel", Trailblazer Reloaded).
+  if (overlevel.applies) pluginApi.emitCustomEvent("agility:mark-overlevel", overlevel);
+  if (overlevel.applies) {
     chance *= MARK_OVERLEVELLED_MULTIPLIER;
   }
   // Content may set the lap's mark chance ("agility:mark-chance", a league relic's fixed 33%).
@@ -686,8 +689,9 @@ function skillMessage(skillName, level) {
  * Why `requirement` isn't met, or null. Quests and diaries this server doesn't know are no bar.
  * An Agility level short of it gets the obstacle's own `levelMessage` when it has one.
  */
-function unmet(player, requirement, levelMessage) {
+function unmet(player, requirement, levelMessage, waiveAgility = false) {
   for (const [skillName, level] of Object.entries(requirement.skills ?? {})) {
+    if (waiveAgility && skillName === "agility") continue;
     const skill = core.Skill[skillName.toUpperCase()];
     if (player.getSkillManager().getCurrentLevel(skill) < level) {
       return (skillName === "agility" && levelMessage) || skillMessage(skillName, level);
@@ -732,14 +736,19 @@ function unmet(player, requirement, levelMessage) {
  * Agility level.
  */
 function usable(player, obstacle, level) {
+  // Content may waive the Agility level of a shortcut ("agility:waive-level", a Deadman charm); items, quests and
+  // other skills still apply.
+  const waiver = { player, obstacle, level, shortcut: !obstacle.course && obstacle.shortcut !== false, waived: false };
+  pluginApi.emitCustomEvent("agility:waive-level", waiver);
+  const waived = waiver.shortcut && waiver.waived === true;
   if (!obstacle.requires) {
-    return agilityLevel(player) < level
+    return !waived && agilityLevel(player) < level
       ? { refusal: obstacle.levelMessage ?? `You need an Agility level of at least ${level} to attempt this.` }
       : { obstacle };
   }
   let refusal = null;
   for (const alternative of obstacle.requires) {
-    const reason = unmet(player, alternative, obstacle.levelMessage);
+    const reason = unmet(player, alternative, obstacle.levelMessage, waived);
     if (!reason) {
       const { steps, start, end } = alternative;
       return { obstacle: { ...obstacle, ...(alternative.method ? { method: alternative.method } : {}), ...(steps ? { steps } : {}), ...(start ? { start } : {}), ...(end ? { end } : {}) } };

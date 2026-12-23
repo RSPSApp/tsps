@@ -333,10 +333,15 @@ module.exports = function createHarlan(api, common, deps) {
           ? { grant: [[SWORD, 1], [SHIELD, 1]], box: { items: [SWORD, SHIELD], text: "Captain Harlan gives you a bronze shortsword and a wooden shield." } }
           : { text: "Ah, you don't have enough space for me to give you a shortsword, or a shield to go with it." };
       }
+      // Transcript:Captain Harlan's one-item cases: the other half when there is room, else his no-space line.
       if (has(SHIELD)) {
-        return free >= 1 ? { grant: [[SWORD, 1]], box: { item: SWORD, text: "You already have a wooden shield, but Captain Harlan gives you a bronze shortsword to go with it." } } : {};
+        return free >= 1
+          ? { grant: [[SWORD, 1]], box: { item: SWORD, text: "You already have a wooden shield, but Captain Harlan gives you a bronze shortsword to go with it." } }
+          : { text: "I can see you already have a shield. I'd give you a shortsword to go with it, but you don't have enough space for one." };
       }
-      return {};
+      return free >= 1
+        ? { grant: [[SHIELD, 1]], box: { item: SHIELD, text: "You already have a bronze shortsword, but Captain Harlan gives you a wooden shield to go with it." } }
+        : { text: "I can see you already have a shortsword. I'd give you a shield to go with it, but you don't have enough space for one." };
     }
     if (kit === KIT.RANGED) {
       if (!has(BOW)) {

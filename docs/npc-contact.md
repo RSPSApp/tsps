@@ -26,6 +26,8 @@ contacts in `server/plugins/interface/NpcContact.plugin.js` with `server/plugins
 
 - Slayer masters (Turael, Mazchna, Vannaka, Chaeldar, Nieve, Duradel, Krystilia, Konar, Spria, Mortimer):
   the NPC's own Talk-to through `npc-dialogue:start`, with no NPC in the world.
+  Their menu has no "Have you any rewards for me, or anything to trade?" row: no recorded contact shows it
+  (rsprox 823, 1142, 1150, 1698, 4056), and the Wiki's Astral Contact page lists only the task.
 - Ours: a second click on the spell before the list has opened is ignored, so one list costs one cast.
 - Ours: dying, logging out or any modal opening before the list does ends the cast unpaid (no capture
   shows either), so it never pays or opens the list in a later life or over that modal. That counts the
@@ -38,12 +40,13 @@ contacts in `server/plugins/interface/NpcContact.plugin.js` with `server/plugins
 - Ours (no capture sets them): speaking to Konar sets `konar_spoken`, and Krystilia's first task sets
   `wilderness_master_warning` (Wiki: she can be contacted after the first Wilderness assignment).
 - `magic:npc-contact-selected { player, name, contactId, handled }` goes first, so content can answer a
-  contact itself. While Guthix Sleeps uses it to recruit Turael, Mazchna, Duradel and Cyrisus.
+  contact itself. While Guthix Sleeps uses it to recruit Turael, Mazchna, Duradel and Cyrisus, and Watson
+  answers with the clue scrolls he still needs (docs/treasure-trails.md).
 
 ## Not covered
 
 - Other contacts (Honest Jimmy, Bert, Advisor Ghrim, Dark Mage, Lanthus, Murphy, Cyrisus, Smoggy, Ginea,
-  Watson, Barbarian Guard, Amy, Random) have no captured or transcribed contact conversation that works without the NPC in the world.
+  Barbarian Guard, Amy, Random) have no captured or transcribed contact conversation that works without the NPC in the world.
   They get "You contact <name>." (ours, kept from the old chat menu).
 - Alternate NPCs (Aya, Achtryn, Kuradal, Steve) are not chosen. The spell's right-click
   re-contact (Wiki) and Amy's contract op are not handled.

@@ -8,7 +8,7 @@ const path = require("path");
 
 const UNLOCKED_ATTRIBUTE = "grotesque-guardians:roof-unlocked";
 const KILLS_ATTRIBUTE = "grotesque-guardians:kills";
-/** The fastest kill, in game ticks from the bell to Dusk's death. */
+/** The fastest kill, in game ticks from the statues coming down to Dusk finished. */
 const BEST_ATTRIBUTE = "grotesque-guardians:best-ticks";
 
 let api = null;
@@ -72,7 +72,7 @@ function later(ticks, action) {
 const toLocation = ([x, y, z]) => new core.Location(x, y, z ?? 0);
 const randomInt = (min, max) => min + Math.floor(Math.random() * (max - min + 1));
 
-const duskForms = () => [ids.npcs.duskPhase1, ids.npcs.duskToPhase2, ids.npcs.duskPhase2, ids.npcs.duskPhase3, ids.npcs.duskPhase4Spawn, ids.npcs.duskPhase4, ids.npcs.duskDeath];
+const duskForms = () => [ids.npcs.duskPhase1, ids.npcs.duskToPhase2, ids.npcs.duskPhase2, ids.npcs.duskPhase3, ids.npcs.duskToPhase4, ids.npcs.duskPhase4Spawn, ids.npcs.duskPhase4, ids.npcs.duskDeath];
 const dawnForms = () => [ids.npcs.dawnPhase1, ids.npcs.dawnFlying, ids.npcs.dawnPhase3, ids.npcs.dawnDeath];
 
 function isDusk(npc) {

@@ -19,12 +19,15 @@ covers something, this page says so.
 | `Portals`, `Altars`, `Storage`, `Servants`, `EstateAgent` | Portal chamber and nexus, altars and burners, costume storage, servants, Estate agents |
 | `JewelleryBox`, `Mounted`, `SuperiorGarden`, `Lectern` | Teleport furniture, the spirit tree's spade rotation, and teleport tablets |
 | `Workshop`, `Workbench`, `Kitchen`, `Tea`, `Study`, `CombatRoom` | Tool stores, clockmaker's bench, repair stand, flatpacks, larders, shelves, barrels, kettles and tea, telescope, crystal ball, clock, adventure log, combat dummies |
+| `Heraldry` | Family-crest looks on oak/teak/gilded wall decorations and the round, square and kite shields |
 | `Bookcase`, `TipJar`, `Scrying`, `CapeHanger`, `Trophies` | Bookcases, tip jars, the scrying pool, the cape hanger, skill hall trophy displays |
 | `CombatRings` | Boxing, fencing and combat rings, ranging pedestals, racks, the balance beam |
 | `GamesRoom` with `Prizes`, `RangingGames`, `Hangman`, `ElementalBalance`, `AttackStone`, `Jester`, `TreasureHunt` | The games room |
 | `Menagerie` | Pet houses, the pet list, roaming pets, the desert habitat's cactus |
 | `Dungeon`, `ThroneRoom` | Guards, traps, doors, treasure, oubliette; the throne room lever, trapdoors and cages, challenge mode |
 | `GoblinDecorations` | Christmas goblin kit on curtains, limestone/marble fireplaces, pools and spirit trees (rsprox 260/261; pools/trees by the same pattern) |
+| `Ornaments` | League reward scrolls on the ornate pool, spirit trees, scrying pool, portal nexus and marble portals; Raging Echoes rugs and curtains are ordinary furniture |
+| `GardenPlants`, `Pumpkin`, `Topiary` | Building with water, the pumpkin's candy, clipping the topiary bush |
 | `MahoganyHomes` | Contractors, contracts, the clients' homes, the reward shop |
 | `Menu`, `Commands` | The generic option menu (script 217); `::hotspots` |
 | `Ids` | Ids by the cache's gameval names (`Ids.loc("poh_exit_portal")`); a name the cache lacks stops the plugin loading |
@@ -70,6 +73,9 @@ named constants. The data files above still hold loc, obj and animation ids as n
 
 The house save attribute is `Data.HOUSE_ATTRIBUTE`; every unit that writes it imports that.
 
+A furniture row may also say `keepsMaterials` (building doesn't use them up) or `returnsMaterials`
+(removing the piece gives them back).
+
 A furniture row may say `savesAs`: an upgrade row (a trophy display's next wood) saves as the
 furniture it makes.
 
@@ -77,8 +83,8 @@ Hotspot locs are shared between some rooms (the hall and dungeon stair spaces), 
 resolved to a hotspot through its room (`Data.hotspotIn`). Building on a hotspot furnishes every
 placement of it in the room (all tiles of a rug, every window's curtains); Remove takes them all.
 A curtain whose window has become a wall, because the room across it is indoors, stays in the
-save and is drawn as that curtain's wall decoration (`poh_wall_deco_1`, `poh_wall_deco_2` or
-`poh_wall_deco_3`). In building mode, Remove on that decoration removes the curtains. Removing
+save and is drawn as that curtain's wall decoration (`poh_wall_deco_1`, `poh_wall_deco_2`,
+`poh_wall_deco_3` or `poh_wall_deco_league05`). In building mode, Remove on that decoration removes the curtains. Removing
 that room brings the window and the curtain back. A doorway
 facing an indoor room that has a wall on that edge is drawn as a wall outside building mode, and
 stays a door hotspot in building mode. An upstairs doorway with no room across it is that wall
@@ -127,7 +133,8 @@ and restores input itself.
   middle of the captured landing spots (tsps has no Xeric's talisman item yet).
 - **Superior garden spirit tree, fairy ring, spiritual fairy tree:** hand the player to the
   networks (`spirit-trees:open`, `spirit-trees:last-destination`, `fairy-rings:configure`,
-  `fairy-rings:zanaris`, `fairy-rings:last-destination`), whose rules apply. A spade on a spirit
+  `fairy-rings:zanaris`, `fairy-rings:last-destination`), whose rules apply. The way in is the
+  spirit trees' "Your house" and the fairy ring code DIQ ([fairy-rings.md](fairy-rings.md)). A spade on a spirit
   tree or a spirit tree & fairy ring, in building mode, asks which way to turn it
   ("Which direction would you like to rotate the tree?": Clockwise / Anti-clockwise / 180 degrees)
   and plays the dig dialogue (rsprox.net [2884](https://rsprox.net/download/2884), rev 230). The
@@ -214,6 +221,15 @@ the generic Ladders plugin's `ladders:climb`, which otherwise claims every Climb
 - **Clockmaker's bench:** menus by table tier, then "Select a toy" / "Select a horsey colour"
   (captures); 15 Crafting experience per product, levels from the Wiki. The watch's
   missing-materials message is inferred from the captured ones.
+- **No dropping:** in building mode the Drop option, a pet's included, says "You cannot drop items
+  while in building mode." and the item stays, with no sound (rsprox.net recs 246, 254, 265, 267-269,
+  289, 2572, 2593, 2598, 2600, 2773 and 2783, rev 229). It is refused on a chair or bench (Wiki, Ava's
+  device) and a workbench's stool ("the player cannot drop items while sitting", Wiki, Wooden
+  workbench) too; a throne is taken to be the same. No capture shows that one: "You cannot drop items
+  while sitting down." is ours, and the player stays seated. The refusal comes before an item's own
+  Drop (`HandDrops.js`), so nitroglycerin doesn't explode. Destroy still works, and what doesn't fit
+  the pack still falls to the floor. A table takes no item in building mode; using one from a seat
+  gets the player up first.
 - **Workbench:** Work-at opens the flatpack categories (enum 3526), then the category's
   furniture; a pick makes the flatpack with the furniture's materials and experience, up to the
   bench's level. The player sits down on the bench's stool as the flatpack is finished and works
@@ -321,16 +337,44 @@ the generic Ladders plugin's `ladders:climb`, which otherwise claims every Climb
   at the destination with the captured overlay and "You view ..." ("You view the Yanille
   portal..." for the entrance), and when they continue says how many players are there ("You see
   no adventurers in the area.", "You see 2 adventurers in the area.") and brings them back to the
-  pool (capture 2854). The live game hides the scrying player; tsps has no hidden players.
+  pool (capture 2854). A Raging Echoes scrying pool returns them to the house entrance portal
+  instead (Wiki: Scrying pool). The live game hides the scrying player; tsps has no hidden players.
 - **Garden plants:** furniture planted from a bagged plant (the `poh_sapling_*` objs: trees,
-  plants, flowers, hedges, the topiary bush and the Zen theme) waters in, as rsprox captures
-  show (rev 230-234, recordings 2856, 3267, 3275). The pick plays `farming_watering` with
+  plants, flowers and hedges) waters in, as rsprox captures show (rev 230-234, recordings 2856,
+  3267, 3275). The pick plays `farming_watering` with
   spotanim 410 at height 92, takes one charge from a watering can or Gricoller's can (through
   Farming's `farming:use-water`), plays synth 2446 and gives Farming experience equal to the
   Construction experience (Wiki: Bagged plants). With no water: "You need a watering can with
   water in order to plant garden plants." The menagerie's habitats water in too but give no
-  Farming experience (Wiki: Pet house). The hammer and saw are still asked for; the captures
-  don't show a planting without them.
+  Farming experience (Wiki: Pet house). Garden plants take no saw or hammer, only the watering
+  can (Wiki: Formal garden, Hedging; rsprox recordings 911430, 923299 and 923725, rev 241 and 243,
+  plant with neither); other furniture still asks for both.
+- **Superior garden builds with water:** the topiary bush, the Zen, Otherworldly and Volcanic themes,
+  the spirit tree, the fairy ring and the two together also take the watering can alone and one charge
+  from it (Wiki: Topiary bush, Theme space, Teleport space). They are hammered in, not watered:
+  `human_poh_build` (3676) and synth 938. Recorded in rsprox 2884 (rev 230): the Zen theme (tick 7435,
+  474 experience in Construction and in Farming), the Otherworldly theme (tick 8336, 316 Construction
+  only) and the topiary bush (tick 9928, 141 in each); in 2879 (rev 230): the fairy ring (tick 4736,
+  535 Construction only) and the spirit tree (tick 8194, 350 in each). Those players carried a saw and
+  hammer; 1851 (rev 227, a Leagues world) builds the tree and ring at tick 18562 with no saw. The
+  Volcanic theme isn't recorded; it follows the other two.
+- **Pumpkin:** the magical pumpkin plants a pumpkin in either big plant space of the garden and the
+  formal garden. It waters in like a garden plant with a watering can alone, sends "You take some seeds
+  from the pumpkin and plant it in the ground. It grows fast and the produce is sweet!", gives 1
+  Construction experience and no Farming, and is kept (rsprox 2856, rev 230, ticks 1404 and 2330).
+  Take-candy plays `human_pickuptable` and synth 2581 and hands over a candy a tick later: "You grab a
+  candy from the pumpkin.", or "You don't have space for any candy." (rsprox 245, rev 229, ticks
+  41-475). The colours' chances are the Wiki's (Pumpkin (Construction)); eating one is Food's.
+- **Greenman statue:** a hammer and saw put the statue in the garden's centrepiece and big plant spaces
+  or the formal garden's centrepiece, for no experience: `human_poh_build` and synth 938 (rsprox 3950,
+  rev 236, tick 9490, a centrepiece). Removing it gives the statue back (Wiki: Greenman statue
+  (Construction)). Ours: with no free slot it stays up, "You don't have enough inventory space."; and
+  removing its whole room, which no source covers, gives nothing back.
+- **A loc for each space:** the pumpkin, the Greenman statue and the Forestry beehives have a different
+  loc for each garden space (`objectIdByHotspot` in `furniture.json`): `_rot2` for the garden's first big
+  plant space, `_rot3` for its second, `_small` for the formal garden's. Recorded for the pumpkin on all
+  four, the first beehive on the garden's first space (rsprox 2822) and in the formal garden (1579), and
+  the statue on a centrepiece (`_rot0`); the rest follow the names.
 - **Topiary bush:** Clip, on the plain bush or any shape, needs secateurs or magic secateurs
   (carried; magic secateurs also wielded): without them "You'll need some secateurs to clip the
   topiary bush." (rsprox.net recs 2581 tick 295, 2884 tick 10243). With them it opens menu 187
@@ -662,11 +706,18 @@ Captures of the build menu (`poh_furniture_creation`, 542 picks in 123 recording
   (`Oak chair|Oak plank: 2<br><br><br>`).
 - A pick plays the piece's animation with synth 938 (111 of 123 recordings). Without nails it
   takes the materials and gives the XP on that tick; the piece shows a tick later.
-- With nails nothing goes on the pick; each tick after it uses one nail ("You use a nail.", spam),
-  the animation every tick and the sound every second tick, and the last nail takes the rest and
-  gives the XP (recording 268). The best nails go first (Wiki). Live nails also bend ("You
-  accidentally bend a nail.", recording 2594) at a rate neither the captures nor the Wiki give,
-  so they don't bend here; running out mid-build says "You don't have enough nails left.".
+- The space decides the animation (`human_poh_build`, `_wall` or `_floor`), not the piece: of the 66 spaces with
+  two or more pieces recorded, 65 have one each. In the combat ring's the part clicked decides: the wall gives
+  `_wall`, the floor `_floor` (recordings 2770 to 2773). A rug placed from the hall's stairs plays
+  `human_poh_build` (252 and 2620), one from a parlour's rug space `_floor` (263). Ours: `_floor` from the hall's
+  rug spaces too, which no recording shows.
+- With nails nothing goes on the pick, which plays `human_poh_build`; each tick after it uses one nail
+  ("You use a nail.", spam), with that animation every tick and the sound every second tick. The last
+  nail plays the piece's own animation, takes the rest and gives the XP (recordings 258, 265, 268 and
+  2851). The best nails go first (Wiki). Live nails also bend ("You accidentally bend a nail.",
+  recording 2594) at a rate neither the captures nor the Wiki give, so they don't bend here; running
+  out mid-build says "You don't have enough nails left.". Ours: another pick for that space while the nails
+  go in does nothing.
 - No "You build ..." line.
 - Refusals: "You need a saw and a hammer in order to make furniture." (rev 236), "That can only
   be built by upgrading the previous piece of furniture.", "That can only be built if the hotspot
@@ -747,6 +798,32 @@ including one that was built or loaded without it. Varbits `xmas20_curtain` / `x
 house behind `poh_loading` with that style's loading jingle. Frozen pools keep Drink;
 Christmas-Spirit Tree keeps Travel. Not done: the decorate animation, lighting a decorated fireplace.
 
+League house kits (`Ornaments`): in building mode, the Trailblazer Reloaded rejuvenation pool
+scroll used on an ornate rejuvenation pool is consumed and restyles every ornate rejuvenation
+pool in the house (`league_4_poh_pool_rejuvenation`). The choice is saved as
+`leagueDecorations.pool`. A newly built or loaded ornate pool takes that look. Revert on any
+fiery pool clears the theme from every ornate pool and returns one scroll. Varbit
+`poh_decor_leagues_4_pool` follows the house. Removing a garden returns the scroll only when no
+ornate rejuvenation pool is left. A save from before the house-wide flag, with more than one
+fiery pool, gives back every extra pool scroll when it loads. The Raging Echoes spirit tree, scrying pool, portal nexus and
+marble portal scrolls stay one piece per scroll: use consumes it, Remove gives it back. After a
+view on a decorated scrying pool, the player returns to the house entrance portal. A decorated
+marble portal keeps its look across a logout. An undirected portal stores no `ornamentPlain`.
+
+The Raging Echoes rug and curtains are ordinary furniture (Wiki: Raging echoes rug (Construction),
+Raging echoes curtains (Construction); cache rows 5528 and 5538). The rug is 73 Construction, 82
+experience, 4 bolts of cloth and a Raging echoes rug (item 30554); the curtains are 65, 487
+experience, 3 mahogany planks, 3 bolts of cloth and Raging echoes curtains (item 30557). Each
+menu row is listed like any other piece, and greyed when the League item or the other materials
+are missing (rsprox 260, 258, 2635, 252 and 2609). Building fills the rug or curtain spaces of
+the room being built in. Every kind of curtain plays `human_poh_build_wall` (rsprox 258 and 260). Remove returns only the
+League item. Deleting the room gives that item back once per hotspot. The rug also
+goes on a hall or dungeon stair space. The rug's three locs follow the hotspot pieces: `56078`
+on the centre, `56077` on the edge, `56076` on the corner (rsprox 2610). A walled
+League curtain draws `poh_wall_deco_league05` (rsprox 258).
+Goblin decorations do not restyle League curtains. The Deadman rug stays out. The dungeon
+corridor and junction still have no rug space.
+
 Pools of restoration to ornate rejuvenation (RejuvenationPool plugin) play `poh_pool_drink`
 when drunk from, with no message or sound (captures).
 
@@ -798,6 +875,21 @@ and synth 2225; on the bells, `human_use_windchimes`, loc anim `musical_bells` a
 organ, `human_use_chapel_organ` and jingle 72 (25,860 ms), which each click restarts. No message,
 interface or delay. Ours: the loc anim goes to everyone in the house and the synth only to the
 player who plays (a plain `synth_sound`); no guest was recorded.
+
+Heraldic wall decorations and shields (`Heraldry`). Wiki (Heraldic crest, Oak/Teak wall decoration,
+Gilded decoration, Round/Square/Kite shield (Construction)): oak, teak and gilded decorations and
+the three shields show the owner's family crest from Sir Renitee. A new crest shows from the next
+house load; a house that is already loaded keeps the old crest (checked on live). Each piece is
+16 cache locs in crest order (`poh_decor_oak_*` 13798-13813, `poh_decor_teak_*` 13814-13829,
+`poh_decor_mahogany_*` 13782-13797, `poh_round_shield_*` 13734-13749, `poh_kite_shield_*`
+13750-13765, `poh_square_shield_*` 13766-13781), not a multiloc. Live keeps the crest in varbit
+`poh_house_logo` (2189, bits 10-15 of varp `poh_house_data` 738; rsprox 9c422a56 t1659 sets it
+0 -> 2 for Asgarnia), but no clientscript reads it and no loc or NPC transforms on it, so the
+drawn loc is the server's choice; we do not send the varbit. `furniture.json` keeps the cache default loc (Arrav on the wall decorations, Dragon
+on the shields); drawing remaps to the owner's `sir-renitee:crest`. Guests see the owner's
+crest. With no crest assigned the cache default is drawn. rsprox.com's loc database has no
+capture of these locs. Ours: building them without a crest is still allowed (the Wiki says a
+crest is required; the refusal line is not recorded).
 
 Heraldry stands (`Workshop`), from rsprox capture 229/2599 (the pluming stand, then the banner
 easel built in its place): Make-helmet on the pluming stand, and Use on either easel, opens "What

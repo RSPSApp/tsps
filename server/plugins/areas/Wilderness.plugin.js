@@ -58,6 +58,11 @@ function factsOfTile(tile) {
   return facts;
 }
 
+/** Whether a tile is Wilderness ground as the attack rule counts it: PvP ground off the safe zones, the safe buildings and the Ferox Enclave. */
+function isWildernessTile(location) {
+  return Wilderness.isInLocation(location) && !isFeroxSafeLocation(location);
+}
+
 /** The Wilderness level at a tile as the attack rule counts it: 0 on safe ground and outside the Wilderness. */
 function wildernessLevelOfTile(location) {
   const facts = factsOfTile(Location.readTile(location));
@@ -790,6 +795,8 @@ module.exports = {
     api.onServerStartup(() => registerWildernessArea(api, state));
     api.onCustomEvent("wilderness:rules", (request) => answerRules(api, state, request));
     api.onCustomEvent("item:dropping", markDropGround);
+    // A minigame that put its own interface in this slot gives it back.
+    api.onCustomEvent("pvp-icons:remount", ({ player }) => mountPvpIcons(player));
     api.onPlayerLogin(({ player }) => onPlayerLogin(state, api, player));
     api.onPlayerDisconnect(({ player }) => onPlayerDisconnect(state, player));
     api.onObjectInteraction("Web", { Slash: (event) => slashWeb(api, event) });
@@ -803,6 +810,7 @@ module.exports = {
   // Shared with bot target selection so the rule has one home.
   canAttackByWildernessLevel,
   levelRangeAllows,
+  isWildernessTile,
   wildernessLevelOfTile,
   wildernessAttackRange,
 };

@@ -117,6 +117,12 @@ function tick(f) {
   core.TaskManager.process();
   for (const npc of core.World.getNpcs()) {
     if (!npc) continue;
+    // An NPC a test adds to `f.wanderers` runs its whole process: it wanders, and is held by a talk.
+    if (f.wanderers?.has(npc)) {
+      npc.process();
+      npc.resetUpdating();
+      continue;
+    }
     npc.getMovementQueue().process();
     npc.getCombat?.()?.process?.();
   }

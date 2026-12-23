@@ -420,6 +420,8 @@ function answerCondition(player, npcId, text) {
     // "...and has not already chosen to be an Ironman by talking to Paul".
     return experience !== "new" && (value.includes("not already chosen to be an ironman") ? !iron : true);
   }
+  // "...chose to become a Hardcore Main" (re-fetched Wiki): no Hardcore Main is picked here.
+  if (value.includes("hardcore main")) return false;
   if (value.includes("regular account")) return !iron;
   if (value.includes("has not chosen to be an ironman")) return !iron;
   if (value.includes("has chosen to be an ironman")) return iron;

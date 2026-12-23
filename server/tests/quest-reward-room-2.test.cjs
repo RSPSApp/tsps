@@ -387,6 +387,8 @@ test("Curse of Arrav: the chest's code key waits for room and comes back", async
   await clickLoc(t, f, O.CHEST_237);
   assert.ok(anyRoomMessage(f), JSON.stringify(f.messages));
   assert.equal(f.messages.includes("You unlock the chest and find a code key inside."), false, "a full bag doesn't find it");
+  assert.ok(f.messages.includes("You unlock the chest and find a code key inside, but you don't have enough room to take it."),
+    "the transcript's own full-inventory line");
   freeSlot(f);
   await clickLoc(t, f, O.CHEST_237);
   assert.equal(f.inv.getAmount(I.CODE_KEY), 1, "with room it gives it");
@@ -395,6 +397,19 @@ test("Curse of Arrav: the chest's code key waits for room and comes back", async
   drop(f, I.CODE_KEY);
   await clickLoc(t, f, O.CHEST_237);
   assert.equal(f.inv.getAmount(I.CODE_KEY), 1, "a dropped key comes back");
+});
+
+test("Curse of Arrav: the west table's decoder strips wait for room, with the transcript's line", async (t) => {
+  const f = actor(t, CURSE, 44);
+  fill(f);
+  await clickLoc(t, f, O.TABLE_406);
+  assert.ok(f.messages.includes("You search the table and find some strange pieces of paper with holes in, but you don't have enough room to take them."),
+    JSON.stringify(f.messages));
+  assert.equal(f.inv.getAmount(I.DECODER_STRIPS), 0, "a full bag takes nothing");
+  freeSlot(f);
+  await clickLoc(t, f, O.TABLE_406);
+  assert.ok(f.messages.includes("You search the table and find some strange pieces of paper with holes in."), JSON.stringify(f.messages));
+  assert.equal(f.inv.getAmount(I.DECODER_STRIPS), 1, "with room they come");
 });
 
 // ------------------------------------------------------------------ Eagles' Peak

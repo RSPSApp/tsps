@@ -30,8 +30,7 @@ const EVENTS = {
   "onServerStartup": "starts the host and loads the plans (Plan.start): the world is up",
   "onPlayerLogout": "forgets a bot or a player's run when they leave (cleanup, no gameplay)",
   "onCustomEvent:sdk:run-started": "bookkeeping: which script a player runs (the panel and the host's table)",
-  "onCustomEvent:welcome-screen:skip": "a bot has no one at its screen: it skips the welcome screen (onboarding, not gameplay)",
-  "onCustomEvent:deaths-office:skip-tutorial": "the same for the Death's Office tutorial",
+  "onCustomEvent:sdk:collect-scripts": "offers the script files of bot-scripts/ to the SDK (ScriptFiles.Bots.js): loading, no gameplay",
   "onCustomEvent:bots:control": "the control surface: ::bots, the panel and the agent MCP ask the host to act (the plan's or the operator's request)",
 };
 
@@ -55,7 +54,6 @@ const PRIMITIVES = {
   deployBots: "log in bots on a script, with the setup the plan resolved",
   removeBot: "log a bot out",
   restoreLoadout: "put a bot back as it logged in (the plan's onKill / onDeath \"restore\"); the host decides nothing",
-  restoreWait: "tell the script the plan is waiting to restore it (it may hold still); a flag, not a decision",
   setParams: "change a running script's parameters (the plan's live edit)",
   entries: "read the host's table of bots (who runs what)",
   play: "run a script on a player (a plan row naming players)",
@@ -101,7 +99,7 @@ test("writes to inventory, equipment, hitpoints, teleports and the special bar i
 
 // ---- 4. The kill refill is the plan's: no refill, restock or "after a kill" logic in the host or the bots plugin -------------
 const REFILL = /restock|refill|replenish|afterKill|after a kill|onKill|onDefeated|onPlayerDefeated|onCombatHit|onIncomingAttack/i;
-const ALLOWED_REFILL = new Set(["restoreLoadout", "restoreWait"]);
+const ALLOWED_REFILL = new Set(["restoreLoadout"]);
 
 test("refill, restock and after-a-kill logic never come back to the host or the bots plugin (they are the plan's onKill)", () => {
   const offenders = [];
@@ -137,4 +135,20 @@ test("a bot script file requires no server or core module and holds no game obje
   });
   walk(scripts);
   assert.deepEqual(offenders, []);
+});
+
+// ---- 6. The host has no PvP code: no PvP runtime, no per-bot PvP state, no script hooks beyond what every script has -------------
+test("the host has no PvP engine, PvP state map or PvP script hooks (prepare, enter, restoreWait, afterRestore)", () => {
+  const banned = [
+    /\bcreatePvpRuntime\b/, /\bstatesByName\b/, /\bhost\.pvp\b/, /\bpvpEngine\b/, /\bBEHAVIOR_MODE\b/, /\bstateKitSetup\b/,
+    /\bcreateInitialState\b/, /\bclearAllBehaviorStates\b/, /\brestoreWait\b/, /\bafterRestore\b/,
+    /\bscript\.prepare\b/, /\.prepare\?\.\(/, /\.enter\?\.\(/, /bot-scripts\/pvp\//, /\bengineScript\b/,
+  ];
+  const offenders = [];
+  for (const file of HOST_FILES) {
+    const text = code(file);
+    for (const pattern of banned) if (pattern.test(text)) offenders.push(`${file}: ${pattern}`);
+  }
+  assert.deepEqual(offenders, [], "PvP is a script (pvp_fighter) and a plan (sdk.plan: rollKit, onDeath, onKill); the host only carries out the plan's primitives");
+  assert.ok(!fs.existsSync(path.join(BOTS, "bot-scripts/pvp")), "the old PvP engine folder is gone and stays gone");
 });

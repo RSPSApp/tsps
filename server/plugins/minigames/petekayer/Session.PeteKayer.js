@@ -1,0 +1,295 @@
+/**
+ * One player in one challenge: a private copy of the arena, their own things held (belongings/Stash.Belongings) and
+ * the challenge's stats in their place, and all of it undone however they leave - Quick-exit, a teleport or logging out.
+ * A save made in the middle (a timed one, a restart, a crash) holds their own character, beside Pete.
+ * Wiki: "No external gear or supplies can be used in the challenges, and no experience can be gained in them."
+ */
+const Common = require("./Common.PeteKayer");
+const { createStash, closeWindows } = require("../belongings/Stash.Belongings");
+const { besideInventory, hold, takeOut } = require("../../interface/WindowItems");
+const { shutRemoteSupplies } = require("../../interface/RemoteSupplies");
+
+const { data } = Common;
+const STASH_KEY = "pete-kayer:stash";
+const SCOREBOARD = "pvptut_scoreboard_ui";
+const SCOREBOARD_SLOT = "toplevel_osrs_stretch:pvp_icons";
+const NO_CHALLENGE = -1;
+const PETE_REACH = 5;
+/** The client's own maximum for the health orb in a challenge (orbs_update_health). */
+const HITPOINTS = 99;
+/** modified_stats' third value, as pvptut_get_modified_stat_level reads it. */
+const RAISE = 0;
+const LOWER = 1;
+
+const stash = createStash({ source: Common, attribute: STASH_KEY, keepEffects: true });
+const sessions = new Map();
+let ArenaClass = null;
+
+const sessionOf = (player) => sessions.get(player) ?? null;
+
+function arenaClass() {
+  if (ArenaClass) return ArenaClass;
+  ArenaClass = class PeteKayersArena extends Common.core.TemplatedInstanceArea {
+    constructor(player) {
+      const [cx, cy] = data.arena.chunk;
+      const [w, h] = data.arena.size;
+      super(w, h);
+      this.player = player;
+      for (let x = 0; x < w; x++) {
+        for (let y = 0; y < h; y++) this.setChunk(0, x, y, { sourceChunkX: cx + x, sourceChunkY: cy + y, sourcePlane: 0, rotation: 0 });
+      }
+    }
+
+    getName() {
+      return "Pete Kayer's Challenges";
+    }
+
+    /** This copy's tile for one of the template's. */
+    at([x, y]) {
+      const [cx, cy] = data.arena.chunk;
+      return this.tile(x - cx * 8, y - cy * 8, 0);
+    }
+
+    isMulti() {
+      return false;
+    }
+
+    allowSummonPet() {
+      return false;
+    }
+
+    /** A pet waits outside: picked up in here, it would go into an inventory that is about to be replaced. */
+    barsFollowers() {
+      return true;
+    }
+
+    /** Quick-exit is the way out; a teleport would also leave without the Tele Block that is held with their things. */
+    canTeleport() {
+      return false;
+    }
+
+    /** Every way out gives the player's things back: `end` moves them itself, and anything else lands here. */
+    postLeave(mobile, logout) {
+      const left = mobile === this.player ? onTheGround(this.player, this) : [];
+      super.postLeave(mobile, logout);
+      if (mobile !== this.player) return;
+      if (logout) this.player.setLocation(exitTile());
+      finish(this.player, left);
+    }
+  };
+  return ArenaClass;
+}
+
+function exitTile() {
+  const [x, y] = data.exit;
+  return new Common.core.Location(x, y, 0);
+}
+
+/** Near enough to Pete to start: something that moves a player away can leave his menu open. */
+function besidePete(player) {
+  return player.getLocation().isWithinDistance(exitTile(), PETE_REACH);
+}
+
+function sendActive(player, rowId) {
+  player.getPacketSender().sendConfig(Common.core.CacheDefinitions.getVarpId(data.activeVarp), rowId);
+}
+
+/** The challenge's stats: health to 99, then each row entry raises, lowers or sets its stat. */
+function giveStats(player, row) {
+  const { Skill, BonusManager, CombatSpecial } = Common.core;
+  const skills = player.getSkillManager();
+  const levels = new Map([[Skill.HITPOINTS, HITPOINTS]]);
+  for (const [stat, level, mode] of row.stats) {
+    const skill = Skill.values().find((candidate) => candidate.getIndex() === stat);
+    const own = skills.getMaxLevel(skill);
+    levels.set(skill, mode === RAISE ? Math.max(own, level) : mode === LOWER ? Math.min(own, level) : level);
+  }
+  for (const [skill, level] of levels) {
+    skills.setMaxLevels(skill, level, false);
+    skills.setCurrentLevel(skill, level, true);
+  }
+  player.setSpecialPercentage(100);
+  CombatSpecial.updateBar(player);
+  player.setRunEnergy(100);
+  BonusManager.update(player);
+}
+
+/** Starts a challenge; `begin(session)` puts its opponents in. */
+function start(player, row, begin) {
+  if (sessionOf(player) || stash.stashed(player)) return null;
+  const { PrayerHandler, CacheDefinitions } = Common.core;
+  const area = new (arenaClass())(player);
+  const session = { player, row, area, npcs: new Set(), tick: 0, over: false, onEnd: null };
+  sessions.set(player, session);
+  player.getCombat().reset();
+  PrayerHandler.deactivatePrayers(player);
+  stash.save(player);
+  giveStats(player, row);
+  area.enter(player);
+  player.moveTo(area.at(data.arena.player));
+  sendActive(player, row.id);
+  player.getPacketSender().sendSubInterface(CacheDefinitions.getComponentId(SCOREBOARD_SLOT), CacheDefinitions.getInterfaceId(SCOREBOARD), 1);
+  begin(session);
+  every(session);
+  return session;
+}
+
+function every(session) {
+  const { Task, TaskManager } = Common.core;
+  TaskManager.submit(new (class extends Task {
+    constructor() {
+      super(1, null, false);
+    }
+
+    execute() {
+      if (session.over) {
+        this.stop();
+        return;
+      }
+      session.tick++;
+      session.process?.(session);
+    }
+  })());
+}
+
+/** `tile` is one of the template's ([x, y]), or a location in this copy. */
+function spawn(session, npcId, tile, face) {
+  const at = Array.isArray(tile) ? session.area.at(tile) : tile;
+  const npc = Common.api.spawnNpc({ id: npcId, x: at.getX(), y: at.getY(), z: 0, wanderRadius: 0, owner: session.player, ownerOnly: true, face });
+  if (!npc) return null;
+  npc.__skipDefaultRespawn = true;
+  session.area.add(npc);
+  session.npcs.add(npc);
+  return npc;
+}
+
+function despawn(session, npc) {
+  if (!npc || !session.npcs.delete(npc)) return;
+  session.area.remove(npc);
+  Common.core.World.getRemoveNPCQueue().push(npc);
+}
+
+/** Beside and not under: how close a sparring partner wants the player before they begin. */
+function beside(player, npc) {
+  if (!npc?.isRegistered()) return false;
+  const at = player.getLocation();
+  const to = npc.getLocation();
+  return Math.max(Math.abs(at.getX() - to.getX()), Math.abs(at.getY() - to.getY())) === 1;
+}
+
+/** Wiki: "This is a safe PvP activity." Nobody dies in a challenge; it sees `fallen` on its next tick and starts over. */
+function neverDie(event) {
+  const session = sessionOf(event.player);
+  if (!session) return;
+  event.preventDeath = true;
+  session.fallen = true;
+}
+
+/** What a fight leaves on a player, cleared before their own hitpoints come back: a reset keeps the hits still queued. */
+function clearCombat(player) {
+  const { TimerKey } = Common.core;
+  const combat = player.getCombat();
+  combat.reset();
+  combat.getHitQueue().clear();
+  player.setPoisonDamage(0);
+  player.setVenomed(false);
+  player.getTimers().cancel(TimerKey.FREEZE);
+  player.getTimers().cancel(TimerKey.FREEZE_IMMUNITY);
+}
+
+/** What the player has lying in this copy of the arena, whose ground goes with it as they leave. */
+function onTheGround(player, area) {
+  return Common.core.ItemOnGroundManager.ownedBy(player.getUsername())
+    .filter((ground) => ground.getPrivateArea() === area)
+    .map((ground) => ground.getItem());
+}
+
+/**
+ * What came into the emptied inventory from outside is the player's own, so it leaves with them, also from the arena's
+ * ground (`left`). What the challenge itself hands out (`session.handsOut`, item ids) does not.
+ */
+function gainedItems(player, handsOut, left) {
+  // Guide prices takes items out of the inventory while it is open; a logout keeps what no longer fits beside it.
+  const inWindows = [];
+  Common.api.emitCustomEvent("persistence:window-items", { player, items: inWindows });
+  return [...player.getInventory().getItems(), ...player.getEquipment().getItems(), ...inWindows, ...besideInventory(player), ...left]
+    .filter((item) => item?.getId() > 0 && item.getAmount() > 0 && !handsOut?.has(item.getId()))
+    .map((item) => item.clone());
+}
+
+/** Into their own inventory. What doesn't fit goes on the ground by Pete, or as they leave the world waits for the next login. */
+function handBack(player, items) {
+  if (player.isLeavingWorld()) hold(player, items);
+  else items.forEach((item) => player.getInventory().forceAdd(player, item));
+}
+
+/** What the challenge handed out goes first, from an open window too: closing one puts what doesn't fit on the ground. */
+function takeBack(player, handsOut) {
+  if (!handsOut) return;
+  const discard = (id) => handsOut.has(id);
+  takeOut(player.getInventory(), discard);
+  Common.api.emitCustomEvent("price-checker:remove-temporary-items", { player, discard });
+}
+
+/** Undoes everything a challenge changed, once, wherever the player now is. `left`: what they had on the arena's ground. */
+function finish(player, left) {
+  const session = sessions.get(player);
+  if (!session || session.over) return;
+  session.over = true;
+  sessions.delete(player);
+  const { PrayerHandler } = Common.core;
+  PrayerHandler.deactivatePrayers(player);
+  clearCombat(player);
+  takeBack(player, session.handsOut);
+  closeWindows(player);
+  const gained = gainedItems(player, session.handsOut, left);
+  stash.restore(player);
+  handBack(player, gained);
+  sendActive(player, NO_CHALLENGE);
+  Common.api.emitCustomEvent("pvp-icons:remount", { player });
+  session.area.destroy();
+  session.onEnd?.(session);
+}
+
+/** Leaves the challenge for Pete's side. The move comes first, so anything dropped for want of room lands there. */
+function end(player) {
+  const session = sessionOf(player);
+  if (!session) return false;
+  player.moveTo(exitTile());
+  if (!session.over) session.area.leave(player, false);
+  return true;
+}
+
+const leaveChallenge = ({ player }) => end(player);
+
+function noExperience(event) {
+  if (sessionOf(event.player)) event.allow = false;
+}
+
+/** No shop opens in a challenge: what it hands out is not the player's to sell. */
+function noShops(event) {
+  if (sessionOf(event.player)) event.allow = false;
+}
+
+/** Nor to turn into coins: a league relic or perk can cast High Level Alchemy without the runes that are held outside. */
+function noAlchemy(policy) {
+  if (sessionOf(policy.player)) policy.allowed = false;
+}
+
+/** STASH_KEY itself is never saved: the save has nothing that only this plugin could give back. */
+function snapshot({ player, save }) {
+  const session = sessionOf(player);
+  if (session) stash.snapshot(player, save, { exit: data.exit, gained: gainedItems(player, session.handsOut, onTheGround(player, session.area)) });
+}
+
+function attachSession(api) {
+  api.onCustomEvent("persistence:snapshot", snapshot);
+  api.onCanGainExperience(noExperience);
+  api.onPlayerBeforeDeath(neverDie);
+  api.onCanShop(noShops);
+  api.onCustomEvent("magic:alchemy-policy", noAlchemy);
+  shutRemoteSupplies(api, (player) => sessionOf(player) !== null);
+  api.onNpcInteraction("Pete Kayer", { "Quick-exit": leaveChallenge });
+}
+
+module.exports = { attachSession, besidePete, start, end, spawn, despawn, beside, sessionOf, stashed: stash.stashed };

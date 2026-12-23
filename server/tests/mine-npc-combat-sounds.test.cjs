@@ -362,6 +362,34 @@ test('SOUNDS_LIKE filters scoped sounds via !isKnown for Wyrms (8610, 8611) whil
   }
 });
 
+test('maze key carriers require each recorded sound on its own event (#4745)', () => {
+  const at = (id, t, sounds, info) => tick(t, sounds, info)
+    .map(line => line.replace('mourning_dark_beast (4005)', `dragonslayer_maze (${id})`));
+  const swing = SEQ('skeleton_update_attack_weapon', 5485);
+  const result = mine([
+    ...at(3975, 19164, ['3757'], [HIT]),
+    ...at(3975, 19166, ['3755'], [SEQ('ghost_update_tendrill_attack', 5540)]),
+    ...at(3975, 19169, ['3756'], [SEQ('ghost_update_tendrill_death', 5542)]),
+    ...at(3972, 19202, ['2548', '2963, delay=20'], [swing]),
+    ...at(3972, 19203, ['2549'], [SEQ('skeleton_update_defend', 5489)]),
+    ...at(3972, 19204, ['779'], [HIT]),
+    ...at(3972, 19233, ['777'], [SEQ('skeleton_update_death', 5491)]),
+  ]);
+  assert.equal(result.status, 0, result.stderr);
+  assert.deepEqual(result.npcs[3975], { hit: [[3757, 0]], attack: [[3755, 0]], death: [[3756, 0]] });
+  assert.deepEqual(result.npcs[3972], { hit: [[779, 0]], attack: [[2548, 0]], death: [[777, 0]] });
+  const partial = mine([
+    ...fight(),
+    ...at(3972, 19202, ['2549'], [swing]),
+    ...at(3972, 19204, ['779', '2548'], [HIT]),
+    ...Array.from({ length: 15 }, (_, i) => at(3973, 19206 + i, ['2548'], [swing])).flat(),
+  ]);
+  assert.equal(partial.status, 0, partial.stderr);
+  assert.deepEqual(partial.npcs[3972], { hit: [[779, 0]] });
+  assert.equal(partial.npcs[3973], undefined);
+  assert.equal(partial.npcs[3975], undefined);
+});
+
 test('RECORDED_SOUNDS preserves Wyrmling (13032) attack 4085 when scoped-out Wyrm 4085 ticks drop 13032 below MIN_SPECIFIC, without leaking 13032 into unrelated runs', () => {
   const lines = [];
   let t = 1;
@@ -399,4 +427,78 @@ test('input in neither format is refused', () => {
   const { status, stderr } = mine(['[tick 1] something else', 'SynthSound(id=1)']);
   assert.equal(status, 1);
   assert.match(stderr, /Nothing written/);
+});
+
+test('a mined blue dragon 267 keeps its recorded death even with too few death ticks', () => {
+  const lines = Array.from({ length: 15 }, (_, i) =>
+    tick(i, ['dragon_hit (410)'], [HIT])).flat()
+    .map(line => line.replace('mourning_dark_beast (4005)', 'blue_dragon3 (267)'));
+  const { status, stderr, npcs } = mine(lines);
+  assert.equal(status, 0, stderr);
+  assert.deepEqual(npcs[267], { hit: [[410, 0]], death: [[409, 0]] });
+  assert.equal(npcs[269], undefined);
+});
+
+test('maze lesser demon gains its recorded attack and death alongside its mined hit (#4745)', () => {
+  const lines = Array.from({ length: 12 }, (_, i) =>
+    tick(i, ['dragonslayer_demon_hit (3748)'], [HIT])).flat()
+    .map(line => line.replace('mourning_dark_beast (4005)', 'dragonslayer_demon (3982)'));
+  const { status, stderr, npcs } = mine(lines);
+  assert.equal(status, 0, stderr);
+  assert.deepEqual(npcs[3982], { hit: [[3748, 0]], attack: [[3746, 0]], death: [[3747, 0]] });
+});
+
+test('mithril dragon 2919 gains its recorded death only when mined (#4745)', () => {
+  const lines = Array.from({ length: 15 }, (_, i) =>
+    tick(i, ['dragon_hit (410)'], [HIT])).flat()
+    .map(line => line.replace('mourning_dark_beast (4005)', 'brut_mithril_dragon (2919)'));
+  const { status, stderr, npcs } = mine(lines);
+  assert.equal(status, 0, stderr);
+  assert.deepEqual(npcs[2919], { hit: [[410, 0]], death: [[409, 0]] });
+  assert.equal(npcs[2918], undefined);
+});
+
+test('the maze key zombie needs each recorded sound on its own event even in a short fight (#4745)', () => {
+  const zombie = (at, sounds, info, id = 3980) => tick(at, sounds, info)
+    .map(line => line.replace('mourning_dark_beast (4005)', id === 3980 ? 'dragonslayer_zombie_1_key (3980)' : 'dragonslayer_zombie_2 (3981)'));
+  const lines = [
+    ...zombie(19293, ['dragonslayer_zombie_hit (3765)'], [HIT]),
+    ...zombie(19295, ['dragonslayer_zombie_attack (3763)', 'granite_shield_2 (2964), delay=20'], [SEQ('zombie_update_attack_weapon', 5571)]),
+    ...zombie(19302, ['dragonslayer_zombie_death (3764)'], [SEQ('zombie_update_death_weapon', 5575)]),
+  ];
+  const full = mine(lines);
+  assert.equal(full.status, 0, full.stderr);
+  assert.deepEqual(full.npcs[3980], { hit: [[3765, 0]], attack: [[3763, 0]], death: [[3764, 0]] });
+  const partial = mine([
+    ...fight(),
+    ...zombie(20000, ['3765', '3763'], [HIT]),
+    ...zombie(20001, ['3764'], [SEQ('zombie_update_death_weapon', 5575)], 3981),
+  ]);
+  assert.equal(partial.status, 0, partial.stderr);
+  assert.deepEqual(partial.npcs[3980], { hit: [[3765, 0]] });
+  assert.equal(partial.npcs[3981], undefined);
+});
+
+test('rows read off single recordings are in the committed table, and fill only what a run leaves out (#4745)', () => {
+  const { rows } = require('../scripts/npc-recorded-sounds.json');
+  const { npcs } = require('../data/definitions/npc-combat-sounds.json');
+  const run = mine(fight());
+  assert.equal(run.status, 0, run.stderr);
+  assert.equal(new Set(rows.map((row) => `${row.npc}|${row.kind}|${row.sound}`)).size, rows.length, 'no row twice');
+  for (const { npc, kind, sound, delay, ticks, at } of rows) {
+    const name = `${npc} ${kind} ${sound}`;
+    assert.ok(npcs[npc][kind].some(([id, wait]) => id === sound && wait === delay), `${name} is in the table; run --apply-recorded`);
+    assert.deepEqual(run.npcs[npc][kind], npcs[npc][kind], `${name} survives a run whose captures lack the monster`);
+    const [heard, seen] = ticks.split('/').map(Number);
+    assert.ok(heard >= 2 && heard <= seen && heard / seen >= 0.6, `${name} ${ticks}`);
+    assert.ok(at.length > 0 && at.every((where) => /^[0-9a-f]{32}@\d+$/.test(where)), `${name} names its recording`);
+  }
+  assert.deepEqual(run.npcs[4005], { hit: [[391, 0]], attack: [[389, 0]], death: [[390, 0]] }, 'a mined monster keeps its own');
+});
+
+test('a sound the scan found keeps its place over a row read off a recording (#4745)', () => {
+  // 2863 has a row for its attack (710). Here the captures give it another one.
+  const run = mine(fight().map((line) => line.replace('mourning_dark_beast (4005)', 'giantrat1_2 (2863)')));
+  assert.equal(run.status, 0, run.stderr);
+  assert.deepEqual(run.npcs[2863].attack, [[389, 0]]);
 });

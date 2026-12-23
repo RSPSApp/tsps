@@ -31,6 +31,8 @@
  * timeout in forms 3/4 (data ppj2xU); prayer kept at 0 through form 4. Ours: see the notes
  * at each constant and docs/fremennik-trials.md.
  */
+const { shutRemoteSupplies } = require("../../interface/RemoteSupplies");
+
 module.exports = function attachFremennikTrialsWarrior(api, ctx) {
   const { Location, Animation, Graphic, Area, Boundary, Equipment, CacheDefinitions, NpcIdentifiers, ObjectIdentifiers, Skill } = api.core;
   const { loadTranscripts } = require("../QuestRuntime");
@@ -649,5 +651,6 @@ module.exports = function attachFremennikTrialsWarrior(api, ctx) {
   api.onPlayerHitModify(koscheiHitLands);
   api.onPlayerBeforeDeath(playerBeforeDeath);
   api.onItemDropPolicy(dropInArena);
+  shutRemoteSupplies(api, inArena); // Thorvald's rule at the ladder holds below it
   api.onPlayerLogout(handleLogout);
 };

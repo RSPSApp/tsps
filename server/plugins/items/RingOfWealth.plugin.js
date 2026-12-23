@@ -241,10 +241,11 @@ function handleRingAction(event, action) {
  * 50,000 coins. Lost to a player, they are the killer's (an Ironman killer's go on the floor for the victim,
  * PlayerDeathTask.lootOwner). Any other death puts them with what the death loses (`extraDrops`): the grave, or the
  * floor where there is none. They used to go straight on the floor on every PvM death.
+ * A death that keeps everything (an owner's or a developer's) keeps the imbue too.
  */
 function removeImbueOnDeath(event, itemOnGroundManager) {
   const unimbuedId = UNIMBUED_RING_IDS.get(event.item?.getId?.());
-  if (!unimbuedId) {
+  if (!unimbuedId || event.shouldDropItems === false) {
     return;
   }
   event.item.setId(unimbuedId);
@@ -256,8 +257,12 @@ function removeImbueOnDeath(event, itemOnGroundManager) {
   const coins = new Item(COINS, IMBUE_COST);
   const killer = event.killer;
   if (killer && killer !== event.player && killer.isPlayer?.() === true && killer.getInventory) {
-    if (PlayerDeathTask.lootOwner(event.player, killer) === killer) killer.getInventory().forceAdd(killer, coins);
-    else itemOnGroundManager.registerLocation(event.player, coins, event.location);
+    // A killer who had left the world before the death began is paid nothing.
+    if (PlayerDeathTask.killerLeftBefore(event.player, killer)) return;
+    if (PlayerDeathTask.lootOwner(event.player, killer) === killer) {
+      PlayerDeathTask.giveKiller(killer, coins);
+      pluginApi?.emitCustomEvent("persistence:save", { players: [event.player, killer], reason: "ring-of-wealth" });
+    } else itemOnGroundManager.registerLocation(event.player, coins, event.location);
     return;
   }
   if (Array.isArray(event.extraDrops)) event.extraDrops.push(coins);

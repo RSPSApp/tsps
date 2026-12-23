@@ -20,7 +20,10 @@ assert.equal(
 // Several values, a value holding tags, references before and without a definition.
 assert.equal(resolveTextTemplates("<str_a=1><str_b=two><str_b> <str_a>"), "two 1");
 assert.equal(resolveTextTemplates("<str_name=<col=ff0000>Red</col>>Hi <str_name>!"), "Hi <col=ff0000>Red</col>!");
-assert.equal(resolveTextTemplates("<str_x> before <str_x=late>"), "late before ");
+// One pass in text order (r241 TextTemplateVariables.expandTextTemplateTags): a reference does not
+// see a later definition, and a name defined twice draws each value in its place.
+assert.equal(resolveTextTemplates("<str_x> before <str_x=late>"), " before ");
+assert.equal(resolveTextTemplates("<str_a=X><str_a>|<str_a=Y><str_a>"), "X|Y");
 assert.equal(resolveTextTemplates("Hello <str_missing>world"), "Hello world");
 
 // Text without templates comes back as it was; <str> is strikethrough, not a template.

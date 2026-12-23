@@ -58,8 +58,16 @@ const HOMES = (() => {
 /** League area ids of the contract cities (league-areas.json): Varrock, Falador, Ardougne, Hosidius. */
 const CITY_AREAS = { varrock: 1, falador: 3, ardy: 4, hosidius: 20 };
 
+/** "minigame:closed" { player, minigame, closed }: content may shut the contracts to the player (a league). */
+function homesClosed(player) {
+  const shut = { player, minigame: "mahogany-homes", closed: false };
+  api.emitCustomEvent("minigame:closed", shut);
+  return shut.closed;
+}
+
 /** A league character's contracts stay in unlocked areas (Wiki, Trailblazer_Reloaded_League); anyone else draws from all. */
 function openHomes(player) {
+  if (homesClosed(player)) return [];
   const request = { player };
   api.emitCustomEvent("league:areas", request);
   if (request.league == null) return HOMES;
@@ -386,6 +394,8 @@ function assign(player, npcId, tierIndex) {
     return say(player, npcId, [`You'll need a Construction level of ${tier.level} for ${tier.name.toLowerCase()} contracts.`]);
   }
   const homes = openHomes(player);
+  // Ours: not captured.
+  if (homesClosed(player)) return say(player, npcId, ["We're not taking on contracts on this world."]);
   // Ours: not captured. A league character with none of the four cities open.
   if (!homes.length) return say(player, npcId, ["We've no clients in any area you have unlocked."]);
   const home = homes[Math.floor(Math.random() * homes.length)];

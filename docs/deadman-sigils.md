@@ -2,7 +2,9 @@
 
 The combat sigils from Deadman: Armageddon, for the permanent Deadman mode only. Everything here is behind `DeadmanMode:enabled` (off by default); on any other world no sigil hook, drop, shop entry or option is registered and the items behave as the ordinary cache items. Wiki and recordings win over this document wherever they disagree. Values marked **(ours)** are not from the Wiki or a recording: they are our own design and can change.
 
-Status: attuning, unlocking, unattuning, cash-out, death handling and the monster drops are in the Sigils plugin; the shop and the effects are separate slices and are listed here as the design.
+Status: attuning, unlocking, unattuning, the duplicate cash-out, death handling and the drops are in the Sigils plugin; the skull and Skull Store (Deadman: Annihilation only) are in `DeadmanMode` (`deadman/Skull.DeadmanMode.js`); the passive effects are under "Built effects". The prices in the tables below are the drop weights (SIGILS.md's Armageddon coin values), not the Skull Store's.
+
+The skull, the Skull Store and Skull Points belong to Deadman: Annihilation only (the only iteration the Wiki has them in): `DeadmanMode:iteration` `annihilation` loads them. The permanent world has none of them and keeps the duplicate cash-out below.
 
 ## How they work
 
@@ -18,7 +20,7 @@ Status: attuning, unlocking, unattuning, cash-out, death handling and the monste
 
 Only Swashbuckler, Gunslinger and Arcane Swiftness (pick one; Wiki: "Cannot be used in conjunction").
 
-Resistance/Titanium, Aggression/Rampage and Fortification/Rampart can all be attuned together: the Wiki only says their effect "does not stack" and that there is no limit on permanent sigils. The effect code (a later slice) applies the stronger of each pair, not both.
+Resistance/Titanium, Aggression/Rampage and Fortification/Rampart can all be attuned together: the Wiki only says their effect "does not stack" and that there is no limit on permanent sigils. The effect code applies the stronger of each pair, not both.
 
 ## How to get them
 
@@ -41,13 +43,35 @@ Each kill makes two rolls (the whole drop design below is **ours**: the Wiki giv
 
 The server's drop rate boosts the chance too (ours: the `Sigils:dropRateMultiplier` setting). Every sigil drop is announced to the whole world (ours: the wording and the announcement are invented).
 
-### The Sigil Shop
+### The Skull Store (Annihilation)
 
-The prices below are the sigils' values for the drop weights. There is no sigil shop in these slices: it will be replaced by the Deadman skull store, and no shop entry exists on ordinary worlds.
+Sigils are bought with **Skull Points** at the Deadman's Skull Store, the cache's omnishop (`deadman_skull_shop`, interfaces 819/806),
+opened by **Shop** on the **Deadman's skull** (item 33065, untradeable; Wiki: Deadman's skull). The skull is given at login when the player
+holds none. The cache's own price per sigil applies (Wiki: Deadman: Annihilation/Skull shop): 100 Resistance, Deft Strikes, Alchemaniac,
+Remote Storage, Enhanced Harvest and Specialised Strikes; 150 Consistency, Onslaught, Deception, Infernal Chef; 250 Lightbearer, Litheness, Faith,
+Hoarding, Automation; 350 Rigorous Ranger, Meticulous Mage; 500 the starter three, Barrows, Porcupine, Fortification, Finality and most utility;
+1,000 to 3,000 the Master and Titanium tier; 5,000 Swashbuckler, Gunslinger, Arcane Swiftness, Adroit, Conclusion; 10,000 Aggression, Rampage.
+The store sells the unattuned item; Attune or Unlock it in a bank as above. Quest lamps and the Ruinous Powers tome are listed but refused
+("That is not available yet."): their rubbing and the prayer-book swap are separate content.
 
-### Duplicates: cash them out
+The balance is the saved `deadman:skull-points-earned` less `deadman:skull-points-spent`, sent as varps `deadman_skull_points` and
+`deadman_skull_points_used`. Points come from other plugins through `deadman:skull-points` `{ player, amount, source }`.
 
-Try to attune a sigil you already have attuned and you're offered to **cash it out for 125,000 coins**. This is a custom value of ours, removed in the later skull-store branch (duplicates are sold back for points there): the Wiki has no coin cash-out (Annihilation sells duplicates back for points; Armageddon sells them on the Grand Exchange).
+### Skull Points (Annihilation)
+
+Earned through `deadman/Points.DeadmanMode.js` (Wiki: Deadman: Annihilation/Points; quest points give none): levelling (5 a level to 49, 10 from 50, 300 for 99; each level once), 10 for each new Collection Log slot,
+clue caskets (beginner 5, easy 8, medium 15, hard 20, elite 30, master 55; five times that for the first of a tier), diary tasks (easy 15, medium 25, hard 40, elite 60) and
+combat achievement tasks (easy 10 to grandmaster 75). Boss kills and Breach damage are not built yet.
+
+### Duplicates
+
+**Permanent:** trying to attune a sigil you already have attuned offers to **cash it out for 125,000 coins** (`sigilCashOutCoins` in
+`data/iterations.json`). This is a custom value of ours: the Wiki has no coin cash-out. **Annihilation:** duplicates sell back on the skull, as below.
+Reborn, Apocalypse and Armageddon have neither.
+
+A duplicate sigil (one the player has attuned, or a second copy held) sells back **at its purchase price** when it is used on the Deadman's
+skull or sold on the Skull Store's side panel (Wiki: "Duplicate sigils can be sold back to the skull shop by using them on the deadman's skull").
+The free starting sigil (`deadman:grant-starter-sigil`) does not sell back. Not built: the choice that would send it (no player gets one yet), reclaiming a lost skull from the Emblem Trader, the skull's Unlocks, Swap and Breach Check options, the archaic emblem exchange, and points for a casket that turns into the Mimic. Caskets pay for the first 100 of a tier.
 
 ## The sigils
 
@@ -108,6 +132,20 @@ Try to attune a sigil you already have attuned and you're offered to **cash it o
 | Specialised Strikes | 5M | Special attacks cost 10% less | 12 seconds | 20 seconds |
 | Porcupine | 5M | Attackers take 4 recoil damage | 15 seconds | 60 seconds |
 | Finality | 7.5M | Your next special attack is guaranteed to hit | 12 seconds | 30 seconds |
+
+## Built effects
+
+The numbers below are Deadman: Annihilation's (the Wiki's Annihilation row of each Sigil page); the tables above are the Armageddon values of SIGILS.md
+and differ (Aggression has no damage taken penalty here). `sigils/Effects.Sigils.js`; an attuned sigil held in the inventory or bank is active:
+
+- Damage: Consistency +1 on a landed hit; Aggression +10%; Rampage +7% damage and accuracy a count (alternate combat styles, up to 2, same style or 6 idle seconds resets; not with Aggression);
+  Restoration heals 10% of the damage a single-target hit takes, rounded up (not specials); Resistance 25% and Titanium 60% less from monsters (the better one only);
+  Pious Protection 35% less with the matching protection prayer, 5% more with a wrong one.
+- Accuracy (the attack roll): Deft Strikes +30% and Meticulousness +75% against monsters; Adroit 1% per missing hitpoint, 2% at or below 20 hitpoints.
+- Speed: Swashbuckler, Gunslinger, Arcane Swiftness take 1 tick off a melee, ranged or magic base attack speed above 4 (rapid counts on top; Gunslinger not for the crystal bow, Bow of faerdhinen or Morrigan's throwing axe).
+- Activated (`sigils/Activated.Sigils.js`; Activate and Check on the attuned item): Specialised Strikes (12 s, next special 10 energy cheaper, then 10 s cooldown), Porcupine (25 s, 4 damage back to the attacker of each landed hit taken, 1 minute cooldown; the 81+ worlds' figure, 2 on lower ones), Finality (12 s, next special attack accurate, 10 s cooldown). Timed by game ticks; the cooldown starts when the effect is used up or ends.
+- Not built: the starter sigils' procs, Rigorous Ranger/Meticulous Mage (ammo and rune saving, flat accuracy), Barrows, Fortification (needs the defence bonus, not the roll), Lightbearer
+  (special regeneration), Binding. Precision, Rampart, Resilience and Binding have no Annihilation row on the Wiki.
 
 ## Coming later
 

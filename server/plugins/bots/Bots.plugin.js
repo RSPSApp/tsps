@@ -1,7 +1,7 @@
 "use strict";
 
 // Bots: the server's bots. They play through the player SDK alone (docs/player-sdk.md): each
-// bot runs one bot script (PvP, skilling, minigames, any script a plugin registers);
+// bot runs one bot script (bot-scripts/*.script.js, or any script a plugin registers);
 // everything it does is a client click and everything it reads comes through the SDK.
 //
 // Bots log in only through a plan (sdk.plan, player-sdk/plan): a plan run from ::bot and
@@ -14,6 +14,7 @@
 
 const Host = require("./Host.Bots");
 const Control = require("./Control.Bots");
+const ScriptFiles = require("./ScriptFiles.Bots");
 const Spawn = require("./Spawn.Bots");
 const Plans = require("./Startup.Bots");
 
@@ -106,6 +107,10 @@ module.exports = {
       type: "number", label: "PvP bot retreat teleport chance (%)", default: Host.DEFAULT_RETREAT_CHANCE, integer: true, min: 0, max: 100,
       help: "Percentage chance, rolled once when a PvP bot runs out of food, to try teleporting after the retreat grace period; otherwise it flees on foot. A bot's own retreatChance parameter wins.",
     },
+    [Host.SMARTER_PRAYER_CONFIG]: {
+      type: "boolean", label: "PvP bots: smarter prayer", default: false,
+      help: "On: a PvP bot uses its protection prayers only against a player it has seen use one in the fight, and Smite (if it can) against anyone else. Off: it always protects against its opponent's combat style. Smite-only spots (Edgeville, Bounty Hunter) are not affected. A bot's own smarterPrayer parameter wins.",
+    },
   },
   register(api) {
     pluginApi = api;
@@ -113,17 +118,9 @@ module.exports = {
     for (const key of ["bots:pool", "bots:traits", "bots:favourites"]) api.persistAttribute(key);
     Host.startHost(api);
     Control.registerControl(api);
+    api.onCustomEvent("sdk:collect-scripts", ScriptFiles.register);
     api.onServerStartup(startServer);
     api.onPlayerLogout(Host.onLogout);
     api.onCustomEvent("sdk:run-started", Host.noteRun);
-    // No one sits at our bots' screens: they skip the welcome screen (the game's own event, as a
-    // resumed Fight Cave run does). Host.turn logs them in as set-up accounts past onboarding.
-    api.onCustomEvent("welcome-screen:skip", (event) => {
-      if (Spawn.isScriptedBot(event.player)) event.skip = true;
-    });
-    // Nor is anyone there to hear Death's first-death tutorial: our bots die as players who have met him.
-    api.onCustomEvent("deaths-office:skip-tutorial", (event) => {
-      if (Spawn.isScriptedBot(event.player)) event.skip = true;
-    });
   },
 };

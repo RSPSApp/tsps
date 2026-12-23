@@ -17,8 +17,10 @@
  *   stack size the item must be worn with ("a stack of at least 100 Black Chinchompas").
  * - `produce { items, count }`: that many of the items made or gathered, whatever the skill:
  *   `skills:produced` { itemId, amount } (cooking, crafting, fletching, herblore, smithing),
- *   `fishing:success` { itemId }, `woodcutting:success` { logId, logAmount? }, `mining:success` { itemId, amount? } and
- *   `runecrafting:success` { runeId, rolls, amountPerEssence }.
+ *   `fishing:success` { itemId, amount? }, `woodcutting:success` { logId, logAmount? }, `mining:success` { itemId, amount? } and
+ *   `runecrafting:success` { runeId, rolls, amountPerEssence }. An item made outside the skills' own loops
+ *   says so with `items:made` { itemId, amount } (sunfire wine, a dragonfire shield, a divine rune pouch), which
+ *   production relics do not add to; singing bowls, sawmills and Plank Make have events of their own.
  * - `hunt { npcs, count }`: creatures caught, `hunter:success` { npcId }.
  * - `pickpocket { npcs, count }`: pockets picked, `thieving:success` { method: "pickpocket", target }.
  * - `clue { tier, count }`: reward caskets of the tier opened, `treasure-trails:casket-opened` { tier }.
@@ -28,7 +30,7 @@
  *   that much, `food:eaten` { restores }.
  * - `burn { items, count }`: logs lit for a fire, `firemaking:success` { itemId }, or burnt by a relic
  *   as they are chopped where its league's tasks count them, `league:log-burnt` { itemId, amount?, tasks: true }
- *   (Woodsman: confirmed by players; Shattered Relics' Slash & Burn sends none, unconfirmed); `burn-food
+ *   (Woodsman: confirmed by players; Shattered Relics' Slash & Burn: Wiki); `burn-food
  *   { count }`: food burnt cooking it, `cooking:burnt`; `bury { items | any, count }`: bones buried,
  *   `prayer:buried` { itemId } (by hand, not a bonecrusher's).
  * - `cast { spells, count }`: a spell whose cost is paid, `magic:cast-committed` { spell } (a
@@ -260,7 +262,7 @@ function inArea(player, type, task, location) {
   const tile = Common.sourceTile(player, at.getX(), at.getY(), at.getZ?.() ?? 0);
   if (task.trigger.place !== undefined && !Common.inPlace(task.trigger.place, tile.x, tile.y)) return false;
   if (task.trigger.area === undefined) return true;
-  const query = { x: tile.x, y: tile.y, league: type, area: null };
+  const query = { x: tile.x, y: tile.y, league: type, orBase: true, area: null };
   Common.api.emitCustomEvent("league:area-at", query);
   return query.area === task.trigger.area;
 }
@@ -495,7 +497,7 @@ function produced({ player, itemId, amount }) {
   if (player) count(player, "produce", itemName(itemId), Number(amount ?? 1));
 }
 
-/** One per catch or ore, or the amount a roll gave (`mining:success` { amount }: 1-3 blessed bone shards a swing, each one counts). */
+/** Count the reported yield, including delivered Endless Harvest extras, or one for uncounted success events. */
 function gathered({ player, itemId, amount }) {
   if (player) count(player, "produce", itemName(itemId), Number(amount) > 1 ? Number(amount) : 1);
 }
@@ -1066,6 +1068,11 @@ module.exports = function attach(api) {
   // Worn in an area: also as the player crosses into a map square there (league areas are squares).
   api.onPlayerMapSquareChange?.(({ player }) => player && checkWorn(player));
   api.onCustomEvent("skills:produced", produced);
+  // Made outside the skills' loops, so no production relic adds to them.
+  api.onCustomEvent("items:made", produced);
+  api.onCustomEvent("crystal-singing:sung", produced);
+  api.onCustomEvent("sawmill:planks-made", produced);
+  api.onCustomEvent("magic:plank-make", ({ player, plankId }) => produced({ player, itemId: plankId, amount: 1 }));
   api.onCustomEvent("fishing:success", gathered);
   api.onCustomEvent("woodcutting:success", chopped);
   api.onCustomEvent("mining:success", gathered);
@@ -1099,6 +1106,9 @@ module.exports = function attach(api) {
   api.onCombatHitResolved?.(hitLanded);
   api.onCustomEvent("woodcutting:success", onEvent("chop-logs"));
   api.onCustomEvent("skills:produced", onEvent("cook"));
+  // Food a fragment cooked as it was caught (Shattered Relics' Chef's Catch).
+  api.onCustomEvent("league:food-cooked", produced);
+  api.onCustomEvent("league:food-cooked", onEvent("cook"));
   api.onCustomEvent("ground-items:taken", onEvent("take"));
   // The loot as given, not as rolled: "thieving:loot" listeners may still replace it (the 40-pick house key).
   api.onCustomEvent("thieving:looted", onEvent("pickpocket-loot"));

@@ -398,18 +398,27 @@ class TektonRoom extends Raid.Room {
     const type = hit.getCombatType?.();
     const fighter = hit.getAttacker?.();
     if (fighter?.isPlayer?.()) this.fought.add(fighter.getAsPlayer());
-    let factor = type === CombatType.RANGED ? 0 : type === CombatType.MAGIC && !hit.rolledResistance ? MAGIC_FACTOR : 1;
-    if (npc.getNpcTransformationId() === FORM.ANVIL) {
-      factor = 0;
-      const attacker = hit.getAttacker?.();
-      if (attacker?.isPlayer?.()) attacker.getAsPlayer().sendMessage("Tekton's anvil protects him from your attacks.");
+    const factor = type === CombatType.MAGIC && !hit.rolledResistance ? MAGIC_FACTOR : 1;
+    if (hit.getBlockedDamage() !== undefined && npc.getNpcTransformationId() === FORM.ANVIL && fighter?.isPlayer?.()) {
+      fighter.getAsPlayer().sendMessage("Tekton's anvil protects him from your attacks.");
     }
     if (factor === 1) return;
     for (const part of hit.getHits()) part.setDamage(Math.floor(part.getDamage() * factor));
     hit.updateTotalDamage();
   }
 
-  /** Magic's fifth, on the rolled hitsplats (Room.resistance); ranged and the anvil stay with modifyHit. */
+  /** Ranged never hurts him, burns included (Wiki: Burn), and nothing does at his anvil. */
+  immune(npc, hit) {
+    if (npc !== this.tekton) return false;
+    return npc.getNpcTransformationId() === FORM.ANVIL || hit.getCombatType?.() === Shared.core().CombatType.RANGED;
+  }
+
+  /** Only at his anvil; that one hurts him as he fights is ours (239/930011 t1020 has one land as he dies, a 0). */
+  blocksRebounds(npc) {
+    return npc === this.tekton && npc.getNpcTransformationId() === FORM.ANVIL;
+  }
+
+  /** Magic's fifth, on the rolled hitsplats (Room.resistance). */
   resistance(npc, hit) {
     return npc === this.tekton && hit.getCombatType?.() === Shared.core().CombatType.MAGIC ? MAGIC_FACTOR : 1;
   }

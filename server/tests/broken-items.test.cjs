@@ -148,6 +148,16 @@ test('up to level 20 an unprotected item breaks and the killer gets its repair c
   }
 });
 
+test('the infernal max cape players wear breaks, not its same-named dummy', () => {
+  // 21284 (skillcape_max_infernalcape_dummy, no options) shares the name and the lower id with 21285.
+  const killer = fakePlayer();
+  const item = new Item(21285, 1);
+  const { drops } = deathDrop(fakePlayer({ location: WILDERNESS_10 }), item, { killer });
+  assert.equal(Common.idOf('Infernal max cape'), 21285);
+  assert.equal(item.getId(), Common.idOf('Infernal max cape (broken)'));
+  assert.deepEqual(drops, [[killer, COINS, 225000]]);
+});
+
 test('above level 20 an unlocked lockable item is lost, a locked one mangled, the rest still break', () => {
   const killer = fakePlayer();
   const lost = new Item(I.VOID_KNIGHT_TOP, 1);

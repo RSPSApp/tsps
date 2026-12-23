@@ -182,7 +182,7 @@ test("the admin and save commands address the league character on a league world
     exists: (name, profile) => (calls.push(["exists", name, profile]), false),
     supportsHistory: () => true,
     listSnapshots: (name, limit, profile) => (calls.push(["listSnapshots", name, limit, profile]), [snapshot]),
-    restoreSnapshot: (name, id, options, profile) => (calls.push(["restoreSnapshot", name, id, profile]), { snapshot, pending: false }),
+    restoreSnapshot: (name, id, profile) => (calls.push(["restoreSnapshot", name, id, profile]), snapshot),
     resolveFilePath: (name, profile) => (calls.push(["resolveFilePath", name, profile]), path.join(__dirname, "nowhere", profile, `${name}.json`)),
     requestSave() {},
     cancelRequestedSave() {},

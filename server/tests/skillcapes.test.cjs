@@ -107,7 +107,7 @@ function player({ ninetyNines = [], cape = -1, inventory = [], bank = [], coins 
       getCurrentLevel: (skill) => current.get(skill) ?? levelOf(skill),
       setCurrentLevel: (skill, level) => current.set(skill, level),
     }),
-    getPacketSender: () => ({ sendVarbit: (id, value) => varbits.set(id, value), getVarbit: (id) => varbits.get(id) ?? 0 }),
+    getPacketSender: () => ({ sendVarbit: (id, value) => varbits.set(id, value), getVarbit: (id) => varbits.get(id) ?? 0, sendSoundEffect() {} }),
   };
 }
 
@@ -166,23 +166,28 @@ test("Ava's assembler max capes recover 80%, an accumulator max cape and the Ran
 test("the Ranging cape gathers steel, then mithril after Vorkath's head, only while worn and moving", () => {
   const { process, tableFor } = MetalAttraction._test;
   const p = player({ cape: obj("skillcape_ranging") });
-  for (let tick = 0; tick < Capes.DATA.metalAttraction.intervalTicks; tick++) process({ player: p });
+  const turn = () => { for (let tick = 0; tick < Capes.DATA.metalAttraction.intervalTicks; tick++) process({ player: p }); };
+  process({ player: p });
+  turn();
   assert.equal(p.getInventory().getFreeSlots(), 28, "no movement, no gathering");
 
   p.location.x += 3;
-  process({ player: p });
+  turn();
   const held = () => p.getInventory().getItems().filter((item) => item.getId() > 0);
   assert.equal(held().length, 1);
   assert.ok(tableFor(p).some((entry) => entry.id === held()[0].getId()), "a steel-table item");
 
   p.getEquipment().getItems()[core.Equipment.CAPE_SLOT].setId(-1);
-  for (let tick = 0; tick < Capes.DATA.metalAttraction.intervalTicks * 2; tick++) process({ player: p });
+  p.location.x += 3;
+  turn();
+  turn();
   assert.equal(held().length, 1, "no cape, no gathering");
 
   p.getEquipment().getItems()[core.Equipment.CAPE_SLOT].setId(obj("skillcape_ranging"));
   p.setAttribute(Capes.VORKATH_UPGRADE_ATTRIBUTE, true);
+  process({ player: p });
   p.location.x += 3;
-  for (let tick = 0; tick < Capes.DATA.metalAttraction.intervalTicks; tick++) process({ player: p });
+  turn();
   assert.equal(held().length, 2);
   assert.ok(tableFor(p).some((entry) => entry.id === held()[1].getId()), "a mithril-table item after the upgrade");
 });
@@ -260,14 +265,15 @@ test("every skillcape master is named after an NPC in the active cache", () => {
   assert.deepEqual(missing, []);
 });
 
-test("Captain Harlan sells the Defence cape to a player with 99 Defence", () => {
-  const { sellerVariant, sellerAction } = Sellers._test;
-  const definition = { getName: () => "Captain Harlan" };
-  const buyer = player({ ninetyNines: ["DEFENCE"], coins: 99000 });
-  assert.equal(sellerVariant({ player: buyer, definition }), "with-99-defence");
-  sellerAction({ player: buyer, definition, text: "a Defence cape and hood" });
-  assert.equal(buyer.getInventory().contains(obj("skillcape_defence")), true);
-  assert.equal(sellerVariant({ player: player({ ninetyNines: ["WOODCUTTING"] }), definition: { getName: () => "Wilfred" } }), "99-woodcutting");
+test("Captain Harlan and Wilfred play no cape variant: their live transcripts' cape menus sell through skillcapes:buy", () => {
+  // Their "with 99" variants were the Wiki's Historical sections (rev 242 rework); the live menus' sale lines are
+  // missing on the Wiki, so Mudfoot's Big Adventure (Harlan) and Tutors.plugin.js (Wilfred) ask for the sale.
+  const { sellerVariant } = Sellers._test;
+  const harlan = { getName: () => "Captain Harlan" };
+  const wilfred = { getName: () => "Wilfred" };
+  assert.equal(sellerVariant({ player: player({ ninetyNines: ["DEFENCE"], coins: 99000 }), definition: harlan }), null);
+  assert.equal(sellerVariant({ player: player({ ninetyNines: ["WOODCUTTING"] }), definition: wilfred }), null);
+  assert.equal(sellerVariant({ player: player(), definition: wilfred }), null);
 });
 
 test("skillcapes:buy and skillcapes:hood sell the Defence cape for Captain Harlan's own menu", () => {

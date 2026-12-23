@@ -14,6 +14,7 @@
 
 const Shared = require("./Shared.Tempoross");
 const Records = require("./Records.Tempoross");
+const awardClue = require("../../treasuretrails/Award.ClueCapacity");
 
 const { DATA, ITEM, NPC } = Shared;
 const R = DATA.rewards;
@@ -136,7 +137,7 @@ function giveReward(player, reward, take) {
   // update (227/01858 [4120]): RuneLite's loot tracker snapshots the inventory on it and records what the update adds.
   const text = reward.amount > 1 ? `${reward.amount.toLocaleString("en-US")} x ${itemName(reward.id)}` : itemName(reward.id);
   if (reward.unique || reward.id === Shared.core().ItemIdentifiers.SOAKED_PAGE) player.sendMessage(`You found some loot: <col=ef1020>${text}</col>`);
-  else player.getPacketSender().sendTypedMessage(Shared.core().ChatType.SPAM, `You found some loot: ${text}`);
+  else Shared.spam(player, `You found some loot: ${text}`);
   inventory.adds(reward.id, reward.amount);
   inventory.refreshItems();
   Shared.api().emitCustomEvent("collection-log:obtain", { player, itemId: reward.id, amount: reward.amount });
@@ -244,8 +245,9 @@ function openCasket(event) {
   inventory.adds(reward.id, reward.amount);
   for (const [tier, numerator, denominator] of DATA.casketLoot.clues) {
     if (Math.random() * denominator >= numerator) continue;
-    const scroll = ids()[`CLUE_SCROLL_${tier.toUpperCase()}_`];
-    if (scroll && inventory.getFreeSlots() > 0) inventory.adds(scroll, 1);
+    const clue = awardClue(Shared.api(), player, tier.toLowerCase(), ids()[`CLUE_SCROLL_${tier.toUpperCase()}_`]);
+    // Without a slot left it falls to the floor, as a fished clue does.
+    if (clue !== null) inventory.forceAdd(player, new (Shared.core().Item)(clue, 1));
   }
   inventory.refreshItems();
   return true;

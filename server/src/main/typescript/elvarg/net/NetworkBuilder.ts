@@ -2,6 +2,7 @@ import { createServer } from "http";
 import { WebSocketServer } from "ws";
 import { GameConstants } from "../game/GameConstants";
 import { World } from "../game/World";
+import { Server } from "../Server";
 import { CrossFloor } from "../game/CrossFloor";
 import { Player } from "../game/entity/impl/player/Player";
 import type { NPC } from "../game/entity/impl/npc/NPC";
@@ -102,6 +103,7 @@ import { MAIN_PROFILE, otherProfiles, type PlayerProfile } from "../game/entity/
 import { Accounts } from "../game/entity/impl/player/Accounts";
 import type { PluginLoginExtension, PluginLoginPending } from "../plugins/PluginTypes";
 import {
+  LOGIN_FLAG_CHARACTER_SELECT,
   LOGIN_FLAG_RECONNECT,
   LOGIN_FLAG_REMEMBER,
   LOGIN_FLAG_SESSION,
@@ -382,6 +384,16 @@ const IMMEDIATE_PACKETS = new Set([
   "logout",
 ]);
 
+/** Immediate packets still taken during a shutdown: they change nothing, or (login, handshake) are answered with a refusal. */
+const SHUTDOWN_PACKETS = new Set(["hello", "ping", "login", "handshake", "logout"]);
+
+/** OSRS login response 14, "The server is being updated.": the browser and the gateway both show it. */
+const SERVER_UPDATING = 14;
+const SERVER_UPDATING_MESSAGE = "The server is being updated. Please wait 1 minute and try again.";
+/** The response for an error loading the profile: a character with an unused recovery file (docs/player-saves.md). */
+const BEING_RESTORED = 24;
+const BEING_RESTORED_MESSAGE = "Your character is being restored. Please contact staff.";
+
 /** Packets the client sends on its own, which don't count as the player's input. */
 const NON_INPUT_PACKETS = new Set([
   "hello",
@@ -537,6 +549,8 @@ export class ClientConnection {
   public static readonly PENDING_LOGIN_TIMEOUT_MS = 5 * 60_000;
   private pendingLoginTimeout?: ReturnType<typeof setTimeout>;
   private pending?: PendingLogin;
+  /** PlayerPersistence.offlineWriteMark() as the login began reading saves. */
+  private offlineWriteMark = 0;
   private loginExtension?: PluginLoginExtension;
   /** The pendingNames keys this connection holds: its account and the character it will enter. */
   private reservedNames: string[] = [];
@@ -854,6 +868,7 @@ export class ClientConnection {
     const dispatchedPlayer = this.player;
     for (const packet of packets) {
       if ((dispatchedPlayer && this.player !== dispatchedPlayer) || (this.closed && !turn)) return;
+      if (dispatchedPlayer?.hasLeftWorld?.()) return;
       if (this.control?.readOnly && !["ping", "hello", "logout"].includes(packet.type)) continue;
       // A spell selected on the inventory uses the same action and interface rules as an inventory click.
       const inventoryTarget = packet.type === "widget_target" && (packet.targetWidgetId >>> 16) === MAIN_INVENTORY_GROUP_ID;
@@ -874,6 +889,8 @@ export class ClientConnection {
         this.turnPackets.push(packet);
         continue;
       }
+      // The world stands still during a shutdown. Queued clicks wait for a turn, so only these could act on it.
+      if (!turn && Server.isShuttingDown() && !SHUTDOWN_PACKETS.has(packet.type)) continue;
       if (this.player) LunarSpells.expireSpellbookSwap(this.player);
       if (this.player && !NON_INPUT_PACKETS.has(packet.type)) this.player.lastInputCycle = World.getProcessCycle();
       if (this.player && worldInteraction) {
@@ -1683,6 +1700,7 @@ export class ClientConnection {
       this.failLogin(6, "Please close the client and reload to update.");
       return;
     }
+    if (this.refusedByShutdown()) return;
     if (
       protocolName.length < 1 ||
       protocolName.length > 12 ||
@@ -1772,6 +1790,8 @@ export class ClientConnection {
     let credentials: any | null = null;
     try {
       const persistence = GameConstants.PLAYER_PERSISTENCE;
+      // Before any save is read: enterWorld reads it again if an offline write lands while the login is pending.
+      this.offlineWriteMark = persistence.offlineWriteMark?.() ?? 0;
       save = persistence.load(primaryName, profile);
       const main = profile === MAIN_PROFILE ? save : persistence.load(primaryName, MAIN_PROFILE);
       credentials = main ?? save;
@@ -1804,6 +1824,8 @@ export class ClientConnection {
         return;
       }
     }
+    // One that was never stored has only its recovery file to check the password against.
+    const heldPassword = credentials ? null : this.heldPassword(accountNames, profile);
 
     // A remembered login only signs in to an account whose primary exists (its tokens live in that
     // save); a session token needs the account's password hash, from whichever save holds it.
@@ -1839,11 +1861,14 @@ export class ClientConnection {
           this.failLogin(3, "Invalid username or password.");
           return;
         }
+        // Before the token is replaced: a refused login wouldn't get the new one.
+        if (this.refusedByRecovery(typedName, accountNames, flags, profile)) return;
         ({ token: loginToken, entries: loginTokens } = issueLoginToken(entries, now, check.index));
         await this.saveLoginTokens(primaryName, profile, save, loginTokens);
         passwordHash = String(save.getPasswordHashWithSalt?.() ?? "");
-      } else if (credentials) {
-        const stored = String(credentials.getPasswordHashWithSalt?.() ?? "");
+      } else if (credentials || heldPassword !== null) {
+        const stored = heldPassword ?? String(credentials.getPasswordHashWithSalt?.() ?? "");
+        const setNow = !stored && heldPassword === null;
         // Refused before the password is checked, so a refusal says nothing about it.
         const attempt = await LoginLimiter.admit(limitKey, accountKey, () => this.closed);
         if (!attempt) {
@@ -1856,14 +1881,14 @@ export class ClientConnection {
         let valid = !!stored && !stored.includes(":") && stored === password;
         if (!valid && stored.includes(":")) {
           try {
-            valid = await GameConstants.PLAYER_PERSISTENCE.checkPassword(password, credentials);
+            valid = await GameConstants.PLAYER_PERSISTENCE.checkPassword(password, credentials ?? { getPasswordHashWithSalt: () => stored });
           } catch {
             valid = false;
           }
         }
         // Counted even if the connection dropped during the check.
-        attempt.finish(valid || !stored, Date.now());
-        if (stored && !valid) {
+        attempt.finish(valid || setNow, Date.now());
+        if (!valid && !setNow) {
           this.releasePendingName();
           this.failLogin(3, "Invalid username or password.");
           return;
@@ -1874,6 +1899,7 @@ export class ClientConnection {
       } else {
         passwordHash = await GameConstants.PLAYER_PERSISTENCE.encryptPassword(password);
       }
+      if (this.refusedByRecovery(typedName, accountNames, flags, profile)) return;
       // Any other accepted login takes the account over from an older dropped session.
       if (!(tokenLogin && sessionLogin)) SessionTokens.end(accountKey);
       if (!tokenLogin && (flags & LOGIN_FLAG_REMEMBER) !== 0) {
@@ -1903,6 +1929,10 @@ export class ClientConnection {
     if (this.closed) {
       this.endSession(false);
       this.releasePendingName();
+      return;
+    }
+    if (this.refusedByShutdown()) {
+      this.endSession(false);
       return;
     }
     let username = primaryName;
@@ -1956,6 +1986,7 @@ export class ClientConnection {
       this.releasePendingName();
       return;
     }
+    if (this.refusedByShutdown()) return;
     const pending = this.pending;
     if (PlayerPunishment.banned(pending.username)) {
       this.releasePendingName();
@@ -1976,6 +2007,29 @@ export class ClientConnection {
       this.releasePendingName();
       this.failLogin(4, "Your account has been disabled.");
       return;
+    }
+    if (GameConstants.PLAYER_PERSISTENCE.heldFromLogin?.(pending.username, pending.profile, { log: true })) {
+      this.releasePendingName();
+      this.failLogin(BEING_RESTORED, BEING_RESTORED_MESSAGE);
+      return;
+    }
+    if (pending.save && GameConstants.PLAYER_PERSISTENCE.writtenOfflineSince?.(pending.username, this.offlineWriteMark) === true) {
+      // Written offline (updateOffline) after the login read it: that write is kept, not overwritten by the next save.
+      try {
+        const fresh = GameConstants.PLAYER_PERSISTENCE.load(pending.username, pending.profile);
+        if (fresh?.isUnmade?.() === true) {
+          pending.save = null;
+          // As at the password check: an unmade save's remembered logins go across.
+          pending.loginTokens ??= readLoginTokens(fresh.attributes?.[LOGIN_TOKENS_ATTRIBUTE], Date.now());
+        } else if (fresh) {
+          pending.save = fresh;
+        }
+      } catch (error) {
+        console.error(`[login] failed to reload ${pending.username}`, error);
+        this.releasePendingName();
+        this.failLogin(8, "The login server is busy.");
+        return;
+      }
     }
     const session = new PlayerSession(this.channel);
     session.setTurnPacketProcessor(
@@ -2289,6 +2343,39 @@ export class ClientConnection {
     }
   }
 
+  /** Nobody enters a world that is shutting down: the login is answered and its name freed. */
+  private refusedByShutdown(): boolean {
+    if (!Server.isShuttingDown()) return false;
+    this.pending = undefined;
+    this.releasePendingName();
+    this.failLogin(SERVER_UPDATING, SERVER_UPDATING_MESSAGE);
+    return true;
+  }
+
+  /** The password hash in a recovery file of one of these names, on any profile: "" when there is a file but no hash to read, null without a file. */
+  private heldPassword(names: string[], profile: PlayerProfile): string | null {
+    const found = [profile, ...otherProfiles(profile)]
+      .flatMap((each) => names.map((name) => GameConstants.PLAYER_PERSISTENCE.heldPassword?.(name, each) ?? null))
+      .filter((hash) => hash !== null);
+    return found.find((hash) => hash !== "") ?? found[0] ?? null;
+  }
+
+  /**
+   * After the password: refuses a login that could only enter a character with an unused recovery file
+   * (PlayerPersistence.heldFromLogin), or a banned one. With the picker any character of the account may be chosen; without it, the typed one.
+   */
+  private refusedByRecovery(typedName: string, accountNames: string[], flags: number, profile: PlayerProfile): boolean {
+    const persistence = GameConstants.PLAYER_PERSISTENCE;
+    const names = this.loginExtension && (flags & LOGIN_FLAG_CHARACTER_SELECT) !== 0 ? accountNames : [typedName];
+    const held = names.filter((name) => persistence.heldFromLogin?.(name, profile));
+    if (held.length === 0 || !names.every((name) => held.includes(name) || isBanned(name))) return false;
+    persistence.heldFromLogin(held.includes(typedName) ? typedName : held[0], profile, { log: true });
+    this.endSession(false);
+    this.releasePendingName();
+    this.failLogin(BEING_RESTORED, BEING_RESTORED_MESSAGE);
+    return true;
+  }
+
   private failLogin(code: number, message: string): void {
     this.loginFailure = message;
     this.send(encodeLoginResponse(false, code, message));
@@ -2361,7 +2448,8 @@ export class ClientConnection {
     this.clearPendingLoginTimeout();
     this.releasePendingName();
     this.endSession(this.player?.getDisconnectSource() === "logout");
-    if (!this.player) return;
+    // A player who has already left was saved as they left.
+    if (!this.player || this.player.hasLeftWorld?.()) return;
     // The disconnect hooks fire when the player leaves the world, which a player in
     // combat does only when it ends (World's removal queue).
     this.player.setDisconnectSource(source);

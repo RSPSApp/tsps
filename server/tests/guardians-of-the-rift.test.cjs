@@ -163,7 +163,7 @@ function fakePlayer(name = 'Tester', { runecraft = 99, questDone = true, x = 361
   let interfaceId = -1;
   const p = {
     name, questDone, messages: [], statements: [], scripts: [], postScripts: [], interfaces: [], animations: [], jingles: [],
-    xpBySkill: {}, runEnergy: 50, special: 100, levels: {}, sounds: [],
+    xpBySkill: {}, runEnergy: 50, special: 100, levels: {}, sounds: [], areaSounds: [], graphics: [],
     location: new Location(x, y, 0),
     inventory: container(28),
     isRegistered: () => true,
@@ -221,7 +221,8 @@ function fakePlayer(name = 'Tester', { runecraft = 99, questDone = true, x = 361
         sendTypedMessage: (type, message) => { p.messages.push(message); return sender; },
         sendJingle: (id) => { p.jingles.push(id); return sender; },
         sendSound: (id) => { p.sounds.push(id); return sender; },
-        sendSoundEffect: (id) => { p.sounds.push(id); return sender; },
+        sendAreaSound: (...args) => { p.areaSounds.push(args); return sender; },
+        sendGraphic: (graphic, loc) => { p.graphics.push({ id: graphic.getId(), delay: graphic.getDelay(), height: graphic.getHeight(), x: loc.getX(), y: loc.getY(), z: loc.getZ() }); return sender; },
         sendCameraShake: () => sender,
         sendCameraReset: () => sender,
         sendRunEnergy: () => sender,
@@ -1762,6 +1763,31 @@ test('a search that would not fit gives nothing and keeps its points', () => {
 
 // ------------------------------------------------------------------ issue 1986
 
+test('the abyssal lantern\'s bonus runes come with a guardian essence craft, its line before the cell\'s (rsprox local 1002458 tick 561)', (t) => {
+  const player = fakePlayer('Lantern');
+  attackPhase(player);
+  player.inventory.adds(Shared.obj(Shared.ITEM.ESSENCE), 10);
+  player.inventory.add(Shared.obj(Shared.ITEM.UNCHARGED_CELL), 1);
+  STACKABLE.add(557);
+  player.__gotrTrip = EARTH;
+  const asked = [];
+  const receipts = [];
+  hooks.custom['runecrafting:lantern-bonus'] = [(request) => {
+    asked.push([request.player, request.runeId, request.runes]);
+    request.amount = 3;
+    request.player.messages.push('lantern');
+  }];
+  const success = hooks.custom['runecrafting:success'];
+  hooks.custom['runecrafting:success'] = [...(success ?? []), (event) => receipts.push(event)];
+  t.after(() => { delete hooks.custom['runecrafting:lantern-bonus']; hooks.custom['runecrafting:success'] = success; });
+  assert.equal(claimed(player, Shared.loc(EARTH.altar), 'Craft-rune'), true);
+  assert.deepEqual(asked, [[player, 557, 40]], 'asked for the base runes');
+  assert.equal(player.inventory.getAmount(557), 43);
+  assert.deepEqual(player.messages.slice(-2), ['lantern', 'Your cell absorbs a high amount of excess energy.']);
+  assert.deepEqual([receipts[0].runeAmount, receipts[0].bonusRunes], [43, 3]);
+  assert.equal(player.xpBySkill.Runecrafting, 65, 'no experience for them');
+});
+
 test('Craft-rune with no essence still charges an uncharged cell, and upgrades a weaker one', () => {
   const player = fakePlayer();
   attackPhase(player);
@@ -1895,6 +1921,80 @@ test('the Great Guardian sleeps after the close and wakes as the rift opens', ()
     ticks(1);
     assert.ok(guardian.animations.includes(Shared.seq('portal_guardian_wakeup')));
   } finally {
+    World.getNpcsNear = getNpcsNear;
+  }
+});
+
+test('at C+29 (3 ticks before close), the Great Guardian fires its close beam (9371, sound 5406, 2064 x19, 157) with +/-3-zone and scene filtering, without 9372 flourish interference', () => {
+  const viewer = fakePlayer('Viewer');
+  const clipped = fakePlayer('Clipped', { x: 3613, y: 9491 }); // zoneY=1186 -> +/-3 zones clips at y<=9519 (2e9b54c6 t444)
+  const lobby = fakePlayer('Lobby', { x: 3619, y: 9473 }); // zoneY=1184 -> 4 zones south of sound/beam
+  const outOfScene = fakePlayer('OutOfScene', { x: 3615, y: 9500 });
+  outOfScene.getSession = () => ({ isTileInScene: () => false });
+  const instanced = fakePlayer('Instanced', { x: 3615, y: 9500 });
+  instanced.getPrivateArea = () => ({ id: 'other-instance' });
+  openGame(viewer);
+  viewer.moveTo(new Location(3615, 9500, 0)); // zoneY=1187 -> covers full beam y=9506..9526 (05fd6b26 t795)
+  const temple = hooks.areas[0];
+  temple.postEnter(viewer);
+  temple.postEnter(clipped);
+  temple.postEnter(lobby);
+  temple.postEnter(outOfScene);
+  temple.postEnter(instanced);
+  const guardian = fakeNpc({ id: Shared.npc(Shared.NPC.GREAT_GUARDIAN), x: 3613, y: 9501 });
+  const { World } = Shared.core();
+  const getNpcsNear = World.getNpcsNear;
+  World.getNpcsNear = (at, radius) => [guardian].filter((npc) =>
+    Math.max(Math.abs(npc.x - at.getX()), Math.abs(npc.y - at.getY())) <= radius);
+  try {
+    // Align Game.clock() so C+29 lands on an exact 50-tick idle-flourish boundary (clock % 50 === 0).
+    const align = (50 - ((Game.clock() + 29) % 50)) % 50;
+    if (align > 0) ticks(align);
+    guardian.animations.length = 0;
+
+    Game.setPower(100);
+    ticks(28);
+    assert.ok(!guardian.animations.includes(Shared.seq('portal_guardian_surge')), 'beam has not fired at C+28');
+    assert.ok(!guardian.animations.includes(9372), 'idle flourish 9372 pauses during PHASE.CHARGED');
+    assert.equal(viewer.areaSounds.length, 0);
+    assert.equal(viewer.graphics.length, 0);
+
+    ticks(1); // C+29: 2 ticks after "Brace yourselves!", 3 ticks before close (05fd6b26 t795, 62d9bedf t175).
+    assert.equal(Game.clock() % 50, 0, 'C+29 sits on the 50-tick flourish boundary');
+    assert.equal(guardian.animations.at(-1), Shared.seq('portal_guardian_surge'), 'portal_guardian_surge (9371) on C+29 is not overwritten by 9372');
+    assert.ok(!guardian.animations.includes(9372), '9372 does not fire on C+29');
+    assert.deepEqual(viewer.areaSounds, [[5406, 3615, 9506, 0, 1, 0, 15]], 'sound_area 5406 at (3615, 9506, 0) range 15');
+    assert.equal(viewer.graphics.length, 20, '19 beam tiles + 1 impact tile');
+    assert.deepEqual(viewer.graphics[0], { id: 2064, delay: 109, height: 122, x: 3615, y: 9507, z: 0 });
+    assert.deepEqual(viewer.graphics[1], { id: 2064, delay: 109, height: 182, x: 3615, y: 9508, z: 0 });
+    for (let i = 2; i < 19; i++) {
+      assert.deepEqual(viewer.graphics[i], { id: 2064, delay: 109, height: 242, x: 3615, y: 9507 + i, z: 0 });
+    }
+    assert.deepEqual(viewer.graphics[19], { id: 157, delay: 109, height: 242, x: 3615, y: 9526, z: 0 });
+
+    // South-temple viewer at (3613, 9491) (2e9b54c6 t444) receives sound + 13 beam tiles (y=9507..9519) via +/-3-zone window.
+    assert.equal(clipped.areaSounds.length, 1);
+    assert.equal(clipped.graphics.length, 13);
+    assert.equal(clipped.graphics.at(-1).y, 9519);
+    // Lobby viewer at (3619, 9473), out-of-scene session viewer, and private-area player receive neither sound nor graphics.
+    assert.equal(lobby.areaSounds.length, 0);
+    assert.equal(lobby.graphics.length, 0);
+    assert.equal(outOfScene.areaSounds.length, 0);
+    assert.equal(outOfScene.graphics.length, 0);
+    assert.equal(instanced.areaSounds.length, 0);
+    assert.equal(instanced.graphics.length, 0);
+
+    // Rift closes 3 ticks later (C+32); still no 9372 flourish during C+30..C+32.
+    assert.ok(!viewer.messages.some((m) => m.includes('successfully closed the rift')), 'not closed yet on C+29');
+    ticks(3);
+    assert.ok(!guardian.animations.includes(9372), 'no 9372 flourish throughout PHASE.CHARGED');
+    assert.ok(viewer.messages.some((m) => m.includes('successfully closed the rift')), 'rift closes on C+32');
+  } finally {
+    temple.postLeave(viewer, false);
+    temple.postLeave(clipped, false);
+    temple.postLeave(lobby, false);
+    temple.postLeave(outOfScene, false);
+    temple.postLeave(instanced, false);
     World.getNpcsNear = getNpcsNear;
   }
 });

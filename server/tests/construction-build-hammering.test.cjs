@@ -125,6 +125,57 @@ test("each nail is hammered a tick apart, with the sound on every second nail an
   }
 });
 
+// rsprox 268 (ticks 2487-2490, shelves), 265 (ticks 733-735, a cat basket) and 2851 (ticks 1547-1555, a shuttered window).
+test("the nails before the last play the hammering animation, the last one the piece's own", (t) => {
+  const hammering = seq("human_poh_build");
+  for (const key of ["WOODEN_SHELVES_1", "CAT_BASKET", "SHUTTERED_WINDOWS"]) {
+    const f = builder(t);
+    const piece = Data.BUILDABLE_BY_KEY.get(key);
+    const nails = House.nailsOf(piece);
+    f.p.getInventory().add(new core.Item(core.ItemIdentifiers.IRON_NAILS, nails), false);
+    House.hammerNails(f.p, piece, { building: () => true, rest: () => new Map(), complete() {} });
+    const played = ticks(f, nails + 1).flat().filter(([kind]) => kind === "anim").map(([, id]) => id);
+    assert.notEqual(piece.buildAnimationId, hammering, key);
+    assert.deepEqual(played, [...Array(nails - 1).fill(hammering), piece.buildAnimationId], key);
+  }
+});
+
+// The first tick each piece's build is recorded at: [key, recording, tick]. 75, 85 and 910466 are rev 227, 2856 and up
+// rev 230, the rest rev 229.
+const RECORDED_BUILDS = {
+  human_poh_build: [["STONE_FIREPLACE", 261, 80], ["MARBLE_FIREPLACE", 910466, 20202], ["FIREPIT", 269, 1045], ["FIREPIT_WITH_HOOK", 269, 1201],
+    ["ROPE_BELL_PULL", 274, 4201], ["BELL_PULL", 274, 5126], ["POSH_BELL_PULL", 274, 5265],
+    ["CLAY_ATTACK_STONE", 2761, 80], ["LIMESTONE_ATTACK_STONE", 2761, 3285], ["MARBLE_ATTACK_STONE", 2761, 4485],
+    ["LESSER_MAGICAL_BALANCE", 75, 15536], ["MEDIUM_MAGICAL_BALANCE", 85, 277], ["GREATER_MAGICAL_BALANCE", 2746, 9309]],
+  human_poh_build_floor: [["BOXING_RING", 2770, 113], ["FENCING_RING", 2772, 571], ["RANGING_PEDESTALS", 2771, 197], ["BALANCE_BEAM", 2773, 2915],
+    ["SIMPLE_ARENA", 2777, 1055], ["ADVANCED_ARENA", 2777, 2347], ["GLORIOUS_ARENA", 2777, 2759],
+    ["GRASSLAND_HABITAT", 2791, 1948], ["FOREST_HABITAT", 2791, 6750], ["DESERT_HABITAT", 2792, 42],
+    ["POLAR_HABITAT", 2792, 1258], ["VOLCANIC_HABITAT", 2792, 2020],
+    ["FLOOR_DECORATION", 2857, 104], ["STEEL_CAGE_TRAP", 2857, 1347], ["TRAP_TRAPDOOR", 2858, 867],
+    ["LESSER_MAGIC_CAGE", 2859, 100], ["GREATER_MAGIC_CAGE", 2859, 1982], ["OAK_TRAPDOOR", 2864, 48]],
+  human_poh_build_wall: [["BOUNDARY_STONES", 2856, 3773], ["WOODEN_FENCE", 2856, 4220], ["MARBLE_WALL", 2876, 1012],
+    ["REDWOOD_FENCE", 2876, 323], ["OAK_DOOR", 2881, 296]],
+};
+// Not recorded themselves; the pieces above that go in the same space are, and every recorded space has one animation.
+const SAME_SPACE = {
+  STONE_FIREPLACE: ["CLAY_FIREPLACE"], FIREPIT: ["FIREPIT_WITH_POT"],
+  OAK_TRAPDOOR: ["TEAK_TRAPDOOR", "MAHOGANY_TRAPDOOR"], OAK_DOOR: ["STEEL_PLATED_DOOR", "MARBLE_DOOR"],
+  BOUNDARY_STONES: ["STONE_WALL", "IRON_RAILINGS", "PICKET_FENCE", "GARDEN_FENCE"], REDWOOD_FENCE: ["OBSIDIAN_FENCE"],
+};
+
+test("pieces are built with the animation recorded for them, or for their space", () => {
+  for (const [name, builds] of Object.entries(RECORDED_BUILDS)) {
+    for (const [recorded, recording, tick] of builds) {
+      for (const key of [recorded, ...(SAME_SPACE[recorded] ?? [])]) {
+        assert.equal(Data.BUILDABLE_BY_KEY.get(key).buildAnimationId, seq(name), `${key} (${recording}, tick ${tick})`);
+      }
+    }
+  }
+  for (const key of ["ROUND_SHIELD", "SQUARE_SHIELD", "KITE_SHIELD"]) { // The throne room's wall decoration space.
+    assert.equal(Data.BUILDABLE_BY_KEY.get(key).buildAnimationId, seq("human_poh_build_wall"), key);
+  }
+});
+
 // The player stays in the bench's house (houseFor) for the whole test; the materials are all carried. The bench's
 // oak stool is on the tile south of it, and the player stands east of the stool.
 const BENCH_AT = { x: 3000, y: 3000, z: 0 };

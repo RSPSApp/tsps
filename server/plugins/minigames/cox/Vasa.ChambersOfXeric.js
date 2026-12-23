@@ -93,6 +93,11 @@ const EXIT_TILES = [[{ x: 3268, y: 5295 }, { x: 3268, y: 5296 }], [{ x: 3311, y:
 const FIRE_TILES = [{ x: 3279, y: 5281 }, { x: 3311, y: 5281 }, { x: 3343, y: 5281 }];
 const CENTRE_TILES = [{ x: 3278, y: 5293 }, { x: 3309, y: 5294 }, { x: 3341, y: 5294 }];
 
+/** From its lighting until it is removed, a couple of ticks after Vasa has left it. */
+function isCrystal(npc) {
+  return Number.isInteger(npc.__coxCrystal);
+}
+
 class VasaRoom extends Raid.Room {
   constructor(raid, record) {
     super(raid, record);
@@ -324,6 +329,7 @@ class VasaRoom extends Raid.Room {
     this.siphonTicks = 0;
     Shared.animate(this.vasa, ANIM.SIPHON);
     this.vasa.setNpcTransformationId(NPC.SIPHONING);
+    this.vasa.setTakesNoDamage(true);
     return undefined;
   }
 
@@ -364,6 +370,7 @@ class VasaRoom extends Raid.Room {
   }
 
   goHome(special = false) {
+    this.vasa.setTakesNoDamage(false);
     this.state = "returning";
     this.specialNext = special;
     this.waited = 0;
@@ -416,22 +423,32 @@ class VasaRoom extends Raid.Room {
     });
   }
 
+  /**
+   * Vasa at a crystal or preparing his spell; a crystal he isn't at, and any crystal to Ranged, the ranged thrall's
+   * included (Wiki, Glowing crystal). Rebounds do nothing to him at a crystal alone (NPC.setTakesNoDamage): those of
+   * his spell's blast land in full (236/911325 t8576-8577, 239/930012 t1902-1903).
+   */
+  immune(npc, hit) {
+    if (npc === this.vasa) return this.casting() || npc.getNpcTransformationId() === NPC.SIPHONING;
+    return isCrystal(npc) && (this.crystalIdle(npc) || hit.getCombatType?.() === Shared.core().CombatType.RANGED);
+  }
+
+  casting() {
+    return this.state === "special" || this.state === "waking";
+  }
+
+  crystalIdle(crystal) {
+    return this.state !== "siphoning" || this.crystals[this.current] !== crystal;
+  }
+
   modifyHit(npc, hit) {
     const attacker = hit.getAttacker?.()?.isPlayer?.() ? hit.getAttacker().getAsPlayer() : null;
-    let factor = 1;
-    if (npc === this.vasa) {
-      if (this.state === "special" || this.state === "waking") {
-        factor = 0;
-        attacker?.sendMessage("Vasa Nistirio is preparing a powerful spell and can ignore your puny attack.");
-      } else if (npc.getNpcTransformationId() === NPC.SIPHONING) factor = 0;
-    } else if (this.crystals.includes(npc)) {
-      const { CombatType } = Shared.core();
-      if (npc.__coxCrystal !== this.current || this.state !== "siphoning") {
-        factor = 0;
-        attacker?.sendMessage("The crystal is currently invulerable to damage.");
-      } else if (hit.getCombatType?.() === CombatType.RANGED) factor = 0;
-      else if (!hit.rolledResistance) factor = this.resistance(npc, hit);
-    } else return;
+    const crystal = isCrystal(npc);
+    if (hit.getBlockedDamage() !== undefined && attacker && !hit.isStatusDamage()) {
+      if (npc === this.vasa && this.casting()) attacker.sendMessage("Vasa Nistirio is preparing a powerful spell and can ignore your puny attack.");
+      else if (crystal && this.crystalIdle(npc)) attacker.sendMessage("The crystal is currently invulerable to damage.");
+    }
+    const factor = crystal && !hit.rolledResistance ? this.resistance(npc, hit) : 1;
     if (factor === 1) return;
     for (const part of hit.getHits()) part.setDamage(Math.floor(part.getDamage() * factor));
     hit.updateTotalDamage();
@@ -445,7 +462,7 @@ class VasaRoom extends Raid.Room {
 
   /** A crystal takes a third from magic, off the rolled hitsplats (Room.resistance). */
   resistance(npc, hit) {
-    return this.crystals.includes(npc) && hit.getCombatType?.() === Shared.core().CombatType.MAGIC ? 1 / 3 : 1;
+    return isCrystal(npc) && hit.getCombatType?.() === Shared.core().CombatType.MAGIC ? 1 / 3 : 1;
   }
 
   onNpcDeath(npc, killer) {

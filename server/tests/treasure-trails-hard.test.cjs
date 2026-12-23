@@ -73,8 +73,8 @@ function fixture() {
     return event;
   };
   const digHere = () => { const event = { player, itemId: I.SPADE, option: "Dig", allow: true }; Runtime.dig(event); return event.allow; };
-  /** A click on a piece of the sliding-puzzle interface, as every handler registered on it sees it. */
-  const press = slot => { for (const fn of buttons.get(C.getComponentId("trail_slidepuzzle:pieces")) ?? []) fn({ player, slot }); };
+  /** A click on a piece of the sliding-puzzle interface: as in the plugin manager, the first handler that doesn't answer false ends it. */
+  const press = slot => { for (const fn of buttons.get(C.getComponentId("trail_slidepuzzle:pieces")) ?? []) if (fn({ player, slot }) !== false) break; };
   return { api, press, player, items, worn, skills, attributes, actions, sent, spawned, place, talk, digHere,
     die: () => { for (const fn of deaths) fn({ player }); },
     event: (slot = 0) => ({ player, slot, item: items[slot], itemId: items[slot]?.getId() }),
@@ -107,7 +107,9 @@ test("every hard step is a distinct cache clue item with its fight, puzzle box o
   for (const step of data.steps.filter(entry => entry.encounter)) fights[`${step.family}:${step.encounter.npcIds[0]}`] = (fights[`${step.family}:${step.encounter.npcIds[0]}`] ?? 0) + 1;
   assert.deepEqual(fights, { "coordinate:2955": 32, "coordinate:2954": 21, "emote:1778": 14, "emote:1777": 3 });
   const boxes = data.steps.filter(step => step.puzzle);
-  assert.equal(boxes.length, 10);
+  const boxed = family => boxes.filter(step => step.family === family).length;
+  assert.deepEqual([boxed("anagram"), boxed("cipher"), boxed("cryptic"), boxes.length], [5, 5, 13, 23]);
+  assert.ok(boxes.every(step => !step.challenge));
   for (const step of boxes) {
     assert.equal(core.ItemDefinition.forId(step.puzzle.itemId).getName(), "Puzzle box (hard)", step.key);
     assert.equal(data.byItem.get(step.puzzle.itemId), step);

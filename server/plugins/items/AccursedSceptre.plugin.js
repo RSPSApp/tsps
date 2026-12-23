@@ -365,10 +365,10 @@ function dismantleThammaronsNow(player, item) {
 function deathItemDrop(event) {
   const { player, killer, item, location } = event;
   const staff = variantOf(item?.getId?.());
-  if (!event.shouldDropItems || !killer || killer === player || !staff || !isActivated(item) || restricted(item)
-      || !core.Wilderness.isInLocation(location)) return;
+  if (!event.shouldDropItems || !staff || !isActivated(item) || restricted(item)
+      || !core.PlayerDeathTask.isPvpDeath(player, killer, location)) return;
   const lost = depositOf(item) + staff.chargesOf(item);
-  if (lost > 0) core.ItemOnGroundManager.registerLocation(killer, new core.Item(ids().REVENANT_ETHER, lost), location);
+  if (lost > 0) core.PlayerDeathTask.dropLoot(event, new core.Item(ids().REVENANT_ETHER, lost));
   staff.setCharges(item, 0);
   if (!(depositOf(item) > 0)) item.setMetaValue(UNPAID_META, true);
   item.setMetaValue(DEPOSIT_META, undefined);

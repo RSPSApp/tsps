@@ -147,8 +147,9 @@ test("the lair's lever teleports back beside the spider room's lever and credits
   assert.equal(clicks.get(LAIR_LEVER)({ player }), true);
   assert.equal(leverTeleports.length, 1);
   assert.deepEqual(tileOf(leverTeleports[0].destination), BY_ENTRANCE_LEVER);
-  assert.deepEqual([leverTeleports[0].message, leverTeleports[0].landed ?? null], [{ spam: "You pull the lever..." }, null],
-    "every captured lever's pull line; no capture records a line on this landing");
+  assert.deepEqual([leverTeleports[0].message, leverTeleports[0].landed ?? null],
+    [{ spam: "You pull the lever..." }, { spam: "... and teleport out of the Dragon's lair." }],
+    "rsprox.com 4e067f43 rev 243: spam on the pull (tick 1455) and on landing (1460)");
   assert.equal(leverTeleports[0].onArrival, undefined);
   assert.deepEqual(diary, []);
 });

@@ -71,21 +71,18 @@ function createTears(api, ctx) {
 
   // --- The mark
 
-  /** "I'll tell you about this mark": the story, and the tour is over. */
-  function mark(player, asked = false) {
+  /**
+   * "I'll tell you about this mark": the story, and the tour is over. Asked for once the tour is done, the page's own
+   * line ("All right. But I don't really understand it myself.") comes first and its action starts this (captured: the
+   * page goes from the question straight to the story).
+   */
+  function mark(player) {
     if (ctx.stage(player) !== STAGE.TOURING || stagehand.isPlaying(player) || player.getPrivateArea?.()) return;
     const exit = place(player);
     const state = stagehand.begin(player, "mark");
-    const start = () => {
-      stagehand.jingle(player, JINGLE.MARK);
-      stagehand.blackout(player, state, 3, () => story(player, state, exit));
-    };
-    // Captured; the page goes from the question straight to the story.
-    if (asked) stagehand.speak(player, state, N.ZANIK_7, [S.say("Zanik", "All right. But I don't really understand it myself.")], start);
-    else {
-      stagehand.closeChat(player);
-      start();
-    }
+    stagehand.closeChat(player);
+    stagehand.jingle(player, JINGLE.MARK);
+    stagehand.blackout(player, state, 3, () => story(player, state, exit));
   }
 
   /**

@@ -60,7 +60,7 @@
 module.exports = function registerFallenFromGraceQuest(api) {
   const { CountdownTask, Item, ItemIdentifiers, Location, NpcIdentifiers, ObjectIdentifiers, Skill, TaskManager } =
     api.core;
-  const { registerQuest, refreshQuestList, startTranscript, openLongScroll } = require("../QuestRuntime");
+  const { registerQuest, questClosed, refreshQuestList, startTranscript, openLongScroll } = require("../QuestRuntime");
   const { createQuestLockpicking } = require("../QuestLockpicking");
   const { createDirectionalLock } = require("../QuestPuzzleLocks");
   const mining = require("../../skills/Mining.plugin.js");
@@ -638,6 +638,7 @@ module.exports = function registerFallenFromGraceQuest(api) {
   function meetsRequirements(player) {
     const skills = player.getSkillManager();
     return (
+      !questClosed(api, player, "fallen_from_grace") &&
       skills.getMaxLevel(Skill.SAILING) >= SAILING_REQUIREMENT &&
       skills.getMaxLevel(Skill.CRAFTING) >= CRAFTING_REQUIREMENT &&
       skills.getMaxLevel(Skill.RUNECRAFTING) >= RUNECRAFT_REQUIREMENT &&
@@ -682,7 +683,7 @@ module.exports = function registerFallenFromGraceQuest(api) {
   const STATEMENT_BOX_IDS = new Set([
     HAT_MESSAGE_ID, ROCKS_CLEARED_MESSAGE_ID, GOLEM_INSPECT_MESSAGE_ID, GOLEM_POWERED_MESSAGE_ID, // captured
     "QRj9vV", "8N1rQd", "cHwvUs", "IJq4d1", "UwU9Hg", "dEeYXC", "bmYCrG", "zdm8vH", "cdH5sl",
-    "XW8zb-", "7MaB9w", "4ktLGT", "bBCyvL", "EhmqRf", "kZQcaM", "OrQnCO",
+    "XW8zb-", "7MaB9w", "4ktLGT", "bBCyvL", "uSoT6-", "kZQcaM", "OrQnCO",
   ]);
 
   function boxFor(event) {
@@ -1207,7 +1208,7 @@ module.exports = function registerFallenFromGraceQuest(api) {
     }
     if (action === "inspect" && itemId === ANCIENT_SUNSTONE_CORE_ITEM_ID) {
       event.handled = true;
-      speak(player, CORMAC_NPC_ID, "entering-ardeaglais-inpsecting-the-ancient-sunstone-core");
+      speak(player, CORMAC_NPC_ID, "entering-ardeaglais-inspecting-the-ancient-sunstone-core");
       return true;
     }
     if (

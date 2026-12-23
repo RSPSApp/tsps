@@ -416,7 +416,7 @@ test('a failed inventory insert does not consume the prototype dart or advance t
   seedStage(h, p, 16);
   p.items.set(core.ItemIdentifiers.PROTOTYPE_DART, 1);
   p.setFailAdds(true);
-  action(h, { player: p, npcId: core.NpcIdentifiers.AL_SHABIM, stepId: 'NJ2t2J' });
+  action(h, { player: p, npcId: core.NpcIdentifiers.AL_SHABIM, stepId: 'jnIM0w' });
   assert.equal(stage(h, p), 16);
   assert.equal(p.items.get(core.ItemIdentifiers.PROTOTYPE_DART), 1);
   assert.equal(p.items.get(core.ItemIdentifiers.TENTI_PINEAPPLE) ?? 0, 0);
@@ -525,7 +525,7 @@ test('the mine guard conversation advances the route and the camp can be left fo
   p.equip(K.SLAVE_ROBE, E.LEG_SLOT);
   p.equip(K.SLAVE_BOOTS, E.FEET_SLOT);
 
-  action(h, { player: p, npcId: 4667, stepId: 'jZJCvV' });
+  action(h, { player: p, npcId: 4667, stepId: 'UW10f3' });
   assert.equal(stage(h, p), 8);
   action(h, { player: p, npcId: 4667, stepId: 'CxRIlB' });
   assert.equal(stage(h, p), 9, 'the pineapple request, not the mine exit, advances this milestone');
@@ -583,7 +583,7 @@ test('Al Shabim, Siad, the chest, the anvil and the feathers build the prototype
   assert.equal(p.items.get(K.PROTOTYPE_DART), 1);
   assert.equal(stage(h, p), 15);
 
-  action(h, { player: p, npcId: core.NpcIdentifiers.AL_SHABIM, stepId: 'NJ2t2J' });
+  action(h, { player: p, npcId: core.NpcIdentifiers.AL_SHABIM, stepId: 'jnIM0w' });
   assert.equal(p.items.get(K.PROTOTYPE_DART), 0, 'the prototype dart is handed over');
   assert.equal(p.items.get(K.TECHNICAL_PLANS), 1, 'the technical plans stay with the player');
   assert.equal(p.items.get(K.TENTI_PINEAPPLE), 1);
@@ -1029,7 +1029,7 @@ test('the prototype dart hand-in keeps the technical plans the anvil needs', () 
   assert.equal(selector({ player: p, npcId: core.NpcIdentifiers.AL_SHABIM }),
     'the-quest-for-tenti-s-talking-to-al-shabim-while-holding-the-prototype-dart');
 
-  action(h, { player: p, npcId: core.NpcIdentifiers.AL_SHABIM, stepId: 'NJ2t2J' });
+  action(h, { player: p, npcId: core.NpcIdentifiers.AL_SHABIM, stepId: 'jnIM0w' });
   assert.equal(p.items.get(K.PROTOTYPE_DART), 0, 'the prototype dart is handed over');
   assert.equal(p.items.get(K.TECHNICAL_PLANS), 1, 'the technical plans stay with the player');
   assert.equal(p.items.get(K.TENTI_PINEAPPLE), 1);
@@ -1169,6 +1169,7 @@ test('Tourist Trap registered before Tribal Totem releases the real mansion ches
     const tribal = runtime.getRegisteredQuests().findLast(entry => entry.key === 'tribal_totem');
     const player = makePlayer('shared-chest-owner');
     player.setLocation(2639, 3324, 1);
+    player.getMovementQueue = () => ({ didMovePreviousCycle: () => false }); // already beside the chest
     tribal.setStage(player, 4);
     const dispatch = (object, option) => {
       const definition = object.getDefinition();

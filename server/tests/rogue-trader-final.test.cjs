@@ -9,7 +9,6 @@
 const assert = require('node:assert/strict');
 const { before, after, test } = require('node:test');
 const H = require('./helpers/rogue-trader-replay.cjs');
-const DATA = require('../plugins/npcs/data/rogue-trader.json');
 
 let core;
 before(async () => { core = await H.setup(); });
@@ -64,8 +63,9 @@ test('1. the casket offer, sold back at once, loses money (the 3170 large offer:
   H.setState(f, { clothes: 1, blackjacks: 1, runes: 3, stallvar: 1 });
   constant(t, 0.99);
   await H.talk(f); await H.read(f); await H.choose(f, 1); await H.read(f); await H.choose(f, 2); await H.read(f); await H.choose(f, 3);
+  await H.click(f, 292, 9, 7); // the clicks start on the selected rune
   for (const c of require('./fixtures/rogue-trader/runedoku-puzzle8-clicks.json')) {
-    if (c.k === 'cell') await H.click(f, 292, 14, c.sub); else if (c.k === 'rune') await H.click(f, 292, 9, c.sub); else await H.click(f, 292, 10);
+    if (c.k === 'cell') await H.click(f, 292, 14, c.sub); else if (c.k === 'rune') await H.click(f, 292, 9, ((c.sub + 5) % 9) + 1); else await H.click(f, 292, 10); // transpose 8: the clicks' 2, six on
   }
   const { pending } = await H.read(f);
   const offer = Number(pending.options[0].replace(/\D/g, ''));
@@ -167,7 +167,3 @@ test('3. dyes moved to other slots while Siamun talks are still taken', async (t
   assert.equal(f.p.getInventory().getAmount(core.ItemIdentifiers.BLUE_DYE), 0);
 });
 
-test('5. a line that is not on the Wiki is not in the Wiki scenes', () => {
-  assert.equal(DATA.wikiScenes.bjKnockedOut, undefined);
-  assert.ok(DATA.oursScenes.bjKnockedOut, 'it is kept as ours');
-});

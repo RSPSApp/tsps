@@ -124,6 +124,7 @@ Ticks from the rift opening:
 | 60% power | | `<col=ef1020>The rift burns intensely... More creatures from the Abyss are emerging!</col>` |
 | 100% power (C) | | `@mes_hl_gre@The Great Guardian is fully charged.</col>`; the creatures die on C+1 |
 | | C+2, C+18, C+27 | The Great Guardian says "Humans, I now have the power to close the rift. Thank you, brave ones.", "Now, for the final blow. Let the Scar be no more!", "Brace yourselves!" |
+| | C+29 | The Great Guardian plays `portal_guardian_surge` (9371), `sound_area` 5406 (`gotr_guardian_close_rift_power_beam_04`, range 15) plays at `(3615, 9506, 0)`, 19 `fx_beam_attack01` (2064, delay 109) tile graphics run north from `(3615, 9507, 0)` to `(3615, 9525, 0)` (heights 122, 182, then 242), and `firewave_impact` (157, delay 109, height 242) hits `(3615, 9526, 0)` (rev 242 normal-world captures [`05fd6b26`](https://rsprox.com/recordings/05fd6b2600734df79cdd5d99ecaa21a1/) t795, [`62d9bedf`](https://rsprox.com/recordings/62d9bedf8bd54fbbaffaacedea00ed70/) t175, [`2e9b54c6`](https://rsprox.com/recordings/2e9b54c6476148c78177f238fd5f990b/) t444, [`97cd0690`](https://rsprox.com/recordings/97cd0690d8014510a2853568cc7e2be7/) t396). |
 | Rift closed | C+32 | `@mes_hl_gre@The Great Guardian successfully closed the rift!</col>`, the four reward lines (see Rewards), `gotr_player_has_finished_game` 1, jingle 292, "The Portal Guardians will keep their rifts open for another 30 seconds." Players stay in until they leave or the next game opens. |
 | Altars close | close +51 | "The Portal Guardians close their rifts."; the HUD's altars go to 0 |
 | Lobby | close +54 | "The rift will become active in 30 seconds."; the guardian stones go and `gotr_mining_count` goes to 0 (65 catalytic stones in the capture). Cells stay. |
@@ -313,7 +314,9 @@ Ticks from the rift opening:
   is also sent the moment the altars change, not on its next two-tick update.
 - **Toggle-talisman:** flips `gotr_talisman_toggle_<rune>`. The chat line ("You will no longer
   find portal talismans at the Air Altar.") is ours.
-- Lantern bonus runes ("Your lantern gets you a bonus rune.") come with the rewards phase.
+- **Abyssal lantern bonus runes:** a guardian essence craft asks Runecrafting for them
+  (`runecrafting:lantern-bonus`); "Your lantern gets you a bonus rune." comes before the cell's line
+  (rsprox local 1002458 tick 561). The numbers are in [runecrafting.md](runecrafting.md#abyssal-lantern).
 - **Power-up on the Great Guardian (rev 241):**
   - Two ticks after the click: anim `human_runecraft_walkmerge`, spotanim `runecrafting` (height 92),
     sound 5369 and a `pyramid_waterstrike_travel` projectile to the Guardian (start 25, end 60,
@@ -451,8 +454,14 @@ Ticks from the rift opening:
   - Rift guardians go for the nearest creature anywhere in the temple. In capture
     20261020T162558 they walk at creatures 11-26 tiles away, so there is no sight limit (a
     10-tile one left guardians idle at the far end of their post; issue 2698).
-- **The Great Guardian** plays `9372` every 50 ticks of a game (capture 1840). The close's map anims
-  (2064 x3, sound 5406) aren't built.
+- **The Great Guardian** plays `9372` every 50 ticks of a game while uncharged (capture 1840;
+  paused once charged, `05fd6b26`). Three ticks before the close (`C+29`), it plays
+  `portal_guardian_surge` (`9371`) and fires the power beam north to the rift (`sound_area` `5406`
+  at `(3615, 9506, 0)` range 15, 19 `fx_beam_attack01` `2064` tile graphics at `y=9507..9525` delay
+  `109` heights `122`/`182`/`242`, and `firewave_impact` `157` at `(3615, 9526, 0)` delay `109`
+  height `242`; rev 242 `05fd6b26`, `62d9bedf`, `2e9b54c6`, `97cd0690`), filtered by each temple
+  viewer's loaded scene (`isTileInScene`) and OSRS ±3-zone (7×7) update window (`y <= 9519` when
+  standing at `y = 9488..9495`, as in `2e9b54c6` and `97cd0690`).
 - **Creature hits on the Great Guardian** (two solo losses): hitsplat 17 with no health bar, and
   half the splat, rounded up, off its power. Leeches show 1-2 (1 power), walkers 5-6 (3 power).
   Abyssal guardians attack from range and couldn't be told apart; the plugin gives them 3. On busy
@@ -542,6 +551,8 @@ recording (the first menu there was closed by opening the bank); the Wiki ends t
 - **Intricate pouch** (Wiki): Open needs two free slots ("You need at least two free inventory
   spaces to open this pouch."). Pre-roll, main and hard-clue tertiary tables. Objectbox "You open
   the intricate pouch and find something inside!" (Leagues capture), showing the first item found.
+  A clue adds "You find a clue scroll at the bottom of the pouch." (spam, for a scroll box too)
+  and stands beside that item in the box (rsprox 243/921873 t12463, 243/923088 t4581).
 - **Atlax's diary** (Wiki): Read opens the book interface from
   `server/plugins/minigames/data/atlax-diary.js`. The text isn't in the cache and isn't
   transcribed yet; until it is, Read says so in the chat.
@@ -566,7 +577,7 @@ recording (the first menu there was closed by opening the bank); the Wiki ends t
     the inventory: a refused purchase leaves them untouched.
   - The Repair option's chat lines are ours.
 - **Chatter:** Tamara and Cordelia say the captured lines during a game, every 25-50 ticks (ours).
-- **Not built:** the abyssal lantern's effects ("Your lantern gets you a bonus rune."),
+- **Not built:** the abyssal lantern's talisman chance and energy (points) effects,
   combination runes and polyelemental stones, and Tamara's barrier lock (themed worlds only).
 
 ## Existing code it touches

@@ -25565,7 +25565,8 @@
             "Main 3e9ee2d67 (11 November 2026) changes touching recorded implementation: #4044 Tribal Totem: fix Cromperty teleport, KURT door close and stair animation.",
             "2026-11-24, main 74609edfe: Wizard Cromperty's Talk-to offers the claim choice outside the quest (https://github.com/RSPSApp/tsps/pull/5553). Verified by server/tests/cromperty-essence.test.cjs. Existing task statuses are unchanged.",
             "2026-11-30, branch fix/tribal-totem-capture-parity from main 648759f49: the quest follows a whole live run (RSProx 20261110T052324-57eba26, revision 242): block teleport cast and landing, walk-through mansion doors, front door locked from its own tile, message boxes, chest timing, reward scroll and chat-head animations. Verified by server/tests/qh728-q118.test.cjs and the headless playthrough in docs/quests/tribal-totem/README.md. Not checked on a rendered client. Open: the guide book and the journal are not from live; the Wiki says 21 Thieving is not needed to start. Existing task statuses are unchanged.",
-            "2026-12-22, branch fix/tribal-totem-scroll-rsprox-parity: the completion scroll shows the totem at live's zoom (400), as seven rsprox.com recordings (revisions 242 and 243, normal worlds) have it. Verified by server/tests/tribal-totem-scroll.test.cjs. Existing task statuses are unchanged."
+            "2026-12-22, branch fix/tribal-totem-scroll-rsprox-parity: the completion scroll shows the totem at live's zoom (400), as seven rsprox.com recordings (revisions 242 and 243, normal worlds) have it. Verified by server/tests/tribal-totem-scroll.test.cjs. Existing task statuses are unchanged.",
+            "2026-12-22, branch fix/tribal-totem-chest-rsprox-parity: the mansion chest's lid lifts with its message for a player already beside it, and a tick later for one who walked up, as seven rsprox.com recordings (revisions 242 and 243, normal worlds) have it. Verified by server/tests/tribal-totem-chest.test.cjs and server/tests/qh728-q118.test.cjs. Existing task statuses are unchanged."
           ],
           "taskDetails": [
             {
@@ -64708,7 +64709,9 @@
             "2026-12-22, branch pr/l4-guardian-kree: the Guardian uses Magic against Kree'arra (Wiki, Trailblazer Reloaded League, 29 November 2023 changes; rsprox 234/801 shows it in Grid Master). At his full Defence the lowest-defence pick was Magic already; it now stays Magic when his Defence is drained.",
             "Globetrotter offers Seers' Village, the Grand Exchange and Yanille as spell landings (Wiki).",
             "The League Firsts board stands in Lumbridge on a league world and opens the firsts table (Wiki).",
+            "Slayer masters award 15 points, share task weights and ask level 5 combat; Wilderness task kills can drop Larran's key (Wiki).",
             "Clue steps follow the league's removals: Falo, Sherlock and music on Trailblazer; the Sir Vyvin cryptic and the pink skirt emote on Trailblazer Reloaded (Wiki).",
+            "Leagues II, IV, V and VI: Dominic Onion sells Nightmare Zone points at 1 coin each (Wiki; talk as recorded, rsprox 1150).",
             "The Sage hands out Combat Achievement rewards and reclaims pets (Wiki)."
           ],
           "taskDetails": [

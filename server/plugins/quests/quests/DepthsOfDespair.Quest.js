@@ -538,6 +538,10 @@ module.exports = function registerDepthsOfDespairQuest(api) {
     }
   }
 
+  /**
+   * Artur goes home when told to after the chest, or by himself once the player has left the caves with the Accord:
+   * the Lord takes it from a player who never spoke to him again (rsprox.com d174517363d44f45a4cc72e23763a6b9, ticks 2391-2544).
+   */
   function sendArturHome(player) {
     quest.setStage(player, STAGE_ARTUR_HOME);
     syncArturVisibility(player);
@@ -846,6 +850,7 @@ module.exports = function registerDepthsOfDespairQuest(api) {
 
   function handleZoneExit({ player }) {
     clearCaveNpcs(player);
+    if (quest.getStage(player) === STAGE_ACCORD_LOOTED) sendArturHome(player);
   }
 
   /**
@@ -869,6 +874,7 @@ module.exports = function registerDepthsOfDespairQuest(api) {
   }
 
   function handleLogin({ player }) {
+    if (quest.getStage(player) === STAGE_ACCORD_LOOTED && !inZone(CAVE_ZONE, player.getLocation())) sendArturHome(player);
     syncArturVisibility(player);
     syncRewardVar(player);
     const pageAdded = Number(player.getAttribute(MEMOIR_PAGE_ADDED_ATTRIBUTE)) > 0 ||

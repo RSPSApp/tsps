@@ -1,0 +1,8 @@
+{
+  "item": "Quests/Cold War",
+  "note": "2026-12-23, branch fix/cold-war-thats-crazy: on the iceberg \"That's crazy!\" goes on to Larry's plan and moves the quest on, as the other answer does; the Wiki's transcript stops that branch at the player's question, with no end mark, but recordings show Larry going on to the plan (rsprox.com 759e19c9f07b42fc8f25efd18449a23f). Verified by server/tests/cold-war-play.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/coldwar/Talk.ColdWar.js",
+    "server/tests/cold-war-play.test.cjs"
+  ]
+}

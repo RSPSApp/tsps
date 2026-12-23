@@ -163,6 +163,20 @@ module.exports = function registerTailOfTwoCatsQuest(api) {
     NpcIdentifiers.OVERGROWN_CAT_6, // 5603
     NpcIdentifiers.OVERGROWN_HELLCAT, // 5604
     NpcIdentifiers.HELLCAT, // 1625
+    NpcIdentifiers.LAZY_CAT, // 1626
+    NpcIdentifiers.LAZY_CAT_2, // 1627
+    NpcIdentifiers.LAZY_CAT_3, // 1628
+    NpcIdentifiers.LAZY_CAT_4, // 1629
+    NpcIdentifiers.LAZY_CAT_5, // 1630
+    NpcIdentifiers.LAZY_CAT_6, // 1631
+    NpcIdentifiers.LAZY_HELLCAT, // 1632
+    NpcIdentifiers.WILY_CAT, // 5584
+    NpcIdentifiers.WILY_CAT_2, // 5585
+    NpcIdentifiers.WILY_CAT_3, // 5586
+    NpcIdentifiers.WILY_CAT_4, // 5587
+    NpcIdentifiers.WILY_CAT_5, // 5588
+    NpcIdentifiers.WILY_CAT_6, // 5589
+    NpcIdentifiers.WILY_HELLCAT, // 5590
   ]);
   const QUEST_NPC_IDS = new Set([
     ...UNFERTH_NPC_IDS,
@@ -205,6 +219,20 @@ module.exports = function registerTailOfTwoCatsQuest(api) {
     ItemIdentifiers.OVERGROWN_HELLCAT, // 7581
     ItemIdentifiers.HELL_CAT, // 7582
     ItemIdentifiers.HELL_KITTEN, // 7583
+    ItemIdentifiers.LAZY_CAT, // 6549
+    ItemIdentifiers.LAZY_CAT_2, // 6550
+    ItemIdentifiers.LAZY_CAT_3, // 6551
+    ItemIdentifiers.LAZY_CAT_4, // 6552
+    ItemIdentifiers.LAZY_CAT_5, // 6553
+    ItemIdentifiers.LAZY_CAT_6, // 6554
+    ItemIdentifiers.WILY_CAT, // 6555
+    ItemIdentifiers.WILY_CAT_2, // 6556
+    ItemIdentifiers.WILY_CAT_3, // 6557
+    ItemIdentifiers.WILY_CAT_4, // 6558
+    ItemIdentifiers.WILY_CAT_5, // 6559
+    ItemIdentifiers.WILY_CAT_6, // 6560
+    ItemIdentifiers.LAZY_HELL_CAT, // 7584
+    ItemIdentifiers.WILY_HELLCAT, // 7585
   ];
   const DEATH_RUNE_ITEM_ID = ItemIdentifiers.DEATH_RUNE; // 560
   const CHOCOLATE_CAKE_ITEM_IDS = new Set([

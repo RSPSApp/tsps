@@ -1,0 +1,8 @@
+{
+  "item": "Quests/A Tail of Two Cats",
+  "note": "2026-12-23, branch fix/two-cats-wily-and-lazy-cats: wily and lazy cats and hellcats count as the player's cat, following or carried; Unferth answered \"That conversation isn't available right now.\" to one who carried a wily hellcat. Wiki: A Tail of Two Cats, \"Cat or kitten (hellcats work)\"; Quest Helper's list for the quest holds them. Verified by server/tests/tail-of-two-cats-any-cat.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/TailOfTwoCats.Quest.js",
+    "server/tests/tail-of-two-cats-any-cat.test.cjs"
+  ]
+}

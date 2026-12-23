@@ -327,6 +327,7 @@ test('native pickup credits discovery once and refuses a second pickup of the sa
 
 test('real native two-screen trade discovers the recipient book while rejecting an untradeable book', async t => {
   const giver = actor(t), recipient = actor(t);
+  for (const f of [giver, recipient]) f.p.getPacketSender().sendVarbit(13130, 1); // trade_delay_disabled, as login sends a new account
   buyPieBook(giver); giver.p.getInventory().adds(9717, 1);
   giver.p.getTrading().requestTrade(recipient.p); recipient.p.getTrading().requestTrade(giver.p);
   await input(giver, { type: 'trade_action', action: 'offer', itemId: 9717, quantity: 1, slot: giver.p.getInventory().getSlotForItemId(9717) });

@@ -144,6 +144,19 @@ test('paying in says so; walking out of the town is free (capture ticks 141, 215
   assert.equal(tokens(p), 43, 'for nothing');
 });
 
+test('Pay-toll lets a player out who cannot understand the ghosts, and still turns them back on the way in', (t) => {
+  const p = realPlayer(t, 3659, 3507);
+  click(p, 'Pay-toll(2-Ecto)');
+  ticks(4);
+  assert.equal(p.getLocation().getY(), 3509, 'out of the town, with no amulet and no tokens');
+  assert.deepEqual(p.messages, []);
+  click(p, 'Pay-toll(2-Ecto)');
+  ticks(4);
+  assert.equal(p.getLocation().getY(), 3509, 'not back in');
+  assert.equal(p.messages.length, 1);
+  assert.match(p.messages[0], /you may not pass the barriers/);
+});
+
 test('the bedsheet stops the crossing with its message box (capture tick 1621)', (t) => {
   const p = realPlayer(t, 3660, 3507);
   wear(p, I().GHOSTSPEAK_AMULET, core.Equipment.AMULET_SLOT);

@@ -424,11 +424,12 @@ test("flour, flypaper and prints in the captured slots; a clear print goes on it
   bag.setItem(15, new h.core.Item(I.POT_OF_FLOUR, 1)); bag.setItem(20, new h.core.Item(I.FLYPAPER, 1)); bag.refreshItems();
   await use(f, I.POT_OF_FLOUR, I.SILVER_POT);
   await use(f, I.FLYPAPER, I.SILVER_POT_2);
-  const unknown = slotOf(f, I.UNKNOWN_PRINT);
+  const free = Math.min(slotOf(f, I.UNKNOWN_PRINT), slotOf(f, -1));
   f.messages.length = 0;
   await use(f, I.FRANKS_PRINT, I.UNKNOWN_PRINT);
   assert.deepEqual(messages(f), ["The finger prints are an exact match to Frank's."], "a chat line (tick 1715)");
-  assert.equal(bag.getSlot(unknown), I.KILLERS_PRINT, "the unknown print becomes the killer's in its slot");
+  assert.equal(count(f, I.UNKNOWN_PRINT), 0);
+  assert.equal(bag.getSlot(free), I.KILLERS_PRINT, "the unknown print goes, and the killer's takes the first free slot");
   assert.equal(count(f, I.FRANKS_PRINT), 1, "Frank's print stays");
   assert.equal(f.player.getAttribute(A.EVIDENCE) & PRINTS, PRINTS);
 });
@@ -546,7 +547,7 @@ function evidenced(t, murderer, thread, print) {
   });
 }
 
-test("all the evidence, Frank: the guard's case, the evidence taken with the rewards (ticks 2232-2248)", async (t) => {
+test("all the evidence, Frank: the guard's case, the evidence and the rewards (ticks 2232-2248)", async (t) => {
   const f = evidenced(t, SUSPECT.FRANK, I.CRIMINALS_THREAD_3, I.FRANKS_PRINT);
   f.player.getInventory().add(new h.core.Item(I.SILVER_POT, 1), false);
   const guard = h.spawn(f, N.HOUSE_GUARD, [2739, 3577, 0]);
@@ -579,7 +580,7 @@ test("all the evidence, Frank: the guard's case, the evidence taken with the rew
   assert.equal(stage(f), S.COMPLETE, "varp 192 1 -> 2 (tick 2248)");
   assert.equal(configs(f, 195).at(-1), 0, "varp 195 6 -> 0");
   for (const id of [I.CRIMINALS_DAGGER, I.CRIMINALS_THREAD_3, I.PUNGENT_POT, I.SILVER_POT, I.KILLERS_PRINT, I.FRANKS_PRINT]) {
-    assert.equal(count(f, id), 0, `the guard took ${id} (live a line earlier, tick 2247)`);
+    assert.equal(count(f, id), 0, `the guard took ${id} (tick 2247)`);
   }
   assert.equal(count(f, I.BUCKET), 1, "the rest stays");
   assert.equal(f.player.getBank(0).getAmount(I.SILVER_NECKLACE), 0, "the Wiki: a banked necklace disappears too");
@@ -677,7 +678,7 @@ test("the proof is checked again at 'You hand over all the evidence.': lost on t
   assert.ok(!boxes(f).includes("You hand over all the evidence."));
 });
 
-test("a chat closed on 'Please accept this reward from the family!' keeps the evidence and the quest open", async (t) => {
+test("a chat closed on 'Please accept this reward from the family!' leaves the quest open, to be finished in the next talk", async (t) => {
   const f = evidenced(t, SUSPECT.FRANK, I.CRIMINALS_THREAD_3, I.FRANKS_PRINT);
   const guard = h.spawn(f, N.HOUSE_GUARD, [2739, 3577, 0]);
   await h.talk(f, guard);
@@ -687,7 +688,7 @@ test("a chat closed on 'Please accept this reward from the family!' keeps the ev
   f.player.getPacketSender().sendInterfaceRemoval();
   h.ticks(f, 3);
   assert.equal(stage(f), S.STARTED);
-  assert.equal(count(f, I.KILLERS_PRINT), 1, "the evidence is still there for the next talk");
+  assert.equal(count(f, I.KILLERS_PRINT), 0, "the guard has the evidence (murder-mystery-evidence.test.cjs)");
   const again = await play(f, () => h.talk(f, guard), ["I know who did it!"]);
   assert.ok(again.includes("StatementDialogue: You hand over all the evidence."));
   assert.equal(stage(f), S.COMPLETE);

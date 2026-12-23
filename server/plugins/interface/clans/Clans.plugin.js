@@ -448,6 +448,7 @@ module.exports = {
   register(api) {
     attachUnits(api);
     api.onCustomEvent("player:bootstrap-complete", login);
+    api.onServerStartup(Hall.settleStoredCoffers);
     api.onPlayerLogout(logout);
     api.onCustomEvent("clans:release-guest", releaseGuest);
     api.onCustomEvent("clans:name-taken", Store.answerNameTaken);

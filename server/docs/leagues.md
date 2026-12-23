@@ -1836,8 +1836,13 @@ progress in `league:mastery-progress`.
   `combat:consume-charge`; a chinchompa is always spent, as recorded);
   2 every heal +20% (the core's new `stats:heal`, emitted by `Player.setHitpoints`
   whenever hitpoints rise: a raised heal reaches full hitpoints at most, an overheal keeps its own
-  target); 3 the three attack rolls x2 (the accuracy modifiers); 4 damage taken x0.85 (the
-  incoming-damage modifier); 5 Prayer restores x1.25 (the core's new `skills:restore`, emitted by
+  target); 3 the three attack rolls x2 (the accuracy modifiers); 4 damage taken -15% (the
+  incoming-damage modifier). The cut is rounded down, not the damage left, so 1 to 6 are not cut and
+  7 becomes 6. In Leagues V recordings of characters past tier 4, 6 and 12 stand out among 27,123
+  damaging hits (2,426 and 959, against 1,547 5s and 510 11s): 6 is what 6 and 7 become, 12 what 13
+  and 14 become. Rounding the damage down would double 5 and 11. Hits of a known size in Grid Master,
+  which has the same passive, agree: the bears' orb of 5, 20, 35 and 50 came as 5, 17, 30 and 43
+  (docs/wilderness-bosses.md); 5 Prayer restores x1.25 (the core's new `skills:restore`, emitted by
   `SkillManager.increaseCurrentLevel`, whose cap stays the caller's: prayer and restore potions,
   the Prayer plugin's bone restores, Doom's holy water and the Theatre's entry go
   through it; enchanted bolts, a few specials and the Falador shield set the level directly and

@@ -341,6 +341,17 @@ test("Power Miner: with the pickaxe, a second chance, four ores a rock, ore bank
 });
 
 // Listener-level guard: the producer is exercised separately by the native test.
+test("Power Miner: only a smelted bar is made, not the ore a cut or an off pickaxe banks", () => {
+  const who = cases(POWER_MINER, 5, "ECHO_PICKAXE");
+  const made = [];
+  custom["items:made"] = [({ itemId, amount }) => made.push([itemId, amount])];
+  gather(who.relic, I.TIN_ORE, 2, Skill.MINING, 17);
+  assert.deepEqual(made, [], "tin has no bar here, so the ore stays ore");
+  itemActions.get("Echo pickaxe").Toggle({ player: who.relic });
+  gather(who.relic, I.IRON_ORE, 1, Skill.MINING, 35);
+  assert.deepEqual(made, [], "the toggle off banks the ore");
+});
+
 test("Power Miner does not spend its count on synthetic glove-held events", () => {
   const who = cases(POWER_MINER, 5, "ECHO_PICKAXE");
   for (let saves = 0; saves <= 3; saves++) {
@@ -390,7 +401,10 @@ test("Power Miner: carried or wielded Echo pickaxes smelt steel at Smithing 1 wi
     };
     assert.equal(player.getInventory().getAmount(I.COAL), 0);
     assert.equal(banked(player, I.COAL), 0);
+    const made = [];
+    custom["items:made"] = [({ player: maker, itemId, amount }) => made.push([maker, itemId, amount])];
     assert.equal(gather(player, I.IRON_ORE, 3, Skill.MINING, 35).stored, 3);
+    assert.deepEqual(made, [[player, I.STEEL_BAR, 3]], "the bars are made for the Smelt tasks (ours: no recording of the pickaxe)");
     assert.deepEqual([banked(player, I.STEEL_BAR), banked(player, I.IRON_BAR), banked(player, I.IRON_ORE)], [3, 0, 0]);
     assert.deepEqual(awards, [[Skill.SMITHING, 3 * 17.5]], "XP comes from the steel recipe before league multipliers");
     assert.equal(player.getInventory().getAmount(I.COAL), 0);
@@ -414,10 +428,13 @@ test("Lumberjack: with the axe, a second chance, logs burnt, fletched or banked 
   assert.equal(attempt(who.relic), true);
   for (const player of others(who)) assert.equal(attempt(player), false, `${player.getUsername()} misses`);
 
+  const lit = [];
+  custom["league:log-burnt"] = (custom["league:log-burnt"] ?? []).concat((event) => lit.push([event.player, event.itemId, event.amount, event.tasks]));
   const firemaking = xp(who.relic, Skill.FIREMAKING);
   assert.equal(gather(who.relic, I.LOGS, 1, Skill.WOODCUTTING, 25).stored, 1, "burnt: no log anywhere");
   assert.equal(banked(who.relic, I.LOGS), 0);
   assert.ok(xp(who.relic, Skill.FIREMAKING) > firemaking, "the Firemaking XP");
+  assert.deepEqual(lit.splice(0), [[who.relic, I.LOGS, 1, true]], "a lit log for the Burn tasks (ours: no recording of the axe)");
   const toggle = itemActions.get("Echo axe").Toggle;
   toggle({ player: who.relic });
   assert.equal(who.relic.messages.at(-1), "Your Echo axe will now fletch logs into arrowshafts when woodcutting.", "Wiki Transcript:Echo axe");
@@ -427,6 +444,7 @@ test("Lumberjack: with the axe, a second chance, logs burnt, fletched or banked 
   assert.ok(xp(who.relic, Skill.FLETCHING) > fletching);
   assert.equal(gather(who.relic, I.TEAK_LOGS, 1, Skill.WOODCUTTING, 85).stored, 1);
   assert.equal(banked(who.relic, I.TEAK_LOGS), 1, "no shafts from teak: the log is banked");
+  assert.equal(lit.length, 0, "fletched or banked logs are not lit");
   toggle({ player: who.relic });
   assert.equal(who.relic.messages.at(-1), "Your Echo axe will no longer burn or fletch logs when woodcutting.", "rsprox 3275 tick 29719");
   assert.equal(gather(who.relic, I.LOGS, 1, Skill.WOODCUTTING, 25).stored, 1);
@@ -814,6 +832,22 @@ test("the Trailblazer tools resolve through the real skill tables and custom ite
   player.getEquipment().set(3, new core.Item(TRAILBLAZER.harpoon, 1));
   assert.equal(interval(Fishing.TOOLS.NET), Fishing.rollInterval(Fishing.TOOLS.NET) - 2, "at a net spot, wielded");
   assert.equal(catches(Fishing.TOOLS.NET), 1, "and it cooks there");
+});
+
+test("Infernal Gathering: tin ore becomes the bronze bar in Trailblazer (2020) only (Wiki, Infernal Gathering (Trailblazer League 2020))", () => {
+  const tin = (league) => {
+    const player = character(`ig-tin-${league}`, "league", { 4: league === 2 ? 2 : 3 }, league);
+    player.getInventory().adds(TRAILBLAZER.pickaxe, 1);
+    return player;
+  };
+  const old = tin(2);
+  const smithing = xp(old, Skill.SMITHING);
+  const request = gather(old, I.TIN_ORE, 1, Skill.MINING, 17);
+  assert.equal(request.itemId, I.BRONZE_BAR, "league 2: the tin ore comes as a bronze bar");
+  assert.ok(xp(old, Skill.SMITHING) > smithing, "and pays the bronze bar's Smithing XP");
+  assert.equal(gather(old, I.COPPER_ORE, 1, Skill.MINING, 17).itemId, I.BRONZE_BAR, "copper still does");
+  const reloaded = tin(4);
+  assert.equal(gather(reloaded, I.TIN_ORE, 1, Skill.MINING, 17).itemId, I.TIN_ORE, "league 4: the page says only that ores are smelted if applicable: tin stays");
 });
 
 test("Infernal Gathering (Trailblazer League 2020): the same tools burn, smelt and cook; the relic grants them at a bank", () => {

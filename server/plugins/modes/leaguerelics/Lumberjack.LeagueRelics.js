@@ -37,6 +37,8 @@ function gather(request) {
     if (fire.xp > 0) {
       player.getSkillManager().addExperiences(core.Skill.FIREMAKING, fire.xp * logs);
       request.stored = amount;
+      // The Burn tasks hear the logs, as the Echo harpoon's cooked catch is heard (rsprox 227/910440; no recording of the axe: ours).
+      api.emitCustomEvent("league:log-burnt", { player, itemId, amount: logs, tasks: true });
       return;
     }
   }

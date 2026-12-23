@@ -73,6 +73,8 @@ function tryBurnLog(player, axeId, logId) {
   player.performGraphic(new core.Graphic(BURN_GRAPHIC, 0, BURN_GRAPHIC_HEIGHT));
   player.getPacketSender().sendSoundEffect(core.Sound.FIRE_SUCCESSFUL.getId(), 1, 0, 1);
   useCharge(player, item);
+  // A league's Burn tasks hear it, though no log is made (the 5 November 2020 update: "any of the standard Infernal tools").
+  api.emitCustomEvent("league:log-burnt", { player, itemId: logId, amount: 1, tasks: true });
   return true;
 }
 

@@ -15,10 +15,21 @@ travel:
 
 No native playthrough recorded; natural completion pending.
 
+## Recordings
+
+Public recordings on rsprox.com, all normal worlds, each playing the quest from start to end:
+
+| Recording | Date | Revision | Started | Completed |
+| --- | --- | --- | --- | --- |
+| 6246aaf50a0b49e09046af97d38ae021 | 2026-11-17 | 242 | t21742 | t22975 |
+| 13e499ba511e42998cd4ae7c54da083c | 2026-11-27 | 243 | t7200 | t8286 |
+| eccb0e8991794333b2b680e655c7bfc1 | 2026-12-11 | 243 | t277 | t1504 |
+| ddea51bff7a64971af5b0ad9cd810bb4 | 2026-12-14 | 243 | t323 | t1282 |
+
 ## Findings
 
 Audit for issue [#1983](https://github.com/RSPSApp/tsps/issues/1983) against the Wiki and rsprox
-captures 3, 738-742 and 1633 (no capture of Dad's arena exists).
+captures 3, 738-742 and 1633 (none of those shows Dad's arena).
 
 - Fixed: the first rocks north of the Death Plateau (loc 3748) were the 44 Agility Trollheim
   shortcut; they need 15 Agility and worn climbing boots, as captured (capture 3).
@@ -40,6 +51,9 @@ captures 3, 738-742 and 1633 (no capture of Dad's arena exists).
   prisoners; Godric and Eadgar answer Talk-to from their cells (captures 740, 741).
 - Fixed: the prison's Exit and the Secret Door work; the Trollheim advanced rocks (loc 16523)
   follow capture 3 and no longer strand players on the ledge.
+- Fixed: the reward has live's jingle (152), talisman model and three lines (ddea51bf t1282, eccb0e89
+  t1504, 13e499ba t8286, 6246aaf5 t22975). Open: on that tick live also silences the area's music (song
+  147), refills run energy and opens the rating prompt (983; three ticks later in 6246aaf5).
 - Open: Berry (sleeping) is aggressive from the generated monster data (the Wiki infobox also
   says so, though its text says he only wakes on a failed pickpocket).
 - Open: Dad's knock-back swing, the 16523 climbing animation and the Secret Door's refusal

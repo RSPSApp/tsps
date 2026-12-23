@@ -7513,6 +7513,8 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
     inventory.deleteNumber(CASTLE_BOOK_ITEMS.gilded, 1);
     player.setAttribute(CASTLE_BOOK_PUZZLE_ATTRIBUTE, { ...state, prepared: true });
     player.getPacketSender().sendVarbit(CASTLE_GILDED_BOOKCASE_VARBIT, 1);
+    player.getPacketSender().sendSound(1413, 1, 0); // rsprox 4288, tick 11248
+    player.sendMessage("You place the gilded book on the bookshelf alongside seven other similar ones.");
     startCastleBookPuzzlePrompt(player);
   }
 

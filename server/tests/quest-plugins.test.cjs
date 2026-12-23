@@ -3174,6 +3174,7 @@ test('Blood Moon Castle gilded bookcase uses the eight House slots and places th
     location: { x: 2451, y: 7391, z: 0 }, handled: false });
   assert.equal(items.get(33767), 0, 'placing the gilded book consumes that copy');
   assert.equal(slots.get(15525), 1, 'the native loc morph shows the case with its books inserted');
+  assert.deepEqual(sounds.splice(0), [[1413, 0]], 'rsprox 4288, tick 11248');
   assert.match(prompt.title, /alphabetically/);
   prompt.options[1]();
   assert.equal(openedInterface, 962, 'the actual Castle bookcase widget opens after the player confirms');

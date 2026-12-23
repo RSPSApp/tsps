@@ -76,12 +76,13 @@ function onMuspahDeath({ npc, killer }) {
   fight.finished();
 }
 
-/** The loot lands on the Muspah's centre tile (captured). */
+/** The loot lands on the Muspah's centre tile (captured). A player who dies with it loses it with the lair (ours, as Zulrah's). */
 function lootOnCentre(event) {
   const npc = event.npc;
   if (!npc?.__muspahFight) return;
   const centre = Math.floor(npc.getSize() / 2);
   event.location = npc.getLocation().clone().add(centre, centre);
+  event.lostWithDeath = true;
 }
 
 /** In the inventory or a bank tab; the search tab only holds copies of what the tabs hold. */

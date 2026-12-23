@@ -1,0 +1,7 @@
+{
+  "item": "Bosses/Phantom Muspah",
+  "note": "2026-12-23, branch fix/zulrah-muspah-loot-lost-with-death: a player who dies in the lair loses loot that had not fallen by their last hitpoint, as at Zulrah and the Desert Treasure II bosses. Loot that already lay on the floor then, of this kill or an earlier one, and what the player had dropped are still carried out to the crevice. No recording shows it: ours. The kill still counts. Verified by server/tests/zulrah-muspah-loot-lost-with-death.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/tests/zulrah-muspah-loot-lost-with-death.test.cjs"
+  ]
+}

@@ -317,3 +317,57 @@ test("a spectator stays one while the party goes on, and leaves with the raid's 
   ticks(3);
   assertOrdinary(raid, viewer);
 });
+
+/** The Combat Achievements the raid completes, as "name:task". */
+function tasksHeard() {
+  const got = [];
+  PM.createApi("TheatreRaidDeathsTest").onCustomEvent("combat-achievements:complete", ({ player, task }) => { got.push(`${player.getUsername()}:${task}`); });
+  return got;
+}
+
+for (const [mode, task] of [["normal", "Perfect Theatre"], ["hard", "Pack Like a Yak"]]) {
+  for (const [what, died] of [["nobody has died", null], ["a member logged out in the fight, and is not back", "logout"], ["a member died, then logged out", "dead"]]) {
+    test(`${mode}: ${task} when ${what}`, async (t) => {
+      const got = tasksHeard();
+      const { raid, party } = await startRaid(t, 2, "VERZIK", { mode });
+      const [alive, other] = party;
+      for (const client of party) raid.room.joinFight(raid.member(client.player));
+      raid.room.start();
+      raid.startCycle = Shared.cycle();
+      if (died === "dead") {
+        other.player.setHitpoints(0);
+        for (let i = 0; i < 12 && !raid.members.get(other.player)?.jailed; i++) ticks(1);
+      }
+      if (died) await logout(other);
+      raid.room.complete();
+      ticks(4);
+      assert.equal(got.includes(`${alive.player.getUsername()}:${task}`), died === null, `${task} for the one who stayed`);
+    });
+  }
+}
+// Sotetseg's own tasks: the jail's places are no count of the dead when a member who died or logged out in the fight is away.
+for (const [mode, task] of [["normal", "A Timely Snack"], ["hard", "Harder Mode I"]]) {
+  for (const [what, died, sameTick] of [["nobody has died", null, false], ["a member logged out in the fight, and is not back", "logout", false], ["a member logged out on the tick Sotetseg dies", "logout", true], ["a member died, then logged out", "dead", false]]) {
+    test(`${mode}: ${task} when ${what}`, async (t) => {
+      const got = tasksHeard();
+      const { raid, party } = await startRaid(t, 2, "SOTETSEG", { mode });
+      const [alive, other] = party;
+      raid.room.start();
+      for (const client of party) raid.member(client.player).inFight = true;
+      raid.startCycle = Shared.cycle();
+      raid.room.snacks = 99;
+      ticks(2);
+      if (died === "dead") {
+        other.player.setHitpoints(0);
+        for (let i = 0; i < 12 && !raid.members.get(other.player)?.jailed; i++) ticks(1);
+      }
+      // The raid hears the logout and the room completes in the same tick: no room tick in between to note it.
+      if (sameTick) raid.onLogout(other.player);
+      else if (died) await logout(other);
+      if (!sameTick) ticks(2);
+      raid.room.complete();
+      ticks(4);
+      assert.equal(got.includes(`${alive.player.getUsername()}:${task}`), died === null, `${task} for the one who stayed`);
+    });
+  }
+}

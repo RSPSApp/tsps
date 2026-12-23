@@ -493,6 +493,8 @@ export class InputManager {
      * it drags at once or after a short hold (items in a scrolling list).
      */
     onCanvasTouchStart?: (x: number, y: number) => TouchItemDrag;
+    /** A long press, before its right-click is queued for the next UI frame. */
+    onCanvasTouchLongPress?: (x: number, y: number) => void;
     /** A stationary tap inside the real touchend event, where iOS permits keyboard focus. */
     onCanvasTouchTap?: (x: number, y: number) => void;
     /**
@@ -624,6 +626,11 @@ export class InputManager {
 
     // === Touch adapter sinks (called from TouchInputAdapter only) ===
 
+    /** True while a finger is down that may still lift as a tap: not a drag, orbit or long press. */
+    isTouchTapPending(): boolean {
+        return this.touchAdapter.isTapPending();
+    }
+
     applyTouchPointerMove(x: number, y: number): void {
         this.mouseX = x;
         this.mouseY = y;
@@ -663,6 +670,7 @@ export class InputManager {
     }
 
     applyTouchLongPress(x: number, y: number): void {
+        this.onCanvasTouchLongPress?.(x, y);
         // The long-press opens the minimenu on the next UI frame.
         haptic(HapticEvent.MINIMENU_OPEN);
         this.clickX = x;

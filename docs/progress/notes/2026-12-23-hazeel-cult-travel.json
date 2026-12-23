@@ -1,0 +1,7 @@
+{
+  "item": "Quests/Hazeel Cult",
+  "note": "2026-12-23, branch fix/hazeel-cult-rsprox-parity: the crawl into the cave, the mansion's basement ladder and the valves have their recorded animations, sounds and ticks; the staircase keeps the player's column and the raft back lands on its recorded tile. From rsprox.com recordings on normal worlds: 27244c3571ca431f87a34e7dd54baf61 ticks 5826-6024 and 6308-6312, d4cf049a51874054b417a1a712bddfcc ticks 1768-1794, 2172 and 2301-2302. Verified by server/tests/hazeel-cult-travel.test.cjs. Task statuses are unchanged.",
+  "implementedIn": [
+    "server/tests/hazeel-cult-travel.test.cjs"
+  ]
+}

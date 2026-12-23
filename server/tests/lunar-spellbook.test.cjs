@@ -239,7 +239,7 @@ test("Lunar teleport arrival identifies only the caster after a successful landi
   const original = { check: TeleportHandler.checkReqs, teleport: TeleportHandler.teleport,
     nearby: LunarSpells.forNearbyPlayers, emit: PluginManager.emitCustomEvent };
   const arrivals = [], events = [], offers = [], player = caster([]), passenger = caster([]);
-  passenger.busy = () => false;
+  Object.assign(passenger, { busy: () => false, isPlayerBot: () => false });
   const spells = [LunarSpells.TELEPORTS.get("catherby teleport"), LunarSpells.GROUP_TELEPORTS.get("tele group catherby")];
   const pay = spells.map(spell => spell.pay);
   const castable = spells.map(spell => spell.castable);

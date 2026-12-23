@@ -222,11 +222,11 @@ const teleport = (name: string, experience: number, x: number, y: number, z = 0)
     new LunarTeleport(name, { experience, destination: new Location(x, y, z) });
 const spell = (name: string, experience: number, cast?: CastVisuals) => new LunarSpell(name, { experience, cast });
 
-/** Lunar spells that can be fulfilled by the current server primitives. */
 /** The place a Tele Group spell's window names: the spell's own words. The Ice Plateau's says where it is (ours). */
 const groupTeleportPlace = (name: string) => name === "tele group ice plateau" ? "Ice Plateau (deep Wilderness)"
     : name.replace("tele group ", "").replace(/\b\w/g, (letter) => letter.toUpperCase());
 
+/** Lunar spells that can be fulfilled by the current server primitives. */
 export class LunarSpells {
     public static readonly CASTS = CASTS;
     /** Spells cast straight from the spellbook (op 1, Cast). */
@@ -329,7 +329,8 @@ export class LunarSpells {
     /**
      * The caster goes at once. Everyone within a tile who accepts aid is asked in a window whether they wish to be
      * teleported, and goes on their own Accept (Wiki, Tele Group Moonclan and the other Tele Group pages):
-     * "teleport:offer" { caster, target, place, accept }, which the Teleother plugin shows.
+     * "teleport:offer" { caster, target, place, accept }, which the Teleother plugin shows. Bots, who can't answer a
+     * window, aren't asked.
      */
     private static castGroupTeleport(player: Player, spell: LunarTeleport): boolean {
         if (this.singleWayByRule(player)) return true;
@@ -338,7 +339,7 @@ export class LunarSpells {
             TeleportHandler.teleport(player, spell.teleport.destination, TeleportType.LUNAR, false,
                 () => PluginManager.emitCustomEvent("spell:teleport-arrival", { player, name: spell.name }));
             this.forNearbyPlayers(player, 1, target => {
-                if (target.busy() || this.singleWayByRule(target)) return;
+                if (target.isPlayerBot() || target.busy() || this.singleWayByRule(target)) return;
                 PluginManager.emitCustomEvent("teleport:offer", {
                     caster: player,
                     target,

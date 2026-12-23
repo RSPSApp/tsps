@@ -214,15 +214,16 @@ test("a Tele Group spell takes its caster and asks each player beside them, who 
   assert.deepEqual(teleported.slice(1), [["Yes", ...KHAZARD]], "once");
 });
 
-test("a Tele Group spell doesn't ask players with Accept Aid off, further than a tile away, or busy; the Ice Plateau's window says it is in the Wilderness", (t) => {
+test("a Tele Group spell doesn't ask players with Accept Aid off, further than a tile away or busy, nor bots; the Ice Plateau's window says it is in the Wilderness", (t) => {
   const caster = actor(t, "Mage");
-  const [asked, noAid, far, busy] = [actor(t, "Asked"), actor(t, "NoAid"), actor(t, "Far", 3202), actor(t, "Busy")];
+  const [asked, noAid, far, busy, bot] = [actor(t, "Asked"), actor(t, "NoAid"), actor(t, "Far", 3202), actor(t, "Busy"), actor(t, "Bot")];
   noAid.player.setAttribute("accept-aid", false);
   busy.player.setInterfaceId(12);
   t.mock.method(busy.player, "busy", () => true);
-  const { teleported, strings } = castGroup(t, "Tele Group Ice Plateau", caster, [asked, noAid, far, busy]);
+  t.mock.method(bot.player, "isPlayerBot", () => true);
+  const { teleported, strings } = castGroup(t, "Tele Group Ice Plateau", caster, [asked, noAid, far, busy, bot]);
   assert.deepEqual(teleported.map(([name]) => name), ["Mage"]);
-  assert.deepEqual([asked, noAid, far, busy].map(({ player }) => player.getInterfaceId()), [326, -1, -1, 12]);
+  assert.deepEqual([asked, noAid, far, busy, bot].map(({ player }) => player.getInterfaceId()), [326, -1, -1, 12, -1]);
   assert.equal(strings.get(asked.player)[core.CacheDefinitions.getComponentId("teleport_other:teleport_location")], "Ice Plateau (deep Wilderness)");
 });
 

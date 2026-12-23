@@ -29,6 +29,10 @@ route plays this in the `larry_weiss` style, with its own message, direction and
 `"sounds": false`. The trip does not depend on the game mode; no recording of it from a normal world,
 or from a later revision, was found.
 
+A death on the way, in either direction, ends the trip: the overlay and message box close, the side tabs
+and controls come back, and the respawn decides where the player is. The other ferries do the same. This
+is ours: no recording shows a death on a ferry.
+
 The [Rellekka Wiki page](https://oldschool.runescape.wiki/w/Rellekka) describes this boat below
 Weiss as a route to the dock north-east of Rellekka. The return handoff is independent of Cold
 War progression and goes through `ferries:travel`, including its travel guards and safe logout.

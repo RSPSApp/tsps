@@ -197,7 +197,12 @@ test('fresh stage 0 start and the complete synthetic stage graph to the canonica
 
   h.events['npc-dialogue:hook'].forEach(handler =>
     handler({ player: p, npcId: K.DENULTH, hook: 'quest:troll-stronghold:start' }));
-  assert.equal(h.quest.getStage(p), 10, 'Denulth start hook');
+  assert.equal(h.quest.getStage(p), 0, 'Yes alone does not start it');
+  const promise = { player: p, npcId: K.DENULTH, step: { player: "I'll get Godric back!" } };
+  h.events['npc-dialogue:line'].forEach(handler => handler(promise));
+  assert.equal(h.quest.getStage(p), 0, 'nor does the line before it is shown');
+  promise.before();
+  assert.equal(h.quest.getStage(p), 10, 'Denulth start line');
   assert.ok(p.configs.some(([id, value]) => id === 317 && value === 10), 'start transmitted on varp 317');
 
   kill(h, p, K.DAD);
@@ -278,11 +283,12 @@ test('Dad surrenders instead of dying, then will not fight or talk', () => {
   let reset = 0;
   let hitpoints = 0;
   p.getCombat = () => ({ reset: () => { reset++; }, getTarget: () => dad });
+  Object.assign(p, { isPlayer: () => true, isRegistered: () => true, getHitpoints: () => 99 });
   const dad = {
     getId: () => K.DAD,
     getMaxHitpoints: () => 120,
     setHitpoints: value => { hitpoints = value; },
-    getCombat: () => ({ getKiller: () => p, reset: () => { reset++; }, clearDamageMap: noop }),
+    getCombat: () => ({ getKiller: () => p, getTarget: () => p, reset: () => { reset++; }, clearDamageMap: noop }),
   };
   const event = { npc: dad, preventDeath: false };
   h.beforeDeath.forEach(handler => handler(event));
@@ -327,6 +333,7 @@ test('a combat spell on a surrendered Dad is refused like Attack (native spell r
     getHitpoints: () => 120,
     getCurrentDefinition: () => ({ isAttackable: () => true }),
     getArea: () => arena,
+    getCombat: () => ({ getTarget: () => null, getAttacker: () => null }),
   };
   p.setLocation(2909, 3612);
   const spell = { canCastOnTarget: () => true };

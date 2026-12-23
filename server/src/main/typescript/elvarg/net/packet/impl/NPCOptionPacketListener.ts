@@ -78,7 +78,7 @@ export class NPCOptionPacketListener {
         npc.setMobileInteraction?.(player);
         npc.setPositionToFace?.(player.getLocation());
       }
-    }, routeEvent.range, routeEvent.ignoreProjectileClip === true, false, routeEvent.range,
+    }, routeEvent.range, routeEvent.ignoreProjectileClip === true, false, undefined,
     routeEvent.reachDiagonal === true);
   }
 

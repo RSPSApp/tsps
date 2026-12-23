@@ -4,6 +4,7 @@
  * tackle box; captured on the herb sack and seed box, which move everything into the bank
  * silently), death, and Destroy.
  */
+const { PlayerDeathTask } = require("../../../src/main/typescript/elvarg/game/task/impl/PlayerDeath");
 const Storage = require("./Common.StorageItems");
 
 /** The bank panel's op that the cache labels with param 595. */
@@ -119,7 +120,7 @@ function deathDrops(event) {
   if (handledDeaths.has(event)) return;
   handledDeaths.add(event);
   const { player, killer } = event;
-  const pvp = !!killer && killer !== player;
+  const pvp = PlayerDeathTask.costsAsPvp(player, killer);
   const lost = new Set([...event.items, ...event.untradeables]);
   const carried = [...new Set([
     ...(player.getInventory?.()?.getValidItems?.() ?? []),

@@ -29,7 +29,7 @@ custom events (listed in `gravestones/Events.Gravestones.js`). Core gives them t
 
 ## Which deaths make a grave
 - **PvM deaths** put every lost item in the grave, untradeables included. Before, untradeables outside the kept ones were always kept.
-- **PvP deaths** drop as before. So do Ultimate Ironmen's deaths, bots' deaths, and every death in a world with `pluginConfig` `"Gravestones:enabled": false`.
+- **PvP deaths** drop as before, and so does a death to a monster in the Revenant Caves, which counts as one ([items kept on death](items-kept-on-death.md#in-the-revenant-caves)). So do Ultimate Ironmen's deaths, bots' deaths, and every death in a world with `pluginConfig` `"Gravestones:enabled": false`.
 - **Plugins that already handle death items** (minigames, item retrieval services) run first. A grave only gets what they leave.
 - **A looting bag's contents, and a charged bracelet of ethereum,** go with the other lost items after a PvM death: to the retrieval service where there is one, else to the grave.
 - **Adding a retrieval service:** use the shared one, [below](#item-retrieval-services). One that takes items one by one in `onPlayerDeathItemDrop` (Nex, Hespori) also calls `takeLost` (`Extras.Gravestones.js`) for the untradeables and for what other items paid out, such as a looting bag's contents.
@@ -134,7 +134,7 @@ A death on the Slayer Tower roof stores every lost item in the Magical Chest by 
 - **A tick later:** "Some of your dropped items are being held in a gravestone, near where you died."
 - **Hint arrow:** within 20 tiles, every grave tick resets the arrow and points it at the grave again (`current_hint_arrow` 9 → 0 → 9).
 - **Contents:** stacked like a bank (two of an unstackable in one slot), at most 120 stacks. The server orders and retains them by the per-item fee value, sending the least valuable excess to the Office. This overflow priority is a server policy; live selection at capacity is unverified.
-- **Check** works from up to 7 tiles away. It sends, in order:
+- **Check** works from up to 7 tiles away, in sight: with a wall in between, the player walks towards the grave until they see it (ours; no recording shows a wall). It sends, in order:
   1. the fee thresholds;
   2. the grave's inventory (inv 525);
   3. `gravestone_generic` (672) as an overlay in the floater;

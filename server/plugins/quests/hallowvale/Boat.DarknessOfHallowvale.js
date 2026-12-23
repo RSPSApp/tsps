@@ -159,7 +159,7 @@ module.exports = function attachBoat(context) {
 
   const repairing = new WeakSet();
   const pushing = new WeakSet();
-  const riding = new WeakSet();
+  const riding = new Set();
   const climbing = new WeakSet();
 
   // ---------------------------------------------------------------------------
@@ -717,4 +717,6 @@ module.exports = function attachBoat(context) {
   api.onItemOnObject("Plank", "Boat", plankOnBoat, { noted: false });
   api.onItemOnObject("Plank", "Boat Chute", plankOnChute, { noted: false });
   api.onPlayerLogout(landOnLogout);
+  // A server stop saves everyone without a logout.
+  api.onServerShutdown(() => { for (const player of [...riding]) landOnLogout({ player }); });
 };

@@ -1,0 +1,4 @@
+{
+  "item": "Quests/Fishing Contest",
+  "note": "2026-12-23, branch fix/fishing-contest-rsprox-parity: Bonzo's Pay after the win says \"You've already won the Fishing Competition and don't need to enter again.\", from the OSRS Wiki's Transcript:Bonzo, instead of telling the winner they have already paid. No public recording that could be read shows it. Verified by server/tests/fishing-contest-capture.test.cjs. Task statuses are unchanged."
+}

@@ -1,0 +1,4 @@
+{
+  "item": "Quests/Fishing Contest",
+  "note": "2026-12-23, branch fix/fishing-contest-rsprox-parity: a player who goes to leave Hemenster by the gate after paying and before winning is asked by Bonzo whether they are calling it quits, from the OSRS Wiki's transcript; Yes opens the gate and No keeps it shut. The paid round stays open, which is ours: no public recording that could be read shows it. Verified by server/tests/fishing-contest-capture.test.cjs. Task statuses are unchanged."
+}

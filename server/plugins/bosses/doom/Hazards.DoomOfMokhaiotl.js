@@ -21,7 +21,8 @@
  *   next tick a rock (57286) stands where the player was, a player still there is hit and thrown
  *   aside (anim 1114), and the rock's orbs leave from the pieces' tiles together (height 100),
  *   landing a tick apart from cycle 90 (150 at delve 2), alternating styles from the rock's.
- * - Rocks and acid stay from delve to delve.
+ * - Acid stays from delve to delve; rocks don't (capture: each descent replaces every standing
+ *   rock with an invisible loc, and leaves the acid under a rock gone).
  * - Volatile earth (14714): see EARTH.
  * Wiki: larvae have 2 hitpoints and take 1 damage a hit unless it's demonbane, multi-hit or
  *   the Eye of Ayak; killed, they explode for up to 21 in a 3x3, or 5-10 to the Doom instead
@@ -33,11 +34,11 @@
  *   shield; two at a time at delves 5-7; from delve 8 giant ones (14788/14789: 4 hitpoints, a
  *   4x4 blast, tripled penalties). Larvae give up after about 20 seconds once the Doom has
  *   burrowed elsewhere. From delve 7 a rock's orbs land 2 ticks after its debris; at delve 8 two
- *   rocks are thrown, their debris never overlapping.
+ *   rocks are thrown at once, their debris never overlapping (Boss.rockThrow).
  * In game (player report): larvae path around rocks rather than crawling through them, and a
  *   larva reaching the Doom hurts the player at most 12 (20 from delve 8, 30 for a giant).
  * Guesses: a giant larva one time in three at delve 8, adding one charge; one more piece of rock
- *   a delve after delve 5; orbs from cycle 30 from delve 7; a larva walled in by rocks crawls
+ *   a delve after delve 5; a larva walled in by rocks crawls
  *   straight on, through them.
  */
 
@@ -64,8 +65,8 @@ const ROCK = {
   /** Capture: pieces of rock, the player's tile included, by delve (guess: one more a delve after 5). */
   pieces: [8, 12, 15, 17, 18],
   /**
-   * Capture: the orbs leave together, landing a tick apart from cycle 90 (150 at delve 2).
-   * Wiki: from delve 7 they land 2 ticks after the debris (guess: from cycle 30).
+   * Capture: the orbs leave together, landing a tick apart from cycle 90 (150 at delve 2, 30
+   * from delve 7, which is the Wiki's "2 ticks after the debris": 15 of 15 rocks).
    */
   orbFirst: { 1: 90, 2: 150 },
   fastOrbFirst: 30,
@@ -620,14 +621,14 @@ class HazardSet {
   }
 
   /**
-   * Capture: rocks and acid stay from delve to delve, but delve 2 moves to another square,
-   * leaving delve 1's behind. Wiki: delve 6 starts with the arena cleared.
+   * Capture: a descent takes away every standing rock (all of them, in about 60 descents in six
+   * recordings) and the acid under a rock isn't restored, while the rest of the acid stays.
+   * Delve 2 moves to another square, so delve 1's acid (there is none) stays behind. Wiki:
+   * delve 6 starts with the arena cleared.
    */
   descended(level, newSquare = false) {
-    if (newSquare || level === 6) {
-      this.clearRocks();
-      this.run.acid.clear();
-    }
+    this.clearRocks();
+    if (newSquare || level === 6) this.run.acid.clear();
   }
 
   cleared() {

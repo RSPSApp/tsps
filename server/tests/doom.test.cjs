@@ -1041,6 +1041,22 @@ test('the burrowed Doom tramples the player in its path', () => {
   assert.deepEqual(Burrow.octant({ x: 0, y: 0 }, { x: -4, y: -5 }), { dx: -1, dy: -1 });
 });
 
+test('a descent takes away every rock but keeps the acid, even the acid a rock had covered (capture)', () => {
+  const { run } = runAt(3);
+  const acid = run.tile({ x: 1305, y: 9565 });
+  const covered = run.tile({ x: 1307, y: 9571 });
+  run.acid.place(acid);
+  run.acid.place(covered);
+  run.hazards.addRock({ x: covered.x, y: covered.y });
+  run.hazards.addRock({ x: covered.x + 3, y: covered.y });
+  assert.equal(run.hazards.rocks.length, 2);
+  run.hazards.descended(4);
+  assert.equal(run.hazards.rocks.length, 0, 'no rock survives');
+  assert.ok(run.acid.has(acid.x, acid.y), 'the acid stays');
+  assert.ok(!run.acid.has(covered.x, covered.y), 'what a rock covered is not brought back');
+  run.end('exit');
+});
+
 test('descending to delve 6 clears the acid', () => {
   const { run } = runAt(5);
   run.acid.place(run.tile({ x: 1305, y: 9565 }));
@@ -1137,7 +1153,7 @@ test('rocks and orbs by delve (capture)', () => {
   assert.deepEqual([1, 2, 3, 4, 5].map(Hazards.rockPieces), [8, 12, 15, 17, 18]);
   assert.deepEqual([0, 1, 2].map((index) => Hazards.rockOrbFlight(4, index).end), [90, 120, 150]);
   assert.deepEqual([0, 1].map((index) => Hazards.rockOrbFlight(2, index).end), [150, 180]);
-  assert.deepEqual([1, 2, 3, 4, 5].map((level) => Boss.orbFlight(level).end), [205, 205, 175, 175, 145]);
+  assert.deepEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 20].map((level) => Boss.orbFlight(level).end), [205, 205, 175, 175, 145, 145, 145, 145, 145, 145]);
 });
 
 test('coloured larvae show the prayers they use (capture: 6 melee, 7 magic, 8 ranged)', () => {
@@ -1469,6 +1485,42 @@ test('from delve 5 a rock flies to cycle 180 and bursts 6 ticks after the throw,
     assert.ok(player.areaSounds.some((sound) => sound.id === 10331 && sound.range === 10), 'the split\'s sound');
     const pieces = player.areaSounds.filter((sound) => sound.id === 10297);
     assert.ok(pieces.length >= 2 && pieces.every((sound) => sound.range === 1), 'a sound for each piece landing');
+    run.end('exit');
+  }
+});
+
+test('from delve 8 one throw launches two rocks on one tick, bursting 6 and 9 ticks on, each landing 3 ticks later with its own orbs (capture)', () => {
+  for (const level of [8, 9, 30]) {
+    const { run } = runAt(level);
+    run.attacks.active = true;
+    const launches = [];
+    const project = Shared.projectile;
+    Shared.projectile = (area, from, to, id, flight) => { if (id === 3384 || id === 3385) launches.push({ tick: run.ticks, end: flight.end }); return project(area, from, to, id, flight); };
+    const anims = [];
+    run.boss.performAnimation = (animation) => anims.push({ id: animation.getId(), tick: run.ticks });
+    const at = {};
+    const burst = run.hazards.burstRock.bind(run.hazards);
+    at.bursts = [];
+    run.hazards.burstRock = (...args) => { at.bursts.push(run.ticks); return burst(...args); };
+    const lands = run.hazards.rockLands.bind(run.hazards);
+    at.lands = [];
+    run.hazards.rockLands = (...args) => { at.lands.push(run.ticks); return lands(...args); };
+    const rockOrb = run.attacks.rockOrb.bind(run.attacks);
+    at.orbs = [];
+    run.attacks.rockOrb = (from, style, flight) => { at.orbs.push({ tick: run.ticks, end: flight.end }); return rockOrb(from, style, flight); };
+    const thrown = run.ticks;
+    try {
+      run.attacks.rockThrow();
+      ticks(16);
+    } finally {
+      Shared.projectile = project;
+    }
+    assert.deepEqual(anims.filter((anim) => anim.id === 12407).map((anim) => anim.tick - thrown), [0], `delve ${level}: one throw anim`);
+    assert.deepEqual(launches.map((launch) => [launch.tick - thrown, launch.end]), [[0, 180], [0, 270]], `delve ${level}: two rocks, one tick`);
+    assert.deepEqual(at.bursts.map((tick) => tick - thrown), [6, 9], `delve ${level}: bursts`);
+    assert.deepEqual(at.lands.map((tick) => tick - thrown), [9, 12], `delve ${level}: rocks`);
+    assert.deepEqual(at.orbs.map((orb) => [orb.tick - thrown, orb.end]), [[9, 30], [9, 60], [9, 90], [12, 30], [12, 60], [12, 90]], `delve ${level}: orbs`);
+    assert.equal(run.attacks.rocksUp, 0);
     run.end('exit');
   }
 });

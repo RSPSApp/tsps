@@ -32,6 +32,8 @@ const SLIDING = [1461, 1462, 1462, 1462, 1462, 1462, 1462];
 const JUMPING = [1467, 1467, 1467, 1467, 1467, 1467, 1467];
 
 const BUSY_VARBIT = 12393;
+/** The step speed Player.setTemporaryMovementType takes for a walk. */
+const WALKING = 1;
 const SLED_XP = 25;
 const AGILITY_REQUIREMENT = 28;
 
@@ -42,7 +44,8 @@ const lookAt = (x, y, height) => ["lookAt", x, y, height, 50, 50];
 
 /**
  * Both slides, tick by tick: `path[t]` is where the player is on tick t, `events[t]` what
- * happens on it. `faceTick` turns the player back up the slope and `endTick` gets them up.
+ * happens on it. The ticks in `walkTicks` cover their two tiles at walking speed, the others at a
+ * run. `faceTick` turns the player back up the slope and `endTick` gets them up.
  */
 const RIDES = [
   {
@@ -61,6 +64,7 @@ const RIDES = [
       16: { stance: SLIDING, cameraReset: true, sound: [SOUND.stop, 1, 0] },
       18: { say: "That was quite a ride!" },
     },
+    walkTicks: [0],
     faceTick: 19,
     face: [2772, 3835],
     endTick: 18,
@@ -81,6 +85,7 @@ const RIDES = [
       26: { sound: [SOUND.stop, 1, 30] },
       28: { cameraReset: true },
     },
+    walkTicks: [0, 26],
     faceTick: 27,
     face: [2786, 3771],
     endTick: 28,
@@ -210,11 +215,17 @@ module.exports = function attachMountain(api, { quest, slopeStage, flowerStage }
     const tick = ride.tick++;
     if (tick === 1) player.getPacketSender().sendVarbit(BUSY_VARBIT, 1);
     if (route.path[tick]) advance(player, route.path[tick]);
+    if (route.walkTicks.includes(tick)) player.setTemporaryMovementType(WALKING);
     if (route.events[tick]) apply(player, route.events[tick]);
     if (tick === route.faceTick) player.setPositionToFace(new Location(route.face[0], route.face[1], 0));
     if (tick === route.endTick) finishRide(player);
   }
 
+  /**
+   * The sled sets off in the tick the click acts on, which is the one after walking up to the slope,
+   * and without the turn to the slope a click brings (rsprox.com 8fa6a7185b82467daaa48024ce01b99b
+   * tick 1999, 78796958eaa94c7f876c99f2734fd7cf ticks 5902 and 5947).
+   */
   function startRide(player, route) {
     const ride = { route, tick: 0, task: null };
     riding.set(player, ride);
@@ -243,6 +254,8 @@ module.exports = function attachMountain(api, { quest, slopeStage, flowerStage }
     }
     ride.task = new SledTask();
     TaskManager.submit(ride.task);
+    player.setPositionToFace(null);
+    rideTick(player, ride);
   }
 
   function slide(event) {

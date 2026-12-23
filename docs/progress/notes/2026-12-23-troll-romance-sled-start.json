@@ -1,0 +1,4 @@
+{
+  "item": "Quests/Troll Romance",
+  "note": "2026-12-23, branch fix/troll-romance-sled-start-rsprox-parity: the sled sets off in the tick the click on the slope acts, not one later, its first two tiles (and the second ride's last two) at walking speed and without turning to the slope: rsprox.com 8fa6a7185b82467daaa48024ce01b99b tick 1999, 78796958eaa94c7f876c99f2734fd7cf ticks 5902, 5947 and 5973, b42dff9d4d424090bf7645134461ba64 ticks 2249 and 2275, 0fa27169aa2042b38b4e7adc9fb0ff7b ticks 26073 and 26137. The rest of each ride keeps its ticks. Verified by server/tests/troll-romance-sled-start.test.cjs. Task statuses are unchanged."
+}

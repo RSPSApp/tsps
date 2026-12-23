@@ -1,0 +1,9 @@
+{
+  "item": "Quests/While Guthix Sleeps",
+  "note": "2026-12-23, branch fix/quest-trip-talks-2: Akrisae's and Thaerisk's teleports follow the rules of the click that opened the talk; one that doesn't go leaves the player where they are. Verified by server/tests/transport-last-clicks.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/wgs/Alliance.WhileGuthixSleeps.js",
+    "server/plugins/quests/wgs/DarkSquall.WhileGuthixSleeps.js",
+    "server/plugins/quests/wgs/Fellowship.WhileGuthixSleeps.js"
+  ]
+}

@@ -16,10 +16,14 @@
  * OSRS Wiki rewards. The stub's varp 574 is the same parent; writing the varbit
  * keeps the sibling bits (arianwyn_told, temple mirror trays) alive.
  *
- * Stages (varbit 1103):
+ * Saved stages (the player attribute). The client is never sent these: liveStage() translates
+ * them to the values varbit 1103 takes in the live game (rsprox 243/960001), which Quest
+ * Helper keys its steps on. Saved -> live: 1 -> 5 (tick 39), 2 -> 10 (190), 3-4 -> 20 (256),
+ * 5-10 -> 40 (808), 11 -> 50 (4764), 60 -> 60 (4914). Live also passes through 30 for two
+ * ticks while Eluned holds the sample (806-808); no saved stage stands for that.
  *   1  STARTED        Arianwyn agreed to the plan (hook quest:mourning-s-end-part-ii:start)
  *   2  TUNNEL_ACCESS  Essyllt's new key received
- *   3  TEMPLE_FOUND   the dig team found dead outside the temple (Vm3Uax)
+ *   3  TEMPLE_FOUND   the dig team found dead outside the temple (Vm3Uax), on walking up to them
  *   4  SAMPLE         blackened crystal chiselled off (sXEe4m path)
  *   5  CRYSTAL_MADE   Eluned's newly made crystal received (sbwN7P)
  *   6  PUZZLE         crystal dispenser reset; altar light door (varbit 1158) opens
@@ -31,10 +35,10 @@
  *   60 COMPLETE       Arianwyn told the temple is safe (uE8R1r; cache DB value)
  *
  * Object ids (cache placements): crystal dispenser 9748/9749 at 1914,4639,1;
- * blackened crystal loc 10014 at 1908,4638,0; altar-chamber loc 34823 at
- * 1859,4638,0 (no identifier; the cache has no interactive Death Altar loc);
- * Pillar of Light 9973; dead guards 9763 (inside, 1910,4635,1), 9764/9765
- * (outside the entrance), slaves 9766/9767; the altar light door is the varbit
+ * blackened crystal multiloc 9750 at 1908,4638,2 (10014 is a plain copy below it on plane 0);
+ * Death Altar ruins 34823 at 1859,4638,0 and the altar itself 34770 at 2204,4835,0;
+ * Pillar of Light 9973; dead guards 9763 (inside, 1910,4635,1), 34963 (outside at
+ * 1925,4642, has the journal), 9764/9765 (outside, nothing), slaves 9766/9767; the altar light door is the varbit
  * 1158 door 9788 at 1865,4638-4640,0. Thorgel's appearance is varbit 8467
  * (varp 594 bits 27-28): the altar dwarf 6184 only transforms to Thorgel 4010
  * when it is 1, and the plugin sets it when the player passes the light door.
@@ -48,12 +52,10 @@
  *    messages and opens the altar door via varbit 1158. Pillar of Light
  *    searches/uses replay the wiki crystal lines for flavour only.
  *  - The wiki's chisel and "searching the crystal" message text is an image alt
- *    ("Blackened crystal detail.png") in the dump; the plugin sends "You chip
- *    off a piece of the blackened crystal." instead. There is no Search option
- *    on loc 10014, so only the chisel path exists.
- *  - The cache has no interactive Death Altar loc, so charging the crystal is
- *    bound to the 3x3 altar-chamber loc 34823 at 1859,4638 (documented
- *    stand-in); the altar-door pass uses the real varbit-1158 door 9788.
+ *    ("Blackened crystal detail.png") in the dump; the chisel's line is the
+ *    recording's (960001 tick 770). Searching the crystal is not scripted.
+ *  - The crystal is charged on the Death Altar (960001 tick 4621). Using it on the ruins
+ *    outside with a death talisman also still charges it, which live is not known to do.
  *  - Lletya's static Eluned covers the "Eluned appears" stage direction; if a
  *    transform or another state removes her, the plugin puts an owned copy beside
  *    Arianwyn and clears it on her closing line.
@@ -117,10 +119,15 @@ module.exports = function registerMourningsEndPartIIQuest(api) {
     ObjectIdentifiers.CRYSTAL_DISPENSER, // 9748
     ObjectIdentifiers.CRYSTAL_DISPENSER_2, // 9749
   ]);
-  const BLACKENED_CRYSTAL_ROCK = ObjectIdentifiers.CRYSTAL_3; // 10014
-  const TEMPLE_DEATH_ALTAR = 34823; // cache loc 34823, the 3x3 altar-chamber object at 1859,4638 (no identifier)
+  const BLACKENED_CRYSTAL_ROCKS = new Set([
+    9750, // mourning_temple_obsidian_crystal at 1908,4638,2 (a multiloc, no identifier)
+    ObjectIdentifiers.CRYSTAL_3, // 10014, the plain copy on plane 0
+  ]);
+  const DEATH_ALTAR = ObjectIdentifiers.ALTAR_56; // 34770, inside the Death Altar
+  const DEATH_ALTAR_RUINS = 34823; // deathtemple_ruined, the 3x3 ruins at 1859,4638 (no identifier)
   const PILLAR_OF_LIGHT = ObjectIdentifiers.PILLAR_OF_LIGHT_41; // 9973
   const GUARD_INSIDE = ObjectIdentifiers.GUARD; // 9763, by the crystal dispenser
+  const GUARD_WITH_JOURNAL = ObjectIdentifiers.GUARD_4; // 34963, outside the entrance
   const GUARDS_OUTSIDE = new Set([
     ObjectIdentifiers.GUARD_2, // 9764
     ObjectIdentifiers.GUARD_3, // 9765
@@ -136,6 +143,8 @@ module.exports = function registerMourningsEndPartIIQuest(api) {
 
   const VARP_MOURNINGS_END_PART_II = 574; // mourning_quest_part2
   const VARBIT_STAGE = 1103; // mourning_quest_main, base varp 574 bits 0-7
+  const VARBIT_ARIANWYN_TOLD = 1104; // mourning_arianwyn_told; 1 = he explained what the new crystal is for
+  const VARBIT_ALTAR_DOOR_PASSED = 1330; // mourning_light_door_1_c_first_time; 1 = has been through the altar door
   const VARBIT_ALTAR_DOOR = 1158; // mourning_door_1_c, base varp 579 bit 9; 1 = light door open
   const VARBIT_THORGEL_APPEARS = 8467; // varp 594 bits 27-28; 1 = altar dwarf 6184 is Thorgel
 
@@ -151,6 +160,17 @@ module.exports = function registerMourningsEndPartIIQuest(api) {
   const STAGE_POWERED = 10;
   const STAGE_RESEALED = 11;
   const STAGE_COMPLETE = 60; // cache DB completion value
+
+  // What varbit 1103 holds in the live game (rsprox 243/960001; ticks in the header).
+  const LIVE_STARTED = 5;
+  const LIVE_TUNNEL_ACCESS = 10;
+  const LIVE_TEMPLE_FOUND = 20;
+  const LIVE_CRYSTAL_MADE = 40;
+  const LIVE_RESEALED = 50;
+  const LIVE_COMPLETE = 60;
+
+  // The cave before the temple: live finds the dig team on reaching x 1942 (960001 tick 256).
+  const DIG_TEAM_AREA = { minX: 1919, maxX: 1942, minY: 4590, maxY: 4687 };
 
   const THORGEL_LIST_ATTRIBUTE = "quest.mournings_end_part_ii.thorgel-list";
   const THORGEL_TURNED_IN_ATTRIBUTE = "quest.mournings_end_part_ii.thorgel-turned-in";
@@ -258,6 +278,17 @@ module.exports = function registerMourningsEndPartIIQuest(api) {
   // Small state helpers
   // ==========================================================================
 
+  /** The live value of varbit 1103 for a saved stage. */
+  function liveStage(stage) {
+    if (stage >= STAGE_COMPLETE) return LIVE_COMPLETE;
+    if (stage >= STAGE_RESEALED) return LIVE_RESEALED;
+    if (stage >= STAGE_CRYSTAL_MADE) return LIVE_CRYSTAL_MADE;
+    if (stage >= STAGE_TEMPLE_FOUND) return LIVE_TEMPLE_FOUND;
+    if (stage >= STAGE_TUNNEL_ACCESS) return LIVE_TUNNEL_ACCESS;
+    if (stage >= STAGE_STARTED) return LIVE_STARTED;
+    return 0;
+  }
+
   function stageOf(player) {
     return quest.getStage(player);
   }
@@ -320,6 +351,17 @@ module.exports = function registerMourningsEndPartIIQuest(api) {
   function syncAltarDoor(player) {
     const open = stageOf(player) >= STAGE_PUZZLE ? 1 : 0;
     player.getPacketSender().sendVarbit(VARBIT_ALTAR_DOOR, open);
+  }
+
+  /**
+   * The two sibling bits that tell live 40's long stretch apart: until Arianwyn has explained the
+   * crystal the next step is still to talk to him, and past the altar door it is the altar's.
+   */
+  function syncProgressBits(player) {
+    const stage = stageOf(player);
+    const sender = player.getPacketSender();
+    sender.sendVarbit(VARBIT_ARIANWYN_TOLD, stage >= STAGE_CRYSTAL_MADE ? 1 : 0);
+    sender.sendVarbit(VARBIT_ALTAR_DOOR_PASSED, stage >= STAGE_ALTAR ? 1 : 0);
   }
 
   /**
@@ -741,15 +783,37 @@ module.exports = function registerMourningsEndPartIIQuest(api) {
   // Object + item interactions
   // ==========================================================================
 
-  function searchGuardOutside(player) {
-    if (stageOf(player) < STAGE_TUNNEL_ACCESS) return;
-    if (stageOf(player) < STAGE_TEMPLE_FOUND) {
-      playVariant(player, ARIANWYN_CHATHEAD, "reaching-the-temple");
+  function findDigTeam(player) {
+    setStage(player, STAGE_TEMPLE_FOUND);
+    playVariant(player, ARIANWYN_CHATHEAD, "reaching-the-temple");
+  }
+
+  /** Walking up to the temple is what finds the dig team; the player stops there and speaks. */
+  function reachTemple({ player, location }) {
+    if (!location || location.getZ() !== 0) return;
+    const x = location.getX(), y = location.getY();
+    if (x < DIG_TEAM_AREA.minX || x > DIG_TEAM_AREA.maxX || y < DIG_TEAM_AREA.minY || y > DIG_TEAM_AREA.maxY) return;
+    if (stageOf(player) !== STAGE_TUNNEL_ACCESS) return;
+    player.getMovementQueue().reset();
+    findDigTeam(player);
+  }
+
+  function searchGuardOutside(player, objectId) {
+    const stage = stageOf(player);
+    if (stage < STAGE_TUNNEL_ACCESS) return;
+    if (stage < STAGE_TEMPLE_FOUND) {
+      findDigTeam(player); // logged in or teleported here without a step
       return;
     }
-    if (!hasItem(player, EDERNS_JOURNAL)) {
-      playVariant(player, ARIANWYN_CHATHEAD, "reaching-the-temple-searching-the-dead-mourner-outside-the-temple");
+    if (objectId !== GUARD_WITH_JOURNAL) {
+      player.sendMessage("The mourner died with nothing."); // 960001 ticks 518, 527
+      return;
     }
+    if (hasItem(player, EDERNS_JOURNAL)) {
+      player.sendMessage("The dead mourner had nothing other than the journal which you've taken."); // tick 495
+      return;
+    }
+    playVariant(player, ARIANWYN_CHATHEAD, "reaching-the-temple-searching-the-dead-mourner-outside-the-temple");
   }
 
   function searchGuardInside(player) {
@@ -808,6 +872,7 @@ module.exports = function registerMourningsEndPartIIQuest(api) {
     const fromWest = player.getLocation().getX() < location.x;
     const offset = fromWest ? ALTAR_DOOR_OFFSET : -ALTAR_DOOR_OFFSET;
     syncThorgelAppearance(player);
+    player.getPacketSender().sendVarbit(VARBIT_ALTAR_DOOR_PASSED, 1); // with 8467, 960001 tick 4327
     player.moveTo(new Location(location.x + offset, location.y, 0));
   }
 
@@ -818,9 +883,9 @@ module.exports = function registerMourningsEndPartIIQuest(api) {
       collectFromDispenser(player);
       return;
     }
-    if (GUARDS_OUTSIDE.has(objectId)) {
+    if (objectId === GUARD_WITH_JOURNAL || GUARDS_OUTSIDE.has(objectId)) {
       event.handled = true;
-      searchGuardOutside(player);
+      searchGuardOutside(player, objectId);
       return;
     }
     if (objectId === GUARD_INSIDE) {
@@ -862,8 +927,8 @@ module.exports = function registerMourningsEndPartIIQuest(api) {
     }
     player.getInventory().adds(BLACKENED_CRYSTAL, 1);
     if (stageOf(player) < STAGE_SAMPLE) setStage(player, STAGE_SAMPLE);
-    // The wiki dump's message for this step is an image alt, not a line.
-    player.sendMessage("You chip off a piece of the blackened crystal.");
+    player.getDialogueManager().startDialogues(new api.core.DialogueChainBuilder().add(
+      new api.core.ItemStatementDialogue(0, BLACKENED_CRYSTAL, "You chip off one of the many blackened crystal shards.")));
   }
 
   function placeFracturedCrystal(event) {
@@ -882,22 +947,23 @@ module.exports = function registerMourningsEndPartIIQuest(api) {
 
   function handleItemOnObject(event) {
     const { player, itemId, objectId } = event;
-    if (itemId === CHISEL && objectId === BLACKENED_CRYSTAL_ROCK) {
+    if (itemId === CHISEL && BLACKENED_CRYSTAL_ROCKS.has(objectId)) {
       event.handled = true;
       chipBlackenedCrystal(player);
       return;
     }
-    if (itemId === NEWLY_MADE_CRYSTAL && objectId === TEMPLE_DEATH_ALTAR) {
+    if (itemId === NEWLY_MADE_CRYSTAL && (objectId === DEATH_ALTAR || objectId === DEATH_ALTAR_RUINS)) {
       event.handled = true;
-      if (stageOf(player) < STAGE_ALTAR) return;
-      if (!hasItem(player, DEATH_TALISMAN)) {
+      // Someone who brought a talisman of their own may never have spoken to Thorgel.
+      if (stageOf(player) < STAGE_PUZZLE) return;
+      if (objectId === DEATH_ALTAR_RUINS && !hasItem(player, DEATH_TALISMAN)) {
         player.sendMessage("You need a death talisman to reach the altar."); // original line
         return;
       }
       playVariant(player, THORGEL_ID, "the-temple-of-light-charging-the-newly-made-crystal-on-the-death-altar");
       return;
     }
-    if (itemId === POWERED_CRYSTAL && objectId === BLACKENED_CRYSTAL_ROCK) {
+    if (itemId === POWERED_CRYSTAL && BLACKENED_CRYSTAL_ROCKS.has(objectId)) {
       event.handled = true;
       if (stageOf(player) < STAGE_POWERED) return;
       playVariant(player, THORGEL_ID, "the-temple-of-light-resealing-the-temple");
@@ -1030,11 +1096,13 @@ module.exports = function registerMourningsEndPartIIQuest(api) {
 
   function handleLogin({ player }) {
     syncAltarDoor(player);
+    syncProgressBits(player);
     syncThorgelAppearance(player);
   }
 
   function handleBootstrap({ player }) {
     syncAltarDoor(player);
+    syncProgressBits(player);
     syncThorgelAppearance(player);
   }
 
@@ -1045,6 +1113,7 @@ module.exports = function registerMourningsEndPartIIQuest(api) {
       event.player.setAttribute(THORGEL_TURNED_IN_ATTRIBUTE, "");
     }
     syncAltarDoor(event.player);
+    syncProgressBits(event.player);
   }
 
   // ==========================================================================
@@ -1059,6 +1128,7 @@ module.exports = function registerMourningsEndPartIIQuest(api) {
     name: "Mourning's End Part II",
     varpId: VARP_MOURNINGS_END_PART_II,
     varbitId: VARBIT_STAGE,
+    varbitValue: liveStage,
     startedValue: STAGE_STARTED,
     completionValue: STAGE_COMPLETE,
     questPoints: 2,
@@ -1080,6 +1150,7 @@ module.exports = function registerMourningsEndPartIIQuest(api) {
   api.onCustomEvent("npc-dialogue:action", handleAction);
   api.onItemOnObject(handleItemOnObject, { noted: false });
   api.onObjectInteraction(handleObjectInteraction);
+  api.onPlayerLocationChange(reachTemple);
   api.onPlayerLogin(handleLogin);
   api.onPlayerLogout(handleLogout);
   api.onCustomEvent("player:bootstrap-complete", handleBootstrap);

@@ -61,7 +61,7 @@ function takeWeapon(fight) {
   return true;
 }
 
-/** Back in the hands if they're empty, else the inventory, else the bank. */
+/** Back in the hands if they're empty, else the inventory, else the bank (an Ultimate Ironman has none), else the ground. */
 function giveWeapon(player, weapon) {
   if (!weapon) return;
   const { Equipment, Item } = Common.core;
@@ -78,7 +78,7 @@ function giveWeapon(player, weapon) {
     player.getInventory().add(item);
   } else {
     const bank = player.getBank(Common.core.Bank.getTabForItem(player, item.getId()));
-    if (!item.isUnbankable?.() && bank.getAddableAmount(item) >= item.getAmount()) {
+    if (!item.isUnbankable?.() && bank.getAddableAmount(item) >= item.getAmount() && Common.core.Bank.takesDeliveries(player)) {
       bank.add(item);
     } else {
       // An unbankable copy (a preset), or a bank with no room for it: it lands at the player's feet instead.

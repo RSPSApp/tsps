@@ -1,7 +1,7 @@
 // Run after `yarn build`: node --test tests/reward-room.test.cjs
 //
 // Rewards that move into a stack near its cap keep what doesn't fit, a raid's notes are banked as the
-// items they stand for, a logout during a reward's delay pays nothing and keeps what is owed, and a
+// items they stand for, an Ultimate Ironman's Bank-all leaves the chest as it is, a logout during a reward's delay pays nothing and keeps what is owed, and a
 // reward search asks for its free slots before it is rolled.
 //
 // Evidence level: native fixture. Buttons go through ClientConnection.dispatch. Loot is seeded in the
@@ -225,6 +225,31 @@ for (const route of PATHS) {
     await route.bankAll(f);
     assert.equal(f.p.getBank(0).getAmount(I.COINS), MAX_STACK, "the stack fills");
     assert.equal(route.left(f), 400, "the other 400 stay in the chest");
+  });
+}
+
+// ---------------------------------------------------------------------------- an Ultimate Ironman
+
+const NO_BANK = "As an Ultimate Ironman, you cannot use the bank.";
+
+for (const route of PATHS) {
+  test(`${route.name}: an Ultimate Ironman's Bank-all leaves the loot there, and a Bank PIN doesn't`, async (t) => {
+    const f = actor(t);
+    f.p.setAttribute("ironman:mode", "ultimate");
+    const told = [];
+    t.mock.method(f.p, "sendMessage", (text) => { told.push(text); });
+    route.seed(t, f, 500);
+    await route.bankAll(f);
+    assert.deepEqual([banked(f), route.left(f), told.filter((text) => text === NO_BANK).length], [[], 500, 1]);
+    await route.takeAll(f);
+    assert.deepEqual([f.inv.getAmount(I.COINS), route.left(f)], [500, 0], "Take-all is still theirs");
+
+    const other = actor(t);
+    other.p.setAttribute("bank-pin:hash", "set");
+    assert.equal(PM.emitCanBank(other.p), false, "the PIN is asked for");
+    route.seed(t, other, 500);
+    await route.bankAll(other);
+    assert.deepEqual([banked(other), route.left(other)], [[[I.COINS, 500]], 0]);
   });
 }
 

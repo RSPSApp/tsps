@@ -116,9 +116,11 @@ function leagueCast(player) {
 }
 
 /**
- * Teleports to `destination` { label, location, wildernessLevel?, remember? } for item `key`,
+ * Teleports to `destination` { label, location, wildernessLevel?, remember?, exact? } for item `key`,
  * remembering it as the item's last destination on arrival (not with `remember: false`, a
- * destination that needs its own arrival, the house). `onArrival` runs after. With `cast` true, the
+ * destination that needs its own arrival, the house). `exact`: land on the tile as given, though the
+ * movement queue counts it solid (a fairy ring's centre, where a ring lands the player), rather than
+ * on the nearest open tile. `onArrival` runs after. With `cast` true, the
  * league's area-teleport cast plays (interrupted as a home teleport is) where the league has one; a
  * cast definition ({ steps, lockTick, landTick }, an item's own recorded cast) plays instead.
  * Content may ask first (TeleportHandler.confirm: the boat-at-sea warning): `onStart` runs as the
@@ -128,7 +130,7 @@ function leagueCast(player) {
  */
 function go(player, key, destination, { wildernessLevel = ANY_WILDERNESS_LEVEL, onArrival = null, cast = false, onStart = null, item = undefined } = {}) {
   const { TeleportHandler, TeleportType } = Common.core;
-  const location = landing(destination.location);
+  const location = destination.exact ? destination.location : landing(destination.location);
   if (!areaOpen(player, location)) {
     player.sendMessage(Common.message("areaLocked"));
     return false;
@@ -144,6 +146,7 @@ function go(player, key, destination, { wildernessLevel = ANY_WILDERNESS_LEVEL, 
     if (destination.remember !== false) {
       player.setAttribute(lastAttribute(key), {
         label: destination.label, x: location.getX(), y: location.getY(), z: location.getZ(), wildernessLevel: limit,
+        ...(destination.exact ? { exact: true } : {}),
       });
     }
     onArrival?.();
@@ -192,7 +195,7 @@ function goLast(player, key, options = {}) {
   }
   const location = new Common.core.Location(last.x, last.y, last.z ?? 0);
   const onStart = options.onStart ? () => options.onStart(location) : null;
-  return go(player, key, { label: last.label, location, wildernessLevel: last.wildernessLevel }, { ...options, onStart });
+  return go(player, key, { label: last.label, location, wildernessLevel: last.wildernessLevel, exact: last.exact === true }, { ...options, onStart });
 }
 
 /**

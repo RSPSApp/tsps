@@ -242,7 +242,32 @@ for (const [id, x] of [[5891, 2799], [5893, 2800]]) {
     const f = actor(t, x, 3667), at = () => [f.p.getLocation().getX(), f.p.getLocation().getY()];
     await click(f, id, x, 3665);
     assert.deepEqual(at(), [x, 3665]);
+    assert.ok(f.messages.includes('You go into the peculiar looking tent.'));
+    f.messages.length = 0;
     await click(f, id, x, 3665);
     assert.deepEqual(at(), [x, 3666]);
+    assert.deepEqual(f.messages, []);
+    assert.equal(f.p.hasFlag('movement:ignore-clipping'), false);
   });
 }
+
+// rsprox.com 53fafec2fb674c3eb73e5a90199f92af t21643-t21645: both flaps are drawn open for two ticks.
+test("the southern tent's flaps open while a player walks through, and close behind them", async t => {
+  const f = actor(t, 2799, 3666), drawn = [], sender = f.p.getPacketSender(), send = sender.sendObject.bind(sender);
+  t.mock.method(sender, 'sendObject', object => { drawn.push(object.getId()); return send(object); });
+  await click(f, 5891, 2799, 3665);
+  assert.deepEqual(drawn.filter(id => id >= 5891 && id <= 5894), [5892, 5894, 5891, 5893]);
+});
+
+// rsprox.com a35486c48f65468fb04055209e28f1aa t1283-t1297.
+test("the guard asks about half a rock before letting its carrier out of the southern tent", async t => {
+  const f = actor(t, 2799, 3665), manager = f.p.getDialogueManager(), at = () => f.p.getLocation().getY();
+  f.p.getInventory().adds(core.ItemIdentifiers.HALF_A_ROCK, 1);
+  await click(f, 5891, 2799, 3665);
+  assert.equal(at(), 3665);
+  assert.equal(manager.isActive(), true);
+  for (let i = 0; i < 6 && manager.isActive(); i++) { manager.advance(); core.World.process(); }
+  for (let i = 0; i < 4; i++) core.World.process();
+  assert.equal(manager.isActive(), false);
+  assert.equal(at(), 3666);
+});

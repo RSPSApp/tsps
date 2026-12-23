@@ -1,4 +1,4 @@
-// Run after `yarn build`: node --test tests/akd-native-stages.test.cjs
+// Run after `yarn build`: node --test tests/quest-stages-native.test.cjs
 //
 // Quest progress as the client gets it. A saved stage records what was done, OSRS's value says what comes next: Quest Helper's steps
 // go by it, and so do the people and objects the cache shows.
@@ -71,6 +71,18 @@ test("the people of the next meeting stand there: Fullore outside the castle, Ma
   assert.equal(shown(p, 11117), "Commander Fullore");
   quest.setStage(p, 65);
   assert.equal(shown(p, 7897), "Martin Holt");
+});
+
+// rsprox.com 9405d6837b8244138374f753124a1f84: 54 at t5446 until the assassin comes at t6150, 80 at t6845 on the way down.
+test("A Kingdom Divided: Martin is at the Settlement Ruins until the assassin comes, and Rose is found after the way down", () => {
+  const p = player();
+  quest.setStage(p, 56);
+  assert.equal(sent(p), 54);
+  assert.equal(shown(p, 7609), "Martin Holt");
+  quest.setStage(p, 57);
+  assert.equal(sent(p), 56);
+  quest.setStage(p, 82);
+  assert.equal(sent(p), 80);
 });
 
 test("The Curse of Arrav: once Elias is told yes the value is the tomb's, the cave opens when he has seen the jar, the pedestal is empty once the heart is taken", () => {

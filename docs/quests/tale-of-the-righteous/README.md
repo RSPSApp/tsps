@@ -93,13 +93,15 @@ Normal worlds, revision 243.
   "You attach a rope to the crevice." on one tick, then the menu "Do you want to enter the crevice?" "Yes." "No."
   ([44d8e050 t1299-1304](https://rsprox.com/recordings/44d8e050b28d435994838b4c3f8d6dbf/?from=1296&to=1310#t1299),
   [4489e72b t2936-2941](https://rsprox.com/recordings/4489e72b748545f59b1bfe4957adf49f/?from=2933&to=2945#t2936),
-  [6a25e3c8 t14176-14180](https://rsprox.com/recordings/6a25e3c85741436da4ddc61d997041b8/?from=14172&to=14184#t14176), walked up to).
+  [6a25e3c8 t14176-14180](https://rsprox.com/recordings/6a25e3c85741436da4ddc61d997041b8/?from=14172&to=14184#t14176), walked up to,
+  [2cb95ba6 t1930-1937](https://rsprox.com/recordings/2cb95ba6b64e4410b2a93b7bb350556b/?from=1926&to=1943#t1930), walked up to).
 - **With the rope on**, a click opens the same menu at once
   ([4489e72b t3258](https://rsprox.com/recordings/4489e72b748545f59b1bfe4957adf49f/?from=3255&to=3266#t3258),
   [d5c9e001 t129](https://rsprox.com/recordings/d5c9e001d17c4dc9b85964168fe95575/?from=124&to=140#t129), walked up to).
 - **"Yes."** plays 827 as the menu closes, and the player is at 1169,9973 on the next tick
   ([44d8e050 t1308](https://rsprox.com/recordings/44d8e050b28d435994838b4c3f8d6dbf/?from=1303&to=1312#t1308),
-  [4489e72b t3263-3264](https://rsprox.com/recordings/4489e72b748545f59b1bfe4957adf49f/?from=3258&to=3267#t3263)).
+  [4489e72b t3263-3264](https://rsprox.com/recordings/4489e72b748545f59b1bfe4957adf49f/?from=3258&to=3267#t3263),
+  [2cb95ba6 t1940-1941](https://rsprox.com/recordings/2cb95ba6b64e4410b2a93b7bb350556b/?from=1926&to=1943#t1940), which also unlocks the cave's music track there).
 - **Out**, the rope (31967) plays 828 and the player is at 1214,3557 on the next tick
   ([44d8e050 t1511-1512](https://rsprox.com/recordings/44d8e050b28d435994838b4c3f8d6dbf/?from=1507&to=1515#t1511),
   [4489e72b t3150-3151](https://rsprox.com/recordings/4489e72b748545f59b1bfe4957adf49f/?from=3146&to=3154#t3150)). Both had stepped the tick

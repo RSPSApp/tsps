@@ -36,7 +36,7 @@ function runeLiteReads(message) {
 /** Registers the plugin, keeping its item action handlers; the other hooks it attaches are no-ops, anything else throws. */
 function attach(plugin) {
   const actions = new Map();
-  const api = { core, persistAttribute() {}, onItemAction: (name, handlers) => actions.set(name, { ...actions.get(name), ...handlers }) };
+  const api = { core, persistAttribute() {}, emitCustomEvent() {}, onItemAction: (name, handlers) => actions.set(name, { ...actions.get(name), ...handlers }) };
   for (const hook of ["onBeforeNpcInteraction", "onItemOnNpc", "onBeforeObjectInteraction", "onCanUseItem", "onInterfaceActionButton", "onCustomEvent",
     "onPlayerLogout", "onPlayerDisconnect", "onPlayerLogin", "onPlayerDeath", "onNpcDeath", "registerNpcCombatMethodProvider", "onObjectInteraction"]) api[hook] = () => {};
   plugin.register(new Proxy(api, { get: (target, key) => { if (key in target) return target[key]; throw new Error(`unexpected api.${String(key)}`); } }));
@@ -135,9 +135,7 @@ test("both devices show 'The strange device is inactive.' as an item box with th
 
   const masterFeel = attach(TrailsPlugin).get("Strange device").Feel;
   const master = login();
-  const jorral = Runtime.data(MASTER).steps.find(entry => entry.key === "cluehelper_cryptic_master_jorral");
-  master.getInventory().setItem(0, new core.Item(jorral.itemId, 1).setMetaValue(Runtime.metaKey(MASTER),
-    { version: 1, token: "master-inactive", revision: 0, completed: 1, length: 7, row: jorral.row, hotcold: null, previous: null }));
+  // No master clue at all (rsprox 1042 ticks 31 and 131); on Jorral's clue the first Feel sets its target.
   const masterDevice = new core.Item(C.getObjId("master_device"), 1);
   master.getInventory().setItem(1, masterDevice);
   assert.equal(masterFeel({ player: master, slot: 1, item: masterDevice, itemId: masterDevice.getId() }), true);

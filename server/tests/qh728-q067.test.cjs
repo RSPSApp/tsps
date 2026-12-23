@@ -137,6 +137,7 @@ function setup() {
     getDialogueManager: () => ({ isActive: () => false, getCurrent: () => null, startDialogues(chain) { dialogueStarts.push(chain); }, reset() {} }),
     getSkillManager: () => ({
       getCurrentLevel: (skill) => levels.get(skill) ?? 99,
+      setCurrentLevel: (skill, level) => { levels.set(skill, level); },
       getMaxLevel: (skill) => levels.get(skill) ?? 99,
       getCombatLevel: () => combat,
       stopSkillable() {},
@@ -228,8 +229,11 @@ test('fresh-stage route completes through the registered handlers and grants no 
   const h = setup();
   assert.equal(h.quest.getStage(h.player), 0);
 
-  h.hook('quest:lost-city:start', N.WARRIOR);
-  assert.equal(h.quest.getStage(h.player), 1, 'the warrior start hook begins the quest');
+  const line = h.emit('npc-dialogue:line', { player: h.player, npcId: N.WARRIOR, playing: { page: 'Lost City' },
+    step: { player: 'So a leprechaun knows where Zanaris is eh?' } });
+  assert.equal(h.quest.getStage(h.player), 0, 'the line itself starts nothing');
+  line.after();
+  assert.equal(h.quest.getStage(h.player), 1, 'continuing it begins the quest');
 
   h.items.set(I.BRONZE_AXE, 1);
   assert.equal(h.object(O.TREE_12).handled, true, 'the leprechaun tree chop is owned');

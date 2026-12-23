@@ -25,6 +25,8 @@ const LOC_SPEAKERS = {
   cluehelper_anagram_hard_king_awowogei: { npc: "mm_awowogei_cutscene", after: { quest: "monkey_madness_ii", npc: "mm2_awowogei" } },
   cluehelper_cryptic_hard_ent: { npc: "treevillage_spirittree" },
 };
+// A master clue whose task Sherlock has not set yet (rsprox 1034 tick 1404, 1035 tick 363).
+const SHOW_SHERLOCK = "Show this to Sherlock.";
 let api;
 let core;
 const URI_TRANSFORM_HARD_CLUES = 300;
@@ -307,8 +309,20 @@ function read(event) {
   }
   const group = data(trail.tier).textInterface;
   sender.sendInterface(group);
-  sender.sendString(Array.isArray(trail.state.parts) ? partsText(trail) : clueText(trail.step), (group << 16) | 2);
+  sender.sendString(Array.isArray(trail.state.parts) ? partsText(trail) : isMasterTask(trail) ? masterTaskText(trail) :
+    clueText(trail.step), (group << 16) | 2);
   return true;
+}
+
+/** A master clue that is one of Sherlock's tasks (elite carries its task on a scroll of its own). */
+function isMasterTask(trail) {
+  return trail.step.family === "skillchallenge" && !isThreePart(data(trail.tier), trail.step);
+}
+
+/** Its task shows once Sherlock has set it, struck through once done (rsprox 1034 ticks 1404, 1422, 1806; 1035 ticks 363, 381, 486). */
+function masterTaskText({ step, state }) {
+  if (state.taskDone === true) return `<str>${step.text}</str>`;
+  return state.assigned === true ? step.text : SHOW_SHERLOCK;
 }
 
 /** A three-part step reads its three cryptics, each struck through once found (live captures). */
@@ -350,7 +364,7 @@ function dismissUri(player) {
 
 /** A step the player may no longer be given, rolled again: the same trail, its progress kept, its step's own progress reset. */
 function rerollLocked(tier, current, random, player) {
-  const { defeated, solved, image, taskDone, song, hotcold, previous, parts, found, ...carried } = current;
+  const { defeated, solved, image, assigned, taskDone, song, hotcold, previous, parts, found, ...carried } = current;
   const step = pick(League.openSteps(player, data(tier).rollable), random);
   return { step, state: { ...carried, revision: current.revision + 1, row: step.row, ...stepState(tier, step, random, player) } };
 }
@@ -361,7 +375,7 @@ function nextItem(trail, random = Math.random, player = null) {
   if (completed >= trail.state.length) return { casket: true, item: new core.Item(data(trail.tier).casket, 1) };
   // A step's own progress (a fight, a puzzle, master's done task, Falo's song, a hot/cold target
   // and a three-part step's parts) ends with it.
-  const { defeated, solved, image, taskDone, song, hotcold, previous, parts, found, ...carried } = trail.state;
+  const { defeated, solved, image, assigned, taskDone, song, hotcold, previous, parts, found, ...carried } = trail.state;
   const step = pick(League.openSteps(player, data(trail.tier).rollable), random);
   return { casket: false, item: stepItem(trail.tier, step, { ...carried, completed, revision: trail.state.revision + 1, ...stepState(trail.tier, step, random, player) }) };
 }
@@ -1028,4 +1042,4 @@ module.exports = function attachTreasureTrails(pluginApi) {
 
 Object.assign(module.exports, { META_PREFIX, EMOTE_RADIUS, MUSIC_RADIUS, data, tierOfItem, trailLength, stateOf, trails, read, checkSteps,
   advance, nextItem, partOffered, puzzleSlot, lightSlot, boxSlot, auxiliarySlot, handOutPuzzle, summon, liveEncounter, partsText, wearing, TORN_PARTS, MASTER_PARTS, startedTrails, stillHeld, rollable, talk, search, keyDrop, killDrop, holdsKillStep, dig, emote, encounterDied,
-  songPlayed, emoteReady, answered, clueText, restore, categoryCount, completedAttribute, metaKey, requirementWaived, stepState });
+  songPlayed, emoteReady, answered, clueText, isMasterTask, restore, categoryCount, completedAttribute, metaKey, requirementWaived, stepState });

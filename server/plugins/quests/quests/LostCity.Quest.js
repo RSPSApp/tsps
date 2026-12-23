@@ -37,7 +37,7 @@ module.exports = function registerLostCityQuest(api) {
     Animation, Graphic, Sound, TeleportType, TeleportHandler, Task, TaskManager,
     DialogueChainBuilder, NpcDialogue, StatementDialogue, OptionDialogue,
   } = api.core;
-  const { registerQuest, startTranscript } = require("../QuestRuntime");
+  const { registerQuest, startTranscript, questStartMessage } = require("../QuestRuntime");
 
   const PAGE = "Lost City";
 
@@ -108,13 +108,19 @@ module.exports = function registerLostCityQuest(api) {
   const ENTRANA_DUNGEON_LANDING = { x: 2822, y: 9774, z: 0 };
 
   const CAVE_DESCENT_ACTION_ID = "u31XRz";
+  /**
+   * The descent leaves 5% of the prayer points, rounded up. The share is worked out from nine rsprox.com recordings, points
+   * before and after: 64 to 4, 60 to 3, 50 to 3, 47 to 3, 44 to 3, 37 to 2, 30 to 2, 28 to 2, 17 to 1.
+   */
+  const DESCENT_PRAYER_PERCENT = 5;
   const ENTRANA_LADDER_OBJECT_ID = 2408;
   const ENTRANA_LADDER_TILE = { x: 2820, y: 3374, z: 0 };
 
   /** Owner-only quest NPCs by player, so a repeat chop reuses one and logout/complete reaps it. */
   const spawnedByPlayer = new WeakMap();
 
-  const START_HOOK = "quest:lost-city:start";
+  /** The player's line whose Continue starts the quest, not the "Yes." before it (all nine rsprox.com recordings). */
+  const START_LINE = "So a leprechaun knows where Zanaris is eh?";
 
   /** RSProx 3175 t401/t448: the "me house" chathead plays chatang2. */
   const SHAMUS_ANGRY_EXPRESSION = 615;
@@ -305,12 +311,16 @@ module.exports = function registerLostCityQuest(api) {
     }
   }
 
-  function handleStartHook(event) {
-    const { player, npcId, hook } = event;
-    if (npcId !== WARRIOR_NPC_ID || hook !== START_HOOK) return;
-    if (quest.getStage(player) < STAGE_STARTED) {
+  /** Stage 1 and live's start message come as START_LINE is continued (577cff7c3c554709a8a85bb1017992dc t2003-2004). */
+  function startAfterLine(request) {
+    if (request.playing?.page !== PAGE || request.step.player !== START_LINE) return;
+    const { player, after } = request;
+    request.after = () => {
+      after?.();
+      if (quest.getStage(player) >= STAGE_STARTED) return;
       quest.setStage(player, STAGE_STARTED);
-    }
+      player.sendMessage(questStartMessage(player, "Lost City"));
+    };
   }
 
   function handleTreeSpiritDeath({ killer, npcId, npc }) {
@@ -331,7 +341,7 @@ module.exports = function registerLostCityQuest(api) {
    * no game message, Shamus 1162 added at 3139,3211). He comes out at every stage: before the start
    * (Wiki transcript "Talking to Shamus before starting the quest") and after completion (RSProx 3175).
    * Chopping while he is out gets his "me house" line; he leaves 100 ticks after he appears (RSProx 3175:
-   * added t195/t399, removed t295/t499, talked to or not) or when his dialogue ends.
+   * added t195/t399, removed t295/t499, talked to or not) or when his dialogue's last box is continued.
    */
   function handleTreeChop(event) {
     if (event.objectId !== LEPRECHAUN_TREE_LOC_ID) return;
@@ -606,12 +616,19 @@ module.exports = function registerLostCityQuest(api) {
       if ((stepId === "qdoJ9W" || stepId === "OyPO7t") && quest.getStage(player) === STAGE_STARTED) {
         quest.setStage(player, STAGE_SPOKEN_SHAMUS);
       }
-      clearTrackedNpc(player, "shamus");
+      // A mesbox (interface 229) that comes with the stage; continuing it takes Shamus away (rsprox.com
+      // 577cff7c3c554709a8a85bb1017992dc: box t2085, continued and gone t2088). Closed any other way it leaves him for
+      // the rest of his 100 ticks, to be talked to again (f4478f73c7bc4581a3e045833ec148e6: box t175, talk t182).
+      event.box = { statement: true };
+      event.after = () => clearTrackedNpc(player, "shamus");
       event.handled = true;
       return;
     }
     if (stepId === CAVE_DESCENT_ACTION_ID) {
       if (event.npcId !== CAVE_MONK_NPC_ID) return;
+      player.sendMessage("You climb down the ladder.");
+      const skills = player.getSkillManager();
+      skills.setCurrentLevel(Skill.PRAYER, Math.ceil(skills.getCurrentLevel(Skill.PRAYER) * DESCENT_PRAYER_PERCENT / 100), true);
       player.moveTo(new Location(ENTRANA_DUNGEON_LANDING.x, ENTRANA_DUNGEON_LANDING.y, ENTRANA_DUNGEON_LANDING.z));
       event.handled = true;
     }
@@ -665,7 +682,7 @@ module.exports = function registerLostCityQuest(api) {
 
   api.onNpcDialogueVariant(selectVariant);
   api.onNpcDialogueCondition(answerCondition);
-  api.onCustomEvent("npc-dialogue:hook", handleStartHook);
+  api.onCustomEvent("npc-dialogue:line", startAfterLine);
   api.onCustomEvent("npc-dialogue:action", handleDialogueAction);
   api.onCustomEvent("ladders:climb", claimEntranaLadder);
   api.onCustomEvent("woodcutting:success", handleWoodcuttingSuccess);

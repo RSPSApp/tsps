@@ -14,6 +14,7 @@ require('node:test').before(async () => {
 });
 const { PluginManager } = require('../dist/plugins/PluginManager');
 const runtime = require('../plugins/quests/QuestRuntime');
+const freeToAct = require('./free-to-act.cjs');
 const core = PluginManager.getCoreApi();
 const noop = () => {};
 
@@ -69,6 +70,7 @@ const HOUSE_ZONE = { minX: 1538, maxX: 1547, minY: 3567, maxY: 3574, levels: [0]
 
 let transcriptCalls = [];
 const originalStartTranscript = runtime.startTranscript;
+const originalTeleport = core.TeleportHandler.teleport;
 let harnesses = 0;
 // The walk itself is played with real packets in tale-of-the-righteous-gate.test.cjs.
 const ObstacleRunner = require('../plugins/skills/agility/ObstacleRunner.Agility');
@@ -78,6 +80,8 @@ ObstacleRunner.run = ({ player }, steps) => player.moveTo(new core.Location(...s
 let kourendComplete = false;
 
 before(() => {
+  // The cast itself is played with real packets in tale-of-the-righteous-teleports.test.cjs.
+  core.TeleportHandler.teleport = (player, tile) => player.moveTo(tile);
   runtime.startTranscript = (_api, _player, npcId, page, variant) => {
     transcriptCalls.push({ npcId, page, variant });
     return true;
@@ -169,8 +173,9 @@ function makePlayer() {
     isPlayer: () => true,
     isNpc: () => false,
     isPlayerBot: () => false,
+    isTeleportingReturn: () => false,
   };
-  return player;
+  return freeToAct(player);
 }
 
 function harness() {
@@ -294,6 +299,12 @@ function harness() {
     exitZone() { for (const { handler } of zoneExits) handler({ player }); },
     login() { for (const handler of logins) handler({ player }); },
     logout() { for (const handler of logouts) handler({ player }); },
+    /** A line the player continues past. */
+    continued(npcId, text) {
+      const event = { player, npcId, text, startedOn: player.getLocation() };
+      h.emit('npc-dialogue:line', event);
+      event.after?.();
+    },
     bootstrap() { h.emit('player:bootstrap-complete', { player }); },
     click(npcId, clickType) {
       const entry = npcClicks.find((click) => click.clickType === clickType && click.ids.includes(npcId));
@@ -399,7 +410,9 @@ test('the complete registered mandatory route reaches stage 17 and completion wi
 
   h.choice(NPC.PAGIDA, 'Yes please.');
   assert.equal(h.stage(), 2);
-  assert.deepEqual(h.player.moves.at(-1), [1577, 10199, 0]);
+  assert.equal(h.player.moves.length, 0, 'the choice alone moves nobody');
+  h.continued(NPC.PAGIDA, 'Very well, prepare yourself.');
+  assert.deepEqual(h.player.moves.at(-1), [1588, 10199, 0]);
 
   h.action(ACTION.SKELETON);
   assert.equal(h.stage(), 3);
@@ -551,5 +564,6 @@ test('post-quest Duffy and Gnosi use their canonical after-completion pages', ()
 });
 
 after(() => {
+  core.TeleportHandler.teleport = originalTeleport;
   runtime.startTranscript = originalStartTranscript;
 });

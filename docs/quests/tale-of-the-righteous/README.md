@@ -193,6 +193,26 @@ pipeline. It retains the quest's existing 1,500 Mining XP completion check.
 Informational skill/tool refusal messages are locally authored, not captured
 retail dialogue.
 
+**Public recordings: Archeio's and Pagida's teleports.** Six recordings on normal worlds show both, and agree: 44d8e050b28d435994838b4c3f8d6dbf, 4489e72b748545f59b1bfe4957adf49f,
+6a25e3c85741436da4ddc61d997041b8, 2cb95ba6b64e4410b2a93b7bb350556b (revision 243), 3191da8428044e688cba2c652e1a1eee and 8e5d1c9d81b04461a90324630c1a9a7a (242).
+
+| | 44d8e050 | 4489e72b | 6a25e3c8 | 3191da84 | 8e5d1c9d |
+| --- | --- | --- | --- | --- | --- |
+| Archeio: cast, landing | [t591, t594](https://rsprox.com/recordings/44d8e050b28d435994838b4c3f8d6dbf/?from=586&to=597#t591) | [t2004, t2007](https://rsprox.com/recordings/4489e72b748545f59b1bfe4957adf49f/?from=1999&to=2010#t2004) | [t13038, t13041](https://rsprox.com/recordings/6a25e3c85741436da4ddc61d997041b8/?from=13035&to=13044#t13038) | [t12707, t12710](https://rsprox.com/recordings/3191da8428044e688cba2c652e1a1eee/?from=12704&to=12713#t12707) | [t13618, t13621](https://rsprox.com/recordings/8e5d1c9d81b04461a90324630c1a9a7a/?from=13615&to=13624#t13618) |
+| Archeio: lands at | 1552,10225 | 1550,10221 | 1554,10221 | 1553,10224 | 1552,10223 |
+| Pagida: cast, landing | [t671, t674](https://rsprox.com/recordings/44d8e050b28d435994838b4c3f8d6dbf/?from=666&to=677#t671) | [t2078, t2081](https://rsprox.com/recordings/4489e72b748545f59b1bfe4957adf49f/?from=2074&to=2084#t2078) | [t13150, t13153](https://rsprox.com/recordings/6a25e3c85741436da4ddc61d997041b8/?from=13145&to=13156#t13150) | [t12840, t12843](https://rsprox.com/recordings/3191da8428044e688cba2c652e1a1eee/?from=12835&to=12846#t12840) | [t13694, t13697](https://rsprox.com/recordings/8e5d1c9d81b04461a90324630c1a9a7a/?from=13690&to=13700#t13694) |
+| Pagida: lands at | 1588,10199 | 1588,10199 | 1588,10199 | 1588,10199 | 1588,10199 |
+
+The sixth, 2cb95ba6: Archeio [t903, t906](https://rsprox.com/recordings/2cb95ba6b64e4410b2a93b7bb350556b/?from=898&to=909#t903) to 1553,10223; Pagida [t946, t949](https://rsprox.com/recordings/2cb95ba6b64e4410b2a93b7bb350556b/?from=941&to=952#t946) to
+1588,10199.
+
+The cast is `arceuus_necromancy_anim` (3865) with spotanim 1296, sound 199 for the player and 200 for everyone within 10 tiles, as the last
+line is continued (or on arrival, for Archeio's Teleport option); the chat closes on it. The player lands on the third tick after it,
+`busy` until then. Where Archeio's teleport lands differs each time; which tiles it can pick is not known, so ours keeps 1552,10221.
+Covered by `server/tests/tale-of-the-righteous-teleports.test.cjs`.
+
+On live the prison is an instance of its own with a device and crystals; ours is the ordinary map, without them.
+
 Recordings 243/923028 (ticks 2957-2961, 2983) and 243/923982 (ticks 10294-10298,
 10357) give the action presentation. Mine sends "You swing your pickaxe at the
 blockage...", sets the busy varbit and plays the pickaxe's mining animation. Four

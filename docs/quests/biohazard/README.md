@@ -29,6 +29,10 @@ below are that recording's. `Biohazard.Quest.js` follows it:
   The chemist's second touch paper "falls to ground with full inventory" (the Wiki's transcript).
 - **After Omart.** Once he has named Jerico's pigeons (still stage 2; biohazard_met_omart 9104, 74938f9a t18983), both speak of the distraction: the Wiki's
   "Talking to Omart again" and "Talking to Jerico after talking to Omart".
+- **Own pages.** Outside their part Jerico, Omart, Nurse Sarah, the mourners and the chemist have only their own Wiki
+  pages, and the couriers take and return vials only until Guidor has had them. Ours: Jerico's part ends as Elena has the
+  distillator. Omart keeps "too risky to use the ladder again" after the quest, until Song of the Elves (Transcript:Omart:
+  "Before Plague City and after SotE"; Kilron's page: "After the quest, you cannot use Omart's ladder").
 - **Boxes.** Every Wiki `{{tbox}}` line is a message box (229) or, with the Wiki's picture, an
   item box (193, or 11 for Elena's sample and broline); its `{{mes}}` lines are chat ("The pigeons
   don't want to leave.", the gas mask/gown/trapdoor refusals, the empty cupboard and crate).

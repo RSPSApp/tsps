@@ -21,6 +21,11 @@ function meet(t, npc, stage, attributes = {}) {
   return { f, npc: h.spawn(f, npc, NPC_AT) };
 }
 const answers = (f, npc, picks = []) => h.converse(f, () => h.talk(f, npc), picks);
+/** The first line the NPC says (or the menu), which tells the talks apart. */
+async function says(t, npc, stage, attributes) {
+  const { f, npc: spoken } = meet(t, npc, stage, attributes);
+  return (await answers(f, spoken)).find((line) => !line.startsWith("PLAYER: ")) ?? null;
+}
 
 test("Omart and Jerico speak of the distraction once Omart has asked for one", async (t) => {
   const { f, npc: omart } = meet(t, N.OMART, 2);
@@ -47,4 +52,41 @@ test("a talk with Omart left before he names the pigeons does not count", async 
   await h.dispatch(f, { type: "move", worldX: 2591, worldY: 3336, modifierFlags: 0 });
   h.ticks(f, 3);
   assert.equal((await answers(f, npc))[0], "PLAYER: Omart, Jerico said you might be able to help me.");
+});
+
+test("each of them has only their own page outside their part of the quest", async (t) => {
+  const own = [
+    [N.JERICO, "Jerico: How's it going?", [0, 10, 14, 16]],
+    [N.OMART, "Omart: Hello.", [0, 1]],
+    [N.NURSE_SARAH, "Nurse Sarah: Hello my dear, how are you feeling?", [4, 16]],
+    [N.MOURNER_12, "Mourner: Stand back citizen, do not approach me.", [4, 16]],
+    [N.CHANCY, "Chancy: Hush - I'm trying to perfect the art of dealing off the bottom of the deck.", [10, 14, 16]],
+    [N.CHANCY_2, "Chancy: Leave me alone. I'm trying to find my gambling buddies!", [10, 14, 16]],
+    [N.HOPS, "Hops: Hops don't wanna talk now.", [10, 14, 16]],
+    [N.HOPS_2, "Hops: Hops don't wanna talk now.", [10, 14, 16]],
+    [N.CHEMIST, /^MENU\[.*\]: Yes\.\|No\.\|No, I'm more interested in impling jars\.$/, [7, 14, 16]],
+  ];
+  for (const [npc, line, stages] of own) for (const stage of stages) {
+    // A vial left with each courier must not bring their part back.
+    const said = await says(t, npc, stage, { "biohazard:given-vials": "da-vinci:415,chancy:416,hops:417", "biohazard:met-omart": 1 });
+    if (line instanceof RegExp) assert.match(said, line, String(stage)); else assert.equal(said, line, String(stage));
+  }
+});
+
+test("and in it they give the quest's talk", async (t) => {
+  for (const [npc, stage, line] of [
+    [N.JERICO, 1, "Jerico: Hello, I've been expecting you. Elena tells me you need to cross the wall."],
+    [N.JERICO, 7, "Jerico: So you've returned traveller. Did you get what you wanted?"],
+    [N.OMART, 15, "Omart: Hello adventurer. I'm afraid it's too risky to use the ladder again. You'll have to find another way into the city."],
+    [N.OMART, 16, "Omart: Hello adventurer. I'm afraid it's too risky to use the ladder again. You'll have to find another way into the city."],
+    [N.NURSE_SARAH, 5, "Nurse Sarah: I don't know how much longer I can cope here."],
+    [N.MOURNER_12, 5, "Mourner: Back away citizen. Only mourners are allowed inside the headquarters."],
+    [N.CHANCY, 12, "Chancy: Tssch... that chemist asks for a lot for the wages he pays."],
+  ]) assert.equal(await says(t, npc, stage), line);
+});
+
+// Transcript:Omart, the standard dialogue: "Before Plague City and after SotE".
+test("after Song of the Elves Omart has only his own page again", async (t) => {
+  const f = h.actor(t, { at: PLAYER_AT, stage: 16, done: ["plague_city", "song_of_the_elves"] });
+  assert.equal((await answers(f, h.spawn(f, N.OMART, NPC_AT)))[1], "Omart: Hello.");
 });

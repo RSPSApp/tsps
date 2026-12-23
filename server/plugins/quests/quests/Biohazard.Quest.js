@@ -302,13 +302,13 @@ module.exports = function registerBiohazardQuest(api) {
 
   const freeSlots = (player) => player.getInventory().getFreeSlots();
 
-  function plagueCityComplete(player) {
-    // Asked through the shared quest registry so Plague City's own completion
-    // value (currently 29) stays owned by its plugin.
-    const request = { player, key: "plague_city", complete: null };
+  /** Asked through the shared quest registry, so each quest's completion value stays owned by its plugin. */
+  function questComplete(player, key) {
+    const request = { player, key, complete: null };
     api.emitCustomEvent("quest:is-complete", request);
     return request.complete === true;
   }
+  const plagueCityComplete = (player) => questComplete(player, "plague_city");
 
   /**
    * Whether Asyff's eagle costumes are Eagles' Peak's business right now (asked for and not yet handed
@@ -687,7 +687,9 @@ module.exports = function registerBiohazardQuest(api) {
 
   const metOmart = (player, stage) => stage >= STAGE_USED_BIRD_FEED || Number(player.getAttribute(MET_OMART_ATTRIBUTE)) === 1;
 
+  /** Out of the quest he has only his own page. Ours: from the distillator's return on. */
   function jericoVariant(stage, player) {
+    if (stage < STAGE_STARTED || stage >= STAGE_GIVEN_DISTILLATOR) return null;
     if (stage >= STAGE_CLIMBED_LADDER) return "infiltrating-the-mourner-hq-talking-to-jerico-after-entering-west-ardougne";
     if (stage >= STAGE_RELEASED_PIGEONS) return "getting-started-talking-to-jerico-after-freeing-the-birds";
     if (stage >= STAGE_SPOKEN_TO_JERICO && metOmart(player, stage)) return "getting-started-talking-to-jerico-after-talking-to-omart";
@@ -695,7 +697,13 @@ module.exports = function registerBiohazardQuest(api) {
     return "getting-started-talking-to-jerico";
   }
 
+  /**
+   * Jerico sends the player to him, so before that he has only his own page; after Song of the Elves too
+   * (Transcript:Omart marks it "Before Plague City and after SotE").
+   */
   function omartVariant(stage, player) {
+    if (stage < STAGE_SPOKEN_TO_JERICO) return null;
+    if (stage >= STAGE_COMPLETE && questComplete(player, "song_of_the_elves")) return null;
     if (stage >= STAGE_GIVEN_DISTILLATOR) return "delivering-the-samples-talking-to-omart-after-returning-the-distillator";
     if (stage >= STAGE_CLIMBED_LADDER) return "getting-started-talking-to-omart-after-entering-west-ardougne";
     if (stage >= STAGE_RELEASED_PIGEONS) return "getting-started-talking-to-omart-after-freeing-the-birds";
@@ -713,17 +721,20 @@ module.exports = function registerBiohazardQuest(api) {
     return null;
   }
 
+  /** The couriers carry vials until Guidor has had them; their own words (Chancy's page, "after Biohazard") are the "before" ones. */
+  const vialsWanted = (stage) => stage >= STAGE_SPOKEN_TO_CHEMIST && stage < STAGE_FOUND_SECRET;
+
   function rimmingtonCourierVariant(stage, player, courier) {
     const base = `visiting-the-chemist-house-in-rimmington-talking-to-${courier.role}-in-rimmington`;
-    if (givenVials(player).has(courier.role)) return `${base}-after-giving-him-a-vial`;
-    return stage >= STAGE_SPOKEN_TO_CHEMIST
-      ? `${base}-after-talking-to-the-chemist`
-      : `${base}-before-talking-to-the-chemist`;
+    if (!vialsWanted(stage)) return `${base}-before-talking-to-the-chemist`;
+    return givenVials(player).has(courier.role)
+      ? `${base}-after-giving-him-a-vial`
+      : `${base}-after-talking-to-the-chemist`;
   }
 
   function varrockCourierVariant(stage, player, courier) {
     const base = `visiting-south-east-varrock-talking-to-${courier.role}-in-varrock`;
-    if (stage < STAGE_SPOKEN_TO_CHEMIST) return `${base}-before-talking-to-the-chemist`;
+    if (!vialsWanted(stage)) return `${base}-before-talking-to-the-chemist`;
     const vial = givenVials(player).get(courier.role);
     if (!vial) return `${base}-before-talking-to-the-chemist`;
     return vial === courier.vial
@@ -732,7 +743,7 @@ module.exports = function registerBiohazardQuest(api) {
   }
 
   function sickestMournerVariant(player, stage) {
-    if (stage < STAGE_POISONED_STEW) return null;
+    if (stage < STAGE_POISONED_STEW || stage >= STAGE_COMPLETE) return null;
     return held(player, MOURNER_KEY_ITEM_ID) || stage >= STAGE_FOUND_DISTILLATOR
       ? "infiltrating-the-mourner-hq-talking-to-sickest-mourner-upstairs-talking-to-sickest-mourner-again-while-holding-the-key"
       : "infiltrating-the-mourner-hq-talking-to-sickest-mourner-upstairs";
@@ -768,7 +779,7 @@ module.exports = function registerBiohazardQuest(api) {
       // Regicide reuses the Rimmington chemist for bomb-making; let it own him
       // once that quest has started.
       if ((Number(player.getAttribute("quest.regicide.stage")) || 0) >= 1) return null;
-      if (stage < STAGE_GIVEN_DISTILLATOR) return null;
+      if (stage < STAGE_GIVEN_DISTILLATOR || stage >= STAGE_FOUND_SECRET) return null;
       if (stage === STAGE_GIVEN_DISTILLATOR) return "visiting-the-chemist-house-in-rimmington-talking-to-chemist";
       return "visiting-the-chemist-house-in-rimmington-talking-to-the-chemist-again";
     }
@@ -800,7 +811,7 @@ module.exports = function registerBiohazardQuest(api) {
         : "visiting-south-east-varrock-talking-to-asyff";
     }
     if (npcId === NURSE_SARAH_NPC_ID) {
-      return stage >= STAGE_CLIMBED_LADDER ? "infiltrating-the-mourner-hq-talking-to-nurse-sarah" : null;
+      return stage >= STAGE_CLIMBED_LADDER && stage < STAGE_COMPLETE ? "infiltrating-the-mourner-hq-talking-to-nurse-sarah" : null;
     }
     if (RIMMINGTON_COURIERS.has(npcId)) {
       return rimmingtonCourierVariant(stage, player, RIMMINGTON_COURIERS.get(npcId));
@@ -810,7 +821,7 @@ module.exports = function registerBiohazardQuest(api) {
     }
     if (npcId === SICKEST_MOURNER_NPC_ID) return sickestMournerVariant(player, stage);
     if (MOURNER_NPC_IDS.has(npcId)) {
-      if (stage < STAGE_CLIMBED_LADDER) return null;
+      if (stage < STAGE_CLIMBED_LADDER || stage >= STAGE_COMPLETE) return null;
       const at = player.getLocation();
       const inside = at.getZ() <= 1 && at.getX() >= MOURNER_HQ.minX && at.getX() <= MOURNER_HQ.maxX
         && at.getY() >= MOURNER_HQ.minY && at.getY() <= MOURNER_HQ.maxY;

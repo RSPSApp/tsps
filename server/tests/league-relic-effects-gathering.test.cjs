@@ -674,7 +674,7 @@ const TRAILBLAZER = { axe: 50003, pickaxe: 50004, harpoon: 50005 };
 test("Infernal Gathering: the tools burn, smelt and cook what they gather, a tick faster, one Toggle for all three", () => {
   const who = cases(INFERNAL_GATHERING);
   for (const id of Object.values(TRAILBLAZER)) who.relic.getInventory().adds(id, 1);
-  // What the tasks hear: logs lit, and the bar or cooked fish made (ours: the Wiki says nothing of tasks).
+  // What the tasks hear: logs lit, and the bar or cooked fish made (the 5 November 2020 update and the 2020 relic page; Reloaded carries it over, ours).
   const lit = [];
   const made = [];
   custom["league:log-burnt"] = (custom["league:log-burnt"] ?? []).concat((event) => lit.push([event.player, event.itemId, event.amount, event.tasks]));

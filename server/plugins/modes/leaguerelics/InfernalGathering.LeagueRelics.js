@@ -115,7 +115,8 @@ function gather(request) {
     // Endless Harvest's second set is burnt too, and pays its XP.
     const sets = Common.effectActive(player, Common.data.effects.endlessHarvest) ? Common.data.effects.endlessHarvest.multiplier : 1;
     player.getSkillManager().addExperiences(core.Skill.FIREMAKING, fire.xp * left * sets);
-    // A burnt log is a lit log to the tasks, as Woodsman's are (ours: the Wiki says nothing of tasks).
+    // A burnt log is a lit log to the Burn tasks (Update:Revenant_Cave_Tweaks_and_Leagues_II_Fixes, 5 November 2020: tasks track the
+    // Trailblazer axe, as the 2020 relic page says; Reloaded carries it over, ours), as Woodsman's are.
     api.emitCustomEvent("league:log-burnt", { player, itemId: request.itemId, amount: left * sets, tasks: true });
     request.stored = amount;
     request.consumed = true;
@@ -150,7 +151,8 @@ function deliver(request) {
     Common.deliverProcessed(request.player, request.itemId, left);
     request.stored = request.amount;
   }
-  // The cooked fish or bar counts as made for the tasks that name it (ours, as Animal Wrangler's cooked catch): the
+  // The cooked fish or bar counts as made for the tasks that name it (the 5 November 2020 update and the 2020 relic page; Reloaded
+  // carries it over, ours; Raging Echoes' harpoon counts the same, rsprox 227/910440 and 227/910486): the
   // catch's own, and Endless Harvest's extras when it placed them. Raw storage before the swap never counts.
   const made = product.made + (request.bonusAmount ?? 0);
   if (made > 0) api.emitCustomEvent("items:made", { player: request.player, itemId: request.itemId, amount: made });

@@ -87,3 +87,46 @@ test("the chat box names the dwarf spoken to, in every talk of the quest", async
     }
   }
 });
+
+/** Talks to a dwarf up to the box with the pass, and leaves it open. */
+async function openPassBox(f, npc) {
+  const picks = [...START];
+  await h.talk(f, npc);
+  for (let i = 0; i < 40 && h.shown(f)?.text !== "You got the Fishing Contest Pass!"; i++) {
+    if (h.shown(f)?.who === "menu") await h.choose(f, picks.shift());
+    else await h.continueLine(f);
+  }
+  assert.equal(h.shown(f)?.text, "You got the Fishing Contest Pass!");
+}
+const startLines = (f) => sent(f, "chat").filter((line) => line.includes("You've started a new quest"));
+
+// 4562c610 t532, 3c2b27ed t4664, 8fc558e6 t2581, ec7fa7d8 t8900, 680ffe9f t3050, 05c507c5 t12862.
+test("the chat says the quest has started on the tick the pass is given", async (t) => {
+  const { NpcIdentifiers: N, ItemIdentifiers: I } = h.core;
+  const f = actor(t, { at: beside });
+  await openPassBox(f, dwarf(f, N.VESTRI));
+  assert.deepEqual([startLines(f), held(f, I.FISHING_PASS)], [[], 0]);
+  f.wire.length = 0;
+  await h.continueLine(f);
+  assert.equal(held(f, I.FISHING_PASS), 1);
+  assert.equal(startLines(f).length, 1);
+  assert.match(startLines(f)[0], /You've started a new quest: <col=[0-9a-f]{6}>Fishing Contest<\/col>/);
+  const order = f.wire.filter((e) => (e.kind === "varp" && e.id === 11) || e.kind === "chat").map((e) => e.kind + (e.id || ""));
+  assert.deepEqual(order.slice(0, 2), ["varp11", "chat"], "after the varp, before his last line");
+  while (h.shown(f)) await h.continueLine(f);
+  await h.converse(f, () => h.talk(f, f.npcs[0]));
+  assert.equal(startLines(f).length, 1, "once");
+});
+
+test("no start line when the box is walked away from or there is no room for the pass", async (t) => {
+  const { NpcIdentifiers: N, ItemIdentifiers: I } = h.core;
+  const walked = actor(t, { at: beside });
+  await openPassBox(walked, dwarf(walked, N.VESTRI));
+  await walked.connection.dispatch([{ type: "move", worldX: 2825, worldY: 3486, modifierFlags: 0 }]);
+  h.ticks(walked, 4);
+  assert.deepEqual([startLines(walked), h.stage(walked), held(walked, I.FISHING_PASS)], [[], 0, 0]);
+  const full = actor(t, { at: beside, items: Array(28).fill(I.SPADE) });
+  await openPassBox(full, dwarf(full, N.VESTRI));
+  await h.continueLine(full);
+  assert.deepEqual([startLines(full), h.stage(full)], [[], 0]);
+});

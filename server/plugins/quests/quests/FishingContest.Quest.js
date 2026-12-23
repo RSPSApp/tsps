@@ -28,7 +28,7 @@ module.exports = function registerFishingContestQuest(api) {
     Skill, ItemIdentifiers, NpcIdentifiers, ObjectIdentifiers,
     Animation, CountdownTask, Item, Location, TaskManager,
   } = api.core;
-  const { registerQuest, startTranscript, loadTranscripts, refreshQuestList } = require("../QuestRuntime");
+  const { registerQuest, startTranscript, loadTranscripts, refreshQuestList, questStartMessage } = require("../QuestRuntime");
 
   const PAGE = "Fishing Contest";
   const VARP_FISHING_CONTEST = 11;
@@ -299,6 +299,7 @@ module.exports = function registerFishingContestQuest(api) {
       inventory.adds(FISHING_PASS_ITEM_ID, 1);
     }
     quest.setStage(player, STAGE_STARTED);
+    player.sendMessage(questStartMessage(player, PAGE));
   }
 
   /** Vestri/Austri replace a lost pass on the canonical "need another pass" branch. */

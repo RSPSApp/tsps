@@ -2488,18 +2488,12 @@ test('with Pirate Pete inspected, the first talk after the feast is still the Co
     assert.deepEqual(select({ player: p, npcId: core.NpcIdentifiers.COOK, pages }),
       { page: "Recipe for Disaster/Another Cook's Quest", variant: 'recipe-for-success' });
     const first = runImportedVariant(h, p, core.NpcIdentifiers.COOK, "Recipe for Disaster/Another Cook's Quest", 'recipe-for-success',
-      ['Protecting the Pirate', 'More...']);
+      ['Protecting the Pirate', 'Where do I get Breadcrumbs?', 'Thanks!', 'More...']);
     assert.ok(first.includes('With the foods, and that big portal thingy, and everything!'), JSON.stringify(first.slice(0, 8)));
     assert.equal(p.getAttribute('recipe-for-disaster:timebubble-exposition'), true);
-    // RFD-PiratePete ticks 129 and 1776: later talks are the pirate page's recipe talk until all four
-    // ingredients are carried, then "I have all the ingredients for fishcakes!".
+    // Later talks open the same menu; his recipe and ingredients are in rfd-cook-advice.test.cjs.
     assert.deepEqual(select({ player: p, npcId: core.NpcIdentifiers.COOK, pages }),
-      { page: 'Recipe for Disaster/Freeing Pirate Pete', variant: 'starting-out-talking-to-the-cook' },
-      'later talks keep the pirate page');
-    for (const id of [core.ItemIdentifiers.GROUND_COD, core.ItemIdentifiers.GROUND_KELP,
-      core.ItemIdentifiers.GROUND_GIANT_CRAB_MEAT, core.ItemIdentifiers.BREADCRUMBS]) p.items.set(id, 1);
-    assert.deepEqual(select({ player: p, npcId: core.NpcIdentifiers.COOK, pages }),
-      { page: 'Recipe for Disaster/Freeing Pirate Pete', variant: 'finishing-up-talking-to-the-cook' });
+      { page: "Recipe for Disaster/Another Cook's Quest", variant: 'recipe-for-success' });
   } finally {
     h.restoreTranscripts();
   }

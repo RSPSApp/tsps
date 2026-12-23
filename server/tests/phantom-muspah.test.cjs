@@ -1048,7 +1048,7 @@ test("the kill's late HUD hide leaves a boss HUD the player opened meanwhile alo
   const sender = new Proxy({}, { get: (_, name) => (...args) => { log.push([name, ...args]); return sender; } });
   t.mock.method(player, "getPacketSender", () => sender);
   const hud = new Map();
-  require("../plugins/interface/BossHud.plugin").register({ core: nativeCore, onCustomEvent: (name, handler) => hud.set(name, handler) });
+  require("../plugins/interface/BossHud.plugin").register({ core: nativeCore, onCustomEvent: (name, handler) => hud.set(name, handler), onPlayerLogout() {} });
   const emitted = [];
   t.mock.method(Common.api, "emitCustomEvent", (name, payload) => emitted.push([name, payload]));
   const { npcs, boss } = Common.data;

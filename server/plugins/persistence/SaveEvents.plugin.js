@@ -12,6 +12,19 @@ function request({ player, players, reason }) {
   else if (player) api.core.GameConstants.PLAYER_PERSISTENCE.requestSave(player, reason);
 }
 
+/** "persistence:can-save" `{ players, allowed: true }`: `allowed` turns false when one of them can't be saved as they are now. */
+function canSave(event) {
+  for (const player of event.players) {
+    if (player?.getAttribute?.(SKIP_PERSISTENCE_ATTRIBUTE) === true) continue;
+    try {
+      api.core.GameConstants.PLAYER_PERSISTENCE.checkSave?.(player);
+    } catch (error) {
+      event.allowed = false;
+      console.error(`[persistence] ${player.getUsername()} can't be saved`, error);
+    }
+  }
+}
+
 function questCompleted({ player }) {
   request({ player, reason: "quest-completion" });
 }
@@ -57,6 +70,7 @@ module.exports = {
   register(pluginApi) {
     bind(pluginApi);
     pluginApi.onCustomEvent("persistence:save", request);
+    pluginApi.onCustomEvent("persistence:can-save", canSave);
     pluginApi.onCustomEvent("quest:completed", questCompleted);
     pluginApi.onCustomEvent("shop:purchase", shopPurchase);
     pluginApi.onCustomEvent("item:discarded", discarded);

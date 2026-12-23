@@ -687,6 +687,14 @@ function onPlayerLogout({ player }) {
   leave(player);
 }
 
+/** "persistence:snapshot": a save made during the pull has the fee owed, as a logout then would. */
+function savedFee({ player, save }) {
+  const entry = pendingPulls.get(player);
+  if (!entry || entry.refunded) return;
+  const { fromInv, fromBank } = entry.paid;
+  save.attributes = { ...save.attributes, [PRIVATE_FEE_OWED_ATTRIBUTE]: owedFee(player) + fromInv + fromBank };
+}
+
 function onPlayerLogin({ player }) {
   if (player.getAttribute(PRIVATE_INSIDE_ATTRIBUTE) === true) {
     player.setAttribute(PRIVATE_INSIDE_ATTRIBUTE, false);
@@ -756,6 +764,7 @@ function init(pluginApi, { hasOtherSession: checkOtherSession } = {}) {
   api.onPlayerDeath(onPlayerDeath);
   api.onCustomEvent("player:died", onPlayerDeath);
   api.onPlayerLogout(onPlayerLogout);
+  api.onCustomEvent("persistence:snapshot", savedFee);
   api.onPlayerLogin(onPlayerLogin);
   api.onServerShutdown(onServerShutdown);
   api.onCustomEvent("teleport:landed", onTeleportLanded);

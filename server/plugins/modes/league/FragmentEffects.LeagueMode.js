@@ -66,6 +66,16 @@ function ammoSaving(request) {
   if (chance(save)) request.saved = true;
 }
 
+/**
+ * `combat:dart-saving`: a blowpipe's dart or scale, each on Bottomless Quiver's own roll
+ * (Wiki /Fragments: rolled separately).
+ */
+function dartSaving(request) {
+  if (request.saved) return;
+  const save = Fragments.equippedValue(request.player, effects().ammoSaving.fragment);
+  if (save !== null && chance(save)) request.saved = true;
+}
+
 /** `magic:rune-saving`: a cast's runes saved. */
 function runeSaving(request) {
   if (request.saved) return;
@@ -369,6 +379,7 @@ module.exports = function attach(api) {
   api.registerRangedAttackAccuracyModifier(accuracy("ranged"));
   api.registerMagicAttackAccuracyModifier(accuracy("magic"));
   api.onCustomEvent("combat:ammo-saving", ammoSaving);
+  api.onCustomEvent("combat:dart-saving", dartSaving);
   api.onCustomEvent("magic:rune-saving", runeSaving);
   api.onCustomEvent("combat:consume-charge", chargeSaving);
   api.registerSpecialEnergyRestoreModifier(specialRestore);

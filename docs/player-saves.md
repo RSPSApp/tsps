@@ -93,6 +93,15 @@ An activity whose login clean-up takes its own items back emits `price-checker:r
 `{ player, discard(id, item) }`, which removes them there and from the price checker.
 A logout closes the windows before saving, and completed trades clear their offers first, so no item is counted twice.
 
+What a player gets back another way when they leave is saved that way, on `persistence:snapshot`: armour on a Warriors'
+Guild animator is with Shanomi, and the private King Black Dragon lair's fee is owed until the lair opens.
+
+`persistence:can-save` `{ players, allowed: true }` turns `allowed` false when one of the players can't be saved as they are.
+Content asks it before something changes hands, as a trade does: a Legacy Duel's stakes and a Rat Pits match's bets then go
+back to their owners, and Group Storage moves nothing. Nor does giving a bond, pulling a Christmas cracker, or a guest's tip
+or chest coins in a player-owned house. Group Storage and a clan's coffer are files of their own: each keeps a journal of
+what it moved until the player's save is stored, and settles it at their login (`server/docs/group-storage.md`).
+
 A raid that fails for good takes what is in an open window with the rest of the player's items. `window-items:hold`
 `{ player }` moves the price checker's items and the player's own trade offer into the inventory, and what doesn't fit
 into `inventory:window-items`; the Tombs' `storeLost` and the Theatre's `storeAfterWipe` then send both to their chest.

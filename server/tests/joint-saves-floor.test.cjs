@@ -207,6 +207,16 @@ test("every way the floor manager registers a stack for a player notes them, and
   }
 });
 
+test("a quest item dropped for another player to take notes who dropped it", async () => {
+  const [giver, taker] = await people([[I.PHOENIX_CROSSBOW, 1]], []);
+  h.useOn(giver, taker, I.PHOENIX_CROSSBOW);
+  assert.equal(h.core.MultiChatboxPrompt.handleInterfaceActionClick({
+    player: giver, buttonId: h.core.MultiChatboxPrompt.OPTIONS_WIDGET_ID, groupId: 219, slot: 1, action: 1,
+  }), true);
+  const [stack] = h.floor(I.PHOENIX_CROSSBOW);
+  assert.equal(stack.givers.some((each) => each.player === giver), true);
+});
+
 for (const failed of [false, true]) test(`a player who logs in again ${failed ? "after a failed" : "during a pending"} last save is stored once, in the present state`, async (t) => {
   t.mock.method(console, "error", () => {});
   const [giver, taker] = await people([[I.DRAGON_BONES, 1], [I.BIG_BONES, 1]], []);

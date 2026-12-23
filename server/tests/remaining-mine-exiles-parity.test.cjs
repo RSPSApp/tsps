@@ -148,8 +148,8 @@ function setup(pluginPath, questKey, options = {}) {
     }),
     getEquipment: waterbirth
       ? () => ({ get: (slot) => ({ getId: () => slot === 3 ? weaponId : -1 }), contains: () => false, getValidItems: () => weaponId > 0 ? [new core.Item(weaponId)] : [] })
-      : () => ({ get: () => ({ getId: () => -1 }), getValidItems: () => [] }),
-    getBank: () => ({ contains: () => false }),
+      : () => ({ get: () => ({ getId: () => -1 }), getAmount: () => 0, getValidItems: () => [] }),
+    getBank: () => ({ contains: () => false }), getBanks: () => [],
     ...(waterbirth ? {
       getPrivateArea: () => null,
       getSpecialPercentage: () => special,
@@ -1010,8 +1010,8 @@ test('combined real dispatch: Brundt 9263 offers Exiles before Lunar/FremennikTr
       deleteNumber(id, amount = 1) { inventory.set(id, Math.max(0, (inventory.get(id) ?? 0) - amount)); },
       getFreeSlots: () => 28,
     }),
-    getBank: () => ({ contains: () => false }),
-    getEquipment: () => ({ get: () => ({ getId: () => -1 }) }),
+    getBank: () => ({ contains: () => false }), getBanks: () => [],
+    getEquipment: () => ({ get: () => ({ getId: () => -1 }), getAmount: () => 0 }),
     getSkillManager: () => ({ getCurrentLevel: () => 99, getMaxLevel: () => 99, addExperiences() {}, setCurrentLevelCombat() {} }),
     getUsername: () => 'tester', getDisplayName: () => 'tester', getAppearance: () => ({ isMale: () => true }),
     getLocation: () => new core.Location(2659, 3669, 0), moveTo() {},

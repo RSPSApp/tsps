@@ -76,6 +76,8 @@ function handOver(player) {
   if (given.length < items.length) player.sendMessage(messages.full);
 }
 
+const RECLAIM = "Can I reclaim a pet?";
+
 /** The interfaces a tutor's transcript opens, by the words of its direction. */
 const OPENS = [
   [/task/i, (player) => Common.api.emitCustomEvent("league:open-tasks", { player })],
@@ -181,11 +183,20 @@ function talk({ player, npc, npcId }) {
     chosen = true;
     if (option === 1) return handOver(player);
     player.getPacketSender().sendInterfaceRemoval();
+    // Pet insurance is free and the tutor hands lost pets back (the Sage transcripts, "Let's talk about pets").
+    if (option === 3) return Common.api.emitCustomEvent("pets:reclaim-open", { player, npc });
     const { page } = config(Common.leagueOf(player));
     const variant = page ? { page, variant: "standard-dialogue" } : "standard-dialogue";
     Common.api.emitCustomEvent("npc-dialogue:start", { player, npc, npcId, variant, handled: false });
-  } }, config(Common.leagueOf(player)).messages.ask, "Talk.");
+  } }, config(Common.leagueOf(player)).messages.ask, "Talk.", RECLAIM);
   manager.startDialogues(new DialogueChainBuilder().add(menu));
+  return true;
+}
+
+/** The league tutor's "Check-pets" (NPC 15609): Pet Insurance there (rsprox 237/01107). */
+function checkPets({ player, npc }) {
+  if (Common.leagueOf(player) === null) return false;
+  Common.api.emitCustomEvent("pets:reclaim-open", { player, npc });
   return true;
 }
 
@@ -195,7 +206,7 @@ module.exports = function attach(api) {
   api.onCustomEvent("npc-dialogue:action", dialogueAction);
   api.onCustomEvent("npc-dialogue:line", dialogueLine);
   api.onNpcInteraction("The Sage", { "Talk-to": talk });
-  api.onNpcInteraction("Leagues Tutor", { "Talk-to": talk });
+  api.onNpcInteraction("Leagues Tutor", { "Talk-to": talk, "Check-pets": checkPets });
 };
 
 Object.assign(module.exports, { isSage, spawn, handOver });

@@ -26,8 +26,32 @@ const SOLD_KITTEN_TEXT = "Gertrude gives you another kitten.";
 /** Transcript:Gertrude, right-click "Kitten" option. */
 const STILL_RAISING_TEXT = "Aren't you still raising that other kitten? Only once it's fully grown and it no longer needs your attention will I let you have another kitten.";
 const NO_COINS_TEXT = "I'll want 100 coins for a kitten.";
-/** Transcript:Kitten, "Kitten is bought from Gertrude": its overheads as it appears. */
-const SOLD_KITTEN_LINES = ["Meeooow!", "Miaow!"];
+/**
+ * The sale's recordings (rsprox.com, revision 243, normal worlds): 80cba5f127af4c4386b941ff3c5959b6 ticks 190-221,
+ * e0026b105b1d48278e5baae56c8e26da ticks 3933-3969, 6cbc34148cb44d7a987e99ce44e5965a ticks 3009-3044; and, with Ratcatchers
+ * complete, rsprox.net 3219 (revision 232, normal world) ticks 11516-11697 and 12430-12576. A bought kitten says one
+ * line as it appears; the quest's own says two.
+ */
+const SOLD_KITTEN_LINE = "Miaow!";
+const GERTRUDE_PAGE = "Gertrude";
+const CHATQUIZ2 = 555;
+const CHATHAP1 = 567;
+const CHATHAP2 = 568;
+const CHATNEU1 = 588;
+const CHATNEU3 = 590;
+const CHATSAD1 = 610;
+/** The heads of the lines those show, on her own page only: "Yes please." and the like are said elsewhere too. */
+const RECORDED_HEADS = {
+  "Hello again.": CHATHAP1,
+  "Is there anything I can do for you?": CHATHAP1,
+  "Did you ever get to talk to those ratcatchers I told you about?": CHATQUIZ2,
+  "Yes, they were... interesting...": CHATNEU1,
+  "Well, my dear. Is there anything I can do for you?": CHATHAP1,
+  "Indeed I have. They are 100 coins each, do you want one?": CHATHAP2,
+  "Yes please.": CHATHAP1,
+  "Okay then, here you go.": CHATHAP1,
+  "Thanks.": CHATHAP1,
+};
 
 /** The kittens and normal cats she counts as still being raised (items and followers). */
 const YOUNG_CAT_ITEMS = [
@@ -119,7 +143,7 @@ function canChooseKitten(player, api) {
 
 /**
  * Takes the coins and hands the kitten over as the quest's reward does: it follows the player
- * (with its overheads), or goes into the backpack with a follower already out, or under the player
+ * (with its overhead), or goes into the backpack with a follower already out, or under the player
  * when that is full (the Pets plugin's `pets:summon`).
  */
 function sellKitten(api, player, itemId) {
@@ -137,11 +161,9 @@ function sellKitten(api, player, itemId) {
     inventory.adds(itemId, 1);
   } else if (summon.following && summon.pet) {
     const pet = summon.pet;
-    SOLD_KITTEN_LINES.forEach((line, index) => {
-      const say = () => { if (pet.isRegistered?.() !== false) pet.forceChat?.(line); };
-      // Ours: the Wiki lists the two lines, no capture shows their ticks; one a tick, as the quest's reward.
-      api.core.TaskManager.submit(new api.core.CountdownTask(player, index + 1, say));
-    });
+    // On the tick it appears, which is the next one while its spawn is still queued.
+    if (pet.isRegistered()) pet.forceChat(SOLD_KITTEN_LINE);
+    else api.core.TaskManager.submit(new api.core.CountdownTask(player, 1, () => { if (pet.isRegistered()) pet.forceChat(SOLD_KITTEN_LINE); }));
   }
   return true;
 }
@@ -158,9 +180,9 @@ function chooseKittenColour(api, player, colour) {
 }
 
 /** Her line with her head: the world's Gertrude is a multinpc whose base has no name; her page's lines name 7284. */
-function gertrudeSays(api, player, text) {
+function gertrudeSays(api, player, text, head) {
   const { DialogueChainBuilder, NpcDialogue, NpcIdentifiers } = api.core;
-  player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new NpcDialogue(0, NpcIdentifiers.GERTRUDE, text)));
+  player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new NpcDialogue(0, NpcIdentifiers.GERTRUDE, text, undefined, head)));
 }
 
 /**
@@ -176,9 +198,10 @@ function onGertrudeKitten(api, event) {
     player.sendMessage("You need to complete Gertrude's Cat first.");
     return true;
   }
-  if (raisingKitten(player, api)) return gertrudeSays(api, player, STILL_RAISING_TEXT), true;
+  // Inferred: the head these words have in her talk (3219 tick 11695); no public recording has them from this option.
+  if (raisingKitten(player, api)) return gertrudeSays(api, player, STILL_RAISING_TEXT, CHATNEU3), true;
   if (player.getInventory().getAmount(api.core.ItemIdentifiers.COINS) < KITTEN_COST) {
-    return gertrudeSays(api, player, NO_COINS_TEXT), true;
+    return gertrudeSays(api, player, NO_COINS_TEXT, CHATSAD1), true; // 3219 tick 12513
   }
   if (hasCharosAEquipped(player, api)) {
     openKittenColourMenu(api, player);
@@ -234,6 +257,10 @@ function onSoldKitten(api, event) {
   event.box = { statement: true };
 }
 
+function setRecordedHead(event) {
+  if (event.playing?.page === GERTRUDE_PAGE && Object.hasOwn(RECORDED_HEADS, event.text)) event.expression = RECORDED_HEADS[event.text];
+}
+
 function onDialogueAction(api, event) {
   const { player } = event ?? {};
   if (!player || event.handled) return;
@@ -262,6 +289,7 @@ module.exports = {
   register(api) {
     api.onNpcInteraction("Gertrude", { Kitten: onGertrudeKitten.bind(null, api) });
     api.onCustomEvent("npc-dialogue:action", onDialogueAction.bind(null, api));
+    api.onCustomEvent("npc-dialogue:line", setRecordedHead);
     api.onCustomEvent("gertrude:initial-kitten-menu", onInitialKittenMenu.bind(null, api));
     api.onNpcDialogueCondition(answerCondition.bind(null, api));
   },

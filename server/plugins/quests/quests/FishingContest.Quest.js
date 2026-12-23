@@ -30,6 +30,7 @@ module.exports = function registerFishingContestQuest(api) {
   } = api.core;
   const { registerQuest, startTranscript, loadTranscripts, refreshQuestList, questStartMessage } = require("../QuestRuntime");
 
+  const CHATHEADS = require("../data/fishing-contest-chatheads.json");
   const PAGE = "Fishing Contest";
   const QUEST_KEY = "fishing_contest";
   const VARP_FISHING_CONTEST = 11;
@@ -93,6 +94,9 @@ module.exports = function registerFishingContestQuest(api) {
   const GARLIC_ALREADY_VARIANT = "the-contest-searching-the-pipe-after-stuffing-garlic-in-it";
   const MORRIS_PAGE = "Morris";
   const BONZO_PAGE = "Bonzo";
+  const VESTRI_PAGE = "Vestri";
+  const AUSTRI_PAGE = "Austri";
+  const CHATHEAD_PAGES = new Set([PAGE, MORRIS_PAGE, VESTRI_PAGE, AUSTRI_PAGE]);
   const GATE_WITHOUT_PASS_VARIANT = "standard-dialogue-entering-the-gate";
   const MORRIS_TILE = new Location(2643, 3440, 0);
   const LET_IN = "fishing-contest:let-in";
@@ -816,6 +820,19 @@ module.exports = function registerFishingContestQuest(api) {
     quest.setStage(player, STAGE_WON);
   }
 
+  /**
+   * The chat heads of the lines the recordings in docs/quests/fishing-contest/README.md show, all alike. Vestri's go for Austri
+   * too: the two share the transcript, and their one line recorded from both has the same head (rsprox.net 3250 t4671, 3251 t1252).
+   */
+  function setChatHead(event) {
+    const { step, playing, definition } = event;
+    if (!step || !CHATHEAD_PAGES.has(playing?.page)) return;
+    const name = step.speaker ?? definition?.getName?.();
+    const speaker = name === BOTH_DWARVES || name === AUSTRI_PAGE ? VESTRI_PAGE : name;
+    const head = typeof step.player === "string" ? CHATHEADS.player[step.player] : CHATHEADS[speaker]?.[step.text ?? step.npc];
+    if (head !== undefined) event.expression = head;
+  }
+
   /** The transcript is written once for both dwarves; live's chat box names the one spoken to. */
   function nameDwarf(event) {
     if (event.step?.speaker === BOTH_DWARVES) event.speakerName = event.definition.getName();
@@ -982,6 +999,7 @@ module.exports = function registerFishingContestQuest(api) {
     });
   }
 
+  const TIME_UP = "Okay folks, time's up! Let's see who caught the biggest fish!";
   const HANDOVER_ANIMATION = 832;
   const HANDOVER_TILE = new Location(2639, 3437, 0);
   const BONZO_TILE = new Location(2641, 3437, 0);
@@ -1058,7 +1076,7 @@ module.exports = function registerFishingContestQuest(api) {
     const manager = player.getDialogueManager();
     player.forcePositionToFace(BONZO_TILE);
     manager.startDialogues(new DialogueChainBuilder()
-      .add(new NpcDialogue(0, BONZO_NPC_ID, "Okay folks, time's up! Let's see who caught the biggest fish!"))
+      .add(new NpcDialogue(0, BONZO_NPC_ID, TIME_UP, undefined, CHATHEADS.Bonzo[TIME_UP]))
       .add(new ActionDialogue(1, { execute: () => walkToBonzo(player, state, showHandover) })));
 
     function showHandover() {
@@ -1076,7 +1094,7 @@ module.exports = function registerFishingContestQuest(api) {
       settleRound(player, round(player));
       player.forcePositionToFace(BONZO_TILE);
       manager.startDialogues(new DialogueChainBuilder()
-        .add(new NpcDialogue(0, BONZO_NPC_ID, winner.text))
+        .add(new NpcDialogue(0, BONZO_NPC_ID, winner.text, undefined, CHATHEADS.Bonzo[winner.text]))
         .add(new ItemStatementDialogue(1, FISHING_TROPHY_ITEM_ID, trophy.text)));
     }
   }
@@ -1389,6 +1407,7 @@ module.exports = function registerFishingContestQuest(api) {
   api.onCustomEvent("npc-dialogue:choice", handleDwarfChoice);
   api.onCustomEvent("npc-dialogue:line", handleLine);
   api.onCustomEvent("npc-dialogue:line", nameDwarf);
+  api.onCustomEvent("npc-dialogue:line", setChatHead);
   api.onNpcInteraction(handleDwarfInteraction);
   api.onPlayerLogin(handleLogin);
   api.onCustomEvent("quest:stage-changed", handleStageChanged);

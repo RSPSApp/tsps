@@ -11,7 +11,7 @@ const { SERVER_PACKET_LENGTHS } = require("../dist/net/protocol/ServerPackets");
 
 const NPC_NAME = (231 << 16) | 4;
 const HEMENSTER = [2641, 3437], WOLF_MOUNTAIN = [2825, 3489];
-const VARP_SMALL = 40, VARP_LARGE = 41, VARBIT = 42, SET_TEXT = 105, CHAT = 120;
+const VARP_SMALL = 40, VARP_LARGE = 41, VARBIT = 42, SET_TEXT = 105, SET_ANIMATION = 114, CHAT = 120;
 
 // The world writes each player's packets to the socket at the end of its tick.
 const tick = h.tick;
@@ -50,6 +50,7 @@ function listen(f) {
       else if (opcode === VARP_LARGE) add("varp", p.readUInt16BE(0), p.readInt32BE(2));
       else if (opcode === VARBIT) add("varbit", p.readUInt16BE(0), p.readInt32BE(2));
       else if (opcode === SET_TEXT) add("text", p.readInt32BE(0), text(p.subarray(4)));
+      else if (opcode === SET_ANIMATION) add("animation", p.readInt32BE(0), p.readInt16BE(4));
       else if (opcode === CHAT) add("chat", 0, p.toString("latin1"));
     }
     return true;
@@ -576,4 +577,140 @@ test("walking off, teleporting or being moved while Bonzo asks leaves the gate s
     assert.notDeepEqual(tile(f), [2643, 3441], way);
     assert.equal(h.shown(f), null, way);
   }
+});
+
+const NPC_HEAD = (231 << 16) | 2, PLAYER_HEAD = (217 << 16) | 2, DEFAULT_HEAD = 589;
+// All six recordings agree on every line, for example 4562c610 t460-534, t669-763, t789-932 and t989-1018, and 3c2b27ed t5160.
+// From rsprox.net: Morris's last two and the answers to them (1694 t1478-1479, 1441 t33554-33556), and the dwarves' talk after the
+// quest (Austri 3250 t4671-4673, Vestri 3251 t1252-1254).
+const RECORDED = {
+  Vestri: [
+    [614, "Hmmph. What do you want?"],
+    [614, "You can't go down there!"],
+    [590, "This is the home of the Mountain Dwarves. How would you like it if I wanted to take a shortcut through your home?"],
+    [588, "Yes, but I don't even know you."],
+    [589, "I don't make friends easily. People need to earn my trust first."],
+    [588, "My, we are the persistent one aren't we?"],
+    [590, "Well, there's a certain gold artefact we're after. We dwarves are big fans of gold! This artefact is the first prize at the Hemenster fishing competition."],
+    [568, "Fortunately we have acquired a pass to enter that competition..."],
+    [610, "Unfortunately Dwarves don't make good fishermen."],
+    [568, "Okay. I entrust you with our competition pass. Don't forget to take some gold with you for the entrance fee."],
+    [567, "Go to Hemenster and do us proud!"],
+    [575, "Have you won yet?"],
+    [568, "Well done! That's brilliant! Do you have the trophy with you?"],
+    [568, "Oh! It's even more shiny and gold than I thought possible..."],
+    [568, "You've done us proud. Thank you. I think we can now trust you enough to let you in..."],
+    [569, "Why the tunnel of course! You may now come and go freely, avoiding the wolves and dangers of the cold, high mountain. You could even stop in for a beer or two!"],
+    [568, "Welcome, oh great Fishing Champion! Feel free to pop by and use our tunnel any time."],
+  ],
+  Morris: [
+    [588, "Competition pass please."],
+    [568, "Move on through. Talk to Bonzo to enter the competition."],
+    [589, "Whitefish, eh? Okay, since you've won the competition before, I'll let you in."],
+    [589, "I'm making sure only those with a competition pass enter the fishing contest."],
+  ],
+  Bonzo: [
+    [567, "Roll up, roll up!"],
+    [567, "Enter the great Hemenster fishing competition!"],
+    [567, "Only 5gp entrance fee!"],
+    [567, "Marvelous!"],
+    [567, "Ok, we've got all the fishermen! It's time to roll!"],
+    [590, "Ok, nearly everyone is in their place already. You fish in the spot by the willow tree, and the Sinister Stranger, you fish by the pipes."],
+    [576, "Hmm. You'd better go and take the area by the pipes then."],
+    [568, "Okay folks, time's up! Let's see who caught the biggest fish!"],
+    [567, "So how are you doing so far?"],
+    [588, "Well, we'll just wait till time is up."],
+    [569, "We have a new winner! The heroic-looking person who was fishing by the pipes has caught the biggest carp I've seen since Grandpa Jack used to compete!"],
+  ],
+  "Sinister Stranger": [[615, "Arrgh! WHAT is that GHASTLY smell??? I think I will move over here instead..."]],
+  PLAYER: [
+    [588, "I was just wondering what was down those stairs?"],
+    [588, "Why not?"],
+    [567, "If you were my friend I wouldn't mind."],
+    [567, "Well, let's be friends!"],
+    [575, "And how am I meant to do that?"],
+    [567, "Fortunately I'm alright at fishing!"],
+    [588, "I'll enter the competition please."],
+    [567, "I have this big fish."],
+    [575, "Is it enough to win?"],
+    [567, "Yes I have!"],
+    [567, "Yep, I have it right here!"],
+    [554, "In where?"],
+    [567, "Excellent. That will come in most handy."],
+    [588, "I need to catch a Hemenster Whitefish."],
+    [575, "What are you sitting around here for?"],
+    [567, "Thank you, I think I'll stop by for a beer one day."],
+  ],
+};
+const recordedHead = (who, line) => RECORDED[who]?.find(([, text]) => text === line)?.[0];
+
+/** Plays on, noting each line's head as the client was told it: [who, head, line]. Closes the reward scroll when it is up. */
+async function heads(f, start, picks = []) {
+  const seen = [], left = [...picks];
+  await start();
+  for (let idle = 0, i = 0; i < 200 && idle < 16; i++) {
+    const line = h.shown(f);
+    if (f.player.getInterfaceId() === 153) {
+      await f.connection.dispatch([{ type: "widget_action", widgetId: (153 << 16) | 16, groupId: 153, childId: 16, buttonNum: 1 }]);
+      h.tick(f);
+      continue;
+    }
+    if (!line) { idle++; h.tick(f); continue; }
+    idle = 0;
+    if (line.who === "menu") {
+      if (!left.length) break;
+      await h.choose(f, left.shift());
+      continue;
+    }
+    f.player.getSession().flushPackets();
+    if (line.who === "PLAYER") seen.push([line.who, sent(f, "animation", PLAYER_HEAD).at(-1), line.text]);
+    else if (line.npcId !== undefined) seen.push([line.who, sent(f, "animation", NPC_HEAD).at(-1), line.text]);
+    await h.continueLine(f);
+  }
+  return seen;
+}
+
+test("every recorded line has its recorded head, from either dwarf", async (t) => {
+  const { NpcIdentifiers: N, ItemIdentifiers: I } = h.core;
+  const all = [];
+  const play = async (options, talk, picks) => {
+    const f = actor(t, options);
+    const lines = await heads(f, () => talk(f), picks);
+    assert.ok(lines.length > 0);
+    all.push(...lines);
+    return lines;
+  };
+  for (const id of [N.VESTRI, N.AUSTRI]) {
+    for (const [options, picks] of [[{ stage: 0 }, START], [{ stage: 4, items: [I.FISHING_TROPHY] }, []], [{ stage: 5 }, []]]) {
+      const lines = await play({ ...options, at: beside }, (f) => h.talk(f, dwarf(f, id)), picks);
+      // Austri: the same lines and heads under his own name.
+      for (const line of lines) if (line[0] === "Austri") line[0] = "Vestri";
+    }
+  }
+  await play({ stage: 1, items: [I.FISHING_PASS], at: [2643, 3441, 0] }, (f) => clickGate(f, LEAVES[0]));
+  await play({ stage: 5, at: [2643, 3441, 0], attributes: goblins(KNOWS_WHITEFISH) }, (f) => clickGate(f, LEAVES[0]), [WHITEFISH]);
+  await play({ stage: 5, at: [2644, 3440, 0] }, (f) => h.talk(f, h.spawn(f, N.MORRIS, [2643, 3440, 0])));
+  await play({ stage: 1, coins: 5, items: [I.FISHING_PASS] }, (f) => h.talk(f, bonzo(f)), [ENTER]);
+  await play({ stage: 1, coins: 5, attributes: { "fishing-contest:garlic-in-pipe": true } }, (f) => h.talk(f, bonzo(f), 3));
+  await play({ stage: 3, items: [I.RAW_GIANT_CARP] }, (f) => h.talk(f, bonzo(f)), ["I have this big fish. Is it enough to win?"]);
+  await play({ stage: 3, items: [I.FISHING_ROD, ...Array(3).fill(I.RED_VINE_WORM)], at: [2638, 3444, 0] }, async (f) => {
+    await h.talk(f, h.spawn(f, 4080, [2637, 3444, 0]));
+  });
+  for (const [who, head, line] of all) assert.equal(head, recordedHead(who, line), `${who}: ${line}`);
+  for (const [who, lines] of Object.entries(RECORDED)) {
+    for (const [, line] of lines) assert.ok(all.some((seen) => seen[0] === who && seen[2] === line), `${who} says: ${line}`);
+  }
+});
+
+test("a line no recording shows keeps the default head, and other pages keep theirs", async (t) => {
+  const { NpcIdentifiers: N, ItemIdentifiers: I } = h.core;
+  const f = actor(t, { stage: 1, items: [I.FISHING_PASS], at: beside });
+  assert.deepEqual(await heads(f, () => h.talk(f, dwarf(f, N.VESTRI))), [["Vestri", 575, "Have you won yet?"],
+    ["PLAYER", DEFAULT_HEAD, "No, not yet."], ["Vestri", DEFAULT_HEAD, "Well don't give up! Maybe old Jack can give you a few tips."]]);
+  const head = (page) => {
+    const request = { player: f.player, npcId: N.HANS, step: { player: "Yes I have!" }, text: "Yes I have!", playing: { page } };
+    h.PM.emitCustomEvent("npc-dialogue:line", request);
+    return request.expression;
+  };
+  assert.deepEqual([head("Fishing Contest"), head("Hans")], [567, undefined]);
 });

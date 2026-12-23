@@ -57,6 +57,10 @@ Vestri: `4562c610668e49d4937365bd039b972d` (t460-1020), `3c2b27edff574d7d80fbd9f
 - "I shoved some garlic up here." is the player speaking (OSRS Wiki, Transcript:Fishing Contest), not a chat line. Not recorded.
 - Leaving by the gate after paying, before the win: Bonzo asks "So you're calling it quits here for now?" and Yes opens it (OSRS
   Wiki, Transcript:Fishing Contest; not recorded). What live does with the fee and the fish is unknown; ours keeps both.
+- The 49 recorded lines have their recorded chat heads (`server/plugins/quests/data/fishing-contest-chatheads.json`): 43 from the
+  six recordings, and six from rsprox.net: the whitefish answer and reply (1694 t1478-1479), Talk-to Morris (1441 t33554-33556) and
+  the dwarves' talk after the quest (3250 t4671-4673, 3251 t1252-1254). **Inferred:** Austri has Vestri's on every other line.
+  Another 138 lines of the quest's page and Morris's keep the default 589; no public recording found shows them.
 
 ## Runs
 

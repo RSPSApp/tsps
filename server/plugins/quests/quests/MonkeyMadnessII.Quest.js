@@ -11,12 +11,11 @@
  * platform, Glough's laboratory), chapter IV (the Stronghold attack with Nieve)
  * and chapter V (the Crash Site caves and Glough).
  *
- * Stages (varbit 5027 "mm2_progress", varp 1339 bits 0-8; the cache dbTable "quest"
- * row 96 gives endstate 195, and NpcType transforms keyed to the same varbit prove
- * the intermediate values: Garkor 7181 -> 7158 for 0-129 and -1 from 130, the
- * breach Garkor 7111 at 140/145/150/..., Le Smith 6806 for mm2_le_smith_pos 1-4,
- * Nieve 7108 for mm2_nieve_at_tree 1). The values below are chosen so every NPC
- * visibility boundary the quest relies on is hit exactly):
+ * Saved stages (the player attribute). The client is never sent these: liveStage()
+ * translates them to the values varbit 5027 "mm2_progress" (varp 1339 bits 0-8) takes in
+ * the live game, which Quest Helper keys its steps on and the cache its people and objects:
+ * Kruk 1449 stands at 35/40 and his remains 28811 lie at 45, the breach Garkor 1456 stands
+ * from 140, Zooknock 1458 at the crash site at 180/185/190, and the endstate is 195.
  *   5   started - accepted from King Narnode
  *   10  investigated the tree in Glough's home (handkerchief)
  *   15  returned the handkerchief to Anita and heard her clue
@@ -63,7 +62,7 @@
  *   170 Zooknock pulled the player out and offered a teleport
  *   195 reported back to King Narnode - quest complete
  *
- * The lab values are pinned to the cache transforms: the incubator multi-loc
+ * The lab's live values follow the cache transforms: the incubator multi-loc
  * (28805) resolves to 15638 only at 80/85/90/95 and 16467 at 100/105/110/115, and
  * the lab passage multi (28813) only has Enter from 80. The other multi-locs the
  * quest clicks resolve through their own varbits (28800 mm2_found_handkerchief,
@@ -156,6 +155,8 @@ module.exports = function registerMonkeyMadnessIIQuest(api) {
   const VARBIT_READ_NOTE = 5028; // mm2_read_note: 1 once the scrawled note is read
   const VARBIT_ANTIAS_CLUE = 5030; // mm2_antias_clue: 1 shows the upper tree branch
   const VARBIT_TRACKING_KRUK = 5033; // mm2_tracking_kruk: 1 reveals the trapdoor
+  const VARBIT_OGRE_DEFEATED = 5034; // mm2_ogre_defeated: 1 once Keef is beaten
+  const VARBIT_TROLL_DEFEATED = 5035; // mm2_troll_defeated: 1 once Kob is beaten
   const VARBIT_NIEVE_AT_TREE = 5038; // mm2_nieve_at_tree: 1 shows Nieve 7108
   const VARBIT_LE_SMITH_POS = 5040; // mm2_le_smith_pos: 1-4 show Le Smith 6806
   const VARBIT_FOUND_HANDKERCHIEF = 5039; // 1 tree branch, 2 found
@@ -531,6 +532,21 @@ const CRASH_OUTSIDE = new Location(2026, 5611, 0); // where the cavern's entranc
   // Small helpers
   // ==========================================================================
 
+  /** Saved stage -> mm2_progress as live sends it; a stage not listed is the same in both. */
+  const LIVE_STAGES = new Map([
+    [STAGE_HANDKERCHIEF, 5], [STAGE_ANITA, 5], [STAGE_UPSTAIRS, 6], [STAGE_DECRYPTED, 6], [STAGE_BOOK_SHOWN, 6],
+    [STAGE_NOTE_ATTEMPTED, 7], [STAGE_TRANSLATED, 8], [STAGE_KING_TOLD, 9], [STAGE_LORI_ASKED, 9],
+    [STAGE_AUGUSTE_ASKED, 10], [STAGE_CH1_DONE, 15], [STAGE_GARKOR_BRIEFED, 20], [STAGE_AWOWOGEI_ASKED, 25],
+    [STAGE_GARKOR_KRUK, 30], [STAGE_ARCHER_ASKED, 35], [STAGE_KRUK_KILLED, 45], [STAGE_GREE_GREE, 50],
+    [STAGE_AWOWOGEI_AS_KRUK, 55], [STAGE_CH2_DONE, 60], [STAGE_KOB_CHALLENGE, 61], [STAGE_KOB_DEFEATED, 62],
+    [STAGE_KEEF_CHALLENGE, 62], [STAGE_KEEF_DEFEATED, 65], [STAGE_SMITH_HUNT, 66], [STAGE_SMITH_TALKED, 70],
+    [STAGE_PLATFORM, 71], [STAGE_SHIPS_SABOTAGED, 75], [STAGE_GARKOR_LAB, 80], [STAGE_LAB_ARRIVED, 80],
+    [STAGE_LAB_GORILLAS, 95], [STAGE_MUTAGEN_TAKEN, 100], [STAGE_MUTAGEN_CORRUPTED, 105], [STAGE_GARKOR_AFTER_LAB, 110],
+    [STAGE_AWOWOGEI_TOLD, 115], [STAGE_CH3_DONE, 125], [STAGE_KING_TOLD_2, 130], [STAGE_CRASH_GORILLAS, 165],
+    [STAGE_GLOUGH_DEFEATED, 180], [STAGE_ZOOKNOCK_SAVED, 185],
+  ]);
+  const liveStage = (stage) => LIVE_STAGES.get(stage) ?? stage;
+
   function stageOf(player) {
     return quest.getStage(player);
   }
@@ -642,6 +658,8 @@ const CRASH_OUTSIDE = new Location(2026, 5611, 0); // where the cavern's entranc
     sender.sendVarbit(VARBIT_LE_SMITH_POS, stage >= STAGE_SMITH_HUNT && stage < STAGE_COMPLETE ? 1 : 0);
     sender.sendVarbit(VARBIT_KOB_CHALLENGE, stage === STAGE_KOB_CHALLENGE ? 1 : 0);
     sender.sendVarbit(VARBIT_KEEF_CHALLENGE, stage === STAGE_KEEF_CHALLENGE ? 1 : 0);
+    sender.sendVarbit(VARBIT_TROLL_DEFEATED, stage >= STAGE_KOB_DEFEATED ? 1 : 0);
+    sender.sendVarbit(VARBIT_OGRE_DEFEATED, stage >= STAGE_KEEF_DEFEATED ? 1 : 0);
     sender.sendVarbit(VARBIT_FOUND_HANDKERCHIEF, stage >= STAGE_HANDKERCHIEF ? 2 : stage >= STAGE_STARTED ? 1 : 0);
     sender.sendVarbit(VARBIT_ANTIAS_CLUE, stage >= STAGE_ANITA ? 1 : 0);
     sender.sendVarbit(VARBIT_TRACKING_KRUK, stage >= STAGE_ARCHER_ASKED ? 1 : 0);
@@ -2616,6 +2634,7 @@ const CRASH_OUTSIDE = new Location(2026, 5611, 0); // where the cavern's entranc
     name: "Monkey Madness II",
     varpId: 1339,
     varbitId: VARBIT_MM2_PROGRESS,
+    varbitValue: liveStage,
     startedValue: STAGE_STARTED,
     completionValue: STAGE_COMPLETE,
     questPoints: 4,

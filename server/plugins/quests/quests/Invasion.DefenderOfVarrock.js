@@ -23,6 +23,8 @@
  * nothing here moves the player while one is running.
  */
 
+const { died } = require("../../world/Landing");
+
 const OFFSET_X = 704;
 const OFFSET_Y = 1472;
 
@@ -123,6 +125,11 @@ function transition(player, entering) {
       ticks++;
       if (!player.isRegistered()) return void this.stop();
       if (ticks < MOVE_TICKS) return;
+      if (died(player)) {
+        if (entering) fade(player, false);
+        else tint(player, true);
+        return void this.stop();
+      }
       shift(player, entering ? 1 : -1);
       if (entering) {
         tint(player, true);

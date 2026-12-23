@@ -6,6 +6,7 @@
  * (EchoFight.ThermonuclearSmokeDevil.js). No Slayer assignment is required for Echo; the base 93
  * Slayer requirement remains.
  */
+const { died } = require("../../world/Landing");
 const Common = require("./Common.ThermonuclearSmokeDevil");
 const EchoFight = require("./EchoFight.ThermonuclearSmokeDevil");
 const BOSS = "thermonuclear-smoke-devil";
@@ -115,6 +116,7 @@ function enter(session) {
   player.getPacketSender().sendTypedMessage?.(Common.core.ChatType.MESBOX, entry.message);
   after(session, entry.minimapOffTicks, () => player.getPacketSender().sendVarbit?.(MINIMAP_STATE_VARBIT, MINIMAP_OFF));
   after(session, entry.moveTicks, () => {
+    if (died(player)) return end(session);
     session.area.enter(player);
     player.moveTo(Common.location(Common.INSIDE_TILE));
     player.setAttribute(INSIDE_ATTRIBUTE, true);

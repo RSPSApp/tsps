@@ -16,6 +16,7 @@
  *   trial passes and Peer says so.
  */
 const { shutRemoteSupplies } = require("../../interface/RemoteSupplies");
+const { died } = require("../../world/Landing");
 
 module.exports = function attachFremennikTrialsSeer(api, ctx) {
   const { Location, GameObject, ObjectManager, ObjectIdentifiers: O, NpcIdentifiers, Animation, Bank, CacheDefinitions } = api.core;
@@ -578,14 +579,14 @@ module.exports = function attachFremennikTrialsSeer(api, ctx) {
   function climbUp(player) {
     const location = at(player);
     player.performAnimation(new Animation(SEQ_LADDER));
-    ctx.later(player, 1, () => player.moveTo(new Location(location.getX(), location.getY(), PUZZLE_FLOOR)));
+    ctx.later(player, 1, () => died(player) || player.moveTo(new Location(location.getX(), location.getY(), PUZZLE_FLOOR)));
   }
 
   /** Down through an open trapdoor: no animation (1001646 t3206 -> t3207). */
   function climbDown(player) {
     const location = at(player);
     ctx.later(player, 1, () => {
-      if (at(player).getZ() !== PUZZLE_FLOOR) return;
+      if (at(player).getZ() !== PUZZLE_FLOOR || died(player)) return;
       player.moveTo(new Location(location.getX(), location.getY(), 0));
     });
   }

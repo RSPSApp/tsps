@@ -36,6 +36,14 @@ Five public rsprox.com recordings on normal worlds play the quest from the notic
   (f63dde96 t6824 and t6826; in 657b8621 it goes on with the start). A second click during it does nothing (554f05c8 t766).
   No public recording climbs down after the quest: the same climb is inferred.
 - **fixed** Saying Yes to the blockage warning put the wiki stage direction "The player climbs over the blockage." in the chat box. The capture sends nothing.
+- **fixed** Climbing over the blockage moved the player at once. It is a slide from the player's tile to the one
+  two tiles on, (3157,9705) to (3157,9703) or back (exact move, cycles 30 to 100, facing the way of the climb), with
+  sequence 840 delayed 30 cycles and sound 2453 delayed 40, all on one tick, and with the "Yes" (its tick or the next) when the
+  warning is shown: eleven crossings, among them f63dde9689ae49f994b8686b3d13c38a t6842 and t7191,
+  554f05c8cb2a47e583ba6ae4fca47675 t779, t1130 and t1196 (north), 657b862185944d3ca694360fa98f96e1 t562,
+  c5626bac1a624b5ba2c357712bce254c t5687, 1c2f1fe142bd49ffa18ac4313701507b t5203. The player is held for three ticks: `busy`
+  (12393) goes on a tick after the start and off three after it (f63dde96 t6843 and t6845, 554f05c8 t780 and t782,
+  657b8621 t563 and t565, c5626bac t5688 and t5690, 1c2f1fe1 t5204 and t5206). No public recording climbs from x 3156 or after the quest.
 - **open** The optional Ned-shop rope path failed, so rope was supplied as a declared item.
 - **fixed** Foot and Sarah wire values were corrected to match source.
 

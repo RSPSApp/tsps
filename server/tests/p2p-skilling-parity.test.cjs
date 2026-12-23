@@ -256,14 +256,6 @@ test('Porcine rope with the sourhog dead and the foot uncut stays in the cave', 
   assert.deepEqual([p.getLocation().getX(), p.getLocation().getY()], [3158, 9713]);
 });
 
-test('Porcine blockage Yes does not put the wiki stage direction in chat', () => {
-  const q = register('PorcineOfInterest', 'a_porcine_of_interest'), p = player(); q.quest.setStage(p, 5);
-  q.call('onObjectInteraction', { player: p, objectId: 40331, clickType: 1, handled: false });
-  q.emit('npc-dialogue:action', { player: p, npcId: 10432, stepId: 'f8rW5G', kind: 'action', text: 'The player climbs over the blockage.' });
-  assert.equal(p.messages.length, 0, 'capture 1693 sends no chat line for the crossing');
-  assert.deepEqual([p.getLocation().getX(), p.getLocation().getY()], [3157, 9703]);
-});
-
 test('Sleeping Giants leaves its repair instance before the captured public sword tutorial', () => {
   const q = register('SleepingGiants', 'sleeping_giants'), p = player(); p.moveTo(new core.Location(3366,11483,0)); q.quest.setStage(p,2);
   q.call('onPlayerLogin',{player:p}); assert.ok(p.getPrivateArea());

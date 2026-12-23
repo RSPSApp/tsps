@@ -14,6 +14,7 @@ const { PluginManager: PM } = require("../dist/plugins/PluginManager");
 const { Player } = require("../dist/game/entity/impl/player/Player");
 const { PlayerSession } = require("../dist/net/PlayerSession");
 const { PlayerDeathTask } = require("../dist/game/task/impl/PlayerDeath");
+const { WORLD_ZONE_BOUNDARIES } = require("../dist/game/definition/WorldDefinition");
 const { CHARGE_META } = require("../plugins/items/DizanasQuiver.plugin");
 
 const LUMBRIDGE = [3222, 3230];
@@ -135,6 +136,50 @@ test("an unprotected quiver breaks, is mangled or is destroyed by its kind, and 
       assert.equal(Common.lookup(deep).form.repairsTo, repaired);
     }
   }
+});
+
+/** A PvP world until the test ends: its `pvp` zone has no bounds, one boundary over the whole map on every plane. */
+function pvpWorld(t) {
+  const zones = WORLD_ZONE_BOUNDARIES.pvp;
+  const everywhere = [0, 1, 2, 3].map((z) => new core.Boundary(0, 0x3fff, 0, 0x3fff, z));
+  zones.push(...everywhere);
+  t.after(() => { zones.splice(zones.indexOf(everywhere[0]), everywhere.length); });
+}
+
+test("on a PvP world's ground outside the Wilderness an unprotected quiver breaks as below level 20 (Wiki, Items Kept on Death)", (t) => {
+  const kinds = [I.DIZANAS_QUIVER_UNCHARGED_, I.DIZANAS_QUIVER, I.BLESSED_DIZANAS_QUIVER, I.DIZANAS_QUIVER_L_UNCHARGED_,
+    I.DIZANAS_QUIVER_L_, I.BLESSED_DIZANAS_QUIVER_L_, I.DIZANAS_MAX_CAPE, I.DIZANAS_MAX_CAPE_L_];
+  const killed = (tile, id, options) => {
+    const quiver = new core.Item(id, 1);
+    quiver.setMetaValue(CHARGE_META, 1000);
+    const { held, ammo, loot } = die(t, tile, [quiver], options);
+    return { ids: ids(held), charges: held[0]?.getMetaValue(CHARGE_META), ammo, loot };
+  };
+  const shallow = kinds.map((id) => killed(SHALLOW, id));
+  const deep = kinds.map((id) => killed(DEEP, id));
+  const ordinary = kinds.map((id) => killed(LUMBRIDGE, id));
+  pvpWorld(t);
+  assert.deepEqual([core.Wilderness.isInLocation(new core.Location(...LUMBRIDGE, 0)), core.Wilderness.levelAt(...LUMBRIDGE)], [true, 0]);
+  for (const [i, id] of kinds.entries()) {
+    const name = core.CacheDefinitions.getItem(id).name;
+    assert.match(core.CacheDefinitions.getItem(shallow[i].ids[0]).name, /\(broken\)$/, name);
+    assert.ok(shallow[i].loot.some(([item, amount]) => item === I.DRAGON_ARROW && amount === 500), name);
+    assert.deepEqual(killed(LUMBRIDGE, id), shallow[i], `${name}: as at level 11`);
+    // The Wilderness keeps its own levels there, and a kill on the same ground of an ordinary world costs no quiver.
+    assert.deepEqual([killed(SHALLOW, id), killed(DEEP, id)], [shallow[i], deep[i]], `${name}: in the Wilderness`);
+    assert.deepEqual([ordinary[i].ids, ordinary[i].ammo, ordinary[i].loot], [[id], AMMO(), []], `${name}: on an ordinary world`);
+    // Protected, or in a death to no player, it stays whole.
+    for (const options of [{ skulled: false }, { byPlayer: false, skulled: false }]) {
+      const whole = killed(LUMBRIDGE, id, options);
+      assert.deepEqual(whole, { ids: [id], charges: 1000, ammo: AMMO(), loot: [] }, `${name}: ${JSON.stringify(options)}`);
+    }
+  }
+});
+
+test("a death to no player on a PvP world's ground outside the Wilderness sends an unprotected quiver to the grave whole", (t) => {
+  pvpWorld(t);
+  const { victim, held, ammo, loot } = die(t, LUMBRIDGE, [new core.Item(I.DIZANAS_QUIVER, 1)], { byPlayer: false });
+  assert.deepEqual([held.length, graveOf(victim), ammo, loot], [0, [I.DIZANAS_QUIVER], AMMO(), []]);
 });
 
 const LOCKED = () => [I.DIZANAS_QUIVER_L_UNCHARGED_, I.DIZANAS_QUIVER_L_, I.BLESSED_DIZANAS_QUIVER_L_, I.DIZANAS_MAX_CAPE_L_,

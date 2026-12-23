@@ -10,12 +10,15 @@ const { PluginManager: PM } = require("../dist/plugins/PluginManager");
 const { Player } = require("../dist/game/entity/impl/player/Player");
 const { PlayerSession } = require("../dist/net/PlayerSession");
 const { PrayerHandler } = require("../dist/game/content/PrayerHandler");
+const { NpcDefinitionLoader } = require("../dist/game/definition/loader/impl/NpcDefinitionLoader");
+const { NpcDialogue } = require("../dist/game/model/dialogues/entries/impl/NpcDialogue");
 const attach = require("../plugins/modes/deadman/Perks.DeadmanMode");
 
 let core;
 let next = 9700;
 before(async () => {
   await CachePipeline.initialize(path.resolve(__dirname, ".."));
+  new NpcDefinitionLoader().load();
   PM.pluginConfigCache = { "DeadmanMode:enabled": true };
   PM.loadFromDirectory(path.resolve(__dirname, "../plugins"));
   core = PM.getCoreApi();
@@ -46,6 +49,37 @@ test("a Deadman character uses Rigour with 1 Defence; a main character doesn't",
     player.setAttribute("prayer:rigour-unlocked", true);
     PrayerHandler.activatePrayerPrayerId(player, PrayerHandler.RIGOUR);
     assert.equal(PrayerHandler.isActivated(player, PrayerHandler.RIGOUR) === true, expected, profile);
+  }
+});
+
+test("a Deadman character wears a Nightmare staff without the Hitpoints level; a main character doesn't", (t) => {
+  for (const [profile, expected] of [["deadman", true], ["main", false]]) {
+    const player = character(t, profile);
+    const skills = player.getSkillManager();
+    skills.setMaxLevel(core.Skill.HITPOINTS, 10);
+    skills.setMaxLevel(core.Skill.MAGIC, 99);
+    for (const id of [24422, 24423, 24424, 24425]) {
+      assert.equal(core.EquipmentRequirements.meets(player, new core.Item(id).getDefinition()), expected, `${profile} ${id}`);
+    }
+    // Only the Hitpoints requirement goes.
+    skills.setMaxLevel(core.Skill.MAGIC, 1);
+    assert.equal(core.EquipmentRequirements.meets(player, new core.Item(24422).getDefinition()), false);
+  }
+});
+
+test("the Elite Void Knight offers a Deadman character the upgrade without the diary", (t) => {
+  for (const [profile, offered] of [["deadman", true], ["main", false]]) {
+    const player = character(t, profile);
+    const npc = core.NPC.create(5513, new core.Location(3200, 3201, 0));
+    PM.emitNpcInteraction({ player, npc, npcId: npc.getId(), definition: npc.getDefinition(), clickType: 1, handled: false });
+    const lines = [];
+    const manager = player.getDialogueManager();
+    for (let i = 0; i < 10 && manager.isActive(); i++) {
+      const current = manager.getCurrent();
+      if (current instanceof NpcDialogue) lines.push(current.getText());
+      manager.advance();
+    }
+    assert.equal(/Do you wish me to upgrade/.test(lines.join(" ")), offered, `${profile}: ${lines.join(" ")}`);
   }
 });
 

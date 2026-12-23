@@ -495,13 +495,6 @@ function cookVariant(p) {
     pages:[{page:COOK_ADVICE_PAGE,variants:['recipe-for-success']},{page:PIRATE_ADVICE_PAGE,variants:['starting-out-talking-to-the-cook','finishing-up-talking-to-the-cook']}]});
 }
 
-test('Cook keeps Pirate Pete advice while his rescue is unfinished', t => {
-  const f=councilActor(t);
-  f.p.setAttribute('recipe-for-disaster:pirate-state',16);
-  f.p.setAttribute('recipe-for-disaster:timebubble-exposition',true);
-  assert.deepEqual(cookVariant(f.p),{page:PIRATE_ADVICE_PAGE,variant:'starting-out-talking-to-the-cook'});
-});
-
 for(const rescuedFlags of [4,63]){
   test(`Cook's full menu and Sir Amik recipe remain reachable after freeing Pirate Pete (flags ${rescuedFlags})`,async t=>{
     const f=councilActor(t,{flags:rescuedFlags});

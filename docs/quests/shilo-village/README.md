@@ -121,6 +121,8 @@ palm trees' Search, t3972), 2 hillside entrance. The palm trees themselves stay,
 
 ## Not covered
 
+- The tomb exit's "You get a sense that something seems incomplete.": the Wiki lists it under "Unknown condition". The four
+  recordings above leave at stage 14 with Rashiliyia's remains taken, without it, and the server never sends it.
 - Ours: the courtyard mist's and the zombie gas's chances (the capture shows one of each; the Wiki says "a
   chance"); the number of Mosol's undead (1-3: the capture shows three and one); his undead going after 500 ticks;
   "Don't warn me again" being remembered; the crystal's brighter tiers and their distances.

@@ -1,5 +1,5 @@
 {
- "$comment": "Ornament kit transformations transcribed from https://oldschool.runescape.wiki/w/Ornament_kit; whip mixes and reusable cloth removal from https://oldschool.runescape.wiki/w/Volcanic_abyssal_whip and Frozen_abyssal_whip. The Fremennik graceful ornament kit (35027) redesigns one plain graceful piece and is used up (https://oldschool.runescape.wiki/w/Fremennik_graceful_ornament_kit); the cache gives the Fremennik pieces (35039-35056) no Revert option. Applying a kit consumes it and swaps the base item id for the ornamented id. Ancient fabric (34641) turns an imbued god cape, or its Deadman version, into the ancient one for good (https://oldschool.runescape.wiki/w/Ancient_fabric); on a max cape it is plugins/items/data/skillcapes.json's `fabric`. An entry has \"refund\": true where the Wiki page of the ornamented item says dismantling or reverting it returns the kit; the rest are left as they were. \"applies\": false is a form the kit is not used to make (a poisoned, locked, uncharged or restyled one): it only comes apart. \"needle\": true asks for a needle or costume needle both ways. \"attached\" and \"dismantled\" are the boxes shown.",
+ "$comment": "Ornament kit transformations transcribed from https://oldschool.runescape.wiki/w/Ornament_kit; whip mixes and reusable cloth removal from https://oldschool.runescape.wiki/w/Volcanic_abyssal_whip and Frozen_abyssal_whip. The Fremennik graceful ornament kit (35027) redesigns one plain graceful piece and is used up (https://oldschool.runescape.wiki/w/Fremennik_graceful_ornament_kit); the cache gives the Fremennik pieces (35039-35056) no Revert option. Applying a kit consumes it and swaps the base item id for the ornamented id. Ancient fabric (34641) turns an imbued god cape, or its Deadman version, into the ancient one for good (https://oldschool.runescape.wiki/w/Ancient_fabric); on a max cape it is plugins/items/data/skillcapes.json's `fabric`. An entry has \"refund\": true where the Wiki page of the ornamented item says dismantling or reverting it returns the kit; the rest are left as they were. \"applies\": false is a form the kit is not used to make (a poisoned, locked, uncharged or restyled one): it only comes apart. \"needle\": true asks for a needle or costume needle both ways. \"hood\" is a max cape's hood, which the kit needs in the inventory and turns into the ornamented one's. \"revertable\": false is one without a Dismantle option; with \"refund\" its kit still comes off in a death to a player. \"attached\" and \"dismantled\" are the boxes shown.",
  "source": "https://oldschool.runescape.wiki/w/Ornament_kit",
  "kits": [
   {
@@ -830,8 +830,10 @@
    "result": 27363,
    "name": "Masori crafting kit",
    "refund": true,
-   "applies": false,
-   "revertable": false
+   "revertable": false,
+   "needle": true,
+   "hood": { "base": 21900, "result": 27366 },
+   "attached": "You carefully thread the pieces of crocodile skin into the assembler and over time work the undead dragon, chicken thing into colours more suiting Masori equipment."
   },
   {
    "kit": 25742,

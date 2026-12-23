@@ -131,15 +131,21 @@ function canFight(attacker, target, house) {
   return a || b ? sameFight(a, b) : null;
 }
 
-/** onPlayerBeforeDeath: losing a ring fight puts the player outside it, healed, with their items. */
+/**
+ * onPlayerBeforeDeath: losing a ring fight puts the player outside it, healed, with their items. The Wiki counts a
+ * death in the combat room as one in the house (Player-owned house), so "player:died" is told as for any other there,
+ * once healed (they may be saved with it) and still in the ring.
+ */
 function beatenInRing(event) {
   const player = event.player;
   const house = House.houseFor(player);
   const fight = house && fightTileOf(house, player);
   if (!fight) return;
   event.preventDeath = true;
-  player.getCombat().reset();
+  const killer = player.getCombat().getKiller?.(false) ?? null;
   player.getSkillManager().setCurrentLevel(Skill.HITPOINTS, player.getSkillManager().getMaxLevel(Skill.HITPOINTS), true);
+  api.emitCustomEvent("player:died", { player, killer, itemsLost: false, area: house });
+  player.getCombat().reset();
   player.moveTo(outsideOf(house, player.getLocation()));
   api.emitCustomEvent("combat:clear-burn", { target: player });
   player.sendMessage("You have been defeated. Better luck next time!");

@@ -76,7 +76,7 @@ How the logout button and a lost connection end a session, and the live OSRS fac
   death: the button is refused with the same line, and a closed connection, a kick, a forced logout or a
   server update stays until the end of that death (`Player.heldByRewards`). The combat hold comes first.
 - It holds the killer, everyone else whose damage counts for the kill and, for a monster in an instance,
-  everyone in that instance (`Task.owes` of `NPCDeathTask` and `PlayerDeathTask`). Bots are not held. A
+  everyone in that instance (`Task.owes` of `NPCDeathTask` and `PlayerDeathTask`), bots included. A
   monster that changes form instead of dying holds nobody.
 - At most **20 ticks**, counted from the first refused click or from joining the removal queue; kills that
   follow one another without a break don't extend it. It ends on the first tick nothing is owed, so a

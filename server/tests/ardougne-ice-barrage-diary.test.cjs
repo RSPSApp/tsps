@@ -174,7 +174,7 @@ test("the real Castle Wars area admits upper-floor players and credits their que
   assert.ok(tasks(caster).has(IceBarrageDiary._test.TASK));
 });
 
-test("lobby, waiting rooms, private areas, bots, NPCs, self-hits, and wrong spells do not count", (t) => {
+test("lobby, waiting rooms, private areas, NPCs, self-hits, and wrong spells do not count", (t) => {
   const { caster, target } = opposingPair(t);
   const [valid] = buildCastHits(caster, target);
   const wrongSpell = core.CombatSpells.ICE_BLITZ.getSpell();
@@ -190,19 +190,6 @@ test("lobby, waiting rooms, private areas, bots, NPCs, self-hits, and wrong spel
   assert.equal(waitingPlayer.getArea(), game.waitingAreas[game.data.TEAM.SARADOMIN]);
   assert.notEqual(lobbyPlayer.getArea(), game.gameArea);
   assert.notEqual(waitingPlayer.getArea(), game.gameArea);
-
-  const botCaster = opposingPair(t, { bot: true });
-  const [botCastHit] = buildCastHits(botCaster.caster, botCaster.target);
-  queueHits([botCastHit]);
-  processImpact(botCastHit);
-  assert.equal(Progress.tierCount(botCaster.caster, diary, "elite"), 0);
-
-  const botTarget = opposingPair(t);
-  botTarget.target.setPlayerBot(true);
-  const [botTargetHit] = buildCastHits(botTarget.caster, botTarget.target);
-  queueHits([botTargetHit]);
-  processImpact(botTargetHit);
-  assert.equal(Progress.tierCount(botTarget.caster, diary, "elite"), 0);
 
   const privateCaster = player(t);
   class TestPrivateArea extends PrivateArea {}
@@ -228,6 +215,18 @@ test("lobby, waiting rooms, private areas, bots, NPCs, self-hits, and wrong spel
   processImpact(selfHits[0]);
   assert.equal(Progress.tierCount(caster, diary, "elite"), 0);
   assert.equal(valid.getTarget(), target);
+});
+
+test("a bot is a player: a hit on one counts, and so does a bot's own hit", (t) => {
+  for (const [casterIsBot, targetIsBot] of [[false, true], [true, false], [true, true]]) {
+    const { caster, target } = opposingPair(t);
+    caster.setPlayerBot(casterIsBot);
+    target.setPlayerBot(targetIsBot);
+    const [hit] = buildCastHits(caster, target);
+    queueHits([hit]);
+    processImpact(hit);
+    assert.ok(tasks(caster).has(IceBarrageDiary._test.TASK), `caster bot ${casterIsBot}, target bot ${targetIsBot}`);
+  }
 });
 
 test("a secondary barrage impact does not stand in for the primary cast target", (t) => {

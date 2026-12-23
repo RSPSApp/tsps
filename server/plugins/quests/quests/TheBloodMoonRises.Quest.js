@@ -702,6 +702,8 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
   const FIRST_BLOOD_SAFE_TILE_GRAPHIC = Object.freeze({ left: 3896, right: 3897 });
   const DRAKAN_ENCOUNTER_COMPLETE = "quest.the_blood_moon_rises.drakan-defeated";
   const DRAKAN_DEATH_CONFIRMED = "quest.the_blood_moon_rises.drakan-death-confirmed";
+  /** The player's hands were full when Lowerniel dropped the Sunspear: Efaritay has it for them after the quest. */
+  const SUNSPEAR_OWED = "quest.the_blood_moon_rises.sunspear-owed";
   const FINAL_NATIVE_STAGE_ATTRIBUTE = "quest.the_blood_moon_rises.final-native-stage";
   const DRAKAN_SUPPLY_ATTRIBUTE = "quest.the_blood_moon_rises.final-drakan-supplies";
   const FIRST_BLOOD_DEFEATED_ATTRIBUTE = "quest.the_blood_moon_rises.first-blood-defeated";
@@ -1226,16 +1228,18 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
   }
 
   class DrakanEncounterArea extends PrivateArea {
-    constructor(owner, mode = "final") {
+    constructor(owner, mode = "final", player = null) {
       super([mode === "first-blood"
         ? new Boundary(FIRST_BLOOD_ARENA.minX, FIRST_BLOOD_ARENA.maxX,
           FIRST_BLOOD_ARENA.minY, FIRST_BLOOD_ARENA.maxY, FIRST_BLOOD_ARENA.z)
         : new Boundary(2495, 2514, 7823, 7853, 3)]);
       this.owner = owner;
       this.mode = mode;
+      this.player = player;
     }
     isMulti() { return true; }
     canAttack(attacker, target) {
+      if (firstBloodEscapeDue(this.player)) return false; // Vanescula has him bound: nobody fights on
       const attackerHere = attacker?.getArea?.() === this;
       const targetHere = target?.getArea?.() === this;
       if (attackerHere || targetHere) return attackerHere && targetHere;
@@ -1266,8 +1270,10 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
           const hunt = player.getAttribute(HUNT_ATTRIBUTE) ?? {};
           player.setAttribute(HUNT_ATTRIBUTE, { ...hunt, firstBloodThresholdReached: true, nativeStage: 92 });
           player.getPacketSender()?.sendVarbit?.(15464, 92);
-          startTranscript(api, player, mobile.getId(), PAGE,
-            "blood-hunt-after-dealing-enough-damage-to-lowerniel");
+          // A blow already on its way would close the talk.
+          player.getCombat?.()?.getHitQueue?.()?.clear?.();
+          player.getCombat?.()?.reset?.();
+          playFirstBloodEscape(player);
           return;
         }
         this.processFirstBloodLunges(fight, player, mobile, now);
@@ -1898,7 +1904,7 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
       player.getAttribute(FIRST_BLOOD_DEFEATED_ATTRIBUTE)) return false;
     const existing = player.getAttribute(FIRST_BLOOD_AREA_ATTRIBUTE);
     if (existing && existing.isDestroyed?.() !== true) return true;
-    const area = new DrakanEncounterArea(player.getUsername?.(), "first-blood");
+    const area = new DrakanEncounterArea(player.getUsername?.(), "first-blood", player);
     const boss = api.spawnNpc({ id: NpcIdentifiers.LOWERNIEL_DRAKAN_20,
       x: 2710, y: 7840, z: 0, wanderRadius: 0, owner: player, ownerOnly: true });
     if (!boss) {
@@ -1934,6 +1940,7 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
     const area = player?.getAttribute(FIRST_BLOOD_AREA_ATTRIBUTE);
     const fight = area && drakanEncounters.get(area);
     if (!fight || fight.mode !== "first-blood") {
+      if (area && player.getArea?.() === area) area.leave(player, false); // the talk alone, after a login
       if (player) player.setAttribute(FIRST_BLOOD_AREA_ATTRIBUTE, null);
       return;
     }
@@ -1944,13 +1951,41 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
     player.setAttribute(FIRST_BLOOD_AREA_ATTRIBUTE, null);
   }
 
+  /** Lowerniel is hurt enough and bound, and the group has not fled into the forest yet. */
+  function firstBloodEscapeDue(player) {
+    if (!player || stage(player) !== STAGE.BLOOD_HUNT) return false;
+    const hunt = player.getAttribute(HUNT_ATTRIBUTE) ?? {};
+    return Boolean(hunt.firstBloodThresholdReached) && !hunt.firstBloodDefeated;
+  }
+
+  /** "Now's our chance!": the only way on, so it opens again whenever it closes before its last line. */
+  function playFirstBloodEscape(player) {
+    if (!firstBloodEscapeDue(player) || player.getDialogueManager?.()?.isActive?.()) return;
+    startTranscript(api, player, NpcIdentifiers.LOWERNIEL_DRAKAN_2, PAGE, "blood-hunt-after-dealing-enough-damage-to-lowerniel");
+  }
+
+  function processFirstBloodEscape({ player }) {
+    if (firstBloodEscapeDue(player) && player.getHitpoints() > 0 && isInVampyriumRealm(player)) playFirstBloodEscape(player);
+  }
+
+  /** After a login in the arena's woods the talk gets the arena back, out of the feral vyres' reach (live plays it as a cutscene). */
+  function enterFirstBloodEscape(player) {
+    const { x, y, z } = eventTile({ location: player.getLocation() }), arena = FIRST_BLOOD_ARENA;
+    const existing = player.getAttribute(FIRST_BLOOD_AREA_ATTRIBUTE);
+    if (z !== arena.z || x < arena.minX || x > arena.maxX || y < arena.minY || y > arena.maxY ||
+      (existing && existing.isDestroyed?.() !== true)) return;
+    const area = new DrakanEncounterArea(player.getUsername?.(), "first-blood", player);
+    area.enter(player);
+    player.setAttribute(FIRST_BLOOD_AREA_ATTRIBUTE, area);
+  }
+
   function recoverFirstBloodEncounter({ player }) {
     if (!player || stage(player) !== STAGE.BLOOD_HUNT) return;
     const hunt = player.getAttribute(HUNT_ATTRIBUTE) ?? {};
     if (hunt.firstBloodThresholdReached) {
       if (!hunt.firstBloodDefeated) {
-        startTranscript(api, player, NpcIdentifiers.LOWERNIEL_DRAKAN_2,
-          PAGE, "blood-hunt-after-dealing-enough-damage-to-lowerniel");
+        enterFirstBloodEscape(player);
+        playFirstBloodEscape(player);
       } else if (sotfaForest.resume(player)) {
         return;
       } else if (!hunt.firstBloodFleeDialogueComplete) {
@@ -4095,7 +4130,7 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
     const name = String(event?.definition?.getName?.() ?? "").toLowerCase();
     const objectId = event?.definition?.id ?? event?.objectId;
     const atShrine = [[3168, 7707], [3168, 7713]].some(([sx, sy]) => x === sx && y === sy && z === 0);
-    if (!player || stage(player) !== STAGE.SLEPE || !slepeStory(player).refineryComplete ||
+    if (!player || stage(player) < STAGE.SLEPE || !slepeStory(player).refineryComplete ||
       !atShrine || (objectId !== 61225 && objectId !== 61226 && name !== "shrine") ||
       String(event?.option ?? "").toLowerCase() !== "pray-to") return false;
     event.handled = true;
@@ -5998,8 +6033,9 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
       enterPortal(player, CASTLE_VAMPYRIUM_FINISHED_ARRIVAL);
       return true;
     }
-    if (currentStage < STAGE.SLEPE || currentStage > STAGE.SIEGE ||
-      !slepeStory(player).refineryComplete || !player.getAttribute(CASTLE_SHRINE_ATTRIBUTE)) return false;
+    // The shrine only unlocks the medallion's teleport: a player who never prayed there walks back to this portal
+    // through the tomb (the Wiki: "If you didn't already unlock the Castle Drakan teleport, you must return the same way").
+    if (currentStage < STAGE.SLEPE || currentStage > STAGE.SIEGE || !slepeStory(player).refineryComplete) return false;
     event.handled = true;
     if (currentStage === STAGE.SLEPE) {
       advance(player, STAGE.CASTLE);
@@ -6421,14 +6457,13 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
       (player.getAttribute(DRAKAN_ENCOUNTER_COMPLETE) || player.getAttribute(DRAKAN_DEATH_CONFIRMED) ||
         finalDrakanFight?.deathConfirmed)) {
       const inventory = player.getInventory();
-      if (!hasItem(player, ItemIdentifiers.SUNSPEAR) && !hasRoom(inventory, ItemIdentifiers.SUNSPEAR)) {
-        event.handled = true;
-        player.sendMessage("Make room in your inventory to take the Sunspear from Lowerniel's body.");
-        event.end = true;
-        return;
-      }
-      if (!hasItem(player, ItemIdentifiers.SUNSPEAR)) inventory.adds(ItemIdentifiers.SUNSPEAR, 1);
       event.handled = true;
+      if (!hasItem(player, ItemIdentifiers.SUNSPEAR)) {
+        // The ending goes on without room for it (the Wiki's changes, 8 July 2026: "Players who completed the quest with a full
+        // inventory can now claim a free sunspear from Efaritay Hallow").
+        if (!hasRoom(inventory, ItemIdentifiers.SUNSPEAR)) { player.setAttribute(SUNSPEAR_OWED, true); return; }
+        inventory.adds(ItemIdentifiers.SUNSPEAR, 1);
+      }
       event.box = { items: [ItemIdentifiers.SUNSPEAR] };
     }
     if (event.stepId === "HNA3XS" &&
@@ -6560,7 +6595,8 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
         return;
       }
     }
-    if (event.option === "Lead the way." && stage(player) === STAGE.SLEPE &&
+    // Either answer opens the tomb; only "Lead the way." goes on to the step (y37Yph) that takes the player there.
+    if (["Lead the way.", "I'll make my own way there."].includes(event.option) && stage(player) === STAGE.SLEPE &&
       player.getAttribute(SLEPE_STORY_ATTRIBUTE)?.writingsRead) {
       const story = player.getAttribute(SLEPE_STORY_ATTRIBUTE) ?? {};
       player.setAttribute(SLEPE_STORY_ATTRIBUTE, { ...story, tombRouteStarted: true });
@@ -7118,6 +7154,21 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
     return [greeting, { player: "Hey, Ivan." }, { ...menu, options }];
   }
 
+  /** The Sunspear a full inventory left behind. The Wiki has no words for it: these are the tome of experience's, ours for the spear. */
+  function claimSunspear(event) {
+    const { player } = event;
+    if (!player.getAttribute(SUNSPEAR_OWED)) return false;
+    if (!hasRoom(player.getInventory(), ItemIdentifiers.SUNSPEAR)) {
+      player.sendMessage("You need an empty inventory slot to take the Sunspear from Efaritay.");
+      return false;
+    }
+    player.setAttribute(SUNSPEAR_OWED, null);
+    player.getInventory().adds(ItemIdentifiers.SUNSPEAR, 1);
+    event.handled = true;
+    return startTranscript(api, player, event.npcId, TOME_RECLAIM_PAGE, TOME_RECLAIM_VARIANT, () => [
+      { npc: "I have the Sunspear here for you, [player name]. Use it well." }, { player: "Thank you." }]);
+  }
+
   function talkQuestNpc(event) {
     const player = event?.player;
     if (!player) return false;
@@ -7136,7 +7187,7 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
       event.handled = true;
       return true;
     }
-    if (quest.isComplete(player)) return false;
+    if (quest.isComplete(player)) return npcName === "efaritay hallow" && claimSunspear(event);
     if (stage(player) === STAGE.RETURNED && npcName === "ivan strom") {
       event.handled = true;
       return startTranscript(api, player, event.npcId, PAGE, "starting-out-back-at-the-hideout");
@@ -9240,6 +9291,7 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
   api.onPlayerProcess(processSlepeIvan);
   api.onPlayerProcess(processSlepeManor);
   api.onPlayerProcess(processSlepeProgress);
+  api.onPlayerProcess(processFirstBloodEscape);
   api.onPlayerProcess(processCastleDialogueTransition);
   api.onPlayerMapSquareChange(syncCastleLobbyFloorOnMapSquareChange);
   api.onPlayerLogin(handleSiegeLogin);
@@ -9310,6 +9362,7 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
   api.persistAttribute(WYRD_CUTSCENE_ATTRIBUTE);
   api.persistAttribute(DRAKAN_ENCOUNTER_COMPLETE);
   api.persistAttribute(DRAKAN_DEATH_CONFIRMED);
+  api.persistAttribute(SUNSPEAR_OWED);
   api.persistAttribute(FINAL_NATIVE_STAGE_ATTRIBUTE);
   api.persistAttribute(FINAL_PORTAL_OPEN_ATTRIBUTE);
   api.persistAttribute(FINAL_PORTAL_USED_ATTRIBUTE);

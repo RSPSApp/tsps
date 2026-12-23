@@ -167,3 +167,32 @@ test("the cave beside the hideout leads back to the refinery at every step", asy
     assert.equal(at(f), "3117,7472,2", phase);
   }
 });
+
+// The transcript lets the player walk: "I'll make my own way there." - "Fair enough. Just let us know if you change your mind."
+test("\"I'll make my own way there.\" opens Ivandis' tomb without moving the player, and Ivan still leads the way later", async (t) => {
+  const { NpcIdentifiers: N, Location } = h.core;
+  const TOMB = [3505, 9857], TEMPLE = [3415, 3488, 1];
+  const story = `${Q}slepe-story`, progress = "the-blood-moon-rises:refinery-progress";
+  const f = h.actor(t, { at: TEMPLE, stage: 30, attributes: { [story]: { manorComplete: true, journalGiven: true, journalRead: true,
+    monksRequested: true, monksBattleStarted: true, monksCleared: true, upstairsTalked: true, booksPlaced: true, writingsGiven: true, writingsRead: true } } });
+  h.PM.emitPlayerProcess({ player: f.player });
+  h.ticks(f, 2);
+  const ivan = () => own(f, N.IVAN_STROM_4);
+  assert.ok(ivan(), "Ivan is upstairs");
+  const answer = async (text) => h.converse(f, () => h.talk(f, ivan()), [text]);
+  const blockage = () => {
+    const object = h.core.MapObjects.getObjectsAt(new Location(...TOMB, 0), null).find((o) => o.getType() === 10);
+    return h.core.ObjectDefinition.forPlayer(object.getId(), f.player)?.getInteractions?.()?.[0] ?? null;
+  };
+  const lines = await answer("I'll make my own way there.");
+  assert.equal(lines.at(-1), "Veliaf Hurtz: Fair enough. Just let us know if you change your mind.");
+  assert.equal(at(f), "3416,3487,1", "nobody is moved: still beside Ivan");
+  assert.equal(f.player.getAttribute(progress)?.phase, "route");
+
+  await h.converse(f, () => h.talk(f, ivan()), ["Lead the way."]);
+  assert.equal(at(f), "3507,9860,0", "a change of mind is taken there");
+
+  h.ticks(f, 2);
+  assert.equal(f.player.getAttribute(progress).phase, "tomb");
+  assert.equal(String(blockage()).toLowerCase(), "investigate");
+});

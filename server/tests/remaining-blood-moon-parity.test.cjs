@@ -2191,7 +2191,8 @@ test('a full inventory keeps the Sunspear and the amitire leaves to be taken, no
   const restore = fillUp(p);
   const spear = { player: p, stepId: 'YweyKw', handled: false };
   h.emit('npc-dialogue:action', spear);
-  assert.equal(spear.end, true, 'the Sunspear step stops for room rather than going on without it');
+  assert.notEqual(spear.end, true, 'the ending goes on (the Wiki: Efaritay has it for them afterwards)');
+  assert.equal(p.attrs.get('quest.the_blood_moon_rises.sunspear-owed'), true);
   restore();
   const again = { player: p, stepId: 'YweyKw', handled: false };
   h.emit('npc-dialogue:action', again);

@@ -174,7 +174,24 @@ module.exports = function registerMountainDaughterQuest(api) {
   const PASSAGE_DEAD_TREE_OBJECT_ID = ObjectIdentifiers.DEAD_TREE_20; // 5904
   const PASSAGE_TREE_STUMP_OBJECT_ID = ObjectIdentifiers.TREE_STUMP_28; // 5905
   const PASSAGE_TREE_RESPAWN_TICKS = 11; // rsprox 105827: stump t23482, tree back t23493
-  const MUD_OBJECT_ID = ObjectIdentifiers.MUD_2; // 5883, "Dig-up"
+  /** The pond's mud and the roots along its edge, which the Wiki's guide and Quest Helper send players to. */
+  const MUD_OBJECT_IDS = new Set([
+    ObjectIdentifiers.MUD_2, // 5883, "Dig-up"
+    ObjectIdentifiers.ROOTS_22, // 5885, "Dig-below"
+  ]);
+  /** The two flaps of the southern tent, where the Ancient Rock stands: "Go-through", in the wall on their tile's edge. Each with its open form. */
+  const TENT_DOORS = new Map([
+    [ObjectIdentifiers.TENT_DOOR_6, 5892], // 5891, mdaughter_rocktent_door(_open)
+    [ObjectIdentifiers.TENT_DOOR_7, 5894], // 5893, mdaughter_rocktent_doorl, mdaughter_rocktent_door_openl
+  ]);
+  const TENT_DOOR_X = { [ObjectIdentifiers.TENT_DOOR_6]: 2799, [ObjectIdentifiers.TENT_DOOR_7]: 2800 };
+  const TENT_GUARD_NPC_ID = 1371; // the camp's Guard
+  const LEAVE_TENT_STEP = "leave-tent";
+  const IGNORE_CLIPPING_FLAG = "movement:ignore-clipping"; // MovementQueue.IGNORE_CLIPPING_FLAG
+  /** The flap a player is on the way out through, while the guard talks. */
+  const leavingTent = new WeakMap();
+  /** The tile past a wall object, by its facing. */
+  const WALL_SIDES = [[-1, 0], [0, 1], [1, 0], [0, -1]];
   const ANCIENT_ROCK_OBJECT_ID = ObjectIdentifiers.ANCIENT_ROCK; // 5895
   const SHINING_POOL_OBJECT_IDS = new Set([
     ObjectIdentifiers.SHINING_POOL, // 5855
@@ -825,6 +842,13 @@ module.exports = function registerMountainDaughterQuest(api) {
         if (has(player, WHITE_PEARL_ITEM_ID)) player.getInventory().deleteNumber(WHITE_PEARL_ITEM_ID, 1);
         if (!has(player, WHITE_PEARL_SEED_ITEM_ID)) give(player, WHITE_PEARL_SEED_ITEM_ID);
         return;
+      case LEAVE_TENT_STEP: {
+        const flap = leavingTent.get(player);
+        leavingTent.delete(player);
+        event.handled = true;
+        if (flap && stillAt(player, flap.getLocation())) walkThroughTentDoor(player, flap);
+        return;
+      }
       case "TSkyF9":
         if (!has(player, HALF_A_ROCK_ITEM_ID)) {
           give(player, HALF_A_ROCK_ITEM_ID);
@@ -1071,13 +1095,46 @@ module.exports = function registerMountainDaughterQuest(api) {
   }
 
   function digMud(event) {
-    const { player, objectId } = event;
-    if (objectId !== MUD_OBJECT_ID) return;
+    const { player } = event;
     event.handled = true;
     if (has(player, MUD_ITEM_ID)) return;
     animate(player, CROUCH_SEQ);
     playVariant(player, SCENERY_SPEAKER_NPC_ID, "crisis-the-shining-pool-gathering-the-mud");
     give(player, MUD_ITEM_ID);
+  }
+
+  /**
+   * The southern tent's flaps (rsprox.com 53fafec2fb674c3eb73e5a90199f92af t21642-t21645). On the way out with half the rock
+   * the guard asks about it first (a35486c48f65468fb04055209e28f1aa t1283-t1297).
+   */
+  function goThroughTentDoor(event) {
+    const { player, object } = event;
+    event.handled = true;
+    const inside = stillAt(player, object.getLocation());
+    if (inside && has(player, HALF_A_ROCK_ITEM_ID)) {
+      leavingTent.set(player, object);
+      startTranscript(api, player, TENT_GUARD_NPC_ID, PAGE, "making-peace-exiting-tent-with-half-a-rock",
+        (steps) => [...steps, { type: "action", id: LEAVE_TENT_STEP }]);
+      return;
+    }
+    if (!inside) player.sendMessage("You go into the peculiar looking tent.");
+    walkThroughTentDoor(player, object);
+  }
+
+  /** Both flaps are drawn open for two ticks while the player walks to the other side. */
+  function walkThroughTentDoor(player, flap) {
+    const door = flap.getLocation(), [dx, dy] = WALL_SIDES[flap.getFace()], sender = player.getPacketSender();
+    const flaps = [...TENT_DOORS].map(([shut, open]) => ({ open, shut: MapObjects.get(shut, new Location(TENT_DOOR_X[shut], door.getY(), door.getZ())) }))
+      .filter((row) => row.shut);
+    for (const { open, shut } of flaps) sender.sendObject(new GameObject(open, shut.getLocation(), shut.getType(), shut.getFace(), null));
+    const had = player.hasFlag(IGNORE_CLIPPING_FLAG);
+    player.setFlag(IGNORE_CLIPPING_FLAG, true);
+    player.getMovementQueue().reset().addSteps(stillAt(player, door)
+      ? new Location(door.getX() + dx, door.getY() + dy, door.getZ()) : door.clone());
+    later(player, 2, () => {
+      if (!had) player.removeFlag(IGNORE_CLIPPING_FLAG);
+      for (const { shut } of flaps) sender.sendObject(shut);
+    });
   }
 
   function climbTallTree(event) {
@@ -1259,7 +1316,9 @@ module.exports = function registerMountainDaughterQuest(api) {
     if (objectId !== ANCIENT_ROCK_OBJECT_ID || !isPickaxe(itemId)) return;
     event.handled = true;
     if (relationsOf(player) < 30) return;
-    playVariant(player, SCENERY_SPEAKER_NPC_ID, "making-peace-removing-the-half-a-rock-from-the-ancient-rock");
+    // The variant opens with the tent's own message, which the flaps send.
+    startTranscript(api, player, SCENERY_SPEAKER_NPC_ID, PAGE, "making-peace-removing-the-half-a-rock-from-the-ancient-rock",
+      (steps) => steps.filter((step) => step.id !== "-7YAok"));
   }
 
   function pickThornyBush(event) {
@@ -1360,7 +1419,8 @@ module.exports = function registerMountainDaughterQuest(api) {
     if (objectId === TALL_TREE_OBJECT_ID) return climbTallTree(event);
     if (objectId === CLUMP_OF_ROCKS_OBJECT_ID) return jumpAcrossClump(event);
     if (objectId === FLAT_STONE_RETURN_OBJECT_ID) return jumpFlatStone(event);
-    if (objectId === MUD_OBJECT_ID) return digMud(event);
+    if (MUD_OBJECT_IDS.has(objectId)) return digMud(event);
+    if (TENT_DOORS.has(objectId)) return goThroughTentDoor(event);
     if (SHINING_POOL_OBJECT_IDS.has(objectId)) return listenToShiningPool(event);
     if (objectId === THORNY_BUSHES_OBJECT_ID) return pickThornyBush(event);
     if (objectId === CAVE_ENTRANCE_OBJECT_ID) return enterCave(event);

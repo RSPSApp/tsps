@@ -30,6 +30,22 @@ test("questStates: the quest list's state and the overview's requirements, from 
   assert.equal(result.points, 1, "Cook's Assistant's quest point");
 });
 
+test("openQuestJournal: the quest list's Read journal, by the quest's name, until its words are on screen", async (t) => {
+  const bot = await scenario(t, { at: [3222, 3218, 0], quests: { "Cook's Assistant": 1 } });
+  const { result } = await bot.run(async (sdk) => {
+    const journal = sdk.data.cache.interface("questjournal");
+    const opened = await sdk.client.actions.openQuestJournal("Cook's Assistant");
+    const open = sdk.client.read.isInterfaceOpen(journal);
+    const unknown = await sdk.client.actions.openQuestJournal("Cook's Holiday");
+    return { opened, open, unknown };
+  }, { maxTicks: 20 });
+  assert.equal(result.opened.success, true, JSON.stringify(result.opened));
+  assert.equal(result.open, true);
+  assert.ok(result.opened.lines.some((line) => /flour|milk|egg/i.test(line)), JSON.stringify(result.opened.lines));
+  assert.ok(result.opened.lines.every((line) => !/[<>]/.test(line)), "the words without their colours");
+  assert.equal(result.unknown.reason, "not_found");
+});
+
 test("diaryStates: tier counts, complete and claimed from the diary varbits; the journal's task texts", async (t) => {
   const bot = await scenario(t, { at: [3222, 3218, 0] });
   bot.sdk.client.read.getPlayer();

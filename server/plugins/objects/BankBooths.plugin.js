@@ -147,7 +147,8 @@ const banksForItems = (event, definition) => BANK_OBJECT_NAMES.has(definition?.g
  */
 function refuseWhereClosed(api, event) {
   const definition = event.object ? event.object.getDefinition?.() : event.definition ?? event.target?.getDefinition?.();
-  if (!banksForItems(event, definition)) return;
+  // A booth whose parent has no name (Sophanem's fourth, 27262) is known by its Bank option.
+  if (!banksForItems(event, definition) && !(event.object && definition?.getInteractions?.()?.includes?.("Bank"))) return;
   const request = { player: event.player, object: event.object, objectId: event.objectId, npc: event.target, item: event.item, closed: false, message: null };
   api.emitCustomEvent("bank:booth-closed", request);
   if (!request.closed) return;

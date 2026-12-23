@@ -167,12 +167,12 @@ const itemKinds = () => {
     banknotes: [core.ItemDefinition.forId(COPPER_ORE).getNoteId(), 3], "a fish crate": [BLUEFIN_CRATE, 1], "a plain item": [COPPER_ORE, 1] };
 };
 /** Uses the item on a booth (20325) or on a banker (3888): what the player holds after it, and what they were shown. */
-async function useAtBank(t, stage, [id, amount], onBanker) {
+async function useAtBank(t, stage, [id, amount], onBanker, booth = { id: 20325, x: 2799 }) {
   const f = actor(t, [2799, 5168, 0]);
   quest().setStage(f.player, stage);
   const inventory = f.player.getInventory();
   inventory.adds(id, amount);
-  let target = { kind: "loc", id: 20325, x: 2799, y: 5170 };
+  let target = { kind: "loc", id: booth.id, x: booth.x, y: 5170 };
   if (onBanker) {
     const banker = core.NPC.create(3888, new core.Location(2799, 5169, 0));
     core.World.getNpcs().add(banker);
@@ -204,6 +204,16 @@ test("nor does it take or exchange an item used on a booth or a banker until the
   }
 });
 
+test("nor the fourth booth, whose parent has no name", async (t) => {
+  const fourth = { id: 27262, x: 2801 };
+  const { COINS, COPPER_ORE } = core.ItemIdentifiers;
+  for (const item of [[COINS, 5000], [COPPER_ORE, 1]]) {
+    for (const stage of [0, 40]) {
+      assert.deepEqual(await useAtBank(t, stage, item, false, fourth), { refused: 1, kept: true, asked: false }, `contact ${stage}`);
+    }
+    assert.equal((await useAtBank(t, quest().completionValue, item, false, fourth)).refused, 0, "after the quest");
+  }
+});
 test("nobody is locked in: from the dungeon to the bank's room, and out to the temple", async (t) => {
   for (const stage of [0, 40, 90, 110, 130]) {
     const f = actor(t, DUNGEON);

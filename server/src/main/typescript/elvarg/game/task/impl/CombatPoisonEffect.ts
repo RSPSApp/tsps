@@ -255,6 +255,7 @@ export class CombatPoisonData {
     CombatPoisonData.types.set(ItemIdentifiers.ADAMANT_DAGGER_P_, PoisonType.MILD);
     CombatPoisonData.types.set(ItemIdentifiers.RUNE_DAGGER_P_, PoisonType.MILD);
     CombatPoisonData.types.set(ItemIdentifiers.DRAGON_DAGGER_P_, PoisonType.MILD);
+    CombatPoisonData.types.set(ItemIdentifiers.DRAGON_DAGGER_P_CR_, PoisonType.MILD);
     CombatPoisonData.types.set(ItemIdentifiers.BLACK_DAGGER_P_, PoisonType.MILD);
     CombatPoisonData.types.set(ItemIdentifiers.POISONED_DAGGER_P_, PoisonType.MILD);
     CombatPoisonData.types.set(ItemIdentifiers.BRONZE_SPEAR_P_, PoisonType.MILD);
@@ -264,6 +265,7 @@ export class CombatPoisonData {
     CombatPoisonData.types.set(ItemIdentifiers.ADAMANT_SPEAR_P_, PoisonType.MILD);
     CombatPoisonData.types.set(ItemIdentifiers.RUNE_SPEAR_P_, PoisonType.MILD);
     CombatPoisonData.types.set(ItemIdentifiers.DRAGON_SPEAR_P_, PoisonType.MILD);
+    CombatPoisonData.types.set(ItemIdentifiers.DRAGON_SPEAR_P_CR_, PoisonType.MILD);
     CombatPoisonData.types.set(ItemIdentifiers.BLACK_DART_P_, PoisonType.VERY_WEAK);
     CombatPoisonData.types.set(ItemIdentifiers.BLACK_SPEAR_P_, PoisonType.MILD);
     CombatPoisonData.types.set(ItemIdentifiers.BRONZE_ARROW_P_PLUS_, PoisonType.WEAK);
@@ -325,6 +327,7 @@ export class CombatPoisonData {
     CombatPoisonData.types.set(ItemIdentifiers.ADAMANT_DAGGER_P_PLUS_, PoisonType.EXTRA);
     CombatPoisonData.types.set(ItemIdentifiers.RUNE_DAGGER_P_PLUS_, PoisonType.EXTRA);
     CombatPoisonData.types.set(ItemIdentifiers.DRAGON_DAGGER_P_PLUS_, PoisonType.EXTRA);
+    CombatPoisonData.types.set(ItemIdentifiers.DRAGON_DAGGER_P_CR__3, PoisonType.EXTRA);
     CombatPoisonData.types.set(ItemIdentifiers.BLACK_DAGGER_P_PLUS_, PoisonType.EXTRA);
     CombatPoisonData.types.set(ItemIdentifiers.POISON_DAGGER_P_PLUS_, PoisonType.EXTRA);
     CombatPoisonData.types.set(ItemIdentifiers.IRON_DAGGER_P_PLUS_PLUS_, PoisonType.SUPER);
@@ -334,6 +337,7 @@ export class CombatPoisonData {
     CombatPoisonData.types.set(ItemIdentifiers.ADAMANT_DAGGER_P_PLUS_PLUS_, PoisonType.SUPER);
     CombatPoisonData.types.set(ItemIdentifiers.RUNE_DAGGER_P_PLUS_PLUS_, PoisonType.SUPER);
     CombatPoisonData.types.set(ItemIdentifiers.DRAGON_DAGGER_P_PLUS_PLUS_, PoisonType.SUPER);
+    CombatPoisonData.types.set(ItemIdentifiers.DRAGON_DAGGER_P_CR__5, PoisonType.SUPER);
     CombatPoisonData.types.set(ItemIdentifiers.BLACK_DAGGER_P_PLUS_PLUS_, PoisonType.SUPER);
     CombatPoisonData.types.set(ItemIdentifiers.POISON_DAGGER_P_PLUS_PLUS_, PoisonType.SUPER);
     CombatPoisonData.types.set(ItemIdentifiers.BRONZE_SPEAR_P_PLUS_, PoisonType.EXTRA);
@@ -343,6 +347,7 @@ export class CombatPoisonData {
     CombatPoisonData.types.set(ItemIdentifiers.ADAMANT_SPEAR_P_PLUS_, PoisonType.EXTRA);
     CombatPoisonData.types.set(ItemIdentifiers.RUNE_SPEAR_P_PLUS_, PoisonType.EXTRA);
     CombatPoisonData.types.set(ItemIdentifiers.DRAGON_SPEAR_P_PLUS_, PoisonType.EXTRA);
+    CombatPoisonData.types.set(ItemIdentifiers.DRAGON_SPEAR_P_CR__3, PoisonType.EXTRA);
     CombatPoisonData.types.set(ItemIdentifiers.BRONZE_SPEAR_P_PLUS_PLUS_, PoisonType.SUPER);
     CombatPoisonData.types.set(ItemIdentifiers.IRON_SPEAR_P_PLUS_PLUS_, PoisonType.SUPER);
     CombatPoisonData.types.set(ItemIdentifiers.STEEL_SPEAR_P_PLUS_PLUS_, PoisonType.SUPER);
@@ -350,6 +355,7 @@ export class CombatPoisonData {
     CombatPoisonData.types.set(ItemIdentifiers.ADAMANT_SPEAR_P_PLUS_PLUS_, PoisonType.SUPER);
     CombatPoisonData.types.set(ItemIdentifiers.RUNE_SPEAR_P_PLUS_PLUS_, PoisonType.SUPER);
     CombatPoisonData.types.set(ItemIdentifiers.DRAGON_SPEAR_P_PLUS_PLUS_, PoisonType.SUPER);
+    CombatPoisonData.types.set(ItemIdentifiers.DRAGON_SPEAR_P_CR__5, PoisonType.SUPER);
     CombatPoisonData.types.set(ItemIdentifiers.BLACK_SPEAR_P_PLUS_, PoisonType.EXTRA);
     CombatPoisonData.types.set(ItemIdentifiers.BLACK_SPEAR_P_PLUS_PLUS_, PoisonType.SUPER);
     CombatPoisonData.types.set(ItemIdentifiers.BRONZE_BOLTS_P_PLUS_, PoisonType.WEAK);

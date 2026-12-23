@@ -1,5 +1,5 @@
 /** Desert Treasure II - The Fallen Empire. */
-const { died, landing } = require("../../world/Landing");
+const { died, landing, onTheWay } = require("../../world/Landing");
 
 module.exports = function registerDesertTreasureII(api) {
   const MAX_STACK_AMOUNT = 0x7fffffff;
@@ -3059,6 +3059,7 @@ module.exports = function registerDesertTreasureII(api) {
     const area = p.getAttribute(SUCELLUS_AREA);
     if (!(area instanceof SucellusArea) || area.isDestroyed() || area.enteringAsylum) return;
     area.enteringAsylum = true;
+    const stillComing = onTheWay(p);
     p.getMovementQueue?.().reset?.();
     ghorrock.fadeOut(p);
     nextTicks(p, 2, () => {
@@ -3066,6 +3067,8 @@ module.exports = function registerDesertTreasureII(api) {
       showChapterTitle(p, "Duke Sucellus");
       nextTicks(p, 20, () => {
         area.enteringAsylum = false;
+        // Teleported out or dead meanwhile: nothing more moves them, and the gate plays the scene again.
+        if (!stillComing()) return;
         p.moveTo(area.tile(...SUCELLUS_ARENA_ARRIVAL));
         startSucellusArena(p, area);
         syncNativeProgress(p);

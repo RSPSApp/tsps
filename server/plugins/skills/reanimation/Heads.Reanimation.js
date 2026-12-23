@@ -70,12 +70,18 @@ function lostToPlayer({ item, components }) {
   if (plain !== undefined && components.length === 0) components.push(new core.Item(plain, item.getAmount()));
 }
 
+/** `items:lost-to-pvp-killer` { item, wildernessLevel, lost }: what lostToPlayer drops for them. */
+function answerLostToPvpKiller(query) {
+  if (query.wildernessLevel > 0 && plainOf.has(query.item.getId())) query.lost = true;
+}
+
 function attach(api) {
   core = api.core;
   api.onServerStartup(buildForms);
   api.onCustomEvent("npc-drops:landing", headLands);
   api.onCustomEvent("reanimation:may-cast", mayCastHere);
   api.onCustomEvent("player-death:components", lostToPlayer);
+  api.onCustomEvent("items:lost-to-pvp-killer", answerLostToPvpKiller);
 }
 
 module.exports = { attach, REFUSAL, DROPPED_AT };

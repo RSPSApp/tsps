@@ -681,6 +681,8 @@ export interface PluginPlayerBeforeDeathEvent {
   announce?: boolean;
   /** The line the respawn tick prints instead of "Oh dear, you are dead!" (a safe minigame's own). */
   message?: string;
+  /** Ticks to wait before the death animation instead of PlayerDeathTask.DEATH_DELAY_TICKS (0: the Wintertodt's cold). */
+  delay?: number;
 }
 
 export interface PluginPlayerOptionEvent {

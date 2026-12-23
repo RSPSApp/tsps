@@ -160,9 +160,12 @@ const MELEE_MAX = 26;
  */
 const PIERCE_MAX = 10;
 const WALL_MAX = 12;
-const BLAST_MAX = 26;
-/** Small explode damage (1-12 captured); exact max is an estimate (docs assumption 6). */
-const EXPLODE_MAX = 12;
+/** Each pulse of the Elemental Blast: up to 30 (Wiki); 15 at least (rsprox 3398, 3402). */
+const BLAST_MIN = 15;
+const BLAST_MAX = 30;
+/** An elemental's explosion: 10 at most (Wiki, rsprox 2283); 3 is the lowest recorded, where the Wiki says 8. */
+const EXPLODE_MIN = 3;
+const EXPLODE_MAX = 10;
 /** Ranged accuracy x6 while the titan is out of melee distance (Wiki). */
 const RANGED_ACCURACY_MULTIPLIER = 6;
 /** Elemental spell hit chance = magic accuracy bonus + 30, min 30% (Wiki). */
@@ -470,7 +473,7 @@ module.exports = {
   SAFE_TIMER_NPC_ID, SAFE_TIMER_HEADBAR, SAFE_TIMER_TICKS, STATIC_MELEE_CHANCE, WALK_DELAY_TICKS, WALK_MIN_STEPS, WALK_MAX_STEPS, ARM_TICKS, MINION_SPEED_TICKS, MINION_HITPOINTS, MINION_MAX,
   MINION_FUSE_TICKS, ROW_LIFETIME_TICKS, ROW_SPAWN_TICKS, MINION_SPAWN_TICKS,
   BLAST_FIRE_TICKS, BLAST_PULSE_OFFSETS, BLAST_INTERVALS, FIRST_BLAST_TICKS, BLAST_AREA, TRIO_START_Y,
-  MELEE_MAX, PIERCE_MAX, WALL_MAX, BLAST_MAX, EXPLODE_MAX,
+  MELEE_MAX, PIERCE_MAX, WALL_MAX, BLAST_MIN, BLAST_MAX, EXPLODE_MIN, EXPLODE_MAX,
   RANGED_ACCURACY_MULTIPLIER, ELEMENTAL_HIT_BONUS, ELEMENTAL_HIT_MIN, 
   CLAIM_MESSAGE_TICKS, CLAIM_LOOT_TICKS, CLAIM_DEATH_TICKS, CLAIM_REMOVE_TICKS, CLAIM_SPAWN_TICKS,
   TOTAL_KILLS_VARP, ENTER_WARNING_VARBIT,

@@ -158,6 +158,53 @@ for (const [kind, id, removedAfter] of [["ice", "ICE_MINION_ID", 1], ["fire", "F
   });
 }
 
+// 2283 ticks 1620, 1667 and 1741, 3402 tick 1791 (moved off in the tick between, still hit); 3402 tick 858.
+test("an elemental's explosion hits 3-10 whoever was beside it as it went off, wherever they are when it lands", (t) => {
+  const Minions = require("../plugins/bosses/royaltitans/Minions.RoyalTitans");
+  for (const [from, to, roll, expected] of [[1, 3, 0, 3], [1, 3, 0.99, 10], [2, 1, 0.99, 0]]) {
+    const player = pactsCharacter(t, {});
+    const at = player.getLocation().clone();
+    const minion = new NPC(Shared.ICE_MINION_ID, new core.Location(at.getX() - from, at.getY(), at.getZ()));
+    minion.setAttribute(Shared.MINION_ATTRIBUTE, { group: 1 });
+    const random = Math.random;
+    Math.random = () => roll;
+    try {
+      Shared.later(1, () => Minions.explodeTrio({ players: [player], minions: new Set([minion]) }, minion));
+      core.World.process();
+      player.setLocation(new core.Location(minion.getLocation().getX() + to, at.getY(), at.getZ()));
+      core.World.process();
+      land(player);
+    } finally {
+      Math.random = random;
+    }
+    assert.equal(99 - player.getHitpoints(), expected, `${from} off, then ${to}`);
+  }
+});
+
+test("each pulse of the Elemental Blast hits 15-30, and nothing on the safe tile", (t) => {
+  const Specials = require("../plugins/bosses/royaltitans/Specials.RoyalTitans");
+  const dealt = [];
+  t.mock.method(Shared, "hitPlayer", (titan, player, damage) => dealt.push(damage));
+  const player = pactsCharacter(t, {});
+  const { minX, minY } = Shared.BLAST_AREA;
+  // Outside a fight's instance the lair puts a player out as they enter, so the tile is only read here.
+  let where = null;
+  t.mock.method(player, "getLocation", () => where);
+  const area = { isDestroyed: () => false };
+  const session = { blastId: 1, area, blastSafe: { x: minX, y: minY }, players: [player], minions: new Set() };
+  const random = Math.random;
+  try {
+    for (const [x, roll] of [[minX + 1, 0], [minX + 1, 0.999], [minX, 0.999]]) {
+      where = new core.Location(x, minY, 0);
+      Math.random = () => roll;
+      Specials._test.blastPulse(session, 1, new Set([Shared.BRANDA_ID]));
+    }
+  } finally {
+    Math.random = random;
+  }
+  assert.deepEqual(dealt, [15, 30]);
+});
+
 test("with its titan gone, a wall's damage is still taken, as plain damage", (t) => {
   const player = pactsCharacter(t, {});
   const dead = npcAt(Shared.BRANDA_ID, 600);

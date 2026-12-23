@@ -37,7 +37,7 @@ module.exports = function registerLostCityQuest(api) {
     Animation, Graphic, Sound, TeleportType, TeleportHandler, Task, TaskManager,
     DialogueChainBuilder, NpcDialogue, StatementDialogue, OptionDialogue,
   } = api.core;
-  const { registerQuest, startTranscript } = require("../QuestRuntime");
+  const { registerQuest, startTranscript, questStartMessage } = require("../QuestRuntime");
 
   const PAGE = "Lost City";
 
@@ -114,7 +114,8 @@ module.exports = function registerLostCityQuest(api) {
   /** Owner-only quest NPCs by player, so a repeat chop reuses one and logout/complete reaps it. */
   const spawnedByPlayer = new WeakMap();
 
-  const START_HOOK = "quest:lost-city:start";
+  /** The player's line whose Continue starts the quest, not the "Yes." before it (all nine rsprox.com recordings). */
+  const START_LINE = "So a leprechaun knows where Zanaris is eh?";
 
   /** RSProx 3175 t401/t448: the "me house" chathead plays chatang2. */
   const SHAMUS_ANGRY_EXPRESSION = 615;
@@ -305,12 +306,16 @@ module.exports = function registerLostCityQuest(api) {
     }
   }
 
-  function handleStartHook(event) {
-    const { player, npcId, hook } = event;
-    if (npcId !== WARRIOR_NPC_ID || hook !== START_HOOK) return;
-    if (quest.getStage(player) < STAGE_STARTED) {
+  /** Stage 1 and live's start message come as START_LINE is continued (577cff7c3c554709a8a85bb1017992dc t2003-2004). */
+  function startAfterLine(request) {
+    if (request.playing?.page !== PAGE || request.step.player !== START_LINE) return;
+    const { player, after } = request;
+    request.after = () => {
+      after?.();
+      if (quest.getStage(player) >= STAGE_STARTED) return;
       quest.setStage(player, STAGE_STARTED);
-    }
+      player.sendMessage(questStartMessage(player, "Lost City"));
+    };
   }
 
   function handleTreeSpiritDeath({ killer, npcId, npc }) {
@@ -665,7 +670,7 @@ module.exports = function registerLostCityQuest(api) {
 
   api.onNpcDialogueVariant(selectVariant);
   api.onNpcDialogueCondition(answerCondition);
-  api.onCustomEvent("npc-dialogue:hook", handleStartHook);
+  api.onCustomEvent("npc-dialogue:line", startAfterLine);
   api.onCustomEvent("npc-dialogue:action", handleDialogueAction);
   api.onCustomEvent("ladders:climb", claimEntranaLadder);
   api.onCustomEvent("woodcutting:success", handleWoodcuttingSuccess);

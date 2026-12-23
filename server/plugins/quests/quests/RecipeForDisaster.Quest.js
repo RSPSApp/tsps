@@ -2454,7 +2454,8 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     // With one left Aris says "one council member" (RFD-SirAmikVarze tick 3149).
     const count = (text) => text.replaceAll("[number] council members", left === 1 ? "one council member" : `${left} council members`)
       .replaceAll("[number]", String(left));
-    const finish = () => startTranscript(api, player, npcId, rescue.page, rescue.finish,
+    // The last rescue, whoever it is: nobody is left to count, and Aris restarts time (as finishAroundScroll does).
+    const finish = left === 0 ? () => startAllFreed(player) : () => startTranscript(api, player, npcId, rescue.page, rescue.finish,
       (steps) => JSON.parse(count(JSON.stringify(steps))));
     if (rescue.scroll?.before) {
       finishAroundScroll(player, npcId, rescue, left);

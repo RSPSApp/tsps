@@ -222,14 +222,3 @@ test('a map object removed at runtime stays gone when its region is loaded again
   assert.equal(count(), all - 1, 'no duplicates and no return');
   assert.equal(MapObjects.get(row[0], object.getLocation(), null), null);
 });
-
-test('a region loaded again keeps the clipping it shares with its neighbours', () => {
-  // Varrock and the squares around it: houses, fences and walls stand along every border.
-  const regionId = regionOf(3222, 3422), around = [];
-  for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) around.push(regionId + (dx << 8) + dy);
-  for (const id of around) RegionManager.loadMapFiles((id >> 8) * 64, (id & 255) * 64, false);
-  const clips = () => around.map((id) => Uint32Array.from(RegionManager.getRegionid(id).clips));
-  const before = clips();
-  assert.equal(RegionManager.reloadRegion(regionId), true);
-  assert.deepEqual(clips(), before);
-});

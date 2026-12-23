@@ -264,6 +264,11 @@ function neverKeepLootKey(event) {
   if (LootKeys.isLootKey(event.item)) event.keep = false;
 }
 
+/** For the Items Kept on Death screen: a PvM death removes the keys, a player's kill passes them on. */
+function answerNeverKept(query) {
+  if (!query.playerKill && LootKeys.isLootKey(query.item)) query.neverKept = true;
+}
+
 function queueDrop(event) {
   const state = pending(event.player);
   if (LootKeys.isLootKey(event.item)) {
@@ -602,6 +607,7 @@ module.exports = {
     api.onPlayerDefeated((event) => { warnedAtKeyLimit.delete(event.victim); createLootKey(event); });
     // A key never takes a kept slot: the death drop hands it over, and a kept copy would come back to the victim too.
     api.onShouldKeepItemOnDeath(neverKeepLootKey);
+    api.onCustomEvent("items:never-kept-on-death", answerNeverKept);
     api.onCanBankItem((event) => {
       if (LootKeys.isLootKey(event.item)) {
         event.player.sendMessage("Loot keys cannot be banked.");

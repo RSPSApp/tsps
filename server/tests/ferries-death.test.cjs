@@ -6,7 +6,7 @@ const { before, after, test } = require("node:test");
 const h = require("./quest-capture-harness.cjs");
 
 const RESPAWN = [3222, 3218, 0];
-const DEATH_TICKS = 5;
+const DEATH_TICKS = 7;
 const OVERLAY = (161 << 16) | 1;
 /** The side tabs' slots, combat to music: `sendTabInterface` takes either the slot or its number from 0. */
 const TABS = { first: 76, last: 89 };

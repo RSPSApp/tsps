@@ -335,6 +335,20 @@ test('single-way ground once listed as multi-combat', () => check([
   [1352, 3115, 0, true, 'the Gemstone Crab east mine'],
 ]));
 
+test("each Gryphon Cave is multi-combat in its southern room only", () => check([
+  // Wiki (Gryphon, Gryphon Caves); no source has the edges, so these are tiles well inside each room.
+  [3110, 8850, 0, true, 'north-western cave, southern room'],
+  [3112, 8857, 0, true, 'north-western cave, southern room, by the passages'],
+  [3092, 8870, 0, false, 'north-western cave, western room'],
+  [3117, 8872, 0, false, 'north-western cave, eastern room'], // off in a local recording, x 3117-3125
+  [3125, 8880, 0, false, 'north-western cave, the entrance'], // off in the same recording
+  [3214, 8848, 0, true, 'south-eastern cave, south-western room'],
+  [3219, 8854, 0, true, 'south-eastern cave, south-western room, by the passage'],
+  [3220, 8870, 0, false, 'south-eastern cave, north-western room'],
+  [3240, 8861, 0, false, 'south-eastern cave, eastern room'],
+  [3237, 8882, 0, false, 'south-eastern cave, the entrance'],
+]));
+
 test('the Wilderness is multi-combat only where the captures show it', () => {
   check([
     [3100, 3630, 0, false, 'west of Ferox Enclave'], // off in 136 recordings from here to x 3186

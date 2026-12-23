@@ -86,6 +86,7 @@ export interface PluginPlayerLogoutEvent {
 export type PluginSocialPacketEvent = {
   player: any;
   handled: boolean;
+  // Every text is as typed: "<" and ">" are not escaped, so show it through Misc.escapeTags.
   packet:
     | { type: "clan_chat"; clanType: number; text: string }
     | { type: "clan_channel_action"; action: "kick" | "ban" | "mute"; name: string; value: number }
@@ -94,7 +95,7 @@ export type PluginSocialPacketEvent = {
     | { type: "chat_filter"; publicMode: number; privateMode: number; tradeMode: number }
     | { type: "report_abuse"; name: string; ruleId: number; mute: boolean }
     | { type: "chat"; text: string; messageType: "friends_chat" }
-    // As typed (cut to 80): "<" and ">" are not escaped, so escape them before showing the text.
+    // Cut to 80.
     | { type: "public_chat"; text: string; autoChat: boolean };
 };
 
@@ -681,6 +682,8 @@ export interface PluginPlayerBeforeDeathEvent {
   announce?: boolean;
   /** The line the respawn tick prints instead of "Oh dear, you are dead!" (a safe minigame's own). */
   message?: string;
+  /** Ticks to wait before the death animation instead of PlayerDeathTask.DEATH_DELAY_TICKS (0: the Wintertodt's cold). */
+  delay?: number;
 }
 
 export interface PluginPlayerOptionEvent {
@@ -974,6 +977,10 @@ export interface PluginGroundItemInteractionEvent {
   clickType: number;
   location: { x: number; y: number; z: number };
   handled: boolean;
+  /** A pickup only: "telegrab" when Telekinetic Grab brings the item, which always goes to the inventory. */
+  source?: "pickup" | "telegrab";
+  /** A pickup only: the spell is being cast and nothing is taken yet (onGroundItemPickup's `atCast`). */
+  casting?: boolean;
 }
 
 export interface PluginItemActionEvent {
@@ -1356,7 +1363,12 @@ export interface PluginApi {
     clickType: number,
     handler: (event: PluginGroundItemInteractionEvent) => void | boolean
   ): void;
-  onGroundItemPickup(handler: (event: PluginGroundItemInteractionEvent) => void | boolean): void;
+  /**
+   * An item is about to be taken, by hand or as Telekinetic Grab lands (`event.source`); `event.handled` stops it.
+   * With `atCast` the handler is also asked as the spell is cast (`event.casting`), so a refusal costs no runes: it
+   * then only sets `handled` and says why, or leaves everything as it is.
+   */
+  onGroundItemPickup(handler: (event: PluginGroundItemInteractionEvent) => void | boolean, options?: { atCast?: boolean }): void;
   onItemOnObject(handler: (event: PluginItemOnObjectEvent) => void, filter?: PluginItemUseFilter): void;
   /** Matches exact item and object names. Return false to fall through. */
   onItemOnObject(itemName: string, objectName: string, handler: (event: PluginItemOnObjectEvent) => void | boolean, filter?: PluginItemUseFilter): void;

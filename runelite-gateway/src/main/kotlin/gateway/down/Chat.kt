@@ -44,7 +44,8 @@ class TspsChatMessage(
 
     /**
      * The text with tsps's `<lt>` and `<gt>` turned back into the brackets typed. PLAYER_INFO chat
-     * carries plain text, which the OSRS client escapes itself as it decodes it.
+     * and the private, friends-chat and clan packets carry plain text, which the OSRS client
+     * escapes itself as it decodes it.
      */
     val plainText: String get() = ESCAPED_BRACKET.replace(text) { if (it.value == "<lt>") "<" else ">" }
 

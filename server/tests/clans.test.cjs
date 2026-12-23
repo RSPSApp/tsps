@@ -248,6 +248,7 @@ beforeEach(() => {
       GameConstants: { PLAYER_PERSISTENCE: { flush: async () => {} } },
       PlayerRights,
       ItemIdentifiers: require('../dist/util/ItemIdentifiers').ItemIdentifiers,
+      Misc: require('../dist/util/Misc').Misc,
       NpcIdentifiers: require('../dist/util/NpcIdentifiers').NpcIdentifiers,
       Skill: { values: () => [{ id: 0 }, { id: 1 }] },
       CacheDefinitions: {
@@ -462,6 +463,24 @@ test('a clan line never starts with "|", which marks a Group Ironman group\'s li
     .toString('latin1')]);
   say(owner, '|');
   assert.equal(chatText(member).length, before + 1, 'nothing left to say');
+});
+
+test('brackets in a clan line are escaped, not stripped, for members and guests', () => {
+  const owner = player('Owner');
+  const member = player('Member');
+  const guest = player('Guest');
+  createClan(owner);
+  addMember(owner, member);
+  seek(guest, 'Blur');
+  clickGroup(guest, 702, 8);
+  runTicks(3);
+  const line = (type) => protocol.encodeChatMessage('clan', '1 <lt> 2 <lt>img=1<gt>', 'Owner', 'Blur', owner.getIndex(), type).toString('latin1');
+  say(owner, '1 < 2 <img=1>');
+  assert.equal(chatText(member).at(-1), line(41));
+  assert.equal(chatText(guest).at(-1), line(44));
+  say(owner, '<|hi');
+  assert.equal(chatText(member).at(-1), protocol
+    .encodeChatMessage('clan', '<lt>|hi', 'Owner', 'Blur', owner.getIndex(), 41).toString('latin1'), 'still not a line that starts with "|"');
 });
 
 test('// outside a channel is refused, and another clan type is left to its own content', () => {
@@ -724,6 +743,23 @@ test('Recruit needs a rank, a place, and a target accepting aid, then adds them 
   assert.equal(recruit.varbits.get(933), 3);
   hooks.playerOption({ player: recruit, target: later, option: 5 });
   assert.equal(recruit.messages.at(-1), 'You are not a high enough rank to recruit.');
+});
+
+test('a bot is not asked to join or to found a clan: nothing opens on it', () => {
+  const owner = player('Owner');
+  const bot = player('Roamer');
+  bot.isPlayerBot = () => true;
+  login(owner);
+  createClan(owner);
+  owner.equipment = [25721];
+  hooks.playerOption({ player: owner, target: bot, option: 5 });
+  assert.equal(owner.messages.at(-1), 'Roamer is not accepting aid.');
+  assert.equal(bot.dialogue, undefined);
+  const [founder] = founders(1);
+  startForming(founder);
+  hooks.playerOption({ player: founder, target: bot, option: 5 });
+  assert.equal(founder.messages.at(-1), 'Roamer is busy at the moment.');
+  assert.equal(bot.dialogue, undefined);
 });
 
 test('Recruit leaves the duel\'s Forfeit alone: slot 6 is neither taken nor written', () => {

@@ -134,6 +134,27 @@ test("Teleother is refused when the target has Accept Aid off, with no runes or 
   assert.equal(messages.at(-1), "That spell cannot be cast on Closed as they are not accepting aid.");
 });
 
+test("Teleother is not cast on a bot: it has no one to answer the window, and nothing is spent", async (t) => {
+  const caster = actor(t, "Mage");
+  const bot = new Player(new core.BotPlayerSession());
+  bot.setPlayerBot(true);
+  bot.setRegistered(true);
+  bot.setUsername("Roamer");
+  bot.needsPlacement = false;
+  bot.setLocation(new core.Location(3200, 3200, 0));
+  bot.setHitpoints(bot.getSkillManager().getMaxLevel(core.Skill.HITPOINTS));
+  assert.equal(bot.isPlayerBot(), true, "control: a real bot");
+  giveRunes(caster.player);
+  const messages = [];
+  t.mock.method(caster.player, "sendMessage", (text) => messages.push(text));
+  await castOn(t, caster, { player: bot }, "Teleother Camelot");
+  assert.equal(bot.getInterfaceId(), -1);
+  assert.equal(bot.busy(), false);
+  assert.deepEqual(caster.xp, []);
+  assert.equal(caster.player.getInventory().getAmount(563), 10);
+  assert.equal(messages.at(-1), "That spell cannot be cast on Roamer as they are not accepting aid.");
+});
+
 test("Teleother leaves a busy target's screen alone and spends no runes", async (t) => {
   const caster = actor(t, "Mage");
   const target = actor(t, "Banking");

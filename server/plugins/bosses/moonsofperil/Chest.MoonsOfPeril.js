@@ -262,7 +262,8 @@ function bankFor(player, id) {
 }
 
 function bankAll({ player }) {
-  const { Item } = Common.core;
+  const { Item, Bank } = Common.core;
+  if (!Bank.takesDeliveries(player)) return true;
   const items = contents(player);
   for (const entry of items) {
     const bank = bankFor(player, unnoted(entry.id));

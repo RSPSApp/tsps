@@ -1,0 +1,8 @@
+{
+  "item": "Combat, prayers & spellbooks/Death mechanics",
+  "note": "2026-12-23, branch fix/revenant-caves-death-screen (refs https://github.com/RSPSApp/tsps/pull/9880): the Items Kept on Death screen opened in the Revenant Caves shows what a death there costs, with its PvP toggle off too: no grave, the losses dropped where the player dies, and the break costs of that Wilderness level in the risk value. Before, it showed a grave. A league, a bot and the rest of the Wilderness still show theirs. A PvP preview marks as lost the untradeables a player's kill takes (docs, `items:lost-to-pvp-killer`), and on Permanent Deadman marks the ones that go to the grave. Verified by server/tests/wilderness-escape-death.test.cjs and server/tests/deadman-death-rules.test.cjs (docs/items-kept-on-death.md, In the Revenant Caves). Ours: neither the Wiki nor a recording shows the screen opened in the caves. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/areas/RevenantCaves.plugin.js",
+    "server/plugins/interface/ItemsKeptOnDeath.plugin.js"
+  ]
+}

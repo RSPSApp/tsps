@@ -37,6 +37,7 @@ import { WorldMapCompositeTextures, type WorldMapCompositeTexture } from "./Worl
 import {
     clearWorldMapRenderCaches,
     getWorldMapMenuEntriesAt as getMenuEntriesAt,
+    isInWorldMapViewport,
     updateWorldMapIconHover as updateIconHover,
     type WorldMapIconDeps,
 } from "./WorldMapIconInteraction";
@@ -252,8 +253,8 @@ export class WorldMapController {
     getWorldMapPointAt(screenX: number, screenY: number): { x: number; y: number; plane: number } | undefined {
         const view = this.worldMapViewport;
         const area = this.worldMapState?.currentArea;
-        if (!view || !area || view.pixelsPerTileX <= 0 || view.pixelsPerTileY <= 0) return undefined;
-        if (screenX < view.x || screenY < view.y || screenX >= view.x + view.width || screenY >= view.y + view.height) return undefined;
+        if (!isInWorldMapViewport(view, screenX, screenY)) return undefined;
+        if (!area || view.pixelsPerTileX <= 0 || view.pixelsPerTileY <= 0) return undefined;
         const displayX = Math.floor(view.displayX + (screenX - (view.x + view.width / 2)) / view.pixelsPerTileX);
         const displayY = Math.floor(view.displayY - (screenY - (view.y + view.height / 2)) / view.pixelsPerTileY);
         return area.coord(displayX, displayY);

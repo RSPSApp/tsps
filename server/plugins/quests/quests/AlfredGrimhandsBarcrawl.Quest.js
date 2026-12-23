@@ -1200,7 +1200,8 @@ module.exports = function registerAlfredGrimhandsBarcrawlQuest(api) {
   api.onCustomEvent("player:varp-transmit", dropSetting);
   api.onCanLogout(holdLogout);
   api.onPlayerLogout(finishNow);
-  api.onCustomEvent("player:dying", stopOnDeath);
+  // From the death's first tick, not its animation some ticks later: the drink may not go on in between.
+  api.onCustomEvent("player:death-held", stopOnDeath);
 
   const internals = {
     BARS,

@@ -321,7 +321,7 @@ function lootOpen(player) {
 }
 
 function clickBankAll({ player }) {
-  if (lootOpen(player)) takeAll(player, "bank");
+  if (lootOpen(player) && Shared.core().Bank.takesDeliveries(player)) takeAll(player, "bank");
 }
 
 function clickInventoryAll({ player }) {

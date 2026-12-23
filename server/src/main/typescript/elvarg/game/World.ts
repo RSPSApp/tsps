@@ -11,6 +11,7 @@ import { RemovedObjectList } from './entity/impl/object/RemovedObjectList';
 import { Player } from './entity/impl/player/Player';
 import { Graphic } from './model/Graphic';
 import { Location } from './model/Location';
+import { AreaManager } from './model/areas/AreaManager';
 import { TaskManager } from './task/TaskManager';
 import { GameConstants } from '../game/GameConstants'
 import { Misc } from '../util/Misc';
@@ -53,10 +54,10 @@ export class World {
     private static playerBots: Map<string, any> = new Map<string, any>();
     private static npcs: MobileList<NPC> = new MobileList<NPC>(
         World.MAX_NPCS,
-        // The owner index follows the list itself, so every way in and out (the queues,
-        // PluginManager.removeNpc's direct removal, a rolled-back add) keeps it exact.
+        // The owner index and the areas' lists follow the list itself, so every way in and out (the
+        // queues, PluginManager.removeNpc's direct removal, a rolled-back add) keeps them exact.
         (npc) => { World.registerNpcPosition(npc); NPC.indexOwner(npc); },
-        (npc) => { World.unregisterNpcPosition(npc); NPC.forgetOwner(npc); },
+        (npc) => { World.unregisterNpcPosition(npc); NPC.forgetOwner(npc); AreaManager.forgetNpc(npc); },
         // A removed NPC's index waits for the cycle's updates before another NPC can take it.
         { holdFreedSlots: true }
     );

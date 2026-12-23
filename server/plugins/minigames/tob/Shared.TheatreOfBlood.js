@@ -507,7 +507,7 @@ function unscript(npc) {
 }
 
 /**
- * Takes one Dawnbringer off a player: the inventory copy first, otherwise the equipped one.
+ * Takes one Dawnbringer off a player: the inventory copy first, then the equipped one, then one in an open window.
  * True when one was removed.
  */
 function takeDawnbringer(player) {
@@ -521,13 +521,33 @@ function takeDawnbringer(player) {
     return true;
   }
   const equipment = player.getEquipment();
-  if (equipment.getItems()[Equipment.WEAPON_SLOT]?.getId() !== id) return false;
+  if (equipment.getItems()[Equipment.WEAPON_SLOT]?.getId() !== id) {
+    let taken = false;
+    api().emitCustomEvent("price-checker:remove-temporary-items", {
+      player, keepOpen: true, discard: (itemId) => itemId === id && !taken && (taken = true),
+    });
+    return taken;
+  }
   equipment.setItem(Equipment.WEAPON_SLOT, new Item(-1, 0));
   equipment.refreshItems();
   const { EquipPacketListener } = core();
   EquipPacketListener.resetWeapon(player, true);
   player.getUpdateFlag().flag(Flag.APPEARANCE);
   return true;
+}
+
+/** Whether a player has a Dawnbringer: carried, wielded, or in an open window (Guide prices, a trade offer) or what one left waiting. */
+function holdsDawnbringer(player) {
+  const { Equipment } = core();
+  const id = ITEM.DAWNBRINGER;
+  let held = player.getInventory().contains(id) || player.getEquipment().getItems()[Equipment.WEAPON_SLOT]?.getId() === id;
+  api().emitCustomEvent("price-checker:remove-temporary-items", {
+    player, keepOpen: true, discard: (itemId) => {
+      held ||= itemId === id;
+      return false; // only looked at
+    },
+  });
+  return held;
 }
 
 /**
@@ -571,7 +591,7 @@ function removeDawnbringer(player, { overflowAt } = {}) {
 }
 
 module.exports = {
-  removeDawnbringer, removeBandages, takeDawnbringer, unscript, restoreDefence, random, randomOf, shuffle, gfx, graphicAt, sound, areaSound, damage, heal, projectile, lineOfSight, floorFree,
+  removeDawnbringer, removeBandages, takeDawnbringer, holdsDawnbringer, unscript, restoreDefence, random, randomOf, shuffle, gfx, graphicAt, sound, areaSound, damage, heal, projectile, lineOfSight, floorFree,
   distanceTo, covers, walkStraight, frozen, isProtected,
   bind, core, api,
   THEATRE, THEATRE_PLANES, VER_SINHAZA, OUTSIDE, NPC, OBJECT, ITEM, INTERFACE, SCRIPT, VARP, VARBIT,

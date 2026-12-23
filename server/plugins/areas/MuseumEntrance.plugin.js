@@ -1,10 +1,10 @@
-/** The cleaning-area gate's Museum guard transcript and per-login admission. */
+/** The Varrock Museum cleaning area: the guarded gate (transcript and per-login admission) and the south doors. */
 const { startTranscript } = require("../quests/QuestRuntime");
 const ENTER_STEP = "AFy65N";
 const PAGE = "Museum guard";
 const admitted = new WeakSet();
 const pending = new WeakMap();
-let api, core, gateId;
+let api, core, gateId, southDoorIds;
 
 function completed(player) {
   const request = { player, key: "the_dig_site", complete: false };
@@ -49,6 +49,18 @@ function useGate(event) {
   play(player, "museum-gate-first-dialogue-after-login-with-the-dig-site-completed");
 }
 
+/** The south doors ask for The Dig Site on the way in, with no welcome prompt; an admitted player falls through to the door. */
+function useSouthDoor(event) {
+  const { player, object, objectId } = event;
+  const at = object?.getLocation();
+  if (event.handled || !southDoorIds.has(objectId) || at?.getY() !== 3441 || ![3264, 3265].includes(at.getX()) || at.getZ() !== 0) return;
+  if (player.getPrivateArea() || player.getLocation().getY() > 3441) return; // Leaving is free.
+  const freeWorld = !core.WorldDefinition.isMembersWorld();
+  if (!freeWorld && completed(player)) return;
+  event.handled = true;
+  play(player, freeWorld ? "standard-free-to-play-dialogue" : "museum-doors-dialogue-before-completing-the-dig-site-attempting-to-open-the-door");
+}
+
 function accept(event) {
   if (event.handled || event.npcId !== core.NpcIdentifiers.MUSEUM_GUARD || event.stepId !== ENTER_STEP) return;
   const { player } = event, object = pending.get(player);
@@ -61,12 +73,14 @@ function logout({ player }) { admitted.delete(player); pending.delete(player); }
 
 module.exports = {
   name: "MuseumEntrance",
-  description: "Guards entry to the Varrock Museum cleaning area, including on free worlds.",
+  description: "Guards the gate and south doors into the Varrock Museum cleaning area, including on free worlds.",
   register(pluginApi) {
     api = pluginApi;
     core = api.core;
     gateId = core.CacheDefinitions.getLocId("vm_barrier_guard_gate");
+    southDoorIds = new Set(["fai_varrock_museum_door_closed_l", "fai_varrock_museum_door_closed_r"].map((name) => core.CacheDefinitions.getLocId(name)));
     api.onCustomEvent("door:toggle", useGate);
+    api.onCustomEvent("door:toggle", useSouthDoor);
     api.onCustomEvent("npc-dialogue:action", accept);
     api.onPlayerLogout(logout);
   },

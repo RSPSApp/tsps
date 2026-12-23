@@ -16,6 +16,7 @@ const Common = require("./Common.Zalcano");
 const { Fight, DOWN, DEAD } = require("./Fight.Zalcano");
 const Tephra = require("./Tephra.Zalcano");
 const Rewards = require("./Rewards.Zalcano");
+const Achievements = require("./CombatAchievements.Zalcano");
 
 const prison = {
   area: null,
@@ -124,7 +125,8 @@ function zalcanoDied(fight) {
   if (prison.fight !== fight) return;
   fight.died();
   const contributions = new Map([...fight.contributions].filter(([player]) => players().includes(player)));
-  Rewards.share(contributions, Math.random, fight.npc);
+  const loot = Rewards.share(contributions, Math.random, fight.npc);
+  Achievements.killed(fight, contributions, [...loot.keys()]);
   prison.fight = null;
   prison.depletedRocks = fight.rocks;
   fight.rocks = [];
@@ -161,6 +163,7 @@ function defineArea() {
       player.__zalPrison = null;
       Tephra.actions.delete(player);
       Tephra.removeTephra(player);
+      Achievements.left(player);
     }
 
     isMulti() {
@@ -201,6 +204,12 @@ function pass({ player, objectId }) {
   const { barrierNorth, barrierSouth } = Common.data.prison;
   const south = player.getLocation().getY() <= barrierSouth[1];
   const go = () => player.moveTo(Common.toLocation(south ? barrierNorth : barrierSouth));
+  // A league that locks bosses (Shattered Relics) refuses the way in, and says so.
+  if (!south) {
+    const lock = { player, name: "Zalcano", notify: true, locked: false };
+    Common.api.emitCustomEvent("league:boss-locked", lock);
+    if (lock.locked) return true;
+  }
   // The prison is south of the barrier: from the south is leaving (recorded facing north, no warning).
   if (south || player.getAttribute?.(SKIP_WARNING_ATTRIBUTE) === true) {
     go();
@@ -317,6 +326,7 @@ function claimDrops(claim) {
   const request = { player, npcId: Common.ids.npcs.golem, drops: [] };
   Common.api.emitCustomEvent("npc-drops:roll-table", request);
   Common.api.emitCustomEvent("npc-drops:place", { player, drops: request.drops, location: npc.getLocation(), npcId: Common.ids.npcs.golem });
+  Achievements.golemLoot(player, request.drops);
 }
 
 /** Her world spawn stays out: the prison spawns her while anyone is there. */

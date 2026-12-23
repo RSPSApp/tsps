@@ -46,6 +46,11 @@ function farmingTicks(request) {
   if (ticks) request.rate *= ticks.multiplier;
 }
 
+/** `prif-rabbit:instanced`: the leagues whose elven rabbit cave is private (Demonic Pacts). */
+function rabbitCave(request) {
+  if (passive(request.player, "instancedRabbitCave")) request.instanced = true;
+}
+
 /** Raging Echoes tier 3: the combat skills' XP, Hitpoints and Prayer included, x2 on top of the league's rate. */
 function combatExperience(event) {
   const combat = passive(event.player, "combatXp");
@@ -86,9 +91,88 @@ function chompyKills(request) {
   if (multiplier) request.kills = Math.max(request.kills, multiplier);
 }
 
+/** `minigame:closed` { player, minigame, closed }: the minigames the league shuts (Nightmare Zone, Last Man Standing, Bounty Hunter; Mahogany Homes in II, the PvP Arena in IV). */
+function minigameClosed(request) {
+  const type = request?.player ? Common.leagueOf(request.player) : null;
+  if (type !== null && Common.passives(type).minigamesOff?.minigames?.includes(request.minigame)) request.closed = true;
+}
+
+/** `sailing:can-board` { player, allow, reason }: no league has Sailing (leagues.json `_sailingBlocked`). */
+function sailingBlocked(request) {
+  if (!request?.player || Common.leagueOf(request.player) === null) return;
+  request.allow = false;
+  request.reason = "Sailing is disabled in this League.";
+}
+
+/**
+ * The quests that need Sailing. The Wiki's pages say Pandemonium, Prying Times, Current Affairs, Troubled Tortugans and
+ * The Red Reef can't be done in Demonic Pacts; Crab Quest and Fallen From Grace came later and start across the sea.
+ */
+const SAILING_QUESTS = new Set(["pandemonium", "prying_times", "current_affairs", "troubled_tortugans", "the_red_reef", "crab_quest", "fallen_from_grace"]);
+
+/** `quest:closed` { player, key, closed }: no league has Sailing, so its quests can't be started. */
+function sailingQuestClosed(request) {
+  if (request?.player && SAILING_QUESTS.has(request.key) && Common.leagueOf(request.player) !== null) request.closed = true;
+}
+
+/** Joining Demonic Pacts completes "I was here first!" (Wiki: League changes); with no task line or popup (rsprox 238/01219); completing it again does nothing. */
+function hereFirst({ player }) {
+  if (!player || Common.leagueOf(player) !== 6) return;
+  Common.later(player, 1, () => Common.api.emitCustomEvent("combat-achievements:complete", { player, task: "I was here first!", silent: true, unlockMessages: true }));
+}
+
+/** `cox:unique-weights` { player, challenge, weights }: Demonic Pacts' Challenge Mode scrolls are rarer. */
+function coxUniqueWeights(request) {
+  const type = request?.player && request.challenge ? Common.leagueOf(request.player) : null;
+  const rule = type === null ? null : Common.passives(type).coxChallengeWeights;
+  if (rule) Object.assign(request.weights, rule.weights);
+}
+
+/** `forestry:event-odds` { player, multiplier }: Demonic Pacts' chopping before an event counts three times. */
+function forestryEventOdds(request) {
+  const type = request?.player ? Common.leagueOf(request.player) : null;
+  const rule = type === null ? null : Common.passives(type).forestry;
+  if (rule) request.multiplier *= rule.multiplier;
+}
+
 /** Demonic Pacts' starting master is Chaeldar: master levels do not gate assignments. Task requirements still apply. */
 function slayerMasterAccess(request) {
   if (request?.player && Common.leagueOf(request.player) === 6) request.allowed = true;
+  const rules = request?.player ? passive(request.player, "slayerMasters") : null;
+  if (rules) request.combat = rules.combat;
+  if (rules) request.allowed = request.player.getSkillManager().getCombatLevel() >= rules.combat
+    && request.player.getSkillManager().getMaxLevel(Common.api.core.Skill.SLAYER) >= request.master.slayer;
+}
+
+const KRYSTILIA = 7;
+
+/** `slayer:base-points`: every master awards the league's points. */
+function slayerBasePoints(request) {
+  const rules = passive(request.player, "slayerMasters");
+  if (rules) request.points = rules.points;
+}
+
+/**
+ * `slayer:task-weights`: one weight for a task whichever master is asked (rows are copied, not changed). A task off the
+ * league's list is given only when the master has none on it.
+ */
+function slayerTaskWeights(request) {
+  const rules = passive(request.player, "slayerMasters");
+  if (!rules) return;
+  const listed = request.choices.filter((entry) => rules.weights[entry.task.displayName] !== undefined);
+  if (listed.length) request.choices = listed.map((entry) => ({ ...entry, weight: rules.weights[entry.task.displayName] }));
+}
+
+/** `slayer:keys-anywhere`: a task target killed in the Wilderness may drop Larran's key, whoever gave the task. */
+function wildernessTaskKeys(request) {
+  if (request.offTask || !request.npc || !passive(request.player, "slayerMasters")) return;
+  if (Common.api.core.Wilderness.isInLocation(request.npc.getLocation())) request.masters.push(KRYSTILIA);
+}
+
+/** `nightmare-zone:point-price`: the league's Dominic sells reward points. */
+function nightmarePointPrice(request) {
+  const price = passive(request.player, "nightmarePointPrice");
+  if (price) request.coins = price.coins;
 }
 
 /** `slayer:task-reward` { player, master, freeTasks, multiplier }: 5x task points, from the first task. */
@@ -142,6 +226,34 @@ function lootKeysOff(request) {
   if (passive(request.player, "lootKeysOff")) request.disabled = true;
 }
 
+/** `soul-wars:spend-cap`: Trailblazer Reloaded spends at most 1,000 Zeal Tokens at once. */
+function soulWarsSpend(request) {
+  const cap = passive(request.player, "soulWarsSpendCap");
+  if (cap) request.max = Math.min(request.max, cap.max);
+}
+
+/** `revenant-caves:fee`: waived in the Wilderness of Trailblazer Reloaded, Raging Echoes and Demonic Pacts. */
+function revenantFee(request) {
+  if (passive(request.player, "revenantFeeWaived")) request.fee = 0;
+}
+
+/** `agility-dispenser:rules`: no fee, and a death keeps the lap count (Raging Echoes' and Demonic Pacts' Wilderness). */
+function wildernessAgility(rules) {
+  if (!passive(rules.player, "wildernessAgilityFree")) return;
+  rules.fee = 0;
+  rules.deathKeepsStreak = true;
+}
+
+/** `agility:mark-overlevel`: marks of grace are not cut for out-levelling a course. */
+function markOverlevel(request) {
+  if (passive(request.player, "noMarkOverlevelPenalty")) request.applies = false;
+}
+
+/** The shops a league disables (`disabledShops.shops`): Blast Furnace's Ore seller. */
+function disabledShop(event) {
+  if (passive(event.player, "disabledShops")?.shops.includes(event.shopId)) event.allow = false;
+}
+
 /** Trailblazer Reloaded: a PvP death in the Wilderness loses nothing, so nothing is dropped or destroyed. */
 function pvpKeepsItems(event) {
   const { player, killer } = event;
@@ -190,8 +302,21 @@ function faster(ticks, recorded) {
   return rule.divisor > 1 ? Math.max(1, Math.floor(ticks / rule.divisor)) : ticks;
 }
 
+/**
+ * "npc:respawn-ticks" { npc, ticks, leagueTicks? }, from removal to return. `leagueTicks` is what a league world recorded for
+ * this NPC (the Alchemical Hydra's lair), and is used as it is. Otherwise the main game's whole cycle is a tick longer than
+ * that wait, and a league world takes a third of the cycle, rounded down (49 -> 15, 29 -> 9, 24 -> 7, 14 -> 4). Every NPC
+ * recorded returning on both kinds of world follows it (docs/npc-respawns.md).
+ */
 function respawnNpc(request) {
-  request.ticks = faster(request.ticks);
+  const rule = respawnRule();
+  if (!rule) return;
+  if (Number.isFinite(request.leagueTicks)) {
+    request.ticks = Math.max(1, request.leagueTicks);
+    return;
+  }
+  if (!(rule.divisor > 1) || !Number.isFinite(request.ticks)) return;
+  request.ticks = Math.max(1, Math.floor((request.ticks + 1) / rule.divisor) - 1);
 }
 
 function respawnRock(request) {
@@ -200,6 +325,11 @@ function respawnRock(request) {
 
 function respawnTree(event) {
   if (!event.handled) event.respawnTicks = faster(event.respawnTicks, respawnRule()?.trees?.[event.tree?.name]);
+}
+
+/** "ground-item:respawn" { item, ticks }: a taken ground item comes back in a third of its wait. */
+function respawnItem(request) {
+  request.ticks = faster(request.ticks);
 }
 
 /** `minigame:xp-reward` { player, minigame, allow, message }: Raging Echoes sells no Soul Wars or Pest Control experience. */
@@ -267,10 +397,16 @@ module.exports = function attach(api) {
   api.persistAttribute(REFUNDED_ATTRIBUTE, false);
   // Login runs before Slayer restores its saved unlocks, so ask a tick later; the relic unlock is immediate.
   api.onCustomEvent("league:login", refundBiggerAndBadderLater);
+  api.onCustomEvent("league:login", hereFirst);
   api.onCustomEvent("league:relic-unlocked", refundBiggerAndBadder);
   api.registerRunEnergyDrainModifier(runEnergyDrain);
   api.onCanGainExperience(combatExperience);
   api.onCustomEvent("farming:player-growth-rate", farmingTicks);
+  api.onCustomEvent("minigame:closed", minigameClosed);
+  api.onCustomEvent("sailing:can-board", sailingBlocked);
+  api.onCustomEvent("quest:closed", sailingQuestClosed);
+  api.onCustomEvent("cox:unique-weights", coxUniqueWeights);
+  api.onCustomEvent("forestry:event-odds", forestryEventOdds);
   api.onCustomEvent("minigame:points", minigamePoints);
   api.onCustomEvent("minigame:chance", minigameChance);
   api.onCustomEvent("big-chompy-bird-hunting:kill-credit", chompyKills);
@@ -281,13 +417,24 @@ module.exports = function attach(api) {
   api.onCustomEvent("dizanas-quiver:ava-recovery", quiverAmmoSaving);
   api.onShouldDropItemsOnDeath(pvpKeepsItems);
   api.onCustomEvent("loot-keys:disabled", lootKeysOff);
+  api.onCustomEvent("soul-wars:spend-cap", soulWarsSpend);
+  api.onCustomEvent("slayer:base-points", slayerBasePoints);
+  api.onCustomEvent("slayer:task-weights", slayerTaskWeights);
+  api.onCustomEvent("slayer:keys-anywhere", wildernessTaskKeys);
+  api.onCustomEvent("nightmare-zone:point-price", nightmarePointPrice);
+  api.onCustomEvent("revenant-caves:fee", revenantFee);
+  api.onCustomEvent("agility-dispenser:rules", wildernessAgility);
+  api.onCustomEvent("agility:mark-overlevel", markOverlevel);
+  api.onCanShop(disabledShop);
   api.onCustomEvent("player-death:treat-as-pvm", wildernessPvm);
   api.onCustomEvent("gravestones:grave-location", pvpGraveLocation);
   api.onCustomEvent("npc:respawn-ticks", respawnNpc);
+  api.onCustomEvent("ground-item:respawn", respawnItem);
   api.onCustomEvent("mining:respawn-ticks", respawnRock);
   api.onCustomEvent("woodcutting:deplete-tree", respawnTree);
   api.onCustomEvent("minigame:xp-reward", minigameXpReward);
   api.onCustomEvent("tormented-synapse:instant", synapseInstant);
+  api.onCustomEvent("prif-rabbit:instanced", rabbitCave);
   api.onCustomEvent("zulrah:damage-cap", zulrahDamageCap);
   api.onCustomEvent("raid:difficulty", raidDifficulty);
   api.onCustomEvent("raid:team-uniques", teamUniques);

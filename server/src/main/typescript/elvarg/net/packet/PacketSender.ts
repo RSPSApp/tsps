@@ -263,10 +263,11 @@ export class PacketSender {
     delay: number,
     volume: number
   ): this {
-    if (this.player.getSession().sendClientPacket(encodeSound(soundId, {
+    this.player.getSession().sendClientPacket(encodeSound(soundId, {
       loops: Math.max(1, loopType),
       delay,
-    }))) return this;
+    }));
+    return this;
   }
 
   sendSound(soundId: number, volume: number, delay: number): this {
@@ -328,9 +329,10 @@ export class PacketSender {
   }
 
   sendSpecialMessage(name: string, type: number, message: string): this {
-    if (this.player.getSession().sendClientPacket(encodeChatMessage(
+    this.player.getSession().sendClientPacket(encodeChatMessage(
       type === 16 ? "clan" : "channel", message, name
-    ))) return this;
+    ));
+    return this;
   }
 
   /** Re-sends the login's setup for one side tab after it is mounted again (encodeGameframeTabSetup). */
@@ -385,7 +387,8 @@ export class PacketSender {
   }
 
   public sendRunEnergy(): this {
-    if (this.sendRunEnergyPacket()) return this;
+    this.sendRunEnergyPacket();
+    return this;
   }
 
   /** The run orb packet: exact units, the carried weight and any stamina effect left. */
@@ -415,7 +418,8 @@ export class PacketSender {
   }
 
   sendRunStatus(): this {
-    if (this.sendRunEnergyPacket()) return this;
+    this.sendRunEnergyPacket();
+    return this;
   }
 
   sendInterface(id: number): this {
@@ -675,10 +679,7 @@ export class PacketSender {
     out.puts(top ? 1 : 0, ValueType.A);
     out.putString(option);
     this.player.getSession().write(out);
-    // const interactingOption: PlayerInteractingOption = PlayerInteractingOption.forName(option);
-    if (option != null)
-      // this.player.setPlayerInteractingOption(interactingOption);
-      return this;
+    return this;
   }
 
   /** Explicit ownership prevents browser cache scripts rewriting the widget; false releases it. */
@@ -1020,6 +1021,11 @@ export class PacketSender {
     return uid >>> 16 === this.chatboxGroupId && this.chatboxPauseOff.has(uid);
   }
 
+  /** A scene is holding its chatbox open: a component of it was sent with its continue turned off. */
+  public isChatboxHeld(): boolean {
+    return this.chatboxGroupId >= 0 && this.chatboxPauseOff.size > 0;
+  }
+
   public hasInterruptibleInterface(): boolean {
     return this.hasModalInterface();
   }
@@ -1341,7 +1347,7 @@ export class PacketSender {
       const tiles = typeof start.getDistance === "function" ? start.getDistance(end) : 0;
       endCycleOffset = delay + 5 + Math.max(0, tiles | 0) * 5;
     }
-    if (this.player.getSession().sendClientPacket(encodeProjectiles([{
+    this.player.getSession().sendClientPacket(encodeProjectiles([{
       projectileId,
       source: { x: start.getX(), y: start.getY(), level: start.getZ?.() ?? 0 },
       target: { x: end.getX(), y: end.getY(), level: end.getZ?.() ?? start.getZ?.() ?? 0 },
@@ -1353,7 +1359,8 @@ export class PacketSender {
       endCycleOffset,
       targetActor: PacketSender.projectileActor(targetIndex),
       sourceActor: PacketSender.projectileActor(sourceIndex),
-    }]))) return this;
+    }]));
+    return this;
   }
 
   /** A resolved lock-on index (players negative, NPCs positive, 0 none) as the packet's actor. */
@@ -1498,27 +1505,30 @@ export class PacketSender {
     if (!item || typeof item.getPosition !== "function" || typeof item.getItem !== "function") {
       return this;
     }
-    if (this.player.getSession().sendClientPacket(encodeGroundItemsDelta(
+    this.player.getSession().sendClientPacket(encodeGroundItemsDelta(
       ++this.groundItemSerial, [this.groundItemView(item)], []
-    ))) return this;
+    ));
+    return this;
   }
 
   deleteGroundItem(item: any): this {
     if (!item || typeof item.getPosition !== "function" || typeof item.getItem !== "function") {
       return this;
     }
-    if (this.player.getSession().sendClientPacket(encodeGroundItemsDelta(
+    this.player.getSession().sendClientPacket(encodeGroundItemsDelta(
       ++this.groundItemSerial, [], [item.getId()]
-    ))) return this;
+    ));
+    return this;
   }
 
   createGroundItem(item: any): this {
     if (!item || typeof item.getPosition !== "function" || typeof item.getItem !== "function") {
       return this;
     }
-    if (this.player.getSession().sendClientPacket(encodeGroundItemsDelta(
+    this.player.getSession().sendClientPacket(encodeGroundItemsDelta(
       ++this.groundItemSerial, [this.groundItemView(item)], []
-    ))) return this;
+    ));
+    return this;
   }
 
   sendGroundItems(items: any[]): this {
@@ -1559,9 +1569,10 @@ export class PacketSender {
       return this;
     }
 
-    if (this.player.getSession().sendClientPacket(encodeSkillsDelta(
+    this.player.getSession().sendClientPacket(encodeSkillsDelta(
       [this.skillView(skill)], skillManager.getTotalLevel(), skillManager.getCombatLevel()
-    ))) return this;
+    ));
+    return this;
   }
 
   sendInventorySlot(slot: number, itemId: number, quantity: number): this {

@@ -747,6 +747,16 @@ test('experience: floor(L*L/600) * 30 a token at 99, from level 30; tokens and l
   assert.equal(zealTokens(p), 5, 'under level 30 refused');
 });
 
+test('a purchase of experience spends no more than content allows (soul-wars:spend-cap)', (t) => {
+  const p = fakePlayer();
+  const emit = Common.api.emitCustomEvent;
+  t.mock.method(Common.api, 'emitCustomEvent', (name, event) => { if (name === 'soul-wars:spend-cap') event.max = 4; return emit.call(Common.api, name, event); });
+  Common.addVarp(p, 'zeal_tokens', 15);
+  button('confirm_xp')({ player: p, slot: 5 });
+  assert.equal(zealTokens(p), 11);
+  assert.deepEqual(p.xp, [['Strength', Math.floor((99 * 99) / 600) * 30 * 4]]);
+});
+
 test('experience X: the amount comes from the prompt, and Prayer pays 14 a token', () => {
   const p = fakePlayer();
   Common.addVarp(p, 'zeal_tokens', 40);

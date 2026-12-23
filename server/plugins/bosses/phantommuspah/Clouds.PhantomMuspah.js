@@ -13,6 +13,7 @@
  */
 const Common = require("./Common.PhantomMuspah");
 const Hits = require("./Hits.PhantomMuspah");
+const Achievements = require("./CombatAchievements.PhantomMuspah");
 
 /** The fight's own data: the Muspah's, or the Strange Creature's (StrangeCreature unit). */
 const dataOf = (fight) => fight?.data ?? Common.data;
@@ -103,6 +104,7 @@ function process(fight) {
     cloud.npc.teleportInView(fight.session.tile([next[0], next[1], 0]));
     if (next[0] === player[0] && next[1] === player[1] && Common.alive(fight.player)) {
       Hits.damage(fight.player, Common.randomInt(1, clouds.maxHit));
+      Achievements.avoidable(fight, "cloud");
       dissipate(fight, cloud);
     }
   }

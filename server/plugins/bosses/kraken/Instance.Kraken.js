@@ -40,7 +40,8 @@ function instanceClass() {
     postLeave(mobile, logout) {
       if (mobile.isPlayer?.()) {
         try {
-          mobile.setAttribute(INSTANCE_ATTRIBUTE, logout === true);
+          // Saved inside only for a player who is still in the room: one whose death ended as they left stands at their respawn.
+          mobile.setAttribute(INSTANCE_ATTRIBUTE, logout === true && Shared.core().AreaManager.inside(mobile.getLocation(), this));
           this.cleanup();
         } finally {
           super.postLeave(mobile, logout);

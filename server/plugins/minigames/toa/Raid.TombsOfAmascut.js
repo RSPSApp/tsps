@@ -162,6 +162,8 @@ function loggedIn(event) {
 
 function useTeleportCrystal(event) {
   const room = raidRoom(event.player);
+  // The Wardens' is the way to the burial chamber, also for those the party has left behind there.
+  if (!room && Raid.raidOf(event.player)?.roomKey === "REWARD") return followParty(event.player);
   if (!room || !room.def.challenge) return false;
   if (room.def.next === "REWARD" && room.isCompleted()) {
     room.raid.advance(event.player, true);

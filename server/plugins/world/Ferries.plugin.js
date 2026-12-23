@@ -39,6 +39,7 @@ module.exports = {
     Common.init(api);
     api.onPlayerLogout(Voyages.landNow);
     api.onServerShutdown(Voyages.landEveryone);
+    api.onCustomEvent("player:death-began", Voyages.abandonNow);
     Routes.attach(api);
     Andras.attach(api);
     Kathy.attach(api);

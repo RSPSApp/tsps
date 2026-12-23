@@ -13,7 +13,7 @@ travel: travel_to
 
 # Witch's House
 
-A fresh playthrough from the Boy north of Taverley to quest complete passed: every stage (1 → 7) was reached, the rewards match the quest data, and the repeat talk and relog were checked. Open items are the diary spawn respawn, the post-completion front door, and an unimplemented Nora garden check.
+A fresh playthrough from the Boy north of Taverley to quest complete passed: every stage (1 → 7) was reached, the rewards match the quest data, and the repeat talk and relog were checked. Open items are listed below.
 
 ## Findings
 
@@ -21,7 +21,7 @@ Newest first. One line each, linked to its issue or PR when there is one.
 
 - **closed** Nora patrols and catches players in the garden (#1763). No recording shows a catch: the row and timing are from rsprox 2963, 3246 and 3249 and the lines, teleport and lost ball from the Wiki, while looking only the way she walks is inferred. A simulated route around the hedges reaches the fountain from any point of her patrol, walking or running.
 - **open** The Diary ground spawn (2408, at 2903,3471) has `respawn: 30` in `ground-items.json`. After it is taken it reappears 30 ticks later, so a player can carry several. The quest consumes all diaries on completion, so nothing breaks, but live OSRS behaviour is unverified; check against an RSProx capture before changing the spawn.
-- **open** After completion the front door (2861) refuses entry with "It would be rude to break into this house." (`WitchsHouse.Quest.js`, `handleObjectInteraction`). Unverified against live OSRS whether the house stays closed after the quest.
+- **closed** After completion the front door (2861) refused everyone. As the Wiki says, the house now opens again once Grim Tales is started, for a player with the door key, and the garden stays closed: rsprox 3246 (both quests done) has "This door is locked." without the key (tick 954), the way in with it (tick 1039) and "You have already returned the boy's ball." at the back door (tick 5480). The refusal before Grim Tales starts keeps "It would be rude to break into this house."; live's line there is not recorded.
 - **open** Not checked by this run: the Boy's below-level-10 combat variant, the other shapeshifter death paths, the cupboard/box full-inventory paths, and reading the diary before the mouse step.
 - **gone** (other code) `PlayerBots.plugin.js` failed to load in a fresh worktree (`Cannot find module 'standardwebhooks'`); the plugin has since been removed. Not quest code.
 - **open** (travel_to / walk_to) `walk_to` stops at a closed door on the route (returns `stuck`); `travel_to` opens the same door. Recorded so the difference is known, not treated as a quest bug.

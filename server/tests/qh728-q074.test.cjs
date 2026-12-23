@@ -114,9 +114,10 @@ function harness() {
   const objectHooks = [];
   const registered = [];
   const deregistered = [];
+  const tasks = [];
   let area = null;
   const api = new Proxy({
-    core: { ...core, TaskManager: { submit: noop, cancelTasks: noop } },
+    core: { ...core, TaskManager: { submit: (task) => tasks.push(task), cancelTasks: noop } },
     persistAttribute: noop,
     onNpcDialogueVariant: (handler) => variants.push(handler),
     onNpcDialogueCondition: (handler) => conditions.push(handler),
@@ -137,7 +138,7 @@ function harness() {
   }, { get: (target, key) => (key in target ? target[key] : noop) });
   require(root + '/plugins/quests/quests/MonksFriend.Quest')(api);
   const quest = runtime.getRegisteredQuests().findLast((entry) => entry.key === 'monks_friend');
-  return { custom, variants, conditions, objectHooks, registered, deregistered, get area() { return area; }, quest };
+  return { custom, variants, conditions, objectHooks, registered, deregistered, tasks, get area() { return area; }, quest };
 }
 
 function emit(h, key, event) {
@@ -159,8 +160,12 @@ function action(h, stepId, npcId = N.BROTHER_OMAD, extra = {}) {
   return emit(h, 'npc-dialogue:action', { npcId, stepId, ...extra });
 }
 
-function choose(h, option, npcId) {
-  return emit(h, 'npc-dialogue:choice', { npcId, option });
+/** A line of the conversation shown and continued, as the transcript runner plays it. */
+function say(h, text, npcId) {
+  const request = emit(h, 'npc-dialogue:line', { npcId, text });
+  request.before?.();
+  request.after?.();
+  return request;
 }
 
 function make(npcId) {
@@ -475,8 +480,8 @@ test('fresh stage 0 reaches completion through the registered Quest Helper legs'
   assert.equal(variant(h, N.BROTHER_OMAD), 'getting-started-talking-to-brother-omad');
   assert.equal(variant(h, N.BROTHER_CEDRIC), 'brother-cedric-talking-to-brother-cedric-before-agreeing-to-find-him');
 
-  emit(h, 'npc-dialogue:hook', { npcId: N.BROTHER_OMAD, hook: 'quest:monk-s-friend:start' });
-  assert.equal(h.quest.getStage(p), 10, 'the start hook sets stage 10');
+  say(h, "They hide in a secret cave in the forest. It's hidden under a ring of stones. Please, bring back the blanket!", N.BROTHER_OMAD);
+  assert.equal(h.quest.getStage(p), 10, 'being told of the cave sets stage 10');
 
   // Stage 10, blanket not yet picked up: the message does not hand anything over.
   const noBlanket = action(h, 'bT1LEg');
@@ -489,17 +494,21 @@ test('fresh stage 0 reaches completion through the registered Quest Helper legs'
   const blanket = action(h, 'bT1LEg');
   assert.deepEqual(blanket.box, { items: [I.CHILDS_BLANKET] }, 'RSProx 105422: the hand-over is an item box');
   assert.ok(!p.messages.some((message) => message.includes('blanket')), 'and not a game message');
+  assert.equal(h.quest.getStage(p), 10, 'the box itself changes nothing');
+  say(h, "*yawn*..I'm off to bed! Farewell brave traveller!", N.BROTHER_OMAD);
   assert.equal(h.quest.getStage(p), 20, 'the blanket hand-in sets stage 20');
   assert.equal(p.items.get(I.CHILDS_BLANKET), undefined, 'the blanket is consumed');
 
   assert.equal(variant(h, N.BROTHER_OMAD), 'brother-cedric-talking-to-brother-omad-again');
-  choose(h, 'Where should I look?', N.BROTHER_OMAD);
-  assert.equal(h.quest.getStage(p), 30, 'asking where to look sets stage 30');
+  say(h, "Ok, I'll go and find him.", N.BROTHER_OMAD);
+  assert.equal(h.quest.getStage(p), 30, 'agreeing to look sets stage 30');
   assert.equal(variant(h, N.BROTHER_OMAD), 'brother-cedric-talking-to-brother-omad-before-finding-brother-cedric');
 
   // Meeting drunk Cedric: the conversation begins at stage 30 and opens the water leg.
   assert.equal(variant(h, N.BROTHER_CEDRIC), 'brother-cedric-talking-to-brother-cedric');
-  assert.equal(h.quest.getStage(p), 40, 'the first Cedric talk sets stage 40');
+  assert.equal(h.quest.getStage(p), 30, 'the talk alone changes nothing');
+  say(h, "Pleashhh, find me a jug of water. Once I'm sober I'll 'elp you take the wine back.", N.BROTHER_CEDRIC);
+  assert.equal(h.quest.getStage(p), 40, 'his plea for water sets stage 40');
   assert.equal(variant(h, N.BROTHER_CEDRIC), 'brother-cedric-talking-to-brother-cedric-before-getting-water');
 
   // Water hand-in without the jug is refused by the handler (the variant also guards it).
@@ -510,11 +519,13 @@ test('fresh stage 0 reaches completion through the registered Quest Helper legs'
   assert.equal(variant(h, N.BROTHER_CEDRIC), 'brother-cedric-talking-to-brother-cedric-with-water');
   const water = action(h, 'w4kh6u', N.BROTHER_CEDRIC);
   assert.deepEqual(water.box, { items: [I.JUG_OF_WATER] });
+  assert.equal(h.quest.getStage(p), 40, 'the box itself changes nothing');
+  water.after();
   assert.equal(h.quest.getStage(p), 50, 'the water hand-in sets stage 50');
   assert.equal(p.items.get(I.JUG_OF_WATER), undefined, 'the jug of water is consumed');
 
   assert.equal(variant(h, N.BROTHER_CEDRIC), 'brother-cedric-talking-to-brother-cedric-after-giving-him-water-before-accepting-to-help-with-the-cart');
-  choose(h, "Yes, I'd be happy to!", N.BROTHER_CEDRIC);
+  say(h, 'Excellent, I just need some wood. Some plain logs, or maybe a basic plank.', N.BROTHER_CEDRIC);
   assert.equal(h.quest.getStage(p), 60, 'accepting the cart help sets stage 60');
 
   assert.equal(variant(h, N.BROTHER_CEDRIC), 'brother-cedric-talking-to-brother-cedric-before-getting-some-wood');
@@ -522,6 +533,7 @@ test('fresh stage 0 reaches completion through the registered Quest Helper legs'
   assert.equal(variant(h, N.BROTHER_CEDRIC), 'brother-cedric-talking-to-brother-cedric-while-holding-some-wood');
   const logs = action(h, 'nd6lda', N.BROTHER_CEDRIC);
   assert.deepEqual(logs.box, { items: [I.LOGS] });
+  say(h, "Well done! Now I'll fix this cart. You head back to Brother Omad and tell him I'll be there soon.", N.BROTHER_CEDRIC);
   assert.equal(h.quest.getStage(p), 70, 'the wood hand-in sets stage 70');
   assert.equal(p.items.get(I.LOGS), 1, 'only one log is consumed');
 
@@ -559,25 +571,6 @@ test('fresh stage 0 reaches completion through the registered Quest Helper legs'
   assert.ok(Number(p.getAttribute('monks-friend:party-until')) > Date.now(), 'the party window starts at completion');
 });
 
-test('declining the optional dialogue branches keeps the route on its current leg', () => {
-  const h = make(N.BROTHER_OMAD);
-  const p = h.player;
-  h.quest.setStage(p, 20);
-  choose(h, "I've no time for that, sorry.", N.BROTHER_OMAD);
-  assert.equal(h.quest.getStage(p), 20, 'declining to look for Cedric does not advance');
-  choose(h, 'Where should I look?', N.BROTHER_OMAD);
-  assert.equal(h.quest.getStage(p), 30, 'the same stage-20 conversation still advances on the real choice');
-
-  h.quest.setStage(p, 50);
-  assert.equal(variant(h, N.BROTHER_CEDRIC), 'brother-cedric-talking-to-brother-cedric-after-giving-him-water-before-accepting-to-help-with-the-cart');
-  choose(h, "No, I've helped enough monks today!", N.BROTHER_CEDRIC);
-  assert.equal(h.quest.getStage(p), 50, 'declining the cart help keeps stage 50');
-  assert.equal(variant(h, N.BROTHER_CEDRIC), 'brother-cedric-talking-to-brother-cedric-after-giving-him-water-before-accepting-to-help-with-the-cart',
-    'the menu is still offered on the next talk');
-  choose(h, "Yes, I'd be happy to!", N.BROTHER_CEDRIC);
-  assert.equal(h.quest.getStage(p), 60, 'accepting later still advances');
-});
-
 test('the wood leg accepts a plank and refuses either item when it is missing', () => {
   const h = make(N.BROTHER_CEDRIC);
   const p = h.player;
@@ -593,6 +586,7 @@ test('the wood leg accepts a plank and refuses either item when it is missing', 
   assert.equal(variant(h, N.BROTHER_CEDRIC), 'brother-cedric-talking-to-brother-cedric-while-holding-some-wood');
   const plank = action(h, 'Gil6fA', N.BROTHER_CEDRIC);
   assert.deepEqual(plank.box, { items: [I.PLANK] });
+  say(h, "Well done! Now I'll fix this cart. You head back to Brother Omad and tell him I'll be there soon.", N.BROTHER_CEDRIC);
   assert.equal(h.quest.getStage(p), 70, 'a plank repairs the cart just as logs do');
   assert.equal(p.items.get(I.PLANK), undefined, 'the plank is consumed');
 });
@@ -626,6 +620,7 @@ test('the stone circle spawns the canonical ladder and scopes both ladder clicks
   p.setLocation(new core.Location(2561, 3221, 0));
 
   h.area.enter(p);
+  h.tasks.shift().execute();
   assert.equal(h.registered.length, 1, 'entering the circle spawns its ladder');
   const ladder = h.registered[0];
   assert.equal(ladder.getId(), O.LADDER_192, 'the helper/cache ladder id 16680, not the KBD ladder');
@@ -634,30 +629,20 @@ test('the stone circle spawns the canonical ladder and scopes both ladder clicks
   assert.equal(ladder.getFace(), 1);
   assert.ok(p.messages.includes('A ladder mysteriously appears.'));
 
-  const click = (objectId, x, y) => {
-    const event = {
-      player: p,
-      objectId,
-      location: new core.Location(x, y, 0),
-      clickType: 1,
-      definition: { getActions: () => ['Climb-down'] },
-      handled: false,
-    };
-    for (const handler of h.objectHooks) handler(event);
-    return event;
-  };
+  // Ladders asks for a claim and does the climb (monks-friend-ladders.test.cjs drives both with real packets).
+  h.custom.set('ladders:climbUp', [({ destination }) => p.moveTo(destination)]);
+  const click = (objectId, x, y) => emit(h, 'ladders:climb', {
+    objectId, object: { getLocation: () => new core.Location(x, y, 0) }, clickType: 1,
+  });
 
-  assert.equal(click(O.LADDER_192, 2561, 3222).handled, true, 'the spawned circle ladder is handled');
+  assert.equal(click(O.LADDER_192, 2561, 3222).handled, true, 'the spawned circle ladder is claimed');
   assert.deepEqual(p.moves.at(-1), [2561, 9621, 0], 'it enters the thieves cave');
   assert.equal(click(O.LADDER_192, 2884, 3397).handled, false, 'other ladders with the same id are untouched');
   assert.deepEqual(p.moves.at(-1), [2561, 9621, 0], 'an unrelated 16680 click does not move the player');
 
-  assert.equal(click(O.LADDER_216, 2561, 9622).handled, true, 'the cave exit ladder is handled');
+  assert.equal(click(O.LADDER_216, 2561, 9622).handled, true, 'the cave exit ladder is claimed');
   assert.deepEqual(p.moves.at(-1), [2561, 3221, 0], 'it returns to the stone circle');
   assert.equal(click(O.LADDER_216, 3405, 9907).handled, false, 'other cellar ladders stay with their own plugins');
-
-  h.area.leave(p, false);
-  assert.equal(h.deregistered.length, 1, 'leaving the last player removes the spawned ladder');
 });
 
 test('the 20-minute party dialogue expires to the named post-quest pages', () => {

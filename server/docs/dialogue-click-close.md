@@ -17,12 +17,24 @@ on the action's tick, before the action's own packets.
 | Spell cast (teleports, self-casts) | closes, once cast | `castSpell` in `widget_action` |
 | Picking a target spell | stays | |
 | Emote | closes | `closesChatBeforeAction`, `emote` packet |
+| Quest list row (Read journal) | closes, and the main modal with it | `questListAction` in `QuestRuntime.js` |
 | Tab stones, world map, wiki, XP drops, settings panel | stays | nothing closes it |
 | A click on the chatbox itself | answers it | `isChatboxInterface` |
 
 The chat closes before the action runs, so a dialogue the action opens itself (a Rub menu, a
 spell's menu) is the one left showing. Only the chatbox closes; a main modal follows its own rule
 (the equipment-stats screen stays open through Wield, for example).
+
+## Quest list rows
+
+A row's journal or overview replaces whatever is open. In the recordings of revisions 239-243, all 112
+clicks on a row with an ordinary chat open closed it and opened the journal, and so did all 16 with a
+main modal up (a quest scroll, a book, the bank). On the hand-in scroll of Another Cook's Quest the
+Cook's next line then plays beside the journal (241/911429 tick 249).
+
+While a scene holds its chat box (sent without a continue) the click does nothing: three clicks as
+Thurgo eats the pie, 241/1001440 ticks 879-882, a local recording. View info (op 1) follows the same
+rule here without a recording of its own.
 
 ## Evidence
 

@@ -51,11 +51,16 @@ function bind(player, fight) {
   else fights.delete(player);
 }
 
-/** Yama's damage on the challenger, as it shows: the kill's "perfect" line, and a contract's toll. */
-function felt(player, amount) {
+/**
+ * Yama's damage on the challenger, as it shows: the kill's "perfect" line, a contract's toll and the Combat Achievements'
+ * record. `source` names a hit the challenger could have kept off: "fire" or "shadow" by its element, "melee" (his
+ * swing), "flare" (a void flare's explosion). None for what no play avoids: the share a protection prayer lets through,
+ * the glyph of fire's own burn, the Judge's shake.
+ */
+function felt(player, amount, source) {
   if (amount <= 0) return;
   player.__yamaHurt = true;
-  fights.get(player)?.hurt?.(amount);
+  fights.get(player)?.hurt?.(amount, source);
 }
 
 /** What a protection prayer leaves of a hit: `share` of each roll, rounded down (docs/yama.md). */
@@ -70,8 +75,9 @@ function throughPrayer(hit, share) {
  * `bonusPercent` grows the roll by that percent first (Wretched Strength). Both the prayer and
  * `guard` (a glyph: returns true when it soaks the hit up) are read as the hit lands, after that
  * tick's clicks and the glyphs' own tick (captured: a prayer switched on, or a glyph fading, on the landing tick counts).
+ * `source`: what it is when neither stops it (`felt`).
  */
-function strike(npc, player, style, maxHit, delay, { penetration = 0, accurate = false, bonusPercent = 0, guard = null } = {}) {
+function strike(npc, player, style, maxHit, delay, { penetration = 0, accurate = false, bonusPercent = 0, guard = null, source } = {}) {
   const { PendingHit, CombatFactory, World } = Common.core;
   const hit = new PendingHit(npc, player, styleMethod(style), { delay, rollAccuracy: !accurate });
   CombatFactory.applyStyleDamage(hit, Math.max(0, Math.floor(maxHit)), { bypassProtectionPrayer: true });
@@ -80,7 +86,7 @@ function strike(npc, player, style, maxHit, delay, { penetration = 0, accurate =
     hit.updateTotalDamage();
   }
   // The glyph and the protection prayer are read as the hit lands (strikeLands), not as it is cast.
-  hit.__yamaStrike = { style, penetration, guard };
+  hit.__yamaStrike = { style, penetration, guard, source };
   player.getCombat().getHitQueue().addPendingHit(hit, World.getProcessCycle() + Math.max(0, delay));
   return hit;
 }
@@ -95,6 +101,7 @@ function glyphSplat(part) {
 function strikeLands({ player, hit }) {
   const strike = hit?.__yamaStrike;
   if (!strike) return;
+  let { source } = strike;
   if (strike.guard?.()) {
     for (const part of hit.getHits()) {
       part.setDamage(0);
@@ -103,18 +110,20 @@ function strikeLands({ player, hit }) {
     hit.updateTotalDamage();
   } else if (protectedFrom(player, strike.style)) {
     throughPrayer(hit, strike.penetration);
+    source = undefined;
   }
-  felt(player, hit.getTotalDamage());
+  felt(player, hit.getTotalDamage(), source);
 }
 
 /**
  * Damage no prayer or armour stops (the arena's hazards, the flares, glyphs of fire). `soaked`: a glyph
  * took it, so a 0 with the glyph's own splat. `splat`: `{ mine, others }`, a cache hitsplat of its own (the burn's).
+ * `source`: see `felt`.
  */
-function damage(player, amount, { soaked = false, splat = null } = {}) {
+function damage(player, amount, { soaked = false, splat = null, source } = {}) {
   const { HitDamage, HitMask } = Common.core;
   const value = Math.max(0, Math.floor(amount));
-  felt(player, value);
+  felt(player, value, source);
   const part = new HitDamage(value, value > 0 ? HitMask.RED : HitMask.BLUE);
   if (soaked) glyphSplat(part);
   else if (splat && value > 0) part.setSplatTypes?.(splat.mine, splat.others);
@@ -137,7 +146,7 @@ function burn(fight, total) {
   if (running) return;
   fight.burning = true;
   const run = fight.burnRun = (fight.burnRun ?? 0) + 1;
-  damage(player, 1, { splat });
+  damage(player, 1, { splat, source: "fire" });
   const step = () => {
     if (fight.burnRun !== run || !fight.burning) return;
     fight.burnLeft--;
@@ -146,7 +155,7 @@ function burn(fight, total) {
       return;
     }
     // Captured (22 burns): the last hit comes with the total reaching 0, so a burn of 10 is 11 hits.
-    damage(player, 1, { splat });
+    damage(player, 1, { splat, source: "fire" });
     if (fight.burnLeft <= 0) {
       stopBurn(fight);
       return;

@@ -16,10 +16,11 @@ const AGAIN_SUFFIXES = ["when-talked-to-again", "when-spoken-to-again", "talking
   "answering-the-challenge-scroll", "when-holding-the-scroll", "while-holding-the-challenge-scroll", "talking-to-him-again",
   "talking-again-while-holdiing-the-challenge-scroll"];
 const UNTIERED_AGAIN = ["when-talked-to-again", "when-talked-to-when-talked-to-again", "when-spoken-to-again", "talking-to-him-again",
-  "talking-to-her-with-the-challenge-scroll"].map(suffix => `treasure-trails-${suffix}`);
+  "talking-to-her-with-the-challenge-scroll", "tree-gnome-village-tree-hard-when-spoken-to-again"].map(suffix => `treasure-trails-${suffix}`);
 // The first talk. Some transcripts name no tier.
 const FIRST_SUFFIXES = ["", "-receiving-a-challenge-scroll", "-getting-the-challenge"];
-const UNTIERED_FIRST = ["treasure-trails", "treasure-trails-when-talked-to", "standard-dialogue-treasure-trails", "clue-scroll"];
+const UNTIERED_FIRST = ["treasure-trails", "treasure-trails-when-talked-to", "standard-dialogue-treasure-trails", "clue-scroll",
+  "treasure-trails-tree-gnome-village-tree-hard"];
 // Elite: the talk with the answered challenge scroll.
 const ANSWERED = ["elite-after-solving-the-challenge-scroll", "elite-after-answering-correctly", "elite-when-given-the-correct-answer",
   "elite-when-talked-to-with-a-completed-challenge-scroll", "after-solving-the-challenge-scroll", "after-answering-correctly"]
@@ -141,7 +142,9 @@ const correctBranch = steps => branch(steps, text => /correct/i.test(text) && !/
 function message(steps, casket = false) {
   for (const step of steps ?? []) {
     if (step.type === "message" && typeof step.text === "string") {
-      const words = (LIVE_WORDS.get(step.text) ?? step.text).replace(/\[([^\]/]+)\/([^\]]+)\]/g, (_, a, b) => casket ? b : a);
+      const words = (LIVE_WORDS.get(step.text) ?? step.text).replace(/\[([^\]/]+)\/([^\]]+)\]/g, (_, a, b) => casket ? b : a)
+        // King Awowogei's has no brackets.
+        .replace("another clue scroll/a casket", casket ? "a casket" : "another clue scroll");
       // Lammy Langle and Brambickle: only the next clue's message is written down.
       if (casket && /\banother clue scroll\b/i.test(words)) continue;
       return words;
@@ -199,10 +202,11 @@ function playHandOver(player, npcId, before, give, itemId, text, after = []) {
   player.getDialogueManager().startDialogues(chain);
 }
 
-/** A plain message box, as live sends for a solved puzzle or light box. */
-function mesbox(player, text) {
-  player.getDialogueManager().startDialogues(new core.DialogueChainBuilder()
-    .add(new core.StatementDialogue(0, text)).add(new core.EndDialogue(1)));
+/** A plain message box, as live sends for a solved puzzle or light box, then `onEnd` (if any) once continued. */
+function mesbox(player, text, onEnd) {
+  const chain = new core.DialogueChainBuilder().add(new core.StatementDialogue(0, text));
+  if (onEnd) chain.add(new core.ActionDialogue(1, { execute: onEnd }));
+  player.getDialogueManager().startDialogues(chain.add(new core.EndDialogue(onEnd ? 2 : 1)));
 }
 
 function itemBox(player, itemId, text) {

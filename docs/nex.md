@@ -30,7 +30,7 @@ Changes outside the plugin:
 - **`npc-spawns.json`:** the prison's spiritual warriors, rangers and mages were the God Wars factions' ids (2210/2242/3161); they are the prison's own (11290/11291/11292), as captured. Ashuelot Reis is 11289, the form with Bank and Collect.
 - **Music:** the barrier and safe room play "The Ancient Prison" (709), as captured; the Wiki's music map gives the chamber the fight's own tracks, and the fight changes the music itself.
 - **`item-gameplay.json`:** damaged Torva can't be worn (Wiki).
-- **`npc-drops.json`:** her table's paired drops ("dropped together" on the Wiki) are one entry each with a `bonus_drops` item.
+- **`npc-drops.json`:** her table's paired drops ("dropped together" on the Wiki) are one entry each with a `bonus_drops` item. Her common drops there are for reference: a kill rolls `loot.commons` instead (Loot).
 
 ## The Ancient Prison
 
@@ -168,19 +168,31 @@ A cast every 5 ticks with seq 1979, max 29, only once called (captured; the Wiki
 | 1 | Seq 9184. |
 | 4 | Map animation 2013 at her centre, projectiles 2012 to the ring 2 tiles out (angle 32, 16-28 cycles) with map animations 2014 where they land, sounds 5236 (delay 60) and 5241 (delay 90). |
 | 5 | The HUD fades out (and clears four ticks later, BossHud). |
-| 7 | Up to 50 to anyone in the 5x5 around her (Wiki), she is gone, the barrier back to 2. "Your Nex kill count is: N.", "Fight duration: m:ss. Personal best: m:ss" (or "(new personal best)"), the loot under her, "You were the MVP for this fight!". Varp 3269 (`total_nex_kills`). Music silent (147). |
+| 7 | Up to 50 to anyone in the 5x5 around her (Wiki), she is gone, the barrier back to 2. "Your Nex kill count is: N.", "Fight duration: m:ss. Personal best: m:ss" (or "(new personal best)"), the loot under her with "Nex dropped: ...", "You were the MVP for this fight!" or "The MVP for this fight was: <name>.", the Combat Achievements the kill finishes, then what the player received (Loot). Varp 3269 (`total_nex_kills`). Music silent (147). |
 
 **HUD:** BossHud (`boss-hud:*`) for everyone in the arena from "AT LAST!", npc id following her form (11279, 11278, 11280, 11281); BossHud's default colours are hers (25600/576/800, captured).
 
 ## Loot (`Loot.Nex.js`, Wiki)
 
-Rolled on her table in `data/definitions/npc-drops.json` (the Wiki's drops), shared out by damage as the Wiki's drop mechanics describe:
+Uniques, tertiaries and bones are rolled on her table in `data/definitions/npc-drops.json` (the Wiki's drops), the common drops on `loot.commons` in `plugins/bosses/data/nex.json`; all shared out by damage as the Wiki's drop mechanics describe:
 - Everyone present when she dies with at least 1% of the damage to Nex, her mages and the reavers (the Wiki: "a set amount of minimum damage", no figure; 1% is ours). The reward comes as Wrath lands, seven ticks later: a player who leaves or dies in between still gets their loot, kill count, personal best and Combat Achievements, once; their loot lands where they now stand, as theirs, where they can pick it up (a private chamber closes once everyone has left it; neither the Wiki nor any recording covers this case); one who comes in after she died gets nothing. Logging out waits for it, whichever way it comes ([logging out](./logout.md)): the button is refused until then, so that player can take their loot under her first, and one held there on the way out by a lost connection, a kick or a server update gets theirs in the prison's entry room, where they are saved, to pick up on their next login; someone who has left the world all the same, because that hold ran out, gets their kill count and best time in their save, their loot where they logged out and a pet insured, but not the Combat Achievements. If everyone leaves a private chamber in between, the kill is paid as it closes. The share of someone who left or died before her death is not handed to the others (Wiki, Nex/Strategies).
-- "Two common drops are guaranteed after each kill": two rolls of her main table make the kill's lump, and each player gets their share of its quantities.
-- Uniques "1/43 ... divided by contribution": each player rolls the unique entries with their chance scaled by their share; the separate rolls (blood essence, rune sword, nihil shards, ...) and tertiaries (elite clue, Nexling) likewise.
+- "Two common drops are guaranteed after each kill": exactly two, the same two for everyone, in all 125 recorded kills (rsprox 227/910376 to 910554, 234/00806 to 03284). The Wiki's "Uncommon" ones (air, fire and water runes, onyx bolts, coal, runite ore, coins, Nihil shards, blood essence, the rune sword) are among those two, never extra.
+  - They come from two tables, one each: Mod Ash's rates (Wiki) are 8/209 for 85-95 Nihil shards and 1/209 for the rune sword, 5/82 for 80-85 shards and 1/82 for blood essence, and the first and second drop differ the same way in the recordings (830 to 985 soul runes first, 513 to 713 second).
+  - The amounts are the kill's whole lump, from solo kills and pairs with the MVP's 10% taken off. The Wiki's ranges are what single players received, so they are not lumps: its lowest amounts are the least each rewarded player gets, however little they did (86 soul runes, 8,539 coins; each kill of a mass of about 30 in 227/910541). Its highest for air, fire and water runes, 10,000, is a cap for one player (11,000 for a lone MVP).
+  - Modes: these recordings are from league and Grid Master worlds. Sharks, brews, water runes and (alone) Nihil shards match the Wiki's ordinary amounts exactly, and the Wiki's money making guides' averages (a pair's 313 soul runes and 35,287 coins each) fit these lumps, so they are taken as ordinary.
+  - Leagues V: the Nihil shards are tripled for its players, from Nex (launch post, 27 November 2024: "Tripled the quantity of Nihil Shard drops"; Raging Echoes League/Areas; 251 to 297 for pairs in rsprox 227/910540 and 910554). Demonic Pacts also has more, but the Wiki gives no number and no recording has a kill there, so it is unchanged. The Ancient Prison's monsters are unchanged: the league's page names only Nex.
+  - Ours: the weights of the entries without a published rate, in proportion to the recorded kills, and the amounts' exact ends.
+- Uniques "1/43 ... divided by contribution": each player rolls the unique entries with their chance scaled by their share; tertiaries (elite clue, Nexling) likewise.
 - The MVP gets +10% quantities and unique chance, and the big bones (her table's always-drop).
+  - The unique chance is the player's share times 1.1 (Jagex, 13 January 2022: "an MVP with 60% of the contribution" had 1/79 at 1/53), with no exception for a player alone, who is the MVP (rsprox 234/00806): 1.1/43, about 1 in 39. No source gives a solo figure of its own.
 - Each player's drops go through `npc-drops:roll` (collection log, Ironman rules) and onto the floor for them.
-- Her table pairs the drops the Wiki says come together (sharks with prayer potions, Saradomin brews with super restores) as one entry with a bonus drop, so a main roll always lands (12 entries).
+- Sharks come with prayer potions and Saradomin brews with super restores (Wiki): one entry each with a `with` item.
+- The lines (rsprox 227/910540, 910541, 910554, 910400, 234/00806 to 00808: league and Grid Master worlds, which agree; no recording has a kill on an ordinary world):
+  - "<col=ef0083>Nex dropped: 977 x Blood rune, 563 x Soul rune</col>": the two common drops, each the sum of what every rewarded player received, so the same line for everyone. The least amounts and the MVP's +10% are in it: 249,012 coins and 2,502 soul runes in a mass are 29 times the least amounts and a little more.
+  - After the kill's tasks, to the player alone: "<col=005f00>Name received a drop: Big bones</col>" for the MVP, then a line for each other drop: its "Valuable drop" or "Untradeable drop" notification if it gets one, else "<col=005f00>Name received a drop: 380 x Blood rune</col> <col=106f10>(Nex)</col>" (rev 227 had no "(Nex)").
+  - A tick later, a unique: the same line to everyone rewarded, but its owner reads the notification instead when they get one, and then the collection log line (234/00806 t1921 and t1922: the valuable line first). The item is logged on the kill's tick; only its line and popup wait (`logAnnounceAfter` on the drop), and one who has left the world by then is not sent them.
+  - A clue: its notification ("Untradeable drop: Scroll box (elite)", 234/00808 t413) comes a tick after the kill too, to its owner alone, with no received line; the box lies on the floor from the kill's tick (t412).
+  - Ours: a pet shows only its own notification; no recording has a Nex pet. A clue's notification is as recorded once, in 234/00808.
 
 ## Reclaim chests (`Reclaim.Nex.js`)
 

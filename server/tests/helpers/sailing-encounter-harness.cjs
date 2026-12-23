@@ -60,12 +60,13 @@ function createHarness() {
       },
     });
     const who = {
-      registered: true, aboard: true, route: [], items: [], messages: [],
+      registered: true, aboard: true, hitpoints: 99, route: [], items: [], messages: [],
       getIndex: () => INDEX,
       getUsername: () => "Sailor",
       getDisplayName: () => "Sailor",
       isPlayer: () => true,
       isRegistered: () => who.registered,
+      getHitpoints: () => who.hitpoints,
       getArea: () => (who.aboard ? BoatManager.getDeck(boat) : null),
       getPrivateArea: () => null,
       getLocation: () => at,

@@ -4,7 +4,7 @@
  *
  * - He floats ahead for 100 ticks (sound 10969). Talk-to works from the deck, as EncounterReach.Sailing has it.
  * - After "Let me show you what I mean." the box closes and he crawls to the player, a tile every other tick, until he is
- *   beside them. "Give me your hand.", then one of seven cocktails, 1/7 each, and one of five last lines.
+ *   beside them. "Give me your hand." the tick after (the same tick if it was a single tile), then one of seven cocktails, 1/7 each, and one of five last lines.
  * - He leaves the tick after his last line is closed. Until then he can be talked to afresh, for another (Wiki).
  * - With no room for it he says so instead of coming over, and stays.
  * Ours: he deals with one player at a time, any player aboard a boat near him, not only the one he came for; the last
@@ -65,8 +65,8 @@ function remove(npc) {
 function onTick() {
   for (const [npc, man] of men) {
     man.left--;
-    // Walking off closes the conversation.
-    if (man.with && !man.crawling && !(man.with.isRegistered() && man.with.getDialogueManager().isActive())) man.with = undefined;
+    // Walking off closes the conversation; a line left open ashore doesn't hold him.
+    if (man.with && !man.crawling && !(Reach.onDeck(man.with) && man.with.getDialogueManager().isActive())) man.with = undefined;
     if (!npc.isRegistered?.()) men.delete(npc);
     else if (man.left <= 0 && !man.with) remove(npc);
   }
@@ -100,6 +100,14 @@ function closeChat(player) {
   player.getPacketSender().sendInterfaceRemoval();
 }
 
+/** Whether he is still dealing with the player; otherwise closes the line they left open. */
+function goesOn(player, npc, man) {
+  if (men.get(npc) === man && man.with === player && Reach.onDeck(player)) return true;
+  if (man.with === player) man.with = undefined;
+  closeChat(player);
+  return false;
+}
+
 function greet(player, npc, man) {
   if (!men.has(npc)) return;
   if (man.with && man.with !== player) return void player.sendMessage(BUSY);
@@ -107,6 +115,7 @@ function greet(player, npc, man) {
   man.with = player;
   say(player, [you("Hello. Do you need any help?"), him("Just soaking up the thirst of the land, man."), you("Is that a no?"),
     him("Let me show you what I mean.")], () => {
+    if (!goesOn(player, npc, man)) return;
     if (!hasRoom(player)) return void say(player, [him("You need to make some room, man.")]);
     closeChat(player);
     man.crawling = true;
@@ -125,10 +134,10 @@ function distance(player, npc) {
   return Math.max(Math.abs(at.getX() - from.getX()), Math.abs(at.getY() - from.getY()));
 }
 
-/** He comes a tile nearer every other tick, and speaks the tick after the one that brings him beside the player. */
+/** He comes a tile nearer every other tick, and speaks the tick after the one that brings him beside the player, or at once if that is the first. */
 function crawl(player, npc, man, stepsLeft) {
   if (men.get(npc) !== man) return;
-  if (!player.isRegistered() || !core.BoatManager.getBoatAboard(player) || stepsLeft <= 0) {
+  if (!Reach.onDeck(player) || stepsLeft <= 0) {
     man.crawling = false;
     man.with = undefined;
     return;
@@ -137,21 +146,24 @@ function crawl(player, npc, man, stepsLeft) {
   const towards = core.BoatManager.rootLocation(player);
   if (tiles <= BESIDE || !Creatures.step(npc, towards.getX(), towards.getY())) return void giveHand(player, npc, man);
   const there = tiles - 1 <= BESIDE;
+  if (there && stepsLeft === MAX_CRAWL) return void giveHand(player, npc, man);
   Reach.later(npc, there ? 1 : CRAWL_TICKS, () => (there ? giveHand(player, npc, man) : crawl(player, npc, man, stepsLeft - 1)));
 }
 
 function giveHand(player, npc, man) {
   man.crawling = false;
-  if (!player.isRegistered() || !core.BoatManager.getBoatAboard(player)) return void (man.with = undefined);
-  say(player, [him("Give me your hand.")], () => giveDrink(player, npc));
+  if (!Reach.onDeck(player)) return void (man.with = undefined);
+  say(player, [him("Give me your hand.")], () => giveDrink(player, npc, man));
 }
 
-function giveDrink(player, npc, random = Math.random) {
+function giveDrink(player, npc, man, random = Math.random) {
+  if (!goesOn(player, npc, man)) return;
   if (!hasRoom(player)) return void say(player, [him("You need to make some room, man.")]);
   const cocktail = core.ItemIdentifiers[COCKTAILS[Math.floor(random() * COCKTAILS.length)]];
   player.getInventory().forceAdd(player, new core.Item(cocktail, 1));
   const box = { entry: (index) => new core.ItemStatementDialogue(index, cocktail, "The man in the ocean hands you a drink.") };
   say(player, [box, you("I don't understand."), ...ENDINGS[Math.floor(random() * ENDINGS.length)]], () => {
+    if (!goesOn(player, npc, man)) return;
     closeChat(player);
     Reach.later(npc, 1, () => remove(npc));
   });

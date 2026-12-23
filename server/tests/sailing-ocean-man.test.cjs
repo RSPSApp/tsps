@@ -180,6 +180,62 @@ test("a player who leaves while he crawls over gets nothing, and he can be talke
   assert.equal(h.player.line(), GREETING[0]);
 });
 
+test("a single tile he crawls and speaks on the same tick (235/940 t9983)", () => {
+  const npc = meet(2);
+  const start = call(npc);
+  assert.equal(h.now - 1, start);
+  assert.deepEqual(npc.steps, [start]);
+  assert.equal(h.player.line(), HAND);
+});
+
+for (const [how, leave] of [["put ashore", (who) => { who.aboard = false; }], ["dead", (who) => { who.hitpoints = 0; }], ["dying", (who) => { who.isDying = true; }]]) {
+  test(`a player ${how} with a line open gets no drink, and he is free for another`, () => {
+    for (const until of [HAND, GREETING.at(-1)]) {
+      const npc = meet(0);
+      const guest = h.sailor(4, 2);
+      h.tick(() => talk(npc, guest));
+      while (guest.line() !== until) {
+        h.tick();
+        if (guest.line() && guest.line() !== until) guest.continue();
+      }
+      leave(guest);
+      guest.continue();
+      assert.equal(guest.line(), undefined, "the line closes");
+      assert.deepEqual(guest.items, []);
+      assert.deepEqual(npc.steps, []);
+      h.tick(() => talk(npc));
+      while (!h.player.line()) h.tick();
+      assert.equal(h.player.line(), GREETING[0]);
+      h.player.getDialogueManager().reset();
+    }
+  });
+}
+
+for (const until of [HAND, GREETING.at(-1)]) test(`"${until}" left open ashore neither holds him nor speaks for whoever he deals with next`, () => {
+  const npc = meet(0);
+  const guest = h.sailor(4, 2);
+  h.tick(() => talk(npc, guest));
+  while (guest.line() !== until) {
+    h.tick();
+    if (guest.line() && guest.line() !== until) guest.continue();
+  }
+  guest.aboard = false;
+  h.tick();
+  h.tick(() => talk(npc));
+  while (!h.player.line()) h.tick();
+  assert.equal(h.player.line(), GREETING[0]);
+  guest.aboard = true;
+  guest.continue();
+  assert.equal(guest.line(), undefined);
+  assert.equal(h.player.line(), GREETING[0]);
+  assert.equal(man.men.get(npc).crawling, false);
+  assert.deepEqual(guest.items, []);
+  assert.equal(man.men.get(npc).with, h.player);
+  h.player.getDialogueManager().reset();
+  for (let i = 0; i < 100; i++) h.tick();
+  assert.notEqual(npc.gone, undefined);
+});
+
 test("Talk-to reaches 8 tiles from the deck; an encounter brings him, but not in a Barracuda Trial", () => {
   const npc = meet(5);
   const route = { npc, range: 1 };

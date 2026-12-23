@@ -187,6 +187,29 @@ function stepRoute(step, event) {
   return step;
 }
 
+/** A ferryman can wander a tile or two while his last line is up. */
+const STILL_WITH_HIM = 3;
+
+/**
+ * The last click of a ferryman's talk is one on his travel option: it walks up to him if he has stepped aside, and what
+ * stops the option stops it. Ours: a player further away than that isn't walked back, as the option would do. A
+ * step nobody stands by (a talk a quest starts itself) goes from where the player is.
+ */
+function besideFerryman({ player, npc }, action) {
+  if (!npc) {
+    action();
+    return;
+  }
+  if (player.busy()) return;
+  if (!player.getLocation().isWithinDistance(npc.getLocation(), STILL_WITH_HIM)) {
+    player.sendMessage("I can't reach that!");
+    return;
+  }
+  player.getMovementQueue().walkToEntity(npc, () => {
+    if (!player.busy()) action();
+  });
+}
+
 /** A transcript's travel step (or the message that starts the Sailor's and the Gunnars' trips). */
 function transcriptStep(event) {
   if (event.handled || !Object.hasOwn(Common.data.steps, event.stepId ?? "")) return;
@@ -195,8 +218,23 @@ function transcriptStep(event) {
   const { player } = event;
   event.handled = true;
   event.end = true;
+  besideFerryman(event, () => sailAsAsked(event, route, fare));
+}
+
+function sailAsAsked(event, route, fare) {
+  const { player } = event;
   if (Common.travelling(player)) return;
+  // A ferryman who doesn't take them yet says so in the option's words.
+  const option = Common.data.ops.find((entry) => entry.route === route && entry.npc === definitionName(event));
+  if (Common.data.gates[option?.gate]?.refusal && !Common.passes(player, option.gate)) {
+    Common.playTranscript(player, Common.speaker(event), { variant: Common.refusal(player, option.gate, option.npc), exact: true });
+    return;
+  }
   if (fare ? !payFare(player, route, fare) : !Voyages.canGo(player, route)) return;
+  if (option?.check === "entrana") {
+    takeEntranaBoat(player, event);
+    return;
+  }
   sail(player, route);
 }
 

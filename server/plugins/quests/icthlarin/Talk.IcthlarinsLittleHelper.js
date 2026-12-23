@@ -499,9 +499,20 @@ function createTalk(api, state, common, { STAGE, VARBIT, JARS, start, pyramid, c
   /**
    * Her own page once the quest is done. A cat with the player: "Good day.", which has a carried one follow, then the
    * Wiki's talk (revision 243: t3570-t3583). No cat: she isn't interested, but to a player she has granted the cats' speech
-   * in Dragon Slayer II she says "What do you need human?" at once (recording 331, t4113 and t4237).
+   * in Dragon Slayer II she says "What do you need human?" at once (recording 331, t4113 and t4237). Cat ears worn
+   * (Wiki, Transcript:Sphinx), hell cat ears too (Wiki, the Hell cat ears item page), put a menu before all of it. Ours:
+   * a quest's own menu comes before that one.
    */
   function standardSphinxSteps(player) {
+    const talk = catOrNoCatSteps(player);
+    const head = player.getEquipment().get(api.core.Equipment.HEAD_SLOT)?.getId?.();
+    if (![api.core.ItemIdentifiers.CAT_EARS, api.core.ItemIdentifiers.HELL_CAT_EARS].includes(head)) return talk;
+    const ears = require("../QuestRuntime").loadTranscripts(api)?.Sphinx?.variants?.["standard-dialogue-wearing-the-cat-ears"] ?? talk;
+    return ears.map((step) => ({ ...clone(step),
+      options: step.options?.map((option) => option.text === "Talk about something else." ? { ...option, steps: talk } : clone(option)) }));
+  }
+
+  function catOrNoCatSteps(player) {
     const page = require("../QuestRuntime").loadTranscripts(api)?.Sphinx?.variants ?? {};
     const withCat = page[SPHINX_WITH_CAT] ?? [];
     if (common.hasCat(player)) return [{ player: "Good day." }, ...withCat].map(clone);
@@ -516,7 +527,7 @@ function createTalk(api, state, common, { STAGE, VARBIT, JARS, start, pyramid, c
     if (!SPHINX.has(event.npcId)) return false;
     if (complete(player)) {
       event.handled = true;
-      // A quest with a talk of its own (A Tail of Two Cats) replaces `talk`, with `standard` behind "Talk about something else.".
+      // A quest with a talk of its own (A Tail of Two Cats, Dragon Slayer II) replaces `talk`, with `standard` behind "Talk about something else.".
       const standard = standardSphinxSteps(player);
       const request = { player, standard, talk: { page: "Sphinx", variant: SPHINX_WITH_CAT, select: () => standard } };
       api.emitCustomEvent("sphinx:talk", request);

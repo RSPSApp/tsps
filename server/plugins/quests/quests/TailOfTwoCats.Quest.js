@@ -583,7 +583,9 @@ module.exports = function registerTailOfTwoCatsQuest(api) {
     return null; // Bob's own page before the quest and after it
   }
 
-  function selectCatVariant(player, stage) {
+  /** The cat's chore talk, for the cats the dialogue index lists it for (not the wily and lazy ones). */
+  function selectCatVariant(stage, pages) {
+    if (!pages?.some((entry) => entry.page === PAGE)) return null;
     if (stage === STAGE_CHORES) return "unferth-s-chores-talking-to-your-cat-about-chores";
     if (stage === STAGE_CHORES_DONE) return "unferth-s-chores-talking-to-your-cat-after-finishing-the-chores";
     return null;
@@ -615,11 +617,11 @@ module.exports = function registerTailOfTwoCatsQuest(api) {
     return null; // his own standard page after the quest
   }
 
-  function selectVariant({ npcId, player }) {
+  function selectVariant({ npcId, player, pages }) {
     const stage = quest.getStage(player);
     if (UNFERTH_NPC_IDS.has(npcId)) return selectUnferthVariant(player, stage);
     if (BOB_NPC_IDS.has(npcId)) return selectBobVariant(player, stage);
-    if (CAT_FOLLOWER_NPC_IDS.has(npcId)) return selectCatVariant(player, stage);
+    if (CAT_FOLLOWER_NPC_IDS.has(npcId)) return selectCatVariant(stage, pages);
     if (HILD_NPC_ID === npcId) return selectHildVariant(player, stage);
     if (RELDO_NPC_IDS.has(npcId)) return selectReldoVariant(player, stage);
     if (APOTHECARY_NPC_ID === npcId) return selectApothecaryVariant(player, stage);
@@ -766,6 +768,13 @@ module.exports = function registerTailOfTwoCatsQuest(api) {
   function handleStartHook({ player, npcId, hook }) {
     if (hook !== START_HOOK || !UNFERTH_NPC_IDS.has(npcId)) return;
     if (quest.getStage(player) === 0) quest.setStage(player, STAGE_STARTED);
+  }
+
+  /** The player's own cat, of any kind, has its chore talk first (the Pets plugin asks, with catspeak worn). */
+  function answerCatTalk(request) {
+    const stage = quest.getStage(request.player);
+    if (stage === STAGE_CHORES) request.variant = { page: PAGE, variant: "unferth-s-chores-talking-to-your-cat-about-chores" };
+    if (stage === STAGE_CHORES_DONE) request.variant = { page: PAGE, variant: "unferth-s-chores-talking-to-your-cat-after-finishing-the-chores" };
   }
 
   function handleChoice({ player, npcId, option }) {
@@ -1436,6 +1445,7 @@ module.exports = function registerTailOfTwoCatsQuest(api) {
   api.onCustomEvent("npc-dialogue:action", handleAction);
   api.onCustomEvent("npc-dialogue:line", handleReclaimLine);
   api.onCustomEvent("agent:advance-time", handleAdvanceTime);
+  api.onCustomEvent("pets:cat-talk", answerCatTalk);
   api.onCustomEvent("player:bootstrap-complete", handleBootstrap);
   api.onPlayerLogin(handleLogin);
   api.onNpcInteraction("Gertrude", { "Talk-to": talkToGertrude });

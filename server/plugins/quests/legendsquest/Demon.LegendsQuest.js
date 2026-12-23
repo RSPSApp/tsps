@@ -310,7 +310,7 @@ function throwDagger(player) {
     return;
   }
   common.message(player, TEXT.DAGGER_HIT);
-  common.hit(player, Math.max(1, Math.floor((player.getHitpoints() * DAGGER_PERCENT) / 100)));
+  common.hit(player, Math.max(1, Math.floor((player.getHitpoints() * DAGGER_PERCENT) / 100)), { attack: true });
 }
 
 function createCombatMethod() {
@@ -550,7 +550,7 @@ function endOctagram(player) {
     { wait: 3 },
     { run: () => {
       // Wiki: Legends' Quest ("This Fire Blast will hit through the Protect from Magic prayer").
-      common.hit(player, BOLT_HIT[0] + Math.floor(Math.random() * (BOLT_HIT[1] - BOLT_HIT[0] + 1)));
+      common.hit(player, BOLT_HIT[0] + Math.floor(Math.random() * (BOLT_HIT[1] - BOLT_HIT[0] + 1)), { attack: true });
       dies(player, fight, (who) => {
         common.message(who, TEXT.VANISHES);
         common.units.talk?.ungaduluFreed?.(who);

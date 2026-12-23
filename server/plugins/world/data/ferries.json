@@ -160,8 +160,12 @@
     "gLU2tl": "witchaven",
     "_-_3pR": "jatizso",
     "fXfmZm": "jatizso-back",
-    "wfwKsg": "neitiznot",
+    "lU3-YR": "neitiznot",
     "eYZMOo": "neitiznot-back",
+    "itvaHf": "jatizso",
+    "ynQW7s": "jatizso-back",
+    "y8Zfde": "neitiznot",
+    "BDz1Ek": "neitiznot-back",
     "Ol1SOm": { "byNpc": { "viking_sailor": "miscellania", "misc_sailor": "miscellania-back" } },
     "JHL4rr": "varla-tal-teklan",
     "NoSsq9": "aranei-forest",
@@ -193,6 +197,15 @@
       { "from": "vampyrium_aranei_forest_guide_multi_west", "gate": "araneiSaved", "variant": "talking-to-the-scout-in-sangvesti-initial-dialogue" },
       { "from": "vampyrium_aranei_forest_guide_east", "gate": "araneiSaved", "variant": "talking-to-the-scout-in-sotfa-forest" },
       { "from": "vampyrium_aranei_forest_guide_multi_east", "gate": "araneiSaved", "variant": "talking-to-the-scout-in-sotfa-forest" }
+    ],
+    "Sailor": [
+      { "from": "viking_sailor", "gate": "fremennikTrials", "variant": "after-the-fremennik-trials" },
+      { "from": "misc_sailor", "gate": "fremennikTrials", "variant": "after-the-fremennik-trials" }
+    ],
+    "Squire": [
+      { "from": "pest_squire_ship_island", "variant": "standard-dialogue-void-knight-outpost-dock" },
+      { "from": "pest_squire_2", "variant": "standard-dialogue-void-knight-outpost" },
+      { "from": "pest_squire_4", "variant": "standard-dialogue-void-knight-outpost" }
     ],
     "Antonia": [
       { "from": "sunset_coast_to_aldarin_sailor", "variant": "standard-dialogue-sunset-coast" },

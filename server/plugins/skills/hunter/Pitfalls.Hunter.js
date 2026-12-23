@@ -554,7 +554,7 @@ function bite({ player, npc, creature }) {
   const max = [H.core.NpcIdentifiers.SABRE_TOOTHED_KYATT,H.core.NpcIdentifiers.HORNED_GRAAHK].includes(creature.npc) ? 7 : 5;
   const protectedMelee = H.core.PrayerHandler.isActivated(player, H.core.PrayerHandler.PROTECT_FROM_MELEE);
   const damage = protectedMelee ? 0 : Math.floor(C.roll(0, max) * multiplier);
-  if (!protectedMelee) player.getCombat().getHitQueue().addPendingDamage([new H.core.HitDamage(damage, H.core.HitMask.RED)]);
+  if (!protectedMelee) player.getCombat().getHitQueue().addPendingDamage([new H.core.HitDamage(damage, H.core.HitMask.RED).markAttack()]);
   if (!player.getForceMovement() && !H.actions.has(player)) {
     const block = player.getBlockAnim?.();
     if (block >= 0) player.performAnimation(new H.core.Animation(block));

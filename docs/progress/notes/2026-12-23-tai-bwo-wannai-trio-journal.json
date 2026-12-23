@@ -1,0 +1,8 @@
+{
+  "item": "Quests/Tai Bwo Wannai Trio",
+  "note": "2026-12-23, branch fix/journals-helper-lines-1: the quest journal has a section for each son and for Lubufu with a line for every part-step, so Quest Helper's guide moves on past the Karambwanji and the rum. Sources (live recordings, Quest Helper's texts, RuneScape 3's finished page, ours) are listed in docs/quests/tai-bwo-wannai-trio/README.md. Verified by server/tests/tai-bwo-wannai-trio-journal.test.cjs and the real Quest Helper bridge at ten part-steps. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/taibwowannaitrio/Journal.TaiBwoWannaiTrio.js",
+    "server/tests/tai-bwo-wannai-trio-journal.test.cjs"
+  ]
+}

@@ -475,7 +475,7 @@ function energyBall(npc, target, state) {
     if (distance >= ENERGY_BALL_RANGE) return;
     const cap = Math.round(ENERGY_BALL_MAX * (ENERGY_BALL_RANGE - distance) / (ENERGY_BALL_RANGE - 1));
     const damage = core.Misc.randomInclusive(Math.floor(cap / 2), cap);
-    target.getCombat().getHitQueue().addPendingDamage([new core.HitDamage(damage, core.HitMask.RED)]);
+    target.getCombat().getHitQueue().addPendingDamage([new core.HitDamage(damage, core.HitMask.RED).markAttack()]);
   });
 }
 

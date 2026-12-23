@@ -21,6 +21,17 @@ exit from Marim and the hangar exit. Open findings are the pronoun placeholders 
 overwrite (#1647). The hangar sliding puzzle was added after those runs (see Findings); it has not
 been played in a client.
 
+## Journal
+
+`server/plugins/quests/monkeymadnessi/Journal.MonkeyMadnessI.js` lays the journal out by chapter, as live does.
+
+- **Recorded** (rev 243, one page, opened on landing on Ape Atoll): chapter 1 struck out, and chapter 2 with nothing under it.
+- **Quest Helper's texts** (MonkeyMadnessI.java), letter for letter: the five " - ..." items Zooknock asks for, struck out once he
+  has them, and "appear to have earnt Awowogei's favour.".
+- **RuneScape 3's words** (RuneScape Wiki, "Transcript:Monkey Madness/Journal", which tells chapter 1 in the recorded words): the
+  struck stories of chapters 2 and 3, the report to the King and the training. They count as ours until a recording shows them.
+- **Ours:** every other line that is still to do.
+
 ## Findings
 
 ### 2026-12-22 · checked against a second whole-quest recording (rsprox.com, rev 243)
@@ -54,8 +65,7 @@ recording the quest was aligned with; B is independent. What changed:
 
 Open: an emptied tree was full again after 499 ticks (B 4877 to 5376), ours takes 500; B has two roof shakes 14 ticks
 apart (2884 and 2898), ours come 20 to 30 apart; the demon and the squad arrive on other tiles in B than in A, ours
-always use A's; the final battle's curtain rises 10 ticks after the landing in B and 6 in A;
-the quest journal is laid out by chapter in live (B 1948, one page: chapter 1 struck through), ours has no chapters.
+always use A's; the final battle's curtain rises 10 ticks after the landing in B and 6 in A.
 
 ### 2026-12-17 · aligned with a whole-quest capture (rsprox local 1003132, rev 243)
 

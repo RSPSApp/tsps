@@ -148,7 +148,7 @@ function createMaledictus(api, core, { inCaves, surge }) {
         const ring = Math.max(Math.abs(player.getLocation().getX() - centre.getX()), Math.abs(player.getLocation().getY() - centre.getY()));
         if (ring > 2) continue;
         const damage = Math.floor(Math.random() * (SURGE_MAX[ring] + 1));
-        player.getCombat().getHitQueue().addPendingDamage([new HitDamage(damage, HitMask.RED)]);
+        player.getCombat().getHitQueue().addPendingDamage([new HitDamage(damage, HitMask.RED).markAttack()]);
       }
     });
   }

@@ -449,11 +449,15 @@ function areaSound(area, source, soundId, delay = 0) {
 /**
  * Typeless damage now, with its hitsplat this tick: queued damage waits for the target's next
  * turn, a tick late when a room's tick runs after it (an impact that must land as it shows).
+ * `attack: false` is a burn's or a rebound's, which doesn't count for the logout timer (docs/logout.md).
  */
-function damageNow(target, amount, mask = "RED") {
+function damageNow(target, amount, mask = "RED", { attack = true } = {}) {
   const { HitDamage, HitMask } = core();
   if (!target || amount <= 0 || target.getHitpoints() <= 0) return;
-  target.addTickHit(target.decrementHealth(new HitDamage(Math.trunc(amount), HitMask[mask])));
+  const hit = new HitDamage(Math.trunc(amount), HitMask[mask]);
+  target.addTickHit(target.decrementHealth(hit));
+  // The hit queue marks this for the hits it applies; this one passes it by.
+  if (attack && target.isPlayer?.() && hit.markAttack().countsAsAttack()) target.getCombat().markHeldHit(null);
 }
 
 /** Typeless damage, queued for the next hit processing. */

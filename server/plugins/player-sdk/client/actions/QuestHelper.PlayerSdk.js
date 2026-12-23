@@ -1,9 +1,14 @@
 "use strict";
 
 // The `actions` group. One class per core it is installed on (Install.PlayerSdk.js joins them).
-// Topic: Quest Helper
+// Topic: Quest Helper and quest journals
 
 const { fail, ok } = require("../../runtime/PlayerActions.PlayerSdk").shared;
+
+// The quest list's right-click options: Read journal is the second.
+const READ_JOURNAL = 2;
+// The most lines a journal has (the quest_journal interface's own line components).
+const JOURNAL_CHILDREN = 512;
 
 // A Quest Helper reply to another session this recent means that player's own panel is open (it evaluates about once a tick).
 const PANEL_RECENT_TICKS = 10;
@@ -93,6 +98,33 @@ function learnRequests(requests, qh, cache) {
 
 // Installed on PlayerActions by PlayerActions.PlayerSdk.js, which holds the class, its state and its shared helpers.
 class ActionsActionsQuestHelper {
+  /**
+   * Open a quest's journal from the quest list (Read journal) by the quest's name, as a player does. `lines` are its words. Fails
+   * with `not_started` when the click opens the quest's overview instead, as it does for most quests not yet started.
+   */
+  async openQuestJournal(name, { timeoutTicks = 5 } = {}) {
+    const { read, write, actions } = this.sdk.client;
+    const journal = this.sdk.data.cache.interface("questjournal"), overview = this.sdk.data.cache.interface("questjournal_overview");
+    const list = this.sdk.data.cache.component("questlist:list");
+    const slot = require("../mirror/ClientQuests.PlayerSdk").questListSlot(this.core, name);
+    if (slot === null || journal == null || overview == null || list == null) return fail("not_found", "No quest " + name + " in the quest list");
+    // By its own close button: Escape leaves a journal that opened as an overlay (Recipe for Disaster's list of parts), and closes a
+    // chat box a scene holds.
+    const openNow = ["questjournal", "questjournal_overview"].filter((name) => read.isInterfaceOpen(this.sdk.data.cache.interface(name)));
+    for (const name of openNow) write.clickComponent(this.sdk.data.cache.component(name + ":close"));
+    if (openNow.length) await actions.waitForTicks(1);
+    write.clickComponentWithOption(list, READ_JOURNAL, slot);
+    const words = () => Array.from({ length: JOURNAL_CHILDREN }, (_, child) => read.getWidgetText((journal << 16) | child))
+      .map((text) => String(text ?? "").replace(/<[^>]*>|@qj_\w+?@/g, "").trim()).filter(Boolean);
+    try {
+      await actions.waitForCondition(() => read.isInterfaceOpen(overview) || (read.isInterfaceOpen(journal) && words().length > 0), timeoutTicks);
+      if (read.isInterfaceOpen(overview)) return fail("not_started", name + " is not started: its overview opened, not a journal");
+      return ok("Opened the journal of " + name, { lines: words() });
+    } catch {
+      return fail("timeout", "The journal of " + name + " did not open");
+    }
+  }
+
   /**
    * Ask the client's Quest Helper for a quest's current step, as its panel does: the quest list once, the quest selected when it
    * changes, then one evaluate request with the snapshot of what this client holds (read.getQuestHelperSnapshot), chunked as the

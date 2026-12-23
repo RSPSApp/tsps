@@ -1,0 +1,8 @@
+{
+  "item": "Quests/Darkness of Hallowvale",
+  "note": "2026-12-23, branch fix/vyrewatch-bank-mines: the vyrewatch at Ver Sinhaza's bank sends a player who asks to the Meiyerditch mine, with the spell and the 5 ticks of rsprox 231/00409 t1688-1693 and, in vyre noble clothing or after The Blood Moon Rises, the other talk (241/900105 t3924-3931; both talks for one player in 231/00409). Its last click is one on the vyrewatch, and every vyrewatch's mine trip lands a player who is alive and still where the spell was cast. Verified by server/tests/darkness-of-hallowvale-hassle.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/hallowvale/Hassle.DarknessOfHallowvale.js",
+    "server/tests/darkness-of-hallowvale-hassle.test.cjs"
+  ]
+}

@@ -1,0 +1,9 @@
+{
+  "item": "Quests/Monkey Madness II",
+  "note": "2026-12-23, branch fix/monkey-madness-ii-finale (refs #9754): Glough cannot be attacked or hurt (hits on their way, poison, recoil, Vengeance, a thrall) while he walks to the next room, and the fight goes on from where he arrives (ours: no recording or Wiki text says); the four tortured gorillas of the Stronghold come in at the tile rsprox.com 920747 shows, walk to the player and fight, and are gone with a death, a teleport away, a logout or the stage moving on (Nieve brings them again), and a half-way player is given only those still to be beaten (the other three tiles and the leave rules are ours). Not built: Nieve helping, the Crash Site cave at the quest, the caging. Verified by server/tests/monkey-madness-ii-glough-native.test.cjs and server/tests/mm2-stronghold-native.test.cjs. Task statuses are unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/monkeymadnessii/Scene.MonkeyMadnessII.js",
+    "server/plugins/quests/quests/MonkeyMadnessII.Quest.js",
+    "server/tests/mm2-stronghold-native.test.cjs"
+  ]
+}

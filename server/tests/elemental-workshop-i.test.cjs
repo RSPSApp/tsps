@@ -360,18 +360,16 @@ test('the odd wall: the key line, the pass-through doors for two ticks, and out 
   assert.ok(p.messages.includes("You can't unlock the door with that."));
 });
 
-test('the stairs land a tick later; the first climb down says the explore line once', (t) => {
+test('the stairs land at once; the first climb down says the explore line once', (t) => {
   const p = actor(t, { stage: BIT.book | BIT.key | BIT.wall });
   place(p, 2709, 3498);
   op(p, O.STAIRCASE_10, 2710, 3497, 'Climb-down');
-  assert.equal(p.getLocation().getY(), 3498);
-  ticks(1);
   assert.ok(p.getLocation().equals(new core.Location(2716, 9888, 0)));
+  ticks(1);
   assert.ok(stage(p) & BIT.stairs);
   assert.equal(p.getDialogueManager().getCurrent()?.getText?.(), 'Now to explore this area thoroughly, to find what forgotten secrets it contains.');
   p.getPacketSender().sendInterfaceRemoval();
   op(p, O.STAIRCASE_11, 2714, 9887, 'Climb-up');
-  ticks(1);
   assert.ok(p.getLocation().equals(new core.Location(2709, 3497, 0)));
   place(p, 2709, 3498);
   op(p, O.STAIRCASE_10, 2710, 3497, 'Climb-down');

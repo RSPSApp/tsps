@@ -246,6 +246,43 @@ test("Fairy's Flight (both leagues): live's chat, then the real fairy ring dials
   }
 });
 
+test("Fairy's Flight: Last-destination after a ring lands on the ring's centre, though the movement queue counts it solid", () => {
+  const list = [];
+  custom["fairy-rings:destinations"].forEach((handler) => handler({ list }));
+  const ring = list.find(({ code }) => code === "AIQ").location;
+  const tile = [ring.getX(), ring.getY(), ring.getZ()];
+  // The ring's centre is solid to the movement queue in game; the test's map has no collision loaded.
+  const realBlocked = core.RegionManager.blocked;
+  core.RegionManager.blocked = (location, ...rest) => location.equals(ring) || realBlocked.call(core.RegionManager, location, ...rest);
+  const asked = [];
+  const saved = custom["fairy-rings:configure"];
+  custom["fairy-rings:configure"] = [(request) => asked.push(request)];
+  const lastDestination = (who) => {
+    who.relic.setLocation(new Location(3222, 3218, 0));
+    who.relic.setNeedsPlacement(false);
+    click("Fairy mushroom", "Last-destination", who.relic);
+    for (let i = 0; i < 10; i++) core.TaskManager.process();
+    return at({ location: who.relic.getLocation() });
+  };
+  try {
+    const who = cases(FAIRYS_FLIGHT_TR, 4);
+    click("Fairy mushroom", "Fairy-Ring", who.relic);
+    // What the dials' Confirm hands the relic for AIQ (FairyRings confirmDial).
+    asked[0].relic.chosen({ code: "AIQ", destination: ring });
+    const last = who.relic.getAttribute("league:last-destination:fairy-mushroom");
+    assert.deepEqual([last.x, last.y, last.z, last.exact], [...tile, true]);
+    assert.deepEqual(lastDestination(who), tile, "on the ring, not south-west of it");
+    assert.equal(who.relic.getAttribute("league:last-destination:fairy-mushroom").exact, true, "still exact after the trip");
+    assert.deepEqual(lastDestination(who), tile, "and again on the next trip");
+    // Any other destination on a solid tile still lands beside it.
+    who.relic.setAttribute("league:last-destination:fairy-mushroom", { label: "x", x: tile[0], y: tile[1], z: tile[2] });
+    assert.deepEqual(lastDestination(who), [tile[0] - 1, tile[1] - 1, tile[2]], "the first open tile landing finds: south-west");
+  } finally {
+    core.RegionManager.blocked = realBlocked;
+    custom["fairy-rings:configure"] = saved;
+  }
+});
+
 test("Globetrotter: the spellbooks' teleports and the jewellery box's, no higher than level 20 Wilderness", () => {
   const who = cases(GLOBETROTTER, 4);
   click("Globetrotter pendant", "Nexus", who.relic);

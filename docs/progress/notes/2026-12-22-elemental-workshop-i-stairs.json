@@ -1,0 +1,4 @@
+{
+  "item": "Quests/Elemental Workshop I",
+  "note": "2026-12-22, branch fix/elemental-workshop-i-stairs-rsprox-parity: the staircase: both ways the player lands as it is used, the tick after their last step or the click's own tick when already there, as in four rsprox.com recordings (docs/quests/elemental-workshop-i/README.md). Verified by server/tests/elemental-workshop-i-stairs.test.cjs. Statuses unchanged."
+}

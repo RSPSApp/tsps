@@ -363,7 +363,10 @@ module.exports = function registerSucellusPrison(api) {
     const area = player.getAttribute(AREA);
     if (!atArea(player, area)) return false;
     event.handled = true;
-    if (progress >= 50 && progress < 52) {
+    if (progress <= 22) {
+      // Still outside the cell: the talk that ends with his lockpick and his leaving hasn't been heard out.
+      startTranscript(api, player, npcId, PAGE, "duke-sucellus-of-the-sixth-legion-escaping-the-prison-cell");
+    } else if (progress >= 50 && progress < 52) {
       startTranscript(api, player, npcId, PAGE, "duke-sucellus-of-the-sixth-legion-talking-to-the-assassin-after-getting-your-items-back");
     } else if (progress >= 56 && progress < 58) {
       startTranscript(api, player, npcId, PAGE, "duke-sucellus-of-the-sixth-legion-talking-to-the-assassin-after-jhallan-is-frozen");

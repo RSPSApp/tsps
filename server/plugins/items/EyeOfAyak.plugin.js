@@ -6,7 +6,9 @@
  * Wiki: a powered staff casting every 3 ticks from 6 tiles (8 on Longrange), max hit
  * floor(Magic / 3) - 6, 83 Magic. Up to 50,000 charges, one a cast, each a demon tear or two
  * death runes and a chaos rune; it holds one kind at a time. Uncharging returns every tear or
- * rune. Its special, Soul Rend, is plugins/combat/specials/EyeOfAyak.SpecialAttack.js.
+ * rune. Its special, Soul Rend, is plugins/combat/specials/EyeOfAyak.SpecialAttack.js. Neither works
+ * on players: only the revenant sceptres' spells do outside four minigames, and the Eye is barred there
+ * too (Wiki, Powered staff and Eye of Ayak).
  *
  * The cast (rsprox capture 3080, revision 231): human_eye_of_ayak_normal (12397) with
  * vfx_ayak_player_normal_spotanim (3366) and synth sound 178; vfx_ayak_normal_projectile (3367)
@@ -24,7 +26,7 @@
  * the uncharged staff into 10,000 demon tears, after a Yes / No.
  */
 
-const { definePoweredStaff, refundsFit, restricted, plainAmount, takePlain, PRESET_TEXT, distance, ticksFor, hitDelayFor } = require("./PoweredStaff");
+const { definePoweredStaff, refundsFit, restricted, plainAmount, takePlain, PRESET_TEXT, distance, ticksFor, hitDelayFor, refusesPlayer } = require("./PoweredStaff");
 
 const CHARGES_KEY = "eye-of-ayak-charges";
 const MATERIAL_KEY = "eye-of-ayak-charge-material";
@@ -118,6 +120,7 @@ function defineEye() {
     attackSpeed: ATTACK_SPEED,
     range: ATTACK_RANGE,
     levelRequired: LEVEL_REQUIRED,
+    canAttack: (player, target) => !refusesPlayer(player, target, "the Eye of Ayak"),
     spell: look,
     hitDelay: (attacker, target) => hitDelayFor(core, target, ticksFor(projectileEnd(attacker, target))),
     impact,

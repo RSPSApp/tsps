@@ -86,6 +86,7 @@ export interface PluginPlayerLogoutEvent {
 export type PluginSocialPacketEvent = {
   player: any;
   handled: boolean;
+  // Every text is as typed: "<" and ">" are not escaped, so show it through Misc.escapeTags.
   packet:
     | { type: "clan_chat"; clanType: number; text: string }
     | { type: "clan_channel_action"; action: "kick" | "ban" | "mute"; name: string; value: number }
@@ -94,7 +95,7 @@ export type PluginSocialPacketEvent = {
     | { type: "chat_filter"; publicMode: number; privateMode: number; tradeMode: number }
     | { type: "report_abuse"; name: string; ruleId: number; mute: boolean }
     | { type: "chat"; text: string; messageType: "friends_chat" }
-    // As typed (cut to 80): "<" and ">" are not escaped, so escape them before showing the text.
+    // Cut to 80.
     | { type: "public_chat"; text: string; autoChat: boolean };
 };
 

@@ -1,5 +1,5 @@
 // Run after `yarn build`: node --test tests/sea-slug-capture.test.cjs
-// Sea Slug against rsprox.com recordings of the whole quest (revisions 241 to 243, normal worlds): the head and the
+// Sea Slug against the talks in rsprox.com recordings of the quest (revisions 241 to 243, normal worlds): the head and the
 // chat animation the client is sent with each line. Ticks are 82ae8a2e56814a0a9da1d437506f487b's.
 // Real packets, real plugins, cache and map.
 const assert = require("node:assert/strict");
@@ -91,7 +91,7 @@ test("the platform's Holgart speaks with his spawn's head 6241, the island's wit
   assert.deepEqual(summary(await play(actor(t, "islandHolgart", 6))), [["PLAYER", 589, null], ["Holgart", 592, 5069]]);
 });
 
-test("Kent's talk and his slug scene (t564-598; the last two lines 342140e743014fd5a3a74fe34409a832 t5002-5005)", async (t) => {
+test("Kent's talk and his slug scene (t564-591; from his call on, 342140e743014fd5a3a74fe34409a832 t4993-5005)", async (t) => {
   const f = actor(t, "kent", 5);
   await h.converse(f, () => h.talk(f, f.npc)); // to "wait!", which follows three ticks after the talk
   for (let i = 0; i < 12 && !h.shown(f); i++) h.tick(f);
@@ -100,7 +100,7 @@ test("Kent's talk and his slug scene (t564-598; the last two lines 342140e743014
   assert.deepEqual(f.heads.map((head) => head.animation), [568, 589, 590, 554, 589, 588, 589, 589, 589, 571, 589, 571]);
 });
 
-test("Bailey's torch and Caroline's thanks, lines with the player's name included (t632-662, t891-918)", async (t) => {
+test("Bailey's torch and Caroline's thanks, lines with the player's name included (t632-662, t891-911, t915, t918)", async (t) => {
   assert.deepEqual(summary(await play(actor(t, "bailey", 6))), [
     ["PLAYER", 567, null], ["Bailey", 573, 5066], ["PLAYER", 588, null], ["Bailey", 588, 5066], ["PLAYER", 589, null],
     ["Bailey", 589, 5066], ["Bailey", 588, 5066], ["Bailey", 589, 5066], ["Bailey", 576, 5066],

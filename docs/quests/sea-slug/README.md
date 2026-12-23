@@ -30,8 +30,8 @@ the kick and both cutscenes now play as the capture does
   for varp 159 0-2 and 7789 (Talk-to, Travel) from 3, and the capture uses it at stage 3 (tick 78).
   The island boat 5069 (220) and the platform Holgart (the world's 6241, which shows 5070 while
   `slug2_npc_track1` 2614 is 0; tick 420) travel too.
-- **Heads and chat animations** (rsprox.com, whole quest: 82ae8a2e56814a0a9da1d437506f487b t258-918 and four more,
-  named in `seaslug/data/lines.json`): every NPC line carries the id of the NPC as spawned (Holgart 5071 at Witchaven,
+- **Heads and chat animations** (rsprox.com, the quest's talks, such as Caroline's first,
+  82ae8a2e56814a0a9da1d437506f487b t258-297, in five recordings; all their ticks are in `seaslug/data/lines.json`): every NPC line carries the id of the NPC as spawned (Holgart 5071 at Witchaven,
   6241 on the platform, 5069 at the island; Kennith 5065), and each line its own chat animation.
 - **Every crossing** fades out on the click (or on the last line), two ticks later shows
   `seaslug_boat_travel` 461 over `toplevel_mainmodal_open` [3750175, 42] with song 147 and jingle 172

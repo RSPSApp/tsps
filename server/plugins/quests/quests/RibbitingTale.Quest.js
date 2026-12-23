@@ -34,7 +34,7 @@
  */
 module.exports = function registerRibbitingTaleQuest(api) {
   const {
-    Animation, Boundary, CountdownTask, DialogueChainBuilder, ActionDialogue,
+    Animation, Boundary, ChatTextLayout, CountdownTask, DialogueChainBuilder, ActionDialogue,
     ChatType, GameObject, Graphic, Location, ObjectManager, PrivateArea,
     StatementDialogue, TaskManager,
     Equipment,
@@ -68,6 +68,12 @@ module.exports = function registerRibbitingTaleQuest(api) {
   const STAGE_CUTHBERT_DEAD = 28;
   const STAGE_ACCEPTED = 30;
   const STAGE_COMPLETE = 32;
+
+  // Every line's chat head in the four public recordings (docs/quests/the-ribbiting-tale-of-a-lily-pad-labour-dispute),
+  // which agree. A line repeated in a talk none of them shows gets the same head there (inferred).
+  const CHATHEADS = require("../data/ribbiting-tale-chatheads.json");
+  const NAME_PLACEHOLDER = "[player name]";
+  const CHATHEAD_NAME = "a"; // the heads of lines with a name are kept for a name that adds no row
 
   const WOODCUTTING_REQUIREMENT = 15;
   const CHILDREN_OF_THE_SUN_KEY = "children_of_the_sun";
@@ -610,10 +616,24 @@ module.exports = function registerRibbitingTaleQuest(api) {
     }
   }
 
+  /**
+   * The animation live gives a line's chat head. A talk head's last digit is the number of rows the words take (567 to
+   * 570 for one to four), as on every recorded line, so a line that names the player goes by the rows their name makes.
+   */
+  function recordedHead({ player, playing, step }) {
+    if (playing?.page !== PAGE) return undefined;
+    const words = step?.player ?? step?.text;
+    const head = CHATHEADS[step?.player === undefined ? step?.speaker : "player"]?.[words];
+    if (head === undefined || !words.includes(NAME_PLACEHOLDER)) return head;
+    const rows = (name) => ChatTextLayout.wrap(words.replaceAll(NAME_PLACEHOLDER, name)).length;
+    return head + rows(player.getDisplayName?.() ?? CHATHEAD_NAME) - rows(CHATHEAD_NAME);
+  }
+
   /** Stage changes carried by the final line of the wiki conversations. */
   function handleDialogueLine(event) {
     const { player, npcId } = event;
     if (!player || !OWNED_NPC_IDS.has(npcId)) return;
+    event.expression = recordedHead(event) ?? event.expression;
     const text = String(event.text ?? "");
     const scene = scenes.get(player);
     const speaker = scene?.actors.get(String(event.step?.speaker ?? "").toLowerCase());

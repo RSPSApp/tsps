@@ -105,6 +105,21 @@ class ActionsActionsClickingThings {
     return fail("timeout", "The dialogue did not finish", { dialog: this.sdk.client.read.getDialog() });
   }
 
+  /**
+   * Answer the open warning screen (queries.getWarning): `proceed` clicks its Yes, false its No. Succeeds once the screen is gone;
+   * `not_open` when none asks. What the Yes lets happen (a gate walked through, a ladder climbed) follows: wait for it.
+   */
+  async answerWarning(proceed = true) {
+    const warning = this.sdk.client.queries.getWarning();
+    if (!warning?.question) return fail("not_open", "No warning screen is asking");
+    this.sdk.client.write.clickComponent(proceed ? warning.yes : warning.no);
+    for (let i = 0; i < 5; i++) {
+      await this.sdk.client.actions.waitForTicks(1);
+      if (this.sdk.client.queries.getWarning()?.warning !== warning.warning) return ok(proceed ? "Went on past the warning" : "Stayed", { warning: warning.warning });
+    }
+    return fail("timeout", "The warning screen did not close", { warning: warning.warning });
+  }
+
   /** Use an inventory item on a map object (a furnace, a range, a door), walking to it. */
   async useItemOnLoc(item, target, { timeoutTicks = 30 } = {}) {
     const held = this._inv(item);

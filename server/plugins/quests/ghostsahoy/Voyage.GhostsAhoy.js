@@ -15,6 +15,8 @@
  * Talk-to's "Okay, here's 25 ectotokens. Let's go." sails the same way.
  */
 
+const { onTheWay } = require("../../world/Landing");
+
 const FADE_UID = (161 << 16) | 1;
 const FADE_INTERFACE = 174;
 const FADE_CAPTION = (174 << 16) | 4;
@@ -73,13 +75,13 @@ function sail(player) {
     player.getInventory().deleteNumber(ids.ECTO_TOKEN, cost);
   }
   const landing = home ? PORT_PHASMATYS_LANDING : DRAGONTOOTH_LANDING;
-  // Another teleport on the way (a respawn too) leaves them where it took them.
-  const serial = player.getTeleportSerial();
+  const aboard = onTheWay(player);
   const land = () => {
+    if (!aboard()) return;
     player.moveTo(new core.Location(...landing));
     if (!home) api.emitCustomEvent("diary:task", { player, diary: "morytania", task: "travel-to-dragontooth-isle" });
   };
-  sailing.set(player, () => { if (player.getTeleportSerial() === serial && !player.isDyingReturn()) land(); });
+  sailing.set(player, land);
   const movement = player.getMovementQueue();
   movement.reset().setBlockMovement(true);
   fade(player, FADE_OUT, home ? RETURN : OUTBOUND);

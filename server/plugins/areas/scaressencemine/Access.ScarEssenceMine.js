@@ -9,6 +9,7 @@
  * The hops are the Scar's other stepping stones' (rsprox 1703: two tiles every two ticks, seq 741, sound 2461). No
  * capture shows this stone or the passages, so the plain moves and their landing tiles are ours.
  */
+const { landing } = require("../../world/Landing");
 const Common = require("./Common.ScarEssenceMine");
 
 const { stone, entrance } = Common.data;
@@ -50,8 +51,8 @@ function routeToStone(event) {
 function hop(player, from, dy, hopsLeft, hold) {
   const { CountdownTask, ForceMovement, ForceMovementTask, Location, TaskManager } = Common.core;
   player.getPacketSender().sendSoundEffect(HOP_SOUND, 1, 0, 1);
-  TaskManager.submit(new ForceMovementTask(player, HOP_TICKS,
-    new ForceMovement(from, new Location(0, dy, 0), HOP_START, HOP_END, dy > 0 ? NORTH : SOUTH, HOP_ANIMATION)));
+  TaskManager.submit(landing(new ForceMovementTask(player, HOP_TICKS,
+    new ForceMovement(from, new Location(0, dy, 0), HOP_START, HOP_END, dy > 0 ? NORTH : SOUTH, HOP_ANIMATION)), player));
   TaskManager.submit(new CountdownTask(player, HOP_TICKS, () => {
     const landed = new Location(from.getX(), from.getY() + dy, from.getZ());
     if (hopsLeft > 1 && player.getLocation().equals(landed)) hop(player, landed, dy, hopsLeft - 1, hold);

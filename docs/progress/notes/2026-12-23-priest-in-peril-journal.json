@@ -1,0 +1,8 @@
+{
+  "item": "Quests/Priest in Peril",
+  "note": "2026-12-23, branch fix/priest-in-peril-rsprox-parity: The quest journal has live's words, colours and line breaks at twelve steps, from rsprox.com recording b63de824bdba4e69aa92d65753388aa8 (normal world, t275-2026), the only public one read that opens it. Three steps it does not show keep our words for the current step. Verified by server/tests/priest-in-peril-journal.test.cjs. All task statuses remain done.",
+  "implementedIn": [
+    "server/plugins/quests/data/priest-in-peril-journal.json",
+    "server/tests/priest-in-peril-journal.test.cjs"
+  ]
+}

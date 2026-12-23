@@ -12,6 +12,7 @@
  * rotation - check them in game.
  */
 
+const { died } = require("../../world/Landing");
 const { Anim } = require("../../skills/agility/Constants.Agility");
 
 const ROPE_OBJECT_TYPE = 4;
@@ -50,7 +51,7 @@ function climbRope({ player, object }) {
     return false;
   }
   player.performAnimation(new core.Animation(Anim.CLIMB_UP));
-  game.later(1, () => player.moveTo(top));
+  game.later(1, () => !died(player) && player.moveTo(top));
   return true;
 }
 

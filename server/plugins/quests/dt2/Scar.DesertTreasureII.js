@@ -6,6 +6,7 @@
  *
  * Passage names follow the quest file (`one` = the 2160 region, `two` = 1696, `three` = 1856).
  */
+const { died, landing } = require("../../world/Landing");
 const CameraShake = require("../../interface/CameraShake.plugin");
 const { createQuestScenes } = require("../QuestScenes");
 const { sendBossKillCount } = require("../../interface/BossKillCount.plugin");
@@ -419,9 +420,9 @@ module.exports = function createScar(api, ctx) {
     const hop = (index) => {
       const from = new Location(start.getX() + dx * index, start.getY(), start.getZ?.() ?? 0);
       sound(p, STONE_HOP_SOUND);
-      TaskManager.submit(new ForceMovementTask(p, 2, new ForceMovement(from, new Location(dx, 0, 0), 30, 45, direction, STONE_HOP_ANIM)));
-      if (index + 1 < hops) later(p, 2, () => hop(index + 1));
-      else if (then) later(p, 2, then);
+      TaskManager.submit(landing(new ForceMovementTask(p, 2, new ForceMovement(from, new Location(dx, 0, 0), 30, 45, direction, STONE_HOP_ANIM)), p));
+      if (index + 1 < hops) later(p, 2, () => !died(p) && hop(index + 1));
+      else if (then) later(p, 2, () => !died(p) && then());
     };
     hop(0);
   }
@@ -429,7 +430,7 @@ module.exports = function createScar(api, ctx) {
   /** The handholds out of the Leviathan's lair (47594): seq 827 and the step onto the ledge. */
   function climbHandholds(p, to) {
     animate(p, HANDHOLD_DOWN_ANIM);
-    later(p, 1, () => p.moveTo(to));
+    later(p, 1, () => !died(p) && p.moveTo(to));
   }
 
   /**
@@ -441,6 +442,7 @@ module.exports = function createScar(api, ctx) {
     area.dt2BrainHoldsUsed = true;
     animate(p, HANDHOLD_UP_ANIM);
     later(p, 1, () => {
+      if (died(p)) return void (area.dt2BrainHoldsUsed = false);
       p.moveTo(to);
       spam(p, "The brain holds fall away as you use them.");
       if (!area.isDestroyed?.()) replaceLairLoc(area, LEVIATHAN_LAIR.holds, LEVIATHAN_LAIR.holdsWall, 0);

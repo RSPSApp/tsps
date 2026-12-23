@@ -146,10 +146,11 @@ test("Drezel's cell gate: Open talks through it, the iron key unlocks it in plac
   click(player, O.CELL_GATE_7, 3415, 3489);
   tick(2);
   assert.ok(player.getDialogueManager().getCurrent(), "Drezel's conversation starts through the gate");
-  assert.equal(quest.getStage(player), STAGE.MET_DREZEL, "meeting him through the gate counts");
+  assert.equal(quest.getStage(player), STAGE.TOLD_KING, "meeting him counts once the talk is through (priest-in-peril-talks.test.cjs)");
   assert.equal(cellOpen(), false, "the locked gate never opens");
   assert.deepEqual(at(player), [3415, 3489]);
   player.getDialogueManager().reset?.();
+  quest.setStage(player, STAGE.MET_DREZEL);
 
   player.getInventory().adds(I.IRON_KEY, 1);
   click(player, O.CELL_GATE_7, 3415, 3489);

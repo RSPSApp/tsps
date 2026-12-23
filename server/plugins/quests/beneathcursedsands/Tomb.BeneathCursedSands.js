@@ -35,6 +35,7 @@
  * five); the escape door leaves the fight for the corridor; the freed High Priest stands where the fight left him.
  */
 const { createQuestScenes, holdSceneClicks } = require("../QuestScenes");
+const { died } = require("../../world/Landing");
 const TEXTS = require("./data/texts.json");
 
 const RECOVERY_ATTRIBUTE = "quest.beneath_cursed_sands.tomb-exit";
@@ -172,7 +173,7 @@ function register(api, common, talk) {
     fade(player, true);
     common.later(player, 1, () => player.getPacketSender().sendVarbit(common.VARBIT.MINIMAP, 2));
     common.later(player, 2, () => {
-      if (tombs.get(player) !== state) return;
+      if (tombs.get(player) !== state || died(player)) return;
       common.closeChat(player);
       Scenes.end(player, false);
       player.moveTo(new Location(...TOMB.exit));

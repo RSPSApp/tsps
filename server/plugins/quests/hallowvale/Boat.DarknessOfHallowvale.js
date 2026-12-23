@@ -22,6 +22,7 @@
  * Words come from the transcript page by step id; the uncaptured parts are marked "Ours:".
  */
 const { createQuestScenes } = require("../QuestScenes");
+const { died, onTheWay } = require("../../world/Landing");
 const { loadTranscripts, questStartMessage } = require("../QuestRuntime");
 const { tileOf } = require("../../world/LastClick");
 
@@ -599,28 +600,40 @@ module.exports = function attachBoat(context) {
     if (request.handled === undefined) player.moveTo(at(DOCK));
   }
 
-  /** t512-526, from the tick the player faces the boat. */
+  /** t512-526, from the tick the player faces the boat. One who dies on the way is off it. */
   function firstRide(player) {
     riding.add(player);
-    common.later(player, RIDE.depart, () => {
+    const aboard = onTheWay(player);
+    let landed = false;
+    const steps = new Map();
+    steps.set(RIDE.depart, () => {
       lock(player, true);
       busy(player, true);
       common.anim(player, SEQ.BOARD);
       Scenes.fade(player, true);
       player.getPacketSender().sendSong(SONG_SILENCE).sendJingle(JINGLE_BOAT_RIDE);
     });
-    common.later(player, RIDE.minimap, () => player.getPacketSender().sendVarbit(MINIMAP_STATE_VARBIT, MINIMAP_OFF));
-    common.later(player, RIDE.map, () => {
+    steps.set(RIDE.minimap, () => player.getPacketSender().sendVarbit(MINIMAP_STATE_VARBIT, MINIMAP_OFF));
+    steps.set(RIDE.map, () => {
       state.advance(player, STAGE.BOAT_RIDE);
       player.getPacketSender().sendInterface(BOAT_MAP);
       Scenes.hideTabs(player);
       player.getPacketSender().sendInterfaceAnimation(BOAT_MAP_MODEL, BOAT_MAP_ANIM);
     });
-    common.later(player, RIDE.land, () => player.moveTo(at(DOCK)));
-    common.later(player, RIDE.docked, () => docked(player));
+    steps.set(RIDE.land, () => { player.moveTo(at(DOCK)); landed = true; });
+    steps.set(RIDE.docked, () => docked(player));
+    for (let tick = 1; tick <= RIDE.docked; tick++) {
+      common.later(player, tick, () => {
+        if (!riding.has(player)) return;
+        if (landed || aboard()) return steps.get(tick)?.();
+        offBoat(player);
+        busy(player, false);
+      });
+    }
   }
 
-  function docked(player) {
+  /** The ride is over: the map closes and the player's screen is back. */
+  function offBoat(player) {
     riding.delete(player);
     const sender = player.getPacketSender();
     sender.sendVarbit(MINIMAP_STATE_VARBIT, 0);
@@ -628,6 +641,10 @@ module.exports = function attachBoat(context) {
     sender.sendInterfaceRemoval();
     Scenes.fade(player, false);
     lock(player, false);
+  }
+
+  function docked(player) {
+    offBoat(player);
     common.mesbox(player, text(V.BOARD, STEP.DOCKED), () => busy(player, false));
   }
 
@@ -635,6 +652,7 @@ module.exports = function attachBoat(context) {
   function landOnLogout({ player }) {
     if (!player || !riding.has(player)) return;
     riding.delete(player);
+    if (died(player)) return;
     state.advance(player, STAGE.BOAT_RIDE);
     player.setLocation(at(DOCK));
   }

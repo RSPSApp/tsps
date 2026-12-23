@@ -444,72 +444,53 @@ module.exports = function registerPriestInPerilQuest(api) {
     }
   }
 
+  // The journal as rsprox.com b63de824bdba4e69aa92d65753388aa8 (normal world) opened it, line by line.
+  const JOURNAL = require("../data/priest-in-peril-journal.json");
+  /** The journal's font (p12_full) and width in pixels: every recorded line fits it and none leaves room for a word more. */
+  const JOURNAL_FONT_ID = 495;
+  const JOURNAL_WIDTH = 350;
+  const BLUE = "<col=000080>";
+  const RED = "<col=800000>";
+
+  const struck = (...paragraphs) => paragraphs.flatMap((name) => JOURNAL.done[name].map((line) => `<str>${line}`));
+
+  /** Ours: `text` with *names* in red, for a stage the recording does not show. */
+  const ours = (text) => api.core.ChatTextLayout.colouredLines(
+    BLUE + text.replace(/\*([^*]+)\*/g, `${RED}$1${BLUE}`), JOURNAL_WIDTH, JOURNAL_FONT_ID);
+
+  /** "He needs 50 Essence in total.", then "He still needs 26 Essence.". */
+  function essenceLines(owed) {
+    const needs = owed >= ESSENCE_REQUIRED ? `needs *${owed} Essence* in total.` : `still needs *${owed} Essence*.`;
+    return [...JOURNAL.now.essence, ...ours(`to bring *Drezel* some *Rune Essence*. He ${needs}`)];
+  }
+
   function buildJournal(player, questHandle) {
     const stage = questHandle.getStage(player);
+    if (stage < STAGE_STARTED) return ["I can start this quest by speaking to", "<col=800000>King Roald</col> in Varrock Palace."];
     if (stage >= STAGE_COMPLETE) {
-      return [
-        "<str>I restored the River Salve barrier.</str>",
-        "<str>Drezel can safely guard the temple again.</str>",
-        "",
-        "<col=ff0000>QUEST COMPLETE!</col>",
-      ];
+      const past = struck("sent", "dog", "king", "drezel", "vampyre");
+      return awaitingBlessing(player)
+        ? [...past, ...struck("restored"), "", "<col=ff0000>QUEST COMPLETE!", "", ...JOURNAL.now.unblessed]
+        : [...past, ...struck("blessed"), "", "<col=ff0000>QUEST COMPLETE!"];
     }
     if (stage >= STAGE_REPAIRING_BARRIER) {
-      const owed = ESSENCE_REQUIRED - essenceHandedIn(player);
-      return [
-        "<str>I freed Drezel and sealed the vampyre's coffin.</str>",
-        `Drezel needs <col=800000>${owed} more rune or pure essence</col>`,
-        "to restore the River Salve barrier.",
-      ];
+      return [...struck("sent", "dog", "king", "drezel", "vampyre"), ...essenceLines(ESSENCE_REQUIRED - essenceHandedIn(player))];
     }
-    if (stage >= STAGE_MEET_IN_MAUSOLEUM) {
-      return [
-        "<str>I freed Drezel and sealed the vampyre's coffin.</str>",
-        "I should meet <col=800000>Drezel</col> in the mausoleum.",
-      ];
-    }
+    if (stage >= STAGE_MEET_IN_MAUSOLEUM) return [...struck("sent", "dog", "king", "drezel", "vampyre"), ...JOURNAL.now.sealed];
     if (stage >= STAGE_VAMPYRE_SEALED) {
-      return [
-        "<str>I sealed the vampyre's coffin with blessed water.</str>",
-        "I should talk to <col=800000>Drezel</col> again.",
-      ];
+      return [...struck("sent", "dog", "king", "drezel", "vampyre"), ...ours("I should talk to *Drezel* again.")];
     }
     if (stage >= STAGE_CELL_UNLOCKED) {
-      return [
-        "<str>I unlocked Drezel's cell.</str>",
-        "Drezel can bless <col=800000>water from the Salve</col> to deal",
-        "with the vampyre in the coffin.",
-      ];
+      return [...struck("sent", "dog", "king", "drezel"), ...(held(player, MURKY_WATER_ITEM_ID) ? JOURNAL.now.murkyWater
+        : ours("I unlocked *Drezel's* cell. *Drezel* can bless water from the *River Salve* to deal with the *Vampyre* in the *Coffin*."))];
     }
     if (stage >= STAGE_MET_DREZEL) {
-      return [
-        "<str>I found Drezel imprisoned at the top of the temple.</str>",
-        "I need to find the <col=800000>key to his cell</col> and deal",
-        "with the vampyre in the coffin.",
-      ];
+      return [...struck("sent", "dog", "king"), ...(held(player, GOLDEN_KEY_ITEM_ID) ? JOURNAL.now.goldenKey
+        : ours("I found *Drezel* imprisoned at the top of the temple. I need to find the *Key* to his cell and deal with the *Vampyre* in the *Coffin*."))];
     }
-    if (stage >= STAGE_TOLD_KING_ROALD) {
-      return [
-        "King Roald explained that the creature guarded Misthalin.",
-        "I must return to the temple and rescue <col=800000>Drezel</col>.",
-      ];
-    }
-    if (stage >= STAGE_GUARDIAN_KILLED) {
-      return [
-        "<str>I killed the creature at the temple.</str>",
-        "I should report back to <col=800000>King Roald</col>.",
-      ];
-    }
-    if (stage >= STAGE_STARTED) {
-      return [
-        "King Roald sent me to check on <col=800000>Drezel</col>.",
-        "I should investigate the temple east of Varrock.",
-      ];
-    }
-    return [
-      "I can start this quest by speaking to",
-      "<col=800000>King Roald</col> in Varrock Palace.",
-    ];
+    if (stage >= STAGE_TOLD_KING_ROALD) return [...struck("sent", "dog"), ...JOURNAL.now.king];
+    if (stage >= STAGE_GUARDIAN_KILLED) return [...struck("sent"), ...JOURNAL.now.dog];
+    return agreedToKillDog(player) ? [...struck("sent"), ...JOURNAL.now.voice] : JOURNAL.now.sent;
   }
 
   function grantReward(player) {
@@ -1610,6 +1591,7 @@ module.exports = function registerPriestInPerilQuest(api) {
     scrollItemPosition: SCROLL_ITEM_POSITION,
     completionJingleId: COMPLETION_JINGLE,
     buildJournal,
+    journalAsSent: true, // JOURNAL has live's own colour tags
     onReward: grantReward,
     varpValue: wireValue,
   });

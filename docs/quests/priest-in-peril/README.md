@@ -327,6 +327,13 @@ Newest first.
 - **resolved (2026-11-06)** The earlier note that Mysterious Voice 2's lines show under
   Mysterious Voice's name no longer holds: the transcript's speaker names are used and the
   2026-11-02 recording gave the speakers and heads (see the chat-head finding above).
+- **fixed (live capture, 2026-12-23)** The journal is live's: the story so far struck through and the current step, line by
+  line as rsprox.com recording b63de824bdba4e69aa92d65753388aa8 (normal world, revision 241) opens it at ticks 275, 507,
+  559, 660, 1005, 1271, 1298, 1415, 1426, 1442, 1994 and 2026. It is the only public recording read that does,
+  and is older than live's update of early November 2026, so newer wording would not show. Lines are at
+  most 350 pixels of font 495 wide, which places every recorded break and lays out the other numbers of essence. **Ours:**
+  the current step where it is not opened (Drezel met without the golden key, the cell unlocked without murky water, the
+  coffin sealed but not reported) keeps our words. Covered by `tests/priest-in-peril-journal.test.cjs`.
 - **open (data)** `monk_of_zamorak_paterdomus` is shared by all six monk ids (17/22/30) and its golden-key row
   carries no quest condition. Needs an osrsreboxed-db dumper fix.
 

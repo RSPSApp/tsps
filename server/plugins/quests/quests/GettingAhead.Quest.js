@@ -6,7 +6,7 @@ const { aboard, died } = require("../../world/Landing");
 module.exports = function registerGettingAheadQuest(api) {
   const { Animation, Boundary, ChatType, ItemStatementDialogue, CountdownTask, TaskManager, TemplatedInstanceArea, StatementDialogue, DialogueChainBuilder, ActionDialogue, GameObject, ObjectManager, ItemIdentifiers, Location, NpcIdentifiers, ObjectIdentifiers, Skill, MeleeCombatMethod, Graphic, HitDamage, HitMask, PrivateArea, Equipment } = api.core;
   const { registerQuest, refreshQuestList, startTranscript } = require("../QuestRuntime");
-  const { closeSideTabs, reopenSideTabs } = require("../QuestScenes");
+  const { closeSideTabs, reopenSideTabs, standsIn } = require("../QuestScenes");
   const PAGE = "Getting Ahead";
   const GORDON_PAGE = "Gordon";
   const MARY_PAGE = "Mary (Kebos Lowlands)";
@@ -90,9 +90,23 @@ module.exports = function registerGettingAheadQuest(api) {
     ItemIdentifiers.DRAGON_NAILS,
   ].reverse(); // OSRS uses the strongest carried nails first.
   const NAIL_BEND_BASE = [5,10,15,20,25,30,35,40]; // Dragon through bronze, estimated percent at level1.
-  const BEAST_STOMP_ANIMATION = 8835, BEAST_ROCK_GRAPHIC = 317;
-  const BOULDER_FLIGHT_TICKS = 4;
-  const boulderAttack = new WeakSet();
+  /**
+   * The stomp, as the recordings in docs/quests/getting-ahead/README.md play it: the beast stomps in place of a swing,
+   * the rock's shadow, rumble and shake come two ticks later over the tile the player stood on when it stomped, the shake
+   * ends five ticks after that, and a player who has not left the tile by then is hurt on the next tick (6246aaf5 t20531-20539:
+   * 16). One who steps off with the end of the shake is not (3c0bb67f t1148), nor are those who left one or two ticks earlier.
+   */
+  const STOMP = {
+    // shortcut: live's chance is not known. The recordings show 11 stomps in 85 attacks, which neither proves nor rules out 1/6.
+    chance: 1 / 6,
+    animation: 8835, sounds: [[2406, 0], [4460, 46]], // bear_attack_undead_stomp_02, ..._stomp_impact_01
+    rockTicks: 2, rock: 317, rockDelay: 20, rumble: 1678, rumbleLoops: 5, // ga_beast_rock_fall
+    landTicks: 7, hurtTicks: 1, landSound: 4459, landDelay: 155, landRange: 10,
+    shake: [5, 8], shakeAxes: [0, 1, 2],
+    damage: [12, 16],
+  };
+  /** The key a beast's falling rock is timed under: not the beast itself, whose own tasks (its death) must go on. */
+  const boulders = new WeakMap();
   // ga_fencegate_l/r, the two leaves of the cattle gate (no generated constant).
   const FENCE_GATE_OBJECT_IDS = new Set([40427, 40428]);
   /** Where every recording has the player stand the morning after: the middle of the gateway (docs/quests/getting-ahead/README.md). */
@@ -708,53 +722,77 @@ module.exports = function registerGettingAheadQuest(api) {
     startTranscript(api, player, GORDON_NPC_ID, PAGE, variant, steps => window ? steps.slice(1) : steps);
   }
 
-  function handleBeastDeath({ killer, npcId, npc }) {
-    if (npcId !== HEADLESS_BEAST_NPC_ID && npc?.getId?.() !== HEADLESS_BEAST_NPC_ID) {
-      return;
-    }
-    if (!killer || BEASTS.get(killer) !== npc) {
-      return;
-    }
-    BEASTS.delete(killer);
-    TaskManager.cancelTasks(npc);
-    const stage = quest.getStage(killer);
-    if (stage < STAGE_FLOUR_POURED || stage >= STAGE_BEAST_KILLED) {
-      return;
-    }
-    quest.setStage(killer, STAGE_BEAST_KILLED);
-    killer.getPacketSender().sendCameraReset();
-    startTranscript(api, killer, HEADLESS_BEAST_NPC_ID, PAGE, "a-strange-beast-upon-killing-the-headless-beast");
+  /** The death animation starts; live moves the quest on and ends any shake the tick after it, and the player speaks one later. */
+  function handleBeastDeath({ npc }) {
+    const lair = npc.getId() === HEADLESS_BEAST_NPC_ID && npc.getArea();
+    const player = lair instanceof BeastLair ? lair.owner : null;
+    if (!player || BEASTS.get(player) !== npc) return;
+    BEASTS.delete(player);
+    dropBoulder(npc);
+    later({}, 1, () => {
+      const stage = quest.getStage(player);
+      if (!player.isRegistered() || stage < STAGE_FLOUR_POURED || stage >= STAGE_BEAST_KILLED) return;
+      quest.setStage(player, STAGE_BEAST_KILLED);
+      player.getPacketSender().sendCameraReset();
+    });
+    later({}, 2, () => {
+      if (!player.isRegistered() || quest.getStage(player) !== STAGE_BEAST_KILLED || !standsIn(lair, player) || player.getHitpoints() <= 0) return;
+      startTranscript(api, player, HEADLESS_BEAST_NPC_ID, PAGE, "a-strange-beast-upon-killing-the-headless-beast");
+    });
+  }
+
+  function dropBoulder(beast) {
+    const key = boulders.get(beast);
+    if (key) TaskManager.cancelTasks(key);
+    boulders.delete(beast);
+    return key !== undefined;
   }
 
   function removeBeast(player) {
     const beast = BEASTS.get(player);
     if (beast) {
-      TaskManager.cancelTasks(beast);
+      if (dropBoulder(beast) && player.isRegistered()) player.getPacketSender().sendCameraReset();
       if (beast.getArea() instanceof BeastLair) beast.getArea().leave(beast, false);
       api.removeNpc(beast);
     }
     BEASTS.delete(player);
   }
 
+  const between = ([low, high]) => low + Math.floor(Math.random() * (high - low + 1));
+
   class HeadlessBeastCombat extends MeleeCombatMethod {
-    start(npc,target) {
-      boulderAttack.delete(npc);
-      // shortcut: capture1692 shows five melee swings before a stomp;1/6 selection and4-tick impact need another capture.
-      if (BEASTS.get(target) !== npc || Math.random() >= 1/6) { super.start(npc,target); return; }
-      boulderAttack.add(npc);
-      npc.performAnimation(new Animation(BEAST_STOMP_ANIMATION));
-      const tile = target.getLocation().clone(), area = target.getPrivateArea();
-      target.getPacketSender().sendSoundEffect(2406,1,0);
+    start(npc, target) {
+      this.stomping = BEASTS.get(target) === npc && Math.random() < STOMP.chance;
+      if (this.stomping) this.stomp(npc, target);
+      else super.start(npc, target);
+    }
+    stomp(npc, target) {
+      const tile = target.getLocation().clone(), area = target.getPrivateArea(), sender = target.getPacketSender();
+      const key = {};
+      boulders.set(npc, key);
+      npc.performAnimation(new Animation(STOMP.animation));
+      for (const [sound, delay] of STOMP.sounds) sender.sendSoundEffect(sound, 1, delay);
       const active = () => BEASTS.get(target) === npc && npc.isRegistered() && target.isRegistered()
         && target.getPrivateArea() === area && (npc.getHitpoints?.() ?? 1) > 0 && (target.getHitpoints?.() ?? 1) > 0;
-      later(npc,1,() => { if (active()) target.getPacketSender().sendGraphic(new Graphic(BEAST_ROCK_GRAPHIC),tile); });
-      later(npc,BOULDER_FLIGHT_TICKS,() => {
-        if (!active() || !target.getLocation().equals(tile)) return;
-        const damage = 12 + Math.floor(Math.random()*5);
-        target.getCombat().getHitQueue().addPendingDamage([new HitDamage(damage,HitMask.RED).setSource(npc)]);
+      later(key, STOMP.rockTicks, () => {
+        if (!active()) return;
+        sender.sendGraphic(Graphic.delayed(STOMP.rock, STOMP.rockDelay), tile);
+        sender.sendAreaSound(STOMP.landSound, tile.getX(), tile.getY(), tile.getZ(), 1, STOMP.landDelay, STOMP.landRange);
+        for (const axis of STOMP.shakeAxes) sender.sendCameraShake(axis, between(STOMP.shake));
+        sender.sendSoundEffect(STOMP.rumble, STOMP.rumbleLoops, 0);
+      });
+      later(key, STOMP.landTicks, () => {
+        if (boulders.get(npc) === key) boulders.delete(npc);
+        if (target.isRegistered()) sender.sendCameraReset();
+        // The tile is read when the rock hurts, not here: this tick's own step still gets the player clear.
+        later(key, STOMP.hurtTicks, () => {
+          if (active() && target.getLocation().equals(tile)) target.getCombat().getHitQueue().addPendingDamage([new HitDamage(between(STOMP.damage), HitMask.RED).setSource(npc)]);
+        });
       });
     }
-    hits(npc,target) { return boulderAttack.has(npc) ? [] : super.hits(npc,target); }
+    // The stomp's sounds are its own; the swing's (npc-combat-sounds.json) does not play with it.
+    playsOwnAttackSound() { return this.stomping; }
+    hits(npc, target) { return this.stomping ? [] : super.hits(npc, target); }
     attackSpeed() { return 4; }
   }
 
@@ -1325,7 +1363,7 @@ module.exports = function registerGettingAheadQuest(api) {
   api.onObjectFirstClick([ObjectIdentifiers.WORKBENCH_19], searchWorkbench);
   api.onObjectFirstClick([ObjectIdentifiers.ROCKS_96], takePickaxe);
   api.onObjectInteraction("Mounted Head Space", { Build: buildMountedHead });
-  api.onNpcDeath(handleBeastDeath);
+  api.onNpcDeathAnimation(handleBeastDeath);
   api.registerNpcCombatMethodProvider(HEADLESS_BEAST_NPC_ID, HeadlessBeastCombat);
   api.onPlayerLogin(handleLogin);
   api.onCustomEvent("gravestones:grave-location", graveOutside);

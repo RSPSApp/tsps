@@ -190,7 +190,7 @@ test('Getting Ahead overnight flour fade advances at2 ticks and waits for Contin
   const h=harness('GettingAhead'),p=player();h.quest.setStage(p,4);p.items.set(I.POT_OF_FLOUR,1);h.hooks.onItemOnObject[0]({player:p,itemId:I.POT_OF_FLOUR,objectId:40427});assert.equal(h.quest.getStage(p),8);assert.equal(p.items.get(I.POT),1);
   h.continueUntil(p,()=>p.text.includes('There we go'));p.manager.advance();assert.equal(p.blocked,true);h.tick(1);assert.equal(h.quest.getStage(p),8);h.tick(1);assert.equal(h.quest.getStage(p),10);h.tick(2);assert.match(p.text,/You head off/);h.tick(3);assert.match(p.text,/You head off/);p.manager.advance();assert.match(p.text,/Looks like the beast/);assert.equal(p.blocked,false);
   h.clicks.get(core.ObjectIdentifiers.CAVE_55)({player:p,objectId:core.ObjectIdentifiers.CAVE_55,location:{x:1211,y:3646}});h.choose(p,'Yes.');h.tick(2);assert.equal(h.quest.getStage(p),12);const beast=h.npcs.find(npc=>npc.id===N.HEADLESS_BEAST_2);assert.equal(beast.owner,p);assert.equal(beast.ownerOnly,true);
-  const stranger=player();h.quest.setStage(stranger,12);h.hooks.onNpcDeath[0]({npc:beast,npcId:beast.id,killer:stranger});assert.equal(h.quest.getStage(stranger),12);h.hooks.onNpcDeath[0]({npc:beast,npcId:beast.id,killer:p});assert.equal(h.quest.getStage(p),14);
+  const stranger=player();h.quest.setStage(stranger,12);h.hooks.onNpcDeathAnimation.forEach(fn=>fn({npc:beast,npcId:beast.id}));assert.equal(h.quest.getStage(p),12);h.tick(1);assert.equal(h.quest.getStage(stranger),12);assert.equal(h.quest.getStage(p),14);
 });
 
 test('Getting Ahead mounts over6 nails and rewards after24-tick private inspection with exact recorded camera rates',(t)=>{
@@ -228,18 +228,18 @@ function enterLair(h,p) {
 }
 
 test('Headless Beast boulder targets a fixed tile, deals12–16 after its warning, and replaces the melee hit',(t)=>{
-  const rolls=[0,0.999];t.mock.method(Math,'random',()=>rolls.shift()??0);
+  const rolls=[0,0,0,0,0.999];t.mock.method(Math,'random',()=>rolls.shift()??0);
   const h=harness('GettingAhead'),p=player(),beast=enterLair(h,p),Method=h.hooks.registerNpcCombatMethodProvider[0],method=new Method();
   method.start(beast,p);assert.deepEqual(method.hits(beast,p),[]);assert.equal(method.attackSpeed(),4);assert.ok(beast.animations.includes(8835));
-  h.tick(1);assert.ok(p.log.some(row=>row[0]==='sendGraphic'&&row[1].id===317));assert.equal(p.damage,undefined);h.tick(2);assert.equal(p.damage,undefined);h.tick(1);assert.equal(p.damage[0].getDamage(),16);assert.equal(p.damage[0].getSource(),beast);p.damage=undefined;rolls.push(0,0);method.start(beast,p);h.tick(4);assert.equal(p.damage[0].getDamage(),12);
+  h.tick(2);assert.ok(p.log.some(row=>row[0]==='sendGraphic'&&row[1].id===317));assert.equal(p.damage,undefined);h.tick(5);assert.equal(p.damage,undefined);h.tick(1);assert.equal(p.damage[0].getDamage(),16);assert.equal(p.damage[0].getSource(),beast);p.damage=undefined;rolls.push(0,0);method.start(beast,p);h.tick(8);assert.equal(p.damage[0].getDamage(),12);
 });
 
 test('Headless Beast boulder is avoided by one tile and is cancelled when its owner leaves or the beast dies',(t)=>{
   t.mock.method(Math,'random',()=>0);
   const h=harness('GettingAhead'),p=player(),beast=enterLair(h,p),method=new h.hooks.registerNpcCombatMethodProvider[0]();
-  method.start(beast,p);p.moveTo(new core.Location(1191,10028,0));h.tick(4);assert.equal(p.damage,undefined);
-  method.start(beast,p);h.hooks.onPlayerLogout[0]({player:p});h.tick(4);assert.equal(p.damage,undefined);
-  const other=player(),otherBeast=enterLair(h,other);method.start(otherBeast,other);h.hooks.onNpcDeath[0]({killer:other,npcId:N.HEADLESS_BEAST_2,npc:otherBeast});h.tick(4);assert.equal(other.damage,undefined);
+  method.start(beast,p);p.moveTo(new core.Location(1191,10028,0));h.tick(8);assert.equal(p.damage,undefined);
+  method.start(beast,p);h.hooks.onPlayerLogout[0]({player:p});h.tick(8);assert.equal(p.damage,undefined);
+  const other=player(),otherBeast=enterLair(h,other);method.start(otherBeast,other);h.hooks.onNpcDeathAnimation.forEach(fn=>fn({npcId:N.HEADLESS_BEAST_2,npc:otherBeast}));h.tick(8);assert.equal(other.damage,undefined);
   const lair=other.getPrivateArea();assert.ok(lair instanceof core.PrivateArea);assert.equal(lair.canAttack(p,otherBeast),false);
 });
 

@@ -778,7 +778,7 @@
     "10399": {"name": "Shadow Wyrm", "anims": {"attack": 8270, "block": -1, "death": 8272}, "sounds": {"hit": 4084}, "deathTicks": 4},
     "12584": {"name": "Bloodthirsty Shadow Wyrm", "anims": {"attack": 8270, "block": -1, "death": 8272}, "sounds": {"hit": 4084}, "deathTicks": 4},
     "12585": {"name": "Bloodthirsty Shadow Wyrm", "anims": {"attack": 8270, "block": -1, "death": 8272}, "sounds": {"hit": 4084}, "deathTicks": 4},
-    "10506": {"name": "Headless Beast", "anims": {"attack": 2267, "block": 8834, "death": 4929}, "respawn": 0},
+    "10506": {"name": "Headless Beast", "anims": {"attack": 2267, "block": 8834, "death": 4929}, "respawn": 0, "sounds": {"death": 4457}},
     "10589": {"name": "Urium Shade", "anims": {"attack": 1283, "block": 1286, "death": 1287}},
     "10654": {"name": "Ancient Guardian", "anims": {"attack": 8942, "block": -1, "death": 8943}, "deathTicks": 5, "respawn": 0, "sounds": {"death": 4985}},
     "10682": {"name": "Rat", "anims": {"attack": 2705, "block": 2706, "death": 2707}, "sounds": {"death": 711}},

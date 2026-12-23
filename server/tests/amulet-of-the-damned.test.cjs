@@ -1,4 +1,5 @@
 // Run after `yarn build`: node --test tests/amulet-of-the-damned.test.cjs
+// What a death does to the amulet: barrows-death-durability.test.cjs.
 const assert = require("node:assert/strict");
 const { test } = require("node:test");
 
@@ -12,7 +13,6 @@ const { CombatType } = require("../dist/game/content/combat/CombatType");
 const BarrowsEquipment = require("../plugins/items/BarrowsEquipment.plugin");
 
 let dropPolicy;
-let deathDrop;
 let dealtDamage;
 let hitResolved;
 BarrowsEquipment.register({
@@ -34,7 +34,7 @@ BarrowsEquipment.register({
   onPlayerLogout() {},
   onCanEquip() {},
   onItemDropPolicy(handler) { dropPolicy = handler; },
-  onPlayerDeathItemDrop(handler) { deathDrop = handler; },
+  onPlayerDeathItemDrop() {},
   onNpcInteraction() {},
   onItemAction() {},
   onCustomEvent() {},
@@ -75,20 +75,6 @@ test("the amulet of the damned only empowers a complete, unbroken Barrows set", 
     [Equipment.AMULET_SLOT]: Barrows.AMULET_OF_THE_DAMNED,
   });
   assert.equal(Barrows.hasDamnedSet(broken, "dharoks"), false, "a broken piece breaks the set");
-});
-
-test("an intact amulet drops on death while a used one crumbles", () => {
-  const full = item(Barrows.AMULET_OF_THE_DAMNED_FULL);
-  const fullEvent = { player: {}, item: full, handled: false };
-  deathDrop(fullEvent);
-  assert.equal(full.getId(), Barrows.AMULET_OF_THE_DAMNED_FULL, "the tradeable full amulet is kept");
-  assert.equal(fullEvent.handled, false);
-
-  const used = item(Barrows.AMULET_OF_THE_DAMNED);
-  const usedEvent = { player: {}, item: used, handled: false };
-  deathDrop(usedEvent);
-  assert.equal(used.getId(), -1);
-  assert.equal(usedEvent.handled, true);
 });
 
 test("an intact amulet can be dropped while a used one is destroyed", () => {

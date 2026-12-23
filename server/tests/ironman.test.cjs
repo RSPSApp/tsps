@@ -810,7 +810,7 @@ test('new mainland characters choose an account type on a world with Tutorial Is
   }
   async function button(f,child){await f.c.dispatch([{type:'widget_action',widgetId:(890<<16)|child,groupId:890,childId:child,buttonNum:1,slot:-1,itemId:-1}]);f.c.processTurnPackets();await flush();}
   async function answer(f,amount){await f.c.dispatch([{type:'dialogue_amount',amount}]);f.c.processTurnPackets();await flush();}
-  async function pin(f,pin=1234){
+  async function pin(f,pin=1357){
     assert.equal(f.p.getInterfaceId(),213,'the PIN keypad opens');
     await answer(f,pin);core.TaskManager.process();await flush();
     assert.equal(f.p.getInterfaceId(),213,'the keypad asks for the PIN again');
@@ -844,8 +844,8 @@ test('new mainland characters choose an account type on a world with Tutorial Is
   await t.test('a mismatched PIN leaves the choice unset and returns to the setup',async t=>{
     const f=actor(t);await login(f,true);await appearance(f);
     await button(f,22);await answer(f,1);
-    await answer(f,1234);core.TaskManager.process();await flush();
-    await answer(f,5678);
+    await answer(f,1357);core.TaskManager.process();await flush();
+    await answer(f,2468);
     assert.equal(f.p.getAttribute('ironman:mode')??'none','none');
     assert.equal(f.p.getAttribute(pending),true);
     assert.equal(f.p.getInterfaceId(),890,'setup is shown again');

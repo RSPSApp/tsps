@@ -169,7 +169,7 @@
         }
       },
       "_lootKeysOff": "Wiki Trailblazer_League_(2020)/Areas/Wilderness: PvP deaths are treated as PvM deaths, and the gravestone moves to the respawn point.",
-      "passives": { "minigamesOff": { "_wiki": "Wiki pages of Leagues II, IV, V and VI: Nightmare Zone, Last Man Standing and Bounty Hunter are disabled (Bounty Hunter: each league's Guide/Magic page, and Raging Echoes League/Areas/Wilderness).", "minigames": ["nightmare-zone", "last-man-standing", "bounty-hunter"] }, "dropRate": { "fromTier": { "3": 2, "5": 3 } }, "runEnergy": { "fromTier": 1 }, "lootKeysOff": { "fromTier": 0 }, "nightmarePointPrice": { "fromTier": 0, "coins": 1 } }
+      "passives": { "minigamesOff": { "_wiki": "Wiki pages of Leagues II, IV, V and VI: Nightmare Zone, Last Man Standing and Bounty Hunter are disabled (Bounty Hunter: each league's Guide/Magic page, and Raging Echoes League/Areas/Wilderness). Mahogany Homes: Update:Leagues II - Trailblazer Areas.", "minigames": ["nightmare-zone", "last-man-standing", "bounty-hunter", "mahogany-homes"] }, "dropRate": { "fromTier": { "3": 2, "5": 3 } }, "runEnergy": { "fromTier": 1 }, "lootKeysOff": { "fromTier": 0 }, "nightmarePointPrice": { "fromTier": 0, "coins": 1 } }
     },
     "3": {
       "key": "shattered-relics",
@@ -220,7 +220,7 @@
         "noMarkOverlevelPenalty": { "fromTier": 0 },
         "disabledShops": { "fromTier": 0, "shops": [1260] },
         "nightmarePointPrice": { "fromTier": 0, "coins": 1 },
-        "minigamesOff": { "_wiki": "Wiki pages of Leagues II, IV, V and VI: Nightmare Zone, Last Man Standing and Bounty Hunter are disabled (Bounty Hunter: each league's Guide/Magic page, and Raging Echoes League/Areas/Wilderness).", "minigames": ["nightmare-zone", "last-man-standing", "bounty-hunter"] },
+        "minigamesOff": { "_wiki": "Wiki pages of Leagues II, IV, V and VI: Nightmare Zone, Last Man Standing and Bounty Hunter are disabled (Bounty Hunter: each league's Guide/Magic page, and Raging Echoes League/Areas/Wilderness). PvP Arena: Update:Leagues IV FAQs & Teasers.", "minigames": ["nightmare-zone", "last-man-standing", "bounty-hunter", "pvp-arena"] },
         "_pvpKeepsItems": "Wiki Update:Leagues IV FAQs & Teasers: 'You shouldn't lose any items on PvP death in Trailblazer Reloaded, including untradeables.'",
         "pvpKeepsItems": { "fromTier": 0 },
         "dropRate": { "fromTier": { "1": 2, "4": 3, "6": 4, "8": 5 } },

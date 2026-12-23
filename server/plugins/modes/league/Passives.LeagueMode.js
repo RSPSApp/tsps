@@ -91,7 +91,7 @@ function chompyKills(request) {
   if (multiplier) request.kills = Math.max(request.kills, multiplier);
 }
 
-/** `minigame:closed` { player, minigame, closed }: the minigames the league shuts (Nightmare Zone, Last Man Standing, Bounty Hunter). */
+/** `minigame:closed` { player, minigame, closed }: the minigames the league shuts (Nightmare Zone, Last Man Standing, Bounty Hunter; Mahogany Homes in II, the PvP Arena in IV). */
 function minigameClosed(request) {
   const type = request?.player ? Common.leagueOf(request.player) : null;
   if (type !== null && Common.passives(type).minigamesOff?.minigames?.includes(request.minigame)) request.closed = true;

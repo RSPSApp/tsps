@@ -15,8 +15,9 @@
  * ("Fremennik Isles, The") column 19 stores the completion value 340, and cs2
  * script 4024 (the quest list's quest-id -> progress map) case 56 reads varbit
  * 3311. Of its siblings in varp 970 this plugin sends 3312 fris_task (ice trolls
- * still to kill) and the two bridges' 3313 and 3314 (Bridges.FremennikIsles.js);
- * 3315-3317, 3319 and the tax bits 3320-3326 are left alone;
+ * still to kill), the two bridges' 3313 and 3314 (Bridges.FremennikIsles.js) and
+ * who has paid the tax being collected, 3320-3325; 3315-3317, 3319 and 3326 are
+ * left alone;
  * stage writes use sendVarbit so they survive.
  *
  * Stages as saved (1..20, complete 340); stageWire() turns them into the values live sends:
@@ -61,6 +62,8 @@
  *  - The tax bag is tracked in the persisted "quest.the_fremennik_isles.tax"
  *    attribute and mirrored onto the 5 cache tax bag items (0/10k/20k/29k
  *    thresholds); its Check option prints the exact wiki line.
+ *  - The transcript has no Window Tax talk for Hring Hring, who works in Raum's
+ *    building and can pay for it: he uses Raum's words.
  *  - Thorkel's ore hand-in continues into the King's reward from "Please reward
  *    this [man/woman]": the same boxes take the ore and pay the coins.
  *  - The Ice Troll King (5822) has no spawn in npc-spawns.json: he, his lair's
@@ -302,8 +305,25 @@ module.exports = function registerTheFremennikIslesQuest(api) {
   const TAX_FLAG_SKULI = 1 << 3;
   const TAX_FLAG_RAUM = 1 << 4;
   const TAX_FLAG_HRING = 1 << 5;
-  const WINDOW_TAX_MASK =
-    TAX_FLAG_FLOSI | TAX_FLAG_KEEPA | TAX_FLAG_VANLIGGA | TAX_FLAG_SKULI | TAX_FLAG_RAUM;
+  /**
+   * The Window Tax is one payment per building (Keepa's talk: "The tax is per building so only one of you have to pay."),
+   * by either of the two who work there: 24,000 coins, which the five beards bring to the 29,000 of the bulging tax bag.
+   */
+  const WINDOW_TAX_BUILDINGS = Object.freeze([
+    TAX_FLAG_FLOSI | TAX_FLAG_KEEPA, // the fish shop
+    TAX_FLAG_VANLIGGA, // the eating hall
+    TAX_FLAG_SKULI, // the weaponsmith's hut
+    TAX_FLAG_RAUM | TAX_FLAG_HRING, // the armourer's hut
+  ]);
+  /** Who has paid the tax being collected, as the client is told (frisd_*_taxcollected). */
+  const TAX_VARBITS = Object.freeze([
+    [TAX_FLAG_SKULI, 3320],
+    [TAX_FLAG_HRING, 3321],
+    [TAX_FLAG_FLOSI, 3322],
+    [TAX_FLAG_RAUM, 3323],
+    [TAX_FLAG_VANLIGGA, 3324],
+    [TAX_FLAG_KEEPA, 3325],
+  ]);
   const BEARD_TAX_MASK =
     TAX_FLAG_FLOSI | TAX_FLAG_KEEPA | TAX_FLAG_SKULI | TAX_FLAG_RAUM | TAX_FLAG_HRING;
 
@@ -503,7 +523,22 @@ module.exports = function registerTheFremennikIslesQuest(api) {
   }
 
   function windowTaxesDone(player) {
-    return (taxMask(player, WINDOW_TAXES_ATTRIBUTE) & WINDOW_TAX_MASK) === WINDOW_TAX_MASK;
+    return WINDOW_TAX_BUILDINGS.every((building) => windowTaxPaid(player, building));
+  }
+
+  /** Whether the building this person works in has paid. */
+  function windowTaxPaid(player, flag) {
+    const building = WINDOW_TAX_BUILDINGS.find((people) => people & flag);
+    return (taxMask(player, WINDOW_TAXES_ATTRIBUTE) & building) !== 0;
+  }
+
+  function publishTaxes(player) {
+    const stage = stageOf(player);
+    for (const [flag, varbit] of TAX_VARBITS) {
+      const paid = stage === STAGE_WINDOW_TAX ? windowTaxPaid(player, flag)
+        : stage === STAGE_WINDOW_PAID && (taxMask(player, BEARD_TAXES_ATTRIBUTE) & flag) !== 0;
+      player.getPacketSender().sendVarbit(varbit, paid ? 1 : 0);
+    }
   }
 
   function beardTaxesDone(player) {
@@ -534,6 +569,7 @@ module.exports = function registerTheFremennikIslesQuest(api) {
     player.setAttribute(TAX_ATTRIBUTE, taxAmount(player) + amount);
     setFlag(player, attribute, flag);
     updateTaxBag(player);
+    publishTaxes(player);
   }
 
   function trollKills(player) {
@@ -769,9 +805,9 @@ module.exports = function registerTheFremennikIslesQuest(api) {
       return "jestering-around-before-departing-from-jatizso-talking-to-skuli-raum-or-hring";
     }
     if (stage === STAGE_WINDOW_TAX) {
-      const spec = WINDOW_TAX_VARIANTS.get(npcId);
+      const spec = npcId === HRING_HRING ? { flag: TAX_FLAG_HRING, variant: null } : WINDOW_TAX_VARIANTS.get(npcId);
       if (!spec) return null;
-      return hasFlag(player, WINDOW_TAXES_ATTRIBUTE, spec.flag)
+      return windowTaxPaid(player, spec.flag)
         ? "return-to-jatizso-tax-time-windows-talking-to-a-taxed-merchant-again"
         : spec.variant;
     }
@@ -1001,6 +1037,14 @@ module.exports = function registerTheFremennikIslesQuest(api) {
    * plays their own-page dialogue instead when the round selector has no quest
    * variant to offer.
    */
+  /** Raum's Window Tax talk, said by Hring. */
+  function hringsWords(steps) {
+    return JSON.parse(JSON.stringify(steps), (key, value) => {
+      if (key === "speaker_ids") return [HRING_HRING];
+      return typeof value === "string" ? value.replaceAll("Raum Urda-Stein", "Hring Hring") : value;
+    });
+  }
+
   function handleSpecialTalk(event) {
     const { player, npcId } = event;
     const option = event.definition?.getActions?.()[event.clickType - 1];
@@ -1013,6 +1057,11 @@ module.exports = function registerTheFremennikIslesQuest(api) {
     if (!TAX_NPC_IDS.has(npcId) || npcId === ERIC) return;
     if (taxVariant(player, npcId)) return; // the variant selector owns this stage
     const stage = stageOf(player);
+    if (npcId === HRING_HRING && stage === STAGE_WINDOW_TAX) {
+      event.handled = true;
+      startTranscript(api, player, npcId, PAGE, WINDOW_TAX_VARIANTS.get(RAUM_URDA_STEIN).variant, hringsWords);
+      return;
+    }
     let page;
     let variant;
     if (npcId === KEEPA_KETTILON) {
@@ -1691,6 +1740,7 @@ module.exports = function registerTheFremennikIslesQuest(api) {
     if (stage < STAGE_STARTED) player.setAttribute(BRIDGES_ATTRIBUTE, 0);
     bridges.sync(player);
     publishTrollsLeft(player);
+    publishTaxes(player);
   }
 
   /** Once the quest is done the bridge is crossed as its Agility shortcut. */
@@ -2048,6 +2098,7 @@ module.exports = function registerTheFremennikIslesQuest(api) {
   api.onPlayerLogin(({ player }) => {
     bridges.sync(player);
     publishTrollsLeft(player);
+    publishTaxes(player);
   });
   api.onCustomEvent("quest:stage-changed", handleStageChanged);
   api.onNpcDialogueVariant(selectVariant);

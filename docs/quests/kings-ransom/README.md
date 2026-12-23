@@ -106,6 +106,12 @@ No native playthrough recorded; natural completion pending.
   trap transcript owns its single 5-damage impact and cave teleport; the fallback runs only when
   that transcript is unavailable. Real HitQueue checks cover 99→94, 6→1 and 5→0 hitpoints on both
   paths. These checks are not a full quest playthrough.
+- **fixed (source and test level, not played in game)** Picking the cell door's lock takes the player through it. The
+  door (25876 at 1904,4273) closes the south edge of its own tile, so a click from inside the cell brings the player onto
+  that tile; the crossing then moved them one tile west, still in the cell, and the door had to be opened again. It now
+  goes to 1904,4272 from inside and to 1904,4273 from outside. No recording shows this door; a picked cell door in the
+  H.A.M. hideout moves the player the same one tile through (rsprox 1723, ticks 8776-8777). Test:
+  `server/tests/kings-ransom-cell-door.test.cjs`.
 - **open** The lock-picking interface 588 is still not driven: the cell door plays the success message
   directly. Its feedback widgets have no cache script and no capture was found.
 

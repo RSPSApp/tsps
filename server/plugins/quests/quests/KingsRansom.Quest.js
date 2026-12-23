@@ -408,19 +408,14 @@ module.exports = function registerKingsRansomQuest(api) {
     clearCourt(player, logout);
   }
 
-  /** Moves the player to the other side of a blocking wall loc, as BKF's doors do. */
-  function crossObject(player, location) {
-    const position = player.getLocation();
-    const dx = position.getX() - location.x;
-    const dy = position.getY() - location.y;
-    const z = location.z ?? position.getZ();
-    if (dx === 0 && dy === 0) {
-      player.moveTo(new Location(location.x - 1, location.y, z));
-    } else if (Math.abs(dx) > Math.abs(dy)) {
-      player.moveTo(new Location(location.x - Math.sign(dx), position.getY(), z));
-    } else {
-      player.moveTo(new Location(position.getX(), location.y - Math.sign(dy), z));
-    }
+  /**
+   * Through the cell door: it closes the south edge of its own tile, which is inside the cell, so a
+   * click from inside brings the player onto the door's tile.
+   */
+  function crossCellDoor(player) {
+    const { x, y } = CELL_DOOR_TILE;
+    const inside = player.getLocation().getY() >= y;
+    player.moveTo(new Location(x, inside ? y - 1 : y, 0));
   }
 
   function wearingBlackArmour(player) {
@@ -1277,7 +1272,7 @@ module.exports = function registerKingsRansomQuest(api) {
     if (stage < STAGE_JAIL || stage >= STAGE_CELL_OPEN) return;
     if (hasItem(player, HAIR_CLIP_ITEM) || hasLockpick(player)) {
       play(player, NpcIdentifiers.SIR_KAY_3, "the-round-tables-have-turned-successfully-picking-the-lock");
-      crossObject(player, CELL_DOOR_TILE);
+      crossCellDoor(player);
       quest.setStage(player, STAGE_CELL_OPEN);
       return true;
     }

@@ -1,0 +1,4 @@
+{
+  "item": "Quests/King's Ransom",
+  "note": "2026-12-23, branch fix/kings-ransom-cell-door: picking the lock of the Keep Le Faye cell takes the player through the door, not one tile along inside the cell. Verified by server/tests/kings-ransom-cell-door.test.cjs; no recording shows this door. Existing task statuses unchanged."
+}

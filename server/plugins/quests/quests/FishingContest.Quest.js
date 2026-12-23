@@ -31,7 +31,12 @@ module.exports = function registerFishingContestQuest(api) {
   const { registerQuest, startTranscript, loadTranscripts, refreshQuestList, questStartMessage } = require("../QuestRuntime");
 
   const PAGE = "Fishing Contest";
+  const QUEST_KEY = "fishing_contest";
   const VARP_FISHING_CONTEST = 11;
+  // Varp 12: what the client knows of the contest itself. All six recordings listed in docs/quests/fishing-contest/README.md.
+  const VARBIT_GARLIC_IN_PIPE = 2051; // fishingcompo_garlicpipe
+  const VARBIT_PAID = 2052; // fishingcompo_paid
+  const VARBIT_STRANGER_MOVED = 2054; // fishingcompo_stranger: which of 4070 and 4071 the Stranger (6185) is
   const COMPLETION_SCROLL = 153;
   const COMPLETION_CHATBOX = 983;
   const FINISH_CLOSE = (COMPLETION_CHATBOX << 16) | 14;
@@ -239,6 +244,23 @@ module.exports = function registerFishingContestQuest(api) {
   // Older saves may have progressed past the pipe without the separate garlic flag.
   function garlicPlaced(player) {
     return player.getAttribute(GARLIC_ATTRIBUTE) === true || quest.getStage(player) >= STAGE_GARLIC;
+  }
+
+  /**
+   * The garlic and the Stranger's bits go on together, the fee's lasts until the trophy, and the quest's end clears the
+   * garlic's but not the Stranger's (4562c610: varp 12 is 4 at t708, 21 at t750, 17 at t932, 16 at t1003).
+   */
+  function sendContestVarbits(player) {
+    const stage = quest.getStage(player);
+    const garlic = garlicPlaced(player);
+    const sender = player.getPacketSender();
+    sender.sendVarbit(VARBIT_GARLIC_IN_PIPE, garlic && stage < STAGE_COMPLETE ? 1 : 0);
+    sender.sendVarbit(VARBIT_STRANGER_MOVED, garlic ? 1 : 0);
+    sender.sendVarbit(VARBIT_PAID, stage >= STAGE_COMPETING && stage < STAGE_WON ? 1 : 0);
+  }
+
+  function handleStageChanged({ player, key }) {
+    if (key === QUEST_KEY) sendContestVarbits(player);
   }
 
   /** Answer the page's prose conditions. */
@@ -851,6 +873,7 @@ module.exports = function registerFishingContestQuest(api) {
     if (!player.isRegistered() || garlicPlaced(player) || !has(player, GARLIC_ITEM_ID)) return false;
     player.getInventory().deleteNumber(GARLIC_ITEM_ID, 1);
     player.setAttribute(GARLIC_ATTRIBUTE, true);
+    sendContestVarbits(player);
     // Paid players see the stranger move now; the entry dialogue covers those who pay after.
     if (quest.getStage(player) !== STAGE_COMPETING) return false;
     quest.setStage(player, STAGE_GARLIC);
@@ -1241,10 +1264,11 @@ module.exports = function registerFishingContestQuest(api) {
 
   function handleLogin({ player }) {
     refreshQuestList(player);
+    sendContestVarbits(player);
   }
 
   quest = registerQuest(api, {
-    key: "fishing_contest",
+    key: QUEST_KEY,
     name: "Fishing Contest",
     varpId: VARP_FISHING_CONTEST,
     startedValue: STAGE_STARTED,
@@ -1286,6 +1310,7 @@ module.exports = function registerFishingContestQuest(api) {
   api.onCustomEvent("npc-dialogue:line", nameDwarf);
   api.onNpcInteraction(handleDwarfInteraction);
   api.onPlayerLogin(handleLogin);
+  api.onCustomEvent("quest:stage-changed", handleStageChanged);
 
   // Specific NPC hooks run before the generic ones (Farming's Pay handler, NpcDialogues Talk-to).
   api.onNpcInteraction("Bonzo", { "Talk-to": handleBonzoTalk, Pay: handleBonzoPay });

@@ -158,3 +158,113 @@ test("a cast still looks at the current Fishing level", async (t) => {
   assert.equal(held(f, I.RAW_GIANT_CARP), 0);
   assert.ok(sent(f, "chat").some((line) => line.includes("You need a Fishing level of at least 10 to fish here.")));
 });
+
+const GARLIC_IN_PIPE = 2051, PAID = 2052, STRANGER_MOVED = 2054;
+const PIPE = { objectId: 41, x: 2638, y: 3446 };
+const CONTEST = [GARLIC_IN_PIPE, PAID, STRANGER_MOVED];
+/** The contest's three varbits as this client last heard them. */
+const contest = (f) => CONTEST.map((id) => sent(f, "varbit", id).at(-1) ?? 0);
+
+async function stash(f) {
+  const slot = f.player.getInventory().getItems().findIndex((item) => item?.getId() === h.core.ItemIdentifiers.GARLIC);
+  await f.connection.dispatch([{ type: "item_on_object", itemId: h.core.ItemIdentifiers.GARLIC, slot, widgetId: 149 << 16, ...PIPE }]);
+  for (let i = 0; i < 12 && h.shown(f)?.text !== "You stash the garlic in the pipe."; i++) h.tick(f);
+  assert.equal(h.shown(f)?.text, "You stash the garlic in the pipe.");
+}
+const bonzo = (f) => h.spawn(f, h.core.NpcIdentifiers.BONZO, [2641, 3437, 0]);
+const ENTER = "I'll enter the competition please.";
+/** Continues lines and picks `picks` until the chat box shows `last`. */
+async function until(f, last, picks = []) {
+  for (let i = 0; i < 60 && h.shown(f)?.text !== last; i++) {
+    if (!h.shown(f)) h.tick(f);
+    else if (h.shown(f).who === "menu") await h.choose(f, picks.shift());
+    else await h.continueLine(f);
+  }
+  assert.equal(h.shown(f)?.text, last);
+}
+const PAID_BOX = "You pay Bonzo 5 coins.", WILLOW = "Your fishing competition spot is beside the willow tree.";
+
+// Varp 12 in 4562c610 (t708, t750, t932, t1003) and 8fc558e6 (t2767, t2812, t3269, t3349).
+test("paying, then the garlic, the trophy and the end each change the contest's varbits on their tick", async (t) => {
+  const { NpcIdentifiers: N, ItemIdentifiers: I } = h.core;
+  const f = actor(t, { stage: 1, coins: 5, items: [I.FISHING_PASS, I.GARLIC, I.FISHING_ROD, I.RED_VINE_WORM, I.RED_VINE_WORM, I.RED_VINE_WORM] });
+  await h.talk(f, bonzo(f));
+  await until(f, "Marvelous!", [ENTER]);
+  assert.deepEqual(contest(f), [0, 0, 0]);
+  await h.continueLine(f);
+  assert.equal(h.shown(f).text, PAID_BOX);
+  assert.deepEqual(contest(f), [0, 1, 0]);
+  await until(f, WILLOW);
+  await h.continueLine(f);
+  f.player.moveTo(new h.core.Location(2638, 3445, 0));
+  h.tick(f);
+  await stash(f);
+  assert.deepEqual(contest(f), [0, 1, 0], "not before Continue");
+  await h.continueLine(f);
+  assert.deepEqual(contest(f), [1, 1, 1]);
+  await until(f, "Your fishing competition spot is now beside the pipes.");
+  await h.continueLine(f);
+  f.player.moveTo(new h.core.Location(2638, 3444, 0));
+  h.tick(f);
+  await h.converse(f, () => h.talk(f, h.spawn(f, 4080, [2637, 3444, 0])));
+  for (let i = 0; i < 60 && h.stage(f) < 4; i++) { if (h.shown(f)) await h.continueLine(f); else h.tick(f); }
+  assert.equal(h.stage(f), 4);
+  assert.deepEqual(contest(f), [1, 0, 1]);
+  while (h.shown(f)) await h.continueLine(f);
+  f.player.moveTo(new h.core.Location(...beside));
+  h.tick(f);
+  await h.talk(f, dwarf(f, N.VESTRI));
+  for (let i = 0; i < 10 && h.stage(f) < 5; i++) await h.continueLine(f);
+  assert.equal(h.stage(f), 5);
+  assert.deepEqual(contest(f), [0, 0, 1]);
+});
+
+// 3c2b27ed t5073 and t5082, ec7fa7d8 t9138 and t9147, 680ffe9f t3259 and t3269, 05c507c5 t13111 and t13121.
+test("garlic before paying sets its own two varbits, and Pay adds the fee's", async (t) => {
+  const { ItemIdentifiers: I } = h.core;
+  const f = actor(t, { stage: 1, coins: 5, items: [I.FISHING_PASS, I.GARLIC], at: [2638, 3445, 0] });
+  await stash(f);
+  await h.continueLine(f);
+  assert.deepEqual(contest(f), [1, 0, 1]);
+  f.player.moveTo(new h.core.Location(2641, 3436, 0));
+  h.tick(f);
+  await h.talk(f, bonzo(f), 3);
+  assert.equal(h.shown(f).text, "You pay Bonzo 5 coins to enter the competition.");
+  assert.deepEqual(contest(f), [1, 1, 1]);
+});
+
+test("a login restores the contest's varbits, also for a save from before the garlic was kept", async (t) => {
+  const garlic = { "fishing-contest:garlic-in-pipe": true };
+  for (const [stage, attributes, want] of [[0, {}, [0, 0, 0]], [1, {}, [0, 0, 0]], [1, garlic, [1, 0, 1]], [2, {}, [0, 1, 0]],
+    [3, {}, [1, 1, 1]], [4, {}, [1, 0, 1]], [5, {}, [0, 0, 1]]]) {
+    const f = actor(t, { stage, attributes });
+    assert.deepEqual(sent(f, "varbit", PAID), []);
+    h.PM.emitPlayerLogin({ player: f.player, username: f.player.getUsername() });
+    h.tick(f);
+    assert.deepEqual(contest(f), want, `stage ${stage} ${JSON.stringify(attributes)}`);
+  }
+});
+
+test("two entrants: one's garlic moves the Stranger on that player's client only", async (t) => {
+  const { ItemIdentifiers: I } = h.core;
+  const one = actor(t, { stage: 2, items: [I.FISHING_PASS, I.GARLIC], at: [2638, 3445, 0] });
+  const two = actor(t, { stage: 2, items: [I.FISHING_PASS, I.GARLIC], at: [2639, 3445, 0] });
+  await stash(one);
+  await stash(two);
+  await h.continueLine(one);
+  h.tick(two);
+  assert.deepEqual([contest(one), h.stage(one)], [[1, 1, 1], 3]);
+  assert.deepEqual([sent(two, "varbit", STRANGER_MOVED), h.stage(two), held(two, I.GARLIC)], [[], 2, 1]);
+  await h.continueLine(two);
+  assert.deepEqual([contest(two), h.stage(two)], [[1, 1, 1], 3]);
+});
+
+test("the Stranger still talks once his varbit makes him the other of his two forms", async (t) => {
+  for (const [stage, form] of [[2, 4070], [3, 4071]]) {
+    const f = actor(t, { stage, at: [2631, 3436, 0] });
+    const npc = h.spawn(f, 6185, [2631, 3435, 0]);
+    assert.equal(npc.getContentId(f.player), form);
+    await h.talk(f, npc);
+    assert.deepEqual([h.shown(f)?.who, h.shown(f)?.text], ["Sinister Stranger", "..."]);
+  }
+});

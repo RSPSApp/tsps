@@ -39,6 +39,9 @@ Vestri: `4562c610668e49d4937365bd039b972d` (t460-1020), `3c2b27edff574d7d80fbd9f
   for the talk after the quest (rsprox.net 3250 t4671, revision 233) and **inferred** during it.
 - "You've started a new quest: Fishing Contest" comes with the pass, after varp 11 and before his last line (4562c610 t532).
 - The start asks for 10 Fishing without boosts (OSRS Wiki, Fishing Contest; not recorded).
+- Varp 12 is the client's view of the contest. Varbit 2052 (paid) is on from the coin box (4562c610 t708) to the winner line
+  (t932), 2051 (garlic in the pipe) from the garlic (t750) to the quest's end (t1003), and 2054 (the Stranger's form) from the
+  garlic on, also on every later login. Quest Helper reads 2054 to stop asking for garlic. 2053 (passed) stays off in all six; Morris uses it for the whitefish, see below.
 
 ## Runs
 

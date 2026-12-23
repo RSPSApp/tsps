@@ -11,6 +11,7 @@ const { PluginManager: PM } = require("../dist/plugins/PluginManager");
 const { Player } = require("../dist/game/entity/impl/player/Player");
 const { PlayerSession } = require("../dist/net/PlayerSession");
 const { ClientConnection } = require("../dist/net/NetworkBuilder");
+const { AccuracyFormulasDpsCalc } = require("../dist/game/content/combat/formula/AccuracyFormulasDpsCalc");
 
 const Common = require("../plugins/minigames/petekayer/Common.PeteKayer");
 const Session = require("../plugins/minigames/petekayer/Session.PeteKayer");
@@ -140,18 +141,19 @@ function landing(npc) {
   return landed;
 }
 
-/** Clicks through what is being said, up to a choice; a line nobody says is heard as from null. */
+const NOBODY = "nobody";
+/** Clicks through what is being said, up to a choice. */
 async function listen(f) {
   const heard = [];
   for (let i = 0; i < 12 && box(f) >= 0 && box(f) !== OPTIONS; i++) {
     const line = f.p.getDialogueManager().getCurrent();
-    heard.push([line instanceof core.StatementDialogue ? null : line.getNpcId(), line.getText()]);
+    heard.push([line instanceof core.StatementDialogue ? NOBODY : line.getNpcId(), line.getText()]);
     await f.c.dispatch([{ type: "dialogue_continue", widgetId: (box(f) << 16) | (box(f) === 229 ? 4 : 5), childIndex: -1 }]);
     f.c.processTurnPackets();
   }
   return heard;
 }
-const lines = (talk) => talk.map(([who, text]) => [who && D().getNpcId(who), text]);
+const lines = (talk) => talk.map(([who, text]) => [who === null ? NOBODY : D().getNpcId(who), text]);
 
 const beside = (f, npc) => f.p.setLocation(npc.getLocation().transform(0, -1));
 
@@ -617,25 +619,43 @@ test("a beaten opponent falls when the blow has landed, all of it, though the pl
   assert.equal((await beat("br_voidwaker", "br_magic_bow")).landed.length, 1);
 });
 
-test("a special the stage asks for always hits, and the godsword's for all it can", async (t) => {
+test("a special the stage asks for hits when every roll misses, and the godsword's for all it can", async (t) => {
   const f = actor(t);
   const session = begin(f);
   await listen(f);
+  const { rollAccuracy } = AccuracyFormulasDpsCalc;
+  t.after(() => { AccuracyFormulasDpsCalc.rollAccuracy = rollAccuracy; });
+  AccuracyFormulasDpsCalc.rollAccuracy = () => false;
   const [blink] = npcs(session);
   beside(f, blink);
-  const landed = landing(blink);
-  let best = null;
-  for (let i = 0; i < 12; i++) {
+  const blows = landing(blink);
+  const blow = async (...clicks) => {
     f.p.getCombat().reset();
     await wait(f, session, 8);
-    landed.length = 0;
-    await tick(f, session, specialOrb, attack(blink));
+    blows.length = 0;
+    await tick(f, session, ...clicks, attack(blink));
     f.p.getCombat().reset();
     await wait(f, session, 2);
-    assert.equal(landed.length, 1);
-    best ??= landed[0];
-    assert.equal(landed[0] > 40 && landed[0] === best, true, `${landed[0]} of ${best}`);
-  }
+    assert.equal(blows.length, 1);
+    return blows[0];
+  };
+  assert.equal(await blow(), 0, "an ordinary attack is left to its roll");
+  const most = await blow(specialOrb);
+  assert.equal(most > 40, true, `${most}`);
+  for (let i = 0; i < 6; i++) assert.equal(await blow(specialOrb), most);
+
+  await beatBlink(f, session);
+  await listen(f);
+  await beatFive(f, session);
+  await listen(f);
+  const [kevin] = npcs(session);
+  await lull(f, session, "br_magic_bow");
+  beside(f, kevin);
+  const caught = landing(kevin);
+  await tick(f, session, ...strike("br_granite_maul", kevin));
+  await tick(f, session);
+  assert.equal(score(f), 1);
+  assert.equal(caught[0] > 0, true, "Kevin is hurt by what catches him out");
 });
 
 test("asked again in a stage, Pete repeats what it wants and hands its kit again", async (t) => {

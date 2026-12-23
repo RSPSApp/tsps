@@ -109,8 +109,9 @@ function lastJadDown(player, challenge) {
   let unlocked = false;
   if (count === 1 && number < Common.SIX) {
     const next = data.ordinals[number];
-    // In a league the third and up need no Inferno (Challenge.refusal).
-    unlocked = number + 1 < data.infernoChallenge || Common.defeatedZuk(player) || Common.inLeague(player);
+    // A league lets the third and up be entered without the Inferno (Challenge.refusal), but still says
+    // it is needed (rsprox 237/01141, Leagues VI; 227/00091 and 227/910484, Leagues V).
+    unlocked = number + 1 < data.infernoChallenge || Common.defeatedZuk(player);
     player.sendMessage(Common.message(unlocked ? "unlocked" : "needInferno", { next }));
   }
   const variant = number !== Common.SIX ? Dialogue.VARIANT.completed

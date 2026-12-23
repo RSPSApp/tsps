@@ -142,6 +142,8 @@ module.exports = function registerGiantDwarfQuest(api) {
   const THURGO_REPAIRED_VARIANT = "an-axe-fit-for-a-king-talking-to-thurgo-after-he-has-repaired-the-axe";
   const THURGO_AXE_VARIANT = "an-axe-fit-for-a-king-talking-to-thurgo";
   const SECRETARY_VARIANT = "the-head-of-a-dwarf-talking-to-a-company-secretary";
+  const SECRETARY_OWN_OPTIONS = new Set(["Who are you?", "Where am I?", "I have to go!"]);
+  const SECRETARY_WORK_OPTION = "Is there anything I can help you with?";
   const SECRETARY_TURN_IN_VARIANT = "the-head-of-a-dwarf-talking-to-a-company-secretary-turning-in-items";
   const RED_AXE_SECRETARY_VARIANT = "the-head-of-a-dwarf-talking-to-a-company-secretary-talking-to-the-red-axe-secretary";
   const DIRECTOR_VARIANT = "the-head-of-a-dwarf-talking-to-a-company-director";
@@ -1107,6 +1109,8 @@ module.exports = function registerGiantDwarfQuest(api) {
         return !joined(player);
       case "98Qh1k":
         return joined(player);
+      case "cLQHFI": // the same remark on the Purple Pewter Secretary's own page
+        return wearingHamRobes(player);
       case "eQt6ua": {
         const wearing = event.npcId === NpcIdentifiers.PURPLE_PEWTER_SECRETARY && wearingHamRobes(player);
         if (wearing && !flag(player, HAM_BONUS_ATTRIBUTE)) {
@@ -1242,6 +1246,8 @@ module.exports = function registerGiantDwarfQuest(api) {
     const company =
       companyForNpc(npcId) ?? (VELDABAN_NPC_IDS.has(npcId) ? COMPANY_BY_ID.get(companyId(player)) : null);
     if (company) out = out.split("[company name]").join(company.name);
+    // The Silver Cog's and Brown Engine's secretary pages name the White Chisel in two lines, and their own company next.
+    if (SECRETARY_NPC_IDS.has(npcId)) out = out.replace("White Chisel", company.name);
     const chosenId = meetingCompany.get(player) ?? companyId(player);
     if (chosenId && out.includes("[chosen company name]")) {
       out = out.replace("[chosen company name]", COMPANY_BY_ID.get(chosenId)?.name ?? "");
@@ -1773,6 +1779,10 @@ module.exports = function registerGiantDwarfQuest(api) {
   function handleChoice(event) {
     const { player, npcId, option } = event;
     if (anotherTaskOffer(event)) return;
+    if (SECRETARY_NPC_IDS.has(npcId) && SECRETARY_OWN_OPTIONS.has(option)) {
+      event.steps = secretaryAnswer(npcId, option);
+      return;
+    }
     if ((VELDABAN_NPC_IDS.has(npcId) || BOATMAN_NPC_IDS.has(npcId)) && option === "No, I can't be bothered.") {
       player.setAttribute(VELDABAN_INTRODUCED_ATTRIBUTE, true);
       syncVarbits(player);
@@ -1916,11 +1926,59 @@ module.exports = function registerGiantDwarfQuest(api) {
     return true;
   }
 
-  /** Named Talk-to handler for every company secretary and director. */
+  /** The steps of one condition of the director's quest talk (transcript, "Talking to a company director"). */
+  function directorSteps(conditionId) {
+    return (steps) => steps.find((step) => step.id === conditionId)?.steps;
+  }
+
+  /** The company part of the quest is on, and this is a company the player may still work for. */
+  function companyWorkOpen(player, npcId) {
+    const stage = stageOf(player);
+    if (stage < STAGE_CONSORTIUM || stage >= STAGE_VELDABAN) return false;
+    return !joined(player) || companyForNpc(npcId)?.id === companyId(player);
+  }
+
+  /**
+   * A company director with no company business for the player. Transcript, "Talking to a company director": one of
+   * four greetings for a member, one of seven for a supporter who has done the tasks and promised to speak up without
+   * joining, one of ten brush-offs before enough tasks are done. After the quest a director the player is no member
+   * of has a longer talk on their own page (return false).
+   */
+  function directorAside(player, npcId) {
+    const own = companyForNpc(npcId)?.id === companyId(player);
+    const member = own && joined(player);
+    if (!member && quest.isComplete(player)) return false;
+    const supporter = own && stageOf(player) >= STAGE_VELDABAN;
+    startTranscript(api, player, npcId, PAGE, DIRECTOR_VARIANT, directorSteps(member ? "ry23iY" : supporter ? "pMsir8" : "nhMUz4"));
+    return true;
+  }
+
+  /**
+   * What a secretary answers to an option of her own page, which the quest page's menus leave without lines. Four
+   * pages lack the "random" mark on the three "Where am I?" answers, so the data has them as a menu.
+   */
+  function secretaryAnswer(npcId, option) {
+    const steps = findOptionSteps(loadTranscripts(api)[companyForNpc(npcId).secretaryName]?.steps, option);
+    return steps?.map((step) => step.type === "choice" && step.options?.every((entry) => /^Dialogue \d+$/.test(entry.text))
+      ? { ...step, type: "random" } : step);
+  }
+
+  /**
+   * "npc-dialogue:menu": the secretaries' own pages lead "Is there anything I can help you with?" into the quest's
+   * task offer, so the question is there only while the company has quest work.
+   */
+  function hideCompanyWork(notice) {
+    if (!SECRETARY_NPC_IDS.has(notice.npcId) || companyWorkOpen(notice.player, notice.npcId)) return;
+    notice.options = (notice.options ?? []).filter((option) => option.text !== SECRETARY_WORK_OPTION);
+  }
+
+  /**
+   * Named Talk-to handler for every company secretary and director. Named hooks count as handled unless they return
+   * false, which here means the NPC's own page.
+   */
   function handleConsortiumNpc(event) {
     const { player, npcId } = event;
-    const stage = stageOf(player);
-    if (stage < STAGE_CONSORTIUM || stage >= STAGE_VELDABAN) return;
+    if (!companyWorkOpen(player, npcId)) return DIRECTOR_NPC_IDS.has(npcId) ? directorAside(player, npcId) : false;
     expireTask(player);
     if (npcId === RED_AXE_SECRETARY_NPC_ID) {
       event.handled = true;
@@ -1934,7 +1992,7 @@ module.exports = function registerGiantDwarfQuest(api) {
     }
     if (SECRETARY_NPC_IDS.has(npcId)) {
       const company = companyForNpc(npcId);
-      if (!switchCompany(player, company)) return;
+      if (!switchCompany(player, company)) return false;
       event.handled = true;
       const variant =
         taskActive(player) && taskKind(player) === "ore" && hasTaskItems(player)
@@ -1945,7 +2003,7 @@ module.exports = function registerGiantDwarfQuest(api) {
     }
     if (DIRECTOR_NPC_IDS.has(npcId)) {
       const company = companyForNpc(npcId);
-      if (companyId(player) !== company.id) return;
+      if (companyId(player) !== company.id) return directorAside(player, npcId);
       event.handled = true;
       const variant =
         taskActive(player) && taskKind(player) === "bar" && hasTaskItems(player)
@@ -2289,6 +2347,7 @@ module.exports = function registerGiantDwarfQuest(api) {
   api.onCustomEvent("npc-dialogue:action", handleAction);
   api.onCustomEvent("npc-dialogue:menu", addLibrarianQuestion);
   api.onCustomEvent("npc-dialogue:menu", fillCompanyOptions);
+  api.onCustomEvent("npc-dialogue:menu", hideCompanyWork);
   api.onCustomEvent("npc-dialogue:choice", handleChoice);
   api.onCustomEvent("npc-dialogue:line", handleLine);
   api.onCustomEvent("keldagrim-tasks:giver-held", keldagrimGiverHeld);

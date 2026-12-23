@@ -191,7 +191,7 @@ test("a knife cuts every raw fish on the Wiki's lists into its offcut, for 2 Coo
     assert.equal(has(f, "FINE_FISH_OFFCUTS"), Math.max(0, i + 1 - PLAIN.length), key);
   }
   assert.equal(cookingXp(f), 2 * items.length);
-  assert.ok(f.seqs.length === items.length && f.seqs.every((id) => id === 6702));
+  assert.ok(f.seqs.length === items.length && f.seqs.every((id) => id === 13136));
   assert.equal(has(f, "KNIFE"), 1);
 });
 

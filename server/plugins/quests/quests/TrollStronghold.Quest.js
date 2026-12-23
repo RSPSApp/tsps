@@ -12,8 +12,8 @@
  *
  * Requires Death Plateau. The rock climbs and stile are the shared Agility
  * shortcuts; the arena gates and the prison door are Doors pass-through gates
- * that this plugin guards. Walking into the arena (or talking to Dad) plays his
- * challenge; he surrenders instead of dying ("Stop! You win."), which advances
+ * that this plugin guards. Dad calls out as the entrance opens, and talking to
+ * him plays his whole challenge; he surrenders instead of dying ("Stop! You win."), which advances
  * the stage, and only the transcript's "Prepare to die!" kills him, turning the
  * spectators on the player. Dad's arena menu has a missing first option in the
  * dump ("Why are you called Dad?"), so it is replayed with that text patched in.
@@ -159,8 +159,6 @@ module.exports = function registerTrollStrongholdQuest(api) {
   // The entrance is the arena's west wall (x 2897), the exit its north wall (y 3629).
   const ARENA_ENTRANCE_X = 2897;
   const ARENA_EXIT_Y = 3629;
-  // Dad's challenge starts once the step through the entrance has landed.
-  const ARENA_CHALLENGE_DELAY_TICKS = 2;
   const ARENA_SEARCH_RADIUS = 24;
   // Inside the arena's walls, where Dad and his spectators stand (the arena's multi-combat zone).
   const TROLL_ARENA = { minX: 2896, maxX: 2927, minY: 3595, maxY: 3630, z: 0 };
@@ -444,9 +442,20 @@ module.exports = function registerTrollStrongholdQuest(api) {
     return true;
   }
 
+  const STRONGHOLD_ENTERED_ATTRIBUTE = "troll-stronghold:entered";
+  const VARBIT_STRONGHOLD_ENTERED = 2;
+
+  /** The prison key comes from inside, so a save older than the attribute that is past it has been in. */
+  function syncStrongholdEntered(player) {
+    const entered = player.getAttribute(STRONGHOLD_ENTERED_ATTRIBUTE) === true || quest.getStage(player) >= STAGE_HAS_PRISON_KEY;
+    player.getPacketSender().sendVarbit(VARBIT_STRONGHOLD_ENTERED, entered ? 1 : 0);
+  }
+
   function enterStronghold(event) {
     const { player, objectId } = event;
     if (objectId !== STRONGHOLD_ENTRANCE_ID) return false;
+    player.setAttribute(STRONGHOLD_ENTERED_ATTRIBUTE, true);
+    syncStrongholdEntered(player);
     player.moveTo(new Location(STRONGHOLD_INTERIOR.getX(), STRONGHOLD_INTERIOR.getY(), STRONGHOLD_INTERIOR.getZ()));
     event.handled = true;
     return true;
@@ -648,6 +657,15 @@ module.exports = function registerTrollStrongholdQuest(api) {
 
   const dadDefeated = (player) => quest.getStage(player) >= STAGE_DAD_KILLED;
 
+  /** Dad's first line has been heard; anyone who has beaten him has heard it. */
+  const DAD_CHALLENGED_ATTRIBUTE = "troll-stronghold:dad-challenged";
+  const VARBIT_DAD_CHALLENGED = 4;
+
+  function syncDadChallenged(player) {
+    const challenged = player.getAttribute(DAD_CHALLENGED_ATTRIBUTE) === true || dadDefeated(player);
+    player.getPacketSender().sendVarbit(VARBIT_DAD_CHALLENGED, challenged ? 1 : 0);
+  }
+
   function findDad(location) {
     return World.getNpcsNear(location, ARENA_SEARCH_RADIUS, null)
       .find((npc) => npc.getId() === DAD_NPC_ID && npc.getHitpoints() > 0) ?? null;
@@ -707,14 +725,15 @@ module.exports = function registerTrollStrongholdQuest(api) {
   }
 
   /**
-   * Doors' arena gates ask before opening. Walking in sets off Dad's challenge;
-   * he won't let anyone out through the north gate who hasn't defeated him.
+   * Doors' arena gates ask before opening. Dad speaks up as the entrance opens (ddea51bf t506, eccb0e89 t467,
+   * 13e499ba t7426, 6246aaf5 t22021; there with chat head 614, here with the default 589); he won't let anyone
+   * out through the north gate who hasn't defeated him.
    */
   function guardArenaGate(request) {
     const { player, objectId } = request;
     if (request.handled || dadDefeated(player)) return;
     if (ARENA_ENTRANCE_IDS.has(objectId) && player.getLocation().getX() < ARENA_ENTRANCE_X) {
-      TaskManager.submit(new CountdownTask(player, ARENA_CHALLENGE_DELAY_TICKS, () => challengeEntrant(player)));
+      challengeEntrant(player);
       return;
     }
     if (ARENA_EXIT_IDS.has(objectId) && player.getLocation().getY() < ARENA_EXIT_Y) {
@@ -726,10 +745,19 @@ module.exports = function registerTrollStrongholdQuest(api) {
     }
   }
 
+  /**
+   * Only his first line: the rest of his challenge is in his Talk-to. Inferred: a player who has not started the quest
+   * hears it too, without the varbit; the recordings show stage 10 only.
+   */
   function challengeEntrant(player) {
-    if (!player.isRegistered() || player.getLocation().getX() < ARENA_ENTRANCE_X) return;
     const dad = findDad(player.getLocation());
-    if (dad) playDadChallenge(player, dad);
+    if (!dad) return;
+    if (quest.getStage(player) >= STAGE_STARTED) {
+      player.setAttribute(DAD_CHALLENGED_ATTRIBUTE, true);
+      syncDadChallenged(player);
+    }
+    startTranscript(api, player, DAD_NPC_ID, PAGE, DAD_ARENA_VARIANT,
+      (steps) => steps.filter((step) => step.text === DAD_BLOCKS_EXIT_TEXT), dad);
   }
 
   /**
@@ -994,6 +1022,8 @@ module.exports = function registerTrollStrongholdQuest(api) {
 
   function handleLogin({ player }) {
     refreshQuestList(player);
+    syncStrongholdEntered(player);
+    syncDadChallenged(player);
     syncFreedHelperState(player);
   }
 
@@ -1020,8 +1050,12 @@ module.exports = function registerTrollStrongholdQuest(api) {
     questPoints: 1,
     xpRewards: COMPLETION_XP.map(([skill, amount, label]) => ({ skillId: skill.getIndex(), amount, label })),
     rewardItemId: ItemIdentifiers.LAW_TALISMAN,
-    rewardItemLabel: "Law talisman",
-    otherRewards: ["Access to the Troll Stronghold"],
+    // The jingle, model and lines of the four public recordings (docs/quests/troll-stronghold/README.md).
+    // Open: on that tick live also silences the area's music (song 147); the shared jingle code sends the area's track again.
+    rewardItemLabel: "A Law Talisman",
+    scrollItemZoom: 400,
+    scrollItemPosition: [78, 128],
+    completionJingleId: 152,
     buildJournal,
     onReward: rewardOnCompletion,
   });
@@ -1029,6 +1063,8 @@ module.exports = function registerTrollStrongholdQuest(api) {
   api.persistAttribute(GODRIC_FREED_ATTRIBUTE);
   api.persistAttribute(EADGAR_FREED_ATTRIBUTE);
   api.persistAttribute(PRISON_DOOR_ATTRIBUTE, false);
+  api.persistAttribute(STRONGHOLD_ENTERED_ATTRIBUTE, false);
+  api.persistAttribute(DAD_CHALLENGED_ATTRIBUTE, false);
 
   api.onNpcDialogueVariant(selectVariant);
   api.onNpcDialogueCondition(answerCondition);

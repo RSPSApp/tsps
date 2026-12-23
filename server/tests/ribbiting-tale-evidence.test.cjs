@@ -136,7 +136,6 @@ const MAGIC_LEVEL = 25;
 const ESCAPES = {
   "the Varrock Teleport spell": {
     items: ["LAW_RUNE", "AIR_RUNE", "AIR_RUNE", "AIR_RUNE", "FIRE_RUNE"],
-    endsTalk: true, // a spellbook click closes the chatbox before the spell is refused, as it does everywhere here
     use: (f) => {
       const { widgetId } = core.CacheDefinitions.getSpellByName("Varrock Teleport");
       return f.connection.dispatch([{ type: "widget_action", widgetId, groupId: widgetId >>> 16, childId: widgetId & 65535, slot: -1, buttonNum: 1 }]);
@@ -149,7 +148,7 @@ function useItem(f, name, option) {
   const itemId = core.ItemIdentifiers[name];
   return f.connection.dispatch([{ type: "inventory_action", widgetId: 149 << 16, slot: f.player.getInventory().getSlotForItemId(itemId), itemId, option }]);
 }
-for (const [what, { items, use, endsTalk }] of Object.entries(ESCAPES)) {
+for (const [what, { items, use }] of Object.entries(ESCAPES)) {
   test(`${what} is refused and not used up in the dark, and works once he is back`, async (t) => {
     for (let tick = 0; tick < LAST_HELD; tick++) {
       const f = await atTheCheck(t, items);
@@ -160,7 +159,7 @@ for (const [what, { items, use, endsTalk }] of Object.entries(ESCAPES)) {
       f.after(tick);
       await use(f);
       f.after(HELD_TICKS);
-      assert.deepEqual([carried(), at(f), f.sent], [before, BESIDE.slice(0, 2), OPENING.slice(0, endsTalk ? -1 : undefined)], `${tick}`);
+      assert.deepEqual([carried(), at(f), f.sent], [before, BESIDE.slice(0, 2), OPENING], `${tick}`);
       await use(f);
       h.ticks(f, 9);
       assert.notDeepEqual(at(f), BESIDE.slice(0, 2), "the same packet teleports");

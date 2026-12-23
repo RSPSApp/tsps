@@ -1,0 +1,8 @@
+{
+  "item": "Quests/The Grand Tree",
+  "note": "2026-12-23, branch fix/grand-tree-chat-heads-rsprox-parity: 202 of the quest's spoken lines have the chat animation that five public rsprox.com recordings show with them, and Femi's talk about her boxes the six that eight recordings show. Verified by server/tests/grand-tree-chat-heads.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/data/grand-tree-chatheads.json",
+    "server/tests/grand-tree-chat-heads.test.cjs"
+  ]
+}

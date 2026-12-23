@@ -26,7 +26,7 @@
  *
  * Words are the "Darkness of Hallowvale" transcript page's; Safalaan's hand-in (2575) is the Lab unit's.
  */
-const { createQuestScenes } = require("../QuestScenes");
+const { createQuestScenes, holdSceneClicks } = require("../QuestScenes");
 const { giveReward, loadTranscripts } = require("../QuestRuntime");
 const ROUTE = require("../quests/data/darkness-of-hallowvale-route.json");
 
@@ -1280,6 +1280,8 @@ module.exports = function attachSketches(context) {
   api.onCustomEvent("ladders:climb", climbWallLadder);
   api.onObjectInteraction("Wall", { "Climb-up": climbWall, "Climb-down": climbWall });
   api.onNpcHitModify(vanstromHit);
+  // The scenes go on only from their lines' continues. Vanstrom's fight, where the player is free, is left alone.
+  holdSceneClicks(api, (player) => !!Scenes.get(player) && player.getMovementQueue().isMovementBlocked());
   api.onNpcDialogueCondition(answerCondition);
   api.onCustomEvent("npc-dialogue:line", handleLine);
   api.onCustomEvent("npc-dialogue:action", handleAction);

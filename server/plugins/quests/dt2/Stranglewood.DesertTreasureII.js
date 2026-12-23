@@ -359,7 +359,7 @@ module.exports = function createStranglewood(api, ctx) {
         area.add(kasonde);
         api.core.World.getAddNPCQueue().push(kasonde);
         owned(p).cutsceneKasonde = kasonde;
-        p.__dt2KasondeScene = true; // the quest's protectDt2Scene
+        p.__dt2KasondeScene = true; // the quest's inDt2Scene
         const sender = p.getPacketSender();
         const x = (tile) => tile.getX?.() ?? tile.x, y = (tile) => tile.getY?.() ?? tile.y;
         const move = at(KASONDE_CUTSCENE.move[0], KASONDE_CUTSCENE.move[1]), look = at(KASONDE_CUTSCENE.look[0], KASONDE_CUTSCENE.look[1]);

@@ -20,7 +20,7 @@
  *   later the balloon stands on the platform (zep_multi_basket 2), seen from above in a cutscene on the real map; the
  *   camera climbs away, then the screen fades, and the cutscene ends three ticks later.
  */
-const { createQuestScenes } = require("../QuestScenes");
+const { createQuestScenes, holdSceneClicks } = require("../QuestScenes");
 
 const SCENE_EXIT_ATTRIBUTE = "quest.enlightened_journey.scene-exit";
 const RATE = (rate) => ({ rate, rate2: rate });
@@ -76,7 +76,7 @@ const SECOND_FADE_IN_AFTER = 7;
 /** The first test's talk carries on facing the cutscene Auguste, east (capture tick 509: 11 ticks after the copy opens). */
 const FIRST_FACE_AUGUSTE_AFTER = FIRST_PAUSE - OPEN_AFTER;
 
-/** `ctx`: { setStage(player, stage), stages, onFirstDone(player), onSecondDone(player), onBasketBuilt(player) }. */
+/** `ctx`: { setStage(player, stage), stages, onFirstDone(player), onSecondDone(player), onBasketBuilt(player), sync(player) }. */
 function createScenes(api, ctx) {
   const { Animation, Graphic, Location } = api.core;
   const Scenes = createQuestScenes(api, { recoveryAttribute: SCENE_EXIT_ATTRIBUTE, onEnd: sceneEnded });
@@ -87,6 +87,7 @@ function createScenes(api, ctx) {
     const state = playing.get(player);
     if (!state || (state.scene && state.scene !== scene)) return;
     if (logout) finish(player, state);
+    else if (scene.left) breakOff(player);
   }
 
   function finish(player, state) {
@@ -95,6 +96,20 @@ function createScenes(api, ctx) {
     Scenes.controls(player, false);
     Scenes.restoreTabs(player);
     player.getPacketSender().sendCameraReset();
+  }
+
+  /**
+   * A death, or a move out of the copy: the last line's continue that ends the scene may never come, so it goes now with
+   * its timers. The stage stays, so an experiment can be played again. Ours: no capture shows it.
+   */
+  function breakOff(player) {
+    const state = playing.get(player);
+    if (!state) return;
+    Scenes.cancel(player);
+    finish(player, state);
+    if (state.scene && Scenes.get(player) === state.scene) Scenes.end(player, false);
+    Scenes.closeFade(player);
+    ctx.sync(player);
   }
 
   const camera = (player, move, look, moveRate, lookRate = moveRate) =>
@@ -279,16 +294,8 @@ function createScenes(api, ctx) {
     };
   }
 
-  /**
-   * Escape, or a click on the world, while a scene plays keeps its conversation: the scene's way back hangs on its last
-   * line, so a dropped chat would leave the player held in the copy (Tower of Life's protectScene does the same). Ours:
-   * no recording presses Escape or clicks the world in these scenes.
-   */
-  function keepChat(event) {
-    if (playing.has(event.player)) event.handled = true;
-  }
-  api.onCustomEvent("interface:close", keepChat);
-  api.onCustomEvent("player:world-input", keepChat);
+  /** The scenes go on only from their lines' continues, so a dropped chat would leave the player held in the copy. */
+  holdSceneClicks(api, isPlaying, breakOff);
 
   /** A logout while the basket scene plays on the real map: its stage was already saved, the controls come back. */
   function logout(player) {

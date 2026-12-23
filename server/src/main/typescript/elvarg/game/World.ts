@@ -21,6 +21,7 @@ import { CrossFloor } from "./CrossFloor";
 import { ActiveRegionIndex, ActiveRegionSnapshot } from './ActiveRegionIndex';
 import { ShopManager } from './model/container/shop/ShopManager';
 import { BoatManager } from "./content/sailing/BoatManager";
+import { WorldEntitySync } from "./content/sailing/WorldEntitySync";
 import type { Mobile } from "./entity/impl/Mobile";
 import { HitQueue } from './content/combat/hit/HitQueue';
 import { NpcSpawnDefinitionLoader } from './definition/loader/impl/NpcSpawnDefinitionLoader';
@@ -985,6 +986,13 @@ export class World {
         const viewDistance = World.npcViewDistance(player);
         const origin = BoatManager.rootLocation(player);
         const privateArea = BoatManager.syncArea(player);
+        // Live sends the NPCs aboard a ship with the ship and keeps them as long as the client has it, however
+        // far off (rsprox 907, 948 and 3863: each world entity has an NPC list of its own).
+        const boats = new Set(WorldEntitySync.boatsInView(player));
+        const inView = (npc: NPC): boolean => {
+            const boat = BoatManager.getBoatAboard(npc);
+            return boat ? boats.has(boat) : CrossFloor.visible(origin, npc.getLocation(), viewDistance);
+        };
         const localIndexes = new Set<number>();
         for (let index = 0; index < localNpcs.length;) {
             const npc = localNpcs[index];
@@ -994,7 +1002,7 @@ export class World {
                 World.getNpcs().get(npc.getIndex()) === npc &&
                 npc.isRegistered() &&
                 npc.isVisible() &&
-                CrossFloor.visible(origin, BoatManager.rootLocation(npc), viewDistance) &&
+                inView(npc) &&
                 (!npc.isNeedsPlacement() || World.staysInViewWhenPlaced(npc)) &&
                 BoatManager.syncArea(npc) === privateArea &&
                 BoatManager.canSeeAboard(player, npc) &&
@@ -1017,7 +1025,7 @@ export class World {
             (!currentPet.isNeedsPlacement() || World.staysInViewWhenPlaced(currentPet)) &&
             BoatManager.syncArea(currentPet) === privateArea &&
             BoatManager.canSeeAboard(player, currentPet) &&
-            CrossFloor.visible(origin, BoatManager.rootLocation(currentPet), viewDistance)) {
+            inView(currentPet)) {
             if (localNpcs.length === World.MAX_LOCAL_NPCS) {
                 localIndexes.delete(localNpcs.pop()!.getIndex());
             }
@@ -1025,7 +1033,8 @@ export class World {
             localIndexes.add(currentPet.getIndex());
         }
 
-        for (const npc of nearbyNpcs) {
+        const aboard = Array.from(boats, (boat) => BoatManager.getDeck(boat)?.getNpcs() ?? []);
+        for (const npc of nearbyNpcs.concat(...aboard)) {
             if (localNpcs.length >= World.MAX_LOCAL_NPCS) break;
             if (npc == null || localIndexes.has(npc.getIndex()) || !npc.isVisible()) continue;
             if (!npc.isRegistered() || World.getNpcs().get(npc.getIndex()) !== npc) continue;
@@ -1033,7 +1042,7 @@ export class World {
             if (BoatManager.syncArea(npc) !== privateArea) continue;
             if (!BoatManager.canSeeAboard(player, npc)) continue;
             if (!(npc.canBeObservedBy?.(player) ?? (!npc.isOwnerOnly?.() || npc.getOwner?.() === player))) continue;
-            if (!CrossFloor.visible(origin, BoatManager.rootLocation(npc), viewDistance)) continue;
+            if (!inView(npc)) continue;
             localNpcs.push(npc);
             localIndexes.add(npc.getIndex());
         }

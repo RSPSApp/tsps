@@ -7,7 +7,7 @@
  * drink at the Apothecary's and the two cutscenes (Juliet's room and the crypt) at the recorded ticks.
  */
 const CameraShake = require("../../interface/CameraShake.plugin");
-const { createQuestScenes } = require("../QuestScenes");
+const { createQuestScenes, holdSceneClicks } = require("../QuestScenes");
 const CHATHEADS = require("../data/romeo-and-juliet-chatheads.json").npcs;
 
 module.exports = function registerRomeoAndJulietQuest(api) {
@@ -977,12 +977,10 @@ module.exports = function registerRomeoAndJulietQuest(api) {
   }
 
   /**
-   * Escape (close_modal) inside Juliet's scene, the crypt or a timed sequence (sermon, mix, drink): the scene
-   * only moves on as its lines are continued, so the chat stays and the close is taken here.
+   * Juliet's scene, the crypt or a timed sequence (sermon, mix, drink): the scene only moves on as its lines are
+   * continued, so no click closes the chat.
    */
-  function holdOnClose(event) {
-    if (Scenes.get(event.player) || timers.has(event.player)) event.handled = true;
-  }
+  const inHeldTalk = (player) => !!Scenes.get(player) || timers.has(player);
 
   function restoreJuliet({ player }) {
     const stage = stageOf(player);
@@ -1022,7 +1020,7 @@ module.exports = function registerRomeoAndJulietQuest(api) {
   api.persistAttribute(LEGACY_BERRIES, 0);
   api.onPlayerLogin(restoreJuliet);
   api.onPlayerLogout(handleLogout);
-  api.onCustomEvent("interface:close", holdOnClose);
+  holdSceneClicks(api, inHeldTalk);
   api.onCustomEvent("interface:closed", handleClosed);
   api.onCustomEvent("player:dying", handleDying);
   api.onServerStartup?.(() => later(findSleepers, 5, findSleepers));

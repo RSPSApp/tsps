@@ -13,6 +13,7 @@ const SITUATIONS = Object.freeze({
   trim: ["at-sea-trimming-the-sails"],
   hook: ["at-sea-while-at-the-salvaging-hook", "at-sea-randomly-while-at-the-salvaging-hook"],
   salvaged: ["at-sea-recovering-salvage"],
+  chum: ["while-at-sea-randomly-while-operating-the-chum-spreader"],
 });
 /** Lines under one condition of a variant, by what happened. */
 const CONDITIONAL = Object.freeze({
@@ -24,7 +25,7 @@ const CONDITIONAL = Object.freeze({
   noAmmo: ["at-sea-idle-at-cannon", /no cannon balls/i],
 });
 /** Said only when their transcript has it; a crewmate without one says the captured line instead. */
-const NO_FALLBACK = new Set(["helm", "hook", "repaired", "noAmmo"]);
+const NO_FALLBACK = new Set(["helm", "hook", "repaired", "noAmmo", "chum"]);
 /** At a salvaging hook in waters unsafe for the boat (rsprox 958, 959); Jenkins only ever woos. */
 const UNSAFE = "It's not safe to salvage while in hazardous waters.";
 const WORDLESS = "ghost_jenkins";

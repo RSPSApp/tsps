@@ -4,7 +4,8 @@
  * league's launch news: "you can only auto-complete quests while in a Bank"), and, asked over
  * `league:near-bank` { player, distance?, chests? } -> { near } with a tighter distance, where Demonic
  * Pacts' item relics unlock (LeagueRelics' Unlock). `chests: false` leaves bank chests out, for an item the
- * Wiki says most bank chests don't serve (scaly blue dragonhide).
+ * Wiki says most bank chests don't serve (scaly blue dragonhide). A player on a boat's deck is where the boat
+ * is, and so is a banker on one.
  */
 const Common = require("./Common.LeagueMode");
 const { data } = require("./Shattered.LeagueMode");
@@ -23,11 +24,16 @@ function banksAt(object, chests = true) {
   return actions.includes(bankAction);
 }
 
+/** Where an actor is in the main world: on a deck, the tile under them. */
+function worldTile(mobile) {
+  return mobile.getArea ? Common.core.BoatManager.rootLocation(mobile) : mobile.getLocation();
+}
+
 /** A loc that banks, or an NPC with a Bank option, within `distance` (`bank.distance` unless given) on the character's plane. */
 function nearBank(player, distance = config().distance, chests = true) {
   const { bankAction } = config();
   const { MapObjects, RegionManager } = Common.core;
-  const here = player.getLocation();
+  const here = worldTile(player);
   const [x, y, z] = [here.getX(), here.getY(), here.getZ()];
   RegionManager.loadMapFiles(x, y);
   for (let dx = -distance; dx <= distance; dx++) {
@@ -39,7 +45,7 @@ function nearBank(player, distance = config().distance, chests = true) {
   const list = player.getLocalNpcs?.();
   const npcs = Array.isArray(list) ? list : list ? [...list.values()] : [];
   return npcs.some((npc) => (npc?.getDefinition?.()?.getActions?.() ?? []).includes(bankAction)
-    && npc.getLocation().getZ() === z && here.getDistance(npc.getLocation()) <= distance);
+    && worldTile(npc).getZ() === z && here.getDistance(worldTile(npc)) <= distance);
 }
 
 /** `league:near-bank`: the answer for another plugin. */

@@ -78,6 +78,8 @@ const BOXES = {
   ticks: 100,
 };
 const BOXES_WALK = "grand-tree:femi-boxes";
+/** The screen lightens this long after the King's guard is sent off (rsprox.com 6f2576e1 ticks 12517-12521). */
+const GUARD_SEARCH_TICKS = 4;
 
 const GLIDER_MAP = 138;
 const PILOT_JOURNEY_VARP = 153;
@@ -312,6 +314,12 @@ module.exports = function createGrandTreeScenes(api, { onPrisonKing, onReleased,
     });
   }
 
+  /** The King's guard is away checking the passage: the screen goes dark, and comes back before he reports. */
+  function guardSearches(player) {
+    scenes.fade(player, true);
+    later(player, GUARD_SEARCH_TICKS, () => scenes.fade(player, false));
+  }
+
   /** "You follow the Foreman to his office": a walk, the fade, the office, and his questions. */
   function followForeman(event) {
     const { player } = event;
@@ -444,6 +452,6 @@ module.exports = function createGrandTreeScenes(api, { onPrisonKing, onReleased,
   return {
     ARREST, BOXES, CART, ESCAPE, FOUNDATIONS, OFFICE,
     foundationsDown, foundationsUp, guardAppears, escort, arresting, kingAppears, kingComes, release, prisonKing, removePrisonKing,
-    flyToKaramja, followForeman, femiBoxes, holdBoxes, femiCart, isCartFemi, logout,
+    flyToKaramja, guardSearches, followForeman, femiBoxes, holdBoxes, femiCart, isCartFemi, logout,
   };
 };

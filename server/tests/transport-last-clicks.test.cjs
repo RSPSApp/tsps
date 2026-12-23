@@ -237,6 +237,16 @@ for (const [name, trip] of Object.entries(TRIPS)) {
       assert.deepEqual([landing(f, trip), spent(f, trip)], [landing(plain, trip), spent(plain, trip)], "asked for again");
     }
 
+    // An NPC who has gone off while the player reads is no matter either.
+    if (trip.npc) {
+      const alone = traveller(t, trip), [, x, y, z] = trip.npc;
+      await click(alone, trip, (n) => {
+        if (n === clicks - 1) alone.npc.moveTo(new h.core.Location(x + 8, y, z));
+      });
+      h.ticks(alone, trip.ticks ?? 30);
+      assert.deepEqual([landing(alone, trip), spent(alone, trip)], [landing(plain, trip), spent(plain, trip)], "he has gone off");
+    }
+
     // A freeze is no matter, as for the click that opened it.
     const frozen = traveller(t, trip);
     await click(frozen, trip, (n) => {

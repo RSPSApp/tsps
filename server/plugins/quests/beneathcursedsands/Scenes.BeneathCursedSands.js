@@ -34,7 +34,7 @@
  * Ours (no capture): fleeing the head guard (leaving the copy) and Maisa's "Come on..." restarting it straight in
  * the fight copy; the order the freed citizens leave in; walking the Akh fight's escape fire (Wiki: Osman restarts it).
  */
-const { createQuestScenes } = require("../QuestScenes");
+const { createQuestScenes, holdSceneClicks } = require("../QuestScenes");
 const CameraShake = require("../../interface/CameraShake.plugin");
 
 const RECOVERY_ATTRIBUTE = "quest.beneath_cursed_sands.scene-exit";
@@ -876,16 +876,13 @@ function createScenes(api, common, talk) {
   });
 
   /**
-   * Escape, or a click on the world, while a scene plays keeps its line and its walk: each scene goes on only from its
-   * lines' continues, so a dropped chat would leave the player held in the copy. Not in the fights, nor with Osman
-   * after the Akh, where the player is free. Ours: no recording presses Escape or clicks in these scenes.
+   * Each scene goes on only from its lines' continues, so its clicks are held. Not in the fights, nor with Osman after
+   * the Akh, where the player is free.
    */
-  function keepScene(event) {
-    const state = playing.get(event.player);
-    if (state && !state.fight && state.kind !== "osman") event.handled = true;
-  }
-  api.onCustomEvent("interface:close", keepScene);
-  api.onCustomEvent("player:world-input", keepScene);
+  holdSceneClicks(api, (player) => {
+    const state = playing.get(player);
+    return !!state && !state.fight && state.kind !== "osman";
+  });
 
   api.onNpcDeath((event) => {
     const npc = event.npc;

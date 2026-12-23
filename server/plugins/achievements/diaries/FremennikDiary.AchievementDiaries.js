@@ -42,7 +42,6 @@ const JATIZSO_MINE = { minX: 2370, maxX: 2430, minY: 10180, maxY: 10235, z: 0 };
 const ARZINIAN_MINE = { minX: 2300, maxX: 2431, minY: 4920, maxY: 5010, z: 0 };
 const NEITIZNOT_CLAY_FORGE = { minX: 2343, maxX: 2345, minY: 3810, maxY: 3812, z: 0 };
 const TROLL_STRONGHOLD_TOP = { minX: 2800, maxX: 2920, minY: 10040, maxY: 10120, levels: [2] };
-const TROLL_STRONGHOLD_CAVES = { minX: 2860, maxX: 2950, minY: 9990, maxY: 10060, levels: [0] };
 const TROLL_STRONGHOLD_PRISON = { minX: 2800, maxX: 2860, minY: 10040, maxY: 10120, levels: [0] };
 
 const KELDAGRIM_CRAFTING_STALLS = new Set(["Crafting stall"]);
@@ -408,7 +407,6 @@ module.exports = {
     api.onCustomEvent("herblore:made", onHerbloreMade);
     api.onCustomEvent("thieving:success", onThievingSuccess);
     api.onZoneEnter(TROLL_STRONGHOLD_TOP, onTrollStrongholdEnter);
-    api.onZoneEnter(TROLL_STRONGHOLD_CAVES, onTrollStrongholdEnter);
     api.onZoneEnter(TROLL_STRONGHOLD_PRISON, onTrollStrongholdEnter);
     api.onCustomEvent("eagle-transport:arrived", onEagleArrived);
     api.onCustomEvent("teleport:landed", onFairyRingLanded);

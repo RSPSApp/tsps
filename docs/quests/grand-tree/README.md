@@ -92,11 +92,19 @@ transcript's "If the player chose the previous options incorrectly:" options (`Q
   (2491,9864), at +6 Glough (2487,9858) and the demon (2478,9866) facing south and the fade in; the demon fights.
   A tick after its death Glough cries "Mummy!" over his head and is gone 4 ticks later.
 - *The King's guard:* the chat closes 1 tick after "Never! Not Glough!...", 9 after "Guard!" and 5 after "Go and
-  check out that passage!".
+  check out that passage!". The screen goes dark as that last line closes and lightens 4 ticks later, a tick before the
+  guard's report: so in five public rsprox.com recordings on normal worlds (6f2576e1aa094a54a3d02ad6234cccfc ticks
+  12517-12522, 9fc75a7e293e46fba628daa8d19911e8 4655-4660, 3c2b27edff574d7d80fbd9f9d85d1f32 7973-7978,
+  84756ca9ddc540208c9cf60b7f5ebcb2 4806-4811, e8be92291af84c4582362643002b3f38 3342-3347). "Sire!" comes 7 to 9 ticks
+  after "Guard!" in them, from whichever of the cave's guards comes; ours stays at 9.
 - *The roots:* the reach (seq 827), the answer a tick later; the rock's object box first, the rock itself once it
   is continued.
 - *The scroll:* "5 Quest Points", "18,400 Attack XP", "7,900 Agility XP", "2,150 Magic XP", "Gnome Glider
-  Access", with the Daconia rock.
+  Access", with the Daconia rock at zoom 400 and position 78,128, and jingle 153: so in five public rsprox.com
+  recordings on normal worlds (6f2576e1aa094a54a3d02ad6234cccfc tick 12894, 9fc75a7e293e46fba628daa8d19911e8 4936,
+  3c2b27edff574d7d80fbd9f9d85d1f32 8218, e8be92291af84c4582362643002b3f38 3554, 84756ca9ddc540208c9cf60b7f5ebcb2 4938).
+  On that tick live also fills the run energy, starts a buff-bar entry (script 5931, struct 4499), sets varp 6239 to 66
+  (revision 243) and has the busy varbit (12393) on; ours does none of these.
 
 **Recorded differences** (the Wiki's transcript wins on wording): live says "Traveller, Can I speak to you...",
 "Do this carefully!", Errdo's "Okay! You're the boss! Hold on tight, it'll be a rough ride!" and the player's "Take me
@@ -126,10 +134,64 @@ reset by 1,168 in 105728). "Sorry, I'm a bit busy." and Talk-to afterwards ("The
 follow the Wiki; no capture shows either. The player's line after the choice stays the transcript's "OK then." (live:
 "Okay then.").
 
+## Arriving at the locs (five public rsprox.com recordings)
+
+Glough's cupboard, chest and trapdoor and the roots act two ticks after the last step of a player who walks up, and at
+once for one already beside them: live's arrive delay (`plugins/objects/ArriveDelay.js`). The recordings are on normal
+worlds, revisions 242 and 243: `6f2576e1aa094a54a3d02ad6234cccfc`, `9fc75a7e293e46fba628daa8d19911e8`,
+`3c2b27edff574d7d80fbd9f9d85d1f32`, `e8be92291af84c4582362643002b3f38` and `84756ca9ddc540208c9cf60b7f5ebcb2`.
+
+| Loc | Last step, reach, result | Already beside it |
+| --- | --- | --- |
+| Cupboard (2434), Open | 6f2576e1 11114, 11116, 11117; 3c2b27ed 6613, 6615, 6616; e8be9229 1902, 1904, 1905 | none recorded |
+| Chest (2436), the key used on it | 3c2b27ed 7414, 7416, 7417; 9fc75a7e 4123, 4125, 4126 | e8be9229 2687-2689; 84756ca9 4171-4172 |
+| Trapdoor (2444), Climb-down | 3c2b27ed 7638, 7640; 9fc75a7e 4364, 4366; 6f2576e1 12207, 12209 | none recorded |
+| Roots (1985, 1986), Search | e8be9229 3407, 3409, 3410; 3415, 3417, 3418; 3429, 3431, 3432; 3438, 3440, 3441; 3445, 3447, 3448; 3452, 3454, 3455; 3466, 3468, 3469 (the rock); 9fc75a7e 4726, 4728, 4729; 4733, 4735, 4736; 4761, 4763, 4764; 6f2576e1 12583, 12585, 12586 | e8be9229 3418-3420, 3456-3457; 9fc75a7e 4769-4770 |
+
+The pillars have no such delay: the twig goes on the tick after the last step (3c2b27ed 7605-7606, 7615-7616, 7625-7626,
+7633-7634; 9fc75a7e 4348-4349, 4358-4359; 6f2576e1 12176-12177, 12185-12186, 12194-12195, 12201-12202; 84756ca9 4514-4515,
+4521-4522, 4528-4529, 4535-4536).
+
+**Inferred:** Open on the chest and going down the trapdoor again after the demon's defeat take the same delay as the
+recorded op on the same loc. **Ours:** a player moved, killed or logged out in the delay gets nothing, and world clicks on
+its last tick are dropped.
+
+## Chat heads (public rsprox.com recordings)
+
+Live sends a chat animation with every spoken line. `server/plugins/quests/data/grand-tree-chatheads.json` holds it for the
+202 of the quest's lines that the recordings show, by speaker and words; they agree on every line that more than one of
+them shows: `6f2576e1aa094a54a3d02ad6234cccfc` (ticks 10190-12894), `9fc75a7e293e46fba628daa8d19911e8` (2360-4936),
+`3c2b27edff574d7d80fbd9f9d85d1f32` (5740-8218), `e8be92291af84c4582362643002b3f38` (1035-3554) and
+`84756ca9ddc540208c9cf60b7f5ebcb2` (2566-4938), all on normal worlds, revisions 242 and 243. Without it most lines had the default, 589.
+
+Femi's talk about her boxes is on her own page, so it has its own section in the file: "Hello there." 567, "Hi!" 567, "Could
+you help me lift these boxes?..." 555, "Okay then." 567, "Thanks traveller!" 567 and "Thanks again friend!" 567, the same in all
+eight recordings of it (e8be9229 ticks 919-946, 84756ca9 2450-2476, `728aadba6aac4523a418204b50b283c2` 5764-5787,
+`2a829bf8edd8456d8be2fd037d3ea0a7` 6527-6547, `d6cfc3ea671d48f8b9c212de8c00dd2c` 7015-7034,
+`8e49e9fb32d543ecbdc664779e55929f` 4532-4554, `9fea59ec00954c7b9f854a9521545510` 19336-19358 and
+`ed8f50f43012463eaa6831e80b7f2fee` 11660-11681).
+
+- **Inferred:** a recorded line repeated in a talk none of them shows has the same head there.
+- Four lines are worded a little differently live (a comma, a capital, an exclamation mark, "Do this carefully!") and take
+  the recorded line's head. "Right answer. I have to watch for imposters. What's Glough's favourite
+  dish?" is two pages live (567, then 588) and one of ours: it has the first page's.
+- 232 of the page's lines keep 589, because no public recording shows them: every line rsprox.com lists for these speakers was
+  compared with them, and each was searched on rsprox.net by its exact text and by the speakers' names (2026-12-23). They are
+  the offer turned down or "I'll be off now."; the King, Charlie and Captain Errdo when talked to again; a wrong translation;
+  the King after Charlie's first talk; Charlie and the King after the arrest; Glough and the King after the lumber order; the guards
+  at the gate; Errdo after "Sorry about that."; a wrong password, the other shipyard gate answers and the workers inside; wrong
+  answers to the foreman; Femi paid 1,000 coins, and in her cart; Anita refused or again; Charlie and the King with the plans; lost
+  items; the King before the demon is beaten or the rock found; Glough and the jogres' overhead words; Glough after the quest;
+  Femi's "Oh, okay, I'll do it myself."
+
 ## Findings
 
 Newest first. One line each, linked to its issue or PR when there is one.
 
+- **fixed** The completion scroll drew the Daconia rock at its default size and place, and played jingle 238 instead of 153.
+- **fixed** The screen stayed lit while the King's guard checked the passage.
+- **fixed** Glough's cupboard, chest and trapdoor and the roots answered a tick early for a player who walked up to them.
+- **fixed** Most of the quest's lines had the default chat animation.
 - **fixed** ([#6544](https://github.com/RSPSApp/tsps/issues/6544)) A click on Glough while his guard climbed up
   restarted his talk and spawned a second guard; the shipyard gate's open leaves stood east of it, split apart.
 - **fixed** The whole quest follows rsprox capture local 1002189 (above): stage timing, kept items, boxes, the

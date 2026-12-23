@@ -10163,7 +10163,7 @@
    "You can now dock your boat at Piscatoris (after completing Swan Song) and build a greater teleport focus (with 69 Construction)."
   ],
   "76": [
-   "You can now dock your boat at Lunar Isle (after completing Lunar Diplomacy) and Buccaneers' Haven."
+   "You have unlocked: Hemp trawling net, Tasks from Lunar Isle, Buccaneers' Haven and Lunar Isle."
   ],
   "78": [
    {
@@ -10174,12 +10174,7 @@
    }
   ],
   "79": [
-   {
-    "text": "You can now dock your boat at Drumstick Isle, build a gale catcher (with 70 Construction) and build a hemp trawling net (with 70 Construction).",
-    "items": [
-     10887
-    ]
-   }
+   "You have unlocked: Gale catcher and Drumstick Isle."
   ],
   "80": [
    {

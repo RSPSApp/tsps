@@ -1,0 +1,8 @@
+{
+  "item": "Skills/Cooking",
+  "note": "2026-12-23, branch feat/deep-sea-trawling: a boat's chum station cuts the raw fish a knife cuts, two, three or four a tick by the station, with one Cooking XP drop and one roll for the extra item a lot (docs/deep-sea-trawling.md). A knife cuts raw fish with `human_cut_food`, whose two strokes and length are those of two videos (docs/cooking.md); that stays inferred. Verified by server/tests/sailing-chum.test.cjs and item-on-item-recipes.test.cjs, not in game. Task statuses are unchanged.",
+  "implementedIn": [
+    "server/plugins/skills/sailing/trawling/ChumCut.Trawling.js",
+    "server/tests/sailing-chum.test.cjs"
+  ]
+}

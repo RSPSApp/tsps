@@ -28777,7 +28777,6 @@
   {"level":0,"name":"Finn","x":3196,"y":2400,"id":14850,"source":"wiki","wanderRadius":2},
   {"level":0,"name":"Banker","x":3184,"y":2418,"id":14847,"source":"wiki","wanderRadius":0,"direction":3},
   {"level":0,"name":"Banker","x":3184,"y":2419,"id":14847,"source":"wiki","wanderRadius":0,"direction":3},
-  {"level":0,"name":"Banker","x":2279,"y":2544,"id":15496,"source":"wiki","wanderRadius":0},
   {"level":0,"name":"Argo","x":2471,"y":2706,"id":15065,"source":"wiki"},
   {"level":0,"name":"Biles","x":2342,"y":2762,"id":15393,"source":"wiki"},
   {"level":0,"name":"Brikka","x":1940,"y":2761,"id":15407,"source":"wiki","wanderRadius":2},

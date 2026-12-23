@@ -38,6 +38,18 @@ captures 3, 738-742 and 1633 (none of those shows Dad's arena).
   "Prepare to die!" kills him and turns the spectators on the player; afterwards he can't be
   attacked or talked to.
 - Fixed: the arena entrance and exit open (pass-through gates); Dad blocks the exit until beaten.
+- Fixed: the pass tunnel comes out at the end it leads to (ddea51bf t665, t690; eccb0e89 t658, t684;
+  13e499ba t7545, t7568; 6246aaf5 t22211, t22239). The way back is inferred; no public recording shows it.
+- Fixed: the stronghold's entrance lands on live's tile (#9743) and sets varbit 2 (ddea51bf t808, eccb0e89
+  t811, 13e499ba t7730, 6246aaf5 t22420); the varbit is on again at login for who has been in or holds the
+  prison key's stage. The Fremennik diary's "Enter the Troll Stronghold" comes there, not already in
+  the tunnel. All of it applies to every player; the recordings show quest stage 20 only.
+- Fixed: only the clicked leaf of the arena's gates opens, with sound 71, and Dad says just "No human
+  pass through arena without defeating Dad!" as the entrance opens (ddea51bf t506, t647; eccb0e89
+  t467, t640; 13e499ba t7426, t7519; 6246aaf5 t22021, t22185). The rest of his challenge is in his
+  Talk-to. The exit's east leaf is inferred, and so is what a player who has not started hears: the
+  line, without its varbit. At all eight ticks live's player steps through as the leaf opens; ours
+  follows a tick later, as at every gate here. His chat head there is 614; ours is the default, 589.
 - Fixed: the Trollheim thrower path is multi-combat (Wiki multicombat map, capture 1633), and the
   throwers hold their tiles while throwing instead of chasing players down the mountain.
 - Fixed: a Troll general dropped two prison keys (the drop table's and the quest's own).
@@ -69,6 +81,9 @@ captures 3, 738-742 and 1633 (none of those shows Dad's arena).
 - Open: the thanks' chat head plays animation 589; at those eight ticks live plays 567.
 - Fixed: the prison's Exit and the Secret Door work; the Trollheim advanced rocks (loc 16523)
   follow capture 3 and no longer strand players on the ledge.
+- Fixed: the reward has live's jingle (152), talisman model and three lines (ddea51bf t1282, eccb0e89
+  t1504, 13e499ba t8286, 6246aaf5 t22975). Open: on that tick live also silences the area's music (song
+  147), refills run energy and opens the rating prompt (983; three ticks later in 6246aaf5).
 - Open: Berry (sleeping) is aggressive from the generated monster data (the Wiki infobox also
   says so, though its text says he only wakes on a failed pickpocket).
 - Open: Dad's knock-back swing, the 16523 climbing animation and the Secret Door's refusal

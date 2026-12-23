@@ -187,7 +187,10 @@ module.exports = function registerPiratesTreasureQuest(api) {
   /**
    * The journal. Stage 1 and 2 are the captured lines (rev 242 capture PiratesTreasure ticks 111, 556, 748, 858;
    * the user's rev 240 recording 1001335 for the shipped crate and stage 2); "I have taken employment as  the"
-   * keeps live's double space. Stages 3 and 4 have no capture. Ours: stage 2's lines struck, then the note's clue.
+   * keeps live's double space. No recording shows the filled crate, the job at Wydin's store, the rum off Karamja, a lost
+   * key, the note or the end: those are RuneScape 3's lines (RuneScape Wiki, "Transcript:Pirate's Treasure/Journal"), whose
+   * other pages match the captured ones closely, and Quest Helper compares four of them. OSRS may word them differently, so
+   * they and all their line breaks count as ours. Its "I had some rum, but I lost it" is left out: a lost bottle isn't saved.
    */
   function buildJournal(player, questHandle) {
     const stage = questHandle.getStage(player);
@@ -212,6 +215,12 @@ module.exports = function registerPiratesTreasureQuest(api) {
       `${BLUE}the ${RED}treasure${BLUE} is hidden in the chest in the upstairs room of`,
       `${BLUE}the ${RED}Blue Moon Inn${BLUE} in ${RED}Varrock${BLUE}.`,
     ];
+    if (stage === STAGE_KEY && !hasItem(player, KEY_ITEM_ID)) {
+      return [...keyLines, ...toldLines, "",
+        `${BLUE}I have lost the ${RED}key${BLUE} that ${RED}Redbeard Frank${BLUE} gave me. I should see`,
+        `${BLUE}if he has another.`,
+      ];
+    }
     if (stage === STAGE_KEY) {
       return [...keyLines, ...toldLines, "",
         `${BLUE}I have a ${RED}key${BLUE} that can be used to unlock the chest that holds`,
@@ -225,26 +234,43 @@ module.exports = function registerPiratesTreasureQuest(api) {
       `${STRUCK}the Blue Moon Inn in Varrock.`,
       "",
     ];
+    const chestLines = [
+      `${STRUCK}I have opened the chest in the Blue Moon, and found a note`,
+      `${STRUCK}inside. I think it will tell me where to dig.`,
+      "",
+    ];
     if (stage === STAGE_NOTE) {
-      // Ours: no capture opens the journal after the note is read.
-      return [...struck,
-        `${BLUE}The ${RED}pirate message${BLUE} says the treasure is buried in ${RED}Falador Park${BLUE},`,
-        `${BLUE}where Saradomin points to the X. I should bring a ${RED}spade${BLUE}.`,
+      return [...struck, ...chestLines,
+        `${BLUE}The note reads ${RED}'Visit the city of the White Knights. In the`,
+        `${RED}park, Saradomin faces the X which marks the spot.'`,
       ];
     }
-    // Ours: no capture opens the completed journal.
-    return [...struck,
-      `${STRUCK}I dug up One-Eyed Hector's treasure in Falador Park.`,
+    return [...struck, ...chestLines,
+      `${STRUCK}The note reads 'Visit the city of the White Knights. In the`,
+      `${STRUCK}park, Saradomin faces the X which marks the spot.'`,
+      "",
+      `${STRUCK}I found the treasure.`,
       "",
       "<col=ff0000>QUEST COMPLETE!</col>",
     ];
   }
 
+  /** Bought rum never leaves Karamja (it is confiscated or breaks), so a bottle held elsewhere came off the island in the crate. */
+  const onKaramja = ({ x, y }) => x >= 2688 && x <= 2964 && y >= 2879 && y <= 3235;
+
   /** Stage 1's second paragraph: the rum's way off Karamja, as far as the player has got. */
   function rumLines(player) {
     const employed = isEmployed(player, 1);
     const rum = attr(player, RUM_ATTRIBUTE);
+    if (hasItem(player, RUM_ITEM_ID) && !onKaramja(player.getLocation())) {
+      return [`${BLUE}I have the ${RED}Karamja Rum${BLUE}. I should take it to ${RED}Redbeard Frank${BLUE}.`];
+    }
     if (rum >= 2) {
+      const shipped = [
+        `I have spoken to ${RED}Luthas${BLUE}, and the crate has been shipped to`,
+        `${RED}Wydin's store${BLUE} in ${RED}Port Sarim${BLUE} north of the jail. Now all I have to`,
+        "do is get to it...",
+      ];
       return [
         `${STRUCK}I have taken employment on the banana plantation, as  the`,
         `${STRUCK}Customs Officers might not notice the rum if it is covered in`,
@@ -253,9 +279,12 @@ module.exports = function registerPiratesTreasureQuest(api) {
         `${STRUCK}I have hidden my rum in the crate. I should fill it with bananas`,
         `${STRUCK}and speak to Luthas to have it shipped over.`,
         "",
-        `${BLUE}I have spoken to ${RED}Luthas${BLUE}, and the crate has been shipped to`,
-        `${BLUE}${RED}Wydin's store${BLUE} in ${RED}Port Sarim${BLUE} north of the jail. Now all I have to`,
-        `${BLUE}do is get to it...`,
+        ...(isEmployed(player, 2) ? [
+          ...shipped.map((text) => STRUCK + text.replaceAll(RED, "").replaceAll(BLUE, "")),
+          "",
+          `${BLUE}I have taken a job at ${RED}Wydin's store${BLUE}. I now have access to the`,
+          `${BLUE}back room of his shop where the ${RED}rum${BLUE} is hidden...`,
+        ] : shipped.map((text) => BLUE + text)),
       ];
     }
     if (!employed && rum === 0) {
@@ -269,7 +298,10 @@ module.exports = function registerPiratesTreasureQuest(api) {
       `${BLUE}${RED}Customs Officers${BLUE} might not notice the ${RED}rum${BLUE} if it is covered in`,
       `${BLUE}${RED}bananas${BLUE}.`,
       "",
-      ...(rum === 1 ? [
+      ...(rum === 1 && attr(player, BANANA_ATTRIBUTE) >= 10 ? [
+        `${BLUE}I have hidden my ${RED}rum${BLUE} in the crate and filled it with ${RED}bananas${BLUE}.`,
+        `${BLUE}I should speak to ${RED}Luthas${BLUE} and have it shipped over.`,
+      ] : rum === 1 ? [
         `${BLUE}I have hidden my ${RED}rum${BLUE} in the crate. I should fill it with ${RED}bananas${BLUE}`,
         `${BLUE}and speak to ${RED}Luthas${BLUE} to have it shipped over.`,
       ] : [

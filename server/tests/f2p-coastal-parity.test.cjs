@@ -952,7 +952,9 @@ test("Pirate's Treasure: captured journal, Luthas's re-employment, the Rum Deal 
   assert.match(journal(), /I have spoken to Luthas, and the crate has been shipped to\nWydin's store in Port Sarim north of the jail\./);
   q.quest.setStage(p, 2);
   assert.match(journal(), /<str>I have smuggled some rum off Karamja, and retrieved it from/);
+  p.items.set(core.ItemIdentifiers.CHEST_KEY, 1);
   assert.match(journal(), /I have a key that can be used to unlock the chest that holds/);
+  p.items.delete(core.ItemIdentifiers.CHEST_KEY);
 
   // "Thank you, I'll be on my way" after a payment ends the plantation job, not Wydin's.
   p.attributes.set('pirates-treasure.employment', 3);

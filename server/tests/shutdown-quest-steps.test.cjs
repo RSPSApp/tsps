@@ -20,6 +20,9 @@ const { Player } = require("../dist/game/entity/impl/player/Player");
 const { NpcDefinitionLoader } = require("../dist/game/definition/loader/impl/NpcDefinitionLoader");
 const { MultiChatboxPrompt } = require("../dist/game/model/menu/MultiChatboxPrompt");
 const QuestRuntime = require("../plugins/quests/QuestRuntime");
+const PeteCommon = require("../plugins/minigames/petekayer/Common.PeteKayer");
+const PeteSession = require("../plugins/minigames/petekayer/Session.PeteKayer");
+const Freeze = require("../plugins/minigames/petekayer/Freeze.PeteKayer");
 
 let core, engine, exit, I;
 let next = 0;
@@ -46,6 +49,7 @@ afterEach(async () => {
 const saves = () => GameConstants.PLAYER_PERSISTENCE;
 const ticks = async (n) => { for (let i = 0; i < n; i++) await engine.run(); };
 const count = (player, id) => player.getInventory().getAmount(id);
+const atFeet = (player, id) => World.getItems().filter((item) => item.getOwner() === player.getUsername() && item.getItem().getId() === id).length;
 const where = (player) => { const at = player.getLocation(); return [at.getX(), at.getY(), at.getZ()]; };
 const quest = (key) => QuestRuntime.getRegisteredQuests().findLast((entry) => entry.key === key);
 
@@ -159,7 +163,7 @@ const STEPS = {
     start: (client) => { useOnLoc(client, DISC, core.ObjectIdentifiers.YEWNOCKS_MACHINE_2, [3222, 3219]); client.player.getInventory().adds(I.BRONZE_DAGGER, 28); },
     saved: (player) => {
       assert.equal(count(player, I.BRONZE_DAGGER), 28);
-      assert.equal(World.getItems().filter((item) => item.getOwner() === player.getUsername() && item.getItem().getId() === DISC).length, 1, "at their feet");
+      assert.equal(atFeet(player, DISC), 1);
     },
     after: (player) => assert.deepEqual([count(player, I.BRONZE_DAGGER), count(player, DISC)], [28, 0], "still in the machine"),
   },
@@ -195,6 +199,12 @@ const STEPS = {
     start: (client) => { useOnLoc(client, I.RAW_JUBBLY, 6895, [2630, 2990]); assert.equal(count(client.player, I.RAW_JUBBLY), 0); },
     saved: (player) => assert.deepEqual([count(player, I.RAW_JUBBLY), count(player, I.COOKED_JUBBLY)], [1, 0]),
     after: (player) => assert.deepEqual([count(player, I.RAW_JUBBLY), count(player, I.COOKED_JUBBLY)], [0, 1], "cooked"),
+  },
+  "Recipe for Disaster: the jubbly on the spit, with a full inventory": {
+    actor: () => ({ key: "recipe_for_disaster", stage: 4, at: [2630, 2989, 0], items: { [I.RAW_JUBBLY]: 1 }, levels: [core.Skill.COOKING], attributes: { "recipe-for-disaster:skrach-state": 31 } }),
+    start: (client) => { useOnLoc(client, I.RAW_JUBBLY, 6895, [2630, 2990]); client.player.getInventory().adds(I.BRONZE_DAGGER, 28); },
+    saved: (player) => assert.deepEqual([count(player, I.BRONZE_DAGGER), atFeet(player, I.RAW_JUBBLY)], [28, 1]),
+    after: (player) => assert.deepEqual([count(player, I.BRONZE_DAGGER), count(player, I.RAW_JUBBLY)], [28, 0]),
   },
   "Recipe for Disaster: the ogre boat about to come": {
     actor: () => ({ key: "recipe_for_disaster", stage: 4, at: [2759, 3080, 0], attributes: { "recipe-for-disaster:skrach-progress": 80 } }),
@@ -337,6 +347,42 @@ for (const [name, step] of Object.entries(STEPS)) {
     await ticks(30);
     (step.after ?? step.saved)(client.player, client);
     if (!step.held) assert.equal(client.player.getMovementQueue().isMovementBlocked(), false);
+  });
+}
+
+// A challenge puts the player's own things away and gives them back; what a quest holds stays with the quest.
+for (const [name, id, held] of [["The Path of Glouphrie: the discs in the machine", DISC, 3], ["Regicide: the rabbit the guard is eating", "COOKED_RABBIT", 1]]) {
+  test(`${name}: still there after Pete Kayer's challenges, and in every save`, async () => {
+    const itemId = typeof id === "string" ? I[id] : id;
+    const begin = async () => {
+      const client = await enter(STEPS[name].actor());
+      await STEPS[name].start(client);
+      return client;
+    };
+    const challenge = ({ player }) => PeteSession.start(player, PeteCommon.row(Freeze.NAME), Freeze.begin);
+
+    const client = await begin();
+    for (let i = 0; i < 2; i++) {
+      challenge(client);
+      assert.ok(PeteSession.sessionOf(client.player), "in a challenge");
+      PeteSession.end(client.player);
+      assert.equal(count(client.player, itemId), 0);
+    }
+    await leave(client.player);
+    const again = connect(client.name, saves().load(client.name)).player;
+    await ticks(3);
+    assert.equal(count(again, itemId), held, "a logout after them");
+
+    const inside = await begin();
+    challenge(inside);
+    await leave(inside.player);
+    const back = connect(inside.name, saves().load(inside.name)).player;
+    await ticks(3);
+    assert.equal(count(back, itemId), held, "a logout inside one");
+
+    const stopped = await begin();
+    challenge(stopped);
+    assert.equal(count(await stopAndLogIn(stopped), itemId), held, "a stop inside one");
   });
 }
 

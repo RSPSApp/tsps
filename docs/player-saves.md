@@ -86,7 +86,8 @@ New content registers a floor stack for the player it came from. Where it is reg
 Items in an open window are saved with the player: a trade offer, the price checker's items, a running Legacy Duel's
 stake and a Rat Pits bet. The snapshot has them back in the inventory with their metadata, as closing the window
 would; the live window is unchanged. Content that takes items out of the inventory and keeps them only in memory
-adds them on `persistence:window-items` `{ player, items }`. Items the saved inventory has no room for (it can fill
+adds them on `persistence:window-items` `{ player, items }`. The event is for saves only, never to give a live player
+their items: what holds them still has them. Items the saved inventory has no room for (it can fill
 up behind the price checker) are saved beside it in the `inventory:window-items` attribute, and
 `OpenWindowItems.plugin.js` gives them back a tick after the login, on the ground if there is still no room.
 An activity whose login clean-up takes its own items back emits `price-checker:remove-temporary-items`

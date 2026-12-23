@@ -7,7 +7,7 @@ body:
     id: problem
     attributes:
       label: Problem or use case
-      description: What would you like to do, or what is difficult today?
+      description: What would you like to do, or what is difficult today? Link related issues or PRs and say what is still missing.
       placeholder: I want to organise my bank tabs by activity.
     validations:
       required: true

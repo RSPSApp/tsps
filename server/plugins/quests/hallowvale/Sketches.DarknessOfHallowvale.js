@@ -440,7 +440,7 @@ module.exports = function attachSketches(context) {
     event.box = { statement: true, holdTicks: LEAD_TICKS.HOLD };
     Scenes.fade(player, true);
     common.later(player, LEAD_TICKS.MINIMAP, (p) => Scenes.controls(p, true));
-    common.later(player, LEAD_TICKS.LAND, (p) => p.moveTo(tile(LEAD_LANDING)));
+    common.later(player, LEAD_TICKS.LAND, (p) => { if (!died(p)) p.moveTo(tile(LEAD_LANDING)); });
     common.later(player, LEAD_TICKS.HOLD, (p) => {
       Scenes.fade(p, false);
       Scenes.controls(p, false);

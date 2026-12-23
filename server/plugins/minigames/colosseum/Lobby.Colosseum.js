@@ -76,6 +76,7 @@ function enterArena(player, { echoToken = null, asked = false } = {}) {
   player.setAttribute(Shared.ATTR.ENTERING, true);
   Shared.fadeMove(player, () => {
     player.setAttribute(Shared.ATTR.ENTERING, false);
+    if (died(player)) return player.getPacketSender().setBusyModal(false);
     Run.start(player, { echoToken });
   });
 }

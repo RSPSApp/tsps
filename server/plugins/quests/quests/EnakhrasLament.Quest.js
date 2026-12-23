@@ -326,6 +326,9 @@ module.exports = function registerEnakhrasLamentQuest(api) {
   const BARRIER_SOUND = 1551; // enak_barrier
   const LIMB_LOCK = { animation: PUSH_ANIMATION, sound: PLACE_SIGIL_SOUND };
   const BRAZIER_LIT = { sound: FIRE_LIT_SOUND };
+  const SIGIL_LOCK_STEP = "EGt0Xb";
+  /** The sigil door each player last fitted a sigil to; its box is the same for all four. */
+  const sigilDoorClicked = new WeakMap();
   /** By transcript message step. `box`: live shows a message box there, not a chat line. */
   const MESSAGE_FEEDBACK = new Map([
     ["Hxefkx", { animation: BLOCK_CARVE_ANIMATION, sound: CHISEL_STONE_SOUND }], // t3968, the 32 kg block
@@ -335,7 +338,7 @@ module.exports = function registerEnakhrasLamentQuest(api) {
     ["GDq0-D", LIMB_LOCK],
     ["Sg9dPc", LIMB_LOCK],
     ["qunwq1", LIMB_LOCK],
-    ["EGt0Xb", { ...LIMB_LOCK, box: true }], // t4730, a sigil lock
+    [SIGIL_LOCK_STEP, { ...LIMB_LOCK, box: true }], // t4730, a sigil lock
     ["8nkKls", { animation: PUSH_ANIMATION, box: true }], // t4804, the mould
     ["EkI0FQ", { animation: BLOCK_CARVE_ANIMATION, sound: CHISEL_STONE_SOUND }], // t4816, the granite
     ["3AT6Gx", { ...LIMB_LOCK, box: true }], // t4828, the pedestal head
@@ -1382,6 +1385,10 @@ module.exports = function registerEnakhrasLamentQuest(api) {
     if (feedback) {
       playFeedback(player, feedback);
       if (feedback.box) event.box = { statement: true };
+      if (stepId === SIGIL_LOCK_STEP) {
+        const door = sigilDoorClicked.get(player);
+        event.after = () => unlockSigilDoor(player, door);
+      }
       return;
     }
     if (stepId === "ARRUvf") {
@@ -1985,6 +1992,14 @@ module.exports = function registerEnakhrasLamentQuest(api) {
     if ((bits(player) & BIT_LIMB_DOOR_BITS) === BIT_LIMB_DOOR_BITS) advanceTo(player, STAGE_DOORS_OPEN);
   }
 
+  /** The sigil's box is continued: the lock keeps the sigil (rsprox 243/923317, 2049-2053; 241/911550, 3287-3362). */
+  function unlockSigilDoor(player, door) {
+    if (!door || hasBit(player, door.bit) || !has(player, door.sigil)) return;
+    take(player, door.sigil, 1);
+    setBit(player, door.bit);
+    advanceTo(player, STAGE_INNER_OPEN);
+  }
+
   function handleDoorToggle(request) {
     const { player, objectId, object } = request;
     if (!player || !object) return;
@@ -2018,9 +2033,7 @@ module.exports = function registerEnakhrasLamentQuest(api) {
       player.sendMessage("The door has no handle or keyhole. It looks like it needs a sigil.");
       return;
     }
-    take(player, innerDoor.sigil, 1);
-    setBit(player, innerDoor.bit);
-    advanceTo(player, STAGE_INNER_OPEN);
+    sigilDoorClicked.set(player, innerDoor);
     // As with the limbs, the door stays shut until it is clicked again (rsprox 243/923317, 2062, 2106 and 2306).
     startTranscript(api, player, LAZIM_NPC_ID, PAGE, "bottom-floor-of-enakhra-s-temple-placing-sigil-in-the-door");
   }

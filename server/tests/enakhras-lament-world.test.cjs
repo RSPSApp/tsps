@@ -46,11 +46,16 @@ const DOORS = {
 };
 const BITS = 'quest.enakhras_lament.bits';
 const ALL_LOCKS = 0b1111 << 8;
+const Z_LOCK = 1 << 25;
 /** [limbs of a door carried, whether its lock is set] */
 const lockOf = (f, side) => {
   const [, , limb, bit] = DOORS[side];
   return [f.player.getInventory().getAmount(h.core.ItemIdentifiers[limb]), ((f.player.getAttribute(BITS) ?? 0) & bit) !== 0];
 };
+
+/** [Z sigils carried, whether its lock is set, the quest's stage] */
+const sigilOf = (f) => [f.player.getInventory().getAmount(h.core.ItemIdentifiers.Z_SIGIL),
+  ((f.player.getAttribute(BITS) ?? 0) & Z_LOCK) !== 0, h.stage(f)];
 
 /** Fits the limb and continues "Ow, my head...": the scene's own clock starts on that tick. */
 async function startScene(t, side, { items = [DOORS[side][2]], attributes } = {}) {
@@ -399,13 +404,51 @@ test('a limb lock sends its line with the headache, a sigil lock opens a message
   const sigil = h.actor(t, { stage: 13, items: [I.Z_SIGIL], at: [...z, 0] });
   await h.clickObject(sigil, 11051, z);
   feedback(sigil, { box: 'You place the sigil in the lock. It fits exactly.', animations: [810], sounds: [1558] }, 'sigil lock');
-  assert.equal(h.stage(sigil), 14, 'the sigil opened the way up');
-  assert.equal(h.core.ObjectManager.ownedObjectsShownTo(sigil.player).length, 0, 'the door is still shut');
+  assert.deepEqual(sigilOf(sigil), [1, false, 13], 'nothing changes while the box is open');
   await h.continueLine(sigil);
+  assert.deepEqual(sigilOf(sigil), [0, true, 14], 'the lock takes the sigil as the box is continued');
+  assert.equal(h.core.ObjectManager.ownedObjectsShownTo(sigil.player).length, 0, 'the door is still shut');
   sigil.calls.length = 0;
   await h.clickObject(sigil, 11051, z);
   assert.deepEqual(soundsOf(sigil), [1555], 'it opens on the next click');
   assert.equal(h.core.ObjectManager.ownedObjectsShownTo(sigil.player).length, 1);
+});
+
+test('leaving the sigil\'s box leaves the sigil and the lock as they were', async (t) => {
+  const { ItemIdentifiers: I, TeleportHandler, TeleportType, Location } = h.core;
+  const z = mapObject(11051, 0);
+  const fit = async () => {
+    const f = h.actor(t, { stage: 13, items: [I.Z_SIGIL], at: [...z, 0] });
+    await h.clickObject(f, 11051, z);
+    assert.equal(h.shown(f)?.text, 'You place the sigil in the lock. It fits exactly.');
+    return f;
+  };
+  const player = (f) => ({ player: f.player, username: f.player.getUsername() });
+  const ways = {
+    'walking off': (f) => h.dispatch(f, { type: 'move', worldX: z[0], worldY: z[1] - 1, modifierFlags: 0, run: false }),
+    'a teleport': (f) => TeleportHandler.teleport(f.player, new Location(3222, 3218, 0), TeleportType.NORMAL, false),
+    'a logout': (f) => { f.player.onLogout(); h.PM.emitPlayerLogout(player(f)); },
+    'a dropped connection': (f) => h.PM.emitPlayerDisconnect({ ...player(f), source: 'socket_close' }),
+    'a death': (f) => { f.player.setHitpoints(0); f.player.appendDeath(); },
+  };
+  for (const [name, leave] of Object.entries(ways)) {
+    const f = await fit();
+    await leave(f);
+    h.ticks(f, 2);
+    assert.deepEqual(sigilOf(f), [1, false, 13], name);
+  }
+
+  const again = await fit();
+  await ways['walking off'](again);
+  h.ticks(again, 3);
+  await h.clickObject(again, 11051, z);
+  await h.continueLine(again);
+  assert.deepEqual(sigilOf(again), [0, true, 14], 'the sigil can be fitted again');
+
+  const gone = await fit();
+  gone.player.getInventory().deleteNumber(I.Z_SIGIL, 1);
+  await h.continueLine(gone);
+  assert.deepEqual(sigilOf(gone), [0, false, 13], 'no sigil, no lock');
 });
 
 test('the camel pedestal answers in message boxes', async (t) => {

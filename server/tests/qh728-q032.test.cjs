@@ -363,6 +363,14 @@ function setup() {
     fire('npc-dialogue:action', { stepId: SCENE_STEPS[objectId], handled: false });
     return event;
   };
+  /** Fits a sigil and continues its box. */
+  const fitSigil = (objectId) => {
+    const event = door(objectId);
+    const box = { player, stepId: 'EGt0Xb', kind: 'message', handled: false };
+    api.emitCustomEvent('npc-dialogue:action', box);
+    box.after();
+    return event;
+  };
   const namedObject = (name, option, event = {}) => {
     const handlers = hooks.namedObjects.get(name);
     assert.ok(handlers?.[option], `missing ${name}.${option}`);
@@ -397,7 +405,7 @@ function setup() {
   };
   return {
     player, quest, attrs, inventory, messages, xp, varbits, varbitWrites, hiddenMapCalls, spawned, removed, transcripts, hooks, startRequests,
-    fire, variant, condition, choice, action, itemOnItem, itemOnObject, itemOnNpc, door, fitLimb,
+    fire, variant, condition, choice, action, itemOnItem, itemOnObject, itemOnNpc, door, fitLimb, fitSigil,
     namedObject, namedNpc, spellOnObject, spellOnNpc, castSpell,
     api, menus, texts, dialogueErrors, animations, groundItems, synths, core: realCore, pendingTasks, accuracyResults, accuracyCalls, selectedSpellAtAccuracy, graphics, sounds, flushTasks, areaObjects,
     logout() {
@@ -613,7 +621,7 @@ test('fresh stage 0 follows the full mandatory route to completion and rewards o
   assert.equal(h.inventory.get(I.K_SIGIL), 1);
 
   // Inner M door, then the pedestal mould and camel-cavity head.
-  h.door(O.DOOR_253);
+  h.fitSigil(O.DOOR_253);
   assert.equal(h.quest.getStage(h.player), 14);
   h.inventory.set(I.SOFT_CLAY, 1);
   h.itemOnObject(I.SOFT_CLAY, O.PEDESTAL);
@@ -869,7 +877,7 @@ test('each inner sigil door requires and consumes its own sigil', () => {
   assert.equal(h.inventory.get(I.Z_SIGIL), 1, 'wrong sigil is not consumed');
   assert.equal(h.quest.getStage(h.player), 13, 'wrong sigil does not open the door');
   h.inventory.set(I.K_SIGIL, 1);
-  h.door(O.DOOR_259);
+  h.fitSigil(O.DOOR_259);
   assert.equal(h.inventory.get(I.K_SIGIL) ?? 0, 0, 'K door consumes the K sigil');
   assert.equal(h.inventory.get(I.Z_SIGIL), 1, 'the Z sigil is retained');
   assert.equal(h.quest.getStage(h.player), 14);
@@ -911,7 +919,7 @@ test('an unlocked inner sigil door opens the same player-local leaf', () => {
   const I = h.core.ItemIdentifiers, O = h.core.ObjectIdentifiers;
   h.quest.setStage(h.player, 13);
   h.inventory.set(I.K_SIGIL, 1);
-  const opened = h.door(O.DOOR_259);
+  const opened = h.fitSigil(O.DOOR_259);
   assert.equal(opened.handled, true, 'the quest consumes the sigil');
   assert.equal(h.inventory.get(I.K_SIGIL) ?? 0, 0, 'the sigil is gone');
   assert.equal(h.hiddenMapCalls.length, 0, 'the door stays shut until it is clicked again');
@@ -965,10 +973,7 @@ test('native auxiliary varbits mirror limbs, doors, rooms, braziers and wall for
 
   // Inner sigil doors -> per-letter door varbits.
   for (const id of [I.Z_SIGIL, I.M_SIGIL, I.R_SIGIL, I.K_SIGIL]) h.inventory.set(id, 1);
-  h.door(O.DOOR_253);
-  h.door(O.DOOR_255);
-  h.door(O.DOOR_257);
-  h.door(O.DOOR_259);
+  for (const id of [O.DOOR_253, O.DOOR_255, O.DOOR_257, O.DOOR_259]) h.fitSigil(id);
   assert.equal(h.varbits.get(1611), 1, 'Z door');
   assert.equal(h.varbits.get(1612), 1, 'M door');
   assert.equal(h.varbits.get(1613), 1, 'R door');

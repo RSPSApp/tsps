@@ -664,6 +664,11 @@ function loseOnDeath(event) {
   if (isRemains(event.item)) event.keep = false;
 }
 
+/** For the Items Kept on Death screen: `items:never-kept-on-death` { item, neverKept }. */
+function answerNeverKept(query) {
+  if (isRemains(query.item)) query.neverKept = true;
+}
+
 /** Wiki: remains are "always lost on death": destroyed, not left on the floor or in a grave. */
 function destroyOnDeath(event) {
   if (event.shouldDropItems === false) return;
@@ -692,6 +697,7 @@ module.exports = function registerFollowers(pluginApi) {
   api.onCanBankItem(refuseBank);
   api.onShouldKeepItemOnDeath(loseOnDeath);
   api.onPlayerDeathItemDrop(destroyOnDeath);
+  api.onCustomEvent("items:never-kept-on-death", answerNeverKept);
   api.onCustomEvent("destroy-item:prompt", remainsDestroyPrompt);
 };
 

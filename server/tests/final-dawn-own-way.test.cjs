@@ -30,6 +30,12 @@ const login = (f) => { h.PM.emitPlayerLogin({ player: f.player, username: f.play
 const actor = (t, stage, tile = BASEMENT) =>
   h.actor(t, { stage, at: tile, done: ["the_heart_of_darkness", "perilous_moons"] });
 
+/** The arrival in Cam Torum plays (final-dawn-cam-torum-arrival.test.cjs) until Katlo speaks. */
+function hearKatlo(f) {
+  for (let i = 0; i < 20 && !h.shown(f); i++) h.tick(f);
+  assert.match(h.shown(f)?.text ?? "", KATLO_FIRST);
+}
+
 /** Clicks on until `stop`, or until a menu opens. */
 async function read(f, stop = () => false) {
   for (let i = 0; i < 400 && !stop(); i++) {
@@ -60,10 +66,11 @@ for (const [name, id] of [["Queen Zyanyi", GATE_QUEEN], ["Servius", GATE_SERVIUS
     assert.deepEqual(at(f), [1439, 9509, 1]);
     for (const member of GROUP) assert.ok(own(f, member), `${member} waits at the gate`);
     await h.talk(f, own(f, id));
-    assert.match(h.shown(f).text, KATLO_FIRST);
+    hearKatlo(f);
     assert.equal(h.stage(f), 27);
     await read(f, () => h.stage(f) === 28);
     assert.equal(h.stage(f), 28);
+    h.ticks(f, 4);
     assert.deepEqual(at(f), [1440, 9525, 1]);
     for (const member of GROUP) assert.ok(!own(f, member), `${member} has gone in`);
   });
@@ -78,9 +85,7 @@ test("after a look at Cam Torum the Queen in the basement still takes them", asy
   await read(f);
   await h.choose(f, ACCEPT);
   await read(f, () => h.stage(f) === 27);
-  h.ticks(f, 4);
-  assert.deepEqual(at(f), [1440, 9519, 1]);
-  assert.match(h.shown(f).text, KATLO_FIRST);
+  hearKatlo(f);
 });
 
 test("a meeting with Katlo that was cut short starts again from the Queen, also after a login", async (t) => {
@@ -88,12 +93,13 @@ test("a meeting with Katlo that was cut short starts again from the Queen, also 
   login(f);
   assert.equal(h.shown(f), null);
   await h.talk(f, own(f, GATE_QUEEN));
-  assert.match(h.shown(f).text, KATLO_FIRST);
+  hearKatlo(f);
   f.player.getPacketSender().sendInterfaceRemoval();
   h.ticks(f, 3);
   assert.equal(h.stage(f), 27);
+  assert.deepEqual(at(f), [1440, 9519, 1]);
   await h.talk(f, own(f, GATE_SERVIUS));
-  assert.match(h.shown(f).text, KATLO_FIRST);
+  hearKatlo(f);
 });
 
 test("a login in the basement after the offer finds them waiting, without the cutscene again", async (t) => {

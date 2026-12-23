@@ -523,8 +523,6 @@ module.exports = function registerTheFinalDawnQuest(api) {
   const TEMPLE_ENFORCER_TILE = { x: 1712, y: 9706, z: 0 };
   const TEMPLE_FIGHT_TILE = { x: 1715, y: 9706, z: 0 };
   const PALACE_TILE = { x: 1680, y: 3176, z: 0 };
-  const CAM_TORUM_TILE = { x: 1440, y: 9519, z: 1 }; // 3128 tick 1228
-  const CAM_TORUM_MET_TILE = { x: 1440, y: 9525, z: 1 }; // 3128 tick 1292, once Katlo has gone
   const TEUMO_HOUSE_TILE = { x: 1466, y: 9571, z: 1 };
   const TEUMO_BASEMENT_TILE = { x: 1468, y: 9572, z: 0 };
   const NEYPOTZLI_TILE = { x: 1439, y: 9600, z: 1 };
@@ -673,7 +671,6 @@ module.exports = function registerTheFinalDawnQuest(api) {
   const ACTION_INTERROGATE_ARRIVE = "ZWqy3O";
   const ACTION_INTERROGATION_ENDS = "UUadRX";
   const ACTION_TRAVEL_CAM_TORUM = "U0zok7";
-  const ACTION_CAM_TORUM_ENDS = "_IdqnD";
   const ACTION_ATTALA_DEPART = "Suwm5i";
   const ACTION_BEER_GIVEN = "FvNbYY";
   const ACTION_PULL_LEVER = "pRXkuK";
@@ -703,7 +700,10 @@ module.exports = function registerTheFinalDawnQuest(api) {
   const teumoFireplace = new WeakMap();
   const strangeTileArrivals = new WeakMap();
   const moonKindlingPrompt = new WeakMap();
-  const Scenes = createQuestScenes(api, { recoveryAttribute: SERMON_EXIT_ATTRIBUTE });
+  const Scenes = createQuestScenes(api, {
+    recoveryAttribute: SERMON_EXIT_ATTRIBUTE,
+    onEnd: (player, scene, logout) => scene.rules.afterEnd?.(logout),
+  });
   let quest;
 
   // ==========================================================================
@@ -1218,10 +1218,8 @@ module.exports = function registerTheFinalDawnQuest(api) {
 
   /** For a player who made their own way, or whose meeting with Katlo was cut short: it plays from its start. */
   function meetAtGate(player) {
-    const stage = quest.getStage(player);
-    if (stage !== STAGE_TRAVEL && stage !== STAGE_ARRIVED) return false;
-    if (stage === STAGE_TRAVEL) setStage(player, STAGE_ARRIVED);
-    play(player, KATLO_TALK_ID, "dwarven-traitor");
+    if (![STAGE_TRAVEL, STAGE_ARRIVED].includes(quest.getStage(player))) return false;
+    CamTorumArrival.begin(player);
     return true;
   }
 
@@ -3264,15 +3262,9 @@ module.exports = function registerTheFinalDawnQuest(api) {
         if (npcId !== JANUS_UNCONSCIOUS_ID && !QUEEN_IDS.has(npcId)) return;
         Scenes.end(player, false);
         setStage(player, STAGE_TRAVEL);
-        setStage(player, STAGE_ARRIVED);
-        player.moveTo(new Location(CAM_TORUM_TILE.x, CAM_TORUM_TILE.y, CAM_TORUM_TILE.z));
-        // The consent transcript's terminal close would wipe a scene played inline.
-        whenIdle(player, () => play(player, KATLO_TALK_ID, "dwarven-traitor"));
-        return;
-      case ACTION_CAM_TORUM_ENDS:
-        if (npcId !== KATLO_TALK_ID) return;
-        setStage(player, STAGE_CAM_TORUM);
-        player.moveTo(new Location(CAM_TORUM_MET_TILE.x, CAM_TORUM_MET_TILE.y, CAM_TORUM_MET_TILE.z));
+        event.handled = true;
+        event.end = true;
+        CamTorumArrival.begin(player);
         return;
       case ACTION_ATTALA_DEPART:
         if (!ATTALA_IDS.has(npcId)) return;
@@ -3547,6 +3539,9 @@ module.exports = function registerTheFinalDawnQuest(api) {
   api.onItemAction("Emissary scroll", { Read: readEmissaryScroll });
   api.onObjectInteraction(handleObject);
   api.onObjectInteraction(handleGlowingSymbol);
+  const CamTorumArrival = require("../finaldawn/CamTorumArrival.TheFinalDawn")(api, {
+    Scenes, play, setStage, stages: { arrived: STAGE_ARRIVED, met: STAGE_CAM_TORUM },
+  });
   require("../finaldawn/Ennius.TheFinalDawn")(api);
   api.onNpcDeath(handleNpcDeath);
   Enforcer.attach(api);

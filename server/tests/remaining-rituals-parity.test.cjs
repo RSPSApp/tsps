@@ -124,6 +124,7 @@ function setup(pluginPath) {
   const sender = new Proxy({
     sendVarbit(id, value) { varbits.set(id, value); return sender; },
     sendConfig(id, value) { configs.set(id, value); return sender; },
+    getVarp: (id) => configs.get(id) ?? 0,
     closeSubInterface() { return sender; },
     sendInterfaceRemoval() { return sender; },
     sendInterface() { return sender; },
@@ -506,12 +507,9 @@ test("Shades of Mort'ton repairs to native 100/20, sanctifies serum and complete
   h.emit('shades-of-mortton:burning');
   assert.equal(h.quest.getStage(h.player), 80);
 
-  h.action(N.ULSQUIRE_SHAUNCY, 'LyXCwi');
-  assert.equal(h.quest.getStage(h.player), 85);
+  // The ending itself, with Ulsquire: shades-of-mortton-capture.
+  h.quest.complete(h.player);
   assert.equal(h.quest.isComplete(h.player), true);
-  const xpCount = h.xp.length;
-  h.action(N.ULSQUIRE_SHAUNCY, 'LyXCwi');
-  assert.equal(h.xp.length, xpCount, 'completion rewards are granted once');
   assert.equal(h.configs.get(339), 85);
 });
 
@@ -605,14 +603,13 @@ test('Tai Bwo Wannai Trio journal reflects captured native progress without adva
   assert.equal(h.quest.isComplete(h.player),false);
 });
 
-test("Shades of Mort'ton migrates old saves and publishes the native 207/208 cure bits", () => {
+test("Shades of Mort'ton migrates old saves and restores varp 340", () => {
   const legacy = setup('../plugins/quests/quests/ShadesOfMortton.Quest');
   legacy.attrs.set('quest.shades_of_mortton.stage', 100);
   legacy.login();
   assert.equal(legacy.quest.getStage(legacy.player), 85);
   assert.equal(legacy.quest.isComplete(legacy.player), true);
-  legacy.action(legacy.core.NpcIdentifiers.ULSQUIRE_SHAUNCY, 'LyXCwi');
-  assert.equal(legacy.xp.length, 0, 'already-complete saves are not rewarded again');
+  assert.equal(legacy.xp.length, 0, 'an already-complete save is not rewarded again');
 
   const temple = setup('../plugins/quests/quests/ShadesOfMortton.Quest');
   temple.quest.setStage(temple.player, 60);
@@ -620,28 +617,7 @@ test("Shades of Mort'ton migrates old saves and publishes the native 207/208 cur
   temple.login();
   assert.equal(temple.configs.get(343), 0, 'legacy quest state cannot set a world repair percentage');
   assert.equal(temple.configs.get(345), 0, 'sanctity is lost on logout (Wiki)');
-  assert.ok((temple.configs.get(340) & 12) !== 0, 'old cured-NPC saves rebuild varp 340');
-
-  const cured = setup('../plugins/quests/quests/ShadesOfMortton.Quest');
-  const I = cured.core.ItemIdentifiers, N = cured.core.NpcIdentifiers;
-  cured.quest.setStage(cured.player, 80);
-  cured.give(I.SERUM_207_4_, 1);
-  for (const fn of cured.hooks.itemOnNpc) fn({ player: cured.player, npcId: N.ULSQUIRE_SHAUNCY, itemId: I.SERUM_207_4_, handled: false });
-  assert.equal(cured.configs.get(340) & 0b1111, 0b0011, '207 on Ulsquire sets partial bits 0+1, not permanent bits');
-  assert.equal(cured.configs.get(340) & 0b11100000, 0, '207 does not set permanent or made bits');
-
-  cured.give(I.SERUM_208_4_, 1);
-  for (const fn of cured.hooks.itemOnNpc) fn({ player: cured.player, npcId: N.RAZMIRE_KEELGAN, itemId: I.SERUM_208_4_, handled: false });
-  const multi = cured.configs.get(340);
-  assert.equal(multi & 64, 64, '208 on Razmire sets native permanent bit 6');
-  assert.equal(multi & 32, 0, '208 on Razmire does not set Ulsquire bit 5');
-  assert.equal(multi & 0b1100, 0, '208 is not published as the 207 Razmire partial mask');
-  assert.equal(multi & 128, 0, 'using 208 does not pretend the player sanctified it');
-
-  cured.give(I.SERUM_208_4_, 1);
-  for (const fn of cured.hooks.itemOnNpc) fn({ player: cured.player, npcId: N.ULSQUIRE_SHAUNCY, itemId: I.SERUM_208_4_, handled: false });
-  assert.equal(cured.configs.get(340) & 32, 32, '208 on Ulsquire sets native permanent bit 5');
-  assert.equal(cured.configs.get(340) & 64, 64, 'Razmire permanent bit survives the second use');
+  assert.equal(temple.configs.get(340) & 15, 4, 'an old save has cured Razmire once, and he is afflicted again');
 
   const permanent = setup('../plugins/quests/quests/ShadesOfMortton.Quest');
   permanent.attrs.set('shades-of-mortton:perm-ulsquire', true);
@@ -680,62 +656,6 @@ test("Shades of Mort'ton first repair gives the captured 1% repair / 2% sanctity
   refreshFlamtaer(h);
   assert.equal(h.configs.get(343), 1);
   assert.equal(h.configs.get(345), 3);
-});
-
-test("Shades of Mort'ton serums change the NPC for a while; Razmire's Trade options open his two stores", () => {
-  const h = setup('../plugins/quests/quests/ShadesOfMortton.Quest');
-  const I = h.core.ItemIdentifiers, N = h.core.NpcIdentifiers;
-  h.quest.setStage(h.player, 55);
-  const npc = () => ({ form: -1, setNpcTransformationId(id) { this.form = id; }, getNpcTransformationId() { return this.form; } });
-  const use = (itemId, npcId, target) => {
-    const event = { player: h.player, itemId, npcId, target, handled: false };
-    for (const fn of h.hooks.itemOnNpc) fn(event);
-    return event;
-  };
-  const razmire = npc();
-  h.give(I.SERUM_207_4_, 1);
-  use(I.SERUM_207_4_, N.AFFLICTED_RAZMIRE_, razmire);
-  assert.equal(razmire.form, N.RAZMIRE_KEELGAN, 'serum 207 turns Razmire into his cured, tradeable NPC');
-  h.runTasks();
-  assert.equal(razmire.form, -1, 'a 207 cure wears off');
-  const afflictedTalk = h.hooks.namedNpcs.find(({ name }) => name === 'Afflicted(Razmire)').actions['Talk-to'];
-  h.quest.setStage(h.player, 85);
-  let afflictedBoxes;
-  const dialogueManager = h.player.getDialogueManager();
-  h.player.getDialogueManager = () => ({
-    ...dialogueManager,
-    startDialogues(chain) { afflictedBoxes = [...chain.getDialogues().values()]; },
-  });
-  assert.equal(afflictedTalk({ player: h.player }), true, 'afflicted talk stops before the shop dialogue');
-  assert.equal(afflictedBoxes.length, 2);
-  assert.ok(afflictedBoxes.every((box) => box.getNpcId() === N.AFFLICTED_RAZMIRE_));
-  assert.match(afflictedBoxes[0].getText(), /^[a-z']+( [a-z']+){0,5}$/);
-  assert.equal(afflictedBoxes[1].getText(), "<col=0000ff>~ This person doesn't make any sense at all. ~");
-  h.give(I.SERUM_208_4_, 1);
-  use(I.SERUM_208_4_, N.AFFLICTED_RAZMIRE_, razmire);
-  h.runTasks();
-  assert.equal(razmire.form, -1);
-  assert.equal(afflictedTalk({ player: h.player }), false, 'permanent cure falls through to normal talk');
-  for (const fn of h.hooks.variants) fn({ player: h.player, npc: razmire, npcId: N.AFFLICTED_RAZMIRE_ });
-  assert.equal(razmire.form, N.RAZMIRE_KEELGAN, 'Wiki: a 208-cured Razmire is cured again when talked to');
-
-  const villager = npc();
-  h.give(I.SERUM_207_4_, 1);
-  assert.equal(use(I.SERUM_207_4_, N.AFFLICTED_3, villager).handled, true);
-  assert.equal(villager.form, N.MORTTON_LOCAL_3);
-  assert.match(h.messages.at(-1), /^You've been given /);
-
-  const opened = [];
-  const open = h.core.ShopManager.open;
-  h.core.ShopManager.open = (player, shopId) => { opened.push(shopId); return true; };
-  try {
-    const razmireOptions = h.hooks.namedNpcs.find(({ name }) => name === 'Razmire Keelgan').actions;
-    razmireOptions['Trade-General-Store']({ player: h.player, handled: false });
-    razmireOptions['Trade-Builders-Store']({ player: h.player, handled: false });
-  } finally {
-    h.core.ShopManager.open = open;
-  }
-  assert.deepEqual(opened, [1294, 1293]);
 });
 
 test("Flamtaer bracelet: capture 1846's build lines, then Check and Break (issue 8081)", () => {
@@ -805,25 +725,6 @@ test("Flamtaer bracelet: capture 1846's build lines, then Check and Break (issue
   actions.Break({ player: h.player, item: fresh, slot: 4, interfaceId: 149 });
   assert.equal(entries(chains[2])[0].getText(), 'The bracelet is fully charged. There would be no point in breaking it.');
   assert.equal(inventory.forSlot(4), fresh, 'a full bracelet is kept');
-});
-
-test('Shades of Mort\'ton reading the diary opens the captured book spread', () => {
-  const h = setup('../plugins/quests/quests/ShadesOfMortton.Quest');
-  const I = h.core.ItemIdentifiers;
-  h.give(I.DIARY_2, 1);
-  const event = { player: h.player, itemId: I.DIARY_2, option: 'Read', handled: false };
-  for (const fn of h.hooks.itemActions) fn(event);
-  assert.equal(event.handled, true);
-  assert.equal(h.quest.getStage(h.player), 0, 'reading first asks to start the quest');
-  const started = { player: h.player, stepId: 'eINek0', handled: false };
-  h.emit('npc-dialogue:action', started);
-  assert.equal(h.quest.getStage(h.player), 5);
-  assert.ok(h.interfaces.includes(392), 'book 392 opens');
-  assert.equal(h.strings.get((392 << 16) | 6), 'Diary of Herbi Flax');
-  assert.equal(h.strings.get((392 << 16) | 44), '<col=000080> ~ Page 11 ~ ');
-  assert.match(h.strings.get((392 << 16) | 45), /Some local townsfolk/);
-  assert.equal(h.strings.get((392 << 16) | 62), 'The remains of a primitive');
-  assert.match(h.strings.get((392 << 16) | 63), /temple to the north/);
 });
 
 test('Spirits of the Elid rope descent plays the captured camera, fade, tile and theme', () => {

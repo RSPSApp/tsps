@@ -16,11 +16,12 @@ const GRAVES = {
   "a shop in Varrock": [[3217, 3415], [[3212, 3416], [3212, 3414], [3210, 3420]]],
   "a field with a fence": [[3226, 3296], [[3231, 3295], [3232, 3295]]],
 };
+const BOAT = [2655, 2964];
 
 let core;
 let I;
 before(async () => {
-  ({ core } = await World.start([...Object.values(GRAVES).map(([tile]) => tile), [2958, 5003], [2370, 3587]]));
+  ({ core } = await World.start([...Object.values(GRAVES).map(([tile]) => tile), [2958, 5003], [2370, 3587], BOAT]));
   I = core.ItemIdentifiers;
 });
 after(() => World.stop());
@@ -82,5 +83,20 @@ test("the falcon is sent after a kebbit from behind the rocks", async (t) => {
     World.until(() => it.messages.length > 0, 30);
     // Without a falcon on the arm the hunt says so, once the kebbit is in reach.
     assert.ok(it.messages.length > 0 && !it.messages.includes(CANT_REACH), `from ${from}: ${it.messages} at ${it.getLocation()}`);
+  }
+});
+
+test("the ogre boat, five tiles wide, is boarded from right beside it where its corner tile is out of sight", async (t) => {
+  const boat = spawn(t, 6260, BOAT);
+  const quest = require("../plugins/quests/QuestRuntime").getRegisteredQuests().find((entry) => entry.key === "recipe_for_disaster");
+  for (const from of [[2657, 2963], [2657, 2962]]) {
+    const it = World.player(t, from);
+    it.setAttribute("recipe-for-disaster:skrach-progress", 100); // the boat has come, once the stage is sent
+    quest.setStage(it, 4);
+    World.tick(1);
+    const board = boat.getCurrentDefinition(it).getActions().indexOf("Board") + 1;
+    await World.send(it, { type: "npc_option", index: boat.getIndex(), clickType: board });
+    World.until(() => it.getDialogueManager().isActive() || it.messages.includes(CANT_REACH), 30);
+    assert.ok(it.getDialogueManager().isActive(), `from ${from}: ${it.messages} at ${it.getLocation()}`);
   }
 });

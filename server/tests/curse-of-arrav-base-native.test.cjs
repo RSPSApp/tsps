@@ -207,6 +207,25 @@ test("a finished player whose save is in the vault walks out", async (t) => {
   assert.equal(h.stage(f), 58);
 });
 
+test("the quest goes on once Arrav has told it all, and not before", async (t) => {
+  const VARBIT_COA = 11479;
+  const f = actor(t, 30, [2855, 3871, 0]);
+  const arrav = [...h.core.World.getNpcs()].find((npc) => npc?.getId?.() === 14129);
+  const progress = () => f.player.getPacketSender().getVarbit(VARBIT_COA);
+  await h.talk(f, arrav);
+  assert.ok(h.shown(f));
+  await h.continueLine(f);
+  assert.equal(h.stage(f), 30, "he has only begun");
+  assert.equal(progress(), 32, "the value at which the cache shows him");
+  f.player.getPacketSender().sendInterfaceRemoval(); // walks off
+  h.ticks(f, 2);
+  assert.equal(h.stage(f), 30);
+  const lines = await h.converse(f, () => h.talk(f, arrav));
+  assert.ok(lines.some((line) => /and I will save you Arrav, I promise\./.test(line)), JSON.stringify(lines));
+  assert.equal(h.stage(f), 32);
+  assert.equal(progress(), 34);
+});
+
 test("a lost Base key is found behind the tapestry again until it has been used", async (t) => {
   const TAPESTRY = 50516, TAPESTRY_AT = [2861, 3865];
   for (const stage of [34, 38, 42, 44]) {

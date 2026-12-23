@@ -187,6 +187,25 @@ module.exports = function registerAKingdomDividedQuest(api) {
   const STAGE_ARREST = 146;
   const STAGE_CORONATION = 148;
   const STAGE_COMPLETE = 150;
+  /**
+   * Varbit 12296 only holds even values. These durable stages are sent as the value live has at that point (rsprox.com
+   * 832babad1e2b4c2d95c87d16d32050e7 for 2-18, 9405d6837b8244138374f753124a1f84 for 18-150). Every other stage is sent as it is.
+   */
+  const NATIVE_STAGES = new Map([
+    [STAGE_STARTED, 4], // talk to Commander Fullore
+    [STAGE_FULLORE_KINGSTOWN, 10], // on to the pub in Lovakengj; live has no such stage: 12, where Herbert replaces Veos, comes when Fuggy talks
+    [STAGE_FUGGY, 14], // talk to Cabin Boy Herbert
+    [STAGE_FULLORE_OUTSIDE, 26], // talk to Martin again
+    [STAGE_NOTE, 38], // read Rose's note
+    [STAGE_NOTE_READ, 40], // talk to Martin about it
+    [STAGE_SETTLEMENT, 54], // off to the Settlement Ruins; Martin is there from 52, and in Hosidius until 54
+    [STAGE_ASSASSIN, 56], // the assassin at the Settlement Ruins
+    [STAGE_SETTLEMENT_DONE, 66], // talk to Martin at the Settlement Ruins
+    [STAGE_FAUN, 68], // meet Martin at The Legless Faun
+    [STAGE_FAUN_TALK, 68],
+    [STAGE_BASEMENT, 80], // in the shack's basement; 82 comes when Rose has been found
+    [STAGE_LOOKOUT, 120], // talk to Commander Fullore at Xeric's Lookout
+  ]);
 
   const AGILITY_REQUIREMENT = 54;
   const THIEVING_REQUIREMENT = 52;
@@ -2823,6 +2842,7 @@ module.exports = function registerAKingdomDividedQuest(api) {
     name: "A Kingdom Divided",
     varpId: VARP_AKD,
     varbitId: VARBIT_STAGE,
+    varbitValue: (stage) => NATIVE_STAGES.get(stage) ?? stage,
     startedValue: STAGE_STARTED,
     completionValue: STAGE_COMPLETE,
     questPoints: 2,

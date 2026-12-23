@@ -1,0 +1,8 @@
+{
+  "item": "Quests/The Garden of Death",
+  "note": "2026-12-23, branch fix/garden-of-death-journal-rsprox-parity: the quest journal has live's text at every stage from 2 to 56, struck through as it goes, and after the quest lists the tablets with words still to translate, instead of three general sentences (rsprox.com 68af9cfd t6826-8077, 25 openings). That a tablet leaves the list once its words are translated is inferred; the page before the start has no public recording and keeps its text. Verified by server/tests/garden-of-death-journal.test.cjs. All task statuses remain done.",
+  "implementedIn": [
+    "server/plugins/quests/quests/Journal.GardenOfDeath.js",
+    "server/tests/garden-of-death-journal.test.cjs"
+  ]
+}

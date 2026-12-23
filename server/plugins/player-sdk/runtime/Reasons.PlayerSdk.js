@@ -81,6 +81,7 @@ const REASONS = Object.freeze({
   "actions.stringAmulet": "composes writes: useItemOnItem; actions: waitForSettle; waits",
   "actions.talkTo": "composes writes: talkToNpc; reads: getDialog, getChat; actions: waitForCondition; waits",
   "actions.trade": "composes reads: getTradeState; actions: tradeWith, offerTradeItems, declineTrade, waitForTicks, acceptTrade; waits",
+  "actions.openQuestJournal": "composes writes: clickComponentWithOption, closeModal; reads: isInterfaceOpen, getWidgetText; data: cache.interface, cache.component; actions: waitForCondition, waitForTicks; waits",
   "actions.questHelper": "composes writes: questHelper; reads: getQuestHelper, getQuestHelperSnapshot, tick; data: cache.locType, cache.varbitType (the definitions the bridge asks for, as the client's panel sends them); actions: waitForCondition; waits",
   "actions.tradeWith": "composes writes: tradeRequest; reads: getTradeState; actions: waitForCondition; waits",
   "actions.unequipItem": "composes writes: useEquipmentItem; reads: findEquipmentItem, getEquipmentItem; actions: waitForCondition; waits",

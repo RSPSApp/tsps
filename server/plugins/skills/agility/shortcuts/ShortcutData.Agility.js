@@ -26,6 +26,7 @@ const SCRIPTS = {
   ...require("./Kourend.Agility"),
   ...require("./Wilderness.Agility"),
   ...require("./Wyrmscraig.Agility"),
+  ...require("./Vampyrium.Agility"),
   karuulmPipe: require("./KaruulmPipe.Agility").karuulmPipe,
 };
 

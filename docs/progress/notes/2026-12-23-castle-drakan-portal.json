@@ -1,0 +1,9 @@
+{
+  "item": "Quests/The Blood Moon Rises",
+  "note": "2026-12-23, branch fix/castle-drakan-portal: Castle Drakan's portal takes a player back to Vampyrium during the Blood Hunt, the first fight with Lowerniel included, and during the defence of the bridge, and it works after the quest as recorded (rsprox 239/4269, ticks 120-127). The Wiki lets a player leave the hunt and return; the tile they return to in it, beside the group, is ours. Verified by server/tests/castle-drakan-portal.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/bmr/Portal.TheBloodMoonRises.js",
+    "server/plugins/quests/quests/TheBloodMoonRises.Quest.js",
+    "server/tests/castle-drakan-portal.test.cjs"
+  ]
+}

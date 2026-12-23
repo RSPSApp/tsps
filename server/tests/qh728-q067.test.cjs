@@ -137,6 +137,7 @@ function setup() {
     getDialogueManager: () => ({ isActive: () => false, getCurrent: () => null, startDialogues(chain) { dialogueStarts.push(chain); }, reset() {} }),
     getSkillManager: () => ({
       getCurrentLevel: (skill) => levels.get(skill) ?? 99,
+      setCurrentLevel: (skill, level) => { levels.set(skill, level); },
       getMaxLevel: (skill) => levels.get(skill) ?? 99,
       getCombatLevel: () => combat,
       stopSkillable() {},

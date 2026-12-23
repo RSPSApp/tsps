@@ -108,6 +108,11 @@ module.exports = function registerLostCityQuest(api) {
   const ENTRANA_DUNGEON_LANDING = { x: 2822, y: 9774, z: 0 };
 
   const CAVE_DESCENT_ACTION_ID = "u31XRz";
+  /**
+   * The descent leaves 5% of the prayer points, rounded up. The share is worked out from nine rsprox.com recordings, points
+   * before and after: 64 to 4, 60 to 3, 50 to 3, 47 to 3, 44 to 3, 37 to 2, 30 to 2, 28 to 2, 17 to 1.
+   */
+  const DESCENT_PRAYER_PERCENT = 5;
   const ENTRANA_LADDER_OBJECT_ID = 2408;
   const ENTRANA_LADDER_TILE = { x: 2820, y: 3374, z: 0 };
 
@@ -621,6 +626,9 @@ module.exports = function registerLostCityQuest(api) {
     }
     if (stepId === CAVE_DESCENT_ACTION_ID) {
       if (event.npcId !== CAVE_MONK_NPC_ID) return;
+      player.sendMessage("You climb down the ladder.");
+      const skills = player.getSkillManager();
+      skills.setCurrentLevel(Skill.PRAYER, Math.ceil(skills.getCurrentLevel(Skill.PRAYER) * DESCENT_PRAYER_PERCENT / 100), true);
       player.moveTo(new Location(ENTRANA_DUNGEON_LANDING.x, ENTRANA_DUNGEON_LANDING.y, ENTRANA_DUNGEON_LANDING.z));
       event.handled = true;
     }

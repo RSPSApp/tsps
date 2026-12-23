@@ -64,7 +64,8 @@ module.exports = function registerGiantDwarfQuest(api) {
     NpcIdentifiers, ObjectIdentifiers, Skill, StatementDialogue } = api.core;
   const { registerQuest, startTranscript, loadTranscripts } = require("../QuestRuntime");
   const { createQuestScenes } = require("../QuestScenes");
-  const { maySetOff, placeOf } = require("../../world/LastClick");
+  const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
+  const { aboard } = require("../../world/Landing");
   const { journal } = require("../giantdwarf/Journal.GiantDwarf");
 
   // ==========================================================================
@@ -1605,6 +1606,7 @@ const AXE_PICKUP_VARIANT = "an-axe-fit-for-a-king-talking-to-santiri-again-tryin
     const { player, stepId } = event;
     switch (stepId) {
       case "RV7CMp":
+        if (!talkMaySetOff(event)) return;
         event.handled = true;
         if (!startBoatOpening(player)) event.end = true;
         return;
@@ -1616,6 +1618,7 @@ const AXE_PICKUP_VARIANT = "an-axe-fit-for-a-king-talking-to-santiri-again-tryin
         // Retain the existing optional Skip policy; it is not a universal retail-world claim.
         event.handled = true;
         if (stageOf(player) !== STAGE_STARTED) { event.end = true; return; }
+        if (!talkMaySetOff(event)) return;
         player.moveTo(BLACK_GUARD_HQ_TILE.clone());
         const remainder = veldabanOfferRemainder();
         if (remainder) event.steps = remainder;
@@ -1689,7 +1692,7 @@ const AXE_PICKUP_VARIANT = "an-axe-fit-for-a-king-talking-to-santiri-again-tryin
           skipReturnState.delete(player);
           return;
         }
-        player.moveTo(BLASIDAR_HOUSE_TILE);
+        if (talkMaySetOff(event)) player.moveTo(BLASIDAR_HOUSE_TILE);
         return;
       case "hd3pA-":
         event.handled = true;
@@ -1903,11 +1906,12 @@ const AXE_PICKUP_VARIANT = "an-axe-fit-for-a-king-talking-to-santiri-again-tryin
     mq.setBlockMovement(true).reset();
     const hold = mq.getBlockMovementGeneration();
     const here = () => player.isRegistered?.() !== false;
+    const stillAboard = aboard(player);
     fade(player, true);
     TaskManager.submit(new CountdownTask(key, BOAT_RIDE_BUSY_TICKS, () => here() && sender.sendVarbit(BUSY_VARBIT, 1)));
     TaskManager.submit(new CountdownTask(key, BOAT_RIDE_MOVE_TICKS, () => {
       // A death or teleport that took its own hold ends the ride where the player is.
-      if (!here() || mq.getBlockMovementGeneration() !== hold) return;
+      if (!here() || mq.getBlockMovementGeneration() !== hold || !stillAboard()) return;
       player.sendMessage(message);
       player.moveTo(destination.clone());
     }));

@@ -18,6 +18,7 @@ module.exports = function registerRumDealQuest(api) {
   const { registerQuest, refreshQuestList, startTranscript, loadTranscripts } = require("../QuestRuntime");
   const { STAGES, VARP_QUEST, VARBITS, ATTRIBUTES, PAGE, NPCS, BREWER_NUMBER, TILES } = require("../rumdeal/State.RumDeal");
   const { journal } = require("../rumdeal/Journal.RumDeal");
+  const { talkMaySetOff } = require("../../world/LastClick");
 
   const PETE_PAGE = "Pirate Pete";
   const LUKE_PAGE = "50% Luke";
@@ -457,6 +458,7 @@ module.exports = function registerRumDealQuest(api) {
     }
     if (npcId !== NPCS.PETE && npcId !== NPCS.ISLAND_PETE) return;
     if (text === "Pirate Pete hits the player on the head.") {
+      if (!talkMaySetOff(event)) return;
       event.handled = true;
       scenes.hit(player, event.npc);
     } else if (text.startsWith("Fades to black, player appears on")) {

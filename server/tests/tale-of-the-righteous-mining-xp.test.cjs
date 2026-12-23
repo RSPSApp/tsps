@@ -32,6 +32,13 @@ before(async () => {
   PM.emitServerStartup({});
 });
 after(() => PM.emitServerShutdown({}));
+/** The altar's last line, which the stage comes with; tale-of-the-righteous-stages.test.cjs plays the whole scene. */
+function inspectAltar(player) {
+  const line = { player, npcId: core.NpcIdentifiers.MYSTERIOUS_VOICE, text: "Oh well, I may as well go and tell Historian Duffy what I've found." };
+  PM.emitCustomEvent('npc-dialogue:line', line);
+  line.before();
+}
+
 test("completing Tale of the Righteous pays its 1,500 Mining XP", t => {
   const channel = {
     kind: "test",
@@ -336,10 +343,7 @@ test('landing coin buys shared retrieval only, never a quest actor or progress',
   await click(f, 32507, 1171, 9946, 90);
   assert.equal(lizard(f), undefined);
   assert.equal(quest().getStage(f.p), 9);
-  PM.emitCustomEvent('npc-dialogue:action', {
-    player: f.p,
-    stepId: '7bxu8Q'
-  });
+  inspectAltar(f.p);
   assert.equal(quest().getStage(f.p), 9);
   await take(f, coin);
   assert.equal(f.p.getInventory().getAmount(995), 1);
@@ -432,10 +436,7 @@ test('actual NPC death keeps copy and default loot alive until ordinary exit', a
   const loot = owned(f).filter(g => g.getItem().getId() === core.ItemIdentifiers.XERICIAN_FABRIC);
   assert.equal(loot.reduce((sum, g) => sum + g.getItem().getAmount(), 0), 3);
   assert.ok(loot.every(g => g.getPrivateArea() === room));
-  PM.emitCustomEvent('npc-dialogue:action', {
-    player: f.p,
-    stepId: '7bxu8Q'
-  });
+  inspectAltar(f.p);
   assert.equal(quest().getStage(f.p), 11);
   await exit(f);
   assert.ok(owned(f).some(g => g.getItem().getId() === core.ItemIdentifiers.XERICIAN_FABRIC && g.getPrivateArea() === null));

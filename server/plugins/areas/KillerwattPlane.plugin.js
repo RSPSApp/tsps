@@ -19,6 +19,8 @@
  * (plugins/agent/data/transports.json), and the move plays no animation or sound, as a video of the way in shows.
  */
 
+const { talkMaySetOff } = require("../world/LastClick");
+
 const ERNEST_THE_CHICKEN = "ernest_the_chicken";
 const PORTAL_VARBIT = 1766; // slayer_killerwatt_portal_check
 const RIFT_NAME = "Interdimensional rift";
@@ -67,7 +69,7 @@ function enterRift({ player }) {
 }
 
 function goThroughAfterWarning(event) {
-  if (event.npcId !== api.core.NpcIdentifiers.PROFESSOR_ODDENSTEIN || event.text !== GO_THROUGH_ACTION) return;
+  if (event.npcId !== api.core.NpcIdentifiers.PROFESSOR_ODDENSTEIN || event.text !== GO_THROUGH_ACTION || !talkMaySetOff(event)) return;
   event.handled = true;
   event.end = true;
   // The quest can be reset while the warning is open.

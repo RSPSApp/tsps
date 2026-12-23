@@ -101,6 +101,8 @@ module.exports = function registerMourningsEndPartIQuest(api) {
   const { registerQuest, refreshQuestList, startTranscript } = require("../QuestRuntime");
   const BrewingCommon = require("../../skills/brewing/Common.Brewing");
   const Press = require("../../skills/brewing/Press.Brewing");
+  const { died } = require("../../world/Landing");
+  const { talkMaySetOff } = require("../../world/LastClick");
 
   const PAGE = "Mourning's End Part I";
   const ARIANWYN_PAGE = "Arianwyn";
@@ -605,7 +607,7 @@ module.exports = function registerMourningsEndPartIQuest(api) {
     switch (stepId) {
       case "QRsYJW":
         // "Eluned takes you to Lletya."
-        player.moveTo(new Location(LLETYA_SQUARE.x, LLETYA_SQUARE.y, LLETYA_SQUARE.z));
+        if (!died(player)) player.moveTo(new Location(LLETYA_SQUARE.x, LLETYA_SQUARE.y, LLETYA_SQUARE.z));
         return;
       case "qEuEsp": {
         // "Eluned hands you a tiny crystal seed."
@@ -764,6 +766,7 @@ module.exports = function registerMourningsEndPartIQuest(api) {
       player.sendMessage("You do not meet all of the requirements to start Mourning's End Part I.");
       return;
     }
+    if (!talkMaySetOff(event)) return;
     advance(player, STAGE_STARTED);
     deferPlay(player, ELUNED_CHATHEAD, "in-need-of-your-skills");
   }

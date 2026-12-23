@@ -1192,9 +1192,15 @@ class WardensRoom extends WardenRoomBase {
       if (!this.movingCanAttack) return;
       for (const player of this.challengePlayers().filter((member) => players.includes(member))) {
         Shared.sound(player, kind.sound);
-        if (Shared.isProtected(player, kind.style)) continue;
+        const damage = Shared.random(this.maxHit(Math.floor(MAX_HIT[this.movingKey] / 2)), this.maxHit(MAX_HIT[this.movingKey]));
+        // Prayed against, nothing lands - but for Quiet Prayers' share: 227/01844 takes 4, 4 and 3 four ticks after the
+        // line (3934, 3969, 4033), where those hit in full take 32 to 53.
+        if (Shared.isProtected(player, kind.style)) {
+          Shared.damage(player, damage * this.throughPrayer());
+          continue;
+        }
         this.avoidable(player, "the Warden's attack");
-        Shared.damage(player, Shared.random(this.maxHit(Math.floor(MAX_HIT[this.movingKey] / 2)), this.maxHit(MAX_HIT[this.movingKey])));
+        Shared.damage(player, damage);
       }
     });
   }
@@ -1639,7 +1645,6 @@ class WardensRoom extends WardenRoomBase {
   toFinalPhase() {
     const raid = this.raid;
     const players = this.roomPlayers();
-    const inside = new Set(this.challengePlayers());
     const handover = {
       startCycle: this.startCycle,
       wardenId: this.elidinisStart ? ids().TUMEKENS_WARDEN_7 : ids().ELIDINIS_WARDEN_7,
@@ -1650,7 +1655,9 @@ class WardensRoom extends WardenRoomBase {
     const final = raid.buildRoom("WARDENS_P3");
     for (const player of players) {
       raid.member(player).roomKey = final.key;
-      const destination = inside.has(player) ? tileOf(FINAL_ARRIVAL) : Shared.spread(final.def.spawn, final.def.spread);
+      // Only the dead wait on the ledge above the arena: nothing leads down from it.
+      const standing = player.getHitpoints() > 0 && !raid.member(player).ghost;
+      const destination = standing ? tileOf(FINAL_ARRIVAL) : Shared.spread(final.def.spawn, final.def.spread);
       Shared.fadeMove(player, () => {
         player.getMovementQueue().reset();
         player.moveTo(destination);
@@ -1729,6 +1736,12 @@ class WardensFinalRoom extends WardenRoomBase {
     this.amascut = this.spawnFixed(AMASCUT, AMASCUT_SPOT, { scale: false, points: 0, face: FACE_NORTH });
     this.amascut?.setUntargetable(true);
     this.openBossHud(warden);
+  }
+
+  /** Whoever comes late from the Nexus joins the fight too, as they can in the first room: the ledge has no way down. */
+  onPlayerArrive(player) {
+    super.onPlayerArrive(player);
+    if (this.isStarted() && player.getHitpoints() > 0 && !this.raid.member(player).ghost && !this.inChallenge(player)) player.moveTo(tileOf(FINAL_ARRIVAL));
   }
 
   /** The room is over the moment the Warden hits 0: the timer's stopped already (Wiki, rec 14 4507). */
@@ -2309,7 +2322,7 @@ class WardensFinalRoom extends WardenRoomBase {
             if (!standingOn(player, location)) continue;
             this.avoidable(player, "Kephri's Phantom");
             const damage = Shared.random(Math.floor(top * 0.75), Math.floor(top));
-            Shared.damage(player, Shared.isProtected(player, "magic") ? Math.floor(damage * 0.75) : damage);
+            Shared.damage(player, Shared.isProtected(player, "magic") ? Math.floor(damage * this.throughPrayer(0.75)) : damage);
           }
         }
       });

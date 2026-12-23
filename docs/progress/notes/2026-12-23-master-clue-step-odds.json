@@ -1,0 +1,4 @@
+{
+  "item": "Clues, achievements & collections/Master clues",
+  "note": "2026-12-23, branch fix/master-clue-step-odds: a master step's kind is rolled first, each of the seven as likely, and then one of its steps, for a new clue, a next step and a step rolled again in a league (Mod Ash, 16 May 2024, https://x.com/JagexAsh/status/1791072390098657427, quoted on the Wiki's Treasure Trails/Full guide/Master, oldid 15384814; the seven kinds are that page's). Before, all 98 steps were rolled alike, so Falo the Bard, hot/cold and three-part cryptics came up about once in 98 steps each, and now once in 7. rsprox 3931 (a normal world) fits: of the 10 master steps finished in it, three are three-part (ticks 727, 2610, 3395) and two hot/cold (ticks 3951, 4115). Easy to elite still roll all their steps alike: live does it differently, but how is not published. Verified by server/tests/treasure-trails-master.test.cjs. Task statuses unchanged."
+}

@@ -20,6 +20,7 @@
 
 const Shared = require("./Shared.ChambersOfXeric");
 const Raid = require("./RaidState.ChambersOfXeric");
+const { died } = require("../../world/Landing");
 const { buffDamage } = require("../RaidDifficulty");
 
 const ANIM = { CLIMB_DOWN: 827, CLIMB_UP: 828 };
@@ -136,10 +137,15 @@ function enterPassage(event) {
 
 const PASSAGE_TICKS = 2;
 
+/** A raider who leaves the raid or dies during the climb goes where that puts them, not to the raid's next floor. */
 function climb(player, animation, destination) {
+  const raid = Raid.raidOf(player);
+  if (!raid) return;
   const { Animation } = Shared.core();
   player.performAnimation(new Animation(animation));
-  Shared.fadeMove(player, () => player.moveTo(destination));
+  Shared.fadeMove(player, () => {
+    if (Raid.raidOf(player) === raid && !died(player)) player.moveTo(destination);
+  });
 }
 
 /** Down the hole at a floor's end: to the next floor's start, or the Olm's chamber. */
@@ -240,8 +246,9 @@ function refuseDeviceDrop(request) {
 // ---------------------------------------------------------------- logging in
 
 /**
- * Raid-only items can't leave the raid; a logout drops them inside. A save made mid-raid (shutdown, saveall, a
- * requested save) still holds them, so they go here when the party can't be re-found.
+ * Raid-only items can't leave the raid; a logout drops them inside, except in the Olm's chamber. A raider who logged out
+ * there, or a save made mid-raid (shutdown, saveall, a requested save), still holds them, so they go here when the
+ * party can't be re-found.
  */
 function removeRaidItems(player) {
   const { Item } = Shared.core();
@@ -267,6 +274,7 @@ function returnOnLogin({ player }) {
     raid.admit(player);
     return;
   }
+  raid?.forget(player.getUsername());
   if (!away && !player.getAttribute(Shared.ATTR.INSIDE)) return;
   player.setAttribute(Shared.ATTR.INSIDE, null);
   removeRaidItems(player);
@@ -368,7 +376,8 @@ module.exports = function registerCoxRaid(api) {
   api.onCustomEvent("player:dying", markRaidDeath);
   api.onCustomEvent("combat:damage-apply", buffRaiderDamage);
   api.onCustomEvent("price-checker:logout", ({ player }) => {
-    Raid.raidOf(player)?.dropRaidItems(player, player.getLocation().clone(), Shared.loc(Shared.OUTSIDE));
+    const raid = Raid.raidOf(player);
+    if (raid && !Raid.keepsItemsAtLogout(raid, player)) raid.dropRaidItems(player, player.getLocation().clone(), Shared.loc(Shared.OUTSIDE));
   });
   // Every death is heard here once it is over, whichever hook took its respawn: the mark goes with it.
   api.onCustomEvent("player:died", ({ player }) => Raid.raidDeaths.delete(player));

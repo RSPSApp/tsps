@@ -59,16 +59,9 @@ transcript's "If the player chose the previous options incorrectly:" options (`Q
 
 **Scenes** (`Scenes.GrandTree.js`, `Demon.GrandTree.js`), ticks from the continue before each:
 
-- *Under the tree:* +5 "Down here." over the King's head and the trapdoor at 2463,3497 opens (loc 2445, sound 91);
-  the player walks to 2464,3497, reaches (seq 827) at +11 and is at 2463,9896 at +12; the talk below at +18. Back
-  up: +4 "Up here.", a walk to 2464,9897, the climb (seq 828) at +9 and 2464,3497 at +10.
-- *The arrest:* after "Guards! Guards!" a guard (1433) comes up at 2477,3462 and walks to 2479,3463; "Come with
-  me!" at +5. Then the player walks to the ladder (2477,3463) at +6, climbs (seq 828) at +12 and is in the cell
-  (2464,3496,3) at +13. The King appears at 2467,3495 at +16, walks to the cell door (2465,3496) and speaks at
-  +20, without Charlie being talked to. On that line's continue the door opens (loc 1548, sound 1631), the King
-  steps to 2465,3495 and the player walks out to 2465,3496; the next line at +3 and the door shuts at +6.
-  Ours: the capture has no clicks in the guard's 5 ticks or the escort's 13, so Glough's Talk-to does nothing
-  then; otherwise a second click started his talk again and called a second guard.
+- *Under the tree* and *the arrest*: see "Scripted walks" below. On the King's first line at the
+  cell the door opens (loc 1548, sound 1631), the King steps to 2465,3495 and the player walks out to 2465,3496; the
+  next line at +3 and the door shuts at +6.
 - *The shipyard gate:* on the password's last line (and from inside, rev 241 capture local 1001562 t6137) the
   leaves 2438/2439 at 2945,3041-3042 become inviswalls, with the open leaves 1566 at 2944,3041 and 1565 at
   2943,3041, both rotation 3 (swung west in a row); sound 67, the player steps across and the gate is back two
@@ -76,12 +69,8 @@ transcript's "If the player chose the previous options incorrectly:" options (`Q
 - *The glider:* on "Okay, you're the boss!..." the glider map (138) opens with pilot_journey 7 and the glider's
   fade (colour 1512708, 20 cycles); the player is at 2918,3058 a tick later; fade in at +3; all closed and Errdo's
   "Sorry about that." at +4. There is no "You fly on the glider." chat line.
-- *The office:* after "Follow me." the fade starts at +3 as the player walks 3 tiles north; at +6 the player is at
-  2955,3033 with the office foreman at 2954,3031, both walk to 2954,3025; fade in at +8; "Tell me again why you're
-  here." at +21.
-- *Femi's cart:* after "Jump in the back of the cart" the player walks to 2461,3379, climbs in (seq 828) at +7 and
-  is at 2459,3409 at +8, with Femi at 2458,3409 and her cart (loc 308) at 2458,3410; her next line at +8. The gate
-  Femi sneaks the player in after the lumber order (stage 90).
+- *The office* and *Femi's cart*: see "Scripted walks" below. The gate Femi sneaks the player in after the lumber order
+  (stage 90).
 - *The watchtower:* the tree lands on 2486,3465,2; each twig goes on its pillar with seq 832 and sound 2739, no chat
   line; the fourth adds sound 1586 and a tick later the message box and sound 91.
 - *Glough's pet:* the reach (seq 827, delay 15), the fade at +1, a copy of the cave at +4 (player at 2491,9864, side
@@ -116,6 +105,78 @@ transcript's text.
 **Ours** (no capture or Wiki): the trapdoor under the King closes 2 ticks after the player is below; the
 cupboard's Close and its sound; Femi and her cart stay 100 ticks after the drop; the office foreman's login tile;
 the Daconia rock's root is drawn once per player from the cave's roots (Wiki: "It may be in any of the roots").
+
+## Scripted walks (five public rsprox.com recordings)
+
+Five recordings on normal worlds play the whole quest: `6f2576e1aa094a54a3d02ad6234cccfc` (revision 242, the same run as
+local 1002189), `9fc75a7e293e46fba628daa8d19911e8` (242), `3c2b27edff574d7d80fbd9f9d85d1f32`,
+`e8be92291af84c4582362643002b3f38` and `84756ca9ddc540208c9cf60b7f5ebcb2` (243). In all five a scene waits for a walk by
+its distance: the longer of the two sides to its tile, plus two ticks, or nothing for someone already there. The wait is
+the same when something in the way stops the walk short: 6f2576e1 tick 10205, and on the way up one of the cave's gnome
+guards (6081) at 2463,9898 in 3c2b27ed (tick 5856) and at 2464,9896 in 9fc75a7e (tick 2489). The King's first step is on the
+continue's own tick (e8be9229 ticks 1062 and 1165, 3c2b27ed 5750, 84756ca9 2593 and 2690, 6f2576e1 10204 and 10346).
+
+**Down** (ticks from the continue of "Not here, follow me.", the tick the chat closes): the King walks to 2464,3498; after
+his wait he says "Down here." and the trapdoor opens (loc 2445, sound 91). The player's first step to 2464,3497 is on that
+tick; after their wait they turn to the trapdoor, reach (seq 827) a tick later and are at 2463,9896 the tick after.
+
+| Recording | King's distance | "Down here." | Player's distance | Reach | Below | Ticks |
+| --- | --- | --- | --- | --- | --- | --- |
+| 9fc75a7e | 0 | 0 | 0 | 1 | 2 | 2378-2380 |
+| e8be9229 | 1 | 3 | 2 | 8 | 9 | 1062-1071 |
+| 6f2576e1 | 3 | 5 | 3 | 11 | 12 | 10204-10216 |
+| 3c2b27ed | 3 | 5 | 3 | 11 | 12 | 5750-5762 |
+| 84756ca9 | 3 | 5 | 3 | 11 | 12 | 2593-2605 |
+
+"So what is this place?" comes 6 ticks after the landing in two of them and 7 in three; it stays at 6.
+
+**Up** is the same with the King at 2464,9898, "Up here.", the player to 2464,9897 and seq 828, except that the player sets
+off the tick after his words (6f2576e1 ticks 10346-10356, 9fc75a7e 2489-2500, 3c2b27ed 5854-5864, 84756ca9 2690-2700,
+e8be9229 1165-1176).
+e8be9229 lands on 2464,3498, the others on 2464,3497.
+
+**The arrest:** a guard (1433) comes up at 2477,3462 and walks to 2479,3463, or stops short of a player in his way; "Come
+with me!" after the player's distance to 2477,3462. On its continue the guard goes to 2477,3463 or stands (below), and after
+the wait for that walk and one tick more, the same whether he goes or not, the player walks there, turns to the ladder, climbs (seq 828) and is in the cell (2464,3496,3). The King appears at
+2467,3495 three ticks later, walks to the door (2465,3496) and speaks 7 ticks after the player's arrival, without Charlie
+being talked to.
+
+| Recording | Player's distance | "Come with me!" | Guard's distance | The guard, and the player | First step | Climb | Cell | The King speaks | Ticks |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 3c2b27ed | 1 | 3 | 1 | stands on 2477,3462; 1 away | 4 | 8 | 9 | 16 | 6642-6664 |
+| 84756ca9 | 2 | 4 | 1 | stands on 2478,3463; 1 away | 4 | 9 | 10 | 17 | 3420-3444 |
+| 9fc75a7e | 2 | 4 | 2 | stands on 2475,3462; 1 away | none | 10 | 11 | 18 | 3313-3337 |
+| 6f2576e1 | 3 | 5 | 2 | stands on 2479,3463; 1 away | 5 | 11 | 12 | 19 | 11147-11174 |
+| e8be9229 | 6 | 8 | 2 | walks to 2477,3463 (ticks 1955-1956); 4 away | 5 | 14 | 15 | 22 | 1944-1977 |
+
+**Inferred:** the guard stands when the player is within a tile of him at that continue and walks otherwise: the only
+difference found between the four recordings and e8be9229. He moves once more in two of them, each its own way, and ours does
+not: in 6f2576e1 to 2477,3462 once the player is two tiles away at the ladder (ticks 11164-11166), in e8be9229 back to
+2479,3463 as the player comes (1963-1965).
+
+In 9fc75a7e the player stands west of the ladder, which is in their way: the guard comes up at 2475,3462 and neither moves.
+
+A player who logs out in the cell before the King speaks comes back to it without him: Charlie's talk brings him, and
+from there it is the King's own talk, stage 80 included. From outside the cell at that stage Charlie's talk ends before the
+King; Glough arrests the player (again). **Ours:** no recording shows either.
+
+**Femi's cart** (from the continue of "Jump in the back of the cart"): the player sets off for 2461,3379 on that tick, and
+after their wait turns to the cart, climbs in (seq 828) and is at 2459,3409, with Femi at 2458,3409, her cart (loc 308) at
+2458,3410 and her next line on that tick: from two tiles away at +6 (84756ca9 ticks 3826-3832), from three at +7 (3c2b27ed
+7055-7062, e8be9229 2382-2389, 9fc75a7e 3756-3763, 6f2576e1 11607-11614).
+
+**The office** (from the continue of "Follow me."): the fade starts at +2 as the player walks north towards 3001,3047; at
++5 they are at 2955,3033 with the office foreman at 2954,3031. From +6 they walk by 2957,3034, 2955,3032 and 2954,3031 to
+2954,3025, the foreman from +8 to 2954,3024, the fade lifts at +7 and "Tell me again why you're here." comes at +20
+(6f2576e1 ticks 11401-11421, 84756ca9 3618-3638, e8be9229 2165-2185). 3c2b27ed (6873-6894) lags by one from +6 on. In 9fc75a7e (3564-3582),
+which set off from two tiles further north, the player arrives on 2954,3032, walks straight down from +8 and is asked at
++18; one recording, not followed. The dock foreman walks along behind the player in all of them; ours stays.
+
+Walk clicks sent during these walks do nothing (e8be9229 ticks 1167-1175 and 1968-1970). **Ours:** teleports, items and
+other clicks are refused with them. If something else moves or kills the player, the scene stops there; talking to the
+King or Glough starts it again.
+
+Not sent by us: the busy varbit (12393), which the talk before sets and which stays set through these scenes.
 
 ## Femi's boxes and the stronghold gate (rsprox local 105527, 105728, 105974, 105978, 105981, 106205)
 
@@ -188,6 +249,9 @@ eight recordings of it (e8be9229 ticks 919-946, 84756ca9 2450-2476, `728aadba6aa
 
 Newest first. One line each, linked to its issue or PR when there is one.
 
+- **fixed** The trapdoor, the ladder back up, Glough's arrest and Femi's cart took the same ticks from wherever everyone
+  stood, the foreman's office ran a tick late, and a teleport on the way was pulled back into the scene. They now wait
+  for each walk and hold the player.
 - **fixed** The completion scroll drew the Daconia rock at its default size and place, and played jingle 238 instead of 153.
 - **fixed** The screen stayed lit while the King's guard checked the passage.
 - **fixed** Glough's cupboard, chest and trapdoor and the roots answered a tick early for a player who walked up to them.

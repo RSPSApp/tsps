@@ -9,6 +9,7 @@ before(async () => {
 });
 
 const { PluginManager } = require('../dist/plugins/PluginManager');
+const freeToAct = require('./free-to-act.cjs');
 const { withRolls } = require('./helpers/roll-hit.cjs');
 const apiMethods = new Set(Object.keys(PluginManager.createApi('QuestTest')));
 const questTestButtons = new Map();
@@ -2630,7 +2631,9 @@ test('Blood Moon Paterdomus books must be placed on all six matching plinths bef
     getPacketSender: () => new Proxy({ sendVarbit: (id, value) => bits.set(id, value) }, { get: (target, key) => target[key] ?? (() => {}) }),
     moveTo: location => moveCalls.push(location),
     sendMessage() {},
+    getLocation: () => new api.core.Location(3408, 3488, 1),
   };
+  freeToAct(player);
   quest.setStage(player, 30);
   attributes.set('quest.the_blood_moon_rises.slepe-story', { manorComplete: true, journalRead: true, monksCleared: true, upstairsTalked: true });
   const syncBooks = handlers.playerLogin.find(handler => handler.name === 'syncPaterdomusBookPuzzle');
@@ -2674,7 +2677,7 @@ test('Blood Moon Paterdomus books must be placed on all six matching plinths bef
   assert.equal(tombStart.tombRouteStarted, true);
   assert.equal(quest.getStage(player), 30, 'the tomb handoff does not skip the owned encounter chapter');
   assert.deepEqual(moveCalls, [], 'arrival waits for the transcript departure cue');
-  action({ player, stepId: 'y37Yph' });
+  action({ player, stepId: 'y37Yph', startedOn: player.getLocation() });
   assert.equal(moveCalls.length, 1);
   assert.deepEqual([moveCalls[0].getX(), moveCalls[0].getY(), moveCalls[0].getZ()], [3507, 9860, 0],
     'the departure cue places the party beside the cache-backed blockage in the tomb');
@@ -5169,7 +5172,9 @@ test('Blood Moon post-breach chapter restores actors and follows the captured na
     moveTo: location => { player.location = location; }, getInventory: () => ({ contains: () => false }),
     getDialogueManager: () => ({ reset() {}, startDialogues() {}, getCurrent() { return undefined; } }),
     sendMessage() {},
+    location: new api.core.Location(3606, 3417, 0), getLocation: () => player.location,
   };
+  freeToAct(player);
   quest.setStage(player, 80);
   assert.equal(quest.varbitValue(80, player), 124,
     'the internal Theatre stage begins at the captured post-breach native value');
@@ -5184,7 +5189,7 @@ test('Blood Moon post-breach chapter restores actors and follows the captured na
   assert.equal(quest.varbitValue(80, player), 126);
   const line = handlers.custom.get('npc-dialogue:line')
     .find(handler => handler.name === 'onBloodMoonDialogueLine');
-  const finalIvanLine = { player, text: "We'd better get over there then.", step: { speaker: 'Ivan Strom' } };
+  const finalIvanLine = { player, startedOn: player.getLocation(), text: "We'd better get over there then.", step: { speaker: 'Ivan Strom' } };
   line(finalIvanLine);
   finalIvanLine.after();
   assert.deepEqual([player.location.getX(), player.location.getY(), player.location.getZ()], [3491, 9628, 0]);
@@ -8506,9 +8511,10 @@ test('Desert Treasure II requires each medallion on its matching Vault statue an
   assert.equal(objectHooks[0]({ player: p, objectId: O.VAULT_DOOR_2, location: { x: 3511, y: 2970, z: 0 } }), true);
   const area = attrs.get('desert-treasure-ii:ancient-vault');
   const location = area.tile(37, 35, 1);
-  assert.equal(itemHooks[0]({ player: p, itemId: I.VARDORVIS_MEDALLION, objectId: 49501, location }), undefined,
-    'a medallion cannot be placed on another general’s statue');
-  assert.equal(counts.get(I.VARDORVIS_MEDALLION), 1);
+  boxes.length = 0;
+  assert.equal(itemHooks[0]({ player: p, itemId: I.VARDORVIS_MEDALLION, objectId: 49501, location }), true);
+  assert.deepEqual(boxes.splice(0).map((chain) => chain.getDialogues().get(0).getText()), ["That's the wrong medallion for this statue."]);
+  assert.equal(counts.get(I.VARDORVIS_MEDALLION), 1, 'a medallion cannot be placed on another general’s statue');
   const placement = { player: p, itemId: I.VARDORVIS_MEDALLION, objectId: 49499, location, handled: false };
   assert.equal(itemHooks[0](placement), true);
   assert.equal(placement.handled, true, 'the packet handler does not send the unhandled-item fallback');
@@ -11911,7 +11917,7 @@ test('Dragon Slayer II rowboat build consumes the Wiki supplies and uses the rea
     getAttribute: (key) => attributes.get(key),
     setAttribute: (key, value) => attributes.set(key, value),
     getSkillManager: () => ({ getMaxLevel: () => 50 }),
-    getLocation: () => ({ getX: () => playerLocation.x, getY: () => playerLocation.y, getZ: () => playerLocation.z }),
+    getLocation: () => new api.core.Location(playerLocation.x, playerLocation.y, playerLocation.z),
     getPacketSender: () => packet,
     getInventory: () => ({
       getAmount: (id) => amounts.get(id) ?? 0,
@@ -11933,7 +11939,8 @@ test('Dragon Slayer II rowboat build consumes the Wiki supplies and uses the rea
   assert.equal(destination, undefined, 'a stale Build action cannot skip Dallas\u2019 departure conversation');
   assert.match(messages.at(-1), /Speak to Dallas Jones/);
   destination = undefined;
-  for (const handler of custom.get('npc-dialogue:action')) handler({ player, stepId: 'wKz-eF' });
+  const startedOn = player.getLocation();
+  for (const handler of custom.get('npc-dialogue:action')) handler({ player: freeToAct(player), startedOn, stepId: 'wKz-eF' });
   assert.deepEqual(destination, [3559, 4004, 0]);
   assert.deepEqual(sentVarbits, [[6104, 65], [6104, 70]], 'Dallas\u2019 departure dialogue updates the native Lithkren quest milestone');
   assert.equal(attributes.get('dragon-slayer-ii:lithkren-arrived'), true);
@@ -12583,9 +12590,9 @@ test('Druid pouch refills existing charges with the first three produce in the p
 
 test('Akrisae’s Ice Mountain teleport requires the castle chapter and can be used once', () => {
  const {api,handlers,player,attributes}=movarioFixture();let progress=400,resets=0;
- player.getCombat=()=>({reset:()=>resets++});player.getLocation=()=>new api.core.Location(2990,3342,0);
+ player.getCombat=()=>({reset:()=>resets++});player.getLocation=()=>new api.core.Location(2990,3342,0);freeToAct(player);
  require('../plugins/quests/wgs/DarkSquall.WhileGuthixSleeps')({...api.context,stage:()=>progress});
- const teleport=handlers.custom.get('npc-dialogue:choice'),e={player,npcId:13543,stepId:'wgs-ice-mountain'};
+ const teleport=handlers.custom.get('npc-dialogue:choice'),e={player,npcId:13543,stepId:'wgs-ice-mountain',startedOn:player.getLocation()};
  teleport(e);assert.deepEqual(player.position,[3006,3499,0]);assert.equal(attributes.get('while-guthix-sleeps:ice-mountain-teleport'),1);
  player.position=null;teleport(e);assert.equal(player.position,null);assert.equal(resets,1);
  progress=490;attributes.delete('while-guthix-sleeps:ice-mountain-teleport');teleport(e);assert.equal(player.position,null);
@@ -12982,24 +12989,20 @@ test('normal Arclight hits spend charges and preserve infusion at zero; special 
  t.arc._test.hitResolved({attacker:t.player,hit:hit(true,5)});assert.equal(sword.getId(),I.ARCLIGHT_INACTIVE_);assert.deepEqual(t.arc.state(sword),{charges:0,infusion:301});
 });
 
-test('Song of the Elves rubs the seed to the Enchanted Valley and returns to Lletya', () => {
+test('Song of the Elves returns from the Enchanted Valley to Lletya with Lord Amlodd', () => {
   const { api: base } = mockApi();
-  const itemActions = [];
   const custom = new Map();
-  const spawns = [];
   const locations = [];
-  const started = [];
   const api = new Proxy(base, {
     get(target, prop) {
-      if (prop === 'onItemAction') return (handler) => itemActions.push(handler);
       if (prop === 'onCustomEvent') return (name, handler) => custom.set(name, handler);
-      if (prop === 'spawnNpc') return (spawn) => (spawns.push(spawn), null);
+      if (prop === 'spawnNpc') return () => null;
       return target[prop];
     },
   });
   const runtime = require('../plugins/quests/QuestRuntime');
   const originalStartTranscript = runtime.startTranscript;
-  runtime.startTranscript = (...args) => (started.push(args.slice(1)), true);
+  runtime.startTranscript = () => true;
   try {
     require('../plugins/quests/quests/SongOfTheElves.Quest')(api);
   } finally {
@@ -13016,25 +13019,17 @@ test('Song of the Elves rubs the seed to the Enchanted Valley and returns to Lle
     getEquipment: () => ({ get: () => null }),
     getSkillManager: () => ({ getMaxLevel: () => 99 }),
     getArea: () => null,
-    getLocation: () => new api.core.Location(2353,3172,0),
+    getLocation: () => locations.at(-1) ?? new api.core.Location(3050,4485,0),
     moveTo: (location) => locations.push(location),
     sendMessage() {},
     getPacketSender: () => new Proxy({}, { get: () => () => {} }),
   };
+  freeToAct(player);
   quest.setStage(player, 120);
 
-  const itemEvent = { player, itemId: api.core.ItemIdentifiers.CRYSTAL_SEED_5, option:'Rub', handled: false };
-  itemActions.at(-1)(itemEvent);
-  assert.equal(itemEvent.handled, true);
-  assert.equal(started.at(-1)[3], 'preparing-to-enter-prifddinas-a-mysterious-figure');
-
-  custom.get('npc-dialogue:action')({ player, stepId: 'UeAKgA' });
-  assert.deepEqual([locations.at(-1).getX(), locations.at(-1).getY()], [3050, 4485]);
-  assert.equal(spawns.at(-1).id, api.core.NpcIdentifiers.MYSTERIOUS_FIGURE);
-  assert.equal(spawns.at(-1).owner, player);
-  assert.equal(api.core.RegionManager.getClipping(spawns.at(-1).x,spawns.at(-1).y,0,null),0,'the valley figure stands on clear cache floor');
-
-  custom.get('npc-dialogue:action')({ player, stepId: 'D1wXY6' });
+  // The seed's own teleport and the figure's talk: tests/quest-item-teleports.test.cjs.
+  attributes.set('quest.song_of_the_elves.valley-figure', true);
+  custom.get('npc-dialogue:action')({ player, stepId: 'D1wXY6', startedOn: player.getLocation() });
   assert.deepEqual([locations.at(-1).getX(), locations.at(-1).getY()], [2353, 3172]);
   assert.equal(attributes.get('quest.song_of_the_elves.valley-figure'), false);
 });
@@ -18408,7 +18403,7 @@ test('DT2 leaves shared Smith and Terry NPC conversations available outside thei
     const player={getAttribute:()=>stage,sendMessage(){throw Error('outside-scope DT2 dialogue');}};
     const smith=handlers.npcInteractions.get('Asgarnia Smith')['Talk-to'];
     const terry=handlers.npcInteractions.get('Terry Balando')['Talk-to'];
-    for (stage of [0,3,6,12]) assert.equal(smith({player}),false);
+    for (stage of [0,12]) assert.equal(smith({player}),false);
     for (stage of [0,12]) assert.equal(terry({player}),false);
     assert.deepEqual(played,[]);
     // During the quest after his first talk, Terry has his quest repeats (Wiki transcript).
@@ -18416,6 +18411,11 @@ test('DT2 leaves shared Smith and Terry NPC conversations available outside thei
     assert.equal(played.at(-1),'familiar-faces-talking-to-terry-balando-talking-to-terry-balando-again');
     stage=6; terry({player});
     assert.equal(played.at(-1),'familiar-faces-talking-to-terry-balando-talking-to-terry-balando-again-after-talking-to-dr-banikan');
+    // Smith keeps the talk he has after the vault until the first medallion is found (the transcript has no other).
+    for (stage of [3,6]) {
+      smith({player});
+      assert.equal(played.at(-1),'familiar-faces-talking-to-asgarnia-smith-after-inspecting-the-vault-talking-to-asgarnia-smith-again');
+    }
   } finally { runtime.startTranscript=original; }
 });
 
@@ -18848,7 +18848,7 @@ test('Night at the Theatre obtains and hands in the head once, and scopes shared
   // Timers run at once; the stepping-stone hops land the stand-in player on their tile.
   const core = { ...base.core, PrivateArea: class { enter(p) { p.area = this; } add() {} }, ObjectManager: { register() {} }, NpcDefinition: { forId: (id) => ({ getName: () => id === 10875 ? 'Mysterious Stranger' : 'Man' }) },
     TaskManager: { submit: (task) => task.run?.() }, CountdownTask: class { constructor(_p, _d, run) { this.run = run; } },
-    ForceMovementTask: class { constructor(p, _t, movement) { this.run = () => p.moveTo?.(movement.getStart().transform(movement.getEnd().getX(), movement.getEnd().getY(), 0)); } } };
+    ForceMovementTask: class { constructor(p, _t, movement) { this.run = () => this.execute(); this.execute = () => p.moveTo?.(movement.getStart().transform(movement.getEnd().getX(), movement.getEnd().getY(), 0)); } } };
   const api = new Proxy(base, { get(target, prop) {
     if (prop === 'core') return core;
     if (prop === 'onObjectInteraction') return (name, actions) => objects.set(name, actions);
@@ -21330,7 +21330,7 @@ test('DT2 Kasonde uses melee/ranged basics, healing, avoidable potions and pilla
     World:{getProcessCycle:()=>cycle,getAddNPCQueue:()=>[],getRemoveNPCQueue:()=>[]},
     Projectile:class{sendProjectile(){}static createProjectile(){return {sendProjectile(){}}}},
     // The barricade's exact move lands at once here; the real task moves over two ticks.
-    ForceMovementTask:class{constructor(player,ticks,movement){this.player=player;this.movement=movement;}},
+    ForceMovementTask:class{constructor(player,ticks,movement){this.player=player;this.movement=movement;}execute(){}},
     TaskManager:{...base.core.TaskManager,submit:task=>{if(!task.movement)return base.core.TaskManager.submit(task);const s=task.movement.getStart(),e=task.movement.getEnd();task.player.moveTo(new base.core.Location(s.getX()+e.getX(),s.getY()+e.getY(),s.getZ()));}},
     CombatFactory:{poisonEntity:(...a)=>venom.push(a)},CombatRange:{canReach:()=>lineOpen},PrayerHandler:{deactivatePrayer:(p,id)=>prayers.push(id)},
   };
@@ -22262,7 +22262,7 @@ test('Song of the Elves preparation earns its seed, elders and herb before the p
  try {
   require('../plugins/quests/quests/SongOfTheElves.Quest')(api);const quest=runtime.getRegisteredQuests().at(-1),I=api.core.ItemIdentifiers;
   const attrs=new Map([['quest.song_of_the_elves.stage',120]]),items=new Map([[I.CADANTINE_SEED,1],[I.SEED_DIBBER,1]]),bits=new Map();let at=new api.core.Location(2353,3172,0);
-  const player={getUsername:()=> 'PreparationTest',getAttribute:k=>attrs.get(k),setAttribute:(k,v)=>attrs.set(k,v),getLocation:()=>at,moveTo:l=>at=l,sendMessage(){},getInventory:()=>({getAmount:i=>items.get(i)||0,getFreeSlots:()=>10,adds:(i,n)=>items.set(i,(items.get(i)||0)+n),deleteNumber:(i,n)=>items.set(i,(items.get(i)||0)-n)}),getPacketSender:()=>new Proxy({sendVarbit:(i,v)=>bits.set(i,v)},{get:(o,k)=>o[k]??(()=>{})})};
+  const player={getUsername:()=> 'PreparationTest',getAttribute:k=>attrs.get(k),setAttribute:(k,v)=>attrs.set(k,v),getLocation:()=>at,moveTo:l=>at=l,sendMessage(){},getInventory:()=>({getAmount:i=>items.get(i)||0,getFreeSlots:()=>10,adds:(i,n)=>items.set(i,(items.get(i)||0)+n),deleteNumber:(i,n)=>items.set(i,(items.get(i)||0)-n)}),getPacketSender:()=>new Proxy({sendVarbit:(i,v)=>bits.set(i,v)},{get:(o,k)=>o[k]??(()=>{})})};freeToAct(player);
   const action=handlers.custom.get('npc-dialogue:action').find(h=>h.name==='onAction'),plant=handlers.itemOnObject.find(h=>h.name==='plantPreparationSeed');
   const seed={player,itemId:I.CADANTINE_SEED,location:{x:2321,y:3151,z:0}};plant(seed);assert.equal(items.get(I.CADANTINE_SEED),1,'Elena prepares the patch before consumption');
   const elenaSpawn=require('../data/definitions/npc-spawns.json').find(n=>n.id===3206 && n.x===2324 && n.y===3152);assert.equal(elenaSpawn?.wanderRadius,0,'the canonical pond NPC does not wander onto the outside wall');
@@ -22272,7 +22272,7 @@ test('Song of the Elves preparation earns its seed, elders and herb before the p
   const brief={player,text:'PreparationTest, myself and Baxtorian will continue to work on deciphering these clues. While we do, it would be of great help if you could find Lord Amlodd and Lady Trahaearn for us.'};line(brief);brief.after();assert.equal(bits.get(9016),80);
   action({player,stepId:'rlWDAM'});assert.equal(items.get(I.CRYSTAL_SEED_3),1);action({player,stepId:'eS601c'});assert.equal(items.get(I.CRYSTAL_SEED_3),0);assert.equal(items.get(I.CRYSTAL_SEED_5),1,'the Rub-enabled cache item is earned from Eluned');
   action({player,stepId:'ZYvQiu'});assert.equal(quest.getStage(player),120,'harvesting cannot jump to the dwarf-camp chapter');action({player,stepId:'0lNCRc'});assert.equal(items.get(I.ELDER_CADANTINE)||0,0,'both elders must return before harvesting');
-  action({player,stepId:'D1wXY6'});assert.equal(bits.get(9016),82);items.set(I.HAMMER,1);items.set(I.RUNITE_BAR,1);action({player,kind:'message',stepId:'ITn7ep'});action({player,kind:'message',stepId:'ITn7ep'});assert.equal(items.get(I.HAMMER),1,'repair retains the tool');assert.equal(items.get(I.RUNITE_BAR),0,'the repair is retained across interrupted dialogue and consumes one bar');assert.equal(attrs.get('song-of-the-elves:trahaearn-repaired'),true);const crevice=handlers.namedObjects.find(h=>h.target==='Crevice').actions.Enter;crevice({player,option:'enter',definition:{getInteractions:()=>['Enter']},clickType:1,location:{x:2341,y:9616,z:0}});assert.deepEqual([at.getX(),at.getY()],[2334,9573],'the real object click payload enters the repaired crevice');at=new api.core.Location(2334,9573,0);action({player,stepId:'EMxiFg'});assert.equal(bits.get(9016),84);assert.deepEqual([at.getX(),at.getY()],[2334,9573],'Trahaearn departs without teleporting the player');action({player,stepId:'0lNCRc'});assert.equal(items.get(I.ELDER_CADANTINE),1);assert.equal(bits.get(9016),86);
+  at=new api.core.Location(3050,4485,0);action({player,stepId:'D1wXY6',startedOn:at});assert.equal(bits.get(9016),82);items.set(I.HAMMER,1);items.set(I.RUNITE_BAR,1);action({player,kind:'message',stepId:'ITn7ep'});action({player,kind:'message',stepId:'ITn7ep'});assert.equal(items.get(I.HAMMER),1,'repair retains the tool');assert.equal(items.get(I.RUNITE_BAR),0,'the repair is retained across interrupted dialogue and consumes one bar');assert.equal(attrs.get('song-of-the-elves:trahaearn-repaired'),true);const crevice=handlers.namedObjects.find(h=>h.target==='Crevice').actions.Enter;crevice({player,option:'enter',definition:{getInteractions:()=>['Enter']},clickType:1,location:{x:2341,y:9616,z:0}});assert.deepEqual([at.getX(),at.getY()],[2334,9573],'the real object click payload enters the repaired crevice');at=new api.core.Location(2334,9573,0);action({player,stepId:'EMxiFg'});assert.equal(bits.get(9016),84);assert.deepEqual([at.getX(),at.getY()],[2334,9573],'Trahaearn departs without teleporting the player');action({player,stepId:'0lNCRc'});assert.equal(items.get(I.ELDER_CADANTINE),1);assert.equal(bits.get(9016),86);
   action({player,stepId:'eOtNFO'});assert.equal(bits.get(9016),86,'the potion must exist before handing it over');items.set(I.INVERSION_POTION,1);action({player,stepId:'eOtNFO'});assert.equal(items.get(I.INVERSION_POTION),0);assert.equal(quest.getStage(player),120,'the meeting opening does not skip its dialogue');action({player,stepId:'_2-0Qk'});assert.equal(quest.getStage(player),130);assert.equal(quest.varbitValue(130,player),90);
  }finally{runtime.startTranscript=original;}
 });

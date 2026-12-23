@@ -1,5 +1,6 @@
 /** Surok's capture, the one-use exchange teleport, and Lucien's ambush. */
 const {closeSideTabs,reopenSideTabs,holdSceneClicks}=require('../QuestScenes');
+const {talkMaySetOff}=require('../../world/LastClick');
 module.exports=function registerAlliance({api,quest,stage,advance,held,give,play}){
  const {Area,PrivateArea,Boundary,Location,Item,Spell,MagicSpellbook,Bank}=api.core;
  const GROUP=[13540,13543,13511],SILIF=13519,SUROK=13548,STRANGE_ORB=29535,ROBES=[29566,29568,29570];
@@ -36,20 +37,24 @@ module.exports=function registerAlliance({api,quest,stage,advance,held,give,play
  }
  function swap(p){if(stage(p)!==620)return;if(!dressed(p)){p.sendMessage('Put on the Dark Squall robes before exchanging places with Surok.');return;}advance(p,630);p.getCombat().reset();p.moveTo(new Location(4136,4849,2));p.sendMessage('Akrisae swaps your location with Surok’s.');}
  function cell({player:p,objectId,definition}){if((definition?.id??objectId)!==CELL||stage(p)!==620)return false;play(p,13543,'the-dark-squall-talking-to-akrisae-again');return true;}
- function action({player:p,stepId,npcId}){if(stepId==='h_h2X8'&&npcId===SILIF&&stage(p)>=900&&atCastle(p))reclaimRobes(p);if(stepId==='Wfq-j9')swap(p);if(stepId==='MvBtiO'&&scenes.has(p)){const f=scenes.get(p);for(const n of f.cast)if([13618,13622,13559,13613,13616,13564].includes(n.getId()))api.removeNpc(n);}
+ function action(event){const {player:p,stepId,npcId}=event;if(stepId==='h_h2X8'&&npcId===SILIF&&stage(p)>=900&&atCastle(p))reclaimRobes(p);if(stepId==='Wfq-j9'&&talkMaySetOff(event))swap(p);if(stepId==='MvBtiO'&&scenes.has(p)){const f=scenes.get(p);for(const n of f.cast)if([13618,13622,13559,13613,13616,13564].includes(n.getId()))api.removeNpc(n);}
   if(stepId==='MWB2tX'&&scenes.has(p)){advance(p,650);scenes.get(p).leave(p,false);p.moveTo(new Location(...ROOF));}}
  function ladder({player:p,objectId,definition}){const n=definition?.id??objectId;if(stage(p)<630||stage(p)>=700||![LADDER,LADDER_TOP].includes(n))return false;p.moveTo(new Location(4142,4854,n===LADDER?2:1));return true;}
  class TeleorbRunes extends Spell{
   spellId(){return -1;}levelRequired(){return 0;}itemsRequired(){return [new Item(563,1),new Item(560,1)];}equipmentRequired(){return [];}startCast(){}baseExperience(){return 0;}
   getSpellbook(){return this.book;}
+  ready(p){this.book=p.getSpellbook();return this.canCast(p,false);}
   cast(p){this.book=p.getSpellbook();return this.canCast(p,true);}
  }
  const runes=new TeleorbRunes();
+ /** The orb is a standard teleport, landing west of the camp (rev 226 6311-6315, rev 233 209-213). */
  function orb(e){
   const p=e.player;if(e.itemId!==STRANGE_ORB||String(e.option).toLowerCase()!=='activate'||stage(p)<630)return;e.handled=true;
   const l=p.getLocation();if(l.getZ()!==2||l.getX()<4135||l.getX()>4138||l.getY()<4848||l.getY()>4851){p.sendMessage('The strange teleorb must be activated in the centre of Surok’s room.');return;}
   if(!dressed(p)){p.sendMessage('Keep your Dark Squall disguise on before seeking Lucien.');return;}
-  if(!runes.cast(p))return;p.getCombat().reset();p.moveTo(new Location(2941,3820,0));p.sendMessage('The strange teleorb transports you to Lucien’s camp.');
+  const {TeleportHandler,TeleportType}=api.core,camp=new Location(2927,3803,0);
+  if(!runes.ready(p)||!TeleportHandler.checkReqs(p,camp))return;
+  TeleportHandler.confirm(p,camp,()=>{if(runes.cast(p))TeleportHandler.teleport(p,camp,TeleportType.NORMAL,false);},20,{item:STRANGE_ORB});
  }
  class LucienScene extends PrivateArea{
   constructor(p){super([new Boundary(2938,2970,3800,3835,0),new Boundary(2938,2970,3800,3835,1)]);this.player=p;this.cast=[];}

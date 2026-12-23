@@ -18,6 +18,7 @@ const Combat = require("./Combat.GodWars");
 const CombatAchievements = require("./CombatAchievements.GodWars");
 const Rules = require("./Rules.GodWars");
 const ObstacleRunner = require("../../skills/agility/ObstacleRunner.Agility");
+const { died } = require("../../world/Landing");
 
 const TROLL_STRONGHOLD_STAGE_ATTRIBUTE = "quest.troll_stronghold.stage";
 const OVERLAY_ATMOSPHERE_UID = (161 << 16) | 1;
@@ -247,14 +248,14 @@ function climbDown({ player }) {
   player.getPacketSender().sendTypedMessage(Common.core.ChatType.SPAM, "You climb down the rope.");
   player.performAnimation(new Common.core.Animation(entrance.climbAnim));
   player.getMovementQueue().reset();
-  Common.later(1, () => player.isRegistered() && player.moveTo(Common.toLocation(entrance.landing)));
+  Common.later(1, () => player.isRegistered() && !died(player) && player.moveTo(Common.toLocation(entrance.landing)));
   return true;
 }
 
 function climbUp({ player }) {
   const { entrance } = Common.data;
   player.performAnimation(new Common.core.Animation(entrance.climbAnim));
-  Common.later(1, () => player.isRegistered() && player.moveTo(Common.toLocation(entrance.surface)));
+  Common.later(1, () => player.isRegistered() && !died(player) && player.moveTo(Common.toLocation(entrance.surface)));
   return true;
 }
 

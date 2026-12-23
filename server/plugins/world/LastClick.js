@@ -27,11 +27,11 @@ function stillOn(player, from, reach) {
 
 /**
  * For a talk, beside its `npc`, or on or next to the tile it began on (`from`): he may wander off while the player reads.
- * For a menu without an NPC, on the tile it was opened on (`from`). Anywhere without either.
+ * For a menu, or a talk nobody stands by, on the tile it was opened on (`from`). One of them is needed: nobody is there without.
  */
 function stillThere(player, { npc = null, from = null }) {
-  const there = npc ? npc.isRegistered() && (stillWith(player, npc) || (from !== null && stillOn(player, from, 1)))
-    : from === null || stillOn(player, from, 0);
+  const there = npc ? npc.isRegistered() && (stillWith(player, npc) || (from && stillOn(player, from, 1)))
+    : from && stillOn(player, from, 0);
   if (there) return true;
   player.sendMessage("I can't reach that!");
   return false;
@@ -52,8 +52,8 @@ function maySetOff(player, { npc = null, from = null, menu = null } = {}) {
   return false;
 }
 
-/** Where a dialogue event's talk is had: its NPC, and the tile it began on. */
-const placeOf = (event) => (event.npc ? { npc: event.npc, from: event.startedOn } : {});
+/** Where a dialogue event's talk is had: its NPC (none where a quest or a loc speaks for one), and the tile it began on. */
+const placeOf = (event) => ({ npc: event.npc, from: event.startedOn });
 
 /** {@link maySetOff} for a transcript's travel step ("npc-dialogue:action"): the talk ends there when the trip doesn't go. */
 function talkMaySetOff(event, place = placeOf(event)) {

@@ -36,6 +36,7 @@ function restoreSphinxGeneralTopic(steps, general) {
 module.exports = function registerDragonSlayerII(api) {
   const { Skill, Location, Boundary, PrivateArea, TemplatedInstanceArea, GameObject, ObjectManager, NPC, World, PrayerHandler, HitDamage, HitMask, Animation, Projectile, ItemIdentifiers: I, NpcIdentifiers: N, ObjectIdentifiers: O } = api.core;
   const { registerQuest, startTranscript } = require("../QuestRuntime");
+  const { talkMaySetOff, tileOf } = require("../../world/LastClick");
   const PAGE = "Dragon Slayer II";
   // The Lunar Isle ceremonial brazier is a cache multiloc with no generated
   // ObjectIdentifiers member; 17025 is the base id at (2072, 3911).
@@ -948,7 +949,7 @@ module.exports = function registerDragonSlayerII(api) {
     if (objectId === O.ROWBOAT_13 || visibleObjectId === O.ROWBOAT_13) {
       if (location.x !== LITHKREN_ROWBOAT_TILE.x || location.y !== LITHKREN_ROWBOAT_TILE.y || location.z !== 0) return false;
       if (stage(p) < S.TO_LITHKREN || (!p.getAttribute(ATTR_ROWBOAT_BUILT) && stage(p) < S.COMPLETE)) return false;
-      api.emitCustomEvent("ferries:travel", { player: p, route: "lithkren-back" });
+      api.emitCustomEvent("ferries:travel", { player: p, from: tileOf(p), route: "lithkren-back" });
       return true;
     }
     if (![29916, O.ROWBOAT_SPACE, O.ROWBOAT_14].includes(objectId)
@@ -958,7 +959,7 @@ module.exports = function registerDragonSlayerII(api) {
     // After the quest the built rowboat still crosses to Lithkren's shore.
     if (stage(p) >= S.COMPLETE) {
       if (!travelOption) return false;
-      api.emitCustomEvent("ferries:travel", { player: p, route: "lithkren" });
+      api.emitCustomEvent("ferries:travel", { player: p, from: tileOf(p), route: "lithkren" });
       return true;
     }
     if (travelOption) {
@@ -996,8 +997,10 @@ module.exports = function registerDragonSlayerII(api) {
     p.sendMessage("You row across to Lithkren and step ashore near the ancient fortress.");
     return true;
   }
-  function onLithkrenDialogueAction({ player: p, stepId }) {
+  function onLithkrenDialogueAction(event) {
+    const { player: p, stepId } = event;
     if (stepId !== "wKz-eF" || !p.getAttribute(ATTR_ROWBOAT_BUILT) || stage(p) < S.TO_LITHKREN || stage(p) >= S.COMPLETE) return;
+    if (!talkMaySetOff(event)) return;
     p.moveTo(LITHKREN_LANDING);
     p.setAttribute(ATTR_LITHKREN_ARRIVED, true);
     p.setAttribute(ATTR_LITHKREN_NATIVE_STAGE, 70);
@@ -2788,11 +2791,16 @@ module.exports = function registerDragonSlayerII(api) {
   function makeInertLocatorOrb({ player: p, usedItemId, usedWithItemId }) {
     const pair = [usedItemId, usedWithItemId];
     if (stage(p) < S.KEYS || stage(p) > S.FORGE || (Number(p.getAttribute(ATTR_MORYTANIA)) || 0) < 4 || !pair.includes(I.GLASSBLOWING_PIPE) || !pair.includes(I.DRAGONSTONE)) return false;
-    if (!has(p, I.CHISEL)) return p.sendMessage("You need a chisel to cut the dragonstone.");
-    if (!has(p, I.MOLTEN_GLASS, 2)) return p.sendMessage("You need two molten glass to make a locator orb.");
+    if (!has(p, I.CHISEL)) { p.sendMessage("You need a chisel to cut the dragonstone."); return true; }
+    if (!has(p, I.MOLTEN_GLASS, 2)) { p.sendMessage("You need two molten glass to make a locator orb."); return true; }
     remove(p, I.DRAGONSTONE); remove(p, I.MOLTEN_GLASS, 2); give(p, I.INERT_LOCATOR_ORB);
     p.sendMessage("You use the pipe and molten glass to encase the dragonstone in an inert locator orb.");
     return true;
+  }
+  function useItemOnItem(event) {
+    const handled = itemOnItem(event) || makeInertLocatorOrb(event);
+    if (handled === true) event.handled = true;
+    return handled;
   }
   function finishLocatorOrb({ player: p, npcId }) {
     if (stage(p) < S.KEYS || stage(p) > S.FORGE || !has(p, I.INERT_LOCATOR_ORB)) return;
@@ -3037,8 +3045,7 @@ module.exports = function registerDragonSlayerII(api) {
   api.onItemOnObject(placeCryptBust, { noted: false });
   api.onNpcHitModify(protectForgeHead);
   api.onCustomEvent("magic:hit-effects", kindleDragonForge);
-  api.onItemOnItem(itemOnItem);
-  api.onItemOnItem(makeInertLocatorOrb);
+  api.onItemOnItem(useItemOnItem);
   api.onItemAction("Locator orb", { Feel: feelLocatorOrb });
   api.onItemAction("Aivas' diary", { Read: readAivasDiary });
   api.onItemAction("Ancient diary", { Read: readAncientDiary });

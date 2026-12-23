@@ -13,6 +13,7 @@ const { Equipment } = require("../../src/main/typescript/elvarg/game/model/conta
 // the fade, then three ticks later "You board the ship and sail to Brimhaven." and the move onto the
 // ship's deck (2775,3233,1). Ardougne lands on its ship's deck too (2683,3263,1). The other boarding
 // lines are the transcript's; Rimmington's deck tile isn't known, so it still lands on the dock.
+const { tileOf } = require("./LastClick");
 const FERRY_ROUTES = require("./data/ferries.json").routes;
 const DIALOGUES = require("../../data/definitions/npc-dialogues.json");
 
@@ -65,7 +66,7 @@ function sail(player, port, fare) {
   if (!api.core.TeleportHandler.checkReqs(player, new api.core.Location(...FERRY_ROUTES[port.route].to))) {
     return;
   }
-  const voyage = { player, route: port.route, handled: false };
+  const voyage = { player, from: tileOf(player), route: port.route, handled: false };
   api.emitCustomEvent("ferries:travel", voyage);
   if (!voyage.handled) return;
   if (fare <= 0) return;

@@ -634,8 +634,10 @@ function dropOnDeath(event) {
   if (killer && killer !== player) {
     pendingDeaths.set(player, { items: bagItems(event.item), location: event.location, area: event.area });
   } else {
+    // The Revenant Caves' death to no player loses them as one to a player does: food and potions are destroyed.
+    const pvp = PlayerDeathTask.costsAsPvp(player, killer);
     for (const { id, amount, meta } of bagItems(event.item)) {
-      if (!PlayerDeathTask.allowsLoot(player, killer, id)) continue;
+      if ((pvp && isSupply(id)) || !PlayerDeathTask.allowsLoot(player, killer, id)) continue;
       const item = new Item(id, amount, meta);
       fromBag.add(item);
       event.extraDrops.push(item);

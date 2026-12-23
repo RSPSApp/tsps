@@ -21,6 +21,7 @@
  * Wiki: https://oldschool.runescape.wiki/w/Speartrap, https://oldschool.runescape.wiki/w/Tomb_Door
  */
 
+const { landing } = require("../../world/Landing");
 const Common = require("./Common.PyramidPlunder");
 
 const TRAP_XP = 10;
@@ -122,8 +123,8 @@ function walkAcross(player, run) {
   const steps = Math.max(Math.abs(dx), Math.abs(dy));
   const direction = dy > 0 ? 0 : dx > 0 ? 1 : dy < 0 ? 2 : 3;
   player.getMovementQueue().reset?.();
-  TaskManager.submit(new ForceMovementTask(player, Math.max(1, steps),
-    new ForceMovement(new Location(at.getX(), at.getY(), at.getZ()), new Location(dx, dy), 0, 30 * steps, direction, Common.ids().anim.walk)));
+  TaskManager.submit(landing(new ForceMovementTask(player, Math.max(1, steps),
+    new ForceMovement(new Location(at.getX(), at.getY(), at.getZ()), new Location(dx, dy), 0, 30 * steps, direction, Common.ids().anim.walk)), player));
 }
 
 // --- Tomb doors

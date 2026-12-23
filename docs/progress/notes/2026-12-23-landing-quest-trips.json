@@ -1,0 +1,12 @@
+{
+  "item": "World, NPCs & transport/Object interactions",
+  "note": "2026-12-23, branch fix/transport-deaths-3: the same for the ways into the Nightmare's and Phosani's dreams and the Colosseum's arena, the portals of the Guardians of the Rift, the way to Shantay's jails and the trips of nine quests; a death on the way out of a dream is the dream's own. Verified by server/tests/quest-trip-deaths.test.cjs and server/tests/transport-last-clicks.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/bosses/nightmare/Dream.Nightmare.js",
+    "server/plugins/minigames/guardiansoftherift/Portals.GuardiansOfTheRift.js",
+    "server/plugins/quests/hallowvale/Boat.DarknessOfHallowvale.js",
+    "server/plugins/quests/monkeymadnessi/Scenes.MonkeyMadnessI.js",
+    "server/plugins/quests/grandtree/Scenes.GrandTree.js",
+    "server/tests/quest-trip-deaths.test.cjs"
+  ]
+}

@@ -13,6 +13,7 @@
  * click (busy), and a player no longer at the door or in a run places nothing. Facts in
  * docs/rogues-den.md.
  */
+const { died } = require("../../world/Landing");
 const Common = require("./Common.RoguesDen");
 const Run = require("./Run.RoguesDen");
 const Interactions = require("./Interactions.RoguesDen");
@@ -134,7 +135,7 @@ function placeTile(event) {
       }
       // The step, as Interactions.moveThrough does it, but behind the same door/run check.
       this.stop();
-      player.moveTo(to);
+      if (!died(player)) player.moveTo(to);
     }
     stop() {
       super.stop();

@@ -1,0 +1,5 @@
+{
+  "item": "Quests/Tale of the Righteous",
+  "note": "2026-12-23, branch fix/tale-of-the-righteous-rest-rsprox-parity: nine stages come with the line live has them on, not as the talk opens: the start (with its \"You've started a new quest\" message), Pagida's offer (varbit 6358 = 3, never 2), Phileas's and Lord Shiro Shayzien's orders, Duffy's crevice, the altar, Duffy and Gnosi in the cave, and the parcel. Public rsprox.com recordings 44d8e050b28d435994838b4c3f8d6dbf and 4489e72b748545f59b1bfe4957adf49f; ticks in docs/quests/tale-of-the-righteous/README.md. Verified by server/tests/tale-of-the-righteous-stages.test.cjs and qh728-q111.test.cjs. Task statuses are unchanged.",
+  "implementedIn": ["server/tests/tale-of-the-righteous-stages.test.cjs"]
+}

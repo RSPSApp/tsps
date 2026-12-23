@@ -18,10 +18,15 @@
  * Two places handle the page as dumped before osrsreboxed-db corrected it: the bartender's repeat
  * and the end of the longbow hand-in, whose "above" and "below" jumps led nowhere.
  */
+
+const { died } = require("../../world/Landing");
+
 module.exports = function registerShadowsOfCustodiaQuest(api) {
   const { Animation, ItemIdentifiers, Location, NpcIdentifiers, ObjectIdentifiers, Skill } = api.core;
   const { registerQuest, refreshQuestList, startTranscript, loadTranscripts, questStartMessage } = require("../QuestRuntime");
   const { createQuestScenes } = require("../QuestScenes");
+  const { talkMaySetOff } = require("../../world/LastClick");
+  const { onTheWay } = require("../../world/Landing");
 
   const PAGE = "Shadows of Custodia";
   const START_HOOK = "quest:shadows-of-custodia:start";
@@ -416,9 +421,6 @@ module.exports = function registerShadowsOfCustodiaQuest(api) {
     return true;
   }
 
-  const longbowCaseUnderReinforced = () =>
-    JSON.stringify(dumped("helping-around-town-talking-to-aemilia-or-francis")).includes('"1588Np"');
-
   // ==========================================================================
   // The Wiki's prose conditions
   // ==========================================================================
@@ -445,14 +447,12 @@ module.exports = function registerShadowsOfCustodiaQuest(api) {
       case "VUkRy-": return stage < STAGE.FABRIC_FOUND; // parents: the fabric
       case "JAMzez": return stage >= STAGE.FABRIC_FOUND && held(player, WET_FABRIC_SCRAP_ITEM_ID);
       case "3Zcn7L": return stage >= STAGE.FABRIC_FOUND && !held(player, WET_FABRIC_SCRAP_ITEM_ID);
-      // "You're back. How's it going?". The longbow case for a reinforced wall is 1588Np under
-      // SVrFyl; older dumps nest it (WTjypu) under "not reinforced", which then answers for it.
-      case "SVrFyl": return wall && !tasksDone && (bows === 0 || longbowCaseUnderReinforced());
-      case "YHJ4xt": return (!wall && bows === 0) || (wall && bows > 0 && !tasksDone && !longbowCaseUnderReinforced());
+      // "You're back. How's it going?".
+      case "SVrFyl": return wall && !tasksDone;
+      case "YHJ4xt": return !wall && bows === 0;
       case "nKSjoK":
       case "Qf3QS8": return bows === 0;
-      case "1588Np":
-      case "WTjypu": return bows > 0;
+      case "1588Np": return bows > 0;
       case "1fB80N": return false; // repeats "not reinforced"; its longbow case is missing from the Wiki
       case "ozNjKq": return tasksDone;
       case "Y078tl": // the hand-in's two endings
@@ -602,10 +602,12 @@ module.exports = function registerShadowsOfCustodiaQuest(api) {
         Scenes.later(player, 1, () => confirmDestroy(player));
         return;
       case "I09FpK": // "You take the two boys back to Auburnvale."
+        if (!talkMaySetOff(event)) return;
         event.box = { statement: true, holdTicks: RETURN_BOX_TICKS };
         carryHome(player, BOYS_LANDING, STAGE.BOYS_RETURNED);
         return;
       case "d0esGd": // "You take Antos back to Auburnvale."
+        if (!talkMaySetOff(event)) return;
         event.box = { statement: true, holdTicks: RETURN_BOX_TICKS };
         carryHome(player, ARIADNA_LANDING, STAGE.ANTOS_RETURNED);
         return;
@@ -649,13 +651,16 @@ module.exports = function registerShadowsOfCustodiaQuest(api) {
 
   /** The fade home: moved two ticks after the black screen, as the box gains its continue. */
   function carryHome(player, landing, stage) {
+    const aboard = onTheWay(player);
     Scenes.controls(player, true);
     Scenes.fade(player, true);
     Scenes.later(player, 3, () => {
-      Scenes.end(player, false);
-      player.moveTo(new Location(...landing));
-      advance(player, stage);
-      Scenes.controls(player, true);
+      if (aboard()) {
+        Scenes.end(player, false);
+        player.moveTo(new Location(...landing));
+        advance(player, stage);
+        Scenes.controls(player, true);
+      }
       Scenes.later(player, 1, () => {
         Scenes.fade(player, false);
         Scenes.controls(player, false);
@@ -815,9 +820,11 @@ module.exports = function registerShadowsOfCustodiaQuest(api) {
       Scenes.later(player, 1, () => Scenes.controls(player, true));
       Scenes.later(player, 2, () => {
         player.performAnimation(Animation.DEFAULT_RESET_ANIMATION);
-        if (boysVisit || antosVisit) openDen(player, antosVisit);
-        else player.moveTo(new Location(...DEN_LANDING));
-        if (boysVisit) advance(player, STAGE.DEN);
+        if (!died(player)) {
+          if (boysVisit || antosVisit) openDen(player, antosVisit);
+          else player.moveTo(new Location(...DEN_LANDING));
+          if (boysVisit) advance(player, STAGE.DEN);
+        }
         Scenes.later(player, boysVisit || antosVisit ? 2 : 1, () => {
           entering.delete(player);
           Scenes.fade(player, false);

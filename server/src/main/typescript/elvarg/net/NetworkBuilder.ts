@@ -909,6 +909,12 @@ export class ClientConnection {
       if (!turn && Server.isShuttingDown() && !SHUTDOWN_PACKETS.has(packet.type)) continue;
       if (this.player) LunarSpells.expireSpellbookSwap(this.player);
       if (this.player && !NON_INPUT_PACKETS.has(packet.type)) this.player.lastInputCycle = World.getProcessCycle();
+      if (this.player && PluginManager.hasCustomEventListeners("player:input")) {
+        // "player:input" { player, packet, handled }: every packet of a player in the world, before anything acts on it.
+        const input = { player: this.player, packet, handled: false };
+        PluginManager.emitCustomEvent("player:input", input);
+        if (input.handled) continue;
+      }
       if (this.player && worldInteraction) {
         if (inventoryTarget && !this.heldInventoryTargetIsCurrent(this.player, packet)) continue;
         if (this.player.getCombat().isAnimationStalled()) {
@@ -1100,7 +1106,7 @@ export class ClientConnection {
           if (this.player) {
             const target = packet.target;
             if (target.kind === "inventory") {
-              UseItemPacketListener.itemOnItem(this.player, packet.slot, target.slot);
+              UseItemPacketListener.itemOnItem(this.player, packet.slot, target.slot, packet.itemId, target.itemId);
             } else if (target.kind === "npc") {
               UseItemPacketListener.itemOnNpc(this.player, 3214, target.id, packet.itemId, packet.slot);
             } else if (target.kind === "player") {

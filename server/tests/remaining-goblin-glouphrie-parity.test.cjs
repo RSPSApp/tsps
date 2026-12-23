@@ -254,6 +254,7 @@ function player(overrides = {}) {
     size() { return movementQueue.points.length; },
     reset() { movementQueue.points.length = 0; return movementQueue; },
     setBlockMovement(value) { p.blocked = value; return movementQueue; },
+    getBlockMovementGeneration: () => 0,
     addSteps(step) { movementQueue.points.length = 0; p.moveTo(step); return movementQueue; },
   };
   const p = {
@@ -287,6 +288,8 @@ function player(overrides = {}) {
       },
     }),
     getEquipment: () => ({ getItems: () => equipment, get: () => null }),
+    getCombat: () => ({ reset: noop }),
+    getHitpoints: () => 10,
     getMovementQueue: () => movementQueue,
     setUntargetable: (value) => { p.untargetable = value; },
     setNpcTransformationId: (id) => { p.transformId = id; },

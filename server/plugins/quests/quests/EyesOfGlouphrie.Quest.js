@@ -37,7 +37,7 @@
  *   Brimstail-kills-his-creature case and the Wiki's last creature at the entrance are
  *   not simulated.
  * - cutscene stage directions (camera, maps, flashbacks) are chatbox text only, but for the
- *   sabotage (docs/quests/eyes-of-glouphrie-sabotage.md).
+ *   sabotage and the machine's start (docs/quests/eyes-of-glouphrie-sabotage.md, -activation.md).
  * - while this quest is in progress Hazelmere plays its variants; the shared Grand Tree
  *   dialogue resumes when it is not (Grand Tree registers after this quest).
  * - pre-sabotage machine clicks and the interface-less puzzle steps answer with short
@@ -56,6 +56,7 @@ const { createCreatures, CUTE, EVIL, GONE } = require("../eyesofglouphrie/Creatu
  */
 const CHATHEADS = require("../data/eyes-of-glouphrie-chatheads.json");
 const { createSabotage } = require("../eyesofglouphrie/Sabotage.EyesOfGlouphrie");
+const { createActivation } = require("../eyesofglouphrie/Activation.EyesOfGlouphrie");
 
 module.exports = function registerEyesOfGlouphrieQuest(api) {
   const {
@@ -194,7 +195,6 @@ module.exports = function registerEyesOfGlouphrieQuest(api) {
   const TRANSCRIPT_WRONG_UNLOCK = "the-anti-illusion-machine-using-the-machine-attempting-to-unlock-the-machine-without-the-correct-disc";
   const TRANSCRIPT_UNLOCKED_PANEL = "the-anti-illusion-machine-using-the-machine-unlocking-the-machine-s-front-panel";
   const TRANSCRIPT_EXCHANGER_NO_DISC = "the-anti-illusion-machine-using-the-machine-attempting-to-accept-an-exchange-without-a-disc-in-the-exchanger";
-  const TRANSCRIPT_ACTIVATION = "the-anti-illusion-machine-unlocking-the-machine";
   const TRANSCRIPT_ALL_SPIES_DEAD = "assassination-killing-all-evil-creatures";
 
   /**
@@ -213,6 +213,10 @@ module.exports = function registerEyesOfGlouphrieQuest(api) {
   const GRIND_SOUND = 2608; // grind
   const MIX_SOUND = 2611; // vial_mix
 
+  const VARBIT_IZZIE = 2504; // eyeglo_killed_eye_1: 0 cute, 1 evil, 2 gone
+  const PROGRESS_STARTING = 35; // eyeglo_quest while the machine starts; it is 36 once the scene is over
+  const MACHINE_STARTS = "The machine is now fully operational. Congratulations!";
+
   let quest;
   const repair = createRepair(api.core, { begins: REPAIR_BEGINS, fixed: REPAIR_FIXED, finish: finishRepair });
   const sabotage = createSabotage(api, {
@@ -220,6 +224,7 @@ module.exports = function registerEyesOfGlouphrieQuest(api) {
     finish: (player) => quest.setStage(player, STAGE_SABOTAGED),
     cut: (player) => syncMachineState(player),
   });
+  const activation = createActivation(api, { reveals: showIzzie, finish: machineStarted, cut: machineStarted });
   // Cache 2757: the side layer is populated by interface_inv_init (149).
   const EXCHANGER_INTERFACE = 111, LOCK_INTERFACE = 145, MACHINE_INTERFACE = 189, DISC_SIDE_INTERFACE = 185;
   const EXCHANGE_INPUT_INVENTORY = 438, EXCHANGE_OUTPUT_INVENTORY = 439;
@@ -1116,7 +1121,19 @@ module.exports = function registerEyesOfGlouphrieQuest(api) {
   function activateMachine(player) {
     if (quest.getStage(player) < STAGE_PANEL_UNLOCKED) return;
     quest.setStage(player, STAGE_OPERATIONAL);
-    playVariant(player, BRIMSTAIL_SPAWN_NPC_ID, TRANSCRIPT_ACTIVATION);
+    player.sendMessage(MACHINE_STARTS);
+    player.getPacketSender().sendVarbit(VARBIT_EYEGLO_QUEST, PROGRESS_STARTING).sendVarbit(VARBIT_IZZIE, 0);
+    activation.play(player);
+  }
+
+  function showIzzie(player) {
+    player.getPacketSender().sendVarbit(VARBIT_IZZIE, 1);
+  }
+
+  /** The scene is over, seen or not: the discs are paid and the machine works from the moment it starts. */
+  function machineStarted(player) {
+    showIzzie(player);
+    player.getPacketSender().sendVarbit(VARBIT_EYEGLO_QUEST, nativeProgress(quest.getStage(player), player));
   }
 
   /**

@@ -830,6 +830,7 @@ This table lists bundled plugins that have a description. The world config page 
 | `ChuggingBarrel` | ChuggingBarrel | items | yes | Chugging barrel: assemble and dismantle it, store five potions at 100 doses each, and drink one dose of every potion in one click. (members only) |
 | `CircletOfWater` | CircletOfWater | items | yes | Circlet of water: charged with water runes up to 500,000 charges, uncharge, and stands in for drinks against desert heat. (members only) |
 | `CombinationRunes` | CombinationRunes | items | yes | Counts combination runes (mist, dust, mud, smoke, steam, lava) and aether runes as both of their runes in spell costs, spent before plain runes. (members only) |
+| `CosmeticWeapons` | CosmeticWeapons | items | yes | Weapons with an ornament kit, dye or paint fight as their plain weapon does: the same special attack, cost and weapon profile. |
 | `CrystalArmour` | CrystalArmour | items | yes | Crystal armour in every colour: boosts crystal bow and Faerdhinen accuracy and damage (melee and powered staves too with the crystal blessing), loses charges when hit, takes shards and reverts to seeds. (members only) |
 | `CrystalBowAndShield` | CrystalBowAndShield | items | yes | Crystal bow and crystal shield charges: Check, one charge per bow shot and per hit the shield takes, crystal shards up to 20,000, and the inactive form when empty. (members only) |
 | `CrystalHalberd` | CrystalHalberd | items | yes | Crystal halberd: starts with 2,500 charges, loses one per hit, takes crystal shards up to 20,000 and goes inactive at zero. (members only) |
@@ -1069,6 +1070,7 @@ This table lists bundled plugins that have a description. The world config page 
 | `Alpaca` | Alpaca | npcs | yes | Lets players shear Varlamore's alpacas for wool with shears, as captured: the sheared alpaca grows its wool back 50 ticks later. (members only) |
 | `Amrod` | Amrod | npcs | yes | Amrod exchanges unnoted crystal seeds for crystal shards in Prifddinas. (members only) |
 | `Apothecary` | Apothecary | npcs | yes | Gives the Varrock Apothecary's Potions interface: strength, energy and antipoison potions made from the player's own ingredients, feeding the Varrock diary. Half the time he gives a free potion to a player who asks. |
+| `AraneiBuckets` | AraneiBuckets | npcs | yes | The Aranei bucket dealers on Vampyrium: free buckets with Take and Take-many after a first talk. (members only) |
 | `AraneiRescue` | AraneiRescue | npcs | yes | The Aranei scout attacked by three Sanguidae in Sotfa Forest; saving him unlocks the scouts' trips across Vampyrium. (members only) |
 | `Asyff` | Asyff | npcs | yes | Adds Asyff and Pellem's Custom Fur Clothing: the Wiki's kebbit, camo, Larupia, Graahk and Kyatt sets, gloves and capes for their fur and coin fees. (members only) |
 | `BanditInsults` | BanditInsults | npcs | yes | Desert bandits attack and shout at players wearing Saradomin or Zamorak items. (members only) |

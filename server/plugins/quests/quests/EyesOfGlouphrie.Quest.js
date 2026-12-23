@@ -36,7 +36,8 @@
  * - the six creatures follow docs/quests/eyes-of-glouphrie-creatures.md; the
  *   Brimstail-kills-his-creature case and the Wiki's last creature at the entrance are
  *   not simulated.
- * - cutscene stage directions (camera, maps, flashbacks) are chatbox text only.
+ * - cutscene stage directions (camera, maps, flashbacks) are chatbox text only, but for the
+ *   sabotage (docs/quests/eyes-of-glouphrie-sabotage.md).
  * - while this quest is in progress Hazelmere plays its variants; the shared Grand Tree
  *   dialogue resumes when it is not (Grand Tree registers after this quest).
  * - pre-sabotage machine clicks and the interface-less puzzle steps answer with short
@@ -54,6 +55,7 @@ const { createCreatures, CUTE, EVIL, GONE } = require("../eyesofglouphrie/Creatu
  * rsprox.com recordings, which agree on every line they share (docs/quests/eyes-of-glouphrie-chat-heads.md).
  */
 const CHATHEADS = require("../data/eyes-of-glouphrie-chatheads.json");
+const { createSabotage } = require("../eyesofglouphrie/Sabotage.EyesOfGlouphrie");
 
 module.exports = function registerEyesOfGlouphrieQuest(api) {
   const {
@@ -213,6 +215,11 @@ module.exports = function registerEyesOfGlouphrieQuest(api) {
 
   let quest;
   const repair = createRepair(api.core, { begins: REPAIR_BEGINS, fixed: REPAIR_FIXED, finish: finishRepair });
+  const sabotage = createSabotage(api, {
+    breaks: (player) => player.getPacketSender().sendVarbit(VARBIT_MACHINE_STATE, machineStateForStage(STAGE_SABOTAGED)),
+    finish: (player) => quest.setStage(player, STAGE_SABOTAGED),
+    cut: (player) => syncMachineState(player),
+  });
   // Cache 2757: the side layer is populated by interface_inv_init (149).
   const EXCHANGER_INTERFACE = 111, LOCK_INTERFACE = 145, MACHINE_INTERFACE = 189, DISC_SIDE_INTERFACE = 185;
   const EXCHANGE_INPUT_INVENTORY = 438, EXCHANGE_OUTPUT_INVENTORY = 439;
@@ -645,10 +652,6 @@ module.exports = function registerEyesOfGlouphrieQuest(api) {
       if (stage === STAGE_STARTED && lookedAround(player)) quest.setStage(player, STAGE_SENT_TO_HAZELMERE);
       return;
     }
-    if (choice === "ive visited hazelmere he told me all sorts of interesting things") {
-      if (stage === STAGE_MET_HAZELMERE) quest.setStage(player, STAGE_SABOTAGED);
-      return;
-    }
     if (choice === "the machine is broken i suspect sabotage") {
       if (stage === STAGE_SABOTAGED) quest.setStage(player, STAGE_TOLD_TO_INSPECT);
       return;
@@ -753,6 +756,13 @@ module.exports = function registerEyesOfGlouphrieQuest(api) {
       request.after = () => startTranscript(api, player, request.npcId, BRIMSTAIL_PAGE, "standard-dialogue",
         (steps) => findStep(steps, SAW_TALK_STEP_ID).steps, request.npc);
     }
+  }
+
+  /** Telling Brimstail the story is a scene of its own, in place of the rest of this talk. */
+  function handleStoryLine(request) {
+    if (!isBrimstail(request.npcId) || request.playing?.page !== PAGE) return;
+    if (!request.text.startsWith("Right. Well it starts during the Great Migration")) return;
+    if (quest.getStage(request.player) === STAGE_MET_HAZELMERE) request.before = () => sabotage.play(request.player);
   }
 
   /** Fill the wiki's "[player name]" blank in Brimstail's and Hazelmere's lines. */
@@ -1348,6 +1358,7 @@ module.exports = function registerEyesOfGlouphrieQuest(api) {
   api.onCustomEvent("npc-dialogue:line", handleMoreDiscs);
   api.onCustomEvent("npc-dialogue:line", setRecordedHead);
   api.onCustomEvent("npc-dialogue:line", handleBrimstailPageLine);
+  api.onCustomEvent("npc-dialogue:line", handleStoryLine);
   api.onCustomEvent("npc-dialogue:hook", handleHook);
   api.onCustomEvent("npc-dialogue:choice", handleChoice);
   api.onCustomEvent("npc-dialogue:action", handleAction);

@@ -27,8 +27,9 @@ const TALKS = [
       13983, 13985, 13985, 13983, 13983, 13983, 13985, 13985, 13985, 13985, 588, 588, 571, 614, 615, 614, 592, 614, 592, 614, 592,
       572, 592, 614, 615, 615, 615, 614, 592, 13985, 13967, 13985, 13982, 13967, 13982, 13967, 13985, DEFAULT_HEAD, 13967, 13985, 605]],
   ["back with Brimstail (dcbee996 t1458-1562)", BRIMSTAIL, 3, ["I've visited Hazelmere, he told me all sorts of interesting things."],
-    // "He told me quite a story..." and its answer (568, 567) are not in the transcript.
-    [567, 568, 568, 567, 567, 567, 611, 568, 568, 571, 554, 571, 592]],
+    // "He told me quite a story..." and its answer (568, 567) are not in the transcript. "Right. Well it starts..." (567) has no
+    // continue, so it is not counted here.
+    [567, 568, 568, 567, 567, 611, 568, 568, 571, 554, 571, 592]],
   ["the machine is mended (dcbee996 t1663-1706)", BRIMSTAIL, 7, ["I think I've fixed the machine now!"],
     [567, 567, 568, 570, 567, 554, 576, 568, 568, 589, 555, 589, 567]],
   ["the discs (7b489d53 t13299-13332)", BRIMSTAIL, 8, ["I can't work out what to do with these discs!"],

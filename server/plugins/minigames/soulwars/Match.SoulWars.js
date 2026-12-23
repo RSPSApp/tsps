@@ -426,9 +426,15 @@ function recoverOnLogin({ player }) {
   player.moveTo(Common.toLocation(Common.data.lobby.afterGame));
 }
 
+/** Wiki (Soul Wars): the capes can't be unequipped during a game. No source has a refusal's message, so it is silent. */
+function keepTeamCape(event) {
+  if (event.slot === CAPE_SLOT && current?.teams.has(event.player)) event.allow = false;
+}
+
 function attachMatch(api) {
   api.persistAttribute(IN_GAME_ATTRIBUTE, false, { boundToPlace: true });
   api.onPlayerLogin(recoverOnLogin);
+  api.onCanUnequip(keepTeamCape);
   api.onCustomEvent("price-checker:logout", ({ player }) => {
     if (current?.teams.has(player)) clearGameItems(player);
   });

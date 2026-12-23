@@ -162,6 +162,8 @@ export class Player extends Mobile {
     public forcedLogoutTimer = new SecondsTimer();
     /** Why the connection ended, for the disconnect hooks fired when the player leaves the world. */
     private disconnectSource: string | null = null;
+    /** Whether the server took them out (`requestLogout`) before they left by themselves. */
+    private removedByServer = false;
     /** Cycle a removal in combat started waiting, -1 when not waiting. */
     private logoutHoldCycle = -1;
     /** The latest death's task: it takes this player's items, so the player waits for it before leaving (`heldByDeath`). */
@@ -948,12 +950,21 @@ export class Player extends Mobile {
      */
     requestLogout() {
         if (!World.getRemovePlayerQueue().includes(this)) {
+            this.removedByServer = true;
             World.getRemovePlayerQueue().push(this);
         }
         if (World.isPlayerSessionConnected(this)) {
             this.setDisconnectSource("logout");
             this.getSession().logout();
         }
+    }
+
+    /**
+     * Whether the server ended this session (a kick, an update, an error in their turn) rather than the player, whose logout
+     * button or lost connection does: content where leaving is a death counts it only for the latter.
+     */
+    public wasRemovedByServer(): boolean {
+        return this.removedByServer;
     }
 
     /** Whether onLogout is running (its hooks and task sweeps), so a stopped task can finish rather than abort. */

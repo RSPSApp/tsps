@@ -142,6 +142,7 @@ function harness({ registerFinalDawn = false } = {}) {
       const npc = {
         def,
         getId: () => def.id,
+        getIndex: () => 5,
         getContentId: () => def.id,
         getLocation: () => new core.Location(def.x, def.y, def.z ?? 0),
         isRegistered: () => true,
@@ -378,6 +379,7 @@ test('fresh stage 0 follows the registered mandatory edges to the completion wir
   assert.equal(h.quest.getStage(p), 20, 'starting the escort does not advance the stage');
   h.line(p, 'Ohh... We\'re going somewhere new? How exciting!', 12912).before();
   assert.equal(h.spawned.at(-1).def.id, 13393, 'Azali follows from the pub');
+  assert.equal(p.getPacketSender().getVarp(447), (13393 << 16) | 5, 'follower_npc names her (rsprox 242/900261)');
   p.attrs.set(RECRUITS_ATTRIBUTE, packedRecruits(3, 3, 2, 3));
   h.line(p, "This day is the worst. Fine, I'll head over there soon.", 12910).before();
   assert.equal(h.quest.getStage(p), 22, 'all four groups agreed');

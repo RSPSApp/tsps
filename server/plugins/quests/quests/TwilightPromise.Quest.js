@@ -112,6 +112,7 @@ module.exports = function registerTwilightPromiseQuest(api) {
     AZALI_SOBER_NPC_ID, AZALI_DRUNK_NPC_ID, MEZAN_NPC_ID];
   const RENU_FEED_NPC_ID = NpcIdentifiers.RENU_2; // 13349
   const AZALI_FOLLOWER_ROOT_ID = 13393; // vmq2_knight_5_follower, shown while Azali follows
+  const FOLLOWER_VARP = 447;
   const AZALI_PUB_ROOT_ID = 13392; // vmq2_knight_5_pub
   const AZALI_PUB_TILE = [1721, 3075];
   // Scene actors.
@@ -923,6 +924,13 @@ module.exports = function registerTwilightPromiseQuest(api) {
     return followers.get(player)?.npc?.isRegistered?.() === true;
   }
 
+  /** follower_npc (varp 447) = id << 16 | index while Azali follows, then -1 (rsprox 242/900261, 243/971058). */
+  function setFollowerVarp(player, npc) {
+    const sender = player.getPacketSender();
+    if (npc) sender.sendConfig(FOLLOWER_VARP, (AZALI_FOLLOWER_ROOT_ID << 16) | (npc.getIndex() & 0xffff));
+    else if ((sender.getVarp(FOLLOWER_VARP) >>> 16) === AZALI_FOLLOWER_ROOT_ID) sender.sendConfig(FOLLOWER_VARP, -1);
+  }
+
   /** Azali leaves the pub and follows; she rests now and then, and gives up on a runaway. */
   function startFollowing(player, from) {
     if (hasPet(player) || recruit(player, PUB) !== 1) return;
@@ -935,6 +943,7 @@ module.exports = function registerTwilightPromiseQuest(api) {
       npc.__skipDefaultRespawn = true;
       entry = { npc, restIn: restTicks() };
       followers.set(player, entry);
+      setFollowerVarp(player, npc);
     }
     entry.resting = false;
     entry.restIn = restTicks();
@@ -951,6 +960,7 @@ module.exports = function registerTwilightPromiseQuest(api) {
     const entry = followers.get(player);
     if (!entry) return;
     followers.delete(player);
+    setFollowerVarp(player, null);
     if (entry.npc?.isRegistered?.()) api.removeNpc(entry.npc);
     if (toPub) syncSideVarbits(player);
   }

@@ -67,6 +67,21 @@ Not in the captures, so these follow the Wiki transcript or are guesses:
 - The capture also raises `tracking_coins_lost` (varp 4513) by the price. This server doesn't
   track that, so it isn't sent.
 
+## The Bank PIN's rules
+
+`plugins/interface/bankpin/`, tests in `server/tests/bank-pin.test.cjs`:
+
+- **A new PIN** can't be four of the same digit or four in sequence, up or down ([Wiki](https://oldschool.runescape.wiki/w/Bank_PIN)).
+  The keypad closes with a line saying so (ours: no source has live's words). A PIN set before this rule stays.
+- **A first PIN** takes effect after 7 days, whatever the recovery delay, and the settings show the time left (rsprox
+  240/911359 t34, 241/900121 t2687). Ironman setup's PIN is in effect at once, as live says there.
+- **Deleting** the PIN, with it or through "I don't know it.", takes the recovery delay: 3 days (the recorded default) or 7.
+- **Changing** it takes the recovery delay too, and the current PIN stays until then (Wiki, Transcript:Banker tutor, "How do
+  I remove my PIN?"; no recording shows a change).
+- Either can be cancelled from the settings until its time comes.
+- **Not done:** live asks "Do you really wish to set a PIN on your bank account?" before the keypad (240/911359 t23), and
+  while a first PIN is pending the bank first asks whether it was wanted (240/911363 t78).
+
 ## Bank tutorial (rsprox captures)
 
 The "?" by the bank's title (`bankmain:bank_tut`; hidden by the bank setting `bank_hidebanktut`)

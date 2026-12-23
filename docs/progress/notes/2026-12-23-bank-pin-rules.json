@@ -1,0 +1,4 @@
+{
+  "item": "Economy, trading & banking/Bank PIN",
+  "note": "2026-12-23, branch fix/bank-pin-rules: a new PIN of four equal digits or four in sequence is refused (Wiki); a first PIN takes 7 days whatever the recovery delay and the settings show the time left (rsprox 240/911359, 241/900121); deleting or changing a PIN takes the recovery delay, 3 days by default, and can be cancelled (Wiki, docs/bank.md). Verified by server/tests/bank-pin.test.cjs. Task statuses are unchanged."
+}

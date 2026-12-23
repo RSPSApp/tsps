@@ -129,7 +129,20 @@ function delayDays(player) {
   return data.delays.includes(days) ? days : data.defaultDelay;
 }
 
-/** A pending PIN or deletion whose time has come takes effect. */
+/** Four of the same digit, or four in sequence up or down: no PIN can be set to these (Wiki, Bank PIN: Choosing a PIN). */
+function isSimple(pin) {
+  const steps = [1, 2, 3].map((i) => pin.charCodeAt(i) - pin.charCodeAt(i - 1));
+  return Math.abs(steps[0]) <= 1 && steps.every((step) => step === steps[0]);
+}
+
+/** The time until `at` as live words it: "6 days, 20 hours, 46 minutes" (rsprox 240/911360 t31). */
+function timeUntil(at) {
+  const minutes = Math.max(0, Math.floor((at - now()) / 60_000));
+  const parts = [[Math.floor(minutes / 1440), "day"], [Math.floor(minutes / 60) % 24, "hour"], [minutes % 60, "minute"]];
+  return parts.map(([count, unit]) => `${count} ${unit}${count === 1 ? "" : "s"}`).join(", ");
+}
+
+/** A pending PIN or deletion whose time has come takes effect. A deletion takes a change still waiting with it. */
 function settle(player) {
   const pendingAt = Number(get(player, "pendingAt")) || 0;
   if (pendingAt && now() >= pendingAt) {
@@ -141,6 +154,8 @@ function settle(player) {
   const deleteAt = Number(get(player, "deleteAt")) || 0;
   if (deleteAt && now() >= deleteAt) {
     set(player, "hash", "");
+    set(player, "pendingHash", "");
+    set(player, "pendingAt", 0);
     set(player, "deleteAt", 0);
     unlocked.delete(player);
     player.sendMessage?.(data.messages.removed);
@@ -173,7 +188,7 @@ function later(player, ticks, action) {
 }
 
 module.exports = {
-  init, setClock, setHostSecretFile, now, get, set, hash, hostKey, delayDays, settle, hasPin, pendingPin, pendingDelete, isUnlocked, unlock, lock, fill, later,
+  init, setClock, setHostSecretFile, now, get, set, hash, hostKey, delayDays, isSimple, timeUntil, settle, hasPin, pendingPin, pendingDelete, isUnlocked, unlock, lock, fill, later,
   ATTRIBUTES, MS_PER_DAY,
   get api() { return api; },
   get core() { return core; },

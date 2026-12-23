@@ -1,10 +1,11 @@
 /**
  * The Bank PIN settings (bankpin_settings), from a Banker's "I'd like to check my PIN settings."
  * (the transcript's open_interface "Bank PIN"), and the bank's lock:
- * - no PIN: Set a PIN (entered twice; it takes effect after the recovery delay), the delay;
- * - a PIN: Change it (the current one, then the new one twice), Delete it (the current one, then
- *   a yes/no), the recovery delay (3 or 7 days), the logout behaviour (always lock, or stay
- *   unlocked for 5 minutes offline);
+ * - no PIN: Set a PIN (entered twice; it takes effect after 7 days), the delay;
+ * - a PIN: Change it (the current one, then the new one twice) or Delete it (the current one, then
+ *   a yes/no), each after the recovery delay, that delay (3 or 7 days), the logout behaviour
+ *   (always lock, or stay unlocked for 5 minutes offline);
+ * - a new PIN is never four of the same digit or four in sequence;
  * - a PIN coming, or one being deleted ("I don't know it." on the keypad): Cancel.
  * - The bank: while the PIN is locked it asks for it first ("You have correctly entered your
  *   PIN."), then opens; the PIN stays unlocked until logout, or for 5 minutes offline if chosen.
@@ -41,8 +42,10 @@ function show(player, message = null) {
   sender.sendString(days(player), u.delay);
   sender.sendString(Common.get(player, "stayUnlocked") === true ? texts.lockAfter : texts.alwaysLock, u.logout);
   const fallback = Common.pendingDelete(player)
-    ? Common.fill(texts.pendingDeleteMessage, { days: Common.delayDays(player) })
-    : Common.pendingPin(player) ? Common.fill(texts.pendingMessage, { days: Common.delayDays(player) }) : texts.message;
+    ? Common.fill(texts.pendingDeleteMessage, { time: Common.timeUntil(Common.get(player, "deleteAt")) })
+    : Common.pendingPin(player)
+      ? Common.fill(has ? texts.pendingChangeMessage : texts.pendingMessage, { time: Common.timeUntil(Common.get(player, "pendingAt")) })
+      : texts.message;
   sender.sendString(message ?? fallback, u.message);
   sender.sendInterfaceDisplayState(u.noPin, pending || has);
   sender.sendInterfaceDisplayState(u.hasPin, pending || !has);
@@ -53,6 +56,7 @@ function show(player, message = null) {
 function enterNew(player, done) {
   const { keypad, messages } = Common.data;
   Keypad.show(player, keypad.newTitle, (first) => {
+    if (Common.isSimple(first)) return show(player, messages.simple);
     // The entered-amount action is cleared after this answer; the second prompt opens next tick.
     Common.later(player, 1, () => {
       player.getPacketSender().sendSoundEffect(keypad.confirmSound, 1, 0, 0);
@@ -69,25 +73,26 @@ function verify(player, then) {
   Keypad.show(player, Common.data.keypad.settingsTitle, (pin) => {
     if (Keypad.check(player, pin)) Common.later(player, 1, then);
     else show(player);
-  }, { onForgotten: () => forgot(player) });
+  }, { onForgotten: () => deleteAfterDelay(player) });
 }
 
-/** "I don't know it.": the PIN is deleted after the recovery delay, unless cancelled. */
-function forgot(player) {
+/** Delete, or the keypad's "I don't know it.": the PIN goes after the recovery delay, unless cancelled (Wiki: 3 or 7 days). */
+function deleteAfterDelay(player) {
   if (!Common.hasPin(player) || Common.pendingDelete(player)) return;
   Common.set(player, "deleteAt", Common.now() + Common.delayDays(player) * Common.MS_PER_DAY);
   player.sendMessage(Common.fill(Common.data.messages.forgot, { days: Common.delayDays(player) }));
 }
 
+/** The new PIN replaces the current one, or none, once `days` have passed. */
+function setPending(player, pin, days) {
+  Common.set(player, "pendingHash", Common.hash(player, pin));
+  Common.set(player, "pendingAt", Common.now() + days * Common.MS_PER_DAY);
+  player.sendMessage(Common.fill(Common.data.messages.set, { days }));
+  show(player);
+}
+
 function setPin(player) {
-  const { messages } = Common.data;
-  enterNew(player, (pin) => {
-    Common.set(player, "pendingHash", Common.hash(player, pin));
-    Common.set(player, "pendingAt", Common.now() + Common.delayDays(player) * Common.MS_PER_DAY);
-    const line = Common.fill(messages.set, { days: Common.delayDays(player) });
-    player.sendMessage(line);
-    show(player, line);
-  });
+  enterNew(player, (pin) => setPending(player, pin, Common.data.setDays));
 }
 
 /** A new PIN entered twice during mode selection: active at once, as live's mode message says. */
@@ -105,7 +110,7 @@ function activatePin(player, pin) {
  * "bank-pin:setup" { player, title?, done?, cancelled?, handled }: Ironman mode selection asks for
  * a new PIN through this event. It is entered twice, stored active immediately (no 7-day pending
  * period, as the captured mode line says it is in effect), and `done(pin)` runs once stored. Exit,
- * a mismatch or an external close calls `cancelled()`, leaving the PIN unset.
+ * a PIN that can't be used, a mismatch or an external close calls `cancelled()`, leaving the PIN unset.
  */
 function setup(request) {
   const { player } = request ?? {};
@@ -117,6 +122,11 @@ function setup(request) {
   const confirmTitle = request.title ?? keypad.confirmTitle;
   const cancelled = () => request.cancelled?.();
   const first = Keypad.show(player, firstTitle, (pin) => {
+    if (Common.isSimple(pin)) {
+      player.sendMessage(Common.data.messages.simple);
+      cancelled();
+      return;
+    }
     // The entered-amount action is cleared after this answer; the second prompt opens next tick.
     Common.later(player, 1, () => {
       player.getPacketSender().sendSoundEffect(keypad.confirmSound, 1, 0, 0);
@@ -134,13 +144,9 @@ function setup(request) {
   if (!first) cancelled();
 }
 
+/** The current PIN stays until the recovery delay has passed (Wiki, the Banker tutor's "How do I remove my PIN?"). */
 function changePin(player) {
-  const { messages } = Common.data;
-  verify(player, () => enterNew(player, (pin) => {
-    Common.set(player, "hash", Common.hash(player, pin));
-    player.sendMessage(messages.changed);
-    show(player, messages.changed);
-  }));
+  verify(player, () => enterNew(player, (pin) => setPending(player, pin, Common.delayDays(player))));
 }
 
 function deletePin(player) {
@@ -159,13 +165,7 @@ const confirming = new WeakSet();
 function confirmDelete(player, yes) {
   if (!confirming.has(player)) return;
   confirming.delete(player);
-  if (yes) {
-    Common.set(player, "hash", "");
-    Common.set(player, "deleteAt", 0);
-    Common.lock(player);
-    player.sendMessage(Common.data.messages.deleted);
-    return show(player, Common.data.messages.deleted);
-  }
+  if (yes) deleteAfterDelay(player);
   show(player);
 }
 
@@ -258,7 +258,7 @@ function canBank(event) {
     Common.unlock(player);
     player.sendMessage(Common.data.messages.correct);
     Common.later(player, 1, () => player.getBank(player.getCurrentBankTab()).open());
-  }, { onForgotten: () => forgot(player) });
+  }, { onForgotten: () => deleteAfterDelay(player) });
 }
 
 /**
@@ -332,5 +332,5 @@ function attach(api) {
 }
 
 module.exports = {
-  attach, show, onClick, onAction, canBank, login, logout, forgot, advanceTime, setup, activatePin,
+  attach, show, onClick, onAction, canBank, login, logout, deleteAfterDelay, advanceTime, setup, activatePin,
 };

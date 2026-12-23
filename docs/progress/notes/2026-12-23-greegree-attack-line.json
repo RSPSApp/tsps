@@ -1,0 +1,4 @@
+{
+  "item": "Quests/Monkey Madness I",
+  "note": "2026-12-23, branch fix/greegree-attack-line: attacking in a greegree's form shows the text box \"You cannot attack as a monkey.\" and turns the player to the target (rsprox 237/1157, 243/930086); hitting back by auto-retaliate stays silent (ours). Verified by server/tests/greegree-attack-native.test.cjs. Task statuses are unchanged."
+}

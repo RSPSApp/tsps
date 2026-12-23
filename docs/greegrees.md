@@ -61,8 +61,10 @@ Wielding one in combat is refused with "You cannot use this whilst in combat." (
   island become non-aggressive"), through the Area's `npcAggression`.
 - The zombie forms can only walk (Wiki: "Only the small and big zombie greegrees force slow
   movement"); running is turned off each tick they try.
-- The player can't attack ("You can't attack while you're a monkey.", the Area's `canAttack`); they
-  can still be attacked. Content can lift both through the custom event `greegree:fights`
+- The player can't attack: a text box says "You cannot attack as a monkey." and the player turns to the
+  target (rsprox 237/1157 tick 3253, 243/930086 tick 2259; the Area's `canAttack`). Hitting back by
+  auto-retaliate is refused without the box (ours). They can still be attacked.
+  Content can lift this and the monsters' calm through the custom event `greegree:fights`
   (`{ player, fights }`): on the stunted gorilla in Glough's laboratory the player fights.
 - The spellbook comes back when the player turns back.
 - **The equipment tab:** the client draws it from the player's appearance, and a transformed
@@ -104,7 +106,6 @@ No capture or Wiki text covers these. From RSPS code:
 
 Chosen here:
 
-- Kruk's form NPC;
-- the attack refusal's text.
+- Kruk's form NPC.
 
 Monkey Madness I still checks the Karamjan greegree itself for its disguise steps.

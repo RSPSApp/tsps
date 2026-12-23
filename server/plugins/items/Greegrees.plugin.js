@@ -12,9 +12,8 @@
  * the equip itself) and the form's own sound, the spellbook tab closed with its stone's events
  * cleared and the side panel switched to the inventory; no chat message. Wielding in combat is
  * refused with "You cannot use this whilst in combat." (3342). The transformation sounds other
- * than 1677 and 1680, the revert graphic, the off-island refusal, the attack refusal's text and
- * the "wrenches itself" text
- * have no capture (docs/greegrees.md).
+ * than 1677 and 1680, the revert graphic, the off-island refusal and
+ * the "wrenches itself" text have no capture (docs/greegrees.md).
  *
  * Other plugins ask for the form through "greegree:form" ({ player, form: null }): the form's key
  * while the player is transformed (the Ape Atoll Agility Course needs a ninja or Kruk).
@@ -74,7 +73,8 @@ const INVENTORY_TAB = 3;
 const RUN_VARP = 173;
 
 const IN_COMBAT_MESSAGE = "You cannot use this whilst in combat.";
-const MONKEY_ATTACK_MESSAGE = "You can't attack while you're a monkey.";
+/** A text box, not a chat line, with the player turned to the target (rsprox 237/1157 tick 3253, 243/930086 tick 2259). */
+const MONKEY_ATTACK_MESSAGE = "You cannot attack as a monkey.";
 const WRENCHED_MESSAGE = "The Monkey Greegree wrenches itself from your hand as its power begins to fade...";
 // RFD-KingAwowogei ticks 3978, 3982: wielding a greegree off Ape Atoll (the Karamjan 4031 and the small ninja 4024, on Crash Island).
 const NOTHING_HAPPENS_MESSAGE = "You attempt to use the Monkey Greegree but nothing happens.";
@@ -301,10 +301,19 @@ function createGreegreeArea() {
       sync(mobile, true);
     }
 
-    /** A monkey doesn't fight. */
-    canAttack(attacker) {
+    /** A monkey doesn't fight. The box answers the player's own attack; hitting back by auto-retaliate stays silent (ours). */
+    canAttack(attacker, target) {
       if (!attacker.isPlayer() || !attacker.getAttribute(FORM_ATTRIBUTE) || fightsAsMonkey(attacker)) return null;
-      attacker.sendMessage(MONKEY_ATTACK_MESSAGE);
+      const combat = attacker.getCombat();
+      if (combat.getTarget() === target && !combat.isAutoRetaliating()) {
+        // Ends the attack first: that clears where the player faces.
+        combat.setCastSpell(null);
+        combat.reset();
+        attacker.setPositionToFace(target.getLocation());
+        attacker.getDialogueManager().startDialogues(new core.DialogueChainBuilder().add(
+          new core.StatementDialogue(0, MONKEY_ATTACK_MESSAGE),
+        ));
+      }
       return false;
     }
 

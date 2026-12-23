@@ -727,7 +727,7 @@ test("Kruk's form goes through the passage, onto the stunted gorilla and against
   assert.deepEqual([position(f)[1], position(f)[2]], [5469, 0]);
   const clickType = gorillas[0].getCurrentDefinition(f.player).getActions().indexOf("Attack") + 1;
   await input(f, { type: "npc_option", index: gorillas[0].getIndex(), clickType }, 8);
-  assert.ok(!said(f).some((m) => /can't attack while you're a monkey/.test(m.text)));
+  assert.ok(!said(f).some((m) => /attack as a monkey/.test(m.text)));
   assert.ok(f.player.getCombat().getTarget() === gorillas[0]);
   assert.ok(f.player.getLocation().getDistance(gorillas[0].getLocation()) <= 2, `player at ${position(f)}`);
   assert.ok(gorillas[0].getCombat().getTarget() === f.player, "it was hit, and fights back");

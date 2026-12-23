@@ -433,7 +433,7 @@ function lootLocation(event) {
     event.location = outside;
     event.area = null;
   }
-  else if (!f.stopped) {
+  else {
     event.location = f.session.tile(Common.data.site.loot);
     event.exit = outside;
   }

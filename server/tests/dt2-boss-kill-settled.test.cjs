@@ -176,7 +176,8 @@ function teleport(v, [x, y] = LUMBRIDGE) {
   TeleportHandler.teleport(v.player, new v.core.Location(x, y, 0), TeleportType.NORMAL, false);
 }
 /** The ways out every fight has; null is its own. */
-const WAYS = { "a teleport": (v) => teleport(v), "logging out": (v) => v.player.requestLogout(), "its own way out": null };
+const WAYS = { "a teleport": (v) => teleport(v), "logging out": (v) => v.player.requestLogout(),
+  "dying": (v) => v.player.setHitpoints(0), "its own way out": null };
 const counted = (v) => v.messages.some((text) => /kill count is/.test(text));
 const at = (v) => [v.player.getLocation().getX(), v.player.getLocation().getY()];
 

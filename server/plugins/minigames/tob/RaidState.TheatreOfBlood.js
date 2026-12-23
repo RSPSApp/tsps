@@ -128,6 +128,8 @@ class Member {
     this.roomKey = null;
     /** Whether they have been in the raid before it was won: it is theirs from then on, dead or logged out too. */
     this.tookPart = false;
+    /** The last wave's line, for one who was logged out as Verzik fell: their completion waits for their return. */
+    this.wonAway = null;
     this.jailed = false;
     this.inFight = false;
     this.deaths = 0;
@@ -303,6 +305,8 @@ class Room {
       raid.restore(player);
       if (raid.member(player).jailed) raid.release(player, this);
     }
+    // Those logged out for now have won it too: like their chest, it waits for them while the raid lasts (rejoin).
+    if (this.def.next === "REWARDS") for (const { member } of raid.away.values()) if (member.tookPart) member.wonAway = wave;
     this.onComplete();
     if (this.def.chest) {
       raid.grantSupplyPoints(this);
@@ -542,9 +546,9 @@ class Raid {
     return this.players.filter((player) => this.member(player).tookPart);
   }
 
-  /** The strategy table's rows for those here now: a name and what they did. */
+  /** The strategy table's rows, for the same members as the chests: a name and what they did. */
   takingPart() {
-    return [...this.members].filter(([, member]) => member.tookPart).map(([player, member]) => ({ name: Shared.displayName(player), member }));
+    return this.roll().map(([player, member]) => ({ name: Shared.displayName(player), member }));
   }
 
   /** Everyone who went in and is still in the raid, those logged out for now too, in party order: [player, member] pairs. */
@@ -1101,6 +1105,16 @@ class Raid {
     }
     this.openHud(player);
     Shared.fade(player, 255, "You have rejoined your party.");
+    const member = this.member(player);
+    if (member.wonAway) {
+      // Once the login is done; gone again by then, it keeps waiting.
+      Shared.later(player, 1, () => {
+        const wave = member.wonAway;
+        if (!wave || this.members.get(player) !== member) return;
+        member.wonAway = null;
+        Shared.api().emitCustomEvent("tob:raid-won", { raid: this, player, wave });
+      });
+    }
     return true;
   }
 

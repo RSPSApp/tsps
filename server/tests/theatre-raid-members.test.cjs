@@ -196,6 +196,7 @@ for (const mode of ["entry", "normal", "hard"]) {
     raid.room.complete();
     ticks(4);
     assert.deepEqual([count(alive, mode), count(dead, mode)], [1, 1]);
+    assert.deepEqual(raid.roster.map(({ name }) => name), party.map(({ player }) => Shared.displayName(player)), "the strategy table");
     raid.advance(alive.player);
     ticks(4);
     assert.deepEqual([...raid.room.slots.keys()], party.map(({ name }) => name), "a chest each, in party order");
@@ -203,6 +204,10 @@ for (const mode of ["entry", "normal", "hard"]) {
       const back = comeBack(client);
       assert.equal(raid.member(back.player).roomKey, "REWARDS");
       assert.notEqual(loot(back), "", "their loot waited for them");
+      assert.equal(count(back, mode), 1, "and so did their completion");
+      assert.equal(back.lines.filter((line) => /Theatre of Blood completion time/.test(line)).length, 1);
+      await logout(back);
+      assert.equal(count(comeBack(back), mode), 1, "once");
     }
   });
 }

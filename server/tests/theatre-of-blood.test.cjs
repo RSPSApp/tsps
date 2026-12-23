@@ -1565,6 +1565,7 @@ test("the strategy table in the vault: each wave's time, the MVP, challenge and 
   const { raid, players: [ann, bob] } = startRaid(['Tia', 'Ulf']);
   const reader = realReader(t, 'Vel');
   raid.add(reader);
+  raid.party.members.push(reader);
   raid.member(reader).tookPart = true;
   const fights = { MAIDEN: 149, BLOAT: 145, NYLOCAS: 395, SOTETSEG: 166, XARPUS: 200, VERZIK: 329 };
   for (const [key, fightTicks] of Object.entries(fights)) {

@@ -16,6 +16,8 @@
  *   (Update:Group Ironman: "you can just leave The Node without a group. You'll need to choose
  *   between the other game modes before being teleported to the mainland."). A member of a group
  *   still forming is in a group: they are told to form it or leave it first, with no choice (ours).
+ *   Teleports and the rest hold a newcomer to the same (Newcomers.GroupIronman.js). Someone who has been to
+ *   the mainland goes back as they came: a Group Ironman there never becomes a solo Ironman.
  * - Tony (Group Ironman tutor): his transcript plays on Talk-to; "Yes, leave my group." starts
  *   leaving, and a leader's "Rename group." asks for the new name. His "I'd like to manage my
  *   group." offers more than the transcript has (ours): a player in no group creates one there (Wiki:
@@ -28,7 +30,7 @@
  */
 
 const Common = require("./Common.GroupIronman");
-const Store = require("./Store.GroupIronman");
+const Newcomers = require("./Newcomers.GroupIronman");
 const Settings = require("./Settings.GroupIronman");
 const Variants = require("./Variants.GroupIronman");
 
@@ -64,7 +66,7 @@ const MESSAGE = Object.freeze({
   FINE: "I'm fine, thanks.",
   // Ours: leaving The Node in no group, or in one still forming.
   CHOOSE_MODE: "You aren't in a group. Choose a game mode for the mainland.",
-  NOT_FORMED: "Your group hasn't been formed yet. Its leader forms it with Confirm on the group tab; to go without it, leave it first.",
+  NOT_FORMED: Newcomers.MESSAGE.NOT_FORMED,
   FORMED_SINCE: "Your group has been formed: use the portal again to leave as a Group Ironman.",
 });
 
@@ -104,19 +106,15 @@ function portal(event) {
     player.getPacketSender().sendMessage(MESSAGE.NOT_GROUP_IRONMAN);
     return true;
   }
-  if (toMainland && !inFormedGroup(player)) {
+  if (toMainland && Newcomers.mustForm(player)) {
     if (Common.groupOf(player).group) player.getPacketSender().sendMessage(MESSAGE.NOT_FORMED);
     else chooseMode(player);
     return true;
   }
   if (toMainland) player.setAttribute(Variants.EXPERIENCED_ATTRIBUTE, true);
+  else Newcomers.fromMainland(player);
   teleport(player, toNode ? NODE_ARRIVAL : LUMBRIDGE_ARRIVAL);
   return true;
-}
-
-function inFormedGroup(player) {
-  const { group } = Common.groupOf(player);
-  return Boolean(group && Store.get(group.id)?.formed);
 }
 
 /** No group: another game mode first, then the mainland. */
@@ -131,7 +129,7 @@ function leaveAs(player, mode) {
   // was up), and its leader may have formed it: it stays theirs, as the portal would have said.
   if (!Common.isGroupIronman(player)) return;
   if (Common.groupOf(player).group) {
-    player.getPacketSender().sendMessage(inFormedGroup(player) ? MESSAGE.FORMED_SINCE : MESSAGE.NOT_FORMED);
+    player.getPacketSender().sendMessage(Newcomers.inFormedGroup(player) ? MESSAGE.FORMED_SINCE : MESSAGE.NOT_FORMED);
     return;
   }
   Common.setMode(player, mode);
@@ -161,6 +159,7 @@ function helmTeleport({ player }) {
     player.getPacketSender().sendMessage(MESSAGE.NOT_GROUP_IRONMAN);
     return true;
   }
+  Newcomers.fromMainland(player);
   teleport(player, NODE_ARRIVAL);
   return true;
 }

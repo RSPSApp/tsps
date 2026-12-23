@@ -76,6 +76,7 @@ function fakeScenes(log) {
     tasks,
     module: {
       createQuestScenes: (_, options) => { onEnd = options.onEnd ?? noop; return api; },
+      holdSceneClicks: noop,
     },
   };
 }

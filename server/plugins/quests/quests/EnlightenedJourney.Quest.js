@@ -1496,6 +1496,7 @@ module.exports = function registerEnlightenedJourneyQuest(api) {
       setStage(player, STAGE.SECOND_EXPERIMENT);
     },
     onBasketBuilt: buildBasket,
+    sync: (player) => sendWorldVarbits({ player }),
   });
 
   quest = registerQuest(api, {

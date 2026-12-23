@@ -1,0 +1,9 @@
+{
+  "item": "Quests/While Guthix Sleeps",
+  "note": "2026-12-23, branch fix/own-code-scene-tabs: Lucien's ambush ends on the roof of the camp's temple, as recorded (rsprox revision 226), where it left the player on a cliff tile with no way off. The roof's ledge and the top of the ice wall lead back down, as recorded (revision 233), and the ambush doesn't play again on the way. A logout during it goes to the same place (ours). The side tabs close during it, and clicks no longer close the line it waits for. Verified by server/tests/own-scene-side-tabs.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/QuestScenes.js",
+    "server/plugins/quests/wgs/Alliance.WhileGuthixSleeps.js",
+    "server/tests/own-scene-side-tabs.test.cjs"
+  ]
+}

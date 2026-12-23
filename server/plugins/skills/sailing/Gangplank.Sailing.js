@@ -296,6 +296,7 @@ function dockAtBuoyOp({ player, location }) {
  * Port Sarim, the Pandemonium and Musa Point).
  */
 function disembarkBoat({ player, location }) {
+  if (landing.has(player)) return;
   const dock = dockAtGangplank(location);
   if (dock && Sailing.guestBoat(player)) return disembarkAsGuest(this, player, dock);
   if (!dock) return false;
@@ -310,18 +311,19 @@ function disembarkBoat({ player, location }) {
   const docked = Sailing.lastPortOf(Sailing.activeBoat(player)) === dock.id;
   const refusal = docked ? null : levelRefusal(player, dock, "disembark");
   if (refusal) {
-    messageBox(player, refusal);
+    // A castaway can go ashore where the player can't (Wiki).
+    if (!comingAshore(this, player, dock, true).droppedOff) messageBox(player, refusal);
     return;
   }
   // Checked again at the answer: the boat may have sailed off while the question was open.
   const leave = () => {
     if (!Sailing.instanceAboard(player)) return;
     if (!Sailing.boatNearDock(player, dock.id)) messageBox(player, TOO_FAR);
-    else if (landingAllowed(this, player, dock)) leaveBoat(player, dock, docked);
+    else if (landingAllowed(this, player, dock)) leaveBoat(this, player, dock, docked);
   };
   if (!landingAllowed(this, player, dock)) return;
   if (holdWarning.warn(player, Sailing.activeBoat(player), dock.id, leave)) return;
-  leaveBoat(player, dock, docked);
+  leaveBoat(this, player, dock, docked);
 }
 
 /**
@@ -334,9 +336,32 @@ function disembarkSupplied(api, player, boat, dock) {
   if (!event.accepted) messageBox(player, TOO_FAR);
 }
 
-function leaveBoat(player, dock, docked) {
+/**
+ * "sailing:coming-ashore" { player, dock, refused }: a boat's owner is about to step off at a dock, or was refused for its
+ * level. A listener sets `wait`, how many ticks the landing takes longer, and `droppedOff`.
+ */
+function comingAshore(api, player, dock, refused = false) {
+  const event = { player, dock, refused, wait: 0, droppedOff: false };
+  api.emitCustomEvent("sailing:coming-ashore", event);
+  return event;
+}
+
+/** Players waiting to step ashore (`wait` above): another Disembark meanwhile does nothing. */
+const landing = new WeakSet();
+
+/** Whether the player can still step off `boat` at the dock; if not, ends the fade, and says so if the boat has sailed off. */
+function stillLanding(player, boat, dock) {
+  const aboard = player.getHitpoints() > 0 && !player.isDying && Sailing.instanceAboard(player) === boat;
+  if (aboard && Sailing.boatNearDock(player, dock.id)) return true;
+  fade(player, false);
+  if (aboard) messageBox(player, TOO_FAR);
+  return false;
+}
+
+function leaveBoat(api, player, dock, docked) {
+  const boat = Sailing.instanceAboard(player);
   fade(player, true);
-  later(player, 1, () => {
+  const ashore = () => {
     const refused = Sailing.disembark(player, dock.id);
     if (refused) {
       player.sendMessage(refused);
@@ -345,6 +370,18 @@ function leaveBoat(player, dock, docked) {
       playSound(player, SOUND_BOARD_BOAT);
     }
     later(player, 1, () => fade(player, false));
+  };
+  later(player, 1, () => {
+    if (landing.has(player) || !stillLanding(player, boat, dock)) return;
+    const { wait } = comingAshore(api, player, dock);
+    if (!wait) return void ashore();
+    landing.add(player);
+    later(player, wait, () => {
+      landing.delete(player);
+      // Only the box the wait was for: the fade stays up until the player is ashore.
+      if (Sailing.instanceAboard(player) === boat) player.getPacketSender().closeChatForPlayerAction();
+      if (stillLanding(player, boat, dock)) ashore();
+    });
   });
 }
 

@@ -108,8 +108,12 @@ function firstPlayerInside() {
 
 // ---------------------------------------------------------------- the portals
 
+/** A player who dies before the portal takes them stays where they fell. */
+const isDying = (player) => player.isDyingReturn?.() === true;
+
 function enter({ player }) {
   Ferox.later(player, 1, () => {
+    if (isDying(player)) return;
     Ferox.restore(player, { prayersOff: false });
     Ferox.api?.emitCustomEvent?.("free-for-all-portal:used", { player });
     player.moveTo(LANDING.clone());
@@ -121,6 +125,7 @@ function exit(event) {
   if (!inArena(event.player.getLocation())) return false;
   const { player } = event;
   Ferox.later(player, 1, () => {
+    if (isDying(player)) return;
     const sender = player.getPacketSender();
     sender.sendVarbit(Ferox.BUSY_VARBIT, 1);
     player.moveTo(RETURN.clone());

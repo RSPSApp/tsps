@@ -40,7 +40,7 @@
  */
 module.exports = function registerEthicallyAcquiredAntiquitiesQuest(api) {
   const { giveReward } = require("../QuestRuntime");
-  const { standsIn } = require("../QuestScenes");
+  const { standsIn, closeSideTabs, reopenSideTabs } = require("../QuestScenes");
   const {
     ActionDialogue,
     Animation,
@@ -1012,6 +1012,8 @@ module.exports = function registerEthicallyAcquiredAntiquitiesQuest(api) {
     player.getMovementQueue().reset().setBlockMovement(active);
     player.setUntargetable(active);
     player.getPacketSender().sendVarbit(CUTSCENE_STATUS_VARBIT, active ? 1 : 0).sendVarbit(MINIMAP_STATE_VARBIT, active ? 2 : 0);
+    if (active) closeSideTabs(player);
+    else reopenSideTabs(player);
   }
 
   /** An empty chatbox the player cannot continue: the capture's held moments. */

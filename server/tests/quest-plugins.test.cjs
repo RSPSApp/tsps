@@ -16618,12 +16618,12 @@ test('Dragon Slayer II laboratory copies every cache chunk containing its six no
   const enter = objectHandlers[0];
   assert.equal(typeof enter, 'function');
   enter({ player, objectId: core.ObjectIdentifiers.CAVE_62, location: { x: 2248, y: 4077, z: 0 } });
-  assert.deepEqual(dimensions, [6, 4]);
-  assert.equal(chunks.length, 6 * 4 * 4, 'all source planes are copied so bridge flags above each floor reach instance collision');
+  assert.deepEqual(dimensions, [6, 5]);
+  assert.equal(chunks.length, 6 * 5 * 4, 'all source planes are copied so bridge flags above each floor reach instance collision');
   assert.deepEqual(chunks[0], { plane: 0, chunkX: 0, chunkY: 0, sourceChunkX: 281, sourceChunkY: 1306, sourcePlane: 0, rotation: 0 });
   assert.deepEqual(chunks[1], { plane: 1, chunkX: 0, chunkY: 0, sourceChunkX: 281, sourceChunkY: 1306, sourcePlane: 1, rotation: 0 });
-  assert.deepEqual(chunks.at(-1), { plane: 3, chunkX: 5, chunkY: 3, sourceChunkX: 286, sourceChunkY: 1309, sourcePlane: 3, rotation: 0 });
-  assert.deepEqual(spawn, { x: 8204, y: 1616, z: 0 }, 'the entrance lands at the cache lever and inside the expanded template');
+  assert.deepEqual(chunks.at(-1), { plane: 3, chunkX: 5, chunkY: 4, sourceChunkX: 286, sourceChunkY: 1310, sourcePlane: 3, rotation: 0 });
+  assert.deepEqual(spawn, { x: 8203, y: 1634, z: 0 }, 'the entrance lands beside the way out, inside the expanded template');
 });
 
 

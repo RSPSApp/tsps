@@ -254,8 +254,9 @@ function initialize(api) {
     // The ruins say "Blood Talisman" when it's held to them (rsprox captures 1636, 1840, 1850); the
     // altar's exit portal leads to (3559, 9780), beside the ruins under Mort'ton (rsprox capture 1636).
     [ItemIdentifiers.BLOOD_TALISMAN, { name: "Blood talisman", holdName: "Blood Talisman", runeId: ItemIdentifiers.BLOOD_RUNE, x: 1722, y: 3826, ruinX: 3559, ruinY: 9780, locateMessage: "The talisman doesn't seem to work. Maybe the ruins are deep underground." }],
-    // Wiki (Mysterious ruins, Wrath): the ruins are at (2445, 2824), south of the Myths' Guild.
-    [ItemIdentifiers.WRATH_TALISMAN, { name: "Wrath talisman", runeId: ItemIdentifiers.WRATH_RUNE, x: 2335, y: 4826, ruinX: 2445, ruinY: 2824 }],
+    // Wiki (Mysterious ruins, Wrath): the ruins are at (2445, 2824), south of the Myths' Guild. They stand on that tile,
+    // so the exit portal, which no rsprox recording clicks, leads to the walkable one south of them.
+    [ItemIdentifiers.WRATH_TALISMAN, { name: "Wrath talisman", runeId: ItemIdentifiers.WRATH_RUNE, x: 2335, y: 4826, ruinX: 2445, ruinY: 2824, exitY: 2823 }],
   ]);
 
   // Ruins are unnamed base locs; the cache supplies their named variants and tiara varbits.
@@ -300,6 +301,7 @@ function initialize(api) {
     [ObjectIdentifiers.PORTAL_48, ItemIdentifiers.CHAOS_TALISMAN],
     [ObjectIdentifiers.PORTAL_49, ItemIdentifiers.DEATH_TALISMAN],
     [ObjectIdentifiers.PORTAL_100, ItemIdentifiers.BLOOD_TALISMAN],
+    [ObjectIdentifiers.PORTAL_73, ItemIdentifiers.WRATH_TALISMAN],
   ].map(([portal, talisman]) => [portal, TALISMANS.get(talisman)]));
 
   RIFT_RUNES = new Map([
@@ -1237,7 +1239,7 @@ function handleExitPortal(event) {
   const talisman = EXIT_PORTALS.get(event.objectId);
   if (!talisman || talisman.ruinX === undefined) return false;
   const { player } = event;
-  player.moveTo(new Location(talisman.ruinX, talisman.ruinY, 0));
+  player.moveTo(new Location(talisman.ruinX, talisman.exitY ?? talisman.ruinY, 0));
   player.getPacketSender().sendSound(EXIT_PORTAL_SOUND, 1, 0);
   spam(player, "You step through the portal...");
   return true;

@@ -138,6 +138,7 @@ module.exports = function registerMourningsEndPartIIQuest(api) {
   const VARBIT_STAGE = 1103; // mourning_quest_main, base varp 574 bits 0-7
   const VARBIT_ALTAR_DOOR = 1158; // mourning_door_1_c, base varp 579 bit 9; 1 = light door open
   const VARBIT_THORGEL_APPEARS = 8467; // varp 594 bits 27-28; 1 = altar dwarf 6184 is Thorgel
+  const VARBIT_LIGHT_DOOR_PASSED = 1330; // mourning_light_door_1_c_first_time; 1 = the dwarf camp's cave (9974) shows
 
   const STAGE_STARTED = 1;
   const STAGE_TUNNEL_ACCESS = 2;
@@ -317,9 +318,14 @@ module.exports = function registerMourningsEndPartIIQuest(api) {
     if (stageOf(player) < STAGE_RESEALED) setStage(player, STAGE_RESEALED);
   }
 
+  /**
+   * The altar's light door, and the cave the dwarves dug to the altar from their camp in the Underground Pass: open once
+   * the player goes through the door, and at every login from the stage that talking to Thorgel behind it sets.
+   */
   function syncAltarDoor(player) {
     const open = stageOf(player) >= STAGE_PUZZLE ? 1 : 0;
     player.getPacketSender().sendVarbit(VARBIT_ALTAR_DOOR, open);
+    player.getPacketSender().sendVarbit(VARBIT_LIGHT_DOOR_PASSED, stageOf(player) >= STAGE_ALTAR ? 1 : 0);
   }
 
   /**
@@ -808,6 +814,7 @@ module.exports = function registerMourningsEndPartIIQuest(api) {
     const fromWest = player.getLocation().getX() < location.x;
     const offset = fromWest ? ALTAR_DOOR_OFFSET : -ALTAR_DOOR_OFFSET;
     syncThorgelAppearance(player);
+    player.getPacketSender().sendVarbit(VARBIT_LIGHT_DOOR_PASSED, 1);
     player.moveTo(new Location(location.x + offset, location.y, 0));
   }
 

@@ -54,6 +54,9 @@ module.exports = function registerDragonSlayerII(api) {
   const UNGAEL_NOTES = [I.OLD_NOTES, I.OLD_NOTES_2, I.OLD_NOTES_3, I.OLD_NOTES_4, I.OLD_NOTES_5, I.OLD_NOTES_6];
   const UNGAEL_LAB_SOURCE_X = 2248;
   const UNGAEL_LAB_SOURCE_Y = 10448;
+  // Both landings are the agent's transports.json (Shortest Path): rsprox has no click on either cave (31999, 32047).
+  const UNGAEL_LAB_LANDING = { x: 2259, y: 10482 };
+  const UNGAEL_CAVE_MOUTH = { x: 2247, y: 4078 };
   const UNGAEL_NOTE_OBJECTS = new Map([
     [O.ANCIENT_MACHINERY_2, { x: 2254, y: 10465, item: UNGAEL_NOTES[0] }],
     [O.ANCIENT_MACHINERY_3, { x: 2288, y: 10456, item: UNGAEL_NOTES[1] }],
@@ -455,10 +458,10 @@ module.exports = function registerDragonSlayerII(api) {
     };
     UngaelLabArea = class DragonSlayerIIUngaelLabArea extends TemplatedInstanceArea {
       constructor(owner) {
-        super(6, 4);
+        super(6, 5); // the fifth row holds the way out (32047 at 2257,10481)
         this.owner = owner;
         for (let chunkX = 0; chunkX < 6; chunkX++) {
-          for (let chunkY = 0; chunkY < 4; chunkY++) {
+          for (let chunkY = 0; chunkY < 5; chunkY++) {
             for (let plane = 0; plane < 4; plane++) {
               this.setChunk(plane, chunkX, chunkY, {
                 sourceChunkX: 281 + chunkX,
@@ -2219,16 +2222,6 @@ module.exports = function registerDragonSlayerII(api) {
     return true;
   }
   function enterUngaelLaboratory({ player: p, objectId, location }) {
-    const current = p.getAttribute(ATTR_AREA);
-    if (current instanceof UngaelLabArea) {
-      const sourceX = 2256 + location.x - current.getBaseX();
-      const sourceY = 10456 + location.y - current.getBaseY();
-      if (objectId !== O.CAVE_62 || sourceX !== 2248 || sourceY !== 4077) return false;
-      current.leave(p, false); current.postLeave(p, false); current.destroy();
-      p.setAttribute(ATTR_UNGAEL_LAB_ACTIVE, false);
-      p.moveTo(new Location(2248, 4077, 0));
-      return true;
-    }
     if (objectId !== O.CAVE_62 || location.x !== 2248 || location.y !== 4077) return false;
     if (stage(p) < S.KEYS || !p.getAttribute(ATTR_VORKATH_DEFEATED)) {
       p.sendMessage("Vorkath blocks the way into the Dragonkin laboratory.");
@@ -2239,8 +2232,15 @@ module.exports = function registerDragonSlayerII(api) {
     area.enter(p);
     p.setAttribute(ATTR_AREA, area);
     p.setAttribute(ATTR_UNGAEL_LAB_ACTIVE, true);
-    p.moveTo(area.tile(12, 16, 0));
+    p.moveTo(area.tile(UNGAEL_LAB_LANDING.x - UNGAEL_LAB_SOURCE_X, UNGAEL_LAB_LANDING.y - UNGAEL_LAB_SOURCE_Y, 0));
     p.sendMessage("You enter the Ungael laboratory. Search the machinery, then find a way to the locked eastern room.");
+    return true;
+  }
+  /** The laboratory's only way out, back to the cave mouth it was entered by (Wiki: Cave Entrance (Ungael laboratory)). */
+  function leaveUngaelLaboratory({ player: p, objectId }) {
+    if (objectId !== O.CAVE_ENTRANCE_61 || !(p.getAttribute(ATTR_AREA) instanceof UngaelLabArea)) return false;
+    leaveArea(p);
+    p.moveTo(new Location(UNGAEL_CAVE_MOUTH.x, UNGAEL_CAVE_MOUTH.y, 0));
     return true;
   }
   function handleUngaelLab({ player: p, objectId, location }) {
@@ -2704,7 +2704,7 @@ module.exports = function registerDragonSlayerII(api) {
     }
     if (p.getAttribute(ATTR_UNGAEL_LAB_ACTIVE)) {
       p.setAttribute(ATTR_UNGAEL_LAB_ACTIVE, false);
-      p.moveTo(new Location(2248, 4077, 0));
+      p.moveTo(new Location(UNGAEL_CAVE_MOUTH.x, UNGAEL_CAVE_MOUTH.y, 0));
     }
     if (p.getAttribute(ATTR_CRYPT_ACTIVE)) {
       p.setAttribute(ATTR_CRYPT_ACTIVE, false);
@@ -3026,6 +3026,7 @@ module.exports = function registerDragonSlayerII(api) {
       return enterUngaelLaboratory({ ...event, objectId: visibleObjectId });
     },
   });
+  api.onObjectFirstClick(O.CAVE_ENTRANCE_61, leaveUngaelLaboratory);
   api.onObjectFirstClick(O.CRYPT_ENTRANCE, enterKourendCrypt);
   api.onObjectFirstClick([
     CRYPT_TOMB.id, O.TOMB_6, O.TOMB_7,

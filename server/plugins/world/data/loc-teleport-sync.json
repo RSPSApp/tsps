@@ -69,7 +69,7 @@
     "pandemonium_cave_exit": "The Pandemonium cave's exit.",
     "wyvern_snow_cave_entrance": "The Asgarnian Ice Dungeon's icy cavern to the skeletal wyverns.",
     "wyvern_snow_cave_exit": "The Asgarnian Ice Dungeon's icy cavern back from the skeletal wyverns.",
-    "molch_temple_lizard_dwelling": "The Lizardman Caves' entrance (the northern one, the only one that lets players in).",
+    "molch_temple_lizard_dwelling": "One of the four ways into the Lizardman Temple, and the only one captured.",
     "zeah_cata_exit_giants_den": "The Catacombs of Kourend's vine up to the Giants' Den.",
     "fossil_flora_swamp_bellshroom_return": "The Tar Swamp bellshroom's exit (Fossil Island).",
     "rc_zmi_dungeon_wall_crack_entrance": "The Ourania Cave's crack into the altar room (no Agility requirement).",
@@ -178,7 +178,19 @@
         {"quest": "priest_in_peril", "refuse": {"message": "You need to complete Priest in Peril before entering Morytania."}},
         {"slayerTask": ["araxyte", "spider"], "refuse": {"message": "You need to be assigned an araxyte or spider Slayer task to enter Araxxor's lair."}}
       ],
-      "mesbox": "You crawl through the webbed tunnel."}
+      "mesbox": "You crawl through the webbed tunnel."},
+    {"name": "grandtree_trapdoorunder", "x": 2463, "y": 3497, "z": 0, "source": "https://oldschool.runescape.wiki/w/Grand_Tree (players must have completed The Grand Tree to use it); TSPS wording for the refusal",
+      "requires": [
+        {"quest": "grand_tree", "refuse": {"message": "You need to complete The Grand Tree to use this trapdoor."}}
+      ]},
+    {"name": "grandtree_rootdoor", "x": 2466, "y": 9904, "z": 0, "source": "https://oldschool.runescape.wiki/w/Grand_Tree_mine (only accessible after The Grand Tree, by pushing the roots); TSPS wording for the refusal",
+      "requires": [
+        {"quest": "grand_tree", "refuse": {"message": "You need to complete The Grand Tree to push past these roots."}}
+      ]},
+    {"name": "cavewalltunnel_to_temple", "x": 2311, "y": 9792, "z": 0, "source": "the cave wall is a multiloc on mourning_light_door_1_c_first_time (varbit 1330). No refusal: the client shows no opening",
+      "requires": [
+        {"varbit": 1330, "atLeast": 1, "refuse": {}}
+      ]}
   ],
   "dialogues": [
     {"name": "varlamore_thieving_house_window_multi", "prompt": "Climb out of the window?", "options": ["Yes.", "No."], "go": ["Yes."], "answer": {"animTick": 1, "tick": 2}},

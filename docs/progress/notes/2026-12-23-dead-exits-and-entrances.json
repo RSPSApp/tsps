@@ -1,0 +1,13 @@
+{
+  "item": "World, NPCs & transport/Doors, ladders & stairs",
+  "note": "2026-12-23, branch fix/dead-exits-and-entrances: ways in and out that did nothing when clicked now lead where they should. Out of Entrana Dungeon, the Ancient Cavern, the Iorwerth Dungeon, the Chasm of Fire, the Ice Troll Caves, the Lizardman Temple, Trollweiss Mountain, Ungael and its laboratory, the Wrath Altar and the Stranglewood after Desert Treasure II; into the Kurask Lair, Minotaurs' Rest Cave, Sunbleak Cave, the cave between the Wrath Altar's island and the Myths' Guild, the Death Altar from the dwarves' camp (Mourning's End Part II) and the Grand Tree's mine once The Grand Tree is complete; two of the Wizards' Guild's portals, Ver Sinhaza's castle doors and several ladders. A logout inside Ungael's laboratory logs in at the cave's mouth, no longer inside its rock. Only Ver Sinhaza's doors are recorded; the other landings are server/plugins/agent/data/transports.json's or the walkable tiles in front of the locs the Wiki pins, and the timing is a recorded neighbour's or ours, as each row says (docs/loc-teleports.md). Verified by server/tests/dead-exits.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/world/data/loc-teleports.json",
+    "server/plugins/world/data/ferries.json",
+    "server/plugins/quests/quests/DragonSlayerII.Quest.js",
+    "server/plugins/quests/quests/DesertTreasureII.Quest.js",
+    "server/plugins/quests/quests/MourningsEndPartII.Quest.js",
+    "server/plugins/skills/Runecrafting.plugin.js",
+    "server/tests/dead-exits.test.cjs"
+  ]
+}

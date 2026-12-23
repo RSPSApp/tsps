@@ -496,12 +496,40 @@ conversation is the one branch the captures show (the player has "killed a few o
 Not part of this: the cave's darkness and insects without a light source, and the Witchwood
 icon's protection.
 
+## Dead exits and entrances (2026-12-23)
+
+Locs whose click did nothing, although `transports.json`, the cache or the Wiki has them lead somewhere.
+Only Ver Sinhaza's doors are captured; each other row says where its landing, animation and ticks come from.
+
+- **Ways out that stranded the player**: Entrana Dungeon's Magic door (2407, to the Wilderness at
+  3250,3772), the Ancient Cavern's Aged logs (25216), the Iorwerth Dungeon's Steps (36691), the Chasm of
+  Fire's Rope (30234), two of the Ice Troll Caves' three Cave openings (21597, 21599), Trollweiss
+  Mountain's Tunnels (5011, 5013), the Lizardman Temple's Strange hole (34422), and ladders and stairs under
+  Yanille (15657), Sophanem (20356, 20357), the Ice Queen's Lair (17385) and the Abandoned Mine (4968).
+- **Areas nobody could walk into**: the Kurask Lair (60202, 60203), Minotaurs' Rest Cave (60173, 60174),
+  Sunbleak Cave (60129, 60144), and the cave between the Wrath Altar's island and the Myths' Guild (31606,
+  31807). The Wiki pins both ends; the landings are the walkable tiles in front of them.
+- **Molch**: all four Lizard dwellings lead into the Lizardman Temple (Wiki). Only 34402 is captured; the
+  other three (34403-34405) land under themselves as it does.
+- **The Grand Tree**: the Trapdoor (2446) down to the mine and the Roots (2451) in it ask for The Grand
+  Tree's completion (Wiki). The refusals are TSPS's wording.
+- **The Death Altar's back way**: the Cave (9974) in the dwarves' camp and the Tunnel (9977) at the altar.
+  9974 is a multiloc on `mourning_light_door_1_c_first_time` (varbit 1330), which nothing set; Mourning's End
+  Part II sets it once the player has been through the altar's light door.
+- **Other**: Ver Sinhaza's castle doors (32659, 32660; rsprox 395 and 396), Dorgesh-Kaan's Agility ladder
+  up (22600, which stopped on an empty floor), the Observatory's Stairs down (25434), the Stalker Den's
+  Caves (57273, 57274) and the Tower of Voices' and Grand Library's Teleport Platforms (36614, 36615).
+
+Three more have their own handlers: Ungael's boat back (31989, `ferries.json`), the way out of Dragon Slayer
+II's laboratory (32047, `DragonSlayerII.Quest.js`) and the Wrath Altar's portal (34759,
+`Runecrafting.plugin.js`). The Stranglewood's rowboats (48720, 49491) run after Desert Treasure II too.
+
 ## Wizards' Guild portals
 
 The Wizards' Guild's top floor has three one-way portals, Enter only, with no return portal at the other end ([Wiki: Wizards' Guild](https://oldschool.runescape.wiki/w/Wizards%27_Guild)). Getting in needs 66 Magic, so the portals check nothing more.
 
 - **Sorcerer's Tower Portal** (`thormacportal`, 2158, west wall, 2585,3087,2): user's rsprox recording local 1001616 (rev 241), ticks 362-364. On the tick after arriving: "You enter the magic portal..." and "You teleport to the Sorcerer's Tower." (spam), then the teleport to 2703,3406,0, with no animation, sound or fade.
-- **Wizards' Tower Portal** (`wiztowerportal`, 2156) and **Dark Wizards' Tower Portal** (`darkwizportal`, 2157): not captured, so they still do nothing. Their messages and landing tiles are unknown.
+- **Wizards' Tower Portal** (`wiztowerportal`, 2156) to 3109,3159 and **Dark Wizards' Tower Portal** (`darkwizportal`, 2157) to 2907,3333: not captured. The landings are the agent's `transports.json`; the tick and the two lines are the recorded portal's, with their own tower's name.
 
 ## Waterbirth Island cave warning
 

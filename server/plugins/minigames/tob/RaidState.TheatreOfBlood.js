@@ -95,11 +95,14 @@ function areaClass() {
     /**
      * The raid ticks once a turn, on its first mobile (an NPC, before players move). A player's own
      * call comes after their movement, while the step's direction is still set: rooms that need what a
-     * player stepped over read it then (`onPlayerMoved`).
+     * player stepped over read it then (`onPlayerMoved`). An NPC's own call comes after its combat
+     * this turn and after the raid's tick, whichever mobile ran that: rooms that time an NPC's attacks
+     * against the raid's clock do it then (`onNpcProcessed`).
      */
     process(mobile) {
       this.raid.processOnce();
       if (mobile.isPlayer?.()) this.raid.room?.onPlayerMoved?.(mobile.getAsPlayer());
+      else if (mobile.isNpc?.()) this.raid.room?.onNpcProcessed?.(mobile.getAsNpc?.() ?? mobile);
     }
 
     canTeleport(player) {

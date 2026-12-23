@@ -4,6 +4,7 @@
  * for a save that finished its raid before Entry Mode joined the party raid (RaidState.*): the
  * notice board and the entrance now belong to the party's mode.
  */
+const { isPoweredStaffSpell } = require("../../items/PoweredStaff");
 const RAIDS = new WeakMap();
 const NPC_RAIDS = new WeakMap();
 const PARTY_ATTRIBUTE = "tob:entry-party";
@@ -434,6 +435,16 @@ function allowDawnbringer(event) {
   const raid=RAIDS.get(event.attacker);
   if(raid&&raid.room===5&&raid.phase===0&&event.target===raid.boss)event.allow=true;
 }
+/**
+ * The Dawnbringer's own spell always hits Verzik's first phase, as in the party raid (Verzik.TheatreOfBlood.js:
+ * no splash in about 880 captured casts). A spellbook spell cast while it is wielded rolls as usual.
+ */
+function dawnbringerNeverSplashes(event) {
+  const raid=RAIDS.get(event.attacker);
+  if(!raid||raid.room!==5||raid.phase!==0||event.target!==raid.boss)return;
+  if(event.attacker.getEquipment().get(core.Equipment.WEAPON_SLOT)?.getId()!==core.ItemIdentifiers.DAWNBRINGER)return;
+  if(isPoweredStaffSpell(event.attacker.getCombat().getCastSpell?.()))event.forceAccurate=true;
+}
 function approachNylocas(npc,target) {
   const p=npc.getLocation(),t=target.getLocation(),size=npc.getSize(),targetSize=target.getSize();
   let x=p.getX(),y=p.getY();
@@ -788,6 +799,7 @@ module.exports=function registerEntryTheatreOfBlood(pluginApi) {
   api.onCustomEvent("npc-drops:generated",drops);
   api.onCustomEvent("tob:bmr-start",startBmr);
   api.onCustomEvent("combat-special:can-use",allowDawnbringer);
+  api.onCombatHitRoll(dawnbringerNeverSplashes);
   api.onShouldDropItemsOnDeath(keepItems);
   api.onPlayerDeath(died);
   api.onItemAction(item);
@@ -795,4 +807,4 @@ module.exports=function registerEntryTheatreOfBlood(pluginApi) {
 };
 /** The player has a solo raid here: a completed one restored at login keeps them in its reward room. */
 module.exports.hasRaid=player=>RAIDS.has(player);
-module.exports._test={enter,ROOMS,NYLO_WAVES,BMR_ENCOUNTERS,BMR_WAVE,TREASURE_ENTRANCE_TILE,TREASURE_ROOM_ENTRY_TILE,REWARD_CHEST_TILE,readNyloSpec,firstNyloWaveAt,soloNyloPillarHitpoints,activeNylocas,updateNyloExpiry,typeIndex,quadrant,behindBloatPillar,bloatHands,dealtDamage,modifyVerzikHit,verzikBeforeDeath,npcDeath,spawnVerzikAdds,NPC_RAIDS,startMaze,maiden,roomComplete,nextWave,process,createArea,restoreCompletedRaid,RAIDS,xarpus,splitNylocas,approachNylocas,attackNylocas,allowDawnbringer,item,choosePillar,pillarTarget,startBmr,startRoom,passage,ensureEscapeCrystal};
+module.exports._test={enter,ROOMS,NYLO_WAVES,BMR_ENCOUNTERS,BMR_WAVE,TREASURE_ENTRANCE_TILE,TREASURE_ROOM_ENTRY_TILE,REWARD_CHEST_TILE,readNyloSpec,firstNyloWaveAt,soloNyloPillarHitpoints,activeNylocas,updateNyloExpiry,typeIndex,quadrant,behindBloatPillar,bloatHands,dealtDamage,modifyVerzikHit,verzikBeforeDeath,npcDeath,spawnVerzikAdds,NPC_RAIDS,startMaze,maiden,roomComplete,nextWave,process,createArea,restoreCompletedRaid,RAIDS,xarpus,splitNylocas,approachNylocas,attackNylocas,allowDawnbringer,dawnbringerNeverSplashes,item,choosePillar,pillarTarget,startBmr,startRoom,passage,ensureEscapeCrystal};

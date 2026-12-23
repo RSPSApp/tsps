@@ -1,0 +1,7 @@
+{
+  "item": "Quests/Hazeel Cult",
+  "note": "2026-12-23, branch fix/hazeel-cult-rsprox-parity: both scrolls show the sewer valve (item 25127) at zoom 400, placed at 78,128, and play live's jingles (152 for the quest, 89 for Ceril's mock scroll); the quest's reward lines are live's three. From rsprox.com recordings on normal worlds: 27244c3571ca431f87a34e7dd54baf61 ticks 6299 and 6452, 9dbeb87b378044638c5bcda25600e9b9, 413f63545a9a43f68cd884ee46c17681, c65ee31d35c54cd39459f96f85505d43 and d4cf049a51874054b417a1a712bddfcc tick 2510. Verified by server/tests/hazeel-cult-scroll.test.cjs. Task statuses are unchanged.",
+  "implementedIn": [
+    "server/tests/hazeel-cult-scroll.test.cjs"
+  ]
+}

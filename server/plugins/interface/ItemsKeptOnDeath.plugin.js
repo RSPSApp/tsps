@@ -85,9 +85,12 @@ function graveFee(player, item) {
   return Math.max(0, Number(query.fee) || 0);
 }
 
-/** Destroyed on every unsafe death (NeverKeptOnDeath answers `items:never-kept-on-death`). */
-function neverKept(item) {
-  const query = { item, neverKept: false };
+/**
+ * Destroyed by a death that does not protect it: `items:never-kept-on-death` { item, playerKill, neverKept }, answered by
+ * the plugin whose death hook destroys it (NeverKeptOnDeath; the enchanted symbol, the Shadow sword).
+ */
+function neverKept(item, settings) {
+  const query = { item, playerKill: settings.playerKill === true, neverKept: false };
   pluginApi.emitCustomEvent("items:never-kept-on-death", query);
   return query.neverKept === true;
 }
@@ -104,8 +107,8 @@ function lostToPvpKiller(item, settings) {
   return query.lost === true;
 }
 
-function itemState(player, item, lostOnDeath, makesGrave) {
-  if (item.getDefinition().getName() === LOOTING_BAG || neverKept(item)) return { itemId: DELETED_ITEM_STATE, quantity: 1 };
+function itemState(player, item, lostOnDeath, makesGrave, settings) {
+  if (item.getDefinition().getName() === LOOTING_BAG || neverKept(item, settings)) return { itemId: DELETED_ITEM_STATE, quantity: 1 };
   if (!lostOnDeath) return { itemId: KEPT_ITEM_STATE, quantity: 1 };
   if (makesGrave) return { itemId: GRAVE_ITEM_STATE, quantity: 1 + graveFee(player, item) };
   return { itemId: LOST_ITEM_STATE, quantity: 1 };
@@ -174,7 +177,7 @@ function getDeathItems(player, toKeep, settings, cosmetic = []) {
       itemId: item.getId(),
       quantity: item.getAmount(),
     });
-    const state = itemState(player, item, lostOnDeath, makesGrave);
+    const state = itemState(player, item, lostOnDeath, makesGrave, settings);
     states.push({ slot: states.length, ...state });
 
     const broken = breakCost(item, settings);

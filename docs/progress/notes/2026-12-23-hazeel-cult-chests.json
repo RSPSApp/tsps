@@ -1,0 +1,7 @@
+{
+  "item": "Quests/Hazeel Cult",
+  "note": "2026-12-23, branch fix/hazeel-cult-rsprox-parity: the hideout chest and the hidden room's chest open as recorded: the reach (536) with sound 52, and a tick later the open chest for two ticks, the armour or scroll with its item box, the two sounds and the varbit or stage. From rsprox.com recordings on normal worlds: 27244c3571ca431f87a34e7dd54baf61 ticks 6097-6104 and three more for the armour, d4cf049a51874054b417a1a712bddfcc ticks 2336-2340 for the scroll. Verified by server/tests/hazeel-cult-chests.test.cjs. Task statuses are unchanged.",
+  "implementedIn": [
+    "server/tests/hazeel-cult-chests.test.cjs"
+  ]
+}

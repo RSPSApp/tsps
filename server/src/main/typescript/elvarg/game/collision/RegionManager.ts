@@ -41,6 +41,8 @@ export class RegionManager {
     public static regions: Map<number, Region> = new Map<number, Region>();
     private static loadingRegions: Set<number> = new Set<number>();
     private static mapLoadRevision = 0;
+    /** While a reloaded region takes back what its neighbours put on its tiles: the one region whose tiles may be flagged, else -1. */
+    private static clipOnlyRegion = -1;
     /** Per region: map objects its latest load placed that replayWorldObjects then took out again. */
     private static loadRemovals: Map<number, GameObject[]> = new Map<number, GameObject[]>();
 
@@ -522,6 +524,7 @@ export class RegionManager {
         })) {
             return;
         }
+        if (RegionManager.clipOnlyRegion >= 0 && RegionManager.regionIdForTile(x, y) !== RegionManager.clipOnlyRegion) return;
         const r = region ?? RegionManager.getRegion(x, y);
         if (r) {
             r.addClip(x, y, height, shift);
@@ -1100,7 +1103,35 @@ export class RegionManager {
         const absX = ((regionId >> 8) & 0xff) * 64;
         const absY = (regionId & 0xff) * 64;
         RegionManager.loadMapFiles(absX, absY);
+        if (region.isLoaded()) RegionManager.replayNeighbourClipping(regionId, absX, absY);
         return region.isLoaded();
+    }
+
+    /**
+     * Clearing a region's clipping also clears what its neighbours' objects put on its border tiles (a wall of the next
+     * region's last row flags this one's first, a large object reaches over), and only the neighbours' own load put it
+     * there. So their standing objects, up to the largest an object reaches, lay it on again, on this region's tiles only.
+     */
+    private static replayNeighbourClipping(regionId: number, absX: number, absY: number): void {
+        const regionX = regionId >> 8;
+        const regionY = regionId & 0xff;
+        const reach = 16;
+        RegionManager.clipOnlyRegion = regionId;
+        try {
+            for (let dx = -1; dx <= 1; dx++) {
+                for (let dy = -1; dy <= 1; dy++) {
+                    if ((dx === 0 && dy === 0) || regionX + dx < 0 || regionY + dy < 0) continue;
+                    const neighbourId = ((regionX + dx) << 8) | (regionY + dy);
+                    if (!RegionManager.regions.get(neighbourId)?.isLoaded()) continue;
+                    MapObjects.mapObjects.visitRegion(neighbourId, (id, x, y, z, type, face) => {
+                        if (x < absX - reach || x >= absX + 64 + reach || y < absY - reach || y >= absY + 64 + reach) return;
+                        RegionManager.addClippingFor(id, x, y, z, type, face, null);
+                    });
+                }
+            }
+        } finally {
+            RegionManager.clipOnlyRegion = -1;
+        }
     }
 
     public static loadMapFiles(x: number, y: number, loadSurroundings = true) {

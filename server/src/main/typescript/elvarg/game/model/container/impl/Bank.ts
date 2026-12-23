@@ -1487,6 +1487,15 @@ export class Bank extends ItemContainer {
         return 0;
     }
 
+    /**
+     * Whether content may put things in the player's bank for them, a reward chest's Bank-all or what the inventory has
+     * no room for: as at a deposit box, a Bank PIN not yet entered doesn't matter, but an Ultimate Ironman has no bank.
+     * One who may not is told, and what was meant for the bank must stay where it is or go to the ground.
+     */
+    public static takesDeliveries(player: Player): boolean {
+        return getPluginManager().emitCanBank(player, "deposit-box") !== false;
+    }
+
     /** Whether the bank holds at least `item`'s amount of its id (a note's item), in every tab together. */
     public static contains(player: Player, item: Item): boolean {
         const definition = ItemDefinition.forId(item.getId());

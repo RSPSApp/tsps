@@ -246,9 +246,21 @@ module.exports = function registerSoulsBaneQuest(api) {
     if (run && rage.blocksExperience(run, event.skill)) event.allow = false;
   }
 
-  /** The rack's weapons never leave the rift, with a death either. */
+  // Wiki, Anger sword: "This weapon cannot be taken from the room", so a death does not take one out either, or keep it
+  // in place of an item of the player's own.
+  const isRackWeapon = (item) => createRageRoom.WEAPON_IDS.has(item?.getId?.());
+
   function loseRackWeapon(event) {
-    if (createRageRoom.WEAPON_IDS.has(event.item?.getId?.())) event.handled = true;
+    if (isRackWeapon(event.item)) event.handled = true;
+  }
+
+  function neverKeepRackWeapon(event) {
+    if (isRackWeapon(event.item)) event.keep = false;
+  }
+
+  /** For the Items Kept on Death screen: `items:never-kept-on-death` { item, neverKept }. */
+  function answerNeverKept(query) {
+    if (isRackWeapon(query.item)) query.neverKept = true;
   }
 
   function ate({ player }) {
@@ -304,6 +316,8 @@ module.exports = function registerSoulsBaneQuest(api) {
   api.onNpcDeath(npcDied);
   api.onCanGainExperience(gainExperience);
   api.onPlayerDeathItemDrop(loseRackWeapon);
+  api.onShouldKeepItemOnDeath(neverKeepRackWeapon);
+  api.onCustomEvent("items:never-kept-on-death", answerNeverKept);
   api.onCustomEvent("food:eaten", ate);
   api.onPlayerLogin(login);
 };

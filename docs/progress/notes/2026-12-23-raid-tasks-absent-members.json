@@ -1,0 +1,10 @@
+{
+  "item": "Raids/Theatre of Blood",
+  "note": "2026-12-23, branch fix/raid-tasks-absent-members: the tasks that need no one to have died (Perfect Theatre, and Pack Like a Yak in Hard Mode) are judged from the raid's own record of deaths, not from whoever is in the raid at the end. A member who died, or logged out in a fight (a death, Wiki: 'Any disconnection or logout during a fight is treated as a death'), and is still logged out when Verzik falls no longer lets the others get them. A logout in a fight fails Perfect Theatre as it happens, as a death in the Theatre does, and the same line is sent. Sotetseg's own two tasks (A Timely Snack in Normal, Harder Mode I in Hard) need no one to have died in the fight and now read the room's own record too, not the places taken in its jail, which a member who logged out takes none of. The task texts are on the Wiki: Perfect Theatre (revision 14982754) 'without anyone dying through any means', Pack Like a Yak (revision 14976476) 'with no deaths'. Ours: a logout in a fight with an escape crystal counts as a death for these tasks, while leaving by crystal does not; the Wiki does not settle that. Verified by server/tests/theatre-raid-members.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/minigames/tob/RaidState.TheatreOfBlood.js",
+    "server/plugins/minigames/tob/Sotetseg.TheatreOfBlood.js",
+    "server/plugins/minigames/tob/CombatAchievements.TheatreOfBlood.js",
+    "server/tests/theatre-raid-members.test.cjs"
+  ]
+}

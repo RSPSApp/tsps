@@ -349,6 +349,7 @@ import { isInTouchScrollLayer } from "./widgets/input/widgetTouchScrollInput";
 import { MobileChatKeyboard } from "./chat/MobileChatKeyboard";
 import { KeyboardButtonProbe } from "./chat/keyboardButtonProbe";
 import { keyboardMenuEntryAt } from "./chat/keyboardMenuTarget";
+import { closeMenuForLongPress, isOffOpenMenu } from "../widgets/gl/choose-option";
 import { keyboardTapKindAt, pendingKeyboardTapFor, type KeyboardTapKind } from "./chat/keyboardTap";
 import { collectInputWidgetsAtPoint } from "./widgets/interaction/widgetClickProbe";
 import { isChatboxClickThroughActive } from "./widgets/interaction/chatboxClickThrough";
@@ -2765,7 +2766,14 @@ export class OsrsClient {
         }
         this.inputManager.keepsTouchHover = () =>
             this.menuOpen || !!(this.renderer?.canvas as any)?.__ui?.menu?.open;
+        // The menu is laid out on the canvas the widgets are drawn to, which holds the input scale.
+        const menuCanvas = (): HTMLCanvasElement | undefined =>
+            (this.renderer as any)?.getWidgetsGLCanvas?.() ?? this.renderer.canvas;
+        this.inputManager.onCanvasTouchLongPress = (x, y) =>
+            closeMenuForLongPress(menuCanvas(), x, y, this.closeMenu);
         this.inputManager.onCanvasTouchTap = (x, y) => {
+            // This tap only closes the menu.
+            if (isOffOpenMenu(menuCanvas(), x, y)) return;
             switch (keyboardTapAt(x, y)) {
                 case "button":
                     this.mobileChatKeyboard.show();

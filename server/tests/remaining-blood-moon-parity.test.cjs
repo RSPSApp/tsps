@@ -411,9 +411,10 @@ test('interrupted 152-156 gathering saves retry at Burgh instead of faking a cas
   p.moveTo(new core.Location(2845, 7388, 0));
   p.varbits.clear();
   runtime.sendQuestVarps({ player: p });
-  assert.equal(p.varbits.get(15464), 150, 'QuestRuntime publishes 150 for an unfinished gathering');
+  assert.equal(p.varbits.get(15464), 156, 'QuestRuntime publishes the step reached: Veliaf only shows at 150-156');
   h.emit('player:login', { player: p });
-  assert.equal(p.varbits.get(15464), 150, 'the login hooks do not fake 156');
+  assert.equal(p.varbits.get(15464), 156, 'the login hooks do not move it');
+  assert.ok(h.npcs.some(npc => npc.id === 15873 && !h.removed.includes(npc)), 'Veliaf is there to lead back');
   assert.deepEqual([p.getLocation().getX(), p.getLocation().getY()], [3490, 9631],
     'the canonical Burgh retry landing');
   assert.equal(h.npcs.some(npc => npc.id === 15852 && !h.removed.includes(npc)), false,
@@ -767,7 +768,7 @@ test('gathering spawn failure clears the scene and the real fence route retries'
   assert.ok(p.packets.cameras.some(args => args[0] === 'reset'));
   assert.equal(p.getLocation().getX(), 3490);
   assert.equal(p.getLocation().getY(), 9631);
-  assert.ok(p.messages.some(m => m.includes('Inspect the broken fence again')));
+  assert.ok(p.messages.some(m => m.includes('Speak to the Myreque to try again')));
 
   h.failNextSpawns(core.NpcIdentifiers.LOWERNIEL_DRAKAN_18, 0);
   runFenceToGathering(h, p);

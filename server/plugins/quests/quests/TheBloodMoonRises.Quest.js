@@ -730,6 +730,11 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
   const BLOOD_MOON_ALLIES = Object.freeze([NpcIdentifiers.IVAN_STROM_23,
     NpcIdentifiers.SUGADINTI_VITUR_6, NpcIdentifiers.ARANEI_92]);
   const BLOOD_MOON_FIGHT_ATTRIBUTE = "the-blood-moon-rises:gathering-fight";
+  // The party in Burgh de Rott's cellar before the gathering: Ivan and Sugadinti show at 150-152, Veliaf, too hurt to
+  // come along, at 150-156 (the cache's own transforms on varbit 15464). Their tiles are the ones of their earlier
+  // meeting there.
+  const GATHERING_PARTY = Object.freeze([[15850, 3492, 9626, 0], [15873, 3493, 9628, 0], [15955, 3494, 9627, 0]]);
+  const GATHERING_WAKE = "Veliaf can take you back to the castle when you're ready.";
   const BLOOD_MOON_SCENE_ATTRIBUTE = "the-blood-moon-rises:gathering-scene-started";
   const BLOOD_MOON_DRAKAN_MAX_HP = 3000;
   // RSProx 4288: the scripted Safalaan intervention fires when the hp bar is 879.
@@ -1999,13 +2004,27 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
   function setFinalNativeStage(player, value) {
     player.setAttribute(FINAL_NATIVE_STAGE_ATTRIBUTE, value);
     player.getPacketSender().sendVarbit(15464, value);
+    if (stage(player) === STAGE.FENCE_FOUND) syncTheatreActors(player);
   }
 
+  /** How far the gathering has come: 150 in the cellar, 152 on the way, 154 in the fight, 156 once Safalaan ends it, 158+ in the castle. */
+  function gatheringNativeStage(player) {
+    const saved = Number(player?.getAttribute(FINAL_NATIVE_STAGE_ATTRIBUTE));
+    return Number.isInteger(saved) && saved >= 150 && saved < 164 ? saved : 150;
+  }
+
+  /**
+   * Lowerniel is dead and the quest is not over: a login plays the closing talk again, from his death, from the
+   * graveyard once the player got there (174) or from Efaritay's leave (176). Nobody else can start that talk.
+   */
   function resumeFinalDrakanVictory({ player }) {
     if (!player || quest.isComplete(player) || stage(player) !== STAGE.FINAL ||
-      !player.getAttribute(DRAKAN_DEATH_CONFIRMED) || player.getAttribute(DRAKAN_ENCOUNTER_COMPLETE)) return;
-    setFinalNativeStage(player, Math.max(172, Number(player.getAttribute(FINAL_NATIVE_STAGE_ATTRIBUTE)) || 0));
-    startTranscript(api, player, FINAL_DRAKAN_ID, PAGE, "night-of-the-blood-moon-upon-killing-lowerniel-drakan");
+      !player.getAttribute(DRAKAN_DEATH_CONFIRMED)) return;
+    const native = Math.max(172, Number(player.getAttribute(FINAL_NATIVE_STAGE_ATTRIBUTE)) || 0);
+    setFinalNativeStage(player, native);
+    const from = native >= 176 ? "I_SfUV" : player.getAttribute(DRAKAN_ENCOUNTER_COMPLETE) ? "HNA3XS" : null;
+    startTranscript(api, player, FINAL_DRAKAN_ID, PAGE, "night-of-the-blood-moon-upon-killing-lowerniel-drakan",
+      from && (steps => steps.slice(Math.max(0, steps.findIndex(step => step.id === from)))));
   }
 
   function cleanupFinalDrakanFight(player) {
@@ -2063,9 +2082,67 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
 
   function beginBloodMoonGathering(player) {
     if (!player || stage(player) !== STAGE.FENCE_FOUND) return false;
-    if (Number(player.getAttribute(FINAL_NATIVE_STAGE_ATTRIBUTE)) >= 152) return false;
+    if (gatheringNativeStage(player) >= 152) return false;
     setFinalNativeStage(player, 152);
     return true;
+  }
+
+  function inCourtyard(player) {
+    const location = player.getLocation?.();
+    const [x, y, z] = [location?.getX?.() ?? location?.x, location?.getY?.() ?? location?.y, location?.getZ?.() ?? location?.z];
+    const { minX, maxX, minY, maxY, z: plane } = HIDEOUT_DEFENSE_COURTYARD;
+    return z === plane && x >= minX && x <= maxX && y >= minY && y <= maxY;
+  }
+
+  function inGatheringFight(player) {
+    return Boolean(player.getAttribute(BLOOD_MOON_FIGHT_ATTRIBUTE)) && stage(player) === STAGE.FENCE_FOUND && inCourtyard(player);
+  }
+
+  /** The fight stops when the player is gone: one who teleports out finds Veliaf, who takes them back to a new one. */
+  function leaveGatheringFight({ player }) {
+    if (player?.getAttribute(BLOOD_MOON_FIGHT_ATTRIBUTE) && !inCourtyard(player)) cleanupGatheringDrakan(player);
+  }
+
+  /**
+   * The cellar's talks before the gathering, and the way back to it: "if you die during this fight, you will respawn by
+   * Veliaf. Players who die or teleport out can return to the fight by talking to him" (Wiki, The Blood Moon Rises
+   * 15436903). No recording or transcript has Veliaf's words for that, so the question is ours.
+   */
+  function talkGatheringParty(event, npcName) {
+    const { player } = event;
+    const native = gatheringNativeStage(player);
+    if (native >= 158) return false;
+    const variant = "fighting-wyrds-inspecting-the-broken-fence";
+    if (native >= 154) {
+      if (native === 156 && player.getAttribute(BLOOD_MOON_FIGHT_ATTRIBUTE) &&
+        ["ivan strom", "sugadinti vitur"].includes(npcName)) return playGatheringEnd(player);
+      if (npcName !== "veliaf hurtz") return false;
+      api.sendMultiChatboxPrompt(player, "Return to Castle Drakan?",
+        "Yes.", () => returnToGathering(player),
+        "No.", () => {});
+      return true;
+    }
+    if (npcName === "sugadinti vitur") {
+      return startTranscript(api, player, event.npcId, PAGE, variant, steps => {
+        const menu = steps.findIndex(step => step?.type === "choice");
+        return menu > 0 ? steps.slice(menu - 1) : null;
+      });
+    }
+    const talk = { "ivan strom": "fighting-wyrds-talking-to-ivan", "veliaf hurtz": "fighting-wyrds-talking-to-veliaf" }[npcName];
+    return talk ? startTranscript(api, player, event.npcId, PAGE, talk) : false;
+  }
+
+  function returnToGathering(player) {
+    if (!player || stage(player) !== STAGE.FENCE_FOUND) return false;
+    const native = gatheringNativeStage(player);
+    if (native !== 154 && native !== 156) return false;
+    cleanupGatheringDrakan(player);
+    player.moveTo(new Location(BLOOD_MOON_SCENE.x, BLOOD_MOON_SCENE.y, BLOOD_MOON_SCENE.z));
+    return native === 156 ? playGatheringEnd(player) : startGatheringDrakanFight(player);
+  }
+
+  function playGatheringEnd(player) {
+    return startTranscript(api, player, BLOOD_MOON_DRAKAN_ID, PAGE, "night-of-the-blood-moon-upon-lowerniel-reaching-30-hp");
   }
 
   function sceneReady(player) {
@@ -2090,14 +2167,8 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
 
   function recoverHideoutEscapeLanding({ player } = {}) {
     if (!player || stage(player) !== STAGE.RETURNED) return;
-    const location = player.getLocation?.();
-    const x = location?.getX?.() ?? location?.x;
-    const y = location?.getY?.() ?? location?.y;
-    const z = location?.getZ?.() ?? location?.z;
     // Only the stranded courtyard save is repaired; stage 25 elsewhere is left alone.
-    if (z !== HIDEOUT_DEFENSE_COURTYARD.z ||
-      x < HIDEOUT_DEFENSE_COURTYARD.minX || x > HIDEOUT_DEFENSE_COURTYARD.maxX ||
-      y < HIDEOUT_DEFENSE_COURTYARD.minY || y > HIDEOUT_DEFENSE_COURTYARD.maxY) return;
+    if (!inCourtyard(player)) return;
     resetBloodMoonScene(player);
     player.moveTo(new Location(HIDEOUT_ESCAPE_LANDING.x, HIDEOUT_ESCAPE_LANDING.y,
       HIDEOUT_ESCAPE_LANDING.z));
@@ -2109,7 +2180,7 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
     const fight = player.getAttribute(BLOOD_MOON_FIGHT_ATTRIBUTE);
     if (fight?.boss?.getHitpoints?.() > 0) return;
     // No live gathering fight survives a restart: clear the stale scene/fight
-    // markers so the fence -> Myreque prevail route can start the 152 scene again.
+    // markers, so the party in the cellar can take the player there again.
     cleanupGatheringDrakan(player);
     player.setAttribute(BLOOD_MOON_FIGHT_ATTRIBUTE, null);
     if (Number(player.getAttribute(FINAL_NATIVE_STAGE_ATTRIBUTE)) >= 152 &&
@@ -2117,7 +2188,7 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
       // 158+ means the threshold conversation already moved the group to the
       // castle; keep that earned landing and let the login sync spawn Ivan.
       player.moveTo(new Location(WYRD_BURGH_RETURN.x, WYRD_BURGH_RETURN.y, WYRD_BURGH_RETURN.z));
-      player.sendMessage("The gathering was interrupted. Inspect the broken fence again to continue.");
+      if (gatheringNativeStage(player) >= 154) player.sendMessage(GATHERING_WAKE);
     }
   }
 
@@ -2145,23 +2216,26 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
     cleanupGatheringDrakan(player);
     resetBloodMoonScene(player);
     player.setAttribute(BLOOD_MOON_FIGHT_ATTRIBUTE, null);
-    if (stage(player) === STAGE.FENCE_FOUND) {
-      player.moveTo(new Location(WYRD_BURGH_RETURN.x, WYRD_BURGH_RETURN.y, WYRD_BURGH_RETURN.z));
-    }
+    wakeInBurghCellar(player);
     player.sendMessage(message);
     return false;
   }
 
+  function wakeInBurghCellar(player) {
+    if (stage(player) !== STAGE.FENCE_FOUND) return;
+    player.moveTo(new Location(WYRD_BURGH_RETURN.x, WYRD_BURGH_RETURN.y, WYRD_BURGH_RETURN.z));
+    syncTheatreActors(player);
+  }
+
   function startGatheringDrakanFight(player) {
-    if (!player || stage(player) !== STAGE.FENCE_FOUND ||
-      Number(player.getAttribute(FINAL_NATIVE_STAGE_ATTRIBUTE)) !== 152) return false;
+    if (!player || stage(player) !== STAGE.FENCE_FOUND || ![152, 154].includes(gatheringNativeStage(player))) return false;
     const existing = player.getAttribute(BLOOD_MOON_FIGHT_ATTRIBUTE);
     if (existing && existing.boss?.getHitpoints?.() > 0) return true;
     const boss = api.spawnNpc({ id: BLOOD_MOON_DRAKAN_ID, x: 3570, y: 3352, z: 0,
       wanderRadius: 0, owner: player, ownerOnly: true });
     if (!boss) {
       return failGatheringFight(player,
-        "Lowerniel could not be reached. Inspect the broken fence again to retry the gathering.");
+        "Lowerniel could not be reached. Speak to the Myreque to try again.");
     }
     boss.setMultiCombat?.(true);
     boss.setMaxHitpoints(BLOOD_MOON_DRAKAN_MAX_HP);
@@ -2184,7 +2258,7 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
     // Keep Ivan and the aranei for the captured post-fight conversations.
     player.setAttribute(BLOOD_MOON_FIGHT_ATTRIBUTE, { boss: null, allies: fight.allies ?? [], ending: true });
     setFinalNativeStage(player, 156);
-    startTranscript(api, player, npc.getId(), PAGE, "night-of-the-blood-moon-upon-lowerniel-reaching-30-hp");
+    playGatheringEnd(player);
     return true;
   }
 
@@ -2741,7 +2815,7 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
    * Where a death in Vampyrium wakes the player (rsprox 239/4288): within two tiles of the group in the hunt (ticks 18247
    * and 18354) and of 3168,7837 in the hall once Lowerniel has broken in (24576, 24986, 25447), beside the palace's
    * supplies. No recording has the others: the castle's lobby and the palace doors, where the portal leads at those
-   * stages. The Wyrd fight's is outside the old lab. The first fight's own checkpoint, the camp by the forest (18930),
+   * stages. The Wyrd fight's is outside the old lab, and the gathering's in Burgh de Rott beside Veliaf. The first fight's own checkpoint, the camp by the forest (18930),
    * has no way back to the fight here. A talk the death closed starts again, as at a login, and a scene that opened while
    * they were dying opens anew.
    */
@@ -2751,6 +2825,10 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
     if (current === STAGE.WYRDS) {
       cleanupWyrdEncounter({ player });
       move(OLD_LAB_OUTSIDE);
+    } else if (current === STAGE.FENCE_FOUND && [154, 156].includes(gatheringNativeStage(player))) {
+      cleanupGatheringDrakan(player);
+      wakeInBurghCellar(player);
+      player.sendMessage(GATHERING_WAKE);
     } else if (current === STAGE.CASTLE) {
       move(CASTLE_VAMPYRIUM_ARRIVAL);
       player.setAttribute(CASTLE_ROOM_ATTRIBUTE, CASTLE_ROOM.LOBBY);
@@ -3116,12 +3194,8 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
     if (value === STAGE.SLEPE) return slepeNativeStage(player);
     if (value === STAGE.WYRDS) return player?.getAttribute(WYRD_CUTSCENE_ATTRIBUTE) ? 146 : 144;
     if (value === STAGE.WYRD_DEFEATED) return 148;
-    if (value === STAGE.FENCE_FOUND) {
-      // 158/160/162 are the earned Castle Drakan handoff sub-stages inside the
-      // same quest stage. A login resync must not publish 150 and hide Ivan.
-      const saved = Number(player?.getAttribute(FINAL_NATIVE_STAGE_ATTRIBUTE));
-      return Number.isInteger(saved) && saved >= 158 && saved < 164 ? saved : 150;
-    }
+    // A login publishes the gathering's own steps: the people in the cellar and in the castle only show at theirs.
+    if (value === STAGE.FENCE_FOUND) return gatheringNativeStage(player);
     if (value === STAGE.COMPLETE) return 178;
     if (value === STAGE.STARTED) {
       // Captured start: accepting Sarius sets 2, the closing line sets 4, the
@@ -3194,13 +3268,14 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
     if (!player) return;
     // Ivan keeps watch outside the old lab while the Wyrd fight is on (rsprox 239/4288, tick 28016).
     const watching = stage(player) === STAGE.WYRDS;
-    if (stage(player) !== STAGE.THEATRE && !watching) {
+    const gathering = stage(player) === STAGE.FENCE_FOUND && gatheringNativeStage(player) < 158;
+    if (stage(player) !== STAGE.THEATRE && !watching && !gathering) {
       cleanupTheatreActors(player);
       return;
     }
     let native = Number(player.getAttribute(THEATRE_NATIVE_STAGE_ATTRIBUTE)) || 124;
     const location = player.getLocation?.();
-    if (native === 130 && location?.getZ?.() === 0 &&
+    if (!gathering && native === 130 && location?.getZ?.() === 0 &&
       location.getX() >= 3640 && location.getX() <= 3690 &&
       location.getY() >= 3200 && location.getY() <= 3245) {
       // A saved stage-130 player who already travelled by the medallion is at
@@ -3210,7 +3285,7 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
       native = 132;
     }
     const actors = theatreActors.get(player) ?? [];
-    const desired = watching ? [[15851, 3541, 3260, 0]] : native < 128
+    const desired = gathering ? GATHERING_PARTY : watching ? [[15851, 3541, 3260, 0]] : native < 128
       ? [[NpcIdentifiers.IVAN_STROM_13, 3606, 3416, 0]]
       : native < 132
         ? [[15855, 3492, 9626, 0], [15872, 3493, 9628, 0], [15955, 3494, 9627, 0]]
@@ -7057,8 +7132,12 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
         : "night-of-the-blood-moon-talking-to-efaritay";
       return startTranscript(api, player, event.npcId, PAGE, variant);
     }
+    if (stage(player) === STAGE.FENCE_FOUND && talkGatheringParty(event, npcName)) {
+      event.handled = true;
+      return true;
+    }
     if (stage(player) === STAGE.FENCE_FOUND &&
-      Number(player.getAttribute(FINAL_NATIVE_STAGE_ATTRIBUTE)) >= 156 && npcName === "ivan strom") {
+      Number(player.getAttribute(FINAL_NATIVE_STAGE_ATTRIBUTE)) >= 158 && npcName === "ivan strom") {
       event.handled = true;
       setFinalNativeStage(player, 158);
       return startTranscript(api, player, event.npcId, PAGE, "night-of-the-blood-moon-talking-to-ivan");
@@ -9118,6 +9197,7 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
   api.onNpcInteraction("Aranei", { Heal: healSiegeAranei });
   api.onPlayerProcess(syncHuntGroundItems);
   api.onCustomEvent("teleport:landed", leaveCogBehind);
+  api.onCustomEvent("teleport:landed", leaveGatheringFight);
   api.onCustomEvent("door:toggle", handleBloodHuntDoorToggle);
   api.onPlayerProcess(processSlepeIvan);
   api.onPlayerProcess(processSlepeManor);
@@ -9182,7 +9262,7 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
   api.onPlayerBeforeDeath(handleFinalDrakanBeforeDeath);
   require("../bmr/VampyriumDeaths.TheBloodMoonRises")({ api, wake: wakeInVampyrium, finished: (player) => quest.isComplete(player),
     inVampyrium: (player) => !quest.isComplete(player) && stage(player) >= STAGE.CASTLE &&
-      (isInVampyriumRealm(player) || inWyrdFight(player)) });
+      (isInVampyriumRealm(player) || inWyrdFight(player) || inGatheringFight(player)) });
   api.persistAttribute(HIDEOUT_DEFENSE_COMPLETE);
   api.onNpcHitModify(handleSiegeDrakanHit);
   api.onNpcHitModify(handleGatheringDrakanHit);

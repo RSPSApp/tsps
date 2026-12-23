@@ -135,6 +135,11 @@ test('brackets in public chat are escaped, not stripped, after the 80-character 
     ChatPacketListener.handleText(hears.player, '@red@ @ 5');
     assert.deepEqual(hears.frames.at(-1), [2, 'Alice', '<at>red<at> <at> 5'], 'an @ is shown as typed');
 
+    // A chat line stays one line, in the chatbox and overhead.
+    const lines = listener('Dave', 10, []);
+    ChatPacketListener.handleText(lines.player, '\none\ntwo\r\nthree\x00\x7ffour\n');
+    assert.deepEqual(lines.frames, [['overhead', 'One two  three  four'], [2, 'Dave', 'One two  three  four']]);
+
     const long = listener('Carol', 9, []);
     ChatPacketListener.handleText(long.player, '<'.repeat(85));
     assert.deepEqual(long.frames[0], ['overhead', '<lt>'.repeat(80)], 'cut at 80 typed characters, then escaped');

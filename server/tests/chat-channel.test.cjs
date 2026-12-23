@@ -619,7 +619,7 @@ test('brackets in private messages and chat-channels are escaped once, not strip
   for (const who of [alice, bob]) assert.equal(who.lines.at(-1), 'plain:Your message did not make it past the filter.');
 }));
 
-// A pair of "@" signs names a text macro in the fonts, so each "@" goes out as <at>.
+// Typed text shows as typed: the clients draw <at> as an "@".
 test('an @ typed in a private message or chat-channel is shown as typed', () => withDisplayNames(() => {
   const sent = [];
   const alice = named('Alice', sent);
@@ -638,6 +638,11 @@ test('an @ typed in a private message or chat-channel is shown as typed', () => 
   runTicks(2);
   Manager.handleChat(bob, typed);
   assert.equal(lastText(alice, sent, 9), text);
+  // A chat line stays one line.
+  Manager.handleChat(bob, 'one\ntwo\r\nthree\n');
+  assert.equal(lastText(alice, sent, 9), 'One two  three');
+  assert.equal(Manager.handlePrivateMessage(alice, 'Bob', 'one\ntwo')?.text, 'one two');
+  assert.equal(lastText(bob, sent, 3), 'One two');
 }));
 
 test('a channel shows its owner and members by display name, and is joined and kicked by it', () => withDisplayNames(() => {

@@ -481,6 +481,9 @@ test('brackets in a clan line are escaped, not stripped, for members and guests'
   say(owner, '@red@ @ 5');
   assert.equal(chatText(member).at(-1), protocol
     .encodeChatMessage('clan', '<at>red<at> <at> 5', 'Owner', 'Blur', owner.getIndex(), 41).toString('latin1'), 'an @ is shown as typed');
+  say(owner, 'one\ntwo');
+  assert.equal(chatText(member).at(-1), protocol
+    .encodeChatMessage('clan', 'one two', 'Owner', 'Blur', owner.getIndex(), 41).toString('latin1'), 'a chat line stays one line');
   say(owner, '<|hi');
   assert.equal(chatText(member).at(-1), protocol
     .encodeChatMessage('clan', '<lt>|hi', 'Owner', 'Blur', owner.getIndex(), 41).toString('latin1'), 'still not a line that starts with "|"');

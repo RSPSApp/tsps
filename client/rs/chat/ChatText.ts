@@ -20,8 +20,7 @@ export function escapeBracketsOsrs(input: string): string {
 
 /**
  * Escaped text as pieces to draw one after another, with every `<lt>`, `<gt>` and `<at>` its own
- * "<", ">" or "@" piece. The fonts read tags, text templates and @macros@ in what they draw, so a
- * typed one drawn apart from the text around it can never start any.
+ * "<", ">" or "@" piece: typed text shows as typed.
  */
 export function splitEscapedBracketsOsrs(text: string): string[] {
     const pieces: string[] = [];

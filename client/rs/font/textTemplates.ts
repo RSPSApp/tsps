@@ -75,8 +75,7 @@ export function expandTextMacros(text: string): string {
 
 /**
  * Text as it is drawn and measured: macros placed, every `<strNAME=value>` definition removed,
- * and every `<strNAME>` replaced. `<at>` stays: text is resolved again as its parts are measured and
- * drawn, and an @ put in here would be read as a macro's then.
+ * and every `<strNAME>` replaced. `<at>` stays, and is drawn as an @ where the tags are read.
  */
 export function resolveTextTemplates(text: string): string {
     return resolveText(text, false);

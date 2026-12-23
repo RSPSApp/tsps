@@ -16,6 +16,8 @@ class ChatTest {
         val game = TspsChatMessage("Wave: 1", 0, "", "", -1)
         assertNull(game.wireName)
         assertEquals("Wave: 1", game.wireText)
+        // The client draws a game message's own <at>, as it does <lt> and <gt>.
+        assertEquals("5 <at> <lt>10", TspsChatMessage("5 <at> <lt>10", 0, "", "", -1).wireText)
         assertEquals("Name", TspsChatMessage("x", 0, "Name", "", -1).wireName)
     }
 

@@ -32,7 +32,8 @@ class TspsChatMessage(
      * The speaker and text of the MESSAGE_GAME this goes out as. NPC_SAY's name lives in the text on
      * the real wire - "Name|Text" with no name field (live: 9 of 9 npc_say lines); passing the name
      * separately leaves the client to read the whole text as the speaker, and the line shows as
-     * "<text>:" (no pipe to split).
+     * "<text>:" (no pipe to split). A `<lt>`, `<gt>` or `<at>` in a game message, as `::yell` sends, stays:
+     * the client draws it as the character (RuneLite's Text.unescapeJagex reads all three).
      */
     val wireName: String? get() = if (isNpcSay) null else from.ifEmpty { null }
     val wireText: String get() = if (isNpcSay) "$from|$text" else text

@@ -119,7 +119,7 @@ A trail's state lives in the scroll's item metadata, under `treasure-trails:<tie
 **Starting a trail:**
 - A scroll with no trail (a drop, box or vessel gives the tier's first cache item, 2677 for easy)
   starts one the first time it is read or used.
-- The trail starts on a uniformly random step, and the scroll becomes that step's item.
+- The first step is rolled ([which step](#which-step)), and the scroll becomes that step's item.
 
 **Solving a step:**
 - Each solved step replaces the scroll in the same slot with the next step's item, carrying the trail.
@@ -131,6 +131,21 @@ A trail's state lives in the scroll's item metadata, under `treasure-trails:<tie
 **Trail length:** easy trails are 2–4 steps, medium 3–5, hard 4–6 and elite 5–7 (Wiki, "Clue scroll (<tier>)"). The
 Wiki publishes no per-length weights, so the length is chosen uniformly; this is an implementation
 assumption.
+
+### Which step
+
+- **Master** rolls the step's kind first, each kind as likely, then one of that kind's steps (`kindFirst` in
+  `Tiers.TreasureTrails.js`, `rollStep` in `Runtime.TreasureTrails.js`). Mod Ash, 16 May 2024, quoted on the Wiki's
+  "Treasure Trails/Full guide/Master": "Category is rolled first, then clue within that category. For master clues,
+  the categories have equal weighting regardless of how many clues exist for them; other tiers handle that
+  differently."
+  - The seven kinds are that page's: anagrams, coordinates, emotes, Sherlock, Falo the Bard, hot/cold (Jorral's
+    cryptic) and the three-part cryptic. Puzzle and light boxes come with anagrams, so they are not kinds.
+  - rsprox 3931 (a normal world) fits: of the 10 master steps finished in it, three are three-part (done at ticks
+    727, 2610 and 3395) and two hot/cold (ticks 3951 and 4115).
+  - In a league, a kind with no step the player may be given takes no share.
+- **Easy to elite** roll all their steps alike. How live weighs them is not published, so this is an implementation
+  assumption.
 
 ## Steps
 

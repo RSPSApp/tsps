@@ -107,6 +107,13 @@ function actor(t, stage) {
   f.spots = [];
   const graphic = f.player.performGraphic.bind(f.player);
   f.player.performGraphic = (g) => { f.spots.push([f.tick, g.getId?.() ?? g.id]); return graphic(g); };
+  // The standing animation of each appearance block sent, by tick.
+  f.poses = [];
+  const flags = f.player.getUpdateFlag(), flag = flags.flag.bind(flags);
+  flags.flag = (type) => {
+    if (type === h.core.Flag.APPEARANCE) f.poses.push([f.tick, f.player.getRenderAnimations()?.[0] ?? null]);
+    return flag(type);
+  };
   // Each chatbox line's [chathead NPC or "me", its animation], in order.
   f.faces = [];
   const sender = f.player.getPacketSender();
@@ -575,6 +582,7 @@ test("his ending as recorded: healed, the player knocked out, the lizardmen, and
   assert.deepEqual([XAMPHUR, LEFT, RIGHT].flatMap((id) => npcs(f, id)), []);
   assert.deepEqual(tileOf(f), [3032, 5938]);
   assert.equal(h.core.PrayerHandler.isActivated(f.player, h.core.PrayerHandler.PROTECT_FROM_MAGIC), false, "prayers off");
+  assert.deepEqual(f.poses.at(-1), [f.tick, 9056], "shown unconscious");
   const men = npcs(f, LIZARDMAN);
   assert.deepEqual(men.map((n) => tileOf(f, n)).sort(), [[3031, 5932], [3033, 5932]]);
   assert.deepEqual(locs(f, MARK), []);
@@ -602,6 +610,7 @@ test("his ending as recorded: healed, the player knocked out, the lizardmen, and
   gone(f, "awake");
   assert.deepEqual(tileOf(f), [3032, 5938]);
   assert.equal(f.player.getRenderAnimations(), null);
+  assert.deepEqual(f.poses.at(-1), [f.tick, null], "and shown on their feet again");
   assert.deepEqual([varbit(f, 542), varbit(f, 6719)], [0, 0]);
   process_(f, 5);
   assert.equal(line(f), "PLAYER: Huh? What happened?");

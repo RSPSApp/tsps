@@ -94,7 +94,8 @@ const KNOCKED_OUT = "the-mysterious-mage-knocked-out";
  */
 module.exports = function createXamphurFight(api, { scenes, exit, onSpawn, say, setStage, stages }) {
   const {
-    Animation, CombatFactory, CombatMethod, CombatType, Graphic, HitDamage, HitMask, Location, MeleeCombatMethod, NPC, PendingHit, PrayerHandler, World,
+    Animation, CombatFactory, CombatMethod, CombatType, Flag, Graphic, HitDamage, HitMask, Location, MeleeCombatMethod, NPC, PendingHit, PrayerHandler,
+    World,
   } = api.core;
   const Corruption = require("../../bosses/phantommuspah/Corruption.PhantomMuspah");
   const between = ([min, max]) => min + Math.floor(Math.random() * (max - min + 1));
@@ -104,6 +105,11 @@ module.exports = function createXamphurFight(api, { scenes, exit, onSpawn, say, 
     return [at.getX(), at.getY()];
   };
   const animate = (mobile, id) => mobile.performAnimation(new Animation(id));
+
+  function setPose(player, animations) {
+    player.setRenderAnimations(animations);
+    player.getUpdateFlag().flag(Flag.APPEARANCE);
+  }
 
   /** The fight a player is in, by player: their hands' own attacks ask it. */
   const fights = new WeakMap();
@@ -262,7 +268,7 @@ module.exports = function createXamphurFight(api, { scenes, exit, onSpawn, say, 
     if (fight.dark) scenes.closeFade(player);
     if (fight.tabsHidden) scenes.restoreTabs(player);
     if (player.getRenderAnimations() === UNCONSCIOUS) {
-      player.setRenderAnimations(null);
+      setPose(player, null);
       animate(player, -1);
     }
     Corruption.cure(player);
@@ -612,7 +618,7 @@ module.exports = function createXamphurFight(api, { scenes, exit, onSpawn, say, 
     cutscene(fight);
     scenes.hold(player);
     scenes.face(player, [WOKEN_TILE[0], WOKEN_TILE[1] - 1]);
-    player.setRenderAnimations(UNCONSCIOUS);
+    setPose(player, UNCONSCIOUS);
     animate(player, -1);
     closeGates(scene);
     const lizardmen = [3033, 3031].map((x) => {

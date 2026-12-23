@@ -105,6 +105,11 @@ function answerRepairCost(query) {
  */
 function staysWithOwner(query) {
   const { player, killer, item, preview } = query;
+  // A locked item with an ornament kit stays as the plain locked one does (Items Kept on Death, "Locked items with tradeable ornament kit").
+  if (isLocked(item)) {
+    query.stays = true;
+    return;
+  }
   const found = Common.lookup(item.getId());
   if (!found) {
     if (MAX_CAPE.test(item.getDefinition().getName() ?? "")) query.stays = true;

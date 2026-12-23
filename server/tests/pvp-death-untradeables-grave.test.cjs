@@ -111,6 +111,13 @@ test("broken and mangled items, a max cape and the always kept items stay with t
   assert.deepEqual([pvm.held, pvm.grave], [sorted([I.SKAVID_MAP, I.CRYSTAL_CHIME]), [I.GHOSTSPEAK_AMULET]], "a PvM death too");
 });
 
+test("a locked Void piece with an ornament kit stays with its owner in a player's kill outside the Wilderness, as the plain one does", (t) => {
+  const PLAIN = 24177, KIT = 27000; // Void knight top (l), (l)(or)
+  for (const id of [PLAIN, KIT]) {
+    const death = die(t, actor(t, OUTSIDE), [id, I.GHOSTSPEAK_AMULET]);
+    assert.deepEqual([death.held, death.grave], [[id], [I.GHOSTSPEAK_AMULET]], String(id));
+  }
+});
 test("a second death to a player adds to the uncollected grave and moves it in the Wilderness", (t) => {
   const victim = actor(t, SHALLOW);
   die(t, victim, [I.GHOSTSPEAK_AMULET]);

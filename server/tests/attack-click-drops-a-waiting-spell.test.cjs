@@ -227,15 +227,53 @@ test("so is fighting back after an interface that stops the player", async (t) =
   assert.equal(made[0], "RANGED");
 });
 
+/** Ways to lose the target a cast waits for. */
+const LOST = {
+  "dies": (npc) => npc.setHitpoints(0),
+  "can't be reached": (npc, { p }) => {
+    p.getTimers().registers(core.TimerKey.FREEZE, 5);
+    npc.setLocation(new core.Location(FIELD[0] + 14, FIELD[1], 0));
+  },
+  "is moved away": (npc) => npc.moveTo(new core.Location(FIELD[0] + 14, FIELD[1], 0)),
+};
+for (const [how, lose] of Object.entries(LOST)) {
+  test(`a cast whose target ${how} isn't thrown at the next monster that hits the player`, async (t) => {
+    const f = actor(t, FIELD);
+    const npc = monster(t);
+    const other = monster(t, COW, 0, 1);
+    await shoot(f, npc, attackNpc(npc));
+    await tick(f, npc, castOnNpc(npc));
+    assert.equal(f.p.getCombat().getCastSpell() === null, false, "it waits");
+    lose(npc, f);
+    cycle++;
+    f.p.process(); // before the client is told where he went
+    assert.equal(f.p.getCombat().getTarget() === null, true, "the fight is over");
+    const made = attacks(t, f);
+    f.p.getCombat().attack(other, true); // auto-retaliate, as CombatFactory starts it
+    await until(f, other, made);
+    assert.equal(made[0], "RANGED");
+  });
+}
+
 test("the player's fight taken up again for them keeps the cast: an imp that teleports with one waiting", async (t) => {
   const f = actor(t, FIELD);
   const imp = monster(t, IMP);
+  const { random } = Math;
+  t.after(() => { Math.random = random; });
+  const fixed = () => 0.999; // an arrow that hurts an imp sends it away one time in six: not this one, whenever it lands
+  Math.random = fixed;
   await shoot(f, imp, attackNpc(imp));
   await tick(f, imp, castOnNpc(imp));
   const made = attacks(t, f);
+  Math.random = random; // for where it goes
   assert.ok(Imps._test.teleportImp(imp), "it teleported");
+  Math.random = fixed;
   imp.setLocation(new core.Location(FIELD[0] + 2, FIELD[1], 0)); // not far, so the walk after it isn't part of this
-  assert.equal(f.p.getCombat().getTarget() === imp, true);
+  cycle++;
+  f.p.process(); // before the client is told where the imp went
+  assert.equal(f.p.getCombat().getTarget() === null, true, "the fight is dropped");
+  await tick(f, imp);
+  assert.equal(f.p.getCombat().getTarget() === imp, true, "and taken up again");
   await until(f, imp, made);
   assert.equal(made[0], "MAGIC");
 });

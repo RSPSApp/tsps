@@ -47,6 +47,9 @@ wording the Wiki leaves out.
   hungry, afraid); Stroke is "Perhaps the cat wants something?" at every stage, after the quest too
   (3222 tick 12362). Talk-to is "Miaoww" overhead. After the quest Pick-up is the player's line
   "Oh, it looks like Fluffs has returned. I'd better leave her alone." (3222 tick 12285).
+  Talk-to with a catspeak amulet worn, after the hand-in, goes by the player's own cat: with them or
+  not ([Transcript:Gertrude's cat (NPC)](https://oldschool.runescape.wiki/w/Transcript:Gertrude%27s_cat_(NPC))),
+  or in the bank ("You've put one of my children in your bank?", 3222 ticks 12488-12498).
 - **Milk and sardine (ticks 449-480):** `human_pickupfloor`, the item goes, and a tick later the
   stage moves (and the empty bucket comes back) with Fluffs' "Mew!" overhead. No chat message.
 - **Dropping the kitten (ticks 606-615):** "You place the kitten on the floor.", BUSY, the kitten

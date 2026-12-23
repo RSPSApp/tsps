@@ -1,0 +1,4 @@
+{
+  "item": "Quests/The Giant Dwarf",
+  "note": "2026-12-23, branch fix/quest-npcs-answer-again: the company secretaries and directors talk at every stage, not only during the company part: the secretaries their own page (without the task question while there is no quest work), the directors a brush-off, a member's greeting or the talk after the quest, and the Red Axe's two their one line. The bar tasks for coins after the quest are not built. Verified by server/tests/quest-npcs-answer-again.test.cjs. Task statuses unchanged. Not tried in a live client."
+}

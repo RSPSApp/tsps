@@ -1,0 +1,4 @@
+{
+  "item": "Quests/Gertrude's Cat",
+  "note": "2026-12-23, branch fix/quest-npcs-answer-again: with a catspeak amulet Gertrude's cat talks by whether the player's own cat is with them, in the bank (rsprox 232/03222) or neither. Verified by server/tests/quest-npcs-answer-again.test.cjs. Task statuses unchanged. Not tried in a live client."
+}

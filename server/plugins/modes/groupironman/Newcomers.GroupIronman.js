@@ -13,8 +13,8 @@
  *   from them by trade, nor to them from a member's drop or the group storage, and no member puts
  *   anything in that storage (ours: the line that says so).
  *
- * Someone who has been to the mainland isn't one, whichever way they went, and comes and goes as a Group Ironman:
- * coming to The Node from there is kept (MAINLAND_ATTRIBUTE), with Variants' "played before".
+ * Tutorial Island marks them as it sends them to The Node (NEWCOMER_ATTRIBUTE), and the mainland ends it. Anyone
+ * without the mark, an account from before it included, comes and goes as a Group Ironman.
  */
 
 const Common = require("./Common.GroupIronman");
@@ -22,8 +22,8 @@ const Store = require("./Store.GroupIronman");
 const Variants = require("./Variants.GroupIronman");
 const Recruiting = require("./Recruiting.GroupIronman");
 
-/** Came to The Node from the mainland: set as they set out, whether or not their group is formed. */
-const MAINLAND_ATTRIBUTE = "group-ironman:mainland";
+/** Came to The Node from Tutorial Island and hasn't been to the mainland since. */
+const NEWCOMER_ATTRIBUTE = "group-ironman:newcomer";
 /** Died on The Node as a newcomer: Death's Office, where a first death leads, is on the way back. Until they are back. */
 const DIED_ATTRIBUTE = "group-ironman:died-on-node";
 const MESSAGE = Object.freeze({
@@ -40,23 +40,32 @@ function inFormedGroup(player) {
 
 /** Whether they have to form a group, or choose another mode, before they go to the mainland. */
 function mustForm(player) {
-  return Common.isGroupIronman(player) && !Variants.isExperienced(player) && player.getAttribute(MAINLAND_ATTRIBUTE) !== true && !inFormedGroup(player);
+  return Common.isGroupIronman(player) && player.getAttribute(NEWCOMER_ATTRIBUTE) === true && !Variants.isExperienced(player) && !inFormedGroup(player);
 }
 
 function isNewcomer(player) {
-  return (Recruiting.onNode(player) || player.getAttribute(DIED_ATTRIBUTE) === true) && mustForm(player);
+  return (Recruiting.inNode(player.getLocation()) || player.getAttribute(DIED_ATTRIBUTE) === true) && mustForm(player);
 }
 
-/** They set out for The Node from the mainland. */
+/** Tutorial Island sends them to The Node. */
+function arrived(player) {
+  player.setAttribute(NEWCOMER_ATTRIBUTE, true);
+}
+
+/** They go to the mainland, or set out for The Node from there. */
+function onMainland(player) {
+  for (const mark of [NEWCOMER_ATTRIBUTE, DIED_ATTRIBUTE]) if (player.getAttribute(mark) === true) player.setAttribute(mark, false);
+}
+
 function fromMainland(player) {
-  if (!Recruiting.onNode(player)) player.setAttribute(MAINLAND_ATTRIBUTE, true);
+  if (!Recruiting.inNode(player.getLocation())) onMainland(player);
 }
 
 /** "teleport:can-start" { player, destination, allow }. */
 function canTeleport(event) {
   const { player, destination } = event;
-  if (event.allow === false || !player || Recruiting.isNodeTile(destination)) return;
-  if (!isNewcomer(player)) return backFromDeath(player);
+  if (event.allow === false || !player || Recruiting.inNode(destination)) return;
+  if (!isNewcomer(player)) return onMainland(player);
   event.allow = false;
   player.getPacketSender().sendMessage(Common.groupOf(player).group ? MESSAGE.NOT_FORMED : MESSAGE.NO_GROUP);
 }
@@ -122,9 +131,10 @@ function canTake(event) {
   if (event.allow !== false && takeRefused(event)) event.allow = false;
 }
 
-/** "group-storage:can-withdraw" { player, allowed, reason }: at Save. */
+/** "group-storage:can-withdraw" { player, allowed, reason }: at Save. A group's only member takes out what is theirs. */
 function canWithdraw(request) {
   if (request.allowed === false || !isNewcomer(request.player)) return;
+  if (Common.groupOf(request.player).group?.members.length === 1) return;
   request.allowed = false;
   request.reason = MESSAGE.SHARE;
 }
@@ -142,6 +152,7 @@ function canDeposit(request) {
 }
 
 module.exports = {
-  MAINLAND_ATTRIBUTE, DIED_ATTRIBUTE, MESSAGE, inFormedGroup, mustForm, isNewcomer, fromMainland, canTeleport, died, backFromDeath, officeExit,
+  NEWCOMER_ATTRIBUTE, DIED_ATTRIBUTE, MESSAGE, inFormedGroup, mustForm, isNewcomer, arrived, onMainland, fromMainland,
+  canTeleport, died, backFromDeath, officeExit,
   respawn, canTrade, tradeRequest, pickup, canTake, canWithdraw, canDeposit,
 };

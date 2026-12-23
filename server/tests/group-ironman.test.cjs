@@ -469,7 +469,7 @@ test("Group Ironmen reach The Node from Tutorial Island, the Lumbridge portal an
   const prompts = [];
   Common.api.sendMultiChatboxPrompt = (player, title, ...pairs) => { prompts.push({ player, title, pairs }); return true; };
   const answer = (option) => { const prompt = prompts.at(-1); prompt.pairs[prompt.pairs.indexOf(option) + 1](); };
-  const hana = account("hana");
+  const hana = newcomer("hana");
   hana.moveTo(new core.Location(Node.NODE_ARRIVAL.x, Node.NODE_ARRIVAL.y, 0));
   portal(hana, "gim_portal");
   assert.equal(prompts.at(-1).title, Node.MESSAGE.CHOOSE_MODE);
@@ -485,8 +485,8 @@ test("Group Ironmen reach The Node from Tutorial Island, the Lumbridge portal an
   assert.deepEqual([at(alice), modeOf(alice), prompts.length], [[Node.LUMBRIDGE_ARRIVAL.x, Node.LUMBRIDGE_ARRIVAL.y], "group", before]);
 
   // A group still forming is a group: no choice, for its leader or a member, until it's formed or left.
-  const dana = account("dana");
-  const erin = account("erin");
+  const dana = newcomer("dana");
+  const erin = newcomer("erin");
   emit("grouping:create", { player: dana });
   wait();
   group(dana, "invite", "erin");
@@ -507,14 +507,14 @@ test("Group Ironmen reach The Node from Tutorial Island, the Lumbridge portal an
   assert.equal(modeOf(erin), "hardcore");
 
   // Asked in no group, then in one by the answer: it stays theirs, forming or formed meanwhile.
-  const gus = account("gus");
+  const gus = newcomer("gus");
   portal(gus, "gim_portal");
   wait();
   group(dana, "invite", "gus");
   group(gus, "accept");
   answer("Become an Ironman.");
   assert.deepEqual([modeOf(gus), said(gus)], ["group", Node.MESSAGE.NOT_FORMED]);
-  const fay = account("fay");
+  const fay = newcomer("fay");
   portal(fay, "gim_portal");
   wait();
   group(dana, "invite", "fay");
@@ -526,10 +526,17 @@ test("Group Ironmen reach The Node from Tutorial Island, the Lumbridge portal an
   assert.equal(groupOf(dana).leaving.has(encoded("fay")), false, "no leave started");
 });
 
+/** Sent to The Node by Tutorial Island (which moves them itself). */
+function newcomer(name, mode) {
+  const player = account(name, mode);
+  emit("tutorial-island:destination", { player, location: null });
+  return player;
+}
+
 /** Stands on The Node, never having been anywhere else. */
 function onNode(name, mode) {
   const { Node } = GroupIronman._test;
-  const player = account(name, mode);
+  const player = newcomer(name, mode);
   player.moveTo(new core.Location(Node.NODE_ARRIVAL.x, Node.NODE_ARRIVAL.y, 0));
   return player;
 }
@@ -580,6 +587,36 @@ test("a Group Ironman leaves The Node for the mainland once their group is forme
   const veteran = onNode("veteran");
   veteran.setAttribute(Variants.EXPERIENCED_ATTRIBUTE, true);
   assert.equal(allowed(veteran), true);
+  // An account from before Tutorial Island left its mark, logged out on The Node: free, and by the portal as it is.
+  const earlier = account("earlier");
+  earlier.moveTo(new core.Location(Node.NODE_ARRIVAL.x, Node.NODE_ARRIVAL.y, 0));
+  assert.deepEqual([allowed(earlier), respawn(earlier)], [true, false]);
+  Node.portal({ player: earlier, objectId: core.CacheDefinitions.getLocId("gim_portal") });
+  assert.deepEqual([earlier.getLocation().getX(), modeOf(earlier)], [Node.LUMBRIDGE_ARRIVAL.x, "group"]);
+
+  // Upstairs in The Node's house is The Node too.
+  const upstairs = onNode("upstairs");
+  upstairs.moveTo(new core.Location(3110, 3026, 1));
+  assert.equal(allowed(upstairs), false);
+  emit("player:death-announce", { player: upstairs });
+  assert.equal(respawn(upstairs), true);
+  assert.deepEqual([upstairs.getLocation().getX(), upstairs.getLocation().getY(), upstairs.getLocation().getZ()], [Node.NODE_ARRIVAL.x, Node.NODE_ARRIVAL.y, 0]);
+});
+
+test("a forming group's only member takes out what is stored; with another member in it, nobody new does", () => {
+  const { SHARE } = GroupIronman._test.Newcomers.MESSAGE;
+  const alice = onNode("alice");
+  const bob = onNode("bob");
+  const withdraw = (player) => { const { allowed, reason } = emit("group-storage:can-withdraw", { player, groupId: groupOf(player).id, items: [{ id: COINS, amount: 5 }], allowed: true, reason: null }); return [allowed, reason]; };
+  emit("grouping:create", { player: alice });
+  assert.equal(groupOf(alice).members.size, 1);
+  assert.deepEqual(withdraw(alice), [true, null]);
+  wait();
+  group(alice, "invite", "bob");
+  group(bob, "accept");
+  assert.deepEqual(withdraw(alice), [false, SHARE]);
+  group(bob, "leave");
+  assert.deepEqual(withdraw(alice), [true, null]);
 });
 
 test("on The Node nothing passes between members until the group is formed; a group on the mainland shares as it did", () => {

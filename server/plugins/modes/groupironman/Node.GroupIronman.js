@@ -94,6 +94,7 @@ function tutorialDestination(request) {
   if (!Common.isGroupIronman(request.player)) return;
   request.location = NODE_ARRIVAL;
   request.welcome = MESSAGE.ARRIVED;
+  Newcomers.arrived(request.player);
 }
 
 /** "Portal" Enter: the Lumbridge one leads to The Node, The Node's back to Lumbridge. */
@@ -111,8 +112,10 @@ function portal(event) {
     else chooseMode(player);
     return true;
   }
-  if (toMainland) player.setAttribute(Variants.EXPERIENCED_ATTRIBUTE, true);
-  else Newcomers.fromMainland(player);
+  if (toMainland) {
+    player.setAttribute(Variants.EXPERIENCED_ATTRIBUTE, true);
+    Newcomers.onMainland(player);
+  } else Newcomers.fromMainland(player);
   teleport(player, toNode ? NODE_ARRIVAL : LUMBRIDGE_ARRIVAL);
   return true;
 }
@@ -135,6 +138,7 @@ function leaveAs(player, mode) {
   Common.setMode(player, mode);
   if (Common.isGroupIronman(player)) return;
   player.setAttribute(Variants.EXPERIENCED_ATTRIBUTE, true);
+  Newcomers.onMainland(player);
   teleport(player, LUMBRIDGE_ARRIVAL);
 }
 

@@ -50,7 +50,7 @@ module.exports = {
   register(api) {
     Common.init(api);
     api.persistAttribute(Variants.EXPERIENCED_ATTRIBUTE, false);
-    api.persistAttribute(Newcomers.MAINLAND_ATTRIBUTE, false);
+    api.persistAttribute(Newcomers.NEWCOMER_ATTRIBUTE, false);
     api.persistAttribute(Newcomers.DIED_ATTRIBUTE, false);
     api.persistAttribute(Unranked.UNRANKED_AT_ATTRIBUTE, 0);
     api.persistAttribute(Restrictions.KILLS_ATTRIBUTE, []);

@@ -1,0 +1,4 @@
+{
+  "item": "Quests/Murder Mystery",
+  "note": "2026-12-22, branch fix/murder-mystery-start-rsprox-parity: the quest starts on the guard's \"Thanks a lot!\", once \"Sure, I'll help!\" is continued, with \"You've started a new quest: Murder Mystery\"; it started on \"Yes.\" with no message. All six public rsprox.com recordings of the start (revisions 241 to 243, normal worlds) agree. Verified by server/tests/murder-mystery-start.test.cjs. Existing task statuses unchanged."
+}

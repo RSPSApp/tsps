@@ -1,0 +1,8 @@
+{
+  "item": "Quests/Ghosts Ahoy",
+  "note": "2026-12-23, branch fix/port-phasmatys-free-exit: the energy barrier's Pay-toll lets a player out of Port Phasmatys without a ghostspeak amulet or ecto-tokens, as Pass does; the way in still needs both. The Wiki names the toll for entry only. Verified by server/tests/port-phasmatys-barrier.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/areas/PortPhasmatysBarrier.plugin.js",
+    "server/tests/port-phasmatys-barrier.test.cjs"
+  ]
+}

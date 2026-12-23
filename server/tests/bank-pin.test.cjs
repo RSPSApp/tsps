@@ -93,6 +93,7 @@ const shown = (player, uid) => player.hidden[uid] === false;
 /** A player with an active PIN. */
 function withPin(pin = '1234') {
   const player = fakePlayer();
+  Common.set(player, 'settings', 1); // as any login leaves it
   Common.set(player, 'hash', Common.hash(player, pin));
   return player;
 }
@@ -110,19 +111,22 @@ test('the Banker\'s "check my PIN settings": no PIN shows Set a PIN and the dela
   assert.deepEqual([action.handled, action.end], [true, true]);
   tick();
   assert.equal(player.interface, 14);
-  assert.equal(player.strings[u().settings.status], 'You do not have a PIN');
-  assert.equal(player.strings[u().settings.delay], '7 days');
-  assert.equal(player.strings[u().settings.logout], 'Always lock');
+  assert.equal(player.strings[u().settings.status], 'No PIN set');
+  assert.equal(player.strings[u().settings.delay], '3 days');
+  assert.equal(player.strings[u().settings.logout], 'Lock after 5 minutes offline');
   assert.equal(player.strings[u().settings.message], Common.data.texts.message);
   assert.equal(shown(player, u().settings.noPin), true);
   assert.equal(shown(player, u().settings.hasPin), false);
   assert.equal(Settings.onAction({ player, action: 'open_interface', target: 'Bank', handled: false }), undefined);
 });
 
-test('setting a PIN: entered twice, pending for the delay, then active; a mismatch sets nothing', () => {
+test('setting a PIN: entered twice, pending for 7 days, then active; a mismatch sets nothing', () => {
   const player = fakePlayer();
   Settings.show(player);
   click(player, u().settings.setPin);
+  assert.equal(player.strings[u().settings.question], 'Do you really wish to set a PIN on your bank account?');
+  assert.deepEqual([shown(player, u().settings.root), shown(player, u().settings.warning)], [false, true]);
+  click(player, u().settings.yes);
   assert.equal(player.interface, 213);
   assert.equal(player.strings[u().keypad.title], 'Set new PIN');
   assert.equal(player.strings[u().keypad.instruction], 'Please choose a new FOUR DIGIT PIN using the buttons below.');
@@ -132,12 +136,17 @@ test('setting a PIN: entered twice, pending for the delay, then active; a mismat
   assert.equal(player.strings[u().keypad.instruction], 'Now please enter that number again.');
   assert.deepEqual(player.sounds, [1040], 'sound 1040 as the confirm keypad opens');
   enter(player, '0042');
+  assert.deepEqual(player.sounds, [1040, 1040], 'and as the second entry matches');
   assert.equal(Common.hasPin(player), false, 'not yet');
   assert.equal(Common.pendingPin(player), true);
   assert.equal(player.strings[u().settings.status], 'PIN coming soon');
   assert.equal(shown(player, u().settings.pending), true);
   assert.equal(player.attributes['bank-pin:pending-hash'].includes('0042'), false, 'never the digits');
-  time += 7 * DAY;
+  assert.equal(player.strings[u().settings.message], 'You have requested that a PIN be set on your bank account. This will take effect in 7 days, 0 hours, 0 minutes.<br><br>If you wish to cancel this PIN, please use the button on the left.', 'as recorded, with the recovery delay at 3 days');
+  time += 3 * DAY + 60 * 60 * 1000;
+  Settings.show(player);
+  assert.match(player.strings[u().settings.message], /in 3 days, 23 hours, 0 minutes\./);
+  time += 4 * DAY;
   Common.settle(player);
   assert.equal(Common.hasPin(player), true);
   assert.equal(player.messages.at(-1), 'Your Bank PIN is now active.');
@@ -145,10 +154,12 @@ test('setting a PIN: entered twice, pending for the delay, then active; a mismat
   const other = fakePlayer();
   Settings.show(other);
   click(other, u().settings.setPin);
-  enter(other, '1111');
+  click(other, u().settings.yes);
+  enter(other, '1112');
   tick();
-  enter(other, '2222');
+  enter(other, '2221');
   assert.equal(Common.pendingPin(other), false);
+  assert.deepEqual(other.sounds, [1040], 'only the confirm keypad');
   assert.equal(other.strings[u().settings.message], 'Those numbers did not match. Your PIN has not been set.');
 });
 
@@ -176,9 +187,9 @@ test('bank-pin:setup enters a new PIN twice and makes it active at once; exit or
   const mismatch = fakePlayer();
   let mismatchCancelled = 0;
   Settings.setup({ player: mismatch, handled: false, done: () => assert.fail('must not set'), cancelled: () => mismatchCancelled++ });
-  enter(mismatch, '1111');
+  enter(mismatch, '1112');
   tick();
-  enter(mismatch, '2222');
+  enter(mismatch, '2221');
   assert.equal(mismatchCancelled, 1);
   assert.equal(Common.hasPin(mismatch), false);
   assert.equal(mismatch.messages.at(-1), 'Those numbers did not match. Your PIN has not been set.');
@@ -189,6 +200,36 @@ test('bank-pin:setup enters a new PIN twice and makes it active at once; exit or
   enter(exited, String(Keypad.EXIT_ANSWER));
   assert.equal(exitCancelled, 1);
   assert.equal(Common.hasPin(exited), false);
+});
+
+test('a new PIN is not four of the same digit or four in sequence; a PIN set before stays', () => {
+  for (const pin of ['0000', '7777', '0123', '6789', '9876', '3210']) {
+    assert.equal(Common.isSimple(pin), true, pin);
+    const player = fakePlayer();
+    Settings.show(player);
+    click(player, u().settings.setPin);
+    click(player, u().settings.yes);
+    enter(player, pin);
+    tick();
+    assert.equal(player.amount, null, 'not asked for again');
+    assert.equal(Common.pendingPin(player), false);
+    assert.equal(player.strings[u().settings.message], Common.data.messages.simple);
+
+    let cancelled = 0;
+    const mode = fakePlayer();
+    Settings.setup({ player: mode, handled: false, done: () => assert.fail('must not set'), cancelled: () => cancelled++ });
+    enter(mode, pin);
+    assert.deepEqual([cancelled, Common.hasPin(mode), mode.messages.at(-1)], [1, false, Common.data.messages.simple]);
+  }
+  for (const pin of ['0246', '1224', '1232', '8901', '1357']) assert.equal(Common.isSimple(pin), false, pin);
+  const player = withPin('1234');
+  Settings.show(player);
+  click(player, u().settings.changePin);
+  enter(player, '1234');
+  tick();
+  enter(player, '4321');
+  assert.equal(Common.pendingPin(player), false);
+  assert.equal(Common.get(player, 'hash'), Common.hash(player, '1234'));
 });
 
 test('0000 is a PIN: the keypad takes 0', () => {
@@ -256,32 +297,45 @@ test('wrong entries: a lockout after two, three and four, kept over logout; a ri
   assert.equal(Common.get(player, 'failures'), 0);
 });
 
-test('change and delete need the current PIN; delete asks yes or no', () => {
+test('change and delete need the current PIN and wait for the recovery delay; delete asks yes or no', () => {
   const player = withPin('1234');
   Settings.show(player);
   assert.equal(shown(player, u().settings.hasPin), true);
   click(player, u().settings.changePin);
   enter(player, '1234');
   tick();
-  enter(player, '5678');
+  enter(player, '5687');
   tick();
-  enter(player, '5678');
-  assert.equal(Common.get(player, 'hash'), Common.hash(player, '5678'));
-  assert.equal(player.messages.at(-1), 'Your PIN has been changed.');
+  enter(player, '5687');
+  assert.equal(player.messages.at(-1), 'Your new PIN will be active in 3 days.');
+  assert.match(player.strings[u().settings.message], /your PIN be changed\. This will take effect in 3 days, 0 hours, 0 minutes\./);
+  time += 3 * DAY - 1;
+  Common.settle(player);
+  assert.equal(Common.get(player, 'hash'), Common.hash(player, '1234'), 'the current PIN until then');
+  time += 1;
+  Common.settle(player);
+  assert.equal(Common.get(player, 'hash'), Common.hash(player, '5687'));
 
+  Settings.show(player);
   click(player, u().settings.deletePin);
-  enter(player, '5678');
+  enter(player, '5687');
   tick();
   assert.equal(shown(player, u().settings.warning), true);
   assert.equal(player.strings[u().settings.question], 'Do you really wish to delete your PIN?');
   click(player, u().settings.no);
   assert.equal(Common.hasPin(player), true);
+  assert.equal(Common.pendingDelete(player), false);
   click(player, u().settings.deletePin);
-  enter(player, '5678');
+  enter(player, '5687');
   tick();
   click(player, u().settings.yes);
+  assert.deepEqual([Common.hasPin(player), Common.pendingDelete(player)], [true, true]);
+  assert.equal(player.messages.at(-1), 'Your PIN will be deleted in 3 days.');
+  assert.equal(shown(player, u().settings.pending), true, 'it can be cancelled');
+  time += 3 * DAY;
+  Common.settle(player);
   assert.equal(Common.hasPin(player), false);
-  assert.equal(player.messages.at(-1), 'Your PIN has been deleted.');
+  assert.equal(player.messages.at(-1), 'Your Bank PIN has now been deleted.');
 
   const wrong = withPin('1234');
   Settings.show(wrong);
@@ -303,11 +357,22 @@ test('"I don\'t know it." deletes the PIN after the delay, unless cancelled', ()
   enter(player, '1234');
   tick();
   assert.equal(Common.pendingDelete(player), false, 'cancelled, with the PIN');
-  Settings.forgot(player);
+  Settings.deleteAfterDelay(player);
   time += 7 * DAY;
   Common.settle(player);
   assert.equal(Common.hasPin(player), false);
   assert.equal(player.messages.at(-1), 'Your Bank PIN has now been deleted.');
+});
+
+test('a deletion takes a change still waiting with it', () => {
+  const player = withPin('1234');
+  Common.set(player, 'delay', 7);
+  Settings.deleteAfterDelay(player);
+  Common.set(player, 'pendingHash', Common.hash(player, '5687'));
+  Common.set(player, 'pendingAt', time + 8 * DAY);
+  time += 9 * DAY;
+  Common.settle(player);
+  assert.deepEqual([Common.hasPin(player), Common.pendingPin(player)], [false, false]);
 });
 
 test('the recovery delay and the logout behaviour toggle; stay unlocked within 5 minutes offline', () => {
@@ -316,11 +381,8 @@ test('the recovery delay and the logout behaviour toggle; stay unlocked within 5
   click(player, u().settings.hasPinDelay);
   enter(player, '1234');
   tick();
-  assert.equal(player.strings[u().settings.delay], '3 days');
-  click(player, u().settings.logoutToggle);
-  enter(player, '1234');
-  tick();
-  assert.equal(player.strings[u().settings.logout], 'Lock after 5 minutes offline');
+  assert.equal(player.strings[u().settings.delay], '7 days');
+  assert.equal(player.strings[u().settings.logout], 'Lock after 5 minutes offline', 'the default');
   Common.unlock(player);
   Settings.logout({ player });
   time += 4 * 60 * 1000;
@@ -334,6 +396,11 @@ test('the recovery delay and the logout behaviour toggle; stay unlocked within 5
   enter(player, '1234');
   tick();
   assert.equal(player.strings[u().settings.message], 'On login, your PIN will always be locked.', 'as recorded');
+  assert.equal(player.strings[u().settings.logout], 'Always lock');
+  click(player, u().settings.logoutToggle);
+  enter(player, '1234');
+  tick();
+  assert.equal(player.strings[u().settings.logout], 'Lock after 5 minutes offline');
 });
 
 test("agent:advance-time brings a pending PIN forward (for testing)", () => {
@@ -502,7 +569,7 @@ test("a host key secret that cannot be moved into place warns it was not saved a
 test("settings buttons act only with the screen open, from the layer shown, and with the PIN", () => {
   const player = withPin("1234");
   click(player, u().settings.hasPinDelay);
-  assert.equal(Common.delayDays(player), 7, "screen not open: nothing");
+  assert.equal(Common.delayDays(player), 3, "screen not open: nothing");
   Settings.show(player);
   click(player, u().settings.setPin);
   assert.equal(player.interface, 14, "Set a PIN is not on the has-a-PIN layer");
@@ -510,13 +577,13 @@ test("settings buttons act only with the screen open, from the layer shown, and 
   click(player, u().settings.hasPinDelay);
   assert.equal(player.interface, 213, "the PIN first");
   enter(player, "9999");
-  assert.equal(Common.delayDays(player), 7, "wrong PIN: unchanged");
+  assert.equal(Common.delayDays(player), 3, "wrong PIN: unchanged");
 });
 
 // The other locks (Wiki: "Situations requiring a PIN"): "bank-pin:guard" and the point shops.
 test('the guard: no PIN or an entered one passes; a locked PIN asks under the feature title, then resumes once', () => {
   const Guard = require('../plugins/interface/bankpin/Guard.BankPin');
-  Guard.attach({ onCustomEvent() {}, onCanShop() {} }, { onForgotten: Settings.forgot });
+  Guard.attach({ onCustomEvent() {}, onCanShop() {} }, { onForgotten: Settings.deleteAfterDelay });
   const free = fakePlayer();
   const open = { player: free, feature: 'grand-exchange', resume: () => assert.fail('no keypad, no resume') };
   Guard.guard(open);

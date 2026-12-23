@@ -15,12 +15,12 @@
  * gameval dump ("3311 fris_quest varp=970 bits=0-9"); cache dbTable 0 row 56
  * ("Fremennik Isles, The") column 19 stores the completion value 340, and cs2
  * script 4024 (the quest list's quest-id -> progress map) case 56 reads varbit
- * 3311. Sibling bits of varp 970 (3312 fris_task, 3313-3317 fris_m_b3..b5/king/
- * missiontype, 3319 fris_jatiszo_mine_visited, 3320-3326 tax bits) are left
- * alone, but for the two bridges' 3313 and 3314 (Bridges.FremennikIsles.js);
+ * 3311. Of its siblings in varp 970 this plugin sends 3312 fris_task (ice trolls
+ * still to kill) and the two bridges' 3313 and 3314 (Bridges.FremennikIsles.js);
+ * 3315-3317, 3319 and the tax bits 3320-3326 are left alone;
  * stage writes use sendVarbit so they survive.
  *
- * Stages (values 1..20, complete 340):
+ * Stages as saved (1..20, complete 340); stageWire() turns them into the values live sends:
  *   1  started (Mord accepted)
  *   2  tuna task (first talk with King Sorvott)
  *   3  ore task (Hrafn fed)
@@ -233,6 +233,7 @@ module.exports = function registerTheFremennikIslesQuest(api) {
 
   const VARP_FREMENNIK_ISLES = 970; // "fris_quest" parent; bits 0-9 carry the stage
   const VARBIT_STAGE = 3311; // fris_quest
+  const VARBIT_TROLLS_LEFT = 3312; // fris_task
 
   const STAGE_STARTED = 1;
   const STAGE_TUNA_TASK = 2;
@@ -255,6 +256,34 @@ module.exports = function registerTheFremennikIslesQuest(api) {
   const STAGE_TEN_TROLLS = 19;
   const STAGE_HEAD_TAKEN = 20;
   const STAGE_COMPLETE = 340; // dbTable 0 row 56 column 19
+
+  /**
+   * Live's fris_quest value for each saved stage, and in `stageWire` for the steps inside one: rsprox 243/970784 (not public),
+   * which has the whole quest. Only 100, the ropes asked for, is Quest Helper's alone: that player already had them, and went
+   * from 90 to 110. Saved stages keep their own numbers, so saves need no change.
+   */
+  const STAGE_WIRE = Object.freeze({
+    [STAGE_STARTED]: 5,
+    [STAGE_TUNA_TASK]: 10,
+    [STAGE_ORE_TASK]: 30,
+    [STAGE_ORES_DELIVERED]: 50,
+    [STAGE_JESTER_MISSION]: 55,
+    [STAGE_PERFORMED]: 60,
+    [STAGE_SPY_REPORTED]: 90,
+    [STAGE_ROPES_DELIVERED]: 110,
+    [STAGE_LOGS_DELIVERED]: 140,
+    [STAGE_BRIDGES_REPAIRED]: 160,
+    [STAGE_WINDOW_TAX]: 200,
+    [STAGE_WINDOW_PAID]: 210,
+    [STAGE_BEARD_PAID]: 230,
+    [STAGE_JESTER_AGAIN]: 260,
+    [STAGE_DECREE]: 270,
+    [STAGE_DECREE_DELIVERED]: 280,
+    [STAGE_ARMOUR_DONE]: 290,
+    [STAGE_CHAMPION]: 300,
+    [STAGE_TEN_TROLLS]: 310,
+    [STAGE_HEAD_TAKEN]: 325,
+  });
 
   const CHEST_ATTRIBUTE = "quest.the_fremennik_isles.chest";
   const PERFORMANCES_ATTRIBUTE = "quest.the_fremennik_isles.performances";
@@ -351,12 +380,14 @@ module.exports = function registerTheFremennikIslesQuest(api) {
     isOver: (player) => quest.isComplete(player),
     killsLeft: (player) => (stageOf(player) >= STAGE_TEN_TROLLS ? 0 : Math.max(1, 10 - trollKills(player))),
     hasTakenHead: (player) => stageOf(player) >= STAGE_HEAD_TAKEN,
+    onSlain: publishStage,
     ownsHead: (player) => hasItem(player, TROLL_HEAD)
       || (stageOf(player) >= STAGE_HEAD_TAKEN && headGiven(player))
       || player.getBanks().some((bank) => (bank?.getAmount(TROLL_HEAD) ?? 0) > 0),
     onHeadTaken: (player) => {
       player.setAttribute(HEAD_GIVEN_ATTRIBUTE, 0);
       if (stageOf(player) < STAGE_HEAD_TAKEN) setStage(player, STAGE_HEAD_TAKEN);
+      else publishStage(player);
     },
   });
 
@@ -379,6 +410,27 @@ module.exports = function registerTheFremennikIslesQuest(api) {
 
   function setStage(player, value) {
     if (quest.getStage(player) !== value) quest.setStage(player, value);
+  }
+
+  /** Live's value for where the player is. Six steps that live counts are attributes here, inside one saved stage. */
+  function stageWire(stage, player) {
+    if (stage === STAGE_SPY_REPORTED && hasFlag(player, ROPE_REQUESTED_ATTRIBUTE, 1)) return 100;
+    if (stage === STAGE_BEARD_PAID && hasFlag(player, MISSION2_ATTRIBUTE, 2)) return 240;
+    if (stage === STAGE_BEARD_PAID && hasFlag(player, MISSION2_ATTRIBUTE, 1)) return 235;
+    if (stage === STAGE_CHAMPION && (hasFlag(player, createCaveEntry.SEEN_ATTRIBUTE, 1) || trollKills(player) > 0)) return 310;
+    if (stage === STAGE_TEN_TROLLS && hasFlag(player, createKingEncounter.KING_SLAIN_ATTRIBUTE, 1)) return 320;
+    if (stage === STAGE_HEAD_TAKEN && headGiven(player)) return 330;
+    return STAGE_WIRE[stage] ?? stage;
+  }
+
+  /** Sends the stage again after a step kept in an attribute. */
+  function publishStage(player) {
+    player.getPacketSender().sendVarbit(VARBIT_STAGE, stageWire(stageOf(player), player));
+  }
+
+  function publishTrollsLeft(player) {
+    const left = stageOf(player) === STAGE_CHAMPION ? Math.max(0, 10 - trollKills(player)) : 0;
+    player.getPacketSender().sendVarbit(VARBIT_TROLLS_LEFT, left);
   }
 
   function hasItem(player, itemId, amount = 1) {
@@ -567,8 +619,10 @@ module.exports = function registerTheFremennikIslesQuest(api) {
   /** A performance's seventh right answer. Another one before reporting to Slug changes nothing. */
   function performed(player, mission) {
     addPerformance(player);
-    if (mission === "again") setFlag(player, MISSION2_ATTRIBUTE, 2);
-    else if (stageOf(player) === STAGE_JESTER_MISSION) setStage(player, STAGE_PERFORMED);
+    if (mission === "again") {
+      setFlag(player, MISSION2_ATTRIBUTE, 2);
+      publishStage(player);
+    } else if (stageOf(player) === STAGE_JESTER_MISSION) setStage(player, STAGE_PERFORMED);
   }
 
   // ==========================================================================
@@ -644,6 +698,7 @@ module.exports = function registerTheFremennikIslesQuest(api) {
     if (stage === STAGE_BEARD_PAID) {
       if (!hasFlag(player, MISSION2_ATTRIBUTE, 1)) {
         setFlag(player, MISSION2_ATTRIBUTE, 1);
+        publishStage(player);
         return "jestering-again-meeting-with-slug-again";
       }
       return hasFlag(player, MISSION2_ATTRIBUTE, 2)
@@ -1462,6 +1517,7 @@ module.exports = function registerTheFremennikIslesQuest(api) {
       case "xq4Jp-":
         if (hasItem(player, TROLL_HEAD)) player.getInventory().deleteNumber(TROLL_HEAD, 1);
         player.setAttribute(HEAD_GIVEN_ATTRIBUTE, 1);
+        publishStage(player);
         return;
       case "fWsiWT":
         event.handled = true;
@@ -1505,7 +1561,9 @@ module.exports = function registerTheFremennikIslesQuest(api) {
         && event.step?.speaker === "Thakkrad Sigmundson"
         && event.step.text === "The bridges to the troll islands need repairing if we are to send a party over. First of all, we will need eight lengths of rope; maybe [Fremennik name] could assist me with this.") {
       event.after = () => {
-        if (ropeAudienceCurrent(event)) event.player.setAttribute(ROPE_REQUESTED_ATTRIBUTE, 1);
+        if (!ropeAudienceCurrent(event)) return;
+        event.player.setAttribute(ROPE_REQUESTED_ATTRIBUTE, 1);
+        publishStage(event.player);
       };
     }
     if (event.step?.speaker_ids?.includes(NpcIdentifiers.HRH_HRAFN)) {
@@ -1621,6 +1679,7 @@ module.exports = function registerTheFremennikIslesQuest(api) {
     if (key !== quest?.key) return;
     if (stage < STAGE_STARTED) player.setAttribute(BRIDGES_ATTRIBUTE, 0);
     bridges.sync(player);
+    publishTrollsLeft(player);
   }
 
   /** Once the quest is done the bridge is crossed as its Agility shortcut. */
@@ -1790,6 +1849,7 @@ module.exports = function registerTheFremennikIslesQuest(api) {
       const kills = trollKills(killer);
       if (kills >= 10) return;
       killer.setAttribute(TROLL_KILLS_ATTRIBUTE, kills + 1);
+      publishTrollsLeft(killer);
       if (kills + 1 >= 10) {
         setStage(killer, STAGE_TEN_TROLLS);
         killer.sendMessage("You have defeated enough trolls to attack the King.");
@@ -1947,7 +2007,7 @@ module.exports = function registerTheFremennikIslesQuest(api) {
   api.persistAttribute(TROLL_KILLS_ATTRIBUTE);
   api.persistAttribute(HEAD_GIVEN_ATTRIBUTE, 0);
   api.persistAttribute(COMBAT_XP_ATTRIBUTE, 0);
-  const caveEntry = createCaveEntry(api, { trollKills, isOver: (player) => stageOf(player) > STAGE_CHAMPION });
+  const caveEntry = createCaveEntry(api, { trollKills, isOver: (player) => stageOf(player) > STAGE_CHAMPION, onSeen: publishStage });
 
   const jesterShow = createPerformance(api, { onSuccess: performed });
 
@@ -1957,6 +2017,7 @@ module.exports = function registerTheFremennikIslesQuest(api) {
     name: "The Fremennik Isles",
     varpId: VARP_FREMENNIK_ISLES,
     varbitId: VARBIT_STAGE,
+    varbitValue: stageWire,
     startedValue: STAGE_STARTED,
     completionValue: STAGE_COMPLETE,
     questPoints: 1,
@@ -1973,7 +2034,10 @@ module.exports = function registerTheFremennikIslesQuest(api) {
   });
 
   bridges.register();
-  api.onPlayerLogin(({ player }) => bridges.sync(player));
+  api.onPlayerLogin(({ player }) => {
+    bridges.sync(player);
+    publishTrollsLeft(player);
+  });
   api.onCustomEvent("quest:stage-changed", handleStageChanged);
   api.onNpcDialogueVariant(selectVariant);
   api.onNpcDialogueCondition(answerCondition);

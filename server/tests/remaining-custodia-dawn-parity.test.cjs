@@ -669,7 +669,7 @@ test('The Final Dawn stage23 reopens the owner door, reaches Janus and starts in
   assert.equal(h.quest.getStage(p), 24, 'Search starts the basement-key stage');
   h.advanceToPrompt(p, 400);
   h.tick(3);
-  assert.equal(h.quest.getStage(p), 25, 'the real ZWqy3O action advances to the Queen reveal');
+  assert.equal(h.quest.getStage(p), 26, 'the real ZWqy3O action advances to the Queen reveal, and her offer to 26');
   assert.deepEqual([p.getLocation().getX(), p.getLocation().getY(), p.getLocation().getZ()], [1650, 9493, 0],
     'player lands on the captured basement tile');
   const basement = p.getArea();
@@ -678,18 +678,18 @@ test('The Final Dawn stage23 reopens the owner door, reaches Janus and starts in
   }
   assert.ok(p.prompt?.options.includes("Yes, let's go."), 'the travel choice is reachable from the real transcript');
   h.choose(p, "Yes, let's go.");
-  for (let step = 0; step < 20 && h.quest.getStage(p) === 25; step++) {
+  for (let step = 0; step < 20 && h.quest.getStage(p) === 26; step++) {
     if (p.manager.getCurrent()) p.manager.advance();
     h.tick(1);
   }
   assert.equal(h.quest.getStage(p), 27, 'real Yes/U0zok7 reaches the Cam Torum travel stage');
-  assert.deepEqual([p.getLocation().getX(), p.getLocation().getY(), p.getLocation().getZ()], [1440, 9560, 1],
+  assert.deepEqual([p.getLocation().getX(), p.getLocation().getY(), p.getLocation().getZ()], [1440, 9519, 1],
     'real U0zok7 lands at the captured Cam Torum tile');
   assert.equal(p.getArea(), null, 'interrogation scene is cleaned on U0zok7');
   for (const fn of h.hooks.onPlayerLogout) fn({ player: p });
 });
 
-test('The Final Dawn interrogation decline restores movement and stage25 login resumes the choice', () => {
+test('The Final Dawn interrogation decline restores movement and a login finds the Queen still waiting', () => {
   RegionManager.init();
   RegionManager.loadMapFiles(1649, 3093, true);
   const h = harness('TheFinalDawn'), p = player();
@@ -703,13 +703,13 @@ test('The Final Dawn interrogation decline restores movement and stage25 login r
   for (let step = 0; step < 200 && p.manager.getCurrent(); step++) p.manager.advance();
   h.tick(4);
 
-  assert.equal(h.quest.getStage(p), 25, 'declining does not advance the stage');
+  assert.equal(h.quest.getStage(p), 26, 'declining does not advance the stage');
   assert.equal(p.blocked, false, 'declining restores normal movement');
   assert.ok(p.getArea()?.entities.some(npc => npc.id === 14251 && !npc.removed), 'usable Queen remains in the scene');
   const keyCount = [...p.items.values()].reduce((sum, value) => sum + value, 0);
   assert.ok(CacheDefinitions.getNpc(14294).actions.includes('Talk-to'), 'the form the waiting Queen shows has a real Talk-to action');
   h.namedNpcs.get('Queen Zyanyi Arkan')['Talk-to']({ player: p, npcId: 14251 });
-  assert.equal(h.quest.getStage(p), 25, 'Queen retry keeps stage25 until a real Yes');
+  assert.equal(h.quest.getStage(p), 26, 'Queen retry keeps stage26 until a real Yes');
   h.advanceToPrompt(p, 200);
   assert.ok(p.prompt?.options.includes("Yes, let's go."), 'Queen retry reaches the canonical travel choice');
   h.choose(p, "I'll make my own way there.");
@@ -719,18 +719,21 @@ test('The Final Dawn interrogation decline restores movement and stage25 login r
   assert.equal(p.getArea(), null, 'logout cleans the interrogation scene');
   h.login(p);
   h.tick(3);
-  assert.equal(h.quest.getStage(p), 25, 'stage25 login does not auto-progress');
-  assert.equal(p.getArea()?.entities.some(npc => npc.id === 14290), true, 'stage25 login restores the Queen scene');
+  assert.equal(h.quest.getStage(p), 26, 'stage26 login does not auto-progress');
+  assert.ok(p.getArea()?.entities.some(npc => npc.id === 14251 && !npc.removed), 'stage26 login puts the waiting Queen back');
+  assert.ok(!p.getArea()?.entities.some(npc => npc.id === 14290), 'the cutscene is not played again');
+  assert.ok(!p.manager.getCurrent(), 'no talk starts by itself');
   assert.equal([...p.items.values()].reduce((sum, value) => sum + value, 0), keyCount, 'login grants no items');
+  h.namedNpcs.get('Queen Zyanyi Arkan')['Talk-to']({ player: p, npcId: 14251 });
   h.advanceToPrompt(p, 400);
-  assert.ok(p.prompt?.options.includes("Yes, let's go."), 'resumed continuation still reaches the real choice');
+  assert.ok(p.prompt?.options.includes("Yes, let's go."), 'the waiting Queen still reaches the real choice');
   h.choose(p, "Yes, let's go.");
-  for (let step = 0; step < 20 && h.quest.getStage(p) === 25; step++) {
+  for (let step = 0; step < 20 && h.quest.getStage(p) === 26; step++) {
     if (p.manager.getCurrent()) p.manager.advance();
     h.tick(1);
   }
   assert.equal(h.quest.getStage(p), 27, 'real Yes after login reaches Cam Torum');
-  assert.deepEqual([p.getLocation().getX(), p.getLocation().getY(), p.getLocation().getZ()], [1440, 9560, 1]);
+  assert.deepEqual([p.getLocation().getX(), p.getLocation().getY(), p.getLocation().getZ()], [1440, 9519, 1]);
   for (const fn of h.hooks.onPlayerLogout) fn({ player: p });
 });
 

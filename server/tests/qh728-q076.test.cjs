@@ -741,9 +741,11 @@ test('stage 0 to completion through the registered handlers and transcripts', ()
     drive(p);
     expected(105);
 
+    p.setEquipment({ getId: () => I.KRUK_MONKEY_GREEGREE }); // Awowogei takes the report from Kruk only.
     talk(harness, p, 6812);
     drive(p);
     expected(110);
+    p.setEquipment(null);
 
     talk(harness, p, N.GARKOR_3);
     drive(p);

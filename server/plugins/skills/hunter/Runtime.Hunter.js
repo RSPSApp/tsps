@@ -38,14 +38,23 @@ function tick() {
   }
 }
 
+/**
+ * Ends what the player is doing: their hunts, chases and laid traps. Set drift nets go on catching without them, so a
+ * player who died stays in `H.players`.
+ */
 function cleanup(event) {
   C.cancel(event.player); Traps.cleanup(event); Catching.cleanup(event); Tracking.clear(event); Pitfalls.clear(event); Aerial.cleanup(event); Herbiboar.clear(event); Crabs.cleanup(event); DriftNets.cleanup(event); Dungeon.cleanup(event); Broavs.cleanup(event);
+}
+
+/** The player has left the world. */
+function leave(event) {
+  cleanup(event);
   H.players.delete(event.player);
 }
 
 function shutdown() {
   task?.stop(); Rabbits.shutdown(); Pitfalls.shutdown(); Overworld.clear();
-  for (const player of H.players) cleanup({ player });
+  for (const player of H.players) leave({ player });
   for (const npc of H.hidden.keys()) C.reveal(npc);
 }
 
@@ -87,4 +96,4 @@ function release({ player, itemId }) {
   return true;
 }
 
-module.exports = { start, tick, shutdown, login, inspect, attack, cleanup, catchNpc, npcRoute, objectUse, itemUse, equipment, release, npcUse, pitBuild, dismantle };
+module.exports = { start, tick, shutdown, login, inspect, attack, cleanup, leave, catchNpc, npcRoute, objectUse, itemUse, equipment, release, npcUse, pitBuild, dismantle };

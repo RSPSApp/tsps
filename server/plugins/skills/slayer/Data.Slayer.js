@@ -196,7 +196,7 @@ function taskSlayerLevels(namedTaskNpcs) {
   const total = core.CacheDefinitions.getCounts().npcs;
   for (let id = 0; id < total; id++) {
     const type = core.CacheDefinitions.getNpc(id);
-    if (!type?.name || !(type.actions ?? []).includes("Attack") || npcParam(id, NPC_BOSS_PARAM) >= 0) continue;
+    if (!type?.name || !(type.actions ?? []).includes("Attack") || isBoss(id)) continue;
     const taskId = npcTaskId(id);
     if (taskId >= 0) add(taskId, id);
     for (const [namedTask, names] of namedTaskNpcs) {
@@ -227,6 +227,11 @@ function masterForNpcName(name) {
 /** The task id an NPC counts for (param 50), or -1. */
 function npcTaskId(npcId) {
   return npcParam(npcId, NPC_TASK_PARAM);
+}
+
+/** Whether the cache marks an NPC as a boss. */
+function isBoss(npcId) {
+  return npcParam(npcId, NPC_BOSS_PARAM) >= 0;
 }
 
 /** Whether an NPC (by its name) counts for a boss task. */
@@ -300,6 +305,7 @@ module.exports = {
   get,
   masterForNpcName,
   npcTaskId,
+  isBoss,
   isBossNpc,
   npcCountsFor,
   npcTaskIdsFor,

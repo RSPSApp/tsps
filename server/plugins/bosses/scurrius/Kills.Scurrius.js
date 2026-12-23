@@ -90,7 +90,7 @@ function dropFor(player, drops, location) {
  */
 function onRoll(event) {
   if (event.helperShare || event.npcId !== Common.PUBLIC_ID || !Common.isPublic(event.npc)) return;
-  event.drops.splice(0, event.drops.length, ...roll(event.player, MVP_TABLE_NPC));
+  event.drops.splice(0, event.drops.length, ...event.drops.filter((drop) => drop.slayer), ...roll(event.player, MVP_TABLE_NPC));
   const shares = participants(event.player, event.damagers)
     .filter((player) => player !== event.player)
     .map((player) => ({ player, drops: roll(player, NON_MVP_TABLE_NPC) }));

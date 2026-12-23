@@ -66,6 +66,7 @@ function dropLoot({ killer, npc, npcId }) {
     if (amount <= 0) continue;
     drops.push({ itemId: drop.itemId, amount, noted: drop.noted === true || (avarice && avariceNotes(drop)) });
   }
+  Revenants.api.emitCustomEvent("slayer:kill-drops", { player, npc, npcId, drops });
   // This claim skips NpcDrops, so the kill's own extra loot (a Deadman sigil, docs/deadman-sigils.md) is asked here, as
   // the Wilderness bosses do. Deadman only: an ordinary world's revenant loot emits nothing new.
   if (Revenants.api.getPluginConfig("DeadmanMode:enabled", false) === true) {

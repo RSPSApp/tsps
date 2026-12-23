@@ -48,8 +48,8 @@ const LOOT_TRACKER_SCRIPT = 7192;
  */
 const TRADEABLE_DROP_DESPAWN_TICKS = 200;
 const RING_OF_WEALTH_TABLES = new Set(["rareDrop", "gem", "megaRare"]);
-/** Brimstone key, Larran's key. */
-const SLAYER_KEYS = new Set([23083, 23490]);
+/** Brimstone key, Larran's key, Slayer's enchantment. */
+const SLAYER_TASK_DROPS = new Set([23083, 23490, 21257]);
 const KALPHITE_QUEEN_NOTED_ITEMS = new Set([
   1391, 3049, 207, 3051, 219, 2363, 1783, 444, 1513, 1621, 1619, 1617, 245, 3138, 1987, 5940, 6016,
 ]);
@@ -362,10 +362,11 @@ function withoutOtherLocations(table, npc) {
 function applyWikiCorrections(tableById) {
   // Brimstone and Larran's keys drop from Konar's and Krystilia's task kills at a chance set by
   // the monster's combat level (plugins/skills/slayer/Keys.Slayer.js). The Wiki lists them on
-  // some tables as "Always" (Konar task bonus) or a fixed rate, which dropped them on any kill.
+  // some tables as "Always" (Konar task bonus) or a fixed rate, which dropped them on any kill. The Slayer's
+  // enchantment is Krystilia's too, by hitpoints; the export has it for the level 130 bandit and the ent alone.
   for (const table of Object.values(tableById)) {
     for (const field of ["entries", "tertiary"]) {
-      if (table[field]) table[field] = table[field].filter((entry) => !SLAYER_KEYS.has(entry.item_id));
+      if (table[field]) table[field] = table[field].filter((entry) => !SLAYER_TASK_DROPS.has(entry.item_id));
     }
   }
   // Each bronze piece survives on its own 9/10 roll (Wiki: 72.9% to get all three back); the

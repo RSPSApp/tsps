@@ -915,6 +915,20 @@ function unlockKills(player, npc) {
   return 1;
 }
 
+/**
+ * What a kill of this NPC is to a player before it is credited, as creditKill has it: { npcId, offTask }, or null when it
+ * is neither their task's nor counted as on task, or has been credited ("slayer:credit-kill"). For the loot, which is
+ * rolled first (Keys.Slayer.js).
+ */
+function killFor(player, npc, npcId) {
+  if (creditedEarly.has(npc)) return null;
+  const task = current(player);
+  const killed = killedAs(npc, npcId);
+  if (countsFor(task, npc, player, killed)) return { npcId: killed.id, offTask: false };
+  if (task && matchesOnTaskEncounter(task, { npc, npcId: killed.id, name: killed.name, location: npc.getLocation(), player })) return null;
+  return alwaysOnTask(player, npc, killed.id, killed.name) ? { npcId: killed.id, offTask: true } : null;
+}
+
 /** A kill counted as on task with no task covering it ("slayer:always-on-task"): its XP and superior, no count. */
 function offTaskKill(player, npc, killed, { lootLater, loot, share }) {
   if (!alwaysOnTask(player, npc, killed.id, killed.name)) return;
@@ -1193,6 +1207,7 @@ module.exports = {
   meetsMaster,
   combatNeeded,
   countsFor,
+  killFor,
   meetsQuests,
   hasUnlockBit,
   hasUnlock,

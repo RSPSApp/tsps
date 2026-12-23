@@ -231,13 +231,18 @@ function claimClues(player, session, npc, id) {
   return contributed(session, player) ? ownRoll(player, npc, id, clueEntry) : [];
 }
 
-/** The engine's death roll gives nothing: each claim rolls its claimant's own (ownRoll). */
+/**
+ * The engine's death roll gives nothing but a Slayer key, which lies by the corpse: each claim rolls its claimant's own
+ * (ownRoll).
+ */
 function stashGenerated(event) {
   const session = sessionOfNpc(event.npc);
   if (!session || !Array.isArray(event.drops)) return;
   const id = event.npcId ?? event.npc.getId();
   if (id !== Shared.BRANDA_ID && id !== Shared.ELDRIC_ID) return;
   event.handled = true;
+  const keys = event.drops.filter((drop) => drop.slayer);
+  if (keys.length > 0) api.emitCustomEvent("npc-drops:place", { player: event.player, drops: keys, location: event.npc.getLocation(), area: session.area });
   // Emptying the roll keeps the collection log (which reads it a microtask later) for the claim's own npc-drops:roll.
   event.drops.length = 0;
 }

@@ -1451,16 +1451,45 @@ test("keys: brimstone on Konar's tasks, Larran's on Krystilia's, by combat level
   assert.equal(placed().length, before + 2, "a superior always drops one");
   giveTask(player, 7, "Bears", 5);
   Keys.taskKill({ player, npc: npcNamed("Grizzly bear", { getX: () => 3100, getY: () => 3700, getZ: () => 0 }) }, () => 0);
-  assert.equal(placed().at(-1), CacheDefinitions.getObjId("slayer_wilderness_key"));
+  assert.deepEqual(placed().slice(-2), ["slayer_wilderness_key", "slayer_enchantment"].map((name) => CacheDefinitions.getObjId(name)));
   const larran = { denominator: Keys.larranDenominator, caveBoost: true };
   const bear = (x, y) => npcNamed("Grizzly bear", { getX: () => x, getY: () => y, getZ: () => 0 });
   assert.ok(Math.abs(Keys.chance(larran, bear(3385, 10100)) / Keys.chance(larran, bear(3100, 3700)) - 1.15) < 1e-12, "Wilderness Slayer Cave: 15% more");
 });
 
-test("drop tables no longer hand out slayer keys on every kill", () => {
+// Wiki (Slayer's enchantment, from Mod Ash): 1/(320 - floor(0.8 x hitpoints)) with hitpoints counted to 300, 1/30 from
+// a boss. The pages' own figures: a level 130 bandit 1/196, an ent 1/236, a Wilderness Slayer Cave ankou 1/240.
+test("the Slayer's enchantment: by hitpoints on Krystilia's tasks, 1 in 30 from a boss, on a roll of its own", () => {
+  assert.deepEqual([6605, 6594, 7864].map((id) => Keys.enchantmentDenominator(npc(id))), [196, 236, 240]);
+  for (const id of [2054, 6505, 6609, 6610, 6611, 6612, 6615, 6618, 6619, 11992, 11993, 11994, 11998]) {
+    assert.equal(Keys.enchantmentDenominator(npc(id)), 30, `${id} ${CacheDefinitions.getNpc(id).name}`);
+  }
+  const withHitpoints = (hitpoints) => ({ getId: () => 6605, getDefinition: () => ({ getHitpoints: () => hitpoints }) });
+  assert.deepEqual([1, 111, 300, 650].map((hitpoints) => Keys.enchantmentDenominator(withHitpoints(hitpoints))), [320, 232, 80, 80]);
+
+  const placed = () => emitted.filter(([name]) => name === "npc-drops:place").map(([, event]) => event.drops[0].itemId);
+  const enchantment = CacheDefinitions.getObjId("slayer_enchantment");
+  const player = createPlayer();
+  const bandit = npc(6605, { getX: () => 3035, getY: () => 3703, getZ: () => 0 });
+  // The key's roll fails, the enchantment's is on either side of its chance.
+  const rolls = (...values) => () => values.shift();
+  giveTask(player, 7, "Bandits", 5);
+  let before = placed().length;
+  Keys.taskKill({ player, npc: bandit }, rolls(0.999, 1 / 196 - 1e-9));
+  assert.deepEqual(placed().slice(before), [enchantment], "without the key");
+  before = placed().length;
+  Keys.taskKill({ player, npc: bandit }, rolls(0.999, 1 / 196 + 1e-9));
+  Keys.taskKill({ player, npc: bandit, offTask: true }, () => 0);
+  Keys.taskKill({ player, npc: bandit, loot: false }, () => 0);
+  giveTask(player, 3, "Bandits", 5);
+  Keys.taskKill({ player, npc: bandit }, () => 0);
+  assert.equal(placed().length, before, "over its chance, off task, another player's loot, Vannaka's task");
+});
+
+test("drop tables no longer hand out slayer keys or enchantments on every kill", () => {
   const NpcDrops = require("../plugins/npcs/NpcDrops.plugin");
   NpcDrops._test.loadDrops();
-  const keys = new Set([CacheDefinitions.getObjId("konar_key"), CacheDefinitions.getObjId("slayer_wilderness_key")]);
+  const keys = new Set(["konar_key", "slayer_wilderness_key", "slayer_enchantment"].map((name) => CacheDefinitions.getObjId(name)));
   for (const tables of NpcDrops._test.tablesByNpc.values()) {
     for (const table of tables) {
       for (const entry of [...(table.entries ?? []), ...(table.tertiary ?? [])]) assert.ok(!keys.has(entry.item_id), table.label);

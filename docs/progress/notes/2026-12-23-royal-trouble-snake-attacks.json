@@ -1,0 +1,7 @@
+{
+  "item": "Quests/Royal Trouble",
+  "note": "2026-12-23, branch fix/royal-trouble-snake-ranged: the Giant Sea Snake spits at a player away from it and strikes one beside it, every four ticks and first six ticks after it comes up, and its poison starts at 9. Verified by server/tests/royal-trouble-snake-attacks.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/tests/royal-trouble-snake-attacks.test.cjs"
+  ]
+}

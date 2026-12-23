@@ -80,6 +80,8 @@ module.exports = function registerFishingContestQuest(api) {
   const SPARE_TROPHY_LINE = "I have a spare";
 
   const DwarfHandlerIds = new Set([NpcIdentifiers.AUSTRI, NpcIdentifiers.VESTRI]);
+  /** How the transcript page names whichever of the two is speaking. */
+  const BOTH_DWARVES = "Vestri/Austri";
   const BONZO_NPC_ID = NpcIdentifiers.BONZO;
   const GATE_VARIANT = "entering-the-competition-clicking-on-the-gate";
   const MORRIS_TILE = new Location(2643, 3440, 0);
@@ -728,6 +730,11 @@ module.exports = function registerFishingContestQuest(api) {
     quest.setStage(player, STAGE_WON);
   }
 
+  /** The transcript is written once for both dwarves; live's chat box names the one spoken to. */
+  function nameDwarf(event) {
+    if (event.step?.speaker === BOTH_DWARVES) event.speakerName = event.definition.getName();
+  }
+
   /** Bonzo replaces a lost trophy during the "after winning" chat. */
   function handleLine({ player, npcId, text, playing }) {
     // Both Morris lines face his tile (4562c610668e49d4937365bd039b972d t669 and t676).
@@ -1274,6 +1281,7 @@ module.exports = function registerFishingContestQuest(api) {
   api.onCustomEvent("npc-dialogue:choice", handleBonzoChoice);
   api.onCustomEvent("npc-dialogue:choice", handleDwarfChoice);
   api.onCustomEvent("npc-dialogue:line", handleLine);
+  api.onCustomEvent("npc-dialogue:line", nameDwarf);
   api.onNpcInteraction(handleDwarfInteraction);
   api.onPlayerLogin(handleLogin);
 

@@ -27,6 +27,17 @@ manual regular-fish hand-in also closes the losing round. Inventory
 items of the same id cannot be distinguished if fish are dropped or exchanged;
 the hand-in is capped at the round's recorded catches.
 
+## Against live
+
+Six public rsprox.com recordings, all on normal worlds, revision 243, 28 November to 15 December 2026, each playing the whole quest from
+Vestri: `4562c610668e49d4937365bd039b972d` (t460-1020), `3c2b27edff574d7d80fbd9f9d85d1f32` (t4592-5367),
+`680ffe9f6eb74e66b30e63dae54e657b` (t2975-3462), `8fc558e67cb544009dd0cb5b1fbbb1ec` (t2506-3370),
+`ec7fa7d835634213b7c09da477f02713` (t8812-9385) and `05c507c5bc7144168c29b7d8ffd5e6f5` (t12769-13355). Checked by
+`server/tests/fishing-contest-capture.test.cjs`.
+
+- The chat box names the dwarf spoken to: "Vestri" (4562c610 t460). "Austri" is recorded
+  for the talk after the quest (rsprox.net 3250 t4671, revision 233) and **inferred** during it.
+
 ## Runs
 
 ### date not recorded · agent · model not recorded

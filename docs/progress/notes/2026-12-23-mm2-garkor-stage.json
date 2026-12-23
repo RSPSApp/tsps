@@ -1,0 +1,4 @@
+{
+  "item": "Quests/Monkey Madness II",
+  "note": "2026-12-23, branch fix/mm2-garkor-stage: Garkor's order to turn the trolls and ogres comes once Awowogei has told his plans to the player in Kruk's form, and Awowogei hears that his plans failed from Kruk only (Wiki guide and transcript, docs/quests/monkey-madness-ii/README.md). Verified by server/tests/mm2-garkor-native.test.cjs. Task statuses are unchanged."
+}

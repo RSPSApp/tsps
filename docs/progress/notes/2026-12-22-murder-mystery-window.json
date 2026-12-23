@@ -1,0 +1,4 @@
+{
+  "item": "Quests/Murder Mystery",
+  "note": "2026-12-22, branch fix/murder-mystery-window-rsprox-parity: investigating the smashed window keeps live's arrive delay, so a player who has just walked up sees its box a tick later; one already there still sees it at once. All six public rsprox.com recordings (revisions 241 to 243, normal worlds) show the walk, one of them the click without a step. Verified by server/tests/murder-mystery-window.test.cjs. Existing task statuses unchanged."
+}

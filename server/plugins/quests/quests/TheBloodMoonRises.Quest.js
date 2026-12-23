@@ -247,12 +247,10 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
   const CASTLE_EMBLEM_IDS = Object.freeze([ItemIdentifiers.DRAKAN_EMBLEM, ItemIdentifiers.DRAKAN_EMBLEM_2,
     ItemIdentifiers.DRAKAN_EMBLEM_3]);
   // Quest Helper locates the Castle Drakan shrine at (3168, 7707) and the
-  // Vampyrium entry portal at (3161, 7710). The medallion lands beside the
-  // clipped shrine object; the entry portal then moves the player beside the
-  // return portal in the Vampyrium castle.
-  // shortcut: the Wiki does not publish teleport landing tiles; both adjacent
-  // tiles are cache-verified and connected to their respective portal.
-  const CASTLE_TELEPORT_TILE = Object.freeze({ x: 3167, y: 7707, z: 0 });
+  // Vampyrium entry portal at (3161, 7710). The medallion's Castle Drakan option lands between them (rsprox 239/4269,
+  // ticks 52-55: IF_SUBOP 3, the fourth destination); the entry portal then moves the player beside the return portal
+  // in the Vampyrium castle.
+  const CASTLE_TELEPORT_TILE = Object.freeze({ x: 3166, y: 7711, z: 0 });
   const CASTLE_VAMPYRIUM_ENTRY = Object.freeze({ id: 61216, visibleId: 61214, x: 3161, y: 7710, z: 0 });
   const CASTLE_VAMPYRIUM_ARRIVAL = Object.freeze({ x: 2322, y: 7370, z: 0 });
   // Captured RSProx landing for returning from the public Castle shrine once
@@ -321,6 +319,10 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
   const HIDEOUT_CHEST_TILE = { x: 3600, y: 9617, z: 0 };
   const VYRE_NOBLE_OUTFIT = [ItemIdentifiers.VYRE_NOBLE_TOP, ItemIdentifiers.VYRE_NOBLE_LEGS, ItemIdentifiers.VYRE_NOBLE_SHOES];
   const HUNT_TRAPDOOR_ID = 61848;
+  const TRAPDOOR_UNLOCK_SOUND = 2419;
+  // rsprox 4288, ticks 15616-15618: the message and a fade out, the chapel behind the bank on the next tick, a fade in.
+  const HUNT_TRAPDOOR_CROSSING = Object.freeze({ to: [2581, 7844, 0], tick: 2, sound: 2453, soundDelay: 10, fade: true,
+    message: "You climb through the long, dark tunnel." });
   // Raw cache loc at the Sangvesti drawbridge; 61804 transforms to 61805/61806.
   const HUNT_DRAWBRIDGE_MECHANISM_ID = 61804;
   const HUNT_DRAWBRIDGE_MECHANISM_TILE = Object.freeze({ x: 2633, y: 7831, z: 0 });
@@ -451,6 +453,11 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
   const FINAL_DRAKAN_SUPPLY_CHEST = Object.freeze({ id: 61764, x: 2503, y: 7386, z: 0 });
   // Cache DB row 16873: vampyrium_consumable_shop (omnishop_main 819 / side 806).
   const FINAL_SUPPLY_SHOP_ROW = 16873;
+  const VELIAF_GALLERY_TILE = Object.freeze([2379, 7367]);
+  // Where the quest means the player to restock before a big fight (Wiki: "before each major fight, there is an object
+  // (e.g. a tent or table, which can be looted for an unlimited number of the supplies)").
+  const SHELTER_REMAINS = 61941;
+  const SUPPLY_TABLE = 62068;
   const FINAL_DRAKAN_ROOF_DOOR = Object.freeze({ id: 61628, x: 2506, y: 7387, z: 0 });
   const FINAL_DRAKAN_WAVES = Object.freeze([
     "left", "right", "north", "left", "right", "left", "north", "pincer",
@@ -1484,6 +1491,46 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
     return request.handled === true;
   }
 
+  function openVampyriumSupplies(player) {
+    if (stage(player) === STAGE.FINAL) return openFinalSupplyShop(player);
+    const request = { player, shop: FINAL_SUPPLY_SHOP_ROW, handled: false };
+    api.emitCustomEvent("omnishop:open", request);
+    return request.handled === true;
+  }
+
+  /**
+   * The tent of the forest camp and of the first fight with Lowerniel (rsprox 4288): Search asks what to do (ticks
+   * 19131, 19547, 19576), Take-supplies opens the shop at once (ticks 18940, 19561). Deposit was not recorded; it opens
+   * the deposit box, as Search's second answer does.
+   */
+  function handleShelterRemains(event) {
+    const player = event?.player;
+    if (!player || event.objectId !== SHELTER_REMAINS) return false;
+    event.handled = true;
+    const option = String(event.option ?? "").toLowerCase();
+    if (option === "take-supplies") openVampyriumSupplies(player);
+    else if (option === "deposit") api.emitCustomEvent("bank:open-deposit-box", { player });
+    else startTranscript(api, player, 0, PAGE, "night-of-the-blood-moon-searching-the-supply-chest");
+    return true;
+  }
+
+  /**
+   * The palace kitchen's table (rsprox 4288): "You should collect some supplies from the kitchen if needed" is
+   * Sugadinti's last line before the siege, and until then it only says so (ticks 21665, 21812, 22619, 22940; the shop
+   * at 22983 and, during the siege, 24589, 24998 and 25457).
+   */
+  function handleSupplyTable(event) {
+    const player = event?.player;
+    if (!player || event.objectId !== SUPPLY_TABLE) return false;
+    event.handled = true;
+    if (stage(player) === STAGE.SIEGE) { openVampyriumSupplies(player); return true; }
+    const { DialogueChainBuilder, DoubleItemStatementDialogue } = api.core;
+    player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new DoubleItemStatementDialogue(0,
+      ItemIdentifiers.PUTRID_STICKY_POTION_4_, ItemIdentifiers.MYSTERIOUS_JERKY,
+      "There are various supplies on the table, but you leave them as you don't need them right now.")));
+    return true;
+  }
+
   function handleFinalDrakanSupplyChest(event) {
     const player = event?.player;
     const tile = event?.location;
@@ -2326,6 +2373,7 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
     barricade: ObjectIdentifiers.BARRICADE_61,
     hammer: ItemIdentifiers.HAMMER,
     healingPotion: ItemIdentifiers.HEALING_POTION,
+    healingPotions: 40,
     injuredAranei: [NpcIdentifiers.ARANEI_108, NpcIdentifiers.ARANEI_109, NpcIdentifiers.ARANEI_110,
       NpcIdentifiers.ARANEI_111, NpcIdentifiers.ARANEI_112, NpcIdentifiers.ARANEI_113],
     aranei: [
@@ -2458,10 +2506,23 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
     });
   }
 
+  /**
+   * The defence starts with a hammer and 40 healing potions in the pack (rsprox 4288, tick 23891), one used per heal,
+   * and the potions left over are taken as the hall falls (tick 24216). A restart after a failure was not recorded: ours
+   * tops them up again, and a pack with no room can still use the crates.
+   */
+  function stockHallDefender(player) {
+    const inventory = player.getInventory();
+    if (!inventory.contains(SIEGE_HALL.hammer)) inventory.adds(SIEGE_HALL.hammer, 1);
+    const missing = SIEGE_HALL.healingPotions - inventory.getAmount(SIEGE_HALL.healingPotion);
+    if (missing > 0) inventory.adds(SIEGE_HALL.healingPotion, missing);
+  }
+
   function failHallDefence(player) {
     player.sendMessage("You failed to defend the hideout!");
     const state = freshHallState();
     player.setAttribute(SIEGE_DEFENCE_ATTRIBUTE, state);
+    stockHallDefender(player);
     hall.refresh?.(player);
     syncSiegeAranei(player, state);
     publishHallIntegrity(player, state);
@@ -2470,6 +2531,9 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
   function breachHallDefence(player, state) {
     const updated = { ...state, phase: "breach", integrity: 0 };
     player.setAttribute(SIEGE_DEFENCE_ATTRIBUTE, updated);
+    const inventory = player.getInventory();
+    const unused = inventory.getAmount(SIEGE_HALL.healingPotion);
+    if (unused > 0) inventory.deleteNumber(SIEGE_HALL.healingPotion, unused);
     closeHallIntegrity(player);
     quest.setStage(player, STAGE.SIEGE);
     startTranscript(api, player, NpcIdentifiers.LOWERNIEL_DRAKAN_19, PAGE,
@@ -2614,18 +2678,18 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
     if (objectId === SIEGE_HALL.hammerCrate || objectId === SIEGE_HALL.potionCrate) {
       event.handled = true;
       const item = objectId === SIEGE_HALL.hammerCrate ? SIEGE_HALL.hammer : SIEGE_HALL.healingPotion;
-      const label = item === SIEGE_HALL.hammer ? "hammer" : "healing potion";
+      const hammer = item === SIEGE_HALL.hammer;
       if (inventory.contains(item)) {
-        player.sendMessage(`You already have a ${label}.`);
+        player.sendMessage(`You already have ${hammer ? "a hammer" : "healing potions"}.`);
         return;
       }
       const before = inventory.getAmount(item);
-      inventory.adds(item, 1);
+      inventory.adds(item, hammer ? 1 : SIEGE_HALL.healingPotions);
       if (inventory.getAmount(item) === before) {
         player.sendMessage("You have no room in your inventory.");
         return;
       }
-      player.sendMessage(`You take a ${label} from the crate.`);
+      player.sendMessage(`You take ${hammer ? "a hammer" : "some healing potions"} from the crate.`);
       return;
     }
 
@@ -2653,7 +2717,8 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
     delete damaged[repairKey];
     player.setAttribute(SIEGE_DEFENCE_ATTRIBUTE, { ...state, damaged });
     hall.refresh?.(player);
-    player.sendMessage(repair[0] === SIEGE_HALL.damagedPillar ? "You brace and repair the damaged pillar." : "You repair the damaged window.");
+    player.getPacketSender().sendTypedMessage?.(api.core.ChatType.SPAM,
+      repair[0] === SIEGE_HALL.damagedPillar ? "You repair the pillar." : "You repair the window.");
   }
 
   function routeSiegeHallWindowRepair(event) {
@@ -2693,7 +2758,7 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
     const injured = { ...(state.injured ?? {}) };
     delete injured[index];
     player.setAttribute(SIEGE_DEFENCE_ATTRIBUTE, { ...state, injured });
-    player.sendMessage("You give the healing potion to the Aranei and help them back to their feet.");
+    player.getPacketSender().sendTypedMessage?.(api.core.ChatType.SPAM, "You heal the aranei.");
   }
 
   function handleSiegeDrakanHit(event) {
@@ -5477,11 +5542,11 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
       // The captured quest uses the follower variant after the first
       // conversation. Keep him available through the prison stage so a relog
       // or an interrupted conversation cannot remove the supplies dialogue.
-      // He remains at the Gallery Hall anchor while the player explores the
-      // cellar; the paired Castle route lets them return and speak to him.
+      // He waits in the emblem gallery, by the chest that needs solving first
+      // (Quest Helper's CastleDrakan step, 2379,7367; the Wiki's quick guide).
       spawnCastleActor(player, "veliaf-gallery",
         story.talkedToVeliaf ? CASTLE_NPC.VELIAF_FOLLOWER : CASTLE_NPC.VELIAF_GALLERY,
-        [2326, 7397]);
+        VELIAF_GALLERY_TILE);
     } else {
       removeCastleActor(player, "veliaf-gallery");
     }
@@ -5907,13 +5972,16 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
       player.setAttribute(CASTLE_STORY_ATTRIBUTE, { ...story, stockpileDestroyed: true });
       setCastleNativeStage(player, 80);
     }
-    if (event.stepId === "huhOGU" && stage(player) === STAGE.FINAL) {
+    // The question closes first (rsprox 4288, tick 19578): a conversation that ends by itself would shut what it opened.
+    if (event.stepId === "huhOGU") {
       event.handled = true;
-      openFinalSupplyShop(player);
+      player.getPacketSender().sendInterfaceRemoval();
+      openVampyriumSupplies(player);
       return;
     }
-    if (event.stepId === "5E6Et6" && stage(player) === STAGE.FINAL) {
+    if (event.stepId === "5E6Et6") {
       event.handled = true;
+      player.getPacketSender().sendInterfaceRemoval();
       api.emitCustomEvent("bank:open-deposit-box", { player });
       return;
     }
@@ -6030,6 +6098,7 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
       const state = freshHallState();
       player.setAttribute(SIEGE_DEFENCE_ATTRIBUTE, state);
       quest.setStage(player, STAGE.SIEGE);
+      stockHallDefender(player);
       hall.enter(player);
       publishHallIntegrity(player, state);
       spawnSiegeAranei(player);
@@ -7877,8 +7946,14 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
     if (door.consume && door.item !== undefined) inventory.deleteNumber(door.item, 1);
     player.setAttribute(HUNT_ATTRIBUTE, { ...state, [door.flag]: true });
     player.getPacketSender().sendVarbit(door.varbit, 1);
-    if (door.success) player.sendMessage(door.success);
-    else if (door.item !== undefined) player.sendMessage(`You unlock the door using the ${door.flag === "viturManorDoor" || door.flag === "foodShopDoorUnlocked" ? "Vitur" : door.flag === "pubDoorUnlocked" || door.flag === "bankDoorUnlocked" ? "Myrmel" : door.flag === "shadumDoorUnlocked" ? "Shadum" : door.flag === "jovkaiDoorUnlocked" ? "Jovkai" : "trapdoor"} key.`);
+    if (door.flag === "trapdoorUnlocked") {
+      // rsprox 4288, tick 15614: this click only unlocks it. The next one climbs through (tick 15616).
+      event.handled = true;
+      player.sendMessage("You unlock the trapdoor using the trapdoor key.");
+      player.sendMessage("Seeing no further use for the trapdoor key, you discard it.");
+      player.getPacketSender().sendSound?.(TRAPDOOR_UNLOCK_SOUND, 1, 0);
+    } else if (door.success) player.sendMessage(door.success);
+    else if (door.item !== undefined) player.sendMessage(`You unlock the door using the ${door.flag === "viturManorDoor" || door.flag === "foodShopDoorUnlocked" ? "Vitur" : door.flag === "pubDoorUnlocked" || door.flag === "bankDoorUnlocked" ? "Myrmel" : door.flag === "shadumDoorUnlocked" ? "Shadum" : "Jovkai"} key.`);
   }
 
   function syncBloodHuntDoorOnLogin(event) {
@@ -8003,10 +8078,10 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
     if (x === 2579 && y === 7830) {
       if (!isTrapdoor || String(event.option ?? "").toLowerCase() !== "climb-through") return;
       if (!state.bankCrank || !state.trapdoorUnlocked) return locked("The trapdoor is locked. Find its key and finish operating the bank crank.");
-      player.setAttribute(HUNT_ATTRIBUTE, { ...state, enteredTrapdoor: true });
       event.handled = true;
-      player.sendMessage("You climb through the long, dark tunnel.");
-      player.moveTo(new Location(2581, 7844, 0));
+      const crossing = { player, entry: HUNT_TRAPDOOR_CROSSING, handled: false };
+      api.emitCustomEvent("loc-teleports:travel", crossing);
+      if (!crossing.handled) player.moveTo(new Location(...HUNT_TRAPDOOR_CROSSING.to));
       return;
     }
     if (x === 2588 && y === 7855) {
@@ -8072,7 +8147,7 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
     }
     if (x === 2576 && y === 7846) {
       event.handled = true;
-      if (!state.enteredTrapdoor || !state.trapdoorUnlocked || !state.bankCrank) { player.sendMessage("The chest is below the bank. Operate the crank and enter through the unlocked trapdoor first."); return; }
+      if (!state.trapdoorUnlocked || !state.bankCrank) { player.sendMessage("The chest is below the bank. Operate the crank and enter through the unlocked trapdoor first."); return; }
       if (!state.chestOpen) promptHuntCode(player, "chest");
       else if (!inventory.contains(HUNT_ITEMS.jovkaiKey)) inventory.adds(HUNT_ITEMS.jovkaiKey, 1);
       return;
@@ -8629,6 +8704,8 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
   api.onObjectInteraction(handleFinalPortal);
   api.onObjectInteraction(handleFinalCastleReturnPortal);
   api.onObjectInteraction(handleFinalDrakanSupplyChest);
+  api.onObjectInteraction(handleShelterRemains);
+  api.onObjectInteraction(handleSupplyTable);
   api.onObjectInteraction(handleFinalDrakanRoofDoor);
   api.onCustomEvent("drakan-medallion:destinations", addCastleMedallionDestination);
   api.onCustomEvent("drakan-medallion:catalogue", describeCastleMedallionDestination);

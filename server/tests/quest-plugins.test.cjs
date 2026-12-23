@@ -1443,15 +1443,15 @@ test('Blood Moon shrine returns to the Castle lobby before the Vampyrium portal 
   const option = api.lastPrompt.findIndex((entry, index) => index % 2 === 0 && entry === 'Castle Drakan.');
   assert.notEqual(option, -1, 'the prayed-at shrine adds Castle Drakan to the actual medallion menu');
   api.lastPrompt[option + 1]();
-  assert.deepEqual([position.getX(), position.getY(), position.getZ()], [3167, 7707, 0]);
+  assert.deepEqual([position.getX(), position.getY(), position.getZ()], [3166, 7711, 0]);
   assert.equal(quest.getStage(player), 30, 'the medallion lands at the portal without skipping its Enter action');
   moved.length = 0;
   const enter = handlers.objects.find(handler => handler.name === 'enterVampyriumPortal');
   const { RegionManager } = api.core;
-  assert.equal(RegionManager.blocked(new api.core.Location(3167, 7707, 0), null), false,
-    'the inferred medallion landing beside the cache shrine is walkable');
-  assert.equal(RegionManager.canMove(3167, 7707, 3166, 7707, 0, 1, 1, null), true,
-    'the medallion landing has a real route away from the shrine footprint');
+  assert.equal(RegionManager.blocked(new api.core.Location(3166, 7711, 0), null), false,
+    'the recorded medallion landing (rsprox 4269) is walkable');
+  assert.equal(RegionManager.canMove(3166, 7711, 3167, 7711, 0, 1, 1, null), true,
+    'the medallion landing has a real route on');
   assert.equal(RegionManager.blocked(new api.core.Location(2322, 7370, 0), null), false,
     'the portal arrival beside the return portal is walkable');
   assert.equal(RegionManager.canMove(2322, 7370, 2321, 7370, 0, 1, 1, null), true,
@@ -1506,7 +1506,7 @@ test('Blood Moon shrine returns to the Castle lobby before the Vampyrium portal 
   const returnOption = api.lastPrompt.findIndex((entry, index) => index % 2 === 0 && entry === 'Castle Drakan.');
   assert.notEqual(returnOption, -1, 'the shrine destination remains available during the Castle chapter');
   api.lastPrompt[returnOption + 1]();
-  assert.deepEqual([position.getX(), position.getY(), position.getZ()], [3167, 7707, 0]);
+  assert.deepEqual([position.getX(), position.getY(), position.getZ()], [3166, 7711, 0]);
   assert.equal(quest.getStage(player), 40, 'returning by medallion does not bypass the Castle portal chapter');
   assert.equal(enter({ player, objectId: 61216, definition: { id: 61216 }, location: { x: 3161, y: 7710, z: 0 }, option: 'Enter', handled: false }), true);
   assert.deepEqual(moved.at(-1), [2322, 7370, 0], 're-entering from the lobby returns to the Vampyrium foyer');
@@ -1530,7 +1530,7 @@ test('Blood Moon shrine returns to the Castle lobby before the Vampyrium portal 
   const siegeOption = api.lastPrompt.findIndex((entry, index) => index % 2 === 0 && entry === 'Castle Drakan.');
   assert.notEqual(siegeOption, -1, 'the prayed-at shrine remains available during the siege chapter');
   api.lastPrompt[siegeOption + 1]();
-  assert.deepEqual([position.getX(), position.getY(), position.getZ()], [3167, 7707, 0]);
+  assert.deepEqual([position.getX(), position.getY(), position.getZ()], [3166, 7711, 0]);
   assert.equal(quest.getStage(player), 70, 'the medallion does not alter the earned siege stage');
   const siegePortalEvent = { player, objectId: 61216, definition: { id: 61214 },
     location: { x: 3161, y: 7710, z: 0 }, option: 'Enter', handled: false };
@@ -2399,7 +2399,7 @@ test('Blood Moon Veliaf remains available for the repeat supplies talk after rel
   const login = handlers.playerLogin.find(handler => handler.name === 'syncCastleRoomOnLogin');
   quest.setStage(player, 40);
   login({ player });
-  assert.deepEqual([spawned.at(-1).id, spawned.at(-1).x, spawned.at(-1).y], [15867, 2326, 7397]);
+  assert.deepEqual([spawned.at(-1).id, spawned.at(-1).x, spawned.at(-1).y], [15867, 2379, 7367]);
   const veliafLine = handlers.custom.get('npc-dialogue:line')
     .find(handler => handler.name === 'onBloodMoonDialogueLine');
   const continuation = { player, step: { speaker: 'Veliaf Hurtz' }, text: 'Hmm... Best we keep progressing on then.' };
@@ -2410,7 +2410,7 @@ test('Blood Moon Veliaf remains available for the repeat supplies talk after rel
   assert.equal(attributes.get('quest.the_blood_moon_rises.castle-native-stage'), 74,
     'the finding chapter advances only when the player continues past Veliaf’s line');
   login({ player });
-  assert.deepEqual([spawned.at(-1).id, spawned.at(-1).x, spawned.at(-1).y], [15877, 2326, 7397],
+  assert.deepEqual([spawned.at(-1).id, spawned.at(-1).x, spawned.at(-1).y], [15877, 2379, 7367],
     'the captured follower variant stays talkable after the first conversation and a relog');
   assert.ok(removed.some(npc => npc.id === 15867), 'the old variant is replaced rather than duplicated');
   attributes.set('quest.the_blood_moon_rises.castle-native-stage', 76);
@@ -5430,7 +5430,9 @@ test('Blood Moon hunt restores both ten-turn cranks and gates the keyed house an
     inventory.adds(entry.item, 1);
     const before = counts.get(entry.item) ?? 0;
     const unlocked = toggle(entry.id, entry.x, entry.y);
-    assert.equal(unlocked.handled, false, `a valid ${entry.flag} interaction continues to generic door handling`);
+    assert.equal(unlocked.handled, entry.flag === 'trapdoorUnlocked', entry.flag === 'trapdoorUnlocked'
+      ? 'the click that unlocks the trapdoor does not climb through it (rsprox 4288, tick 15614)'
+      : `a valid ${entry.flag} interaction continues to generic door handling`);
     assert.equal(attributes.get('quest.the_blood_moon_rises.blood-hunt')[entry.flag], true, `${entry.flag} is saved`);
     assert.deepEqual(sentVarbits.at(-1), [entry.varbit, 1], `${entry.flag} sets the captured unlock varbit`);
     assert.equal(counts.get(entry.item) ?? 0, before - (entry.consumes ? 1 : 0), `${entry.flag} consumes only a captured single-use tool`);
@@ -5549,8 +5551,6 @@ test('Blood Moon hunt restores both ten-turn cranks and gates the keyed house an
     location: { x: 2579, y: 7830, z: 0 }, handled: false };
   hunt(lockedTrapdoor);
   assert.equal(lockedTrapdoor.handled, true, 'the trapdoor cannot be entered until the inner bank crank is complete');
-  assert.equal(attributes.get('quest.the_blood_moon_rises.blood-hunt').enteredTrapdoor, undefined,
-    'a refused climb does not save a false cellar arrival');
   inventory.deleteNumber(ids.TRAPDOOR_KEY, 100);
   interact(2582, 7834, api.core.ObjectIdentifiers.CRANK_BASE_2, 'operate');
   assert.equal(inventory.contains(ids.CRANK_WHEEL), true, 'a rejected attempt preserves the crank wheel');
@@ -5593,8 +5593,6 @@ test('Blood Moon hunt restores both ten-turn cranks and gates the keyed house an
     location: { x: 2579, y: 7830, z: 0 }, handled: false };
   hunt(enterTrapdoor);
   assert.equal(enterTrapdoor.handled, true, 'the quest owns the valid Climb-through and its landing');
-  assert.equal(attributes.get('quest.the_blood_moon_rises.blood-hunt').enteredTrapdoor, true,
-    'the cellar-arrival checkpoint is saved only after the real Climb-through action');
   assert.deepEqual([playerLocation.getX(), playerLocation.getY(), playerLocation.getZ()], [2581, 7844, 0],
     'the real trapdoor action lands at the captured tunnel exit');
   inventory.deleteNumber(ids.TRAPDOOR_KEY, 100);

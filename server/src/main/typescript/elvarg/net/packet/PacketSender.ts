@@ -1390,7 +1390,7 @@ export class PacketSender {
     return 0;
   }
 
-  sendObject(object: any): this {
+  sendObject(object: any, ops?: Record<number, string> | null, opFlags?: number): this {
     if (
       !object ||
       typeof object.getLocation !== "function" ||
@@ -1404,7 +1404,7 @@ export class PacketSender {
     const location = object.getLocation();
     this.player.getSession().sendClientPacket(encodeLocAddChange(
       object.getId(), location.getX(), location.getY(), location.getZ(), object.getType(), object.getFace(),
-      object.getOpFlags?.()
+      opFlags ?? object.getOpFlags?.(), ops ?? object.getOps?.()
     ));
     return this;
   }

@@ -1647,6 +1647,13 @@ export function decodeServerPacket(data: Uint8Array | ArrayBuffer): DecodedServe
             const shapeRot = reader.readByte();
             // Optional op flags (loc_add_change_v2): only the ops whose bit is set are shown.
             const opFlags = packetLength >= 9 ? reader.readByte() : undefined;
+            // Optional named ops (live loc_add_change_v3): 0-based index, then a jag string.
+            let ops: Record<number, string> | undefined;
+            if (packetLength > 9) {
+                const count = reader.readByte();
+                ops = {};
+                for (let i = 0; i < count; i++) ops[reader.readByte()] = reader.readString();
+            }
             return {
                 type: "loc_add_change",
                 payload: {
@@ -1656,6 +1663,7 @@ export function decodeServerPacket(data: Uint8Array | ArrayBuffer): DecodedServe
                     shape: shapeRot >> 2,
                     rotation: shapeRot & 3,
                     ...(opFlags !== undefined ? { opFlags } : {}),
+                    ...(ops && Object.keys(ops).length ? { ops } : {}),
                 },
             };
         }

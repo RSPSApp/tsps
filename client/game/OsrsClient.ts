@@ -8334,10 +8334,17 @@ export class OsrsClient {
 
     /** Op flags the server sent with added locs, by `x|y|locId`; a loc without any shows every op. */
     private readonly locOpFlags = new Map<string, number>();
+    /** Named op overrides the server sent with added locs, by `x|y|locId`. */
+    private readonly locOpOverrides = new Map<string, Record<number, string>>();
 
     /** The op flags of the loc `locId` added at a tile, or undefined when it has none. */
     locOpFlagsAt(x: number, y: number, locId: number): number | undefined {
         return this.locOpFlags.get(`${x | 0}|${y | 0}|${locId | 0}`);
+    }
+
+    /** The override name of op `actionIdx` on the loc `locId` added at a tile, if the server sent one. */
+    locOpOverrideAt(x: number, y: number, locId: number, actionIdx: number): string | undefined {
+        return this.locOpOverrides.get(`${x | 0}|${y | 0}|${locId | 0}`)?.[actionIdx];
     }
 
     onLocAddChange(
@@ -8347,12 +8354,19 @@ export class OsrsClient {
         shape: number,
         rotation: number,
         opFlags?: number,
+        ops?: Record<number, string>,
     ): void {
         const prefix = `${tile.x | 0}|${tile.y | 0}|`;
         for (const key of this.locOpFlags.keys()) {
             if (key.startsWith(prefix)) this.locOpFlags.delete(key);
         }
+        if (this.locOpOverrides) {
+            for (const key of this.locOpOverrides.keys()) {
+                if (key.startsWith(prefix)) this.locOpOverrides.delete(key);
+            }
+        }
         if (opFlags !== undefined) this.locOpFlags.set(`${prefix}${locId | 0}`, opFlags);
+        if (ops && Object.keys(ops).length) this.locOpOverrides?.set(`${prefix}${locId | 0}`, ops);
         this.updateBurningLogMesh(tile, level, shape, locId, rotation);
         try {
             console.log(
@@ -8370,6 +8384,11 @@ export class OsrsClient {
         const prefix = `${tile.x | 0}|${tile.y | 0}|`;
         for (const key of this.locOpFlags.keys()) {
             if (key.startsWith(prefix)) this.locOpFlags.delete(key);
+        }
+        if (this.locOpOverrides) {
+            for (const key of this.locOpOverrides.keys()) {
+                if (key.startsWith(prefix)) this.locOpOverrides.delete(key);
+            }
         }
         this.updateBurningLogMesh(tile, level, shape);
         try {

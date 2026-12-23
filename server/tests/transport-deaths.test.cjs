@@ -245,3 +245,153 @@ test("the free-for-all portal doesn't take a player who has died", async (t) => 
     assert.deepEqual(left.grave.tile, BESIDE_PORTAL);
   }
 });
+
+// ------------------------------------------------------------------ the Wilderness caves' ways in and out
+
+/** Ways that take the player a tick after their click: [name, loc, a tile to click from (found beside the loc without one)]. */
+const WAYS = [
+  ["Revenant Caves, southern stairs", 31558, [3217, 10058, 0]],
+  ["Revenant Caves, northern stairs", 43868, [3246, 10215, 0]],
+  ["Scorpia's cave, in", 26762, [3240, 3948, 0]],
+  ["Scorpia's cave, out", 26763, [3231, 10351, 0]],
+  ["Corporeal Beast's passage", 677, [2970, 4382, 2]],
+  ["a lair or the Escape Caves, out", 46925, [3294, 10192, 1]],
+  ["a lair or the Escape Caves, out", 47148, [3337, 10286, 0]],
+  ["a lair or the Escape Caves, out", 47147, [3357, 10244, 0]],
+  ["a lair or the Escape Caves, out", 47149, [3360, 10272, 0]],
+  ["a lair or the Escape Caves, out", 47122, [3357, 10317, 0]],
+];
+const far = (a, b) => Math.max(Math.abs(a[0] - b[0]), Math.abs(a[1] - b[1])) > 2;
+
+/** The tick after the click on which a living player is taken away, 0 if they aren't. */
+async function takenAt(t, tile, click) {
+  const f = await enter(t, tile);
+  await click(f);
+  let last = at(f);
+  for (let k = 1; k <= 12; k++) {
+    ticks(1);
+    if (far(at(f), last)) return k;
+    last = at(f);
+  }
+  return 0;
+}
+
+/** Dies on each tick between the click and the move, and is never taken. */
+async function staysPut(t, name, tile, click) {
+  const taken = await takenAt(t, tile, click);
+  assert.ok(taken > 0, `control: ${name} takes a living player`);
+  for (let after = 0; after < taken; after++) {
+    const f = await enter(t, tile);
+    await click(f);
+    ticks(after);
+    const fell = at(f);
+    f.player.setHitpoints(0);
+    for (let i = 0; i < 12 && f.player.isFinishingDeath(); i++) {
+      assert.equal(far(at(f), fell), false, `${name}: died ${after} ticks after the click, at ${at(f)} instead of ${fell}`);
+      ticks(1);
+    }
+    assert.deepEqual(at(f), LUMBRIDGE, `${name}: respawned`);
+  }
+}
+
+const locNear = (id, [x, y]) => {
+  core.RegionManager.loadMapFiles(x, y, true);
+  return [...MapObjects.mapObjects.values()].flat().filter((object) => object.getId() === id)
+    .map((object) => object.getLocation()).sort((a, b) => Math.hypot(a.getX() - x, a.getY() - y) - Math.hypot(b.getX() - x, b.getY() - y))[0];
+};
+/** The loc with an option on a tile. */
+const idAt = (x, y) => {
+  core.RegionManager.loadMapFiles(x, y, true);
+  return [...MapObjects.mapObjects.values()].flat().find((object) => object.getLocation().getX() === x && object.getLocation().getY() === y
+    && object.getDefinition()?.getInteractions?.()?.some(Boolean)).getId();
+};
+const clickLoc = (id, loc) => (f) => f.send({ type: "object_option", id, x: loc.getX(), y: loc.getY(), clickType: 1 });
+
+test("the Wilderness caves' ways out don't take a player who has died", async (t) => {
+  for (const [name, id, tile] of WAYS) await staysPut(t, `${name} (${id})`, tile, clickLoc(id, locNear(id, tile)));
+});
+
+test("nor do their ways in", async (t) => {
+  const Bosses = require("../plugins/bosses/wildernessbosses/Common.WildernessBosses");
+  PM.createApi("TransportDeathsGate").onCustomEvent("wilderness-boss:gate", (gate) => { gate.open = true; });
+  const paid = (click) => (f) => {
+    f.player.setAttribute(Bosses.FEE_PAID_ATTRIBUTE, true);
+    f.player.setAttribute("revenant-caves:fee-paid", true);
+    return click(f);
+  };
+  const ways = [
+    ...Bosses.LAIRS.map((lair) => [`${lair.boss}'s lair`, lair.entrance.id, lair.entrance.at]),
+    ...Bosses.ESCAPE.entrances.map((entrance) => ["the Escape Caves", entrance.id, entrance.at]),
+    ["the Revenant Caves", idAt(3073, 3654), [3073, 3654, 0]],
+  ];
+  for (const [name, id, near] of ways) {
+    const loc = locNear(id, near);
+    const click = paid(clickLoc(id, loc));
+    let from = null;
+    for (let r = 1; r <= 3 && !from; r++) for (let dx = -r; dx <= r + 2 && !from; dx++) for (let dy = -r; dy <= r + 2 && !from; dy++) {
+      const tile = [loc.getX() + dx, loc.getY() + dy, loc.getZ()];
+      if (!core.RegionManager.blocked(new core.Location(...tile), null) && await takenAt(t, tile, click)) from = tile;
+    }
+    assert.ok(from, `control: a way into ${name}`);
+    await staysPut(t, name, from, click);
+  }
+});
+
+// ------------------------------------------------------------------ what was clicked before the death
+
+test("an option clicked before the death does nothing after it: a loc, an NPC, an item on either, a floor item, a player", async (t) => {
+  const api = PM.createApi("TransportDeathsClicks");
+  const done = [];
+  const note = (kind) => (event) => {
+    if (!event.player.getAttribute("transport-deaths:watched")) return;
+    done.push(kind);
+    event.handled = true;
+  };
+  api.onBeforeObjectInteraction(note("loc"));
+  api.onBeforeNpcInteraction(note("npc"));
+  api.onItemOnObject(note("item on loc"));
+  api.onItemOnNpc(note("item on npc"));
+  api.onItemOnPlayer(note("item on player"));
+  const ladder = locNear(14745, [3023, 3626]);
+  const from = [3023, 3626, 0];
+  const use = { itemId: I.SHARK, slot: 0, widgetId: 149 << 16 };
+  const clicks = {
+    loc: () => ({ type: "object_option", id: 14745, x: ladder.getX(), y: ladder.getY(), clickType: 1 }),
+    npc: ({ npc }) => ({ type: "npc_option", index: npc.getIndex(), clickType: 1 }),
+    "item on loc": () => ({ type: "item_on_object", objectId: 14745, x: ladder.getX(), y: ladder.getY(), ...use }),
+    "item on npc": ({ npc }) => ({ type: "item_on_npc", targetIndex: npc.getIndex(), ...use }),
+    trade: ({ other }) => ({ type: "player_option", index: other.player.getIndex(), option: 2 }),
+    "item on player": ({ other }) => ({ type: "item_on_player", targetIndex: other.player.getIndex(), ...use }),
+    "floor item": () => ({ type: "ground_item_action", itemId: I.BRONZE_DAGGER, x: from[0], y: from[1] - 3, option: "Take" }),
+  };
+  const npc = core.NPC.create(3108, new core.Location(from[0], from[1] - 4, 0));
+  npc.getMovementCoordinator?.().setRadius?.(0);
+  World.getAddNPCQueue().push(npc);
+  ticks(1);
+  const other = await enter(t, [from[0], from[1] - 4, 0]);
+  const request = other.player.getTrading().requestTrade;
+  const Trading = Object.getPrototypeOf(other.player.getTrading());
+  Trading.requestTrade = function (...args) { done.push("trade"); return request.apply(this, args); };
+  t.after(() => { Trading.requestTrade = request; });
+  for (const [kind, packet] of Object.entries(clicks)) for (const dies of [false, true]) {
+    done.length = 0;
+    const f = await enter(t, from);
+    f.player.setAttribute("transport-deaths:watched", true);
+    f.player.getInventory().addItem(new core.Item(I.SHARK, 1));
+    const dagger = core.ItemOnGroundManager.registerLocation(f.player, new core.Item(I.BRONZE_DAGGER, 1), new core.Location(from[0], from[1] - 3, 0), null);
+    await f.send(packet({ npc, other }));
+    if (dies) {
+      f.player.getCombat().getHitQueue().addPendingHit(new PendingHit(other.player, f.player, CombatFactory.MELEE_COMBAT,
+        { delay: 0, damage: 99, rollAccuracy: false }), World.getProcessCycle() + 1);
+    }
+    ticks(1);
+    if (dies) assert.equal(f.player.isFinishingDeath(), true, `control: ${kind}: dead on the tick after the click`);
+    ticks(8);
+    const took = f.player.getInventory().getAmount(I.BRONZE_DAGGER) > 0;
+    const happened = kind === "floor item" ? took : done.includes(kind);
+    assert.equal(happened, !dies, `${kind}, ${dies ? "dead" : "control: alive"} (${done})`);
+    core.ItemOnGroundManager.deregister(dagger);
+    f.socket.close();
+    ticks(1);
+  }
+});

@@ -19,6 +19,8 @@ const { FLAG_OP1 } = require("../../interface/widgetGroup");
 
 /** Points this main character has spent in the shop, by league type: { [type]: points }. */
 const SPENT_ATTRIBUTE = "league:reward-points-spent";
+/** The points earned as of the last main-world login that announced them. */
+const GRANTED_ATTRIBUTE = "league:reward-points-granted";
 const TUTOR = "Leagues Tutor";
 
 /** Per player: the row selected (the server's copy of varbit 10110). */
@@ -213,6 +215,22 @@ function dialogueAction(event) {
 
 function login({ player }) {
   sendPoints(player);
+  if (isMainGame(player)) announceGrant(player);
+}
+
+/**
+ * Both lines, captured only at a main-world login that grants new points (rsprox 237/01120; spelled so). Ours: the
+ * grant is what the leagues earned since the last such login.
+ */
+function announceGrant(player) {
+  const total = Object.values(earned(player)).reduce((sum, points) => sum + (Number(points) || 0), 0);
+  const granted = total - (Number(player.getAttribute(GRANTED_ATTRIBUTE)) || 0);
+  if (granted <= 0) return;
+  player.setAttribute(GRANTED_ATTRIBUTE, total);
+  // A first grant has no second sentence (rsprox 240/911347).
+  const running = total > granted ? ` You now have ${total} League Points in total.` : "";
+  player.sendMessage(`You've been granted ${granted} League Points.${running}`);
+  player.sendMessage(`You currently have ${available(player)} League points avaliable to spend.`);
 }
 
 /** The shop closed: its selection goes with it, as the client's does. */
@@ -237,6 +255,7 @@ function buttons() {
 module.exports = function attach(api) {
   const { rowsButton, confirmButton } = buttons();
   api.persistAttribute(SPENT_ATTRIBUTE, {});
+  api.persistAttribute(GRANTED_ATTRIBUTE, 0);
   // After Records' login, which reads the league save these points come from.
   api.onPlayerLogin(login);
   api.onNpcInteraction(TUTOR, npcOptions());

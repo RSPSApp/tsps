@@ -132,6 +132,7 @@ function fightWith({ hitpoints = 425, phase = PHASE.AWAKE, playerAt = [2969, 477
     performAnimation(animation) { this.anims.push({ tick: fight.tick, id: animation.id }); },
     faced: [],
     setMobileInteraction(target) { this.faced.push({ tick: fight.tick, target }); },
+    getMovementQueue: () => ({ reset() {}, setBlockMovement() {}, setScriptedRun() {} }),
     holdFaceTile(tile) { this.faced.push(tile ? { tick: fight.tick, x: tile.getX(), y: tile.getY() } : { tick: fight.tick, held: null }); },
   };
   const sent = [];
@@ -319,6 +320,15 @@ test("phase 2 to 3: puppet the tick after the hit, walking from the tick after, 
   assert.deepEqual(sire.forms.at(-1), { tick: 12, id: Common.data.npcs.panicking }, "live: panicking 6 ticks after panic mode");
   assert.deepEqual(sire.faced.at(-1), { tick: 12, x: 3111, y: 4763 }, "live: faces (3111, 4763), not the player");
   assert.ok(!sire.faced.some((face) => face.tick >= 1 && face.target === player), "it doesn't face the player from the puppet on");
+});
+
+test("phase 2 to 3: off its column it goes east or west to it first, then along it (live: 16 of 16)", () => {
+  const { fight, sire } = fightWith({ real: true, phase: PHASE.PHASE_2, sireAt: [2977, 4855] });
+  sire.at = new Location(2979, 4843, 0);
+  fight.minions.spawnAround = () => {};
+  fight.toPhase3();
+  advance(fight, 20);
+  assert.deepEqual(sire.moves.map(({ x, y }) => [x, y]), [[2977, 4843], [2977, 4841], [2977, 4839], [2977, 4837]]);
 });
 
 test("the sleeping Sire holds its panicking form's face tile, from its spawn until it wakes (live: 6 of 6 adds)", () => {

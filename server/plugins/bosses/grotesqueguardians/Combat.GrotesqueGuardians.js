@@ -178,7 +178,7 @@ function methods() {
       const distance = distanceTo(target.getLocation(), npc);
       if (fight.phase === 4) {
         if (fight.tickCount >= fight.nextPrison) {
-          fight.imprison(target);
+          fight.windUp(target);
           return;
         }
         this.style = nextEnragedStyle(npc, target);

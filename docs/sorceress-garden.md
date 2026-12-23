@@ -35,14 +35,19 @@ recordings 1842, 1843 and 1863 (revision 227), which hold all 26 elementals.
 `Shelves.SorceresssGarden.js`: the four shelves (loc 21794, "Shelves", Search) on each floor of
 the Sorceress's house give the empty beer glasses that sq'irkjuice is brewed into.
 
-- rsprox captures, recording 3169 (four searches at 3319,3137,0): "You search the shelves ..."
-  on the tick the player arrives, then three ticks later the find message and one beer glass in
-  the backpack. Every search gives another glass; no animation or sound is sent.
-- Wiki (Shelves (Sorceress's house)): "taking 4 ticks" (click to glass) and the messages
-  `You search the shelves ...` and `... and among the strange paraphernalia, you find an empty
-  beer glass.`
-- Recorded difference: the recording's second message reads "...and among" with no space; the
-  server uses the Wiki's text.
-- Moving away during the search cancels it (the task is keyed to the player).
+- [RSProx recording 3169](https://rsprox.net/download/3169) (revision 232, normal world 367), four
+  searches at 3319,3137,0:
+
+  | | Last step | "You search the shelves ..." | "...and among the strange paraphernalia, you find an empty beer glass." and the glass |
+  | --- | --- | --- | --- |
+  | Walked up | t128 | t130 | t133 |
+  | Already there | | t215, t221, t227 | t218, t224, t230 |
+
+  Both messages are spam. A player who walked there waits out the arrive delay
+  (`server/plugins/objects/ArriveDelay.js`), one already on the tile does not. Every search gives
+  another glass; no animation or sound is sent.
+- Wiki (Shelves (Sorceress's house)): "taking 4 ticks". It writes "... and among" with a space; the
+  server sends the recording's text.
+- Ours: moving away during the search, a teleport included, or a logout ends it with no glass.
 - Ours: with a full backpack the search ends with "You don't have enough inventory space." and
   no glass; neither source covers it.

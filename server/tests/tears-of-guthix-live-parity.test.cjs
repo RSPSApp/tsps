@@ -2,6 +2,7 @@
 //   - rsprox.com 133b499ae8044347901765b0006857f2 (World 573, 2026-12-14, 137 QP, 67 tears)
 //   - rsprox.com 303ae32728ca472ebd5fcc4aed6c9c02 (World 424, 2026-12-16, 162 QP, 62 tears)
 //   - rsprox.com 1b129b1ce3e843878fbbef7a854ec8f8 (World 473, 2026-12-15, Death to the Dorgeshuun run)
+//   - rsprox.com 8d9706716df346d59a2fd57bc9c27b09 (World 490, 2026-12-21, 215 QP, 102 tears, a second player in the cave)
 //   - rsprox.com 3501e226db054b27b1dcbb7a6652c65d (World 620, 2026-12-12, Death to the Dorgeshuun run)
 // Every weeping-wall click goes through ObjectActionPacketListener.executeAction (real client entry).
 // Run from server/ after `yarn build`: node --test tests/tears-of-guthix-live-parity.test.cjs
@@ -14,11 +15,13 @@ const { Server } = require("../dist/Server");
 Server.installProductionPathResolver();
 const { CachePipeline } = require("../dist/game/cache/CachePipeline");
 const { RegionManager } = require("../dist/game/collision/RegionManager");
+const { World } = require("../dist/game/World");
 const { Player } = require("../dist/game/entity/impl/player/Player");
 const { PlayerSave } = require("../dist/game/entity/impl/player/persistence/PlayerSave");
 const { AreaManager } = require("../dist/game/model/areas/AreaManager");
 const { Location } = require("../dist/game/model/Location");
 const { TaskManager } = require("../dist/game/task/TaskManager");
+const { MultiChatboxPrompt } = require("../dist/game/model/menu/MultiChatboxPrompt");
 const { PlayerSession } = require("../dist/net/PlayerSession");
 const { EquipPacketListener } = require("../dist/net/packet/impl/EquipPacketListener");
 const { ObjectActionPacketListener } = require("../dist/net/packet/impl/ObjectActionPacketListener");
@@ -26,6 +29,21 @@ const { PluginManager } = require("../dist/plugins/PluginManager");
 
 const Streams = require("../plugins/minigames/tearsofguthix/Streams.TearsOfGuthix");
 const Cave = require("../plugins/minigames/tearsofguthix/Cave.TearsOfGuthix");
+
+const JUNA_LOC = 3193;
+/** Her seqs: tog_snake_openclose, tog_snake_sleep, tog_snake_ready; and the synth with the first. */
+const JUNA_OPENS = 2055;
+const JUNA_SLEEPS = 2056;
+const JUNA_WAKES = 2057;
+const JUNA_HISS = 1797;
+const LEAN_FORWARD = 2043;
+const DRINK_ANIMATION = 2045;
+const COUNTDOWN_VARBIT = 5099;
+const SWITCH_TAB_SCRIPT = 915;
+const STREAM_TIMER_SCRIPT = 5474;
+const BLUE_TIMER_COLOUR = 6553596;
+const GREEN_TIMER_COLOUR = 1954583;
+const MESSAGE_BOX = 229;
 
 const objectAction = new ObjectActionPacketListener();
 let core;
@@ -62,10 +80,10 @@ function makeCavePlayer({ qp = 10, running = false, best = 0 } = {}) {
     close() {}, onData() {}, onError() {}, onClose() {},
   };
   const player = new Player(new PlayerSession(channel));
-  player.setIndex(playerIndex++);
-  player.setUsername(`tog_${playerIndex}`);
-  player.setRegistered(true);
+  player.setUsername(`tog_${playerIndex++}`);
   player.setLocation(new Location(3251, 9516, 2));
+  assert.equal(World.getPlayers().add(player, false), true);
+  player.getSession().isTileInScene = () => true;
   player.needsPlacement = false;
   player.setAttribute("quest.points", qp);
   if (best > 0) player.setAttribute("tears-of-guthix:personal-best", best);
@@ -75,6 +93,7 @@ function makeCavePlayer({ qp = 10, running = false, best = 0 } = {}) {
     closedSubs: [],
     openedTabs: [],
     scripts: [],
+    clientScripts: [],
     varbits: [],
     sounds: [],
     locAnims: [],
@@ -105,6 +124,7 @@ function makeCavePlayer({ qp = 10, running = false, best = 0 } = {}) {
   spy("closeSubInterface", (packed) => log.closedSubs.push(packed));
   spy("sendTabInterface", (slot, group) => log.openedTabs.push([slot, group]));
   spy("sendInterfaceScript", (id, args) => log.scripts.push([id, args]));
+  spy("sendClientScript", (id, ...args) => log.clientScripts.push([id, ...args]));
   spy("sendVarbit", (id, value) => log.varbits.push([id, value]));
   spy("sendSound", (id) => log.sounds.push(id));
   spy("sendObjectAnimation", (obj, anim) => log.locAnims.push([obj.getId(), anim.getId(), obj.getLocation().getX(), obj.getLocation().getY()]));
@@ -112,7 +132,7 @@ function makeCavePlayer({ qp = 10, running = false, best = 0 } = {}) {
 
   cleanups.push(() => {
     if (Cave.isPlaying(player)) PluginManager.emitPlayerLogout({ player, username: player.getUsername() });
-    player.setRegistered(false);
+    World.getPlayers().remove(player);
   });
   return { player, log };
 }
@@ -145,6 +165,9 @@ function adjacentTile(wallIndex) {
   if (w.x === 3261) return new Location(3260, w.y, 2);
   return new Location(w.x, 9515, 2);
 }
+
+/** The one set of walls everyone in the cave shares. */
+const cave = { getObjects: () => World.getObjects() };
 
 function findWallByDecoration(area, ids) {
   for (let i = 0; i < Streams.WALLS.length; i++) {
@@ -252,9 +275,11 @@ test("entry preserves Logout/Music/Clan/Account tabs, locks walk-in against real
     walkTicks++;
   }
 
-  assert.equal(walkTicks, 7, "walk-in takes 7 one-tile steps past Juna's tail to CENTRE");
+  // The first tick is the one she opens on (T); T+2 by her tail, T+5 inside, T+9 the centre
+  // (133b499a t53/55/58/62, 303ae327 t53/55/58/62, 8d970671 t54/56/59/63).
   assert.deepEqual(pathTaken, [
-    [3252, 9516], [3253, 9516], [3253, 9517], [3254, 9517], [3255, 9517], [3256, 9517], [3257, 9517],
+    [3251, 9516], [3252, 9516], [3253, 9516], [3253, 9516], [3253, 9516],
+    [3253, 9517], [3254, 9517], [3255, 9517], [3256, 9517], [3257, 9517],
   ]);
   assert.equal(game.started, true);
   assert.equal(game.ticksLeft, 10, "arrival tick unlocks with full QP remaining (133b499a/303ae327 t62->t63)");
@@ -278,15 +303,15 @@ test("entry preserves Logout/Music/Clan/Account tabs, locks walk-in against real
   assert.equal(oneGame.ticksLeft, 0);
   assert.equal(oneGame.leaving, true, "1 QP times out at landing+QP+1");
 
-  // Exact QP=5 check matching UnhealthyKraken's repro: landing tick 7, timeout tick 13 (landing+5+1).
+  // Exact QP=5 check: she opens on tick 1, the centre is tick 10, time is up 6 ticks later (landing+5+1).
   const fiveQp = makeCavePlayer({ qp: 5 });
   Cave.enter(fiveQp.player);
   const fiveGame = Cave._test.games.get(fiveQp.player);
   let fiveTicks = 0;
   while (!fiveGame.started && fiveTicks < 20) { tick(fiveQp.player); fiveTicks++; }
-  assert.equal(fiveTicks, 7, "walk-in lands at tick 7");
+  assert.equal(fiveTicks, 10, "walk-in lands 9 ticks after she opens");
   while (!fiveGame.leaving && fiveTicks < 20) { tick(fiveQp.player); fiveTicks++; }
-  assert.equal(fiveTicks, 13, "QP 5 times out at tick 13 (landing+QP+1)");
+  assert.equal(fiveTicks, 16, "QP 5 times out at landing+QP+1");
 });
 
 test("wall approach via ObjectActionPacketListener enforces p_arrivedelay (cs2 915), 1-tick lean-forward (seq 2043, 453=1), no 2043 spam, silent 0-tear green, and lean-back", () => {
@@ -295,7 +320,7 @@ test("wall approach via ObjectActionPacketListener enforces p_arrivedelay (cs2 9
   const game = Cave._test.games.get(player);
   walkIn(player, game);
 
-  const area = player.getPrivateArea();
+  const area = cave;
   waitForQuietWindow(area);
 
   // First test green wall at 0 tears: 303ae327 t72-t74 emits neither SOUND_GREEN (1793) nor varbit 455.
@@ -388,13 +413,13 @@ test("wall approach via ObjectActionPacketListener enforces p_arrivedelay (cs2 9
   assert.ok(log.sounds.includes(1794));
   assert.ok(log.varbits.some(([id, val]) => id === 455 && val === 1));
 
-  // Re-clicking same wall from same tile is a no-op (does not stall tear #2).
+  // Re-clicking the same wall leans again and does not stall tear #2 (3501e226 t2354, 1b129b1c t5549).
   log.anims.length = 0;
   log.scripts.length = 0;
   tick(player, () => clickWall(player, blueWall));
   assert.equal(game.tears, 2, "duplicate click on same wall must not stall tear collection");
-  assert.deepEqual(log.anims, []);
-  assert.deepEqual(log.scripts, []);
+  assert.deepEqual(log.anims, [2043]);
+  assert.deepEqual(log.scripts, [[SWITCH_TAB_SCRIPT, [4]]]);
 
   // Stepping away while collecting still applies that tick's tear before lean-back (seq 2044, varbit 453=0).
   log.anims.length = 0;
@@ -465,7 +490,7 @@ test("timeout, locked walk-out, BY_TAIL Juna exit, +3t drink/tabs restore, and +
   walkIn(player, game);
   assert.equal(game.ticksLeft, 3, "full 3 QP ticks available after arrival");
 
-  const area = player.getPrivateArea();
+  const area = cave;
   waitForQuietWindow(area);
   const blueWall = findWallByDecoration(area, BLUE_DECS);
   assert.ok(blueWall >= 0);
@@ -506,18 +531,27 @@ test("timeout, locked walk-out, BY_TAIL Juna exit, +3t drink/tabs restore, and +
   let junaOpenedAt = null;
   let exitTicks = 0;
   log.openedTabs.length = 0;
+  const exitPath = [];
   while (exitTicks < 15 && !player.getLocation().equals(new Location(3251, 9516, 2))) {
     const beforeAnims = log.locAnims.length;
     tick(player, () => {
       if (exitTicks === 2) clickWall(player, 7); // mid-exit click (133b499a t208)
       if (exitTicks === 3) player.getMovementQueue().requestWalk(new Location(3258, 9517, 2));
     });
+    exitPath.push([player.getLocation().getX(), player.getLocation().getY()].join());
     if (log.locAnims.length > beforeAnims) {
       junaOpenedAt = [player.getLocation().getX(), player.getLocation().getY()];
     }
     exitTicks++;
   }
-  assert.ok(exitTicks <= 11, `walk-out should finish without fallback warp (took ${exitTicks} ticks)`);
+  // Time up at T: still at T+1, walking from T+2; two ticks from inside to her tail, two more to outside
+  // (133b499a t200/202/208/210/212, 303ae327 t225/227/231/233/235, 8d970671 t279/281/286/288/290).
+  const wallTile = [adjacentTile(blueWall).getX(), adjacentTile(blueWall).getY()].join();
+  assert.equal(exitPath[0], wallTile, "no step on the tick after time is up");
+  assert.notEqual(exitPath[1], wallTile, "the walk starts two ticks after");
+  const inside = exitPath.indexOf("3253,9517");
+  assert.deepEqual(exitPath.slice(inside), ["3253,9517", "3253,9517", "3253,9516", "3252,9516", "3251,9516"]);
+  assert.ok(exitTicks <= 15, `walk-out should finish without fallback warp (took ${exitTicks} ticks)`);
   assert.deepEqual(junaOpenedAt, [3253, 9516], "Juna opens on exit when reaching BY_TAIL (3253, 9516)");
   assert.equal(log.locAnims.length, 1, "Juna opens once on exit");
   assert.ok(log.sounds.includes(1797));
@@ -542,6 +576,7 @@ test("timeout, locked walk-out, BY_TAIL Juna exit, +3t drink/tabs restore, and +
   player.getInventory().adds(BRONZE_SWORD, 1);
   tick(player);
   assert.ok(log.openedTabs.some(([slot, group]) => slot === 0 && group === 593), "tabs reopen on +3t drink tick");
+  assert.deepEqual(log.scripts.at(-1), [SWITCH_TAB_SCRIPT, [1]], "the Skills tab opens (133b499a t215, 303ae327 t238, 8d970671 t293)");
   assert.ok(log.anims.includes(2045), "drink animation 2045 fires at +3t");
   assert.ok(log.sounds.includes(1796), "drink sound 1796 fires at +3t");
   assert.ok(log.messages.some((m) => m.type === core.ChatType.SPAM && m.text === "You drink the liquid..."));
@@ -599,7 +634,7 @@ test("non-PB drink omits new-personal-best line and running exit still steps via
   const game = Cave._test.games.get(player);
   walkIn(player, game);
 
-  const area = player.getPrivateArea();
+  const area = cave;
   waitForQuietWindow(area);
   const blueWall = findWallByDecoration(area, BLUE_DECS);
   assert.ok(blueWall >= 0);
@@ -633,7 +668,7 @@ test("Death to the Dorgeshuun goal run skips timeout message/drink, fires onGoal
   const game = Cave._test.games.get(player);
   walkIn(player, game);
 
-  const area = player.getPrivateArea();
+  const area = cave;
   waitForQuietWindow(area);
   const blueWall = findWallByDecoration(area, BLUE_DECS);
   assert.ok(blueWall >= 0);
@@ -668,7 +703,7 @@ test("edge guards: timeout on leaning tick skips 2043/2044 churn, finish at OUTS
   Cave.enter(leanTimeout.player);
   const ltGame = Cave._test.games.get(leanTimeout.player);
   walkIn(leanTimeout.player, ltGame);
-  const ltArea = leanTimeout.player.getPrivateArea();
+  const ltArea = cave;
   waitForQuietWindow(ltArea);
   const ltBlue = findWallByDecoration(ltArea, BLUE_DECS);
   assert.ok(ltBlue >= 0);
@@ -702,7 +737,7 @@ test("edge guards: timeout on leaning tick skips 2043/2044 churn, finish at OUTS
   Cave.enter(warp.player);
   const wGame = Cave._test.games.get(warp.player);
   walkIn(warp.player, wGame);
-  const wArea = warp.player.getPrivateArea();
+  const wArea = cave;
   waitForQuietWindow(wArea);
   const wBlue = findWallByDecoration(wArea, BLUE_DECS);
   assert.ok(wBlue >= 0);
@@ -710,16 +745,16 @@ test("edge guards: timeout on leaning tick skips 2043/2044 churn, finish at OUTS
   tick(warp.player, () => clickWall(warp.player, wBlue)); // grace tick: p_arrivedelay
   tick(warp.player); // 1 of 3: leaning
   tick(warp.player); // 2 of 3: tear #1
-  tick(warp.player); // 3 of 3: tear #2 + timeout -> finish() schedules WALK_OUT_TICKS (12t) fallback
+  tick(warp.player); // 3 of 3: tear #2 + timeout -> finish() schedules WALK_OUT_TICKS (16t) fallback
   assert.equal(wGame.tears, 2);
   assert.equal(wGame.leaving, true);
-  // Keep resetting the player inside the cave for 11 ticks so the 12-tick fallback warp fires with a live heldStep.
-  for (let i = 0; i < 11; i++) {
+  // Keep resetting the player inside the cave for 15 ticks so the 16-tick fallback warp fires with a live heldStep.
+  for (let i = 0; i < 15; i++) {
     warp.player.setLocation(new Location(3259, 9518, 2));
     tick(warp.player);
   }
   assert.equal(Cave.isPlaying(warp.player), true);
-  // Tick 12: TaskManager.process() fires the fallback warp -> must clear heldStep, land at (3251,9516), and drink at +3t!
+  // Tick 16: TaskManager.process() fires the fallback warp -> must clear heldStep, land at (3251,9516), and drink at +3t!
   tick(warp.player);
   assert.equal(warp.player.getLocation().getX(), 3251, "fallback warp must stay on OUTSIDE (3251,9516)");
   assert.equal(warp.player.getLocation().getY(), 9516);
@@ -730,4 +765,162 @@ test("edge guards: timeout on leaning tick skips 2043/2044 churn, finish at OUTS
   for (let i = 0; i < 4 && Cave.isPlaying(warp.player); i++) tick(warp.player);
   assert.equal(Cave.isPlaying(warp.player), false);
   assert.equal(warp.player.getSkillManager().getExperience(core.Skill.ATTACK), 20, "fallback warp must still award full XP");
+});
+
+/** One world tick with several players: tasks first, then each player's turn. */
+function tickAll(players) {
+  TaskManager.process();
+  for (const player of players) {
+    player.getMovementQueue().process();
+    TaskManager.processWalkTo(player.getIndex());
+    AreaManager.process(player);
+  }
+}
+
+test("the cave is shared: visits overlap in the open world, and leaving opens Juna for those inside (303ae327 t60-154, 8d970671 t54-67)", () => {
+  const first = makeCavePlayer({ qp: 3 });
+  const second = makeCavePlayer({ qp: 50 });
+  Cave.enter(first.player);
+  for (let i = 0; i < 6; i++) tickAll([first.player, second.player]);
+  Cave.enter(second.player);
+  assert.equal(first.player.getPrivateArea(), null, "no instance hides the visit");
+  assert.equal(second.player.getPrivateArea(), null);
+  assert.equal(first.player.getArea(), second.player.getArea());
+
+  const games = Cave._test.games;
+  for (let i = 0; i < 20 && !games.get(first.player).leaving; i++) tickAll([first.player, second.player]);
+  assert.equal(games.get(first.player).leaving, true);
+  assert.equal(games.get(second.player).leaving, false, "each player has their own time");
+  second.log.locAnims.length = 0;
+  second.log.sounds.length = 0;
+  for (let i = 0; i < 20 && Cave.isPlaying(first.player); i++) tickAll([first.player, second.player]);
+  assert.equal(Cave.isPlaying(first.player), false);
+  assert.equal(Cave.isPlaying(second.player), true, "one visit ending leaves the other alone");
+  assert.deepEqual(second.log.locAnims, [[JUNA_LOC, JUNA_OPENS, 3252, 9516]], "Juna opens in the other player's view (8d970671 t65)");
+  assert.ok(!second.log.sounds.includes(JUNA_HISS), "her hiss is only for the player leaving");
+
+  // Taken out mid-visit (an admin's teleport): the bowl goes and nothing is drunk.
+  second.player.setLocation(new Location(3222, 3218, 0));
+  AreaManager.process(second.player);
+  assert.equal(Cave.isPlaying(second.player), false);
+  assert.equal(second.player.getEquipment().getSlot(core.Equipment.WEAPON_SLOT), -1);
+  assert.equal(second.player.getAttribute(Cave.LAST_VISIT_ATTRIBUTE), undefined);
+  assert.equal(second.player.getMovementQueue().isMovementBlocked(), false);
+});
+
+test("a player beside Juna's tail steps to it first, and she opens the tick after (133b499a t52-55)", () => {
+  const { player, log } = makeCavePlayer({ qp: 5 });
+  player.setLocation(new Location(3251, 9517, 2));
+  tick(player, () => Cave.enter(player));
+  assert.deepEqual([player.getLocation().getX(), player.getLocation().getY()], [3251, 9516], "t52: the step");
+  assert.equal(log.locAnims.length, 0);
+  tick(player);
+  assert.deepEqual(log.locAnims, [[JUNA_LOC, JUNA_OPENS, 3252, 9516]], "t53: she opens");
+  tick(player);
+  tick(player);
+  assert.deepEqual([player.getLocation().getX(), player.getLocation().getY()], [3253, 9516], "t55: by her tail");
+});
+
+test("the countdown varbit goes out on the first tick and every fourth after it, then 0 (133b499a, 303ae327, 8d970671)", () => {
+  const { player, log } = makeCavePlayer({ qp: 11 });
+  Cave.enter(player);
+  const game = Cave._test.games.get(player);
+  walkIn(player, game);
+  for (let i = 0; i < 20 && !game.leaving; i++) tick(player);
+  assert.deepEqual(log.varbits.filter(([id]) => id === COUNTDOWN_VARBIT).map(([, value]) => value), [11, 10, 6, 2, 0]);
+});
+
+test("a stream landing on a wall sends its 16-tick overlay timer to everyone with the wall in their scene", () => {
+  const { player, log } = makeCavePlayer();
+  const away = makeCavePlayer();
+  away.player.getSession().isTileInScene = () => false;
+  for (let i = 0; i < 16; i++) tickAll([player]);
+  const timers = log.clientScripts.filter(([id]) => id === STREAM_TIMER_SCRIPT);
+  assert.equal(timers.length, 6, "one for each of the six streams, none for the walls left dry");
+  for (const [, coordinate, locId, shape, timer, ticks, colour, last] of timers) {
+    const [x, y] = [(coordinate >> 14) & 0x3fff, coordinate & 0x3fff];
+    assert.equal(coordinate >> 28, 2);
+    assert.ok(Streams.wallAt(x, y) >= 0);
+    assert.equal(colour, BLUE_DECS.includes(locId) ? BLUE_TIMER_COLOUR : GREEN_TIMER_COLOUR);
+    assert.deepEqual([shape, timer, ticks, last], [4, 3, 16, 1]);
+  }
+  assert.equal(away.log.clientScripts.filter(([id]) => id === STREAM_TIMER_SCRIPT).length, 0);
+});
+
+test("Juna wakes when talked to and sleeps the tick after nobody is near her or in her cave", () => {
+  const Juna = require("../plugins/minigames/tearsofguthix/Juna.TearsOfGuthix");
+  for (let i = 0; i < 4; i++) TaskManager.process(); // nobody is about: any earlier visit's end
+  const { player, log } = makeCavePlayer({ qp: 50 });
+  const other = makeCavePlayer();
+  // As in the world: the tick's tasks first, then the player's step.
+  const step = (who, x, y) => { TaskManager.process(); who.setLocation(new Location(x, y, 2)); };
+  const moods = () => log.locAnims.map(([, animation]) => animation).filter((animation) => animation !== JUNA_OPENS);
+  PluginManager.emitObjectInteraction({
+    player, object: core.MapObjects.get(JUNA_LOC, new Location(3252, 9516, 2), null), objectId: JUNA_LOC, clickType: 1, option: "Talk-to",
+    definition: { getName: () => "<col=ffff00>Juna</col>", getInteractions: () => ["Talk-to"] },
+    location: { x: 3252, y: 9516, z: 2 }, handled: false,
+  });
+  assert.deepEqual(moods(), [JUNA_WAKES], "162a4e1e t19369, 100229f7 t378, 133b499a t14");
+  tickAll([player, other.player]);
+  Juna.wake();
+  assert.deepEqual(moods(), [JUNA_WAKES], "already awake (303ae327 t18, 8d970671 t16)");
+  step(other.player, 3240, 9524);
+  // 100229f7: t441 at 3250,9519, t442 at 3248,9521, asleep at t443.
+  step(player, 3250, 9519);
+  step(player, 3248, 9521);
+  assert.deepEqual(moods(), [JUNA_WAKES]);
+  step(player, 3246, 9522);
+  assert.deepEqual(moods(), [JUNA_WAKES, JUNA_SLEEPS]);
+  // A visitor in the cave keeps her awake (133b499a: no sleep between t14 and t230).
+  player.setLocation(new Location(3251, 9516, 2));
+  Juna.wake();
+  Cave.enter(player);
+  for (let i = 0; i < 25; i++) tickAll([player, other.player]);
+  assert.ok(Cave.isPlaying(player));
+  assert.deepEqual(moods(), [JUNA_WAKES, JUNA_SLEEPS, JUNA_WAKES]);
+});
+
+test("100 tears finish the hard Lumbridge diary task as the drink starts, two ticks before the XP (8d970671 t293, t295)", () => {
+  const { player, log } = makeCavePlayer({ qp: 1 });
+  const tasks = [];
+  const origEmit = PluginManager.emitCustomEvent.bind(PluginManager);
+  PluginManager.emitCustomEvent = (name, payload) => {
+    if (name === "diary:task" && payload.player === player) tasks.push([payload.tier ?? payload.diary, log.anims.includes(DRINK_ANIMATION), Cave.isPlaying(player)]);
+    return origEmit(name, payload);
+  };
+  cleanups.push(() => { PluginManager.emitCustomEvent = origEmit; });
+  Cave.enter(player);
+  const game = Cave._test.games.get(player);
+  walkIn(player, game);
+  game.tears = 100;
+  for (let i = 0; i < 30 && !log.anims.includes(DRINK_ANIMATION); i++) tick(player);
+  assert.deepEqual(tasks, [["lumbridge", true, true]]);
+  for (let i = 0; i < 5; i++) tick(player);
+  assert.equal(tasks.length, 1, "once");
+  assert.equal(Cave.isPlaying(player), false);
+});
+
+test("Juna's page plays through to the cave: the story box is a statement box, and the last continue lets the player in (133b499a t14-53)", () => {
+  const { player, log } = makeCavePlayer({ qp: 44 });
+  const sender = player.getPacketSender();
+  const boxes = [];
+  const chatbox = sender.sendChatboxInterface.bind(sender);
+  sender.sendChatboxInterface = (group, ...rest) => { boxes.push(group); return chatbox(group, ...rest); };
+  require("../plugins/quests/QuestRuntime").getRegisteredQuests().find((quest) => quest.key === "tears_of_guthix").setStage(player, 2);
+  PluginManager.emitCustomEvent("npc-dialogue:start", { player, npcId: core.NpcIdentifiers.JUNA });
+  const manager = player.getDialogueManager();
+  for (let i = 0; i < 20 && !Cave.isPlaying(player); i++) {
+    // "Okay..." is the first option (t21).
+    if (MultiChatboxPrompt.getPending(player)) tick(player, () => MultiChatboxPrompt.handleInterfaceActionClick({ player, buttonId: MultiChatboxPrompt.OPTIONS_WIDGET_ID, slot: 1 }));
+    else tick(player, () => manager.advance());
+  }
+  assert.ok(boxes.includes(MESSAGE_BOX), `messagebox 229 among ${boxes}`);
+  assert.deepEqual(log.messages.filter((message) => /tell Juna some stories/.test(message.text)).map((message) => message.type),
+    [core.ChatType.MESBOX], "the box's own chat-log line, not a game message (133b499a t25 type=mesbox)");
+  assert.equal(Cave.isPlaying(player), true);
+  // The continue is on the player's turn, after the tick's tasks: she opens that tick and the walk ends 9 later.
+  assert.deepEqual(log.locAnims.map(([, animation]) => animation), [JUNA_OPENS]);
+  let ticks = 0;
+  while (!Cave._test.games.get(player).started && ticks < 20) { tick(player); ticks++; }
+  assert.equal(ticks, 9);
 });

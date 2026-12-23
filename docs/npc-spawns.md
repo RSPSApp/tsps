@@ -490,6 +490,15 @@ west, east and north sides; the ruby harvests' 10 is half the widest single crea
 on that side 10 adds only a few open tiles on y 3391 (x 2973-2977, 2981-2982 and 2985); 9 already reached row 3392,
 and no recording goes south of z 3393. Details and recordings: [npc-spawn-captures.md](npc-spawn-captures.md).
 
+## Scorpion Catcher's third scorpion
+
+The Edgeville Monastery's quest scorpion (`questscorpionc`, 5230) stays at 3058,3488,1, the Wiki's tile, in the bedroom north of
+the ladder, with `wanderRadius` 4. Every recording that shows it (`rsprox:469,1517,3131,920598,923357`, all normal worlds) keeps it
+on x 3055-3059, y 3484-3492, four tiles north and south of that tile. 232/03131 watches it for over 850 ticks (from 14144), up to the
+bedroom's far wall (3059,3492) and never through the shut door at 3058,3485. In 243/920598 (3059,3485, tick 1228) and 243/923357
+(3055,3484, tick 977) it is in the ladder's own room as the player climbs up: it walks through the door while somebody has left it
+open, as the Wiki says of the two rooms. The old radius of 3 reached neither end.
+
 ## Brundt on the Island of Stone
 
 One row's id is set by hand: Brundt the Chieftain at 2466,4010 is `vikingexile_brundt_island_multi` (9269), as recorded

@@ -1,0 +1,178 @@
+// From server/: node --test tests/grim-tales-stuck-points.test.cjs (after yarn build).
+// The places where Grim Tales left a player stuck or misled. Clicks, talks and drinks are the client's own
+// messages, played with every plugin on the real map; quest stages are supplied, so this is not a playthrough.
+const assert = require("node:assert/strict");
+const { before, after, test } = require("node:test");
+const h = require("./quest-capture-harness.cjs");
+
+const STAGE = { STARTED: 1, PENDANT_ASKED: 4, GROWN: 9, GOBLIN: 10, GOBLIN_GIVEN: 11, COMPLETE: 14 };
+const FRONT_DOOR = { id: 2861, x: 2900, y: 3473 };
+const BEANSTALK = { id: 24884, x: 2921, y: 3424 };
+const BACK_DOOR = { id: 2862, x: 2901, y: 3465 };
+const LOCKED = "This door is locked.";
+const RUDE = "It would be rude to break into this house.";
+
+before(async () => {
+  await h.setup([[2900, 3473], [2921, 3424], [2275, 5530], [2148, 5528], [2862, 3511]]);
+  h.key = "grim_tales";
+});
+after(() => h.teardown());
+
+const where = (f) => { const l = f.player.getLocation(); return [l.getX(), l.getY(), l.getZ()]; };
+const heard = (f) => f.messages.map((m) => String(m.text).replace(/^[^|]*\|/, ""));
+const id = (name) => { const value = h.core.ItemIdentifiers[name]; assert.ok(value > 0, name); return value; };
+const near = (npcId, [x, y, z]) => [...h.core.World.getNpcs()].filter((npc) => npc?.getId() === npcId && npc.getLocation().getZ() === z
+  && Math.abs(npc.getLocation().getX() - x) < 20 && Math.abs(npc.getLocation().getY() - y) < 20);
+const clickObject = async (f, { id: objectId, x, y }, clickType = 1) => {
+  await h.dispatch(f, { type: "object_option", id: objectId, x, y, clickType });
+  h.ticks(f, 6);
+};
+
+function actor(t, stage, at, { items = [], witchsHouse = "done" } = {}) {
+  const f = h.actor(t, { at, stage, items: items.map(id), done: witchsHouse === "done" ? ["witchs_house"] : [] });
+  if (typeof witchsHouse === "number") h.quest("witchs_house").setStage(f.player, witchsHouse);
+  for (const skill of [h.core.Skill.AGILITY, h.core.Skill.HERBLORE]) f.player.getSkillManager().setCurrentLevel(skill, 80, true);
+  h.PM.emitPlayerLogin({ player: f.player, username: f.player.getUsername() });
+  h.ticks(f, 3);
+  return f;
+}
+
+test("the witch's front door opens with the key after Witch's House, and asks for it without", async (t) => {
+  const locked = actor(t, STAGE.PENDANT_ASKED, [2900, 3473, 0]);
+  await clickObject(locked, FRONT_DOOR);
+  assert.deepEqual(where(locked), [2900, 3473, 0]);
+  assert.equal(heard(locked).at(-1), LOCKED);
+
+  const holder = actor(t, STAGE.PENDANT_ASKED, [2900, 3473, 0], { items: ["DOOR_KEY"] });
+  await clickObject(holder, FRONT_DOOR);
+  assert.deepEqual(where(holder), [2901, 3473, 0], heard(holder).join(" / "));
+  assert.equal(heard(holder).filter((line) => line === "You hear an unlocking sound to your right as you enter the house.").length, 1);
+  await clickObject(holder, FRONT_DOOR);
+  assert.deepEqual(where(holder), [2900, 3473, 0], "and lets them out again");
+});
+
+test("Witch's House still guards its door", async (t) => {
+  const stranger = actor(t, 0, [2900, 3473, 0], { witchsHouse: 0, items: ["DOOR_KEY"] });
+  await clickObject(stranger, FRONT_DOOR);
+  assert.deepEqual(where(stranger), [2900, 3473, 0]);
+  assert.equal(heard(stranger).at(-1), RUDE);
+
+  const keyless = actor(t, 0, [2900, 3473, 0], { witchsHouse: 1 });
+  await clickObject(keyless, FRONT_DOOR);
+  assert.deepEqual(where(keyless), [2900, 3473, 0]);
+  assert.equal(heard(keyless).at(-1), LOCKED);
+
+  const finished = actor(t, 0, [2900, 3473, 0], { items: ["DOOR_KEY"] });
+  await clickObject(finished, FRONT_DOOR);
+  assert.deepEqual(where(finished), [2900, 3473, 0], "closed after the quest until Grim Tales starts");
+  assert.equal(heard(finished).at(-1), RUDE);
+});
+
+test("the garden is closed once the ball is returned, and open on the way to it", async (t) => {
+  for (const stage of [STAGE.PENDANT_ASKED, STAGE.COMPLETE]) {
+    const visitor = actor(t, stage, [2901, 3466, 0]);
+    await clickObject(visitor, BACK_DOOR);
+    assert.deepEqual(where(visitor), [2901, 3466, 0], `Grim Tales stage ${stage}`);
+    assert.equal(heard(visitor).at(-1), "You have already returned the boy's ball.");
+  }
+  const onTheWay = actor(t, 0, [2901, 3466, 0], { witchsHouse: 3 });
+  await clickObject(onTheWay, BACK_DOOR);
+  assert.deepEqual(where(onTheWay), [2901, 3465, 0], heard(onTheWay).join(" / "));
+});
+
+test("the shrinking potion leaves the player where they can walk to the nails", async (t) => {
+  const f = actor(t, STAGE.PENDANT_ASKED, [2903, 3466, 0], { items: ["SHRINK_ME_QUICK"] });
+  const itemId = id("SHRINK_ME_QUICK");
+  const slot = f.player.getInventory().getSlotForItemId(itemId);
+  await h.converse(f, () => h.dispatch(f, { type: "inventory_action", slot, itemId, widgetId: 149 << 16, option: "Drink", optionIndex: 1 }));
+  const landed = f.player.getLocation();
+  assert.ok(landed.getY() > 5500 && landed.getY() < 5560, `in the mouse hole: ${where(f)}`);
+  assert.equal(h.core.RegionManager.blocked(landed, null), false, `standing in the open at ${where(f)}`);
+
+  await h.dispatch(f, { type: "object_option", id: 24795, x: 2282, y: 5543, clickType: 1 });
+  h.ticks(f, 40);
+  assert.deepEqual(where(f), [2282, 5543, 1], "walked north to the first nails and climbed them");
+});
+
+test("a player who logged out inside the mouse hole's wall is out of it at login", async (t) => {
+  const f = actor(t, STAGE.PENDANT_ASKED, [2275, 5530, 0]);
+  assert.equal(h.core.RegionManager.blocked(new h.core.Location(2275, 5530, 0), null), true, "the old landing tile is solid");
+  assert.deepEqual(where(f), [2276, 5528, 0]);
+  await h.dispatch(f, { type: "object_option", id: 24795, x: 2282, y: 5543, clickType: 1 });
+  h.ticks(f, 40);
+  assert.deepEqual(where(f), [2282, 5543, 1], "and can walk to the nails");
+
+  const elsewhere = actor(t, STAGE.PENDANT_ASKED, [2276, 5530, 0]);
+  assert.deepEqual(where(elsewhere), [2276, 5530, 0], "nobody else in the hole is moved");
+});
+
+const STORY = ["I heard you were a great and mighty Griffin!", "There once was a graveyard filled with undead.",
+  "There lived a skeleton named Skullrot.", "Skullrot was insane!", "Skullrot hungrily grabbed the gnome's hair.",
+  "Started to strangle the poor gnome.", "He saw a hole he could just fit through."];
+
+test("the right answer to Grimgnash leads into the bedtime story, and the story to a sleeping griffin", async (t) => {
+  const f = actor(t, STAGE.STARTED, [2862, 3510, 0]);
+  const griffin = near(h.core.NpcIdentifiers.GRIMGNASH, [2862, 3511, 0])[0] ?? h.spawn(f, h.core.NpcIdentifiers.GRIMGNASH, [2862, 3511, 0]);
+  const talk = h.core.CacheDefinitions.getNpc(griffin.getId()).actions.indexOf("Talk-To") + 1;
+  const health = f.player.getHitpoints();
+  const lines = await h.converse(f, () => h.talk(f, griffin, talk), STORY);
+  assert.ok(lines.some((line) => line.includes("used to tell bedtime story to Grimgnash")), lines.join("\n"));
+  assert.equal([...lines, ...heard(f)].some((line) => /steal feather|lashes out/.test(line)), false, lines.join("\n"));
+  assert.equal(lines.at(-1), "Grimgnash: Zzzzzz....zzzz....zzz...");
+  assert.ok(heard(f).some((line) => line.includes("Grimgnash is snoring loudly!")), heard(f).join("\n"));
+  assert.equal(f.player.getHitpoints(), health);
+});
+
+test("the other answers still anger him", async (t) => {
+  const f = actor(t, STAGE.STARTED, [2862, 3510, 0]);
+  const griffin = near(h.core.NpcIdentifiers.GRIMGNASH, [2862, 3511, 0])[0] ?? h.spawn(f, h.core.NpcIdentifiers.GRIMGNASH, [2862, 3511, 0]);
+  const talk = h.core.CacheDefinitions.getNpc(griffin.getId()).actions.indexOf("Talk-To") + 1;
+  const lines = await h.converse(f, () => h.talk(f, griffin, talk), ["I have come for your magic feather!"]);
+  assert.ok(lines.some((line) => line.includes("Human come to steal feather?")), lines.join("\n"));
+  assert.ok(heard(f).some((line) => line.includes("lashes out")), heard(f).join("\n"));
+});
+
+/** This player's living Glods (the harness leaves the dead in the world list). */
+const glods = (f) => near(h.core.NpcIdentifiers.GLOD, [2148, 5528, 3]).filter((npc) => npc.getOwner() === f.player && npc.getHitpoints() > 0);
+/** Every goblin on the floor that belongs to this player. */
+const goblins = (f) => h.core.World.getItems()
+  .filter((ground) => ground.getItem().getId() === id("GOLDEN_GOBLIN") && ground.getOwner() === f.player.getUsername());
+
+test("Glod drops one golden goblin, and is gone once Sylas has it", async (t) => {
+  const f = actor(t, STAGE.GROWN, [2921, 3423, 0]);
+  await clickObject(f, BEANSTALK);
+  assert.equal(where(f)[2], 3, "up in the clouds");
+  const [glod] = glods(f);
+  assert.ok(glod, "Glod is there");
+  glod.getCombat().addDamage(f.player, glod.getHitpoints());
+  glod.setHitpoints(0);
+  glod.appendDeath();
+  h.ticks(f, 12);
+  assert.equal(h.stage(f), STAGE.GOBLIN);
+  assert.equal(goblins(f).length, 1);
+
+  h.quest().setStage(f.player, STAGE.GOBLIN_GIVEN);
+  f.player.moveTo(new h.core.Location(2921, 3423, 0));
+  h.ticks(f, 2);
+  await clickObject(f, BEANSTALK);
+  assert.ok(heard(f).at(-1).startsWith("You've given the Golden Goblin to Sylas already."), heard(f).join("\n"));
+  assert.deepEqual(where(f), [2921, 3423, 0]);
+  assert.equal(glods(f).length, 0);
+});
+
+test("a goblin lost before the hand-in can still be fetched from another Glod", async (t) => {
+  const f = actor(t, STAGE.GOBLIN, [2921, 3423, 0]);
+  await clickObject(f, BEANSTALK);
+  assert.equal(where(f)[2], 3);
+  assert.equal(glods(f).length, 1);
+});
+
+test("Sylas thanks the player by name for the golden goblin", async (t) => {
+  const f = actor(t, STAGE.GOBLIN, [2891, 3453, 0], { items: ["GOLDEN_GOBLIN"] });
+  const sylas = h.spawn(f, h.core.NpcIdentifiers.SYLAS, [2892, 3454, 0]);
+  const lines = await h.converse(f, () => h.talk(f, sylas));
+  const thanks = lines.find((line) => line.includes("Excellent work,"));
+  assert.ok(thanks, lines.join("\n"));
+  assert.ok(thanks.toLowerCase().includes(`excellent work, ${f.player.getUsername().toLowerCase()}!`), thanks);
+  assert.equal(h.stage(f), STAGE.GOBLIN_GIVEN);
+});

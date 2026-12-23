@@ -485,6 +485,7 @@ The PvP bots are a bot script, `pvp_fighter`
 | `until` | `forever`, `fight over` | `fight over` ends once the fight does (the overlay) |
 | `fightsPerHour` | empty or a number | how often it starts a fight; empty for its hotspot's |
 | `retreatChance` | empty or 0–100 | chance (percent) it tries to teleport when it retreats out of food; empty for the world's `Bots:retreatTeleportChance` (25), which the host hands the script and keeps current when the setting changes |
+| `smarterPrayer` | `default`, `on`, `off` | `on`: it uses protection prayers only against a player it has seen use one in the fight, and Smite against anyone else; `default` takes the world's `Bots:smarterPrayer` (off), filled in the same way |
 
 `any` keeps what the bot was given when it spawned, or draws one.
 
@@ -513,7 +514,6 @@ some profiles (`minimumProfileIds`).
 | `runtime/` | the three cores (`Sdk`, `Queries`, `PlayerActions`: the class, its state and shared helpers), `Install` (joins the topics on), `Groups`, `Reads`, `Reasons`, `Script`, `Runner`, and `ScriptRuntime` (keeps a deployed script running, built on `Runner` and `Script`) |
 | `core/` | `Core`: the one door to the game's core (binds the plugin's `api.core`). It stays free of dependencies so every client file can require it |
 | `plan/` | `sdk.plan`, and `Handles` (the plan side's views of the world) |
-| `Sdk.PlayerSdk.js` | nothing of its own: it exports `runtime/Sdk.PlayerSdk.js`, because the browser host's build checks that this path is packaged |
 
 A topic file holds one class per core it is installed on (raw reads of `PlayerSDK` and handle reads of `ClientQueries` about skills are both `read/Skills`) and exports `{ Sdk, Queries, Actions }`; `runtime/Install.PlayerSdk.js` joins them onto the cores once all three are loaded. Rules, each a test (`tests/player-sdk-layout.test.cjs`): a file's folder is the group of every method in it; one topic is one file (no catch-all file, no topic in two files); a method has one home (a second one of the same name throws at load); requires point one way (read, then queries, then actions; write, then actions; no client file requires `admin/`, `plan/` or `llm/`, and the only door from a client folder to the game's core is `core/Core`); only the plugin file and the generated reference sit beside the folders. `API.md` is generated from these files (`node scripts/player-sdk-api.cjs`), and `scripts/player-sdk-sources.cjs` is the one place that knows the layout (the generators and the ratchet tests share it).
 
@@ -711,7 +711,7 @@ Every file in `plugins/player-sdk/` has one job. There is no "server" layer any 
 What a script is handed is a **view** of `sdk` (`scriptView`, `Script.PlayerSdk.js`): `sdk.player()`, `sdk.core`, `sdk.owner` and `sdk.queryEngine` throw, so the server's
 own player object is out of reach. Reads that were rebuilt from the mirror and the cache: `bestTool` (worn and carried items, skill levels, the tool tables,
 members items from the cache; `{ among: ids }` answers for tools it could get, a shop's stock, held or not), `canTeleport` (busy, held in place, Wilderness level, teleblock; the destination's own rules answer when the player tries),
-`fishingOption` (the spot's cache definition), `inWilderness`, `questComplete`, the transport requirements (levels, items, variables, quests and the Karamja diary from the packets). `agilityLap` is gone (a script counts what it crossed itself).
+`fishingOption` (the spot's cache definition), `inWilderness` and `wildernessTile` (the attack rule's own ground: not the Ferox Enclave or another safe spot; a Tele Block still counts there, which `canTeleport` knows), `questComplete`, the transport requirements (levels, items, variables, quests and the Karamja diary from the packets). `agilityLap` is gone (a script counts what it crossed itself).
 
 Shared script modules (the PvP engine) ask `server()` for the turn's reads: for a script that is its own `sdk` view, so only client reads,
 with the same guards, reach them (`server()` resolves to `{ read, queries }` of the turn's sdk); the agent MCP's code gets the full queries.

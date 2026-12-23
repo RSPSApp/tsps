@@ -1,5 +1,6 @@
 "use strict";
 
+const { scaledTicks } = require("../SkillActions");
 const SkillingTimer = require("../SkillingTimer");
 const C = require("./Context.Hunter");
 const Rumours = require("./Rumours.Hunter");
@@ -259,7 +260,7 @@ function lay(player, kind, location, base = null, ground = null, layTicks = null
       if (placed.getItem().getAmount() > 1) drop(player, [[placed.getItem().getId(), placed.getItem().getAmount() - 1]], location);
     } else if (!exchange(player, materials(def, player), [])) return;
     const trap = { player, kind, location: location.clone(), area: player.getPrivateArea(), base, objects: [],
-      state: "idle", expires: H.tick + TRAP_LIFETIME_TICKS, next: H.tick + (def.lureTicks ?? LURE_TICKS), npc: null, bait: null, smoked: false, rewards: null };
+      state: "idle", expires: H.tick + TRAP_LIFETIME_TICKS, next: H.tick + scaledTicks(H.api, "Hunter", def.lureTicks ?? LURE_TICKS), npc: null, bait: null, smoked: false, rewards: null };
     if (!["rabbit","pit"].includes(kind) && !def.noSmoke && player.getInventory().contains(H.core.ItemIdentifiers.ANTI_ODOUR_SALT)
       && exchange(player, [[H.core.ItemIdentifiers.ANTI_ODOUR_SALT, 1]], [])) trap.smoked = true;
     H.traps.add(trap);
@@ -671,7 +672,7 @@ function rewardsFor(player, trap) {
 function lureInterval(trap) {
   const request = { player: trap.player, kind: trap.kind, ticks: H.data.traps[trap.kind].lureTicks ?? LURE_TICKS };
   H.api.emitCustomEvent("hunter:lure-interval", request);
-  return Math.max(1, request.ticks | 0);
+  return scaledTicks(H.api, "Hunter", request.ticks | 0);
 }
 
 /** The adult tecu salamander's row on a league's Boosted drops page, and its 1-in-n. */

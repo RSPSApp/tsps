@@ -25,7 +25,7 @@ const record=v=>v&&typeof v==='object'&&!Array.isArray(v);
 function helperConfig(value){if(!record(value))return undefined;const out={};for(const [key,v] of Object.entries(value).slice(0,64))if(/^[A-Za-z][A-Za-z0-9]{0,63}$/.test(key)&&(typeof v==='boolean'||Number.isSafeInteger(v)))out[key]=v;return out;}
 function lockSection(value){return record(value)&&Number.isSafeInteger(value.section)&&value.section>=0&&value.section<4096&&typeof value.locked==='boolean'?{section:value.section,locked:value.locked}:undefined;}
 const status=(q,p)=>q.isComplete(p)?'FINISHED':q.isStarted(p)?'IN_PROGRESS':'NOT_STARTED';
-function items(container){return container.getItems().flatMap((item,slot)=>item&&item.getId()>0&&item.getAmount()>0?[{id:item.getId(),quantity:item.getAmount(),slot}]:[]);}
+function items(container){return container.getItems().flatMap((item,slot)=>item&&item.getId()>=0&&item.getAmount()>0?[{id:item.getId(),quantity:item.getAmount(),slot}]:[]);}
 const MAX_EVENTS=1024;
 const WIDGET_CHILD_KEYS=['children','staticChildren','dynamicChildren','nestedChildren'];
 /**

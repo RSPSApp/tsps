@@ -133,8 +133,12 @@ function xpList({ player, slot }) {
 function buyXp({ player, slot }) {
   const row = Math.floor(slot / 4);
   if (row < 0 || row >= rewards().xpRows.length) return true;
-  const cost = slot % 4 === 3 ? choiceOf(player).xpTokens : enumOf("xpTokens").get(slot);
+  let cost = slot % 4 === 3 ? choiceOf(player).xpTokens : enumOf("xpTokens").get(slot);
   if (!(cost > 0)) return true;
+  // "soul-wars:spend-cap" { player, max }: the most tokens content lets one purchase of experience use.
+  const spend = { player, max: Infinity };
+  Common.api.emitCustomEvent("soul-wars:spend-cap", spend);
+  cost = Math.min(cost, spend.max);
   const per = xpPerToken(player, row);
   if (per <= 0 || tokens(player) < cost) return clientRefused();
   // "minigame:xp-reward": a world mode may refuse the minigame's bought experience.

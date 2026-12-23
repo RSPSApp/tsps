@@ -1173,6 +1173,15 @@ module.exports = function registerSpiritsOfTheElidQuest(api) {
     return `${player.getUsername()}:${room.doorId}`;
   }
 
+  function removeGolems({ player }) {
+    for (const room of ROOMS) {
+      const key = golemKeyFor(player, room);
+      const golem = trackedGolems.get(key);
+      if (golem) api.removeNpc(golem);
+      trackedGolems.delete(key);
+    }
+  }
+
   function openGolemDoor(player, room) {
     if (!room) return;
     if (!hasBit(player, room.golemBit)) {
@@ -1589,5 +1598,6 @@ module.exports = function registerSpiritsOfTheElidQuest(api) {
   api.onNpcInteraction("Zahra", { "Talk-to": talkToChatter });
   api.onPlayerLogin(handleLogin);
   api.onPlayerLogout(handleTransitionInterrupted);
+  api.onPlayerLogout(removeGolems);
   api.onPlayerDeath(handleTransitionInterrupted);
 };

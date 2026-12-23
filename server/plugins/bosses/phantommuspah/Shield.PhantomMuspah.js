@@ -17,6 +17,7 @@
 const Common = require("./Common.PhantomMuspah");
 const Corruption = require("./Corruption.PhantomMuspah");
 const Hits = require("./Hits.PhantomMuspah");
+const Achievements = require("./CombatAchievements.PhantomMuspah");
 
 /** The fight's own data: the Muspah's, or the Strange Creature's (StrangeCreature unit). */
 const dataOf = (fight) => fight?.data ?? Common.data;
@@ -72,7 +73,7 @@ function release(fight) {
   const at = spikes.playerTile();
   if (!Common.onArena(at) || spikes.shelters(boss.centre, at) || !Common.alive(player)) return;
   // The hit and the corruption land on the release tick itself (captured: 90 of 95 hits).
-  Hits.damage(player, Common.randomInt(0, wave.maxHit));
+  if (Hits.damage(player, Common.randomInt(0, wave.maxHit)) > 0) Achievements.avoidable(fight, "shockwave");
   Corruption.corrupt(player, dataOf(fight).corruption.shockwaveBase, dataOf(fight));
 }
 
@@ -103,7 +104,11 @@ function skip(fight) {
   fight.hold(false);
 }
 
-/** A player's hit on the shield: nothing gets through; Smite drains a quarter of it. */
+/**
+ * A player's hit on the shield: nothing gets through; Smite drains a quarter of it, and the Ancient
+ * mace's special all of it (Wiki, Versatile Drainer: one of the ways to drain its prayer; Ancient
+ * mace: "drains the target's Prayer by the damage").
+ */
 function hitShield(fight, hit) {
   const { shield } = dataOf(fight);
   const attacker = hit.getAttacker?.();
@@ -112,26 +117,30 @@ function hitShield(fight, hit) {
   for (const part of hit.getHits()) part.setDamage(0);
   hit.updateTotalDamage();
   if (!player) return;
+  const mace = Achievements.isAncientMaceSpecial(hit);
+  if (mace && drain(fight, total)) Achievements.drained(fight, "Ancient mace");
   const smite = Hits.prayerOn(player, "SMITE");
   if (smite && total > 0) {
-    drain(fight, Math.floor(total * shield.smiteShare));
+    if (drain(fight, Math.floor(total * shield.smiteShare))) Achievements.drained(fight, "Smite");
     return;
   }
+  if (mace && total > 0) return;
   if (fight.tick - (fight.lastShieldMessage ?? -Infinity) >= MESSAGE_GAP_TICKS) {
     fight.lastShieldMessage = fight.tick;
     Common.fightMessage(player, shield.message);
   }
 }
 
-/** Drains the shield (its own attacks, Smite or Clear Mind), breaking it at 0. */
+/** Drains the shield (its own attacks, Smite, the Ancient mace or Clear Mind), breaking it at 0. Returns what it took. */
 function drain(fight, amount) {
-  if (fight.form !== "shielded" || fight.shield <= 0 || amount <= 0) return;
+  if (fight.form !== "shielded" || fight.shield <= 0 || amount <= 0) return 0;
   const { shield } = dataOf(fight);
   const drained = Math.min(fight.shield, amount);
   fight.shield -= drained;
   fight.muspah.showHitsplat(drained, { mine: shield.drainSplat, others: shield.drainSplat });
   fight.showShield();
   if (fight.shield <= 0) fight.at(1, () => breakShield(fight));
+  return drained;
 }
 
 /** The shield breaks: the post-shield form, the HUD back on its hitpoints, and spikes. */

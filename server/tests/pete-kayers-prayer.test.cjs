@@ -120,18 +120,23 @@ async function startPrayer(t, f) {
   await openMenu(t, f);
   await pressStart(f, PRAYER_INDEX);
   const session = Session.sessionOf(f.p);
-  assert.ok(session, "the challenge is running");
+  assert.equal(session !== null, true, "the challenge is running");
+  arrive(f);
   return session;
 }
+
+const BESIDE_PARTNER = [2783, 5919];
+const pace = (session) => (session.endless ? data.prayer.fasterTicks : data.prayer.everyTicks);
 
 /** Runs to just after the partner's next attack, praying against it (or against nothing). */
 function nextAttack(f, session, protect = true) {
   const { PrayerHandler } = core;
+  f.p.setLocation(session.area.at(BESIDE_PARTNER));
   do {
     ticks();
     PrayerHandler.deactivatePrayers(f.p);
     if (protect) PrayerHandler.activatePrayerPrayerId(f.p, PrayerHandler[PRAYERS[session.attack.style]]);
-  } while (session.tick % data.prayer.everyTicks !== data.prayer.warningTicks - 1);
+  } while (session.clock % pace(session) !== data.prayer.warningTicks);
   ticks();
 }
 
@@ -478,12 +483,47 @@ test("seven protected attacks complete Prayer Protection, and an unprotected one
   assert.ok(f.p.getHitpoints() > 0);
 });
 
+test("the partner attacks only a player beside him, and faster once the seven are done", async (t) => {
+  const f = actor(t);
+  const session = await startPrayer(t, f);
+  const queue = f.p.getCombat().getHitQueue();
+  ticks(data.prayer.everyTicks * 5);
+  assert.equal(queue.hasPendingWork(), false, "nothing from three tiles away");
+  const between = () => {
+    nextAttack(f, session);
+    const from = session.tick;
+    nextAttack(f, session);
+    return session.tick - from;
+  };
+  assert.equal(between(), data.prayer.everyTicks);
+  while (!session.endless) nextAttack(f, session);
+  assert.equal(between(), data.prayer.fasterTicks);
+  assert.ok(data.prayer.fasterTicks < data.prayer.everyTicks);
+});
+
+test("stepping away puts an attack off and doesn't call it off", async (t) => {
+  const f = actor(t);
+  const session = await startPrayer(t, f);
+  const queue = f.p.getCombat().getHitQueue();
+  f.p.setLocation(session.area.at(BESIDE_PARTNER));
+  ticks();
+  const shown = session.attack;
+  f.p.setLocation(session.area.at(data.arena.player));
+  ticks(data.prayer.everyTicks * 3);
+  assert.equal(queue.hasPendingWork(), false);
+  assert.equal(session.attack === shown, true, "still the weapon the player saw");
+  f.p.setLocation(session.area.at(BESIDE_PARTNER));
+  ticks(data.prayer.warningTicks);
+  assert.equal(queue.hasPendingWork(), true);
+});
+
 test("the first completion's supplies wait for a total level of 750, and come once", async (t) => {
   const f = actor(t);
   const restore = D().getObjId("cert_blighted_4dose2restore");
   const finishOne = async () => {
     const session = await startPrayer(t, f);
-    if (!session.endless) for (let i = 0; i < data.prayer.goal; i++) nextAttack(f, session);
+    assert.equal(session.endless, false, "every visit counts to seven again");
+    for (let i = 0; i < data.prayer.goal; i++) nextAttack(f, session);
     Session.end(f.p);
   };
   await finishOne();

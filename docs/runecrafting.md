@@ -148,11 +148,32 @@ Bloodbark armour; rsprox captures 1632 and 1636, rev 226).
 - Ours: the level and rune refusals ("You need a Runecraft level of # to infuse your ...", "You
   need # nature runes to infuse your ...") are not captured; runes come from the inventory only.
 
+## Abyssal lantern
+
+`plugins/skills/runecrafting/Lantern.Runecrafting.js` (Wiki: Abyssal lantern and its Transcript page).
+
+- **Lighting:** six logs of one kind used on the unlit lantern, with a tinderbox carried. Sequence 9364
+  (`gotr_light_lantern`) and synth 3226 on the click's tick; a tick later the message, the lit lantern in its slot
+  and the logs gone (rsprox captures 1840 tick 7415 and 2001665 tick 13601). The refusals for the tinderbox and
+  the six logs are recorded (1840 ticks 7391 and 7404). Firemaking levels are the Wiki's; a boost doesn't count.
+- **Bonus runes:** willow and redwood 5%, magic 10%, blisterwood 20% of blood runes. For R runes made before any
+  bonus, `floor(R * percent / 100)`, and the remainder's chance of one more. The spam line "Your lantern gets you a
+  bonus rune." is for that one more alone. All 70 Rift crafts measured with the redwood lantern and the full Raiments of
+  the Eye fit (rsprox local 1002415, 1002458, 1002459, 1002467; rev 241-242, Runecraft 98): the line came 27 times,
+  27.8 expected. They give no experience, count toward the diary tasks (Wiki: Falador and Varrock Diary), and aren't
+  taken on runic extracts or blood essence.
+- It works worn or carried, and outside the Rift too (Wiki). The Wiki disagrees with itself on carrying: the Abyssal
+  lantern page says it "does not have to be equipped", the Runecraft page says "when equipped" for the magic and
+  blisterwood ones. The item's own page is followed; none of the four recordings above shows a craft
+  with it only carried. The redwood lantern's pouch protection still needs it worn.
+- Ours: the level refusal's wording, the same rounding for the other logs, a lit lantern in the bank counting as the
+  one allowed, and one line for a whole Ourania craft.
+
 ## Not done yet
 
-- The Raiments of the Eye's extra runes in the Guardians of the Rift altars, in combination rune
-  crafting and with the abyssal lantern: none is covered (no source checked for how the outfit
-  applies there).
+- The abyssal lantern's bonus on combination runes and chaos cores: no source checked.
+- The Raiments of the Eye's extra runes in the Guardians of the Rift altars and in combination rune
+  crafting: neither is covered.
 - Daeyalt essence (pure essence's runes at 1.5 times the XP) needs the Daeyalt essence mine.
 - Dark essence fragments come from the Dense essence mine, the Dark Altar and a chisel, none of
   which exist here yet; the Soul Altar has no handler.

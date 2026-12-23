@@ -170,8 +170,8 @@ super restores.
 ## Taste Vengeance
 
 `Vengeance.PeteKayer.js`. Six opponents, one after the other, each beaten by what he does to the player. The Lunar
-spellbook is lent, Vengeance costs no runes (the kit's rune pouch covers them) and its cooldown is 5 seconds instead of
-30.
+spellbook is lent, Vengeance costs no runes (the kit's rune pouch pays for that spell alone) and its cooldown is 5 seconds
+instead of 30.
 
 | Stage | He | Beaten by |
 | --- | --- | --- |
@@ -182,8 +182,8 @@ spellbook is lent, Vengeance costs no runes (the kit's rune pouch covers them) a
 | 5 2Fast4U | the same, and prays against the weapon he sees | the same, with the special from a weapon he hasn't seen yet |
 | 6 UrSpadeIsMine | shoots a dragon crossbow for 0 to 4; a shot of about 30 is followed by the Voidwaker's special; prays too | the same |
 
-Vengeance has to rebound his heavy attack, and the special has to land within 4 ticks of that, before or after. Pete
-calls when such an attack is coming. Anything else leaves him on his feet: a blow of the player's own takes all but his
+Vengeance has to rebound his heavy attack, and the special has to land within 4 ticks of that, before or after. In the
+stages that need a special Pete calls when such an attack is coming. Anything else leaves him on his feet: a blow of the player's own takes all but his
 last hitpoint, and he is whole again once the moment has passed. If the player dies in the same moment, it counts as a
 win; dying otherwise starts the stage again. He waits while Pete is being listened to.
 
@@ -253,7 +253,8 @@ at 1; Justine and the crate read the same varbit on the server.
 - Taste Vengeance's hit sizes (but for the crossbow's 0 to 4 and its hard hit of about 30), attack speeds and how often
   the crossbow hits hard, how far apart the rebound and the special may land, how fast he answers a weapon with a
   prayer, that a special which counts always hits, that the player's own blows leave him a hitpoint, that he walks up to
-  the player from the third stage on, and all of how Kasper fights in the extended training.
+  the player from the third stage on, that Pete only calls in the stages that need a special, that the rune pouch pays
+  for Vengeance alone, and all of how Kasper fights in the extended training.
 - That what a challenge lends can be worn at any level. Gear Switching raises every combat stat but Defence. In the
   cache the fighter torso's copy asks for 40 of it and the rune platelegs' copy for none; `item-gameplay.json` asks for
   40 for the platelegs and the black d'hide body and 20 for the mystic pieces, and for none for the torso.

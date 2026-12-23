@@ -15,6 +15,7 @@ const { ClientConnection } = require("../dist/net/NetworkBuilder");
 const Common = require("../plugins/minigames/petekayer/Common.PeteKayer");
 const Session = require("../plugins/minigames/petekayer/Session.PeteKayer");
 const Vengeance = require("../plugins/minigames/petekayer/Vengeance.PeteKayer");
+const Freeze = require("../plugins/minigames/petekayer/Freeze.PeteKayer");
 const Completion = require("../plugins/minigames/petekayer/Completion.PeteKayer");
 const { PlayerSave } = require("../dist/game/entity/impl/player/persistence/PlayerSave");
 
@@ -252,6 +253,7 @@ test("TankTester wants the player beside him, and falls to his own godsword", as
   const said = overheads(session);
   await wait(f, session, 20);
   assert.deepEqual([...new Set(said)], ["Stand next to me, if you dare!"]);
+  assert.ok(said.length > 1, "he keeps asking");
   assert.equal(hitpoints(f), 99, "he doesn't attack from there");
   beside(f, session);
   said.length = 0;
@@ -273,17 +275,69 @@ test("TankTester wants the player beside him, and falls to his own godsword", as
   assert.deepEqual(await listen(f), lines(vengeance.stages[1].talk));
 });
 
-test("a blow of the player's own doesn't beat TankTester", async (t) => {
+test("the player's own specials alone beat nobody, and never take the last hitpoint", async (t) => {
+  for (const wanted of [1, 2]) {
+    const f = actor(t);
+    const session = await reach(f, wanted);
+    const { npc } = session.foe;
+    const landed = landing(npc);
+    let lowest = 99;
+    for (let i = 0; i < 24; i++) {
+      heal(f);
+      await tick(f, session, ...(f.p.isSpecialActivated() ? [] : [specialOrb]), strike(session));
+      lowest = Math.min(lowest, npc.getHitpoints());
+    }
+    assert.ok(landed.some((damage) => damage > 0), "they do hurt him");
+    f.p.getCombat().reset();
+    await wait(f, session, 2);
+    assert.equal(f.p.getSpecialPercentage(), 100, "and cost no energy");
+    assert.ok(lowest > 0);
+    assert.equal(session.foe.npc === npc && session.foe.falls === null, true);
+  }
+});
+
+test("a special he isn't praying against can't miss", async (t) => {
+  const { AccuracyFormulasDpsCalc } = require("../dist/game/content/combat/formula/AccuracyFormulasDpsCalc");
+  const { rollAccuracy } = AccuracyFormulasDpsCalc;
+  AccuracyFormulasDpsCalc.rollAccuracy = () => false;
+  t.after(() => { AccuracyFormulasDpsCalc.rollAccuracy = rollAccuracy; });
+  const f = actor(t);
+  const session = await reach(f, 2);
+  const landed = landing(session.foe.npc);
+  await tick(f, session, ...special(session));
+  await wait(f, session, 2);
+  assert.ok(landed.length > 0 && landed[0] > 0, String(landed));
+});
+
+test("a protection prayer takes 40% off his blow, and Vengeance returns what is left of it", async (t) => {
   const f = actor(t);
   const session = await reach(f, 1);
-  const { npc } = session.foe;
-  for (let i = 0; i < 6; i++) {
-    heal(f);
-    await tick(f, session, ...special(session));
-  }
-  await wait(f, session, 8);
-  assert.equal(session.foe.npc === npc && session.foe.falls === null, true);
-  assert.ok(npc.getHitpoints() > 0);
+  f.p.getSkillManager().setMaxLevel(core.Skill.PRAYER, 99);
+  f.p.getSkillManager().setCurrentLevel(core.Skill.PRAYER, 99, true);
+  const [taken, returned] = [landing(f.p), landing(session.foe.npc)];
+  await heavyIn(f, session, 2);
+  core.PrayerHandler.activatePrayerPrayerId(f.p, core.PrayerHandler.PROTECT_FROM_MELEE);
+  await tick(f, session, cast);
+  await until(f, session, () => returned.length > 0, 4);
+  assert.ok(taken[0] >= 27 && taken[0] <= 33, String(taken));
+  assert.equal(returned[0], Math.floor(taken[0] * 0.75));
+});
+
+test("the rune pouch pays for Vengeance alone, and only in this challenge", async (t) => {
+  const f = actor(t);
+  const { EffectSpells, LunarSpells } = core;
+  const cost = (spell) => spell.itemsToConsume(f.p).length;
+  const others = ["hunter kit", "spellbook swap"].map((name) => LunarSpells.SELF.get(name));
+  assert.ok(cost(EffectSpells.VENGEANCE) > 0, "outside");
+  begin(f);
+  assert.equal(cost(EffectSpells.VENGEANCE), 0);
+  assert.equal(f.inv.contains(id("br_rune_replacement")), true);
+  for (const spell of others) assert.ok(cost(spell) > 0 && !spell.canCast(f.p, false), spell.name);
+  Session.end(f.p);
+  Session.start(f.p, Common.row(Freeze.NAME), Freeze.begin);
+  assert.ok(cost(EffectSpells.VENGEANCE) > 0, "another challenge");
+  EffectSpells.startVengeanceCooldown(f.p);
+  assert.equal(f.p.getVengeanceTimer().secondsRemaining(), 30, "nor is its cooldown shorter there");
 });
 
 test("DharokFan takes Vengeance and a special within a few ticks of each other", async (t) => {
@@ -380,10 +434,27 @@ test("in the fifth stage he prays against the weapon he sees, so it takes the ot
   assert.equal(stage(f), 6);
 });
 
+test("a weapon stays unseen for the tick after it is drawn, and no longer", async (t) => {
+  for (const [ticks, falls] of [[0, true], [1, false]]) {
+    const f = actor(t);
+    const session = await reach(f, 5);
+    await heavyIn(f, session, 2);
+    await tick(f, session, cast, wield("br_voidwaker"));
+    await wait(f, session, ticks);
+    heal(f);
+    await tick(f, session, ...special(session));
+    await tick(f, session);
+    assert.notEqual(session.rebound, null);
+    assert.equal(session.foe.falls !== null, falls, `struck ${ticks + 1} ticks after`);
+  }
+});
+
 test("the last one follows only a hard shot with a special", async (t) => {
   const f = actor(t);
   const session = await reach(f, 6);
   assert.equal(nameOf(session), "UrSpadeIsMine");
+  await wait(f, session, 3);
+  assert.equal(praying(session), "MELEE");
   const taken = landing(f.p);
   luck(t, 0.99);
   await until(f, session, () => taken.length === 6);
@@ -465,9 +536,10 @@ test("Pete explains, asks before he lets go of a player who isn't done, and keep
 test("he waits while the player listens, and Pete hands over a kit that is whole again", async (t) => {
   const f = actor(t);
   const session = await reach(f, 1);
+  const taken = landing(f.p);
   session.talkTo(session);
   await wait(f, session, 20);
-  assert.equal(hitpoints(f), 99);
+  assert.deepEqual(taken, []);
   await choose(f, ask.good.option);
   await listen(f);
   f.inv.setItem(20, new core.Item(-1, 0));
@@ -484,9 +556,8 @@ async function trained(t) {
   const session = await reach(f, 1);
   session.talkTo(session);
   assert.deepEqual(await listen(f), lines(ask.back));
-  const said = overheads(session);
   await choose(f, ask.extended.option);
-  assert.deepEqual(said, [ask.extended.starts]);
+  assert.deepEqual(await listen(f), lines(ask.extended.starts));
   beside(f, session);
   return { f, session };
 }
@@ -523,6 +594,57 @@ test("there his hitpoints are real: he falls when they are gone, and comes back"
   }, 20);
   await gone(f, session);
   assert.deepEqual([session.foe.npc.getHitpoints(), stage(f)], [99, 7]);
-  Session.end(f.p);
+  assert.deepEqual([session.foe.npc.getHitpoints(), stage(f)], [99, 7]);
+  session.talkTo(session);
+  await listen(f);
+  await choose(f, ask.leave.option);
+  assert.equal(session.over, false);
+  assert.deepEqual(await listen(f), lines(ask.leave.lines.slice(0, 1)), "Pete doesn't ask one who has done it");
   assert.equal(session.over, true);
+});
+
+test("Kasper prays against the weapon he sees as well", async (t) => {
+  const { f, session } = await trained(t);
+  await wait(f, session, 3);
+  assert.equal(praying(session), "MELEE");
+  await tick(f, session, wield("br_voidwaker"));
+  await wait(f, session, 3);
+  assert.equal(praying(session), "MAGIC");
+});
+
+test("dying in the training brings a fresh Kasper, and dying together with him is his loss", async (t) => {
+  const { f, session } = await trained(t);
+  const weak = () => f.p.getSkillManager().setCurrentLevel(core.Skill.HITPOINTS, 1, true);
+  luck(t, 0.99);
+  const { npc } = session.foe;
+  npc.setHitpoints(50);
+  weak();
+  await until(f, session, () => session.foe.npc !== npc);
+  assert.deepEqual([session.foe.npc.getHitpoints(), hitpoints(f)], [99, 99]);
+  assert.equal(f.p.getLocation().equals(session.area.at(data.arena.player)), true);
+
+  beside(f, session);
+  const said = overheads(session);
+  const [second, stood] = [session.foe.npc, f.p.getLocation().clone()];
+  second.setHitpoints(1);
+  weak();
+  f.p.setHasVengeance(true);
+  await until(f, session, () => session.foe.npc !== second);
+  assert.deepEqual(said, [overhead.beaten]);
+  assert.equal(hitpoints(f), 99);
+  assert.equal(f.p.getLocation().equals(stood), true, "nobody sent them back");
+});
+
+test("a rebound that lands with the player's own blow doesn't end their attack on him", async (t) => {
+  const f = actor(t);
+  const session = await reach(f, 2);
+  const { npc } = session.foe;
+  await heavyIn(f, session, 2);
+  await tick(f, session, cast, strike(session));
+  npc.getCombat().getHitQueue().addPendingDamage([new core.HitDamage(70, core.HitMask.RED).setSource(f.p)]);
+  await tick(f, session);
+  assert.notEqual(session.rebound, null);
+  assert.equal(session.foe.falls, null);
+  assert.equal(npc.getHitpoints(), 1);
+  assert.equal(f.p.getCombat().getTarget() === npc, true);
 });

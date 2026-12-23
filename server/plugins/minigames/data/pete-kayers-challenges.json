@@ -519,7 +519,7 @@
       "extended": {
         "option": "Can I start the extended training?",
         "notYet": [["pvptut_tutor_instance", "You must complete the rest of my challenges, first."]],
-        "starts": "Good luck..."
+        "starts": [["pvptut_tutor_instance", "Good luck..."]]
       },
       "good": { "option": "I'm good.", "lines": [["player", "I'm good."]] }
     },
@@ -560,7 +560,8 @@
     "vengeance.attacks: every damage range, attack speed and highChance. The Wiki only gives the crossbow's 0 to 4 and its hard hit of about 30, and which weapons are used; the graphics are those weapons' own",
     "vengeance.togetherTicks (how far apart the rebound and the special may land), reaction (the ticks he needs to pray against a weapon he sees), firstTicks, windupTicks, warnTicks, dareEvery and downTicks; the Wiki only says that from stage 4 the two needn't land in the same tick and that he doesn't switch prayers at once",
     "vengeance: a special that counts always hits; the player's own blows leave him a hitpoint, and he heals once the moment has passed; special energy costs nothing; hitpoints, prayer points and the kit are full at each stage, and the kit is handed out again whenever Pete is asked",
+    "vengeance: Pete's call before a heavy attack asks for a special, so he only makes it in the stages that need one; the kit's rune pouch pays for Vengeance and nothing else",
     "vengeance: he walks up to the player for the weapons that have to reach, but in stages 1 and 2 waits to be stood next to, as his overhead line asks; he waits while Pete is listened to",
-    "vengeance.extended: the client has the stage (\"Free for all\") and Kasper's forms, but no source says how he fights: the three styles, how often he changes, his prayers, his special after a hard hit, and that he comes back when beaten. A player who has done the challenge leaves at once, without Pete asking"
+    "vengeance.extended: the client has the stage (\"Free for all\") and Kasper's forms, but no source says how he fights: the three styles, how often he changes, his prayers, his special after a hard hit, and that he comes back when beaten."
   ]
 }

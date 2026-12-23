@@ -23,7 +23,6 @@ const HITPOINTS = 99;
 const WORN = 94;
 /** A kit's runes are the cache's own copies ("fake_deathrune"), which only a challenge's spells take. */
 const RUNES = ["fire", "water", "air", "earth", "mind", "body", "death", "nature", "chaos", "law", "cosmic", "blood", "soul", "astral", "wrath"];
-const RUNE_POUCH = "br_rune_replacement";
 const PROTECTION = { MELEE: "PROTECT_FROM_MELEE", RANGED: "PROTECT_FROM_MISSILES", MAGIC: "PROTECT_FROM_MAGIC" };
 /** What a protection prayer leaves of an opponent's hit, as of a player's. */
 const PROTECTED_SHARE = 0.6;
@@ -438,16 +437,6 @@ function kitRunes(cost) {
   cost.items = cost.items.map((item) => (handsOut.has(copies.get(item.getId())) ? new Item(copies.get(item.getId()), item.getAmount()) : item));
 }
 
-/** The kit's own rune pouch covers every rune a spell is short of, and never runs out, as in Last Man Standing. */
-function pouchCovers(player, missingItems) {
-  const { CacheDefinitions } = Common.core;
-  const pouch = CacheDefinitions.getObjId(RUNE_POUCH);
-  if (!sessionOf(player)?.handsOut?.has(pouch) || !player.getInventory().contains(pouch)) return false;
-  return missingItems.every((item) => / rune$/.test(CacheDefinitions.getItem(item.getId())?.name ?? ""));
-}
-
-function pouchSpends() {}
-
 /** What a challenge lends can be worn at any level: Gear Switching has armour that needs Defence, and leaves the player's as it is. */
 function anyLevel(query) {
   if (sessionOf(query.wearer)?.handsOut?.has(query.definition.getId())) query.waived = true;
@@ -476,7 +465,6 @@ function attachSession(api) {
   api.onCanTrade(noTrading);
   api.onCustomEvent("magic:alchemy-policy", noAlchemy);
   api.onCustomEvent("magic:spell-cost", kitRunes);
-  api.registerSpellRuneSource({ check: pouchCovers, consume: pouchSpends });
   api.onCustomEvent("equipment:skill-requirement", anyLevel);
   shutRemoteSupplies(api, (player) => sessionOf(player) !== null);
   api.onNpcInteraction("Pete Kayer", { "Quick-exit": leaveChallenge, "Talk-to": talkInside });

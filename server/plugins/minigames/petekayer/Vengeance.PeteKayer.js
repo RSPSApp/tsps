@@ -22,6 +22,9 @@ const LAST = vengeance.stages.length;
 const EXTENDED = LAST + 1;
 const SOUTH = 6;
 
+/** Opponent -> the session he is in. */
+const sessions = new WeakMap();
+
 const npcId = (name) => Common.core.CacheDefinitions.getNpcId(name);
 const between = ([low, high]) => low + Math.floor(Math.random() * (high - low + 1));
 const stageOf = (session) => vengeance.stages[session.stage - 1] ?? vengeance.extended;
@@ -50,6 +53,7 @@ function startStage(session, stage) {
 function bringIn(session) {
   if (session.foe) Session.despawn(session, session.foe.npc);
   session.foe = { npc: Session.opponent(session, stageOf(session).foe, data.arena.opponent), prayer: null, falls: null, down: 0, made: 0, follows: false, landing: null };
+  sessions.set(session.foe.npc, session);
   session.foe.due = session.tick + vengeance.firstTicks;
   Object.assign(session, { rebound: null, special: null, blow: null });
   recover(session);
@@ -177,12 +181,12 @@ function land(session) {
   settle(session);
 }
 
-/** Vengeance has to rebound his heavy attack and, where the stage wants it, a special has to land within a few ticks of that. */
+/** Vengeance has to rebound his heavy attack and, where the stage wants it, a special has to land with it: `keepUp` forgets either after a few ticks. */
 function settle(session) {
   const { foe, rebound, special } = session;
   if (rebound === null || foe.falls !== null) return;
   if (!stageOf(session).special) foe.falls = rebound;
-  else if (special !== null && Math.abs(special - rebound) <= vengeance.togetherTicks) foe.falls = Math.max(rebound, special);
+  else if (special !== null) foe.falls = Math.max(rebound, special);
 }
 
 function beaten(session) {
@@ -214,7 +218,7 @@ function askPete(session) {
   Session.giveKit(session);
   Talk.converse(session, done ? ask.back : [], { options: [
     [ask.explain.option, say(ask.explain.lines)],
-    [ask.leave.option, () => (done ? Session.end(player) : askToLeave(session))],
+    [ask.leave.option, () => (done ? Talk.converse(session, ask.leave.lines.slice(0, 1), { then: () => Session.end(player) }) : askToLeave(session))],
     [ask.extended.option, done ? () => train(session) : say(ask.extended.notYet)],
     [ask.good.option, say(ask.good.lines)],
   ] });
@@ -227,7 +231,7 @@ function askToLeave(session) {
 
 function train(session) {
   startStage(session, EXTENDED);
-  session.pete.forceChat(ask.extended.starts);
+  Talk.converse(session, ask.extended.starts);
 }
 
 /** What the player's attack on him is, settled before it is rolled: a special he isn't praying against. */
@@ -236,7 +240,7 @@ function attackStarted({ attacker, target }) {
   if (!session) return;
   const { foe, player } = session;
   if (foe?.npc !== target || stageOf(session).real) return void (session.blow = null);
-  session.blow = { npc: target, counts: player.isSpecialActivated() && foe.prayer !== Guard.threat(player), left: target.getHitpoints() - 1, lands: null };
+  session.blow = { npc: target, counts: player.isSpecialActivated() && foe.prayer !== Guard.threat(player), lands: null };
 }
 
 const blowOn = (attacker, target) => {
@@ -251,12 +255,11 @@ function sureHit(roll) {
   roll.forceMaxHit = true;
 }
 
-/** The player's own blows leave him a hitpoint: at none he couldn't be attacked again. */
-function leaveOne({ attacker, target, damage }) {
-  const blow = blowOn(attacker, target);
-  if (!blow) return;
-  damage.setDamage(Math.min(damage.getDamage(), blow.left));
-  blow.left -= damage.getDamage();
+/** Until he is beaten, what lands on him leaves a hitpoint: at none the player's own attack on him would end. */
+function leaveOne({ target, hit }) {
+  const session = sessions.get(target);
+  if (!session || session.foe?.npc !== target || session.foe.falls !== null || stageOf(session).real) return;
+  hit.setDamage(Math.min(hit.getDamage(), target.getHitpoints() - 1));
 }
 
 function hitQueued({ player, target, hit }) {
@@ -274,16 +277,23 @@ function attackFinished({ attacker }) {
   settle(session);
 }
 
+/** The kit's rune pouch pays for this one spell. Any other still needs its runes, which the kit has none of. */
+function freeVengeance(cost) {
+  const { EffectSpells } = Common.core;
+  if (vengeanceSession(cost.player) && cost.spell === EffectSpells.VENGEANCE) cost.items = [];
+}
+
 /** Wiki: "here the cooldown is reduced to 5 seconds". */
 function shortCooldown(cooldown) {
   if (vengeanceSession(cooldown.player)) cooldown.seconds = vengeance.cooldownSeconds;
 }
 
 function attachVengeance(api) {
+  api.onCustomEvent("magic:spell-cost", freeVengeance);
   api.onCustomEvent("magic:vengeance-cooldown", shortCooldown);
   api.onCustomEvent("combat:attack-started", attackStarted);
   api.onCombatHitRoll(sureHit);
-  api.onCustomEvent("combat:hit-finalize", leaveOne);
+  api.onCustomEvent("combat:damage-apply", leaveOne);
   api.onCustomEvent("combat:hit-queued", hitQueued);
   api.onCustomEvent("combat:attack-finished", attackFinished);
 }

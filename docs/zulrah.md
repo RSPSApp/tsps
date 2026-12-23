@@ -79,6 +79,7 @@ The server resolves both per player, so the options are handled by name.
 - In rotations 1 and 2, the first swing never reaches (2274, 3077) on the north-east tip (Near-Reality).
 - A hit deals 20-30 typeless damage (Wiki; the two recorded hits were 22 and 28), stuns for 3 seconds, envenoms, and throws the player east, away from Zulrah, with anim 1157: 2 tiles after anim 5806, 1 after 5807. The player keeps facing west, toward Zulrah. All four recorded throws had the player east of Zulrah (Near-Reality threw them up to 4 tiles away from it). No message comes with the hit; "You're stunned!" is the movement code's reply to clicks while stunned, as in the captures.
 - Near-Reality rolls 0-41; the Wiki says 20-30.
+- It sets off Vengeance, which returns three quarters of the roll (15-22), not of the hitpoints the player had left (Wiki: Snake Rebound names the tail as the way to earn that task; Vengeance has not been cut to the player's hitpoints since 19 September 2013). Whether a ring of recoil answers the tail is not known, so it doesn't here.
 - Which way Zulrah faces, and whether it uses anim 5806 or 5807, follows Near-Reality.
 
 **The Jad phase** alternates Ranged and Magic, starting with the style the Wiki gives for the rotation.
@@ -172,6 +173,7 @@ Near-Reality's tables were checked against the Wiki and corrected:
 - Zulrah dies with anim 5804.
 - Its snakelings die and its clouds clear (Wiki).
 - Attacks already thrown still land (Wiki).
+- The kill is the player's however long ago they last attacked: only they can hurt Zulrah here. Elsewhere, damage counts towards a kill for 100 ticks, which would cost the kill to someone who stops attacking and waits for the tail to set off Vengeance.
 
 **Loot:**
 - The loot lands under the player (Wiki), through the drop plugin's new `npc-drops:location` event.

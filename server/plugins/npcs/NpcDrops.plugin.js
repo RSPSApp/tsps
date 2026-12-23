@@ -1295,13 +1295,14 @@ function dropFor(player, npc, npcId, location, damagers = []) {
   // Where the loot lands; a boss whose body is out of reach (Zulrah) moves it under the killer,
   // and `public` gives it to everyone at once (the Chambers of Xeric). `area` is the instance it lies in, the
   // killer's own unless answered; null is the open world (a kill that finishes after its player has left). `exit` is
-  // where loot in an instance goes if that instance closes within EXIT_TICKS.
-  const where = { player, npc, npcId, location, public: false, area: undefined, exit: undefined };
+  // where loot in an instance goes if that instance closes within EXIT_TICKS. `lostWithDeath`: loot that belongs in the
+  // room a player died in with the NPC, and nowhere else.
+  const where = { player, npc, npcId, location, public: false, area: undefined, exit: undefined, lostWithDeath: false };
   pluginApi.emitCustomEvent("npc-drops:location", where);
   const landed = [];
   const items = lostInDeath(where) ? []
     : placeDrops(player, drops, where.location, where.public === true ? { public: true } : {}, where.area, landed);
-  keepForExit(landed, where.exit);
+  markLanded(landed, where);
   reportLoot(player, npcId, drops);
   // After every `npc-drops:generated` listener ran and the loot lies on the ground: `items` are the placed piles,
   // for a plugin that takes them through the ground pickup path (the League minion's auto-loot).
@@ -1393,9 +1394,13 @@ function placeDrops(player, drops, location, placement = {}, area = undefined, l
 const EXIT_TICKS = 5;
 
 /** Loot that fell in an instance with an `exit` goes there when it closes: see {@link instanceClosing}. */
-function keepForExit(piles, exit) {
+function markLanded(piles, { exit, lostWithDeath }) {
   if (exit) for (const pile of piles) if (pile.loot) pile.loot.exit = exit;
+  if (lostWithDeath) for (const pile of piles) roomLoot.add(pile);
 }
+
+/** Loot answered with `lostWithDeath`: it does not wait for the login of a player who died in its room. */
+const roomLoot = new WeakSet();
 
 /** For each player, the instance their last death began in and the NPCs that were in it. */
 const diedWith = new WeakMap();
@@ -1419,11 +1424,16 @@ function diedWithRequest(query) {
 }
 
 /**
- * Loot answered for the open world because the instance it belongs in is gone, for a player who died in there with the
- * NPC: it is lost with the instance, as what already lay in it is ({@link instanceClosing}).
+ * Loot of an NPC the player died with, whose instance is gone: it is lost with it, as what already lay in it is
+ * ({@link instanceClosing}). A listener answers the open world as its `area` then, or `lostWithDeath` at any time.
  */
-function lostInDeath({ player, npc, area }) {
-  return area === null && !!npc && diedWith.get(player)?.has(npc) === true;
+function lostInDeath({ player, npc, area, lostWithDeath }) {
+  const room = diedWith.get(player);
+  if (!npc || !room?.has(npc)) return false;
+  if (area === null) return true;
+  // The room can close on the respawn tick a moment before its player is moved out of it.
+  const current = player.getPrivateArea?.();
+  return lostWithDeath === true && (!room.has(current) || current.isDestroyed());
 }
 
 /** The kills' loot lying in `area` that fell in the EXIT_TICKS before `cycle`, or later. */
@@ -1468,7 +1478,7 @@ function ownerLeaves({ player }) {
   if (!area) return;
   const died = diedWith.get(player)?.has(area) === true;
   keepForLogin(player, freshLoot(area, player.leavingSince())
-    .filter((pile) => pile.getOwner() === player.getUsername() && !(died && pile.loot.exit)));
+    .filter((pile) => pile.getOwner() === player.getUsername() && !(died && (pile.loot.exit || roomLoot.has(pile)))));
 }
 
 /**
@@ -1497,14 +1507,14 @@ function groundOptions(event) {
 }
 
 /**
- * "npc-drops:place" { player, drops, location, area?, exit?, npc?, npcId? }: drops rolled elsewhere, put down as a
- * kill's (`npc`, `area` and `exit` as on "npc-drops:location"). With `npcId` (the kill a share or a separate roll belongs to: a Wilderness boss's share, Dusk, Zalcano) the loot tracker hears
+ * "npc-drops:place" { player, drops, location, area?, exit?, lostWithDeath?, npc?, npcId? }: drops rolled elsewhere, put down as a
+ * kill's (`npc`, `area`, `exit` and `lostWithDeath` as on "npc-drops:location"). With `npcId` (the kill a share or a separate roll belongs to: a Wilderness boss's share, Dusk, Zalcano) the loot tracker hears
  * it as that kill's, as it does every NPC kill's.
  */
-function placeRolled({ player, drops, location, area, exit, npc, npcId }) {
+function placeRolled({ player, drops, location, area, exit, lostWithDeath, npc, npcId }) {
   const landed = [];
-  if (!lostInDeath({ player, npc, area })) placeDrops(player, drops, location, {}, area, landed);
-  keepForExit(landed, exit);
+  if (!lostInDeath({ player, npc, area, lostWithDeath })) placeDrops(player, drops, location, {}, area, landed);
+  markLanded(landed, { exit, lostWithDeath });
   if (Number.isInteger(npcId)) reportLoot(player, npcId, drops);
 }
 

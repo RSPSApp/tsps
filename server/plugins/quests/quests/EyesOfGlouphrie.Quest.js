@@ -37,8 +37,8 @@
  *   Brimstail-kills-his-creature case and the Wiki's last creature at the entrance are
  *   not simulated.
  * - cutscene stage directions (camera, maps, flashbacks) are chatbox text only, but for the
- *   sabotage and the machine's start (docs/quests/eyes-of-glouphrie-sabotage.md, -activation.md)
- *   and Hazelmere's mind link (-mind-link.md).
+ *   sabotage and the machine's start (docs/quests/eyes-of-glouphrie-sabotage.md, -activation.md),
+ *   Hazelmere's mind link (-mind-link.md) and the battle of Atarisundri (-battle.md).
  * - while this quest is in progress Hazelmere plays its variants; the shared Grand Tree
  *   dialogue resumes when it is not (Grand Tree registers after this quest).
  * - pre-sabotage machine clicks and the interface-less puzzle steps answer with short
@@ -59,6 +59,8 @@ const CHATHEADS = require("../data/eyes-of-glouphrie-chatheads.json");
 const { createSabotage } = require("../eyesofglouphrie/Sabotage.EyesOfGlouphrie");
 const { createActivation } = require("../eyesofglouphrie/Activation.EyesOfGlouphrie");
 const { createMindLink } = require("../eyesofglouphrie/MindLink.EyesOfGlouphrie");
+const { createBattle } = require("../eyesofglouphrie/Battle.EyesOfGlouphrie");
+const { createStory } = require("../eyesofglouphrie/Story.EyesOfGlouphrie");
 
 module.exports = function registerEyesOfGlouphrieQuest(api) {
   const {
@@ -233,6 +235,8 @@ module.exports = function registerEyesOfGlouphrieQuest(api) {
   const PROGRESS_STARTING = 35; // eyeglo_quest while the machine starts; it is 36 once the scene is over
   const MACHINE_STARTS = "The machine is now fully operational. Congratulations!";
 
+  const PROGRESS_BATTLE_TOLD = 10; // eyeglo_quest as Hazelmere begins his story
+
   let quest;
   const repair = createRepair(api.core, { begins: REPAIR_BEGINS, fixed: REPAIR_FIXED, finish: finishRepair });
   const sabotage = createSabotage(api, {
@@ -242,6 +246,11 @@ module.exports = function registerEyesOfGlouphrieQuest(api) {
   });
   const activation = createActivation(api, { reveals: showIzzie, finish: machineStarted, cut: machineStarted });
   const mindLink = createMindLink(api);
+  const { battleMap, battle } = createBattle(api);
+  const battleStory = createStory({ page: PAGE, isNarrator: (npcId) => HAZELMERE_NPC_IDS.has(npcId), scenes: [
+    { begin: "3TpRCR", play: battleMap }, // "A map appears showing armies..."
+    { begin: "_3J5PV", end: "koSQGc", play: battle }, // "A flashback begins..." to its end
+  ] });
   // Cache 2757: the side layer is populated by interface_inv_init (149).
   const EXCHANGER_INTERFACE = 111, LOCK_INTERFACE = 145, MACHINE_INTERFACE = 189, DISC_SIDE_INTERFACE = 185;
   const EXCHANGE_INPUT_INVENTORY = 438, EXCHANGE_OUTPUT_INVENTORY = 439;
@@ -816,6 +825,15 @@ module.exports = function registerEyesOfGlouphrieQuest(api) {
     if (!isBrimstail(request.npcId) || request.playing?.page !== PAGE) return;
     if (!request.text.startsWith("Right. Well it starts during the Great Migration")) return;
     if (quest.getStage(request.player) === STAGE_MET_HAZELMERE) request.before = () => sabotage.play(request.player);
+  }
+
+  /** Live counts the story's beginning; it is not kept, so a login shows the stage's own value again. */
+  function countStory(request) {
+    const { player } = request;
+    if (!isHazelmere(request.npcId) || request.playing?.page !== PAGE || quest.getStage(player) !== STAGE_SENT_TO_HAZELMERE) return;
+    if (request.step.text?.startsWith("Let us travel back in time")) {
+      request.before = () => player.getPacketSender().sendVarbit(VARBIT_EYEGLO_QUEST, PROGRESS_BATTLE_TOLD);
+    }
   }
 
   /** Fill the wiki's "[player name]" blank in Brimstail's and Hazelmere's lines. */
@@ -1419,6 +1437,7 @@ module.exports = function registerEyesOfGlouphrieQuest(api) {
   api.onNpcInteraction("King Narnode Shareen", { "Talk-to": talkToNarnode });
   api.onNpcDialogueVariant(selectHazelmereVariant);
   api.onNpcDialogueCondition(answerCondition);
+  api.onCustomEvent("npc-dialogue:line", countStory);
   api.onCustomEvent("npc-dialogue:line", handleDialogueLine);
   api.onCustomEvent("npc-dialogue:line", handleStageLine);
   api.onCustomEvent("npc-dialogue:line", handleMoreDiscs);
@@ -1426,6 +1445,8 @@ module.exports = function registerEyesOfGlouphrieQuest(api) {
   api.onCustomEvent("npc-dialogue:line", handleBrimstailPageLine);
   api.onCustomEvent("npc-dialogue:line", handleStoryLine);
   api.onCustomEvent("npc-dialogue:line", colourThought);
+  api.onCustomEvent("npc-dialogue:line", battleStory.line);
+  api.onCustomEvent("npc-dialogue:action", battleStory.action);
   api.onCustomEvent("npc-dialogue:hook", handleHook);
   api.onCustomEvent("npc-dialogue:choice", handleChoice);
   api.onCustomEvent("npc-dialogue:action", handleAction);

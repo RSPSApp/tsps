@@ -307,6 +307,38 @@ test("a villager pays once however his thanks end: a second click, a closed chat
   }
 });
 
+test("the Diary and serum 208 are found where the player has moved them while the talk is open", async (t) => {
+  const f = actor(t, 85, [I.DIARY_2, I.SERUM_208_2_]);
+  const move = (id) => f.connection.dispatch([{ type: "inventory_move", from: slotOf(f, id), to: 20, widgetId: 149 << 16 }]);
+  const moved = (id) => {
+    const inventory = f.player.getInventory();
+    if (slotOf(f, id) !== 20) inventory.swap(slotOf(f, id), 20);
+    assert.equal(slotOf(f, id), 20);
+  };
+  await use(f, h.spawn(f, N.APOTHECARY, BESIDE), I.DIARY_2);
+  await h.continueLine(f);
+  await h.continueLine(f);
+  await move(I.DIARY_2);
+  moved(I.DIARY_2);
+  await h.converse(f, () => h.choose(f, "Yes, I'll trade it for Herblore training."));
+  assert.deepEqual([amount(f, I.DIARY_2), multi(f) >>> 30 & 1], [0, 1]);
+  await use(f, razmire(f), I.SERUM_208_2_);
+  await move(I.SERUM_208_2_);
+  moved(I.SERUM_208_2_);
+  await h.continueLine(f);
+  assert.deepEqual([amount(f, I.SERUM_208_2_), amount(f, I.SERUM_208_1_), multi(f) >>> 6 & 1], [0, 1, 1]);
+  assert.ok(amount(f, I.COINS) >= 180);
+});
+
+test("a villager's reward still owed when the server went down comes at the next login, once", (t) => {
+  const f = actor(t, 85, [], { [attribute("villager-owes")]: { permanent: false } });
+  for (let i = 0; i < 2; i++) h.PM.emitPlayerLogin({ player: f.player, username: f.player.getUsername() });
+  assert.equal(f.messages.filter(({ text }) => /^The local gives you /.test(text)).length, 1);
+  const { PlayerSave } = require("../dist/game/entity/impl/player/persistence/PlayerSave");
+  f.player.setAttribute(attribute("villager-owes"), { permanent: true });
+  assert.match(JSON.stringify(PlayerSave.fromPlayer(f.player)), /villager-owes[^}]*permanent/);
+});
+
 test("the shelf and the smashed table show what they hold in a box, and nothing the second time", async (t) => {
   const { ObjectIdentifiers: O } = core;
   const near = (id) => {

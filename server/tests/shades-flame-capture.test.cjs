@@ -43,6 +43,8 @@ async function actor(t, items, sanctity) {
   f.player.getSkillManager().setCurrentLevel(core.Skill.CRAFTING, 99, false);
   f.player.getSkillManager().setMaxLevels(core.Skill.FIREMAKING, 99);
   f.player.getSkillManager().setCurrentLevel(core.Skill.FIREMAKING, 99, false);
+  f.player.getSkillManager().setMaxLevels(core.Skill.HERBLORE, 15);
+  f.player.getSkillManager().setCurrentLevel(core.Skill.HERBLORE, 15, false);
   f.player.setAttribute("shades-of-mortton:temple-resources", 100);
   for (let i = 0; i < 10 && f.player.busy(); i++) h.tick(f);
   if (!lit()) {
@@ -261,4 +263,16 @@ test("below 10% the oil is refused in a message box and kept (rsprox 227/1000574
   assert.deepEqual(f.messages.filter((m) => m.tick >= at && /sanctity|sanctify/.test(m.text)).map((m) => [m.type, m.text]), [[core.ChatType.MESBOX,
     "You need to increase your sanctity to at least 10% before you can use the sacred flame. Using the sacred flame reduces your sanctity."]]);
   assert.equal(count(f, I.OLIVE_OIL_4_), 1);
+});
+
+test("serum 208 needs 15 Herblore, a boost counting (Wiki)", async (t) => {
+  for (const [level, made] of [[14, 0], [15, 1]]) {
+    const f = await actor(t, [I.SERUM_207_2_], 500);
+    f.player.getSkillManager().setMaxLevels(core.Skill.HERBLORE, 14);
+    f.player.getSkillManager().setCurrentLevel(core.Skill.HERBLORE, level, false);
+    await useOnFlame(f, I.SERUM_207_2_);
+    h.ticks(f, 6);
+    assert.deepEqual([count(f, I.SERUM_207_2_), count(f, I.SERUM_208_2_)], [1 - made, made], `level ${level}: ${JSON.stringify(f.messages.slice(-2))}`);
+    assert.equal(f.messages.some(({ text }) => text === "You need a Herblore level of 15 to make serum 208."), !made);
+  }
 });

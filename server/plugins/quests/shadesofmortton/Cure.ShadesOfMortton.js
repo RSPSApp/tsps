@@ -22,7 +22,7 @@ const LOOKS_CURED_TICKS = 300;
 const VILLAGER_CURED_TICKS = 100;
 const POUR_SOUND = 1772; // oil_pour
 const BABBLE_EXPRESSION = 571; // chatshock1
-const OWED_ATTRIBUTE = "shades-of-mortton:villager-owes"; // this session only
+const OWED_ATTRIBUTE = "shades-of-mortton:villager-owes"; // saved: the dose is spent
 const WORDS = ["ughugh", "knows'is", "nots", "pirsl", "wot's", "zurgle", "gurghl", "mee's", "seysyi", "sfriess", "says"];
 
 function createCure(api, { stage, setMulti, STAGE_READ_DIARY, STAGE_MADE_SERUM, attributes }) {
@@ -131,9 +131,11 @@ function createCure(api, { stage, setMulti, STAGE_READ_DIARY, STAGE_MADE_SERUM, 
     }));
   }
 
-  /** A new session: only a permanent cure is left. */
+  /** A new session: only a permanent cure is left. A villager still owes after a crash; a logout has settled it. */
   function login(player) {
     for (const person of PEOPLE) player.setAttribute(person.now, null);
+    const paid = settle(player);
+    if (paid) player.sendMessage(paid.text);
   }
 
   function babble(player, npc, person) {
@@ -149,10 +151,11 @@ function createCure(api, { stage, setMulti, STAGE_READ_DIARY, STAGE_MADE_SERUM, 
   // Serum
   // ---------------------------------------------------------------------------
 
-  /** One dose out of the vial in `slot`, if it is still there. */
-  function takeDose(player, doses, itemId, slot) {
+  /** One dose out of the vial in `usedSlot`, or, moved while he talked, out of one like it. */
+  function takeDose(player, doses, itemId, usedSlot) {
     const inventory = player.getInventory();
-    if (inventory.forSlot(slot)?.getId?.() !== itemId) return false;
+    const slot = inventory.forSlot(usedSlot)?.getId?.() === itemId ? usedSlot : inventory.getSlotForItemId(itemId);
+    if (slot < 0) return false;
     inventory.setItem(slot, new Item(doses.get(itemId), 1));
     inventory.refreshItems();
     return true;
@@ -234,4 +237,4 @@ function createCure(api, { stage, setMulti, STAGE_READ_DIARY, STAGE_MADE_SERUM, 
   return { PEOPLE, RAZMIRE, ULSQUIRE, babble, isCured, login, logout: settle, lookCured, personOf, useSerum };
 }
 
-module.exports = { createCure };
+module.exports = { OWED_ATTRIBUTE, createCure };

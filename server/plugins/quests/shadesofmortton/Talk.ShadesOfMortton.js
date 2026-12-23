@@ -459,8 +459,11 @@ function createTalk(api, { quest, cure, store, setMulti, countRemains, takeRemai
         A("Do you want to trade the diary yet? I'd like to pass the information on to the scientific community in Varrock."),
         menu([
           ask("Yes, I'll trade it for Herblore training.", A("Great..."), run(() => {
-            if (trained() || player.getInventory().forSlot(slot)?.getId?.() !== I.DIARY_2) return [];
-            player.getInventory().deleteAtSlot(slot, 1, true);
+            const inventory = player.getInventory();
+            // Moved while he talked: wherever it is now.
+            const at = inventory.forSlot(slot)?.getId?.() === I.DIARY_2 ? slot : inventory.getSlotForItemId(I.DIARY_2);
+            if (trained() || at < 0) return [];
+            inventory.deleteAtSlot(at, 1, true);
             player.setAttribute(attributes.apothecaryTrained, true);
             setMulti(player);
             player.getSkillManager().addExperiences(Skill.HERBLORE, APOTHECARY_XP);

@@ -57,7 +57,7 @@ module.exports = function registerShadesOfMorttonQuest(api) {
   const { bookPagesFromSpreads, registerQuest, refreshQuestList, openBook, questStartMessage } = require("../QuestRuntime");
   const Diary = require("../shadesofmortton/Diary.ShadesOfMortton");
   const { journal } = require("../shadesofmortton/Journal.ShadesOfMortton");
-  const { createCure } = require("../shadesofmortton/Cure.ShadesOfMortton");
+  const { OWED_ATTRIBUTE, createCure } = require("../shadesofmortton/Cure.ShadesOfMortton");
   const { BUILDERS, GENERAL, createTalk } = require("../shadesofmortton/Talk.ShadesOfMortton");
   const DIARY_PAGES = bookPagesFromSpreads(Diary.SPREADS);
   const Herblore = require("../../skills/herblore/Common.Herblore");
@@ -1081,6 +1081,11 @@ module.exports = function registerShadesOfMorttonQuest(api) {
   function sanctifySerumOnce(player) {
     for (const [serumId, permanentId] of SERUM_207_TO_208) {
       if (player.getInventory().getAmount(serumId) <= 0) continue;
+      // Wiki (Serum 208): 15 Herblore, boostable. The words are ours.
+      if (player.getSkillManager().getCurrentLevel(Skill.HERBLORE) < SERUM_207_LEVEL) {
+        player.sendMessage(`You need a Herblore level of ${SERUM_207_LEVEL} to make serum 208.`);
+        return "refused";
+      }
       const cost = doseCount(serumId, SERUM_207_ITEM_IDS) * SERUM_COST_TENTHS_PER_DOSE;
       if (sanctityOf(player) < Math.max(SERUM_MIN_SANCTITY_TENTHS, cost)) {
         showBox(player, new api.core.StatementDialogue(0, SERUM_SANCTITY_MESSAGE));
@@ -1310,6 +1315,7 @@ module.exports = function registerShadesOfMorttonQuest(api) {
   api.persistAttribute(MULTI_ATTRIBUTE);
   api.persistAttribute(TOLD_LAIR_ATTRIBUTE, false);
   api.persistAttribute(APOTHECARY_ATTRIBUTE, false);
+  api.persistAttribute(OWED_ATTRIBUTE, null);
   api.persistAttribute(MADE_PERM_SERUM_ATTRIBUTE, false);
 
   quest = registerQuest(api, {

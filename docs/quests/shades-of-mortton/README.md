@@ -30,12 +30,13 @@ pyres, the catacombs and their chests are the minigame's (`server/plugins/miniga
 | | 45 | the box as Razmire takes two remains (t405) |
 | | 47 | the box as Ulsquire takes one (t929) |
 | | 50 | "I couldn't do it alone..." shown (t962) |
-| | 55, 60 | the first build, the altar allowed |
+| | 55, 60 | the first Repair click on the temple, the altar allowed |
 | | 65, 70 | sacred oil, pyre logs |
 | | 75, 80 | logs on a pyre, the fire |
 | | 85 | "Great! Well done my friend!" continued (t1218) |
 | varp 340 bits 0, 1 | | Ulsquire ever cured, cured now |
 | bits 2, 3 | | Razmire ever cured, cured now |
+| bit 4 shadeattack | | a shade's attack; not the quest's, and not sent here |
 | bits 5, 6 | | Ulsquire, Razmire cured for good (serum 208) |
 | bit 7 made_perm_serum | | serum 208 made at the altar (t1106) |
 | bit 29 | | Razmire has told where the Shade Lair is (t1251) |
@@ -53,7 +54,7 @@ pyres, the catacombs and their chests are the minigame's (`server/plugins/miniga
   is continued.
 - **The Diary on the Apothecary** (t1686-t1705): 335 Herblore experience for the Diary, once.
 - **Starting** needs Priest in Peril only; the Wiki has 20 Crafting, 15 Herblore and 5 Firemaking as not required to
-  start. Each is asked for where it is used: serum 207, the repair, the pyre logs.
+  start. Each is asked for where it is used: the serums, the repair, lighting a pyre.
 - **Razmire's two stores** are open from stage 45 (t415-t423).
 - **The Shade Lair's doors**: "The door seems locked. Perhaps you need a key." without one (t1417), the iron door's sound
   as they swing open (t1370), and a line and the same sound on leaving (t1407).
@@ -74,6 +75,7 @@ pyres, the catacombs and their chests are the minigame's (`server/plugins/miniga
   when they turn back by themselves.
 - The journal at the stages no recording opened it (10, 40, 47, 55 to 65, 85) is worded from the recorded lines around it.
 - A villager whose thanks are cut short (an attack, another click, a logout) still gives the reward.
+- The refusal of serum 208 below 15 Herblore (the level is the Wiki's).
 - The words for the villagers' rewards other than coins ("The local gives you some coins.").
 
 ## To record

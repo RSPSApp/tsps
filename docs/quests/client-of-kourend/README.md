@@ -40,6 +40,7 @@ From the user's whole-quest rsprox captures: local 1001998 and 1002104 (revision
   (Leenz 451-468, Horace 632-646, Jennifer 850-865, Munty 1058-1071, Regath 1259-1289), so the
   page's `{{tact|previous}}` there plays as the dump's `same` jump, both questions again (osrsreboxed-db capture
   source).
+- **fixed** Once all five store owners have been asked, they give their ordinary talk again, without "Can I ask you about ...?". Horace's menu in the public rsprox.com recording 68af9cfd89fc42c7ba5ec91a8eedd215 (revision 241, normal world), progress 2, is "Who are you?", "Okay, let's trade." and "No, I'm fine." (tick 4871); no other recording talks to an owner already asked. Inferred: the same for the other four, and until the quest is done. Horace greets with live's chat head 555 (tick 4870), in every talk that opens with that line; the other four keep the head live greets with in the quest's talk (Leenz 568, Jennifer 567, Munty 554, Regath 555) until the quest is done, inferred for their ordinary talk. Open: whether an owner already asked keeps the question while others are left is not recorded.
 - **Quill burning (1304):** the player's animation 4341 (urn_search_bit) and overhead "ARGH!" come
   with the box.
 - **Orb (1793-1795):** Activate plays 2721 (wanted_crystal_ball_scan), spotanim 454 at height 92 and

@@ -8,9 +8,9 @@ const isAside = ([, , where]) => where !== undefined;
 
 /**
  * A talk is lines of [who, text], in the transcript's order: "player", or the cache's name of the NPC speaking. They go
- * in the chat box, and `choice` follows the last one: { options: [[text, chosen]] }. The challenge waits until they are
- * read or clicked away (`listening`). A line marked "overhead" is said over the speaker's head instead, and one marked
- * "message" is a chat message: at once if it comes before the others, and once the chat box is closed if it comes after.
+ * in the chat box, and `choice` follows the last one: { options: [[text, chosen]], title? }. The challenge waits until
+ * they are read or clicked away (`listening`). A line marked "overhead" is said over the speaker's head instead, and one
+ * marked "message" is a chat message: at once if it comes before the others, and once the chat box is closed if after.
  */
 function converse(session, lines, choice = null) {
   const spoken = lines.filter((line) => !isAside(line));
@@ -31,7 +31,7 @@ function openChatBox(session, lines, choice) {
       player.getPacketSender().sendInterfaceRemoval();
       if (!session.over) choice.options[option - 1]?.[1]();
     };
-    chain.add(new OptionDialogue(lines.length, { executeOption }, ...choice.options.map(([text]) => text)));
+    chain.add(new OptionDialogue(lines.length, { executeOption }, ...choice.options.map(([text]) => text)).setTitle(choice.title));
   }
   session.listening = true;
   player.getDialogueManager().startDialogues(chain);

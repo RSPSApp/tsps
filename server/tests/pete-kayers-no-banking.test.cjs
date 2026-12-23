@@ -15,6 +15,9 @@ const Session = require("../plugins/minigames/petekayer/Session.PeteKayer");
 const Freeze = require("../plugins/minigames/petekayer/Freeze.PeteKayer");
 const Prayer = require("../plugins/minigames/petekayer/Prayer.PeteKayer");
 const Combo = require("../plugins/minigames/petekayer/Combo.PeteKayer");
+const Special = require("../plugins/minigames/petekayer/Special.PeteKayer");
+const Gear = require("../plugins/minigames/petekayer/Gear.PeteKayer");
+const Vengeance = require("../plugins/minigames/petekayer/Vengeance.PeteKayer");
 
 const BESIDE_PETE = [3139, 3631];
 
@@ -84,7 +87,8 @@ test("no bank opens in a challenge, and a deposit through another way in is refu
 });
 
 test("no trade to or from a challenge, in any of them", async (t) => {
-  for (const [name, row, begin] of [["Prayer Protection", Prayer.NAME, Prayer.begin], ["Power of Freezes", Freeze.NAME, Freeze.begin], ["Combo Eating", Combo.NAME, Combo.begin]]) {
+  for (const [name, row, begin] of [["Prayer Protection", Prayer.NAME, Prayer.begin], ["Power of Freezes", Freeze.NAME, Freeze.begin], ["Combo Eating", Combo.NAME, Combo.begin],
+    ["Special Attacks", Special.NAME, Special.begin], ["Gear Switching", Gear.NAME, Gear.begin], ["Taste Vengeance", Vengeance.NAME, Vengeance.begin]]) {
     const inside = actor(t), outside = actor(t);
     const own = actor(t);
     Session.start(inside.p, Common.row(row), begin);

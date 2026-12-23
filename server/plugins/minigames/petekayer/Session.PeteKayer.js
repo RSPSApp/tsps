@@ -23,6 +23,7 @@ const HITPOINTS = 99;
 const WORN = 94;
 /** A kit's runes are the cache's own copies ("fake_deathrune"), which only a challenge's spells take. */
 const RUNES = ["fire", "water", "air", "earth", "mind", "body", "death", "nature", "chaos", "law", "cosmic", "blood", "soul", "astral", "wrath"];
+const RUNE_POUCH = "br_rune_replacement";
 const PROTECTION = { MELEE: "PROTECT_FROM_MELEE", RANGED: "PROTECT_FROM_MISSILES", MAGIC: "PROTECT_FROM_MAGIC" };
 /** What a protection prayer leaves of an opponent's hit, as of a player's. */
 const PROTECTED_SHARE = 0.6;
@@ -224,10 +225,21 @@ function noMonstersDeath(event) {
   if (opponents.has(event.npc)) event.preventDeath = true;
 }
 
-function ancientMagicks(player) {
-  const { ANCIENT } = Common.core.MagicSpellbook;
-  player.setSpellbook(ANCIENT);
-  player.getPacketSender().sendTabInterface(6, ANCIENT.getInterfaceId());
+/** Takes an opponent's last hitpoints, whatever the blow came to: he drops with a word. */
+function fell(session, npc, text) {
+  const { Animation, PrayerHandler } = Common.core;
+  const combat = session.player.getCombat();
+  if (npc.getHitpoints() > 0) npc.setHitpoints(0);
+  PrayerHandler.deactivatePrayers(npc);
+  npc.performAnimation(new Animation(npc.getDefinition().getDeathAnim()));
+  npc.forceChat(text);
+  if (combat.getTarget() === npc) combat.clearInteraction();
+}
+
+function useSpellbook(player, name) {
+  const book = Common.core.MagicSpellbook[name];
+  player.setSpellbook(book);
+  player.getPacketSender().sendTabInterface(6, book.getInterfaceId());
 }
 
 function despawn(session, npc) {
@@ -236,14 +248,23 @@ function despawn(session, npc) {
   Common.core.World.getRemoveNPCQueue().push(npc);
 }
 
-/** An opponent's hit of up to `maxHit`, less what a protection prayer against its style takes off. True when one was on. */
-function hit(player, { maxHit, style }) {
-  const { HitDamage, HitMask, PrayerHandler } = Common.core;
-  const safe = PrayerHandler.isActivated(player, PrayerHandler[PROTECTION[style]]);
-  const rolled = Math.floor(Math.random() * (maxHit + 1));
-  const damage = safe ? Math.floor(rolled * PROTECTED_SHARE) : rolled;
+function protectedFrom(player, style) {
+  const { PrayerHandler } = Common.core;
+  return PrayerHandler.isActivated(player, PrayerHandler[PROTECTION[style]]);
+}
+
+/** An opponent's hit, less what a protection prayer against its style takes off. Answers with what is left. */
+function deal(player, rolled, style) {
+  const { HitDamage, HitMask } = Common.core;
+  const damage = protectedFrom(player, style) ? Math.floor(rolled * PROTECTED_SHARE) : rolled;
   player.getCombat().getHitQueue().addPendingDamage([new HitDamage(damage, damage ? HitMask.RED : HitMask.BLUE)]);
-  return safe;
+  return damage;
+}
+
+/** One of up to `maxHit`. True when a protection prayer was on. */
+function hit(player, { maxHit, style }) {
+  deal(player, Math.floor(Math.random() * (maxHit + 1)), style);
+  return protectedFrom(player, style);
 }
 
 /** Hitpoints and prayer points back to full. */
@@ -264,6 +285,18 @@ function mend(npc) {
 /** Whether someone at a tile of the arena can take that step. */
 function free({ area }, at, dx, dy) {
   return Common.core.RegionManager.canMove(at.getX(), at.getY(), at.getX() + dx, at.getY() + dy, at.getZ(), 1, 1, area);
+}
+
+/** One tile nearer to the player: the tile, or null when there is no way. Something straight ahead is passed on whichever side is open. */
+function stepTowards(session, npc) {
+  const at = npc.getLocation().clone();
+  const dx = Math.sign(session.player.getLocation().getX() - at.getX());
+  const dy = Math.sign(session.player.getLocation().getY() - at.getY());
+  const past = dy === 0 ? [[0, 1], [0, -1]] : dx === 0 ? [[1, 0], [-1, 0]] : [];
+  const step = [[dx, dy], [dx, 0], [0, dy], ...past].find(([x, y]) => (x || y) && free(session, at, x, y));
+  if (!step) return null;
+  npc.getMovementQueue().walkStep(step[0], step[1]);
+  return at.transform(step[0], step[1]);
 }
 
 /** Beside and not under: how close a sparring partner wants the player before they begin. */
@@ -405,6 +438,16 @@ function kitRunes(cost) {
   cost.items = cost.items.map((item) => (handsOut.has(copies.get(item.getId())) ? new Item(copies.get(item.getId()), item.getAmount()) : item));
 }
 
+/** The kit's own rune pouch covers every rune a spell is short of, and never runs out, as in Last Man Standing. */
+function pouchCovers(player, missingItems) {
+  const { CacheDefinitions } = Common.core;
+  const pouch = CacheDefinitions.getObjId(RUNE_POUCH);
+  if (!sessionOf(player)?.handsOut?.has(pouch) || !player.getInventory().contains(pouch)) return false;
+  return missingItems.every((item) => / rune$/.test(CacheDefinitions.getItem(item.getId())?.name ?? ""));
+}
+
+function pouchSpends() {}
+
 /** What a challenge lends can be worn at any level: Gear Switching has armour that needs Defence, and leaves the player's as it is. */
 function anyLevel(query) {
   if (sessionOf(query.wearer)?.handsOut?.has(query.definition.getId())) query.waived = true;
@@ -433,10 +476,11 @@ function attachSession(api) {
   api.onCanTrade(noTrading);
   api.onCustomEvent("magic:alchemy-policy", noAlchemy);
   api.onCustomEvent("magic:spell-cost", kitRunes);
+  api.registerSpellRuneSource({ check: pouchCovers, consume: pouchSpends });
   api.onCustomEvent("equipment:skill-requirement", anyLevel);
   shutRemoteSupplies(api, (player) => sessionOf(player) !== null);
   api.onNpcInteraction("Pete Kayer", { "Quick-exit": leaveChallenge, "Talk-to": talkInside });
 }
 
 module.exports = { attachSession, besidePete, start, end, spawn, opponent, despawn,
-  giveKit, swapKit, ancientMagicks, hit, refill, recover, mend, free, beside, sessionOf, stashed: stash.stashed };
+  giveKit, swapKit, useSpellbook, deal, hit, fell, refill, recover, mend, free, stepTowards, beside, sessionOf, stashed: stash.stashed };

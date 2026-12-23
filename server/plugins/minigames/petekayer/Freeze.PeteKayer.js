@@ -29,7 +29,7 @@ function begin(session) {
   Object.assign(session, { partners: [], flowers: [], hidden: 0, process });
   Session.giveKit(session);
   session.area.multi = true; // Pete: "draw them together", then "freeze them both"
-  Session.ancientMagicks(player);
+  Session.useSpellbook(player, "ANCIENT");
   session.pete = Session.spawn(session, CacheDefinitions.getNpcId(data.arenaPete), data.arena.pete, SOUTH);
   startStage(session, 1);
   Talk.converse(session, stageOf(session).talk);
@@ -121,17 +121,8 @@ function shoot({ player }, npc) {
   Session.hit(player, freeze.attack);
 }
 
-/** One tile nearer. Something straight ahead of him, like the tree, is passed on whichever side is open. */
 function approach(session, partner) {
-  const { npc } = partner;
-  const at = npc.getLocation().clone();
-  const dx = Math.sign(session.player.getLocation().getX() - at.getX());
-  const dy = Math.sign(session.player.getLocation().getY() - at.getY());
-  const past = dy === 0 ? [[0, 1], [0, -1]] : dx === 0 ? [[1, 0], [-1, 0]] : [];
-  const step = [[dx, dy], [dx, 0], [0, dy], ...past].find(([x, y]) => (x || y) && Session.free(session, at, x, y));
-  if (!step) return;
-  partner.to = at.transform(step[0], step[1]);
-  npc.getMovementQueue().walkStep(step[0], step[1]);
+  partner.to = Session.stepTowards(session, partner.npc) ?? partner.to;
 }
 
 const onFlowers = ({ flowers }, npc) => flowers.some((flower) => flower.getLocation().equals(npc.getLocation()));

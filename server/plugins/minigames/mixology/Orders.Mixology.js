@@ -28,7 +28,10 @@
  *   re-drawn on the same tick, varbit 11334 (orders since the last digweed) up by one, a
  *   mm_conveor_travel_<potion> projectile per potion along the belt, and an invisible NPC
  *   (13919) on the belt that says "<col=389cff>+336 Mox</col>   <col=11ff00>+448 Aga</col>"
- *   for ten ticks. total_mixology_orders (varp 4480) counts hand-ins that filled an order.
+ *   for ten ticks. Everyone up to three map zones from the belt, so also in the lobby, is
+ *   sent the projectile (another player's hand-in: 4186, ticks 112 and 176; 4187, ticks 38, 42
+ *   and 123; 4184, ticks 158, 211 and 216), but not the text. total_mixology_orders (varp 4480)
+ *   counts hand-ins that filled an order.
  */
 
 const Shared = require("./Shared.Mixology");
@@ -164,14 +167,33 @@ function showChatter(player, resin) {
   Shared.later(CHATTER_TICKS, () => Shared.api().removeNpc(npc));
 }
 
+/**
+ * Live sends what happens on a tile to each player whose map zone (8 by 8 tiles) is at most three from that tile's:
+ * in ten normal-world recordings none of the 7,448 projectiles, tile graphics, area sounds and ground items sent by
+ * zone, to everyone nearby, came from further, and 1,247 came from exactly three (a projectile 30 tiles away in 1694,
+ * tick 6642). Packets sent to one player only (map_anim_specific, obj_add_specific) are not counted and can come from
+ * further (4186, ticks 64-76: 13 tile graphics, four zones). The belt's potion is a map_projanim, sent by zone.
+ */
+const ZONE_BITS = 3;
+const ZONES_SEEN = 3;
+function inZoneRange(viewer, tile) {
+  const zones = (a, b) => Math.abs((a >> ZONE_BITS) - (b >> ZONE_BITS));
+  return viewer.getZ() === tile.getZ()
+    && Math.max(zones(viewer.getX(), tile.getX()), zones(viewer.getY(), tile.getY())) <= ZONES_SEEN;
+}
+
+/** The potion travelling along the belt, for everyone in zone range of it. */
 function sendAlongBelt(player, entry) {
-  const { Location, CacheDefinitions } = Shared.core();
+  const { Location, CacheDefinitions, World } = Shared.core();
   const graphic = CacheDefinitions.getSpotanimId(`mm_conveor_travel_${entry.code.toLowerCase()}`);
   if (graphic === null) return;
   const start = new Location(Shared.LOC.CONVEYOR.x, Shared.LOC.CONVEYOR.y, Shared.LAB.z);
   const end = new Location(Shared.LOC.CONVEYOR_END.x, Shared.LOC.CONVEYOR_END.y, Shared.LAB.z);
-  player.getPacketSender().sendProjectile(start, end, 0, PROJECTILE.speed, graphic,
-    PROJECTILE.height, PROJECTILE.height, null, PROJECTILE.delay, PROJECTILE.angle, PROJECTILE.offset);
+  World.forEachNetworkPlayer((viewer) => {
+    if (viewer.getPrivateArea() !== player.getPrivateArea() || !inZoneRange(viewer.getLocation(), start)) return;
+    viewer.getPacketSender().sendProjectile(start, end, 0, PROJECTILE.speed, graphic,
+      PROJECTILE.height, PROJECTILE.height, null, PROJECTILE.delay, PROJECTILE.angle, PROJECTILE.offset);
+  });
 }
 
 function fulfil({ player }) {

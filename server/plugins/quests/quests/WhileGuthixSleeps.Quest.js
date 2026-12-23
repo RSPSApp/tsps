@@ -75,7 +75,6 @@ module.exports = function registerWhileGuthixSleeps(api) {
     if(s>=900){play(player,npcId,'post-quest-dialogue-talking-to-thaerisk');return true;}
     if(s>=300)return false;
     let v=s===0?'the-crux-eqal-talking-to-thaerisk-before-starting-the-quest':s<30?'the-crux-eqal-talking-to-thaerisk-after-starting-the-quest':s<40?'the-crux-eqal-talking-to-thaerisk-after-killing-the-assassins':'the-crux-eqal-talking-to-thaerisk-after-killing-the-assassins-talking-to-thaerisk-again';
-    if(s>=100&&s<200&&held(player,29525)&&held(player,29526)&&val(player,'while-guthix-sleeps:notes-read')!==3){player.sendMessage('Read both volumes of Movario’s notes all the way through before showing them to Thaerisk.');return true;}
     if(s>=100)v=held(player,29525)&&held(player,29526)?'forming-a-fellowship-talking-to-thaerisk-with-movario-s-notes':'forming-a-fellowship-talking-to-thaerisk-without-movario-s-notes';
     if(s>=200)v='forming-a-fellowship-talking-to-thaerisk-with-movario-s-notes-talking-to-thaerisk-again';
     play(player,npcId,v);return true;

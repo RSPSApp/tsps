@@ -217,6 +217,9 @@ function createRfdRenderer({core, getQuests}) {
           const gloves = need('Ice gloves worn', equipped(core.Equipment.HANDS_SLOT, [I.ICE_GLOVES]), [I.ICE_GLOVES]);
           return step('dwarf-cool', gloves ? 'Use the hot rock cake on the Mountain Dwarf while wearing ice gloves. This cools it; use the cooled cake on him again to free him.' : 'Wear ice gloves and use the hot rock cake on the Mountain Dwarf, or kill an icefiend while carrying it.', [item(I.DWARVEN_ROCK_CAKE), item(I.ICE_GLOVES), guest(O.DWARF_2,1862,5345), npc([N.ICEFIEND,N.ICEFIEND_2,N.ICEFIEND_3])]);
         }
+        // He puts it on his table, not in the player's hands.
+        const cake = (request.snapshot?.groundItems || []).find(i => i.id === I.DWARVEN_ROCK_CAKE && i.quantity > 0 && i.plane === plane);
+        if (cake) return step('dwarf-take', 'Wear ice gloves and take the hot rock cake from the table.', [{kind: 'item', id: cake.id, x: cake.x, y: cake.y, plane: cake.plane}]);
         if (state & 0x800) {
           [['Bowl of water', I.BOWL_OF_WATER], ['Egg', I.EGG], ['Pot of flour', I.POT_OF_FLOUR], ['Bucket of milk', I.BUCKET_OF_MILK]].forEach(([name,id]) => ingredient(name,id));
           return step('dwarf-cake', 'Bring Rohak another bowl of water, egg, flour and milk to replace the lost hot rock cake. Then cool the cake with ice gloves or an icefiend.', [rohak()]);

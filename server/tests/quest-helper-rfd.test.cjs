@@ -132,6 +132,12 @@ test('finale follows actual persisted checkpoints and all six combat waves',()=>
  assert.ok(step({flags:255,attrs:{'culinaromancer-wave':3}},'FINALE').targets.some(t=>t.id===12354));
  assert.equal(step({flags:255,attrs:{'culinaromancer-defeated':true}},'FINALE').id,'final-claim');
 });
+test('Rohak\'s cake is taken from his table before another is asked for',()=>{
+ const cake={id:I.DWARVEN_ROCK_CAKE,quantity:1,x:2865,y:9875,plane:0};
+ const s=step({attrs:{'dwarf-state':0x800},snapshot:{groundItems:[cake]}},'DWARF');
+ assert.equal(s.id,'dwarf-take');
+ assert.deepEqual(s.targets[0],{kind:'item',id:cake.id,x:2865,y:9875,plane:0});
+});
 test('cooling uses the real server item-on-dwarf interaction with ice gloves',()=>{
  const s=step({inventory:{DWARVEN_ROCK_CAKE:1},equipment:{9:'ICE_GLOVES'},location:[1867,5348,0]},'DWARF');
  assert.match(s.text.join(' '),/use.*hot.*Mountain Dwarf/i);

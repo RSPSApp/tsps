@@ -353,7 +353,7 @@ test('Getting Ahead rejects noted/placeholder tools and accepts equipped Amy saw
 
 test('Headless Beast cave isolates players and actors, uses the recorded spawn, and cleans up on exit',()=>{
   const h=harness('GettingAhead'),p=player(),q=player(),beast=enterLair(h,p),second=enterLair(h,q);const a=p.getPrivateArea(),b=q.getPrivateArea();assert.ok(a instanceof core.PrivateArea);assert.notEqual(a,b);assert.equal(beast.getArea(),a);assert.equal(second.getArea(),b);assert.deepEqual([beast.x,beast.y],[1187,10020]);assert.deepEqual(a.getPlayers(),[p]);assert.deepEqual(b.getPlayers(),[q]);assert.equal(beast.target,p);
-  h.clicks.get(core.ObjectIdentifiers.CAVE_56)({player:p,objectId:core.ObjectIdentifiers.CAVE_56,location:{x:1189,y:10029}});assert.equal(p.getPrivateArea(),null);assert.equal(a.isDestroyed(),true);assert.equal(beast.removed,true);assert.equal(second.removed,undefined);assert.equal(q.getPrivateArea(),b);
+  h.clicks.get(core.ObjectIdentifiers.CAVE_56)({player:p,objectId:core.ObjectIdentifiers.CAVE_56,location:{x:1189,y:10029}});assert.equal(p.getPrivateArea(),a);h.tick(2);assert.equal(p.getPrivateArea(),null);assert.equal(a.isDestroyed(),true);assert.equal(beast.removed,true);assert.equal(second.removed,undefined);assert.equal(q.getPrivateArea(),b);
 });
 
 test('Garden replaces lost translations at later stages without resetting learned words or progression',()=>{

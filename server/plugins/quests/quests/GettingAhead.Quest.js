@@ -1,7 +1,7 @@
 /** Getting Ahead: recorded dialogue boundaries, crafting, encounter and final inspection.
 * RSProx1692 (rev226); current-cache ids. See docs/p2p-kourend-parity.md.
 */
-const { died } = require("../../world/Landing");
+const { aboard, died } = require("../../world/Landing");
 
 module.exports = function registerGettingAheadQuest(api) {
   const { Animation, Boundary, ChatType, ItemStatementDialogue, CountdownTask, TaskManager, TemplatedInstanceArea, StatementDialogue, DialogueChainBuilder, ActionDialogue, GameObject, ObjectManager, ItemIdentifiers, Location, NpcIdentifiers, ObjectIdentifiers, Skill, MeleeCombatMethod, Graphic, HitDamage, HitMask, PrivateArea, Equipment } = api.core;
@@ -115,6 +115,25 @@ module.exports = function registerGettingAheadQuest(api) {
   const CAVE_INSIDE_TILE = { x: 1190, y: 10028, z: 0 };
   const CAVE_OUTSIDE_TILE = { x: 1212, y: 3648, z: 0 };
   const BEAST_TILE = { x: 1187, y: 10020, z: 0 };
+  const { GroundItemState, Item, ItemOnGround, ItemOnGroundManager } = api.core;
+  // The crawl through the cave, both ways: human_longcrawl and climbing_loop, as the recordings in
+  // docs/quests/getting-ahead/README.md play them.
+  const CRAWL = { animation: 2796, sound: 2454, loops: 4, delay: 4 };
+  const CRAWL_LANDS = 2, CRAWL_FADES_IN = 4, LAIR_DARKENS = 6;
+  /** The lair is dim: its fades stop at this darkness, and the darkness_light overlay takes the fade's place. */
+  const LAIR_DARKNESS = 200, FULL_DARKNESS = 255, DARKNESS_LIGHT = 97;
+  /** The lair's two locs [while the beast lives, once it is dead]; the skeleton can only be searched afterwards. */
+  const LAIR_LOCS = [
+    { ids: [ObjectIdentifiers.CAVE_57, ObjectIdentifiers.CAVE_56], x: CAVE_EXIT_TILE.x, y: CAVE_EXIT_TILE.y, face: 0 },
+    { ids: [ObjectIdentifiers.SKELETON_78, ObjectIdentifiers.SKELETON_77], x: 1187, y: 10018, face: 2 },
+  ];
+  /** What lies in the lair. One entered after the kill has no cowhides (Wiki, Headless Beast); in the visit of the kill they stay, as recorded. */
+  const LAIR_REMAINS = [
+    [ItemIdentifiers.BONES, 1181, 10023], [ItemIdentifiers.BONES, 1187, 10025], [ItemIdentifiers.BONES, 1189, 10020],
+    [ItemIdentifiers.BONES, 1192, 10014], [ItemIdentifiers.BONES, 1194, 10026], [ItemIdentifiers.BONES, 1197, 10022],
+    [ItemIdentifiers.RAW_BEEF, 1188, 10016], [ItemIdentifiers.RAW_BEEF, 1195, 10023],
+    [ItemIdentifiers.COWHIDE, 1182, 10024], [ItemIdentifiers.COWHIDE, 1187, 10021], [ItemIdentifiers.COWHIDE, 1192, 10024],
+  ];
   // Condition step ids on the "Getting Ahead" and "Gordon" pages.
   const REQUIREMENTS_MISSING_CONDITION_ID = "F1Rypv";
   const REQUIREMENTS_MET_CONDITION_ID = "-vnUdk";
@@ -175,9 +194,9 @@ module.exports = function registerGettingAheadQuest(api) {
   const later = (key, ticks, fn) => TaskManager.submit(new CountdownTask(key, ticks, fn));
 
   /** A fade back in leaves the full-screen fade overlay mounted on 161:1 once the script has run (#2640). Take it down then, but only if it is still the interface mounted there: a ladder or transport that mounted something else in the meantime is not ours to close, and a later fade out is a new mount. */
-  function fade(player, out, duration = 50) {
+  function fade(player, out, duration = 50, darkness = FULL_DARKNESS) {
     const mount = player.getPacketSender().mountSubInterface(FLOATER_UID, 174, 1, {
-      postScripts: [{ scriptId: 948, args: out ? [0, 255, 0, 0, duration] : [0, 0, 0, 255, duration] }],
+      postScripts: [{ scriptId: 948, args: out ? [0, darkness, 0, 0, duration] : [0, 0, 0, darkness, duration] }],
     });
     if (!out) later({}, Math.ceil(duration / 30) + 1, () => player.getPacketSender().closeSubInterfaceMount(mount));
   }
@@ -748,17 +767,76 @@ module.exports = function registerGettingAheadQuest(api) {
       return null;
     }
     postLeave(mobile, logout) {
-      if (mobile === this.owner) { lairs.delete(mobile); removeBeast(mobile); }
+      if (mobile === this.owner) {
+        lairs.delete(mobile); removeBeast(mobile);
+        // Crawling out, the fade has taken the overlay's place already.
+        if (!logout && !actions.has(mobile)) mobile.getPacketSender().closeSubInterface(FLOATER_UID);
+      }
       super.postLeave(mobile, logout);
     }
+  }
+
+  function placeLairLocs(lair, beastDead) {
+    for (const { ids, x, y, face } of LAIR_LOCS)
+      ObjectManager.register(new GameObject(ids[beastDead ? 1 : 0], new Location(x, y, 0), 10, face, lair), true);
+  }
+
+  function scatterRemains(lair, beastDead) {
+    for (const [id, x, y] of LAIR_REMAINS) {
+      if (beastDead && id === ItemIdentifiers.COWHIDE) continue;
+      ItemOnGroundManager.register(new ItemOnGround(GroundItemState.SEEN_BY_EVERYONE, undefined, new Location(x, y, 0),
+        new Item(id, 1), false, -1, lair, true));
+    }
+  }
+
+  function darkenLair(player) {
+    if (player.isRegistered() && lairs.has(player) && player.getArea() === lairs.get(player))
+      player.getPacketSender().sendSubInterface(FLOATER_UID, DARKNESS_LIGHT, 1);
+  }
+
+  /** The screen, minimap and controls back, wherever the crawl left the player. */
+  function endCrawl(player, darkness) {
+    actions.delete(player);
+    fade(player, false, 50, darkness);
+    player.getPacketSender().sendVarbit(MINIMAP_STATE_VARBIT, 0);
+    player.getMovementQueue().setBlockMovement(false);
+  }
+
+  /**
+   * Crawls through the cave: `land` moves the player two ticks in, and the screen comes back two ticks later (live waits
+   * for the client's map-loaded packet there, one to six ticks). One who is no longer at the cave when the crawl lands
+   * (a teleport, a death) stays where they are.
+   */
+  function crawl(player, into, land) {
+    if (actions.has(player)) return;
+    const token = {}, sender = player.getPacketSender(), stillThere = aboard(player);
+    actions.set(player, token);
+    player.getMovementQueue().reset().setBlockMovement(true);
+    player.performAnimation(new Animation(CRAWL.animation));
+    sender.sendSoundEffect(CRAWL.sound, CRAWL.loops, CRAWL.delay);
+    if (!into) sender.sendCameraReset();
+    fade(player, true, 50, into ? FULL_DARKNESS : LAIR_DARKNESS);
+    later(token, 1, () => sender.sendVarbit(MINIMAP_STATE_VARBIT, MINIMAP_OFF));
+    later(token, CRAWL_LANDS, () => {
+      if (!stillThere()) {
+        TaskManager.cancelTasks(token);
+        endCrawl(player, FULL_DARKNESS);
+        return;
+      }
+      land();
+      player.performAnimation(Animation.DEFAULT_RESET_ANIMATION); // live stops the crawl as the player lands
+      later(token, CRAWL_FADES_IN - CRAWL_LANDS, () => endCrawl(player, into ? LAIR_DARKNESS : FULL_DARKNESS));
+      if (into) later({}, LAIR_DARKENS - CRAWL_LANDS, () => darkenLair(player));
+    });
   }
 
   function enterLair(player) {
     let lair = lairs.get(player);
     if (lair && !lair.isDestroyed()) return lair;
     lair = new BeastLair(player); lairs.set(player, lair); lair.enter(player);
-    for (const [id, x, y, face] of [[ObjectIdentifiers.CAVE_56,1189,10029,0], [ObjectIdentifiers.SKELETON_77,1187,10018,2]])
-      ObjectManager.register(new GameObject(id,new Location(x,y,0),10,face,lair),true);
+    const beastDead = quest.getStage(player) >= STAGE_BEAST_KILLED;
+    placeLairLocs(lair, beastDead);
+    scatterRemains(lair, beastDead);
     return lair;
   }
 
@@ -810,6 +888,7 @@ module.exports = function registerGettingAheadQuest(api) {
     if (at.getX() >= 1175 && at.getX() <= 1205 && at.getY() >= 10010 && at.getY() <= 10040
       && quest.getStage(player) >= STAGE_LAIR_ENTERED) {
       ensureHeadlessBeast(player);
+      later({}, 1, () => darkenLair(player));
     }
   }
 
@@ -827,40 +906,29 @@ module.exports = function registerGettingAheadQuest(api) {
         return;
       }
       confirm(player, "This cave looks dangerous. Are you sure you want to enter?", () => {
-        if (actions.has(player)) {
-          return;
-        }
-        const token = {};
-        actions.set(player, token);
-        player.getMovementQueue().reset().setBlockMovement(true);
-        fade(player, true);
-        later(token, 2, () => {
-          if (actions.get(player) !== token) {
-            return;
-          }
-          if (died(player)) {
-            return;
-          }
+        crawl(player, true, () => {
           player.moveTo(new Location(CAVE_INSIDE_TILE.x, CAVE_INSIDE_TILE.y, 0));
+          player.setPositionToFace(new Location(CAVE_INSIDE_TILE.x, BEAST_TILE.y, 0));
           advanceTo(player, STAGE_LAIR_ENTERED);
           ensureHeadlessBeast(player);
-        });
-        later(token, 3, () => {
-          if (actions.get(player) !== token) {
-            return;
-          }
-          actions.delete(player);
-          fade(player, false);
-          player.getMovementQueue().setBlockMovement(false);
         });
       });
       return;
     }
-    if (objectId === ObjectIdentifiers.CAVE_56 && location?.x === CAVE_EXIT_TILE.x && location?.y === CAVE_EXIT_TILE.y) {
+    if (LAIR_LOCS[0].ids.includes(objectId) && location?.x === CAVE_EXIT_TILE.x && location?.y === CAVE_EXIT_TILE.y) {
       event.handled = true;
-      leaveLair(player);
-      player.moveTo(new Location(CAVE_OUTSIDE_TILE.x, CAVE_OUTSIDE_TILE.y, 0));
+      crawl(player, false, () => {
+        leaveLair(player);
+        player.moveTo(new Location(CAVE_OUTSIDE_TILE.x, CAVE_OUTSIDE_TILE.y, 0));
+        player.setPositionToFace(new Location(CAVE_OUTSIDE_TILE.x, CAVE_OUTSIDE_TILE.y + 10, 0)); // north, as recorded
+      });
     }
+  }
+
+  /** The way out and the skeleton change with the beast's death animation. */
+  function clearLair({ npc }) {
+    const lair = npc.getArea();
+    if (npc.getId() === HEADLESS_BEAST_NPC_ID && lair instanceof BeastLair && !lair.isDestroyed()) placeLairLocs(lair, true);
   }
 
   function searchSkeleton(event) {
@@ -1247,7 +1315,10 @@ module.exports = function registerGettingAheadQuest(api) {
   api.onItemOnObject(handleItemOnObject, { noted: false });
   api.onItemOnItem(handleItemOnItem);
   api.onItemOnNpc(handleItemOnNpc);
-  api.onObjectFirstClick([ObjectIdentifiers.CAVE_55, ObjectIdentifiers.CAVE_56], handleCaveClick);
+  api.onObjectFirstClick([ObjectIdentifiers.CAVE_55, ObjectIdentifiers.CAVE_56, ObjectIdentifiers.CAVE_57], handleCaveClick);
+  api.onNpcDeathAnimation(clearLair);
+  // Quick-escape.
+  api.onObjectSecondClick([ObjectIdentifiers.CAVE_57], handleCaveClick);
   api.onObjectFirstClick([ObjectIdentifiers.SKELETON_77], searchSkeleton);
   api.onObjectFirstClick([ObjectIdentifiers.BARREL_OF_FLOUR_3], takeFlourFromBarrel);
   api.onObjectFirstClick([ObjectIdentifiers.SHELVES_119], searchShelves);

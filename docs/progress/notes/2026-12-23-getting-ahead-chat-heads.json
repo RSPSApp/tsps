@@ -1,0 +1,8 @@
+{
+  "item": "Quests/Getting Ahead",
+  "note": "2026-12-23, branch fix/getting-ahead-rsprox-parity: 120 recorded lines of the quest's page (the player, Gordon, Mary) carry the chat animation live sends with each, from the eight public recordings listed in docs/quests/getting-ahead/README.md. They agree but for the player's \"...\" (579 in revision 226, 13967 since; 13967 is used). Live also holds varbit busy (12393) during talks, which is not sent. 68 other lines are in no public recording found: 67 keep the default head and \"Not yet.\" the shared 588. Recorded heads are also used where the same line opens a talk no recording shows, which is inferred. Existing task statuses are unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/data/getting-ahead-chatheads.json",
+    "server/tests/getting-ahead-chat-heads.test.cjs"
+  ]
+}

@@ -487,6 +487,11 @@ rock emits `construction:menagerie-pet-picked-up`, which completes the Fremennik
 your Pet Rock from your POH Menagerie" (Wiki: "use your pet rock on a pet house, then retrieve it
 off the ground").
 
+While any pet is stored, neither menagerie room can be removed (a doorway, the house viewer or
+stairs): "You must remove all pets from the room before removing the room itself." (2793, rev 229,
+tick 62). Nor can the pet house: "You can't remove the pet house while there are pets in it." (2779
+tick 1122, 2793 tick 94). Both are message boxes before any question.
+
 With no pet house built, a pet used on other menagerie furniture gets "There does not appear to
 be a pet house to store pets in this house." (2777 ticks 3172-3173). Ours: "Your menagerie can't
 hold more than 12 of those pets." for a 13th extra in a nature house; no recording or Wiki line

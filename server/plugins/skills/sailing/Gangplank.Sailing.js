@@ -349,7 +349,17 @@ function comingAshore(api, player, dock, refused = false) {
 /** Players waiting to step ashore (`wait` above): another Disembark meanwhile does nothing. */
 const landing = new WeakSet();
 
+/** Whether the player can still step off `boat` at the dock; if not, ends the fade, and says so if the boat has sailed off. */
+function stillLanding(player, boat, dock) {
+  const aboard = player.getHitpoints() > 0 && !player.isDying && Sailing.instanceAboard(player) === boat;
+  if (aboard && Sailing.boatNearDock(player, dock.id)) return true;
+  fade(player, false);
+  if (aboard) messageBox(player, TOO_FAR);
+  return false;
+}
+
 function leaveBoat(api, player, dock, docked) {
+  const boat = Sailing.instanceAboard(player);
   fade(player, true);
   const ashore = () => {
     const refused = Sailing.disembark(player, dock.id);
@@ -362,19 +372,15 @@ function leaveBoat(api, player, dock, docked) {
     later(player, 1, () => fade(player, false));
   };
   later(player, 1, () => {
-    if (landing.has(player)) return;
+    if (landing.has(player) || !stillLanding(player, boat, dock)) return;
     const { wait } = comingAshore(api, player, dock);
     if (!wait) return void ashore();
-    const boat = Sailing.instanceAboard(player);
     landing.add(player);
     later(player, wait, () => {
       landing.delete(player);
-      const aboard = player.getHitpoints() > 0 && !player.isDying && Sailing.instanceAboard(player) === boat;
       // Only the box the wait was for: the fade stays up until the player is ashore.
-      if (aboard) player.getPacketSender().closeChatForPlayerAction();
-      if (aboard && Sailing.boatNearDock(player, dock.id)) return void ashore();
-      fade(player, false);
-      if (aboard) messageBox(player, TOO_FAR);
+      if (Sailing.instanceAboard(player) === boat) player.getPacketSender().closeChatForPlayerAction();
+      if (stillLanding(player, boat, dock)) ashore();
     });
   });
 }

@@ -329,6 +329,34 @@ test("while the player waits to land, other clicks do nothing, and only somebody
   }
 });
 
+test("a boat that sails off, or a player who is gone, the tick after the click drops nobody off", (t) => {
+  const port = gangplank(t);
+  const npc = carry();
+  for (const [leave, back, line] of [
+    [() => { Sailing.boatNearDock.mock.mockImplementation(() => false); }, () => { Sailing.boatNearDock.mock.mockImplementation(() => true); },
+      "The boat isn't close enough for you to be able to disembark here."],
+    [() => { h.player.hitpoints = 0; }, () => { h.player.hitpoints = 99; }],
+    [() => { h.player.aboard = false; }, () => { h.player.aboard = true; }],
+  ]) {
+    h.tick(() => {
+      port.disembark(MUSA_GANGPLANK);
+      leave();
+    });
+    for (let i = 0; i < 8; i++) h.tick();
+    assert.equal(npc.gone, undefined);
+    assert.equal(castaway.passengers.get(h.boat).npc, npc);
+    assert.deepEqual(h.at("experience"), []);
+    assert.deepEqual(port.ashore, []);
+    assert.equal(h.player.line(), line);
+    h.player.getDialogueManager().reset();
+    back();
+  }
+  h.tick(() => port.disembark(MUSA_GANGPLANK));
+  for (let i = 0; i < 8; i++) h.tick();
+  assert.equal(h.at("experience").length, 1);
+  assert.equal(port.ashore.length, 1);
+});
+
 test("the dog is worth 15 times the level, the ball 10", (t) => {
   const port = gangplank(t);
   for (const [kind, xp, message] of [[DOG, 1170, "The dog jumps at you, licks your face, and scampers away."],

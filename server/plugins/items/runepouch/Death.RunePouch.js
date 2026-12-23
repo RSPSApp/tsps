@@ -28,7 +28,13 @@ function lostOnPvpDeath(event) {
   if (PlayerDeathTask.costsAsPvp(player, killer)) event.handled = true;
 }
 
+/** `items:lost-to-pvp-killer` { item, wildernessLevel, lost }: what lostOnPvpDeath takes. */
+function answerLostToPvpKiller(query) {
+  if (Pouch.isPouch(query.item) && !Pouch.isLocked(query.item)) query.lost = true;
+}
+
 module.exports = function attach(api) {
   api.onCustomEvent("storage:death-containers", deathContainers);
   api.onPlayerDeathItemDrop(lostOnPvpDeath);
+  api.onCustomEvent("items:lost-to-pvp-killer", answerLostToPvpKiller);
 };

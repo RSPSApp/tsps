@@ -1,4 +1,5 @@
 "use strict";
+const { settleAtShutdown } = require("../QuestShutdown");
 
 /**
  * The ticks for which live keeps an Elemental Workshop I player busy (varbit busy): a turn of a water control, the bowl at the
@@ -60,6 +61,8 @@ module.exports = function createHold(api) {
     if (!step.paid) step.finish = () => {};
     end(player);
   });
+
+  settleAtShutdown(api, (player) => { if (held.get(player)?.paid) end(player); });
 
   return { hold, isHeld: (player) => held.has(player) };
 };

@@ -1,0 +1,8 @@
+{
+  "item": "Core engine/Save persistence",
+  "note": "2026-12-23, branch fix/logout-hooks-at-shutdown: a server stop saves a quest step under way as a logout does (docs/player-saves.md, server/plugins/quests/QuestShutdown.js): The Path of Glouphrie's discs, Elemental Workshop I's furnace, Gertrude's Cat, Recipe for Disaster's jubbly and ogre boat, Regicide's rabbit and bomb, Tai Bwo Wannai Trio, Witch's House, The Ascent of Arceuus, Demon Slayer, Troll Romance and Haunted Mine. Discs left in the machine also stay with a player who logs out with a full inventory. Verified by server/tests/shutdown-quest-steps.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/QuestShutdown.js",
+    "server/tests/shutdown-quest-steps.test.cjs"
+  ]
+}

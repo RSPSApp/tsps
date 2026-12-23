@@ -16,6 +16,8 @@ const Birthday = require('../plugins/world/seasonal/Data.BirthdayAnniversary');
 const BirthdayProgress = require('../plugins/world/seasonal/Progress.BirthdayAnniversary');
 const BirthdayRewards = require('../plugins/world/seasonal/Rewards.BirthdayAnniversary');
 
+const { HOUSE_ATTRIBUTE } = require('../plugins/skills/construction/StorageState.Construction');
+
 const UNLOCKED = 'holiday-rewards:unlocked';
 const RAINBOW = { Cape: 'pride24_cape', Shirt: 'pride24_shirt', Jumper: 'pride23_jumper', 'Flower Crown': 'pride22_flower_crown', Scarf: 'pride17_scarf' };
 const NO_SPACE = "You don't have enough inventory space to take that.";
@@ -82,8 +84,8 @@ async function choose(f, text) {
 
 test('Gilbert and Sir Kit Breaker stand still on their recorded meadow tiles', () => {
   const at = npcId => spawns.filter(row => row.id === npcId).map(({ x, y, level, direction, wanderRadius }) => ({ x, y, level, direction, wanderRadius }));
-  assert.deepEqual(at(core.NpcIdentifiers.GILBERT), [{ x: 3127, y: 3399, level: 0, direction: 6, wanderRadius: 0 }]);
-  assert.deepEqual(at(core.NpcIdentifiers.SIR_KIT_BREAKER), [{ x: 3128, y: 3400, level: 0, direction: 6, wanderRadius: 0 }]);
+  assert.deepEqual(at(core.NpcIdentifiers.GILBERT), [{ x: 3127, y: 3399, level: 0, direction: 1, wanderRadius: 0 }]);
+  assert.deepEqual(at(core.NpcIdentifiers.SIR_KIT_BREAKER), [{ x: 3128, y: 3400, level: 0, direction: 1, wanderRadius: 0 }]);
   for (const [x, y] of [[3127, 3399], [3128, 3400]]) assert.equal(core.RegionManager.blocked(new core.Location(x, y, 0), null), false, `${x},${y} is open ground`);
 });
 
@@ -143,6 +145,26 @@ test('without room Gilbert gives what fits and Diango holds the rest', async (t)
   for (const symbol of Object.values(RAINBOW)) assert.ok(unlocked(f).includes(symbol), symbol);
 });
 
+test('an item kept in the costume room asks for the bank PIN, then comes from there', async (t) => {
+  const pin = require('../plugins/interface/bankpin/Common.BankPin');
+  const keypad = core.CacheDefinitions.getInterfaceId('bankpin_keypad');
+  const asks = [[RAINBOW.Cape, CLAIM, 'Cape'], [RAINBOW.Cape, CLAIM, 'All of them'],
+    [RAINBOW['Flower Crown'], 'The meadow is looking lovely!', 'Can I have a flower crown?']];
+  for (const [symbol, ...path] of asks) {
+    const f = fixture(t), box = { hotspotKey: 'TOY_BOX', storage: { [id(symbol)]: 1 } };
+    f.player.setAttribute(HOUSE_ATTRIBUTE, { rooms: [[[{ furnitureByLocation: { box } }]]] });
+    f.player.setAttribute(pin.ATTRIBUTES.hash, pin.hash(f.player, '1234'));
+    await talk(f, core.NpcIdentifiers.GILBERT);
+    for (const option of path) await choose(f, option);
+    assert.equal(f.player.getInterfaceId(), keypad, `${path.at(-1)}: the keypad stays open`);
+    assert.equal(amount(f, symbol), 0);
+    await f.connection.dispatch([{ type: 'dialogue_amount', amount: 1234 }]);
+    f.connection.processTurnPackets(); core.TaskManager.process(); core.TaskManager.process();
+    assert.equal(amount(f, symbol), 1, path.at(-1));
+    assert.deepEqual(box.storage, {}, 'moved, not copied');
+  }
+});
+
 test("Gilbert's meadow talk ends in a flower crown for someone without one, and speaks of colours to someone with one", async (t) => {
   const f = fixture(t), { GILBERT } = core.NpcIdentifiers;
   await talk(f, GILBERT);
@@ -178,6 +200,8 @@ test('Diango offers the banana hat until it is taken, then goes on to his usual 
   f.player.closeInterruptibleInterfaces();
   assert.match((await talk(f, DIANGO))[0], /^Howdy there partner! Want to see my spinning plates\?/);
   assert.deepEqual(options(f), usual);
+  assert.equal((await choose(f, "I'd like to check holiday items please!")).at(-1), "Sure thing, let me just see what you're missing.");
+  assert.equal(f.player.getInterfaceId(), core.CacheDefinitions.getInterfaceId('rareitems_diango'), 'and his list opens');
 });
 
 test('with a full inventory Diango holds the banana hat for Holiday-items', async (t) => {

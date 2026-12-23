@@ -1,6 +1,7 @@
 # Holiday reward retrieval
 
-Diango's native Holiday-items option opens the existing rareitems_diango interface.
+Diango's native Holiday-items option, and "I'd like to check holiday items please!" in his talk, open the existing
+rareitems_diango interface.
 The active cache's enum708 identifies each dynamic child index, and script450 takes
 the title plus eight signed unlock masks. It renders and updates real reward icons.
 No custom replacement interface or new item IDs are added. A fresh account starts with the two rewards
@@ -184,7 +185,8 @@ from the inventory or the worn tab (cache worn options, params 451+).
   worn prop sword's Slash, and the treat cauldron's Emote. A style that goes round in a fixed order has no entry in the
   cache's `item_transmog` table, so it has no chooser. No recording shows the click, so no message or sound is sent.
 - The treat cauldron's Check and Accept trick-or-treat answer with the Wiki's lines for an empty cauldron and for no
-  request: treats and requests belong to the 2022 and 2023 events, which this server does not have.
+  request: treats and requests belong to the 2022 and 2023 events, which this server does not have. The Wiki's item page says
+  Check shows how many treats everyone and the player deposited, but gives no wording, so the transcript's line is used.
 - Only the WWF toys' Play-with reports `holiday-rewards:used`, the recorded first-use
   unlock; other toys unlock through Diango's normal routes until a recording shows theirs.
 - Overheads have a 6-tick per-player cooldown: recording 3200 replays the tiger's sequence
@@ -224,9 +226,6 @@ Tests: `node --test tests/holiday-toy-dialogues.test.cjs` from `server/` after a
 Not yet covered, and why:
 - Sounds and timing for everything not recorded; the rubber chicken's Wiki jingle id could
   not be matched to the cache.
-- Treat cauldron Check: the transcript describes the 2022 event's stored treats, but the Wiki
-  item page says Check now shows the treats deposited by everyone and by the player. No
-  transcript records that wording, so it is left out.
 - The Halloween scarecrow's plant, dig-up, no-space and Change lines, and its crows' idle
   animation (see below).
 - Items from the years the annual event plugins implement (Christmas 2025, Halloween 2025

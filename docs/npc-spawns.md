@@ -560,6 +560,6 @@ was the common one (1839), placed from the Wiki.
 
 Two rows south-east of Barbarian Village, where the client's map has had the meadow since the 2022 Pride event:
 Gilbert (`pride22_gilbert`, 11658) at 3127,3399 and Sir Kit Breaker (`pride24_kit_glade`, 13442) at 3128,3400, both
-standing still and facing south. rsprox.net has 33 sightings of Gilbert in 15 recordings and 35 of Kit in 17, always on
-these tiles; first adds face south, later ones whichever way a player last turned them. 232/03219 also talks to Gilbert
-(ticks 13957-13967). The Wiki's pin for Gilbert is the same tile.
+standing still. On rsprox.net, 227/01718 (tick 3319), 227/01858 (tick 32453), 232/03219 (which also talks to Gilbert,
+ticks 13957-13967) and 234/03275 (tick 6902) have them on these tiles, and the Wiki's pin for Gilbert is the same tile. They come
+into view facing north or south, whichever way a player last turned them, so `direction` 1 is the usual south.

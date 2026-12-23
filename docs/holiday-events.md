@@ -1,18 +1,19 @@
 # Holiday events: what is here and what is left
 
 Every past holiday event of live, what is left of it to build from, and what a player can get from it on this server.
-The 2026 Christmas and Halloween events have their own source documents in `server/docs`; this page covers the
-older ones. The calendar that opens events is in [event-scheduler.md](event-scheduler.md), and Diango's item return in
+It covers the holidays, birthdays and anniversaries of the Wiki's [Holiday events](https://oldschool.runescape.wiki/w/Holiday_events)
+page before Halloween 2026, not one-off events such as the Goblin Invasions, Rare Drops or Big Cats & WWF. The calendar that
+opens events is in [event-scheduler.md](event-scheduler.md), and Diango's item return in
 [holiday-reward-retrieval.md](holiday-reward-retrieval.md).
 
 ## What a player can get today
 
-Live does not run old events again. Their rewards come from later ones, and this server does the same. Of the
-235 items in Diango's Holiday-items list (cache enum 708), a player can unlock 234:
+Live does not run old events again. Their rewards come from later ones, and this server does the same. A player can
+unlock every item in Diango's Holiday-items list (cache enum 708) but the last one here:
 
 | Rewards | How |
 |---|---|
-| Christmas, Halloween, Easter: 174 items and their emotes | Finish (for Halloween, reach the costume step of) the holiday's event that the calendar runs; it unlocks every earlier year's |
+| Christmas, Halloween, Easter items and their emotes | Finish (for Halloween, reach the costume step of) the holiday's event that the calendar runs; it unlocks every earlier year's |
 | Birthdays 2014 to 2025 and the 20th Anniversary: 35 items | Finish the 25th Anniversary event, with its own 4 items; a save that already did gets them at its next login |
 | Pride: rainbow cape, shirt, jumper, flower crown and scarf | Ask Gilbert, in the meadow south-east of Barbarian Village |
 | Pride 2023: love crossbow, poet's jacket | Asking Gilbert for his rainbow items puts them in Diango's list |
@@ -144,6 +145,7 @@ planting and trapping are not refused as on live.
 | [2017](https://oldschool.runescape.wiki/w/2017_April_Fools) | – | none | – | no |
 | [2018](https://oldschool.runescape.wiki/w/2018_April_Fools) | Advanced Warfare | none | – | no |
 | [2020](https://oldschool.runescape.wiki/w/2020_April_Fools) | Pet Ranching | none | – | no |
+| [2021](https://oldschool.runescape.wiki/w/Mod_Errol#2021_April_Fools) | – | none | – | no |
 
 ### Valentine's Day and Thanksgiving
 
@@ -170,4 +172,4 @@ of Falador, so it needs no private area. A maintainer has to choose when it runs
   timings and cutscenes would be guesses.
 - Older events have also lost their NPCs and objects from the cache. Their rewards are all a player would miss, and those are
   obtainable.
-- April Fools 2013, 2017, 2018 and 2020 were short jokes (fake rares, chat messages, XP drops, website posts), not events to play.
+- April Fools 2013, 2017, 2018, 2020 and 2021 were short jokes (fake rares, chat messages, XP drops, website posts, a video), not events to play.

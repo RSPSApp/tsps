@@ -138,6 +138,12 @@ function open(api,{player}) {
   sessions.set(player,true);
   refresh(api,player);
 }
+/** The step after his "Sure thing, let me just see what you're missing.": the talk ends and the list opens. */
+function talkOpens(api,event) {
+  if (event.action!=="open_interface" || event.target!==TITLE) return;
+  event.player.getPacketSender().sendInterfaceRemoval();
+  open(api,event);
+}
 function eligible(api,player) {
   return sessions.has(player) && player.getInterfaceId()===data(api).group && player.getStatus()===api.core.PlayerStatus.NONE && player.getHitpoints()>0;
 }
@@ -233,6 +239,7 @@ module.exports={name:"HolidayRewards",description:"Diango's Holiday-items interf
   api.onCustomEvent("construction:planted",HouseRetrieval.planted.bind(null,api));
   api.onNpcInteraction("Diango",{"Holiday-items":open.bind(null,api),"Redeem-code":redeemPrompt.bind(null,api)});
   api.onCustomEvent("holiday-rewards:open",open.bind(null,api));
+  api.onCustomEvent("npc-dialogue:action",talkOpens.bind(null,api));
   registerThessalia(api,{lost:(player,name)=>lost(api,player,data(api).byName.get(name)),reclaim:reclaimNamed.bind(null,api)});
   const handouts={
     unlocked:(player,name)=>unlocked(player).includes(name),

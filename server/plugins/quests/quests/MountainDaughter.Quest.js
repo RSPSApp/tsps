@@ -6,8 +6,8 @@
  * the camp dwellers and the Mountain Camp guards, the shared Brundt Talk-to
  * (The Fremennik Trials owns his default variant selector), the prose-condition
  * answers, the lake crossing (mud/tree/clump/flat stones), the diplomacy and
- * food chains, the Kendal's lair (owner-only boss spawn, corpse pickup and
- * burial) and the completion reward.
+ * food chains, the Kendal's lair (talk, fight, corpse pickup and burial) and
+ * the completion reward.
  *
  * Stages: varp 423 "mdaughter_var", varbit 260 "mdaughter_quest_var" bits 0-7
  * (scripts/lookup-gameval.ts; the sibling varbits 261-274 name the relations,
@@ -15,7 +15,7 @@
  * 60) fixes the milestone values; live completes at 70 (rsprox 105827 rev 242
  * t24421, varp 423 = 0xcfda7946). Stage map:
  *   0 not started, 10 Hamal allows a search, 20 Asleif's two tasks active,
- *   30 tasks done - find the creature that killed her, 40 the Kendal attacked,
+ *   30 tasks done - find the creature that killed her, 40 the Kendal showed the corpse,
  *   50 the Kendal dead, 60 Hamal asked for the burial, 70 complete (cairn built).
  * Sibling state lives in persisted "mountain-daughter:*" attributes and is sent
  * to the client as varp 423's other varbits (261-274), as live sends them; the
@@ -33,7 +33,8 @@
  * Burial cairn, 5883 Mud, 5895 Ancient Rock, 5897 Shining pool, 5902-5904 Dead
  * trees (blocking; the shared Woodcutting plugin already chops them); NPCs
  * 1371/1372 guards, 1373 Hamal, 1374 Ragnar, 1375 Svidi, 1376 Jokul,
- * 1377/1378 The Kendal (talk/fight), 1379-1383 camp dwellers, 9263/9266-9268
+ * 2019 The Kendal in his cave (shared spawn, drawn as 1377 until varbit 269 hides him), 1378 the one
+ * who fights, 1379-1383 camp dwellers, 9263/9266-9268
  * Brundt's transform ids; items 4484 safety guarantee, 4485 white pearl,
  * 4486 seed, 4487 half a rock, 4488 corpse of woman, 4489 necklace, 4490 mud,
  * 4492 muddy rock, 4494 pole, 4496 broken pole, 4502 bearhead.
@@ -72,7 +73,7 @@ module.exports = function registerMountainDaughterQuest(api) {
     ObjectManager,
     MapObjects,
   } = api.core;
-  const { registerQuest, refreshQuestList, startTranscript } = require("../QuestRuntime");
+  const { registerQuest, refreshQuestList, startTranscript, giveReward } = require("../QuestRuntime");
   const Woodcutting = require("../../skills/Woodcutting.plugin");
   const crossings = require("../mountaindaughter/Crossings.MountainDaughter")(api);
 
@@ -104,7 +105,8 @@ module.exports = function registerMountainDaughterQuest(api) {
   const RAGNAR_NPC_ID = NpcIdentifiers.RAGNAR; // 1374
   const SVIDI_NPC_ID = NpcIdentifiers.SVIDI; // 1375
   const JOKUL_NPC_ID = NpcIdentifiers.JOKUL; // 1376
-  const KENDAL_NPC_ID = NpcIdentifiers.THE_KENDAL; // 1377, talkable
+  const KENDAL_NPC_ID = NpcIdentifiers.THE_KENDAL; // 1377, what the client draws for the shared 2019 until varbit 269
+  const KENDAL_SHARED_NPC_ID = 2019; // the cave's own spawn, unnamed in the cache
   const KENDAL_FIGHTING_NPC_ID = NpcIdentifiers.THE_KENDAL_2; // 1378, attackable
   const CAMP_DWELLER_NPC_IDS = new Set([
     NpcIdentifiers.CAMP_DWELLER, // 1379
@@ -209,7 +211,6 @@ module.exports = function registerMountainDaughterQuest(api) {
   /** The clump of rocks (2773,3688) stands in the lake: the north end of island one is two tiles off, with water between. */
   const CLUMP_APPROACH_RANGE = 2;
   const CORPSE_TILE = new Location(2784, 10078, 0);
-  const KENDAL_TILE = new Location(2788, 10081, 0);
   /** Cave entrance 2809,3703 -> 2807,10104 (t23496); cave exit -> 2808,3703 (t23790). */
   const LAIR_ENTRY_TILE = new Location(2807, 10104, 0);
   const CAVE_MOUTH_TILE = new Location(2808, 3703, 0);
@@ -257,11 +258,20 @@ module.exports = function registerMountainDaughterQuest(api) {
   const RELATIONS_ATTRIBUTE = "mountain-daughter:relations"; // 0/10/20/30/40/50/60
   const FOOD_ATTRIBUTE = "mountain-daughter:food"; // 0/10/20
   const MUD_ATTRIBUTE = "mountain-daughter:mud-on-tree";
-  const CORPSE_ATTRIBUTE = "mountain-daughter:has-corpse";
   const NECKLACE_ATTRIBUTE = "mountain-daughter:has-necklace";
   const KENDAL_DEAD_ATTRIBUTE = "mountain-daughter:kendal-dead";
   const BURIAL_TASK_ATTRIBUTE = "mountain-daughter:burial-task";
   const BURIED_ATTRIBUTE = "mountain-daughter:buried";
+  const KENDAL_MET_ATTRIBUTE = "mountain-daughter:kendal-met"; // varbit 274
+  const KENDAL_UNMASKED_ATTRIBUTE = "mountain-daughter:kendal-unmasked"; // varbit 267
+  const KENDAL_CHALLENGED_ATTRIBUTE = "mountain-daughter:kendal-challenged"; // varbit 268
+
+  /** The first swing comes three ticks after he appears (rsprox.com a9ef9779 t691-t694 and three more). */
+  const KENDAL_FIRST_SWING_TICKS = 3;
+  /** Asleif lies there again 6 to 8 ticks after she is taken (a9ef9779 t719-t725, 53fafec2 t23757-t23765). */
+  const CORPSE_RESPAWN_TICKS = 7;
+  /** The talk resumes after this step of the transcript once he has given himself away. */
+  const KENDAL_RESUME_STEP_ID = "NUJeEx";
 
   /** Message step ids of the pool variants plus the single boxed steps (see STATEMENT_BOX_VARIANTS). */
   const STATEMENT_BOX_STEPS = collectMessageSteps(STATEMENT_BOX_VARIANTS, STATEMENT_BOX_STEP_IDS);
@@ -292,10 +302,12 @@ module.exports = function registerMountainDaughterQuest(api) {
   const pearlEaten = new WeakSet();
 
   // ==========================================================================
-  // Per-player Kendal spawn and the shared burial scenery
+  // The Kendal each player is fighting
   // ==========================================================================
 
   const kendalByPlayer = new Map();
+  /** The player each of them fights. */
+  const challengers = new WeakMap();
 
   let quest;
 
@@ -339,10 +351,11 @@ module.exports = function registerMountainDaughterQuest(api) {
     sender.sendVarbit(VARBIT_FOOD, complete ? 20 : foodOf(player));
     sender.sendVarbit(VARBIT_HAMAL_BRIEFED, bit(stage >= STAGE_KENDAL || relationsOf(player) >= 10));
     sender.sendVarbit(VARBIT_HAMAL_TOLD_PEACE, bit(stage >= STAGE_KENDAL || foodOf(player) >= 10));
-    sender.sendVarbit(VARBIT_KENDAL_MET, bit(stage >= STAGE_FIGHT));
-    sender.sendVarbit(VARBIT_KENDAL_ADVICE, bit(stage >= STAGE_FIGHT));
-    sender.sendVarbit(VARBIT_KENDAL_CHALLENGED, bit(stage >= STAGE_CORPSE || kendalByPlayer.get(player)?.getId?.() === KENDAL_FIGHTING_NPC_ID));
-    sender.sendVarbit(VARBIT_KENDAL_ATTACKED, bit(stage >= STAGE_CORPSE || kendalByPlayer.get(player)?.getId?.() === KENDAL_FIGHTING_NPC_ID));
+    sender.sendVarbit(VARBIT_KENDAL_MET, bit(stage >= STAGE_FIGHT || flag(player, KENDAL_MET_ATTRIBUTE)));
+    sender.sendVarbit(VARBIT_KENDAL_ADVICE, bit(kendalUnmasked(player)));
+    sender.sendVarbit(VARBIT_KENDAL_CHALLENGED, bit(stage >= STAGE_CORPSE || kendalChallenged(player)));
+    // Hides the shared Kendal (2019) from this player while the one who fights stands in his place, and for good once he is dead.
+    sender.sendVarbit(VARBIT_KENDAL_ATTACKED, bit(stage >= STAGE_CORPSE || kendalByPlayer.has(player)));
     sender.sendVarbit(VARBIT_HAMAL_CONVINCED, bit(stage >= STAGE_BURIAL));
     sender.sendVarbit(VARBIT_NECKLACE, bit(flag(player, NECKLACE_ATTRIBUTE) || complete));
     sender.sendVarbit(VARBIT_BURIAL, complete ? 2 : flag(player, BURIED_ATTRIBUTE) ? 1 : 0);
@@ -434,10 +447,15 @@ module.exports = function registerMountainDaughterQuest(api) {
     return player.getEquipment().get(Equipment.HEAD_SLOT)?.getId?.() === BEARHEAD_ITEM_ID;
   }
 
-  const hasCorpse = (player) => flag(player, CORPSE_ATTRIBUTE) || has(player, CORPSE_ITEM_ID);
+  /** Carried or banked: one dropped and lost must be there to fetch again. */
+  const hasCorpse = (player) => has(player, CORPSE_ITEM_ID)
+    || (player.getBanks?.() ?? []).some((bank) => Number(bank?.getAmount?.(CORPSE_ITEM_ID) ?? 0) > 0);
   const carryingCorpse = (player) => has(player, CORPSE_ITEM_ID);
   const hasNecklace = (player) => has(player, NECKLACE_ITEM_ID);
   const kendalDead = (player) => flag(player, KENDAL_DEAD_ATTRIBUTE);
+  // Saves from before these were recorded have the stage alone.
+  const kendalUnmasked = (player) => flag(player, KENDAL_UNMASKED_ATTRIBUTE) || quest.getStage(player) >= STAGE_FIGHT;
+  const kendalChallenged = (player) => flag(player, KENDAL_CHALLENGED_ATTRIBUTE);
 
   function hasQuest(player, key) {
     const request = { player, key, complete: null };
@@ -685,11 +703,6 @@ module.exports = function registerMountainDaughterQuest(api) {
         return;
       }
     }
-    // Live moves to 40 on this answer, before the fight (rsprox 105827 t23667).
-    if (npcId === KENDAL_NPC_ID && option === "Can I see that corpse?" && quest.getStage(player) === STAGE_KENDAL) {
-      quest.setStage(player, STAGE_FIGHT);
-      return;
-    }
     if (npcId === SVIDI_NPC_ID && option === "Can't I persuade you to go in there somehow?") {
       setRelations(player, 20);
       return;
@@ -770,8 +783,35 @@ module.exports = function registerMountainDaughterQuest(api) {
     return true;
   }
 
-  /** Brundt hands over another guarantee as he says so; the transcript has no step for it. */
+  const raise = (from, to) => (player) => {
+    if (quest.getStage(player) === from) quest.setStage(player, to);
+  };
+  const note = (attribute) => (player) => setFlag(player, attribute, true);
+  const challenged = note(KENDAL_CHALLENGED_ATTRIBUTE);
+
+  /**
+   * What live sets on the tick a line of this quest's page shows, by the line's first words. Every recording of the
+   * Kendal's talk agrees (ticks: rsprox.com a9ef97797f5b42799d7db87cf93980b7). The last two lines of the fight's other
+   * openings are not recorded; they are taken to work as "Come and try!" does.
+   */
+  const LINE_EFFECTS = [
+    ["Errr... hello?", (player, npc) => { setFlag(player, KENDAL_MET_ATTRIBUTE, true); if (npc) player.getPacketSender().sendEntityHint(npc); }], // t554
+    ["I just said you looked like a man wearing a bearsuit", note(KENDAL_UNMASKED_ATTRIBUTE)],
+    ["Yes, she does match the description", raise(STAGE_KENDAL, STAGE_FIGHT)], // t650
+    ["Come and try!", challenged], // t673
+    ["I will not allow you to leave!", challenged],
+    ["I'm afraid I can't allow you to leave either.", challenged],
+  ];
+
   function handleLine(event) {
+    replaceGuarantee(event);
+    if (event.playing?.page !== PAGE) return;
+    const effect = LINE_EFFECTS.find(([words]) => String(event.text).startsWith(words))?.[1];
+    if (effect) event.before = () => effect(event.player, event.npc);
+  }
+
+  /** Brundt hands over another guarantee as he says so; the transcript has no step for it. */
+  function replaceGuarantee(event) {
     const { player, npcId, text } = event;
     if (!BRUNDT_NPC_IDS.has(npcId) || !String(text).startsWith("Okay, here's another")) return;
     event.before = () => {
@@ -808,11 +848,9 @@ module.exports = function registerMountainDaughterQuest(api) {
       case "MHEmJQ":
       case "2mnEQp":
       case "_yZDMm":
-        kendalAttacks(player);
+        // The wiki's "The Kendal attacks the player": live waits for the player's own Attack (a9ef9779 t676-t691).
+        player.sendMessage(TALK_IS_OVER);
         event.handled = true;
-        return;
-      case "OqX8RN":
-        if (!has(player, BEARHEAD_ITEM_ID)) give(player, BEARHEAD_ITEM_ID);
         return;
       case "jq0n0d":
         if (!has(player, WHITE_PEARL_ITEM_ID) && !has(player, WHITE_PEARL_SEED_ITEM_ID)) {
@@ -889,7 +927,6 @@ module.exports = function registerMountainDaughterQuest(api) {
     if (!has(player, CORPSE_ITEM_ID)) return;
     player.getInventory().deleteNumber(CORPSE_ITEM_ID, 1);
     if (has(player, NECKLACE_ITEM_ID)) player.getInventory().deleteNumber(NECKLACE_ITEM_ID, 1);
-    setFlag(player, CORPSE_ATTRIBUTE, false);
     // The necklace flag stays set, as live's does. Once she is buried Ragnar has no other to give.
     // The varbit draws the mound on this player's client only (5861 multiloc).
     setFlag(player, BURIED_ATTRIBUTE, true);
@@ -916,56 +953,77 @@ module.exports = function registerMountainDaughterQuest(api) {
   // The Kendal
   // ==========================================================================
 
-  function removeOwnedKendal(player) {
-    const npc = kendalByPlayer.get(player);
-    kendalByPlayer.delete(player);
-    if (npc?.isRegistered?.()) api.removeNpc(npc);
-  }
+  const TALK_IS_OVER = "The time for talk is over!";
 
-  function ensureKendal(player) {
-    const stage = quest.getStage(player);
-    if (stage < STAGE_KENDAL || quest.isComplete(player) || kendalDead(player)) return;
-    const current = kendalByPlayer.get(player);
-    if (current?.isRegistered?.()) return;
-    const npc = api.spawnNpc({
-      id: KENDAL_NPC_ID,
-      x: KENDAL_TILE.getX(),
-      y: KENDAL_TILE.getY(),
-      z: KENDAL_TILE.getZ(),
-      wanderRadius: 0,
-      owner: player,
-      ownerOnly: true,
-    });
+  /** Takes the Kendal a player is fighting away: the shared one shows again until he is dead. */
+  function endFight(player) {
+    const npc = kendalByPlayer.get(player);
     if (!npc) return;
-    npc.__skipDefaultRespawn = true;
-    kendalByPlayer.set(player, npc);
+    kendalByPlayer.delete(player);
+    if (npc.isRegistered()) api.removeNpc(npc);
+    player.getPacketSender().clearHintArrow();
+    sendNativeVarbits(player);
   }
 
-  function kendalAttacks(player) {
-    const npc = kendalByPlayer.get(player);
-    if (!npc || npc.getId() !== KENDAL_NPC_ID) return;
-    const location = npc.getLocation();
-    const fighting = api.spawnNpc({
-      id: KENDAL_FIGHTING_NPC_ID,
-      x: location.getX(),
-      y: location.getY(),
-      z: location.getZ(),
-      wanderRadius: 0,
-      owner: player,
-      ownerOnly: true,
-    });
+  function talkToKendal(event) {
+    const { player, npc } = event;
+    if (npc.getContentId(player) !== KENDAL_NPC_ID) return false;
+    if (kendalChallenged(player)) {
+      player.sendMessage(TALK_IS_OVER); // a9ef9779 t685-t686
+      event.handled = true;
+      return true;
+    }
+    if (!kendalUnmasked(player)) return false;
+    event.handled = true;
+    startTranscript(api, player, KENDAL_NPC_ID, PAGE, "fighting-the-kendal-the-kendal-talking-to-him", resumedTalk, npc);
+    return true;
+  }
+
+  /** The steps after the point the wiki says the talk resumes from, however deep in the menus it lies. */
+  function resumedTalk(steps) {
+    for (const [index, step] of steps.entries()) {
+      if (step?.id === KENDAL_RESUME_STEP_ID) return steps.slice(index + 1);
+      for (const inner of [step?.steps, ...(step?.options ?? []).map((option) => option?.steps)]) {
+        const found = Array.isArray(inner) ? resumedTalk(inner) : null;
+        if (found) return found;
+      }
+    }
+    return null;
+  }
+
+  /** Live opens the fight with the player's Attack on the shared Kendal, from where the player stands (a9ef9779 t691). */
+  function attackKendal(event) {
+    const { player, npc, npcId } = event;
+    if (npcId !== KENDAL_NPC_ID) return;
+    event.handled = true;
+    if (kendalChallenged(player)) {
+      startFight(player, npc);
+      return;
+    }
+    if (player.getDialogueManager().isActive()) return;
+    player.getMovementQueue().reset();
+    startTranscript(api, player, KENDAL_NPC_ID, PAGE, "fighting-the-kendal-the-kendal-attacking-him-before-talking-to-him", undefined, npc);
+  }
+
+  function startFight(player, npc) {
+    if (kendalByPlayer.has(player) || kendalDead(player) || died(player)) return;
+    const at = npc.getLocation();
+    // Everyone sees him, and the wiki has a line for another player who attacks. A click on an NPC with an owner never
+    // gets that far, so the quest keeps whose fight it is itself.
+    const fighting = api.spawnNpc({ id: KENDAL_FIGHTING_NPC_ID, x: at.getX(), y: at.getY(), z: at.getZ(), wanderRadius: 0 });
     if (!fighting) return;
     fighting.__skipDefaultRespawn = true;
-    api.removeNpc(npc);
+    challengers.set(fighting, player);
     kendalByPlayer.set(player, fighting);
-    player.sendMessage("The time for talk is over!"); // rsprox 105827 t23698
+    fighting.forceChat("Grrrr."); // a9ef9779 t691: the shared one is already gone from the player's view
+    player.getPacketSender().sendEntityHint(fighting);
     fighting.getCombat().attack(player);
-    if (quest.getStage(player) < STAGE_FIGHT) quest.setStage(player, STAGE_FIGHT);
+    fighting.getCombat().setAttackDelay(KENDAL_FIRST_SWING_TICKS);
     sendNativeVarbits(player);
   }
 
   function ensureCorpse(player) {
-    if (hasCorpse(player) || flag(player, BURIED_ATTRIBUTE) || quest.isComplete(player)) return;
+    if (flag(player, BURIED_ATTRIBUTE) || quest.isComplete(player)) return;
     const manager = api.getItemOnGroundManager();
     if (!manager?.registerLocation || !manager?.getGroundItem) return;
     const privateArea = player.getPrivateArea?.() ?? null;
@@ -973,26 +1031,40 @@ module.exports = function registerMountainDaughterQuest(api) {
     manager.registerLocation(player, new Item(CORPSE_ITEM_ID, 1), CORPSE_TILE);
   }
 
-  function handleNpcDeath(event) {
-    const npc = event.npc;
-    if (!npc || npc.getId() !== KENDAL_FIGHTING_NPC_ID) return;
-    const killer = event.killer;
-    if (!killer || kendalByPlayer.get(killer) !== npc) return;
-    kendalByPlayer.delete(killer);
-    setFlag(killer, KENDAL_DEAD_ATTRIBUTE, true);
-    if (quest.getStage(killer) < STAGE_CORPSE) quest.setStage(killer, STAGE_CORPSE);
-    if (!has(killer, BEARHEAD_ITEM_ID)) give(killer, BEARHEAD_ITEM_ID);
-    playVariant(killer, KENDAL_NPC_ID, "fighting-the-kendal-the-kendal-killing-the-kendal");
+  /**
+   * His death animation, which plays however he dies (a recoil or Vengeance too): live sends the stage, the bearhead
+   * and the message on that tick (a9ef9779 t711). Only his challenger can hurt him, so the kill is always theirs.
+   */
+  function kendalFalls({ npc }) {
+    if (npc?.getId?.() !== KENDAL_FIGHTING_NPC_ID) return;
+    const player = challengers.get(npc);
+    if (!player || kendalByPlayer.get(player) !== npc) return;
+    kendalByPlayer.delete(player);
+    player.getPacketSender().clearHintArrow();
+    setFlag(player, KENDAL_DEAD_ATTRIBUTE, true);
+    if (quest.getStage(player) < STAGE_CORPSE) quest.setStage(player, STAGE_CORPSE);
+    player.sendMessage("You collect the helmet from the corpse of the 'bear' as a trophy.");
+    if (!has(player, BEARHEAD_ITEM_ID)) giveReward(player, BEARHEAD_ITEM_ID);
   }
 
+  /** The bearhead is handed over with the message above; what he leaves on the ground is his bones alone (a9ef9779 t713). */
+  function noBearheadDrop(event) {
+    if (event.npcId !== KENDAL_FIGHTING_NPC_ID || !Array.isArray(event.drops)) return;
+    for (let index = event.drops.length - 1; index >= 0; index--) {
+      if ((event.drops[index]?.itemId ?? event.drops[index]?.getId?.()) === BEARHEAD_ITEM_ID) event.drops.splice(index, 1);
+    }
+  }
+
+  /** A fight is between two. The shared Kendal is never fought: a player's Attack is `attackKendal`. What a spell on him does is not recorded. */
   function handleCanAttack(event) {
     const { attacker, target } = event;
-    if (!attacker?.isPlayer?.() || !target) return;
-    if (target.getId?.() !== KENDAL_NPC_ID) return;
-    if (kendalDead(attacker)) return;
-    event.allow = false;
-    if (!attacker.getDialogueManager?.()?.isActive?.()) {
-      playVariant(attacker, KENDAL_NPC_ID, "fighting-the-kendal-the-kendal-attacking-him-before-talking-to-him");
+    if (challengers.has(target) && challengers.get(target) !== attacker) {
+      event.allow = false;
+      event.message = "This bear has no quarrel with you.";
+    } else if (challengers.has(attacker) && challengers.get(attacker) !== target) {
+      event.allow = false;
+    } else if (attacker?.isPlayer?.() && target?.getId?.() === KENDAL_SHARED_NPC_ID) {
+      event.allow = false;
     }
   }
 
@@ -1001,7 +1073,9 @@ module.exports = function registerMountainDaughterQuest(api) {
     if (groundItemId !== CORPSE_ITEM_ID) return;
     if (!kendalDead(player)) {
       event.handled = true;
-      playVariant(player, KENDAL_NPC_ID, "fighting-the-kendal-the-kendal-trying-to-pick-up-the-corpse-of-woman-before-killing-him");
+      playVariant(player, KENDAL_NPC_ID, quest.getStage(player) >= STAGE_FIGHT
+        ? "fighting-the-kendal-the-kendal-trying-to-pick-up-the-corpse-of-woman-after-talking-to-him"
+        : "fighting-the-kendal-the-kendal-trying-to-pick-up-the-corpse-of-woman-before-killing-him");
       return;
     }
     if (hasCorpse(player)) {
@@ -1014,16 +1088,18 @@ module.exports = function registerMountainDaughterQuest(api) {
       player.getInventory().full();
       return;
     }
-    if (!event.casting) setFlag(player, CORPSE_ATTRIBUTE, true);
+    if (event.casting) return;
+    later(player, CORPSE_RESPAWN_TICKS, () => {
+      if (insideLair(player.getLocation())) ensureCorpse(player);
+    });
   }
 
   function handleLairEnter({ player }) {
-    ensureKendal(player);
     ensureCorpse(player);
   }
 
   function handleLairExit({ player }) {
-    removeOwnedKendal(player);
+    endFight(player);
   }
 
   // ==========================================================================
@@ -1440,7 +1516,7 @@ module.exports = function registerMountainDaughterQuest(api) {
 
   function handleLogin({ player }) {
     refreshQuestList(player);
-    removeOwnedKendal(player);
+    endFight(player);
     if (insideLair(player.getLocation())) handleLairEnter({ player });
     sendNativeVarbits(player);
   }
@@ -1450,7 +1526,7 @@ module.exports = function registerMountainDaughterQuest(api) {
   }
 
   function handleLogout({ player }) {
-    removeOwnedKendal(player);
+    endFight(player);
   }
 
   // ==========================================================================
@@ -1551,11 +1627,11 @@ module.exports = function registerMountainDaughterQuest(api) {
   api.persistAttribute(RELATIONS_ATTRIBUTE);
   api.persistAttribute(FOOD_ATTRIBUTE);
   api.persistAttribute(MUD_ATTRIBUTE);
-  api.persistAttribute(CORPSE_ATTRIBUTE);
   api.persistAttribute(NECKLACE_ATTRIBUTE);
   api.persistAttribute(KENDAL_DEAD_ATTRIBUTE);
   api.persistAttribute(BURIAL_TASK_ATTRIBUTE);
   api.persistAttribute(BURIED_ATTRIBUTE);
+  for (const key of [KENDAL_MET_ATTRIBUTE, KENDAL_UNMASKED_ATTRIBUTE, KENDAL_CHALLENGED_ATTRIBUTE]) api.persistAttribute(key);
 
   quest = registerQuest(api, {
     combatNpcIds: () => [KENDAL_FIGHTING_NPC_ID],
@@ -1584,8 +1660,11 @@ module.exports = function registerMountainDaughterQuest(api) {
   api.onCustomEvent("npc-dialogue:line", handleLine);
   api.onCustomEvent("quest:stage-changed", handleStageChanged);
   api.onNpcInteraction("Brundt the Chieftain", { "Talk-to": talkToBrundt });
+  api.onNpcInteraction("The Kendal", { "Talk-to": talkToKendal });
   api.onCanAttack(handleCanAttack);
-  api.onNpcDeath(handleNpcDeath);
+  api.onNpcAttackOption(attackKendal);
+  api.onNpcDeathAnimation(kendalFalls);
+  api.onCustomEvent("npc-drops:roll", noBearheadDrop);
   api.onGroundItemPickup(handleGroundItemPickup, { atCast: true });
   api.onItemAction("Corpse of woman", { Bury: buryAsleif });
   api.onItemAction("White pearl", { Eat: eatWhitePearl });

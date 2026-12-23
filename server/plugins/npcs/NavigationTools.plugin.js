@@ -20,7 +20,7 @@ const ids = () => api.core.ItemIdentifiers;
 
 /** Carried or banked. */
 function owns(player, itemId) {
-  return player.getInventory().contains(itemId) || player.getBanks().some((bank) => bank?.contains?.(itemId));
+  return api.core.Bank.owns(player, itemId);
 }
 
 /** Message step -> what its item box hands over. */

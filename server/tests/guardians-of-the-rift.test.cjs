@@ -1783,7 +1783,9 @@ test('the abyssal lantern\'s bonus runes come with a guardian essence craft, its
   assert.equal(claimed(player, Shared.loc(EARTH.altar), 'Craft-rune'), true);
   assert.deepEqual(asked, [[player, 557, 40]], 'asked for the base runes');
   assert.equal(player.inventory.getAmount(557), 43);
-  assert.deepEqual(player.messages.slice(-2), ['lantern', 'Your cell absorbs a high amount of excess energy.']);
+  // A craft finds a talisman now and then, with a line of its own.
+  const lines = player.messages.filter((line) => line !== 'You discover a strange talisman during the runecrafting process!');
+  assert.deepEqual(lines.slice(-2), ['lantern', 'Your cell absorbs a high amount of excess energy.']);
   assert.deepEqual([receipts[0].runeAmount, receipts[0].bonusRunes], [43, 3]);
   assert.equal(player.xpBySkill.Runecrafting, 65, 'no experience for them');
 });

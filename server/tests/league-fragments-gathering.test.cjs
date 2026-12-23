@@ -455,6 +455,13 @@ test("Message In A Bottle: clue vessels x3 at level 1; Catch Of The Day rolls th
   assert.equal(ferret.xp, 115, "not a chinchompa");
 });
 
+test("Seedy Business: a seed sown in a plant pot may be kept (farming:sow-pot)", () => {
+  const { owner, unequipped } = cases(F.seedyBusiness);
+  Math.random = () => 0;
+  assert.equal(emit("farming:sow-pot", { player: owner, keepSeed: false }).keepSeed, true);
+  assert.equal(emit("farming:sow-pot", { player: unequipped, keepSeed: false }).keepSeed, false);
+});
+
 test("Chef's Catch's fish and Slash & Burn's logs are reported to the tasks", () => {
   const seen = [];
   (custom["league:food-cooked"] ??= []).push((event) => seen.push(["cooked", event.itemId, event.amount]));

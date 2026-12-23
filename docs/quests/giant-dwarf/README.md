@@ -31,7 +31,7 @@ No native playthrough recorded; natural completion pending.
 No recording opens this journal and the OSRS Wiki has no transcript of it. `server/plugins/quests/giantdwarf/Journal.GiantDwarf.js` takes its lines from:
 
 - **QH**: the texts Quest Helper compares with the live journal (its `TheGiantDwarf.java`), letter for letter, "one boots" included.
-- **RS Wiki**: the RuneScape Wiki's [Transcript:The Giant Dwarf/Journal](https://runescape.wiki/w/Transcript:The_Giant_Dwarf/Journal), RuneScape 3's journal of the same quest. OSRS may word these lines differently.
+- **RS Wiki**: the RuneScape Wiki's [Transcript:The Giant Dwarf/Journal](https://runescape.wiki/w/Transcript:The_Giant_Dwarf/Journal), RuneScape 3's journal of the same quest. OSRS may word these lines differently: they count as ours until a recording shows them.
 - **Ours**: every line break that is not QH's, no blank lines between paragraphs, and the words named below.
 
 | Part | Lines | Source |

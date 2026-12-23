@@ -23,7 +23,8 @@
  *   is written by registerQuest's setStage. Live (rsprox captures local 1001998,
  *   1002104, 1001445) sends 1 at the start, 2 with the fifth owner's notes, 3 when
  *   the player agrees to one last task (saved here as TASK_OFFERED_ATTRIBUTE on durable
- *   stage 2), 4 with the orb, 5 when it shatters, 6 when the client takes Veos over,
+ *   stage 2), 4 with the orb, 5 when it shatters, 6 when the client takes Veos over (saved
+ *   as POSSESSED_ATTRIBUTE on durable stage 4),
  *   7 at completion (the cache's quest dbrow endstate) and 8, 9 as each antique lamp
  *   is used (LAMPS_USED_ATTRIBUTE). The durable stages stay 1-5 so old saves load.
  *   X Marks the Spot uses its own varp 2111/varbit 8063 (cluequest).
@@ -50,8 +51,9 @@
  * - the journal is live's text for each state (local 1001445); before the first city
  *   it shows the quill paragraph until the player holds a quill or has a city's notes
  *   (Ours: live's two views straddle both, ticks 3798 and 4081).
- * - a possession cut short (the chat closed between Veos's "ARGH!" and the end) is not
- *   saved: talking to Veos again plays the finishing-up conversation again (Ours).
+ * - a talk cut short at progress 3 or 6 is picked up where live picks it up
+ *   (docs/quests/client-of-kourend/README.md). Live's one recording of each closes the chat
+ *   right after the line that sets the value; later in the same talk is taken to be the same (Ours).
  * - "lost" means "not in the backpack" - bank contents are not inspected for the
  *   scroll/orb branches; the memoir reclaim treats a banked book as owned.
  * - a full backpack refuses the normal orb handover and keeps durable stage 2; no
@@ -72,6 +74,8 @@ module.exports = function registerClientOfKourendQuest(api) {
   const HOUSES_ATTRIBUTE = "quest.client_of_kourend.houses";
   /** Saved: the player agreed to Veos's last task and has not had the orb yet (live's veos_progress 3). */
   const TASK_OFFERED_ATTRIBUTE = "client-of-kourend:task-offered";
+  /** Saved: the client has taken Veos over and the quest is not finished (live's veos_progress 6). */
+  const POSSESSED_ATTRIBUTE = "client-of-kourend:veos-possessed";
   /** Saved: how many of the two antique lamps have been used (live's veos_progress 8 and 9). */
   const LAMPS_USED_ATTRIBUTE = "client-of-kourend:lamps-used";
 
@@ -309,6 +313,9 @@ module.exports = function registerClientOfKourendQuest(api) {
   const VEOS_ARGH_LINE = "ARGH!";
   const AFTER_POSSESSION_LINE = "Veos, this isn't funny anymore...";
   const VEOS_CLIENT_SPEAKER = "Veos' Client";
+  /** Veos's option and the player's line for it; a talk cut short goes on from it at one of these lines. */
+  const CLIENT_TALK_LINE = "Let's talk about your client...";
+  const TASK_RESUME_LINE = "What should I do now?";
   /** The whisper also goes to chat, as live sends it with each box (ticks 1320, 1795). */
   const ORB_WHISPER_CHAT = "You hear a whisper in your ear.<br>'Return... to Veos. My thanks...'";
   const RETURN_WHISPER = " 'Return to Veos...'";
@@ -317,6 +324,8 @@ module.exports = function registerClientOfKourendQuest(api) {
   const lampPending = new WeakMap();
   const travelPending = new WeakMap();
   const memoirsPending = new WeakSet();
+  /** Player to the line a talk cut short goes on at, from the option's choice until that line is laid out. */
+  const resumeAt = new WeakMap();
   const MEMOIRS_LINE = "I do have some things for you. Enjoy!";
 
   const held = (player, itemId) => player.getInventory().getAmount(itemId) > 0;
@@ -349,6 +358,18 @@ module.exports = function registerClientOfKourendQuest(api) {
     return player.getAttribute(TASK_OFFERED_ATTRIBUTE) === true;
   }
 
+  function veosPossessed(player) {
+    return player.getAttribute(POSSESSED_ATTRIBUTE) === true;
+  }
+
+  /** Where Veos's talk about his client goes on if it was cut short, or null when it starts from the top. */
+  function resumeLine(player) {
+    const stage = quest.getStage(player);
+    if (stage === STAGE_GATHERED && taskOffered(player)) return TASK_RESUME_LINE;
+    if (stage === STAGE_ORB_USED && veosPossessed(player)) return AFTER_POSSESSION_LINE;
+    return null;
+  }
+
   function lampsUsed(player) {
     return Math.min(LAMP_COUNT, Math.max(0, Number(player.getAttribute(LAMPS_USED_ATTRIBUTE)) || 0));
   }
@@ -356,7 +377,7 @@ module.exports = function registerClientOfKourendQuest(api) {
   /** veos_progress for a durable stage, as live sends it (see the header). */
   function progressValue(stage, player) {
     if (stage >= STAGE_COMPLETE) return VEOS_COMPLETE_VARBIT_VALUE + lampsUsed(player);
-    if (stage === STAGE_ORB_USED) return VEOS_ACTIVATED_VARBIT_VALUE;
+    if (stage === STAGE_ORB_USED) return veosPossessed(player) ? VEOS_POSSESSED_VALUE : VEOS_ACTIVATED_VARBIT_VALUE;
     if (stage === STAGE_ORB) return VEOS_ORB_VARBIT_VALUE;
     if (stage === STAGE_GATHERED && taskOffered(player)) return VEOS_TASK_OFFERED_VALUE;
     return stage;
@@ -462,6 +483,10 @@ module.exports = function registerClientOfKourendQuest(api) {
     "<str>had another task for me. Veos gave me a Mysterious Orb and",
     "<str>asked me to activate it next to the Dark Altar.",
   ];
+  const JOURNAL_STRUCK_ACTIVATED = [
+    "<str>I activated the Mysterious Orb near the Dark Altar and it",
+    "<str>exploded with power.",
+  ];
   /** The cities in the journal's (alphabetical) order. */
   const JOURNAL_CITIES = ["Arceuus", "Hosidius", "Lovakengj", "Port Piscarilius", "Shayzien"];
 
@@ -479,9 +504,7 @@ module.exports = function registerClientOfKourendQuest(api) {
     }
     if (stage >= STAGE_COMPLETE) {
       return [
-        ...JOURNAL_STRUCK_START, ...JOURNAL_STRUCK_GATHERED, ...JOURNAL_STRUCK_ORB,
-        "<str>I activated the Mysterious Orb near the Dark Altar and it",
-        "<str>exploded with power.",
+        ...JOURNAL_STRUCK_START, ...JOURNAL_STRUCK_GATHERED, ...JOURNAL_STRUCK_ORB, ...JOURNAL_STRUCK_ACTIVATED,
         "<str>I returned to Veos to let him know what had happened but he",
         "<str>had no memory of the previous events. Suddenly, his eyes",
         "<str>glowed red and his body was taken over by his Mysterious",
@@ -511,6 +534,15 @@ module.exports = function registerClientOfKourendQuest(api) {
       return [...JOURNAL_STRUCK_START, ...JOURNAL_STRUCK_GATHERED, JOURNAL_RETURNED, `${B}had another task for me. I should ask him what it is.`];
     }
     if (stage === STAGE_ORB) return [...JOURNAL_STRUCK_START, ...JOURNAL_STRUCK_GATHERED, ...JOURNAL_ORB];
+    if (veosPossessed(player)) {
+      return [
+        ...JOURNAL_STRUCK_START, ...JOURNAL_STRUCK_GATHERED, ...JOURNAL_STRUCK_ORB, ...JOURNAL_STRUCK_ACTIVATED,
+        `${B}I returned to ${R}Veos${B} to let him know what had happened but he`,
+        `${B}had no memory of the previous events. Suddenly, his eyes`,
+        `${B}glowed red and his body was taken over by his ${R}Mysterious`,
+        `${R}Client${B}. I should talk to him to find out what's going on.`,
+      ];
+    }
     return [
       ...JOURNAL_STRUCK_START, ...JOURNAL_STRUCK_GATHERED, ...JOURNAL_STRUCK_ORB,
       `${B}I activated the ${R}Mysterious Orb${B} near the ${R}Dark Altar${B} and it`,
@@ -567,14 +599,13 @@ module.exports = function registerClientOfKourendQuest(api) {
       return questActive(player) ? house.variant : null;
     }
     if (!isPiscariliusVeos(npcId)) return null;
+    resumeAt.delete(player);
     if (quest.isComplete(player)) return POST_QUEST_VARIANT;
     const stage = quest.getStage(player);
     if (stage >= STAGE_ORB_USED) {
       return "finishing-up";
     }
-    // Live's veos_progress 3 (the task agreed, no orb yet) talks as after the orb: a missing orb
-    // is handed over there.
-    if (stage >= STAGE_ORB || (stage === STAGE_GATHERED && taskOffered(player))) {
+    if (stage >= STAGE_ORB) {
       return "returning-to-veos-talking-to-veos-again-after-receiving-the-orb";
     }
     if (stage >= STAGE_GATHERED) return "returning-to-veos";
@@ -611,7 +642,7 @@ module.exports = function registerClientOfKourendQuest(api) {
       case HAS_SCROLL_CONDITION_ID:
         return hasScroll;
       case HAS_SCROLL_QUILL_CONDITION_ID:
-        return hasScroll && hasQuill;
+        return hasScroll && hasQuill && !resumeAt.has(player);
       case LOST_ORB_CONDITION_ID:
         return !hasOrb;
       case HAS_ORB_CONDITION_ID:
@@ -647,6 +678,13 @@ module.exports = function registerClientOfKourendQuest(api) {
   function sailToPiscarilius(event) {
     event.handled = true;
     landAtPiscarilius(event.player);
+  }
+
+  /** A talk about the client that was cut short does not start over (see resumeLine). */
+  function resumeTalk({ npcId, player, option }) {
+    if (!isPiscariliusVeos(npcId) || option !== CLIENT_TALK_LINE) return;
+    const line = resumeLine(player);
+    if (line) resumeAt.set(player, line);
   }
 
   function rememberSailChoice({ npcId, player, option }) {
@@ -814,7 +852,10 @@ module.exports = function registerClientOfKourendQuest(api) {
         player.getInventory().deleteNumber(MYSTERIOUS_ORB_ITEM_ID, 1);
         give(player, BROKEN_GLASS_ITEM_ID);
       }
-      if (quest.getStage(player) < STAGE_ORB_USED) quest.setStage(player, STAGE_ORB_USED);
+      if (quest.getStage(player) < STAGE_ORB_USED) {
+        player.setAttribute(POSSESSED_ATTRIBUTE, false);
+        quest.setStage(player, STAGE_ORB_USED);
+      }
       // With the box: the player's overhead "Argh!", the glass breaking and the whisper in chat (tick 1795).
       player.forceChat("Argh!");
       player.getPacketSender().sendSoundEffect(GLASS_BREAK_SOUND, 1, 0);
@@ -878,6 +919,12 @@ module.exports = function registerClientOfKourendQuest(api) {
       return;
     }
     if (!isPiscariliusVeos(npcId)) return;
+    const resumed = resumeAt.get(player);
+    if (resumed && text !== CLIENT_TALK_LINE) {
+      event.skip = !String(text).startsWith(resumed);
+      if (event.skip) return;
+      resumeAt.delete(player);
+    }
     // Line events come as the conversation is laid out; `before` runs as each line shows.
     if (text === TASK_ACCEPTED_LINE) {
       event.before = () => {
@@ -900,12 +947,14 @@ module.exports = function registerClientOfKourendQuest(api) {
       event.before = () => {
         if (quest.getStage(player) !== STAGE_ORB_USED) return;
         const sender = player.getPacketSender();
+        player.setAttribute(POSSESSED_ATTRIBUTE, true);
         sender.sendVarbit(VEOS_PROGRESS_VARBIT, VEOS_POSSESSED_VALUE);
         sender.sendNpcAnimationSpecific(npc, new Animation(VEOS_ARGH_ANIMATION));
       };
       return;
     }
-    if (String(text).startsWith(AFTER_POSSESSION_LINE)) {
+    // The shock comes with the possession, not with a talk picked up after it.
+    if (String(text).startsWith(AFTER_POSSESSION_LINE) && !resumed) {
       event.before = () => {
         if (quest.getStage(player) !== STAGE_ORB_USED) return;
         const sender = player.getPacketSender();
@@ -931,10 +980,12 @@ module.exports = function registerClientOfKourendQuest(api) {
 
   function handleLogout({ player }) {
     travelPending.delete(player);
+    resumeAt.delete(player);
   }
 
   api.persistAttribute(HOUSES_ATTRIBUTE);
   api.persistAttribute(TASK_OFFERED_ATTRIBUTE, false);
+  api.persistAttribute(POSSESSED_ATTRIBUTE, false);
   api.persistAttribute(LAMPS_USED_ATTRIBUTE, 0);
   api.persistAttribute(ZEAH_VISITED_ATTRIBUTE, false);
 
@@ -967,6 +1018,7 @@ module.exports = function registerClientOfKourendQuest(api) {
   api.onCustomEvent("npc-dialogue:action", handleAction);
   api.onCustomEvent("npc-dialogue:condition", handleConditionChosen);
   api.onCustomEvent("npc-dialogue:choice", rememberSailChoice);
+  api.onCustomEvent("npc-dialogue:choice", resumeTalk);
   api.onCustomEvent("npc-dialogue:line", finishSailLine);
   api.onCustomEvent("npc-dialogue:line", handleMemoirsLine);
   api.onCustomEvent("npc-dialogue:line", handleQuestLine);

@@ -30,7 +30,8 @@ From the user's whole-quest rsprox captures: local 1001998 and 1002104 (revision
   client requires... another simple task." (1509), 5 at the shatter (1795), 6 with Veos's "ARGH!"
   (2093), 7 at completion (2127; the quest dbrow's `endstate`), 8 and 9 as each antique lamp is
   used (2140, 2150). The saved stages stay 1-5; 3 is the saved `client-of-kourend:task-offered`
-  on stage 2 and the lamps are `client-of-kourend:lamps-used`.
+  on stage 2, 6 is `client-of-kourend:veos-possessed` on stage 4 and the lamps are
+  `client-of-kourend:lamps-used`.
 - **Boxes** (the Wiki's `pic`/`pic2` agree): the scroll handed over in an objectbox with the
   scroll (348); the quill, every city's notes, the quill burning and "Veos removes the items..."
   in objectbox_double with scroll and quill (401, 477, 1304, 1468); the fifth city's whisper in a
@@ -49,6 +50,7 @@ From the user's whole-quest rsprox captures: local 1001998 and 1002104 (revision
 - **Possession (2093-2121):** Veos's "ARGH!" plays 4341 on Veos for this player only
   (npc_anim_specific); the next line plays spotanim 560 and 3170 on him. "Veos' Client" speaks
   with veos_controlled's head (2850) in `<col=000080>`, re-opened on each wrapped line.
+- **fixed** A talk with Veos about his client that is cut short goes on where live picks it up, as the public rsprox.com recording 68af9cfd89fc42c7ba5ec91a8eedd215 (revision 241, normal world) shows; the other five never close these talks. After "Well, I don't necessarily believe I have much of a choice!" (progress 3 at tick 4997, closed at 4999) it goes from "Let's talk about your client..." (5007) to "What should I do now?" (5008) and the orb (5010). After Veos's "ARGH!" (6 at tick 5391, closed at 5394) it goes from the same option (5403) to "Veos, this isn't funny anymore..." (5405), without a second shock on Veos, and the journal has its own text (5394). Inferred: a talk closed later than those lines goes on from the same ones, and both are kept over a logout. Open: live clears `busy` as these talks close; ours never sets it for a talk.
 - **Rewards (2127):** the scroll lists "1 Quest Point", "2 Antique Lamps", "Kourend Castle
   Teleport", "Kharedst's Memoirs" with the quill as its model. A lamp ends in a messagebox
   "<col=0000ff>Your wish has been granted!</col><br>You have been awarded 500 Slayer experience!".

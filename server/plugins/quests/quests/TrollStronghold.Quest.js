@@ -224,6 +224,9 @@ module.exports = function registerTrollStrongholdQuest(api) {
     player.getInventory().getAmount(itemId) >= amount;
   const hasBothCellKeys = (player) =>
     held(player, CELL_KEY_1_ITEM_ID) && held(player, CELL_KEY_2_ITEM_ID);
+  /** Both keys in hand, or used: a killed guard's key comes off the floor, which moves no stage. */
+  const ownsBothCellKeys = (player) => (held(player, CELL_KEY_1_ITEM_ID) || godricFreed(player))
+    && (held(player, CELL_KEY_2_ITEM_ID) || eadgarFreed(player));
   const agilityLevel = (player) => player.getSkillManager().getCurrentLevel(Skill.AGILITY);
   const godricFreed = (player) => player.getAttribute(GODRIC_FREED_ATTRIBUTE) === true;
   const eadgarFreed = (player) => player.getAttribute(EADGAR_FREED_ATTRIBUTE) === true;
@@ -249,7 +252,7 @@ module.exports = function registerTrollStrongholdQuest(api) {
         "I should return to <col=800000>Dunstan</col>.",
       ];
     }
-    if (stage >= STAGE_HAS_CELL_KEYS) {
+    if (stage >= STAGE_HAS_CELL_KEYS || stage >= STAGE_HAS_PRISON_KEY && ownsBothCellKeys(player)) {
       return [
         "I have both cell keys.",
         "I should unlock <col=800000>Godric's</col> and <col=800000>Eadgar's</col> cells.",
@@ -282,8 +285,6 @@ module.exports = function registerTrollStrongholdQuest(api) {
 
   /** Pockets hold one key each; once both cell keys are held, the stage moves on. */
   function addCellKey(player, itemId) {
-    // Only the pickpocket path stops at completion (Wiki, Twig and Berry: "Only during Troll Stronghold" is on the
-    // Pickpocketing rows; their kill drops are a plain 100% cell key), so a kill after the quest still drops it.
     if (quest.getStage(player) < STAGE_HAS_PRISON_KEY) return;
     if (!held(player, itemId)) {
       const inventory = player.getInventory();
@@ -296,6 +297,36 @@ module.exports = function registerTrollStrongholdQuest(api) {
     }
     if (quest.getStage(player) >= STAGE_HAS_CELL_KEYS) return;
     if (hasBothCellKeys(player)) quest.setStage(player, STAGE_HAS_CELL_KEYS);
+  }
+
+  const { Item, ItemOnGroundManager } = api.core;
+  const GUARD_KEY_DESPAWN_TICKS = 200;
+  /** Dying Twigs and Berrys and who killed them, from the last hit to the death animation. */
+  const guardKillers = new WeakMap();
+  const guardCellKey = (npcId) => TWIG_NPC_IDS.has(npcId) ? CELL_KEY_1_ITEM_ID
+    : BERRY_NPC_IDS.has(npcId) ? CELL_KEY_2_ITEM_ID : null;
+
+  /** A killed guard's drop table lists his cell key too; dropGuardKey puts it down earlier than the rest. */
+  function withholdGuardKey({ npcId, context }) {
+    const keyId = guardCellKey(npcId);
+    if (keyId !== null) context?.handledItemIds?.add(keyId);
+  }
+
+  function noteGuardKiller({ npc }) {
+    if (!npc || guardCellKey(npc.getId()) === null) return;
+    const killer = npc.getCombat().getKiller(false);
+    if (killer) guardKillers.set(npc, killer);
+  }
+
+  /** The key lands as the guard falls, for the killer only, 200 ticks; his other drops follow with his death. */
+  function dropGuardKey({ npc, npcId, location }) {
+    const killer = npc && guardKillers.get(npc);
+    if (!killer) return;
+    guardKillers.delete(npc);
+    const keyId = guardCellKey(npcId);
+    if (keyId === null || !killer.isRegistered()) return;
+    ItemOnGroundManager.registerLocation(killer, new Item(keyId, 1), new Location(location.x, location.y, location.z),
+      npc.getPrivateArea() ?? null, { goesGlobal: false, despawnDelay: GUARD_KEY_DESPAWN_TICKS });
   }
 
   /** After a key/door interaction, stage 45 once both prisoners have been freed. */
@@ -840,14 +871,6 @@ module.exports = function registerTrollStrongholdQuest(api) {
       if (stage < STAGE_DAD_KILLED) quest.setStage(killer, STAGE_DAD_KILLED);
       return;
     }
-    // QH supports killing Twig/Berry when the player lacks 30 Thieving.
-    if (TWIG_NPC_IDS.has(npcId) && stage >= STAGE_HAS_PRISON_KEY) {
-      addCellKey(killer, CELL_KEY_1_ITEM_ID);
-      return;
-    }
-    if (BERRY_NPC_IDS.has(npcId) && stage >= STAGE_HAS_PRISON_KEY) {
-      addCellKey(killer, CELL_KEY_2_ITEM_ID);
-    }
   }
 
   function handleAction(event) {
@@ -942,6 +965,9 @@ module.exports = function registerTrollStrongholdQuest(api) {
   api.onNpcBeforeDeath(spareDad);
   api.onNpcInteraction("Twig", { Pickpocket: pickpocketTwig });
   api.onNpcInteraction("Berry", { Pickpocket: pickpocketBerry });
+  api.onNpcBeforeDeath(noteGuardKiller);
+  api.onNpcDeathAnimation(dropGuardKey);
+  api.onCustomEvent("npc-drops:context", withholdGuardKey);
   api.onNpcsInteraction(["Godric", "Eadgar"], { "Talk-to": talkToPrisoner });
   api.onObjectInteraction("Cell Door", { Unlock: unlockCellDoor });
   api.onObjectInteraction("Cave Entrance", { Enter: enterCave });

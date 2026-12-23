@@ -41,6 +41,11 @@ captures 3, 738-742 and 1633 (none of those shows Dad's arena).
 - Fixed: the Trollheim thrower path is multi-combat (Wiki multicombat map, capture 1633), and the
   throwers hold their tiles while throwing instead of chasing players down the mountain.
 - Fixed: a Troll general dropped two prison keys (the drop table's and the quest's own).
+- Fixed: a killed Twig or Berry gave two cell keys, one put in the inventory and one from the drop table.
+  The one key now falls to the floor as he does, two ticks before his other drops, for the killer only,
+  200 ticks (ddea51bf t1080 and t1177, eccb0e89 t1183 and t1290, 13e499ba t8129 and t8185).
+- Open: at those six ticks live also plays the guard's death sound, 866. Ours is silent: the shared combat sound data has
+  no entry for Twig or Berry (4131, 4132).
 - Fixed: a valid pickpocket of sleeping Twig or Berry now either yields that guard's cell key or
   wakes the guard to attack. The integer-level success values follow the published [Twig](https://oldschool.runescape.wiki/w/Twig)
   and [Berry](https://oldschool.runescape.wiki/w/Berry) charts; TSPS keeps the guaranteed

@@ -24,9 +24,10 @@
  * flour on the pungent pot keeps the flour (the Wiki gives only the two lines); the dagger and pot
  * before the quest is started take as they do during it.
  */
+const { afterArrival, ignoreInputWhenDue } = require("../../objects/ArriveDelay");
+
 module.exports = function attachMurderMysteryEvidence(api, ctx) {
   const { Item, ItemIdentifiers: I, Location } = api.core;
-  const { afterArrival, ignoreInputWhenDue } = require("../../objects/ArriveDelay");
   const { STAGES, ATTRIBUTES, EVIDENCE, SUSPECTS, LOCS, STEPS } = require("./State.MurderMystery");
 
   const THREADS = new Set([I.CRIMINALS_THREAD, I.CRIMINALS_THREAD_2, I.CRIMINALS_THREAD_3]);

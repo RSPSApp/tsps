@@ -20,6 +20,7 @@
  *   arriving or the statues going back after a kill, and the bell stops it (Wiki; rsprox
  *   227/910264, 910266).
  */
+const { onTheWay } = require("../../world/Landing");
 const Common = require("./Common.GrotesqueGuardians");
 const Bell = require("./Bell.GrotesqueGuardians");
 const CombatAchievements = require("./CombatAchievements.GrotesqueGuardians");
@@ -384,11 +385,12 @@ function travel(player, ticks, messageKey, move) {
   const movement = player.getMovementQueue?.();
   movement?.setBlockMovement?.(true)?.reset?.();
   Common.box(player, Common.message(messageKey));
+  const onWay = onTheWay(player);
   Common.later(Math.max(1, ticks - 2), () => Common.fade(player, true));
   Common.later(ticks, () => {
     movement?.setBlockMovement?.(false);
     if (!player.isRegistered?.()) return;
-    move();
+    if (onWay()) move();
     Common.fade(player, false);
     Common.later(2, () => Common.closeFade(player));
   });

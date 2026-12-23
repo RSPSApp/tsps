@@ -11,6 +11,7 @@
 const assert = require('node:assert/strict');
 const { test, before } = require('node:test');
 const path = require('node:path');
+const freeToAct = require('./free-to-act.cjs');
 const { Server } = require('../dist/Server');
 Server.installProductionPathResolver();
 const { PluginManager } = require('../dist/plugins/PluginManager');
@@ -88,8 +89,8 @@ function harness(names = ['MonkeyMadnessI']) {
       }
       return null;
     },
-    line(p, npcId, text) { const event = { player: p, npcId, text }; h.emit('npc-dialogue:line', event); return event; },
-    action(p, npcId, stepId) { const event = { player: p, npcId, stepId, handled: false }; h.emit('npc-dialogue:action', event); return event; },
+    line(p, npcId, text) { const event = { player: p, startedOn: p.getLocation(), npcId, text }; h.emit('npc-dialogue:line', event); return event; },
+    action(p, npcId, stepId) { const event = { player: p, startedOn: p.getLocation(), npcId, stepId, handled: false }; h.emit('npc-dialogue:action', event); return event; },
     choice(p, npcId, option) { h.emit('npc-dialogue:choice', { player: p, npcId, option }); },
     npc(p, npcId, option = 'Talk-to') {
       const event = { player: p, npcId, clickType: 1, definition: { getActions: () => [option] }, handled: false };
@@ -200,6 +201,7 @@ function player() {
     getArea: () => area, setArea: value => { area = value; }, getIndex: () => 2047, getAsPlayer: () => p,
     getSpellbook: () => ({ getInterfaceId: () => 218 }), getWeapon: () => ({ getCategory: () => 0 }),
   };
+  freeToAct(p);
   manager = new DialogueManager(p);
   Object.defineProperty(p, 'text', { get: () => text, set: value => { text = value; } });
   Object.defineProperty(p, 'manager', { value: manager });

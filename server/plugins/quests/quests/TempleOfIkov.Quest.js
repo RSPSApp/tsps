@@ -21,10 +21,13 @@
  * agreeing to help them sets "guardians" and hands over the Armadyl pendant; taking the staff
  * after beating a guardian sets "lucien".
  */
+const { landing } = require("../../world/Landing");
+
 module.exports = function registerTempleOfIkovQuest(api) {
   const { Item, Skill, ItemIdentifiers, NpcIdentifiers } = api.core;
   const { registerQuest, refreshQuestList, startTranscript, questStartMessage } = require("../QuestRuntime");
   const ObstacleRunner = require("../../skills/agility/ObstacleRunner.Agility");
+  const { talkMaySetOff } = require("../../world/LastClick");
   ObstacleRunner.init(api);
 
   /** The world NPCs (ikov_lucien1, ikov_lucien2) and what they show as for one player. */
@@ -744,14 +747,14 @@ module.exports = function registerTempleOfIkovQuest(api) {
       if (stepId === WINELDA_ROOT_TELEPORT_STEP_ID) {
         const stage = quest.getStage(player);
         if (stage < STAGE_FIRE_WARRIOR_KILLED || stage >= STAGE_CROSSED_LAVA) return;
-        if (limpwurtCount(player) < LIMPWURT_REQUIRED || ObstacleRunner.isBusy(player)) return;
+        if (limpwurtCount(player) < LIMPWURT_REQUIRED || ObstacleRunner.isBusy(player) || !talkMaySetOff(event)) return;
         takeLimpwurts(player);
         quest.setStage(player, STAGE_CROSSED_LAVA);
         playWineldaTeleport(player, event.npc);
         return;
       }
       if (stepId === WINELDA_REPEAT_TELEPORT_STEP_ID) {
-        if (quest.getStage(player) < STAGE_CROSSED_LAVA || ObstacleRunner.isBusy(player)) return;
+        if (quest.getStage(player) < STAGE_CROSSED_LAVA || ObstacleRunner.isBusy(player) || !talkMaySetOff(event)) return;
         playWineldaTeleport(player, event.npc);
         return;
       }
@@ -1422,7 +1425,7 @@ module.exports = function registerTempleOfIkovQuest(api) {
     const stumble = api.core.CacheDefinitions.getSeqId("human_stumble_back") ?? -1;
     const force = new api.core.ForceMovement(here.clone(), new api.core.Location(0, -1, 0), 30, 56, 0, stumble);
     if (stumble >= 0) player.performAnimation(new api.core.Animation(stumble, STUMBLE_BACK_DELAY));
-    api.getTaskManager().submit(new api.core.ForceMovementTask(player, 1, force));
+    api.getTaskManager().submit(landing(new api.core.ForceMovementTask(player, 1, force), player));
   }
 
   function guardBootsStairs(event) {

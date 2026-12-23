@@ -92,13 +92,15 @@ function tool(request) {
 }
 
 /** The cooked fish or the bar with its skill and XP; null when the item has none. */
-function processed(skill, itemId) {
+function processed(player, skill, itemId) {
   if (skill === core.Skill.FISHING) {
     const cooked = { rawId: itemId, cookedId: null, xp: null };
     api.emitCustomEvent("cooking:cooked", cooked);
     return cooked.cookedId ? { itemId: cooked.cookedId, skill: core.Skill.COOKING, xp: cooked.xp } : null;
   }
-  const bar = { oreId: itemId, outputId: smeltBars.get(itemId) ?? null, barId: null, xp: null };
+  // In Trailblazer (2020) tin ore becomes the bronze bar (Wiki), which the recipe lists copper first for.
+  const ore = itemId === core.ItemIdentifiers.TIN_ORE && effect.tinBronzeLeagues.includes(Common.effectLeague(player)) ? core.ItemIdentifiers.COPPER_ORE : itemId;
+  const bar = { oreId: ore, outputId: smeltBars.get(ore) ?? null, barId: null, xp: null };
   api.emitCustomEvent("smithing:bar-for-ore", bar);
   return bar.barId ? { itemId: bar.barId, skill: core.Skill.SMITHING, xp: bar.xp } : null;
 }
@@ -124,7 +126,7 @@ function gather(request) {
   }
   const id = skill === core.Skill.MINING ? effect.pickaxe : skill === core.Skill.FISHING ? effect.harpoon : null;
   if (id === null || !withTool(player, id) || (skill === core.Skill.FISHING && !harpooning(player, request.tool))) return;
-  const result = processed(skill, request.itemId);
+  const result = processed(player, skill, request.itemId);
   if (!result || !Common.processedHasRoom(player, skill, result.itemId, left)) return;
   processing.set(request, { raw: request.itemId, made: left });
   request.itemId = result.itemId;

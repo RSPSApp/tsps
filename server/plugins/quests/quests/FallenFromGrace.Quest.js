@@ -57,6 +57,8 @@
  *   summary: only the notebook's first spread is captured.
  * - The hat's camera pan leaves out cam_rotateto (pitch 2, yaw 240), which our packets lack.
  */
+const { onTheWay } = require("../../world/Landing");
+
 module.exports = function registerFallenFromGraceQuest(api) {
   const { CountdownTask, Item, ItemIdentifiers, Location, NpcIdentifiers, ObjectIdentifiers, Skill, TaskManager } =
     api.core;
@@ -716,10 +718,11 @@ module.exports = function registerFallenFromGraceQuest(api) {
     const out = player.getPacketSender();
     const key = {};
     const here = () => player.isRegistered?.() !== false;
+    const onWay = onTheWay(player);
     out.sendVarbit(BUSY_VARBIT, 1);
     fade(player, true);
     later(key, 1, () => here() && out.sendVarbit(MINIMAP_STATE_VARBIT, 2));
-    later(key, moveTicks, () => here() && move());
+    later(key, moveTicks, () => here() && onWay() && move());
     later(key, inTicks, () => {
       if (!here()) return;
       out.sendVarbit(MINIMAP_STATE_VARBIT, 0);

@@ -9,6 +9,7 @@ before(async () => {
 });
 
 const { PluginManager } = require('../dist/plugins/PluginManager');
+const freeToAct = require('./free-to-act.cjs');
 const { withRolls } = require('./helpers/roll-hit.cjs');
 const apiMethods = new Set(Object.keys(PluginManager.createApi('QuestTest')));
 const questTestButtons = new Map();
@@ -8506,9 +8507,10 @@ test('Desert Treasure II requires each medallion on its matching Vault statue an
   assert.equal(objectHooks[0]({ player: p, objectId: O.VAULT_DOOR_2, location: { x: 3511, y: 2970, z: 0 } }), true);
   const area = attrs.get('desert-treasure-ii:ancient-vault');
   const location = area.tile(37, 35, 1);
-  assert.equal(itemHooks[0]({ player: p, itemId: I.VARDORVIS_MEDALLION, objectId: 49501, location }), undefined,
-    'a medallion cannot be placed on another general’s statue');
-  assert.equal(counts.get(I.VARDORVIS_MEDALLION), 1);
+  boxes.length = 0;
+  assert.equal(itemHooks[0]({ player: p, itemId: I.VARDORVIS_MEDALLION, objectId: 49501, location }), true);
+  assert.deepEqual(boxes.splice(0).map((chain) => chain.getDialogues().get(0).getText()), ["That's the wrong medallion for this statue."]);
+  assert.equal(counts.get(I.VARDORVIS_MEDALLION), 1, 'a medallion cannot be placed on another general’s statue');
   const placement = { player: p, itemId: I.VARDORVIS_MEDALLION, objectId: 49499, location, handled: false };
   assert.equal(itemHooks[0](placement), true);
   assert.equal(placement.handled, true, 'the packet handler does not send the unhandled-item fallback');
@@ -11911,7 +11913,7 @@ test('Dragon Slayer II rowboat build consumes the Wiki supplies and uses the rea
     getAttribute: (key) => attributes.get(key),
     setAttribute: (key, value) => attributes.set(key, value),
     getSkillManager: () => ({ getMaxLevel: () => 50 }),
-    getLocation: () => ({ getX: () => playerLocation.x, getY: () => playerLocation.y, getZ: () => playerLocation.z }),
+    getLocation: () => new api.core.Location(playerLocation.x, playerLocation.y, playerLocation.z),
     getPacketSender: () => packet,
     getInventory: () => ({
       getAmount: (id) => amounts.get(id) ?? 0,
@@ -11933,7 +11935,8 @@ test('Dragon Slayer II rowboat build consumes the Wiki supplies and uses the rea
   assert.equal(destination, undefined, 'a stale Build action cannot skip Dallas\u2019 departure conversation');
   assert.match(messages.at(-1), /Speak to Dallas Jones/);
   destination = undefined;
-  for (const handler of custom.get('npc-dialogue:action')) handler({ player, stepId: 'wKz-eF' });
+  const startedOn = player.getLocation();
+  for (const handler of custom.get('npc-dialogue:action')) handler({ player: freeToAct(player), startedOn, stepId: 'wKz-eF' });
   assert.deepEqual(destination, [3559, 4004, 0]);
   assert.deepEqual(sentVarbits, [[6104, 65], [6104, 70]], 'Dallas\u2019 departure dialogue updates the native Lithkren quest milestone');
   assert.equal(attributes.get('dragon-slayer-ii:lithkren-arrived'), true);
@@ -18408,7 +18411,7 @@ test('DT2 leaves shared Smith and Terry NPC conversations available outside thei
     const player={getAttribute:()=>stage,sendMessage(){throw Error('outside-scope DT2 dialogue');}};
     const smith=handlers.npcInteractions.get('Asgarnia Smith')['Talk-to'];
     const terry=handlers.npcInteractions.get('Terry Balando')['Talk-to'];
-    for (stage of [0,3,6,12]) assert.equal(smith({player}),false);
+    for (stage of [0,12]) assert.equal(smith({player}),false);
     for (stage of [0,12]) assert.equal(terry({player}),false);
     assert.deepEqual(played,[]);
     // During the quest after his first talk, Terry has his quest repeats (Wiki transcript).
@@ -18416,6 +18419,11 @@ test('DT2 leaves shared Smith and Terry NPC conversations available outside thei
     assert.equal(played.at(-1),'familiar-faces-talking-to-terry-balando-talking-to-terry-balando-again');
     stage=6; terry({player});
     assert.equal(played.at(-1),'familiar-faces-talking-to-terry-balando-talking-to-terry-balando-again-after-talking-to-dr-banikan');
+    // Smith keeps the talk he has after the vault until the first medallion is found (the transcript has no other).
+    for (stage of [3,6]) {
+      smith({player});
+      assert.equal(played.at(-1),'familiar-faces-talking-to-asgarnia-smith-after-inspecting-the-vault-talking-to-asgarnia-smith-again');
+    }
   } finally { runtime.startTranscript=original; }
 });
 
@@ -18848,7 +18856,7 @@ test('Night at the Theatre obtains and hands in the head once, and scopes shared
   // Timers run at once; the stepping-stone hops land the stand-in player on their tile.
   const core = { ...base.core, PrivateArea: class { enter(p) { p.area = this; } add() {} }, ObjectManager: { register() {} }, NpcDefinition: { forId: (id) => ({ getName: () => id === 10875 ? 'Mysterious Stranger' : 'Man' }) },
     TaskManager: { submit: (task) => task.run?.() }, CountdownTask: class { constructor(_p, _d, run) { this.run = run; } },
-    ForceMovementTask: class { constructor(p, _t, movement) { this.run = () => p.moveTo?.(movement.getStart().transform(movement.getEnd().getX(), movement.getEnd().getY(), 0)); } } };
+    ForceMovementTask: class { constructor(p, _t, movement) { this.run = () => this.execute(); this.execute = () => p.moveTo?.(movement.getStart().transform(movement.getEnd().getX(), movement.getEnd().getY(), 0)); } } };
   const api = new Proxy(base, { get(target, prop) {
     if (prop === 'core') return core;
     if (prop === 'onObjectInteraction') return (name, actions) => objects.set(name, actions);
@@ -21330,7 +21338,7 @@ test('DT2 Kasonde uses melee/ranged basics, healing, avoidable potions and pilla
     World:{getProcessCycle:()=>cycle,getAddNPCQueue:()=>[],getRemoveNPCQueue:()=>[]},
     Projectile:class{sendProjectile(){}static createProjectile(){return {sendProjectile(){}}}},
     // The barricade's exact move lands at once here; the real task moves over two ticks.
-    ForceMovementTask:class{constructor(player,ticks,movement){this.player=player;this.movement=movement;}},
+    ForceMovementTask:class{constructor(player,ticks,movement){this.player=player;this.movement=movement;}execute(){}},
     TaskManager:{...base.core.TaskManager,submit:task=>{if(!task.movement)return base.core.TaskManager.submit(task);const s=task.movement.getStart(),e=task.movement.getEnd();task.player.moveTo(new base.core.Location(s.getX()+e.getX(),s.getY()+e.getY(),s.getZ()));}},
     CombatFactory:{poisonEntity:(...a)=>venom.push(a)},CombatRange:{canReach:()=>lineOpen},PrayerHandler:{deactivatePrayer:(p,id)=>prayers.push(id)},
   };

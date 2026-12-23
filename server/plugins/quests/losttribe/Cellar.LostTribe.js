@@ -8,6 +8,8 @@
 // warning, cws_warning_16 (569), counting each showing in its varbit (3866: 0 -> 1 -> 2): "Yes I
 // am sure." crosses from that tick (219-221), "No" closes it (237-238). The WarningScreens
 // plugin shows it.
+const { died } = require("../../world/Landing");
+
 const OUTER_X = 3219;
 const INNER_X = 3221;
 const WALL_Y = 9618;
@@ -34,7 +36,7 @@ module.exports = function createCellarHole(api) {
     TaskManager.submit(new CountdownTask(player, 1, () => player.performAnimation(new Animation(SQUEEZE))));
     TaskManager.submit(new CountdownTask(player, 2, () => {
       movement.setBlockMovement(false);
-      if (!player.isRegistered()) return;
+      if (!player.isRegistered() || died(player)) return;
       player.moveTo(new Location(fromX === OUTER_X ? INNER_X : OUTER_X, WALL_Y, 0));
       player.performAnimation(new Animation(UNSQUEEZE));
     }));

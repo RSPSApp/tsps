@@ -36,6 +36,7 @@ function restoreSphinxGeneralTopic(steps, general) {
 module.exports = function registerDragonSlayerII(api) {
   const { Skill, Location, Boundary, PrivateArea, TemplatedInstanceArea, GameObject, ObjectManager, NPC, World, PrayerHandler, HitDamage, HitMask, Animation, Projectile, ItemIdentifiers: I, NpcIdentifiers: N, ObjectIdentifiers: O } = api.core;
   const { registerQuest, startTranscript } = require("../QuestRuntime");
+  const { talkMaySetOff, tileOf } = require("../../world/LastClick");
   const PAGE = "Dragon Slayer II";
   // The Lunar Isle ceremonial brazier is a cache multiloc with no generated
   // ObjectIdentifiers member; 17025 is the base id at (2072, 3911).
@@ -948,7 +949,7 @@ module.exports = function registerDragonSlayerII(api) {
     if (objectId === O.ROWBOAT_13 || visibleObjectId === O.ROWBOAT_13) {
       if (location.x !== LITHKREN_ROWBOAT_TILE.x || location.y !== LITHKREN_ROWBOAT_TILE.y || location.z !== 0) return false;
       if (stage(p) < S.TO_LITHKREN || (!p.getAttribute(ATTR_ROWBOAT_BUILT) && stage(p) < S.COMPLETE)) return false;
-      api.emitCustomEvent("ferries:travel", { player: p, route: "lithkren-back" });
+      api.emitCustomEvent("ferries:travel", { player: p, from: tileOf(p), route: "lithkren-back" });
       return true;
     }
     if (![29916, O.ROWBOAT_SPACE, O.ROWBOAT_14].includes(objectId)
@@ -958,7 +959,7 @@ module.exports = function registerDragonSlayerII(api) {
     // After the quest the built rowboat still crosses to Lithkren's shore.
     if (stage(p) >= S.COMPLETE) {
       if (!travelOption) return false;
-      api.emitCustomEvent("ferries:travel", { player: p, route: "lithkren" });
+      api.emitCustomEvent("ferries:travel", { player: p, from: tileOf(p), route: "lithkren" });
       return true;
     }
     if (travelOption) {
@@ -996,8 +997,10 @@ module.exports = function registerDragonSlayerII(api) {
     p.sendMessage("You row across to Lithkren and step ashore near the ancient fortress.");
     return true;
   }
-  function onLithkrenDialogueAction({ player: p, stepId }) {
+  function onLithkrenDialogueAction(event) {
+    const { player: p, stepId } = event;
     if (stepId !== "wKz-eF" || !p.getAttribute(ATTR_ROWBOAT_BUILT) || stage(p) < S.TO_LITHKREN || stage(p) >= S.COMPLETE) return;
+    if (!talkMaySetOff(event)) return;
     p.moveTo(LITHKREN_LANDING);
     p.setAttribute(ATTR_LITHKREN_ARRIVED, true);
     p.setAttribute(ATTR_LITHKREN_NATIVE_STAGE, 70);

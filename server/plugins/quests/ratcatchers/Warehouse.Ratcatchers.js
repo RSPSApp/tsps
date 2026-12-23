@@ -17,6 +17,7 @@
  *   on its last hitpoint and one told not to hold back dies (Transcript:Ratcatchers; Wiki, Ratcatchers); the player can
  *   withdraw by the ladder or with Call follower (Wiki). Not recorded, so ours: their timing, taken from the win's.
  */
+const { died } = require("../../world/Landing");
 const { STAGE, ATTRIBUTE, VARBIT } = require("./State.Ratcatchers");
 
 const LADDER = { up: 11794, down: 11795, foot: [3267, 3379, 0], head: [3269, 3379, 1] };
@@ -100,7 +101,7 @@ module.exports = function attachWarehouse(api, { state, talk, cats, Scenes }) {
     request.handled = true;
     player.performAnimation(seq("human_pickupfloor"));
     Scenes.later(player, 1, () => {
-      if (!upstairs(player)) return;
+      if (died(player) || !upstairs(player)) return;
       Scenes.end(player, false);
       player.moveTo(new Location(...LADDER.foot));
     });

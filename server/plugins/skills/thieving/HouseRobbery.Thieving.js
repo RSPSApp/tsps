@@ -18,6 +18,7 @@
 const fs = require("fs");
 const path = require("path");
 const { actionInterval } = require("../SkillActions");
+const { died } = require("../../world/Landing");
 
 const DATA = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "data", "house-robbery.json"), "utf8"));
 /** The house a player broke into, saved so a relog puts them outside (Wiki: logging out "automatically" leaves). */
@@ -430,7 +431,7 @@ function breakIn(player, house, key) {
   later(2, () => {
     if (!player.isRegistered() || visits.get(player)?.house !== house) return;
     // Walked off during the pick: no way in, and the key is spent as it was on live's arrival tick (Ours).
-    if (!sameTile(player.getLocation(), house.outside)) {
+    if (died(player) || !sameTile(player.getLocation(), house.outside)) {
       endVisit(player);
       return;
     }

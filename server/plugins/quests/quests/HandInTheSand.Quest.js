@@ -30,9 +30,12 @@
  * Guild shop unlock is not reproduced. Whether the door must be open for the lens is
  * not checked (Ours: the lens is always used from the doorway tile).
  */
+const { died } = require("../../world/Landing");
+
 module.exports = function registerHandInTheSandQuest(api) {
   const { Animation, Graphic, Location, Skill, ItemIdentifiers, NpcIdentifiers, ObjectIdentifiers } = api.core;
   const { registerQuest, startTranscript, refreshQuestList } = require("../QuestRuntime");
+  const { talkMaySetOff } = require("../../world/LastClick");
   const { createQuestScenes, holdSceneClicks } = require("../QuestScenes");
   const { createWizardsGuildBell } = require("../WizardsGuildBell");
 
@@ -1038,6 +1041,7 @@ module.exports = function registerHandInTheSandQuest(api) {
     }
 
     if (event.action === "teleport" && stepId === BETTY_TELEPORT_ACTION) {
+      if (!talkMaySetOff(event)) return;
       event.handled = true;
       teleportToBetty(player);
       return;
@@ -1208,6 +1212,7 @@ module.exports = function registerHandInTheSandQuest(api) {
     });
     Scenes.later(player, TELEPORT_LAND_TICKS, () => {
       player.getMovementQueue().setBlockMovement(false);
+      if (died(player)) return;
       player.moveTo(new Location(...BETTYS_SHOP));
       player.performAnimation(Animation.DEFAULT_RESET_ANIMATION);
     });

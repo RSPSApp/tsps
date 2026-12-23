@@ -101,6 +101,7 @@
  *   completion, and on the next login of a completed save; the tutorial's buckets,
  *   tea and cells are consumed by their steps.
  */
+const { died, onTheWay } = require("../../world/Landing");
 const CameraShake = require("../../interface/CameraShake.plugin");
 
 module.exports = function registerTempleOfTheEyeQuest(api) {
@@ -119,6 +120,7 @@ module.exports = function registerTempleOfTheEyeQuest(api) {
     TemplatedInstanceArea,
   } = api.core;
   const { registerQuest, loadTranscripts, startTranscript } = require("../QuestRuntime");
+  const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
   const { createQuestScenes, standsIn, holdSceneClicks } = require("../QuestScenes");
   const Scenes = createQuestScenes(api, {});
   const CAPTURE_TEMPLATES = require("../data/temple-of-the-eye-templates.json").scenes;
@@ -2168,7 +2170,7 @@ module.exports = function registerTempleOfTheEyeQuest(api) {
           player.getDialogueManager().reset?.();
           player.getPacketSender().sendInterfaceRemoval();
         });
-        teleportToTower(player);
+        if (maySetOff(player, placeOf(event))) teleportToTower(player);
       }
       return;
     }
@@ -2189,6 +2191,7 @@ module.exports = function registerTempleOfTheEyeQuest(api) {
   function castTeleport(player, caster, line, area, bit, varbit) {
     if (teleporting.has(player) || (teleports(player) & bit) !== 0) return;
     teleporting.add(player);
+    const onWay = onTheWay(player);
     player.getMovementQueue().reset().setBlockMovement(true);
     const sound = (id) => player.getPacketSender().sendSound(id, 1, 0);
     Scenes.later(player, 1, () => {
@@ -2205,6 +2208,7 @@ module.exports = function registerTempleOfTheEyeQuest(api) {
     Scenes.later(player, 6, () => {
       teleporting.delete(player);
       player.getMovementQueue().setBlockMovement(false);
+      if (!onWay()) return;
       player.performAnimation(Animation.DEFAULT_RESET_ANIMATION);
       player.setAttribute(TELEPORT_ATTRIBUTE, teleports(player) | bit);
       player.getPacketSender().sendVarbit(varbit, 1);
@@ -2308,6 +2312,7 @@ module.exports = function registerTempleOfTheEyeQuest(api) {
       case "YdNgEz": // the Mage of Zamorak's one-time teleport
         if (!stageBetween(player, STAGE_TEA_DRUNK, STAGE_DARK_MAGE)) return;
         if (!has(player, EYE_AMULET_ITEM_ID) || !has(player, BUCKET_OF_WATER_ITEM_ID)) return;
+        if (!talkMaySetOff(event)) return;
         offerAbyssTeleport(player);
         teleportToAbyssCentre(player);
         event.handled = true;
@@ -2316,6 +2321,7 @@ module.exports = function registerTempleOfTheEyeQuest(api) {
       case "5mu1Ni":
       case "ZOWKkY": // Persten teleports the player to the Wizards' Tower entrance
         if (stageOf(player) !== STAGE_TOWER || !has(player, ABYSSAL_INCANTATION_ITEM_ID)) return;
+        if (!talkMaySetOff(event)) return;
         teleportToTower(player);
         event.handled = true;
         event.end = true;
@@ -3831,6 +3837,7 @@ module.exports = function registerTempleOfTheEyeQuest(api) {
     sender.sendSound(SOUND_PORTAL, 1, 0);
     Scenes.later(player, 2, () => {
       if (!player.isRegistered()) return;
+      if (died(player)) return sender.closeSubInterface(OVERLAY_ATMOSPHERE_UID);
       spam(player, message);
       // The altars are real map; the tutorial's copy is re-entered on the way back.
       const source = TUTORIAL_SCENE_SOURCE;

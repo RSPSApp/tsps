@@ -82,6 +82,8 @@
  *  - The 9-4-1 power distribution uses the real cache interface 738 (Add/Subtract on
  *    widgets 21-26, Confirm 38) and drives varbits 13603-13605.
  */
+const { died } = require("../../world/Landing");
+
 module.exports = function registerLandOfTheGoblinsQuest(api) {
   const {
     Equipment,
@@ -92,6 +94,7 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
     Skill,
   } = api.core;
   const { loadTranscripts, registerQuest, refreshQuestList, startTranscript } = require("../QuestRuntime");
+  const { talkMaySetOff } = require("../../world/LastClick");
   const { createQuestScenes } = require("../QuestScenes");
 
   const PAGE = "Land of the Goblins";
@@ -886,7 +889,7 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
       else Scenes.fade(player, true);
       Scenes.later(player, land - 1, () => {
         Scenes.controls(player, false);
-        if (!onStairs()) {
+        if (died(player) || !onStairs()) {
           Scenes.closeFade(player);
           return;
         }
@@ -1557,11 +1560,13 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
       return;
     }
     if (stepId === TELEPORT_TO_CAVE_ACTION_ID) {
+      if (!talkMaySetOff(event)) return;
       event.handled = true;
       oldakTrip(player, true);
       return;
     }
     if (stepId === PAID_TELEPORT_ACTION_ID) {
+      if (!talkMaySetOff(event)) return;
       event.handled = true;
       payForTrip(player);
       return;

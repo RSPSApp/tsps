@@ -314,23 +314,27 @@ function blockGhostAttacks(event) {
   if (event.target?.isPlayer?.() && isGhost(event.target)) event.allow = false;
 }
 
-/** Damage taken (for the scoreboard) and Deadly Prayers draining a fifth of each hit. */
-function afterPlayerHit(event) {
-  const { attacker, target, hit } = event;
+/**
+ * "combat:damage-applied": damage taken (for the scoreboard), and Deadly Prayers draining a fifth of each of the raid's hits.
+ *
+ * Live's two counters go up by the hitpoints lost, whatever took them: 868 of 1,037 rises in 227/01753, 01757, 01844 and
+ * 00554 match to the point, and the rest share their tick with food, a bite or regeneration. The drain is a fifth of the
+ * splat, rounded down, also from what has no attacker: 47 costs 9 (01753 tick 6823), 25 costs 5 (6512), 50 costs 10 (2131).
+ * Poison counts but drains nothing (its 6s every 30 ticks, 01753 ticks 4512 to 4632).
+ */
+function damageTaken({ target, hit }) {
   const player = target?.isPlayer?.() ? target : null;
   if (!player) return;
   const raid = Raid.raidOf(player);
   if (!raid?.roomFor(player)) return;
-  const damage = hit.getTotalDamage?.() ?? 0;
+  const damage = hit.getHealthLost();
   const member = raid.member(player);
   member.damageTaken += damage;
   member.roomDamageTaken += damage;
-  if (damage > 0) {
-    const sender = player.getPacketSender();
-    sender.sendVarbit(Shared.VARBIT.DAMAGE_TAKEN, Math.min(MAX_DAMAGE_VARBIT, member.damageTaken));
-    sender.sendVarbit(Shared.VARBIT.DAMAGE_TAKEN_CURRENT, Math.min(MAX_DAMAGE_VARBIT, member.roomDamageTaken));
-  }
-  if (damage > 0 && attacker && attacker !== player && raid.settings.isActive("DEADLY_PRAYERS")) {
+  const sender = player.getPacketSender();
+  sender.sendVarbit(Shared.VARBIT.DAMAGE_TAKEN, Math.min(MAX_DAMAGE_VARBIT, member.damageTaken));
+  sender.sendVarbit(Shared.VARBIT.DAMAGE_TAKEN_CURRENT, Math.min(MAX_DAMAGE_VARBIT, member.roomDamageTaken));
+  if ((hit.__toaRoom || hit.getSource?.()?.isNpc?.()) && raid.settings.isActive("DEADLY_PRAYERS")) {
     const { Skill } = Shared.core();
     player.getSkillManager().decreaseCurrentLevel(Skill.PRAYER, Math.floor(damage / 5), 0);
   }
@@ -461,7 +465,7 @@ module.exports = function registerTombsRaid(api) {
   // A mark outlives no session: a logout waits for the death it belongs to.
   api.onPlayerLogout(({ player }) => Raid.tombsDeaths.delete(player));
   api.onPlayerDealtDamage(trackDamage);
-  api.onCombatHitResolved(afterPlayerHit);
+  api.onCustomEvent("combat:damage-applied", damageTaken);
   Raid.onRaidArea("canAttack", blockScriptedNpcs);
   Raid.onRaidArea("canAttack", blockGhostAttacks);
   api.onSpellCast(standardUtilitySpells);

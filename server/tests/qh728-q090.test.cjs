@@ -306,7 +306,7 @@ test('fresh stage 0 follows every mandatory helper leg and completes on wire 13'
   assert.equal(wireValue(p), 6, 'Conrad only shows at 6');
 
   const conrad = { animations: [], said: [], performAnimation: animation => conrad.animations.push(animation.getId()), forceChat: text => conrad.said.push(text) };
-  const kill = { player: p, npc: conrad, npcId: core.NpcIdentifiers.CONRAD_KING, stepId: '29NrrK', handled: false };
+  const kill = { player: p, npc: conrad, npcId: core.NpcIdentifiers.CONRAD_KING, stepId: 'We79QI', handled: false };
   h.events['npc-dialogue:action'].forEach(handler => handler(kill));
   assert.deepEqual(kill.box, { statement: true, holdTicks: 5 }, 'the box holds its continue for five ticks');
   assert.equal(h.quest.getStage(p), 5, 'Conrad is not dead as the box opens');

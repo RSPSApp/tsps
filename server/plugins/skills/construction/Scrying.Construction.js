@@ -98,12 +98,14 @@ function scry(event) {
  */
 function look(player, house, name, destination, entrance = false) {
   if (House.houseFor(player) !== house || house.buildingMode) return;
+  // A teleport or a death holds the player already, and lets go of them during the view.
+  if (player.isTeleportingReturn() || player.getHitpoints() <= 0) return;
   if (Wilderness.isInLocation(destination)) return player.sendMessage(adventurers(player, destination));
   const at = player.getLocation();
   const position = house.getRoomPositionAt({ x: at.getX(), y: at.getY(), z: at.getZ() });
   const corner = house.roomCorner(position);
   const tile = destination.clone ? destination.clone() : new Location(destination.getX(), destination.getY(), destination.getZ());
-  const back = { owner: house.owner.getUsername(), own: house.owner === player, position, dx: at.getX() - corner.getX(), dy: at.getY() - corner.getY(), exit: Estate.houseExit(house.save), houseLocation: Estate.houseLocation(house.save).id, tile, entrance: !!entrance, untargetable: player.isUntargetable() };
+  const back = { owner: house.owner.getUsername(), own: house.owner === player, position, dx: at.getX() - corner.getX(), dy: at.getY() - corner.getY(), exit: Estate.houseExit(house.save), houseLocation: Estate.houseLocation(house.save).id, tile, entrance: !!entrance };
   scrying.set(player, back);
   house.exitHouse(player, tile.clone());
   player.getMovementQueue().setBlockMovement(true).reset();
@@ -120,30 +122,33 @@ function look(player, house, name, destination, entrance = false) {
 }
 
 /** The view is over, wherever the player goes from it: nothing of it stays on them. */
-function letGo(player, back) {
+function letGo(player) {
   player.getMovementQueue().setBlockMovement(false);
-  player.setUntargetable(back.untargetable);
+  player.setUntargetable(false);
   player.getPacketSender().closeSubInterface(OVERLAY_ATMOSPHERE_UID);
   player.getPacketSender().sendInterfaceRemoval();
   reopenSideTabs(player);
 }
 
 /**
- * Back to the pool: the owner's own house loads again; a guest visits the owner again if they can.
+ * Back to the pool: the owner's own house loads again; a guest visits the owner again if they can. One moved from the
+ * viewed tile by something else stays where they were put.
  * Continuing the view first says how many players are there.
  */
 function comeBack(player, continued = false) {
   const back = scrying.get(player);
   if (!back || !player.isRegistered()) return;
   scrying.delete(player);
+  if (!player.getLocation().equals(back.tile)) return letGo(player);
   if (continued) player.sendMessage(adventurers(player, back.tile));
-  letGo(player, back);
+  letGo(player);
   if (back.own) House.enterHouse(player, false);
   else House.visitHouse(player, back.owner, back.houseLocation);
   const house = House.houseFor(player);
   if (!house) return player.moveTo(back.exit);
   TaskManager.submit(new CountdownTask(player, 1, () => {
-    if (House.houseFor(player) !== house) return;
+    const now = player.getLocation();
+    if (House.houseFor(player) !== house || !house.getRoomPositionAt({ x: now.getX(), y: now.getY(), z: now.getZ() })) return;
     if (back.entrance) return player.moveTo(house.getEntryLocation());
     if (!house.getRoom(back.position)) return;
     const corner = house.roomCorner(back.position);
@@ -157,7 +162,7 @@ function loggedOut({ player }) {
   if (!back) return;
   scrying.delete(player);
   player.moveTo(back.exit);
-  letGo(player, back);
+  letGo(player);
 }
 
 /** Poison can kill mid-scry: they die in the house they look from (or at its portal), by its rules. */
@@ -170,7 +175,7 @@ function processView({ player }) {
   const back = scrying.get(player);
   if (!back || player.getLocation().equals(back.tile)) return;
   scrying.delete(player);
-  letGo(player, back);
+  letGo(player);
 }
 
 function shutdown() {

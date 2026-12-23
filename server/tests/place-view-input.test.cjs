@@ -232,6 +232,19 @@ test('every way out of a view ends it', async (t) => {
     ticks(55);
     assert.deepEqual(tileOf(f.p.getLocation()), [3222, 3218, 0]); free(f);
   });
+  await t.test('moved elsewhere as its time runs out', (st) => {
+    const f = viewer(st); look(f); ticks(49);
+    f.p.moveTo(new core.Location(3222, 3218, 0));
+    ticks(5);
+    assert.deepEqual(tileOf(f.p.getLocation()), [3222, 3218, 0]); free(f);
+  });
+  await t.test('moved elsewhere on the tick they come back', async (st) => {
+    const f = viewer(st); look(f); ticks(2);
+    await send(f, { type: 'dialogue_continue', widgetId: (229 << 16) | 2, childIndex: -1 });
+    f.p.moveTo(new core.Location(3222, 3218, 0));
+    ticks(5);
+    assert.deepEqual(tileOf(f.p.getLocation()), [3222, 3218, 0]); free(f);
+  });
   await t.test('the owner leaves while a guest looks', (st) => {
     const owner = viewer(st), guest = connect(st, exit);
     House.visitHouse(guest.p, owner.p.getUsername(), null);
@@ -259,6 +272,16 @@ test('looking into a mirror takes no clicks either', async (t) => {
   ticks(22);
   await send(f, click);
   assert.deepEqual(reached, ['object_option'], 'until it is over');
+});
+
+test('a mirror does not hold a player who is teleporting', (t) => {
+  const f = connect(t, [3215, 2954, 0]);
+  const createMirrors = require('../plugins/quests/dt1/Mirrors.DesertTreasureI');
+  const mirrors = createMirrors(PM.createApi('place-view-input-test'), { quest: { getStage: () => 10 }, stageMirrors: 10 });
+  core.TeleportHandler.teleport(f.p, new core.Location(3222, 3218, 0), core.TeleportType.NORMAL, false);
+  assert.equal(mirrors.lookIntoMirror({ player: f.p, objectId: core.ObjectIdentifiers.MYSTICAL_MIRROR }), true);
+  ticks(25);
+  assert.deepEqual(tileOf(f.p.getLocation()), [3222, 3218, 0]); free(f);
 });
 
 test('a server stop saves a viewing player at the house\'s portal', (t) => {

@@ -4,16 +4,28 @@ const QUEST_STAGE_ATTRIBUTE = "quest.hand_in_the_sand.stage";
 const INTRO_SEEN_ATTRIBUTE = "ardougne-bert-sand:intro-seen";
 const LAST_DELIVERY_ATTRIBUTE = "ardougne-bert-sand:last-delivery";
 const ENABLED_ATTRIBUTE = "ardougne-bert-sand:enabled";
+const NOTIFY_ATTRIBUTE = "ardougne-bert-sand:notify";
 const QUEST_COMPLETE_STAGE = 160;
 const SAND_AMOUNT = 84;
 const BANK_SPACE_CONDITION_ID = "C_Ed6h";
 const INTRO_MESSAGE_ID = "Z7jI9d";
+/** Bert's two elite-only options, which share one condition text. */
+const NOTIFY_OFF_OPTION_ID = "_yOZjP";
+const NOTIFY_ON_OPTION_ID = "qZPiUv";
+/** 398 rsprox recordings, all of players with the elite diary (227/242 t6, 236/3952 t79). */
+const DELIVERED_MESSAGE = `<col=dc143c>Bert has delivered ${SAND_AMOUNT} buckets of sand to your bank.</col>`;
 const INTRO_VARIANT = "after-the-hand-in-the-sand";
 const DAILY_VARIANT = "subsequent-times-following-completion-of-the-hand-in-the-sand";
 const DISABLED_VARIANT = "subsequent-times-following-completion-of-the-hand-in-the-sand-if-sand-deliveries-are-disabled";
 
 function isComplete(player) {
   return Number(player?.getAttribute?.(QUEST_STAGE_ATTRIBUTE)) >= QUEST_COMPLETE_STAGE;
+}
+
+function hasEliteDiary(api, player) {
+  const query = { player, diary: DIARY, tier: "elite", complete: false };
+  api.emitCustomEvent("diary:is-complete", query);
+  return query.complete === true;
 }
 
 function isUltimateIronman(api, player) {
@@ -24,6 +36,8 @@ function isUltimateIronman(api, player) {
 
 function bankTabs(api, player) {
   const excluded = api.core.Bank.BANK_SEARCH_TAB_INDEX;
+  // Tabs are made on first use, so a bank never opened has none: the main tab is where the sand goes.
+  player.getBank?.(0);
   return (player.getBanks?.() ?? []).filter((bank, tab) => bank && tab !== excluded);
 }
 
@@ -53,8 +67,11 @@ function onDialogueVariant(api, event) {
   return selectVariant(event, api);
 }
 
-function onDialogueCondition(api, now, { player, text }) {
+function onDialogueCondition(api, now, { player, text, stepId }) {
   if (!isComplete(player) || typeof text !== "string") return null;
+  // The Wiki lists both; the one that would change nothing is left out.
+  if (stepId === NOTIFY_OFF_OPTION_ID) return hasEliteDiary(api, player) && player.getAttribute(NOTIFY_ATTRIBUTE) !== false;
+  if (stepId === NOTIFY_ON_OPTION_ID) return hasEliteDiary(api, player) && player.getAttribute(NOTIFY_ATTRIBUTE) === false;
   if (text.includes("no space for the sand in their bank, or is an Ultimate Ironman")) {
     return !hasDeliverySpace(api, player);
   }
@@ -82,6 +99,8 @@ function onDialogueLine(api, { player, npcId, text }) {
   if (npcId !== api.core.NpcIdentifiers.BERT && npcId !== api.core.NpcIdentifiers.BERT_2) return;
   if (text === "I no longer want sand deliveries.") player.setAttribute(ENABLED_ATTRIBUTE, false);
   if (text === "I'd like daily sand deliveries again.") player.setAttribute(ENABLED_ATTRIBUTE, true);
+  if (text === "Please don't notify me when you deliver sand.") player.setAttribute(NOTIFY_ATTRIBUTE, false);
+  if (text === "Can you notify me when you deliver sand?") player.setAttribute(NOTIFY_ATTRIBUTE, true);
 }
 
 function sandOption(api, now, { player, npcId }) {
@@ -99,11 +118,19 @@ function sandOption(api, now, { player, npcId }) {
   return true;
 }
 
+/** Wiki (Bert): with the elite Ardougne Diary he sends the day's sand by himself when the player logs in. */
+function onLogin(api, now, { player }) {
+  if (!isComplete(player) || !hasEliteDiary(api, player) || !payClaim(api, player, now)) return;
+  if (player.getAttribute(NOTIFY_ATTRIBUTE) !== false) player.sendMessage(DELIVERED_MESSAGE);
+}
+
 function register(api, options = {}) {
   api.persistAttribute(INTRO_SEEN_ATTRIBUTE, false);
   api.persistAttribute(LAST_DELIVERY_ATTRIBUTE);
   api.persistAttribute(ENABLED_ATTRIBUTE, true);
+  api.persistAttribute(NOTIFY_ATTRIBUTE, true);
 
+  api.onPlayerLogin(onLogin.bind(null, api, options.now));
   api.onNpcDialogueVariant(onDialogueVariant.bind(null, api));
   api.onNpcDialogueCondition(onDialogueCondition.bind(null, api, options.now));
   api.onCustomEvent("npc-dialogue:condition", onDialogueConditionEvent.bind(null, api, options.now));

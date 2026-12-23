@@ -1080,7 +1080,7 @@ export class ClientConnection {
           if (this.player) {
             const target = packet.target;
             if (target.kind === "inventory") {
-              UseItemPacketListener.itemOnItem(this.player, packet.slot, target.slot);
+              UseItemPacketListener.itemOnItem(this.player, packet.slot, target.slot, packet.itemId, target.itemId);
             } else if (target.kind === "npc") {
               UseItemPacketListener.itemOnNpc(this.player, 3214, target.id, packet.itemId, packet.slot);
             } else if (target.kind === "player") {

@@ -2485,6 +2485,7 @@ module.exports = function registerTheFremennikExilesQuest(api) {
     const hasSigil = pair.has(V_SIGIL_E_ITEM) || pair.has(V_SIGIL_ITEM);
     const hasShield = [...FREMENNIK_SHIELD_ITEMS].some((id) => pair.has(id));
     if (!hasSigil || !hasShield) return;
+    event.handled = true;
     if (!hasItem(player, GLASSBLOWING_PIPE_ITEM)) {
       player.sendMessage("You need a glassblowing pipe to work the lunar glass.");
       return;
@@ -2497,7 +2498,6 @@ module.exports = function registerTheFremennikExilesQuest(api) {
       player.sendMessage("The V sigil must be enchanted first.");
       return;
     }
-    event.handled = true;
     startTranscript(api, player, BABA_YAGA, PAGE, "making-v-s-shield-making-the-shield-using-the-items-on-each-other");
   }
 

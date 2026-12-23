@@ -34,8 +34,7 @@ function hasIngredients(inventory, recipe) {
 /**
  * Whether the player holds every tool the recipe needs but keeps (the Wiki's recipe "tools":
  * a knife to chop into a bowl), carried or, for a row's `wornTools`, worn (Tuna and corn: "with a
- * Fletching knife equipped"). Without it the event is left unhandled, so the pair does nothing,
- * as any unhandled item pair does (item-on-item has no fallback line).
+ * Fletching knife equipped"). Without it the event is left unhandled: "Nothing interesting happens."
  */
 function hasTools(player, recipe) {
   const inventory = player.getInventory();

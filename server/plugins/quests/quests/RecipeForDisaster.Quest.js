@@ -2826,12 +2826,12 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     }
     const shaker = ItemIdentifiers.COCKTAIL_SHAKER;
     if (![usedItemId, usedWithItemId].includes(shaker)) return;
+    event.handled = true;
     const ingredients = [ItemIdentifiers.PINEAPPLE_CHUNKS, ItemIdentifiers.LEMON_SLICES, ItemIdentifiers.ORANGE_SLICES];
     if (!ingredients.every((id) => has(player, id)) || !hasSpace(player)) {
       player.sendMessage("You need a cocktail shaker, pineapple, lemon and orange slices to make a fruit blast.");
       return;
     }
-    event.handled = true;
     for (const id of ingredients) player.getInventory().deleteNumber(id, 1);
     player.getInventory().adds(ItemIdentifiers.FRUIT_BLAST, 1);
     player.sendMessage("You shake the ingredients together to make a fruit blast.");

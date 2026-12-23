@@ -2354,12 +2354,12 @@ module.exports = function registerAKingdomDividedQuest(api) {
     if (!pair.includes(VOLCANIC_SULPHUR_ITEM_ID)) return;
     const potionId = pair.find((id) => DEFENCE_POTION_IDS.includes(id));
     if (potionId === undefined) return;
+    event.handled = true;
     const doses = DEFENCE_POTION_IDS.indexOf(potionId); // 0 = (4) ... 3 = (1)
     if (doses > 1) {
       player.sendMessage("The potion needs at least 3 doses.");
       return;
     }
-    event.handled = true;
     take(player, VOLCANIC_SULPHUR_ITEM_ID, 1);
     take(player, potionId, 1);
     give(player, SULPHUR_POTION_ITEM_ID, 1, "You mix the volcanic sulphur into the defence potion.");

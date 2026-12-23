@@ -207,7 +207,7 @@ function createItems(api, common) {
     const { player, usedItemId, usedWithItemId } = event;
     const stingId = DARTS[usedItemId] ? usedItemId : DARTS[usedWithItemId] ? usedWithItemId : null;
     const featherId = stingId === usedItemId ? usedWithItemId : usedItemId;
-    // A feather on a made dart is no recipe: live's generic answer (2106), which item-on-item has no default for.
+    // A feather on a made dart is no recipe: live's generic answer (2106).
     const made = [ITEM.DART, ITEM.KILLER_DART];
     if (made.includes(usedItemId) && FEATHERS.has(usedWithItemId) || made.includes(usedWithItemId) && FEATHERS.has(usedItemId)) {
       event.handled = true;

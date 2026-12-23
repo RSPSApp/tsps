@@ -2789,11 +2789,16 @@ module.exports = function registerDragonSlayerII(api) {
   function makeInertLocatorOrb({ player: p, usedItemId, usedWithItemId }) {
     const pair = [usedItemId, usedWithItemId];
     if (stage(p) < S.KEYS || stage(p) > S.FORGE || (Number(p.getAttribute(ATTR_MORYTANIA)) || 0) < 4 || !pair.includes(I.GLASSBLOWING_PIPE) || !pair.includes(I.DRAGONSTONE)) return false;
-    if (!has(p, I.CHISEL)) return p.sendMessage("You need a chisel to cut the dragonstone.");
-    if (!has(p, I.MOLTEN_GLASS, 2)) return p.sendMessage("You need two molten glass to make a locator orb.");
+    if (!has(p, I.CHISEL)) { p.sendMessage("You need a chisel to cut the dragonstone."); return true; }
+    if (!has(p, I.MOLTEN_GLASS, 2)) { p.sendMessage("You need two molten glass to make a locator orb."); return true; }
     remove(p, I.DRAGONSTONE); remove(p, I.MOLTEN_GLASS, 2); give(p, I.INERT_LOCATOR_ORB);
     p.sendMessage("You use the pipe and molten glass to encase the dragonstone in an inert locator orb.");
     return true;
+  }
+  function useItemOnItem(event) {
+    const handled = itemOnItem(event) || makeInertLocatorOrb(event);
+    if (handled === true) event.handled = true;
+    return handled;
   }
   function finishLocatorOrb({ player: p, npcId }) {
     if (stage(p) < S.KEYS || stage(p) > S.FORGE || !has(p, I.INERT_LOCATOR_ORB)) return;
@@ -3038,8 +3043,7 @@ module.exports = function registerDragonSlayerII(api) {
   api.onItemOnObject(placeCryptBust, { noted: false });
   api.onNpcHitModify(protectForgeHead);
   api.onCustomEvent("magic:hit-effects", kindleDragonForge);
-  api.onItemOnItem(itemOnItem);
-  api.onItemOnItem(makeInertLocatorOrb);
+  api.onItemOnItem(useItemOnItem);
   api.onItemAction("Locator orb", { Feel: feelLocatorOrb });
   api.onItemAction("Aivas' diary", { Read: readAivasDiary });
   api.onItemAction("Ancient diary", { Read: readAncientDiary });

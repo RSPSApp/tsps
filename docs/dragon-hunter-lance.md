@@ -36,9 +36,6 @@ Creating the Dragon hunter lance from the Alchemical Hydra's claw. The code is
 
 - Only the claw-on-hasta order is captured. With the hasta used on the claw the lance still goes
   in the claw's slot (ours).
-- Live answers the claw on another spear with "Nothing interesting happens."; ours says nothing,
-  because the core has no fallback message for an unhandled item-on-item use (any pair, not just
-  this one). That fallback is a separate engine change.
 - Live keeps the menu up after Proceed until the success box replaces it one tick later. Ours
   closes it on the click, so the chatbox is empty for that tick, because `MultiChatboxPrompt` always
   closes before it runs an option's callback.

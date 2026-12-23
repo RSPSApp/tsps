@@ -1181,16 +1181,15 @@ module.exports = function registerTouristTrapQuest(api) {
     const isFeather = itemId === FEATHER_ITEM_ID || otherItemId === FEATHER_ITEM_ID;
     const isTip = itemId === PROTOTYPE_DART_TIP_ITEM_ID || otherItemId === PROTOTYPE_DART_TIP_ITEM_ID;
     if (!isFeather || !isTip) return;
+    event.handled = true;
     if (!held(player, FEATHER_ITEM_ID, FEATHERS_REQUIRED)) {
       player.sendMessage("You need 10 feathers to fletch the prototype dart.");
       return;
     }
     if (skillLevel(player, Skill.FLETCHING) < 10) {
-      event.handled = true;
       player.sendMessage("You need a Fletching level of 10 to attach the feathers.");
       return;
     }
-    event.handled = true;
     player.getInventory().deleteNumber(FEATHER_ITEM_ID, FEATHERS_REQUIRED);
     if (!succeeds(DART_CHANCE, skillLevel(player, Skill.FLETCHING))) {
       // Not recorded. The Wiki's guide has "30-50+" feathers brought at low Fletching, so a failure spends the ten.

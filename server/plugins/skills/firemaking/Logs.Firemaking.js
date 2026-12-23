@@ -835,15 +835,9 @@ function handleItemOnItem(event, activeSessions) {
     return;
   }
 
-  const started = startFiremakingAttempt(
-    player,
-    log,
-    { mode: SESSION_MODE.INVENTORY, bow, bowId },
-    activeSessions
-  );
-  if (started) {
-    event.handled = true;
-  }
+  // A refusal (the level, a blocked tile) says why itself.
+  event.handled = true;
+  startFiremakingAttempt(player, log, { mode: SESSION_MODE.INVENTORY, bow, bowId }, activeSessions);
 }
 
 function handleItemOnGroundItem(event, activeSessions) {

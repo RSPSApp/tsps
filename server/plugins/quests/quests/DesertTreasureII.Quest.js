@@ -5435,6 +5435,11 @@ module.exports = function registerDesertTreasureII(api) {
     }
     return false;
   }
+  function useItemOnItem(event) {
+    const handled = handleItemOnItem(event);
+    if (handled === true) event.handled = true;
+    return handled;
+  }
   function handleObjectInteraction(event) {
     const handled = handleObject(event);
     if (handled === true) event.handled = true;
@@ -7581,7 +7586,7 @@ module.exports = function registerDesertTreasureII(api) {
   api.onObjectRoute(routeSucellusVat);
   api.onObjectInteraction("Strange Pool", { "Drink-from": drinkLassarPool });
   api.onItemOnObject(handleItemOnObject, { noted: false });
-  api.onItemOnItem(handleItemOnItem, { noted: false });
+  api.onItemOnItem(useItemOnItem, { noted: false });
   api.onItemAction(handleItemAction);
   api.onCanBankItem(preventBankingMedallions);
   api.onCustomEvent("player:widget-action", onWidgetAction);

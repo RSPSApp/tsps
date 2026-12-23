@@ -92,7 +92,7 @@ test("as on main: red, green and pink dye on brown mail, and blue dye on pink ma
     await use(f, 2, 5);
     const what = `${colour} dye on ${from} mail`;
     assert.deepEqual(held(f), slots, what);
-    assert.deepEqual(f.messages, [], what);
+    assert.deepEqual(f.messages.map(({ text }) => text), ["Nothing interesting happens."], what);
     assert.deepEqual(sounds(f), [], what);
   }
 });

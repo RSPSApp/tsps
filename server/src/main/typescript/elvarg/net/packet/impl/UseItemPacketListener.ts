@@ -10,7 +10,17 @@ export class UseItemPacketListener {
     return itemIds.every((itemId) => PluginManager.emitCanUseItem(player, itemId, "use") !== false);
   }
 
-  public static itemOnItem(player: any, usedItemSlot: number, usedWithSlot: number): void {
+  /**
+   * The ids are what the client saw in the two slots. When either slot holds something else by the time the click is
+   * handled (the item was used up or moved in between), the click is dropped, as an item on an object is.
+   */
+  public static itemOnItem(
+    player: any,
+    usedItemSlot: number,
+    usedWithSlot: number,
+    usedItemId?: number,
+    usedWithItemId?: number
+  ): void {
     if (
       usedWithSlot < 0 ||
       usedItemSlot < 0 ||
@@ -22,19 +32,21 @@ export class UseItemPacketListener {
 
     const usedItem = player.getInventory().getItems()[usedItemSlot];
     const usedWithItem = player.getInventory().getItems()[usedWithSlot];
-    if (!usedItem || !usedWithItem || !this.canUse(player, usedItem.getId(), usedWithItem.getId())) {
-      return;
-    }
+    // An item used on its own slot is dropped by live, chop and all (rsprox local 1000464, tick 474).
+    if (usedItemSlot === usedWithSlot) return;
+    if (!(usedItem?.getId() >= 0) || !(usedWithItem?.getId() >= 0)) return;
+    if (usedItemId !== undefined && usedItem.getId() !== usedItemId) return;
+    if (usedWithItemId !== undefined && usedWithItem.getId() !== usedWithItemId) return;
+    if (!this.canUse(player, usedItem.getId(), usedWithItem.getId())) return;
 
     // Using one inventory item on another is an inventory item interaction, so it is a hard
     // interruption like the item options (osrs-docs: Entity Interactions - Interruptions): a chop,
     // a fishing spot or a queued walk-to ends before the use starts its own action (rsprox
     // captures: local 1000464 ticks 1057, 1278, 7250, logs used on a banker's note mid-chop, no
-    // log follows and the player clicks the tree again; 83, 86, 89, a knife on logs mid-chop). An
-    // item used on its own slot is dropped by live, chop and all (local 1000464, tick 474).
-    if (usedItemSlot !== usedWithSlot) player.clearPendingAction?.();
+    // log follows and the player clicks the tree again; 83, 86, 89, a knife on logs mid-chop).
+    player.clearPendingAction?.();
 
-    PluginManager.emitItemOnItem({
+    const handled = PluginManager.emitItemOnItem({
       player,
       usedItem,
       usedItemId: usedItem.getId(),
@@ -44,6 +56,9 @@ export class UseItemPacketListener {
       usedWithItemSlot: usedWithSlot,
       handled: false,
     });
+
+    // rsprox 269 tick 7952, 543 tick 1056, 712 tick 2117, 2783 tick 172, 3342 tick 4024.
+    if (!handled) player.sendMessage("Nothing interesting happens.");
   }
 
   public static itemOnObject(

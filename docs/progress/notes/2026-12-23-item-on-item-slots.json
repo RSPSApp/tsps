@@ -1,0 +1,8 @@
+{
+  "item": "Economy, trading & banking/Inventory & equipment",
+  "note": "2026-12-23, branch fix/item-on-item-slots: one inventory item used on another is dropped when either slot no longer holds the item clicked, as a use on an object, an NPC or a player already was, and a pair no content answers gets \"Nothing interesting happens.\" (rsprox 269 tick 7952, 543 tick 1056, 712 tick 2117, 2783 tick 172, 3342 tick 4024). Seven handlers that answered without marking the use as handled now do. Verified by server/tests/item-on-item-slots.test.cjs and a server run over the agent MCP; no rendered client. Task statuses unchanged.",
+  "implementedIn": [
+    "server/src/main/typescript/elvarg/net/packet/impl/UseItemPacketListener.ts",
+    "server/tests/item-on-item-slots.test.cjs"
+  ]
+}

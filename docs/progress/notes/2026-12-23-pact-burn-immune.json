@@ -1,0 +1,4 @@
+{
+  "item": "Leagues/Demonic Pacts",
+  "note": "2026-12-23, branch fix/moons-burn-immune: The fire spells' burn no longer takes hold of a monster that is immune to Burning claws' burn, the burn it copies: the Moons of Peril, TzKal-Zuk, the Slug Prince, the Gemstone Crab, the Mad Angel, Cerberus, the red Alchemical Hydra and the sea creatures but for the birds (Wiki, Burn: monsters immune to strong or normal burns). The bounce is unchanged. That the pact's burn is a normal one is ours. Verified by server/tests/league-pacts-magic.test.cjs. Task statuses unchanged."
+}

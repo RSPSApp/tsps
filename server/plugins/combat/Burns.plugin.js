@@ -8,13 +8,21 @@ let core;
 let pluginApi;
 let burnMethod;
 
+/** The monsters no one else answers for. */
+function burnImmune(query) {
+  const npc = query.target;
+  const name = String(npc.getCurrentDefinition().getName()).toLowerCase();
+  if (STRONG_IMMUNE.has(name)) query.immune = true;
+  else if (query.severity === "normal" && (name === "cerberus" || npc.getId() === core.NpcIdentifiers.ALCHEMICAL_HYDRA_6)) query.immune = true; // Red Alchemical Hydra.
+}
+
+/**
+ * "combat:burn-immune" { target, severity, immune }: whether a burn takes no hold of this NPC. Asked here, and by anything
+ * that burns on its own (the Demonic Pacts' fire spells); answered above and by the monster's own plugin (the Moons, sea creatures).
+ */
 function immune(target, severity) {
   if (!target.isNpc() || severity === "incendiary") return false;
-  const npc = target.getAsNpc();
-  const name = String(npc.getCurrentDefinition().getName()).toLowerCase();
-  if (STRONG_IMMUNE.has(name)) return true;
-  if (severity === "normal" && (name === "cerberus" || npc.getId() === core.NpcIdentifiers.ALCHEMICAL_HYDRA_6)) return true; // Red Alchemical Hydra.
-  const query = { target: npc, severity, immune: false };
+  const query = { target: target.getAsNpc(), severity, immune: false };
   pluginApi.emitCustomEvent("combat:burn-immune", query);
   return query.immune === true;
 }
@@ -144,6 +152,7 @@ module.exports = {
   members: true,
   register(api) {
     initializeBurnTracker(api);
+    api.onCustomEvent("combat:burn-immune", burnImmune);
     api.onCustomEvent("combat:burn", applyBurn);
     api.onCustomEvent("combat:burn-remaining", remainingBurn);
     api.onCustomEvent("combat:consume-burn", consumeBurn);

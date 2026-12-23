@@ -76,6 +76,8 @@ before(async () => {
   require("../plugins/combat/ElementalSpells.plugin").register(api);
   // A weapon's own spell (the Fang of the hound's Flames of Cerberus) and its own weakness handler.
   require("../plugins/items/FangOfTheHound.plugin").register(api);
+  // Which monsters a burn takes hold of.
+  require("../plugins/combat/Burns.plugin").register(api);
   Common = require("../plugins/modes/leaguepacts/Common.LeaguePacts");
 });
 
@@ -364,6 +366,21 @@ test("a landed fire spell burns and bounces: the spell itself hits two neighbour
   }
   assert.equal(queued.length, 2);
   ticks(4);
+});
+
+test("the fire spells' burn leaves a monster alone that Burning claws can't burn", () => {
+  const { pacts } = cast("fireburnimmune", "talent_fire_spell_burn_bounce");
+  pacts.getLocalNpcs = () => [];
+  const took = [core.NpcIdentifiers.CERBERUS, HILL_GIANT].map((id) => {
+    const target = new NPC(id, new Location(3200, 3200, 0));
+    target.isRegistered = () => true;
+    let damage = 0;
+    target.getCombat().getHitQueue().addPendingDamage = (hits) => { for (const hit of hits) damage += hit.getDamage(); };
+    hooks.onCombatHitResolved(landed(pacts, target, "FIRE_SURGE", 10));
+    ticks(4);
+    return damage;
+  });
+  assert.deepEqual(took, [0, 1], "Cerberus, a hill giant");
 });
 
 test("the bounce reaches the recorded offsets in a multi area, by the real attack rules (rsprox 4086)", (t) => {

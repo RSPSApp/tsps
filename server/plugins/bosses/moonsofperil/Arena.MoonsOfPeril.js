@@ -254,6 +254,11 @@ function hurtMoon({ target, hit }) {
   fight.showHeadBar();
 }
 
+/** The Moons are immune to strong burns (Wiki, on each Moon). The one that fights has no name to go by. */
+function burnImmune(query) {
+  if (Cycle.arenaOfNpc(query.target)) query.immune = true;
+}
+
 // ------------------------------------------------------------------ logging in, dying
 
 /** A player saved inside an arena comes back in the antechamber. */
@@ -291,6 +296,7 @@ function attachArena(api) {
   api.onObjectRoute(approachStairs);
   api.onNpcHitModify(hitMoon);
   api.onCustomEvent("combat:locked-damage", hurtMoon);
+  api.onCustomEvent("combat:burn-immune", burnImmune);
   api.onPlayerLogin(recoverOnLogin);
   api.onPlayerLogin(Kill.resendKills);
   api.onPlayerDeath(endOnDeath);

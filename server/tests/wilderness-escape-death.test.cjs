@@ -858,7 +858,7 @@ test("an Ultimate Ironman's items lie there as before, and break as in a player'
 
 /** The Items Kept on Death screen as the client gets it, opened from the Worn Equipment tab. */
 const MARKERS = { 323: "kept", 367: "grave", 1991: "lost", 368: "deleted" };
-async function screen(f) {
+async function screen(f, toggles = []) {
   const { player, connection } = f.victim;
   const sent = {};
   const sender = player.getPacketSender();
@@ -875,6 +875,10 @@ async function screen(f) {
   const [groupId, childId] = [387, 5];
   await connection.dispatch([{ type: "widget_action", widgetId: (groupId << 16) | childId, groupId, childId, buttonNum: 1, opId: 1, slot: -1, itemId: -1 }]);
   connection.processTurnPackets();
+  for (const slot of toggles) {
+    await connection.dispatch([{ type: "dialogue_continue", widgetId: (4 << 16) | 12, childIndex: slot }]);
+    connection.processTurnPackets();
+  }
   Object.assign(sender, { sendInterfaceScript, sendString });
   assert.ok(sent.args, "the screen was sent");
   return {
@@ -951,4 +955,46 @@ test("the death is judged by where it began, and the next one by its own place",
   f.victim.player.getInventory().resetItems().addItem(new core.Item(I.ABYSSAL_WHIP, 1));
   f.victim.player.setSkullTimer(5000);
   assert.deepEqual(byMonster(f).grave, ["Abyssal whip"], "a later death elsewhere");
+});
+
+/** Destroyed by any death that does not protect them. */
+const DESTROYED = ["ENCHANTED_SYMBOL", "SHADOW_SWORD", "ANGER_SWORD", "ANGER_BATTLEAXE", "ANGER_MACE", "ANGER_SPEAR", "JAR_GENERATOR", "JUSTICIARS_HAND"];
+
+for (const mode of ["none", "ultimate"]) for (const [cause, toggles] of [["a monster", []], ["a player", [2, 3]]]) {
+  test(`the screen and a death to ${cause} agree on items with a rule of their own (mode ${mode})`, async (t) => {
+    const always = [I.BONECRUSHER, I.ASH_SANCTIFIER], head = 13447; // a fresh ensouled goblin head
+    const ids = [...DESTROYED.map((name) => I[name]), ...always, head, I.LOOT_KEY];
+    assert.ok(ids.every((id) => id > 0));
+    const f = await alone(t, { at: DEEP, give: (player) => ids.forEach((id) => player.getInventory().addItem(new core.Item(id, 1))) });
+    const { player } = f.victim;
+    player.setAttribute("ironman:mode", mode);
+    const { items } = await screen(f, toggles);
+    player.getPacketSender().sendInterfaceRemoval();
+    const pvp = cause === "a player", ultimate = mode === "ultimate";
+    const rest = (expected) => Object.fromEntries(expected.map(([id, marker]) => [nameOf(id), marker]));
+    assert.deepEqual(items, {
+      ...rest(DESTROYED.map((name) => [I[name], "deleted"])),
+      // Wiki, Ultimate Ironman Mode: "Cannot keep any items on death through any means".
+      ...rest(always.map((id) => [id, ultimate ? "lost" : "kept"])),
+      ...rest([[head, pvp || ultimate ? "lost" : "grave"], [I.LOOT_KEY, pvp ? "lost" : "deleted"]]),
+    });
+    if (pvp) f.killer = await enter(t, DEEP);
+    hit(pvp ? f.killer : goblin(DEEP), f.victim, 99);
+    const { held, grave } = settle(f);
+    const marked = (marker) => Object.keys(items).filter((name) => items[name] === marker).sort();
+    assert.deepEqual(held, marked("kept"));
+    assert.deepEqual(grave, marked("grave"));
+    // The key is not left there as a key.
+    assert.deepEqual(floor(f.killer.name).map((item) => nameOf(item.getId())).filter((name) => name !== "Bones").sort(),
+      marked("lost").filter((name) => name !== nameOf(I.LOOT_KEY)));
+  });
+}
+
+test("the enchanted symbol and the Shadow sword can be protected; a weapon of the rift's rack never is", async (t) => {
+  const give = (player) => ["ENCHANTED_SYMBOL", "SHADOW_SWORD", "ANGER_SWORD"].forEach((name) => carry(name)(player));
+  const f = await alone(t, { at: DEEP, skulled: false, give });
+  const { top, items } = await screen(f);
+  f.victim.player.getPacketSender().sendInterfaceRemoval();
+  assert.deepEqual([top, items], [[nameOf(I.ENCHANTED_SYMBOL), nameOf(I.SHADOW_SWORD)], { [nameOf(I.ANGER_SWORD)]: "deleted" }]);
+  assert.deepEqual(byMonster(f).held, top);
 });

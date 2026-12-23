@@ -1,8 +1,8 @@
 // Run after `yarn build`: node --test tests/recovery-rules.test.cjs
 // What a player recovers, and what they do not:
 //   - a Menaphite remedy restores Attack, Strength, Defence, Ranged and Magic, never Hitpoints;
-//   - every death cures disease and resets the imbued heart, the account's first grave death too, which Death's
-//     Office takes over ("handled") before any other onPlayerDeath hook;
+//   - every death cures disease and resets the imbued heart, the account's first grave death too, whose player
+//     stands up in Death's Office;
 //   - leaving a player-owned house, by any way, cures poison and venom (Wiki: Poison, Venom).
 // Every plugin loaded, players who logged in, their own clicks as client messages, real World ticks and deaths.
 process.env.DISABLE_PLAYER_BOTS = "1";
@@ -23,7 +23,7 @@ const { ObjectDefinition } = require("../dist/game/definition/ObjectDefinition")
 const LUMBRIDGE = [3205, 3225];
 const RIMMINGTON_PORTAL = [2954, 3224];
 const COMBAT = ["ATTACK", "STRENGTH", "DEFENCE", "RANGED", "MAGIC"];
-let core, I, House, Instance;
+let core, I, House, Instance, Office;
 let next = 0;
 
 before(async () => {
@@ -36,6 +36,7 @@ before(async () => {
   PM.emitServerStartup({});
   House = require("../plugins/skills/construction/House.Construction");
   Instance = require("../plugins/skills/construction/Instance.Construction");
+  Office = require("../plugins/areas/deathsoffice/Instance.DeathsOffice");
 });
 
 function channel() {
@@ -150,11 +151,8 @@ for (const first of [true, false]) {
   test(`${first ? "an account's first grave death, which sends it to Death's Office," : "a later grave death"} cures disease and resets the imbued heart`, async (t) => {
     const client = enter(t, LUMBRIDGE, { [I.IMBUED_HEART]: 1, [I.RUNE_PLATEBODY]: 1, [I.RUNE_PLATELEGS]: 1, [I.RUNE_KITESHIELD]: 1, [I.RUNE_SCIMITAR]: 1 });
     if (!first) PM.emitCustomEvent("gravestones:met-death", { player: client.player });
-    let taken = null;
-    const emit = PM.emitPlayerDeath.bind(PM);
-    t.mock.method(PM, "emitPlayerDeath", (event) => (taken = emit(event)));
     await dieIll(client);
-    assert.equal(taken, first, "only the first is taken over by Death's Office");
+    assert.equal(Office.inOffice(client.player), first, "only the first stands up in Death's Office");
     assert.equal(diseaseOf(client), 0, "no longer diseased");
     assert.equal(await heartReady(client), true, "the heart is ready");
   });

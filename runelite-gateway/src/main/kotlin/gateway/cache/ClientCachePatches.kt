@@ -45,8 +45,11 @@ object ClientCachePatches {
         }
     }
 
+    /** Tin to perfect gold (2924-2933), then lead and nickel ore, as `ORES` in Furnace.BlastFurnace.js. */
+    private val BELT_ORES = (2924..2933) + listOf(14917, 14918)
+
     /**
-     * The Blast Furnace belt ores (npcs 2924-2933, size 3) go out with height-sampling footprint 0
+     * The Blast Furnace belt ores ([BELT_ORES], all size 3) go out with height-sampling footprint 0
      * (NPC opcode 126, u16), so the official client takes their height from their centre tile only.
      * With the default footprint (0.4 * size * 128) its sampling reaches the bridge tile at
      * 1942,4967 beside the belt during the ore's first step, and the ore rises a storey until it
@@ -55,15 +58,13 @@ object ClientCachePatches {
      * nothing. This is a workaround until that is found. Appended before the definition's
      * terminating 0; the ores' definitions have no 126 of their own.
      */
-    private val beltOreFootprints = (BELT_ORE_FIRST..BELT_ORE_LAST).map { id ->
+    private val beltOreFootprints = BELT_ORES.map { id ->
         FilePatch.of(EnumTypes.CONFIG_ARCHIVE, NpcTypes.NPC_GROUP, id) { definition ->
             require(definition.last() == 0.toByte()) { "npc $id: definition doesn't end in opcode 0" }
             definition.copyOfRange(0, definition.size - 1) + byteArrayOf(FOOTPRINT_OPCODE.toByte(), 0, 0, 0)
         }
     }
 
-    private const val BELT_ORE_FIRST = 2924
-    private const val BELT_ORE_LAST = 2933
     private const val FOOTPRINT_OPCODE = 126
 
     /** Every world's patches; a league world's content data comes on top ([ServedCache]). */

@@ -11,7 +11,7 @@ class BeltOreFootprintTest {
     fun `belt ores end with footprint 0 before the terminator`() {
         val npcs = TestCache.cache.files(NpcTypes.CONFIG_ARCHIVE, NpcTypes.NPC_GROUP)
         val patches = ClientCachePatches.ALL.filter { it.archive == NpcTypes.CONFIG_ARCHIVE && it.group == NpcTypes.NPC_GROUP }
-        assertEquals((2924..2933).toList(), patches.map { it.file })
+        assertEquals((2924..2933) + listOf(14917, 14918), patches.map { it.file })
         for (patch in patches) {
             val original = npcs.getValue(patch.file)
             val patched = patch.change(original)

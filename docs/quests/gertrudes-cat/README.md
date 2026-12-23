@@ -114,12 +114,22 @@ wording the Wiki leaves out.
 The Gertrude plugin (`server/plugins/npcs/Gertrude.plugin.js`) sells them, after the Wiki's Gertrude
 page: 100 coins, a random colour unless the Ring of Charos(a) is worn (then the colour choice, and
 her "[Charm]" option is offered only then). "Yes please." and her right-click "Kitten" (quick buy)
-take the coins and hand the kitten over as the reward does: it follows (Transcript:Kitten's
-"Meeooow!", "Miaow!"), or goes into the backpack with a follower out, or under the player when that
-is full; "Gertrude gives you another kitten." is a message box. She refuses ("Aren't you still
+take the coins and hand the kitten over as the reward does: it follows, or goes into the backpack with
+a follower out, or under the player when that is full; "Gertrude gives you another kitten." is a message
+box. Three rsprox.com recordings show the talk (revision 243, normal worlds):
+`80cba5f127af4c4386b941ff3c5959b6` ticks 190-221, `e0026b105b1d48278e5baae56c8e26da` ticks 3933-3969
+and `6cbc34148cb44d7a987e99ce44e5965a` ticks 3009-3044. Before Ratcatchers she asks only "Is there
+anything I can do for you?"; once it is complete she first asks "Did you ever get to talk to those
+ratcatchers I told you about?" (rsprox.net 3219, revision 232, normal world, ticks 11516-11520, and its
+sale at ticks 12558-12576). The coins, the kitten and the box come on the click past "Thanks.", and the
+kitten says "Miaow!" once as it appears (Transcript:Kitten lists "Meeooow!" too; no recording has it
+here). A completed quick buy is in no public recording: its
+kitten does the same. She refuses ("Aren't you still
 raising...") while a kitten or normal cat (or hell-kitten, hellcat) follows or is in the backpack or
 a bank; a bank placeholder is no cat, and an overgrown cat doesn't count. The quick buy without
-coins: "I'll want 100 coins for a kitten.".
+coins: "I'll want 100 coins for a kitten." (3219 tick 12513, head `chatsad1`); while raising one, the
+refusal has the head of her talk (3219 tick 11695), which is inferred. Live also holds `busy` (12393)
+through the talk in the three rsprox.com recordings (`e0026b10` ticks 3934-3969); ours does not.
 
 ## The kitten's Interact menu
 
@@ -161,9 +171,6 @@ At the final hand-in an equipped Ring of Charos(a) still offers the server's kit
 ## Recorded differences
 
 - The fence's south approach starts from 3308,3491: this cache blocks the fence tile live walks onto.
-- Gertrude's Ratcatchers lines ("Did you ever get to talk to those ratcatchers...") still play after
-  the quest; the capture's account goes straight to "Is there anything I can do for you?". Whether
-  that depends on Ratcatchers' progress is not established.
 - Gertrude's chatheads name 7284 (`gertrude_quest`); live names the base 3500, whose varp-180
   transform that is (7284 and 7723 share its head models).
 - The kitten's feeding still words it differently: live sends "The kitten gobbles up the fish." with
@@ -174,8 +181,6 @@ At the final hand-in an equipped Ring of Charos(a) still offers the server's kit
   starts on the fence tile, which this cache blocks, so ours starts one tile south and keeps live's
   two-tile move with the climb over the fence (issue 6772).
 - No quest rating box (983) follows the scroll, as for every quest on this server.
-- The player's "Hello again." keeps the chathead animation another quest's capture recorded (chatneu1);
-  this capture has chathap1.
 
 ## Findings
 

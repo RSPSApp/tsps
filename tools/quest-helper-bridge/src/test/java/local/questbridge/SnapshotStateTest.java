@@ -117,6 +117,24 @@ class SnapshotStateTest {
     assertInstanceOf(net.runelite.api.events.GameObjectSpawned.class, snapshot.deltaEvents.get(1));
   }
 
+  /** A client's scene has no tile past its 104 by 104, so an object there is not in it. */
+  @Test
+  void anObjectOutsideTheSceneIsLeftOut() {
+    var state = BridgeTest.snapshot();
+    var snapshot = new SnapshotClient(state);
+    var next = state.deepCopy();
+    next.add(
+        "objects",
+        JsonParser.parseString(
+            "[{\"id\":100,\"x\":3206,\"y\":3214,\"plane\":0,\"type\":\"game\"},"
+                + "{\"id\":100,\"x\":" + (state.get("baseX").getAsInt() + 104) + ",\"y\":3214,\"plane\":0,\"type\":\"game\"},"
+                + "{\"id\":100,\"x\":" + (state.get("baseX").getAsInt() - 1) + ",\"y\":3214,\"plane\":0,\"type\":\"game\"}]"));
+    snapshot.update(next);
+    assertEquals(1, snapshot.deltaEvents.size());
+    snapshot.update(state.deepCopy());
+    assertEquals(1, snapshot.deltaEvents.size());
+  }
+
   @Test
   void despawnFallbackUsesEcsIdentityWithoutConfusingServerIndices() {
     var state = BridgeTest.snapshot();

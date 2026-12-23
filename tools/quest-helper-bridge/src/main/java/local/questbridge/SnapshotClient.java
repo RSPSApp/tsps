@@ -1039,7 +1039,7 @@ public final class SnapshotClient {
   }
 
   void addTileObject(JsonObject d) {
-    tile(d);
+    if (tile(d) == null) return; // past the scene's edge: a client has no tile there to hold it
     String type = d.has("type") ? d.get("type").getAsString() : "game";
     if (type.matches("[0-9]+")) {
       int shape = Integer.parseInt(type);

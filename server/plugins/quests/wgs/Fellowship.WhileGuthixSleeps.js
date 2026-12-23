@@ -1,4 +1,5 @@
 /** OSRS Wiki fellowship: mercenaries, spy, enriched seed, and seven heroes. */
+const {talkMaySetOff}=require('../../world/LastClick');
 module.exports=function registerFellowship({api,stage,advance,held,give,val,play,hit,strike,ATTRIBUTES}){
  const {Area,PrivateArea,Boundary,Location,HitDamage,HitMask,PrayerHandler,World}=api.core;
  const MERCENARIES_ATTRIBUTE='while-guthix-sleeps:mercenaries-defeated', RECRUITS_ATTRIBUTE='while-guthix-sleeps:recruits';
@@ -136,14 +137,15 @@ module.exports=function registerFellowship({api,stage,advance,held,give,val,play
   const i=RECRUIT_IDS.indexOf(e.npcId);
   if(i>=0&&text.startsWith(endings[i]))e.after=()=>{player.setAttribute(RECRUITS_ATTRIBUTE,val(player,RECRUITS_ATTRIBUTE)|(1<<i));sync(player);};
  }
- function action({player,stepId}){
+ function action(event){
+  const {player,stepId}=event;
   const s=stage(player);if(s<200||s>=400)return;
   if(stepId==='M-1iYQ'&&s===210){advance(player,220);mapChange({player});}
   if(stepId==='-nHiI-'&&s===220&&give(player,TELEORB))advance(player,230);
-  if(stepId==='uTUT10'&&!val(player,DRAYNOR_ATTRIBUTE)){player.setAttribute(DRAYNOR_ATTRIBUTE,1);player.moveTo(new Location(3093,3248,0));mapChange({player});}
+  if(stepId==='uTUT10'&&!val(player,DRAYNOR_ATTRIBUTE)&&talkMaySetOff(event)){player.setAttribute(DRAYNOR_ATTRIBUTE,1);player.moveTo(new Location(3093,3248,0));mapChange({player});}
   if(stepId==='IEZmjv'&&s===240){advance(player,250);mapChange({player});}
   if(stepId==='z_F_Aq'&&!val(player,FREE_SEED_ATTRIBUTE)&&give(player,SEED))player.setAttribute(FREE_SEED_ATTRIBUTE,1);
-  if(['PZqoXK','wgs-sarim-after-seed'].includes(stepId)&&!val(player,SARIM_ATTRIBUTE)){player.setAttribute(SARIM_ATTRIBUTE,1);player.moveTo(new Location(3013,3258,0));}
+  if(['PZqoXK','wgs-sarim-after-seed'].includes(stepId)&&!val(player,SARIM_ATTRIBUTE)&&talkMaySetOff(event)){player.setAttribute(SARIM_ATTRIBUTE,1);player.moveTo(new Location(3013,3258,0));}
   if(stepId==='1fOFAG'&&held(player,SEED)){player.getInventory().deleteNumber(SEED,1);player.setAttribute(SEED_ATTRIBUTE,1);sync(player);}
   if(stepId==='PilX__'&&player.getInventory().getAmount(COINS)>=20&&player.getInventory().getFreeSlots()){player.getInventory().deleteNumber(COINS,20);player.getInventory().adds(DYE,1);}
   if(stepId==='btLOw_'&&held(player,ENRICHED_HERB))give(player,SERUM);

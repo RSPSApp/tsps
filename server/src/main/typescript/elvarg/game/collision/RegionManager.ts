@@ -459,6 +459,48 @@ export class RegionManager {
         }
     }
 
+    /**
+     * Runs `remove`, which takes a spawned wall (an open door leaf) away, and restores the walls beside it. A tile
+     * edge has one flag however many walls are on it, so the leaf's removal clears the flag of a map wall it rests
+     * against, on its own tile or the next one. What still stands there gets back the flags that were set before
+     * the removal; no other flag is added.
+     */
+    public static keepWallsStanding(spawned: GameObject, remove: () => void): void {
+        const at = spawned.getLocation();
+        const area = spawned.getPrivateArea();
+        const [x, y, z] = [at.getX(), at.getY(), at.getZ()];
+        // A wall clips its own tile and the ones beside it, and so do the walls standing around it.
+        const before: number[] = [];
+        for (let dx = -2; dx <= 2; dx++) {
+            for (let dy = -2; dy <= 2; dy++) before.push(RegionManager.getClipping(x + dx, y + dy, z, area));
+        }
+        remove();
+        for (let dx = -1; dx <= 1; dx++) {
+            for (let dy = -1; dy <= 1; dy++) {
+                for (const wall of RegionManager.wallsStandingAt(x + dx, y + dy, z, area)) {
+                    if (wall === spawned) continue;
+                    RegionManager.addClippingFor(wall.getId(), x + dx, y + dy, z, wall.getType(), wall.getFace(), area);
+                }
+            }
+        }
+        let index = 0;
+        for (let dx = -2; dx <= 2; dx++) {
+            for (let dy = -2; dy <= 2; dy++) {
+                const added = RegionManager.getClipping(x + dx, y + dy, z, area) & ~before[index++];
+                if (added) RegionManager.removeClipping(x + dx, y + dy, z, added, area);
+            }
+        }
+    }
+
+    /** The walls of a tile in the shared world, or in an instance: without the map's own ones it has taken away. */
+    private static wallsStandingAt(x: number, y: number, z: number, area: PrivateArea | null): GameObject[] {
+        if (!area) return (MapObjects.mapObjects.get(MapObjects.getHash(x, y, z)) ?? []).filter((object) => object.getType() <= 3);
+        const taken = World.getRemovedObjects().onTile(x, y, z).filter((object) => object.getPrivateArea() === area);
+        return MapObjects.getObjectsAt(new Location(x, y, z), area).filter((object) => object.getType() <= 3 && !object.getOwner()
+            && (object.getPrivateArea() === area || !taken.some((gone) => gone.getId() === object.getId()
+                && gone.getType() === object.getType() && gone.getFace() === object.getFace())));
+    }
+
     private static applyPrivateClipping(privateArea: PrivateArea | null, fn: (clipArea: PrivateArea) => void) {
         if (!privateArea) {
             return false;

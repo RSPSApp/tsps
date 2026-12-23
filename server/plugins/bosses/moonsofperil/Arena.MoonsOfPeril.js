@@ -255,6 +255,16 @@ function hurtMoon({ target, hit }) {
   fight.showHeadBar();
 }
 
+/** The Moons are immune to strong burns (Wiki, on each Moon). The one that fights has no name to go by. */
+function burnImmune(query) {
+  if (Cycle.arenaOfNpc(query.target)) query.immune = true;
+}
+
+/** The Demonic Pacts' fire burn asks too: the same Moons, and only them. */
+function pactBurnAllowed(query) {
+  if (Cycle.arenaOfNpc(query.target)) query.allow = false;
+}
+
 // ------------------------------------------------------------------ logging in, dying
 
 /** A player saved inside an arena comes back in the antechamber. */
@@ -292,6 +302,8 @@ function attachArena(api) {
   api.onObjectRoute(approachStairs);
   api.onNpcHitModify(hitMoon);
   api.onCustomEvent("combat:locked-damage", hurtMoon);
+  api.onCustomEvent("combat:burn-immune", burnImmune);
+  api.onCustomEvent("league-pacts:burn", pactBurnAllowed);
   api.onPlayerLogin(recoverOnLogin);
   api.onPlayerLogin(Kill.resendKills);
   api.onPlayerDeath(endOnDeath);

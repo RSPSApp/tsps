@@ -97,7 +97,7 @@ function die(t, tile, items, { killer = actor(t, tile), skulled = true, bot = fa
   });
   if (killer) victim.getCombat().addDamage(killer, 99);
   victim.setHitpoints(0);
-  for (let tick = 0; tick < 6; tick++) core.TaskManager.process();
+  for (let tick = 0; tick < 20 && victim.isDyingReturn(); tick++) core.TaskManager.process(); // until the respawn
   mock.mock.restore();
   const loot = floor.filter(([owner, id]) => owner === killer && id !== I.BONES && id !== I.COINS);
   return {

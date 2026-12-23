@@ -5,7 +5,7 @@
     "commit": "65314c02128302402c15c730328030a78ae28f44",
     "corrections": {
       "file": "scripts/shortest-path-corrections.json",
-      "sha256": "d3e4815e93a6e80ca06bda7659bd4f634aa55ad60ae5286a268cce10cad6d8c7"
+      "sha256": "f434ec1b5eade8d3e6a7361e37a43ff454b055f2dce7d0bb65725b182a72bbec"
     }
   },
   "license": "BSD 2-Clause License\n\nCopyright (c) <YEAR>, <COPYRIGHT HOLDER>\nAll rights reserved.\n\nRedistribution and use in source and binary forms, with or without\nmodification, are permitted provided that the following conditions are met:\n\n1. Redistributions of source code must retain the above copyright notice, this\n   list of conditions and the following disclaimer.\n\n2. Redistributions in binary form must reproduce the above copyright notice,\n   this list of conditions and the following disclaimer in the documentation\n   and/or other materials provided with the distribution.\n\nTHIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS \"AS IS\"\nAND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE\nIMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE\nDISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE\nFOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL\nDAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR\nSERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER\nCAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,\nOR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE\nOF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.",
@@ -5588,7 +5588,7 @@
       [[1297,9780,0],[1274,9770,0],"Enter Cave",57274,null,null,"Shadows of Custodia"],
       [[1486,3232,0],[1361,3309,0],"Follow Mountain Guide",14529,null,null,null,null,null,5],
       [[1361,3309,0],[1486,3232,0],"Follow Mountain Guide",14529,null,null,null,null,null,5],
-      [[3280,3412,0],[1700,3141,0],"Travel Primio",12888,null,null,"Children of the Sun",null,null,6,"Civitas illa Fortis"],
+      [[3280,3412,0],[1700,3141,0],"Travel Primio",12888,null,null,"Children of the Sun","9652>2",null,6,"Civitas illa Fortis"],
       [[1703,3140,0],[3280,3412,0],"Travel Primio",12889,null,null,"Children of the Sun",null,null,6,"Varrock"],
       [[2744,3152,0],[2713,9564,0],"Enter Dungeon entrance",20876,null,"COINS=875",null,null,null,2],
       [[2744,3152,0],[2713,9564,0],"Enter Dungeon entrance",20876,null,null,null,"5628=1",null,2],
@@ -6647,7 +6647,8 @@
       [[3234,2418,0],[3237,8882,0],"Enter Cave entrance",57915,null,null,null,null,null,2],
       [[3237,8882,0],[3234,2418,0],"Exit Cave exit",57916,null,null,null,null,null,2],
       [[3122,2490,0],[3125,8880,0],"Enter Cave entrance",57908,null,null,null,null,null,2],
-      [[3125,8880,0],[3122,2490,0],"Exit Cave exit",57909,null,null,null,null,null,2]
+      [[3125,8880,0],[3122,2490,0],"Exit Cave exit",57909,null,null,null,null,null,2],
+      [[3280,3412,0],[1700,3141,0],"Talk-to Regulus Cento",12884,null,null,"Children of the Sun","9652>0;9652<3",null,6,"Civitas illa Fortis"]
     ],
     "agility_shortcuts": [
       [[2220,3155,0],[2220,3152,0],"Step-over Tripwire",3921,"1 Agility",null,null,null,null,8],
@@ -8011,8 +8012,8 @@
       [[2581,3847,0],[2629,3693,0],"Rellekka Sailor",3680,null,null,"The Fremennik Trials",null,null,7],
       [[2222,3796,2],[2138,3899,2],"Travel Captain Bentley",6650,null,null,null,null,null,12],
       [[2138,3899,2],[2222,3796,2],"Travel Captain Bentley",6650,null,null,null,null,null,12],
-      [[3055,3245,0],[1824,3691,0],"Port Piscarilius Veos",8630,null,null,null,null,null,6,"Port Piscarilius"],
-      [[3055,3245,0],[1504,3399,0],"Land's End Veos",8630,null,null,null,null,null,6,"Land's End"],
+      [[3055,3245,0],[1824,3691,0],"Port Piscarilius Veos",8630,null,null,null,"4897=1",null,6,"Port Piscarilius"],
+      [[3055,3245,0],[1504,3399,0],"Land's End Veos",8630,null,null,null,"4897=1",null,6,"Land's End"],
       [[1824,3691,0],[3055,3245,0],"Port Sarim Veos",10726,null,null,null,null,null,6,"Port Sarim"],
       [[1824,3691,0],[1504,3399,0],"Land's End Veos",10726,null,null,null,null,null,6,"Land's End"],
       [[1504,3399,0],[3055,3245,0],"Port Sarim Captain Magoro",7471,null,null,null,null,null,6,"Port Sarim"],
@@ -8022,7 +8023,8 @@
       [[3041,3202,0],[2659,2676,0],"Travel Squire",1770,null,null,null,null,null,11],
       [[2659,2676,0],[3041,3202,0],"Travel Squire",1769,null,null,null,null,null,11],
       [[1494,2985,0],[1443,2977,0],"Travel Antonia",13984,null,"COINS=20",null,null,null,4,"Aldarin"],
-      [[1443,2977,0],[1494,2985,0],"Travel Antonia",13985,null,"COINS=20",null,null,null,4,"Sunset Coast"]
+      [[1443,2977,0],[1494,2985,0],"Travel Antonia",13985,null,"COINS=20",null,null,null,4,"Sunset Coast"],
+      [[3055,3245,0],[1824,3691,0],"Talk-to Veos",8630,null,null,null,"4897=0",null,6,"Port Piscarilius"]
     ],
     "teleportation_boxes": [
       [[1858,7051,0],[3087,3496,0],"Edgeville Amulet of Glory",13523,null,null,null,null,null,4,"Edgeville"],

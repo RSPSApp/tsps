@@ -111,6 +111,13 @@ const CHARTER_ANSWER_TICKS = 5;
 const CHARTER_LANDING_TICKS = 2;
 // The warning screen (cws_warning_13) over the hole into the Lumbridge Swamp Caves, where insects bite a player without a light to death.
 const DARK_CAVE_WARNING = 13;
+// Rows whose trip is asked for in a talk: the first trip to a new land, before its shuttle has a travel option. What to answer, the
+// trip itself first (scripts/shortest-path-corrections.json has the rows).
+const TRIPS_ASKED_FOR = new Map([
+  ["Talk-to Veos", ["That's great, can you take me there please?", "Where's that?"]],
+  ["Talk-to Regulus Cento", ["Let's do it!"]],
+]);
+const TRIP_TALK_TICKS = 60;
 const LIT_BUG_LANTERN = 7053;
 // A travel leg is walked this many path tiles a click (inside the route finder's window).
 const WALK_STEP = 30;
@@ -600,6 +607,21 @@ class PlayerActions {
     return this.sdk.client.read.getDialog();
   }
 
+  /** Talk until the trip is made (`landed`): click through what is said and give the first of `answers` on offer. Stops at any other question. */
+  async _askForTrip(answers, landed, ticks) {
+    const { read, write, actions } = this.sdk.client;
+    const deadline = read.tick() + ticks;
+    while (read.tick() < deadline && !landed()) {
+      const dialog = read.getDialog();
+      if (dialog?.kind === "options") {
+        const answer = answers.find((text) => dialog.options.includes(text));
+        if (!answer) return;
+        write.clickDialog(dialog.options.indexOf(answer));
+      } else if (dialog) write.continueDialog();
+      await actions.waitForTicks(1);
+    }
+  }
+
   /** waitForCondition, false on its timeout; a stop or abort still throws. */
   async _waitUntil(predicate, ticks) {
     try {
@@ -693,6 +715,11 @@ class PlayerActions {
         await this._waitUntil(() => landed() || !!this.sdk.client.read.getDialog(), ride);
       }
       if (landed()) return ok(`${clicked.option} ${clicked.name}`, { clicked });
+      const answers = TRIPS_ASKED_FOR.get(transport.menu);
+      if (answers) {
+        await this._askForTrip(answers, landed, Math.min(TRIP_TALK_TICKS, Math.max(1, deadline - this.sdk.client.read.tick())));
+        if (landed()) return ok(`${clicked.option} ${clicked.name}`, { clicked });
+      }
       // With stopOnQuestion, what is only said first is clicked through, so a question after it (Femi's) stops the walk too.
       const dialog = stopOnQuestion ? await this._throughStatements() : this.sdk.client.read.getDialog();
       if (dialog?.kind === "options") return fail("dialogue", `${clicked.name} asks a question: answer it, then walk on`, { clicked, dialog });

@@ -534,11 +534,13 @@ test("Nex: a player who dies during her death scene is still paid", (t) => {
   assert.equal(watched.of(clients[1].name).length, 1, "their roll");
   assert.equal(nexKills(dead), 1, "their kill is counted");
   tick(8);
-  // A death takes seven ticks and her scene seven: one that began in it is still lying in the chamber as the loot
-  // lands, and the loot lies under her there (Loot.Nex's reward(), "one lying dead there included").
-  const mine = watched.ground.filter((drop) => drop.name === clients[1].name);
-  assert.ok(mine.length > 0, "their loot lies under her");
-  assert.ok(mine.every((drop) => World.getItems().includes(drop.item)), "and stays there");
+  // Her loot fell as their death was over on main's five ticks, so it is theirs to pick up where they respawned, laid after
+  // the respawn (the harness only sees what is placed on the tick of the rolls).
+  // (Their own death's drop lies in the chamber where they died; the loot is what lies at their respawn.)
+  const mine = World.getItems().filter((item) => item.getOwner() === clients[1].name && !item.isPendingRemoval() && item.getPosition().equals(dead.getLocation()));
+  assert.ok(mine.length > 0, "their loot is on the floor, where they stand");
+  for (const item of mine) core.ItemOnGroundManager.pickup(dead, item);
+  assert.ok(mine.every((item) => !World.getItems().includes(item) || item.isPendingRemoval()), "and they can pick it up");
 });
 
 test("Nex: someone who comes in after she died is not paid for her", (t) => {

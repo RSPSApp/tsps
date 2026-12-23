@@ -574,7 +574,7 @@ async function lethalMelee(killer, victim, game, runDeathTick = true, combatTile
   core.World.processCycle++;
   HitQueue.processAll(core.World.processCycle);
   assert.equal(victim.getHitpoints(), 0, 'real incoming melee hit starts the production death task');
-  // The death's animation, and with it the dying event, comes the third tick after the blow.
+  // A death takes seven ticks: the dying event comes on the first, the respawn is two ticks later than it was.
   if (runDeathTick) tick(3);
 }
 async function jailExit(player, game, waitTicks = 15) {

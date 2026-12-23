@@ -292,7 +292,8 @@ function setup() {
     getAttribute: (key) => attrs.get(key),
     setAttribute(key, value) { attrs.set(key, value); },
     getInventory: () => activeInventory,
-    getEquipment: () => ({ getItems: () => [], refreshItems() {} }),
+    getEquipment: () => ({ getAmount: () => 0, getItems: () => [], refreshItems() {} }),
+    getBanks: () => [],
     getSpellbook: () => ({ getInterfaceId: () => 182 }), getWeapon: () => ({ getCategory: () => 0 }),
     getSkillManager: () => ({
       getMaxLevel: () => 99,
@@ -736,7 +737,7 @@ test('banked Camulet is not treated as lost and never opens the return branch', 
   const N = PluginManager.getCoreApi().NpcIdentifiers;
   h.quest.setStage(h.player, 20);
   h.attrs.set('quest.enakhras_lament.post-quest', 1);
-  h.player.getBanks = () => [{ contains: (id) => id === I.CAMULET }];
+  h.player.getBanks = () => [{ getAmount: (id) => Number(id === I.CAMULET) }];
   assert.equal(h.variant(N.LAZIM), 'post-quest-talking-to-lazim-again-after-the-quest');
   assert.equal(h.condition('Y-IaPG', N.LAZIM), false, 'a banked Camulet is not lost');
   assert.equal(h.condition('VvEJ5Q', N.LAZIM), true, 'the transcript bank branch is selected instead');
@@ -750,7 +751,7 @@ test('banked statue limb is not re-granted as lost', () => {
   h.quest.setStage(h.player, 11);
   h.choice(N.LAZIM, 'x', 'arsdof');
   h.inventory.delete(I.STONE_RIGHT_ARM);
-  h.player.getBanks = () => [{ contains: (id) => id === I.STONE_RIGHT_ARM }];
+  h.player.getBanks = () => [{ getAmount: (id) => Number(id === I.STONE_RIGHT_ARM) }];
   assert.equal(
     h.variant(N.LAZIM),
     'bottom-floor-of-enakhra-s-temple-talking-to-lazim-after-getting-the-stone-head-once',
@@ -794,7 +795,7 @@ test('banked stone head is not duplicated by Lazim, but a genuinely lost head is
   h.quest.setStage(h.player, 14);
   h.itemOnObject(I.STONE_HEAD, O.PEDESTAL);
   h.inventory.delete(I.STONE_HEAD);
-  h.player.getBanks = () => [{ contains: (id) => id === I.STONE_HEAD }];
+  h.player.getBanks = () => [{ getAmount: (id) => Number(id === I.STONE_HEAD) }];
   assert.equal(h.condition('jsyT6r', N.LAZIM), false, 'a banked head is not lost');
   h.choice(N.LAZIM, "Do you know where the statue's head is?");
   assert.equal(h.inventory.get(I.STONE_HEAD) ?? 0, 0, 'no duplicate from the bank case');

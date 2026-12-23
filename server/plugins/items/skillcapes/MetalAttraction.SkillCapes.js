@@ -14,7 +14,10 @@
  * - Capes: steel, or mithril once Vorkath's head has been used on the cape, into the inventory.
  * - Devices: iron for the attractor, steel for the accumulator, mithril for the assembler, worn
  *   if it can be, else carried, else dropped underfoot, or swallowed with a burp in the places the
- *   Wiki lists (Ava's device: "Burping undead fowl"). Nothing comes while a metal torso interferes.
+ *   Wiki lists (Ava's device: "Burping undead fowl").
+ *
+ * Nothing comes while a metal torso is worn (Wiki: "Like Ava's devices, the ranging cape is affected by metallic
+ * interference", and the same line for the max cape); AvasAccumulator.plugin.js knows which torsos do that.
  */
 const Capes = require("./Common.SkillCapes");
 
@@ -66,19 +69,19 @@ function movedEnough(from, location) {
  * becomes of a find. A cape's go into the inventory only, so a full one stops it.
  */
 function gatherer(player) {
+  const worn = { player, device: null, blocked: false };
+  Capes.api.emitCustomEvent("avas-device:worn", worn);
   if (Capes.hasPerk(player, "RANGED")) {
     const inventory = player.getInventory();
     return {
       table: tableFor(player),
-      blocked: inventory.getFreeSlots() === 0,
+      blocked: worn.blocked || inventory.getFreeSlots() === 0,
       take: (id) => {
         inventory.adds(id, 1);
         playMagnet(player);
       },
     };
   }
-  const worn = { player, device: null, blocked: false };
-  Capes.api.emitCustomEvent("avas-device:worn", worn);
   if (!worn.device) return null;
   return {
     table: tables[DEVICE_TABLES[worn.device]],

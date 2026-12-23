@@ -531,8 +531,7 @@ module.exports = function createLair(api, { quest, Scenes, STAGE }) {
   }
 
   function holdsDiary(player) {
-    if (player.getInventory().contains(DIARY)) return true;
-    return player.getBanks?.().some((bank) => bank?.contains?.(DIARY)) === true;
+    return api.core.Bank.owns(player, DIARY);
   }
 
   /** Tarn's diary, the player's own, on the bedroom floor until it is taken (again, after a destroy). */

@@ -70,7 +70,7 @@ Iteration: permanent Deadman (world 345). A Deadman character's Warriors' Guild 
 
 Iterations: permanent Deadman (world 345) and Annihilation. What a Deadman character drops by hand outside the Wilderness shows to everyone at once, in the guarded towns too, and stays the usual three minutes. A drink in a guarded town does as well. Food outside the towns never shows to others.
 
-Recorded on world 345 (rsprox 241/911423, 911424, 911427; ticks in the file's header) and, for one drop in Lumbridge during Annihilation, world 678 (236/03915 tick 220). The Wiki has no line on it.
+Recorded on world 345 (rsprox 241/911423, 911424, 911426, 911427; ticks in the file's header) and, for one drop in Lumbridge during Annihilation, world 678 (236/03915 tick 220). The Wiki says it of chinchompas only: Deadman Mode (changes of 14 September 2017 and 22 February 2018), Black chinchompa and Deadman: Reborn.
 
 **Not recorded, so as on other worlds:** food in a guarded town, a drink outside one, raw food, the Ferox Enclave and instances. The food rule rests on one recorded drop, on the permanent world. Wilderness ground follows the Wilderness plugin. Monster loot and what a death leaves are not changed.
 

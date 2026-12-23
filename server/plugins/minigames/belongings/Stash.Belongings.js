@@ -255,6 +255,7 @@ function createStash({ source, attribute, keepEffects = false, onHeld = () => {}
     player.getPacketSender().sendTabInterface(6, book.getInterfaceId());
     player.setSpecialPercentage(stash.special ?? 100);
     CombatSpecial.updateBar(player);
+    CombatSpecial.ensureRestoreTask(player); // Theirs stopped when the game filled it.
     player.setRunEnergy(stash.run ?? 100);
     player.setHasVengeance(stash.effects?.vengeance === true);
     restoreTimers(player, stash.timers);

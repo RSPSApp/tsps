@@ -16,8 +16,6 @@ module.exports = function registerGardenOfDeathQuest(api) {
   const FARMING_REQUIREMENT = 20;
   // The box before "Take the note?" shows the note (rsprox.com 4dfe341f t1630 and t2482); the menu follows its Continue.
   const FIRST_NOTE_STEP = "fhVAxZ", LAST_NOTE_STEP = "9BxwoT";
-  // Live's words at the first tablet; the Wiki's transcript has "on the floor", which live says at the last one only.
-  const FIRST_NOTE_TEXT = "As you finish reading, you spot a note stuck to the back of the tablet.";
   const TENT = ObjectIdentifiers.TENT_19, CAMPING_EQUIPMENT = ObjectIdentifiers.CAMPING_EQUIPMENT_6;
   const SECATEURS = ItemIdentifiers.SECATEURS, MAGIC_SECATEURS = ItemIdentifiers.MAGIC_SECATEURS;
   const KASONDES_JOURNAL = ItemIdentifiers.KASONDES_JOURNAL, WORD_TRANSLATIONS = ItemIdentifiers.WORD_TRANSLATIONS;
@@ -721,7 +719,6 @@ module.exports = function registerGardenOfDeathQuest(api) {
     }
     const { player, stepId } = event;
     if (stepId === FIRST_NOTE_STEP) {
-      event.text = FIRST_NOTE_TEXT;
       event.box = { items: [WORD_TRANSLATIONS] };
       return;
     }

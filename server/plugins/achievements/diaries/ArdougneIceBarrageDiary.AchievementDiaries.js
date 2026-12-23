@@ -4,7 +4,6 @@ const ICE_BARRAGE_SPELL_ID = 12891;
 
 function hitResolved({ attacker, target, hit } = {}) {
   if (!attacker?.isPlayer?.() || !target?.isPlayer?.() || attacker === target
-    || attacker.isPlayerBot?.() !== false || target.isPlayerBot?.() !== false
     || attacker.isRegistered?.() !== true
     || attacker.getPrivateArea?.() || target.getPrivateArea?.()
     || attacker.getArea?.()?.getName?.() !== "Castle Wars"

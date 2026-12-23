@@ -17,8 +17,8 @@ const REFUSAL = "You can't deposit something that valuable so soon after combat.
 
 module.exports = function attach(api) {
   if (api.getPluginConfig(CONFIG, false) !== true) return;
-  const tooValuable = (item) => item?.getId?.() > 0
-    && (FACE_VALUE.get(item.getId()) ?? item.getDefinition().getHighAlchValue()) * item.getAmount() >= VALUE;
+  const said = new WeakMap();
+  const tooValuable = (item) => (FACE_VALUE.get(item.getId()) ?? item.getDefinition().getHighAlchValue()) * item.getAmount() >= VALUE;
   // ponytail: a stack is judged whole, however much of it is being deposited.
   api.onCanBankItem((event) => {
     const { player, item } = event;
@@ -27,9 +27,10 @@ module.exports = function attach(api) {
     if (Math.min(combat.ticksSinceAttacked(), combat.ticksSinceSwing()) >= BLOCK_TICKS) return;
     if (!tooValuable(item)) return;
     event.allow = false;
-    if (event.quiet) return;
-    // One line per Deposit inventory: only its first refused slot speaks.
-    const earlier = event.bulk && Number.isInteger(event.slot) ? event.container?.getItems?.().slice(0, event.slot) : null;
-    if (!earlier?.some(tooValuable)) player.sendMessage(REFUSAL);
+    // One line a tick, so one click says it once however many slots or container items it asks about.
+    const tick = api.core.World.getProcessCycle();
+    if (event.quiet || said.get(player) === tick) return;
+    said.set(player, tick);
+    player.sendMessage(REFUSAL);
   });
 };

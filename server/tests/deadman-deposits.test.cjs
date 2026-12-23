@@ -80,7 +80,11 @@ test("Deposit inventory refuses with one line, and a looting bag or rune pouch i
   inventory.resetItems();
   for (let i = 0; i < 3; i++) inventory.add(new core.Item(RUNE_PLATEBODY, 1), false);
   for (let slot = 0; slot < 3; slot++) PM.emitCanBankItem(player, inventory.getItems()[slot], { container: inventory, slot, bulk: true });
-  assert.equal(said.length, 1);
+  assert.equal(said.length, 1, "one line for the whole click");
+  const next = core.World.getProcessCycle() + 1;
+  t.mock.method(core.World, "getProcessCycle", () => next);
+  PM.emitCanBankItem(player, new core.Item(RUNE_PLATEBODY, 1));
+  assert.equal(said.length, 2, "the next click says it again");
 
   const Pouch = require("../plugins/items/runepouch/Common.RunePouch");
   const { bankAll } = require("../plugins/items/runepouch/Bank.RunePouch")._test;

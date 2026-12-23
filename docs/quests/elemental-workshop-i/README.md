@@ -34,20 +34,29 @@ the run doesn't take (full inventory, missing materials, levers out of order, wo
 | Odd wall, no key | "You see a small hole in the wall but no way to open it." and sound 2402 (245, 247) |
 | Odd wall Open, inside | the same doors with no line; the player steps south (240-242) |
 | Staircase (3415) Climb-down | lands on 2716,9888 the tick after the last step, or at once for a player already there; the first time varbit 2065=1 and the player says "Now to explore this area thoroughly, to find what forgotten secrets it contains." (203-204). Up (3416) lands on 2709,3497 (232-233). The same in rsprox.com 6e2a6d8942414d80ad822608784bd7c9 (t584-586 standing: last step t584, click logged t585 and acted on at t586, its map-flag reset, landing t586; t903-904), c6dc7c4057794d92ab69992469c1d5e4 (t1911-1912, t2261 standing), f1b344438d2e40c9aff4ee9d2567d0bd (t1133 standing, t1396-1397) and 6b75afd3625a491e9d0738cfbd91c2c3 (t13394-13395, t13716 standing) |
-| Water controls Turn | "You turn the handle.", seq 4861, sound 1541 on arrival; the gate varbit three ticks later: east (3403) 2059, west (3404) 2058 (272-275, 293-296) |
+| Water controls Turn | "You turn the handle.", seq 4861, sound 1541 after the arrive delay, two ticks after the last step; the gate varbit three ticks later: east (3403) 2059, west (3404) 2058 (272-275, 293-296). Busy from the turn to the varbit |
 | Water lever (3406) Pull, both green | "You pull the lever.", varbit 2060=1, "You hear the sound of a water wheel starting up.", sound 1547; the lever shows 3417 for two ticks (305-307) |
 | Bellows (3407) Fix | seq 4863, "You stitch the leather over the hole in the bellows.", varbit 2061=1, one leather and one thread used, needle kept (325) |
 | Crate (3394) Search | varbit 2066=1, "You find some leather." (345) |
 | Air lever (3409) Pull | "You pull the lever.", "The bellows pump air down the pipe.", varbit 2063=1, sound 2400, lever 3417 for two ticks (361-363) |
 | Boxes (3397) Search | "You find a stone bowl." (375) |
-| Bowl on lava trough | seq 4862 (397); two ticks later the full bowl, "You fill the bowl with hot lava.", sound 1537 (399) |
-| Full bowl on furnace | "You empty the lava into the furnace.", the empty bowl back, sound 1538 (411); four ticks later "The furnace bursts to life.", varbit 2062=1 (415) |
+| Bowl on lava trough | seq 4862 after the arrive delay (397); two ticks later the full bowl, "You fill the bowl with hot lava.", sound 1537 (399). Busy in between |
+| Full bowl on furnace | beside it, the player steps in front, to 2724,9875, on the click's tick or the one after they arrive (one already there waits that tick); on the next tick "You empty the lava into the furnace.", the empty bowl back, sound 1538 (411); four ticks later "The furnace bursts to life.", varbit 2062=1 (415). Busy in between |
 | Elemental rock (1368) Mine | the rock's emerge seq 4865 on arrival (436); two ticks later it says "Grr... Ge'roff us!" and is the level 35 earth elemental 1367, the same NPC (438). No player animation. In rsprox.com 6e2a6d8942414d80ad822608784bd7c9 (t801-807), c6dc7c4057794d92ab69992469c1d5e4 (t2093-2099), f1b344438d2e40c9aff4ee9d2567d0bd (t1314-1320) and 6b75afd3625a491e9d0738cfbd91c2c3 (t13577-13583) the miner is also busy from the tick after the emerge until the line, the elemental turns to them a tick after the line and first attacks (seq 4868, sound 1531) four ticks after it |
 | Earth elemental death | seq 4870 (466); Rock (1480) and elemental ore on its tile, owned (471); a rock again after (476) |
-| Ore on furnace, 4 coal | seq 899, "You place the elemental ore and four heaps of coal into the furnace.", ore and coal gone (500); four ticks later seq 899, the bar, 8 Smithing XP, "You retrieve a bar of elemental metal." (504). **Recorded difference:** the Wiki (Elemental metal) gives 6 ticks, which the plugin uses |
+| Ore on furnace, 4 coal | the same step in front; on the next tick seq 899, "You place the elemental ore and four heaps of coal into the furnace.", ore and coal gone (500); four ticks later seq 899, the bar, 8 Smithing XP, "You retrieve a bar of elemental metal." (504). Busy in between. **Recorded difference:** the Wiki (Elemental metal) gives 6 ticks; the plugin follows this recording and the eight smelts below |
 | Bar on workbench (3402) | seq 896 and sound 2721 (515); the bar taken and the shield in the first free slot (here the bar's) four ticks after the arrival (514 -> 518; the Wiki's 4 ticks), "Following the instructions in the book, you make an elemental shield.", varbits 2067=1 and 13718=2, the completion; 20 Smithing XP with the 5,000 (518) |
 | Quest journal, started | "<str>I have found a battered book in a house in Seers' Village.", "<str>It tells of magic ore and a workshop created to fashion it.", "", "Where is this workshop and how do I get in?" (53) |
 | Completion scroll | shield model 2890; "1 Quest Point", "5,000 Crafting XP", "5,000 Smithing XP", "Ability to make Elemental", "Shields" (518) |
+
+The arrive delay, varbit busy (12393) and the ticks of the water controls, the bowl and the furnace are also in four rsprox.com
+recordings of the whole quest, all normal worlds: `6e2a6d8942414d80ad822608784bd7c9` (t605-630, t760-781, t871-877),
+`f1b344438d2e40c9aff4ee9d2567d0bd` (t1151-1175, t1276-1296, t1370-1376), `c6dc7c4057794d92ab69992469c1d5e4` (t1931-1957,
+t2043-2065, t2197-2203) and `6b75afd3625a491e9d0738cfbd91c2c3` (t13413-13438, t13523-13548, t13650-13656). Two of Elemental
+Workshop II use the same furnace, twice each: `a1475de85bcb4b23befb314fd5aed33f` (t440-445, t658-663) and
+`f0b763e5aca74c989d1341cc686670be` (t631-636, t834-839). In all 12 uses the lava or the ore goes in from 2724,9875, a tick after the
+player steps there or, already there, a tick after the click. The map walls that tile off from 2724,9874 and 2724,9876, the two they
+step from, so the step ignores it. A refusal at the furnace comes at once, with no step: no public recording shows one.
 
 Not in the recording, so not modelled: varbit 2064 (elemental_workshop_boxes) goes 0 -> 1 -> 5 at the start
 (tick 35); no loc reads it and no step depended on it. The journal after the first stage is ours.

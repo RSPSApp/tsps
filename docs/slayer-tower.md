@@ -34,7 +34,7 @@ Ladder 30191 at 3417, 3535 (ground floor) ↔ 30192 at 3412, 9931 (plane 3).
 | Broken window 57679, 3443, 3532: the banshee room | 18 | 3 | one 2-tile diagonal move between 3442, 3531 and 3444, 3533, animation 839 over 94 cycles; XP the tick after |
 | Ivy 57677, 3418, 3533: up | 81 | **0** | see below |
 | Broken window 57678, 3419, 3533, floor 2: down | 81 | **0** | see below |
-| Spikey chains 16537/16538 | 61 / 71 | 3 | not captured |
+| Spikey chains 16537/16538 | 61 / 71 | 3, or 6 on a failure | the medium chain, see below |
 
 **XP for the ivy and upper window:** the Wiki lists 3, but the capture shows no XP update for either, so we give none.
 
@@ -54,4 +54,8 @@ Ladder 30191 at 3417, 3535 (ground floor) ↔ 30192 at 3412, 9931 (plane 3).
 3. animation 740 (climbing down), then down a plane each tick with sound 2454;
 4. at the foot, facing south.
 
-**Spikey chains:** the Wiki gives 3 XP on success, or 6 XP and 2–5 damage on a failure that still climbs. It gives no failure chance, and no text for the nose-peg warning on the medium chain, so neither is in yet.
+**Spikey chains** (rsprox.com recordings c679dce0, 8eeff57c, 140b18fe, cdb37597, 5bab5cc4, f6a43a7e, 7b53bcc8 and 72d0bbd4, all on the medium chain): animation 828, then the other floor a tick later. A failed climb still gets there. On the arrival tick it adds the spam message `You rip your hands to pieces on the chain as you climb.`, one hit of 2–5 and 6 XP in place of 3.
+- **The chance is an estimate:** 12 of 29 recorded climbs up failed, at levels 61–67. No source gives the odds, so we use the curve of the Edgeville Dungeon pipe (0 to 254 out of 256), which has about 36% fail there.
+- **Not recorded:** a failure on the way down (the one recorded climb down succeeded) and the advanced chain. Both follow the medium chain up, since the Wiki gives one rule for them all.
+- **Morytania Diary:** a failed climb of the advanced chain still completes the hard task, which only asks for the climb. That is our reading; no source shows it.
+- **Left out:** the player's own hurt sound on the hit, which no Agility failure plays here yet, and the medium chain's nose-peg warning, whose text we have no source for.

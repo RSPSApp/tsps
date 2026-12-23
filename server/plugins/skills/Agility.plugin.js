@@ -845,6 +845,12 @@ function attemptObstacle(player, context, entry) {
           });
         }
       }
+      // A failure that still gets across (`cross`), for content that asks only for the crossing.
+      if (completed && !success && fail?.cross) {
+        pluginApi.emitCustomEvent("agility:failed-crossing", {
+          player, objectId, location: context.obj, shortcut: obstacle.course ? null : obstacle.name ?? null,
+        });
+      }
       if (completed && success && obstacle.skipTo != null) {
         skipAhead(player, obstacle, context);
       }

@@ -196,7 +196,7 @@ function housePortal({ player, destination }) {
   emit(player, "enter-the-kharyrll-portal-in-your-poh");
 }
 
-/** Climb the advanced spike chain (the level 71 chain at 3447,3576), not the basic one. */
+/** Climb the advanced spike chain (the level 71 chain at 3447,3576), not the basic one. A failed climb gets there too. */
 function shortcut({ player, location, shortcut: name }) {
   if (name !== ADVANCED_SPIKE_CHAIN.shortcut) return;
   if (location?.x !== ADVANCED_SPIKE_CHAIN.x || location?.y !== ADVANCED_SPIKE_CHAIN.y) return;
@@ -323,6 +323,7 @@ module.exports = function attachMorytania(pluginApi) {
   api.onCustomEvent("ectophial:arrived", ectophialLanding);
   api.onCustomEvent("construction:portal", housePortal);
   api.onCustomEvent("agility:obstacle", shortcut);
+  api.onCustomEvent("agility:failed-crossing", shortcut);
   api.onCustomEvent("agility:obstacle", salveShortcut);
   api.onCustomEvent("mining:success", mined);
   api.onCustomEvent("shades-of-mortton:burning", cremated);

@@ -712,7 +712,7 @@ module.exports = function registerClientOfKourendQuest(api) {
       // A quest change can hide Veos while his final line is still open.
       // Revalidate the form this player can actually speak to before departure.
       if (npc && npc.getCurrentDefinition(player)?.getId() !== npcId) return;
-      api.emitCustomEvent("ferries:travel", { player, route: pending.route, npc, handled: undefined });
+      api.emitCustomEvent("ferries:travel", { player, route: pending.route, npc, startedOn: event.startedOn, handled: undefined });
     };
   }
 

@@ -1,6 +1,7 @@
 // Run after `yarn build`: node --test tests/lake-molch-boaty.test.cjs
 const assert = require("node:assert/strict");
 const { test } = require("node:test");
+const freeToAct = require("./free-to-act.cjs");
 
 const { Server } = require("../dist/Server");
 Server.installProductionPathResolver();
@@ -35,7 +36,7 @@ function createPlayer(at) {
     },
   });
   const movement = { reset() { return movement; }, setBlockMovement: (blocked) => { log.push(blocked ? "lock" : "unlock"); return movement; } };
-  return {
+  return freeToAct({
     log,
     registered: true,
     getPacketSender: () => sender,
@@ -44,7 +45,7 @@ function createPlayer(at) {
     getMovementQueue: () => movement,
     isRegistered() { return this.registered; },
     sendMessage: (text) => log.push(`message ${text}`),
-  };
+  });
 }
 
 function boardAt(dockName, player) {

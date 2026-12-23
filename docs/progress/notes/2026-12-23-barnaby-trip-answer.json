@@ -1,0 +1,8 @@
+{
+  "item": "World, NPCs & transport/Boats & Sailing routes",
+  "note": "2026-12-23, branch fix/barnaby-talk-npc: a trip asked for in Captain Barnaby's talk follows the ferries' answer, and so do Andras's, Kathy Corkat's and Sandicrahb's. The fare is taken as the boat leaves, and a trip that doesn't go takes nothing. Larry's boat to the iceberg leaves from where his line began, and Auguste's first flight from beside him. Fares, the gloves' and diaries' reductions and the free trips are unchanged. Verified by server/tests/ferry-fare-talks.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/world/BarnabyFerry.plugin.js",
+    "server/plugins/world/ferries/Routes.Ferries.js"
+  ]
+}

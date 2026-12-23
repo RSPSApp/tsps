@@ -1147,10 +1147,11 @@ module.exports = function registerMakingFriendsWithMyArmQuest(api) {
     if (!isLarryCoastBoat(event)) return false;
     event.handled = true;
     const { player } = event;
+    const from = player.getLocation().clone();
     const line = LARRY_ICEBERG_LINES[Math.floor(Math.random() * LARRY_ICEBERG_LINES.length)];
     player.getDialogueManager().startDialogues(new DialogueChainBuilder()
       .add(new NpcDialogue(0, LARRY_RELLEKKA_NPC_ID, line))
-      .add(new ActionDialogue(1, { execute: () => api.emitCustomEvent("ferries:travel", { player, route: "larry-iceberg" }) })));
+      .add(new ActionDialogue(1, { execute: () => api.emitCustomEvent("ferries:travel", { player, from, route: "larry-iceberg" }) })));
   }
 
   function handleObjectInteraction(event) {

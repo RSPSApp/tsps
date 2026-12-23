@@ -1,0 +1,7 @@
+{
+  "item": "World, NPCs & transport/Spirit trees",
+  "note": "2026-12-23, branch fix/transport-talks: the tree picked in the menu follows the rules of the click on the tree the player came to. Last-destination is a click of its own, as before. Verified by server/tests/transport-last-clicks.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/world/SpiritTrees.plugin.js"
+  ]
+}

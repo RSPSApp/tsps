@@ -27,6 +27,7 @@
  */
 const fs = require("fs");
 const path = require("path");
+const { maySetOff, talkMaySetOff, tileOf } = require("./LastClick");
 
 const TABLE = "chartering_destinations";
 const ROW_PREFIX = "chartering_destination_";
@@ -109,7 +110,7 @@ let rows = null;
 let fareData = null;
 /** Each player's voyage under way ({ landing }); a second trip waits until it ends. */
 const voyages = new WeakMap();
-/** The trader each player is chartering with ({ npc, npcId }), for their lines. */
+/** The trader each player is chartering with ({ npc, npcId }), for their lines, and the tile they asked on (`from`). */
 const traders = new WeakMap();
 
 function loadFares() {
@@ -263,7 +264,7 @@ function findCondition(steps, test) {
 
 /** The trader as this player sees them: the multi-NPC's variant carries the name and lines. */
 function traderOf(event) {
-  return { npc: event.npc ?? null, npcId: event.definition?.getId?.() ?? event.npcId ?? event.npc?.getId?.() };
+  return { npc: event.npc ?? null, npcId: event.definition?.getId?.() ?? event.npcId ?? event.npc?.getId?.(), from: tileOf(event.player) };
 }
 
 /** Plays the trader's lines from the transcript condition `test` picks; false if none played. */
@@ -357,6 +358,10 @@ function voyageInterrupted(mobile) {
  */
 function sail(player, destination, fare, dontAskAgain = false) {
   if (voyages.has(player)) return;
+  if (!maySetOff(player, { from: traders.get(player)?.from })) {
+    setVarbit(player, BUSY_VARBIT, 0);
+    return;
+  }
   // The fare was worked out when the question was asked; a ring of charos taken off since makes it dearer, so
   // ask again at the fare it is now rather than charge the old one. Away from any port there is no fare to charge.
   const port = portOf(player);
@@ -578,7 +583,7 @@ function mapClosed({ player, interfaceId }) {
 function transcriptOpensMap(event) {
   if (!TRADERS.includes(event.definition?.getName?.())) return;
   const opens = (event.action === "open_interface" && event.target === "Charter ship") || /charter map/i.test(event.text ?? "");
-  if (!opens) return;
+  if (!opens || !talkMaySetOff(event)) return;
   event.handled = true;
   event.end = true;
   const { player } = event;

@@ -66,6 +66,7 @@ function spoken(player) {
 function talk(player, npcId, location) {
   player.getDialogueManager().reset();
   const npc = core.NPC.create(npcId, location);
+  npc.setRegistered(true);
   const clickType = npc.getDefinition().getActions().indexOf("Talk-to") + 1;
   assert.ok(clickType > 0, `${npc.getDefinition().getName()} has Talk-to`);
   PluginManager.emitNpcInteraction({ player, npc, npcId, definition: npc.getDefinition(), clickType, handled: false });
@@ -92,6 +93,7 @@ for (const [name, end] of Object.entries(ENDS)) {
   for (const [option, label] of [[1, "Yes."], [2, "No."]]) {
     test(`Talk-to and "${label}" at the ${name} end`, (t) => {
       const player = actor(t);
+      player.setLocation(new core.Location(...end.stand, 0));
       const before = at(player);
       const lines = talk(player, NAVIGATOR, new core.Location(...end.stand, 0));
       assert.match(lines.join(" "), end.line);

@@ -2,8 +2,9 @@
  * After a challenge (Wiki: TzHaar-Ket-Rak's_Challenges, Transcript:TzHaar-Ket-Rak; the lines and
  * their order are rsprox recordings, data/tzhaar-ket-rak.json):
  * - the last Jad's death counts the completion on the challenge's varp and prints the count, the
- *   duration and, the first time, the next challenge unlocked (or the Inferno it needs); the first
- *   sixth unlocks the JalRek-Jad metamorphosis (Pets.plugin.js reads the flag);
+ *   duration and, the first time, the next challenge unlocked (or the Inferno it needs; in a league
+ *   the first sixth unlocks the Infinite and the League-only ones); the first sixth unlocks the
+ *   JalRek-Jad metamorphosis (Pets.plugin.js reads the flag);
  * - back outside, the TokKul (inventory, or the floor when it can't hold it), and the tick after
  *   TzHaar-Ket-Rak's transcript line - "Now, a new challenge awaits." only when one was unlocked;
  * - a failure prints how long the player survived and how many Jads fell. Any kills pay the
@@ -113,8 +114,14 @@ function lastJadDown(player, challenge) {
     // it is needed (rsprox 237/01141, Leagues VI; 227/00091 and 227/910484, Leagues V).
     unlocked = number + 1 < data.infernoChallenge || Common.defeatedZuk(player);
     player.sendMessage(Common.message(unlocked ? "unlocked" : "needInferno", { next }));
+  } else if (count === 1 && number === Common.SIX && Common.inLeague(player)) {
+    // Recorded in leagues only (rsprox 227/01757, 227/910409, 237/01161).
+    unlocked = true;
+    player.sendMessage(Common.message("unlockedLeagueSixth"));
   }
-  const variant = number !== Common.SIX ? Dialogue.VARIANT.completed
+  // A first sixth with the metamorphosis unlocked before it gets the plain talk with the new challenge
+  // (227/01757, 237/01161); one that unlocks it gets the sixth's own (227/910409).
+  const variant = number !== Common.SIX || (unlocked && !firstSixth) ? Dialogue.VARIANT.completed
     : firstSixth ? Dialogue.VARIANT.sixthFirst : Dialogue.VARIANT.sixthAgain;
   challenge.result = { tokkul: tokkulFor(player, data.rewards[Math.min(number, Common.SIX) - 1]), unlocked, variant };
   // ponytail: no league ornament kit with the TokKul; give it when league cosmetics exist.

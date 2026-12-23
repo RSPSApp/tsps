@@ -14,6 +14,7 @@
  */
 const fs = require("fs");
 const path = require("path");
+const { maySetOff, tileOf } = require("./LastClick");
 
 /** ObjectIdentifiers.BOATY: the only loc named "Boaty" that runs this route. */
 const BOATY = 33614;
@@ -91,7 +92,10 @@ function board(event) {
   if (travelling.has(player)) return true;
   const here = dockOf(event.location);
   if (here < 0) return false;
-  const choices = docks.flatMap((dock, index) => (index === here ? [] : [dock.name, () => travel(player, dock)]));
+  const from = tileOf(player);
+  const choices = docks.flatMap((dock, index) => (index === here ? [] : [dock.name, () => {
+    if (maySetOff(player, { from })) travel(player, dock);
+  }]));
   api.sendMultiChatboxPrompt(player, TITLE, ...choices, CANCEL, () => {});
   return true;
 }

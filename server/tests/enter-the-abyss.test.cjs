@@ -8,6 +8,7 @@
 // boxes are continued, as their Continue buttons would.
 const assert = require("node:assert/strict");
 const { test, before } = require("node:test");
+const freeToAct = require("./free-to-act.cjs");
 const path = require("node:path");
 
 const { Server } = require("../dist/Server");
@@ -685,7 +686,11 @@ test("Enter the Abyss follows the helper route and its recovery paths", () => {
     const abyssTeleport = (who) => {
       const said = [];
       const cast = [];
+      freeToAct(who);
       const mage = {
+        isRegistered: () => true,
+        getSize: () => 1,
+        getLocation: () => who.getLocation(),
         forceChat: (line) => said.push(line),
         setPositionToFace() {},
         performAnimation: (animation) => cast.push(`anim ${animation.getId()}`),

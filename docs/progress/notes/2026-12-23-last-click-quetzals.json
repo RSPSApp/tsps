@@ -1,0 +1,8 @@
+{
+  "item": "World, NPCs & transport/Quetzal transport",
+  "note": "2026-12-23, branch fix/transport-talks: the landing site picked on Renu's map, and the last line of the first trip to Varlamore, follow the rules of the click that opened them. Verified by server/tests/transport-last-clicks.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/world/quetzals/Renu.Quetzals.js",
+    "server/plugins/world/quetzals/Primio.Quetzals.js"
+  ]
+}

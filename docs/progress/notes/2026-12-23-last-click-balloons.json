@@ -1,0 +1,7 @@
+{
+  "item": "World, NPCs & transport/Balloon transport",
+  "note": "2026-12-23, branch fix/transport-talks: the station picked on the map, and the choice of where the logs come from, follow the rules of the click that opened the map. The logs are taken as the balloon leaves. Verified by server/tests/transport-last-clicks.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/world/balloontransport/Travel.BalloonTransport.js"
+  ]
+}

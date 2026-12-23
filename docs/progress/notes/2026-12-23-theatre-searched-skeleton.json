@@ -1,0 +1,7 @@
+{
+  "item": "Raids/Theatre of Blood",
+  "note": "2026-12-23, branch fix/tob-skeleton-shared-map: searching the skeleton for the Dawnbringer changes it in that raid only, no longer removing it from the shared map. Verified by server/tests/theatre-of-blood-dawnbringer-skeleton.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/tests/theatre-of-blood-dawnbringer-skeleton.test.cjs"
+  ]
+}

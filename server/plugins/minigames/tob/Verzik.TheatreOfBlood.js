@@ -1677,11 +1677,13 @@ function searchSkeleton(event) {
   }
   inventory.add(new Item(DAWNBRINGER, 1), false);
   inventory.refreshItems();
-  const skeleton = event.object;
-  if (skeleton) {
-    const location = skeleton.getLocation();
-    ObjectManager.deregister(skeleton, true);
-    xarpus.placeObject(OBJECT.SKELETON_SEARCHED, { x: location.getX(), y: location.getY(), z: location.getZ() }, skeleton.getType(), skeleton.getFace());
+  const found = event.object;
+  if (found) {
+    const { GameObject } = Shared.core();
+    const location = found.getLocation();
+    // The map's skeleton is everyone's: it leaves this raid's area only.
+    ObjectManager.deregister(new GameObject(found.getId(), location, found.getType(), found.getFace(), xarpus.area), true);
+    xarpus.placeObject(OBJECT.SKELETON_SEARCHED, { x: location.getX(), y: location.getY(), z: location.getZ() }, found.getType(), found.getFace());
   }
   Shared.statement(player, "You find the Dawnbringer; you feel a pulse of energy burst through it.");
   return true;

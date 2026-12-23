@@ -1,0 +1,7 @@
+{
+  "item": "Quests/Learning the Ropes",
+  "note": "2026-12-22: A player whose bread dough is gone (dropped and vanished) before baking it gets more flour and water from the Master Chef. He had offered only his three questions, and without dough, flour or water there was no way on. No recording or Wiki line shows what he says then, so he repeats the talk he gives a player who has lost the flour or water.",
+  "implementedIn": [
+    "server/tests/tutorial-island.test.cjs"
+  ]
+}

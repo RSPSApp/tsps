@@ -48,7 +48,7 @@ function fixture(t, { points = 50 } = {}) {
 function activate(player, prayer) {
   player.setPrayerActive(PrayerHandler[prayer], true);
   PrayerHandler.startDrain(player);
-  player.markPrayerActivatedThisTick();
+  player.markFreePrayerTick();
   PrayerHandler.processDrain(player);
 }
 

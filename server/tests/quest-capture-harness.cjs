@@ -4,6 +4,7 @@
 // clicks are packets and each tick runs as World.process does.
 const assert = require("node:assert/strict");
 const path = require("node:path");
+if (!process.env.PLAYER_SAVE_DATABASE_PATH) require("./helpers/isolated-plugin-runtime.cjs")("quest-capture");
 process.env.DISABLE_PLAYER_BOTS = "1";
 require("../dist/Server").Server.installProductionPathResolver();
 const { CachePipeline } = require("../dist/game/cache/CachePipeline");

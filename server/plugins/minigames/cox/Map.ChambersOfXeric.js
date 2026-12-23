@@ -73,6 +73,9 @@ function mapClass() {
   if (MapClass) return MapClass;
   const { TemplatedInstanceArea } = Shared.core();
   MapClass = class CoxMap extends TemplatedInstanceArea {
+    /** Whatever opened it (a chat option runs as no plugin): the Hardcore and Ring of Life lists match it. */
+    pluginName = "ChambersOfXeric";
+
     constructor(layout, random = Math.random) {
       super(INSTANCE_CHUNKS, INSTANCE_CHUNKS);
       this.layout = layout;

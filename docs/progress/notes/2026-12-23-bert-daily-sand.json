@@ -1,0 +1,9 @@
+{
+  "item": "Quests/The Hand in the Sand",
+  "note": "2026-12-23, branch fix/784-bert-daily-sand (https://github.com/RSPSApp/tsps/issues/784): with the elite Ardougne Diary, Bert's 84 buckets of sand reach the bank on the day's first login with the recorded message (398 rsprox recordings, e.g. 227/242 t6), and his options to turn that message off and on work. Without the elite diary he is still asked each day, which an earlier note here wrongly lists as missing. Verified by server/tests/ardougne-bert-sand-diary.test.cjs. Not recorded: a login with a full bank, and which of the two message options live shows.",
+  "implementedIn": [
+    "server/plugins/achievements/diaries/ArdougneBertSandDiary.AchievementDiaries.js",
+    "server/tests/ardougne-bert-sand-diary.test.cjs",
+    "server/tests/bert-daily-sand-login.test.cjs"
+  ]
+}

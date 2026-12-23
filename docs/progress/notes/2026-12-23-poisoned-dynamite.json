@@ -1,0 +1,8 @@
+{
+  "item": "Skills/Firemaking",
+  "note": "2026-12-23, branch feat/skilling-item-recipes: nightshade or cave nightshade on dynamite makes dynamite(p) at level 50 (Wiki: Dynamite(p)). Lighting and throwing it are not included. Verified by server/tests/item-on-item-recipes.test.cjs and a server run over the agent MCP. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/skills/firemaking/PoisonDynamite.Firemaking.js",
+    "server/tests/item-on-item-recipes.test.cjs"
+  ]
+}

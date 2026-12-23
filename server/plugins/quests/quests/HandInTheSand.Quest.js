@@ -26,8 +26,7 @@
  * This quest claims the bell only on its Quest Helper bell steps and hands the
  * shared entry point over to Zogre while Zogre still needs it (the bell for
  * its evidence conversation, Zavistic for its evidence hand-in).
- * Bert's daily sand is ArdougneBertSandDiary, including the opt-out. The Elite
- * Ardougne automatic drop-off is not done: the login line was not captured. The Wizards'
+ * Bert's daily sand and his options for it are ArdougneBertSandDiary. The Wizards'
  * Guild shop unlock is not reproduced. Whether the door must be open for the lens is
  * not checked (Ours: the lens is always used from the doorway tile).
  */
@@ -787,14 +786,7 @@ module.exports = function registerHandInTheSandQuest(api) {
         !has(BUCKET_OF_SAND)
       );
     }
-    if (value.includes("elite ardougne diary")) return eliteArdougne(player);
     return null;
-  }
-
-  function eliteArdougne(player) {
-    const request = { player, diary: "ardougne", tier: "elite", complete: false };
-    api.emitCustomEvent("diary:is-complete", request);
-    return request.complete === true;
   }
 
   /** One roll per pickpocket attempt, read by both of the page's outcome conditions. */

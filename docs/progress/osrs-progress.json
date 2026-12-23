@@ -81893,7 +81893,7 @@
           ],
           "plugin": {
             "name": "SpiritShields",
-            "path": "server/plugins/items/SpiritShields.plugin.js",
+            "path": "server/plugins/bosses/corporealbeast/SpiritShields.CorporealBeast.js",
             "exists": true
           },
           "wiki": "https://oldschool.runescape.wiki/w/Spirit_shield",
@@ -81902,7 +81902,7 @@
             "server/src/main/typescript/elvarg/game/content/combat/CombatFactory.ts",
             "server/src/main/typescript/elvarg/game/content/combat/CombatConstants.ts",
             "server/src/main/typescript/elvarg/game/model/equipment/BonusManager.ts",
-            "server/plugins/items/SpiritShields.plugin.js",
+            "server/plugins/bosses/corporealbeast/SpiritShields.CorporealBeast.js",
             "server/tests/spirit-shields.test.cjs"
           ],
           "devNotes": [

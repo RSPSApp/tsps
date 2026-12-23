@@ -22,7 +22,7 @@ let api;
 let core;
 let effect;
 let smeltBars;
-/** Gathers being processed: request -> the raw item it replaced (delivered late if nobody stored it). */
+/** Gathers being processed: request -> the raw item it replaced and the amount made (delivered late if nobody stored it). */
 const processing = new WeakMap();
 
 function active(player) {
@@ -115,6 +115,8 @@ function gather(request) {
     // Endless Harvest's second set is burnt too, and pays its XP.
     const sets = Common.effectActive(player, Common.data.effects.endlessHarvest) ? Common.data.effects.endlessHarvest.multiplier : 1;
     player.getSkillManager().addExperiences(core.Skill.FIREMAKING, fire.xp * left * sets);
+    // A burnt log is a lit log to the tasks, as Woodsman's are (ours: the Wiki says nothing of tasks).
+    api.emitCustomEvent("league:log-burnt", { player, itemId: request.itemId, amount: left * sets, tasks: true });
     request.stored = amount;
     request.consumed = true;
     return;
@@ -123,7 +125,7 @@ function gather(request) {
   if (id === null || !withTool(player, id) || (skill === core.Skill.FISHING && !harpooning(player, request.tool))) return;
   const result = processed(skill, request.itemId);
   if (!result || !Common.processedHasRoom(player, skill, result.itemId, left)) return;
-  processing.set(request, request.itemId);
+  processing.set(request, { raw: request.itemId, made: left });
   request.itemId = result.itemId;
   request.product = { skill: result.skill, xp: result.xp };
   if (result.xp > 0) player.getSkillManager().addExperiences(result.skill, result.xp * left);
@@ -140,12 +142,18 @@ function room(request) {
 
 /** What nobody stored goes to the inventory as the product, in the raw item's place (the floor for what it can't hold). */
 function deliver(request) {
-  if (!processing.has(request)) return;
+  const product = processing.get(request);
+  if (!product) return;
   processing.delete(request);
   const left = request.amount - request.stored;
-  if (left <= 0) return;
-  Common.deliverProcessed(request.player, request.itemId, left);
-  request.stored = request.amount;
+  if (left > 0) {
+    Common.deliverProcessed(request.player, request.itemId, left);
+    request.stored = request.amount;
+  }
+  // The cooked fish or bar counts as made for the tasks that name it (ours, as Animal Wrangler's cooked catch): the
+  // catch's own, and Endless Harvest's extras when it placed them. Raw storage before the swap never counts.
+  const made = product.made + (request.bonusAmount ?? 0);
+  if (made > 0) api.emitCustomEvent("items:made", { player: request.player, itemId: request.itemId, amount: made });
 }
 
 /** 2020's tools were destroyed on death (Wiki, Trailblazer pickaxe, Past appearances); the Leagues Tutor gives them back (the keep rule is Unlock's `keepRelicItem`). */

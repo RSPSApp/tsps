@@ -357,6 +357,29 @@ test('a logout that counts as a death is chosen over at the next login, with no 
   assert.equal(said('persistence:save').at(-1).reason, 'hardcore-death');
 });
 
+test('the choice for a logout is made once: an older save that tells it again asks nothing, until it is made it asks again', async () => {
+  const away = (p, id) => { for (const handler of handlers['player:died-away']) handler({ player: p, dangerous: true, groupDangerous: true, id }); };
+  for (const [button, confirm] of [[15, DATA.ours.confirmReset], [7, DATA.ours.confirmTransfer]]) {
+    const logout = `logout-${button}`;
+    const saved = () => { saves.set('hardcore:Fast Plank', storedSave({ life: 1, attributes: { [Common.DIED_LOGOUT_ATTRIBUTE]: logout } })); saves.delete('main:Fast Plank'); };
+    saved();
+    away(player(), logout);
+    const p = player();
+    away(p, logout);
+    assert.equal(p.getAttribute(Common.CHOICE_PENDING_ATTRIBUTE), true, 'not chosen yet');
+    handlers.button[0]({ player: p, buttonId: (982 << 16) | button });
+    prompts.at(-1).pick(confirm);
+    online.delete('Fast Plank');
+    await waitFor(() => { Common.resetStoreCache(); return Common.logoutSettled('Fast Plank', logout); });
+    const restored = player();
+    away(restored, logout);
+    assert.equal(restored.getAttribute(Common.CHOICE_PENDING_ATTRIBUTE), undefined, 'chosen already');
+    away(restored, 'another');
+    assert.equal(restored.getAttribute(Common.CHOICE_PENDING_ATTRIBUTE), true, 'another logout');
+  }
+  assert.equal(saves.get('main:Fast Plank').attributes[Common.DIED_LOGOUT_ATTRIBUTE], undefined, 'nothing of it goes with a Transfer');
+});
+
 test('a safe death (a minigame) is neither told nor chosen over', () => {
   const p = player();
   for (const handler of handlers['player:died']) handler({ player: p, killer: null, itemsLost: false });

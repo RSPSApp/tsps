@@ -6,6 +6,7 @@
  * builds one when the party enters it and tears it down when the party moves on.
  */
 
+const { randomUUID } = require("node:crypto");
 const Shared = require("./Shared.TombsOfAmascut");
 const Parties = require("./Parties.TombsOfAmascut");
 const { difficultyOf, buffDefence } = require("../RaidDifficulty");
@@ -1182,7 +1183,7 @@ class Raid {
     // `death`: this logout is itself a death, if it turns out to be no eject. A ghost's isn't, nor is a kick or an update (`removed`).
     const removed = player.wasRemovedByServer?.() === true;
     const death = encounter && !crystal && !member.ghost && !removed;
-    player.setAttribute(ATTR_LOGOUT, { encounter: encounter && !crystal, attempts: this.permittedTeamDeaths !== -1, crystal, death, removed });
+    player.setAttribute(ATTR_LOGOUT, { encounter: encounter && !crystal, attempts: this.permittedTeamDeaths !== -1, crystal, death, removed, id: randomUUID() });
     const username = player.getUsername();
     if (encounter && !crystal && !member.ghost) this.countDeath(player, member, room);
     if (crystal) room?.onPlayerLeave(player);
@@ -1237,7 +1238,7 @@ class Raid {
       // Wiki: "log back in during a new one" counts as well.
       if (fighting && entry.room !== room.key) {
         this.countDeath(player, member, room);
-        died ||= noted?.removed !== true;
+        died ||= noted != null && noted.removed !== true;
       }
       if (player.getArea?.() !== this.area) this.area.enter(player);
       player.moveTo(room.def.spawn && !room.isCompleted() ? Shared.spread(room.def.spawn, room.def.spread) : Shared.loc(room.def.challenge ?? room.def.spawn));
@@ -1250,7 +1251,7 @@ class Raid {
     this.refreshHudNames();
     this.refreshHudStates();
     player.sendMessage("You rejoin your party in the Tombs of Amascut.");
-    if (died) diedAway(player);
+    if (died) diedAway(player, noted);
     return true;
   }
 
@@ -1899,10 +1900,11 @@ function takeBack(player) {
 
 /**
  * A logout that turned out to be a death (Wiki, Death mechanics: on a rejoin "counted as a death", or a wipe): one in the
- * tombs is always dangerous for Hardcore players. An eject is a safe death and says nothing here.
+ * tombs is always dangerous for Hardcore players. An eject is a safe death and says nothing here. `noted`: the logout's
+ * ATTR_LOGOUT, whose `id` settles it once.
  */
-function diedAway(player) {
-  Shared.api().emitCustomEvent("player:died-away", { player, dangerous: true, groupDangerous: true });
+function diedAway(player, noted) {
+  Shared.api().emitCustomEvent("player:died-away", { player, dangerous: true, groupDangerous: true, id: noted.id });
 }
 
 /** Starts a raid for the leader's lobby party and puts them in the Nexus. */

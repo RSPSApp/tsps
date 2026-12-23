@@ -63,8 +63,7 @@ function channel() {
 }
 
 /** Enters the world on the saved character, with the lines it is sent from its first moment. */
-function login(name) {
-  const save = GameConstants.PLAYER_PERSISTENCE.load(name) ?? null;
+function login(name, save = GameConstants.PLAYER_PERSISTENCE.load(name) ?? null) {
   const connection = new ClientConnection(channel());
   connection.pending = {
     username: name, credentialName: name, isNewLoginAccount: !save, profile: "main",
@@ -305,4 +304,82 @@ test("a save made in a fight without a logout (the server stops, or fails) is no
     ticks(2);
     assert.equal(modeOf(other.player), "hardcore");
   }
+});
+
+/** The character's save as it is now, to load again later: a crash before the next one, or a restored one. */
+const copyOfSave = (name) => GameConstants.PLAYER_PERSISTENCE.load(name);
+
+for (const [place, options] of [["theatre", {}], ["tombs", { attempts: true }]]) {
+  test(`${place}: a Hardcore group pays once for a logout whose save is loaded again, and again for the next logout`, async (t) => {
+    const { record, both: [first] } = together(t, place, options);
+    await gone(first);
+    const name = first.player.getUsername();
+    const saves = [copyOfSave(name), copyOfSave(name)];
+    const asked = [];
+    PM.createApi("LogoutSaveTest").onCustomEvent("persistence:save", ({ player, reason }) => asked.push([player.getUsername(), reason]));
+    const back = login(name);
+    assert.equal(record.lives, 2);
+    assert.ok(asked.some(([who, reason]) => who === name && reason === "hardcore-death"), "the character is saved with it");
+    await gone(back, "kick");
+    const again = login(name, saves[0]);
+    assert.equal(record.lives, 2, "the same logout");
+    await gone(again, "kick");
+    const key = place === "theatre" ? "tob:logout" : "toa:logout";
+    saves[1].attributes[key] = { ...saves[1].attributes[key], id: "another" };
+    login(name, saves[1]);
+    assert.equal(record.lives, 1, "another logout");
+  });
+
+  for (const [crystal, after] of [[false, "ironman"], [true, "hardcore"]]) {
+    test(`${place}: a logout in a fight${crystal ? " with an escape crystal" : ""}, logged in somewhere else: ${after}`, async (t) => {
+      const who = character(t, AT[place]);
+      ENTER[place](t, [who.player], options);
+      if (crystal) who.player.getInventory().adds(CRYSTAL(), 1);
+      await gone(who);
+      const name = who.player.getUsername();
+      const save = copyOfSave(name);
+      save.position = new core.Location(3222, 3218, 0);
+      const back = login(name, save);
+      assert.equal(modeOf(back.player), after);
+      assert.deepEqual([back.player.getLocation().getX(), back.player.getLocation().getY()], [3222, 3218], "stays there");
+      const again = await awayAndBack(back);
+      assert.deepEqual([again.mode, again.told], [after, 0]);
+    });
+  }
+}
+
+test("Tombs of Amascut: a save without the logout, back during a new encounter, is no death", async (t) => {
+  const [first, second] = [0, 1].map(() => character(t, AT.tombs));
+  const raid = tombs(t, [first.player, second.player], { fight: false });
+  await gone(first);
+  const name = first.player.getUsername();
+  const save = copyOfSave(name);
+  delete save.attributes["toa:logout"];
+  raid.absent.get(name).room = "MAIN_HALL";
+  startPuzzle(raid, [second.player]);
+  const back = login(name, save);
+  assert.ok(raid.players.includes(back.player), "back with the party");
+  assert.equal(modeOf(back.player), "hardcore");
+});
+
+test("a quiet connection is closed after 30 seconds, counted anew when the check itself came late", (t) => {
+  let now = Date.now();
+  t.mock.method(Date, "now", () => now);
+  t.mock.timers.enable({ apis: ["setInterval"] });
+  const { player, connection } = login(`leaver${next++}`);
+  connection.sendsKeepalive = true;
+  const open = () => player.getSession().getChannel().isOpen();
+  /** The next check, `ms` after the last. */
+  const check = (ms) => { now += ms; t.mock.timers.tick(5000); };
+  for (let i = 0; i < 5; i++) check(5000);
+  assert.ok(open(), "25 seconds");
+  check(45000);
+  assert.ok(open(), "the server stood still");
+  for (let i = 0; i < 5; i++) check(5100);
+  assert.ok(open(), "25 seconds on");
+  check(5000);
+  assert.ok(!open(), "30 seconds with nothing");
+  assert.equal(player.getDisconnectSource(), "idle_timeout");
+  t.mock.timers.reset();
+  ticks(40);
 });

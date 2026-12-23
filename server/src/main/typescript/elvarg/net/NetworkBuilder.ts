@@ -2421,11 +2421,19 @@ export class ClientConnection {
     this.pendingLoginTimeout = undefined;
   }
 
-  /** Drops the logged-in connection once a client that pings goes quiet (IDLE_TIMEOUT_MS). */
+  /**
+   * Drops the logged-in connection once a client that pings goes quiet (IDLE_TIMEOUT_MS). A check that comes late
+   * itself means the server stood still: what the client sent meanwhile isn't read yet, so its wait starts again.
+   */
   private startIdleCheck(): void {
     if (this.closed) return;
+    let checkedAt = Date.now();
     this.idleCheck = setInterval(() => {
-      if (!this.sendsKeepalive || Date.now() - this.lastFrameAt < ClientConnection.IDLE_TIMEOUT_MS) return;
+      const now = Date.now();
+      const late = now - checkedAt >= 2 * ClientConnection.IDLE_CHECK_MS;
+      checkedAt = now;
+      if (late) this.lastFrameAt = now;
+      if (!this.sendsKeepalive || now - this.lastFrameAt < ClientConnection.IDLE_TIMEOUT_MS) return;
       this.cleanup("idle_timeout");
       try {
         this.channel.close(1001, "idle timeout");

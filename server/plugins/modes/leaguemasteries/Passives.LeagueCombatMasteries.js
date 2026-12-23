@@ -4,7 +4,7 @@
  * asked once the cast checked the player has them), a powered staff's charge
  * (`combat:consume-charge`) and the ammunition (the ranged ammo handler claims the decrement, so
  * nothing is used or dropped); 2 every heal +20% (the core's `stats:heal`, floored); 3 the three
- * attack rolls x2; 4 damage taken x0.85 (the incoming-damage modifier); 5 Prayer restores x1.25
+ * attack rolls x2; 4 damage taken -15%, the cut rounded down (the incoming-damage modifier); 5 Prayer restores x1.25
  * (the core's `skills:restore`); 6 60% Prayer penetration: the roll bypasses the target's
  * protection prayer and the damage then takes 40% of the usual reduction; a boss that prays in its own
  * content asks with `combat:npc-prayer-penetration`.
@@ -51,9 +51,17 @@ function accuracy(entity, roll) {
   return passive ? roll * passive.accuracyMultiplier : roll;
 }
 
+/**
+ * The part taken off is rounded down, not the damage left: 1 to 6 are not cut, 20 is 17, 35 is 30 (docs/leagues.md).
+ * It comes off the roll, which is then capped to the health left again (HitDamage.capTo).
+ */
 function incomingDamage(entity, hitDamage) {
   const passive = Common.passiveEffect(entity, 4);
-  if (passive) hitDamage.setDamage(Math.floor(hitDamage.getDamage() * passive.incomingDamageMultiplier));
+  if (!passive) return;
+  const damage = hitDamage.getDamage();
+  const rolled = hitDamage.getUncappedDamage();
+  hitDamage.setDamage(rolled - Math.floor(rolled * passive.damageTakenCutPercent / 100));
+  if (rolled > damage) hitDamage.capTo(damage);
 }
 
 function restore(event) {

@@ -960,3 +960,17 @@ for (const startX of [3606, 3604]) {
     assert.equal(p.getRunEnergyUnits(), 4500);
   });
 }
+
+test('a server stop during the voyage saves the player where the boat was going, once and for one fare', (t) => {
+  for (let ticks = 0; ticks < 7; ticks++) {
+    const p = aboardGhostShip(t, ticks);
+    PluginManager.emitServerShutdown({ timestamp: 0 });
+    assert.deepEqual(tileOf(p), [3792, 3559, 0], `stopped ${ticks} ticks into the voyage`);
+    assert.equal(p.getInventory().getAmount(I().ECTO_TOKEN), 5);
+    assert.equal(p.getMovementQueue().isMovementBlocked(), false);
+    // The stop is called off, and the player walks on.
+    p.setLocation(new core.Location(3793, 3560, 0));
+    tick(7);
+    assert.deepEqual(tileOf(p), [3793, 3560, 0]);
+  }
+});

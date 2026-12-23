@@ -91,7 +91,7 @@ function sail(player) {
       task.stop();
       return;
     }
-    if (ticks === MOVE_TICKS) land();
+    if (ticks === MOVE_TICKS && sailing.has(player)) land();
     if (ticks === FADE_IN_TICKS) {
       movement.setBlockMovement(false);
       fade(player, FADE_IN, "");
@@ -120,10 +120,16 @@ function leave({ player }) {
   arrive();
 }
 
+/** A server stop saves everyone without a logout. */
+function landEveryone() {
+  for (const player of [...sailing.keys()]) leave({ player });
+}
+
 function attach(registry, shared) {
   api = registry;
   core = registry.core;
   ({ ids } = shared);
+  registry.onServerShutdown(landEveryone);
 }
 
 module.exports = { attach, sail, canAfford, fare, CHAROS_FARE, atDragontooth, leave, OUTBOUND, RETURN, FARE, DRAGONTOOTH_LANDING, PORT_PHASMATYS_LANDING };

@@ -339,7 +339,7 @@ test('item corrections: every desert-bound Shantay pass gate takes the pass or t
 
 test("varbit corrections: Edgeville Monastery's ladders up are only for members of the order (varbit 4907)", () => {
   const { indexTransports, unmetRequirements, key } = require('../plugins/agent/mcp/TravelRoutes.AgentMcp');
-  const varbitInput = { ...allInput, corrections: allInput.corrections.filter((c) => 'varbits' in c) };
+  const varbitInput = { ...allInput, corrections: allInput.corrections.filter((c) => c.varbits === '4907=1') };
   const ladders = () => ({ transports: varbitInput.corrections.map((c) => [c.from, c.to, c.menu, c.id, '31 Prayer', null, null, null, null, 2]) });
   assert.equal(varbitInput.corrections.length, 8, 'both ladders, from their four sides');
   const data = ladders();
@@ -356,6 +356,35 @@ test("varbit corrections: Edgeville Monastery's ladders up are only for members 
     const ladder = byOrigin.get(key(...c.from)).find((t) => t.id === c.id);
     assert.deepEqual(unmetRequirements(ladder, {}, player(0)), ['varbit 4907=1 (is 0)']);
     assert.deepEqual(unmetRequirements(ladder, {}, player(1)), []);
+  }
+});
+
+test('an added row goes in once with its needs; one the source has by now, a repeat or a malformed one changes nothing', () => {
+  const addInput = { ...allInput, corrections: allInput.corrections.filter((c) => 'added' in c) };
+  const [veos, regulus] = addInput.corrections;
+  const data = { ships: [] };
+  applyCorrections(data, addInput);
+  assert.deepEqual(data, {
+    ships: [[veos.from, veos.to, 'Talk-to Veos', 8630, null, null, null, '4897=0', null, 6, 'Port Piscarilius']],
+    transports: [[regulus.from, regulus.to, 'Talk-to Regulus Cento', 12884, null, null, 'Children of the Sun', '9652>0;9652<3', null, 6, 'Civitas illa Fortis']],
+  });
+  const before = clone(data);
+  assert.throws(() => applyCorrections(data, addInput), /Stale/);
+  assert.deepEqual(data, before);
+  assert.throws(() => applyCorrections({}, { ...addInput, corrections: [veos, clone(veos)] }), /Duplicate/);
+  for (const mutate of [
+    (c) => { c.added.varbits = '4897'; },
+    (c) => { c.added.items = 'COINS=5'; },
+    (c) => { delete c.added.ticks; },
+    (c) => { c.added = null; },
+    (c) => { c.quest = 'A quest'; },
+    (c) => { c.table = 'unknown'; },
+  ]) {
+    const invalid = clone(addInput);
+    mutate(invalid.corrections[1]);
+    const rows = {};
+    assert.throws(() => applyCorrections(rows, invalid), /Malformed/);
+    assert.deepEqual(rows, {});
   }
 });
 

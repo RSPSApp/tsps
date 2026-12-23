@@ -85,7 +85,7 @@
  *    it. Dungeon.MonkeyMadnessII handles its obstacles, falls and shortcuts. The lab passage
  *    now leads to the stunted-gorilla interaction; its climb starts the encounter,
  *    and the holding-area Use action is required before the device can be reached. The
- *    player fights there with their own levels, not the gorilla's (Wiki), which no source gives.
+ *    player fights there with the gorilla's own Attack, Strength and Defence.
  *    Airship satchels are filled at the barrel and each ship target consumes a
  *    filled satchel; Platform.MonkeyMadnessII handles its guards, vines and the ladder
  *    to the boat. The Crash Site cave's own Enter teleport (LocTeleports) is left
@@ -116,6 +116,8 @@
  */
 module.exports = function registerMonkeyMadnessIIQuest(api) {
   const {
+    CacheDefinitions,
+    CombatType,
     Equipment,
     GameObject,
     Item,
@@ -765,26 +767,52 @@ module.exports = function registerMonkeyMadnessIIQuest(api) {
     return at.getX() >= 2196 && at.getX() <= 2223 && at.getY() >= 5441 && at.getY() <= 5495;
   }
 
+  const ridesInLab = (player) => player.getAttribute(LAB_RIDE_ATTRIBUTE) === true && inLab(player);
+
+  /** Whether the player is on the laboratory's gorilla, in Kruk's form. */
+  function gorillaFights(entity) {
+    if (!entity.isPlayer() || !ridesInLab(entity.getAsPlayer())) return false;
+    const request = { player: entity.getAsPlayer(), form: null };
+    api.emitCustomEvent("greegree:form", request);
+    return request.form === "kruk";
+  }
+
+  /**
+   * Wiki (Monkey Madness II): on the gorilla "you do not need combat equipment for this section as you will be in monkey
+   * form and using your stunted gorilla's stats". The levels are those of the cache's rider, mm2_player_gorilla (7099):
+   * Attack 180, Strength 90, Defence 110. No attack style or prayer counts with them.
+   */
+  function gorillaLevel(entity, level, { combatType, purpose }) {
+    if (combatType !== CombatType.MELEE || !gorillaFights(entity)) return level;
+    const rider = CacheDefinitions.getNpc(NpcIdentifiers.KRUK_4);
+    return (purpose === "damage" ? rider.strengthLevel : rider.attackLevel) + 8;
+  }
+
+  const gorillaDefence = (entity, level) => (gorillaFights(entity)
+    ? CacheDefinitions.getNpc(NpcIdentifiers.KRUK_4).defenceLevel + 8 : level);
+
   /** The laboratory's stairs, which join its two floors without a change of plane. */
   function climbLabStairs(event) {
     if (event.handled || event.objectId !== ObjectIdentifiers.STAIRS_53 || !inLab(event.player)) return;
     const at = event.player.getLocation();
     if (at.getZ() !== 0) return;
     event.handled = true;
-    const y = at.getY() <= LAB_STAIRS_UPPER_Y ? LAB_STAIRS_LOWER_Y : LAB_STAIRS_UPPER_Y;
-    event.player.moveTo(new Location(at.getX(), y, 0));
+    const down = at.getY() <= LAB_STAIRS_UPPER_Y;
+    if (down && stageOf(event.player) < STAGE_LAB_GORILLAS && !ridesInLab(event.player)) {
+      play(event.player, GLOUGH_LAB_ID, `${LAB}attempting-to-climb-down-without-riding-a-stunted-gorilla`);
+      return;
+    }
+    event.player.moveTo(new Location(at.getX(), down ? LAB_STAIRS_LOWER_Y : LAB_STAIRS_UPPER_Y, 0));
   }
 
   function spawnLabGorillas(player) {
     const state = playerState(player);
-    const kills = attribute(player, LAB_KILLS_ATTRIBUTE);
-    const needed = LAB_GORILLA_TILES.length - kills;
-    if (needed <= 0 || state.lab.filter(alive).length >= needed) return;
-    state.lab = LAB_GORILLA_TILES.map((tile, index) => {
-      const existing = state.lab[index];
-      if (alive(existing)) return existing;
-      return spawnOwnerNpc(player, LAB_GORILLA_ID, tile);
-    }).filter(Boolean);
+    const left = LAB_GORILLA_TILES.length - attribute(player, LAB_KILLS_ATTRIBUTE);
+    state.lab = state.lab.filter(alive);
+    for (let index = state.lab.length; index < left; index++) {
+      const gorilla = spawnOwnerNpc(player, LAB_GORILLA_ID, LAB_GORILLA_TILES[index]);
+      if (gorilla) state.lab.push(gorilla);
+    }
   }
 
   function spawnStrongholdGorillas(player) {
@@ -1153,6 +1181,7 @@ module.exports = function registerMonkeyMadnessIIQuest(api) {
         return;
       }
       player.setAttribute(LAB_RIDE_ATTRIBUTE, true);
+      player.sendMessage("You utilise your agile abilities and mount the gorilla.");
       removeStuntedGorilla(player);
       advance(player, STAGE_LAB_ARRIVED);
       play(player, GLOUGH_LAB_ID, "chapter-iii-at-glough-s-secret-lab-upon-arrival");
@@ -1522,6 +1551,10 @@ module.exports = function registerMonkeyMadnessIIQuest(api) {
       const location = event.location ?? {};
       if ((location.y ?? 0) > 9000) {
         enterLab(player);
+      } else if (ridesInLab(player)) {
+        // Wiki (Stunted demonic gorilla): to leave by the passage "the player must first disembark the gorilla in a
+        // holding area", while teleporting works. The words are ours.
+        player.sendMessage("You need to dismount the gorilla in a holding area first.");
       } else {
         player.moveTo(LAB_PASSAGE_LANDING.clone());
       }
@@ -1617,10 +1650,16 @@ module.exports = function registerMonkeyMadnessIIQuest(api) {
       return;
     }
     if (objectId === LAB_HOLDING_AREA_ID && option === "Use") {
-      if (stageOf(player) < STAGE_LAB_GORILLAS || stageOf(player) >= STAGE_MUTAGEN_TAKEN
-        || !LAB_HOLDING_AREAS.has(locationKey)
-        || player.getAttribute(LAB_RIDE_ATTRIBUTE) !== true) return;
+      if (!LAB_HOLDING_AREAS.has(locationKey) || stageOf(player) < STAGE_LAB_ARRIVED) return;
       event.handled = true;
+      if (player.getAttribute(LAB_RIDE_ATTRIBUTE) !== true) {
+        play(player, GLOUGH_LAB_ID, `${LAB}interacting-with-a-holding-pen-while-not-on-a-gorilla`);
+        return;
+      }
+      if (stageOf(player) < STAGE_LAB_GORILLAS) {
+        play(player, GLOUGH_LAB_ID, `${LAB}attempting-to-dismount-before-defeating-all-of-the-gorillas`);
+        return;
+      }
       player.setAttribute(LAB_RIDE_ATTRIBUTE, false);
       player.sendMessage("You dismount the stunted gorilla.");
       return;
@@ -2476,8 +2515,10 @@ module.exports = function registerMonkeyMadnessIIQuest(api) {
 
   // On the stunted gorilla the player fights the tortured ones while still in Kruk's form.
   api.onCustomEvent("greegree:fights", (request) => {
-    if (request.player.getAttribute(LAB_RIDE_ATTRIBUTE) === true && inLab(request.player)) request.fights = true;
+    if (ridesInLab(request.player)) request.fights = true;
   });
+  api.registerCombatEffectiveLevelModifier?.(gorillaLevel);
+  api.registerMeleeDefenseModifier?.(gorillaDefence);
 
   platform.attach(api, { onCaught: caughtOnPlatform, onLeave: leavePlatform });
 

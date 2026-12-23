@@ -31,7 +31,8 @@ guide), its map of the platform, Quest Helper and the cache's collision map.
 
 - The boat lands at (2066, 5404, 1), beside the ladder: the map's starting point.
 - 22 Monkey Guards patrol the walkways and turn back at the ends. A player one sees is thrown into the
-  sea and is back at the start; filled satchels become empty, planted charges and empty satchels stay.
+  sea and is back at the start, and so is one who stands in a guard's way past a bend; filled satchels
+  become empty, planted charges and empty satchels stay.
 - The vines on plane 2 (28654) cross the gap both ways, for 2 Agility experience.
 - The ladder (28620) leads to the boat at any time. The sabotage is done when the player leaves by it
   with all six charges planted; after that the boat no longer goes there.
@@ -46,6 +47,12 @@ The trapdoor takes any greegree off, and greegrees work again by the monkeybars 
 Only Kruk's form gets a grip on them (Transcript, Monkeybars). The laboratory's stunted gorilla is the
 player's own, at Quest Helper's tile. On it the player fights the tortured gorillas in the lower room, down the
 stairs (12263), and steps off on a holding area. The passage leads back to Kruk's Dungeon.
+
+- The stairs down need the gorilla until the three are beaten, and the holding areas work after that
+  (Transcript). The passage needs the player to get off first (Wiki); its message is ours.
+- On the gorilla the player has its levels (Wiki: "using your stunted gorilla's stats"): Attack 180,
+  Strength 90 and Defence 110, from the cache's rider, `mm2_player_gorilla` (7099).
+- After a logout only the gorillas still to be beaten are there.
 
 ### Glough (Chapter V)
 

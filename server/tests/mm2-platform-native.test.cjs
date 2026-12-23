@@ -102,6 +102,40 @@ test("a guard throws a player it walks up to back to the start and spoils only t
   assert.equal(f.messages.length, 0);
 });
 
+test("a guard catches a player standing just past a bend in its walk", async (t) => {
+  spawnGuards(t);
+  const f = actor(t, [2068, 5410, 1]); // guard 7126 turns here
+  for (let i = 0; i < 80 && position(f)[0] === 2068; i++) ticks(1);
+  assert.deepEqual(position(f), START);
+});
+
+test("every tile the guards walk is watched", (t) => {
+  const guards = spawnGuards(t);
+  const tiles = guards.flatMap((guard) => routeTiles(ROUTES[guard.getId()]).map((tile) => [...tile, guard.getLocation().getZ()]));
+  const f = actor(t, START);
+  const missed = [];
+  for (const tile of tiles) {
+    f.player.moveTo(new h.core.Location(...tile));
+    let turns = 0;
+    do ticks(1); while (++turns < 90 && String(position(f)) === String(tile));
+    if (turns === 90) missed.push(tile.join());
+  }
+  assert.deepEqual(missed, []);
+});
+
+test("a caught player stays at the start, whatever they had clicked", async (t) => {
+  spawnGuards(t);
+  const f = actor(t, [2068, 5387, 1]);
+  f.player.setRunning(true);
+  await click(f, 28621, 2075, 5396, "Investigate", 40);
+  const caught = () => f.messages.filter((m) => m.text.startsWith("You're caught by the guards")).length;
+  for (let i = 0; i < 60 && caught() === 0; i++) ticks(1);
+  assert.equal(caught(), 1);
+  ticks(60);
+  assert.deepEqual(position(f), START);
+  assert.equal(caught(), 1);
+});
+
 test("a guard does not see a player in a pocket beside the walkway", async (t) => {
   const guards = spawnGuards(t);
   const f = actor(t, [2066, 5395, 1]); // the map's safespot west of guard 7122's stretch

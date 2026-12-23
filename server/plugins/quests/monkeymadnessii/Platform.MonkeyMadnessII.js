@@ -98,20 +98,26 @@ function attach(api, { onCaught, onLeave }) {
     const at = npc.getLocation();
     const index = tiles.findIndex(([x, y]) => x === at.getX() && y === at.getY());
     if (index < 0) return null;
-    state = { tiles, index, step: index === tiles.length - 1 ? -1 : 1, wait: 0, facing: null };
+    state = { tiles, index, step: index === tiles.length - 1 ? -1 : 1, wait: 0, facing: null, stepping: false };
     patrols.set(npc, state);
     npc.setScriptedMovement(true);
     npc.getMovementQueue().reset();
     return state;
   }
 
-  /** The guard's tick, after it has moved: notes the step it took, looks ahead and queues the next step. */
+  /**
+   * The guard's tick, after it has moved: notes the step it took, looks ahead and queues the next step. When its step did
+   * not happen, whoever stands on that tile is in its way and is caught: past a bend that tile is not straight ahead.
+   */
   function patrol(npc, players) {
     const state = patrolOf(npc);
     if (!state) return;
     const at = npc.getLocation();
     const next = state.tiles[state.index + state.step];
-    if (next[0] === at.getX() && next[1] === at.getY()) {
+    const moved = next[0] === at.getX() && next[1] === at.getY();
+    const blocked = state.stepping && !moved ? next : null;
+    state.stepping = false;
+    if (moved) {
       const [x, y] = state.tiles[state.index];
       state.facing = [next[0] - x, next[1] - y];
       state.index += state.step;
@@ -120,11 +126,12 @@ function attach(api, { onCaught, onLeave }) {
         state.wait = END_TICKS;
       }
     }
-    for (const player of players) if (sees(npc, state, player)) caught(npc, player);
+    for (const player of players) if (sees(npc, state, player) || inTheWay(npc, blocked, player)) caught(npc, player);
     if (state.wait > 0) {
       state.wait--;
       return;
     }
+    state.stepping = true;
     if (npc.getMovementQueue().size() > 0) return;
     const [x, y] = state.tiles[state.index + state.step];
     npc.getMovementQueue().walkStep(x - at.getX(), y - at.getY());
@@ -149,9 +156,15 @@ function attach(api, { onCaught, onLeave }) {
     return true;
   }
 
+  function inTheWay(npc, tile, player) {
+    const at = player.getLocation();
+    return tile !== null && !obstacle.isBusy(player) && at.getZ() === npc.getLocation().getZ()
+      && at.getX() === tile[0] && at.getY() === tile[1];
+  }
+
   function caught(npc, player) {
     npc.forceChat("!");
-    player.getMovementQueue().reset();
+    player.getMovementQueue().walkToReset(); // the click on its way too
     player.getPacketSender().sendInterfaceRemoval();
     player.moveTo(new Location(...START));
     onCaught(player);

@@ -539,7 +539,7 @@ for (const way of ["a teleport", "a death"]) {
     assert.equal(first.isRegistered(), false);
     assert.equal(ownNpcs(f, 6805).length, 1);
     assert.ok(krukOf(other) === theirs);
-    assert.equal(theirs.getHitpoints(), 60);
+    assert.ok(theirs.getHitpoints() > 50 && theirs.getHitpoints() <= 60, "the same fight: they may have hit back once");
   });
 }
 
@@ -775,4 +775,61 @@ test("the stunted gorilla leaves with a player who logs out and is there again a
   assert.equal(mount.isRegistered(), false);
   assert.equal(h.stage(back), 83);
   assert.equal(ownNpcs(back, 7098).length, 1);
+});
+
+/** In the laboratory as Kruk, upstairs; from stage 85 on the gorilla. */
+async function inLab(t, stage, attributes = {}) {
+  h.core.RegionManager.loadMapFiles(2207, 5450);
+  h.core.RegionManager.loadMapFiles(2207, 5480);
+  const f = actor(t, [2207, 5462, 0], [KRUK_GREEGREE], stage);
+  f.player.setAttribute("monkey-madness-ii:lab-gorilla-ride", stage >= 85);
+  for (const [key, value] of Object.entries(attributes)) f.player.setAttribute(key, value);
+  h.PM.emitPlayerLogin({ player: f.player, username: f.player.getUsername() });
+  await hold(f, KRUK_GREEGREE);
+  await clear(f);
+  return f;
+}
+const boxed = (f, text) => JSON.stringify([f.messages, f.packets]).includes(text);
+const onStairs = (f) => click(f, 12263, 2207, 5466, "Climb", 15);
+
+test("the laboratory's stairs, holding area and passage refuse until the gorillas are beaten", async (t) => {
+  const onFoot = await inLab(t, 83);
+  await onStairs(onFoot);
+  assert.ok(boxed(onFoot, "Those creatures will crush me in an instant"));
+  assert.equal(position(onFoot)[1] <= 5465, true);
+
+  const f = await inLab(t, 85);
+  await click(f, 25369, 2213, 5464, "Use", 20);
+  assert.ok(boxed(f, "It wouldn't be wise to get off whilst those creatures are still about!"));
+  assert.equal(f.player.getAttribute("monkey-madness-ii:lab-gorilla-ride"), true);
+  await clear(f);
+  await click(f, 28683, 2207, 5445, "Enter", 45);
+  assert.ok(said(f).some((m) => m.text === "You need to dismount the gorilla in a holding area first."));
+  assert.ok(position(f)[1] < 5495 && position(f)[0] < 2230);
+  await onStairs(f);
+  assert.ok(position(f)[1] >= 5469);
+
+  const done = await inLab(t, 90);
+  await click(done, 25369, 2213, 5464, "Use", 20);
+  assert.ok(said(done).some((m) => m.text === "You dismount the stunted gorilla."));
+  await click(done, 28683, 2207, 5445, "Enter", 45);
+  assert.deepEqual(position(done), [2510, 9212, 1]);
+});
+
+test("after a login the laboratory has only the gorillas still to beat", async (t) => {
+  for (const [beaten, left] of [[0, 3], [1, 2], [2, 1]]) {
+    const f = await inLab(t, 85, { "quest.monkey_madness_ii.lab-kills": beaten });
+    assert.equal(ownNpcs(f, 7095).length, left);
+  }
+});
+
+test("on the gorilla the player fights with its levels, and off it with their own", async (t) => {
+  const { AccuracyFormulasDpsCalc: A } = require("../dist/game/content/combat/formula/AccuracyFormulasDpsCalc");
+  const f = await inLab(t, 85);
+  ticks(1);
+  assert.equal(A.effectiveAttackLevel(f.player), 188);
+  assert.equal(A.effectiveDefenseLevel(f.player), 118);
+  f.player.moveTo(new h.core.Location(2504, 9204, 1));
+  ticks(1);
+  assert.ok(A.effectiveAttackLevel(f.player) < 120);
 });

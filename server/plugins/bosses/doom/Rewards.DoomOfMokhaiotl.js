@@ -199,7 +199,7 @@ function clickTakeAll({ player }) {
 }
 
 function clickBankAll({ player }) {
-  takeAll(player, "bank");
+  if (Shared.core().Bank.takesDeliveries(player)) takeAll(player, "bank");
 }
 
 /** The lobby, where the chest of unclaimed loot stands (the id is used elsewhere too). */

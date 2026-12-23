@@ -2,7 +2,7 @@
 module.exports = function registerPiratesTreasureQuest(api) {
   const { Equipment, Item, Location, ItemIdentifiers, NpcIdentifiers, ObjectIdentifiers, GameObject, Animation, Task, TaskManager, CountdownTask, StatementDialogue } = api.core;
   const { registerQuest, startTranscript, questNamed } = require("../QuestRuntime");
-  const { maySetOff, talkMaySetOff } = require("../../world/LastClick");
+  const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
 
   const FRANK_NPC_ID = NpcIdentifiers.REDBEARD_FRANK;
   const WYDIN_NPC_ID = NpcIdentifiers.WYDIN;
@@ -784,7 +784,7 @@ module.exports = function registerPiratesTreasureQuest(api) {
     const travel = event.text === MORRIS_PORT_SARIM_LINE ? travelFromPandemoniumToPortSarim
       : event.text === MORRIS_MUSA_POINT_LINE ? travelFromPandemoniumToMusaPoint : null;
     if (travel) event.after = () => {
-      if (maySetOff(event.player, { npc: event.npc })) travel(event);
+      if (maySetOff(event.player, placeOf(event))) travel(event);
     };
   }
 

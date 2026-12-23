@@ -2,6 +2,7 @@
 // From server/: node --test tests/qh728-q051.test.cjs (after yarn build).
 const assert = require('node:assert/strict');
 const { test } = require('node:test');
+const freeToAct = require('./free-to-act.cjs');
 const { Server } = require('../dist/Server');
 Server.installProductionPathResolver();
 
@@ -79,7 +80,7 @@ function playerFixture(inventory = inventoryFixture(), start = { x: 2466, y: 349
       return () => sender;
     },
   });
-  return {
+  return freeToAct({
     inventory,
     messages,
     sent,
@@ -109,7 +110,7 @@ function playerFixture(inventory = inventoryFixture(), start = { x: 2466, y: 349
     moveTo: (next) => { location = next; },
     getPacketSender: () => sender,
     sendMessage: (message) => messages.push(message),
-  };
+  });
 }
 
 /** A loc stand-in at `location` (none on the map there, so nothing is swapped). */
@@ -237,7 +238,7 @@ const action = (player, npcId, stepId, extra = {}) => {
   return event;
 };
 const message = (player, npcId, stepId) => {
-  const event = { player, npcId, stepId, kind: 'message', handled: false };
+  const event = { player, startedOn: player.getLocation(), npcId, stepId, kind: 'message', handled: false };
   emit('npc-dialogue:action', event);
   return event;
 };

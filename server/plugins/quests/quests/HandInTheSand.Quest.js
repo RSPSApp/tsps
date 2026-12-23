@@ -33,6 +33,7 @@
 module.exports = function registerHandInTheSandQuest(api) {
   const { Animation, Graphic, Location, Skill, ItemIdentifiers, NpcIdentifiers, ObjectIdentifiers } = api.core;
   const { registerQuest, startTranscript, refreshQuestList } = require("../QuestRuntime");
+  const { talkMaySetOff } = require("../../world/LastClick");
   const { createQuestScenes } = require("../QuestScenes");
   const { createWizardsGuildBell } = require("../WizardsGuildBell");
 
@@ -1036,6 +1037,7 @@ module.exports = function registerHandInTheSandQuest(api) {
     }
 
     if (event.action === "teleport" && stepId === BETTY_TELEPORT_ACTION) {
+      if (!talkMaySetOff(event)) return;
       event.handled = true;
       teleportToBetty(player);
       return;

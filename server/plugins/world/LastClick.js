@@ -13,9 +13,9 @@ function stillWith(location, npc) {
   return location.getZ() === at.getZ() && dx >= -STILL_WITH_HIM && dy >= -STILL_WITH_HIM && dx <= reach && dy <= reach;
 }
 
-/** Beside the `npc` of a talk, or on the tile (`from`) where a menu was opened; anywhere without either. */
+/** Beside the `npc` of a talk, or on the tile (`from`) where a menu was opened. One of them is needed: nobody is there without. */
 function stillThere(player, { npc = null, from = null }) {
-  if (from ? from.equals(player.getLocation()) : !npc || (npc.isRegistered() && stillWith(player.getLocation(), npc))) return true;
+  if (from ? from.equals(player.getLocation()) : npc?.isRegistered() && stillWith(player.getLocation(), npc)) return true;
   player.sendMessage("I can't reach that!");
   return false;
 }
@@ -35,8 +35,11 @@ function maySetOff(player, { npc = null, from = null, menu = null } = {}) {
   return false;
 }
 
+/** Where a dialogue event's talk is had: beside its NPC, or on the tile it began on where a quest or a loc speaks for one. */
+const placeOf = (event) => event.npc ? { npc: event.npc } : { from: event.startedOn };
+
 /** {@link maySetOff} for a transcript's travel step ("npc-dialogue:action"): the talk ends there when the trip doesn't go. */
-function talkMaySetOff(event, place = { npc: event.npc }) {
+function talkMaySetOff(event, place = placeOf(event)) {
   if (maySetOff(event.player, place)) return true;
   event.handled = true;
   event.end = true;
@@ -46,4 +49,4 @@ function talkMaySetOff(event, place = { npc: event.npc }) {
 /** The tile a menu is opened on, for `from`. */
 const tileOf = (player) => player.getLocation().clone();
 
-module.exports = { maySetOff, talkMaySetOff, stillThere, tileOf };
+module.exports = { maySetOff, talkMaySetOff, stillThere, placeOf, tileOf };

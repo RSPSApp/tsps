@@ -1,6 +1,6 @@
 // Run after `yarn build`: node --test tests/transport-last-clicks.test.cjs
 // The last click of a trip's talk or menu, for the transports outside the ferries plugin (ferry-fare-talks.test.cjs and
-// quest-ferry-talks.test.cjs have those): the plain trip with its fare, then a click that isn't answered, which takes nothing.
+// quest-ferry-talks.test.cjs have those) and the trips a quest's talk ends in: the plain trip with its fare, then a click that isn't answered, which takes nothing.
 // Real plugins, players and clicks.
 const assert = require("node:assert/strict");
 const { test, before, after } = require("node:test");
@@ -14,12 +14,14 @@ const COINS = 995, SHIP_TICKET = 621, LOGS = 1511, CARRIED = 5000;
 const LEVER_WARNING = 219;
 /** fever_gold: Bill Teach has paid up after Cabin Fever. */
 const BILLS_GOLD = 1765;
+const ECTO_TOKEN = 4278, GHOSTSPEAK = 552, LAW_RUNE = 563, MOLTEN_GLASS = 1775, VIAL = 229, MAGICAL_ORB = 6950, OAK_PLANK = 8778, STEEL_NAILS = 1539, HAMMER = 2347, EYE_AMULET = 26903, INCANTATION = 26905, WATER = 1929;
 const SPIRIT_TREES = 187, MINECARTS = 187, MUSHTREES = 608, CANOE_MAP = 953;
 
 const button = (group, child, slot = -1) => ({ type: "widget_action", widgetId: (group << 16) | child, groupId: group, childId: child, slot, buttonNum: 1, opId: 1 });
 const onComponent = (id, slot = -1) => button(id >>> 16, id & 0xffff, slot);
 const pause = (group, child, slot) => ({ type: "dialogue_continue", widgetId: (group << 16) | child, childIndex: slot });
 const varbit = (f, name, value) => f.player.getPacketSender().sendVarbit(h.core.CacheDefinitions.getVarbitId(name), value);
+const zanik = (f) => h.PM.emitCustomEvent("npc-dialogue:action", { player: f.player, pages: [{ page: "Another Slice of H.A.M." }], text: "Zanik starts following the player." });
 const canoe = (f) => varbit(f, "canoestation_state_lumbridge", 14);
 const balloons = (f) => {
   for (const station of Balloons.data.stations) Balloons.openRoute(f.player, station);
@@ -29,7 +31,7 @@ const charterTo = (slug) => () => onComponent(h.core.CacheDefinitions.getCompone
 
 /**
  * npc: id and tile, with the option (op); obj: loc id or gameval and tile, with its option (the first if none); at: the player's tile; then `picks`, the
- * menus' answers (a map's or a list's as the client's packet). to: the landing (`random`: that tile or the one west of it);
+ * menus' answers (a map's or a list's as the client's packet). to: the landing (`random`: anywhere up to that many tiles west and south of it);
  * cost: the coins it takes, item: [id, amount] of anything else. stages: quests not complete, by key.
  */
 const TRIPS = {
@@ -64,7 +66,7 @@ const TRIPS = {
   "Edgeville lever": { obj: ["edgeville_wildy_lever", 3090, 3475], at: [3090, 3475, 0], picks: [() => pause(LEVER_WARNING, 1, 1)], to: [3154, 3924, 0] },
   "Mountain Guide": { npc: [14529, 1360, 3309, 0], at: [1360, 3308, 0], op: "Talk-to", picks: ["Yes."], to: [1486, 3232, 0] },
   "League Navigator": { npc: [14145, 1486, 3234, 0], at: [1486, 3233, 0], op: "Talk-to", picks: ["Yes."], to: [1194, 3452, 0] },
-  "Dwarven Ferryman": { npc: [4896, 2839, 10128, 0], at: [2839, 10127, 0], op: "Talk-to", picks: [/^Yes/, /./], cost: 2, to: [2837, 10143, 0], random: true },
+  "Dwarven Ferryman": { npc: [4896, 2839, 10128, 0], at: [2839, 10127, 0], op: "Talk-to", picks: [/^Yes/, /./], cost: 2, to: [2837, 10143, 0], random: [1, 0] },
   "Dwarven Boatman": { npc: [2433, 2888, 10227, 0], at: [2888, 10226, 0], op: "Talk-to", picks: [/^Yes/], to: [2838, 10127, 0] },
   "Kazgar": { npc: [5325, 3231, 9610, 0], at: [3231, 9609, 0], op: "Talk-to", picks: [/mines|way/i, /^Yes/i], to: [3309, 9613, 0] },
   "Elkoy": { npc: [6266, 2514, 3159, 0], at: [2514, 3160, 0], op: "Talk-to", picks: [/^Yes/], to: [2504, 3191, 0] },
@@ -72,6 +74,27 @@ const TRIPS = {
   "Archeio": { npc: [7614, 1624, 3808, 0], at: [1624, 3807, 0], op: "Talk-to", picks: [/^Yes/], to: [1552, 10221, 0] },
   "Sorceress's apprentice": { npc: [1808, 3321, 3139, 0], at: [3321, 3138, 0], op: "Talk-to", attributes: { "sorceress-s-garden:teleported": true }, picks: [/teleport|garden|yes/i, /./, /./], to: [2912, 5474, 0] },
   "Grand Exchange trapdoor": { obj: [16168, 3140, 3504], at: [3141, 3504, 0], option: "Inspect", picks: [/^Yes/] },
+  "Dragontooth Island": { npc: [3005, 3703, 3487, 0], at: [3703, 3488, 0], op: "Talk-to", worn: [GHOSTSPEAK], items: Array(30).fill(ECTO_TOKEN), picks: [/25 ectotokens/], item: [ECTO_TOKEN, 25], to: [3792, 3559, 0] },
+  "Port Phasmatys": { npc: [3005, 3792, 3560, 0], at: [3792, 3559, 0], op: "Talk-to", worn: [GHOSTSPEAK], picks: [/25 ectotokens/], to: [3702, 3487, 0] },
+  "Goblin Cave": { npc: [11398, 2704, 5364, 0], at: [2704, 5363, 0], op: "Talk-to", stages: { land_of_the_goblins: 8 }, picks: ["I'm ready."], to: [2610, 9807, 0] },
+  "Goblin Cave again": { npc: [11398, 2704, 5364, 0], at: [2704, 5363, 0], op: "Talk-to", stages: { land_of_the_goblins: 12 }, items: [LAW_RUNE, LAW_RUNE, MOLTEN_GLASS], picks: [/teleport me/, "Okay."], item: [LAW_RUNE, 2], to: [2610, 9807, 0] },
+  "Goblin Village": { npc: [11398, 2704, 5364, 0], at: [2704, 5363, 0], op: "Talk-to", stages: { another_slice_of_ham: 4, land_of_the_goblins: 0 }, with: zanik, picks: [], to: [2960, 3502, 0] },
+  "Goblin Village again": { npc: [11398, 2704, 5364, 0], at: [2704, 5363, 0], op: "Talk-to", stages: { another_slice_of_ham: 5, land_of_the_goblins: 0 }, with: zanik, picks: [], to: [2960, 3502, 0] },
+  "Betty's shop": { npc: [881, 2588, 3087, 0], at: [2588, 3086, 0], op: "Talk-to", stages: { hand_in_the_sand: 70 }, items: [VIAL, MAGICAL_ORB], picks: [/sandy problem/, "Can you help me more?", /^Yes/], item: [VIAL, 1], to: [3014, 3259, 0] },
+  "iceberg": { npc: [828, 2707, 3734, 0], at: [2707, 3733, 0], op: "Talk-to", picks: [/iceberg/] },
+  "Rellekka from the iceberg": { npc: [829, 2661, 3990, 1], at: [2661, 3989, 1], op: "Talk-to", picks: [/Rellekka/] },
+  "iceberg from the zoo": { npc: [827, 2597, 3266, 0], at: [2597, 3265, 0], op: "Talk-to", stages: { cold_war: 5 }, items: [...Array(10).fill(OAK_PLANK), HAMMER], with: (f) => f.player.getInventory().adds(STEEL_NAILS, 10), picks: [/^Yes, I have/, "Yes"] },
+  "Crash Island": { npc: [1446, 2649, 4517, 0], at: [2649, 4516, 0], op: "Talk-to", picks: [/^Yes/], to: [2893, 2727, 0] },
+  "stronghold from Crash Island": { npc: [1446, 2893, 2728, 0], at: [2893, 2727, 0], op: "Talk-to", picks: [/return|kingdom/], to: [2395, 3500, 0] },
+  "stronghold from Crash Island, during the quest": { npc: [1446, 2893, 2728, 0], at: [2893, 2727, 0], op: "Talk-to", stages: { monkey_madness_i: 6 }, attributes: { "quest.monkey_madness_i.waydar-crash": true }, picks: ["Can you take me back to your kingdom?"], to: [2395, 3500, 0] },
+  "Ape Atoll": { npc: [1454, 2893, 2728, 0], at: [2893, 2727, 0], op: "Talk-to", picks: [/./], to: [2802, 2707, 0] },
+  "Lithkren": { npc: [8102, 3658, 3849, 0], at: [3659, 3850, 0], op: "Talk-to", stages: { dragon_slayer_ii: 6 }, attributes: { "dragon-slayer-ii:lithkren-rowboat-built": true }, picks: ["I'm ready."], to: [3559, 4004, 0] },
+  "Karamja by glider": { npc: [6091, 2464, 3501, 3], at: [2464, 3500, 3], op: "Talk-to", stages: { grand_tree: 80 }, picks: [/^Take me/] },
+  "Abyss, one time": { npc: [2581, 3106, 3558, 0], at: [3106, 3557, 0], op: "Talk-to", stages: { temple_of_the_eye: 20 }, items: [EYE_AMULET, WATER], picks: [/./, /./, /./], to: [3040, 4838, 0], random: [1, 2] },
+  "Wizards' Tower, one time": { npc: [11436, 3284, 3231, 0], at: [3284, 3230, 0], op: "Talk-to", stages: { temple_of_the_eye: 60 }, items: [INCANTATION], picks: [/^Yes/, /^Yes/], to: [3114, 3169, 0], random: [2, 1] },
+  "Killerwatt plane": { obj: ["draynor_killerwatt_portal_hidden", 3110, 3362], at: [3110, 3363, 2], picks: [/not scared/], to: [2677, 5214, 2] },
+  "essence mine, Sedridor during Temple of the Eye": { npc: [11432, 3104, 9571, 0], at: [3104, 9570, 0], op: "Talk-to", stages: { temple_of_the_eye: 65 }, picks: [/teleport me/] },
+  "Brimstail, during The Eyes of Glouphrie": { npc: [4913, 2409, 9817, 0], at: [2409, 9816, 0], op: "Talk-to", stages: { the_eyes_of_glouphrie: 5 }, picks: [/teleport/i] },
 };
 
 before(() => h.setup(Object.values(TRIPS).map(({ at }) => at.slice(0, 2)), { definitions: true }));
@@ -106,6 +129,7 @@ function traveller(t, trip) {
     f.npc = h.spawn(f, npcId, tile);
     f.npc.getMovementQueue().setBlockMovement(true);
   }
+  for (const id of trip.worn ?? []) f.player.getEquipment().setItem(h.core.Equipment.AMULET_SLOT, new h.core.Item(id, 1));
   trip.with?.(f);
   h.ticks(f, 2);
   f.messages.length = 0;
@@ -152,10 +176,12 @@ async function click(f, trip, before = () => {}) {
   return clicks;
 }
 
-/** The player's tile; for a `random` landing the one named, where it is either of the two. */
+/** The player's tile; for a `random` landing the one named, where it is any of them. */
 function landing(f, trip) {
   const [x, y, z] = place(f);
-  return trip.random && x === trip.to[0] - 1 ? [x + 1, y, z] : [x, y, z];
+  const [west, south] = trip.random ?? [0, 0];
+  const [dx, dy] = trip.to ? [trip.to[0] - x, trip.to[1] - y] : [0, 0];
+  return dx >= 0 && dx <= west && dy >= 0 && dy <= south ? [x + dx, y + dy, z] : [x, y, z];
 }
 
 const spent = (f, trip) => [CARRIED - amount(f, COINS), ...(trip.item ? [(trip.items ?? []).filter((id) => id === trip.item[0]).length - amount(f, trip.item[0])] : [])];
@@ -181,6 +207,13 @@ for (const [name, trip] of Object.entries(TRIPS)) {
       assert.deepEqual(place(f), stood, state);
       assert.deepEqual(spent(f, trip), spent(f, trip).map(() => 0), state);
       assert.ok(!showing(f), `${state}: the talk or menu is closed`);
+      if (state !== "not beside" || !trip.stages) continue;
+      // During a quest the trip can be asked for again.
+      f.player.moveTo(new h.core.Location(...trip.at));
+      h.ticks(f, 2);
+      await click(f, { ...trip, picks: trip.again ?? trip.picks });
+      h.ticks(f, trip.ticks ?? 30);
+      assert.deepEqual([landing(f, trip), spent(f, trip)], [landing(plain, trip), spent(plain, trip)], "asked for again");
     }
 
     // A freeze is no matter, as for the click that opened it.

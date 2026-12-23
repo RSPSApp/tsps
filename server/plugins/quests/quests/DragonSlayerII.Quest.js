@@ -36,6 +36,7 @@ function restoreSphinxGeneralTopic(steps, general) {
 module.exports = function registerDragonSlayerII(api) {
   const { Skill, Location, Boundary, PrivateArea, TemplatedInstanceArea, GameObject, ObjectManager, NPC, World, PrayerHandler, HitDamage, HitMask, Animation, Projectile, ItemIdentifiers: I, NpcIdentifiers: N, ObjectIdentifiers: O } = api.core;
   const { registerQuest, startTranscript } = require("../QuestRuntime");
+  const { talkMaySetOff } = require("../../world/LastClick");
   const PAGE = "Dragon Slayer II";
   // The Lunar Isle ceremonial brazier is a cache multiloc with no generated
   // ObjectIdentifiers member; 17025 is the base id at (2072, 3911).
@@ -996,8 +997,10 @@ module.exports = function registerDragonSlayerII(api) {
     p.sendMessage("You row across to Lithkren and step ashore near the ancient fortress.");
     return true;
   }
-  function onLithkrenDialogueAction({ player: p, stepId }) {
+  function onLithkrenDialogueAction(event) {
+    const { player: p, stepId } = event;
     if (stepId !== "wKz-eF" || !p.getAttribute(ATTR_ROWBOAT_BUILT) || stage(p) < S.TO_LITHKREN || stage(p) >= S.COMPLETE) return;
+    if (!talkMaySetOff(event)) return;
     p.moveTo(LITHKREN_LANDING);
     p.setAttribute(ATTR_LITHKREN_ARRIVED, true);
     p.setAttribute(ATTR_LITHKREN_NATIVE_STAGE, 70);

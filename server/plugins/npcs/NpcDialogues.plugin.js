@@ -23,7 +23,8 @@
  * box is continued and waits that many ticks before carrying on. A line's `pauseTicks`
  * closes the chatbox after it and waits that many ticks before the conversation carries on (a
  * scene between two lines); an overhead line's `overheadTicks` replaces the generic 2-tick wait
- * before the next step. "npc-dialogue:start" plays a named variant on demand
+ * before the next step. Line, choice and action events carry `startedOn`, the tile the player stood on as the talk
+ * began (world/LastClick.js). "npc-dialogue:start" plays a named variant on demand
  * and returns an optional request.cancel handle scoped to that playback's chain/chatbox.
  * Speech, choices, random alternatives and named shops run through existing systems; a shop
  * with versions emits "npc-dialogue:shop" ({ player, npcId, target, shops, shop }) to pick one.
@@ -784,6 +785,7 @@ function startDialogue(api, event, steps, branches = {}, context = {}) {
   }
   const npcId = event.npcId;
   const definition = event.definition;
+  const startedOn = player.getLocation?.()?.clone?.() ?? null;
   const close = () => player.getPacketSender().sendInterfaceRemoval();
   // Only warn when a conversation had nothing to show; a terminal wiki
   // "unavailable" marker after real dialogue is just the end of the branch.
@@ -1184,7 +1186,7 @@ function startDialogue(api, event, steps, branches = {}, context = {}) {
           // The native option prompt is already closed; preserve any replacement UI.
           if (hook.end) return;
         }
-        const choice = { player, npc: event.npc, npcId, definition, option: option.text, prompt: step.prompt, stepId: option.id, pages: context.pages, playing: context.playing };
+        const choice = { player, npc: event.npc, startedOn, npcId, definition, option: option.text, prompt: step.prompt, stepId: option.id, pages: context.pages, playing: context.playing };
         api.emitCustomEvent("npc-dialogue:choice", choice);
         if (choice.end) return;
         const own = ownMenu(option);
@@ -1353,7 +1355,7 @@ function startDialogue(api, event, steps, branches = {}, context = {}) {
         const speech = typeof step.player === "string" ? step.player : typedLine ? step.text : step.npc;
         // Let a plugin skip a line through the mutable payload (as slayer:assignment),
         // e.g. a hand-over line for an item the player is no longer carrying.
-        const request = { player, npc: event.npc, npcId, definition, step, text: speech, pages: context.pages, playing: context.playing, skip: false };
+        const request = { player, npc: event.npc, startedOn, npcId, definition, step, text: speech, pages: context.pages, playing: context.playing, skip: false };
         api.emitCustomEvent("npc-dialogue:line", request);
         if (request.skip) {
           if (step.steps?.length) {
@@ -1533,7 +1535,7 @@ function startDialogue(api, event, steps, branches = {}, context = {}) {
         if (step.type === "message") {
           // Item hand-outs are also `message` steps; let quests hook their id.
           const message = {
-            player, npc: event.npc, npcId, definition, step, pages: context.pages, playing: context.playing,
+            player, npc: event.npc, startedOn, npcId, definition, step, pages: context.pages, playing: context.playing,
             text: step.text, target: step.target, stepId: step.id, kind: "message", handled: false,
           };
           const previous = manager.getCurrent?.();
@@ -1639,7 +1641,7 @@ function startDialogue(api, event, steps, branches = {}, context = {}) {
           return run(rest, currentRecord);
         }
         const action = {
-          player, npc: event.npc, npcId, definition, step, pages: context.pages, playing: context.playing,
+          player, npc: event.npc, startedOn, npcId, definition, step, pages: context.pages, playing: context.playing,
           text: step.text, action: step.action, target: step.target, stepId: step.id, handled: false,
         };
         const current = manager.getCurrent?.();

@@ -1,0 +1,7 @@
+{
+  "item": "Quests/The Grand Tree",
+  "note": "2026-12-23, branch fix/grand-tree-guard-fade-rsprox-parity: the screen goes dark while King Narnode's guard checks the passage and lightens a tick before he reports, as in five public rsprox.com recordings of the quest. Verified by server/tests/grand-tree-guard-fade.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/tests/grand-tree-guard-fade.test.cjs"
+  ]
+}

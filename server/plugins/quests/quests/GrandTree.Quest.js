@@ -81,10 +81,11 @@ module.exports = function registerGrandTreeQuest(api) {
   const ARREST_ACTION_ID = "pkr5F6";
   const PRISON_VARIANT = "searching-glough-s-cupboard-imprisoned";
   const CRASH_VARIANT = "treachery-revealed-arrival-landing-crashing-the-glider";
+  const GUARD_SENT_LINE = "Go and check out that passage!";
   const GUARD_SCENE_PAUSES = new Map([
     ["Never! Not Glough! He's a good gnome at heart!", 1],
     ["Guard!", 9],
-    ["Go and check out that passage!", 5],
+    [GUARD_SENT_LINE, 5],
   ]);
   const PRISON_KING_ACTION_ID = "cAaPZv";
   /** Transcript action: the king releases the player from the cell. */
@@ -576,7 +577,10 @@ module.exports = function registerGrandTreeQuest(api) {
       // The guard comes and goes between the King's lines: the chat closes for these ticks (capture
       // t12499-12522, from each continue to the next line).
       const pause = GUARD_SCENE_PAUSES.get(text);
-      if (pause && stage === STAGE_DEMON_DEFEATED) event.pauseTicks = pause;
+      if (pause && stage === STAGE_DEMON_DEFEATED) {
+        event.pauseTicks = pause;
+        if (text === GUARD_SENT_LINE) event.after = () => scenes.guardSearches(player);
+      }
     }
   }
 

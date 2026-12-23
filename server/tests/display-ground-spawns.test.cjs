@@ -1,0 +1,56 @@
+// Ground spawns that only show an item: a Take gives something else, or nothing, and the pile stays for everyone.
+// Real plugins, cache, map and committed spawns; every click is a client message.
+const assert = require("node:assert/strict");
+const { after, before, test } = require("node:test");
+const h = require("./quest-capture-harness.cjs");
+const { ItemOnGroundManager } = require("../dist/game/entity/impl/grounditem/ItemOnGroundManager");
+const { GroundItemSpawnDefinitionLoader } = require("../dist/game/definition/loader/impl/GroundItemSpawnDefinitionLoader");
+
+h.key = "olafs_quest";
+before(async () => {
+  await h.setup([[2703, 10155]], { definitions: true });
+  new GroundItemSpawnDefinitionLoader().load();
+});
+after(h.teardown);
+
+const pile = (id, [x, y, z]) => ItemOnGroundManager.getGroundItem(null, id, new h.core.Location(x, y, z), null);
+const has = (f, id) => f.player.getInventory().getAmount(id);
+const texts = (f) => f.messages.map((message) => message.text);
+
+async function run(f, message) {
+  await f.connection.dispatch([message]);
+  for (let i = 0; i < 6; i++) { h.tick(f); ItemOnGroundManager.process(); }
+}
+/** A player standing on the tile, past the login ticks and messages. */
+function visitor(t, at) {
+  const f = h.actor(t, { at });
+  h.ticks(f, 3);
+  f.messages.length = 0;
+  return f;
+}
+const take = (f, itemId, [x, y]) => run(f, { type: "ground_item_action", itemId, x, y, option: "Take" });
+async function grab(f, groundItemId, [x, y]) {
+  const { Skill, Item, ItemIdentifiers, CacheDefinitions } = h.core;
+  f.player.getSkillManager().setMaxLevels(Skill.MAGIC, 99);
+  f.player.getSkillManager().setCurrentLevel(Skill.MAGIC, 99, false);
+  for (const rune of [ItemIdentifiers.LAW_RUNE, ItemIdentifiers.AIR_RUNE]) f.player.getInventory().add(new Item(rune, 5), false);
+  const spell = CacheDefinitions.getSpellByName("Telekinetic Grab");
+  await run(f, { type: "spell_on_ground", spellWidget: spell.widgetId, spellChild: -1, spellItemId: spell.itemId, groundItemId, x, y });
+  assert.equal(has(f, ItemIdentifiers.LAW_RUNE), 5, "no runes used");
+}
+
+test("Brine Rat Cavern rope: each take gives ordinary rope, the pile stays and can't be grabbed by magic", async (t) => {
+  const PILE = 11046, ROPE = 954, at = [2703, 10155, 0];
+  assert.equal(pile(ROPE, at), null, "no ordinary rope under it");
+  const f = visitor(t, at);
+  for (let i = 1; i <= 2; i++) {
+    await take(f, PILE, at);
+    assert.deepEqual([has(f, ROPE), has(f, PILE)], [i, 0]);
+  }
+  assert.deepEqual(texts(f), ["You pick up some rope.", "You pick up some rope."]);
+  f.messages.length = 0;
+  await grab(f, PILE, at);
+  assert.deepEqual(texts(f), ["Oh dear, it looks like the salt air is interfering with the spell."]);
+  assert.deepEqual([has(f, ROPE), has(f, PILE)], [2, 0]);
+  assert.ok(pile(PILE, at), "still there");
+});

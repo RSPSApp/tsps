@@ -123,7 +123,10 @@ const CAPTURE_CONFIRMED_RESPAWNS = new Map([
 ]);
 // Legacy definitions a live recording shows are not there: the wreckage in the Brine Rat Cavern holds only the
 // barrel's ground form 11044, not the inventory form 11045 as well (rsprox 262fc23ac5d74db8bb3016c683aefb16, tick 11329).
-const CAPTURE_REFUTED = new Set(["11045:2710:10157:0", "11045:2711:10157:0"]);
+// Its three rope piles hold only the ground form 11046, in all eleven recordings of them and never with the ordinary rope 954
+// (rsprox 243/923749, 243/970919). The Wiki's Rope page lists the same tiles as special spawns; those rows stay held for the pile.
+const CAPTURE_REFUTED = new Set(["11045:2710:10157:0", "11045:2711:10157:0",
+  "954:2700:10163:0", "954:2703:10155:0", "954:2718:10163:0"]);
 // Rows inside instanced areas whose plugins build the floor per player or party.
 const OWNED_LOCATIONS = [
   ["[[Hallowed Sepulchre]]", "HallowedSepulchre per-player floor template integration required"],

@@ -6,6 +6,7 @@ import { importSpawns, projectMapSpawns, loadProjectedMapAreas } from "../script
 const row = (extra={}) => ({page:"Fire rune",id:554,x:3304,y:3311,plane:0,members:false,
   quantity:3,infobox_respawn_ticks:100,tile_respawn_raw:null,location:"[[Al Kharid mine]]",
   unresolved_reasons:[],...extra});
+const committed=()=>JSON.parse(readFileSync(new URL("../data/definitions/ground-items.json",import.meta.url),"utf8"));
 const source=(rows)=>({schema:1,input_sha256:"f".repeat(64),rows});
 
 test("adds exact ordinary spawn and preserves all legacy state/order",()=>{
@@ -460,4 +461,15 @@ test("rev242 map42 projects all eight Wiki potato cactus positions onto the Hive
 test("drops the walkway barrel's inventory form a live recording never shows on the ground",()=>{
  const barrel=(id)=>({id,location:{x:2710,y:10157,z:0},amt:1,respawn:0});
  assert.deepEqual(importSpawns(source([]),[barrel(11045),barrel(11044)]).definitions,[barrel(11044)]);
+});
+test("the Brine Rat Cavern rope piles hold only the ground form, though the Wiki lists the ordinary rope there too",()=>{
+ const rope=(id,respawn)=>({id,location:{x:2700,y:10163,z:0},amt:1,respawn});
+ const listed=row({page:"Rope",id:954,x:2700,y:10163,quantity:1,members:true,location:"[[Brine Rat Cavern]] - [[Rope (Olaf's Quest)|special]] spawn"});
+ const result=importSpawns(source([listed]),[rope(954,100),rope(11046,0)]);
+ assert.deepEqual(result.definitions,[rope(11046,0)]);
+ assert.equal(result.report.counts["possible-replaced-id-review"],1);
+ const at=(id)=>committed().filter(d=>d.id===id&&d.location.y>10100&&d.location.y<10230&&d.location.x>2690&&d.location.x<2740)
+  .map(d=>[d.location.x,d.location.y]);
+ assert.deepEqual(at(954),[[2728,10220],[2731,10202]],"the polar eagle lair keeps its ordinary ropes");
+ assert.deepEqual(at(11046),[[2700,10163],[2703,10155],[2718,10163]]);
 });

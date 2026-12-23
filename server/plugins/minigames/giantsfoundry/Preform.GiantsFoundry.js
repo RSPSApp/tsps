@@ -242,6 +242,27 @@ function storeOnLeave(player) {
   if (Shared.wornPreform(player)) store(player);
 }
 
+/** So does dying: this comes just before the death takes what is worn, which would put it in the gravestone. */
+function storeOnDeath({ player }) {
+  storeOnLeave(player);
+}
+
+/**
+ * A preform under way that is neither worn nor stored (an old save: swapped for another weapon then lost, or left in a
+ * gravestone) is back in the storage, where leaving the cave puts it. Its heat and progress are in the varbits, not in the
+ * item, so any item left is deleted: there is only ever one.
+ */
+function recoverPreform(player) {
+  if (Shared.get(player, Shared.VARBIT.PREFORM_DIFFICULTY) <= 0 || Shared.wornPreform(player)
+    || Shared.get(player, Shared.VARBIT.PREFORM_STORED) === 1) return;
+  for (const container of [player.getInventory(), ...player.getBanks()]) {
+    const amount = container?.getAmount(Shared.ITEM.PREFORM) ?? 0;
+    if (amount > 0) container.delete(Shared.ITEM.PREFORM, amount);
+  }
+  Shared.api().emitCustomEvent("gravestones:discard", { player, itemIds: [Shared.ITEM.PREFORM] });
+  Shared.set(player, Shared.VARBIT.PREFORM_STORED, 1);
+}
+
 function noticeStoredPreform(player) {
   if (Shared.get(player, Shared.VARBIT.PREFORM_STORED) === 1) player.sendMessage(MESSAGE.KEPT_WARM);
 }
@@ -255,8 +276,9 @@ function keepPreformWorn(event) {
   event.allow = false;
 }
 
-/** A preform worn outside the cave (an old save) goes back into storage. */
+/** A preform worn outside the cave (an old save) goes back into storage, and so does a lost one. */
 function checkLogin({ player }) {
+  recoverPreform(player);
   if (Shared.wornPreform(player) && !Shared.inRoom(player.getLocation())) store(player);
   else if (Shared.wornPreform(player)) {
     holdStance(player);
@@ -271,9 +293,10 @@ module.exports = function attachPreform(api) {
   api.onItemOnObject(coolMould, { noted: false });
   api.onCanUnequip(keepPreformWorn);
   api.onPlayerLogin(checkLogin);
+  api.onCustomEvent("player:death-announce", storeOnDeath);
 };
 
 Object.assign(module.exports, {
-  hasFreeHands, rollSeeds, equip, unequip, STANCE, store, storeOnLeave, noticeStoredPreform, openHud, closeHud, MESSAGE,
+  hasFreeHands, rollSeeds, equip, unequip, STANCE, store, storeOnLeave, recoverPreform, noticeStoredPreform, openHud, closeHud, MESSAGE,
   coolMould, isMouldJig,
 });

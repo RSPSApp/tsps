@@ -101,7 +101,7 @@ function taskKill({ player, npc, npcId, offTask, lootLater }, random = Math.rand
 function place(player, npc, npcId, itemId) {
   const where = { player, npc, npcId: npcId ?? npc.getId?.(), location: npc.getLocation(), public: false };
   api.emitCustomEvent("npc-drops:location", where);
-  api.emitCustomEvent("npc-drops:place", { player, drops: [{ itemId, amount: 1 }], location: where.location });
+  api.emitCustomEvent("npc-drops:place", { player, drops: [{ itemId, amount: 1 }], location: where.location, area: where.area, exit: where.exit });
 }
 
 /** The death event of a kill credited before it: its key comes with its loot. */

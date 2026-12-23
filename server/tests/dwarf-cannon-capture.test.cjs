@@ -224,6 +224,38 @@ test("the sixth railing sets mcannon_taken_corpse with it; all six bring the pla
   assert.equal(stage(f), 1, "varp 0 stays 1 until the report");
 });
 
+/** Inspects (or uses a railing on) railing 1 and returns the player's line and its chat animation. */
+async function fixedRailingLine(t, { stage: value, mask, useRailing = false }) {
+  const f = actor(t, { stage: value, items: [[I.RAILING, 2], [I.HAMMER, 1]], at: RAILING_1.stand, mask });
+  const heads = [];
+  const sender = f.player.getPacketSender();
+  const animate = sender.sendInterfaceAnimation.bind(sender);
+  sender.sendInterfaceAnimation = (uid, animation, ...rest) => { heads.push([uid, animation]); return animate(uid, animation, ...rest); };
+  if (useRailing) await useOn(f, I.RAILING, RAILING_1);
+  else await click(f, RAILING_1);
+  for (let i = 0; i < 4 && !h.shown(f); i++) h.tick(f);
+  const { who, text } = h.shown(f);
+  await h.continueLine(f);
+  assert.equal(h.shown(f), null, "one line, then the chat closes");
+  h.ticks(f, 6);
+  assert.equal(f.animations.some((a) => a.id === 4190), false, "no attempt");
+  assert.equal(count(f, I.RAILING), 2);
+  assert.equal(stage(f), value);
+  return [who, text, ...heads.flat()];
+}
+
+test("inspecting a fixed railing: \"already fixed this one\" with others still broken (c35b54b0 t1999, t2041) and with all six fixed (59a6ff70 t2647, 483e3449 t3433)", async (t) => {
+  for (const mask of [0b000001, 0b111111]) {
+    assert.deepEqual(await fixedRailingLine(t, { stage: 1, mask }),
+      ["PLAYER", "I think I've already fixed this one.", (217 << 16) | 2, 567], `mask ${mask}`);
+  }
+});
+
+test("a railing used on a fixed one, and a fixed railing after the report, keep the Wiki's line (no public recording)", async (t) => {
+  assert.equal((await fixedRailingLine(t, { stage: 1, mask: 0b000001, useRailing: true }))[1], "I've fixed all these railings now.");
+  assert.equal((await fixedRailingLine(t, { stage: 2, mask: 0b111111 }))[1], "I've fixed all these railings now.");
+});
+
 test("the report moves varp 0 to 2 on \"Excellent!\", the tower's top ladder to 3", async (t) => {
   const f = actor(t, { stage: 1, mask: 0b111111 });
   await talkToLawgof(f);

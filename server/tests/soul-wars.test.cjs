@@ -60,6 +60,7 @@ before(() => {
     onShouldDropItemsOnDeath: (fn) => hooks.drops.push(fn),
     onPlayerLogin: (fn) => (hooks.login ??= []).push(fn),
     onPlayerLogout() {},
+    onCanUnequip() {},
     onCustomEvent: (name, fn) => { const events = (hooks.events ??= {}); const prior = events[name]; events[name] = prior ? (e) => { prior(e); fn(e); } : fn; },
     emitCustomEvent(name, event) { if (name === 'collection-log:obtain') obtains.push(event); },
     onCanShop: (fn) => { hooks.canShop = fn; },

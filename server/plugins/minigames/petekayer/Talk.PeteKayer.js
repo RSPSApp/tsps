@@ -6,10 +6,10 @@ const { data } = Common;
 const isOverhead = ([, , where]) => where === "overhead";
 
 /**
- * A talk is lines of [who, text], in the transcript's order: "player", or the cache's name of the NPC speaking. They go
- * in the chat box, and `choice` follows the last one: { options: [[text, chosen]] }. The challenge waits until they are
- * read or clicked away (`listening`). A line marked "overhead" is said over the speaker's head instead: at once if it
- * comes before the others, and once the chat box is closed if it comes after them.
+ * A talk is lines of [who, text], in the transcript's order: "player", the cache's name of the NPC speaking, or null
+ * for a line nobody says. They go in the chat box, and `choice` follows the last one: { options: [[text, chosen]] }. The
+ * challenge waits until they are read or clicked away (`listening`). A line marked "overhead" is said over the speaker's
+ * head instead: at once if it comes before the others, and once the chat box is closed if it comes after them.
  */
 function converse(session, lines, choice = null) {
   const spoken = lines.filter((line) => !isOverhead(line));
@@ -20,12 +20,14 @@ function converse(session, lines, choice = null) {
 }
 
 function openChatBox(session, lines, choice) {
-  const { CacheDefinitions, DialogueChainBuilder, NpcDialogue, OptionDialogue, PlayerDialogue } = Common.core;
+  const { CacheDefinitions, DialogueChainBuilder, NpcDialogue, OptionDialogue, PlayerDialogue, StatementDialogue } = Common.core;
   const { player } = session;
   const chain = new DialogueChainBuilder();
-  lines.forEach(([who, text], index) => chain.add(who === "player"
-    ? new PlayerDialogue(index, text)
-    : new NpcDialogue(index, CacheDefinitions.getNpcId(who), text)));
+  const said = (index, who, text) => {
+    if (who === null) return new StatementDialogue(index, text);
+    return who === "player" ? new PlayerDialogue(index, text) : new NpcDialogue(index, CacheDefinitions.getNpcId(who), text);
+  };
+  lines.forEach(([who, text], index) => chain.add(said(index, who, text)));
   if (choice) {
     const executeOption = (option) => {
       player.getPacketSender().sendInterfaceRemoval();

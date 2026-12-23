@@ -26,6 +26,8 @@ const BESIDE_PETE = [3139, 3631];
 const BESIDE_BLINK = [2660, 5929];
 const INVENTORY = 149;
 const FULL = 99;
+const BREWS = [4, 3, 2, 1].map((doses) => `br_${doses}dosepotionofsaradomin`);
+const EMPTY_VIAL = "br_vial_empty";
 const SHARK = 0;
 const BREW = 1;
 const KARAMBWAN = 2;
@@ -342,7 +344,7 @@ test("the kit stays behind, and the player's own things and anything gained come
   const f = actor(t);
   const own = core.ItemIdentifiers.SHARK;
   const gained = core.ItemIdentifiers.COAL;
-  const vial = D().getObjId(combo.brew.emptyVial);
+  const vial = D().getObjId(EMPTY_VIAL);
   f.inv.setItem(0, new core.Item(own, 1));
   begin(f);
   f.inv.setItem(SHARK, new core.Item(gained, 1));
@@ -448,7 +450,7 @@ test("the kit can't be turned into coins", async (t) => {
 test("brews poured together are still the kit's: the crate takes their place and none leaves", async (t) => {
   const f = actor(t);
   begin(f);
-  const brews = combo.brew.doses.map((name) => D().getObjId(name));
+  const brews = BREWS.map((name) => D().getObjId(name));
   const [four, three, two] = brews;
   for (const [index, poured] of [two, three, four].entries()) {
     await useOn(f, BREW + 3 * (index + 1), BREW);

@@ -2,8 +2,9 @@
 
 The safe, solo PvP tutorial in the Ferox Enclave
 ([Wiki](https://oldschool.runescape.wiki/w/Pete_Kayer%27s_Challenges)), issue #7855. Built: Pete's menu,
-the session every challenge runs in, Prayer Protection, Power of Freezes, Combo Eating, and the rewards. The other
-three basic challenges and the two fights are not, so nothing in the game completes the final challenge or hands out vouchers yet.
+the session every challenge runs in, Prayer Protection, Power of Freezes, Combo Eating, Special Attacks, and the
+rewards. Gear Switching, Taste Vengeance and the two fights are not, so nothing in the game completes the final
+challenge or hands out vouchers yet.
 
 Recordings from revisions 242 and 243 show Pete at 3139,3630 facing south (243/930110 and 242/930066, read by
 the reviewer of #9101; they are not on rsprox.net). None shows his menu or a challenge, so that behaviour is the
@@ -110,8 +111,36 @@ and granite maul now and then. A player who falls in it asks him again.
 A stage that would kill the player starts over instead; nobody dies in any challenge. Brews don't lift
 hitpoints over 99 here, and the row's level 1 Prayer rules out overhead prayers (both from the client's page).
 The first completion gives 100 blighted manta rays and 50 blighted karambwans. The kit stays behind, and so
-do the fuller brews its doses pour into. The challenge registers those brews itself, so it works in a world
-without Last Man Standing.
+do the fuller brews its doses pour into.
+
+## Special Attacks
+
+`Special.PeteKayer.js`. Stage 1 has the row's own kit, an Armadyl godsword and a granite maul. After it the player
+carries the client's list for this challenge (enum 6015) with nothing wielded, less its rune pouch. Special energy
+costs nothing here.
+
+| Stage | Opponents | Ends with |
+| --- | --- | --- |
+| 1 | Blink | the godsword's special, then the granite maul's within 3 ticks; later than that he is back to full |
+| 2 | Dave, Double Decimation Daryl, Xx I DBOW I xX, Kinetic Katara and I D CLAW U | each struck by a special he has no prayer up against |
+| 3 | Kevin | the same, five times; they needn't be in a row |
+
+From stage 2 an opponent prays against the weapon the player holds, by what its special deals: melee, ranged, or
+magic for the Voidwaker. He needs a moment to see it. The five fall to a weapon drawn in the special's own tick or
+the one before; Kevin only to one drawn in the same tick. Their prayers take 40% off, as a player's would, where a
+monster's would block the hit. In stages 1 and 2 a special that does what is asked always beats its opponent, and
+nothing else does.
+
+Then Kevin can be practised on. Start-practice and Stop-practice turn his defence on and off; Toggle prayers and
+Toggle movement choose what it is made of. The scoreboard counts the specials in a row that got past his prayers,
+and keeps the best. Talking to Pete offers more of it or the way out. The first completion gives 20 blighted super
+restores.
+
+## The kits
+
+A kit is the cache's own copies of real items (`br_ags`, `fake_deathrune`). `server/plugins/items/ItemCopies.js`
+gives a copy the special attack, ammunition and potion of the item it copies. Last Man Standing and these challenges
+both register them, so either works in a world without the other.
 
 ## Rewards
 
@@ -149,6 +178,10 @@ at 1; Justine and the crate read the same varbit on the server.
 - That an overhead line after a talk's others waits until the chat box is closed, and the 5 ticks Power of Freezes'
   last two partners stay to be heard.
 - Bowman67's place, and the ticks and hits he falls to.
+- Special Attacks' ticks (how long the maul may follow the godsword, how soon a weapon is seen), where the opponents
+  stand, how many arrows, knives and thrownaxes there are, that energy costs nothing, and that stage 1's kit gives
+  way to the list in stage 2.
+- Kevin's practice: his answers to the four options, how he moves, and what scores.
 - What makes a player "eligible for rewards": a total level of 750 and supplies not yet claimed.
 - That the supplies are noted, the line when there is no room for them, and no teleporting out.
 - "You apply the ancient fabric." and the crate's four lines.
@@ -157,10 +190,12 @@ at 1; Justine and the crate read the same varbit on the server.
 
 ## Not done
 
-- Special attack, gear switch, vengeance, both fights, and the load-out menu (971), which the supply
+- Gear switch, vengeance, both fights, and the load-out menu (971), which the supply
   crate's Load-out also opens.
 - The locked imbued god capes, "(l)", don't take the fabric: the Wiki names only the unlocked ones. The
   cache has a locked imbued ancient cape (34637) but no locked max cape.
 - Pete's shorter conversation that opens with "Can I practice fighting please?": the Wiki doesn't know when he uses it.
+- The players practising around the arena in Special Attacks (16619-16624, 16986 and 16987), whom Pete says to
+  mimic: no source says what they do.
 - Kinetic Katara's Stop option in the extended challenge: no source says what it does.
 - The crate's Load-outs option and Pete's "Can I customise my load-outs?", which belong to the load-out menu.

@@ -78,8 +78,8 @@
  *  - Cutscenes are played as transcript dialogue plus summary messages; the
  *    cinematic camera/fade presentation is not reproduced. The Judge's fight
  *    plays on the pier as recorded (akd/Judge.AKingdomDivided.js). Xamphur's
- *    plays in a copy of the lab as recorded (akd/Xamphur.AKingdomDivided.js);
- *    the talk overheard at the door before it is chat lines only.
+ *    plays in a copy of the lab as recorded, from the talk overheard behind
+ *    its gate on (akd/Xamphur.AKingdomDivided.js).
  *  - The Forthos ROSE stone-pile combination is simplified: inspecting all
  *    four piles reveals the word, then checking the panel opens it (no
  *    per-player random digit entry UI exists).

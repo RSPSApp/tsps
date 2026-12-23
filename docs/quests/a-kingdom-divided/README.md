@@ -65,7 +65,7 @@ recording of him. 7930 is the tick the player can act on.
 | What | Recorded |
 | --- | --- |
 | Where | a copy of the laboratory at 3008,5888; the player on 3032,5934, he on 3031,5931 (3x3) |
-| The door | 7673: the key's box, sounds 2419 and 54, varbit 94; "Go through the door?" 7677; "Yes." 7680, dark; 7682 a copy of the laboratory at its entrance, 3043,5895, varbit 96, with the gate 41877 on 3043,5912; free to act 7683 |
+| The door | 7673: the key's box, sounds 2419 and 54, varbit 94; "Go through the door?" 7677; "Yes." 7680, dark; 7682 a copy of the laboratory at its entrance, 3043,5895, varbit 96, with the gate 41877 on 3043,5912 (the gate 41903 on 3032,5925 and the table 28366 on 3037,5926 come into view at 7715); the minimap stays on; free to act 7683 |
 | The gate | 7733, varbit 98, dark; 7735 a new copy, the player on 3040,5921 behind it; 7736-7741 a step a tick to 3034,5922, the light back at 7737; the voices 7744 |
 | First visit | 7862-7866 Veos brings the player in, to 3032,5934 of the same copy; "Veos?" 7869; he walks up 7881-7883; changes 7921 (10953) and 7925 (10954); fight 7930 |
 | Faces | every line's chathead and its animation as recorded |

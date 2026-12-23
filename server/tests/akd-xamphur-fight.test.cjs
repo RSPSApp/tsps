@@ -182,6 +182,7 @@ function gone(f, what) {
 /** Alive whatever lands. */
 const keepAlive = (f) => { if (hp(f) < 60) f.player.setHitpoints(99); };
 
+const minimap = (f) => f.calls.filter((c) => c.name === "sendVarbit" && c.args[0] === 6719 && c.args[1] !== 0).map((c) => c.tick - f.start).filter((tick) => tick >= 0);
 /** Through the door as one who has yet to meet him; tick 0 is the one the door takes (recorded: 7680). */
 async function visit(f) {
   await clickDoor(f);
@@ -192,9 +193,10 @@ async function visit(f) {
   process_(f);
   assert.equal(inCopy(f), true, "2 ticks on");
   f.copies.push(area(f));
-  assert.deepEqual([tileOf(f), varbit(f, 6719)], [[3043, 5895], 2]);
+  assert.deepEqual([tileOf(f), f.player.getMovementQueue().isMovementBlocked()], [[3043, 5895], true]);
   process_(f);
-  assert.deepEqual([varbit(f, 6719), varbit(f, 542) ?? 0], [0, 0], "free on 3, as the light comes back");
+  assert.equal(f.player.getMovementQueue().isMovementBlocked(), false, "free on 3, as the light comes back");
+  assert.deepEqual(minimap(f), [], "the minimap is on throughout");
 }
 /** A click on a loc of the copy, as the client sends it. */
 const clickIn = (f, id, x, y, clickType = 1) => {
@@ -205,7 +207,7 @@ async function clickOuterGate(f) {
   stand(f, 3042, 5912);
   process_(f);
   await clickIn(f, OUTER_GATE, 3043, 5912);
-  until(f, () => h.stage(f) === 98 && varbit(f, 6719) === 2, 4, "the gate"); // it is dark from here
+  until(f, () => f.player.getMovementQueue().isMovementBlocked(), 4, "the gate"); // it is dark from here
   f.start = f.tick; // recorded: 7733
 }
 
@@ -230,6 +232,19 @@ test("the temple door: the key's box, whether to go in, and the laboratory's ent
   assert.equal(h.stage(f), 96);
   assert.deepEqual([locs(f, OUTER_GATE), locs(f, CLOSED_GATE), locs(f, 28366)], [[[3043, 5912]], [[3032, 5925]], [[3037, 5926]]]);
   assert.equal(boss(f), null);
+  // The map's own gate, which opens, is not under ours.
+  const own = area(f).sourceTile(3043, 5912, 0);
+  assert.equal(h.core.MapObjects.getPrivateArea(f.player, 41902, own), null);
+  stand(f, 3043, 5911);
+  process_(f);
+  await clickIn(f, 41902, 3043, 5912);
+  process_(f, 4);
+  assert.deepEqual(tileOf(f), [3043, 5911]);
+  await walk(f, 3043, 5913);
+  process_(f, 3);
+  assert.equal(tileOf(f)[1], 5912, "and ours is shut");
+  stand(f, 3043, 5895);
+  process_(f);
   await walk(f, 3043, 5897);
   process_(f, 3);
   assert.deepEqual(tileOf(f), [3043, 5897], "free to walk");
@@ -261,6 +276,7 @@ test("the first visit: the voices behind the gate, Veos, and Xamphur changing in
   assert.deepEqual([tileOf(f), locs(f, CLOSED_GATE)], [[3040, 5921], [[3032, 5925], [3043, 5912]]]);
   assert.equal(h.core.PrayerHandler.isActivated(f.player, h.core.PrayerHandler.PROTECT_FROM_MAGIC), false, "prayers off");
   assert.deepEqual([varbit(f, 542), varbit(f, 6719)], [1, 2], "a cutscene, without the minimap");
+  assert.deepEqual(minimap(f), [2], "from the new copy on");
   const path = [];
   while (!/\S/.test(line(f)?.split(": ")[1] ?? "")) {
     assert.ok(at(f) < 15, "the voices");

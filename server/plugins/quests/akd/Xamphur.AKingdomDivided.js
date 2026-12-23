@@ -106,6 +106,9 @@ module.exports = function createXamphurFight(api, { scenes, exit, onSpawn, say, 
   };
   const animate = (mobile, id) => mobile.performAnimation(new Animation(id));
 
+  /** Kept where they stand, with the minimap on: only his cutscenes take it away. */
+  const still = (player) => player.getMovementQueue().reset().setBlockMovement(true);
+
   function setPose(player, animations) {
     player.setRenderAnimations(animations);
     player.getUpdateFlag().flag(Flag.APPEARANCE);
@@ -127,10 +130,10 @@ module.exports = function createXamphurFight(api, { scenes, exit, onSpawn, say, 
       const fight = open(player, ENTRANCE_TILE, [ENTRANCE_TILE[0], ENTRANCE_TILE[1] + 2], MUSIC.after);
       const { scene } = fight;
       setStage(player, stages.entered);
-      scenes.loc(scene, { id: OUTER_GATE, x: 3043, y: 5912, type: 0, face: 1 });
-      scenes.loc(scene, { id: GATE, x: 3032, y: 5925, type: 0, face: 3 });
+      gate(scene, { id: OUTER_GATE, x: 3043, y: 5912, face: 1 });
+      gate(scene, { id: GATE, x: 3032, y: 5925, face: 3 });
       scenes.loc(scene, { id: SMALL_TABLE, x: 3037, y: 5926, face: 2 });
-      scenes.controls(player, true);
+      still(player);
       scenes.later(scene, 1, () => {
         lighten(fight);
         fight.acting = false;
@@ -144,7 +147,7 @@ module.exports = function createXamphurFight(api, { scenes, exit, onSpawn, say, 
     const { player, scene } = fight;
     fight.acting = true;
     setStage(player, stages.gate);
-    scenes.controls(player, true);
+    still(player);
     scenes.hold(player);
     fight.dark = true;
     scenes.fade(player, true);
@@ -209,7 +212,7 @@ module.exports = function createXamphurFight(api, { scenes, exit, onSpawn, say, 
       const fight = open(player, PLAYER_TILE, [PLAYER_TILE[0], PLAYER_TILE[1] - 1]);
       spawnXamphur(fight, XAMPHUR_TILE);
       furnish(fight);
-      scenes.controls(player, true);
+      still(player);
       scenes.later(fight.scene, REENTRY.held, () => {
         lighten(fight);
         begin(fight);
@@ -226,7 +229,7 @@ module.exports = function createXamphurFight(api, { scenes, exit, onSpawn, say, 
   function darken(player, ready, go, ticks = REENTRY.arrive) {
     if (entering.has(player)) return;
     entering.add(player);
-    scenes.controls(player, true);
+    still(player);
     scenes.fade(player, true);
     scenes.later(player, ticks, () => {
       entering.delete(player);
@@ -372,9 +375,16 @@ module.exports = function createXamphurFight(api, { scenes, exit, onSpawn, say, 
   /** cam_forceangle: how the camera is left once a scene gives it back. */
   const cameraAfter = (player) => player.getPacketSender().sendClientScript(143, 160, 1088);
 
+  /** A gate in place of the map's own, which could be opened. */
+  function gate(scene, at) {
+    const own = scene.area.getTemplateObject(scenes.tileFor(scene, [at.x, at.y, 0]), 0);
+    if (own) scene.area.removeTemplateObject(own);
+    scenes.loc(scene, { ...at, type: 0 });
+  }
+
   function closeGates(scene) {
-    scenes.loc(scene, { id: GATE, x: 3032, y: 5925, type: 0, face: 3 });
-    scenes.loc(scene, { id: GATE, x: 3043, y: 5912, type: 0, face: 1 });
+    gate(scene, { id: GATE, x: 3032, y: 5925, face: 3 });
+    gate(scene, { id: GATE, x: 3043, y: 5912, face: 1 });
   }
 
   function spawnXamphur(fight, tile) {
@@ -389,8 +399,8 @@ module.exports = function createXamphurFight(api, { scenes, exit, onSpawn, say, 
 
   function furnish({ scene }) {
     for (const [x, y] of MARKS) scenes.loc(scene, { id: MARK, x, y });
-    scenes.loc(scene, { id: ESCAPE_GATE, x: 3032, y: 5925, type: 0, face: 3 });
-    scenes.loc(scene, { id: GATE, x: 3043, y: 5912, type: 0, face: 1 });
+    gate(scene, { id: ESCAPE_GATE, x: 3032, y: 5925, face: 3 });
+    gate(scene, { id: GATE, x: 3043, y: 5912, face: 1 });
   }
 
   function begin(fight) {
@@ -587,7 +597,7 @@ module.exports = function createXamphurFight(api, { scenes, exit, onSpawn, say, 
       }
       // Held where they fall; the minimap and the rest go with the new copy.
       fight.acting = true;
-      player.getMovementQueue().reset().setBlockMovement(true);
+      still(player);
       player.setUntargetable(true);
       scenes.face(player, [fight.at[0] + 1, fight.at[1]]);
       animate(player, SEQ.knockedOut);

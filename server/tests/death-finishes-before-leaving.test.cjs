@@ -837,6 +837,74 @@ for (const [name, start, goIn, held] of AREAS) {
   });
 }
 
+/** Teleports out of an area with the connection lost in time for the landing tick, and comes back. */
+async function teleportAndLose(start, goIn, target) {
+  const client = enterArea(start, goIn);
+  client.player.inLogoutCombat = () => false;
+  client.player.setHitpoints(99);
+  core.TeleportHandler.teleport(client.player, new core.Location(...target), core.TeleportType.NORMAL, false);
+  ticks(2);
+  client.socket.close();
+  World.process();
+  assert.equal(online(client), false, "gone on this tick");
+  await saved();
+  return login(client.name);
+}
+
+for (const [name, start, goIn] of AREAS) {
+  test(`${name}: a teleport that lands as the connection is lost is saved where it landed`, async () => {
+    const back = await teleportAndLose(start, goIn, [3213, 3424, 0]);
+    assert.deepEqual(tileOf(back.player), [3213, 3424, 0]);
+    World.process();
+    assert.ok(!back.player.getPrivateArea(), "not back in");
+    back.socket.close();
+    World.process();
+  });
+}
+
+test("a teleport into an area with a logout spot of its own, landing as the connection is lost, ends at that spot", async (t) => {
+  class Hall extends core.Area {
+    postLeave(mobile, logout) { if (logout) mobile.moveTo(new core.Location(3205, 3225, 0)); }
+  }
+  const hall = new Hall([new core.Boundary(3212, 3214, 3423, 3425, 0)]);
+  core.AreaManager.areas.unshift(hall);
+  t.after(() => core.AreaManager.areas.splice(core.AreaManager.areas.indexOf(hall), 1));
+  const [, start, goIn] = AREAS.find(([name]) => name === "Phantom Muspah");
+  const back = await teleportAndLose(start, goIn, [3213, 3424, 0]);
+  assert.deepEqual(tileOf(back.player), [3205, 3225, 0]);
+  back.socket.close();
+  World.process();
+});
+
+test("a teleport out of Ferox's free-for-all arena, landing as the connection is lost, restores as with it up", async () => {
+  const Arena = require("../plugins/areas/ferox/FreeForAll.FeroxEnclave");
+  const { READY_AT_ATTRIBUTE } = require("../plugins/items/imbuedheart/Timers.ImbuedHeart");
+  const leave = async (lost) => {
+    const client = enter("open");
+    const { player } = client;
+    core.RegionManager.loadMapFiles(Arena.LANDING.getX(), Arena.LANDING.getY(), true);
+    player.moveTo(Arena.LANDING.clone());
+    World.process();
+    assert.equal(player.getAttribute(Arena.IN_FFA_ATTRIBUTE), true, "inside");
+    PM.emitCustomEvent("disease:inflict", { player, value: 20 });
+    assert.equal(player.getAttribute("disease:value"), 20);
+    player.setAttribute(READY_AT_ATTRIBUTE, Date.now() + 400_000);
+    core.TeleportHandler.teleport(player, new core.Location(3213, 3424, 0), core.TeleportType.NORMAL, false);
+    ticks(2);
+    if (!lost) World.process();
+    client.socket.close();
+    World.process();
+    assert.equal(online(client), false, "gone on this tick");
+    await saved();
+    await GameConstants.PLAYER_PERSISTENCE.flush();
+    const save = stored(client);
+    return { tile: tileOf(save), disease: save.getAttribute("disease:value"), heart: save.getAttribute(READY_AT_ATTRIBUTE) };
+  };
+  const stayed = await leave(false);
+  assert.deepEqual(stayed, { tile: [3213, 3424, 0], disease: -1, heart: 0 });
+  assert.deepEqual(await leave(true), stayed);
+});
+
 /** A private fight keeps a place for a partner who leaves alive, but not for one whose death brought them out. */
 test("the Royal Titans with a partner: a death ending as one leaves keeps the fight for the other", async () => {
   const Titans = boss("royaltitans/Area.RoyalTitans"), Shared = boss("royaltitans/Shared.RoyalTitans");

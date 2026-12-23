@@ -100,7 +100,11 @@ transcript's "If the player chose the previous options incorrectly:" options (`Q
 - *The roots:* the reach (seq 827), the answer a tick later; the rock's object box first, the rock itself once it
   is continued.
 - *The scroll:* "5 Quest Points", "18,400 Attack XP", "7,900 Agility XP", "2,150 Magic XP", "Gnome Glider
-  Access", with the Daconia rock.
+  Access", with the Daconia rock at zoom 400 and position 78,128, and jingle 153: so in five public rsprox.com
+  recordings on normal worlds (6f2576e1aa094a54a3d02ad6234cccfc tick 12894, 9fc75a7e293e46fba628daa8d19911e8 4936,
+  3c2b27edff574d7d80fbd9f9d85d1f32 8218, e8be92291af84c4582362643002b3f38 3554, 84756ca9ddc540208c9cf60b7f5ebcb2 4938).
+  On that tick live also fills the run energy, starts a buff-bar entry (script 5931, struct 4499), sets varp 6239 to 66
+  (revision 243) and has the busy varbit (12393) on; ours does none of these.
 
 **Recorded differences** (the Wiki's transcript wins on wording): live says "Traveller, Can I speak to you...",
 "Do this carefully!", Errdo's "Okay! You're the boss! Hold on tight, it'll be a rough ride!" and the player's "Take me
@@ -184,6 +188,7 @@ eight recordings of it (e8be9229 ticks 919-946, 84756ca9 2450-2476, `728aadba6aa
 
 Newest first. One line each, linked to its issue or PR when there is one.
 
+- **fixed** The completion scroll drew the Daconia rock at its default size and place, and played jingle 238 instead of 153.
 - **fixed** The screen stayed lit while the King's guard checked the passage.
 - **fixed** Glough's cupboard, chest and trapdoor and the roots answered a tick early for a player who walked up to them.
 - **fixed** Most of the quest's lines had the default chat animation.

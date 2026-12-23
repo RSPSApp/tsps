@@ -53,6 +53,8 @@ module.exports = function registerGrandTreeQuest(api) {
   const STAGE_DEMON_DEFEATED = 140;
   const STAGE_SEARCHING_DACONIA = 150;
   const STAGE_COMPLETE = 160;
+  /** The jingle with the scroll (docs/quests/grand-tree/README.md, "The scroll"). */
+  const COMPLETION_JINGLE = 153;
 
   const FOUNDATIONS_VARIANT = "the-dying-tree-foundations-cutscene";
   const FOUNDATIONS_ENTER_ACTION_ID = "WguHnH";
@@ -1209,6 +1211,10 @@ module.exports = function registerGrandTreeQuest(api) {
       { skillId: Skill.MAGIC.getIndex(), amount: 2150, label: "Magic" },
     ],
     scrollItemId: DACONIA_ROCK_ITEM_ID,
+    // As the public rsprox.com recordings place the rock on the scroll (docs/quests/grand-tree/README.md).
+    scrollItemZoom: 400,
+    scrollItemPosition: [78, 128],
+    completionJingleId: COMPLETION_JINGLE,
     // The scroll's lines as live writes them (capture local 1002189 t12894): no mine or spirit tree line.
     otherRewards: ["Gnome Glider Access"],
     buildJournal,

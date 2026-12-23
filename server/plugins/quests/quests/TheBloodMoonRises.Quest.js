@@ -4194,7 +4194,7 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
       ? castleEmblemVarbitValue(story.vanesculaStudyEmblemId ?? ItemIdentifiers.DRAKAN_EMBLEM) : 0);
     if (Number(player.getAttribute(CASTLE_NATIVE_STAGE_ATTRIBUTE)) >= 72) {
       player.getPacketSender().sendVarbit(CASTLE_THIRD_EMBLEM_RECEPTACLE_VARBIT,
-        story.thirdEmblemClaimed ? 0 : 3);
+        story.thirdEmblemClaimed && thirdEmblemKept(player, story) ? 0 : 3);
       player.getPacketSender().sendVarbit(CASTLE_THIRD_EMBLEM_FOUND_VARBIT, story.thirdEmblemClaimed ? 1 : 0);
     }
     if (Number.isInteger(facing)) player.setAttribute(CASTLE_FACING_ATTRIBUTE, facing);
@@ -4203,6 +4203,7 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
       player.getPacketSender().sendVarbit(CASTLE_LAST_FACING_VARBIT, lastFacing);
     }
     syncCastleExplosiveBarrel(player);
+    if (room === CASTLE_ROOM.KITCHEN) syncCastleSyringeBarrel(player);
     syncCastleLabNotes(player);
     syncCastlePoemScroll(player);
     syncCastleDiningJerky(player);
@@ -4561,8 +4562,7 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
   function syncCastleSyringeBarrel(player) {
     if (!player || stage(player) !== STAGE.CASTLE) return;
     const story = castleStory(player);
-    if (!story.defeated.includes("kitchen-sanguidae") || story.syringeBarrelClaimed ||
-      hasItem(player, CASTLE_KEY_ITEMS.barrel)) return;
+    if (!story.defeated.includes("kitchen-sanguidae") || castleKeyItemSpent(player, "barrel")) return;
     const manager = api.getItemOnGroundManager?.();
     if (!manager?.registerLocation) return;
     const tile = new Location(2315, 7418, 0);
@@ -4622,7 +4622,7 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
       return;
     }
     const gibbous = castleStory(player).gibbous;
-    if (!gibbous.lockboxOpened && castleKeyGive(player, ItemIdentifiers.FANCY_GEM,
+    if (!gibbous.firstGemPlaced && !ownsAny(player, ItemIdentifiers.FANCY_GEM) && castleKeyGive(player, ItemIdentifiers.FANCY_GEM,
       "The lockbox opens. Inside, you find a fancy gem.")) {
       player.getInventory().deleteNumber(ItemIdentifiers.LOCKBOX, 1);
       updateGibbousStory(player, { lockboxOpened: true });
@@ -4683,7 +4683,7 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
     }
     if (room === CASTLE_ROOM.ORNATE_KNIFE && isObject(61751) && x === 2454 && y === 7372 && option === "search") {
       event.handled = true;
-      if (gibbous.knifeClaimed || hasItem(player, ItemIdentifiers.ORNATE_KNIFE)) {
+      if (gibbous.caseItems?.includes("knife") || ownsAny(player, ItemIdentifiers.ORNATE_KNIFE)) {
         player.sendMessage("You search the crate, but find nothing of interest.");
         return;
       }
@@ -4706,7 +4706,7 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
     if (room === CASTLE_ROOM.VENATOR_PUZZLE && isObject(61734) && x === 2526 && y === 7371 && option === "search") {
       event.handled = true;
       if (!gibbous.fireplaceLit) { player.sendMessage("The chest is frozen shut. Light the fireplace first."); return; }
-      if (gibbous.lockboxClaimed || hasItem(player, ItemIdentifiers.LOCKBOX)) return;
+      if (gibbous.firstGemPlaced || ownsAny(player, ItemIdentifiers.LOCKBOX, ItemIdentifiers.FANCY_GEM)) return;
       if (castleKeyGive(player, ItemIdentifiers.LOCKBOX, "You open the chest and find a small lockbox. You take it.")) {
         updateGibbousStory(player, { lockboxClaimed: true });
       }
@@ -4726,7 +4726,7 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
         player.sendMessage("You inspect the mounted venator head and find the number 426 engraved beneath it.");
         return;
       }
-      if (gibbous.hourglassClaimed || hasItem(player, ItemIdentifiers.ORNATE_HOURGLASS)) return;
+      if (gibbous.caseItems?.includes("hourglass") || ownsAny(player, ItemIdentifiers.ORNATE_HOURGLASS)) return;
       if (castleKeyGive(player, ItemIdentifiers.ORNATE_HOURGLASS, "You search the mounted head and take an ornate hourglass.")) {
         updateGibbousStory(player, { hourglassClaimed: true });
       }
@@ -4787,7 +4787,7 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
     }
     if (id === ItemIdentifiers.MYSTERIOUS_BOOK && option === "open") {
       event.handled = true;
-      if (story.gibbous.bookRead || !hasItem(player, ItemIdentifiers.MYSTERIOUS_BOOK)) return;
+      if (story.gibbous.secondGemPlaced || !hasItem(player, ItemIdentifiers.MYSTERIOUS_BOOK)) return;
       if (castleKeyGive(player, ItemIdentifiers.FANCY_GEM_2, "You open the book and find a fancy gem hidden inside.")) {
         player.getInventory().deleteNumber(ItemIdentifiers.MYSTERIOUS_BOOK, 1);
         updateGibbousStory(player, { bookRead: true });
@@ -4875,6 +4875,33 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
     ["statue1", "statue2", "statue3", "statue4"].forEach((key, index) => {
       vars.sendVarbit(CASTLE_KEY_VARBITS[key], state.weaponPuzzle?.[index] ? 1 : 0);
     });
+  }
+
+  /**
+   * The kitchen's puzzle items can be found again while they are still needed: each one's destroy text says "You might be
+   * able to find another within Castle Drakan." (Wiki). What an item was made into counts as having it.
+   */
+  function castleKeyItemSpent(player, name) {
+    const key = castleStory(player).newMoon ?? {};
+    const made = (...names) => ownsAny(player, ...names.map(entry => CASTLE_KEY_ITEMS[entry]));
+    const syringe = () => Boolean(key.kitchenChestUnlocked) || made("emptySyringe", "fullSyringe");
+    switch (name) {
+      case "plug": return Boolean(key.larderSinkPlugged) || made("plug");
+      case "pipe": return Boolean(key.corpseOpened) || made("pipe", "knife");
+      case "knife": return Boolean(key.corpseOpened) || made("knife");
+      case "tongs": return syringe() || made("tongs", "needle");
+      case "needle": case "barrel": case "plunger": return syringe() || made(name);
+      case "stomach": return Boolean(key.kitchenChestUnlocked) || made("stomach", "fullSyringe");
+      case "leftCrest": case "rightCrest": return Boolean(key.fullCrestInFireplace) || made(name, "fullCrest");
+      default: return true;
+    }
+  }
+
+  /** The third emblem is in the player's hands or bank, or in one of the castle's receptacles. */
+  function thirdEmblemKept(player, story = castleStory(player)) {
+    return ownsAny(player, ItemIdentifiers.DRAKAN_EMBLEM_3) || ["vanesculaEmblem", "ranisParlourEmblem", "ranisHallwayEmblem",
+      "northChapelHallwayEmblem", "galleryHallwayEmblem", "vanesculaStudyEmblem"].some(place =>
+      story[`${place}Placed`] && story[`${place}Id`] === ItemIdentifiers.DRAKAN_EMBLEM_3);
   }
 
   function updateCastleKeyStory(player, changes) {
@@ -5008,11 +5035,11 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
 
     if (CASTLE_KEY_OBJECTS.crate.has(id) && x === 2315 && y === 7408 && option === "search") {
       event.handled = true;
-      if (!story.syringeBarrelClaimed || !hasItem(player, CASTLE_KEY_ITEMS.barrel)) {
+      if (!story.syringeBarrelClaimed) {
         player.sendMessage("The kitchen insects are still guarding the tools; take the syringe barrel first.");
         return;
       }
-      if (key.stomachClaimed) { player.sendMessage("The venator stomach crate is empty."); return; }
+      if (key.stomachClaimed && castleKeyItemSpent(player, "stomach")) { player.sendMessage("The venator stomach crate is empty."); return; }
       if (castleKeyGive(player, CASTLE_KEY_ITEMS.stomach, "You search the south-eastern crate and take the venator stomach.")) {
         updateCastleKeyStory(player, { stomachClaimed: true });
       }
@@ -5020,9 +5047,9 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
     }
     if (CASTLE_KEY_OBJECTS.kitchenSink.has(id) && x === 2308 && y === 7411 && option === "inspect") {
       event.handled = true;
-      if (key.sinkPlugClaimed) { player.sendMessage("You have already removed the sink plug."); return; }
+      if (key.sinkPlugClaimed && castleKeyItemSpent(player, "plug")) { player.sendMessage("You have already removed the sink plug."); return; }
       confirmCastleKeyAction(player, "Remove the plug from the sink?", () => {
-        if (castleStory(player).newMoon?.sinkPlugClaimed) return;
+        if (castleStory(player).newMoon?.sinkPlugClaimed && castleKeyItemSpent(player, "plug")) return;
         if (castleKeyGive(player, CASTLE_KEY_ITEMS.plug, "You remove the plug from the kitchen sink.")) {
           updateCastleKeyStory(player, { sinkPlugClaimed: true });
         }
@@ -5032,9 +5059,9 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
     if (CASTLE_KEY_OBJECTS.larderSink.has(id) && x === 2356 && y === 7400 && option === "inspect") {
       event.handled = true;
       if (key.larderSinkCollapsed) {
-        if (key.pipeClaimed) { player.sendMessage("You already took the broken pipe."); return; }
+        if (key.pipeClaimed && castleKeyItemSpent(player, "pipe")) { player.sendMessage("You already took the broken pipe."); return; }
         confirmCastleKeyAction(player, "Take the pipe?", () => {
-          if (castleStory(player).newMoon?.pipeClaimed) return;
+          if (castleStory(player).newMoon?.pipeClaimed && castleKeyItemSpent(player, "pipe")) return;
           if (castleKeyGive(player, CASTLE_KEY_ITEMS.pipe,
             "You take a long broken pipe from behind the damaged sink.")) {
             updateCastleKeyStory(player, { pipeClaimed: true });
@@ -5069,7 +5096,7 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
     if (CASTLE_KEY_OBJECTS.crate.has(id) && x === 2358 && y === 7397 && option === "search") {
       event.handled = true;
       if (!key.larderSinkCollapsed) { player.sendMessage("The crate is wedged behind the intact sink."); return; }
-      if (key.plungerClaimed) { player.sendMessage("The crate is empty."); return; }
+      if (key.plungerClaimed && castleKeyItemSpent(player, "plunger")) { player.sendMessage("The crate is empty."); return; }
       if (castleKeyGive(player, CASTLE_KEY_ITEMS.plunger, "You search the larder crate and take a syringe plunger.")) {
         updateCastleKeyStory(player, { plungerClaimed: true });
       }
@@ -5079,7 +5106,7 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
       ["inspect", "search"].includes(option)) {
       event.handled = true;
       if (!key.corpseOpened) { player.sendMessage("The venator corpse is still closed."); return; }
-      if (key.tongsClaimed) { player.sendMessage("You have already taken the tongs."); return; }
+      if (key.tongsClaimed && castleKeyItemSpent(player, "tongs")) { player.sendMessage("You have already taken the tongs."); return; }
       if (castleKeyGive(player, CASTLE_KEY_ITEMS.tongs, "You search the opened corpse and take the tongs.")) {
         updateCastleKeyStory(player, { tongsClaimed: true });
       }
@@ -5088,9 +5115,9 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
     if (CASTLE_KEY_OBJECTS.kitchenChest.has(id) && x === 2308 && y === 7415 && option === "search") {
       event.handled = true;
       if (!key.kitchenChestUnlocked) { player.sendMessage("The kitchen chest is locked."); return; }
-      if (key.leftCrestClaimed) { player.sendMessage("The chest is empty."); return; }
+      if (key.leftCrestClaimed && castleKeyItemSpent(player, "leftCrest")) { player.sendMessage("The chest is empty."); return; }
       confirmCastleKeyAction(player, "Search the unlocked chest?", () => {
-        if (castleStory(player).newMoon?.leftCrestClaimed) return;
+        if (castleStory(player).newMoon?.leftCrestClaimed && castleKeyItemSpent(player, "leftCrest")) return;
         if (castleKeyGive(player, CASTLE_KEY_ITEMS.leftCrest, "You open the chest and take the left crest half.")) {
           updateCastleKeyStory(player, { leftCrestClaimed: true });
         }
@@ -5104,7 +5131,7 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
         player.sendMessage("The chest remains locked until the statues mirror their weapons.");
         return;
       }
-      if (key.rightCrestClaimed || hasItem(player, CASTLE_KEY_ITEMS.rightCrest)) { player.sendMessage("You already have the right crest half."); return; }
+      if (castleKeyItemSpent(player, "rightCrest")) { player.sendMessage("You already have the right crest half."); return; }
       if (castleKeyGive(player, CASTLE_KEY_ITEMS.rightCrest, "You search the armoury chest and find the right crest half.")) {
         updateCastleKeyStory(player, { rightCrestClaimed: true });
       }
@@ -5177,7 +5204,7 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
       if (!key.larderSinkCollapsed || !key.pipeClaimed || !inv.contains(CASTLE_KEY_ITEMS.pipe)) {
         player.sendMessage("You need the broken pipe from the collapsed larder sink."); return;
       }
-      if (key.knifeClaimed) { player.sendMessage("You already took the knife from behind the cabinet."); return; }
+      if (key.knifeClaimed && castleKeyItemSpent(player, "knife")) { player.sendMessage("You already took the knife from behind the cabinet."); return; }
       if (castleKeyGive(player, CASTLE_KEY_ITEMS.knife, "You use the broken pipe to reach behind the cabinet and take a sharp knife.")) {
         inv.deleteNumber(CASTLE_KEY_ITEMS.pipe, 1);
         updateCastleKeyStory(player, { knifeClaimed: true });
@@ -5195,7 +5222,7 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
     if (CASTLE_KEY_OBJECTS.kitchenSink.has(id) && x === 2308 && y === 7411 && item === CASTLE_KEY_ITEMS.tongs) {
       event.handled = true;
       if (!key.corpseOpened || !key.tongsClaimed) { player.sendMessage("Open the venator corpse and take its tongs first."); return; }
-      if (key.needleClaimed) { player.sendMessage("You have already taken the syringe needle."); return; }
+      if (key.needleClaimed && castleKeyItemSpent(player, "needle")) { player.sendMessage("You have already taken the syringe needle."); return; }
       if (castleKeyGive(player, CASTLE_KEY_ITEMS.needle, "You use the tongs to retrieve a syringe needle from the sink.")) {
         updateCastleKeyStory(player, { needleClaimed: true });
       }
@@ -5511,7 +5538,7 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
       player.sendMessage("The Venator still guards the emblem.");
       return;
     }
-    if (story.thirdEmblemClaimed || hasItem(player, ItemIdentifiers.DRAKAN_EMBLEM_3)) {
+    if (thirdEmblemKept(player, story)) {
       player.sendMessage("You have already taken this emblem.");
       return;
     }
@@ -7293,8 +7320,13 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
       }
       if (variant) {
         event.handled = true;
-        const started = startTranscript(api, player, event.npcId, PAGE, variant);
-        return started;
+        // "Ivan in the Paterdomus Mausoleum should be able to give it back." (the journal's destroy text, Wiki)
+        const lostJournal = npcName === "ivan strom" && story.manorComplete && story.journalGiven && !story.journalRead &&
+          !story.monksCleared && !ownsAny(player, ItemIdentifiers.SQUIRES_JOURNAL);
+        return lostJournal
+          ? startTranscript(api, player, event.npcId, PAGE, "the-truth-hurtz-talking-to-ivan-and-drezel-in-the-mausoleum",
+            steps => steps.slice(Math.max(0, steps.findLastIndex(step => step?.speaker === "Ivan Strom"))))
+          : startTranscript(api, player, event.npcId, PAGE, variant);
       }
     }
     if ([STAGE.ESCAPE, STAGE.BLOOD_HUNT].includes(stage(player)) && npcName === "vanescula drakan") {
@@ -7369,6 +7401,11 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
       },
     });
     return true;
+  }
+
+  /** Carried, worn or banked: a lost quest item is given again, one that is only put away is not. */
+  function ownsAny(player, ...itemIds) {
+    return itemIds.some(itemId => hasItem(player, itemId) || (player.getBanks?.() && api.core.Bank.owns(player, itemId)));
   }
 
   function hasItem(player, itemId) {
@@ -7622,7 +7659,8 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
       if (!story.gibbous.spearDoorUnlocked && !story.gibbousSpearDoorUnlocked) {
         player.sendMessage("The library door is still locked."); return;
       }
-      if (story.gibbous.mysteriousBookClaimed || hasItem(player, ItemIdentifiers.MYSTERIOUS_BOOK)) return;
+      if (story.gibbous.secondGemPlaced ||
+        ownsAny(player, ItemIdentifiers.MYSTERIOUS_BOOK, ItemIdentifiers.FANCY_GEM_2)) return;
       if (castleKeyGive(player, ItemIdentifiers.MYSTERIOUS_BOOK,
         "You search the bookcase and find an oddly weighted book. You take it.")) {
         updateGibbousStory(player, { mysteriousBookClaimed: true });
@@ -8286,7 +8324,7 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
     if (!manager?.registerLocation) return;
     const area = player.getPrivateArea?.() ?? null;
     const drops = [
-      { id: HUNT_ITEMS.crank, tile: new Location(2603, 7847, 0), claimed: hunt.crankStarted },
+      { id: HUNT_ITEMS.crank, tile: new Location(2603, 7847, 0), claimed: hunt.bankCrank || ownsAny(player, HUNT_ITEMS.crank) },
       { id: HUNT_ITEMS.toothHalf, tile: new Location(2600, 7845, 0), claimed: hasItem(player, HUNT_ITEMS.myrmelKey) },
       { id: HUNT_ITEMS.loopHalf, tile: new Location(2588, 7816, 0), claimed: hasItem(player, HUNT_ITEMS.myrmelKey) },
       { id: HUNT_ITEMS.bucket, tile: new Location(2596, 7833, 0), claimed: hasItem(player, HUNT_ITEMS.bucket) || hasItem(player, HUNT_ITEMS.bucketWater) },

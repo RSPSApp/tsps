@@ -1,0 +1,9 @@
+{
+  "item": "Skills/Sailing",
+  "note": "2026-12-23, branch feat/784-mysterious-glow (https://github.com/RSPSApp/tsps/issues/784): the mysterious glow, 12% of ocean encounters, is a chain of glows for doubling Sailing experience that ends with an uncut gem on the deck, as in eight rsprox recordings of whole chains (e.g. 235/944 t7273-7318; docs/sailing.md). Verified by server/tests/sailing-mysterious-glow.test.cjs. Task statuses are unchanged. Ours: that only its player reaches it, none in a Barracuda Trial, and the gems' rates. Remaining scope: the other ocean encounters (lost crate, castaway, giant clam, ocean man, lost casket). Not tried in a client.",
+  "implementedIn": [
+    "server/plugins/skills/sailing/MysteriousGlow.Sailing.js",
+    "server/plugins/skills/sailing/ClueTurtle.Sailing.js",
+    "server/tests/sailing-mysterious-glow.test.cjs"
+  ]
+}

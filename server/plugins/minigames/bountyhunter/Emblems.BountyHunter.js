@@ -34,8 +34,7 @@ function carriedEmblem(player) {
 }
 
 function ownsEmblem(player) {
-  return EMBLEM_IDS.some((id) => player.getInventory().contains(id)
-    || (player.getBanks?.() ?? []).some((bank) => bank?.contains?.(id)));
+  return core.Bank.owns(player, EMBLEM_IDS);
 }
 
 function setTier(player, slot, tier) {

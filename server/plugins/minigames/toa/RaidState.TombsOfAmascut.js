@@ -793,9 +793,11 @@ class Raid {
     raids.add(this);
   }
 
-  /** Everyone still in the raid; those logged out for now as the Player they left as, whose member is kept. */
+  /** Everyone still in the raid, in the party's order at the start; those logged out for now as the Player they left as, whose member is kept. */
   roll() {
-    return [...this.players, ...[...this.absent.values()].map(({ player }) => player)];
+    const order = [...this.original];
+    const place = (player) => order.indexOf(player.getUsername());
+    return [...this.players, ...[...this.absent.values()].map(({ player }) => player)].sort((a, b) => place(a) - place(b));
   }
 
   get raidLevel() {
@@ -1796,12 +1798,7 @@ function suppressBossTableDrops(event) {
 /** Already has the book: read (its varbit), or kept in the inventory or bank. */
 function ownsBook(player, book, varbit) {
   if (player.getPacketSender().getVarbit?.(varbit) === 1) return true;
-  if (player.getInventory().contains(book)) return true;
-  const { Bank } = Shared.core();
-  for (let tab = 0; tab < Bank.TOTAL_BANK_TABS; tab++) {
-    if (player.getBank(tab)?.contains?.(book)) return true;
-  }
-  return false;
+  return Shared.core().Bank.owns(player, book);
 }
 
 const START_POINTS = 5000;

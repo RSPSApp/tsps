@@ -200,12 +200,7 @@ function notedId(id) {
 }
 
 function owns(player, id) {
-  const { Bank } = Shared.core();
-  if (player.getInventory().contains(id) || player.getEquipment().contains(id)) return true;
-  for (let tab = 0; tab < Bank.TOTAL_BANK_TABS; tab++) {
-    if (player.getBank(tab)?.contains?.(id)) return true;
-  }
-  return false;
+  return Shared.core().Bank.owns(player, id);
 }
 
 /** The source the sarcophagus's unique roll names on "drops:chance". */

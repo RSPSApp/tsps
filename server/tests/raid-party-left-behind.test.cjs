@@ -716,6 +716,25 @@ for (const mode of ["entry", "normal", "hard"]) {
   }
 }
 
+// Not the last of the party: their draws and their chest are still those of their place in it.
+for (const [mode, size, index] of [["entry", 3, 1], ["normal", 4, 1], ["hard", 5, 2], ["normal", 3, 0]]) {
+  test(`Theatre of Blood, ${mode}, member ${index + 1} of ${size} logged out: the loot and the chests are in party order`, async (t) => {
+    const { raid, party } = await beatVerzik(t, size, mode);
+    party.forEach(({ player }, i) => Object.assign(raid.member(player), { deaths: i % 2, rooms: { VERZIK: { damage: 500 * (i + 1) } } }));
+    const everyone = theatreRolls(raid);
+    await logout(party[index]);
+    assert.deepEqual(theatreRolls(raid), everyone);
+    await openDoor(party[index === 0 ? 1 : 0]);
+    assert.deepEqual([...raid.room.slots], party.map(({ name }, slot) => [name, slot]));
+    const back = login(party[index].name);
+    ticks(8);
+    assert.equal(raid.room.slotOf(back.player), index);
+    assert.notEqual(theatreLoot(back), "");
+    // Back at the end of the raid's own list, they keep their place.
+    assert.deepEqual(raid.roll().map(([player]) => player.getUsername()), party.map(({ name }) => name));
+  });
+}
+
 test("Theatre of Blood: a member who left for good has no chest, logged out or not", async (t) => {
   const { raid, party } = await beatVerzik(t, 4);
   raid.leave(party[1].player, "");
@@ -746,6 +765,26 @@ async function atTheWardens(t, size, level) {
   return { raid, party };
 }
 
+/** The Tombs' loot by member over a run of seeded raids, with the unique's and the pet's finder. */
+function tombsRolls(t, raid) {
+  const players = raid.roll();
+  const draw = t.mock.method(Math, "random", Math.random);
+  // Not the pet's delivery, which draws by what its finder has already.
+  const api = TombsShared.api();
+  const emit = api.emitCustomEvent.bind(api);
+  const events = t.mock.method(api, "emitCustomEvent", (name, event) => name !== "npc-drops:roll" && emit(name, event));
+  const line = (_, seed) => {
+    draw.mock.mockImplementation(seeded(seed));
+    for (const player of players) player.setAttribute(TombsRewards.ATTR_THREAD, null);
+    const { uniqueWinner, uniqueId, petWinner } = TombsRewards.rollRaidLoot({ ...raid, players: [...players], roll: () => players, raidLevel: raid.raidLevel, lootPoints: (player) => raid.lootPoints(player) });
+    return `${players.map((player) => lootLines(TombsRewards.lootOf(player))).join("|")}*${uniqueWinner?.getUsername()}:${uniqueId}:${petWinner?.getUsername()}`;
+  };
+  const lines = Array.from({ length: 40 }, line);
+  draw.mock.restore();
+  events.mock.restore();
+  return lines;
+}
+
 for (const [mode, level] of Object.entries(VAULT_LEVELS)) {
   for (const size of [2, 3, 4, 5]) {
     test(`Tombs of Amascut, ${mode}, ${size} players: a member logged out as the Wardens fall has their chest on returning`, async (t) => {
@@ -764,24 +803,6 @@ for (const [mode, level] of Object.entries(VAULT_LEVELS)) {
       const others = stay.map(tombsLoot);
       assert.equal(raid.chestSlots.size, size);
 
-      const rolls = (players) => {
-        const draw = t.mock.method(Math, "random", Math.random);
-        // Not the pet's delivery, which draws by what its finder has already.
-        const api = TombsShared.api();
-        const emit = api.emitCustomEvent.bind(api);
-        const events = t.mock.method(api, "emitCustomEvent", (name, event) => name !== "npc-drops:roll" && emit(name, event));
-        const line = (_, seed) => {
-          draw.mock.mockImplementation(seeded(seed));
-          for (const player of players) player.setAttribute(TombsRewards.ATTR_THREAD, null);
-          const { uniqueWinner, uniqueId, petWinner } = TombsRewards.rollRaidLoot({ ...raid, players: [...players], roll: () => players, raidLevel: raid.raidLevel, lootPoints: (player) => raid.lootPoints(player) });
-          return `${players.map((player) => lootLines(TombsRewards.lootOf(player))).join("|")}*${uniqueWinner?.getUsername()}:${uniqueId}:${petWinner?.getUsername()}`;
-        };
-        const lines = Array.from({ length: 40 }, line);
-        draw.mock.restore();
-        events.mock.restore();
-        return lines;
-      };
-
       const back = login(last.name);
       ticks(8);
       assert.equal(roomOf(raid, back), "REWARD");
@@ -793,11 +814,34 @@ for (const [mode, level] of Object.entries(VAULT_LEVELS)) {
       assert.deepEqual([tombsLoot(again), raid.chestSlots.get(again.player)], [mine, size - 1], "kept over another relog, once");
 
       // The same draws give the same raid, whether a member is there or logged out.
-      const together = rolls(raid.roll());
+      const together = tombsRolls(t, raid);
       await logout(again);
-      assert.deepEqual(rolls(raid.roll()), together);
+      assert.deepEqual(tombsRolls(t, raid), together);
     });
   }
+}
+
+for (const [mode, size, index] of [["entry", 3, 1], ["normal", 4, 1], ["expert", 5, 2], ["normal", 3, 0]]) {
+  test(`Tombs of Amascut, ${mode}, member ${index + 1} of ${size} logged out: the loot and the chests are in party order`, async (t) => {
+    const { raid, party } = await atTheWardens(t, size, VAULT_LEVELS[mode]);
+    const everyone = tombsRolls(t, raid);
+    const { points, roomPoints } = raid.member(party[index].player);
+    await logout(party[index]);
+    // Logging out in the fight is a death, which costs points and a deathless raid's kits: not what is asked here.
+    raid.totalDeaths = 0;
+    Object.assign(raid.member(raid.absent.get(party[index].name).player), { points, roomPoints });
+    assert.deepEqual(tombsRolls(t, raid), everyone);
+    raid.room.complete();
+    ticks(20);
+    assert.deepEqual([...raid.chestSlots].map(([player, slot]) => [player.getUsername(), slot]), party.map(({ name }, slot) => [name, slot]));
+    for (const client of party) if (client !== party[index]) raid.enterRoom(client.player, "REWARD", { leaderOnly: false });
+    ticks(8);
+    const back = login(party[index].name);
+    ticks(8);
+    assert.equal(raid.chestSlots.get(back.player), index);
+    assert.equal(TombsRewards.hasRewards(back.player), true);
+    assert.deepEqual(raid.roll().map((player) => player.getUsername()), party.map(({ name }) => name));
+  });
 }
 
 test("Tombs of Amascut: a unique and a pet found by a member who is logged out wait for them", async (t) => {

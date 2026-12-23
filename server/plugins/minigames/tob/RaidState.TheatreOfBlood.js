@@ -520,12 +520,14 @@ class Raid {
     return member;
   }
 
-  /** Everyone still in the raid, those logged out for now too: [player, member] pairs. */
+  /** Everyone still in the raid, those logged out for now too, in party order: [player, member] pairs. */
   roll() {
+    const order = this.party.members.map((player) => player.getUsername());
+    const place = ([player]) => order.indexOf(player.getUsername());
     return [
       ...this.players.map((player) => [player, this.member(player)]),
       ...[...this.away.values()].map(({ player, member }) => [player, member]),
-    ];
+    ].sort((a, b) => place(a) - place(b));
   }
 
   add(player) {

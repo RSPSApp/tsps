@@ -1,7 +1,8 @@
 // Run after `yarn build`: node --test tests/tale-of-the-righteous-duffy-leaves.test.cjs
 //
-// Historian Duffy, Gnosi and the historian leaving for the cave, as three public rsprox.com recordings on normal worlds
+// Historian Duffy, Gnosi and the historian leaving for the cave, as five public rsprox.com recordings on normal worlds
 // show it (44d8e050b28d435994838b4c3f8d6dbf ticks 1577-1582; docs/quests/tale-of-the-righteous/README.md has the others).
+// Live takes the clear overlay away at 1582, two ticks after the fade in; ours, in the shared QuestScenes.fade, takes three.
 // Real packets, every plugin, the real transcripts; what the player's client is sent.
 const assert = require("node:assert/strict");
 const { before, after, test } = require("node:test");

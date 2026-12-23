@@ -364,23 +364,6 @@ module.exports = function registerTaleOfTheRighteousQuest(api) {
     }
   }
 
-  /** Duffy, Gnosi and the historian leave for the cave behind a black screen, once his last line is continued. */
-  function sendTeamToCave(player) {
-    if (quest.getStage(player) !== STAGE_ALTAR_INSPECTED || leaving.has(player)) return;
-    const movement = player.getMovementQueue().reset().setBlockMovement(true);
-    const hold = movement.getBlockMovementGeneration();
-    leaving.add(player);
-    scenes.fade(player, true);
-    scenes.later(player, TEAM_GONE_TICKS, () => {
-      if (quest.getStage(player) === STAGE_ALTAR_INSPECTED) quest.setStage(player, STAGE_DUFFY_RETURNED);
-    });
-    scenes.later(player, SCREEN_BACK_TICKS, () => {
-      leaving.delete(player);
-      if (movement.getBlockMovementGeneration() === hold) movement.setBlockMovement(false);
-      scenes.fade(player, false);
-    });
-  }
-
   function handleAction(event) {
     if (caveBoulders.retrievalOnly(event.player)) return;
     const { player, stepId } = event;
@@ -426,6 +409,23 @@ module.exports = function registerTaleOfTheRighteousQuest(api) {
       pendingCreviceEntry.delete(player);
       if (choice === "yes") enterCave(player);
     }
+  }
+
+  /** Duffy, Gnosi and the historian leave for the cave behind a black screen, once his last line is continued. */
+  function sendTeamToCave(player) {
+    if (quest.getStage(player) !== STAGE_ALTAR_INSPECTED || leaving.has(player)) return;
+    const movement = player.getMovementQueue().reset().setBlockMovement(true);
+    const hold = movement.getBlockMovementGeneration();
+    leaving.add(player);
+    scenes.fade(player, true);
+    scenes.later(player, TEAM_GONE_TICKS, () => {
+      if (quest.getStage(player) === STAGE_ALTAR_INSPECTED) quest.setStage(player, STAGE_DUFFY_RETURNED);
+    });
+    scenes.later(player, SCREEN_BACK_TICKS, () => {
+      leaving.delete(player);
+      if (movement.getBlockMovementGeneration() === hold) movement.setBlockMovement(false);
+      scenes.fade(player, false);
+    });
   }
 
   // ==========================================================================

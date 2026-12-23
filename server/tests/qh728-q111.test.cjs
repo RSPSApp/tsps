@@ -70,6 +70,8 @@ before(() => {
   };
 });
 
+const movement = { reset: () => movement, setBlockMovement: () => movement, getBlockMovementGeneration: () => 0 };
+
 function makePlayer() {
   const attrs = new Map();
   const items = new Map();
@@ -146,22 +148,16 @@ function makePlayer() {
     getLocation: () => location,
     moveTo: (next) => { location = next; moves.push([next.getX(), next.getY(), next.getZ()]); },
     performAnimation: noop,
+    getMovementQueue: () => movement,
     setRunEnergy: noop,
     sendMessage: (text) => messages.push(text),
     isRegistered: () => true,
-    getMovementQueue: () => movement,
     isPlayer: () => true,
     isNpc: () => false,
     isPlayerBot: () => false,
   };
   return player;
 }
-
-/** The delays themselves are played with real packets in tale-of-the-righteous-duffy-leaves.test.cjs. */
-class InstantTask {
-  constructor(key, ticks, run) { this.run = run; }
-}
-const movement = { reset: () => movement, setBlockMovement: () => movement, getBlockMovementGeneration: () => 0 };
 
 function harness() {
   const events = new Map();
@@ -203,7 +199,7 @@ function harness() {
     return npc;
   };
   const api = new Proxy({
-    core: { ...core, CountdownTask: InstantTask, TaskManager: { submit: (task) => task.run(), cancelTasks: noop } },
+    core: { ...core, CountdownTask: undefined, TaskManager: undefined },
     persistAttribute: noop,
     registerArea: noop,
     onNpcDialogueVariant: (handler) => variants.push(handler),
@@ -222,6 +218,11 @@ function harness() {
     spawnNpc: spawn,
     removeNpc: (npc) => { if (npc) { npc.removed = true; removed.push(npc); } },
   }, { get: (target, key) => target[key] ?? noop });
+  // The delays themselves are played with real packets in tale-of-the-righteous-duffy-leaves.test.cjs.
+  Object.assign(api.core, {
+    CountdownTask: class { constructor(key, ticks, run) { this.run = run; } },
+    TaskManager: { submit: (task) => task.run(), cancelTasks: noop },
+  });
   harnesses += 1;
   require('../plugins/quests/quests/TaleOfTheRighteous.Quest')(api);
   const quest = runtime.getRegisteredQuests().at(-1);

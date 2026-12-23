@@ -328,7 +328,7 @@ function setup(completed = []) {
   };
   freeToAct(player);
   const emit = (name, event) => {
-    for (const handler of custom.get(name) ?? []) handler({ player, handled: false, ...event });
+    for (const handler of custom.get(name) ?? []) handler({ player, startedOn: player.getLocation(), handled: false, ...event });
   };
   const choose = (option, npcId = core.NpcIdentifiers.BILL_TEACH) => emit('npc-dialogue:choice', { npcId, option });
   const action = (stepId) => emit('npc-dialogue:action', { stepId });

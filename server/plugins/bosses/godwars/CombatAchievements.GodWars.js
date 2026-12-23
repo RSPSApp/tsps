@@ -27,8 +27,7 @@ const Common = require("./Common.GodWars");
 
 // Set as this unit attaches: they need the server's classes, which the chamber's units are also loaded without.
 let Gear;
-let Demonbane;
-let demonbaneWithoutBonus;
+let isDemonbaneHit;
 
 /** The thralls that fight in melee: lesser, superior and greater zombified (ArceuusSpells). */
 const ZOMBIFIED_THRALLS = new Set([10884, 10885, 10886]);
@@ -191,8 +190,7 @@ function hitQueued({ player, target, hit }) {
     demonbaneSpell: spell?.demonbane === true,
     // Blaze is a spell of the salamander's own; any other spell cast with one in hand is not the salamander's damage.
     salamander: SALAMANDER.test(weapon) && (!spell || spell.spellId() === player.getEquipment().get(Common.core.Equipment.WEAPON_SLOT).getId()),
-    // Another spell cast with a demonbane weapon in hand is not that weapon's hit.
-    demonbane: spell ? spell.demonbane === true : Demonbane.isDemonbaneAttack(player, null) || demonbaneWithoutBonus.has(weapon),
+    demonbane: isDemonbaneHit(player, hit),
   };
   for (const splat of hit.getHits()) splats.set(splat, mark);
 }
@@ -271,8 +269,7 @@ function generalDied({ npc, killer }) {
 
 function attachCombatAchievements(api) {
   Gear = require("../../combat/effects/GearChecks.EquipmentEffects");
-  Demonbane = require("../../combat/effects/Demonbane.EquipmentEffects");
-  demonbaneWithoutBonus = require("../../achievements/combatachievements/tasks/GreaterDemons.CombatAchievements").DEMONBANE_WEAPONS_WITHOUT_DIRECT_BONUS;
+  ({ isDemonbaneHit } = require("../../achievements/combatachievements/tasks/GreaterDemons.CombatAchievements"));
   api.onPlayerDealtDamage(hitQueued);
   api.onCombatHitResolved(hurtInChamber);
   api.onCustomEvent("combat:attack-started", attackStarted);

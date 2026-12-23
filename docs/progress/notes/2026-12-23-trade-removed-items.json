@@ -1,0 +1,4 @@
+{
+  "item": "Economy, trading & banking/Player trading",
+  "note": "2026-12-23, branch fix/trade-removed-items: taking something out of an offer shows \"Trade modified\" over it on both trade screens and a red mark on its slot, for both players, until the trade ends (rsprox 231/3055 t682-707); the Accept countdown shows for the players who ticked Accept trade delay, varbit 13130 at 0 by the cache's settings row; no recorded trade with it at 1 has the countdown (docs/settings.md). Verified by server/tests/settings-trade-delay.test.cjs. Task statuses are unchanged."
+}

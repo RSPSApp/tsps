@@ -163,7 +163,7 @@ test('Garden vines squeeze one tile across the wall with the captured seq and so
   const h=harness('GardenOfDeath'),p=player();h.quest.setStage(p,24);
   p.moveTo(new core.Location(1375,10025,0));object(h,p,46437,1375,10024,'Squeeze-through');
   assert.ok(p.messages.includes('You squeeze through the vines.'));assert.equal(p.forceMovement.getAnimation(),1237);assert.equal(p.forceMovement.getEnd().getY(),-1);assert.equal(p.forceMovement.getStart().getY(),10025);
-  h.tick(1);assert.equal(p.getLocation().getY(),10024);
+  h.tick(1);assert.equal(p.getLocation().getY(),10024);h.tick(3);
   object(h,p,46437,1375,10024,'Squeeze-through');assert.equal(p.forceMovement.getEnd().getY(),1);h.tick(1);assert.equal(p.getLocation().getY(),10025);
 });
 test('Garden keeps full-inventory searches retryable and migrates old completed saves without another reward',()=>{

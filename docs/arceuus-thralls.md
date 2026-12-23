@@ -101,3 +101,27 @@ Left out on purpose: `arceuus_resurrection_used` (its value moves 6, 7, 8 and ba
 settles what it means); the exact `@mes_hl_mag@` colours (no capture carries them, so the earlier thrall pink
 stands); the extra tile of range the Wiki gives against 2x2 and larger targets from their north or east side (a flat
 6 reproduces every sample); and the add's own tick, which this engine's queue lands a tick or two after the cast.
+
+## Where thralls can't be resurrected
+
+`server/plugins/combat/ThrallPlaces.plugin.js`, places in `server/plugins/combat/data/thrall-places.json`, tests in
+`server/tests/thrall-places.test.cjs`. The list is the Wiki's ([Thrall](https://oldschool.runescape.wiki/w/Thrall#Restrictions)):
+
+- **Refused:** Castle Wars, the Chasm of Fire, Clan Wars, the Farming Guild, the Grand Exchange, the single-way part of
+  Jormungand's Prison, the Nightmare Zone's dream, player-owned houses, Soul Wars, Ungael's crater, the Tombs of
+  Amascut's lobby, the Theatre of Blood's bank area, sailing boats, Guardians of the Rift, and the fights against Galvek,
+  Robert the Strong, Vanstrom Klause, the Fragment of Seren and Lowerniel Drakan.
+- **Still open:** Yama's Domain, Hespori's cave and the dagannoths' part of Jormungand's Prison (Wiki); the rooms of the
+  two raids (recorded, for example rsprox 243/930108 t2819 and 227/910557 t1407).
+- **The answer** is "You can't resurrect a thrall here.", asked before the cast, so it costs nothing. Recorded in Ungael's
+  crater (227/910530 t16994) and the Prifddinas rabbit's cave (232/3153 t3846); the Wiki quotes it for the Chasm of Fire
+  and the Fragment of Seren. Clan Wars battles answer first with their own line on spellbooks.
+- **A thrall already up** stays where its owner left it. Ours: while the owner is in one of these places its attacks do
+  nothing. No recording shows this.
+- **Outlines that are ours:** the single-way part of Jormungand's Prison (by the monsters' spawns), the Theatre's bank
+  area (the bankers' room), and Castle Wars and Soul Wars without their open lobbies.
+- **When a fight counts is ours too:** one of its bosses within 40 tiles of the player, in the same instance, and not a
+  boss that belongs to another player only. The Wiki says no more than "during the fight against".
+- **Not done:** "certain Temple Trekking encounters". The Wiki doesn't say which.
+
+New content adds a line to the data file, or answers `magic:can-resurrect-thrall` { player, refusal } itself.

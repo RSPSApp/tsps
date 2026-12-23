@@ -50,7 +50,7 @@ function later(ticks, action) {
 
 function hurt(mobile, amount) {
   const { HitDamage, HitMask } = core;
-  if (amount > 0) mobile.getCombat().getHitQueue().addPendingDamage([new HitDamage(amount, HitMask.RED)]);
+  if (amount > 0) mobile.getCombat().getHitQueue().addPendingDamage([new HitDamage(amount, HitMask.RED).markAttack()]);
 }
 
 function ground(session, id, tile) {

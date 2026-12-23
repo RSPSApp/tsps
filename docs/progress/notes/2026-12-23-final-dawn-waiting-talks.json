@@ -1,0 +1,7 @@
+{
+  "item": "Quests/The Final Dawn",
+  "note": "2026-12-23, branch fix/final-dawn-waiting-talks: after the interrogation in Janus's basement the recorded people wait there (14249-14256, rsprox 232/3128 and 237/1162), so Servius and Captain Vibia can be talked to after \"I'll make my own way there.\", also by a player who left and came back. Servius in the palace takes the report as the Queen does and has his own line afterwards (Wiki). Verified by server/tests/final-dawn-waiting-talks.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/TheFinalDawn.Quest.js"
+  ]
+}

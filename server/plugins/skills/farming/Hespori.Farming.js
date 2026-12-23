@@ -252,7 +252,7 @@ class HesporiVines extends core.Task {
         if (this.held) {
             this.release();
             const damage = VINES_MIN_DAMAGE + Math.floor(Math.random() * (VINES_MAX_DAMAGE - VINES_MIN_DAMAGE + 1));
-            player.getCombat().getHitQueue().addPendingDamage([new core.HitDamage(damage, core.HitMask.RED)]);
+            player.getCombat().getHitQueue().addPendingDamage([new core.HitDamage(damage, core.HitMask.RED).markAttack()]);
             return;
         }
         this.held = true;

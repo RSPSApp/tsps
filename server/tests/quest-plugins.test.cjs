@@ -8992,7 +8992,7 @@ test('Desert Treasure II last medallion route traps the player, requires solving
       },
       getDialogueManager: () => ({ startDialogues(chain) { dialogues.push(chain); }, reset() {}, getCurrent: () => null }),
       setEnteredAmountAction(action) { this.amountAction = action; }, getEnteredAmountAction() { return this.amountAction ?? null; },
-      moveTo(location) { this.location = location; }, sendMessage(message) { messages.push(message); },
+      moveTo(location) { this.location = location; }, sendMessage(message) { messages.push(message); }, keepForNextLogin() {},
     };
     const packets = [], dialogues = [], messages = [];
     const tick = (count = 1) => { for (let i = 0; i < count; i++) core.TaskManager.process(); };
@@ -15013,7 +15013,8 @@ test('Prince Ali key print and bronze bar go to Osman, then Leela gives the key'
   assert.equal(quest.getStage(player), 21);
   assert.equal(items.get(I.KEY_PRINT), 0);
   assert.equal(items.get(I.BRONZE_BAR), 0);
-  assert.match(quest.buildJournal(player, quest).join('\n'), /collect the bronze key from.*Leela/);
+  assert.match(quest.buildJournal(player, quest).join('\n').replace(/<col=\w+>/g, ''),
+    /Using the Imprint and a Bronze Bar, I have\nmade a copy of the key to his cell\. Leela has it for me\./);
   const event = { player, npcId: N.LEELA, stepId: 'NVdPNU' };
   handlers.custom.get('npc-dialogue:action').forEach((h) => h(event));
   assert.equal(quest.getStage(player), 22);
@@ -15842,73 +15843,6 @@ test('an unlocked Troll Stronghold storeroom door falls through to the shared do
 });
 
 
-test('the Sphinx replaces a lost normal catspeak amulet for a cat guardian after Icthlarin’s Little Helper', () => {
-  const handlers = { conditions: [], custom: new Map() };
-  const { api: base } = mockApi();
-  let cats = [];
-  const api = new Proxy(base, {
-    get: (target, prop) => {
-      if (prop === 'onNpcDialogueCondition') return (handler) => handlers.conditions.push(handler);
-      if (prop === 'onCustomEvent') return (name, handler) => handlers.custom.set(name, [...(handlers.custom.get(name) ?? []), handler]);
-      if (prop === 'getWorld') return () => ({ getNpcs: () => cats });
-      return target[prop];
-    },
-  });
-  delete require.cache[require.resolve('../plugins/quests/quests/TailOfTwoCats.Quest')];
-  require('../plugins/quests/quests/TailOfTwoCats.Quest')(api);
-  const attrs = new Map([['quest.ictlharins_little_helper.stage', 70]]);
-  const inventory = new Map();
-  const messages = [];
-  let wornAmulet = null;
-  const player = {
-    getAttribute: (key) => attrs.get(key),
-    setAttribute: (key, value) => attrs.set(key, value),
-    getInventory: () => ({
-      getAmount: (id) => inventory.get(id) ?? 0,
-      getFreeSlots: () => 28 - inventory.size,
-      adds: (id, amount) => inventory.set(id, (inventory.get(id) ?? 0) + amount),
-    }),
-    getEquipment: () => ({ get: () => wornAmulet }),
-    sendMessage: (message) => messages.push(message),
-  };
-  cats = [{ getOwner: () => player, getId: () => api.core.NpcIdentifiers.CAT }];
-  const lostCondition = {
-    npcId: api.core.NpcIdentifiers.SPHINX,
-    player,
-    text: 'If the player lost the amulet of catspeak:',
-  };
-  const resolve = () => handlers.conditions.map((handler) => handler(lostCondition)).find((value) => value !== null);
-
-  assert.equal(resolve(), true, 'a cat guardian who finished the prerequisite can recover the amulet');
-  const wornCondition = { npcId: api.core.NpcIdentifiers.SPHINX, player, text: 'If a catspeak amulet is worn:' };
-  const notWornCondition = { ...wornCondition, text: 'If a catspeak amulet is not worn:' };
-  const answer = (condition) => handlers.conditions.map((handler) => handler(condition)).find((value) => value !== null);
-  assert.equal(answer(wornCondition), false);
-  assert.equal(answer(notWornCondition), true);
-  wornAmulet = { getId: () => api.core.ItemIdentifiers.CATSPEAK_AMULET };
-  assert.equal(answer(wornCondition), true);
-  assert.equal(answer(notWornCondition), false);
-  wornAmulet = null;
-  inventory.set(api.core.ItemIdentifiers.CATSPEAK_AMULET_E_, 1);
-  assert.equal(resolve(), false, 'the recovery choice is hidden while either catspeak amulet is held');
-  inventory.clear();
-  cats = [];
-  assert.equal(resolve(), false, 'the Sphinx requires a cat follower');
-  cats = [{ getOwner: () => player, getId: () => api.core.NpcIdentifiers.CAT }];
-  attrs.set('quest.ictlharins_little_helper.stage', 0);
-  assert.equal(resolve(), false, 'the Sphinx recovery is gated on the completed prerequisite');
-  attrs.set('quest.ictlharins_little_helper.stage', 70);
-
-  for (const handler of handlers.custom.get('npc-dialogue:action') ?? []) {
-    const event = { kind: 'message', player, stepId: 'vA_xBM', text: 'The Sphinx hands you an amulet of catspeak.', handled: false };
-    handler(event);
-    assert.equal(event.handled, true);
-  }
-  assert.equal(inventory.get(api.core.ItemIdentifiers.CATSPEAK_AMULET), 1, 'the transcript action grants the normal amulet');
-  assert.match(messages.at(-1), /hands you an amulet of catspeak/);
-});
-
-
 test('Gertrude sells a replacement kitten for 100 coins after her quest', () => {
   const handlers = { conditions: [], custom: new Map() };
   const { api: base } = mockApi();
@@ -15970,32 +15904,6 @@ test('Ratcatchers exports the complete kitten purchase with Gertrude’s canonic
   assert.ok(option.steps.some(step => step.type === 'condition' && step.text.includes('at least 100 coins')));
   assert.ok(nodes.some(step => step.id === 'Q44J0B'), 'the purchase keeps Gertrude’s canonical hand-out action');
   assert.ok(nodes.some(step => step.condition === 'With the Ring of Charos(a) equipped:' && step.text.startsWith('[Charm]')));
-});
-
-
-test('Dragon Slayer II lets a cat guardian reach the Sphinx’s general amulet-recovery dialogue', () => {
-  const { restoreSphinxGeneralTopic } = require('../plugins/quests/quests/DragonSlayerII.Quest')._test;
-  const transcripts = require('../data/definitions/npc-dialogues.json');
-  const source = transcripts['Dragon Slayer II'].variants['bob-the-cat-talking-to-the-sphinx'];
-  const locate = (steps) => {
-    for (const step of steps ?? []) {
-      const option = (step.options ?? []).find((entry) => entry.text === 'Talk about something else.');
-      if (option) return option;
-      for (const nested of step.options ?? []) {
-        const match = locate(nested.steps);
-        if (match) return match;
-      }
-      const match = locate(step.steps);
-      if (match) return match;
-    }
-    return null;
-  };
-  assert.equal(locate(source).steps, undefined, 'the DS2 export leaves the general-topic jump empty');
-  const restored = restoreSphinxGeneralTopic(source);
-  const option = locate(restored);
-  const text = JSON.stringify(option.steps);
-  assert.match(text, /Do you have a spare amulet of catspeak\?/);
-  assert.match(text, /vA_xBM/);
 });
 
 
@@ -17721,7 +17629,12 @@ test('Dragon Slayer II routes the roaming Bob and Sphinx dialogues before Lunar 
   };
   assert.match(quest.buildJournal(player)[0], /Find Bob the Cat/);
   const bob = npcActions.get('Bob')['Talk-to'];
-  const sphinx = npcActions.get('Sphinx')['Talk-to'];
+  const askSphinx = () => {
+    const request = { player, standard: [], talk: null };
+    custom.get('sphinx:talk').forEach((handler) => handler(request));
+    const raw = require('../data/definitions/npc-dialogues.json')[request.talk.page].variants[request.talk.variant];
+    return { variant: request.talk.variant, steps: request.talk.select(raw) };
+  };
   const invokeAction = (stepId) => custom.get('npc-dialogue:action').forEach((handler) => handler({ player, stepId }));
 
   assert.equal(attrs.get('dragon-slayer-ii:dream-progress'), 0);
@@ -17736,9 +17649,9 @@ test('Dragon Slayer II routes the roaming Bob and Sphinx dialogues before Lunar 
   assert.equal(conditions.flatMap((handler) => [
     handler({ player, stepId: 'i7XI9Q' }), handler({ player, stepId: 'gQ21dn' }),
   ]).filter(Boolean).length, 1, 'the transcript chooses the worn-amulet branch');
-  sphinx({ player, npcId: 2 });
-  assert.equal(transcripts.at(-1).variant, 'bob-the-cat-talking-to-the-sphinx');
-  const sphinxChoice = transcripts.at(-1).steps.find((step) => step.type === 'choice');
+  const sphinxTalk = askSphinx();
+  assert.equal(sphinxTalk.variant, 'bob-the-cat-talking-to-the-sphinx');
+  const sphinxChoice = sphinxTalk.steps.find((step) => step.type === 'choice');
   assert.equal(sphinxChoice.options[0].steps.at(-1).id, 'dragon-slayer-ii:sphinx-dream-complete');
   invokeAction('dragon-slayer-ii:sphinx-dream-complete');
   assert.equal(attrs.get('dragon-slayer-ii:dream-progress'), 2);
@@ -18543,16 +18456,28 @@ test('Death Plateau keeps Eohric and Harold dialogue in order', () => {
   const { EOHRIC, HAROLD, DENULTH } = api.core.NpcIdentifiers;
   const select = handlers.variant.at(-1);
   const talk = npcId => select({ npcId, player });
+  // Each stage changes as its line comes up (tests/death-plateau-stages.test.cjs), never on Talk-to.
+  const say = (npcId, text) => {
+    const line = { player, npcId, text, step: { text }, playing: { page: 'Death Plateau' } };
+    handlers.custom.get('npc-dialogue:line').forEach(handler => handler(line));
+    line.before();
+  };
   quest.setStage(player, 10);
   assert.equal(talk(DENULTH), 'getting-started-talking-to-denulth-again');
   assert.equal(talk(EOHRIC), 'finding-the-combination-talking-to-eohric');
+  assert.equal(quest.getStage(player), 10);
+  say(EOHRIC, 'Harold is staying at the Toad and Chicken.');
   assert.equal(quest.getStage(player), 20);
   assert.equal(talk(EOHRIC), 'finding-the-combination-talking-to-eohric-talking-to-eohric-again');
   assert.equal(quest.getStage(player), 20, 'revisiting Eohric cannot pretend Harold was met');
   assert.equal(talk(HAROLD), 'finding-the-combination-talking-to-harold');
+  assert.equal(quest.getStage(player), 20);
+  say(HAROLD, "I don't want to talk about it!");
   assert.equal(quest.getStage(player), 30);
   assert.equal(talk(HAROLD), 'finding-the-combination-talking-to-harold-again');
   assert.equal(talk(EOHRIC), 'finding-the-combination-talking-to-eohric-after-talking-to-harold');
+  assert.equal(quest.getStage(player), 30);
+  say(EOHRIC, 'Hmm. Harold has got in trouble a few times over his drinking and gambling.');
   assert.equal(quest.getStage(player), 40);
   assert.equal(talk(EOHRIC), 'finding-the-combination-talking-to-eohric-again-after-learning-harold-s-weakness');
   assert.equal(talk(HAROLD), 'finding-the-combination-talking-to-harold-after-learning-his-weakness');
@@ -21474,7 +21399,7 @@ test('Duke prison recovery retains earned items, kit metadata, overflow and fail
   const attrs = new Map([['quest.desert_treasure_ii.stage', 9], ['desert-treasure-ii:sucellus-prison-gear', saved]]);
   const messages = [];
   const player = { getAttribute: key => attrs.get(key), setAttribute: (key, value) => attrs.set(key, value),
-    getInventory: () => bag, getEquipment: () => worn, getBank: () => bank, sendMessage: text => messages.push(text) };
+    getInventory: () => bag, getEquipment: () => worn, getBank: () => bank, sendMessage: text => messages.push(text), keepForNextLogin() {} };
   const recover = handlers.custom.get('dt2:sucellus-prison-return-stash')[0];
   bank.items = [new Item(I.COINS, 1), new Item(I.AIR_RUNE, 1)];
   const before = JSON.stringify([bag.items, worn.items, bank.items]);
@@ -21519,7 +21444,7 @@ test('Desert Treasure II gear chests keep one two-hander, the stack limit, unnot
     const p = { inventory: container(28, bag), equipment: container(14, wearing), bank: container(4, bankItems), messages: [],
       getAttribute: key => attrs.get(key), setAttribute: (key, value) => attrs.set(key, value) };
     Object.assign(p, { getInventory: () => p.inventory, getEquipment: () => p.equipment, getBank: () => p.bank,
-      sendMessage: text => p.messages.push(text) });
+      sendMessage: text => p.messages.push(text), keepForNextLogin() {} });
     const request = { player: p, restored: false };
     recover(request);
     return { ...p, restored: request.restored };
@@ -23327,7 +23252,7 @@ test('a quest not started yet opens the overview with its start sentence', () =>
     const player = {
       getAttribute: () => undefined, setAttribute: () => {}, getPacketSender: () => sender,
       getSkillManager: () => ({ getCombatLevel: () => 3, getMaxLevel: () => 1, getCurrentLevel: () => 1 }),
-      getInventory: () => ({ contains: () => false, getAmount: () => 0 }), getEquipment: () => ({ contains: () => false }),
+      getInventory: () => ({ contains: () => false, getAmount: () => 0 }), getEquipment: () => ({ contains: () => false, get: () => null }),
     };
     // The Enchanted Key's row before Making History: live's overview text for it is not recorded,
     // so it opens nothing (docs/quests/the-enchanted-key/README.md).

@@ -112,6 +112,21 @@ mixture.", "You mix the root into the mixture." / "You produce a potentially exp
 compound.") with `human_herbing_vial` (363), `sizzle` (2412) for the first two and `grind`
 (2608) for the last (ticks 3885, 3893, 3899).
 
+## Journal
+
+`server/plugins/quests/digsite/Journal.DigSite.js`. No recording opens it.
+
+- **Words:** the OSRS Wiki's "Transcript:The Dig Site/Journal", every page but the one before the quest (which is as before). Its
+  green-top section repeats the orange one by mistake once the skull is back; Quest Helper has "He has lost his Animal Skull".
+- **Layout, ours:** the Wiki joins the wrapped lines up. Quest Helper (TheDigSite.java) tells the students apart by the row their
+  line is on, so the line breaks, the blank lines around the first exam and before the later ones, and the first "I need to study"
+  line staying struck out were chosen to fit all of its rows (green 0-19 and orange 20-35 for the first exam, 43-52 for the second,
+  54-63 for the third).
+- **Limit:** in the first exam Quest Helper sends the player to the purple, orange and green students in that order. Helping the
+  orange student first puts their answer on a row it reads as the green student's.
+- Here a student gives the answer as the lost item is handed back, so "I should talk to her to see if she can help" is only ever
+  struck out.
+
 ## Runs
 
 ### 2026-11-28 · agent · claude-sonnet-5-5

@@ -125,7 +125,9 @@ function hurtPlayer(player, amount, poison = false) {
   const { HitDamage, HitMask } = core;
   const damage = Math.max(0, Math.floor(amount));
   const mask = damage <= 0 ? HitMask.BLUE : poison ? HitMask.GREEN : HitMask.RED;
-  player.getCombat().getHitQueue().addPendingDamage([new HitDamage(damage, mask)]);
+  const hit = new HitDamage(damage, mask);
+  if (!poison) hit.markAttack();
+  player.getCombat().getHitQueue().addPendingDamage([hit]);
   return damage;
 }
 

@@ -161,10 +161,15 @@ function disallowedLocation(player) {
     ((y >= 3060 && y <= 3165) || (y >= 9400 && y <= 9620)));
 }
 
+/** Bots get no random events (one stops a script that doesn't answer it) unless their plan asks for them (`randomEvents`). */
+function leftAlone(player) {
+  return player?.isPlayerBot?.() === true && player.botRule?.("randomEvents") !== true;
+}
+
 function login({ player }) {
   if (Teleports.hasSession(player)) Teleports.departed(player, true);
   cleanup({ player });
-  if (player?.isPlayerBot?.() === true) return;
+  if (leftAlone(player)) return;
   Teleports.recover(player);
   const now = Date.now();
   let nextAt = Number(player.getAttribute(NEXT_EVENT_ATTRIBUTE));
@@ -175,7 +180,7 @@ function login({ player }) {
 }
 
 function eligible(player, forCommand = false) {
-  return player.isRegistered() && player.isPlayerBot?.() !== true &&
+  return player.isRegistered() && !leftAlone(player) &&
     player.getHitpoints() > 0 && !player.busy() && !player.isDyingReturn?.() &&
     !player.isTeleportingReturn?.() && player.getForceMovement?.() == null &&
     !disallowedLocation(player) &&

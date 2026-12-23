@@ -111,6 +111,16 @@ const CHARTER_ANSWER_TICKS = 5;
 const CHARTER_LANDING_TICKS = 2;
 // The warning screen (cws_warning_13) over the hole into the Lumbridge Swamp Caves, where insects bite a player without a light to death.
 const DARK_CAVE_WARNING = 13;
+// Rows whose trip is asked for in a talk: the first trip to a new land, before its shuttle has a travel option. What to answer, the
+// trip itself first (scripts/shortest-path-corrections.json has the rows).
+const TRIPS_ASKED_FOR = new Map([
+  // The last two are his talk after X Marks the Spot, to a player he has not taken yet.
+  ["Talk-to Veos", ["That's great, can you take me there please?", "Where's that?", "I'd like to travel to Port Piscarilius, please.", "Can you take me somewhere?"]],
+  ["Talk-to Regulus Cento", ["Let's do it!"]],
+]);
+const TRIP_TALK_TICKS = 60;
+// Such a trip may end short of the row's landing: on the ship's deck, a floor up behind the gangplank.
+const TRIP_DECK_REACH = 8;
 const LIT_BUG_LANTERN = 7053;
 // A travel leg is walked this many path tiles a click (inside the route finder's window).
 const WALK_STEP = 30;
@@ -547,7 +557,9 @@ class PlayerActions {
       const crossed = await this._takeTransport(next, deadline, { stopOnQuestion });
       legs.push({ transport: next.transport.menu, ...(crossed.success ? {} : { failed: crossed.message }) });
       if (crossed.reason === "dialogue") return done(crossed);
-      if (!crossed.success) { avoid.add(next.key); reset(); } else { ahead.shift(); planned = false; }
+      if (!crossed.success) avoid.add(next.key);
+      // Not where the route goes on from: planned again from there.
+      if (!crossed.success || crossed.short) reset(); else { ahead.shift(); planned = false; }
     }
     return done(fail("timeout", `Gave up travelling to (${x}, ${y}, ${z}) after ${MAX_WALK_LEGS} legs`));
     } finally {
@@ -598,6 +610,21 @@ class PlayerActions {
       await this.sdk.client.actions.waitForTicks(1);
     }
     return this.sdk.client.read.getDialog();
+  }
+
+  /** Talk until the trip is made (`there`): click through what is said and give the first of `answers` on offer. Stops at any other question. */
+  async _askForTrip(answers, there, ticks) {
+    const { read, write, actions } = this.sdk.client;
+    const deadline = read.tick() + ticks;
+    while (read.tick() < deadline && !there()) {
+      const dialog = read.getDialog();
+      if (dialog?.kind === "options") {
+        const answer = answers.find((text) => dialog.options.includes(text));
+        if (!answer) return;
+        write.clickDialog(dialog.options.indexOf(answer));
+      } else if (dialog) write.continueDialog();
+      await actions.waitForTicks(1);
+    }
   }
 
   /** waitForCondition, false on its timeout; a stop or abort still throws. */
@@ -693,6 +720,12 @@ class PlayerActions {
         await this._waitUntil(() => landed() || !!this.sdk.client.read.getDialog(), ride);
       }
       if (landed()) return ok(`${clicked.option} ${clicked.name}`, { clicked });
+      const answers = TRIPS_ASKED_FOR.get(transport.menu);
+      if (answers) {
+        const there = () => chebyshev(this.sdk.client.read.getPlayer(), arrive) <= TRIP_DECK_REACH;
+        await this._askForTrip(answers, there, Math.min(TRIP_TALK_TICKS, Math.max(1, deadline - this.sdk.client.read.tick())));
+        if (there()) return ok(`${clicked.option} ${clicked.name}`, { clicked, short: !landed() });
+      }
       // With stopOnQuestion, what is only said first is clicked through, so a question after it (Femi's) stops the walk too.
       const dialog = stopOnQuestion ? await this._throughStatements() : this.sdk.client.read.getDialog();
       if (dialog?.kind === "options") return fail("dialogue", `${clicked.name} asks a question: answer it, then walk on`, { clicked, dialog });

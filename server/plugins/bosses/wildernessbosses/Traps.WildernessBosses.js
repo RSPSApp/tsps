@@ -128,7 +128,7 @@ function playerTick(player, lair) {
     if (!Common.alive(player)) return;
     const rolled = Common.randomBetween(DAMAGE.min, DAMAGE.max);
     const damage = PrayerHandler.isActivated(player, PrayerHandler.PROTECT_FROM_MELEE) ? Math.floor(rolled / 2) : rolled;
-    player.getCombat().getHitQueue().addPendingDamage([new core.HitDamage(damage, core.HitMask.RED)]);
+    player.getCombat().getHitQueue().addPendingDamage([new core.HitDamage(damage, core.HitMask.RED).markAttack()]);
   }, player);
 }
 

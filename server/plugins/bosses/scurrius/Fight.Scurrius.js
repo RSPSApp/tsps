@@ -322,7 +322,7 @@ function stomp(npc) {
     for (const player of Common.playersInRoom(npc)) {
       if (!tiles.some((tile) => tile.equals(player.getLocation()))) continue;
       const damage = core.Misc.randomInclusive(ROCKFALL_MIN_HIT, maxHit);
-      player.getCombat().getHitQueue().addPendingDamage([new core.HitDamage(damage, core.HitMask.RED)]);
+      player.getCombat().getHitQueue().addPendingDamage([new core.HitDamage(damage, core.HitMask.RED).markAttack()]);
       // Combat Achievements: Falling Bricks hit them (CombatAchievements.Scurrius).
       api.emitCustomEvent("scurrius:rockfall-hit", { npc, player, damage });
     }

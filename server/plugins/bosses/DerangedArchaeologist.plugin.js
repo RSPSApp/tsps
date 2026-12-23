@@ -174,7 +174,7 @@ function combatClass(apiCore) {
         const damage = explosionDamage(tile, { x: position.getX(), y: position.getY() },
           (max) => Misc.getRandom(max));
         if (damage > 0) {
-          viewer.getCombat().getHitQueue().addPendingDamage([new HitDamage(damage, HitMask.RED)]);
+          viewer.getCombat().getHitQueue().addPendingDamage([new HitDamage(damage, HitMask.RED).markAttack()]);
           // "deranged-archaeologist:book-hit" { npc, player }: a "Learn to Read!" book hurt someone.
           pluginApi.emitCustomEvent("deranged-archaeologist:book-hit", { npc, player: viewer });
         }

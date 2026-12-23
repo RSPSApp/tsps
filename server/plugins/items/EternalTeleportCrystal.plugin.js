@@ -9,18 +9,17 @@
  * complete. Toggle, shared by them all, swaps which of the two places is the left-click. The toggle is the player's elven teleport crystal setting
  * (`mourning_teleport_destination_toggle`): at 0 the first option goes to Lletya and the second to
  * Prifddinas, as the cache labels them; at 1 the first goes to Prifddinas and the second to Lletya.
- * The teleport is the standard one (714, spotanim 111, three ticks), and the eternal crystal sends no message.
+ * The teleport is the standard one (714, spotanim 111, three ticks), and none of them sends a message: the recorded
+ * teleports to Lletya have none (rsprox 227/910266 and 227/910312 for a charged crystal).
  *
  * Ours: the toggle back to Lletya sends no message, as live's line for it is not known. So is the refusal before Song
- * of the Elves. The charged crystals' arrival line in Lletya was here before; no recording or Wiki page has it, so
- * Prifddinas sends none.
+ * of the Elves.
  */
 const ITEM_NAME = "Eternal teleport crystal";
 const CHARGED_NAME = "Teleport crystal";
 const CHARGED_NAMES = [5, 4, 3, 2, 1].map((charges) => `${CHARGED_NAME} (${charges})`);
 const SONG_OF_THE_ELVES = "song_of_the_elves";
 const PRIFDDINAS_LOCKED = "You need to complete Song of the Elves to teleport to Prifddinas.";
-const LLETYA_ARRIVAL = "You activate the teleport crystal and arrive in Lletya.";
 const TOGGLE_VARBIT_NAME = "mourning_teleport_destination_toggle";
 const TOGGLE_ATTRIBUTE = "elven-teleport-crystal:prifddinas-default";
 const TELEPORTED_EVENT = "elven-teleport-crystal:teleported";
@@ -93,7 +92,6 @@ function teleport(event) {
   TeleportHandler.confirm(player, tile, () => {
     if (charged && !spendCharge(player, itemId, slot)) return;
     TeleportHandler.teleport(player, tile, TeleportType.NORMAL, false, () => {
-      if (charged && destination === "lletya") player.sendMessage(LLETYA_ARRIVAL);
       api.emitCustomEvent(TELEPORTED_EVENT, { player, itemId, destination });
     });
   }, WILDERNESS_LEVEL_LIMIT, { item: itemId });
@@ -131,7 +129,7 @@ module.exports = {
   name: "EternalTeleportCrystal",
   description: "Eternal and charged teleport crystals: Lletya and Prifddinas teleports, with Toggle swapping the left-click destination.",
   members: true,
-  _test: { TOGGLE_ATTRIBUTE, TELEPORTED_EVENT, PRIFDDINAS_DEFAULT_MESSAGE, LLETYA, PRIFDDINAS, PRIFDDINAS_RADIUS, PRIFDDINAS_LOCKED, LLETYA_ARRIVAL, destinationFor },
+  _test: { TOGGLE_ATTRIBUTE, TELEPORTED_EVENT, PRIFDDINAS_DEFAULT_MESSAGE, LLETYA, PRIFDDINAS, PRIFDDINAS_RADIUS, PRIFDDINAS_LOCKED, destinationFor },
   register(pluginApi) {
     api = pluginApi;
     core = pluginApi.core;

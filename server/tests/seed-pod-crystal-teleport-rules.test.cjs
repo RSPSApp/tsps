@@ -183,5 +183,5 @@ test("the teleport crystal from shallow Wilderness uses a charge and reaches Lle
   assert.equal(f.p.getInventory().getAmount(crystal), 0);
   assert.equal(f.p.getInventory().getAmount(core.ItemIdentifiers.TELEPORT_CRYSTAL_3_), 1);
   assert.deepEqual(xy(f), [2328, 3170], f.messages.join(" | "));
-  assert.ok(f.messages.includes("You activate the teleport crystal and arrive in Lletya."), f.messages.join(" | "));
+  assert.deepEqual(f.messages, []);
 });

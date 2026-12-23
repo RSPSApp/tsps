@@ -1,0 +1,4 @@
+{
+  "item": "Quests/Murder Mystery",
+  "note": "2026-12-22, branch fix/murder-mystery-prints-rsprox-parity: matching the murderer's print takes the unknown print away and puts the killer's print in the first free slot, and \"You sprinkle the flour on ...\" is a spam message when a silver item is used on the flour. From public rsprox.com recordings on normal worlds (revisions 241 to 243). Verified by server/tests/murder-mystery-prints.test.cjs. Existing task statuses unchanged."
+}

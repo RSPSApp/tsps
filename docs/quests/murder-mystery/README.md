@@ -79,10 +79,10 @@ paper in the sack." and the print matches (`State.MESSAGE_STEPS`, `MESSAGE_VARIA
 | A suspect's barrel | the box, the silver belonging on its continue (1468-1469); again "I already have ..." |
 | Sacks | the box, the menu; Yes: the flypaper with "You take a piece of fly paper..." (1645-1646); No: "You leave the paper in the sack." (1420) |
 | Sturdy wooden gate | the dog's box during and after the quest (913, 2355) |
-| Flour on evidence | the dusted item into the lower of the two slots, the empty pot into the higher (1562, 1580; 1001958 t1660, the flour in the higher slot) |
+| Flour on evidence | the dusted item into the lower of the two slots, the empty pot into the higher (1562, 1580; 1001958 t1660, the flour in the higher slot). "You sprinkle the flour on ..." is a spam message when the silver item is used on the flour ([e044cb3f t312](https://rsprox.com/recordings/e044cb3f3e144241b5dc8ff3fa9357ec/?from=308&to=316#t312)), a game message when the flour is used on it ([46db01d6 t1826](https://rsprox.com/recordings/46db01d61e6f491cb7ebace87eabe57f/?from=1822&to=1838#t1826)) |
 | Flypaper on dusted evidence | the flypaper and the dusted item go, then the clean item and the print into the first free slots (1566, 1649) |
 | A print that doesn't match | its box; the print is destroyed on its continue (1666-1668) |
-| The match | "The finger prints are an exact match to Frank's."; the unknown print becomes the killer's in its slot, the suspect's print stays (1715) |
+| The match | "The finger prints are an exact match to Frank's."; the unknown print goes and the killer's takes the first free slot (rsprox.com [46db01d6 t1872](https://rsprox.com/recordings/46db01d61e6f491cb7ebace87eabe57f/?from=1868&to=1876#t1872): 7 emptied, 4 filled), the suspect's print stays (1715) |
 
 ## Questioning
 

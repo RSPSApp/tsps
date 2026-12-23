@@ -424,11 +424,12 @@ test("flour, flypaper and prints in the captured slots; a clear print goes on it
   bag.setItem(15, new h.core.Item(I.POT_OF_FLOUR, 1)); bag.setItem(20, new h.core.Item(I.FLYPAPER, 1)); bag.refreshItems();
   await use(f, I.POT_OF_FLOUR, I.SILVER_POT);
   await use(f, I.FLYPAPER, I.SILVER_POT_2);
-  const unknown = slotOf(f, I.UNKNOWN_PRINT);
+  const free = Math.min(slotOf(f, I.UNKNOWN_PRINT), slotOf(f, -1));
   f.messages.length = 0;
   await use(f, I.FRANKS_PRINT, I.UNKNOWN_PRINT);
   assert.deepEqual(messages(f), ["The finger prints are an exact match to Frank's."], "a chat line (tick 1715)");
-  assert.equal(bag.getSlot(unknown), I.KILLERS_PRINT, "the unknown print becomes the killer's in its slot");
+  assert.equal(count(f, I.UNKNOWN_PRINT), 0);
+  assert.equal(bag.getSlot(free), I.KILLERS_PRINT, "the unknown print goes, and the killer's takes the first free slot");
   assert.equal(count(f, I.FRANKS_PRINT), 1, "Frank's print stays");
   assert.equal(f.player.getAttribute(A.EVIDENCE) & PRINTS, PRINTS);
 });

@@ -38,7 +38,7 @@ class SocialTest {
     fun `private, friends-chat and clan lines carry the brackets typed`() {
         // tsps escapes them for its own client; the OSRS client escapes these packets' text itself.
         for ((type, text) in listOf(3 to "", 6 to "", 9 to "", 41 to "", 41 to "|", 44 to "")) {
-            social.chat(TspsChatMessage("${text}A <lt>3 b<gt>", type, "Tester", "Channel", 1))
+            social.chat(TspsChatMessage("${text}A <lt>3 b<gt> <at>", type, "Tester", "Channel", 1))
         }
         val messages =
             sent.map {
@@ -50,7 +50,7 @@ class SocialTest {
                     else -> error("unexpected $it")
                 }
             }
-        assertEquals(listOf("A <3 b>", "A <3 b>", "A <3 b>", "A <3 b>", "|A <3 b>", "A <3 b>"), messages)
+        assertEquals(listOf("A <3 b> @", "A <3 b> @", "A <3 b> @", "A <3 b> @", "|A <3 b> @", "A <3 b> @"), messages)
         assertEquals(listOf(0, 1, -1), sent.filterIsInstance<MessageClanChannel>().map { it.clanType })
     }
 

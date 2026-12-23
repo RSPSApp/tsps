@@ -1179,7 +1179,7 @@ test('challenge rewards (Wiki): the kit at 350, the ornament kit at 425, remnant
   const Rewards = require('../plugins/minigames/toa/Loot.TombsOfAmascut');
   const roll = (raidLevel, invocations, pathLevels = [0, 0, 0, 0], totalDeaths = 0) => {
     const player = playerStub();
-    Rewards.rollRaidLoot({ players: [player], raidLevel, totalDeaths, lootPoints: () => 0, pathLevels, settings: { isActive: (key) => invocations.includes(key) } });
+    Rewards.rollRaidLoot({ players: [player], raidLevel, totalDeaths, lootPoints: () => 1500, pathLevels, settings: { isActive: (key) => invocations.includes(key) } });
     return Rewards.lootOf(player).map((entry) => entry.id);
   };
   assert.ok(!roll(349, []).includes(I.MASORI_CRAFTING_KIT));

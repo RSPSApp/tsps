@@ -186,6 +186,8 @@ test("Shades of Mort'ton: with a full inventory the coins for the permanent cure
   const slot = f.player.getInventory().getSlotForItemId(SERUM_208);
   await f.connection.dispatch([{ type: "item_on_npc", targetIndex: razmire.getIndex(), itemId: SERUM_208, slot, widgetId: 149 << 16 }]);
   h.ticks(f, 4);
+  assert.equal(onFloor(f, COINS), 0, "he thanks the player first (local 1003264 t1207)");
+  await h.continueLine(f);
   const coins = onFloor(f, COINS);
   assert.equal(held(f, COINS), 0);
   assert.ok(coins >= 180 && coins <= 220, `${coins}`);
@@ -232,7 +234,7 @@ const OLIVE_OIL = 3424;
 test("Shades of Mort'ton: with a full inventory Ulsquire's olive oil lies by the player", async (t) => {
   h.key = "shades_of_mortton";
   t.after(() => { h.key = "the_fremennik_isles"; });
-  const f = actor(t, { stage: 55 });
+  const f = actor(t, { stage: 55, attributes: { "shades-of-mortton:perm-ulsquire": true } });
   fill(f);
   await talkTo(f, h.spawn(f, ULSQUIRE, BESIDE));
   await h.choose(f, "What should I do when the temple is built?");

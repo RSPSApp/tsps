@@ -85,6 +85,11 @@ From the Wiki:
 - 3 ticks, 6 tiles (8 on Longrange).
 - 50,000 charges, one a cast. Each charge is a demon tear, or two death runes and a chaos rune.
 - It holds one kind at a time. Uncharging returns all of it.
+- Neither its spell nor Soul Rend can be used on players. Outside minigames only Thammaron's and the
+  accursed sceptre's spells can ([Powered staff, revision 15414781](https://oldschool.runescape.wiki/w/Powered_staff?oldid=15414781)),
+  and in Castle Wars, Clan Wars, the TzHaar Fight Pit and Soul Wars, where the others work, this one
+  doesn't ([Eye of Ayak, revision 15414522](https://oldschool.runescape.wiki/w/Eye_of_Ayak?oldid=15414522)).
+  A spellbook spell cast by hand with it still works. The refusal's wording is TSPS's: no recording has it.
 
 The cast (rsprox 3080, revision 231):
 - Animation `human_eye_of_ayak_normal` (12397).

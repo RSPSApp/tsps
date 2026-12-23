@@ -1,0 +1,4 @@
+{
+  "item": "Weapons & equipment/Powered staves",
+  "note": "2026-12-23, branch fix/eye-of-ayak-players: the Eye of Ayak's spell and its special, Soul Rend, can no longer be used on players anywhere (Wiki, Powered staff revision 15414781 and Eye of Ayak revision 15414522; docs/powered-staves.md). Before, both worked on them. The refusal's wording is TSPS's: no recording has it. The Sanguinesti staff still has no such check in the Wilderness. Verified by server/tests/powered-staves.test.cjs and in game with two accounts."
+}

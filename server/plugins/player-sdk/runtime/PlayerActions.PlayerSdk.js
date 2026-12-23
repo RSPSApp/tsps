@@ -101,6 +101,7 @@ const TRANSPORT_ARRIVE_REACH = 2;
 const TRANSPORT_WAIT_TICKS = 30;
 // The warning screen (cws_warning_13) over the hole into the Lumbridge Swamp Caves, where insects bite a player without a light to death.
 const DARK_CAVE_WARNING = 13;
+const LIT_BUG_LANTERN = 7053;
 // A travel leg is walked this many path tiles a click (inside the route finder's window).
 const WALK_STEP = 30;
 const WALK_STEP_TICKS = 40;
@@ -533,13 +534,16 @@ class PlayerActions {
 
   /**
    * Whether walkTo answers Yes to this warning screen by itself: not on a way from outside the Wilderness into it, nor into the dark
-   * swamp caves without a lit light (an item carried or worn that can be extinguished).
+   * swamp caves without a lit light: an item that can be extinguished, worn if it can be worn (a mining helmet or an abyssal lantern in
+   * the pack lights nothing). A lit bug lantern is no light (Wiki: Light sources).
    */
   _agreesTo({ warning }, from, arrive) {
     const { read, queries } = this.sdk.client;
     if (queries.wildernessLevelAt(arrive.x, arrive.y) > 0 && queries.wildernessLevelAt(from.x, from.y) === 0) return false;
     if (warning !== DARK_CAVE_WARNING) return true;
-    return [...read.getInventory(), ...read.getEquipment()].some((item) => this.sdk.data.item(item.id)?.actions.includes("Extinguish"));
+    const options = (item) => (item.id === LIT_BUG_LANTERN ? [] : this.sdk.data.item(item.id)?.actions ?? []);
+    const lit = (item) => options(item).includes("Extinguish");
+    return read.getEquipment().some(lit) || read.getInventory().some((item) => lit(item) && !options(item).some((o) => o === "Wear" || o === "Wield"));
   }
 
   /** Click a planned transport and wait to land near where it goes. */

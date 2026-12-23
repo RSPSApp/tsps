@@ -53,8 +53,8 @@ test("a script reads the open warning and answers it: No stays, Yes goes through
 // The Lumbridge Swamp Caves are dark: insects bite a player without a light to death. Their hole warns only a player without a tinderbox.
 const SWAMP_HOLE = [3169, 3173, 0];
 const CAVE = { x: 3167, y: 9573 };
-const intoTheCave = async (t, inventory) => {
-  const bot = await scenario(t, { at: SWAMP_HOLE, inventory });
+const intoTheCave = async (t, inventory, equipment = []) => {
+  const bot = await scenario(t, { at: SWAMP_HOLE, inventory, equipment });
   bot.player.setAttribute("lumbridge-swamp-caves:roped", true); // the rope is tied
   bot.player.getPacketSender().sendVarbit(279, 1);
   const { result } = await bot.run(async (sdk) => {
@@ -76,4 +76,21 @@ test("an unlit light does not count, a lit one does", async (t) => {
   const lit = await intoTheCave(t, ["Lit torch"]);
   assert.equal(lit.walked.success, true, JSON.stringify(lit.walked).slice(0, 400));
   assert.ok(lit.at.y > 6400);
+});
+
+// Darkness.plugin.js: a mining helmet and a charged abyssal lantern light a dark place only when worn, a bug lantern never.
+for (const [name, id] of [["Mining helmet", 5013], ["Abyssal lantern (normal logs)", 26824]]) {
+  test(`${name}: a light that works only when worn does not count in the pack`, async (t) => {
+    const packed = await intoTheCave(t, [{ item: id, amount: 1 }]);
+    assert.equal(packed.walked.success, false, JSON.stringify(packed.walked).slice(0, 400));
+    assert.ok(packed.at.y < 6400);
+    const worn = await intoTheCave(t, [], [{ item: id, amount: 1 }]);
+    assert.equal(worn.walked.success, true, JSON.stringify(worn.walked).slice(0, 400));
+    assert.ok(worn.at.y > 6400);
+  });
+}
+
+test("a lit bug lantern is no light, carried or worn", async (t) => {
+  assert.equal((await intoTheCave(t, [{ item: 7053, amount: 1 }])).walked.success, false);
+  assert.equal((await intoTheCave(t, [], [{ item: 7053, amount: 1 }])).walked.success, false);
 });

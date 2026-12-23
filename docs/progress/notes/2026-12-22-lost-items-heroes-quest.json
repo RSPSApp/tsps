@@ -1,0 +1,4 @@
+{
+  "item": "Quests/Heroes' Quest",
+  "note": "2026-12-22, branch fix/lost-armband-and-tutorial-dough: Katrine gives a Black Arm member who earned the Thieves' armband and no longer owns it another one, during the quest and after it, as the Wiki's Thieves' armband page says of the gang leaders (only Straven did). Her words for it have no source, so only the quest's own item box shows. On the solo Black Arm route Grip can also be fought at stage 12, so a player who loses his keyring and both candlesticks isn't stuck. Verified by server/tests/heroes-quest-capture-parity.test.cjs and server/tests/heroes-mansion-grip.test.cjs, and in game. Task statuses unchanged."
+}

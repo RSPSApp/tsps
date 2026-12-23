@@ -70,6 +70,12 @@ steps have tests and the 2026-12-07 run below.
   generic cupboard rows), and a whisky on every unguarded search. Grip still spawns on his recorded
   row (2775,3197) for the solo route; live respawned him at 2774,3192 (930071 tick 238).
   `server/tests/heroes-mansion-grip.test.cjs` covers both halves with the real object packets.
+- **fixed** (2026-12-22) Black Arm route, lost items. Katrine gives another armband to a member who has
+  earned one and no longer owns it, during the quest and after it (Wiki, Thieves' armband: "If you speak to your
+  gang leader after the quest, they'll provide you with another armband"); before, only Straven did, and the quest
+  could not be finished. Her words for it have no source, so only the quest's own item box shows. Grip can also be
+  fought at stage 12, so a player who loses the keyring and both candlesticks can fetch them again (part of the
+  solo route above).
 - **open** (2026-12-18) The transcript has Achietties say "the relevant contacts" where the
   recording has "relevant contacts"; to correct at the dumper source.
 - **fixed, partial #7029** (2026-12-08) After accepting the I.D. papers, Grip's ordinary

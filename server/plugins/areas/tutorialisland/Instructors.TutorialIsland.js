@@ -88,7 +88,10 @@ function variantFor(player, npcId) {
       T.setProgress(player, STEP.MAKE_DOUGH);
       return "master-chef-talking-to-the-master-chef";
     }
-    if (current === STEP.MAKE_DOUGH) return "master-chef-talking-to-the-master-chef-before-cooking-the-dough";
+    // The range sends a player without dough back to him, so lost dough can be made again.
+    if (current === STEP.MAKE_DOUGH || (current === STEP.BAKE_BREAD && !T.hasItem(player, Items.BREAD_DOUGH))) {
+      return "master-chef-talking-to-the-master-chef-before-cooking-the-dough";
+    }
     return "master-chef-talking-to-the-master-chef-again";
   }
 

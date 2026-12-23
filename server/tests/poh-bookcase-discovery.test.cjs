@@ -1,15 +1,12 @@
 // Seeded house/quest prerequisites; real acquisition, containers, native widget/drop dispatch and saves.
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
 const path = require('node:path');
 const { before, after, test } = require('node:test');
 process.env.DISABLE_PLAYER_BOTS = '1';
-const localWorld = path.resolve(__dirname, '../data/definitions/world.local.json');
-const previousWorld = fs.existsSync(localWorld) ? fs.readFileSync(localWorld) : null;
-const config = previousWorld ? JSON.parse(previousWorld.toString('utf8')) : {};
-// Official local world configuration: gameplay/startup hooks run; the unrelated HTTP admin stays off.
-fs.writeFileSync(localWorld, JSON.stringify({ ...config, plugins: { ...config.plugins, WorldAdmin: false, FreeToPlay: false } }));
+require('./helpers/isolated-plugin-runtime.cjs')('poh-bookcase-discovery');
 require('../dist/Server').Server.installProductionPathResolver();
+// Gameplay/startup hooks run; the unrelated HTTP admin stays off.
+require('./helpers/with-plugins-off.cjs')('WorldAdmin', 'FreeToPlay');
 const { CachePipeline } = require('../dist/game/cache/CachePipeline');
 const { PluginManager: PM } = require('../dist/plugins/PluginManager');
 const { Player } = require('../dist/game/entity/impl/player/Player');
@@ -40,7 +37,6 @@ before(async () => {
 });
 after(() => {
   PM.emitServerShutdown({}); console.error = originalError;
-  if (previousWorld) fs.writeFileSync(localWorld, previousWorld); else fs.unlinkSync(localWorld);
   assert.deepEqual(errors, [], 'required gameplay hooks must not fail');
 });
 

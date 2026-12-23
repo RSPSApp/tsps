@@ -33,6 +33,7 @@ module.exports = function registerSeaSlugQuest(api) {
   const { Animation, Graphic, HitDamage, HitMask, Skill, ItemIdentifiers, NpcIdentifiers } = api.core;
   const { registerQuest, refreshQuestList, startTranscript, questStartMessage } = require("../QuestRuntime");
   const createSeaSlugScenes = require("../seaslug/Scenes.SeaSlug");
+  const { afterArrival, ignoreInputWhenDue } = require("../../objects/ArriveDelay");
 
   const CAROLINE_NPC_ID = NpcIdentifiers.CAROLINE; // 5067
   const KENNITH_NPC_IDS = new Set([NpcIdentifiers.KENNITH, NpcIdentifiers.KENNITH_2]);
@@ -561,10 +562,12 @@ module.exports = function registerSeaSlugQuest(api) {
     event.handled = true;
   }
 
-  /** The loose panel's Kick: at stage 8 the timed kick; before, the transcript's "nothing interesting". */
+  /** The loose panel's Kick: at stage 8 the timed kick, after live's arrive delay; before, the transcript's "nothing interesting". */
   function kickPanel(player) {
     if (quest.getStage(player) === STAGE_KENNITH_NEEDS_ESCAPE) {
-      Scenes.kickPanel(player);
+      afterArrival(api.core, player, () => {
+        if (quest.getStage(player) === STAGE_KENNITH_NEEDS_ESCAPE) Scenes.kickPanel(player);
+      });
       return;
     }
     if (quest.getStage(player) < STAGE_KENNITH_NEEDS_ESCAPE) {
@@ -659,4 +662,5 @@ module.exports = function registerSeaSlugQuest(api) {
   api.onNpcInteraction("Holgart", { Travel: handleHolgartTravel });
   api.onPlayerLogin(handleLogin);
   api.onPlayerLogout(Scenes.interrupted);
+  ignoreInputWhenDue(api);
 };

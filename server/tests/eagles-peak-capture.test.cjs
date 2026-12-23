@@ -435,7 +435,11 @@ for (const [how, stop] of [
     assert.equal(kebbit.isScriptedMovement(), false);
     assert.ok(track(f, kebbit, 200).length > 1, "it walks about again");
     assert.equal(varbit(f, VARBIT.TRACKING), 4);
+    // Pinned over the wander chance, as in "the kebbit killed as it flees": it stands still while the player walks up to it.
+    const pinned = t.mock.method(Math, "random", () => 0.99);
+    kebbit.getMovementQueue().reset();
     await threaten(f, kebbit);
+    pinned.mock.restore();
     await H.until(f, "The kebbit stares at you.");
   });
 }

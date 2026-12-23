@@ -64,6 +64,8 @@ Wielding one in combat is refused with "You cannot use this whilst in combat." (
 - The player can't attack ("You can't attack while you're a monkey.", the Area's `canAttack`); they
   can still be attacked. Content can lift both through the custom event `greegree:fights`
   (`{ player, fights }`): on the stunted gorilla in Glough's laboratory the player fights.
+- Content can show a form as another NPC through `greegree:look` (`{ player, form, npc }`), and asks for a
+  redraw with `greegree:refresh` (`{ player }`): Kruk on a stunted gorilla is drawn as rider and gorilla.
 - The spellbook comes back when the player turns back.
 - **The equipment tab:** the client draws it from the player's appearance, and a transformed
   appearance carries the NPC instead of the items (the OSRS format). So while a player is

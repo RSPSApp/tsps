@@ -31,7 +31,8 @@ guide), its map of the platform, Quest Helper and the cache's collision map.
 
 - The boat lands at (2066, 5404, 1), beside the ladder: the map's starting point.
 - 22 Monkey Guards patrol the walkways and turn back at the ends. A player one sees is thrown into the
-  sea and is back at the start; filled satchels become empty, planted charges and empty satchels stay.
+  sea and is back at the start, and so is one who stands in a guard's way past a bend; filled satchels
+  become empty, planted charges and empty satchels stay.
 - The crate gives one empty satchel a search, the barrel fills every empty one at once, and a filled one
   is planted by using it on a weak point or investigating it. The words are the transcript's.
 - The vines on plane 2 (28654) cross the gap both ways, for 2 Agility experience.
@@ -49,10 +50,26 @@ Only Kruk's form gets a grip on them (Transcript, Monkeybars). The laboratory's 
 player's own, at Quest Helper's tile. On it the player fights the tortured gorillas in the lower room, down the
 stairs (12263), and steps off on a holding area. The passage leads back to Kruk's Dungeon.
 
+- The stairs down need the gorilla until the three are beaten, and the holding areas work after that
+  (Transcript). The passage needs the player to get off first (Wiki); its message is ours.
+- On the gorilla the player has its levels (Wiki: "using your stunted gorilla's stats"): Attack 180,
+  Strength 90 and Defence 110, from the cache's rider, `mm2_player_gorilla` (7099).
+- After a logout only the gorillas still to be beaten are there.
+
 After the quest the same way leads to the hunter area ([Maniacal monkey (Hunter)](https://oldschool.runescape.wiki/w/Maniacal_monkey_(Hunter)):
 "investigating the jungle grass", over the monkeybars, "then continue north through the passage"). The player
 lands at (2911, 9095), the tile beside the passage as in the laboratory (ours).
-Riding the stunted gorillas there is not built: a trap needs only the greegree.
+
+### Riding a stunted gorilla
+
+`server/plugins/quests/monkeymadnessii/Ride.MonkeyMadnessII.js`. No recording shows it. In the hunter area a player in
+Kruk's form climbs on any of the stunted gorillas, and a maniacal monkey trap is set only from its back (Wiki:
+"To set a trap, mount a stunted demonic gorilla while holding the Kruk monkey greegree"). Here and in the
+laboratory the rider looks like the cache's `mm2_player_gorilla` (7099).
+
+- Every holding area lets the player off, and the passage out needs that first (Wiki).
+- Leaving the area any other way, taking the greegree off, dying or logging out ends the ride.
+- Ours: the gorilla climbed on stays where it is, and the messages for climbing on, the trap and the passage.
 
 ### Glough (Chapter V)
 

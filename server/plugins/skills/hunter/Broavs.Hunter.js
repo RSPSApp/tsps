@@ -11,6 +11,9 @@ const BAIT_SOUND_DELAY = 20;
 const DISMANTLE_SOUND = 2649;
 // wgs_pit_trap_broav: 1 set, 2 baited, 4 caught, 0 gone (1698).
 const PIT_VARBIT = 10929;
+// follower_npc: the released broav is the player's follower (1698: npc id << 16 | index, -1 once it is gone).
+// Quest Helper knows it by this ("Use the dirty shirt on your broav").
+const FOLLOWER_VARP = 447;
 const REFUSAL = "You need some logs and a knife to set a pitfall trap.";
 
 function owns(player) {
@@ -122,10 +125,23 @@ function release({ player, itemId }) {
   return true;
 }
 
+/** Puts the broav in the follower slot, unless something else of the player's is in it. */
+function follow(player, npc) {
+  const broav = H.core.NpcIdentifiers.BROAV, sender = player.getPacketSender();
+  if (npc.getId() !== broav || !npc.isRegistered?.() || !(npc.getIndex?.() > 0)) return;
+  const now = sender.getVarp?.(FOLLOWER_VARP) | 0, value = (broav << 16) | npc.getIndex();
+  if (now !== value && (now === 0 || now === -1 || now >>> 16 === broav)) sender.sendConfig(FOLLOWER_VARP, value);
+}
+
+function unfollow(player) {
+  const sender = player.getPacketSender();
+  if ((sender.getVarp?.(FOLLOWER_VARP) | 0) >>> 16 === H.core.NpcIdentifiers.BROAV) sender.sendConfig(FOLLOWER_VARP, -1);
+}
+
 function pickup({ player, npc }) {
   if (npc.getId() !== H.core.NpcIdentifiers.BROAV) return false;
   if (released.get(npc) === player && C.nearby(player, npc) && C.exchange(player, [], [[H.core.ItemIdentifiers.BROAV, 1]])) {
-    released.delete(npc); H.api.removeNpc(npc); npc.getPrivateArea()?.detach(npc);
+    released.delete(npc); H.api.removeNpc(npc); npc.getPrivateArea()?.detach(npc); unfollow(player);
   }
   return true;
 }
@@ -138,13 +154,14 @@ function cleanup({ player }) {
     if (trap.npc) { H.api.removeNpc(trap.npc); trap.npc.getPrivateArea()?.detach(trap.npc); }
   }
   for (const [npc, owner] of released) if (owner === player) {
-    released.delete(npc); H.api.removeNpc(npc); npc.getPrivateArea()?.detach(npc);
+    released.delete(npc); H.api.removeNpc(npc); npc.getPrivateArea()?.detach(npc); unfollow(player);
     if (npc.getId() === H.core.NpcIdentifiers.BROAV && !C.exchange(player, [], [[H.core.ItemIdentifiers.BROAV, 1]]))
       C.drop(player, [[H.core.ItemIdentifiers.BROAV, 1]], player.getLocation());
   }
 }
 
 function process() {
+  for (const [npc, player] of released) if (C.active(player)) follow(player, npc);
   for (const [player, trap] of traps) {
     if (!C.active(player) || !C.nearby(player, trap.base, 32) || H.tick >= trap.due) { cleanup({ player }); continue; }
     if (trap.state !== "baited") continue;

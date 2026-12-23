@@ -16,7 +16,7 @@
  */
 module.exports = function registerHazeelCultQuest(api) {
   const { Item, Skill, Location, Animation, ItemIdentifiers, NpcIdentifiers, ObjectIdentifiers, CountdownTask, TaskManager, GameObject,
-    TimedObjectReplacementTask } = api.core;
+    TimedObjectReplacementTask, ChatTextLayout } = api.core;
   const ArriveDelay = require("../../objects/ArriveDelay");
   const { registerQuest, refreshQuestList, QUEST_POINTS_ATTRIBUTE } = require("../QuestRuntime");
   const { onTheWay } = require("../../world/Landing");
@@ -144,6 +144,12 @@ module.exports = function registerHazeelCultQuest(api) {
   const COMPLETED_FIRST_LINE_CHILD = 8;
   const COMPLETED_LINE_COUNT = 8;
   const COMPLETED_CLOSE_CHILD = 16;
+
+  // Every line's chat head in the eight public recordings (docs/quests/hazeel-cult), which agree. A line repeated in a
+  // talk none of them shows gets the same head there (inferred).
+  const CHATHEADS = require("../data/hazeel-cult-chatheads.json");
+  const NAME_PLACEHOLDER = "[player name]";
+  const CHATHEAD_ROWS_WITH_NAME = 2; // the recorded rows of the one line that names the player
 
   const VARP_HAZEEL_CULT = 223;
   const SIDE_CARNILLEAN = 0;
@@ -1235,6 +1241,22 @@ module.exports = function registerHazeelCultQuest(api) {
     ensureQuestNpcs(player);
   }
 
+  /**
+   * The animation live gives a line's chat head. Its last digit counts the rows the words take on every recorded line
+   * (554 to 557 for one to four), so the line that names the player goes by the rows their name makes.
+   */
+  function setRecordedHead(request) {
+    const { player, playing, step } = request;
+    if (playing?.page !== TRANSCRIPT_PAGE) return;
+    const words = step?.player ?? step?.text ?? step?.npc;
+    const speaker = step?.player === undefined ? step?.speaker ?? request.definition?.getName?.() : "player";
+    const head = CHATHEADS[speaker]?.[words];
+    if (head === undefined) return;
+    request.expression = words.includes(NAME_PLACEHOLDER)
+      ? head + ChatTextLayout.wrap(words.replaceAll(NAME_PLACEHOLDER, player.getDisplayName())).length - CHATHEAD_ROWS_WITH_NAME
+      : head;
+  }
+
   /** Fills the wiki transcript's "[player name]" blank in Ceril's start. */
   function fillPlayerName(request) {
     if (!request?.player || typeof request.text !== "string") return;
@@ -1324,6 +1346,7 @@ module.exports = function registerHazeelCultQuest(api) {
   api.onCustomEvent("npc-dialogue:line", moveStageWithLine);
   api.onCustomEvent("npc-dialogue:action", handleAction);
   api.onCustomEvent("npc-dialogue:line", skipToAfterArmour);
+  api.onCustomEvent("npc-dialogue:line", setRecordedHead);
   api.onCustomEvent("npc-dialogue:line", handleAlomoneLine);
   api.onCustomEvent("npc-dialogue:line", fillPlayerName);
   api.onCustomEvent("npc-dialogue:line", handleArrestLine);

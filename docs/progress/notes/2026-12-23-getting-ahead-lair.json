@@ -1,0 +1,7 @@
+{
+  "item": "Quests/Getting Ahead",
+  "note": "2026-12-23, branch fix/getting-ahead-rsprox-parity: the cave's crawl both ways, the lair's dim overlay, floor items and the exit and skeleton that change with the beast's death follow the public recordings listed in docs/quests/getting-ahead/README.md (for example rsprox.com c65e44a145be470a911dd08078b46c53 t4894-4963). Escape and Quick-escape before the kill are in no public recording and use the same crawl. Existing task statuses are unchanged.",
+  "implementedIn": [
+    "server/tests/getting-ahead-lair.test.cjs"
+  ]
+}

@@ -73,7 +73,7 @@ module.exports = function attachTomb(api, ctx) {
   const stage = (player) => ctx.quest().getStage(player);
   const tile = ([x, y, z]) => new Location(x, y, z);
   const later = (player, ticks, callback) => TaskManager.submit(new CountdownTask(player, ticks, callback));
-  const alive = (npc) => npc && npc.isRegistered?.() !== false && !npc.isDying?.() && npc.getHitpoints?.() > 0;
+  const alive = (npc) => npc && npc.isRegistered?.() !== false && !npc.isDying && npc.getHitpoints?.() > 0;
 
   function puff(player, at) {
     player.getPacketSender().sendGraphic(new Graphic(SMOKE_PUFF_SPOTANIM), tile(at));

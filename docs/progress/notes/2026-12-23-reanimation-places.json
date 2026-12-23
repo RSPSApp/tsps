@@ -1,0 +1,11 @@
+{
+  "item": "Combat, prayers & spellbooks/Arceuus spellbook",
+  "note": "2026-12-23, branch fix/reanimation-places: an ensouled head can be reanimated within 15 tiles of where its monster dropped it, or within range of the Dark Altar; elsewhere the Wiki's line comes and nothing is spent. Monsters drop the cache's fresh head and bosses the plain one, as recorded (rsprox 1463, 1844, 1856, 569); banking, trading, price checking or selling a fresh head makes it the plain one, which needs the altar. Sources: Ensouled head (revision 15368889), Reanimation spells (15360389). Not recorded: a cast away from the altar. Tests: server/tests/reanimation-places.test.cjs.",
+  "implementedIn": [
+    "server/plugins/skills/reanimation/Heads.Reanimation.js",
+    "server/plugins/npcs/NpcDrops.plugin.js",
+    "server/src/main/typescript/elvarg/game/content/combat/magic/ArceuusItemSpells.ts",
+    "docs/arceuus-reanimation.md",
+    "server/tests/reanimation-places.test.cjs"
+  ]
+}

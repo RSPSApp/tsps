@@ -112,9 +112,13 @@ continued (4d03aefa t1309-1315 and three more); ours walks onto it first, by the
 varbits come with the fade back in (six public recordings, 4d03aefa t1391-1394). Ours: a click on her in the dark
 does nothing. Talk-to through her cell's wall answers "I can't reach that!" (775).
 
-**The reward (882-891).** The quest scroll shows the gas mask and "1 Quest Point", "2,425 Mining
+**The reward (882-891).** The quest scroll shows the gas mask (zoom 400, at 77,128), with jingle 153, and "1 Quest Point", "2,425 Mining
 XP", "An Ardougne Teleport Scroll"; Edmond takes the warrant, the key, the note and the picture (the
-worn mask stays). Asked again with the scroll carried he only thanks the player (889-891).
+worn mask stays). His "Now I'd recommend you go and see Elena." opens once nothing is open any more:
+as the scroll is closed (five public recordings, 4d03aefa t1473-1476), or, with the teleport scroll read over
+it, as that box goes (ff5de9ca t1520-1537). Ours: a teleport, a death, a logout or being more than 15 tiles from
+him first ends it. The teleport scroll is read into an item box with
+sound 1374 (six public recordings, 4d03aefa t1491). Asked again with the scroll carried he only thanks the player (889-891).
 
 **West Ardougne.** Taking the gas mask off, or wearing another hat, there: "You should leave your
 gas mask on while you're in West Ardougne." (393, 563). Plague City keeps it on until Biohazard starts; from then

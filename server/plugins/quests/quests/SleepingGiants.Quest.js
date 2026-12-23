@@ -202,6 +202,7 @@ module.exports = function registerSleepingGiantsQuest(api) {
     PUT_DOWN: "Are you sure you want to put that down? It will vanish once Kovac is done teaching you.",
     TALK_FIRST: "Maybe I should talk with Kovac first before messing around with anything.",
     FINISH_FIRST: "I should finish helping Kovac before I try making another sword.",
+    MOULD_DONE: "I've already finished setting up the mould. No need to change it again.",
     KEEP_METAL: "I don't think Kovac would want me to empty this right now.",
   };
 
@@ -921,9 +922,16 @@ module.exports = function registerSleepingGiantsQuest(api) {
     startTutorialSword(player);
   }
 
-  /** The foundry lets the player work once Kovac has given the Flat Broad commission. */
+  /**
+   * The jig is set up once Kovac has explained it, and once only: with the quest's sword out of it the player leaves it
+   * alone (rsprox.com e2b1ce33d10a46608d2da41bf4d7620c tick 1991).
+   */
   function answerMouldAccess(request) {
-    if (quest.isStarted(request.player) && !quest.isComplete(request.player) && tutorial(request.player) < TUTORIAL.MOULD_BRIEFED) request.allowed = false;
+    const { player } = request;
+    if (!quest.isStarted(player) || quest.isComplete(player)) return;
+    if (tutorial(player) < TUTORIAL.MOULD_BRIEFED) request.allowed = false;
+    else if (tutorial(player) >= TUTORIAL.POURED) request.refusal = MESSAGE.MOULD_DONE;
+    request.expression = chats.playerHead(request.refusal ?? MESSAGE.TALK_FIRST);
   }
 
   function answerAccess(request) {

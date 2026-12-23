@@ -182,3 +182,18 @@ test("Commission: the new one and the one to finish have their recorded heads, d
   assert.match(reminder.raw, /^Kovac give commission already\. Go make me <col=ef1020>.+<\/col> sword\.$/);
   assert.deepEqual([reminder.who, reminder.head], ["Kovac", 589]);
 });
+
+test("the jig is not set up again with the sword out of it, e2b1 ticks 1990-1991", async (t) => {
+  const f = inside(t, PREFORM_TAKEN, { bits: REPAIRED | BRIEFED, tutorial: 50 });
+  await h.clickObject(f, Shared.OBJECT.MOULD_JIG_MULTI, [3370, 11488]);
+  h.ticks(f, 3);
+  assert.notEqual(f.player.getInterfaceId(), Shared.INTERFACE.MOULD);
+  const [line] = await play(f);
+  assert.deepEqual([line.who, line.text, line.head], ["PLAYER", "I've already finished setting up the mould. No need to change it again.", 555]);
+});
+
+test("the jig still opens for the first setting up", async (t) => {
+  const f = inside(t, CRUCIBLE_FULL, { bits: REPAIRED | BRIEFED | 16, tutorial: 30 });
+  await h.clickObject(f, Shared.OBJECT.MOULD_JIG_MULTI, [3370, 11488]);
+  assert.equal(f.player.getInterfaceId(), Shared.INTERFACE.MOULD);
+});

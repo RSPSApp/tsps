@@ -185,7 +185,8 @@
     "Oh, my bad!": 588,
     "What's my current commission?": 554,
     "Can I scrap my current commission?": 554,
-    "I don't think I'm really feeling it at the moment.": 610
+    "I don't think I'm really feeling it at the moment.": 610,
+    "I've already finished setting up the mould. No need to change it again.": 555
   },
   "message": {
     "Kovac ponders your question...<br>...": null,

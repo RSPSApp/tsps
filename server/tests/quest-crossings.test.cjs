@@ -96,7 +96,8 @@ test("Sea Slug: Holgart's crossing to the island, asked for", async (t) => {
 
 test("Recipe for Disaster: the ogre boat, both ways, with its fare and the first ride back", async (t) => {
   const { COOKED_CHOMPY, SNAKE_WEED } = h.core.ItemIdentifiers;
-  const FELDIP = [6260, [2655, 2964, 0], [2655, 2965, 0]], KARAMJA = [6261, [2753, 3081, 0], [2753, 3082, 0]];
+  // The boat is an NPC of 5x5: the player stands beside it, not on one of its tiles.
+  const FELDIP = [6260, [2655, 2964, 0], [2659, 2963, 0]], KARAMJA = [6261, [2753, 3081, 0], [2752, 3081, 0]];
   const OUT = "Yes please, I'll get a lift to Karamja with you.", BACK = "Yes please, I'll get a lift back with you.";
   const skrach = (rideTaken) => ({ "recipe-for-disaster:skrach-progress": 100, "recipe-for-disaster:skrach-state": rideTaken ? 512 : 0 });
   for (const [dock, route, pick, item, rideTaken, kept, says] of [

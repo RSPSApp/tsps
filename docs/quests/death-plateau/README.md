@@ -33,6 +33,18 @@ gives for local 1001683 and local 1001800, so they are the same recordings.
 | [dd560675](https://rsprox.com/recordings/dd5606754e6e443e95fc6a6ff5bd0e10/?from=4860&to=4886#t4886) | 2026-12-11 | 243 | 516 | 4860-6414 |
 | [617bcca1](https://rsprox.com/recordings/617bcca175814499a883d0959ff2959c/?from=2200&to=2233#t2233) | 2026-12-14 | 243 | 622 | 2200-3595 |
 
+## Journal
+
+`server/plugins/quests/deathplateau/Journal.DeathPlateau.js` has a page for every part-step.
+
+- No recording we have opens this journal and the OSRS Wiki has no transcript of it. RuneScape 3's quest was rewritten, so its
+  journal tells another story and is not used.
+- **Quest Helper's texts** (DeathPlateau.java), letter for letter, as it compares them with the live journal: "Saba says that there is
+  a sherpa living", "I found the sherpa's house", "Dunstan will help me if I get his son signed up for the Imperial", "I have given
+  Dunstan the certificate to prove that his son has" and "I should go and tell Denulth I've completed my mission.".
+- **Ours:** all the other words, after what the quest's own dialogue says, and which lines are struck out. OSRS may word them
+  differently until a recording shows them.
+
 ## Runs
 
 ### 2026-10-23 · agent · model not recorded

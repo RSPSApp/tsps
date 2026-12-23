@@ -434,6 +434,7 @@ test('fresh stage 0 reaches completion through the registered mandatory handlers
   assert.equal(h.varbits.get(VARBIT_STAGE), 20);
 
   assert.equal(h.condition('-iFZGD', SPRIA_DURING), true);
+  h.message('JYDuIu', SPRIA_DURING);
   h.action('LFxcPW', SPRIA_DURING);
   assert.equal(h.stage(), 5);
   assert.equal(h.varbits.get(VARBIT_STAGE), 25);
@@ -494,6 +495,7 @@ test('Spria refuses the goggles with a full bag and keeps stage 4', () => {
   h.setFreeSlots(0);
   assert.equal(h.condition('fEocnZ', SPRIA_DURING), true);
   assert.equal(h.condition('-iFZGD', SPRIA_DURING), false);
+  h.message('JYDuIu', SPRIA_DURING);
   h.action('LFxcPW', SPRIA_DURING);
   assert.equal(h.items.get(I.REINFORCED_GOGGLES), undefined);
   assert.equal(h.stage(), 4);

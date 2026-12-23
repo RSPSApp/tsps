@@ -148,6 +148,14 @@ module.exports = function registerPorcineOfInterestQuest(api) {
   let quest;
   let itemOnGroundManager = null;
 
+  /** The item each captured box shows: f63dde9689ae49f994b8686b3d13c38a t6612, t7050, t7334, t7355 (the foot's own is Um0TAs). */
+  const BOX_ITEMS = Object.freeze({
+    rRP1t0: ItemIdentifiers.SCRIBBLED_NOTE,
+    JYDuIu: REINFORCED_GOGGLES_ITEM_ID,
+    wBljDy: SOURHOG_FOOT_ITEM_ID,
+    fvC8GN: COINS_ITEM_ID,
+  });
+
   /** Transient branch context (never persisted). */
   const footAction = new WeakMap();
   const blockageDestination = new WeakMap();
@@ -733,6 +741,13 @@ module.exports = function registerPorcineOfInterestQuest(api) {
     return true;
   }
 
+  /** The goggles and the stage come with Spria's box (f63dde9689ae49f994b8686b3d13c38a t7050), not once it is continued. */
+  function receiveGoggles(player) {
+    if (!giveGoggles(player)) return false;
+    advanceStage(player, STAGE_HAS_GOGGLES);
+    return true;
+  }
+
   function claimSlayerTask(player, npcId, definition) {
     const request = {
       player,
@@ -800,7 +815,8 @@ module.exports = function registerPorcineOfInterestQuest(api) {
         }
         return;
       }
-      event.box = { statement: true };
+      event.box = BOX_ITEMS[stepId] ? { items: [BOX_ITEMS[stepId]] } : { statement: true };
+      if (stepId === "JYDuIu" && !receiveGoggles(player)) event.end = true;
       handleMessageAction(player, stepId);
       return;
     }
@@ -816,9 +832,7 @@ module.exports = function registerPorcineOfInterestQuest(api) {
         handleBlockageClimb(player);
         return;
       case "LFxcPW":
-        event.handled = true;
-        giveGoggles(player);
-        if (held(player, REINFORCED_GOGGLES_ITEM_ID)) advanceStage(player, STAGE_HAS_GOGGLES);
+        event.handled = true; // The goggles came with their box.
         return;
       case "nT99T5":
         event.handled = true;

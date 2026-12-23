@@ -28,7 +28,8 @@ bucket."). Statements show in a message box (229): Alrena's paste (125), each bu
 too secure.<br>You can't pull it off alone."), the pipe (317), the manhole (332), the black cross
 (518, broken after "The door won't open."), the sneak-in (734) and the locked basement door (762).
 
-**Stages (varp 165).** 1 as Edmond is asked about the dwellberries (60); 2 with the mask (126);
+**Stages (varp 165).** 1, with "You've started a new quest", on Edmond's "The only place I know of is
+McGrubor's Wood" (60; six public recordings, 4d03aefa t540); 2 with the mask (126);
 3 on Edmond's four-buckets line (147); 4-7 a bucket each; 8 three ticks after the dig (191); 9 as
 the rope is tied (242); 10 at the end of the grill scene (301); 20 as Jethick knows the picture,
 before the book is offered (384); 21 at the Rehnisons' door (423); 22 on Martha's first line (431);

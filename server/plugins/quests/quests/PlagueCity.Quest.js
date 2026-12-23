@@ -30,7 +30,7 @@ module.exports = function registerPlagueCityQuest(api) {
     ForceMovement, GameObject, CountdownTask, TaskManager, DialogueChainBuilder, NpcDialogue, PlayerDialogue,
     ActionDialogue, StatementDialogue, ItemStatementDialogue,
   } = api.core;
-  const { registerQuest, refreshQuestList, startTranscript } = require("../QuestRuntime");
+  const { registerQuest, refreshQuestList, startTranscript, questStartMessage } = require("../QuestRuntime");
   const { createQuestScenes } = require("../QuestScenes");
 
   // The chat animation live sends with each line, by speaker and words: six public rsprox.com recordings
@@ -106,7 +106,8 @@ module.exports = function registerPlagueCityQuest(api) {
   /** Tick 883: Edmond takes these as he hands over the scroll (the worn gas mask stays). */
   const COMPLETION_TAKEN_ITEM_IDS = [WARRANT_ITEM_ID, SMALL_KEY_ITEM_ID, SCRUFFY_NOTE_ITEM_ID, PICTURE_ITEM_ID];
 
-  const START_HOOK = "quest:plague-city:start";
+  const START_VARIANT = "starting-the-quest-talking-to-edmond";
+  const START_LINE = "The only place I know of is McGrubor's Wood";
   const COMPLETE_ACTION_ID = "aGVmkR";
   const PULL_GRILL_ACTION_ID = "oCU2uO";
 
@@ -354,7 +355,7 @@ module.exports = function registerPlagueCityQuest(api) {
     if (stage === STAGE_SOFTEN_MUD) return "starting-the-quest-talking-to-edmond-before-pouring-water-on-the-mud-patch";
     if (stage === STAGE_GAS_MASK) return "starting-the-quest-talking-to-edmond-after-getting-the-gas-mask";
     if (stage === STAGE_FIND_DWELLBERRIES) return "starting-the-quest-talking-to-edmond-before-getting-dwellberries";
-    return "starting-the-quest-talking-to-edmond";
+    return START_VARIANT;
   }
 
   function alrenaVariant(stage, player) {
@@ -497,9 +498,19 @@ module.exports = function registerPlagueCityQuest(api) {
     return null;
   }
 
-  function handleStartHook({ player, npcId, hook }) {
-    if (npcId !== EDMOND_NPC_ID || hook !== START_HOOK) return;
-    if (quest.getStage(player) < STAGE_FIND_DWELLBERRIES) quest.setStage(player, STAGE_FIND_DWELLBERRIES);
+  /**
+   * Live starts the quest as Edmond answers "Where can I find these dwellberries?", not on "Yes."
+   * (rsprox.com 4d03aefa18874e2e89b6fca6b576a56e ticks 524-540, and five more recordings).
+   */
+  function startOnLine(event) {
+    if (event.npcId !== EDMOND_NPC_ID || event.playing?.variant !== START_VARIANT || !String(event.text).startsWith(START_LINE)) return;
+    const { before, player } = event;
+    event.before = () => {
+      before?.();
+      if (quest.getStage(player) >= STAGE_FIND_DWELLBERRIES) return;
+      quest.setStage(player, STAGE_FIND_DWELLBERRIES);
+      player.sendMessage(questStartMessage(player, PAGE));
+    };
   }
 
   function transform(npc, id, revertTicks) {
@@ -1246,7 +1257,7 @@ module.exports = function registerPlagueCityQuest(api) {
   api.onBeforeNpcInteraction(elenaThroughTheWall);
   api.onNpcDialogueVariant(selectVariant);
   api.onNpcDialogueCondition(answerCondition);
-  api.onCustomEvent("npc-dialogue:hook", handleStartHook);
+  api.onCustomEvent("npc-dialogue:line", startOnLine);
   api.onCustomEvent("npc-dialogue:action", handleAction);
   api.onCustomEvent("npc-dialogue:line", handleLine);
   api.onCustomEvent("npc-dialogue:line", setRecordedHead);

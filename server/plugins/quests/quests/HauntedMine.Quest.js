@@ -1,3 +1,4 @@
+const { settleAtShutdown } = require("../QuestShutdown");
 const { landing } = require("../../world/Landing");
 const { hasKey } = require("../../items/KeyAvailability");
 /**
@@ -1344,7 +1345,7 @@ module.exports = function registerHauntedMineQuest(api) {
     startTranscript(api, player, ZEALOT_NPC_ID, PAGE, V_VALVE);
   }
 
-  /** Players whose first descent has yet to soak their tinderbox (logout soaks it at once). */
+  /** Players whose first descent has yet to soak their tinderbox (a logout or a server stop soaks it at once). */
   const pendingDamp = new WeakSet();
 
   function dampTinderbox(player) {
@@ -1750,5 +1751,6 @@ module.exports = function registerHauntedMineQuest(api) {
   api.onCanTeleport(crumbleOnTeleport);
   api.onPlayerLogin(handleLogin);
   api.onPlayerLogout(handleLogout);
+  settleAtShutdown(api, dampTinderbox);
   api.onCustomEvent("player:dying", handleDying);
 };

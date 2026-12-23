@@ -29,8 +29,9 @@ function component(api, name) {
   return mustId(api.core.CacheDefinitions.getComponentId(name), name);
 }
 
+/** A bot has no one to answer the window: it is told the same as a player who isn't accepting aid, and nothing is spent. */
 function acceptsAid(player) {
-  return player.getAttribute("accept-aid") !== false;
+  return player.getAttribute("accept-aid") !== false && player.isPlayerBot?.() !== true;
 }
 
 function inDuel(player) {

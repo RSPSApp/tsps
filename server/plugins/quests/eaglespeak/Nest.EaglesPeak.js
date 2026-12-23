@@ -275,7 +275,7 @@ module.exports = function attachEaglesPeakNest(api, ep) {
       execute() {
         this.stop();
         const damage = Math.floor(Math.random() * (SWIPE.maxHit + 1));
-        player.getCombat().getHitQueue().addPendingDamage([new HitDamage(damage, damage > 0 ? HitMask.RED : HitMask.BLUE)]);
+        player.getCombat().getHitQueue().addPendingDamage([new HitDamage(damage, damage > 0 ? HitMask.RED : HitMask.BLUE).markAttack()]);
         sender.sendSound(damage > 0 ? SOUND.HIT : SOUND.BLOCK, 1, 20);
         ep.mesbox(player, TEXT.EAGLE_SWIPE);
       }

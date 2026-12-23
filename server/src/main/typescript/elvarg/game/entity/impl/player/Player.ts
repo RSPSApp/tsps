@@ -940,6 +940,11 @@ export class Player extends Mobile {
         return !this.heldByRewards();
     }
 
+    /** The cycle this leaving player's way out began: when a fight first held them, or now for one nothing holds. */
+    public leavingSince(): number {
+        return this.logoutHoldCycle >= 0 ? this.logoutHoldCycle : World.getProcessCycle();
+    }
+
     /**
      * Logs the player out from the server's side (content's "log out" buttons, a newer login of
      * the same account): queued for removal, and a connected client told as an accepted logout

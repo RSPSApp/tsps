@@ -144,13 +144,15 @@ module.exports = function registerWhileGuthixSleeps(api) {
       if(second?.getHitpoints()>0&&this.ticks%5===0)second.getCombat().getHitQueue().addPendingDamage([new HitDamage(15,HitMask.RED)]);
       if(first?.getHitpoints()>0&&this.ticks%5===0){
         if(this.ticks%20===0){first.forceChat('Now!');this.special=this.ticks+2;}
-        hit(p,p.getPrayerActive()[PrayerHandler.PROTECT_FROM_MISSILES]?0:Math.floor(Math.random()*17));
+        strike(p,p.getPrayerActive()[PrayerHandler.PROTECT_FROM_MISSILES]?0:Math.floor(Math.random()*17));
       }
-      if(this.special===this.ticks&&second?.getHitpoints()>0){second.forceChat('Nothing personal, adventurer!');hit(p,p.getPrayerActive()[PrayerHandler.PROTECT_FROM_MELEE]?0:25+Math.floor(Math.random()*29));}
+      if(this.special===this.ticks&&second?.getHitpoints()>0){second.forceChat('Nothing personal, adventurer!');strike(p,p.getPrayerActive()[PrayerHandler.PROTECT_FROM_MELEE]?0:25+Math.floor(Math.random()*29));}
     }
     postLeave(mobile,logout){if(mobile===this.player){for(const n of this.assassins)if(n)api.removeNpc(n);if(this.ally)api.removeNpc(this.ally);sessions.delete(this.player);}super.postLeave(mobile,logout);}
   }
+  /** Damage of a trap or a mishap; `strike` is a monster's. */
   function hit(p,n){if(n>0)p.getCombat().getHitQueue().addPendingDamage([new HitDamage(n,HitMask.RED)]);}
+  function strike(p,n){if(n>0)p.getCombat().getHitQueue().addPendingDamage([new HitDamage(n,HitMask.RED).markAttack()]);}
   function ambush(player){
     if(sessions.has(player))return;
     const area=new AssassinArea(player);sessions.set(player,area);area.enter(player);
@@ -204,7 +206,7 @@ module.exports = function registerWhileGuthixSleeps(api) {
     return true;
   }
   function login({player}){player.getPacketSender().sendVarbit(10840,val(player,TRAIL_ATTRIBUTE));showMovario(player);}
-  const context={api,quest,stage,open,advance,held,give,val,play,replace,hit,ATTRIBUTES};
+  const context={api,quest,stage,open,advance,held,give,val,play,replace,hit,strike,ATTRIBUTES};
   require('../wgs/Movario.WhileGuthixSleeps')(context);
   require('../wgs/Fellowship.WhileGuthixSleeps')(context);
   require('../wgs/DarkSquall.WhileGuthixSleeps')(context);

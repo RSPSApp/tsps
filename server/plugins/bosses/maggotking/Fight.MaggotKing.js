@@ -514,7 +514,7 @@ class Fight {
     // Only the pool's placement path names the id directly; a pool placed under the player has no loc to remove.
     const amount = rand(2, 4);
     if (id === BILE_STICKY) {
-      const hit = new HitDamage(amount, HitMask.RED).setSplatTypes(SPLAT.sticky, SPLAT.sticky);
+      const hit = new HitDamage(amount, HitMask.RED).markAttack().setSplatTypes(SPLAT.sticky, SPLAT.sticky);
       this.player.getCombat().getHitQueue().addPendingDamage([hit]);
       const skill = [Skill.ATTACK, Skill.STRENGTH, Skill.DEFENCE][rand(0, 2)];
       const skills = this.player.getSkillManager();

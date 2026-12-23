@@ -382,7 +382,7 @@ function hitPlayer(attacker, player, damage) {
     player.getCombat().getHitQueue().addPendingHit(hit, core.World.getProcessCycle());
     return hit;
   }
-  if (amount > 0) player.getCombat().getHitQueue().addPendingDamage([new core.HitDamage(amount, core.HitMask.RED)]);
+  if (amount > 0) player.getCombat().getHitQueue().addPendingDamage([new core.HitDamage(amount, core.HitMask.RED).markAttack()]);
   return null;
 }
 

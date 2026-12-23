@@ -165,12 +165,14 @@ function strike(npc, player, style, maxHit, delay, { prayed = null, landed = nul
   return hit;
 }
 
-/** Damage no prayer or armour stops (Wrath, the darkness, a shattered prison). */
-function damage(target, amount) {
+/** Damage no prayer or armour stops (Wrath, the darkness, a shattered prison). `own`: the player's own blow turned back on them. */
+function damage(target, amount, { own = false } = {}) {
   const { HitDamage, HitMask } = core;
   if (!target || target.getHitpoints() <= 0) return;
   const value = Math.max(0, Math.floor(amount));
-  target.getCombat().getHitQueue().addPendingDamage([new HitDamage(value, value > 0 ? HitMask.RED : HitMask.BLUE)]);
+  const hit = new HitDamage(value, value > 0 ? HitMask.RED : HitMask.BLUE);
+  if (!own) hit.markAttack();
+  target.getCombat().getHitQueue().addPendingDamage([hit]);
 }
 
 const HEAL_SPLAT = { mine: 6, others: 6 };

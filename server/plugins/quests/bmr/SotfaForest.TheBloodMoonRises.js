@@ -107,6 +107,8 @@ const SERPENT_MESSAGES = Object.freeze({
 // Spines (item 33790): 50 on the floor on arrival; nylocas come in from both sides in waves, grey (melee) and
 // green (ranged), and only a hit of their own style hurts them (the Wiki: as in the Theatre of Blood).
 const SPINE_ITEM = 33790, SPINE_COUNT = 50, SPINE_TILE = Object.freeze({ x: 2908, y: 7837 });
+// The nest's Dead venator gives fifty more (the Wiki; no recording has it harvested, so it has no animation or message).
+const DEAD_VENATOR = 61970;
 const NYLOCAS = Object.freeze({ melee: { incoming: 16234, fighting: 16236 }, ranged: { incoming: 16235, fighting: 16237 } });
 const NYLOCAS_TURN_TICKS = 1;
 const NYLOCAS_WAVES = Object.freeze([ // [tick after arrival, style, x, y] (rsprox 4288: arrival 20845, adds 20857-20941)
@@ -292,7 +294,7 @@ module.exports = function registerSotfaForest({ api, stage, STAGE, nativeStage, 
     tellBox(player, TREE_MESSAGES.axe, BRONZE_AXE);
   }
 
-  function treeEvent(event) {
+  function propEvent(event) {
     const player = event.player;
     const scene = player && sceneOf(player);
     if (!scene || event.handled || event.clickType !== 1 || !event.object) return;
@@ -301,6 +303,7 @@ module.exports = function registerSotfaForest({ api, stage, STAGE, nativeStage, 
     else if (TREE_STUMP.includes(id)) { event.handled = true; climb(scene, event.object); }
     else if (id === AXE_STUMP) { event.handled = true; takeAxe(scene, event.object); }
     else if (id === ROPE_TREE_TIED) { event.handled = true; swing(scene); }
+    else if (id === DEAD_VENATOR) { event.handled = true; harvestVenator(player); }
   }
 
   function tickAxeStump(scene) {
@@ -471,6 +474,26 @@ module.exports = function registerSotfaForest({ api, stage, STAGE, nativeStage, 
       run.all.push(npc);
       run.incoming.push({ npc, style, turnAt: now + NYLOCAS_TURN_TICKS });
     }
+  }
+
+  /** Fifty spines from the Dead venator, as often as they are needed. */
+  function harvestVenator(player) {
+    const inventory = player.getInventory();
+    if (!hasRoom(inventory, SPINE_ITEM)) { player.sendMessage(TICK_MESSAGES.full); return; }
+    inventory.adds(SPINE_ITEM, SPINE_COUNT);
+  }
+
+  /** Spines stay in the nest: the pack and the hand are emptied of them (rsprox 4288: the door at 21002, gone at 21004). */
+  function takeSpines(player) {
+    const { BonusManager, Equipment, EquipPacketListener, Flag } = api.core;
+    const inventory = player.getInventory(), equipment = player.getEquipment();
+    const carried = inventory.getAmount(SPINE_ITEM);
+    if (carried > 0) inventory.deleteNumber(SPINE_ITEM, carried);
+    if (equipment.getItems()[Equipment.WEAPON_SLOT]?.getId?.() !== SPINE_ITEM) return;
+    equipment.setItem(Equipment.WEAPON_SLOT, new Item(-1, 0)).refreshItems();
+    EquipPacketListener.resetWeapon(player, true);
+    BonusManager.update(player);
+    player.getUpdateFlag().flag(Flag.APPEARANCE);
   }
 
   /** Every wave has come and none of them still stands. */
@@ -687,6 +710,7 @@ module.exports = function registerSotfaForest({ api, stage, STAGE, nativeStage, 
     if (current.section !== entry.from) return true;
     if (entry.from === 1 && !vyresDefeated(scene)) { player.sendMessage(VYRES_REMAIN); return true; }
     if (entry.from === 5 && !nylocasDefeated(scene)) { player.sendMessage(NYLOCAS_REMAIN); return true; }
+    if (entry.from === 5) takeSpines(player);
     if (!entry.message) player.sendMessage(DELVE_MESSAGE);
     if (entry.to === 7) { finish(player); return true; }
     if (entry.message) player.sendMessage(entry.message);
@@ -712,7 +736,7 @@ module.exports = function registerSotfaForest({ api, stage, STAGE, nativeStage, 
   api.onItemAction("Tick", { Remove: pluckTick });
   api.onObjectInteraction((event) => {
     if (event.handled || event.clickType !== 1 || !event.player) return;
-    if (!door(event)) treeEvent(event);
+    if (!door(event)) propEvent(event);
   });
   return { prepare, begin, resume, finish, door, state, sceneOf, SECTIONS, DOORS, IN_FOREST_VARBIT };
 };

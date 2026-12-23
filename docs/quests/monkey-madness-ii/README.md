@@ -23,6 +23,12 @@ Kruk follows the player anywhere in his arena. Wiki (Kruk): he can be fought by 
 "similar to fighting Commander Zilyana", or lured into the north-west corner and flinched there. He has
 no ranged attack here; the Wiki gives him one (up to 37), but no recording shows it.
 
+### Reporting to Garkor (end of Chapter II)
+
+Garkor's next order, the trolls and ogres, comes after Awowogei has told Kruk his plans: the player wears Kruk's
+greegree and talks to the king first (Wiki quest guide and transcript). Until then Garkor asks whether there is
+news from Awowogei, with the line he had before (ours; no recording has this step).
+
 ### The Airship Platform (Chapter III)
 
 `server/plugins/quests/monkeymadnessii/Platform.MonkeyMadnessII.js`. No recording has the platform, so it

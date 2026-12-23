@@ -937,7 +937,9 @@ module.exports = function registerMonkeyMadnessIIQuest(api) {
     if (stage >= STAGE_SMITH_TALKED) return "chapter-iii-talking-to-garkor-2";
     if (stage >= STAGE_KEEF_DEFEATED) return "chapter-iii-talking-to-garkor";
     if (stage >= STAGE_CH2_DONE) return "chapter-ii-talking-to-garkor-talking-to-garkor-again-3";
-    if (stage >= STAGE_GREE_GREE) return "chapter-ii-talking-to-garkor-3";
+    // What Garkor is told here is what Awowogei tells Kruk (Wiki, Transcript:Monkey Madness II), so it takes that
+    // talk first. Ours: until then, the greegree in hand, he repeats the line before it.
+    if (stage >= STAGE_AWOWOGEI_AS_KRUK) return "chapter-ii-talking-to-garkor-3";
     if (stage >= STAGE_ARCHER_ASKED) return "chapter-ii-talking-to-garkor-talking-to-garkor-again-2";
     if (stage >= STAGE_AWOWOGEI_ASKED) return "chapter-ii-talking-to-garkor-2";
     if (stage >= STAGE_GARKOR_BRIEFED) return "chapter-ii-talking-to-garkor-talking-to-garkor-again";

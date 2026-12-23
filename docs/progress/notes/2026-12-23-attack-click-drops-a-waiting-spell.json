@@ -1,0 +1,7 @@
+{
+  "item": "Combat, prayers & spellbooks/Magic combat",
+  "note": "2026-12-23, branch fix/queued-spell-attack-click: a spell cast by hand that still waits for the attack cooldown no longer goes off after an Attack click, an item click or an interface that stops the player; the weapon attacks, as in rsprox 552 (ticks 3743-3749) and 553 (ticks 12606-12611). Verified by server/tests/attack-click-drops-a-waiting-spell.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/tests/attack-click-drops-a-waiting-spell.test.cjs"
+  ]
+}

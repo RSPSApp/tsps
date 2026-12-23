@@ -40,6 +40,14 @@ is how a player stops autocasting.
   a bow, a blowpipe or an unequip and comes back with the staff
   (`EquipPacketListener.resetWeapon`). `Autocasting.setAutocast` drops it only when the wielded
   staff cannot cast it; `Autocasting.isActive` is "a staff is wielded and a spell is set".
+- **A spell cast by hand.** `Combat.castSpellOn` keeps the clicked spell in `Combat.castSpell` until the
+  attack cooldown lets it go. The player's next action drops it: an Attack click, a walk or any walk-to
+  click (`MovementQueue.walkToReset`), an inventory item (`Player.clearPendingAction`) or an interface that
+  stops them (`Player.stopAction`). A fight taken up again for the player (a teleported imp, a knockback)
+  keeps it. Two recordings, both Leagues V, have a second cast waiting when Attack is clicked on another
+  monster: rsprox 552, cast at tick 3743, the next clicked at 3747, Attack at 3748, ranged experience at
+  3749; rsprox 553, cast at 12606, the next clicked at 12610, Attack and ranged experience at 12611.
+  Neither second cast pays Magic experience. No recording has the two on the same monster.
 - **The variant.** The shield button sets the weapon's defensive style (Focus on a staff, Fend on a
   bladed staff) and the plain button its aggressive one; the style the spell was set with is kept on
   `Combat.autoCastDefensive` and saved with the spell, because that style decides the hit's skills and
@@ -79,7 +87,8 @@ is how a player stops autocasting.
 - `server/src/main/typescript/elvarg/net/packet/impl/EquipPacketListener.ts`: `resetWeapon`.
 - `server/plugins/minigames/duelarena/Stash.DuelArena.js`: the arena stash puts the spell and its variant
   aside, and a save taken mid-duel writes both.
-- Tests: `server/tests/attack-options-memory.test.cjs`, `server/tests/weapon-style-memory.test.cjs`.
+- Tests: `server/tests/attack-options-memory.test.cjs`, `server/tests/weapon-style-memory.test.cjs`,
+  `server/tests/attack-click-drops-a-waiting-spell.test.cjs`.
 
 ## Still open
 

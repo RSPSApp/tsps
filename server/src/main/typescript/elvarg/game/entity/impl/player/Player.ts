@@ -1246,6 +1246,8 @@ export class Player extends Mobile {
      * drops the attack with the rest (docs/weapon-switching.md).
      */
     clearPendingAction(): void {
+        // As walkToReset: a cast still waiting for the cooldown ends with the attack, or the next one would be that spell.
+        this.getCombat().setCastSpell(null);
         this.getCombat().clearInteraction();
         TaskManager.cancelWalkToTasks(this.getIndex());
         // Following is an interaction too, so an inventory item action ends it.
@@ -1269,6 +1271,7 @@ export class Player extends Mobile {
      * corroboration only). docs/interface-interruption.md.
      */
     stopAction(): void {
+        this.getCombat().setCastSpell(null);
         this.getCombat().clearInteraction();
         // As a walk click (MovementQueue.walkToReset): every task keyed to the player ends, the
         // walk-to route and a make-X loop (fletching, herblore) with it.

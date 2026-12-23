@@ -184,7 +184,9 @@ test("as captured: entering the gap is free - busy, drag, sound; the move a tick
   assert.deepEqual(player.log, ["varbit 12393=0", "anim 4283"]);
 });
 
-test("as captured: leaving the gap asks; any answer gives its response and opens the door; that door is then free", () => {
+test("as captured: leaving the gap asks; any answer gives its response and opens the door; that door may ask again", (t) => {
+  let roll = 0.5;
+  t.mock.method(Math, "random", () => roll);
   const player = createPlayer({ x: 2039, y: 5244 });
   tasks.length = 0;
   prompts.length = 0;
@@ -204,19 +206,44 @@ test("as captured: leaving the gap asks; any answer gives its response and opens
   player.log.length = 0;
   runTicks();
   assert.deepEqual(player.log, ["varbit 12393=0", "anim 4283"]);
-  // Back in and out again through the door just answered: no question.
-  player.log.length = 0;
-  openDoor(player, door(2039, 5244));
-  runTicks(2);
-  openDoor(player, door(2039, 5244));
-  assert.ok(!player.log.some((line) => line.startsWith("say ")));
+  // Back in and out again through the door just answered: each way out rolls again.
+  const inAndOut = () => {
+    openDoor(player, door(2039, 5244));
+    runTicks(2);
+    player.log.length = 0;
+    openDoor(player, door(2039, 5244));
+    return player.log.some((line) => line.startsWith("say "));
+  };
+  assert.equal(inAndOut(), true, "asks, though it was just answered");
+  roll = 0.29;
+  player.moveTo(new Location(2040, 5244, 0));
+  assert.equal(inAndOut(), false, "a free pass");
 });
 
-test("the partner door asks again, and nothing asks once the Stronghold is complete (Wiki)", () => {
+test("three in ten ways out pass without a question; no way in asks (estimate from recordings)", (t) => {
+  let seed = 1;
+  t.mock.method(Math, "random", () => ((seed = (seed * 48271) % 2147483647) - 1) / 2147483646);
+  const asks = (x) => {
+    const player = createPlayer({ x, y: 5244 });
+    openDoor(player, door(2039, 5244));
+    return player.log.some((line) => line.startsWith("say "));
+  };
+  let asked = 0;
+  for (let i = 0; i < 2000; i++) asked += asks(2039);
+  assert.ok(asked > 1330 && asked < 1470, `${asked} of 2000 asked`);
+  for (let i = 0; i < 100; i++) assert.equal(asks(2040), false, "the way in");
+  tasks.length = 0;
+});
+
+test("nothing asks once the Stronghold is complete (Wiki)", (t) => {
+  t.mock.method(Math, "random", () => 0.99);
   const player = createPlayer({ x: 2037, y: 5244 });
-  player.setAttribute(Doors.LAST_ANSWERED_ATTRIBUTE, "2039,5244,0");
   openDoor(player, door(2037, 5244));
   assert.match(player.log[0], /^say Rickety Door\|To pass/);
+  const most = createPlayer({ x: 2037, y: 5244 });
+  most.setAttribute(Data.CLAIMED_ATTRIBUTE, [0, 1, 2]);
+  openDoor(most, door(2037, 5244));
+  assert.ok(most.log.some((line) => line.startsWith("say ")), "three rewards are not enough");
   const done = createPlayer({ x: 2037, y: 5244 });
   done.setAttribute(Data.CLAIMED_ATTRIBUTE, [0, 1, 2, 3]);
   openDoor(done, door(2037, 5244));

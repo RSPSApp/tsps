@@ -9890,7 +9890,8 @@
             "Transcript page is \"Monk's Friend\"; the tree/blanket are object/item interactions.",
             "Confirm the exact reward and any Woodcutting level on the wiki before asserting a number.",
             "2026-11-24, main 74609edfe: The ladder spawns on its recorded tile and rotation (https://github.com/RSPSApp/tsps/pull/4604). Verified by server/tests/qh728-q074.test.cjs. Existing task statuses are unchanged.",
-            "2026-12-22: The stages and hand-overs come at the line of each conversation where live has them, and Cedric gulps as his next line shows (six public rsprox.com recordings, docs/quests/monks-friend/README.md). Verified by server/tests/monks-friend-hand-overs.test.cjs. Existing task statuses are unchanged."
+            "2026-12-22: The stages and hand-overs come at the line of each conversation where live has them, and Cedric gulps as his next line shows (six public rsprox.com recordings, docs/quests/monks-friend/README.md). Verified by server/tests/monks-friend-hand-overs.test.cjs. Existing task statuses are unchanged.",
+            "2026-12-22: Both ladders of the thieves' cave play the climb animation (828) and move the player a tick later, two ticks after the last step when walked up to (six public rsprox.com recordings, docs/quests/monks-friend/README.md). Verified by server/tests/monks-friend-ladders.test.cjs. Existing task statuses are unchanged."
           ],
           "taskDetails": [
             {
@@ -11191,6 +11192,10 @@
           "wiki": "https://oldschool.runescape.wiki/w/Rag_and_Bone_Man_I",
           "implementedIn": [
             "server/plugins/quests/quests/RagAndBoneManI.Quest.js",
+            "server/plugins/quests/ragandboneman/Common.RagAndBoneMan.js",
+            "server/plugins/quests/ragandboneman/Talk.RagAndBoneMan.js",
+            "server/plugins/quests/ragandboneman/Vinegar.RagAndBoneMan.js",
+            "server/plugins/quests/ragandboneman/Journal.RagAndBoneMan.js",
             "server/plugins/quests/QuestRuntime.js"
           ],
           "devNotes": [
@@ -11200,7 +11205,8 @@
             "Rag and Bone Man II is a separate follow-up quest; do not fold it in.",
             "Main 82657e165: #1620 the quest bones drop only during the quest.",
             "Main 3e9ee2d67 (11 November 2026) changes touching recorded implementation: #4133 Keep the minimap steady when the pot-boiler changes.",
-            "2026-12-19 (#8584): the update of 18 November 2026 replaced the pot-boiler with a fire, so bones in vinegar are now cleaned on any fire or range, every potted bone one by one from one use (Wiki). Pace and animation are ordinary cooking's, unsourced. Verified by server/tests/qh728-q091.test.cjs; not checked in a client."
+            "2026-12-19 (#8584): the update of 18 November 2026 replaced the pot-boiler with a fire, so bones in vinegar are now cleaned on any fire or range, every potted bone one by one from one use (Wiki). Pace and animation are ordinary cooking's, unsourced. Verified by server/tests/qh728-q091.test.cjs; not checked in a client.",
+            "2026-12-22 (#8584): conversations, chat animations, vinegar, polishing, hand-ins, journal and client variables follow a revision 243 recording of the whole quest; empty jugs and pots come back, and the scroll leads on to the second quest. Verified by server/tests/rag-and-bone-man.test.cjs and docs/quests/rag-and-bone-man-i/README.md, which lists what no recording shows. Not checked in a client. Task statuses unchanged."
           ],
           "taskDetails": [
             {
@@ -11286,52 +11292,104 @@
               "needed": true,
               "targetMode": "normal",
               "steps": [
-                "Record a qualifying normal-world RSProx capture exercising Rag and Bone Man I core flows, refusal/failure states, and logout/recovery edge cases."
+                "Record Rag and Bone Man I paths the local recording did not take: The answer to \"Could you remind me how to polish bones?\", partial hand-ins and Fortunato before and after the quest."
               ]
             },
             "aspects": [
               {
                 "id": "register-quest-state-and-requirements",
                 "name": "Register quest state and requirements",
-                "state": "unverified",
+                "state": "rsprox-partial",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "rsprox": [],
+                "rsprox": [
+                  {
+                    "id": "unnumbered-local:rag-and-bone-man-i-rev243",
+                    "visibility": "local",
+                    "revision": 243,
+                    "captureDate": "2026-12-22",
+                    "worldActivity": "normal world 337",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Start on Yes and varp 714 through 1, 2, 3 and 4, with the talk varbits (I t292-t1451)."
+                    ],
+                    "excerptRef": "docs/quests/rag-and-bone-man-i/README.md"
+                  }
+                ],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+                  "The refusal and the first menus were recorded; a logout partway was not."
                 ]
               },
               {
                 "id": "implement-dialogue-branches",
                 "name": "Implement dialogue branches",
-                "state": "unverified",
+                "state": "rsprox-partial",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "rsprox": [],
+                "rsprox": [
+                  {
+                    "id": "unnumbered-local:rag-and-bone-man-i-rev243",
+                    "visibility": "local",
+                    "revision": 243,
+                    "captureDate": "2026-12-22",
+                    "worldActivity": "normal world 337",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The opening talk, refusal, start, hints, unclean bones, completion and Fortunato (I t219-t1483)."
+                    ],
+                    "excerptRef": "docs/quests/rag-and-bone-man-i/README.md"
+                  }
+                ],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+                  "The answer to \"Could you remind me how to polish bones?\", partial hand-ins and Fortunato before and after the quest."
                 ]
               },
               {
                 "id": "implement-objectives-and-world-interactions",
                 "name": "Implement objectives and world interactions",
-                "state": "unverified",
+                "state": "rsprox-partial",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "rsprox": [],
+                "rsprox": [
+                  {
+                    "id": "unnumbered-local:rag-and-bone-man-i-rev243",
+                    "visibility": "local",
+                    "revision": 243,
+                    "captureDate": "2026-12-22",
+                    "worldActivity": "normal world 337",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Pouring, adding and polishing with their messages, sounds and ticks (I t885-t1340; II t5279-t5476)."
+                    ],
+                    "excerptRef": "docs/quests/rag-and-bone-man-i/README.md"
+                  }
+                ],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+                  "Polishing on a range, a full inventory while polishing, and a potted bone's Empty option (not implemented)."
                 ]
               },
               {
                 "id": "implement-journal-rewards-and-completion",
                 "name": "Implement journal, rewards and completion",
-                "state": "unverified",
+                "state": "rsprox-partial",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "rsprox": [],
+                "rsprox": [
+                  {
+                    "id": "unnumbered-local:rag-and-bone-man-i-rev243",
+                    "visibility": "local",
+                    "revision": 243,
+                    "captureDate": "2026-12-22",
+                    "worldActivity": "normal world 337",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The journal in progress, the scroll, the rewards and the hand-over to the second quest (I t1236-t1455)."
+                    ],
+                    "excerptRef": "docs/quests/rag-and-bone-man-i/README.md"
+                  }
+                ],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+                  "The finished journal and the first quest's Wish-list layout."
                 ]
               }
             ]
@@ -32198,6 +32256,10 @@
           "wiki": "https://oldschool.runescape.wiki/w/Rag_and_Bone_Man_II",
           "implementedIn": [
             "server/plugins/quests/quests/RagAndBoneManII.Quest.js",
+            "server/plugins/quests/ragandboneman/Common.RagAndBoneMan.js",
+            "server/plugins/quests/ragandboneman/Talk.RagAndBoneMan.js",
+            "server/plugins/quests/ragandboneman/Vinegar.RagAndBoneMan.js",
+            "server/plugins/quests/ragandboneman/Journal.RagAndBoneMan.js",
             "server/plugins/quests/QuestRuntime.js"
           ],
           "devNotes": [
@@ -32207,7 +32269,8 @@
             "registerQuest needs varpId, startedValue and completionValue; this slice carries no varp ids, so read the quest's VarPlayer from RuneLite VarPlayerID or the cache before calling it (never reuse another quest's varp).",
             "Main 3e9ee2d67 (11 November 2026) changes touching recorded implementation: #3283 Allow Rag and Bone Man II to start before later skill requirements.",
             "2026-11-24, main 74609edfe: The quest no longer needs Horror from the Deep to start (https://github.com/RSPSApp/tsps/pull/5008). Verified by server/tests/rag-bone-ii-start-native.test.cjs. Existing task statuses are unchanged.",
-            "2026-12-19 (#8584): the update of 18 November 2026 replaced the pot-boiler with a fire, so bones in vinegar are now cleaned on any fire or range, every potted bone one by one from one use (Wiki). Pace and animation are ordinary cooking's, unsourced. The bones' drop rate is still 1/4 in npc-drops.json (guaranteed since the update) and the finishing dialogue keeps its reward choice. Verified by server/tests/qh728-q092.test.cjs; not checked in a client."
+            "2026-12-19 (#8584): the update of 18 November 2026 replaced the pot-boiler with a fire, so bones in vinegar are now cleaned on any fire or range, every potted bone one by one from one use (Wiki). Pace and animation are ordinary cooking's, unsourced. The bones' drop rate is still 1/4 in npc-drops.json (guaranteed since the update) and the finishing dialogue keeps its reward choice. Verified by server/tests/qh728-q092.test.cjs; not checked in a client.",
+            "2026-12-22 (#8584): follows a revision 243 recording of the whole quest. The quest list now shows it as started and complete (varbit 16875), both rewards are given instead of a choice, and lost ones are replaced. Verified by server/tests/rag-and-bone-man.test.cjs, which replaces the two tests named above, and docs/quests/rag-and-bone-man-ii/README.md. Not checked in a client. Task statuses unchanged."
           ],
           "taskDetails": [
             {
@@ -32288,52 +32351,104 @@
               "needed": true,
               "targetMode": "normal",
               "steps": [
-                "Record a qualifying normal-world RSProx capture exercising Rag and Bone Man II core flows, refusal/failure states, and logout/recovery edge cases."
+                "Record Rag and Bone Man II paths the local recording did not take: The answer to \"Could you remind me how to polish bones?\"."
               ]
             },
             "aspects": [
               {
                 "id": "register-quest-state-and-requirements",
                 "name": "Register quest state and requirements",
-                "state": "unverified",
+                "state": "rsprox-partial",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "rsprox": [],
+                "rsprox": [
+                  {
+                    "id": "unnumbered-local:rag-and-bone-man-ii-rev243",
+                    "visibility": "local",
+                    "revision": 243,
+                    "captureDate": "2026-12-22",
+                    "worldActivity": "normal world 337",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The refusal, the start and varbit 16875 through 1 and 2, with varp 714 left at 4 (II t305-t5697)."
+                    ],
+                    "excerptRef": "docs/quests/rag-and-bone-man-ii/README.md"
+                  }
+                ],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+                  "A logout partway."
                 ]
               },
               {
                 "id": "implement-dialogue-branches",
                 "name": "Implement dialogue branches",
-                "state": "unverified",
+                "state": "rsprox-partial",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "rsprox": [],
+                "rsprox": [
+                  {
+                    "id": "unnumbered-local:rag-and-bone-man-ii-rev243",
+                    "visibility": "local",
+                    "revision": 243,
+                    "captureDate": "2026-12-22",
+                    "worldActivity": "normal world 337",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The offer, start, hand-ins, completion, lost-reward and third-quest answers (II t305-t5767)."
+                    ],
+                    "excerptRef": "docs/quests/rag-and-bone-man-ii/README.md"
+                  }
+                ],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+                  "The answer to \"Could you remind me how to polish bones?\"."
                 ]
               },
               {
                 "id": "implement-objectives-and-world-interactions",
                 "name": "Implement objectives and world interactions",
-                "state": "unverified",
+                "state": "rsprox-partial",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "rsprox": [],
+                "rsprox": [
+                  {
+                    "id": "unnumbered-local:rag-and-bone-man-ii-rev243",
+                    "visibility": "local",
+                    "revision": 243,
+                    "captureDate": "2026-12-22",
+                    "worldActivity": "normal world 337",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "All 27 bones added, polished and handed in, and the Wish-list (II t407-t5676)."
+                    ],
+                    "excerptRef": "docs/quests/rag-and-bone-man-ii/README.md"
+                  }
+                ],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+                  "Polishing on a range and a full inventory while polishing."
                 ]
               },
               {
                 "id": "implement-journal-rewards-and-completion",
                 "name": "Implement journal, rewards and completion",
-                "state": "unverified",
+                "state": "rsprox-partial",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "rsprox": [],
+                "rsprox": [
+                  {
+                    "id": "unnumbered-local:rag-and-bone-man-ii-rev243",
+                    "visibility": "local",
+                    "revision": 243,
+                    "captureDate": "2026-12-22",
+                    "worldActivity": "normal world 337",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The journal before and after the list, the scroll and both rewards (II t5697)."
+                    ],
+                    "excerptRef": "docs/quests/rag-and-bone-man-ii/README.md"
+                  }
+                ],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+                  "The finished journal; no free slot for the rewards."
                 ]
               }
             ]
@@ -46492,7 +46607,8 @@
             "Patrol routes and catch geometry use documented estimates where no capture supplies exact values.",
             "Main 3e9ee2d67 (11 November 2026) changes touching recorded implementation: #3942 Rocky: Pyramid Plunder's Grand Gold Chests and the sq'irk trees roll it. #2803 Quests: Unlock Sorceress's Garden through Osman dialogue.",
             "2026-11-24, main 74609edfe: The four garden gates let a player with the level through (https://github.com/RSPSApp/tsps/pull/5283) and the house shelves give an empty beer glass when searched (https://github.com/RSPSApp/tsps/pull/6445). All tasks stay done.",
-            "2026-11-29, branch fix/6289-sorceress-elemental-routes: the elemental patrol routes, sight and catch presentation follow rsprox recordings 1842, 1843 and 1863 (https://github.com/RSPSApp/tsps/issues/6289), replacing the estimated routes and catch geometry noted above. Verified by server/tests/sorceress-garden-patrols-native.test.cjs, server/tests/sorceress-s-garden.test.cjs and docs/sorceress-garden.md. One elemental catches one player at a time. Not copied: summer elementals 1801 and 1802 turning back on a player who ran onto their tile. All tasks stay done."
+            "2026-11-29, branch fix/6289-sorceress-elemental-routes: the elemental patrol routes, sight and catch presentation follow rsprox recordings 1842, 1843 and 1863 (https://github.com/RSPSApp/tsps/issues/6289), replacing the estimated routes and catch geometry noted above. Verified by server/tests/sorceress-garden-patrols-native.test.cjs, server/tests/sorceress-s-garden.test.cjs and docs/sorceress-garden.md. One elemental catches one player at a time. Not copied: summer elementals 1801 and 1802 turning back on a player who ran onto their tile. All tasks stay done.",
+            "2026-12-22, branch fix/sorceress-garden-shelves-rsprox-parity: searching the house shelves waits out the arrive delay and sends live's two spam messages in the recording's words (rsprox.net 3169, normal world 367); a teleport during the search ends it without a glass. Verified by server/tests/sorceress-garden-shelves.test.cjs. All tasks stay done."
           ],
           "taskDetails": [
             {
@@ -64589,7 +64705,8 @@
             "2026-12-22, branch pr/l4-guardian-kree: the Guardian uses Magic against Kree'arra (Wiki, Trailblazer Reloaded League, 29 November 2023 changes; rsprox 234/801 shows it in Grid Master). At his full Defence the lowest-defence pick was Magic already; it now stays Magic when his Defence is drained.",
             "Globetrotter offers Seers' Village, the Grand Exchange and Yanille as spell landings (Wiki).",
             "The League Firsts board stands in Lumbridge on a league world and opens the firsts table (Wiki).",
-            "Trailblazer (2020): Dominic Onion sells Nightmare Zone points at 1 coin each (Wiki)."
+            "Trailblazer (2020): Dominic Onion sells Nightmare Zone points at 1 coin each (Wiki).",
+            "The Sage hands out Combat Achievement rewards and reclaims pets (Wiki)."
           ],
           "taskDetails": [
             {

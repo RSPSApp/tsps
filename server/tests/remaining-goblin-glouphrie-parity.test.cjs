@@ -18,6 +18,10 @@ const core = PluginManager.getCoreApi();
 const I = core.ItemIdentifiers, N = core.NpcIdentifiers;
 let nextIndex = 1;
 const noop = () => {};
+// Oaknock's machine asks these four numbers in the tests below: a red square to unlock it, then 16, 30 and 48.
+const EYES_NUMBERS = ['quest.the_eyes_of_glouphrie.numbers', 4 | (16 << 6) | (30 << 12) | (48 << 18)];
+/** The side panel's cell for an inventory slot: it holds the discs alone, in slot order. */
+const discCell = (inventory, slot) => inventory.getItems().slice(0, slot).filter((item) => item.getId() >= 9597 && item.getId() <= 9624).length;
 
 before(async () => {
   await CachePipeline.initialize(path.resolve(__dirname, '..'));
@@ -289,6 +293,7 @@ function player(overrides = {}) {
     getUpdateFlag: () => ({ flag: () => {} }),
     performGraphic: noop,
     performAnimation: noop,
+    getAppearance: () => ({ getLook: () => new Array(13).fill(0) }),
     getPacketSender: () => {
       const packet = new Proxy({
         sendVarbit: (id, value) => { varbits.set(id, value); return packet; },
@@ -1670,7 +1675,7 @@ test('EOG Brimstail replacement discs are random non-red non-circles after all c
   p.items.set(I.RED_SQUARE, 1);
   p.items.set(I.YELLOW_TRIANGLE, 1);
   p.items.set(I.VIOLET_PENTAGON, 1);
-  assert.equal(eligible(), false, 'a sufficient carried value closes the extra-bundle branch');
+  assert.equal(eligible(), true, 'he finds three more each time he is asked');
 
   for (const id of discIds) p.items.delete(id); // the guide says to drop the discs before asking again
   assert.equal(eligible(), true, 'the cache dialogue condition reopens after the carried discs are dropped');
@@ -1758,6 +1763,7 @@ test('EOG Brimstail can replenish discs after the stage-8 lock panel is unlocked
     return p.prompt.options;
   };
 
+  p.setAttribute(...EYES_NUMBERS);
   h.quest.setStage(p, 8);
   const stage8Options = talkOptions();
   assert.ok(stage8Options.includes("I can't work out what to do with these discs!"),
@@ -1785,9 +1791,8 @@ test('EOG Brimstail can replenish discs after the stage-8 lock panel is unlocked
   }
   assert.equal(inventory.getAmount(I.GREEN_SQUARE), 0);
   const recoveryOptions = talkOptions();
-  assert.ok(recoveryOptions.includes("I can't work out what to do with these discs!"),
-    'stage 9 with no carried discs reuses the existing replacement-disc menu');
-  chooseOption("I can't work out what to do with these discs!");
+  assert.ok(recoveryOptions.includes("I think Oaknock's machine is now unlocked, what do I do now?"));
+  chooseOption("I think Oaknock's machine is now unlocked, what do I do now?");
   for (let i = 0; i < 12 && inventory.getAmount(I.GREEN_SQUARE) === 0; i++) p.manager.advance();
   assert.deepEqual([I.GREEN_SQUARE, I.BLUE_TRIANGLE, I.YELLOW_PENTAGON].map((id) => inventory.getAmount(id)), [1, 1, 1],
     'stage 9 recovery reaches the existing dialogue action');
@@ -1906,6 +1911,10 @@ test('Eyes machine object opens native panel and validates disc slots through ca
     getAmount: (id) => slots.filter((item) => item.getId() === id).reduce((n, item) => n + item.getAmount(), 0),
     setItems: (items) => { slots = items; },
     refreshItems: noop,
+    deleteNumber: (id, amount) => {
+      const slot = slots.findIndex((item) => item.getId() === id && item.getAmount() >= amount);
+      slots[slot] = slots[slot].getAmount() === amount ? new core.Item(-1, 0) : slots[slot].clone().setAmount(slots[slot].getAmount() - amount);
+    },
   };
   let opened = -1;
   const sender = new Proxy({
@@ -1916,6 +1925,7 @@ test('Eyes machine object opens native panel and validates disc slots through ca
     sendClientScript: (...args) => { packets.push(['script', ...args]); return sender; },
   }, { get: (target, key) => target[key] ?? (() => sender) });
   const p = player({ getInventory: () => inventory, getPacketSender: () => sender, getInterfaceId: () => opened });
+  p.setAttribute(...EYES_NUMBERS);
   h.quest.setStage(p, 8);
   const objectAction = (name, id) => h.hooks.onObjectInteraction.find((fn) => fn.name === name)({ player: p, objectId: id });
   const itemOnObject = (objectId, itemId) => {
@@ -1949,7 +1959,7 @@ test('Eyes machine object opens native panel and validates disc slots through ca
   objectAction('unlockMachine', 17282);
   select(0); button((145 << 16) | 8); button((145 << 16) | 12);
   assert.equal(h.quest.getStage(p), 9);
-  assert.equal(inventory.getAmount(I.RED_SQUARE), 2, 'unlock retains the existing quest approximation');
+  assert.equal(inventory.getAmount(I.RED_SQUARE), 1, 'the unlocking disc stays in the machine');
   objectAction('operateMachine', 17282);
   assert.equal(opened, 189);
   button((189 << 16) | 42);
@@ -1977,27 +1987,27 @@ test('Eyes machine object opens native panel and validates disc slots through ca
   h.quest.setStage(p, 8);
   button((189 << 16) | 39);
   assert.equal(opened, -1, 'stage regression closes the stale panel');
-  for (const id of ids) assert.equal(inventory.getAmount(id), id === I.RED_SQUARE ? 2 : 1, 'stage regression consumes nothing');
+  for (const id of ids) assert.equal(inventory.getAmount(id), 1, 'stage regression consumes nothing');
   h.quest.setStage(p, 9);
   objectAction('operateMachine', 17282);
   fillPanel();
   h.quest.setStage(p, 10);
   button((189 << 16) | 39);
   assert.equal(opened, -1, 'completed stage closes the stale panel');
-  for (const id of ids) assert.equal(inventory.getAmount(id), id === I.RED_SQUARE ? 2 : 1, 'completed stage consumes nothing');
+  for (const id of ids) assert.equal(inventory.getAmount(id), 1, 'completed stage consumes nothing');
   h.quest.setStage(p, 9);
   objectAction('operateMachine', 17282);
   fillPanel();
   const setStage = h.quest.setStage;
   h.quest.setStage = () => { throw new Error('stage failure'); };
   assert.throws(() => button((189 << 16) | 39), /stage failure/);
-  for (const id of ids) assert.equal(inventory.getAmount(id), id === I.RED_SQUARE ? 2 : 1, 'stage failure restores inventory');
+  for (const id of ids) assert.equal(inventory.getAmount(id), 1, 'stage failure restores inventory');
   h.quest.setStage = setStage;
   button((189 << 16) | 28);
   assert.equal(h.quest.getStage(p), 10);
-  for (const id of ids) assert.equal(inventory.getAmount(id), id === I.RED_SQUARE ? 1 : 0, `disc ${id} consumed once`);
+  for (const id of ids) assert.equal(inventory.getAmount(id), 0, `disc ${id} consumed once`);
   button((189 << 16) | 28);
-  assert.equal(inventory.getAmount(I.RED_SQUARE), 1, 'a repeated activation cannot consume another disc');
+  assert.equal(h.quest.getStage(p), 10, 'a repeated activation does nothing');
   slots = Array.from({ length: 28 }, (_, i) => new core.Item(ids[i] ?? -1, i < ids.length ? 1 : 0));
   h.quest.setStage(p, 9);
   objectAction('operateMachine', 17282);
@@ -2050,6 +2060,7 @@ test('Eyes machine native widget inputs reserve stacked copies and pay each rese
   assert.ok(core.ItemDefinition.forId(green).isStackable() && core.ItemDefinition.forId(blue).isStackable());
   inventory.setItem(0, new core.Item(green, 3, { stack: 'preserve' }));
   inventory.setItem(1, new core.Item(blue, 2));
+  p.setAttribute(EYES_NUMBERS[0], 16 | (16 << 6) | (30 << 12) | (48 << 18));
   quest.setStage(p, 9);
   t.after(() => {
     p.closeInterruptibleInterfaces(); p.setRegistered(false); core.TaskManager.cancelTasks(p.getIndex());
@@ -2143,6 +2154,7 @@ test('Eyes exchanger native packets preview, reroll and commit a value-conservin
   const realRandom = core.Misc.getRandom;
   // A number picks that index (capped); null rolls for real.
   t.mock.method(core.Misc, 'getRandom', (max) => draw == null ? realRandom(max) : Math.min(max, draw));
+  p.setAttribute(...EYES_NUMBERS);
   quest.setStage(p, 8);
   t.after(() => { p.closeInterruptibleInterfaces(); p.setRegistered(false); core.TaskManager.cancelTasks(p.getIndex()); });
   const open = () => {
@@ -2160,7 +2172,7 @@ test('Eyes exchanger native packets preview, reroll and commit a value-conservin
     await connection.dispatch(decoded); connection.processTurnPackets();
   };
   const button = (child) => click(111, child);
-  const insert = async (slot) => { await click(185, 0, slot, inventory.getItems()[slot].getId()); await button(14); };
+  const insert = async (slot) => { await click(185, 0, discCell(inventory, slot), inventory.getItems()[slot].getId()); await button(14); };
   const values = new Map(Array.from({ length: 28 }, (_, i) => [9597 + i, (Math.floor(i / 4) + 1) * [1, 3, 4, 5][i % 4]]));
   const output = () => (previews.get(439) ?? []).filter((id) => id >= 0);
   const input = () => (previews.get(438) ?? []).filter((id) => id >= 0);
@@ -2231,7 +2243,7 @@ test('Eyes exchanger native packets preview, reroll and commit a value-conservin
   inventory.setItem(0, new core.Item(I.INDIGO_PENTAGON, 1));
   inventory.setItem(1, new core.Item(I.RED_PENTAGON, 1));
   inventory.setItem(2, new core.Item(I.RED_CIRCLE, 1));
-  await insert(0); await insert(1); await insert(2);
+  open(); await insert(0); await insert(1); await insert(2);
   assert.equal(total(input()), 35, 'a third token above the 35-point cap is refused');
   await button(15); assert.deepEqual(input(), []);
 
@@ -2248,7 +2260,7 @@ test('Eyes exchanger native packets preview, reroll and commit a value-conservin
 
   inventory.setItem(0, new core.Item(I.VIOLET_PENTAGON, 1));
   inventory.setItem(1, new core.Item(-1, 0)); inventory.setItem(2, new core.Item(-1, 0));
-  await insert(0); draw = 0; await button(13);
+  open(); await insert(0); draw = 0; await button(13);
   const offer = output(), expected = new Map();
   for (const id of offer) expected.set(id, (expected.get(id) ?? 0) + 1);
   await button(17);
@@ -2256,7 +2268,7 @@ test('Eyes exchanger native packets preview, reroll and commit a value-conservin
   for (const [id, amount] of expected) assert.equal(inventory.getAmount(id), amount);
   const paid = contents(); await button(17);
   assert.deepEqual(contents(), paid, 'replayed Accept cannot give output twice');
-  assert.deepEqual(input(), []); assert.deepEqual(output(), []); assert.equal(p.getInterfaceId(), 111);
+  assert.equal(p.getInterfaceId(), -1, 'the exchanger closes as the discs come out');
 
   // A filled bag cannot lose input when a split needs additional distinct output stacks.
   inventory.setItems(Array.from({ length: 28 }, (_, slot) => new core.Item(slot === 0 ? I.VIOLET_PENTAGON : I.COINS, 1)));
@@ -2265,7 +2277,7 @@ test('Eyes exchanger native packets preview, reroll and commit a value-conservin
   const full = contents(); await button(17); assert.deepEqual(contents(), full);
   assert.ok(input().length > 0 && output().length > 0, 'the refused offer remains available after making room');
   inventory.setItem(1, new core.Item(-1, 0)); inventory.setItem(2, new core.Item(-1, 0)); inventory.setItem(3, new core.Item(-1, 0));
-  await button(17); assert.deepEqual(input(), []);
+  await button(17); assert.equal(p.getInterfaceId(), -1); assert.equal(inventory.getAmount(I.VIOLET_PENTAGON), 0);
 
   inventory.setItems(Array.from({ length: 28 }, () => new core.Item(-1, 0)));
   inventory.setItem(0, new core.Item(I.VIOLET_PENTAGON, 1));
@@ -2293,10 +2305,11 @@ test('Eyes exchanger native packets preview, reroll and commit a value-conservin
   for (const id of [I.RED_SQUARE, I.YELLOW_TRIANGLE, I.VIOLET_PENTAGON]) inventory.adds(id, 1);
   quest.setStage(p, 9);
   draw = 0;
-  for (let i = 0; i < 3; i++) PluginManager.emitCustomEvent('npc-dialogue:action', {
+  // This file registers the quest twice, so one event can hand out two bundles.
+  for (let i = 0; i < 3 && inventory.getAmount(I.ORANGE_TRIANGLE) < 9; i++) PluginManager.emitCustomEvent('npc-dialogue:action', {
     player: p, npcId: N.BRIMSTAIL_2, stepId: 'zghUpW', handled: false,
   });
-  assert.equal(inventory.getAmount(I.ORANGE_TRIANGLE), 9, 'low rolls can be replenished while discs are held');
+  assert.ok(inventory.getAmount(I.ORANGE_TRIANGLE) >= 9, 'low rolls can be replenished while discs are held');
   for (const desired of [[I.GREEN_SQUARE, I.ORANGE_CIRCLE], [I.BLUE_TRIANGLE, I.RED_TRIANGLE], [I.YELLOW_PENTAGON, I.RED_TRIANGLE]]) {
     open();
     const slot = inventory.getItems().findIndex((item) => item.getId() === I.ORANGE_TRIANGLE);
@@ -2319,7 +2332,7 @@ test('Eyes exchanger native packets preview, reroll and commit a value-conservin
   for (const [group, ids] of [[0, [I.GREEN_SQUARE]], [1, [I.BLUE_TRIANGLE, I.YELLOW_PENTAGON]],
     [2, [I.RED_SQUARE, I.YELLOW_TRIANGLE, I.VIOLET_PENTAGON]]]) {
     for (const id of ids) {
-      await click(185, 0, inventory.getItems().findIndex((item) => item.getId() === id), id);
+      await click(185, 0, discCell(inventory, inventory.getItems().findIndex((item) => item.getId() === id)), id);
       await click(189, 24 + group);
     }
   }

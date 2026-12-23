@@ -25,12 +25,10 @@
  * quest:is-complete; Magic is the transcript's own mind-link condition.
  *
  * Gaps/approximations:
- * - the lock and control-panel numbers are fixed (4; 16 with one slot, 30 with two,
- *   48 with three) rather than randomised. The panel previews inventory slots and
- *   consumes the six discs on activation; the unlocking disc remains in inventory.
- *   Retail unlocking-disc disposition and relog behaviour are not established.
  * - the first look at the machine, the varbit values and the machine's three forms follow
  *   docs/quests/eyes-of-glouphrie-stages.md.
+ * - the panels follow docs/quests/eyes-of-glouphrie-panel.md. How live draws the lock's and
+ *   the panel's numbers is not established: here each is the value of discs drawn at random.
  * - all four activation controls validate the complete six-disc puzzle; retail
  *   per-row button behaviour is not established.
  * - Exchanger offers follow the recorded draw (exchangeOffer); the exact retail script is
@@ -153,9 +151,13 @@ module.exports = function registerEyesOfGlouphrieQuest(api) {
   const SMALL_EXCHANGE_DISCS = [null, ItemIdentifiers.RED_CIRCLE, ItemIdentifiers.ORANGE_CIRCLE,
     ItemIdentifiers.RED_TRIANGLE, ItemIdentifiers.GREEN_CIRCLE];
 
-  const UNLOCK_VALUE = 4; // red square
   const OPERATE_SLOTS = [1, 2, 3];
-  const OPERATE_VALUES = [16, 30, 48]; // green square; blue triangle + yellow pentagon; red square + yellow triangle + violet pentagon
+  /** The lock's number, then the panel's three, six bits each as in eyeglo_coin_value_1 to _4; 0 while there are none. */
+  const NUMBERS_ATTRIBUTE = "quest.the_eyes_of_glouphrie.numbers";
+  const NUMBER_VARBITS = [2510, 2511, 2512, 2513];
+  const NUMBER_DISCS = [1, ...OPERATE_SLOTS];
+  const NUMBER_BITS = 6;
+  const NUMBER_MAX = (1 << NUMBER_BITS) - 1;
 
   /** Only one evil-creature kill per slot needs tracking. */
   const SPY_SPAWNS = [
@@ -202,6 +204,11 @@ module.exports = function registerEyesOfGlouphrieQuest(api) {
   const EXCHANGER_INTERFACE = 111, LOCK_INTERFACE = 145, MACHINE_INTERFACE = 189, DISC_SIDE_INTERFACE = 185;
   const EXCHANGE_INPUT_INVENTORY = 438, EXCHANGE_OUTPUT_INVENTORY = 439;
   const EXCHANGE_INPUT_SCRIPT = 3797, EXCHANGE_OUTPUT_SCRIPT = 3798;
+  const BACKGROUND_SCRIPT = 917; // toplevel_mainmodal_background
+  const MACHINE_BACKGROUND = [2760198, 0], EXCHANGER_BACKGROUND = [-1, -1];
+  const VARBIT_HAND = 9629; // eyeglo_hand: the skin colour of the hand at the controls
+  const REACH_ANIMATION = 4581; // eyeglo_reaching_for_machine_controls
+  const LEVER_SOUND = 2400, COIN_SOUND = 10, COINS_OUT_SOUND = 2114, UNLOCK_SOUND = 2419;
   const DISC_INVENTORY = 440, INVENTORY_INIT_SCRIPT = 149;
   const SIDE_MODAL_UID = (161 << 16) | 74;
   const DISC_SIDE_UID = DISC_SIDE_INTERFACE << 16;
@@ -232,11 +239,29 @@ module.exports = function registerEyesOfGlouphrieQuest(api) {
     return (bits(player) & bit) !== 0;
   }
 
-  function needsExtraDiscs(player) {
-    // Until the fixed panel is randomised, low rolls must remain eligible for another bundle.
-    const value = [...DISC_VALUE_BY_ITEM].reduce((total, [id, points]) =>
-      total + player.getInventory().getAmount(id) * points, 0);
-    return value < OPERATE_VALUES.reduce((total, points) => total + points, 0);
+  /** The lock's number and the panel's three. */
+  function numbers(player) {
+    const packed = Number(player.getAttribute(NUMBERS_ATTRIBUTE)) || 0;
+    return NUMBER_VARBITS.map((_, i) => (packed >>> (i * NUMBER_BITS)) & NUMBER_MAX);
+  }
+
+  /** The value of `count` discs drawn from those a player can have, within what the number's varbit holds. */
+  function drawNumber(count) {
+    for (;;) {
+      let total = 0;
+      for (let i = 0; i < count; i++) total += DISC_VALUE_BY_ITEM.get(EXCHANGE_DISCS[api.core.Misc.getRandom(EXCHANGE_DISCS.length - 1)]);
+      if (total <= NUMBER_MAX) return total;
+    }
+  }
+
+  /** Each player's own numbers: drawn as the repair ends, gone with the quest. An older save draws them when it comes in. */
+  function syncNumbers(player, stage) {
+    const wanted = stage >= STAGE_REPAIRED && stage < STAGE_COMPLETE;
+    if (wanted !== numbers(player)[0] > 0) {
+      player.setAttribute(NUMBERS_ATTRIBUTE, wanted
+        ? NUMBER_DISCS.reduce((packed, count, i) => packed | (drawNumber(count) << (i * NUMBER_BITS)), 0) : 0);
+    }
+    numbers(player).forEach((value, i) => player.getPacketSender().sendVarbit(NUMBER_VARBITS[i], value));
   }
 
   function setBit(player, bit) {
@@ -335,7 +360,6 @@ module.exports = function registerEyesOfGlouphrieQuest(api) {
   }
 
   function ensureExtraDiscs(player) {
-    if (hasBit(player, BIT_EXTRA_DISCS) && !needsExtraDiscs(player)) return;
     if (player.getInventory().getFreeSlots() < 3) {
       player.sendMessage("You need three free inventory slots.");
       return;
@@ -442,6 +466,26 @@ module.exports = function registerEyesOfGlouphrieQuest(api) {
     return null;
   }
 
+  const VARIANT_DISCS = "the-anti-illusion-machine-talking-to-brimstail-again-before-unlocking-the-machine";
+  const MORE_DISCS_STEP_ID = "r8Ly0u";
+
+  function findStep(steps, id) {
+    for (const step of steps ?? []) {
+      if (step.id === id) return step;
+      const inside = findStep(step.steps, id) ?? findStep(step.options, id);
+      if (inside) return inside;
+    }
+    return undefined;
+  }
+
+  /** After the control panel's talk Brimstail adds the discs of the talk before it, which the transcript leaves out. */
+  function handleMoreDiscs(request) {
+    if (!isBrimstail(request.npcId) || request.playing?.page !== PAGE) return;
+    if (!request.text.startsWith("There seems to be more than one slot.")) return;
+    request.after = () => startTranscript(api, request.player, request.npcId, PAGE, VARIANT_DISCS,
+      (steps) => findStep(steps, MORE_DISCS_STEP_ID).steps, request.npc);
+  }
+
   function brimstailVariant(player) {
     const stage = quest.getStage(player);
     if (stage >= STAGE_SPIES_DEFEATED) {
@@ -456,13 +500,10 @@ module.exports = function registerEyesOfGlouphrieQuest(api) {
         : "assassination-talking-to-brimstail-after-activating-the-machine";
     }
     if (stage >= STAGE_PANEL_UNLOCKED) {
-      if (needsExtraDiscs(player)) {
-        return "the-anti-illusion-machine-talking-to-brimstail-again-before-unlocking-the-machine";
-      }
       return "the-anti-illusion-machine-talking-to-brimstail-after-unlocking-the-machine-s-front-panel";
     }
     if (stage >= STAGE_REPAIR_REPORTED) {
-      return "the-anti-illusion-machine-talking-to-brimstail-again-before-unlocking-the-machine";
+      return VARIANT_DISCS;
     }
     if (stage >= STAGE_REPAIRED) {
       return "the-anti-illusion-machine-after-repairing-the-machine";
@@ -539,7 +580,7 @@ module.exports = function registerEyesOfGlouphrieQuest(api) {
       case "HXYWYK": // has a bucket of sap
         return held(player, BUCKET_OF_SAP_ITEM_ID);
       case "r8Ly0u": // has not received the three extra discs
-        return !hasBit(player, BIT_EXTRA_DISCS) || needsExtraDiscs(player);
+        return true; // he finds three more each time he is asked (docs/quests/eyes-of-glouphrie-panel.md)
       case "cHfg5Y": // progressed far enough into Monkey Madness I
         return false;
       case "b8Zhn0": // hasn't progressed far enough into Monkey Madness I
@@ -692,7 +733,9 @@ module.exports = function registerEyesOfGlouphrieQuest(api) {
   }
 
   function handleQuestStageChanged({ player, key, stage }) {
-    if (key === "the_eyes_of_glouphrie") syncMachineState(player, stage);
+    if (key !== "the_eyes_of_glouphrie") return;
+    syncMachineState(player, stage);
+    syncNumbers(player, stage);
   }
 
   function inCave(location) {
@@ -857,9 +900,14 @@ module.exports = function registerEyesOfGlouphrieQuest(api) {
 
   function renderPanel(player, state) {
     const sender = player.getPacketSender();
+    // The discs alone, less those already in the machine; a cell stays put when its last disc goes in.
     const inventory = player.getInventory().getItems();
-    sender.sendInventory(DISC_INVENTORY, 28, inventory.map((item) => item?.getId?.() >= 0
-      ? { id: item.getId(), amount: item.getAmount() } : null), DISC_SIDE_INTERFACE);
+    const placed = [state.lock, ...state.groups.flat(), ...state.inputs];
+    sender.sendInventory(DISC_INVENTORY, 28, state.side.map((slot) => {
+      const item = inventory[slot];
+      const amount = (item?.getAmount() ?? 0) - placed.filter((entry) => entry?.slot === slot).length;
+      return DISC_VALUE_BY_ITEM.has(item?.getId()) && amount > 0 ? { id: item.getId(), amount } : null;
+    }), DISC_SIDE_INTERFACE);
     sender.sendConfig(856, liveDisc(player, state.selected) ? state.selected.id : -1);
     if (state.group === EXCHANGER_INTERFACE) {
       sender.sendInventory(EXCHANGE_INPUT_INVENTORY, 3, state.inputs.map(({ id }) => ({ id, amount: 1 })), EXCHANGER_INTERFACE);
@@ -868,8 +916,6 @@ module.exports = function registerEyesOfGlouphrieQuest(api) {
       sender.sendClientScript(EXCHANGE_OUTPUT_SCRIPT, ...[8, 9, 10, 11].map((child) => (EXCHANGER_INTERFACE << 16) | child));
       return;
     }
-    sender.sendVarbit(2510, UNLOCK_VALUE);
-    OPERATE_VALUES.forEach((value, i) => sender.sendVarbit(2511 + i, value));
     sender.sendConfig(849, state.lock?.id ?? -1);
     const discs = [state.groups[0][0], state.groups[1][0], state.groups[1][1],
       state.groups[2][0], state.groups[2][1], state.groups[2][2]];
@@ -880,14 +926,21 @@ module.exports = function registerEyesOfGlouphrieQuest(api) {
   }
 
   function openMachinePanel(player, group) {
-    const state = { group, selected: null, lock: null, groups: [[], [], []], inputs: [], offer: [] };
+    // `side`: the inventory slot behind each cell of the side panel.
+    const side = player.getInventory().getItems().flatMap((item, slot) => (DISC_VALUE_BY_ITEM.has(item?.getId?.()) ? [slot] : []));
+    const state = { group, side, selected: null, lock: null, groups: [[], [], []], inputs: [], offer: [] };
     puzzleProgress.set(player, state);
     const sender = player.getPacketSender();
+    const { Animation, Appearance } = api.core;
+    player.performAnimation(new Animation(REACH_ANIMATION));
+    if (group === MACHINE_INTERFACE) sender.sendSound(LEVER_SOUND, 1, 0);
+    sender.sendVarbit(VARBIT_HAND, player.getAppearance().getLook()[Appearance.SKIN_COLOUR]);
+    sender.sendClientScript(BACKGROUND_SCRIPT, ...(group === EXCHANGER_INTERFACE ? EXCHANGER_BACKGROUND : MACHINE_BACKGROUND));
     sender.sendInterface(group);
     sender.sendSubInterface(SIDE_MODAL_UID, DISC_SIDE_INTERFACE, 3);
     renderPanel(player, state);
     sender.sendClientScript(INVENTORY_INIT_SCRIPT, DISC_SIDE_UID, DISC_INVENTORY, 4, 7, 0, -1,
-      "Select", "", "", "", "");
+      "Use", "", "", "", "");
     sender.sendInterfaceFlagsRange(DISC_SIDE_UID, 0, 27, 2);
   }
 
@@ -913,7 +966,7 @@ module.exports = function registerEyesOfGlouphrieQuest(api) {
     const group = buttonId >>> 16, child = buttonId & 0xffff;
     if (buttonId === DISC_SIDE_UID) {
       event.handled = true;
-      const selected = { slot, id: itemId };
+      const selected = { slot: state.side[slot], id: itemId };
       if (!liveDisc(player, selected)) return;
       state.selected = selected;
       renderPanel(player, state);
@@ -934,14 +987,16 @@ module.exports = function registerEyesOfGlouphrieQuest(api) {
       if (!liveDisc(player, state.selected)) return;
       state.lock = state.selected;
       state.selected = null;
+      player.getPacketSender().sendSound(COIN_SOUND, 1, 0);
     } else if (group === LOCK_INTERFACE && child === 12) {
-      if (!liveDisc(player, state.lock) || DISC_VALUE_BY_ITEM.get(state.lock.id) !== UNLOCK_VALUE) {
+      if (!liveDisc(player, state.lock) || DISC_VALUE_BY_ITEM.get(state.lock.id) !== numbers(player)[0]) {
         playVariant(player, BRIMSTAIL_SPAWN_NPC_ID, TRANSCRIPT_WRONG_UNLOCK);
         return;
       }
-      // The existing quest retains the unlocking disc; retail disposition is unverified.
+      player.getInventory().deleteNumber(state.lock.id, 1);
       puzzleProgress.delete(player);
       player.getPacketSender().sendInterfaceRemoval();
+      player.getPacketSender().sendSound(UNLOCK_SOUND, 1, 0);
       quest.setStage(player, STAGE_PANEL_UNLOCKED);
       playVariant(player, BRIMSTAIL_SPAWN_NPC_ID, TRANSCRIPT_UNLOCKED_PANEL);
       return;
@@ -953,6 +1008,7 @@ module.exports = function registerEyesOfGlouphrieQuest(api) {
             player.getInventory().getItems()[state.selected.slot].getAmount()) return;
       state.groups[index].push(state.selected);
       state.selected = null;
+      player.getPacketSender().sendSound(COIN_SOUND, 1, 0);
     } else if (group === MACHINE_INTERFACE && child === 38) {
       state.groups = [[], [], []];
       state.selected = null;
@@ -961,7 +1017,7 @@ module.exports = function registerEyesOfGlouphrieQuest(api) {
       const reserved = new Map();
       for (const entry of entries) reserved.set(entry.slot, (reserved.get(entry.slot) ?? 0) + 1);
       if (state.groups.some((entries, i) => entries.length !== OPERATE_SLOTS[i] ||
-          entries.reduce((total, entry) => total + DISC_VALUE_BY_ITEM.get(entry.id), 0) !== OPERATE_VALUES[i]) ||
+          entries.reduce((total, entry) => total + DISC_VALUE_BY_ITEM.get(entry.id), 0) !== numbers(player)[i + 1]) ||
           entries.some((entry) => !liveDisc(player, entry)) ||
           [...reserved].some(([slot, count]) => player.getInventory().getItems()[slot].getAmount() < count)) {
         playVariant(player, BRIMSTAIL_SPAWN_NPC_ID, TRANSCRIPT_NOT_OPERATIONAL);
@@ -989,6 +1045,7 @@ module.exports = function registerEyesOfGlouphrieQuest(api) {
       puzzleProgress.delete(player);
       inventory.refreshItems();
       player.getPacketSender().sendInterfaceRemoval();
+      player.getPacketSender().sendSound(UNLOCK_SOUND, 1, 0);
       return;
     }
     renderPanel(player, state);
@@ -1041,7 +1098,12 @@ module.exports = function registerEyesOfGlouphrieQuest(api) {
       state.inputs.push(state.selected);
       state.selected = null;
       state.offer = [];
+      player.getPacketSender().sendSound(COIN_SOUND, 1, 0);
     } else if (child === 15) {
+      if (state.inputs.length) {
+        player.sendMessage("The discs you put into the slot, clunk out into your hand.");
+        player.getPacketSender().sendSound(COINS_OUT_SOUND, 1, 0);
+      }
       state.inputs = [];
       state.offer = [];
       state.selected = null;
@@ -1050,6 +1112,8 @@ module.exports = function registerEyesOfGlouphrieQuest(api) {
         playVariant(player, BRIMSTAIL_SPAWN_NPC_ID, TRANSCRIPT_EXCHANGER_NO_DISC);
         return;
       }
+      player.sendMessage("You hear the machine make some whirring noises.");
+      player.getPacketSender().sendSound(COIN_SOUND, 1, 0);
       state.offer = exchangeOffer(state.inputs);
     } else if (child === 17) {
       if (!state.offer.length || !state.inputs.length) return;
@@ -1074,12 +1138,13 @@ module.exports = function registerEyesOfGlouphrieQuest(api) {
         next.add(item, false);
       }
       inventory.setItems(next.getItems());
-      state.inputs = [];
-      state.offer = [];
-      state.selected = null;
       inventory.refreshItems();
-      // This transcript message must not close the native interface between exchanges.
+      puzzleProgress.delete(player);
+      player.getPacketSender().sendInterfaceRemoval();
       player.sendMessage("The discs shown in the window clunk out of the machine into your hands.");
+      player.sendMessage("");
+      player.getPacketSender().sendSound(COINS_OUT_SOUND, 1, 0);
+      return;
     }
     renderPanel(player, state);
   }
@@ -1193,6 +1258,7 @@ module.exports = function registerEyesOfGlouphrieQuest(api) {
   function handleLogin({ player }) {
     refreshQuestList(player);
     syncMachineState(player);
+    syncNumbers(player, quest.getStage(player));
     player.getPacketSender().sendVarbit(VARBIT_BOWL_SEEN, hasBit(player, BIT_BOWL_SEEN) ? 1 : 0);
     player.getPacketSender().sendVarbit(VARBIT_MACHINE_SEEN, hasBit(player, BIT_MACHINE_SEEN) ? 1 : 0);
     if (quest.getStage(player) >= STAGE_OPERATIONAL && !quest.isComplete(player)) {
@@ -1237,6 +1303,7 @@ module.exports = function registerEyesOfGlouphrieQuest(api) {
   });
 
   api.persistAttribute(BITS_ATTRIBUTE);
+  api.persistAttribute(NUMBERS_ATTRIBUTE, 0);
 
   api.onNpcInteraction("Brimstail", { "Talk-to": talkToBrimstail });
   api.onNpcInteraction("King Narnode Shareen", { "Talk-to": talkToNarnode });
@@ -1244,6 +1311,7 @@ module.exports = function registerEyesOfGlouphrieQuest(api) {
   api.onNpcDialogueCondition(answerCondition);
   api.onCustomEvent("npc-dialogue:line", handleDialogueLine);
   api.onCustomEvent("npc-dialogue:line", handleStageLine);
+  api.onCustomEvent("npc-dialogue:line", handleMoreDiscs);
   api.onCustomEvent("npc-dialogue:hook", handleHook);
   api.onCustomEvent("npc-dialogue:choice", handleChoice);
   api.onCustomEvent("npc-dialogue:action", handleAction);

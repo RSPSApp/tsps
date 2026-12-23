@@ -21399,14 +21399,14 @@ test('DT2 Kasonde uses melee/ranged basics, healing, avoidable potions and pilla
   const {api:base,handlers}=mockApi();let cycle=0,lineOpen=false,Combat;const damage=[],removed=[],messages=[],prayers=[],venom=[];
   class Instance {
     constructor(){this.entities=[]}setChunk(){}enter(){}leave(){}postLeave(){}destroy(){}isDestroyed(){return false}
-    getBaseX(){return 8192}getBaseY(){return 1600}tile(x,y,z){return new base.core.Location(8192+x,1600+y,z)}add(n){this.entities.push(n)}
+    getBaseX(){return 8192}getBaseY(){return 1600}tile(x,y,z){return new base.core.Location(8192+x,1600+y,z)}add(n){this.entities.push(n)}resolveObject(){return null}
   }
   class Melee {type(){return base.core.CombatType.MELEE}}
   class Ranged {type(){return base.core.CombatType.RANGED}hits(){return ['ranged-hit']}}
   const core={...base.core,TemplatedInstanceArea:Instance,MeleeCombatMethod:Melee,RangedCombatMethod:Ranged,
     PendingHit:class{constructor(n,p,method){this.style=method.type()}},
     NPC:{create:(id,location)=>({id,location,hp:240,registered:false,setOwner(){},setOwnerOnly(){},getHitpoints(){return this.hp},getMaxHitpoints(){return 240},setHitpoints(v){this.hp=v},getLocation(){return this.location},moveTo(v){this.location=v},performAnimation(){},setScriptedMovement(v){this.scripted=v},isRegistered(){return this.registered},getCombat(){return {attack(){}}}})},
-    GameObject:class{constructor(id,tile){this.id=id;this.tile=tile}},ObjectManager:{deregister:o=>removed.push(o)},
+    GameObject:class{constructor(id,tile){this.id=id;this.tile=tile}},ObjectManager:{register(){},deregister:o=>removed.push(o)},
     World:{getProcessCycle:()=>cycle,getAddNPCQueue:()=>[],getRemoveNPCQueue:()=>[]},
     Projectile:class{sendProjectile(){}static createProjectile(){return {sendProjectile(){}}}},
     // The barricade's exact move lands at once here; the real task moves over two ticks.

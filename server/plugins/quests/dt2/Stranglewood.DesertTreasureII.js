@@ -24,11 +24,13 @@ const RUINS_LANDING = [1192, 3404, 0];
 /**
  * rsprox 1703's temple, in tiles of the copy (its map starts at 1176,9808): the player lands by the
  * stairs at both entries ([3027], [3959]); the two guards and Kasonde stand in the room south of the
- * Large doors; back with the key, Kasonde is at the player's side of them ([3959]); and the player's
- * tile in the copies made for the cutscene and the fight ([3974], [3999]).
+ * Large doors, and he steps a tile west beside the first of them, where he stays once he is freed
+ * ([3028], [3055]); back with the key, he is at the player's side of the doors ([3959]); and the
+ * player's tile in the copies made for the cutscene and the fight ([3974], [3999]).
  */
 const TEMPLE_LANDING = [7, 4];
 const TEMPLE_GUARDS = [[12279, 6, 17], [12280, 9, 12]];
+const TEMPLE_KASONDE_TRAPPED_TILE = [8, 17];
 const TEMPLE_KASONDE_TILE = [7, 17];
 const TEMPLE_KASONDE_KEY_TILE = [8, 19];
 const TEMPLE_MEETING = [8, 19];
@@ -155,7 +157,10 @@ module.exports = function createStranglewood(api, ctx) {
       npc.__dt2TempleEnemy = true;
       return npc;
     });
-    if (!npcs.templeKasonde?.isRegistered?.()) npcs.templeKasonde = spawn(KASONDE_TRAPPED, ...TEMPLE_KASONDE_TILE);
+    if (!npcs.templeKasonde?.isRegistered?.()) {
+      const kasonde = npcs.templeKasonde = spawn(KASONDE_TRAPPED, ...TEMPLE_KASONDE_TRAPPED_TILE);
+      nextTicks(p, 1, () => kasonde.getMovementQueue?.()?.walkStep?.(TEMPLE_KASONDE_TILE[0] - TEMPLE_KASONDE_TRAPPED_TILE[0], 0));
+    }
     // rsprox 1703 [3027]: 28 -> 30 -> 32 in one tick.
     setStep(p, 30);
     setStep(p, 32);

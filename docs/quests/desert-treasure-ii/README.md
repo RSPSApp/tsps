@@ -60,20 +60,23 @@ Newest first.
 
 - **fixed** (2026-12-22) Points where the quest could not go on, and saves already there go on too.
   - The Stranglewood temple: the player, both guards and Kasonde stand on the capture's tiles
-    (1703 [3027], [3959], [3999]; its map starts at 1176,9808). One guard stood inside a wall, so
-    the 13 step could not be reached on foot. Kasonde walks in through the Large doors, which open
-    and shut around him ([3974]-[3981]); until his fight is won they are shut to the player.
+    (1703 [3027], [3028], [3959], [3999]; its map starts at 1176,9808). One guard stood inside a
+    wall, so the 13 step could not be reached on foot. Kasonde walks in through the Large doors,
+    which open and shut around him ([3974]-[3981]); until his fight is won they are shut to the
+    player, and on a return to the fight they are its pair without an option ([3999]).
   - Kasonde's hideout: leaving it, or logging out in it, sets 9 only from below 9. A later visit
     took the chapter back to 9.
   - A Strangler serum lost before it was drunk: Kasonde gives another unfinished one, by his
     reclaim talk ("You'll need to make another.", its Destroy text).
-  - Lassar: a key, schematic or icon segment gone before its use is found again where it was
-    ("You might be able to find another within the Lassar Undercity.", their Destroy text), chest and
-    key included for what came out of a chest, and the strange icon is made from new segments. With
-    a full pack they stay on the ground, and each player sees their own. Ketla's own reclaim talk
-    (Wiki update history, 27 March 2024) has no transcript or capture, so she has none.
+  - Lassar: a key or schematic clicked with a full pack stays where it lies, and each player sees
+    their own. Ketla gives back whatever the quest still needs and the player has nowhere: the ten
+    items lying in the city, the third schematic, the icon segments and the strange icon (Wiki, quest
+    page rev 15401542, change of 27 March 2024: "Players in Lassar during the quest can now reclaim
+    lost quest items from Ketla."). No transcript or capture has that talk; its line and box follow
+    her blackstone fragment's, and the fragment keeps its slot.
   - Ghorrock: until the Assassin's talk outside the cell is heard to its end he stays there to be
     talked to, after a relog too; he used to be gone, and the lockpick and the prison's 22 with him.
+    With a full pack he keeps the lockpick and the talk ends there.
     The cell's letter, knife, chisel and lockpick, and the lockpick he gives, are found again where
     they came from ("You might be able to reobtain it nearby.", their Destroy text).
 - **fixed** (2026-12-22) Ghorrock, the asylum: the Duke's room follows the boss's on what the
@@ -140,6 +143,9 @@ Newest first.
   the player in the cell ([9101]-[9104]); and a full pack at completion lost the ring of shadows.
   It is now owed: the Mysterious Bandit keeps his first talk ("Azzanadra offered me a ring...")
   until he hands it over, his lamps leave it a slot, and a full pack ends the chat.
+- **open** (2026-12-22) Four of Lassar's ground items lie on solid scenery and can't be taken from every
+  side ("I can't reach that!"): the blocker schematic from the east, the green key and the idol
+  schematic from the north, the red key from the east. Each can be taken from another side.
 - **open** (2026-12-10, in-game check) Not fixed: the cell escape crosses the door at run speed
   (live walks, two ticks); the ruins cutscene
   stopped after "Ah..." twice with a Strangled and a random event nearby; vault door 49507 answers

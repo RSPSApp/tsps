@@ -1470,6 +1470,7 @@ module.exports = function registerDesertTreasureII(api) {
         if (z === 2 && Math.abs(x - 2912) <= 1 && y >= 6346 && y <= 6350) knockOutInGhorrock(player, this);
       }
       processPursuerChecker(player, cycle);
+      if (owesAssassinsLockpick(player)) spawnSucellusCellAssassin(player, this);
       api.emitCustomEvent("dt2:sucellus-prison-process", { player, area: this, cycle });
       const boss = this.questPlayer.getAttribute(ATTR);
       if (boss?.__dt2Sucellus && boss.getHitpoints?.() > 0 && boss.__dt2SucellusAwake) {
@@ -2535,7 +2536,9 @@ module.exports = function registerDesertTreasureII(api) {
     area.enter(p);
     p.setAttribute(ATTR_STRANGLEWOOD_TEMPLE, area);
     p.moveTo(area.tile(...stranglewood.TEMPLE_LANDING, 0));
-    if ((Number(p.getAttribute(VARDORVIS_PROGRESS)) || 0) >= 13) {
+    const progress = Number(p.getAttribute(VARDORVIS_PROGRESS)) || 0;
+    if (progress === 19) stranglewood.setTempleDoors(area, stranglewood.TEMPLE_DOORS.shut); // back in the fight: its own doors
+    if (progress >= 13) {
       spawnTempleKasonde(p, area);
       return area;
     }
@@ -2773,8 +2776,6 @@ module.exports = function registerDesertTreasureII(api) {
     if (!p.getAttribute(SUCELLUS_DEFEATED)) {
       p.moveTo(restoredSucellusPrisonTile(p, area) ?? area.tile(...SUCELLUS_ESCAPE_TILE));
       api.emitCustomEvent("dt2:sucellus-prison-resume", { player: p, area });
-      // Until he has given the lockpick back, the Assassin is still outside the cell to talk to.
-      if (!p.getAttribute(SUCELLUS_PRISON_PROGRESS)) spawnSucellusCellAssassin(p, area);
       return;
     }
     p.moveTo(area.tile(...SUCELLUS_ARENA_ARRIVAL));
@@ -2823,6 +2824,11 @@ module.exports = function registerDesertTreasureII(api) {
    * nothing else opens the way out, so each is found again where it came from.
    */
   const cellItemLost = (p, item) => !ownsAnywhere(api, p, item);
+  /** The transcript's "Reclaiming the lockpick": beneath the slab again. */
+  function reclaimLockpick(p) {
+    if (p.getInventory().getFreeSlots() < 1) statement(p, "You don't have enough inventory space to do that.");
+    else talk(p, N.ASSASSIN_7, "duke-sucellus-of-the-sixth-legion-reclaiming-the-lockpick");
+  }
   const knifeLost = (p) => !p.getAttribute(SUCELLUS_KNIFE_PASSED) && cellItemLost(p, I.KNIFE_5);
   /** The cell, driven from the wall's op1 as live does (1703, 173119-174224). */
   function cellObjectInteraction(p, visibleId, objectId, tile, progress) {
@@ -2855,7 +2861,7 @@ module.exports = function registerDesertTreasureII(api) {
     if (objectId === 49514 && atCellTile(tile, CELL_BED)) {
       if (progress === 5 && has(p, I.CHISEL_5)) voice("searching-the-bed-with-a-chisel");
       else if (progress === 4 && has(p, I.KNIFE_5)) voice("searching-the-bed-with-a-knife");
-      else if (progress === 6 && cellItemLost(p, I.LOCKPICK_4)) voice("reclaiming-the-lockpick");
+      else if (progress === 6 && cellItemLost(p, I.LOCKPICK_4)) reclaimLockpick(p);
       else return false;
       return true;
     }
@@ -2909,6 +2915,13 @@ module.exports = function registerDesertTreasureII(api) {
         return;
       case "OcR2ZV": // "The assassin gives you a lockpick.": 22 once it is continued (175571-175689).
         if (!p.getAttribute(SUCELLUS_CELL_ESCAPED)) return;
+        if (!has(p, I.LOCKPICK_4) && p.getInventory().getFreeSlots() < 1) {
+          // He keeps it, and 22 waits with it: his talk starts again once there is room.
+          event.handled = true;
+          event.end = true;
+          p.sendMessage("You don't have enough inventory space.");
+          return;
+        }
         box(I.LOCKPICK_4);
         event.after = () => {
           if (!has(p, I.LOCKPICK_4)) p.getInventory().adds(I.LOCKPICK_4, 1);
@@ -3060,10 +3073,15 @@ module.exports = function registerDesertTreasureII(api) {
     return area.tile(checkpoint.x - 2872, checkpoint.y - 6336, checkpoint.z);
   }
 
+  /** Out of the cell, and his talk was left before the lockpick and the 22 that end it: the Assassin waits there to be heard out. */
+  function owesAssassinsLockpick(p) {
+    return Boolean(p.getAttribute(SUCELLUS_CELL_ESCAPED)) && !p.getAttribute(SUCELLUS_DEFEATED) && !p.getAttribute(SUCELLUS_PRISON_COMPLETE)
+      && (Number(p.getAttribute(SUCELLUS_PRISON_PROGRESS)) || 0) < 22;
+  }
   function spawnSucellusCellAssassin(p, area) {
     let owned = spawned.get(p);
     if (!owned) spawned.set(p, owned = {});
-    if (owned.sucellusAssassin?.isRegistered?.() && area.entities.includes(owned.sucellusAssassin)) return owned.sucellusAssassin;
+    if (owned.sucellusAssassin && area.entities.includes(owned.sucellusAssassin)) return owned.sucellusAssassin;
     const npc = api.core.NPC.create(N.ASSASSIN_7, area.tile(48, 39, 2));
     npc.setOwner?.(p);
     npc.setOwnerOnly?.(true);
@@ -5534,8 +5552,7 @@ module.exports = function registerDesertTreasureII(api) {
         // The Assassin's lockpick, lost before it opened the padlocked gate.
         if (objectId === 49514 && atCellTile(sucellusTile, PRISON_BED) && Number(p.getAttribute(SUCELLUS_PRISON_PROGRESS)) === 22
           && cellItemLost(p, I.LOCKPICK_4)) {
-          if (p.getInventory().getFreeSlots() < 1) statement(p, "You don't have enough inventory space to do that.");
-          else talk(p, N.ASSASSIN_7, "duke-sucellus-of-the-sixth-legion-reclaiming-the-lockpick");
+          reclaimLockpick(p);
           return true;
         }
         // 49139 Leave: a fade to the asylum side of the gate, 3039,6432 (1703, 229168-229194).
@@ -6886,6 +6903,9 @@ module.exports = function registerDesertTreasureII(api) {
     if (inChapter(p, "whisperer") && [N.KETLA, N.KETLA_2].includes(npcId)) {
       const state = p.getAttribute(LASSAR) ?? {};
       if (npcId === N.KETLA || npcId === N.KETLA_2) {
+        // Her blackstone fragment, given in its own talk below, keeps a slot: without it there is no Shadow Realm.
+        const fragmentOwed = state.cameTo && (state.ringShown || state.blackstone) && !ownsBlackstoneFragment(p);
+        if (lassarCity.returnLost(p, npcId, () => progressBosses({ player: p, npcId }), fragmentOwed ? 1 : 0)) return;
         if (state.fakeSchematicFound && !state.perfectSchematicGiven && has(p, I.PERFECTED_SHADOW_TORCH_SCHEMATIC_2))
           return talk(p, npcId, "the-whisperer-talking-to-ketla-with-a-schematic-2");
         if (state.strangeIcon && !state.iconPresented) {
@@ -6894,7 +6914,7 @@ module.exports = function registerDesertTreasureII(api) {
         }
         if (state.escapedVision && state.perfectTorchSchematic)
           return talk(p, npcId, "the-whisperer-inspecting-the-totem-in-the-cistern-talking-to-ketla-again");
-        if (state.cameTo && (state.ringShown || state.blackstone) && !ownsBlackstoneFragment(p)) {
+        if (fragmentOwed) {
           return talk(p, npcId, "the-whisperer-talking-to-ketla-with-the-ring-of-visibility-reclaiming-the-blackstone-fragment");
         }
         if (state.cameTo && !state.blackstone && has(p, I.RING_OF_VISIBILITY)) {

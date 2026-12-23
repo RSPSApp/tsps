@@ -407,31 +407,7 @@ module.exports = function registerLassar(api, ctx) {
       }
     }
   }
-  /**
-   * A key, schematic or icon segment gone before its use is found again: "You might be able to find another within the
-   * Lassar Undercity." (their Destroy text). A ground item goes back to its tiles; what came out of a chest is behind
-   * its lock again, key and all; and the strange icon ("You'll need to make another.") is made from new segments.
-   */
-  function restoreLost(p, state) {
-    const lost = (id) => !has(p, id) && !ownsAnywhere(api, p, id);
-    const patch = {};
-    const red = { redKeyUsed: false, iconSegment1: false }, green = { greenKeyUsed: false, iconSegment2: false };
-    if (state.strangeIcon) {
-      if (!state.iconUsed && lost(I.STRANGE_ICON_2)) Object.assign(patch, { strangeIcon: false }, red, green);
-    } else {
-      if (state.redKeyUsed && lost(I.ICON_SEGMENT)) Object.assign(patch, red);
-      if (state.greenKeyUsed && lost(I.ICON_SEGMENT_2)) Object.assign(patch, green);
-    }
-    if (state.fakeSchematicFound && !state.perfectSchematicGiven && lost(I.PERFECTED_SHADOW_TORCH_SCHEMATIC_2)) patch.fakeSchematicFound = false;
-    for (const entry of GROUND) {
-      const id = entry.item();
-      if (!state.taken?.[id] || (patch[entry.spent] ?? state[entry.spent]) || !lost(id)) continue;
-      patch[entry.flag] = false;
-      patch.taken = { ...(patch.taken ?? state.taken), [id]: false };
-    }
-    return Object.keys(patch).length ? update(p, patch) : state;
-  }
-  /** "ground-items:taken": the item is in the pack, whichever way it was picked up. */
+  /** "ground-items:taken": the item is in the pack. A take refused for want of room never gets here, so it stays lying. */
   function pickUp(event) {
     const { player: p, itemId: groundItemId, groundItem: taken } = event;
     if (!p || !inChapter(p)) return;
@@ -447,6 +423,45 @@ module.exports = function registerLassar(api, ctx) {
       const twin = groundItem(p, groundItemId, x, y);
       if (twin) manager.deregister?.(twin);
     }
+  }
+
+  // ---- What Ketla gives back -------------------------------------------------------------------
+  /** The quest items the player has had, still needs and has nowhere. */
+  function lostItems(p, state) {
+    const had = [
+      ...GROUND.map((entry) => [entry.item(), state.taken?.[entry.item()] && !state[entry.spent]]),
+      [I.PERFECTED_SHADOW_TORCH_SCHEMATIC_2, state.fakeSchematicFound && !state.perfectSchematicGiven],
+      [I.ICON_SEGMENT, state.iconSegment1 && !state.strangeIcon],
+      [I.ICON_SEGMENT_2, state.iconSegment2 && !state.strangeIcon],
+      [I.STRANGE_ICON_2, state.strangeIcon && !state.iconUsed],
+    ];
+    return had.filter(([itemId, needed]) => needed && !ownsAnywhere(api, p, itemId)).map(([itemId]) => itemId);
+  }
+  /**
+   * Wiki (Desert Treasure II, rev 15401542, change of 27 March 2024): "Players in Lassar during the quest
+   * can now reclaim lost quest items from Ketla." No transcript or recording has that talk: her line and
+   * the box are the ones she gives a lost blackstone fragment with. The items are in the pack before she
+   * speaks, so walking away loses nothing; `then` is her usual talk, and `reserved` the slots it needs.
+   */
+  function returnLost(p, npcId, then, reserved = 0) {
+    const state = stateOf(p);
+    if (!state.cameTo) return false;
+    const lost = lostItems(p, state);
+    if (!lost.length) return false;
+    const given = lost.slice(0, Math.max(0, freeSlots(p) - reserved));
+    if (!given.length) {
+      if (freeSlots(p) < 1) p.sendMessage("You don't have enough inventory space.");
+      return false;
+    }
+    const { DialogueChainBuilder, NpcDialogue, ItemStatementDialogue, ActionDialogue, ItemDefinition } = core;
+    const chain = new DialogueChainBuilder().add(new NpcDialogue(0, npcId, "You will need this."));
+    given.forEach((itemId, index) => {
+      p.getInventory().adds(itemId, 1);
+      chain.add(new ItemStatementDialogue(index + 1, itemId, `Ketla gives you the ${ItemDefinition.forId(itemId).getName().toLowerCase()}.`));
+    });
+    chain.add(new ActionDialogue(given.length + 1, { execute() { p.getDialogueManager().reset(); then(); } }));
+    p.getDialogueManager().startDialogues(chain);
+    return true;
   }
 
   // ---- Tentacle barriers ----------------------------------------------------------------------
@@ -989,11 +1004,10 @@ module.exports = function registerLassar(api, ctx) {
     if (!p) return;
     if (postKillHud.has(p) && !inLassar(here(p))) closePostKillHud(p);
     if (!inChapter(p)) return;
-    let state = stateOf(p);
+    const state = stateOf(p);
     if (!state.entered) return;
     const position = here(p);
     if (!inLassar(position)) { clearShadowNpcs(p); return; }
-    state = restoreLost(p, state);
     syncGroundItems(p, state);
     syncScene(p, state);
     processCathedral(p, state, position);
@@ -1245,7 +1259,7 @@ module.exports = function registerLassar(api, ctx) {
   api.onPlayerLogout?.(onLogout);
 
   return {
-    handleObject, handleItemAction, handleItemOnObject, handleItemOnItem, process, syncScene, clearLocs,
+    returnLost, handleObject, handleItemAction, handleItemOnObject, handleItemOnItem, process, syncScene, clearLocs,
     // for tests
     PUDDLES, BARRIERS, GROUND, SLOTS, workbenchItems, questEligible, questKill, dialogueAction, dialogueLine, dialogueCondition,
     doorToggle, pickUp, blockRing, onTick,

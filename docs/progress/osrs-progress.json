@@ -22339,7 +22339,7 @@
               "loc:6911",
               "loc:6916"
             ],
-            "verifiedCommit": "3c377dddadb831db013388d2802edcfbe55185d8",
+            "verifiedCommit": "6970b3fc80826576ae7f9c6dc39af096c86abb5d",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "wikiConflicts": [],
             "captureRequest": {
@@ -22537,7 +22537,8 @@
                   "On main: with the goblin symbol book (interface 183) open, spell and worn-jewellery teleports are refused (\"You cannot do that right now.\") while a tablet closes the book and loses its last line (live closes the book, teleports and says the line on landing in all 8 recordings that show it, such as 30e858e7 t3203-t3207 and d00b6958 t719-t722).",
                   "The tunnel's darkness overlay is not drawn, and the fades do not follow the light carried.",
                   "How the dismissed Sigmund leaves varies between recordings; ours always stops at the door.",
-                  "Wrong turns in the tunnel, a full inventory at the chest or crate, the brooch for a mining helmet: no public recording."
+                  "Wrong turns in the tunnel, a full inventory at the chest or crate, the brooch for a mining helmet: no public recording.",
+                  "Taking a lost symbol book again before it is read is our choice: no public recording found."
                 ]
               },
               {

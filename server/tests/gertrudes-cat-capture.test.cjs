@@ -318,14 +318,17 @@ test('milk and the seasoned sardine: the reach, then the stage, the item and her
   f.step(2);
   assert.equal(f.p.getInventory().getAmount(I().BUCKET_OF_MILK), 1);
   assert.equal(quest.getStage(f.p), 3);
-  // The sardine, seasoned with the Wiki's words.
+  // The sardine, seasoned as its box is continued.
   f.give(I().RAW_SARDINE); f.give(I().DOOGLE_LEAVES);
   const s = f.tick();
   await f.send({ type: 'inventory_use_on', slot: f.slot(I().DOOGLE_LEAVES), itemId: I().DOOGLE_LEAVES,
     target: { kind: 'inventory', slot: f.slot(I().RAW_SARDINE), itemId: I().RAW_SARDINE } });
   f.step();
+  assert.equal(f.dialogueText(), 'You rub the doogle leaves over the sardine.');
+  await f.cont();
+  f.step();
   assert.equal(f.p.getInventory().getAmount(I().SEASONED_SARDINE), 1);
-  assert.ok(f.since(s).some((e) => e[1] === 'sendMessage' && e[2] === 'You rub the doogle leaves all over the sardines.'));
+  assert.ok(f.since(s).some((e) => e[1] === 'sendMessage' && e[2] === 'Nothing interesting happens.'));
   await f.useOn(I().SEASONED_SARDINE, fluffs);
   f.step(2);
   assert.equal(quest.getStage(f.p), 4);

@@ -53,6 +53,13 @@ wording the Wiki leaves out.
   follow, as that page says, and speaks with its own head. Ours: with another pet or a quest's companion (Zanik) following it stays carried.
 - **Milk and sardine (ticks 449-480):** `human_pickupfloor`, the item goes, and a tick later the
   stage moves (and the empty bucket comes back) with Fluffs' "Mew!" overhead. No chat message.
+- **Seasoning the sardine:** doogle leaves on a raw sardine is the message box "You rub the doogle leaves
+  over the sardine." Both items stay until it is continued; then the leaves go, the seasoned sardine takes
+  the raw one's slot and the chat says "Nothing interesting happens." (rsprox.com, normal worlds, revision
+  243: `d1e95306cf6a48ca9716ec84bde90087` ticks 379-386 and `b3ad9e0e3b004712aa75126a9c0300e8` ticks
+  1310-1317). The transcript page's "all over the sardines" is not what live sends. Inferred: a box closed
+  any other way changes nothing, and the sardine used on the leaves does the same. Live also has the `busy`
+  varbit (12393) on while the box is up, until it is continued; it is not sent here.
 - **Dropping the kitten (ticks 606-615):** "You place the kitten on the floor.", BUSY, the kitten
   (`lostkitten`) appears on the player's tile and mews a tick later, 6 ticks on the message box
   "The kitten has run off!", and it is gone 2 ticks after the box. It is found in its crate again.

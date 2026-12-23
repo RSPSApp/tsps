@@ -99,6 +99,8 @@ const DOOR_RETRIES = 3;
 // A transport lands within this of where the route says (boats and stairs place loosely).
 const TRANSPORT_ARRIVE_REACH = 2;
 const TRANSPORT_WAIT_TICKS = 30;
+// The warning screen (cws_warning_13) over the hole into the Lumbridge Swamp Caves, where insects bite a player without a light to death.
+const DARK_CAVE_WARNING = 13;
 // A travel leg is walked this many path tiles a click (inside the route finder's window).
 const WALK_STEP = 30;
 const WALK_STEP_TICKS = 40;
@@ -529,6 +531,17 @@ class PlayerActions {
     }
   }
 
+  /**
+   * Whether walkTo answers Yes to this warning screen by itself: not on a way from outside the Wilderness into it, nor into the dark
+   * swamp caves without a lit light (an item carried or worn that can be extinguished).
+   */
+  _agreesTo({ warning }, from, arrive) {
+    const { read, queries } = this.sdk.client;
+    if (queries.wildernessLevelAt(arrive.x, arrive.y) > 0 && queries.wildernessLevelAt(from.x, from.y) === 0) return false;
+    if (warning !== DARK_CAVE_WARNING) return true;
+    return [...read.getInventory(), ...read.getEquipment()].some((item) => this._hasOption(item, "Extinguish"));
+  }
+
   /** Click a planned transport and wait to land near where it goes. */
   async _takeTransport({ transport, arrive }, deadline, { stopOnQuestion = false } = {}) {
     // A short hop (a door, a wall) lands on its one tile; longer rides (boats, stairs) land loosely.
@@ -542,12 +555,11 @@ class PlayerActions {
     for (let click = 0; click < 2; click++) {
       const clicked = this.sdk.client.actions.clickTransport(transport);
       if (clicked.error) return fail("blocked", clicked.error);
-      // A warning screen (Shantay Pass's desert) holds the click until it is answered. A way into the Wilderness is not agreed to here:
-      // the screen is closed as before, and a script that means to go answers it (answerWarning).
-      const { queries } = this.sdk.client;
-      const asks = () => queries.getWarning?.()?.question === true;
+      // A warning screen (Shantay Pass's desert) holds the click until it is answered. One this walk does not agree to is closed as before,
+      // and a script that means to go answers it (answerWarning).
+      const asks = () => this.sdk.client.queries.getWarning?.()?.question === true;
       await this._waitUntil(() => landed() || !!this.sdk.client.read.getDialog() || asks(), ride);
-      if (asks() && !(queries.wildernessLevelAt(arrive.x, arrive.y) > 0 && queries.wildernessLevelAt(from.x, from.y) === 0)) {
+      if (asks() && this._agreesTo(this.sdk.client.queries.getWarning(), from, arrive)) {
         await this.sdk.client.actions.answerWarning(true);
         await this._waitUntil(() => landed() || !!this.sdk.client.read.getDialog(), ride);
       }

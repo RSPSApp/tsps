@@ -49,3 +49,31 @@ test("a script reads the open warning and answers it: No stays, Yes goes through
   assert.equal(result.stayed, 3117);
   assert.equal(result.yes.success, true, JSON.stringify(result.yes));
 });
+
+// The Lumbridge Swamp Caves are dark: insects bite a player without a light to death. Their hole warns only a player without a tinderbox.
+const SWAMP_HOLE = [3169, 3173, 0];
+const CAVE = { x: 3167, y: 9573 };
+const intoTheCave = async (t, inventory) => {
+  const bot = await scenario(t, { at: SWAMP_HOLE, inventory });
+  bot.player.setAttribute("lumbridge-swamp-caves:roped", true); // the rope is tied
+  bot.player.getPacketSender().sendVarbit(279, 1);
+  const { result } = await bot.run(async (sdk) => {
+    const walked = await sdk.client.actions.walkTo(CAVE.x, CAVE.y, 2, { timeoutTicks: 60 });
+    return { walked, at: sdk.client.read.getPlayer(), warning: sdk.client.queries.getWarning() };
+  }, { maxTicks: 200 });
+  return result;
+};
+
+test("walkTo does not go into the dark swamp caves without a light", async (t) => {
+  const result = await intoTheCave(t, []);
+  assert.equal(result.walked.success, false, JSON.stringify(result.walked).slice(0, 400));
+  assert.ok(result.at.y < 6400, `in the cave at ${result.at.x},${result.at.y}`);
+  assert.equal(result.warning, null, "the screen is closed");
+});
+
+test("an unlit light does not count, a lit one does", async (t) => {
+  assert.equal((await intoTheCave(t, ["Unlit torch"])).walked.success, false);
+  const lit = await intoTheCave(t, ["Lit torch"]);
+  assert.equal(lit.walked.success, true, JSON.stringify(lit.walked).slice(0, 400));
+  assert.ok(lit.at.y > 6400);
+});

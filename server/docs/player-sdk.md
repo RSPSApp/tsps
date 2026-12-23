@@ -165,8 +165,8 @@ transport that asks a question (a boat's fare) stops the walk with `dialogue`: a
 call `walkTo` again. A door or gate whose click asks one (Femi at the Tree Gnome Stronghold's gate) does the same
 only with `walkTo(..., { stopOnQuestion: true })`, which also clicks through what is said before a question; without it
 the walk closes the question and goes another way, as it always has. A warning screen (Shantay Pass, a dark cellar) is
-answered Yes on the way, except one that leads from outside the Wilderness into it: that one is closed, and a script that
-means to go reads it with `queries.getWarning()` and answers it with `answerWarning()`.
+answered Yes on the way, except one that leads from outside the Wilderness into it, and the one into the dark Lumbridge
+Swamp Caves without a lit light: those are closed, and a script that means to go reads it with `queries.getWarning()` and answers it with `answerWarning()`.
 
 This is rs-sdk's whole `PlayerActions` set. Only its connection methods are left out, since
 there is no connection to manage. `bot` is open-ended: methods and modules are added

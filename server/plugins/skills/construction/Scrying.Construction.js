@@ -1,6 +1,8 @@
 "use strict";
 
-const { api, CountdownTask, DialogueChainBuilder, StatementDialogue, ActionDialogue, Location, TaskManager, World } = require("./Core.Construction");
+const { api, CountdownTask, DialogueChainBuilder, StatementDialogue, ActionDialogue, Location, TaskManager, Wilderness, World } = require("./Core.Construction");
+const { closeSideTabs, reopenSideTabs } = require("../../quests/QuestScenes");
+const { lockViews } = require("../../world/ViewLock");
 const Ids = require("./Ids.Construction");
 const Estate = require("./Estate.Construction");
 const House = require("./House.Construction");
@@ -27,7 +29,7 @@ const VIEW_TILES = new Map([
 ]);
 
 /** player -> where to put them back */
-const scrying = new WeakMap();
+const scrying = new Map();
 
 function poolAt(event) {
   const house = House.houseFor(event.player);
@@ -89,9 +91,16 @@ function scry(event) {
   return true;
 }
 
-/** Views `destination` as `name` ("You view <name>..."), then brings the player back. */
+/**
+ * Views `destination` as `name` ("You view <name>..."), then brings the player back. For the view the side tabs close
+ * (rsprox 230/02901 tick 552), the server takes nothing but Continue, talking and logging out, and nobody can target the
+ * player. A destination in the Wilderness only says how many players are there (Wiki: Scrying pool, Portal nexus).
+ */
 function look(player, house, name, destination, entrance = false) {
   if (House.houseFor(player) !== house || house.buildingMode) return;
+  // A teleport or a death holds the player already, and lets go of them during the view.
+  if (player.isTeleportingReturn() || player.getHitpoints() <= 0) return;
+  if (Wilderness.isInLocation(destination)) return player.sendMessage(adventurers(player, destination));
   const at = player.getLocation();
   const position = house.getRoomPositionAt({ x: at.getX(), y: at.getY(), z: at.getZ() });
   const corner = house.roomCorner(position);
@@ -100,32 +109,46 @@ function look(player, house, name, destination, entrance = false) {
   scrying.set(player, back);
   house.exitHouse(player, tile.clone());
   player.getMovementQueue().setBlockMovement(true).reset();
+  player.setUntargetable(true);
+  closeSideTabs(player);
   player.getPacketSender().sendSubInterface(OVERLAY_ATMOSPHERE_UID, OVERLAY, 1);
   player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(
     new StatementDialogue(0, `You view ${name}...`),
     new ActionDialogue(1, { execute: () => comeBack(player, true) }),
   ));
-  TaskManager.submit(new CountdownTask(player, LOOK_TICKS, () => comeBack(player)));
+  TaskManager.submit(new CountdownTask(player, LOOK_TICKS, () => {
+    if (scrying.get(player) === back) comeBack(player);
+  }));
+}
+
+/** The view is over, wherever the player goes from it: nothing of it stays on them. */
+function letGo(player) {
+  player.getMovementQueue().setBlockMovement(false);
+  player.setUntargetable(false);
+  player.getPacketSender().closeSubInterface(OVERLAY_ATMOSPHERE_UID);
+  player.getPacketSender().sendInterfaceRemoval();
+  reopenSideTabs(player);
 }
 
 /**
- * Back to the pool: the owner's own house loads again; a guest visits the owner again if they can.
+ * Back to the pool: the owner's own house loads again; a guest visits the owner again if they can. One moved from the
+ * viewed tile by something else stays where they were put.
  * Continuing the view first says how many players are there.
  */
 function comeBack(player, continued = false) {
   const back = scrying.get(player);
   if (!back || !player.isRegistered()) return;
   scrying.delete(player);
+  if (!player.getLocation().equals(back.tile)) return letGo(player);
   if (continued) player.sendMessage(adventurers(player, back.tile));
-  player.getMovementQueue().setBlockMovement(false);
-  player.getPacketSender().closeSubInterface(OVERLAY_ATMOSPHERE_UID);
-  player.getPacketSender().sendInterfaceRemoval();
+  letGo(player);
   if (back.own) House.enterHouse(player, false);
   else House.visitHouse(player, back.owner, back.houseLocation);
   const house = House.houseFor(player);
   if (!house) return player.moveTo(back.exit);
   TaskManager.submit(new CountdownTask(player, 1, () => {
-    if (House.houseFor(player) !== house) return;
+    const now = player.getLocation();
+    if (House.houseFor(player) !== house || !house.getRoomPositionAt({ x: now.getX(), y: now.getY(), z: now.getZ() })) return;
     if (back.entrance) return player.moveTo(house.getEntryLocation());
     if (!house.getRoom(back.position)) return;
     const corner = house.roomCorner(back.position);
@@ -133,17 +156,40 @@ function comeBack(player, continued = false) {
   }));
 }
 
-/** onPlayerLogout mid-scry: they log back in at the house's entrance. */
+/** A logout, a lost connection or a server stop mid-scry: they are at the house's entrance. */
 function loggedOut({ player }) {
   const back = scrying.get(player);
   if (!back) return;
   scrying.delete(player);
   player.moveTo(back.exit);
+  letGo(player);
+}
+
+/** Poison can kill mid-scry: they die in the house they look from (or at its portal), by its rules. */
+function dying({ player }) {
+  comeBack(player);
+}
+
+/** Moved from the viewed tile by something else (staff): the view ends and they stay where they were put. */
+function processView({ player }) {
+  const back = scrying.get(player);
+  if (!back || player.getLocation().equals(back.tile)) return;
+  scrying.delete(player);
+  letGo(player);
+}
+
+function shutdown() {
+  for (const player of [...scrying.keys()]) loggedOut({ player });
 }
 
 function attachScrying(api) {
   api.onObjectInteraction("Scrying pool", { Scry: scry });
   api.onPlayerLogout(loggedOut);
+  api.onPlayerDisconnect(loggedOut);
+  api.onPlayerBeforeDeath(dying);
+  api.onPlayerProcess(processView);
+  api.onServerShutdown(shutdown);
+  lockViews(api, (player) => scrying.has(player));
 }
 
 Object.assign(module.exports, { attachScrying, look, viewName, viewTile, adventurers, entranceName });

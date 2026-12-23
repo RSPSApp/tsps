@@ -7,6 +7,7 @@ const { before, test } = require("node:test");
 const { Server } = require("../dist/Server");
 Server.installProductionPathResolver();
 const { PluginManager } = require("../dist/plugins/PluginManager");
+const { Location } = require("../dist/game/model/Location");
 const questsPlugin = require("../plugins/quests/Quests.plugin.js");
 
 const loginHooks = [];
@@ -81,6 +82,7 @@ function recordingPlayer(bot) {
       reads.push(String(key));
       if (key === "isPlayerBot") return () => bot;
       if (key === "getUsername") return () => (bot ? "DevBot1" : "Admin");
+      if (key === "getLocation") return () => new Location(3222, 3218, 0);
       if (key === "getPacketSender") return () => new Proxy({}, { get: () => () => undefined });
       return () => undefined;
     },

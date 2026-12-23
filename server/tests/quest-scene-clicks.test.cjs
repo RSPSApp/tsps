@@ -325,6 +325,18 @@ test("The Ribbiting Tale: no click closes the box while Marcellus checks the dun
   }
 });
 
+test("Temple of the Eye, the arrival: a move out leaves nothing of the scene on the player", async (t) => {
+  const PORTAL_OPEN = 95, scene = SCENES.find((entry) => entry.key === "temple_of_the_eye");
+  for (const [when, reached] of [["before its first line", (f) => blocked(f)], ["at a line", (f) => blocked(f) && !!h.shown(f)?.text]]) {
+    const f = await begin(t, scene);
+    for (let i = 0; i < 200 && !(h.stage(f) === PORTAL_OPEN && reached(f)); i++) await step(f, scene);
+    assert.equal(h.stage(f), PORTAL_OPEN);
+    WAYS_OUT["a move out"](f);
+    h.ticks(f, AFTER_TICKS);
+    await isFree(f, when);
+  }
+});
+
 test("Temple of the Eye: a first death in the incantation stays in Death's Office", async (t) => {
   const scene = SCENES.find((entry) => entry.key === "temple_of_the_eye");
   const f = await begin(t, { ...scene, items: ["PAPYRUS", "PAPYRUS", "PAPYRUS", "PAPYRUS"] });

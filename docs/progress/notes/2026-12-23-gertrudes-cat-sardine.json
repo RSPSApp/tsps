@@ -1,0 +1,7 @@
+{
+  "item": "Quests/Gertrude's Cat",
+  "note": "2026-12-23, branch fix/gertrudes-cat-sardine-rsprox-parity: rubbing doogle leaves on a raw sardine opens the message box \"You rub the doogle leaves over the sardine.\"; as it is continued the leaves go, the seasoned sardine takes the raw one's slot and the chat says \"Nothing interesting happens.\", as both rsprox.com recordings of it have (revision 243, normal worlds; docs/quests/gertrudes-cat/README.md). It was a chat line in other words, and the items changed at once. That a box closed another way changes nothing is inferred. Verified by server/tests/gertrudes-cat-sardine.test.cjs. Task statuses unchanged. Not tried in a live client.",
+  "implementedIn": [
+    "server/tests/gertrudes-cat-sardine.test.cjs"
+  ]
+}

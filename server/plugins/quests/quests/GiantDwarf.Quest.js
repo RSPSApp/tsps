@@ -118,6 +118,8 @@ module.exports = function registerGiantDwarfQuest(api) {
   const LIGHT_AGAIN_VARIANT =
     "clothes-fit-for-a-king-attempting-to-light-the-spinning-machine-after-it-is-already-lit";
   const WEARING_CLOTHES_VARIANT = "clothes-fit-for-a-king-wearing-the-clothes";
+const CLOTHES_PICKUP_VARIANT = "clothes-fit-for-a-king-attempting-to-pick-up-exquisite-clothes-when-you-already-have-some";
+const AXE_PICKUP_VARIANT = "an-axe-fit-for-a-king-talking-to-santiri-again-trying-to-pick-up-the-axe-while-already-having-one";
   const SARO_FIRST_VARIANT = "boots-fit-for-a-king-talking-to-saro";
   const SARO_AGAIN_VARIANT = "boots-fit-for-a-king-talking-to-saro-again";
   const DROMUND_FIRST_VARIANT = "boots-fit-for-a-king-talking-to-dromund";
@@ -1212,7 +1214,7 @@ module.exports = function registerGiantDwarfQuest(api) {
     }
     if (npcId === THURGO_NPC_ID && text.startsWith("I did find something washed up on the beach.")) {
       if (lostRepairedAxe(player)) {
-        // The OSRS Wiki's Dwarven battleaxe page: Thurgo supplies another axe if lost, but the three sapphires
+        // The OSRS Wiki's "The Giant Dwarf" page: Thurgo supplies another axe if lost, but the three sapphires
         // have to be set again. Even after a full restoration it is the sharpened axe he gives back.
         player.getInventory().adds(AXE_SHARPENED_ITEM, 1);
       }
@@ -2121,11 +2123,23 @@ module.exports = function registerGiantDwarfQuest(api) {
   }
 
   // ==========================================================================
-  // Ground items (the boots)
+  // Ground items (the boots, and a second set of clothes or a second axe)
   // ==========================================================================
 
   function handleGroundItemPickup(event) {
     const { player, groundItemId } = event;
+    // The OSRS Wiki's transcript of The Giant Dwarf has both refusals: the clothes (Exquisite clothes are not taken
+    // again while a set is carried) and the axe (any of the four, while one is carried).
+    if (groundItemId === CLOTHES_ITEM && hasItem(player, CLOTHES_ITEM)) {
+      event.handled = true;
+      startTranscript(api, player, VERMUNDI_NPC_ID, PAGE, CLOTHES_PICKUP_VARIANT);
+      return;
+    }
+    if (AXE_ITEM_IDS.has(groundItemId) && [...AXE_ITEM_IDS].some((id) => hasItem(player, id))) {
+      event.handled = true;
+      startTranscript(api, player, SANTIRI_NPC_ID, PAGE, AXE_PICKUP_VARIANT);
+      return;
+    }
     if (groundItemId !== LEFT_BOOT_ITEM && groundItemId !== RIGHT_BOOT_ITEM) return;
     // The cat guards only the boot on its table; one dropped elsewhere is an ordinary pickup.
     const at = event.location;

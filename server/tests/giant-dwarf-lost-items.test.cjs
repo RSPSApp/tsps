@@ -1,7 +1,7 @@
 // Run after `yarn build`: node --test tests/giant-dwarf-lost-items.test.cjs
 // The Giant Dwarf's quest items can be lost (dropped, destroyed, left on a grave). Real client packets through the
 // shared harness, real dialogue and real inventory. The OSRS Wiki's Exquisite clothes page: "If they are lost, they can
-// be obtained from Vermundi for 200 coins." Its Dwarven battleaxe page: "Thurgo will supply you with another axe if
+// be obtained from Vermundi for 200 coins." The Giant Dwarf page: "Thurgo will supply you with another axe if
 // lost, but it will require three sapphires to be added again."
 const assert = require("node:assert/strict");
 const { before, after, test } = require("node:test");
@@ -123,4 +123,49 @@ test("the rusty axe lost: Santiri gives another, and the journal follows what is
   await santiri(f);
   assert.equal(count(f, AXE_RUSTY), 1);
   assert.doesNotMatch(open(f), /original axe/);
+});
+
+
+// The transcript's two refusals, played by a real ground click (a second set of clothes, a second axe).
+const CLOTHES_REFUSAL = "You're not sure what those clothes are for, but you don't need them.";
+const AXE_REFUSAL = "You already have King Alvis' axe.";
+
+async function takeFromGround(t, f, itemId) {
+  const at = f.player.getLocation();
+  const pile = h.core.ItemOnGroundManager.registers(f.player, new h.core.Item(itemId, 1));
+  t.after(() => { if (!pile.isPendingRemoval()) h.core.ItemOnGroundManager.deregister(pile); });
+  f.messages.length = 0;
+  await f.connection.dispatch([{ type: "ground_item_action", itemId, x: at.getX(), y: at.getY(), option: "Take" }]);
+  h.ticks(f, 4);
+  return pile;
+}
+const said = (f, text) => f.messages.some((message) => message.text.includes(text));
+
+test("a second set of clothes is not picked up while a set is carried; a player with none takes his own", async (t) => {
+  const carried = actor(t, { attributes: { clothes: 5, machine: 2 }, items: [CLOTHES], at: [2883, 10188, 0] });
+  const pile = await takeFromGround(t, carried, CLOTHES);
+  assert.equal(count(carried, CLOTHES), 1);
+  assert.equal(pile.isPendingRemoval(), false, "the set stays on the ground");
+  assert.equal(said(carried, CLOTHES_REFUSAL), true);
+  const none = actor(t, { attributes: { clothes: 5, machine: 2 }, at: [2883, 10188, 0] });
+  await takeFromGround(t, none, CLOTHES);
+  assert.equal(count(none, CLOTHES), 1);
+  assert.equal(said(none, CLOTHES_REFUSAL), false);
+});
+
+for (const [name, carriedId] of [["rusty", AXE_RUSTY], ["sharpened", AXE_SHARP], ["with sapphires", AXE_SAPPHIRES], ["restored", AXE_RESTORED]]) {
+  test(`a second axe is not picked up while the ${name} axe is carried; a player with none takes his own`, async (t) => {
+    const carried = actor(t, { attributes: { "axe-started": true }, items: [carriedId], at: [2845, 10208, 0] });
+    const pile = await takeFromGround(t, carried, carriedId === AXE_SHARP ? AXE_RUSTY : AXE_SHARP);
+    assert.equal([AXE_RUSTY, AXE_SHARP, AXE_SAPPHIRES, AXE_RESTORED].reduce((sum, id) => sum + count(carried, id), 0), 1, "still one axe");
+    assert.equal(pile.isPendingRemoval(), false, "the axe stays on the ground");
+    assert.equal(said(carried, AXE_REFUSAL), true);
+  });
+}
+
+test("a player with no axe picks up his own axe from the ground", async (t) => {
+  const none = actor(t, { attributes: { "axe-started": true }, at: [2845, 10208, 0] });
+  await takeFromGround(t, none, AXE_SHARP);
+  assert.equal(count(none, AXE_SHARP), 1);
+  assert.equal(said(none, AXE_REFUSAL), false);
 });

@@ -1,0 +1,7 @@
+{
+  "item": "Quests/Hazeel Cult",
+  "note": "2026-12-23, branch fix/hazeel-cult-rsprox-parity: Butler Jones is in Ceril's room and a refused Clivet in the hideout, each walking about the tiles public rsprox.com recordings on normal worlds have them on (27244c3571ca431f87a34e7dd54baf61 ticks 6034-6229 and five more; the starting tile is inferred), and the arrest's last fade sends Jones's two varbits (tick 6417). Verified by server/tests/hazeel-cult-places.test.cjs. Task statuses are unchanged.",
+  "implementedIn": [
+    "server/tests/hazeel-cult-places.test.cjs"
+  ]
+}

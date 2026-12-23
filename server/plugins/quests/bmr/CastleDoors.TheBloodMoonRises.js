@@ -187,9 +187,9 @@ module.exports = function castleDoors(I) {
     // the way up is not recorded
     [[R.EAST_STAIR_GROUND, 1, "Climb-up", 61602, 2363, 7369, [2363, 7368], 4],
       [R.EAST_STAIR_FIRST, 2, "Climb-down", 61604, 2459, 7371, [2459, 7370], 4]],
-    // The passage behind the bookcase in Ivan's room.
+    // The passage behind the bookcase in Ivan's room; the way back is not recorded.
     [[R.IVAN_ROOM, 2, "Enter", 61615, 2455, 7386, [2454, 7387], null],
-      [R.SECRET_ROOM, 2, null, null, null, null, [2434, 7419], 3]],
+      [R.SECRET_ROOM, 2, "Enter", 61619, 2433, 7420, [2434, 7419], 3]],
     // The portals: not recorded. The way back from the guest storeroom is its gibbous moon door: the cache has no
     // portal at 2515, 7396, where Quest Helper marks one.
     [[R.ORNATE_KNIFE, 2, "Enter", 61771, 2450, 7372, [2450, 7371], null],

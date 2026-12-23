@@ -127,6 +127,13 @@ test("the talk after the gathering fight can be taken up again, there and throug
   assert.equal(varbit(f), 156);
   await h.talk(f, own(f, VELIAF));
   await h.choose(f, "Yes.");
+  assert.match(h.shown(f)?.text ?? "", /What are you doing\?/);
+  await h.continueLine(f);
+  f.player.getPacketSender().sendInterfaceRemoval(); // what a walk click does; nobody stands here to ask
+  assert.equal(h.shown(f), null);
+  h.PM.emitPlayerProcess({ player: f.player });
+  h.tick(f);
+  assert.match(h.shown(f)?.text ?? "", /What are you doing\?/, "it opens again by itself");
   for (let i = 0; i < 80 && varbit(f) !== 158; i++) h.shown(f) ? await h.continueLine(f) : h.tick(f);
   assert.equal(varbit(f), 158, "the talk ends in the castle");
   assert.equal(at(f), "2846,7391,0");

@@ -70,11 +70,16 @@ test("the palace's supply table is left alone until Sugadinti sends the player t
   assert.equal(h.shown(early)?.text, "There are various supplies on the table, but you leave them as you don't need them right now.");
   assert.notEqual(open(early), SHOP);
 
-  const f = h.actor(t, { at: [3160, 7834, 1], stage: 70 });
-  h.ticks(f, 2);
-  await click(f, TABLE);
-  assert.equal(open(f), SHOP);
-  assert.equal(shopRow(f), SHOP_ROW);
+  for (const [name, state] of [
+    ["her last line is said, the siege has not begun", { stage: 60, attributes: { [`${Q}preparations`]: { sugadintiReady: true } } }],
+    ["during the siege", { stage: 70 }],
+  ]) {
+    const f = h.actor(t, { at: [3160, 7834, 1], ...state });
+    h.ticks(f, 2);
+    await click(f, TABLE);
+    assert.equal(open(f), SHOP, name);
+    assert.equal(shopRow(f), SHOP_ROW, name);
+  }
 });
 
 test("the hall's defenders start with a hammer and 40 healing potions, and the rest are taken as it falls", (t) => {

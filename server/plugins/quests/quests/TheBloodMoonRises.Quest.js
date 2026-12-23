@@ -1519,14 +1519,15 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
 
   /**
    * The palace kitchen's table (rsprox 4288): "You should collect some supplies from the kitchen if needed" is
-   * Sugadinti's last line before the siege, and until then it only says so (ticks 21665, 21812, 22619, 22940; the shop
-   * at 22983 and, during the siege, 24589, 24998 and 25457).
+   * Sugadinti's last line before the siege, and until then it only says so (ticks 21665, 21812, 22619, 22940). The shop
+   * opens after that talk (22983) and during the siege (24589, 24998 and 25457).
    */
   function handleSupplyTable(event) {
     const player = event?.player;
     if (!player || event.objectId !== SUPPLY_TABLE) return false;
     event.handled = true;
-    if (stage(player) === STAGE.SIEGE) { openVampyriumSupplies(player); return true; }
+    const sent = stage(player) === STAGE.PREPARATIONS && player.getAttribute(PREP_ATTRIBUTE)?.sugadintiReady;
+    if (sent || stage(player) === STAGE.SIEGE) { openVampyriumSupplies(player); return true; }
     const { DialogueChainBuilder, DoubleItemStatementDialogue } = api.core;
     player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new DoubleItemStatementDialogue(0,
       ItemIdentifiers.PUTRID_STICKY_POTION_4_, ItemIdentifiers.MYSTERIOUS_JERKY,
@@ -1892,8 +1893,6 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
     if (native >= 158) return false;
     const variant = "fighting-wyrds-inspecting-the-broken-fence";
     if (native >= 154) {
-      if (native === 156 && player.getAttribute(BLOOD_MOON_FIGHT_ATTRIBUTE) &&
-        ["ivan strom", "sugadinti vitur"].includes(npcName)) return playGatheringEnd(player);
       if (npcName !== "veliaf hurtz") return false;
       api.sendMultiChatboxPrompt(player, "Return to Castle Drakan?",
         "Yes.", () => returnToGathering(player),
@@ -1919,8 +1918,15 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
     return native === 156 ? playGatheringEnd(player) : startGatheringDrakanFight(player);
   }
 
+  /** The talk that ends the gathering: the only way on, so it opens again whenever it closes before its last line. */
   function playGatheringEnd(player) {
+    if (player.getDialogueManager?.()?.isActive?.()) return false;
     return startTranscript(api, player, BLOOD_MOON_DRAKAN_ID, PAGE, "night-of-the-blood-moon-upon-lowerniel-reaching-30-hp");
+  }
+
+  function processGatheringEnd({ player }) {
+    if (stage(player) === STAGE.FENCE_FOUND && gatheringNativeStage(player) === 156 && inCourtyard(player) &&
+      player.getHitpoints() > 0) playGatheringEnd(player);
   }
 
   function sceneReady(player) {
@@ -8830,6 +8836,7 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
   api.onPlayerProcess(processSlepeManor);
   api.onPlayerProcess(processSlepeProgress);
   api.onPlayerProcess(processFirstBloodEscape);
+  api.onPlayerProcess(processGatheringEnd);
   api.onPlayerProcess(processCastleDialogueTransition);
   api.onPlayerMapSquareChange(syncCastleLobbyFloorOnMapSquareChange);
   api.onPlayerLogin(handleSiegeLogin);

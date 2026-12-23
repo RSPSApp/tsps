@@ -148,6 +148,13 @@ test("a door is clicked from anywhere in its room, by either half", async (t) =>
   }
 });
 
+test("the passage behind the bookcase leads back as well", async (t) => {
+  const f = inCastle(t, { room: rooms.SECRET_ROOM, floor: 2, tile: [2434, 7419, 0] });
+  await click(f, doorAt(2433, 7420));
+  assert.equal(f.player.getAttribute(ROOM), rooms.IVAN_ROOM);
+  assert.equal(at(f), "2454,7387,0");
+});
+
 test("a key opens its door for both halves and from both sides", async (t) => {
   // rsprox 4288: unlocked at tick 3327, back through the far side with the key gone at tick 3502.
   const f = inCastle(t, { room: rooms.LOBBY, tile: [2322, 7370, 0], items: [h.core.ItemIdentifiers.HALF_MOON_KEY] });

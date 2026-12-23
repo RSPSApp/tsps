@@ -1243,6 +1243,7 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
       player.sendMessage(REQUIREMENTS_MESSAGE);
       player.getDialogueManager()?.reset?.();
       player.getPacketSender().sendInterfaceRemoval();
+      event.end = true;
       return;
     }
     setStage(player, STAGE_STARTED);

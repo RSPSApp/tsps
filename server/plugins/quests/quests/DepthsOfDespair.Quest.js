@@ -437,12 +437,12 @@ module.exports = function registerDepthsOfDespairQuest(api) {
   // Book bay
   // ==========================================================================
 
+  /** The bays with a Bookshelf in them: all but the bottom floor's south eastern one, by the cache's map. */
+  const BOOK_BAYS = [0, 1, 2].flatMap((floor) => [[true, true], [true, false], [false, true], [false, false]]
+    .map(([north, east]) => ({ floor, north, east }))).filter(({ floor, north, east }) => floor !== 0 || north || !east);
+
   function randomBookBay() {
-    return {
-      floor: Math.floor(Math.random() * 3),
-      north: Math.random() < 0.5,
-      east: Math.random() < 0.5,
-    };
+    return BOOK_BAYS[Math.floor(Math.random() * BOOK_BAYS.length)];
   }
 
   function storeBookBay(player, bay) {
@@ -452,12 +452,11 @@ module.exports = function registerDepthsOfDespairQuest(api) {
   function loadBookBay(player) {
     const raw = String(player.getAttribute(BOOK_BAY_ATTRIBUTE) ?? "");
     const [floor, northSouth, eastWest] = raw.split("|");
-    if (!/^[0-2]$/.test(floor) || !/^[ns]$/.test(northSouth) || !/^[ew]$/.test(eastWest)) {
-      const bay = randomBookBay();
-      storeBookBay(player, bay);
-      return bay;
-    }
-    return { floor: Number(floor), north: northSouth === "n", east: eastWest === "e" };
+    const stored = BOOK_BAYS.find((bay) => String(bay.floor) === floor && (bay.north ? "n" : "s") === northSouth && (bay.east ? "e" : "w") === eastWest);
+    if (stored) return stored;
+    const bay = randomBookBay();
+    storeBookBay(player, bay);
+    return bay;
   }
 
   function assignBookBay(player) {

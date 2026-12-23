@@ -115,21 +115,15 @@ function itemName(id) {
 }
 
 /**
- * Gives one reward; false when it can't fit, leaving the permit. `take` (optional) spends the permit once the reward
- * fits: rsprox 227/01858 [4120]/[4123] send tempoross_rewardpermits before the loot line.
+ * Gives one reward, once a slot is free for it and its permit is spent: rsprox 227/01858 [4120]/[4123] send
+ * tempoross_rewardpermits before the loot line.
  */
-function giveReward(player, reward, take) {
+function giveReward(player, reward) {
   const inventory = player.getInventory();
-  const stackable = Shared.core().ItemDefinition.forId(reward.id)?.isStackable?.();
-  if (inventory.getFreeSlots() <= 0 && !(stackable && inventory.contains(reward.id))) {
-    inventory.full();
-    return false;
-  }
-  take?.();
   if (reward.pet) {
     const event = { player, drops: [{ itemId: reward.id, amount: 1 }] };
     Shared.api().emitCustomEvent("npc-drops:roll", event);
-    if (event.drops.length === 0) return true;
+    if (event.drops.length === 0) return;
   }
   // rsprox (227/00552, 227/01858, 234/03275): spam, "You found some loot: 60 x Spirit flakes" / "...: Casket"; soaked
   // pages and uniques a game message, red: "...: <col=ef1020>9 x Soaked page</col>", "...: <col=ef1020>Tackle box</col>"
@@ -141,7 +135,14 @@ function giveReward(player, reward, take) {
   inventory.adds(reward.id, reward.amount);
   inventory.refreshItems();
   Shared.api().emitCustomEvent("collection-log:obtain", { player, itemId: reward.id, amount: reward.amount });
-  return true;
+}
+
+/** Every search needs a free slot, asked before it is rolled, as Wintertodt's cart does (rsprox 3264 t503, t1203). */
+function hasRoom(player) {
+  const inventory = player.getInventory();
+  if (inventory.getFreeSlots() > 0) return true;
+  inventory.full();
+  return false;
 }
 
 function hasNet(player) {
@@ -157,16 +158,16 @@ function search(player, perAction) {
     Shared.npcSays(player, NPC.REWARD_ANGLER, "A net may be of use to you. Speak to me if you need one.");
     return;
   }
+  if (!hasRoom(player)) return;
   Shared.animate(player, ANIM_NET);
   Shared.startAction(player, "reward-pool", (ticks) => {
     if (ticks % DATA.ticks.rewardNet !== 0) return true;
     for (let i = 0; i < perAction; i++) {
       if (Records.permits(player) <= 0) return false;
-      const reward = roll(player);
-      if (!giveReward(player, reward, () => {
-        Records.setPermits(player, Records.permits(player) - 1);
-        Records.addPermitClaimed(player);
-      })) return false;
+      if (!hasRoom(player)) return false;
+      Records.setPermits(player, Records.permits(player) - 1);
+      Records.addPermitClaimed(player);
+      giveReward(player, roll(player));
       Shared.addXp(player, "FISHING", R.xp);
     }
     if (Records.permits(player) <= 0) return false;

@@ -650,6 +650,69 @@ test('the Ghost captain sails with the captured fade, fare and landing (ticks 11
   assert.deepEqual([p.getLocation().getX(), p.getLocation().getY()], [3792, 3559]);
 });
 
+/** Travels with the captain from Port Phasmatys, `ticks` into the voyage. */
+function aboardGhostShip(t, ticks) {
+  const p = actor(t, { x: 3702, y: 3487, stage: 4 });
+  give(p, I().ECTO_TOKEN, 30);
+  const captain = spawn(t, core.NpcIdentifiers.GHOST_CAPTAIN, 3703, 3487);
+  const definition = captain.getCurrentDefinition(p);
+  const clickType = definition.getActions().indexOf('Travel') + 1;
+  assert.equal(PluginManager.emitNpcInteraction({ player: p, npc: captain, npcId: 3005, definition, clickType, handled: false }), true);
+  assert.equal(p.getInventory().getAmount(I().ECTO_TOKEN), 5);
+  tick(ticks);
+  return p;
+}
+
+const tileOf = (p) => [p.getLocation().getX(), p.getLocation().getY(), p.getLocation().getZ()];
+
+test('a logout on the Ghost captain\'s boat lands the player on Dragontooth Island, once and for one fare', (t) => {
+  for (let ticks = 0; ticks < 7; ticks++) {
+    const p = aboardGhostShip(t, ticks);
+    p.onLogout();
+    assert.deepEqual(tileOf(p), [3792, 3559, 0], `logged out ${ticks} ticks into the voyage`);
+    assert.equal(p.getInventory().getAmount(I().ECTO_TOKEN), 5);
+    assert.equal(p.getMovementQueue().isMovementBlocked(), false);
+  }
+});
+
+test('a logout on the way back lands the player at Port Phasmatys', (t) => {
+  const p = aboardGhostShip(t, 7);
+  const captain = spawn(t, core.NpcIdentifiers.GHOST_CAPTAIN, 3793, 3559);
+  const definition = captain.getCurrentDefinition(p);
+  const clickType = definition.getActions().indexOf('Travel') + 1;
+  assert.equal(PluginManager.emitNpcInteraction({ player: p, npc: captain, npcId: 3005, definition, clickType, handled: false }), true);
+  tick(1);
+  p.onLogout();
+  assert.deepEqual(tileOf(p), [3702, 3487, 0]);
+});
+
+test('the boat leaves a player who teleported away, walked off or died where they are when they log out', (t) => {
+  const teleported = aboardGhostShip(t, 2);
+  teleported.moveTo(new core.Location(3222, 3218, 0));
+  teleported.onLogout();
+  assert.deepEqual(tileOf(teleported), [3222, 3218, 0]);
+
+  const ashore = aboardGhostShip(t, 5);
+  ashore.setLocation(new core.Location(3793, 3560, 0));
+  ashore.onLogout();
+  assert.deepEqual(tileOf(ashore), [3793, 3560, 0]);
+
+  const dying = aboardGhostShip(t, 2);
+  t.mock.method(dying, 'isDyingReturn', () => true);
+  dying.onLogout();
+  assert.deepEqual(tileOf(dying), [3702, 3487, 0]);
+});
+
+test('no logout hook stops the tasks of other plugins: the logout itself does, after the last hook', (t) => {
+  const p = actor(t);
+  const task = new core.Task(5, p, false);
+  task.execute = () => {};
+  core.TaskManager.submit(task);
+  PluginManager.emitPlayerLogout({ player: p, username: p.getUsername() });
+  assert.equal(task.isRunning(), true);
+  p.onLogout();
+  assert.equal(task.isRunning(), false);
+});
 test('the tomb: the disciple at the locked door, the bone key kept, the coffin\'s robes (ticks 1668-1705)', (t) => {
   const p = actor(t, { x: 3655, y: 3514, z: 1, stage: 4 });
   spawn(t, core.NpcIdentifiers.GHOST_DISCIPLE, 3655, 3520, 1);
@@ -867,20 +930,19 @@ test('rock jumps do not debit a refused or canceled approach', (t) => {
 });
 
 for (const startX of [3606, 3604]) {
-  test(`rock jump normal logout preserves cancellation and committed debit from ${startX}`, (t) => {
+  test(`rock jump: a logout lands the player with the five-percent debit once from ${startX}`, (t) => {
     Shipwreck._test.setFallRoll(() => false);
     t.after(() => Shipwreck._test.setFallRoll(() => Math.random() < 0.1));
     const p = actor(t, { x: startX, y: 3550, stage: 4 });
     p.getSkillManager().setCurrentLevel(core.Skill.AGILITY, 25, false);
     p.setRunEnergyUnits(5000);
     Shipwreck.jumpToRock({ player: p, location: { x: 3604, y: 3550, z: 0 } });
-    PluginManager.emitPlayerLogout({ player: p, username: p.getUsername() });
-    // Existing quest logout handlers cancel player-key tasks before Agility fast-forward.
-    assert.equal(p.getLocation().getX(), startX === 3606 ? 3605 : 3604);
-    assert.equal(p.getRunEnergyUnits(), startX === 3606 ? 5000 : 4500);
+    p.onLogout();
+    assert.equal(p.getLocation().getX(), 3602);
+    assert.equal(p.getRunEnergyUnits(), 4500);
     assert.equal(p.getAttribute('agility.obstacle'), null);
     PluginManager.emitPlayerLogout({ player: p, username: p.getUsername() });
-    assert.equal(p.getRunEnergyUnits(), startX === 3606 ? 5000 : 4500);
+    assert.equal(p.getRunEnergyUnits(), 4500);
   });
 }
 

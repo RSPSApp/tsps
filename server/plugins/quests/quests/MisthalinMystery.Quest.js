@@ -1919,7 +1919,6 @@ module.exports = function registerMisthalinMysteryQuest(api) {
 
   function handleLogout({ player }) {
     if (!player) return;
-    TaskManager.cancelTasks(player);
     fuseLighting.delete(player);
     if(rowingPlayers.delete(player)){
       player.getMovementQueue().setBlockMovement(false);

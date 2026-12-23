@@ -116,9 +116,9 @@
     { "npc": "Achilka", "option": "Gloomthorn Trail", "from": ["tlati_riverboat_owner_south", "tlati_riverboat_owner_west"], "route": "varla-gloomthorn" },
     { "npc": "Antonia", "option": "Travel", "from": ["sunset_coast_to_aldarin_sailor"], "route": "antonia-aldarin", "fare": 20, "short": "If the player does not have at least 20 coins:" },
     { "npc": "Antonia", "option": "Travel", "from": ["aldarin_to_sunset_coast_sailor"], "route": "antonia-sunset-coast", "fare": 20, "short": "If the player does not have at least 20 coins:" },
-    { "npc": "Aranei scout", "option": "Follow", "from": ["vampyrium_aranei_forest_guide_west", "vampyrium_aranei_forest_guide_multi_west"], "gate": "bloodMoonRises", "route": "aranei-forest" },
-    { "npc": "Aranei scout", "option": "Sangvesti", "from": ["vampyrium_aranei_forest_guide_east", "vampyrium_aranei_forest_guide_multi_east"], "gate": "bloodMoonRises", "route": "aranei-sangvesti" },
-    { "npc": "Aranei scout", "option": "Morytania", "from": ["vampyrium_aranei_forest_guide_east", "vampyrium_aranei_forest_guide_multi_east"], "gate": "bloodMoonRises", "route": "aranei-castle-drakan" }
+    { "npc": "Aranei scout", "option": "Follow", "from": ["vampyrium_aranei_forest_guide_west", "vampyrium_aranei_forest_guide_multi_west"], "gate": "araneiSaved", "route": "aranei-forest" },
+    { "npc": "Aranei scout", "option": "Sangvesti", "from": ["vampyrium_aranei_forest_guide_east", "vampyrium_aranei_forest_guide_multi_east"], "gate": "araneiSaved", "route": "aranei-sangvesti" },
+    { "npc": "Aranei scout", "option": "Morytania", "from": ["vampyrium_aranei_forest_guide_east", "vampyrium_aranei_forest_guide_multi_east"], "gate": "araneiSaved", "route": "aranei-castle-drakan" }
   ],
   "locs": [
     { "loc": "Fremennik Boat", "option": "Travel", "from": ["fremennik_boat_ungael"], "route": "ungael" },
@@ -187,10 +187,12 @@
   },
   "talk": {
     "Aranei scout": [
-      { "from": "vampyrium_aranei_forest_guide_west", "gate": "bloodMoonRises", "variant": "talking-to-the-scout-in-sangvesti-subsequent-dialogue" },
-      { "from": "vampyrium_aranei_forest_guide_multi_west", "gate": "bloodMoonRises", "variant": "talking-to-the-scout-in-sangvesti-subsequent-dialogue" },
-      { "from": "vampyrium_aranei_forest_guide_east", "gate": "bloodMoonRises", "variant": "talking-to-the-scout-in-sotfa-forest" },
-      { "from": "vampyrium_aranei_forest_guide_multi_east", "gate": "bloodMoonRises", "variant": "talking-to-the-scout-in-sotfa-forest" }
+      { "from": "vampyrium_aranei_forest_guide_west", "gate": "araneiThanked", "variant": "talking-to-the-scout-in-sangvesti-subsequent-dialogue" },
+      { "from": "vampyrium_aranei_forest_guide_west", "gate": "araneiSaved", "variant": "talking-to-the-scout-in-sangvesti-initial-dialogue" },
+      { "from": "vampyrium_aranei_forest_guide_multi_west", "gate": "araneiThanked", "variant": "talking-to-the-scout-in-sangvesti-subsequent-dialogue" },
+      { "from": "vampyrium_aranei_forest_guide_multi_west", "gate": "araneiSaved", "variant": "talking-to-the-scout-in-sangvesti-initial-dialogue" },
+      { "from": "vampyrium_aranei_forest_guide_east", "gate": "araneiSaved", "variant": "talking-to-the-scout-in-sotfa-forest" },
+      { "from": "vampyrium_aranei_forest_guide_multi_east", "gate": "araneiSaved", "variant": "talking-to-the-scout-in-sotfa-forest" }
     ],
     "Antonia": [
       { "from": "sunset_coast_to_aldarin_sailor", "variant": "standard-dialogue-sunset-coast" },
@@ -235,7 +237,8 @@
     "sinsOfTheFatherBoats": { "varbit": "myq5", "above": 41 },
     "sinsOfTheFatherSlepeBoat": { "varbit": "myq5", "above": 79 },
     "swanSongStarted": { "quest": "swan_song" },
-    "bloodMoonRises": { "quest": "the_blood_moon_rises", "complete": true },
+    "araneiSaved": { "varbit": "vampyrium_traversal_aranei_saved", "above": 0 },
+    "araneiThanked": { "varbit": "vampyrium_traversal_aranei_saved_talked_after", "above": 0 },
     "songOfTheElves": { "quest": "song_of_the_elves", "complete": true, "message": "You need to complete Song of the Elves to use this rowboat." },
     "troubledTortugans": { "varbit": "tt", "above": 3, "message": "You need to make more progress in Troubled Tortugans to use this rowboat." }
   },

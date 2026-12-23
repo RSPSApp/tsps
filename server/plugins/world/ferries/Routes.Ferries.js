@@ -274,9 +274,8 @@ function talkVariant(event) {
   const entries = Common.data.talk?.[definitionName(event)];
   if (!entries) return undefined;
   const gameval = Common.npcGameval(event.npc, event.npcId);
-  const entry = entries.find((candidate) => candidate.from === gameval);
-  if (!entry || !Common.passes(event.player, entry.gate)) return undefined;
-  return entry.variant;
+  // A dock may have several, the first whose gate is open (the Sangvesti scout's first and later talks).
+  return entries.find((candidate) => candidate.from === gameval && Common.passes(event.player, candidate.gate))?.variant;
 }
 
 /** `ferries:travel` { player, route }: a quest plugin hands its crossing over. */

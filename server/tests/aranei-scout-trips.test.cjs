@@ -5,8 +5,8 @@ const assert = require("node:assert/strict");
 const { after, before, test } = require("node:test");
 const h = require("./quest-capture-harness.cjs");
 
-const WEST = { id: 15752, tile: [2577, 7818, 0], from: [2572, 7818, 0] };
-const EAST = { id: 15754, tile: [2655, 7817, 0], from: [2653, 7820, 0] };
+const WEST = { id: 15751, tile: [2577, 7818, 0], from: [2572, 7818, 0] };
+const EAST = { id: 15753, tile: [2655, 7817, 0], from: [2653, 7820, 0] };
 const FOREST = [2654, 7817, 0], SANGVESTI = [2576, 7818, 0], CASTLE_DRAKAN = [3162, 7711, 0];
 const MINIMAP = 6719, FADE = 948;
 let refused = null;
@@ -24,8 +24,10 @@ before(async () => {
 after(() => h.teardown());
 
 const at = (f) => { const l = f.player.getLocation(); return [l.getX(), l.getY(), l.getZ()]; };
-function meet(t, scout, stage = h.quest().completionValue) {
-  const f = h.actor(t, { at: scout.from, stage });
+/** The guides are the multi-NPCs live spawns, shown once the player has saved a scout. */
+function meet(t, scout, saved = true) {
+  const f = h.actor(t, { at: scout.from, stage: h.quest().completionValue, attributes: { "aranei-scout:saved": saved, "aranei-scout:thanked": saved } });
+  h.PM.emitPlayerLogin({ player: f.player, username: f.player.getUsername() });
   f.scout = h.spawn(f, scout.id, scout.tile);
   t.after(() => { refused = null; });
   return f;
@@ -42,7 +44,7 @@ test("each right-click option goes where its label says", async (t) => {
     [WEST, 3, "Follow", FOREST], [EAST, 3, "Sangvesti", SANGVESTI], [EAST, 4, "Morytania", CASTLE_DRAKAN],
   ]) {
     const f = meet(t, scout);
-    assert.equal(f.scout.getDefinition().getActions()[clickType - 1], label);
+    assert.equal(h.core.NpcDefinition.forId(f.scout.getContentId(f.player)).getActions()[clickType - 1], label);
     await option(f, clickType);
     assert.deepEqual(at(f), to, label);
     assert.equal(h.core.RegionManager.getClipping(...to) & 0x1240100, 0, `${label} lands on free floor`);
@@ -50,18 +52,17 @@ test("each right-click option goes where its label says", async (t) => {
   }
 });
 
-test("during the quest's hunt neither the options nor the talks offer a trip", async (t) => {
-  const HUNT_STAGE = 50;
+test("before a scout is saved the guides are not there: neither the options nor the talks offer a trip", async (t) => {
   for (const [scout, clickTypes] of [[WEST, [3]], [EAST, [3, 4]]]) {
     for (const clickType of clickTypes) {
-      const f = meet(t, scout, HUNT_STAGE);
+      const f = meet(t, scout, false);
       const x = scout.tile[0];
       await option(f, clickType);
       assert.ok(Math.abs(at(f)[0] - x) <= 5, `option ${clickType} leaves the player by the scout, at ${at(f)}`);
     }
-    const f = meet(t, scout, HUNT_STAGE);
+    const f = meet(t, scout, false);
     const lines = await h.converse(f, () => h.talk(f, f.scout));
-    assert.ok(!lines.some((line) => /MENU|take you/.test(line)), lines.join(" | "));
+    assert.deepEqual(lines, []);
     assert.ok(Math.abs(at(f)[0] - scout.tile[0]) <= 5);
   }
 });

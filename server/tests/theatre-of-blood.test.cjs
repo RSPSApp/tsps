@@ -2495,3 +2495,59 @@ test('the solo raid\'s Verzik: the Dawnbringer\'s own spell always hits her firs
   assert.equal(roll(), false, 'not after phase 1');
   Entry._test.RAIDS.delete(player);
 });
+
+// Captured (rsprox.net 553 tick 18570: cast, a bow worn at 18572, 11 at 18574; 554 tick 1408): the Dawnbringer's own
+// spell goes past Verzik's phase 1 cap by the hit, even when another weapon is worn by the time it lands.
+test('Verzik\'s phase 1 cap: the Dawnbringer\'s own spell passes it by the hit, not the weapon worn when it lands', () => {
+  const Verzik = require('../plugins/minigames/tob/Verzik.TheatreOfBlood');
+  const { definePoweredStaff } = require('../plugins/items/PoweredStaff');
+  const core = PluginManager.getCoreApi();
+  const { raid, players: [ann] } = startRaid(['Dawn5']);
+  const room = raid.buildRoom('VERZIK');
+  room.verzik = fakeVerzik();
+  room.phase = 1;
+  const id = Shared.ITEM.DAWNBRINGER;
+  const staffSpell = definePoweredStaff({ core }, {
+    chargeless: true, pairs: [[id, id]], maxHit: () => 2, spell: () => ({ castAnimation: () => null }),
+  }).spellFor(ann);
+  const landed = ({ spell = null, type = core.CombatType.MAGIC, weapon }) => {
+    ann.equipment.setItem(core.Equipment.WEAPON_SLOT, new Item(weapon, 1));
+    const part = { damage: 15, getDamage() { return this.damage; }, setDamage(value) { this.damage = value; } };
+    room.modifyVerzikHit({
+      getHits: () => [part], getAttacker: () => ann, getCombatMethod: () => ({}), getSpell: () => spell, getCombatType: () => type,
+    });
+    return part.damage;
+  };
+  const bow = core.ItemIdentifiers.TWISTED_BOW;
+  assert.equal(landed({ spell: staffSpell, weapon: bow }), 15, 'its own spell, a bow worn by the time it lands');
+  assert.equal(landed({ spell: staffSpell, weapon: id }), 15, 'its own spell, still wielded');
+  assert.equal(landed({ spell: { spellId: () => 1 }, weapon: id }), 3, 'a spellbook spell cast with it is capped');
+  assert.equal(landed({ type: core.CombatType.RANGED, weapon: bow }), 3, 'the bow is capped');
+  raid.dispose();
+});
+
+test('the solo raid\'s Verzik: Pulsate and the staff\'s own spell pass her cap by the hit, not the weapon worn', () => {
+  const Entry = require('../plugins/minigames/tob/Entry.TheatreOfBlood');
+  const { definePoweredStaff } = require('../plugins/items/PoweredStaff');
+  const core = PluginManager.getCoreApi();
+  const id = Shared.ITEM.DAWNBRINGER;
+  const player = { getEquipment: () => ({ get: () => ({ getId: () => core.ItemIdentifiers.TWISTED_BOW }) }) };
+  const staffSpell = definePoweredStaff({ core }, {
+    chargeless: true, pairs: [[id, id]], maxHit: () => 2, spell: () => ({ castAnimation: () => null }),
+  }).spellFor(player);
+  const boss = { getHitpoints: () => 300, getCombat: () => ({ getHitQueue: () => ({ getQueuedDamage: () => 0 }) }) };
+  const raid = { room: 5, phase: 0, boss, player };
+  Entry._test.NPC_RAIDS.set(boss, { raid });
+  class DawnbringerCombatMethod {}
+  const landed = ({ spell = null, method = {} }) => {
+    let total = 40;
+    Entry._test.modifyVerzikHit({ npc: boss, hit: {
+      getSpell: () => spell, getCombatMethod: () => method, getTotalDamage: () => total, setTotalDamage: (value) => { total = value; },
+    } });
+    return total;
+  };
+  assert.equal(landed({ spell: staffSpell }), 40, 'its own spell, a bow worn by the time it lands');
+  assert.equal(landed({ method: new DawnbringerCombatMethod() }), 40, 'Pulsate, a bow worn by the time it lands');
+  assert.equal(landed({ spell: { spellId: () => 1 } }), 10, 'any other hit is capped');
+  Entry._test.NPC_RAIDS.delete(boss);
+});

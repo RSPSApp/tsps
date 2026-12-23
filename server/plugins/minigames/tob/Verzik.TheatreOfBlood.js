@@ -606,8 +606,10 @@ class VerzikRoom extends Raid.Room {
     const attacker = hit.getAttacker?.();
     if (this.phase === 1) {
       const special = hit.getCombatMethod?.()?.constructor?.name === "DawnbringerCombatMethod";
-      // Captured (101 tick 27065): the Dawnbringer's plain spell goes past the cap too.
-      if (!special && !wielding(attacker, DAWNBRINGER)) {
+      // Captured (101 tick 27065): the Dawnbringer's plain spell goes past the cap too, by the hit's own spell, so
+      // also when another weapon is worn by the time it lands (553 tick 18570, a bow on at 18572, 11 at 18574; 554
+      // tick 1408, a bow on at 1409, 10 at 1412).
+      if (!special && !dawnbringerSpell(hit)) {
         const cap = styleOf(hit) === "melee" ? P1.capMelee : P1.capOther;
         for (const part of parts) part.setDamage(Math.min(cap, part.getDamage()));
       }
@@ -1547,6 +1549,12 @@ class VerzikRoom extends Raid.Room {
 }
 
 /** Who's wielding, for the Dawnbringer's plain spell. */
+/** The hit is the Dawnbringer's own spell, whatever is worn when it lands. */
+function dawnbringerSpell(hit) {
+  const spell = hit.getSpell?.();
+  return isPoweredStaffSpell(spell) && spell.spellId() === DAWNBRINGER;
+}
+
 function wielding(player, id) {
   if (!player?.isPlayer?.()) return false;
   const { Equipment } = Shared.core();

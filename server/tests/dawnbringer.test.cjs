@@ -13,6 +13,7 @@ Server.installProductionPathResolver();
 const { CachePipeline } = require("../dist/game/cache/CachePipeline");
 const { PluginManager } = require("../dist/plugins/PluginManager");
 const { CombatType } = require("../dist/game/content/combat/CombatType");
+const { CombatSpecial } = require("../dist/game/content/combat/CombatSpecial");
 const { Equipment } = require("../dist/game/model/container/impl/Equipment");
 const { Item } = require("../dist/game/model/Item");
 const { ItemIdentifiers: I } = require("../dist/util/ItemIdentifiers");
@@ -37,7 +38,7 @@ before(async () => {
       if (name === "combat-special:can-use") payload.allow = allowSpecial;
       registered.custom[name]?.(payload);
     },
-    registerCombatSpecial: (config) => { registered.special = config; },
+    registerCombatSpecial: (config) => { registered.special = config; registered.pulsate = CombatSpecial.register(config); },
   };
   Dawnbringer.register(api);
   registerSpecial(api);
@@ -146,4 +147,16 @@ test("Pulsate: 35% energy, the special's look on the staff's flight, its hit whe
   assert.equal(method.attackDistance(player), 7);
   player.getFightType = () => ({ getStyle: () => core.FightStyle.DEFENSIVE });
   assert.equal(method.attackDistance(player), 9, "as far as the staff: 9 on Longrange");
+});
+
+// Wiki: "inflicting 75-150 hitpoints of damage". A magic special takes the selected spell's max hit unless it names its
+// source: before, Pulsate rolled against no spell and always hit 1.
+test("Pulsate rolls 75-150, armed through the registered special, whatever spell is selected", () => {
+  const { player, target } = fight({ distance: 6, magic: 1 });
+  player.setCombatSpecial(registered.pulsate);
+  player.setSpecialActivated(true);
+  const method = registered.special.combatMethod;
+  const rolled = Array.from({ length: 60 }, () => method.hits(player, target)[0].getTotalDamage());
+  assert.ok(rolled.every((damage) => damage >= 75 && damage <= 150), `75-150: ${rolled}`);
+  assert.ok(Math.max(...rolled) > 120, `reaches the top of the range: ${Math.max(...rolled)}`);
 });

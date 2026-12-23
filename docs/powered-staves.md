@@ -202,10 +202,14 @@ The cast (rsprox.net, Leagues V 553, 554, 1764, 1779, 1833, 1837 and four more; 
 - No splash in about 880 casts on Verzik (other players' tridents splashed up to 19 times in about 416): her room
   makes every cast of the staff's own spell on her in phase 1 hit (`Verzik.TheatreOfBlood.js`; a spellbook spell cast
   while it is wielded rolls as usual). A miss elsewhere splashes as the tridents'.
+- Her phase 1 cap passes the staff's own spell by the hit, not by the weapon worn when it lands: switching weapons
+  while it flies doesn't cap it (553 tick 18570, a Twisted bow on at 18572 and 11 at 18574; 554 tick 1408, 10 at 1412).
+  A spellbook spell cast with it is capped as any other.
 
 Pulsate is the same cast in the special's colours: `dawnbringer_casting_spec` (1546), `dawnbringer_projectile_spec`
 (1547) on the same flight, `dawnbringer_impact_spec` (1548), the same sounds and hit tick. Its line is sent by Verzik's
-room on the cast's tick.
+room on the cast's tick. It rolls 75–150 (Wiki) from its own maximum (`maximumHitSource: "magic"`): a magic special
+otherwise takes the selected spell's, and Pulsate, with none, used to hit 1.
 
 The worlds' own effects change the speed and the cost: Leagues V casts every 4 ticks (307 gaps) and spends 35% (65
 specials), as the Wiki says; Grid Master casts every 2 and spends 20%, Leagues VI every tick. Their damage is boosted

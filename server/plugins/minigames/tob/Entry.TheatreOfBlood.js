@@ -708,10 +708,19 @@ function dealtDamage({player,target,hit}) {
   if(raid.room===5&&target===raid.boss&&raid.redShield>raid.tick){hit.setTotalDamage(0);target.heal(amount);}
   if(d.purple){const weapon=player.getEquipment().get(core.Equipment.WEAPON_SLOT)?.getId();const name=core.ItemDefinition.forId(weapon??-1)?.getName?.()||"";if(/\(p\+*\)|tentacle|blowpipe/i.test(name)){hit.setTotalDamage(target.getHitpoints());}else hit.setTotalDamage(0);}
 }
+/**
+ * Pulsate or the Dawnbringer's own spell, by the hit and not the weapon worn when it lands (as in the party raid,
+ * Verzik.TheatreOfBlood.js: a weapon changed while the spell flies doesn't cap it).
+ */
+function dawnbringerHit(hit) {
+  if(hit.getCombatMethod?.()?.constructor?.name==="DawnbringerCombatMethod")return true;
+  const spell=hit.getSpell?.();
+  return isPoweredStaffSpell(spell)&&spell.spellId()===core.ItemIdentifiers.DAWNBRINGER;
+}
 function modifyVerzikHit({npc,hit}) {
   const d=NPC_RAIDS.get(npc),raid=d?.raid;
   if(!raid||raid.room!==5||npc!==raid.boss)return;
-  if(raid.phase===0&&raid.player.getEquipment().get(core.Equipment.WEAPON_SLOT)?.getId()!==core.ItemIdentifiers.DAWNBRINGER)hit.setTotalDamage(Math.min(hit.getTotalDamage(),10));
+  if(raid.phase===0&&!dawnbringerHit(hit))hit.setTotalDamage(Math.min(hit.getTotalDamage(),10));
   if(raid.phase<2)hit.setTotalDamage(Math.min(hit.getTotalDamage(),Math.max(0,npc.getHitpoints()-npc.getCombat().getHitQueue().getQueuedDamage()-1)));
 }
 function verzikBeforeDeath(event) {

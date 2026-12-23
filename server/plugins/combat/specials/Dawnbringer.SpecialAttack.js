@@ -74,6 +74,9 @@ module.exports = function registerDawnbringerSpecialAttack(api) {
       guaranteedHit: true,
       rollAttackType: "magic",
       damageType: "magic",
+      // A magic special's max hit is the selected spell's unless it names its source (DamageFormulas.sourceHitBounds):
+      // without it Pulsate rolled against no spell and always hit 1.
+      maximumHitSource: "magic",
       maxHitOverride: MAXIMUM_DAMAGE,
       minimumDamageMultiplier: MINIMUM_DAMAGE_MULTIPLIER,
       maximumDamageMultiplier: 1,

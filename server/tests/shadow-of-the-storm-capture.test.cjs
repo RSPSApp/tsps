@@ -445,6 +445,22 @@ test("t1449-1491: Look-in on a wrong kiln: the message box; on the right one: 88
   assert.deepEqual(boxItems(f), [I.DEMONIC_TOME]);
 });
 
+test("the kiln gives no second tome while the first is carried or banked, and one again once it is lost", async (t) => {
+  const [id, [x, y]] = KILNS[0];
+  const setup = (items) => actor(t, { tile: [x + 2, y, 0], stage: S.GOLEM, items, attributes: { [A.KILN]: 0 } });
+  const look = (f) => play(f, () => click(f, id, [x, y]));
+  const already = ["StatementDialogue: You have already found the book."];
+  assert.deepEqual(await look(setup([[I.DEMONIC_TOME, 1]])), already);
+  const f = setup([]);
+  const bank = f.player.getBank(0);
+  bank.add(new h.core.Item(I.DEMONIC_TOME, 1), false);
+  assert.deepEqual(await look(f), already, "in the bank");
+  assert.equal(count(f, I.DEMONIC_TOME), 0);
+  bank.deleteNumber(I.DEMONIC_TOME, 1);
+  assert.deepEqual(await look(f), ["ItemStatementDialogue: You find a book in the kiln."]);
+  assert.equal(count(f, I.DEMONIC_TOME), 1);
+});
+
 test("t1497-1503: Read opens the captured book, its incantation in this player's book order", async (t) => {
   const packed = [1, 4, 0, 3, 2].reduce((acc, w, i) => acc | (w << (i * 3)), 0);
   const f = actor(t, { tile: UZER, stage: S.GOLEM, items: [[I.DEMONIC_TOME, 1]], attributes: { [A.WORDS]: packed } });

@@ -329,8 +329,8 @@ the generic Ladders plugin's `ladders:climb`, which otherwise claims every Climb
   - The Lost Tribe: the palace library shelf, before the book was read (ours) and again after the
     quest ([recording 3222](https://rsprox.net/download/3222),
     [Wiki](https://oldschool.runescape.wiki/w/Goblin_symbol_book?oldid=15319426)).
-  - Between a Rock...: Rolad, before the book was read and while the schematics are being looked for
-    (the Dwarven lore page).
+  - Between a Rock...: Rolad, from his handing it over until the schematic in it is found (the
+    Dwarven lore page).
   - Shadow of the Storm: the kiln, then Matthew from the book being shown to him until the summoning
     (ours).
 

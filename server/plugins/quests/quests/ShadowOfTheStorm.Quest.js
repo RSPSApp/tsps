@@ -2806,7 +2806,7 @@ module.exports = function registerShadowOfTheStormQuest(api) {
       messageBox(player, "You look in the kiln but you see only sand and fragments of ancient golems.");
       return;
     }
-    if (hasItem(player, DEMONIC_TOME_ITEM_ID)) {
+    if (api.core.Bank.owns(player, DEMONIC_TOME_ITEM_ID)) {
       messageBox(player, "You have already found the book.");
       return;
     }

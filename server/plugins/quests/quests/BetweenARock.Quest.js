@@ -463,11 +463,12 @@ module.exports = function registerBetweenARockQuest(api) {
       if (replaceLostBook(player)) return LOST_BOOK_VARIANT;
       return "finding-the-schematics-back-to-rolad";
     }
-    if (stage >= STAGE_DONDAKAN_BOOK) return "an-unbreakable-rock-or-stone-talking-to-rolad-after-reading-the-book";
     if (stage >= STAGE_BOOK) {
-      // Ours: his later lost-book talk, as the quest waits here until the book is read.
+      // The transcript has his lost-book talk from stage 80 on; the Wiki's "during the quest" covers these stages too.
       if (replaceLostBook(player)) return LOST_BOOK_VARIANT;
-      return "an-unbreakable-rock-or-stone-talking-to-rolad-before-reading-the-book";
+      return stage >= STAGE_DONDAKAN_BOOK
+        ? "an-unbreakable-rock-or-stone-talking-to-rolad-after-reading-the-book"
+        : "an-unbreakable-rock-or-stone-talking-to-rolad-before-reading-the-book";
     }
     return null;
   }

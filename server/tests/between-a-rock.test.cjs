@@ -197,6 +197,7 @@ test("Rolad replaces a Dwarven lore book lost before it was read, and only a los
 
 for (const [stage, held] of [
   [40, "Thanks again for that book, I really appreciate it."],
+  ...[50, 60, 70].map((stage) => [stage, "That was quite an interesting book you gave me."]),
   [80, "You've been so helpful with that book, I was wondering, can you help me with something else as well?"],
   [90, "You've been so helpful with that book, I was wondering, can you help me with something else as well?"],
 ]) {

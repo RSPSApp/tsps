@@ -186,11 +186,11 @@ class ActionsActionsSkilling {
       await shut(group);
       return fail("no_component", `${name} opened: give the product's button (a skill-methods row's at.component)`, { menu: name });
     }
-    const before = this.sdk.client.read.getInventory().filter((item) => bar.test(item.name)).reduce((sum, item) => sum + item.count, 0);
+    const before = this._countIds(held.id);
     this.sdk.client.write.clickComponent((group << 16) | JEWELLERY_ALL_COMPONENT[name], 1);
     this.sdk.client.write.clickComponent((group << 16) | component, 1);
     const settled = await this.sdk.client.actions.waitForSettle(timeoutTicks);
-    const used = before - this.sdk.client.read.getInventory().filter((item) => bar.test(item.name)).reduce((sum, item) => sum + item.count, 0);
+    const used = before - this._countIds(held.id);
     if (this.sdk.client.read.isInterfaceOpen(group)) await shut(group);
     return used > 0 ? ok(`Made ${product ?? "jewellery"}: ${settled.result}`, { product, barsUsed: used })
       : fail("not_made", `Did not make ${product ?? "the product"}`, { product, component, message: this._lastGameLine(since) });

@@ -236,12 +236,11 @@ export class Player extends Mobile {
     private drainingPrayer = false;
     private prayerPointDrain = 0;
     /**
-     * True when a prayer was newly activated this tick. OSRS applies the
-     * prayer's effect immediately but skips that tick's drain, which is what
-     * makes 1-tick "flicking" free. Consumed (read + reset) by
-     * PrayerHandler.processDrain each tick.
+     * True when a prayer was switched on this tick with no other on. The prayers
+     * work at once but this tick's drain is skipped, which is what makes 1-tick
+     * "flicking" free. Consumed (read + reset) by PrayerHandler.processDrain each tick.
      */
-    private prayerActivatedThisTick = false;
+    private freePrayerTick = false;
     /** A Redemption heal took Prayer to 0: the other prayers stay on until the drain counter next fills. */
     private prayerRunOutDeferred = false;
     private spellbook: MagicSpellbook = MagicSpellbook.NORMAL;
@@ -1792,15 +1791,15 @@ export class Player extends Mobile {
         this.prayerPointDrain = prayerPointDrain;
     }
 
-    public markPrayerActivatedThisTick(): void {
-        this.prayerActivatedThisTick = true;
+    public markFreePrayerTick(): void {
+        this.freePrayerTick = true;
     }
 
     /** Reads and clears the flag in one step so it only ever applies to a single tick. */
-    public consumePrayerActivatedThisTick(): boolean {
-        const activated = this.prayerActivatedThisTick;
-        this.prayerActivatedThisTick = false;
-        return activated;
+    public consumeFreePrayerTick(): boolean {
+        const free = this.freePrayerTick;
+        this.freePrayerTick = false;
+        return free;
     }
 
     public isPrayerRunOutDeferred(): boolean {

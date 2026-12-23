@@ -86,6 +86,14 @@ saved, so they were undone." *(ours)*
 - The last two are kept as an entry in turn, until the player's save has them.
 - Entries belong to the storage, so a player who has left the group is settled in the same way.
 
+As the server starts, before anyone can log in, what the stored saves don't hold is undone for every storage
+together (`plugins/persistence/SettleAtStart.js`, shared with a clan's coffer), so the order members return in
+doesn't matter. Only the saves of players with an entry are read. What needs the player, as in the second and third
+points above, stays as their entry for their next login, and so does an empty one that tells them. Entries of a player
+with no stored save, one that can't be read, or a [recovery file](../../docs/player-saves.md#recovery-files) are left as
+they are. A start that is cut short does the same again, and nothing here stops the server from starting. The login
+still settles a save refused, or rolled back, while the server runs.
+
 ## The interface
 
 - `shared_bank_init` reads `%if1` (the wealth-transfer cap left, coins' worth; -1: none shown),
@@ -127,5 +135,7 @@ arrive as the group ends.
 | `grouping:changed` | listened | re-checks an open session, and ends a disbanded group's storage |
 | `interface:closed`, logout | listened | end the session without saving |
 | `player:bootstrap-complete` | listened | settles the player's journal entries |
+| server startup | listened | settles every storage with the stored saves |
 
-Tests: `server/tests/group-storage.test.cjs` and `server/tests/group-storage-recovery.test.cjs`.
+Tests: `server/tests/group-storage.test.cjs`, `server/tests/group-storage-recovery.test.cjs`
+and `server/tests/stores-settle-at-start.test.cjs`.

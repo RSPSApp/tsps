@@ -7,10 +7,12 @@
  * storage keeps an entry per Save, as the clan coffer does (Hall.Clans): { account, profile,
  * sequence, items: [[id, amount]] }, amounts above 0 deposited and below 0 withdrawn. The player's
  * save has the sequence of the last Save it holds. Once that is stored the entry goes; at login,
- * entries the save doesn't hold are undone. An entry belongs to the storage, not the membership, so
+ * entries the save doesn't hold are undone; a start of the server settles what the stored saves don't
+ * hold before anyone logs in (settleStored). An entry belongs to the storage, not the membership, so
  * it is settled for a member who has left and for a group that has ended.
  */
 
+const { settleAtStart } = require("../../persistence/SettleAtStart");
 const Items = require("./Items.GroupStorage");
 const Store = require("./Store.GroupStorage");
 
@@ -202,4 +204,28 @@ function recover(player) {
   return true;
 }
 
-module.exports = { SEQUENCE_ATTRIBUTE, UNDONE, init, commit, forgetOnceStored, recover };
+/** A storage without `net` ([[id, amount]], above 0 deposited): takes first, to make room for what goes back. */
+function undoStored(groupId, net) {
+  const slots = Store.slotsOf(groupId, Store.MAX_CAPACITY);
+  const ended = Store.endedAt(groupId) > 0;
+  const left = [];
+  for (const [id, amount] of net) if (amount > 0) left.push([id, takeOut(slots, id, amount)]);
+  for (const [id, amount] of net) if (amount < 0) left.push([id, ended ? amount : -putBack(slots, id, -amount)]);
+  return { state: slots, left };
+}
+
+/** As the server starts (SettleAtStart). */
+function settleStored() {
+  settleAtStart(api.core.GameConstants.PLAYER_PERSISTENCE, {
+    name: "group-storage",
+    attribute: SEQUENCE_ATTRIBUTE,
+    nameOf: (account) => api.core.Misc.longToString(BigInt(account)),
+    journals: () => Store.all().filter(([, { journal }]) => journal.length).map(([key, { journal }]) => ({ key, journal })),
+    itemsOf: (entry) => entry.items,
+    entryOf: (character, items) => ({ ...character, items }),
+    undo: undoStored,
+    write: (changes) => Store.replace(changes.map(({ key, state, journal }) => [key, state, journal])),
+  });
+}
+
+module.exports = { SEQUENCE_ATTRIBUTE, UNDONE, init, commit, forgetOnceStored, recover, settleStored };

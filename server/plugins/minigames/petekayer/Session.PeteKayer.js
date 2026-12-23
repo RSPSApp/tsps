@@ -329,6 +329,16 @@ function noShops(event) {
   if (sessionOf(event.player)) event.allow = false;
 }
 
+/** No banking in a challenge: what it lends must not be put away, and what the player brought is held with Pete. Covers every bank, deposit box and remote deposit that asks. */
+function noBanking(event) {
+  if (sessionOf(event.player)) event.allow = false;
+}
+
+/** No trading to or from a challenge, whoever asks: its things are lent and the player is in a copy of the arena of their own. */
+function noTrading(event) {
+  if (sessionOf(event.player) || sessionOf(event.target)) event.allow = false;
+}
+
 /** A spell cast in a challenge takes the kit's copies of its runes, where the kit has them. */
 function kitRunes(cost) {
   const handsOut = sessionOf(cost.player)?.handsOut;
@@ -354,6 +364,9 @@ function attachSession(api) {
   api.onCanGainExperience(noExperience);
   api.onPlayerBeforeDeath(neverDie);
   api.onCanShop(noShops);
+  api.onCanBank(noBanking);
+  api.onCanBankItem(noBanking);
+  api.onCanTrade(noTrading);
   api.onCustomEvent("magic:alchemy-policy", noAlchemy);
   api.onCustomEvent("magic:spell-cost", kitRunes);
   shutRemoteSupplies(api, (player) => sessionOf(player) !== null);

@@ -196,7 +196,8 @@ The client draws everything from varbits; the server keeps them right.
   - Clicking the machine inside it sends [2] at once. The bonus waits for the machine's next tick, and the machine keeps its beat: a trip hammer clicked on tick 47 pays on 50, between hits on 45 and 55 (A); a polishing wheel clicked on 1061 pays on 1061, between 1059 and 1063 (A).
   - That tick gives 50 extra completion and double XP (A: 9 for a hammer hit, 6.6 for a wheel's; the tick after is ordinary), plays synth 2192 in place of the tool's own sound and sends [0].
   - The line is "Your quick reactions allow you to find the perfect position to work the preform!". When quality was lost it wins back 5, and the line is "Your quick reactions allow you to repair some of the quality of your preform!" (A tick 1061, B tick 5632).
-  - The tool and heat still have to be right, or the tick damages the preform as usual (Wiki).
+  - The tool and heat still have to be right, or the tick damages the preform as usual (Wiki); the
+    sweet spot's line and sound still come first (rsprox.net 101, tick 5860).
   - A second click before that tick overworks the preform and loses the sweet spot (Wiki: "will cause the next action to be skipped").
   - Walking off or using another machine after the click loses the sweet spot (no recording).
   - Unclicked, it clears after 9 ticks.

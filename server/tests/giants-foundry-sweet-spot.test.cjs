@@ -142,13 +142,13 @@ test('a second click inside the window loses the sweet spot without damage (Wiki
   assert.equal(run.get(V.PREFORM_QUALITY), 50);
 });
 
-test('a sweet spot at the wrong heat damages the preform instead (Wiki)', (t) => {
+test('a sweet spot at the wrong heat has its line and sound, then damages the preform (rsprox.net 101, tick 5860)', (t) => {
   const run = working(t, POLISH, { completion: 400, sweetAt: 410, now: 1 });
   run.tick(); run.tick();
   run.set(V.TEMPERATURE, 900);
   run.tick();
   const hit = run.tick(1);
-  assert.deepEqual(hit, { log: ['border 2', 'border 0', 'sound 2724'], progress: 0, heat: -17 });
+  assert.deepEqual(hit, { log: ['border 2', PERFECT, 'sound 2192', 'border 0', 'sound 2724'], progress: 0, heat: -17 });
   assert.equal(run.get(V.PREFORM_QUALITY), 45);
 });
 

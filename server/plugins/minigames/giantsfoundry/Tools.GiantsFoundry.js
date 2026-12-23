@@ -180,7 +180,11 @@ function machineTick(player, state) {
   const right = stageTool(player, stageOf(completion, stages)) === state.tool && inZone(state.tool, difficulty, temperature);
   const hit = state.sweet?.hit === true;
   if (!right) {
-    if (hit) closeSweetSpot(player, state);
+    if (hit) {
+      player.sendMessage(MESSAGE.SWEET_SPOT);
+      Shared.sound(player, SOUND_SWEET_SPOT);
+      closeSweetSpot(player, state);
+    }
     setTemperature(player, temperature + spec.heat);
     damage(player);
     const requiredTool = stageTool(player, stageOf(completion, stages));

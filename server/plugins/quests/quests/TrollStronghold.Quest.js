@@ -170,9 +170,10 @@ module.exports = function registerTrollStrongholdQuest(api) {
   // the cave tunnel's south and north mouths both surface beside the arena path.
   const STRONGHOLD_INTERIOR = new Location(2836, 10090, 2);
   const STRONGHOLD_SURFACE = new Location(2841, 3690, 0);
-  const CAVE_SOUTH_INTERIOR = new Location(2907, 10035, 0);
+  // Shortest Path's links and Quest Helper's steps: the arena side is the tunnel's low-y end.
+  const CAVE_SOUTH_INTERIOR = new Location(2907, 10019, 0);
   const CAVE_SOUTH_SURFACE = new Location(2904, 3643, 0);
-  const CAVE_NORTH_INTERIOR = new Location(2907, 10019, 0);
+  const CAVE_NORTH_INTERIOR = new Location(2907, 10035, 0);
   const CAVE_NORTH_SURFACE = new Location(2908, 3654, 0);
   // The prison's south Exit (2823,10048) and the Secret Door (2827,3647) in the
   // mountain pass: the tiles in front of each (cache map, no capture).
@@ -376,7 +377,7 @@ module.exports = function registerTrollStrongholdQuest(api) {
     const { player, object, objectId } = event;
     if (objectId !== CAVE_EXIT_ID || !object) return false;
     const at = object.getLocation();
-    const north = at.getY() < 10030;
+    const north = at.getY() > 10030;
     player.moveTo(new Location(
       north ? CAVE_NORTH_SURFACE.getX() : CAVE_SOUTH_SURFACE.getX(),
       north ? CAVE_NORTH_SURFACE.getY() : CAVE_SOUTH_SURFACE.getY(),

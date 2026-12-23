@@ -280,7 +280,7 @@ test("an Agility XP order reports the tickets it traded at once", async (t) => {
   assert.deepEqual(orders, [[Store.STOCK.XP, 3]]);
 });
 
-test("Trailblazer Reloaded's ticket trade task counts the tickets traded from one spot", async (t) => {
+test("Trailblazer Reloaded's ticket trade task counts the tickets traded this session", async (t) => {
   const awarded = [];
   const emit = PluginManager.emitCustomEvent.bind(PluginManager);
   t.mock.method(PluginManager, "emitCustomEvent", (name, event) => {
@@ -297,11 +297,7 @@ test("Trailblazer Reloaded's ticket trade task counts the tickets traded from on
   f.trade();
   await f.buy(ENTRY.XP, option);
   f.p.setLocation(new core.Location(JACKIE.x - 2, JACKIE.y, 0));
-  f.trade();
-  assert.equal(done(), false, "50 elsewhere does not count here");
-  await f.buy(ENTRY.XP, option);
-  assert.equal(done(), false);
   f.trade(); // as after the level-up pop-up closed the store
   await f.buy(ENTRY.XP, option);
-  assert.equal(done(), true, "100 across a reopen on the same tile");
+  assert.equal(done(), true, "100 across a reopen");
 });

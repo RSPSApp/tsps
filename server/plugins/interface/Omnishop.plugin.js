@@ -23,7 +23,7 @@
  * - "omnishop:purchase" { player, shop, stock, itemId, handled }: once a unit is paid for;
  *   `handled` means the owner gave something else (an unlock), so no item is handed over.
  * - "omnishop:ordered" { player, shop, stock, units, total }: after one click's order, with how many
- *   went through, and how many of that stock have been bought on this tile (a level-up closes the shop).
+ *   went through, and how many of that stock have been bought this session.
  * - "omnishop:units" { player, shop, stock, single }: a transaction-multiplier-0 row buys one
  *   unit an order; its owner sets `single` false where live buys the clicked amount (the
  *   Agility Arena Store's Agility XP, rsprox 75, 1863, 4308).
@@ -241,10 +241,10 @@ function component(name) {
 }
 
 /**
- * Per player: units of each stock bought from one spot. Kept when the shop closes and is reopened there
- * (the trade's own XP closes it with the level-up pop-up); ours: walking off starts again.
+ * Per player: units of each stock bought this session. Closing the shop doesn't clear it, as the trade's own XP
+ * closes it with the level-up pop-up (ours).
  */
-const visits = new WeakMap();
+const bought = new WeakMap();
 
 function openShop(player, name) {
   const rowId = typeof name === "number" ? name : cache().getDbRowId(name);
@@ -252,7 +252,6 @@ function openShop(player, name) {
   if (!shop) return false;
   const sender = player.getPacketSender();
   player.setAttribute(SHOP_ATTRIBUTE, shop.row);
-  if (!visits.get(player)?.at.equals(player.getLocation())) visits.delete(player);
   sender.sendConfig(varp(VARP.LAST_SHOP), shop.row);
   sender.sendConfig(varp(VARP.SELECTED), -1);
   sender.sendConfig(varp(VARP.SIDE_SELECTED), -1);
@@ -363,10 +362,10 @@ function buy(player, shop, entry, quantity) {
 
 /** "omnishop:ordered": one click's whole order, once it is through (the largest button is 50). */
 function ordered(player, shop, stock, units) {
-  const visit = visits.get(player) ?? { at: player.getLocation().clone(), bought: {} };
-  visit.bought[stock] = (visit.bought[stock] ?? 0) + units;
-  visits.set(player, visit);
-  pluginApi.emitCustomEvent("omnishop:ordered", { player, shop: shop.name, stock, units, total: visit.bought[stock] });
+  const counts = bought.get(player) ?? {};
+  counts[stock] = (counts[stock] ?? 0) + units;
+  bought.set(player, counts);
+  pluginApi.emitCustomEvent("omnishop:ordered", { player, shop: shop.name, stock, units, total: counts[stock] });
 }
 
 function select(player, entry) {

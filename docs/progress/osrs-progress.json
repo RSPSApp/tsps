@@ -13182,9 +13182,9 @@
             "Main 3e9ee2d67 (11 November 2026) changes touching recorded implementation: #3796 Fix quest interactions, passage routing and Fishing Trawler recovery. #3329 Animal Magnetism: restore adjacent undead-tree attacks. #3309 Animal Magnetism: block walking through undead tree trunks. 5 merged PRs changed recorded implementation files for this entry.",
             "2026-11-24, main 74609edfe: Undead-tree Chop progression is restored and no longer swallowed after the quest (https://github.com/RSPSApp/tsps/pull/4315, https://github.com/RSPSApp/tsps/pull/5477), the twig-cut line plays only when a twig is given (https://github.com/RSPSApp/tsps/pull/5835) and undead twigs give 5 Woodcutting XP (https://github.com/RSPSApp/tsps/pull/5566). Verified by server/tests/qh728-q001.test.cjs and server/tests/small-conversions-preset-copies.test.cjs. All tasks were already done; no status change.",
             "2026-12-05, branch feat/quest-animal-magnetism: reworked against the user's whole-quest RSProx capture AnimalMagnetism (rev 243). Player-visible: the quest start prompt; every conversation with live's chatheads, chat animations, menus and stage timing; Malcolm's chicken chase as an instanced cutscene (issue https://github.com/RSPSApp/tsps/issues/3300 item 1); the research notes' switches hide and show their scribbles and translate on the recorded six (item 4); hammer, tree, container and destroy feedback; live journal pages. Units in server/plugins/quests/animalmagnetism/, dialogue corrections in osrsreboxed-db capture-sources.json. Verified by server/tests/animal-magnetism-capture.test.cjs and docs/quests/animal-magnetism/README.md. Limitations: twig chance per chop and journal pages for stages 200-240 are ours; Commune on Ava's devices is not covered. All tasks were already done; no status change.",
-          "2026-12-22, branch fix/animal-magnetism-rsprox-parity: Malcolm's chicken chase checked against six rsprox.com recordings (revision 243, normal worlds). The player comes back to the tile the chase began from instead of one fixed tile, after a logout, a death or a server stop too, and the killed cow plays its death animation (5851). Every other recorded walk, turn, animation, graphic and sound of the chase already matched. Verified by server/tests/animal-magnetism-capture.test.cjs. Existing task statuses unchanged.",
-          "2026-12-22, branch fix/animal-magnetism-scroll-rsprox-parity: the completion scroll shows Ava's accumulator at the recorded size and place whichever device is handed out, as four rsprox.com recordings (revision 243, normal worlds) have it; one of them hands out the attractor. Verified by server/tests/animal-magnetism-capture.test.cjs. Existing task statuses unchanged.",
-          "2026-12-22, branch fix/animal-magnetism-chat-rsprox-parity: Alice's first talk about the chickens and the player's Necrovarus line to the crone carry the chat animations rsprox.com recordings (revision 243, normal worlds; four for Alice, two for the crone) send. Verified by server/tests/animal-magnetism-capture.test.cjs. Existing task statuses unchanged."
+            "2026-12-22, branch fix/animal-magnetism-rsprox-parity: Malcolm's chicken chase checked against six rsprox.com recordings (revision 243, normal worlds). The player comes back to the tile the chase began from instead of one fixed tile, after a logout, a death or a server stop too, and the killed cow plays its death animation (5851). Every other recorded walk, turn, animation, graphic and sound of the chase already matched. Verified by server/tests/animal-magnetism-capture.test.cjs. Existing task statuses unchanged.",
+            "2026-12-22, branch fix/animal-magnetism-scroll-rsprox-parity: the completion scroll shows Ava's accumulator at the recorded size and place whichever device is handed out, as four rsprox.com recordings (revision 243, normal worlds) have it; one of them hands out the attractor. Verified by server/tests/animal-magnetism-capture.test.cjs. Existing task statuses unchanged.",
+            "2026-12-22, branch fix/animal-magnetism-chat-rsprox-parity: Alice's first talk about the chickens and the player's Necrovarus line to the crone carry the chat animations rsprox.com recordings (revision 243, normal worlds; four for Alice, two for the crone) send. Verified by server/tests/animal-magnetism-capture.test.cjs. Existing task statuses unchanged."
           ],
           "taskDetails": [
             {
@@ -28489,7 +28489,9 @@
           "wiki": "https://oldschool.runescape.wiki/w/Devious_Minds",
           "implementedIn": [
             "server/plugins/quests/quests/DeviousMinds.Quest.js",
-            "server/plugins/quests/QuestRuntime.js"
+            "server/plugins/quests/QuestRuntime.js",
+            "server/plugins/quests/deviousminds/Cutscene.DeviousMinds.js",
+            "server/plugins/quests/deviousminds/Journal.DeviousMinds.js"
           ],
           "devNotes": [
             "PR #462 (b0ba9f98): ported in server/plugins/quests/quests/DeviousMinds.Quest.js - transcript-driven (words in npc-dialogues.json; the plugin owns stage varbit/variant selection, conditions, spawns, journal and rewards) and played stage 0 to completion through the agent MCP.",
@@ -28497,7 +28499,8 @@
             "The 'Devious Minds' page in npc-dialogues.json carries 20 variants ('starting-off-talking-to-the-monk'); source ids/slugs from npc-dialogue-index.json.",
             "Entrana blocks weapons/armour, so the Abyss/Law Altar is the only route with the orb; the large pouch is destroyed (colossal survives).",
             "Main 3e9ee2d67 (11 November 2026) changes touching recorded implementation: #3146 Require Enter the Abyss completion for Devious Minds.",
-            "2026-11-24, main 74609edfe: The journal's requirement list no longer breaks after each quest (https://github.com/RSPSApp/tsps/pull/5481). All tasks were already done; no status change."
+            "2026-11-24, main 74609edfe: The journal's requirement list no longer breaks after each quest (https://github.com/RSPSApp/tsps/pull/5481). All tasks were already done; no status change.",
+            "2026-12-23: Aligned with a whole-quest recording (local 1003239): varbit order, staged theft cutscene, journal, boxes, chatheads, pouch rules, Destroy notes and death rules. Wiki-only parts and the missing hidelocops packet are listed in docs/quests/devious-minds/README.md. All tasks were already done; no status change."
           ],
           "taskDetails": [
             {
@@ -28592,132 +28595,269 @@
               "needed": true,
               "targetMode": "normal",
               "steps": [
-                "Start the quest at the Paterdomus monk, then grind the mithril 2h sword on Doric's whetstone and string it, trying a bow string spool as well.",
-                "Use the orb on a degraded pouch, then on a colossal pouch; go through the Law Altar and use it on the Entrana altar, and record the inventory after the cutscene.",
-                "Before talking to the High Priest, try searching at Paterdomus; then follow the normal order to Sir Tiffy and record the scroll and journal."
+                "Use the orb on a medium, giant and colossal pouch, then Check and Empty the colossal one; place it on Entrana's altar and record the inventory and chat after the cutscene.",
+                "Use Doric's whetstone by its own option with a mithril 2h sword held, answering No and Yes; try to wield the bow-sword.",
+                "Open the journal before the start, straight after the cutscene (log out during the High Priest's talk) and when complete; talk to the monk without a requirement."
               ]
             },
             "aspects": [
               {
                 "id": "start-and-requirements",
                 "name": "Start and requirements",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
+                "rsprox": [
+                  {
+                    "id": "local 1003239",
+                    "visibility": "local",
+                    "revision": 243,
+                    "captureDate": "2026-12-19",
+                    "worldActivity": "normal world 337",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The monk's first talk, the start on his own line and the requirement menu (ticks 203-220)."
+                    ],
+                    "excerptRef": "docs/quests/devious-minds/README.md"
+                  }
+                ],
                 "uncovered": [
-                  "Refusal dialogue branches were not compared line by line."
+                  "The refusal without the requirements comes from the Wiki transcript; not recorded."
                 ]
               },
               {
                 "id": "blade-and-bow-sword",
                 "name": "Whetstone and stringing",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
+                "rsprox": [
+                  {
+                    "id": "local 1003239",
+                    "visibility": "local",
+                    "revision": 243,
+                    "captureDate": "2026-12-19",
+                    "worldActivity": "normal world 337",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Grinding and stringing with their animation, sounds, boxes and experience."
+                    ],
+                    "excerptRef": "docs/quests/devious-minds/README.md"
+                  }
+                ],
                 "uncovered": [
-                  "The Wiki says the bow string spool works on the slender blade; the handler accepts only bow string ids."
+                  "The whetstone's own Use, the bow string spool and the bow-sword's Wield come from the Wiki; not recorded."
                 ]
               },
               {
                 "id": "orb-and-pouch",
                 "name": "Orb into a pouch",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
+                "rsprox": [
+                  {
+                    "id": "local 1003239",
+                    "visibility": "local",
+                    "revision": 243,
+                    "captureDate": "2026-12-19",
+                    "worldActivity": "normal world 337",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The orb into a small (refused) and a large pouch, by use and by Fill; Empty."
+                    ],
+                    "excerptRef": "docs/quests/devious-minds/README.md"
+                  }
+                ],
                 "uncovered": [
-                  "The Wiki says the pouch must not be degraded; the degraded colossal pouch id 26786 is accepted."
+                  "Medium, giant and colossal pouches and Check come from the Wiki; not recorded."
                 ]
               },
               {
                 "id": "smuggling-and-altar",
                 "name": "Entrana smuggling and altar placement",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "The Wiki says the colossal pouch survives; the code leaves the orb-filled colossal pouch 26906 in the inventory, and Empty then returns a second orb."
+                "rsprox": [
+                  {
+                    "id": "local 1003239",
+                    "visibility": "local",
+                    "revision": 243,
+                    "captureDate": "2026-12-19",
+                    "worldActivity": "normal world 337",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The bare orb refused, the orb's pouch taken through the Abyss and placed on the altar (tick 882)."
+                    ],
+                    "excerptRef": "docs/quests/devious-minds/README.md"
+                  }
                 ],
-                "notes": "Large pouch destruction and the Entrana item policy match the Wiki."
+                "uncovered": [
+                  "The Wiki says only that the colossal pouch survives; giving it back plain when the orb is placed is ours."
+                ]
               },
               {
                 "id": "assassin-cutscene",
                 "name": "Assassin cutscene",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
+                "rsprox": [
+                  {
+                    "id": "local 1003239",
+                    "visibility": "local",
+                    "revision": 243,
+                    "captureDate": "2026-12-19",
+                    "worldActivity": "normal world 337",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The whole scene, ticks 882-930: camera, fades, actors, paths, sounds, hitsplats and lines."
+                    ],
+                    "excerptRef": "docs/quests/devious-minds/README.md"
+                  }
+                ],
                 "uncovered": [
-                  "The Wiki describes a staged cutscene; the code sends its transcript lines to the chatbox without actors."
+                  "Live hides loc options during the scene (hidelocops); this server has no such packet."
                 ]
               },
               {
                 "id": "investigation-and-hand-in",
                 "name": "High Priest, dead monk and Sir Tiffy",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
+                "rsprox": [
+                  {
+                    "id": "local 1003239",
+                    "visibility": "local",
+                    "revision": 243,
+                    "captureDate": "2026-12-19",
+                    "worldActivity": "normal world 337",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The High Priest's talks, the dead monk's search (tick 1146) and the report to Sir Tiffy (tick 1471)."
+                    ],
+                    "excerptRef": "docs/quests/devious-minds/README.md"
+                  }
+                ],
                 "uncovered": [
-                  "The dead monk can be searched before the High Priest has been spoken to; whether live allows this is unknown."
+                  "Searching at Paterdomus before the High Priest has spoken was not recorded; no body lies there until then."
                 ]
               },
               {
                 "id": "dialogue-branches",
                 "name": "Dialogue branches",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
+                "rsprox": [
+                  {
+                    "id": "local 1003239",
+                    "visibility": "local",
+                    "revision": 243,
+                    "captureDate": "2026-12-19",
+                    "worldActivity": "normal world 337",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Every line, chathead and expression the recording shows, including the High Priest's repeated last talk."
+                    ],
+                    "excerptRef": "docs/quests/devious-minds/README.md"
+                  }
+                ],
                 "uncovered": [
-                  "Dialogue text comes from the transcript export; lines and branches were not compared one by one."
+                  "Branches the recording didn't take keep the Wiki transcript's words."
                 ]
               },
               {
                 "id": "rewards",
                 "name": "Quest points and experience",
-                "state": "wiki-verified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
+                "rsprox": [
+                  {
+                    "id": "local 1003239",
+                    "visibility": "local",
+                    "revision": 243,
+                    "captureDate": "2026-12-19",
+                    "worldActivity": "normal world 337",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "1 quest point, 6,500 Smithing, 5,000 Fletching and 5,000 Runecraft experience, in live's order (tick 1471)."
+                    ],
+                    "excerptRef": "docs/quests/devious-minds/README.md"
+                  }
+                ],
                 "uncovered": []
               },
               {
                 "id": "completion-scroll",
                 "name": "Completion scroll",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "Scroll layout and wording are not given by the Wiki text (image only); needs a recording."
-                ]
+                "rsprox": [
+                  {
+                    "id": "local 1003239",
+                    "visibility": "local",
+                    "revision": 243,
+                    "captureDate": "2026-12-19",
+                    "worldActivity": "normal world 337",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The scroll's item, zoom, text and jingle 154 (tick 1471)."
+                    ],
+                    "excerptRef": "docs/quests/devious-minds/README.md"
+                  }
+                ],
+                "uncovered": []
               },
               {
                 "id": "journal",
                 "name": "Journal",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
+                "rsprox": [
+                  {
+                    "id": "local 1003239",
+                    "visibility": "local",
+                    "revision": 243,
+                    "captureDate": "2026-12-19",
+                    "worldActivity": "normal world 337",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The journal's pages for the started stages (ticks 277-1345)."
+                    ],
+                    "excerptRef": "docs/quests/devious-minds/README.md"
+                  }
+                ],
                 "uncovered": [
-                  "Journal text was not compared with a source; needs a recording."
+                  "The journal before the start, between the theft and the High Priest's talk, and when complete is ours."
                 ]
               },
               {
                 "id": "ids",
                 "name": "Item, NPC, object and variable ids",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "Varbit values per stage were not checked."
+                "rsprox": [
+                  {
+                    "id": "local 1003239",
+                    "visibility": "local",
+                    "revision": 243,
+                    "captureDate": "2026-12-19",
+                    "worldActivity": "normal world 337",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Varbits 1465, 1466, 1467, 14784, 14785 and 14786, every value in live's order."
+                    ],
+                    "excerptRef": "docs/quests/devious-minds/README.md"
+                  }
                 ],
-                "notes": "Ids matched by name against the repository's RuneLite gameval tables (client/runelite/api/gameval), not against the binary cache."
+                "uncovered": []
               }
             ]
           }

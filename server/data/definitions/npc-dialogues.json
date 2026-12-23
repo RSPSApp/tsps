@@ -504825,6 +504825,29 @@
           "player": "I'll head there right away."
         }
       ],
+      "investigating-the-surprise-talking-to-the-high-priest-again": [
+        {
+          "type": "line",
+          "speaker": "High Priest",
+          "text": "Adventurer, have you spoken to Sir Tiffy Cashien?",
+          "speaker_ids": [
+            4062,
+            4565
+          ]
+        },
+        {
+          "player": "Not yet."
+        },
+        {
+          "type": "line",
+          "speaker": "High Priest",
+          "text": "You'll find him in Falador Park. Please hurry.",
+          "speaker_ids": [
+            4062,
+            4565
+          ]
+        }
+      ],
       "wrapping-up-reporting-to-sir-tiffy": [
         {
           "type": "line",

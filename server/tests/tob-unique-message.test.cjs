@@ -66,7 +66,7 @@ function vault(t, group, mode = null) {
 
 const special = (f) => f.messages.filter((m) => m.includes("found something special"));
 /** The roll puts the unique first in its finder's loot; the room knows whose chest glows. */
-const finderOf = (v, a, b) => (v.room.uniqueSlots.has(v.room.slots.get(a.p)) ? a : b);
+const finderOf = (v, a, b) => (v.room.uniqueSlots.has(v.room.slotOf(a.p)) ? a : b);
 const step = (f) => { core.TaskManager.processWalkTo(f.p.getIndex()); f.p.getMovementQueue().process(); core.TaskManager.process(); };
 
 /** The native Open on a chest; returns the steps (ticks) at which the chest turned and the line arrived. */
@@ -92,7 +92,7 @@ test("the vault's build is silent; the finder's own Open tells the party a tick 
   assert.ok(v.room.uniqueSlots.size > 0, "the roll gives a unique");
   assert.equal(special(a).length + special(b).length, 0, "nobody hears of it as the vault is built");
 
-  const otherSlot = v.room.slots.get(other.p), finderSlot = v.room.slots.get(finder.p);
+  const otherSlot = v.room.slotOf(other.p), finderSlot = v.room.slotOf(finder.p);
   await open(other, v.room, otherSlot);
   assert.equal(special(a).length + special(b).length, 0, "a teammate opening their own chest says nothing of it");
 
@@ -134,11 +134,11 @@ test("the kits and the dust are told like a unique, in live's order, once; Lil' 
   const I = core.ItemIdentifiers;
   const loot = Rewards.lootOf(finder.p);
   for (const id of [I.SANGUINE_DUST, I.SANGUINE_ORNAMENT_KIT, I.HOLY_ORNAMENT_KIT, I.LIL_ZIK]) assert.ok(loot.some((e) => e.id === id), "rolled " + id);
-  await open(finder, v.room, v.room.slots.get(finder.p));
+  await open(finder, v.room, v.room.slotOf(finder.p));
   const expected = names([loot[0].id, I.SANGUINE_ORNAMENT_KIT, I.HOLY_ORNAMENT_KIT, I.SANGUINE_DUST]);
   assert.deepEqual(toldOf(finder), expected, "the unique, each kit, then the dust, to the finder");
   assert.deepEqual(toldOf(other), expected, "and to the party");
-  await open(finder, v.room, v.room.slots.get(finder.p));
+  await open(finder, v.room, v.room.slotOf(finder.p));
   assert.equal(special(finder).length, 4, "reopening repeats none");
 });
 
@@ -147,7 +147,7 @@ test("a chest with only the dust is told too", async (t) => {
   const finder = finderOf(v, a, b), other = finder === a ? b : a;
   const I = core.ItemIdentifiers;
   Rewards.setLoot(finder.p, [{ id: I.SANGUINE_DUST, amount: 1, unique: true }, { id: I.COINS, amount: 5 }]);
-  await open(finder, v.room, v.room.slots.get(finder.p));
+  await open(finder, v.room, v.room.slotOf(finder.p));
   assert.deepEqual(toldOf(finder), names([I.SANGUINE_DUST]));
   assert.deepEqual(toldOf(other), names([I.SANGUINE_DUST]));
 });
@@ -165,7 +165,7 @@ test("the chest's collection log lines arrive in the loot interface's own tick",
   const sender = finder.p.getPacketSender(), sendInterface = sender.sendInterface.bind(sender);
   t.mock.method(sender, "sendInterface", (id, ...rest) => { if (id === 23 && interfaceTick < 0) interfaceTick = tick; return sendInterface(id, ...rest); });
   const rolled = Rewards.lootOf(finder.p).map((e) => e.id).filter((id) => id !== core.ItemIdentifiers.LIL_ZIK).sort((x, y) => x - y);
-  const chest = v.room.chests[v.room.slots.get(finder.p)], at = chest.getLocation();
+  const chest = v.room.chests[v.room.slotOf(finder.p)], at = chest.getLocation();
   finder.p.setLocation(new core.Location(at.getX(), at.getY() - 1, at.getZ())); finder.p.needsPlacement = false;
   await finder.c.dispatch([{ type: "object_option", id: chest.getId(), x: at.getX(), y: at.getY(), clickType: 1, action: "Open" }]);
   finder.c.processTurnPackets();

@@ -226,6 +226,12 @@ function lootKeysOff(request) {
   if (passive(request.player, "lootKeysOff")) request.disabled = true;
 }
 
+/** `soul-wars:spend-cap`: Trailblazer Reloaded spends at most 1,000 Zeal Tokens at once. */
+function soulWarsSpend(request) {
+  const cap = passive(request.player, "soulWarsSpendCap");
+  if (cap) request.max = Math.min(request.max, cap.max);
+}
+
 /** `revenant-caves:fee`: waived in the Wilderness of Trailblazer Reloaded, Raging Echoes and Demonic Pacts. */
 function revenantFee(request) {
   if (passive(request.player, "revenantFeeWaived")) request.fee = 0;
@@ -411,6 +417,7 @@ module.exports = function attach(api) {
   api.onCustomEvent("dizanas-quiver:ava-recovery", quiverAmmoSaving);
   api.onShouldDropItemsOnDeath(pvpKeepsItems);
   api.onCustomEvent("loot-keys:disabled", lootKeysOff);
+  api.onCustomEvent("soul-wars:spend-cap", soulWarsSpend);
   api.onCustomEvent("slayer:base-points", slayerBasePoints);
   api.onCustomEvent("slayer:task-weights", slayerTaskWeights);
   api.onCustomEvent("slayer:keys-anywhere", wildernessTaskKeys);

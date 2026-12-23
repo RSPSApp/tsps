@@ -296,7 +296,8 @@
     "defeat-a-bloodveld-in-tirannwn": {"kind": "kill", "npcs": ["Mutated Bloodveld"], "count": 1, "area": 7},
     "defeat-a-nechryael-in-tirannwn": {"kind": "kill", "npcs": ["Greater Nechryael"], "count": 1, "area": 7},
     "defeat-a-troll-in-the-fremennik-province": {"kind": "kill", "npcs": ["Troll", "Mountain troll", "Ice troll", "Ice troll male", "Ice troll female", "Ice troll runt", "Ice troll grunt"], "count": 1, "area": 8},
-    "defeat-a-tortoise-with-riders-in-kandarin": {"kind": "kill", "npcs": [6076], "count": 1, "area": 4}
+    "defeat-a-tortoise-with-riders-in-kandarin": {"kind": "kill", "npcs": [6076], "count": 1, "area": 4},
+    "trade-1-000-agility-arena-tickets-for-xp": {"kind": "deed", "event": "omnishop:ordered", "where": {"stock": "agility_arena_shop_stock_1"}, "atLeast": {"total": 1000}, "count": 1}
   },
   "3": {
     "steal-from-the-varrock-tea-stall": {"kind":"steal","stalls":["Tea stall"],"area":1,"count":1},
@@ -932,7 +933,7 @@
     "mine-50-adamantite-ore": {"kind":"produce","items":["Adamantite ore"],"count":50},
     "receive-a-slayer-task-from-nieve-or-steve": {"kind": "deed", "event": "slayer:task-assigned", "where": {"master": 6}, "count": 1},
     "500-elite-clue-scrolls": {"kind": "clue", "tier": "elite", "count": 500},
-    "trade-1-000-agility-arena-tickets-for-xp": {"kind": "deed", "event": "agility-dispenser:tickets-redeemed", "atLeast": {"count": 1000}, "count": 1},
+    "trade-1-000-agility-arena-tickets-for-xp": {"kind": "deed", "event": "omnishop:ordered", "where": {"stock": "agility_arena_shop_stock_1"}, "atLeast": {"total": 1000}, "count": 1},
     "equip-an-ancient-godsword": {"kind": "equip", "items": ["Ancient godsword"]},
     "purchase-gricoller-s-can": {"kind": "deed", "event": "omnishop:purchase", "items": ["Gricoller's can"], "count": 1},
     "receive-1-chambers-of-xeric-unique": {"kind": "obtain", "items": ["Dexterous prayer scroll", "Arcane prayer scroll", "Twisted buckler", "Dragon hunter crossbow", "Dinh's bulwark", "Ancestral hat", "Ancestral robe top", "Ancestral robe bottom", "Dragon claws", "Elder maul", "Kodai insignia", "Twisted bow"], "count": 1},
@@ -1916,6 +1917,7 @@
     "defeat-a-nechryael-in-tirannwn": {"kind": "kill", "npcs": ["Greater Nechryael"], "count": 1, "area": 7},
     "defeat-a-troll-in-the-fremennik-province": {"kind": "kill", "npcs": ["Troll", "Mountain troll", "Ice troll", "Ice troll male", "Ice troll female", "Ice troll runt", "Ice troll grunt"], "count": 1, "area": 8},
     "defeat-a-tortoise-with-riders-in-kandarin": {"kind": "kill", "npcs": [6076], "count": 1, "area": 4},
+    "trade-100-agility-arena-tickets-for-xp": {"kind": "deed", "event": "omnishop:ordered", "where": {"stock": "agility_arena_shop_stock_1"}, "atLeast": {"total": 100}, "count": 1},
     "equip-a-full-prospector-outfit": {"kind": "equip-all", "items": [["Prospector helmet", "Golden prospector helmet"], ["Prospector jacket", "Golden prospector jacket"], ["Prospector legs", "Golden prospector legs"], ["Prospector boots", "Golden prospector boots"]]}
   },
   "5": {

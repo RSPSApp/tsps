@@ -12,7 +12,7 @@
  * The stone circle's ladder is canonical object 16680 (LADDER_192), the
  * "Ladder" Quest Helper uses for the circle. The cache does not place it on the
  * map, so the circle is an Area that spawns it on entry ("A ladder
- * mysteriously appears.") and removes it once the last player leaves. Because
+ * mysteriously appears.") and removes it later, once nobody is in it. Because
  * 16680 is used by many dungeon entrances, the click handler is scoped to the
  * circle tile.
  *
@@ -53,8 +53,14 @@ module.exports = function registerMonksFriendQuest(api) {
   const CAVE_LADDER_LOC_ID = ObjectIdentifiers.LADDER_216;
   const CAVE_LADDER_TILE = { x: 2561, y: 9622, z: 0 };
 
-  // The stone circle the wiki marks with {{Map|2561,3221|r=4|mtype=square}}.
-  const STONE_CIRCLE_BOUNDS = new Boundary(2557, 2565, 3217, 3225, 0);
+  // Two tiles around the ladder. In 27 crossings (25 public recordings) it comes up from 2563,3222, 2563,3220 and
+  // 2560,3224, and not from 2564,3222, 2563,3219 or 2559,3225 (docs/quests/monks-friend/README.md).
+  const STONE_CIRCLE_BOUNDS = new Boundary(2559, 2563, 3220, 3224, 0);
+  /**
+   * Ours, not live's number: no public recording we found shows the removal. rsprox.net 1694 only places it after
+   * 169 ticks and by 348.
+   */
+  const HIDDEN_LADDER_TICKS = 200;
   // rsprox 226/01694.txt:118600: ladder_outside_to_underground (16680) added at (2561, 3222, 0), shape 10, rotation 1.
   const HIDDEN_LADDER_LOCATION = new Location(2561, 3222, 0);
   const HIDDEN_LADDER_TYPE = 10;
@@ -113,10 +119,12 @@ module.exports = function registerMonksFriendQuest(api) {
   // Set by the older plugin when it paid the runes at the item box, so that save is not paid twice.
   const RUNE_REWARD_PAID_ATTRIBUTE = "monks-friend:rune-reward-paid";
   const BALLOON_KEY = {};
+  const CIRCLE_KEY = {};
 
   let quest;
-  // The hidden ladder exists only while the stone circle has a player in it.
   let hiddenLadder = null;
+  let hiddenLadderDue = false;
+  let hiddenLadderSince = 0;
   /** Party balloons on the ground, by "x,y". */
   const balloons = new Map();
   /** Players whose party overheads are playing. */
@@ -125,12 +133,18 @@ module.exports = function registerMonksFriendQuest(api) {
   const hasItem = (player, itemId) => player.getInventory().getAmount(itemId) > 0;
   const hasWood = (player) => hasItem(player, LOGS_ITEM_ID) || hasItem(player, PLANK_ITEM_ID);
 
-  /** The canonical circle ladder 16680 is not on the map; it appears for whoever stands in the ring. */
+  /** The canonical circle ladder 16680 is not on the map; it appears the tick after somebody steps into the ring. */
   function createStoneCircleArea() {
     class StoneCircleArea extends api.core.Area {
       postEnter(mobile) {
-        if (!mobile.isPlayer()) return;
-        if (!hiddenLadder) {
+        if (!mobile.isPlayer() || hiddenLadder || hiddenLadderDue) return;
+        const player = mobile.getAsPlayer();
+        hiddenLadderDue = true;
+        later(CIRCLE_KEY, 1, () => {
+          hiddenLadderDue = false;
+          // Whoever stepped in may have logged out since; anybody else still in the ring brings it up instead.
+          const witness = isRegistered(player) ? player : this.getPlayers().find(isRegistered);
+          if (!witness) return;
           hiddenLadder = new GameObject(
             HIDDEN_LADDER_LOC_ID,
             HIDDEN_LADDER_LOCATION.clone(),
@@ -138,13 +152,21 @@ module.exports = function registerMonksFriendQuest(api) {
             HIDDEN_LADDER_FACE,
             null
           );
+          hiddenLadderSince = api.core.World.getProcessCycle();
           api.getObjectManager().register(hiddenLadder, true);
-        }
-        mobile.getAsPlayer().sendMessage(LADDER_APPEARS_MESSAGE);
+          witness.sendMessage(LADDER_APPEARS_MESSAGE);
+          later(CIRCLE_KEY, HIDDEN_LADDER_TICKS, () => this.removeLadder());
+        });
       }
 
       postLeave(mobile) {
-        if (!mobile.isPlayer() || !hiddenLadder || this.getPlayers().length > 0) return;
+        if (mobile.isPlayer()) this.removeLadder();
+      }
+
+      /** Once it has stood its time and the ring is empty. */
+      removeLadder() {
+        if (!hiddenLadder || this.getPlayers().length > 0
+          || api.core.World.getProcessCycle() - hiddenLadderSince < HIDDEN_LADDER_TICKS) return;
         api.getObjectManager().deregister(hiddenLadder, true);
         hiddenLadder = null;
       }

@@ -293,6 +293,12 @@ test("skillMethods: Magic casts list their runes, and the spellbook teleports ar
   // Wind Strike: 1 Air rune and 1 Mind rune (the game's spell table).
   assert.deepEqual(named("Wind Strike").inputs.map((i) => `${i.count} ${i.name}`).sort(), ["1 Air rune", "1 Mind rune"]);
   assert.deepEqual(result.filter((m) => !m.inputs.length).map((m) => m.name), [], "every cast takes runes");
+  // The hardest a spell hits (Wiki: Wind Strike 2, Fire Bolt 12, Ice Barrage 30); one that only curses, and a teleport, has none.
+  assert.deepEqual(["Wind Strike", "Fire Bolt", "Ice Barrage", "Confuse", "Varrock Teleport"].map((n) => named(n).maxHit), [2, 12, 30, undefined, undefined]);
+  assert.deepEqual(["Fire Blast", "Smoke Rush", "Ghostly Grasp"].map((n) => named(n).at.spellbook), ["normal", "ancient", "arceuus"], "the book each is cast from");
+  // The staff a cast cannot do without, and a spell only some targets take (Wiki: Iban Blast, Saradomin Strike; Crumble Undead).
+  assert.deepEqual(["Iban Blast", "Saradomin Strike", "Fire Blast"].map((n) => named(n).staff), ["Iban's staff", "Saradomin staff", undefined]);
+  assert.deepEqual(["Crumble Undead", "Fire Bolt"].map((n) => named(n).limitedTargets), [true, undefined]);
   // Varrock Teleport: level 25, 35 XP, 1 Law, 3 Air, 1 Fire, landing in Varrock's square.
   const varrock = named("Varrock Teleport");
   assert.equal(varrock.level, 25);

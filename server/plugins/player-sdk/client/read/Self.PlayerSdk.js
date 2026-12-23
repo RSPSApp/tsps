@@ -109,7 +109,7 @@ class QueriesReadSelf {
     return this._srv(handle)?.autoRetaliateReturn?.() === true;
   }
 
-  /** The player's spellbook: "normal", "ancient" or "lunar". */
+  /** The player's spellbook: "normal", "ancient", "lunar" or "arceuus". */
   spellbook(handle) {
     const view = this._clientState(handle);
     if (view) return ["normal", "ancient", "lunar"][view.widgets.vars.varbits[4070] ?? 0] ?? "normal";

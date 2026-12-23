@@ -544,13 +544,23 @@ function build(core) {
   const gated = (keys) => { const quests = questNamesOf(keys); return quests.length ? { quests } : {}; };
   // Wiki (Varrock, Lumbridge and Falador Teleport): the free-to-play teleports; every other teleport, and the Ancient book, is members only.
   const FREE_TELEPORTS = new Set(["varrock teleport", "lumbridge teleport", "falador teleport"]);
+  // The staff a spell cannot be cast without (Iban Blast, the god spells), as the cast names it to a caster who wields nothing.
+  const unarmed = { getEquipment: () => ({ get: () => null, getItems: () => [] }) };
+  const staffOf = (spell) => { const item = (spell.equipmentRequired?.(unarmed) ?? []).filter(Boolean)[0]; return item ? itemName(item.getId()) : null; };
   for (const name of Data.combatSpellNames?.() ?? []) {
     const spell = Data.combatSpellObject(name);
     const level = Number(spell?.levelRequired?.());
     if (!Number.isFinite(level)) continue;
     let runes = [];
     try { runes = spell.itemsRequired?.(null) ?? []; } catch { runes = []; }
-    add({ skill: "magic", kind: "cast", name, level, xp: Number(spell.baseExperience?.()) || null, inputs: runesOf(runes), at: { spell: name },
+    // The hardest it hits before gear and weakness, as the spellbook's tooltip gives it; a binding or cursing spell without one has none.
+    let maxHit = 0;
+    try { maxHit = Number(spell.maximumHit?.()) || 0; } catch { maxHit = 0; }
+    add({ skill: "magic", kind: "cast", name, level, xp: Number(spell.baseExperience?.()) || null, inputs: runesOf(runes),
+      at: { spell: name, spellbook: Data.spellbookName(core, spell.getSpellbook?.() ?? core.MagicSpellbook?.NORMAL) },
+      ...(maxHit > 0 ? { maxHit } : {}), ...(staffOf(spell) ? { staff: staffOf(spell) } : {}),
+      // A spell that refuses some targets (Crumble Undead: the undead only).
+      ...(spell.options?.canCastOnTarget ? { limitedTargets: true } : {}),
       // The spell's own flag (Iban Blast, the waves and surges; Bind, Snare and Tele Block are free: Wiki, tests/standard-binding-spells.test.cjs), and every spell of another book (Wiki: the Ancient,
       // Lunar and Arceuus spellbooks are members only), whose definitions do not set it.
       members: spell.members === true || (spell.getSpellbook?.() ?? core.MagicSpellbook?.NORMAL) !== core.MagicSpellbook?.NORMAL,

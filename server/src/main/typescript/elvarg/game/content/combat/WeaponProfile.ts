@@ -137,11 +137,15 @@ export class WeaponProfiles {
      * (ItemDefinition.ATTACK_SPEED_PARAM), then its weapon type's profile, then `fallback`.
      */
     public static attackSpeed(player: Player, fallback: number): number {
-        const weapon = this.equippedWeapon(player);
-        const cacheSpeed = weapon.getId() > 0 ? weapon.getDefinition().getAttackSpeed() : -1;
-        return ItemAliases.lookup(this.byItem, weapon.getId())?.attackSpeed
+        return this.itemAttackSpeed(this.equippedWeapon(player).getId(), player.getWeapon(), fallback);
+    }
+
+    /** An item's ticks between attacks, as attackSpeed finds it for the wielder. The player SDK reads it for an item not worn. */
+    public static itemAttackSpeed(itemId: number, weapon: WeaponInterfaces | undefined, fallback: number): number {
+        const cacheSpeed = itemId > 0 ? ItemDefinition.forId(itemId)?.getAttackSpeed() ?? -1 : -1;
+        return ItemAliases.lookup(this.byItem, itemId)?.attackSpeed
             ?? (cacheSpeed > 0 ? cacheSpeed : undefined)
-            ?? this.byWeapon.get(player.getWeapon())?.attackSpeed
+            ?? (weapon ? this.byWeapon.get(weapon)?.attackSpeed : undefined)
             ?? fallback;
     }
 

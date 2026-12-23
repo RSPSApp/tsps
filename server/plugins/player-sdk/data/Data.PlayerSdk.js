@@ -22,11 +22,12 @@ function displayName(key) {
   return key.toLowerCase().split("_").map((word) => word.charAt(0).toUpperCase() + word.slice(1)).join(" ");
 }
 
-/** A spellbook as its name: "normal", "ancient" or "lunar". */
+/** A spellbook as its name: "normal", "ancient", "lunar" or "arceuus". */
 function spellbookName(core, book) {
   const { MagicSpellbook } = core;
   if (book === MagicSpellbook.ANCIENT) return "ancient";
   if (book === MagicSpellbook.LUNAR) return "lunar";
+  if (book === MagicSpellbook.ARCEUUS) return "arceuus";
   return "normal";
 }
 
@@ -64,6 +65,13 @@ function rangedRecord(core, itemId) {
     distance,
     longRange: core.WeaponProfiles.itemLongRangeDistance(itemId, weaponInterface, distance),
   });
+}
+
+/** A weapon's ticks between attacks on its normal styles (Rapid takes one less), as combat finds them; null for an item that is not one. */
+function weaponSpeed(core, itemId, definition) {
+  if (definition.getEquipmentType?.()?.getSlot?.() !== core.Equipment.WEAPON_SLOT) return null;
+  const weaponInterface = definition.getWeaponInterface?.();
+  return core.WeaponProfiles.itemAttackSpeed(itemId, weaponInterface, weaponInterface?.getSpeed?.() ?? null);
 }
 
 /** A CombatType as its name ("melee", "ranged", "magic"), or null. */
@@ -201,7 +209,8 @@ function build(core) {
      * weaponInterface, value, actions, members }`. members is true for a members-only item;
      * actions are its inventory options ("Wield", "Eat"; null for an empty one); value is its Grand Exchange price; bonuses is the equipment stat line (stab, slash, crush, magic, ranged
      * attack; their defences; melee, ranged, magic strength; prayer); equipSlot is -1 for an item
-     * that is not worn; weaponInterface names a weapon's attack-style tab ("SHORTBOW"), else null; ranged is a ranged weapon's
+     * that is not worn; weaponInterface names a weapon's attack-style tab ("SHORTBOW"), else null; attackSpeed is a weapon's ticks
+     * between attacks (a scimitar 4, a two-handed sword 7), else null; ranged is a ranged weapon's
      * ammunition and range, as the wiki lists them (`{ ammo, selfAmmo, distance, longRange }`: a shortbow fires bronze and iron
      * arrows), else null.
      */
@@ -218,14 +227,20 @@ function build(core) {
         tradeable: definition.isTradeable?.() === true,
         equipSlot: definition.getEquipmentType?.()?.getSlot?.() ?? -1,
         weaponInterface: interfaces.get(definition.getWeaponInterface?.()) ?? null,
+        attackSpeed: weaponSpeed(core, itemId, definition),
         value: Number(definition.getGrandExchangeValue?.() ?? 0),
         actions: [...(core.CacheDefinitions.getItem(itemId)?.inventoryActions ?? [])],
         members: core.CacheDefinitions.getItem(itemId)?.isMembers === true,
         ranged: rangedRecord(core, itemId),
       } : null;
     },
-    /** Whether a wearer with these seven combat levels (attack ... magic) meets an item's wear requirements. */
-    canWearWithStats(stats, itemId) {
+    /**
+     * Whether a wearer with these seven combat levels (attack ... magic) meets an item's wear requirements. With `questDone(name)`,
+     * the quest it is worn after too (a rune platebody, a dragon scimitar); without it only the levels are judged.
+     */
+    canWearWithStats(stats, itemId, questDone = null) {
+      const quest = questDone ? require("./DataServer.PlayerSdk").wearQuest(itemId) : null;
+      if (quest && !questDone(quest)) return false;
       return require("../../modes/pvp/Presets.PvpMode").canWearAtStats(stats, itemId);
     },
     /**

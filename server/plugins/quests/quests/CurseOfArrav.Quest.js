@@ -1278,10 +1278,17 @@ module.exports = function registerCurseOfArravQuest(api) {
 
   // QH 06da90's 58 is the final reward dialogue; cache DB completes coa at 60.
   // Saved 58 already records that reward, not a dialogue still waiting to be played.
+  // A durable stage records what was done; OSRS's value is what comes next. Quest Helper's 2 is still the start talk and its 4 the
+  // way into the tomb, and the cache opens the Trollweiss cave at 20 and empties the pedestal at 54.
+  const NEXT_PHASE = new Map([
+    [STAGE_STARTED, 4], [STAGE_ENTERED_TOMB, 6], [STAGE_DOORS_OPEN, 10], [STAGE_GOLEM_DEAD, 12], [STAGE_JAR_TAKEN, 16],
+    [STAGE_JAR_FILLED, 18], [STAGE_JAR_SHOWN, 20], [STAGE_ARRAV_MET, 34], [STAGE_TAPESTRY_SEARCHED, 36],
+    [STAGE_METAL_DOORS_OPEN, 52], [STAGE_GRAPPLED, 52], [STAGE_HEART_TAKEN, 54],
+  ]);
   function nativeProgress(stage) {
     if (stage >= STAGE_COMPLETE) return 60;
     // Quest Helper's 56 is the talk by the pedestal; its step for Elias at the oasis is 58.
-    return stage >= STAGE_RESCUED ? 58 : stage;
+    return stage >= STAGE_RESCUED ? 58 : NEXT_PHASE.get(stage) ?? stage;
   }
 
   quest = registerQuest(api, {

@@ -1,7 +1,7 @@
 // Run after `yarn build`: node --test tests/akd-native-stages.test.cjs
 //
-// A Kingdom Divided's progress as the client gets it (varbit 12296). Quest Helper has a step for even values only, and the cache's
-// people for the next meeting stand there from the even value on.
+// Quest progress as the client gets it. A saved stage records what was done, OSRS's value says what comes next: Quest Helper's steps
+// go by it, and so do the people and objects the cache shows.
 const assert = require("node:assert/strict");
 const path = require("node:path");
 const { before, after, test } = require("node:test");
@@ -13,7 +13,7 @@ const { Player } = require("../dist/game/entity/impl/player/Player");
 const { PlayerSession } = require("../dist/net/PlayerSession");
 const { getRegisteredQuests, sendQuestVarps } = require("../plugins/quests/QuestRuntime");
 
-const STAGE = 12296, MARTIN = 10890;
+const STAGE = 12296, MARTIN = 10890, CURSE_OF_ARRAV = 11479, MY_ARM = 6528;
 let core, quest, next = 4900;
 
 before(async () => {
@@ -32,7 +32,10 @@ function player() {
   for (const skill of core.Skill.values()) p.getSkillManager().setMaxLevels(skill, 99, false).setCurrentLevels(skill, 99, false);
   return p;
 }
-const sent = (p) => p.getPacketSender().getVarbit(STAGE);
+const sent = (p, varbit = STAGE) => p.getPacketSender().getVarbit(varbit);
+const questOf = (key) => getRegisteredQuests().find((q) => q.key === key);
+/** What the client draws for a placed multi-object or multi-NPC at the varbit's value. */
+const formAt = (definition, value) => definition.transforms[Math.min(value, definition.transforms.length - 1)];
 /** The person the client draws for a placed multi-NPC. */
 const shown = (p, id) => {
   const { transforms } = CacheDefinitions.getNpc(id), form = transforms[Math.min(sent(p), transforms.length - 1)];
@@ -68,4 +71,25 @@ test("the people of the next meeting stand there: Fullore outside the castle, Ma
   assert.equal(shown(p, 11117), "Commander Fullore");
   quest.setStage(p, 65);
   assert.equal(shown(p, 7897), "Martin Holt");
+});
+
+test("The Curse of Arrav: once Elias is told yes the value is the tomb's, the cave opens when he has seen the jar, the pedestal is empty once the heart is taken", () => {
+  const p = player(), arrav = questOf("curse_of_arrav");
+  const at = (stage) => { arrav.setStage(p, stage); return sent(p, CURSE_OF_ARRAV); };
+  assert.equal(at(2), 4);
+  assert.equal(at(4), 6);
+  assert.equal(formAt(CacheDefinitions.getObject(50583), at(18)), 55779, "Trollweiss Cave with Enter");
+  assert.equal(formAt(CacheDefinitions.getObject(50538), at(50)), 50539, "Pedestal with Take-from");
+  assert.equal(formAt(CacheDefinitions.getObject(50538), at(52)), 55777, "the empty Pedestal");
+  const values = [2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 30, 32, 34, 38, 42, 44, 46, 48, 50, 52, 56, 58].map(at);
+  values.forEach((v, i) => assert.ok(i === 0 || v >= values[i - 1]));
+  assert.equal(values.at(-1), 60);
+});
+
+test("Making Friends with My Arm: the started quest is sent as the talk with My Arm, and Snowflake is there after the mining", () => {
+  const p = player(), friends = questOf("making_friends_with_my_arm");
+  friends.setStage(p, 5);
+  assert.equal(sent(p, MY_ARM), 10);
+  friends.setStage(p, 76);
+  assert.equal(formAt(CacheDefinitions.getNpc(8432), sent(p, MY_ARM)), 8431);
 });

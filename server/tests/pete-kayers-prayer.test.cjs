@@ -297,7 +297,8 @@ test("a save made in a challenge holds the player's own character, and needs no 
   assert.deepEqual([p.getEquipment().getItems()[worn].getId(), p.getEquipment().getItems()[worn].getMeta()], [Ids.ABYSSAL_WHIP, { note: "kept" }]);
   assert.deepEqual([p.getSkillManager().getCurrentLevel(Skill.PRAYER), p.getSkillManager().getMaxLevel(Skill.PRAYER)], [12, 31]);
   assert.equal(p.getSpellbook() === MagicSpellbook.LUNAR, true);
-  assert.deepEqual([p.getSpecialPercentage(), p.getRunEnergy(), p.getPoisonDamage(), p.hasVengeanceReturn()], [40, 33, 6, true]);
+  assert.deepEqual([p.getSpecialPercentage(), p.getRunEnergy(), p.getPoisonDamage()], [40, 33, 6]);
+  assert.equal(p.hasVengeanceReturn(), false, "ends on logging out, as anywhere else");
   assert.equal(Dragonfire.getDragonfireProtectionTier(p), Dragonfire.DragonfireProtectionTier.ANTIFIRE);
   assert.equal(save.attributes[Dragonfire.ATTR_DRAGONFIRE_TIER]?.tier, Dragonfire.DragonfireProtectionTier.ANTIFIRE, "the tier a login rebuilds it from");
   assert.deepEqual([p.getLocation().getX(), p.getLocation().getY()], data.exit);

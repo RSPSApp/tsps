@@ -181,6 +181,7 @@ module.exports = function createStranglewood(api, ctx) {
 
   /** Puts one of TEMPLE_DOORS' pairs in a copy of the temple, in place of the pair that is there. */
   function setTempleDoors(area, leaves) {
+    if (area.isDestroyed()) return;
     const { GameObject, ObjectManager } = api.core;
     const shown = area.templeDoors ?? TEMPLE_DOORS.map.map(([id, x, y]) => area.resolveObject(id, area.tile(x, y, 0)));
     for (const leaf of shown) if (leaf) ObjectManager.deregister(leaf, true);
@@ -333,12 +334,19 @@ module.exports = function createStranglewood(api, ctx) {
    */
   function kasondeCutscene(event) {
     const p = event.player;
+    const talkedIn = p.getPrivateArea?.();
     if (event.stepId !== KASONDE_CUTSCENE_STEP || !inChapter(p, "vardorvis") || progress(p) !== 18 || !ctx.copyTemple) return false;
     event.wait = (resume) => {
       p.getMovementQueue?.().reset?.();
       ghorrock.fadeOut(p);
       nextTicks(p, KASONDE_CUTSCENE.fadeTicks, () => {
+        if (p.getPrivateArea?.() !== talkedIn) { // a teleport cast before the fade
+          p.getDialogueManager().reset();
+          ghorrock.fadeIn(p);
+          return;
+        }
         const area = ctx.copyTemple(p);
+        const playing = () => p.__dt2KasondeScene === true && !area.isDestroyed();
         setCutsceneInterface(p, true);
         const at = (dx, dy) => area.tile(TEMPLE_MEETING[0] + dx, TEMPLE_MEETING[1] + dy, 0);
         p.setPositionToFace?.(at(0, 1));
@@ -360,21 +368,37 @@ module.exports = function createStranglewood(api, ctx) {
         nextTicks(p, KASONDE_CUTSCENE.fadeInTicks, () => ghorrock.fadeIn(p));
         nextTicks(p, KASONDE_CUTSCENE.walkTicks, () => kasonde.getMovementQueue?.()?.walkStep?.(0, KASONDE_CUTSCENE.to - KASONDE_CUTSCENE.from));
         nextTicks(p, KASONDE_CUTSCENE.openTicks, () => {
+          if (!playing()) return;
           setTempleDoors(area, TEMPLE_DOORS.open);
           ghorrock.sound(p, TEMPLE_DOORS_SOUND);
         });
         nextTicks(p, KASONDE_CUTSCENE.shutTicks, () => setTempleDoors(area, TEMPLE_DOORS.shut));
-        nextTicks(p, KASONDE_CUTSCENE.talkTicks, resume);
+        nextTicks(p, KASONDE_CUTSCENE.talkTicks, () => { if (playing()) resume(); });
       });
     };
     return true;
   }
 
+  /** The player left the temple (a teleport cast before it) or died with the cutscene still playing: its chat, camera and Kasonde go. */
+  function leaveCutscene(p) {
+    if (p.__dt2KasondeScene !== true) return;
+    const kasonde = owned(p).cutsceneKasonde;
+    if (kasonde?.isRegistered?.()) api.removeNpc?.(kasonde);
+    owned(p).cutsceneKasonde = null;
+    p.__dt2KasondeScene = false;
+    p.getDialogueManager().reset();
+    p.getPacketSender().sendInterfaceRemoval();
+    setCutsceneInterface(p, false);
+    p.getPacketSender().sendCameraReset();
+  }
+
   /** "Then you leave me no choice..." ends the cutscene; the fight's Kasonde (12262) stands five north (rsprox 1703 [3997]-[3999]). */
   function kasondeFight(p, spawnBoss) {
+    const talkedIn = p.getPrivateArea?.();
     p.getMovementQueue?.().reset?.();
     ghorrock.fadeOut(p);
     nextTicks(p, KASONDE_CUTSCENE.fadeTicks, () => {
+      if (p.getPrivateArea?.() !== talkedIn) return ghorrock.fadeIn(p); // left: the fight waits for the next visit
       const previous = owned(p).cutsceneKasonde;
       if (previous?.isRegistered?.()) api.removeNpc?.(previous);
       owned(p).cutsceneKasonde = null;
@@ -533,12 +557,7 @@ module.exports = function createStranglewood(api, ctx) {
 
   return {
     STEP, KEY_GIVEN, setStep, stepValue, keyGiven, inCutscene: (p) => p.__dt2KasondeScene === true,
-    clearCutscene(p) {
-      const kasonde = owned(p).cutsceneKasonde;
-      if (kasonde?.isRegistered?.()) api.removeNpc?.(kasonde);
-      owned(p).cutsceneKasonde = null;
-      p.__dt2KasondeScene = false;
-    }, ruinsAction, guardTemple, templeCleared, templeKasondeTile, setTempleDoors, TEMPLE_LANDING, TEMPLE_MEETING, TEMPLE_DOORS,
+    leaveCutscene, ruinsAction, guardTemple, templeCleared, templeKasondeTile, setTempleDoors, TEMPLE_LANDING, TEMPLE_MEETING, TEMPLE_DOORS,
     enterArena, arenaOf, keyAction, keyLine, kasondeCutscene, kasondeFight, ambush, startPursuerMeeting, endPursuerMeeting,
   };
 };

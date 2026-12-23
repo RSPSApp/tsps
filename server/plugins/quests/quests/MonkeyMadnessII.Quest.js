@@ -128,6 +128,7 @@ module.exports = function registerMonkeyMadnessIIQuest(api) {
     TeleportType,
   } = api.core;
   const { registerQuest, startTranscript } = require("../QuestRuntime");
+  const platform = require("../monkeymadnessii/Platform.MonkeyMadnessII");
 
   // ==========================================================================
   // Ids and constants
@@ -439,8 +440,7 @@ module.exports = function registerMonkeyMadnessIIQuest(api) {
   const KRUK_SPAWN = new Location(2535, 9213, 1);
   const KOB_SPAWN = new Location(2831, 10061, 2);
   const KEEF_SPAWN = new Location(2543, 3031, 0);
-  // Beside the ladder to the boat (Wiki, airship platform map: "Starting Point"; Quest Helper's path starts here).
-  const PLATFORM_ENTRY = new Location(2066, 5404, 1);
+  const PLATFORM_ENTRY = new Location(...platform.START);
   const LAB_ENTRY = new Location(2207, 5447, 0);
   const LAB_STUNTED_GORILLA_ID = NpcIdentifiers.STUNTED_DEMONIC_GORILLA; // 7098, Climb-on
   const LAB_RIDE_ATTRIBUTE = "monkey-madness-ii:lab-gorilla-ride";
@@ -1658,6 +1658,20 @@ module.exports = function registerMonkeyMadnessIIQuest(api) {
     player.sendMessage("You see a long passage ahead.");
   }
 
+  /**
+   * A platform guard threw the player into the sea. Wiki (Monkey Madness II): "the explosives will be soaked and become
+   * useless", but "you will keep the empty satchels and any charges you've already planted will stay". Ours: a filled
+   * satchel becomes an empty one, as the Wiki has only the barrel to visit again.
+   */
+  function caughtOnPlatform(player) {
+    const filled = player.getInventory().getAmount(FILLED_SATCHEL_ITEM);
+    if (filled > 0) {
+      player.getInventory().deleteNumber(FILLED_SATCHEL_ITEM, filled);
+      addItem(player, SATCHEL_ITEM, filled);
+    }
+    play(player, NpcIdentifiers.MONKEY_GUARD_4, "chapter-iii-getting-caught-by-the-guards");
+  }
+
   /** What each compromised location says before the player has a filled satchel (its own transcript section). */
   function investigateVariant(objectId) {
     if (objectId === ObjectIdentifiers.GAS_CYLINDER || objectId === ObjectIdentifiers.GAS_CYLINDER_2) {
@@ -2392,6 +2406,8 @@ module.exports = function registerMonkeyMadnessIIQuest(api) {
     isComplete: player => quest.isComplete(player),
     experienceWithheld: player => quest.experienceWithheld(player),
   });
+
+  platform.attach(api, { onCaught: caughtOnPlatform });
 
   require("../monkeymadnessii/Dungeon.MonkeyMadnessII").attach(api, {
     hasAccess: player => stageOf(player) >= STAGE_ARCHER_ASKED,

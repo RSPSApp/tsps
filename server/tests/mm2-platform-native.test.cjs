@@ -30,6 +30,7 @@ function actor(t, at, items = [], stage = PLATFORM_STAGE, attributes = {}) {
   const f = h.actor(t, { stage, at, done: [], items, attributes });
   f.player.getSession().setTurnPacketProcessor(() => f.connection.processTurnPackets());
   f.player.getSkillManager().setMaxLevels(h.core.Skill.AGILITY, 99, false).setCurrentLevels(h.core.Skill.AGILITY, 99, false);
+  h.core.World.wakeRegions(); // as at login
   ticks(2);
   return f;
 }
@@ -66,4 +67,130 @@ test("the boat lands beside the ladder where the walkway starts", async (t) => {
   ticks(1);
   assert.deepEqual(position(f), START);
   assert.equal(h.core.RegionManager.blocked(f.player.getLocation(), null), false);
+});
+
+const { ROUTES, SIGHT_AHEAD, routeTiles } = require("../plugins/quests/monkeymadnessii/Platform.MonkeyMadnessII")._test;
+
+/** The platform's own guards, from npc-spawns.json. */
+function spawnGuards(t) {
+  const rows = require("../data/definitions/npc-spawns.json").filter((row) => ROUTES[row.id]);
+  const f = { npcs: [] };
+  t.after(() => { for (const npc of f.npcs) h.core.World.getNpcs().remove(npc); });
+  return rows.map((row) => h.spawn(f, row.id, [row.x, row.y, row.level]));
+}
+
+test("a guard throws a player it walks up to back to the start and spoils only the filled satchels", async (t) => {
+  const [guard] = spawnGuards(t).filter((npc) => npc.getId() === 7122); // walks south from (2068,5402)
+  const { SATCHEL: EMPTY, SATCHEL_2: FILLED } = h.core.ItemIdentifiers;
+  const planted = { "quest.monkey_madness_ii.planted": 0b101 };
+  const f = actor(t, [2068, 5388, 1], [EMPTY, FILLED, FILLED], PLATFORM_STAGE, planted);
+  const shouts = [];
+  t.mock.method(guard, "forceChat", (text) => shouts.push(text));
+  for (let i = 0; i < 30 && position(f)[0] !== START[0]; i++) ticks(1);
+  assert.deepEqual(position(f), START);
+  // Two tiles ahead of him along the walkway, not further.
+  assert.deepEqual([guard.getLocation().getX(), guard.getLocation().getY()], [2068, 5390]);
+  assert.deepEqual(shouts, ["!"]);
+  assert.ok(said(f, "You're caught by the guards and thrown from the platform into the sea."));
+  assert.deepEqual([amount(f, EMPTY), amount(f, FILLED)], [3, 0]);
+  assert.equal(f.player.getAttribute("quest.monkey_madness_ii.planted"), 0b101);
+  assert.equal(h.stage(f), PLATFORM_STAGE);
+  // The start is out of every guard's sight: he walks his whole round.
+  f.messages.length = 0;
+  ticks(120);
+  assert.deepEqual(position(f), START);
+  assert.equal(f.messages.length, 0);
+});
+
+test("a guard does not see a player in a pocket beside the walkway", async (t) => {
+  const guards = spawnGuards(t);
+  const f = actor(t, [2066, 5395, 1]); // the map's safespot west of guard 7122's stretch
+  ticks(120);
+  assert.deepEqual(position(f), [2066, 5395, 1]);
+  assert.equal(guards.length, 22);
+});
+
+/** NPCs run with a player nearby on their plane: one on each, in the Wiki map's safespots. */
+const WATCHERS = [START, [2080, 5408, 2], [2075, 5407, 3]];
+const watchers = (t) => WATCHERS.map((at) => actor(t, at));
+
+const open = (x, y, z) => !h.core.RegionManager.blocked(new h.core.Location(x, y, z), null);
+
+test("every guard walks its stretch of the walkway end to end and back", (t) => {
+  const guards = spawnGuards(t);
+  watchers(t);
+  const visited = guards.map(() => new Set());
+  for (let i = 0; i < 110; i++) {
+    ticks(1);
+    guards.forEach((npc, index) => visited[index].add(`${npc.getLocation().getX()},${npc.getLocation().getY()}`));
+  }
+  guards.forEach((npc, index) => {
+    const tiles = routeTiles(ROUTES[npc.getId()]);
+    for (const [x, y] of tiles) assert.ok(open(x, y, npc.getLocation().getZ()), `${npc.getId()} walks ${x},${y}`);
+    assert.deepEqual([...visited[index]].sort(), tiles.map((tile) => tile.join(",")).sort(), `guard ${npc.getId()}`);
+  });
+});
+
+// The legs the quest needs on each plane, between ladders (L), the crates, the barrel and the places for charges.
+const LEGS = [
+  ["the start to the first charge, both ladders up and the second charge", [2066, 5404, 1],
+    [[2078, 5397, 1], [2084, 5430, 1], [2096, 5409, 1], [2088, 5419, 1]]],
+  ["the ladder in the north-east to the barrel", [2097, 5422, 1], [[2090, 5430, 1]]],
+  ["the ladder in the south to the crates", [2087, 5387, 1], [[2097, 5404, 1]]],
+  ["the east ladder to the south ladder and the vines", [2097, 5408, 2], [[2087, 5386, 2], [2085, 5408, 2]]],
+  ["the north ladder to the north-east ladder and the fourth charge", [2086, 5430, 2], [[2098, 5420, 2], [2096, 5412, 2]]],
+  ["the vines to the third charge", [2080, 5408, 2], [[2080, 5430, 2]]],
+  ["the east ladder to both gas cylinders", [2097, 5408, 3], [[2067, 5421, 3], [2097, 5394, 3]]],
+];
+
+test("every leg of the sabotage can be walked there and back without being seen", (t) => {
+  const guards = spawnGuards(t);
+  const players = watchers(t);
+  // Watches the guards for a while: where each stands on every tick, and what it has in sight.
+  const seen = [];
+  const last = guards.map((npc) => npc.getLocation().clone());
+  const facing = guards.map(() => [0, 0]);
+  for (let tick = 0; tick < 1500; tick++) {
+    ticks(1);
+    const now = new Set();
+    guards.forEach((npc, index) => {
+      const at = npc.getLocation();
+      const step = [at.getX() - last[index].getX(), at.getY() - last[index].getY()];
+      if (step[0] || step[1]) facing[index] = step;
+      last[index] = at.clone();
+      for (let ahead = 0; ahead <= SIGHT_AHEAD; ahead++) {
+        const [x, y] = [at.getX() + facing[index][0] * ahead, at.getY() + facing[index][1] * ahead];
+        if (!open(x, y, at.getZ())) break;
+        now.add([x, y, at.getZ()].join(","));
+      }
+    });
+    seen.push(now);
+  }
+  assert.deepEqual(players.map(position), WATCHERS);
+  const steps = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+  /** The tick a player who walks a tile at a time and waits in the pockets can first stand on `goal`, or null. */
+  const arrival = (from, goal, begin) => {
+    let here = new Set([from.join(",")]);
+    for (let tick = begin; tick < seen.length; tick++) {
+      const reach = new Set(here);
+      for (const key of here) {
+        const [x, y, z] = key.split(",").map(Number);
+        for (const [dx, dy] of steps) if (open(x + dx, y + dy, z)) reach.add([x + dx, y + dy, z].join(","));
+      }
+      here = new Set([...reach].filter((key) => !seen[tick].has(key)));
+      if (here.has(goal.join(","))) return tick - begin;
+    }
+    return null;
+  };
+  for (const [name, from, goals] of LEGS) {
+    for (const goal of goals) {
+      for (const tile of [from, goal]) assert.ok(open(...tile), `${name}: ${tile} is open`);
+      for (const begin of [0, 37, 200, 701]) {
+        for (const [a, b] of [[from, goal], [goal, from]]) {
+          const took = arrival(a, b, begin);
+          assert.ok(took !== null && took < 400, `${name}: ${a} to ${b} from tick ${begin}: ${took}`);
+        }
+      }
+    }
+  }
 });

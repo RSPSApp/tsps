@@ -1,0 +1,137 @@
+// From server/: node --test tests/slayer-task-variants.test.cjs (after yarn build).
+//
+// Monsters that count for a task other than the one their cache param names (docs/slayer.md). A whole world: every
+// plugin loaded, a real player and World.process ticks, a hit through the engine's own queue, its own death task.
+// - Wiki, Slayer task/Ogres: mogres, zogres and skogres count.
+// - Wiki, Slayer task/Ghosts: death wings and revenants count.
+// - Wiki, Frenzied ice troll male, female, runt and grunt: a Trolls task.
+// - Wiki, Slayer task/Hellhounds: the skeleton hellhounds of In Search of the Myreque, Vet'ion and Calvar'ion count;
+//   the Nightmare Zone's, which has the same name, and revenant hellhounds don't.
+// - Wiki, Slayer task/Araxytes: the Dreadborn Araxyte counts. A superior gives ten times its hitpoints.
+process.env.DISABLE_PLAYER_BOTS = "1";
+const assert = require("node:assert/strict");
+const path = require("node:path");
+const { after, before, test } = require("node:test");
+require("../dist/Server").Server.installProductionPathResolver();
+const { CacheDefinitions } = require("../dist/game/cache/CacheDefinitions");
+const { CachePipeline } = require("../dist/game/cache/CachePipeline");
+const { PluginManager: PM } = require("../dist/plugins/PluginManager");
+const { Player } = require("../dist/game/entity/impl/player/Player");
+const { PlayerSession } = require("../dist/net/PlayerSession");
+const { AreaManager } = require("../dist/game/model/areas/AreaManager");
+const { CombatFactory } = require("../dist/game/content/combat/CombatFactory");
+const { NpcDefinitionLoader } = require("../dist/game/definition/loader/impl/NpcDefinitionLoader");
+const Data = require("../plugins/skills/slayer/Data.Slayer");
+
+/** The Slayer Tower's middle floor. */
+const AT = [3420, 3560, 1];
+const range = (from, to) => Array.from({ length: to - from + 1 }, (_, i) => from + i);
+const COUNTED = {
+  Ogres: [...range(866, 879), 2592, 15230, 15232],
+  Ghosts: [509, 7881, ...range(7931, 7940), 11246],
+  Trolls: range(5823, 5826),
+  Hellhounds: [5054, 6613, 6614, 12107, 12108],
+  Araxytes: [13680],
+};
+const DREADBORN_ARAXYTE = 13680;
+
+let core, api;
+const deaths = [];
+before(async () => {
+  await CachePipeline.initialize(path.resolve(__dirname, ".."));
+  new NpcDefinitionLoader().load();
+  PM.loadFromDirectory(path.resolve(__dirname, "../plugins"));
+  core = PM.getCoreApi();
+  core.RegionManager.init();
+  PM.emitServerStartup({});
+  api = PM.createApi("TaskVariantsTest");
+  api.onNpcDeath((event) => deaths.push(event));
+  core.RegionManager.loadMapFiles(AT[0], AT[1], true);
+});
+after(() => PM.emitServerShutdown({}));
+
+const taskId = (name) => [...Data.get().taskById.values()].find((task) => task.displayName === name).id;
+const varp = (player, name) => player.getPacketSender().getVarp(CacheDefinitions.getVarpId(name));
+const slayerXp = (player) => player.getSkillManager().getExperience(core.Skill.SLAYER);
+
+function fighter(t) {
+  const transport = { kind: "test", remoteAddress: "127.0.0.1", isOpen: () => true, send: () => true, close() {}, onData() {}, onError() {}, onClose() {} };
+  const player = new Player(new PlayerSession(transport));
+  player.setUsername(`variants${fighter.count = (fighter.count ?? 0) + 1}`);
+  player.setAttribute("bot-skip-persistence", true);
+  player.setLocation(new core.Location(...AT));
+  assert.ok(core.World.getPlayers().add(player), "in the world");
+  player.needsPlacement = false;
+  player.setRegistered(true);
+  player.setArea(AreaManager.get(player.getLocation()));
+  PM.emitPlayerLogin({ player, username: player.getUsername() });
+  for (const skill of ["HITPOINTS", "SLAYER", "ATTACK", "STRENGTH", "DEFENCE"]) {
+    player.getSkillManager().setMaxLevels(core.Skill[skill], 99, false).setCurrentLevel(core.Skill[skill], 99, false);
+  }
+  player.setAutoRetaliate(false);
+  t.after(() => {
+    core.TaskManager.cancelTasks(player.getIndex());
+    core.World.getPlayers().remove(player);
+    player.setRegistered(false);
+    player.getCombat().forgetFights();
+  });
+  return player;
+}
+
+function assign(player, task) {
+  for (const [name, value] of [["slayer_target", taskId(task)], ["slayer_count", 50], ["slayer_count_original", 50]]) {
+    player.getPacketSender().sendConfig(CacheDefinitions.getVarpId(name), value);
+  }
+}
+
+function tick(player) {
+  if (!player.isDyingReturn()) player.setHitpoints(99);
+  core.World.process();
+}
+
+/** One kill of NPC `id` with 50 of `task` left: the kills it took off the task and the Slayer experience it gave. */
+function kill(player, task, id) {
+  assign(player, task);
+  const xp = slayerXp(player);
+  const npc = api.spawnNpc({ id, x: AT[0] + 1, y: AT[1], z: AT[2], wanderRadius: 0 });
+  npc.__skipDefaultRespawn = true;
+  npc.setFlag("combat:no-regen");
+  tick(player);
+  // Four times its hitpoints: zogres and skogres take a quarter of a punch.
+  CombatFactory.addPendingHit(new core.PendingHit(player, npc, CombatFactory.getMethod(player), { delay: 0, damage: npc.getHitpoints() * 4, rollAccuracy: false }));
+  const died = () => deaths.some((event) => event.npc === npc);
+  for (let i = 0; i < 40 && !died(); i++) tick(player);
+  assert.ok(died(), `${id} died`);
+  // A sea mogre leaves a body to harvest where it died.
+  if (npc.isRegistered()) api.removeNpc(npc);
+  return { id, kills: 50 - varp(player, "slayer_count"), xp: slayerXp(player) - xp };
+}
+
+for (const [task, ids] of Object.entries(COUNTED)) {
+  test(`${task}: every variant takes one off the task and gives its Slayer experience`, (t) => {
+    const player = fighter(t);
+    const expected = ids.map((id) => {
+      const hitpoints = core.NpcDefinition.forId(id).getHitpoints();
+      return { id, kills: 1, xp: id === DREADBORN_ARAXYTE ? hitpoints * 10 : hitpoints };
+    });
+    assert.deepEqual(ids.map((id) => kill(player, task, id)), expected);
+  });
+}
+
+test("the Nightmare Zone's skeleton hellhound and a revenant hellhound don't count for Hellhounds", (t) => {
+  const player = fighter(t);
+  const [quest, nightmareZone, revenant] = [5054, 6387, 7935];
+  assert.equal(CacheDefinitions.getNpc(nightmareZone).name, CacheDefinitions.getNpc(quest).name, "the same name");
+  for (const id of [nightmareZone, revenant]) assert.deepEqual(kill(player, "Hellhounds", id), { id, kills: 0, xp: 0 });
+});
+
+test("the variants still count for the task their param names", (t) => {
+  const player = fighter(t);
+  for (const [task, id] of [["Zombies", 866], ["Skeletons", 872], ["Skeletons", 6613], ["Mogres", 2592], ["Revenants", 7931], ["Bats", 509]]) {
+    assert.equal(kill(player, task, id).kills, 1, `${id} for ${task}`);
+  }
+});
+
+test("the tasks keep the Slayer level they need", () => {
+  assert.deepEqual(Object.keys(COUNTED).map((task) => Data.taskLevel(taskId(task))), [1, 1, 1, 1, 92]);
+});

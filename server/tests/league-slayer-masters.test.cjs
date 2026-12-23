@@ -68,3 +68,23 @@ test("every weight names a task some master gives, unlisted ones drop out, and t
   const Tasks = require("../plugins/skills/slayer/Tasks.Slayer");
   assert.equal(Tasks.combatNeeded(player, { combat: 85, slayer: 1 }), 5);
 });
+
+test("cows, goblins, minotaurs and zombies stop at combat level 50, unless the master has nothing else", (t) => {
+  const Data = require("../plugins/skills/slayer/Data.Slayer"), Tasks = require("../plugins/skills/slayer/Tasks.Slayer");
+  const outgrown = ["Cows", "Goblins", "Minotaurs", "Zombies"], turael = Data.get().masters.get(1);
+  /** Turael's choices for a real player of combat level `combat`, of the tasks in `only` when given. */
+  const choices = (type, combat, only) => {
+    const player = character(t, type), skills = player.getSkillManager();
+    if (type) player.setAttribute("league:areas", [1, 2]); // Misthalin and Karamja, as a new character has
+    const melee = [core.Skill.ATTACK, core.Skill.STRENGTH, core.Skill.DEFENCE, core.Skill.HITPOINTS];
+    for (let level = 1; skills.getCombatLevel() < combat; level++) skills.setMaxLevel(melee[level % 4], 10 + (level >> 2));
+    assert.equal(skills.getCombatLevel(), combat);
+    const rows = Tasks.assignable(player, turael).filter((entry) => !only || only.includes(entry.task.displayName));
+    return asked("slayer:task-weights", { player, master: 1, choices: rows }).choices.map((entry) => entry.task.displayName);
+  };
+  const given = (...args) => choices(...args).filter((name) => outgrown.includes(name)).sort();
+  assert.deepEqual([given(4, 49), given(4, 50), given(null, 50)], [outgrown, [], outgrown]);
+  assert.ok(choices(4, 50).length > 0);
+  assert.deepEqual(choices(4, 50, ["Cows", "Rats"]), ["Rats"]);
+  assert.deepEqual(choices(4, 50, ["Cows"]), ["Cows"], "never left without a task");
+});

@@ -8,7 +8,8 @@
  * - Starting (op1, or an unfinished potion used on the station): the first unfinished potion
  *   in the inventory goes in (its station varbit takes the potion's index), the player plays
  *   the station's human_machinery_..._interact01 every tick, the station its interact01 loop,
- *   and "You start crystallising the <col=6800bf>Mammoth-might mix</col>...". Nothing to put
+ *   and a spam-type "You start crystallising the <col=6800bf>Mammoth-might mix</col>..." (4186,
+ *   tick 160; 4197, tick 78; the finishing line is an ordinary game message). Nothing to put
  *   in: "You're not carrying anything that can be concentrated."
  * - Progress (varbits 11327-11329) climbs by 1 a tick to 45 - floor(Herblore / 3), the current
  *   level counting (20 at 75, 12 at 99, 11 at 102, 8 at 111). On the last step the potion
@@ -24,18 +25,27 @@
  *   early, at progress 2-5; a click in either of the two ticks after it hits (varbit 11337),
  *   each hit a third of the total, 14 XP for the first and 2 for the second (Wiki: 16 total).
  *   Mistimed clicks lose 2.
+ * - Every click while a station works restarts its loop: its idle02, then its interact01. A normal
+ *   world shows it for the agitator's hits (4197, ticks 81 and 82). The rest was only read on a
+ *   Leagues world (1107): a mistimed agitator click (ticks 12443-12444), an alembic hit (9583)
+ *   and a mistimed click (10316), and the retort's clicks (10151-10158). A retort click that
+ *   finishes the potion plays the pair once, with no second idle02 (10159).
+ * - A click turns the player to the nearest tile of the station (4197, tick 78: from 1395,9328 to
+ *   1395,9329).
  * - Check (op3): "The retort is empty." / "The retort contains Anti-leech lotion."
  * - The progress bar: an invisible NPC (13918) in front of the station carries headbar 33,
  *   sent from the current fill to full (50) over the ticks left at one a tick (30 cycles each):
  *   startfill 0, endtime 600 at a total of 20. A jump (a hit, a retort click) or a miss spawns
  *   it afresh with the new fill (25 over 300 at 10 of 20); finishing or leaving removes it
- *   (normal-world recordings 4186, 4197).
+ *   (normal-world recordings 4186, 4197). The retort's bar stands still instead and is redrawn at
+ *   its new fill every tick (Leagues recording 1107, ticks 10151-10158).
  * - Walking away pauses it: the potion and progress stay in the station (a Leagues capture
  *   finishes a potion left in the alembic hundreds of ticks earlier).
  */
 
 const Shared = require("./Shared.Mixology");
 
+/** `loc` is a station's south-west tile and `size` the tiles it covers from there, as the map has it turned. */
 const STATIONS = {
   retort: {
     key: "retort",
@@ -43,6 +53,8 @@ const STATIONS = {
     noun: "retort",
     modifier: Shared.MODIFIER.RETORT,
     loc: Shared.LOC.RETORT,
+    size: { x: 1, y: 3 },
+    stillBar: true,
     bar: { x: 1397, y: 9326 },
     potionVarbit: Shared.VARBIT.RETORT_POTION,
     progressVarbit: Shared.VARBIT.RETORT_PROGRESS,
@@ -57,6 +69,7 @@ const STATIONS = {
     noun: "agitator",
     modifier: Shared.MODIFIER.AGITATOR,
     loc: Shared.LOC.AGITATOR,
+    size: { x: 3, y: 1 },
     bar: { x: 1394, y: 9329 },
     potionVarbit: Shared.VARBIT.AGITATOR_POTION,
     progressVarbit: Shared.VARBIT.AGITATOR_PROGRESS,
@@ -73,6 +86,7 @@ const STATIONS = {
     noun: "alembic",
     modifier: Shared.MODIFIER.ALEMBIC,
     loc: Shared.LOC.ALEMBIC,
+    size: { x: 1, y: 3 },
     bar: { x: 1391, y: 9326 },
     potionVarbit: Shared.VARBIT.ALEMBIC_POTION,
     progressVarbit: Shared.VARBIT.ALEMBIC_PROGRESS,
@@ -152,11 +166,25 @@ function showBar(player, state, progress, needed) {
   const npc = Shared.api().spawnNpc({ id: Shared.NPC.TABLE_BAR, x: bar.x, y: bar.y, z: Shared.LAB.z, wanderRadius: 0, owner: player });
   if (!npc) return;
   state.bar = npc;
-  npc.showHeadbar(BAR.HEADBAR, {
-    fill: Math.floor((BAR.WIDTH * progress) / needed),
-    endFill: BAR.WIDTH,
+  drawBar(state, progress, needed);
+}
+
+function drawBar(state, progress, needed) {
+  const fill = Math.floor((BAR.WIDTH * progress) / needed);
+  state.bar?.showHeadbar(BAR.HEADBAR, {
+    fill,
+    endFill: state.station.stillBar ? fill : BAR.WIDTH,
     duration: Math.max(0, needed - progress) * BAR.CYCLES_PER_TICK,
   });
+}
+
+/** Turns the player to the tile of the station nearest to them, not to its south-west corner. */
+function faceStation(player, station) {
+  const { Location } = Shared.core();
+  const at = player.getLocation();
+  const nearest = (from, start, size) => Math.min(Math.max(from, start), start + size - 1);
+  player.setPositionToFace(new Location(
+    nearest(at.getX(), station.loc.x, station.size.x), nearest(at.getY(), station.loc.y, station.size.y), Shared.LAB.z));
 }
 
 function begin(player, station) {
@@ -201,7 +229,8 @@ function insert(player, station, slot) {
   Shared.set(player, station.progressVarbit, 0);
   if (station.hitVarbit) Shared.set(player, station.hitVarbit, 0);
   Shared.setField(player, DIGWEED_FIELD(station), digweed || null);
-  player.sendMessage(`You start ${station.verb} the ${Shared.coloured(player, entry.name)}...`);
+  player.getPacketSender().sendTypedMessage(Shared.core().ChatType.SPAM,
+    `You start ${station.verb} the ${Shared.coloured(player, entry.name)}...`);
   begin(player, station);
 }
 
@@ -218,10 +247,10 @@ function process(event, slot = -1) {
   const { player } = event;
   const station = stationOf(event);
   if (!station || !Shared.permitted(player)) return;
+  faceStation(player, station);
   const current = work.get(player);
   if (current?.station === station) {
     current.click = Shared.tick();
-    Shared.animateLoc(player, station.loc, `${station.machine}_interact01`);
     return;
   }
   if (current) stop(player);
@@ -269,6 +298,8 @@ function cue(player, station, state, now) {
 
 /** A click while the station works: the retort's extra step, or the skillshot. */
 function click(player, station, state, now, progress, needed) {
+  Shared.animateLoc(player, station.loc, `${station.machine}_idle02`);
+  Shared.animateLoc(player, station.loc, `${station.machine}_interact01`);
   if (station.key === "retort") {
     Shared.addXp(player, RETORT_CLICK_XP);
     return progress + 1 + CLICK_BONUS;
@@ -304,21 +335,24 @@ function tick(player, now) {
   const needed = total(player);
   if (station.key === "alembic") state.pumps++;
   const progress = Shared.get(player, station.progressVarbit);
-  const next = state.click === now
+  const clicked = state.click === now;
+  const next = clicked
     ? click(player, station, state, now, progress, needed)
     : progress + 1;
   setProgress(player, station, Math.min(needed, next));
   if (next !== progress + 1 && next < needed) showBar(player, state, Math.max(0, next), needed);
+  else if (station.stillBar && next < needed) drawBar(state, next, needed);
   const cueReached = station.key === "alembic" ? state.pumps >= state.cuePump : next >= state.cueProgress;
   if (station.cue && state.cueTick < 0 && state.hits < station.cue.hits && cueReached) cue(player, station, state, now);
   if (next >= needed) {
-    finish(player, station);
+    finish(player, station, clicked);
     return;
   }
   Shared.animate(player, station.human);
 }
 
-function finish(player, station) {
+/** `clicked`: by a click on this very tick, which has already sent the station's idle02. */
+function finish(player, station, clicked = false) {
   const entry = Shared.potion(Shared.get(player, station.potionVarbit));
   if (!entry) {
     stop(player);
@@ -340,7 +374,7 @@ function finish(player, station) {
   inventory.add(new Item(entry.finished, 1, meta), true);
   player.sendMessage(`You finish ${station.verb} the ${Shared.coloured(player, entry.name)}.`);
   Shared.sound(player, SOUND_FINISHED);
-  Shared.animateLoc(player, station.loc, `${station.machine}_idle02`);
+  if (!clicked) Shared.animateLoc(player, station.loc, `${station.machine}_idle02`);
   stop(player);
   player.performAnimation(new (Shared.core().Animation)(-1));
 }

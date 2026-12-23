@@ -449,9 +449,49 @@ test('one player\'s coffers in two clans are settled together, and another playe
   }
 });
 
+test('what a player owes a coffer never comes out of what others put in since', (t) => {
+  const { player, name, clanName } = atCoffer(1000);
+  const save = asSaved(player);
+  hold(t);
+  click(player, COFFER_SIDE, DEPOSIT_ALL);
+  setCoffer(clanName, 0); // another member has the 1,000, and their save too
+  for (let round = 0; round < 2; round++) {
+    assert.deepEqual([wealthOf(login(name, save)), onDisk(clanName).coffer], [0, round * 700], `login ${round + 1}`);
+    setCoffer(clanName, 700); // and another put 700 in
+  }
+});
+
+test('what a player can\'t cover stays owed until they have it, and is settled once', async () => {
+  const backend = core.GameConstants.PLAYER_PERSISTENCE;
+  const { player, name, clanName } = atCoffer(0);
+  const deltas = () => onDisk(clanName).cofferJournal.map(({ delta }) => delta);
+  const said = (back) => {
+    const lines = [];
+    back.sendMessage = (line) => lines.push(line);
+    Hall.recoverCoffer(back);
+    return lines.length;
+  };
+  Store.byName(clanName).cofferJournal = [{ account: Core.accountOf(player), profile: 'main', sequence: 1, delta: 1000 }];
+  setCoffer(clanName, 0);
+  const poor = login(name, asSaved(player));
+  setCoffer(clanName, 700);
+  assert.deepEqual([wealthOf(poor), deltas(), said(poor)], [0, [1000], 0], 'nothing to take, nothing to say');
+  poor.getInventory().adds(COINS, 400);
+  assert.equal(said(poor), 1);
+  assert.deepEqual([wealthOf(poor), deltas()], [0, [400, 600]]);
+  await backend.flush();
+  poor.getInventory().adds(COINS, 900);
+  Hall.recoverCoffer(poor);
+  await backend.flush();
+  await settled();
+  assert.deepEqual([wealthOf(poor), onDisk(clanName).coffer, deltas()], [300, 700, []]);
+  assert.equal(wealthOf(login(name, asSaved(poor))), 300);
+  await backend.flush();
+});
+
 for (const [title, held, given, total] of [
   ['a player with no coins', 0, 1000, 0],
-  ['a player who is left with some', 0, 400, 0],
+  ['a player who still owes some', 0, 400, 0],
   ['a player who gets some', 0, 1600, 600],
   ['a player with a full stack', 2147483647, 1000, 2147483647],
 ]) {
@@ -472,7 +512,7 @@ for (const [title, held, given, total] of [
       const back = login(name, save);
       assert.deepEqual([wealthOf(back), onDisk(clanName).coffer, onDisk(other.clanName).coffer], [total, 2147483647, 0], `login ${round + 1}`);
       assert.deepEqual([onDisk(clanName), onDisk(other.clanName)].map(({ cofferJournal }) => cofferJournal.map(({ delta }) => delta)),
-        [[-given], [Math.min(1000, held + given)]]);
+        [[-given], held + given < 1000 ? [held + given, 1000 - held - given] : [1000]]);
     }
     assert.equal(dropped.mock.callCount(), 0);
   });
@@ -487,7 +527,7 @@ test('the bank\'s search tab holds no coins of its own', (t) => {
   setCoffer(clanName, 0);
   Hall.useCoffer({ player });
   assert.equal(player.getBank(0).getAmount(COINS), 0);
-  assert.deepEqual(onDisk(clanName).cofferJournal.map(({ delta }) => delta), [100]);
+  assert.deepEqual(onDisk(clanName).cofferJournal.map(({ delta }) => delta), [100, 900]);
 });
 
 test('a clans file that can\'t be written settles nothing, and the coffer stays shut until it is', (t) => {

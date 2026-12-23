@@ -213,12 +213,52 @@ for (const [name, kind] of Object.entries(STORES)) {
     kind.move(other, false);
     await store(other);
     start();
-    assert.deepEqual(kind.journal(key).map(kind.amounts), [[5]]);
+    assert.deepEqual(kind.journal(key).map((entry) => [kind.amounts(entry), entry.owed === true]), [[[5], true], [[], false]]);
     const file = fs.readFileSync(kind.file, "utf8");
     start();
     assert.equal(fs.readFileSync(kind.file, "utf8"), file, "a second start changes nothing");
     const back = login(player.getUsername()).player;
     assert.deepEqual([kind.held(back), kind.held(login(other.getUsername()).player), kind.stored(key)], [0, 5, 0]);
+    await backend.flush();
+  });
+
+  test(`${name}: what is owed doesn't come out of what others put in before the login, or a second start`, async (t) => {
+    const { key, members: [player, other, third] } = make(3);
+    kind.give(player, 5);
+    kind.give(third, 7);
+    await store(player, other, third);
+    unsaved(t, () => kind.move(player, true));
+    kind.move(other, false);
+    await store(other);
+    start();
+    kind.move(third, true);
+    await store(third);
+    assert.equal(kind.stored(key), 7);
+    start();
+    start();
+    assert.equal(kind.stored(key), 7, "after another start");
+    const back = login(player.getUsername());
+    assert.equal(back.said.filter((line) => line === kind.undone()).length, 1);
+    assert.deepEqual([kind.held(back.player), kind.held(login(other.getUsername()).player), kind.held(login(third.getUsername()).player), kind.stored(key)], [0, 5, 0, 7]);
+    await backend.flush();
+    assert.equal(login(player.getUsername()).said.includes(kind.undone()), false, "settled");
+    await backend.flush();
+  });
+
+  test(`${name}: an entry an earlier version left is settled as before`, async () => {
+    const { key, members: [player] } = make(1);
+    kind.give(player, 5);
+    await store(player);
+    kind.set(key, 3);
+    const entry = { account: kind.account(player), profile: "main", sequence: 1 };
+    if (name === "Group Storage") Store.commit(key, Store.slotsOf(key), [{ ...entry, items: [[WHIP, 5]] }]);
+    else {
+      ClanStore.byKey(key).cofferJournal = [{ ...entry, delta: 5 }];
+      ClanStore.save();
+    }
+    start();
+    assert.deepEqual([kind.stored(key), kind.journal(key).map(kind.amounts)], [0, [[2], []]]);
+    assert.equal(kind.held(login(player.getUsername()).player), 3);
     await backend.flush();
   });
 

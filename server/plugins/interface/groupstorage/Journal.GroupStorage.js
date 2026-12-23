@@ -13,6 +13,7 @@
  */
 
 const { settleAtStart } = require("../../persistence/SettleAtStart");
+const { settlement } = require("../../persistence/SettleJournal");
 const Items = require("./Items.GroupStorage");
 const Store = require("./Store.GroupStorage");
 
@@ -133,7 +134,7 @@ function takeOut(slots, id, amount) {
 }
 
 /**
- * One storage without `net` ([[id, amount]], above 0 deposited): { slots, left }. `left` is what it is
+ * One storage without `net` ([[id, amount]], above 0 deposited): { state, left }. `left` is what it is
  * short of (above 0), as another member has since taken it, and what it has no place for (below 0), as
  * it is full or its group has ended. Takes first, to make room for what goes back.
  */
@@ -143,14 +144,7 @@ function without(groupId, net) {
   const left = [];
   for (const [id, amount] of net) if (amount > 0) left.push([id, takeOut(slots, id, amount)]);
   for (const [id, amount] of net) if (amount < 0) left.push([id, ended ? amount : -putBack(slots, id, -amount)]);
-  return { slots, left: left.filter(([, amount]) => amount !== 0) };
-}
-
-/** [[id, amount]] with each id once. */
-function summed(items) {
-  const net = new Map();
-  for (const [id, amount] of items) net.set(id, (net.get(id) ?? 0) + amount);
-  return [...net].filter(([, amount]) => amount !== 0);
+  return { state: slots, left: left.filter(([, amount]) => amount !== 0) };
 }
 
 /** The player's part of what was undone, taken from them (above 0) before the rest is given. */
@@ -178,10 +172,9 @@ function settledElsewhere(player) {
 
 /**
  * At login, and before a storage opens: undoes what the player's save doesn't hold, and lets the rest
- * go once it is stored. What a storage is short of comes out of the player's own items, and what it has
- * no place for goes to them; that part is an entry of its own, so that it is settled once too. Their
- * storages are one sum: what one gives can make up for another. False when it couldn't be written; the
- * entries and the player then stay as they were.
+ * go once it is stored. What a storage is short of is owed by the player, out of their own items, and what
+ * it has no place for goes to them (SettleJournal); that part is an entry of its own, so that it is settled
+ * once too. False when it couldn't be written; the entries and the player then stay as they were.
  */
 function recover(player) {
   if (settling.has(player)) return true;
@@ -198,33 +191,28 @@ function recover(player) {
   return true;
 }
 
+const itemsOf = ({ items }) => items;
+const entryOf = (fields, items) => ({ ...fields, items });
+
 function settleStorages(player) {
   const character = characterOf(player);
   const saved = sequenceOf(player);
-  const isLost = (entry) => isCharacter(entry, character) && entry.sequence > saved;
-  const parts = Store.all().filter(([, { journal }]) => journal.some(isLost)).map(([groupId, { journal }]) => ({
-    groupId, kept: journal.filter((entry) => !isLost(entry)),
-    ...without(groupId, summed(journal.filter(isLost).flatMap((entry) => entry.items))),
-  }));
-  if (!parts.length) return true;
-  const all = parts.flatMap(({ left }) => left);
-  if (summed(all).some(([id, amount]) => amount > heldBy(player, id)) && !settledElsewhere(player)) return false;
-  const carried = new Map(all.map(([id]) => [id, heldBy(player, id)]));
-  for (const [id, amount] of all) if (amount < 0) carried.set(id, carried.get(id) - amount);
-  const owed = [];
-  const changes = parts.map(({ groupId, slots, left, kept }) => {
-    const own = left.map(([id, amount]) => [id, Math.min(amount, carried.get(id))]).filter(([, amount]) => amount !== 0);
-    for (const [id, amount] of own) if (amount > 0) carried.set(id, carried.get(id) - amount);
-    owed.push(...own);
-    return [groupId, slots, own.length ? [...kept, { ...character, sequence: saved + 1, items: own }] : kept];
+  const settled = settlement({
+    character, saved, itemsOf, entryOf, without,
+    isLost: (entry) => isCharacter(entry, character) && entry.sequence > saved,
+    stores: Store.all().map(([key, { journal }]) => ({ key, journal })),
+    held: (id) => heldBy(player, id),
+    elsewhere: () => settledElsewhere(player),
   });
-  Store.replace(changes);
-  if (owed.length) {
+  if (!settled) return settled !== false;
+  const { changes, own, moved } = settled;
+  if (changes.length) Store.replace(changes.map(({ key, state, journal }) => [key, state, journal]));
+  if (moved) {
     player.setAttribute(SEQUENCE_ATTRIBUTE, saved + 1);
-    settle(player, summed(owed));
+    settle(player, own);
     api.emitCustomEvent("persistence:save", { player, reason: "group-storage" });
   }
-  player.sendMessage(UNDONE);
+  if (changes.length || moved) player.sendMessage(UNDONE);
   return true;
 }
 
@@ -234,13 +222,10 @@ function settleStored() {
     name: "group-storage",
     attribute: SEQUENCE_ATTRIBUTE,
     nameOf: (account) => api.core.Misc.longToString(BigInt(account)),
-    journals: () => Store.all().filter(([, { journal }]) => journal.length).map(([key, { journal }]) => ({ key, journal })),
-    itemsOf: (entry) => entry.items,
-    entryOf: (character, items) => ({ ...character, items }),
-    undo(groupId, net) {
-      const { slots, left } = without(groupId, net);
-      return { state: slots, left };
-    },
+    stores: () => Store.all().map(([key, { journal }]) => ({ key, journal })),
+    itemsOf,
+    entryOf,
+    without,
     write: (changes) => Store.replace(changes.map(({ key, state, journal }) => [key, state, journal])),
   });
 }

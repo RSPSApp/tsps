@@ -81,7 +81,9 @@ opens, an entry the player's save doesn't hold is undone: "Your last group stora
 saved, so they were undone." *(ours)*
 
 - What was withdrawn goes back into the storage, and what was deposited leaves it.
-- What another member has since taken comes out of the player's own inventory, bank or worn items.
+- What another member has since taken is owed by the player, out of their own inventory, bank or worn items, never
+  out of what others put in since. *(ours)* What they can't cover stays owed, and is taken at a later login or when
+  they next open a storage (`plugins/persistence/SettleJournal.js`, shared with a clan's coffer).
 - What the storage has no place for, as it is full or its group has ended, goes to the player.
 - The last two are kept as an entry in turn, until the player's save has them.
 - Several storages are one sum: what one gives the player can make up for another, and so can a clan's coffer.
@@ -90,7 +92,8 @@ saved, so they were undone." *(ours)*
 As the server starts, before anyone can log in, what the stored saves don't hold is undone for every storage
 together (`plugins/persistence/SettleAtStart.js`, shared with a clan's coffer), so the order members return in
 doesn't matter. Only the saves of players with an entry are read. What needs the player, as in the second and third
-points above, stays as their entry for their next login, and so does an empty one that tells them. Entries of a player
+points above, stays as their entry for their next login, and so does an empty one that tells them. What is owed is left
+alone by a later start. Entries of a player
 with no stored save, one that can't be read, or a [recovery file](../../docs/player-saves.md#recovery-files) are left as
 they are. A start that is cut short does the same again, and nothing here stops the server from starting. The login
 still settles a save refused, or rolled back, while the server runs.

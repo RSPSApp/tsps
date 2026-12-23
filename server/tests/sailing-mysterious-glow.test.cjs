@@ -175,6 +175,25 @@ test("the recorded chain: 8 experience doubling to 512, a new glow with each, th
   assert.equal(timing.expiresTick - timing.createdTick, 200);
 });
 
+test("a glow one tile from the deck is reached and one two tiles off is not, as recorded", () => {
+  // The boat's recorded place on the tick before a glow was reached and on the tick it was.
+  for (const [type, glowAt, places] of [
+    ["skiff", [2992, 2881], [[2993.75, 2884.25, 256], [2991.5, 2882, 256]]], // 235/3837 t8319-8320
+    ["sloop", [1535, 2850], [[1532.75, 2848.25, 1024], [1533.75, 2850.5, 1152]]], // 235/944 t7301-7302
+  ]) {
+    launch(type);
+    glow.glows.clear();
+    experience.length = 0;
+    now = 0;
+    glow.spawn(player, { x: glowAt[0], y: glowAt[1], z: 0 });
+    const lie = ([x, y, angle]) => () => Object.assign(boat, { fineX: x * 128, fineY: y * 128, angle });
+    play(0, { 0: lie(places[0]) });
+    assert.deepEqual(experience, [], `${type}: two tiles off`);
+    play(1, { 1: lie(places[1]) });
+    assert.deepEqual(experience, [[1, 8]], `${type}: a tile off`);
+  }
+});
+
 test("the number of glows grows with the Sailing level (Wiki; recorded at 45, 53, 55 and 77)", () => {
   for (const [at, last] of [[1, 64], [23, 64], [40, 64], [41, 128], [45, 128], [55, 128], [60, 128], [61, 256], [70, 256],
     [71, 512], [77, 512], [80, 512], [81, 1024], [90, 1024], [91, 2048], [99, 2048]]) {
@@ -264,7 +283,7 @@ test("the first glow waits 100 ticks and the next ones 17, then go without a fad
   assert.equal(glow.glows.size, 0);
 });
 
-test("only the hull reaches it, on its own level, with its player aboard and registered", () => {
+test("only the boat reaches it, on its own level, with its player aboard and registered", () => {
   const under = () => ({ x: boat.tileX, y: boat.tileY, z: 0 });
   glow.spawn(player, { ...under(), x: boat.tileX + 5 });
   glow.spawn(player, { ...under(), z: 1 });

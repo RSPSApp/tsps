@@ -2,13 +2,13 @@
  * The mysterious glow, an ocean encounter (Wiki: Mysterious glow, rev 15197462; rsprox recordings, rev 231-238, with
  * eight whole chains, e.g. 235/944 t7273-7318). ClueTurtle.Sailing rolls the encounters.
  *
- * - A glow (sound 10969) waits 100 ticks. When its player's boat sails onto it, it fades, gone the next tick, gives 8
+ * - A glow (sound 10969) waits 100 ticks. When its player's boat has it under or right beside the deck, it fades, gone the next tick, gives 8
  *   Sailing experience, and at once another appears near it, ahead of the boat, for twice as much (sound 10970).
  * - The last, which one goes by the Sailing level, or one with no open water for another, instead leaves an uncut gem
  *   on the deck (sound 2655): on a random tile of the deck's front row, its owner's for 100 ticks and gone after 200.
  * - A glow after the first that isn't reached goes after 16 to 18 ticks (5 recorded), and the chain ends with nothing.
- * Ours: how near counts as reaching one (the hull over it), that only the player it came for reaches it, that it does
- * nothing in a Barracuda Trial, the gems' rates, and 64 as the least a last glow gives (the Wiki has no level for it).
+ * Ours: that only the player it came for reaches it, that it does nothing in a Barracuda Trial, the gems' rates, and 64
+ * as the least a last glow gives (the Wiki has no level for it).
  */
 const { playSound } = require("./SailingContent.Sailing");
 const seaCommon = require("./seacombat/Common.SeaCombat");
@@ -39,6 +39,11 @@ const GEMS = Object.freeze([
   { level: 1, weights: { UNCUT_OPAL: 2, UNCUT_SAPPHIRE: 2, UNCUT_EMERALD: 1 } },
 ]);
 const GEM_DESPAWN_TICKS = 200;
+/**
+ * How many tiles from the deck a glow is reached. By the boats' recorded positions (worldentity_info), of 56 reached
+ * glows 18 were under the deck and 28 a tile from it on that tick; two tiles off they stay, e.g. 235/3837 t8319.
+ */
+const REACH = 1;
 
 let api;
 let core;
@@ -102,11 +107,11 @@ function dropGem(player, boat, random) {
     player.getPrivateArea(), { despawnDelay: GEM_DESPAWN_TICKS });
 }
 
-/** The boat a glow came for, when it is on the glow. */
+/** The boat of the player a glow came for, when it is near enough. */
 function reacher(npc, owner) {
   if (trialRuns.has(owner)) return undefined;
   const boat = core.Sailing.instanceAboard(owner);
-  return boat && boat.level === npc.getLocation().getZ() && seaCommon.distanceToBoat(npc, boat) === 0 ? boat : undefined;
+  return boat && boat.level === npc.getLocation().getZ() && seaCommon.distanceToBoat(npc, boat) <= REACH ? boat : undefined;
 }
 
 function reach(npc, glow, boat, random) {

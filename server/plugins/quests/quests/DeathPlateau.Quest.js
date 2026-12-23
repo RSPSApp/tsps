@@ -147,6 +147,8 @@ module.exports = function registerDeathPlateauQuest(api) {
   const RESULT_TEXT = { win: "You win!", lose: "You lose!", draw: "It's a draw!" };
   const TENZING_SUPPLY_AMOUNT = 10;
 
+  const COMPLETION_JINGLE = 152;
+
   let quest;
 
   const held = (player, itemId, amount = 1) =>
@@ -995,8 +997,12 @@ module.exports = function registerDeathPlateauQuest(api) {
     questPoints: 1,
     xpRewards: [{ skillId: Skill.ATTACK.getIndex(), amount: 3000, label: "Attack" }],
     rewardItemId: ItemIdentifiers.STEEL_CLAWS,
-    rewardItemLabel: "Steel claws",
-    otherRewards: ["The ability to make climbing boots and steel claws"],
+    // The scroll's words, claws and jingle as five rsprox.com recordings send them (617bcca175814499a883d0959ff2959c tick 3592).
+    rewardItemLabel: "Some Steel Claws",
+    otherRewards: ["Ability to make Claws"],
+    scrollItemZoom: 400,
+    scrollItemPosition: [78, 128],
+    completionJingleId: COMPLETION_JINGLE,
     buildJournal,
     onReward: grantReward,
   });

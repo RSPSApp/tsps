@@ -73,6 +73,14 @@ ticks below are 1001800's. Where these differ from the Wiki transcript, the Wiki
   the fifth ball's tick.
 - **Scouting** (tick 25337): "You can see that there are no trolls on the secret path." and "You should go and speak to
   Denulth." go to chat together with the player's own line. It triggers at 2864,3609 (2865 in 1001683).
+- **Completion scroll:** "1 Quest Point", "3,000 Attack XP", "Some Steel Claws" and "Ability to make Claws", with the
+  steel claws at zoom 400 placed at 78,128, and jingle 152. The same in five rsprox.com recordings:
+  3fcb0403010546d3b54fd899e04a13cc tick 3867, 8fd9be94da2142159ab9018bb7c331c7 tick 25427,
+  105a3ef2f012432689795ce221c7ac21 tick 11406, dd5606754e6e443e95fc6a6ff5bd0e10 tick 6412 and
+  617bcca175814499a883d0959ff2959c tick 3592.
+  Open differences on those ticks: live also fills the run energy (3487 to 10000 in the last one), runs script 5931
+  (buff_bar_start) with struct 4499 and, in the two revision 243 recordings, sets varp 6239 to 23. None of these is
+  sent; they belong with the shared completion code.
 - **Death Plateau notice** (warning 24, cws_warning_24 581, varbit 3872): it opens on the first step into the
   zone 2832-2839 x 3592-3599. It is captured from the west at tick 25305, from the south in local 1001997, and
   on later visits in local 1001676.

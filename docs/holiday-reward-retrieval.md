@@ -3,7 +3,9 @@
 Diango's native Holiday-items option opens the existing rareitems_diango interface.
 The active cache's enum708 identifies each dynamic child index, and script450 takes
 the title plus eight signed unlock masks. It renders and updates real reward icons.
-No custom replacement interface, new item IDs or fresh-account unlocks are added.
+No custom replacement interface or new item IDs are added. A fresh account starts with the two rewards
+live unlocks for everyone ([below](#rewards-that-need-no-event)). [holiday-events.md](holiday-events.md) lists how
+each event's rewards are reached.
 
 ## Evidence
 
@@ -118,6 +120,25 @@ family's entry only when that family holds exactly one entry (the 25th anniversa
 share a family but are separate entries). The recording only shows base items, so the
 alternate rule is an inference from the shared family.
 
+## Rewards that need no event
+
+- **Everyone has them** (`UNLOCKED_BY_DEFAULT`, read when Diango's list opens and never saved): the Runefest shield and the
+  Oculus orb. The Wiki has the shield as "now unlocked by default" and the orb as free from Diango's Holiday Item Retrieval. All seven recorded lists
+  (229/259, 260 and 2592, 230/2850 and 2923, 232/3200, 237/3988) hold the shield, and all but 260 the orb; that list also lacks
+  three items the others have, which fits an account that owns them. None is a new account's.
+  The Premier Shield emote is the same (`"granted": true` in `emotes.json`): its varbit is sent at login.
+- **Gilbert** (`Gilbert.HolidayRewards.js`), in the meadow south-east of Barbarian Village, hands over the five rainbow items, one at a
+  time or all that the player lacks. Asking for them also puts the love crossbow and the poet's jacket in Diango's
+  list, with the live unlock message. The Wiki only says they are "unlocked by speaking to Gilbert", so which of his
+  lines does it is our choice. Without room he gives what fits, the rest waits at Diango, and the usual full-inventory
+  message shows; no source shows that case. Nobody here has done the 2022 or 2024 Pride event, so he and Sir Kit
+  Breaker speak as to such a player: rev 232 recording 3219 shows that menu.
+- **Diango offers the banana hat** (`BananaHat.HolidayRewards.js`) before his usual talk until the player takes it, as in his
+  Wiki transcript. With a full inventory he keeps it in his list.
+- **The 25th Anniversary event** unlocks the 35 items of the birthdays from 2014 to 2025 and of the 20th Anniversary. The Wiki's
+  page of the event: "All other birthday rewards from previous years can be (re)obtained from Diango." A save that finished it earlier gets them at its next login, without a
+  message.
+
 ## Native style chooser (ItemStyles)
 
 `plugins/items/ItemStyles.plugin.js` replaces the Present box hat's single-item chooser.
@@ -158,6 +179,12 @@ from the inventory or the worn tab (cache worn options, params 451+).
   Zombie head's Display overhead (no sequence is known), the Giant easter egg's Easter dance
   (refused in the Wilderness with the Wiki's line), the Book of Egg's Preach, the gingerbread shield's
   green/red/blue Transform cycle and the ugly jumper's Reverse.
+- Cache names, the Wiki and the costume room's sets (enums 3303 and 3304): Change-style on the Nutcracker outfit and staff,
+  Bob the cat and Jad slippers, the plushies, the Oldschool jumpers and the Nest hat, Change on the Cobweb cape and Web cloak, the
+  worn prop sword's Slash, and the treat cauldron's Emote. A style that goes round in a fixed order has no entry in the
+  cache's `item_transmog` table, so it has no chooser. No recording shows the click, so no message or sound is sent.
+- The treat cauldron's Check and Accept trick-or-treat answer with the Wiki's lines for an empty cauldron and for no
+  request: treats and requests belong to the 2022 and 2023 events, which this server does not have.
 - Only the WWF toys' Play-with reports `holiday-rewards:used`, the recorded first-use
   unlock; other toys unlock through Diango's normal routes until a recording shows theirs.
 - Overheads have a 6-tick per-player cooldown: recording 3200 replays the tiger's sequence

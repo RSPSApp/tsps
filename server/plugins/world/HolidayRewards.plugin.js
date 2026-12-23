@@ -10,6 +10,13 @@ const sessions = new WeakMap();
 const HouseRetrieval = require("../skills/construction/Retrieval.Construction");
 const HouseState = require("../skills/construction/StorageState.Construction");
 const registerThessalia = require("./holidayrewards/Thessalia.HolidayRewards");
+const registerGilbert = require("./holidayrewards/Gilbert.HolidayRewards");
+const registerBananaHat = require("./holidayrewards/BananaHat.HolidayRewards");
+/**
+ * What Holiday-items gives every account (OSRS Wiki). Runefest shield: "Players no longer need to redeem the code
+ * runefest17 to unlock the item from Diango". Oculus orb: "claimed for free from Diango's Holiday Item Retrieval".
+ */
+const UNLOCKED_BY_DEFAULT = ["runefest17_shield", "oculus"];
 let catalogue;
 
 function data(api) {
@@ -51,15 +58,16 @@ function data(api) {
   return catalogue;
 }
 
-function unlocked(player) {
+function saved(player) {
   const value=player.getAttribute(UNLOCKED_ATTRIBUTE);
   return Array.isArray(value) ? value.filter(name=>typeof name === "string") : [];
 }
+function unlocked(player) { return [...new Set([...saved(player),...UNLOCKED_BY_DEFAULT])]; }
 function unlock(api, request) {
   if (!request?.player || !Array.isArray(request.items)) return;
   const d=data(api);
   if (!request.items.every(name=>typeof name === "string" && d.byName.has(name))) {request.accepted=false;return;}
-  request.player.setAttribute(UNLOCKED_ATTRIBUTE,[...new Set([...unlocked(request.player),...request.items])]);
+  request.player.setAttribute(UNLOCKED_ATTRIBUTE,[...new Set([...saved(request.player),...request.items])]);
   request.accepted=true;
 }
 // Rev 232 recording 3200: wearing or playing with a holiday item you hold but never
@@ -87,9 +95,15 @@ function used(api, {player, itemId}) {
   const entry=catalogueEntry(api,itemId);
   if (entry==null) return;
   const d=data(api), name=d.names.get(entry);
+  register(api,player,name,true);
+}
+/** Adds one item to what Diango gives back. `announce` sends live's line for it, the first time only. */
+function register(api, player, name, announce=false) {
+  const id=data(api).byName.get(name);
+  if (id==null) throw new Error(`${name} is not in Diango's holiday catalogue`);
   if (unlocked(player).includes(name)) return;
-  player.setAttribute(UNLOCKED_ATTRIBUTE,[...unlocked(player),name]);
-  player.sendMessage(`${UNLOCK_MESSAGE}<col=ef1020>${api.core.CacheDefinitions.getItem(entry).name}</col>`);
+  player.setAttribute(UNLOCKED_ATTRIBUTE,[...saved(player),name]);
+  if (announce) player.sendMessage(`${UNLOCK_MESSAGE}<col=ef1020>${api.core.CacheDefinitions.getItem(id).name}</col>`);
 }
 function equipped(api, event) {
   if (event?.equipped === true) used(api, event);
@@ -157,6 +171,20 @@ function take(api,event) {
   const id=d.rows.get(event.slot);
   if (id) reclaim(api,player,id,open.bind(null,api,{player}));
 }
+/**
+ * Hands over each of these items the player does not own, registering them all with Diango first, so what does not
+ * fit now is his to give later. "given" once nothing is missing, else why it stopped (reclaim's "full" or "locked").
+ */
+function give(api,player,names) {
+  const ids=names.map(name=>data(api).byName.get(name));
+  for (const name of names) register(api,player,name);
+  for (const id of ids) {
+    if (!lost(api,player,id)) continue;
+    const result=reclaim(api,player,id,()=>give(api,player,names));
+    if (result!=="given") return result;
+  }
+  return "given";
+}
 /** Thessalia names her two items by cache name; after a PIN she hands the item straight over. */
 function reclaimNamed(api,player,name) {
   return reclaim(api,player,data(api).byName.get(name),()=>reclaimNamed(api,player,name));
@@ -181,7 +209,7 @@ function redeem(api,player,npc,text) {
   const code=CODES.get(String(text ?? "").trim().toLowerCase());
   if (!code || player.getHitpoints() <= 0) return player.sendMessage(CODE_UNKNOWN);
   const d=data(api),id=d.byName.get(code.item),name=code.item;
-  if (!unlocked(player).includes(name)) player.setAttribute(UNLOCKED_ATTRIBUTE,[...unlocked(player),name]);
+  register(api,player,name);
   // Ours: the cards are handed over as the conversation starts. With a set already owned
   // nothing more is given; with no room the unlock stays for Holiday-items.
   if (!owns(api,player,d.families.get(id))) {
@@ -194,7 +222,7 @@ function closed(api,{player,interfaceId}) {if(interfaceId===data(api).group)sess
 function changed(api,{player,interfaceId}) {if(interfaceId!==data(api).group)sessions.delete(player);}
 function logout({player}) {sessions.delete(player);}
 
-module.exports={name:"HolidayRewards",description:"Diango's Holiday-items interface to reclaim lost holiday items, tracking which rare holiday items and alternate styles a player has unlocked, and his Redeem-code prompt.",register(api){
+module.exports={name:"HolidayRewards",description:"Diango's Holiday-items interface to reclaim lost holiday items, tracking which rare holiday items and alternate styles a player has unlocked, his Redeem-code prompt and banana hat, and Gilbert's rainbow items.",register(api){
   api.persistAttribute(UNLOCKED_ATTRIBUTE,[]);
   api.persistAttribute(HouseState.HOUSE_ATTRIBUTE,HouseState.defaultHouse());
   api.persistAttribute(HouseState.DECORATIONS_ATTRIBUTE,{});
@@ -206,6 +234,15 @@ module.exports={name:"HolidayRewards",description:"Diango's Holiday-items interf
   api.onNpcInteraction("Diango",{"Holiday-items":open.bind(null,api),"Redeem-code":redeemPrompt.bind(null,api)});
   api.onCustomEvent("holiday-rewards:open",open.bind(null,api));
   registerThessalia(api,{lost:(player,name)=>lost(api,player,data(api).byName.get(name)),reclaim:reclaimNamed.bind(null,api)});
+  const handouts={
+    unlocked:(player,name)=>unlocked(player).includes(name),
+    unlock:register.bind(null,api),
+    owns:(player,name)=>owns(api,player,data(api).families.get(data(api).byName.get(name))),
+    give:give.bind(null,api),
+    itemId:name=>data(api).byName.get(name),
+  };
+  registerGilbert(api,handouts);
+  registerBananaHat(api,handouts);
   api.onInterfaceActionClick(take.bind(null,api));
   api.onCustomEvent("interface:closed",closed.bind(null,api));
   api.onCustomEvent("interface:changed",changed.bind(null,api));

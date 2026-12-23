@@ -1123,7 +1123,8 @@ function startDialogue(api, event, steps, branches = {}, context = {}) {
     const { step, rest, record } = menu;
     context.currentMenu = menu;
     const notice = {
-      player, npcId, definition, prompt: step.prompt || "Select an option", warning: null, options: step.options || [],
+      player, npc: event.npc, npcId, definition, playing: context.playing,
+      prompt: step.prompt || "Select an option", warning: null, options: step.options || [],
       leaveOut, history: context.menuHistory, via, chosen: context.lastChoice ?? null,
     };
     api.emitCustomEvent("npc-dialogue:menu", notice);

@@ -36,7 +36,13 @@
     { "items": ["easter19_giant_egg"], "option": "Easter dance", "seq": "easter19_egg_emote_human", "spotanim": "easter19_egg_dance_spot", "unsafe": "Perhaps you should play with your egg somewhere safer.", "source": "cache seq/spotanim; wiki PvP refusal" },
     { "items": ["easter24_reward_book_easter"], "option": "Preach", "seq": "easter24_preach_seq", "say": "All eggs doth shine glory upon the world, A golden yolk, the finest shell. Easter's majesty, of this I now yell!", "source": "cache seq; wiki overhead (whether it is split over several ticks is unknown)" },
     { "items": ["hw21_haunted_bottle"], "option": "Wake-ghost", "seq": "hw12_human_shake_bottle", "spotanim": "hw21_spotanim_shake_bottle", "say": "WooooOOoOoo", "source": "cache seq/spotanim, wiki overhead" },
-    { "items": ["xmas16_snowglobe"], "option": "Shake", "seq": "xmas16_snowglobe_shake", "source": "cache seq (it holds the globe in the right hand); no recording or wiki detail, so no sound" }
+    { "items": ["xmas16_snowglobe"], "option": "Shake", "seq": "xmas16_snowglobe_shake", "source": "cache seq (it holds the globe in the right hand); no recording or wiki detail, so no sound" },
+    { "items": ["osb5_sword"], "option": "Slash", "seq": "osb5_human_rs_slash", "spotanim": "osb5_slash_rs_spot", "source": "cache seq/spotanim; wiki (Prop sword: the worn option slashes the letters RS). Slashing another player with it is not built" },
+    { "items": ["hw22_treat_cauldron_0"], "option": "Emote", "seq": "emote_trick_or_treat_0", "source": "cache: one sequence per cauldron style; wiki (Treat cauldron: an emote that can be performed whilst equipped)" },
+    { "items": ["hw22_treat_cauldron_1"], "option": "Emote", "seq": "emote_trick_or_treat_1", "source": "cache: one sequence per cauldron style; wiki (Treat cauldron: an emote that can be performed whilst equipped)" },
+    { "items": ["hw22_treat_cauldron_2"], "option": "Emote", "seq": "emote_trick_or_treat_2", "source": "cache: one sequence per cauldron style; wiki (Treat cauldron: an emote that can be performed whilst equipped)" },
+    { "items": ["hw22_treat_cauldron_3"], "option": "Emote", "seq": "emote_trick_or_treat_3", "source": "cache: one sequence per cauldron style; wiki (Treat cauldron: an emote that can be performed whilst equipped)" },
+    { "items": ["hw22_treat_cauldron_4"], "option": "Emote", "seq": "emote_trick_or_treat_4", "source": "cache: one sequence per cauldron style; wiki (Treat cauldron: an emote that can be performed whilst equipped)" }
   ],
   "mapanims": [
     { "items": ["xmas16_snowglobe"], "option": "Snow", "spotanim": "druidicspirit_bloom_spotanim", "height": 150, "delays": [30, 15], "snow": true, "source": "recorded (rev 223 recording 1375, 4 of 4 clicks): on the player's tile, delay 30 on the click tick and delay 15 on the next; no sequence or message" }
@@ -46,7 +52,21 @@
   ],
   "swaps": [
     { "option": "Transform", "cycle": ["xmas19_shield_1", "xmas19_shield_2", "xmas19_shield_3"], "source": "wiki order green, red, blue" },
-    { "option": "Reverse", "cycle": ["hw21_ugly_jumper01", "hw21_ugly_jumper02"], "source": "cache pair" }
+    { "option": "Reverse", "cycle": ["hw21_ugly_jumper01", "hw21_ugly_jumper02"], "source": "cache pair" },
+    { "option": "Change-style", "cycle": ["xmas22_nutcracker_hat01", "xmas22_nutcracker_hat02"], "source": "wiki (Nutcracker hat: right-clicked to change between its festive and sweet variants); costume room pair, cache enum 3303" },
+    { "option": "Change-style", "cycle": ["xmas22_nutcracker_torso01", "xmas22_nutcracker_torso02"], "source": "wiki (Nutcracker top: right-clicked to change between its festive and sweet variants); costume room pair, cache enum 3303" },
+    { "option": "Change-style", "cycle": ["xmas22_nutcracker_legs01", "xmas22_nutcracker_legs02"], "source": "wiki (Nutcracker trousers: right-clicked to change between its festive and sweet variants); costume room pair, cache enum 3303" },
+    { "option": "Change-style", "cycle": ["xmas22_nutcracker_feet01", "xmas22_nutcracker_feet02"], "source": "wiki (Nutcracker boots: right-clicked to change between its festive and sweet variants); costume room pair, cache enum 3303" },
+    { "option": "Change-style", "cycle": ["xmas22_nutcracker_staff01", "xmas22_nutcracker_staff02"], "source": "wiki (Nutcracker staff: right-clicked to change between its festive and sweet variants); costume room pair, cache enum 3303" },
+    { "option": "Change-style", "cycle": ["osb10_bob_slippers", "osb10_jad_slippers"], "source": "wiki (Bob the cat slippers); costume room pair, cache enum 3303" },
+    { "option": "Change-style", "cycle": ["osb10_plush_gnomechild", "osb10_plush_jad", "osb10_plush_straydog"], "source": "wiki (Gnome child plush); order of the costume room's set, cache enum 3304" },
+    { "option": "Change-style", "cycle": ["osb10_jumper_red", "osb10_jumper_yellow", "osb10_jumper_blue", "osb10_jumper_purple", "osb10_jumper_green", "osb10_jumper_white"], "source": "wiki (Oldschool jumper) and the costume room's set, cache enum 3304, give the same order" },
+    { "option": "Change-style", "cycle": ["easter23_nest_hat_egg", "easter23_nest_hat_chick"], "source": "wiki (Nest hat: easter egg and chick); costume room pair, cache enum 3303" },
+    { "option": "Change", "cycle": ["hw23_reward_cobwebcape", "hw23_reward_cobwebcape2"], "source": "wiki (Cobweb cape, Web cloak); costume room pair, cache enum 3303" }
+  ],
+  "messages": [
+    { "items": ["hw22_treat_cauldron_0", "hw22_treat_cauldron_1", "hw22_treat_cauldron_2", "hw22_treat_cauldron_3", "hw22_treat_cauldron_4"], "option": "Check", "message": "You have <col=3366ff>0</col> treats stored in your Treat cauldron.", "source": "wiki (Transcript:Treat cauldron, an empty one). Treats came from trick-or-treating in the 2022 and 2023 events, which this server does not have, so it is always empty" },
+    { "items": ["hw22_treat_cauldron_0", "hw22_treat_cauldron_1", "hw22_treat_cauldron_2", "hw22_treat_cauldron_3", "hw22_treat_cauldron_4"], "option": "Accept trick-or-treat", "message": "No one has requested to Trick-or-Treat with you recently.", "source": "wiki (Transcript:Treat cauldron, no recent request). Asking another player is not built, so there never is one" }
   ],
   "ranks": {
     "items": ["wreath", "summer2015_mask"],

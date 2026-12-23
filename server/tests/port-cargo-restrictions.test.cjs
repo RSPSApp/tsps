@@ -331,7 +331,7 @@ test('save/load retains hand cargo owner and login rebuilds the two client varbi
 
 test('actual dangerous death clears physical cargo indicators and owner after equipment loss', (t) => {
   const p = player(t); carry(p, 2); p.setHitpoints(0);
-  ticks(5); // setHitpoints(0) queues the real PlayerDeathTask itself.
+  ticks(7); // setHitpoints(0) queues the real PlayerDeathTask itself.
   assert.equal(common.heldCrate(p), undefined);
   assert.equal(p.getPacketSender().getVarbit(common.VARBIT.CARRYING_CARGO), 0);
   assert.equal(p.getPacketSender().getVarbit(common.VARBIT.LAST_CARGO_TAKEN), 0);
@@ -346,7 +346,7 @@ test('death cleanup preserves unrelated equipment installed after the shared ite
     if (victim === p) victim.getEquipment().setItem(core.Equipment.WEAPON_SLOT, sword);
   });
   p.setHitpoints(0);
-  ticks(5);
+  ticks(7);
   assert.equal(p.getEquipment().getItems()[core.Equipment.WEAPON_SLOT], sword);
   assert.equal(p.getPacketSender().getVarbit(common.VARBIT.CARRYING_CARGO), 0);
   assert.equal(p.getAttribute(common.CARRIED_SLOT_ATTRIBUTE), -1);
@@ -355,7 +355,7 @@ test('death cleanup preserves unrelated equipment installed after the shared ite
 test('real Ferox safe death retains physical cargo, owner, restrictions and outside watcher', (t) => {
   const p = player(t); const task = carry(p, 2);
   p.moveTo(new core.Location(3327, 4770, 0)); p.setHitpoints(0);
-  ticks(5);
+  ticks(7);
   assert.equal(common.heldCrate(p), task.crate);
   assert.equal(p.getAttribute(common.CARRIED_SLOT_ATTRIBUTE), 2);
   assert.equal(p.getPacketSender().getVarbit(common.VARBIT.CARRYING_CARGO), 1);

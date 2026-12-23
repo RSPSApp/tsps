@@ -572,7 +572,9 @@ test("Reminisce: a shot, a spell, the Voidwaker's special, recoil, Vengeance or 
     const f = rent(t, "saradomin");
     const origins = landed(f.general);
     act(f);
-    until(`${way} damage`, () => f.general.getHitpoints() < f.general.getMaxHitpoints(), 200);
+    // Recoil and Vengeance are told by the hit that lands, not by her hitpoints: she can regain the one point in the same tick.
+    const reflected = way === "recoil" || way === "vengeance";
+    until(`${way} damage`, () => f.general.getHitpoints() < f.general.getMaxHitpoints() || (reflected && origins.length > 0), 200);
     if (way === "recoil" || way === "vengeance") assert.deepEqual(origins, [way]);
     f.player.getCombat().reset();
     wear(f.player, I().ABYSSAL_WHIP);

@@ -1,0 +1,7 @@
+{
+  "item": "Quests/Royal Trouble",
+  "note": "2026-12-23, branch fix/royal-trouble-heavy-box: one heavy box lies on the ledge however often its owner comes back or logs in, a box in their grave counts too, and it stays 500 ticks for its owner only (rsprox 227/910409 t7121, 227/910508). Verified by server/tests/quest-floor-items-once.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/tests/quest-floor-items-once.test.cjs"
+  ]
+}

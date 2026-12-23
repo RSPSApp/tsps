@@ -530,6 +530,7 @@ test('Castle Wars deaths keep gear and supplies, drop flags but no bones; other 
     for (const bot of [false, true]) {
       const { player, gear } = victim(bot, area);
       const task = new PlayerDeathTask(player);
+      task.lockedDown = true; // its last tick alone
       task.ticks = 0;
       task.execute();
       assert.equal(task.loseItems, false);
@@ -553,6 +554,7 @@ test('Castle Wars deaths keep gear and supplies, drop flags but no bones; other 
     t.mock.method(PluginManager, 'emitShouldDropItemsOnDeath', () => shouldDrop);
     const { player } = victim(false, island.lobbyArea);
     const task = new PlayerDeathTask(player);
+    task.lockedDown = true; // its last tick alone
     task.ticks = 0;
     task.execute();
     const call = bones.mock.calls.at(-1);
@@ -589,6 +591,7 @@ test('Castle Wars deaths keep gear and supplies, drop flags but no bones; other 
     return event.shouldDrop;
   });
   const midTask = new PlayerDeathTask(midDeath);
+  midTask.lockedDown = true;
   midTask.ticks = 0;
   midTask.execute();
   assert.equal(midTask.loseItems, false);

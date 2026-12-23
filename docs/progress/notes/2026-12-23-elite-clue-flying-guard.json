@@ -1,0 +1,8 @@
+{
+  "item": "Clues, achievements & collections/Elite clues",
+  "note": "2026-12-23, branch fix/clue-withheld-steps: the Armadylean guard of 40 elite coordinate steps can no longer be hit in melee, except with a halberd or a salamander (Wiki \"Armadylean guard\", revision 15384117). The attack ends with \"It's flying too high to hit using melee.\", recorded at the guard in rsprox 1134 (Leagues VI, revision 237, ticks 10059, 10068, 10069 and 10358). The Wiki's change of 23 July 2025 names only halberds among melee weapons, while the page's text also names salamanders; both are allowed here, as at Armadyl's followers in the God Wars Dungeon. Both elite guards also call out as they appear: \"No warning! Be gone!\" (Armadylean, rsprox 1043 tick 5472) and \"Gggggrrrrrrrrr!!!\" (Bandosian, rsprox 3027 tick 1044), both normal worlds, with the same lines on the Wiki. Verified by server/tests/treasure-trails-withheld-steps.test.cjs, with every plugin loaded, and by treasure-trails-elite.test.cjs and treasure-trails-wizards.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/treasuretrails/trails/Wizards.TreasureTrails.js",
+    "server/tests/treasure-trails-withheld-steps.test.cjs"
+  ]
+}

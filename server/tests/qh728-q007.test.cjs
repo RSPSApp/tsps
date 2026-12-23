@@ -13,6 +13,7 @@ require('node:test').before(async () => {
 });
 const { PluginManager } = require('../dist/plugins/PluginManager');
 
+const freeToAct = require('./free-to-act.cjs');
 const PLUGIN_PATH = path.resolve(__dirname, '../plugins/quests/quests/Biohazard.Quest');
 const REAL_CORE = PluginManager.getCoreApi();
 const { Location, NpcIdentifiers: N, ItemIdentifiers: I } = REAL_CORE;
@@ -116,6 +117,7 @@ function setup({ stage = 0, completed = [], freeSlots = 28 } = {}) {
     getMovementQueue: () => ({ reset() {}, setBlockMovement() {} }),
     getUsername: () => 'Q007', getDisplayName: () => 'Q007',
   };
+  freeToAct(player);
 
   const handlers = {
     variant: [],
@@ -232,13 +234,13 @@ function setup({ stage = 0, completed = [], freeSlots = 28 } = {}) {
     hook: (npcId, hook = 'quest:biohazard:start') =>
       handlers.custom.get('npc-dialogue:hook').at(-1)({ player, npcId, hook }),
     action: (npcId, stepId, text, action) => {
-      const event = { player, npcId, stepId, text, action, handled: false };
+      const event = { player, npcId, stepId, text, action, startedOn: location, handled: false };
       handlers.custom.get('npc-dialogue:action').at(-1)(event);
       return event;
     },
     // A transcript message step as NpcDialogues emits it (kind "message", the Biohazard page).
     message: (npcId, stepId, text) => {
-      const event = { player, npcId, stepId, text, kind: 'message', pages: [{ page: 'Biohazard' }], handled: false };
+      const event = { player, npcId, stepId, text, kind: 'message', pages: [{ page: 'Biohazard' }], startedOn: location, handled: false };
       handlers.custom.get('npc-dialogue:action').at(-1)(event);
       return event;
     },

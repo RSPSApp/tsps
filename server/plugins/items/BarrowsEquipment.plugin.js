@@ -283,11 +283,11 @@ function defilerDamage({ attacker, target, damage }) {
 }
 
 /**
- * "items:lost-to-pvp-killer": the Wilderness preview shows a degraded piece (untradeable) lost, as a player kill there
- * gives it to the killer broken (the death hook below).
+ * "items:lost-to-pvp-killer": a PvP preview shows a degraded piece (untradeable) lost, as a player's kill gives it to
+ * the killer: broken in the Wilderness (the death hook below), as it is elsewhere.
  */
 function lostToPvpKiller(query) {
-  if (Number(query?.wildernessLevel) > 0 && Barrows.isBarrowsItem(query.item?.getId?.())) query.lost = true;
+  if (Barrows.isBarrowsItem(query?.item?.getId?.())) query.lost = true;
 }
 
 /**

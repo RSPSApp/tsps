@@ -33,7 +33,7 @@ in `server/plugins/quests/fairytalei/`; the words come from the Wiki transcripts
 | 50 | "So I guess I need to go and kill this Tanglefoot..." continued; the list goes (1748) |
 | 60 | "Yes, I have it right here." (or, holding the skull at the first ask, "Excellent, hand it over then.", 1001455 tick 1940) continued; the skull goes and the items are rolled (2404) |
 | 70 | six ticks into the blessing; the magic pair takes the secateurs' slot (3271) |
-| 80 | the Queen's secateurs taken (3997), by hand or Telekinetic Grab, not the kill |
+| 80 | the Queen's secateurs taken (3997), not the kill; Telekinetic Grab can't take them (Wiki) |
 | 90 | the Godfather's "Grazie infinite!" continued (4181) |
 
 Siblings in varp 671: 1804-1806 are the three nature items as 0-based rows of the Wiki's ordered list

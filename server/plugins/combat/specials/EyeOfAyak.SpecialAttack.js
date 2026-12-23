@@ -8,9 +8,9 @@
  * vfx_ayak_player_special_spotanim (3364), vfx_ayak_impact_special_spotanim (3365) on the target
  * at once, no projectile, synth sounds 10313 / 10322 / 10319 / 10311 (delays 21, 81, 108, 122),
  * and the hit 5 ticks later with synth sound 3533 (hitDelayFor takes off the engine's NPC tick). It
- * spends one of the staff's charges.
+ * spends one of the staff's charges. Like the staff's own cast, it can't be used on players.
  */
-const { hitDelayFor } = require("../../items/PoweredStaff");
+const { hitDelayFor, refusesPlayer } = require("../../items/PoweredStaff");
 
 module.exports = function registerEyeOfAyakSpecialAttack(api) {
   const { Animation, CombatMethod, CombatSpecial, CombatType, Graphic, ItemIdentifiers, PendingHit, Sound, Sounds } = api.core;
@@ -51,11 +51,15 @@ module.exports = function registerEyeOfAyakSpecialAttack(api) {
       return CombatType.MAGIC;
     }
 
-    canAttack(character) {
+    canAttack(character, target) {
       const player = character.getAsPlayer();
       const staff = staffOf(player);
       if (!staff || staff.charges <= 0) {
         player.sendMessage("The Eye of Ayak has no charges! You need to charge it with demon tears or runes.");
+        player.getCombat().reset();
+        return false;
+      }
+      if (refusesPlayer(player, target, "the Eye of Ayak")) {
         player.getCombat().reset();
         return false;
       }

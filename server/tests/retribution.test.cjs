@@ -92,7 +92,7 @@ function fakeMobile(name, x, y, { npc = true, attackable = true, refused = false
 
 function die(player, finalBlow = null) {
   player.getCombat().getHitQueue().lastAppliedHit = finalBlow;
-  api.emitCustomEvent("player:dying", { player, killer: null });
+  api.emitCustomEvent("player:death-held", { player, killer: null });
 }
 
 test("the dying player plays the fire: graphic, area sound and a projectile to each of the eight tiles around", () => {

@@ -26,14 +26,6 @@ export class ChatPacketListener {
     return true;
   }
 
-  /**
-   * "<" and ">" as the fonts draw them literally. Chat goes out as tagged text, so a raw "<"
-   * would start a tag (`<img=1>` would draw a crown).
-   */
-  private static escapeTags(text: string): string {
-    return text.replace(/[<>]/g, (bracket) => (bracket === "<" ? "<lt>" : "<gt>"));
-  }
-
   /** `autoChat`: the client's autochat timer sent it (shown as type 90/91; the "Autochat" public filter shows only these). */
   /** [style] is the colour and effect the speaker typed, sent with each copy of the message. */
   public static handleText(player: any, value: string, autoChat = false, style?: ChatStyle): void {
@@ -57,7 +49,7 @@ export class ChatPacketListener {
     // The OSRS client sentence-cases public chat as it decodes it, then escapes its brackets
     // (client/rs/chat/ChatText.ts normalizePublicChatTextOsrs does the same). Here the overhead
     // line and the chatbox line both come from this text, so it is cased and escaped once for both.
-    const text = ChatPacketListener.escapeTags(Misc.sentenceCase(typed));
+    const text = Misc.escapeTags(Misc.sentenceCase(typed));
     const iconPrefix = (player.getChatIcons?.() ?? [])
       .map((icon: number) => `<img=${icon}>`)
       .join("");

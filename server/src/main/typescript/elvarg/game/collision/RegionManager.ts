@@ -41,6 +41,8 @@ export class RegionManager {
     public static regions: Map<number, Region> = new Map<number, Region>();
     private static loadingRegions: Set<number> = new Set<number>();
     private static mapLoadRevision = 0;
+    /** While a reloaded region takes back what its neighbours put on its tiles: the one region whose tiles may be flagged, else -1. */
+    private static clipOnlyRegion = -1;
     /** Per region: map objects its latest load placed that replayWorldObjects then took out again. */
     private static loadRemovals: Map<number, GameObject[]> = new Map<number, GameObject[]>();
 
@@ -459,6 +461,48 @@ export class RegionManager {
         }
     }
 
+    /**
+     * Runs `remove`, which takes a spawned wall (an open door leaf) away, and restores the walls beside it. A tile
+     * edge has one flag however many walls are on it, so the leaf's removal clears the flag of a map wall it rests
+     * against, on its own tile or the next one. What still stands there gets back the flags that were set before
+     * the removal; no other flag is added.
+     */
+    public static keepWallsStanding(spawned: GameObject, remove: () => void): void {
+        const at = spawned.getLocation();
+        const area = spawned.getPrivateArea();
+        const [x, y, z] = [at.getX(), at.getY(), at.getZ()];
+        // A wall clips its own tile and the ones beside it, and so do the walls standing around it.
+        const before: number[] = [];
+        for (let dx = -2; dx <= 2; dx++) {
+            for (let dy = -2; dy <= 2; dy++) before.push(RegionManager.getClipping(x + dx, y + dy, z, area));
+        }
+        remove();
+        for (let dx = -1; dx <= 1; dx++) {
+            for (let dy = -1; dy <= 1; dy++) {
+                for (const wall of RegionManager.wallsStandingAt(x + dx, y + dy, z, area)) {
+                    if (wall === spawned) continue;
+                    RegionManager.addClippingFor(wall.getId(), x + dx, y + dy, z, wall.getType(), wall.getFace(), area);
+                }
+            }
+        }
+        let index = 0;
+        for (let dx = -2; dx <= 2; dx++) {
+            for (let dy = -2; dy <= 2; dy++) {
+                const added = RegionManager.getClipping(x + dx, y + dy, z, area) & ~before[index++];
+                if (added) RegionManager.removeClipping(x + dx, y + dy, z, added, area);
+            }
+        }
+    }
+
+    /** The walls of a tile in the shared world, or in an instance: without the map's own ones it has taken away. */
+    private static wallsStandingAt(x: number, y: number, z: number, area: PrivateArea | null): GameObject[] {
+        if (!area) return (MapObjects.mapObjects.get(MapObjects.getHash(x, y, z)) ?? []).filter((object) => object.getType() <= 3);
+        const taken = World.getRemovedObjects().onTile(x, y, z).filter((object) => object.getPrivateArea() === area);
+        return MapObjects.getObjectsAt(new Location(x, y, z), area).filter((object) => object.getType() <= 3 && !object.getOwner()
+            && (object.getPrivateArea() === area || !taken.some((gone) => gone.getId() === object.getId()
+                && gone.getType() === object.getType() && gone.getFace() === object.getFace())));
+    }
+
     private static applyPrivateClipping(privateArea: PrivateArea | null, fn: (clipArea: PrivateArea) => void) {
         if (!privateArea) {
             return false;
@@ -480,6 +524,7 @@ export class RegionManager {
         })) {
             return;
         }
+        if (RegionManager.clipOnlyRegion >= 0 && RegionManager.regionIdForTile(x, y) !== RegionManager.clipOnlyRegion) return;
         const r = region ?? RegionManager.getRegion(x, y);
         if (r) {
             r.addClip(x, y, height, shift);
@@ -1058,7 +1103,35 @@ export class RegionManager {
         const absX = ((regionId >> 8) & 0xff) * 64;
         const absY = (regionId & 0xff) * 64;
         RegionManager.loadMapFiles(absX, absY);
+        if (region.isLoaded()) RegionManager.replayNeighbourClipping(regionId, absX, absY);
         return region.isLoaded();
+    }
+
+    /**
+     * Clearing a region's clipping also clears what its neighbours' objects put on its border tiles (a wall of the next
+     * region's last row flags this one's first, a large object reaches over), and only the neighbours' own load put it
+     * there. So their standing objects, up to the largest an object reaches, lay it on again, on this region's tiles only.
+     */
+    private static replayNeighbourClipping(regionId: number, absX: number, absY: number): void {
+        const regionX = regionId >> 8;
+        const regionY = regionId & 0xff;
+        const reach = 16;
+        RegionManager.clipOnlyRegion = regionId;
+        try {
+            for (let dx = -1; dx <= 1; dx++) {
+                for (let dy = -1; dy <= 1; dy++) {
+                    if ((dx === 0 && dy === 0) || regionX + dx < 0 || regionY + dy < 0) continue;
+                    const neighbourId = ((regionX + dx) << 8) | (regionY + dy);
+                    if (!RegionManager.regions.get(neighbourId)?.isLoaded()) continue;
+                    MapObjects.mapObjects.visitRegion(neighbourId, (id, x, y, z, type, face) => {
+                        if (x < absX - reach || x >= absX + 64 + reach || y < absY - reach || y >= absY + 64 + reach) return;
+                        RegionManager.addClippingFor(id, x, y, z, type, face, null);
+                    });
+                }
+            }
+        } finally {
+            RegionManager.clipOnlyRegion = -1;
+        }
     }
 
     public static loadMapFiles(x: number, y: number, loadSurroundings = true) {

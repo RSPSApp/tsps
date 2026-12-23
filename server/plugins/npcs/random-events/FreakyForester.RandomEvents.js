@@ -7,6 +7,7 @@
 // they are invisible. See SOURCES.md.
 const Flow = require("./DialogueFlow.RandomEvents");
 const Teleports = require("./Teleports.RandomEvents");
+const { refuseTelegrab } = require("../../items/NoTelegrab");
 
 const PHEASANTS = [373, 374, 5497, 5498, 5499, 5500, 5501, 5502];
 const OUTFIT = [6182, 6180, 6181];
@@ -155,6 +156,7 @@ module.exports = function attach(api, Events) {
   }
 
   api.onGroundItemPickup(pickUpCarcass);
+  refuseTelegrab(api, (_player, groundItem) => groundItem.getItem().getId() === I.RAW_PHEASANT_3); // Wiki: Telekinetic Grab
 
   function pickUpCarcass(event) {
     if (event.groundItemId !== I.RAW_PHEASANT_3) return false;

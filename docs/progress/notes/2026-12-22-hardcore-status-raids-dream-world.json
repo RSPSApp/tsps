@@ -1,0 +1,8 @@
+{
+  "item": "Account types & game modes/Ironman",
+  "note": "2026-12-22, branch fix/hardcore-status-safe-deaths: a Hardcore Ironman now loses the status in the Gauntlet, the Theatre of Blood (Entry Mode too), the Tombs of Amascut, the Fractured Archive and The Blood Moon Rises' theatre rooms, which keep items off the ground and were taken for safe places, and keeps the status and every item in Lunar Diplomacy's Dream World. A death that is dangerous without dropping items, or safe for a Hardcore Ironman but not for a Hardcore group, answers `player:death-dangerous`. Sources: Wiki Ironman Mode (revision 15430731), The Gauntlet (15401270), Theatre of Blood (15432778) and its Entry Mode (15373668), Tombs of Amascut (15439241), The Fractured Archive (15436280), The Blood Moon Rises (15436903), Group Ironman Mode (15401984), Hardcore Worlds (15437759). Verified by server/tests/hardcore-dangerous-deaths.test.cjs, server/tests/dream-world-restrictions.test.cjs, server/tests/hardcore-ironman-death.test.cjs and play on a local world. Remaining: Hardcore Worlds do not count the places that are safe for others but not for a Hardcore group (the Chambers of Xeric, the Inferno and others).",
+  "implementedIn": [
+    "server/src/main/typescript/elvarg/game/task/impl/PlayerDeath.ts",
+    "server/tests/hardcore-dangerous-deaths.test.cjs"
+  ]
+}

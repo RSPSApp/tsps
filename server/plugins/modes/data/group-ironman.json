@@ -17,7 +17,7 @@
     "plugins": ["TzhaarFightCaves", "Inferno", "MageTrainingArena", "Nightmare Zone", "PestControl"]
   },
   "hardcoreUnsafeAreas": {
-    "$comment": "Wiki (Group Ironman Mode, Hardcore): deaths in these cost a Hardcore group a life although they keep items for others. Matched against the plugin that owns the area the player died in (Construction: a death in a player-owned house). Not matched yet: the Camelot training room, Lunar Diplomacy's Dream World and the PvM Arena, which have no area of their own here.",
+    "$comment": "Wiki (Group Ironman Mode, Hardcore): deaths in these cost a Hardcore group a life although they keep items for others. Matched against the plugin that owns the area the player died in (Construction: a death in a player-owned house). Lunar Diplomacy's Dream World answers for itself (player:death-dangerous). Not matched yet: the Camelot training room and the PvM Arena.",
     "plugins": ["BarbarianAssault", "ChambersOfXeric", "FishingTrawler", "Inferno", "MageTrainingArena", "Nightmare Zone", "PestControl", "TzhaarFightCaves", "RoguesDen", "RandomEvents", "Construction"]
   },
   "messages": {

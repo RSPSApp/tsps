@@ -108,6 +108,14 @@ function keepItemsOnDeath(event) {
   if (raidIn(event.player)) event.shouldDrop = false;
 }
 
+/**
+ * Wiki (Theatre of Blood, Death mechanics): a dangerous death for Hardcore Ironmen "regardless of whether the team
+ * successfully completes the challenges or not"; its Entry Mode page has them lose their status there too.
+ */
+function dangerousInTheatre(death) {
+  if (raidIn(death.player)) death.dangerous = true;
+}
+
 function dieInTheatre(event) {
   const raid = raidIn(event.player);
   if (!raid) return;
@@ -232,6 +240,7 @@ module.exports = function registerTheatreRaid(api) {
   api.onObjectRoute(routeToTreasureRoom);
   Shared.onObject(api, [OBJECT.ORATOR, OBJECT.ORATOR_SEATED], talkToOrator);
   api.onShouldDropItemsOnDeath(keepItemsOnDeath);
+  api.onCustomEvent("player:death-dangerous", dangerousInTheatre);
   api.onPlayerDeath(dieInTheatre);
   api.onPlayerLogin(returnAfterLogout);
   api.onPlayerDealtDamage(trackDamage);

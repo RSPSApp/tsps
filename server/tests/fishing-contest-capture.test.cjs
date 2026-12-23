@@ -13,6 +13,10 @@ const NPC_NAME = (231 << 16) | 4;
 const HEMENSTER = [2641, 3437], WOLF_MOUNTAIN = [2825, 3489];
 const VARP_SMALL = 40, VARP_LARGE = 41, VARBIT = 42, SET_TEXT = 105, CHAT = 120;
 
+// The world writes each player's packets to the socket at the end of its tick.
+const tick = h.tick;
+h.tick = (f) => { tick(f); f.player.getSession().flushPackets(); };
+
 before(async () => {
   h.key = "fishing_contest";
   await h.setup([HEMENSTER, WOLF_MOUNTAIN], { definitions: true });
@@ -129,4 +133,28 @@ test("no start line when the box is walked away from or there is no room for the
   await openPassBox(full, dwarf(full, N.VESTRI));
   await h.continueLine(full);
   assert.deepEqual([startLines(full), h.stage(full)], [[], 0]);
+});
+
+// Wiki (Fishing Contest): 10 Fishing to start, boostable: no.
+test("the start asks for 10 Fishing without boosts, and a drained level does not stop it", async (t) => {
+  const { NpcIdentifiers: N, ItemIdentifiers: I, Skill } = h.core;
+  for (const [base, current, starts] of [[9, 12, false], [10, 5, true], [10, 10, true], [9, 9, false]]) {
+    const f = actor(t, { at: beside, fishing: base });
+    f.player.getSkillManager().setCurrentLevel(Skill.FISHING, current, true);
+    const npc = dwarf(f, N.VESTRI);
+    const said = await h.converse(f, () => h.talk(f, npc), START);
+    assert.deepEqual([h.stage(f), held(f, I.FISHING_PASS)], starts ? [1, 1] : [0, 0], `${base}, now ${current}`);
+    assert.equal(said.some((line) => line.endsWith("I'd rather not, thank you.")), !starts);
+  }
+});
+
+test("a cast still looks at the current Fishing level", async (t) => {
+  const { ItemIdentifiers: I, Skill } = h.core;
+  const f = actor(t, { stage: 3, items: [I.FISHING_ROD, I.RED_VINE_WORM], at: [2638, 3444, 0] });
+  f.player.getSkillManager().setCurrentLevel(Skill.FISHING, 9, true);
+  const spot = h.spawn(f, 4080, [2637, 3444, 0]);
+  await f.connection.dispatch([{ type: "npc_option", index: spot.getIndex(), clickType: 1 }]);
+  h.ticks(f, 6);
+  assert.equal(held(f, I.RAW_GIANT_CARP), 0);
+  assert.ok(sent(f, "chat").some((line) => line.includes("You need a Fishing level of at least 10 to fish here.")));
 });

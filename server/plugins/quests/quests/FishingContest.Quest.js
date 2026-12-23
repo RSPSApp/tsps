@@ -248,7 +248,8 @@ module.exports = function registerFishingContestQuest(api) {
     const stage = quest.getStage(player);
     if (value.includes("quest speedrunning world")) return false;
     if (value.includes("does not meet the requirements to begin fishing contest")) {
-      return fishingLevel(player) < FISHING_LEVEL;
+      // The Wiki marks the start's 10 Fishing as not boostable. A cast still looks at the current level.
+      return player.getSkillManager().getMaxLevel(Skill.FISHING) < FISHING_LEVEL;
     }
     if (value.includes("garlic was placed in the pipes")) {
       return garlicPlaced(player);

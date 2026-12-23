@@ -38,6 +38,7 @@ Vestri: `4562c610668e49d4937365bd039b972d` (t460-1020), `3c2b27edff574d7d80fbd9f
 - The chat box names the dwarf spoken to: "Vestri" (4562c610 t460). "Austri" is recorded
   for the talk after the quest (rsprox.net 3250 t4671, revision 233) and **inferred** during it.
 - "You've started a new quest: Fishing Contest" comes with the pass, after varp 11 and before his last line (4562c610 t532).
+- The start asks for 10 Fishing without boosts (OSRS Wiki, Fishing Contest; not recorded).
 
 ## Runs
 

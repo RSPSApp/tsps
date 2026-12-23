@@ -6,7 +6,7 @@
  * Kourend and a dragonbone necklace give back their Prayer restore as for burying. Bones dropped
  * noted and tertiary bones (long and curved) are left on the floor. See docs/prayer-bones.md.
  *
- * As captured (rsprox recordings 1857, 703, Leagues V; the item is the same on every world):
+ * As captured (rsprox recordings 1857, Leagues V, and 703, a normal world):
  * - An ectotoken used on it adds all of them, 25 charges each: synth 1413 and "The bonecrusher has
  *   2,125 charges. It is active and ready to crush bones."
  * - Check: "The bonecrusher has no charges. It can be charged with ectotokens." or the line above.
@@ -17,6 +17,8 @@
  * Uncharge returns an ectotoken per 25 charges, keeps the rest, and answers with Check's line
  * (Wiki; the Uncharge sentence itself was not captured). Check while deactivated uses the
  * Activity line, because that sentence was not captured.
+ * The necklace shares the charges but names itself in these lines, and has its own Check/Uncharge
+ * (recordings 703, 1002448, 1000480, 1002616; docs/prayer-bones.md, "Bonecrusher necklace").
  * A PvM death keeps the bonecrusher beyond the usual items (Wiki: Items Kept on Death). A player
  * kill does not. The charges stay on the player either way.
  */
@@ -29,6 +31,12 @@ const CHARGE_SOUND = 1413;
 const DEACTIVATE_SOUND = 974;
 const ACTIVATE_SOUND = 975;
 
+const BONECRUSHER = "bonecrusher";
+const NECKLACE = "bonecrusher necklace";
+const UNCHARGE_PROMPT = "<br>Would you like to uncharge it?";
+const NO_ROOM = "You don't have enough inventory space."; // Ours: live's answer is not recorded
+
+let api = null;
 let core = null;
 
 const charges = (player) => Number(player.getAttribute(CHARGES_ATTRIBUTE)) || 0;
@@ -39,45 +47,99 @@ function setCharges(player, count) {
   player.setAttribute(CHARGES_ATTRIBUTE, count);
 }
 
-function status(player) {
+/** What the lines call the item: the necklace by its own name. */
+const nameOf = (itemId) => (itemId === core.ItemIdentifiers.BONECRUSHER_NECKLACE ? NECKLACE : BONECRUSHER);
+
+/** Check's two sentences: the charges, and whether it crushes. */
+function statusLines(player, name) {
   const count = charges(player);
-  if (count <= 0) return "The bonecrusher has no charges. It can be charged with ectotokens.";
-  return active(player)
-    ? `The bonecrusher has ${format(count)} charges. It is active and ready to crush bones.`
-    : `The bonecrusher has ${format(count)} charges. It has been deactivated, and will not crush bones now.`;
+  if (count <= 0) return [`The ${name} has no charges.`, "It can be charged with ectotokens."];
+  return [`The ${name} has ${format(count)} charges.`, active(player)
+    ? "It is active and ready to crush bones."
+    : "It has been deactivated, and will not crush bones now."];
 }
 
-function check({ player }) {
-  player.sendMessage(status(player));
+const status = (player, name) => statusLines(player, name).join(" ");
+
+function check({ player, itemId }) {
+  player.sendMessage(status(player, nameOf(itemId)));
 }
 
-function toggleActivity({ player }) {
+function toggleActivity({ player, itemId }) {
+  const name = nameOf(itemId);
   const activating = !active(player);
   player.setAttribute(INACTIVE_ATTRIBUTE, activating ? 0 : 1);
   player.sendMessage(activating
-    ? "The bonecrusher is active and ready to crush bones."
-    : "The bonecrusher has been deactivated, and will not crush bones now.");
+    ? `The ${name} is active and ready to crush bones.`
+    : `The ${name} has been deactivated, and will not crush bones now.`);
   player.getPacketSender().sendSound(activating ? ACTIVATE_SOUND : DEACTIVATE_SOUND, 1, 0);
 }
 
-function uncharge({ player }) {
-  const tokens = Math.floor(charges(player) / CHARGES_PER_TOKEN);
+const refundableTokens = (player) => Math.floor(charges(player) / CHARGES_PER_TOKEN);
+
+/** Gives an ectotoken back per 25 charges and keeps the rest; false when none are due or they don't fit. */
+function refundTokens(player) {
+  const tokens = refundableTokens(player);
   const inventory = player.getInventory();
-  if (tokens > 0 && inventory.getAddableAmount(new core.Item(core.ItemIdentifiers.ECTO_TOKEN, tokens)) >= tokens) {
-    inventory.adds(core.ItemIdentifiers.ECTO_TOKEN, tokens);
-    setCharges(player, charges(player) - tokens * CHARGES_PER_TOKEN);
-  }
-  player.sendMessage(status(player));
+  if (tokens <= 0 || inventory.getAddableAmount(new core.Item(core.ItemIdentifiers.ECTO_TOKEN, tokens)) < tokens) return false;
+  inventory.adds(core.ItemIdentifiers.ECTO_TOKEN, tokens);
+  setCharges(player, charges(player) - tokens * CHARGES_PER_TOKEN);
+  return true;
 }
 
-function charge({ player }) {
+function uncharge({ player }) {
+  refundTokens(player);
+  player.sendMessage(status(player, BONECRUSHER));
+}
+
+/** The necklace's uncharge: the tokens with synth 1413, and a box with the charges left. */
+function unchargeNecklace({ player }) {
+  if (refundableTokens(player) <= 0) {
+    player.sendMessage(status(player, NECKLACE));
+    return;
+  }
+  if (!refundTokens(player)) {
+    player.sendMessage(NO_ROOM);
+    return;
+  }
+  player.getPacketSender().sendSound(CHARGE_SOUND, 1, 0);
+  const { DialogueChainBuilder, DoubleItemStatementDialogue, ItemIdentifiers } = core;
+  player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(
+    new DoubleItemStatementDialogue(0, ItemIdentifiers.BONECRUSHER_NECKLACE, ItemIdentifiers.ECTO_TOKEN,
+      `The ${NECKLACE} has ${format(charges(player))} charges left.`),
+  ));
+}
+
+/** The necklace's inventory option: Check's line, then with charges a box of it and the offer to uncharge. */
+function checkOrUncharge(event) {
+  const { player, item } = event;
+  check(event);
+  if (charges(player) <= 0) return;
+  const { DialogueChainBuilder, StatementDialogue, ActionDialogue } = core;
+  const chain = new DialogueChainBuilder().add(new StatementDialogue(0, statusLines(player, NECKLACE).join("<br>")));
+  // Ours: no offer when under 25 charges are left, as the Wiki says those can't be taken out.
+  if (refundableTokens(player) > 0) {
+    chain.add(new ActionDialogue(1, { execute: () => api.sendMultiChatboxPrompt(player, UNCHARGE_PROMPT,
+      "Yes", () => { if (player.getInventory().getItems().includes(item)) unchargeNecklace({ player }); },
+      "No", () => {}) }));
+  }
+  player.getDialogueManager().startDialogues(chain);
+}
+
+/** The item an ectotoken was used with, whichever was clicked first. */
+function chargedItemId({ usedItemId, usedWithItemId }) {
+  return usedItemId === core.ItemIdentifiers.ECTO_TOKEN ? usedWithItemId : usedItemId;
+}
+
+function charge(event) {
+  const { player } = event;
   const inventory = player.getInventory();
   const room = Math.ceil((MAX_CHARGES - charges(player)) / CHARGES_PER_TOKEN);
   const tokens = Math.min(inventory.getAmount(core.ItemIdentifiers.ECTO_TOKEN), room);
   if (tokens <= 0) return;
   inventory.deleteNumber(core.ItemIdentifiers.ECTO_TOKEN, tokens);
   setCharges(player, Math.min(MAX_CHARGES, charges(player) + tokens * CHARGES_PER_TOKEN));
-  player.sendMessage(status(player));
+  player.sendMessage(status(player, nameOf(chargedItemId(event))));
   player.getPacketSender().sendSound(CHARGE_SOUND, 1, 0);
 }
 
@@ -152,13 +214,17 @@ function withdrawn({ player, items }) {
   if (consumed > 0) setCharges(player, Math.min(MAX_CHARGES, charges(player) + consumed * CHARGES_PER_TOKEN));
 }
 
-module.exports = function registerCharges(api) {
+module.exports = function registerCharges(pluginApi) {
+  api = pluginApi;
   core = api.core;
   api.persistAttribute(CHARGES_ATTRIBUTE, 0);
   api.persistAttribute(INACTIVE_ATTRIBUTE, 0);
   api.persistAttribute(WITHDRAWAL_CHARGES_ATTRIBUTE, 0);
   api.onItemAction("Bonecrusher", { Check: check, Activity: toggleActivity, Uncharge: uncharge });
-  api.onItemAction("Bonecrusher necklace", { Check: check, Activity: toggleActivity, Uncharge: uncharge });
+  // Check/Uncharge is the inventory option; Check and Uncharge are the worn ones.
+  api.onItemAction("Bonecrusher necklace", {
+    "Check/Uncharge": checkOrUncharge, Check: check, Activity: toggleActivity, Uncharge: unchargeNecklace,
+  });
   api.onItemOnItem("Ecto-token", "Bonecrusher", charge);
   api.onItemOnItem("Ecto-token", "Bonecrusher necklace", charge);
   api.onCustomEvent("destroy-item:destroyed", destroyed);

@@ -253,3 +253,9 @@ test("the Mort Myre pit needs Nature Spirit, then stops decay and ghast rot (Wik
   assert.equal(warded.protected, true);
   assert.equal(rot.protected, true);
 });
+
+test("fire-pits:light-all builds every pit for the player (Shattered Relics, Troll III)", (t) => {
+  const { p } = builder(t);
+  PM.emitCustomEvent("fire-pits:light-all", { player: p });
+  for (const pit of require("../plugins/world/FireOfEternalLight.plugin")._test.PITS) assert.equal(p.getAttribute(pit.attribute), true, pit.loc);
+});

@@ -12,6 +12,7 @@ const { PluginManager } = require("../dist/plugins/PluginManager");
 const KOUREND = { name: "zeah_playerhasvisited", dock: [3055, 3245, 0], npc: [1063, 3054, 3245], landing: { x: 1824, y: 3691 } };
 const VARLAMORE = { name: "vmq2_first_travel", dock: [3280, 3412, 0], landing: { x: 1700, y: 3141 } };
 const LANDS_END = { x: 1504, y: 3399 };
+const VEOS_IN_KOUREND = 2147;
 const REGULUS_SPAWN = 13370, PRIMIO_SPAWN = 13371;
 
 function place(bot, t, id, x, y) {
@@ -32,6 +33,26 @@ test("a newcomer to Great Kourend is planned to talk to Veos; one who has been t
   assert.deepEqual(await plans(0), [["Talk-to Veos"], ["Talk-to Veos", "Land's End Veos"]]);
   assert.deepEqual(await plans(1), [["Port Piscarilius Veos"], ["Land's End Veos"]]);
 });
+
+for (const [where, goal] of [["Port Piscarilius", KOUREND.landing], ["Land's End", LANDS_END]]) {
+  test(`walkTo to ${where} after X Marks the Spot, before the first trip: Veos' other talk, over the ship's gangplank`, async (t) => {
+    const bot = await scenario(t, { at: KOUREND.dock, quests: { "X Marks the Spot": "complete" } });
+    place(bot, t, ...KOUREND.npc);
+    place(bot, t, VEOS_IN_KOUREND, 1825, 3691);
+    PluginManager.emitPlayerLogin({ player: bot.player, username: bot.player.getUsername() });
+    const { result, why } = await bot.run(async (sdk) => {
+      const before = sdk.client.read.getVarbit(varbit(bot, KOUREND.name)), from = sdk.client.read.tick();
+      const walked = await sdk.client.actions.walkTo(goal.x, goal.y, 3, { timeoutTicks: 300 });
+      return { before, walked, ticks: sdk.client.read.tick() - from, visited: sdk.client.read.getVarbit(varbit(bot, KOUREND.name)) };
+    }, { maxTicks: 400 });
+    assert.ok(result, why);
+    assert.equal(result.before, 0);
+    assert.equal(result.walked.success, true, JSON.stringify(result.walked).slice(0, 900));
+    assert.equal(result.visited, 1);
+    const [talk, plank] = result.walked.legs.filter((leg) => leg.transport);
+    assert.deepEqual([talk, plank], [{ transport: "Talk-to Veos" }, { transport: "Cross Gangplank" }], JSON.stringify([result.ticks, result.walked.legs]));
+  });
+}
 
 test("walkTo makes the first trip to Great Kourend: it talks to Veos and asks to be taken there", async (t) => {
   const bot = await scenario(t, { at: KOUREND.dock });

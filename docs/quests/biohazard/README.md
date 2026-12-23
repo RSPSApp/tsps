@@ -76,6 +76,9 @@ below are that recording's. `Biohazard.Quest.js` follows it:
   opens after "You may now pass." (944-959).
 - **Guidor's door** (2032): without the priest gown Julie asks for a priest and
   biohazard_met_julie (9105) is set (1064-1071); in the gown it opens without a word (1077).
+- **Guidor** takes the sample, the vials and the touch paper, and the stage moves 12 → 14, as he says "This result can
+  only mean one thing..." (3dbbd0ed t1521, a8eb6d76 t1705). Ours: one of them gone since he looked for them ends the talk
+  there.
 - **Completion** (1241): the cage key leaves the backpack. The scroll shows the distillator (zoom 400, at 71,128) with
   jingle 152 and "3 Quest Points", "1,250 Thieving XP", "Full West Ardougne Access", "Combat Training Camp Access"
   (public recording a8eb6d76 t2035); "Do you need anything else adventurer?" opens as it is closed (t2037, and 3dbbd0ed

@@ -934,8 +934,10 @@ module.exports = function registerBiohazardQuest(api) {
       return;
     }
     if (value === "Thank you, but I just want him to see a priest.") {
-      player.setAttribute(MET_JULIE_ATTRIBUTE, 1);
-      player.getPacketSender().sendVarbit(VARBIT_MET_JULIE, 1);
+      whenShown(request, () => {
+        player.setAttribute(MET_JULIE_ATTRIBUTE, 1);
+        player.getPacketSender().sendVarbit(VARBIT_MET_JULIE, 1);
+      });
       return;
     }
     if (value === "You may now pass." || value === "You heard right. Head on in and see what you can do.") {
@@ -947,19 +949,31 @@ module.exports = function registerBiohazardQuest(api) {
     handleGuidorLine(request);
   }
 
-  function handleGuidorLine({ player, npcId, text }) {
-    if (npcId !== GUIDOR_NPC_ID) return;
-    const stage = quest.getStage(player);
-    if (stage < STAGE_SPOKEN_TO_CHEMIST || stage >= STAGE_FOUND_SECRET) return;
-    if (!wearingPriestGown(player) || !hasAllItems(player)) return;
-    const value = String(text ?? "").toLowerCase();
-    if (value.includes("this result can only mean one thing") && value.includes("there is no plague")) {
+  function endTalk(player) {
+    player.getDialogueManager().reset();
+    player.getPacketSender().sendInterfaceRemoval();
+  }
+
+  /**
+   * Guidor takes the sample, the vials and the touch paper as he says what they show (3dbbd0ed t1521, a8eb6d76
+   * t1705). He looked for them a few lines sooner, so one of them gone since then ends the talk instead.
+   */
+  function handleGuidorLine(event) {
+    const { player, npcId, text } = event;
+    if (npcId !== GUIDOR_NPC_ID || !String(text).startsWith("This result can only mean one thing")) return;
+    whenShown(event, () => {
+      const stage = quest.getStage(player);
+      if (stage < STAGE_SPOKEN_TO_CHEMIST || stage >= STAGE_FOUND_SECRET) return;
+      if (!wearingPriestGown(player) || !hasAllItems(player)) {
+        endTalk(player);
+        return;
+      }
       for (const itemId of [PLAGUE_SAMPLE_ITEM_ID, ETHENEA_ITEM_ID, LIQUID_HONEY_ITEM_ID,
         SULPHURIC_BROLINE_ITEM_ID, TOUCH_PAPER_ITEM_ID]) {
         player.getInventory().deleteNumber(itemId, 1);
       }
       quest.setStage(player, STAGE_FOUND_SECRET);
-    }
+    });
   }
 
   function handleAction(event) {

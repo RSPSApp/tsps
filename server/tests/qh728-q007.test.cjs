@@ -1106,6 +1106,7 @@ test('Guidor revelation line advances stage 14; opening or blessing does not', (
 
   const missingItem = guidorReadyRun();
   missingItem.items.delete(I.TOUCH_PAPER);
+  missingItem.player.getDialogueManager = () => ({ reset() {} });
   missingItem.invoke.line(N.GUIDOR, 'This result can only mean one thing... there is no plague.');
   assert.equal(missingItem.attributes.get(BIOHAZARD_STAGE), 12, 'missing touch paper blocks the advance');
 });

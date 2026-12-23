@@ -241,6 +241,15 @@ function revenantFee(request) {
   if (passive(request.player, "revenantFeeWaived")) request.fee = 0;
 }
 
+/**
+ * `revenant-caves:counts-as-pvp` { player, pvp }: a league's death to no player in the caves makes a grave, as elsewhere
+ * (official, Chambers of Xeric Changes, 29 November 2023: "On Leagues worlds, dying to revenants no longer drops certain
+ * Inventory items to the ground instead of your gravestone"). Ours: in every league.
+ */
+function revenantDeath(request) {
+  if (Common.leagueOf(request.player) !== null) request.pvp = false;
+}
+
 /** `agility-dispenser:rules`: no fee, and a death keeps the lap count (Raging Echoes' and Demonic Pacts' Wilderness). */
 function wildernessAgility(rules) {
   if (!passive(rules.player, "wildernessAgilityFree")) return;
@@ -434,6 +443,7 @@ module.exports = function attach(api) {
   api.onCustomEvent("slayer:keys-anywhere", wildernessTaskKeys);
   api.onCustomEvent("nightmare-zone:point-price", nightmarePointPrice);
   api.onCustomEvent("revenant-caves:fee", revenantFee);
+  api.onCustomEvent("revenant-caves:counts-as-pvp", revenantDeath);
   api.onCustomEvent("agility-dispenser:rules", wildernessAgility);
   api.onCustomEvent("agility:mark-overlevel", markOverlevel);
   api.onCanShop(disabledShop);

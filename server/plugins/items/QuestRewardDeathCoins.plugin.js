@@ -31,7 +31,7 @@ function deathCoins(item) {
 
 function toCoinsOnPvpDeath(event, api) {
   const { player, killer, item } = event;
-  if (event.kept || event.shouldDropItems === false || !killer || killer === player) return;
+  if (event.kept || event.shouldDropItems === false || !PlayerDeathTask.costsAsPvp(player, killer)) return;
   // A preset copy was never paid for: it does not turn into coins, or every free preset would mint them.
   if (item.isPresetItem?.() === true || item.isUntradeable?.() === true) return;
   const coins = deathCoins(item);

@@ -98,7 +98,7 @@ already fixed). The one recording doesn't vary the stage, so every stage gives t
 still broken (rsprox.com c35b54b017f44af5bd22eb63602ba855 t1999-2000 and t2041) and with all six fixed
 (59a6ff70e49b49f29d121f34b536292e t2647-2648, 483e34495bdf4903bddcc1b51892195c t3433). The Wiki transcript gives "I've fixed
 all these railings now." there; live says that once, as the last railing is fixed (59a6ff70 t2646, 483e3449 t3432), with
-head 567. Ours has those words at that moment, but still with the default head, 589. After the report to Lawgof, and for
+head 567. After the report to Lawgof, and for
 a railing used on a fixed one, there is no public recording, so both keep the Wiki's line.
 
 **The remains.** Take plays the player's "I had better take these remains." first; the remains go into the pack,

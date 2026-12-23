@@ -726,6 +726,8 @@ function splitNylocas(raid,npc,d) {
 }
 function drops(event) {if(NPC_RAIDS.has(event.npc))event.handled=true;}
 function keepItems(event) {if(RAIDS.has(event.player))event.shouldDrop=false;}
+/** Wiki (The Blood Moon Rises): Hardcore Ironmen lose their status "if they die at any point during the quest". */
+function dangerous(death) {if(RAIDS.has(death.player))death.dangerous=true;}
 function died(event) {
   const raid=RAIDS.get(event.player);if(!raid)return;event.handled=true;
   raid.player.getCombat().reset();raid.dead=true;
@@ -789,6 +791,7 @@ module.exports=function registerEntryTheatreOfBlood(pluginApi) {
   api.onCustomEvent("tob:bmr-start",startBmr);
   api.onCustomEvent("combat-special:can-use",allowDawnbringer);
   api.onShouldDropItemsOnDeath(keepItems);
+  api.onCustomEvent("player:death-dangerous",dangerous);
   api.onPlayerDeath(died);
   api.onItemAction(item);
   api.onPlayerLogin(login);

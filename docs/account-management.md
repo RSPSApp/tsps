@@ -21,6 +21,9 @@ From rsprox captures (local 1001337, 1001364, 1001399, 1001842, 1001944, and rsp
   choice is saved (attribute `account-management:tab`). The Account tab is the varbit's default, so
   nothing is sent for it at login.
 
+- The tab stone's right-click options Account, Community and Useful links pick the same pages, show the
+  tab and play its sound (rsprox 241/911413 ticks 157, 161 and 164).
+
 ## Not covered
 
 - Live also runs script 2498 `account_info_update` (int, boolean, boolean) on the tab click and

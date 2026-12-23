@@ -319,15 +319,21 @@ assumption.
 - **Hot/cold** (`HotCold.TreasureTrails.js`; Wiki "Strange device", Transcript:Jorral; messages
   from live captures, rsprox.net):
   - **Jorral:** without Making History he refuses ("Stop! I can't help you unless you help me out
-    first."). Without a device he hands one over ("Jorral hands you the strange device.", or "You
-    should make some room for it before I can give you it."). Either way the clue then holds a
-    random master hot/cold target.
+    first."). Without a device he is shown the clue, asks about the enchanted key ("Yes, I do." /
+    "No, I don't.") and hands one over ("Jorral hands you the strange device."), or ends with "You
+    should make some room for it before I can give you it." (rsprox 1034 ticks 2338-2655). The clue
+    gets a random master hot/cold target when he hands the device over, not after that refusal. A
+    player who already has the device gets the target from the first Feel or from his advice (rsprox
+    1034 ticks 2770-2772), and need not go back to him for a new clue (rsprox 3929 tick 783, 3931
+    ticks 3736 and 3958). Feel does not check Making History; that is an inference, as the device
+    normally comes from him after it.
   - **Feel:** "The device is warm." the first time, then "…, and warmer than last time.", "…, but
     colder than last time." or "…, and the same temperature as last time.". Beginner's bands are the
     Wiki's master table. Each feel deals 3-8 damage (Wiki) with "The power of the strange device
     hurts you in the process.".
-  - **Without a target:** with no master clue, "This device won't function yet."; with one that has
-    no target, "The strange device is inactive.".
+  - **Without a hot/cold clue:** "The strange device is inactive." with no master clue (rsprox
+    1042 ticks 31 and 131), and also with a master clue on another kind of step (inference; no public
+    recording shows that case).
   - **The dig:** inside the target's 9x9 square, the dig first summons its fight (a Brassican Mage
     or three Ancient Wizards); once they're beaten, digging again says "The strange device cools as
     you find your treasure." and gives the next clue. The device is kept (Wiki).
@@ -337,8 +343,10 @@ assumption.
   - **Torn parts:** each part gives its own torn part (1, 2 or 3, by its place on the clue). Dig
     parts say "You find a torn part of a clue scroll."; NPCs speak their transcript ("Here you
     go."), hand it over with "You are handed a torn part of a clue scroll.", then their
-    compliment. With no space they say "Hey, I have something for you but you don't have any space
-    for it!".
+    compliment (Juna's too, rsprox 3929 tick 2187). The part comes with the last line before that
+    box (inferred for the NPCs no public recording shows), and the recorded lines have their recorded
+    chatheads (`RECORDED` in `Parts.TreasureTrails.js`). With no space they say "Hey, I have
+    something for you but you don't have any space for it!".
   - **A lost part:** a destroyed or lost part is given again by solving its part again (Wiki: "You'll
     have to solve another clue to re-obtain it"). While it is still carried or banked, its NPC talks
     as normal, and its dig says "You distinctly remember already finding a torn clue scroll part
@@ -385,8 +393,12 @@ assumption.
   - **A master clue used on him:** "Sorry [player name]. That scroll is for you, not me." (or his
     Sherlock joke).
 - **Master Sherlock:**
-  - **The task:** the master clue reads the task. It counts when done with the clue held, and
-    Sherlock then gives the next clue.
+  - **The task:** the master clue reads "Show this to Sherlock." until he has been spoken to, then
+    the task, struck through once done. It counts only after he has set it, when done with the clue
+    held, and he then gives the next clue ("You've been given a new clue!") or the casket. Before it
+    is done he says "Come back to me when you've completed your challenge." (rsprox 1034 ticks
+    1404-1901, 1035 ticks 363-381 and 486-554). Ours: a talk before continuing past his first line
+    repeats that line (no public recording shows this).
   - **Supported tasks:** 19 of the 27 are detected by the same JSON. The data gains several worn
     slots (prospector, angler, lumberjack, graceful by name for its recolours) and areas (the Slayer
     Tower demons, the Ardougne market).
@@ -748,7 +760,7 @@ PR #890 review verification independently decoded RSProx recordings
 
 - The master test also covers PR B:
   - Jorral's three cases and the device given once;
-  - every feel message, the damage and both inactive messages;
+  - every feel message, the damage and the inactive message (with no master clue or another step);
   - the hot/cold dig's fight, the cooling line and the next clue;
   - three-part reading and striking;
   - each part kind's torn part and NPC words;

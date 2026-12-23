@@ -1,0 +1,8 @@
+{
+  "item": "Clues, achievements & collections/Master clues",
+  "note": "2026-12-23, branch fix/master-clues-rsprox-parity: Sherlock's master challenge follows normal-world recordings (rsprox 1034 ticks 1404-1901, 1035 ticks 363-381 and 486-554): the master clue reads \"Show this to Sherlock.\" until he sets the task, then the task, struck through once done; the task counts only after he set it; his \"Come back to me when you've completed your challenge.\", the red \"You have completed your master level challenge!\" and \"You've been given a new clue!\". That the task is set with his line rather than on continuing it is an inference. Until the player has continued past that line he says it again, so a double click cannot hide it (our choice). Verified by server/tests/master-clue-sherlock.test.cjs. Statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/treasuretrails/trails/Skills.TreasureTrails.js",
+    "server/tests/master-clue-sherlock.test.cjs"
+  ]
+}

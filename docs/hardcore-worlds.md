@@ -122,8 +122,9 @@ The crystal itself is the EscapeCrystal plugin's (`server/plugins/items/EscapeCr
 
 ## Death
 
-- **Which deaths count:** a death that loses items. Every safe minigame keeps them, as for
-  Hardcore Ironmen (`onShouldDropItemsOnDeath`).
+- **Which deaths count:** a death that loses items, or that its content says is dangerous to a Hardcore
+  group (`groupDangerous`, [ironman.md](ironman.md)): the Gauntlet, every raid but the Chambers of Xeric,
+  and Lunar Diplomacy's Dream World (Wiki: these worlds follow the Hardcore groups' rules).
 - **How it's heard:** on `player:died`, which every death reaches whichever plugin takes the
   respawn.
 - **The broadcast (captured):** sent to every player as a game message.

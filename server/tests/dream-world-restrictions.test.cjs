@@ -126,6 +126,70 @@ test("outside the dream the ring of life still saves its wearer", (t) => {
   assert.ok(f.messages.some(({ text }) => text === "Your ring of life saves you and is destroyed in the process."));
 });
 
+// ---------------------------------------------------------------- death
+
+const REVOKED = "You have fallen as a Hardcore Ironman, your Hardcore status has been revoked.";
+const CARRIED = [4151, 1333, 1187, 1127, 1079, 1163, 1201]; // more than an unskulled death keeps
+const died = [];
+let watching = false;
+
+/** Dies, as `mode` when given; whether the death took items. */
+function die(f, mode) {
+  if (!watching) h.PM.createApi("DreamDeathTest").onCustomEvent("player:died", (event) => died.push(event));
+  watching = true;
+  h.PM.emitCustomEvent("gravestones:met-death", { player: f.player });
+  if (mode) h.PM.emitCustomEvent("ironman:set-mode", { player: f.player, mode });
+  died.length = 0;
+  f.player.setHitpoints(0);
+  for (let i = 0; i < 20 && !died.length; i++) h.tick(f);
+  assert.equal(died.length, 1, "the death ran");
+  h.ticks(f, 2);
+  return died[0].itemsLost;
+}
+const modeOf = (f) => {
+  const query = { player: f.player };
+  h.PM.emitCustomEvent("ironman:mode", query);
+  return query.mode;
+};
+const grave = (f) => f.player.getAttribute("gravestones:grave")?.items?.length ?? 0;
+const carried = (f) => CARRIED.filter((id) => f.player.getInventory().contains(id)).length;
+const wearing = (f) => CEREMONIAL.filter((id) => f.player.getEquipment().contains(id)).length;
+
+// Wiki (Ironman Mode 15430731): among the safe deaths of a Hardcore Ironman is "the Dream World during Lunar Diplomacy".
+test("a death in Lunar Diplomacy's dream is safe: Hardcore status, items and worn gear all stay", async (t) => {
+  const f = await inLunarDream(t, CARRIED);
+  assert.equal(die(f, "hardcore"), false);
+  assert.equal(modeOf(f), "hardcore");
+  assert.ok(!f.messages.some(({ text }) => text === REVOKED));
+  assert.deepEqual([carried(f), wearing(f), grave(f)], [CARRIED.length, CEREMONIAL.length, 0]);
+  assert.equal(f.player.getPrivateArea?.() ?? null, null, "out of the dream");
+  // Only there: his next death outside is a Hardcore's last.
+  h.ticks(f, 3);
+  assert.equal(die(f), true);
+  assert.equal(modeOf(f), "ironman");
+});
+
+// Wiki (Group Ironman Mode 15401984): "The Dream World during Lunar Diplomacy" is unsafe for a Hardcore group.
+test("a death in Lunar Diplomacy's dream still costs a Hardcore group a life", async (t) => {
+  const { Common, Store } = require("../plugins/modes/GroupIronman.plugin")._test;
+  const record = { groupId: "g", variant: "hardcore", formed: 1, lives: 2 };
+  t.mock.method(Common, "groupOf", () => ({ group: { id: "g", ironman: true, members: [] } }));
+  t.mock.method(Store, "get", () => record);
+  t.mock.method(Store, "update", () => {});
+  t.mock.method(Common, "tellGroup", () => {});
+  const f = await inLunarDream(t, CARRIED);
+  die(f, "group-hardcore");
+  assert.equal(record.lives, 1);
+  assert.deepEqual([carried(f), wearing(f), grave(f)], [CARRIED.length, CEREMONIAL.length, 0]);
+});
+
+// Wiki (Dream Mentor): "as opposed to the dream world in Lunar Diplomacy", its dream is not safe.
+test("a death in Dream Mentor's arena still ends Hardcore status", (t) => {
+  const f = inArena(t);
+  assert.equal(die(f, "hardcore"), true);
+  assert.equal(modeOf(f), "ironman");
+});
+
 /** Leave on the lectern, with the picks its talk asks for. */
 const leave = (f, picks) => h.converse(f, () => h.clickObject(f, OUR_LIVES, LECTERN, 2), picks);
 

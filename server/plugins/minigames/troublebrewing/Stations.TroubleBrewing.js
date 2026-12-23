@@ -339,6 +339,37 @@ function exitPortal({ player, location }) {
   return true;
 }
 
+/**
+ * The guides lying about the island are display copies: a Take gives the real guide with human_pickupfloor and synth 2582 at
+ * delay 30, and the copy stays (recording 1849 ticks 432-434).
+ */
+const GUIDE_PICKUP_ANIMATION = 827;
+const GUIDE_PICKUP_SOUND = 2582;
+const GUIDE_PICKUP_SOUND_DELAY = 30;
+
+function isDisplayGuide(groundItem) {
+  return groundItem?.isStaticSpawn?.() === true && groundItem.getItem().getId() === Common.core.ItemIdentifiers.BREWIN_GUIDE_2;
+}
+
+function takeGuide(event) {
+  const { player, groundItem } = event;
+  if (event.handled || !isDisplayGuide(groundItem)) return;
+  event.handled = true;
+  const inventory = player.getInventory();
+  if (inventory.getFreeSlots() <= 0) {
+    inventory.full();
+    return;
+  }
+  player.performAnimation(new Common.core.Animation(GUIDE_PICKUP_ANIMATION));
+  inventory.addItem(new Common.core.Item(Common.core.ItemIdentifiers.BREWIN_GUIDE, 1));
+  player.getPacketSender().sendSound(GUIDE_PICKUP_SOUND, 1, GUIDE_PICKUP_SOUND_DELAY);
+}
+
+/** Telekinetic Grab would take the copy itself, which live stopped in 2022 (Wiki); no source has a line for it. */
+function refuseGuideTelegrab(request) {
+  if (isDisplayGuide(request.groundItem)) request.allow = false;
+}
+
 function attachStations(api) {
   api.onItemOnObject(itemOnObject, { noted: false });
   api.onItemOnItem(knifeOnLogs, { noted: false });
@@ -353,6 +384,8 @@ function attachStations(api) {
   api.onObjectInteraction("Portal", { Exit: exitPortal });
   api.onNpcInteraction("Monkey", { Catch: catchMonkey });
   api.onGroundItemPickup(Game.pickupRum);
+  api.onGroundItemPickup(takeGuide);
+  api.onCustomEvent("magic:can-telekinetic-grab", refuseGuideTelegrab);
   api.onCustomEvent("agent:advance-time", Game.advanceTime);
   api.onCustomEvent("price-checker:logout", ({ player }) => {
     if (Game.gameOf(player)) Game.clearItems(player);

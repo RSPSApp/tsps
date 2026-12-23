@@ -194,8 +194,17 @@ function markTombsDeath({ player }) {
   if (Shared.inTombs(player.getLocation())) Raid.tombsDeaths.add(player);
 }
 
+function isTombsDeath(player) {
+  return Shared.inTombs(player.getLocation()) || Raid.tombsDeaths.has(player);
+}
+
 function keepItemsOnDeath(event) {
-  if (Shared.inTombs(event.player.getLocation()) || Raid.tombsDeaths.has(event.player)) event.shouldDrop = false;
+  if (isTombsDeath(event.player)) event.shouldDrop = false;
+}
+
+/** Wiki (Tombs of Amascut, Death mechanics): "always a dangerous death" for Hardcore Ironmen, whatever the invocations. */
+function dangerousInTombs(death) {
+  if (isTombsDeath(death.player)) death.dangerous = true;
 }
 
 function respawnInRaid(event) {
@@ -439,6 +448,7 @@ module.exports = function registerTombsRaid(api) {
   Shared.onObject(api, "Teleport crystal", useTeleportCrystal);
   api.onNpcInteraction("Osmumten", { "Talk-to": talkToOsmumten, Proceed: talkToOsmumten });
   api.onShouldDropItemsOnDeath(keepItemsOnDeath);
+  api.onCustomEvent("player:death-dangerous", dangerousInTombs);
   api.onPlayerDeath(respawnInRaid);
   api.onCustomEvent("player:dying", markTombsDeath);
   // Every death is heard here once it is over, whichever hook took its respawn: the mark goes with it.

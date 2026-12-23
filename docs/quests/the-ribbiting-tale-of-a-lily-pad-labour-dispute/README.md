@@ -46,6 +46,39 @@ stay on the Wiki transcript.
   Patch" and "2,000 Woodcutting XP" (rsprox.com 00f9e47ab3884a55b2c1fd82c66653b4 tick 1368,
   5c233a3a07df4e2fa5e7d38ec2bddf4c tick 1306, ebad4536d9a847b387ba6cc5a537950c tick 5516,
   1cd8a386473d4f2b84efdddabdd26aea tick 8705).
+- **fixed** The lily pad's box closed by itself after four ticks and its words came again as a chat line; the stone was
+  thrown on the walk's last step; and the minimap went dark for both the stone and the orange tree. Live keeps the box
+  up without its continue, gives it one four ticks in and waits for the player, throws on the tick after the last step,
+  and leaves the minimap alone (rsprox.com 00f9e47ab3884a55b2c1fd82c66653b4 ticks 807-825,
+  5c233a3a07df4e2fa5e7d38ec2bddf4c 747-775, ebad4536d9a847b387ba6cc5a537950c 4955-4983,
+  1cd8a386473d4f2b84efdddabdd26aea 7754-7780). A player who walks up to the tree swings two ticks after the last step
+  (1cd8a386 tick 7756); one already there swings on the click (the other three). `busy` (12393, named only in 00f9e47a)
+  stays on until the box or line closes: ticks 809-816 at the tree, 817-825 at the pad.
+- **fixed** The chest's lock and the dung each came a tick early after a walk, the chest unlocked with one unlock sound
+  where live sends two, planting the plushy took the minimap away for a tick, and Cuthbert's shout was printed a second
+  time as a plain chat line. Live acts two ticks after the last step at both (rsprox.com
+  00f9e47ab3884a55b2c1fd82c66653b4 ticks 1132-1134, 1178, 1239-1245; 5c233a3a07df4e2fa5e7d38ec2bddf4c 1130-1132, 1155,
+  1180-1187; ebad4536d9a847b387ba6cc5a537950c 5331-5333, 5376, 5399-5405; 1cd8a386473d4f2b84efdddabdd26aea 8252-8254,
+  8322, 8390-8393). None of them clicks either from beside it; ours acts at once then (inferred). `busy` (12393, named
+  only in 00f9e47a) is on from the lock to the end of the found box (1134-1184) and for the dung's box (1241-1245).
+- **fixed** Cuthbert, Lord of Dread fought without his health bar or his sounds, and "Attack 6" played on after him.
+  Live shows the bar on the tick he appears, empties it at the hit, fades it four ticks after his end and clears it four
+  later, its container too (script 2249); his attacks (842), hit (844) and death (843) are heard; the area's song
+  returns on the tick he goes (rsprox.com 00f9e47ab3884a55b2c1fd82c66653b4 ticks 1245-1280,
+  5c233a3a07df4e2fa5e7d38ec2bddf4c 1187-1203, ebad4536d9a847b387ba6cc5a537950c 5405-5421,
+  1cd8a386473d4f2b84efdddabdd26aea 8535-8555). Ours: the bar also goes while the player is out of his sight, and after a
+  relog, where no battle song starts, none is ended. The loot tracker hears of him on the tick he goes (script 7191). A
+  kill nobody is credited with (a ring of recoil, Vengeance, poison) ends the fight too, a tick after he is gone and
+  without the death sound (ours; no public recording shows one).
+- **fixed** The frog hop-off closed the side tabs and took the minimap away on the fade's first tick, and kept the menus
+  on npcs and ground items and the client's normal state. Live changes all of it two ticks into the fade out and undoes
+  it two ticks into the closing one (rsprox.com 00f9e47ab3884a55b2c1fd82c66653b4 ticks 861 and 908,
+  5c233a3a07df4e2fa5e7d38ec2bddf4c 821 and 872, ebad4536d9a847b387ba6cc5a537950c 5029 and 5079,
+  1cd8a386473d4f2b84efdddabdd26aea 7830 and 7914): also the experience drops, the field of view, draw distance, roof and
+  area sound overrides. The area's song is sent again with the first change and with the closing light (910, 877, 5084,
+  7916). A player who is moved, dies or logs out on any tick of it is let go there and then (ours).
+- **open** The hop-off plays in an area of its own on the real map; live copies the map into an instance with flies in it
+  and also hides scenery menus (same ticks).
 - **open** The love letter's "Read" shows three chat lines; no recording shows how live displays it.
   The bed search and its message were also not recorded (plain message here, a plushy-style item box
   is likely).

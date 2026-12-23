@@ -20,6 +20,7 @@
  * Saves from the old 0-7 stage model are mapped onto the captured values once.
  * Rewards per the capture: 1 Quest point, 8,000 Cooking XP and access to Emelio's Kebab Shop.
  */
+const { died } = require("../../world/Landing");
 const CameraShake = require("../../interface/CameraShake.plugin");
 
 module.exports = function registerMeatAndGreetQuest(api) {
@@ -806,7 +807,7 @@ module.exports = function registerMeatAndGreetQuest(api) {
     controls(player, true);
     player.performAnimation(new Animation(CRAWL_ANIMATION));
     fade(player, true);
-    later(player, 2, arrive);
+    later(player, 2, () => !died(player) && arrive());
     later(player, 3, () => { fade(player, false); controls(player, false); });
   }
 

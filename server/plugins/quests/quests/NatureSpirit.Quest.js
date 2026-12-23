@@ -26,6 +26,9 @@
  * attacker instead, so its food stays fresh; using a filled pouch on one reveals
  * it too.
  */
+
+const { died } = require("../../world/Landing");
+
 module.exports = function registerNatureSpiritQuest(api) {
   const {
     Animation, Skill, Equipment, Location, Item, ItemOnGroundManager, Boundary, Area, GameObject,
@@ -1694,6 +1697,7 @@ module.exports = function registerNatureSpiritQuest(api) {
       // rsprox 227/01846.txt ticks 4477-4478: the prepare line, then a tick later the crawl line and the move.
       player.sendMessage("You prepare to exit the Druid's grotto.");
       TaskManager.submit(new CountdownTask(player, 1, () => {
+        if (died(player)) return;
         const spirit = spiritOf(player);
         if (spirit) removeSpawn(player, spirit);
         player.sendMessage("You crawl back out of the grotto.");

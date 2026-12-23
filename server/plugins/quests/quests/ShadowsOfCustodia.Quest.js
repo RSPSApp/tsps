@@ -18,6 +18,9 @@
  * Two places handle the page as dumped before osrsreboxed-db corrected it: the bartender's repeat
  * and the end of the longbow hand-in, whose "above" and "below" jumps led nowhere.
  */
+
+const { died } = require("../../world/Landing");
+
 module.exports = function registerShadowsOfCustodiaQuest(api) {
   const { Animation, ItemIdentifiers, Location, NpcIdentifiers, ObjectIdentifiers, Skill } = api.core;
   const { registerQuest, refreshQuestList, startTranscript, loadTranscripts, questStartMessage } = require("../QuestRuntime");
@@ -813,9 +816,11 @@ module.exports = function registerShadowsOfCustodiaQuest(api) {
       Scenes.later(player, 1, () => Scenes.controls(player, true));
       Scenes.later(player, 2, () => {
         player.performAnimation(Animation.DEFAULT_RESET_ANIMATION);
-        if (boysVisit || antosVisit) openDen(player, antosVisit);
-        else player.moveTo(new Location(...DEN_LANDING));
-        if (boysVisit) advance(player, STAGE.DEN);
+        if (!died(player)) {
+          if (boysVisit || antosVisit) openDen(player, antosVisit);
+          else player.moveTo(new Location(...DEN_LANDING));
+          if (boysVisit) advance(player, STAGE.DEN);
+        }
         Scenes.later(player, boysVisit || antosVisit ? 2 : 1, () => {
           entering.delete(player);
           Scenes.fade(player, false);

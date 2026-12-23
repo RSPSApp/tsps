@@ -15,6 +15,7 @@
 const fs = require("fs");
 const path = require("path");
 const { maySetOff, tileOf } = require("./LastClick");
+const { aboard } = require("./Landing");
 
 /** ObjectIdentifiers.BOATY: the only loc named "Boaty" that runs this route. */
 const BOATY = 33614;
@@ -57,6 +58,7 @@ function travel(player, dock) {
   const movement = player.getMovementQueue();
   movement.setBlockMovement(true).reset();
   travelling.add(player);
+  const stillAboard = aboard(player);
   let tick = 0;
   TaskManager.submit(new (class extends Task {
     constructor() { super(1, player, false); }
@@ -67,10 +69,11 @@ function travel(player, dock) {
         return;
       }
       if (tick === MOVE_TICKS) {
-        player.moveTo(new Location(...dock.landing));
+        const lands = stillAboard();
+        if (lands) player.moveTo(new Location(...dock.landing));
         movement.setBlockMovement(false);
         fade(player, false);
-        api.emitCustomEvent("lake-molch:travelled", { player, dock: dock.name });
+        if (lands) api.emitCustomEvent("lake-molch:travelled", { player, dock: dock.name });
       }
       if (tick >= CLOSE_TICKS) {
         sender.sendInterfaceRemoval();

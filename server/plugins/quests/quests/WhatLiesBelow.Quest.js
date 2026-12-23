@@ -21,6 +21,8 @@
  * Not from a capture: the ring used too soon, leaving the fight by its door, Surok throwing the
  * player out before Zaff, the books' search message, and which tiles the failed exits land on.
  */
+const { died } = require("../../world/Landing");
+
 module.exports = function registerWhatLiesBelowQuest(api) {
   const {
     ActionDialogue,
@@ -1606,6 +1608,7 @@ module.exports = function registerWhatLiesBelowQuest(api) {
   function enterTunnel(player) {
     player.performAnimation(new Animation(6103, 20));
     Scenes.later(player, 2, () => {
+      if (died(player)) return;
       player.performAnimation(new Animation(65535));
       player.moveTo(new Location(TUNNEL_ENTRY_TILE.x, TUNNEL_ENTRY_TILE.y, TUNNEL_ENTRY_TILE.z));
     });

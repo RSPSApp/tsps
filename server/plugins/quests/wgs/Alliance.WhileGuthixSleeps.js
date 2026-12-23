@@ -43,14 +43,18 @@ module.exports=function registerAlliance({api,quest,stage,advance,held,give,play
  class TeleorbRunes extends Spell{
   spellId(){return -1;}levelRequired(){return 0;}itemsRequired(){return [new Item(563,1),new Item(560,1)];}equipmentRequired(){return [];}startCast(){}baseExperience(){return 0;}
   getSpellbook(){return this.book;}
+  ready(p){this.book=p.getSpellbook();return this.canCast(p,false);}
   cast(p){this.book=p.getSpellbook();return this.canCast(p,true);}
  }
  const runes=new TeleorbRunes();
+ /** The orb is a standard teleport, landing west of the camp (rev 226 6311-6315, rev 233 209-213). */
  function orb(e){
   const p=e.player;if(e.itemId!==STRANGE_ORB||String(e.option).toLowerCase()!=='activate'||stage(p)<630)return;e.handled=true;
   const l=p.getLocation();if(l.getZ()!==2||l.getX()<4135||l.getX()>4138||l.getY()<4848||l.getY()>4851){p.sendMessage('The strange teleorb must be activated in the centre of Surok’s room.');return;}
   if(!dressed(p)){p.sendMessage('Keep your Dark Squall disguise on before seeking Lucien.');return;}
-  if(!runes.cast(p))return;p.getCombat().reset();p.moveTo(new Location(2941,3820,0));p.sendMessage('The strange teleorb transports you to Lucien’s camp.');
+  const {TeleportHandler,TeleportType}=api.core,camp=new Location(2927,3803,0);
+  if(!runes.ready(p)||!TeleportHandler.checkReqs(p,camp))return;
+  TeleportHandler.confirm(p,camp,()=>{if(runes.cast(p))TeleportHandler.teleport(p,camp,TeleportType.NORMAL,false);},20,{item:STRANGE_ORB});
  }
  class LucienScene extends PrivateArea{
   constructor(p){super([new Boundary(2938,2970,3800,3835,0),new Boundary(2938,2970,3800,3835,1)]);this.player=p;this.cast=[];}

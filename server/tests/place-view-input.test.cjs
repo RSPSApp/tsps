@@ -86,6 +86,7 @@ function free(f) {
   assert.equal(f.p.isUntargetable(), false, 'can be a target again');
   assert.equal(f.p.getMovementQueue().isMovementBlocked(), false, 'can walk again');
   assert.equal(f.p.getDialogueManager().isActive(), false, 'the view\'s line is gone');
+  assert.deepEqual([f.p.isAppearanceHidden(), f.p.getNpcTransformationId()], [false, -1], 'is seen again');
 }
 
 test('a view takes no clicks but Continue', async (t) => {

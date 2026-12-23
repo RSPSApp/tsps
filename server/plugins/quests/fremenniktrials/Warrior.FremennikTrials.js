@@ -32,6 +32,7 @@
  * at each constant and docs/fremennik-trials.md.
  */
 const { shutRemoteSupplies } = require("../../interface/RemoteSupplies");
+const { died } = require("../../world/Landing");
 
 module.exports = function attachFremennikTrialsWarrior(api, ctx) {
   const { Location, Animation, Graphic, Area, Boundary, Equipment, CacheDefinitions, NpcIdentifiers, ObjectIdentifiers, Skill } = api.core;
@@ -330,7 +331,7 @@ module.exports = function attachFremennikTrialsWarrior(api, ctx) {
     player.getMovementQueue().reset().setBlockMovement(true);
     ctx.later(player, BALCONY_MOVE_TICKS, () => {
       player.getMovementQueue().setBlockMovement(false);
-      player.moveTo(at(HUT));
+      if (!died(player)) player.moveTo(at(HUT));
     });
   }
 
@@ -341,7 +342,7 @@ module.exports = function attachFremennikTrialsWarrior(api, ctx) {
     player.getMovementQueue().reset().setBlockMovement(true);
     ctx.later(player, BALCONY_MOVE_TICKS, () => {
       player.getMovementQueue().setBlockMovement(false);
-      player.moveTo(at(HUT));
+      if (!died(player)) player.moveTo(at(HUT));
     });
   }
 

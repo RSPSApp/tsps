@@ -168,6 +168,15 @@ function logout({ player }) {
   }
 }
 
+/** A server stop saves everyone without a logout: the riders step off in the other city. */
+function landEveryone() {
+  for (const player of [...riding.keys()]) {
+    const alive = player.getHitpoints() > 0;
+    if (alive) arrive(player);
+    finish(player, alive);
+  }
+}
+
 function initialize(pluginApi) {
   api = pluginApi;
   core = pluginApi.core;
@@ -187,6 +196,7 @@ module.exports = {
       api.onZoneExit(station.zone, alight);
     }
     api.onPlayerLogout(logout);
+    api.onServerShutdown(landEveryone);
   },
-  _test: { waiting, riding, arrivalTile, board, alight, depart, finish, logout, get data() { return data; } },
+  _test: { waiting, riding, arrivalTile, board, alight, depart, finish, logout, landEveryone, get data() { return data; } },
 };

@@ -1,0 +1,5 @@
+{
+  "item": "Skills/Construction",
+  "note": "2026-12-23, branch fix/rocnars-in-challenge-mode: turning on challenge or PvP challenge mode puts one Rocnar in an oubliette, on its statue's tile, not one for every placement of the oubliette's floor (32). From rsprox.net 2874 ticks 1336-1347 (revision 230). Every other guard and guardian already came once. Verified by server/tests/construction-challenge-mode.test.cjs. Task statuses unchanged.",
+  "implementedIn": ["server/plugins/skills/construction/Dungeon.Construction.js", "server/tests/construction-challenge-mode.test.cjs"]
+}

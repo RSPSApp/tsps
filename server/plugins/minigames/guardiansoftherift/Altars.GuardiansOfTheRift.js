@@ -33,6 +33,7 @@
  * is saved for that, since the trip itself doesn't survive the logout.
  */
 
+const { died } = require("../../world/Landing");
 const Shared = require("./Shared.GuardiansOfTheRift");
 const Game = require("./Game.GuardiansOfTheRift");
 const Records = require("./Records.GuardiansOfTheRift");
@@ -142,6 +143,7 @@ function travel(player, altar, going, message, whileActive = false) {
   Shared.sound(player, PORTAL_SOUND);
   Shared.later(2, () => {
     if (!player.isRegistered()) return;
+    if (died(player)) return overlay(player, altar, false);
     if (whileActive && !isActive(altar)) {
       setTrip(player, null);
       overlay(player, altar, false);

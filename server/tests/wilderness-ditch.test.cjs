@@ -21,13 +21,13 @@ function harness({ x = 3139, y = 3523, active = false, ready = true } = {}) {
     Location, Sound,
     Sounds: { sendSound: (_, sound) => sounds.push(sound) },
     ForceMovement: class { constructor(...args) { this.args = args; } },
-    ForceMovementTask: class { constructor(player, ticks, movement) { Object.assign(this, { player, ticks, movement }); } },
+    ForceMovementTask: class { constructor(player, ticks, movement) { Object.assign(this, { player, ticks, movement }); } execute() {} },
   };
   const module = { exports: {} };
   // Supply the same core doubles to both the legacy imports and api.core, so
   // this regression can also run against the original plugin without a build.
   vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../plugins/objects/WildernessDitch.plugin.js'), 'utf8'), {
-    module, require: () => core,
+    module, require: (name) => name === '../world/Landing' ? require('../plugins/world/Landing') : core,
   });
   module.exports.register({ core, getTaskManager: () => ({ submit: task => tasks.push(task) }),
     onObjectInteraction: (name, handlers) => hooks.set(name, handlers) });

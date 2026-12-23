@@ -1,3 +1,4 @@
+const { died } = require("../../world/Landing");
 const Common = require('./Common.Whisperer');
 const { Fight } = require('./Fight.Whisperer');
 const Travel = require('./Travel.Whisperer');
@@ -255,7 +256,7 @@ function enter(player, awakened = false) {
   const at = player.getLocation().clone();
   Common.travel(player, () => {
     entering.delete(player);
-    if (sessionOf(player) || !complete(player) || player.getLocation().getDistance(at) > 1)
+    if (died(player) || sessionOf(player) || !complete(player) || player.getLocation().getDistance(at) > 1)
       return;
     const session = new Session(player);
     session.awakened = awakened;
@@ -292,7 +293,7 @@ function leaveByTentacle(event) {
   session.leaving = true;
   event.player.getMovementQueue().reset();
   Common.travel(event.player, () => {
-    if (sessionOf(event.player) === session)
+    if (sessionOf(event.player) === session && !died(event.player))
       leave(event);
   });
   return true;

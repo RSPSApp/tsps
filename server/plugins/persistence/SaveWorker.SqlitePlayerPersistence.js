@@ -12,10 +12,11 @@ const { DatabaseSync } = require("node:sqlite");
 const { SqliteSaveHistory } = require("./SaveHistory.SqlitePlayerPersistence");
 const { validateSerializedSave } = require("./ValidateSave.SqlitePlayerPersistence");
 
+// The wait comes first: switching to WAL needs the file too, and fails at once without it.
 const PRAGMAS = `
+  PRAGMA busy_timeout = 5000;
   PRAGMA journal_mode = WAL;
   PRAGMA foreign_keys = ON;
-  PRAGMA busy_timeout = 5000;
   PRAGMA synchronous = NORMAL;
 `;
 

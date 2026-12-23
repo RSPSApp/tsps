@@ -28,7 +28,7 @@ const MUSIC_STAND_TILE = { x: 2900, y: 9875, z: 0 };
 const PENDANT_TILE = { x: 2279, y: 5555, z: 3 };
 const PENDANT_MULTI_OBJECT_ID = 24886;
 const PENDANT_ROCK_OBJECT_ID = 24781;
-const MOUSE_HOLE_ENTRY = { x: 2275, y: 5530, z: 0 };
+const MOUSE_HOLE_ENTRY = { x: 2276, y: 5528, z: 0 };
 
 function setup() {
   const registeredObjects = [];
@@ -351,10 +351,9 @@ function routeToCompletion(h) {
   h.action(N.MIAZRQA, 'Q0UzpC');
   assert.equal(h.itemAmounts.get(I.DOOR_KEY), 1);
 
-  // Witch's house door and basement.
+  // Witch's house basement. The front door is Witch's House's own (grim-tales-stuck-points.test.cjs walks in).
   h.setLocation(2900, 3473, 0);
-  h.object(O.DOOR_102);
-  assert.equal(h.getLocation().getX() < 2900, true, 'the key opens the witch house door');
+  assert.equal(h.object(O.DOOR_102).handled, false, 'this quest leaves the front door alone');
   h.setLocation(2907, 9876, 0);
   h.object(O.MUSIC_STAND, { location: MUSIC_STAND_TILE });
   assert.equal(h.itemAmounts.get(I.MUSIC_SHEET), 1);

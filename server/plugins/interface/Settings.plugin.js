@@ -1086,20 +1086,13 @@ function releaseVolumeSlider({ player, buttonId, argsData, scriptTrigger }) {
   return true;
 }
 
-const settingRowMasks = new Map();
-
-/** The bits of a varp that settings.json rows keep as varbits. */
-function settingRowBits(varp) {
-  if (!settingRowMasks.has(varp)) {
-    let mask = 0;
-    for (const row of Object.values(SETTINGS)) {
-      if (row.varbit === undefined) continue;
-      const { baseVar, startBit, endBit } = CacheDefinitions.getVarbit(row.varbit);
-      if (baseVar === varp) mask |= (endBit - startBit >= 31 ? -1 : ((1 << (endBit - startBit + 1)) - 1)) << startBit;
-    }
-    settingRowMasks.set(varp, mask);
+/** The bits of a varp in which the mute buttons save their levels. */
+function savedLevelBits(varp) {
+  let mask = 0;
+  for (const { savedVarp, shift, bits } of VOLUME_MUTE_BUTTONS.values()) {
+    if (savedVarp === varp) mask |= ((1 << bits) - 1) << shift;
   }
-  return settingRowMasks.get(varp);
+  return mask;
 }
 
 function toggleMute({ player, buttonId }) {
@@ -1110,11 +1103,12 @@ function toggleMute({ player, buttonId }) {
   const packed = settings[mute.savedVarp] ?? 0;
   const volume = settings[mute.volumeVarp] ?? 0;
   if (volume > 0) {
-    // The varp also holds All Settings rows (3109 bit 31: "Make-X for darts and bolts"), which the
-    // server sets as varbits without touching the audio copy: their bits come from the varp as sent,
-    // the levels from the audio copy (only this button writes them; no client transmits 3109).
-    const rows = settingRowBits(mute.savedVarp);
-    const current = (packed & ~rows) | (player.getPacketSender().getVarp(mute.savedVarp) & rows);
+    // 3109 also holds an All Settings row (bit 31: "Make-X for darts and bolts") and "Disable prayer
+    // filtering" (bit 30, TabFilters), which the server sets as varbits without touching the audio copy:
+    // the levels come from the audio copy (only these buttons write them; no client transmits 3109),
+    // every other bit from the varp as sent.
+    const levels = savedLevelBits(mute.savedVarp);
+    const current = (packed & levels) | (player.getPacketSender().getVarp(mute.savedVarp) & ~levels);
     player.setAudioSetting(mute.savedVarp, (current & ~mask) | (volume << mute.shift));
     player.getPacketSender().sendConfig(mute.savedVarp, player.getAudioSettings()[mute.savedVarp]);
     player.applyAudioSettingFromClient(mute.volumeVarp, 0);

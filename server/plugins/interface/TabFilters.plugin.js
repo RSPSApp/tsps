@@ -80,8 +80,12 @@ function toggleFiltering(player, tab) {
 }
 
 function restoreFilters({ player }) {
+  const sender = player.getPacketSender();
   for (const { attribute, varbit } of FILTERING.values()) {
-    if (player.getAttribute(attribute) === true) player.getPacketSender().sendVarbit(varbit, 1);
+    // The prayer one shares varp 3109 with the saved sound levels, which are sent before this and hold
+    // the bit as it was at the last mute.
+    const off = player.getAttribute(attribute) === true ? 1 : 0;
+    if (sender.getVarbit(varbit) !== off) sender.sendVarbit(varbit, off);
   }
   for (const menu of MENUS.values()) {
     const value = filters(player, menu);

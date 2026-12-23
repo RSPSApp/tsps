@@ -11,6 +11,7 @@ require("../dist/Server").Server.installProductionPathResolver();
 const { CachePipeline } = require("../dist/game/cache/CachePipeline");
 const { PluginManager: PM } = require("../dist/plugins/PluginManager");
 const { Player } = require("../dist/game/entity/impl/player/Player");
+const { PlayerSave } = require("../dist/game/entity/impl/player/persistence/PlayerSave");
 const { PlayerSession } = require("../dist/net/PlayerSession");
 const { ClientConnection } = require("../dist/net/NetworkBuilder");
 const { CommandPacketListener } = require("../dist/net/packet/impl/CommandPacketListener");
@@ -176,6 +177,29 @@ for (const layout of ["toplevel_osrs_stretch", "toplevel", "toplevel_pre_eoc", "
     assert.deepEqual([scripts, sounds, mounts], [[], [], []], "the client answers the first option by itself");
   });
 }
+
+test("muting a sound keeps prayer filtering as it was chosen, also after the next login", async t => {
+  const f = online(t), sender = f.player.getPacketSender();
+  const filteringOff = to => to.getVarbit(core.CacheDefinitions.getVarbitId("prayer_hidefilterbutton"));
+  const option = () => click(f, component("toplevel_osrs_stretch:stone5"), 2);
+  await option();
+  for (const [child, volume, level, shift, bits] of [[110, 168, 40, 0, 8], [124, 169, 65, 8, 7], [138, 872, 90, 15, 7]]) {
+    f.player.applyAudioSettingFromClient(volume, level);
+    await click(f, (116 << 16) | child, 1);
+    assert.equal(f.player.getAudioSettings()[volume], 0, `116:${child} mutes`);
+    assert.equal((sender.getVarp(3109) >>> shift) & ((1 << bits) - 1), level, `116:${child} saves its level`);
+    assert.equal(filteringOff(sender), 1, `116:${child} leaves prayer filtering off`);
+  }
+  // On again: the sound settings still hold the varp as it was at the mute, and login sends that first.
+  await option();
+  assert.equal(filteringOff(sender), 0);
+  const next = online(t).player;
+  PlayerSave.fromPlayer(f.player).applyToPlayer(next);
+  next.onLogin();
+  PM.emitPlayerLogin({ player: next, username: next.getUsername(), isNewAccount: false });
+  assert.equal(filteringOff(next.getPacketSender()), 0, "prayer filtering is still on after a login");
+  assert.equal(next.getPacketSender().getVarp(3109) & 0xff, 40, "with the saved music level");
+});
 
 test("::admin: an inventory item's options add, remove and clear instead of setting, and +5 levels adds five", async t => {
   const f = online(t, core.PlayerRights.OWNER), { Layout, SECTION, TAB } = require("../plugins/tools/adminpanel/Controller.AdminPanel")._test;

@@ -14,7 +14,10 @@ const MAGIC_FILTER_MENU = (218 << 16) | 206;
 function createPlayer(saved = {}) {
   const log = [];
   const attributes = new Map(Object.entries(saved));
-  const sender = { sendVarbit: (id, value) => { log.push(`varbit ${id}=${value}`); return sender; } };
+  const sender = {
+    getVarbit: () => 0,
+    sendVarbit: (id, value) => { log.push(`varbit ${id}=${value}`); return sender; },
+  };
   return {
     log,
     getPacketSender: () => sender,

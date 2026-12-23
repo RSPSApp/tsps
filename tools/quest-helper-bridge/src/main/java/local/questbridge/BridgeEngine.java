@@ -179,6 +179,7 @@ public final class BridgeEngine implements AutoCloseable {
       try (var projection = new SnapshotProjection(s.snapshot)) {
         if (!s.started) {
           s.snapshot.deltaEvents.clear();
+          s.snapshot.variableEvents.clear();
           s.start();
           s.snapshot.npcsTold(); // it read the scene as it started
           s.started = true;
@@ -205,6 +206,7 @@ public final class BridgeEngine implements AutoCloseable {
         }
         s.syncShortestPath();
         if (req.has("lockSection") && req.get("lockSection").isJsonObject()) s.lock(req.getAsJsonObject("lockSection"));
+        s.tellVariables();
         for (Object event : s.snapshot.deltaEvents) s.services.bus.post(event);
         s.snapshot.deltaEvents.clear();
         s.services.flush();
@@ -567,6 +569,17 @@ public final class BridgeEngine implements AutoCloseable {
       } finally {
         services.releaseMocks();
       }
+    }
+
+    /**
+     * Tells the steps of changed variables: puzzle steps work out their next click only then. A step's own exception is
+     * dropped, as RuneLite's event bus logs it and goes on; a missing definition is asked for and the changes told again.
+     */
+    void tellVariables() {
+      for (var event : snapshot.variableEvents) services.bus.post(event);
+      services.eventErrors.removeIf(error -> !(error instanceof BridgeFailure));
+      services.flush();
+      snapshot.variableEvents.clear();
     }
 
     void event(JsonObject e) {

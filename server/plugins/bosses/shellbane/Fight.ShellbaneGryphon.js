@@ -94,7 +94,8 @@ class Fight {
   throwPlayer(player, message) {
     const { knockback } = Common.data;
     const base = this.boss.getLocation();
-    const half = (Math.max(1, this.boss.getSize?.() ?? 1) - 1) / 2;
+    // Thrown from the tile half its size north-east of its own, not from its exact middle (recorded).
+    const half = Math.floor(Math.max(1, this.boss.getSize?.() ?? 1) / 2);
     Knockback.throwBack(Common.core, player, {
       centre: [base.getX() + half, base.getY() + half],
       allowed: (tile) => this.cave.contains(tile),

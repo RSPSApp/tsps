@@ -55,7 +55,7 @@ function angleOf(dx, dy) {
 }
 
 /**
- * Where a player at `at` ends up when thrown from `centre` ([x, y], halves allowed): straight or
+ * Where a player at `at` ends up when thrown from `centre` ([x, y]): straight or
  * diagonally away, up to 3 tiles, ending at the first step the map doesn't allow. It never slides
  * along a wall (recorded: 2, 1 and 0 tiles into walls).
  */

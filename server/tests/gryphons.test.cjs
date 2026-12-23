@@ -110,8 +110,8 @@ function fight(t, { worn = {}, id = core.NpcIdentifiers.GRYPHON_2 } = {}) {
 }
 
 test("every recorded throw lands where live put the player, on our map", () => {
-  // [centre thrown from, player, landing], from the recording (docs/gryphons.md). Ordinary gryphons
-  // throw away from their own tile, the Shellbane gryphon from the middle of its 4x4 body.
+  // [tile thrown from, player, landing], from the recordings (docs/gryphons.md). Ordinary gryphons
+  // throw away from their own tile, the Shellbane gryphon from two east and two north of its own.
   const ordinary = [
     [[3117, 8878], [3118, 8877], [3120, 8875]],
     [[3118, 8877], [3119, 8876], [3120, 8875]],
@@ -122,11 +122,13 @@ test("every recorded throw lands where live put the player, on our map", () => {
     [[3120, 8879], [3122, 8879], [3125, 8879]],
   ];
   const shellbane = [
-    [[3174.5, 8873.5], [3174, 8876], [3171, 8879]],
-    [[3178.5, 8876.5], [3181, 8875], [3184, 8872]],
-    [[3176.5, 8877.5], [3179, 8877], [3182, 8874]],
-    [[3175.5, 8876.5], [3175, 8879], [3175, 8879]],
-    [[3182.5, 8874.5], [3180, 8873], [3177, 8870]],
+    [[3175, 8874], [3174, 8876], [3171, 8879]],
+    [[3179, 8877], [3181, 8875], [3184, 8872]],
+    [[3177, 8878], [3179, 8877], [3182, 8874]],
+    [[3176, 8877], [3175, 8879], [3175, 8879]],
+    [[3183, 8875], [3180, 8873], [3177, 8870]],
+    // On the Little Pearl, own tile 3352,2210 (rsprox 241/900143, tick 2436): straight north, one tile.
+    [[3354, 2212], [3354, 2214], [3354, 2215]],
   ];
   for (const [centre, from, to] of [...ordinary, ...shellbane]) {
     const { to: landed } = Knockback.landing(core, new core.Location(from[0], from[1], 0), centre);

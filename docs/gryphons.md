@@ -30,8 +30,9 @@ Tick T is the gryphon's attack.
 
 - **Path.** Up to 3 tiles, straight or diagonally, ending at the first step a wall stops; it doesn't
   slide along the wall. With no room there is no slide, but the rest still happens. An ordinary
-  gryphon throws away from its own (south-west) tile, the Shellbane gryphon from the middle of its
-  body. All 12 recorded landings are in `server/tests/gryphons.test.cjs`, on our map.
+  gryphon throws away from its own (south-west) tile, the Shellbane gryphon from the tile two east and
+  two north of its own. All 13 recorded landings (one from rsprox 241/900143, tick 2436) are in
+  `server/tests/gryphons.test.cjs`, on our map.
 - **Damage.** Ordinary: 11, 12, 16, 16, 17, 18 and 20 with Protect from Melee on, which stopped every
   ordinary hit. Shellbane: 18, 23, 23, 24 and 24.
 - **Cadence.** Ordinary: 5, 6, 5, 6, 6 and 6 attacks between throws, 4 before the first.
@@ -75,3 +76,7 @@ did nothing; they are now rows of `server/plugins/world/data/loc-teleports.json`
 - **Slayer task:** `server/plugins/areas/GryphonCaves.plugin.js` has Elder Kelmo stop anyone without a
   gryphon task from attacking in the south-eastern cave (Wiki, with his lines from his transcript).
   The refusal isn't recorded. The north-western cave has no guard.
+- **Multi-combat:** one southern room in each cave, the rest is single-way (Wiki: Gryphon, Gryphon
+  Caves). They are `multi-combat` zones in `server/data/definitions/world.json`: x 3097-3124,
+  y 8840-8861 in the north-western cave and x 3204-3226, y 8838-8857 in the south-eastern one. The
+  edges are ours: they follow each room up to the passages out of it, and no source gives them.

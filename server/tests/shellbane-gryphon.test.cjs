@@ -181,6 +181,14 @@ test('knockback: a light player is thrown at once and hurt on the next tick (rec
   assert.equal(max, 30, 'up to 30 (Wiki)');
 });
 
+test('knockback: a player above the third column of its body is thrown straight north (rsprox 241/900143, tick 2436)', () => {
+  const light = fakePlayer(3178, 8877);
+  const { fight } = newFight(light);
+  fight.special(light, 'knockback');
+  assert.equal(light.getLocation().getX(), 3178, 'live stood two east and four north of its own tile too');
+  assert.ok(light.getLocation().getY() > 8877);
+});
+
 test('40 kg worn stops the knockback and stuns the gryphon', () => {
   const heavy = fakePlayer(3175, 8873, HEAVY);
   assert.ok(Common.wornWeight(heavy) >= 40);

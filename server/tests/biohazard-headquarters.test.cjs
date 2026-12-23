@@ -8,6 +8,7 @@ const h = require("./quest-capture-harness.cjs");
 
 const POISONED = 6, GATE = 2058, GATE_AT = [2551, 3326], MOURNER = 9230;
 const BOX = "You use the key to open the gate.", LOCKED = "The gate is locked. You need a key.";
+const KEY_BOX = "The mourner drops a key as he dies.";
 let I;
 
 before(async () => {
@@ -82,4 +83,101 @@ test("the cage gate opens with its box, and says it is locked as the box is cont
   assert.deepEqual([f.player.getLocation().getX(), locked(f)], [2552, 0]);
   await h.continueLine(f);
   assert.deepEqual([h.shown(f), locked(f)], [null, 1]);
+});
+
+const amount = (f, id) => f.player.getInventory().getAmount(id);
+const attack = (f, npc) => f.connection.dispatch([{ type: "npc_option", index: npc.getIndex(), clickType: 2 }]);
+const LONG_FIGHT_TICKS = 200;
+
+/** The mourner upstairs, one hit from death, who no longer wanders. */
+function sickest(f, at = [2551, 3327, 1]) {
+  const npc = h.spawn(f, MOURNER, at);
+  npc.setHitpoints(1);
+  return npc;
+}
+
+function fit(f) {
+  const skills = f.player.getSkillManager(), { Skill } = h.core;
+  for (const skill of [Skill.HITPOINTS, Skill.ATTACK, Skill.STRENGTH]) {
+    skills.setMaxLevels(skill, 99);
+    skills.setCurrentLevel(skill, 99, false);
+  }
+}
+
+/** Runs the fight until he is out of the world; the ticks he fell, and the key came, on. */
+function fight(f, npc) {
+  let fell = null, key = null;
+  for (let i = 0; i < LONG_FIGHT_TICKS && (npc.isRegistered() || fell === null); i++) {
+    h.tick(f);
+    if (fell === null) f.player.setHitpoints(99);
+    if (fell === null && npc.getHitpoints() <= 0) fell = f.tick;
+    if (key === null && amount(f, I.KEY_2) > 0) key = f.tick;
+  }
+  h.ticks(f, 2);
+  if (key === null && amount(f, I.KEY_2) > 0) key = f.tick;
+  return { fell, key };
+}
+
+// a8eb6d7663f545469af0d2609e8a32c1: the last hit at t956, the key and its box at t959, with no talk first.
+const KILLS = {
+  "the player's own blows": async (f, npc) => attack(f, npc),
+  "a ring of recoil": async (f, npc) => {
+    f.player.getEquipment().setItem(h.core.Equipment.RING_SLOT, new h.core.Item(I.RING_OF_RECOIL, 1));
+    await provoke(f, npc);
+  },
+  "Vengeance": async (f, npc) => {
+    f.player.setHasVengeance(true);
+    await provoke(f, npc);
+  },
+};
+
+async function provoke(f, npc) {
+  f.player.setAutoRetaliate(false);
+  await h.talk(f, npc);
+  for (let i = 0; i < 12 && h.shown(f); i++) {
+    (f.log ??= []).push(h.shown(f).text);
+    if (h.shown(f).who === "menu") await h.choose(f, PRAY); else await h.continueLine(f);
+  }
+  assert.ok(npc.getCombat().getTarget() === f.player || npc.getHitpoints() <= 0, `he attacks once told: ${JSON.stringify(f.log)} ${npc.getHitpoints()} ${npc.isRegistered()}`);
+}
+
+for (const [what, start] of Object.entries(KILLS)) {
+  test(`the sickest mourner killed by ${what}: the key and its box, three ticks after`, async (t) => {
+    const f = actor(t, [2550, 3327, 1], []);
+    fit(f);
+    const npc = sickest(f);
+    await start(f, npc);
+    const { fell, key } = fight(f, npc);
+    assert.ok(fell !== null, "he fell");
+    assert.deepEqual([amount(f, I.KEY_2), key - fell, h.shown(f)?.text], [1, 3, KEY_BOX], `fell ${fell}, key ${key}`);
+  });
+}
+
+test("no key for a player whose quest does not want it, nor for one who died with him", async (t) => {
+  for (const stage of [5, 16]) {
+    const f = actor(t, [2550, 3327, 1], [], stage);
+    fit(f);
+    const npc = sickest(f);
+    f.player.getEquipment().setItem(h.core.Equipment.RING_SLOT, new h.core.Item(I.RING_OF_RECOIL, 1));
+    f.player.setAutoRetaliate(false);
+    npc.getCombat().attack(f.player);
+    assert.deepEqual([fight(f, npc).key, h.shown(f)], [null, null], `stage ${stage}`);
+  }
+  const f = actor(t, [2550, 3327, 1], []);
+  const npc = sickest(f);
+  h.core.TaskManager.submit(new h.core.CountdownTask(npc, 1, () => { f.player.appendDeath(); }));
+  await attack(f, npc);
+  npc.appendDeath();
+  h.ticks(f, 8);
+  assert.equal(amount(f, I.KEY_2), 0);
+});
+
+test("with a second player fighting him, the key is the one's who hurt him most", async (t) => {
+  const f = actor(t, [2550, 3327, 1], []), other = actor(t, [2552, 3327, 1], []);
+  const npc = sickest(f);
+  npc.getCombat().addDamage(f.player, 12);
+  npc.getCombat().addDamage(other.player, 6);
+  npc.appendDeath();
+  h.ticks(f, 8);
+  assert.deepEqual([amount(f, I.KEY_2), amount(other, I.KEY_2)], [1, 0]);
 });

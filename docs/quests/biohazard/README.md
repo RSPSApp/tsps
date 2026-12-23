@@ -61,6 +61,9 @@ below are that recording's. `Biohazard.Quest.js` follows it:
   "The gate is locked. You need a key." in the chat as that box is continued (public recordings 3dbbd0ed t822-825,
   a8eb6d76 t972-976);
   nothing coming out (580); without it "The gate is locked. You need a key." (552).
+  Ours: killed by a ring of recoil or Vengeance alone, which gives nobody the kill, he still gives the key to the player he
+  was fighting (Wiki, Biohazard: "Rings of recoil work against the mourner, after talking to him he will attack you
+  and the key will still drop.").
 - **Distillator crate** (2064): item box, stage 6 → 7 (574).
 - **Elena**: before the crossing "Hello friend. Any luck finding my distillator?" (29); with the
   distillator she takes it as she hands out the sample and vials, stage 7 → 10 (723).

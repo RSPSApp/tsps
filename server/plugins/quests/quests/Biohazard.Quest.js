@@ -241,6 +241,7 @@ module.exports = function registerBiohazardQuest(api) {
   const GUARD_NPC_ID = NpcIdentifiers.GUARD_19; // 1147, Guard (East Varrock)
   /** The sickest mourner upstairs (spawned 9230, content id 9008); drops the key. */
   const SICKEST_MOURNER_NPC_ID = NpcIdentifiers.MOURNER_14; // 9008
+  const SICKEST_MOURNER_IDS = new Set([SICKEST_MOURNER_NPC_ID, 9230]);
   const GUARD_VIAL_MESSAGE_IDS = new Map([
     ["FXDpRm", ETHENEA_ITEM_ID],
     ["vIH9dQ", LIQUID_HONEY_ITEM_ID],
@@ -262,6 +263,8 @@ module.exports = function registerBiohazardQuest(api) {
   const pendingDoors = new WeakMap();
   /** Players King Lathas has a question for once their screen is clear, and the king they spoke to. */
   const lastWords = new WeakMap();
+  /** Sickest mourners dying with nobody given the kill, and the player each was fighting. */
+  const uncreditedKills = new WeakMap();
   const chatOpen = (player) => player.getDialogueManager().isActive() || !!api.core.MultiChatboxPrompt.getPending(player);
   /** A door opened for the quest, so its own door:toggle passes it to Doors. */
   const passingDoors = new WeakSet();
@@ -1471,9 +1474,32 @@ module.exports = function registerBiohazardQuest(api) {
 
   function handleNpcDeath(event) {
     const { killer, npcId, npc } = event ?? {};
-    if (!killer || npcId !== SICKEST_MOURNER_NPC_ID) return;
+    if (killer && npcId === SICKEST_MOURNER_NPC_ID) giveCageKey(killer, npc);
+  }
+
+  /**
+   * Wiki, Biohazard: "Rings of recoil work against the mourner, after talking to him he will attack you and the key will
+   * still drop." A ring's or Vengeance's damage gives nobody the kill, and such a death has no death event, so the
+   * key goes to the player he was fighting, when a kill of their own would have given it.
+   */
+  function noteUncreditedKill({ npc }) {
+    if (!SICKEST_MOURNER_IDS.has(npc?.getId?.())) return;
+    const combat = npc.getCombat();
+    const target = combat.getKiller(false) ? null : combat.getTarget();
+    if (target?.isPlayer?.()) uncreditedKills.set(npc, target);
+    else uncreditedKills.delete(npc);
+  }
+
+  function mournerFalls({ npc }) {
+    const player = uncreditedKills.get(npc);
+    if (!player) return;
+    uncreditedKills.delete(npc);
+    later(player, Math.max(1, npc.getCurrentDefinition().getDeathTicks()), () => giveCageKey(player, npc));
+  }
+
+  function giveCageKey(killer, npc) {
     const stage = quest.getStage(killer);
-    if (stage < STAGE_POISONED_STEW || stage >= STAGE_COMPLETE) return;
+    if (stage < STAGE_POISONED_STEW || stage >= STAGE_COMPLETE || died(killer)) return;
     if (freeSlots(killer) > 0) {
       killer.getInventory().adds(MOURNER_KEY_ITEM_ID, 1);
     } else {
@@ -1583,6 +1609,8 @@ module.exports = function registerBiohazardQuest(api) {
   api.onCustomEvent("door:toggle", handleBiohazardDoorToggle);
   api.onNpcInteraction("Mourner", { "Talk-to": talkToSickestMourner });
   api.onNpcDeath(handleNpcDeath);
+  api.onNpcBeforeDeath(noteUncreditedKill);
+  api.onNpcDeathAnimation(mournerFalls);
   api.onObjectInteraction("Cupboard", { Open: openCupboard, Search: searchCupboard, Close: shutCupboard });
   api.onObjectInteraction("Watchtower", { Investigate: investigateWatchtower });
   api.onObjectInteraction("Cauldron", { Inspect: inspectCauldron });

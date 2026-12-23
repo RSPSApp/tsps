@@ -328,7 +328,8 @@ function rollPlayer(raid, player, foundUnique, teamUnique) {
   };
   let remnantSlot = 0;
   if (raid.totalDeaths < 1) {
-    if (raidLevel >= KIT_LEVEL && !owns(player, I.MASORI_CRAFTING_KIT)) add(I.MASORI_CRAFTING_KIT);
+    // Wiki (Masori crafting kit): none for a player who has the kit or a Masori assembler.
+    if (raidLevel >= KIT_LEVEL && ![I.MASORI_CRAFTING_KIT, I.MASORI_ASSEMBLER, I.MASORI_ASSEMBLER_BROKEN_].some((id) => owns(player, id))) add(I.MASORI_CRAFTING_KIT);
     if (raidLevel >= ORNAMENT_LEVEL && !owns(player, I.MENAPHITE_ORNAMENT_KIT)) add(I.MENAPHITE_ORNAMENT_KIT);
     if (raidLevel >= REMNANT_LEVEL) {
       const remnant = REMNANT_SETS.find(([key, path, invocations]) =>

@@ -141,6 +141,7 @@ function rewardItem(event) {
     let rewards = item.getMetaValue("farming:rewards");
     if (!rewards) { rewards = name === "Seed pack" ? contents(3, false, event.player) : Array.from({ length: 7 }, () => roll(HERBS)); item.setMetaValue("farming:rewards", rewards); }
     if (action === "check") { event.player.sendMessage(`There are ${rewards.length} rewards remaining.`); return; }
+    if (action === "bank-all" && !core.Bank.takesDeliveries(event.player)) return;
     const initialCount = rewards.length;
     do {
         const reward = rewards[0];

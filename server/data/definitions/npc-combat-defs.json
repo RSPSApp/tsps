@@ -179,6 +179,7 @@
     "9741": {"name": "Vyrewatch", "anims": {"attack": 4701, "death": 4708}},
     "9742": {"name": "Vyrewatch", "anims": {"attack": 4701, "death": 4708}},
     "11169": {"name": "Vyrewatch", "anims": {"attack": 4701, "death": 4708}},
+    "12093": {"name": "Alomone", "anims": {"attack": 390, "block": 388, "death": 836}},
     "12288": {"name": "Strangled Bear", "anims": {"attack": 4925, "block": 4927, "death": 4929}},
     "12289": {"name": "Strangled Boar", "anims": {"death": 9098}},
     "12735": {"name": "Armoured zombie", "anims": {"attack": 5568, "block": 5567, "death": 5569}},

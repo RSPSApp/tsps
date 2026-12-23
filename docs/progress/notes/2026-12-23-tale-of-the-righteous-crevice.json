@@ -1,0 +1,5 @@
+{
+  "item": "Quests/Tale of the Righteous",
+  "note": "2026-12-23, branch fix/tale-of-the-righteous-crevice-rsprox-parity: a click on Mount Quidamortem's crevice attaches a carried rope (the rope used on it still does), with live's item box and its menu \"Do you want to enter the crevice?\", which every later visit asks too; the way in and out plays the rope climbs 827 and 828 and lands at 1169,9973 and 1214,3557 a tick later. Seven public rsprox.com recordings, listed in docs/quests/tale-of-the-righteous/README.md. Verified by server/tests/tale-of-the-righteous-crevice.test.cjs. Task statuses are unchanged.",
+  "implementedIn": ["server/tests/tale-of-the-righteous-crevice.test.cjs"]
+}

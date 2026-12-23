@@ -1,6 +1,6 @@
 // Run after `yarn build`: node --test tests/blowpipe-ammo-saving.test.cjs
 // The league effects that keep or give back ammunition and charges, on real blowpipe attacks with every
-// plugin loaded: a dart and a scale a shot, each on its own roll.
+// plugin loaded: a dart and a scale a shot, each on its own roll. And on shots out of Dizana's quiver.
 const assert = require("node:assert/strict");
 const path = require("node:path");
 const { test, before, after } = require("node:test");
@@ -32,6 +32,7 @@ const REGENERATE = { league: 6, pacts: ["talent_regen_ammo_chance"] };
 let core;
 let BlowpipeState;
 let Pacts;
+let Quiver;
 
 before(async () => {
   await CachePipeline.initialize(path.resolve(__dirname, ".."));
@@ -43,6 +44,7 @@ before(async () => {
   core = PluginManager.getCoreApi();
   BlowpipeState = require("../plugins/items/ToxicBlowpipe.plugin")._test.BlowpipeState;
   Pacts = require("../plugins/modes/leaguepacts/Common.LeaguePacts");
+  Quiver = require("../plugins/items/DizanasQuiver.plugin");
 });
 after(() => PluginManager.emitServerShutdown({}));
 
@@ -158,4 +160,38 @@ test("the first mastery passive keeps a Drygore blowpipe's dart too", (t) => {
   const pipe = core.ItemIdentifiers.DRYGORE_BLOWPIPE;
   assert.equal(attack(t, { ...MASTERY, pipe }, [DART]).spent[0], 0);
   assert.equal(attack(t, { ...MASTERY, pipe }, []).spent[0], 1);
+});
+
+/** One arrow of 100 shot out of Dizana's quiver, that would break: how many it cost, and the rolls made to keep it. */
+function quiverShot(t, { league, relics, masteries, pacts }, roll) {
+  const { Equipment, Item, ItemIdentifiers: I } = core;
+  const player = new Player(null);
+  player.setProfile(league ? "league" : "main");
+  const sender = new Proxy({}, { get: () => () => sender });
+  player.getPacketSender = () => sender;
+  if (league) player.setAttribute("league:type", league);
+  if (relics) player.setAttribute("league:relics", relics);
+  if (masteries) player.setAttribute("league:masteries", masteries);
+  if (pacts) Pacts.save(player, pacts.map((varbit) => Pacts.nodes.find((node) => node.varbit === varbit).index));
+  player.getEquipment().setItem(Equipment.WEAPON_SLOT, new Item(I.TWISTED_BOW, 1));
+  player.getEquipment().setItem(Equipment.CAPE_SLOT, new Item(I.DIZANAS_QUIVER, 1));
+  player.setAttribute("dizanas-quiver", { id: I.DRAGON_ARROW, amount: HELD });
+  player.getCombat().setRangedWeapon(core.RangedWeapon.getFor(player));
+  const random = t.mock.method(Math, "random", () => roll);
+  const breaks = t.mock.method(Misc, "getRandom", () => 0);
+  try {
+    CombatFactory.decrementAmmo(player, new Location(3200, 3203, 0), 1);
+    return { spent: HELD - Quiver.stored(player).amount, rolls: random.mock.callCount() };
+  } finally {
+    random.mock.restore();
+    breaks.mock.restore();
+  }
+}
+
+test("each effect rolls once for a shot out of Dizana's quiver", (t) => {
+  for (const who of [ARCHERS_EMBRACE, QUICK_SHOT, MASTERY, REGENERATE]) {
+    assert.deepEqual(quiverShot(t, who, 0), { spent: 0, rolls: 1 }, `kept: ${JSON.stringify(who)}`);
+    assert.deepEqual(quiverShot(t, who, 0.999), { spent: 1, rolls: 1 }, `spent: ${JSON.stringify(who)}`);
+  }
+  assert.deepEqual(quiverShot(t, { ...MASTERY, league: 4 }, 0), { spent: 1, rolls: 0 }, "outside its league");
 });

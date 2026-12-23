@@ -10,6 +10,7 @@ module.exports = function registerDesertTreasureII(api) {
   }
   const CameraShake = require("../../interface/CameraShake.plugin");
   const { shutRemoteSupplies } = require("../../interface/RemoteSupplies");
+  const { besideInventory, setBesideInventory } = require("../../interface/WindowItems");
   const { registerQuest, startTranscript, questStartMessage, openLongScroll } = require("../QuestRuntime");
   const PAGE = "Desert Treasure II - The Fallen Empire";
   const { findBestPickaxe } = require("../../skills/Mining.plugin");
@@ -7124,12 +7125,19 @@ module.exports = function registerDesertTreasureII(api) {
   }
   function storeFinalCellGear(p, attribute = FINAL_CELL_GEAR) {
     // First of all: what a window holds (Guide prices, a trade offer) goes back in the inventory. What a full one has no
-    // room for waits beside it until the chest gives the rest back, rather than on the ground the player is taken from.
+    // room for is kept in `beside`: not on the ground, not with the player (a login or a death would settle it), and not
+    // in `inventory`, which an ultimate ironman's chest gives back only when all of it fits.
     api.emitCustomEvent("window-items:hold", { player: p });
     if (p.getInterfaceId?.() > 0) p.getPacketSender().sendInterfaceRemoval();
     const save = (container) => container.getItems().map((item) => [item.getId(), item.getAmount(), item.meta ?? null]);
     // Anything still kept from before stays on the list.
-    p.setAttribute(attribute, { inventory: [...save(p.getInventory()), ...storedRows(p.getAttribute(attribute))], equipment: save(p.getEquipment()) });
+    const before = p.getAttribute(attribute);
+    const beside = [...besideInventory(p).map((item) => [item.getId(), item.getAmount(), item.meta ?? null]), ...storedRows({ inventory: before?.beside })];
+    setBesideInventory(p, []);
+    p.setAttribute(attribute, {
+      inventory: [...save(p.getInventory()), ...storedRows({ ...before, beside: null })], equipment: save(p.getEquipment()),
+      ...(beside.length ? { beside } : {}),
+    });
     const clear = (container) => {
       container.setItems(container.getItems().map(() => new Item(-1, 0)));
       container.refreshItems();
@@ -7158,8 +7166,13 @@ module.exports = function registerDesertTreasureII(api) {
   }
   /** The [id, amount, meta] rows of the things a jailer keeps; empty slots and unreadable rows are left out. */
   function storedRows(gear) {
-    return [gear?.inventory, gear?.equipment].flatMap(rows => Array.isArray(rows) ? rows : [])
+    return [gear?.inventory, gear?.equipment, gear?.beside].flatMap(rows => Array.isArray(rows) ? rows : [])
       .filter(row => Array.isArray(row) && row[0] > 0 && row[1] > 0);
+  }
+  /** After the chest gave the rest back: what was kept beside it goes in the inventory, or where a full one's items go. */
+  function returnBeside(p, gear) {
+    p.keepForNextLogin(storedRows({ inventory: gear.beside }).map(([id, amount, meta]) => new Item(id, amount, meta)));
+    api.emitCustomEvent("window-items:return", { player: p });
   }
   /** Whether the prison's gear chest is still to be searched: it gives things back once, at progress 48. */
   function prisonChestAhead(p) {
@@ -7359,7 +7372,7 @@ module.exports = function registerDesertTreasureII(api) {
     const overflow = returnStoredGear(player, gear, prisonOnly);
     if (!overflow) return;
     player.setAttribute(SUCELLUS_PRISON_GEAR, null);
-    api.emitCustomEvent("window-items:return", { player });
+    returnBeside(player, gear);
     request.restored = true;
     if (overflow.length) player.sendMessage("Your belongings have been recovered. Supplies that would not fit were sent to your bank.");
   }
@@ -7415,7 +7428,7 @@ module.exports = function registerDesertTreasureII(api) {
     const overflow = returnStoredGear(p, gear);
     if (!overflow) return false;
     p.setAttribute(attribute, null);
-    api.emitCustomEvent("window-items:return", { player: p });
+    returnBeside(p, gear);
     if (overflow.length) p.sendMessage("Your belongings have been recovered. Supplies that would not fit were sent to your bank.");
     return true;
   }

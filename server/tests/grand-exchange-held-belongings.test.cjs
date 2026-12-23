@@ -356,12 +356,6 @@ const FILLER = [1265, 1267, 1269, 1271, 1273, 1275, 1205, 1277, 1279, 1281, 1283
 function fillPack(f) {
   for (let i = 0; f.player.getInventory().getFreeSlots() > 0; i++) f.player.getInventory().adds(FILLER[i], 1);
 }
-/** The sword didn't fall where the player was taken from. */
-function swordNotDropped(f) {
-  const lying = h.core.ItemOnGroundManager.ownedBy(f.player.getUsername()).filter((g) => g.getItem().getId() === SWORD);
-  assert.equal(lying.length, 0, "on the ground");
-}
-
 const vaultDoor = { type: "object_option", id: 46743, x: 3511, y: 2970, clickType: 1 };
 /** With the last medallion a step from the vault's door, which the player walks to before the Figure strikes. */
 function atVaultDoor(t) {
@@ -389,14 +383,12 @@ test("Desert Treasure II's last cell: Guide prices opened on the way to the door
   swordHeld(f, "desert-treasure-ii:final-cell-gear");
 });
 
-for (const cell of ["Ghorrock Prison", "Desert Treasure II's last cell"]) {
-  test(`${cell}: items in Guide prices that a full pack has no room for don't fall, and come back after the chest`, async (t) => {
-    const last = cell !== "Ghorrock Prison";
-    const f = last ? atVaultDoor(t) : actor(t, [2926, 10353, 0]);
-    if (last) {
-      await f.connection.dispatch([vaultDoor]);
-      h.ticks(f, 4);
-    } else {
+/** The two cells: being taken there with a full pack behind Guide prices, and asking the chest. */
+const CELLS = {
+  "Ghorrock Prison": {
+    gear: "desert-treasure-ii:sucellus-prison-gear",
+    async taken(t) {
+      const f = actor(t, [2926, 10353, 0]);
       f.player.getInventory().adds(SWORD, 1);
       setStage(f, "desert_treasure_ii", 7);
       f.player.setAttribute("desert-treasure-ii:sucellus-captain-accepted", true);
@@ -405,33 +397,87 @@ for (const cell of ["Ghorrock Prison", "Desert Treasure II's last cell"]) {
       f.player.needsPlacement = false;
       f.player.moveTo(f.player.getPrivateArea().tile(40, 12, 2));
       h.tick(f);
-    }
-    await guidePrices(f);
-    fillPack(f);
-    h.ticks(f, 24);
-    assert.ok(f.player.getAttribute(last ? "desert-treasure-ii:final-cell-gear" : "desert-treasure-ii:sucellus-prison-gear"), "taken");
-    assert.equal(f.player.getInventory().getAmount(SWORD), 0);
-    swordNotDropped(f);
-    if (last) {
+      return f;
+    },
+    async chest(f) {
+      const request = { player: f.player, restored: false };
+      emit("dt2:sucellus-prison-return-stash", request);
+      assert.equal(request.restored, true);
+    },
+  },
+  "Desert Treasure II's last cell": {
+    gear: "desert-treasure-ii:final-cell-gear",
+    async taken(t) {
+      const f = atVaultDoor(t);
+      await f.connection.dispatch([vaultDoor]);
+      h.ticks(f, 4);
+      return f;
+    },
+    async chest(f) {
       f.player.moveTo(new h.core.Location(3115, 9262, 0));
       h.ticks(f, 2);
       f.player.needsPlacement = false;
       f.player.setAttribute("desert-treasure-ii:final-cell-gate-opened", true);
       await f.connection.dispatch([{ type: "object_option", id: 48771, x: 3115, y: 9263, clickType: 1 }]);
       h.ticks(f, 8);
-      // The chest filled the pack again: the player stands beside what it has no room for.
-      const lying = h.core.ItemOnGroundManager.ownedBy(f.player.getUsername()).filter((g) => g.getItem().getId() === SWORD);
-      assert.equal(lying.length + f.player.getInventory().getAmount(SWORD), 1);
-      for (const g of lying) assert.ok(g.getPosition().getDistance(f.player.getLocation()) <= 1);
-    } else {
-      const request = { player: f.player, restored: false };
-      emit("dt2:sucellus-prison-return-stash", request);
-      assert.equal(request.restored, true);
-      // In the prison's own copy it waits for room.
-      for (const id of FILLER.slice(0, 2)) f.player.getInventory().deleteNumber(id, 1);
-      h.ticks(f, 2);
-      assert.equal(f.player.getInventory().getAmount(SWORD), 1);
-    }
+    },
+  },
+};
+const swordsLying = (f) => h.core.ItemOnGroundManager.ownedBy(f.player.getUsername()).filter((g) => g.getItem().getId() === SWORD);
+
+for (const [cell, { gear, taken, chest }] of Object.entries(CELLS)) {
+  /** In the cell, with the sword that the full pack had no room for kept by the jailer. */
+  const lockedUp = async (t) => {
+    const f = await taken(t);
+    await guidePrices(f);
+    fillPack(f);
+    h.ticks(f, 24);
+    stillKept(f, "in the cell");
+    return f;
+  };
+  const stillKept = (f, when) => {
+    assert.deepEqual(f.player.getAttribute(gear)?.beside?.filter(([id]) => id === SWORD), [[SWORD, 1, null]], `kept ${when}`);
+    assert.equal(f.player.getInventory().getAmount(SWORD), 0, `not carried ${when}`);
+    assert.equal(swordsLying(f).length, 0, `not on the ground ${when}`);
+  };
+  /** The chest fills the pack again, so the sword lies beside the player, or in the prison's own copy waits for room. */
+  const chestGivesItBack = async (f) => {
+    await chest(f);
+    assert.equal(f.player.getAttribute(gear), null);
+    for (const id of FILLER.slice(0, 2)) f.player.getInventory().deleteNumber(id, 1);
+    h.ticks(f, 2);
+    const lying = swordsLying(f);
+    assert.equal(lying.length + f.player.getInventory().getAmount(SWORD), 1);
+    for (const g of lying) assert.ok(g.getPosition().getDistance(f.player.getLocation()) <= 1);
+  };
+
+  test(`${cell}: items in Guide prices that a full pack has no room for don't fall, and come back after the chest`, async (t) => {
+    await chestGivesItBack(await lockedUp(t));
+  });
+
+  test(`${cell}: what a full pack had no room for stays with the rest through a login, until the chest`, async (t) => {
+    const f = relog(t, await lockedUp(t));
+    h.ticks(f, 4);
+    stillKept(f, "after a login");
+    await chestGivesItBack(f);
+  });
+
+  test(`${cell}: what a full pack had no room for is not lost or left in a grave by a death there`, async (t) => {
+    const f = await lockedUp(t);
+    f.animations.length = 0; // the capture plays the fall too
+    f.player.setHitpoints(0);
+    h.ticks(f, 20);
+    assert.equal(f.animations.filter(({ id }) => id === 836).length, 1, "died");
+    f.player.needsPlacement = false;
+    stillKept(f, "after a death");
+    assert.ok(!f.player.getAttribute("gravestones:grave"), "no grave");
+    await chestGivesItBack(f);
+  });
+
+  test(`${cell}: an Ultimate Ironman's chest gives everything back too`, async (t) => {
+    const f = await lockedUp(t);
+    emit("ironman:set-mode", { player: f.player, mode: "ultimate" });
+    await chestGivesItBack(f);
   });
 }
 

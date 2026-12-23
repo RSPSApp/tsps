@@ -24795,7 +24795,7 @@
               "npc:6241",
               "interface:461"
             ],
-            "verifiedCommit": "3c377dddadb831db013388d2802edcfbe55185d8",
+            "verifiedCommit": "0a801bedb61cf9b40b2ea97a2428674939dbf6b5",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "wikiConflicts": [],
             "captureRequest": {
@@ -25019,10 +25019,11 @@
                   }
                 ],
                 "uncovered": [
-                  "On main the reward comes with the scroll, after Caroline's last line, and the scroll's model has no recorded zoom or place.",
+                  "Leaving Caroline's talk between the reward and her last line: no public recording found; on main the message, jingle and scroll then come once the talk, window or teleport in the way is over, and a death or a logout drops them.",
                   "Live opens the quest rating prompt (interface 983) with the completion scroll; this quest does not send it on main.",
                   "The journal: no public recording found."
-                ]
+                ],
+                "notes": "Now as recorded: the reward comes with \"Thanks!\", the scroll once Caroline's last line is continued (82ae8a2e t915-t920), and the sea slug is at zoom 400 and 78,128."
               }
             ]
           }

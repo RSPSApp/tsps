@@ -38,6 +38,14 @@ module.exports = function registerObservatoryQuest(api) {
   const LocRevert = require("../../objects/LocRevert");
 
   const PAGE = "Observatory Quest";
+  /**
+   * The chat animation live sends with each line, by speaker and words: seven public rsprox.com recordings, which agree,
+   * and rsprox.net 2597 for the Treasure Trails talk (docs/quests/observatory-quest/README.md). A line with the player's name has the animation of its mood's one-line form
+   * here: live's follows the lines it wraps to, which the name's length decides.
+   */
+  const CHATHEADS = require("../data/observatory-quest-chatheads.json");
+  const TALK_PAGES = new Set([PAGE, "Observatory professor", "Observatory assistant"]);
+  const PLAYER_NAME = "[player name]";
 
   const VARP_OBSERVATORY_QUEST = 112;
   const VARBIT_GATE_UNLOCKED = 3826; // observatory_gatelock
@@ -679,6 +687,19 @@ module.exports = function registerObservatoryQuest(api) {
     request.text = request.text.replace(/\[player name\]/gi, request.player.getDisplayName());
   }
 
+  /** Only on this quest's pages: the player says "Hi." or "Here it is." with another head elsewhere. */
+  function setRecordedHead(request) {
+    const { playing, step, definition } = request;
+    if (!TALK_PAGES.has(playing?.page)) return;
+    const speaker = typeof step.player === "string" ? "player" : step.speaker ?? definition?.getName?.();
+    const words = step.player ?? step.npc ?? step.text;
+    const animation = CHATHEADS[speaker]?.[words];
+    if (animation === undefined) return;
+    request.expression = words.includes(PLAYER_NAME)
+      ? animation + api.core.ChatTextLayout.wrap(request.text).length - 1
+      : animation;
+  }
+
   // ==========================================================================
   // The dungeon
   // ==========================================================================
@@ -1195,6 +1216,7 @@ module.exports = function registerObservatoryQuest(api) {
   api.onCustomEvent("ladders:climb", claimObservatoryClimb);
   api.onCustomEvent("door:toggle", handleKitchenGate);
   api.onInterfaceActionClick(telescopeClose);
+  api.onCustomEvent("npc-dialogue:line", setRecordedHead);
   api.onItemOnItem(handleItemOnItem);
   api.onCustomEvent("player:world-input", ignoreClicksWhileViewing);
   api.onCustomEvent("interface:closed", telescopeClosed);

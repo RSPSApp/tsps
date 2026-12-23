@@ -186,6 +186,30 @@ From the user's capture 20261110T110141-5ab63b4 (revision 242, start to finish).
   **Ours:** a talk left between the two shows the scroll once nothing else is open; a death or a logout drops it.
   Rewards that fill the inventory end the talk with the scroll too: he does not ask for free spaces over it.
 
+### Chat heads
+
+The animation live sends with each line of the professor, his assistant and the player is in
+`server/plugins/quests/data/observatory-quest-chatheads.json`, by speaker and words, from seven rsprox.com recordings
+(revisions 241-243, normal worlds): [a9b64555
+t4411](https://rsprox.com/recordings/a9b6455537984b13a826b1e85179f995/?from=4403&to=4423#t4411), [76224f49
+t12244](https://rsprox.com/recordings/76224f498a3f477ba7cd59ff7be580f8/?from=12236&to=12256#t12244), [3feb9315
+t17596](https://rsprox.com/recordings/3feb9315596347b8b5c75fbf3080178d/?from=17588&to=17608#t17596), [36c98a27
+t9360](https://rsprox.com/recordings/36c98a27a4b94de0876a59342c1129e2/?from=9352&to=9372#t9360), [077a870d
+t9093](https://rsprox.com/recordings/077a870d54774c10ab03f6426de8bc2b/?from=9085&to=9105#t9093), [6fda120d
+t368](https://rsprox.com/recordings/6fda120df59944eb819955286a075c63/?from=360&to=380#t368), [2a59f747
+t462](https://rsprox.com/recordings/2a59f747c2a14bbb8db78e853b8a30cb/?from=454&to=474#t462). They agree on every line
+but one: "Okay, okay, ask me if you need any help, ..." is 588 on one line and 589 where the player's name wraps it to
+two ([6fda120d t526](https://rsprox.com/recordings/6fda120df59944eb819955286a075c63/?from=518&to=538#t526), [077a870d
+t9318](https://rsprox.com/recordings/077a870d54774c10ab03f6426de8bc2b/?from=9310&to=9330#t9318)), so a line with the
+name takes its mood's animation for the lines it wraps to.
+
+- **Not recorded** (default head): turning the quest down, the talks without the items, the assistant except about the
+  mould, seven of the twelve signs, a wrong sign, a full inventory, the telescope talk after the quest.
+- **Treasure Trails:** the professor's first talk about them has the heads of [rsprox.net
+  2597](https://rsprox.net/download/2597) (revision 229, 2025-03-15, normal world) t2442-2460, words and colours as ours.
+  "How do these work again?" repeats some of those lines, with the same heads (inferred). **Not sent:** varp 292, which
+  goes from 0 to 8 with the chart (t2459).
+
 ## Spirit of Scorpius (after the quest)
 
 `server/plugins/quests/observatory/Scorpius.ObservatoryQuest.js`. No packet recording shows a conversation with him:

@@ -64,7 +64,7 @@ module.exports = function registerGiantDwarfQuest(api) {
     NpcIdentifiers, ObjectIdentifiers, Skill, StatementDialogue } = api.core;
   const { registerQuest, startTranscript, loadTranscripts } = require("../QuestRuntime");
   const { createQuestScenes } = require("../QuestScenes");
-  const { maySetOff } = require("../../world/LastClick");
+  const { maySetOff, placeOf } = require("../../world/LastClick");
   const { journal } = require("../giantdwarf/Journal.GiantDwarf");
 
   // ==========================================================================
@@ -1181,7 +1181,7 @@ const AXE_PICKUP_VARIANT = "an-axe-fit-for-a-king-talking-to-santiri-again-tryin
       const after = event.after;
       event.after = () => {
         after?.();
-        if (maySetOff(player, { npc: event.npc })) boatmanJourney(player, npcId);
+        if (maySetOff(player, placeOf(event))) boatmanJourney(player, npcId);
       };
       return;
     }

@@ -18,7 +18,7 @@
  * it (1003246 t1364, t3717); the "not enough coins" message is this server's wording. The discount is asked of plugins/npcs/RogueTrader.plugin.js by the "rogue-trader:cheap-flights" event.
  */
 const DATA = require("./data/magic-carpets.json");
-const { maySetOff, tileOf } = require("./LastClick");
+const { maySetOff, tileOf, placeOf } = require("./LastClick");
 
 const RUG_MERCHANT = "Rug Merchant";
 /** How far a merchant may stand from his station's take-off tile. */
@@ -199,7 +199,7 @@ function travelLine(request) {
   if (definition?.getName?.() !== RUG_MERCHANT || typeof step?.player !== "string") return;
   const station = stationOf(npc);
   const to = station?.talk?.[step.player];
-  if (to) request.after = () => depart(player, station, to, { npc });
+  if (to) request.after = () => depart(player, station, to, placeOf(request));
 }
 
 function blockTeleport(event) {

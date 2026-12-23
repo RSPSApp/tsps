@@ -92,6 +92,8 @@ const STATES = {
 
 function traveller(t, trip) {
   h.key = "lost_city";
+  // As the world does each cycle; without it the NPC slots run out over this many travellers.
+  h.core.World.getNpcs().releaseHeldSlots();
   const f = h.actor(t, { at: trip.at, done: [], items: trip.items ?? [], attributes: trip.attributes ?? {} });
   for (const quest of h.QuestRuntime.getRegisteredQuests()) {
     const stage = trip.stages?.[quest.key] ?? quest.completionValue;
@@ -182,6 +184,16 @@ for (const [name, trip] of Object.entries(TRIPS)) {
       assert.deepEqual(place(f), stood, state);
       assert.deepEqual(spent(f, trip), spent(f, trip).map(() => 0), state);
       assert.ok(!showing(f), `${state}: the talk or menu is closed`);
+    }
+
+    // An NPC who has gone off while the player reads is no matter either.
+    if (trip.npc) {
+      const alone = traveller(t, trip), [, x, y, z] = trip.npc;
+      await click(alone, trip, (n) => {
+        if (n === clicks - 1) alone.npc.moveTo(new h.core.Location(x + 8, y, z));
+      });
+      h.ticks(alone, trip.ticks ?? 30);
+      assert.deepEqual([landing(alone, trip), spent(alone, trip)], [landing(plain, trip), spent(plain, trip)], "he has gone off");
     }
 
     // A freeze is no matter, as for the click that opened it.

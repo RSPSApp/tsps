@@ -1,6 +1,7 @@
 // Run after `yarn build`: node --test tests/departed-players-collected.test.cjs
 //
-// Nothing keeps the Player who left: not a quest's timer, and not the monster they were fighting.
+// Nothing keeps the Player who left: not a quest's timer or private scene, not the monster they were
+// fighting, and not the players who saw them.
 // Real plugins, real Players, the real login and logout; the garbage collector is the judge.
 const assert = require("node:assert/strict");
 const path = require("node:path");
@@ -25,16 +26,16 @@ before(async () => {
 after(() => PM.emitServerShutdown({}));
 
 /** Enters the world as a login does: the player list first, then every plugin's login hooks. */
-async function enterWorld() {
+async function enterWorld(username = "leaver", attributes = {}) {
   const channel = {
     kind: "test", remoteAddress: "127.0.0.1", isOpen: () => true, send: () => true, close() {}, onData() {}, onError() {}, onClose() {}, flush() {},
   };
-  const username = "leaver";
   const session = new PlayerSession(channel);
   const player = new Player(session, new core.Location(3222, 3218, 0));
   session.setPlayer(player);
   player.setUsername(username);
   player.setAttribute("bot-skip-persistence", true); // no save file for this account
+  for (const [key, value] of Object.entries(attributes)) player.setAttribute(key, value);
   assert.equal(core.World.getPlayers().add(player), true);
   PM.emitPlayerLogin({ player, username, isNewAccount: false });
   await core.World.process();
@@ -92,4 +93,41 @@ test("a monster that lives on doesn't collect the Players who fought it and left
   await fight(); // the monster's last attack still names its last victim
   assert.equal(monster.isRegistered(), true, "it is still there");
   assert.equal(await stillHeld(left), 0, "the ones before that are free to be collected");
+});
+
+test("a Player who stays doesn't keep the Players who came into view and left", async () => {
+  const stayer = await enterWorld("stayer");
+  const crowd = async () => {
+    const players = [];
+    for (const name of ["passera", "passerb", "passerc"]) players.push(await enterWorld(name));
+    await core.World.process();
+    for (const player of players) assert.ok(stayer.getLocalPlayers().includes(player), "in view");
+    for (const player of players) player.requestLogout();
+    await core.World.process();
+    return players.map((player) => {
+      assert.equal(player.isRegistered(), false, "out of the world");
+      return new WeakRef(player);
+    });
+  };
+  assert.equal(await stillHeld(await crowd()), 0);
+  assert.equal(stayer.isRegistered(), true, "still there");
+  stayer.requestLogout();
+  await core.World.process();
+});
+
+test("a private quest scene goes with the Player who logs out inside it", async () => {
+  const visit = async () => {
+    // Temple of the Eye, after the vision: the login itself puts the player back in the temple's scene.
+    const player = await enterWorld("leaver", { "quest.temple_of_the_eye.stage": 110 });
+    for (let tick = 0; tick < 5; tick++) await core.World.process();
+    const scene = player.getPrivateArea();
+    assert.ok(scene, "in the scene");
+    player.requestLogout();
+    await core.World.process();
+    assert.equal(player.isRegistered(), false, "out of the world");
+    assert.equal(scene.isDestroyed(), true);
+    assert.ok(!core.World.getRemovedObjects().some((object) => object.getPrivateArea() === scene), "none of its objects is remembered");
+    return new WeakRef(player);
+  };
+  assert.equal(await stillHeld([await visit(), await visit(), await visit()]), 0);
 });

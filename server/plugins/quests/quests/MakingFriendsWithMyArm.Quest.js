@@ -78,6 +78,7 @@ module.exports = function registerMakingFriendsWithMyArmQuest(api) {
     Skill,
   } = api.core;
   const { refreshQuestList, registerQuest, startTranscript } = require("../QuestRuntime");
+  const { tileOf } = require("../../world/LastClick");
 
   // ==========================================================================
   // Ids
@@ -1135,7 +1136,7 @@ module.exports = function registerMakingFriendsWithMyArmQuest(api) {
   function larryBoat(event, route) {
     if (!isLarryCoastBoat(event)) return false;
     event.handled = true;
-    api.emitCustomEvent("ferries:travel", { player: event.player, route });
+    api.emitCustomEvent("ferries:travel", { player: event.player, from: tileOf(event.player), route });
     return true;
   }
 
@@ -1147,10 +1148,11 @@ module.exports = function registerMakingFriendsWithMyArmQuest(api) {
     if (!isLarryCoastBoat(event)) return false;
     event.handled = true;
     const { player } = event;
+    const from = tileOf(player);
     const line = LARRY_ICEBERG_LINES[Math.floor(Math.random() * LARRY_ICEBERG_LINES.length)];
     player.getDialogueManager().startDialogues(new DialogueChainBuilder()
       .add(new NpcDialogue(0, LARRY_RELLEKKA_NPC_ID, line))
-      .add(new ActionDialogue(1, { execute: () => api.emitCustomEvent("ferries:travel", { player, route: "larry-iceberg" }) })));
+      .add(new ActionDialogue(1, { execute: () => api.emitCustomEvent("ferries:travel", { player, from, route: "larry-iceberg" }) })));
   }
 
   function handleObjectInteraction(event) {

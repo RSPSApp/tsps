@@ -153,6 +153,28 @@ test("a ferryman a step away is walked up to, or sails at once where the sail ha
   }
 });
 
+/** Further off than a talk reaches. */
+const FAR = [4, 5, 6].flatMap((n) => [[n, 0], [-n, 0], [0, n], [0, -n], [n, 1], [n, -1], [-n, 1], [-n, -1], [1, n], [-1, n], [1, -n], [-1, -n], [n, n], [-n, n], [n, -n], [-n, -n]]);
+
+test("a ferryman who has wandered off still sails for a player who stayed where the talk began", async (t) => {
+  for (const [name, talk] of Object.entries(TALKS)) {
+    if (name === "Lokar, back") continue; // his bit of deck is too small to wander off on
+    let sailed = false;
+    for (const [dx, dy] of FAR) {
+      const [x, y, z] = talk.at, tile = new h.core.Location(x + dx, y + dy, z);
+      if (h.core.RegionManager.blocked(tile, null)) continue;
+      const f = await lastClick(t, talk);
+      f.npc.moveTo(tile);
+      h.tick(f);
+      if (!(sailed = (await go(f, 40)) || talk.circle)) continue;
+      if (talk.to) assert.deepEqual(place(f), talk.to, name);
+      assert.equal(h.stage(f), talk.landed ?? talk.stage, name);
+      break;
+    }
+    assert.ok(sailed, `${name}: sails`);
+  }
+});
+
 test("beside a ferry of 5x5 tiles, the ogre boat, is beside any of them", (t) => {
   h.key = EXILES;
   for (const [at, goes] of [[[2659, 2963, 0], true], [[2660, 2966, 0], true], [[2652, 2964, 0], true], [[2663, 2963, 0], false], [[2651, 2964, 0], false]]) {

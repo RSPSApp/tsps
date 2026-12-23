@@ -1,6 +1,7 @@
 // Run from server after yarn build: node --test tests/f2p-coastal-parity.test.cjs
 const assert = require('node:assert/strict');
 const { test, before } = require('node:test');
+const freeToAct = require('./free-to-act.cjs');
 const { Server } = require('../dist/Server');
 Server.installProductionPathResolver();
 const { PluginManager } = require('../dist/plugins/PluginManager');
@@ -111,7 +112,7 @@ function player() {
     getNpcTransformationId: () => transform, performAnimation() {}, performGraphic() {},
     getCombat: () => ({ reset() {} }),
   };
-  return p;
+  return freeToAct(p);
 }
 const choose = (prompt, label) => {
   const index = prompt.options.indexOf(label); assert.ok(index >= 0, `missing choice ${label}`); prompt.options[index + 1]();
@@ -303,7 +304,7 @@ test('Corsair captured independent investigations and spoken transitions reach w
   assert.equal(ferries().length, 0, 'accepting does not add a second captain at Rimmington');
   q.emit('npc-dialogue:action', { player: p, stepId: '9srM-C' }); assert.equal(wire(), 10);
   assert.equal(ferries().length, 0, 'leaving for the ship does not add a second captain at Rimmington');
-  q.emit('npc-dialogue:action', { player: p, stepId: 'GnY-u6' }); assert.equal(wire(), 15); q.tick(3);
+  q.emit('npc-dialogue:action', { player: p, startedOn: p.getLocation(), stepId: 'GnY-u6' }); assert.equal(wire(), 15); q.tick(3);
   assert.equal(ferries().length, 0, 'arriving does not add a second captain on the cove ship');
   reachLine(q, p, 7961, "Okay, it doesn't sound like you know what's behind the curse. Thanks.");
   assert.equal(p.attributes.get('quest.the_corsair_curse.navigator'), 1);

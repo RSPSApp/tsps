@@ -1,6 +1,7 @@
 const assert = require("node:assert/strict");
 const path = require("node:path");
 const { before, test } = require("node:test");
+const freeToAct = require("./free-to-act.cjs");
 
 const { Server } = require("../dist/Server");
 Server.installProductionPathResolver();
@@ -93,7 +94,7 @@ function playerAt(x, y, z = 0, { coins = 0, items = {}, area = null } = {}) {
     adds(id, amount) { counts.set(id, (counts.get(id) ?? 0) + amount); },
     refreshItems() {},
   };
-  return {
+  return freeToAct({
     attributes, messages, counts, inventory,
     getAttribute: (key) => attributes.get(key),
     setAttribute: (key, value) => attributes.set(key, value),
@@ -107,7 +108,7 @@ function playerAt(x, y, z = 0, { coins = 0, items = {}, area = null } = {}) {
     getInventory: () => inventory,
     getPacketSender: () => sender,
     getEquipment: () => ({ get: () => null }),
-  };
+  });
 }
 
 const done = (player) => Progress.doneTasks(player, diary);
@@ -290,14 +291,14 @@ test("Lady of the Waves sells its ticket, refuses without coins, and credits Por
   assert.equal(buyer.getInventory().getAmount(Lady._test.SHIP_TICKET), 1);
   assert.ok(buyer.getInventory().getAmount(core.ItemIdentifiers.COINS) < 50);
 
-  const arrival = { player: buyer, definition: shanks, kind: "message", text: "You arrive safely in the quiet fishing port of Khazard." };
+  const arrival = { player: buyer, startedOn: buyer.getLocation(), definition: shanks, kind: "message", text: "You arrive safely in the quiet fishing port of Khazard." };
   api.fire("npc-dialogue:action", arrival);
   assert.equal(buyer.getAttribute("moved").getX(), 2680);
   assert.equal(buyer.getInventory().getAmount(Lady._test.SHIP_TICKET), 0);
 
   const wrong = playerAt(2763, 2961, 0, { coins: 50, items: { 621: 1 } });
   api.fire("variant", { player: wrong, definition: shanks });
-  api.fire("npc-dialogue:action", { player: wrong, definition: shanks, kind: "message", text: "The ship arrives in busy Port Sarim." });
+  api.fire("npc-dialogue:action", { player: wrong, startedOn: wrong.getLocation(), definition: shanks, kind: "message", text: "The ship arrives in busy Port Sarim." });
   assert.equal(wrong.getAttribute("moved").getY(), 3192);
 });
 

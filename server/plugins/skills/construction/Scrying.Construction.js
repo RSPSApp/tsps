@@ -1,11 +1,12 @@
 "use strict";
 
-const { api, CountdownTask, DialogueChainBuilder, StatementDialogue, ActionDialogue, Location, TaskManager, World } = require("./Core.Construction");
+const { api, CountdownTask, DialogueChainBuilder, StatementDialogue, ActionDialogue, Location, TaskManager, Wilderness, World } = require("./Core.Construction");
+const { closeSideTabs, reopenSideTabs } = require("../../quests/QuestScenes");
+const { lockViews } = require("../../world/ViewLock");
 const Ids = require("./Ids.Construction");
 const Estate = require("./Estate.Construction");
 const House = require("./House.Construction");
 const Portals = require("./Portals.Construction");
-const { closeSideTabs, reopenSideTabs, holdSceneClicks } = require("../../quests/QuestScenes");
 
 // The scrying pool (rsprox captures): Scry asks "Observe which location?" with the room's directed
 // portals and "Entrance portal" ("You cannot use the scrying pool while in building mode."), then
@@ -32,29 +33,16 @@ const VIEW_TILES = new Map([
 ]);
 
 /** player -> where to put them back */
-const scrying = new WeakMap();
+const scrying = new Map();
 
 /** Live: hidden for the whole view; NPC 716 only on the tick the view starts. */
 function hideViewer(player) {
   player.setAppearanceHidden(true);
   player.setNpcTransformationId(SCRY_NPC);
-  player.setUntargetable(true);
-  closeSideTabs(player);
   TaskManager.submit(new CountdownTask(player, 1, () => {
     if (!scrying.has(player) || !player.isRegistered()) return;
     player.setNpcTransformationId(-1);
   }));
-}
-
-/** Puts back the hide, transform, targeting and tabs the view found, as Clan Wars viewing does. */
-function showViewer(player, back, dying = false) {
-  player.setNpcTransformationId(back?.transform ?? -1);
-  player.setAppearanceHidden(back?.hidden === true);
-  if (!dying) {
-    player.setUntargetable(back?.untargetable === true);
-    player.getMovementQueue().setBlockMovement(back?.blocked === true);
-  }
-  reopenSideTabs(player);
 }
 
 function poolAt(event) {
@@ -117,45 +105,68 @@ function scry(event) {
   return true;
 }
 
-/** Views `destination` as `name` ("You view <name>..."), then brings the player back. */
+/**
+ * Views `destination` as `name` ("You view <name>..."), then brings the player back. For the view the side tabs close
+ * (rsprox 230/02901 tick 552), the server takes nothing but Continue, talking and logging out, and nobody can target the
+ * player. A destination in the Wilderness only says how many players are there (Wiki: Scrying pool, Portal nexus).
+ */
 function look(player, house, name, destination, entrance = false) {
   if (House.houseFor(player) !== house || house.buildingMode) return;
+  // A teleport or a death holds the player already, and lets go of them during the view.
+  if (player.isTeleportingReturn() || player.getHitpoints() <= 0) return;
+  if (Wilderness.isInLocation(destination)) return player.sendMessage(adventurers(player, destination));
   const at = player.getLocation();
   const position = house.getRoomPositionAt({ x: at.getX(), y: at.getY(), z: at.getZ() });
   const corner = house.roomCorner(position);
   const tile = destination.clone ? destination.clone() : new Location(destination.getX(), destination.getY(), destination.getZ());
   const back = { owner: house.owner.getUsername(), own: house.owner === player, position, dx: at.getX() - corner.getX(), dy: at.getY() - corner.getY(), exit: Estate.houseExit(house.save), houseLocation: Estate.houseLocation(house.save).id, tile, entrance: !!entrance,
-    hidden: player.isAppearanceHidden(), transform: player.getNpcTransformationId(), untargetable: player.isUntargetable(), blocked: player.getMovementQueue().isMovementBlocked() };
+    hidden: player.isAppearanceHidden(), transform: player.getNpcTransformationId() };
   scrying.set(player, back);
   house.exitHouse(player, tile.clone());
   hideViewer(player);
   player.getMovementQueue().setBlockMovement(true).reset();
+  player.setUntargetable(true);
+  closeSideTabs(player);
   player.getPacketSender().sendSubInterface(OVERLAY_ATMOSPHERE_UID, OVERLAY, 1);
   player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(
     new StatementDialogue(0, `You view ${name}...`),
     new ActionDialogue(1, { execute: () => comeBack(player, true) }),
   ));
-  TaskManager.submit(new CountdownTask(player, LOOK_TICKS, () => comeBack(player)));
+  TaskManager.submit(new CountdownTask(player, LOOK_TICKS, () => {
+    if (scrying.get(player) === back) comeBack(player);
+  }));
+}
+
+/** The view is over, wherever the player goes from it: nothing of it stays on them. */
+function letGo(player, back) {
+  player.setNpcTransformationId(back.transform);
+  player.setAppearanceHidden(back.hidden);
+  player.getMovementQueue().setBlockMovement(false);
+  player.setUntargetable(false);
+  player.getPacketSender().closeSubInterface(OVERLAY_ATMOSPHERE_UID);
+  player.getPacketSender().sendInterfaceRemoval();
+  reopenSideTabs(player);
 }
 
 /**
- * Back to the pool: the owner's own house loads again; a guest visits the owner again if they can.
+ * Back to the pool: the owner's own house loads again; a guest visits the owner again if they can. One moved from the
+ * viewed tile by something else stays where they were put.
  * Continuing the view first says how many players are there.
  */
 function comeBack(player, continued = false) {
   const back = scrying.get(player);
   if (!back || !player.isRegistered()) return;
   scrying.delete(player);
-  showViewer(player, back);
+  if (!player.getLocation().equals(back.tile)) return letGo(player, back);
   if (continued) player.sendMessage(adventurers(player, back.tile));
-  player.getPacketSender().closeSubInterface(OVERLAY_ATMOSPHERE_UID);
-  player.getPacketSender().sendInterfaceRemoval();
+  letGo(player, back);
   if (back.own) House.enterHouse(player, false);
   else House.visitHouse(player, back.owner, back.houseLocation);
   const house = House.houseFor(player);
   if (!house) return player.moveTo(back.exit);
   TaskManager.submit(new CountdownTask(player, 1, () => {
-    if (House.houseFor(player) !== house) return;
+    const now = player.getLocation();
+    if (House.houseFor(player) !== house || !house.getRoomPositionAt({ x: now.getX(), y: now.getY(), z: now.getZ() })) return;
     if (back.entrance) return player.moveTo(house.getEntryLocation());
     if (!house.getRoom(back.position)) return;
     const corner = house.roomCorner(back.position);
@@ -163,30 +174,45 @@ function comeBack(player, continued = false) {
   }));
 }
 
-/** onPlayerLogout mid-scry: they log back in at the house's entrance. */
+/** A logout, a lost connection or a server stop mid-scry: they are at the house's entrance. */
 function loggedOut({ player }) {
   const back = scrying.get(player);
   if (!back) return;
   scrying.delete(player);
-  showViewer(player, back);
   player.moveTo(back.exit);
+  letGo(player, back);
 }
 
-/** A death ends the view at once, so the player is not left hidden through the respawn. */
-function died({ player }) {
+/**
+ * Poison can kill mid-scry: they die in the house they look from (or at its portal), by its rules, and are shown
+ * afterwards whatever hid them before the view.
+ */
+function dying({ player }) {
   const back = scrying.get(player);
-  if (!back) return;
+  if (back) Object.assign(back, { hidden: false, transform: -1 });
+  comeBack(player);
+}
+
+/** Moved from the viewed tile by something else (staff): the view ends and they stay where they were put. */
+function processView({ player }) {
+  const back = scrying.get(player);
+  if (!back || player.getLocation().equals(back.tile)) return;
   scrying.delete(player);
-  // Death respawn shows the player; do not put a pre-view hide back on.
-  showViewer(player, { ...back, hidden: false, transform: -1 }, true);
-  player.getPacketSender().closeSubInterface(OVERLAY_ATMOSPHERE_UID);
-  player.getPacketSender().sendInterfaceRemoval();
+  letGo(player, back);
+}
+
+function shutdown() {
+  for (const player of [...scrying.keys()]) loggedOut({ player });
 }
 
 function attachScrying(api) {
   api.onObjectInteraction("Scrying pool", { Scry: scry });
   api.onPlayerLogout(loggedOut);
-  holdSceneClicks(api, (player) => scrying.has(player), (player) => died({ player }));
+  api.onPlayerDisconnect(loggedOut);
+  api.onPlayerBeforeDeath(dying);
+  api.onPlayerProcess(processView);
+  api.onServerShutdown(shutdown);
+  lockViews(api, (player) => scrying.has(player));
 }
 
 Object.assign(module.exports, { attachScrying, look, viewName, viewTile, adventurers, entranceName });

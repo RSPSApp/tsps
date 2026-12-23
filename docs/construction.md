@@ -406,6 +406,11 @@ the generic Ladders plugin's `ladders:climb`, which otherwise claims every Climb
   With money in it, no jar can be removed: "You can't remove the tip jar while there's money in it."
   is a message box after Yes to "Really remove it?" (rsprox.net 254, rev 229) and at once for its
   room in the house viewer (254, 2803), unless another room has a jar too (Wiki).
+- **During a scrying view** (pool or nexus) the side tabs are closed, as live closes them (rsprox 230/02901
+  tick 552), and the server takes nothing but Continue, talking, the lists that stay open and logging out;
+  nobody can target the player. A pool aimed at the Wilderness only counts the players there (Wiki:
+  Scrying pool). A logout, a lost connection or a server stop puts the player at the house's portal, and a
+  death is the house's.
 - **Scrying pool:** Scry offers the room's directed portals and the entrance, places the player
   at the destination with the captured overlay and "You view ..." ("You view the Yanille
   portal..." for the entrance), and when they continue says how many players are there ("You see
@@ -414,7 +419,8 @@ the generic Ladders plugin's `ladders:climb`, which otherwise claims every Climb
   instead (Wiki: Scrying pool). The view tick hides the player and transforms them into NPC 716;
   the next ticks stay hidden with the transform cleared, and returning unhides them (rsprox 2901
   ticks 552, 555 and 557; 2899 ticks 1036 and 1056). The view tick also closes the side tabs
-  (2901 tick 552). Returning restores the hide and transform the player had before the view.
+  (2901 tick 552). Returning restores the hide and transform the player had before the view;
+  a death shows them.
 - **Garden plants:** furniture planted from a bagged plant (the `poh_sapling_*` objs: trees,
   plants, flowers and hedges) waters in, as rsprox captures show (rev 230-234, recordings 2856,
   3267, 3275). The pick plays `farming_watering` with

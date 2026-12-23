@@ -20,6 +20,7 @@
  */
 const Common = require("./Common.Ferries");
 const Voyages = require("./Voyages.Ferries");
+const { maySetOff, tileOf } = require("../LastClick");
 
 /** ForceMovement directions (PlayerSession: 0 north, 1 east, 2 south, 3 west). */
 const NORTH = 0;
@@ -85,10 +86,13 @@ function board(event) {
   if (!from || !Common.passes(player, settings().gate)) return;
   event.handled = true;
   if (Common.travelling(player) || boarding.has(player)) return;
+  const at = tileOf(player);
   const pairs = [];
   for (const dock of settings().docks) {
     if (dock === from || !Common.passes(player, dock.gate)) continue;
-    pairs.push(dock.option, () => sail(player, dock, from));
+    pairs.push(dock.option, () => {
+      if (maySetOff(player, { from: at })) sail(player, dock, from);
+    });
   }
   Common.api.sendMultiChatboxPrompt(player, settings().title, ...pairs);
 }

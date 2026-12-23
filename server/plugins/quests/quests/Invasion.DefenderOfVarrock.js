@@ -91,8 +91,13 @@ function tint(player, on) {
   player.getPacketSender().sendSubInterface(OVERLAY_ATMOSPHERE_UID, TINT_OVERLAY, 1, { postScripts: [{ scriptId: TINT_SCRIPT, args }] });
 }
 
-function closeOverlay(player) {
-  player.getPacketSender().closeSubInterface(OVERLAY_ATMOSPHERE_UID);
+/**
+ * Closes the tint for a player who is out of the copy without having walked out, by a teleport. Only the tint itself:
+ * the walk out and the scenes have put their own fade in its place. Ours, at once: no recording leaves the copy this way.
+ */
+function dropTint({ player }) {
+  const sender = player?.getPacketSender();
+  if (sender?.getSubInterfaceAt?.(OVERLAY_ATMOSPHERE_UID)?.groupId === TINT_OVERLAY) sender.closeSubInterface(OVERLAY_ATMOSPHERE_UID);
 }
 
 /** Moves the player by the copy offset (sign +1 into the copy, -1 out), keeping the plane. */
@@ -150,7 +155,7 @@ function enterRealZone({ player }) {
 
 function leaveCopy({ player }) {
   if (!player || moving.has(player) || hooks.inCutscene(player)) return;
-  if (!inCopy(player)) return; // a teleport out
+  if (!inCopy(player)) return; // a teleport out: dropTint
   transition(player, false);
 }
 
@@ -175,11 +180,6 @@ function placeOnLogin(player) {
   }
 }
 
-/** Takes the player out of the copy (the cutscene's end, or a stage that no longer allows it). */
-function clearTint(player) {
-  closeOverlay(player);
-}
-
 function registerArmyRivalry() {
   const cache = api.core.CacheDefinitions;
   const zombies = ["melee", "ranged"].flatMap((style) => Array.from({ length: 5 }, (_, index) =>
@@ -194,6 +194,7 @@ function attach(pluginApi) {
   pluginApi.onServerStartup(registerArmyRivalry);
   pluginApi.onZoneEnter(REAL_ZONE, enterRealZone);
   pluginApi.onZoneExit(COPY_ZONE, leaveCopy);
+  pluginApi.onZoneExit(COPY_MAP, dropTint);
 }
 
 module.exports = {
@@ -203,7 +204,6 @@ module.exports = {
   invasionActive,
   placeOnLogin,
   arrive,
-  clearTint,
   fade,
   OFFSET_X,
   OFFSET_Y,

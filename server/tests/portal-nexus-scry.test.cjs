@@ -200,13 +200,33 @@ test('Scry Mode: a death during the view ends it and shows the player', async t 
   await scryOn(f);
   await pause(f, 'rows1', 0);
   assert.equal(f.p.isAppearanceHidden(), true);
-  f.p.setHitpoints(0);
-  for (let tick = 0; tick < 12 && (f.p.isAppearanceHidden() || f.p.getHitpoints() <= 0); tick++) core.TaskManager.process();
+  f.p.getSkillManager().setCurrentLevel(core.Skill.HITPOINTS, 0, false);
+  f.p.appendDeath();
   assert.equal(f.p.isAppearanceHidden(), false);
   assert.equal(f.p.getNpcTransformationId(), -1);
   for (let tick = 0; tick < 50; tick++) core.TaskManager.process();
-  assert.equal(House.houseFor(f.p), null, 'death does not return the view to the house');
+  assert.equal(f.p.isAppearanceHidden(), false, 'and stays shown');
+  assert.equal(f.p.isDyingReturn(), false, 'a safe death, by the house\'s rules');
+  assert.ok(f.p.getHitpoints() > 0);
 });
+
+for (const wait of [0, 1, 2, 3]) {
+  test(`Scry Mode: a pick ${wait} ticks into a teleport starts no view`, async t => {
+    const f = actor(t, { slots: ['lumbridge teleport'] });
+    const tablet = core.ItemIdentifiers.VARROCK_TELEPORT;
+    f.p.getInventory().add(new core.Item(tablet, 1), false);
+    await scryOn(f);
+    await f.conn.dispatch([{ type: 'inventory_action', widgetId: 3214, slot: 0, itemId: tablet, optionIndex: 0, option: 'Break' }]);
+    f.conn.processTurnPackets();
+    assert.equal(f.p.isTeleportingReturn(), true, 'the tablet is broken');
+    for (let tick = 0; tick < wait; tick++) core.TaskManager.process();
+    await pause(f, 'nexus_model');
+    for (let tick = 0; tick < 8; tick++) { core.TaskManager.process(); PM.emitPlayerProcess({ player: f.p }); }
+    assert.ok(within(at(f), [3213, 3424, 0], 5), at(f).join());
+    assert.equal(f.p.isUntargetable(), false);
+    assert.equal(f.p.getMovementQueue().isMovementBlocked(), false);
+  });
+}
 
 test('Scry Mode: other players near the view are counted', async t => {
   const f = actor(t, { slots: ['falador teleport'] });

@@ -17,6 +17,7 @@
  */
 const Common = require("./Common.Quetzals");
 const Renu = require("./Renu.Quetzals");
+const { talkMaySetOff, tileOf } = require("../LastClick");
 
 const { VARLAMORE_VISITED, FIRST_TRIP_STATE } = Common;
 const CHILDREN_OF_THE_SUN = "children_of_the_sun";
@@ -38,7 +39,11 @@ const VARROCK_LANDING = { id: 0, x: 3280, y: 3412, z: 0 };
 // Primio's landing, distinct from Renu's Fortis entry in the transport-system table.
 const FORTIS_LANDING = { id: 1, x: 1700, y: 3141, z: 0 };
 
+/** The tile each player asked for the first trip on: of Primio or Regulus, whichever they clicked. */
+const askedOn = new WeakMap();
+
 function startFirstTripMenu(player, firstTime) {
+  askedOn.set(player, tileOf(player));
   Common.api.emitCustomEvent("npc-dialogue:start", {
     player,
     npcId: REGULUS_VARROCK_ID,
@@ -101,6 +106,7 @@ function travel(event) {
 
 function acceptFirstTrip(event) {
   if (event.stepId !== FIRST_TRIP_ACTION || event.npcId !== REGULUS_VARROCK_ID) return;
+  if (!talkMaySetOff(event, { from: askedOn.get(event.player) })) return;
   event.handled = true;
   event.end = true;
   Renu.fly(event.player, FORTIS_LANDING, { recordDestination: false, onLand: () => arriveInFortis(event.player) });

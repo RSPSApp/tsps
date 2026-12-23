@@ -24,6 +24,7 @@
 const Common = require("./Common.BalloonTransport");
 const Storage = require("./Storage.BalloonTransport");
 const Controls = require("./Controls.BalloonTransport");
+const { maySetOff, talkMaySetOff, tileOf } = require("../LastClick");
 
 const OPEN_MAP_TARGET = "Balloon transport system";
 const BALLOONISTS = ["Auguste", "Assistant Stan", "Assistant Brock", "Assistant Serf", "Assistant Marrow", "Assistant Le Smith", "Assistant Lori"];
@@ -36,7 +37,7 @@ const PET_ATTRIBUTE = "pets:current";
 const SEARCHED_ATTRIBUTE = "balloon-transport:searched";
 const SEARCHED_VARBIT = "zep_already_searched";
 
-/** Players with the map open -> { from, npcId }. */
+/** Players with the map open -> { from, npcId, at }. */
 const openMaps = new WeakMap();
 /** Players mid-flight -> their flight. */
 const flights = new WeakMap();
@@ -105,7 +106,7 @@ function openMap(player, from, npcId = null) {
   const sender = player.getPacketSender();
   sender.sendInterfaceRemoval();
   sender.sendInterface(Common.ids.map);
-  openMaps.set(player, { from, npcId });
+  openMaps.set(player, { from, npcId, at: tileOf(player) });
   return true;
 }
 
@@ -126,7 +127,7 @@ function useBasket({ player, location }) {
 
 /** "(open_interface Balloon transport system)" in an assistant's talk. */
 function onAction(event) {
-  if (event.action !== "open_interface" || event.target !== OPEN_MAP_TARGET) return;
+  if (event.action !== "open_interface" || event.target !== OPEN_MAP_TARGET || !talkMaySetOff(event)) return;
   event.handled = true;
   event.end = true;
   const { player, npc, npcId } = event;
@@ -142,11 +143,11 @@ function chooseDestination(event) {
   event.handled = true;
   openMaps.delete(event.player);
   event.player.getPacketSender().sendInterfaceRemoval();
-  travel(event.player, pending.from, to, pending.npcId);
+  travel(event.player, pending.from, to, pending.npcId, pending.at);
 }
 
-/** The checks for a trip, then the flight (opening the route first from Entrana). */
-function travel(player, from, to, npcId = null) {
+/** The checks for a trip, then the flight (opening the route first from Entrana). `at`: the tile the map was opened on. */
+function travel(player, from, to, npcId = null, at = tileOf(player)) {
   if (flying(player) || !from) return false;
   const { messages, unlockXp } = Common.data;
   if (from.key === to.key) {
@@ -185,12 +186,11 @@ function travel(player, from, to, npcId = null) {
     player.sendMessage(fill(messages.unlocked, { place: to.label }));
   } : null;
   // The logs' source may be asked for: the trip is checked again once it's chosen, and the
-  // player must still be at the station they started from.
-  const startedAt = Common.stationAt(player.getLocation());
+  // player must still be where they started from.
   // Opening a route flies the balloon controls where its screens are known.
   const controls = opening && Controls.hasRoute(to);
   const go = () => Storage.chooseSource(player, to, cost, (source) => {
-    if (Common.stationAt(player.getLocation()) !== startedAt) return;
+    if (!maySetOff(player, { from: at })) return;
     if (to.key === ENTRANA && carriesEntranaContraband(player)) return say(player, npcId, messages.entranaRefused);
     const after = refusal();
     if (after) return say(player, npcId, after);

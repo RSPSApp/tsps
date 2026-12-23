@@ -4,6 +4,8 @@
     { "source": "https://oldschool.runescape.wiki/w/Karamjan_rum", "items": ["KARAMJAN_RUM"], "message": "You feel that telegrabbing that goes against the spirit of smuggling." },
     { "source": "https://oldschool.runescape.wiki/w/Holy_grail_(item)", "items": ["HOLY_GRAIL"] },
     { "source": "https://oldschool.runescape.wiki/w/Queen's_secateurs", "items": ["QUEENS_SECATEURS"] },
+    { "source": "https://oldschool.runescape.wiki/w/Ghost's_skull", "items": ["GHOSTS_SKULL"] },
+    { "source": "https://oldschool.runescape.wiki/w/Orbs_of_Protection", "items": ["ORBS_OF_PROTECTION"] },
     { "source": "https://oldschool.runescape.wiki/w/Orb_of_light", "items": ["ORB_OF_LIGHT", "ORB_OF_LIGHT_2", "ORB_OF_LIGHT_3", "ORB_OF_LIGHT_4"] },
     { "source": "https://oldschool.runescape.wiki/w/Energy_disk", "items": ["ENERGY_DISK_LEVEL_1_", "ENERGY_DISK_LEVEL_2_", "ENERGY_DISK_LEVEL_3_", "ENERGY_DISK_LEVEL_4_"] },
     { "source": "https://oldschool.runescape.wiki/w/Current_duck", "items": ["CURRENT_DUCK"] },

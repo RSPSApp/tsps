@@ -10,7 +10,7 @@
  * an option the transcript leaves empty), and each
  * speech line emits "npc-dialogue:line" with a mutable `skip` so a quest can drop
  * lines that no longer apply (e.g. handing over an item the player does not have), a
- * mutable `text` to fill in blanks, optional bound scene `actors` for overhead lines, and
+ * mutable `text` to fill in blanks, an `expression` (the head's animation, or a list with one a page), optional bound scene `actors` for overhead lines, and
  * an `after` callback run once the player continues
  * past it; `steps` play right after the line (a box the Wiki leaves out). A message step's "npc-dialogue:action" (`kind: "message"`) can set
  * `box: { items }` (one or two item ids) to show it as an item box, as OSRS shows
@@ -1452,9 +1452,11 @@ function startDialogue(api, event, steps, branches = {}, context = {}) {
             manager.advance();
           } }));
         }
-        const animation = request.expression ?? step.expression;
         // -1 is live's still head (a line in brackets, only thought), not the default expression.
-        const expression = Number.isInteger(animation) && animation >= -1 ? animation : undefined;
+        const valid = (animation) => (Number.isInteger(animation) && animation >= -1 ? animation : undefined);
+        // A handler can set one animation for the line, or a list with one for each page it takes.
+        const animation = request.expression ?? step.expression;
+        const expression = valid(Array.isArray(animation) ? animation[0] : animation);
         const speakerName = request.speakerName ?? (typedLine ? step.speaker : undefined);
         // `holdTicks` (set by a line handler): the line shows first without "Click here to
         // continue", which comes that many ticks later (a cutscene's camera moving, as live).
@@ -1483,10 +1485,11 @@ function startDialogue(api, event, steps, branches = {}, context = {}) {
           continue;
         }
         let held;
-        for (const text of pages) {
+        for (const [page, text] of pages.entries()) {
+          const head = Array.isArray(animation) ? valid(animation[page]) ?? expression : expression;
           const dialogue = isPlayer
-            ? new PlayerDialogue(index++, text, expression)
-            : new NpcDialogue(index++, speakerId, text, speakerName, expression, (request.side ?? step.side) === "right" ? 217 : 231);
+            ? new PlayerDialogue(index++, text, head)
+            : new NpcDialogue(index++, speakerId, text, speakerName, head, (request.side ?? step.side) === "right" ? 217 : 231);
           held ??= dialogue;
           chain.add(dialogue);
         }

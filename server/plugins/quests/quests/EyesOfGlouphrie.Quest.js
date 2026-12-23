@@ -49,6 +49,11 @@
 const Saws = require("../../items/Saws");
 const { createRepair } = require("../eyesofglouphrie/Repair.EyesOfGlouphrie");
 const { createCreatures, CUTE, EVIL, GONE } = require("../eyesofglouphrie/Creatures.EyesOfGlouphrie");
+/**
+ * The chat animation live sends with each line, by speaker and words (one a page where a line takes two): five public
+ * rsprox.com recordings, which agree on every line they share (docs/quests/eyes-of-glouphrie-chat-heads.md).
+ */
+const CHATHEADS = require("../data/eyes-of-glouphrie-chatheads.json");
 
 module.exports = function registerEyesOfGlouphrieQuest(api) {
   const {
@@ -60,6 +65,7 @@ module.exports = function registerEyesOfGlouphrieQuest(api) {
   const { registerQuest, refreshQuestList, startTranscript } = require("../QuestRuntime");
 
   const PAGE = "The Eyes of Glouphrie";
+  const BRIMSTAIL_PAGE = "Brimstail"; // what he says when the quest has nothing for the player
   const START_HOOK = "quest:the-eyes-of-glouphrie:start";
 
   const VARP_EYEGLO = 844; // "eyeglo_var1"
@@ -473,6 +479,7 @@ module.exports = function registerEyesOfGlouphrieQuest(api) {
 
   const VARIANT_DISCS = "the-anti-illusion-machine-talking-to-brimstail-again-before-unlocking-the-machine";
   const MORE_DISCS_STEP_ID = "r8Ly0u";
+  const SAW_TALK_STEP_ID = "oVKeof"; // the transcript's own condition for it comes after a branch that ends the talk
 
   function findStep(steps, id) {
     for (const step of steps ?? []) {
@@ -708,12 +715,36 @@ module.exports = function registerEyesOfGlouphrieQuest(api) {
       grantItem(player, CRYSTAL_SAW_SEED_ITEM_ID, 1);
       return;
     }
+    if (stepId === "K-ERv4") { // the seed he has found for them (rsprox.net 310 tick 1536)
+      event.handled = true;
+      event.box = { items: [CRYSTAL_SAW_SEED_ITEM_ID] };
+      return;
+    }
     if (stepId === "eSgfmS") { // final "Congratulations" message from King Narnode
       event.handled = true;
       event.end = true;
       if (quest.getStage(player) >= STAGE_SPIES_DEFEATED && !quest.isComplete(player)) {
         quest.complete(player);
       }
+    }
+  }
+
+  /** The recorded head of a line on this quest's page only: the same words have other heads elsewhere. */
+  function setRecordedHead(request) {
+    if (request.playing?.page !== PAGE) return;
+    const { step } = request;
+    const heads = typeof step.player === "string" ? CHATHEADS.player : CHATHEADS[step.speaker];
+    request.expression = heads?.[step.player ?? step.text] ?? request.expression;
+  }
+
+  /** Brimstail's page of his own: the recorded heads, and what is said of a crystal saw the player carries. */
+  function handleBrimstailPageLine(request) {
+    const { player, step } = request;
+    if (!isBrimstail(request.npcId) || request.playing?.page !== BRIMSTAIL_PAGE) return;
+    request.expression = CHATHEADS.brimstailPage[step.player ?? step.npc] ?? request.expression;
+    if (step.npc === "How are your researches going?" && held(player, CRYSTAL_SAW_ITEM_ID)) {
+      request.after = () => startTranscript(api, player, request.npcId, BRIMSTAIL_PAGE, "standard-dialogue",
+        (steps) => findStep(steps, SAW_TALK_STEP_ID).steps, request.npc);
     }
   }
 
@@ -1303,6 +1334,8 @@ module.exports = function registerEyesOfGlouphrieQuest(api) {
   api.onCustomEvent("npc-dialogue:line", handleDialogueLine);
   api.onCustomEvent("npc-dialogue:line", handleStageLine);
   api.onCustomEvent("npc-dialogue:line", handleMoreDiscs);
+  api.onCustomEvent("npc-dialogue:line", setRecordedHead);
+  api.onCustomEvent("npc-dialogue:line", handleBrimstailPageLine);
   api.onCustomEvent("npc-dialogue:hook", handleHook);
   api.onCustomEvent("npc-dialogue:choice", handleChoice);
   api.onCustomEvent("npc-dialogue:action", handleAction);

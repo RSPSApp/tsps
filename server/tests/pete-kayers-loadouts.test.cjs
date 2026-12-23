@@ -329,3 +329,57 @@ test("what is over its limit isn't handed out: the later ones, counting what is 
   assert.equal(all(f, EXPERT).filter((item) => item === id("br_shark")).length, MOST_SHARKS + 1, "the menu takes it, and marks it");
   assert.equal(Loadouts.kit(f.p, "expert").inventory.filter(([, item]) => item === id("br_shark")).length, MOST_SHARKS);
 });
+
+test("a saved slot the list no longer has, or no longer lets be worn, is empty", async (t) => {
+  const f = opened(t, 2);
+  await press(f, component(COMBO, "inventory"), 5);
+  await press(f, component(EXPERT, "inventory"), 5);
+  const saved = f.p.getAttribute(Loadouts._test.SAVED);
+  saved.combo.inventory[0] = 77;
+  saved.expert.worn[wornSlots.hat] = value(EXPERT, "br_shark");
+  await press(f, component(COMBO, "menu"), value(COMBO, "br_shark"));
+  assert.equal(Number(carried(f, COMBO, 0)), id("br_shark"), "the first free slot, as the client has it");
+  assert.equal(Loadouts.kit(f.p, "expert").worn.some(([slot]) => slot === wornSlots.hat), false);
+});
+
+test("a stage begun again draws an open menu again, for a click the server dropped at 0 hitpoints", async (t) => {
+  const f = opened(t, 2);
+  Session.start(f.p, Common.row(Combo.NAME), Combo.begin);
+  const session = Session.sessionOf(f.p);
+  const name = "pvptut_loadout_" + COMBO.letter + "_inv_00";
+  const drawn = [];
+  const sendVarbit = f.sender.sendVarbit;
+  f.sender.sendVarbit = function (varbitId, ...rest) {
+    drawn.push(varbitId);
+    return sendVarbit.call(this, varbitId, ...rest);
+  };
+  const beginAgain = () => {
+    drawn.length = 0;
+    session.fallen = true;
+    session.process(session);
+    return drawn.includes(D().getVarbitId(name));
+  };
+  f.sender.sendInterfaceRemoval();
+  assert.equal(beginAgain(), false, "closed");
+  Loadouts.open(f.p, 2);
+  assert.equal(beginAgain(), true);
+});
+
+test("a click elsewhere never has the menu's components looked up", async (t) => {
+  const f = opened(t);
+  const lookUp = D().getComponentId;
+  let lookedUp = 0;
+  t.after(() => { D().getComponentId = lookUp; });
+  D().getComponentId = function (name) {
+    if (String(name).startsWith("pvp_tut_2026_setup_interface")) lookedUp++;
+    return lookUp.apply(this, arguments);
+  };
+  await press(f, (541 << 16) | 9, -1);
+  await dragOnto(f, INVENTORY << 16, 0, INVENTORY << 16, 1);
+  await dragOnto(f, INVENTORY << 16, 0, INVENTORY << 16, 1);
+  assert.ok(lookedUp <= 45, `${lookedUp} look-ups`);
+  const once = lookedUp;
+  await press(f, (541 << 16) | 9, -1);
+  await dragOnto(f, INVENTORY << 16, 0, INVENTORY << 16, 1);
+  assert.equal(lookedUp, once);
+});

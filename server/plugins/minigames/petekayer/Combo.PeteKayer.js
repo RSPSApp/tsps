@@ -229,6 +229,7 @@ function startOver(session) {
   player.getCombat().getHitQueue().clear();
   player.moveTo(session.area.at(data.arena.player));
   recover(session);
+  Loadouts.redraw(player);
   setScore(session, 0);
   const { again, againMessage } = stageOf(session) ?? {};
   if (againMessage) player.sendMessage(againMessage);

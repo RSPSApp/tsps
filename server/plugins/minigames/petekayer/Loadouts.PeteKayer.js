@@ -5,7 +5,6 @@
  * with the same load-out, so the rules here are its own: pvptut_loadout_menuop, _insert and _rearrange.
  */
 const Common = require("./Common.PeteKayer");
-const { examineItem } = require("../../../src/main/typescript/elvarg/game/content/ExaminePrice");
 
 const { data } = Common;
 const { loadouts } = data;
@@ -62,7 +61,19 @@ function original(tab) {
   return withinLimits(tab, loadout);
 }
 
-const loadoutOf = (player, tab) => player.getAttribute(SAVED)?.[tab.name] ?? original(tab);
+/** A saved load-out, without what the cache's list no longer has or no longer lets be worn there: the client draws those slots empty. */
+function known(tab, { worn, inventory, spellbook }) {
+  return {
+    worn: Object.fromEntries(Object.entries(worn).map(([slot, value]) => [slot, fits(tab, value, Number(slot)) ? value : 0])),
+    inventory: inventory.map((value) => (itemOf(tab, value) > 0 ? value : 0)),
+    spellbook,
+  };
+}
+
+function loadoutOf(player, tab) {
+  const saved = player.getAttribute(SAVED)?.[tab.name];
+  return saved ? known(tab, saved) : original(tab);
+}
 
 function send(player, tab, loadout) {
   const prefix = `pvptut_loadout_${tab.letter}`;
@@ -89,13 +100,15 @@ function open(player, index = 0) {
   }
 }
 
-/** The tab and part of the menu a component is, or null: { tab, part }, and the slot it is for if it is worn. */
+let parts;
+/** The tab and part of the menu a component is, or undefined: { tab, part }, and the slot it is for if it is worn. */
 function partOf(uid) {
-  for (const tab of tabs) {
-    for (const part of ["inventory", "menu", "trash", "spellbook_menu"]) if (component(tab, part) === uid) return { tab, part };
-    for (const slot of Object.values(wornSlots)) if (component(tab, `slot${slot}`) === uid) return { tab, part: "worn", slot };
-  }
-  return null;
+  // Kept: looking a component up by name goes through all of them.
+  parts ??= new Map(tabs.flatMap((tab) => [
+    ...["inventory", "menu", "trash", "spellbook_menu"].map((part) => [component(tab, part), { tab, part }]),
+    ...Object.values(wornSlots).map((slot) => [component(tab, `slot${slot}`), { tab, part: "worn", slot }]),
+  ]));
+  return parts.get(uid);
 }
 
 function change(player, tab, edit) {
@@ -122,7 +135,7 @@ function click({ player, buttonId, slot, opId }) {
   if (opId === EXAMINE) {
     const { inventory, worn } = loadoutOf(player, tab);
     const id = itemOf(tab, part === "menu" ? slot : part === "worn" ? worn[where.slot] : inventory[slot]);
-    if (id > 0) examineItem(player, id, 1);
+    if (id > 0) Common.core.examineItem(player, id, 1);
   } else if (part === "menu") {
     if (itemOf(tab, slot) > 0) change(player, tab, (loadout) => add(loadout, slot, 0));
   } else if (part === "spellbook_menu") {
@@ -145,6 +158,8 @@ function discard(player, tab, { worn, carried }) {
 /** From the list, onto a slot; or from one slot to another or the bin. Things stay within their tab. */
 function drag(event) {
   const { player, packet } = event;
+  // Every click on any widget comes by here.
+  if (packet.type !== "widget_drag") return;
   const from = partOf(packet.sourceWidgetId);
   if (!from) return;
   event.handled = true;
@@ -183,6 +198,11 @@ function swap(tab, loadout, from, to) {
   loadout[from.half][from.slot] = there;
 }
 
+/** Draws an open menu again. The server drops a click made at 0 hitpoints, but the client has acted on it by then. */
+function redraw(player) {
+  if (isOpen(player)) for (const tab of tabs) send(player, tab, loadoutOf(player, tab));
+}
+
 /** What a challenge hands out: { worn, inventory }, each a list of [slot, item id]. */
 function kit(player, name) {
   const tab = tabNamed(name);
@@ -204,4 +224,4 @@ function attachLoadouts(api) {
   api.onCustomEvent("player:widget-action", drag);
 }
 
-module.exports = { COMBO, attachLoadouts, open, kit, offered, _test: { SAVED, tabs, component, menuId, loadoutOf, original } };
+module.exports = { COMBO, attachLoadouts, open, redraw, kit, offered, _test: { SAVED, tabs, component, menuId, loadoutOf, original } };

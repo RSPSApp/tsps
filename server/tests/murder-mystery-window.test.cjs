@@ -158,3 +158,25 @@ test("a walk click on the way opens no box", async (t) => {
   tick(f, 10);
   assert.deepEqual([boxTicks(f), at(f)], [[], [2748, 3571]]);
 });
+
+test("a tablet or an Ectophial: ignored on the tick the delayed box is due, and otherwise away with no box up", async (t) => {
+  const { VARROCK_TELEPORT, ECTOPHIAL } = core.ItemIdentifiers;
+  for (const [itemId, option] of [[VARROCK_TELEPORT, "Break"], [ECTOPHIAL, "Empty"]]) {
+    for (let wait = 1; wait <= 4; wait++) {
+      const f = actor(t, [2748, 3574]);
+      f.player.getInventory().add(new core.Item(itemId, 1), true);
+      await click(f);
+      tick(f, wait);
+      const due = at(f).join() === BESIDE.join() && f.tick === f.lastStep + 1;
+      const slot = f.player.getInventory().getSlotForItemId(itemId);
+      await f.connection.dispatch([{ type: "inventory_action", widgetId: 149 << 16, slot, itemId, option }]);
+      tick(f, 12);
+      const [x, y] = at(f);
+      const away = Math.abs(x - BESIDE[0]) + Math.abs(y - BESIDE[1]) > 100;
+      const held = f.player.getInventory().getAmount(itemId);
+      const what = `${option} after ${wait}`;
+      assert.deepEqual([away, h.shown(f)?.text ?? null, f.player.getAttribute(EVIDENCE)], due ? [false, BOX, 0] : [true, null, 0], what);
+      if (due) assert.equal(held, 1, `${what}: not used up`);
+    }
+  }
+});

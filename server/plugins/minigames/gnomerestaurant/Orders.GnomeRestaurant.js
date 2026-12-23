@@ -100,9 +100,7 @@ function creditsOf(player) {
 
 /** One token at a time, whether it is carried or banked (Wiki: "only one reward token at a time"). */
 function ownsToken(player) {
-  if (player.getInventory().contains(TOKEN_ID)) return true;
-  const banks = player.getBanks?.() ?? (player.getBank ? [player.getBank()] : []);
-  return banks.some((bank) => bank?.contains?.(TOKEN_ID));
+  return core.Bank.owns(player, TOKEN_ID);
 }
 
 /** How many food items the token holds: one per 12 credits, at most ten. */

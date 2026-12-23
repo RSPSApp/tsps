@@ -626,14 +626,13 @@ Refusals, each with sound 2277:
   - Varbit 19134 isn't driven, so the loc's first op stays Open (no Deposit-held).
   - Guessed rather than captured:
     - the loc's "Deposit-all" (taken to mean everything storable);
-    - the full-hold message ("Your cargo hold is full.");
     - a tool you haven't stored (nothing happens);
     - diving gear needing both parts to be stored.
   - The wiki's bounty items aren't listed, since no item name matched.
 - **Shipyard:**
   - The shown boat, and the owner while aboard it, are shown only to the owner. Other players in the shipyard see neither.
   - "Shipwright assistance" (paying to build without the Construction level) isn't built yet.
-  - Facilities are built, removed and replaced there. At sea the cargo hold, salvaging hooks and station, wind and gale catchers, cannons, range, anchor and crystal extractor work, and the inoculation station and eternal brazier keep their hazards off (docs/sailing.md); the chum stations, nets, fathom stone and bosun's workbench are only placed.
+  - Facilities are built, removed and replaced there. At sea the cargo hold, salvaging hooks and station, wind and gale catchers, cannons, trawling nets, chum stations, range, anchor and crystal extractor work, the fathom stone and pearl locate shoals (docs/deep-sea-trawling.md), and the inoculation station and eternal brazier keep their hazards off (docs/sailing.md); the bosun's workbench is only placed.
   - Guessed rather than captured for facilities:
     - "Replace it." opens the hotspot's options, and building over a facility replaces it without a refund;
     - a hotspot's Build and a facility's Modify do nothing away from the shipyard;

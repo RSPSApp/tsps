@@ -150,7 +150,7 @@ export class WorldEntitySync {
     }
 
     /** Boats near the player's root tile, nearest first, with the one they're on always shown. */
-    private static boatsInView(player: Player): Boat[] {
+    public static boatsInView(player: Player): Boat[] {
         const root = BoatManager.rootLocation(player);
         const aboard = BoatManager.getBoatAboard(player);
         const distance = (boat: Boat) =>
@@ -194,12 +194,17 @@ export class WorldEntitySync {
         );
     }
 
+    /** The deck locs a client that has just been sent the deck scene still needs, as they are now. */
     private static encodeDeckLocs(boat: Boat): Buffer[] {
-        // A static ship's template already draws its own locs; only its explicit dynamic
-        // additions/overrides are sent. Player boats send their full deck loc set.
         const spec = BoatManager.getSpec(boat)!;
-        const locs = boat.static ? spec.syncLocs ?? [] : spec.locs;
-        return locs.map((loc) => WorldEntitySync.encodeDeckLoc(boat, loc));
+        if (!boat.static) return spec.locs.map((loc) => WorldEntitySync.encodeDeckLoc(boat, loc));
+        // A static ship's template already draws its own locs; only its explicit dynamic
+        // additions/overrides are sent, and the tiles changed since it spawned.
+        const slot = (loc: BoatDeckLoc) => `${loc.level},${loc.x},${loc.y},${loc.shape}`;
+        const sent = new Map<string, BoatDeckLoc>();
+        for (const loc of [...spec.syncLocs ?? [], ...BoatManager.deckLocChanges(boat).changes]) sent.set(slot(loc), loc);
+        for (const loc of spec.locs) if (sent.has(slot(loc))) sent.set(slot(loc), loc);
+        return Array.from(sent.values(), (loc) => WorldEntitySync.encodeDeckLoc(boat, loc));
     }
 
     private static encodeDeckLoc(boat: Boat, loc: BoatDeckLoc): Buffer {

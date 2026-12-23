@@ -6,8 +6,9 @@
  * - a raw haddock, yellowfin or marlin can also give a Herblore secondary, on its Wiki success chart (50 at level 1
  *   to 255 at 99), and a squid a squid beak. That item takes the fish's place, so with a full pack the offcuts drop
  *   (Wiki: Squid beak).
- * The fish are in cooking.json ("fishOffcuts"). The animation is the cache's knife cut for barbarian fish: in rsprox
- * recording 3944 (ticks 125-170) a player plays it every 3 ticks, though what they cut cannot be seen. No line or
+ * The fish are in cooking.json ("fishOffcuts"). The animation is inferred: players seen cutting raw fish make two
+ * strokes in 1.8 seconds (videos QWWRnVCkE3Q, 22 May 2026, 1072 s, and _sWbT4kc-DU, 12 May 2026, 223 s), as
+ * human_cut_food does in its 91 client cycles, while the cache's knife cut for barbarian fish has three. No line or
  * sound is known, so none is sent. Stopping works as for leaping fish.
  */
 const { scheduledTicks } = require("../SkillActions");
@@ -16,11 +17,13 @@ const DATA = require("../data/cooking.json").fishOffcuts;
 
 /** The game tick from which the player can cut their next raw fish. */
 const NEXT_CUT_TICK_ATTRIBUTE = "cooking:raw-fish-next-cut-tick";
-const CUT_ANIMATION = "brut_human_knifeuse";
+const CUT_ANIMATION = "human_cut_food";
 
 let fishById = null;
 
+/** Every raw fish that can be cut, by its item ({ fishId, offcutsId, extra }); none before Common's init. */
 function fishTable() {
+  if (!Common.core) return new Map();
   if (fishById) return fishById;
   const obj = (name) => Common.gameval("obj", name);
   fishById = new Map(DATA.kinds.flatMap(({ offcuts, fish }) => fish.map((name) => {
@@ -48,21 +51,28 @@ function extraChance(extra, level) {
   return extra.oneIn ? 1 / extra.oneIn : Common.successChance(extra.chart[0], extra.chart[1], level);
 }
 
+/** Turns `count` of a fish the player carries into offcuts and XP; one roll for the extra item pays for them all. */
+function cutUp(player, fish, count) {
+  const { Item, Skill } = Common.core;
+  const inventory = player.getInventory();
+  inventory.deleteNumber(fish.fishId, count);
+  if (fish.extra && Math.random() < extraChance(fish.extra, Common.level(player))) {
+    inventory.forceAdd(player, new Item(fish.extra.itemId, fish.extra.amount * count));
+  }
+  inventory.forceAdd(player, new Item(fish.offcutsId, count));
+  const xp = DATA.xp * count;
+  Common.addXp(player, xp);
+  Common.api.emitCustomEvent("skills:produced", {
+    player, skill: Skill.COOKING, itemId: fish.offcutsId, amount: count, xp, kind: "fish-offcuts",
+  });
+}
+
 /** Cuts one fish; false once there is no such fish or no knife. */
 function cutOne(player, fish) {
-  const { Animation, Item, Skill } = Common.core;
   const inventory = player.getInventory();
   if (!inventory.contains(fish.fishId) || ![...knives()].some((id) => inventory.contains(id))) return false;
-  player.performAnimation(new Animation(Common.gameval("seq", CUT_ANIMATION)));
-  inventory.deleteNumber(fish.fishId, 1);
-  if (fish.extra && Math.random() < extraChance(fish.extra, Common.level(player))) {
-    inventory.forceAdd(player, new Item(fish.extra.itemId, fish.extra.amount));
-  }
-  inventory.forceAdd(player, new Item(fish.offcutsId, 1));
-  Common.addXp(player, DATA.xp);
-  Common.api.emitCustomEvent("skills:produced", {
-    player, skill: Skill.COOKING, itemId: fish.offcutsId, amount: 1, xp: DATA.xp, kind: "fish-offcuts",
-  });
+  player.performAnimation(new Common.core.Animation(Common.gameval("seq", CUT_ANIMATION)));
+  cutUp(player, fish, 1);
   return true;
 }
 
@@ -85,4 +95,4 @@ function useKnife(event) {
 
 module.exports = Object.assign(function attachRawFish(api) {
   api.onItemOnItem(useKnife, { noted: false });
-}, { _test: { fishTable, extraChance } });
+}, { fishTable, cutUp, _test: { fishTable, extraChance } });

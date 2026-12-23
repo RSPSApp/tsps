@@ -124,6 +124,5 @@ The tutorial's doors and gates never stay open.
 
 - **The display name screen** before the character design.
 - **The returning player's option defaults:** not recorded.
-- **The poll booth's ballot interface** (928). The booth's three boxes are shown.
 - **Music unlocks** on arrival in Lumbridge.
 - **The quest completion scroll** (`questscroll` 153).

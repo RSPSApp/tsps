@@ -7739,7 +7739,8 @@
             "Main 3b61a15a8 (6 November 2026): #2399 Use the native OSRS quest list and repair quest state publication; #2611 Stop quests dead-ending on a full inventory or a lost item. Existing completion credit and documented limitations are retained unless explicitly updated below.",
             "2026-11-23, issue #6596: Shout-to reaches Nickolaus across the cave chasm from the entrance ledge. The quest's authored nest anchor now matches cave spawn 2023 at (2006, 4959, 3), whose cache transform is Shout-to 1484 at native phase 15. The base eight-tile reach compensates for Nickolaus wandering within his five-tile nest radius (at most thirteen tiles), while farther entrance-side clicks still approach normally; other NPC reach is unchanged. Verified by server/tests/eagles-peak-eagle.test.cjs: native NPC/menu input, owned and default-wandering cache-parent actors (300 World ticks and all observed nest tiles), help-choice progression, repeat/disguise branches and negative route/plane/distance controls. Existing task statuses retained; no rendered client, whole-quest replay or retail timing claim.",
             "2026-11-28, issue #6943: the climbs to the Eagles' Peak and Rellekka eyries face the mountain both ways; the kebbit walks back in view; Walk-past keeps the sidestep walk; the ferret lesson crouches the player, walks them to the trap along the recorded route and keeps the ferret facing it. Verified by server/tests/eagles-peak-capture.test.cjs and headless web-client recordings; the climb up is public RSProx capture 2821, the climb down and the lesson's walk are local captures cited in the PR review (docs/quests/eagles-peak/README.md). Not checked in RuneLite; the crouch has no recording. Open: the reported gold room bird vanishing before its flight (the server's removal tick matches the recordings, unchanged), the kebbit knockback distance, the desert boulder push and the big eyrie exits' line need a recording. Existing task statuses retained.",
-            "2026-12-22, public RSProx recordings: a feather put in the eagle door says \"...indentations in the engraving.\", as live does, not the Wiki's \"engravings\" (rsprox.com d9ad5cd6 t7467, c0a13f5c t18382, 2a5cc979 t2299, 6df563b3 t755; normal worlds, revisions 242-243). Verified by server/tests/eagles-peak-capture.test.cjs. No client ran. Existing task statuses retained."
+            "2026-12-22, public RSProx recordings: a feather put in the eagle door says \"...indentations in the engraving.\", as live does, not the Wiki's \"engravings\" (rsprox.com d9ad5cd6 t7467, c0a13f5c t18382, 2a5cc979 t2299, 6df563b3 t755; normal worlds, revisions 242-243). Verified by server/tests/eagles-peak-capture.test.cjs. No client ran. Existing task statuses retained.",
+            "2026-12-22, public RSProx recordings: the silver room's kebbit wanders once it is out, turns to the player and stands from \"The kebbit stares at you.\" on (not from \"Hey, give me that!\"), and flees with its line, the feather a tick after its last step (rsprox.com d9ad5cd6 t6773-6822, c0a13f5c t17742-17770, 2a5cc979 t1654-1676, 6df563b3 t81-113, ca4bb6bb t10904-10949, 19639f2a t9533-9569; normal worlds, revisions 242-243). The wander radius of 3 is inferred from the furthest recorded tile. That it starts a new walk while \"Hey, give me that!\" is open is inferred. \"Try something else.\" ends a fight with it: it turns away the next tick, wanders and does not attack again (rsprox 243/930060 t1273-1285, as read by the reviewer of #9396). Ours: the same after Escape or walking away; attacked after the stare began, it fights again. Killed as it flees it drops one feather, not two. Verified by server/tests/eagles-peak-capture.test.cjs. No client ran. Existing task statuses retained."
           ],
           "taskDetails": [
             {
@@ -9889,7 +9890,8 @@
             "Transcript page is \"Monk's Friend\"; the tree/blanket are object/item interactions.",
             "Confirm the exact reward and any Woodcutting level on the wiki before asserting a number.",
             "2026-11-24, main 74609edfe: The ladder spawns on its recorded tile and rotation (https://github.com/RSPSApp/tsps/pull/4604). Verified by server/tests/qh728-q074.test.cjs. Existing task statuses are unchanged.",
-            "2026-12-22: The stages and hand-overs come at the line of each conversation where live has them, and Cedric gulps as his next line shows (six public rsprox.com recordings, docs/quests/monks-friend/README.md). Verified by server/tests/monks-friend-hand-overs.test.cjs. Existing task statuses are unchanged."
+            "2026-12-22: The stages and hand-overs come at the line of each conversation where live has them, and Cedric gulps as his next line shows (six public rsprox.com recordings, docs/quests/monks-friend/README.md). Verified by server/tests/monks-friend-hand-overs.test.cjs. Existing task statuses are unchanged.",
+            "2026-12-22: Both ladders of the thieves' cave play the climb animation (828) and move the player a tick later, two ticks after the last step when walked up to (six public rsprox.com recordings, docs/quests/monks-friend/README.md). Verified by server/tests/monks-friend-ladders.test.cjs. Existing task statuses are unchanged."
           ],
           "taskDetails": [
             {
@@ -11190,6 +11192,10 @@
           "wiki": "https://oldschool.runescape.wiki/w/Rag_and_Bone_Man_I",
           "implementedIn": [
             "server/plugins/quests/quests/RagAndBoneManI.Quest.js",
+            "server/plugins/quests/ragandboneman/Common.RagAndBoneMan.js",
+            "server/plugins/quests/ragandboneman/Talk.RagAndBoneMan.js",
+            "server/plugins/quests/ragandboneman/Vinegar.RagAndBoneMan.js",
+            "server/plugins/quests/ragandboneman/Journal.RagAndBoneMan.js",
             "server/plugins/quests/QuestRuntime.js"
           ],
           "devNotes": [
@@ -11199,7 +11205,8 @@
             "Rag and Bone Man II is a separate follow-up quest; do not fold it in.",
             "Main 82657e165: #1620 the quest bones drop only during the quest.",
             "Main 3e9ee2d67 (11 November 2026) changes touching recorded implementation: #4133 Keep the minimap steady when the pot-boiler changes.",
-            "2026-12-19 (#8584): the update of 18 November 2026 replaced the pot-boiler with a fire, so bones in vinegar are now cleaned on any fire or range, every potted bone one by one from one use (Wiki). Pace and animation are ordinary cooking's, unsourced. Verified by server/tests/qh728-q091.test.cjs; not checked in a client."
+            "2026-12-19 (#8584): the update of 18 November 2026 replaced the pot-boiler with a fire, so bones in vinegar are now cleaned on any fire or range, every potted bone one by one from one use (Wiki). Pace and animation are ordinary cooking's, unsourced. Verified by server/tests/qh728-q091.test.cjs; not checked in a client.",
+            "2026-12-22 (#8584): conversations, chat animations, vinegar, polishing, hand-ins, journal and client variables follow a revision 243 recording of the whole quest; empty jugs and pots come back, and the scroll leads on to the second quest. Verified by server/tests/rag-and-bone-man.test.cjs and docs/quests/rag-and-bone-man-i/README.md, which lists what no recording shows. Not checked in a client. Task statuses unchanged."
           ],
           "taskDetails": [
             {
@@ -11285,52 +11292,104 @@
               "needed": true,
               "targetMode": "normal",
               "steps": [
-                "Record a qualifying normal-world RSProx capture exercising Rag and Bone Man I core flows, refusal/failure states, and logout/recovery edge cases."
+                "Record Rag and Bone Man I paths the local recording did not take: The answer to \"Could you remind me how to polish bones?\", partial hand-ins and Fortunato before and after the quest."
               ]
             },
             "aspects": [
               {
                 "id": "register-quest-state-and-requirements",
                 "name": "Register quest state and requirements",
-                "state": "unverified",
+                "state": "rsprox-partial",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "rsprox": [],
+                "rsprox": [
+                  {
+                    "id": "unnumbered-local:rag-and-bone-man-i-rev243",
+                    "visibility": "local",
+                    "revision": 243,
+                    "captureDate": "2026-12-22",
+                    "worldActivity": "normal world 337",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Start on Yes and varp 714 through 1, 2, 3 and 4, with the talk varbits (I t292-t1451)."
+                    ],
+                    "excerptRef": "docs/quests/rag-and-bone-man-i/README.md"
+                  }
+                ],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+                  "The refusal and the first menus were recorded; a logout partway was not."
                 ]
               },
               {
                 "id": "implement-dialogue-branches",
                 "name": "Implement dialogue branches",
-                "state": "unverified",
+                "state": "rsprox-partial",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "rsprox": [],
+                "rsprox": [
+                  {
+                    "id": "unnumbered-local:rag-and-bone-man-i-rev243",
+                    "visibility": "local",
+                    "revision": 243,
+                    "captureDate": "2026-12-22",
+                    "worldActivity": "normal world 337",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The opening talk, refusal, start, hints, unclean bones, completion and Fortunato (I t219-t1483)."
+                    ],
+                    "excerptRef": "docs/quests/rag-and-bone-man-i/README.md"
+                  }
+                ],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+                  "The answer to \"Could you remind me how to polish bones?\", partial hand-ins and Fortunato before and after the quest."
                 ]
               },
               {
                 "id": "implement-objectives-and-world-interactions",
                 "name": "Implement objectives and world interactions",
-                "state": "unverified",
+                "state": "rsprox-partial",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "rsprox": [],
+                "rsprox": [
+                  {
+                    "id": "unnumbered-local:rag-and-bone-man-i-rev243",
+                    "visibility": "local",
+                    "revision": 243,
+                    "captureDate": "2026-12-22",
+                    "worldActivity": "normal world 337",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Pouring, adding and polishing with their messages, sounds and ticks (I t885-t1340; II t5279-t5476)."
+                    ],
+                    "excerptRef": "docs/quests/rag-and-bone-man-i/README.md"
+                  }
+                ],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+                  "Polishing on a range, a full inventory while polishing, and a potted bone's Empty option (not implemented)."
                 ]
               },
               {
                 "id": "implement-journal-rewards-and-completion",
                 "name": "Implement journal, rewards and completion",
-                "state": "unverified",
+                "state": "rsprox-partial",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "rsprox": [],
+                "rsprox": [
+                  {
+                    "id": "unnumbered-local:rag-and-bone-man-i-rev243",
+                    "visibility": "local",
+                    "revision": 243,
+                    "captureDate": "2026-12-22",
+                    "worldActivity": "normal world 337",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The journal in progress, the scroll, the rewards and the hand-over to the second quest (I t1236-t1455)."
+                    ],
+                    "excerptRef": "docs/quests/rag-and-bone-man-i/README.md"
+                  }
+                ],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+                  "The finished journal and the first quest's Wish-list layout."
                 ]
               }
             ]
@@ -13184,7 +13243,8 @@
             "2026-12-05, branch feat/quest-animal-magnetism: reworked against the user's whole-quest RSProx capture AnimalMagnetism (rev 243). Player-visible: the quest start prompt; every conversation with live's chatheads, chat animations, menus and stage timing; Malcolm's chicken chase as an instanced cutscene (issue https://github.com/RSPSApp/tsps/issues/3300 item 1); the research notes' switches hide and show their scribbles and translate on the recorded six (item 4); hammer, tree, container and destroy feedback; live journal pages. Units in server/plugins/quests/animalmagnetism/, dialogue corrections in osrsreboxed-db capture-sources.json. Verified by server/tests/animal-magnetism-capture.test.cjs and docs/quests/animal-magnetism/README.md. Limitations: twig chance per chop and journal pages for stages 200-240 are ours; Commune on Ava's devices is not covered. All tasks were already done; no status change.",
             "2026-12-22, branch fix/animal-magnetism-rsprox-parity: Malcolm's chicken chase checked against six rsprox.com recordings (revision 243, normal worlds). The player comes back to the tile the chase began from instead of one fixed tile, after a logout, a death or a server stop too, and the killed cow plays its death animation (5851). Every other recorded walk, turn, animation, graphic and sound of the chase already matched. Verified by server/tests/animal-magnetism-capture.test.cjs. Existing task statuses unchanged.",
             "2026-12-22, branch fix/animal-magnetism-scroll-rsprox-parity: the completion scroll shows Ava's accumulator at the recorded size and place whichever device is handed out, as four rsprox.com recordings (revision 243, normal worlds) have it; one of them hands out the attractor. Verified by server/tests/animal-magnetism-capture.test.cjs. Existing task statuses unchanged.",
-            "2026-12-22, branch fix/animal-magnetism-chat-rsprox-parity: Alice's first talk about the chickens and the player's Necrovarus line to the crone carry the chat animations rsprox.com recordings (revision 243, normal worlds; four for Alice, two for the crone) send. Verified by server/tests/animal-magnetism-capture.test.cjs. Existing task statuses unchanged."
+            "2026-12-22, branch fix/animal-magnetism-chat-rsprox-parity: Alice's first talk about the chickens and the player's Necrovarus line to the crone carry the chat animations rsprox.com recordings (revision 243, normal worlds; four for Alice, two for the crone) send. Verified by server/tests/animal-magnetism-capture.test.cjs. Existing task statuses unchanged.",
+            "2026-12-22, branch fix/animal-magnetism-crone-rsprox-parity: after Ghosts Ahoy the Old crone asks whether the player is there about Necrovarus or the farmers before this quest's talks, as two rsprox.com recordings (revision 243, normal worlds) have it at stages 70 and 73; at stage 76 the menu is inferred. Verified by server/tests/animal-magnetism-capture.test.cjs. Existing task statuses unchanged."
           ],
           "taskDetails": [
             {
@@ -22181,7 +22241,8 @@
             "Ported in server/plugins/quests/quests/SeaSlug.Quest.js (transcript-driven variant selection, conditions and hand-ins); see the file header for documented gaps.",
             "The 'Sea Slug' page in npc-dialogues.json carries 30 variants ('starting-off'); source ids/slugs from npc-dialogue-index.json.",
             "The Fishing Platform area and the damp-sticks/glass torch chain are new world content; reuse the Picket/Pickable object patterns.",
-            "Main 3e9ee2d67 (11 November 2026) changes touching recorded implementation: #4163 Sea Slug: align the quest with the revision 242 capture (issue 4117)."
+            "Main 3e9ee2d67 (11 November 2026) changes touching recorded implementation: #4163 Sea Slug: align the quest with the revision 242 capture (issue 4117).",
+            "2026-12-22, branch fix/sea-slug-stages-rsprox-parity: the quest starts, with live's start message, once \"Ok, I'll go and see if they're ok.\" is continued, and Kennith's three talks move the quest once their last line is continued, not when they open, from rsprox.com recordings of the quest (revisions 241 to 243, normal worlds). Verified by server/tests/sea-slug-stages.test.cjs. Existing task statuses unchanged."
           ],
           "taskDetails": [
             {
@@ -22685,6 +22746,7 @@
             "Remaining parity: no world object hot-swapping (rope on the fissure, opened doors) and no raft/waterfall/cave-in cinematic - the waterfall exit and Bervirius crawl teleport straight to the next tile; Shilo's roaming undead and Rashiliyia's timed summon are only spawned by the transcript's own action markers; the locating crystal's leading \"missing\" export step aborts that transcript, so its glow tiers are sent directly and the always-draw option is not offered; reading the scrolls/notes plays their messages but the nested reference pages are not opened; Trufitus is shared with Jungle Potion, so once this quest has started the plugin plays his Shilo variant itself from a Talk-to interaction instead of relying on selector registration order; the requirements condition only checks combat level.",
             "2026-12-22, branch fix/shilo-village-messages-rsprox-parity: the spade used on the mound of earth digs it as soon as the quest has started, without a search or a sound, two ticks after a walk there, with BUSY set and cleared on the recorded ticks (the spade's own Dig option is unchanged: no public recording), and Nazastarool's curse is split over its two chat lines as live splits it; normal-world recordings on rsprox.com, rev 243 be4024c7, 59a6ff70, c01f812a, 961aabd8, 0854cee5 and rev 242 491323d8. Verified by server/tests/shilo-village-ahzarhoon.test.cjs, server/tests/shilo-village-rashiliyia.test.cjs. Existing task statuses are unchanged.",
             "PR #417 (78214015): the quest audit (#410) replayed all 73 ported quests; systemic fixes (ground-items.json loaded, onNpcDeath killer, scoped dialogue/condition/object hooks, rev-241 object ids, completion scroll) make this one completable by normal play.",
+            "2026-12-22, branch fix/shilo-village-tomb-exit-rsprox-parity: the bone key on the exit of Rashiliyia's tomb plays its three lines two ticks apart, with the door's sound, before the player is outside, as four normal-world recordings on rsprox.com show (rev 243 be4024c7, 59a6ff70, 961aabd8; rev 242 491323d8); it was instant. Verified by server/tests/shilo-village-rashiliyia.test.cjs. Existing task statuses are unchanged.",
             "Main 3b61a15a8 (6 November 2026): #2554 Restore Shilo Village fissure progression and confirmation handling; #2592 Shilo Village scrolls and the way into Rashiliyia's tomb; #2651 Finish the Shilo Village followup: cart, gate, Mosol Rei, Yanni, drops, rocks, bridge. Existing completion credit and documented limitations are retained unless explicitly updated below.",
             "Main 3e9ee2d67 (11 November 2026) changes touching recorded implementation: #3375 Yanni Salika and the Biohazard courier refund pay only coins that fit.",
             "2026-12-22, branch fix/shilo-cart-rsprox-parity: a travel cart's Pay-fare (server/plugins/world/ShiloCart.plugin.js) shows the fare line and fades to black, lands the player two ticks later, then fades back in with its line, both lines as spam. Live holds the fade in until the client's map has loaded, mostly two ticks; this server is not told when the map has loaded, so it always waits two. In the 14 paid normal-world rides recorded (landing tick) the wait is 2 ticks in f673928b t2565, 02057ab8 t9253, face14df t3338, 189a3dd8 t3534, e7f12737 t353, 759e19c9 t1758, fc1f7ab9 t340 and 7f3bb30e t6185, 3 in 189a3dd8 t3981 and t4304 and e3c9417b t337 and t1952, and 5 in e20d3f86 t981 and rsprox 242/930036 t5876; the one recorded free ride (243/950004 t948) waited 1. All are Hajedy's cart; Vigroy's is taken to be the same. Verified by server/tests/shilo-cart.test.cjs. Existing task statuses are unchanged.",
@@ -22934,7 +22996,7 @@
                   }
                 ],
                 "uncovered": [
-                  "On main: bridge damage and fall XP, plaque anim 827 / box / 5 XP / Crafting 9 and post-quest checks (Wiki Strange looking stone), crafting and Agility XP, Nazastarool's fixed spawn tiles, and the instant tomb exit (missing timed lines, sound 2410 and busy varbit 12393) differ from live; logout mid-climbDown leaves stage 6 inside Ah Za Rhoon, and delayed bridge/Nazastarool callbacks do not check that the player stayed in the area.",
+                  "On main: bridge damage and fall XP, plaque anim 827 / box / 5 XP / Crafting 9 and post-quest checks (Wiki Strange looking stone), crafting and Agility XP, and Nazastarool's fixed spawn tiles differ from live; logout mid-climbDown leaves stage 6 inside Ah Za Rhoon, and delayed bridge/Nazastarool callbacks do not check that the player stayed in the area.",
                   "Smashed table, raft and waterfall exit; the loose rocks' and tomb rocks' failures; dropping the crystal, pommel or beads: no public recording.",
                   "Live keeps a dead form standing until its box; ours removes it at the death.",
                   "The number of Mosol Rei's undead, the mist's chance and the zombie gas's chance are our choice."
@@ -25502,7 +25564,8 @@
             "The mansion stairs are trapped: investigate (21 Thieving) before climbing or the player is teleported to the Ardougne Sewers.",
             "Main 3e9ee2d67 (11 November 2026) changes touching recorded implementation: #4044 Tribal Totem: fix Cromperty teleport, KURT door close and stair animation.",
             "2026-11-24, main 74609edfe: Wizard Cromperty's Talk-to offers the claim choice outside the quest (https://github.com/RSPSApp/tsps/pull/5553). Verified by server/tests/cromperty-essence.test.cjs. Existing task statuses are unchanged.",
-            "2026-11-30, branch fix/tribal-totem-capture-parity from main 648759f49: the quest follows a whole live run (RSProx 20261110T052324-57eba26, revision 242): block teleport cast and landing, walk-through mansion doors, front door locked from its own tile, message boxes, chest timing, reward scroll and chat-head animations. Verified by server/tests/qh728-q118.test.cjs and the headless playthrough in docs/quests/tribal-totem/README.md. Not checked on a rendered client. Open: the guide book and the journal are not from live; the Wiki says 21 Thieving is not needed to start. Existing task statuses are unchanged."
+            "2026-11-30, branch fix/tribal-totem-capture-parity from main 648759f49: the quest follows a whole live run (RSProx 20261110T052324-57eba26, revision 242): block teleport cast and landing, walk-through mansion doors, front door locked from its own tile, message boxes, chest timing, reward scroll and chat-head animations. Verified by server/tests/qh728-q118.test.cjs and the headless playthrough in docs/quests/tribal-totem/README.md. Not checked on a rendered client. Open: the guide book and the journal are not from live; the Wiki says 21 Thieving is not needed to start. Existing task statuses are unchanged.",
+            "2026-12-22, branch fix/tribal-totem-scroll-rsprox-parity: the completion scroll shows the totem at live's zoom (400), as seven rsprox.com recordings (revisions 242 and 243, normal worlds) have it. Verified by server/tests/tribal-totem-scroll.test.cjs. Existing task statuses are unchanged."
           ],
           "taskDetails": [
             {
@@ -30094,7 +30157,8 @@
             "2026-12-16 (server/plugins/quests/quests/GreatBrainRobbery.Quest.js): Brother Tranquility's Transport option answers. After the quest it carries the player between Mos Le'Harmless and Harmony Island, and his talk at Mos Le'Harmless offers Harmony instead of Mos Le'Harmless (rsprox 3030 and 3032). The zombie copies that stood beside him at Mos Le'Harmless, on Harmony and in the mill basement are gone, and his brainless body in the basement babbles instead of holding the quest's talks. Verified with native NPC packets in server/tests/brother-tranquility.test.cjs. No recording shows Transport on Harmony or before completion.",
             "2026-12-16 (server/plugins/quests/quests/GreatBrainRobbery.Quest.js): Brother Tranquility's trips no longer set the quest back to stage 7 when they are taken later, and at stages 1 and 5 and from stage 15 on he takes a player at Mos Le'Harmless back to Harmony Island. Verified at stages 1 and 5 to 18, at both places and by Talk-to and Transport, in server/tests/brother-tranquility.test.cjs.",
             "2026-12-16 (server/plugins/quests/quests/GreatBrainRobbery.Quest.js): a player sees one Dr Fenkenstrain in Harmony Island's mill basement. The world NPC (1955) shows him from varp 980 = 70 on, and the quest no longer spawns its own copy beside him. Verified with native packets in server/tests/brother-tranquility.test.cjs. Existing task statuses are unchanged.",
-            "2026-12-20 (#8318): the statue (22355, varbit 3401) and the underwater stairs (22370, varbit 3385) are the map's own multilocs instead of copies on other tiles, so Pull and Repair work where the map shows them, and the ladder at the tunnel's far end (22372) leads to the library and back (22164). Verified by server/tests/great-brain-robbery-map-objects.test.cjs; not checked in a client."
+            "2026-12-20 (#8318): the statue (22355, varbit 3401) and the underwater stairs (22370, varbit 3385) are the map's own multilocs instead of copies on other tiles, so Pull and Repair work where the map shows them, and the ladder at the tunnel's far end (22372) leads to the library and back (22164). Verified by server/tests/great-brain-robbery-map-objects.test.cjs; not checked in a client.",
+            "2026-12-22 (server/plugins/world/data/loc-swaps.json, server/plugins/quests/quests/GreatBrainRobbery.Quest.js): the locker with the fuse on the beached ship (22298 at 3791,2873) stays there for every player. The first player to open it used to take it off the map for everyone else until the server restarted. It now opens for everybody and shuts by itself 299 ticks later, and Close answers \"Nothing interesting happens.\", as recorded (rsprox 3032 ticks 6082-6386, revision 231, normal world). Verified with client messages and two players in server/tests/great-brain-robbery-map-objects.test.cjs. The recording was made after the quest, so Close during it has no source of its own."
           ],
           "taskDetails": [
             {
@@ -32332,6 +32396,10 @@
           "wiki": "https://oldschool.runescape.wiki/w/Rag_and_Bone_Man_II",
           "implementedIn": [
             "server/plugins/quests/quests/RagAndBoneManII.Quest.js",
+            "server/plugins/quests/ragandboneman/Common.RagAndBoneMan.js",
+            "server/plugins/quests/ragandboneman/Talk.RagAndBoneMan.js",
+            "server/plugins/quests/ragandboneman/Vinegar.RagAndBoneMan.js",
+            "server/plugins/quests/ragandboneman/Journal.RagAndBoneMan.js",
             "server/plugins/quests/QuestRuntime.js"
           ],
           "devNotes": [
@@ -32341,7 +32409,8 @@
             "registerQuest needs varpId, startedValue and completionValue; this slice carries no varp ids, so read the quest's VarPlayer from RuneLite VarPlayerID or the cache before calling it (never reuse another quest's varp).",
             "Main 3e9ee2d67 (11 November 2026) changes touching recorded implementation: #3283 Allow Rag and Bone Man II to start before later skill requirements.",
             "2026-11-24, main 74609edfe: The quest no longer needs Horror from the Deep to start (https://github.com/RSPSApp/tsps/pull/5008). Verified by server/tests/rag-bone-ii-start-native.test.cjs. Existing task statuses are unchanged.",
-            "2026-12-19 (#8584): the update of 18 November 2026 replaced the pot-boiler with a fire, so bones in vinegar are now cleaned on any fire or range, every potted bone one by one from one use (Wiki). Pace and animation are ordinary cooking's, unsourced. The bones' drop rate is still 1/4 in npc-drops.json (guaranteed since the update) and the finishing dialogue keeps its reward choice. Verified by server/tests/qh728-q092.test.cjs; not checked in a client."
+            "2026-12-19 (#8584): the update of 18 November 2026 replaced the pot-boiler with a fire, so bones in vinegar are now cleaned on any fire or range, every potted bone one by one from one use (Wiki). Pace and animation are ordinary cooking's, unsourced. The bones' drop rate is still 1/4 in npc-drops.json (guaranteed since the update) and the finishing dialogue keeps its reward choice. Verified by server/tests/qh728-q092.test.cjs; not checked in a client.",
+            "2026-12-22 (#8584): follows a revision 243 recording of the whole quest. The quest list now shows it as started and complete (varbit 16875), both rewards are given instead of a choice, and lost ones are replaced. Verified by server/tests/rag-and-bone-man.test.cjs, which replaces the two tests named above, and docs/quests/rag-and-bone-man-ii/README.md. Not checked in a client. Task statuses unchanged."
           ],
           "taskDetails": [
             {
@@ -32422,52 +32491,104 @@
               "needed": true,
               "targetMode": "normal",
               "steps": [
-                "Record a qualifying normal-world RSProx capture exercising Rag and Bone Man II core flows, refusal/failure states, and logout/recovery edge cases."
+                "Record Rag and Bone Man II paths the local recording did not take: The answer to \"Could you remind me how to polish bones?\"."
               ]
             },
             "aspects": [
               {
                 "id": "register-quest-state-and-requirements",
                 "name": "Register quest state and requirements",
-                "state": "unverified",
+                "state": "rsprox-partial",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "rsprox": [],
+                "rsprox": [
+                  {
+                    "id": "unnumbered-local:rag-and-bone-man-ii-rev243",
+                    "visibility": "local",
+                    "revision": 243,
+                    "captureDate": "2026-12-22",
+                    "worldActivity": "normal world 337",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The refusal, the start and varbit 16875 through 1 and 2, with varp 714 left at 4 (II t305-t5697)."
+                    ],
+                    "excerptRef": "docs/quests/rag-and-bone-man-ii/README.md"
+                  }
+                ],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+                  "A logout partway."
                 ]
               },
               {
                 "id": "implement-dialogue-branches",
                 "name": "Implement dialogue branches",
-                "state": "unverified",
+                "state": "rsprox-partial",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "rsprox": [],
+                "rsprox": [
+                  {
+                    "id": "unnumbered-local:rag-and-bone-man-ii-rev243",
+                    "visibility": "local",
+                    "revision": 243,
+                    "captureDate": "2026-12-22",
+                    "worldActivity": "normal world 337",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The offer, start, hand-ins, completion, lost-reward and third-quest answers (II t305-t5767)."
+                    ],
+                    "excerptRef": "docs/quests/rag-and-bone-man-ii/README.md"
+                  }
+                ],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+                  "The answer to \"Could you remind me how to polish bones?\"."
                 ]
               },
               {
                 "id": "implement-objectives-and-world-interactions",
                 "name": "Implement objectives and world interactions",
-                "state": "unverified",
+                "state": "rsprox-partial",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "rsprox": [],
+                "rsprox": [
+                  {
+                    "id": "unnumbered-local:rag-and-bone-man-ii-rev243",
+                    "visibility": "local",
+                    "revision": 243,
+                    "captureDate": "2026-12-22",
+                    "worldActivity": "normal world 337",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "All 27 bones added, polished and handed in, and the Wish-list (II t407-t5676)."
+                    ],
+                    "excerptRef": "docs/quests/rag-and-bone-man-ii/README.md"
+                  }
+                ],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+                  "Polishing on a range and a full inventory while polishing."
                 ]
               },
               {
                 "id": "implement-journal-rewards-and-completion",
                 "name": "Implement journal, rewards and completion",
-                "state": "unverified",
+                "state": "rsprox-partial",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "rsprox": [],
+                "rsprox": [
+                  {
+                    "id": "unnumbered-local:rag-and-bone-man-ii-rev243",
+                    "visibility": "local",
+                    "revision": 243,
+                    "captureDate": "2026-12-22",
+                    "worldActivity": "normal world 337",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The journal before and after the list, the scroll and both rewards (II t5697)."
+                    ],
+                    "excerptRef": "docs/quests/rag-and-bone-man-ii/README.md"
+                  }
+                ],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+                  "The finished journal; no free slot for the rewards."
                 ]
               }
             ]
@@ -43203,7 +43324,8 @@
             "Main 3e9ee2d67 (11 November 2026) changes touching recorded implementation: #3948 Hardcore Worlds: world type, Death's Office start, death choice, Escape crystal.",
             "2026-11-24, main 74609edfe: The Infinite Challenge is playable (https://github.com/RSPSApp/tsps/pull/5661); JalTok-Jad's attacks and Ket-Rak healers follow live timing and healers stay drawn off (https://github.com/RSPSApp/tsps/pull/6051, https://github.com/RSPSApp/tsps/pull/6074); deaths say \"You have been defeated!\" (https://github.com/RSPSApp/tsps/pull/5090) and dialogue fills the player's TzHaar name (https://github.com/RSPSApp/tsps/pull/5093). Verified by server/tests/tzhaar-ket-rak.test.cjs. All tasks stay done.",
             "2026-12-03, pr/pacts-tasks-17: the League-only Challenge (six Unbound JalTok-Jads with the Inferno waves, the fifth-death heal and 4-tick last Jad) for league characters. Verified by server/tests/tzhaar-ket-rak.test.cjs (https://github.com/RSPSApp/tsps/pull/7262). Recorded fixed wave tiles and six-tick death-to-wave delays from rsprox 237/1161 are modelled. Open: the prayer-disabling puddles.",
-            "2026-12-15, branch fix/pacts-ammo-regenerate: league characters reach the third challenge and beyond without an Inferno completion (Wiki TzHaar-Ket-Rak's Challenges: in Trailblazer Reloaded, Raging Echoes and Demonic Pacts \"completion of the Inferno was not required to access the third challenge and beyond\"), so the League-only Challenge is reachable after the sixth. Verified by server/tests/tzhaar-ket-rak.test.cjs and in game."
+            "2026-12-15, branch fix/pacts-ammo-regenerate: league characters reach the third challenge and beyond without an Inferno completion (Wiki TzHaar-Ket-Rak's Challenges: in Trailblazer Reloaded, Raging Echoes and Demonic Pacts \"completion of the Inferno was not required to access the third challenge and beyond\"), so the League-only Challenge is reachable after the sixth. Verified by server/tests/tzhaar-ket-rak.test.cjs and in game.",
+            "2026-12-22, fix/ket-rak-entry-rsprox-parity: the entry and the way out follow rsprox.net recordings 3886 and 3891 (revision 235, normal worlds, 15 entries): the player is held through 13 ticks after the pick instead of 6, the cleared fade overlay closes then, the minimap is off from 1 to 6 ticks, player_in_inferno is set in the arena, the menu and the entry make the player busy, Shuffle mode is silent until the Inferno track at 17, and a failure's lines come the tick after the player is outside. Verified by server/tests/tzhaar-ket-rak-entry.test.cjs. Task statuses unchanged."
           ],
           "taskDetails": [
             {
@@ -45830,7 +45952,8 @@
             "Main 3e9ee2d67 (11 November 2026) changes touching recorded implementation: #3231 fix: prescription goggles save the secondary ingredients of a potion.",
             "2026-11-24, main 74609edfe: The conveyor's empty hand-in box, filled-order sound and lab box lines follow captures (https://github.com/RSPSApp/tsps/pull/4827). Reward follow-ups delivered: the alchemist's amulet charges, brews extra doses and recovers (https://github.com/RSPSApp/tsps/pull/6007), the reagent pouch has Fill/Open/Check/Empty and its bank panel (https://github.com/RSPSApp/tsps/pull/5333), the outfit's Change swaps each piece's look (https://github.com/RSPSApp/tsps/pull/6320) and the Alchemist's signet chest opens with the Wiki's four loot stacks (https://github.com/RSPSApp/tsps/pull/6521). Documented in docs/mastering-mixology.md. Objectives and rewards remains in-progress: potion packs' Open, Herblore using the reagent pouch's contents and the potion storage bank section are still open. Existing task statuses are unchanged.",
             "2026-12-16, main 6cebc4bb8f: Objectives and rewards is now done. The gaps the 2026-11-24 note listed had shipped: the potion storage bank section on 2026-11-15 (https://github.com/RSPSApp/tsps/pull/5679), and the potion packs' Open and Herblore using an open reagent pouch's secondaries on 2026-12-08 (https://github.com/RSPSApp/tsps/pull/7510). A hand-in deletes the deposited potions before resin and Herblore XP are added once (Orders.Mixology.js); the reward shop checks inventory space before payment, refuses a full inventory and debits once per unit (Omnishop.plugin.js). Verified by server/tests/mastering-mixology.test.cjs (34/34) and herblore.test.cjs (89/89); on a local server, through the agent MCP, an Apprentice and an Expert pack each opened into noted 3-dose potions and used up one pack. Limitations: no test opens a potion pack, and the pack weights are the Wiki's Drop Rate Project estimates. Other task statuses are unchanged.",
-            "2026-12-17, fix/mixology-order-draws: Orders are drawn as live draws them. Each of the three orders is drawn on its own (the same potion can repeat), from the potions the current Herblore level allows, boosts included. Evidence: 14 rsprox recordings, 181 draws (58 repeat a potion, 53.7 expected; in 1107, 32 draws exceed the base level and none the shown level), and the HUD script 7063's \"You need level N Herblore for this order\". Verified by server/tests/mastering-mixology.test.cjs (36/36, the two new tests fail on the old code) and in game at base 62 boosted to 72 (25 hand-ins drew potions 1-7 with repeats, none above 72). Task statuses are unchanged."
+            "2026-12-17, fix/mixology-order-draws: Orders are drawn as live draws them. Each of the three orders is drawn on its own (the same potion can repeat), from the potions the current Herblore level allows, boosts included. Evidence: 14 rsprox recordings, 181 draws (58 repeat a potion, 53.7 expected; in 1107, 32 draws exceed the base level and none the shown level), and the HUD script 7063's \"You need level N Herblore for this order\". Verified by server/tests/mastering-mixology.test.cjs (36/36, the two new tests fail on the old code) and in game at base 62 boosted to 72 (25 hand-ins drew potions 1-7 with repeats, none above 72). Task statuses are unchanged.",
+            "2026-12-22, fix/mixology-refiner-rsprox-parity: The refiner waits the arrive delay: a player who has just walked up refines the first herb a tick later than one already standing there. Death also stops the refining. Evidence: rsprox.net 4186 (t116-122) and 4187 (t55-59), world 367, revision 238. Verified by server/tests/mixology-refiner.test.cjs. Task statuses are unchanged."
           ],
           "taskDetails": [
             {
@@ -46624,7 +46747,8 @@
             "Patrol routes and catch geometry use documented estimates where no capture supplies exact values.",
             "Main 3e9ee2d67 (11 November 2026) changes touching recorded implementation: #3942 Rocky: Pyramid Plunder's Grand Gold Chests and the sq'irk trees roll it. #2803 Quests: Unlock Sorceress's Garden through Osman dialogue.",
             "2026-11-24, main 74609edfe: The four garden gates let a player with the level through (https://github.com/RSPSApp/tsps/pull/5283) and the house shelves give an empty beer glass when searched (https://github.com/RSPSApp/tsps/pull/6445). All tasks stay done.",
-            "2026-11-29, branch fix/6289-sorceress-elemental-routes: the elemental patrol routes, sight and catch presentation follow rsprox recordings 1842, 1843 and 1863 (https://github.com/RSPSApp/tsps/issues/6289), replacing the estimated routes and catch geometry noted above. Verified by server/tests/sorceress-garden-patrols-native.test.cjs, server/tests/sorceress-s-garden.test.cjs and docs/sorceress-garden.md. One elemental catches one player at a time. Not copied: summer elementals 1801 and 1802 turning back on a player who ran onto their tile. All tasks stay done."
+            "2026-11-29, branch fix/6289-sorceress-elemental-routes: the elemental patrol routes, sight and catch presentation follow rsprox recordings 1842, 1843 and 1863 (https://github.com/RSPSApp/tsps/issues/6289), replacing the estimated routes and catch geometry noted above. Verified by server/tests/sorceress-garden-patrols-native.test.cjs, server/tests/sorceress-s-garden.test.cjs and docs/sorceress-garden.md. One elemental catches one player at a time. Not copied: summer elementals 1801 and 1802 turning back on a player who ran onto their tile. All tasks stay done.",
+            "2026-12-22, branch fix/sorceress-garden-shelves-rsprox-parity: searching the house shelves waits out the arrive delay and sends live's two spam messages in the recording's words (rsprox.net 3169, normal world 367); a teleport during the search ends it without a glass. Verified by server/tests/sorceress-garden-shelves.test.cjs. All tasks stay done."
           ],
           "taskDetails": [
             {
@@ -55504,7 +55628,8 @@
             "Main 3b61a15a8 (6 November 2026): #2533 Restore Falador guard arrows from canonical regenerated monster data. Existing completion credit and documented limitations are retained unless explicitly updated below.",
             "Main 3e9ee2d67 (11 November 2026) changes touching recorded implementation: #4234 Settings: camera shake effects follow the combat and atmospheric camera shake settings. #4226 Settings: dialogues, messages and switches follow their All Settings rows. #3909 Scoreboards: reset the main modal before opening (Phantom Muspah background at the top). 7 merged PRs changed recorded implementation files for this entry.",
             "2026-11-24, main 74609edfe: The tail faces correctly and hides while sunk, the head uses per-target attack animations (https://github.com/RSPSApp/tsps/pull/6622), the camera resets after the path shake (https://github.com/RSPSApp/tsps/pull/5632), and a kill counts once for Combat Achievements (https://github.com/RSPSApp/tsps/pull/5511). Verified by server/tests/hueycoatl-tail-head.test.cjs, server/tests/hueycoatl-camera-reset.test.cjs and docs/hueycoatl.md. Existing task statuses are unchanged.",
-            "2026-12-16, branch fix/hueycoatl-parity: Rain Fire's feather is the head's own hit while the tail is down, so Demonic Pacts' Thorns and shield reflect answer it on the head (0 in the body phase, when the head takes nothing, reflected damage included); with the tail up, and for the glowing symbols and the tail slam, plain damage, as recorded (rsprox Leagues VI 4054: 26 of 26, 27 of 27, 4 of 4; 4052). The kill sequence (knockout, huey_awaken at +39, huey_awaken_reset at +50) already matched 3399 and 4052. Verified by server/tests/hueycoatl-pacts.test.cjs. Statuses unchanged. Known client gap: the WebGPU renderer's async NPC poses show the head's unposed (lying) model for a frame or two on first sight while its first pose builds."
+            "2026-12-16, branch fix/hueycoatl-parity: Rain Fire's feather is the head's own hit while the tail is down, so Demonic Pacts' Thorns and shield reflect answer it on the head (0 in the body phase, when the head takes nothing, reflected damage included); with the tail up, and for the glowing symbols and the tail slam, plain damage, as recorded (rsprox Leagues VI 4054: 26 of 26, 27 of 27, 4 of 4; 4052). The kill sequence (knockout, huey_awaken at +39, huey_awaken_reset at +50) already matched 3399 and 4052. Verified by server/tests/hueycoatl-pacts.test.cjs. Statuses unchanged. Known client gap: the WebGPU renderer's async NPC poses show the head's unposed (lying) model for a frame or two on first sight while its first pose builds.",
+            "2026-12-22, branch fix/recorded-reward-lines-3: \"The Hueycoatl dropped\" names the whole roll and \"You received\" the player's share, as recorded (rsprox 237/04052, 235/03399). Verified by server/tests/recorded-reward-lines.test.cjs. Statuses unchanged."
           ],
           "taskDetails": [
             {
@@ -56709,7 +56834,8 @@
             "2026-12-14: Nex routefinds (Combat.SMART_PATHING_FLAG), set at her spawn and kept through her forms. Her chase in the public rsprox.net captures 806 and 807 (rev 234) is the route finder's: 864 of 872 recorded pursuit steps replayed through the real engine, the naive chase reproduces 651 and has no legal step on 28 ticks. Verified by server/tests/smart-pathing.test.cjs and server/tests/nex.test.cjs; see docs/smart-pathing.md. PR https://github.com/RSPSApp/tsps/pull/7895.",
             "2026-12-21, fix/retrieval-service-gaps: any unsafe death now loses what the reclaim chests hold, the paid remainder included, and untradeables lost in the chamber go to the chests instead of a grave, as at Zulrah, the Nightmare, Phosani's and Hespori (Wiki: Item Retrieval Service; Items Kept on Death). A ranked Group Ironman leaver loses the chests' tradeables too. The raids' chests are lost to a later unsafe death as well, and a death or a logout in a Theatre of Blood (Entry Mode aside) or Fractured Archive fight, or a death in the Gauntlet, empties every service. Verified by server/tests/retrieval-service-gaps.test.cjs. Existing task statuses are unchanged.",
             "2026-12-21, branch fix/boss-scene-payouts: the reward goes to everyone in the chamber when Nex dies, with the damage they had done then; it comes as Wrath lands. A player who leaves or dies in between still gets their loot (where they now stand, so they can reach it), kill count, personal best and Combat Achievements once, and one who arrives after her death gets nothing; every way of logging out waits for it (one held on the way out by a lost connection, a kick or a server update gets their loot in the entry room, where they are saved), and someone who has left the world all the same gets the kill count and best time in their save; if everyone leaves a private chamber in between, the kill is paid as it closes. Wiki (The Nightmare, 14 April 2021, for the shared rule; Nex/Strategies: a share is not redistributed). Verified by server/tests/boss-scene-payouts.test.cjs; no live run. Task statuses are unchanged.",
-            "2026-12-22, branch fix/nex-loot-2: a kill gives exactly two common drops, one from each of her two tables, with recorded lump amounts, a least amount for every rewarded player and a cap (rsprox 227/910376 to 910554, 234/00806 to 03284; the Wiki). The MVP's 10% on uniques counts for a player alone too. Leagues V triples the Nihil shards (its launch post); Demonic Pacts is left as it is, no number is known. Verified by server/tests/nex.test.cjs. Statuses unchanged."
+            "2026-12-22, branch fix/nex-loot-2: a kill gives exactly two common drops, one from each of her two tables, with recorded lump amounts, a least amount for every rewarded player and a cap (rsprox 227/910376 to 910554, 234/00806 to 03284; the Wiki). The MVP's 10% on uniques counts for a player alone too. Leagues V triples the Nihil shards (its launch post); Demonic Pacts is left as it is, no number is known. Verified by server/tests/nex.test.cjs. Statuses unchanged.",
+            "2026-12-22, branch fix/recorded-reward-lines-3: Nex's reward lines as recorded (rsprox 227/910540, 234/00806): \"Nex dropped: ...\", the MVP's name to the other players, a line for each drop received after the kill's tasks, and a unique told to everyone rewarded a tick later. Verified by server/tests/recorded-reward-lines.test.cjs. Statuses unchanged."
           ],
           "taskDetails": [
             {
@@ -64718,7 +64844,8 @@
             "2026-12-22, branch pr/l4-holy-elixir: the Corporeal Beast's holy elixir gets the league drop rate in Trailblazer Reloaded too (Wiki, Trailblazer Reloaded League, 21 November 2023 changes).",
             "2026-12-22, branch pr/l4-guardian-kree: the Guardian uses Magic against Kree'arra (Wiki, Trailblazer Reloaded League, 29 November 2023 changes; rsprox 234/801 shows it in Grid Master). At his full Defence the lowest-defence pick was Magic already; it now stays Magic when his Defence is drained.",
             "Globetrotter offers Seers' Village, the Grand Exchange and Yanille as spell landings (Wiki).",
-            "The League Firsts board stands in Lumbridge on a league world and opens the firsts table (Wiki)."
+            "The League Firsts board stands in Lumbridge on a league world and opens the firsts table (Wiki).",
+            "The Sage hands out Combat Achievement rewards and reclaims pets (Wiki)."
           ],
           "taskDetails": [
             {

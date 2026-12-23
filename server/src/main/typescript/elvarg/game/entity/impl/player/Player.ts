@@ -1027,17 +1027,17 @@ export class Player extends Mobile {
     }
 
     /**
-     * Where a death that ended on the tick they leave the world brought the player back. They are still recorded in the
-     * area they died in, but its own logout spot is not for them.
+     * A death or a teleport that ended on the tick they leave the world has moved the player out of the area they are
+     * still recorded in. They leave it here as their own turn would have done, so its logout spot is not used for them;
+     * an area they now stand in has its say at the logout. A tile off the world map that no area holds can't be saved:
+     * the old area's logout spot stands.
      */
-    private respawnTile: Location | null = null;
-
-    /** Notes `respawnTile`, before anything handles the logout. An instance's tile, off the world map, can't be saved and doesn't count. */
-    public noteRespawnTile(): void {
+    public leaveAreaBehind(): void {
         const area = this.getArea();
+        if (area == null) return;
         const at = this.getLocation();
-        this.respawnTile = this.deathTask?.respawnedNow() && area != null && !AreaManager.inside(at, area)
-            && CacheMaps.getArchiveIds(RegionManager.regionIdForTile(at.getX(), at.getY())) ? at.clone() : null;
+        if (AreaManager.inside(at, area)) return;
+        if (CacheMaps.getArchiveIds(RegionManager.regionIdForTile(at.getX(), at.getY())) || AreaManager.get(at) != null) AreaManager.process(this);
     }
 
     onLogout() {
@@ -1071,7 +1071,6 @@ export class Player extends Mobile {
                 console.error(`[World] area leave failed on logout (${this.getUsername()})`, err);
             }
         }
-        if (this.respawnTile != null) this.setLocation(this.respawnTile);
 
         // Do stuff...
         PluginManager.emitPlayerLogout({

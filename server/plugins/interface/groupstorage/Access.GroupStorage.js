@@ -40,6 +40,7 @@ const MESSAGE = Object.freeze({
   IN_USE: (name) => `${name} is using the group storage.`,
   NOT_EMPTY: "Empty the group storage first.",
   CHANGED: "Your inventory or the group storage changed while it was open, so nothing was saved.",
+  NOT_SAVED: "Your changes couldn't be saved, so nothing was moved.", // Ours
   DEPOSIT_ONLY: "You can't take items out of the group storage while you're leaving the group.",
   NO_ACCESS: "You no longer have access to the group storage.",
   NOT_MEMBER: "You need to be in a group to use group storage.",
@@ -205,6 +206,14 @@ function save(player, closeAfter = false) {
     if (taken.length) api.emitCustomEvent("group-storage:can-withdraw", check);
     if (check.allowed === false) {
       if (check.reason) player.getPacketSender().sendMessage(check.reason);
+      View.refresh(player, Session.refill(session));
+      return false;
+    }
+    // The storage and the player are stored apart: one who can't be saved changes neither.
+    const saving = { players: [player], allowed: true };
+    api.emitCustomEvent("persistence:can-save", saving);
+    if (!saving.allowed) {
+      player.getPacketSender().sendMessage(MESSAGE.NOT_SAVED);
       View.refresh(player, Session.refill(session));
       return false;
     }

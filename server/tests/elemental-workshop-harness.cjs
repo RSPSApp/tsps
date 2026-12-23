@@ -2,6 +2,7 @@
 // Player, real packets, World.process ticks, and what the client is sent decoded back. No client ran.
 const assert = require("node:assert/strict");
 const path = require("node:path");
+if (!process.env.PLAYER_SAVE_DATABASE_PATH) require("./helpers/isolated-plugin-runtime.cjs")("elemental-workshop");
 process.env.DISABLE_PLAYER_BOTS = "1";
 require("../dist/Server").Server.installProductionPathResolver();
 const { CachePipeline } = require("../dist/game/cache/CachePipeline");

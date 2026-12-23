@@ -534,7 +534,7 @@ async function castWith(t, f, items, line, box) {
   const lights = [];
   const perform = h.core.Mobile.prototype.performGraphic;
   const mock = t.mock.method(h.core.Mobile.prototype, "performGraphic", function (graphic) {
-    if (this.isNpc?.()) lights.push({ tick: f.tick, id: graphic.getId(), height: graphic.getHeight() });
+    if (this.isNpc?.() && this.getId() === 7170) lights.push({ tick: f.tick, id: graphic.getId(), height: graphic.getHeight() });
     return perform.call(this, graphic);
   });
   const from = f.said.length;

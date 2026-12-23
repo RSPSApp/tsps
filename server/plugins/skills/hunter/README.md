@@ -115,6 +115,9 @@ butterflies and moths 95, 1634, 3279, 4051; herbiboar 127, 552, 554, 1858; bird 
 - A catch shows the creature's trapping loc (the cache's `_full_` loc renamed `_trapping_`, or
   `_catching_` for saplings; box traps add the side opposite the one the creature came from) and a miss the failing
   loc, with the trap's sound; the full or failed loc follows two ticks later. No message is sent.
+  A missed deadfall shows its failing loc for 3 ticks, then the bare boulder, free to set again (rsprox 242/911691
+  tick 8757, set again at 8774; 242/920303 tick 17415; 242/920514 tick 5150; kebbits, other players' traps). Ours:
+  pyre foxes the same, as no recording has one missed, and the bait is left where the trap was.
   Since the 7 October 2026 update a missed net trap then stands as the cache's `hunting_sapling_up_reset_<colour>`
   and `hunting_sapling_net_reset_<colour>` locs (Dismantle, Reset) two ticks after the failing loc (rsprox
   241/911545 tick 1969 to 1971, 242/911710 6882 to 6884, 242/912180 1566 to 1568; all normal members worlds). The
@@ -140,6 +143,17 @@ butterflies and moths 95, 1634, 3279, 4051; herbiboar 127, 552, 554, 1858; bird 
   collapsed.` (game; 1108 tick 19220).
 - Setting a deadfall without logs or a knife says `You need some logs and a knife to set a deadfall
   trap.` (the user's rev 242 recording 20261112T001359 tick 36; 1108 ticks 17710, 18947).
+- A deadfall keeps its log 3 times in 4 (Wiki, 19 August 2026 update), decided as it stands and with no message
+  (kept 22 of 30 times in rsprox 242/900294, 900297 and 900298). Pitfalls always use theirs.
+- A deadfall's log can come from a carried or worn log basket (or forestry basket), open or closed, when the inventory
+  has none (Wiki, 23 September 2026 update). A kept log stays where it was. No other trap uses the basket.
+- A deadfall first looks for prey 13 ticks after it stands (`firstLureTicks`). In recordings after the 19 August 2026
+  update prey first heads for it then and it closes from tick 14; before it, from ticks 20 and 21. The Wiki gives the
+  same 7 ticks off, as 15 to 8. Later looks keep the shared pace.
+- A third deadfall says `You can only have two deadfall traps set up at a time.` (rsprox 242/900298 tick 32; the limit
+  is two at every level, one before the 19 August 2026 update). Snares, box traps and net traps share `You may set up
+  only <n> traps at a time at your Hunter level.` (242/920233 tick 3046, 237/1108 tick 22055, 227/910445 tick 1697).
+  No recording has a pitfall, rabbit snare, magic box or monkey trap refused, so they use the shared line too.
 - Barehanded butterflies and moths resolve on arrival: `hunting_impling_catch`, the creature's
   `_out_spot_anim` graphic and sound 7870 (45 cycles late), `You catch and release the <name>.`
   The sapphire glacialis, netted or barehanded, says `You release the sapphire glacialis butterfly.`

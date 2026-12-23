@@ -1,0 +1,7 @@
+{
+  "item": "Quests/Getting Ahead",
+  "note": "2026-12-23, branch fix/getting-ahead-rsprox-parity: the reward scroll has live's jingle (154), head model with its zoom and place, and five lines, as all eight public recordings listed in docs/quests/getting-ahead/README.md show on their completion tick (for example rsprox.com d0223739d69a4713837459ba56e6bf40 t9175). Existing task statuses are unchanged.",
+  "implementedIn": [
+    "server/tests/getting-ahead-scroll.test.cjs"
+  ]
+}

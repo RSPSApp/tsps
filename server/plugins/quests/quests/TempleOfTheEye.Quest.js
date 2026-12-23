@@ -768,13 +768,15 @@ module.exports = function registerTempleOfTheEyeQuest(api) {
       if (actor === this.owner && arrival?.area === this) validArrival(actor, arrival);
     }
     postLeave(actor, logout) {
-      if (actor === this.owner && arrivals.get(actor)?.area === this) {
+      const arriving = actor === this.owner && arrivals.get(actor)?.area === this;
+      if (arriving) {
         finishArrival(actor);
         for (const member of ARRIVAL_CAST) setSpawn(actor, member.key, null, false);
       }
       super.postLeave(actor, logout);
       // The quest's own moves take the scene's kind off first.
-      if (actor === this.owner && !logout && currentSceneKind(actor) === "incantation" && sceneAreas.get(actor)?.incantation === this) incantationLeft(actor);
+      const kind = actor === this.owner && !logout ? currentSceneKind(actor) : null;
+      if ((arriving || kind === "incantation") && kind && sceneAreas.get(actor)?.[kind] === this) movedOut(actor);
     }
     getName() { return this.sceneName; }
     getMusicTrack() { return this.musicTrack ?? null; }
@@ -2551,8 +2553,8 @@ module.exports = function registerTempleOfTheEyeQuest(api) {
     endScene(player);
   }
 
-  /** Moved out of the incantation's copy: as above, a tick later, when a scene the player went to holds them itself. */
-  function incantationLeft(player) {
+  /** Moved out of the incantation's copy or the arrival's: as above, a tick later, when a scene the player went to holds them itself. */
+  function movedOut(player) {
     sceneKinds.delete(player);
     incantationPlaying.delete(player);
     Scenes.cancel(player);

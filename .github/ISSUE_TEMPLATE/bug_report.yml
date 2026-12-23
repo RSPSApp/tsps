@@ -7,7 +7,7 @@ body:
     id: description
     attributes:
       label: What happened?
-      description: Describe the observed behavior in the game.
+      description: Describe what happened and where. If a report already covers this problem, add your evidence there instead. Link related issues or PRs here.
       placeholder: I changed my character's appearance, but the selection reset after logging in.
     validations:
       required: true

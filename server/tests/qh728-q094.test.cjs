@@ -1349,7 +1349,10 @@ test('Skrach QH milestones require the imported accepted Rantz choices and repla
     assertLatestVarbit(p, 1904, 110, 'Rantz explaining the balloon toad is 110 (capture tick 1306)');
 
     // The free ride: the flag once the boat lands at the Feldip Hills (capture tick 1073).
-    h.api.onCustomEvent('ferries:travel', (request) => { request.handled = true; });
+    h.api.onCustomEvent('ferries:travel', (request) => {
+      request.handled = true;
+      custom(h, 'ferries:departed').forEach((handler) => handler({ player: request.player, route: request.route }));
+    });
     const action = custom(h, 'npc-dialogue:action').find(handler => handler.name === 'dialogueAction');
     const ride = { player: p, npcId: core.NpcIdentifiers.OGRE_BOAT, stepId: 'tOD_lg', handled: false };
     action(ride);

@@ -913,7 +913,7 @@ export class Player extends Mobile {
      * (`process` asks every tick while it runs), so a later kill starts it again.
      */
     heldByRewards(): boolean {
-        if (this.isPlayerBot() || !TaskManager.owesRewards(this)) {
+        if (!TaskManager.owesRewards(this)) {
             this.rewardHoldCycle = -1;
             return false;
         }

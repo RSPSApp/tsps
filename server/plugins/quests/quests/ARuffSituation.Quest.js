@@ -12,6 +12,7 @@ module.exports = function registerARuffSituationQuest(api) {
     Skill,
   } = api.core;
   const { registerQuest, refreshQuestList, startTranscript } = require("../QuestRuntime");
+  const { closeSideTabs, reopenSideTabs, holdSceneClicks } = require("../QuestScenes");
 
   const PAGE = "A Ruff Situation";
   const START_HOOK = "quest:a-ruff-situation:start";
@@ -329,6 +330,7 @@ module.exports = function registerARuffSituationQuest(api) {
     scenes.delete(player); TaskManager.cancelTasks(scene);
     for (const npc of scene.actors.values()) api.removeNpc(npc);
     controls(player, false);
+    reopenSideTabs(player);
     player.getPacketSender().sendCameraUnlock(false).sendCameraReset().closeSubInterface(FADE_UID);
     if (scene.area && player.getArea() === scene.area && returnPlayer) {
       scene.area.leave(player, false); player.moveTo(scene.returnTo);
@@ -359,7 +361,7 @@ module.exports = function registerARuffSituationQuest(api) {
     const scene = { player, name, returnTo, actors: new Map(), area: null };
     scenes.set(player, scene);
     setStage(player, { first: STAGE_FIRST_SCENE, outlaws: STAGE_OUTLAW_SCENE, rescue: STAGE_RESCUE, shelter: STAGE_SHELTER }[name]);
-    controls(player, true); freeze(player);
+    controls(player, true); closeSideTabs(player); freeze(player);
     if (name !== "rescue") fade(player, true);
     const place = () => {
       scene.area = new DogScene(player); scene.area.enter(player); player.moveTo(returnTo);
@@ -408,6 +410,7 @@ module.exports = function registerARuffSituationQuest(api) {
     later(scene, resetDelay, () => {
       const area = scene.area; scene.area = null;
       if (area) { area.leave(player, false); player.moveTo(scene.returnTo); }
+      reopenSideTabs(player); // rev 241 3618, 4146, 4184: back on the real map, before the controls
       player.getPacketSender().sendCameraUnlock(false).sendCameraReset();
     });
     later(scene, resetDelay + 2, () => {
@@ -1380,5 +1383,6 @@ module.exports = function registerARuffSituationQuest(api) {
   api.onCustomEvent("player:bootstrap-complete", handleBootstrap);
   api.onInterfaceActionButton(WELCOME_PLAY_BUTTON_UID, handleWelcomeReady);
   api.onPlayerLogout(handleLogout);
+  holdSceneClicks(api, (player) => scenes.has(player));
   api.onPlayerDisconnect(handleLogout);
 };

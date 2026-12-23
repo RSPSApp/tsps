@@ -41,8 +41,8 @@
  *   unqualified player simply gets Veos' default (standard) transcript.
  * - Client of Kourend's own conversation is offered only at the Piscarilius Veos
  *   (parent 2147, visible 10726/10727). Port Sarim Veos stays with X Marks;
- *   this plugin adds the missing WXJllC and post-X-Marks boat handoff to
- *   1825,3691 without taking that page.
+ *   this plugin adds the post-X-Marks boat handoff without taking that page. His first
+ *   offer's trip (WXJllC) is the ferries' own step.
  * - after completion the Piscarilius Veos plays the canonical
  *   standard-dialogue-at-port-piscarilius page; its lost-memoirs condition
  *   (drsnpy) returns 21760 because the generated branch has no item step.
@@ -69,6 +69,8 @@ module.exports = function registerClientOfKourendQuest(api) {
   const { registerQuest, refreshQuestList, startTranscript } = require("../QuestRuntime");
 
   const PAGE = "Client of Kourend";
+  /** Speaker and words to chat-head animation, from seven public recordings (docs/quests/client-of-kourend/README.md). */
+  const CHATHEADS = require("../data/client-of-kourend-chatheads.json");
   const START_HOOK = "quest:client-of-kourend:start";
   const X_MARKS_KEY = "x_marks_the_spot";
 
@@ -155,7 +157,6 @@ module.exports = function registerClientOfKourendQuest(api) {
     NpcIdentifiers.VEOS_5, // 10724 veos_visible_travel_amulet
   ]);
   const NARRATOR_NPC_ID = NpcIdentifiers.VEOS_7; // X Marks is complete before the orb/quill narration
-  const PISCARILIUS_LANDING = new Location(1825, 3691, 0);
   const ZEAH_VISITED_VARBIT = 4897; // zeah_playerhasvisited, set by the boat ride
   /**
    * Saved, since varbits are not: Veos has sailed the player to Great Kourend once. The Wiki's
@@ -167,7 +168,6 @@ module.exports = function registerClientOfKourendQuest(api) {
   const KOUREND_LANDINGS = new Set(["kourend-piscarilius", "kourend-landsend"]);
   /** Great Kourend and Kebos on the surface (the house's own visit check, House.Construction). */
   const inKourend = (location) => location.getX() >= 1024 && location.getX() < 2048 && location.getY() >= 3200 && location.getY() < 4096;
-  const VEOS_SAIL_ACTION_ID = "WXJllC";
   const PORT_SARIM_DESTINATIONS = new Map([
     ["I'd like to travel to Port Piscarilius, please.", "kourend-piscarilius"],
     ["I'd like to travel to Land's End, please.", "kourend-landsend"],
@@ -687,17 +687,6 @@ module.exports = function registerClientOfKourendQuest(api) {
     if (first) api.emitCustomEvent("kourend:visited", { player });
   }
 
-  function landAtPiscarilius(player) {
-    player.moveTo(new Location(PISCARILIUS_LANDING.getX(), PISCARILIUS_LANDING.getY(), 0));
-    markZeahVisited(player);
-  }
-
-  /** X Marks' completed Port Sarim Veos still needs the canonical boat handoff. */
-  function sailToPiscarilius(event) {
-    event.handled = true;
-    landAtPiscarilius(event.player);
-  }
-
   /** A talk about the client that was cut short does not start over (see resumeLine). */
   function resumeTalk({ npcId, player, option }) {
     if (!isPiscariliusVeos(npcId) || option !== CLIENT_TALK_LINE) return;
@@ -723,8 +712,7 @@ module.exports = function registerClientOfKourendQuest(api) {
       // A quest change can hide Veos while his final line is still open.
       // Revalidate the form this player can actually speak to before departure.
       if (npc && npc.getCurrentDefinition(player)?.getId() !== npcId) return;
-      const request = { player, route: pending.route, handled: false };
-      api.emitCustomEvent("ferries:travel", request);
+      api.emitCustomEvent("ferries:travel", { player, route: pending.route, npc, handled: undefined });
     };
   }
 
@@ -919,10 +907,6 @@ module.exports = function registerClientOfKourendQuest(api) {
 
   function handleAction(event) {
     const { npcId, stepId } = event;
-    if (stepId === VEOS_SAIL_ACTION_ID && PORT_SARIM_VEOS_NPC_IDS.has(npcId)) {
-      sailToPiscarilius(event);
-      return;
-    }
     if (!isPiscariliusVeos(npcId) && !HOUSE_BY_NPC.has(npcId)) return;
     // Message steps arrive twice (generic action, then kind "message"); act once.
     if (event.kind === "message") {
@@ -947,6 +931,13 @@ module.exports = function registerClientOfKourendQuest(api) {
     }
   }
 
+  /** The chat head live sends with the line. Only for this quest's page: the player says "Thanks." with another head elsewhere. */
+  function recordedHead({ playing, step, definition }) {
+    if (playing?.page !== PAGE) return undefined;
+    if (typeof step?.player === "string") return CHATHEADS.player[step.player];
+    return CHATHEADS[step?.speaker ?? definition?.getName?.()]?.[step?.npc ?? step?.text];
+  }
+
   /**
    * Lines the quest acts on: the player's overhead pain lines play with the box after them, the
    * agreement to Veos's last task (live's veos_progress 3), the orb handed with Veos's line (4, tick
@@ -955,6 +946,7 @@ module.exports = function registerClientOfKourendQuest(api) {
   function handleQuestLine(event) {
     const { npcId, npc, player, step, text } = event;
     if (!isPiscariliusVeos(npcId) && !HOUSE_BY_NPC.has(npcId)) return;
+    event.expression = recordedHead(event) ?? event.expression;
     if (step?.presentation === "overhead" && OVERHEAD_PAIN_LINES.has(text)) {
       event.skip = true;
       return;

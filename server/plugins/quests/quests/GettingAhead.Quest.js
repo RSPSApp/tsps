@@ -4,6 +4,7 @@
 module.exports = function registerGettingAheadQuest(api) {
   const { Animation, Boundary, ChatType, ItemStatementDialogue, CountdownTask, TaskManager, TemplatedInstanceArea, StatementDialogue, DialogueChainBuilder, ActionDialogue, GameObject, ObjectManager, ItemIdentifiers, Location, NpcIdentifiers, ObjectIdentifiers, Skill, MeleeCombatMethod, Graphic, HitDamage, HitMask, PrivateArea, Equipment } = api.core;
   const { registerQuest, refreshQuestList, startTranscript } = require("../QuestRuntime");
+  const { closeSideTabs, reopenSideTabs } = require("../QuestScenes");
   const PAGE = "Getting Ahead";
   const GORDON_PAGE = "Gordon";
   const MARY_PAGE = "Mary (Kebos Lowlands)";
@@ -1058,6 +1059,7 @@ module.exports = function registerGettingAheadQuest(api) {
         actor.getMovementQueue().setBlockMovement(false);
         actor.setUntargetable(false);
         actor.getPacketSender().sendCameraUnlock(false).sendCameraReset().closeSubInterface(FLOATER_UID);
+        reopenSideTabs(actor);
       }
       super.postLeave(actor, logout);
     }
@@ -1074,6 +1076,7 @@ module.exports = function registerGettingAheadQuest(api) {
     player.getMovementQueue().reset().setBlockMovement(true);
     player.setUntargetable(true);
     fade(player, true);
+    later(scene, 2, () => closeSideTabs(player)); // rev 226 1642-1659, rev 242 27713-27730: 17 ticks, two after the fade
     later(scene, 3, () => {
       player.moveTo(scene.sourceTile(1239, 3681));
       scene.enter(player);

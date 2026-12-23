@@ -8156,6 +8156,18 @@ const enteringOldLab = new WeakSet();
     player.sendMessage("You search the chest and take the crescent moon key.");
   }
 
+  /**
+   * The old cog stays behind when the player teleports out before the drawbridge is repaired (Wiki, The Blood Moon Rises);
+   * it lies where it was found again (rsprox 239/4288, tick 18490), and the doors on the way there stay unlocked.
+   */
+  function leaveCogBehind({ player }) {
+    if (!player || ![STAGE.ESCAPE, STAGE.BLOOD_HUNT].includes(stage(player)) || isInVampyriumRealm(player)) return;
+    const hunt = player.getAttribute(HUNT_ATTRIBUTE) ?? {};
+    if (hunt.drawbridgeRepaired || !hunt.chapelPuzzleSolved || !hunt.jovkaiDoorUnlocked) return;
+    const inventory = player.getInventory();
+    inventory.deleteNumber(HUNT_ITEMS.oldCog, inventory.getAmount(HUNT_ITEMS.oldCog));
+  }
+
   function syncHuntGroundItems(event) {
     const player = event?.player ?? event;
     if (!player ||
@@ -9075,6 +9087,7 @@ const enteringOldLab = new WeakSet();
   api.onItemAction("Ivandis' writings", { Read: readIvandisWritings });
   api.onNpcInteraction("Aranei", { Heal: healSiegeAranei });
   api.onPlayerProcess(syncHuntGroundItems);
+  api.onCustomEvent("teleport:landed", leaveCogBehind);
   api.onCustomEvent("door:toggle", handleBloodHuntDoorToggle);
   api.onPlayerProcess(processSlepeIvan);
   api.onPlayerProcess(processSlepeManor);

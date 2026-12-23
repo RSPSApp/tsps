@@ -66,6 +66,7 @@ function player({ hands = null, amulet = null, protect = null, at = new Location
       getItems: () => inventory,
       refreshItems() {},
       delete(id, amount) { const i = inventory.find((x) => x?.getId() === id); i.amount -= amount; },
+      add(added) { inventory.push(added); },
       adds(id, amount) { inventory.push(item(id, amount)); },
       deleteAtSlot(slot) { inventory[slot] = null; },
       contains: (id) => inventory.some((x) => x?.getId() === id),

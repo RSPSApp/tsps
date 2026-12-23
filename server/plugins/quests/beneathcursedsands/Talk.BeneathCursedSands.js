@@ -193,6 +193,23 @@ function register(api, common) {
   const { PAGE, STAGE, NPC, ITEM, FIELD } = common;
   const { Skill } = api.core;
 
+  /** Selim's own page. LINES: what live has of his first talk, with its chathead animations. */
+  const SELIM = Object.freeze({
+    PAGE: "Selim", FIRST: "initial-dialogue", USUAL: "subsequent-dialogue",
+    HELP: "Is there anything I can help you with?", SQIRKS: "I'd like to talk about sq'irks.", BYE: "I'm good, thanks.",
+    LINES: Object.freeze({
+      "You're not Osman. Who are you?": { animation: 554 }, // chatquiz1
+      "My name is Selim. Osman is currently on a diplomatic visit. I expect to be filling in for him for the forseeable future.": { animation: 590 }, // chatneu3
+      "Okay... But where is he really?": { animation: 575 }, // chatcon1
+      "I have told you all that I can.": { animation: 555, text: "I have told you all that I can. Now, do you need something?" }, // chatquiz2
+    }),
+    LEFT_OUT: Object.freeze([
+      "But who should I take my sq'irk juice to now?",
+      "I am partial to that juice myself. I will happily take any off your hands.",
+      "Now, do you need something?",
+    ]),
+  });
+
   // ---- who is who ------------------------------------------------------------------------------
   const IDS = Object.freeze({
     JAMILA: [NPC.JAMILA, 3892],
@@ -371,7 +388,52 @@ function register(api, common) {
   function selectVariant(event) {
     const { player } = event;
     if (!player) return null;
+    if (meetsSelim(player, event.npcId)) return { page: SELIM.PAGE, variant: SELIM.FIRST };
     return conversationFor(player, event.npc, event.npcId);
+  }
+
+  // ---- Selim, after the quest --------------------------------------------------------------------
+  /**
+   * The first talk with him (rsprox.net recording 3170, revision 232, a normal world, ticks 4452-4457), for a player
+   * nobody has asked for sq'irk juice yet. His transcript's first talk also asks where the juice goes now: live leaves
+   * that out here, joins the lines around it and offers help instead. Someone Osman asked keeps the usual talk: no
+   * public recording shows their first one.
+   */
+  const juiceAsked = (player) => {
+    const status = { player, asked: false };
+    api.emitCustomEvent("sorceress-s-garden:osman-help-status", status);
+    return status.asked;
+  };
+  const meetsSelim = (player, npcId) => npcId === NPC.SELIM_SHOWN && stage(player) >= STAGE.COMPLETE
+    && !common.flag(player, "MET_SELIM") && !juiceAsked(player);
+  function selimLine(request) {
+    const { player, playing } = request;
+    if (!player || playing?.page !== SELIM.PAGE || playing.variant !== SELIM.FIRST) return;
+    const text = String(request.text ?? "");
+    if (SELIM.LEFT_OUT.includes(text)) {
+      request.skip = true;
+      return;
+    }
+    const line = SELIM.LINES[text];
+    if (!line) return;
+    request.expression = line.animation;
+    if (!line.text) return;
+    request.text = line.text;
+    // Tick 4456: varbit 13852 goes out with this line.
+    const earlier = request.before;
+    request.before = () => {
+      earlier?.();
+      common.setFlag(player, "MET_SELIM");
+    };
+  }
+  /** The first talk's own menu has the sq'irk topic; before the ask live offers help there (tick 4457). */
+  function selimMenu(notice) {
+    const options = Array.isArray(notice.options) ? notice.options : [];
+    const offered = (text) => options.some((option) => option?.text === text);
+    if (notice.npcId !== NPC.SELIM_SHOWN || !offered(SELIM.BYE) || offered(SELIM.HELP) || juiceAsked(notice.player)) return;
+    const usual = loadTranscripts(api)?.[SELIM.PAGE]?.variants?.[SELIM.USUAL]?.find((step) => step.type === "choice")?.options;
+    const help = usual?.find((option) => option.text === SELIM.HELP);
+    if (help) notice.options = [help, ...options.filter((option) => option?.text !== SELIM.SQIRKS)];
   }
 
   // ---- conditions ----------------------------------------------------------------------------
@@ -818,6 +880,8 @@ function register(api, common) {
   api.onNpcDialogueCondition(answerCondition);
   api.onBeforeNpcInteraction(npcInteraction);
   api.onCustomEvent("npc-dialogue:line", handleLine);
+  api.onCustomEvent("npc-dialogue:line", selimLine);
+  api.onCustomEvent("npc-dialogue:menu", selimMenu);
   api.onCustomEvent("npc-dialogue:action", handleAction);
   api.onCustomEvent("npc-dialogue:menu", handleMenu);
   api.onCustomEvent("npc-dialogue:choice", handleChoice);

@@ -85,6 +85,34 @@ function readPairs(buffer, at, shortKeys) {
   return { values: out, next: at };
 }
 
+/** Var pairs after a u16 count, as WIDGET_RUN_SCRIPT carries them (ids and values are ints). */
+function readVars(buffer, at) {
+  const out = {};
+  if (at + 2 > buffer.length) return { values: out, next: at };
+  const count = buffer.readUInt16BE(at);
+  at += 2;
+  for (let i = 0; i < count; i++) { out[buffer.readInt32BE(at)] = buffer.readInt32BE(at + 4); at += 8; }
+  return { values: out, next: at };
+}
+
+/** The inventories a script packet ends with: each replaces the client's copy of that inventory (its owner group stays). */
+function readScriptInventories(state, buffer, at) {
+  const count = buffer[at++] ?? 0;
+  for (let i = 0; i < count; i++) {
+    const inventoryId = buffer.readUInt16BE(at), sent = buffer.readUInt16BE(at + 4);
+    at += 6;
+    const items = [];
+    for (let n = 0; n < sent; n++) {
+      const slot = buffer.readUInt16BE(at), id = buffer.readUInt16BE(at + 2) - 1;
+      let amount = buffer[at + 4];
+      at += 5;
+      if (amount === 255) { amount = buffer.readInt32BE(at); at += 4; }
+      if (id >= 0 && amount > 0) items.push({ slot, id, amount });
+    }
+    state.inventories?.set(inventoryId, { inventoryId, ownerGroupId: state.inventories.get(inventoryId)?.ownerGroupId ?? null, items });
+  }
+}
+
 /** Applies one server packet (a whole frame: opcode, length prefix, payload) to the model. Packets that are not widget packets are ignored. */
 function apply(state, frame, tick = 0) {
   const widgets = state.widgets;
@@ -156,7 +184,19 @@ function apply(state, frame, tick = 0) {
     case OP.WIDGET_SET_MODEL: widgets.model.set(p.readInt32BE(0), p.readInt32BE(4)); break;
     case OP.WIDGET_SET_POSITION: widgets.position.set(p.readInt32BE(0), { x: p.readInt16BE(4), y: p.readInt16BE(6) }); break;
     case OP.WIDGET_SET_COLOUR: widgets.colour.set(p.readInt32BE(0), p.readUInt16BE(4)); break;
-    case OP.WIDGET_RUN_SCRIPT: { const read = readArgs(p, 4); widgets.scripts.push({ tick, scriptId: p.readInt32BE(0), args: read.args, when: "now" }); break; }
+    case OP.WIDGET_RUN_SCRIPT: {
+      // The script's arguments, then the varps, varbits and inventories the client applies before it runs (the Grand Exchange's
+      // offers are sent this way); a packet with no script (id -1) only carries an inventory.
+      const read = readArgs(p, 4);
+      widgets.scripts.push({ tick, scriptId: p.readInt32BE(0), args: read.args, when: "now" });
+      const varps = readVars(p, read.next);
+      const bits = readVars(p, varps.next);
+      const set = state.setVar ?? ((kind, id, value) => { widgets.vars[kind][id] = value; });
+      for (const [id, value] of Object.entries(varps.values)) set("varps", id, value);
+      for (const [id, value] of Object.entries(bits.values)) set("varbits", id, value);
+      readScriptInventories(state, p, bits.next);
+      break;
+    }
     // PacketSender.sendClientScript: the same arguments after a u16 script id (an options dialogue is script 58 sent this way).
     case OP.RUN_CLIENT_SCRIPT: { const read = readArgs(p, 2); widgets.scripts.push({ tick, scriptId: p.readUInt16BE(0), args: read.args, when: "now" }); break; }
     case OP.SHOP_OPEN: {

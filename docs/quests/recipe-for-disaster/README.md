@@ -17,6 +17,7 @@ The opening (Another Cook's Quest, the feast and the frozen room) was played on 
 
 ## Findings
 
+- **fixed** 21 December 2026: Sir Amik's inspection accepts Legends' Quest from its declared started state (currently stage 1), rather than requiring Gujuo's stage-5 agreement, and Quest Helper's Sir Amik route asks for the same. The 107 quest-point and completed-quest prerequisites remain enforced. The Cook also stops choosing Pirate Pete's partial recap after Pete has been rescued, so the complete common advice menu and Sir Amik's recipe remain reachable through More/Previous. Verified in `server/tests/rfd-dragon-token-bank.test.cjs`; these are targeted regression checks, not a new full-quest capture replay. [Sir Amik requirements](https://oldschool.runescape.wiki/w/Recipe_for_Disaster/Freeing_Sir_Amik_Varze).
 - **fixed** The start ([#8296](https://github.com/RSPSApp/tsps/issues/8296)), against RFD-Start, RFD-MountainDwarf, RFD-LumbridgeGuide and RFD-Finish (rev 243.1):
   - "Angry! It makes me angry!" goes on to "I needed to test you and see if I could trust you..." like the other answer. Both share one continuation, which the Wiki writes only under the second; the dumper now follows it.
   - The hand-in opens Another Cook's Quest's own scroll on its tick (RFD-Start tick 354): jingle 152, "You have assisted the Lumbridge Cook... again!", the chef's hat at zoom 400 and 78,128, and four reward lines. The Cook's "You absolutely MUST go through..." and the game message come once it is closed (tick 364). It is at the hand-in, not after the feast.
@@ -113,7 +114,7 @@ Played on `7c116796bd` (agent, claude-opus-5-5, slot 15, headless MCP). The acco
 | Continue: back on the way-in tile; four ticks later the quest completes, lamp and scroll | 1850 5 | yes |
 | The portal after completion does nothing | | yes (shown only while 1850 is 4) |
 
-Tests: `rfd-culinaromancer-finale` (a real world: the first visit, the last visit through completion, an old save in the old private room, prayer, Karamel's casts and ranged attack, Agrith's fire blast and telegrab), `quest-plugins` (RFD, Gelatinnoth), `qh728-q094`, `quest-helper-rfd`, `gelatinnoth-mother`, `gelatinnoth-mother-engine`, `npc-dialogue-event-entrypoints` (RFD).
+Tests: `rfd-culinaromancer-finale` (a real world: the first visit, the last visit through completion, an old save in the old private room, prayer, Karamel's casts and ranged attack, Agrith's fire blast and telegrab), `quest-plugins` (RFD, Gelatinnoth), `qh728-q094`, `quest-helper-rfd`, `gelatinnoth-mother`, `gelatinnoth-mother-engine`, `npc-dialogue-event-entrypoints-feast-pandemonium` (RFD).
 
 Edge cases:
 - The exit tile is saved before the fade; a logout or server stop inside comes back beside the portal, and a move, teleport or death during the fade cancels it. A save from the old private room (1889-1910, 5345-5366, plane 2) comes back to 3208,3218; a save that killed the Culinaromancer but never completed completes on login.
@@ -297,7 +298,7 @@ Differences left as they are:
 
 - **Review 1 (tsps#8187):** an ordinary banana or monkey nuts used on a wise monkey before the briefing now plays the first conversation, as Talk-to does (in the recording both showings come after the recipe, ticks 701, 706). One clue bit alone no longer reads as briefed. Checked in game: at 1914 10 the banana on Mizaru played the first conversation, 1914 went to 20 only with the recipe, and the banana then played its showing (1915 10). `rfd-awowogei-all-freed.test.cjs` plays the eighth hand-in, the scroll and the all-freed scene in a headless world, plus a logout mid-scene. `monkey-madness-greegrees-native` checks the off-island greegree message with the recording's Karamjan (4031) and small ninja (4024) greegrees. After a burn with no raw snake left, the journal says to stuff another (ours).
 
-Tests: `quest-plugins` (Awowogei, RFD), `quest-helper-rfd`, `rfd-snake-pit-rope`, `rfd-wise-monkeys-first-talk`, `rfd-awowogei-all-freed`, `qh728-q094`, `monkey-madness-greegrees-native`, `npc-dialogue-event-entrypoints`.
+Tests: `quest-plugins` (Awowogei, RFD), `quest-helper-rfd`, `rfd-snake-pit-rope`, `rfd-wise-monkeys-first-talk`, `rfd-awowogei-all-freed`, `qh728-q094`, `monkey-madness-greegrees-native`, `npc-dialogue-event-entrypoints-feast-pandemonium`.
 
 ## Pirate Pete diving route — 10 December 2026
 
@@ -409,7 +410,7 @@ Differences left as they are:
 - The recording dives with a weapon only; a shield is unequipped too, as the recording does at the pen exit.
 - The journal lines for stages 30 and 40 are authored.
 
-Tests: `qh728-q094`, `quest-plugins`, `rfd-dragon-token-bank`, `quest-helper-rfd`, `quests-login-death-hooks`, `npc-dialogue-event-entrypoints`, `cooking`, `food-effects`.
+Tests: `qh728-q094`, `quest-plugins`, `rfd-dragon-token-bank`, `quest-helper-rfd`, `quests-login-death-hooks`, `npc-dialogue-event-entrypoints-feast-pandemonium`, `cooking`, `food-effects`.
 
 After main's opening, Mountain Dwarf, goblin generals, Lumbridge Guide and Evil Dave parity were merged in, Pete uses the shared rescue code from main. The frozen Aris speaks on Inspect and sets 1895 to 10 on "Ooooh yeah... I'll be right back!". The scroll shows the diving apparatus (7535) at zoom 400, as recorded. Rechecked in game on a fresh account: Inspect (10), the "-again" and "holding fishcakes" variants, the hand-in (110, QP +1, four times 1,000 XP), the scroll's title, model, zoom and position, then Aris's "7 council members left" line, tally 1852 = 1 and guest varbit 1860 = 0 after it closes, and a relog.
 

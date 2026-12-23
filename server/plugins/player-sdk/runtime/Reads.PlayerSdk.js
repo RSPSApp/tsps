@@ -99,7 +99,7 @@ const READ_SOURCES = {
 // resort, facts only server content knows, exported to committed JSON by scripts/player-sdk-data.cjs; a ceiling that only goes down
 // (tests/player-sdk-data.test.cjs). Each name is also the method of the query engine that answers it.
 const DATA_METHODS = Object.freeze({
-  cache: Object.freeze(["objectSites", "water", "membersWorld", "membersArea"]),
+  cache: Object.freeze(["objectSites", "water", "membersWorld", "membersArea", "charterPorts"]),
   db: Object.freeze(["drops", "shops", "itemValue", "monsters"]),
   server: Object.freeze([
     "presetsLoadButton", "wildernessHotspots", "agilityCourses", "salvageSites", "sailingDock", "fishingTool", "fireNames", "logIds",

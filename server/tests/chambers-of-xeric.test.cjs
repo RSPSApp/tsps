@@ -115,6 +115,8 @@ function fakePlayer(name, location = new Location(1234, 3566, 0)) {
       addExperiences() {},
     }),
     getInventory: () => fakeInventory(p.inventory),
+    getEquipment: () => ({ getAmount: () => 0 }),
+    getBanks: () => [],
     interfaceId: -1,
     getInterfaceId: () => p.interfaceId,
     getPacketSender() {

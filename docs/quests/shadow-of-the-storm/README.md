@@ -32,7 +32,7 @@ implement's spawn are The Golem's; black dye itself is Land of the Goblins'.
 
 Checked by `server/tests/shadow-of-the-storm-capture.test.cjs` (real Player, packets, plugins, cache and
 map), `shadow-of-the-storm-items.test.cjs`, `-after-the-fight`, `-demon`, `-stairs`, the Shadow cases in
-`golem-storm-quest-parity.test.cjs` and `npc-dialogue-event-entrypoints.test.cjs`, and in game over the
+`golem-storm-quest-parity.test.cjs` and `npc-dialogue-event-entrypoints-feast-pandemonium.test.cjs`, and in game over the
 agent MCP.
 
 ## Stages (varbit 1372 agrith_quest, varp 602)

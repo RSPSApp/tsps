@@ -22,6 +22,7 @@ const TALKS = {
   "Andras, out with access": { npc: [8267, 3671, 3543, 0], at: [3671, 3542, 0], coins: 12500, cost: 0, attributes: { "andras:permanent-access": true }, picks: ["Yes please."], to: [3661, 3277, 0] },
   "Andras, back": { npc: [8268, 3662, 3278, 0], at: [3662, 3279, 0], coins: 5, cost: 0, picks: ["Yes please."], to: [3671, 3542, 0] },
   "Kathy, north": { npc: [6207, 2368, 3486, 0], at: [2368, 3485, 0], coins: 200, cost: 50, picks: ["Can you take me downstream in your boat?", "I'm not afraid - let's go!", "Alright, I'll pay."], to: [2357, 3641, 0] },
+  "Kathy, charmed": { npc: [6207, 2368, 3486, 0], at: [2368, 3485, 0], coins: 200, cost: 0, ring: CHAROS_A, picks: ["Can you take me downstream in your boat?", "I'm not afraid - let's go!", "[Charm] A lady this beautiful shouldn't be so afraid!"], to: [2357, 3641, 0] },
   "Kathy, south": { npc: [4299, 2357, 3640, 0], at: [2357, 3641, 0], coins: 200, cost: 0, picks: ["Yes please."], to: [2368, 3486, 0] },
   "Sandicrahb, out": { npc: [7483, 1782, 3458, 0], at: [1782, 3459, 0], coins: 10000, cost: 10000, picks: ["Can you ferry me to that island?", "Ok, here's the ridiculous sum of money..."], to: [1778, 3417, 0] },
   "Sandicrahb, back": { npc: [7484, 1779, 3418, 0], at: [1779, 3417, 0], coins: 5, cost: 0, picks: ["Yes please, I'm done here."], to: [1784, 3458, 0] },
@@ -44,9 +45,9 @@ const heard = (f, text) => f.messages.some((message) => message.text === text);
 const moveTo = (f, [x, y, z]) => { f.player.moveTo(new h.core.Location(x, y, z)); h.ticks(f, 2); };
 
 const STATES = {
-  moved: (f) => { const [x, y, z] = place(f); moveTo(f, [x + 5, y, z]); },
-  held: (f) => f.player.getMovementQueue().setBlockMovement(true),
-  stunned: (f) => f.player.getTimers().registers(h.core.TimerKey.STUN, 60),
+  "not beside": (f) => { const [x, y, z] = place(f); moveTo(f, [x + 5, y, z]); },
+  busy: (f) => f.player.getMovementQueue().setBlockMovement(true),
+  refused: (f) => f.player.getTimers().registers(h.core.TimerKey.STUN, 60),
   closed: (f) => { closedTo = f.player; },
 };
 
@@ -102,7 +103,7 @@ test("a trip that doesn't go takes nothing and leaves the player where they are"
       assert.equal(amount(f, COINS), talk.coins, `${name}, ${state}`);
       assert.equal(h.shown(f), null, `${name}, ${state}: the talk is over`);
       assert.equal(Common.travelling(f.player), false, `${name}, ${state}`);
-      if (state === "moved") assert.ok(heard(f, UNREACHED), name);
+      if (state === "not beside") assert.ok(heard(f, UNREACHED), name);
     }
   }
 });
@@ -126,12 +127,12 @@ test("walked up to, he takes the fare as he sails, and only if it is still carri
 
 test("Larry's boat to the iceberg leaves from where his line began", async (t) => {
   h.key = ARMS;
-  for (const state of [null, "moved", "held", "stunned", "closed"]) {
+  for (const state of [null, "not beside", "busy", "refused", "closed"]) {
     const f = h.actor(t, { at: [2707, 3732, 0], done: [], stage: 200 });
     h.ticks(f, 3);
     await h.clickObject(f, 21176, [2708, 3732], 2);
     assert.equal(h.shown(f)?.who, "Larry");
-    if (state) (state === "moved" ? () => moveTo(f, [2707, 3728, 0]) : STATES[state])(f);
+    if (state) (state === "not beside" ? () => moveTo(f, [2707, 3728, 0]) : STATES[state])(f);
     const from = place(f);
     if (h.shown(f)) await h.continueLine(f);
     h.ticks(f, 30);
@@ -143,7 +144,7 @@ test("Larry's boat to the iceberg leaves from where his line began", async (t) =
 
 test("Auguste's first flight takes off from beside him, and keeps the logs otherwise", async (t) => {
   const talk = { key: FLIGHT, stage: 90, npc: [4715, 2808, 3355, 0], at: [2808, 3354, 0], items: [TINDERBOX, ...Array(10).fill(LOGS)], picks: ["Okay."] };
-  for (const state of [null, "moved", "held", "stunned"]) {
+  for (const state of [null, "not beside", "busy", "refused"]) {
     const f = await lastLine(t, talk);
     for (let i = 0; i < 12 && h.shown(f)?.who !== "menu"; i++) await h.continueLine(f);
     if (state) STATES[state](f);

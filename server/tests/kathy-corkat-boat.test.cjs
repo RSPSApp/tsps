@@ -266,8 +266,13 @@ test("with a Ring of Charos(a) worn, the charm option rows for free", async (t) 
   }
   assert.deepEqual(lines, ["A lady this beautiful shouldn't be so afraid!", "Oooh, you shouldn't tease a poor girl so! But I'll take you downstream if you like!"]);
   assert.equal(heldBox(f), true);
-  trip(f);
-  assert.deepEqual(at(f), NORTH_LANDING);
+  const seen = trip(f);
+  assert.equal(firstTick(seen, (s) => s.at === NORTH_LANDING.join(",")), 3, JSON.stringify(seen));
+  assert.equal(firstTick(seen, (s) => s.box && !s.held), 8, `the continue on tick 8 (${JSON.stringify(seen)})`);
+  assertFade(f, seen);
+  assert.equal(shownText(f), NORTH_TEXT);
+  await send(f);
+  assert.equal(chatbox(f), -1, "the continue closes it");
   assert.equal(coinsOf(f), 200, "free");
 });
 

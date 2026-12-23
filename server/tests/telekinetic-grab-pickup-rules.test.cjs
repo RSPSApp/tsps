@@ -213,21 +213,36 @@ test("the spell doesn't work close to the Tower of Life", async (t) => {
   }
 });
 
-test("the bones in the pen at the eastern Ruins can't be taken by the spell; bones dropped there can", async (t) => {
+test("a spell cast before the caster walks up to the Tower of Life still brings its item", async (t) => {
+  const it = caster(t, I.LOGS, [2634, 3223], [2637, 3223, 0]);
+  it.p.getClickDelay().elapsedTime = () => true;
+  await Boss.send(it.p, { type: "spell_on_ground", spellWidget: spell.widgetId, spellChild: -1, spellItemId: spell.itemId, groundItemId: it.id, x: 2634, y: 3223 });
+  Boss.tick(1);
+  assert.equal(lies(it), true, "still in the air");
+  it.p.getMovementQueue().walkToTile(new core.Location(2641, 3223, 0));
+  Boss.tick(6);
+  assert.deepEqual([it.p.getLocation().getX(), it.p.getLocation().getY()], [2641, 3223]);
+  assert.deepEqual([held(it), lies(it), it.p.messages], [1, false, []]);
+});
+
+test("the bones in the pen at the eastern Ruins are out of the spell's reach: the pen's walls stop it", async (t) => {
   const { GroundItemSpawnDefinitionLoader } = require("../dist/game/definition/loader/impl/GroundItemSpawnDefinitionLoader");
   new GroundItemSpawnDefinitionLoader().load();
-  for (const at of [[3182, 3722], [3184, 3728]]) {
+  for (const [at, sides] of [
+    [[3182, 3722], [[3182, 3720, 0], [3177, 3722, 0], [3188, 3724, 0], [3182, 3731, 0]]],
+    [[3184, 3728], [[3184, 3730, 0], [3177, 3728, 0], [3188, 3728, 0], [3184, 3720, 0]]],
+  ]) {
     const spawn = core.World.getItems().find((item) => item.isStaticSpawn() && item.getItem().getId() === I.BONES
       && item.getPosition().getX() === at[0] && item.getPosition().getY() === at[1]);
     assert.ok(spawn, `${at}`);
-    const p = Boss.player(t, [3183, 3725, 0]);
-    p.getInventory().adds(I.LAW_RUNE, 10);
-    p.getInventory().adds(I.AIR_RUNE, 10);
-    const it = { p, ground: spawn, id: I.BONES, at };
-    assert.deepEqual(await cast(it), { runes: 0, xp: false });
-    assert.deepEqual([held(it), lies(it), p.messages], [0, true, [REFUSED]]);
+    for (const from of sides) {
+      const p = Boss.player(t, from);
+      p.getInventory().adds(I.LAW_RUNE, 10);
+      p.getInventory().adds(I.AIR_RUNE, 10);
+      const it = { p, ground: spawn, id: I.BONES, at };
+      assert.deepEqual(await cast(it), { runes: 0, xp: false }, `from ${from}`);
+      Boss.tick(20);
+      assert.deepEqual([held(it), lies(it), p.messages], [0, true, ["I can't reach that!"]], `from ${from}`);
+    }
   }
-  const it = caster(t, I.BONES, [3182, 3725], [3183, 3726, 0]);
-  assert.deepEqual(await cast(it), { runes: 1, xp: true });
-  assert.equal(held(it), 1);
 });

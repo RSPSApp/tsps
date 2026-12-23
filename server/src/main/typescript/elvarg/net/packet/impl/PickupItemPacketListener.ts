@@ -2,8 +2,7 @@ import { ItemOnGroundManager } from "../../../game/entity/impl/grounditem/ItemOn
 import { Location } from "../../../game/model/Location";
 
 export class PickupItemPacketListener {
-  /** `operation`: the number of the option clicked, when the client gave it (an item can have two Takes). */
-  public static pickup(player: any, itemId: number, x: number, y: number, stackId?: number, operation?: number): void {
+  public static pickup(player: any, itemId: number, x: number, y: number, stackId?: number): void {
     const requestedPosition = new Location(x, y, player.getLocation().getZ());
     const groundItem = ItemOnGroundManager.getOperableGroundItem(
       player, itemId, requestedPosition, ItemOnGroundManager.takeOperation(itemId), stackId,
@@ -26,7 +25,7 @@ export class PickupItemPacketListener {
         // The click only starts the walk. A trade that opened, a teleport or a death on the way ends
         // it, as busy() refuses the click itself.
         if (player.busy()) return;
-        ItemOnGroundManager.pickup(player, groundItem, operation);
+        ItemOnGroundManager.pickup(player, groundItem);
       });
   }
 

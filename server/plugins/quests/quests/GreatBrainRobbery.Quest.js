@@ -1357,14 +1357,7 @@ module.exports = function registerGreatBrainRobberyQuest(api) {
   function handleGroundItemPickup(event) {
     const { player, groundItemId } = event;
     if (groundItemId !== KEG_ITEM_ID) return;
-    if (quest.getStage(player) < STAGE_LIST || quest.isComplete(player)) {
-      // Wiki, Keg (The Great Brain Robbery) and Keg (dummy item): the keg's own Take (the first) gets this line; the
-      // leftover Take every ground item has (the third option) takes the deck's keg itself.
-      if (event.operation === 3 || event.groundItem?.isStaticSpawn?.() !== true) return;
-      event.handled = true;
-      player.sendMessage("You do not need one of those at the moment.");
-      return;
-    }
+    if (quest.getStage(player) < STAGE_LIST || quest.isComplete(player)) return;
     event.handled = true;
     if (heldKeg(player)) {
       player.sendMessage("You already have a barrel of gunpowder. You do not need another.");

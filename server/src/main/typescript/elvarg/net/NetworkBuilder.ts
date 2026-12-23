@@ -2252,7 +2252,7 @@ export class ClientConnection {
       return;
     }
     if (option === "take") {
-      PickupItemPacketListener.pickup(player, packet.itemId, packet.x, packet.y, packet.stackId, packet.optionIndex);
+      PickupItemPacketListener.pickup(player, packet.itemId, packet.x, packet.y, packet.stackId);
       return;
     }
 
@@ -2269,7 +2269,7 @@ export class ClientConnection {
       const index = packet.optionIndex ?? 3;
       const action = actions[index - 1];
       if (action?.toLowerCase() === "take" || (index === 3 && !action)) {
-        PickupItemPacketListener.pickup(player, packet.itemId, packet.x, packet.y, packet.stackId, index);
+        PickupItemPacketListener.pickup(player, packet.itemId, packet.x, packet.y, packet.stackId);
         return;
       }
       if (!action) return;

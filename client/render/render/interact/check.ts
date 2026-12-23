@@ -1247,12 +1247,7 @@ export function checkInteractions(host: WebGLOsrsRendererHost, ): void {
                                     deprioritized: deprioritized && actionIdx === 2,
                                     onClick:
                                         option.toLowerCase() === "take"
-                                            ? () =>
-                                                  host.osrsClient.takeGroundItem(
-                                                      capturedStack,
-                                                      undefined,
-                                                      actionIdx + 1,
-                                                  )
+                                            ? () => host.osrsClient.takeGroundItem(capturedStack)
                                             : () =>
                                                   host.osrsClient.groundItemOption(
                                                       capturedStack,
@@ -1272,7 +1267,7 @@ export function checkInteractions(host: WebGLOsrsRendererHost, ): void {
                                     mapY: localY,
                                     actionIndex: 2,
                                     deprioritized,
-                                    onClick: () => host.osrsClient.takeGroundItem(capturedStack, undefined, 3),
+                                    onClick: () => host.osrsClient.takeGroundItem(capturedStack),
                                 });
                             }
                         }

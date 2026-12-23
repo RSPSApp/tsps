@@ -6137,8 +6137,7 @@ export class OsrsClient {
         return Math.max(0, value | 0);
     }
 
-    /** `opNum` tells apart the two Takes of an item that has its own next to the default one. */
-    takeGroundItem(stack: ClientGroundItemStack, quantity?: number, opNum?: number): void {
+    takeGroundItem(stack: ClientGroundItemStack, quantity?: number): void {
         if (!isServerConnected()) return;
         sendGroundItemAction({
             stackId: stack.id | 0,
@@ -6146,7 +6145,6 @@ export class OsrsClient {
             tile: { ...stack.tile },
             quantity: quantity ?? stack.quantity,
             option: "take",
-            opNum,
         });
         this.closeMenu();
     }

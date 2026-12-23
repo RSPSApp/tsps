@@ -39,10 +39,10 @@ async function use(f, itemId, [id, x]) {
   await h.dispatch(f, { type: "inventory_use_on", slot, itemId, target: { kind: "loc", id, x, y: 2844 } });
   h.ticks(f, 4);
 }
-async function takeKeg(f, optionIndex) {
+async function takeKeg(f) {
   f.player.moveTo(new h.core.Location(...ON_DECK));
   f.player.setNeedsPlacement(false);
-  await h.dispatch(f, { type: "ground_item_action", itemId: DECK_KEG, x: ON_DECK[0], y: ON_DECK[1], option: "Take", optionIndex });
+  await h.dispatch(f, { type: "ground_item_action", itemId: DECK_KEG, x: ON_DECK[0], y: ON_DECK[1], option: "Take" });
   for (let i = 0; i < 4; i++) { h.tick(f); ItemOnGroundManager.process(); }
   await finishTalk(f);
 }
@@ -150,20 +150,6 @@ test("a death on the island takes both without the teleport's line, which a late
   assert.deepEqual(has(f, KEG), [1]);
   f.player.moveTo(new h.core.Location(3681, 2963, 0));
   assert.deepEqual(said(f).filter((text) => text.startsWith("For the sake")), [leaves("gunpowder")]);
-});
-
-test("outside this step the keg's own Take is refused and the leftover one takes the deck's keg", async (t) => {
-  for (const stage of [LISTED - 1, 20]) {
-    const f = visitor(t, { stage });
-    for (const operation of [undefined, 1]) {
-      f.messages.length = 0;
-      await takeKeg(f, operation);
-      assert.deepEqual([said(f), has(f, KEG, DECK_KEG)], [["You do not need one of those at the moment."], [0, 0]]);
-    }
-    await takeKeg(f, 3);
-    assert.deepEqual(has(f, KEG, DECK_KEG), [0, 1]);
-    new GroundItemSpawnDefinitionLoader().load(); // the taken keg back at once, for the next
-  }
 });
 
 test("the fight with the Barrelchest takes the keg and the fuse", (t) => {

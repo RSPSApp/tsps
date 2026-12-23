@@ -969,8 +969,6 @@ export interface PluginGroundItemInteractionEvent {
   groundItem: any;
   groundItemId: number;
   clickType: number;
-  /** On a pickup, the number of the Take clicked (1-5), if the client gave it. */
-  operation?: number;
   location: { x: number; y: number; z: number };
   handled: boolean;
 }

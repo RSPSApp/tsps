@@ -242,7 +242,7 @@ export class ItemOnGroundManager {
             && groundItem.isOperationEnabled(player, operation);
     }
 
-    public static pickup(player: Player, groundItem: ItemOnGround, operation?: number): void {
+    public static pickup(player: Player, groundItem: ItemOnGround): void {
         if (!World.getItems().includes(groundItem) || groundItem.isPendingRemoval() || groundItem.getPrivateArea() !== player.getPrivateArea()) {
             return;
         }
@@ -262,7 +262,6 @@ export class ItemOnGroundManager {
             groundItem,
             groundItemId: itemId,
             clickType: 1,
-            operation,
             location: { x, y, z: position.getZ() },
             handled: false,
         })) return;

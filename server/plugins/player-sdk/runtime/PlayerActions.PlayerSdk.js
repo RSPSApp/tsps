@@ -539,7 +539,7 @@ class PlayerActions {
     const { read, queries } = this.sdk.client;
     if (queries.wildernessLevelAt(arrive.x, arrive.y) > 0 && queries.wildernessLevelAt(from.x, from.y) === 0) return false;
     if (warning !== DARK_CAVE_WARNING) return true;
-    return [...read.getInventory(), ...read.getEquipment()].some((item) => this._hasOption(item, "Extinguish"));
+    return [...read.getInventory(), ...read.getEquipment()].some((item) => this.sdk.data.item(item.id)?.actions.includes("Extinguish"));
   }
 
   /** Click a planned transport and wait to land near where it goes. */
@@ -559,7 +559,11 @@ class PlayerActions {
       // and a script that means to go answers it (answerWarning).
       const asks = () => this.sdk.client.queries.getWarning?.()?.question === true;
       await this._waitUntil(() => landed() || !!this.sdk.client.read.getDialog() || asks(), ride);
-      if (asks() && this._agreesTo(this.sdk.client.queries.getWarning(), from, arrive)) {
+      if (asks()) {
+        if (!this._agreesTo(this.sdk.client.queries.getWarning(), from, arrive)) {
+          await this.dismissBlockingUI();
+          return fail("blocked", `${clicked.name} shows a warning that walkTo leaves to the script (answerWarning)`, { clicked });
+        }
         await this.sdk.client.actions.answerWarning(true);
         await this._waitUntil(() => landed() || !!this.sdk.client.read.getDialog(), ride);
       }

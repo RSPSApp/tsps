@@ -63,6 +63,29 @@ sound; its exact retail movement/audio timing remains unverified.
 object/dialogue packets and World turns for entry, No, repeat entry, logout reset,
 incomplete/free-world refusals, free exit, stale choices and a blocked bystander.
 
+### South doors
+
+The two doors on the street side (24565 at 3265,3441 and 24567 at 3264,3441, both north-edge walls)
+lead into the same area. `MuseumEntrance` checks who may enter, with no welcome prompt, and
+`Doors.plugin.js` opens them as pass-through doors. rsprox local recordings (main world):
+
+- Only the clicked leaf opens. Its doorway gets `inviswall` (38848), and the tile north gets the
+  *other* leaf's open loc: 24568 (rotation 2) for 24565, 24566 (rotation 0) for 24567. Sound
+  `door_open` (62). The player steps through on that tick and the door is back two ticks later:
+  1003041 ticks 670-672, 1003208 ticks 2777-2779, 1002900 ticks 18708-18713 (in by one leaf, out by
+  the other) and 18731-18733 (rev 243).
+- Without The Dig Site the guard (1910) says "Sorry, you can't come in here unless you've completed
+  the Dig Site quest." and the door stays shut: 1002760 ticks 4820-4823 (rev 242).
+
+Ours: a free world refuses with the guard's free-to-play line, as at the gate, and leaving is free.
+Live lets a player use the door from the tile beside it (3266,3441), then steps them onto its column
+before they cross; ours walks them to the door's own tile first, like every wall door here.
+Not implemented: the workman whose wheelbarrow holds both leaves open (`vm_invisdoor` 24563 in the
+doorways; 1003041 ticks 801-819), and the guard's "Hold up there" line that goes with him.
+`server/tests/museum-dig-side-doors.test.cjs` covers the doors.
+
+## Historian Minas
+
 Historian Minas pays Kudos for completed quests. Choose "I have some information which might be
 of use in your displays." and he hears every unreported quest in one conversation: 5 Kudos each,
 10 for Curse of the Empty Lord, and an antique lamp for five of them.

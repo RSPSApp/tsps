@@ -888,6 +888,7 @@ test("a maniacal monkey trap is set from the gorilla only, and a holding area le
   await climbOn(f);
   assert.equal(lookOf(f), RIDER);
   assert.equal(f.gorilla.isRegistered(), true);
+  assert.ok(told(f, "You utilise your agile abilities and mount the gorilla."));
   await setTrap(f);
   assert.equal(bananas(f), 1);
   assert.equal(lookOf(f), RIDER);
@@ -949,4 +950,44 @@ test("a human cannot climb on, and the ride ends with the greegree, a teleport, 
   assert.ok(lookOf(again) !== RIDER);
   h.PM.emitCustomEvent("greegree:refresh", { player: again.player });
   assert.ok(lookOf(again) !== RIDER);
+});
+
+test("a maniacal monkey walks to the boulder's edge and is caught, or gets away and leaves the boulder free", async (t) => {
+  const f = await hunter(t);
+  const [TRAP, FULL, TAIL] = [28827, 28830, 19665];
+  const boulder = [2916, 9135];
+  const shown = (id) => h.core.MapObjects.get(id, new h.core.Location(...boulder, 0)) != null;
+  const xp = () => f.player.getSkillManager().getExperience(h.core.Skill.HUNTER);
+  let roll = 0.5; // under the 89% at level 99
+  t.mock.method(Math, "random", () => roll);
+  // The player stands on the tile the monkey comes to, which does not stop it.
+  f.player.moveTo(new h.core.Location(2916, 9134, 0));
+  ticks(2);
+
+  await click(f, 28824, ...boulder, "Set-trap", 8);
+  assert.equal(shown(TRAP), true);
+  await click(f, TRAP, ...boulder, "Investigate", 2);
+  assert.ok(told(f, "This trap has been baited."));
+  await click(f, TRAP, ...boulder, "Dismantle", 6);
+  assert.equal(shown(28824), true);
+
+  const monkey = h.spawn(f, 7212, [2915, 9133, 0]);
+  await click(f, 28824, ...boulder, "Set-trap", 25);
+  assert.equal(shown(FULL), true);
+  const before = xp();
+  await click(f, FULL, ...boulder, "Check", 6);
+  assert.equal(xp() - before, 1000);
+  assert.equal(f.player.getInventory().getAmount(TAIL), 1);
+  assert.equal(shown(28824), true);
+
+  roll = 0.95;
+  ticks(12);
+  assert.equal(monkey.isVisible(), true);
+  f.player.getInventory().adds(1963, 2);
+  await click(f, 28824, ...boulder, "Set-trap", 25);
+  assert.equal(bananas(f), 1);
+  assert.equal(shown(28824), true);
+  await click(f, 28824, ...boulder, "Set-trap", 5);
+  assert.equal(bananas(f), 0);
+  assert.equal(shown(TRAP), true);
 });

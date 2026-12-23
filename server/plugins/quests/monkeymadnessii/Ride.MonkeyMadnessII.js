@@ -8,12 +8,13 @@
  * holding the Kruk monkey greegree"; Stunted demonic gorilla: "In order to leave Glough's laboratory via the passage
  * while mounted, the player must first disembark the gorilla in a holding area. However, the player may leave by
  * teleportation as normal." The cache's mm2_player_gorilla (7099, "Kruk") is the rider and the gorilla in one model.
- * Ours: the gorilla climbed on stays where it is for others, and the words about climbing on and the passage.
+ * Ours: the gorilla climbed on stays where it is for others, and the refusals' words.
  */
 
 const RIDER_NPC = 7099; // mm2_player_gorilla
 const GORILLA = 7098;
 const HOLDING_AREA = 25369;
+const CLIMB_ON = "You utilise your agile abilities and mount the gorilla."; // Transcript:Monkey Madness II
 const HUNTER_AREA = Object.freeze({ minX: 2880, maxX: 2943, minY: 9088, maxY: 9151, z: 0 });
 
 const inHunterArea = (at) => at.getZ() === HUNTER_AREA.z && at.getX() >= HUNTER_AREA.minX && at.getX() <= HUNTER_AREA.maxX
@@ -66,6 +67,7 @@ function attach(api, { ridesInLab, finished }) {
     }
     riders.add(player);
     look(player);
+    player.sendMessage(CLIMB_ON);
   }
 
   /** A click on the gorilla or a holding area of the hunter area; true when it was one. */

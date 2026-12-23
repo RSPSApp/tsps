@@ -69,7 +69,14 @@ laboratory the rider looks like the cache's `mm2_player_gorilla` (7099).
 
 - Every holding area lets the player off, and the passage out needs that first (Wiki).
 - Leaving the area any other way, taking the greegree off, dying or logging out ends the ride.
-- Ours: the gorilla climbed on stays where it is, and the messages for climbing on, the trap and the passage.
+- Climbing on says the laboratory's line (Transcript).
+- Ours: the gorilla climbed on stays where it is, and the refusals' messages on foot, on the trap and at the passage.
+
+The trap is a banana on a large boulder (`Traps.Hunter.js`, kind `monkey`). A monkey within reach walks to the
+boulder's edge, through whoever stands there ([docs](../../entity-collision.md)). It is caught 41% of the time at
+level 60 and 89% at 99, for 1,000 Hunter XP and a damaged tail, or an undamaged one 1 in 5,000 with its own line
+(Wiki). A miss leaves the bare boulder, free to set again. The banana goes either way, and with Dismantle (ours).
+Not built: a caught monkey is hidden for a while instead of walking on while its tail grows back.
 
 ### Glough (Chapter V)
 

@@ -73,6 +73,11 @@ function tileGraphic(player, area, at, name, delay = 0, height = 0) {
 function sound(player, name, delay = 0, loops = 1) {
   player.getPacketSender().sendSoundEffect(data.sounds[name], loops, delay, 0);
 }
+/** A game message in live's highlight colours, which follow the player's chatbox (opaque or transparent). */
+function message(player, text) {
+  const transparent = player.getPacketSender().getVarbit(4608) === 1; // chatbox_transparency
+  player.sendMessage(core.resolveChatHighlights(text, transparent));
+}
 /** A positioned sound at an arena source tile (the boss's hit and death sounds, radius 15). */
 function areaSound(player, area, at, name, radius = data.sounds.areaRadius) {
   const where = tile(area, at);
@@ -166,7 +171,7 @@ function shadowSpell(spell) {
   return ["SHADOW_RUSH", "SHADOW_BURST", "SHADOW_BLITZ", "SHADOW_BARRAGE"].some(name =>
     core.CombatSpells[name].getSpell().spellId() === spell?.spellId?.());
 }
-module.exports = { init, random, pick, count, normalKills, MONSTER, location, tile, sourceTile, later, animate, graphic, tileGraphic, sound, areaSound, replaceLoc, damage, biteDamage, protectedFrom, projectile, tileProjectile,
+module.exports = { init, random, pick, count, normalKills, MONSTER, location, tile, sourceTile, later, animate, graphic, tileGraphic, sound, areaSound, message, replaceLoc, damage, biteDamage, protectedFrom, projectile, tileProjectile,
   shadowSpell,
   INSIDE_ATTRIBUTE, KILLS_ATTRIBUTE, AWAKENED_KILLS_ATTRIBUTE, BEST_ATTRIBUTE, AWAKENED_BEST_ATTRIBUTE, DEATHS_ATTRIBUTE,
   get api() { return api; }, get core() { return core; }, get data() { return data; }, get ids() { return ids; } };

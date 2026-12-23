@@ -91,8 +91,8 @@ class Fight {
       const current = () => this.alive() && this.volleyEpoch === epoch && !this.enraged && !this.stunnedUntil && !this.special;
       // rsprox 227 (00100, 01751, 01703): a looped one-tick volley ends with 10280 the tick after
       // its last orb and roars the tick after that; slower volleys roar one interval after the last.
-      // The rocks, shake and rumble start with that 10280 and the damage comes with the roar
-      // (1703 ticks 8515 and 8555, 00100 ticks 4835 and 4851).
+      // The rocks, shake and rumble start with that 10280 and the damage comes with the roar (the quest's
+      // boss, 1703 ticks 8515 and 8555; the awakened, 00100 ticks 4835 and 4851; none seen of the ordinary).
       if (pattern.looped) this.at(pattern.interval, () => {
         if (!current()) return;
         Common.animate(this.boss, "orbEnd");
@@ -124,7 +124,8 @@ class Fight {
       this.settle(() => {
         const blocked = !pierces && Common.protectedFrom(this.player, style);
         if (!blocked) {
-          this.player.performGraphic(Common.core.Graphic.atHeight(Common.ids.gfx[`${style}Impact`], Common.data.orbImpactHeight));
+          // Slot 2: the player's own shot of this tick keeps the first (rsprox 1703, 8526).
+          this.player.performGraphicInSlot(2, Common.core.Graphic.atHeight(Common.ids.gfx[`${style}Impact`], Common.data.orbImpactHeight));
           Common.sound(this.player, `${style}Impact`);
         }
         Common.damage(this, blocked ? 0 : Common.random(0, this.stats.orbMax[style]));
@@ -157,7 +158,8 @@ class Fight {
     const { slots, min, max } = Common.data.roar.cameraShake;
     for (const slot of slots) CameraShake.send(this.player.getPacketSender(), "combat", slot, Common.random(min, max), 0, 0);
     this.at(1, () => { if (this.alive()) Common.damage(this, Common.random(0, Common.data.damage.roar), false); });
-    // Volley roars after the second drop no debris (awakened 10/10, normal 3/4 third roars); the quest's all do (7/7).
+    // The ordinary boss's third volley roar drops no debris (3 of 4); the quest's all do (7 of 7). The awakened
+    // boss's later ones do too (00100, 4 of 4, on the loop end's tick), which this doesn't follow yet.
     if (this.enraged || this.quest || this.volleyRoars <= Common.data.roar.debrisRoars) this.hazards.roar();
   }
   canStun() { return this.alive() && !this.enraged && !this.special && !(this.stunnedUntil > this.tick); }
@@ -172,7 +174,7 @@ class Fight {
     this.stunQueued = true;
     this.at(Common.data.normalStun.messageTicks, () => {
       this.stunQueued = false;
-      if (this.stun()) this.player.sendMessage(Common.data.normalStun.message);
+      if (this.stun()) Common.message(this.player, Common.data.normalStun.message);
     });
     return true;
   }
@@ -230,7 +232,7 @@ class Fight {
     this.at(Common.data.pathfinder.spawnDelayTicks, () => {
       if (!this.alive()) return;
       this.hazards.spawnPathfinder();
-      this.player.sendMessage("<col=ff289d>The Leviathan focuses on you intensely...</col>");
+      Common.message(this.player, "@mes_hl_pnk@The Leviathan focuses on you intensely...</col>");
     });
     this.roar();
     this.nextEnrageDebris = this.tick + 8;
@@ -253,7 +255,8 @@ class Fight {
     // Rubble stays through the six-tick death animation; Rewards crumbles it after the kill.
     this.events = []; this.cancelDamage(); this.hazards.clearActors(); this.endStunPose();
     Common.areaSound(this.player, this.session.area, Common.data.arena.centre, "death");
-    Common.api.emitCustomEvent("boss-hud:hide", { player: this.player, fade: false, afterTicks: 0 });
+    // The quest's stays, empty, until after the kill (Quest.Leviathan).
+    if (!this.quest) Common.api.emitCustomEvent("boss-hud:hide", { player: this.player, fade: false, afterTicks: 0 });
   }
   stop() {
     if (this.stopped) return;

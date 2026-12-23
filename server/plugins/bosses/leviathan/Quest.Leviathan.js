@@ -45,6 +45,10 @@ function died({ npc }) {
   const fight = own(npc);
   if (!fight?.quest || !fight.over) return;
   Common.later(Common.data.rubbleCrumbleTicks, () => { if (!fight.session.ended) fight.hazards.crumble(); });
+  // The empty health bar fades out four ticks after the kill and is cleared four later (rsprox 1703, 8606, 8610, 8614).
+  Common.later(Common.data.questFight.hudHideTicks, () => {
+    if (!fight.session.ended) Common.api.emitCustomEvent('boss-hud:hide', { player: fight.player, npcId: npc.getId() });
+  });
 }
 function attach(api) {
   api.onCustomEvent('leviathan:quest-enter', enter);

@@ -85,7 +85,7 @@ class Hazards {
       if (this.fight.quest) this.breakOver(key, delay);
     }
   }
-  /** Every rock's landing in the quest's fight (rsprox 1703, 206 of 206). */
+  /** Every rock's landing in the quest's fight (rsprox 1703, 222 of 222). */
   rockSounds(tile) {
     for (const name of ["rockLandRumble", "rockLand"])
       Common.areaSound(this.fight.player, this.session.area, tile, name, Common.data.sounds.rockLandRadius);

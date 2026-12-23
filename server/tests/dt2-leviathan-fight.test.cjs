@@ -10,7 +10,7 @@ const { bossVisit } = require("./helpers/boss-visit.cjs");
 const Data = require("../plugins/bosses/data/leviathan.json");
 
 const QUEST = "Desert Treasure II - The Fallen Empire", CHAPTERS_STAGE = 7, PREFIX = "desert-treasure-ii:";
-const ORB = 10278, LOOP = 10279, LOOP_END = 10280, ROAR = 10282, BITE = 10283;
+const ORB = 10278, LOOP = 10279, LOOP_END = 10280, ROAR = 10282, BITE = 10283, DEATH = 10293;
 const MAGIC = 2489, RANGED = 2487, MELEE = 2488, RUBBLE = 47590, PATHFINDER = 12220;
 /** Off the pool's edge, where the boss can't bite, and on it. */
 const AWAY = [2072, 6372], BY_POOL = [2076, 6372], BEHIND = [2087, 6372];
@@ -89,8 +89,8 @@ function watch(t, v) {
     seen.tiles.push({ at: v.now(), id: shown.id, delay: shown.delay, location });
     return graphic(shown, location);
   });
-  const { player } = v, perform = player.performGraphic.bind(player), splat = player.addTickHit.bind(player);
-  t.mock.method(player, "performGraphic", (shown) => { seen.impacts.push([v.now(), shown.getId(), shown.getHeight()]); return perform(shown); });
+  const { player } = v, perform = player.performGraphicInSlot.bind(player), splat = player.addTickHit.bind(player);
+  t.mock.method(player, "performGraphicInSlot", (slot, shown) => { if (shown) seen.impacts.push([v.now(), shown.getId(), shown.getHeight(), slot]); return perform(slot, shown); });
   t.mock.method(player, "addTickHit", (hit) => { seen.hits.push([v.now(), hit.getDamage()]); return splat(hit); });
   const synth = sender.sendSoundEffect.bind(sender), areaSynth = sender.sendAreaSound.bind(sender);
   t.mock.method(sender, "sendSoundEffect", (id, ...rest) => { seen.sounds.push([v.now(), id]); return synth(id, ...rest); });
@@ -120,6 +120,8 @@ const RECORDED = [
   [8569, ROAR], // the enrage
   [8574, ORB], [8578, ORB], [8582, BITE], [8586, ORB], [8590, ORB], [8594, ORB], [8598, ORB],
 ].map(([at, seq]) => [at - 8366, seq]);
+/** A shattering rock's ticks from the roar to its landing, by its graphic's delay. */
+const FALL = { 20: 6, 50: 7, 80: 8 };
 const STUNS = [8472, 8533], BITES = [8524, 8550, 8582], ENRAGE = 8569;
 
 test("given the recorded player's stuns, bites and damage, the boss attacks on the recorded ticks with the recorded animations", async (t) => {
@@ -170,7 +172,7 @@ test("given the recorded player's stuns, bites and damage, the boss attacks on t
 
   // Every rock lands with its two sounds.
   const rocks = seen.tiles.filter(({ id }) => id >= 2475 && id <= 2480)
-    .map(({ at, id, delay, location }) => `${at + (id > 2476 ? 7 : { 20: 6, 50: 7, 80: 8 }[delay])} ${location.getX()},${location.getY()}`)
+    .map(({ at, id, delay, location }) => `${at + (id > 2476 ? 7 : FALL[delay])} ${location.getX()},${location.getY()}`)
     .filter((landing) => parseInt(landing) <= v.now());
   for (const id of [7035, 3308]) {
     assert.deepEqual(seen.areaSounds.filter((sound) => sound[1] === id).map(([at, , x, y]) => `${at} ${x},${y}`).sort(), [...rocks].sort());
@@ -181,7 +183,7 @@ test("given the recorded player's stuns, bites and damage, the boss attacks on t
   const steps = walk.filter(([, x, y], n) => n && (x !== walk[n - 1][1] || y !== walk[n - 1][2]));
   assert.deepEqual(steps.slice(0, 12), Array.from({ length: 12 }, (_, n) => [8575 + n, 2075 + n, 6377]));
   assert.deepEqual(steps[12], [8587, 2086, 6376], "then south");
-  assert.ok(v.messages.some((text) => /The Leviathan focuses on you intensely/.test(text)));
+  assert.ok(v.messages.includes("<col=ef0083>The Leviathan focuses on you intensely...</col>"));
 });
 
 test("the boss lies there with its health bar and tails until the brain holds, and can't be attacked", async (t) => {
@@ -227,7 +229,7 @@ test("an orb is blocked by the prayer switched on as it lands, and hurts for its
   until(10);
   v.tick(() => v.pray(prayer, false));
   assert.deepEqual(seen.hits.slice(1), [[11, most]]);
-  assert.deepEqual([impacts(), sounds()], [[[11, impact, 100]], [[11, sound]]]);
+  assert.deepEqual([impacts(), sounds()], [[[11, impact, 100, 2]], [[11, sound]]]);
 });
 
 test("every roar drops a rock on the player's tile that stays, and the rocks that shatter hurt who stands under them", async (t) => {
@@ -245,17 +247,17 @@ test("every roar drops a rock on the player's tile that stays, and the rocks tha
     v.tick();
     assert.ok(v.rubble().some((tile) => `${tile}` === `${spots[n]}`), `roar ${n + 1}: seven ticks later`);
   }
-  // The next roar: stand under a rock that shatters (graphics 2475 and 2476), thrown at the recorded delay of 50.
+  // The next roar: stand under a rock that shatters (graphics 2475 and 2476) as it lands.
   while (!seen.seqs.some(([at, seq]) => seq === ROAR && at > 8460 - 8366)) v.tick();
   const roared = v.now();
-  const rock = seen.tiles.find(({ at, id, delay }) => at === roared && [2475, 2476].includes(id) && delay === 50);
+  const rock = seen.tiles.find(({ at, id }) => at === roared && [2475, 2476].includes(id));
   assert.ok(rock, "a shattering rock");
   t.mock.method(Math, "random", () => 0.9999);
   v.stand(v.at([2072, 6380]));
-  while (v.now() < roared + 6) v.tick();
+  while (v.now() < roared + FALL[rock.delay] - 1) v.tick();
   v.stand(rock.location);
   v.hurt = 0;
-  v.ticks(2);
+  v.ticks(1);
   assert.ok(v.hurt >= Data.damage.debris, `hurt ${v.hurt}`);
 });
 
@@ -280,14 +282,16 @@ test("shadow spells always land and stun, melee can't reach, and the pathfinder 
   while (v.now() < 7) v.tick();
   v.stun();
   v.ticks(2);
-  assert.ok(v.messages.some((text) => /Your spell stuns the Leviathan!/.test(text)));
+  assert.ok(v.messages.includes("<col=06600c>Your spell stuns the Leviathan!</col>"));
   v.ticks(13);
   assert.deepEqual(seen.seqs.filter(([, seq]) => seq === ORB).map(([at]) => at), [1, 6], "nothing for thirteen ticks after its reset on 10");
   v.ticks(1);
   assert.equal(seen.seqs.filter(([, seq]) => seq === ORB).at(-1)[0], 23);
 
+  player.getPacketSender().sendVarbit(4608, 1); // a transparent chatbox has its own shade
   v.boss.setHitpoints(144);
   v.ticks(5);
+  assert.ok(v.messages.includes("<col=ff289d>The Leviathan focuses on you intensely...</col>"));
   const [pathfinder] = v.npcs(PATHFINDER);
   const [x, y] = v.source(pathfinder);
   v.stand(v.at([x + 3, y + 3])); // two tiles from its centre
@@ -392,13 +396,21 @@ test("the kill is the quest's: one count line, no time, no task, and the rubble 
   v.climb();
   while (v.now() < 30) v.tick();
   assert.ok(v.rubble().length > 0);
+  const seen = watch(t, v);
   v.lethalHit(v.boss);
   const counted = () => v.messages.filter((text) => /Your Leviathan kill count is/.test(text)).length;
   v.until(() => counted() === 1, 14, "the kill is counted");
+  const died = seen.seqs.find(([, seq]) => seq === DEATH);
+  assert.equal(v.now() - died[0], 6, "six ticks after its death animation (rsprox 1703, 8600 and 8606)");
+  assert.notEqual(v.hud.at(-1)[0], "hide", "its empty health bar is still there");
   assert.ok(v.rubble().length > 0, "the rubble is still there");
   v.ticks(1);
   assert.equal(v.rubble().length, 0);
-  v.ticks(12);
+  v.ticks(2);
+  assert.notEqual(v.hud.at(-1)[0], "hide");
+  v.ticks(1);
+  assert.equal(v.hud.at(-1)[0], "hide", "four ticks after the kill");
+  v.ticks(9);
   assert.equal(counted(), 1);
   assert.ok(!v.messages.some((text) => /Fight duration|Perfect Leviathan/.test(text)));
   assert.deepEqual([v.earned, v.failed], [[], []]);

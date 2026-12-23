@@ -1,14 +1,18 @@
 // Run after `yarn build`: node --test tests/master-clue-mage.test.cjs
-// The Brassican Mage of a master dig as normal-world recordings show it (rsprox 1034, 3929, 3931). Real packets, every plugin loaded, the mage's own combat turn.
+// The Brassican Mage of a master dig as normal-world recordings show it (rsprox 1034, 3929, 3931); its line "Die deliciously!"
+// is in 1768, a Leagues world, as the maintainers read it. Real packets, every plugin loaded, the mage's own combat turn.
 const assert = require("node:assert/strict");
 const { test, before, after } = require("node:test");
 const h = require("./quest-capture-harness.cjs");
 
 // A clue of rsprox 3931: "02 degrees 09 minutes south, 06 degrees 58 minutes west".
 const DIG = [2217, 3092, 0];
-const LINES = ["Vegetate!", "Grow up or leave.", "Rest in cabbage!"];
+const LINES = ["Vegetate!", "Grow up or leave.", "Rest in cabbage!", "Die deliciously!"];
+// North-east of Slepe: free tiles in sight that no path leads to.
+const CUT_OFF_DIG = [3769, 3383, 0];
+const EMOTES = (216 << 16) | 2;
 const THROW = 385, CABBAGE = 772, THROW_SOUND = 2708, PUFF_SOUND = 1930, PROJECTILES = 84;
-let core, I, C, Runtime, Mage, master, key, step;
+let core, I, C, Runtime, Mage, master, hard, key, step;
 
 before(async () => {
   await h.setup([[DIG[0], DIG[1]]], { definitions: true });
@@ -17,16 +21,16 @@ before(async () => {
   C = core.CacheDefinitions;
   Runtime = require("../plugins/treasuretrails/trails/Runtime.TreasureTrails");
   Mage = require("../plugins/treasuretrails/trails/Mage.TreasureTrails");
-  master = require("../plugins/treasuretrails/trails/Tiers.TreasureTrails").byName.get("master");
+  ({ master, hard } = Object.fromEntries(require("../plugins/treasuretrails/trails/Tiers.TreasureTrails").byName));
   key = Runtime.metaKey(master);
   step = Runtime.data(master).steps.find((entry) => entry.family === "coordinate" && entry.location.x === DIG[0] && entry.location.y === DIG[1]);
 });
 after(() => h.teardown());
 
-function actor(t, { target = step, state = {}, completed = 1 } = {}) {
+function actor(t, { target = step, state = {}, completed = 1, tier = master } = {}) {
   const f = h.actor(t, { at: [target.location.x, target.location.y, target.location.z] });
-  f.player.getInventory().setItem(0, new core.Item(I.CLUE_SCROLL_MASTER_, 1).setMetaValue(key,
-    { version: 1, token: "mage", revision: 0, completed, length: 6, row: step.row, ...state }));
+  f.player.getInventory().setItem(0, new core.Item(tier === master ? I.CLUE_SCROLL_MASTER_ : target.itemId, 1).setMetaValue(Runtime.metaKey(tier),
+    { version: 1, token: "mage", revision: 0, completed, length: 6, row: tier === master ? step.row : target.row, ...state }));
   f.player.getInventory().setItem(1, new core.Item(I.SPADE, 1));
   for (const skill of core.Skill.values()) f.player.getSkillManager().setMaxLevels(skill, 99).setCurrentLevel(skill, 99, false);
   f.sent = [];
@@ -69,7 +73,7 @@ async function summon(f) {
 
 test("a master dig's mage calls out a line and comes with no puff and no arrow (1034 tick 3764, 3929 tick 1153)", async (t) => {
   const heard = new Set();
-  for (let i = 0; i < 40 && heard.size < LINES.length; i++) {
+  for (let i = 0; i < 80 && heard.size < LINES.length; i++) {
     const f = actor(t);
     const { npc, shouts } = await summon(f);
     assert.equal(shouts.length, 1);
@@ -187,8 +191,43 @@ test("it appears up to 5 tiles away on a free tile that sees the player", async 
   }
   assert.deepEqual([...seen].sort(), [1, 2, 3, 4, 5]);
   assert.equal(Mage.spawnTile(f.player, { blocked: () => true }), null, "none free: beside the player as before");
+  assert.equal(Mage.spawnTile(f.player, { blocked: () => false, canMovestart: () => false }), null, "nor any the player can walk to");
   const { npc } = await summon(f);
   assert.ok(apart(npc.getLocation(), at) <= 5, "and a dig uses it");
+});
+
+test("it appears only where the player can walk to (the strange device's spot 3769, 3383)", async (t) => {
+  const [x, y] = CUT_OFF_DIG, region = core.RegionManager;
+  region.loadMapFiles(x, y);
+  const target = Runtime.data(master).steps.find((entry) => entry.family === "hotcold" && entry.location.x === x && entry.location.y === y);
+  const jorral = Runtime.data(master).steps.find((entry) => entry.key === "cluehelper_cryptic_master_jorral");
+  const f = actor(t, { target, state: { row: jorral.row, hotcold: target.row } });
+  const at = f.player.getLocation().clone();
+  // The game's own route finder, as a click uses it.
+  const walks = (tile) => core.PathFinder.calculateRouteToAny(f.player, [tile]) > 0;
+  let cutOff = 0, reachable = 0;
+  for (let dx = -5; dx <= 5; dx++) for (let dy = -5; dy <= 5; dy++) {
+    const tile = new core.Location(x + dx, y + dy, 0);
+    if (tile.equals(at) || region.blocked(tile, null) || !region.canProjectileAttackReturn(tile, at, 1, null)) continue;
+    if (walks(tile)) reachable++; else cutOff++;
+  }
+  assert.ok(cutOff > 0 && reachable > 0, `${cutOff} of ${cutOff + reachable} free tiles in sight have no way there`);
+  const seen = new Set();
+  for (let i = 0; i < 200; i++) {
+    const tile = Mage.spawnTile(f.player, region, () => i / 200);
+    assert.ok(walks(tile), `${tile.getX()}, ${tile.getY()}`);
+    seen.add(`${tile.getX()},${tile.getY()}`);
+  }
+  assert.equal(seen.size, reachable, "and every one of those can be picked");
+  for (let i = 0; i < 30; i++) {
+    const { npc } = await summon(f);
+    const spot = npc.getLocation().clone();
+    f.player.getCombat().reset();
+    f.player.setLocation(at.clone());
+    assert.ok(walks(spot), `dig ${i}: ${spot.getX()}, ${spot.getY()}`);
+    f.player.getMovementQueue().reset();
+    npc.getCombat().reset(); // the next dig replaces it
+  }
 });
 
 const walkTo = (f, tiles) => f.player.setLocation(new core.Location(DIG[0] + tiles, DIG[1], 0));
@@ -348,4 +387,79 @@ test("left alone it is gone with its player, and the next dig summons another", 
   assert.equal(first.isRegistered(), false);
   const second = (await summon(f)).npc;
   assert.notEqual(second, first);
+});
+
+/** Kills `npc` as the player's last hit does; its death ends some ticks later. */
+function kill(f, npc) {
+  npc.getCombat().addDamage(f.player, npc.getHitpoints());
+  npc.setHitpoints(0);
+  assert.equal(npc.isRegistered(), true, "still dying");
+}
+const owned = (f) => [...core.World.getNpcs()].filter((npc) => npc?.getOwner?.() === f.player);
+/** Indexes, not the NPCs: a failed comparison of those prints the whole world and runs out of memory. */
+const indexes = (f, id) => owned(f).filter((npc) => npc.getId() === id).map((npc) => npc.getIndex());
+
+/** Repeats what brought the fight `wait` ticks after the kill, until the death ends: no second NPC, and the kill counts. */
+async function againWhileDying(f, npc, again, wait, tier) {
+  kill(f, npc);
+  h.ticks(f, wait);
+  assert.equal(npc.isRegistered(), true, `dying after ${wait} ticks`);
+  await again();
+  assert.deepEqual(indexes(f, npc.getId()), [npc.getIndex()], `${wait} ticks after the kill`);
+  // The world takes it out at the end of its death; the harness leaves that queue alone.
+  const queue = core.World.getRemoveNPCQueue();
+  for (let i = 0; i < 20 && !queue.includes(npc); i++) h.tick(f);
+  assert.ok(queue.includes(npc), "the death ends");
+  core.World.getNpcs().remove(queue.splice(queue.indexOf(npc), 1)[0]);
+  assert.equal(f.player.getInventory().getItems()[0].getMetaValue(Runtime.metaKey(tier)).defeated, true, `the kill counts, ${wait}`);
+}
+
+test("a dig on the killing tick or the next one keeps the kill and brings no second mage", async (t) => {
+  for (const wait of [0, 1]) {
+    const f = actor(t);
+    const { npc } = await summon(f);
+    await againWhileDying(f, npc, () => dig(f), wait, master);
+    await dig(f);
+    assert.equal(state(f).completed, 2, "the next dig gives the clue");
+    assert.equal(owned(f).length, 0);
+  }
+});
+
+test("the same for the wizard a hard clue's dig brings", async (t) => {
+  const target = Runtime.data(hard).steps.find((entry) => entry.family === "coordinate" && entry.encounter);
+  core.RegionManager.loadMapFiles(target.location.x, target.location.y);
+  for (const wait of [0, 1]) {
+    const f = actor(t, { target, tier: hard });
+    await dig(f);
+    const [npc] = owned(f);
+    assert.equal(npc?.getId(), target.encounter.npcIds[0]);
+    await againWhileDying(f, npc, () => dig(f), wait, hard);
+  }
+});
+
+test("the same for a hard clue's double agent and its emote; its fight is otherwise as it was", async (t) => {
+  const target = Runtime.data(hard).steps.find((entry) => entry.family === "emote" && entry.encounter &&
+    entry.equipment.length && entry.equipment.every((requirement) => requirement.anyOf));
+  core.RegionManager.loadMapFiles(target.location.x, target.location.y);
+  for (const wait of [0, 1]) {
+    const f = actor(t, { target, tier: hard });
+    for (const { anyOf: [id] } of target.equipment) f.player.getEquipment().setItem(core.ItemDefinition.forId(id).getEquipmentType().getSlot(), new core.Item(id));
+    const perform = () => h.dispatch(f, { type: "widget_action", widgetId: EMOTES, groupId: 216, childId: 2, slot: target.emotes[0], buttonNum: 1, opId: 1, itemId: -1 });
+    const agents = () => owned(f).filter((npc) => npc.getId() === target.encounter.npcIds[0]);
+    const cleared = () => perform().then(() => h.ticks(f, 6));
+    await cleared();
+    const [first] = agents();
+    assert.ok(first, "the emote brings the agent");
+    first.getCombat().reset();
+    await cleared();
+    assert.deepEqual(indexes(f, first.getId()), [first.getIndex()], "alive, the same one stays, target or not");
+    core.World.getNpcs().remove(first);
+    await cleared();
+    const [npc] = agents();
+    assert.ok(npc && npc !== first, "gone, the emote brings another");
+    await againWhileDying(f, npc, perform, wait, hard);
+    const uri = owned(f);
+    for (const other of uri) t.after(() => core.World.getNpcs().remove(other));
+    assert.deepEqual(uri.map((other) => other.getId()), [Runtime.data(hard).uri], "then Uri comes");
+  }
 });

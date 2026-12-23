@@ -788,10 +788,14 @@ function liveEncounter(player, trail) {
   return active && active.token === trail.state.token && active.npcs.some(alive) ? active : null;
 }
 
-/** A fight a new dig leaves alone: alive, and for a Brassican Mage still after the player (ours). */
+// Out of hitpoints but still in the world: the kill counts once its death ends (encounterDied).
+const dying = npc => (typeof npc.isRegistered !== "function" || npc.isRegistered()) && npc.getHitpoints() <= 0;
+
+/** A fight a new dig or emote leaves alone: one of it dying, or alive, and for a Brassican Mage still after the player (ours). */
 function encounterOn(player, trail) {
-  const active = liveEncounter(player, trail);
-  return active && (!active.mage || active.npcs.some(npc => alive(npc) && Mage.fights(npc, player))) ? active : null;
+  const active = encounters.get(player);
+  if (!active || active.token !== trail.state.token) return null;
+  return active.npcs.some(npc => dying(npc) || alive(npc) && (!active.mage || Mage.fights(npc, player))) ? active : null;
 }
 
 function freeTiles(player) {
@@ -934,7 +938,7 @@ function emote({ player, slot }) {
   // Wiki "Double agent": hard steps send the agent first, unless the emote is the trail's first step.
   // Master sends it on the first step too (Tiers.TreasureTrails.js).
   if (trail.step.encounter && trail.state.defeated !== true && (trail.state.completed > 0 || trail.tier.agentOnFirstStep === true)) {
-    if (!liveEncounter(player, trail)) { dismissUri(player); summon(player, trail); }
+    if (!encounterOn(player, trail)) { dismissUri(player); summon(player, trail); }
     return;
   }
   spawnUri(player, trail);

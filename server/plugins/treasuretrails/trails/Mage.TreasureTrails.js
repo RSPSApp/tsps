@@ -7,7 +7,8 @@
  * appears; nothing recorded says when it does which, so ours never does.
  *
  * - It appears on a random free tile up to 5 away in the player's sight (5, 5, 2, 1, 2, 1 and 3 tiles as recorded;
- *   that each tile is as likely is ours) and calls out one of its lines on that tick. Unlike the trails' wizards
+ *   that each tile is as likely, and that the player can walk there, is ours) and calls out one of
+ *   its lines on that tick. Unlike the trails' wizards
  *   it comes with no smoke puff, no puff sound and no hint arrow, and cluehelper_npc_id keeps naming it after
  *   its death.
  * - It throws a cabbage every 3 ticks from up to 10 tiles away: human_throw, area sound 2708 at its own
@@ -23,11 +24,14 @@
  *   The exact live rule is unknown: no public recording shows distance 15, tells the dug tile from the clue's
  *   target tile, or shows a floor change. 15 tiles, measuring from the dug tile and leaving on another floor are
  *   our choices. Its own distance to the player does not decide it: it stays at 11 and 12 tiles (3929 ticks
- *   1136-1140). A cabbage in the air still lands on a player who walked off (3929 tick 1142). The next dig summons
+ *   1136-1140). rsprox 1768 (Leagues, the maintainers' reading) has it gone once a teleport cast at tick 11531 has
+ *   taken the player away, at 11534. A cabbage in the air still lands on a player who walked off (3929 tick 1142).
+ *   The next dig summons
  *   another (1034 tick 3764, 3929 tick 1153); that it also does so when a living mage has lost its target is ours.
  */
-// The recorded lines. The Wiki's transcript has a fourth, "Die deliciously!", that no public recording shows.
-const LINES = Object.freeze(["Vegetate!", "Grow up or leave.", "Rest in cabbage!"]);
+// Three from the normal-world recordings above. "Die deliciously!" is in the Wiki's transcript, and rsprox 1768 (a Leagues
+// world) has it at ticks 4545, 11532, 12879 and 13056, as the maintainers read it.
+const LINES = Object.freeze(["Vegetate!", "Grow up or leave.", "Rest in cabbage!", "Die deliciously!"]);
 const THROW_SEQUENCE = 385; // human_throw
 const CABBAGE = "bkfortress_cabbage_travel";
 // The packet carries four times these heights: 163 and 146, as recorded.
@@ -58,7 +62,29 @@ function shout(npc, random = Math.random) {
   npc.forceChat?.(LINES[Math.floor(random() * LINES.length)]);
 }
 
-/** A random free tile up to 5 away that sees the player, or null. */
+/** Those of `tiles` the player can walk to without going so far from the dig that the mage leaves. */
+function walkable(tiles, from, region, area) {
+  const key = (x, y) => `${x},${y}`;
+  const wanted = new Set(tiles.map((tile) => key(tile.getX(), tile.getY())));
+  const seen = new Set([key(from.getX(), from.getY())]);
+  const queue = [from];
+  let left = wanted.size;
+  for (let i = 0; left > 0 && i < queue.length; i++) {
+    for (let dx = -1; dx <= 1; dx++) {
+      for (let dy = -1; dy <= 1; dy++) {
+        const next = new core.Location(queue[i].getX() + dx, queue[i].getY() + dy, from.getZ());
+        const at = key(next.getX(), next.getY());
+        if (seen.has(at) || tilesApart(from, next) >= LEAVE_DISTANCE || !region.canMovestart(queue[i], next, 1, 1, area)) continue;
+        seen.add(at);
+        queue.push(next);
+        if (wanted.has(at)) left--;
+      }
+    }
+  }
+  return tiles.filter((tile) => seen.has(key(tile.getX(), tile.getY())));
+}
+
+/** A random free tile up to 5 away that sees the player and that they can walk to, or null. */
 function spawnTile(player, region, random = Math.random) {
   const at = player.getLocation();
   const area = player.getPrivateArea?.();
@@ -70,7 +96,8 @@ function spawnTile(player, region, random = Math.random) {
       if (!region.blocked(tile, area) && region.canProjectileAttackReturn?.(tile, at, 1, area) !== false) tiles.push(tile);
     }
   }
-  return tiles[Math.floor(random() * tiles.length)] ?? null;
+  const reached = walkable(tiles, at, region, area);
+  return reached[Math.floor(random() * reached.length)] ?? null;
 }
 
 /** Whether the mage still fights `player`; one that lost its target is summoned again by the next dig (ours). */

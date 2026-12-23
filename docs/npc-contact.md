@@ -40,12 +40,13 @@ contacts in `server/plugins/interface/NpcContact.plugin.js` with `server/plugins
 - Ours (no capture sets them): speaking to Konar sets `konar_spoken`, and Krystilia's first task sets
   `wilderness_master_warning` (Wiki: she can be contacted after the first Wilderness assignment).
 - `magic:npc-contact-selected { player, name, contactId, handled }` goes first, so content can answer a
-  contact itself. While Guthix Sleeps uses it to recruit Turael, Mazchna, Duradel and Cyrisus.
+  contact itself. While Guthix Sleeps uses it to recruit Turael, Mazchna, Duradel and Cyrisus, and Watson
+  answers with the clue scrolls he still needs (docs/treasure-trails.md).
 
 ## Not covered
 
 - Other contacts (Honest Jimmy, Bert, Advisor Ghrim, Dark Mage, Lanthus, Murphy, Cyrisus, Smoggy, Ginea,
-  Watson, Barbarian Guard, Amy, Random) have no captured or transcribed contact conversation that works without the NPC in the world.
+  Barbarian Guard, Amy, Random) have no captured or transcribed contact conversation that works without the NPC in the world.
   They get "You contact <name>." (ours, kept from the old chat menu).
 - Alternate NPCs (Aya, Achtryn, Kuradal, Steve) are not chosen. The spell's right-click
   re-contact (Wiki) and Amy's contract op are not handled.

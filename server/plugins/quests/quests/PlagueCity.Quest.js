@@ -588,12 +588,15 @@ module.exports = function registerPlagueCityQuest(api) {
       inventory.adds(SCRUFFY_NOTE_ITEM_ID, 1);
       if (stage === STAGE_CLERK_PERMISSION) quest.setStage(player, STAGE_NEED_HANGOVER_CURE);
     }
-    if (BRAVEK_NPC_IDS.has(npcId) && stepId === "Z2OftI" && stage === STAGE_NEED_HANGOVER_CURE && hasCure(player)) {
+    if (BRAVEK_NPC_IDS.has(npcId) && stepId === "Z2OftI") {
+      if (stage !== STAGE_NEED_HANGOVER_CURE || !hasCure(player)) return void endAction(event);
       // A loose cure first; otherwise one use of a bottomless milk bucket holding hangover cure.
       if (held(player, HANGOVER_CURE_ITEM_ID)) inventory.deleteNumber(HANGOVER_CURE_ITEM_ID, 1);
       else api.emitCustomEvent("bottomless-milk:spend", { player, type: HANGOVER_CURE_ITEM_ID, spent: false });
       quest.setStage(player, STAGE_HAVE_WARRANT);
       transform(event.npc, BRAVEK_DRINKING_NPC_ID, 3);
+      // Six public recordings: he growls as the box shows, and the next line follows its continue (skipSaidGrowl).
+      event.npc?.forceChat?.(CURE_GROWL);
     }
     if (BRAVEK_NPC_IDS.has(npcId) && stepId === "Pn2ogc" && !held(player, WARRANT_ITEM_ID) && inventory.getFreeSlots() > 0
       && (stage === STAGE_HAVE_WARRANT || (stage === STAGE_NEED_HANGOVER_CURE && player.getAttribute(CURE_GIVEN_ATTRIBUTE)))) {
@@ -731,6 +734,7 @@ module.exports = function registerPlagueCityQuest(api) {
       });
     }
     if (ALRENA_NPC_IDS.has(npcId) && says("Yes I've got some here.")) needs(event, (who) => held(who, DWELLBERRIES_ITEM_ID));
+    if (BRAVEK_NPC_IDS.has(npcId) && says("Try this.")) needs(event, hasCure);
     if (npcId === MILLI_REHNISON_NPC_ID && says("*sniff*")) whenShown(event, () => event.npc?.performAnimation?.(new Animation(MILLI_CRY_ANIMATION)));
     if (ELENA_NPC_IDS.has(npcId) && says("I think there may be one around somewhere.")) {
       whenShown(event, () => {
@@ -829,13 +833,20 @@ module.exports = function registerPlagueCityQuest(api) {
     api.emitCustomEvent("door:open", { player, object, handled: false });
   }
 
+  const CURE_GROWL = "Grruurgh!"; // Bravek overhead, with the cure's box
+  /** The transcript has Bravek's growl after the cure's box; it was said with the box. */
+  function skipSaidGrowl(event) {
+    if (BRAVEK_NPC_IDS.has(event.npcId) && event.playing?.page === PAGE && event.step?.presentation === "overhead"
+      && event.text === CURE_GROWL && event.npc) event.skip = true;
+  }
+
   function useCure(event) {
     if (!BRAVEK_NPC_IDS.has(event.npcId) || quest.getStage(event.player) !== STAGE_NEED_HANGOVER_CURE) return;
     const cure = event.itemId === HANGOVER_CURE_ITEM_ID && held(event.player, HANGOVER_CURE_ITEM_ID);
     const bucket = event.itemId === ItemIdentifiers.BOTTOMLESS_MILK_BUCKET && bottomlessCure(event.player);
     if (!cure && !bucket) return;
     event.handled = true;
-    startTranscript(api, event.player, event.npcId, PAGE, "finding-elena-talking-to-bravek-after-getting-the-hangover-cure", undefined, event.npc ?? null);
+    startTranscript(api, event.player, event.npcId, PAGE, "finding-elena-talking-to-bravek-after-getting-the-hangover-cure", undefined, event.target ?? null);
   }
 
   /** Ticks 221, 232, 257: the pull, the locked rattle and the box; the first pull at stage 8 is remembered. */
@@ -1302,6 +1313,7 @@ module.exports = function registerPlagueCityQuest(api) {
   api.onObjectInteraction("Barrel", { Search: searchBarrel });
   api.onItemOnObject(handleItemOnObject);
   api.onItemOnNpc(useCure);
+  api.onCustomEvent("npc-dialogue:line", skipSaidGrowl);
   api.onCanEquip(keepMaskOn);
   api.onCanUnequip(keepMaskOnUnequip);
   api.onBeforeNpcInteraction(elenaThroughTheWall);

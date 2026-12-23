@@ -39,7 +39,7 @@ talk to Bravek (649; the first two only show his headache); 27 as Bravek drinks 
 28 once Elena's last line is continued (798); 29 with the reward (883). A line does what it does as it is
 shown: six public rsprox.com recordings, among them 4d03aefa18874e2e89b6fca6b576a56e (t646 stage 3, t924
 stage 20, t986 stage 22, t1016 stage 23, t1100 stage 24, t1165 stage 25), agree on each. Ours: a talk stops at the
-step that needs an item the player has dropped meanwhile (the dwellberries, the picture, the book), and nothing moves on.
+step that needs an item the player has dropped meanwhile (the dwellberries, the picture, the book, the cure), and nothing moves on.
 
 **Varbits.** `plaguecity_dug_mud_pile` 1785 and `plaguecity_can_see_edmond_up_top` 1783 go to 1 with
 the dig (191); 1783 picks which of Edmond's two spawns the client shows (6204 in the garden at 0,
@@ -51,7 +51,9 @@ one around somewhere" (765).
 **Animations and sounds.** Pour 2283 + 2446; dig 830 + 1470; grill pull 3192 + 72; rope tie 3191 +
 1731; Milli's `gnome_cry` 12039 with her "*sniff*" line (454); Alrena becomes 4251 while mixing and
 4250 with the mask (125-126), each for four ticks, so she is herself again before the mask when the player is slow
-(public recordings: ff5de9ca t533-545), and 4250 is her head on "There we go, all done."; Bravek becomes 4253 as he gulps (672-675).
+(public recordings: ff5de9ca t533-545), and 4250 is her head on "There we go, all done."; Bravek becomes 4253 as he
+gulps (672-675), growling "Grruurgh!" with the box; his next line follows its continue. The cure used on him does the
+same (public recordings: used, ff5de9ca t1253 and three more; Talk-to, 4d03aefa t1236 and b5689ba0 t1597).
 
 **The dig (188-194).** Spade on the soft mud: the animation, the fade out and the box; three ticks
 later the player is on 2518,9759 in the sewer, the fade comes back in and the box shows again.

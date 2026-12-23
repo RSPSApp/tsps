@@ -120,6 +120,11 @@ ticks below are 1001800's. Where these differ from the Wiki transcript, the Wiki
 - **Death Plateau notice** (warning 24, cws_warning_24 581, varbit 3872): it opens on the first step into the
   zone 2832-2839 x 3592-3599. It is captured from the west at tick 25305, from the south in local 1001997, and
   on later visits in local 1001676.
+- **Scouting's tick:** the messages and the player's line come on the tick after the step to x 2864 or 2865, and the
+  player runs on under the line: rsprox.com 3fcb0403010546d3b54fd899e04a13cc ticks 3740 and 3741,
+  8fd9be94da2142159ab9018bb7c331c7 25336 and 25337, 105a3ef2f012432689795ce221c7ac21 11250 and 11251,
+  dd5606754e6e443e95fc6a6ff5bd0e10 6339 and 6340, 617bcca175814499a883d0959ff2959c 3521 and 3522. A player who dies
+  before that tick is told nothing; that is ours, no public recording shows it.
 - **Stile** (3730): it crosses from 2817,3562 to 2817,3563 with human_walk_style (839) and exact_move at cycles
   30-94, with no message (5 crossings in 1001676, 1001683 and 1001800).
 - **Stone balls:** they lie as live has them (x 2893: red 3565, blue 3564, purple 3563, green 3562, yellow 3561).

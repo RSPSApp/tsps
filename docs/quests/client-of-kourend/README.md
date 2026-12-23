@@ -52,6 +52,7 @@ From the user's whole-quest rsprox captures: local 1001998 and 1002104 (revision
 - **Rewards (2127):** the scroll lists "1 Quest Point", "2 Antique Lamps", "Kourend Castle
   Teleport", "Kharedst's Memoirs" with the quill as its model. A lamp ends in a messagebox
   "<col=0000ff>Your wish has been granted!</col><br>You have been awarded 500 Slayer experience!".
+- **fixed** The completion scroll shows the quill at zoom 400 and place 78,128 and plays jingle 152 ("quest complete 1"), as all six public rsprox.com recordings do (normal worlds): 68af9cfd89fc42c7ba5ec91a8eedd215 tick 5423, 5c8ae8c829da478b939bae20312d2231 tick 2127, 80acaac968e048b783354933a3e92d69 tick 4257, a6d139491b9347aba9bc1bfa4d65f92c tick 1818, fdc9b203a59649b395a57324299c9322 tick 1902 and 580bbfa57c3c4f9ab8a3d97b3b2c87d4 tick 17271. Open: live's quest rating prompt (interface 983) opens on the scroll's tick in the last three, and later in 5c8ae8c8 (2131) and 80acaac9 (4271); ours is not sent.
 - **Journal:** live's text for every state, from 1001445 (ticks 3798-5478).
 - **Port Sarim Veos (12148):** 1/3 before a trip to Kourend, 2/4 after (veos_visible_travel*,
   with the Port Piscarilius and Land's End options). 1001445 logs in visited with 4 and has 2 after

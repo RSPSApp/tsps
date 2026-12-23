@@ -76,6 +76,8 @@ module.exports = function attachRashiliyia(api, sv) {
   const ROCKS_MIDDLE_Y = 9512;
   const ROCKS_TOP = [2929, 9515];
   const ROCKS_BOTTOM = [2928, 9511];
+  /** Wiki, Rocks (Rashiliyia's Tomb). Down and up drop 0 then 1 (be4024c7 t2036, t2485) or 1 then 0 (491323d8 t4453, t4957). */
+  const ROCKS_XP = 0.5;
 
   // --- The tomb doors ---------------------------------------------------------------------------
   const DOOR_XS = [2892, 2893];
@@ -330,6 +332,7 @@ module.exports = function attachRashiliyia(api, sv) {
         { walk: [ROCKS_BOTTOM], tilesPerTick: 2, arrive: true },
         { wait: 3 },
         { msg: LINES.rocksDown[1] },
+        { xp: ROCKS_XP },
       ]);
       return;
     }
@@ -341,6 +344,7 @@ module.exports = function attachRashiliyia(api, sv) {
       { walk: [ROCKS_TOP], tilesPerTick: 2, arrive: true },
       { wait: 2 },
       { msg: LINES.rocksUp[1] },
+      { xp: ROCKS_XP },
     ]);
   }
 

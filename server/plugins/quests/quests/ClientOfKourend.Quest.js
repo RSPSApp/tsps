@@ -58,7 +58,8 @@
  *   scroll/orb branches; the memoir reclaim treats a banked book as owned.
  * - a full backpack refuses the normal orb handover and keeps durable stage 2; no
  *   transcript or stage claims receipt without the orb.
- * - the orb activation must be within 6 tiles of the Dark Altar (object 27979 at
+ * - the orb activation must be within 7 tiles, the furthest a public recording shows (so
+ *   live's edge may be further out), of the Dark Altar (object 27979 at
  *   1715,3882); anywhere else plays the "doesn't seem to respond" message.
  * - the general store owners' quest variants have no trade steps in the dump, so
  *   their "Let's trade" options close the chat while the quest dialogue is active.
@@ -103,7 +104,7 @@ module.exports = function registerClientOfKourendQuest(api) {
 
   const DARK_ALTAR_X = 1715;
   const DARK_ALTAR_Y = 3882;
-  const DARK_ALTAR_RANGE = 6;
+  const DARK_ALTAR_RANGE = 7; // the furthest use recorded (local 1001445 tick 5264, at 1708,3882); the real edge is not known
 
   const ENCHANTED_SCROLL_ITEM_ID = ItemIdentifiers.ENCHANTED_SCROLL; // 21259
   const ENCHANTED_QUILL_ITEM_ID = ItemIdentifiers.ENCHANTED_QUILL; // 21260
@@ -119,6 +120,7 @@ module.exports = function registerClientOfKourendQuest(api) {
   const ORB_SCAN_GRAPHIC = 454; // wanted_crystal_ball_scan_spotanim, height 92
   const ORB_SCAN_GRAPHIC_HEIGHT = 92;
   const ORB_SCAN_SOUND = 1900; // wanted_scan
+  const ARRIVE_DELAY_TICKS = 1; // clicked the tick after a step (local 1001445: click 5264, scan 5265, shatter 5267)
   const ORB_SHATTER_DELAY_TICKS = 2; // the scan at 1793, the shatter at 1795 (1002104: 3991, 3993)
   const GLASS_BREAK_SOUND = 2127; // glass_break, with the shatter
   const BUSY_VARBIT = 12393; // "busy": 1 from the orb click (tick 1793; 1002104 tick 3991)
@@ -322,6 +324,8 @@ module.exports = function registerClientOfKourendQuest(api) {
 
   let quest;
   const lampPending = new WeakMap();
+  /** Players between the orb's click and its shatter: another click in that time does nothing. */
+  const scanning = new WeakSet();
   const travelPending = new WeakMap();
   const memoirsPending = new WeakSet();
   /** Player to the line a talk cut short goes on at, from the option's choice until that line is laid out. */
@@ -751,18 +755,45 @@ module.exports = function registerClientOfKourendQuest(api) {
       startTranscript(api, player, NARRATOR_NPC_ID, PAGE, "activating-the-orb-trying-to-activate-the-orb-in-a-different-location");
       return;
     }
-    // The player holds the orb up as Wanted!'s crystal ball scans; it shatters two ticks later.
+    if (scanning.has(player)) return;
+    scanning.add(player);
+    player.getPacketSender().sendVarbit(BUSY_VARBIT, 1);
+    // A player who stepped last tick holds the orb up a tick later, one who stood there at once.
+    if (player.getMovementQueue().didMovePreviousCycle()) afterTicks(ARRIVE_DELAY_TICKS, () => scanOrb(player));
+    else scanOrb(player);
+  }
+
+  /** The tasks' key is their own: cancelling the player's tasks must not leave them busy. */
+  function afterTicks(ticks, action) {
+    TaskManager.submit(new CountdownTask({}, ticks, action));
+  }
+
+  /** Still able to go on: the orb was not dropped, banked or carried away, and the player lives and is not teleporting. */
+  function canUseOrb(player) {
+    return player.isRegistered() && !player.isDyingReturn() && player.getHitpoints() > 0 && !player.isTeleportingReturn()
+      && questActive(player) && quest.getStage(player) === STAGE_ORB
+      && held(player, MYSTERIOUS_ORB_ITEM_ID) && nearDarkAltar(player);
+  }
+
+  /** Ours: live keeps busy until the chat closes (local 1001998 tick 1800); here it ends with the scan. */
+  function endScan(player) {
+    scanning.delete(player);
+    if (player.isRegistered()) player.getPacketSender().sendVarbit(BUSY_VARBIT, 0);
+  }
+
+  /** The player holds the orb up as Wanted!'s crystal ball scans; it shatters two ticks later. */
+  function scanOrb(player) {
+    if (!canUseOrb(player)) return endScan(player);
     player.performAnimation(new Animation(ORB_SCAN_ANIMATION));
     player.performGraphic(Graphic.atHeight(ORB_SCAN_GRAPHIC, ORB_SCAN_GRAPHIC_HEIGHT));
     player.getPacketSender().sendSoundEffect(ORB_SCAN_SOUND, 1, 0);
-    player.getPacketSender().sendVarbit(BUSY_VARBIT, 1);
-    TaskManager.submit(new CountdownTask(player, ORB_SHATTER_DELAY_TICKS, () => {
-      // Ours: live keeps busy until the chat closes (tick 1800); here it ends with the scan.
-      player.getPacketSender().sendVarbit(BUSY_VARBIT, 0);
-      // The orb was dropped, banked or carried away during the scan: nothing shatters.
-      if (!questActive(player) || quest.getStage(player) !== STAGE_ORB || !held(player, MYSTERIOUS_ORB_ITEM_ID) || !nearDarkAltar(player)) return;
-      startTranscript(api, player, NARRATOR_NPC_ID, PAGE, "activating-the-orb-using-the-activate-option-on-the-mysterious-orb-by-the-dark-altar");
-    }));
+    afterTicks(ORB_SHATTER_DELAY_TICKS, () => shatterOrb(player));
+  }
+
+  function shatterOrb(player) {
+    endScan(player);
+    if (!canUseOrb(player)) return;
+    startTranscript(api, player, NARRATOR_NPC_ID, PAGE, "activating-the-orb-using-the-activate-option-on-the-mysterious-orb-by-the-dark-altar");
   }
 
   function handleItemOnItem(event) {

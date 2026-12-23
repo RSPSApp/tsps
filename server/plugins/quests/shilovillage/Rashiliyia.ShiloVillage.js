@@ -19,7 +19,7 @@
  *   46, two ticks: t4574-4599); opened again later, the same walk through (t4860-4866);
  * - the dolmen (2258) and Nazastarool: the box with a camera shake and sound 1678; six ticks after it the
  *   zombie beside the dolmen with his two shouts, sound 920 (t4605-4616); each form's death box seven ticks
- *   after it falls, the next form a tick after its continue (t4671-4682, t4736-4746); after the ghost, the
+ *   after it falls, the next form as that box closes (t4671-4682, t4736-4746); after the ghost, the
  *   curse in chat and its boxes, and Rashiliyia's remains on the ground by the dolmen for this player
  *   (t4833-4842; no form drops them); taken, stage 14 and the remains box (t4845-4850), and the dolmen then
  *   has "You find nothing new on the dolmen." (t4854).
@@ -119,7 +119,11 @@ module.exports = function attachRashiliyia(api, sv) {
   });
   const RUMBLE_SOUND = 1678;
   const ZOMBIE_SOUND = 920; // zombie_atmospheric1, near where he rises
-  /** The form rises six ticks after the box's continue (t4606 -> t4612); his second shout two ticks on. */
+  /**
+   * The form rises six ticks after the box's continue (t4606 -> t4612); his second shout two ticks on. An open difference:
+   * from the tick the box closes, rsprox.com has five ticks in four rises (59a6ff70 t5410-5415, 961aabd8 t643-648,
+   * 491323d8 t4551-4556, t4721-4726) and seven in one (be4024c7 t2128-2135).
+   */
   const RISE_TICKS = 6;
   const SECOND_SHOUT_TICKS = 2;
   /** A form's death box seven ticks after its death animation (t4671 -> t4678, t4736 -> t4743). */
@@ -131,7 +135,7 @@ module.exports = function attachRashiliyia(api, sv) {
   const REMAINS_DESPAWN = 200;
   /**
    * The dolmen's shake ends this long after its box (be4024c7 t2330, t2421; 961aabd8 t649, t757, t825), or as he rises
-   * if that is later (be4024c7 t2135; 59a6ff70 t5415; 491323d8 t4556, t4726).
+   * if that is later, as in the other four rises above.
    */
   const SHAKE_TICKS = 11;
   /** Remains taken from the ground: stage 14 and the box two ticks later (t4848 -> t4850). */
@@ -530,9 +534,9 @@ module.exports = function attachRashiliyia(api, sv) {
   const pendingDolmen = new Map();
 
   /**
-   * The form fell: its death box seven ticks on, the next a tick after its continue (t4671-4682). Ours: none of it for
-   * a player who has left the tomb or died; the form counts as beaten, and the dolmen goes on from it. Returns the
-   * ticks to the box.
+   * The form fell: its death box seven ticks on, and the next form on the tick that box closes (be4024c7 t2265, t2326;
+   * 59a6ff70 t5465, t5512; 961aabd8 t756, t823; 491323d8 t4789). Ours: none of it for a player who has left the tomb or
+   * died; the form counts as beaten, and the dolmen goes on from it. Returns the ticks to the box.
    */
   function formDied(player, index, deathTicks) {
     const state = forms.get(player);
@@ -551,10 +555,10 @@ module.exports = function attachRashiliyia(api, sv) {
       fallen.delete(player);
       if (!inTomb(player)) return;
       pendingDolmen.delete(player); // this box takes the place of the dolmen's
-      sv.statement(player, FORM_DEATH_BOXES[index], () => soon(player, 1, () => {
+      sv.statement(player, FORM_DEATH_BOXES[index], () => {
         // The dolmen, touched before this box, may have the next form up or rising already.
         if (inTomb(player) && !forms.has(player) && !rising.has(player)) riseForm(player, index + 1, dolmen);
-      }));
+      });
     });
     return wait;
   }

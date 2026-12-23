@@ -22755,7 +22755,7 @@
             "PR #417 (78214015): the quest audit (#410) replayed all 73 ported quests; systemic fixes (ground-items.json loaded, onNpcDeath killer, scoped dialogue/condition/object hooks, rev-241 object ids, completion scroll) make this one completable by normal play.",
             "2026-12-22, branch fix/shilo-village-tomb-exit-rsprox-parity: the bone key on the exit of Rashiliyia's tomb plays its three lines two ticks apart, with the door's sound, before the player is outside, as four normal-world recordings on rsprox.com show (rev 243 be4024c7, 59a6ff70, 961aabd8; rev 242 491323d8); it was instant. Verified by server/tests/shilo-village-rashiliyia.test.cjs. Existing task statuses are unchanged.",
             "Main 3b61a15a8 (6 November 2026): #2554 Restore Shilo Village fissure progression and confirmation handling; #2592 Shilo Village scrolls and the way into Rashiliyia's tomb; #2651 Finish the Shilo Village followup: cart, gate, Mosol Rei, Yanni, drops, rocks, bridge. Existing completion credit and documented limitations are retained unless explicitly updated below.",
-            "2026-12-22, branch fix/shilo-village-nazastarool-rsprox-parity: Nazastarool's forms rise on any of the thirteen tiles recorded round the dolmen (rsprox.com, normal worlds: rev 243 be4024c7, 59a6ff70, 961aabd8 and rev 242 491323d8, with the earlier rev 242 capture) instead of one fixed tile each; the dolmen stays silent while a form rises, and between a form's death and its box always gives its own box (live does on four of seven recorded clicks and is silent on three, and no recording shows why); its shake ends eleven ticks after its box or as the form rises, whichever is later; a dead form stays until its box; and a rise, a death box or the curse no longer comes for a player who has left the tomb or died. Verified by server/tests/shilo-village-rashiliyia.test.cjs. Existing task statuses are unchanged.",
+            "2026-12-22, branch fix/shilo-village-nazastarool-rsprox-parity: Nazastarool's forms rise on any of the thirteen tiles recorded round the dolmen (rsprox.com, normal worlds: rev 243 be4024c7, 59a6ff70, 961aabd8 and rev 242 491323d8, with the earlier rev 242 capture) instead of one fixed tile each; the dolmen stays silent while a form rises, and between a form's death and its box always gives its own box (live does on four of seven recorded clicks and is silent on three, and no recording shows why); its shake ends eleven ticks after its box or as the form rises, whichever is later; a dead form stays until its box; the next form rises on the tick its death box closes, as in all seven recorded cases (be4024c7 t2265, t2326; 59a6ff70 t5465, t5512; 961aabd8 t756, t823; 491323d8 t4789), not a tick later; and a rise, a death box or the curse no longer comes for a player who has left the tomb or died. Open difference: after the dolmen's own box a form rises six ticks from the tick it closes, as before; live takes five in four recorded rises (59a6ff70 t5410-5415, 961aabd8 t643-648, 491323d8 t4551-4556, t4721-4726) and seven in one (be4024c7 t2128-2135). Verified by server/tests/shilo-village-rashiliyia.test.cjs. Existing task statuses are unchanged.",
             "Main 3e9ee2d67 (11 November 2026) changes touching recorded implementation: #3375 Yanni Salika and the Biohazard courier refund pay only coins that fit.",
             "2026-12-22, branch fix/shilo-cart-rsprox-parity: a travel cart's Pay-fare (server/plugins/world/ShiloCart.plugin.js) shows the fare line and fades to black, lands the player two ticks later, then fades back in with its line, both lines as spam. Live holds the fade in until the client's map has loaded, mostly two ticks; this server is not told when the map has loaded, so it always waits two. In the 14 paid normal-world rides recorded (landing tick) the wait is 2 ticks in f673928b t2565, 02057ab8 t9253, face14df t3338, 189a3dd8 t3534, e7f12737 t353, 759e19c9 t1758, fc1f7ab9 t340 and 7f3bb30e t6185, 3 in 189a3dd8 t3981 and t4304 and e3c9417b t337 and t1952, and 5 in e20d3f86 t981 and rsprox 242/930036 t5876; the one recorded free ride (243/950004 t948) waited 1. All are Hajedy's cart; Vigroy's is taken to be the same. Verified by server/tests/shilo-cart.test.cjs. Existing task statuses are unchanged.",
             "2026-12-22, branch fix/shilo-cart-talk-ride: a cart ride agreed in the talk (Talk-to Hajedy or Vigroy, or Board) plays the recorded scene of rsprox 242/930036 ticks 5695-5705: the fare, the fade out and the first box without its Continue, the landing three ticks later with the fade in and the full box, and the overlay closed with that box. The one recording is a paid ride with Vigroy; Hajedy's and the free ride after the elite Karamja Diary are taken to be the same. Pay-fare without 200 coins gets the driver's \"You need 200 coins to travel to Shilo Village.\" (rsprox 227/910392 t11058, on Hajedy; Vigroy and the carts are taken to be the same). Verified by server/tests/shilo-cart.test.cjs. Existing task statuses are unchanged.",
@@ -22939,7 +22939,7 @@
                     "worldActivity": "normal world 563",
                     "qualifiesForTargetMode": true,
                     "covered": [
-                      "The dig, fissure, plaque (t1029-1030, anim 827 then box and 5 Crafting XP), gap, loose rocks, burial, Cairn Isle bridge falls (t1478, t2656: 7 each at 74 HP), bone crafting XP (t1610, t1617, t1987), tomb doors, Nazastarool's three forms (t2135, t2265, t2326), the dolmen between a form's death and its box (its own box 54 and 84 ticks after the form rose, t2319 and t2410; silence at 119 and 122, t2254 and t2257) and the tomb exit's key (arrival t2497, line 1 + sound 2410 t2498, busy 1 t2499, lines 2-3 t2500/t2502, busy 0 + outside t2504)."
+                      "The dig, fissure, plaque (t1029-1030, anim 827 then box and 5 Crafting XP), gap, loose rocks, burial, Cairn Isle bridge falls (t1478, t2656: 7 each at 74 HP), bone crafting XP (t1610, t1617, t1987), tomb doors, the tiles of Nazastarool's three forms (t2135, t2265, t2326), the next form as its death box closes (t2265, t2326), the dolmen's own box between a form's death and its box (54 and 84 ticks after the form rose, t2319 and t2410) and the tomb exit's key (arrival t2497, line 1 + sound 2410 t2498, busy 1 t2499, lines 2-3 t2500/t2502, busy 0 + outside t2504)."
                     ],
                     "excerptRef": "https://rsprox.com/recordings/be4024c7792b44e69dfc38272648832b/?from=946&to=2726"
                   },
@@ -22951,7 +22951,7 @@
                     "worldActivity": "normal world 610",
                     "qualifiesForTargetMode": true,
                     "covered": [
-                      "The forms' tiles (t5415, t5465, t5512) and the tomb exit's key (arrival t5729, line 1 + sound 2410 t5730, busy 1 t5731, busy 0 + outside t5736)."
+                      "The forms' tiles (t5415, t5465, t5512), the next form as its death box closes (t5465, t5512) and the tomb exit's key (arrival t5729, line 1 + sound 2410 t5730, busy 1 t5731, busy 0 + outside t5736)."
                     ],
                     "excerptRef": "https://rsprox.com/recordings/59a6ff70e49b49f29d121f34b536292e/?from=5415&to=5736"
                   },
@@ -22975,7 +22975,7 @@
                     "worldActivity": "normal world 662",
                     "qualifiesForTargetMode": true,
                     "covered": [
-                      "The forms' tiles (t648, t756, t823); the dolmen between a form's death and its box: its own box 98 and 58 ticks after the form rose (t746, t814), silence at 114 (t937)."
+                      "The forms' tiles (t648, t756, t823), the next form as its death box closes (t756, t823) and the dolmen's own box between a form's death and its box (98 and 58 ticks after the form rose, t746 and t814)."
                     ],
                     "excerptRef": "https://rsprox.com/recordings/961aabd82f464a089db149b78f3ab163/?from=648&to=823"
                   },
@@ -22999,13 +22999,15 @@
                     "worldActivity": "normal world 494",
                     "qualifiesForTargetMode": true,
                     "covered": [
-                      "Loose rocks 1 Agility XP (t3110), crafting XP 4/3/4 (t4332, t4381, t4407), tomb rocks 1 down / 0 up proving 0.5 each way (t4453, t4957), forms' tiles (t4556, t4726, t4789) and tomb exit (t4971-t4978)."
+                      "Loose rocks 1 Agility XP (t3110), crafting XP 4/3/4 (t4332, t4381, t4407), tomb rocks 1 down / 0 up proving 0.5 each way (t4453, t4957), forms' tiles (t4556, t4726, t4789), the next form as its death box closes (t4789) and tomb exit (t4971-t4978)."
                     ],
                     "excerptRef": "https://rsprox.com/recordings/491323d8b48845ae80855a6025cdb6b3/?from=3110&to=4978"
                   }
                 ],
                 "uncovered": [
                   "On main: logout mid-climbDown leaves stage 6 inside Ah Za Rhoon and one mid-fall skips the bridge's hits, each without its XP, and the bridge's delayed roll does not check that the player stayed on it.",
+                  "The dolmen clicked between a form's death and its box: live opens its box on four recorded clicks and is silent on three (be4024c7 t2254, t2257; 961aabd8 t937); no recording shows why, and ours always opens it.",
+                  "A form's rise after the dolmen's own box, from the tick that box closes: live takes five ticks in four recorded rises (59a6ff70 t5410-5415, 961aabd8 t643-648, 491323d8 t4551-4556, t4721-4726) and seven in one (be4024c7 t2128-2135); ours takes six.",
                   "Smashed table, raft and waterfall exit; the loose rocks' and tomb rocks' failures; dropping the crystal, pommel or beads: no public recording.",
                   "The number of Mosol Rei's undead, the mist's chance and the zombie gas's chance are our choice."
                 ]

@@ -393,7 +393,6 @@ test("Nazastarool: the dolmen box shakes the camera; six ticks after it the zomb
     h.ticks(f, 8);
     assert.match(h.shown(f)?.text ?? "", /^You defeat Nazastarool/);
     await h.continueLine(f);
-    h.ticks(f, 2);
     const next = forms.get(f.player);
     assert.equal(next?.npc.getId(), expected[index]);
     assert.ok(riseOffset(next.npc), `${next.npc.getLocation()}`);
@@ -428,6 +427,26 @@ test("Nazastarool: over many rises every form uses every recorded tile, and no o
       seen.add(`${at.getX()},${at.getY()}`);
     }
     assert.deepEqual([...seen].sort(), [...RISES].sort(), `form ${index + 1}`);
+  }
+});
+
+test("Nazastarool: the next form rises on the tick its death box closes, with its shout (be4024c7 t2265, t2326; 59a6ff70 t5465, t5512; 961aabd8 t756, t823; 491323d8 t4789)", async (t) => {
+  for (const [beaten, id, shout] of [[0, 5354, "Quake in fear, for I am reborn!"], [1, 5355, "Nazastarool returns with vengeance!"]]) {
+    const f = atDolmen(t, beaten);
+    const said = overheads(t, f);
+    await touchDolmen(f);
+    h.ticks(f, 8);
+    killForm(f);
+    for (let i = 0; i < 10 && !h.shown(f); i++) h.tick(f);
+    assert.match(h.shown(f)?.text ?? "", /^You defeat Nazastarool/, "control: the box");
+    h.ticks(f, 3);
+    assert.equal(f.spawned.length, 1, "control: none while the box is open");
+    await h.continueLine(f);
+    assert.equal(h.shown(f), null, "control: the box closed on this tick");
+    assert.equal(form(f)?.getId(), id);
+    assert.deepEqual(said.filter((s) => s.who === id), [{ tick: f.tick, who: id, text: shout }]);
+    h.ticks(f, 8);
+    assert.equal(f.spawned.length, 2);
   }
 });
 
@@ -577,10 +596,10 @@ async function openDolmen(f) {
   assert.match(h.shown(f)?.text ?? "", /^You touch the dolmen/);
   return f.tick;
 }
-// Ticks from the box to its continue. He rises six after it here, five to seven in the recordings.
-for (const [wait, tick] of [[2, "none"], [5, "961aabd8 t638-649"], [8, "be4024c7 t2120-2135, 59a6ff70 t5401-5415"], [9, "491323d8 t4542-4556"],
-  [11, "491323d8 t4710-4726"]]) {
-  test(`Nazastarool: the dolmen's box continued after ${wait} ticks: the shake ends as he rises, and not before eleven ticks (${tick})`, async (t) => {
+// Ticks from the box to its continue. He rises six after it here and five or seven in the recordings, an open difference
+// (docs/quests/shilo-village/README.md, Not covered), so these test the shake's rule and not a recording's ticks.
+for (const wait of [2, 5, 8, 9, 11]) {
+  test(`Nazastarool: the dolmen's box continued after ${wait} ticks: the shake ends as he rises, and not before eleven ticks`, async (t) => {
     const f = atDolmen(t);
     const box = await openDolmen(f);
     h.ticks(f, wait - 1);

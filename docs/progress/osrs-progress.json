@@ -80595,7 +80595,9 @@
             "server/src/main/typescript/elvarg/net/NetworkBuilder.ts",
             "server/plugins/interface/VengeanceTimer.plugin.js",
             "client/game/widgets/SpellSelectionController.ts",
-            "server/tests/lunar-spellbook.test.cjs"
+            "server/tests/lunar-spellbook.test.cjs",
+            "server/src/main/typescript/elvarg/game/entity/impl/player/persistence/PlayerSave.ts",
+            "server/tests/shutdown-world-stops.test.cjs"
           ],
           "devNotes": [
             "Main 0a219d100 (2026-11-03): #1942 fixes Humidify click routing, cache-derived level/rune requirements for all 32 core Lunar spells, Bake Pie/Plank Make/String Jewellery loops, Dream healing, Heal Group/Other, Energy Transfer, Hunter Kit, potion sharing, teleport landings and Monster Examine. Status/lifecycle work now has partial credit for interruptible Dream/repeating casts and safe healing limits. Native Stat Spy/Astral Contact interfaces, Dream animation, group-teleport confirmation, Ourania prerequisites and Magic Imbue combination-rune support remain gaps.",
@@ -80606,7 +80608,8 @@
             "2026-11-22, PR #6522: Stat Restore Pot Share and Boost Potion Share can give doses to members of the caster's Group Ironman group within the existing 5x5 area even with Accept Aid off. The Wiki entries for both spells document this eligibility rule. Potion shares require a single unnoted potion. Stat Restore Pot Share's incompatible-item refusal follows public rsprox recording 4103, ticks 761–762. Boost Potion Share is refused during an active Castle Wars match. Packet tests verify eligibility, costs and action restrictions (server/tests/lunar-potion-share.test.cjs). Resources and restrictions stay in progress pending the broader Lunar cast restriction audit.",
             "2026-11-24, main 74609edfe: Energy Transfer is refused in single-way PvP areas (https://github.com/RSPSApp/tsps/pull/4907, test fixed by https://github.com/RSPSApp/tsps/pull/5529) and Vengeance Other in a POH and single-way Wilderness (https://github.com/RSPSApp/tsps/pull/4978); Spellbook Swap spends runes only when a book is chosen, keeps Magic Imbue's cooldown and no longer survives a logout (https://github.com/RSPSApp/tsps/pull/4984, https://github.com/RSPSApp/tsps/pull/4971, https://github.com/RSPSApp/tsps/pull/4819); poison wakes a Dreaming caster (https://github.com/RSPSApp/tsps/pull/4912); queued casts wait their own casting time and Spin Flax/Tan Leather queue (https://github.com/RSPSApp/tsps/pull/5404, https://github.com/RSPSApp/tsps/pull/5032), with Tan Leather's rune and diary checks (https://github.com/RSPSApp/tsps/pull/5761); Cure Me/Cure Group follow recordings (https://github.com/RSPSApp/tsps/pull/5204); Humidify fills fishbowls correctly (https://github.com/RSPSApp/tsps/pull/5030); NPC Contact uses lunar_contact_npc (https://github.com/RSPSApp/tsps/pull/5156); and quest equipment requirements and graphics heights apply (https://github.com/RSPSApp/tsps/pull/5183, https://github.com/RSPSApp/tsps/pull/5120, https://github.com/RSPSApp/tsps/pull/4572). Verified by server/tests/lunar-spellbook.test.cjs, server/tests/vengeance.test.cjs, server/tests/spellbook-swap-one-spell.test.cjs, server/tests/lunar-crafting-spell-speed.test.cjs, server/tests/lunar-poison-cures.test.cjs and docs/npc-contact.md. Implement resources and restrictions remains in-progress pending the broader Lunar cast restriction audit. Existing task statuses are otherwise unchanged.",
             "2026-12-16, main 6cebc4bb8f: update to the 2026-11-03 note's gap list, which no later note revised. Magic Imbue combination-rune support shipped on 2026-11-05 (https://github.com/RSPSApp/tsps/pull/2593): an active Magic Imbue stands in for the talisman at the elemental altars, and an expired one doesn't (combination-runes.test.cjs, 48/48). Implement resources and restrictions stays in-progress, as the 2026-11-24 note says, pending the broader Lunar cast restriction audit, which no note records as done. The 2026-11-03 note's other gaps weren't rechecked here: the native Stat Spy interface, the Dream animation, group-teleport confirmation and Ourania prerequisites. Its Astral Contact gap is NPC Contact's, whose native lunar_contact_npc list the 2026-11-24 note records (https://github.com/RSPSApp/tsps/pull/5156). Task statuses are unchanged.",
-            "2026-12-22, branch fix/npc-contact-slayer-menu: a Slayer master reached with NPC Contact offers no rewards or shop row, as recorded (rsprox 823, 1142, 1150, 1698, 4056). Verified by server/tests/npc-contact-slayer-menu.test.cjs. Task statuses are unchanged."
+            "2026-12-22, branch fix/npc-contact-slayer-menu: a Slayer master reached with NPC Contact offers no rewards or shop row, as recorded (rsprox 823, 1142, 1150, 1698, 4056). Verified by server/tests/npc-contact-slayer-menu.test.cjs. Task statuses are unchanged.",
+            "2026-12-22, fix/restart-vengeance-and-carpet: Vengeance no longer comes back after a server stop. A stop saves without the logout that ends it, so PlayerSave neither saves nor restores the effect; the 30-second cooldown is kept (Wiki, Vengeance; docs/vengeance.md; server/tests/shutdown-world-stops.test.cjs)."
           ],
           "taskDetails": [
             {
@@ -84678,12 +84681,14 @@
             "server/plugins/world/MagicCarpets.plugin.js",
             "server/plugins/world/data/magic-carpets.json",
             "docs/magic-carpets.md",
-            "server/tests/magic-carpets.test.cjs"
+            "server/tests/magic-carpets.test.cjs",
+            "server/tests/shutdown-world-stops.test.cjs"
           ],
           "devNotes": [
             "Implemented in server/plugins/world/MagicCarpets.plugin.js and data/magic-carpets.json: six Rug Merchant stations with Shantay Pass and south Pollnivneach as hubs, quest-gated Uzer/Sophanem/Menaphos, 200-coin fares (100 with Ring of Charos(a), free after the hard Desert Diary) and captured flight paths.",
             "Travel and Talk-to both start rides; the carpet is shown in the weapon slot, the station carpet is hidden while aloft, and logout fast-forwards an interrupted ride. The paid-menu wording and Rogue Trader discount are the only documented differences.",
-            "Main 3b61a15a8 (6 November 2026): #2594 Let a magic carpet rider who dies aloft respawn where the death puts them; #2639 Add the Rogue Trader miniquest. Existing completion credit and documented limitations are retained unless explicitly updated below."
+            "Main 3b61a15a8 (6 November 2026): #2594 Let a magic carpet rider who dies aloft respawn where the death puts them; #2639 Add the Rogue Trader miniquest. Existing completion credit and documented limitations are retained unless explicitly updated below.",
+            "2026-12-22, fix/restart-vengeance-and-carpet: a server stop mid-flight lands the rider at the end of the ride they paid for, as a logout does; they were saved in mid-air on the way, with the fare gone. A stop that is called off leaves them landed, with their tabs, camera and carpets back (docs/magic-carpets.md; server/tests/shutdown-world-stops.test.cjs)."
           ],
           "taskDetails": [
             {

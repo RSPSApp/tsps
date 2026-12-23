@@ -1595,15 +1595,15 @@ export class World {
             const cycle = World.processCycle;
             for (const player of World.orderedPlayersForCycle(cycle)) {
                 try {
-                    if (!World.shouldProcessBotPlayerThisTick(player, cycle)) continue;
                     // One can leave the world during another's turn, or their own (removeNow).
                     if (player.hasLeftWorld?.()) continue;
-                    player.process();
-                    if (player.hasLeftWorld?.()) continue;
-                    ShopManager.processPlayer(player);
-                    if (player.isPlayerBot?.() !== true) {
-                        PluginManager.emitPlayerProcess({ player });
+                    if (World.shouldProcessBotPlayerThisTick(player, cycle)) {
+                        player.process();
+                        if (player.hasLeftWorld?.()) continue;
+                        ShopManager.processPlayer(player);
                     }
+                    // Every tick for bots too, idle ones included: plugins see areas entered and count ticks here.
+                    PluginManager.emitPlayerProcess({ player });
                 } catch (e) {
                     console.error(e);
                     player.requestLogout();

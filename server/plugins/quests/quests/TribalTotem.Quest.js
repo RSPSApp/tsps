@@ -33,6 +33,7 @@ module.exports = function registerTribalTotemQuest(api) {
     ObjectIdentifiers,
   } = api.core;
   const { registerQuest, refreshQuestList, questStartMessage } = require("../QuestRuntime");
+  const { afterArrival, ignoreInputWhenDue } = require("../../objects/ArriveDelay");
 
   const PAGE = "Tribal Totem";
   const VARP_TRIBAL_TOTEM = 200;
@@ -105,6 +106,8 @@ module.exports = function registerTribalTotemQuest(api) {
   // The player's chest animations and the chest sounds.
   const CHEST_OPEN_ANIMATION = 536;
   const CHEST_OPEN_SOUND = 52;
+  /** The client's busy varbit: live sets it for the opening's second tick, only after the arrive delay. */
+  const BUSY_VARBIT = 12393;
   const CHEST_SEARCH_ANIMATION = 535;
   const CHEST_SEARCH_SOUND = 51;
   /** The player's chat head for the line after relabelling the crate. */
@@ -503,15 +506,21 @@ module.exports = function registerTribalTotemQuest(api) {
     request.player.moveTo(tileLocation(SEWER_FALL_TILE));
   }
 
-  /** "You open the chest.", the animation a tick later, the open chest a tick after that. */
+  /**
+   * "You open the chest.", the animation after live's arrive delay (at once for a player already
+   * beside it), the open chest a tick after that.
+   */
   function openChest(player, chest) {
-    busy.add(player);
     player.getPacketSender().sendTypedMessage(api.core.ChatType.SPAM, "You open the chest.");
-    later(player, 1, () => {
+    const walkedUp = player.getMovementQueue().didMovePreviousCycle();
+    afterArrival(api.core, player, () => {
+      busy.add(player);
+      if (walkedUp) player.getPacketSender().sendVarbit(BUSY_VARBIT, 1);
       player.performAnimation(new api.core.Animation(CHEST_OPEN_ANIMATION));
       playSound(player, CHEST_OPEN_SOUND);
       later(player, 1, () => {
         busy.delete(player);
+        if (walkedUp) player.getPacketSender().sendVarbit(BUSY_VARBIT, 0);
         replaceObject(chest, MANSION_OPEN_CHEST_ID);
       });
     });
@@ -616,6 +625,7 @@ module.exports = function registerTribalTotemQuest(api) {
   ], handleCombinationButton);
   api.onObjectInteraction(investigateStairs);
   api.onObjectInteraction(useMansionChest);
+  ignoreInputWhenDue(api);
   api.onItemOnObject(relabelCrate, { noted: false });
   api.onItemAction(readGuideBook);
   api.onPlayerLogin(handleLogin);

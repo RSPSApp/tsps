@@ -49,10 +49,6 @@ module.exports = function registerSongOfTheElves(api) {
   const FIGURE_VARIANT = "preparing-to-enter-prifddinas-a-mysterious-figure";
   const LIBRARY_INSTANCE = "quest.song_of_the_elves.library-instance";
   const LIBRARY_SEALS = "quest.song_of_the_elves.library-seals";
-  const LIBRARY_PUZZLE = "quest.song_of_the_elves.library-puzzle";
-  const LIBRARY_MIRRORS = "quest.song_of_the_elves.library-mirrors";
-  const LIBRARY_CRYSTALS = "quest.song_of_the_elves.library-crystals";
-  const LIBRARY_PILLAR_STATE = "quest.song_of_the_elves.library-pillar-state";
   const LIBRARY_MEMORY_ACTORS = new WeakMap();
   const RECRUITED_ELDERS = "quest.song_of_the_elves.recruited-elders";
   const REVELATIONS_MEETING_STARTED = "quest.song_of_the_elves.revelations-meeting-started";
@@ -150,14 +146,14 @@ module.exports = function registerSongOfTheElves(api) {
   // rsprox 236/911325 t3178: where the Underground Pass scout's cave lands in the camp.
   const CAMP_CAVE_LANDING = new Location(2464, 6082, 0);
   const LIBRARY_SEAL_DATA = [
-    { name: "ithell", id: ObjectIdentifiers.SEAL_OF_ITHELL, mapId: 36730, memory: NpcIdentifiers.MEMORY_OF_SEREN_2, tile: [2676, 6101, 1], tileRotation: 1, source: [2651, 6102, 1], sourceDirection: "south", steps: ["E", "N", "E", "N", "E", "S", "W", "S", "E", "N", "E", "N", "E"], targets: [[2651, 6098, 1], [2655, 6098, 1], [2655, 6106, 1], [2659, 6106, 1], [2659, 6110, 1], [2663, 6110, 1], [2663, 6098, 1], [2659, 6098, 1], [2659, 6094, 1], [2667, 6094, 1], [2667, 6098, 1], [2671, 6098, 1], [2671, 6102, 1]] },
-    { name: "cadarn", id: ObjectIdentifiers.SEAL_OF_CADARN, mapId: 36725, memory: NpcIdentifiers.MEMORY_OF_SEREN_3, tile: [2622, 6097, 0], tileRotation: 2, source: [2609, 6130, 1], sourceDirection: "north", steps: ["E", "D", "S", "W", "S", "red", "E", "S"], targets: [[2609, 6158, 1], [2623, 6158, 1], [2623, 6158, 0], [2623, 6130, 0], [2609, 6130, 0], [2609, 6116, 0], [2609, 6102, 0], [2623, 6102, 0]] },
-    { name: "crwys", id: ObjectIdentifiers.SEAL_OF_CRWYS, mapId: 36726, memory: NpcIdentifiers.MEMORY_OF_SEREN_4, tile: [2576, 6171, 1], tileRotation: 3, source: [2609, 6158, 1], sourceDirection: "south", steps: ["W", "N", "W", "fractured", "N", "green", "D", "E", "U", "cyan", "S", "D", "S"], targets: [[2609, 6144, 1], [2595, 6144, 1], [2595, 6158, 1], [2581, 6158, 1], [2567, 6158, 1], [2567, 6172, 1], [2567, 6200, 1], [2567, 6200, 0], [2581, 6200, 0], [2581, 6200, 1], [2581, 6200, 2], [2581, 6186, 2], [2581, 6186, 1]] },
-    { name: "amlodd", id: ObjectIdentifiers.SEAL_OF_AMLODD, mapId: 36727, memory: NpcIdentifiers.MEMORY_OF_SEREN_5, tile: [2614, 6157, 0], tileRotation: 1, source: [2623, 6144, 1], sourceDirection: "west", steps: ["fractured", "N", "red", "E", "N", "W", "D", "S", "E", "D", "S", "W", "S", "W", "N", "green", "yellow", "E", "E", "S"], targets: [[2609, 6144, 1], [2595, 6144, 1], [2595, 6158, 1], [2595, 6172, 1], [2609, 6172, 1], [2609, 6186, 1], [2595, 6186, 1], [2595, 6186, 0], [2609, 6158, 1], [2623, 6158, 1], [2623, 6158, 0], [2623, 6130, 0], [2609, 6130, 0], [2609, 6116, 0], [2595, 6116, 0], [2595, 6130, 0], [2595, 6144, 0], [2595, 6158, 0], [2595, 6172, 0], [2609, 6172, 0]], branches: { 8: { fromStep: 0 }, 18: { fromStep: 7 } } },
-    { name: "meilyr", id: ObjectIdentifiers.SEAL_OF_MEILYR, mapId: 36731, memory: NpcIdentifiers.MEMORY_OF_SEREN_6, tile: [2580, 6163, 2], tileRotation: 0, source: [2595, 6158, 1], sourceDirection: "east", steps: ["E", "D", "S", "W", "S", "W", "N", "W", "N", "U", "red", "N", "U", "N", "W", "N", "W", "S", "W"], targets: [[2609, 6158, 1], [2623, 6158, 1], [2623, 6158, 0], [2623, 6130, 0], [2609, 6130, 0], [2609, 6116, 0], [2595, 6116, 0], [2595, 6130, 0], [2581, 6130, 0], [2581, 6144, 0], [2581, 6144, 1], [2581, 6144, 2], [2637, 6144, 1], [2637, 6144, 2], [2637, 6158, 2], [2609, 6158, 2], [2609, 6172, 2], [2595, 6172, 2], [2595, 6158, 2]], branches: { 12: { source: [2637, 6130, 1], direction: "north" } } },
-    { name: "hefin", id: ObjectIdentifiers.SEAL_OF_HEFIN, mapId: 36728, memory: NpcIdentifiers.MEMORY_OF_SEREN_7, tile: [2562, 6129, 2], tileRotation: 3, source: [2595, 6158, 1], sourceDirection: "east", steps: ["E", "D", "S", "W", "S", "W", "N", "W", "S", "W", "N", "D", "E", "U", "N", "W", "U", "N", "W", "S"], targets: [[2609, 6158, 1], [2623, 6158, 1], [2623, 6158, 0], [2623, 6130, 0], [2609, 6130, 0], [2609, 6116, 0], [2595, 6116, 0], [2595, 6130, 0], [2595, 6102, 1], [2595, 6088, 1], [2567, 6088, 1], [2567, 6116, 1], [2567, 6116, 0], [2581, 6116, 0], [2581, 6130, 0], [2581, 6144, 0], [2567, 6144, 0], [2581, 6116, 2], [2581, 6130, 2], [2567, 6144, 2]], branches: { 8: { source: [2595, 6116, 1], direction: "south" }, 14: { source: [2581, 6116, 0], direction: "north" }, 17: { source: [2581, 6102, 2], direction: "north" }, 19: { source: [2567, 6172, 2], direction: "south" } } },
-    { name: "trahaearn", id: ObjectIdentifiers.SEAL_OF_TRAHAEARN, mapId: 36732, memory: NpcIdentifiers.MEMORY_OF_SEREN_8, tile: [2646, 6143, 2], tileRotation: 3, source: [2595, 6116, 1], sourceDirection: "south", steps: ["S", "W", "N", "D", "E", "U", "N", "E", "S", "E", "blue", "S", "E", "N", "W", "N", "N", "E", "U", "E", "N", "W", "S"], targets: [[2595, 6102, 1], [2595, 6088, 1], [2567, 6088, 1], [2567, 6116, 1], [2567, 6116, 0], [2581, 6116, 0], [2581, 6116, 2], [2581, 6130, 2], [2609, 6130, 2], [2609, 6102, 2], [2637, 6102, 2], [2651, 6102, 2], [2651, 6094, 2], [2665, 6094, 2], [2665, 6110, 2], [2651, 6110, 2], [2651, 6130, 1], [2651, 6144, 1], [2665, 6144, 1], [2665, 6144, 2], [2679, 6144, 2], [2679, 6158, 2], [2651, 6158, 2]], branches: { 16: { source: [2651, 6116, 1], direction: "north" } } },
-    { name: "iorwerth", id: ObjectIdentifiers.SEAL_OF_IORWERTH, mapId: 36729, memory: NpcIdentifiers.MEMORY_OF_SEREN_9, tile: [2650, 6167, 1], tileRotation: 2, source: [2637, 6130, 1], sourceDirection: "north", steps: ["cyan", "blue", "W", "D", "N", "fractured", "E", "U", "S", "E", "yellow", "N", "W", "N", "U", "S", "magenta", "N", "E", "red", "N", "W", "N", "E", "N", "U", "N", "W", "S", "D", "S", "D"], targets: [[2637, 6144, 1], [2637, 6158, 1], [2637, 6172, 1], [2623, 6172, 1], [2623, 6172, 0], [2623, 6186, 0], [2623, 6200, 0], [2637, 6200, 0], [2637, 6186, 0], [2637, 6172, 0], [2651, 6172, 0], [2665, 6172, 0], [2665, 6186, 0], [2651, 6186, 0], [2651, 6200, 0], [2651, 6200, 1], [2637, 6200, 1], [2651, 6130, 1], [2651, 6144, 1], [2665, 6144, 1], [2679, 6144, 1], [2679, 6158, 1], [2665, 6158, 1], [2665, 6172, 1], [2679, 6172, 1], [2679, 6186, 1], [2679, 6186, 2], [2679, 6200, 2], [2665, 6200, 2], [2665, 6186, 2], [2637, 6200, 2], [2637, 6186, 2]], branches: { 8: { fromStep: 5 }, 16: { source: [2637, 6186, 1], direction: "north" }, 17: { source: [2651, 6116, 1], direction: "north" }, 30: { source: [2637, 6186, 2], direction: "north" } } },
+    { name: "ithell", id: ObjectIdentifiers.SEAL_OF_ITHELL, mapId: 36730, memory: NpcIdentifiers.MEMORY_OF_SEREN_2, tile: [2676, 6101, 1], tileRotation: 1 },
+    { name: "cadarn", id: ObjectIdentifiers.SEAL_OF_CADARN, mapId: 36725, memory: NpcIdentifiers.MEMORY_OF_SEREN_3, tile: [2622, 6097, 0], tileRotation: 2 },
+    { name: "crwys", id: ObjectIdentifiers.SEAL_OF_CRWYS, mapId: 36726, memory: NpcIdentifiers.MEMORY_OF_SEREN_4, tile: [2576, 6171, 1], tileRotation: 3 },
+    { name: "amlodd", id: ObjectIdentifiers.SEAL_OF_AMLODD, mapId: 36727, memory: NpcIdentifiers.MEMORY_OF_SEREN_5, tile: [2614, 6157, 0], tileRotation: 1 },
+    { name: "meilyr", id: ObjectIdentifiers.SEAL_OF_MEILYR, mapId: 36731, memory: NpcIdentifiers.MEMORY_OF_SEREN_6, tile: [2580, 6163, 2], tileRotation: 0 },
+    { name: "hefin", id: ObjectIdentifiers.SEAL_OF_HEFIN, mapId: 36728, memory: NpcIdentifiers.MEMORY_OF_SEREN_7, tile: [2562, 6129, 2], tileRotation: 3 },
+    { name: "trahaearn", id: ObjectIdentifiers.SEAL_OF_TRAHAEARN, mapId: 36732, memory: NpcIdentifiers.MEMORY_OF_SEREN_8, tile: [2646, 6143, 2], tileRotation: 3 },
+    { name: "iorwerth", id: ObjectIdentifiers.SEAL_OF_IORWERTH, mapId: 36729, memory: NpcIdentifiers.MEMORY_OF_SEREN_9, tile: [2650, 6167, 1], tileRotation: 2 },
   ];
   // The cache's seal destination anchors are blocked object tiles. Land on
   // the adjacent clear floor so the player can approach the seal normally.
@@ -166,19 +162,6 @@ module.exports = function registerSongOfTheElves(api) {
     [2613, 6158, 0], [2581, 6162, 2], [2563, 6130, 2],
     [2647, 6144, 2], [2651, 6168, 1],
   ];
-  const LIBRARY_OPERATIONS = { E: "east", W: "west", N: "north", S: "south", U: "up", D: "down" };
-  const LIBRARY_CRYSTAL_ITEMS = {
-    red: ItemIdentifiers.RED_CRYSTAL_2, yellow: ItemIdentifiers.YELLOW_CRYSTAL_2,
-    green: ItemIdentifiers.GREEN_CRYSTAL_2, cyan: ItemIdentifiers.CYAN_CRYSTAL_2,
-    blue: ItemIdentifiers.BLUE_CRYSTAL_2, magenta: ItemIdentifiers.MAGENTA_CRYSTAL_2,
-    fractured: ItemIdentifiers.FRACTURED_CRYSTAL_3,
-  };
-  const LIBRARY_PILLAR_IDS = new Set(Object.entries(ObjectIdentifiers)
-    .filter(([name]) => name.startsWith("PILLAR_OF_LIGHT"))
-    .map(([, id]) => id)
-    // The cache substitutes these ids into its static library beam pillars.
-    .concat(Array.from({ length: 20 }, (_, index) => 36705 + index)));
-  const LIBRARY_DIRECTIONS = { east: "E", west: "W", north: "N", south: "S", up: "U", down: "D" };
   const PILLAR_ITEMS = [
     [ItemIdentifiers.NATURE_RUNE,"Nature rune",[]],
     [ItemIdentifiers.IRIT_LEAF,"Irit leaf",[ItemIdentifiers.GRIMY_IRIT_LEAF,
@@ -850,8 +833,7 @@ module.exports = function registerSongOfTheElves(api) {
     if (inLibrary(player) && event.action === "teleport" &&
       event.text === "The player is teleported to the central chamber.") {
       event.handled = true;
-      player.moveTo(new Location(2623, 6144, 0));
-      player.sendMessage("Seren's memory returns you to the central chamber of the Grand Library.");
+      player.moveTo(new Location(2623, 6117, 1)); // rsprox 236/911323 t5771
       return;
     }
     const inventory = player.getInventory();
@@ -2015,9 +1997,8 @@ module.exports = function registerSongOfTheElves(api) {
       }
       const player = event.player;
       ensureLibraryInstance(player);
-      player.moveTo(new Location(2623, 6144, 0));
+      player.moveTo(new Location(2623, 6089, 1)); // rsprox 236/911323 t5125
       player.getPacketSender().sendVarbit(9016, nativeEarlyProgress(quest.getStage(player), player));
-      player.sendMessage("You enter the Grand Library. Its doors seal behind you; find the Seal of the Forgotten in the central chamber.");
       return;
     }
     if (currentChapter(event.player) === 14 &&
@@ -2087,6 +2068,7 @@ module.exports = function registerSongOfTheElves(api) {
       wanderRadius: 0, owner: player, ownerOnly: true });
     if (guide) area.enter(guide);
     ensureLibraryMemories(player, area);
+    library.sendBeams(player);
     return area;
   }
 
@@ -2097,6 +2079,7 @@ module.exports = function registerSongOfTheElves(api) {
       location.getY() < 6078 || location.getY() > 6220 ||
       location.getZ() < 0 || location.getZ() > 2) return;
     ensureLibraryInstance(player);
+    player.getPacketSender?.()?.sendVarbit(9016, nativeEarlyProgress(quest.getStage(player), player));
   }
 
   function inLibrary(player) {
@@ -2174,261 +2157,19 @@ module.exports = function registerSongOfTheElves(api) {
     api.sendMultiChatboxPrompt(player, "Where would you like to go?", ...choices);
   }
 
+  const library = require("../songoftheelves/Library.SongOfTheElves")(api, {
+    seals: LIBRARY_SEAL_DATA, inLibrary,
+    currentSeal: (player) => {
+      const index = currentLibrarySeal(player);
+      return index < 0 && hasForgottenMemory(player) ? LIBRARY_SEAL_DATA.length : index;
+    },
+    sendProgress: (player) => player.getPacketSender().sendVarbit(9016, nativeEarlyProgress(quest.getStage(player), player)),
+  });
+
   function currentLibrarySeal(player) {
     if (!hasForgottenMemory(player)) return -1;
     const completed = librarySealMask(player);
     return LIBRARY_SEAL_DATA.findIndex((_, index) => !(completed & (1 << (index + 1))));
-  }
-
-  function libraryPuzzleState(player) {
-    const [seal, step] = String(player.getAttribute(LIBRARY_PUZZLE) ?? "0:0").split(":").map(Number);
-    return { seal: Number.isInteger(seal) ? seal : 0, step: Number.isInteger(step) ? step : 0 };
-  }
-
-  function libraryPillarState(player) {
-    try { return JSON.parse(String(player.getAttribute(LIBRARY_PILLAR_STATE) || "{}")); }
-    catch { return {}; }
-  }
-  function resetLibraryPuzzle(player, sealIndex) {
-    player.setAttribute(LIBRARY_PUZZLE, `${sealIndex}:0`);
-    player.setAttribute(LIBRARY_PILLAR_STATE, "{}");
-  }
-
-  function beamReaches(previous, location, area, placements) {
-    const direction = previous?.operation === "fractured" ? "fractured" :
-      (LIBRARY_OPERATIONS[previous?.operation] ?? previous?.direction);
-    if (!previous || !location || !direction) return true;
-    const { x, y, z } = previous;
-    const dx = location.x - x;
-    const dy = location.y - y;
-    const dz = location.z - z;
-    let step;
-    switch (direction) {
-      case "east": if (dz === 0 && dy === 0 && dx > 0) step = [1, 0, 0]; break;
-      case "west": if (dz === 0 && dy === 0 && dx < 0) step = [-1, 0, 0]; break;
-      case "north": if (dz === 0 && dx === 0 && dy > 0) step = [0, 1, 0]; break;
-      case "south": if (dz === 0 && dx === 0 && dy < 0) step = [0, -1, 0]; break;
-      case "up": if (dx === 0 && dy === 0 && dz > 0) step = [0, 0, 1]; break;
-      case "down": if (dx === 0 && dy === 0 && dz < 0) step = [0, 0, -1]; break;
-      // A fractured crystal sends light down both branches; the next mirror
-      // must be on one of those rays. Its own direction is checked afterward.
-      case "fractured":
-        if (dz === 0 && dx !== 0 && dy === 0) step = [Math.sign(dx), 0, 0];
-        else if (dz === 0 && dy !== 0 && dx === 0) step = [0, Math.sign(dy), 0];
-        break;
-    }
-    if (!step) return false;
-    for (let x = previous.x + step[0], y = previous.y + step[1], z = previous.z + step[2];
-      x !== location.x || y !== location.y || z !== location.z;
-      x += step[0], y += step[1], z += step[2]) {
-      // A placed mirror/crystal intercepts the outgoing beam. Ground walking
-      // collision is unrelated: the puzzle's light travels above scenery.
-      if (Object.values(placements ?? {}).some((placed) =>
-        placed.x === x && placed.y === y && placed.z === z)) return false;
-    }
-    return true;
-  }
-
-  // Keep every numbered solution honest, including the independent cyan and
-  // blue rays that branch away from a route's last mirror. This runs at plugin
-  // load so a bad later-puzzle source cannot survive until a full live replay.
-  function validateLibraryRoutes() {
-    for (const seal of LIBRARY_SEAL_DATA) {
-      if (seal.steps.length !== seal.targets.length) {
-        throw new Error(`Incomplete ${seal.name} light-puzzle route: every operation needs a pillar.`);
-      }
-      const placements = {};
-      for (let step = 0; step < seal.steps.length; step++) {
-        const operation = seal.steps[step];
-        const [x, y, z] = seal.targets[step] ?? [];
-        if ((!LIBRARY_OPERATIONS[operation] && !Object.hasOwn(LIBRARY_CRYSTAL_ITEMS, operation)) ||
-          !Number.isInteger(x) || !Number.isInteger(y) || !Number.isInteger(z)) {
-          throw new Error(`Invalid ${seal.name} light-puzzle step ${step + 1}.`);
-        }
-        const branch = seal.branches?.[step];
-        const previous = branch?.fromStep !== undefined
-          ? Object.values(placements).find((placed) => placed.step === branch.fromStep) ?? null
-          : branch?.source
-            ? { x: branch.source[0], y: branch.source[1], z: branch.source[2], direction: branch.direction }
-            : Object.values(placements).at(-1) ?? {
-              x: seal.source[0], y: seal.source[1], z: seal.source[2], direction: seal.sourceDirection,
-            };
-        const key = `${x},${y},${z}`;
-        if (Object.hasOwn(placements, key) || !beamReaches(previous, { x, y, z }, null, placements)) {
-          throw new Error(`Unreachable ${seal.name} light-puzzle step ${step + 1}; check its independent beam source.`);
-        }
-        placements[key] = {
-          operation,
-          direction: LIBRARY_OPERATIONS[operation] ?? previous?.direction ?? "",
-          x, y, z, step,
-        };
-      }
-    }
-  }
-  validateLibraryRoutes();
-
-  function dispenserCollect(event) {
-    const player = event?.player;
-    if (!player || !inLibrary(player) || quest.isComplete(player)) return false;
-    if (!hasForgottenMemory(player)) {
-      event.handled = true;
-      player.sendMessage("Touch the Seal of the Forgotten and receive its memory before collecting another seal's puzzle tools.");
-      return true;
-    }
-    const sealIndex = currentLibrarySeal(player);
-    if (sealIndex < 0) return false;
-    event.handled = true;
-    const inventory = player.getInventory();
-    const seal = LIBRARY_SEAL_DATA[sealIndex];
-    const mirrors = seal.steps.filter((step) => LIBRARY_OPERATIONS[step]).length;
-    const colors = seal.steps.filter((step) => LIBRARY_CRYSTAL_ITEMS[step]);
-    const supplies = [[ItemIdentifiers.HAND_MIRROR_2, mirrors], ...[...new Set(colors)].map((color) =>
-      [LIBRARY_CRYSTAL_ITEMS[color], colors.filter((entry) => entry === color).length])];
-    const neededSlots = supplies.filter(([id, amount]) => inventory.getAmount(id) < amount).length;
-    if (inventory.getFreeSlots() < neededSlots) {
-      player.sendMessage(`You need ${neededSlots} free inventory spaces to collect the ${seal.name} puzzle tools.`);
-      return true;
-    }
-    for (const [id, amount] of supplies) {
-      const missing = amount - inventory.getAmount(id);
-      if (missing > 0) inventory.adds(id, missing);
-    }
-    player.setAttribute(LIBRARY_MIRRORS, mirrors);
-    player.setAttribute(LIBRARY_CRYSTALS, colors.join(","));
-    player.setAttribute(LIBRARY_PUZZLE, `${sealIndex}:0`);
-    player.setAttribute(LIBRARY_PILLAR_STATE, "{}");
-    player.getPacketSender().sendVarbit(9016, nativeEarlyProgress(quest.getStage(player), player));
-    player.sendMessage(`You collect ${mirrors} hand mirrors and the crystals needed to direct light to the Seal of ${seal.name[0].toUpperCase()}${seal.name.slice(1)}.`);
-    return true;
-  }
-
-  function isLibraryPillar(player, objectId, location, seal) {
-    if (!inLibrary(player) || !location || !seal) return false;
-    const definition = api.core.ObjectDefinition?.forPlayer?.(objectId, player);
-    const cacheName = definition?.getName?.() ?? definition?.name;
-    // The item-on-object hook already selected the visible Pillar of Light
-    // name. Static library locs can have a different raw map id from their
-    // resolved menu variant, so do not require that variant id to equal the
-    // map object's parent id here; the exact seal route validates the tile.
-    return cacheName === "Pillar of Light" || LIBRARY_PILLAR_IDS.has(objectId);
-  }
-
-  function submitLibraryOperation(player, sealIndex, operation, location) {
-    const seal = LIBRARY_SEAL_DATA[sealIndex];
-    const state = libraryPuzzleState(player);
-    if (currentLibrarySeal(player) !== sealIndex || state.seal !== sealIndex || state.step >= seal.steps.length) return;
-    const target = seal.targets?.[state.step];
-    if (target && (!location || target[0] !== location.x || target[1] !== location.y || target[2] !== location.z)) {
-      resetLibraryPuzzle(player, sealIndex);
-      player.sendMessage("The light has reached a different pillar. Return to the numbered route and direct it from the correct pillar.");
-      return;
-    }
-    if (seal.steps[state.step] !== operation) {
-      resetLibraryPuzzle(player, sealIndex);
-      player.sendMessage("The light scatters. The seal's mirror sequence has reset; follow the beam from its source and try again.");
-      return;
-    }
-    const next = state.step + 1;
-    if (location) {
-      const key = `${location.x},${location.y},${location.z}`;
-      const placements = libraryPillarState(player);
-      if (Object.hasOwn(placements, key)) {
-        resetLibraryPuzzle(player, sealIndex);
-        player.sendMessage("The beam returns to a mirror you have already placed. The seal's route resets; use a fresh pillar for each turn.");
-        return;
-      }
-      const branch = seal.branches?.[state.step];
-      const previous = branch?.fromStep !== undefined
-        ? Object.values(placements).find((placed) => placed.step === branch.fromStep) ?? null
-        : branch?.source
-          ? { x: branch.source[0], y: branch.source[1], z: branch.source[2], direction: branch.direction }
-          : Object.values(placements).at(-1) ?? (seal.source ? {
-            x: seal.source[0], y: seal.source[1], z: seal.source[2], direction: seal.sourceDirection,
-          } : null);
-      if (!beamReaches(previous, location, player.getArea(), placements)) {
-        resetLibraryPuzzle(player, sealIndex);
-        player.sendMessage("The beam cannot reach that pillar from the previous mirror. The seal's route resets; follow the lit beam to the next pillar.");
-        return;
-      }
-      placements[key] = { operation, direction: LIBRARY_OPERATIONS[operation] ?? previous?.direction ?? "", x: location.x, y: location.y, z: location.z, step: state.step };
-      player.setAttribute(LIBRARY_PILLAR_STATE, JSON.stringify(placements));
-    }
-    player.setAttribute(LIBRARY_PUZZLE, `${sealIndex}:${next}`);
-    player.getPacketSender().sendVarbit(9016, nativeEarlyProgress(quest.getStage(player), player));
-    player.sendMessage(next === seal.steps.length
-      ? `The beam reaches the Seal of ${seal.name[0].toUpperCase()}${seal.name.slice(1)}. Touch it to receive the memory.`
-      : "The light bends along the passage. Follow its new direction to the next pillar.");
-  }
-
-  function useLibraryMirror(event) {
-    const player = event?.player;
-    if (!player || !inLibrary(player)) return false;
-    if (!hasForgottenMemory(player)) {
-      event.handled = true;
-      player.sendMessage("The Forgotten seal must be touched before you can direct light to the clan seals.");
-      return true;
-    }
-    const sealIndex = currentLibrarySeal(player);
-    if (sealIndex < 0) return false;
-    const seal = LIBRARY_SEAL_DATA[sealIndex];
-    const state = libraryPuzzleState(player);
-    const loc = event.location;
-    // A library pillar is commonly a transformed loc. The generic item-on-
-    // object event retains the raw parent id in objectId; its definition is
-    // the visible cache variant the player actually used.
-    const visibleObjectId = event.definition?.id ??
-      api.core.ObjectDefinition?.forPlayer?.(event.objectId, player)?.id ?? event.objectId;
-    if (!isLibraryPillar(player, visibleObjectId, loc, seal)) return false;
-    if (state.seal !== sealIndex || !LIBRARY_OPERATIONS[seal.steps[state.step]]) {
-      player.sendMessage("This pillar is not where the current beam needs to be redirected.");
-      return true;
-    }
-    if (player.getInventory().getAmount(ItemIdentifiers.HAND_MIRROR_2) < 1) {
-      player.sendMessage("You need a hand mirror from the crystal dispenser.");
-      return true;
-    }
-    const choose = (direction) => {
-      const current = libraryPuzzleState(player);
-      if (current.seal !== sealIndex) return;
-      player.getInventory().deleteNumber(ItemIdentifiers.HAND_MIRROR_2, 1);
-      submitLibraryOperation(player, sealIndex, LIBRARY_DIRECTIONS[direction], loc);
-    };
-    api.sendMultiChatboxPrompt(player, "Which direction should the mirror face?",
-      "Reflect east", () => choose("east"),
-      "Reflect south", () => choose("south"),
-      "Reflect west", () => choose("west"),
-      "Reflect north", () => choose("north"),
-      "More directions...", () => api.sendMultiChatboxPrompt(player, "Choose a vertical direction.",
-        "Reflect up", () => choose("up"),
-        "Reflect down", () => choose("down"),
-        "Back", () => useLibraryMirror(event)));
-    event.handled = true;
-    return true;
-  }
-
-  function useLibraryCrystal(event) {
-    const player = event?.player;
-    if (!player || !inLibrary(player)) return false;
-    if (!hasForgottenMemory(player)) {
-      event.handled = true;
-      player.sendMessage("The Forgotten seal must be touched before you can direct light to the clan seals.");
-      return true;
-    }
-    const color = Object.keys(LIBRARY_CRYSTAL_ITEMS).find((name) => LIBRARY_CRYSTAL_ITEMS[name] === event.itemId);
-    const sealIndex = currentLibrarySeal(player);
-    if (!color || sealIndex < 0) return false;
-    const seal = LIBRARY_SEAL_DATA[sealIndex];
-    const state = libraryPuzzleState(player);
-    if (!isLibraryPillar(player, event.objectId, event.location, seal)) return false;
-    if (state.seal !== sealIndex || seal.steps[state.step] !== color) {
-      player.sendMessage("The crystal colour does not match the light at this pillar.");
-      event.handled = true;
-      return true;
-    }
-    player.getInventory().deleteNumber(event.itemId, 1);
-    submitLibraryOperation(player, sealIndex, color, event.location);
-    event.handled = true;
-    return true;
   }
 
   function touchLibrarySeal(event) {
@@ -2439,9 +2180,6 @@ module.exports = function registerSongOfTheElves(api) {
       if (completed & 1) return startTranscript(api, player, NpcIdentifiers.MEMORY_OF_SEREN, PAGE,
         "the-grand-library-of-prifddinas-the-seal-of-the-forgotten-talking-to-the-memory-again");
       player.setAttribute(LIBRARY_SEALS, completed | 1);
-      player.setAttribute(LIBRARY_MIRRORS, null);
-      player.setAttribute(LIBRARY_CRYSTALS, null);
-      resetLibraryPuzzle(player, 0);
       ensureLibraryMemories(player, player.getArea());
       player.getPacketSender().sendVarbit(9016, nativeEarlyProgress(quest.getStage(player), player));
       return startTranscript(api, player, NpcIdentifiers.MEMORY_OF_SEREN, PAGE, "the-grand-library-of-prifddinas-the-seal-of-the-forgotten");
@@ -2457,16 +2195,11 @@ module.exports = function registerSongOfTheElves(api) {
     if (completed & (1 << (index + 1))) {
       return startTranscript(api, player, seal.memory, PAGE, `the-grand-library-of-prifddinas-the-seal-of-${seal.name}`);
     }
-    const state = libraryPuzzleState(player);
-    if (currentLibrarySeal(player) !== index || state.seal !== index || state.step < seal.steps.length ||
-      Object.keys(libraryPillarState(player)).length !== seal.steps.length) {
+    if (currentLibrarySeal(player) !== index || !library.isLit(player, index)) {
       player.sendMessage("The seal remains dark. Direct every beam of light to it first.");
       return true;
     }
     player.setAttribute(LIBRARY_SEALS, completed | (1 << (index + 1)));
-    player.setAttribute(LIBRARY_MIRRORS, null);
-    player.setAttribute(LIBRARY_CRYSTALS, null);
-    resetLibraryPuzzle(player, index + 1);
     ensureLibraryMemories(player, player.getArea());
     const done = LIBRARY_SEAL_DATA.every((_, sealIndex) => (Number(player.getAttribute(LIBRARY_SEALS)) & (1 << (sealIndex + 1))) !== 0);
     if (done) setChapter(player, 13);
@@ -2603,7 +2336,11 @@ module.exports = function registerSongOfTheElves(api) {
   function handleLibraryObject(event) {
     const player = event?.player;
     if (!player || !inLibrary(player)) return false;
-    if (event.objectId === ObjectIdentifiers.CRYSTAL_DISPENSER_3) return dispenserCollect(event);
+    if (event.objectId === ObjectIdentifiers.CRYSTAL_DISPENSER_3) {
+      event.handled = true;
+      library.openTray(player);
+      return true;
+    }
     if (event.objectId === ObjectIdentifiers.SEAL_OF_THE_FORGOTTEN ||
       LIBRARY_SEAL_DATA.some((seal) => seal.id === event.objectId || seal.mapId === event.objectId)) return touchLibrarySeal(event);
     return false;
@@ -4052,9 +3789,7 @@ module.exports = function registerSongOfTheElves(api) {
       }
       const index = currentLibrarySeal(player);
       if (index < 0) return 110;
-      const puzzle = libraryPuzzleState(player);
-      const solved = puzzle.seal === index && puzzle.step >= LIBRARY_SEAL_DATA[index].steps.length;
-      return 94 + index * 2 + (solved ? 1 : 0);
+      return 94 + index * 2 + (library.isLit(player, index) ? 1 : 0);
     }
     if (value === 110) return Number(player?.getAttribute(FALLS_PILLARS))===63 ? 70 : player?.getAttribute(FALLS_INTRODUCTION) === true ? 68 : player?.getAttribute(FALLS_DEPARTURE) === true ? 66 : 64;
     if (value === 140) return 110;
@@ -4388,6 +4123,7 @@ module.exports = function registerSongOfTheElves(api) {
   // Before the quest's own login hooks, so they run after the scouts' reminder.
   retrieval = require("./Retrieval.SongOfTheElves")(api, { battle: retrievedBattle, back: returnToBattle });
   api.onPlayerLogin(syncPreparationLogin);
+  library.register(); // before the library's own login, which shows what it moved over from an old save
   api.onPlayerLogin(syncLibraryLogin);
   api.onPlayerLogin(syncYsgawynReturnMeeting);
   api.onItemOnObject(useTrahaearnCrevice, {noted:false});
@@ -4469,11 +4205,6 @@ module.exports = function registerSongOfTheElves(api) {
     handleCrystalSeedAction(event);
     useIorwerthCampTeleport(event);
   });
-  api.onItemOnObject("Hand mirror", "Pillar of Light", useLibraryMirror, { noted: false });
-  for (const color of Object.keys(LIBRARY_CRYSTAL_ITEMS)) {
-    const name = color === "fractured" ? "Fractured crystal" : `${color[0].toUpperCase()}${color.slice(1)} crystal`;
-    api.onItemOnObject(name, "Pillar of Light", useLibraryCrystal, { noted: false });
-  }
   api.onObjectInteraction(handleLibraryObject);
   api.onObjectInteraction(touchIthellSymbol);
   api.onObjectInteraction(buildIthellStatue);
@@ -4517,10 +4248,6 @@ module.exports = function registerSongOfTheElves(api) {
   api.persistAttribute(WAR_END_ARIANWYN_DONE);
   api.persistAttribute(VALLEY_FIGURE);
   api.persistAttribute(LIBRARY_SEALS);
-  api.persistAttribute(LIBRARY_PUZZLE);
-  api.persistAttribute(LIBRARY_MIRRORS);
-  api.persistAttribute(LIBRARY_CRYSTALS);
-  api.persistAttribute(LIBRARY_PILLAR_STATE);
   api.persistAttribute(RECRUITED_ELDERS);
   api.persistAttribute(MEILYR_CLUE);
   api.persistAttribute(MEILYR_CLUE_ITEMS_MIGRATED);

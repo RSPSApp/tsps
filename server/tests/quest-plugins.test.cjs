@@ -14279,7 +14279,7 @@ test('Song of the Elves Iorwerth scroll lands on the walkable camp tile', () => 
   assert.deepEqual(destination, [2194, 3258, 0]);
 });
 
-test('Song of the Elves restores the saved private library on relog without resetting its puzzle', () => {
+test('Song of the Elves restores the saved private library on relog', () => {
   const { api: base, handlers } = mockApi();
   const spawned = [];
   const pendingTasks = [];
@@ -14300,12 +14300,12 @@ test('Song of the Elves restores the saved private library on relog without rese
   const attributes = new Map([
     ['quest.song_of_the_elves.stage', 130],
     ['quest.song_of_the_elves.library-seals', 3],
-    ['quest.song_of_the_elves.library-puzzle', '1:4'],
   ]);
   let location = new api.core.Location(2623, 6130, 1);
   const messages = [];
   const player = { getAttribute: key => attributes.get(key), setAttribute: (key, value) => attributes.set(key, value),
     getUsername: () => 'library-relog', getDisplayName: () => 'library-relog', getLocation: () => location, getArea() { return this.area; },
+    getPacketSender: () => new Proxy({}, { get: () => () => {} }),
     moveTo: destination => { location = destination; }, sendMessage: message => messages.push(message),
     getDialogueManager: () => ({ reset() {}, startDialogues() {} }) };
   const restore = handlers.playerLogin.find(handler => handler.name === 'syncLibraryLogin');
@@ -14336,7 +14336,6 @@ test('Song of the Elves restores the saved private library on relog without rese
   assert.deepEqual([location.getX(), location.getY(), location.getZ()], [2623, 6134, 1],
     'the menu transports to clear floor beside a seal already present in the saved mask');
   assert.match(messages.at(-1), /unlocked seal/i);
-  assert.equal(attributes.get('quest.song_of_the_elves.library-puzzle'), '1:4');
   assert.equal(attributes.get('quest.song_of_the_elves.library-seals'), 3);
   attributes.set('quest.song_of_the_elves.library-seals', 511);
   const openTeleportPage = (page) => {
@@ -14370,7 +14369,7 @@ test('Song of the Elves restores the saved private library on relog without rese
   const teleport = { player, action: 'teleport', text: 'The player is teleported to the central chamber.', handled: false };
   for (const handler of handlers.custom.get('npc-dialogue:action')) handler(teleport);
   assert.equal(teleport.handled, true);
-  assert.deepEqual([location.getX(), location.getY(), location.getZ()], [2623, 6144, 0],
+  assert.deepEqual([location.getX(), location.getY(), location.getZ()], [2623, 6117, 1],
     'the actual accepted return action moves the player');
   restore({ player });
   assert.equal(spawned.length, 10, 'all actors unlocked during teleport stay in the same private library');
@@ -14409,6 +14408,7 @@ test('Song of the Elves memory replay contains the original knowledge once inste
     const attributes = new Map([['quest.song_of_the_elves.stage', 130], ['quest.song_of_the_elves.library-seals', 511]]);
     const player = { getAttribute: key => attributes.get(key), setAttribute: (key, value) => attributes.set(key, value),
       getUsername: () => 'memory-replay', getDisplayName: () => 'memory-replay', getArea() { return this.area; },
+      getPacketSender: () => new Proxy({}, { get: () => () => {} }),
       getLocation: () => new api.core.Location(2623, 6144, 0) };
     handlers.playerLogin.find(handler => handler.name === 'syncLibraryLogin')({ player });
     const talk = handlers.npcInteractions.get('Memory of Seren')['Talk-to'];
@@ -14427,7 +14427,7 @@ test('Song of the Elves memory replay contains the original knowledge once inste
   } finally { runtime.startTranscript = original; }
 });
 
-test('Song of the Elves library mirrors must follow the previous beam direction', () => {
+test('Song of the Elves library books, memory return and completed seals', () => {
   class TestPrivateArea {
     constructor() { this.objects = []; }
     enter(player) { player.area = this; }
@@ -14517,115 +14517,14 @@ test('Song of the Elves library mirrors must follow the previous beam direction'
   assert.deepEqual(player.destination, [2598, 6173, 2], 'a replay request does not teleport');
   custom.get('npc-dialogue:action')({ player, action: 'teleport',
     text: 'The player is teleported to the central chamber.', handled: false });
-  assert.deepEqual(player.destination, [2623, 6144, 0],
+  assert.deepEqual(player.destination, [2623, 6117, 1],
     'the accepted memory return action restores the Grand Library entrance chamber');
 
   const useObject = objectInteractions.find((handler) => handler({
     player, objectId: api.core.ObjectIdentifiers.SEAL_OF_THE_FORGOTTEN,
   }) === true);
   assert.ok(useObject, 'the central seal interaction is registered');
-  attributes.set('quest.song_of_the_elves.library-seals', 0);
-  const blockedSupplies = { player, objectId: api.core.ObjectIdentifiers.CRYSTAL_DISPENSER_3, handled: false };
-  assert.equal(useObject(blockedSupplies), true);
-  assert.equal(blockedSupplies.handled, true, 'the Forgotten memory must precede clan-seal supplies');
-  assert.equal(amounts.size, 0);
-  attributes.set('quest.song_of_the_elves.library-seals', 3);
-  useObject({ player, objectId: api.core.ObjectIdentifiers.CRYSTAL_DISPENSER_3, handled: false });
-  const useMirror = itemObjects.get('Hand mirror');
-  const place = (x, y, direction, z = 0, overrideId = null) => {
-    const objectId = overrideId ?? (x === 2609 && y === 6158
-      ? 35222 : api.core.ObjectIdentifiers.PILLAR_OF_LIGHT_41);
-    useMirror({
-      player, itemId: api.core.ItemIdentifiers.HAND_MIRROR_2,
-      objectId,
-      location: { x, y, z }, handled: false,
-    });
-    let options = prompts.at(-1);
-    let choice = options.findIndex((value) => value === `Reflect ${direction}`);
-    if (choice === -1) {
-      const more = options.findIndex((value) => value === 'More directions...');
-      assert.notEqual(more, -1);
-      options[more + 1]();
-      options = prompts.at(-1);
-      choice = options.findIndex((value) => value === `Reflect ${direction}`);
-    }
-    assert.notEqual(choice, -1);
-    options[choice + 1]();
-  };
-  place(2609, 6158, 'east', 1);
-  place(2623, 6158, 'south', 1);
-  assert.equal(attributes.get('quest.song_of_the_elves.library-puzzle'), '1:0');
-  assert.ok(messages.some((message) => message.includes('sequence has reset')));
-  useObject({ player, objectId: api.core.ObjectIdentifiers.CRYSTAL_DISPENSER_3, handled: false });
-  place(2609, 6158, 'east', 1);
-  place(2623, 6159, 'down', 1);
-  assert.equal(attributes.get('quest.song_of_the_elves.library-puzzle'), '1:0');
-  assert.ok(messages.some((message) => message.includes('different pillar')));
-  useObject({ player, objectId: api.core.ObjectIdentifiers.CRYSTAL_DISPENSER_3, handled: false });
-  place(2609, 6158, 'east', 1);
-  assert.equal(attributes.get('quest.song_of_the_elves.library-puzzle'), '1:1');
-  place(2623, 6158, 'down', 1);
-  assert.equal(attributes.get('quest.song_of_the_elves.library-puzzle'), '1:2');
-
-  attributes.set('quest.song_of_the_elves.library-seals', 14);
-  attributes.set('quest.song_of_the_elves.library-puzzle', '3:18');
-  attributes.set('quest.song_of_the_elves.library-pillar-state', JSON.stringify({
-    '2595,6186,0': { operation: 'S', direction: 'south', x: 2595, y: 6186, z: 0, step: 7 },
-  }));
-  amounts.set(api.core.ItemIdentifiers.HAND_MIRROR_2, 1);
-  place(2595, 6172, 'east', 0, 35259);
-  assert.equal(attributes.get('quest.song_of_the_elves.library-puzzle'), '3:19');
-
-  attributes.set('quest.song_of_the_elves.library-seals', 62);
-  attributes.set('quest.song_of_the_elves.library-puzzle', '5:14');
-  attributes.set('quest.song_of_the_elves.library-pillar-state', JSON.stringify({
-    '2581,6116,0': { operation: 'U', direction: 'up', x: 2581, y: 6116, z: 0, step: 13 },
-  }));
-  amounts.set(api.core.ItemIdentifiers.HAND_MIRROR_2, 1);
-  place(2581, 6130, 'north', 0);
-  assert.equal(attributes.get('quest.song_of_the_elves.library-puzzle'), '5:15',
-    `Hefin’s blue beam branches north from the shared floor-zero pillar while the green beam rises: ${messages.slice(-2).join(' | ')}`);
-  attributes.set('quest.song_of_the_elves.library-puzzle', '5:19');
-  attributes.set('quest.song_of_the_elves.library-pillar-state', JSON.stringify({
-    '2581,6130,2': { operation: 'W', direction: 'west', x: 2581, y: 6130, z: 2, step: 18 },
-  }));
-  amounts.set(api.core.ItemIdentifiers.HAND_MIRROR_2, 1);
-  place(2567, 6144, 'south', 2);
-  assert.equal(attributes.get('quest.song_of_the_elves.library-puzzle'), '5:20',
-    `Hefin’s final blue beam has its own north-west source: ${messages.slice(-2).join(' | ')}`);
-  attributes.set('quest.song_of_the_elves.library-seals', 255);
-  attributes.set('quest.song_of_the_elves.library-puzzle', '7:16');
-  attributes.set('quest.song_of_the_elves.library-pillar-state', JSON.stringify({
-    '2651,6200,1': { operation: 'S', direction: 'south', x: 2651, y: 6200, z: 1, step: 15 },
-  }));
-  amounts.set(api.core.ItemIdentifiers.MAGENTA_CRYSTAL_2, 1);
-  itemObjects.get('Magenta crystal')({
-    player, itemId: api.core.ItemIdentifiers.MAGENTA_CRYSTAL_2,
-    objectId: api.core.ObjectIdentifiers.PILLAR_OF_LIGHT_41,
-    location: { x: 2637, y: 6200, z: 1 }, handled: false,
-  });
-  assert.equal(attributes.get('quest.song_of_the_elves.library-puzzle'), '7:17',
-    `Iorwerth’s magenta crystal follows the cyan beam beside mirror 12, independently of mirror 12’s south branch: ${messages.slice(-2).join(' | ')}`);
-  attributes.set('quest.song_of_the_elves.library-puzzle', '7:30');
-  attributes.set('quest.song_of_the_elves.library-pillar-state', JSON.stringify({
-    '2665,6186,2': { operation: 'D', direction: 'down', x: 2665, y: 6186, z: 2, step: 29 },
-  }));
-  amounts.set(api.core.ItemIdentifiers.HAND_MIRROR_2, 2);
-  place(2637, 6200, 'south', 2);
-  assert.equal(attributes.get('quest.song_of_the_elves.library-puzzle'), '7:31',
-    `Iorwerth’s final blue ray starts at the cache-mapped F7 pillar on floor two: ${messages.slice(-2).join(' | ')}`);
-  place(2637, 6186, 'down', 2);
-  assert.equal(attributes.get('quest.song_of_the_elves.library-puzzle'), '7:32',
-    `Iorwerth’s final mirror sends the branch down toward the seal: ${messages.slice(-2).join(' | ')}`);
   attributes.set('quest.song_of_the_elves.library-seals', 127);
-  attributes.set('quest.song_of_the_elves.library-puzzle', '6:6');
-  attributes.set('quest.song_of_the_elves.library-pillar-state', JSON.stringify({
-    '2581,6116,0': { operation: 'U', direction: 'up', x: 2581, y: 6116, z: 0, step: 5 },
-  }));
-  amounts.set(api.core.ItemIdentifiers.HAND_MIRROR_2, 1);
-  place(2581, 6116, 'north', 2);
-  assert.equal(attributes.get('quest.song_of_the_elves.library-puzzle'), '6:7',
-    `Trahaearn’s vertical beam travels through an unmirrored middle floor: ${messages.slice(-2).join(' | ')}`);
   const beforeReplay = messages.length;
   useObject({ player, objectId: 36726, handled: false });
   assert.ok(!messages.slice(beforeReplay).some((message) => message.includes('seal remains dark')),
@@ -22219,14 +22118,10 @@ test('Song of the Elves native progress follows library seals and later source s
   location = new api.core.Location(2623, 6144, 0);
   assert.equal(quest.varbitValue(130, player), 92, 'entry precedes the Forgotten memory');
   assert.equal(progress(130, seals, 1), 94, 'the Forgotten memory starts Ithell');
-  assert.equal(progress(130, 'quest.song_of_the_elves.library-mirrors', 13), 94);
-  assert.equal(progress(130, 'quest.song_of_the_elves.library-puzzle', '0:13'), 95,
-    'the completed beam precedes touching the seal');
+  const light = 'song-of-the-elves:library-light';
+  assert.equal(progress(130, light, { pillars: {}, lit: 1 }), 95, 'the completed beam precedes touching the seal');
   assert.equal(progress(130, seals, 3), 96, 'touching Ithell starts Cadarn');
-  assert.equal(progress(130, 'quest.song_of_the_elves.library-mirrors', undefined), 96);
-  progress(130, 'quest.song_of_the_elves.library-puzzle', '1:0');
-  assert.equal(quest.varbitValue(130, player), 96);
-  assert.equal(progress(130, 'quest.song_of_the_elves.library-puzzle', '1:8'), 97);
+  assert.equal(progress(130, light, { pillars: {}, lit: 3 }), 97);
   assert.equal(progress(130, seals, 511), 110);
   assert.equal(quest.varbitValue(140, player), 110);
   assert.equal(quest.varbitValue(150, player), 112);

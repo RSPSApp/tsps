@@ -1,0 +1,8 @@
+{
+  "item": "Skills/Smithing",
+  "note": "2026-12-23, branch feat/skilling-item-recipes: the Claws of Callisto and Viggora's chainmace (u) combine into the Ursine chainmace (u) at 85 Smithing, so a dismantled one can be put back together (rsprox 4096 tick 108; Wiki: Ursine chainmace). Andros Mai's 500,000 coin service is not included. Verified by server/tests/item-on-item-recipes.test.cjs and a server run over the agent MCP (docs/revenant-weapons.md). Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/items/RevenantWeapons.plugin.js",
+    "server/tests/item-on-item-recipes.test.cjs"
+  ]
+}

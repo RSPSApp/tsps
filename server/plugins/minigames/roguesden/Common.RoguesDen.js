@@ -43,7 +43,6 @@ const passageways = new Map();
 const doors = new Map();
 const mazeSafes = [];
 const lobbySafes = [];
-const chests = [];
 
 function init(pluginApi) {
   api = pluginApi;
@@ -270,9 +269,6 @@ function scan() {
         case ids.lobbySafe:
           lobbySafes.push(object);
           break;
-        case ids.chest:
-          chests.push(object);
-          break;
         default:
           break;
       }
@@ -366,7 +362,7 @@ module.exports = {
   ids, itemIds, npcIds,
   objectsById, objectsByTile, floorTraps, wallTraps, spinningTiles, crossings,
   ledges, grills, passageways, doors,
-  mazeSafes, lobbySafes, chests,
+  mazeSafes, lobbySafes,
   tileKey, keyOf, walkable, standable, inBounds, inMaze, inLobby, inSafeRoom, experienceTenths,
   footprint, trapFor, trapAt, spam, showBriefly,
   level, maxLevel, setLevel, message, hasItem, freeSlots, give, take, randomInt, weighted,

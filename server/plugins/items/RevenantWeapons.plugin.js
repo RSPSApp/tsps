@@ -10,9 +10,10 @@
  * outside the Wilderness an attack still spends the ether. The chainmaces work uncharged without the
  * passive, Craw's bow needs ether to fire at all. Uncharge returns every ether, the activation ether
  * included; Dismantle gives 7,500 ether for an uncharged one, and splits an uncharged Ursine chainmace
- * back into Viggora's chainmace and the Claws of Callisto. Both ask on the destroy prompt first. Dying in the Wilderness drops the
+ * back into Viggora's chainmace and the Claws of Callisto, which 85 Smithing puts together again (rsprox
+ * recording 4096). Both ask on the destroy prompt first. Dying in the Wilderness drops the
  * ether even when the weapon is protected. The Webweaver bow, its sibling, is WebweaverBow.plugin.js
- * and the accursed sceptre is AccursedSceptre.plugin.js, both built from rsprox captures. No capture
+ * and the accursed sceptre is AccursedSceptre.plugin.js, both built from rsprox captures. No other capture
  * shows these four weapons, so their messages follow those two (the bow's "Your bow has N charges left
  * powering it.") with the weapon's own word.
  */
@@ -55,7 +56,8 @@ function defineWeapons() {
     { name: "Viggora's chainmace", label: "chainmace", style: MELEE, charged: I.VIGGORAS_CHAINMACE, uncharged: I.VIGGORAS_CHAINMACE_U_,
       dismantleText: "Viggora's chainmace (u) will be dismantled for <col=ef1020>7500<br><col=ef1020>Revenant ether</col>." },
     { name: "Ursine chainmace", label: "chainmace", style: MELEE, charged: I.URSINE_CHAINMACE, uncharged: I.URSINE_CHAINMACE_U_,
-      parts: [I.VIGGORAS_CHAINMACE_U_, I.CLAWS_OF_CALLISTO] },
+      parts: [I.VIGGORAS_CHAINMACE_U_, I.CLAWS_OF_CALLISTO], smithing: 85,
+      combineText: "You combine the Viggora's chainmace and the Claws of<br>Callisto together to form the Ursine chainmace." },
     { name: "Craw's bow", label: "bow", style: RANGED, charged: I.CRAWS_BOW, uncharged: I.CRAWS_BOW_U_,
       dismantleText: "Craw's bow (u) will be dismantled for <col=ef1020>7500 Revenant<br><col=ef1020>ether</col>." },
   ];
@@ -189,6 +191,35 @@ function splitNow(player, item) {
   inventory.refreshItems();
 }
 
+/**
+ * An upgraded weapon's two parts put together: the weapon keeps its slot, the other part goes and an objectbox says so
+ * (rsprox recording 4096 tick 108: no XP, sound or animation). It takes a Smithing level, boosts counted (Wiki).
+ */
+function combineParts(event) {
+  const { player, usedItem, usedWithItem } = event;
+  const ids = [usedItem?.getId(), usedWithItem?.getId()];
+  const weapon = [...weaponsById.values()].find(({ parts }) => parts?.every((id) => ids.includes(id)));
+  if (!weapon) return;
+  event.handled = true;
+  const [base, part] = ids[0] === weapon.parts[0] ? [usedItem, usedWithItem] : [usedWithItem, usedItem];
+  if (restricted(base) || restricted(part)) {
+    player.sendMessage(PRESET_TEXT);
+    return;
+  }
+  // Ours: no recording shows a level too low.
+  if (player.getSkillManager().getCurrentLevel(core.Skill.SMITHING) < weapon.smithing) {
+    player.sendMessage(`You need a Smithing level of ${weapon.smithing} to make that.`);
+    return;
+  }
+  const inventory = player.getInventory();
+  inventory.deleteAtSlot(inventory.getItems().indexOf(part), 1, false);
+  // The same Item becomes the new weapon, so a chainmace never paid for stays marked as one.
+  base.setId(weapon.uncharged);
+  inventory.refreshItems();
+  player.getDialogueManager().startDialogues(new core.DialogueChainBuilder()
+    .add(new core.ItemStatementDialogue(0, weapon.uncharged, weapon.combineText)));
+}
+
 function dismantleNow(player, item) {
   const inventory = player.getInventory();
   if (activated(item) || !weaponFor(item) || item.getMetaValue(UNPAID_META) === true) return;
@@ -296,7 +327,7 @@ function deathItemDrop(event) {
 
 module.exports = {
   name: "RevenantWeapons",
-  description: "Adds Viggora's chainmace, the Ursine chainmace and Craw's bow: revenant ether charging, Wilderness damage bonus, uncharging and dismantling.",
+  description: "Adds Viggora's chainmace, the Ursine chainmace and Craw's bow: revenant ether charging, Wilderness damage bonus, uncharging, dismantling and combining.",
   members: true,
   _test: { CHARGES_META, DEPOSIT_META, UNPAID_META, ACTIVATION_ETHER, MAX_CHARGES, DISMANTLE_ETHER, chargesOf, addEther, chargeWithEther, uncharge, dismantle, attackStarted, checkAmmo, decrementAmmo, rangedBoost, rangedDamageBoost, addToSlayerBonus, meleeBoost, deathItemDrop },
   register(pluginApi) {
@@ -304,6 +335,7 @@ module.exports = {
     core = pluginApi.core;
     defineWeapons();
     pluginApi.onItemOnItem(chargeWithEther, { noted: false });
+    pluginApi.onItemOnItem(combineParts, { noted: false });
     pluginApi.onCustomEvent("combat:attack-started", attackStarted);
     pluginApi.onCustomEvent("slayer:imbued-ranged-bonus", addToSlayerBonus);
     pluginApi.registerRangedAmmoHandler({ checkAmmo, decrementAmmo });

@@ -564,9 +564,19 @@ class PlayerHouseInstance extends PrivateArea {
     player.moveTo(destination);
   }
 
-  /** Players may fight each other only inside one of the combat room's rings. */
+  /** Players may fight each other only inside one of the combat room's rings, or underground in PvP challenge mode. */
   canAttack(attacker, target) {
-    return CombatRings.canFight(attacker, target, this);
+    const ring = CombatRings.canFight(attacker, target, this);
+    return ring ?? Dungeon.canFightUnderground(attacker, target, this);
+  }
+
+  /** Dungeon guards hunt only while challenge or PvP challenge mode is on. */
+  npcAggression(player, npc) {
+    return Dungeon.npcAggression(this, npc);
+  }
+
+  npcAggressionOverride(player, npc) {
+    return Dungeon.npcAggressionOverride(this, npc);
   }
 
   /** Spells on a games room orb work the game instead of hitting it. */

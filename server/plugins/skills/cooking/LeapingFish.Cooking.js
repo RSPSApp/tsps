@@ -13,7 +13,6 @@
  * message or animation, so a cut plays and says nothing. Offcuts with no room fall to the floor
  * (unconfirmed).
  */
-const { scheduledTicks } = require("../SkillActions");
 const Common = require("./Common.Cooking");
 
 /** The game tick of the player's last cut, so repeated knife uses cut one fish per tick. */
@@ -80,12 +79,7 @@ function cutOne(player, fish, random = Math.random) {
 
 /** Cuts the same kind of fish every 3 ticks until none are left, a walk or a click stops it. */
 function autoCut(player, fish) {
-  let wait = scheduledTicks(Common.api, player, Common.core.Skill.COOKING, AUTO_CUT_TICKS);
-  Common.run(player, () => {
-    if (--wait > 0) return true;
-    wait = scheduledTicks(Common.api, player, Common.core.Skill.COOKING, AUTO_CUT_TICKS);
-    return cutOne(player, fish) && player.getInventory().contains(fish.fishId);
-  });
+  Common.repeat(player, AUTO_CUT_TICKS, () => cutOne(player, fish) && player.getInventory().contains(fish.fishId));
 }
 
 function cut(event) {

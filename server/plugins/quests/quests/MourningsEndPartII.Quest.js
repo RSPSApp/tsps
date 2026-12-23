@@ -71,7 +71,7 @@
  *    larger than a backpack, so it takes several trips).
  */
 module.exports = function registerMourningsEndPartIIQuest(api) {
-  const { ItemIdentifiers, Location, NpcIdentifiers, ObjectIdentifiers, Skill, Task, TaskManager } = api.core;
+  const { CacheDefinitions, ItemDefinition, ItemIdentifiers, Location, NpcIdentifiers, ObjectIdentifiers, Skill, Task, TaskManager } = api.core;
   const { registerQuest, startTranscript } = require("../QuestRuntime");
 
   const PAGE = "Mourning's End Part II";
@@ -154,6 +154,7 @@ module.exports = function registerMourningsEndPartIIQuest(api) {
 
   const THORGEL_LIST_ATTRIBUTE = "quest.mournings_end_part_ii.thorgel-list";
   const THORGEL_TURNED_IN_ATTRIBUTE = "quest.mournings_end_part_ii.thorgel-turned-in";
+  const ELEMENTAL_WORKSHOP_KEY_BIT = 1 << 2; // elemental_workshop_key, set when the book is slashed
 
   /** Lletya's Eluned (the cache spawn beside Arianwyn; the identifiers file stores no constant for it). */
   const ELUNED_LLETYA_ID = 6286;
@@ -162,55 +163,56 @@ module.exports = function registerMourningsEndPartIIQuest(api) {
   /** Players whose dialogue watcher will clear that copy once their conversation closes. */
   const elunedWatchers = new WeakSet();
 
-  // Thorgel's shopping list: 47 fixed items plus one of each trio (OSRS Wiki).
+  // Thorgel's shopping list: one of each trio, then 47 fixed items (OSRS Wiki), in the order the list shows them
+  // (rsprox_transcripts/243/960001.txt ticks 4442, 4455, 4569).
   const THORGEL_FIXED_ITEMS = [
-    ItemIdentifiers.BABYDRAGON_BONES, // 534
-    ItemIdentifiers.BALL_OF_WOOL, // 1759
-    ItemIdentifiers.BRONZE_BAR, // 2349
-    ItemIdentifiers.BRONZE_MED_HELM, // 1139
-    ItemIdentifiers.BUCKET_OF_MILK, // 1927
-    ItemIdentifiers.CAKE_TIN, // 1887
-    ItemIdentifiers.CHEESE, // 1985
-    CHISEL,
-    ItemIdentifiers.COOKED_MEAT, // 2142
-    ItemIdentifiers.EGG, // 1944
-    ItemIdentifiers.FACEMASK, // 4164
-    ItemIdentifiers.FISHING_ROD, // 307
-    ItemIdentifiers.FLAX, // 1779
-    ItemIdentifiers.GOLD_RING, // 1635
-    ItemIdentifiers.HAMMER, // 2347
-    ItemIdentifiers.IRON_AXE, // 1349
-    ItemIdentifiers.IRON_NAILS, // 4820
+    ItemIdentifiers.ROPE, // 954
+    ItemIdentifiers.SPADE, // 952
     ItemIdentifiers.IRON_PICKAXE, // 1267
+    ItemIdentifiers.IRON_AXE, // 1349
+    ItemIdentifiers.KNIFE, // 946
+    ItemIdentifiers.PLANK, // 960
+    ItemIdentifiers.PIE_DISH, // 2313
+    ItemIdentifiers.POTATOES_10_, // 5438
+    ItemIdentifiers.POT_OF_FLOUR, // 1933
+    ItemIdentifiers.BUCKET_OF_MILK, // 1927
+    ItemIdentifiers.BALL_OF_WOOL, // 1759
+    ItemIdentifiers.OAK_LOGS, // 1521
+    CHISEL,
+    ItemIdentifiers.SHEARS, // 1735
+    ItemIdentifiers.NEEDLE, // 1733
+    ItemIdentifiers.THREAD, // 1734
+    ItemIdentifiers.COOKED_MEAT, // 2142
+    ItemIdentifiers.IRON_NAILS, // 4820
+    ItemIdentifiers.UNICORN_HORN_DUST, // 235
+    ItemIdentifiers.BRONZE_BAR, // 2349
+    ItemIdentifiers.WHITE_BERRIES, // 239
+    ItemIdentifiers.HAMMER, // 2347
+    ItemIdentifiers.POTATO_CACTUS, // 3138
+    ItemIdentifiers.SKULL, // 964
+    ItemIdentifiers.BABYDRAGON_BONES, // 534
+    ItemIdentifiers.FACEMASK, // 4164
+    ItemIdentifiers.PURE_ESSENCE, // 7936
+    ItemIdentifiers.LOBSTER_POT, // 301
+    ItemIdentifiers.FISHING_ROD, // 307
+    ItemIdentifiers.TINDERBOX, // 590
+    ItemIdentifiers.LOCKPICK, // 1523
+    ItemIdentifiers.BRONZE_MED_HELM, // 1139
+    ItemIdentifiers.WHITE_APRON, // 1005
     ItemIdentifiers.JUG_OF_WINE, // 1993
     ItemIdentifiers.KEBAB, // 1971
-    ItemIdentifiers.KNIFE, // 946
     ItemIdentifiers.LEATHER_BOOTS, // 1061
-    ItemIdentifiers.LEATHER_GLOVES, // 1059
-    ItemIdentifiers.LOBSTER_POT, // 301
-    ItemIdentifiers.LOCKPICK, // 1523
-    ItemIdentifiers.NECKLACE_MOULD, // 1597
-    ItemIdentifiers.NEEDLE, // 1733
-    ItemIdentifiers.OAK_LOGS, // 1521
-    ItemIdentifiers.PIE_DISH, // 2313
-    ItemIdentifiers.PLANK, // 960
-    ItemIdentifiers.POT_OF_FLOUR, // 1933
-    ItemIdentifiers.POTATO_CACTUS, // 3138
-    ItemIdentifiers.POTATOES_10_, // 5438
-    ItemIdentifiers.PURE_ESSENCE, // 7936
-    ItemIdentifiers.REDBERRIES, // 1951
-    ItemIdentifiers.ROPE, // 954
-    ItemIdentifiers.ROTTEN_TOMATO, // 2518
-    ItemIdentifiers.SHEARS, // 1735
-    ItemIdentifiers.SKULL, // 964
-    ItemIdentifiers.SPADE, // 952
     ItemIdentifiers.SWAMP_PASTE, // 1941
-    ItemIdentifiers.THREAD, // 1734
-    ItemIdentifiers.TINDERBOX, // 590
-    ItemIdentifiers.UNICORN_HORN_DUST, // 235
+    ItemIdentifiers.REDBERRIES, // 1951
+    ItemIdentifiers.CHEESE, // 1985
     ItemIdentifiers.VIAL_OF_WATER, // 227
-    ItemIdentifiers.WHITE_APRON, // 1005
-    ItemIdentifiers.WHITE_BERRIES, // 239
+    ItemIdentifiers.FLAX, // 1779
+    ItemIdentifiers.GOLD_RING, // 1635
+    ItemIdentifiers.EGG, // 1944
+    ItemIdentifiers.LEATHER_GLOVES, // 1059
+    ItemIdentifiers.CAKE_TIN, // 1887
+    ItemIdentifiers.NECKLACE_MOULD, // 1597
+    ItemIdentifiers.ROTTEN_TOMATO, // 2518
   ];
   const THORGEL_TICKETS = [
     ItemIdentifiers.AGILITY_ARENA_TICKET, // 2996
@@ -219,7 +221,7 @@ module.exports = function registerMourningsEndPartIIQuest(api) {
   ];
   const THORGEL_BOOKS = [
     ItemIdentifiers.CRUMBLING_TOME, // 4707
-    ItemIdentifiers.BATTERED_BOOK, // 2886
+    ItemIdentifiers.BATTERED_BOOK, // 2886; the slashed book once it is slashed, see wantedId
     ItemIdentifiers.PRIFDDINAS_HISTORY, // 6073
   ];
   const THORGEL_KEYS = [
@@ -341,11 +343,22 @@ module.exports = function registerMourningsEndPartIIQuest(api) {
       .split(",")
       .map((value) => Number(value))
       .filter((value) => Number.isInteger(value) && value > 0);
-    if (parsed.length > 0) return parsed;
+    if (parsed.length > 0) return parsed.map((itemId) => wantedId(player, itemId));
     const roll = (items) => items[Math.floor(Math.random() * items.length)];
-    const picks = [...THORGEL_FIXED_ITEMS, roll(THORGEL_TICKETS), roll(THORGEL_BOOKS), roll(THORGEL_KEYS)];
+    const picks = [roll(THORGEL_TICKETS), roll(THORGEL_BOOKS), roll(THORGEL_KEYS), ...THORGEL_FIXED_ITEMS];
     player.setAttribute(THORGEL_LIST_ATTRIBUTE, picks.join(","));
-    return picks;
+    return picks.map((itemId) => wantedId(player, itemId));
+  }
+
+  /**
+   * The battered book on a list is the slashed book for a player who has slashed theirs in Elemental Workshop I, as the
+   * bookcase has no battered one for them any more (Wiki, Item list; rsprox_transcripts/243/960001.txt tick 4442).
+   */
+  function wantedId(player, itemId) {
+    if (itemId !== ItemIdentifiers.BATTERED_BOOK) return itemId;
+    const workshop = { player, key: "elemental_workshop_i", stage: 0 };
+    api.emitCustomEvent("quest:get-stage", workshop);
+    return workshop.stage & ELEMENTAL_WORKSHOP_KEY_BIT ? ItemIdentifiers.SLASHED_BOOK : itemId;
   }
 
   function requiredSet(player) {
@@ -357,7 +370,8 @@ module.exports = function registerMourningsEndPartIIQuest(api) {
     const ids = raw
       .split(",")
       .map((value) => Number(value))
-      .filter((value) => Number.isInteger(value) && value > 0);
+      .filter((value) => Number.isInteger(value) && value > 0)
+      .map((itemId) => wantedId(player, itemId)); // a battered book handed in before the player slashed one
     return new Set(ids);
   }
 
@@ -384,6 +398,21 @@ module.exports = function registerMourningsEndPartIIQuest(api) {
       done.add(itemId);
     }
     player.setAttribute(THORGEL_TURNED_IN_ATTRIBUTE, [...done].join(","));
+  }
+
+  /** Read on the list: what is still to be handed in, struck through while the player carries it (the same recording). */
+  function readItemList({ player }) {
+    const place = (itemId) => THORGEL_FIXED_ITEMS.indexOf(itemId); // the ticket, book and key (-1) come first
+    const lines = outstandingIds(player)
+      .sort((a, b) => place(a) - place(b)) // lists from before this window were saved in another order
+      .map((itemId) => {
+        const name = ItemDefinition.forId(itemId).getName();
+        return `${hasItem(player, itemId) ? `<str>${name}</str>` : name}<br><br>`;
+      });
+    player.getPacketSender()
+      .sendString(lines.join(""), CacheDefinitions.getComponentId("mourning_deathaltar_list:text"))
+      .sendInterfaceScript(2524, [-1, -1])
+      .sendInterface(CacheDefinitions.getInterfaceId("mourning_deathaltar_list"));
   }
 
   function issueList(player) {
@@ -618,7 +647,8 @@ module.exports = function registerMourningsEndPartIIQuest(api) {
     }
     const optionItem = THORGEL_OPTION_ITEMS.get(stepId);
     if (optionItem !== undefined) {
-      return stageOf(player) >= STAGE_LIST && requiredSet(player).has(optionItem);
+      // The option says "Battered book" for the slashed one too (the same recording, tick 4476).
+      return stageOf(player) >= STAGE_LIST && requiredSet(player).has(wantedId(player, optionItem));
     }
     return null;
   }
@@ -1043,6 +1073,7 @@ module.exports = function registerMourningsEndPartIIQuest(api) {
   api.onNpcInteraction("Arianwyn", { "Talk-to": talkToArianwyn });
   api.onNpcInteraction("Essyllt", { "Talk-to": talkToEssyllt });
   api.onNpcInteraction("Thorgel", { "Talk-to": talkToThorgel });
+  api.onItemAction("Item list", { Read: readItemList });
   api.onNpcDialogueCondition(answerCondition);
   api.onCustomEvent("npc-dialogue:hook", handleHook);
   api.onCustomEvent("npc-dialogue:condition", handleCondition);

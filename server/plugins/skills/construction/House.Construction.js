@@ -2216,6 +2216,7 @@ function leftHouse(player, house) {
   syncKickOption(player);
   GamesRoom.leftGamesRoom(player, house);
   CombatRings.leftCombatRoom(player);
+  Dungeon.leftHouse(player);
   Tea.leftWithTea(player);
 }
 

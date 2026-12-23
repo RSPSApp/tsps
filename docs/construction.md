@@ -511,8 +511,10 @@ a blue 0. Ours: at 2 hitpoints it takes 1, as no recording touches at 2.
 
 ### Dungeon and throne room
 
-- **Guards and guardians** stand in for their furniture as NPCs outside building mode and come
-  back when the house next loads; in challenge mode they attack guests nearby.
+- **Guards and guardians** stay as their furniture locs until challenge or PvP challenge mode
+  is on, then the loc goes and the NPC stands in (rsprox.net 2877 ticks 59 and 186, 2904 tick
+  2306). Ending the mode puts the loc back (2877 tick 471). In either mode they attack nearby
+  players, including the owner (Wiki: Dungeon; 2877 ticks 197-198, a combat-126 owner).
 - **Doors and cages** open and close; in challenge mode they are locked to guests, who pick or
   force them at the Wiki's odds.
 - **Oubliette cage Build-in:** the floor sits inside the cage, so the cage's Build-in (op4) opens
@@ -539,9 +541,14 @@ a blue 0. Ours: at 2 hitpoints it takes 1, as no recording touches at 2.
   the chest's collision.
 - **Throne room:** thrones sit like chairs; the lever's Pull drops guests on a trapdoor floor
   into the oubliette ("The trapdoor opens!") or cages them for the owner to release, drop or
-  expel (captured menus); its second op turns challenge mode on and off: "Challenge mode is
-  on." then "Treasure: Coins x N", and "Challenge mode has ended." (rec 1001168 ticks 115, 209,
-  242, a guest's view; ours: every occupant reads them, and no "Treasure:" line when empty).
+  expel (captured menus). Challenge-mode while both modes are off opens "Select an option" /
+  "Challenge mode|PvP challenge mode" (rsprox.net 2877 ticks 183-186, 2860 ticks 128-131).
+  Challenge mode says "Challenge mode is on." then "Treasure: Coins x N" when the chests hold
+  coins (2904 tick 2306; rec 1001168 ticks 115, 209, 242, a guest's view). PvP challenge
+  mode says "PvP Challenge mode is on." (2860 tick 143) and, underground, sets Attack on other
+  players (2860 tick 208). Either mode ends on the next Challenge-mode click: "Challenge mode
+  has ended." (2877 tick 471, 2860 tick 138). Ours: every occupant reads the lines, and no
+  "Treasure:" line when empty.
 
 ### Mahogany Homes
 

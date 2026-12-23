@@ -10,8 +10,10 @@ const Dungeon = require("./Dungeon.Construction");
 // floor trap on guests standing on it. The trapdoor drops them into the oubliette below
 // ("The trapdoor opens!"); a cage holds them while the owner picks what to do ("Release|Cancel"
 // for the steel cage, "Release|Drop into oubliette|Expel from house" for the magic cages). The
-// second op turns challenge mode on and off (its message is this server's).
+// second op opens "Challenge mode|PvP challenge mode" while both are off, and ends the active
+// mode on the next click (rsprox.net 2877 ticks 183-186 and 470-471, 2860 ticks 128-143).
 const PULL_LEVER = Ids.seq("human_pull_lever");
+const CHALLENGE_SOUND = 2400;
 const FLOOR_TRAPS = {
   TRAP_TRAPDOOR: { trapdoor: true },
   STEEL_CAGE_TRAP: { cage: Ids.loc("poh_cage_throneroom"), options: ["Release", "Cancel"] },
@@ -102,17 +104,43 @@ function challengeMode(event) {
   const { house } = found;
   const player = event.player;
   if (house.owner !== player) return player.sendMessage("Only the owner of the house can pull the lever."), true;
+  if (Dungeon.inChallengeMode(house)) return endChallenge(house, player), true;
+  api.sendMultiChatboxPrompt(player, "Select an option",
+    "Challenge mode", () => startChallenge(house, player, false),
+    "PvP challenge mode", () => startChallenge(house, player, true));
+  return true;
+}
+
+function startChallenge(house, player, pvp) {
+  if (house.owner !== player || house.isDestroyed?.() || Dungeon.inChallengeMode(house)) return;
+  pullChallengeLever(house, player);
+  Dungeon.setChallengeMode(house, true, pvp);
+  announceChallenge(house, pvp ? "PvP Challenge mode is on." : "Challenge mode is on.", true);
+}
+
+function endChallenge(house, player) {
+  pullChallengeLever(house, player);
+  Dungeon.setChallengeMode(house, false);
+  announceChallenge(house, "Challenge mode has ended.", false);
+}
+
+function pullChallengeLever(house, player) {
   player.performAnimation(new Animation(PULL_LEVER));
-  const on = !Dungeon.inChallengeMode(house);
-  Dungeon.setChallengeMode(house, on);
-  // Captured (local rec 1001168, rev 230, ticks 115, 209 and 242; a guest's view). Ours: every
-  // occupant reads them, and an empty treasure has no "Treasure:" line (not recorded).
+  const at = player.getLocation();
+  for (const occupant of house.getPlayers()) {
+    occupant.getPacketSender().sendAreaSound(CHALLENGE_SOUND, at.getX(), at.getY(), at.getZ(), 1, 0, 5);
+  }
+}
+
+function announceChallenge(house, line, on) {
+  // Captured (local rec 1001168, rev 230, ticks 115, 209 and 242; a guest's view; PvP line
+  // rsprox.net 2860 tick 143). Ours: every occupant reads them, and an empty treasure has no
+  // "Treasure:" line (not recorded). PvP with treasure is not recorded.
   const coins = on ? Dungeon.treasureCoins(house) : 0;
   for (const occupant of house.getPlayers()) {
-    occupant.sendMessage(on ? "Challenge mode is on." : "Challenge mode has ended.");
+    occupant.sendMessage(line);
     if (coins > 0) occupant.sendMessage(`Treasure: Coins x ${coins.toLocaleString("en-US")}`);
   }
-  return true;
 }
 
 function sameRoom(a, b) {

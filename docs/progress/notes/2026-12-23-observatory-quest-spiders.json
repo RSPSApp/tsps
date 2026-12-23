@@ -1,0 +1,8 @@
+{
+  "item": "Quests/Observatory Quest",
+  "note": "2026-12-23, branch fix/observatory-quest-rsprox-parity: The Observatory dungeon no longer has eleven level 64 poison spiders standing about (seven rsprox.com recordings show none); its seven spider chests let out a level 31 one when searched and its antipoison chest gives a dose, both from the Wiki, with the parts taken from Lost City's 2004 script named in the README. Verified by server/tests/observatory-quest-spiders.test.cjs and docs/quests/observatory-quest/README.md. All task statuses remain done.",
+  "implementedIn": [
+    "server/plugins/quests/observatory/Chests.ObservatoryQuest.js",
+    "server/tests/observatory-quest-spiders.test.cjs"
+  ]
+}

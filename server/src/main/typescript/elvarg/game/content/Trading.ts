@@ -505,7 +505,7 @@ export class Trading {
     }
 
     private static canOffer(item: Item): boolean {
-        if (item.isPlayerTradeable()) return true;
+        if (item.clone().toPlainForm().isPlayerTradeable()) return true;
         if (item.isUntradeable()) return false;
 
         const request = { item, allowed: false };
@@ -536,6 +536,8 @@ export class Trading {
                 moved++;
             }
         }
+        // An offered item is its plain form from then on, taken back or not.
+        if (!(to instanceof Inventory)) for (const item of to.getValidItems()) item.toPlainForm();
     }
 
     /** Whether `item` fits: a free slot, or a stack of the same item and metadata. */

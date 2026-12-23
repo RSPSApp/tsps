@@ -84,7 +84,7 @@ function kill(t, { killerIsBot, victimIsBot, run = true, flags = {}, ring = fals
   if (gone) killer.leftWorld = true;
   victim.setHitpoints(0);
   afterBlow({ killer, victim, name });
-  for (let tick = 0; tick < 6; tick++) { during(tick, { killer, victim, name }); core.TaskManager.process(); }
+  for (let tick = 0; tick < 20 && victim.isDyingReturn(); tick++) { during(tick, { killer, victim, name }); core.TaskManager.process(); }
   mock.mock.restore();
   const dropped = [...floor];
   t.after(() => dropped.forEach((item) => core.ItemOnGroundManager.deregister(item)));

@@ -213,6 +213,8 @@ function validatePair(player, target, ignoreInvite = null) {
   const pit = Common.playerPit(player);
   if (!pit || Common.playerPit(target) !== pit) return { ok: false, message: Common.MESSAGES.samePitOnly };
   if (player === target) return { ok: false, message: Common.MESSAGES.opponentUnavailable };
+  // A bot has nobody to answer the prompt: refused as a player who can't be challenged is.
+  if (target?.isPlayerBot?.() === true) return { ok: false, message: Common.MESSAGES.opponentUnavailable };
   if (isBusy(player, ignoreInvite)) return { ok: false, message: Common.MESSAGES.opponentUnavailable };
   if (isBusy(target, ignoreInvite)) return { ok: false, message: Common.MESSAGES.opponentUnavailable };
   const own = Common.playerEligibility(player, pit);

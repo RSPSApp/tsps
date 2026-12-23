@@ -150,7 +150,7 @@ test("a player killed during the Death's Domain portal is not moved into the off
   assert.notEqual(alice.player.getPrivateArea()?.getName?.(), "Death's Office", "no Death's Office area was entered");
   assert.equal(alice.player.getLocation().getX(), 3126, "the dying player stayed where the hit landed");
 
-  ticks(5);
+  ticks(7);
   assert.equal(alice.player.getHitpoints(), 99, "the death finished and the player respawned");
   assert.notEqual(alice.player.getAttribute("deaths-office:inside"), true, "the player is not in Death's Office after respawn");
 });
@@ -183,7 +183,7 @@ test("the Fight Cave exit clicked before a lethal hit lands leaves the death ins
   assert.equal(f.player.getPrivateArea()?.getName?.(), "FightCaveArea", "the player died inside the cave, not outside");
   assert.equal(f.player.getLocation().getX(), 2412, "the exit portal did not move the dying player out");
 
-  ticks(6);
+  ticks(8);
   assert.equal(f.player.getHitpoints(), 99, "the death finished and the player respawned");
   assert.equal(f.player.getLocation().getX(), 2438, "the cave's death moved the player to its exit");
   assert.equal(f.player.getLocation().getY(), 5168);

@@ -18,6 +18,8 @@ const PRAYER_GROUP_ID = 541;
 const COMBAT_GROUP_ID = 593;
 // The autocast spell selector (Autocasting.AUTOCAST_INTERFACE) and its spell list.
 const AUTOCAST_GROUP_ID = 201;
+const EMOTE_GROUP_ID = 216;
+const EMOTE_CONTENTS_CHILD = 2;
 const AUTOCAST_CONTAINER_CHILD = 1;
 const COMBAT_STYLE_CHILDREN = [6, 10, 14, 18];
 const COMBAT_SPECIAL_ATTACK_CHILD = 57;
@@ -413,8 +415,12 @@ function setHeading(heading) {
   return { type: "set_heading", heading: heading & 15 };
 }
 
-function emote(index, loop = false) {
-  return { type: "emote", index, loop };
+/**
+ * An emote, by its place in the emote tab: the click on its picture, "Perform" or "Loop". The two swap places for an emote whose
+ * first option is Loop (`loopFirst` in data.cache.emotes()).
+ */
+function emote(index, loop = false, loopFirst = false) {
+  return { type: "widget_action", ...widget(EMOTE_GROUP_ID, EMOTE_CONTENTS_CHILD), slot: index, buttonNum: Boolean(loop) === loopFirst ? 1 : 2 };
 }
 
 function movementInput(seq, dx, dy, rotation, duration, active, running) {

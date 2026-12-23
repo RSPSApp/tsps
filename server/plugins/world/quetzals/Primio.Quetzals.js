@@ -12,7 +12,8 @@
  * Twilight's Promise after landing without hearing it (3 -> 4 as the quest starts, rev 242 capture tick 1117).
  *
  * From then on Talk-to at either end asks whether to fly to the other. "Yes please." flies as Travel does, from the
- * click past "Then we will depart at once." (rsprox 243/923508 ticks 169 and 1372, 243/923870 tick 4393).
+ * click past "Then we will depart at once." (rsprox 243/923508: clicks at 169 and 1371, flights from 169 and 1372;
+ * 243/923870: click at 4392, flight from 4393), unless the player can't use his Travel option just then.
  */
 const Common = require("./Common.Quetzals");
 const Renu = require("./Renu.Quetzals");
@@ -130,7 +131,7 @@ function talkToRegulus(event) {
     startFirstTripMenu(player, firstTripState < 2);
     return true;
   }
-  Common.api.emitCustomEvent("npc-dialogue:start", { player, npcId: REGULUS_VARROCK_ID, variant: AFTER_FIRST_TRIP_VARIANT });
+  Common.api.emitCustomEvent("npc-dialogue:start", { player, npc: event.npc, npcId: REGULUS_VARROCK_ID, variant: AFTER_FIRST_TRIP_VARIANT });
   return true;
 }
 
@@ -144,14 +145,27 @@ function agreeToTrip(event) {
   };
 }
 
+/**
+ * The last click as one on his Travel option: a stun or a hold refuses it in the same way. Ours: a player who has been
+ * moved away from him since isn't walked back, as Travel would do.
+ */
+function travelBeside(player, npc, npcId) {
+  if (!npc || player.busy()) return;
+  if (!Common.core.PathFinder.reachedEntity(player, npc)) {
+    player.sendMessage("I can't reach that!");
+    return;
+  }
+  player.getMovementQueue().walkToEntity(npc, () => travel({ player, npcId }));
+}
+
 /** "Yes please." in his talk at either end, a quest's own menu included: the flight his Travel option gives. */
 function departFromTalk(event) {
-  const { player, npcId } = event;
+  const { player, npc, npcId } = event;
   if ((npcId !== REGULUS_VARROCK_ID && npcId !== REGULUS_FORTIS_ID) || String(event.text) !== DEPARTING) return;
   const previous = event.after;
   event.after = () => {
     previous?.();
-    travel({ player, npcId });
+    travelBeside(player, npc, npcId);
   };
 }
 

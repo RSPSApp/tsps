@@ -149,6 +149,48 @@ test("what stops his Travel option stops the talk's trip in the same way", async
   }
 });
 
+test("a stunned or held player stays, as with his Travel option, and flies once free; a frozen one flies", async (t) => {
+  const { TimerKey } = h.core;
+  const holds = {
+    stunned: { on: (f) => f.player.getTimers().registers(TimerKey.STUN, 50), off: (f) => f.player.getTimers().cancel(TimerKey.STUN), says: ["You're stunned!"] },
+    "held by a scene": { on: (f) => f.player.getMovementQueue().setBlockMovement(true), off: (f) => f.player.getMovementQueue().setBlockMovement(false), says: [] },
+    frozen: { on: (f) => f.player.getTimers().registers(TimerKey.FREEZE, 50), flies: true, says: [] },
+  };
+  for (const [end, to] of [[VARROCK, FORTIS], [FORTIS, VARROCK]]) {
+    for (const [name, hold] of Object.entries(holds)) {
+      for (const route of ["Travel", "talk"]) {
+        const f = visitor(t, end);
+        const travel = () => h.talk(f, f.regulus, f.regulus.getCurrentDefinition(f.player).getActions().indexOf("Travel") + 1);
+        if (route === "talk") await answer(f, YES);
+        hold.on(f);
+        f.messages.length = 0;
+        await (route === "talk" ? h.continueLine(f) : travel());
+        h.ticks(f, 8);
+        const said = f.messages.map(({ text }) => text).filter((text) => !text.includes("music track"));
+        assert.deepEqual(where(f), hold.flies ? to.landing : end.at, `${name}, ${route}`);
+        assert.deepEqual(said, hold.says, `${name}, ${route}`);
+        if (hold.flies || route === "Travel") continue;
+        hold.off(f);
+        await travel();
+        h.ticks(f, 8);
+        assert.deepEqual(where(f), to.landing, `${name}, freed`);
+      }
+    }
+  }
+});
+
+test("a player moved away while his last line is up stays there", async (t) => {
+  for (const [end, away] of [[VARROCK, [3281, 3406, 0]], [VARROCK, FORTIS.at], [VARROCK, [3281, 3412, 1]], [FORTIS, [1701, 3136, 0]]]) {
+    const f = visitor(t, end);
+    await answer(f, YES);
+    f.player.moveTo(new h.core.Location(...away));
+    h.ticks(f, 2);
+    await h.continueLine(f);
+    for (let i = 0; i < 8; i++) { h.tick(f); assert.deepEqual(where(f), away); }
+    assert.equal(flag(f, "minimap_state"), 0);
+  }
+});
+
 test("dying while his last line is up ends the trip", async (t) => {
   const f = visitor(t, VARROCK);
   await answer(f, YES);

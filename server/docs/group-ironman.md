@@ -53,14 +53,14 @@ A formed Hardcore group has a life per member it was formed with. A member's dan
 costs one (`groupDangerous` on `player:died`; [ironman.md](../../docs/ironman.md)); so does a death in an activity that is safe for others but not for Hardcore groups
 (`hardcoreUnsafeAreas`: matched by the plugin that owns the area died in, which `player:died` carries), and a member leaving or being
 removed. The members online are told. At none the group is a ranked Group Ironman group, its
-members Group Ironmen. Nightmare Zone counts. The Camelot training room (Knight Waves) and the PvM
-Arena don't exist here; Lunar Diplomacy's Dream World, safe for a Hardcore Ironman, answers for itself that it
+members Group Ironmen. Nightmare Zone counts, and so does the Camelot training room ([Knight Waves](../../docs/knight-waves.md)). The PvM
+Arena doesn't exist here; Lunar Diplomacy's Dream World, safe for a Hardcore Ironman, answers for itself that it
 costs a group a life (`player:death-dangerous`).
 
 The Ring of Life's effect, and the Defence and max capes', works for a Hardcore Group Ironman in
 the minigames the update of 2 March 2022 lists, where teleports are otherwise refused: the Fight
-Caves, the Inferno, the Mage Training Arena, Nightmare Zone and Pest Control (`ringOfLifeAreas`;
-RingOfLife asks `ring-of-life:can-escape`). Its Knight Waves and quest replays don't exist here.
+Caves, the Inferno, Knight Waves, the Mage Training Arena, Nightmare Zone and Pest Control (`ringOfLifeAreas`;
+RingOfLife asks `ring-of-life:can-escape`). Its quest replays don't exist here.
 The escape only overrides the place: a busy or held player isn't saved (`TeleportHandler.playerReqs`,
 checkReqs without the destination).
 
@@ -286,8 +286,7 @@ the player's own prestige and weekly limit. `::gim form [noprestige]` forms it (
 - A Ranked leaver's items in a costume room (none here).
 - The storage locking 10 minutes before an update.
 - The handegg's line: there is no handegg to throw here.
-- The Camelot training room (Knight Waves) and the PvM Arena as unsafe for Hardcore groups: neither
-  exists here.
+- The PvM Arena as unsafe for Hardcore groups: it doesn't exist here.
 
 Tests: `server/tests/group-ironman.test.cjs`; the GIM frame in `server/tests/chat-channel.test.cjs`; the
 house's Group options in `server/tests/teleport-tablet-destinations.test.cjs` and

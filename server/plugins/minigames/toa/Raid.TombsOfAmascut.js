@@ -45,13 +45,16 @@ function passBarrier(event) {
   return true;
 }
 
-/** Puzzle-room exits into the boss, and Wardens P1 into P3. The Nexus handles its own. */
+/**
+ * Puzzle-room exits into the boss. The Nexus handles its own, and the Wardens' first room has none: the fight itself
+ * moves the party on (toFinalPhase). A second click on the Nexus door during its fade arrives here as that room's.
+ */
 function useEntry(event) {
   const room = raidRoom(event.player);
   if (!room) return followParty(event.player);
   if (room.key === "MAIN_HALL") return false;
   if (!room.def.next) return false;
-  if (room.def.bounds && !room.isCompleted() && room.key !== "WARDENS_P1") {
+  if (room.def.bounds && !room.isCompleted()) {
     Shared.statement(event.player, "You can't proceed until the challenge is complete.");
     return true;
   }

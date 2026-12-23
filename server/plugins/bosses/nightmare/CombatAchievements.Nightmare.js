@@ -19,8 +19,9 @@
  * - Can't Wake Up: five kills in one dream; leaving it any way, death and logout among them, ends the dream.
  *
  * Both team tasks and Perfect Phosani's Nightmare say who lost them, once a fight ("You have failed <task>: <reason>",
- * 552-555 and 1156). No recording has the line for her flowers, her surge or an uncured parasite, so those reasons are
- * ours, and "got infected." is only recorded for Phosani's. None has a line for the other tasks, so none is sent.
+ * 552-555 and 1156). The team's lines name the player, Phosani's say "You". No recording has the line for her flowers,
+ * her surge or an uncured parasite, so those reasons are ours, and "got infected." is only recorded for Phosani's. None
+ * has a line for the other tasks, so none is sent.
  */
 const Common = require("./Common.Nightmare");
 
@@ -75,7 +76,8 @@ function failTeam(fight, task, player, what, delay = 0) {
 }
 
 /**
- * Something the perfect tasks forbid happened to `player`: `what` follows their name in the failure line. A player who
+ * Something the perfect tasks forbid happened to `player`: `what` follows their name in the team's failure line, and
+ * "You" in Phosani's. A player who
  * is dying lies in the dream until they wake by the Pool, and takes no more damage there.
  */
 function imperfect(fight, player, what) {
@@ -87,7 +89,7 @@ function imperfect(fight, player, what) {
   const state = stateOf(fight, player);
   if (state.imperfect) return;
   state.imperfect = true;
-  Common.api.emitCustomEvent("combat-achievements:failed", { player, task: PERFECT_PHOSANI, reason: `${player.getDisplayName()} ${what}` });
+  Common.api.emitCustomEvent("combat-achievements:failed", { player, task: PERFECT_PHOSANI, reason: `You ${what}` });
 }
 
 /** Her own attack went at a player whose prayer does not stop its style. */

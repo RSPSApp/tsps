@@ -142,7 +142,7 @@ All 24 tasks of the two bosses can be earned. The rules are the cache's descript
 | Explosion! | The same player's hits kill two husks on one tick; it completes there, not at the kill. Phosani's husks don't count. | capture (1875 14640); Wiki |
 | Can't Wake Up | Five kills of Phosani's in one dream; leaving it in any way starts the count over. | cache |
 
-Perfect Nightmare and A Long Trip tell everyone in the dream who lost them, once a fight: "You have failed A Long Trip: Name was the first to lose a prayer point." (the tick after the point goes), "You have failed Perfect Nightmare: Name got hit by a magic attack off prayer." (or "ranged"; "got hit by a rift.", "got hit by standing under the Nightmare."), as captured. Perfect Phosani's Nightmare says it to its player in the same words, once a fight ("Name got infected."): 554 has a ranged attack off prayer at 15721 and no second line as spores infect at 15859.
+Perfect Nightmare and A Long Trip tell everyone in the dream who lost them, once a fight: "You have failed A Long Trip: Name was the first to lose a prayer point." (the tick after the point goes), "You have failed Perfect Nightmare: Name got hit by a magic attack off prayer." (or "ranged"; "got hit by a rift.", "got hit by standing under the Nightmare."), as captured. Perfect Phosani's Nightmare tells its player in the second person, once a fight ("You got infected.", "You got hit by a rift."): 554 has a ranged attack off prayer at 15721 and no second line as spores infect at 15859.
 
 The captures are Leagues V and VI worlds.
 

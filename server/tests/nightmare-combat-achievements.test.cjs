@@ -490,7 +490,7 @@ for (const [style, right] of [["magic", "PROTECT_FROM_MAGIC"], ["ranged", "PROTE
     if (style === "melee") standBeside(scene, client);
     attack(t, scene, style, client, 0);
     assert.equal(client.player.getHitpoints(), 99);
-    assert.deepEqual(failures(client, "Perfect Phosani's Nightmare"), [`${client.player.getDisplayName()} got hit by a ${style} attack off prayer.`]);
+    assert.deepEqual(failures(client, "Perfect Phosani's Nightmare"), [`You got hit by a ${style} attack off prayer.`]);
     kill(scene);
     assert.equal(has(client, "Perfect Phosani's Nightmare"), false);
     again(scene);
@@ -650,7 +650,7 @@ for (const [what, { reason, act }] of Object.entries(FORBIDDEN)) {
     act(t, scene, client);
     t.mock.restoreAll();
     const line = failures(client, "Perfect Phosani's Nightmare");
-    assert.deepEqual(line, [`${client.player.getDisplayName()} ${reason}`]);
+    assert.deepEqual(line, [`You ${reason}`]);
     assert.deepEqual(failures(client, "Perfect Nightmare"), [], "The Nightmare's own task is not hers to lose");
     // Out of the flowers: a hit from among the wrong ones heals her.
     scene.until(() => !scene.fight.flowers, () => heal(client));

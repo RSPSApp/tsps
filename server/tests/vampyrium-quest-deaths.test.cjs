@@ -1,0 +1,95 @@
+// Run after `yarn build`: node --test tests/vampyrium-quest-deaths.test.cjs
+//
+// Deaths in Vampyrium during The Blood Moon Rises (rsprox 239/4288; Wiki: The Blood Moon Rises, "Supplies and death
+// mechanics"). Real death task, quest plugin, player, cache and map. No client ran.
+const assert = require("node:assert/strict");
+const { after, before, test } = require("node:test");
+const h = require("./quest-capture-harness.cjs");
+
+const Q = "quest.the_blood_moon_rises.";
+const GROUP = "2633,7827,0", HALL = "3168,7837,1";
+const at = (f) => { const l = f.player.getLocation(); return [l.getX(), l.getY(), l.getZ()].join(); };
+const died = [];
+
+before(async () => {
+  h.key = "the_blood_moon_rises";
+  await h.setup([[2322, 7370], [2600, 7850], [2633, 7827], [2527, 7838], [2710, 7840], [3168, 7837], [3168, 7857], [2975, 7687], [3222, 3218]], { definitions: true });
+  const { PM } = h;
+  const emit = PM.emitCustomEvent.bind(PM);
+  PM.emitCustomEvent = (key, event) => { if (key === "player:died") died.push(event); return emit(key, event); };
+});
+after(() => h.teardown());
+
+/** A player with a few items in the pack and one worn. */
+function actor(t, tile, stage, attributes = {}) {
+  const { ItemIdentifiers: I, Item, Equipment } = h.core;
+  const f = h.actor(t, { at: tile, stage, attributes, items: [I.RUNE_PLATEBODY, I.SHARK, I.SHARK, I.DRAGON_DAGGER, I.ABYSSAL_WHIP] });
+  f.player.getEquipment().setItem(Equipment.HEAD_SLOT, new Item(I.RUNE_FULL_HELM, 1));
+  h.ticks(f, 3);
+  return f;
+}
+const held = (f) => [f.player.getInventory(), f.player.getEquipment()].map((c) => c.getItems().map((i) => i.getId()).join());
+function die(f) {
+  died.length = 0;
+  f.player.setHitpoints(0);
+  f.player.appendDeath();
+  const from = f.tick;
+  h.ticks(f, 8);
+  return f.messages.filter((m) => m.tick >= from && /dead|grave/i.test(m.text)).map((m) => m.text);
+}
+
+test("a death in the quest's Vampyrium keeps every item, wakes at the checkpoint and counts for a Hardcore", async (t) => {
+  for (const [name, tile, stage, attributes, checkpoint] of [
+    ["the castle", [2330, 7365, 0], 40, { [`${Q}castle-room`]: 1, [`${Q}castle-floor`]: 1, [`${Q}castle-native-stage`]: 76 }, "2322,7370,0"],
+    ["the hunt", [2600, 7850, 0], 45, { [`${Q}blood-hunt`]: { nativeStage: 86 } }, GROUP],
+    ["the palace hall", [3168, 7850, 1], 70, { [`${Q}siege-defence`]: { phase: "breach", integrity: 0 } }, HALL],
+    ["the bridge", [2975, 7687, 0], 70, { [`${Q}siege-defence`]: { phase: "bridge", integrity: 80, shots: 1 } }, "3168,7859,1"],
+  ]) {
+    const f = actor(t, tile, stage, attributes);
+    const before = held(f);
+    assert.deepEqual(die(f), ["Oh dear, you are dead!"], name);
+    assert.equal(at(f), checkpoint, name);
+    assert.deepEqual(held(f), before, `${name}: the items`);
+    assert.equal(h.stage(f), stage, name);
+    assert.deepEqual(died.map((d) => [d.itemsLost, d.dangerous]), [[false, true]], name);
+  }
+});
+
+test("a death in the first fight ends it", async (t) => {
+  const f = actor(t, [2633, 7827, 0], 50, { [`${Q}blood-hunt`]: { nativeStage: 88, drawbridgeRepaired: true } });
+  h.PM.emitCustomEvent("npc-dialogue:action", { player: f.player, stepId: "sw9z49" });
+  h.ticks(f, 1);
+  const boss = f.player.getAttribute(`${Q}first-blood-area`);
+  assert.ok(boss, "the fight is on");
+  const before = held(f);
+  die(f);
+  assert.equal(at(f), GROUP);
+  assert.deepEqual(held(f), before);
+  assert.ok(!f.player.getAttribute(`${Q}first-blood-area`));
+  assert.equal(f.player.getAttribute(`${Q}blood-hunt`).nativeStage, 86);
+});
+
+test("a death to Lowerniel in the hall lets the player start the fight again", async (t) => {
+  const f = actor(t, [3168, 7840, 1], 70, { [`${Q}siege-defence`]: { phase: "breach", integrity: 0 } });
+  h.PM.emitPlayerLogin({ player: f.player, username: f.player.getUsername() });
+  for (let round = 0; round < 2; round++) {
+    await h.clickObject(f, h.core.ObjectIdentifiers.BARRICADE_61, [3167, 7844]);
+    const area = f.player.getAttribute(`${Q}siege-drakan-area`);
+    assert.ok(area && area.isDestroyed() !== true, `round ${round}: the fight is on`);
+    die(f);
+    assert.equal(at(f), HALL);
+    assert.ok(!f.player.getAttribute(`${Q}siege-drakan-area`));
+  }
+});
+
+test("elsewhere, after the quest and to another player, a death is an ordinary one", async (t) => {
+  for (const [tile, stage] of [[[3222, 3218, 0], 45], [[2600, 7850, 0], 110]]) {
+    const f = actor(t, tile, stage);
+    die(f);
+    assert.equal(died[0].itemsLost, true);
+    assert.equal(at(f).split(",")[1] < 4000, true);
+  }
+  const f = actor(t, [2600, 7850, 0], 45, { [`${Q}blood-hunt`]: { nativeStage: 86 } });
+  const killer = actor(t, [2601, 7850, 0], 45);
+  assert.equal(h.PM.emitShouldDropItemsOnDeath(f.player, killer.player), null);
+});

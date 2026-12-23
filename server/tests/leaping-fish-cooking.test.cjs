@@ -164,8 +164,8 @@ test("the fish on the knife works too; a second use in the same tick cuts nothin
 
 test("other knives and items are left to other handlers, and free-to-play worlds cut nothing", (t) => {
   const { tasks } = withTasks(t);
-  const p = player(t, 99, [[I.KNIFE, 1], [I.LEAPING_TROUT, 1], [I.RAW_TROUT, 1]]);
-  assert.equal(useKnife(p, I.RAW_TROUT).handled, false);
+  const p = player(t, 99, [[I.KNIFE, 1], [I.LEAPING_TROUT, 1], [I.TROUT, 1]]);
+  assert.equal(useKnife(p, I.TROUT).handled, false);
   assert.equal(useKnife(p, I.LEAPING_TROUT, I.FEATHER).handled, false);
   assert.equal(itemOnItem.find(({ handler }) => handler.name === "cut")?.filter?.noted, false, "noted fish are not cut");
   t.mock.method(core.WorldDefinition, "isMembersWorld", () => false);

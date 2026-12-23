@@ -1,4 +1,0 @@
-{
-  "item": "Quests/Jungle Potion",
-  "note": "2026-12-22, branch fix/jungle-potion-chat-rsprox-parity: Trufitus's and the player's lines carry live's chat animations (five rsprox.com recordings, revisions 242 and 243; docs/quests/jungle-potion/README.md, server/tests/jungle-potion-chat.test.cjs). Lines without a public recording keep the default. No status change."
-}

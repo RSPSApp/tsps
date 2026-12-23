@@ -1,7 +1,0 @@
-{
-  "item": "Quests/Lost City",
-  "note": "2026-12-23, branch fix/lost-city-shamus-rsprox-parity: \"The leprechaun magically disappears.\" is shown again, in live's message box; no talk with Shamus showed it. He leaves when the box is continued, and stays for the rest of his 100 ticks if it is closed another way (rsprox.com 577cff7c3c554709a8a85bb1017992dc t2085-2088, f4478f73c7bc4581a3e045833ec148e6 t175-182, f5656a49c93243aba1c8e26152dd664a t379, normal worlds). Verified by server/tests/lost-city-shamus.test.cjs. All task statuses remain done.",
-  "implementedIn": [
-    "server/tests/lost-city-shamus.test.cjs"
-  ]
-}

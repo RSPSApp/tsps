@@ -5,7 +5,8 @@
  * XP are the Wiki's (plugins/skills/data/cooking.json); the menus, lines and timing are from rsprox
  * captures (recordings 75, 564, 1858); no capture shows the chocolate cake, which takes the toppings'
  * timing and Lost City's line. Mixing raw swamp paste, skewering meat on an iron spit and wrapping an
- * oomlie are one per use with no menu (rev 243 recordings, docs/cooking.md). None of these steps
+ * oomlie are one per use with no menu (rev 243 recordings, docs/cooking.md), as is putting spice, which is kept, on
+ * a bowl of chopped tomato or minced meat (Wiki: Spicy tomato, Spicy minced meat). None of these steps
  * plays an animation or sound.
  */
 const { scheduledTicks } = require("../SkillActions");
@@ -27,8 +28,9 @@ const NO_SPACE_FOR_DOUGH_MESSAGE = "You don't have enough inventory space to mak
 /** Half made bowls. The cache gameval of the chocolate one is shared, so these stay numeric. */
 const BOWL_HALVES = [9559, 9561, 9558, 9563];
 
+/** Whether every ingredient is carried; one with a count of 0 (the spice on a bowl) is used but kept. */
 function hasIngredients(inventory, recipe) {
-  return recipe.ingredients.every(({ id, count }) => inventory.getAmount(id) >= count);
+  return recipe.ingredients.every(({ id, count }) => inventory.getAmount(id) >= Math.max(1, count));
 }
 
 /**
@@ -119,6 +121,7 @@ function makeOne(player, recipe, preferredSlot = -1, usedId = -1) {
     productSlot = clicked ? preferredSlot : inventory.getSlotForItemId(recipe.productSlotId);
   }
   for (const { id, count } of recipe.ingredients) {
+    if (count <= 0) continue;
     if (productSlot >= 0 && id === recipe.productSlotId) {
       inventory.deleteAtSlot(productSlot, 1);
       if (count > 1) inventory.deleteNumber(id, count - 1);

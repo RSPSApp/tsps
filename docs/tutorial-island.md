@@ -70,7 +70,7 @@ An item and the step it completes arrive together, on the instructor's line that
 - The "gives you" lines are item boxes: `objectbox` for one item, `objectbox_double` (11) for two. The net has no box.
 - The Wiki transcripts write the step text as message lines ("InventoryThis is your inventory…"). Those lines are skipped, since the step text already shows it.
 
-**Lost tools:** the net, the axe and tinderbox, and the pickaxe are only handed out once in the transcripts. Talking to their instructor again while on that step gives back what's missing. This is ours; the recording doesn't show it. The chef's flour and water, the hammer, the combat gear and the runes already have "lost it" branches in the transcripts.
+**Lost tools:** the net, the axe and tinderbox, and the pickaxe are only handed out once in the transcripts. Talking to their instructor again while on that step gives back what's missing. This is ours; the recording doesn't show it. The chef's flour and water, the hammer, the combat gear and the runes already have "lost it" branches in the transcripts. The chef's branch also covers dough lost before it is baked: he hands over flour and water again, since the range sends the player to him.
 
 ## The island's own skilling (captured)
 

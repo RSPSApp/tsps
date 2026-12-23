@@ -3,6 +3,8 @@
 //  - Osmumten's fang (or), Elidinis' ward (or) and the Masori assembler give their kit back on Dismantle and in a PvP
 //    death (Wiki: each item's page, "Changes", 25 March 2026), the assembler with a needle (Wiki: Masori crafting kit);
 //  - Sanguine Torva "can be reverted anytime. However, the blood runes will not be returned" (Wiki: Sanguine torva);
+//  - the Masori kit goes on an Assembler max cape too, with its hood (Wiki: Masori assembler max cape);
+//  - the infernal axe and harpoon, with or without a kit, turn into coins from level 20 Wilderness (Wiki: their pages);
 //  - the poisoned, locked, uncharged and restyled forms of an ornamented item give the kit back as the first form does.
 const assert = require("node:assert/strict");
 const { before, after, test } = require("node:test");
@@ -12,12 +14,14 @@ const { kits } = require("../plugins/items/data/ornament-kits.json");
 const TOWN = [3222, 3230];
 const WILDERNESS = [3160, 3544]; // level 4
 const DEEP_WILDERNESS = [3100, 3750]; // level 29
+const LEVEL_19 = [3100, 3671];
+const LEVEL_20 = [3100, 3672];
 const NOBODY = { killer: null };
 const NEEDLE_TO_REMOVE = "A needle is required to remove this crafting kit.";
 const NEEDLE_TO_ATTACH = "A needle is required to work with this crafting kit.";
 
 let core, I;
-before(async () => { ({ core } = await World.start([TOWN, WILDERNESS, DEEP_WILDERNESS])); I = core.ItemIdentifiers; });
+before(async () => { ({ core } = await World.start([TOWN, WILDERNESS, DEEP_WILDERNESS, LEVEL_20])); I = core.ItemIdentifiers; });
 after(() => World.stop());
 
 const nameOf = (id) => `${core.CacheDefinitions.getItem(id).name}#${id}`;
@@ -256,7 +260,92 @@ test("a raid gives no second Masori kit to a player with the assembler (Wiki: Ma
   const Loot = require("../plugins/minigames/toa/Loot.TombsOfAmascut");
   for (const [id, expected] of [[I.AVAS_ASSEMBLER, true], [I.MASORI_CRAFTING_KIT, false], [I.MASORI_ASSEMBLER, false], [I.MASORI_ASSEMBLER_BROKEN_, false]]) {
     const it = player(t, TOWN, id);
-    Loot.rollRaidLoot({ players: [it], raidLevel: 350, totalDeaths: 0, lootPoints: () => 0, pathLevels: [0, 0, 0, 0], settings: { isActive: () => false } });
+    Loot.rollRaidLoot({ players: [it], raidLevel: 350, totalDeaths: 0, lootPoints: () => 1500, pathLevels: [0, 0, 0, 0], settings: { isActive: () => false } });
     assert.equal(Loot.lootOf(it).some((entry) => entry.id === I.MASORI_CRAFTING_KIT), expected, nameOf(id));
+  }
+});
+test("a raid gives the Masori kit from 1,500 points on (Wiki: Masori crafting kit)", (t) => {
+  const Loot = require("../plugins/minigames/toa/Loot.TombsOfAmascut");
+  for (const [points, expected] of [[1499, false], [1500, true]]) {
+    const it = player(t, TOWN);
+    Loot.rollRaidLoot({ players: [it], raidLevel: 350, totalDeaths: 0, lootPoints: () => points, pathLevels: [0, 0, 0, 0], settings: { isActive: () => false } });
+    assert.equal(Loot.lootOf(it).some((entry) => entry.id === I.MASORI_CRAFTING_KIT), expected, String(points));
+  }
+});
+
+test("the Masori kit turns an Assembler max cape and its hood into the Masori pair, with a needle and the hood", async (t) => {
+  const [kit, cape, hood] = [I.MASORI_CRAFTING_KIT, I.ASSEMBLER_MAX_CAPE, I.ASSEMBLER_MAX_HOOD];
+  for (const [from, to] of [[kit, cape], [cape, kit]]) {
+    const it = player(t, TOWN, kit, cape, hood);
+    await use(it, from, to);
+    assert.equal(it.boxes.at(-1), NEEDLE_TO_ATTACH);
+    assert.deepEqual(held(it), names([kit, cape, hood]));
+    it.getInventory().deleteNumber(hood, 1);
+    give(it, I.COSTUME_NEEDLE);
+    await use(it, from, to);
+    assert.equal(it.messages.at(-1), "You need your max cape hood to be able to combine those.");
+    assert.deepEqual(held(it), names([kit, cape, I.COSTUME_NEEDLE]));
+    give(it, hood);
+    await use(it, from, to);
+    assert.match(it.boxes.at(-1), /^You carefully thread the pieces of crocodile skin into the assembler/);
+    assert.deepEqual(held(it), names([I.MASORI_ASSEMBLER_MAX_CAPE, I.MASORI_ASSEMBLER_MAX_HOOD, I.COSTUME_NEEDLE]));
+  }
+});
+
+test("a preset cape, hood or kit makes no Masori max cape, and a locked cape takes no kit", async (t) => {
+  const [kit, cape, hood] = [I.MASORI_CRAFTING_KIT, I.ASSEMBLER_MAX_CAPE, I.ASSEMBLER_MAX_HOOD];
+  for (const preset of [kit, cape, hood]) {
+    const it = player(t, TOWN, I.NEEDLE);
+    for (const id of [kit, cape, hood]) it.getInventory().addItem(new core.Item(id, 1, id === preset ? { [core.Item.PRESET_META]: true } : null));
+    await use(it, kit, cape);
+    assert.deepEqual(held(it), names([I.NEEDLE, kit, cape, hood]), nameOf(preset));
+  }
+  const it = player(t, TOWN, I.NEEDLE, kit, I.ASSEMBLER_MAX_CAPE_L_, hood);
+  await use(it, kit, I.ASSEMBLER_MAX_CAPE_L_);
+  assert.deepEqual(held(it), names([I.NEEDLE, kit, I.ASSEMBLER_MAX_CAPE_L_, hood]));
+});
+
+test("locked Void with its kit stays whole in a death to nobody, worn when it was worn, as the plain one does", async (t) => {
+  for (const id of [I.VOID_KNIGHT_TOP_L_OR_, I.VOID_KNIGHT_TOP_L_]) {
+    for (const tile of [TOWN, WILDERNESS, DEEP_WILDERNESS]) {
+      const carried = die(t, tile, [id], NOBODY);
+      assert.deepEqual([carried.held, carried.worn, carried.grave], [names([id]), [], []], nameOf(id));
+      const worn = die(t, tile, [id], { ...NOBODY, worn: true });
+      assert.deepEqual([worn.held, worn.worn, worn.grave], [[], names([id]), []], nameOf(id));
+    }
+    for (const wilderness of [false, true]) assert.deepEqual(await screen(t, [id], { playerKill: false, wilderness }), { [nameOf(id)]: "kept" });
+  }
+});
+
+test("the infernal axe and harpoon turn into coins for the killer from level 20 Wilderness on, and the pickaxe does not", async (t) => {
+  const axes = [I.INFERNAL_AXE, I.INFERNAL_AXE_UNCHARGED_];
+  const harpoons = [I.INFERNAL_HARPOON, I.INFERNAL_HARPOON_UNCHARGED_];
+  const pickaxes = [I.INFERNAL_PICKAXE, I.INFERNAL_PICKAXE_UNCHARGED_];
+  for (const [ids, coins] of [[axes, 11_976], [harpoons, 11_000], [pickaxes, 0]]) {
+    for (const id of ids) {
+      const low = die(t, LEVEL_19, [id]);
+      assert.deepEqual([[...low.held, ...low.grave], low.loot, low.coins], [names([id]), [], 0], nameOf(id));
+      const deep = die(t, LEVEL_20, [id]);
+      const left = coins > 0 ? [] : names([id]);
+      assert.deepEqual([[...deep.held, ...deep.grave], deep.loot, deep.coins], [left, [], coins], nameOf(id));
+      assert.equal((await screen(t, [id]))[nameOf(id)] === "lost", coins > 0, nameOf(id));
+      assert.notEqual((await screen(t, [id], { wilderness: false }))[nameOf(id)], "lost", nameOf(id));
+    }
+  }
+  const alone = die(t, LEVEL_20, [...axes, ...harpoons], NOBODY);
+  assert.deepEqual([[...alone.held, ...alone.grave].sort(), alone.coins], [names([...axes, ...harpoons]), 0]);
+  const preset = die(t, LEVEL_20, [I.INFERNAL_AXE], { meta: { [core.Item.PRESET_META]: true, [core.Item.UNTRADEABLE_META]: true } });
+  assert.deepEqual([preset.loot, preset.coins], [[], 0]);
+});
+
+test("an infernal tool with a Trailblazer kit gives the killer the kit, and from level 20 the plain tool's coins", async (t) => {
+  const kit = names([I.TRAILBLAZER_TOOL_ORNAMENT_KIT]);
+  for (const { base, result } of kits.filter((entry) => entry.kit === I.TRAILBLAZER_TOOL_ORNAMENT_KIT && /^Infernal/.test(core.CacheDefinitions.getItem(entry.base).name))) {
+    const coins = { [I.INFERNAL_AXE]: 11_976, [I.INFERNAL_AXE_UNCHARGED_]: 11_976, [I.INFERNAL_HARPOON]: 11_000, [I.INFERNAL_HARPOON_UNCHARGED_]: 11_000 }[base] ?? 0;
+    const low = die(t, LEVEL_19, [result]);
+    assert.deepEqual([[...low.held, ...low.grave], low.loot, low.coins], [names([base]), kit, 0], nameOf(result));
+    const deep = die(t, LEVEL_20, [result]);
+    assert.deepEqual([[...deep.held, ...deep.grave], deep.loot, deep.coins], [coins > 0 ? [] : names([base]), kit, coins], nameOf(result));
+    assert.equal((await screen(t, [result]))[nameOf(result)] === "lost", coins > 0, nameOf(result));
   }
 });

@@ -226,7 +226,7 @@ function player(level = 99, current = 99) {
     getWorld: () => null,
   };
   p.manager = new DialogueManager(p);
-  return p;
+  return require('./side-tabs-stand-in.cjs')(p);
 }
 
 /** The meeting with Katlo plays in a copy of Cam Torum whose corner is 1392,9472. */

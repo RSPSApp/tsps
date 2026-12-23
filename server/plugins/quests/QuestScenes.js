@@ -31,6 +31,12 @@
  * `size` and no `fill` or `layout`. A logout or a server stop inside a scene comes back to `exit`: a factory given
  * `recoveryAttribute` saves the exit while the scene plays and restores it at login. A death inside it leaves its grave at
  * `exit`, and the player respawns as after any death.
+ *
+ * A cutscene (`controls(player, true, true)`) closes the side tabs, as nearly every recorded one does, so nothing is dropped
+ * or used in it: a scene that does not close them itself gets them back with its controls. What lands on the floor while a
+ * scene holds the player (a reward a full pack has no room for) could not be picked up, so it comes out with them. Anything
+ * they could have picked up goes with the scene, as with live's instances (OSRS Wiki, Dream Mentor), and so do the scene's
+ * own floor items, named with `prop`.
  */
 const FADE_UID = (161 << 16) | 1;
 const FADE_INTERFACE = 174;
@@ -119,6 +125,13 @@ function standsIn(area, player) {
   // A test's stub area has no boundaries.
   return area?.getBoundaries?.()?.some((boundary) => boundary.inside(at)) ?? true;
 }
+
+/** Players whose side tabs a scene has closed: true when `controls` closed them and gives them back itself. */
+const closedTabs = new WeakMap();
+/** When a scene's `controls` last held a player: { from, until }, `until` null while they do. */
+const heldTicks = new WeakMap();
+/** Floor items that are a scene's own. */
+const floorProps = new WeakSet();
 
 function createQuestScenes(api, { onEnd, recoveryAttribute } = {}) {
   init(api.core);
@@ -325,14 +338,69 @@ function createQuestScenes(api, { onEnd, recoveryAttribute } = {}) {
 
   /** Movement and the minimap; `cutscene` also sets cutscene_status and stops attacks on the player. */
   function controls(player, active, cutscene = false) {
+    noteHeld(player, active);
+    if (active && cutscene && !closedTabs.has(player)) {
+      hideSideTabs(player);
+      closedTabs.set(player, true);
+    } else if (!active && closedTabs.get(player) === true) {
+      restoreTabs(player);
+    }
     player.getMovementQueue().reset().setBlockMovement(active);
     player.setUntargetable(active && cutscene);
     player.getPacketSender().sendVarbit(MINIMAP_STATE_VARBIT, active ? MINIMAP_OFF : 0);
     if (cutscene || !active) cinematicState(player, active && cutscene);
   }
 
-  const hideTabs = hideSideTabs;
-  const restoreTabs = restoreSideTabs;
+  /** For a scene that closes and reopens the side tabs at its own ticks; `controls` then leaves them to it. */
+  function hideTabs(player) {
+    if (!closedTabs.has(player)) hideSideTabs(player);
+    closedTabs.set(player, false);
+  }
+
+  function restoreTabs(player) {
+    closedTabs.delete(player);
+    restoreSideTabs(player);
+  }
+
+  const cycle = () => api.core.World?.getProcessCycle?.() ?? 0;
+
+  function noteHeld(player, active) {
+    const held = heldTicks.get(player);
+    if (!active) {
+      if (held && held.until === null) held.until = cycle();
+    } else if (held && (held.until === null || cycle() - held.until <= 1)) {
+      held.until = null;
+    } else {
+      heldTicks.set(player, { from: cycle(), until: null });
+    }
+  }
+
+  /** A floor item that belongs to the scene (a thrown weapon, a victim's bones): it goes with the scene. */
+  function prop(groundItem) {
+    if (groundItem) floorProps.add(groundItem);
+    return groundItem;
+  }
+
+  /**
+   * The owner's items on the floor of `area`, which is about to go, that landed while the scene held them. They go to the
+   * scene's exit (the tile they lie on, for a scene on the real map's tiles), then to the player's feet once the scene
+   * has put them where it leaves them.
+   */
+  function keepHeldItems(scene, area) {
+    const player = scene.owner;
+    const manager = api.core.ItemOnGroundManager;
+    const held = heldTicks.get(player);
+    if (!area || !held || !manager?.ownedBy || (held.until !== null && cycle() - held.until > 1)) return;
+    // `createdTick` counts from the tick before for a stack this tick's floor pass has not aged yet.
+    let kept = manager.ownedBy(player.getUsername()).filter((item) => item.getPrivateArea() === area && !item.isStaticSpawn()
+      && item.getEnabledOps() !== 0 && !floorProps.has(item) && manager.getTiming(item).createdTick >= held.from - 1);
+    if (!kept.length) return;
+    kept = kept.map((item) => manager.relocate(item, scene.exit ? new Location(...scene.exit) : item.getPosition().clone(), null));
+    TaskManager.submit(new CountdownTask({}, 1, () => {
+      if (player.isRegistered?.() === false || player.getPrivateArea?.()) return;
+      for (const item of kept) if (!item.isPendingRemoval()) manager.relocate(item, player.getLocation().clone(), null);
+    }));
+  }
 
   /** An empty chatbox the player cannot continue: the capture's held moments. */
   function hold(player) {
@@ -390,6 +458,7 @@ function createQuestScenes(api, { onEnd, recoveryAttribute } = {}) {
     for (const npc of scene.actors.splice(0)) if (npc?.isRegistered?.()) api.removeNpc(npc);
     scene.locs.length = 0;
     const copy = newCopy(player, bounds ?? old.bounds, instance);
+    keepHeldItems(scene, old);
     // Set first, so leaving the old copy is not the scene's end (postLeave checks scene.area).
     scene.area = copy;
     if (player.getArea?.() === old) old.leave(player, false);
@@ -443,6 +512,7 @@ function createQuestScenes(api, { onEnd, recoveryAttribute } = {}) {
     const scene = scenes.get(player);
     if (!scene) return;
     scene.rules?.beforeEnd?.(player, scene);
+    keepHeldItems(scene, scene.area ?? scene.leftArea);
     const copy = instanceOf(scene);
     // Out of a copy before it goes: a logout is saved at the exit, otherwise the player stands on
     // the real tile their copy's tile stands for (a caller's own move comes after this).
@@ -465,6 +535,7 @@ function createQuestScenes(api, { onEnd, recoveryAttribute } = {}) {
       copy.destroy();
       if (!logout && from && copy.contains(player.getLocation())) player.moveTo(from);
     }
+    if (logout) closedTabs.delete(player);
     if (release || logout) {
       controls(player, false);
       player.getPacketSender().sendCameraReset();
@@ -501,7 +572,7 @@ function createQuestScenes(api, { onEnd, recoveryAttribute } = {}) {
 
   return {
     CAMERA_RATES, later, cancel, fade, closeFade, controls, hold, face, camera, open, swap, get, actor, removeActor, loc, end,
-    chatOpen, place, walk, toSource, tileFor, hideTabs, restoreTabs,
+    chatOpen, place, walk, toSource, tileFor, hideTabs, restoreTabs, prop,
   };
 }
 

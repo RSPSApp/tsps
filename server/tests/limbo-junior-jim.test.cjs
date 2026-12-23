@@ -1,12 +1,13 @@
 // Run after `yarn build`: node --test tests/limbo-junior-jim.test.cjs
-// Junior Jim on Limbo (rsprox 235/03863 tick 177, Wiki: Limbo): his own talk there and his trip to The Pandemonium. Real clicks.
+// Limbo: Junior Jim's own talk there and his trip to The Pandemonium by real clicks, and the island's animals where
+// recordings have them (docs/npc-spawns.md, Limbo).
 const assert = require("node:assert/strict");
 const { test, before, after } = require("node:test");
 const h = require("./quest-capture-harness.cjs");
 const spawns = require("../data/definitions/npc-spawns.json");
 
 const LIMBO_JIM = 15238, DOCK_JIM = 14975;
-const LIMBO = [2018, 2666, 0], DOCK = [3069, 2987, 0];
+const LIMBO = [2018, 2667, 0], DOCK = [3069, 2987, 0];
 const SENT_TO_JIM = 24, CUP_GIVEN = 28;
 
 before(() => { h.key = "pandemonium"; return h.setup([[2018, 2666], [3069, 2987]], { definitions: true }); });
@@ -31,6 +32,20 @@ test("he stands on Limbo", () => {
   assert.deepEqual(rows.map(({ x, y, level }) => [x, y, level]), [LIMBO]);
   const { RegionManager, Location } = h.core;
   assert.equal(RegionManager.blocked(new Location(...LIMBO), null), false);
+});
+
+test("the duck and the three crabs reach every tile they were seen on, and the duck stays put", () => {
+  const near = (id) => spawns.filter((row) => row.id === id && row.x >= 2010 && row.x <= 2040 && row.y >= 2655 && row.y <= 2680);
+  const { RegionManager, Location } = h.core;
+  for (const row of [...near(1553), ...near(7473)]) assert.equal(RegionManager.blocked(new Location(row.x, row.y, 0), null), false, `${row.x},${row.y}`);
+  assert.deepEqual(near(7473).map(({ x, y, direction, wanderRadius }) => [x, y, direction, wanderRadius]), [[2023, 2667, 1, 0]]);
+  assert.deepEqual(near(1839), []);
+  // [west, south, east, north] of each crab, rsprox 229/00699, 231/911270, 235/00944 and 235/03863.
+  const seen = [[2015, 2662, 2020, 2671], [2021, 2664, 2031, 2673], [2024, 2662, 2033, 2670]];
+  assert.deepEqual(near(1553).map(({ x, y, wanderRadius: r }, i) => {
+    const [x0, y0, x1, y1] = seen[i];
+    return x - r <= x0 && y - r <= y0 && x + r >= x1 && y + r >= y1;
+  }), [true, true, true]);
 });
 
 test("he takes the player to The Pandemonium, whatever their quest stage", async (t) => {

@@ -28,7 +28,7 @@ const FERRYMEN = {
   R43aKV: [7819, [3363, 3454, 1]], uKHOcG: [7819, [3363, 3454, 1]], "B-Y2iJ": [7819, [3723, 3784, 1]], vZONeo: [7819, [3723, 3784, 1]],
   // The Aranei scouts, as spawned: multi-NPCs who show once the player has saved a scout (`traveller`).
   NoSsq9: [15751, [2577, 7818, 0]], rU1Wmd: [15753, [2655, 7817, 0]], _SRIkO: [15753, [2655, 7817, 0]],
-  vjxSGn: [15238, [2018, 2666, 0]],
+  vjxSGn: [15238, [2018, 2667, 0]],
 };
 const steps = () => Object.keys(Common.data.steps);
 const found = new Map();

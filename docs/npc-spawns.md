@@ -528,9 +528,20 @@ The *Jury* (`kr_jury_dummy`, 4334) at 1815,4272 has `wanderRadius` 0. It is the 
 [this playthrough](https://youtu.be/CjuSY543Scc?t=304). With the default radius it walked the courtroom and took the remark with it.
 No recording of the trial was found (rsprox.net, 2026-12-21), so that it stands still is read from that video and from where it is placed.
 
-## Junior Jim on Limbo
+## Limbo
 
-`sailing_assistant_limbo` (15238) at 2018,2666 with `wanderRadius` 3. The Wiki's Limbo version of Junior Jim is pinned at 2018,2665.
-Live has him at 2015,2666 as a boat sails by (rsprox 235/03863 tick 177), and the Sailing beta at 2018,2668 and 2019,2668 under his id
-there, 14442 (231/911270 ticks 5391-5409). The spawn tile and the radius are read from these; no recording stays long enough to show how
-far he walks. The sync had skipped him as a quest stage, which he isn't: he is there for everyone.
+Junior Jim, the duck and three crabs. The recordings are rsprox 229/00699 (the Sailing alpha, ticks 0-294, the only one of a player on the
+island), 231/911270 (the beta, ticks 5388-5410), 235/00944 (live, ticks 1889-1890) and 235/03863 (live, ticks 177-181), the last three from
+boats sailing by. No recording shows a spawn tile or a radius as such: each row is the smallest box that covers where the NPC was seen.
+
+| NPC | Row | Recorded | Ours |
+| --- | --- | --- | --- |
+| Junior Jim, `sailing_assistant_limbo` (15238) | 2018,2667, `wanderRadius` 3 | live at 2015,2666; beta at 2018-2019,2668 (id 14442 there); alpha 2017-2019,2666-2668 over 44 steps (id 14240 there) | tile and radius |
+| Duck, `kw_duck_guy` (7473) | 2023,2667 facing south, `wanderRadius` 0 | there, facing south, in the alpha and the beta, without a step | nothing |
+| Crab, `crab_1` (1553) | 2017,2666, `wanderRadius` 5 | alpha and beta 2015-2020,2662-2671; live at 2015,2667-2668 | tile and radius |
+| Crab, `crab_1` (1553) | 2026,2669, `wanderRadius` 5 | alpha and beta 2021-2031,2664-2673; live at 2026,2670 | tile and radius |
+| Crab, `crab_1` (1553) | 2029,2666, `wanderRadius` 5 | alpha and beta 2024-2033,2662-2670 | tile and radius |
+
+The two live recordings each show one crab, for a tick or a few, so which of the three it was is read from its tile. The Wiki pins Jim's
+Limbo version at 2018,2665, inside his box. The sync had skipped him as a quest stage, which he isn't: he is there for everyone. The duck
+was the common one (1839), placed from the Wiki.

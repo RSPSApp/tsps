@@ -1,0 +1,8 @@
+{
+  "item": "Quests/The Blood Moon Rises",
+  "note": "2026-12-23, branch fix/aranei-scout-trips: after the quest, the Aranei scouts by Sangvesti (15752) and in Sotfa Forest (15754) take the player to each other and to Castle Drakan, by talk and by Follow, Sangvesti and Morytania. Follow's landing and timing are from a recording of revision 243; the ways back are the Wiki's, with our landings. The fight that unlocks them on live is not built. Verified by server/tests/aranei-scout-trips.test.cjs; documented in docs/aranei-scouts.md. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/world/data/ferries.json",
+    "server/plugins/world/ferries/Voyages.Ferries.js"
+  ]
+}

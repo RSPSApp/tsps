@@ -7,6 +7,8 @@
  * the entrance they came in by (Civitas illa Fortis: 1653, 3135). `deaths-office:exit`
  * { player, destination } lets a game mode answer with another tile before the portal opens, and
  * `deaths-office:left` { player, destination } follows once the portal has moved them.
+ * `deaths-office:outside` { player, tile } answers that destination to content with something to lay down for a player
+ * who is in the office, or logged out in there: the copy they are in goes with them.
  */
 const Common = require("./Common.DeathsOffice");
 const Instance = require("./Instance.DeathsOffice");
@@ -44,6 +46,10 @@ function destinationOf(player) {
   const query = { player, destination: exitOverride(player) ?? exitOf(player) };
   Common.api().emitCustomEvent("deaths-office:exit", query);
   return query.destination;
+}
+
+function outside(query) {
+  if (Instance.savedInOffice(query.player)) query.tile = destinationOf(query.player);
 }
 
 function enterOffice(event) {
@@ -89,6 +95,7 @@ function attach(api) {
   api.persistAttribute(ENTRANCE_ATTRIBUTE);
   for (const name of ENTRANCE_NAMES) api.onObjectInteraction(name, { Enter: enterOffice });
   api.onObjectFirstClick(Common.ID.exitPortal, useExitPortal);
+  api.onCustomEvent("deaths-office:outside", outside);
 }
 
 module.exports = { attach, setExitGuard, setExitOverride, onGreet };

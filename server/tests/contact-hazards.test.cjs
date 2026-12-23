@@ -371,7 +371,7 @@ test("leaving mid-fall (a teleport, a death) gives the screen, the minimap, the 
     arrive(f, 2148, 4384);
     ticks(f, 8);
     leave(f);
-    ticks(f, 6);
+    ticks(f, 9);
     assert.notDeepEqual(at(f), [2404, 4256, 0], "never dropped to the cavern");
     assert.equal(f.p.getInventory().getAmount(core.ItemIdentifiers.LIT_TORCH), 1);
     assert.equal(log.filter((e) => e[1] === "sendVarbit" && e[2] === 6719).at(-1)[3], 0);

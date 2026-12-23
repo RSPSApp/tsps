@@ -182,7 +182,7 @@ test('Getting Ahead confirms and revalidates crafting, preserves tools, shows ca
   const h=harness('GettingAhead'),p=player();h.quest.setStage(p,18);p.items.set(I.SOFT_CLAY,1);p.items.set(I.KNIFE,1);const use=(a,b)=>h.hooks.onItemOnItem[0]({player:p,usedItemId:a,usedWithItemId:b});
   use(I.SOFT_CLAY,I.KNIFE);assert.equal(p.items.get(I.SOFT_CLAY),1);h.choose(p,'No.');assert.equal(h.quest.getStage(p),18);
   use(I.SOFT_CLAY,I.KNIFE);h.choose(p,'Yes.');assert.equal(h.quest.getStage(p),20);assert.equal(p.items.get(I.CLAY_HEAD),1);assert.equal(p.items.get(I.KNIFE),1);assert.ok(p.animations.includes(8838));assert.ok(p.log.some(row=>row[0]==='sendItemOnInterfaces'&&row[2]===25148));
-  h.quest.setStage(p,22);p.items.set(I.BEAR_FUR,1);p.items.set(I.NEEDLE,1);p.items.set(I.THREAD,1);use(I.CLAY_HEAD,I.BEAR_FUR);h.choose(p,'Yes.');assert.equal(h.quest.getStage(p),24);assert.equal(p.items.get(I.THREAD),0);assert.equal(p.items.get(I.NEEDLE),1);
+  h.quest.setStage(p,22);p.items.set(I.BEAR_FUR,1);p.items.set(I.NEEDLE,1);p.items.set(I.THREAD,1);use(I.CLAY_HEAD,I.BEAR_FUR);h.choose(p,'Yes.');assert.equal(h.quest.getStage(p),24);assert.equal(p.items.get(I.THREAD),1);assert.equal(p.items.get(I.NEEDLE),1);
   h.quest.setStage(p,26);p.items.set(I.RED_DYE,1);use(I.FUR_HEAD,I.RED_DYE);p.items.set(I.RED_DYE,0);h.choose(p,'Yes.');assert.equal(h.quest.getStage(p),26);
 });
 
@@ -247,7 +247,7 @@ test('Getting Ahead bending consumes nails without consuming the head/planks; st
   let random=0;t.mock.method(Math,'random',()=>random);
   const h=harness('GettingAhead'),p=player();h.quest.setStage(p,30);p.level=26;p.moveTo(new core.Location(1238,3683,0));
   for(const[id,n]of[[I.BLOODY_HEAD,1],[I.PLANK,2],[I.IRON_NAILS,6],[I.HAMMER,1],[I.SAW,1]])p.items.set(id,n);
-  const build=()=>{h.namedObjects.get('Mounted Head Space').Build({player:p,objectId:20858});if(p.prompt)h.choose(p,'Yes.');};build();h.tick(7);assert.equal(h.quest.getStage(p),30);assert.equal(p.items.get(I.IRON_NAILS),0);assert.equal(p.items.get(I.PLANK),2);assert.equal(p.items.get(I.BLOODY_HEAD),1);assert.equal(p.log.filter(row=>row[0]==='sendTypedMessage'&&row[1]===core.ChatType.SPAM&&row[2]==='You bend the nail.').length,6);assert.equal(p.blocked,false);
+  const build=()=>{h.namedObjects.get('Mounted Head Space').Build({player:p,objectId:20858});if(p.prompt)h.choose(p,'Yes.');};build();h.tick(7);assert.equal(h.quest.getStage(p),30);assert.equal(p.items.get(I.IRON_NAILS),0);assert.equal(p.items.get(I.PLANK),2);assert.equal(p.items.get(I.BLOODY_HEAD),1);assert.equal(p.log.filter(row=>row[0]==='sendTypedMessage'&&row[1]===core.ChatType.SPAM&&row[2]==='You accidentally bend a nail.').length,6);assert.equal(p.blocked,false);
   random=0.2;p.level=99;p.items.set(I.IRON_NAILS,6);build();h.tick(7);assert.equal(h.quest.getStage(p),32);
   const q=player();h.quest.setStage(q,30);q.level=26;q.moveTo(p.getLocation());for(const[id,n]of[[I.BLOODY_HEAD,1],[I.PLANK,2],[I.BRONZE_NAILS,10],[I.RUNE_NAILS,6],[I.HAMMER,1],[I.SAW,1]])q.items.set(id,n);
   h.namedObjects.get('Mounted Head Space').Build({player:q,objectId:20858});h.choose(q,'Yes.');h.tick(7);assert.equal(h.quest.getStage(q),32);assert.equal(q.items.get(I.RUNE_NAILS),0);assert.equal(q.items.get(I.BRONZE_NAILS),10);

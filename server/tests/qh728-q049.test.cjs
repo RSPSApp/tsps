@@ -260,6 +260,7 @@ function player() {
     sendMessage: message => messages.push(message),
     getCombat: () => ({ reset: noop }),
     getHitpoints: () => 99,
+    getBanks: () => [],
     setOffline(value) { offline = value; },
   };
   manager = new DialogueManager(p);
@@ -352,7 +353,7 @@ test('Getting Ahead fake-head creation consumes the Quest Helper items', () => {
   h.choose(p, 'Yes.');
   assert.equal(p.inventory.getAmount(I.CLAY_HEAD), 0);
   assert.equal(p.inventory.getAmount(I.FUR), 0);
-  assert.equal(p.inventory.getAmount(I.THREAD), 0);
+  assert.equal(p.inventory.getAmount(I.THREAD), 1, 'the thread is kept');
   assert.equal(p.inventory.getAmount(I.NEEDLE), 1, 'the needle is reusable');
   assert.equal(p.inventory.getAmount(I.FUR_HEAD), 1);
   h.action(p, GORDON, '9iNdir');

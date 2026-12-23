@@ -62,6 +62,10 @@ module.exports = function registerGettingAheadQuest(api) {
   const PLANK_ITEM_ID = ItemIdentifiers.PLANK; // 960
   const NEEDLE_ITEM_ID = ItemIdentifiers.NEEDLE; // 1733
   const THREAD_ITEM_ID = ItemIdentifiers.THREAD; // 1734
+  /** One of these sews without thread (Wiki, Getting Ahead: a costume needle does for both). */
+  const COSTUME_NEEDLE_ITEM_IDS = [ItemIdentifiers.COSTUME_NEEDLE, ItemIdentifiers.COSTUME_NEEDLE_2];
+  /** Wiki, Fur head: what else a player may try on it. */
+  const RAW_MEAT_ITEM_IDS = [ItemIdentifiers.RAW_BEAR_MEAT, ItemIdentifiers.RAW_BEEF, ItemIdentifiers.RAW_CHICKEN];
   const FUR_ITEM_IDS = [
     ItemIdentifiers.BEAR_FUR, // 948
     ItemIdentifiers.GREY_WOLF_FUR, // 958
@@ -546,13 +550,41 @@ module.exports = function registerGettingAheadQuest(api) {
     }
   }
 
+  const HEAD_NAMES = new Map([[CLAY_HEAD_ITEM_ID, "clay"], [FUR_HEAD_ITEM_ID, "fur"], [BLOODY_HEAD_ITEM_ID, "bloody"]]);
+
+  /** Wiki, Clay, Fur and Bloody head: one of each at a time; the message is the Wiki's. */
+  function hasHead(player, itemId) {
+    if (!held(player, itemId)) return false;
+    player.getPacketSender().sendInterfaceRemoval();
+    player.sendMessage(`You already have a ${HEAD_NAMES.get(itemId)} head.`);
+    return true;
+  }
+
+  /** The new head; one left in the bank is destroyed (Wiki, the same pages). */
+  function takeUpHead(player, itemId) {
+    for (const bank of player.getBanks()) {
+      const banked = bank?.getAmount(itemId) ?? 0;
+      if (banked > 0) bank.deleteNumber(itemId, banked);
+    }
+    player.getInventory().adds(itemId, 1);
+  }
+
+  /** The needle and thread stay: no recording's thread changes on the tick the fur goes on (docs/quests/getting-ahead/README.md). */
+  function canSew(player) {
+    if (COSTUME_NEEDLE_ITEM_IDS.some(itemId => held(player, itemId)) || (held(player, NEEDLE_ITEM_ID) && held(player, THREAD_ITEM_ID))) return true;
+    player.getPacketSender().sendInterfaceRemoval();
+    player.sendMessage("You do not have the required items to make a fur head. You need a clay head, some fur, a needle and some thread.");
+    return false;
+  }
+
   function makeClayHead(player, inventory) {
     if (quest.getStage(player) < STAGE_MARY_FAKE || quest.getStage(player) >= STAGE_MOUNTED || !held(player, SOFT_CLAY_ITEM_ID) || !held(player, KNIFE_ITEM_ID)) {
       return;
     }
+    if (hasHead(player, CLAY_HEAD_ITEM_ID)) return;
     player.performAnimation(new Animation(8838));
     inventory.deleteNumber(SOFT_CLAY_ITEM_ID, 1);
-    inventory.adds(CLAY_HEAD_ITEM_ID, 1);
+    takeUpHead(player, CLAY_HEAD_ITEM_ID);
     startTranscript(api, player, GORDON_NPC_ID, PAGE, "a-strange-fake-making-the-clay-head");
   }
 
@@ -560,16 +592,12 @@ module.exports = function registerGettingAheadQuest(api) {
     if (quest.getStage(player) < STAGE_CLAY_SHOWN || quest.getStage(player) >= STAGE_MOUNTED || !held(player, CLAY_HEAD_ITEM_ID) || !hasTool(player, FUR_ITEM_IDS)) {
       return;
     }
-    if (!held(player, NEEDLE_ITEM_ID) || !held(player, THREAD_ITEM_ID)) {
-      player.sendMessage("You need a needle and some thread to attach the fur.");
-      return;
-    }
+    if (hasHead(player, FUR_HEAD_ITEM_ID) || !canSew(player)) return;
     player.performAnimation(new Animation(8839));
     player.getPacketSender().sendSoundEffect(2592, 1, 0);
     inventory.deleteNumber(CLAY_HEAD_ITEM_ID, 1);
     deleteOneOf(inventory, FUR_ITEM_IDS);
-    inventory.deleteNumber(THREAD_ITEM_ID, 1);
-    inventory.adds(FUR_HEAD_ITEM_ID, 1);
+    takeUpHead(player, FUR_HEAD_ITEM_ID);
     startTranscript(api, player, GORDON_NPC_ID, PAGE, "a-strange-fake-making-the-fur-head");
   }
 
@@ -577,10 +605,11 @@ module.exports = function registerGettingAheadQuest(api) {
     if (quest.getStage(player) < STAGE_FUR_SHOWN || quest.getStage(player) >= STAGE_MOUNTED || !held(player, FUR_HEAD_ITEM_ID) || !held(player, RED_DYE_ITEM_ID)) {
       return;
     }
+    if (hasHead(player, BLOODY_HEAD_ITEM_ID)) return;
     player.getPacketSender().sendSoundEffect(2392, 1, 0);
     inventory.deleteNumber(FUR_HEAD_ITEM_ID, 1);
     inventory.deleteNumber(RED_DYE_ITEM_ID, 1);
-    inventory.adds(BLOODY_HEAD_ITEM_ID, 1);
+    takeUpHead(player, BLOODY_HEAD_ITEM_ID);
     startTranscript(api, player, GORDON_NPC_ID, PAGE, "a-strange-fake-making-the-bloody-head");
   }
 
@@ -597,6 +626,7 @@ module.exports = function registerGettingAheadQuest(api) {
         return;
       }
       event.handled = true;
+      if (hasHead(player, CLAY_HEAD_ITEM_ID)) return;
       confirm(player, "Sculpt a clay head?", () => makeClayHead(player, inventory));
       return;
     }
@@ -605,6 +635,7 @@ module.exports = function registerGettingAheadQuest(api) {
         return;
       }
       event.handled = true;
+      if (hasHead(player, FUR_HEAD_ITEM_ID) || !canSew(player)) return;
       confirm(player, "Attach the fur to the clay head?", () => makeFurHead(player, inventory));
       return;
     }
@@ -613,7 +644,13 @@ module.exports = function registerGettingAheadQuest(api) {
         return;
       }
       event.handled = true;
+      if (hasHead(player, BLOODY_HEAD_ITEM_ID)) return;
       confirm(player, "Dye the fur head?", () => makeBloodyHead(player, inventory));
+      return;
+    }
+    if (ids.has(FUR_HEAD_ITEM_ID) && RAW_MEAT_ITEM_IDS.some((itemId) => ids.has(itemId))) {
+      event.handled = true;
+      player.sendMessage("Whatever you're trying to do here definitely won't work.");
       return;
     }
     if (ids.has(FUR_HEAD_ITEM_ID) && BLOOD_ITEM_IDS.some((itemId) => ids.has(itemId))) {
@@ -945,7 +982,7 @@ module.exports = function registerGettingAheadQuest(api) {
     const level = Math.max(1,Math.min(99,player.getSkillManager().getCurrentLevel(Skill.CONSTRUCTION)));
     // shortcut: Wiki confirms the quality/level trend, not rates; replace this estimated roll with measured OSRS rates.
     const bent = Math.random() < NAIL_BEND_BASE[index] / 100 * (100-level) / 100;
-    player.getPacketSender().sendTypedMessage(ChatType.SPAM, bent ? "You bend the nail." : "You use a nail.");
+    player.getPacketSender().sendTypedMessage(ChatType.SPAM, bent ? "You accidentally bend a nail." : "You use a nail.");
     return !bent;
   }
 
@@ -982,8 +1019,10 @@ module.exports = function registerGettingAheadQuest(api) {
       if (nailCount(player) === 0) { player.sendMessage("You don't have any nails left."); cancelAction(player); return; }
       if (useNail(player)) token.nailed++;
       token.attempts++;
-      if (token.nailed < 6) player.performAnimation(new Animation(3676));
-      if (token.attempts % 2 === 0) player.getPacketSender().sendSoundEffect(938,1,0);
+      if (token.nailed < 6) {
+        player.performAnimation(new Animation(3676));
+        if (token.attempts % 2 === 0) player.getPacketSender().sendSoundEffect(938,1,0);
+      }
       later(token,1,hammerNail);
     }
     later(token,1,hammerNail);

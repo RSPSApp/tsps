@@ -1,7 +1,7 @@
 // Run after `yarn build`: node --test tests/reward-room.test.cjs
 //
-// Rewards that move into a stack near its cap keep what doesn't fit, and a logout during a reward's
-// delay pays nothing and keeps what is owed.
+// Rewards that move into a stack near its cap keep what doesn't fit, a raid's notes are banked as the
+// items they stand for, and a logout during a reward's delay pays nothing and keeps what is owed.
 //
 // Evidence level: native fixture. Buttons go through ClientConnection.dispatch. Loot is seeded in the
 // attribute or run that holds it, since the raids themselves aren't under test.
@@ -136,16 +136,18 @@ const PATHS = [
   },
   {
     name: "Theatre chest",
+    raid: true,
     // At the chest: its interface (23) is open, as the buttons need.
-    seed: (t, f, amount) => { f.p.setInterfaceId(23); f.p.setAttribute("tob:loot", [{ id: I.COINS, amount }]); },
+    seed: (t, f, amount, id = I.COINS) => { f.p.setInterfaceId(23); f.p.setAttribute("tob:loot", [{ id, amount }]); },
     left: (f) => f.p.getAttribute("tob:loot")?.[0]?.amount ?? 0,
     takeAll: (f) => button(f, 23, 8),
     bankAll: (f) => button(f, 23, 6),
   },
   {
     name: "Tombs chest",
-    seed: (t, f, amount) => {
-      f.p.setAttribute("toa:loot", [{ id: I.COINS, amount }]);
+    raid: true,
+    seed: (t, f, amount, id = I.COINS) => {
+      f.p.setAttribute("toa:loot", [{ id, amount }]);
       t.mock.method(f.p.getPacketSender(), "isSubInterfaceOpen", () => true);
     },
     left: (f) => f.p.getAttribute("toa:loot")?.[0]?.amount ?? 0,
@@ -166,8 +168,9 @@ const PATHS = [
   },
   {
     name: "Chambers chest",
-    seed: (t, f, amount) => {
-      f.raid = { rewards: new Map([[f.p.getUsername(), [{ id: I.COINS, amount }]]]) };
+    raid: true,
+    seed: (t, f, amount, id = I.COINS) => {
+      f.raid = { rewards: new Map([[f.p.getUsername(), [{ id, amount }]]]) };
       const real = CoxRaid.raidOf;
       t.mock.method(CoxRaid, "raidOf", (player) => (player === f.p ? f.raid : real(player)));
     },
@@ -217,6 +220,40 @@ for (const route of PATHS) {
     route.seed(t, f, 500);
     await route.bankAll(f);
     assert.equal(f.p.getBank(0).getAmount(I.COINS), MAX_STACK, "the stack fills");
+    assert.equal(route.left(f), 400, "the other 400 stay in the chest");
+  });
+}
+
+// ---------------------------------------------------------------------------- noted loot
+
+const bankTabs = (f) => Array.from({ length: core.Bank.TOTAL_BANK_TABS }, (_, tab) => f.p.getBank(tab));
+/** What the bank holds, as [id, amount] of each stack in any tab. */
+const banked = (f) => bankTabs(f).flatMap((bank) => bank.getValidItems().map((stack) => [stack.getId(), stack.getAmount()]));
+const noteOf = (id) => core.ItemDefinition.forId(id).getNoteId();
+
+for (const route of PATHS.filter(({ raid }) => raid)) {
+  test(`${route.name}: Bank-all banks notes as the items they stand for, Take-all hands over the notes`, async (t) => {
+    const note = noteOf(I.RUNE_PLATEBODY);
+    assert.equal(core.ItemDefinition.forId(note).isNoted(), true);
+    const f = actor(t);
+    route.seed(t, f, 3, note);
+    await route.bankAll(f);
+    assert.deepEqual(banked(f), [[I.RUNE_PLATEBODY, 3]]);
+    assert.equal(route.left(f), 0, "and the chest is empty");
+
+    const other = actor(t);
+    route.seed(t, other, 3, note);
+    await route.takeAll(other);
+    assert.deepEqual([other.inv.getAmount(note), other.inv.getAmount(I.RUNE_PLATEBODY)], [3, 0]);
+  });
+
+  test(`${route.name}: banked notes join the stack the player has, in whichever tab, up to its cap`, async (t) => {
+    const f = actor(t);
+    f.p.getBank(0).add(item(I.COINS, 1), false);
+    f.p.getBank(3).add(item(I.RUNE_PLATEBODY, NEAR), false);
+    route.seed(t, f, 500, noteOf(I.RUNE_PLATEBODY));
+    await route.bankAll(f);
+    assert.deepEqual(banked(f), [[I.COINS, 1], [I.RUNE_PLATEBODY, MAX_STACK]]);
     assert.equal(route.left(f), 400, "the other 400 stay in the chest");
   });
 }

@@ -1841,6 +1841,9 @@ function removeFurniturePrompt(player, house, location, objectId, type) {
     if (houseFor(player) !== house || !isBuildingMode(player)) return;
     const currentProblem = house.canRemoveFurniture(location, objectId, type);
     if (currentProblem) return Menu.refuse(player, currentProblem);
+    // rsprox.net 254 (rev 229): a tip jar with money in it refuses after the Yes, not before the question.
+    const tips = house.tipJarProblem(house.getFurnitureAt(location, objectId, type));
+    if (tips) return Menu.refuse(player, tips);
     const returned = returnedMaterials(house.getFurnitureAt(location, objectId, type));
     const amount = returned.reduce((total, material) => total + material.amount, 0);
     // Ours: no recording or Wiki line for removing one with a full inventory.

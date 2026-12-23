@@ -144,8 +144,8 @@ module.exports = function createHouse(api, ids, state, script, scenes) {
 
   // ------------------------------------------------------------------------------------------------ The safe
 
-  const nothingLeft = (player) => state.get(player, "givenJewels") || carries(player, ITEM.JEWELS)
-    || state.getStage(player) > STAGE.JEWELS || (player.getBank?.()?.getAmount?.(ITEM.JEWELS) ?? 0) > 0;
+  const nothingLeft = (player) => state.get(player, "givenJewels") || state.getStage(player) > STAGE.JEWELS
+    || core.Bank.owns(player, ITEM.JEWELS);
 
   function searchPicture(event) {
     if (event.objectId !== LOC.LANDSCAPE) return false;

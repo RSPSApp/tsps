@@ -109,7 +109,7 @@ function harness(options = {}) {
     CountdownTask: class { constructor(player, delay, callback) { this.player = player; this.delay = delay; this.callback = callback; } },
     ShopManager: { open: (player, shopId) => { state.shops.push(shopId); return true; } },
     // The stepping-stone hops: recorded, and the stand-in player moved to the landing tile.
-    ForceMovementTask: class { constructor(player, ticks, movement) { state.hops = (state.hops ?? 0) + 1; this.callback = () => player.moveTo(movement.getStart?.().transform?.(movement.getEnd().getX(), 0, 0) ?? player.getLocation()); } },
+    ForceMovementTask: class { constructor(player, ticks, movement) { state.hops = (state.hops ?? 0) + 1; this.callback = () => this.execute(); this.execute = () => player.moveTo(movement.getStart?.().transform?.(movement.getEnd().getX(), 0, 0) ?? player.getLocation()); } },
   };
   const emit = (key, event) => {
     const handlers = events[key] ?? [];

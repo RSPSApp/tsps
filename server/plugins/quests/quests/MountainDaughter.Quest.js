@@ -55,6 +55,8 @@
  *   in the transcript). The rope-entry refusal uses local descriptive wording.
  * - Journal lines are written here (the wiki publishes no journal text).
  */
+const { died } = require("../../world/Landing");
+
 module.exports = function registerMountainDaughterQuest(api) {
   const {
     Equipment,
@@ -391,7 +393,7 @@ module.exports = function registerMountainDaughterQuest(api) {
   }
 
   function stillAt(player, tile) {
-    return player.getLocation().equals(tile);
+    return !died(player) && player.getLocation().equals(tile);
   }
 
   const has = (player, itemId) => player.getInventory().getAmount(itemId) > 0;

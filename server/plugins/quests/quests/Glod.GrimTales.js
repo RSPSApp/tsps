@@ -26,6 +26,7 @@
  */
 
 const CameraShake = require("../../interface/CameraShake.plugin");
+const { died } = require("../../world/Landing");
 
 const GLOD = 5129; // grim_giant
 const TIMER_TICKS = 9;
@@ -144,6 +145,7 @@ module.exports = function attachGlod(api, { fights: needsFight }) {
     fade(player, FADE.out);
     player.performAnimation(new Animation(ANIMATION.climb, animationDelay));
     later(key, landing, () => {
+      if (died(player)) return;
       player.moveTo(new Location(...tile));
       landed();
     });

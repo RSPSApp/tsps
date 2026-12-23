@@ -34,6 +34,7 @@ module.exports = function registerTribalTotemQuest(api) {
   } = api.core;
   const { registerQuest, refreshQuestList, questStartMessage } = require("../QuestRuntime");
   const { afterArrival, ignoreInputWhenDue } = require("../../objects/ArriveDelay");
+  const { talkMaySetOff } = require("../../world/LastClick");
 
   const PAGE = "Tribal Totem";
   const VARP_TRIBAL_TOTEM = 200;
@@ -328,6 +329,7 @@ module.exports = function registerTribalTotemQuest(api) {
   function handleAction(event) {
     const { player, npcId, stepId } = event;
     if (stepId === TELEPORT_ACTION_ID && WIZARD_CROMPERTY_NPC_IDS.has(npcId)) {
+      if (!talkMaySetOff(event)) return;
       teleportToBlock(player, event.npc);
       event.handled = true;
       event.end = true;

@@ -114,6 +114,7 @@ function makeHarness({ both = false, completed = [] } = {}) {
     isPlayer: () => true,
     isPlayerBot: () => false,
   };
+  require('./free-to-act.cjs')(player);
 
   const api = new Proxy({
     core: {
@@ -175,7 +176,7 @@ function makeHarness({ both = false, completed = [] } = {}) {
   if (both) assert.ok(mep1, "Mourning's End Part I registered");
 
   const fire = (name, event = {}) => {
-    const request = { player, handled: false, ...event };
+    const request = { player, startedOn: location, handled: false, ...event };
     for (const handler of custom.get(name) ?? []) handler(request);
     return request;
   };

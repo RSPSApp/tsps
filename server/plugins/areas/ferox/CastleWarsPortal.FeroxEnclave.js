@@ -5,6 +5,7 @@
  * Free-to-play worlds can come back through the lobby's double doors; the return destination,
  * prompt text and timing are our choices.
  */
+const { died } = require("../../world/Landing");
 const { Location } = require("../../../src/main/typescript/elvarg/game/model/Location");
 const Ferox = require("./Common.FeroxEnclave");
 
@@ -21,7 +22,7 @@ const RETURN = require('./FreeForAll.FeroxEnclave').RETURN;
 function returnToFerox(player, origin) {
   if (!player.getLocation().equals(origin) || Ferox.core.WorldDefinition.isMembersWorld()) return;
   Ferox.later(player, 1, () => {
-    if (player.getLocation().equals(origin) && !Ferox.core.WorldDefinition.isMembersWorld()) player.moveTo(RETURN.clone());
+    if (!died(player) && player.getLocation().equals(origin) && !Ferox.core.WorldDefinition.isMembersWorld()) player.moveTo(RETURN.clone());
   });
 }
 

@@ -647,3 +647,46 @@ test("a league whose Wilderness kills cost no items has none here either", async
   assert.deepEqual((await death(4, WINDOW)).grave, []);
   for (const type of [4, 2]) assert.deepEqual((await death(type, WINDOW + 1)).grave, PVM.grave, `league ${type}`);
 });
+
+/** Someone going through one of Ferox Enclave's barriers, killed by another player as they do. */
+const BARRIER = { id: 39652, x: 3123, y: 3629 }, OUTER = [3122, 3629, 0], INNER = [3123, 3629, 0];
+for (const [way, from, to] of [["in", OUTER, INNER], ["out", INNER, OUTER]]) {
+  for (const [when, lead, dies] of [["before the step", 0, from], ["on the tick the step begins", 1, from], ["once they are through", 2, to]]) {
+    test(`a player killed on the way ${way} through Ferox Enclave's barrier, ${when}: all of it lies where they died, for the killer`, async (t) => {
+      const f = await fight(t, { at: DEEP });
+      hit(f.killer, f.victim, 40);
+      const { player } = f.victim;
+      player.moveTo(new core.Location(...from));
+      f.killer.player.moveTo(new core.Location(3121, 3629, 0));
+      player.setAttribute("ferox:barrier-dont-ask", true);
+      ticks(2);
+      const tile = (location) => [location.getX(), location.getY(), location.getZ()];
+      await f.victim.connection.dispatch([{ type: "object_option", ...BARRIER, clickType: 1 }]);
+      ticks(lead);
+      if (lead === 1) {
+        // The crossing has begun; the blow lands late in that same tick, as a projectile's does.
+        const blow = new core.HitDamage(99, core.HitMask.RED).setSource(f.killer.player);
+        player.getCombat().getHitQueue().addPendingDamage([blow]);
+        player.getCombat().getHitQueue().landDueNow(World.getProcessCycle());
+        assert.equal(player.getHitpoints(), 0);
+      } else hit(f.killer, f.victim, 99);
+      assert.deepEqual(tile(player.getLocation()), dies, "the side they died on");
+      ticks(1);
+      assert.deepEqual(tile(player.getLocation()), dies, "and they stay there");
+      assert.deepEqual(settle(f), PVP);
+      const left = World.getItems().filter((entry) => [f.killer.name, f.victim.name].includes(entry.getOwner()) && !entry.isPendingRemoval());
+      assert.deepEqual([...new Set(left.map((entry) => tile(entry.getPosition()).join()))], [dies.join()]);
+
+      // The whip there is the killer's to take, not the victim's.
+      const take = async (who) => {
+        who.player.moveTo(new core.Location(...dies));
+        ticks(2);
+        await who.connection.dispatch([{ type: "ground_item_action", itemId: I.ABYSSAL_WHIP, x: dies[0], y: dies[1], option: "Take" }]);
+        ticks(3);
+        return who.player.getInventory().getAmount(I.ABYSSAL_WHIP);
+      };
+      assert.equal(await take(f.victim), 0);
+      assert.equal(await take(f.killer), 1);
+    });
+  }
+}

@@ -86,6 +86,22 @@ test('a removed map object is remembered (hidden on scene reloads); a runtime fi
     assert.equal(removed().length, before + 1, 'and removing it again is remembered');
 });
 
+test('an instance\'s removed object is remembered while the instance lasts, and never after it', () => {
+    const area = new (class extends PrivateArea {})();
+    const [first, second] = [100, 101].map((x) => new GameObject(26185, new Location(x, 100, 0), 10, 0, area));
+    const recorded = () => removed().filter((object) => object.getPrivateArea() === area);
+    ObjectManager.register(first, false);
+    ObjectManager.register(second, false);
+    ObjectManager.deregister(first, false);
+    assert.deepEqual(recorded(), [first], 'a scene reload has to hide it');
+    area.destroy();
+    assert.deepEqual(recorded(), [], 'the instance takes its records with it');
+    // A quest's logout hook takes its own objects down after the player has left the area and destroyed it.
+    ObjectManager.deregister(second, false);
+    assert.deepEqual(recorded(), []);
+    assert.ok(!World.getObjects().includes(second), 'it is still taken out of the world');
+});
+
 test('a respawning tree or rock restores the map: nothing stays in the runtime object list', () => {
     RegionManager.loadMapFiles(3204, 3229);
     const tree = MapObjects.get(56230, new Location(3204, 3229, 0), null); // any map object stands in

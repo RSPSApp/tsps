@@ -913,8 +913,12 @@ class AkkhaRoom extends Raid.Room {
     }
   }
 
-  /** Killing a shadow shields the others until the next threshold. */
+  /**
+   * Killing a shadow shields the others until the next threshold. One that falls in the same tick as the first was
+   * shielded by it: only one a threshold counts, or the room runs out of open quadrants before his last stand.
+   */
   shadowDied(index) {
+    if (this.shadows[index]?.__toaShadow?.immune) return;
     this.dispelled.add(index);
     this.lastDispelled = index;
     this.setHourglass(index, "gone", 0);
@@ -1004,7 +1008,7 @@ class AkkhaRoom extends Raid.Room {
   /** Wiki: scales with raid and path level; Protect from Magic comes off before the cap of 25; shared on a tile. */
   unstableDamage(victim, sharing) {
     let damage = this.maxHit(MAX_HIT.UNSTABLE);
-    if (Shared.isProtected(victim, "magic")) damage = Math.floor(damage * UNSTABLE_PRAYER_THROUGH);
+    if (Shared.isProtected(victim, "magic")) damage = Math.floor(damage * this.throughPrayer(UNSTABLE_PRAYER_THROUGH));
     return Math.floor(Math.min(MAX_HIT.UNSTABLE_CAP, damage) / sharing);
   }
 
@@ -1372,8 +1376,13 @@ function capAttack({ player, target, hit }) {
 /**
  * "combat:damage-apply": a thrall's hit skips the hit hooks and stops at the threshold too. In 1759, 930108 and 1838 none of
  * 23 crossings goes past it, and a thrall's hit landing on the crossing tick is a 0 (1759 at 1493 and 10042, 930108 at 1924).
+ * A shielded shadow takes nothing from anything, also from a hit that was on its way when it was shielded.
  */
-function thrallLands({ target, hit }) {
+function damageLands({ target, hit }) {
+  if (target?.__toaShadow?.immune) {
+    hit.setDamage(0);
+    return;
+  }
   if (!target?.__toaAkkha || hit.getOrigin?.() !== "thrall") return;
   const room = akkhaRoom(target);
   if (room?.akkha !== target || room.standing) return;
@@ -1381,8 +1390,12 @@ function thrallLands({ target, hit }) {
   else hit.capTo(room.aboveThreshold() ?? Infinity);
 }
 
-/** "magic:thrall-attack": a thrall's hit skips the hit hooks, and does nothing to him in a shaded quadrant either. */
+/** "magic:thrall-attack": a thrall's hit skips the hit hooks, and does nothing to him in a shaded quadrant or to a shielded shadow either. */
 function thrallAttack(event) {
+  if (event.target?.__toaShadow?.immune) {
+    event.cancelled = true;
+    return;
+  }
   const room = event.target?.__toaAkkha ? akkhaRoom(event.target) : null;
   if (room && !room.standing && room.isImmune()) event.cancelled = true;
 }
@@ -1477,7 +1490,7 @@ module.exports = function registerAkkha(api) {
   api.onCustomEvent("magic:thrall-attack", thrallAttack);
   api.onCustomEvent("combat:hit-finalize", capRoll);
   api.onCustomEvent("combat:hit-queued", capAttack);
-  api.onCustomEvent("combat:damage-apply", thrallLands);
+  api.onCustomEvent("combat:damage-apply", damageLands);
   api.onNpcHitModify(filterDamage);
   api.onNpcBeforeDeath(akkhaDowned);
   api.onPlayerDealtDamage(iceSlows);

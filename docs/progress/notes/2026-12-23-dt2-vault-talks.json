@@ -1,0 +1,7 @@
+{
+  "item": "Quests/Desert Treasure II - The Fallen Empire",
+  "note": "2026-12-23, branch fix/desert-treasure-ii-vault-talks: Asgarnia Smith answers in the vault through the chapters, by the medallions placed; a medallion on the wrong statue says so; the vault's plaque can be read after the quest; the Mysterious Figure's shouts are worded by her hitpoints; the sleeping Duke's Feed option works and he takes arder and musca powder. Verified by server/tests/dt2-vault-talks.test.cjs and in game. Statuses unchanged.",
+  "implementedIn": [
+    "server/tests/dt2-vault-talks.test.cjs"
+  ]
+}

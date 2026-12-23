@@ -6,6 +6,7 @@
 const fs = require("fs");
 const path = require("path");
 const GodWars = require("../godwars/Common.GodWars");
+const { died } = require("../../world/Landing");
 
 /** The Frozen Door unsealed for good with the frozen key. */
 const UNLOCKED_ATTRIBUTE = "nex:frozen-door-unlocked";
@@ -216,7 +217,7 @@ function fadeMove(player, location) {
   fade([0, 255, 0, 0, 50]);
   later(2, () => {
     if (!player.isRegistered()) return;
-    player.moveTo(location);
+    if (!died(player)) player.moveTo(location);
     fade([0, 0, 0, 255, 50]);
   });
 }

@@ -20,7 +20,7 @@
  * The station's carts are not in the map: they are placed here.
  */
 const Common = require("./Common.KeldagrimMinecarts");
-const { maySetOff } = require("../LastClick");
+const { maySetOff, tileOf } = require("../LastClick");
 
 const CART_SHAPE = 10;
 /** ForceMovement directions 0-3 are compass indices (PlayerSession): a raw angle 0 is index 2. */
@@ -37,8 +37,8 @@ const TRAPDOOR_REACH = 2;
 
 /** Players mid-ride -> their ride. */
 const rides = new WeakMap();
-/** Players asked by the trapdoor's conductor; they ride once the talk closes. */
-const trapdoorAsked = new WeakSet();
+/** Players asked by the trapdoor's conductor -> the tile they were asked on; they ride once the talk closes. */
+const trapdoorAsked = new WeakMap();
 /** A rider's tile after the last glide, taken up as the next one starts (or the ride lands). */
 const glidingTo = new WeakMap();
 let placedCarts = [];
@@ -320,7 +320,7 @@ function inspectTrapdoor({ player, objectId }) {
     return true;
   }
   const start = { player, npcId: Common.ids.npcs.trapdoor, variant: TRAPDOOR_VARIANT, exact: true, handled: false };
-  trapdoorAsked.add(player);
+  trapdoorAsked.set(player, tileOf(player));
   Common.api.emitCustomEvent("npc-dialogue:start", start);
   if (!start.handled) trapdoorAsked.delete(player);
   return true;
@@ -335,10 +335,11 @@ function travelTrapdoor({ player, objectId }) {
 
 /** The trapdoor's conductor's question answered: "Yes please." rides as the talk closes. */
 function onChoice({ player, npcId, option }) {
-  if (npcId !== Common.ids.npcs.trapdoor || !trapdoorAsked.has(player)) return;
+  const from = trapdoorAsked.get(player);
+  if (npcId !== Common.ids.npcs.trapdoor || !from) return;
   trapdoorAsked.delete(player);
   if (option !== TRAPDOOR_YES || !startedGiantDwarf(player)) return;
-  waitForTalk(player, TRAPDOOR_WAIT_TICKS);
+  waitForTalk(player, from, TRAPDOOR_WAIT_TICKS);
 }
 
 function byTrapdoor(player) {
@@ -348,12 +349,12 @@ function byTrapdoor(player) {
 }
 
 /** The player's own line still showing: the ride waits for it, by the trapdoor, a few ticks at most. */
-function waitForTalk(player, left) {
+function waitForTalk(player, from, left) {
   Common.later(1, () => {
     if (player.isRegistered?.() === false || riding(player) || !byTrapdoor(player)) return;
     const talking = player.getDialogueManager?.()?.getCurrent?.() != null;
-    if (talking && left > 0) waitForTalk(player, left - 1);
-    else if (!talking && maySetOff(player)) arrive(player);
+    if (talking && left > 0) waitForTalk(player, from, left - 1);
+    else if (!talking && maySetOff(player, { from })) arrive(player);
   });
 }
 

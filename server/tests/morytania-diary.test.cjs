@@ -383,6 +383,17 @@ test("Canifis is not Mort Myre: logging in or moving there does not count; insid
   assert.ok(has(swamp, task), "inside the swamp it counts");
 });
 
+test("the Digsite across the River Salve is not Mort Myre: its winch and its east end do not count, the swamp's bank does", () => {
+  const task = "enter-mort-myre-swamp";
+  // The winch down to Desert Treasure II's dig (3384,3418) and the Digsite's last tile before the river (3399).
+  for (const [x, y, counts] of [[3384, 3417, false], [3383, 3418, false], [3399, 3420, false], [3401, 3420, true], [3410, 3457, false], [3416, 3457, true]]) {
+    const player = createPlayer({ x, y });
+    emit("onPlayerLogin", { player });
+    emit("onPlayerMapSquareChange", { player, location: { getX: () => x, getY: () => y, getZ: () => 0 } });
+    assert.equal(has(player, task), counts, `${x},${y}`);
+  }
+});
+
 test("Mort Myre entry requires crossing the boundary, not toggling the gate", () => {
   const player = createPlayer({ x: 3443, y: 3481 });
   const task = "enter-mort-myre-swamp";

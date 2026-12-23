@@ -1,0 +1,4 @@
+{
+  "item": "Quests/Nature Spirit",
+  "note": "2026-12-23, branch fix/desert-treasure-ii-vault-talks: Mort Myre's west edge is the River Salve. The Digsite's east end counted as the swamp, so using the winch there completed the Morytania Diary's task. Verified by server/tests/qh728-q082.test.cjs and server/tests/morytania-diary.test.cjs. Statuses unchanged."
+}

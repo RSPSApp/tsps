@@ -29,8 +29,11 @@ const MAZCHNA_MASTER_ID = 2;
  */
 const PORT_PHASMATYS_RANGE = { id: 16641, x: 3676, y: 3467, z: 0 };
 const PORT_PHASMATYS_FURNACE = { x: 3688, y: 3478 };
-/** Mort Myre Swamp, from NatureSpirit's Boundary (3380, 3590, 3310, 3457, 0): south of the Gate's fence, not Canifis. */
-const SWAMP = { minX: 3380, maxX: 3590, minY: 3310, maxY: 3457, z: 0 };
+/** Mort Myre Swamp, as NatureSpirit's SWAMP_BOUNDS: south of the Gate's fence, not Canifis, and east of the River Salve. */
+const SWAMP = [
+  { minX: 3401, maxX: 3590, minY: 3310, maxY: 3455, z: 0 },
+  { minX: 3415, maxX: 3590, minY: 3456, maxY: 3457, z: 0 },
+];
 /** Canifis bank, whose booths are on x=3513, y=3478-3483. */
 const CANIFIS_BANK = { minX: 3504, maxX: 3515, minY: 3474, maxY: 3490 };
 /** The Slayer Tower's two floors (data/slayer-areas.json area 9). */
@@ -121,11 +124,11 @@ function swampEntered({ player }) {
 }
 
 function mapSquare({ player, location }) {
-  if (inside(location, SWAMP)) emit(player, "enter-mort-myre-swamp");
+  if (SWAMP.some((box) => inside(location, box))) emit(player, "enter-mort-myre-swamp");
 }
 
 function login({ player }) {
-  if (inside(at(player), SWAMP)) emit(player, "enter-mort-myre-swamp");
+  if (SWAMP.some((box) => inside(at(player), box))) emit(player, "enter-mort-myre-swamp");
 }
 
 /** Place a Scarecrow in the Morytania flower patch. */

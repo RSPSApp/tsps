@@ -296,9 +296,10 @@ module.exports = function registerNatureSpiritQuest(api) {
   /**
    * Mort Myre swamp: the ghasts the pouch can reveal all live inside. Its north edge is the Gate's
    * fence (the gate leaves are on y 3458, SWAMP_GATE_PASSAGE): y 3480 took in Canifis's south half,
-   * its bank included (booths at 3513, 3478-3483).
+   * its bank included (booths at 3513, 3478-3483). Its west edge is the River Salve's east bank, as the Morytania
+   * Diary's border bands have it (MorytaniaActivities.AchievementDiaries.js): x 3380 took in the Digsite's east end.
    */
-  const SWAMP_BOUNDS = new Boundary(3380, 3590, 3310, 3457, 0);
+  const SWAMP_BOUNDS = [new Boundary(3401, 3590, 3310, 3455, 0), new Boundary(3415, 3590, 3456, 3457, 0)];
   /** North of the fence: the gate leaves' row and the two rows a walk or run through them starts from. */
   const SWAMP_GATE_APPROACH_BOUNDS = new Boundary(SWAMP_GATE_PASSAGE.minX - 2, SWAMP_GATE_PASSAGE.maxX + 2,
     SWAMP_GATE_PASSAGE.y, SWAMP_GATE_PASSAGE.y + 2, 0);
@@ -1554,7 +1555,7 @@ module.exports = function registerNatureSpiritQuest(api) {
         ghastAttack(player, ghast);
       }
     }
-    return new MortMyreSwampArea([SWAMP_BOUNDS]);
+    return new MortMyreSwampArea(SWAMP_BOUNDS);
   }
 
   /** Capture 618-639: Filliman goes once his owner crosses back off the island. */

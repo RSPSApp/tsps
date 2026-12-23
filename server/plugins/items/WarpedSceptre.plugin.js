@@ -71,6 +71,7 @@ function look({ Animation, Graphic, GraphicHeight, Projectile }) {
 function defineSceptre() {
   return definePoweredStaff(pluginApi, {
     name: "Warped sceptre",
+    called: "the warped sceptre",
     chargesKey: CHARGES_META_KEY,
     maxCharges: MAX_CHARGES,
     pairs: [...unchargedByCharged],
@@ -88,7 +89,6 @@ function defineSceptre() {
     },
     noChargesMessage: "Your warped sceptre has no charges! You need to charge it with chaos runes and earth runes.",
     ranOutMessage: "<col=ff3045>Your warped sceptre has run out of charges!</col>",
-    methodFlags: { warpedSceptreBuiltInSpell: true },
   });
 }
 

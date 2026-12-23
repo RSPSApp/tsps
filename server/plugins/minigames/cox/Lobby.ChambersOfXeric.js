@@ -162,11 +162,15 @@ function viewedParty(player) {
   return party && Parties.all().includes(party) ? party : null;
 }
 
-/** The party of the viewer's own channel, for the leader's buttons; null with a reason given. */
+/** The party of the viewer's own channel, for the leader's buttons; null if they don't lead one. */
 function ownParty(player) {
   const party = Parties.partyOf(player);
   if (!party) {
     Shared.statement(player, "That party is no longer recruiting.");
+    return null;
+  }
+  if (!party.isLeader(player)) {
+    openParty(player, party);
     return null;
   }
   return party;

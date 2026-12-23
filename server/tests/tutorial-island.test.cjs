@@ -414,6 +414,26 @@ test("with the chef's flour and water in hand, the step highlights them instead 
   assert.ok(sent.scripts.some(([id, text]) => id === 1974 && String(text).includes("click on the flour in your inventory")));
 });
 
+test("a player who lost the bread dough gets flour and water from the chef again, and can bake", () => {
+  const [FLOUR, WATER, DOUGH, BREAD] = [2516, 1929, 2307, 2309];
+  const { player } = tutorialPlayer(160, 3075, 3084); // the dough is made, and gone
+  talk(player, 3305);
+  assert.deepEqual([FLOUR, WATER].map((id) => amount(player, id)), [1, 1]);
+  assert.equal(progress(player), 160);
+  const [used, on] = [FLOUR, WATER].map((id) => new core.Item(id, 1));
+  PluginManager.emitItemOnItem({ player, usedItem: used, usedItemId: FLOUR, usedItemSlot: 0, usedWithItem: on, usedWithItemId: WATER, usedWithItemSlot: 1, handled: false });
+  assert.deepEqual([FLOUR, WATER, DOUGH].map((id) => amount(player, id)), [0, 0, 1]);
+  // With the dough in hand he recaps instead, and gives nothing.
+  assert.match(talk(player, 3305, 1)[0], /Do you need something\?/);
+  assert.deepEqual([FLOUR, WATER].map((id) => amount(player, id)), [0, 0]);
+  const at = new core.Location(3075, 3081, 0);
+  const range = new core.GameObject(core.ObjectIdentifiers.RANGE_5, at, 10, 0, null);
+  PluginManager.emitObjectInteraction({ player, object: range, objectId: range.getId(), clickType: 1, location: at, handled: false });
+  ticks(8);
+  assert.deepEqual([DOUGH, BREAD].map((id) => amount(player, id)), [0, 1]);
+  assert.equal(progress(player), 170);
+});
+
 test("the tutorial furnace smelts the bronze bar straight away, without the smelting menu", () => {
   const { player } = tutorialPlayer(320, 3078, 9496);
   player.getInventory().adds(438, 1); // tin ore

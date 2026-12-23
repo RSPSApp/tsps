@@ -1,4 +1,0 @@
-{
-  "item": "Quests/The Queen of Thieves",
-  "note": "2026-12-22, branch fix/queen-of-thieves-chest-rsprox-parity: Councillor Hughes's chest waits live's arrive delay (none for a player already there), holds the player with the busy varbit until it closes, and gives nothing to one who has left, as five rsprox.com recordings (revisions 242 and 243, normal worlds) have it. Open: live's lock can fail (two of seven tries). Verified by server/tests/queen-of-thieves-chest.test.cjs and qh728-q090.test.cjs. Existing task statuses unchanged."
-}

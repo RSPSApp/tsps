@@ -2131,6 +2131,8 @@ module.exports = function registerCabinFeverQuest(api) {
     return true;
   }
 
+  const copyTakers = new WeakSet();
+
   function handleGroundItemPickup(event) {
     const { player, groundItemId, location } = event;
     if (!player || !location) return;
@@ -2143,9 +2145,28 @@ module.exports = function registerCabinFeverQuest(api) {
     if (itemId === null) return;
 
     event.handled = true;
+    // A second Take in the two ticks of the pickup does nothing, as with every other display copy.
+    if (copyTakers.has(player)) return;
     const inventory = player.getInventory();
     if (inventory.getFreeSlots() < 1 || inventory.adds(itemId, 1) === false) {
       player.sendMessage("You do not have enough free inventory space to take that.");
+      return;
+    }
+    copyTakers.add(player);
+    later(player, 2, () => copyTakers.delete(player));
+  }
+
+  /** The two copies are display items that a take swaps for the real one and leaves lying; Telekinetic Grab is refused. */
+  function refuseCopyTelegrab(request) {
+    const { groundItem } = request;
+    const at = groundItem?.getPosition?.();
+    if (!at || groundItem.isStaticSpawn?.() !== true) return;
+    const id = groundItem.getItem().getId();
+    const onTile = (tile) => at.getX() === tile.x && at.getY() === tile.y && at.getZ() === tile.z;
+    if (id === CF_ROPE && onTile(ENEMY_ROPE_TILE)) request.allow = false;
+    else if (id === CF_TINDERBOX && onTile(HOLD_TINDERBOX_TILE)) {
+      request.allow = false;
+      request.player?.sendMessage?.("You can't cast this spell on that object."); // Wiki, Tinderbox (Cabin Fever)
     }
   }
 
@@ -2541,6 +2562,7 @@ module.exports = function registerCabinFeverQuest(api) {
   api.onItemOnObject("Plunder", "Plunder Storage", delegateItemOnObject, { noted: false });
   api.onItemOnObject(handleItemOnObject, { noted: false });
   api.onGroundItemPickup(handleGroundItemPickup);
+  api.onCustomEvent("magic:can-telekinetic-grab", refuseCopyTelegrab);
   api.onObjectInteraction("Gangplank", { Cross: crossGangplank });
   api.onObjectInteraction("Repair Locker", {
     Open: delegateObjectInteraction,

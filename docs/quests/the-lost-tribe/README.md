@@ -96,7 +96,10 @@ From the user's capture 20261112T152024-5ab63b4 (revision 242, the whole quest).
 - **Duke and brooch (305-317):** the Duke's "... The librarian in Varrock might be able to help ..." moves 532 to 5.
 - **Library (363-397):** the player went straight to the bookcase (3207,3496), without Reldo. The first search plays
   "'A History of the Goblin Race'. This must be it." and the message box "You take the book from the bookcase.";
-  later searches say "You search the bookcase..." and, four ticks on, "You find nothing of interest." In the book,
+  later searches say "You search the bookcase..." and, four ticks on, "You find nothing of interest." A lost book can
+  be taken again before it is read (ours) and after the quest, with the same line and box
+  ([recording 3222](https://rsprox.net/download/3222), ticks 4628-4640;
+  [Wiki](https://oldschool.runescape.wiki/w/Goblin_symbol_book?oldid=15319426)). In the book,
   turning to the symbols spread moves 532 to 6 (bookmark varbit 541 to 5). Closing it then plays "Hey... The
   symbol of the 'Dorgeshuun' tribe ..." (`chathap2`).
 - **Generals (476-536):** the continue past Wartface's "That good idea. Watch." moves 532 to 7 and closes the chat.

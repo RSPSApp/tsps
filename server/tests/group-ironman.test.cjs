@@ -1115,7 +1115,7 @@ test("the rowboat at Tutorial Island's south end takes Group Ironmen to The Node
 test("the Ring of Life works for a Hardcore Group Ironman in the minigames of the 2 March 2022 update", () => {
   const inArea = (player, pluginName) => Object.assign(player, { getArea: () => (pluginName ? { pluginName } : null) });
   const escape = (player) => emit("ring-of-life:can-escape", { player, allowed: false }).allowed;
-  for (const plugin of ["TzhaarFightCaves", "Inferno", "MageTrainingArena", "Nightmare Zone", "PestControl"]) {
+  for (const plugin of ["TzhaarFightCaves", "Inferno", "KnightWaves", "MageTrainingArena", "Nightmare Zone", "PestControl"]) {
     assert.equal(escape(inArea(account(`hc-${plugin}`, "group-hardcore"), plugin)), true, plugin);
   }
   assert.equal(escape(inArea(account("ranked", "group"), "Inferno")), false, "Hardcore Group Ironmen only");

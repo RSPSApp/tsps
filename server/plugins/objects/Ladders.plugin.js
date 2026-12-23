@@ -97,9 +97,11 @@ function climbAnimation(event, animation) {
  * Moves the player a cycle after the op (after `animation`, when there is one), with the loc's
  * `message` on the same tick when it has one and the caller's captured `sound` after the move
  * (`soundDelay` in client cycles). `onArrival`, when given, runs right after the move; a refused
- * or cancelled climb never calls it.
+ * or cancelled climb never calls it. `onStart` runs as the animation starts, for a loc whose message
+ * live sends then; a climb without an animation never calls it. `arriveDelay: false` is for a loc
+ * without live's arrive delay (Port Piscarilius' manhole): a player who walked up starts a cycle sooner.
  */
-function climb({ player, destination, onArrival, message, sound, soundDelay }, animation) {
+function climb({ player, destination, onArrival, onStart, arriveDelay, message, sound, soundDelay }, animation) {
   const movement = player.getMovementQueue();
   if (movement.isMovementBlocked()) return false;
   const start = player.getLocation().clone();
@@ -110,10 +112,11 @@ function climb({ player, destination, onArrival, message, sound, soundDelay }, a
   TaskManager.submit(new (class extends Task {
     // An op that moves the player waits a cycle after arriving; the climb itself
     // changes plane one cycle after starting the animation, before it finishes.
-    constructor() { super(1, player, !movement.didMovePreviousCycle()); }
+    constructor() { super(1, player, arriveDelay === false || !movement.didMovePreviousCycle()); }
     execute() {
       if (player.getLocation().equals(start) && player.getHitpoints() > 0 && player.getPrivateArea() === privateArea) {
         if (animation && !animated) {
+          onStart?.();
           player.performAnimation(animation);
           animated = true;
           return;
@@ -140,8 +143,10 @@ function climbMessage(event) {
 
 /**
  * Callers may pass an explicit `destination` (ladders:climbUp custom event), an `onArrival`
- * callback, run once the climb has landed, and `animate: false` (or `true`) to override the
- * default animation (none for staircases, the climb for everything else), or
+ * callback, run once the climb has landed, `animate: false` (or `true`) to override the
+ * default animation (none for staircases, the climb for everything else), an `onStart` callback,
+ * run as the climb animation starts (so never for a climb without one), and `arriveDelay: false`
+ * for a loc live climbs a tick sooner after a walk up to it, or
  * an object interaction event carrying the ladder's `location` and the tile the
  * player operated from (`sourceLocation`).
  *
@@ -171,12 +176,12 @@ function climbUp(event, toEnd = false) {
   const mapped = event.destination ? null : mapDestination(event, 1, toEnd);
   const animation = climbAnimation(event, CLIMB_UP);
   const message = event.message ?? climbMessage(event);
-  if (mapped) return climb({ player: event.player, destination: mapped, onArrival: event.onArrival, message,
+  if (mapped) return climb({ player: event.player, destination: mapped, onArrival: event.onArrival, onStart: event.onStart, arriveDelay: event.arriveDelay, message,
     sound: event.sound, soundDelay: event.soundDelay }, animation);
   const destination = resolveDestination(event, 1);
   if (!destination) return false;
   if (!event.destination && !hasObjectAbove(event.location, interactObjectName(event))) return false;
-  return climb({ player: event.player, destination, onArrival: event.onArrival, message,
+  return climb({ player: event.player, destination, onArrival: event.onArrival, onStart: event.onStart, arriveDelay: event.arriveDelay, message,
     sound: event.sound, soundDelay: event.soundDelay }, animation);
 }
 
@@ -185,12 +190,12 @@ function climbDown(event, toEnd = false) {
   const mapped = event.destination ? null : mapDestination(event, -1, toEnd);
   const animation = climbAnimation(event, CLIMB_DOWN);
   const message = event.message ?? climbMessage(event);
-  if (mapped) return climb({ player: event.player, destination: mapped, onArrival: event.onArrival, message,
+  if (mapped) return climb({ player: event.player, destination: mapped, onArrival: event.onArrival, onStart: event.onStart, arriveDelay: event.arriveDelay, message,
     sound: event.sound, soundDelay: event.soundDelay }, animation);
   const destination = resolveDestination(event, -1);
   if (!destination) return false;
   if (!event.destination && !hasObjectBelow(event.location, interactObjectName(event))) return false;
-  return climb({ player: event.player, destination, onArrival: event.onArrival, message,
+  return climb({ player: event.player, destination, onArrival: event.onArrival, onStart: event.onStart, arriveDelay: event.arriveDelay, message,
     sound: event.sound, soundDelay: event.soundDelay }, animation);
 }
 

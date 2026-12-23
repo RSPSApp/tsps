@@ -219,6 +219,14 @@ function register(api, common) {
     }
   }
 
+  /** The hat is never picked up by hand, so Telekinetic Grab does not get it either; no source has a line for the spell. */
+  function refuseHatTelegrab(request) {
+    const { groundItem } = request;
+    const at = groundItem?.getPosition?.();
+    if (groundItem?.getItem?.().getId() !== ITEM.BLUE_HAT || groundItem.isStaticSpawn?.() !== true || !at) return;
+    if (at.getX() === HAT_TILE[0] && at.getY() === HAT_TILE[1] && at.getZ() === HAT_TILE[2]) request.allow = false;
+  }
+
   function hatTaken(event) {
     const { player, groundItemId, location } = event;
     if (!player || groundItemId !== ITEM.BLUE_HAT) return;
@@ -691,6 +699,7 @@ function register(api, common) {
   api.onBeforeNpcInteraction(npcClicked);
   api.onItemAction(itemAction);
   api.onGroundItemPickup(hatTaken);
+  api.onCustomEvent("magic:can-telekinetic-grab", refuseHatTelegrab);
   api.onCombatHitPrepare(firstSwing);
   api.onNpcBeforeDeath(heroDying);
   api.onNpcDeath(heroDied);

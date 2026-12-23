@@ -1,4 +1,5 @@
 import { BitWriter } from "./BitWriter";
+import { SIDE_TAB_STONE_CHILDREN } from "./SideTabStones";
 import { CLIENT_PACKET_LENGTHS as CLIENT_PACKET_LENGTHS, ClientPacketId as HighClientPacket } from "./ClientPackets";
 import { CLIENT_PACKET_LENGTHS as NATIVE_CLIENT_PACKET_LENGTHS, ClientPacketId as NativeClientPacket } from "./NativeClientPackets";
 import { SERVER_PACKET_LENGTHS, ServerPacketId } from "./ServerPackets";
@@ -2636,16 +2637,25 @@ export const ATTACK_PRIORITY_NPC_BUTTONS_UID = (116 << 16) | 39;
 const ATTACK_PRIORITY_PLAYER_OPTIONS = 5;
 const ATTACK_PRIORITY_NPC_OPTIONS = 4;
 
-// Quest tab icon child per gameframe root, from the cache pane redirect enums
-// (1129 fixed / 1130 stretch / 1131 classic). Not a mount - this is a flag on a
-// static root component, so it has to address the active root's child.
-const QUEST_TAB_ICON_CHILD_BY_ROOT: Record<number, number> = {
-  161: 61,
-  548: 66,
-  164: 54,
-  // Mobile toplevel_osm keeps the side journal in tab container 601:118.
-  601: 118,
-};
+/**
+ * The stones with options the server answers: [tab, the tab's interface, how many options are enabled], as live sends
+ * them on every gameframe (rsprox 241/911413). The logout stone's World Switcher is the client's own.
+ */
+const SIDE_TAB_STONE_OPTIONS: ReadonlyArray<readonly [tab: number, group: number, options: number]> = [
+  [2, 629, 4], // Character Summary, Quest List, Achievement Diaries
+  [5, 541, 2], // prayer filtering
+  [6, 218, 2], // spell filtering
+  [7, 707, 6], // Ironman Group, Chat-channel, Your Clan, View another clan, Grouping
+  [8, 109, 4], // Account, Community, Useful links
+  [9, 429, 2], // Ignore List / Friends List
+  [11, 116, 4], // Controls, Audio, Display
+];
+
+function sideTabStoneEntries(root: number): Array<[group: number, packet: Buffer]> {
+  const [frame, stones] = SIDE_TAB_STONE_CHILDREN[root] ? [root, SIDE_TAB_STONE_CHILDREN[root]] : [161, SIDE_TAB_STONE_CHILDREN[161]];
+  return SIDE_TAB_STONE_OPTIONS.map(([tab, group, options]) =>
+    [group, encodeWidgetSetFlags((frame << 16) | stones[tab], (2 << options) - 2)]);
+}
 
 // Side journal (quest tab) content mount, mirrored from client/common/ui/sideJournal.ts.
 // The [78, 629] mount below only opens the side_journal *shell* into the root
@@ -2665,10 +2675,6 @@ const INTERFACE_CHARACTER_SUMMARY_ID = 712;
 const SIDE_CHANNELS_GROUP_ID = 707;
 const SIDE_CHANNELS_CONTENT_CHILD_ID = 7;
 const CHAT_CHANNEL_GROUP_ID = 7;
-const QUEST_TAB_ICON_CHILD_ID = 61;
-// Mirrors client/widgets/WidgetFlags.ts: op1 (default, already implied) | op2/op3/op4
-// (Character Summary / Quest List / Achievement Diaries submenu entries).
-const QUEST_TAB_ICON_FLAGS = (1 << 1) | (1 << 2) | (1 << 3) | (1 << 4);
 
 // Account summary (712) dynamic row list, mirrored from client/common/ui/accountSummary.ts.
 // Rows are CC_CREATE'd under 712:3 at runtime, so a plain widget dump only shows
@@ -2694,16 +2700,13 @@ const PRAYERBOOK_FILTER_LAST_ROW = 4;
 const MAGIC_SPELLBOOK_FILTER_MENU_UID = (218 << 16) | 206;
 const MAGIC_SPELLBOOK_FILTER_LAST_ROW = 6;
 
-/** The login's widget flags, each with the component it is on (its interface is uid >>> 16). */
-function gameframeFlagEntries(root: number): Array<[number, Buffer]> {
-  const questTabChild = QUEST_TAB_ICON_CHILD_BY_ROOT[root] ?? QUEST_TAB_ICON_CHILD_ID;
-  const questTabIcon = (root << 16) | questTabChild;
+/** The login's widget flags inside the tabs, each with the component it is on (its interface is uid >>> 16). */
+function gameframeFlagEntries(): Array<[number, Buffer]> {
   return [
     [EQUIPMENT_QUIVER_SLOT_UID, encodeWidgetSetFlagsRange(EQUIPMENT_QUIVER_SLOT_UID, -1, -1, EQUIPMENT_QUIVER_SLOT_FLAGS)],
     [MAIN_INVENTORY_WIDGET_UID, encodeWidgetSetFlagsRange(MAIN_INVENTORY_WIDGET_UID, 0, 27, MAIN_INVENTORY_SLOT_FLAGS)],
     [PRAYERBOOK_FILTER_MENU_UID, encodeWidgetSetFlagsRange(PRAYERBOOK_FILTER_MENU_UID, 0, PRAYERBOOK_FILTER_LAST_ROW, FIRST_OPTION_FLAG)],
     [MAGIC_SPELLBOOK_FILTER_MENU_UID, encodeWidgetSetFlagsRange(MAGIC_SPELLBOOK_FILTER_MENU_UID, 0, MAGIC_SPELLBOOK_FILTER_LAST_ROW, FIRST_OPTION_FLAG)],
-    [questTabIcon, encodeWidgetSetFlags(questTabIcon, QUEST_TAB_ICON_FLAGS)],
     [ACCOUNT_SUMMARY_ENTRY_LIST_UID, encodeWidgetSetFlagsRange(ACCOUNT_SUMMARY_ENTRY_LIST_UID, ACCOUNT_SUMMARY_QUESTS_ROW, ACCOUNT_SUMMARY_ACHIEVEMENTS_ROW, 1 << 1)],
     [ACCOUNT_SUMMARY_ENTRY_LIST_UID, encodeWidgetSetFlagsRange(ACCOUNT_SUMMARY_ENTRY_LIST_UID, ACCOUNT_SUMMARY_COMBAT_TASKS_ROW, ACCOUNT_SUMMARY_COMBAT_TASKS_ROW, (1 << 1) | (1 << 2) | (1 << 3) | (1 << 4))],
     [ACCOUNT_SUMMARY_ENTRY_LIST_UID, encodeWidgetSetFlagsRange(ACCOUNT_SUMMARY_ENTRY_LIST_UID, ACCOUNT_SUMMARY_COLLECTION_LOG_ROW, ACCOUNT_SUMMARY_COLLECTION_LOG_ROW, (1 << 1) | (1 << 2))],
@@ -2715,13 +2718,14 @@ function gameframeFlagEntries(root: number): Array<[number, Buffer]> {
 }
 
 export function encodeGameframeFlags(root: number = 161): Buffer[] {
-  return gameframeFlagEntries(root).map(([, packet]) => packet);
+  return [...gameframeFlagEntries(), ...sideTabStoneEntries(root)].map(([, packet]) => packet);
 }
 
 /**
  * What the login sends for one side tab, for mounting it again: the client drops an
  * interface's flags when it closes, so a tab the tutorial kept closed needs its flags (and the
- * quest tab its journal, with the character summary's) once more when it opens.
+ * quest tab its journal, with the character summary's) once more when it opens. Its stone's
+ * options are enabled again too, as live does: a closed tab can have had them taken off.
  */
 export function encodeGameframeTabSetup(group: number, root: number = 161): Buffer[] {
   const packets: Buffer[] = [];
@@ -2733,8 +2737,11 @@ export function encodeGameframeTabSetup(group: number, root: number = 161): Buff
   if (group === SIDE_CHANNELS_GROUP_ID) {
     packets.push(encodeOpenSub(SIDE_CHANNELS_GROUP_ID, SIDE_CHANNELS_CONTENT_CHILD_ID, CHAT_CHANNEL_GROUP_ID));
   }
-  for (const [uid, packet] of gameframeFlagEntries(root)) {
+  for (const [uid, packet] of gameframeFlagEntries()) {
     if (groups.includes(uid >>> 16)) packets.push(packet);
+  }
+  for (const [tabGroup, packet] of sideTabStoneEntries(root)) {
+    if (tabGroup === group) packets.push(packet);
   }
   return packets;
 }

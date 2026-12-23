@@ -258,11 +258,10 @@ function disabledShop(event) {
   if (passive(event.player, "disabledShops")?.shops.includes(event.shopId)) event.allow = false;
 }
 
-/** A death in the Wilderness, or one soon after leaving it that counts as such (EscapeDeath.Wilderness.js). */
+/** A player's kill in the Wilderness, or soon after leaving it, that counts as a PvP death (EscapeDeath.Wilderness.js). */
 function isWildernessDeath(player) {
-  if (Common.core.Wilderness.isIn(player)) return true;
-  const query = { player, pvp: false };
-  Common.api.emitCustomEvent("wilderness:escape-death", query);
+  const query = { player, pvp: Common.core.Wilderness.isIn(player) };
+  Common.api.emitCustomEvent("wilderness:pvp-death", query);
   return query.pvp;
 }
 

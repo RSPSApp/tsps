@@ -174,7 +174,8 @@ function markRaidDeath({ player }) {
 }
 
 function keepItemsOnDeath(event) {
-  if (inside(event.player) || Raid.raidDeaths.has(event.player)) event.shouldDrop = false;
+  const { player } = event;
+  if (inside(player) || Raid.leaving.has(player) || Raid.raidDeaths.has(player)) event.shouldDrop = false;
 }
 
 function respawnInRaid(event) {

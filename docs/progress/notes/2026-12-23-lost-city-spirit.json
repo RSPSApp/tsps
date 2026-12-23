@@ -1,0 +1,7 @@
+{
+  "item": "Quests/Lost City",
+  "note": "2026-12-23, branch fix/lost-city-spirit-rsprox-parity: The Tree spirit comes for the player the tick after it appears, round the tree when the player is west of it, and strikes on the third tick at the soonest; before, it stood still until it could see them (rsprox.com 577cff7c3c554709a8a85bb1017992dc t2505-2508, 4f8a1d720ffe42c292355240a8c97880 t4083-4086 and seven more, normal worlds). With the player south of the tree it stops behind it until they move out to the side, as live's did (f4478f73c7bc4581a3e045833ec148e6 t817-820). Verified by server/tests/lost-city-spirit.test.cjs. All task statuses remain done.",
+  "implementedIn": [
+    "server/tests/lost-city-spirit.test.cjs"
+  ]
+}

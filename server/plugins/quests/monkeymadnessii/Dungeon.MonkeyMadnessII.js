@@ -71,6 +71,18 @@ function wrongRoute(player, branch) {
   return choice !== path;
 }
 
+/**
+ * The monkeybars (28724 at 2504,9190 and 28727 at 2504,9202), from the tile south of them to the tile north. Wiki
+ * (Kruk's Dungeon): they "can only be used while the player is holding a Kruk monkey greegree".
+ */
+const BARS_SOUTH = [2504, 9189, 1];
+const BARS_NORTH = [2504, 9203, 1];
+const BARS_REFUSED = "A magical force prevents you from gripping the monkeybars.";
+// As the Ape Atoll Agility Course's monkeybars, a rung a tick.
+const BARS_JUMP_UP = 3482;
+const BARS_MOVE = 3483;
+const BARS_JUMP_DOWN = 3484;
+
 const CLIMB_UP = 828;
 const CLIMB_DOWN = 827;
 const JUMP = 769; // human_steppingstonejump
@@ -184,6 +196,20 @@ function squeezeSteps(from, to) {
     { tele: to },
     { anim: SQUEEZE_OUT },
   ];
+}
+
+/** Ours: the ticks and moves of the Ape Atoll course's bars, as no source shows these ones used. */
+function barsSteps(to) {
+  const north = to === BARS_NORTH;
+  const dir = north ? "north" : "south";
+  const [x, end, z] = to;
+  const from = north ? BARS_SOUTH[1] : BARS_NORTH[1];
+  const steps = [{ faceDir: dir }, { anim: BARS_JUMP_UP }, { wait: 1 }];
+  for (let y = from + (north ? 1 : -1); y !== end; y += north ? 1 : -1) {
+    steps.push({ move: [x, y, z], anim: BARS_MOVE, speed: [0, 30], dir, ticks: 1 });
+  }
+  steps.push({ move: to, anim: BARS_JUMP_DOWN, speed: [0, 30], dir, ticks: 1 }, { anim: -1 });
+  return steps;
 }
 
 function attach(api, { hasAccess, entry }) {
@@ -487,13 +513,39 @@ function attach(api, { hasAccess, entry }) {
     }
   }
 
+  const isBars = (event) => (event.objectId === O.MONKEYBARS_7 || event.objectId === O.MONKEYBARS_8)
+    && optionOf(event) === "Swing across";
+
+  function routeBars(event) {
+    if (event.itemId != null || event.destination || !isBars(event)) return;
+    const [x, y, z] = event.objectId === O.MONKEYBARS_7 ? BARS_SOUTH : BARS_NORTH;
+    event.destination = { x, y, z };
+  }
+
+  /** Any other form, and a human, gets the transcript's refusal (Transcript:Monkeybars (Kruk's Dungeon)). */
+  function swingBars(player) {
+    const from = coords(player.getLocation());
+    const south = onTile(from, BARS_SOUTH);
+    if (!south && !onTile(from, BARS_NORTH)) return;
+    const request = { player, form: null };
+    api.emitCustomEvent("greegree:form", request);
+    if (request.form !== "kruk") {
+      player.sendMessage(BARS_REFUSED);
+      return;
+    }
+    obstacle.run({ player }, barsSteps(south ? BARS_NORTH : BARS_SOUTH), { agility: true });
+  }
+
   function handleObject(event) {
     const { player, object, objectId } = event;
     if (!object || !hasAccess(player)) return;
     const tile = coords(object.getLocation());
     const option = optionOf(event);
     const route = routeFor(event);
-    if (route) {
+    if (isBars(event)) {
+      event.handled = true;
+      if (!obstacle.isBusy(player)) swingBars(player);
+    } else if (route) {
       event.handled = true;
       if (!obstacle.isBusy(player)) cross(event, route);
     } else if (objectId === O.PILLAR_64 && option === "Jump-on") {
@@ -546,6 +598,7 @@ function attach(api, { hasAccess, entry }) {
   api.persistAttribute(ROUTE_ATTRIBUTE, null);
   api.registerArea(new KruksDungeon([new Boundary(2497, 2684, 9133, 9276, 1)]));
   api.onObjectRoute(routeObstacle);
+  api.onObjectRoute(routeBars);
   api.onWalkRoute(stepOffPillar);
   // Ladders can run first and otherwise pairs the two underground copies.
   api.onCustomEvent("ladders:climb", claimLadder);

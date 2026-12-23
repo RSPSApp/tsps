@@ -30,6 +30,8 @@
  *   staff's method carries `poweredStaff: true` and `poweredStaffCharged(player)` (the dwarf
  *   multicannon's accuracy reads both: an uncharged staff is no powered staff to it).
  * - `swapWhenEmpty`: false keeps an emptied staff charged (a revenant weapon keeps its deposit).
+ * - `chargeless`: true for a staff that never needs charges (the Dawnbringer): it always casts, no charge is
+ *   spent, and `chargesKey`, `maxCharges` and the charge messages are not needed.
  */
 
 const LONGRANGE_EXTRA = 2;
@@ -55,7 +57,7 @@ function definePoweredStaff(api, config) {
   const weaponOf = (player) => player.getEquipment().getItems()[core.Equipment.WEAPON_SLOT] ?? null;
   const isCharged = (id) => unchargedByCharged.has(Number(id));
   const isStaff = (id) => isCharged(id) || chargedByUncharged.has(Number(id));
-  const chargesOf = (item) => clamp(item?.getMetaValue?.(config.chargesKey), config.maxCharges);
+  const chargesOf = (item) => (config.chargeless ? Infinity : clamp(item?.getMetaValue?.(config.chargesKey), config.maxCharges));
 
   function wields(player, chargedOnly = false) {
     const id = weaponOf(player)?.getId?.();
@@ -77,7 +79,7 @@ function definePoweredStaff(api, config) {
    * (the PvP Arena's load-outs) asks for a full one: charged, at its most charges.
    */
   function fillCharges(event) {
-    if (!isStaff(event.item?.getId?.())) return;
+    if (config.chargeless || !isStaff(event.item?.getId?.())) return;
     setCharges(event.item, config.maxCharges);
     event.handled = true;
   }
@@ -108,7 +110,7 @@ function definePoweredStaff(api, config) {
   /** Takes a charge; an emptied staff becomes the uncharged one. */
   function useCharge(player) {
     const staff = weaponOf(player);
-    if (!staff) return;
+    if (!staff || config.chargeless) return;
     // Content may spare the charge (a league relic): the question every powered staff asks.
     // `extra`: charges given back on top (Demonic Pacts' Regenerate above 100%), up to the staff's most.
     const consume = { player, itemId: staff.getId(), skip: false, extra: 0, magic: true };

@@ -90,6 +90,7 @@ module.exports = function attach(api) {
   api.persistAttribute(Common.DIED_DATE_ATTRIBUTE, 0);
   api.persistAttribute(Common.CHOICE_PENDING_ATTRIBUTE, false);
   api.persistAttribute(Common.DEATH_OPTION_ATTRIBUTE, 0);
+  api.persistAttribute(Common.DIED_LOGOUT_ATTRIBUTE, null);
   api.onPlayerLogin(login);
   api.onCustomEvent("tutorial:completed", tutorialCompleted);
   api.onCustomEvent("welcome-screen:greeting", greeting);

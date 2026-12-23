@@ -50,7 +50,9 @@ function build(core) {
     swamp: { level: 29, ...sapling("swamp"), bait: I.GUAM_TAR, animation: 5215, ...NET },
     // Wiki (Net trap): "irit tar cannot be used as bait for tecu salamanders, nor is it possible to smoke the traps."
     tecu: { level: 79, ...sapling("mountain"), animation: 5215, ...NET, noBait: true, noSmoke: true },
-    monkey: { level: 60, idle: O.LARGE_BOULDER_2, fail: O.LARGE_BOULDER, animation: 7259, max: 1, inputs: [[I.BANANA, 1]] },
+    // The cache's own locs for it; no recording shows one. A miss leaves the bare boulder, free to set again (`freeOnMiss`).
+    monkey: { level: 60, idle: loc("hunting_monkeytrap_set"), setting: loc("hunting_monkeytrap_setting"), failing: loc("hunting_monkeytrap_failing"),
+      fail: loc("hunting_monkeytrap_unset"), freeOnMiss: true, animation: 7259, max: 1, inputs: [[I.BANANA, 1]] },
     rabbit: { level: 27, item: I.RABBIT_SNARE, idle: O.RABBIT_SNARE, fail: O.RABBIT_SNARE, animation: 5208 },
   };
   const creatures = [

@@ -53,7 +53,7 @@ unusable in the room but still lowered. The amount is Wiki-documented only for S
 - **Combat:** melee only. Merlin's spell prevents Prayer, Ranged and Magic: Prayer is cleared on
   entry and refused inside, and an attack in either other style is refused with a game message.
 - **Death:** safe. Merlin puts the player back outside beside the squire with every item; the same
-  knight is fought again on re-entry.
+  knight is fought again on re-entry. A Hardcore Ironman keeps the status; it costs a Hardcore group a life (Wiki).
 - **Leaving, teleporting and logging out:** the knight despawns and the wave count is kept. The
   12 August 2026 change also keeps it when leaving through the door.
 - **Timeout:** a knight despawns if the fight takes too long. The Wiki gives no duration; ours is

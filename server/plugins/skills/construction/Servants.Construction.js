@@ -312,7 +312,9 @@ function startServantTask(player, task) {
   if (!runtime || !servant || !def || runtime.due !== undefined || runtime.guide || runtime.meal) return false;
   if (!Number.isSafeInteger(task.amount) || task.amount < 1 || !Number.isSafeInteger(task.itemId) || task.itemId < 1) return false;
   if (!payFromMoneyBag(player)) return false;
-  if (servant.cargo) return false;
+  // The goods it still holds come first: the player's, or what the bank had no room for.
+  if (servant.cargo && !servant.cargo.bank) { handOver(player, runtime, true); return false; }
+  if (servant.cargo && !bankCargo(player)) { converse(player, [npcSays(def, "bankFull")]); return false; }
   if (PluginManager.emitCanBank(player) === false) return false;
   const inventory = player.getInventory(), input = ItemDefinition.forId(task.itemId);
   const id = input.unNote(), item = new Item(task.itemId, task.amount, task.meta);
@@ -615,7 +617,10 @@ function offerMeal(player, runtime, meal) {
     "Something else", () => { if (still()) mainMenu(player, runtime); }));
 }
 
-/** Using an item on the servant: its question for that item, then the amount. */
+/**
+ * Using an item on the servant: its question for that item, then the amount. Ours: one who still holds the player's
+ * goods hands them over first, as on Talk-to (rsprox recording 309 tick 3558); no recording uses an item on it then.
+ */
 function itemOnServant(event) {
   const player = event.player, runtime = ownerContext(player);
   if (!runtime || event.target !== runtime.npc) return;
@@ -624,6 +629,7 @@ function itemOnServant(event) {
   if (!item || item.getId() !== event.itemId || runtime.due !== undefined || runtime.meal) return;
   const save = runtime.house.save, def = definition(save), input = item.getDefinition();
   if (payLeft(save.servant) === 0 && !payFromMoneyBag(player)) { demandWage(player, runtime); return; }
+  if (save.servant.cargo && !save.servant.cargo.bank) { handOver(player, runtime, true); return; }
   if (isBones(input.unNote())) { converse(player, [npcSays(def, "bones")]); return; }
   if (!carriable(player, item)) { player.sendMessage("Your servant cannot carry that item."); return; }
   const meta = Item.cloneMeta(item.getMeta()), itemId = event.itemId;

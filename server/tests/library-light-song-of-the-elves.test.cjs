@@ -77,9 +77,11 @@ async function pullLever(f) {
   await h.choose(f, "Pull it.");
   assert.equal(h.shown(f).text, "You pull the lever.");
 }
-function touch(f, index) {
+/** Touches a seal and hears its memory out: the progress rises at its last words. */
+async function touch(f, index) {
   const [x, y, z] = [[2676, 6101, 1], [2622, 6097, 0], [2576, 6171, 1], [2614, 6157, 0], [2580, 6163, 2], [2562, 6129, 2], [2646, 6143, 2], [2650, 6167, 1]][index];
   PM.emitObjectInteraction(objectEvent(f, h.core.CacheDefinitions.getLocId(`sote_${NAMES[index]}_seal`), [x, y, z], { clickType: 1, option: "Touch" }));
+  for (let i = 0; i < 40 && h.shown(f) && h.shown(f).text !== "And so ends the knowledge of this seal."; i++) await h.continueLine(f);
   f.player.getDialogueManager().reset();
 }
 
@@ -97,7 +99,7 @@ test("the whole library as live played it: every act gives the recorded beams, t
       stage = where;
       if (stage < 94) continue;
       // An odd stage is a seal its light has reached; the player's touch makes it even.
-      if (stage > 94 && stage % 2 === 0) touch(f, (stage - 96) / 2);
+      if (stage > 94 && stage % 2 === 0) await touch(f, (stage - 96) / 2);
       assert.equal(varbit(f, SOTE), stage, at);
       if (stage !== 96) continue;
       assert.equal(openTray(f).title, trays[96]);
@@ -160,7 +162,7 @@ test("a change puts out every beam and lights them again, and the seal's varbit 
   await pullLever(f);
   assert.equal(varbit(f, varbitId("0_e_1-seal")), 0);
   assert.equal(varbit(f, SOTE), 97);
-  touch(f, 1);
+  await touch(f, 1);
   assert.equal(varbit(f, SOTE), 98);
 });
 
@@ -212,7 +214,7 @@ test("a pillar is clicked and a mirror used on it as a client does, and Close sh
   assert.equal(panel(f), true);
 });
 
-test("a save from the old fixed route goes on: a seal it had lit is lit, and its mirrors are in the tray again", (t) => {
+test("a save from the old fixed route goes on: a seal it had lit is lit, and its mirrors are in the tray again", async (t) => {
   const old = { "quest.song_of_the_elves.library-mirrors": 7, "quest.song_of_the_elves.library-crystals": "red" };
   const mid = actor(t, { seals: 3, attributes: { ...old, "quest.song_of_the_elves.library-puzzle": "1:4",
     "quest.song_of_the_elves.library-pillar-state": JSON.stringify({ "2609,6158,1": { operation: "E", x: 2609, y: 6158, z: 1, step: 0 } }) } });
@@ -220,7 +222,7 @@ test("a save from the old fixed route goes on: a seal it had lit is lit, and its
   assert.equal(openTray(mid).title, "There are 7 mirrors and 1 crystal in the tray...");
   const done = actor(t, { seals: 3, attributes: { ...old, "quest.song_of_the_elves.library-puzzle": "1:8" } });
   assert.equal(varbit(done, SOTE), 97);
-  touch(done, 1);
+  await touch(done, 1);
   assert.equal(varbit(done, SOTE), 98);
 });
 

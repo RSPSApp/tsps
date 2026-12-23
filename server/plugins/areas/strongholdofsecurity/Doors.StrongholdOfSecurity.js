@@ -1,8 +1,8 @@
 /**
- * The Stronghold's doors, as captured. Doors come in pairs with a gap between them; entering the
- * gap is free, leaving it asks a security question - unless that door is the one the player last
- * answered, or the whole Stronghold is done (Wiki). Any answer lets the player through: the
- * door gives its response, then opens.
+ * The Stronghold's doors, as captured. Doors come in pairs with a gap between them. Entering the
+ * gap is free. Each click to leave it either asks a security question or, by chance, lets the
+ * player through. Leagues and Grid Master never ask, and nothing asks once the whole Stronghold is
+ * done (Wiki). Any answer lets the player through: the door gives its response, then opens.
  *
  * Passing a door: busy, the drag animation (4282) and sound 2858; a tick later the player is on
  * the other side; a tick after that busy clears and the door's appear animation (4283) plays.
@@ -33,7 +33,11 @@ const DOOR_SOUND = new Sound(2858, 1, 0, 0);
 const SIDE = [[-1, 0], [0, 1], [1, 0], [0, -1]];
 /** How far a door's partner can be. */
 const PAIR_RANGE = 4;
-const LAST_ANSWERED_ATTRIBUTE = "sos.last-answered-door";
+/**
+ * How often a click on the way out of a gap passes without a question. An estimate: 38 of the 123 such clicks in recordings
+ * of ordinary worlds, by players who had not finished the Stronghold (31%, 95% range 23-40%). The chance itself isn't published.
+ */
+const FREE_CHANCE = 0.3;
 const ASK = "To pass you must answer me this: ";
 
 let pluginApi;
@@ -44,7 +48,6 @@ function bind(api) {
   TaskManager = api.getTaskManager();
 }
 
-const doorKey = (location) => `${location.getX()},${location.getY()},${location.getZ()}`;
 const distance = (a, b) => Math.abs(a.getX() - b.getX()) + Math.abs(a.getY() - b.getY());
 
 /** How far `at` is from the door's tile along the passage: above 0 is behind the door's wall. */
@@ -133,7 +136,7 @@ function randomQuestion(random = Math.random) {
 }
 
 /** A security question; whatever the answer, its response, then through the door. */
-function ask(player, name, door, to, random = Math.random) {
+function ask(player, name, to, random = Math.random) {
   const question = randomQuestion(random);
   const floor = Data.FLOORS.find((entry) => entry.door === name);
   const say = (index, text) => new DoorChatDialogue(index, floor.doorHead, floor.doorSpeaker, text);
@@ -141,7 +144,6 @@ function ask(player, name, door, to, random = Math.random) {
   chain.add(say(0, `${ASK}${question.question}`));
   chain.add(new ActionDialogue(1, { execute: () => {
     pluginApi.sendMultiChatboxPrompt(player, "Select an option", ...question.options.flatMap((option) => [option.text, () => {
-      player.setAttribute(LAST_ANSWERED_ATTRIBUTE, doorKey(door.getLocation()));
       player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(
         say(0, option.response),
         new ActionDialogue(1, { execute: () => {
@@ -159,17 +161,19 @@ function open(event) {
   return true;
 }
 
+/** The doors never speak on a Deadman world either (Wiki, Stronghold of Security, Changes, 27 November 2024); Count Check's offer is not theirs. */
+const deadmanWorld = () => pluginApi.getPluginConfig("DeadmanMode:enabled", false) === true;
+
 function openNow(event) {
   const { player, object } = event;
   const name = event.definition?.getName?.() ?? ObjectDefinition.forId(object.getId())?.getName?.();
   const from = player.getLocation();
   const to = passage(object, from);
-  const answered = player.getAttribute(LAST_ANSWERED_ATTRIBUTE) === doorKey(object.getLocation());
-  if (!answered && !Data.isComplete(player) && leavesGap(object, name, from, to)) {
-    ask(player, name, object, to);
+  if (leavesGap(object, name, from, to) && !Data.isComplete(player) && !Data.inSpecialMode(pluginApi, player) && !deadmanWorld() && Math.random() >= FREE_CHANCE) {
+    ask(player, name, to);
   } else {
     pass(player, to);
   }
 }
 
-module.exports = { LAST_ANSWERED_ATTRIBUTE, bind, open, pass, ask, passage, partnerOf, leavesGap, across };
+module.exports = { FREE_CHANCE, bind, open, pass, ask, passage, partnerOf, leavesGap, across };

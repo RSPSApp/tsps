@@ -7,6 +7,7 @@ const fs = require("fs");
 const path = require("path");
 const { GameConstants } = require("../../../src/main/typescript/elvarg/game/GameConstants");
 const { Location } = require("../../../src/main/typescript/elvarg/game/model/Location");
+const { inGridMaster } = require("../../items/EchoItems");
 
 const DATA = JSON.parse(
   fs.readFileSync(path.join(__dirname, "..", "data", "stronghold-of-security.json"), "utf8"),
@@ -46,8 +47,15 @@ function isComplete(player) {
   return FLOORS.every((floor) => isClaimed(player, floor));
 }
 
+/** A league or Grid Master character. */
+function inSpecialMode(api, player) {
+  const query = { player, league: null };
+  api.emitCustomEvent("league:profile", query);
+  return query.league !== null || inGridMaster(api, player);
+}
+
 function restore({ player }) {
   for (const floor of FLOORS) if (isClaimed(player, floor)) player.getPacketSender().sendVarbit(floor.reward.emoteVarbit, 1);
 }
 
-module.exports = { DATA, FLOORS, CLAIMED_ATTRIBUTE, toLocation, upDestination, floorByObject, claimed, isClaimed, claim, isComplete, restore };
+module.exports = { DATA, FLOORS, CLAIMED_ATTRIBUTE, toLocation, upDestination, floorByObject, claimed, isClaimed, claim, isComplete, inSpecialMode, restore };

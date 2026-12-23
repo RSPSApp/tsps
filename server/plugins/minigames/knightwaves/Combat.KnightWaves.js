@@ -1,32 +1,45 @@
 "use strict";
 
 /**
- * A knight's damaging hit lowers the stats its Wiki page names. The activity page lists the
- * melee stats; the individual pages add Ranged and Magic (unusable here, but still lowered).
- * Only Sir Lancelot's amount is on the Wiki ("by 5 each"); the same five is used everywhere and
- * disclosed in docs/knight-waves.md.
+ * The knights' hits and the ground's rules: every accurate hit drains (Common.KNIGHTS), and only melee is fought.
+ * Merlin speaks up for the first Ranged or Magic attack (t1018), and the chat repeats him while he is on screen.
  */
 const Common = require("./Common.KnightWaves");
+const Room = require("./Room.KnightWaves");
 
-function drain(event) {
-  const { attacker, target, hit } = event;
-  const tag = attacker?.__knightWaves;
-  if (!tag || !target?.isPlayer?.() || target !== tag.player) return;
-  if (hit?.isAccurate?.() !== true || (hit.getTotalDamage?.() ?? 0) <= 0) return;
-  const knight = Common.knightAt(tag.index);
-  if (!knight) return;
-  const skills = target.getSkillManager?.();
-  if (!skills) return;
-  for (const name of knight.drains) {
-    const skill = Common.core.Skill?.[name];
-    if (skill === undefined) continue;
-    const current = skills.getCurrentLevel(skill);
-    skills.setCurrentLevel(skill, Math.max(0, current - Common.DRAIN_PER_HIT), true);
+const MERLIN = 3529;
+
+function drain({ attacker, target, hit }) {
+  const session = target?.isPlayer?.() ? Room.sessionOf(target) : null;
+  if (!session || session.npc !== attacker || hit?.isAccurate?.() !== true) return;
+  const skills = target.getSkillManager();
+  for (const name of Common.knightAt(session.index).drains) {
+    const skill = Common.core.Skill[name];
+    skills.setCurrentLevel(skill, Math.max(0, skills.getCurrentLevel(skill) - Common.DRAIN_PER_HIT), true);
   }
+}
+
+function meleeOnly(event) {
+  const { attacker, target, method } = event;
+  const session = attacker?.isPlayer?.() ? Room.sessionOf(attacker) : null;
+  if (!session || session.npc !== target) return;
+  const { CombatType } = Common.core;
+  if (method?.type?.() !== CombatType.RANGED && method?.type?.() !== CombatType.MAGIC) return;
+  event.allow = false;
+  if (attacker.getDialogueManager().isActive()) event.message = Common.MESSAGES.meleeOnly;
+  else Room.merlinSays(attacker, MERLIN, Common.MESSAGES.meleeOnly);
+}
+
+function noPrayer(event) {
+  if (!Room.sessionOf(event.player)) return;
+  event.disabled = true;
+  event.message = Common.MESSAGES.noPrayer;
 }
 
 function attachCombat(api) {
   api.onCombatHitResolved(drain);
+  api.onCanAttack(meleeOnly);
+  api.onPrayerDisabled(noPrayer);
 }
 
-module.exports = { attachCombat, drain };
+module.exports = { attachCombat, drain, meleeOnly, noPrayer };

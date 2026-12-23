@@ -179,7 +179,7 @@ test("too low a level is refused on the choice; nothing to churn says so", () =>
   const none = churner(99, []);
   churn(none);
   assert.equal(none.sent.menu, null);
-  assert.deepEqual(none.sent.messages, ["You have nothing to churn."]);
+  assert.deepEqual(none.sent.messages, ["You need some milk, cream or butter to use in the churn."]);
 });
 
 test("a full inventory keeps the bucket in the milk's slot and drops the product (Wiki)", (t) => {

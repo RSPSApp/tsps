@@ -86,6 +86,7 @@ below are that recording's. `Biohazard.Quest.js` follows it:
 - **Guidor** takes the sample, the vials and the touch paper, and the stage moves 12 → 14, as he says "This result can
   only mean one thing..." (3dbbd0ed t1521, a8eb6d76 t1705). Ours: one of them gone since he looked for them ends the talk
   there.
+- **Elena afterwards** asks about the king once; from then on she wishes she knew more (the Wiki's "again" talk).
 - **Completion** (1241): the cage key leaves the backpack. The scroll shows the distillator (zoom 400, at 71,128) with
   jingle 152 and "3 Quest Points", "1,250 Thieving XP", "Full West Ardougne Access", "Combat Training Camp Access"
   (public recording a8eb6d76 t2035); "Do you need anything else adventurer?" opens as it is closed (t2037, and 3dbbd0ed

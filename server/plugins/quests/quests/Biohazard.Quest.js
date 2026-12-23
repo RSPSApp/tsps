@@ -131,6 +131,10 @@ module.exports = function registerBiohazardQuest(api) {
   const VARBIT_MET_OMART = 9104;
   const MET_OMART_ATTRIBUTE = "biohazard:met-omart";
   const OMART_PIGEONS_LINE = "I reckon some of Jerico's pigeons might help us out here.";
+  /** Elena has asked about the king, so her next talk after the quest is the Wiki's other one. */
+  const ELENA_TOLD_ATTRIBUTE = "biohazard:elena-told";
+  const ELENA_DONE_VARIANT = "return-to-ardougne-talking-to-elena-after-finishing-the-quest";
+  const ELENA_TOLD_LINE = "I hope so. Even without the plague,";
   const GIVEN_VIALS_ATTRIBUTE = "biohazard:given-vials";
   /** Refunded wrong-vial transactions, one entry per failed courier hand-over. */
   const CHANCY_REFUND_ATTRIBUTE = "biohazard:chancy-refunds";
@@ -662,7 +666,11 @@ module.exports = function registerBiohazardQuest(api) {
   }
 
   function elenaVariant(stage, player) {
-    if (stage >= STAGE_COMPLETE) return "return-to-ardougne-talking-to-elena-after-finishing-the-quest";
+    if (stage >= STAGE_COMPLETE) {
+      return Number(player.getAttribute(ELENA_TOLD_ATTRIBUTE)) === 1
+        ? `${ELENA_DONE_VARIANT}-talking-to-elena-again-after-finishing-the-quest`
+        : ELENA_DONE_VARIANT;
+    }
     if (stage === STAGE_REPORTED_TO_ELENA) {
       return "return-to-ardougne-talking-to-elena-after-talking-to-guidor-talking-to-elena-again-before-talking-to-the-king";
     }
@@ -964,6 +972,10 @@ module.exports = function registerBiohazardQuest(api) {
         player.setAttribute(MET_OMART_ATTRIBUTE, 1);
         player.getPacketSender().sendVarbit(VARBIT_MET_OMART, 1);
       });
+      return;
+    }
+    if (value.startsWith(ELENA_TOLD_LINE)) {
+      whenShown(request, () => player.setAttribute(ELENA_TOLD_ATTRIBUTE, 1));
       return;
     }
     if (value === "You may now pass." || value === "You heard right. Head on in and see what you can do.") {
@@ -1663,6 +1675,7 @@ module.exports = function registerBiohazardQuest(api) {
   api.persistAttribute(FREE_GOWN_ATTRIBUTE, 0);
   api.persistAttribute(MET_JULIE_ATTRIBUTE, 0);
   api.persistAttribute(MET_OMART_ATTRIBUTE, 0);
+  api.persistAttribute(ELENA_TOLD_ATTRIBUTE, 0);
   api.persistAttribute(GIVEN_VIALS_ATTRIBUTE, "");
   api.persistAttribute(CHANCY_REFUND_ATTRIBUTE, "");
 

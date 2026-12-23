@@ -90,3 +90,15 @@ test("after Song of the Elves Omart has only his own page again", async (t) => {
   const f = h.actor(t, { at: PLAYER_AT, stage: 16, done: ["plague_city", "song_of_the_elves"] });
   assert.equal((await answers(f, h.spawn(f, N.OMART, NPC_AT)))[1], "Omart: Hello.");
 });
+
+test("Elena asks about the king once, and wishes she knew more after that", async (t) => {
+  const { f, npc } = meet(t, N.ELENA_2, 16);
+  const FIRST = "Elena: Not bad, did you speak to the king?", AGAIN = "Elena: Not bad, I do wish you could tell me what's going on with the plague though.";
+  await h.talk(f, npc);
+  for (let i = 0; i < 3; i++) await h.continueLine(f);
+  assert.equal(`Elena: ${h.shown(f).text}`, FIRST);
+  await h.dispatch(f, { type: "move", worldX: 2591, worldY: 3336, modifierFlags: 0 });
+  h.ticks(f, 3);
+  assert.ok((await answers(f, npc)).includes(FIRST), "left before she had her answer");
+  for (let i = 0; i < 2; i++) assert.ok((await answers(f, npc)).includes(AGAIN));
+});

@@ -18,14 +18,22 @@ const BY_THE_MOUND = [2920, 2999];
 const SPADE = 952;
 const TORCH = 594;
 const ROPE = 954;
+const CHISEL = 1755;
+const PLAQUE = 606;
 const TATTERED = 607;
 const CRUMPLED = 608;
 const CORPSE = 610;
 const SHARD = 604;
 const LOOSE_ROCKS = [2222, 2885, 9317];
+const STONE = [2221, 2901, 9379];
+const BY_THE_STONE = [2901, 9378];
+const CAVE_IN = [2220, 2887, 9373];
+const NO_ROOM = "Not enough space in your inventory.";
 const GALLOWS = [2224, 2934, 9325];
 const IN_AH_ZA_RHOON = [2898, 9401];
 const SACRED = [2795, 3089];
+const MOVE_ROCKS = "Yes, I'll carefully move the rocks to see what's behind them.";
+const WRIGGLE = "Yes, I'll wriggle through.";
 
 before(() => h.setup([MOUND_TILE, IN_AH_ZA_RHOON, [2885, 9317], [2934, 9325], SACRED]));
 after(() => h.teardown());
@@ -291,21 +299,49 @@ test("the rope: 827 two ticks on, then the roped fissure, stage 6 and the rope's
   assert.ok(pickup && h.shown(f) && pickup.tick < f.tick, "827 before the box");
 });
 
-test("down the rope: the three lines a tick apart, 827 with the second, stage 7 in Ah Za Rhoon with the third (t2563-2566)", async (t) => {
+test("down the rope: the three lines a tick apart, 827 with the second, stage 7 in Ah Za Rhoon and 3 Agility XP with the third (t2563-2566; XP be4024c7 t1008; Wiki, Fissure)", async (t) => {
   const f = h.actor(t, { at: BY_THE_MOUND, stage: 6 });
   unit().placeFissure(f.player, ROPE_FISSURE);
   await h.clickObject(f, ROPE_FISSURE, MOUND_TILE, 2);
   assert.match(shownText(f), /would you like to climb down\?$/);
   await h.continueLine(f);
   assert.equal(h.shown(f).title, "Climb into the fissure?");
+  const before = h.xp(f, "AGILITY");
   await h.choose(f, "Yes, I'll give it a go!");
+  for (let i = 0; i < 5 && h.stage(f) === 6; i++) {
+    assert.equal(h.xp(f, "AGILITY"), before, "no XP on the way down");
+    h.tick(f);
+  }
+  assert.equal(h.xp(f, "AGILITY") - before, 3, "with the stage");
   h.ticks(f, 5);
+  assert.equal(h.xp(f, "AGILITY") - before, 3, "once");
   const lines = f.messages.filter((m) => /contort your body|small crack in the rock|lower yourself to the floor/.test(m.text));
   assert.deepEqual(lines.map((m) => m.tick - lines[0].tick), [0, 1, 2], JSON.stringify(f.messages));
   assert.equal(f.animations.find((a) => a.id === 827)?.tick, lines[1].tick);
   assert.deepEqual(h.at(f), IN_AH_ZA_RHOON);
   assert.equal(h.stage(f), 7);
 });
+
+for (const [name, leave, at] of [
+  ["a logout", (f) => f.player.onLogout(), IN_AH_ZA_RHOON],
+  ["a move by something else", (f) => h.leave(f, true), [3222, 3218]],
+]) {
+  test(`down the rope: ${name} part-way gives neither the stage nor XP`, async (t) => {
+    const f = h.actor(t, { at: BY_THE_MOUND, stage: 6 });
+    unit().placeFissure(f.player, ROPE_FISSURE);
+    await h.clickObject(f, ROPE_FISSURE, MOUND_TILE, 2);
+    await h.continueLine(f);
+    const before = h.xp(f, "AGILITY");
+    await h.choose(f, "Yes, I'll give it a go!");
+    h.tick(f);
+    assert.equal(h.stage(f), 6, "control: still climbing");
+    leave(f);
+    h.ticks(f, 5);
+    assert.deepEqual(h.at(f), at);
+    assert.equal(h.stage(f), 6);
+    assert.equal(h.xp(f, "AGILITY"), before);
+  });
+}
 
 test("loose rocks: the scroll on Yes's object box (t2644); searched again with it, the empty bookcase (t2648)", async (t) => {
   const f = h.actor(t, { at: [2886, 9318], stage: 7 });
@@ -322,6 +358,186 @@ test("loose rocks: the scroll on Yes's object box (t2644); searched again with i
   await h.continueLine(f);
   await h.clickObject(f, LOOSE_ROCKS[0], LOOSE_ROCKS.slice(1), 1);
   assert.equal(shownText(f), "You see nothing here but an empty bookcase behind some rocks.");
+});
+
+test("loose rocks: the scroll pays 1.5 Agility XP, once (2 at be4024c7 t1086, 1 at c01f812a t4358; Wiki)", async (t) => {
+  const f = h.actor(t, { at: [2886, 9318], stage: 7 });
+  const before = h.xp(f, "AGILITY");
+  await h.clickObject(f, LOOSE_ROCKS[0], LOOSE_ROCKS.slice(1), 1);
+  await h.converse(f, async () => {}, [MOVE_ROCKS]);
+  assert.ok(slot(f, TATTERED) >= 0);
+  assert.equal(h.xp(f, "AGILITY") - before, 1.5);
+  await h.clickObject(f, LOOSE_ROCKS[0], LOOSE_ROCKS.slice(1), 1);
+  await h.converse(f, async () => {}, [MOVE_ROCKS]);
+  assert.equal(h.xp(f, "AGILITY") - before, 1.5, "nothing for the empty bookcase");
+});
+
+test("loose rocks: a full inventory is refused at the Yes, with no box, no scroll and no XP", async (t) => {
+  const f = h.actor(t, { at: [2886, 9318], stage: 7 });
+  h.fill(f);
+  const before = h.xp(f, "AGILITY");
+  for (let round = 0; round < 2; round++) {
+    await h.clickObject(f, LOOSE_ROCKS[0], LOOSE_ROCKS.slice(1), 1);
+    const said = await h.converse(f, async () => {}, [MOVE_ROCKS]);
+    assert.equal(said.some((line) => /start to slowly move|gingerly remove/.test(line)), false, JSON.stringify(said));
+  }
+  assert.ok(h.lines(f).includes(NO_ROOM));
+  assert.equal(slot(f, TATTERED), -1);
+  assert.equal(h.xp(f, "AGILITY"), before);
+});
+
+test("loose rocks: an inventory filled behind the first box gets no scroll, box or XP", async (t) => {
+  const f = h.actor(t, { at: [2886, 9318], stage: 7 });
+  const before = h.xp(f, "AGILITY");
+  await h.clickObject(f, LOOSE_ROCKS[0], LOOSE_ROCKS.slice(1), 1);
+  await h.continueLine(f);
+  await h.choose(f, MOVE_ROCKS);
+  h.fill(f);
+  await h.continueLine(f);
+  h.ticks(f, 3);
+  assert.equal(h.shown(f), null, "no box");
+  assert.ok(h.lines(f).includes(NO_ROOM));
+  assert.equal(h.lines(f).some((line) => /gingerly remove/.test(line)), false);
+  assert.equal(h.xp(f, "AGILITY"), before);
+});
+
+for (const [name, leave] of [
+  ["a teleport", (f) => h.leave(f)],
+  ["a logout", (f) => f.player.onLogout()],
+]) {
+  test(`loose rocks: ${name} behind the first box gives no scroll and no XP`, async (t) => {
+    const f = h.actor(t, { at: [2886, 9318], stage: 7 });
+    const before = h.xp(f, "AGILITY");
+    await h.clickObject(f, LOOSE_ROCKS[0], LOOSE_ROCKS.slice(1), 1);
+    await h.continueLine(f);
+    await h.choose(f, MOVE_ROCKS);
+    leave(f);
+    await h.continueLine(f);
+    h.ticks(f, 3);
+    assert.equal(slot(f, TATTERED), -1);
+    assert.equal(h.xp(f, "AGILITY"), before);
+  });
+}
+
+test("the narrow gap: Yes goes through for 1 Agility XP, each way (be4024c7 t1051; Wiki, Cave in)", async (t) => {
+  const f = h.actor(t, { at: [2888, 9372], stage: 7 });
+  const before = h.xp(f, "AGILITY");
+  await h.clickObject(f, CAVE_IN[0], CAVE_IN.slice(1), 1);
+  await h.converse(f, async () => {}, ["No, I'll stay here."]);
+  assert.equal(h.xp(f, "AGILITY"), before, "nothing for staying");
+  await h.clickObject(f, CAVE_IN[0], CAVE_IN.slice(1), 1);
+  await h.converse(f, async () => {}, [WRIGGLE]);
+  assert.deepEqual(h.at(f), [2888, 9283]);
+  assert.equal(h.xp(f, "AGILITY") - before, 1);
+});
+
+test("the narrow gap: its menu does nothing once the player teleports away", async (t) => {
+  const f = h.actor(t, { at: [2888, 9372], stage: 7 });
+  const before = h.xp(f, "AGILITY");
+  await h.clickObject(f, CAVE_IN[0], CAVE_IN.slice(1), 1);
+  await h.continueLine(f);
+  assert.equal(h.shown(f).title, "Wriggle through the rubble?");
+  h.leave(f);
+  await f.connection.dispatch([{ type: "dialogue_continue", widgetId: h.MultiChatboxPrompt.OPTIONS_WIDGET_ID, childIndex: 1 }]);
+  h.ticks(f, 8);
+  assert.deepEqual(h.at(f), [3222, 3218]);
+  assert.equal(h.xp(f, "AGILITY"), before);
+});
+
+// ------------------------------------------------------------------ the strange looking stone
+
+const CUT = /^You cleanly cut the plaque of letters away/;
+const cutActor = (t, options = {}) => h.actor(t, { at: BY_THE_STONE, stage: 7, items: [CHISEL], ...options });
+/** No plaque, no "placed into your inventory" and no XP. */
+function assertUncut(f, before, message) {
+  assert.equal(slot(f, PLAQUE), -1, message);
+  assert.equal(h.lines(f).some((line) => CUT.test(line)), false, JSON.stringify(h.lines(f)));
+  assert.equal(h.xp(f, "CRAFTING"), before, message);
+}
+
+test("the plaque: the chisel's 827, a tick later the plaque, its object box and 5 Crafting XP (be4024c7 t1029-1030); again, already cut", async (t) => {
+  const f = cutActor(t);
+  const before = h.xp(f, "CRAFTING");
+  await use(f, CHISEL, STONE);
+  await untilShown(f);
+  assert.match(shownText(f), CUT);
+  assert.equal(h.shown(f).who, "ItemStatementDialogue");
+  assert.ok(slot(f, PLAQUE) >= 0);
+  assert.equal(h.xp(f, "CRAFTING") - before, 5);
+  assert.equal(f.said.at(-1).tick - f.animations.find((a) => a.id === 827).tick, 1);
+  await h.continueLine(f);
+  await use(f, CHISEL, STONE);
+  h.ticks(f, 3);
+  assert.ok(h.lines(f).includes("It looks as if something has been cut from this stone."));
+  assert.equal(h.xp(f, "CRAFTING") - before, 5);
+});
+
+test("the plaque: a full inventory is refused before the animation, however often", async (t) => {
+  const f = cutActor(t);
+  h.fill(f);
+  const before = h.xp(f, "CRAFTING");
+  for (let round = 0; round < 2; round++) {
+    await use(f, CHISEL, STONE);
+    h.ticks(f, 3);
+  }
+  assertUncut(f, before);
+  assert.ok(h.lines(f).includes(NO_ROOM));
+  assert.equal(f.animations.some((a) => a.id === 827), false);
+});
+
+test("the plaque: 9 Crafting for the chisel (Wiki, Strange looking stone)", async (t) => {
+  const low = cutActor(t, { levels: { CRAFTING: 8 } });
+  const before = h.xp(low, "CRAFTING");
+  await use(low, CHISEL, STONE);
+  h.ticks(low, 3);
+  assertUncut(low, before);
+  assert.ok(h.lines(low).includes("You need to have a Crafting level of at least 9 to work this material."));
+  assert.equal(low.animations.some((a) => a.id === 827), false);
+
+  const f = cutActor(t, { levels: { CRAFTING: 9 } });
+  await use(f, CHISEL, STONE);
+  h.ticks(f, 3);
+  assert.ok(slot(f, PLAQUE) >= 0);
+});
+
+test("the plaque: none once the quest is done, only the transcript's line", async (t) => {
+  const f = cutActor(t, { stage: 15 });
+  const before = h.xp(f, "CRAFTING");
+  await use(f, CHISEL, STONE);
+  h.ticks(f, 3);
+  assertUncut(f, before);
+  assert.ok(h.lines(f).includes("You notice nothing significant about this."));
+});
+
+for (const [name, between, after] of [
+  ["the chisel dropped", (f) => h.drop(f, CHISEL), (f) => assert.equal(slot(f, CHISEL), -1, "control: dropped")],
+  ["the last slot filled", (f) => h.fill(f), (f) => assert.ok(h.lines(f).includes(NO_ROOM))],
+  ["a move elsewhere", (f) => h.leave(f, true), (f) => assert.deepEqual(h.at(f), [3222, 3218])],
+  ["a logout", (f) => f.player.onLogout(), (f) => assert.deepEqual(h.at(f), BY_THE_STONE)],
+]) {
+  test(`the plaque: ${name} between the animation and the cut gives nothing`, async (t) => {
+    const f = cutActor(t);
+    const before = h.xp(f, "CRAFTING");
+    await use(f, CHISEL, STONE);
+    for (let i = 0; i < 5 && !f.animations.some((a) => a.id === 827); i++) h.tick(f);
+    assert.equal(f.animations.at(-1).id, 827, "control: the cut has started");
+    assert.equal(slot(f, PLAQUE), -1, "control: and isn't done");
+    await between(f);
+    h.ticks(f, 4);
+    assertUncut(f, before, name);
+    after(f);
+  });
+}
+
+test("the plaque: two uses on one tick cut one", async (t) => {
+  const f = cutActor(t);
+  const before = h.xp(f, "CRAFTING");
+  const packet = { type: "item_on_object", itemId: CHISEL, slot: slot(f, CHISEL), widgetId: 149 << 16, objectId: STONE[0], x: STONE[1], y: STONE[2] };
+  h.ticks(f, 3);
+  await f.connection.dispatch([packet, packet]);
+  h.ticks(f, 6);
+  assert.equal(f.player.getInventory().getAmount(PLAQUE), 1);
+  assert.equal(h.xp(f, "CRAFTING") - before, 5);
 });
 
 test("gallows: 'You search the gallows...' in chat, the box three ticks later; the corpse on Yes's second object box (t2723-2751)", async (t) => {

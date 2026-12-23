@@ -262,6 +262,37 @@ test("rocks: without the beads no way down; with them two moves and the lines (t
   assert.ok(lines(f).includes("You manage to carefully clamber up."));
 });
 
+test("rocks: 0.5 Agility XP with the last line, down and up (0 then 1 at be4024c7 t2036, t2485; 1 then 0 at 491323d8 t4453, t4957; Wiki)", async (t) => {
+  const f = h.actor(t, { at: [2929, 9515], stage: STAGE.BEADS, beads: true });
+  const before = h.xp(f, "AGILITY");
+  await objectClick(f, [2257, ...ROCK_ABOVE], 1);
+  h.ticks(f, 10);
+  assert.deepEqual(h.at(f), [2928, 9511]);
+  assert.equal(h.xp(f, "AGILITY") - before, 0.5);
+  await objectClick(f, [2257, ...ROCK_BELOW], 1);
+  h.ticks(f, 10);
+  assert.deepEqual(h.at(f), [2929, 9515]);
+  assert.equal(h.xp(f, "AGILITY") - before, 1);
+});
+
+test("rocks: moved away half-way, no XP and no pull back; a logout half-way lands below with the climb's XP", async (t) => {
+  const moved = h.actor(t, { at: [2929, 9515], stage: STAGE.BEADS, beads: true });
+  const before = h.xp(moved, "AGILITY");
+  await objectClick(moved, [2257, ...ROCK_ABOVE], 1);
+  assert.ok(lines(moved).includes("You carefully try to pick your way down the rocks."), "control: on the way down");
+  h.leave(moved, true);
+  h.ticks(moved, 10);
+  assert.deepEqual(h.at(moved), [3222, 3218]);
+  assert.equal(h.xp(moved, "AGILITY"), before);
+
+  const left = h.actor(t, { at: [2929, 9515], stage: STAGE.BEADS, beads: true });
+  const start = h.xp(left, "AGILITY");
+  await objectClick(left, [2257, ...ROCK_ABOVE], 1);
+  left.player.onLogout();
+  assert.deepEqual(h.at(left), [2928, 9511]);
+  assert.equal(h.xp(left, "AGILITY") - start, 0.5);
+});
+
 test("tomb doors: each bone seq 832, a tick on the bones box and this player's door look; the third opens them and walks the player in (t4574-4599)", async (t) => {
   const f = h.actor(t, { at: [2893, 9480], stage: STAGE.BEADS, beads: true });
   for (let i = 0; i < 3; i++) f.player.getInventory().add(new h.core.Item(BONES, 1), false);

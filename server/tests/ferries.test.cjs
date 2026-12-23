@@ -1219,3 +1219,51 @@ test("the Sailor mid-Trials and Mord and Maria between the Trials and the Isles 
   click(ferry, "Mord Gunnars", "Jatizso");
   assert.equal(starts.at(-1).variant, "before-the-fremennik-trials");
 });
+
+// rsprox 227/910597, by ticks from the click at 21746: +1 the box, +2 the ship, +11 the pier, +12 the box again with the
+// fade back in, and no sound at any of them.
+test("Larry's recorded Weiss return boards at +2, lands in Rellekka at +11 and shows its box again at +12", () => {
+  const player = createPlayer({ at: new Location(2843, 3967, 0) });
+  const line = "You navigate Larry's boat back to Rellekka...";
+  const journey = CacheDefinitions.getVarpId("journey_number");
+  assert.equal(Voyages.travel(player, "larry-rellekka"), true);
+  assert.equal(player.blocked, true);
+  assert.deepEqual(player.sent.boxes, []);
+  tick(1);
+  assert.deepEqual(player.sent.boxes, [line]);
+  assert.deepEqual(player.sent.songs, [203]);
+  assert.deepEqual([player.getLocation().getX(), player.getLocation().getY(), player.getLocation().getZ()], [2843, 3967, 0]);
+  tick(1);
+  assert.deepEqual([player.getLocation().getX(), player.getLocation().getY(), player.getLocation().getZ()], [3064, 3208, 1]);
+  assert.equal(player.sent.subs.at(-1).id, CacheDefinitions.getInterfaceId("my2arm_boatride"));
+  assert.equal(player.sent.configs.get(journey), -2);
+  assert.equal(player.blocked, true);
+  tick(8);
+  assert.equal(Common.travelling(player), true, "still aboard on tick +10");
+  assert.equal(player.sent.boxes.length, 1);
+  tick(1);
+  assert.deepEqual([player.getLocation().getX(), player.getLocation().getY(), player.getLocation().getZ()], [2706, 3735, 0]);
+  assert.deepEqual(player.sent.boxes, [line], "the message is not repeated on the landing tick");
+  assert.deepEqual(player.sent.subs.at(-1).id, CacheDefinitions.getInterfaceId("my2arm_boatride"), "nor is the fade back in");
+  assert.equal(player.sent.configs.get(journey), 0);
+  assert.equal(player.blocked, false);
+  assert.equal(Common.travelling(player), false);
+  tick(1);
+  assert.deepEqual(player.sent.boxes, [line, line], "it comes a tick later");
+  assert.deepEqual(player.sent.subs.at(-1).options.postScripts[0].args, [0, 0, 0, 255, 50], "with the fade back in");
+  assert.deepEqual(player.sent.sounds, [], "the way back sends no departure sounds");
+});
+
+for (const beforeBoarding of [true, false]) {
+  test(`Larry's return logs out safely ${beforeBoarding ? 'before' : 'after'} boarding`, () => {
+    const player = createPlayer({ at: new Location(2843, 3967, 0) });
+    assert.equal(Voyages.travel(player, "larry-rellekka"), true);
+    if (!beforeBoarding) tick(2);
+    Voyages.landNow({ player });
+    tick(15);
+    assert.deepEqual([player.getLocation().getX(), player.getLocation().getY(), player.getLocation().getZ()], [2706, 3735, 0]);
+    assert.equal(player.blocked, false);
+    assert.equal(Common.travelling(player), false);
+    if (!beforeBoarding) assert.equal(player.sent.configs.get(CacheDefinitions.getVarpId("journey_number")), 0);
+  });
+}

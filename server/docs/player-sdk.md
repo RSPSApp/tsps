@@ -126,7 +126,7 @@ open.
 
 Movement and interaction: `walkTo`, `openDoor`, `talkTo`, `interactNpc`, `interactLoc`,
 `pickpocketNpc`, `pickupItem`, `dropItem`, `useItemOnLoc`, `useItemOnNpc`.
-UI: `dismissBlockingUI`, `navigateDialog`, `waitForDialogClose`, `closeInterface`.
+UI: `dismissBlockingUI`, `navigateDialog`, `waitForDialogClose`, `closeInterface`, `answerWarning`.
 Bank and shop: `openBank` (the nearest loc or NPC in view offering *Bank*, whatever its name, or a bank chest's *Use*; the next
 one when the first cannot be reached; `depositBox: true` takes a deposit box last), `closeBank`, `depositItem`, `withdrawItem`, `openShop`,
 `closeShop`, `buyFromShop`, `sellToShop`. `openDepositBox` opens a bank deposit box; with it open `depositItem` and `depositAll` deposit
@@ -166,7 +166,9 @@ call `walkTo` again. A charter ship costs hundreds of coins, so it is taken only
 the port on the crew's map, pays the fare the route counted and crosses the gangplank. Without it, a goal only a ship reaches fails
 with `needs_requirements`, naming the ship and its fare. A door or gate whose click asks one (Femi at the Tree Gnome Stronghold's gate) does the same
 only with `walkTo(..., { stopOnQuestion: true })`, which also clicks through what is said before a question; without it
-the walk closes the question and goes another way, as it always has.
+the walk closes the question and goes another way, as it always has. A warning screen (Shantay Pass, a dark cellar) is
+answered Yes on the way, except one that leads from outside the Wilderness into it, and the one into the dark Lumbridge
+Swamp Caves without a lit light: those are closed, and a script that means to go reads it with `queries.getWarning()` and answers it with `answerWarning()`.
 
 This is rs-sdk's whole `PlayerActions` set. Only its connection methods are left out, since
 there is no connection to manage. `bot` is open-ended: methods and modules are added
@@ -516,7 +518,6 @@ some profiles (`minimumProfileIds`).
 | `runtime/` | the three cores (`Sdk`, `Queries`, `PlayerActions`: the class, its state and shared helpers), `Install` (joins the topics on), `Groups`, `Reads`, `Reasons`, `Script`, `Runner`, and `ScriptRuntime` (keeps a deployed script running, built on `Runner` and `Script`) |
 | `core/` | `Core`: the one door to the game's core (binds the plugin's `api.core`). It stays free of dependencies so every client file can require it |
 | `plan/` | `sdk.plan`, and `Handles` (the plan side's views of the world) |
-| `Sdk.PlayerSdk.js` | nothing of its own: it exports `runtime/Sdk.PlayerSdk.js`, because the browser host's build checks that this path is packaged |
 
 A topic file holds one class per core it is installed on (raw reads of `PlayerSDK` and handle reads of `ClientQueries` about skills are both `read/Skills`) and exports `{ Sdk, Queries, Actions }`; `runtime/Install.PlayerSdk.js` joins them onto the cores once all three are loaded. Rules, each a test (`tests/player-sdk-layout.test.cjs`): a file's folder is the group of every method in it; one topic is one file (no catch-all file, no topic in two files); a method has one home (a second one of the same name throws at load); requires point one way (read, then queries, then actions; write, then actions; no client file requires `admin/`, `plan/` or `llm/`, and the only door from a client folder to the game's core is `core/Core`); only the plugin file and the generated reference sit beside the folders. `API.md` is generated from these files (`node scripts/player-sdk-api.cjs`), and `scripts/player-sdk-sources.cjs` is the one place that knows the layout (the generators and the ratchet tests share it).
 

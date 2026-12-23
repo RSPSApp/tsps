@@ -105,6 +105,9 @@ const CHARTER_SHIPS = "charter_ships";
 const CHARTER_SHORTEST_TRIP = 20;
 const CHARTER_ANSWER_TICKS = 5;
 const CHARTER_LANDING_TICKS = 2;
+// The warning screen (cws_warning_13) over the hole into the Lumbridge Swamp Caves, where insects bite a player without a light to death.
+const DARK_CAVE_WARNING = 13;
+const LIT_BUG_LANTERN = 7053;
 // A travel leg is walked this many path tiles a click (inside the route finder's window).
 const WALK_STEP = 30;
 const WALK_STEP_TICKS = 40;
@@ -589,6 +592,20 @@ class PlayerActions {
     return ok(`Sailed to ${port.name}`, { clicked });
   }
 
+  /**
+   * Whether walkTo answers Yes to this warning screen by itself: not on a way from outside the Wilderness into it, nor into the dark
+   * swamp caves without a lit light: an item that can be extinguished, worn if it can be worn (a mining helmet or an abyssal lantern in
+   * the pack lights nothing). A lit bug lantern is no light (Wiki: Light sources).
+   */
+  _agreesTo({ warning }, from, arrive) {
+    const { read, queries } = this.sdk.client;
+    if (queries.wildernessLevelAt(arrive.x, arrive.y) > 0 && queries.wildernessLevelAt(from.x, from.y) === 0) return false;
+    if (warning !== DARK_CAVE_WARNING) return true;
+    const options = (item) => (item.id === LIT_BUG_LANTERN ? [] : this.sdk.data.item(item.id)?.actions ?? []);
+    const lit = (item) => options(item).includes("Extinguish");
+    return read.getEquipment().some(lit) || read.getInventory().some((item) => lit(item) && !options(item).some((o) => o === "Wear" || o === "Wield"));
+  }
+
   /** Click a planned transport and wait to land near where it goes. */
   async _takeTransport({ transport, arrive }, deadline, { stopOnQuestion = false } = {}) {
     if (transport.type === CHARTER_SHIPS) return this._charterTo(transport, arrive, deadline);
@@ -603,7 +620,18 @@ class PlayerActions {
     for (let click = 0; click < 2; click++) {
       const clicked = this.sdk.client.actions.clickTransport(transport);
       if (clicked.error) return fail("blocked", clicked.error);
-      await this._waitUntil(() => landed() || !!this.sdk.client.read.getDialog(), ride);
+      // A warning screen (Shantay Pass's desert) holds the click until it is answered. One this walk does not agree to is closed as before,
+      // and a script that means to go answers it (answerWarning).
+      const asks = () => this.sdk.client.queries.getWarning?.()?.question === true;
+      await this._waitUntil(() => landed() || !!this.sdk.client.read.getDialog() || asks(), ride);
+      if (asks()) {
+        if (!this._agreesTo(this.sdk.client.queries.getWarning(), from, arrive)) {
+          await this.dismissBlockingUI();
+          return fail("blocked", `${clicked.name} shows a warning that walkTo leaves to the script (answerWarning)`, { clicked });
+        }
+        await this.sdk.client.actions.answerWarning(true);
+        await this._waitUntil(() => landed() || !!this.sdk.client.read.getDialog(), ride);
+      }
       if (landed()) return ok(`${clicked.option} ${clicked.name}`, { clicked });
       // With stopOnQuestion, what is only said first is clicked through, so a question after it (Femi's) stops the walk too.
       const dialog = stopOnQuestion ? await this._throughStatements() : this.sdk.client.read.getDialog();

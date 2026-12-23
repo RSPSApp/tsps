@@ -17,6 +17,7 @@ The opening (Another Cook's Quest, the feast and the frozen room) was played on 
 
 ## Findings
 
+- **fixed** 21 December 2026: Sir Amik's inspection accepts Legends' Quest from its declared started state (currently stage 1), rather than requiring Gujuo's stage-5 agreement, and Quest Helper's Sir Amik route asks for the same. The 107 quest-point and completed-quest prerequisites remain enforced. The Cook also stops choosing Pirate Pete's partial recap after Pete has been rescued, so the complete common advice menu and Sir Amik's recipe remain reachable through More/Previous. Verified in `server/tests/rfd-dragon-token-bank.test.cjs`; these are targeted regression checks, not a new full-quest capture replay. [Sir Amik requirements](https://oldschool.runescape.wiki/w/Recipe_for_Disaster/Freeing_Sir_Amik_Varze).
 - **fixed** The start ([#8296](https://github.com/RSPSApp/tsps/issues/8296)), against RFD-Start, RFD-MountainDwarf, RFD-LumbridgeGuide and RFD-Finish (rev 243.1):
   - "Angry! It makes me angry!" goes on to "I needed to test you and see if I could trust you..." like the other answer. Both share one continuation, which the Wiki writes only under the second; the dumper now follows it.
   - The hand-in opens Another Cook's Quest's own scroll on its tick (RFD-Start tick 354): jingle 152, "You have assisted the Lumbridge Cook... again!", the chef's hat at zoom 400 and 78,128, and four reward lines. The Cook's "You absolutely MUST go through..." and the game message come once it is closed (tick 364). It is at the hand-in, not after the feast.

@@ -6,7 +6,7 @@
 // boat's deck copies) with the loc frames the client was sent since its scene was built laid over it; ground stacks are the
 // ground-item frames. Names, options and levels come from the cache.
 
-const { clientScene, healthRatio, boatAt } = require("./ClientScene.PlayerSdk");
+const { clientScene, healthRatio, boatAt, deckOf } = require("./ClientScene.PlayerSdk");
 const ClientView = require("./ClientView.PlayerSdk");
 const Scene = require("./Scene.PlayerSdk");
 
@@ -45,6 +45,22 @@ function locsAround(core, decoded, center, radius, region) {
   return found;
 }
 
+/**
+ * The locs of the boat's deck around the player, all on the level the player stands on. Everyone aboard stands on level 0 of the deck
+ * scene, where a click resolves too, while the client draws the deck's own objects (helm, sails, facilities) on the template's deck
+ * plane above it (BoatDeckArea.addLoc). Of two on one tile the upper is the one on deck.
+ */
+function deckLocsAround(core, decoded, here, radius, boat) {
+  const deckLevel = deckOf(boat.configId)?.deckLevel ?? 1;
+  const found = new Map();
+  for (let z = here.z; z <= Math.max(here.z, deckLevel); z++) {
+    for (const loc of locsAround(core, decoded, { x: here.x, y: here.y, z }, radius, boat.scene).values()) {
+      found.set(`${loc.x},${loc.y},${Scene.layerOf(loc.type)}`, { ...loc, z: here.z });
+    }
+  }
+  return [...found.values()];
+}
+
 /** The map objects a client draws around it, with the cache's names and options (those with neither, and not sent to it, are scenery). */
 function sceneObjects(core, p, radius) {
   const { ObjectDefinition } = core;
@@ -56,7 +72,7 @@ function sceneObjects(core, p, radius) {
   const world = decoded.region?.instance ? decoded.region : null;
   const locs = boat
     // A boat deck has two scenes: the sea around the boat's tile, and the deck around the player.
-    ? [...locsAround(core, decoded, { ...here.boat, z: 0 }, radius, world).values(), ...locsAround(core, decoded, here, radius, boat.scene).values()]
+    ? [...locsAround(core, decoded, { ...here.boat, z: 0 }, radius, world).values(), ...deckLocsAround(core, decoded, here, radius, boat)]
     : [...locsAround(core, decoded, here, radius, world).values()];
   const vars = require("../navigation/Doors.PlayerSdk").clientVars(p, core.World, core.CacheDefinitions);
   const objects = [];

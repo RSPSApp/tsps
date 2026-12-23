@@ -26,7 +26,6 @@ module.exports = function registerSheepHerderQuest(api) {
     Item,
     ItemIdentifiers,
     Location,
-    NpcDialogue,
     NpcIdentifiers,
     ObjectIdentifiers,
     Skill,
@@ -123,7 +122,6 @@ module.exports = function registerSheepHerderQuest(api) {
 
   const START_FEED_LINE = "Please also take this poisoned sheep feed";
   const REWARD_LINE = "And in recognition of your service";
-  const REWARD_HEAD = 590; // chatneu3
   /** Asked only by the two accounts that had finished Plague City and Biohazard (1002073, 1003173). */
   const PLAGUE_DOUBT_LINES = ["Are you sure it's the plague?", "Well the mourners seemed convinced"];
   /** Player heads to Halgrive that differ from the same words elsewhere (chathead-animations.json keys on the words). */
@@ -343,24 +341,24 @@ module.exports = function registerSheepHerderQuest(api) {
     if (!held(player, FEED_ITEM_ID)) player.getInventory().forceAdd(player, new Item(FEED_ITEM_ID, 1));
   }
 
-  /** The quest starts as Halgrive offers the feed (t199), not on the "Yes." before it. */
+  /**
+   * Continuing Halgrive's feed line starts the quest, on the tick the item box that hands the feed over opens
+   * (rsprox.com 93ca230a5cb74b7a9a70a1184af3e23b t258 to t263 and five more recordings).
+   */
   function startQuest(player) {
     if (quest.getStage(player) >= STAGE_STARTED) return;
     quest.setStage(player, STAGE_STARTED);
     player.sendMessage(questStartMessage(player, quest.name));
-    giveFeed(player);
   }
 
   /**
-   * Continuing his 100 coins line pays everything at once (t1301): the stage, the 3,100 coins, the
-   * experience and the scroll. His 3,000 coins line is sent on that tick too, so it stays in the chat
-   * history, but the scroll covers it before it can be read.
+   * Continuing his 3,000 coins line pays everything at once: the stage, the 3,100 coins, the experience and
+   * the scroll (rsprox.com 157fad2b7c7049c39bd04be6af5c4207 t292 to t297 and five more recordings).
    */
-  function finishQuest(player, npcId, line) {
+  function finishQuest(player) {
     if (!isDisposing(player) || !allSheepBurnt(player)) return;
     const feed = player.getInventory().getAmount(FEED_ITEM_ID);
     if (feed > 0) player.getInventory().deleteNumber(FEED_ITEM_ID, feed);
-    new NpcDialogue(0, npcId, line, "Councillor Halgrive", REWARD_HEAD).send(player);
     player.getPacketSender().sendInterfaceRemoval();
     quest.complete(player);
   }
@@ -369,8 +367,8 @@ module.exports = function registerSheepHerderQuest(api) {
     if (!HALGRIVE_NPC_IDS.has(request.npcId) || typeof request.text !== "string") return;
     const { player, text } = request;
     if (typeof request.step?.player === "string" && PLAYER_HEADS.has(text)) request.expression = PLAYER_HEADS.get(text);
-    if (text.startsWith(START_FEED_LINE)) request.before = () => startQuest(player);
-    else if (text.startsWith(REWARD_LINE)) request.before = () => finishQuest(player, request.npcId, text);
+    if (text.startsWith(START_FEED_LINE)) request.after = () => startQuest(player);
+    else if (text.startsWith(REWARD_LINE)) request.after = () => finishQuest(player);
     else if (PLAGUE_DOUBT_LINES.some((line) => text.startsWith(line)) && quest.getStage(player) < STAGE_STARTED) {
       request.skip = !otherQuest(player, "biohazard", "complete");
     }

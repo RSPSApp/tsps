@@ -12,10 +12,11 @@ const WALL = { type: "transport", menu: "Climb-over Crumbling wall", from: [4, 0
 const key = (t) => `${t.menu}`;
 
 /** A stand-in SDK: the player walks freely on its side of the wall; clicking the wall crosses it. */
-function world({ crossWorks = true, needs = null, at = { x: 0, y: 0, z: 0 }, way = WALL } = {}) {
+function world({ crossWorks = true, needs = null, at = { x: 0, y: 0, z: 0 }, warned = false, wildBehind = 0, way = WALL } = {}) {
   const me = { ...at };
   let tick = 0;
   const clicks = [];
+  let warning = null; // the wall's warning screen, when it has one (`warned`); `wildBehind`: the Wilderness level behind it
   const side = (x) => (x <= 4 ? "west" : "east");
   const sdk = {
     core: {},
@@ -24,7 +25,14 @@ function world({ crossWorks = true, needs = null, at = { x: 0, y: 0, z: 0 }, way
     getDialog: () => null,
     getPrompt: () => null,
     sendSetRun() {},
-    sendCloseModal() {},
+    sendCloseModal() { warning = null; },
+    getWarning: () => warning,
+    wildernessLevelAt: (x) => (side(x) === "east" ? wildBehind : 0),
+    async answerWarning(proceed) {
+      clicks.push(`warning ${proceed}`);
+      warning = null;
+      if (proceed) me.x = 6;
+    },
     sendWalk(x, y) {
       clicks.push(`walk ${x},${y}`);
       if (side(x) === side(me.x)) Object.assign(me, { x, y });
@@ -58,7 +66,8 @@ function world({ crossWorks = true, needs = null, at = { x: 0, y: 0, z: 0 }, way
     },
     clickTransport(transport) {
       clicks.push(transport.menu);
-      if (crossWorks && me.x === 4) me.x = 6;
+      if (warned) warning = { warning: 8, question: true };
+      else if (crossWorks && me.x === 4) me.x = 6;
       return { kind: "object", name: "Crumbling wall", id: 1, x: 5, y: 0, option: "Climb-over" };
     },
   };
@@ -132,4 +141,15 @@ test("route plans share a time budget each tick: a slow plan makes the next bot'
   const before = shared;
   await new PlayerActions(b.sdk).walkTo(8, 0, 0);
   assert.ok(shared > before, "the second plan waited for the next tick");
+});
+
+test("a warning screen on the way is answered, but a warned way into the Wilderness is not agreed to", async () => {
+  const safe = world({ warned: true });
+  assert.equal((await new PlayerActions(safe.sdk).walkTo(8, 0, 0)).success, true);
+  assert.ok(safe.clicks.includes("warning true"));
+  const wild = world({ warned: true, wildBehind: 20 });
+  const result = await new PlayerActions(wild.sdk).walkTo(8, 0, 0);
+  assert.equal(result.success, false);
+  assert.equal(wild.me.x <= 4, true);
+  assert.ok(!wild.clicks.some((click) => click.startsWith("warning")));
 });

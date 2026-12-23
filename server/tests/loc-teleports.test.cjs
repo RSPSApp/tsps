@@ -705,6 +705,29 @@ test("the DS2 cache lift boards the upper deck beside Galvek", () => {
   assert.deepEqual([visit.player.getLocation().getX(), visit.player.getLocation().getY(), visit.player.getLocation().getZ()], entry.to);
 });
 
+test("the Keep Le Faye jail ladder climbs to the keep's ground floor, and the keep's ladder back down", () => {
+  // The jail's ladder is also placed on plane 1 over the same tile, where there is no floor to leave
+  // by: Ladders took that for the other end and stranded the player there.
+  const JAIL = [25663, 1887, 4269, 0], KEEP = [25662, 1696, 4262, 0];
+  assert.ok(locAt(25663, 1887, 4269, 1), "the plane 1 copy that misled Ladders");
+  for (const [ladder, other, from, landing] of [
+    [JAIL, KEEP, [1887, 4268, 0], [1695, 4262, 0]],
+    [KEEP, JAIL, [1695, 4262, 0], [1887, 4268, 0]],
+  ]) {
+    const object = locAt(...ladder);
+    const visit = explorer(from);
+    const request = { player: visit.player, object, objectId: object.getId(), clickType: 1, handled: false };
+    hooks["ladders:climb"](request);
+    assert.equal(request.handled, true, `ladder ${ladder[0]} is claimed before Ladders guesses`);
+    runTicks(visit, 3);
+    const at = visit.player.getLocation();
+    assert.deepEqual([at.getX(), at.getY(), at.getZ()], landing);
+    core.RegionManager.loadMapFiles(landing[0], landing[1]);
+    assert.equal(core.RegionManager.getClipping(...landing, null), 0, "a clear tile");
+    assert.equal(Math.abs(landing[0] - other[1]) + Math.abs(landing[1] - other[2]), 1, "beside the other ladder");
+  }
+});
+
 test("the DS2 main-ship ladder reaches the cache-backed upper deck", () => {
   const entry = data.locs.find((loc) => loc.name === "ds2_fleet_main_ship_ladder");
   assert.deepEqual([entry.id, entry.x, entry.y, entry.z, entry.option, entry.to],

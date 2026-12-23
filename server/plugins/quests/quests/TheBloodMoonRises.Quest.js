@@ -683,13 +683,13 @@ module.exports = function registerTheBloodMoonRises(api) {
   const WYRD_AREA_ATTRIBUTE = "quest.the_blood_moon_rises.wyrd-area";
   const WYRD_DEFEATED_ATTRIBUTE = "quest.the_blood_moon_rises.wyrd-defeated";
   const WYRD_CUTSCENE_ATTRIBUTE = "quest.the_blood_moon_rises.wyrd-cutscene-active";
+  // Outside the old lab: a death in the fight wakes the player within two tiles of here (rsprox 239/4288, ticks 28016
+  // and 28895), and the way back in is beside it.
+  const OLD_LAB_OUTSIDE = Object.freeze({ x: 3541, y: 3257, z: 0 });
+  const OLD_LAB_ENTRY = Object.freeze({ id: 61254, x: 3543, y: 3257, z: 0 });
   // RSProx 4288 records the stage-150 return from the inspected fence to this
   // walkable Burgh tile (the player then walks south into the pub scene).
-  // Outside the old lab: a death in the fight wakes the player within two tiles of here (rsprox 239/4288, ticks 28016
-// and 28895), and the way back in is beside it.
-const OLD_LAB_OUTSIDE = Object.freeze({ x: 3541, y: 3257, z: 0 });
-const OLD_LAB_ENTRY = Object.freeze({ id: 61254, x: 3543, y: 3257, z: 0 });
-const WYRD_BURGH_RETURN = Object.freeze({ x: 3490, y: 9631, z: 0 });
+  const WYRD_BURGH_RETURN = Object.freeze({ x: 3490, y: 9631, z: 0 });
   const DRAKAN_AREA_ATTRIBUTE = "quest.the_blood_moon_rises.drakan-area";
   const FIRST_BLOOD_AREA_ATTRIBUTE = "quest.the_blood_moon_rises.first-blood-area";
   const FIRST_BLOOD_ARENA = Object.freeze({ minX: 2688, maxX: 2735, minY: 7810, maxY: 7880, z: 0 });
@@ -764,7 +764,7 @@ const WYRD_BURGH_RETURN = Object.freeze({ x: 3490, y: 9631, z: 0 });
   const THEATRE_NATIVE_STAGE_ATTRIBUTE = "quest.the_blood_moon_rises.theatre-native-stage";
   const PREP_COMPLETE = "quest.the_blood_moon_rises.preparations-complete";
   const wyrdEncounters = new Map();
-const enteringOldLab = new WeakSet();
+  const enteringOldLab = new WeakSet();
   const slepeIvans = new Map();
   const slepeRoys = new Map();
   const paterdomusIvans = new Map();

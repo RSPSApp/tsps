@@ -1,0 +1,4 @@
+{
+  "item": "Quests/Client of Kourend",
+  "note": "2026-12-22, branch fix/client-of-kourend-chat-heads-rsprox-parity: 121 lines of the quest's page carry the chat animations live sends, as seven rsprox.com recordings (revisions 241 to 243, normal worlds) have them; none disagrees. Five of the lines are worded a little differently in the dump and have the head live sends at the same place. A recorded line repeated in a talk no public recording shows gets its recorded head there too (inferred). Verified by server/tests/client-of-kourend-chat-heads.test.cjs. Existing task statuses unchanged."
+}

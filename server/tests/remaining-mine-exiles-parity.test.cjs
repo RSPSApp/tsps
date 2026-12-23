@@ -169,6 +169,7 @@ function setup(pluginPath, questKey, options = {}) {
     getDialogueManager: () => ({ startDialogues(chain) { current = chain; }, getCurrent: () => current, reset() { current = null; }, isActive: () => Boolean(current), advance() {} }),
     isPlayer: () => true, getAsPlayer() { return this; }, isNpc: () => false, isRegistered: () => true, isPlayerBot: () => false,
   };
+  require('./side-tabs-stand-in.cjs')(player);
   const event = (name, payload) => ({ player, handled: false, ...payload });
   return {
     api, core, hooks, quest, attrs, inventory, varbits, configs, subInterfaces, cameras, messages, xp, tasks, spawned, removed, menus,

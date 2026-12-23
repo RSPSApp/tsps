@@ -19,6 +19,7 @@ All five houses, the Munty door, orb collection and Dark Altar were played natur
 
 - **fixed** The Munty door needed a cache-pair fix before the natural route could pass it.
 - **open** Destroyed unused-lamp recovery remains under investigation.
+- **fixed** Chat heads: 121 lines of the quest's page carry the animation live sends with each, as seven public rsprox.com recordings on normal worlds show them: 5c8ae8c829da478b939bae20312d2231, 80acaac968e048b783354933a3e92d69 (revision 242), 68af9cfd89fc42c7ba5ec91a8eedd215, 362027ef58c84ec5be3910eb33fc1a60 (241), a6d139491b9347aba9bc1bfa4d65f92c, fdc9b203a59649b395a57324299c9322 and 580bbfa57c3c4f9ab8a3d97b3b2c87d4 (243). None disagrees. The heads go by speaker and words, so a recorded line repeated in a talk none of them shows gets its recorded head there too: inferred. That includes the player's "Goodbye.", recorded as Veos's arrival talk ends (a6d139491b9347aba9bc1bfa4d65f92c t375), and "Can you take me somewhere?", "Where would you like to go?" and "As you wish.", recorded with Veos in Port Sarim (362027ef58c84ec5be3910eb33fc1a60 t696, t697, t704). Five of the lines are worded a little differently in the dump and have the head live sends at the same place: "As a matter of fact, [player name], I do...", "What is there to do in Lovakenj?", Regath's "Our library is something to behold..." and "Through its power...", and Veos's "Yes, I heard it too...". Lines none of them shows keep the default head.
 
 ## Revision 242 capture parity (#5157)
 
@@ -41,6 +42,7 @@ From the user's whole-quest rsprox captures: local 1001998 and 1002104 (revision
   (Leenz 451-468, Horace 632-646, Jennifer 850-865, Munty 1058-1071, Regath 1259-1289), so the
   page's `{{tact|previous}}` there plays as the dump's `same` jump, both questions again (osrsreboxed-db capture
   source).
+- **fixed** Once all five store owners have been asked, they give their ordinary talk again, without "Can I ask you about ...?". Horace's menu in the public rsprox.com recording 68af9cfd89fc42c7ba5ec91a8eedd215 (revision 241, normal world), progress 2, is "Who are you?", "Okay, let's trade." and "No, I'm fine." (tick 4871); no other recording talks to an owner already asked. Inferred: the same for the other four, and until the quest is done. Horace greets with live's chat head 555 (tick 4870), in every talk that opens with that line; the other four keep the head live greets with in the quest's talk (Leenz 568, Jennifer 567, Munty 554, Regath 555) until the quest is done, inferred for their ordinary talk. Open: whether an owner already asked keeps the question while others are left is not recorded.
 - **Quill burning (1304):** the player's animation 4341 (urn_search_bit) and overhead "ARGH!" come
   with the box.
 - **Orb (1793-1795):** Activate plays 2721 (wanted_crystal_ball_scan), spotanim 454 at height 92 and

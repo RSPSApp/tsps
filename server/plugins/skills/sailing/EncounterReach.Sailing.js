@@ -30,6 +30,11 @@ function underTheBoat(player, npc) {
   return !!boat && core.BoatManager.isUnderHull(boat, at.getX(), at.getY()) && seaCommon.distanceToBoat(npc, boat) > 0;
 }
 
+/** Whether an encounter can go on with a player: alive and still aboard. */
+function onDeck(player) {
+  return player.isRegistered() && player.getHitpoints() > 0 && !player.isDying && !!core.BoatManager.getBoatAboard(player);
+}
+
 function later(entity, ticks, action) {
   const { Task, TaskManager } = core;
   TaskManager.submit(new (class extends Task {
@@ -79,6 +84,7 @@ function approach(player, npc, state, here, arrive) {
 }
 
 module.exports = {
+  onDeck,
   fromDeck,
   underTheBoat,
   later,

@@ -1,0 +1,4 @@
+{
+  "item": "Economy, trading & banking/Bank PIN",
+  "note": "2026-12-23, branch fix/bank-pin-rules: a new PIN of four equal digits or four in sequence is refused (Wiki); a first PIN takes 7 days whatever the recovery delay and the settings show the time left (rsprox 240/911359, 241/900121); deleting or changing a PIN takes the recovery delay, 3 days by default, and can be cancelled (Wiki, docs/bank.md); setting a first PIN asks first, and while it is coming the bank and the Grand Exchange ask once a login whether it was wanted (rsprox 240/911360, 240/911362); live's sound 1040 plays on a matching second entry and on Yes; Odovacar takes his 100 coins only as the bank or collection box opens (ours); accounts without a PIN read 3 days and Lock after 5 minutes offline, and settings from older saves stay as they were. Verified by server/tests/bank-pin.test.cjs and server/tests/bank-pin-saves.test.cjs. Task statuses are unchanged."
+}

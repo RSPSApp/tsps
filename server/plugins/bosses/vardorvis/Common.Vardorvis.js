@@ -144,7 +144,7 @@ function strike(npc, player, style, maxHit, delay, { prayerShare = null, accurat
 function damage(player, amount, splat = null, onApplied = null) {
   const { HitDamage, HitMask } = core;
   const value = Math.max(0, Math.floor(amount));
-  const hit = new HitDamage(value, value > 0 ? HitMask.RED : HitMask.BLUE);
+  const hit = new HitDamage(value, value > 0 ? HitMask.RED : HitMask.BLUE).markAttack();
   if (splat != null) hit.setSplatTypes(splat, splat);
   if (onApplied) hit.onApplied(onApplied);
   player.getCombat().getHitQueue().addPendingDamage([hit]);

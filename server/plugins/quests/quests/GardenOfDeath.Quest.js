@@ -30,6 +30,8 @@ module.exports = function registerGardenOfDeathQuest(api) {
   const VINES = new Set([VINES_TRANSFORM, ObjectIdentifiers.VINES_23, ObjectIdentifiers.VINES_24, ObjectIdentifiers.VINES_25]); // cache tgod_vines multi-loc
   const BUSY_VARBIT = 12393; // busy
   const TRANSLATIONS_GROUP = 804, TABLET_GROUP = 748, NOTE_GROUP = 625;
+  // Live sets the stone behind the text at every read (rsprox.com 4dfe341f t1627); the cache's default is another model.
+  const TABLET_BACKGROUND_CHILD = 1, TABLET_BACKGROUND_MODEL = 46830;
   const WORDS_ATTRIBUTE = "garden-of-death:translations", SEEN_WORDS_ATTRIBUTE = "garden-of-death:seen-words";
   const VERSION_ATTRIBUTE = "garden-of-death:stage-version";
   const LEGACY_WORDS_ATTRIBUTE = "quest.the_garden_of_death.words";
@@ -62,8 +64,10 @@ module.exports = function registerGardenOfDeathQuest(api) {
   // Five full runs (1692, 101563, 105417, 105966, 106172) solve tablet 3 without Xita and tablet 4 without Ralo/Ehke;
   // 922418 (rev 243) solves tablet 4 without Siua or Yoka and 922698 without Yoka.
   const REQUIRED = [["Ikam", "Ates", "Miki", "Toka", "Makt"], ["Silam", "Achi", "Olkat", "Kualt", "Xali"], ["Chua", "Kemo", "Ami", "Lini", "Takam", "Uitt"], ["Amok", "Rani", "Tal", "Miki", "Antil", "Tepat"]];
+  // The word that is right in context at each place, shown in green; any other meaning is accepted too but shown in blue.
+  // "Ates" is lake on the first tablet (1692 t802 has "water" in blue) and water on the second (t372 has it in green).
   const CONTEXT_WORDS = [
-    ["Little", "time", "Soul", "vessel", "success", "Send", "vessel", "north", "Life", "garden", "below", "water", "island"],
+    ["Little", "time", "Soul", "vessel", "success", "Send", "vessel", "north", "Life", "garden", "below", "lake", "island"],
     ["Many", "body", "needed", "Body", "need", "life", "Feed", "body", "soul", "vessel", "Need", "knowledge", "garden", "transfer", "method", "West", "below", "poison", "water", "land"],
     ["Transfer", "method", "success", "Body", "success", "Soul", "vessel", "success", "Time", "arrived", "Death", "poison", "needed", "Death", "create", "life", "Death", "garden", "deliver", "South", "east", "below", "forest", "building"],
     ["Death", "poison", "fail", "Plant", "create", "dark", "death", "Send", "home", "Home", "destroyed", "No", "life", "Soul", "vessel", "fail", "Zema-Tal", "destroyed"],
@@ -182,6 +186,7 @@ module.exports = function registerGardenOfDeathQuest(api) {
   const has = (player, id) => player.getInventory().getAmount(id) > 0;
   const hasSecateurs = player => [SECATEURS, MAGIC_SECATEURS].some(id => has(player, id)) || player.getEquipment().get(Equipment.WEAPON_SLOT)?.getId() === MAGIC_SECATEURS;
   const later = (key, ticks, fn) => TaskManager.submit(new CountdownTask(key, ticks, fn));
+  const SQUEEZE_TICKS = 3, squeezes = new WeakMap();
 
   function advance(player, stage) {
     if (quest.getStage(player) < stage) {
@@ -410,12 +415,60 @@ module.exports = function registerGardenOfDeathQuest(api) {
     });
   }
 
-  // Capture 106172: the vines are a wall between y10024 and y10025. Squeezing crosses one tile at once
-  // with exact-move 0..76 cycles, seq 1237 and sound 2489, from either side.
+  /**
+   * After live's arrive delay (none for a player already beside the vines) the squeeze holds the player three ticks: `busy` is on
+   * from its own tick after a walk, from the next one otherwise, until the third (rsprox.com 68af9cfd t7419-7424 and t7332-7335).
+   */
   function squeezeVines(player) {
-    if (pending.has(player) || player.getForceMovement?.()) {
+    if (pending.has(player) || squeezing(player) || player.getForceMovement?.() || isDelayed(api.core, player)) {
       return;
     }
+    const walkedUp = player.getMovementQueue().didMovePreviousCycle();
+    afterArrival(api.core, player, () => {
+      const squeeze = { until: api.core.World.getProcessCycle() + SQUEEZE_TICKS };
+      const busy = (value, ticks) => later(squeeze, ticks, () => {
+        if (squeezes.get(player) === squeeze) {
+          player.getPacketSender().sendVarbit(BUSY_VARBIT, value);
+        }
+      });
+      squeezes.set(player, squeeze);
+      crossVines(player);
+      if (walkedUp) {
+        player.getPacketSender().sendVarbit(BUSY_VARBIT, 1);
+      }
+      else {
+        busy(1, 1);
+      }
+      busy(0, SQUEEZE_TICKS);
+    });
+  }
+
+  /** Whether the player is still held at the vines; one moved away from them is not. */
+  function squeezing(player) {
+    const squeeze = squeezes.get(player), at = player.getLocation();
+    return squeeze !== undefined && api.core.World.getProcessCycle() <= squeeze.until && at.getX() === 1375 && (at.getY() === 10024 || at.getY() === 10025);
+  }
+
+  /** Clicks during the squeeze do nothing (68af9cfd t7423 and t7424: the rope, clicked again at t7427). */
+  function ignoreInputWhileSqueezing(input) {
+    if (squeezing(input.player)) {
+      input.handled = true;
+    }
+  }
+
+  /**
+   * Keyboard steps don't move the player either. They act when they arrive, not on the next tick as clicks do, so the hold ends for
+   * them with the third tick itself. Plugins register in path order: this quest hears the packet before FreeMovement (plugins/world).
+   */
+  function ignoreKeyboardWhileSqueezing({ player, packet }) {
+    if (squeezing(player) && api.core.World.getProcessCycle() < squeezes.get(player).until) {
+      packet.active = false;
+    }
+  }
+
+  // Capture 106172: the vines are a wall between y10024 and y10025. Squeezing crosses one tile at once
+  // with exact-move 0..76 cycles, seq 1237 and sound 2489, from either side.
+  function crossVines(player) {
     const goingSouth = player.getLocation().getY() >= 10025;
     const from = new Location(1375, goingSouth ? 10025 : 10024, 0);
     player.sendMessage("You squeeze through the vines.");
@@ -565,6 +618,7 @@ module.exports = function registerGardenOfDeathQuest(api) {
     opened.set(player, index === 0 && !has(player, WORD_TRANSLATIONS) ? "first-tablet"
       : index === 3 && quest.getStage(player) >= 52 && !has(player, WARNING_NOTE) ? "last-tablet" : "tablet");
     const packet = player.getPacketSender(), known = translations(player);
+    packet.sendInterfaceRawModel((TABLET_GROUP << 16) | TABLET_BACKGROUND_CHILD, TABLET_BACKGROUND_MODEL);
     packet.sendInterface(TABLET_GROUP);
     const learned = [...known].filter(word => !INITIAL_WORDS.includes(word));
     const captured = reading.tabletLayouts.find(layout => layout.tablet === index && learned.length === layout.answers.length && layout.answers.every(answer => known.has(answer)));
@@ -788,6 +842,10 @@ module.exports = function registerGardenOfDeathQuest(api) {
       TaskManager.cancelTasks(token);
     }
     pending.delete(player);
+    if (squeezes.has(player)) {
+      TaskManager.cancelTasks(squeezes.get(player));
+    }
+    squeezes.delete(player);
     player.getMovementQueue().setBlockMovement(false);
   }
 
@@ -816,6 +874,8 @@ module.exports = function registerGardenOfDeathQuest(api) {
   ignoreInputWhenDue(api);
   api.onObjectInteraction(handleObject);
   api.onItemOnObject(handleItemOnObject);
+  api.onCustomEvent("player:world-input", ignoreInputWhileSqueezing);
+  api.onCustomEvent("player:movement-input", ignoreKeyboardWhileSqueezing);
   api.onItemAction(handleItem);
   api.onCustomEvent("ladders:climb", rope);
   api.onInterfaceActionButton([(TRANSLATIONS_GROUP << 16) | 5], button);

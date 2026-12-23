@@ -429,6 +429,23 @@ module.exports = function registerTailOfTwoCatsQuest(api) {
     return amulet?.getId?.() === CATSPEAK_AMULET_ITEM_ID;
   }
 
+  /**
+   * The Sphinx's spare: for a player with a cat following (Wiki), and no amulet, enchanted or not, left anywhere but on the
+   * ground, where more than one can lie (Wiki: Catspeak amulet, Trivia; Drop trick).
+   */
+  function needsSpareAmulet(player) {
+    return isQuestComplete(player, PREREQUISITE_KEY) && hasCatFollower(player)
+      && ![...CATSPEAK_AMULET_ITEM_IDS].some((itemId) => ownsAnywhere(api, player, itemId, { ground: false }));
+  }
+
+  /** A second one can't be picked up by hand with one in the inventory; Telekinetic Grab takes it (Wiki, the same pages). The words are ours. */
+  function refuseSecondAmulet(event) {
+    if (event.source !== "pickup" || event.itemId !== CATSPEAK_AMULET_ITEM_ID || event.allow === false
+      || !held(event.player, CATSPEAK_AMULET_ITEM_ID)) return;
+    event.allow = false;
+    event.player.sendMessage("You already have a catspeak amulet.");
+  }
+
   function hasHat(player) {
     const head = player.getEquipment().get(Equipment.HEAD_SLOT);
     const headId = head?.getId?.() ?? -1;
@@ -592,11 +609,6 @@ module.exports = function registerTailOfTwoCatsQuest(api) {
     return null;
   }
 
-  function selectSphinxVariant(player, stage) {
-    if (stage === STAGE_CHORES) return "returning-to-bob-talking-to-the-sphinx-again";
-    return null;
-  }
-
   function selectApothecaryVariant(player, stage) {
     if (stage === STAGE_MEDICAL) return "medical-emergency-talking-to-the-apothecary";
     if (stage >= STAGE_APOTHECARY && stage < STAGE_COMPLETE) {
@@ -612,7 +624,6 @@ module.exports = function registerTailOfTwoCatsQuest(api) {
     if (CAT_FOLLOWER_NPC_IDS.has(npcId)) return selectCatVariant(stage, pages);
     if (HILD_NPC_ID === npcId) return selectHildVariant(player, stage);
     if (RELDO_NPC_IDS.has(npcId)) return selectReldoVariant(player, stage);
-    if (SPHINX_NPC_IDS.has(npcId)) return selectSphinxVariant(player, stage);
     if (APOTHECARY_NPC_ID === npcId) return selectApothecaryVariant(player, stage);
     // Gertrude is claimed in her own Talk-to handler (Gertrude's Cat always
     // answers the variant hook for her, complete or not).
@@ -630,10 +641,7 @@ module.exports = function registerTailOfTwoCatsQuest(api) {
     // own quest-stage variants, so answer it here for completed-prerequisite
     // players as well as active DS2 players.
     if (SPHINX_NPC_IDS.has(npcId) && /lost the amulet of catspeak/i.test(String(text ?? ""))) {
-      const hasAnyCatspeak = held(player, CATSPEAK_AMULET_ITEM_ID)
-        || held(player, CATSPEAK_AMULET_E_ITEM_ID)
-        || wearingCatspeak(player);
-      return isQuestComplete(player, PREREQUISITE_KEY) && hasCatFollower(player) && !hasAnyCatspeak;
+      return needsSpareAmulet(player);
     }
     if (SPHINX_NPC_IDS.has(npcId) && /catspeak amulet is not worn/i.test(String(text ?? ""))) {
       return !wearingCatspeak(player);
@@ -846,11 +854,13 @@ module.exports = function registerTailOfTwoCatsQuest(api) {
         // of catspeak." Keep the normal item recoverable after the prerequisite
         // quest has been completed; never mint it from the DS2 quest handler.
         event.handled = true;
+        if (!needsSpareAmulet(player)) return;
         if (giveItem(player, CATSPEAK_AMULET_ITEM_ID)) {
-          player.sendMessage(String(text ?? "The Sphinx hands you an amulet of catspeak."));
-        } else {
-          player.sendMessage("You need an open inventory slot before the Sphinx can give you an amulet.");
+          event.handled = false;
+          event.box = { items: [CATSPEAK_AMULET_ITEM_ID] };
+          return;
         }
+        player.sendMessage("You need an open inventory slot before the Sphinx can give you an amulet.");
         return;
       case "4OiD70":
         if (!held(player, DEATH_RUNE_ITEM_ID, 5) || !hasCatspeakAmulet(player)
@@ -1024,13 +1034,15 @@ module.exports = function registerTailOfTwoCatsQuest(api) {
     return false;
   }
 
-  function talkToSphinx(event) {
-    const { player } = event;
-    if (!SPHINX_NPC_IDS.has(event.npcId)) return false;
-    if (quest.getStage(player) !== STAGE_TOLD_BOB) return false;
-    event.handled = true;
-    startTranscript(api, player, event.npcId, PAGE, "returning-to-bob-talking-to-the-sphinx", selectSphinxOptions);
-    return true;
+  /** Her talk with the player's cat about Bob, before it and during the chores; her own page is behind "Talk about something else.". */
+  function talkToSphinx(request) {
+    const stage = quest.getStage(request.player);
+    if (stage !== STAGE_TOLD_BOB && stage !== STAGE_CHORES) return;
+    const otherTopics = (steps) => steps.map((step) => ({ ...step,
+      options: step.options?.map((option) => option.text === "Talk about something else." ? { ...option, steps: request.standard } : option) }));
+    request.talk = stage === STAGE_TOLD_BOB
+      ? { page: PAGE, variant: "returning-to-bob-talking-to-the-sphinx", select: (steps) => otherTopics(selectSphinxOptions(steps)) }
+      : { page: PAGE, variant: "returning-to-bob-talking-to-the-sphinx-again", select: otherTopics };
   }
 
   function selectLostHat(steps) {
@@ -1418,6 +1430,7 @@ module.exports = function registerTailOfTwoCatsQuest(api) {
     buildJournal,
   });
 
+  api.onCustomEvent("ground-items:take", refuseSecondAmulet);
   api.onNpcDialogueVariant(selectVariant);
   api.onNpcDialogueCondition(answerCondition);
   api.onCustomEvent("npc-dialogue:hook", handleStartHook);
@@ -1428,7 +1441,7 @@ module.exports = function registerTailOfTwoCatsQuest(api) {
   api.onCustomEvent("player:bootstrap-complete", handleBootstrap);
   api.onPlayerLogin(handleLogin);
   api.onNpcInteraction("Gertrude", { "Talk-to": talkToGertrude });
-  api.onNpcInteraction("Sphinx", { "Talk-to": talkToSphinx });
+  api.onCustomEvent("sphinx:talk", talkToSphinx);
   api.onNpcInteraction("Apothecary", { "Talk-to": talkToApothecary });
   api.onObjectInteraction(handleObjectInteraction);
   api.onItemOnObject(handleItemOnObject, { noted: false });

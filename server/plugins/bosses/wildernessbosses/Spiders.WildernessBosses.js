@@ -390,7 +390,7 @@ function playerTick(player, lair) {
     webMessages.set(player, cycle);
     player.getPacketSender().sendTypedMessage(core.ChatType.SPAM, WEB_MESSAGE);
   }
-  player.getCombat().getHitQueue().addPendingDamage([new core.HitDamage(WEB_DRAIN.damage, core.HitMask.RED)]);
+  player.getCombat().getHitQueue().addPendingDamage([new core.HitDamage(WEB_DRAIN.damage, core.HitMask.RED).markAttack()]);
   const skills = player.getSkillManager();
   const prayer = skills.getCurrentLevel(core.Skill.PRAYER);
   if (prayer > 0) skills.setCurrentLevel(core.Skill.PRAYER, Math.max(0, prayer - WEB_DRAIN.prayer), true);

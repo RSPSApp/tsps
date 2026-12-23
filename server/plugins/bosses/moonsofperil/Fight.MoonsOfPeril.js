@@ -171,7 +171,7 @@ class Fight {
     const { HitDamage, HitMask } = Common.core;
     const value = Math.max(0, Math.floor(amount));
     if (!Common.alive(this.player)) return 0;
-    this.player.getCombat().getHitQueue().addPendingDamage([new HitDamage(value, value > 0 ? HitMask.RED : HitMask.BLUE)]);
+    this.player.getCombat().getHitQueue().addPendingDamage([new HitDamage(value, value > 0 ? HitMask.RED : HitMask.BLUE).markAttack()]);
     if (value > 0 && !spared) CombatAchievements.hurtBySpecial(this);
     return value;
   }

@@ -94,7 +94,7 @@ function protects(player, prayer) {
 }
 
 function hit(player, damage) {
-  player.getCombat().getHitQueue().addPendingDamage([new core.HitDamage(damage, damage > 0 ? core.HitMask.RED : core.HitMask.BLUE)]);
+  player.getCombat().getHitQueue().addPendingDamage([new core.HitDamage(damage, damage > 0 ? core.HitMask.RED : core.HitMask.BLUE).markAttack()]);
 }
 
 function lairOf(bear) {

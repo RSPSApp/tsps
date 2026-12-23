@@ -34,6 +34,9 @@ function createTalk(api, state, common, { STAGE, VARBIT, JARS, start, pyramid, c
   const OWNED = new Set([...WANDERER, ...SPHINX, ...KLENTER, ...TOWN_HIGH_PRIEST, ...CEREMONY_HIGH_PRIEST, ...PRIESTS, GATE_PRIEST,
     ...EMBALMER, ...CARPENTER, ...RAETUL, ...SIAMUN, ...JEX]);
 
+  const SPHINX_WITH_CAT = "standard-dialogue-with-a-cat-follower-or-in-the-inventory";
+  const SPHINX_WITHOUT_CAT = "standard-dialogue-without-a-cat-follower-or-in-the-inventory";
+
   const stage = (player) => state.stage(player);
   let stepIds = null;
   /** Every step id of the quest's page (a message played through startTranscript carries no page). */
@@ -102,17 +105,7 @@ function createTalk(api, state, common, { STAGE, VARBIT, JARS, start, pyramid, c
     const after = "standard-dialogue-after-finishing-icthlarin-s-little-helper";
     if (CARPENTER.has(npcId)) return { page: "Carpenter", variant: after };
     if (EMBALMER.has(npcId)) return { page: "Embalmer", variant: after };
-    if (SPHINX.has(npcId) && !tailOfTwoCatsStarted(player)) {
-      return { page: "Sphinx", variant: common.hasCat(player)
-        ? "standard-dialogue-with-a-cat-follower-or-in-the-inventory" : "standard-dialogue-without-a-cat-follower-or-in-the-inventory" };
-    }
-    return null;
-  }
-
-  function tailOfTwoCatsStarted(player) {
-    const request = { player, key: "a_tail_of_two_cats", started: false };
-    api.emitCustomEvent("quest:is-started", request);
-    return request.started === true;
+    return null; // the Sphinx answers in sphinxTalkTo
   }
 
   function sphinxVariant(player, s) {
@@ -503,10 +496,45 @@ function createTalk(api, state, common, { STAGE, VARBIT, JARS, start, pyramid, c
     common.play(player, GATE_PRIEST, "city-of-the-dead-talking-to-a-priest-attempting-to-open-a-nearby-gate");
   }
 
-  /** Talk-to on the Sphinx while the riddle is asked: the variant with its seams joined. */
+  /**
+   * Her own page once the quest is done. A cat with the player: "Good day.", which has a carried one follow, then the
+   * Wiki's talk (revision 243: t3570-t3583). No cat: she isn't interested, but to a player she has granted the cats' speech
+   * in Dragon Slayer II she says "What do you need human?" at once (recording 331, t4113 and t4237). Cat ears worn
+   * (Wiki, Transcript:Sphinx), hell cat ears too (Wiki, the Hell cat ears item page), put a menu before all of it. Ours:
+   * a quest's own menu comes before that one.
+   */
+  function standardSphinxSteps(player) {
+    const talk = catOrNoCatSteps(player);
+    const head = player.getEquipment().get(api.core.Equipment.HEAD_SLOT)?.getId?.();
+    if (![api.core.ItemIdentifiers.CAT_EARS, api.core.ItemIdentifiers.HELL_CAT_EARS].includes(head)) return talk;
+    const ears = require("../QuestRuntime").loadTranscripts(api)?.Sphinx?.variants?.["standard-dialogue-wearing-the-cat-ears"] ?? talk;
+    return ears.map((step) => ({ ...clone(step),
+      options: step.options?.map((option) => option.text === "Talk about something else." ? { ...option, steps: talk } : clone(option)) }));
+  }
+
+  function catOrNoCatSteps(player) {
+    const page = require("../QuestRuntime").loadTranscripts(api)?.Sphinx?.variants ?? {};
+    const withCat = page[SPHINX_WITH_CAT] ?? [];
+    if (common.hasCat(player)) return [{ player: "Good day." }, ...withCat].map(clone);
+    const speech = { player, understands: false };
+    api.emitCustomEvent("catspeak:can-understand", speech);
+    return (speech.understands ? withCat.slice(withCat.findIndex((step) => step.type === "condition")) : page[SPHINX_WITHOUT_CAT] ?? []).map(clone);
+  }
+
+  /** Talk-to on the Sphinx after the quest, or while the riddle is asked: the variant with its seams joined. */
   function sphinxTalkTo(event) {
     const { player } = event;
-    if (!SPHINX.has(event.npcId) || stage(player) !== STAGE.SEE_SPHINX || get(player, VARBIT.CAT_SAFE)) return false;
+    if (!SPHINX.has(event.npcId)) return false;
+    if (complete(player)) {
+      event.handled = true;
+      // A quest with a talk of its own (A Tail of Two Cats, Dragon Slayer II) replaces `talk`, with `standard` behind "Talk about something else.".
+      const standard = standardSphinxSteps(player);
+      const request = { player, standard, talk: { page: "Sphinx", variant: SPHINX_WITH_CAT, select: () => standard } };
+      api.emitCustomEvent("sphinx:talk", request);
+      common.playPage(player, event.npcId, request.talk.page, request.talk.variant, request.talk.select, event.npc);
+      return true;
+    }
+    if (stage(player) !== STAGE.SEE_SPHINX || get(player, VARBIT.CAT_SAFE)) return false;
     event.handled = true;
     common.play(player, event.npcId, "figuring-out-what-on-gielinor-is-going-on-asking-the-sphinx-for-help", riddle, event.npc);
     return true;
@@ -556,7 +584,8 @@ function createTalk(api, state, common, { STAGE, VARBIT, JARS, start, pyramid, c
       if (head > 0 && typeof request.step?.player !== "string") request.speakerId = head;
       if (Number.isInteger(anim)) request.expression = anim;
     }
-    const effect = ON_LINE[String(request.text ?? "")];
+    const effect = request.text === "Good day." && SPHINX.has(request.npcId) ? common.dropCat // a carried cat follows (t587, t3570)
+      : ON_LINE[String(request.text ?? "")];
     if (effect) {
       const before = request.before;
       request.before = () => { before?.(); effect(player); };

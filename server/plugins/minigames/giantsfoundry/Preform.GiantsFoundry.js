@@ -242,6 +242,20 @@ function storeOnLeave(player) {
   if (Shared.wornPreform(player)) store(player);
 }
 
+/**
+ * A preform under way that is neither worn nor stored (left in a gravestone, or an old save: swapped for another weapon,
+ * then lost) is back in the storage, where leaving the cave puts it. Its heat and progress are in the varbits, not in the item.
+ */
+function recoverPreform(player) {
+  if (Shared.get(player, Shared.VARBIT.PREFORM_DIFFICULTY) <= 0 || Shared.wornPreform(player)
+    || Shared.get(player, Shared.VARBIT.PREFORM_STORED) === 1) return;
+  for (const container of [player.getInventory(), ...player.getBanks()]) {
+    const amount = container?.getAmount(Shared.ITEM.PREFORM) ?? 0;
+    if (amount > 0) container.delete(Shared.ITEM.PREFORM, amount);
+  }
+  Shared.set(player, Shared.VARBIT.PREFORM_STORED, 1);
+}
+
 function noticeStoredPreform(player) {
   if (Shared.get(player, Shared.VARBIT.PREFORM_STORED) === 1) player.sendMessage(MESSAGE.KEPT_WARM);
 }
@@ -255,8 +269,9 @@ function keepPreformWorn(event) {
   event.allow = false;
 }
 
-/** A preform worn outside the cave (an old save) goes back into storage. */
+/** A preform worn outside the cave (an old save) goes back into storage, and so does a lost one. */
 function checkLogin({ player }) {
+  recoverPreform(player);
   if (Shared.wornPreform(player) && !Shared.inRoom(player.getLocation())) store(player);
   else if (Shared.wornPreform(player)) {
     holdStance(player);
@@ -274,6 +289,6 @@ module.exports = function attachPreform(api) {
 };
 
 Object.assign(module.exports, {
-  hasFreeHands, rollSeeds, equip, unequip, STANCE, store, storeOnLeave, noticeStoredPreform, openHud, closeHud, MESSAGE,
+  hasFreeHands, rollSeeds, equip, unequip, STANCE, store, storeOnLeave, recoverPreform, noticeStoredPreform, openHud, closeHud, MESSAGE,
   coolMould, isMouldJig,
 });

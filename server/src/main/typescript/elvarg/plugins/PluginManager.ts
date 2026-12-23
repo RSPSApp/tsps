@@ -1803,8 +1803,8 @@ export class PluginManager {
       : null;
   }
 
-  public static emitCanUnequip(player: any, slot: number, item: any): boolean | null {
-    const event: PluginCanUnequipEvent = { player, slot, item, allow: null };
+  public static emitCanUnequip(player: any, slot: number, item: any, replacement: any = null): boolean | null {
+    const event: PluginCanUnequipEvent = { player, slot, item, allow: null, replacement };
     for (const hook of PluginManager.canUnequipHooks) {
       PluginManager.executeHook(hook, event, "can_unequip", "can_unequip");
       if (event.allow !== null) {

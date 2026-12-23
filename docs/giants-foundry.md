@@ -279,7 +279,8 @@ The client draws everything from varbits; the server keeps them right.
 
 - "Check" on a set-up jig: it reopens the setup.
 
-- The refusal when the preform is unequipped anywhere but the storage: it is refused silently.
+- The refusal when the preform is unequipped anywhere but the storage: it is refused silently, and so is wielding
+  anything over it.
 - Store-preform with no preform worn, and Take-preform with nothing stored: placeholder messages.
 
 ## Rewards outside the minigame

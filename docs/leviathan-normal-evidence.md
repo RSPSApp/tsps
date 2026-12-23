@@ -319,12 +319,16 @@ recorded player's stuns, bites and damage and compares every attack animation fr
 | First orb | 8367, the tick after the landing in the arena | 1 tick, not 4 after the spawn |
 | Volleys | 5x4, 5x4, 4x5, 3x6, 2x8, 2x8 with melee, 1x12, then one a tick in all three styles; flights 5, 5, 5, 5, 5, 4, 3, 3 | Three slower volleys first, then the same list |
 | End of the sixth | Loop end (10280) two ticks after the last orb, roar a tick later, next orb five after that | One sample; the boss after the quest roars on the second tick |
-| Roars | All seven volley roars and the enrage drop a staying rock on the player's tile (the first also one on each side of the boss, at 2082,6364 and 2082,6379) among many that shatter | The boss after the quest drops none from the third volley roar on |
+| Looped volleys' roar | Rocks, camera shake and synth 1678 start with the loop end (8515, 8555), a tick before the roar's animation and synth 7043; the damage lands with the roar (8516, 8556). A roar with no loop before it has them all on its own tick and the damage on the next (6 of 6) | None: 00100 has the same on 4835 and 4851, so both bosses do it now |
+| Prayers | Read in the player's turn, after their clicks: a prayer switched on in the tick an orb lands blocks it, 12 of 12. A blocked orb shows a 0 and nothing else (52 of 52); one that hurts has its graphic at height 100 and synth 7023 (magic), 7025 (melee) or 7026 (ranged), 8 of 8 | None: shared by both bosses. 00100 has the synths too, four times |
+| Roars | All seven volley roars and the enrage drop a staying rock on the player's tile (the first also one on each side of the boss, at 2082,6364 and 2082,6379) among many that shatter | Ours after the quest drops none from the third volley roar on. That is wrong: in 00100, 00550 and 01750 rocks fall on the tick of all 408 roar shakes (the "Later roars" row above looked at the roar's animation, a tick later). Not changed yet |
+| Rocks landing | Area synths 3308 and 7035, radius 5, at each rock as it lands (206 of 206 before the kill) | Not checked for the boss after the quest, which has none |
 | Shattering rocks | Thrown at 2078,6378 on 8569 with delay 50; the player standing there takes 18 on 8576 with synth 7049 (delay 30) | One sample. For the boss after the quest they are still only drawn |
 | Stun | Message two ticks after the impact, reset on the third, next attack 13 ticks after the reset (twice); the volley's count and the tier carry on | 13 ticks, not 15 and an interval |
-| Bite | 8524, 8550, 8582; next attack four ticks later, at any speed; not counted as an orb | The interval of the volley |
+| Bite | 8524, 8550, 8582; damage the tick after (3 of 3), the prayer read on its own tick (8524: melee changed for magic in that tick, 17 damage); next attack four ticks later, at any speed; not counted as an orb | Damage on its own tick; the interval of the volley |
 | Enrage | 8569 at 26 of 137 on the bar; first orb after five ticks, then one every four; rocks after 8 ticks, then every 10 | Every two; every 8 |
 
 Not in the recording, so taken from the boss after the quest: which volley a hit on its back sets it back to (the
 Wiki's quest guide says it does; the same rule, on the quest's list), both special attacks, and the most a rock,
-lightning or the roar can do. The western tail (2053,6355) lies outside the quest's copy of the map and is not shown.
+lightning or the roar can do. Five of the 61 orbs (8367, 8532-8534, 8590) leave the mouth from another side than ours do;
+what decides the side is not known. The western tail (2053,6355) lies outside the quest's copy of the map and is not shown.

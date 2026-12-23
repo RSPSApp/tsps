@@ -14,7 +14,7 @@ class Fight {
     this.tick = 0; this.events = []; this.pendingDamage = new Set(); this.tier = 0; this.shots = 0; this.stuns = 0; this.volleyEpoch = 0;
     this.bites = 0; this.volleyRoars = 0;
     this.stunnedUntil = 0; this.special = null; this.nextSpecial = Common.pick(["lightning", "smoke"]);
-    this.enraged = false; this.perfect = true; this.over = false; this.stopped = false;
+    this.enraged = false; this.landing = []; this.perfect = true; this.over = false; this.stopped = false;
     this.rewarded = false; this.nextAttack = this.stats.firstAttackTicks ?? Common.data.inferred.firstAttackTicks;
     this.startCycle = Common.core.World.getProcessCycle();
     this.hazards = new Hazards(this);
@@ -76,11 +76,9 @@ class Fight {
       if (!this.awakened) this.bites++;
       Common.animate(this.boss, "bite");
       this.session.biteTails?.();
-      if (!Common.protectedFrom(this.player, "melee")) {
-        const amount = Common.random(0, this.stats.orbMax.melee);
-        if (this.awakened) Common.damage(this, amount);
-        else Common.biteDamage(this, amount);
-      }
+      const amount = Common.random(0, this.stats.orbMax.melee);
+      if (this.awakened) this.settle(() => Common.damage(this, Common.protectedFrom(this.player, "melee") ? 0 : amount));
+      else Common.biteDamage(this, amount, this.stats.biteDelay);
       this.nextAttack = this.tick + (this.enraged ? this.stats.enrageInterval : this.stats.biteTicks ?? this.volley().interval);
       return;
     }
@@ -93,10 +91,16 @@ class Fight {
       const current = () => this.alive() && this.volleyEpoch === epoch && !this.enraged && !this.stunnedUntil && !this.special;
       // rsprox 227 (00100, 01751, 01703): a looped one-tick volley ends with 10280 the tick after
       // its last orb and roars the tick after that; slower volleys roar one interval after the last.
-      if (pattern.looped) this.at(pattern.interval, () => { if (current()) Common.animate(this.boss, "orbEnd"); });
+      // The rocks, shake and rumble start with that 10280 and the damage comes with the roar
+      // (1703 ticks 8515 and 8555, 00100 ticks 4835 and 4851).
+      if (pattern.looped) this.at(pattern.interval, () => {
+        if (!current()) return;
+        Common.animate(this.boss, "orbEnd");
+        this.quake();
+      });
       this.at(pattern.interval + (pattern.looped ? 1 : 0), () => {
         if (!current()) return;
-        this.roar(); this.tier = Model.nextTier(this.tier, this.quest);
+        this.roar(!pattern.looped); this.tier = Model.nextTier(this.tier, this.quest);
       });
       this.nextAttack += pattern.recoveryTicks;
     }
@@ -116,18 +120,39 @@ class Fight {
     });
     this.at(flight, () => {
       if (!this.alive()) return;
-      this.player.performGraphic(Common.graphic(`${style}Impact`));
       const pierces = this.enraged && this.hazards.pathReady() && !this.hazards.inAura();
-      if (pierces || !Common.protectedFrom(this.player, style)) Common.damage(this, Common.random(0, this.stats.orbMax[style]));
+      this.settle(() => {
+        const blocked = !pierces && Common.protectedFrom(this.player, style);
+        if (!blocked) {
+          this.player.performGraphic(Common.core.Graphic.atHeight(Common.ids.gfx[`${style}Impact`], Common.data.orbImpactHeight));
+          Common.sound(this.player, `${style}Impact`);
+        }
+        Common.damage(this, blocked ? 0 : Common.random(0, this.stats.orbMax[style]));
+      });
     });
   }
-  roar() {
+  /**
+   * What lands on the player this tick waits for their turn, after their clicks: a prayer switched on as an
+   * orb lands blocks it (rsprox 1703, 12 of 12). The fight's own tick runs before those clicks.
+   */
+  settle(action) { this.landing.push(action); landings.set(this.player, this); }
+  land() {
+    const due = this.landing;
+    this.landing = [];
+    for (const action of due) if (this.alive()) action();
+    this.player.getCombat().getHitQueue().landDueNow(Common.core.World.getProcessCycle());
+  }
+  roar(quakes = true) {
     if (!this.alive()) return;
-    if (!this.enraged) this.volleyRoars++;
     this.volleyEpoch++;
     Common.animate(this.boss, "roar");
     // rsprox 227: every roar sends 7043 (delay 5), the 1678 rumble (five loops) and a three-axis shake.
     Common.sound(this.player, "roar", Common.data.sounds.roarDelay);
+    if (quakes) this.quake();
+  }
+  /** What a roar shakes loose; its damage follows a tick later. */
+  quake() {
+    if (!this.enraged) this.volleyRoars++;
     Common.sound(this.player, "roarRumble", 0, Common.data.sounds.roarRumbleLoops);
     const { slots, min, max } = Common.data.roar.cameraShake;
     for (const slot of slots) CameraShake.send(this.player.getPacketSender(), "combat", slot, Common.random(min, max), 0, 0);
@@ -304,8 +329,17 @@ function combatClass() {
     start() {}
   };
 }
+/** player -> the fight with something landing on them this tick. */
+const landings = new WeakMap();
+function land({ player }) {
+  const fight = landings.get(player);
+  if (!fight) return;
+  landings.delete(player);
+  fight.land();
+}
 function attach(api) {
   Achievements.attach(api);
+  api.onPlayerProcess(land);
   const LeviathanCombat = combatClass();
   for (const id of [Common.ids.npcs.boss, Common.ids.npcs.questBoss]) api.registerNpcCombatMethodProvider(id, LeviathanCombat);
   api.onCombatHitRoll(hitRoll);

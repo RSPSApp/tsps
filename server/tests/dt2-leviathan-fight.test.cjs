@@ -71,9 +71,9 @@ async function lair(t) {
   });
 }
 
-/** Everything the player's client is shown of the boss's attacks from here on: { seqs, orbs, tiles }, each with its tick. */
+/** What the player's client is shown and played of the boss's attacks from here on, each with its tick. */
 function watch(t, v) {
-  const seen = { seqs: [], orbs: [], tiles: [] };
+  const seen = { seqs: [], orbs: [], tiles: [], hits: [], impacts: [], sounds: [], areaSounds: [] };
   const animate = v.boss.performAnimation.bind(v.boss);
   t.mock.method(v.boss, "performAnimation", (animation) => {
     seen.seqs.push([v.now(), animation.getId()]);
@@ -89,7 +89,19 @@ function watch(t, v) {
     seen.tiles.push({ at: v.now(), id: shown.id, delay: shown.delay, location });
     return graphic(shown, location);
   });
+  const { player } = v, perform = player.performGraphic.bind(player), splat = player.addTickHit.bind(player);
+  t.mock.method(player, "performGraphic", (shown) => { seen.impacts.push([v.now(), shown.getId(), shown.getHeight()]); return perform(shown); });
+  t.mock.method(player, "addTickHit", (hit) => { seen.hits.push([v.now(), hit.getDamage()]); return splat(hit); });
+  const synth = sender.sendSoundEffect.bind(sender), areaSynth = sender.sendAreaSound.bind(sender);
+  t.mock.method(sender, "sendSoundEffect", (id, ...rest) => { seen.sounds.push([v.now(), id]); return synth(id, ...rest); });
+  t.mock.method(sender, "sendAreaSound", (id, x, y, ...rest) => { seen.areaSounds.push([v.now(), id, x, y]); return areaSynth(id, x, y, ...rest); });
   return seen;
+}
+/** Math.random as it is, but for the ticks a test sets `roll`. */
+function dice(t) {
+  const random = Math.random, set = { roll: null };
+  t.mock.method(Math, "random", () => set.roll ?? random());
+  return set;
 }
 
 /** The recorded boss's attack animations, by tick (tick 8366 is the landing in the arena). */
@@ -114,12 +126,16 @@ test("given the recorded player's stuns, bites and damage, the boss attacks on t
   const v = await lair(t);
   v.enter();
   v.climb();
-  const seen = watch(t, v);
+  const seen = watch(t, v), set = dice(t), { PROTECT_FROM_MELEE } = v.core.PrayerHandler;
   const walk = [];
   for (let tick = 8367; tick <= 8600; tick++) {
     v.stand(v.at(BITES.includes(tick) ? BY_POOL : AWAY));
     if (tick === ENRAGE) v.boss.setHitpoints(144);
-    v.tick();
+    // Two bites at their hardest: the prayer dropped as the first starts, and put up as the last does.
+    if (tick === 8549) v.pray(PROTECT_FROM_MELEE, true);
+    set.roll = tick === 8550 || tick === 8582 ? 0.9999 : tick === 8583 ? 0 : null;
+    v.tick(tick === 8550 || tick === 8582 ? () => v.pray(PROTECT_FROM_MELEE, tick === 8582) : undefined);
+    if (tick === 8582) v.pray(PROTECT_FROM_MELEE, false);
     if (STUNS.includes(tick)) v.stun();
     for (const pathfinder of v.npcs(PATHFINDER)) walk.push([tick, ...v.source(pathfinder)]);
   }
@@ -134,6 +150,30 @@ test("given the recorded player's stuns, bites and damage, the boss attacks on t
     const tick = at + 8366, sixth = tick >= 8499 && tick <= 8513, oneTick = tick >= 8521 && tick <= 8568;
     assert.equal(flight, sixth ? 4 : oneTick ? 3 : 5, `the flight of ${tick}'s orb`);
     if (!sixth && !(tick >= 8561 && oneTick)) assert.notEqual(id, MELEE, `no melee orb on ${tick}`);
+  }
+
+  // A bite lands the tick after it starts, and the prayer is the one the player has on as it starts.
+  const landed = (tick) => seen.hits.filter(([at]) => at === tick - 8366).map(([, amount]) => amount);
+  assert.deepEqual([landed(8550), landed(8551)], [[], [Data.questFight.orbMax.melee]]);
+  assert.deepEqual(landed(8583), [0, 0], "the blocked bite and an orb");
+
+  // The rumble and the rocks start with the loop's end where there is one, and the damage comes with the roar.
+  const heard = (id) => seen.sounds.filter((sound) => sound[1] === id).map(([at]) => at + 8366);
+  assert.deepEqual(heard(7043), [8387, 8412, 8437, 8460, 8494, 8516, 8556, 8569]);
+  assert.deepEqual(heard(1678), [8387, 8412, 8437, 8460, 8494, 8515, 8555, 8569]);
+  const staying = seen.tiles.filter(({ at, id }) => id >= 2477 && id <= 2480 && at <= ENRAGE - 8366).map(({ at }) => at + 8366);
+  assert.deepEqual([...new Set(staying)], heard(1678));
+  for (const tick of [8516, 8556]) {
+    assert.equal(landed(tick).length, 1, `the roar's damage on ${tick}`);
+    assert.ok(landed(tick)[0] <= Data.damage.roar);
+  }
+
+  // Every rock lands with its two sounds.
+  const rocks = seen.tiles.filter(({ id }) => id >= 2475 && id <= 2480)
+    .map(({ at, id, delay, location }) => `${at + (id > 2476 ? 7 : { 20: 6, 50: 7, 80: 8 }[delay])} ${location.getX()},${location.getY()}`)
+    .filter((landing) => parseInt(landing) <= v.now());
+  for (const id of [7035, 3308]) {
+    assert.deepEqual(seen.areaSounds.filter((sound) => sound[1] === id).map(([at, , x, y]) => `${at} ${x},${y}`).sort(), [...rocks].sort());
   }
 
   // The pathfinder: three ticks after the enrage, its first step three later, then along the north side.
@@ -163,24 +203,31 @@ test("the boss lies there with its health bar and tails until the brain holds, a
   assert.equal(v.hud.at(-1)[0], "hide");
 });
 
-test("an orb hurts for its recorded style's maximum and not through the right prayer", async (t) => {
+test("an orb is blocked by the prayer switched on as it lands, and hurts for its style's maximum through any other", async (t) => {
   const v = await lair(t);
   v.enter();
   v.climb();
-  const seen = watch(t, v), { PrayerHandler } = v.core;
-  const prayers = { [MAGIC]: PrayerHandler.PROTECT_FROM_MAGIC, [RANGED]: PrayerHandler.PROTECT_FROM_MISSILES };
+  const seen = watch(t, v), set = dice(t), { PrayerHandler } = v.core;
+  const styles = {
+    [MAGIC]: { prayer: PrayerHandler.PROTECT_FROM_MAGIC, most: 22, impact: 2492, sound: 7023 },
+    [RANGED]: { prayer: PrayerHandler.PROTECT_FROM_MISSILES, most: 16, impact: 2490, sound: 7026 },
+  };
   const until = (tick) => { while (v.now() < tick) v.tick(); };
-  until(1);
-  assert.equal(seen.orbs.length, 1, "the first orb leaves the tick after the landing");
-  v.pray(prayers[seen.orbs[0].id], true);
-  v.hurt = 0;
-  until(8);
-  assert.equal(v.hurt, 0, "prayed against");
-  v.pray(prayers[seen.orbs[0].id], false);
-  t.mock.method(Math, "random", () => 0.9999);
-  v.hurt = 0;
-  until(13);
-  assert.equal(v.hurt, { [MAGIC]: 22, [RANGED]: 16 }[seen.orbs[1].id]);
+  const impacts = () => seen.impacts.filter(([, id]) => id >= 2490 && id <= 2492);
+  const sounds = () => seen.sounds.filter(([, id]) => [7023, 7025, 7026].includes(id));
+  until(5);
+  assert.equal(seen.orbs[0].at, 1, "the first orb leaves the tick after the landing");
+  // The click arrives in the very tick the orb lands on.
+  set.roll = 0.9999;
+  v.tick(() => v.pray(styles[seen.orbs[0].id].prayer, true));
+  assert.deepEqual([seen.hits, impacts(), sounds()], [[[6, 0]], [], []], "a 0, and nothing else");
+  // The next lands on tick 11: its prayer is on until the click that drops it.
+  const { prayer, most, impact, sound } = styles[seen.orbs[1].id];
+  v.pray(prayer, true);
+  until(10);
+  v.tick(() => v.pray(prayer, false));
+  assert.deepEqual(seen.hits.slice(1), [[11, most]]);
+  assert.deepEqual([impacts(), sounds()], [[[11, impact, 100]], [[11, sound]]]);
 });
 
 test("every roar drops a rock on the player's tile that stays, and the rocks that shatter hurt who stands under them", async (t) => {

@@ -74,9 +74,9 @@ function sound(player, name, delay = 0, loops = 1) {
   player.getPacketSender().sendSoundEffect(data.sounds[name], loops, delay, 0);
 }
 /** A positioned sound at an arena source tile (the boss's hit and death sounds, radius 15). */
-function areaSound(player, area, at, name) {
+function areaSound(player, area, at, name, radius = data.sounds.areaRadius) {
   const where = tile(area, at);
-  player.getPacketSender().sendAreaSound(data.sounds[name], where.getX(), where.getY(), where.getZ(), 1, 0, data.sounds.areaRadius);
+  player.getPacketSender().sendAreaSound(data.sounds[name], where.getX(), where.getY(), where.getZ(), 1, 0, radius);
 }
 /**
  * Swaps the loc of a shape on an arena tile (the handholds, the island rowboat) for another, as one
@@ -119,14 +119,15 @@ function trackDamage(fight, hit, avoidable = true, reason = null) {
     }
   });
 }
-function biteDamage(fight, amount) {
+/** The engine reads the prayer in the player's turn on the bite's own tick (CombatFactory.addPendingHit), whenever it lands. */
+function biteDamage(fight, amount, delay = 0) {
   if (!fight.alive()) return;
   const { CombatMethod, CombatType, PendingHit, CombatFactory } = core;
   const method = new (class extends CombatMethod { type() { return CombatType.MELEE; } hits() { return []; } })();
   // Only the physical bite enters ordinary combat resolution: its recoil and
   // Vengeance are part of the documented normal speed-running strategy.
   const hit = new PendingHit(fight.boss, fight.player, method,
-    { delay: 0, damage: amount, rollAccuracy: false, experience: false, handleAfterHitEffects: false });
+    { delay, damage: amount, rollAccuracy: false, experience: false, handleAfterHitEffects: false });
   for (const part of hit.getHits()) trackDamage(fight, part);
   // Area processing follows the player's HP pass. Resolve through the next
   // actual player queue pass, so HP/perfect grading precedes a lethal reflected

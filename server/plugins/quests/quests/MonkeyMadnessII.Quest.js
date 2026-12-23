@@ -521,7 +521,7 @@ module.exports = function registerMonkeyMadnessIIQuest(api) {
   const npcs = new Map(); // player -> { kruk, lab: [], stronghold: [], glough, awowogei, kob, keef, mount }
 
   let quest;
-  let gloughEncounter;
+  let gloughEncounter, cave;
   let dukeTraining;
 
   // ==========================================================================
@@ -884,6 +884,7 @@ module.exports = function registerMonkeyMadnessIIQuest(api) {
   }
 
   function spawnDemonicGlough(player) {
+    cave.leave(player); // the cave's copy ends where Glough's own begins
     return gloughEncounter.start(player);
   }
 
@@ -1907,18 +1908,24 @@ module.exports = function registerMonkeyMadnessIIQuest(api) {
     }
     if (stage >= STAGE_CRASH_ENTERED) {
       player.moveTo(CRASH_LANDING);
+      cave.enter(player);
       return;
     }
     player.moveTo(CRASH_LANDING);
     play(player, GLOUGH_CAVERN_ID, "chapter-v-confronting-glough");
     advance(player, STAGE_CRASH_ENTERED);
+    cave.enter(player);
   }
 
   /** The crash-site cave Enter is captured by LocTeleports; the zone catches arrival. */
   function handleCrashZone({ player }) {
-    if (stageOf(player) !== STAGE_GARKOR_BREACH) return;
-    play(player, GLOUGH_CAVERN_ID, "chapter-v-confronting-glough");
-    advance(player, STAGE_CRASH_ENTERED);
+    if (player.getPrivateArea() != null) return;
+    if (stageOf(player) === STAGE_GARKOR_BREACH) {
+      play(player, GLOUGH_CAVERN_ID, "chapter-v-confronting-glough");
+      advance(player, STAGE_CRASH_ENTERED);
+    }
+    // The Wiki has the cave an instance: the player meets it in their own copy, with the two tortured gorillas.
+    if (stageOf(player) === STAGE_CRASH_ENTERED) cave.enter(player);
   }
 
   // LocTeleports can own the cache cavern's Enter before this quest's generic
@@ -2188,13 +2195,12 @@ module.exports = function registerMonkeyMadnessIIQuest(api) {
       if (kills >= STRONGHOLD_GORILLA_TILES.length) advance(player, STAGE_STRONGHOLD_GORILLAS);
       return;
     }
-    if (CRASH_TORTURED_IDS.has(npcId) && stageOf(player) === STAGE_CRASH_ENTERED && inCrashSite(player)) {
-      player.setAttribute(CRASH_TORTURED_ATTRIBUTE, attribute(player, CRASH_TORTURED_ATTRIBUTE) + 1);
-      checkCrashSite(player);
-      return;
-    }
-    if (CRASH_DEMONIC_IDS.has(npcId) && stageOf(player) === STAGE_CRASH_ENTERED && inCrashSite(player)) {
-      player.setAttribute(CRASH_DEMONIC_ATTRIBUTE, attribute(player, CRASH_DEMONIC_ATTRIBUTE) + 1);
+    if ((CRASH_TORTURED_IDS.has(npcId) || CRASH_DEMONIC_IDS.has(npcId)) && stageOf(player) === STAGE_CRASH_ENTERED) {
+      // Only the two tortured gorillas of the player's own cave count, and the demonic ones that drop in after them.
+      const kind = cave.death(npc, player);
+      if (kind === "tortured") player.setAttribute(CRASH_TORTURED_ATTRIBUTE, attribute(player, CRASH_TORTURED_ATTRIBUTE) + 1);
+      else if (kind === "demonic") player.setAttribute(CRASH_DEMONIC_ATTRIBUTE, attribute(player, CRASH_DEMONIC_ATTRIBUTE) + 1);
+      else return;
       checkCrashSite(player);
       return;
     }
@@ -2215,6 +2221,7 @@ module.exports = function registerMonkeyMadnessIIQuest(api) {
     if (attribute(player, CRASH_TORTURED_ATTRIBUTE) < 2) return;
     if (attribute(player, CRASH_DEMONIC_ATTRIBUTE) < 2) return;
     advance(player, STAGE_CRASH_GORILLAS);
+    cave.clear(player);
     play(player, GLOUGH_CAVERN_ID, "chapter-v-after-defeating-all-the-gorillas");
   }
 
@@ -2617,6 +2624,10 @@ module.exports = function registerMonkeyMadnessIIQuest(api) {
     onReward: grantReward,
   });
 
+  cave = require("../monkeymadnessii/Cave.MonkeyMadnessII").attach(api, {
+    active: player => stageOf(player) === STAGE_CRASH_ENTERED,
+    progress: player => ({ tortured: attribute(player, CRASH_TORTURED_ATTRIBUTE), demonic: attribute(player, CRASH_DEMONIC_ATTRIBUTE) }),
+  });
   gloughEncounter = require("../monkeymadnessii/Scene.MonkeyMadnessII").attach(api, { stageOf });
 
   dukeTraining = require("../monkeymadnessii/Training.MonkeyMadnessII")(api, {

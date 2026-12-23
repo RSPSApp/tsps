@@ -146,7 +146,7 @@ function actor(t) {
   for (const skill of [core.Skill.ATTACK, core.Skill.STRENGTH, core.Skill.DEFENCE, core.Skill.HITPOINTS, core.Skill.PRAYER]) {
     p.getSkillManager().setMaxLevels(skill, 99, false).setCurrentLevels(skill, 99, false);
   }
-  quest.setStage(p, 155);
+  quest.setStage(p, 145);
   p.moveTo(new core.Location(...RETURN));
   const f = { p, c, boss: null, scene: null, playerDamage: 25, bossDamage: 0,
     positions: [], swings: [], received: [], deaths: [], bossReceived: [],
@@ -210,13 +210,16 @@ async function beginFight(f) {
   assert.equal(f.p.getEquipment().get(core.Equipment.WEAPON_SLOT)?.getId(), 4151, 'ordinary wield producer');
   // The preceding gorilla kills are supplied producer setup, not gorilla combat
   // proof. The actual quest hook and actual mutagen/retreat transcript run.
-  f.p.setAttribute('quest.monkey_madness_ii.crash-tortured', 1);
-  f.p.setAttribute('quest.monkey_madness_ii.crash-demonic', 1);
-  for (const id of [7150, 7144]) {
-    const npc = PM.spawnNpc({ id, x: 2130, y: 5646, z: 0, owner: f.p, ownerOnly: true, wanderRadius: 0 });
-    assert.ok(npc?.isRegistered());
-    PM.emitNpcDeath({ killer: f.p, npc, npcId: id, location: { x: 2130, y: 5646, z: 0 }, remains: null });
-    PM.removeNpc(npc);
+  // The two tortured gorillas and the two demonic ones that drop in, beaten in the player's own copy of the cave.
+  await enterCave(f);
+  for (let round = 0; round < 2; round++) {
+    for (const kind of [[7150, 7151], [7144, 7145]]) {
+      const npc = [...core.World.getNpcs()].find(n => n?.getOwner?.() === f.p && kind.includes(n.getId()) && n.getPrivateArea() === f.p.getPrivateArea()
+        && !f.p.getPrivateArea().outside?.includes(n));
+      assert.ok(npc, `the copy has its ${kind[0]} gorilla`);
+      PM.emitNpcDeath({ killer: f.p, npc, npcId: npc.getId(), location: { x: npc.getLocation().getX(), y: npc.getLocation().getY(), z: 0 }, remains: null });
+      PM.removeNpc(npc);
+    }
   }
   assert.equal(quest.getStage(f.p), STAGE);
   await drain(f);
@@ -476,7 +479,7 @@ test('control: unrelated and foreign Glough death cannot advance the supplied pa
   const npc = PM.spawnNpc({ id: GLOUGH, x: 2075, y: 5677, z: 0, owner: other.p, ownerOnly: true, wanderRadius: 0 });
   PM.emitNpcDeath({ killer: f.p, npc, npcId: GLOUGH });
   assert.equal(quest.getStage(f.p), STAGE);
-  assert.equal(quest.getStage(other.p), 155);
+  assert.equal(quest.getStage(other.p), 145);
   PM.removeNpc(npc);
 });
 
@@ -1061,4 +1064,51 @@ test('Glough the owner dying or logging out during his walk ends the attempt cle
   await cavernRetry(f);
   assert.equal(f.boss.getHitpoints(), 575);
   assert.equal(f.scene.canAttack(f.p, f.boss), true);
+});
+
+async function enterCave(f, stage = 150) {
+  quest.setStage(f.p, stage);
+  core.RegionManager.loadMapFiles(2026, 5612, 0);
+  f.p.moveTo(new core.Location(2025, 5612, 0)); settle(f);
+  await input(f, { type: 'object_option', id: 28686, x: 2026, y: 5612, clickType: 1, action: 'Enter' });
+  until(() => f.p.getPrivateArea() != null, 60, 'the cave opens as the player\'s own copy');
+  await drain(f);
+  return f.p.getPrivateArea();
+}
+const caveGorillas = (f, ids) => [...core.World.getNpcs()].filter(n => n?.getOwner?.() === f.p && ids.includes(n.getId()) && n.getPrivateArea() === f.p.getPrivateArea());
+
+test('the cave at the quest is the player\'s own: four gorillas outside, two tortured inside that turn demonic when beaten', async t => {
+  const f = actor(t); const scene = await enterCave(f);
+  assert.ok(scene, 'a private copy'); assert.equal(quest.getStage(f.p), 155);
+  assert.equal(caveGorillas(f, [7150, 7151]).length, 6, 'four outside and two inside');
+  assert.equal(caveGorillas(f, [7144, 7145, 7146, 7147, 7148, 7149]).length, 0, 'no demonic gorilla yet');
+  const outside = scene.outside[0];
+  PM.emitNpcDeath({ killer: f.p, npc: outside, npcId: outside.getId(), location: { x: 1, y: 1, z: 0 }, remains: null });
+  assert.equal(f.p.getAttribute('quest.monkey_madness_ii.crash-tortured') ?? 0, 0, 'an outside one does not count');
+  const inside = [...scene.inside.keys()][0];
+  PM.emitNpcDeath({ killer: f.p, npc: inside, npcId: inside.getId(), location: { x: 1, y: 1, z: 0 }, remains: null });
+  assert.equal(f.p.getAttribute('quest.monkey_madness_ii.crash-tortured'), 1);
+  assert.equal(caveGorillas(f, [7144, 7145]).length, 1, 'a demonic gorilla drops in');
+});
+
+test('a player half way through goes on: the copy is rebuilt with only what is left, and leaving closes it', async t => {
+  const f = actor(t);
+  f.p.setAttribute('quest.monkey_madness_ii.crash-tortured', 1); f.p.setAttribute('quest.monkey_madness_ii.crash-demonic', 0);
+  const scene = await enterCave(f);
+  assert.equal(scene.inside.size, 1, 'one tortured gorilla left');
+  assert.equal(caveGorillas(f, [7144, 7145]).length, 1, 'and the demonic one that dropped in, still to be beaten');
+  scene.leave(f.p, false); f.p.moveTo(new core.Location(3222, 3218, 0)); tick(3);
+  assert.ok(f.p.getPrivateArea() === null, 'out of the copy');
+  assert.equal(scene.closing, true, 'leaving the copy closes it');
+  assert.equal(caveGorillas(f, [7150, 7151, 7144, 7145]).length, 0);
+});
+
+test('back at the cave a half-way player who left is put into a fresh copy with the same kills', async t => {
+  const f = actor(t);
+  f.p.setAttribute('quest.monkey_madness_ii.crash-tortured', 2); f.p.setAttribute('quest.monkey_madness_ii.crash-demonic', 1);
+  const scene = await enterCave(f, 155);
+  assert.equal(scene.inside.size, 0); assert.equal(caveGorillas(f, [7144, 7145]).length, 1, 'the second demonic gorilla is waiting');
+  const demonic = caveGorillas(f, [7144, 7145])[0];
+  PM.emitNpcDeath({ killer: f.p, npc: demonic, npcId: demonic.getId(), location: { x: 1, y: 1, z: 0 }, remains: null });
+  assert.equal(quest.getStage(f.p), 160, 'the last of the four finishes the cave');
 });

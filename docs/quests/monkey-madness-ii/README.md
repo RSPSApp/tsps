@@ -94,6 +94,18 @@ shows one appear at (2438, 3455) and walk to the player a tile a tick, then figh
 beside it, and they go on walking until they are within six tiles, wherever the player stands. They are the player's
 own, gone on logout, and a logged-out player gets them again when talking to Nieve.
 
+### The Crash Site cavern at the quest (Chapter V)
+
+`server/plugins/quests/monkeymadnessii/Cave.MonkeyMadnessII.js`. Wiki (Quick guide): the fight in the cave "takes place
+in an instance"; four tortured gorillas wait outside ("use Magic and Ranged", "you can run past them"), inside the
+player fights two tortured and two demonic gorillas, and "when you kill one of the tortured gorillas, a demonic gorilla
+will jump down into the fight". The Wiki does not say the cave can be entered before that part of the quest. So from the
+Garkor's breach to the end of the cave the player is in their own copy of the cave, with those six, and only the two
+inside count; the cave's static gorillas stay for everyone else and after the quest. Ours: where each stands (the
+tiles of the static gorillas of the same cave), that what is left outside goes when both pairs are beaten, and that a
+player who leaves, logs out or dies is put in a fresh copy that holds only what is still to be beaten (the kills are
+saved).
+
 ### Glough (Chapter V)
 
 Glough attacks every six ticks. Melee (4666) lands one tick after the swing, with a splash

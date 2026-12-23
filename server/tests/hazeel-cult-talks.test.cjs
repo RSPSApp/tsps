@@ -10,7 +10,6 @@ const { encodeVarbit } = require("../dist/net/protocol/ClientProtocol");
 const { h, CARNILLEAN, HAZEEL, CAVE, MANSION, setup, enter, own, sentAt, play } = require("./hazeel-cult-harness.cjs");
 
 const TOLD = 14775, SEWER_CHAT = 14777;
-const HALL = [2569, 3271, 0];
 
 before(setup);
 after(h.teardown);
@@ -36,7 +35,7 @@ test("Butler Jones", async (t) => {
     [HAZEEL, 6, {}, "Hello, adventurer. I hear your quest is going well."],
     [HAZEEL, 7, {}, "Hello, adventurer. How is your quest going?"],
   ]) {
-    const { said } = await asked(t, "BUTLER_JONES", { side, stage, attributes, at: HALL });
+    const { said } = await asked(t, "BUTLER_JONES", { side, stage, attributes, at: MANSION });
     assert.equal(said[0], expected, `${side} ${stage}`);
   }
 });

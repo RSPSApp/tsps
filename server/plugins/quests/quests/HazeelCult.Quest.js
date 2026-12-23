@@ -135,8 +135,12 @@ module.exports = function registerHazeelCultQuest(api) {
   // Current HC transform parents 11972/11974/11976 are not placed in npc-spawns.json.
   // These owner-only actors therefore supply the actual HC conversations.
   const CERIL_TILE = { x: 2565, y: 3271, z: 0 };
-  const JONES_TILE = { x: 2569, y: 3272, z: 0 };
+  // Six public recordings have Jones in Ceril's room and, once he has been refused, Clivet in the hideout, each walking
+  // about these tiles (docs/quests/hazeel-cult/README.md); the middle of their walk is taken for their place (inferred).
+  const JONES_TILE = { x: 2566, y: 3269, z: 0 };
   const CLIVET_TILE = { x: 2566, y: 9683, z: 0 };
+  const CLIVET_HIDEOUT_TILE = { x: 2603, y: 9681, z: 0 };
+  const PACING_RADIUS = 1;
   const ALOMONE_TILE = { x: 2609, y: 9673, z: 0 }; // capture 106134 [17787]
   const MANSION_ZONE = { minX: 2555, maxX: 2585, minY: 3258, maxY: 3285, levels: [0, 1] };
   const SEWER_ZONE = { minX: 2540, maxX: 2630, minY: 9615, maxY: 9725, levels: [0] };
@@ -301,6 +305,7 @@ module.exports = function registerHazeelCultQuest(api) {
   const VARBIT_ALOMONE_MET = 14771;
   const VARBIT_GIVEN_ARMOUR = 14772;
   const VARBIT_JONES_CUTSCENE = 14773;
+  const VARBIT_JONES_LOCATION = 14774;
   const VARBIT_POISON_SUCCESS = 14775;
   const VARBIT_GIVEN_AMULET = 14776;
   // Scruffy (0), nothing (1), or his grave in place of the potted flower (2): NPC 11979 and loc 46904 go by it.
@@ -337,6 +342,7 @@ module.exports = function registerHazeelCultQuest(api) {
     sender.sendVarbit(VARBIT_GIVEN_ARMOUR, carnillean && (stage >= STAGE_RETURNED_ARMOUR || armourGiven(player)) ? 1 : 0);
     sender.sendVarbit(VARBIT_FOUND_ARMOUR, carnillean && (stage >= STAGE_RETURNED_ARMOUR || armourGiven(player) || has(player, ARMOUR)) ? 1 : 0);
     sender.sendVarbit(VARBIT_JONES_CUTSCENE, carnillean && stage >= STAGE_COMPLETE ? 1 : 0);
+    sender.sendVarbit(VARBIT_JONES_LOCATION, carnillean && stage >= STAGE_COMPLETE ? 1 : 0);
     sender.sendVarbit(VARBIT_POISON_SUCCESS, !carnillean && player.getAttribute(TOLD_OF_DOG_ATTRIBUTE) === true ? 1 : 0);
     sender.sendVarbit(VARBIT_GIVEN_AMULET, player.getAttribute(MARK_GIVEN_ATTRIBUTE) === true || has(player, HAZEEL_MARK) ? 1 : 0);
     sender.sendVarbit(VARBIT_SEWER_CHAT, !carnillean && (player.getAttribute(SEWER_CHAT_ATTRIBUTE) === true
@@ -837,6 +843,7 @@ module.exports = function registerHazeelCultQuest(api) {
   function endArrest(player) {
     const scene = arrestScene(player);
     if (!scene) return;
+    player.getPacketSender().sendVarbit(VARBIT_JONES_CUTSCENE, 1).sendVarbit(VARBIT_JONES_LOCATION, 1); // with the fade (27244c35 [6417])
     Scenes.fade(player, true);
     holdBlankBox(player);
     Scenes.later(scene, 2, () => {
@@ -1207,7 +1214,7 @@ module.exports = function registerHazeelCultQuest(api) {
     TaskManager.submit(new CountdownTask(player, CLIVET_LEAVES_REMOVE_TICKS, () => {
       if (player.isRegistered?.() === false) return;
       if (side(player) === SIDE_CARNILLEAN && quest.getStage(player) < STAGE_CHOSEN_SIDE) setStage(player, STAGE_CHOSEN_SIDE);
-      removeTracked(player, "clivet");
+      ensureQuestNpcs(player);
     }));
     TaskManager.submit(new CountdownTask(player, CLIVET_LEAVES_HOLD_TICKS, () => {
       if (player.isRegistered?.() !== false) raftFade(player, false);
@@ -1346,10 +1353,10 @@ module.exports = function registerHazeelCultQuest(api) {
    * Spawns one owner-only NPC per key for the player, if that key is not already tracked.
    * Only actors tracked by this plugin are removed; SOTN's marked copies belong to it.
    */
-  function spawnTracked(player, key, id, tile) {
+  function spawnTracked(player, key, id, tile, wanderRadius = 0) {
     const entry = npcsByPlayer.get(player) ?? {};
     if (!entry[key]) {
-      const npc = api.spawnNpc({ ...tile, id, owner: player, ownerOnly: true, wanderRadius: 0 });
+      const npc = api.spawnNpc({ ...tile, id, owner: player, ownerOnly: true, wanderRadius });
       if (npc) {
         npc.__skipDefaultRespawn = true;
         entry[key] = npc;
@@ -1377,11 +1384,13 @@ module.exports = function registerHazeelCultQuest(api) {
     if (!player) return;
     if (cerilMurdered(player)) removeTracked(player, "ceril");
     else spawnTracked(player, "ceril", NpcIdentifiers.CERIL_CARNILLEAN, CERIL_TILE);
-    // Capture 106134: Clivet leaves on the raft [17543] and is not in the cave again.
-    if (side(player) === SIDE_CARNILLEAN && quest.getStage(player) >= STAGE_CHOSEN_SIDE) removeTracked(player, "clivet");
-    else spawnTracked(player, "clivet", NpcIdentifiers.CLIVET, CLIVET_TILE);
+    // Capture 106134: Clivet leaves on the raft [17543]; from then on he is in the hideout.
+    if (side(player) === SIDE_CARNILLEAN && quest.getStage(player) >= STAGE_CHOSEN_SIDE) {
+      removeTracked(player, "clivet");
+      spawnTracked(player, "hideoutClivet", NpcIdentifiers.CLIVET_2, CLIVET_HIDEOUT_TILE, PACING_RADIUS);
+    } else spawnTracked(player, "clivet", NpcIdentifiers.CLIVET, CLIVET_TILE);
     if (quest.isComplete(player) && side(player) === SIDE_CARNILLEAN) return;
-    spawnTracked(player, "jones", NpcIdentifiers.BUTLER_JONES, JONES_TILE);
+    spawnTracked(player, "jones", NpcIdentifiers.BUTLER_JONES, JONES_TILE, PACING_RADIUS);
     const alomoneDead = side(player) === SIDE_CARNILLEAN && quest.getStage(player) >= STAGE_FINISHED_SIDE_TASK;
     if (!alomoneDead) {
       spawnTracked(player, "alomone", NpcIdentifiers.ALOMONE, ALOMONE_TILE);

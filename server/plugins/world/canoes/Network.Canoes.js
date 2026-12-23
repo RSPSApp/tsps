@@ -488,6 +488,14 @@ function sceneEnded(player, scene, logout) {
   if (logout) clearCanoe(player);
 }
 
+/**
+ * A player who dies while rowing dies on the dock the trip left from: the river is a stand-in nobody else can reach (ours, no
+ * recording shows such a death). Before the death begins, so that all of it goes by the dock.
+ */
+function diedRowing({ player, preventDeath }) {
+  if (!preventDeath && scenes.get(player)) scenes.end(player, false);
+}
+
 /** Under the black screen, the move to the landing; the player stays held until the canoe arrives. */
 function land(player, scene, ride, to, type) {
   player.setAttribute(RETURN_ATTRIBUTE, null);
@@ -686,6 +694,8 @@ function attach(pluginApi) {
   api.onCustomEvent("canoes:stored-axe", answerStoredAxe);
   api.onPlayerLogin(restore);
   api.onPlayerLogout(logout);
+  // A hook that prevents a death has to be registered before this one, or the ride ends though the player lives.
+  api.onPlayerBeforeDeath(diedRowing);
 }
 
 module.exports = attach;

@@ -1,0 +1,5 @@
+{
+  "item": "Quests/Troll Stronghold",
+  "note": "2026-12-22, branch fix/troll-stronghold-guard-keys-rsprox-parity: killing Twig or Berry drops one cell key on the floor as he falls, owner-only for 200 ticks, instead of one in the inventory and a second with his drops (rsprox.com ddea51bff7a64971af5b0ad9cd810bb4 t1080, t1177; eccb0e8991794333b2b680e655c7bfc1 t1183, t1290; 13e499ba511e42998cd4ae7c54da083c t8129, t8185). Still different at those ticks: the guard's death sound 866, which the shared combat sound data lacks for both. Existing task statuses are unchanged.",
+  "implementedIn": ["server/tests/troll-stronghold-guard-keys.test.cjs"]
+}

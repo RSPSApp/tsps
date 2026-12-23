@@ -11,7 +11,6 @@
  * lines' odds are even; and a Barracuda Trial has none.
  */
 const { playSound } = require("./SailingContent.Sailing");
-const Creatures = require("./seacombat/Creatures.SeaCombat");
 const Reach = require("./EncounterReach.Sailing");
 
 const OCEAN_MAN = 15116;
@@ -19,11 +18,8 @@ const NAME = "Ocean Man";
 const LIFETIME_TICKS = 100;
 const SOUND_ENCOUNTER = 10969;
 const CRAWL_TICKS = 2;
-/** He is beside the player this near. */
-const BESIDE = 1;
 /** Ours: how many tiles he follows a boat that is still under way. */
 const MAX_CRAWL = 12;
-const IGNORE_CLIPPING_FLAG = "movement:ignore-clipping";
 /** Chathead animations as recorded: chatcon1 for the player, chathap1 for him, chathap2 for a line of two rows. */
 const PLAYER_ANIM = 575;
 const MAN_ANIM = 567;
@@ -57,8 +53,7 @@ function spawn(player, tile) {
 
 function remove(npc) {
   men.delete(npc);
-  npc.setScriptedMovement?.(false);
-  npc.setFlag?.(IGNORE_CLIPPING_FLAG, false);
+  Reach.stopComing(npc);
   if (npc.isRegistered?.()) core.World.getRemoveNPCQueue().push(npc);
 }
 
@@ -120,39 +115,19 @@ function greet(player, npc, man) {
     closeChat(player);
     man.crawling = true;
     npc.setCrawling?.(true);
-    npc.setScriptedMovement?.(true);
-    npc.setFlag?.(IGNORE_CLIPPING_FLAG, true);
-    crawl(player, npc, man, MAX_CRAWL);
+    Reach.comeOver(player, npc, { every: CRAWL_TICKS, tiles: MAX_CRAWL, here: () => men.get(npc) === man, singleAtOnce: true,
+      beside: () => giveHand(player, npc, man),
+      lost: () => {
+        man.crawling = false;
+        man.with = undefined;
+      } });
   });
 }
 
 const hasRoom = (player) => player.getInventory().getFreeSlots() > 0;
 
-function distance(player, npc) {
-  const at = npc.getLocation();
-  const from = core.BoatManager.rootLocation(player);
-  return Math.max(Math.abs(at.getX() - from.getX()), Math.abs(at.getY() - from.getY()));
-}
-
-/** He comes a tile nearer every other tick, and speaks the tick after the one that brings him beside the player, or at once if that is the first. */
-function crawl(player, npc, man, stepsLeft) {
-  if (men.get(npc) !== man) return;
-  if (!Reach.onDeck(player) || stepsLeft <= 0) {
-    man.crawling = false;
-    man.with = undefined;
-    return;
-  }
-  const tiles = distance(player, npc);
-  const towards = core.BoatManager.rootLocation(player);
-  if (tiles <= BESIDE || !Creatures.step(npc, towards.getX(), towards.getY())) return void giveHand(player, npc, man);
-  const there = tiles - 1 <= BESIDE;
-  if (there && stepsLeft === MAX_CRAWL) return void giveHand(player, npc, man);
-  Reach.later(npc, there ? 1 : CRAWL_TICKS, () => (there ? giveHand(player, npc, man) : crawl(player, npc, man, stepsLeft - 1)));
-}
-
 function giveHand(player, npc, man) {
   man.crawling = false;
-  if (!Reach.onDeck(player)) return void (man.with = undefined);
   say(player, [him("Give me your hand.")], () => giveDrink(player, npc, man));
 }
 

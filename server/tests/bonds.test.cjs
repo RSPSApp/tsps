@@ -28,6 +28,7 @@ ItemDefinition.forId = (id) => ({
   getValue: () => DEFINITIONS[id]?.value ?? 0,
   getGrandExchangeValue: () => MARKET_VALUES.get(id) || DEFINITIONS[id]?.value || 0,
   isNoted: () => false,
+  unNote: () => id,
 });
 
 function makeContainer(capacity) {

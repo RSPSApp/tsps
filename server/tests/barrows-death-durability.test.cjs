@@ -97,7 +97,7 @@ function preview(t, player, { pvp = false, wilderness = false } = {}) {
   return snapshots.at(-1);
 }
 
-test("the Items Kept on Death Wilderness preview shows an unkept degraded Barrows piece lost, as the death breaks it", (t) => {
+test("the Items Kept on Death PvP preview shows an unkept degraded Barrows piece lost, in the Wilderness and outside", (t) => {
   const p = wp(t);
   p.setSkullTimer(1000);
   const helm = new core.Item(I.DHAROKS_HELM, 1);
@@ -106,9 +106,9 @@ test("the Items Kept on Death Wilderness preview shows an unkept degraded Barrow
   const { inventories } = preview(t, p, { pvp: true, wilderness: true });
   assert.deepEqual(inventories[584].slots.map(({ itemId }) => itemId), [I.DHAROKS_HELM_50]);
   assert.deepEqual(inventories[468].slots.map(({ itemId }) => itemId), [1991], "lost, not kept (323)");
-  // PvP outside the Wilderness: a player kill there breaks nothing, so the piece is kept as untradeables are.
+  // A player's kill outside the Wilderness does not break the piece, but it goes to the killer too.
   const outside = preview(t, p, { pvp: true });
-  assert.deepEqual(outside.inventories[468].slots.map(({ itemId }) => itemId), [323]);
+  assert.deepEqual(outside.inventories[468].slots.map(({ itemId }) => itemId), [1991]);
 });
 
 test("a player kill outside the Wilderness breaks no Barrows piece, as Death.BrokenItems breaks nothing there", (t) => {
@@ -116,6 +116,12 @@ test("a player kill outside the Wilderness breaks no Barrows piece, as Death.Bro
   const { kept, lost } = dressed(victim);
   PlayerDeathTask.dropItems(victim, killer, victim.getLocation());
   assert.equal(broken(kept) || broken(lost), false, "neither piece broken");
+
+  Barrows()._test.setDurability(lost, 500);
+  victim.getInventory().resetItems().setItem(0, lost);
+  victim.getEquipment().resetItems();
+  victim.setSkullTimer(1000);
+  assert.deepEqual(PlayerDeathTask.dropItems(victim, killer, victim.getLocation()), [], "a degraded piece does not stay");
 });
 
 test("a partially degraded Barrows piece leaves its family's bank placeholder", (t) => {

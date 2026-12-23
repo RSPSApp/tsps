@@ -289,7 +289,10 @@ function craft(event) {
   }
   const inventory = player.getInventory();
   inventory.delete(Shared.obj(Shared.ITEM.ESSENCE), essence);
-  inventory.adds(rune.runeId, essence * rune.amount);
+  // rsprox captures: the lantern's line comes before the cell's, and its runes with the rest.
+  const lantern = { player, runeId: rune.runeId, runes: essence * rune.amount, amount: 0 };
+  Shared.api().emitCustomEvent("runecrafting:lantern-bonus", lantern);
+  inventory.adds(rune.runeId, essence * rune.amount + lantern.amount);
   inventory.adds(Shared.obj(altar.type === ELEMENTAL ? Shared.ITEM.ELEMENTAL_STONE : Shared.ITEM.CATALYTIC_STONE), essence);
   chargeCell(player, altar);
   findTalisman(player, altar, essence);
@@ -302,6 +305,7 @@ function craft(event) {
   // Keep the success receipt for other consumers without an ordinary altar pet rate.
   Shared.api().emitCustomEvent("runecrafting:success", {
     player, skill: Shared.core().Skill.RUNECRAFTING, rolls: essence, runeId: rune.runeId, amountPerEssence: rune.amount,
+    runeAmount: essence * rune.amount + lantern.amount, bonusRunes: lantern.amount,
   });
   return true;
 }

@@ -13,7 +13,7 @@ const died = [];
 
 before(async () => {
   h.key = "the_blood_moon_rises";
-  await h.setup([[2322, 7370], [2600, 7850], [2633, 7827], [2527, 7838], [2710, 7840], [3168, 7837], [3168, 7857], [2975, 7687], [3222, 3218], [2976, 7452], [3541, 3257]], { definitions: true });
+  await h.setup([[2322, 7370], [2600, 7850], [2633, 7827], [2527, 7838], [2710, 7840], [3168, 7837], [3168, 7857], [2975, 7687], [2987, 7699], [2960, 7820], [2991, 7828], [3222, 3218], [2976, 7452], [3541, 3257]], { definitions: true });
   const { PM } = h;
   const emit = PM.emitCustomEvent.bind(PM);
   PM.emitCustomEvent = (key, event) => { if (key === "player:died") died.push(event); return emit(key, event); };
@@ -102,6 +102,49 @@ test("a death to Lowerniel in the hall lets the player start the fight again", a
     die(f);
     assert.equal(at(f), HALL);
     assert.ok(!f.player.getAttribute(`${Q}siege-drakan-area`));
+  }
+});
+
+/** A login starts the talk again; it goes on for `lines` lines. */
+async function talkingAt(t, tile, stage, attributes, lines) {
+  const f = actor(t, tile, stage, attributes);
+  h.PM.emitPlayerLogin({ player: f.player, username: f.player.getUsername() });
+  h.ticks(f, 1);
+  for (let i = 0; i < lines; i++) await h.continueLine(f);
+  assert.ok(h.shown(f), `line ${lines}`);
+  return f;
+}
+
+test("a death on any line after the first fight wakes the player where the story goes on: the talk, then the forest's camp", async (t) => {
+  const lines = ["Now's our chance! Let's get out of here!", "Where do we go?!", "Deeper into the forest! Quick!", "Ivan?", "Veliaf?"];
+  for (const [i, line] of lines.entries()) {
+    const f = await talkingAt(t, [2633, 7827, 0], 50, { [`${Q}blood-hunt`]: { nativeStage: 90, drawbridgeRepaired: true, firstBloodThresholdReached: true } }, i);
+    assert.equal(h.shown(f).text, line);
+    die(f);
+    const forest = f.player.getAttribute(`${Q}sotfa-forest`);
+    if (i < 3) {
+      assert.equal(h.shown(f)?.text, lines[0], line);
+    } else {
+      assert.equal(h.shown(f), null, line);
+      assert.equal(forest?.section, 0, line);
+      assert.ok(f.player.getPrivateArea(), `${line} the forest is open`);
+    }
+  }
+});
+
+test("a death during a talk that has no other way back starts it again", async (t) => {
+  const ambush = { nativeStage: 96, drawbridgeRepaired: true, firstBloodThresholdReached: true, firstBloodDefeated: true };
+  for (const [name, tile, stage, attributes, lines] of [
+    ["the ambush's last line", [2991, 7828, 0], 50, { [`${Q}blood-hunt`]: ambush }, 18],
+    ["the mysterious woman", [3168, 7859, 1], 60, {}, 2],
+    ["Sugadinti in the hall", [3168, 7859, 1], 60, {}, 18],
+  ]) {
+    const first = h.shown(await talkingAt(t, tile, stage, attributes, 0)).text;
+    const f = await talkingAt(t, tile, stage, attributes, lines);
+    assert.notEqual(h.shown(f).text, first);
+    die(f);
+    assert.equal(h.shown(f)?.text, first, name);
+    assert.equal(h.stage(f), stage, name);
   }
 });
 

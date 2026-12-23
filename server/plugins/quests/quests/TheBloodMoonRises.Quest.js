@@ -1940,9 +1940,9 @@ const enteringOldLab = new WeakSet();
           PAGE, "blood-hunt-after-dealing-enough-damage-to-lowerniel");
       } else if (sotfaForest.resume(player)) {
         return;
-      } else if (!hunt.firstBloodFleeDialogueComplete && Number(hunt.nativeStage) < 98) {
+      } else if (!hunt.firstBloodFleeDialogueComplete) {
         // The threshold transcript ends in a second, separately-started scene.
-        // Resume it if logout happened after cleanup but before the scene opened.
+        // Resume it if a logout or a death came after cleanup, up to its last line (native 98).
         startTranscript(api, player, NpcIdentifiers.LOWERNIEL_DRAKAN_2,
           PAGE, "blood-hunt-fleeing-through-the-woods");
       }
@@ -2733,7 +2733,9 @@ const enteringOldLab = new WeakSet();
    * Where a death in Vampyrium wakes the player (rsprox 239/4288): within two tiles of the group in the hunt (ticks 18247
    * and 18354) and of 3168,7837 in the hall once Lowerniel has broken in (24576, 24986, 25447), beside the palace's
    * supplies. No recording has the others: the castle's lobby and the palace doors, where the portal leads at those
-   * stages. The Wyrd fight's is outside the old lab. The first fight's own checkpoint, the camp by the forest (18930), has no way back to the fight here.
+   * stages. The Wyrd fight's is outside the old lab. The first fight's own checkpoint, the camp by the forest (18930),
+   * has no way back to the fight here. A talk the death closed starts again, as at a login, and a scene that opened while
+   * they were dying opens anew.
    */
   function wakeInVampyrium(player) {
     const move = ({ x, y, z }) => player.moveTo(new Location(x, y, z));
@@ -2748,6 +2750,7 @@ const enteringOldLab = new WeakSet();
       syncCastleRoom(player);
     } else if (current === STAGE.ESCAPE || current === STAGE.BLOOD_HUNT) {
       cleanupFirstBloodEncounter({ player });
+      if (sotfaForest.sceneOf(player)) Scenes.end(player, false);
       move(BLOOD_HUNT_PARTY_ARRIVAL);
       player.setAttribute(CASTLE_ROOM_ATTRIBUTE, null);
       syncBloodHuntActors(player);
@@ -2760,6 +2763,7 @@ const enteringOldLab = new WeakSet();
     } else if (current === STAGE.PREPARATIONS) {
       move(CASTLE_PALACE_ENTRANCE_ARRIVAL);
       palace.sync(player);
+      resumePreparationIntro({ player });
     } else {
       move(FINAL_CASTLE_ARRIVAL);
     }

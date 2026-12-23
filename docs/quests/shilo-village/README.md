@@ -146,8 +146,12 @@ palm trees' Search, t3972), 2 hillside entrance. The palm trees themselves stay,
 - Ours: the courtyard mist's and the zombie gas's chances (the capture shows one of each; the Wiki says "a
   chance"); the number of Mosol's undead (1-3: the capture shows three and one); his undead going after 500 ticks;
   "Don't warn me again" being remembered; the crystal's brighter tiers and their distances.
-- Ours, with no public recording: refusing the plaque and the tattered scroll to a full inventory before anything is
-  taken, and the words for too low a Crafting level at the stone.
+- One of each find: the plaque only "if unowned" (Wiki, Strange looking stone), the sacks' scroll once (Wiki, Old
+  sacks), the pommel again "if lost" (Wiki, Sword pommel). An item counts while it is carried, worn, in any bank tab
+  or on the floor, and so does what is made from it (beads, shard, key); a bank placeholder doesn't.
+- Ours, with no public recording: refusing the plaque and the two scrolls to a full inventory before anything is
+  taken, the words for too low a Crafting level at the stone, the sacks' "You notice nothing significant about this."
+  and the dolmen leaving out the box of a find the player still has.
 - Not captured: the smashed table and raft, the waterfall rocks, reading or dropping the stone-plaque, dropping the crystal, pommel or beads, the loose rocks' falling ceiling.
 - Yanni's fifth quote-menu option ("Is there anything else interesting to do around here?") lives on One Small
   Favour's page; the stage-9 Trufitus lines that differ from stage 8 are not split out.

@@ -168,6 +168,11 @@ module.exports = function createState(api) {
     held(player, itemId, amount = 1) {
       return player.getInventory().getAmount(itemId) >= amount;
     },
+    /** Carried, worn, in any bank tab or on the floor from this player: a find is given again only once it is lost (Wiki, Sword pommel). */
+    owns(player, ...itemIds) {
+      return api.core.Bank.owns(player, itemIds)
+        || api.core.ItemOnGroundManager.ownedBy(player.getUsername()).some((ground) => itemIds.includes(ground.getItem().getId()));
+    },
     give(player, itemId, amount = 1) {
       return player.getInventory().adds(itemId, amount);
     },

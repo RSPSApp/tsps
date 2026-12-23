@@ -39797,9 +39797,10 @@
                   }
                 ],
                 "uncovered": [
-                  "The quest journal's text is paraphrased. One page is recorded, on reaching Ape Atoll (c083e0bc t1948): it is laid out by chapter, chapter 1 struck through in live's words; ours has no chapters.",
+                  "One page of the quest journal is recorded, on reaching Ape Atoll (c083e0bc t1948). The rest of its text on main comes from Quest Helper, RuneScape 3's transcript and our own words.",
                   "Daero's training and a full inventory at the reward: no public recording read."
-                ]
+                ],
+                "notes": "The journal is now laid out by chapter, chapter 1 struck through in live's words, as on the recorded page (#9757: c083e0bc t1948)."
               }
             ]
           }

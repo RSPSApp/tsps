@@ -122,7 +122,8 @@ module.exports = function registerGertrudesCatQuest(api) {
   const FLUFFS_AFTER_PICKUP_VARIANT = "after-the-quest-pick-up-fluffs";
   const MILK_VARIANT = "finding-fluffs-giving-fluffs-milk";
   const SARDINE_VARIANT = "making-seasoned-sardines-giving-the-seasoned-sardines-to-fluffs";
-  const SEASONING_VARIANT = "making-seasoned-sardines";
+  /** rsprox.com d1e95306cf6a48ca9716ec84bde90087 tick 379, b3ad9e0e3b004712aa75126a9c0300e8 tick 1311; the page words it otherwise. */
+  const SEASONING_TEXT = "You rub the doogle leaves over the sardine.";
   const CRATES_VARIANT = "spooky-crates-in-the-lumberyard";
   const CRATE_FIND_VARIANT = "making-seasoned-sardines-searching-crates";
   const RETURN_VARIANT = "making-seasoned-sardines-returning-the-kitten-to-fluffs";
@@ -212,7 +213,6 @@ module.exports = function registerGertrudesCatQuest(api) {
       kitten: steps.filter((step) => step.type === "line")[1]?.text,
       player: steps.find((step) => typeof step.player === "string")?.player,
       message: steps.find((step) => step.type === "message")?.text,
-      action: steps.find((step) => step.type === "action")?.text,
     };
   }
 
@@ -936,16 +936,30 @@ module.exports = function registerGertrudesCatQuest(api) {
     api.removeNpc(kitten);
   }
 
-  /** Seasoning a raw sardine with doogle leaves (either order); the Wiki's words. */
+  /** Seasoning a raw sardine with doogle leaves (either order): a message box, and nothing changes until it is continued. */
   function handleItemOnItem(event) {
     const ids = [event.usedItemId, event.usedWithItemId];
     if (!ids.includes(DOOGLE_LEAVES_ITEM_ID) || !ids.includes(RAW_SARDINE_ITEM_ID)) return;
     const { player } = event;
-    player.getInventory().deleteNumber(DOOGLE_LEAVES_ITEM_ID, 1);
-    player.getInventory().deleteNumber(RAW_SARDINE_ITEM_ID, 1);
-    player.getInventory().adds(SEASONED_SARDINE_ITEM_ID, 1);
-    player.sendMessage(variantWords(SEASONING_VARIANT).action ?? "");
     event.handled = true;
+    const slot = event.usedItemId === RAW_SARDINE_ITEM_ID ? event.usedItemSlot : event.usedWithItemSlot;
+    const manager = player.getDialogueManager();
+    manager.startDialogues(new DialogueChainBuilder().add(new StatementDialogue(0, SEASONING_TEXT)).add(new ActionDialogue(1, { execute: () => {
+      manager.reset();
+      player.getPacketSender().sendInterfaceRemoval();
+      season(player, slot);
+    } })));
+  }
+
+  /** As the box is continued the seasoned sardine takes the raw one's slot, with live's odd last word (d1e95306 tick 386, b3ad9e0e tick 1317). */
+  function season(player, slot) {
+    const inventory = player.getInventory();
+    if (!hasItem(player, DOOGLE_LEAVES_ITEM_ID) || !hasItem(player, RAW_SARDINE_ITEM_ID)) return;
+    const at = inventory.getItems()[slot]?.getId() === RAW_SARDINE_ITEM_ID ? slot : inventory.getSlotForItemId(RAW_SARDINE_ITEM_ID);
+    inventory.deleteNumber(DOOGLE_LEAVES_ITEM_ID, 1);
+    inventory.setItem(at, new api.core.Item(SEASONED_SARDINE_ITEM_ID, 1));
+    inventory.refreshItems();
+    player.sendMessage("Nothing interesting happens.");
   }
 
   function handleLogout({ player }) {

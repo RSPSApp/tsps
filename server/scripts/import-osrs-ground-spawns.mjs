@@ -104,6 +104,9 @@ const CAPTURE_CONFIRMED_VERSIONS = new Map([
   // (rsprox.com 6a2e12566b9e46298af1fce846130f3c, 8fa6a7185b82467daaa48024ce01b99b, 0fa27169aa2042b38b4e7adc9fb0ff7b,
   // b42dff9d4d424090bf7645134461ba64, 78796958eaa94c7f876c99f2734fd7cf).
   ["Sled:2804:3785:0", 4084],
+  // The lantern near the Twilight Temple is the unlit one with a white candle in all five recordings of it (rsprox 235/03467,
+  // 237/01149), as the Wiki's section for the row says.
+  ["Candle lantern:1700:3272:0", 4529],
 ]);
 // Display items the pinned source gives neither an id nor a timer, on tiles where a recording shows them. Keyed by page and
 // tile, valued by the recorded id and the timer on the item's current Wiki page.

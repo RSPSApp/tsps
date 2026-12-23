@@ -2700,5 +2700,6 @@
   {"id":960,"location":{"x":1238,"y":3076,"z":0},"amt":1,"respawn":100,"members":true,"description":"OSRS Wiki: Plank — [[Tlati Rainforest]]"},
   {"id":8794,"location":{"x":1212,"y":3093,"z":0},"amt":1,"respawn":100,"members":true,"description":"OSRS Wiki: Saw — [[Tal Teklan]]"},
   {"id":8990,"location":{"x":3817,"y":2953,"z":0},"amt":1,"respawn":100,"members":true,"description":"OSRS Wiki: Brewin' guide (unobtainable item) — [[Trouble Brewing]]"},
-  {"id":8990,"location":{"x":3811,"y":2953,"z":0},"amt":1,"respawn":100,"members":true,"description":"OSRS Wiki: Brewin' guide (unobtainable item) — [[Trouble Brewing]]"}
+  {"id":8990,"location":{"x":3811,"y":2953,"z":0},"amt":1,"respawn":100,"members":true,"description":"OSRS Wiki: Brewin' guide (unobtainable item) — [[Trouble Brewing]]"},
+  {"id":4529,"location":{"x":1700,"y":3272,"z":0},"amt":1,"respawn":100,"members":true,"description":"OSRS Wiki: Candle lantern — North-east of [[Twilight Temple]]"}
 ]

@@ -494,3 +494,10 @@ test("Meiyerditch's buckets take the ids recordings show, in place and once; oth
  // The one ordinary bucket left, 3604,3320, has no recording and no Wiki row.
  assert.deepEqual([9660,9659,1925,1929].map(inCity),[18,20,1,0]);
 });
+test("the candle lantern near the Twilight Temple is the unlit one with a white candle",()=>{
+ const lantern=row({page:"Candle lantern",id:null,x:1700,y:3272,quantity:1,members:true,infobox_respawn_ticks:null,location:"North-east of [[Twilight Temple]]",
+  candidate_ids:[4529,4531,4532,4534],item_versions:[4529,4531,4532,4534].map(id=>({id,respawn_raw:id===4529?"100":"No"})),
+  unresolved_reasons:["ambiguous-item-id","missing-positive-infobox-respawn"]});
+ assert.deepEqual(importSpawns(source([lantern]),[]).definitions.map(d=>[d.id,d.respawn,d.members]),[[4529,100,true]]);
+ assert.deepEqual(committed().filter(d=>d.location.x===1700&&d.location.y===3272).map(d=>[d.id,d.respawn,d.location.z]),[[4529,100,0]]);
+});

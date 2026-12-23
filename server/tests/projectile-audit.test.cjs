@@ -141,11 +141,11 @@ test("a shot at a tile inside an instance is sent (Zulrah's clouds, the Alchemic
     getPrivateArea: () => privateArea,
     getLocation: () => new Location(3202, 3202, 0),
     getNpcViewDistance: () => 15,
-    getPacketSender: () => ({ sendProjectile: (...args) => calls.push([privateArea, args[7]]) }),
+    getPacketSender: () => ({ sendProjectile: (...args) => calls.push([privateArea === area, args[4], args[7]]) }),
   });
   t.mock.method(World, "forEachNetworkPlayer", (visit) => [viewer(area), viewer(null)].forEach(visit));
   new Projectile(new Location(3200, 3200, 0), new Location(3205, 3200, 0), null, 1045, 40, 80, 43, 0, area).sendProjectile();
-  assert.deepEqual(calls, [[area, null]], "to the player in the instance only, with no target");
+  assert.deepEqual(calls, [[true, 1045, 0]], "to the player in the instance only, locked onto nobody");
 });
 
 test("the ballista trajectory is the captured one and every shot gets a lifetime", () => {

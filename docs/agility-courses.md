@@ -504,6 +504,10 @@ course's `marks` block:
   teleport, not a third squeeze).
 - **Tickets:** a lap only marks the dispenser's ticket as available; the item itself comes from the
   dispenser's Tag, as in 449 ("You received ... a Wilderness agility ticket ...").
+- **Leagues:** for Raging Echoes and Demonic Pacts characters the dispenser's Pay costs nothing, and dying on the
+  course keeps the reward streak (`wildernessAgilityFree` in `server/plugins/modes/data/leagues.json`; both leagues'
+  Areas/Wilderness Wiki pages). After a death they use Pay again and the streak goes on. Walking or teleporting out
+  still ends it. That Pay is still a click, and its wording without a fee, are ours: no recording has it.
 - **Not done:** the exit prompt after paying, and the warning before a new lap loses an unclaimed
   ticket/reward (shortcut entries).
 

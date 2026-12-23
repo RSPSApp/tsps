@@ -26,6 +26,7 @@ The sea floor north of Fossil Island: Ceto and drift net fishing, Mernia's seawe
   - "Yes, dive anyway, and don't ask this again.", which adds "Speak to Mairin if you ever want to re-enable the warning."
   - "No." This option wasn't captured.
 - **Swimming:** while underwater the player's stance and movement are `human_real_swimming_ready` (3418) and `human_real_swimming` (3415).
+- **Dropping:** an item can be dropped on the sea floor. Rec 3299 (rev 234, a Grid Master world) drops an unidentified medium fossil at tick 21378 (it lies on 3766,10246, a tile north of the player), and it is still there at tick 21589. The Wiki (Ava's device) lists the sea floor among the places where nothing can be dropped.
 - **Anchor rope:** Climb plays `100_pirate_bubbles_spotanim` and moves the player to 3764,3899 after 2 ticks, with no fade. Rev 227–231 recordings (rec 715) landed on 3769,3898 under the old islet layout; rec 3299 (rev 234) shows the current layout's 3764,3899.
 
 ## Oxygen (Wiki)

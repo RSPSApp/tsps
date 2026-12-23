@@ -27,6 +27,7 @@ function scene() {
     getPacketSender: () => ({ sendVarbit: (...args) => varbits.push(args), sendSoundEffect: (...args) => sounds.push(args), sendEnterAmountPrompt: title => { p.prompt = title; }, sendTypedMessage: (type, text) => messages.push(type === core.ChatType.SPAM ? `spam: ${text}` : text) }),
     getDialogueManager: () => ({ startDialogues: chain => { p.dialogue = [...chain.getDialogues().values()][0]; } }),
     getUpdateFlag: () => ({ flag: noop }), setEnteredAmountAction: action => { p.entered = action; },
+    getIndex: () => 1, busy: () => false, hasBlockingInterface: () => false,
     getLocation: () => p.location ?? new core.Location(3252, 3270, 0), getPrivateArea: () => null,
     sendMessage: text => messages.push(text),
   };
@@ -109,6 +110,7 @@ test('Steal-cowbell is refused before Cold War starts, then keeps its success an
       emitCustomEvent: (name, request) => {
         // The league's "Steal a Cow bell in Rellekka" hears a success, and only a success.
         if (name === 'dairy-cow:cowbell-stolen') { stolen.push(request); return; }
+        if (name === 'thieving:roll') return;
         assert.equal(name, 'quest:is-started');
         assert.equal(request.key, 'cold_war');
         request.started = started;

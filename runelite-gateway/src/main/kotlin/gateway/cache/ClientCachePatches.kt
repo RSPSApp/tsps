@@ -45,6 +45,28 @@ object ClientCachePatches {
         }
     }
 
+    /** Tin to perfect gold (2924-2933), then lead and nickel ore, as `ORES` in Furnace.BlastFurnace.js. */
+    private val BELT_ORES = (2924..2933) + listOf(14917, 14918)
+
+    /**
+     * The Blast Furnace belt ores ([BELT_ORES], all size 3) go out with height-sampling footprint 0
+     * (NPC opcode 126, u16), so the official client takes their height from their centre tile only.
+     * With the default footprint (0.4 * size * 128) its sampling reaches the bridge tile at
+     * 1942,4967 beside the belt during the ore's first step, and the ore rises a storey until it
+     * falls off the end (issue 7629). Live's ores don't rise, and nothing in live's packets, cache
+     * or map explains why: spawn cycle, facing reset and world area all matched live and changed
+     * nothing. This is a workaround until that is found. Appended before the definition's
+     * terminating 0; the ores' definitions have no 126 of their own.
+     */
+    private val beltOreFootprints = BELT_ORES.map { id ->
+        FilePatch.of(EnumTypes.CONFIG_ARCHIVE, NpcTypes.NPC_GROUP, id) { definition ->
+            require(definition.last() == 0.toByte()) { "npc $id: definition doesn't end in opcode 0" }
+            definition.copyOfRange(0, definition.size - 1) + byteArrayOf(FOOTPRINT_OPCODE.toByte(), 0, 0, 0)
+        }
+    }
+
+    private const val FOOTPRINT_OPCODE = 126
+
     /** Every world's patches; a league world's content data comes on top ([ServedCache]). */
-    val ALL: List<FilePatch> = listOf(groupingWorlds, spellQuestBypass)
+    val ALL: List<FilePatch> = listOf(groupingWorlds, spellQuestBypass) + beltOreFootprints
 }

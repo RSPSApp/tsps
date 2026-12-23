@@ -77,9 +77,10 @@ behind it and is now 2. Void Flare's was 2 against 15 captured deaths saying 3; 
 (`docs/yama.md`).
 
 Not covered: a death that transforms the NPC first. The row is filed under the id that started
-dying, while `NPCDeathTask` reads the transformed one: the Alchemical Hydra's captured 7 is on
-8621, and our death runs as 8622 (no row, 2). Live (rec 1000143, rev 227): animation 8257 on
-tick 494, `hydraboss_finaldeath` with 8258 on 497, loot on 504.
+dying and counts from the second form's animation: the Alchemical Hydra's captured 7 is on 8621.
+Live (rec 1000143, rev 227): animation 8257 on tick 494, `hydraboss_finaldeath` with 8258 on 497,
+loot on 504. Her 8621 has a hand-set `deathTicks` of 9 (`npc-combat-defs.json`), counted as every
+other from the tick after the killing hit, so the whole death ends on the recorded tick.
 
 Also not covered: 26 NPCs play a different death animation for us than in the captures (Giant
 spider 2477, Corrupted Hunllef 9035-9037, Xarpus 8340 ...). Their own rows apply, but they can't

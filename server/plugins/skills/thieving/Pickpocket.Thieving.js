@@ -464,6 +464,11 @@ function succeed(player, npc, target, name, npcId) {
     const line = lootLine(target, item);
     if (line) say(player, target, line, item.channel ?? target.channel);
   }
+  // The blood shard and the enhanced crystal teleport seed fill their collection log slots on the loot's tick (recordings
+  // 234/3273 ticks 9939 and 10510, 237/1140 tick 28246, 237/1104 tick 13369). A relic may have noted the loot.
+  for (const { id, amount } of given) {
+    pluginApi.emitCustomEvent("collection-log:obtain", { player, itemId: core.ItemDefinition.forId(id)?.unNote?.() ?? id, amount });
+  }
   core.Sounds.sendSound(player, core.Sound.THIEVING_PICKPOCKET);
   // The client's loot tracker gets the loot as it landed, one entry per success.
   if (target.lootTracker !== false) pluginApi.emitCustomEvent("loot-tracker:add-npc", { player, npcId, items: given.flatMap((item) => item.tracked ?? [[item.id, item.amount]]) });

@@ -165,6 +165,9 @@ function recordKill(player, session, ticks) {
   if (total == null) player.getPacketSender().sendConfig(Shared.TOTAL_KILLS_VARP, own);
   // The log's category isn't either titan's name, so their rolls never count it: one kill of the pair is one here.
   api.emitCustomEvent("collection-log:count", { player, category: BOSS_NAME });
+  // The kill's tasks, then this line (rsprox 231/911269 tick 7267).
+  api.emitCustomEvent("combat-achievements:tell", { player });
+  player.sendMessage(Shared.ELIGIBLE_MESSAGE);
 }
 
 function announceKill(player, kills, ticks) {
@@ -177,7 +180,6 @@ function announceKill(player, kills, ticks) {
   } else {
     player.sendMessage(`Fight duration: <col=ff0000>${Shared.formatTicks(ticks)}</col>. Personal best: ${Shared.formatTicks(best)}`);
   }
-  player.sendMessage(Shared.ELIGIBLE_MESSAGE);
 }
 
 /**

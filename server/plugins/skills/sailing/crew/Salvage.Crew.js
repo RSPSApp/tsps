@@ -8,6 +8,7 @@
 // A wreck above the captain's Sailing level they won't touch: "Afraid that ship is a bit too
 // complicated for me to salvage." (rsprox, with the hook's reset; the transcript's condition is
 // "Without the Sailing level for the ship", as crew salvage at the captain's level).
+const { scaledTicks } = require("../../SkillActions");
 const common = require("./Common.Crew");
 const lines = require("./Lines.Crew");
 const salvaging = require("../Salvaging.Sailing");
@@ -104,7 +105,7 @@ function work(player, boat, owned, member, hotspot) {
       const { wreck, type } = session;
       if (wreck.generation !== session.generation || wreck.z !== at.level
         || shipwrecks.distanceTo(wreck, at.x, at.y) > salvaging.HOOK_RANGE) return reset();
-      if (++session.ticks % ROLL_TICKS !== 0) return;
+      if (++session.ticks % scaledTicks(common.core().PluginManager, "Sailing", ROLL_TICKS) !== 0) return;
       npc.performAnimation(new Animation(anims.idle));
       animateDeckLoc(player, boat, hook, anims.locIdle);
       const [low, high] = type.success[tier];

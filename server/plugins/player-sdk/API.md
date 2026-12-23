@@ -229,13 +229,13 @@ Derived reads: what a player works out from reads and the game's rules (can I at
 | `sdk.client.queries.canReachObject(handle, object)` | script + draft + MCP | a rule over constants, the cache and the map (no live read) | Whether the bot can walk to where it can use the object from here (a fence, a shut gate: no). |
 | `sdk.client.queries.canReachEntity(handle, other)` | script + draft + MCP | derived from read.location, read.npcId | Whether the route finder can get `handle` into clicking reach of another entity (a player or an NPC in view). |
 | `sdk.client.queries.routeExists(handle, spot, nowMs)` | script + draft + MCP | a rule over constants, the cache and the map (no live read) | Whether the route planner can get the bot to a far spot `{ x, y, z }`: true, false, or undefined while it is still planning (its per-tick budget is spent: ask again next tick). |
-| `sdk.client.queries.canTeleport(handle, tile, wildernessLevel = 20)` | script + draft + MCP | derived from read.busy, queries.movementBlocked, queries.inWilderness, queries.wildernessLevel, read.teleblocked | Whether the player may teleport to `tile` now, from Wilderness level `wildernessLevel` or lower. |
+| `sdk.client.queries.canTeleport(handle, tile, wildernessLevel = 20)` | script + draft + MCP | derived from read.busy, queries.movementBlocked, queries.wildernessLevel, read.teleblocked, read.location | Whether the player may teleport to `tile` now, from Wilderness level `wildernessLevel` or lower. |
 | `sdk.client.queries.measure(phase, fn)` | script + draft + MCP | a rule over constants, the cache and the map (no live read) | Runs `fn` timed as a named phase of the server's tick (the server's performance meter); returns its result. |
 | `sdk.client.queries.fishingOption(npc, tool)` | script + draft + MCP | derived from read.npcId | The click option (1-based) that fishes a spot with this tool (a Fishing TOOLS name), or 0. |
 | `sdk.client.queries.cookable(handle)` | script + draft + MCP | a rule over constants, the cache and the map (no live read) | The first raw food in the inventory the bot may cook on a fire or range: `{ slot, id }`, or null. |
 | `sdk.client.queries.canBurn(handle, logId, { cutOnly = false } = {})` | script + draft + MCP | a rule over constants, the cache and the map (no live read) | Whether the bot may light this log (its Firemaking level, a woodcutting log when `cutOnly`). |
-| `sdk.client.queries.inWilderness(handle)` | script + draft + MCP | derived from read.location, queries.wildernessTile | Whether the player is in the Wilderness. |
-| `sdk.client.queries.wildernessTile(tile)` | script + draft + MCP | a rule over constants, the cache and the map (no live read) | Whether a tile is in the Wilderness. |
+| `sdk.client.queries.inWilderness(handle)` | script + draft + MCP | derived from read.location, queries.wildernessTile | Whether the player is on Wilderness ground, where players can be attacked: not in the Ferox Enclave or another safe spot. |
+| `sdk.client.queries.wildernessTile(tile)` | script + draft + MCP | a rule over constants, the cache and the map (no live read) | Whether a tile is Wilderness ground, where players can be attacked: not the Ferox Enclave or another safe spot. |
 | `sdk.client.queries.wildernessLevel(handle)` | script + draft + MCP | derived from read.location | The Wilderness level the player stands in (0 outside it). |
 | `sdk.client.queries.wildernessLevelAt(x, y)` | script + draft + MCP | a rule over constants, the cache and the map (no live read) | The Wilderness level at a tile (0 outside it). |
 | `sdk.client.queries.inLevelRange(a, b)` | script + draft + MCP | derived from read.location | Whether two players' combat levels are within the Wilderness level's range of each other. |
@@ -334,7 +334,7 @@ Raw writes: one message a client sends. The return value means sent, not done.
 | `sdk.client.write.setHeading(heading)` | script + draft + MCP | sends one `set_heading` client message | Steer a boat at the helm: one of the 16 compass headings (0-15). |
 | `sdk.client.write.face(target = {})` | script + draft + MCP | sends one `face` client message | Turn the character: to a camera rotation (0-2047) or towards a tile. |
 | `sdk.client.write.interactionStop()` | script + draft + MCP | sends one `interaction_stop` client message | Cancel what the player is doing: stop walking, following, fighting and facing (a click on its own tile). |
-| `sdk.client.write.emote(index, loop = false)` | script + draft + MCP | sends one `emote` client message | Perform an emote by its index in the emote tab. |
+| `sdk.client.write.emote(index, loop = false)` | script + draft + MCP | sends one `widget_action` client message: the emote's own button in the emote tab | Perform an emote by its index in the emote tab (data.cache.emotes() lists them by name and sprite). |
 
 ## sdk.client.actions.*: actions
 
@@ -498,6 +498,7 @@ Derived writes: writes and waits composed, using queries and reads. They return 
 | Signature | Who | Why here | Description |
 |---|---|---|---|
 | `sdk.data.cache.component(name)` | script + draft + plan + MCP | cache: the id of a component name, as the client's cache lists it (CacheDefinitions) | The cache's id for a component name, or null (Data.PlayerSdk.js). |
+| `sdk.data.cache.emotes()` | script + draft + plan + MCP | cache: the emote tab's places, names and sprites, from the enums the tab's own client scripts read; a player picks an emote by its name or picture | The emote tab in its order, `{ index, name, sprite, loopFirst }` each; `index` is what write.emote takes, `loopFirst` says its first option is Loop (Data.PlayerSdk.js). |
 | `sdk.data.cache.interface(name)` | script + draft + plan + MCP | cache: the id of a interface name, as the client's cache lists it (CacheDefinitions) | The cache's id for a interface name, or null (Data.PlayerSdk.js). |
 | `sdk.data.cache.inv(name)` | script + draft + plan + MCP | cache: the id of a inv name, as the client's cache lists it (CacheDefinitions) | The cache's id for a inv name, or null (Data.PlayerSdk.js). |
 | `sdk.data.cache.items` | script + draft + plan + MCP | cache: item ids by their identifier name, from the cache dump | The entry `sdk.data.items` (Data.PlayerSdk.js): also `sdk.data.cache.items`. |

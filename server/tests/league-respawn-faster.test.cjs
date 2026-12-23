@@ -146,11 +146,11 @@ test("trees keep their own times on Trailblazer Reloaded and the ordinary world"
   }
 });
 
-test("a real NPC death returns in a third of its respawn on league 5 and 6, its own on others", (t) => {
+test("a real NPC death returns after a third of its whole cycle on league 5 and 6, a tick longer than its wait", (t) => {
   worldLeague(t, 5);
   const [fast, base] = npcWait(t, 2098);
   assert.ok(base > 3, "a respawning NPC");
-  assert.equal(fast, Math.max(1, Math.floor(base / 3)));
+  assert.equal(fast, Math.floor((base + 1) / 3) - 1);
 });
 
 test("the NPC keeps its respawn on Trailblazer Reloaded", (t) => {

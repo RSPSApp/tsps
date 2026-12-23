@@ -42,6 +42,9 @@ All entrances are one-way. The trapdoors (31557) have no options.
 - **World setting:** `pluginConfig` `"RevenantCaves:entryFee"` sets the fee (default `100000`). The prompt and the
   coins lost on a PvP death follow it. At `0` the entrances let everyone straight in, with no prompt, and there is
   no fee to lose.
+- **Leagues:** Trailblazer Reloaded, Raging Echoes and Demonic Pacts characters enter free (`revenantFeeWaived` in
+  `server/plugins/modes/data/leagues.json`; each league's Areas/Wilderness Wiki page). The earlier leagues' pages
+  waive nothing, so those characters pay.
 
 ## Revenant cave teleport (21802)
 - **"Config"** (op 6): a chat menu "Select a teleport location" with "Northern entrance." / "Middle entrance." / "Southern entrance.". The choice goes to varbit 20096 (`rev_cave_tele_location`: 0, 1, 2), then an item box (the scroll) shows "Revenant cave teleports will now teleport you to the<br>northern entrance." (or middle, or southern).

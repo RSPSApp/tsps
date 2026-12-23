@@ -151,8 +151,8 @@ function startPottery(player, station, recipe, amount, firing) {
         return;
       }
       const tick = ++this.ticks;
-      // Each piece's wait is announced, not only the first ("skills:action-interval"; the pace stays the session's).
-      if (tick % interval === 0) Shared.actionInterval(player, "pottery", interval);
+      // The session already applied the speed setting when it chose its interval.
+      if (tick % interval === 0) Shared.getApi().emitCustomEvent("skills:action-scheduled", { player, skill: Shared.getCore().Skill.CRAFTING, ticks: interval });
       if (firing && tick % interval === 0) animate();
       if (tick % interval !== delay) return;
       // Content may make several pieces in the one cycle ("skills:actions-per-cycle").

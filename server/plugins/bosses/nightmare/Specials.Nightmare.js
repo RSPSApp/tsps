@@ -275,6 +275,7 @@ function makeDrowsy(fight, player) {
   // Run goes off with every infection, even when it already is (varp 173 = 0 each time, captured).
   if (player.isRunningReturn?.()) player.setRunning(false);
   player.getPacketSender().sendConfig(varps.run, 0);
+  require("./CombatAchievements.Nightmare").infected(fight, player);
 }
 
 function processDrowsy(fight, player) {

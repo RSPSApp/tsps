@@ -1,9 +1,10 @@
 /**
  * Xamphur, A Kingdom Divided's fight in the laboratory under the Lizardman Temple (RSProx recording 9405d6837b82, rev
- * 243, ticks 7862-8285: the first visit, the whole fight and the lizardmen after it).
+ * 243, ticks 7680-8285: the first visit, the whole fight and the lizardmen after it).
  *
- * - The laboratory is a copy of the map from 3008,5888. The first time, Veos and then Xamphur come to the player and he
- *   changes in front of them; a player who comes back goes straight to him (Wiki; the ticks of that are the Judge's).
+ * - The laboratory is a copy of the map from 3008,5888. The first time, the door leads to its entrance; the gate there
+ *   starts the scene: the voices heard from the passage, then Veos and Xamphur come to the player and he changes in front
+ *   of them. A player who has met him goes straight to him (Wiki; the ticks of that are the Judge's).
  * - His first turn is 2 ticks after the player can act, and then every 5: a grasp, whose damage lands on the same tick.
  *   Through Protect from Magic it did 0-3 of its 18, half of them 0: a share of 0.2 is fitted to that.
  * - The turn after 7 grasps, and then after every 9, is a special, pursuing hands first and then summoned ones by turns.
@@ -20,18 +21,23 @@
  *   he is beaten, where the gate's two options lead (straight out to the temple door) and that neither asks first.
  */
 const XAMPHUR = 10955; // akd_xamphur_combat
-const FORM = Object.freeze({ arrives: 10951, changing: 10953, changed: 10954, handless: 10956 });
+const FORM = Object.freeze({ unseen: 10952, arrives: 10951, changing: 10953, changed: 10954, handless: 10956 });
 const LEFT_HAND = 10957;
 const RIGHT_HAND = 10958;
 const VEOS = 10949;
 const LIZARDMAN = 10948;
 const MARK = 41881; // Mark of Darkness
+const OUTER_GATE = 41877;
 const ESCAPE_GATE = 41878;
-const GATE = 41903;
+const GATE = 41903; // no options
+const SMALL_TABLE = 28366;
 const NO_RETALIATE_FLAG = "combat:no-retaliate";
 
 const LAIR = Object.freeze({ sourceChunk: [376, 736], size: 13 });
 const COPY = Object.freeze([3008, 3071, 5888, 5951, 0]);
+const ENTRANCE_TILE = Object.freeze([3043, 5895, 0]);
+/** The passage behind the gate: where the player is, and then a step a tick. */
+const PASSAGE = Object.freeze([[3040, 5921, 0], [3039, 5921, 0], [3038, 5921, 0], [3037, 5921, 0], [3036, 5921, 0], [3035, 5921, 0], [3034, 5922, 0]]);
 const PLAYER_TILE = Object.freeze([3032, 5934, 0]);
 const XAMPHUR_TILE = Object.freeze([3031, 5931, 0]);
 const XAMPHUR_SIZE = 3;
@@ -51,6 +57,7 @@ const REACH = 4;
 /** Ticks from the hit that beats him. */
 const BEATEN = Object.freeze({ healed: 1, cast: 5, down: 7, dark: 9, carried: 11 });
 const REENTRY = Object.freeze({ arrive: 3, held: 2 });
+const DOOR_DARK = 2;
 const SHORT_FADE = 30;
 
 const SEQ = Object.freeze({
@@ -69,12 +76,21 @@ const TAUNTS = Object.freeze([
   "The end for you is at hand.", "Your death is at hand.", "By my hand, your doom approaches.", "You will fall by my hand.", "Your fate is in my hands.",
 ]);
 const BEATEN_LINE = "Really now? You actually thought you could defeat me?";
+/** Who speaks each line and with which face: [chathead NPC, its animation], or a player's animation alone. */
+const VOICES = Object.freeze([
+  [10950, 589], [10952, 9080], [10950, 588], [10952, 9080], [10950, 588], [10952, 9080], [10952, 9080], [10950, 555], [10952, 9080], [10950, 590],
+  [10952, 9080], [10950, 589], [10952, 9080], [10950, 590], [10952, 9080], [10950, 589], [10952, 9080], [10950, 589], [10950, 590], [10950, 589],
+  [10950, 589], [10950, 589], [10952, 9080],
+]);
+const GREETING = Object.freeze([575, 576, [FORM.arrives, 9084], [FORM.arrives, 9085], 555, [FORM.arrives, 9081], [FORM.arrives, 9082], 588]);
+const OVER_THE_BODY = Object.freeze([[LIZARDMAN, 554], [LIZARDMAN, 588], [LIZARDMAN, 554], [LIZARDMAN, 588], 575, [LIZARDMAN, 571]]);
+const PUZZLED = 575;
 const DOORWAY = "the-mysterious-mage-through-the-doorway";
 const KNOCKED_OUT = "the-mysterious-mage-knocked-out";
 
 /**
- * `say(player, npcId, variant, after, before)` plays a transcript's steps between two of its actions; `setStage` moves the
- * quest on: `stages` are { met, down, woken }.
+ * `say(player, npcId, variant, after, before, heads)` plays a transcript's steps between two of its actions, with the
+ * recorded heads; `setStage` moves the quest on, never back: `stages` are { entered, gate, met, down, woken }.
  */
 module.exports = function createXamphurFight(api, { scenes, exit, onSpawn, say, setStage, stages }) {
   const {
@@ -99,30 +115,86 @@ module.exports = function createXamphurFight(api, { scenes, exit, onSpawn, say, 
   /** Players in the dark on their way in: a second click meanwhile is nothing. */
   const entering = new WeakSet();
 
-  /** `ready` is asked again when the dark is full; `go` opens the scene. */
-  function intoTheDark(player, ready, ticks, go) {
-    scenes.later(player, ticks, () => {
-      entering.delete(player);
-      if (ready()) return go();
-      scenes.controls(player, false);
-      scenes.closeFade(player);
+  /** The door, for a player who has yet to meet him: the laboratory's entrance. */
+  function visit(player, ready) {
+    darken(player, ready, () => {
+      const fight = open(player, ENTRANCE_TILE, [ENTRANCE_TILE[0], ENTRANCE_TILE[1] + 2], MUSIC.after);
+      const { scene } = fight;
+      setStage(player, stages.entered);
+      scenes.loc(scene, { id: OUTER_GATE, x: 3043, y: 5912, type: 0, face: 1 });
+      scenes.loc(scene, { id: GATE, x: 3032, y: 5925, type: 0, face: 3 });
+      scenes.loc(scene, { id: SMALL_TABLE, x: 3037, y: 5926, face: 2 });
+      scenes.controls(player, true);
+      scenes.later(scene, 1, () => {
+        lighten(fight);
+        fight.acting = false;
+        scenes.controls(player, false);
+      });
+    }, DOOR_DARK);
+  }
+
+  /** The gate at the entrance: into the passage behind it, where the voices are heard. */
+  function openGate(fight) {
+    const { player, scene } = fight;
+    fight.acting = true;
+    setStage(player, stages.gate);
+    scenes.controls(player, true);
+    scenes.hold(player);
+    fight.dark = true;
+    scenes.fade(player, true);
+    scenes.later(scene, DOOR_DARK, () => {
+      if (player.getHitpoints() > 0 && scenes.swap(scene, LAIR, PASSAGE[0])) overhear(fight);
     });
   }
 
-  /** The door, once the voices behind it are done: Veos takes the player in. */
-  function meet(player, ready) {
-    if (entering.has(player)) return;
-    entering.add(player);
-    scenes.controls(player, true);
+  function overhear(fight) {
+    const { player, scene } = fight;
+    const queue = player.getMovementQueue();
+    PrayerHandler.deactivatePrayers(player);
+    cutscene(fight);
     scenes.hold(player);
+    scenes.face(player, [3038, 5921]);
+    closeGates(scene);
+    const veos = scenes.actor(scene, VEOS, [3032, 5938, 0], [3032, 5937]);
+    spawnXamphur(fight, [3031, 5928, 0]).setNpcTransformationId(FORM.arrives);
+    cameraAfter(player);
+    // A step at a time: the walk is the scene's, whatever is clicked meanwhile.
+    PASSAGE.slice(1).forEach((tile, i) => scenes.later(scene, 1 + i, () => {
+      queue.reset().setBlockMovement(false);
+      scenes.walk(player, tile);
+    }));
+    scenes.later(scene, 1, () => scenes.camera(player, [3031, 5921, 400], [3042, 5921, 300]));
+    scenes.later(scene, 2, () => {
+      scenes.camera(player, [3029, 5919, 400], [3037, 5923, 300], { rate: 2, rate2: 0 }, { rate: 1, rate2: 0 });
+      lighten(fight);
+    });
+    scenes.later(scene, PASSAGE.length, () => queue.reset().setBlockMovement(true));
+    scenes.later(scene, 9, () => {
+      say(player, FORM.unseen, DOORWAY, null, "3nVLLc", VOICES);
+      whenRead(fight, () => takenIn(fight, veos));
+    });
+  }
+
+  /** Veos has the player brought in to them. */
+  function takenIn(fight, veos) {
+    const { player, scene } = fight;
+    scenes.hold(player);
+    scenes.face(player, [3032, 5940]);
     sound(player, SOUND.teleportCast);
-    scenes.later(player, 1, () => {
+    scenes.later(scene, 1, () => {
       player.performGraphic(new Graphic(SPOT.teleport));
       animate(player, SEQ.teleport);
       sound(player, SOUND.teleport);
     });
-    scenes.later(player, 2, () => scenes.fade(player, true, SHORT_FADE));
-    intoTheDark(player, ready, 4, () => introduce(player));
+    scenes.later(scene, 2, () => {
+      fight.dark = true;
+      scenes.fade(player, true, SHORT_FADE);
+    });
+    scenes.later(scene, 4, () => {
+      scenes.place(player, PLAYER_TILE);
+      scenes.face(player, [PLAYER_TILE[0], PLAYER_TILE[1] + 2]);
+      introduce(fight, veos);
+    });
   }
 
   /** A player who has met him: straight to the fight. */
@@ -144,12 +216,18 @@ module.exports = function createXamphurFight(api, { scenes, exit, onSpawn, say, 
     darken(player, ready, () => carried(open(player, WOKEN_TILE, [WOKEN_TILE[0], WOKEN_TILE[1] - 1])));
   }
 
-  function darken(player, ready, go) {
+  /** `ready` is asked again when the dark is full; `go` opens the scene. */
+  function darken(player, ready, go, ticks = REENTRY.arrive) {
     if (entering.has(player)) return;
     entering.add(player);
     scenes.controls(player, true);
     scenes.fade(player, true);
-    intoTheDark(player, ready, REENTRY.arrive, go);
+    scenes.later(player, ticks, () => {
+      entering.delete(player);
+      if (ready()) return go();
+      scenes.controls(player, false);
+      scenes.closeFade(player);
+    });
   }
 
   function lighten(fight, cycles) {
@@ -157,7 +235,7 @@ module.exports = function createXamphurFight(api, { scenes, exit, onSpawn, say, 
     scenes.fade(fight.player, false, cycles);
   }
 
-  function open(player, at, facing) {
+  function open(player, at, facing, musicTrack = MUSIC.fight) {
     const fight = {
       player, scene: null, xamphur: null, began: null, acting: true, dark: true, tabsHidden: false, at: [at[0], at[1]],
       nextTurn: TURN.first, lastTurn: null, grasps: GRASPS.first, summonNext: false, pursuit: null, fallen: null,
@@ -167,7 +245,7 @@ module.exports = function createXamphurFight(api, { scenes, exit, onSpawn, say, 
       canTeleport: () => (fight.acting ? false : null),
       canAttack: () => (fight.acting ? false : null),
       multi: true,
-      musicTrack: MUSIC.fight,
+      musicTrack,
       process: (mobile) => {
         if (mobile === player) stepped(fight);
         else if (mobile === fight.xamphur) turn(fight);
@@ -200,11 +278,9 @@ module.exports = function createXamphurFight(api, { scenes, exit, onSpawn, say, 
     api.emitCustomEvent("boss-hud:update", { player, npcId: xamphur.getId(), current: xamphur.getHitpoints() });
 
   /** A dying hand is its death task's to take out of the world. */
-  function releaseDying({ scene, hands }) {
-    for (const hand of hands) {
-      if (!hand.isDyingFunction()) continue;
-      const index = scene.actors.indexOf(hand);
-      if (index >= 0) scene.actors.splice(index, 1);
+  function releaseDying({ scene }) {
+    for (const hand of scene.actors.filter((npc) => npc.isDyingFunction())) {
+      scene.actors.splice(scene.actors.indexOf(hand), 1);
       hand.getArea()?.remove(hand);
     }
   }
@@ -221,22 +297,16 @@ module.exports = function createXamphurFight(api, { scenes, exit, onSpawn, say, 
     scenes.later(fight.scene, 1, () => (scenes.chatOpen(fight.player) ? whenRead(fight, next) : next()));
   }
 
-  /** The first visit, up to the fight. */
-  function introduce(player) {
-    const fight = open(player, PLAYER_TILE, [PLAYER_TILE[0], PLAYER_TILE[1] + 1]);
-    const { scene } = fight;
-    scene.rules.musicTrack = null;
-    cutscene(fight);
-    const veos = scenes.actor(scene, VEOS, [3032, 5938, 0], [3032, 5937]);
-    const xamphur = spawnXamphur(fight, [3031, 5928, 0]);
-    xamphur.setNpcTransformationId(FORM.arrives);
+  /** Face to face with them, up to the fight. */
+  function introduce(fight, veos) {
+    const { player, scene } = fight;
     scenes.later(scene, 1, () => {
       animate(player, -1);
       lighten(fight, SHORT_FADE);
       scenes.camera(player, [3032, 5928, 500], [3032, 5940, 350]);
     });
     scenes.later(scene, 3, () => {
-      say(player, FORM.arrives, DOORWAY, "3nVLLc", "iijOKH");
+      say(player, FORM.arrives, DOORWAY, "3nVLLc", "iijOKH", [PUZZLED]);
       whenRead(fight, () => {
         scenes.hold(player);
         veos.performGraphic(new Graphic(SPOT.teleport));
@@ -244,7 +314,7 @@ module.exports = function createXamphurFight(api, { scenes, exit, onSpawn, say, 
         sound(player, SOUND.teleport);
         scenes.later(scene, 3, () => scenes.removeActor(scene, veos));
         scenes.later(scene, 4, () => {
-          say(player, FORM.arrives, DOORWAY, "iijOKH", "hN_cTb");
+          say(player, FORM.arrives, DOORWAY, "iijOKH", "hN_cTb", [PUZZLED]);
           whenRead(fight, () => approach(fight));
         });
       });
@@ -257,7 +327,7 @@ module.exports = function createXamphurFight(api, { scenes, exit, onSpawn, say, 
     scenes.camera(player, [3025, 5933, 500], [3039, 5933, 350], { rate: 4, rate2: 0 });
     scenes.later(scene, 1, () => scenes.walk(xamphur, XAMPHUR_TILE));
     scenes.later(scene, 9, () => {
-      say(player, FORM.arrives, DOORWAY, "hN_cTb");
+      say(player, FORM.arrives, DOORWAY, "hN_cTb", null, GREETING);
       whenRead(fight, () => change(fight));
     });
   }
@@ -267,7 +337,7 @@ module.exports = function createXamphurFight(api, { scenes, exit, onSpawn, say, 
     setStage(player, stages.met);
     scenes.hold(player);
     scenes.camera(player, [3030, 5941, 540], [3033, 5928, 400]);
-    player.getPacketSender().sendClientScript(143, 160, 1088); // cam_forceangle: how the camera is left after the scene
+    cameraAfter(player);
     scene.rules.musicTrack = MUSIC.silence;
     scenes.later(scene, 1, () => {
       xamphur.setNpcTransformationId(FORM.changing);
@@ -291,6 +361,14 @@ module.exports = function createXamphurFight(api, { scenes, exit, onSpawn, say, 
       furnish(fight);
       begin(fight);
     });
+  }
+
+  /** cam_forceangle: how the camera is left once a scene gives it back. */
+  const cameraAfter = (player) => player.getPacketSender().sendClientScript(143, 160, 1088);
+
+  function closeGates(scene) {
+    scenes.loc(scene, { id: GATE, x: 3032, y: 5925, type: 0, face: 3 });
+    scenes.loc(scene, { id: GATE, x: 3043, y: 5912, type: 0, face: 1 });
   }
 
   function spawnXamphur(fight, tile) {
@@ -489,10 +567,6 @@ module.exports = function createXamphurFight(api, { scenes, exit, onSpawn, say, 
       xamphur.forceChat(BEATEN_LINE);
       sound(player, SOUND.beaten);
     } else if (since === BEATEN.cast) {
-      for (const hand of fight.hands) {
-        hand.getCombat().reset();
-        hand.setScriptedMovement(true);
-      }
       animate(xamphur, SEQ.demonbane);
       xamphur.performGraphic(new Graphic(SPOT.cast));
       player.performGraphic(new Graphic(SPOT.demonbane, LATE));
@@ -501,7 +575,14 @@ module.exports = function createXamphurFight(api, { scenes, exit, onSpawn, say, 
     } else if (since === BEATEN.down) {
       setStage(player, stages.down);
       player.getCombat().reset();
-      cutsceneHold(fight);
+      for (const hand of fight.hands) {
+        hand.getCombat().reset();
+        hand.setScriptedMovement(true);
+      }
+      // Held where they fall; the minimap and the rest go with the new copy.
+      fight.acting = true;
+      player.getMovementQueue().reset().setBlockMovement(true);
+      player.setUntargetable(true);
       scenes.face(player, [fight.at[0] + 1, fight.at[1]]);
       animate(player, SEQ.knockedOut);
       for (const id of SOUND.knockedOut) sound(player, id);
@@ -521,12 +602,6 @@ module.exports = function createXamphurFight(api, { scenes, exit, onSpawn, say, 
     }
   }
 
-  function cutsceneHold(fight) {
-    fight.acting = true;
-    scenes.controls(fight.player, true);
-    fight.player.setUntargetable(true);
-  }
-
   /** The lizardmen sent for the body, and the player coming to. */
   function carried(fight) {
     const { player, scene } = fight;
@@ -539,8 +614,7 @@ module.exports = function createXamphurFight(api, { scenes, exit, onSpawn, say, 
     scenes.face(player, [WOKEN_TILE[0], WOKEN_TILE[1] - 1]);
     player.setRenderAnimations(UNCONSCIOUS);
     animate(player, -1);
-    scenes.loc(scene, { id: GATE, x: 3032, y: 5925, type: 0, face: 3 });
-    scenes.loc(scene, { id: GATE, x: 3043, y: 5912, type: 0, face: 1 });
+    closeGates(scene);
     const lizardmen = [3033, 3031].map((x) => {
       const npc = scenes.actor(scene, LIZARDMAN, [x, 5932, 0], [x, 5933]);
       npc.setScriptedMovement(true);
@@ -555,7 +629,7 @@ module.exports = function createXamphurFight(api, { scenes, exit, onSpawn, say, 
     scenes.later(scene, 9, () => lighten(fight));
     scenes.later(scene, 12, () => lizardmen.forEach((npc) => scenes.face(npc, WOKEN_TILE)));
     scenes.later(scene, 13, () => {
-      say(player, LIZARDMAN, KNOCKED_OUT, "ZAs4yK", "gCknas");
+      say(player, LIZARDMAN, KNOCKED_OUT, "ZAs4yK", "gCknas", OVER_THE_BODY);
       whenRead(fight, () => {
         scenes.hold(player);
         animate(player, SEQ.comingTo);
@@ -577,7 +651,7 @@ module.exports = function createXamphurFight(api, { scenes, exit, onSpawn, say, 
     scenes.end(player, false);
     player.getPacketSender().sendInterfaceRemoval();
     scenes.later(player, 3, () => scenes.fade(player, false));
-    scenes.later(player, 5, () => say(player, FORM.arrives, KNOCKED_OUT, "gCknas"));
+    scenes.later(player, 5, () => say(player, FORM.arrives, KNOCKED_OUT, "gCknas", null, [PUZZLED, PUZZLED]));
   }
 
   /** The boss bar follows every hit he takes. */
@@ -586,14 +660,15 @@ module.exports = function createXamphurFight(api, { scenes, exit, onSpawn, say, 
     if (fight) updateBar(fight);
   });
 
-  /** Escape and Quick-escape, on the gate behind him. */
+  /** The gate at the entrance, and Escape and Quick-escape on the one behind him. */
   api.onObjectInteraction?.((event) => {
-    const fight = event.objectId === ESCAPE_GATE ? fights.get(event.player) : null;
+    const fight = event.objectId === ESCAPE_GATE || event.objectId === OUTER_GATE ? fights.get(event.player) : null;
     if (!fight || fight.acting) return;
     event.handled = true;
+    if (event.objectId === OUTER_GATE) return openGate(fight);
     scenes.end(event.player, false);
     event.player.moveTo(new Location(...exit));
   });
 
-  return { meet, enter, enterKnockedOut };
+  return { visit, enter, enterKnockedOut };
 };

@@ -59,18 +59,21 @@ during his death animation: the player's own death then runs its course, with th
 
 ## Xamphur
 
-`plugins/quests/akd/Xamphur.AKingdomDivided.js`, from `9405d6837b8244138374f753124a1f84` ticks 7744-8285, the one
+`plugins/quests/akd/Xamphur.AKingdomDivided.js`, from `9405d6837b8244138374f753124a1f84` ticks 7666-8285, the one
 recording of him. 7930 is the tick the player can act on.
 
 | What | Recorded |
 | --- | --- |
 | Where | a copy of the laboratory at 3008,5888; the player on 3032,5934, he on 3031,5931 (3x3) |
-| First visit | the voices behind the door are a message box, then chat (7744); Veos takes the player in 7862-7866; "Veos?" 7869; he walks up 7881-7883; changes 7921 (10953) and 7925 (10954); fight 7930 |
+| The door | 7673: the key's box, sounds 2419 and 54, varbit 94; "Go through the door?" 7677; "Yes." 7680, dark; 7682 a copy of the laboratory at its entrance, 3043,5895, varbit 96, with the gate 41877 on 3043,5912; free to act 7683 |
+| The gate | 7733, varbit 98, dark; 7735 a new copy, the player on 3040,5921 behind it; 7736-7741 a step a tick to 3034,5922, the light back at 7737; the voices 7744 |
+| First visit | 7862-7866 Veos brings the player in, to 3032,5934 of the same copy; "Veos?" 7869; he walks up 7881-7883; changes 7921 (10953) and 7925 (10954); fight 7930 |
+| Faces | every line's chathead and its animation as recorded |
 | His turn | first 7932, then every 5 ticks: a grasp (9064, spot 1915, sounds 5002 and 5014), its damage on the same tick; 0-3 through Protect from Magic |
 | Specials | after 7 grasps, then after every 9: 7967 pursuing, 8017 summoned, 8069, 8119, 8171, 8221 by turns, each with one of five lines |
 | Pursuing hands | 14, a tick apart from the third tick on, where the player ended the tick before (spots 1919 and 1918, sound 5004) |
 | Summoned hands | 2 ticks after the cast, at his sides as he faces; he is 10956 while they live; a swing every 4 ticks; removed 3 ticks after the killing hit; his next turn 3 ticks after he has them back |
-| Beaten | 8225: healed to 450 at +1 with his line, 9069 at +5, the player down at +7 (varbit 102), bar gone at +9, a new copy with two lizardmen at +11 |
+| Beaten | 8225: healed to 450 at +1 with his line, 9069 at +5 (his hands swing on), the player down at +7 (varbit 102), bar gone at +9, a new copy with two lizardmen at +11 |
 | Awake | varbit 104, then the real laboratory on 3032,5938 |
 
 From the Wiki, not recorded: a grasp's bind (one in ten), a hand's corruption (one in two), the Mark of Darkness, his
@@ -78,8 +81,9 @@ immunity to rings of recoil and the five lines' set.
 
 Fitted or ours: the 0.2 share through Protect from Magic; the ticks of coming back in (the Judge's portal's); the bind's
 graphic (1914, by its cache name); no special while an earlier one's hands are up; where the gate's options lead; that he
-is walked through (the hands' recorded paths need it); a relog when knocked out plays the lizardmen again; the talk
-overheard at the door is chat only.
+is walked through (the hands' recorded paths need it); a relog when knocked out plays the lizardmen again; once
+unlocked the door leads straight in, without the box and the question; the doorway at the entrance leads back to the
+temple; a player saved in the real laboratory before the table is moved to the temple door at login.
 
 ## Findings
 

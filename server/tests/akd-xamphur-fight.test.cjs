@@ -1,6 +1,6 @@
 // Run after `yarn build`: node --test tests/akd-xamphur-fight.test.cjs
 //
-// A Kingdom Divided's Xamphur against RSProx recording 9405d6837b8244138374f753124a1f84 (rev 243, ticks 7862-8285): the
+// A Kingdom Divided's Xamphur against RSProx recording 9405d6837b8244138374f753124a1f84 (rev 243, ticks 7666-8285): the
 // first visit, his turns, both kinds of hands, how he moves, his ending, and every way out of the fight. Real Player,
 // PlayerSession and ClientConnection, the real plugins, cache and map; clicks are packets and every tick is
 // World.process. Ticks count from the one the player can act on (recorded: 7930). No client ran.
@@ -9,7 +9,7 @@ const { before, after, test } = require("node:test");
 const h = require("./quest-capture-harness.cjs");
 
 const XAMPHUR = 10955, HANDLESS = 10956, LEFT = 10957, RIGHT = 10958, LIZARDMAN = 10948, VEOS = 10949;
-const DOOR = 42459, DAMP_KEY = 25810, GATE = 41878, MARK = 41881, TABLE = 42463;
+const DOOR = 42459, DAMP_KEY = 25810, GATE = 41878, OUTER_GATE = 41877, CLOSED_GATE = 41903, DOORWAY = 41872, MARK = 41881, TABLE = 42463;
 const OUTSIDE = [1323, 10079, 0];
 const HUD_NPC = 1683, HUD_HP = 6099, HUD_BASE = 6100, HUD_BOSS = 12401;
 const CORRUPTION_BASE = 12140;
@@ -81,6 +81,15 @@ const read = (f) => {
 };
 const line = (f) => { const s = h.shown(f); return s?.text ? `${s.who}: ${s.text}` : null; };
 
+const V = 10950, X = 10952, C = 10951; // akd_veos_anon, akd_xamphur_anon, akd_xamphur_cutscene
+/** Recorded, 7748-7917 and 8249-8282. */
+const FIRST_VISIT_FACES = [
+  [V, 589], [X, 9080], [V, 588], [X, 9080], [V, 588], [X, 9080], [X, 9080], [V, 555], [X, 9080], [V, 590], [X, 9080], [V, 589], [X, 9080], [V, 590],
+  [X, 9080], [V, 589], [X, 9080], [V, 589], [V, 590], [V, 589], [V, 589], [V, 589], [X, 9080],
+  ["me", 575], ["me", 575], ["me", 575], ["me", 576], [C, 9084], [C, 9085], ["me", 555], [C, 9081], [C, 9082], ["me", 588],
+];
+const ENDING_FACES = [[LIZARDMAN, 554], [LIZARDMAN, 588], [LIZARDMAN, 554], [LIZARDMAN, 588], ["me", 575], [LIZARDMAN, 571], ["me", 575], ["me", 575]];
+
 async function readUntil(f, done, said = []) {
   for (let i = 0; !done(); i++) {
     assert.ok(i < 40, `still at "${line(f)}" after ${JSON.stringify(said.slice(0, 12))}`);
@@ -98,6 +107,14 @@ function actor(t, stage) {
   f.spots = [];
   const graphic = f.player.performGraphic.bind(f.player);
   f.player.performGraphic = (g) => { f.spots.push([f.tick, g.getId?.() ?? g.id]); return graphic(g); };
+  // Each chatbox line's [chathead NPC or "me", its animation], in order.
+  f.faces = [];
+  const sender = f.player.getPacketSender();
+  for (const [method, note] of [["sendNpcHeadOnInterface", (npc) => f.faces.push([npc])], ["sendPlayerHeadOnInterface", () => f.faces.push(["me"])],
+    ["sendInterfaceAnimation", (_, id) => { if (f.faces.at(-1)?.length === 1) f.faces.at(-1).push(id); }]]) {
+    const original = sender[method];
+    sender[method] = function (...args) { note(...args); return original.apply(this, args); };
+  }
   return f;
 }
 function click(f, objectId, location, clickType = 1) {
@@ -158,31 +175,111 @@ function gone(f, what) {
 /** Alive whatever lands. */
 const keepAlive = (f) => { if (hp(f) < 60) f.player.setHitpoints(99); };
 
-test("the first visit: the voices at the door, Veos, and Xamphur changing in front of the player", async (t) => {
+/** Through the door as one who has yet to meet him; tick 0 is the one the door takes (recorded: 7680). */
+async function visit(f) {
+  await clickDoor(f);
+  f.start = f.tick;
+  await clickDoor(f); // a second click in the dark is nothing
+  process_(f);
+  assert.equal(inCopy(f), false);
+  process_(f);
+  assert.equal(inCopy(f), true, "2 ticks on");
+  f.copies.push(area(f));
+  assert.deepEqual([tileOf(f), varbit(f, 6719)], [[3043, 5895], 2]);
+  process_(f);
+  assert.deepEqual([varbit(f, 6719), varbit(f, 542) ?? 0], [0, 0], "free on 3, as the light comes back");
+}
+/** A click on a loc of the copy, as the client sends it. */
+const clickIn = (f, id, x, y, clickType = 1) => {
+  const at = area(f).sourceTile(x, y, 0);
+  return send(f, { type: "object_option", id, x: at.getX(), y: at.getY(), clickType });
+};
+async function clickOuterGate(f) {
+  stand(f, 3042, 5912);
+  process_(f);
+  await clickIn(f, OUTER_GATE, 3043, 5912);
+  until(f, () => h.stage(f) === 98 && varbit(f, 6719) === 2, 4, "the gate"); // it is dark from here
+  f.start = f.tick; // recorded: 7733
+}
+
+test("the temple door: the key's box, whether to go in, and the laboratory's entrance", async (t) => {
   const f = actor(t, 92);
   await clickDoor(f);
   assert.equal(h.stage(f), 92, "locked without the key");
   f.player.getInventory().add(new h.core.Item(DAMP_KEY, 1), false);
   await clickDoor(f);
+  f.start = f.tick;
   assert.equal(h.stage(f), 94);
+  assert.equal(f.player.getInventory().contains(DAMP_KEY), false);
+  assert.deepEqual([sounds(f, 2419), sounds(f, 54)], [[0], [0]]);
+  assert.equal(h.shown(f).text, "You use the key to unlock the door.");
+  await read(f);
+  assert.deepEqual([h.shown(f).title, h.shown(f).text], ["Go through the door?", "Yes.|No."]);
+  await h.choose(f, "No.");
+  process_(f, 5);
+  assert.deepEqual([inCopy(f), h.stage(f)], [false, 94]);
+  // Unlocked: straight in from here on (ours).
+  await visit(f);
+  assert.equal(h.stage(f), 96);
+  assert.deepEqual([locs(f, OUTER_GATE), locs(f, CLOSED_GATE), locs(f, 28366)], [[[3043, 5912]], [[3032, 5925]], [[3037, 5926]]]);
+  assert.equal(boss(f), null);
+  await walk(f, 3043, 5897);
+  process_(f, 3);
+  assert.deepEqual(tileOf(f), [3043, 5897], "free to walk");
+  await clickIn(f, DOORWAY, 3043, 5894);
+  process_(f, 6);
+  gone(f, "the doorway");
+  assert.deepEqual([f.player.getLocation().getX(), f.player.getLocation().getY()], OUTSIDE.slice(0, 2));
+  // "Yes." goes in too.
+  const g = actor(t, 92);
+  g.player.getInventory().add(new h.core.Item(DAMP_KEY, 1), false);
+  await clickDoor(g);
+  await read(g);
+  await h.choose(g, "Yes.");
+  until(g, () => inCopy(g), 4, "in");
+  assert.equal(h.stage(g), 96);
+});
+
+test("the first visit: the voices behind the gate, Veos, and Xamphur changing in front of the player", async (t) => {
+  const f = actor(t, 94);
+  await visit(f);
+  pray(f, "PROTECT_FROM_MAGIC");
+  f.player.setRunning(true);
+  await clickOuterGate(f);
+  assert.equal(h.stage(f), 98);
+  assert.equal(click(f, OUTER_GATE, area(f).sourceTile(3043, 5912, 0)), false, "a second click is nothing");
+  process_(f, 2);
+  f.copies.push(area(f));
+  assert.equal(f.copies[0].isDestroyed(), true, "a new copy on 2");
+  assert.deepEqual([tileOf(f), locs(f, CLOSED_GATE)], [[3040, 5921], [[3032, 5925], [3043, 5912]]]);
+  assert.equal(h.core.PrayerHandler.isActivated(f.player, h.core.PrayerHandler.PROTECT_FROM_MAGIC), false, "prayers off");
+  assert.deepEqual([varbit(f, 542), varbit(f, 6719)], [1, 2], "a cutscene, without the minimap");
+  const path = [];
+  while (!/\S/.test(line(f)?.split(": ")[1] ?? "")) {
+    assert.ok(at(f) < 15, "the voices");
+    await walk(f, 3043, 5921); // clicks change nothing
+    process_(f);
+    path.push([at(f), ...tileOf(f)]);
+  }
+  assert.deepEqual(path.slice(0, 6), [[3, 3039, 5921], [4, 3038, 5921], [5, 3037, 5921], [6, 3036, 5921], [7, 3035, 5921], [8, 3034, 5922]]);
+  assert.deepEqual(path.at(-1), [11, 3034, 5922], "recorded: 7744");
   const said = [];
   for (let i = 0; i < 60 && !/It will be done, my lord/.test(line(f) ?? ""); i++) { said.push(line(f)); await read(f); process_(f); }
   assert.match(said[0], /You hear a conversation taking place in the next room/);
-  assert.equal(inCopy(f), false, "still at the door");
-  await read(f); // recorded: 7862
-  const began = f.tick;
-  const since = () => f.tick - began;
-  until(f, () => area(f), 6, "taken in");
-  assert.equal(since(), 5, "4 ticks after the cutscene starts, itself the tick after the last Continue");
-  f.copies.push(area(f));
-  f.start = began + 1;
+  assert.deepEqual(tileOf(f), [3034, 5922]);
+  await read(f);
+  process_(f); // recorded: 7862
+  f.start = f.tick;
+  process_(f, 3);
+  assert.deepEqual(tileOf(f), [3034, 5922]);
+  process_(f);
   assert.deepEqual([sounds(f, 199), sounds(f, 200)], [[0], [1]]);
+  assert.equal(area(f), f.copies[1], "brought in within the same copy");
   assert.deepEqual(tileOf(f), [3032, 5934]);
   const xamphur = boss(f), [veos] = npcs(f, VEOS);
   const log = follow(t, f, xamphur);
   assert.deepEqual([tileOf(f, veos), tileOf(f, xamphur), xamphur.getNpcTransformationId()], [[3032, 5938], [3031, 5928], 10951]);
-  assert.deepEqual([varbit(f, 542), varbit(f, 6719)], [1, 2], "a cutscene, without the minimap");
-  until(f, () => line(f), 5, "Veos?");
+  until(f, () => /Veos/.test(line(f)), 5, "Veos?");
   assert.deepEqual([line(f), at(f)], ["PLAYER: Veos?", 7]);
   await read(f);
   let mark = f.tick;
@@ -199,7 +296,8 @@ test("the first visit: the voices at the door, Veos, and Xamphur changing in fro
   const talk = [];
   await readUntil(f, () => /Uh oh\./.test(line(f)), talk);
   assert.deepEqual([talk[0], talk.length], ["PLAYER: Oh... Hi there.", 7]);
-  assert.equal(h.stage(f), 94);
+  assert.deepEqual(f.faces, FIRST_VISIT_FACES);
+  assert.equal(h.stage(f), 98);
   await read(f);
   process_(f); // recorded: 7920
   f.start = f.tick + 10;
@@ -220,18 +318,30 @@ test("the first visit: the voices at the door, Veos, and Xamphur changing in fro
   assert.deepEqual(f.messages.filter((m) => /Xamphur/.test(m.text) && m.type === undefined), [], "no line live does not have");
 });
 
-test("walking off from the voices ends it; the door then starts them again", async (t) => {
+test("leaving before meeting him: the door leads to the entrance again; one saved in the real laboratory is brought out", async (t) => {
   const f = actor(t, 94);
-  await clickDoor(f);
-  assert.match(line(f), /You hear a conversation/);
-  process_(f);
-  await send(f, { type: "move", worldX: 1323, worldY: 10077, modifierFlags: 0, run: false });
-  process_(f, 12);
-  assert.equal(inCopy(f), false);
-  assert.equal(varbit(f, 6719), 0);
-  f.player.moveTo(new h.core.Location(...OUTSIDE));
-  await clickDoor(f);
-  assert.match(line(f), /You hear a conversation/);
+  await visit(f);
+  await clickOuterGate(f);
+  process_(f, 4);
+  f.copies.push(area(f));
+  h.PM.emitPlayerLogout({ player: f.player, username: f.player.getUsername() });
+  f.player.getArea()?.leave(f.player, true);
+  process_(f, 3);
+  gone(f, "a logout");
+  assert.deepEqual([f.player.getLocation().getX(), f.player.getLocation().getY(), h.stage(f)], [...OUTSIDE.slice(0, 2), 98]);
+  const again = actor(t, 98);
+  await visit(again);
+  assert.equal(h.stage(again), 98, "never back");
+  await clickOuterGate(again);
+  process_(again, 2);
+  assert.deepEqual(tileOf(again), [3040, 5921]);
+  for (const [stage, expected] of [[94, [1323, 10079]], [100, [1323, 10079]], [102, [1323, 10079]], [104, [3032, 5938]]]) {
+    const old = actor(t, stage);
+    old.player.moveTo(new h.core.Location(3032, 5938, 0));
+    h.PM.emitPlayerLogin({ player: old.player, username: old.player.getUsername() });
+    process_(old);
+    assert.deepEqual([old.player.getLocation().getX(), old.player.getLocation().getY()], expected, `stage ${stage}`);
+  }
 });
 
 test("his turns as recorded: 7 grasps, pursuing hands, 9 grasps, summoned hands, 9 grasps, pursuing hands", async (t) => {
@@ -428,7 +538,7 @@ test("his ending as recorded: healed, the player knocked out, the lizardmen, and
   const xamphur = await enter(t, f);
   f.player.setFlag("combat:no-retaliate", true);
   pray(f, "PROTECT_FROM_MAGIC");
-  while (at(f) < 90) { keepAlive(f); process_(f); } // both hands out
+  while (at(f) < 92) { keepAlive(f); process_(f); } // both hands out
   const [left, right] = [npcs(f, LEFT)[0], npcs(f, RIGHT)[0]];
   const swings = [follow(t, f, left), follow(t, f, right)];
   hitBoss(f, 450);
@@ -450,9 +560,14 @@ test("his ending as recorded: healed, the player knocked out, the lizardmen, and
   process_(f);
   assert.equal(h.stage(f), 102);
   assert.deepEqual(f.animations.filter((a) => a.id === 836).map((a) => a.tick - f.start), [7]);
+  assert.equal(varbit(f, 6719) ?? 0, 0, "the minimap goes with the new copy");
+  const fell = tileOf(f);
   await walk(f, 3035, 5938);
   process_(f, 2);
-  assert.ok(swings.every((log) => log.animations.every(([tick]) => tick < 5)), "no swing after his cast");
+  assert.deepEqual(tileOf(f), fell);
+  const swung = swings.flatMap((log) => log.animations.map(([tick]) => tick));
+  assert.ok(swung.includes(5), "his hands go on through his cast (recorded: 5)");
+  assert.ok(swung.every((tick) => tick < 7), "and stop when the player falls");
   assert.equal(varbit(f, HUD_BOSS), 0, "the bar goes on 9");
   process_(f, 2);
   f.copies.push(area(f));
@@ -493,6 +608,7 @@ test("his ending as recorded: healed, the player knocked out, the lizardmen, and
   await read(f);
   process_(f);
   assert.equal(line(f), "PLAYER: I guess I should have a look around.");
+  assert.deepEqual(f.faces, ENDING_FACES);
   await read(f);
   process_(f, 2);
   click(f, TABLE, new h.core.Location(3031, 5943, 0));
@@ -518,6 +634,18 @@ test("every way out leaves nothing behind, and the door leads back to where the 
   gone(f, "a teleport");
   assert.equal(varbit(f, CORRUPTION_BASE) ?? 0, 0);
   assert.equal(h.stage(f), 100);
+  // Both hands dead, and out while they still fall.
+  for (const wait of [1, 2]) {
+    f = actor(t, 100);
+    await enter(t, f);
+    f.player.setFlag("combat:no-retaliate", true);
+    while (at(f) < 92) { keepAlive(f); process_(f); }
+    for (const hand of hands(f)) kill(f, hand);
+    process_(f, 1 + wait);
+    f.player.moveTo(new h.core.Location(3222, 3218, 0));
+    process_(f, 6);
+    gone(f, `both hands dying, ${wait}`);
+  }
   // A death.
   f = actor(t, 100);
   await enter(t, f);

@@ -1832,6 +1832,57 @@ test("a failure that still crosses moves the player and hurts them (Wiki: Juttin
   }
 });
 
+test("Slayer Tower's spikey chains: a failed climb still arrives, with the recorded message, 6 XP and 2-5 damage on that tick", () => {
+  const RIPPED = "You rip your hands to pieces on the chain as you climb.";
+  const random = Math.random;
+  const chains = [
+    { id: 16537, at: [3422, 3550, 0], from: [3422, 3549, 0], level: 61, to: 1 },
+    { id: 16538, at: [3422, 3550, 1], from: [3422, 3549, 1], level: 61, to: 0 },
+    { id: 16537, at: [3447, 3576, 1], from: [3447, 3577, 1], level: 71, to: 2 },
+    { id: 16538, at: [3447, 3576, 2], from: [3447, 3577, 2], level: 71, to: 1 },
+  ];
+  // The Morytania Diary counts this event: only a climb without damage does (Wiki).
+  const cleared = [];
+  hooks.answers["agility:obstacle"] = ({ player }) => cleared.push(player);
+  try {
+    for (const { id, at, from, level, to } of chains) {
+      Math.random = () => 0.99;
+      const ripped = createPlayer(...from, level);
+      const ticks = timeline(ripped, id, at);
+      const arrival = ticks.findIndex((entry) => entry.moved);
+      assert.equal(ripped.getLocation().getZ(), to, "still climbed");
+      assert.equal(arrival, 1);
+      assert.deepEqual(ticks[arrival].messages, [RIPPED]);
+      assert.deepEqual(ripped.state.spam, [RIPPED], "a spam message");
+      assert.equal(ticks[arrival].xp, 6);
+      assert.equal(ripped.state.xp, 6);
+      assert.deepEqual(ripped.state.damage, [5], "the most it hurts");
+      assert.deepEqual(cleared, [], "a failed climb is no diary climb");
+
+      // The climb's roll fails, the damage rolls its lowest.
+      let rolls = 0;
+      Math.random = () => (rolls++ === 0 ? 0.99 : 0);
+      const scratched = createPlayer(...from, level);
+      timeline(scratched, id, at);
+      assert.deepEqual(scratched.state.damage, [2], "the least");
+      assert.deepEqual(cleared, []);
+
+      Math.random = () => 0;
+      const climbed = createPlayer(...from, level);
+      timeline(climbed, id, at);
+      assert.equal(climbed.getLocation().getZ(), to);
+      assert.equal(climbed.state.xp, 3);
+      assert.equal(climbed.state.hits, 0);
+      assert.deepEqual(climbed.state.messages, []);
+      assert.deepEqual(cleared, [climbed]);
+      cleared.length = 0;
+    }
+  } finally {
+    delete hooks.answers["agility:obstacle"];
+    Math.random = random;
+  }
+});
+
 test("Lighthouse basalt rocks: a jump lands on the far rock with 2 XP, a slip washes the player back and hurts them (capture HorrorFromTheDeep ticks 81-96)", () => {
   const random = Math.random;
   try {

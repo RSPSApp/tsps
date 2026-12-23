@@ -1,0 +1,8 @@
+{
+  "item": "World, NPCs & transport/Magic carpets",
+  "note": "2026-12-23, branch fix/transport-talks: the last click of a ride's menu or talk is held to the rules of the click that opened it, and the fare is taken as the ride starts. Verified by server/tests/transport-last-clicks.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/world/MagicCarpets.plugin.js",
+    "server/plugins/world/LastClick.js"
+  ]
+}

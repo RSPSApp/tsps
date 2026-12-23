@@ -17,6 +17,7 @@
  */
 const Common = require("./Common.Ferries");
 const Voyages = require("./Voyages.Ferries");
+const Routes = require("./Routes.Ferries");
 
 const PAGE = "Andras";
 const PHASMATYS_NPC = "slepe_boatman";
@@ -172,7 +173,8 @@ function dialogueAction(event) {
       event.end = true;
       return;
     }
-    if (take(player, FARE)) return;
+    // Taken as he sails, the step after this one.
+    if (coins(player) >= FARE) return;
     // Ours: the coins went between his question and the answer; his not-enough line, then the end.
     event.steps = [{ npc: "Doesn't look like you have enough money. I charge 10,000 coins for the journey." }, { type: "end" }];
     return;
@@ -181,7 +183,7 @@ function dialogueAction(event) {
   if (!route) return;
   event.handled = true;
   event.end = true;
-  sail(player, route);
+  Routes.besideFerryman(event, () => (route === TO_SLEPE ? travelToSlepe(player, event.npc) : sail(player, route)));
 }
 
 function attach(pluginApi) {

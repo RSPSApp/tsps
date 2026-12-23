@@ -1,6 +1,8 @@
 // The Mountain Guide between Quetzacalli Gorge and Nemus Retreat (Wiki "Mountain Guide (Auburn
 // Valley)" and its transcript; free). No recording covers it; the landing tiles are the agent
 // transport data's (Wiki). One NPC id stands at both ends, so the side is where he stands.
+const { talkMaySetOff } = require("../world/LastClick");
+
 const GUIDE_ID = 14529;
 const PAGE = "Mountain Guide (Auburn Valley)";
 const NEMUS = { x: 1361, y: 3309, name: "Nemus Retreat in the Auburn Valley" };
@@ -23,9 +25,10 @@ function guideVariant({ npc, npcId }) {
   return { page: PAGE, variant: `standard-dialogue-${atNemus(npc) ? "nemus-retreat" : "quetzacalli-gorge"}` };
 }
 
-/** The transcript's "Player is transported to ..." step (its message step already printed the line). */
+/** The transcript's "Player is transported to ..." step, with the line its message step prints just before. */
 function followFromDialogue(event) {
-  if (event.npcId !== GUIDE_ID || event.action !== "teleport") return;
+  if (event.npcId !== GUIDE_ID || (event.kind !== "message" && event.action !== "teleport")) return;
+  if (!talkMaySetOff(event) || event.kind === "message") return;
   event.handled = true;
   travel(event.player, String(event.text).includes("Nemus") ? NEMUS : GORGE);
 }

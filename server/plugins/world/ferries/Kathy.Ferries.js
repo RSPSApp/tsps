@@ -23,6 +23,7 @@
  */
 const Common = require("./Common.Ferries");
 const Voyages = require("./Voyages.Ferries");
+const Routes = require("./Routes.Ferries");
 
 const PAGE = "Kathy Corkat";
 const STRONGHOLD_NPCS = ["swan_boat_boatwoman", "swan_boatwoman_1"];
@@ -30,8 +31,6 @@ const PISCATORIS_NPC = "swan_boatwoman_2";
 const NORTH = "piscatoris";
 const SOUTH = "piscatoris-back";
 const FARE = 50;
-/** How near the conversation's Kathy must be for her to row (talking needs her beside the player). */
-const NEAR = 15;
 
 const VARIANTS = {
   stronghold: { before: "before-completion-of-swan-song-standard-dialogue-near-eagles-peak",
@@ -123,16 +122,15 @@ function dialogueAction(event) {
   event.handled = true;
   // The trip's box replaces the conversation; anything that stops the trip ends it instead.
   event.end = true;
-  if (Common.travelling(player) || !Voyages.canGo(player, route)) return;
-  // A conversation started during an earlier trip's fade (NPC clicks still work then) can outlast it.
-  const kathy = event.npc?.getLocation?.();
-  if (kathy && !kathy.isWithinDistance(player.getLocation(), NEAR)) return;
-  if (stepId === STEPS.paid && !take(player)) {
-    // Ours: her lines for having no coins.
-    refuse(player, event);
-    return;
-  }
-  Voyages.travel(player, route);
+  Routes.besideFerryman(event, () => {
+    if (Common.travelling(player) || !Voyages.canGo(player, route)) return;
+    if (stepId === STEPS.paid && !take(player)) {
+      // Ours: her lines for having no coins.
+      refuse(player, event);
+      return;
+    }
+    Voyages.travel(player, route);
+  });
 }
 
 /** Her two lines when "Alright, I'll pay." finds fewer than 50 coins. */

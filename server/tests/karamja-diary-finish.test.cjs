@@ -1,6 +1,7 @@
 const assert = require("node:assert/strict");
 const path = require("node:path");
 const { before, test } = require("node:test");
+const freeToAct = require("./free-to-act.cjs");
 
 const { Server } = require("../dist/Server");
 Server.installProductionPathResolver();
@@ -93,7 +94,7 @@ function playerAt(x, y, z = 0, { coins = 0, items = {}, area = null } = {}) {
     adds(id, amount) { counts.set(id, (counts.get(id) ?? 0) + amount); },
     refreshItems() {},
   };
-  return {
+  return freeToAct({
     attributes, messages, counts, inventory,
     getAttribute: (key) => attributes.get(key),
     setAttribute: (key, value) => attributes.set(key, value),
@@ -107,7 +108,7 @@ function playerAt(x, y, z = 0, { coins = 0, items = {}, area = null } = {}) {
     getInventory: () => inventory,
     getPacketSender: () => sender,
     getEquipment: () => ({ get: () => null }),
-  };
+  });
 }
 
 const done = (player) => Progress.doneTasks(player, diary);

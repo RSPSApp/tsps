@@ -370,28 +370,26 @@ export class RegionManager {
     }
 
     public static addObject(objectId: number, x: number, y: number, height: number, type: number, direction: number) {
-        const position = new Location(x, y, height);
-
         if (objectId === -1) {
-            MapObjects.clear(position, type);
+            MapObjects.clear(new Location(x, y, height), type);
         } else {
-            MapObjects.add(new GameObject(objectId, position, type, direction, null).markMapOriginal());
+            MapObjects.mapObjects.addPacked(objectId, x, y, height, type, direction);
+            RegionManager.addClippingFor(objectId, x, y, height, type, direction, null);
         }
     }
     public static addObjectClipping(object: GameObject) {
-        const id = object.getId();
-        const x = object.getLocation().getX();
-        const y = object.getLocation().getY();
-        const height = object.getLocation().getZ();
-        const type = object.getType();
-        const direction = object.getFace();
+        const location = object.getLocation();
+        RegionManager.addClippingFor(object.getId(), location.getX(), location.getY(), location.getZ(),
+            object.getType(), object.getFace(), object.getPrivateArea());
+    }
 
+    private static addClippingFor(id: number, x: number, y: number, height: number, type: number, direction: number, privateArea: PrivateArea | null) {
         if (id === -1) {
-            this.removeClipping(x, y, height, 0x000000, object.getPrivateArea());
+            this.removeClipping(x, y, height, 0x000000, privateArea);
             return;
         }
 
-        const def: ObjectDefinition = object.getDefinition();
+        const def: ObjectDefinition = ObjectDefinition.forId(id);
         if (!def) {
             return;
         }
@@ -408,15 +406,15 @@ export class RegionManager {
 
         if (type === 22) {
             if (def.isClippedDecoration()) {
-                RegionManager.addClipping(x, y, height, 0x40000, object.getPrivateArea());
+                RegionManager.addClipping(x, y, height, 0x40000, privateArea);
             }
         } else if (type >= 9 && type <= 11) {
             if (def.isSolid()) {
-                RegionManager.addClippingForSolidObject(x, y, height, xLength, yLength, def.isImpenetrable(), object.getPrivateArea());
+                RegionManager.addClippingForSolidObject(x, y, height, xLength, yLength, def.isImpenetrable(), privateArea);
             }
         } else if (type >= 0 && type <= 3) {
             if (def.isSolid()) {
-                RegionManager.addClippingForVariableObject(x, y, height, type, direction, def.isImpenetrable(), object.getPrivateArea());
+                RegionManager.addClippingForVariableObject(x, y, height, type, direction, def.isImpenetrable(), privateArea);
             }
         }
     }
@@ -1001,16 +999,7 @@ export class RegionManager {
     }
 
     private static clearRegionMapObjects(regionId: number): void {
-        const absX = ((regionId >> 8) & 0xff) * 64;
-        const absY = (regionId & 0xff) * 64;
-        for (let z = 0; z < 4; z++) {
-            for (let localX = 0; localX < 64; localX++) {
-                for (let localY = 0; localY < 64; localY++) {
-                    const hash = MapObjects.getHash(absX + localX, absY + localY, z);
-                    MapObjects.mapObjects.delete(hash);
-                }
-            }
-        }
+        MapObjects.mapObjects.deleteRegion(regionId);
     }
 
     /**
@@ -1219,6 +1208,7 @@ export class RegionManager {
                     }
                 }
             }
+            MapObjects.mapObjects.seal(regionId);
             r.roofTiles = roofTiles;
             r.setLoaded(true);
             RegionManager.replayWorldObjects(regionId);

@@ -6,6 +6,7 @@
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const { before, beforeEach, test } = require('node:test');
+const freeToAct = require('./free-to-act.cjs');
 const { Server } = require('../dist/Server');
 Server.installProductionPathResolver();
 const { PluginManager } = require('../dist/plugins/PluginManager');
@@ -101,7 +102,7 @@ function fakePlayer({ at = [2938, 3421], items = {} } = {}) {
     }),
     getSpellbook: () => ({ getInterfaceId: () => 218 }),
   };
-  return player;
+  return freeToAct(player);
 }
 
 function tick(n = 1) {

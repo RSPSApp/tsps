@@ -311,6 +311,7 @@ function createLootKey({ killer: topDamager, victim }) {
   candidates.push(...state.keys.sort((left, right) => LootKeys.describeKey(right).value - LootKeys.describeKey(left).value));
   const available = LootKeys.MAX_KEYS - LootKeys.countKeys(killer);
   const received = candidates.slice(0, available).map((key) => giveKey(killer, key, victim));
+  if (received.includes(true)) pluginApi?.emitCustomEvent("persistence:save", { players: [victim, killer], reason: "loot-key" });
   if (!drops.length) return;
   if (received[0]) killer.sendMessage("Your opponent's loot has been placed in a Loot key.");
   // Ours: no recording has a key dropped for a trade.

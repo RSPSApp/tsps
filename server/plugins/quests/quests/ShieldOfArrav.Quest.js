@@ -1105,7 +1105,8 @@ module.exports = function registerShieldOfArravQuest(api) {
         if (!hasItem(player, itemId)) return;
         const location = player.getLocation().clone();
         if (player.getPrivateArea() !== target.getPrivateArea() || !target.getLocation().isWithinDistance(location, 1)) return;
-        groundItems.registerLocation(target, new Item(itemId, 1), location);
+        const stack = groundItems.registerLocation(target, new Item(itemId, 1), location);
+        groundItems.cameFrom(player, stack);
         player.getInventory().deleteNumber(itemId, 1);
         player.sendMessage(`${target.getDisplayName()} can now take the item from the ground.`);
         target.sendMessage(`<col=ef1020>${player.getDisplayName()} has dropped something for you to take.</col>`);

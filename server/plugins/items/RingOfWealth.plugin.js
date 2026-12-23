@@ -257,8 +257,12 @@ function removeImbueOnDeath(event, itemOnGroundManager) {
   const coins = new Item(COINS, IMBUE_COST);
   const killer = event.killer;
   if (killer && killer !== event.player && killer.isPlayer?.() === true && killer.getInventory) {
-    if (PlayerDeathTask.lootOwner(event.player, killer) === killer) PlayerDeathTask.giveKiller(killer, coins);
-    else itemOnGroundManager.registerLocation(event.player, coins, event.location);
+    // A killer who had left the world before the death began is paid nothing.
+    if (PlayerDeathTask.killerLeftBefore(event.player, killer)) return;
+    if (PlayerDeathTask.lootOwner(event.player, killer) === killer) {
+      PlayerDeathTask.giveKiller(killer, coins);
+      pluginApi?.emitCustomEvent("persistence:save", { players: [event.player, killer], reason: "ring-of-wealth" });
+    } else itemOnGroundManager.registerLocation(event.player, coins, event.location);
     return;
   }
   if (Array.isArray(event.extraDrops)) event.extraDrops.push(coins);

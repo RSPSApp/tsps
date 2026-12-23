@@ -185,7 +185,7 @@ function build(core) {
      */
     combatLevel: (levels) => SkillManager.calculateCombatLevel(levels),
     /**
-     * An item's definition as a client knows it: `{ id, name, bonuses, twoHanded, equipSlot,
+     * An item's definition as a client knows it: `{ id, name, bonuses, twoHanded, stackable, equipSlot,
      * weaponInterface, value, actions, members }`. members is true for a members-only item;
      * actions are its inventory options ("Wield", "Eat"; null for an empty one); value is its Grand Exchange price; bonuses is the equipment stat line (stab, slash, crush, magic, ranged
      * attack; their defences; melee, ranged, magic strength; prayer); equipSlot is -1 for an item
@@ -202,6 +202,7 @@ function build(core) {
         name: definition.getName?.() ?? null,
         bonuses: definition.getBonuses?.() ?? [],
         twoHanded: definition.isDoubleHanded?.() === true,
+        stackable: definition.isStackable?.() === true,
         equipSlot: definition.getEquipmentType?.()?.getSlot?.() ?? -1,
         weaponInterface: interfaces.get(definition.getWeaponInterface?.()) ?? null,
         value: Number(definition.getGrandExchangeValue?.() ?? 0),

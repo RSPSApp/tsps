@@ -632,22 +632,43 @@ module.exports = function registerWitchsHouseQuest(api) {
     event.preventDeath = true;
   }
 
-  /** The front door wants the door key going in (tick 129); leaving is always free. */
+  function grimTalesStarted(player) {
+    const request = { player, key: "grim_tales", started: false };
+    api.emitCustomEvent("quest:is-started", request);
+    return request.started === true;
+  }
+
+  /**
+   * The front door wants the door key going in (tick 129). After the quest the house is closed until Grim Tales
+   * sends the player back in, and open from then on (Wiki, "Witch's house (location)"): RSProx 3246 (rev 233), both
+   * quests done, t954 without the key, t1039 with it. Leaving is always free.
+   */
   function refuseFrontDoor(player) {
     if (player.getLocation().getX() >= HOUSE_INSIDE_MIN_X) return false;
     const stage = quest.getStage(player);
-    if (stage < STAGE_STARTED || stage >= STAGE_COMPLETE) {
+    if (stage < STAGE_STARTED || (stage >= STAGE_COMPLETE && !grimTalesStarted(player))) {
       player.sendMessage("It would be rude to break into this house.");
       return true;
     }
-    if (held(player, DOOR_KEY_ITEM_ID)) return false;
-    player.sendMessage("This door is locked.");
-    return true;
+    if (!held(player, DOOR_KEY_ITEM_ID)) {
+      player.sendMessage("This door is locked.");
+      return true;
+    }
+    if (stage >= STAGE_COMPLETE) player.sendMessage("You hear an unlocking sound to your right as you enter the house.");
+    return false;
   }
 
-  /** The back door stays locked until the mouse carries the magnet (tick 295). */
+  /**
+   * The back door stays locked until the mouse carries the magnet (tick 295), and shut again once the ball is
+   * returned (RSProx 3246, rev 233, t5479-5480).
+   */
   function refuseBackDoor(player) {
-    if (quest.getStage(player) >= STAGE_UNLOCKED_BACK_DOOR) return false;
+    const stage = quest.getStage(player);
+    if (stage >= STAGE_COMPLETE) {
+      player.sendMessage("You have already returned the boy's ball.");
+      return true;
+    }
+    if (stage >= STAGE_UNLOCKED_BACK_DOOR) return false;
     player.sendMessage("The door is locked.");
     startTranscript(api, player, BOY_NPC_ID, PAGE, "the-witch-s-house-attempting-to-open-the-garden-door-without-unlocking-it");
     return true;

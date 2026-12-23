@@ -8,7 +8,8 @@
  *   TzHaar-Ket-Rak's transcript line - "Now, a new challenge awaits." only when one was unlocked;
  * - a failure prints how long the player survived and how many Jads fell. Any kills pay the
  *   TokKul of the challenge with that many Jads, with "Not bad for a JalYt."; none get
- *   "Failure..." (no line to a player who logged out);
+ *   "Failure..." (nothing to a player who logged out). The lines and his talk come the tick after
+ *   the player is outside (rsprox.net 3886, 3891), the TokKul at once;
  * - the Infinite Challenge only ends so: its time and kills with the personal best (rsprox
  *   227/00227, 00229, 00232, 00233), "Good attempt. Have some TokKul." for any kills (else
  *   "Failure..."), and the TokKul of the challenge with that many Jads, the Sixth's past six;
@@ -131,10 +132,20 @@ function completed(player, challenge, { logout = false } = {}) {
   });
 }
 
+/** A failure's lines and his talk, the tick after the player is back outside. */
+function tellOutside(player, lines, variant, fill) {
+  Common.later(1, () => {
+    if (player.isRegistered?.() === false) return;
+    for (const line of lines) player.sendMessage(line);
+    Dialogue.say(player, variant, fill);
+  });
+}
+
 /** An Infinite Challenge's end: the time and kills against the best, then the TokKul line. */
 function infiniteEnded(player, challenge, { logout }) {
   const { data } = Common;
   const kills = challenge.kills;
+  const lines = [];
   // `tzhaar-ket-rak:infinite-ended` { player, kills } (a league's "Defeat 18 Unbound Jal-tok Jads").
   if (kills > 0) Common.api.emitCustomEvent("tzhaar-ket-rak:infinite-ended", { player, kills });
   if (challenge.startTick !== -1) {
@@ -142,9 +153,9 @@ function infiniteEnded(player, challenge, { logout }) {
     const time = Common.formatCentis(challenge.elapsedTicks());
     if (kills > previous) {
       player.setAttribute(Common.INFINITE_BEST_ATTRIBUTE, kills);
-      player.sendMessage(Common.message("infiniteBest", { time, count: kills }));
+      lines.push(Common.message("infiniteBest", { time, count: kills }));
     } else {
-      player.sendMessage(Common.message("infinite", { time, count: kills, best: previous }));
+      lines.push(Common.message("infinite", { time, count: kills, best: previous }));
     }
     Scoreboard.infiniteRun(kills);
   }
@@ -152,10 +163,10 @@ function infiniteEnded(player, challenge, { logout }) {
     const tokkul = tokkulFor(player, data.rewards[Math.min(kills, Common.SIX) - 1]);
     give(player, Common.ids.objs.tokkul, tokkul);
     if (!logout) {
-      Dialogue.say(player, Dialogue.VARIANT.completed, { challenge: challenge.number, tokkul, npcLine: data.messages.goodAttempt });
+      tellOutside(player, lines, Dialogue.VARIANT.completed, { challenge: challenge.number, tokkul, npcLine: data.messages.goodAttempt });
     }
   } else if (!logout) {
-    Dialogue.say(player, Dialogue.VARIANT.failed, { challenge: challenge.number });
+    tellOutside(player, lines, Dialogue.VARIANT.failed, { challenge: challenge.number });
   }
 }
 
@@ -170,24 +181,25 @@ function failed(player, challenge, { logout = false, died = false } = {}) {
     return;
   }
   const kills = challenge.kills;
+  const lines = [];
   if (challenge.startTick !== -1) {
-    const values = { time: Common.formatTicks(challenge.elapsedTicks()), end: died ? data.messages.perishing : "." };
+    const values = { time: Common.survivedTime(player, challenge.elapsedTicks()), end: died ? data.messages.perishing : "." };
     if (kills > 0) {
-      player.sendMessage(Common.message("survivedKilled", {
+      lines.push(Common.message("survivedKilled", {
         ...values, count: Common.NUMBER_WORDS[kills], jads: kills === 1 ? "JalTok-Jad" : "JalTok-Jads",
       }));
     } else {
-      player.sendMessage(Common.message(challenge.number === 1 ? "survivedNone" : "survivedNoneMulti", values));
+      lines.push(Common.message(challenge.number === 1 ? "survivedNone" : "survivedNoneMulti", values));
     }
   }
   if (kills > 0) {
     const tokkul = tokkulFor(player, data.rewards[kills - 1]);
     give(player, Common.ids.objs.tokkul, tokkul);
     if (!logout) {
-      Dialogue.say(player, Dialogue.VARIANT.completed, { challenge: challenge.number, tokkul, npcLine: data.messages.notBad });
+      tellOutside(player, lines, Dialogue.VARIANT.completed, { challenge: challenge.number, tokkul, npcLine: data.messages.notBad });
     }
   } else if (!logout) {
-    Dialogue.say(player, Dialogue.VARIANT.failed, { challenge: challenge.number });
+    tellOutside(player, lines, Dialogue.VARIANT.failed, { challenge: challenge.number });
   }
 }
 

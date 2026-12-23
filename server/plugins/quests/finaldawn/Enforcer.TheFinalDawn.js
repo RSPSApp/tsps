@@ -463,7 +463,7 @@ function noPrayer(event) {
 function noGearChange(event) {
   if (!inFight(event.player)) return;
   event.allow = false;
-  event.player.sendMessage(MESSAGES.blocked);
+  if (!event.unprompted) event.player.sendMessage(MESSAGES.blocked);
 }
 
 function noTeleport(event) {

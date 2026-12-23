@@ -141,6 +141,8 @@ class EchoFight {
     /** Lava pools by tile: { x, y, z, laidAt, until }. */
     this.pools = new Map();
     this.souls = [];
+    /** Soul attacks the player prayed against, for Ghost Buster (Echo.Cerberus.js). */
+    this.negated = 0;
   }
 
   get player() {
@@ -437,7 +439,10 @@ class EchoFight {
     const { tick, end } = soul.launch;
     soul.launch = null;
     const prayers = Common.api.getPrayerHandler();
-    if (this.present() && prayers.isActivated(this.player, prayers[SOUL_PRAYER[soul.kind]])) return;
+    if (this.present() && prayers.isActivated(this.player, prayers[SOUL_PRAYER[soul.kind]])) {
+      this.negated += 1;
+      return;
+    }
     // Kept on the soul, so a shot already on its way lands even if she dies meanwhile.
     soul.hitAt = tick + Math.floor(end / CYCLES_PER_TICK);
   }

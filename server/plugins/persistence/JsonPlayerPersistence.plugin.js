@@ -3,10 +3,12 @@ const fsp = fs.promises;
 const path = require("path");
 const { promisify } = require("util");
 const { isBrowserHost } = require("./IndexedDbPersistenceHandoff");
+const { RecoveryHolds, describeSave, hashOf, refusedSaves, withChanges, writeRefused } = require("./RecoveryFile");
+const { markInUse } = require("./SavesInUse");
 const { PrayerData } = require("../../src/main/typescript/elvarg/game/content/PrayerHandler");
 const { Skills } = require("../../src/main/typescript/elvarg/game/content/skill/SkillManager");
 const { PlayerPersistence } = require("../../src/main/typescript/elvarg/game/entity/impl/player/persistence/PlayerPersistence");
-const { MAIN_PROFILE } = PlayerPersistence;
+const { MAIN_PROFILE, profileStorageKey, SaveLinks } = PlayerPersistence;
 const { PlayerSave } = require("../../src/main/typescript/elvarg/game/entity/impl/player/persistence/PlayerSave");
 const { Item } = require("../../src/main/typescript/elvarg/game/model/Item");
 const { Location } = require("../../src/main/typescript/elvarg/game/model/Location");
@@ -69,20 +71,25 @@ async function writeFileAtomicallyAsync(filePath, content) {
   );
   let tempFd = null;
   try {
-    tempFd = await openAsync(tempFilePath, "w");
-    await writeFileAsync(tempFd, content, "utf8");
-    await fsyncFileSafeAsync(tempFd);
-  } finally {
-    if (tempFd !== null) {
-      try {
-        await closeAsync(tempFd);
-      } catch (_error) {
-        // no-op
+    try {
+      tempFd = await openAsync(tempFilePath, "w");
+      await writeFileAsync(tempFd, content, "utf8");
+      await fsyncFileSafeAsync(tempFd);
+    } finally {
+      if (tempFd !== null) {
+        try {
+          await closeAsync(tempFd);
+        } catch (_error) {
+          // no-op
+        }
       }
     }
+    await fsp.rename(tempFilePath, filePath);
+  } catch (error) {
+    // Best effort: the write's own error is the one to report.
+    await fsp.rm(tempFilePath, { force: true }).catch(() => undefined);
+    throw error;
   }
-
-  await fsp.rename(tempFilePath, filePath);
   await fsyncDirectorySafeAsync(directory);
 }
 
@@ -100,7 +107,10 @@ class JsonPlayerPersistence extends PlayerPersistence {
     super();
     this.prayerByConfig = new Map();
     this.pendingSerializedSaves = new Map();
+    /** The newest state of a character whose write the disk failed: file -> { sequence, serialized, username }. Loads read it; a shutdown writes it again. */
+    this.unstored = new Map();
     this.failedWrites = new Map();
+    this.links = new SaveLinks();
     this.pendingWriteChain = Promise.resolve();
     this.nextWriteSequence = 0;
     for (const prayer of PrayerData.values()) {
@@ -110,37 +120,154 @@ class JsonPlayerPersistence extends PlayerPersistence {
 
   load(username, profile = MAIN_PROFILE) {
     const filePath = this.resolveFilePath(username, profile);
-    const pendingWrite = this.pendingSerializedSaves.get(filePath);
-    if (pendingWrite) {
-      const parsed = JSON.parse(pendingWrite.serialized, this.reviver.bind(this));
-      return this.hydratePlayerSave(parsed);
-    }
-    if (!fs.existsSync(filePath)) {
-      return null;
-    }
-    const rawJson = fs.readFileSync(filePath, "utf8");
-    const parsed = JSON.parse(rawJson, this.reviver.bind(this));
-    return this.hydratePlayerSave(parsed);
+    const serialized = this.storedText(filePath);
+    if (serialized === null) return null;
+    return this.hydratePlayerSave(JSON.parse(serialized, this.reviver.bind(this)));
   }
 
   save(player, reason = "save") {
-    if (!player || !player.getUsername() || this.holdBack(player, reason)) {
-      return;
-    }
+    this.saveTogether([player], reason);
+  }
 
-    this.saveOffline(player.getUsername(), PlayerSave.fromPlayer(player), undefined, player.getProfile?.() ?? MAIN_PROFILE);
+  /**
+   * Every save is made and checked before any is written, so a refused one leaves all of them as they were. The
+   * files are still written one after another: a crash or a disk error in between can leave only the first.
+   * Players linked with them (SaveLinks) are written first; one of those whose save is refused is left out.
+   */
+  saveTogether(players, reason = "save") {
+    this.saveJoinedFirst(players);
+    const asked = this.savable(players, reason);
+    if (asked.length === 0) return;
+    const make = (player) => ({ player, serialized: this.serialize(PlayerSave.fromPlayer(player), player.getUsername()) });
+    const saves = asked.map((player) => {
+      try {
+        return make(player);
+      } catch (error) {
+        this.noteRefused(player, error);
+        this.links.drop(player);
+        throw error;
+      }
+    });
+    const linked = this.linkedWith(asked).filter((player) => !player.hasLeftWorld?.());
+    const along = linked.flatMap((player) => {
+      try {
+        return [make(player)];
+      } catch (error) {
+        this.noteRefused(player, error);
+        console.error(`[persistence] Could not save ${player.getUsername()}, linked with a player being saved`, error);
+        return [];
+      }
+    });
+    for (const state of this.saveSent([...asked, ...linked]).values()) state.player = null;
+    for (const { player, serialized } of [...along, ...saves]) {
+      const username = player.getUsername();
+      this.enqueueSerializedWrite(this.resolveFilePath(username, player.getProfile?.() ?? MAIN_PROFILE), serialized, username);
+    }
+  }
+
+  /** The refused state is kept for a shutdown (RecoveryFile), until a later save of the player is written. */
+  noteRefused(player, error) {
+    const [username, profile] = [player.getUsername(), player.getProfile?.() ?? MAIN_PROFILE];
+    let unsaved;
+    try {
+      unsaved = {
+        key: this.saveKey(username, profile),
+        ...describeSave(PlayerSave.fromPlayer(player), this.replacer.bind(this)),
+      };
+    } catch {
+      // Nothing to write to a file: a shutdown is cancelled instead.
+    }
+    this.failedWrites.set(this.resolveFilePath(username, profile),
+      Object.assign(new Error(error?.message ?? String(error)), { seq: ++this.nextWriteSequence, unsaved }));
+  }
+
+  async refusedAtShutdown() {
+    this.settleRequests();
+    // A character's own failed save is settled below; anything else ends it here.
+    await this.flush().catch((error) => { if (![...this.failedWrites.values()].includes(error)) throw error; });
+    await this.retryUnstored();
+    return refusedSaves(this.failedWrites);
+  }
+
+  /** Once everything queued is done, writes the saves the disk failed again. */
+  async retryUnstored() {
+    await this.pendingWriteChain;
+    for (const [filePath, { serialized, username, sequence }] of this.unstored) {
+      this.enqueueSerializedWrite(filePath, serialized, username, { since: sequence });
+    }
+    await this.pendingWriteChain;
+  }
+
+  writeRecoveryFiles(refused) {
+    return writeRefused(JsonPlayerPersistence.recoveryDirectory(), refused, {
+      backend: "json", skillCount: SkillManager.AMOUNT_OF_SKILLS,
+      storedText: (key) => this.storedText(path.join(JsonPlayerPersistence.SAVE_DIRECTORY, `${key.replace(":", path.sep)}.json`)),
+    });
+  }
+
+  opened() {
+    fs.mkdirSync(JsonPlayerPersistence.SAVE_DIRECTORY, { recursive: true });
+    markInUse(JsonPlayerPersistence.SAVE_DIRECTORY);
+    this.recoveryHolds = new RecoveryHolds(JsonPlayerPersistence.recoveryDirectory(), "json");
+  }
+
+  heldFromLogin(username, profile = MAIN_PROFILE, { log = false } = {}) {
+    const key = this.saveKey(username, profile);
+    const held = (this.recoveryHolds?.of(key).length ?? 0) > 0;
+    if (held && log) this.recoveryHolds.logRefused(key);
+    return held;
+  }
+
+  heldPassword(username, profile) {
+    return this.recoveryHolds?.passwordOf(this.saveKey(username, profile)) ?? null;
+  }
+
+  savedText(username, profile) {
+    return this.storedText(this.resolveFilePath(username, profile));
+  }
+
+  followHeld(username, profile, update, { before, after, stored }) {
+    const plain = (save) => JSON.parse(JSON.stringify(save, this.replacer.bind(this)));
+    const change = (raw) => {
+      const save = this.hydratePlayerSave(JSON.parse(JSON.stringify(raw), this.reviver.bind(this)));
+      const was = plain(save);
+      update(save);
+      return withChanges(raw, was, plain(save));
+    };
+    return this.recoveryHolds.follow(this.saveKey(username, profile), { stored, before, after, change });
+  }
+
+  static recoveryDirectory() {
+    return path.join(path.dirname(JsonPlayerPersistence.SAVE_DIRECTORY), "recovery");
+  }
+
+  /** The newest save: one still queued, else one the disk failed, else the file. */
+  storedText(filePath) {
+    return (this.pendingSerializedSaves.get(filePath) ?? this.unstored.get(filePath))?.serialized ?? (fs.existsSync(filePath) ? fs.readFileSync(filePath, "utf8") : null);
+  }
+
+  checkSave(player) {
+    this.serialize(PlayerSave.fromPlayer(player), player.getUsername());
+  }
+
+  serialize(save, username) {
+    const serialized = JSON.stringify(save, this.replacer.bind(this), 2);
+    this.validateSerializedSave(serialized, username);
+    return serialized;
   }
 
   saveOffline(username, save, _reason, profile = MAIN_PROFILE) {
-    const serialized = JSON.stringify(save, this.replacer.bind(this), 2);
-    this.validateSerializedSave(serialized, username);
+    const serialized = this.serialize(save, username);
     const filePath = this.resolveFilePath(username, profile);
-    this.enqueueSerializedWrite(filePath, serialized, username);
+    // The unsaved state follows on from the save as it is before this update.
+    const unsaved = this.failedWrites.get(filePath)?.unsaved;
+    if (unsaved && unsaved.base === undefined) unsaved.base = hashOf(this.storedText(filePath) ?? "");
+    this.enqueueSerializedWrite(filePath, serialized, username, { offline: true });
   }
 
   exists(username, profile = MAIN_PROFILE) {
     const filePath = this.resolveFilePath(username, profile);
-    return this.pendingSerializedSaves.has(filePath) || fs.existsSync(filePath);
+    return this.pendingSerializedSaves.has(filePath) || this.unstored.has(filePath) || fs.existsSync(filePath);
   }
 
   async delete(username, profile = MAIN_PROFILE) {
@@ -149,11 +276,32 @@ class JsonPlayerPersistence extends PlayerPersistence {
     this.failedWrites.delete(filePath);
     await this.pendingWriteChain.catch(() => undefined);
     this.failedWrites.delete(filePath);
+    this.unstored.delete(filePath);
     fs.rmSync(filePath, { force: true });
+    this.recoveryHolds?.dismissAll(this.saveKey(username, profile));
   }
 
-  async flush() {
-    await super.flush();
+  /** The save's key, as in a recovery file: the normalised name, prefixed for any profile but the main one. */
+  saveKey(username, profile = MAIN_PROFILE) {
+    return profileStorageKey(this.normalizeUsername(username), profile);
+  }
+
+  async writeDone(username, profile = MAIN_PROFILE) {
+    const filePath = this.resolveFilePath(username, profile);
+    let waiting = this.pendingSerializedSaves.get(filePath);
+    if (!waiting && this.failedWrites.has(filePath)) throw this.failedWrites.get(filePath);
+    // One replaced by a newer save while queued isn't written itself: the newer one counts.
+    while (waiting) {
+      await waiting.written;
+      const newer = this.pendingSerializedSaves.get(filePath);
+      if (waiting.error && !newer) throw waiting.error;
+      waiting = newer;
+    }
+  }
+
+  async flush(player) {
+    await super.flush(player);
+    if (player) return this.writeDone(player.getUsername(), player.getProfile?.() ?? MAIN_PROFILE);
     await this.pendingWriteChain.catch(() => undefined);
     if (this.failedWrites.size > 0) {
       throw this.failedWrites.values().next().value;
@@ -177,10 +325,25 @@ class JsonPlayerPersistence extends PlayerPersistence {
     return safe.length > 0 ? safe.toLowerCase() : "player";
   }
 
-  enqueueSerializedWrite(filePath, serialized, username) {
+  /** `since` is the number of the write this one repeats. */
+  enqueueSerializedWrite(filePath, serialized, username, { offline = false, since } = {}) {
     const sequence = ++this.nextWriteSequence;
-    this.pendingSerializedSaves.set(filePath, { sequence, serialized });
-    this.pendingWriteChain = this.pendingWriteChain
+    since ??= sequence;
+    // Neither an older write nor an offline update settles what the player has unsaved. A failed update is its caller's.
+    const settle = (error) => {
+      if (this.pendingSerializedSaves.get(filePath)?.sequence === sequence) this.pendingSerializedSaves.delete(filePath);
+      if (!(this.unstored.get(filePath)?.sequence > since)) {
+        if (!error) this.unstored.delete(filePath);
+        else if (!offline) this.unstored.set(filePath, { sequence: since, serialized, username });
+      }
+      const failed = this.failedWrites.get(filePath);
+      if (failed?.seq > since || (offline && (error || failed?.unsaved))) return;
+      if (error) this.failedWrites.set(filePath, Object.assign(error, { seq: since }));
+      else this.failedWrites.delete(filePath);
+    };
+    const waiting = { sequence, serialized };
+    this.pendingSerializedSaves.set(filePath, waiting);
+    this.pendingWriteChain = waiting.written = this.pendingWriteChain
       .catch(() => undefined)
       .then(async () => {
         // Deleted (or replaced by a newer write) while queued: don't put the file back.
@@ -188,13 +351,10 @@ class JsonPlayerPersistence extends PlayerPersistence {
         try {
           await fsp.mkdir(path.dirname(filePath), { recursive: true });
           await writeFileAtomicallyAsync(filePath, serialized);
-          const pendingWrite = this.pendingSerializedSaves.get(filePath);
-          if (pendingWrite && pendingWrite.sequence === sequence) {
-            this.pendingSerializedSaves.delete(filePath);
-          }
-          this.failedWrites.delete(filePath);
+          settle();
         } catch (error) {
-          this.failedWrites.set(filePath, error);
+          waiting.error = error;
+          settle(error);
           console.error(`[persistence] async save failed for ${username}`, error);
         }
       });

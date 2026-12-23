@@ -436,3 +436,77 @@ test("the wait for the willow box is saved with the player", (t) => {
   const saved = (attributes) => PlayerSave.fromPlayer(actor(t, { stage: 2, attributes }).player).attributes["fishing-contest:spot-pending"];
   assert.deepEqual([saved({ "fishing-contest:spot-pending": true }), saved({})], [true, undefined]);
 });
+
+const MORRIS_ASKS = "Competition pass please.", WHITEFISH = "I need to catch a Hemenster Whitefish.";
+const LEAVES = [[48, 3441], [47, 3442]];
+const clickGate = (f, [objectId, y]) => h.clickObject(f, objectId, [2642, y]);
+const tile = (f) => [f.player.getLocation().getX(), f.player.getLocation().getY()];
+
+// Wiki, Transcript:Morris, "Entering the gate". The question and the menu are in rsprox.net 1441 (t33547-33549) and 1694 (t1458-1476);
+// neither of these two answers is picked in a public recording.
+test("without a pass Morris asks for it at the gate, and neither answer opens it", async (t) => {
+  for (const leaf of LEAVES) for (const stage of [0, 1, 4, 5]) for (const [pick, reply] of [
+    ["I don't have one of them.", "Oh well. I can't let you past then."],
+    ["What do I need that for?", "This is the entrance to the Hemenster fishing competition. It's a high class competition. Invitation only."],
+  ]) {
+    const f = actor(t, { stage, at: [2644, leaf[1], 0] });
+    const said = await h.converse(f, () => clickGate(f, leaf), [pick]);
+    assert.deepEqual(said, [`Morris: ${MORRIS_ASKS}`, "MENU[Select an option]: I don't have one of them.|What do I need that for?",
+      `PLAYER: ${pick}`, `Morris: ${reply}`], `stage ${stage}`);
+    assert.deepEqual(tile(f), [2643, leaf[1]]);
+    assert.ok(!sent(f, "chat").some((line) => line.includes("You need")));
+  }
+});
+
+const GOBLINS_KEYS = 34, GOBLINS_DONE = 56, PASSED = 2053;
+const goblins = (bits, stage = GOBLINS_KEYS) => ({ "land-of-the-goblins:migration": 3, "quest.land_of_the_goblins.stage": stage, "quest.land_of_the_goblins.bits": bits });
+const KNOWS_WHITEFISH = 1 << 14;
+
+// rsprox.net 1694 t1458-1480: the three answers, varbit 2053 on with his last line and off as the gate opens, on the tick that line
+// closes. 1441 t33549: the same three answers with Land of the Goblins complete. Going in after that quest is in no public recording.
+test("a player Aggie told about the whitefish is let in without the pass, during her quest and after it, and only that player", async (t) => {
+  for (const leaf of LEAVES) for (const stage of [GOBLINS_KEYS, GOBLINS_DONE]) {
+    const f = actor(t, { stage: 5, at: [2643, leaf[1], 0], attributes: goblins(KNOWS_WHITEFISH, stage) });
+    await clickGate(f, leaf);
+    await h.continueLine(f);
+    assert.equal(h.shown(f).text, `I don't have one of them.|What do I need that for?|${WHITEFISH}`);
+    await h.choose(f, WHITEFISH);
+    assert.deepEqual([h.shown(f).text, sent(f, "varbit", PASSED)], [WHITEFISH, []]);
+    await h.continueLine(f);
+    assert.equal(h.shown(f).text, "Whitefish, eh? Okay, since you've won the competition before, I'll let you in.");
+    assert.deepEqual([sent(f, "varbit", PASSED), tile(f)], [[1], [2643, leaf[1]]]);
+    await h.continueLine(f);
+    assert.deepEqual([sent(f, "varbit", PASSED), h.shown(f), tile(f)], [[1, 0], null, [2642, leaf[1]]], `stage ${stage}`);
+  }
+  const untold = actor(t, { stage: 5, at: [2643, 3441, 0], attributes: goblins(0) });
+  await clickGate(untold, LEAVES[0]);
+  await h.continueLine(untold);
+  assert.ok(!h.shown(untold).text.includes(WHITEFISH));
+});
+
+test("walking away from Morris's whitefish answer leaves the gate shut", async (t) => {
+  const f = actor(t, { stage: 5, at: [2643, 3441, 0], attributes: goblins(KNOWS_WHITEFISH) });
+  await clickGate(f, LEAVES[0]);
+  await h.continueLine(f);
+  await h.choose(f, WHITEFISH);
+  await h.continueLine(f);
+  assert.match(h.shown(f).text, /Whitefish, eh/);
+  await f.connection.dispatch([{ type: "move", worldX: 2646, worldY: 3441, modifierFlags: 0 }]);
+  h.ticks(f, 8);
+  assert.deepEqual([tile(f)[0] > 2643, h.shown(f)], [true, null]);
+});
+
+// rsprox.net 1441 t33554-33557: two lines and nothing after them.
+test("Talk-to without a pass: Morris says what he is there for", async (t) => {
+  const f = actor(t, { stage: 1, at: [2644, 3440, 0] });
+  const morris = h.spawn(f, h.core.NpcIdentifiers.MORRIS, [2643, 3440, 0]);
+  assert.deepEqual(await h.converse(f, () => h.talk(f, morris)), ["PLAYER: What are you sitting around here for?",
+    "Morris: I'm making sure only those with a competition pass enter the fishing contest."]);
+});
+
+test("with the pass the gate still asks, sees it and lets the player through", async (t) => {
+  const f = actor(t, { stage: 1, at: [2643, 3441, 0], items: [h.core.ItemIdentifiers.FISHING_PASS] });
+  await h.converse(f, () => clickGate(f, LEAVES[0]));
+  h.ticks(f, 3);
+  assert.deepEqual(tile(f), [2642, 3441]);
+});

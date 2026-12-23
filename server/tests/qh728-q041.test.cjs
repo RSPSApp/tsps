@@ -500,7 +500,7 @@ test('Fishing Contest early and competing interactions stay on their branches', 
   const gateClick = h.clickGate(GATE, 2642, 3441);
   assert.equal(gateClick.opened, true, 'Doors accepts the quest refusal');
   assert.equal(h.doorOps.length, 0, 'Doors does not open the gate');
-  assert.ok(h.messages.some((text) => /start the Fishing Contest quest/.test(text)));
+  assert.deepEqual(h.transcripts.at(-1), { npcId: N.MORRIS, page: 'Morris', variant: 'standard-dialogue-entering-the-gate' });
   assert.equal(h.attributes.get('fishing-contest:gate-pass-shown'), undefined);
   h.npcInteraction('Fishing spot', PIPE_SPOT, 'Bait');
   assert.equal(h.transcripts.at(-1).variant, 'the-contest-fishing-before-entering-the-competition');
@@ -609,14 +609,14 @@ test('Fishing Contest only shows Morris the pass when the player owns one', () =
   assert.equal(h.stage(), 0);
   const noPass = h.variant(N.MORRIS);
   assert.equal(noPass.page, 'Morris');
-  assert.equal(noPass.variant, 'standard-dialogue-entering-the-gate');
+  assert.equal(noPass.variant, 'standard-dialogue');
   h.action(N.MORRIS, 'O2HuL5', { kind: 'message', text: 'You show Morris your pass.' });
   assert.equal(h.attributes.get('fishing-contest:gate-pass-shown'), undefined,
     'the pass-show message must not mark the gate shown without the pass');
 
   h.setStage(S.STARTED);
-  assert.equal(h.variant(N.MORRIS).variant, 'standard-dialogue-entering-the-gate',
-    'a started player without the pass still gets the refusal page');
+  assert.equal(h.variant(N.MORRIS).variant, 'standard-dialogue',
+    'a started player without the pass is told what he is there for');
   h.items.set(I.FISHING_PASS, 1);
   assert.equal(h.variant(N.MORRIS).page, PAGE);
   assert.equal(h.variant(N.MORRIS).variant, 'entering-the-competition-talking-to-morris');
@@ -649,11 +649,11 @@ test('Fishing Contest only claims the canonical Hemenster gate tiles', () => {
 
   h.setStage(S.STARTED);
   h.setLocation(2651, 3440);
+  const talks = h.transcripts.length;
   const wrongTile = h.clickGate(GATE_HINGE, 2650, 3440);
   assert.equal(wrongTile.event.handled, false, 'a synthetic 47 outside its canonical tile is not claimed');
   assert.equal(wrongTile.opened, false, 'Doors finds no gate partner there');
-  assert.equal(h.messages.some((text) => /need a fishing pass|start the Fishing Contest/.test(text)), false,
-    'no quest refusal is sent for a wrong-location gate');
+  assert.equal(h.transcripts.length, talks, 'Morris says nothing for a wrong-location gate');
 });
 
 test('Fishing Contest post-quest dwarves use their post-quest dialogue', () => {
@@ -1435,7 +1435,9 @@ test('Fishing Contest native rounds stop after three catches and keep manual han
     assert.equal(p.getLocation().getX(), 2643);
     await gateInput(p, 3441);
     World.process();
-    assert.ok(messages.get(p).includes('You need a fishing pass to enter the competition.'));
+    // Without the pass he offers his own answers in place of the box.
+    await nextGateLine(p, 231);
+    assert.deepEqual(MultiChatboxPrompt.getPending(p)?.options, ["I don't have one of them.", 'What do I need that for?']);
     assert.ok(gateAt(48, 2642, 3441));
   });
   await t.test('a player can leave the field without a pass or a conversation', async () => {

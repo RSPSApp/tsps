@@ -46,6 +46,12 @@ Vestri: `4562c610668e49d4937365bd039b972d` (t460-1020), `3c2b27edff574d7d80fbd9f
   line about the pipes when the garlic went in first (3c2b27ed t5118 and three more). Ours, not recorded: Pay without the garlic
   runs on into the same walk and willow box as Talk-to, and a player who left before the box gets 2 at the next Talk-to, Pay or
   Bait. With the garlic in the pipe they never get 2: it stays 1 until a later Pay reaches the line about the pipes.
+- Without a pass the gate gets Morris's own talk, not a chat line. "I need to catch a Hemenster Whitefish." is the third answer for
+  a player Aggie has told about the fish, and lets them in: varbit 2053 is on with his reply and off on the next tick, when the
+  gate opens by itself (rsprox.net 1694 t1458-1480, revision 226). It is still offered after Land of the Goblins (1441 t33549,
+  revision 224); that it then also lets the player in is inferred, and the fish only bites during that quest here. His Talk-to
+  without a pass is 1441 t33554-33557. The other two answers are from the OSRS Wiki, Transcript:Morris. Ours: once let in, he does
+  not ask again until the next login; 2053 stays on for a player who walks off from his reply until that answer opens the gate or they log in.
 
 ## Runs
 

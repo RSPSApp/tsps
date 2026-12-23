@@ -36,6 +36,7 @@ module.exports = function registerFishingContestQuest(api) {
   // Varp 12: what the client knows of the contest itself. All six recordings listed in docs/quests/fishing-contest/README.md.
   const VARBIT_GARLIC_IN_PIPE = 2051; // fishingcompo_garlicpipe
   const VARBIT_PAID = 2052; // fishingcompo_paid
+  const VARBIT_PASSED = 2053; // on from Morris's whitefish answer until the gate opens (rsprox.net 1694 t1479-1480)
   const VARBIT_STRANGER_MOVED = 2054; // fishingcompo_stranger: which of 4070 and 4071 the Stranger (6185) is
   const COMPLETION_SCROLL = 153;
   const COMPLETION_CHATBOX = 983;
@@ -89,7 +90,10 @@ module.exports = function registerFishingContestQuest(api) {
   const BOTH_DWARVES = "Vestri/Austri";
   const BONZO_NPC_ID = NpcIdentifiers.BONZO;
   const GATE_VARIANT = "entering-the-competition-clicking-on-the-gate";
+  const MORRIS_PAGE = "Morris";
+  const GATE_WITHOUT_PASS_VARIANT = "standard-dialogue-entering-the-gate";
   const MORRIS_TILE = new Location(2643, 3440, 0);
+  const LET_IN = "fishing-contest:let-in";
   const ENTER_GATE = "fishing-contest:enter-gate";
   const MORRIS_NPC_ID = NpcIdentifiers.MORRIS;
 
@@ -225,9 +229,7 @@ module.exports = function registerFishingContestQuest(api) {
     }
     if (npcId === MORRIS_NPC_ID) {
       // The pass-show page is only valid when the player can actually show the pass.
-      if (!has(player, FISHING_PASS_ITEM_ID)) {
-        return { page: "Morris", variant: "standard-dialogue-entering-the-gate" };
-      }
+      if (!has(player, FISHING_PASS_ITEM_ID)) return { page: MORRIS_PAGE, variant: "standard-dialogue" };
       return page("entering-the-competition-talking-to-morris");
     }
     if (npcId === NpcIdentifiers.SINISTER_STRANGER || npcId === NpcIdentifiers.SINISTER_STRANGER_2) {
@@ -286,6 +288,7 @@ module.exports = function registerFishingContestQuest(api) {
     const value = String(text).toLowerCase();
     const stage = quest.getStage(player);
     if (value.includes("quest speedrunning world")) return false;
+    if (value.includes("progressing far enough in land of the goblins")) return toldOfWhitefish(player);
     if (value.includes("does not meet the requirements to begin fishing contest")) {
       // The Wiki marks the start's 10 Fishing as not boostable. A cast still looks at the current level.
       return player.getSkillManager().getMaxLevel(Skill.FISHING) < FISHING_LEVEL;
@@ -347,6 +350,13 @@ module.exports = function registerFishingContestQuest(api) {
     if (!DwarfHandlerIds.has(npcId)) return;
     if (!/need another competition pass/i.test(String(option ?? ""))) return;
     if (!has(player, FISHING_PASS_ITEM_ID)) player.getInventory().adds(FISHING_PASS_ITEM_ID, 1);
+  }
+
+  /** "fishing-contest:whitefish-told" { player, told }: whether Aggie has told the player about the fish (Land of the Goblins). */
+  function toldOfWhitefish(player) {
+    const request = { player, told: false };
+    api.emitCustomEvent("fishing-contest:whitefish-told", request);
+    return request.told;
   }
 
   /** Charges Bonzo's entrance fee once; false when the player cannot pay. */
@@ -735,13 +745,20 @@ module.exports = function registerFishingContestQuest(api) {
       else event.end = true;
       return;
     }
+    if (npcId === MORRIS_NPC_ID && stepId === LET_IN) {
+      event.handled = true;
+      player.getPacketSender().sendVarbit(VARBIT_PASSED, 1);
+      return;
+    }
     if (npcId === MORRIS_NPC_ID && stepId === ENTER_GATE) {
       event.handled = true;
+      if (event.step.whitefish) player.getPacketSender().sendVarbit(VARBIT_PASSED, 0);
       const object = event.step.gate;
       const at = object.getLocation();
       const here = player.getLocation();
-      if (!player.isRegistered() || player.getHitpoints() <= 0 || quest.getStage(player) < STAGE_STARTED ||
-          !has(player, FISHING_PASS_ITEM_ID) || here.getZ() !== at.getZ() ||
+      const admitted = event.step.whitefish ? toldOfWhitefish(player) :
+        quest.getStage(player) >= STAGE_STARTED && has(player, FISHING_PASS_ITEM_ID);
+      if (!player.isRegistered() || player.getHitpoints() <= 0 || !admitted || here.getZ() !== at.getZ() ||
           here.getX() !== at.getX() + 1 || here.getY() !== at.getY() ||
           player.getPrivateArea() !== object.getPrivateArea()) return;
       const open = { player, object, handled: false };
@@ -789,7 +806,7 @@ module.exports = function registerFishingContestQuest(api) {
   /** Bonzo replaces a lost trophy during the "after winning" chat. */
   function handleLine({ player, npcId, text, playing }) {
     // Both Morris lines face his tile (4562c610668e49d4937365bd039b972d t669 and t676).
-    if (npcId === MORRIS_NPC_ID && playing?.variant === GATE_VARIANT) {
+    if (npcId === MORRIS_NPC_ID && [GATE_VARIANT, GATE_WITHOUT_PASS_VARIANT].includes(playing?.variant)) {
       player.forcePositionToFace(MORRIS_TILE);
       return;
     }
@@ -1221,10 +1238,14 @@ module.exports = function registerFishingContestQuest(api) {
     if (!isHemensterGate(objectId, location) || player.getLocation().getX() <= location.getX()) return;
     if (player.getAttribute(GATE_ATTRIBUTE)) return;
     request.handled = true;
-    if (quest.getStage(player) < STAGE_STARTED) {
-      player.sendMessage("You need to start the Fishing Contest quest before entering the competition.");
-    } else if (!has(player, FISHING_PASS_ITEM_ID)) {
-      player.sendMessage("You need a fishing pass to enter the competition.");
+    if (quest.getStage(player) < STAGE_STARTED || !has(player, FISHING_PASS_ITEM_ID)) {
+      // Wiki, Transcript:Morris, "Entering the gate". Only his whitefish answer lets the player in, and the gate then opens by
+      // itself (rsprox.net 1694 t1458-1480).
+      startTranscript(api, player, MORRIS_NPC_ID, MORRIS_PAGE, GATE_WITHOUT_PASS_VARIANT,
+        steps => steps.map(step => step.type !== "choice" ? step : { ...step, options: step.options.map(option =>
+          !/Whitefish/.test(option.text) ? option :
+            { ...option, steps: [...option.steps.slice(0, -1), { type: "action", id: LET_IN }, option.steps.at(-1),
+              { type: "action", id: ENTER_GATE, gate: object, whitefish: true }] }) }));
     } else {
       startTranscript(api, player, MORRIS_NPC_ID, PAGE, GATE_VARIANT,
         steps => [...steps, { type: "action", id: ENTER_GATE, gate: object }]);

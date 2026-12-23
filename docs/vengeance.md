@@ -22,6 +22,8 @@ cast in `EffectSpells.ts`, Vengeance Other in `LunarSpells.ts`; the rebound itse
 | Cooldown refusal | `You can only cast vengeance spells every 30 seconds.` | recordings 1247, 4120, 4143 (rev 238, the number masked); Wiki gives 30 seconds |
 | Successful Vengeance | no chat message; `vengeance_rebound` (varbit 2450) 0 -> 1 and `vengeance_timelimit` (varbit 2451) 0 -> 1 on the cast tick | every recording above except 1074 |
 | Rebound fires | `vengeance_rebound` 1 -> 0 | recordings 820, 1148, 1179, 1197, 1239, 1245, 4120, 4127, 4134, 4140, 4141, 4143 |
+| A hit for more than the hitpoints left | returns 75% of all of it, for both spells: `PendingHit.getUncappedDamage`, not the total the hitpoints let through | Wiki (Vengeance, Vengeance Other: update of 19 September 2013, "Previously, the reflected damage was being capped at the number of hitpoints you had left at the time"); none of the 40 recordings with `Taste vengeance!` has such a hit |
+| Prayers, shields and other reductions | come off before the 75% | Wiki ("75% of the damage taken"); where a mode adds to it, the return is still 75% of the hit shown plus a fixed 12 (recording 1156: 18, 17 and 14 return 25, 24 and 22) |
 | Vengeance Other target | `You have the power of vengeance!`; `quest_lunar_spellbook_vengeance_spot_anim` (725) at height 92 on the recipient | Wiki; recordings 930011, 930012 (rev 239, six receipts) |
 | In a player-owned house | `You can't use this spell inside a player-owned house.`; entering a house ends the effect | recording 1074, Wiki |
 | Animation, graphic | `vengeance_spell_anim_nostalling` (8316), `quest_lunar_spellbook_vengeance_other_spot_anim` (726) at height 92 | captures; recording 911325 (rev 236, tick 8167) |

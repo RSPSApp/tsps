@@ -1349,7 +1349,8 @@ export class CombatFactory {
                 CombatFactory.handleRecoil(target.getAsPlayer(), attacker, damage);
             }
             if (target.hasVengeanceReturn() && resolvedHit.triggersVengeance?.() !== false) {
-                CombatFactory.handleVengeance(target, attacker, damage);
+                // What was rolled, reductions included, not what the hitpoints left let through (docs/vengeance.md).
+                CombatFactory.handleVengeance(target, attacker, resolvedHit.getUncappedDamage?.() ?? damage);
             }
         }
 

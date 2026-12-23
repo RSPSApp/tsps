@@ -169,6 +169,28 @@ test("a logout during the talk after Lowerniel's death ends the quest all the sa
   }
 });
 
+test("the talk after Lowerniel's death opens again whenever something closes it", async (t) => {
+  const f = h.actor(t, { at: GRAVEYARD, stage: 100, items: [h.core.ItemIdentifiers.SUNSPEAR],
+    attributes: { [`${Q}drakan-death-confirmed`]: true, [`${Q}final-portal-used`]: true, [`${Q}final-native-stage`]: 172 } });
+  const cast = () => [...h.core.World.getNpcs()].filter((n) => n?.getOwner?.() === f.player && n.isRegistered() &&
+    ["3706,3211", "3708,3211"].includes(`${n.getLocation().getX()},${n.getLocation().getY()}`)).length;
+  login(f);
+  const first = h.shown(f).text;
+  assert.equal(cast(), 2, "Efaritay and the Wyrd");
+  for (const line of [first, "Please... Kill me!", "Are you sure?"]) {
+    for (let i = 0; i < 40 && h.shown(f)?.text !== line; i++) await h.continueLine(f);
+    assert.equal(h.shown(f)?.text, line);
+    f.player.getPacketSender().sendInterfaceRemoval(); // what eating does
+    assert.equal(h.shown(f), null);
+    h.PM.emitPlayerProcess({ player: f.player });
+    h.tick(f);
+    assert.equal(h.shown(f)?.text, first, `closed at "${line}"`);
+    assert.equal(cast(), 2, "the two are not doubled");
+  }
+  for (let i = 0; i < 60 && h.stage(f) !== 110; i++) h.shown(f) ? await h.continueLine(f) : h.tick(f);
+  assert.equal(h.stage(f), 110);
+});
+
 test("the cave beside the hideout leads back to the refinery at every step", async (t) => {
   const progress = "the-blood-moon-rises:refinery-progress";
   for (const phase of ["mined", "tunnel", "fight", "cleared", "freed", "escaped"]) {

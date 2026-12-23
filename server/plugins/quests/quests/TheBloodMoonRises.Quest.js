@@ -1793,12 +1793,13 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
   }
 
   /**
-   * Lowerniel is dead and the quest is not over: a login plays the closing talk again, from his death, from the
-   * graveyard once the player got there (174) or from Efaritay's leave (176). Nobody else can start that talk.
+   * Lowerniel is dead and the quest is not over: a login, or anything else that closed the closing talk, plays it again,
+   * from his death, from the graveyard once the player got there (174) or from Efaritay's leave (176). Nobody else can
+   * start that talk.
    */
   function resumeFinalDrakanVictory({ player }) {
-    if (!player || quest.isComplete(player) || stage(player) !== STAGE.FINAL ||
-      !player.getAttribute(DRAKAN_DEATH_CONFIRMED)) return;
+    if (!player || stage(player) !== STAGE.FINAL || !player.getAttribute(DRAKAN_DEATH_CONFIRMED) ||
+      quest.isComplete(player) || player.getHitpoints() <= 0 || player.getDialogueManager?.()?.isActive?.()) return;
     const native = Math.max(172, Number(player.getAttribute(FINAL_NATIVE_STAGE_ATTRIBUTE)) || 0);
     setFinalNativeStage(player, native);
     const from = native >= 176 ? "I_SfUV" : player.getAttribute(DRAKAN_ENCOUNTER_COMPLETE) ? "HNA3XS" : null;
@@ -2196,6 +2197,7 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
 
   function spawnFinalCutsceneActors(player) {
     cleanupFinalEfaritay({ player });
+    cleanupFinalCutsceneActors({ player });
     const actors = [];
     for (const [id, tile] of [[FINAL_EFARITAY_CUTSCENE_ID, [3706, 3211, 0]],
       [FINAL_WYRD_ID, [3708, 3211, 0]]]) {
@@ -8838,6 +8840,7 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
   api.onPlayerProcess(processSlepeProgress);
   api.onPlayerProcess(processFirstBloodEscape);
   api.onPlayerProcess(processGatheringEnd);
+  api.onPlayerProcess(resumeFinalDrakanVictory);
   api.onPlayerProcess(processCastleDialogueTransition);
   api.onPlayerMapSquareChange(syncCastleLobbyFloorOnMapSquareChange);
   api.onPlayerLogin(handleSiegeLogin);

@@ -1,0 +1,7 @@
+{
+  "item": "World, NPCs & transport/Object interactions",
+  "note": "2026-12-23, branch fix/transport-talks: the answer to a Wilderness lever's warning follows the rules of the pull that asked it. Verified by server/tests/transport-last-clicks.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/objects/Levers.plugin.js"
+  ]
+}

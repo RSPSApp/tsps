@@ -15,6 +15,7 @@
  * `{ spam }` (none when not given; docs/king-black-dragon.md).
  */
 const ObstacleRunner = require("../skills/agility/ObstacleRunner.Agility");
+const { maySetOff, tileOf } = require("../world/LastClick");
 
 // "Yes, and don't show this warning again." on the levers' warning.
 const SKIP_WARNING_ATTRIBUTE = "levers:skip-wilderness-warning";
@@ -263,13 +264,14 @@ function skipWarningSettingClicked(request) {
 /** The captured warning: a message box, then the three choices. */
 function warn(player, object, lever, destination) {
   const { DialogueChainBuilder, StatementDialogue, OptionDialogue } = core;
+  const from = tileOf(player);
   player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(
     new StatementDialogue(0, WARNING),
     new OptionDialogue(1, {
       executeOption(option) {
         player.getPacketSender().sendInterfaceRemoval();
         if (Number(option) === 3) setSkipWarning(player, true);
-        if (Number(option) === 1 || Number(option) === 3) pull(player, object, lever, destination);
+        if ((Number(option) === 1 || Number(option) === 3) && maySetOff(player, { from })) pull(player, object, lever, destination);
       },
     }, ...WARNING_OPTIONS).setTitle(WARNING_TITLE),
   ));

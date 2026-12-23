@@ -8461,7 +8461,7 @@
               "npc:1367",
               "npc:1368"
             ],
-            "verifiedCommit": "3c377dddadb831db013388d2802edcfbe55185d8",
+            "verifiedCommit": "8ff8499aa19d0f7013804bc0fdcc1fb48f2c31b5",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "wikiConflicts": [],
             "captureRequest": {
@@ -8610,11 +8610,11 @@
                   }
                 ],
                 "uncovered": [
-                  "On main the workbench acts a tick early for a player who has just walked up.",
+                  "The shield made by a player already standing at the workbench: no public recording found; main gives it four ticks after the click, as the mind helmet of Elemental Workshop II (rsprox.com f0b763e5 t1668-t1672).",
                   "On main the odd wall is crossed a tick after it opens; live on the same tick. From beside its west end live steps in front of it with the message and opens it two ticks later (f1b3 t1121-t1123, c6dc t1906-t1908); main opens it at once.",
                   "The controls and levers out of order, a stopped wheel or bellows, a second bowl of lava, an elemental left alone: no public recording found."
                 ],
-                "notes": "The stairs' landing now matches, and a woken elemental attacks four ticks after its line (6e2a6d89 t803-t807, f1b34443 t1316-t1320)."
+                "notes": "The stairs' landing now matches, and a woken elemental attacks four ticks after its line (6e2a6d89 t803-t807, f1b34443 t1316-t1320). The water controls and the lava trough now wait a tick for a player who has just walked up, the player is held while a control turns, the bowl fills or the furnace works, and the bar comes four ticks after the ore (#9694: 6e2a6d89 t605-t610, t760-t764, t873-t877). The workbench now waits that tick too (#9725: 6e2a6d89 t891-t893, f1b34443 t1384-t1386)."
               },
               {
                 "id": "implement-journal-rewards-and-completion",
@@ -8673,10 +8673,10 @@
                   }
                 ],
                 "uncovered": [
-                  "On main the shield comes four ticks after the hammering starts; live three. The scroll's model has no recorded zoom or place.",
                   "Live opens the quest rating prompt (interface 983) with the completion scroll; this quest does not send it on main.",
                   "The journal: no public recording found."
-                ]
+                ],
+                "notes": "Now as recorded: after a walk up to the workbench the shield comes three ticks after the hammering starts, and the scroll shows it at zoom 400 and 78,128 (#9725: 6e2a6d89 t893-t896, f1b34443 t1386-t1389, c6dc7c40 t2219-t2222, 6b75afd3 t13675-t13678)."
               }
             ]
           }
@@ -11263,7 +11263,7 @@
               "varp:192",
               "varp:195"
             ],
-            "verifiedCommit": "3c377dddadb831db013388d2802edcfbe55185d8",
+            "verifiedCommit": "8ff8499aa19d0f7013804bc0fdcc1fb48f2c31b5",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "wikiConflicts": [],
             "captureRequest": {
@@ -11362,9 +11362,9 @@
                   }
                 ],
                 "uncovered": [
-                  "On main the quest starts when \"Yes.\" is chosen, a line early, and without the \"You've started a new quest\" message.",
                   "A declined start, and Anna, Bob or Elizabeth as the murderer: no public recording found."
-                ]
+                ],
+                "notes": "The quest now starts, with its message, on the guard's \"Thanks a lot!\", once \"Sure, I'll help!\" is continued, as in all six recordings (#9704: e044cb3f t129, 405e745e t150)."
               },
               {
                 "id": "implement-dialogue-branches",
@@ -11436,9 +11436,10 @@
                 ],
                 "uncovered": [
                   "The words and menus on main are the recorded ones, but for the guard's \"hold him here ... bring him to trial\" for a son (405e745e t727, f66c144a t2138), which main has as \"her\".",
-                  "On main every line has the default chat animation (589 for all); the recordings have others, and agree on every line.",
+                  "Lines no public recording shows keep the default chat animation (589) on main. \"It must have been ... who killed\" has the recorded one for Anna, Bob and Elizabeth too, by inference.",
                   "Accusing an intruder, a servant or an innocent Sinclair, the partial evidence menu, the thread question, the servants, and Anna, Bob and Elizabeth: no public recording found."
-                ]
+                ],
+                "notes": "The recorded lines now have live's chat animations, on which the six recordings agree (#9705: e044cb3f, 405e745e, 62c4b4b6, 46db01d6, f66c144a, 428dcf6b)."
               },
               {
                 "id": "implement-objectives-and-world-interactions",
@@ -11521,11 +11522,10 @@
                   }
                 ],
                 "uncovered": [
-                  "On main the window's box comes a tick early for a player who has just walked up.",
-                  "On main the killer's print takes the unknown print's slot; live fills the first free slot (46db01d6 t1872).",
-                  "On main \"You sprinkle the flour on ...\" is always a game message; live sends a spam message when the silver item is used on the flour (e044cb3f t312, 405e745e t352, 428dcf6b t10301).",
+                  "Bob's cup and Elizabeth's needle used on the flour: no public recording found; main sends the spam message for them too.",
                   "The gate, Break, the window again, the fountain, the compost heap, the beehive and flour on the pungent pot: no public recording found."
-                ]
+                ],
+                "notes": "Now as recorded: the window's box waits a tick for a player who has just walked up (#9707: e044cb3f t147-t149, and at once in 428dcf6b t10201-t10202); the killer's print takes the first free slot (#9708: 46db01d6 t1872), and \"You sprinkle the flour on ...\" is a spam message when the silver item is used on the flour (#9708: e044cb3f t312, 405e745e t352, 428dcf6b t10301)."
               },
               {
                 "id": "implement-journal-rewards-and-completion",
@@ -11596,9 +11596,9 @@
                   }
                 ],
                 "uncovered": [
-                  "On main the guard takes the evidence with the rewards, one line late.",
                   "The quest journal, and a chat closed before the reward: no public recording found."
-                ]
+                ],
+                "notes": "The guard now takes the carried evidence as \"You hand over all the evidence.\" is continued, a line before the rewards (#9706: e044cb3f t797, 405e745e t740, 46db01d6 t2402, f66c144a t2156, 428dcf6b t10786)."
               }
             ]
           }
@@ -22042,7 +22042,7 @@
               "npc:1163",
               "npc:1164"
             ],
-            "verifiedCommit": "3c329fb2c72da61d951ce903f60e6420d33f1c92",
+            "verifiedCommit": "8ff8499aa19d0f7013804bc0fdcc1fb48f2c31b5",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "wikiConflicts": [],
             "captureRequest": {
@@ -22142,10 +22142,10 @@
                   }
                 ],
                 "uncovered": [
-                  "On main every line but Shamus's \"Hey! Yer big elephant! Don't go choppin' down me house, now!\" has the default chat animation, which is right for only 3 of the 36 recorded lines.",
-                  "The Archer, the Monk, the Wizard's answers, the Warrior's other branches, the adventurers after Shamus, Shamus before the quest and his later answers: no public recording found."
+                  "Lines no public recording shows keep the default chat animation on main. A recorded line keeps its own where the same words come in a talk no recording shows, by inference.",
+                  "Before Shamus is found, the Archer, the Wizard's answers and the Monk (but for \"None of your business. Get lost.\"); the Warrior's other branches; and Shamus before the quest: no public recording found."
                 ],
-                "notes": "\"The leprechaun magically disappears.\" is now shown in its message box."
+                "notes": "\"The leprechaun magically disappears.\" is now shown in its message box. The 55 recorded lines now have live's chat animations: the quest's talks in nine rsprox.com recordings and the Monk's answer (#9698: 577cff7c t1940-t2012, 4f8a1d72 t3591-t3667, 2accb152 t34612-t34652), and the adventurers once Shamus is found, the Warrior after the quest and Shamus's later answers (#9792: rsprox.net 3174 t1853-t1855, t1952-t1957, t2087-t2091, t2275; 3175 t401, t593-t594, t686-t688)."
               },
               {
                 "id": "implement-objectives-and-world-interactions",
@@ -24843,7 +24843,7 @@
               "npc:6241",
               "interface:461"
             ],
-            "verifiedCommit": "0a801bedb61cf9b40b2ea97a2428674939dbf6b5",
+            "verifiedCommit": "8ff8499aa19d0f7013804bc0fdcc1fb48f2c31b5",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "wikiConflicts": [],
             "captureRequest": {
@@ -24944,9 +24944,10 @@
                   }
                 ],
                 "uncovered": [
-                  "On main nearly every line has the default chat animation, and Holgart and Kennith have the head of the form they show (7324, 7789, 5070, 5063) where live sends the spawn's (5071, 6241, 5065).",
+                  "66 of the quest's 150 spoken lines are in no public recording read and keep the chat animation main had; that their NPC lines have the spawn's head too is inferred. Three more have an animation from a revision 242 recording that is not public.",
                   "Caroline, Holgart, Kennith, Bailey and Kent between steps, Bailey before Kent, a lost torch and a full inventory: no public recording found."
-                ]
+                ],
+                "notes": "The 81 lines in five public recordings now have live's chat animations, and Holgart and Kennith the spawn's head (5071, 6241, 5065) (#9689: 82ae8a2e t258-t918, 961aabd8 t1651-t2361, 342140e7 t4695-t5372, 53fafec2 t24772-t25598, dc66ff42 t13641-t14372)."
               },
               {
                 "id": "implement-objectives-and-world-interactions",
@@ -34495,7 +34496,7 @@
               "npc:11149",
               "npc:11151"
             ],
-            "verifiedCommit": "3c377dddadb831db013388d2802edcfbe55185d8",
+            "verifiedCommit": "8ff8499aa19d0f7013804bc0fdcc1fb48f2c31b5",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "wikiConflicts": [],
             "captureRequest": {
@@ -34545,10 +34546,11 @@
                   }
                 ],
                 "uncovered": [
-                  "On main the saved stages are fewer than live's: most of the native steps are skipped, and 1, 11, 25, 35, 57, 65, 67 and 119 are held, which live never holds. The stage varbit therefore differs between scenes. The Judge's 18 matches.",
+                  "On main the saved stages are fewer than live's, so the stage varbit skips most of the native steps. The Judge's 18 matches.",
                   "The requirements and their refusal, and logout part-way: no public recording.",
                   "The steps between 120 (t9544) and 146 (before t15981) were not read."
-                ]
+                ],
+                "notes": "The saved stages live never holds (1, 11, 25, 35, 57, 65, 67 and 119), and five more, are now sent to the client as the value live has at that point (#9745: 832babad for 2 to 18, 9405d683 for 18 to 150)."
               },
               {
                 "id": "implement-dialogue-branches",
@@ -39796,9 +39798,10 @@
                   }
                 ],
                 "uncovered": [
-                  "The quest journal's text is paraphrased. One page is recorded, on reaching Ape Atoll (c083e0bc t1948): it is laid out by chapter, chapter 1 struck through in live's words; ours has no chapters.",
+                  "One page of the quest journal is recorded, on reaching Ape Atoll (c083e0bc t1948). The rest of its text on main comes from Quest Helper, RuneScape 3's transcript and our own words.",
                   "Daero's training and a full inventory at the reward: no public recording read."
-                ]
+                ],
+                "notes": "The journal is now laid out by chapter, chapter 1 struck through in live's words, as on the recorded page (#9757: c083e0bc t1948)."
               }
             ]
           }
@@ -89279,7 +89282,7 @@
                   }
                 ],
                 "uncovered": [
-                  "The other codes' landing tiles come from the cache table and were not each seen in a public recording.",
+                  "The other codes' landing tiles come from the cache table and were not each seen in a public recording. DIQ has none there: since #9421 it goes to the ring in the player's own house (docs/fairy-rings.md).",
                   "The one-way exit ring at the Zanaris market has no public recording; its landing tile comes from RuneLite."
                 ]
               },
@@ -95186,7 +95189,7 @@
               "npc:7304",
               "varbit:5195"
             ],
-            "verifiedCommit": "7c4b78af186b27b11d5c13a63af67e8aac707041",
+            "verifiedCommit": "8ff8499aa19d0f7013804bc0fdcc1fb48f2c31b5",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "wikiConflicts": [
               "Double agent: the Wiki says the first step of a trail has no double agent. Two master trails have one on their first step (1034 t188-t193, 3929 t261-t456).",
@@ -95374,11 +95377,11 @@
                   }
                 ],
                 "uncovered": [
-                  "On main the Brassican Mage comes with a smoke puff and a hint arrow and without a shout, and does not throw cabbages every 3 ticks (403 t5001, 2969 t634).",
+                  "The Brassican Mage's first cabbage comes on the tick it appears in five of seven recorded summons and a tick later in two (1034 t3764-t3765, 3929 t1153-t1154); on main it is always a tick later. It stays with a player 14 tiles from the dig and is gone after 16; the 15 on main is our choice.",
                   "Ancient Wizards, light boxes, Falo the Bard and logging out part-way: no public recording found.",
                   "A strange device felt with a master clue on another kind of step: main says it is inactive; no public recording found."
                 ],
-                "notes": "Now as recorded: Watson takes the clues through his talk's options, has Check, and his noticeboard answers (3931 t2912-t2934); a first step can have a double agent (1034 t188-t193, 3929 t456); a torn part comes with \"Here you go.\", and Juna has her closing line (3929 t2183). A Sherlock clue now reads \"Show this to Sherlock.\" and counts its task only once he has set it (1034 t1404-t1901, 1035 t363-t554); Jorral has his full talk, and a device already held works on his clue without him (1034 t2338-t2772, 3929 t783)."
+                "notes": "Now as recorded: Watson takes the clues through his talk's options, has Check, and his noticeboard answers (3931 t2912-t2934); a first step can have a double agent (1034 t188-t193, 3929 t456); a torn part comes with \"Here you go.\", and Juna has her closing line (3929 t2183). A Sherlock clue now reads \"Show this to Sherlock.\" and counts its task only once he has set it (1034 t1404-t1901, 1035 t363-t554); Jorral has his full talk, and a device already held works on his clue without him (1034 t2338-t2772, 3929 t783). The Brassican Mage now calls out as it appears, without a smoke puff or a hint arrow, throws a cabbage every 3 ticks and leaves a player who goes too far, as recorded (#9681: 1034 t3662-t3816, 3929 t1111-t1182)."
               },
               {
                 "id": "implement-rewards-and-unlocks",

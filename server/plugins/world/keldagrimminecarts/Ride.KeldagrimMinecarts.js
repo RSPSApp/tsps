@@ -20,6 +20,7 @@
  * The station's carts are not in the map: they are placed here.
  */
 const Common = require("./Common.KeldagrimMinecarts");
+const { maySetOff } = require("../LastClick");
 
 const CART_SHAPE = 10;
 /** ForceMovement directions 0-3 are compass indices (PlayerSession): a raw angle 0 is index 2. */
@@ -351,8 +352,8 @@ function waitForTalk(player, left) {
   Common.later(1, () => {
     if (player.isRegistered?.() === false || riding(player) || !byTrapdoor(player)) return;
     const talking = player.getDialogueManager?.()?.getCurrent?.() != null;
-    if (!talking) arrive(player);
-    else if (left > 0) waitForTalk(player, left - 1);
+    if (talking && left > 0) waitForTalk(player, left - 1);
+    else if (!talking && maySetOff(player)) arrive(player);
   });
 }
 

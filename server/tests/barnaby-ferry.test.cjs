@@ -25,6 +25,7 @@ BarnabyFerry.register({
     TeleportType: { NORMAL: "NORMAL" },
   },
   emitCustomEvent(name, request) {
+    if (name === "ferries:beside") return request.action();
     assert.equal(name, "ferries:travel");
     if (acceptsTravel) {
       voyages.push(request.route);

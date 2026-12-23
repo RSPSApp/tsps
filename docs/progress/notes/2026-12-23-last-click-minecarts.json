@@ -1,0 +1,8 @@
+{
+  "item": "World, NPCs & transport/Minecarts",
+  "note": "2026-12-23, branch fix/transport-talks: the stop picked in the Lovakengj list, and the Grand Exchange trapdoor's \"Yes please.\", follow the rules of the click that opened them. The fare is taken as the cart leaves. Verified by server/tests/transport-last-clicks.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/world/lovakengjminecarts/Travel.LovakengjMinecarts.js",
+    "server/plugins/world/keldagrimminecarts/Ride.KeldagrimMinecarts.js"
+  ]
+}

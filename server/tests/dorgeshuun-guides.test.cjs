@@ -4,6 +4,7 @@
 // 239/04263; Mistag op3 in 232/03182 and 232/03187).
 const assert = require('node:assert/strict');
 const { test, before } = require('node:test');
+const freeToAct = require('./free-to-act.cjs');
 
 const { Server } = require('../dist/Server');
 Server.installProductionPathResolver();
@@ -43,7 +44,7 @@ function player() {
       closeSubInterface: () => p.log.push('close'),
     }),
   };
-  return p;
+  return freeToAct(p);
 }
 
 function ticks(count, p, log) {

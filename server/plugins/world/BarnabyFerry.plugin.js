@@ -128,8 +128,13 @@ function boardFromDialogue(event) {
   const port = isBarnaby(event) ? portNamed(BOARD_MESSAGE.exec(String(event.text ?? ""))?.[1]) : null;
   if (!port) return;
   event.handled = true;
-  const charmed = CHARM_BOARD_STEPS.has(event.stepId) && wearsCharos(event.player);
-  sail(event.player, port, charmed ? 0 : fareFor(event.player));
+  event.end = true;
+  const { player, npc, startedOn, stepId } = event;
+  // The talk's last click follows the ferries' rules for one; the fare is asked as he sails.
+  api.emitCustomEvent("ferries:beside", { player, npc, startedOn, action: () => {
+    const charmed = CHARM_BOARD_STEPS.has(stepId) && wearsCharos(player);
+    sail(player, port, charmed ? 0 : fareFor(player));
+  } });
 }
 
 module.exports = {

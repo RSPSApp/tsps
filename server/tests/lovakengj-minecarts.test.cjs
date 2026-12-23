@@ -6,6 +6,7 @@
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const { before, beforeEach, test } = require('node:test');
+const freeToAct = require('./free-to-act.cjs');
 const { Server } = require('../dist/Server');
 Server.installProductionPathResolver();
 const { PluginManager } = require('../dist/plugins/PluginManager');
@@ -80,7 +81,7 @@ function fakePlayer(x = 1519, y = 3732, coins = 100) {
     }),
     coins: () => money,
   };
-  return player;
+  return freeToAct(player);
 }
 
 const station = (key) => Common.data.stations.find((s) => s.key === key);

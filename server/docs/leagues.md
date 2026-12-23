@@ -1549,7 +1549,8 @@ Tier 1 counts once the character chose its first relic.
   The Wiki and the recordings give no rate. 80% (Ava's assembler's) is the project owner's decision; Ava's accumulator's 72% was the
   alternative. Neither is sourced: `dizanas-quiver:ava-recovery`.
 - **Loot keys and Wilderness deaths** (Raging Echoes and Demonic Pacts, always): loot keys are disabled
-  (`loot-keys:disabled`), and a PvP death in the Wilderness is treated as a PvM one (Wiki Areas/Wilderness):
+  (`loot-keys:disabled`), and a PvP death in the Wilderness, or one that counts as such within 30 seconds of leaving it
+  ([items kept on death](../../docs/items-kept-on-death.md#leaving-the-wilderness)), is treated as a PvM one (Wiki Areas/Wilderness):
   the core asks `player-death:treat-as-pvm` before any item rule and, when answered, drops the killer, so kept items,
   Ironman loot, broken items and components all take the PvM branch and the lost items go to a gravestone; the league
   answers `gravestones:grave-location` for that death with the tile the player respawns on (`league:respawn-tile`: the

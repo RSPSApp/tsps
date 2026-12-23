@@ -14,7 +14,6 @@ const { Player } = require("../dist/game/entity/impl/player/Player");
 const { PlayerSession } = require("../dist/net/PlayerSession");
 const { ClientConnection } = require("../dist/net/NetworkBuilder");
 const { MapObjects } = require("../dist/game/entity/impl/object/MapObjects");
-const Doors = require("../plugins/areas/strongholdofsecurity/Doors.StrongholdOfSecurity");
 const Data = require("../plugins/areas/strongholdofsecurity/Data.StrongholdOfSecurity");
 
 const DRAG = 4282;
@@ -91,7 +90,6 @@ const click = (f, door) => f.c.dispatch([{ type: "object_option", id: door.id, x
 
 function place(f, x, y) {
   f.p.setLocation(new core.Location(x, y, 0));
-  f.p.setAttribute(Doors.LAST_ANSWERED_ATTRIBUTE, null);
   f.drags.length = 0;
   ticks(f, 2);
 }
@@ -131,6 +129,7 @@ const partnerSide = (door, doors) => [1, -1].find((sign) => doors.some((other) =
 
 for (let index = 0; index < FLOORS.length; index++) {
   test(`${Data.FLOORS[index].door}: every door, from both sides and from in front of the leaf beside it, lets the player through to behind it`, async (t) => {
+    t.mock.method(Math, "random", () => 0.5); // every way out asks
     const f = actor(t);
     const doors = doorsOf(index);
     assert.equal(doors.length, FLOORS[index].doors);
@@ -215,4 +214,49 @@ test("a player moved elsewhere while the door opens stays there", async (t) => {
   ticks(f, 3);
   assert.equal(at(f), "3222,3218");
   assert.equal(f.p.getMovementQueue().isMovementBlocked(), false);
+});
+
+/** Clicks floor 3's first way out of a gap `times` times, from inside it, and counts the questions. */
+async function questions(f, times) {
+  doorsOf(2);
+  let count = 0;
+  for (let i = 0; i < times; i++) {
+    place(f, 2132, 5259);
+    await click(f, { id: 23653, x: 2132, y: 5260 });
+    tick(f);
+    if (asked(f)) {
+      count++;
+      await answer(f);
+    }
+    ticks(f, 2);
+    assert.equal(at(f), "2132,5260");
+    ticks(f, 1);
+  }
+  return count;
+}
+
+test("each way out rolls again: below three in ten passes freely, the rest asks", async (t) => {
+  let roll = 0.29;
+  t.mock.method(Math, "random", () => roll);
+  const f = actor(t);
+  assert.equal(await questions(f, 2), 0);
+  roll = 0.3;
+  assert.equal(await questions(f, 2), 2, "the door just answered asks again");
+});
+
+test("as recorded, a league or Grid Master character is never asked", async (t) => {
+  t.mock.method(Math, "random", () => 0.99);
+  const league = actor(t);
+  league.p.setProfile("league");
+  league.p.setAttribute("league:type", 5);
+  league.p.setAttribute("league:areas", [1]); // Misthalin
+  assert.equal(await questions(league, 2), 0, "league");
+  const f = actor(t);
+  assert.equal(await questions(f, 1), 1, "an ordinary character");
+  const emit = PM.emitCustomEvent.bind(PM);
+  t.mock.method(PM, "emitCustomEvent", (name, event) => {
+    emit(name, event);
+    if (name === "gridmaster:is-playing" && event.player === f.p) event.playing = true;
+  });
+  assert.equal(await questions(f, 2), 0, "Grid Master");
 });

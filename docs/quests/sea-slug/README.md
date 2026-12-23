@@ -60,8 +60,15 @@ the kick and both cutscenes now play as the capture does
 - **The ladder** up with the lit torch (303): "The fishermen seem afraid of your torch." on arrival.
 - **The kick** (334-340): "You kick the loose panel." with seq 4804 and sound 3024, "The wood is
   rotten and crumbles away..." three ticks later, "leaving an opening..." three after that.
+  Walked up to, the kick comes two ticks after the last step (rsprox.com 86c02ac8957541919d5ae5831030ae45 t1089-1091,
+  342140e743014fd5a3a74fe34409a832 t5202-5204 and three more), also when the click comes only once the player is there
+  (82ae8a2e56814a0a9da1d437506f487b: last step t762, click and facing t763, kick t764). After a tick of standing still
+  the facing and the kick share a tick (961aabd82f464a089db149b78f3ab163 t2186-2187).
 - **Kennith** after the wall: each line once (348-353); at stage 10 Talk-to is the game message
   "He doesn't seem interested in talking." (357).
+- **The crane's first ticks**: from its controls' own tile, 2772,3291, the screen fades the tick after the click
+  (rsprox.com 82ae8a2e56814a0a9da1d437506f487b t805-806, dc66ff420374457db30ec0894ac9cf87 t14244-14245); from beside it
+  the player steps there first, and it fades the tick after (ae23b865e17a4b718e37223966290dda t1101-1103).
 - **The crane** works from its controls on the north side: from 2769,3287 (west of it) it is "I need
   to get closer to use that." (365); from 2771,3291 (375) the player steps to 2772,3291, the screen
   fades (378), and at +3 a held box "Kennith scrambles through the broken wall..." over a copy of the

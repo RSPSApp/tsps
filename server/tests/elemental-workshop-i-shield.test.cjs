@@ -1,5 +1,5 @@
 // Run after `yarn build`: node --test tests/elemental-workshop-i-shield.test.cjs
-// The workshop's workbench (Elemental Workshop I's shield, II's claw and mind helmet) and the shield's completion scroll with real
+// The workshop's workbench (Elemental Workshop I's shield, II's claw and mind helmet) and both quests' completion scrolls with real
 // packets, against public rsprox.com recordings.
 const assert = require("node:assert/strict");
 const { test, before, after } = require("node:test");
@@ -32,11 +32,8 @@ after(h.stop);
 
 const smith = (t, at) => h.actor(t, at, { stage: READY, items: [[I.HAMMER], [I.SLASHED_BOOK], [I.ELEMENTAL_METAL]] });
 const use = (f) => h.use(f, I.ELEMENTAL_METAL, ...BENCH);
-const on = (f, tick) => f.seen.filter(([at, line]) => at === tick && SHOWN.test(line)).map(([, line]) => line);
-
-// 6e2a6d89 t891-896, f1b34443 t1384-1389, c6dc7c40 t2217-2222, 6b75afd3 t13673-13678.
-test("walking up: the hammering starts two ticks after the last step, the shield and the scroll come three ticks later", async (t) => {
-  const f = smith(t, ABOVE);
+/** What the client is sent for the scroll's model: [tick, item, zoom] and [tick, x, y]. */
+const watchScroll = (f) => {
   const session = f.p.getSession();
   const send = session.sendClientPacket.bind(session);
   const model = [];
@@ -46,6 +43,14 @@ test("walking up: the hammering starts two ticks after the last step, the shield
     }
     return send(frame);
   };
+  return model;
+};
+const on = (f, tick) => f.seen.filter(([at, line]) => at === tick && SHOWN.test(line)).map(([, line]) => line);
+
+// 6e2a6d89 t891-896, f1b34443 t1384-1389, c6dc7c40 t2217-2222, 6b75afd3 t13673-13678.
+test("walking up: the hammering starts two ticks after the last step, the shield and the scroll come three ticks later", async (t) => {
+  const f = smith(t, ABOVE);
+  const model = watchScroll(f);
   await use(f);
   const struck = h.until(f, "anim 896");
   assert.equal(struck - f.seen.findLast(([, line]) => line.startsWith("at "))[0], 2);
@@ -96,10 +101,11 @@ const watchMenus = (f) => {
 const lastStep = (f) => f.seen.findLast(([, line]) => line.startsWith("at "))[0];
 
 // a1475de8 t1396-1401: last step, hammering two ticks later, helmet three after that. f0b763e5 t1668-1672: standing since t1666,
-// hammering on the click's tick, helmet four ticks later.
+// hammering on the click's tick, helmet four ticks later. Both scrolls show it at zoom 400 and 78,128 on the helmet's tick.
 for (const [name, from, ticks] of [["walked up", ABOVE, 3], ["already there", BESIDE, 4]]) {
-  test(`the mind helmet, ${name}: it comes ${ticks} ticks after the hammering starts`, async (t) => {
+  test(`the mind helmet, ${name}: it and the scroll come ${ticks} ticks after the hammering starts`, async (t) => {
     const f = smithTwo(t, from, MIND_BAR_MADE, [[I.PRIMED_MIND_BAR], [I.BEATEN_BOOK]]);
+    const model = watchScroll(f);
     const clicked = f.clock;
     await h.use(f, I.PRIMED_MIND_BAR, ...BENCH);
     const struck = h.until(f, "anim 896");
@@ -109,6 +115,7 @@ for (const [name, from, ticks] of [["walked up", ABOVE, 3], ["already there", BE
     h.tick(f);
     assert.equal(h.count(f, I.MIND_HELMET), 1);
     assert.equal(on(f, struck + ticks)[0], HELMET);
+    assert.deepEqual(model, [[struck + ticks, I.MIND_HELMET, 400], [struck + ticks, 78, 128]]);
   });
 }
 

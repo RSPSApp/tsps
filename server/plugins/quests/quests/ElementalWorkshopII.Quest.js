@@ -1671,6 +1671,9 @@ module.exports = function registerElementalWorkshopIIQuest(api) {
       { skillId: Skill.SMITHING.getIndex(), amount: 7500, label: "Smithing" },
     ],
     scrollItemId: I.MIND_HELMET,
+    // rsprox.com a1475de8 t1401, f0b763e5 t1672 (docs/quests/elemental-workshop-ii/README.md).
+    scrollItemZoom: 400,
+    scrollItemPosition: [78, 128],
     otherRewards: ["Ability to make Mind", "Equipment"],
     buildJournal,
     onReward: grantReward,

@@ -121,3 +121,16 @@ test("a bot leaving the world gives plugins the leaving and disconnect signals, 
   World.deregister(bot);
   assert.deepEqual(seen, ["leaving", "disconnect"]);
 });
+
+test("a bot leaving with a kill's rewards due waits for them, as a player does", (t) => {
+  const { TaskManager } = require("../dist/game/task/TaskManager");
+  let owed = true;
+  t.mock.method(TaskManager, "owesRewards", () => owed);
+  for (const bot of [true, false]) {
+    owed = true;
+    const player = actor("Leaver", bot);
+    assert.equal(player.readyToLeaveWorld(), false, `bot ${bot}: rewards due`);
+    owed = false;
+    assert.equal(player.readyToLeaveWorld(), true, `bot ${bot}: settled`);
+  }
+});

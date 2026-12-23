@@ -323,7 +323,7 @@ function torfinnTrip(event) {
   if (!player || pageById.get(npcId) !== "Torfinn" || String(event.text ?? "") !== TORFINN_YES) return;
   if (!questComplete(player) || !questDone(player, "dragon_slayer_ii")) return;
   const route = player.getLocation().getX() < UNGAEL_MAX_X ? "ungael-back" : "ungael";
-  event.after = () => api.emitCustomEvent("ferries:travel", { player, route });
+  event.after = () => api.emitCustomEvent("ferries:travel", { player, npc: event.npc, route });
 }
 
 /**

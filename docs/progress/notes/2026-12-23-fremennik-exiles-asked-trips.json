@@ -1,0 +1,9 @@
+{
+  "item": "Quests/The Fremennik Exiles",
+  "note": "2026-12-23, branch fix/bentley-seal-and-quest-trips: the last click of Jarvald's, the Sailor's and Haskell's trips, asked for in a talk, is one on their travel option, as it is for the other ferrymen; so is Torfinn's after Dragon Slayer II. Verified by server/tests/quest-ferry-talks.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/TheFremennikExiles.Quest.js",
+    "server/plugins/quests/fremenniktrials/Townsfolk.FremennikTrials.js",
+    "server/tests/quest-ferry-talks.test.cjs"
+  ]
+}

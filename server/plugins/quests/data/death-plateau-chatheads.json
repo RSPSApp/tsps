@@ -49,7 +49,13 @@
     "OK thanks but I think I'd better check the path. I don't want to send the Imperial Guards to their death!": 589,
     "I think this is far enough, I can see Death Plateau and it looks like the trolls haven't found the path. I'd better go and tell Denulth.": 590,
     "Yes! There is a path that runs from a Sherpa's hut around the back of Death Plateau. The trolls haven't found it yet. The Sherpa made a map I can give you.": 569,
-    "Yes! The door is open and here is the combination.": 588
+    "Yes! The door is open and here is the combination.": 588,
+    "What is this castle?": 588,
+    "Wow!": 571,
+    "Where is the prince?": 588,
+    "Does this noble quest have a name?": 588,
+    "I'll give it a miss!": 614,
+    "I thought the White Knights controlled Asgarnia?": 575
   },
   "Denulth": {
     "Hello citizen, how can I help?": 567,
@@ -75,13 +81,22 @@
     "Have you managed to open the equipment room?": 588,
     "Well done citizen! We will reward you by training you in attack!": 568,
     "I shall present you with some steel fighting claws. In addition I shall show you the knowledge of creating the fighting claws for yourself.": 569,
-    "You are now an honorary member of the Imperial Guard!": 568
+    "You are now an honorary member of the Imperial Guard!": 568,
+    "You are right citizen. The White Knights have taken advantage of the old and weak king, they control most of Asgarnia, including Falador. However they do not control Burthorpe!": 613,
+    "We are the prince's elite troops! We keep Burthorpe secure!": 615,
+    "The White Knights have overlooked us, until now! They are pouring money into their war against the Black Knights, they are looking for an excuse to stop our funding and I'm afraid they may have found it!": 613,
+    "If we can not destroy the troll camp on Death Plateau then the Imperial Guard will be disbanded and Burthorpe will come under control of the White Knights. We can not let this happen!": 617
   },
   "Eohric": {
     "Hi, can I help?": 567,
     "There was only one guard on last night. Harold. He's a nice lad, if a little dim.": 589,
     "Harold is staying at the Toad and Chicken.": 588,
-    "Hmm. Harold has got in trouble a few times over his drinking and gambling. Perhaps he'd open up after a drink?": 590
+    "Hmm. Harold has got in trouble a few times over his drinking and gambling. Perhaps he'd open up after a drink?": 590,
+    "Welcome to Burthorpe Castle! Home to his Royal Highness the Prince of Burthorpe, Heir to the Throne of Asgarnia!": 590,
+    "Anything else I can help you with?": 588,
+    "We do not disclose his majesty's business.": 588,
+    "Yes actually I do, we need another servant.": 588,
+    "Yes, it's the... er... Empty the Cesspit Quest!": 592
   },
   "Harold": {
     "Come in!": 588,
@@ -116,7 +131,8 @@
     "Let me see...": 575,
     "I've only been up Death Plateau once to complain about the noise but those pesky trolls started throwing rocks at me!": 590,
     "Before the trolls came there used to be a nettlesome Sherpa that took humans exploring or something equally stupid. Perhaps he'd know another way.": 590,
-    "I don't know but it can't be far as he used to be around all the time!": 615
+    "I don't know but it can't be far as he used to be around all the time!": 615,
+    "Have you got rid of those pesky trolls yet?": 588
   },
   "Tenzing": {
     "No milk today! Thank you!": 614,

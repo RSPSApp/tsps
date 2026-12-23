@@ -1,7 +1,7 @@
 // Run after `yarn build`: node --test tests/death-plateau-chat-heads.test.cjs
 //
-// The chat heads of Death Plateau, as five public rsprox.com recordings on normal worlds show them
-// (docs/quests/death-plateau/README.md). Ticks are 617bcca175814499a883d0959ff2959c's. Real packets, every plugin,
+// The chat heads of Death Plateau, as five public rsprox.com recordings and two of rsprox.net's (3252 and 3250), all on normal
+// worlds, show them (docs/quests/death-plateau/README.md). Ticks are 617bcca175814499a883d0959ff2959c's unless noted. Real packets, every plugin,
 // the real transcripts; what is read is the animation each chat head is sent.
 const assert = require("node:assert/strict");
 const { before, after, test } = require("node:test");
@@ -10,6 +10,8 @@ const h = require("./quest-capture-harness.cjs");
 const NPC_HEAD = (231 << 16) | 2;
 const PLAYER_HEAD = (217 << 16) | 2;
 const DEFAULT_HEAD = 589;
+/** WIDGET_SET_ANIMATION (ServerPackets.ts): the component, then the animation. */
+const SET_ANIMATION = 114;
 /** What the shared head table gives the player for "Hello!". */
 const SHARED_HELLO = 588;
 const DICE = 99;
@@ -45,10 +47,13 @@ after(h.teardown);
 
 function actor(t, stage, items, at) {
   const f = h.actor(t, { stage, items: items.map((name) => h.core.ItemIdentifiers[name]), at, done: [] });
-  const sender = f.player.getPacketSender();
-  const animate = sender.sendInterfaceAnimation.bind(sender);
+  const session = f.player.getSession();
+  const send = session.sendClientPacket.bind(session);
   f.heads = {};
-  sender.sendInterfaceAnimation = (uid, animation) => { f.heads[uid] = animation; return animate(uid, animation); };
+  session.sendClientPacket = (frame) => {
+    if (frame[0] === SET_ANIMATION) f.heads[frame.readInt32BE(1)] = frame.readUInt16BE(5);
+    return send(frame);
+  };
   return f;
 }
 function meet(t, npcId, [x, y, z], stage, items = []) {
@@ -85,6 +90,45 @@ for (const [name, npcId, at, stage, items, picks, expected] of TALKS) {
   });
 }
 
+// rsprox.net 3252 ticks 4483-4486, 4582-4584 and 4625-4629, as the maintainers read them.
+for (const [pick, expected] of [
+  ["What is this castle?", [[588, "What is this castle?"], [590, "Welcome to Burthorpe Castle! Home to his Royal Highness the Prince of Burthorpe, Heir to the Throne of Asgarnia!"],
+    [571, "Wow!"], [588, "Anything else I can help you with?"]]],
+  ["Where is the prince?", [[588, "Where is the prince?"], [588, "We do not disclose his majesty's business."], [588, "Anything else I can help you with?"]]],
+  ["Do you have any quests for me?", [[588, "Do you have any quests for me?"], [588, "Yes actually I do, we need another servant."], [588, "Does this noble quest have a name?"],
+    [592, "Yes, it's the... er... Empty the Cesspit Quest!"], [614, "I'll give it a miss!"], [588, "Anything else I can help you with?"]]],
+]) {
+  test(`Eohric once the equipment room is open, "${pick}": every line has its recorded head`, async (t) => {
+    const { f, npc } = meet(t, "EOHRIC", EOHRIC, 65);
+    const seen = await heads(f, () => h.talk(f, npc), [pick]);
+    assert.deepEqual(seen, [[567, "Hi!"], [567, "Hi, can I help?"], ...expected]);
+  });
+}
+
+// rsprox.net 3252 tick 5393, as the maintainers read it. The other lines of the talk are not in what they read.
+for (const stage of [40, 70]) {
+  test(`Saba outside his first talk, at stage ${stage}: his question has its recorded head`, async (t) => {
+    const { f, npc } = meet(t, "SABA", SABA, stage);
+    const seen = await heads(f, () => h.talk(f, npc));
+    assert.deepEqual([seen.length, seen[1]], [4, [588, "Have you got rid of those pesky trolls yet?"]], JSON.stringify(seen));
+  });
+}
+
+// rsprox.net 3250 ticks 11772-11776, as the maintainers read them.
+for (const stage of [10, 65]) {
+  test(`Denulth on the White Knights, at stage ${stage}: every line has its recorded head`, async (t) => {
+    const { f, npc } = meet(t, "DENULTH", DENULTH, stage);
+    const seen = await heads(f, () => h.talk(f, npc), ["I thought the White Knights controlled Asgarnia?"]);
+    assert.deepEqual(seen.slice(2, 7), [
+      [575, "I thought the White Knights controlled Asgarnia?"],
+      [613, "You are right citizen. The White Knights have taken advantage of the old and weak king, they control most of Asgarnia, including Falador. However they do not control Burthorpe!"],
+      [615, "We are the prince's elite troops! We keep Burthorpe secure!"],
+      [613, "The White Knights have overlooked us, until now! They are pouring money into their war against the Black Knights, they are looking for an excuse to stop our funding and I'm afraid they may have found it!"],
+      [617, "If we can not destroy the troll camp on Death Plateau then the Imperial Guard will be disbanded and Burthorpe will come under control of the White Knights. We can not let this happen!"],
+    ], JSON.stringify(seen));
+  });
+}
+
 test("Harold behind his door says \"Come in!\" with 588 (t2354)", async (t) => {
   const f = actor(t, 20, [], [2907, 3543, 1]);
   const seen = await heads(f, () => h.clickObject(f, h.core.ObjectIdentifiers.DOOR_115, [2906, 3543]));
@@ -97,7 +141,7 @@ test("Tenzing behind his door, after Saba (t2882-2886)", async (t) => {
   assert.deepEqual(animations(seen), [614, 588, 588], JSON.stringify(seen));
 });
 
-// The three of Harold's four remarks that the recordings show; "*hic*" has no public recording and keeps the default.
+// The three of Harold's four remarks that the recordings show; "*hic*" is in none of them and keeps the default.
 for (const [random, remark] of [[0, "Shixteen! How am I shupposhed to beat that!"], [0.3, "I didn't know you could ushe four dishe. Oh well."],
   [0.99, "I sheemed to have rolled a one."]]) {
   test(`the drunk gamble and the IOU, t2571-2650: "${remark}"`, async (t) => {
@@ -137,7 +181,7 @@ test("the player's line on the secret path has 590 (t3522)", async (t) => {
   assert.deepEqual(animations(seen), [590], JSON.stringify(seen));
 });
 
-test("lines no public recording shows keep the default heads", async (t) => {
+test("lines none of the recordings shows keep the default heads", async (t) => {
   const { f, npc } = meet(t, "EOHRIC", EOHRIC, 40);
   const seen = await heads(f, () => h.talk(f, npc));
   // "Hi!" and "Hi, can I help?" are recorded lines in a talk that is not (inferred); the rest are not recorded.

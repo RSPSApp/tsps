@@ -984,8 +984,8 @@ module.exports = function registerDeathPlateauQuest(api) {
   }
 
   /**
-   * Live's chat animation for the line, by speaker and words: five rsprox.com recordings
-   * (docs/quests/death-plateau/README.md), which agree on every line they share. A line repeated in a talk none of
+   * Live's chat animation for the line, by speaker and words: five rsprox.com recordings, which agree on every line
+   * they share, and two of rsprox.net's (docs/quests/death-plateau/README.md). A line repeated in a talk none of
    * them shows gets the same one there (inferred). Only on this quest's page: Denulth, Tenzing and Dunstan speak on
    * others too.
    */

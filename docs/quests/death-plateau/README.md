@@ -53,10 +53,15 @@ ticks below are 1001800's. Where these differ from the Wiki transcript, the Wiki
   messagebox 229. Live sends the line to chat together with the box (gamemessage plus mesbox). "Harold has given
   you some of your winnings!" is the box alone (tick 24394). The Wiki's {{mes}} twin after each {{tbox}} is
   therefore not sent a second time.
-- **Chat heads.** 135 lines carry the animation live sends with them (`plugins/quests/data/death-plateau-chatheads.json`).
-  Five rsprox.com recordings, revisions 241 to 243, agree on every one. A recorded line repeated in a talk none of
-  them shows has its recorded head there too (inferred); other lines keep the default. Live also holds varbit `busy`
-  (12393) during these talks, which is not sent. The talks' ticks:
+- **Chat heads.** 151 lines carry the animation live sends with them (`plugins/quests/data/death-plateau-chatheads.json`).
+  135 are in five rsprox.com recordings, revisions 241 to 243, which agree on every one. The other sixteen rest on the
+  maintainers' reading of two rsprox.net recordings, 3252 and 3250 (revision 233, a normal world, made after the
+  quest). A recorded line repeated in a talk none of the seven shows has its recorded head there too (inferred); other
+  lines are not in these recordings and are as before, nearly all with the default. Live also holds varbit `busy` (12393)
+  during the talks of the five, which is not sent. The talks' ticks:
+  - rsprox.net 3252: 4483-4486, 4582-4584, 4625-4629 (Eohric's castle menu once the equipment room is open), 5393
+    (Saba outside his first talk).
+  - rsprox.net 3250: 11772-11776 (Denulth on the White Knights).
   - 3fcb0403010546d3b54fd899e04a13cc: 2175-2270, 2309-2336, 2387-2414, 2477-2498, 2549-2617, 2645-2687, 2709-2752,
     2931-2999, 3070-3171, 3244-3305, 3345-3412, 3465-3504, 3591-3594, 3617-3655, 3741, 3788-3860.
   - 8fd9be94da2142159ab9018bb7c331c7: 23765-23778, 23831, 23861-23931, 23993-24021, 24072-24101, 24160-24180,

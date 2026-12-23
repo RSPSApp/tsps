@@ -1,0 +1,5 @@
+{
+  "item": "Quests/Troll Stronghold",
+  "note": "2026-12-22, branch fix/troll-stronghold-start-rsprox-parity: the quest starts (varp 317 = 10) with the player's \"I'll get Godric back!\" and prints live's start message, which main left out (rsprox.com ddea51bff7a64971af5b0ad9cd810bb4 t323, eccb0e8991794333b2b680e655c7bfc1 t277, 13e499ba511e42998cd4ae7c54da083c t7200, 6246aaf50a0b49e09046af97d38ae021 t21742). 15 Agility is no longer required to start: the Wiki's Troll Stronghold page says so, and the transcript's warning comes instead, for this quest's start only, in the box and place Rag and Bone Man II has it (rsprox.com 2f5a28894bd54e37a3d1778795f5e321 t1630, 2b82125644cd40f6a8c1c3f1f4a25beb t1794). Existing task statuses are unchanged.",
+  "implementedIn": ["server/tests/troll-stronghold-start.test.cjs"]
+}

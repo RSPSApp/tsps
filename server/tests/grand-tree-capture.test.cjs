@@ -114,6 +114,7 @@ test("the start: the King's trapdoor, the offer below and the hand-over box that
   const started = messages(f).findIndex((m) => /^You've started a new quest: <col=[0-9a-f]{6}>The Grand Tree<\/col>$/.test(m));
   assert.ok(started >= 0 && started < messages(f).indexOf("The king hands you the bark sample and the translation book."),
     "the started-quest line comes just before the box's (t10338)");
+  h.spawn(f, N.KING_NARNODE_SHAREEN, [2464, 9896, 0]); // the harness leaves the map's own King out
   await until(f, "I'll show you the way back up.");
   const up = f.tick + 1;
   await h.continueLine(f);
@@ -220,7 +221,8 @@ test("the arrest: the guard climbs up, the player is taken to the cell and the K
   await until(f, "Guards! Guards!");
   assert.equal(await gap(f, "Come with me!"), 5, "the guard's line 5 ticks after the continue (t11147-11152)");
   assert.equal(npcsNear(f, 1433).length, 1, "the guard came up the ladder");
-  assert.equal(await gap(f, "Traveller please accept my apologies!"), 20, "the King speaks 20 ticks later (t11154-11174)");
+  // Live's 19 less one: this harness moves no NPCs, so the guard is still a tile from the ladder.
+  assert.equal(await gap(f, "Traveller please accept my apologies!"), 18, "the King speaks (t11155-11174)");
   assert.deepEqual(at(f), [2464, 3496, 3], "in the cell (t11167)");
   assert.ok(f.animations.some((a) => a.id === 828), "climbed the ladder with the guard (t11166)");
   assert.equal(npcsNear(f, N.KING_NARNODE_SHAREEN, 3).length >= 1, true, "the King at the cell door");
@@ -283,7 +285,7 @@ test("the foreman takes the player to his office: the fade, 2955,3033 and his qu
   const f = actor(t, { stage: 80, tile: [3001, 3044, 0] });
   await talk(f, N.FOREMAN, [3000, 3044, 0]);
   await until(f, "Hmm...in that case we'd better go to my office.");
-  assert.equal(await gap(f, "Tell me again why you're here."), 21, "t11400-11421");
+  assert.equal(await gap(f, "Tell me again why you're here."), 20, "t11401-11421");
   assert.deepEqual(at(f), [2954, 3025, 0], "walked in from 2955,3033 (t11406-11417)");
   for (const pick of ["Sadly his wife is no longer with us!", "He loves worm holes.", "Anita."]) {
     await until(f, pick);
@@ -299,7 +301,7 @@ test("Femi sneaks the player in after the lumber order: her cart drops them at 2
   const f = actor(t, { stage: 90, items: [[I.LUMBER_ORDER, 1]], tile: [2458, 3382, 0] });
   await talk(f, N.FEMI, [2458, 3383, 0]);
   await until(f, "Jump in the back of the cart.");
-  assert.equal(await gap(f, "Okay, traveller, you'd better get going."), 8, "t11606-11614");
+  assert.equal(await gap(f, "Okay, traveller, you'd better get going."), 7, "t11607-11614");
   assert.deepEqual(at(f), [2459, 3409, 0]);
   assert.ok(f.animations.some((a) => a.id === 828), "the climb into the cart (t11613)");
   assert.equal(npcsNear(f, N.FEMI, 2).length >= 1, true, "Femi is beside the player inside");

@@ -191,8 +191,7 @@ function deathRecolour(item) {
 /** Items Kept on Death rev15403330: an unprotected PvP recolour drops its base, destroying the dye. */
 function loseRecolourOnPvpDeath(event) {
   const entry = deathRecolour(event.item);
-  if (!entry || event.kept || event.shouldDropItems !== true || !event.killer
-    || event.killer === event.player || event.killer.isPlayer?.() !== true) return;
+  if (!entry || event.kept || event.shouldDropItems !== true || !core.PlayerDeathTask.costsAsPvp(event.player, event.killer)) return;
   // PlayerDeath already selected dangerous loss and captured the killer before its animation.
   // Do not requalify current tiles: that killer may have left the area while the victim was dying.
   // Keep the same item/count/metadata. Generic death routing retains loot ownership, keys and mode policy.

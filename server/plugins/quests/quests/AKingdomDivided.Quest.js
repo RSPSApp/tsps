@@ -108,6 +108,7 @@ module.exports = function registerAKingdomDividedQuest(api) {
     ActionDialogue,
   } = api.core;
   const { registerQuest, refreshQuestList, startTranscript } = require("../QuestRuntime");
+  const { talkMaySetOff } = require("../../world/LastClick");
   const SCENE_EXIT_ATTRIBUTE = "quest.a_kingdom_divided.judge-exit";
   const Scenes = require("../QuestScenes").createQuestScenes(api, { recoveryAttribute: SCENE_EXIT_ATTRIBUTE });
 
@@ -1282,6 +1283,7 @@ module.exports = function registerAKingdomDividedQuest(api) {
       return;
     }
     if (FULLORE_STORY_IDS.has(npcId) && option === "Let's get going." && stage < STAGE_HOUSE) {
+      if (!talkMaySetOff(event)) return;
       player.moveTo(new Location(HUGHES_HOUSE_TILE.x, HUGHES_HOUSE_TILE.y, HUGHES_HOUSE_TILE.z));
       quest.setStage(player, STAGE_HOUSE);
       player.sendMessage("Commander Fullore leads you to Councillor Hughes' house.");
@@ -2376,12 +2378,12 @@ module.exports = function registerAKingdomDividedQuest(api) {
     if (!pair.includes(VOLCANIC_SULPHUR_ITEM_ID)) return;
     const potionId = pair.find((id) => DEFENCE_POTION_IDS.includes(id));
     if (potionId === undefined) return;
+    event.handled = true;
     const doses = DEFENCE_POTION_IDS.indexOf(potionId); // 0 = (4) ... 3 = (1)
     if (doses > 1) {
       player.sendMessage("The potion needs at least 3 doses.");
       return;
     }
-    event.handled = true;
     take(player, VOLCANIC_SULPHUR_ITEM_ID, 1);
     take(player, potionId, 1);
     give(player, SULPHUR_POTION_ITEM_ID, 1, "You mix the volcanic sulphur into the defence potion.");

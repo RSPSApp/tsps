@@ -799,6 +799,7 @@ module.exports = {
     require("./wilderness/DemonicRuins.Wilderness")(api);
     require("./wilderness/EscapeDeath.Wilderness")(api);
     require("./wilderness/SupplyPickups.Wilderness")(api, underPickupRule);
+    require("./wilderness/TradeAfterCombat.Wilderness")(api, () => api.core.WorldDefinition.hasGlobalWorldTag("pvp"));
     pluginApi = api;
     const levelDifference = api.getPluginConfig(PVP_WORLD_LEVEL_DIFFERENCE_CONFIG, PVP_WORLD_ATTACK_RANGE);
     unlevelledPvpRange = Number.isInteger(levelDifference) && levelDifference >= 0 ? levelDifference : PVP_WORLD_ATTACK_RANGE;

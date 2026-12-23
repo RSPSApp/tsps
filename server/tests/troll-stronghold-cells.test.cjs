@@ -4,7 +4,6 @@
 // (docs/quests/troll-stronghold/README.md). Godric: ddea51bff7a64971af5b0ad9cd810bb4 t1191, eccb0e8991794333b2b680e655c7bfc1
 // t1301, 13e499ba511e42998cd4ae7c54da083c t8196, 6246aaf50a0b49e09046af97d38ae021 t22878; Eadgar: t1090, t1196, t8203, t22885.
 // Real packets, every plugin; the player and NPC views and loc packets are the ones the session is given to send.
-// The thanks' chat head plays animation 589 here and 567 at all eight of those ticks: the quest's chat-heads branch has it.
 const assert = require("node:assert/strict");
 const { test, before, after } = require("node:test");
 const h = require("./quest-capture-harness.cjs");

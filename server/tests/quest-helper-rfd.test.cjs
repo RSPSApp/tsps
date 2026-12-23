@@ -12,13 +12,13 @@ const core={ItemIdentifiers:identifiers('ItemIdentifiers'),NpcIdentifiers:identi
 const I=core.ItemIdentifiers,N=core.NpcIdentifiers,O=core.ObjectIdentifiers;
 const V=['START','DWARF','WARTFACE_AND_BENTNOZE','PIRATE_PETE','LUMBRIDGE_GUIDE','EVIL_DAVE','SKRACH_UGLOGWEE','SIR_AMIK_VARZE','MONKEY_AMBASSADOR','FINALE'];
 const bits=[1,2,4,8,16,32,64,128];
-function fixture({stage=4,flags=0,attrs={},inventory={},equipment={},levels={},incomplete=[],location=[3235,3219,0],snapshot={}}={}){
+function fixture({stage=4,flags=0,attrs={},inventory={},equipment={},levels={},incomplete=[],quests={},location=[3235,3219,0],snapshot={}}={}){
  const reads=[];const values={'quest.recipe_for_disaster.stage':stage,'quest.points':200,'recipe-for-disaster:rescues':flags,...Object.fromEntries(Object.entries(attrs).map(([k,v])=>[k.includes(':')||k.startsWith('quest.')?k:`recipe-for-disaster:${k}`,v]))};
  const itemList=record=>Object.entries(record).map(([key,quantity])=>({getId:()=>Number(key)||I[key],getAmount:()=>quantity}));
  const inv={getAmount:id=>itemList(inventory).filter(i=>i.getId()===id).reduce((n,i)=>n+i.getAmount(),0),getItems:()=>itemList(inventory),getFreeSlots:()=>28-itemList(inventory).length};
  const eq={getItems:()=>itemList(equipment),get:slot=>equipment[slot]?{getId:()=>I[equipment[slot]]??equipment[slot]}:null};
  const player={getAttribute:key=>{reads.push(key);return values[key];},getInventory:()=>inv,getEquipment:()=>eq,getLocation:()=>({getX:()=>location[0],getY:()=>location[1],getZ:()=>location[2]}),getSkillManager:()=>({getCurrentLevel:s=>levels[s]??99}),getWeight:()=>0};
- const getQuests=()=>[{key:'recipe_for_disaster',getStage:()=>stage,isComplete:()=>stage>=5,isStarted:()=>stage>0},...new Set(['cooks_assistant','fishing_contest','goblin_diplomacy','big_chompy_bird_hunting','biohazard','demon_slayer','murder_mystery','nature_spirit','witchs_house','gertrudes_cat','shadow_of_the_storm','monkey_madness_i','desert_treasure_i','horror_from_the_deep','family_crest','heroes_quest','lost_city','merlins_crystal','shield_of_arrav','dragon_slayer_i','shilo_village','jungle_potion','druidic_ritual','underground_pass','plague_city','waterfall_quest','legends_quest'])].map(q=>typeof q==='string'?{key:q,isComplete:()=>!incomplete.includes(q),getStage:()=>incomplete.includes(q)?0:10}:q);
+ const getQuests=()=>[{key:'recipe_for_disaster',getStage:()=>stage,isComplete:()=>stage>=5,isStarted:()=>stage>0},...new Set(['cooks_assistant','fishing_contest','goblin_diplomacy','big_chompy_bird_hunting','biohazard','demon_slayer','murder_mystery','nature_spirit','witchs_house','gertrudes_cat','shadow_of_the_storm','monkey_madness_i','desert_treasure_i','horror_from_the_deep','family_crest','heroes_quest','lost_city','merlins_crystal','shield_of_arrav','dragon_slayer_i','shilo_village','jungle_potion','druidic_ritual','underground_pass','plague_city','waterfall_quest','legends_quest'])].map(q=>typeof q==='string'?{key:q,isComplete:()=>!incomplete.includes(q),isStarted:()=>!incomplete.includes(q),getStage:()=>incomplete.includes(q)?0:10}:q).map(q=>quests[q.key]?{...q,...quests[q.key]}:q);
  const request={protocol:1,session:'rfd-fixture',sequence:1,questKey:'recipe_for_disaster',snapshot,events:[]};
  const render=createRfdRenderer({core,getQuests});
  return {reads,player,request,run:variant=>render({...request,helperVariant:`RECIPE_FOR_DISASTER_${variant}`},player)};
@@ -111,6 +111,13 @@ test('Skrach covers all persisted boat bits and inventory-driven hunting/cooking
 test('Amik reads its actual Aris unlock and every server brulee recipe intermediate',()=>{
  assert.match(step({},'SIR_AMIK_VARZE').id,/amik-aris/);
  for(const[item,id]of[['MILKY_MIXTURE','amik-cornflour'],['CORNFLOUR_MIXTURE','amik-vanilla'],['BRULEE','amik-egg'],['BRULEE_2','amik-cinnamon'],['BRULEE_3','amik-token'],['DRAGON_TOKEN','amik-milk']])assert.equal(step({attrs:{'amik-state':1},inventory:{[item]:1}},'SIR_AMIK_VARZE').id,id);
+});
+test("Amik's route opens once Legends' Quest is started, like the server's own check",()=>{
+ const legends=stage=>({quests:{legends_quest:{getStage:()=>stage,isStarted:()=>stage>=1,isComplete:()=>stage>=75}}});
+ const met=s=>s.requirements.find(r=>r.name.startsWith("Legends' Quest"))?.met;
+ const refused=step(legends(0),'SIR_AMIK_VARZE');
+ assert.equal(refused.id,'rescue-requirements');assert.equal(met(refused),false);
+ for(const stage of[1,4,5,75])assert.equal(step(legends(stage),'SIR_AMIK_VARZE').id,'amik-aris',`Legends' Quest at ${stage}`);
 });
 // awowogei-state bits: 8 King refused, 4096 monkeys' briefing, 16 / 32 the banana / nut clues, 256 course rope, 1024 hot-coal room.
 const AWOWOGEI_CLUES=8|4096|16|32;

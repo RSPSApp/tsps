@@ -30,6 +30,9 @@ const LAY_GROUND_OPTION = 4;
 
 module.exports = {
   name: "Hunter",
+  config: {
+    "Hunter:tickRateMultiplier": require("./SkillActions").tickRateConfig("idle trap lure checks"),
+  },
   description: "Hunter: traps, birdhouses, crabs, drift nets, implings, rumours, tracking, aerial fishing and herbiboar.",
   members: true,
   register(api) {
@@ -111,6 +114,8 @@ module.exports = {
     api.onCustomEvent("hunter:verity-introduction", Rumours.verityIntroduction);
     api.onCustomEvent("npc-dialogue:action", Matthias.action);
     api.onCustomEvent("npc-dialogue:action", Catching.dialogueLend);
+    api.onCustomEvent("npc-dialogue:action", Catching.dialogueReturn);
+    api.onNpcDialogueVariant(Catching.matthiasVariant);
     api.onCustomEvent("npc-dialogue:line", Ceto.line);
     api.onNpcInteraction("Fish shoal", { Chase: DriftNets.chase });
     for (const name of ["Drift net anchors", "Drift net (full)"]) api.onObjectInteraction(name, {

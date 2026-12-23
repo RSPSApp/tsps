@@ -31,6 +31,33 @@ individual switches and settings, with nested values replaced in full. For examp
 `"Prayer": false` disables the plugin and keeps its shipped settings. Plugins can read
 their options by short name, such as `api.getPluginConfig("sequentialBurying", false)`.
 
+### Skilling action speed
+
+Set `tickRateMultiplier` independently on each skill listed under **Action speed** below.
+For example, this world speeds up Mining and Fishing while keeping Woodcutting at its default.
+
+```json
+{
+  "plugins": {
+    "Mining": { "tickRateMultiplier": 2 },
+    "Fishing": { "tickRateMultiplier": 1.5 }
+  }
+}
+```
+
+The default is 1. Divide the action's usual wait by the multiplier after tool and league
+adjustments, then round to the nearest tick (halves round up, minimum one tick). At 2×,
+four ticks become two and five become three. At 0.5×, four ticks become eight.
+Mining, Fishing and Woodcutting still honour a player's existing gathering timer when
+switching activities. The next roll sets a new wait using the active skill's speed.
+
+The setting affects the actions named in each option. Travel, animation lengths, combat,
+resource respawns, trap lifetimes and crop growth keep their own timing. Success chances
+and XP per action stay the same. One-tick actions and activities limited by another step
+may see little or no change in output.
+
+### Other plugin settings
+
 On PvP worlds, `plugins.Wilderness.pvpWorldLevelDifference` sets the server's attack limit
 on unlevelled ground. The client overlay still displays the standard 15-level range there.
 
@@ -383,6 +410,7 @@ After changing a plugin's `description` or `config`, run `yarn --cwd server worl
 | `Bots:allowedActivities` | json | *Every activity* | **Bot activities allowed.** A list of the activities bots may log in for; any other is refused, e.g. ["bounty-hunter", "last-man-standing"]. Activities: world (the startup population), bounty-hunter, last-man-standing, castle-wars, soul-wars, pest-control, developer (::bot, the admin panels, the agent MCP, --stressTest). |
 | `Bots:population` | json | `[]` | **Bots at startup.** Started at startup: bot plans by id and bot groups, e.g. ["wilderness-pvp", {"script":"roam","count":5,"at":{"x":3164,"y":3416,"z":0}}]. |
 | `Bots:retreatTeleportChance` | number (integer, >= 0, <= 100) | `25` | **PvP bot retreat teleport chance (%).** Percentage chance, rolled once when a PvP bot runs out of food, to try teleporting after the retreat grace period; otherwise it flees on foot. A bot's own retreatChance parameter wins. |
+| `Bots:smarterPrayer` | boolean | `false` | **PvP bots: smarter prayer.** On: a PvP bot uses its protection prayers only against a player it has seen use one in the fight, and Smite (if it can) against anyone else. Off: it always protects against its opponent's combat style. Smite-only spots (Edgeville, Bounty Hunter) are not affected. A bot's own smarterPrayer parameter wins. |
 
 #### Plugin area `combat` (`pluginConfig`)
 
@@ -460,10 +488,24 @@ After changing a plugin's `description` or `config`, run `yarn --cwd server worl
 
 | Key | Type | Default | Description |
 | --- | --- | --- | --- |
+| `Cooking:tickRateMultiplier` | number (>= 0.1) | `1` | **Action speed.** Speed multiplier for cooking and repeated food preparation after the initial recipe wait. 1 is normal. 2 halves the wait, rounded to the nearest whole tick (minimum 1). |
+| `Crafting:tickRateMultiplier` | number (>= 0.1) | `1` | **Action speed.** Speed multiplier for making items and pottery. 1 is normal. 2 halves the wait, rounded to the nearest whole tick (minimum 1). |
 | `Farming:growthMultiplier` | number (> 0, <= 60000) | `1` | **Crop growth speed.** Makes crops and seedlings grow this many times faster. 1 is the normal speed. A Grid Master world defaults to 5 here. Weeds, compost bins and Tithe Farm keep theirs. Crops already planted keep the growth they have done and continue at the new speed. |
+| `Farming:tickRateMultiplier` | number (>= 0.1) | `1` | **Action speed.** Speed multiplier for raking and harvesting. 1 is normal. 2 halves the wait, rounded to the nearest whole tick (minimum 1). |
+| `Firemaking:tickRateMultiplier` | number (>= 0.1) | `1` | **Action speed.** Speed multiplier for lighting retries and tending fires. 1 is normal. 2 halves the wait, rounded to the nearest whole tick (minimum 1). |
+| `Fishing:tickRateMultiplier` | number (>= 0.1) | `1` | **Action speed.** Speed multiplier for catch attempts. 1 is normal. 2 halves the wait, rounded to the nearest whole tick (minimum 1). |
+| `Fletching:tickRateMultiplier` | number (>= 0.1) | `1` | **Action speed.** Speed multiplier for fletching batches. 1 is normal. 2 halves the wait, rounded to the nearest whole tick (minimum 1). |
+| `Herblore:tickRateMultiplier` | number (>= 0.1) | `1` | **Action speed.** Speed multiplier for mixing and grinding. 1 is normal. 2 halves the wait, rounded to the nearest whole tick (minimum 1). |
+| `Hunter:tickRateMultiplier` | number (>= 0.1) | `1` | **Action speed.** Speed multiplier for idle trap lure checks. 1 is normal. 2 halves the wait, rounded to the nearest whole tick (minimum 1). |
+| `Mining:tickRateMultiplier` | number (>= 0.1) | `1` | **Action speed.** Speed multiplier for mining attempts, including shooting stars, except dense runestone and saltpetre. 1 is normal. 2 halves the wait, rounded to the nearest whole tick (minimum 1). |
 | `Prayer:sequentialBurying` | boolean | `false` | **Bury all bones with one click.** By default Bury buries one bone per click, as in OSRS. On, one click continues through the eligible unnoted bones in the inventory. |
+| `Prayer:tickRateMultiplier` | number (>= 0.1) | `1` | **Action speed.** Speed multiplier for altar offerings and sequential burials. 1 is normal. 2 halves the wait, rounded to the nearest whole tick (minimum 1). |
+| `Sailing:tickRateMultiplier` | number (>= 0.1) | `1` | **Action speed.** Speed multiplier for salvaging and sorting. 1 is normal. 2 halves the wait, rounded to the nearest whole tick (minimum 1). |
 | `ShootingStars:announce` | boolean | `false` | **Announce landings.** Tells everyone online where a star landed. Useful on small worlds; OSRS has no such message. |
 | `ShootingStars:intervalMinutes` | number (> 0) | *90* | **Minutes between shooting stars.** Time between stars; a random 15 minutes either way is added on top. |
+| `Smithing:tickRateMultiplier` | number (>= 0.1) | `1` | **Action speed.** Speed multiplier for smelting and smithing. 1 is normal. 2 halves the wait, rounded to the nearest whole tick (minimum 1). |
+| `Thieving:tickRateMultiplier` | number (>= 0.1) | `1` | **Action speed.** Speed multiplier for house robbery searches. 1 is normal. 2 halves the wait, rounded to the nearest whole tick (minimum 1). |
+| `Woodcutting:tickRateMultiplier` | number (>= 0.1) | `1` | **Action speed.** Speed multiplier for chopping attempts and splitting logs. 1 is normal. 2 halves the wait, rounded to the nearest whole tick (minimum 1). |
 
 #### Plugin area `tools` (`pluginConfig`)
 
@@ -547,7 +589,7 @@ This table lists bundled plugins that have a description. The world config page 
 | `MorUiRek` | MorUiRek | areas | yes | Mor Ul Rek (the TzHaar city): its cave exit back to the Karamja volcano and its hot vent doors. (members only) |
 | `MotherlodeMine` | MotherlodeMine | areas | yes | Motherlode Mine: mining pay-dirt, washing it in Prospector Percy's machine and collecting ore from the sack, with its HUD. (members only) |
 | `MuseumCamp` | MuseumCamp | areas | yes | Fossil Island Museum Camp's improvements: building the bank chest, well, cooking pot, spinning wheel and loom with Construction, and petting the camp's dog. (members only) |
-| `MuseumEntrance` | MuseumEntrance | areas | yes | Guards entry to the Varrock Museum cleaning area, including on free worlds. |
+| `MuseumEntrance` | MuseumEntrance | areas | yes | Guards the gate and south doors into the Varrock Museum cleaning area, including on free worlds. |
 | `MythsGuild` | MythsGuild | areas | yes | The Myths' Guild's statue down to its basement, the guild dog's Pet, its top floor's edges, its three guild portals and Primula's super antifire lesson. (members only) |
 | `MythsGuildBarrier` | MythsGuildBarrier | areas | yes | The Myths' Guild magical barriers (bridge and basement) and the Lithkren Vault barriers: open after Dragon Slayer II. (members only) |
 | `ParamayaInn` | ParamayaInn | areas | yes | Kaleb Paramaya's drinks and dormitory tickets, bought through his dialogue, and the tickets spent at the dormitory ladder. (members only) |
@@ -814,7 +856,7 @@ This table lists bundled plugins that have a description. The world config page 
 | `EternalTeleportCrystal` | EternalTeleportCrystal | items | yes | Eternal teleport crystal: unlimited Lletya and Prifddinas teleports, with Toggle swapping the left-click destination. (members only) |
 | `EyeOfAyak` | EyeOfAyak | items | yes | Eye of Ayak: powered staff charged with demon tears or runes, with Check, Uncharge and Dismantle, casting every 3 ticks. (members only) |
 | `FangOfTheHound` | FangOfTheHound | items | yes | The Fang of the hound: its attack and inspect animations, and in Leagues VI its Flames of Cerberus casts. (members only) |
-| `FerociousGloves` | FerociousGloves | items | yes | Ferocious gloves: the Lithkren Vault machinery makes them from hydra leather and reverts them, with a hammer, after Dragon Slayer II; and the leather's Inspect. (members only) |
+| `FerociousGloves` | FerociousGloves | items | yes | Ferocious gloves: the Lithkren Vault machinery makes them from hydra leather and reverts them, with a hammer, after Dragon Slayer II; the broken machinery by the Alchemical Hydra's door; and the leather's Inspect. (members only) |
 | `Fishbowl` | Fishbowl | items | yes | Fishbowls: seaweed on a bowl of water, Empty, and a pet fish's Talk-At, Play-With and Feed. (members only) |
 | `Food` | Food | items | yes | Eating: heals, boosts, drains and cures from data/food.json, with eat delays, multi-bite foods, combo foods and the food-eaten counter. |
 | `GhommalsHilts` | GhommalsHilts | items | yes | Ghommal's hilts and avernic defenders: Trollheim and Mor Ul Rek teleports with the tiers' daily limits, Destinations, the Combat Achievement tier check on wielding and combining, and combining with or dismantling from an Avernic defender. (members only) |
@@ -1145,6 +1187,7 @@ This table lists bundled plugins that have a description. The world config page 
 | `MessageScrolls` | MessageScrolls | objects | yes | Reading the Falador bank notice boards (from a few tiles away) and Varrock's Combat Scroll, which open the plain message scroll with their recorded lines. |
 | `Pickable` | Pickable | objects | yes | Picking wheat, potatoes, onions, cabbages, sweetcorn, flax and nettles from the fields, with respawn timers, nettle stings and rare crop seeds on members worlds. |
 | `PineapplePlant` | PineapplePlant | objects | yes | Lets players pick Karamja's wild pineapple plants, a stage at a time, as captured; picked plants grow back a stage at a time. (members only) |
+| `PollBooths` | PollBooths | objects | yes | Using a poll booth opens the poll window on an empty Poll History, as this server has no polls. |
 | `RejuvenationPool` | RejuvenationPool | objects | yes | The player-owned house restoration, revitalisation, rejuvenation, fancy and ornate pools (and their frozen and fiery variants), which restore stats when drunk from. |
 | `RottenTomatoCrate` | RottenTomatoCrate | objects | yes | Opens Pelters' Veg Stall, the rotten tomato shop, from the crates by the pillories in Varrock, Seers' Village, Yanille and Hosidius. (members only) |
 | `SandPiles` | SandPiles | objects | yes | Look on a sand pile says whether it is large, medium or small. |

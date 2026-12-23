@@ -220,7 +220,7 @@ The rooms' set-up is covered by `server/tests/chambers-of-xeric.test.cjs`. A who
 - The chest's light (5456): 2 for a unique's finder, 1 for common loot (the CM runs).
 - Challenge Mode within the Wiki's target time: +5,000 points each, the kit (1/75) and dust (1/400) rolls.
 - Uniques by the Wiki: 1% per 8,676 points, 570,000 a roll, the 2026 weights, the receiver by personal points (left raiders' uniques discarded), olmlet 1/53. Otherwise two different commons scaled by points (a third of herbs as seeds), the ancient tablet, elite clue 1/12; the dark journal if not banked.
-- The ancient chest opens interface 539 (Take, Take-all, Bank-all, Discard-all); unclaimed loot is placed on the ground on leaving. `raids_client_needsrewardbook` (varbit 5457) is set as the chest opens and cleared as the rewards close, not when the loot is claimed (rsprox 3389: it stays set after a claim).
+- The ancient chest opens interface 539 (Take, Take-all, Bank-all, Discard-all); unclaimed loot is placed on the ground on leaving. Bank-all puts noted loot in the bank as the item itself, as an ordinary deposit does. `raids_client_needsrewardbook` (varbit 5457) is set as the chest opens and cleared as the rewards close, not when the loot is claimed (rsprox 3389: it stays set after a claim).
 - Opening the chest logs its loot once (`loggedAmount`; the Olmlet is left to the pet path). The collection log's one Chambers of Xeric category (struct 507) shows Normal and Challenge Mode completions separately (cache script 2735: varps 2941 and 2048).
 - Captain Rimor's Claim-cape gives the cape for the Challenge Mode count.
 
@@ -303,11 +303,12 @@ Recordings 820 (a whole fight at the portal), 843 and 3389.
 
 ## Guardians, from rsprox captures
 
-Recordings 820, 3282 and 3389.
+Recordings 820, 3282, 3389, 930011 and 930012.
 
-- Stepping on the far row: both sweep (440, sound 2524); the player is thrown a tile back (anim 1258) to the near row, which is safe, hit by each, 38 points from each.
+- The gap is two tiles deep. Invisible blockers (26209) stand past its far row, on the way on, until both guardians are down.
+- Stepping on the far row: both sweep (440, sound 2524 on the far row beside each); the player is thrown a tile back (anim 1258) to the near row, which is safe, hit by each, 38 points from each.
 - Melee 1203 (sound 2533); stomp 4278 (sound 3188) with a falling rock (projectile 645, gfx 305) landing the next tick (sound 360).
-- Crumbling: 836 and sound 977, then the same NPC turns to its remains 2 ticks later, with "The Stone Guardian slain by X dropped seeds for all."; with both down the gap opens 3 ticks after.
+- Crumbling: 836 and sound 977, then the same NPC turns to its remains 2 ticks later, with "The Stone Guardian slain by X dropped seeds for all." and the seeds on the far row beside it; with both down the gap opens 3 ticks after.
 
 ## Skeletal Mystics, from rsprox captures
 

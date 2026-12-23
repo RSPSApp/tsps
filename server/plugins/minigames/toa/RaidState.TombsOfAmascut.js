@@ -512,15 +512,18 @@ class Room {
   }
 
   /**
-   * `keepObjects` leaves its opened barriers as they are, for those still inside: putting the map's
-   * back shut the second player of a party in Crondis's room (played over the MCP).
+   * `keepExits` leaves its opened barriers as they are and Osmumten where he stands, for those still
+   * inside: putting the map's barriers back shut the second player of a party in Crondis's room, and
+   * without Osmumten a beaten boss's room has no way to the Nexus (both played over the MCP).
    */
-  destroy({ keepObjects = false } = {}) {
+  destroy({ keepExits = false } = {}) {
     if (this.destroyed) return;
     this.closeBossHud();
     this.cancelTasks();
-    for (const npc of [...this.npcs]) this.despawn(npc);
-    if (!keepObjects) this.resetObjects();
+    for (const npc of [...this.npcs]) {
+      if (!keepExits || npc !== this.osmumten) this.despawn(npc);
+    }
+    if (!keepExits) this.resetObjects();
     this.objects.clear();
     this.destroyed = true;
   }
@@ -640,9 +643,9 @@ class Room {
   spawnOsmumten() {
     const { NpcIdentifiers } = Shared.core();
     for (const player of this.roomPlayers()) Shared.jingle(player, Shared.JINGLE.OSMUMTEN);
-    const npc = this.spawn(NpcIdentifiers.OSMUMTEN, this.def.osmumten, { scale: false });
-    npc?.performAnimation(new (Shared.core().Animation)(OSMUMTEN_SPAWN_ANIMATION));
-    npc?.getMovementQueue().setBlockMovement(true);
+    this.osmumten = this.spawn(NpcIdentifiers.OSMUMTEN, this.def.osmumten, { scale: false });
+    this.osmumten?.performAnimation(new (Shared.core().Animation)(OSMUMTEN_SPAWN_ANIMATION));
+    this.osmumten?.getMovementQueue().setBlockMovement(true);
   }
 
   // ---------------------------------------------------------------- barriers
@@ -924,7 +927,7 @@ class Raid {
     this.rooms.set(key, room);
     this.roomKey = key;
     if (previous && previous !== room) {
-      previous.destroy({ keepObjects: this.players.some((player) => this.member(player).roomKey === previous.key) });
+      previous.destroy({ keepExits: this.players.some((player) => this.member(player).roomKey === previous.key) });
       // Rebuilding the same room keeps its new entry.
       if (previous.key !== key) this.rooms.delete(previous.key);
     }
@@ -948,8 +951,13 @@ class Raid {
     else Shared.confirm(player, "Are you ready to proceed?", proceed);
   }
 
+  /** Osmumten's way back. The first through it rebuilds the Nexus; the rest follow, into the room the party has reached by then. */
   returnToNexus(player) {
     const before = this.roomKey;
+    if (before !== "MAIN_HALL" && !this.roomFor(player)) {
+      this.enterRoom(player, before, { leaderOnly: false });
+      return;
+    }
     const path = this.pathsCompleted[this.pathsCompleted.length - 1];
     const back = path ? Shared.PATH_BY_KEY[path] : null;
     const destination = back ? Shared.loc({ x: back.back.x + Shared.random(0, back.spread), y: back.back.y }, 0) : null;
@@ -985,6 +993,11 @@ class Raid {
     this.sendPathLevels();
   }
 
+  /** Whether a member has gone in, or is in the fade on the way. One who hasn't is on the raid's list, but may be anywhere. */
+  wentIn(player) {
+    return (this.members.get(player)?.roomKey ?? null) !== null;
+  }
+
   hasStragglers() {
     if (!this.room) return false;
     return this.players.some((player) => this.member(player).roomKey !== this.roomKey);
@@ -999,7 +1012,8 @@ class Raid {
         for (const straggler of [...this.players]) {
           if (this.member(straggler).roomKey === this.roomKey) continue;
           straggler.sendMessage("Your party moved on without you.");
-          this.leave(straggler, { teleport: true });
+          if (this.wentIn(straggler)) this.leave(straggler, { teleport: true });
+          else this.letGo(straggler);
         }
         proceed();
       });
@@ -1198,6 +1212,8 @@ class Raid {
       if (player.getArea?.() !== this.area) this.area.enter(player);
       player.moveTo(room.def.spawn && !room.isCompleted() ? Shared.spread(room.def.spawn, room.def.spread) : Shared.loc(room.def.challenge ?? room.def.spawn));
       if (fighting) this.makeGhost(player);
+      // The dead stand up once their party completes or fails the challenge, also if that was while they were away.
+      else this.revive(player);
       room.onPlayerRejoin(player);
     }
     this.sendHud(player);
@@ -1279,6 +1295,23 @@ class Raid {
       return;
     }
     this.room?.isStarted() && this.checkTeamWipe(this.room);
+  }
+
+  /**
+   * A member who never went in leaves the raid and its party right where they are, as in the Theatre
+   * of Blood: there is nothing of the raid's on them, and no place in it for them to come back to.
+   */
+  letGo(player) {
+    if (!this.players.includes(player)) return;
+    this.players = this.players.filter((member) => member !== player);
+    this.original.delete(player.getUsername());
+    this.members.delete(player);
+    player.setAttribute(ATTR_RAID, null);
+    this.lobby.leave(player, true);
+    if (this.leader === player && this.players.length > 0) this.promoteLeader();
+    this.refreshHudNames();
+    this.refreshHudStates();
+    if (this.players.length === 0) this.dispose();
   }
 
   dispose() {
@@ -1714,12 +1747,7 @@ function suppressBossTableDrops(event) {
 /** Already has the book: read (its varbit), or kept in the inventory or bank. */
 function ownsBook(player, book, varbit) {
   if (player.getPacketSender().getVarbit?.(varbit) === 1) return true;
-  if (player.getInventory().contains(book)) return true;
-  const { Bank } = Shared.core();
-  for (let tab = 0; tab < Bank.TOTAL_BANK_TABS; tab++) {
-    if (player.getBank(tab)?.contains?.(book)) return true;
-  }
-  return false;
+  return Shared.core().Bank.owns(player, book);
 }
 
 const START_POINTS = 5000;

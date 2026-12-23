@@ -126,11 +126,15 @@ open.
 
 Movement and interaction: `walkTo`, `openDoor`, `talkTo`, `interactNpc`, `interactLoc`,
 `pickpocketNpc`, `pickupItem`, `dropItem`, `useItemOnLoc`, `useItemOnNpc`.
-UI: `dismissBlockingUI`, `navigateDialog`, `waitForDialogClose`, `closeInterface`.
+UI: `dismissBlockingUI`, `navigateDialog`, `waitForDialogClose`, `closeInterface`, `answerWarning`.
 Bank and shop: `openBank` (the nearest loc or NPC in view offering *Bank*, whatever its name, or a bank chest's *Use*; the next
 one when the first cannot be reached; `depositBox: true` takes a deposit box last), `closeBank`, `depositItem`, `withdrawItem`, `openShop`,
 `closeShop`, `buyFromShop`, `sellToShop`. `openDepositBox` opens a bank deposit box; with it open `depositItem` and `depositAll` deposit
-into it. A Group Ironman opens the group storage from the open bank (`openGroupStorage`), then `depositToGroupStorage`,
+into it. These report what the client was shown, never that a click was sent: `withdrawItem` gives `withdrawn` of `requested`, `depositItem`
+`deposited`, and both fail when the item did not move. Wherever one of these picks an item to
+move (bank, deposit box, shop, group storage), a string is the item's whole name ("Logs" never takes Oak logs; a RegExp or an entry
+for anything wider). `sellToShop` sells and counts that one item id, and both shop actions refuse an amount that is not a whole number
+(`bad_amount`) or needs over 50 clicks (`too_many_clicks`) before the first. A Group Ironman opens the group storage from the open bank (`openGroupStorage`), then `depositToGroupStorage`,
 `withdrawFromGroupStorage` and `saveGroupStorage` (moves are kept only by Save, as in game); `sdk.client.queries.getGroupStorage()` lists it.
 A click the game answers with "I can't reach that!" fails with `reason: "cant_reach"` that tick (`waitForSettle` returns
 `result: "cant_reach"`), rather than waiting out the server's walk-to-interact. With the bank open, `equipItem` wears from the bank's side panel
@@ -148,6 +152,13 @@ trade in one call: request, offer, check what the other side offers, accept both
 `serveTrades` (keep accepting trades that match a rule, for a bot that buys or sells).
 Grand Exchange, against tsps's own exchange (`plugins/interface/GrandExchange.plugin.js`):
 `openGE`, `searchGE`, `placeGEOffer`, `cancelGEOffer`, `collectGEOffer`, `collectGE`.
+`placeGEOffer` confirms only what it was asked for: a string is the whole name, a name two held items share is `ambiguous_item` (give the id),
+a noted stack sells as its item, and the setup screen must show the item, quantity and price before Confirm is clicked. After it,
+`not_placed` means the setup is still there, while `unconfirmed` and `unexpected_offer` (`reconcile: true`) mean read `getGEState().offers` before
+trying again. `collectGEOffer` and `collectGE` succeed when every part was seen leaving its slot, else `partial` or `not_collected` with the
+`collected` and `remaining` parts. `cancelGEOffer` says `outcome: "refunded"` or `"filled"` (it traded first).
+`getGEState()` is built from the packets: the offers come with the exchange or the collection box, so until one was opened since login
+`offersKnown` is false and the empty `offers` says nothing; closed, they stay as last sent (a completion is sent to a closed screen too).
 Onboarding: `skipTutorial`, which in tsps answers a new account's first-login screens (the
 character designer, Ironman setup, an unstarted league tutorial) as the MCP's `login` does.
 Waits: `waitForSkillLevel`, `waitForInventoryItem`, `waitForIdle`.
@@ -162,9 +173,13 @@ shared with `travel_to`. A way that needs what the player hasn't got (Agility fo
 quest for a boat) is not taken; when it is the only way, `walkTo` fails with
 `needs_requirements` and lists them. The result's `legs` say what was walked and taken. A
 transport that asks a question (a boat's fare) stops the walk with `dialogue`: answer it, then
-call `walkTo` again. A door or gate whose click asks one (Femi at the Tree Gnome Stronghold's gate) does the same
+call `walkTo` again. A charter ship costs hundreds of coins, so it is taken only with `walkTo(..., { charters: true })`: that picks
+the port on the crew's map, pays the fare the route counted and crosses the gangplank. Without it, a goal only a ship reaches fails
+with `needs_requirements`, naming the ship and its fare. A door or gate whose click asks one (Femi at the Tree Gnome Stronghold's gate) does the same
 only with `walkTo(..., { stopOnQuestion: true })`, which also clicks through what is said before a question; without it
-the walk closes the question and goes another way, as it always has.
+the walk closes the question and goes another way, as it always has. A warning screen (Shantay Pass, a dark cellar) is
+answered Yes on the way, except one that leads from outside the Wilderness into it, and the one into the dark Lumbridge
+Swamp Caves without a lit light: those are closed, and a script that means to go reads it with `queries.getWarning()` and answers it with `answerWarning()`.
 
 This is rs-sdk's whole `PlayerActions` set. Only its connection methods are left out, since
 there is no connection to manage. `bot` is open-ended: methods and modules are added
@@ -485,6 +500,7 @@ The PvP bots are a bot script, `pvp_fighter`
 | `until` | `forever`, `fight over` | `fight over` ends once the fight does (the overlay) |
 | `fightsPerHour` | empty or a number | how often it starts a fight; empty for its hotspot's |
 | `retreatChance` | empty or 0–100 | chance (percent) it tries to teleport when it retreats out of food; empty for the world's `Bots:retreatTeleportChance` (25), which the host hands the script and keeps current when the setting changes |
+| `smarterPrayer` | `default`, `on`, `off` | `on`: it uses protection prayers only against a player it has seen use one in the fight, and Smite against anyone else; `default` takes the world's `Bots:smarterPrayer` (off), filled in the same way |
 
 `any` keeps what the bot was given when it spawned, or draws one.
 
@@ -513,7 +529,6 @@ some profiles (`minimumProfileIds`).
 | `runtime/` | the three cores (`Sdk`, `Queries`, `PlayerActions`: the class, its state and shared helpers), `Install` (joins the topics on), `Groups`, `Reads`, `Reasons`, `Script`, `Runner`, and `ScriptRuntime` (keeps a deployed script running, built on `Runner` and `Script`) |
 | `core/` | `Core`: the one door to the game's core (binds the plugin's `api.core`). It stays free of dependencies so every client file can require it |
 | `plan/` | `sdk.plan`, and `Handles` (the plan side's views of the world) |
-| `Sdk.PlayerSdk.js` | nothing of its own: it exports `runtime/Sdk.PlayerSdk.js`, because the browser host's build checks that this path is packaged |
 
 A topic file holds one class per core it is installed on (raw reads of `PlayerSDK` and handle reads of `ClientQueries` about skills are both `read/Skills`) and exports `{ Sdk, Queries, Actions }`; `runtime/Install.PlayerSdk.js` joins them onto the cores once all three are loaded. Rules, each a test (`tests/player-sdk-layout.test.cjs`): a file's folder is the group of every method in it; one topic is one file (no catch-all file, no topic in two files); a method has one home (a second one of the same name throws at load); requires point one way (read, then queries, then actions; write, then actions; no client file requires `admin/`, `plan/` or `llm/`, and the only door from a client folder to the game's core is `core/Core`); only the plugin file and the generated reference sit beside the folders. `API.md` is generated from these files (`node scripts/player-sdk-api.cjs`), and `scripts/player-sdk-sources.cjs` is the one place that knows the layout (the generators and the ratchet tests share it).
 
@@ -711,7 +726,7 @@ Every file in `plugins/player-sdk/` has one job. There is no "server" layer any 
 What a script is handed is a **view** of `sdk` (`scriptView`, `Script.PlayerSdk.js`): `sdk.player()`, `sdk.core`, `sdk.owner` and `sdk.queryEngine` throw, so the server's
 own player object is out of reach. Reads that were rebuilt from the mirror and the cache: `bestTool` (worn and carried items, skill levels, the tool tables,
 members items from the cache; `{ among: ids }` answers for tools it could get, a shop's stock, held or not), `canTeleport` (busy, held in place, Wilderness level, teleblock; the destination's own rules answer when the player tries),
-`fishingOption` (the spot's cache definition), `inWilderness`, `questComplete`, the transport requirements (levels, items, variables, quests and the Karamja diary from the packets). `agilityLap` is gone (a script counts what it crossed itself).
+`fishingOption` (the spot's cache definition), `inWilderness` and `wildernessTile` (the attack rule's own ground: not the Ferox Enclave or another safe spot; a Tele Block still counts there, which `canTeleport` knows), `questComplete`, the transport requirements (levels, items, variables, quests and the Karamja diary from the packets). `agilityLap` is gone (a script counts what it crossed itself).
 
 Shared script modules (the PvP engine) ask `server()` for the turn's reads: for a script that is its own `sdk` view, so only client reads,
 with the same guards, reach them (`server()` resolves to `{ read, queries }` of the turn's sdk); the agent MCP's code gets the full queries.

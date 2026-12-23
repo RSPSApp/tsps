@@ -1540,6 +1540,7 @@ module.exports = function registerNatureSpiritQuest(api) {
         if (!mobile?.isPlayer?.()) return;
         const player = mobile.getAsPlayer();
         if (player.getPrivateArea?.()) return;
+        api.emitCustomEvent("mort-myre:process", { player });
         checkSwampGateCrossing(player);
         leaveIsland(player);
         const cycle = World.getProcessCycle();

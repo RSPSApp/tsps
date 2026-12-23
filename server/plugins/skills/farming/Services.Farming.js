@@ -469,7 +469,10 @@ function farmingItemPair(event) {
         event.handled = true;
         if (!Patches.requireTool(player, "Gardening trowel")) return;
         if (!Patches.hasLevel(player, crop.level, "seedling", seedlingLevelBox(crop))) return;
-        inventory.deleteNumber(crop.seed, 1);
+        // Content may keep the seed ("farming:sow-pot", a league fragment); a one-off sapling is always used.
+        const sow = { player, seedId: crop.seed, keepSeed: false };
+        core.PluginManager.emitCustomEvent("farming:sow-pot", sow);
+        if (!sow.keepSeed || Data.ONE_OFF_SAPLINGS.has(crop.seed)) inventory.deleteNumber(crop.seed, 1);
         inventory.deleteNumber(Data.itemId("Filled plant pot"), 1);
         inventory.addItem(new core.Item(crop.seedling));
         Patches.spam(player, `You sow ${Patches.article(sownSeedNoun(crop))} in the plantpot.<br>It needs watering before it will grow.`);

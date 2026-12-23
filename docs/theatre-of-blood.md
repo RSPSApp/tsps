@@ -218,7 +218,7 @@ body, legs and feet slots (the Wiki names no pieces); the clothing line beats th
 | The Final Challenge | (3168, 4303) | talk to Verzik | Treasure room (3167, 4324) |
 | Verzik Vitur's Vault | (3237, 4307) | — | Teleport crystal (3246, 4315) |
 
-A barrier of a room the party has already left lets anyone through.
+A barrier of a room the party has already left lets anyone through, and Verzik's treasure room door stays until the raid ends, so everyone still in the arena can follow the first through it.
 
 **Completing a room:** "Wave 'Name' (Normal Mode) complete!<br>Duration: ... Total: ...", times as m:ss.cc, jingle 250, "You feel refreshed as your health is replenished." (all captured). The last wave's lines come from `Stats.*`: its line with "Theatre of Blood completion time" (the challenge time), "Theatre of Blood total completion time" (the overall time), each " (new personal best)" or ". Personal best: t", then "Your completed Theatre of Blood[: Entry Mode|: Hard Mode] count is: N." (captured). Inside Hard's target, "Your party beat the overall target time of m:ss!", worded as the Tombs' capture; no Theatre capture has one.
 
@@ -260,9 +260,9 @@ After Bloat and Sotetseg (Wiki): points by the player's share of the damage, a b
 ## The vault
 
 From the Wiki's Monumental chest page, by mode as in [Modes](#modes):
-- **The chests:** one per player at the Wiki's tiles in party order. Each is a multiloc on varbits 6450–6454 (`tob_treasureroom_chest_0`–`4`). Opening shows the loot interface (23; inventory 612).
+- **The chests:** one per player at the Wiki's tiles in party order. A player who logs out and comes back keeps the same chest (its loot is lost, see below). Each is a multiloc on varbits 6450–6454 (`tob_treasureroom_chest_0`–`4`). Opening shows the loot interface (23; inventory 612).
 - **A unique** replaces the common loot. The party in the Theatre hears "<name> found something special: <item>", both in red, when the finder opens their own chest, two ticks after the Open (captured). A Sanguine or Holy ornament kit and the Sanguine dust in the same chest are told the same way, after the unique's line, the kits before the dust (Leagues V recordings 227/910318, 227/910403 and, with no unique, 227/910344; the Wiki is silent; Lil' Zik is not told). The collection log's chat line comes with the loot interface (227/01779 t8334, 227/01837 t7061). Claimed at the Rewards Chest in Ver Sinhaza instead, only the finder sees it (our choice, as the Tombs of Amascut do).
-- **Commons:** three rolls of the 1/30 table, noted. A player who did no damage gets a cabbage and a message (22475).
+- **Commons:** three rolls of the 1/30 table, noted; Bank-all banks them as the items themselves. A player who did no damage gets a cabbage and a message (22475).
 - **Leaving:** the teleport crystal asks "Make sure you've collected all your stuff!" with "Leave the Theatre." / "Stay in the Theatre." (captured).
 - **Unclaimed loot** stays in `tob:loot`, claimed from the Rewards Chest (varbit 11958 `tob_should_have_loot`). It's lost on logging out (Wiki) and on entering another raid (players' reports; the Wiki is silent), and a vault's roll replaces anything older. Lil' Zik is still delivered when the rest is lost. The loot interface's inventory (612) has six slots in the cache, but a target-time Hard roll can hold seven items (three commons, the clue, the dust and both kits); the Wiki gives no rule, so the first six show, Bank-all, Take-all and Discard-all act on those, and the rest move into view as slots empty, with a line saying more are waiting (our wording).
 - **The collection log:** its one "Theatre of Blood" category (cache struct 506, 17 items) is fed when the loot interface is opened, and its kill count answers with the player's completions in Entry, Normal and Hard (the cache has no separate ToB log entries for the modes). Lil' Zik still goes through the pet delivery.

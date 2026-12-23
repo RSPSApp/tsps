@@ -19,6 +19,12 @@ const EMOTE_RADIUS = 3;
 const MUSIC_RADIUS = 5;
 const URI_STANDARD = "standard-dialogue";
 const URI_REFUSAL = "speaking-with-another-player-s-uri-or-with-incorrect-attire";
+// The two locs that ask a question speak through the NPC heads their ordinary talk uses (MonkeyMadnessI.Quest.js,
+// world/SpiritTrees.plugin.js): `after` once that quest is complete.
+const LOC_SPEAKERS = {
+  cluehelper_anagram_hard_king_awowogei: { npc: "mm_awowogei_cutscene", after: { quest: "monkey_madness_ii", npc: "mm2_awowogei" } },
+  cluehelper_cryptic_hard_ent: { npc: "treevillage_spirittree" },
+};
 let api;
 let core;
 const URI_TRANSFORM_HARD_CLUES = 300;
@@ -439,12 +445,7 @@ function talk(event) {
     else handOutPuzzle(player, npc, npcId, trail);
     return;
   }
-  if (trail.step.challenge?.itemId != null) {
-    if (trail.step.challenge.onScroll) scrollChallenge(player, npc, npcId, trail);
-    else if (holdsChallenge(player, trail)) askAnswer(player, npc, npcId, trail);
-    else handOutChallenge(player, npc, npcId, trail);
-    return;
-  }
+  if (trail.step.challenge?.itemId != null) { question(player, npc, npcId, trail); return; }
   const steps = Dialogue.firstTalkTranscript(player, npc, npcId, trail.tier.name);
   let said = Dialogue.lines(steps, Math.random, npcName(npcId));
   if (!said.length) said = Dialogue.rewardSpeech(steps, trail.state.completed + 1 >= trail.state.length);
@@ -490,6 +491,13 @@ const QUESTION_WORDS = {
   hard: { first: [{ npc: "Ah! Here you go!" }, { player: "What?" }, { npc: "I need you to answer this for me." }],
     right: "Spot on!", wrong: "How can that be? Go check again!" },
 };
+
+/** The step's challenge scroll: handed out, then its answer asked for. */
+function question(player, npc, npcId, trail) {
+  if (trail.step.challenge.onScroll) scrollChallenge(player, npc, npcId, trail);
+  else if (holdsChallenge(player, trail)) askAnswer(player, npc, npcId, trail);
+  else handOutChallenge(player, npc, npcId, trail);
+}
 
 /** The challenge is carried alongside its clue; it does not count as another trail step. */
 function handOutChallenge(player, npc, npcId, trail) {
@@ -683,6 +691,14 @@ function searchLocMatches(event, step, states) {
   return !!name && step.locIds.some(id => core.CacheDefinitions.getObject(id)?.name === name);
 }
 
+/** The NPC whose head and transcript a loc that asks a question speaks with. */
+function locSpeaker(player, step) {
+  const { npc, after } = LOC_SPEAKERS[step.key];
+  const quest = { player, key: after?.quest, complete: null };
+  if (after) api.emitCustomEvent("quest:is-complete", quest);
+  return core.CacheDefinitions.getNpcId(quest.complete === true ? after.npc : npc);
+}
+
 function search(event) {
   if (event.handled) return;
   const { player, objectId } = event;
@@ -692,6 +708,13 @@ function search(event) {
   const trail = here.find(entry => searchLocMatches(event, entry.step, states));
   if (!trail) return;
   const inventory = player.getInventory();
+  if (trail.step.challenge?.itemId != null) {
+    // The spirit tree's Travel and Last-destination are not talk.
+    if (String(event.option).toLowerCase() !== "talk-to") return;
+    event.handled = true;
+    question(player, null, locSpeaker(player, trail.step), trail);
+    return;
+  }
   event.handled = true;
   // The exact locked-note wording is not in the cache; its helper supplies the key's source.
   if (trail.step.target === "key" && !inventory.getItems().some(item => item && item.getId() === trail.step.keyItem)) {
@@ -864,7 +887,7 @@ function wearing(player, requirement) {
 
 function emoteReady(player, step) {
   return step.family === "emote" && distance(location(player), step.location) <= EMOTE_RADIUS &&
-    (step.equipment.every(requirement => wearing(player, requirement)) || (step.equipment.length > 0 && requirementWaived(player, "emote")));
+    (Catalogue.outfitsOf(step).some(outfit => outfit.every(requirement => wearing(player, requirement))) || (step.equipment.length > 0 && requirementWaived(player, "emote")));
 }
 
 function emote({ player, slot }) {
@@ -878,7 +901,8 @@ function emote({ player, slot }) {
   const trail = startedTrails(player).find(entry => entry.step.family === "emote" && entry.step.emotes[0] === slot && emoteReady(player, entry.step));
   if (!trail) return;
   // Wiki "Double agent": hard steps send the agent first, unless the emote is the trail's first step.
-  if (trail.step.encounter && trail.state.defeated !== true && trail.state.completed > 0) {
+  // Master sends it on the first step too (Tiers.TreasureTrails.js).
+  if (trail.step.encounter && trail.state.defeated !== true && (trail.state.completed > 0 || trail.tier.agentOnFirstStep === true)) {
     if (!liveEncounter(player, trail)) { dismissUri(player); summon(player, trail); }
     return;
   }

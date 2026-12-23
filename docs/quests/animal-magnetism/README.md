@@ -52,14 +52,19 @@ in osrsreboxed-db's `capture-sources.json`.
   Magnetism quest?" Yes./No. (t98). Her Trade and Devices are her "busy with my research" line until the quest
   is done (t158, t162, t2335), then her shop (Ava's Odds and Ends) and Ava's Devices (interface 67).
 - **Heads.** Every line carries the spawn's id as its chathead: 4408 Ava, 4410 the Witch, 4415 Malcolm, 13651
-  the Slayer Master; the chat animations per line are in `data/lines.json`, read from the capture.
+  the Slayer Master; the chat animations per line are in `data/lines.json`, read from the capture; the six
+  lines it has not got (Alice's first talk about the chickens, the player's Necrovarus line to the crone) are from
+  rsprox.com bddf481588aa420ea6249abd7f2f843b (t6848-6867) and 6a2e12566b9e46298af1fce846130f3c (t1051).
 - **Malcolm** is understood with a ghostspeak amulet worn or Morytania legs 2 or better (Wiki, Ghostspeak
   amulet); without either every talk at every stage is "Woo woo!" and items used on him get no
   remark (the Wiki's general rule; not recorded); the crone wants the amulet itself, which she makes hers from.
 - **Alice** greets and offers her shop menu before every quest line; "I'm here about a quest." is its fourth
   option until stage 80, after which she thanks the player and the menu has three (t1085-t1299, t1649).
 - **The crone.** The hair is a message box (t1418). A lost amulet is given again. From stage 80 she is thanked
-  with no menu when Ghosts Ahoy is not in play (t2120); her two-quest menu stays Ghosts Ahoy's.
+  with no menu when Ghosts Ahoy is not in play (t2120). After Ghosts Ahoy she asks first, "I'm here about
+  Necrovarus." or "I'm here about the farmers east of here.", at stages 70 and 73 (rsprox.com, revision 243, normal
+  worlds: 6a2e12566b9e46298af1fce846130f3c t1033 and t1081, c8aad1271f484ae8b7d09803c79f8a0d t5745 and t5798); at
+  stage 76 the same menu is inferred. From stage 80 her two-quest menu stays Ghosts Ahoy's.
 - **The chase** (t1674-t1842) plays in a private copy of the farm (source chunk 451,437, 6x7 chunks): the
   player on the copy of 3630,3533, camera 3632,3536 height 500 looking at 3631,3532 height 300, cutscene
   varbits, jingles 235 and 236. Malcolm 4414, the fowl 4419, the cow 4421, Cow31337Killer 4420 and Alice 4422

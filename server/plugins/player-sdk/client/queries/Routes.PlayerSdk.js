@@ -72,10 +72,10 @@ class QueriesQueriesRoutes {
   /** Whether the player may teleport to `tile` now, from Wilderness level `wildernessLevel` or lower. */
   canTeleport(handle, tile, wildernessLevel = 20) {
     // What a client can tell before it tries: not busy or held in place, not above the level limit in the Wilderness, not
-    // teleblocked there. Whether the destination itself allows it, the game says when the player tries.
+    // teleblocked there (a Tele Block still counts in the Ferox Enclave, which is off Wilderness ground for the rest). Whether the destination itself allows it, the game says when the player tries.
     if (this.busy(handle) || this.movementBlocked(handle)) return false;
-    if (!this.inWilderness(handle)) return true;
-    return this.wildernessLevel(handle) <= wildernessLevel && !this.teleblocked(handle);
+    if (this.wildernessLevel(handle) > wildernessLevel) return false;
+    return !this.teleblocked(handle) || !this.core.Wilderness.isInLocation(locationOf(this.core, this.location(handle)));
   }
 }
 
@@ -130,7 +130,7 @@ class SdkQueriesRoutes {
    * varbits) this player meets. `{ result: "planned", legs: [{ kind: "walk", tiles } | { kind:
    * "transport", transport, arrive }], cost }`; `{ result: "needs-requirements", needs }` when only
    * transports this player can't use lead there; `{ result: "no-route" }`. `avoid` lists transport
-   * keys (from a leg's `key`) to route around. `maxExpansions` bounds each search (a quick "is it near" check): a search it, or the
+   * keys (from a leg's `key`) or whole kinds (`"charter_ships"`, a leg's `transport.type`) to route around. `maxExpansions` bounds each search (a quick "is it near" check): a search it, or the
    * planner's own bound, stops is `{ result: "no-route", reason: "search-limit" }`, not remembered. actions.planRoute is the same plan spread over game ticks. `reach` (0 to 10
    * tiles) ends the route that close to (x, y), as a player stands across a bank booth or a counter from the NPC behind it: a route to a
    * tile no one can stand on (a banker, a booth) is then one search that arrives, not a search of the whole map that never does. Default:

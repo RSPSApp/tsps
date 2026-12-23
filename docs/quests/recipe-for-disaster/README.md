@@ -17,6 +17,7 @@ The opening (Another Cook's Quest, the feast and the frozen room) was played on 
 
 ## Findings
 
+- **fixed** 21 December 2026: Sir Amik's inspection accepts Legends' Quest from its declared started state (currently stage 1), rather than requiring Gujuo's stage-5 agreement, and Quest Helper's Sir Amik route asks for the same. The 107 quest-point and completed-quest prerequisites remain enforced. The Cook also stops choosing Pirate Pete's partial recap after Pete has been rescued, so the complete common advice menu and Sir Amik's recipe remain reachable through More/Previous. Verified in `server/tests/rfd-dragon-token-bank.test.cjs`; these are targeted regression checks, not a new full-quest capture replay. [Sir Amik requirements](https://oldschool.runescape.wiki/w/Recipe_for_Disaster/Freeing_Sir_Amik_Varze).
 - **fixed** The start ([#8296](https://github.com/RSPSApp/tsps/issues/8296)), against RFD-Start, RFD-MountainDwarf, RFD-LumbridgeGuide and RFD-Finish (rev 243.1):
   - "Angry! It makes me angry!" goes on to "I needed to test you and see if I could trust you..." like the other answer. Both share one continuation, which the Wiki writes only under the second; the dumper now follows it.
   - The hand-in opens Another Cook's Quest's own scroll on its tick (RFD-Start tick 354): jingle 152, "You have assisted the Lumbridge Cook... again!", the chef's hat at zoom 400 and 78,128, and four reward lines. The Cook's "You absolutely MUST go through..." and the game message come once it is closed (tick 364). It is at the hand-in, not after the feast.
@@ -113,7 +114,7 @@ Played on `7c116796bd` (agent, claude-opus-5-5, slot 15, headless MCP). The acco
 | Continue: back on the way-in tile; four ticks later the quest completes, lamp and scroll | 1850 5 | yes |
 | The portal after completion does nothing | | yes (shown only while 1850 is 4) |
 
-Tests: `rfd-culinaromancer-finale` (a real world: the first visit, the last visit through completion, an old save in the old private room, prayer, Karamel's casts and ranged attack, Agrith's fire blast and telegrab), `quest-plugins` (RFD, Gelatinnoth), `qh728-q094`, `quest-helper-rfd`, `gelatinnoth-mother`, `gelatinnoth-mother-engine`, `npc-dialogue-event-entrypoints` (RFD).
+Tests: `rfd-culinaromancer-finale` (a real world: the first visit, the last visit through completion, an old save in the old private room, prayer, Karamel's casts and ranged attack, Agrith's fire blast and telegrab), `quest-plugins` (RFD, Gelatinnoth), `qh728-q094`, `quest-helper-rfd`, `gelatinnoth-mother`, `gelatinnoth-mother-engine`, `npc-dialogue-event-entrypoints-feast-pandemonium` (RFD).
 
 Edge cases:
 - The exit tile is saved before the fade; a logout or server stop inside comes back beside the portal, and a move, teleport or death during the fade cancels it. A save from the old private room (1889-1910, 5345-5366, plane 2) comes back to 3208,3218; a save that killed the Culinaromancer but never completed completes on login.
@@ -186,9 +187,9 @@ Played start to finish on `d2914912bd` (agent, claude-opus-5-5, slot 1, headless
 | Kaylee's secret for 200 gold (item box) | 10 / 1 / 0 / 0 | yes; the stage no longer moves here |
 | A coin on each ale (same slot, message, sound); drinking one is refused | unchanged | yes |
 | Rohak's first refusal | 20 / 1 / 1 / 0 | yes |
-| Four ales: an ale box, then the drunk messages; "Several beers later...." | 20 / 1 / 2 / 4 | yes; the fade overlay is not drawn |
+| Four ales: an ale box, then the drunk messages; "Several beers later...." | 20 / 1 / 2 / 4 | yes; the fade was added later (#8301, below) |
 | Drunk Rohak agrees | 30 / 1 / 1 / 4 | yes |
-| Sober Rohak takes 100 gold (item box) | 40 / 1 / 2 / 3, then one less about every 100 ticks | yes |
+| Sober Rohak takes 100 gold (item box) | 40 / 1 / 2 / 3, then one less about every 100 ticks | his clock starts at the first ale, not at the fee (#8301, below) |
 | Ingredients: egg box, 21-tick bake, hot cake on the table, game message and box | 50 | yes |
 | Take the cake in ice gloves: cool cake and message | 50 | yes |
 | Bare hands: the cake is juggled, then burns for 2 and drops at the player's feet; leather gloves take it hot with "Your gloves sizzle..." (review fix, played) | 50 | yes, rsprox 3250 |
@@ -202,10 +203,23 @@ Found in play and fixed: the barmaids' 3-coin check was never answered, so every
 Differences left as they are:
 - The coin message follows Wiki trivia's "the coin"; the recordings (RFD-MountainDwarf, 1003231, 1003072, 1003172) send "a coin".
 - Sober Rohak's "Oh my aching head...." has four dots in the recording and three in the generated transcript, which is not edited by hand.
-- Not implemented: Rohak walking to his oven and the beers fade.
 - Journal lines for stages the recording does not show are authored (marked `// ours`).
 
 Tests: `qh728-q094`, `quest-helper-rfd`, `rock-cake`, `dialogue-handouts`, `dialogue-handouts-talk`, `barcrawl-drinks`.
+
+### Rohak's scenes and Aris after the scroll — #8301, 22 December 2026
+
+From rsprox captures 1003231 (RFD-MountainDwarf), 1003172 and 1003072, all revision 243 on a normal world.
+
+- **Ales two to four:** the ale goes and 1893 rises as "Don't mind if I do!" shows (1003231 ticks 994, 1004, 1008). The "looks a bit drunk" messages come when it is continued.
+- **"Several beers later....":** the fourth ale's line is continued at 1009 and the screen fades out. The box shows at 1011 with no continue. At 1015 drunk Rohak (npc 6255) takes over and the screen fades in; at 1018 the box closes with "Rohak the dwarf looks very drunk."
+- **Drunk Rohak:** npc 6255 stands with seq 900 (`dwarf_drunkready`), a slump on his feet, and walks with seq 104. No recording has him lying down. In 31 recordings he keeps to x 2864-2866, y 9875-9878, and sober Rohak (6254) to x 2864-2866, y 9875-9877, so both spawns wander one tile.
+- **Sobering:** he stands sober for the deal (1046) and is drunk again at his first sobering step (1089, 1003172 tick 755, 1003072 tick 1181), before the fee in the last two. Steps are 100 ticks apart, from the first ale, and wait for an open chat or window to close. The Wiki has him sober up before the deal too, so more ales are needed; all three recordings give the fourth ale within 70 ticks. "Rohak the dwarf looks a little more sober." comes as he goes from three to two with the player by his table (1003172 tick 855); four to three is silent (755), and nobody was near him for the last two.
+- **The fee:** "100 gold, no less!", the ingredients line, then "You hand over 100 gold." No recording and no Wiki transcript has a choice to pay here. The choice ("Okay, 100 coins will be fine." / "No thanks.") belongs to the cake after the rescue (tick 1554).
+- **The bake:** as the egg box is continued (1108) he is moved to (2866,9875). Three ticks later he faces (2865,9875) and plays seq 3398 with sound 1017. The ingredients go, and the cake is on the table, at +21 (1129). The recorded walk, talk and worn-item clicks do nothing meanwhile; ours also holds every teleport, the All Settings window's close button, and every other tab's clicks except Examine. He stays at the fire at 1555-1577 and in 1003072; at 1108 and in 1003172 he wanders as he cooks. We keep him there.
+- **Aris:** her "council members left" line follows the scroll's close (1309), and the reward's level-ups follow her line (1316). The live client sends IF_CLOSE before the scroll's button; the web client sends it after, which used to close her line.
+
+Ours: sobering below four ales before the deal puts him back on his feet until he gets another. Where a player logs in partway through his sobering, the next step is 100 ticks from the login.
 
 ## Freeing Sir Amik Varze parity — 16 December 2026
 
@@ -284,7 +298,7 @@ Differences left as they are:
 
 - **Review 1 (tsps#8187):** an ordinary banana or monkey nuts used on a wise monkey before the briefing now plays the first conversation, as Talk-to does (in the recording both showings come after the recipe, ticks 701, 706). One clue bit alone no longer reads as briefed. Checked in game: at 1914 10 the banana on Mizaru played the first conversation, 1914 went to 20 only with the recipe, and the banana then played its showing (1915 10). `rfd-awowogei-all-freed.test.cjs` plays the eighth hand-in, the scroll and the all-freed scene in a headless world, plus a logout mid-scene. `monkey-madness-greegrees-native` checks the off-island greegree message with the recording's Karamjan (4031) and small ninja (4024) greegrees. After a burn with no raw snake left, the journal says to stuff another (ours).
 
-Tests: `quest-plugins` (Awowogei, RFD), `quest-helper-rfd`, `rfd-snake-pit-rope`, `rfd-wise-monkeys-first-talk`, `rfd-awowogei-all-freed`, `qh728-q094`, `monkey-madness-greegrees-native`, `npc-dialogue-event-entrypoints`.
+Tests: `quest-plugins` (Awowogei, RFD), `quest-helper-rfd`, `rfd-snake-pit-rope`, `rfd-wise-monkeys-first-talk`, `rfd-awowogei-all-freed`, `qh728-q094`, `monkey-madness-greegrees-native`, `npc-dialogue-event-entrypoints-feast-pandemonium`.
 
 ## Pirate Pete diving route — 10 December 2026
 
@@ -396,7 +410,7 @@ Differences left as they are:
 - The recording dives with a weapon only; a shield is unequipped too, as the recording does at the pen exit.
 - The journal lines for stages 30 and 40 are authored.
 
-Tests: `qh728-q094`, `quest-plugins`, `rfd-dragon-token-bank`, `quest-helper-rfd`, `quests-login-death-hooks`, `npc-dialogue-event-entrypoints`, `cooking`, `food-effects`.
+Tests: `qh728-q094`, `quest-plugins`, `rfd-dragon-token-bank`, `quest-helper-rfd`, `quests-login-death-hooks`, `npc-dialogue-event-entrypoints-feast-pandemonium`, `cooking`, `food-effects`.
 
 After main's opening, Mountain Dwarf, goblin generals, Lumbridge Guide and Evil Dave parity were merged in, Pete uses the shared rescue code from main. The frozen Aris speaks on Inspect and sets 1895 to 10 on "Ooooh yeah... I'll be right back!". The scroll shows the diving apparatus (7535) at zoom 400, as recorded. Rechecked in game on a fresh account: Inspect (10), the "-again" and "holding fishcakes" variants, the hand-in (110, QP +1, four times 1,000 XP), the scroll's title, model, zoom and position, then Aris's "7 council members left" line, tally 1852 = 1 and guest varbit 1860 = 0 after it closes, and a relog.
 

@@ -149,7 +149,10 @@ function register(api, common) {
   }
 
   // ---- the broken bridges ------------------------------------------------------------------
-  /** The far end: 4 tiles on from the player's end along the bridge's length. */
+  /**
+   * The far end: 4 tiles on from the player's end along the bridge's length. South is ForceMovement's
+   * direction 2: a raw client angle 0 reads as index 0 (north) when the packet is built.
+   */
   function bridgeLanding(player, object) {
     const location = object.getLocation();
     const face = object.getFace?.() ?? 0;
@@ -157,7 +160,7 @@ function register(api, common) {
     const alongY = face % 2 === 0; // 1x3: rotations 0/2 run north-south
     if (alongY) {
       const dir = p.getY() <= location.getY() ? 1 : -1;
-      return [p.getX(), p.getY() + 4 * dir, p.getZ(), dir > 0 ? 1024 : 0];
+      return [p.getX(), p.getY() + 4 * dir, p.getZ(), dir > 0 ? 1024 : 2];
     }
     const dir = p.getX() <= location.getX() ? 1 : -1;
     return [p.getX() + 4 * dir, p.getY(), p.getZ(), dir > 0 ? 1536 : 512];

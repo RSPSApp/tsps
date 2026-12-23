@@ -32,6 +32,17 @@ rsprox.net index, recordings 1527, 1526 (rev 224) and 722 (rev 231):
 - **Hydra leather Inspect** (1521 ticks 1472, 2391): an object box with the leather, "This leather
   looks pretty tough to work with... Maybe the dragonkin had a way."
 
+## The broken machinery
+
+`karuulm_hydra_room_broken_machine` (34587, "Broken machinery", op Investigate) stands at 1347,10263
+in the Karuulm Slayer Dungeon, outside the Alchemical Hydra's door. It is a hint at the working one:
+
+- **Investigate** (recording 1521, rev 224, ticks 1449 and 1460): the player says, with chathead
+  animation `chatneu2` (589), "This machine doesn't look like it's in working order... I wonder if
+  there's a fixed one, anywhere." The second was clicked with hydra leather carried; the line is the same.
+- **Hydra leather used on it** (Wiki, Broken machinery): the player says "I don't think this machine's
+  going to do anything in this state."
+
 ## Wiki
 
 - Hydra leather, Ferocious gloves: use the leather on the machinery with a hammer, Dragon Slayer II
@@ -44,3 +55,5 @@ rsprox.net index, recordings 1527, 1526 (rev 224) and 722 (rev 231):
 - With both the leather and the gloves carried, the leather is offered.
 - With nothing to feed and no hammer, the dormant line comes first.
 - Preset copies of the leather or gloves get "Preset items cannot be used for this.".
+- The broken machinery's hydra leather line isn't captured: it uses the Investigate line's chathead.
+  Any other item, ferocious gloves included, gets the default "Nothing interesting happens.".

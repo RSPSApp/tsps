@@ -224,10 +224,10 @@ test("a duel is called off whatever another plugin does with the removal", async
   assert.equal(sessions.size, 0);
 });
 
-test("a rat pit match is called off: each has their own bet back", async (t) => {
+/** A rat pit match under way, for 100 coins each. */
+async function betting(t) {
   const Match = require("../plugins/minigames/ratpits/Match.RatPits");
   const Common = require("../plugins/minigames/ratpits/Common.RatPits");
-  const admin = await owner();
   const [client, opponent] = [await withCopy([2650, 9640]), await enter([2651, 9640])];
   opponent.player.getInventory().resetItems();
   opponent.player.getInventory().adds(COINS, 1000);
@@ -248,6 +248,12 @@ test("a rat pit match is called off: each has their own bet back", async (t) => 
   }), true);
   assert.equal(Match.startFight(Match.sessionOf(client.player)), true);
   assert.deepEqual([held(client, COINS), held(opponent, COINS)], [0, 900]);
+  return { Match, client, opponent };
+}
+
+test("a rat pit match is called off: each has their own bet back", async (t) => {
+  const admin = await owner();
+  const { Match, client, opponent } = await betting(t);
   fill(client);
   fight(client, opponent);
   await turn([admin, rollback(client)]);
@@ -255,6 +261,36 @@ test("a rat pit match is called off: each has their own bet back", async (t) => 
   assert.deepEqual([waiting(client), floor(client)], [[[COINS, 100]], []]);
   assert.equal(held(opponent, COINS), 1000);
   assert.equal(Match.sessionOf(opponent.player), null);
+});
+
+/** Something in their inventory that no save is written with, until `mend`. */
+const spoil = (client) => client.player.getInventory().setItem(27, new core.Item(LOGS, NaN));
+const mend = (client) => client.player.getInventory().setItem(27, new core.Item(-1, 0));
+
+for (const side of ["loser", "winner"]) test(`when the ${side} can't be saved, a staked duel gives each their own stake back`, async (t) => {
+  t.mock.method(console, "error", () => {});
+  const { sessions, client, opponent } = await duelling();
+  const broken = side === "loser" ? client : opponent;
+  spoil(broken);
+  client.player.appendDeath();
+  ticks(6);
+  assert.equal(sessions.size, 0);
+  assert.deepEqual([client, opponent].map((each) => [held(each, WHIP), held(each, COINS)]), [[1, 100], [0, 700]]);
+  mend(broken);
+  saves().saveTogether([client.player, opponent.player], "autosave");
+  await saves().flush();
+});
+
+test("when a player can't be saved, a rat pit match gives each their own bet back", async (t) => {
+  t.mock.method(console, "error", () => {});
+  const { Match, client, opponent } = await betting(t);
+  spoil(client);
+  assert.equal(Match.cancelForPlayer(client.player), true, "leaving loses the match");
+  assert.deepEqual([held(client, COINS), held(opponent, COINS)], [100, 1000]);
+  assert.equal(Match.sessionOf(opponent.player), null);
+  mend(client);
+  saves().saveTogether([client.player, opponent.player], "autosave");
+  await saves().flush();
 });
 
 /** The price checker open with the client's whip in it. */

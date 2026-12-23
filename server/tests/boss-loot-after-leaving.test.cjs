@@ -215,3 +215,78 @@ for (const [name, room] of Object.entries(ROOMS).filter(([boss]) => boss !== "th
     }
   });
 }
+
+/** On the roof with Dusk (Echo), through the Echo's own Yes, in a league; their next Echo kill gives the Lithic sceptre for sure. */
+async function echoVisit(t) {
+  const { GameConstants } = require("../dist/game/GameConstants");
+  const Common = require("../plugins/bosses/grotesqueguardians/Common.GrotesqueGuardians");
+  const Roof = require("../plugins/bosses/grotesqueguardians/Roof.GrotesqueGuardians");
+  const profile = GameConstants.WORLD_PROFILE;
+  GameConstants.setWorldProfile("league");
+  t.after(() => GameConstants.setWorldProfile(profile));
+  const v = await visit(t, { at: [3426, 3540, 2], enter(visiting) {
+    const { player, core } = visiting;
+    player.setProfile("league");
+    player.setAttribute("league:type", 6);
+    player.setAttribute("league:areas", [...require("../plugins/modes/leagueareas/Common.LeagueAreaUnlocks").areas.keys()]);
+    player.setAttribute(Common.UNLOCKED_ATTRIBUTE, true);
+    player.setAttribute("echo-boss:loot", { version: 1, kills: { "grotesque-guardians": 49 }, received: {} });
+    player.getInventory().add(new core.Item(core.ItemIdentifiers.MORYTANIA_ECHO_ORB, 1));
+    visiting.PM.emitCustomEvent("echo-boss:start", { player, boss: "grotesque-guardians", handled: false });
+    visiting.until(() => Roof.roofOf(player)?.dusk, 10, "Dusk (Echo) waits on the roof");
+    visiting.ticks(2);
+    visiting.boss = Roof.roofOf(player).dusk;
+    // The Guardians' own table, beside the Echo's equipment.
+    visiting.PM.createApi(`LootAfterLeavingEcho-${visiting.username}`).onCustomEvent("npc-drops:roll", (event) => {
+      if (event.player === player && !event.echo) event.drops.push({ itemId: WHIP, amount: 1 });
+    });
+  } });
+  v.escape = () => v.input(() => Roof.escape({ player: v.player, objectId: Common.ids.locs.exit }));
+  v.sceptre = v.core.CacheDefinitions.getObjId("lithic_sceptre_uncharged");
+  v.kills = () => v.player.getAttribute("echo-boss:loot").kills["grotesque-guardians"];
+  v.killBoss();
+  return v;
+}
+
+test("the Echo Guardians: a player who leaves as Dusk (Echo) dies has the kill and all its loot, outside", async (t) => {
+  for (const way of ["teleport", "escape"]) for (const ticks of [1, 2, 3]) {
+    const what = `${way}, ${ticks} ticks after the last hit`;
+    const v = await echoVisit(t);
+    v.ticks(ticks);
+    if (way === "teleport") teleport(v);
+    else v.escape();
+    v.until(() => v.player.getPrivateArea() !== v.room, 6, what);
+    v.ticks(SETTLED);
+    assert.equal(v.kills(), 50, what);
+    for (const id of [v.sceptre, WHIP]) assert.deepEqual(piles(v, id).map(placeOf), ["open world [3426, 3541, 2]"], `${what}: ${id}`);
+  }
+});
+
+test("the Echo Guardians: a player who logs out as Dusk (Echo) dies has the loot at the next login", async (t) => {
+  for (const ticks of [1, 3, 5]) {
+    const v = await echoVisit(t);
+    v.ticks(ticks);
+    v.player.requestLogout();
+    v.until(() => !v.player.isRegistered(), SETTLED, "gone");
+    assert.equal(v.kills(), 50);
+    const waiting = v.player.getAttribute("inventory:window-items").map(({ id }) => id);
+    for (const id of [v.sceptre, WHIP]) {
+      assert.equal(waiting.filter((kept) => kept === id).length, 1, `${ticks} ticks after the last hit: ${id} waits`);
+      assert.equal(piles(v, id).length, 0, "none of it lies anywhere as well");
+    }
+  }
+});
+
+test("the Echo Guardians: a player who stays has the loot on the roof, one who dies with Dusk (Echo) has none", async (t) => {
+  const v = await echoVisit(t);
+  v.ticks(12);
+  assert.equal(v.kills(), 50);
+  for (const id of [v.sceptre, WHIP]) assert.ok(piles(v, id).length === 1 && piles(v, id)[0].getPrivateArea() === v.room, `${id}`);
+  const dying = await echoVisit(t);
+  dying.die();
+  dying.ticks(SETTLED);
+  for (const id of [dying.sceptre, WHIP]) {
+    assert.equal(piles(dying, id).filter((pile) => pile.getPrivateArea() === null).length, 0, `${id}`);
+  }
+  assert.ok(!dying.player.getAttribute("inventory:window-items")?.length);
+});

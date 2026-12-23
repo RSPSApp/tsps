@@ -35,9 +35,10 @@ function lootOutside(where) {
  * so weights, quantities and the Noon tertiary stay data. The pet goes through Pets' award.
  * `contextual`: what NpcDrops' own death roll for her carried (an echo orb), placed and told to the
  * loot tracker with the table's loot as one kill, as gargboss_dusk_death (rsprox_transcripts/237/01144.txt).
+ * `at`: where it falls, as "npc-drops:place" takes it.
  */
-function rollDrops(player, npc, contextual = [], location = npc.getLocation()) {
-  const where = { npc, location, area: undefined };
+function rollDrops(player, npc, contextual = [], at = { location: npc.getLocation() }) {
+  const where = { npc, ...at };
   lootOutside(where);
   const drops = [];
   Common.api.emitCustomEvent("npc-drops:roll-table", { player, npc, table: Common.data.drops, drops });
@@ -45,7 +46,7 @@ function rollDrops(player, npc, contextual = [], location = npc.getLocation()) {
   // counts the kill in the collection log; this roll only logs the loot.
   Common.api.emitCustomEvent("npc-drops:roll", { player, npc, npcId: npc.getId?.(), drops, countKill: false });
   Common.api.emitCustomEvent("npc-drops:place", {
-    player, npc, drops: [...contextual, ...drops], npcId: Common.ids.npcs.duskDeath, location: where.location, area: where.area,
+    player, npc, drops: [...contextual, ...drops], npcId: Common.ids.npcs.duskDeath, location: where.location, area: where.area, exit: where.exit,
   });
 }
 

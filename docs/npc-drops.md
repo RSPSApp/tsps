@@ -61,7 +61,7 @@ A private room closes with whatever lies on its floor. A kill's own loot is kept
 | The Phantom Muspah | 2909,10317, by the crevice; also loot that fell in the 5 ticks before |
 | Vorkath | 2272,4052, outside the rocks |
 | Skotizo | 1662,10049, by the altar |
-| The Grotesque Guardians | 3426,3541 on the second floor, by the way up |
+| The Grotesque Guardians, and their Echo with its equipment | 3426,3541 on the second floor, by the way up |
 | Obor and Bryophyta (their own drop; the chest is as it was) | 3095,9833 and 3174,9900, outside the lair |
 
 The Desert Treasure II bosses have their own table above, and Zulrah's and the Alchemical Hydra's loot lies under the player. No recording shows a player leaving before the loot falls, so the tiles are ours. Loot that had already fallen does stay in the room on live, for a player who leaves three ticks later (Vorkath, rsprox 227/00572 t23826; Bryophyta, 227/00569 t1468) or six (the Muspah, 227/01762 t15802, 227/01767 t1259), all on Leagues worlds. `server/tests/boss-loot-after-leaving.test.cjs` plays each.

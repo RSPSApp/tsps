@@ -195,6 +195,8 @@ module.exports = function registerMountainDaughterQuest(api) {
   const NORTH_SHORE_TILE = new Location(2776, 3699, 0);
   const ISLAND_ONE_TILE = new Location(2772, 3684, 0);
   const ISLAND_TWO_TILE = new Location(2773, 3691, 0);
+  /** The clump of rocks (2773,3688) stands in the lake: the north end of island one is two tiles off, with water between. */
+  const CLUMP_APPROACH_RANGE = 2;
   const ISLAND_THREE_TILE = new Location(2778, 3691, 0);
   const CORPSE_TILE = new Location(2784, 10078, 0);
   const KENDAL_TILE = new Location(2788, 10081, 0);
@@ -1110,6 +1112,11 @@ module.exports = function registerMountainDaughterQuest(api) {
     if (use === "bad") player.moveTo(SHORE_TILE);
   }
 
+  /** The jump and the pole both start from the shore, as no tile a player can stand on there touches the rocks. */
+  function approachClump(event) {
+    if (event.objectId === CLUMP_OF_ROCKS_OBJECT_ID) event.approachRange = CLUMP_APPROACH_RANGE;
+  }
+
   function jumpAcrossClump(event) {
     const { player, objectId } = event;
     if (objectId !== CLUMP_OF_ROCKS_OBJECT_ID) return;
@@ -1554,6 +1561,7 @@ module.exports = function registerMountainDaughterQuest(api) {
   api.onItemAction("White pearl", { Eat: eatWhitePearl });
   api.onItemOnObject(handleItemOnObject, { noted: false });
   api.onObjectInteraction(handleObjectInteraction);
+  api.onObjectRoute(approachClump);
   api.onZoneEnter(LAIR_ZONE, handleLairEnter);
   api.onZoneExit(LAIR_ZONE, handleLairExit);
   api.onPlayerLogin(handleLogin);

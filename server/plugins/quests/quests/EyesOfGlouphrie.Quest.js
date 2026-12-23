@@ -37,7 +37,8 @@
  *   Brimstail-kills-his-creature case and the Wiki's last creature at the entrance are
  *   not simulated.
  * - cutscene stage directions (camera, maps, flashbacks) are chatbox text only, but for the
- *   sabotage and the machine's start (docs/quests/eyes-of-glouphrie-sabotage.md, -activation.md).
+ *   sabotage and the machine's start (docs/quests/eyes-of-glouphrie-sabotage.md, -activation.md)
+ *   and Hazelmere's mind link (-mind-link.md).
  * - while this quest is in progress Hazelmere plays its variants; the shared Grand Tree
  *   dialogue resumes when it is not (Grand Tree registers after this quest).
  * - pre-sabotage machine clicks and the interface-less puzzle steps answer with short
@@ -57,6 +58,7 @@ const { createCreatures, CUTE, EVIL, GONE } = require("../eyesofglouphrie/Creatu
 const CHATHEADS = require("../data/eyes-of-glouphrie-chatheads.json");
 const { createSabotage } = require("../eyesofglouphrie/Sabotage.EyesOfGlouphrie");
 const { createActivation } = require("../eyesofglouphrie/Activation.EyesOfGlouphrie");
+const { createMindLink } = require("../eyesofglouphrie/MindLink.EyesOfGlouphrie");
 
 module.exports = function registerEyesOfGlouphrieQuest(api) {
   const {
@@ -184,6 +186,8 @@ module.exports = function registerEyesOfGlouphrieQuest(api) {
   /** One a creature, in the order Creatures.EyesOfGlouphrie.js lists them. */
   const SPY_BITS = Array.from({ length: creatures.count }, (_, index) => 1 << (6 + index));
   const VARBIT_ALL_REVEALED = 2503; // varp 844 bit 12: set with the other five creatures
+  /** Hazelmere has linked minds with the player, so his story starts from there if it is broken off. */
+  const BIT_MIND_LINKED = 1 << 12;
 
   // Transcript variant keys used directly by game actions.
   const TRANSCRIPT_INSPECT_BROKEN = "the-anti-illusion-machine-inspecting-the-broken-machine";
@@ -201,7 +205,19 @@ module.exports = function registerEyesOfGlouphrieQuest(api) {
    * Wiki export markers that would end the branch; the conversation continues after
    * them (the Hazelmere magic-level conditions sit behind one).
    */
-  const CONTINUE_MARKER_STEP_IDS = new Set(["nEEScV", "B-nJgN", "Lhdq1_"]);
+  const CONTINUE_MARKER_STEP_IDS = new Set(["nEEScV"]);
+
+  const VARIANT_HAZELMERE = "discussion-with-hazelmere-speaking-with-hazelmere";
+  const VARIANT_HAZELMERE_AGAIN = "discussion-with-hazelmere-speaking-with-hazelmere-again-if-his-dialogue-is-interrupted";
+  /** "The mage starts to speak but all you hear is:", in each of his three talks. */
+  const MUMBLE_STEP_IDS = new Set(["hxD1-o", "I65ozU", "n_3cQk"]);
+  /** The transcript's "casts a mind spell on the player's head", in each of them. */
+  const LINK_AGAIN_STEP_ID = "5egMPQ";
+  const MIND_LINK_STEP_IDS = new Set(["llTT30", LINK_AGAIN_STEP_ID, "TaVt6i"]);
+  const STORY_ONCE_LINKED_STEP_ID = "nEEScV";
+  /** Boxes the transcript marks as missing, by the step that marks them. */
+  const MISSING_BOX_IDS = { "B-nJgN": "eyes-of-glouphrie:linked", Lhdq1_: "eyes-of-glouphrie:voice" };
+  const WEIRD = "Weird! How are you doing this Hazelmere?";
 
   /** The damage is told in boxes, unlike the page's other messages. */
   const DAMAGE_BOX_STEP_IDS = new Set(["EL4wxK", "RBl2oW", "eWHbkg"]);
@@ -225,6 +241,7 @@ module.exports = function registerEyesOfGlouphrieQuest(api) {
     cut: (player) => syncMachineState(player),
   });
   const activation = createActivation(api, { reveals: showIzzie, finish: machineStarted, cut: machineStarted });
+  const mindLink = createMindLink(api);
   // Cache 2757: the side layer is populated by interface_inv_init (149).
   const EXCHANGER_INTERFACE = 111, LOCK_INTERFACE = 145, MACHINE_INTERFACE = 189, DISC_SIDE_INTERFACE = 185;
   const EXCHANGE_INPUT_INVENTORY = 438, EXCHANGE_OUTPUT_INVENTORY = 439;
@@ -486,7 +503,7 @@ module.exports = function registerEyesOfGlouphrieQuest(api) {
       return { page: PAGE, variant: "discussion-with-hazelmere-talking-to-hazelmere-again-before-going-back-to-brimstail" };
     }
     if (stage >= STAGE_SENT_TO_HAZELMERE) {
-      return { page: PAGE, variant: "discussion-with-hazelmere-speaking-with-hazelmere" };
+      return { page: PAGE, variant: hasBit(player, BIT_MIND_LINKED) ? VARIANT_HAZELMERE_AGAIN : VARIANT_HAZELMERE };
     }
     return null;
   }
@@ -690,6 +707,37 @@ module.exports = function registerEyesOfGlouphrieQuest(api) {
         if (quest.getStage(player) === STAGE_REPAIRED && hasBit(player, BIT_FIXED_DISCS)) quest.setStage(player, STAGE_REPAIR_REPORTED);
       };
     }
+  }
+
+  /** Hazelmere's mind link: its boxes, the scene and where a broken-off story picks up. */
+  function handleMindLink(event) {
+    const { player, stepId } = event;
+    if (!isHazelmere(event.npcId) || event.playing?.page !== PAGE) return;
+    if (MUMBLE_STEP_IDS.has(stepId) || Object.values(MISSING_BOX_IDS).includes(stepId)) {
+      event.handled = true;
+      event.box = { statement: true };
+    } else if (MIND_LINK_STEP_IDS.has(stepId)) {
+      event.handled = true;
+      if (quest.getStage(player) === STAGE_SENT_TO_HAZELMERE && player.getSkillManager().getMaxLevel(Skill.MAGIC) >= MAGIC_REQUIREMENT) {
+        setBit(player, BIT_MIND_LINKED);
+        player.getPacketSender().sendVarbit(VARBIT_EYEGLO_QUEST, nativeProgress(STAGE_SENT_TO_HAZELMERE, player));
+      }
+      // A story broken off "continues above" (the transcript's jump): from the link on.
+      const story = () => startTranscript(api, player, event.npcId, PAGE, VARIANT_HAZELMERE,
+        (steps) => steps.slice(steps.findIndex((step) => step.id === STORY_ONCE_LINKED_STEP_ID) + 1), event.npc);
+      event.wait = (resume) => mindLink.play(player, event.npc, stepId === LINK_AGAIN_STEP_ID ? story : resume);
+    } else if (MISSING_BOX_IDS[stepId]) {
+      event.handled = true;
+      event.steps = [{ type: "message", id: MISSING_BOX_IDS[stepId], text: stepId === "Lhdq1_" ? mindLink.VOICE : mindLink.LINKED }];
+    }
+  }
+
+  /** What is only thought is in live's colour: all Hazelmere says over the link, and the player once they have the knack. */
+  function colourThought(request) {
+    const { player, step } = request;
+    if (!isHazelmere(request.npcId) || request.playing?.page !== PAGE || !hasBit(player, BIT_MIND_LINKED)) return;
+    const thought = typeof step.player === "string" ? step.player !== WEIRD : typeof step.styled === "string";
+    if (thought) request.text = mindLink.THOUGHT + request.text;
   }
 
   function handleAction(event) {
@@ -1332,6 +1380,7 @@ module.exports = function registerEyesOfGlouphrieQuest(api) {
   function nativeProgress(stage, player) {
     stage |= 0;
     if (stage === STAGE_STARTED && lookedAround(player)) return 2;
+    if (stage === STAGE_SENT_TO_HAZELMERE && hasBit(player, BIT_MIND_LINKED)) return 9;
     if (stage === STAGE_OPERATIONAL && hasBit(player, BIT_SPOKE_AFTER_ACTIVATION)) return 40;
     const phases = [0, 1, 5, 15, 20, 20, 23, 25, 27, 30, 36, 50, 60];
     return phases[Math.max(0, Math.min(stage, STAGE_COMPLETE))];
@@ -1376,9 +1425,11 @@ module.exports = function registerEyesOfGlouphrieQuest(api) {
   api.onCustomEvent("npc-dialogue:line", setRecordedHead);
   api.onCustomEvent("npc-dialogue:line", handleBrimstailPageLine);
   api.onCustomEvent("npc-dialogue:line", handleStoryLine);
+  api.onCustomEvent("npc-dialogue:line", colourThought);
   api.onCustomEvent("npc-dialogue:hook", handleHook);
   api.onCustomEvent("npc-dialogue:choice", handleChoice);
   api.onCustomEvent("npc-dialogue:action", handleAction);
+  api.onCustomEvent("npc-dialogue:action", handleMindLink);
   api.onObjectInteraction("Oaknock's Machine", {
     Repair: repairMachine,
     Unlock: unlockMachine,

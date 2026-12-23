@@ -140,7 +140,9 @@ restores.
 
 A kit is the cache's own copies of real items (`br_ags`, `fake_deathrune`). `server/plugins/items/ItemCopies.js`
 gives a copy the special attack, ammunition and potion of the item it copies. Last Man Standing and these challenges
-both register them, so either works in a world without the other.
+both register them, so either works in a world without the other. A
+special that asks which weapon is held (`CombatSpecial.weaponIdFor`) is told the original, so the dragon knives' special
+works with the copies as well. The noxious halberd's needs poison or venom, which nothing in the challenges gives.
 
 ## Rewards
 

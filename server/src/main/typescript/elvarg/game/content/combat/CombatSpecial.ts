@@ -42,8 +42,8 @@ export class CombatSpecial {
     public static readonly TEMPLATE_VERSION = 1;
     private readonly template: CombatSpecial | null;
     private readonly templateItemId: number | undefined;
-    /** Native behavior identity, while inventory and equipment retain their custom ids. */
-    public static weaponIdFor(player: Player): number {const id=player.getEquipment().get(Equipment.WEAPON_SLOT)?.getId?.()??-1;return CombatSpecial.getForWeaponId(id)?.templateItemId??id;}
+    /** Native behavior identity (a minigame's copy is the item it copies), while inventory and equipment retain their custom ids. */
+    public static weaponIdFor(player: Player): number {const id=player.getEquipment().get(Equipment.WEAPON_SLOT)?.getId?.()??-1;return CombatSpecial.getForWeaponId(id)?.templateItemId??ItemAliases.baseOf(id)??id;}
     private readonly overrideDrainAmount: boolean;
     private readonly methodDecorator?: (method: CombatMethod) => CombatMethod;
     public resolveProvidedMethod(method: CombatMethod): CombatMethod {return this.methodDecorator?.(method)??method;}

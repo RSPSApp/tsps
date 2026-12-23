@@ -370,7 +370,9 @@ test("each of the five falls with one of the Wiki's lines, and the last brings K
   const session = await reach(f, 2);
   await listen(f);
   const said = overheads(session);
+  const five = npcs(session);
   await beatFive(f, session);
+  assert.equal(five.some((npc) => npc.isDyingFunction()), false, "not a monster's death, with its drops and kill counts");
   const last = said.filter((text) => overhead.farewells.includes(text));
   assert.equal(last.length, 5);
   assert.deepEqual([stage(f), score(f)], [3, 0]);
@@ -395,7 +397,30 @@ test("Kevin sees a weapon a tick sooner, and Pete says what went wrong", async (
   assert.equal(score(f), 0);
 });
 
-test("caught out five times, not in a row, completes it: the first time with the supplies' chest line and score", async (t) => {
+test("the weapons on the client's list can catch Kevin out with their specials, the copies as the real ones", async (t) => {
+  const f = actor(t);
+  const session = await reach(f, 3);
+  await listen(f);
+  const [kevin] = npcs(session);
+  const ammunition = { br_darkbow: "fake_dragon_arrow", br_magic_bow: "fake_amethyst_arrow", br_heavy_ballista: "br_dragon_javelin" };
+  const ranged = ["br_darkbow", "br_magic_bow", "br_dragon_knife", "br_heavy_ballista", "br_dragon_thrownaxe"];
+  const melee = ["br_ags", "br_dragon_claws", "br_ancient_godsword", "br_granite_maul", "br_dragon_dagger", "br_abyssal_whip"];
+  // The noxious halberd's special only works while poisoned or envenomed, and nothing here does either.
+  const listed = [...ranged, ...melee, "br_voidwaker", "br_noxious_halberd"];
+  const carried = [...D().getEnumValues(special.kitEnum)].map(([, item]) => Number(item)).filter((item) => core.CombatSpecial.getForWeaponId(item));
+  assert.deepEqual(carried.map((item) => D().getObjNames().get(item)).sort(), listed.sort());
+  for (const name of [...ranged, ...melee, "br_voidwaker"]) {
+    const arrows = ammunition[name];
+    if (arrows && f.p.getEquipment().getItems()[core.Equipment.AMMUNITION_SLOT]?.getId() !== id(arrows)) await tick(f, session, wield(arrows));
+    await lull(f, session, melee.includes(name) ? "br_magic_bow" : "br_abyssal_whip");
+    beside(f, kevin);
+    session.score = 0;
+    await tick(f, session, wield(name), attack(kevin), specialOrb);
+    assert.equal(session.score, 1, name);
+  }
+});
+
+test("caught out five times, not in a row, completes it, and Pete says so", async (t) => {
   const f = actor(t);
   const session = await reach(f, 3);
   await listen(f);

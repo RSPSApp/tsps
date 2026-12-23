@@ -29,6 +29,7 @@ module.exports = function registerBiohazardQuest(api) {
     ItemIdentifiers, NpcIdentifiers, ObjectIdentifiers,
   } = api.core;
   const { registerQuest, refreshQuestList, startTranscript } = require("../QuestRuntime");
+  const { died } = require("../../world/Landing");
   const ObstacleRunner = require("../../skills/agility/ObstacleRunner.Agility");
   let obstacleRunnerReady = false;
 
@@ -525,6 +526,7 @@ module.exports = function registerBiohazardQuest(api) {
   function climbRopeLadder(player, westbound) {
     animate(player, CLIMB_LADDER_ANIMATION);
     later(player, 1, () => {
+      if (died(player)) return;
       // Omart's first crossing counts once the player lands (the varp moves with the landing).
       if (westbound && quest.getStage(player) === STAGE_RELEASED_PIGEONS) quest.setStage(player, STAGE_CLIMBED_LADDER);
       player.moveTo(westbound ? WEST_ARDOUGNE_LANDING : EAST_ARDOUGNE_LANDING);

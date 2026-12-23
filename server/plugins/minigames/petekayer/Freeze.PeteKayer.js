@@ -26,7 +26,7 @@ const sameTile = (a, b) => a.getLocation().equals(b.getLocation());
 function begin(session) {
   const { player } = session;
   const { CacheDefinitions, MagicSpellbook } = Common.core;
-  Object.assign(session, { partners: [], flowers: [], hidden: 0, process, onEnd: ({ player: gone }) => Completion.claim(gone) });
+  Object.assign(session, { partners: [], flowers: [], hidden: 0, process });
   Session.giveKit(session);
   session.area.multi = true; // Pete: "draw them together", then "freeze them both"
   player.setSpellbook(MagicSpellbook.ANCIENT);
@@ -48,9 +48,8 @@ function startStage(session, stage) {
   });
 }
 
-/** What this stage asks for, without his greeting. */
 function explainAgain(session) {
-  Talk.converse(session, stageOf(session).talk.slice(1));
+  Talk.repeat(session, stageOf(session).talk);
 }
 
 function clearStage(session) {
@@ -174,20 +173,28 @@ function refreeze(partner) {
 }
 
 function finishStage(session) {
-  clearStage(session);
   recover(session);
   session.hidden = 0;
   if (session.stage === freeze.stages.length) return complete(session);
+  clearStage(session);
   startStage(session, session.stage + 1);
   Talk.converse(session, stageOf(session).talk);
 }
 
-/** Nothing follows the third stage until the player goes back to Pete. */
+/** Nothing follows the third stage until the player goes back to Pete. Its partners stay long enough to be heard. */
 function complete(session) {
   Completion.complete(session.player, NAME);
-  session.process = null;
+  session.process = partnersLeave;
+  session.leavesAt = session.tick + freeze.staysTicks;
   session.talkTo = offerAgain;
   Talk.converse(session, freeze.won);
+}
+
+function partnersLeave(session) {
+  for (const { npc } of session.partners) Session.mend(npc);
+  if (session.tick < session.leavesAt) return;
+  clearStage(session);
+  session.process = null;
 }
 
 function offerAgain(session) {
@@ -197,6 +204,7 @@ function offerAgain(session) {
 
 function playAgain(session) {
   session.process = process;
+  clearStage(session);
   recover(session);
   startStage(session, freeze.stages.length);
 }

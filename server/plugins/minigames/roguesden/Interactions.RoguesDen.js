@@ -5,6 +5,7 @@
  * maze loc to its unit (the obstacles themselves are in Obstacles.RoguesDen). Everything is keyed
  * on the cache's ids and placements from Common.
  */
+const { died } = require("../../world/Landing");
 const Common = require("./Common.RoguesDen");
 const Run = require("./Run.RoguesDen");
 const Maze = require("./Obstacles.RoguesDen");
@@ -56,8 +57,9 @@ function moveThrough(player, to, ticks = 1, onArrive = null) {
     execute() {
       this.stop();
       if (!player.isRegistered?.()) return;
-      player.moveTo(to);
       player.getMovementQueue().setBlockMovement?.(false);
+      if (died(player)) return;
+      player.moveTo(to);
       onArrive?.();
     }
     stop() {

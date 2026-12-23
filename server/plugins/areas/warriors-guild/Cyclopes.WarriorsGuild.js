@@ -8,6 +8,7 @@
  */
 const Guild = require("./Common.WarriorsGuild");
 const Animator = require("./Animator.WarriorsGuild");
+const { died } = require("../../world/Landing");
 
 const ENTRY_TOKENS = 100;
 const TOKENS_PER_MINUTE = 10;
@@ -236,7 +237,9 @@ function climbLadder({ player, location }) {
   const ladder = [LADDER_DOWN, LADDER_UP].find(({ at }) => location.x === at[0] && location.y === at[1] && location.z === at[2]);
   if (!ladder) return false;
   player.performAnimation(new Guild.core.Animation(ladder.animation));
-  Guild.later(player, 1, () => player.moveTo(Guild.tile(...ladder.to)));
+  Guild.later(player, 1, () => {
+    if (!died(player)) player.moveTo(Guild.tile(...ladder.to));
+  });
 }
 
 function basementUnlocked(player) {

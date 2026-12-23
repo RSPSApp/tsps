@@ -60,6 +60,9 @@
  * Source: https://oldschool.runescape.wiki/w/Contact! and
  * https://oldschool.runescape.wiki/w/Transcript:Contact!
  */
+
+const { died } = require("../../world/Landing");
+
 module.exports = function registerContactQuest(api) {
   const {
     Animation,
@@ -348,7 +351,7 @@ module.exports = function registerContactQuest(api) {
   function climb(player, then) {
     player.getMovementQueue().reset();
     player.performAnimation(new Animation(CLIMB_ANIM));
-    later(player, 1, then);
+    later(player, 1, () => died(player) || then());
   }
 
   // ==========================================================================

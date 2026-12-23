@@ -82,6 +82,8 @@
  *  - The 9-4-1 power distribution uses the real cache interface 738 (Add/Subtract on
  *    widgets 21-26, Confirm 38) and drives varbits 13603-13605.
  */
+const { died } = require("../../world/Landing");
+
 module.exports = function registerLandOfTheGoblinsQuest(api) {
   const {
     Equipment,
@@ -887,7 +889,7 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
       else Scenes.fade(player, true);
       Scenes.later(player, land - 1, () => {
         Scenes.controls(player, false);
-        if (!onStairs()) {
+        if (died(player) || !onStairs()) {
           Scenes.closeFade(player);
           return;
         }

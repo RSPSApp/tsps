@@ -1,0 +1,7 @@
+{
+  "item": "Quests/Learning the Ropes",
+  "note": "2026-12-23: Tutorial doors and gates let only the player who clicked through. Their doorway stood open to everyone for two ticks, so a new player could run out of the first house behind someone else before talking to the Gielinor Guide, and the door then refused to let them back in; the Master Chef could wander out of his kitchen, and players inside got \"I can't reach that!\" until he came back. OSRS's invisible wall (inviswall, 38848), named by the recorded run but not sent before, now stands there meanwhile. The mining instructor gives a lost pickaxe back until the dagger is worn, and the survival expert a lost net while the shrimps still have to be cooked: without them a player who had also lost the ore, bar, dagger or shrimps had no way on. No recording shows what the instructors do then; the Wiki has the mining instructor hand over a lost hammer again after the dagger.",
+  "implementedIn": [
+    "server/tests/tutorial-island.test.cjs"
+  ]
+}

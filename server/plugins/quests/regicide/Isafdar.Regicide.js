@@ -41,6 +41,7 @@
  */
 const agilityWaived = require("../../skills/AgilityWaiver");
 const ObstacleRunner = require("../../skills/agility/ObstacleRunner.Agility");
+const { died } = require("../../world/Landing");
 
 const TILE = Object.freeze({
   WELL_LANDING: [2343, 9622, 0], // t1031
@@ -128,7 +129,7 @@ function register(api, common, talk) {
     });
     common.later(player, 2, () => {
       common.busy(player, true);
-      common.moveTo(player, TILE.WELL_LANDING);
+      if (!died(player)) common.moveTo(player, TILE.WELL_LANDING);
     });
     common.later(player, 3, () => {
       common.minimap(player, false);

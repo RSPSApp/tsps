@@ -204,7 +204,7 @@ const STATE_KEY = 'quest.garden_of_tranquillity.state';
 
 
 const scenarios = [
-  { key: 'elstan', npc: () => N.ELSTAN, choice: "Okay, I'll grow you some marigolds.", crop: 'MARIGOLD', x: 3054, y: 3307, bit: 967, condition: 'SMBSOR' },
+  { key: 'elstan', npc: () => N.ELSTAN, choice: "Okay, I'll grow you some marigolds.", crop: 'MARIGOLD', x: 3054, y: 3307, bit: 967, condition: 'LrmNsG' },
   { key: 'lyra', npc: () => N.LYRA, choice: "That's a deal - I'll grow a patch of onions for you.", crop: 'ONION', x: 3601, y: 3529, bit: 968, condition: 'gwlRoy' },
   { key: 'kragen', npc: () => N.KRAGEN, choice: "That's a deal - I'll let you know when your cabbages are ready.", crop: 'CABBAGE', x: 2669, y: 3378, bit: 971, condition: 'jGaiJa' },
 ];

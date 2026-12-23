@@ -386,6 +386,11 @@ the generic Ladders plugin's `ladders:climb`, which otherwise claims every Climb
   With money in it, no jar can be removed: "You can't remove the tip jar while there's money in it."
   is a message box after Yes to "Really remove it?" (rsprox.net 254, rev 229) and at once for its
   room in the house viewer (254, 2803), unless another room has a jar too (Wiki).
+- **During a scrying view** (pool or nexus) the side tabs are closed, as live closes them (rsprox 230/02901
+  tick 552), and the server takes nothing but Continue, talking, the lists that stay open and logging out;
+  nobody can target the player. A pool aimed at the Wilderness only counts the players there (Wiki:
+  Scrying pool). A logout, a lost connection or a server stop puts the player at the house's portal, and a
+  death is the house's.
 - **Scrying pool:** Scry offers the room's directed portals and the entrance, places the player
   at the destination with the captured overlay and "You view ..." ("You view the Yanille
   portal..." for the entrance), and when they continue says how many players are there ("You see
@@ -574,6 +579,8 @@ a blue 0. Ours: at 2 hitpoints it takes 1, as no recording touches at 2.
   is on, then the loc goes and the NPC stands in (rsprox.net 2877 ticks 59 and 186, 2904 tick
   2306). Ending the mode puts the loc back (2877 tick 471). In either mode they attack nearby
   players, including the owner (Wiki: Dungeon; 2877 ticks 197-198, a combat-126 owner).
+  Each statue makes one monster, on its own tile: one Rocnar in an oubliette (rsprox.net 2874
+  ticks 1336-1347, rev 230).
 - **Doors and cages** open and close; in challenge mode they are locked to guests, who pick or
   force them at the Wiki's odds.
 - **Oubliette cage Build-in:** the floor sits inside the cage, so the cage's Build-in (op4) opens

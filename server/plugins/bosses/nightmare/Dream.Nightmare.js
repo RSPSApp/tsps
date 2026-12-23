@@ -14,6 +14,7 @@
  */
 const Common = require("./Common.Nightmare");
 const Scoreboard = require("./Scoreboard.Nightmare");
+const { died, onTheWay } = require("../../world/Landing");
 
 /** Every dream there is, and The Nightmare's shared one while it takes players. */
 const dreams = new Set();
@@ -185,7 +186,8 @@ const dreamOf = (player) => {
 
 /**
  * The captured trip: asleep behind a fade where they stand, moved in on the third tick and
- * woken, the fade lifting a tick later and the message box waiting to be continued.
+ * woken, the fade lifting a tick later and the message box waiting to be continued. One who died
+ * meanwhile, or is somewhere else, stays out.
  */
 function pullIn(player, dream) {
   const { entry, varbits } = Common.data;
@@ -202,9 +204,10 @@ function pullIn(player, dream) {
   Common.core.StatementDialogue.send(player, message, false);
   Common.later(1, () => player.isRegistered() && sender.sendVarbit(varbits.minimap, 2));
   dream.arriving.add(player);
+  const asleep = onTheWay(player);
   Common.later(entry.moveTicks, () => {
     dream.arriving.delete(player);
-    if (!player.isRegistered() || dream.ended) return;
+    if (!player.isRegistered() || dream.ended || !asleep()) return stayOut(player, dream);
     dream.addPlayer(player);
     dream.area.enter(player);
     player.moveTo(dream.tile(Common.data.arena.arrival));
@@ -228,6 +231,19 @@ function pullIn(player, dream) {
       dream.fight?.playerArrived(player);
     });
   });
+}
+
+/** The trip in ended without them: their screen is back, and a dream nobody is in or on their way to ends. */
+function stayOut(player, dream) {
+  if (dream.players.size === 0 && dream.arriving.size === 0) dream.end();
+  if (!player.isRegistered()) return;
+  const { varbits } = Common.data;
+  const sender = player.getPacketSender();
+  if (dream.phosani) sender.sendVarbit(varbits.inPhosani, 0);
+  sender.sendVarbit(varbits.busy, 0);
+  sender.sendVarbit(varbits.minimap, 0);
+  sender.sendInterfaceRemoval();
+  Common.closeFade(player);
 }
 
 /** The pet following the player (the Pets plugin's), if any. */
@@ -284,10 +300,12 @@ function leave(player) {
   Common.core.StatementDialogue.send(player, out.message, false);
   Common.later(out.moveTicks, () => {
     if (!player.isRegistered()) return;
-    const tile = dream.exitTile();
-    player.moveTo(Common.toLocation(tile));
-    dream.removePlayer(player);
-    player.performAnimation(Common.animation(Common.data.entry.wakeAnim));
+    // One who died in the dream first is still in it: the death wakes them (wakeByPool).
+    if (!died(player) && dreamOf(player) === dream) {
+      player.moveTo(Common.toLocation(dream.exitTile()));
+      dream.removePlayer(player);
+      player.performAnimation(Common.animation(Common.data.entry.wakeAnim));
+    }
     sender.sendVarbit(varbits.minimap, 0);
     Common.later(1, () => {
       if (!player.isRegistered()) return;

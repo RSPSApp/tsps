@@ -335,7 +335,9 @@ module.exports = function attachDialogue(api, { state, talk, cats, mansion, ware
     const line = SENT_TO_SEWERS[event.text];
     if (!line || stage > STAGE.STARTED) return;
     if (stage === STAGE.STARTED) event.text = line;
-    else if (!event.text.startsWith("Well, my dear.")) event.skip = true;
+    // Before Ratcatchers live asks only this (rsprox.com e0026b105b1d48278e5baae56c8e26da tick 3936, ratcatch_var unset).
+    else if (event.text.startsWith("Well, my dear.")) event.text = "Is there anything I can do for you?";
+    else event.skip = true;
   }
 
   function charmerLine(event) {

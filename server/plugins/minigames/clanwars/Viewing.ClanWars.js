@@ -3,6 +3,7 @@
  */
 const C = require("./Common.ClanWars");
 const Layout = require("./Layout.ClanWars");
+const { lockViews } = require("../../world/ViewLock");
 const active = new Map();
 const BUTTONS = ["central", "sw", "se", "nw", "ne"];
 const FRACTIONS = [[0.5, 0.5], [0.25, 0.25], [0.75, 0.25], [0.25, 0.75], [0.75, 0.75]];
@@ -110,5 +111,6 @@ function attach(api) {
   api.onInterfaceActionClick(clicked);
   api.onCustomEvent("interface:closed", closed);
   api.onServerShutdown(shutdown);
+  lockViews(api, player => active.has(player), { controls: "clanwars_view" });
 }
 module.exports = { use, stop, tick, attach, active };

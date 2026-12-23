@@ -551,7 +551,7 @@ test("entering again while Kruk is dying leaves only his remains", async (t) => 
   lastHit(f, first);
   ticks(1);
   await click(f, 28685, 2531, 9225, "Exit", 2);
-  await click(f, 28684, 2531, 9227, "Enter", 2);
+  await click(f, 28684, 2531, 9227, "Enter", 1);
   assert.equal(h.stage(f), 65);
   assert.equal(ownNpcs(f, 6805).length, 1);
   ticks(12);
@@ -623,3 +623,18 @@ for (const { name, id, count, stage, items, meet, at } of [
     assert.deepEqual([ownNpcs(other, id).length, ownNpcs(other, 6812).length], [count, 1]);
   });
 }
+
+test("Kruk follows a player who runs across the arena, and keeps fighting", async (t) => {
+  const f = actor(t, [2531, 9228, 1]);
+  const kruk = await enterArena(f);
+  assert.ok(kruk.getCombat().getTarget() === f.player);
+  // Runs to the far west of the arena, by the third exit: 17 tiles from where Kruk stands at first.
+  await f.connection.dispatch([{ type: "move", worldX: 2518, worldY: 9210, modifierFlags: 0, run: true }]);
+  for (let i = 0; i < 40; i++) {
+    f.player.getSkillManager().setCurrentLevels(h.core.Skill.HITPOINTS, 99, false);
+    ticks(1);
+    assert.ok(kruk.getCombat().getTarget() === f.player, `Kruk let go on tick ${i + 1}`);
+  }
+  assert.deepEqual(position(f), [2518, 9210, 1]);
+  assert.ok(kruk.getLocation().getDistance(f.player.getLocation()) <= 2, `Kruk stopped at ${kruk.getLocation()}`);
+});

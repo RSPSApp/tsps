@@ -676,7 +676,12 @@ module.exports = function registerMonkeyMadnessIIQuest(api) {
   /** Entering the arena always starts a new fight, however the last one ended. */
   function spawnKruk(player) {
     removeKruk(player);
-    playerState(player).kruk = spawnOwnerNpc(player, NpcIdentifiers.KRUK_3, KRUK_SPAWN);
+    const kruk = spawnOwnerNpc(player, NpcIdentifiers.KRUK_3, KRUK_SPAWN);
+    playerState(player).kruk = kruk;
+    // The arena is wider than an open-world monster's range, and the Wiki's ways to fight him run all over it: keep
+    // running as with Commander Zilyana, or lure him into the north-west and flinch him around the corner. He walks
+    // the naive way, so the corner still stops him.
+    kruk?.setFlag?.("combat:keep-target");
   }
 
   /** The fight is the player's own instance (Wiki), so leaving ends it. */

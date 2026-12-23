@@ -29,7 +29,7 @@ const SKIP_PERSISTENCE_ATTRIBUTE = "bot-skip-persistence";
 /** The logout (its id) the pending choice is for, when it counted as a death. */
 const DIED_LOGOUT_ATTRIBUTE = "hardcore-world:died-logout";
 
-/** The resets file: name key -> { resets, settledLogout }. Kept apart from the saves a Reset deletes. */
+/** The resets file: name key -> { resets, settledLogouts: [every logout chosen over, one a life] }. Kept apart from the saves a Reset deletes. */
 const STORE_ENV = "HARDCORE_WORLD_FILE";
 const DEFAULT_STORE = path.join("data", "saves", "hardcore-world.json");
 /** Days from 27 February 2002, live's date counter (as ironman_hardcore_downgradedate). */
@@ -147,13 +147,14 @@ function recordReset(name) {
 
 /** Whether the choice for this logout has been made: an older save of the character tells the same logout again. */
 function logoutSettled(name, id) {
-  return !!id && loadStore().get(nameKey(name))?.settledLogout === id;
+  return !!id && (loadStore().get(nameKey(name))?.settledLogouts ?? []).includes(id);
 }
 
 function settleLogout(name, id) {
-  if (!id) return;
+  if (!id || logoutSettled(name, id)) return;
   const key = nameKey(name);
-  loadStore().set(key, { ...loadStore().get(key), settledLogout: id });
+  const entry = loadStore().get(key);
+  loadStore().set(key, { ...entry, settledLogouts: [...(entry?.settledLogouts ?? []), id] });
   writeStore();
 }
 

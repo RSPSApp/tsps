@@ -21,6 +21,7 @@ cast in `EffectSpells.ts`, Vengeance Other in `LunarSpells.ts`; the rebound itse
 | Cooldown | 50 ticks (30 seconds), on the **caster**, shared by both spells | Wiki (Vengeance Other) |
 | Cooldown refusal | `You can only cast vengeance spells every 30 seconds.` | recordings 1247, 4120, 4143 (rev 238, the number masked); Wiki gives 30 seconds |
 | Successful Vengeance | no chat message; `vengeance_rebound` (varbit 2450) 0 -> 1 and `vengeance_timelimit` (varbit 2451) 0 -> 1 on the cast tick | every recording above except 1074 |
+| Logging out | ends the effect; a server stop, which saves without a logout, ends it too (`PlayerSave.applyToPlayer` doesn't restore it) | Wiki |
 | Rebound fires | `vengeance_rebound` 1 -> 0 | recordings 820, 1148, 1179, 1197, 1239, 1245, 4120, 4127, 4134, 4140, 4141, 4143 |
 | Vengeance Other target | `You have the power of vengeance!`; `quest_lunar_spellbook_vengeance_spot_anim` (725) at height 92 on the recipient | Wiki; recordings 930011, 930012 (rev 239, six receipts) |
 | In a player-owned house | `You can't use this spell inside a player-owned house.`; entering a house ends the effect | recording 1074, Wiki |

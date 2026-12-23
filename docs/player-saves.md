@@ -154,7 +154,7 @@ calls it off there, without a result, and gives each their own back; the ordinar
 
 A backend's `save` must return at once when `this.holdBack(player, reason)` is true, and `flush()` fails while a held save is missing.
 
-A shutdown save stores players where they stand, without the logout steps, so nobody leaves their area or instance. A death or kill still running then counts for neither side. Content inside an instance must put a player right at their next login.
+A shutdown save stores players where they stand, without the logout steps, so nobody leaves their area or instance. A death or kill still running then counts for neither side. Content inside an instance must put a player right at their next login. What a logout ends without a hook of its own isn't restored at login: Tele Block and Vengeance (`PlayerSave.applyToPlayer`). A trip that only a logout would finish lands on `api.onServerShutdown` (`Ferries`, `MagicCarpets`), and must leave the player fit to play on in case the shutdown is cancelled.
 
 ## Recovery files
 

@@ -236,8 +236,8 @@ function plantRoute(h, p) {
   h.itemOnObject(p, I.MARIGOLD_SEED, 7847, 3055, 3308);
   p.farmingPatches = [{ crop: 'MARIGOLD', x: 3054, y: 3307, z: 0, status: 'grown', plantedAt: Date.now() }];
   p.inventory.adds(I.MARIGOLDS, 1);
-  assert.equal(h.answer(p, 'SMBSOR'), true, 'marigolds grown in Elstan\'s patch');
-  h.action(p, N.ELSTAN, 'jkEsoU');
+  assert.equal(h.answer(p, 'LrmNsG'), true, 'marigolds grown in Elstan\'s patch');
+  h.action(p, N.ELSTAN, 'TrqkBK');
   assert.equal(p.varbits.get(967), 4);
   assert.equal(p.inventory.getAmount(I.DELPHINIUM_SEED), 4, 'delphinium 6457');
 

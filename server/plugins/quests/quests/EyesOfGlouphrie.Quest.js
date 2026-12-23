@@ -192,7 +192,7 @@ module.exports = function registerEyesOfGlouphrieQuest(api) {
    * Wiki export markers that would end the branch; the conversation continues after
    * them (the Hazelmere magic-level conditions sit behind one).
    */
-  const CONTINUE_MARKER_STEP_IDS = new Set(["nEEScV", "B-nJgN", "Lhdq1_", "ggcPD6"]);
+  const CONTINUE_MARKER_STEP_IDS = new Set(["nEEScV", "B-nJgN", "Lhdq1_"]);
 
   let quest;
   const spiesByPlayer = new Map();

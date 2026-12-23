@@ -337,7 +337,7 @@ function wound(v) {
 }
 /**
  * A kill and the player's own death `ticks` after it, both by a real hit. Negative: before it. A dead player's hits no
- * longer land (HitQueue.dropHitsFrom), so what ends the boss then is damage of its own (as venom's) after a hit of theirs.
+ * longer land (HitQueue.dropHitsFrom), so what ends the boss then is damage of its own (as poison's) after a hit of theirs.
  */
 function killAndDie(v, ticks) {
   if (ticks < 0) {

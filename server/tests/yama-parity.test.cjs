@@ -259,7 +259,7 @@ function runRotation(firstSpecial, flareChoice, specials) {
     turns.push({ tick: fight.tick, kind, element: fight.rotation.lastSpecial, hazard: kind === "standard" ? null : log.splice(0).pop() ?? null });
     return kind;
   };
-  Hits.strike = () => ({ getTotalDamage: () => 0 });
+  Hits.strike = () => ({ getTotalDamage: () => 0, isAccurate: () => false });
   Hits.projectile = () => {};
   Hits.randomInt = () => 0;
   Common.core.Animation = class { constructor(id) { this.id = id; } };
@@ -411,7 +411,7 @@ function fakeStrike(strike, ...rolls) {
 
 function landing(hit, player) {
   let handler;
-  Hits.attachHits({ onPlayerHitModify: (fn) => { handler = fn; } });
+  Hits.attachHits({ onPlayerHitModify: (fn) => { handler = fn; }, onCustomEvent() {} });
   handler({ player, hit });
 }
 

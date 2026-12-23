@@ -345,7 +345,7 @@ test("a tablet's yes does nothing once the tablet has gone", (t) => {
   assert.equal(f.teleports.length, 0);
 });
 
-test("a Lunar group teleport asks a passenger aboard their own boat before taking them, and takes them on yes", (t) => {
+test("a Lunar group teleport asks a passenger aboard their own boat before taking them, and takes them on yes", async (t) => {
   const passenger = actor(t);
   const casterPlayer = actor(t, { aboard: false });
   const spell = core.LunarSpells.GROUP_TELEPORTS.get("tele group catherby");
@@ -355,6 +355,11 @@ test("a Lunar group teleport asks a passenger aboard their own boat before takin
   core.LunarSpells.castGroupTeleport(casterPlayer.p, spell);
   assert.equal(casterPlayer.teleports.length, 1, "the caster goes");
   assert.equal(passenger.teleports.length, 0, "the passenger is asked first");
+  assert.equal(passenger.p.getInterfaceId(), 326, "whether they wish to be teleported");
+  const accept = core.CacheDefinitions.getComponentId("teleport_other:teleport_accept");
+  await passenger.conn.dispatch([{ type: "widget_action", widgetId: accept, groupId: accept >>> 16, childId: accept & 65535, buttonNum: 1 }]);
+  passenger.conn.processTurnPackets();
+  assert.equal(passenger.teleports.length, 0, "then about their boat");
   assert.equal(pending(passenger)?.title, TeleportWarning.QUESTION);
   choose(passenger, 1);
   assert.equal(passenger.teleports.length, 1);

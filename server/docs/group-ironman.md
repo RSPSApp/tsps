@@ -206,6 +206,11 @@ The Node is the Group Ironman islands south of Tutorial Island; its NPCs are ord
   leaves a group still forming at once); and that an answer does nothing for a player who has joined
   a group since the question (an invitation accepted meanwhile): that line, or "Your group has been
   formed: use the portal again to leave as a Group Ironman." once its leader has formed it.
+- **Until the group is formed** (Newcomers): the same holds for a Group Ironman whom Tutorial Island sent to The Node
+  (`group-ironman:newcomer`, until they reach the mainland), whichever way they would go and on any floor. A teleport off the islands is refused (`teleport:can-start`), and a
+  death there respawns at the portal, also by way of Death's Office. Members don't trade, take each other's drops or use the group storage until the
+  leader has confirmed the group *(ours; Wiki: the group exists once confirmed)*; a group's only member can take out
+  what is stored. Anyone without the mark, accounts from before it included, comes and goes as they are, the portal included, and shares with their group as before; like any Group Ironman, they never become a solo Ironman.
 - **Tony** (Group Ironman tutor): his transcript; "Yes, leave my group." starts leaving; a leader's
   "Rename group." asks for the new name. His "I'd like to manage my group." offers more than the transcript
   has *(ours, the labels)*: a player in no group creates one (Wiki: "Players can apply to be a group
@@ -266,6 +271,7 @@ the player's own prestige and weekly limit. `::gim form [noprestige]` forms it (
 | `ironman:change-mode` | answered | the Lumbridge Unranked switch |
 | `ironman:mode-changed` | answered | the tab again |
 | `group-storage:limit`, `:can-withdraw`, `:withdrawn` | answered | the wealth caps |
+| `group-storage:can-deposit`, `:can-withdraw`; `teleport:can-start`; `player:death-announce`, `player:respawn`, `deaths-office:exit`, `deaths-office:left` | answered | a newcomer on The Node, until their group is formed |
 | `group-storage:capacity`, `:unlocks` | answered | the storage's spaces after this opening's unlocks; its Storage Unlocks button |
 | `group-storage:popup-closed` | emitted | `{ player }` when the unlocks close over the storage |
 | `group-pvm:can-start`, `group-pvm:started` | answered | Hardcore groups refused (`entrant`: only them), prestige warned of and lost |

@@ -321,6 +321,30 @@ export class Player extends Mobile {
     public resetUpdating(): void {
         super.resetUpdating();
         this.temporaryMovementType = undefined;
+        const location = this.getLocation();
+        // A respawn or a teleport is no way across, however near it ends.
+        this.stoodAt.alive = this.isRegistered() && this.getHitpoints() > 0 && !this.isDying && !this.isTeleportingReturn();
+        this.stoodAt.x = location.getX();
+        this.stoodAt.y = location.getY();
+        this.stoodAt.z = location.getZ();
+        this.stoodAt.privateArea = this.getPrivateArea();
+    }
+
+    /** Where the last tick left the player. */
+    private readonly stoodAt: { alive: boolean; x: number; y: number; z: number; privateArea: object | null } =
+        { alive: false, x: 0, y: 0, z: 0, privateArea: null };
+    /** How far a way across takes a player at most (rsprox: hits land on the tick of moves of 1 to 13 tiles). */
+    private static readonly CROSSING_TILES = 15;
+
+    /**
+     * Whether this tick's placement only took the player across something: a door, a barrier, an Agility
+     * obstacle, a push. They are still in view, on the same floor and in the same private area.
+     */
+    public isCrossing(): boolean {
+        const { alive, x, y, z, privateArea } = this.stoodAt;
+        const location = this.getLocation();
+        return alive && location.getZ() === z && this.getPrivateArea() === privateArea
+            && Math.max(Math.abs(location.getX() - x), Math.abs(location.getY() - y)) <= Player.CROSSING_TILES;
     }
 
     // Rights
@@ -415,7 +439,7 @@ export class Player extends Mobile {
         // combat or for a death, can.
         if (this.loggingOut) return;
         if (!this.isDying) {
-            const beforeDeath: { player: Player; preventDeath: boolean; announce: boolean; message?: string } =
+            const beforeDeath: { player: Player; preventDeath: boolean; announce: boolean; message?: string; delay?: number } =
                 { player: this, preventDeath: false, announce: true };
             if (PluginManager.emitPlayerBeforeDeath(beforeDeath)) {
                 return;
@@ -429,7 +453,8 @@ export class Player extends Mobile {
                 if (other !== this) other.getCombat().removeDamager(this);
             });
             this.deathTask = new PlayerDeathTask(this, beforeDeath.announce !== false,
-                typeof beforeDeath.message === "string" ? beforeDeath.message : undefined);
+                typeof beforeDeath.message === "string" ? beforeDeath.message : undefined,
+                typeof beforeDeath.delay === "number" ? beforeDeath.delay : PlayerDeathTask.DEATH_DELAY_TICKS);
             TaskManager.submit(this.deathTask);
             this.isDying = true;
         }

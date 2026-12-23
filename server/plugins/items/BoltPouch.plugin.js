@@ -396,7 +396,7 @@ const deathContainer = {
 };
 
 function isPvpDeath({ player, killer }) {
-  return !!killer && killer !== player;
+  return core.PlayerDeathTask.costsAsPvp(player, killer);
 }
 
 /** The pouch is never one of the items kept on death (Wiki). */

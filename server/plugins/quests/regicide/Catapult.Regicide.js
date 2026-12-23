@@ -21,6 +21,7 @@
  * tent door after stage 12 (nothing).
  */
 const TENT = require("./data/tent.json");
+const { settleAtShutdown } = require("../QuestShutdown");
 
 const TILE = Object.freeze({
   WINCH: [2187, 3185], LOAD: [2185, 3188], LEVER: [2183, 3185],
@@ -93,7 +94,7 @@ function register(api, common, talk) {
     return path;
   }
 
-  /** Players part-way through the shot: a logout settles it (bomb gone, stage 12, back by the catapult). */
+  /** Players part-way through the shot: a logout or a server stop settles it (bomb gone, stage 12, back by the catapult). */
   const firing = new WeakSet();
   function settleShot(player) {
     if (!firing.delete(player)) return;
@@ -232,6 +233,13 @@ function register(api, common, talk) {
     const token = away.get(player);
     if (away.delete(player) && stage(player) === STAGE.BOOK) common.give(player, token.rabbit);
     settleShot(player);
+  });
+  settleAtShutdown(api, settleShot);
+
+  // A save made in that window (a server stop) has the rabbit with the player: the login finds the guard back then too.
+  api.onCustomEvent("persistence:window-items", ({ player, items }) => {
+    const token = away.get(player);
+    if (token && stage(player) === STAGE.BOOK) items.push(new api.core.Item(token.rabbit, 1));
   });
 
   return { fire, tentScene, bribed, TILE, PATHS, GUARD_AWAY_TICKS };

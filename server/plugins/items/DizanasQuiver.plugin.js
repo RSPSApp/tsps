@@ -753,8 +753,9 @@ function maxCapeDeathAmmo(event) {
   store(player, null);
 }
 
+/** By another player, or a death that costs what one does (PlayerDeathTask.costsAsPvp). */
 function killedByPlayer({ player, killer }) {
-  return Boolean(killer) && killer !== player && killer.isPlayer?.() === true;
+  return PlayerDeathTask.costsAsPvp(player, killer);
 }
 
 /**
@@ -811,6 +812,12 @@ function deathItemDrop(event) {
     PlayerDeathTask.dropLoot(event, new (core().Item)(ammo.id, ammo.amount));
   }
   clearQuiverState(player, item);
+}
+
+/** `items:lost-to-pvp-killer` { item, wildernessLevel, lost }: as deathItemDrop, an unlocked quiver is destroyed above level 20. */
+function answerLostToPvpKiller(query) {
+  const id = query?.item?.getId?.();
+  if (stageOf(id) && !isLocked(id) && Number(query.wildernessLevel) > 20) query.lost = true;
 }
 
 /**
@@ -889,6 +896,7 @@ module.exports = {
     api.onItemOnItem(itemOnItem, { noted: false });
     api.onCombatHitResolved(spendCharge);
     api.onPlayerDeathItemDrop(deathItemDrop);
+    api.onCustomEvent("items:lost-to-pvp-killer", answerLostToPvpKiller);
     api.onCustomEvent("broken-items:pvp-death", maxCapeDeathAmmo);
     api.onCustomEvent("broken-items:death-cost", answerDeathCost);
     api.onCustomEvent("item:fill-charges", fillCharges);

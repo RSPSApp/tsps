@@ -122,9 +122,9 @@ function lostToPvpKiller(query) {
 // https://oldschool.runescape.wiki/w/Granite_maul_(ornate_handle) — the cosmetic clamp adds no value.
 function onPvpDeath(event) {
   const { item, player, killer } = event;
-  if (!reverts.has(item.getId()) || event.kept || !event.shouldDropItems || !killer || killer === player) return;
-  if (item.isPresetItem() || item.isUntradeable()) return;
   const { Item, ItemDefinition, ItemIdentifiers, PlayerDeathTask } = pluginApi.core;
+  if (!reverts.has(item.getId()) || event.kept || !event.shouldDropItems || !PlayerDeathTask.costsAsPvp(player, killer)) return;
+  if (item.isPresetItem() || item.isUntradeable()) return;
   event.handled = true;
   if (!PlayerDeathTask.allowsLoot(player, killer, ItemIdentifiers.COINS)) return;
   const price = id => ItemDefinition.forId(id).getGrandExchangeValue();

@@ -87,6 +87,11 @@ function landOnLogout({ player }) {
     && Math.abs(player.getLocation().getY() - landing.getY()) <= 4) player.setLocation(landing);
 }
 
+/** A server stop saves everyone without a logout. */
+function landEveryone() {
+  for (const player of [...landings.keys()]) landOnLogout({ player });
+}
+
 function enter({ player, objectId }) {
   if (!isEntrance(objectId)) return false;
   const to = new Common.core.Location(entrance.arrive[0], entrance.arrive[1], 0);
@@ -106,6 +111,7 @@ function exit({ player, objectId }) {
 function attach(api) {
   api.onObjectRoute(routeToStone);
   api.onPlayerLogout(landOnLogout);
+  api.onServerShutdown(landEveryone);
   api.onObjectInteraction("Stepping Stone", { Jump: jump });
   api.onObjectInteraction("Passage", { Enter: enter, Exit: exit });
 }

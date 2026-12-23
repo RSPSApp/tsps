@@ -594,7 +594,7 @@ test("Ultimate Ironman death drops appear beside spider room lever, and player d
 
     const beforeWhip = core.World.getItems().filter((g) => g.getItem().getId() === ABYSSAL_WHIP);
     player.appendDeath();
-    tick(6);
+    tick(8);
 
     assert.equal(room.isDestroyed(), true, "UIM death destroys private lair");
     assert.deepEqual(tileOf(player), LUMBRIDGE_TILE, "UIM respawns in Lumbridge");
@@ -624,7 +624,7 @@ test("mid-pull death, logout, and shutdown refund the 50,000-coin fee", (t) => {
     assert.equal(player.getBank(0).getAmount(COINS), 50000);
     tick(1);
     player.appendDeath();
-    tick(6);
+    tick(8);
     assert.equal(player.getPrivateArea(), null, "never entered private lair");
     assert.equal(player.getBank(0).getAmount(COINS), 100000, "mid-pull death refunds 50k back to bank");
     assert.deepEqual(tileOf(player), LUMBRIDGE_TILE);
@@ -641,7 +641,7 @@ test("mid-pull death, logout, and shutdown refund the 50,000-coin fee", (t) => {
     assert.equal(player.getInventory().getAmount(COINS), 0);
     if (deathTick > 0) tick(deathTick);
     player.appendDeath();
-    tick(6);
+    tick(8);
     assert.notEqual(player.getPrivateArea()?.isKbdInstance, true, `tick ${deathTick}: never entered private lair`);
     assert.equal(player.getInventory().getAmount(core.ItemIdentifiers.ABYSSAL_WHIP), 1, `tick ${deathTick}: whip kept`);
     assert.equal(player.getInventory().getAmount(COINS), 50000, `tick ${deathTick}: refunded 50k kept under normal death rules`);
@@ -666,7 +666,7 @@ test("mid-pull death, logout, and shutdown refund the 50,000-coin fee", (t) => {
     assert.equal(chooseOption(player, 1), true);
     tick(1);
     player.appendDeath();
-    tick(6);
+    tick(8);
     assert.notEqual(player.getPrivateArea()?.isKbdInstance, true, "never entered private lair");
     assert.equal(player.getInventory().getAmount(core.ItemIdentifiers.ABYSSAL_WHIP), 3, "3 most valuable whips kept");
     assert.equal(player.getInventory().getAmount(COINS), 0, "50k coins not sheltered past dropItems");
@@ -690,7 +690,7 @@ test("mid-pull death, logout, and shutdown refund the 50,000-coin fee", (t) => {
     const coinsBefore = core.World.getItems().filter((g) => g.getItem().getId() === COINS);
     victim.getCombat().addDamage(killer, 99);
     victim.appendDeath();
-    tick(6);
+    tick(8);
     assert.equal(victim.getInventory().getAmount(COINS), 0, "skulled PvP victim keeps 0 coins");
     const droppedCoins = core.World.getItems().filter((g) => g.getItem().getId() === COINS && !coinsBefore.includes(g));
     const droppedTotal = droppedCoins.reduce((sum, g) => sum + g.getItem().getAmount(), 0);
@@ -715,7 +715,7 @@ test("mid-pull death, logout, and shutdown refund the 50,000-coin fee", (t) => {
     const coinsBefore = core.World.getItems().filter((g) => g.getItem().getId() === COINS);
     victim.getCombat().addDamage(killer, 99);
     victim.appendDeath();
-    tick(6);
+    tick(8);
     assert.equal(victim.getInventory().getAmount(COINS), 0, "skulled PvP victim keeps 0 carried coins");
     assert.equal(victim.getBank(0).getAmount(COINS), 50000, "bank's 30k share returned to bank");
     const droppedCoins = core.World.getItems().filter((g) => g.getItem().getId() === COINS && !coinsBefore.includes(g));
@@ -735,7 +735,7 @@ test("mid-pull death, logout, and shutdown refund the 50,000-coin fee", (t) => {
     tick(2);
     const coinsBefore = core.World.getItems().filter((g) => g.getItem().getId() === COINS);
     player.appendDeath();
-    tick(6);
+    tick(8);
     assert.equal(player.getInventory().getAmount(COINS), 0, "UIM keeps nothing on mid-pull death");
     const droppedCoins = core.World.getItems().filter((g) => g.getItem().getId() === COINS && !coinsBefore.includes(g));
     const droppedTotal = droppedCoins.reduce((sum, g) => sum + g.getItem().getAmount(), 0);
@@ -767,7 +767,7 @@ test("mid-pull death, logout, and shutdown refund the 50,000-coin fee", (t) => {
     const coinsBefore = core.World.getItems().filter((g) => g.getItem().getId() === COINS);
     victim.getCombat().addDamage(killer, 99);
     victim.appendDeath();
-    tick(6);
+    tick(8);
     assert.equal(victim.getInventory().getAmount(COINS), 0, "skulled full-inv victim keeps 0 coins");
     assert.equal(victim.getBank(0).getAmount(COINS), 0, "full-inv fee is not sheltered in bank");
     const droppedCoins = core.World.getItems().filter((g) => g.getItem().getId() === COINS && !coinsBefore.includes(g));
@@ -795,7 +795,7 @@ test("mid-pull death, logout, and shutdown refund the 50,000-coin fee", (t) => {
 
     const coinsBefore = core.World.getItems().filter((g) => g.getItem().getId() === COINS);
     player.appendDeath();
-    tick(6);
+    tick(8);
     assert.equal(player.getInventory().getAmount(COINS), 0, "UIM keeps 0 coins");
     assert.equal(player.getBank(0).getAmount(COINS), 0, "UIM never receives coins in bank");
     const droppedCoins = core.World.getItems().filter((g) => g.getItem().getId() === COINS && !coinsBefore.includes(g));
@@ -822,7 +822,7 @@ test("mid-pull death, logout, and shutdown refund the 50,000-coin fee", (t) => {
     assert.equal(player.getInventory().getFreeSlots(), 0);
 
     player.appendDeath();
-    tick(6);
+    tick(8);
     assert.equal(player.getBank(0).getAmount(COINS), 0, "full-inv PvM fee is not routed to bank");
     const grave = player.getAttribute("gravestones:grave");
     assert.ok(grave, "gravestone created for full-inv mid-pull PvM death");
@@ -960,7 +960,7 @@ test("resetAttributes + real PlayerDeathTask inside private lair cleans up insta
 
   // Trigger real PlayerDeathTask (also exercises 2-tick warn() task while isDying === true).
   player.appendDeath();
-  tick(6);
+  tick(8);
 
   assert.equal(room.isDestroyed(), true, "real PlayerDeathTask destroys private KBD lair");
   assert.equal(room.boss, null, "boss reference cleared on player death");
@@ -998,7 +998,7 @@ test("resetAttributes + real PlayerDeathTask inside private lair cleans up insta
 
     victim.getCombat().addDamage(killer, 50);
     victim.appendDeath();
-    tick(6);
+    tick(8);
 
     const keptBow = victim.getInventory().getValidItems().find((it) => it.getId() === WEBWEAVER_BOW);
     assert.ok(keptBow, "protected Webweaver bow kept charged in non-Wilderness private lair");
@@ -1033,7 +1033,7 @@ test("resetAttributes + real PlayerDeathTask inside private lair cleans up insta
     });
     try {
       p.appendDeath();
-      tick(6);
+      tick(8);
     } finally {
       mockConfig.mock.restore();
     }

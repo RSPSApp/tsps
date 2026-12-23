@@ -1,0 +1,7 @@
+{
+  "item": "Quests/The Grand Tree",
+  "note": "2026-12-23, branch fix/grand-tree-walks-rsprox-parity: going down with King Narnode, coming back up, Glough's arrest and Femi's cart wait for each walk by its distance, as five public rsprox.com recordings of the whole quest do, the foreman's office starts a tick sooner, and each holds the player until it is over. Verified by server/tests/grand-tree-walks.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/tests/grand-tree-walks.test.cjs"
+  ]
+}

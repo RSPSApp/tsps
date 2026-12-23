@@ -153,7 +153,8 @@ const PREVIEW_PVP_ATTRIBUTE = "items-kept-on-death:preview-pvp";
 /**
  * Wiki: always kept on a PvM death. A player who damaged this death, or a player-kill preview,
  * leaves it to the ordinary keep count. A death to no player (`killer` null) is a PvM one whoever
- * hit them before (docs/items-kept-on-death.md, "Long after the last fight").
+ * hit them before (docs/items-kept-on-death.md, "Long after the last fight"), but for one that counts as PvP
+ * (the Revenant Caves). An Ultimate Ironman keeps nothing.
  */
 function keepOnPvmDeath(event) {
   if (event.item?.getId?.() !== core.ItemIdentifiers.BONECRUSHER) return;
@@ -161,7 +162,10 @@ function keepOnPvmDeath(event) {
   if (!player || player.getAttribute(PREVIEW_PVP_ATTRIBUTE) === 1) return;
   const entries = player.__recentDeathDamagerEntries;
   if (event.killer !== null && Array.isArray(entries) && entries.length > 0) return;
-  event.keep = true;
+  if (event.killer === null && core.PlayerDeathTask.costsAsPvp(player, null)) return;
+  const query = { player, mode: null };
+  api.emitCustomEvent("ironman:mode", query);
+  if (query.mode !== "ultimate") event.keep = true;
 }
 
 function destroyed({ player, itemId }) {

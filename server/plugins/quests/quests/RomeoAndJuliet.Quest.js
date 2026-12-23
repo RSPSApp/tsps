@@ -1022,6 +1022,6 @@ module.exports = function registerRomeoAndJulietQuest(api) {
   api.onPlayerLogout(handleLogout);
   holdSceneClicks(api, inHeldTalk);
   api.onCustomEvent("interface:closed", handleClosed);
-  api.onCustomEvent("player:dying", handleDying);
+  api.onCustomEvent("player:death-held", handleDying);
   api.onServerStartup?.(() => later(findSleepers, 5, findSleepers));
 };

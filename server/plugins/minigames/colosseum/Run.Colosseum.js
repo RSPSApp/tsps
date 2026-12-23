@@ -250,7 +250,7 @@ class ColosseumRun {
     /** Ticks until the track's periodic silence-and-restart (Shared.MUSIC_REFRESH_TICKS). */
     this.refreshIn = 0;
     this.chest = null;
-    /** The death animation has started (Arena's player:dying). */
+    /** A death has the player (Arena's player:death-held). */
     this.dying = false;
     /** The Sol landing cutscene has faded the screen out (cleared by the landing, or by end()). */
     this.faded = false;

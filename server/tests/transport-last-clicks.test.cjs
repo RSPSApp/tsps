@@ -16,6 +16,10 @@ const LEVER_WARNING = 219;
 /** fever_gold: Bill Teach has paid up after Cabin Fever. */
 const BILLS_GOLD = 1765;
 const ECTO_TOKEN = 4278, GHOSTSPEAK = 552, LAW_RUNE = 563, MOLTEN_GLASS = 1775, VIAL = 229, MAGICAL_ORB = 6950, OAK_PLANK = 8778, STEEL_NAILS = 1539, HAMMER = 2347, EYE_AMULET = 26903, INCANTATION = 26905, WATER = 1929, PRAYER_BOOK = 10890, HOLY_SYMBOL = 1718, LIMPWURT_ROOT = 225;
+const POT = 1931, POT_LID = 4440, GOLD_HELMET = 4567, DIRECTIONS = 6770, GROWN_CAT = 1561, GAS_MASK = 1506, AXE = 5056, REDBERRY_PIE = 2325, SAPPHIRE = 1607, GREEGREE = 19525, CATSPEAK = 6544, IRON_BAR = 2351;
+/** Copies of the map for one player start here. */
+const COPIES = 6400;
+const ROBES = [29566, 29568, 29570];
 const SPIRIT_TREES = 187, MINECARTS = 187, MUSHTREES = 608, CANOE_MAP = 953;
 
 const button = (group, child, slot = -1) => ({ type: "widget_action", widgetId: (group << 16) | child, groupId: group, childId: child, slot, buttonNum: 1, opId: 1 });
@@ -25,6 +29,14 @@ const varbit = (f, name, value) => f.player.getPacketSender().sendVarbit(h.core.
 const zanik = (f) => h.PM.emitCustomEvent("npc-dialogue:action", { player: f.player, pages: [{ page: "Another Slice of H.A.M." }], text: "Zanik starts following the player." });
 /** The levels a quest asks for at its start. */
 const skilled = (f) => [h.core.Skill.CRAFTING, h.core.Skill.CONSTRUCTION, h.core.Skill.PRAYER, h.core.Skill.RANGED, h.core.Skill.THIEVING].forEach((skill) => f.player.getSkillManager().setMaxLevel(skill, 60));
+const wear = (f, slot, id) => f.player.getEquipment().setItem(h.core.Equipment[slot], new h.core.Item(id, 1));
+const robed = (f) => ROBES.forEach((id, i) => f.player.getEquipment().setItem(i, new h.core.Item(id, 1)));
+const able = (f) => [h.core.Skill.COOKING, h.core.Skill.FARMING, h.core.Skill.CRAFTING, h.core.Skill.THIEVING, h.core.Skill.MAGIC, h.core.Skill.FIREMAKING].forEach((skill) => f.player.getSkillManager().setMaxLevel(skill, 60));
+/**
+ * Every roll the same, where the talk or the landing is rolled for. Once a test, however many travellers it has: of two mocks
+ * the runner puts the first one back at the end, which would fix the rolls of every later test and keep each call.
+ */
+const evenly = (f) => Math.random.mock ?? f.t.mock.method(Math, "random", () => 0);
 const canoe = (f) => varbit(f, "canoestation_state_lumbridge", 14);
 const balloons = (f) => {
   for (const station of Balloons.data.stations) Balloons.openRoute(f.player, station);
@@ -35,7 +47,8 @@ const charterTo = (slug) => () => onComponent(h.core.CacheDefinitions.getCompone
 /**
  * npc: id and tile, with the option (op); obj: loc id or gameval and tile, with its option (the first if none); at: the player's tile; then `picks`, the
  * menus' answers (a map's or a list's as the client's packet). to: the landing (`random`: anywhere up to that many tiles west and south of it);
- * cost: the coins it takes, item: [id, amount] of anything else. stages: quests not complete, by key.
+ * cost: the coins it takes, item: [id, amount] of anything else. stages: quests not complete, by key; read: an item id and its option, with no NPC or obj;
+ * once: the quest has moved on by the last click, and goes on without the trip.
  */
 const TRIPS = {
   "carpet, menu": { npc: [17, 3311, 3109, 0], at: [3311, 3108, 0], op: "Travel", picks: ["Uzer"], cost: 200, to: [3470, 3113, 0], ticks: 80 },
@@ -75,6 +88,7 @@ const TRIPS = {
   "Elkoy": { npc: [6266, 2514, 3159, 0], at: [2514, 3160, 0], op: "Talk-to", picks: [/^Yes/], to: [2504, 3191, 0] },
   "Mosol Rei": { npc: [8695, 2883, 2951, 0], at: [2883, 2950, 0], op: "Talk-to", picks: [/^Yes/, /^Yes/], to: [2866, 2952, 0] },
   "Archeio": { npc: [7614, 1624, 3808, 0], at: [1624, 3807, 0], op: "Talk-to", picks: [/^Yes/], to: [1552, 10221, 0] },
+  "Pagida": { npc: [7608, 1554, 10221, 0], at: [1554, 10220, 0], op: "Talk-to", stages: { tale_of_the_righteous: 1 }, picks: ["I have a question about King Shayzien VII.", "Yes please."], to: [1588, 10199, 0] },
   "Sorceress's apprentice": { npc: [1808, 3321, 3139, 0], at: [3321, 3138, 0], op: "Talk-to", attributes: { "sorceress-s-garden:teleported": true }, picks: [/teleport|garden|yes/i, /./, /./], to: [2912, 5474, 0] },
   "Grand Exchange trapdoor": { obj: [16168, 3140, 3504], at: [3141, 3504, 0], option: "Inspect", picks: [/^Yes/] },
   "Dragontooth Island": { npc: [3005, 3703, 3487, 0], at: [3703, 3488, 0], op: "Talk-to", worn: [GHOSTSPEAK], items: Array(30).fill(ECTO_TOKEN), picks: [/25 ectotokens/], item: [ECTO_TOKEN, 25], to: [3792, 3559, 0] },
@@ -114,6 +128,37 @@ const TRIPS = {
   "Eluned": { npc: [7780, 2289, 3146, 0], at: [2289, 3147, 0], op: "Talk-to", stages: { mournings_end_part_i: 0 }, with: skilled, picks: ["I'm ready.", "Yes."], to: [2352, 3170, 0] },
   "zoo from the farm": { npc: [1980, 3212, 3263, 0], at: [3212, 3262, 0], op: "Talk-to", stages: { cold_war: 50 }, picks: ["Yes"], to: [2595, 3266, 0] },
   "iceberg, the hide unfinished": { npc: [828, 2707, 3734, 0], at: [2707, 3733, 0], op: "Talk-to", stages: { cold_war: 5 }, attributes: { "cold-war:hide": 1 }, picks: ["Yes"] },
+  "Fishing Colony": { npc: [1783, 2991, 3269, 0], at: [2991, 3268, 0], op: "Talk-to", stages: { swan_song: 120 }, items: [POT, POT_LID],
+    attributes: { "quest.swan_song.bones-given": 7, "quest.swan_song.crafter-told": 1 }, picks: [/spoken to the master crafter/], once: true },
+  "Lletya from the valley": { npc: [8897, 3051, 4486, 0], at: [3051, 4485, 0], op: "Talk-to", stages: { song_of_the_elves: 120 }, attributes: { "quest.song_of_the_elves.valley-figure": true }, picks: ["Beautiful."], to: [2353, 3172, 0] },
+  "Burthorpe from the Sphinx": { npc: [4209, 3300, 2784, 0], at: [3300, 2783, 0], op: "Talk-to", stages: { a_tail_of_two_cats: 6 }, worn: [CATSPEAK], picks: [/^Ask/, /^View/, /teleport me/] },
+  "Burthorpe after Bob's voyage": { npc: [8034, 3186, 3423, 0], at: [3186, 3422, 0], op: "Talk-to", stages: { a_tail_of_two_cats: 50, dragon_slayer_ii: 0 }, worn: [CATSPEAK], picks: [] },
+  "Dondakan's mine": { npc: [4891, 2822, 10167, 0], at: [2822, 10166, 0], op: "Talk-to", with: (f) => { wear(f, "HEAD_SLOT", GOLD_HELMET); evenly(f); }, picks: [/shoot me/], ticks: 80 },
+  "mansion by the directions": { read: [DIRECTIONS, "Read"], at: [2563, 3320, 0], stages: { ratcatchers: 4 }, items: [GROWN_CAT], picks: [/^Follow/], to: [2848, 5064, 0] },
+  "West Ardougne, the first time": { npc: [8804, 2559, 3266, 0], at: [2559, 3265, 0], op: "Talk-to", stages: { biohazard: 4 }, with: (f) => wear(f, "HEAD_SLOT", GAS_MASK), picks: [/let'?s do it/i] },
+  "West Ardougne": { npc: [8804, 2559, 3266, 0], at: [2559, 3265, 0], op: "Talk-to", stages: { biohazard: 5 }, picks: [/let'?s do it/i] },
+  "East Ardougne": { npc: [8805, 2556, 3266, 0], at: [2556, 3265, 0], op: "Talk-to", stages: { biohazard: 5 }, picks: ["Yes I do."] },
+  "Councillor Hughes' house": { npc: [10922, 1614, 3668, 0], at: [1614, 3667, 0], op: "Talk-to", stages: { a_kingdom_divided: 1 }, picks: ["Let's get going."], to: [1677, 3686, 0] },
+  "the drunken dwarf's house": { npc: [6045, 2826, 10215, 0], at: [2826, 10214, 0], op: "Talk-to", stages: { forgettable_tale: 0 }, with: able, picks: ["Very interested!", "No.", "Yes."] },
+  "Keldagrim, The Giant Dwarf": { npc: [2432, 2842, 10129, 0], at: [2842, 10128, 0], op: "Talk-to", stages: { giant_dwarf: 0 }, with: able, once: true, picks: [/deal/, "Yes.", /^Play/] },
+  "Keldagrim, without the scene": { npc: [2432, 2842, 10129, 0], at: [2842, 10128, 0], op: "Talk-to", stages: { giant_dwarf: 0 }, with: able, once: true, picks: [/deal/, "Yes.", /^Skip/] },
+  "Keldagrim from Thurgo": { npc: [4733, 3001, 3144, 0], at: [3001, 3143, 0], op: "Talk-to", stages: { giant_dwarf: 20 }, items: [AXE, IRON_BAR, REDBERRY_PIE, SAPPHIRE, SAPPHIRE, SAPPHIRE], picks: [/axe/, /redberry pie/, /axe/, /^Return/], once: true },
+  "the Hollows": { obj: [6969, 3523, 3284], at: [3522, 3285, 0], option: "Board", picks: [() => pause(219, 1, 1)], cost: 10, to: [3498, 3380, 0], ticks: 60 },
+  "airship platform": { npc: [6811, 2801, 2707, 0], at: [2801, 2706, 0], op: "Talk-to", stages: { monkey_madness_ii: 80 }, picks: [/going on/, /platform\?/, /visit/] },
+  "Grand Tree from Zooknock": { npc: [7113, 2130, 5646, 0], at: [2130, 5645, 0], op: "Talk-to", stages: { monkey_madness_ii: 170 }, items: [GREEGREE], picks: ["Yes."], to: [2465, 3496, 0] },
+  "Auburnvale, the two boys": { npc: [14215, 1298, 9757, 0], at: [1298, 9756, 0], op: "Talk-to", stages: { shadows_of_custodia: 12 }, picks: [] },
+  "Auburnvale, Antos": { npc: [14209, 1337, 9753, 0], at: [1336, 9753, 0], op: "Talk-to", stages: { shadows_of_custodia: 20 }, attributes: { "quest.shadows_of_custodia.flags": 1 << 11 }, picks: [] },
+  "Koftik leads out": { npc: [4532, 2012, 4713, 0], at: [2012, 4712, 0], op: "Talk-to", stages: { underground_pass: 10 }, picks: [] },
+  "Akrisae's cell": { npc: [13543, 2989, 3342, 0], at: [2989, 3341, 0], op: "Talk-to", stages: { while_guthix_sleeps: 620 }, with: robed, picks: [/ready/], to: [4136, 4849, 2] },
+  "Ice Mountain": { npc: [13543, 2989, 3342, 0], at: [2989, 3341, 0], op: "Talk-to", stages: { while_guthix_sleeps: 400 }, picks: [/./], to: [3006, 3499, 0] },
+  "Draynor, for the spy": { npc: [13543, 2989, 3342, 0], at: [2989, 3341, 0], op: "Talk-to", stages: { while_guthix_sleeps: 220 }, picks: [/^Yes/], once: true, to: [3093, 3248, 0] },
+  "Port Sarim from Falador": { npc: [13511, 2990, 3342, 0], at: [2989, 3341, 0], op: "Talk-to", stages: { while_guthix_sleeps: 240 }, picks: [/Port Sarim/], once: true, to: [3013, 3258, 0] },
+  "the graveyard with Safalaan": { npc: [8216, 3700, 3190, 0], at: [3700, 3189, 0], op: "Talk-to", stages: { sins_of_the_father: 122 }, picks: [], to: [3706, 3187, 0] },
+  "the ghetto with Vertida": { npc: [8220, 3627, 9617, 0], at: [3627, 9616, 0], op: "Talk-to", stages: { darkness_of_hallowvale: 190 }, picks: [/lead the way/] },
+  "Ivandis' tomb": { npc: [9530, 3722, 3358, 1], at: [3722, 3357, 1], op: "Talk-to", stages: { the_blood_moon_rises: 30 }, with: (f) => f.player.setAttribute("quest.the_blood_moon_rises.slepe-story", { monksCleared: true, upstairsTalked: true, booksPlaced: true, writingsGiven: true, writingsRead: true }), attributes: { "quest.sins_of_the_father.tome-chapters": 6 }, picks: [/^Lead/], to: [3507, 9860, 0] },
+  "Burgh de Rott with Ivan": { npc: [15855, 3606, 3416, 0], at: [3606, 3415, 0], op: "Talk-to", stages: { the_blood_moon_rises: 80 }, attributes: { "quest.the_blood_moon_rises.theatre-native-stage": 126 }, picks: [], to: [3491, 9628, 0] },
+  "Braindeath Island": { npc: [601, 3680, 3537, 0], at: [3680, 3536, 0], op: "Talk-to", with: evenly, picks: ["Okay!"], to: [2162, 5114, 1] },
+  "Port Phasmatys from Braindeath Island": { npc: [602, 2162, 5115, 1], at: [2162, 5114, 1], op: "Talk-to", with: evenly, picks: ["Okay!"], to: [3680, 3536, 0] },
 };
 
 /** More ways of the same trips, for the deaths alone: on one click where there are no `picks`. */
@@ -159,7 +204,7 @@ function traveller(t, trip) {
   h.key = "lost_city";
   // As the world does each cycle; without it the NPC slots run out over this many travellers.
   h.core.World.getNpcs().releaseHeldSlots();
-  const f = h.actor(t, { at: trip.at, done: [], items: trip.items ?? [], attributes: trip.attributes ?? {} });
+  const f = h.actor(t, { at: trip.at, done: [], items: [...(trip.read ?? []).slice(0, 1), ...(trip.items ?? [])], attributes: trip.attributes ?? {} });
   for (const quest of h.QuestRuntime.getRegisteredQuests()) {
     const stage = trip.stages?.[quest.key] ?? quest.completionValue;
     if (stage != null) quest.setStage(f.player, stage);
@@ -187,6 +232,9 @@ async function open(f, trip) {
     const option = definition.getActions().indexOf(trip.op);
     assert.ok(option >= 0, `${trip.op} in ${JSON.stringify(definition.getActions())}`);
     await f.connection.dispatch([{ type: "npc_option", index: f.npc.getIndex(), clickType: option + 1 }]);
+  } else if (trip.read) {
+    const [itemId, option] = trip.read;
+    await f.connection.dispatch([{ type: "inventory_action", itemId, slot: f.player.getInventory().getSlotForItemId(itemId), widgetId: 149 << 16, option, optionIndex: 1 }]);
   } else {
     const [id, x, y] = trip.obj;
     const loc = typeof id === "string" ? h.core.CacheDefinitions.getLocId(id) : id;
@@ -204,7 +252,7 @@ async function click(f, trip, before = () => {}) {
   const from = place(f).join();
   const picks = [...trip.picks];
   let clicks = 0;
-  for (let idle = 0; clicks < 40 && idle < 5;) {
+  for (let idle = 0; clicks < 90 && idle < 5;) {
     if (f.player.getMovementQueue().isMovementBlocked() || place(f).join() !== from) break;
     const line = h.shown(f);
     if (!line && !showing(f)) { idle++; h.tick(f); continue; }
@@ -224,6 +272,7 @@ async function click(f, trip, before = () => {}) {
 /** The player's tile; for a `random` landing the one named, where it is any of them. */
 function landing(f, trip) {
   const [x, y, z] = place(f);
+  if (x >= COPIES) return "a copy of the map";
   const [west, south] = trip.random ?? [0, 0];
   const [dx, dy] = trip.to ? [trip.to[0] - x, trip.to[1] - y] : [0, 0];
   return dx >= 0 && dx <= west && dy >= 0 && dy <= south ? [x + dx, y + dy, z] : [x, y, z];
@@ -252,7 +301,7 @@ for (const [name, trip] of Object.entries(TRIPS)) {
       assert.deepEqual(place(f), stood, state);
       assert.deepEqual(spent(f, trip), spent(f, trip).map(() => 0), state);
       assert.ok(!showing(f), `${state}: the talk or menu is closed`);
-      if (state !== "not beside" || !trip.stages) continue;
+      if (state !== "not beside" || !trip.stages || trip.once) continue;
       // During a quest the trip can be asked for again.
       f.player.moveTo(new h.core.Location(...trip.at));
       h.ticks(f, 2);
@@ -334,7 +383,7 @@ for (const [name, trip] of Object.entries({ ...TRIPS, ...ONE_CLICK })) {
       f.lastClick = clicks;
       h.PM.emitCustomEvent("gravestones:met-death", { player: f.player });
       f.player.getInventory().resetItems();
-      for (const id of [...(trip.items ?? []), ...VALUABLES]) f.player.getInventory().adds(id, 1);
+      for (const id of [...(trip.read ?? []).slice(0, 1), ...(trip.items ?? []), ...VALUABLES]) f.player.getInventory().adds(id, 1);
       trip.with?.(f);
       f.player.getInventory().adds(COINS, CARRIED);
       let fell = null, respawned = null;
@@ -350,6 +399,28 @@ for (const [name, trip] of Object.entries({ ...TRIPS, ...ONE_CLICK })) {
       if (!respawned || moves.length || !there) failed.push(`${death}: fell ${fell}, ${moves.length ? "moved " + moves[0].join(" ") : "stayed"}, respawned ${respawned}${there ? "" : ", items elsewhere"}`);
     }
     assert.deepEqual(failed, []);
+  });
+}
+
+for (const name of ["Dondakan's mine", "Auburnvale, the two boys", "Auburnvale, Antos", "Koftik leads out", "the graveyard with Safalaan", "Braindeath Island", "Port Phasmatys from Braindeath Island"]) {
+  test(`a death on the way leaves out what follows the arrival: ${name}`, async (t) => {
+    const trip = TRIPS[name];
+    const clicks = await click(traveller(t, trip), trip) - 1;
+    const f = traveller(t, trip);
+    f.lastClick = clicks;
+    h.PM.emitCustomEvent("gravestones:met-death", { player: f.player });
+    const stages = () => h.QuestRuntime.getRegisteredQuests().map((quest) => [quest.key, quest.getStage(f.player)]);
+    let before = null, talk = null;
+    await ride(f, trip, (n) => {
+      if (n === 2) {
+        before = stages();
+        f.player.setHitpoints(0);
+      } else if (n > 2 && h.shown(f) && !f.player.isDyingReturn()) talk ??= h.shown(f);
+    });
+    assert.deepEqual(stages(), before, "no quest moves on");
+    assert.equal(talk, null, "no talk follows them");
+    assert.equal(f.player.getMovementQueue().isMovementBlocked(), false, "and they can walk");
+    assert.equal(f.player.busy(), false, "and act");
   });
 }
 

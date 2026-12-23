@@ -1,0 +1,8 @@
+{
+  "item": "Minigames/Giants' Foundry",
+  "note": "2026-12-23, branch fix/giants-foundry-sweet-spot: a sweet spot click pays on the machine's next tick with double XP on that tick, names the quality it repairs and plays only its own sound; at the wrong heat its line and sound still come before the damage (rsprox.net 101); an overworked tick says so when it comes and no longer heats or cools the preform. From rsprox.com recordings a8ee79f581054a2ea9b9326e10e70dcf and e08077a543814b2bb45aa8cee6ad104b, checked by server/tests/giants-foundry-sweet-spot.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/minigames/giantsfoundry/Tools.GiantsFoundry.js",
+    "server/tests/giants-foundry-sweet-spot.test.cjs"
+  ]
+}

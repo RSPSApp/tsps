@@ -399,7 +399,7 @@ module.exports = function registerMyArmsBigAdventureQuest(api) {
       _VQMNV: (player) => !held(player, UGTHANKI_DUNG_ITEM_ID, DUNG_REQUIRED),
       laSW5e: (player) => wearingCamulet(player),
       RXVLvI: (player) => held(player, CAMULET_ITEM_ID),
-      h7L84a: (player) => bankAmount(player, CAMULET_ITEM_ID) > 0,
+      h7L84a: (player) => camuletBanked(player),
       // Enakhra's Lament has no plugin here.
       YRODF9: () => false,
       "9oDldz": () => true,
@@ -898,13 +898,9 @@ module.exports = function registerMyArmsBigAdventureQuest(api) {
     return held(player, CLIMBING_BOOTS_ITEM_ID) || player.getEquipment().contains(CLIMBING_BOOTS_ITEM_ID);
   }
 
-  function bankAmount(player, itemId) {
-    try {
-      const bank = player.getBank?.();
-      return Number(bank?.getAmount?.(itemId) ?? 0);
-    } catch {
-      return 0;
-    }
+  /** In any bank tab, neither carried nor worn. */
+  function camuletBanked(player) {
+    return !held(player, CAMULET_ITEM_ID) && !wearingCamulet(player) && api.core.Bank.owns(player, CAMULET_ITEM_ID);
   }
 
   function isQuestComplete(player, key) {

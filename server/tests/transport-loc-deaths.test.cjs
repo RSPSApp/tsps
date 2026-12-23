@@ -114,6 +114,7 @@ const WAYS = [
   ["Crafting Guild door, Open", 14910, [2933, 3289], "Open", [2933, 3288, 0], [2933, 3289, 0]],
   ["Gate of War, Open", 19206, [1858, 5235], "Open", [1858, 5235, 0], [1858, 5236, 0]],
   ["Bamboo Door, Open", 779, [2802, 3058], "Open", [2802, 3058, 0], [2803, 3058, 0]],
+  ["Crack, Squeeze-through", 15731, [2569, 5190], "Squeeze-through", [2568, 5190, 0], [2569, 5189, 0]],
   ["Crandor's hole, Enter", 25154, [2833, 3255], "Enter", [2832, 3255, 0]],
 ];
 

@@ -143,13 +143,17 @@ function makePlayer({ stage = 0, items = [], woodcutting = 15, cotSun = true, ve
     getIndex: () => 1,
     isPlayer: () => true,
     isNpc: () => false,
+    isRegistered: () => true,
+    isDyingReturn: () => false,
+    getHitpoints: () => 10,
     getAsPlayer: () => p,
     setUntargetable: noop,
     setEnteredAmountAction(action) { p.enteredCode = action; },
     performAnimation: noop,
     getPrivateArea: () => null,
     getMovementQueue: () => {
-      const queue = { reset: () => queue, setBlockMovement: () => queue };
+      const queue = { reset: () => queue, setBlockMovement: () => queue, getBlockMovementGeneration: () => 0,
+        didMovePreviousCycle: () => false, didMoveThisCycle: () => false };
       return queue;
     },
     getDialogueManager: () => ({
@@ -158,8 +162,8 @@ function makePlayer({ stage = 0, items = [], woodcutting = 15, cotSun = true, ve
     getPacketSender: () => sender,
     sendMessage: (message) => messages.push(message),
   };
-  const sender = new Proxy({}, {
-    get: (_target, key) => (...args) => { sent.push([String(key), ...args]); return sender; },
+  const sender = new Proxy({ getChatboxGroupId: () => -1 }, {
+    get: (target, key) => target[key] ?? ((...args) => { sent.push([String(key), ...args]); return sender; }),
   });
   return require("./side-tabs-stand-in.cjs")(p);
 }

@@ -45,6 +45,7 @@ module.exports = function registerRibbitingTaleQuest(api) {
   } = api.core;
   const { closeSideTabs, reopenSideTabs, holdSceneClicks } = require("../QuestScenes");
   const { registerQuest, refreshQuestList, startTranscript, questStartMessage } = require("../QuestRuntime");
+  const { afterArrival, ignoreInputWhenDue } = require("../../objects/ArriveDelay");
 
   const PAGE = "The Ribbiting Tale of a Lily Pad Labour Dispute";
   const START_HOOK = "quest:the-ribbiting-tale-of-a-lily-pad-labour-dispute:start";
@@ -152,6 +153,11 @@ module.exports = function registerRibbitingTaleQuest(api) {
   const CUTHBERT_SHOUT = "You! Prepare to face the Lord of Dread!";
   const CUTHBERT_NAME = "Cuthbert, Lord of Dread";
   const LILY_PAD_APPROACH_RANGE = 2;
+  const PAD_TICKS = 4;
+  const PAD_STOOP_ANIMATION = 827, PAD_THROW_ANIMATION = 385; // human_pickupfloor, human_throw
+  const PAD_THROW_SOUND = 2708, PAD_THROW_SOUND_DELAY = 20; // thrown
+  const TREE_TICKS = 4;
+  const TREE_FALL_SOUND = 2734; // tree_fall
   const CHOP_MESSAGE = "You swing your axe at the tree.";
   // Live's two lines (recordings 1467 tick 31, 1509 ticks 52-56).
   const NO_AXE = "You need an axe to chop down this tree.<br>You do not have an axe which you have the woodcutting level to use.";
@@ -181,6 +187,7 @@ module.exports = function registerRibbitingTaleQuest(api) {
   const CHEST_INTERFACE = 809;
   const CHEST_CODE_ROW = 3511;
   const NALIA_CODE = 334490; // Captured resume_p_countdialog value for the NALIA combination.
+  const BUSY_VARBIT = 12393; // busy
   const FADE_UID = (161 << 16) | 1;
   const MINIMAP_STATE_VARBIT = 6719; // minimap_state
   const MINIMAP_OFF = 2;
@@ -192,6 +199,7 @@ module.exports = function registerRibbitingTaleQuest(api) {
   const playerTasks = new WeakMap();
   const actions = new WeakSet();
   const checkingDung = new WeakSet();
+  const busyPlayers = new WeakSet();
   const acceptedStarts = new WeakSet();
   const HEADS = { Marcellus: 13401, Gary: 13402, Dave: 13403, Sue: 13404, Jane: 13405, Cuthbert: 13406 };
   const HOP_ACTORS = [
@@ -225,6 +233,62 @@ module.exports = function registerRibbitingTaleQuest(api) {
     player.setUntargetable(active);
     player.getPacketSender().sendVarbit(12393, active ? 1 : 0).sendVarbit(6719, active ? 2 : 0);
   }
+  /**
+   * Holds the player in place for a short action: `steps[n]` runs n ticks in, and the last one lets them go. One who is
+   * moved, killed or logged out first is let go there and then, and no more steps run. `busy` goes on with the action
+   * for a player who walked up to it and a tick later for one already there (rsprox.com 00f9e47a ticks 817 and 809),
+   * and stays on until the box or line the action opened closes (endBusy).
+   */
+  function act(player, walkedUp, steps) {
+    const sender = player.getPacketSender();
+    const movement = player.getMovementQueue().reset().setBlockMovement(true);
+    const generation = movement.getBlockMovementGeneration();
+    const start = player.getLocation().clone();
+    const area = player.getPrivateArea();
+    const last = Math.max(...Object.keys(steps).map(Number));
+    actions.add(player);
+    if (walkedUp) setBusy(player, true);
+    // Not keyed by the player: whatever cancels a player's tasks would leave them held.
+    let ticks = 0;
+    TaskManager.submit(new (class extends Task {
+      execute() {
+        ticks++;
+        const here = actions.has(player) && player.isRegistered() && !player.isDyingReturn() && player.getHitpoints() > 0
+          && player.getLocation().equals(start) && player.getPrivateArea() === area;
+        if (here && ticks < last) {
+          if (ticks === 1 && !walkedUp) setBusy(player, true);
+          return void steps[ticks]?.();
+        }
+        this.stop();
+        actions.delete(player);
+        if (movement.getBlockMovementGeneration() === generation) movement.setBlockMovement(false);
+        if (here) steps[last]();
+        else if (player.isRegistered()) sender.sendInterfaceRemoval(); // the action's box goes with it
+        if (!here || sender.getChatboxGroupId() < 0) setBusy(player, false);
+      }
+    })(1));
+  }
+
+  function setBusy(player, on) {
+    if (busyPlayers.has(player) === on) return;
+    if (on) busyPlayers.add(player);
+    else busyPlayers.delete(player);
+    player.getPacketSender().sendVarbit(BUSY_VARBIT, on ? 1 : 0);
+  }
+
+  /**
+   * `busy` goes off as the chat box closes, however it does: continued (rsprox.com 00f9e47a ticks 825 and 1245) or
+   * walked away from (816 and 1184). One line giving way to the next does not close it.
+   */
+  function endBusy({ player }) {
+    if (!actions.has(player) && player.getPacketSender().getChatboxGroupId() < 0) setBusy(player, false);
+  }
+
+  /** World clicks do nothing during an action, and leave its box up (rsprox.com 00f9e47a tick 820). */
+  function ignoreInputWhileActing(input) {
+    if (actions.has(input.player)) input.handled = true;
+  }
+
   function freeze(player) {
     player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(
       new ActionDialogue(0, { execute: () => StatementDialogue.send(player, "", false) }, true)
@@ -574,7 +638,8 @@ module.exports = function registerRibbitingTaleQuest(api) {
       case "1Fi7pF": // Marcellus goes to check on the dung
         checkDung(player, event);
         return;
-      case "dYtaJi": // sabotaged the lily pad
+      case "dYtaJi": // sabotaged the lily pad: its continue comes as the stone has hit
+        event.box = { statement: true, holdTicks: PAD_TICKS };
         return;
       case "6_EtxY": // placed the plushy in the dung
         if (held(player, PLUSHY_ITEM_ID)) {
@@ -815,18 +880,31 @@ module.exports = function registerRibbitingTaleQuest(api) {
       startTranscript(api, player, JANE_NPC_ID, PAGE, "democracy-at-work-attempting-to-sabotage-the-lily-pad");
       return;
     }
-    if (scenes.has(player) || actions.has(player)) return;
-    actions.add(player);
-    player.performAnimation(new Animation(827));
-    controls(player, true);
-    StatementDialogue.send(player, "You pick up a small stone from the shore and throw it at the lily pad. It leaves a barely noticeable hole in it.", false);
-    later(player, 1, () => player.getPacketSender().sendSoundEffect(2708, 1, 20));
-    later(player, 2, () => player.performAnimation(new Animation(385)));
-    later(player, 4, () => {
-      actions.delete(player);
-      advance(player, STAGE_DEMOCRACY_DONE); controls(player, false);
-      startTranscript(api, player, MARCELLUS_NPC_ID, PAGE, "democracy-at-work-sabotaging-the-lily-pad");
+    if (scenes.has(player)) return;
+    // The core runs an op with an approach range on the walk's last step. Live throws on the tick after it (00f9e47a ticks
+    // 816-817, 5c233a3a 765-766, 1cd8a386 7766-7767), and at once from in range (ebad4536 tick 4975).
+    const walkedUp = player.getMovementQueue().didMoveThisCycle();
+    if (!walkedUp) return throwStone(player, false);
+    const start = player.getLocation().clone();
+    TaskManager.submit(new CountdownTask(player, 1, () => {
+      if (player.isRegistered() && !player.isDyingReturn() && player.getHitpoints() > 0 && player.getLocation().equals(start)
+        && quest.getStage(player) === STAGE_SABOTAGED) throwStone(player, true);
+    }));
+  }
+
+  /**
+   * All four public recordings (rsprox.com 00f9e47a ticks 817-825, 5c233a3a 766-775, ebad4536 4975-4983, 1cd8a386
+   * 7767-7780): the box is up without its continue from the first tick, and with it from the fourth until the player goes on.
+   */
+  function throwStone(player, walkedUp) {
+    if (actions.has(player)) return;
+    player.performAnimation(new Animation(PAD_STOOP_ANIMATION));
+    act(player, walkedUp, {
+      1: () => player.getPacketSender().sendSoundEffect(PAD_THROW_SOUND, 1, PAD_THROW_SOUND_DELAY),
+      2: () => player.performAnimation(new Animation(PAD_THROW_ANIMATION)),
+      [PAD_TICKS]: () => advance(player, STAGE_DEMOCRACY_DONE),
     });
+    startTranscript(api, player, MARCELLUS_NPC_ID, PAGE, "democracy-at-work-sabotaging-the-lily-pad");
   }
 
   /**
@@ -849,17 +927,24 @@ module.exports = function registerRibbitingTaleQuest(api) {
       player.sendMessage(NO_AXE);
       return;
     }
-    if (actions.has(player)) return;
-    actions.add(player);
-    controls(player, true);
-    player.performAnimation(new Animation(request.axe.animationId));
+    // One who walks up swings two ticks after the last step (rsprox.com 1cd8a386 ticks 7754-7756), one already there on
+    // the click (00f9e47a tick 808, 5c233a3a 748, ebad4536 4956).
+    const walkedUp = player.getMovementQueue().didMovePreviousCycle();
+    afterArrival(api.core, player, () => {
+      if (!actions.has(player) && quest.getStage(player) === STAGE_TREE) chopOrangeTree(player, request.axe, walkedUp);
+    });
+  }
+
+  function chopOrangeTree(player, axe, walkedUp) {
+    player.performAnimation(new Animation(axe.animationId));
     player.sendMessage(CHOP_MESSAGE); // the recorded spam-filtered line on the swing
-    later(player, 4, () => {
-      actions.delete(player);
-      player.performAnimation(new Animation(-1));
-      player.getPacketSender().sendSoundEffect(2734, 1, 0);
-      advance(player, STAGE_SABOTAGED); controls(player, false);
-      startTranscript(api, player, JANE_NPC_ID, PAGE, "democracy-at-work-after-chopping-down-the-orange-tree");
+    act(player, walkedUp, {
+      [TREE_TICKS]: () => {
+        player.performAnimation(new Animation(-1));
+        player.getPacketSender().sendSoundEffect(TREE_FALL_SOUND, 1, 0);
+        advance(player, STAGE_SABOTAGED);
+        startTranscript(api, player, JANE_NPC_ID, PAGE, "democracy-at-work-after-chopping-down-the-orange-tree");
+      },
     });
   }
 
@@ -980,6 +1065,7 @@ module.exports = function registerRibbitingTaleQuest(api) {
     cleanScene(player, false);
     pendingChests.delete(player);
     actions.delete(player);
+    busyPlayers.delete(player);
     acceptedStarts.delete(player);
     const key = playerTasks.get(player); if (key) TaskManager.cancelTasks(key);
     controls(player, false);
@@ -1159,4 +1245,7 @@ module.exports = function registerRibbitingTaleQuest(api) {
   api.onPlayerLogin(handleLogin);
   api.onPlayerLogout(handleLogout);
   holdSceneClicks(api, (player) => scenes.has(player) || checkingDung.has(player));
+  api.onCustomEvent("player:world-input", ignoreInputWhileActing);
+  api.onCustomEvent("interface:closed", endBusy);
+  ignoreInputWhenDue(api);
 };

@@ -46,6 +46,14 @@ stay on the Wiki transcript.
   Patch" and "2,000 Woodcutting XP" (rsprox.com 00f9e47ab3884a55b2c1fd82c66653b4 tick 1368,
   5c233a3a07df4e2fa5e7d38ec2bddf4c tick 1306, ebad4536d9a847b387ba6cc5a537950c tick 5516,
   1cd8a386473d4f2b84efdddabdd26aea tick 8705).
+- **fixed** The lily pad's box closed by itself after four ticks and its words came again as a chat line; the stone was
+  thrown on the walk's last step; and the minimap went dark for both the stone and the orange tree. Live keeps the box
+  up without its continue, gives it one four ticks in and waits for the player, throws on the tick after the last step,
+  and leaves the minimap alone (rsprox.com 00f9e47ab3884a55b2c1fd82c66653b4 ticks 807-825,
+  5c233a3a07df4e2fa5e7d38ec2bddf4c 747-775, ebad4536d9a847b387ba6cc5a537950c 4955-4983,
+  1cd8a386473d4f2b84efdddabdd26aea 7754-7780). A player who walks up to the tree swings two ticks after the last step
+  (1cd8a386 tick 7756); one already there swings on the click (the other three). `busy` (12393, named only in 00f9e47a)
+  stays on until the box or line closes: ticks 809-816 at the tree, 817-825 at the pad.
 - **open** The love letter's "Read" shows three chat lines; no recording shows how live displays it.
   The bed search and its message were also not recorded (plain message here, a plushy-style item box
   is likely).

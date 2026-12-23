@@ -5,7 +5,7 @@
  * 106222 (revisions 241/242) hold the start and repairs; 96 (Leagues V, revision 227) is the older full playthrough.
  */
 
-const { died } = require("../../world/Landing");
+const { died, onTheWay } = require("../../world/Landing");
 
 module.exports = function registerSleepingGiantsQuest(api) {
   const {
@@ -31,7 +31,7 @@ module.exports = function registerSleepingGiantsQuest(api) {
     Skill,
   } = api.core;
   const { questStartMessage, registerQuest, refreshQuestList, startTranscript } = require("../QuestRuntime");
-  const { setCutsceneInterface } = require("../QuestScenes");
+  const { holdSceneClicks, setCutsceneInterface, standsIn } = require("../QuestScenes");
 
   const PAGE = "Sleeping Giants";
   const START_HOOK = "quest:sleeping-giants:start";
@@ -377,6 +377,8 @@ module.exports = function registerSleepingGiantsQuest(api) {
   const surfaceKovacs = new WeakMap();
   /** Players mid cave or cutscene transition, so a second click can't start another. */
   const transitions = new WeakSet();
+  /** Players whose screen a fade has darkened, until the fade that brings the light back. */
+  const dark = new WeakSet();
 
   let quest;
 
@@ -513,6 +515,13 @@ module.exports = function registerSleepingGiantsQuest(api) {
     TaskManager.submit(new SleepingTask());
   }
 
+  /** A step of the player's own workshop, for as long as they are alive and in it. */
+  function workshopStep(workshop, ticks, callback) {
+    later(workshop, ticks, () => {
+      if (!died(workshop.owner) && standsIn(workshop, workshop.owner)) callback();
+    });
+  }
+
   function controls(player, active) {
     player.getMovementQueue().setBlockMovement(active); player.setUntargetable(active);
     player.getPacketSender().sendVarbit(6719, active ? 2 : 0).sendVarbit(12393, active ? 1 : 0);
@@ -526,8 +535,16 @@ module.exports = function registerSleepingGiantsQuest(api) {
 
   /** Fade overlay 174 with script 948; faded back in, it closes two ticks later (as captured). */
   function fade(player, out) {
+    if (player.isRegistered?.() === false) return;
+    if (out) dark.add(player);
+    else dark.delete(player);
     player.getPacketSender().sendSubInterface(FADE_UID, FADE_INTERFACE, 1).sendClientScript(FADE_SCRIPT, out ? [0, 255, 0, 0, 50] : [0, 0, 0, 255, 50]);
-    if (!out) later(player, 2, () => player.getPacketSender().closeSubInterface(FADE_UID));
+    if (!out) later({}, 2, () => { if (!dark.has(player)) player.getPacketSender().closeSubInterface(FADE_UID); });
+  }
+
+  /** Gives the light back to a player whose scene ended in the dark. */
+  function lighten(player) {
+    if (dark.has(player)) fade(player, false);
   }
 
   function say(player, ...dialogues) {
@@ -548,8 +565,12 @@ module.exports = function registerSleepingGiantsQuest(api) {
       if (mobile === this.owner) {
         workshops.delete(mobile); TaskManager.cancelTasks(this); pendingRepair.delete(mobile);
         api.emitCustomEvent("giants-foundry:leave", { player: mobile });
-        if (this.scene) { this.scene = false; setCutsceneInterface(mobile, false); }
+        if (this.scene) {
+          this.scene = false; setCutsceneInterface(mobile, false);
+          mobile.getDialogueManager().reset(); mobile.getPacketSender().sendInterfaceRemoval?.();
+        }
         controls(mobile, false); mobile.setForceMovement(null); mobile.performAnimation(new Animation(-1)); mobile.getPacketSender().sendCameraReset();
+        if (!transitions.has(mobile)) lighten(mobile); // a transition brings its own light back
       }
       super.postLeave(mobile, logout);
     }
@@ -619,7 +640,7 @@ module.exports = function registerSleepingGiantsQuest(api) {
     constructor(workshop, player, target, walk) { super(1, workshop, false); this.workshop = workshop; this.player = player; this.target = target; this.walk = walk; this.ticks = 0; }
     execute() {
       const { workshop, player, target } = this;
-      if (workshop.walkId !== this.walk || !workshop.scene) { this.stop(); return; }
+      if (workshop.walkId !== this.walk || !workshop.scene || died(player)) { this.stop(); return; }
       if (++this.ticks > 12 || !stepTowards(player, target)) { // a blocked tile must not hold the scene forever
         this.stop();
         if (workshop.walkId === this.walk) workshop.target = null;
@@ -652,8 +673,11 @@ module.exports = function registerSleepingGiantsQuest(api) {
    */
   function resumeSceneWalk({ player }) {
     const workshop = workshops.get(player);
-    if (workshop?.scene && workshop.target) stepTowards(player, workshop.target);
+    if (workshop?.scene && workshop.target && !died(player)) stepTowards(player, workshop.target);
   }
+
+  /** While the introduction plays or a fade is under way: a line closed there left the player held until a relog. */
+  const inScene = (player) => workshops.get(player)?.scene === true || transitions.has(player);
 
   function blockSceneInput(event) {
     if ((workshops.get(event.player)?.scene || transitions.has(event.player)) && SCENE_BLOCKED_INPUT.has(event.packet.type)) event.handled = true;
@@ -669,7 +693,9 @@ module.exports = function registerSleepingGiantsQuest(api) {
 
   /**
    * The follow into the cave (rsprox capture 105403): an empty held chatbox and the fade out, the cutscene two ticks
-   * later and the fade back in two ticks after that.
+   * later and the fade back in two ticks after that. A player who died or was moved meanwhile stays where they are and
+   * gets the light and the controls back, the chat closed; the steps have a key of their own, so cancelling the
+   * player's tasks cannot leave them in the dark.
    */
   function startIntroduction(player) {
     if (transitions.has(player)) return;
@@ -678,10 +704,17 @@ module.exports = function registerSleepingGiantsQuest(api) {
       new ActionDialogue(0, { execute: () => StatementDialogue.send(player, "", false) }, true)));
     controls(player, true);
     fade(player, true);
-    later(player, 2, () => {
+    const following = onTheWay(player);
+    later({}, 2, () => {
       transitions.delete(player);
       if (player.isRegistered?.() === false) return;
-      workshopIntroduction(player);
+      if (following()) {
+        workshopIntroduction(player);
+        return;
+      }
+      player.getDialogueManager().reset(); player.getPacketSender().sendInterfaceRemoval?.();
+      controls(player, false);
+      lighten(player);
     });
   }
 
@@ -693,14 +726,14 @@ module.exports = function registerSleepingGiantsQuest(api) {
     workshop.kovac?.setPositionToFace?.(new Location(KOVAC_TILE.x, KOVAC_TILE.y - 1, 0));
     player.getDialogueManager().reset(); controls(player, true); setCutsceneInterface(player, true);
     player.moveTo(new Location(FOUNDRY_LANDING_TILE.x, FOUNDRY_LANDING_TILE.y, 0));
-    later(workshop, 3, () => sceneWalk(player, 3367, 11484));
-    later(workshop, 4, () => sceneWalk(player, 3367, 11489));
-    later(workshop, 1, () => camera(player, [3367, 11487, 500, 232, 232], [3367, 11479, 300, 232, 232]));
-    later(workshop, 2, () => { camera(player, [3367, 11492, 500, 4, 4], [3367, 11484, 280, 3, 3]); fade(player, false); });
-    later(workshop, 7, () => camera(player, [3369, 11477, 700, 4, 4], [3364, 11493, 300, 4, 4]));
-    later(workshop, 15, () => { camera(player, [3384, 11490, 700, 4, 4], [3364, 11491, 400, 4, 4]); player.performAnimation(new Animation(857)); });
-    later(workshop, 23, () => { camera(player, [3380, 11504, 900, 4, 4], [3366, 11489, 400, 2, 2]); player.performAnimation(new Animation(857)); });
-    later(workshop, 31, () => startTranscript(api, player, DIALOGUE_NPC_ID, PAGE, "starting-out-talking-to-kovac", steps => {
+    workshopStep(workshop, 3, () => sceneWalk(player, 3367, 11484));
+    workshopStep(workshop, 4, () => sceneWalk(player, 3367, 11489));
+    workshopStep(workshop, 1, () => camera(player, [3367, 11487, 500, 232, 232], [3367, 11479, 300, 232, 232]));
+    workshopStep(workshop, 2, () => { camera(player, [3367, 11492, 500, 4, 4], [3367, 11484, 280, 3, 3]); fade(player, false); });
+    workshopStep(workshop, 7, () => camera(player, [3369, 11477, 700, 4, 4], [3364, 11493, 300, 4, 4]));
+    workshopStep(workshop, 15, () => { camera(player, [3384, 11490, 700, 4, 4], [3364, 11491, 400, 4, 4]); player.performAnimation(new Animation(857)); });
+    workshopStep(workshop, 23, () => { camera(player, [3380, 11504, 900, 4, 4], [3366, 11489, 400, 2, 2]); player.performAnimation(new Animation(857)); });
+    workshopStep(workshop, 31, () => startTranscript(api, player, DIALOGUE_NPC_ID, PAGE, "starting-out-talking-to-kovac", steps => {
       const yes = acceptedSteps(steps);
       return yes.slice(yes.findIndex(step => step.id === "Y4oYGg") + 1);
     }));
@@ -714,8 +747,8 @@ module.exports = function registerSleepingGiantsQuest(api) {
   function endIntroduction(player) {
     const workshop = workshops.get(player);
     if (!workshop) return;
-    later(workshop, 1, () => fade(player, true));
-    later(workshop, 3, () => {
+    workshopStep(workshop, 1, () => fade(player, true));
+    workshopStep(workshop, 3, () => {
       workshop.scene = false;
       workshop.kovac?.setNpcTransformationId(NpcIdentifiers.KOVAC);
       workshop.kovac?.setPositionToFace?.(new Location(KOVAC_TILE.x, KOVAC_TILE.y + 1, 0));
@@ -723,7 +756,7 @@ module.exports = function registerSleepingGiantsQuest(api) {
       setCutsceneInterface(player, false);
       controls(player, false); player.getPacketSender().sendCameraReset();
     });
-    later(workshop, 4, () => { player.getDialogueManager().reset(); player.getPacketSender().sendInterfaceRemoval?.(); fade(player, false); });
+    workshopStep(workshop, 4, () => { player.getDialogueManager().reset(); player.getPacketSender().sendInterfaceRemoval?.(); fade(player, false); });
   }
 
   /**
@@ -734,10 +767,18 @@ module.exports = function registerSleepingGiantsQuest(api) {
     const workshop = workshops.get(player);
     quest.setStage(player, STAGE_COMMISSION);
     if (!workshop) return;
+    transitions.add(player);
     fade(player, true);
-    later(player, 1, () => player.getPacketSender().sendVarbit(6719, 2));
-    later(player, 2, () => workshop.leave(player, false));
-    later(player, 3, () => { player.getDialogueManager().reset(); player.getPacketSender().sendInterfaceRemoval?.(); fade(player, false); });
+    const steps = {}, inside = () => workshops.get(player) === workshop;
+    later(steps, 1, () => { if (inside()) player.getPacketSender().sendVarbit(6719, 2); });
+    later(steps, 2, () => { if (inside()) workshop.leave(player, false); });
+    later(steps, 3, () => {
+      transitions.delete(player);
+      if (player.isRegistered?.() === false) return;
+      player.getDialogueManager().reset();
+      player.getPacketSender().sendInterfaceRemoval?.();
+      lighten(player);
+    });
   }
 
   /**
@@ -749,14 +790,15 @@ module.exports = function registerSleepingGiantsQuest(api) {
     transitions.add(player);
     player.getMovementQueue().setBlockMovement(true);
     const from = player.getLocation().clone();
-    later(player, 1, () => fade(player, true));
-    later(player, 3, () => {
+    const steps = {};
+    // Logged out, died, or moved by something else meanwhile (a teleport): neither darkened nor pulled through.
+    const there = () => player.isRegistered?.() !== false && !died(player) && player.getLocation().equals(from);
+    later(steps, 1, () => { if (there()) fade(player, true); });
+    later(steps, 3, () => {
       player.getMovementQueue().setBlockMovement(false);
-      // Logged out, or moved by something else meanwhile (a teleport): don't pull them through.
-      if (player.isRegistered?.() === false || died(player) || !player.getLocation().equals(from)) return;
-      move();
+      if (there()) move();
     });
-    later(player, 4, () => { transitions.delete(player); fade(player, false); });
+    later(steps, 4, () => { transitions.delete(player); lighten(player); });
   }
 
   /** Which tool a dialogue-line repair is waiting for. */
@@ -783,7 +825,7 @@ module.exports = function registerSleepingGiantsQuest(api) {
       const workshop = workshops.get(player); player.getDialogueManager().reset();
       camera(player, [3371, 11493, 700, 232, 232], [3368, 11486, 400, 232, 232]);
       sceneWalk(player, 3367, 11485);
-      later(workshop, 2, () => startTranscript(api, player, DIALOGUE_NPC_ID, PAGE, "starting-out-talking-to-kovac", steps => {
+      workshopStep(workshop, 2, () => startTranscript(api, player, DIALOGUE_NPC_ID, PAGE, "starting-out-talking-to-kovac", steps => {
         const yes = acceptedSteps(steps);
         return yes.slice(yes.findIndex(step => step.player === "Did you build this?"));
       }));
@@ -819,14 +861,14 @@ module.exports = function registerSleepingGiantsQuest(api) {
     }
     const workshop = enterWorkshop(player); controls(player, true);
     const work = REPAIR_WORK_BY_TOOL.get(toolId);
-    for (const [tick, animation] of work.animations) later(workshop, tick, () => player.performAnimation(new Animation(animation)));
-    if (work.sound) later(workshop, work.sound.tick, () => player.getPacketSender().sendSound?.(work.sound.id, 1, work.sound.delay));
-    later(workshop, work.ticks, () => {
+    for (const [tick, animation] of work.animations) workshopStep(workshop, tick, () => player.performAnimation(new Animation(animation)));
+    if (work.sound) workshopStep(workshop, work.sound.tick, () => player.getPacketSender().sendSound?.(work.sound.id, 1, work.sound.delay));
+    workshopStep(workshop, work.ticks, () => {
       if (!hasRepairMaterials(player, toolId)) { controls(player, false); return; }
       consumeRepairMaterials(player, toolId); markRepaired(player, toolId);
       controls(player, false); player.performAnimation(new Animation(-1));
       const finish = () => startTranscript(api, player, DIALOGUE_NPC_ID, PAGE, REPAIR_VARIANT_BY_TOOL.get(toolId), steps => acceptedSteps(steps).slice(1));
-      if (work.lineDelay) later(workshop, work.lineDelay, finish);
+      if (work.lineDelay) workshopStep(workshop, work.lineDelay, finish);
       else finish();
     });
   }
@@ -1200,8 +1242,8 @@ module.exports = function registerSleepingGiantsQuest(api) {
       startTranscript(api, player, HILL_GIANT_NPC_ID, PAGE, "starting-out-entering-the-cave-before-starting-the-quest");
       return;
     }
-    // Agreed to help but not yet inside: following Kovac in is the introduction.
-    if (stage === STAGE_STARTED && intro(player) === INTRO_ACCEPTED) {
+    // Agreed to help but not yet inside, or taken out of the introduction: following Kovac in is the introduction.
+    if (stage === STAGE_STARTED && (intro(player) === INTRO_ACCEPTED || intro(player) === INTRO_CUTSCENE)) {
       startIntroduction(player);
       return;
     }
@@ -1515,6 +1557,7 @@ module.exports = function registerSleepingGiantsQuest(api) {
   api.onObjectInteraction(handleObjectInteraction);
   api.onItemOnObject(handleItemOnObject, { noted: false });
   api.onCustomEvent("player:world-input", blockSceneInput);
+  holdSceneClicks(api, inScene);
   api.onCustomEvent("player:movement-input", blockSceneKeyboard);
   api.onCustomEvent("player:interaction-stop", resumeSceneWalk);
   api.onPlayerLogin(handleLogin);

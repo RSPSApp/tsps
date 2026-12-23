@@ -489,6 +489,7 @@ module.exports = function createScar(api, ctx) {
     const npc = spawnOwned(p, area, id, lairTile(area, LEVIATHAN_LAIR.boss), true);
     npc.__dt2Leviathan = true;
     npc.__dt2LeviathanResting = true;
+    npc.setAttribute?.("combat-achievements:quest-kill", true); // in the kill count, in no task
     npc.setPositionToFace?.(lairTile(area, LEVIATHAN_LAIR.bossFacing));
     return npc;
   }

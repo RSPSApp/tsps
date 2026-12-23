@@ -6518,6 +6518,7 @@ module.exports = function registerDesertTreasureII(api) {
       npc.setOwnerOnly?.(true);
       npc.setScriptedMovement?.(true);
       npc.__dt2Leviathan = true;
+      npc.setAttribute?.("combat-achievements:quest-kill", true);
       npc.__skipDefaultRespawn = true;
       area.add(npc);
       api.core.World.getAddNPCQueue().push(npc);
@@ -6771,7 +6772,7 @@ module.exports = function registerDesertTreasureII(api) {
         announced = true;
         sendBossKillCount(killer, `Your Duke Sucellus kill count is: <col=ff0000>${kills}</col>.`);
       };
-      const request = { player: killer, monster: "Duke Sucellus", count: own, announce };
+      const request = { player: killer, monster: "Duke Sucellus", count: own, announce, quest: true };
       api.emitCustomEvent("combat-achievements:kill", request);
       const count = Number.isInteger(request.total) ? request.total : own;
       if (!announced) announce(count);

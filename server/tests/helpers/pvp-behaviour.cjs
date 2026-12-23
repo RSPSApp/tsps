@@ -89,6 +89,7 @@ async function play(name) {
 
   delete process.env.DISABLE_PLAYER_BOTS;
   const req = (file) => require(path.join(ROOT, file));
+  if (!process.env.PLAYER_SAVE_DATABASE_PATH) require("./isolated-plugin-runtime.cjs")("pvp-behaviour");
   req("dist/Server").Server.installProductionPathResolver();
   require("./pvp-mode-off.cjs");
   const { CachePipeline } = req("dist/game/cache/CachePipeline");

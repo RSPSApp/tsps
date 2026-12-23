@@ -5,10 +5,12 @@
 const assert = require("node:assert/strict");
 const { before, after, test } = require("node:test");
 const h = require("./quest-capture-harness.cjs");
+const { encodeWidgetSetAnimation } = require("../dist/net/protocol/ClientProtocol");
 
 const NPC_HEAD = (231 << 16) | 2;
 const PLAYER_HEAD = (217 << 16) | 2;
 const DEFAULT_HEAD = 589;
+const GATE = 190, GLOUGHS_TRAPDOOR = 2444;
 const KEY = "grand_tree";
 const CHARLIE = 122, ANITA = 7180;
 const BY_TRAPDOOR = [2466, 3496, 0], BELOW = [2464, 9898, 0], CELL = [2464, 3495, 3], GLOUGH_AT = [2480, 3463, 1],
@@ -51,6 +53,9 @@ const TALKS = [
     [610, 614, 571, 616, 614, 614, 588, 588, 615, 606, 611, 614, 614, 588, 611, 613]],
   ["the end", "KING_NARNODE_SHAREEN", BELOW, 150, ["DACONIA_ROCK"], [],
     [554, 554, 567, 568, 610, 568, 605, 569, 567, 605, 590, 554, 590, 554, 605, 567, 567]],
+  // On Femi's own page: eight recordings, among them e8be9229 ticks 919-946 and 84756ca9 2450-2476.
+  ["Femi's boxes", "FEMI", FEMI_AT, 0, [], ["Okay then."],
+    [567, 567, 555, 567, 567, 567]],
 ];
 
 before(async () => {
@@ -66,17 +71,25 @@ function meet(t, npc, [x, y, z], stage, items = []) {
   f.player.getSkillManager().setMaxLevels(core.Skill.AGILITY, 99);
   h.quest(KEY).setStage(f.player, stage);
   for (const name of items) f.player.getInventory().add(new core.Item(core.ItemIdentifiers[name], 1), false);
-  const sender = f.player.getPacketSender();
-  const animate = sender.sendInterfaceAnimation.bind(sender);
+  // The heads as the client is sent them: a WIDGET_SET_ANIMATION packet ends in the component and the animation.
+  const session = f.player.getSession();
+  const send = session.sendClientPacket.bind(session);
   f.heads = {};
-  sender.sendInterfaceAnimation = (uid, animation) => { f.heads[uid] = animation; return animate(uid, animation); };
+  session.sendClientPacket = (packet) => {
+    const bytes = Buffer.from(packet);
+    if (bytes.length > 6) {
+      const [uid, animation] = [bytes.readInt32BE(bytes.length - 6), bytes.readInt16BE(bytes.length - 2)];
+      if (bytes.equals(Buffer.from(encodeWidgetSetAnimation(uid, animation)))) f.heads[uid] = animation;
+    }
+    return send(packet);
+  };
   return { f, npc: h.spawn(f, typeof npc === "string" ? core.NpcIdentifiers[npc] : npc, [x, y, z]) };
 }
 
 /** Plays a talk, its scenes included; the head sent with each spoken line, and its words. */
-async function heads(f, npc, picks = []) {
+async function heads(f, start, picks = []) {
   const seen = [];
-  await h.talk(f, npc);
+  await (typeof start === "function" ? start() : h.talk(f, start));
   for (let i = 0, quiet = 0; i < 260 && quiet < 30; i++) {
     const line = h.shown(f);
     if (!line) { quiet++; h.tick(f); continue; }
@@ -111,6 +124,25 @@ test("a wrong shipyard password's own line keeps the default head", async (t) =>
   const { f, npc } = meet(t, "SHIPYARD_WORKER", GATE_AT, 80);
   const seen = await heads(f, npc, ["Glough sent me.", "Ka.", "Lu.", "Mon."]);
   assert.deepEqual(seen.at(-1), [DEFAULT_HEAD, "You have no idea!"], JSON.stringify(seen));
+});
+
+// 6f2576e1 ticks 12209-12264, e8be9229 and 84756ca9 alike.
+test("Glough's cutscene with the demon: every line has its recorded head", async (t) => {
+  const { f } = meet(t, "FEMI", [2486, 3465, 2], 130);
+  const seen = await heads(f, () => h.clickObject(f, GLOUGHS_TRAPDOOR, [2487, 3464]));
+  assert.deepEqual(seen.map(([head]) => head), [554, 617, 614, 617, 614, 605], JSON.stringify(seen));
+});
+
+test("the first click on the stronghold's gate brings Femi's talk about her boxes with the same heads", async (t) => {
+  const { f } = meet(t, "FEMI", FEMI_AT, 0);
+  const seen = await heads(f, () => h.clickObject(f, GATE, [2459, 3383]), ["Okay then."]);
+  assert.deepEqual(seen.map(([head]) => head), [567, 567, 555, 567, 567, 567], JSON.stringify(seen));
+});
+
+test("turning Femi down has no public recording: those lines keep the default head", async (t) => {
+  const { f, npc } = meet(t, "FEMI", FEMI_AT, 0);
+  const seen = await heads(f, npc, ["Sorry, I'm a bit busy."]);
+  assert.deepEqual(seen.slice(3), [[DEFAULT_HEAD, "Sorry, I'm a bit busy."], [DEFAULT_HEAD, "Oh, okay, I'll do it myself."]], JSON.stringify(seen));
 });
 
 test("the heads stay on the quest's page: the same words on another page keep their own", async (t) => {

@@ -222,5 +222,17 @@
     "Could you do me a favour?": 554,
     "Please give this key to Glough, he left it here last night.": 567,
     "Thanks a lot.": 588
+  },
+  "Femi's boxes": {
+    "Femi": {
+      "Hello there.": 567,
+      "Could you help me lift these boxes? They are really heavy!": 555,
+      "Thanks traveller!": 567,
+      "Thanks again friend!": 567
+    },
+    "player": {
+      "Hi!": 567,
+      "OK then.": 567
+    }
   }
 }

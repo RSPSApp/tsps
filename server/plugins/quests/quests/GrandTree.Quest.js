@@ -20,8 +20,8 @@ const ObstacleRunner = require("../../skills/agility/ObstacleRunner.Agility");
 const { boxFor, showBox } = require("../grandtree/Boxes.GrandTree");
 const createQuiz = require("../grandtree/Quiz.GrandTree");
 /**
- * The chat animation live sends with each line, by speaker and words: five public rsprox.com recordings
- * (docs/quests/grand-tree/README.md, "Chat heads"), which agree on every line they share.
+ * The chat animation live sends with each line, by speaker and words: five public rsprox.com recordings of the quest
+ * and eight of Femi's boxes (docs/quests/grand-tree/README.md, "Chat heads"), which agree on every line they share.
  */
 const CHATHEADS = require("../data/grand-tree-chatheads.json");
 
@@ -102,6 +102,7 @@ module.exports = function registerGrandTreeQuest(api) {
   /** Transcript action: the player lifts Femi's boxes. */
   const FEMI_BOXES_ACTION_ID = "CWsctI";
   /** Femi's own page: before and after the player's first way into the stronghold. */
+  const FEMI_PAGE = "Femi";
   const FEMI_FIRST_VISIT = "attemping-to-enter-the-tree-gnome-stronghold-for-the-first-time";
   const FEMI_AFTER_ENTERING = "attempting-to-talk-after-entering-the-tree-gnome-stronghold";
   /** Transcript actions that sneak the player back into the stronghold. */
@@ -363,7 +364,7 @@ module.exports = function registerGrandTreeQuest(api) {
   function femiAtGate(entry) {
     const { player } = entry;
     if (entry.handled || quest.getStage(player) !== STAGE_NOT_STARTED || metFemi(player)) return;
-    entry.handled = startTranscript(api, player, NpcIdentifiers.FEMI, "Femi", FEMI_FIRST_VISIT);
+    entry.handled = startTranscript(api, player, NpcIdentifiers.FEMI, FEMI_PAGE, FEMI_FIRST_VISIT);
   }
 
   /**
@@ -410,7 +411,7 @@ module.exports = function registerGrandTreeQuest(api) {
     }
     if (npcId === NpcIdentifiers.FEMI) {
       if (stage === STAGE_NOT_STARTED) {
-        return { page: "Femi", variant: metFemi(player) ? FEMI_AFTER_ENTERING : FEMI_FIRST_VISIT };
+        return { page: FEMI_PAGE, variant: metFemi(player) ? FEMI_AFTER_ENTERING : FEMI_FIRST_VISIT };
       }
       if (stage < STAGE_RELEASED || stage >= STAGE_CHARLIE_CLUE) return null;
       // The Femi who brought the player in with her cart; the one at the gate sneaks them in (capture
@@ -544,11 +545,13 @@ module.exports = function registerGrandTreeQuest(api) {
     if (quest.getStage(player) < stage) quest.setStage(player, stage);
   }
 
-  /** The recorded head of a line on this quest's page only: the same words have other heads elsewhere. */
+  /** The recorded head of a line in this quest's own talks only: the same words have other heads elsewhere. */
   function recordedHead({ playing, step, definition }) {
-    if (playing?.page !== PAGE) return undefined;
-    if (typeof step?.player === "string") return CHATHEADS.player[step.player];
-    return CHATHEADS[step?.speaker ?? definition?.getName?.()]?.[step?.npc ?? step?.text];
+    const boxes = playing?.page === FEMI_PAGE && playing.variant === FEMI_FIRST_VISIT;
+    if (playing?.page !== PAGE && !boxes) return undefined;
+    const heads = boxes ? CHATHEADS["Femi's boxes"] : CHATHEADS;
+    if (typeof step?.player === "string") return heads.player[step.player];
+    return heads[step?.speaker ?? definition?.getName?.()]?.[step?.npc ?? step?.text];
   }
 
   /** Lines and choices that move the stage on, keyed by page text. */

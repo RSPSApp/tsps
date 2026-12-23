@@ -49,6 +49,35 @@ follows the project's existing instance-login convention; it is a safety choice,
 not a claim about retail relog behaviour. No permanent gate-clearance flag is
 saved.
 
+**Public recordings: the crevice and its rope.** Normal worlds, revision 243.
+
+- **Attaching.** A plain click on the crevice (32502) with a rope in the bag attaches it: varbit 6358 = 9, the rope gone and the item box
+  "You attach a rope to the crevice." on one tick, then the menu "Do you want to enter the crevice?" "Yes." "No."
+  ([44d8e050 t1299-1304](https://rsprox.com/recordings/44d8e050b28d435994838b4c3f8d6dbf/?from=1296&to=1310#t1299),
+  [4489e72b t2936-2941](https://rsprox.com/recordings/4489e72b748545f59b1bfe4957adf49f/?from=2933&to=2945#t2936),
+  [6a25e3c8 t14176-14180](https://rsprox.com/recordings/6a25e3c85741436da4ddc61d997041b8/?from=14172&to=14184#t14176), walked up to,
+  [2cb95ba6 t1930-1937](https://rsprox.com/recordings/2cb95ba6b64e4410b2a93b7bb350556b/?from=1926&to=1943#t1930), walked up to).
+- **With the rope on**, a click opens the same menu at once
+  ([4489e72b t3258](https://rsprox.com/recordings/4489e72b748545f59b1bfe4957adf49f/?from=3255&to=3266#t3258),
+  [d5c9e001 t129](https://rsprox.com/recordings/d5c9e001d17c4dc9b85964168fe95575/?from=124&to=140#t129),
+  [a03a176f t138](https://rsprox.com/recordings/a03a176f822a44968f20fea5886ba882/?from=133&to=143#t138) and
+  [a4194b0c t151](https://rsprox.com/recordings/a4194b0ce5594b41a2879c8973cdca86/?from=147&to=157#t151), the last three walked up to).
+- **"Yes."** plays 827 as the menu closes, and the player is at 1169,9973 on the next tick
+  ([44d8e050 t1308](https://rsprox.com/recordings/44d8e050b28d435994838b4c3f8d6dbf/?from=1303&to=1312#t1308),
+  [a03a176f t141-142](https://rsprox.com/recordings/a03a176f822a44968f20fea5886ba882/?from=136&to=146#t141),
+  [a4194b0c t154-155](https://rsprox.com/recordings/a4194b0ce5594b41a2879c8973cdca86/?from=149&to=159#t154),
+  [4489e72b t3263-3264](https://rsprox.com/recordings/4489e72b748545f59b1bfe4957adf49f/?from=3258&to=3267#t3263),
+  [2cb95ba6 t1940-1941](https://rsprox.com/recordings/2cb95ba6b64e4410b2a93b7bb350556b/?from=1926&to=1943#t1940), which also unlocks the cave's music track there).
+- **Out**, the rope (31967) plays 828 and the player is at 1214,3557 on the next tick
+  ([44d8e050 t1511-1512](https://rsprox.com/recordings/44d8e050b28d435994838b4c3f8d6dbf/?from=1507&to=1515#t1511),
+  [4489e72b t3150-3151](https://rsprox.com/recordings/4489e72b748545f59b1bfe4957adf49f/?from=3146&to=3154#t3150)). Both had stepped the tick
+  before the click, and the climb waited one tick; without a step it starts on the click (inferred from the shared climb).
+
+Live also sets `busy` (12393) while the box and the menu are up, and builds an instance; ours sends no `busy` and keeps its private area.
+The Wiki transcript's second message ("Any items left in there, including upon death, will be lost.") is in none of the recordings, so it
+is not shown. No public recording uses the rope on the crevice: ours does the same as the click (inferred). An answer given from another
+tile than the question was asked on does nothing (ours). Covered by `server/tests/tale-of-the-righteous-crevice.test.cjs`.
+
 Floor items are preserved at the same world coordinates, with their owner and
 remaining lifetime, before a visit closes. A player returning for shared loose
 items or an existing in-cave grave uses the shared cave **only for retrieval**:
@@ -84,30 +113,3 @@ ticks with `rumbling` (1678, range 6) at x+1 of the tile it leaves, and 2 ticks 
 the last step it is replaced by loc 32505 at (1200, 9953). Both actions face (x+1, y+1)
 of the boulder's origin.
 This is not a new full-quest playthrough or a claim of retail instance parity.
-
-## Public recordings: the crevice and its rope
-
-Normal worlds, revision 243.
-
-- **Attaching.** A plain click on the crevice (32502) with a rope in the bag attaches it: varbit 6358 = 9, the rope gone and the item box
-  "You attach a rope to the crevice." on one tick, then the menu "Do you want to enter the crevice?" "Yes." "No."
-  ([44d8e050 t1299-1304](https://rsprox.com/recordings/44d8e050b28d435994838b4c3f8d6dbf/?from=1296&to=1310#t1299),
-  [4489e72b t2936-2941](https://rsprox.com/recordings/4489e72b748545f59b1bfe4957adf49f/?from=2933&to=2945#t2936),
-  [6a25e3c8 t14176-14180](https://rsprox.com/recordings/6a25e3c85741436da4ddc61d997041b8/?from=14172&to=14184#t14176), walked up to,
-  [2cb95ba6 t1930-1937](https://rsprox.com/recordings/2cb95ba6b64e4410b2a93b7bb350556b/?from=1926&to=1943#t1930), walked up to).
-- **With the rope on**, a click opens the same menu at once
-  ([4489e72b t3258](https://rsprox.com/recordings/4489e72b748545f59b1bfe4957adf49f/?from=3255&to=3266#t3258),
-  [d5c9e001 t129](https://rsprox.com/recordings/d5c9e001d17c4dc9b85964168fe95575/?from=124&to=140#t129), walked up to).
-- **"Yes."** plays 827 as the menu closes, and the player is at 1169,9973 on the next tick
-  ([44d8e050 t1308](https://rsprox.com/recordings/44d8e050b28d435994838b4c3f8d6dbf/?from=1303&to=1312#t1308),
-  [4489e72b t3263-3264](https://rsprox.com/recordings/4489e72b748545f59b1bfe4957adf49f/?from=3258&to=3267#t3263),
-  [2cb95ba6 t1940-1941](https://rsprox.com/recordings/2cb95ba6b64e4410b2a93b7bb350556b/?from=1926&to=1943#t1940), which also unlocks the cave's music track there).
-- **Out**, the rope (31967) plays 828 and the player is at 1214,3557 on the next tick
-  ([44d8e050 t1511-1512](https://rsprox.com/recordings/44d8e050b28d435994838b4c3f8d6dbf/?from=1507&to=1515#t1511),
-  [4489e72b t3150-3151](https://rsprox.com/recordings/4489e72b748545f59b1bfe4957adf49f/?from=3146&to=3154#t3150)). Both had stepped the tick
-  before the click, and the climb waited one tick; without a step it starts on the click (inferred from the shared climb).
-
-Live also sets `busy` (12393) while the box and the menu are up, and builds an instance; ours sends no `busy` and keeps its private area.
-The Wiki transcript's second message ("Any items left in there, including upon death, will be lost.") is in none of the recordings, so it
-is not shown. No public recording uses the rope on the crevice: ours does the same as the click (inferred). An answer given from another
-tile than the question was asked on does nothing (ours). Covered by `server/tests/tale-of-the-righteous-crevice.test.cjs`.

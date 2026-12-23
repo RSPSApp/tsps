@@ -70,14 +70,14 @@
  */
 module.exports = function registerTaleOfTheRighteousQuest(api) {
   const {
-    DialogueChainBuilder,
     Item,
     ItemIdentifiers,
+    DialogueChainBuilder,
     ItemStatementDialogue,
+    OptionDialogue,
     Location,
     NpcIdentifiers,
     ObjectIdentifiers,
-    OptionDialogue,
     Skill,
   } = api.core;
   const { registerQuest, refreshQuestList, startTranscript } = require("../QuestRuntime");
@@ -182,7 +182,6 @@ module.exports = function registerTaleOfTheRighteousQuest(api) {
   const ARCHEIO_TELEPORT_ACTION_ID = "CggcE8"; // "Transcript:Archeio" standard dialogue
 
   const PHILEAS_TILE = { x: 1542, y: 3571, z: 0 };
-  const ENTER_YES = 1; // the menu's first option
   const CREVICE_SURFACE_TILE = { x: 1214, y: 3557, z: 0 };
   // Where live lands, in and out (docs/quests/tale-of-the-righteous/README.md).
   const CAVE_LANDING_TILE = { x: 1169, y: 9973, z: 0 };
@@ -420,6 +419,7 @@ module.exports = function registerTaleOfTheRighteousQuest(api) {
     player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(enterMenu(0, player)));
   }
 
+  const ENTER_YES = 1; // the menu's first option
   function enterMenu(index, player) {
     const from = player.getLocation().clone();
     return new OptionDialogue(index, {

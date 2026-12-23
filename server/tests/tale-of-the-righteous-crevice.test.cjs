@@ -1,6 +1,6 @@
 // Run after `yarn build`: node --test tests/tale-of-the-righteous-crevice.test.cjs
 //
-// The crevice on Mount Quidamortem, its rope and its menu, as five public rsprox.com recordings on normal worlds show them
+// The crevice on Mount Quidamortem, its rope and its menu, as seven public rsprox.com recordings on normal worlds show them
 // (44d8e050b28d435994838b4c3f8d6dbf ticks 1299-1309 and 1510-1512; docs/quests/tale-of-the-righteous/README.md has the
 // others). Real packets, every plugin; what the player's client is sent.
 const assert = require("node:assert/strict");

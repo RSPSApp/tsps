@@ -31,6 +31,7 @@ module.exports = function registerElementalWorkshopIIQuest(api) {
   } = api.core;
   const { registerQuest, refreshQuestList, openBook, bookPagesFromSpreads, questStartMessage, loadTranscripts } = require("../QuestRuntime");
   const { holdsHammer } = require("../../items/Hammers");
+  const { afterArrival, ignoreInputWhenDue } = require("../../objects/ArriveDelay");
   const I = api.core.ItemIdentifiers;
   const O = api.core.ObjectIdentifiers;
 
@@ -191,6 +192,14 @@ module.exports = function registerElementalWorkshopIIQuest(api) {
   const PRIME_TIME = 202; // music track
 
   const CRAFT_TICKS = 4; // Wiki: crane claw, mind shield, mind helmet, elemental shield and helmet: 4 ticks
+  /**
+   * The first item counts from the click: it comes four ticks after that is acted on (rsprox.com f0b763e5 t1668-1672, standing),
+   * so three after the hammering for a player whom the arrive delay held back a tick (a1475de8 t1397-1401, and all four
+   * recordings of the elemental shield). Chosen from the menu, it comes three ticks after the choice (a1475de8 t724-727,
+   * f0b763e5 t905-908; capture 470-473, 1468-1471). Recordings: docs/quests/elemental-workshop-ii/README.md.
+   */
+  const ARRIVED_CRAFT_TICKS = CRAFT_TICKS - 1;
+  const MENU_CRAFT_TICKS = 3;
   const XP = { shield: 20, claw: 20, helmet: 20, mindShield: 30, mindHelmet: 30 };
   const MIND_SMITHING_LEVEL = 30;
   const MAGIC_DRAIN = 20; // Wiki: each bar lowers Magic by 20
@@ -214,6 +223,10 @@ module.exports = function registerElementalWorkshopIIQuest(api) {
     mindLevel: `You need a Smithing level of ${MIND_SMITHING_LEVEL} to work this metal.`, // Ours
     metalLevel: "You need a Smithing level of 20 to work this metal.", // Ours
     mindShieldMade: "Following the instructions in the book, you make a mind shield.", // capture tick 1471
+    // rsprox.com f0b763e5 t1672 and a1475de8 t1401, capture tick 1454; the Wiki has "an elemental mind helm".
+    mindHelmetMade: "Following the instructions in the book, you make a mind helmet.",
+    // rsprox.com f0b763e5 t908 and a1475de8 t727, capture tick 473; the Wiki has no comma.
+    clawMade: "Following the instructions from the schematic, you make an elemental claw.",
     shieldMade: "Following the instructions in the book, you make an elemental shield.", // Elemental Workshop I
     reach: "I can't reach that!",
   };
@@ -228,8 +241,10 @@ module.exports = function registerElementalWorkshopIIQuest(api) {
   const floors = new WeakMap();
   /** Per player: a junction-box inlet clicked, waiting for its other end (0 none, 1-6). */
   const junctionPick = new WeakMap();
-  /** Per player: workbench crafting in progress. */
+  /** Per player: workbench crafting in progress ({ left, task }). */
   const crafting = new WeakMap();
+  /** Players who have just walked up to the workbench, until the arrive delay is over. */
+  const arriving = new WeakSet();
   /** Per player: the last tick a climb ran, so a click both Ladders and this plugin see climbs once. */
   const lastClimb = new WeakMap();
 
@@ -1286,7 +1301,7 @@ module.exports = function registerElementalWorkshopIIQuest(api) {
    * Elemental Workshop I, the claw with the crane schematic while the crane still needs it, an
    * elemental helmet with the beaten book after this quest, and from a primed mind bar a mind
    * helmet (beaten book) or, after the quest or without the beaten book, a mind shield (slashed book).
-   * One choice is made at once; more open skillmulti ("What would you like to smith?").
+   * A choice, or bars for more than one, opens skillmulti (openWorkbench).
    */
   function recipes(player) {
     const list = [];
@@ -1309,7 +1324,7 @@ module.exports = function registerElementalWorkshopIIQuest(api) {
   }
 
   function useWorkbench(player, preferredSlot = -1) {
-    if (crafting.get(player)) return;
+    if (crafting.get(player)?.task.isRunning()) return;
     if (!has(player, ELEMENTAL_METAL) && !has(player, MIND_BAR)) {
       messageBox(player, line("into-the-workshop-crafting-the-mind-helm-using-the-workbench-without-elemental-metal"));
       return;
@@ -1318,21 +1333,36 @@ module.exports = function registerElementalWorkshopIIQuest(api) {
       messageBox(player, line("into-the-workshop-crafting-the-mind-helm-using-the-workbench-without-a-hammer"));
       return;
     }
-    const list = recipes(player);
-    if (list.length === 0) {
+    if (recipes(player).length === 0) {
       messageBox(player, line("into-the-workshop-crafting-the-mind-helm-using-the-workbench-without-the-beaten-book"));
       return;
     }
-    if (list.length === 1) {
-      startCrafting(player, list[0], 1, preferredSlot);
+    const walkedUp = player.getMovementQueue().didMovePreviousCycle();
+    arriving.add(player);
+    afterArrival(api.core, player, () => {
+      if (arriving.delete(player) && holdsHammer(api.core, player)) openWorkbench(player, preferredSlot, walkedUp ? ARRIVED_CRAFT_TICKS : CRAFT_TICKS);
+    });
+  }
+
+  /**
+   * A single item is made at once: all six rsprox.com uses with one bar. With two bars the menu opens, even for one recipe
+   * (the claw, f0b763e5 t897; a1475de8 t717 has two recipes). Inferred: with two bars
+   * the shield, the mind shield and the helmets, with one the claw and the mind shield.
+   */
+  function openWorkbench(player, preferredSlot, firstTicks) {
+    const list = recipes(player);
+    if (list.length === 0) return;
+    const most = Math.max(...list.map((recipe) => player.getInventory().getAmount(recipe.bar)));
+    if (list.length === 1 && most === 1) {
+      startCrafting(player, list[0], 1, firstTicks, preferredSlot);
       return;
     }
     const byProduct = new Map(list.map((recipe) => [recipe.product, recipe]));
-    const most = Math.max(...list.map((recipe) => player.getInventory().getAmount(recipe.bar)));
-    const creation = new CreationMenu("What would you like to smith?", list.map((recipe) => recipe.product), {
+    const at = player.getLocation().clone();
+    const creation = new CreationMenu(list.length === 1 ? "How many would you like to smith?" : "What would you like to smith?", list.map((recipe) => recipe.product), {
       execute: (itemId, amount) => {
         const recipe = byProduct.get(itemId);
-        if (recipe) startCrafting(player, recipe, Math.max(1, amount | 0), -1);
+        if (recipe && player.getLocation().equals(at)) startCrafting(player, recipe, Math.max(1, amount | 0), MENU_CRAFT_TICKS);
       },
     }, { labels: list.map((recipe) => CacheDefinitions.getItem(recipe.product)?.name ?? ""), maxAmount: most, mode: 25 });
     player.getPacketSender().sendCreationMenu(creation);
@@ -1344,8 +1374,8 @@ module.exports = function registerElementalWorkshopIIQuest(api) {
     return false;
   }
 
-  /** Each item: the hammering at once, the bar taken and the product given four ticks later (Wiki), then the next. */
-  function startCrafting(player, recipe, amount, preferredSlot) {
+  /** Each item: the hammering at once, the bar taken and the product given `firstTicks` later, then the next, four ticks each (Wiki). */
+  function startCrafting(player, recipe, amount, firstTicks, preferredSlot = -1) {
     if (!craftLevelOk(player, recipe)) return;
     const start = player.getLocation().clone();
     const inventory = player.getInventory();
@@ -1367,9 +1397,11 @@ module.exports = function registerElementalWorkshopIIQuest(api) {
     crafting.set(player, job);
     const hammer = () => { animate(player, ANIM.workbench); sound(player, SOUND.anvil); };
     hammer();
-    everyTick(player, (n) => {
+    let due = firstTicks;
+    job.task = everyTick(player, (n) => {
       if (!stillThere()) { if (crafting.get(player) === job) crafting.delete(player); return false; }
-      if (n % CRAFT_TICKS !== 0) return true;
+      if (n < due) return true;
+      due = n + CRAFT_TICKS;
       if (!plain(slot)) { crafting.delete(player); return false; }
       // Live takes the bar and gives the product to the first free slot (ticks 1446-1454: slot 8, the bar in 9).
       inventory.deleteAtSlot(slot, 1);
@@ -1389,11 +1421,11 @@ module.exports = function registerElementalWorkshopIIQuest(api) {
       player.sendMessage(MESSAGE.shieldMade);
       api.emitCustomEvent("elemental-workshop-i:shield-made", { player });
     } else if (recipe.kind === "claw") {
-      player.sendMessage(line("into-the-workshop-making-an-elemental-claw"));
+      player.sendMessage(MESSAGE.clawMade);
     } else if (recipe.kind === "mindShield") {
       player.sendMessage(MESSAGE.mindShieldMade);
     } else if (recipe.kind === "mindHelmet") {
-      player.sendMessage(line("into-the-workshop-crafting-the-mind-helm-using-the-workbench-with-the-proper-items"));
+      player.sendMessage(MESSAGE.mindHelmetMade);
       api.emitCustomEvent("diary:task", { player, diary: "kandarin", task: "create-a-mind-helmet" });
       if (!quest.isComplete(player)) {
         // The note goes as the quest completes (tick 1454).
@@ -1405,6 +1437,7 @@ module.exports = function registerElementalWorkshopIIQuest(api) {
 
   function cancelCrafting({ player }) {
     crafting.delete(player);
+    arriving.delete(player);
   }
 
   // ==========================================================================
@@ -1638,6 +1671,9 @@ module.exports = function registerElementalWorkshopIIQuest(api) {
       { skillId: Skill.SMITHING.getIndex(), amount: 7500, label: "Smithing" },
     ],
     scrollItemId: I.MIND_HELMET,
+    // rsprox.com a1475de8 t1401, f0b763e5 t1672 (docs/quests/elemental-workshop-ii/README.md).
+    scrollItemZoom: 400,
+    scrollItemPosition: [78, 128],
     otherRewards: ["Ability to make Mind", "Equipment"],
     buildJournal,
     onReward: grantReward,
@@ -1657,6 +1693,7 @@ module.exports = function registerElementalWorkshopIIQuest(api) {
   api.onPlayerDisconnect(cancelCrafting);
   api.onPlayerLogout(cancelCrafting);
   api.onPlayerLogin(handleLogin);
+  ignoreInputWhenDue(api);
 
   return { _test: { STAGE, VARBIT, machineValue, setMachine, CART_PATH, STOP_INDEX, pairIndex, craneLoc, recipes, migrate } };
 };

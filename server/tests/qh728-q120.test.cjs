@@ -205,9 +205,12 @@ test('fresh stage 0 start and the complete synthetic stage graph to the canonica
 
   assert.equal(generalDropsKey(h, p), true, 'the general drops the prison key');
   kill(h, p, K.TROLL_GENERAL);
-  assert.equal(h.quest.getStage(p), 30, 'Troll General kill');
+  assert.equal(h.quest.getStage(p), 20, 'the Troll General kill alone moves nothing on');
   assert.equal(p.items.get(I.PRISON_KEY) ?? 0, 0, 'the key is on the floor, not handed over');
   p.items.set(I.PRISON_KEY, 1);
+  useObject(h, p, 'Prison Door', 'Unlock', O.PRISON_DOOR_9, 2848, 10107, 1);
+  assert.equal(h.quest.getStage(p), 30, 'the prison door is unlocked');
+  assert.equal(p.items.get(I.PRISON_KEY) ?? 0, 0, 'its key is used up');
 
   // The pickpocket message now belongs to a real pending attempt; the native
   // entrypoint test covers that route. This synthetic graph uses the kill route.

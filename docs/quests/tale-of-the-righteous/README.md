@@ -87,7 +87,7 @@ This is not a new full-quest playthrough or a claim of retail instance parity.
 
 ## Public recordings: the temple's magic gate
 
-Two recordings (normal worlds, revision 243) go through the gate (32507) five times, and agree. The player walks up to it, stands for one
+Three recordings (normal worlds, revision 243) go through the gate (32507) six times, and agree. The player walks up to it, stands for one
 tick, and is then walked three tiles through it, a tile a tick, in the column they stood in; `busy` (12393) is on from the first of those
 tiles to the tick after the last. It works both ways.
 
@@ -98,6 +98,7 @@ tiles to the tick after the last. It works both ways.
 | [44d8e050](https://rsprox.com/recordings/44d8e050b28d435994838b4c3f8d6dbf/?from=1669&to=1680#t1674) | south | t1672, 1172,9948 | t1674-1676, to 1172,9945 |
 | [4489e72b](https://rsprox.com/recordings/4489e72b748545f59b1bfe4957adf49f/?from=3052&to=3064#t3058) | south | t3056, 1172,9948 | t3058-3060, to 1172,9945 |
 | [4489e72b](https://rsprox.com/recordings/4489e72b748545f59b1bfe4957adf49f/?from=3101&to=3112#t3107) | north | t3105, 1172,9945 | t3107-3109, to 1172,9948 |
+| [2cb95ba6](https://rsprox.com/recordings/2cb95ba6b64e4410b2a93b7bb350556b/?from=2068&to=2079#t2074) | south | t2072, 1172,9948 | t2074-2076, to 1172,9945 |
 
-All five players had just walked up; one already standing there starts on the tick after the click (inferred). No recording clicks the
+All six times the player had just walked up; one already standing there starts on the tick after the click (inferred). No recording clicks the
 gate while the lizardman lives: it stays shut without a message, as before. Covered by `server/tests/tale-of-the-righteous-gate.test.cjs`.

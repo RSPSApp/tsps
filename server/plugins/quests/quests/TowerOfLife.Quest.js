@@ -25,6 +25,7 @@
  * hammer, saw, a regular beer; rewards: 2 Quest points, 1,000 Construction, 500 Crafting, 500 Thieving and
  * Creature Creation access). "Ours:" marks what neither source covers.
  */
+const { died } = require("../../world/Landing");
 const Saws = require("../../items/Saws");
 const { createPuzzles } = require("../toweroflife/Puzzles.TowerOfLife");
 const { createScenes } = require("../toweroflife/Scenes.TowerOfLife");
@@ -1036,7 +1037,7 @@ module.exports = function registerTowerOfLifeQuest(api) {
     player.performAnimation(new Animation(ANIM.PICK_UP));
     later(player, 1, () => {
       busy.delete(player);
-      player.moveTo(new Location(...DUNGEON_LANDING));
+      if (!died(player)) player.moveTo(new Location(...DUNGEON_LANDING));
     });
   }
 

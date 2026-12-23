@@ -1,0 +1,4 @@
+{
+  "item": "Quests/A Porcine of Interest",
+  "note": "2026-12-23, branch fix/porcine-of-interest-rsprox-parity: the completion scroll has the lines, item, position and jingle of five rsprox.com recordings (revisions 241 to 243, normal worlds), opens as Spria's last line is continued and refills the run energy; her task offer follows the scroll, as one of them has it. Verified by server/tests/porcine-of-interest-scroll.test.cjs and qh728-q088.test.cjs. Existing task statuses unchanged."
+}

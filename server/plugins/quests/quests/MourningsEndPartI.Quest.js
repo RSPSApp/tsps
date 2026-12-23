@@ -101,6 +101,7 @@ module.exports = function registerMourningsEndPartIQuest(api) {
   const { registerQuest, refreshQuestList, startTranscript } = require("../QuestRuntime");
   const BrewingCommon = require("../../skills/brewing/Common.Brewing");
   const Press = require("../../skills/brewing/Press.Brewing");
+  const { died } = require("../../world/Landing");
   const { talkMaySetOff } = require("../../world/LastClick");
 
   const PAGE = "Mourning's End Part I";
@@ -606,7 +607,7 @@ module.exports = function registerMourningsEndPartIQuest(api) {
     switch (stepId) {
       case "QRsYJW":
         // "Eluned takes you to Lletya."
-        player.moveTo(new Location(LLETYA_SQUARE.x, LLETYA_SQUARE.y, LLETYA_SQUARE.z));
+        if (!died(player)) player.moveTo(new Location(LLETYA_SQUARE.x, LLETYA_SQUARE.y, LLETYA_SQUARE.z));
         return;
       case "qEuEsp": {
         // "Eluned hands you a tiny crystal seed."

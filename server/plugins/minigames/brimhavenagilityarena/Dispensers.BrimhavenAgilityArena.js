@@ -11,6 +11,7 @@ const Shared = require("./Shared.BrimhavenAgilityArena");
 const Area = require("./Area.BrimhavenAgilityArena");
 const Obstacles = require("./Obstacles.BrimhavenAgilityArena");
 const ObstacleRunner = require("../../skills/agility/ObstacleRunner.Agility");
+const { died } = require("../../world/Landing");
 
 /**
  * Paying and the ladders, as rsprox captures show them (rev 227-237). Paying Cap'n Izzy
@@ -155,6 +156,7 @@ function enterArena(player) {
   const core = Shared.core();
   player.performAnimation(new core.Animation(CLIMB_DOWN));
   afterTick(() => {
+    if (died(player)) return;
     player.moveTo(entryTile());
     Shared.stateOf(player);
     player.getPacketSender().sendVarbit(HINT_ARROW_VARBIT, HINT_ARROW_ARENA);
@@ -167,6 +169,7 @@ function leaveArena(player) {
   const core = Shared.core();
   player.performAnimation(new core.Animation(CLIMB_UP));
   afterTick(() => {
+    if (died(player)) return;
     player.moveTo(new core.Location(Shared.HUT.x, Shared.HUT.y, Shared.HUT.z));
     resetOnLeaving(player);
   });

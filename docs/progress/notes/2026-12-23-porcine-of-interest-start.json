@@ -1,0 +1,4 @@
+{
+  "item": "Quests/A Porcine of Interest",
+  "note": "2026-12-23, branch fix/porcine-of-interest-rsprox-parity: accepting the notice sends the quest's start message, and Sarah's story moves the quest on when its last line is continued, as five rsprox.com recordings (revisions 241 to 243, normal worlds) have them. Verified by server/tests/porcine-of-interest-start.test.cjs and qh728-q088.test.cjs. Existing task statuses unchanged."
+}

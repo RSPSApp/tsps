@@ -1324,9 +1324,8 @@
       "radius": 3
     },
     "poison": {
-      "about": "Wiki: from 20. How often it poisons is an estimate.",
-      "damage": 20,
-      "chance": 0.25
+      "about": "From 20 (Wiki; the poison varp goes 0 -> 100 in every recorded case), a tick after the attack lands. Captured: all 6 attacks that did damage poisoned, 7 of 20 that showed a 0, and not the one a glyph took: that every attack which beats the player's defence poisons is read from those counts.",
+      "damage": 20
     }
   },
   "specials": {

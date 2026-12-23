@@ -49,6 +49,8 @@
  *   stage 4 or 5, who has no Black Arm partner to get the key from.
  * - Black Arm: the player kills Grip (stage 11, or 12 to replace a lost keyring) and picks up his keyring from the floor.
  */
+const { died, landing } = require("../../world/Landing");
+
 module.exports = function registerHeroesQuest(api) {
   const { Area, Boundary, Equipment, HitDamage, HitMask, Skill, Item, ItemIdentifiers, NpcIdentifiers, Location, GameObject, ForceMovement, ForceMovementTask, CacheDefinitions, Task, TaskManager, ItemStatementDialogue } = api.core;
   const { registerQuest, startTranscript, refreshQuestList, QUEST_POINTS_ATTRIBUTE } = require("../QuestRuntime");
@@ -1020,16 +1022,16 @@ module.exports = function registerHeroesQuest(api) {
     player.getMovementQueue().setBlockMovement(true).reset();
     later(player, MANSION_DOOR_OPEN_TICKS, () => {
       // A stale click (walked or teleported away) does not pull the player back to the door.
-      if (player.isRegistered?.() === false || !player.getLocation().isWithinDistance(from, 1)) {
+      if (player.isRegistered?.() === false || died(player) || !player.getLocation().isWithinDistance(from, 1)) {
         player.getMovementQueue().setBlockMovement(false);
         return;
       }
       if (!player.getLocation().equals(from)) player.moveTo(from.clone());
       sender.sendObject(wall);
       sender.sendObject(leaf);
-      TaskManager.submit(new ForceMovementTask(player, 1,
+      TaskManager.submit(landing(new ForceMovementTask(player, 1,
         new ForceMovement(from.clone(), new Location(0, goingIn ? 1 : -1), 0, 30, goingIn ? 0 : 2,
-          MANSION_DOOR_WALK_ANIMATION)));
+          MANSION_DOOR_WALK_ANIMATION)), player));
       later(player, MANSION_DOOR_CLOSE_TICKS, () => {
         player.getMovementQueue().setBlockMovement(false);
         sender.sendObjectRemoval(leaf);

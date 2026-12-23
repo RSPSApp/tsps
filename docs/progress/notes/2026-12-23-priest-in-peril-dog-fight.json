@@ -1,0 +1,7 @@
+{
+  "item": "Quests/Priest in Peril",
+  "note": "2026-12-23, branch fix/priest-in-peril-rsprox-parity: A player who has agreed to deal with the dog climbs down into a copy of the mausoleum of their own with a new Temple Guardian, as seven rsprox.com recordings on normal worlds show (b63de824bdba4e69aa92d65753388aa8 t522-577, cd06b7e1b28f4a0b89f455018a1cbbd6 t587-613, fe1eb0e6708f4afc83d109e92ec258de t578, ff298b272aa3422bacb43862f3a02bec t17755); nobody speaks when it dies, and the trapdoor's climb message is a spam line. Verified by server/tests/priest-in-peril-dog-fight.test.cjs. All task statuses remain done.",
+  "implementedIn": [
+    "server/tests/priest-in-peril-dog-fight.test.cjs"
+  ]
+}

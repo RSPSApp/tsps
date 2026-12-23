@@ -8,6 +8,7 @@
  */
 const { createQuestScenes } = require("../QuestScenes");
 const { startTranscript } = require("../QuestRuntime");
+const { died } = require("../../world/Landing");
 
 const PAGE = "The Grand Tree";
 
@@ -303,14 +304,18 @@ module.exports = function createGrandTreeScenes(api, { onPrisonKing, onReleased,
     sender.sendConfig(PILOT_JOURNEY_VARP, ESCAPE.journey);
     sender.sendInterface(GLIDER_MAP);
     gliderFade(player, true);
-    later(player, 1, () => player.moveTo(loc(ESCAPE.landing)));
+    let landed = false;
+    later(player, 1, () => {
+      landed = !died(player);
+      if (landed) player.moveTo(loc(ESCAPE.landing));
+    });
     later(player, 3, () => gliderFade(player, false));
     later(player, 4, () => {
       sender.sendConfig(PILOT_JOURNEY_VARP, -1);
       sender.closeSubInterface(FADE_UID);
       sender.sendInterfaceRemoval();
       player.getMovementQueue().setBlockMovement(false);
-      onLanded?.(player, nearby(player, ESCAPE.pilot));
+      if (landed) onLanded?.(player, nearby(player, ESCAPE.pilot));
     });
   }
 

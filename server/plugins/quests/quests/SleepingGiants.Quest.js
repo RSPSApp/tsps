@@ -4,6 +4,9 @@
  * rsprox captures: 105403 (revision 241) holds the whole quest and 105410 it from the repairs on; 105407, 106220 and
  * 106222 (revisions 241/242) hold the start and repairs; 96 (Leagues V, revision 227) is the older full playthrough.
  */
+
+const { died } = require("../../world/Landing");
+
 module.exports = function registerSleepingGiantsQuest(api) {
   const {
     ActionDialogue,
@@ -750,7 +753,7 @@ module.exports = function registerSleepingGiantsQuest(api) {
     later(player, 3, () => {
       player.getMovementQueue().setBlockMovement(false);
       // Logged out, or moved by something else meanwhile (a teleport): don't pull them through.
-      if (player.isRegistered?.() === false || !player.getLocation().equals(from)) return;
+      if (player.isRegistered?.() === false || died(player) || !player.getLocation().equals(from)) return;
       move();
     });
     later(player, 4, () => { transitions.delete(player); fade(player, false); });

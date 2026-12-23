@@ -5,7 +5,8 @@
  * indexed); this plugin supplies the by-stage variant selector, the prose-condition answers, the
  * item hand-outs and the object legs. What live sends and when is from rsprox captures: local
  * 1001565 (rev 241, start to finish), 1001618 (rev 241) and 1002239 (rev 242, start to Lollk);
- * docs/quests/dwarf-cannon/README.md has the facts.
+ * docs/quests/dwarf-cannon/README.md has the facts. The lines' chat animations are data
+ * (dwarfcannon/data/chat-animations.json, from rsprox.com recordings).
  *
  * The saved stage is varp 0 (`mcannon`) as live sets it:
  *   1 started (Lawgof's "That's the spirit!"), 2 railings reported ("Excellent! I have two men
@@ -30,6 +31,7 @@ module.exports = function registerDwarfCannonQuest(api) {
   const { registerQuest, refreshQuestList, startTranscript } = require("../QuestRuntime");
 
   const PAGE = "Dwarf Cannon";
+  const CHAT_ANIMATIONS = require("../dwarfcannon/data/chat-animations.json").variants;
   const LAWGOF_PAGE = "Captain Lawgof";
   const LAWGOF = NpcIdentifiers.CAPTAIN_LAWGOF;
   const LOLLK = NpcIdentifiers.LOLLK;
@@ -304,6 +306,15 @@ module.exports = function registerDwarfCannonQuest(api) {
       // The remains go into the pack (and off the floor) as the line closes.
       event.after = () => takeRemains(player);
     }
+  }
+
+  /** The chat animation live sent with the line, by the talk it is in: "Hello." and others differ between talks. */
+  function setChatAnimation(event) {
+    const { playing, step } = event;
+    if (playing?.page !== PAGE) return;
+    const own = typeof step.player === "string";
+    const animation = CHAT_ANIMATIONS[playing.variant]?.[`${own ? "player" : step.speaker}|${own ? step.player : step.text}`];
+    if (animation !== undefined) event.expression = animation;
   }
 
   function handleAction(event) {
@@ -839,6 +850,7 @@ module.exports = function registerDwarfCannonQuest(api) {
   api.onNpcInteraction("Captain Lawgof", { "Talk-to": remindAboutLollk });
   api.onNpcDialogueCondition(answerCondition);
   api.onCustomEvent("npc-dialogue:line", handleLine);
+  api.onCustomEvent("npc-dialogue:line", setChatAnimation);
   api.onCustomEvent("npc-dialogue:action", handleAction);
   api.onCustomEvent("loc-teleports:arrived", arrivedByLoc);
   api.onObjectInteraction(handleObjectInteraction);

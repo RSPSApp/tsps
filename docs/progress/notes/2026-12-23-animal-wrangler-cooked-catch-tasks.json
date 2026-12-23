@@ -1,0 +1,4 @@
+{
+  "item": "Leagues/Leagues V - Raging Echoes",
+  "note": "2026-12-23, branch fix/animal-wrangler-cooked-catch-tasks: a fish Animal Wrangler cooks as it is caught counts as made for the tasks and Grid Master tiles that name it, so Grid Master's 'Cook a shark while wearing a Chef's hat' can be done by fishing, as the Wiki's Grid Master/Guide says. No recording covers that route. Verified by server/tests/league-relic-effects-gathering.test.cjs and gridmaster-tiles.test.cjs. Task statuses unchanged."
+}

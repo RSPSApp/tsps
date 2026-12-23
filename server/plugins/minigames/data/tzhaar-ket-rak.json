@@ -73,6 +73,7 @@
     "durationBest": "Challenge duration: <col=ff0000>{time}</col> (new personal best)",
     "duration": "Challenge duration: <col=ff0000>{time}</col>. Personal best: <col=ff0000>{best}</col>",
     "unlocked": "You've unlocked TzHaar-Ket-Rak's {next} Challenge.",
+    "unlockedLeagueSixth": "You've unlocked TzHaar-Ket-Rak's Infinite & League-Only Challenge.",
     "needInferno": "You need to complete the Inferno to unlock TzHaar-Ket-Rak's {next} Challenge.",
     "survivedKilled": "You survived for <col=ff0000>{time}</col> and killed {count} {jads}{end}",
     "survivedNone": "You survived for <col=ff0000>{time}</col> but failed to kill JalTok-Jad{end}",

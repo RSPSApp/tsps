@@ -1,0 +1,8 @@
+{
+  "item": "Quests/Lost City",
+  "note": "2026-12-23, branch fix/lost-city-chat-lines: eleven more lines have live's chat animations, 55 in all (server/plugins/quests/lostcity/data/lines.json): the Wizard's once Shamus has been found and the Warrior's talk after the quest (rsprox.net recording 3174), Shamus's later talks and his line about his house (3175). 3174 also has the seven lines that rested on a recording that is not public. Every line of the quest's pages was searched in the indexed recordings; the others are in none and keep the default. Verified by server/tests/lost-city-chat.test.cjs. All task statuses remain done.",
+  "implementedIn": [
+    "server/plugins/quests/lostcity/data/lines.json",
+    "server/plugins/quests/quests/LostCity.Quest.js"
+  ]
+}

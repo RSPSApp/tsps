@@ -169,16 +169,7 @@ function talkToLisa({ player }) {
   return true;
 }
 
-/** "minigame:closed" { player, minigame, closed }: content may shut the game to the player (a league). */
-function closed(player) {
-  const request = { player, minigame: "last-man-standing", closed: false };
-  Common.api.emitCustomEvent("minigame:closed", request);
-  if (request.closed) player.sendMessage("Last Man Standing is not available on a League world.");
-  return request.closed;
-}
-
 function joinLisa({ player }) {
-  if (closed(player)) return true;
   if (!Profile.tutorialDone(player)) return talkToLisa({ player });
   chooseMode(player);
   return true;
@@ -207,6 +198,10 @@ function isIronman(player) {
 
 /** Why a player can't wait for a mode, or null. */
 function refusal(player, mode) {
+  // "minigame:closed" { player, minigame, closed }: a world mode may shut a minigame (the leagues' Last Man Standing).
+  const shut = { player, minigame: "last-man-standing", closed: false };
+  Common.api.emitCustomEvent("minigame:closed", shut);
+  if (shut.closed) return { line: "Last Man Standing is disabled on this world." };
   if (!Profile.tutorialDone(player)) return { box: Common.message("introNeeded") };
   if (!mode.ranked) return null;
   if (forfeitsToday(player) >= Common.data.forfeitsPerDay) return { line: Common.message("forfeited", { mode: mode.name }) };
@@ -262,7 +257,7 @@ function barrier({ player, object }) {
       "No.", () => {});
     return true;
   }
-  if (!closed(player)) enterWaiting(player, mode, x);
+  enterWaiting(player, mode, x);
   return true;
 }
 

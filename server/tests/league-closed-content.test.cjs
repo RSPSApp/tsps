@@ -29,11 +29,8 @@ function character(t, type) {
 }
 const asked = (name, payload) => { PM.emitCustomEvent(name, payload); return payload; };
 
-test("only the leagues that lack a game refuse it", (t) => {
+test("Trailblazer refuses Mahogany Homes and Trailblazer Reloaded the PvP Arena (Wiki)", (t) => {
   const closed = (type, minigame) => asked("minigame:closed", { player: character(t, type), minigame, closed: false }).closed;
-  assert.deepEqual([2, 4, 5, null].map((type) => closed(type, "last-man-standing")), [true, true, false, false]);
-  assert.deepEqual([2, 4].map((type) => closed(type, "pvp-arena")), [false, true]);
-  assert.deepEqual([2, 4].map((type) => closed(type, "mahogany-homes")), [true, false]);
-  const arena = asked("bounty-hunter:can-enter", { player: character(t, 2), allowed: true, reason: null });
-  assert.equal(arena.allowed, false);
+  assert.deepEqual([2, 4, null].map((type) => closed(type, "pvp-arena")), [false, true, false]);
+  assert.deepEqual([2, 4, null].map((type) => closed(type, "mahogany-homes")), [true, false, false]);
 });

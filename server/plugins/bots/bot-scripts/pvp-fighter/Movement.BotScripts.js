@@ -13,6 +13,8 @@ const RETREAT_TELEPORT_LEVEL = 20;
 const RETREAT_RUN_GRACE_MS = 5000;
 const RETREAT_CAST_RETRY_MS = 3000;
 const ROAM_RADIUS = 6;
+const RETURN_RANGE = 32;
+const RETURN_CLICKS = 5;
 const between = (min, max) => min + Math.floor(Math.random() * (max - min + 1));
 const distance = (a, b) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
 
@@ -37,7 +39,7 @@ function open(sdk, me, tile) {
 /**
  * A step between hits (its profile's combatMoveChance, once per attack): a ranged or magic fighter steps
  * out of a melee opponent's reach, a melee fighter repositions next to its opponent, and anyone standing
- * on its opponent's tile steps off. True when it clicked.
+ * on its opponent's tile steps off. On PvP ground it never steps onto safe ground. True when it clicked.
  */
 function stepBetweenHits(sdk, state, foe, profile) {
   const me = sdk.client.read.self();
@@ -71,6 +73,7 @@ function stepBetweenHits(sdk, state, foe, profile) {
     const dx = Math.abs(tile.x - there.x), dy = Math.abs(tile.y - there.y);
     return foeReach.distance === 1 ? dx + dy === 1 : Math.max(dx, dy) <= foeReach.distance;
   };
+  const onPvpGround = sdk.client.queries.wildernessTile(here);
   const tiles = [];
   for (let dx = -radius; dx <= radius; dx++) {
     for (let dy = -radius; dy <= radius; dy++) {
@@ -78,7 +81,7 @@ function stepBetweenHits(sdk, state, foe, profile) {
       const tile = { x: here.x + dx, y: here.y + dy, z: here.z };
       const d = distance(tile, there);
       const diagonal = tile.x !== there.x && tile.y !== there.y;
-      if (!open(sdk, me, tile)) continue;
+      if (!open(sdk, me, tile) || (onPvpGround && !sdk.client.queries.wildernessTile(tile))) continue;
       if (reason === "step_out") {
         if (d !== 1 || (melee && diagonal)) continue;
       } else {
@@ -117,6 +120,31 @@ function wander(sdk, state, bounds, nowMs) {
     return walkToward(sdk, tile.x, tile.y, tile.z);
   }
   return false;
+}
+
+/**
+ * On safe ground with the fight behind it (it chased or stepped over the line): it walks back to where it last stood on PvP
+ * ground, giving up on that tile after a few clicks (a shut door). True while it is on its way.
+ */
+function backToPvpGround(sdk, state) {
+  const me = sdk.client.read.self();
+  const here = sdk.client.read.location(me);
+  if (sdk.client.queries.wildernessTile(here)) {
+    state.pvpTile = here;
+    state.returnClicks = 0;
+    return false;
+  }
+  const back = state.pvpTile;
+  if (!back || sdk.client.read.attacker(me)) return false;
+  if (back.z !== here.z || distance(here, back) > RETURN_RANGE || (state.returnClicks ?? 0) >= RETURN_CLICKS) {
+    state.pvpTile = null;
+    return false;
+  }
+  if (!sdk.client.read.moving(me)) {
+    state.returnClicks = (state.returnClicks ?? 0) + 1;
+    walkToward(sdk, back.x, back.y, back.z);
+  }
+  return true;
 }
 
 /** It has no food: it runs. */
@@ -176,4 +204,4 @@ function retreat(sdk, state, foe, nowMs) {
   return "running";
 }
 
-module.exports = { walkToward, setRun, stepBetweenHits, wander, shouldRetreat, beginRetreat, retreat, distance };
+module.exports = { walkToward, setRun, stepBetweenHits, wander, backToPvpGround, shouldRetreat, beginRetreat, retreat, distance };

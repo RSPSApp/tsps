@@ -429,6 +429,11 @@ module.exports = function registerSongOfTheElves(api) {
 
     postLeave(mobile, logout) {
       super.postLeave(mobile, logout);
+      // The logout step below puts back only a player who logs out in the battle, not one who died or teleported out.
+      if (mobile?.isPlayer?.() && mobile.getAttribute(BATTLE_AREA) === this
+        && !(logout && this.getBoundaries().some((boundary) => boundary.inside(mobile.getLocation())))) {
+        mobile.setAttribute(BATTLE_AREA, null);
+      }
       if (this.isDestroyed?.()) battleInstances.delete(this);
     }
   }
@@ -808,7 +813,12 @@ module.exports = function registerSongOfTheElves(api) {
     clearEarlyStoryActors(player);
     clearFallsActors(player);
     clearPreparationActors(player);
-    const guide=player.getAttribute(LLETYA_GUIDE_NPC);if(guide)api.removeNpc(guide);player.setAttribute(LLETYA_GUIDE_NPC,null);
+    for (const key of [LLETYA_GUIDE_NPC, LLETYA_ARIANWYN_NPC, LLETYA_BAXTORIAN_NPC, ITHELL_KELYN_NPC,
+      MEILYR_FFION_NPC, YSGAWYN_CLEARING_NPC, HEFIN_GUIDE_SPAWNED]) {
+      const npc = player.getAttribute(key);
+      if (npc) api.removeNpc(npc);
+      player.setAttribute(key, null);
+    }
     const area = player.getAttribute(BATTLE_AREA);
     if (area instanceof ArdougneBattleArea) {
       if (!area.isDestroyed()) area.leave(player, true);

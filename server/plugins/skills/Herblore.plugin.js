@@ -6,6 +6,9 @@
  */
 module.exports = {
   name: "Herblore",
+  config: {
+    "Herblore:tickRateMultiplier": require("./SkillActions").tickRateConfig("mixing and grinding"),
+  },
   description: "Herblore: cleaning grimy herbs, mixing potions, grinding secondaries with a pestle and mortar, and Guthix balance.",
   members: true,
   register(api) {

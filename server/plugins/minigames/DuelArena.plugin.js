@@ -358,10 +358,18 @@ function resetState(player) {
   requests.delete(player);
   requestDelay.delete(player);
 }
+function canSettle(session) {
+  if (![...session.offers.values()].some(offer => offer.size)) return true;
+  const check = { players: session.players, allowed: true };
+  pluginApi.emitCustomEvent("persistence:can-save", check);
+  return check.allowed;
+}
 function end(session, loser) {
   if (sessions.get(session.players[0]) !== session) return;
   session.task?.stop();
   const fought = session.stage === "fight";
+  // As a trade: when one of them can't be saved, no stake changes hands.
+  if (fought && loser && !canSettle(session)) loser = undefined;
   // Remove both links before resetting players: death/close/disconnect may re-enter.
   for (const player of session.players) sessions.delete(player);
   // A duel that reached the arena and has a loser: its record (the Emir's Arena scoreboards hear it).
@@ -404,8 +412,10 @@ function end(session, loser) {
     player.sendMessage(loser ? player === loser ? "You lost the duel!" : "You won the duel!" : "Duel declined.");
     menuState.delete(player);
     updateMenu({ player });
-    pluginApi.emitCustomEvent("persistence:save", { player, reason: "duel-settlement" });
   }
+  // Without a loser each has only their own stake back.
+  const saves = loser ? [{ players: session.players }] : session.players.map(player => ({ player }));
+  for (const save of saves) pluginApi.emitCustomEvent("persistence:save", { ...save, reason: "duel-settlement" });
 }
 /** "persistence:window-items": a stake leaves the inventory as the fight starts, and is still its owner's until the end. */
 function savedStake({ player, items }) {
@@ -738,6 +748,11 @@ function disconnect({ player }) {
   resetState(player);
   menuState.delete(player);
 }
+/** "player:removing-now": no one has lost; each has their own stake back. */
+function callOff({ player }) {
+  const session = sessions.get(player);
+  if (session) end(session);
+}
 function handleDeath(event) {
   if (pendingSafeDeaths.has(event.player)) {
     pendingSafeDeaths.delete(event.player);
@@ -834,6 +849,7 @@ module.exports = {
     api.onButtonClick(handleInterface);
     api.onPlayerDisconnect(disconnect);
     api.onPlayerLogout(disconnect);
+    api.onCustomEvent("player:removing-now", callOff);
     api.onPlayerDeath(handleDeath);
     api.onCustomEvent("persistence:window-items", savedStake);
     api.onCustomEvent("pvp:count-stats", excludePvpStats);

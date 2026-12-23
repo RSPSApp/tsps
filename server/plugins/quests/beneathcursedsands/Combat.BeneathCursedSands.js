@@ -105,7 +105,7 @@ function register(api, common) {
 
   const later = (key, ticks, fn) => TaskManager.submit(new CountdownTask(key, ticks, fn));
   const damage = (player, amount) => {
-    if (amount > 0 && player?.isRegistered?.() !== false) player.getCombat().getHitQueue().addPendingDamage([new HitDamage(amount, HitMask.RED)]);
+    if (amount > 0 && player?.isRegistered?.() !== false) player.getCombat().getHitQueue().addPendingDamage([new HitDamage(amount, HitMask.RED).markAttack()]);
   };
   const say = (npc, text) => npc?.forceChat?.(text);
   const areaSound = (player, id, location, delay = 0) =>

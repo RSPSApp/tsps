@@ -3,7 +3,7 @@
  *
  * The words come from the "Death Plateau" transcript page; this plugin supplies
  * the variant selector for Denulth, Eohric, Harold, Saba, Tenzing, Dunstan and
- * the castle archers (all indexed), the start hook, the prose-condition answers,
+ * the castle archers (all indexed), the start, the prose-condition answers,
  * the item hand-outs keyed off transcript message ids, and the final map +
  * combination hand-in that completes the quest.
  *
@@ -18,7 +18,7 @@
  */
 module.exports = function registerDeathPlateauQuest(api) {
   const { Skill, Item, Location, Boundary, ItemIdentifiers, NpcIdentifiers, ObjectIdentifiers, CacheDefinitions } = api.core;
-  const { registerQuest, refreshQuestList, getRegisteredQuests, startTranscript } = require("../QuestRuntime");
+  const { registerQuest, refreshQuestList, getRegisteredQuests, startTranscript, questStartMessage } = require("../QuestRuntime");
 
   const DENULTH_NPC_IDS = new Set([NpcIdentifiers.DENULTH, NpcIdentifiers.DENULTH_2]);
   const EOHRIC_NPC_ID = NpcIdentifiers.EOHRIC;
@@ -104,15 +104,14 @@ module.exports = function registerDeathPlateauQuest(api) {
   const CLIMBING_BOOTS_PRICE = 12;
   const BUY_CLIMBING_BOOTS_IDS = new Set(["FgkYXO", "7mwtJo"]);
 
-  const START_HOOK = "quest:death-plateau:start";
-
   const COMPLETE_ACTION_IDS = new Set(["-0mf7N", "IRymYG"]);
 
   /** Transcript message ids that hand the player a key item (the dump repeats each line). */
   const GIVE_IOU_IDS = new Set(["4p9H2-", "MBm6Sz", "mhKulF", "wAz_jn", "23tpMt", "mUS50D"]);
   // Each hand-out acts on its item box (the first of a box/chat pair), so the item arrives with the box.
   const GIVE_MAP_IDS = new Set(["yDYvE0", "U16B4S", "MtULDz", "TgL2Wy"]);
-  const GIVE_CLIMBING_BOOTS_IDS = new Set(["aZ5-DY", "FG69_B", "gUxInm"]);
+  // A lost pair's replacement; the first pair comes with the player's own line (AGREE_TO_ERRANDS).
+  const GIVE_CLIMBING_BOOTS_IDS = new Set(["gUxInm"]);
   // From "You give Dunstan an iron bar and the climbing boots." on: live swaps them on that box's tick (rsprox local 1001800 tick 25101).
   const GIVE_SPIKED_BOOTS_IDS = new Set(["kH8gZk", "V1M373", "AuWfYt", "MKP0WU", "1TFYaK", "WryBLk"]);
   const GIVE_CERTIFICATE_IDS = new Set(["KZG0PG", "VuuQKK"]);
@@ -146,6 +145,8 @@ module.exports = function registerDeathPlateauQuest(api) {
   // A tie: rsprox.com 105a3ef2f012432689795ce221c7ac21 tick 10151, with no jingle.
   const RESULT_TEXT = { win: "You win!", lose: "You lose!", draw: "No winner!" };
   const TENZING_SUPPLY_AMOUNT = 10;
+
+  const COMPLETION_JINGLE = 152;
 
   let quest;
 
@@ -413,15 +414,11 @@ module.exports = function registerDeathPlateauQuest(api) {
       return "new-route-up-death-plateau-talking-to-denulth-after-opening-the-equipment-room";
     }
     if (npcId === EOHRIC_NPC_ID) {
-      if (stage === STAGE_STARTED) quest.setStage(player, STAGE_EOHRIC);
       if (stage >= STAGE_ROOM) {
         return "finding-the-combination-talking-to-eohric-after-opening-the-equipment-room";
       }
       if (stage >= STAGE_WEAKNESS) return "finding-the-combination-talking-to-eohric-again-after-learning-harold-s-weakness";
-      if (stage >= STAGE_HAROLD) {
-        quest.setStage(player, STAGE_WEAKNESS);
-        return "finding-the-combination-talking-to-eohric-after-talking-to-harold";
-      }
+      if (stage >= STAGE_HAROLD) return "finding-the-combination-talking-to-eohric-after-talking-to-harold";
       if (stage >= STAGE_EOHRIC) return "finding-the-combination-talking-to-eohric-talking-to-eohric-again";
       return "finding-the-combination-talking-to-eohric";
     }
@@ -440,7 +437,6 @@ module.exports = function registerDeathPlateauQuest(api) {
       if (stage >= STAGE_ALE) return "finding-the-combination-talking-to-harold-after-giving-him-an-asgarnian-ale";
       if (stage >= STAGE_WEAKNESS) return "finding-the-combination-talking-to-harold-after-learning-his-weakness";
       if (stage >= STAGE_HAROLD) return "finding-the-combination-talking-to-harold-again";
-      if (stage >= STAGE_EOHRIC) quest.setStage(player, STAGE_HAROLD);
       return "finding-the-combination-talking-to-harold";
     }
     if (npcId === SABA_NPC_ID) {
@@ -539,9 +535,45 @@ module.exports = function registerDeathPlateauQuest(api) {
     return null;
   }
 
-  function handleStartHook({ player, npcId, hook }) {
-    if (!DENULTH_NPC_IDS.has(npcId) || hook !== START_HOOK) return;
-    if (quest.getStage(player) < STAGE_STARTED) quest.setStage(player, STAGE_STARTED);
+  /**
+   * The lines live moves varp 314 on, by speaker (five rsprox.com recordings, docs/quests/death-plateau/README.md;
+   * 617bcca175814499a883d0959ff2959c ticks 2233, 2291, 2380 and 2438). A talk that ends before its line changes nothing.
+   */
+  const STAGE_LINES = [
+    { npcIds: DENULTH_NPC_IDS, line: "Well citizen, the Prince is fond of puzzles.", from: 0, to: STAGE_STARTED },
+    { npcIds: new Set([EOHRIC_NPC_ID]), line: "Harold is staying at the Toad and Chicken.", from: STAGE_STARTED, to: STAGE_EOHRIC },
+    { npcIds: new Set([HAROLD_NPC_ID]), line: "I don't want to talk about it!", from: STAGE_EOHRIC, to: STAGE_HAROLD },
+    { npcIds: new Set([EOHRIC_NPC_ID]), line: "Hmm. Harold has got in trouble a few times", from: STAGE_HAROLD, to: STAGE_WEAKNESS },
+  ];
+  /** The player's line that brings Tenzing's boots; his box comes two lines later (617bcca1 ticks 2945-2952). */
+  const AGREE_TO_ERRANDS = "OK, I'll get those for you.";
+
+  /** The line event arrives as the conversation is built; `before` runs as the line comes up. */
+  function advanceOnLine(request) {
+    if (request.playing?.page !== PAGE) return;
+    const { player, npcId } = request;
+    const text = String(request.text ?? "");
+    const stageLine = STAGE_LINES.find(({ npcIds, line }) => npcIds.has(npcId) && text.startsWith(line));
+    if (stageLine) {
+      request.before = () => {
+        if (quest.getStage(player) !== stageLine.from) return;
+        quest.setStage(player, stageLine.to);
+        if (stageLine.to === STAGE_STARTED) player.sendMessage(questStartMessage(player, PAGE));
+      };
+    } else if (npcId === TENZING_NPC_ID && request.step?.player === AGREE_TO_ERRANDS) {
+      request.before = () => {
+        if (quest.getStage(player) === STAGE_SABA) giveClimbingBoots(player);
+      };
+    }
+  }
+
+  /**
+   * With a full pack the boots go to the floor: OSRS Wiki, Transcript:Death Plateau, "Drops to floor with no inventory
+   * space." on Tenzing's replacement pair. No public recording has a full pack; the first pair does the same (inferred).
+   */
+  function giveClimbingBoots(player) {
+    if (!hasBoots(player)) player.getInventory().forceAdd(player, new Item(CLIMBING_BOOTS_ITEM_ID, 1));
+    if (quest.getStage(player) < STAGE_CLIMBING_BOOTS) quest.setStage(player, STAGE_CLIMBING_BOOTS);
   }
 
   /**
@@ -656,8 +688,9 @@ module.exports = function registerDeathPlateauQuest(api) {
     presentMessage(request);
   }
 
-  /** Lines: Tenzing letting the player in. */
+  /** Lines: the stage changes, and Tenzing letting the player in. */
   function handleLine(request) {
+    advanceOnLine(request);
     letInAtTenzingsDoor(request);
   }
 
@@ -736,8 +769,7 @@ module.exports = function registerDeathPlateauQuest(api) {
       return;
     }
     if (GIVE_CLIMBING_BOOTS_IDS.has(stepId)) {
-      if (!hasBoots(player)) player.getInventory().adds(CLIMBING_BOOTS_ITEM_ID, 1);
-      if (quest.getStage(player) < STAGE_CLIMBING_BOOTS) quest.setStage(player, STAGE_CLIMBING_BOOTS);
+      giveClimbingBoots(player);
       return;
     }
     if (npcId === TENZING_NPC_ID && GIVE_MAP_IDS.has(stepId)) {
@@ -995,8 +1027,12 @@ module.exports = function registerDeathPlateauQuest(api) {
     questPoints: 1,
     xpRewards: [{ skillId: Skill.ATTACK.getIndex(), amount: 3000, label: "Attack" }],
     rewardItemId: ItemIdentifiers.STEEL_CLAWS,
-    rewardItemLabel: "Steel claws",
-    otherRewards: ["The ability to make climbing boots and steel claws"],
+    // The scroll's words, claws and jingle as five rsprox.com recordings send them (617bcca175814499a883d0959ff2959c tick 3592).
+    rewardItemLabel: "Some Steel Claws",
+    otherRewards: ["Ability to make Claws"],
+    scrollItemZoom: 400,
+    scrollItemPosition: [78, 128],
+    completionJingleId: COMPLETION_JINGLE,
     buildJournal,
     onReward: grantReward,
   });
@@ -1020,7 +1056,6 @@ module.exports = function registerDeathPlateauQuest(api) {
   api.onNpcInteraction("Denulth", { "Talk-to": guardFinalReport });
   api.onNpcDialogueVariant(selectVariant);
   api.onNpcDialogueCondition(answerCondition);
-  api.onCustomEvent("npc-dialogue:hook", handleStartHook);
   api.onCustomEvent("npc-dialogue:action", handleAction);
   api.onCustomEvent("npc-dialogue:line", handleLine);
   api.onInterfaceActionClick(gambleClick);

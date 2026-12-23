@@ -222,7 +222,7 @@ function fakeCore(fixed = null) {
     GraphicHeight: { HIGH: 1, MIDDLE: 2 },
     CombatMethod: class { attackSpeed() { return 2; } },
     CombatType: { MELEE: 'melee', RANGED: 'ranged', MAGIC: 'magic' },
-    HitDamage: class { constructor(damage, mask) { this.damage = damage; this.mask = mask; } getDamage() { return this.damage; } },
+    HitDamage: class { constructor(damage, mask) { this.damage = damage; this.mask = mask; } getDamage() { return this.damage; } markAttack() { return this; } },
     HitMask: { RED: 'red' },
     Item: class {},
     Location,

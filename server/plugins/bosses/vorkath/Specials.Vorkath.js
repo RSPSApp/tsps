@@ -116,7 +116,7 @@ function globalGraphic(npc, gfxId, height, tile, delay = 0) {
 
 function damagePlayer(player, amount) {
   if (!alive(player) || amount <= 0) return;
-  player.getCombat().getHitQueue().addPendingDamage([new core.HitDamage(amount, core.HitMask.RED)]);
+  player.getCombat().getHitQueue().addPendingDamage([new core.HitDamage(amount, core.HitMask.RED).markAttack()]);
 }
 
 /** The acid's leech: her hitpoints and the heal hitsplat, a tick after the player's hit (live). */

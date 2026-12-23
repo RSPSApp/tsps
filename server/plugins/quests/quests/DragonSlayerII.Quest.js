@@ -1,6 +1,5 @@
 /** Dragon Slayer II: the transcript supplies the conversations; this plugin owns the quest state and world actions. */
 const { QUEST_KEY, S, ATTR_LITHKREN_ARRIVED, ATTR_VAULT_SCENE_COMPLETE } = require("../Progress.DragonSlayerII");
-const NPC_TRANSCRIPTS = require("../../../data/definitions/npc-dialogues.json");
 const Saws = require("../../items/Saws");
 const ONEIROMANCER_IDS = new Set([3835, 8049]);
 // Static NPC spawns in the Ancient Cavern orb room; their cache variants use varbits 6109–6111.
@@ -19,9 +18,8 @@ function oneiromancerDialogueVariant({ npcId, stage, dreamProgress, hasDreamPoti
   return null;
 }
 
-function restoreSphinxGeneralTopic(steps) {
-  const general = NPC_TRANSCRIPTS.Sphinx?.variants?.["standard-dialogue-with-a-cat-follower-or-in-the-inventory"];
-  if (!general) return steps;
+/** "Talk about something else." is the Sphinx's own talk, `general` ("Non-quest dialogue" on the Wiki). */
+function restoreSphinxGeneralTopic(steps, general) {
   const replace = (entries) => (entries ?? []).map((step) => ({
     ...step,
     options: step.options?.map((option) => ({
@@ -1269,14 +1267,15 @@ module.exports = function registerDragonSlayerII(api) {
     else if (stage(p) >= S.FLEET) talk(p, npcId, "the-assault-talking-to-bob-on-varrock-s-grand-ship");
     else return false;
   }
-  function talkSphinx({ player: p, npcId }) {
-    if (stage(p) !== S.DREAM || Number(p.getAttribute(ATTR_DREAM_PROGRESS)) < 1) return false;
-    return talk(p, npcId, "bob-the-cat-talking-to-the-sphinx", (rawSteps) => restoreSphinxGeneralTopic(rawSteps).map((step) => {
+  function talkSphinx(request) {
+    const p = request.player;
+    if (stage(p) !== S.DREAM || !(Number(p.getAttribute(ATTR_DREAM_PROGRESS)) >= 1)) return;
+    request.talk = { page: PAGE, variant: "bob-the-cat-talking-to-the-sphinx", select: (rawSteps) => restoreSphinxGeneralTopic(rawSteps, request.standard).map((step) => {
       if (step.type !== "choice" || !Array.isArray(step.options)) return step;
       return { ...step, options: step.options.map((option) => option.text === "Ask the Sphinx for help with Bob's memories."
         ? { ...option, steps: [...option.steps, { type: "action", text: "The Sphinx enchants you and sends Bob to Lunar Isle.", id: ACTION_SPHINX_DREAM_COMPLETE }] }
         : option) };
-    }));
+    }) };
   }
   function talkBrundtForKey({ player: p, npcId }) {
     if (stage(p) < S.KEYS || stage(p) >= S.FORGE) return false;
@@ -1821,13 +1820,13 @@ module.exports = function registerDragonSlayerII(api) {
       const dy = Math.abs(here.getY() - pending.y);
       if (pending.kind === "fireball") {
         const damage = galvekFireballDamage(player.getHitpoints(), Math.max(dx, dy));
-        if (damage > 0) player.getCombat().getHitQueue().addPendingDamage([new HitDamage(damage, HitMask.RED)]);
+        if (damage > 0) player.getCombat().getHitQueue().addPendingDamage([new HitDamage(damage, HitMask.RED).markAttack()]);
       } else if (pending.kind === "hurricane") {
         if (Math.max(dx, dy) <= 1) galvekHurricaneDrain(player);
       } else if (pending.kind === "earth") {
         if (Math.max(dx, dy) <= 1) {
           player.sendMessage("Galvek's earth attack entombs you in stone.");
-          player.getCombat().getHitQueue().addPendingDamage([new HitDamage(30, HitMask.RED)]);
+          player.getCombat().getHitQueue().addPendingDamage([new HitDamage(30, HitMask.RED).markAttack()]);
         } else player.sendMessage("The earth projectile smashes into the deck beside you.");
       }
     }
@@ -1947,7 +1946,7 @@ module.exports = function registerDragonSlayerII(api) {
     wave.hit = true;
     const t = GALVEK_TSUNAMI;
     const damage = t.minDamage + Math.floor(Math.random() * (t.maxDamage - t.minDamage + 1));
-    player.getCombat().getHitQueue().addPendingDamage([new HitDamage(damage, HitMask.RED)]);
+    player.getCombat().getHitQueue().addPendingDamage([new HitDamage(damage, HitMask.RED).markAttack()]);
   }
   function clearGalvekTsunami(area) {
     const wave = area.galvekWave;
@@ -2966,7 +2965,7 @@ module.exports = function registerDragonSlayerII(api) {
   // The cache names Bob's roaming cat NPC "Bob"; the explicit alias is kept
   // for cache revisions that expose the descriptive name instead.
   onNpcInteractions(["Bob", "Bob the Cat"], { "Talk-to": talkBob });
-  api.onNpcInteraction("Sphinx", { "Talk-to": talkSphinx });
+  api.onCustomEvent("sphinx:talk", talkSphinx);
   api.onNpcDialogueVariant(selectOneiromancerDialogue);
   api.onNpcInteraction("Reldo", { "Talk-to": talkReldo });
   api.onNpcInteraction("Sarah", { "Talk-to": talkSarah });

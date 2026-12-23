@@ -1161,11 +1161,11 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     }
     return weight;
   }
+  /** A cat in the inventory, as the pet system knows them (a catspeak amulet is none). */
   function hasPetCarried(player) {
-    return (player.getInventory().getItems?.() ?? []).some((item) => {
-      const name = item?.getDefinition?.().getName?.() ?? "";
-      return /^(?:pet |wily |lazy |overgrown )?(?:kitten|cat|hellcat|hell cat|hell-kitten)/i.test(name);
-    });
+    const request = { player, cats: [] };
+    api.emitCustomEvent("pets:cats", request);
+    return request.cats.some((cat) => cat.itemId);
   }
   function follower(player) {
     const npc = player.getAttribute("pets:current");

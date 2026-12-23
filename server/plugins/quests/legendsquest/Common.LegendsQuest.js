@@ -458,9 +458,11 @@ function createCommon(api) {
   const spam = (player, text) => player.getPacketSender().sendTypedMessage(ChatType.SPAM, text);
   const moveTo = (player, [x, y, z = 0]) => player.moveTo(new Location(x, y, z));
   const at = ([x, y, z = 0]) => new Location(x, y, z);
-  /** Damage on the player, as a red hitsplat. */
-  function hit(player, amount) {
-    player.getCombat().getHitQueue().addPendingDamage([new HitDamage(amount, HitMask.RED)]);
+  /** Damage on the player, as a red hitsplat. `attack`: a monster's, not the scenery's. */
+  function hit(player, amount, { attack = false } = {}) {
+    const damage = new HitDamage(amount, HitMask.RED);
+    if (attack) damage.markAttack();
+    player.getCombat().getHitQueue().addPendingDamage([damage]);
   }
   /**
    * A quest NPC's shout as live sends it: overhead on the NPC, and the same words to this player's chat as

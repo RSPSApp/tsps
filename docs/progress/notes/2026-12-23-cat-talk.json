@@ -1,0 +1,9 @@
+{
+  "item": "Pets/Quest & activity pets",
+  "note": "2026-12-23, branch fix/cat-talk: Talk-to on the player's own cat plays the cat's talk, for all ten kinds; it opened the Interact menu. With a catspeak amulet worn (or Dragon Slayer II's cat speech) the four topics come back after each answer, as recorded for cats, a hellcat and kittens (rsprox revisions 232, 242 and 243), with the Wiki's transcripts for the rest; without it, the greeting. A Tail of Two Cats' chore advice, which no click reached, comes first at stages 10 and 20 for every kind. Interact keeps its menu; with catspeak the stroke and the shooing have each kind's words. Ours: the greeting for the kinds whose one the Wiki lacks, the time limits of a wily or lazy cat's mood (which start again when it is called out) and of nearing overgrown, the area borders, and the words when a grown cat is stroked without catspeak. Verified by server/tests/cat-talk.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/npcs/pets/CatTalk.Pets.js",
+    "server/plugins/npcs/pets/CatInteract.Pets.js",
+    "server/tests/cat-talk.test.cjs"
+  ]
+}

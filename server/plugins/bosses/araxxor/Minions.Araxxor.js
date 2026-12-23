@@ -273,7 +273,7 @@ function explodeRuptura(npc) {
       const distance = edgeDistance(npc, player);
       if (distance < Shared.RUPTURA_PLAYER_DAMAGE.length) {
         player.getCombat().getHitQueue().addPendingDamage([
-          new core.HitDamage(Shared.RUPTURA_PLAYER_DAMAGE[distance], core.HitMask.RED),
+          new core.HitDamage(Shared.RUPTURA_PLAYER_DAMAGE[distance], core.HitMask.RED).markAttack(),
         ]);
         CombatAchievements.avoidableDamage(player, Shared.RUPTURA_PLAYER_DAMAGE[distance], CombatAchievements.FAILURE.ruptura);
       }

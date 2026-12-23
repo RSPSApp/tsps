@@ -991,7 +991,7 @@
   },
   "read_getNearbyNpcs": {
     "signature": "sdk.client.read.getNearbyNpcs({ radius = DEFAULT_RADIUS } = {})",
-    "description": "NPCs the player can see within `radius` tiles: index, id, name, position, options, health.",
+    "description": "NPCs the player can see within `radius` tiles: index, id, shownId (the form a multi-NPC is drawn in), name, position, options, health.",
     "section": "read"
   },
   "read_getNearbyPlayers": {
@@ -1146,7 +1146,7 @@
   },
   "read_interfaceComponents": {
     "signature": "sdk.client.read.interfaceComponents(groupId)",
-    "description": "The interface's static layout from the cache: every named component, `{ id, uid, name }`.",
+    "description": "The interface's static layout from the cache: every named component, `{ id, uid, name }`, with the `text` it is drawn with when it has its own.",
     "section": "read"
   },
   "read_interfaceName": {

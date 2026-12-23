@@ -101,6 +101,17 @@ test("skillMethods: a gated skill names its quest, as TSPS gates it (Herblore: D
   assert.match(src, /function canUseHerblore\(player\) \{\s*if \(questDone\(player, "druidic_ritual"\)\)/);
 });
 
+test("skillMethods: a Herblore recipe lists the tool Mixing.hasTool asks for, and how many it makes", async (t) => {
+  const bot = await scenario(t, { at: [3222, 3218, 0] });
+  const herb = bot.sdk.data.server.skillMethods({ skill: "herblore" });
+  const salt = herb.find((m) => m.name === "Anti-odour salt");
+  assert.deepEqual([salt.tools, salt.makes], [[["Pestle and mortar"]], 15]);
+  const attack = herb.find((m) => m.name === "Attack potion(3)");
+  assert.deepEqual([attack.tools, attack.makes], [[], undefined], "a potion needs no tool and makes one");
+  const withTool = require("../plugins/skills/data/herblore.json").recipes.filter((r) => r.tool).length;
+  assert.equal(herb.filter((m) => m.tools.length > 0).length, withTool);
+});
+
 test("skillMethods: a fletching recipe names the quest TSPS gates it on (fletching.json quest: ogre arrows, brutal arrows)", async (t) => {
   const bot = await scenario(t, { at: [3222, 3218, 0] });
   const fletch = bot.sdk.data.server.skillMethods({ skill: "fletching" });

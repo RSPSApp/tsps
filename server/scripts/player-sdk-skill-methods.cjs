@@ -186,8 +186,9 @@ function build(core) {
     if (!named(recipe.product)) continue;
     const quests = questNamesOf([recipe.quest, recipe.questStage != null ? recipe.questKey : null]);
     add({ skill: "herblore", kind: "make", name: named(recipe.product), level: recipe.level ?? null, xp: recipe.xp ?? null,
+      tools: recipe.tool ? [[named(recipe.tool)]] : [],
       inputs: (recipe.ingredients ?? []).map(([gameval, count]) => ({ name: named(gameval), count })), outputs: [named(recipe.product)], at: null,
-      ...(quests.length ? { quests } : {}), ...(recipe.unlock ? { unlocks: [recipe.unlock] } : {}) });
+      ...(recipe.amount > 1 ? { makes: recipe.amount } : {}), ...(quests.length ? { quests } : {}), ...(recipe.unlock ? { unlocks: [recipe.unlock] } : {}) });
   }
 
   const bones = require("../plugins/skills/data/bones.json");

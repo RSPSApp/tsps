@@ -23,6 +23,7 @@ const cleanups = [];
 const OLDAK = 11384;
 const ZANIK = 11260;
 const GRUBFOOT = 11255;
+const GRUBFOOT_FOLLOWER = 11259; // lotg_grubfoot_follower, while he follows and in the lab
 const LAB = [2704, 5366, 0];
 const GRUBFOOT_LAB = [2702, 5369];
 const STAGE = "quest.land_of_the_goblins.stage";
@@ -128,7 +129,7 @@ for (const who of ["Zanik", "Oldak"]) {
   test(`${who} at stage 2: Grubfoot joins in the lab, and stage 4 comes on the resume after "${DREAM}" (rsprox 1694 tick 439)`, async () => {
     const f = actor({ stage: 2 });
     f.talkTo(who);
-    const grubfoot = f.owned(GRUBFOOT);
+    const grubfoot = f.owned(GRUBFOOT_FOLLOWER);
     assert.deepEqual([grubfoot?.getLocation().getX(), grubfoot?.getLocation().getY()], GRUBFOOT_LAB, "Grubfoot in the lab");
     assert.equal(f.lines[0], "Hello, [player name]!".replace("[player name]", f.p.getUsername()), JSON.stringify(f.lines));
     await f.choose(WHY);
@@ -171,7 +172,8 @@ const FOLLOWING_LINE = "Will you take me into Dorgesh-city now?";
 /** Talk-to on the player's Grubfoot; returns the first line he says, and leaves the chat open. */
 function talkToGrubfoot(f) {
   f.lines.length = 0;
-  PM.emitNpcInteraction({ player: f.p, npc: f.owned(GRUBFOOT), npcId: GRUBFOOT, action: "Talk-to", clickType: 1, handled: false });
+  const npc = f.owned(GRUBFOOT) ?? f.owned(GRUBFOOT_FOLLOWER);
+  PM.emitNpcInteraction({ player: f.p, npc, npcId: npc.getId(), action: "Talk-to", clickType: 1, handled: false });
   return f.lines[0];
 }
 
@@ -190,6 +192,27 @@ for (const [name, bits, line] of [["waiting", 0, MINE_LINE], ["following", 1 << 
     assert.equal(talkToGrubfoot(f), "Chosen Commander...", JSON.stringify(f.lines));
   });
 }
+
+test("\"Follow me.\": the follower NPC takes his place, follower_npc names him, and he joins the player after a door (rsprox 1694)", async () => {
+  const f = actor({ stage: 2 });
+  const varp = () => f.p.getPacketSender().getVarp(447);
+  talkToGrubfoot(f);
+  await f.choose("Follow me.");
+  await f.toMenuOrEnd();
+  assert.equal(f.owned(GRUBFOOT), undefined, "nobody is left waiting");
+  const npc = f.owned(GRUBFOOT_FOLLOWER);
+  assert.ok(npc.getFollowing() === f.p);
+  assert.equal(varp(), (GRUBFOOT_FOLLOWER << 16) | npc.getIndex());
+  f.p.setLocation(new core.Location(2747, 5374, 0));
+  tick(1);
+  assert.deepEqual([npc.getLocation().getX(), npc.getLocation().getY()], [2747, 5374]);
+  talkToGrubfoot(f);
+  await f.choose("I need to do something else.");
+  await f.toMenuOrEnd();
+  assert.equal(varp(), -1);
+  assert.ok(f.owned(GRUBFOOT), "back at the mine");
+  assert.equal(f.owned(GRUBFOOT_FOLLOWER), undefined);
+});
 
 test("Grubfoot's \"I need to do something else.\" in the lab at stage 2 sends him back to the mine", async () => {
   const f = actor({ stage: 2 });
@@ -256,16 +279,16 @@ test("logging out during the wait opens nothing", async () => {
 for (const who of ["Zanik", "Oldak"]) {
   test(`${who} at stage 6: Grubfoot leaves at stage 8 and Oldak's question follows straight away (rsprox 1694 tick 552)`, async () => {
     const f = actor({ stage: 6 });
-    assert.ok(f.owned(GRUBFOOT), "Grubfoot waits in the lab");
+    assert.ok(f.owned(GRUBFOOT_FOLLOWER), "Grubfoot waits in the lab");
     f.talkTo(who);
     assert.equal(f.lines[0], YUBIUSK);
     await f.choose("I think it must mean something.");
     await f.until(GOODBYE);
     assert.equal(f.stage(), 6);
-    assert.ok(f.owned(GRUBFOOT), "still there while he says goodbye");
+    assert.ok(f.owned(GRUBFOOT_FOLLOWER), "still there while he says goodbye");
     await f.next();
     assert.equal(f.stage(), 8);
-    assert.equal(f.owned(GRUBFOOT), undefined, "Grubfoot is gone");
+    assert.equal(f.owned(GRUBFOOT_FOLLOWER), undefined, "Grubfoot is gone");
     assert.equal(f.lines.at(-1), READY(f.p.getUsername()));
     assert.deepEqual(await f.toMenuOrEnd(), ["I'm ready.", "I'm not ready."]);
     assert.equal(f.lines.at(-1), "I'm ready!");

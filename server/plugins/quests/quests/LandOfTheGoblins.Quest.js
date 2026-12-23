@@ -70,9 +70,9 @@
  *    mage's LOTG conversation is started when the player enters his house at stage 12
  *    and the whitefish is caught with Bait on the Hemenster fishing spots, or by using a
  *    raw slimy eel on them (FishingContest owns Bait and asks here once the contest is won).
- *  - Grubfoot's follower walk is talk-driven: he is moved to the lab when the player
- *    talks to Zanik or Oldak there; the walk-in cutscene lines and the pet-following
- *    lines are not simulated (pet conditions answer false).
+ *  - Grubfoot follows from "Follow me." (rsprox 1694) and joins the player again after a door or a teleport;
+ *    his lines on the way and his turning back when led astray are not played, nor the pet-following
+ *    lines (pet conditions answer false). A talk to Zanik or Oldak in the lab brings him there too.
  *  - Temple/enclave NPC ids and tiles come from the RSProx 1694 actor adds, cross-checked
  *    against Quest Helper's guard/priest names (the ids are not sequential by tribe).
  *    Each tribe's priest/guard pair stands in its enclave. The Preacher's sermon has no
@@ -214,6 +214,10 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
   // NPCs (cache names in NpcIdentifiers.ts).
   const GRUBFOOT_NPC_ID = NpcIdentifiers.GRUBFOOT_8; // 11255, mine entrance / lab
   const GRUBFOOT_POST_NPC_ID = NpcIdentifiers.GRUBFOOT_9; // 11259, Goblin Village after the quest
+  const GRUBFOOT_FOLLOWER_NPC_ID = GRUBFOOT_POST_NPC_ID; // lotg_grubfoot_follower
+  const GRUBFOOT_NPC_IDS = new Set([GRUBFOOT_NPC_ID, GRUBFOOT_FOLLOWER_NPC_ID]);
+  const FOLLOWER_VARP = 447; // follower_npc: id << 16 | index, or -1
+  const FOLLOWER_LOST_DISTANCE = 12; // ours: a door or a teleport away
   const OLDAK_LAB_NPC_ID = NpcIdentifiers.OLDAK_3; // 11384 dorgesh_oldak_there, the world spawn 11398's form
   const OLDAK_CUTSCENE_NPC_ID = NpcIdentifiers.OLDAK; // 11265 lotg_oldak_cutscene (no spawn)
   const OLDAK_RING_NPC_ID = NpcIdentifiers.OLDAK_4; // 11385 dorgesh_oldak_there_1op, without Buy-sphere
@@ -962,6 +966,43 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
   }
   const isDoing = (player, kind) => pendingAction.get(player)?.kind === kind;
 
+  function removeGrubfoot(player) {
+    removeTracked(player, "grubfoot");
+    const sender = player.getPacketSender();
+    if ((sender.getVarp(FOLLOWER_VARP) >>> 16) === GRUBFOOT_FOLLOWER_NPC_ID) sender.sendConfig(FOLLOWER_VARP, -1);
+  }
+
+  /** Grubfoot as the player's follower: his follower NPC, and follower_npc naming it (rsprox 1694). */
+  function grubfootFollower(player, tile) {
+    const npc = tracked(player).get("grubfoot");
+    if (npc?.getId() === GRUBFOOT_FOLLOWER_NPC_ID) return npc;
+    removeGrubfoot(player);
+    const follower = spawnTracked(player, "grubfoot", GRUBFOOT_FOLLOWER_NPC_ID, tile);
+    if (follower) player.getPacketSender().sendConfig(FOLLOWER_VARP, (GRUBFOOT_FOLLOWER_NPC_ID << 16) | (follower.getIndex() & 0xffff));
+    return follower;
+  }
+
+  function grubfootInLab(player) {
+    grubfootFollower(player, GRUBFOOT_LAB_TILE)?.setFollowing(null);
+    moveTracked(player, "grubfoot", GRUBFOOT_FOLLOWER_NPC_ID, GRUBFOOT_LAB_TILE);
+  }
+
+  function grubfootFollows(player) {
+    const from = tracked(player).get("grubfoot")?.getLocation() ?? player.getLocation();
+    const npc = grubfootFollower(player, { x: from.getX(), y: from.getY() });
+    if (!npc || npc.getFollowing?.() === player) return;
+    npc.setFollowing(player);
+    npc.setMobileInteraction(player);
+    const keepUp = () => {
+      if (tracked(player).get("grubfoot") !== npc || npc.getFollowing() !== player) return;
+      const at = player.getLocation();
+      const tile = npc.getLocation();
+      if (tile.getZ() !== at.getZ() || !tile.isWithinDistance(at, FOLLOWER_LOST_DISTANCE)) npc.moveTo(at.clone());
+      Scenes.later(player, 1, keepUp);
+    };
+    Scenes.later(player, 1, keepUp);
+  }
+
   /** Spawns exactly the NPCs the player's current stage/state calls for. */
   function syncQuestNpcs(player) {
     if (!player) return;
@@ -970,10 +1011,13 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
 
     const hideGrubfoot = complete || stage >= STAGE_GRUBFOOT_LEFT;
     if (hideGrubfoot) {
-      removeTracked(player, "grubfoot");
+      removeGrubfoot(player);
     } else if (stage >= STAGE_CUTSCENE) {
-      moveTracked(player, "grubfoot", GRUBFOOT_NPC_ID, GRUBFOOT_LAB_TILE);
+      grubfootInLab(player);
+    } else if (stage >= STAGE_STARTED && hasBit(player, BIT_FOLLOWING)) {
+      grubfootFollows(player);
     } else {
+      if (tracked(player).get("grubfoot")?.getId() !== GRUBFOOT_NPC_ID) removeGrubfoot(player);
       moveTracked(player, "grubfoot", GRUBFOOT_NPC_ID, GRUBFOOT_MINE_TILE);
     }
 
@@ -1071,7 +1115,7 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
   function selectDreamVariant(player, stage) {
     if (stage === STAGE_STARTED) {
       // Grubfoot joins the talk in the lab.
-      moveTracked(player, "grubfoot", GRUBFOOT_NPC_ID, GRUBFOOT_LAB_TILE);
+      grubfootInLab(player);
       return "grubfoot-s-dream-talking-to-zanik-oldak";
     }
     if (stage >= STAGE_GRUBFOOT_LEFT) return "grubfoot-s-dream-talking-to-zanik-oldak-after-grubfoot-leaves";
@@ -1118,10 +1162,8 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
     const stage = quest.getStage(player);
     const complete = quest.isComplete(player);
 
-    if (npcId === GRUBFOOT_NPC_ID) return selectGrubfootVariant(player, stage);
-    if (npcId === GRUBFOOT_POST_NPC_ID) {
-      return complete ? "post-quest-dialogue-grubfoot" : null;
-    }
+    if (npcId === GRUBFOOT_POST_NPC_ID && complete) return "post-quest-dialogue-grubfoot";
+    if (GRUBFOOT_NPC_IDS.has(npcId)) return selectGrubfootVariant(player, stage);
     if (OLDAK_LAB_NPC_IDS.has(npcId)) return selectOldakLabVariant(player, stage);
     if (npcId === ZANIK_LAB_NPC_ID) return selectZanikVariant(player, stage);
     if (npcId === ZANIK_CAVE_NPC_ID) {
@@ -1472,14 +1514,12 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
     const { player, npcId, option } = event;
     if (!option) return;
     const text = String(option);
-    if (npcId === GRUBFOOT_NPC_ID && text === "Follow me.") {
+    if (GRUBFOOT_NPC_IDS.has(npcId) && text === "Follow me.") {
       setBit(player, BIT_FOLLOWING);
-      const npc = tracked(player).get("grubfoot");
-      const location = player.getLocation();
-      npc?.moveTo?.(new Location(location.getX() + 1, location.getY(), location.getZ()));
+      syncQuestNpcs(player);
       return;
     }
-    if (npcId === GRUBFOOT_NPC_ID && text === "I need to do something else.") {
+    if (GRUBFOOT_NPC_IDS.has(npcId) && text === "I need to do something else.") {
       clearBit(player, BIT_FOLLOWING);
       // "Okay. I go back to wait in Dorgesh-mines.": at stage 2 he leaves the lab.
       syncQuestNpcs(player);

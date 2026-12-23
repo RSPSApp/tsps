@@ -61,6 +61,8 @@ function harness(name) {
     line(p, npcId, text) { const event = { player: p, npcId, text }; h.emit('npc-dialogue:line', event); return event; },
     action(p, npcId, stepId) { const event = { player: p, npcId, stepId }; h.emit('npc-dialogue:action', event); return event; },
     talk(p, npcId) { const choice = hooks.onNpcDialogueVariant.map(fn => fn({ player: p, npcId })).find(Boolean); assert.ok(choice); runtime.startTranscript(api, p, npcId, typeof choice === 'string' ? 'Misthalin Mystery' : choice.page, typeof choice === 'string' ? choice : choice.variant); },
+    // A logout runs the quest's hook, then the engine stops every task of the player (Player.onLogout).
+    logout(p) { hooks.onPlayerLogout[0]({ player: p }); api.core.TaskManager.cancelTasks(p); },
     tick(count) { while (count-- > 0) { [...tasks].forEach(task => task.tick());npcs.forEach(npc=>npc.step()); } },
     choose(p, text) { const prompt = p.prompt; assert.ok(prompt, `no menu for ${text}`); const index = prompt.options.findIndex(label => label === text); assert.ok(index >= 0, `missing ${text} in ${prompt.options}`); p.prompt = null; prompt.pairs[index * 2 + 1](); },
     // A scene opens and closes behind a few ticks of fade with no dialogue up; those ticks pass here.
@@ -197,7 +199,7 @@ test('rowboat fades before its message and uses the captured two-tick crossing i
 test('logging out during rowboat fade cancels travel and releases movement',()=>{
   const h=harness('MisthalinMystery'),p=player();h.quest.setStage(p,10);
   const origin=p.getLocation().clone();object(h,p,core.ObjectIdentifiers.ROWBOAT_9);h.tick(1);
-  h.hooks.onPlayerLogout[0]({player:p});h.tick(10);
+  h.logout(p);h.tick(10);
   assert.ok(p.getLocation().equals(origin));assert.equal(p.getArea(),null);assert.equal(p.blocked,false);assert.equal(p.varbits.get(12393),0);
 });
 test('Misthalin writes only its stage varbit and restores partial candles independently',()=>{
@@ -249,7 +251,7 @@ test('taking the table knife plays the native pickup before its grant without du
   const full=player();full.full=true;object(h,full,core.ObjectIdentifiers.TABLE_258);h.tick(2);
   assert.equal(full.items.get(I.KNIFE),undefined);assert.deepEqual(full.animations,[]);
   const leaving=player();object(h,leaving,core.ObjectIdentifiers.TABLE_258);h.tick(1);
-  h.hooks.onPlayerLogout[0]({player:leaving});h.tick(2);
+  h.logout(leaving);h.tick(2);
   assert.equal(leaving.items.get(I.KNIFE),undefined);assert.equal(leaving.blocked,false);
 });
 

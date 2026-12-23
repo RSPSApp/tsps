@@ -7,6 +7,7 @@ const Saws = require("../../items/Saws");
 module.exports = function registerSongOfTheElves(api) {
   const { Area, Boundary, Equipment, GameObject, HitDamage, HitMask, ItemIdentifiers, Location, NpcIdentifiers, ObjectIdentifiers, ObjectManager, PrivateArea, Skill, World } = api.core;
   const { registerQuest, loadTranscripts, startTranscript } = require("../QuestRuntime");
+  const { talkMaySetOff } = require("../../world/LastClick");
   const { findBestPickaxe } = require("../../skills/Mining.plugin.js");
   const { findBestUsableAxe } = require("../../skills/Woodcutting.plugin.js");
   const PAGE = "Song of the Elves";
@@ -3029,6 +3030,7 @@ module.exports = function registerSongOfTheElves(api) {
     const player=event?.player;if(!player || currentChapter(player)!==11)return false;
     const inventory=player.getInventory(),id=event.stepId;
     if(id==="iNVHlg")setPreparationProgress(player,74);
+    else if(id==="D1wXY6" && !talkMaySetOff(event))return true;
     else if(id==="rlWDAM") {
       if(inventory.getAmount(ItemIdentifiers.CRYSTAL_SEED_3)<1 && inventory.getAmount(ItemIdentifiers.CRYSTAL_SEED_5)<1 && inventory.getFreeSlots()>0)inventory.adds(ItemIdentifiers.CRYSTAL_SEED_3,1);
     } else if(id==="eS601c") {

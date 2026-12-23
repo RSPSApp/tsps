@@ -142,9 +142,10 @@ The rooms' set-up is covered by `server/tests/chambers-of-xeric.test.cjs`. A who
 
 **Leaving:**
 - The first room's steps: "You will not be able to rejoin this raid again." (Leave the raid. / Stay.). Out is (1246, 3558) on the mountain.
-- Raid-only items are dropped on the way out.
+- Raid-only items are dropped on the way out, and by a logout. A logout in the Olm's chamber drops none (Wiki, 6 January 2017): the raider still has them on their return, and login takes them if the raid is over by then. What was in Guide prices beside a full inventory waits at the raid's respawn. A raider who is out again before the fade has put them back in leaves the supplies there too.
 - The raid is destroyed when no one left inside can lead it ("As there is no one else eligible to kick players from this channel, the raid has been destroyed.").
 - Logging out inside puts you back in when you log in, if the raid is still going and you were in it from the start; otherwise you are put outside ("Your party could not be re-found.").
+- A raider who is logged out as the Olm falls is still one of the party (Wiki: a logout takes you out once the raid party has all left). They have the target time's points and their own rolls with the rest, kept in the chest while the raid lasts, and their count, messages, best time and Combat Achievements on their return. A unique drawn by someone who left for good is still lost.
 
 **Rules:** no teleporting ("You cannot teleport from the Chambers of Xeric."); no dropping items before the raid starts ("You should keep your raiding dungeon tidy until your raid has begun."); the raid is multi-combat.
 

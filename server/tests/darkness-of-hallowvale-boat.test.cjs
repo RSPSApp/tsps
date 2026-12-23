@@ -501,3 +501,12 @@ test("Board does nothing before the boat is in the water", (t) => {
   const { p } = player(t, STAGE.CHUTE_FIXED, { x: 3525, y: 3170, z: 0 });
   assert.equal(click(p, SEA_BOAT, [3522, 3169, 0]), false);
 });
+
+test("a server stop on the first ride saves the player at the dock with the ride counted", (t) => {
+  const { p } = player(t, STAGE.CHUTE_FIXED, { x: 3525, y: 3170, z: 0 }, { [VARBIT.BOAT_BROKEN]: 2, [VARBIT.SEA_BOAT_VISIBLE]: 1 });
+  click(p, SEA_BOAT, [3522, 3169, 0]);
+  tick(1);
+  PM.emitServerShutdown({ timestamp: 0 });
+  assert.deepEqual(tile(p), [3605, 3161, 1]);
+  assert.equal(stageOf(p), STAGE.BOAT_RIDE);
+});

@@ -1054,7 +1054,6 @@ module.exports = function registerCorsairCurseQuest(api) {
     removeDoll(player);
     burning.delete(player);
     endVoyage(player);
-    TaskManager.cancelTasks(player);
   }
 
   // ==========================================================================

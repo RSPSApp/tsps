@@ -171,7 +171,7 @@ function holdSceneClicks(api, inScene, died = null) {
       || PRAYER_ORBS.some((name) => api.core.CacheDefinitions.getComponentId(name) === widgetId)) hold(event);
   }
   function holdRun(event) {
-    if (event?.varpId !== RUN_VARP) return;
+    if (event?.varpId !== RUN_VARP || event.handled) return; // another scene has held it and answered already
     hold(event);
     // The orb goes back to what the player has.
     if (event.handled) event.player.getPacketSender().sendRunStatus();

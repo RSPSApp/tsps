@@ -1,0 +1,7 @@
+{
+  "item": "Quests/Fishing Contest",
+  "note": "2026-12-23, branch fix/fishing-contest-rsprox-parity: the chat box names the dwarf spoken to, Vestri or Austri, instead of \"Vestri/Austri\". https://rsprox.com/recordings/4562c610668e49d4937365bd039b972d/?from=458&to=534#t460 and five more, listed in docs/quests/fishing-contest/README.md, show Vestri. https://rsprox.net/download/3250 t4671 shows Austri in the talk after the quest; his name during the quest is inferred. Verified by server/tests/fishing-contest-capture.test.cjs. Task statuses are unchanged.",
+  "implementedIn": [
+    "server/tests/fishing-contest-capture.test.cjs"
+  ]
+}

@@ -1,0 +1,5 @@
+{
+  "item": "Quests/Troll Stronghold",
+  "note": "2026-12-22, branch fix/troll-stronghold-dad-fight-rsprox-parity: the first Attack takes up Dad's challenge with his line, the fight starts on the tick it goes, and he gives in on the hit that leaves him under 20 hitpoints, whatever dealt it (rsprox.com ddea51bff7a64971af5b0ad9cd810bb4 t515-611, eccb0e8991794333b2b680e655c7bfc1 t479-601, 13e499ba511e42998cd4ae7c54da083c t7433-7476, 6246aaf50a0b49e09046af97d38ae021 t22032-22137). Varbits 3 and 5 follow. A second challenger is refused while he fights the first (ours: no public recording has two). Existing task statuses are unchanged.",
+  "implementedIn": ["server/tests/troll-stronghold-dad-fight.test.cjs"]
+}

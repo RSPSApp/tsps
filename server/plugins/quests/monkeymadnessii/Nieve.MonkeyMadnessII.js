@@ -20,9 +20,12 @@ const ATTACK_REACH = 1; // she goes in beside the gorilla she helps with
 const ATTACK_INTERVAL = 4; // ticks between her blows (ours)
 const MAX_HIT = 7; // (ours)
 const TELEPORT_DISTANCE = 15;
+// Ours: nothing shows her swing (no recording of her in a fight; the cache has none for 7109, which only carries a guess). Her
+// boss-fight form (7110) is given the spear stab (1711, human_zamorakspear_stab), so the same ordinary weapon swing is used.
+const ATTACK_ANIMATION = 1711;
 
 function attach(api, { active, inside }) {
-  const { Location, Task, TaskManager, PathFinder, HitDamage, HitMask } = api.core;
+  const { Animation, Location, Task, TaskManager, PathFinder, HitDamage, HitMask } = api.core;
   const followers = new WeakMap(); // player -> NPC
 
   const distance = (a, b) => Math.max(Math.abs(a.getX() - b.getX()), Math.abs(a.getY() - b.getY()));
@@ -88,6 +91,7 @@ function attach(api, { active, inside }) {
           state.cooldown = ATTACK_INTERVAL;
           const damage = Math.min(Math.floor(Math.random() * (MAX_HIT + 1)), target.getHitpoints() - 1);
           npc.setPositionToFace?.(target.getLocation());
+          npc.performAnimation(new Animation(ATTACK_ANIMATION));
           target.getCombat().getHitQueue().addPendingDamage([new HitDamage(damage, damage > 0 ? HitMask.RED : HitMask.BLUE)]);
         }
       }

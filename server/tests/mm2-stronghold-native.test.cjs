@@ -165,10 +165,13 @@ test('Nieve helps with the last gorilla the player fought, never finishes it, an
   safeTick(40, f);
   const target = gorillas(f)[0]; assert.ok(target);
   const seen = nieveHits(target);
+  const swings = []; const nieve = nieves(f)[0]; const swing = nieve.performAnimation.bind(nieve);
+  nieve.performAnimation = (a) => { swings.push(a.getId()); return swing(a); };
   target.setHitpoints(Math.min(target.getHitpoints(), 40));
   f.p.getCombat().attack(target);
   for (let i = 0; i < 60 && target.isRegistered() && target.getHitpoints() > 1; i++) safeTick(1, f);
   assert.ok(seen.hits.length > 0, 'she hit it');
+  assert.ok(swings.length > 0 && swings.every(id => id === 1711), 'and swung her weapon as she hit');
   assert.ok(seen.low >= 0);
   const killed = quest.getStage(f.p) === STAGE_RECRUITED;
   assert.ok(killed);
@@ -202,4 +205,14 @@ test('Nieve goes with a teleport out of the Stronghold, a death, a logout and th
   tick(3);
   assert.equal(quest.getStage(d.p), STAGE_KILLED);
   assert.equal(nieves(d).length, 0, 'the stage ends');
+});
+
+test('talking to her while she follows works from her own click', async t => {
+  const f = actor(t); recruit(f); tick(5);
+  const nieve = nieves(f)[0];
+  const said = [];
+  PM.createApi('NieveTalk' + (++serial)).onCustomEvent('npc-dialogue:line', e => { if (e.player === f.p) said.push(e.playing?.variant); });
+  await f.c.dispatch([{ type: 'npc_option', index: nieve.getIndex(), clickType: 1 }]); tick(6);
+  assert.ok(said.includes('chapter-iv-talking-to-nieve-talking-to-nieve-while-she-is-following-you'), 'her following lines play: ' + said);
+  assert.equal(nieves(f).length, 1, 'still one follower');
 });

@@ -3629,6 +3629,15 @@
       "between": {"ends":[[2656,7816,0],[2668,7837,0]],"cross":[{"use":"tunnel","args":["to"]}]}
     },
     {
+      "name": "Rockslide (Vampyrium)",
+      "object": 60920,
+      "at": [2554,7822,0],
+      "level": 78,
+      "xp": 27.5,
+      "script": "vampyriumRockslide",
+      "note": "a recording of revision 243 has the slide; the level and the XP are the Wiki's (Rockslide (Vampyrium)). The climb back up (60922, level 61, no XP) is not in"
+    },
+    {
       "name": "Climbing rocks (Taverley)",
       "object": 53255,
       "at": [2946,3439,0],

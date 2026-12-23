@@ -495,7 +495,7 @@
     },
     "won": [
       ["pvptut_tutor_instance", "Well done, you've shown you understand the use of Vengeance. If you'd like an extended challenge, just ask!"],
-      ["pvptut_tutor_instance", "Come talk to me."]
+      ["pvptut_tutor_instance", "Come talk to me.", "overhead"]
     ],
     "ask": {
       "back": [["pvptut_tutor_instance", "Back again, are we? Well, what would you like to do?"]],
@@ -518,8 +518,8 @@
       },
       "extended": {
         "option": "Can I start the extended training?",
-        "notYet": [["pvptut_tutor_instance", "You must complete the rest of my challenges, first."]],
-        "starts": [["pvptut_tutor_instance", "Good luck..."]]
+        "notYet": [["pvptut_tutor_instance", "You must complete the rest of my challenges, first.", "overhead"]],
+        "starts": [["pvptut_tutor_instance", "Good luck...", "overhead"]]
       },
       "good": { "option": "I'm good.", "lines": [["player", "I'm good."]] }
     },

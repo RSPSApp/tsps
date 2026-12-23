@@ -136,7 +136,7 @@ const special = (session) => [specialOrb, strike(session)];
 /** Everything that Pete and the opponent of the moment say over their heads. */
 function overheads(session) {
   const said = [];
-  for (const npc of [session.pete, session.foe.npc]) npc.forceChat = (text) => said.push(text);
+  for (const npc of [session.pete, session.foe?.npc]) if (npc) npc.forceChat = (text) => said.push(text);
   return said;
 }
 
@@ -164,7 +164,7 @@ async function listen(f) {
   }
   return heard;
 }
-const lines = (talk) => talk.map(([who, text]) => [who === PLAYER ? PLAYER : D().getNpcId(who), text]);
+const lines = (talk) => talk.filter(([, , where]) => where !== "overhead").map(([who, text]) => [who === PLAYER ? PLAYER : D().getNpcId(who), text]);
 
 async function choose(f, text) {
   assert.equal(box(f), OPTIONS);
@@ -475,8 +475,12 @@ test("the sixth stage completes it; the sacks wait with Pete, and nobody comes u
   await gone(f, session);
   assert.equal(session.foe, null);
   assert.deepEqual([stage(f), varbit(f, "pvptut_vengeance_complete")], [6, 1]);
+  const said = overheads(session);
+  await wait(f, session, 3);
+  assert.deepEqual(said, [], "his last words wait for the chat box");
   assert.deepEqual(await listen(f), lines(vengeance.won));
   await wait(f, session, 10);
+  assert.deepEqual(said, ["Come talk to me."]);
   assert.equal(session.npcs.size, 1);
   assert.equal(f.p.getSkillManager().getExperience(core.Skill.MAGIC), before, "no experience in a challenge");
   Session.end(f.p);
@@ -514,8 +518,9 @@ test("Pete explains, asks before he lets go of a player who isn't done, and keep
   await choose(f, ask.explain.option);
   assert.deepEqual(await listen(f), lines(ask.explain.lines));
   await talk();
+  const said = overheads(session);
   await choose(f, ask.extended.option);
-  assert.deepEqual(await listen(f), lines(ask.extended.notYet));
+  assert.deepEqual([said, box(f)], [["You must complete the rest of my challenges, first."], -1]);
   assert.equal(stage(f), 1);
   await talk();
   await choose(f, ask.good.option);
@@ -556,8 +561,10 @@ async function trained(t) {
   const session = await reach(f, 1);
   session.talkTo(session);
   assert.deepEqual(await listen(f), lines(ask.back));
+  const said = overheads(session);
   await choose(f, ask.extended.option);
-  assert.deepEqual(await listen(f), lines(ask.extended.starts));
+  assert.deepEqual([said, box(f)], [["Good luck..."], -1]);
+  delete session.pete.forceChat;
   beside(f, session);
   return { f, session };
 }

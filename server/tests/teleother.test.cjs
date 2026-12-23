@@ -168,3 +168,70 @@ test("Accept teleports the target; Decline leaves them where they are", async (t
   assert.ok(destinations[0][1].getX() >= centre.getX() - 2 && destinations[0][1].getX() <= centre.getX() + 2);
   assert.ok(destinations[0][1].getY() >= centre.getY() - 2 && destinations[0][1].getY() <= centre.getY() + 2);
 });
+
+/** Casts a Tele Group spell with `others` about the caster; returns who was teleported, live, and the strings each player was sent. */
+function castGroup(t, name, caster, others) {
+  const teleported = [];
+  t.mock.method(core.TeleportHandler, "teleport", (player, destination) => {
+    teleported.push([player.getUsername(), destination.getX(), destination.getY()]);
+  });
+  const players = [caster, ...others].map(({ player }) => player);
+  t.mock.method(core.World, "getPlayers", () => ({ get: (index) => players[index], forEach: (fn) => players.forEach(fn) }));
+  const strings = new Map(others.map(({ player }) => {
+    const sent = {};
+    t.mock.method(player.getPacketSender(), "sendString", (text, id) => { sent[id] = text; });
+    return [player, sent];
+  }));
+  const spell = core.LunarSpells.GROUP_TELEPORTS.get(name.toLowerCase());
+  t.mock.method(spell, "castable", () => true);
+  t.mock.method(spell, "pay", () => true);
+  assert.equal(core.LunarSpells.handleSelf(caster.player, name), true);
+  return { teleported, strings };
+}
+
+const KHAZARD = [2636, 3167];
+
+test("a Tele Group spell takes its caster and asks each player beside them, who go on their own Accept", async (t) => {
+  const caster = actor(t, "Mage");
+  const [yes, no, shut] = ["Yes", "No", "Shut"].map((name) => actor(t, name, 3201));
+  const { teleported, strings } = castGroup(t, "Tele Group Khazard", caster, [yes, no, shut]);
+  assert.deepEqual(teleported, [["Mage", ...KHAZARD]]);
+  const id = (name) => core.CacheDefinitions.getComponentId(name);
+  for (const { player } of [yes, no, shut]) {
+    assert.equal(player.getInterfaceId(), 326, player.getUsername());
+    assert.equal(strings.get(player)[id("teleport_other:casters_name")], "Mage");
+    assert.equal(strings.get(player)[id("teleport_other:teleport_location")], "Khazard");
+  }
+  await click(no.player, "teleport_other:teleport_decline");
+  shut.player.getPacketSender().sendInterfaceRemoval();
+  for (const { player } of [no, shut]) {
+    assert.notEqual(player.getInterfaceId(), 326);
+    await click(player, "teleport_other:teleport_accept");
+  }
+  assert.equal(teleported.length, 1, "declined, or closed the window");
+  await click(yes.player, "teleport_other:teleport_accept");
+  await click(yes.player, "teleport_other:teleport_accept");
+  assert.deepEqual(teleported.slice(1), [["Yes", ...KHAZARD]], "once");
+});
+
+test("a Tele Group spell doesn't ask players with Accept Aid off, further than a tile away or busy, nor bots; the Ice Plateau's window says it is in the Wilderness", (t) => {
+  const caster = actor(t, "Mage");
+  const [asked, noAid, far, busy, bot] = [actor(t, "Asked"), actor(t, "NoAid"), actor(t, "Far", 3202), actor(t, "Busy"), actor(t, "Bot")];
+  noAid.player.setAttribute("accept-aid", false);
+  busy.player.setInterfaceId(12);
+  t.mock.method(busy.player, "busy", () => true);
+  t.mock.method(bot.player, "isPlayerBot", () => true);
+  const { teleported, strings } = castGroup(t, "Tele Group Ice Plateau", caster, [asked, noAid, far, busy, bot]);
+  assert.deepEqual(teleported.map(([name]) => name), ["Mage"]);
+  assert.deepEqual([asked, noAid, far, busy, bot].map(({ player }) => player.getInterfaceId()), [326, -1, -1, 12, -1]);
+  assert.equal(strings.get(asked.player)[core.CacheDefinitions.getComponentId("teleport_other:teleport_location")], "Ice Plateau (deep Wilderness)");
+});
+
+test("the teleport is checked again at a passenger's Accept", async (t) => {
+  const caster = actor(t, "Mage");
+  const passenger = actor(t, "Friend", 3201);
+  const { teleported } = castGroup(t, "Tele Group Khazard", caster, [passenger]);
+  t.mock.method(core.TeleportHandler, "checkReqs", (player) => player !== passenger.player);
+  await click(passenger.player, "teleport_other:teleport_accept");
+  assert.equal(teleported.length, 1);
+});

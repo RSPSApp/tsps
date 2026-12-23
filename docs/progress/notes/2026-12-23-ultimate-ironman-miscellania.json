@@ -1,0 +1,4 @@
+{
+  "item": "Distractions & diversions/Managing Miscellania",
+  "note": "2026-12-23, branch fix/ultimate-ironman-deliveries: Advisor Ghrim collects nothing for an Ultimate Ironman, who has no bank, and talks as with nothing gathered. Source: Wiki Ultimate Ironman Mode (no resources from this activity). Verified by server/tests/ultimate-ironman-deliveries.test.cjs. Existing task statuses unchanged."
+}

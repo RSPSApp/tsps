@@ -146,7 +146,7 @@ test("the transcript's fare conditions and its \"interface opens\" action", () =
   assert.equal(ask('If the player does not have 20 coins in their inventory:', 19), true);
   assert.equal(ask('If the player has 20 coins in their inventory:', 19), false);
   assert.equal(Travel.answerCondition({ player, npcId: 1, text: 'If the player has 20 coins in their inventory:' }), null);
-  const action = { player, npcId: 7227, text: '(Lovakengj Minecart Network interface opens.)', handled: false };
+  const action = { player, startedOn: player.getLocation(), npcId: 7227, text: '(Lovakengj Minecart Network interface opens.)', handled: false };
   Travel.onAction(action);
   assert.equal(action.handled, true);
   flush();

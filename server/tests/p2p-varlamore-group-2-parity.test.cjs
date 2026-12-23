@@ -1758,8 +1758,9 @@ test('Quetzals use cache destinations, reject closed or locked map clicks, and f
   assert.ok(slot >= 0); const site = sites[slot];
   const click = chosen => plugin._test.chooseSite({ player: p, groupId: 874, childId: 12, slot: chosen });
   click(slot); assert.notEqual(p.blocked, true);
+  h.namedNpcs.get('Renu').Travel({ player: p }); h.tick(1); const opened = h.tasks.length;
   p.setInterfaceId(874); click(sites.findIndex(site => !site.autoUnlocked)); assert.notEqual(p.blocked, true);
-  click(slot); assert.equal(p.blocked, true); click(slot); assert.equal(h.tasks.length, 1);
+  click(slot); assert.equal(p.blocked, true); click(slot); assert.equal(h.tasks.length, opened + 1);
   h.tick(3); assert.notEqual(p.getLocation().getX(), site.x);
   h.tick(1); assert.deepEqual([p.getLocation().getX(), p.getLocation().getY(), p.getLocation().getZ()], [site.x, site.y, site.z]);
   h.tick(3); assert.equal(p.blocked, false); assert.equal(p.varbits.get(6719), 0);

@@ -46,6 +46,7 @@ function createPlayer({ coins = 100, gloves = 0, ring = 0 } = {}) {
   const messages = [];
   return {
     messages,
+    getLocation: () => new Location(2773, 3229, 0),
     getEquipment: () => ({ get: (slot) => equipment[slot] }),
     getInventory: () => ({
       getAmount: () => balance,

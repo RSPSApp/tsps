@@ -162,7 +162,9 @@ shared with `travel_to`. A way that needs what the player hasn't got (Agility fo
 quest for a boat) is not taken; when it is the only way, `walkTo` fails with
 `needs_requirements` and lists them. The result's `legs` say what was walked and taken. A
 transport that asks a question (a boat's fare) stops the walk with `dialogue`: answer it, then
-call `walkTo` again. A door or gate whose click asks one (Femi at the Tree Gnome Stronghold's gate) does the same
+call `walkTo` again. A charter ship costs hundreds of coins, so it is taken only with `walkTo(..., { charters: true })`: that picks
+the port on the crew's map, pays the fare the route counted and crosses the gangplank. Without it, a goal only a ship reaches fails
+with `needs_requirements`, naming the ship and its fare. A door or gate whose click asks one (Femi at the Tree Gnome Stronghold's gate) does the same
 only with `walkTo(..., { stopOnQuestion: true })`, which also clicks through what is said before a question; without it
 the walk closes the question and goes another way, as it always has. A warning screen (Shantay Pass, a dark cellar) is
 answered Yes on the way, except one that leads from outside the Wilderness into it, and the one into the dark Lumbridge

@@ -99,6 +99,12 @@ const DOOR_RETRIES = 3;
 // A transport lands within this of where the route says (boats and stairs place loosely).
 const TRANSPORT_ARRIVE_REACH = 2;
 const TRANSPORT_WAIT_TICKS = 30;
+// The transport rows of the charter ships: a fare of hundreds of coins, so walkTo takes one only when the script asks (`charters`).
+const CHARTER_SHIPS = "charter_ships";
+// A charter ship: a move this long is the voyage, the map answers a picked port at once, and the passenger is held a tick or two on landing.
+const CHARTER_SHORTEST_TRIP = 20;
+const CHARTER_ANSWER_TICKS = 5;
+const CHARTER_LANDING_TICKS = 2;
 // The warning screen (cws_warning_13) over the hole into the Lumbridge Swamp Caves, where insects bite a player without a light to death.
 const DARK_CAVE_WARNING = 13;
 const LIT_BUG_LANTERN = 7053;
@@ -315,8 +321,8 @@ class PlayerActions {
     return job.done ? job.value : null;
   }
 
-  async _travel(x, y, z, tolerance, deadline, { teleports = false, stopOnQuestion = false } = {}) {
-    const avoid = new Set();
+  async _travel(x, y, z, tolerance, deadline, { teleports = false, charters = false, stopOnQuestion = false } = {}) {
+    const avoid = new Set(charters ? [] : [CHARTER_SHIPS]);
     const legs = []; // what was taken, for the result
     const taken = new Set();
     const done = (result) => { pending?.job.cancel(); return { ...result, legs }; };
@@ -385,7 +391,8 @@ class PlayerActions {
           }
         }
       }
-      if (!ahead.length && hops?.length) {
+      // `pending` is a hop already taken off `hops`: way still to go, though `hops` is empty.
+      if (!ahead.length && (hops?.length || pending)) {
         const { hop, job } = pending ?? hopJob(takeHop());
         pending = null;
         let found = await planned$(job, hop.to);
@@ -404,8 +411,19 @@ class PlayerActions {
           if (hops.length) pending = hopJob(takeHop());
         } else reset();
       }
-      if (!ahead.length && !hops?.length) {
-        const route = await this.planRoute(x, y, z, { avoid: [...avoid], exact: tolerance === 0, teleports, ...(coarseFailed ? { coarse: false } : {}) });
+      if (!ahead.length && !hops?.length && !pending) {
+        const plan = (keys) => this.planRoute(x, y, z, { avoid: keys, exact: tolerance === 0, teleports, ...(coarseFailed ? { coarse: false } : {}) });
+        let route = await plan([...avoid]);
+        if (route.result !== "planned" && !charters) {
+          // No other way: whether a charter ship goes there, so the script can decide to pay for it.
+          const sailing = await plan([...avoid].filter((k) => k !== CHARTER_SHIPS));
+          const ships = sailing.result === "planned" ? sailing.legs.map((leg) => leg.transport).filter((transport) => transport?.type === CHARTER_SHIPS) : [];
+          if (ships.length) {
+            return done(fail("needs_requirements", `The way to (${x}, ${y}, ${z}) is a charter ship to ${ships.map((ship) => `${ship.info} (${ship.items})`).join(", then to ")}: walkTo pays for it with { charters: true }`,
+              { needs: ships.map((ship) => ({ ...ship, unmet: ["walkTo's charters option"] })) }));
+          }
+          if (route.result !== "needs-requirements") route = sailing;
+        }
         if (route.result === "needs-requirements") {
           return done(fail("needs_requirements", `The way to (${x}, ${y}, ${z}) needs: ${route.needs.map((need) => `${need.menu} (${need.unmet.join(", ")})`).join("; ")}`, { needs: route.needs }));
         }
@@ -435,7 +453,7 @@ class PlayerActions {
         if (!landed) avoid.add(next.key);
         continue;
       }
-      if (!hops.length && !steps.some((leg) => leg.kind === "transport" || leg.kind === "teleport")) {
+      if (!hops.length && !pending && !steps.some((leg) => leg.kind === "transport" || leg.kind === "teleport")) {
         // Only walking left: walk the planned tiles to the end, then see where that left us.
         let stale = false;
         for (const walk of steps) {
@@ -533,6 +551,48 @@ class PlayerActions {
   }
 
   /**
+   * Charter a ship (a `charter_ships` row; `info` is its port): pick the port on the crew's map, pay the fare the route counted, and
+   * cross the gangplank off the ship. `blocked` when the map does not offer the port (one not visited yet).
+   */
+  async _charterTo(transport, arrive, deadline) {
+    const { read, write, actions } = this.sdk.client;
+    const port = this.sdk.data.cache.charterPorts().find(({ name }) => name === transport.info || name.endsWith(` ${transport.info}`));
+    const list = read.componentId("chartering_menu_side:list_content");
+    if (!port || list == null) return fail("blocked", `No charter port named ${transport.info}`);
+    const clicked = actions.clickTransport(transport);
+    if (clicked.error) return fail("blocked", clicked.error);
+    const left = (ticks) => Math.min(ticks, Math.max(1, deadline - read.tick()));
+    const from = read.getPlayer();
+    const sailed = () => chebyshev(read.getPlayer(), from) > CHARTER_SHORTEST_TRIP;
+    const mapOpen = () => read.isInterfaceOpen(list >>> 16);
+    await this._waitUntil(() => mapOpen() || !!read.getDialog(), left(TRANSPORT_WAIT_TICKS));
+    if (mapOpen()) {
+      write.clickComponentWithOption(list, 1, port.index * 2);
+      await this._waitUntil(() => sailed() || read.getDialog()?.kind === "options", left(CHARTER_ANSWER_TICKS));
+      const yes = read.getDialog()?.options?.findIndex((option) => /^yes\.?$/i.test(option)) ?? -1;
+      if (yes >= 0) {
+        write.clickDialog(yes);
+        await this._waitUntil(sailed, left(TRANSPORT_WAIT_TICKS));
+      }
+    }
+    if (!sailed()) {
+      if (read.tick() >= deadline) return fail("timeout", `Ran out of time sailing to ${port.name}`, { clicked });
+      await this.dismissBlockingUI();
+      return fail("blocked", `${clicked.name} does not sail to ${port.name}`, { clicked });
+    }
+    // On the ship's deck, a floor above the dock, the screen fading back in: off it by its gangplank, which may land a few tiles from the row's.
+    const ashore = () => read.getPlayer().z === arrive.z;
+    for (let i = 0; i < 3 && !ashore(); i++) {
+      await actions.waitForTicks(CHARTER_LANDING_TICKS);
+      const plank = read.getNearbyLocs({ radius: 8 }).find((loc) => /^gangplank$/i.test(loc.name) && this._hasOption(loc, "Cross"));
+      if (!plank) break;
+      write.interactLoc(plank.x, plank.y, plank.id, "Cross");
+      await this._waitUntil(ashore, left(10));
+    }
+    return ok(`Sailed to ${port.name}`, { clicked });
+  }
+
+  /**
    * Whether walkTo answers Yes to this warning screen by itself: not on a way from outside the Wilderness into it, nor into the dark
    * swamp caves without a lit light: an item that can be extinguished, worn if it can be worn (a mining helmet or an abyssal lantern in
    * the pack lights nothing). A lit bug lantern is no light (Wiki: Light sources).
@@ -548,6 +608,7 @@ class PlayerActions {
 
   /** Click a planned transport and wait to land near where it goes. */
   async _takeTransport({ transport, arrive }, deadline, { stopOnQuestion = false } = {}) {
+    if (transport.type === CHARTER_SHIPS) return this._charterTo(transport, arrive, deadline);
     // A short hop (a door, a wall) lands on its one tile; longer rides (boats, stairs) land loosely.
     const from = { x: transport.from[0], y: transport.from[1], z: transport.from[2] };
     const reach = from.z === arrive.z && chebyshev(from, arrive) <= TRANSPORT_ARRIVE_REACH ? 0 : TRANSPORT_ARRIVE_REACH;

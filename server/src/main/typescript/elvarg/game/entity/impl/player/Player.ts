@@ -935,14 +935,14 @@ export class Player extends Mobile {
     }
 
     /**
-     * Whether a death has the player's input (`ClientConnection.dispatch`): from the second turn after the killing blow
-     * until the respawn. The first turn still acts on it, as live's does (rsprox: clicks made while dying are answered on
-     * the tick after the hitpoints reach 0 and on none after it). A death that never ends lets go after DEATH_HOLD_TICKS.
+     * Whether a death has the player's input (`ClientConnection.dispatch`): from the tick after the hitpoints reach 0
+     * until the respawn. A click on the tick they reach 0 is still answered, as live's is (rsprox 237/01148, 237/01161),
+     * since a tick's input comes before its hits. A death that never ends lets go after DEATH_HOLD_TICKS.
      */
     isInputHeldByDeath(): boolean {
         if (!this.isDying || !this.isFinishingDeath()) return false;
         const since = World.getProcessCycle() - this.deathBeganCycle;
-        return since > 1 && since <= Player.DEATH_HOLD_TICKS;
+        return since > 0 && since <= Player.DEATH_HOLD_TICKS;
     }
 
     /**

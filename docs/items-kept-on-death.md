@@ -158,11 +158,12 @@ There are no captures of either staff, so these come from the cache's names:
 
 ## Input while dying
 
-Recordings: what a player clicks on the tick after their hitpoints reach 0 is still answered; from the next tick until the respawn nothing is. Prayer clicks and the run orb are kept, and act on the tick after the respawn in the order they were made (227/00086 ticks 26128 to 26135; the run orb, 237/04095 ticks 51 to 59). The other clicks made meanwhile are not answered later either.
+Recordings: what a player clicks on the tick their hitpoints reach 0 is still answered (rsprox 237/01148, 237/01161, 237/01168); from the next tick until the respawn nothing is (237/01141, 237/01150, 237/01168). Prayer clicks are kept, and act on the tick after the respawn in the order they were made (227/00086 ticks 26128 to 26135). The other clicks made meanwhile are not answered later either.
 
-- `Player.isInputHeldByDeath` says when: from the second turn after the killing blow for as long as the death runs, 10 ticks at most. A death that content prevents holds nothing.
-- `ClientConnection.dispatch` is the one place that asks it. Connection upkeep, logging out, chat, examining, closing a window, the settings and the side tabs go on working. Ours: the settings and the side tabs, which the client changes by itself.
-- What the client already changed for a click that is not answered is sent back: a dragged item, the attack style, auto retaliate, the special attack bar.
+- `Player.isInputHeldByDeath` says when: from the tick after the killing blow for as long as the death runs, 10 ticks at most. A death that content prevents holds nothing.
+- `ClientConnection.dispatch` is the one place that asks it. Connection upkeep, logging out, chat, examining and closing a window go on working. Ours: so do the side tabs, the music tab and the settings tab's own choices (volume, layout, attack options, Accept Aid, skull prevention), but not its buttons that open a window (All Settings, House Options, the bond pouch).
+- What the client already changed for a click that is not answered is sent back: a dragged item, the run orb, the attack style, auto retaliate, the special attack bar.
+- **Not known:** what live does with a run orb click made while dying. In 237/04095 run comes on eight ticks after one, and in 241/911426 it comes on after a respawn with no click at all.
 - Ours: the quick-prayer orb is kept as the prayers are. A bot's clicks follow the same rule.
 
 ## Not covered

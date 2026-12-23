@@ -28,6 +28,7 @@ import { CachePipeline } from "../game/cache/CachePipeline";
 import { ContentApi } from "./http/ContentApi";
 import { GatewayTarget } from "./http/GatewayTarget";
 import { CacheDefinitions } from "../game/cache/CacheDefinitions";
+import { SIDE_TAB_STONE_CHILDREN } from "./protocol/SideTabStones";
 import {
   CREATION_MENU_GROUP_ID,
   CREATION_MENU_FIRST_ITEM_COMPONENT,
@@ -420,9 +421,17 @@ const DYING_PACKETS = new Set([
   "private_message", "chat_filter", "report_abuse", "examine_npc", "examine_object", "interface_close", "widget",
 ]);
 
-/** Side tabs and settings, whose clicks the client has already acted on itself: Ours, they work while dying as always. */
-const DYING_INTERFACES = ["settings_side", "settings", "music", "toplevel", "toplevel_osrs_stretch", "toplevel_pre_eoc", "toplevel_osm"];
-let dyingInterfaceIds: Set<number> | undefined;
+/**
+ * Ours, they work while dying as always: the side tabs, the music tab, and the settings tab's own choices, which touch
+ * nothing but the player's preferences. The settings tab's buttons that open a window (All Settings, House Options, the
+ * bond pouch) are not among them.
+ */
+const DYING_SETTINGS = [
+  "skull_prevention", "acceptaid", "attack_priority_player_buttons", "attack_priority_npc_buttons", "display_dynamic_setting_1_buttons",
+  ...["master", "music", "sound", "areasounds"].map((volume) => `${volume}_slider_bobble`),
+  "master_icon", "music_icon", "sound_icon", "areasound_icon",
+];
+let dyingButtons: Set<number> | undefined;
 
 /** The run toggle, the attack style and auto retaliate: varps a click changes in the client before the server hears of it. */
 const VARP_RUN = 173, VARP_ATTACK_STYLE = 43, VARP_AUTO_RETALIATE = 172, VARP_SPECIAL_ATTACK = 301;
@@ -866,8 +875,8 @@ export class ClientConnection {
   }
 
   /**
-   * Prayer and run clicks made while dying, which act on the tick after the respawn, in the order they were made (rsprox:
-   * prayers 227/00086 ticks 26128-26135, the run orb 237/04095 ticks 51-59).
+   * Prayer clicks made while dying, which act on the tick after the respawn, in the order they were made (rsprox
+   * 227/00086 ticks 26128-26135).
    */
   private clicksForRespawn: ClientMessages = [];
   /** The first turn after the death that `clicksForRespawn` waited for. */
@@ -879,22 +888,27 @@ export class ClientConnection {
       return packet.varpId !== VARP_RUN && packet.varpId !== VARP_ATTACK_STYLE && packet.varpId !== VARP_AUTO_RETALIATE;
     }
     if (packet.type !== "widget_action" && packet.type !== "widget_drag" && packet.type !== "local_trigger") return false;
-    dyingInterfaceIds ??= new Set(DYING_INTERFACES.map((name) => CacheDefinitions.getInterfaceId(name))
-      .filter((id): id is number => id !== null));
-    return dyingInterfaceIds.has((packet.type === "widget_drag" ? packet.sourceWidgetId : packet.widgetId) >>> 16);
+    dyingButtons ??= new Set([
+      ...DYING_SETTINGS.map((name) => CacheDefinitions.getComponentId(`settings_side:${name}`)).filter((id): id is number => id !== null),
+      ...Object.entries(SIDE_TAB_STONE_CHILDREN).flatMap(([root, stones]) => stones.map((stone) => (Number(root) << 16) | stone)),
+    ]);
+    const widgetId = packet.type === "widget_drag" ? packet.sourceWidgetId : packet.widgetId;
+    return dyingButtons.has(widgetId) || widgetId >>> 16 === CacheDefinitions.getInterfaceId("music");
   }
 
   /** A click made while dying: kept for the respawn, or dropped with what the client changed by itself sent back. */
   private holdForRespawn(player: Player, packet: ClientMessages[number]): void {
     const prayer = packet.type === "widget_action" && (QuickPrayers.isToggleClick(packet.groupId, packet.childId, packet.buttonNum ?? 0) ||
       (packet.groupId === PRAYER_BOOK_GROUP_ID && PrayerHandler.prayerIdForChild(packet.childId, player) !== null));
-    if (prayer || (packet.type === "varp_transmit" && packet.varpId === VARP_RUN)) {
+    if (prayer) {
       if (this.clicksForRespawn.length < NetworkConstants.PACKET_QUEUE_LIMIT) this.clicksForRespawn.push(packet);
       return;
     }
     const sender = player.getPacketSender();
     if (packet.type === "inventory_move" || packet.type === "widget_drag") {
       player.getInventory().refreshItems();
+    } else if (packet.type === "varp_transmit" && packet.varpId === VARP_RUN) {
+      sender.sendRunStatus();
     } else if (packet.type === "varp_transmit") {
       sender.sendConfig(packet.varpId, sender.getVarp(packet.varpId));
     } else if (packet.type === "widget_action" && (packet.groupId === COMBAT_INTERFACE || isSpecialAttackOrb(packet.widgetId))) {

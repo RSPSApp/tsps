@@ -1,0 +1,7 @@
+{
+  "item": "Quests/The Tourist Trap",
+  "note": "2026-12-23, branch fix/tourist-trap: a dropped, smuggled or teleported Ana no longer ends the quest (the guards take her back to the mine, by the transcript), both mine carts carry the player at every stage, and the lift and winch follow the transcript. Al Shabim gives the six bronze darts and replaces a lost pineapple, the male slave talks before he trades, only the cave guards want the pineapple, the mine door doesn't start the quest and Irena's key arrives with a full pack. Verified by server/tests/tourist-trap-escape.test.cjs and a full run on the agent MCP. The cart jump's failure chance is unpublished and left out. Task statuses unchanged.",
+  "implementedIn": [
+    "server/tests/tourist-trap-escape.test.cjs"
+  ]
+}

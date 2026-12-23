@@ -1,4 +1,5 @@
 const { createCamp } = require("../touristtrap/Camp.TouristTrap");
+const { createAna } = require("../touristtrap/Ana.TouristTrap");
 const ObstacleRunner = require("../../skills/agility/ObstacleRunner.Agility");
 /**
  * The Tourist Trap (members).
@@ -52,7 +53,7 @@ module.exports = function registerTouristTrapQuest(api) {
   const { Skill, Location, Equipment, ItemIdentifiers, NpcIdentifiers, ObjectIdentifiers, DialogueChainBuilder, ItemStatementDialogue } = api.core;
   const CAPTAIN_KEY_LINE = "The mercenary captain drops a metal key on the floor. You quickly grab the key and add it to your inventory.";
   const CAPTAIN_KEY_BOX = "The mercenary captain drops a metal key on the floor.<br>You quickly grab the key and add it to your inventory.";
-  const { registerQuest, refreshQuestList, startTranscript } = require("../QuestRuntime");
+  const { registerQuest, refreshQuestList, startTranscript, giveReward } = require("../QuestRuntime");
 
   const IRENA_NPC_IDS = new Set([
     NpcIdentifiers.IRENA,
@@ -155,6 +156,7 @@ module.exports = function registerTouristTrapQuest(api) {
   const TENTI_PINEAPPLE_ITEM_ID = ItemIdentifiers.TENTI_PINEAPPLE;
   const BRONZE_BAR_ITEM_ID = ItemIdentifiers.BRONZE_BAR;
   const FEATHER_ITEM_ID = ItemIdentifiers.FEATHER;
+  const BRONZE_DART_ITEM_ID = ItemIdentifiers.BRONZE_DART;
   const HAMMER_ITEM_ID = ItemIdentifiers.HAMMER;
   const COINS_ITEM_ID = ItemIdentifiers.COINS;
   // Wiki (The Tourist Trap, Prototype dart tip): one bronze bar.
@@ -169,7 +171,6 @@ module.exports = function registerTouristTrapQuest(api) {
   const MINE_DOOR_IDS = new Set([2675, 2676, 2690, 2691]);
   const MINE_CAVE_IDS = new Set([ObjectIdentifiers.MINE_CAVE, ObjectIdentifiers.MINE_CAVE_2]);
   const MINE_CAVE_DIVIDER_X = 3282;
-  const MINE_CART_OBJECT_IDS = new Set([2684]);
   const BOOKCASE_OBJECT_ID = 2678;
   const CHEST_OBJECT_ID = 2677;
   const ANVIL_OBJECT_ID = 2672;
@@ -211,8 +212,6 @@ module.exports = function registerTouristTrapQuest(api) {
    * varbit 2809.
    */
   const CAMP_CART_OBJECT_IDS = new Set([2682, 18958, 18959]);
-  const WINCH_BUCKET_OBJECT_ID = 18951;
-  const WINCH_OBJECT_ID = 18888;
 
   const MINE_SURFACE_TILE = { x: 3301, y: 3036, z: 0 };
   /**
@@ -223,9 +222,6 @@ module.exports = function registerTouristTrapQuest(api) {
   // Both cave IDs appear on both sides of the divider. The landings are from capture 1003211.
   const WEST_CAVE_LANDING = { x: 3278, y: 9415, z: 0 };
   const EAST_CAVE_LANDING = { x: 3286, y: 9415, z: 0 };
-  const EAST_MINE_TILE = { x: 3318, y: 9430, z: 0 };
-  const WEST_MINE_CART_TILE = { x: 3303, y: 9417, z: 0 };
-  const CAMP_WINCH_TILE = { x: 3279, y: 3018, z: 0 };
   const SHANTAY_PASS_TILE = { x: 3304, y: 3112, z: 0 };
 
   const START_HOOK = "quest:the-tourist-trap:start";
@@ -235,6 +231,9 @@ module.exports = function registerTouristTrapQuest(api) {
   const COMPLETE_ACTION_ID = "ByiIGp";
   /** Al Shabim gives the Bedabin copy of the gate key. */
   const SHABIM_KEY_MESSAGE_ID = "pdpFAf";
+  /** Al Shabim's six bronze darts, for the prototype. */
+  const SHABIM_DARTS_MESSAGE_ID = "2qLjHp";
+  const DARTS_REWARD = 6;
   /** Al Shabim hands over the Tenti pineapple after the prototype dart. */
   const SHABIM_PINEAPPLE_MESSAGE_ID = "jnIM0w";
   /** Al Shabim replaces a lost Bedabin key. */
@@ -308,7 +307,7 @@ module.exports = function registerTouristTrapQuest(api) {
     setVarbit(sender, VARBIT_ANA_STATE, stage >= STAGE_ANA_IN_BARREL ? 1 : 0);
     setVarbit(sender, VARBIT_IRENA_STATE, stage >= STAGE_RETURNED ? 1 : 0);
     setVarbit(sender, VARBIT_ANA_WINCH_BARREL,
-      stage >= STAGE_ANA_SURFACE && stage < STAGE_ANA_ON_CAMP_CART && !anaInBarrel ? 1 : 0);
+      stage >= STAGE_ANA_SURFACE && stage < STAGE_ANA_ON_CAMP_CART && !anaInBarrel && !ana.onLift(player) ? 1 : 0);
     setVarbit(sender, VARBIT_CART_ANA,
       stage >= STAGE_RETURNED ? 2 : stage >= STAGE_ANA_ON_CAMP_CART ? 1 : 0);
   }
@@ -318,7 +317,9 @@ module.exports = function registerTouristTrapQuest(api) {
     sender.sendVarbit(varbitId, value);
   }
 
+  /** Only Irena starts the quest: whatever else a stranger does in the camp leaves it unstarted. */
   function advance(player, stage) {
+    if (stageOf(player) === 0 && stage !== STAGE_STARTED) return false;
     player.setAttribute(STAGE_VERSION_ATTRIBUTE, STAGE_VERSION);
     const changed = stageOf(player) < stage;
     if (changed) quest.setStage(player, stage);
@@ -409,15 +410,12 @@ module.exports = function registerTouristTrapQuest(api) {
 
   function handleChoice({ player, npcId, option }) {
     const text = String(option ?? "").trim().toLowerCase();
-    if (MALE_SLAVE_NPC_IDS.has(npcId) && text === "yes, i'll trade.") {
-      tradeForSlaveClothes(player);
-      return;
-    }
     if (npcId === AL_SHABIM_NPC_ID) {
       if (text !== "i am looking for a pineapple.") return;
       if (stageOf(player) < STAGE_HAS_PINEAPPLE || stageOf(player) >= STAGE_IN_DEEP_MINE) return;
-      if (held(player, TENTI_PINEAPPLE_ITEM_ID)) return;
-      giveItem(player, TENTI_PINEAPPLE_ITEM_ID);
+      if (ownsPineapple(player)) return;
+      // Transcript: "Drops to ground with full inventory".
+      giveReward(player, TENTI_PINEAPPLE_ITEM_ID);
       return;
     }
     if (!IRENA_NPC_IDS.has(npcId) || stageOf(player) < STAGE_RETURNED) return;
@@ -430,8 +428,11 @@ module.exports = function registerTouristTrapQuest(api) {
     player.sendMessage(`You gain ${QUEST_XP.toLocaleString("en-US")} ${String(option).replace(/\.$/, "")} experience.`);
   }
 
+  /** Transcript: a pineapple "in bank or inventory" is not replaced. */
+  const ownsPineapple = (player) => api.core.Bank.owns(player, TENTI_PINEAPPLE_ITEM_ID);
+
   /** Al Shabim's task, the plans and the prototype dart. */
-  function selectVariant({ npcId, player }) {
+  function selectVariant({ npcId, player, npc }) {
     const stage = stageOf(player);
     if (IRENA_NPC_IDS.has(npcId)) {
       if (stage === 0) return "starting-off";
@@ -463,7 +464,7 @@ module.exports = function registerTouristTrapQuest(api) {
       if (player.getAttribute(SLAVE_TRADE_OFFERED_ATTRIBUTE)) return "inside-the-camp-talking-to-the-male-slave-after-he-offers-to-trade";
       return "inside-the-camp-talking-to-male-slave-by-the-mine-door-entrance";
     }
-    if (MINE_GUARD_NPC_IDS.has(npcId)) {
+    if (isCaveGuard(npc)) {
       if (stage >= STAGE_GUARD_DISTRACTED) {
         return "the-quest-for-tenti-s-talking-to-the-guard-in-the-cave-after-giving-him-the-tenti-pineapple";
       }
@@ -473,16 +474,17 @@ module.exports = function registerTouristTrapQuest(api) {
       return "getting-a-tenti-pineapple-talking-to-the-guard-by-the-cave-opening";
     }
     if (npcId === AL_SHABIM_NPC_ID) {
+      // First: the player keeps the technical plans, which must not hide the pineapple they came back for.
+      if (stage >= STAGE_HAS_PINEAPPLE && stage < STAGE_IN_DEEP_MINE) {
+        return ownsPineapple(player)
+          ? "the-quest-for-tenti-s-talking-to-al-shabim-with-the-pineapple-in-bank-or-inventory"
+          : "the-quest-for-tenti-s-talking-to-al-shabim-after-losing-the-pineapple";
+      }
       if (held(player, PROTOTYPE_DART_ITEM_ID)) {
         return "the-quest-for-tenti-s-talking-to-al-shabim-while-holding-the-prototype-dart";
       }
       if (held(player, TECHNICAL_PLANS_ITEM_ID)) {
         return "the-quest-for-tenti-s-talking-to-al-shabim-while-holding-the-technical-plans";
-      }
-      if (stage >= STAGE_HAS_PINEAPPLE && stage < STAGE_IN_DEEP_MINE) {
-        return held(player, TENTI_PINEAPPLE_ITEM_ID)
-          ? "the-quest-for-tenti-s-talking-to-al-shabim-with-the-pineapple-in-bank-or-inventory"
-          : "the-quest-for-tenti-s-talking-to-al-shabim-after-losing-the-pineapple";
       }
       if (stage >= STAGE_SHABIM_TASK && !held(player, BEDABIN_KEY_ITEM_ID) && stage < STAGE_HAS_PLANS) {
         return "the-quest-for-tenti-s-after-losing-the-bedabin-key";
@@ -545,7 +547,9 @@ module.exports = function registerTouristTrapQuest(api) {
     if (value.includes("player is holding ana in a barrel")) return has(ANA_IN_A_BARREL_ITEM_ID);
     if (value.includes("already has a barrel")) return has(ANA_IN_A_BARREL_ITEM_ID);
     if (value.includes("has no inventory space")) return player.getInventory().isFull();
-    if (value.includes("missing the desert robe, desert shirt, and desert boots")) return !hasDesertClothes(player);
+    if (value.includes("missing the desert robe, desert shirt, and desert boots")) {
+      return ![DESERT_ROBE_ITEM_ID, DESERT_SHIRT_ITEM_ID, DESERT_BOOTS_ITEM_ID].some((itemId) => has(itemId));
+    }
     if (value.includes("missing the desert robe and desert shirt")) {
       return !has(DESERT_ROBE_ITEM_ID) && !has(DESERT_SHIRT_ITEM_ID);
     }
@@ -607,8 +611,9 @@ module.exports = function registerTouristTrapQuest(api) {
     }
     if (stepId === GIVE_KEY_MESSAGE_ID) {
       if (!IRENA_NPC_IDS.has(npcId)) return;
-      if (held(player, WROUGHT_IRON_KEY_ITEM_ID)) return;
-      giveItem(player, WROUGHT_IRON_KEY_ITEM_ID);
+      // Ana is out of the barrel and off, which leaves her slot for the key.
+      player.getInventory().deleteNumber(ANA_IN_A_BARREL_ITEM_ID, 1);
+      if (!held(player, WROUGHT_IRON_KEY_ITEM_ID)) giveReward(player, WROUGHT_IRON_KEY_ITEM_ID);
       return;
     }
     if (stepId === SHABIM_KEY_MESSAGE_ID) {
@@ -625,14 +630,18 @@ module.exports = function registerTouristTrapQuest(api) {
       if (!held(player, BEDABIN_KEY_ITEM_ID)) giveItem(player, BEDABIN_KEY_ITEM_ID);
       return;
     }
-    if (stepId === SHABIM_PINEAPPLE_MESSAGE_ID) {
-      if (npcId !== AL_SHABIM_NPC_ID) return;
-      if (stageOf(player) >= STAGE_HAS_PINEAPPLE || held(player, TENTI_PINEAPPLE_ITEM_ID)) return;
-      if (!giveItem(player, TENTI_PINEAPPLE_ITEM_ID)) return;
-      // Quest Helper still needs the technical plans for the anvil, so only the
-      // prototype dart changes hands.
+    if (stepId === SHABIM_DARTS_MESSAGE_ID) {
+      if (npcId !== AL_SHABIM_NPC_ID || stageOf(player) >= STAGE_HAS_PINEAPPLE || !held(player, PROTOTYPE_DART_ITEM_ID)) return;
+      // Quest Helper still needs the technical plans for the anvil, so only the prototype dart changes hands. The stage
+      // moves with it: walking off now leaves the pineapple to ask for, not a second set of darts.
       player.getInventory().deleteNumber(PROTOTYPE_DART_ITEM_ID, 1);
+      giveReward(player, BRONZE_DART_ITEM_ID, DARTS_REWARD);
       advance(player, STAGE_HAS_PINEAPPLE);
+      return;
+    }
+    if (stepId === SHABIM_PINEAPPLE_MESSAGE_ID) {
+      if (npcId !== AL_SHABIM_NPC_ID || stageOf(player) !== STAGE_HAS_PINEAPPLE || ownsPineapple(player)) return;
+      giveReward(player, TENTI_PINEAPPLE_ITEM_ID);
       return;
     }
     if (stepId === ESCAPING_SLAVE_TURNED_BACK_MESSAGE_ID) {
@@ -672,13 +681,14 @@ module.exports = function registerTouristTrapQuest(api) {
       return;
     }
     if (stepId === CART_ANA_PICKUP_MESSAGE_ID) {
-      if (npcId !== NpcIdentifiers.ANA || stageOf(player) !== STAGE_ANA_SENT_UP
+      if (npcId !== NpcIdentifiers.ANA || !sentUpTrack(player)
         || held(player, ANA_IN_A_BARREL_ITEM_ID) || player.getAttribute(CART_ANA_RETRIEVED_ATTRIBUTE)
         || !giveItem(player, ANA_IN_A_BARREL_ITEM_ID)) {
         event.handled = true;
         return;
       }
       player.setAttribute(CART_ANA_RETRIEVED_ATTRIBUTE, true);
+      advance(player, STAGE_ANA_SENT_UP);
       return;
     }
     if (stepId === FEATHERS_ATTACHED_MESSAGE_ID) {
@@ -769,11 +779,13 @@ module.exports = function registerTouristTrapQuest(api) {
       return;
     }
     if (objectId === 2690 || objectId === 2691) {
+      if (ana.stopsAtMineDoor(player)) return;
       player.sendMessage("You return to the surface.");
       moveTo(player, MINE_SURFACE_TILE);
       return;
     }
-    if (stageOf(player) < STAGE_ENTERED_CAMP) advance(player, STAGE_ENTERED_CAMP);
+    // The clothes may have been traded for before Irena asked for help.
+    advance(player, STAGE_SLAVE_CLOTHES);
     player.sendMessage("The doors open with some effort!");
     moveTo(player, MINE1_TILE);
   }
@@ -781,10 +793,12 @@ module.exports = function registerTouristTrapQuest(api) {
   function enterDeepMine(event) {
     const { player, objectId } = event;
     if (!MINE_CAVE_IDS.has(objectId)) return false;
-    if (stageOf(player) < STAGE_GUARD_DISTRACTED) return;
+    const leaving = player.getLocation().getX() > MINE_CAVE_DIVIDER_X;
+    // The guard minds who goes in, not a prisoner let out on the far side coming back.
+    if (!leaving && stageOf(player) < STAGE_GUARD_DISTRACTED) return;
     event.handled = true;
     player.sendMessage("You walk into the darkness of the cavern...");
-    if (player.getLocation().getX() > MINE_CAVE_DIVIDER_X) {
+    if (leaving) {
       moveTo(player, WEST_CAVE_LANDING);
       return;
     }
@@ -845,6 +859,12 @@ module.exports = function registerTouristTrapQuest(api) {
   function isCheckpointGuard(npc) {
     return npc?.isNpc?.() === true && MINE_GUARD_NPC_IDS.has(npc.getId())
       && Location.isSameTile(npc.getSpawnPosition(), CHECKPOINT_GUARD_TILE);
+  }
+  /** The two guards on the near side of the cave, "the guard by the cave opening"; the others have nothing to do with the pineapple. */
+  const CAVE_GUARD_TILES = [CHECKPOINT_GUARD_TILE, { x: 3279, y: 9414, z: 0 }];
+  function isCaveGuard(npc) {
+    return npc?.isNpc?.() === true && MINE_GUARD_NPC_IDS.has(npc.getId())
+      && CAVE_GUARD_TILES.some((tile) => Location.isSameTile(npc.getSpawnPosition(), tile));
   }
   function configureQuestActor(npc) {
     if (!npc?.isNpc?.()) return;
@@ -1004,11 +1024,14 @@ module.exports = function registerTouristTrapQuest(api) {
     event.player.sendMessage("This looks like a mining barrel.");
   }
 
+  /** Down the track, ridden after or not (older saves were put beside the barrel at once). */
+  const sentUpTrack = (player) => stageOf(player) === STAGE_ANA_ON_CART || stageOf(player) === STAGE_ANA_SENT_UP;
+
   function searchBarrel(event) {
     const { player, objectId } = event;
     if (objectId === CART_ANA_BARREL_OBJECT_ID
       && Location.isSameTile(event.object?.getLocation?.(), CART_ANA_BARREL_LOCATION)
-      && stageOf(player) === STAGE_ANA_SENT_UP) {
+      && sentUpTrack(player)) {
       event.handled = true;
       if (held(player, ANA_IN_A_BARREL_ITEM_ID) || player.getAttribute(CART_ANA_RETRIEVED_ATTRIBUTE)) {
         player.sendMessage("The barrel is empty.");
@@ -1025,7 +1048,7 @@ module.exports = function registerTouristTrapQuest(api) {
         player.sendMessage("This looks like an interesting mining barrel.");
         return;
       }
-      if (held(player, ANA_IN_A_BARREL_ITEM_ID)) {
+      if (held(player, ANA_IN_A_BARREL_ITEM_ID) || ana.onLift(player)) {
         player.sendMessage("The barrel is empty.");
         return;
       }
@@ -1045,50 +1068,6 @@ module.exports = function registerTouristTrapQuest(api) {
       player.sendMessage("You take the barrel, it's not that heavy, just awkward.");
       advance(player, STAGE_HAS_BARREL);
     }
-  }
-
-  function searchMineCart(event) {
-    const { player, objectId } = event;
-    if (!MINE_CART_OBJECT_IDS.has(objectId)) return false;
-    event.handled = true;
-    const stage = stageOf(player);
-    if (stage === STAGE_HAS_BARREL) {
-      player.sendMessage("You squeeze yourself into the cart.");
-      advance(player, STAGE_EAST_MINE);
-      moveTo(player, EAST_MINE_TILE);
-      return;
-    }
-    if (stage === STAGE_ANA_ON_CART) {
-      player.sendMessage("The cart returns to the barrel loading room.");
-      advance(player, STAGE_ANA_SENT_UP);
-      moveTo(player, WEST_MINE_CART_TILE);
-    }
-  }
-
-  function useWinchBucket(event) {
-    const { player, objectId } = event;
-    if (objectId !== WINCH_BUCKET_OBJECT_ID) return false;
-    if (stageOf(player) < STAGE_ANA_SENT_UP) return;
-    event.handled = true;
-    if (held(player, ANA_IN_A_BARREL_ITEM_ID)) {
-      const inventory = player.getInventory();
-      const before = inventory.getAmount(ANA_IN_A_BARREL_ITEM_ID);
-      inventory.deleteNumber(ANA_IN_A_BARREL_ITEM_ID, 1);
-      if (inventory.getAmount(ANA_IN_A_BARREL_ITEM_ID) !== before - 1) return;
-      player.setAttribute(CART_ANA_RETRIEVED_ATTRIBUTE, true);
-    }
-    player.sendMessage("You place Ana in the winch bucket and send her to the surface.");
-    advance(player, STAGE_ANA_SENT_UP);
-  }
-
-  function operateWinch(event) {
-    const { player, objectId } = event;
-    if (objectId !== WINCH_OBJECT_ID) return false;
-    if (stageOf(player) < STAGE_ANA_SENT_UP) return;
-    event.handled = true;
-    player.sendMessage("You operate the winch and haul the barrel containing Ana onto the side.");
-    advance(player, STAGE_ANA_SURFACE);
-    moveTo(player, CAMP_WINCH_TILE);
   }
 
   function searchWoodenCart(event) {
@@ -1129,7 +1108,7 @@ module.exports = function registerTouristTrapQuest(api) {
       advance(player, STAGE_ANA_IN_BARREL);
       return;
     }
-    if (itemId === TENTI_PINEAPPLE_ITEM_ID && MINE_GUARD_NPC_IDS.has(npcId)
+    if (itemId === TENTI_PINEAPPLE_ITEM_ID && isCaveGuard(event.npc)
       && stageOf(player) >= STAGE_HAS_PINEAPPLE && held(player, TENTI_PINEAPPLE_ITEM_ID)) {
       event.handled = true;
       startTranscript(api, player, npcId, "The Tourist Trap", stageOf(player) >= STAGE_GUARD_DISTRACTED
@@ -1153,19 +1132,6 @@ module.exports = function registerTouristTrapQuest(api) {
       player.sendMessage("You place Ana in the barrel carefully on the cart.");
       advance(player, STAGE_ANA_ON_CAMP_CART);
       return;
-    }
-    if (itemId === ANA_IN_A_BARREL_ITEM_ID && MINE_CART_OBJECT_IDS.has(objectId)
-      && stageOf(player) >= STAGE_EAST_MINE && stageOf(player) < STAGE_ANA_ON_CART) {
-      event.handled = true;
-      const inventory = player.getInventory();
-      const before = inventory.getAmount(ANA_IN_A_BARREL_ITEM_ID);
-      if (before < 1) return;
-      inventory.deleteNumber(ANA_IN_A_BARREL_ITEM_ID, 1);
-      if (inventory.getAmount(ANA_IN_A_BARREL_ITEM_ID) !== before - 1) return;
-      player.setAttribute(CART_ANA_RETRIEVED_ATTRIBUTE, false);
-      player.sendMessage("You place Ana in the barrel into the mine cart.");
-      advance(player, STAGE_ANA_ON_CART);
-      moveTo(player, WEST_MINE_CART_TILE);
     }
   }
 
@@ -1218,6 +1184,7 @@ module.exports = function registerTouristTrapQuest(api) {
 
   function handleLogin({ player }) {
     migrateLegacyStage(player);
+    ana.settle(player);
     applyVarbits(player);
     refreshQuestList(player);
   }
@@ -1237,7 +1204,18 @@ module.exports = function registerTouristTrapQuest(api) {
     buildJournal,
   });
 
+  const ana = createAna(api, {
+    startTranscript, stageOf, advance, applyVarbits,
+    setStage: (player, stage) => quest.setStage(player, stage),
+    retrievedAttribute: CART_ANA_RETRIEVED_ATTRIBUTE,
+    stages: {
+      IN_DEEP_MINE: STAGE_IN_DEEP_MINE, EAST_MINE: STAGE_EAST_MINE, ANA_IN_BARREL: STAGE_ANA_IN_BARREL,
+      ANA_ON_CART: STAGE_ANA_ON_CART, ANA_SENT_UP: STAGE_ANA_SENT_UP, ANA_SURFACE: STAGE_ANA_SURFACE,
+      RETURNED: STAGE_RETURNED, COMPLETE: STAGE_COMPLETE,
+    },
+  });
   const camp = createCamp(api, {
+    ana,
     startTranscript, wearingSlaveClothes,
     isComplete: (player) => quest.isComplete(player),
     isSiadDistracted: (player) => player.getAttribute(DISTRACTED_SIAD_ATTRIBUTE) === true || quest.isComplete(player),
@@ -1256,6 +1234,7 @@ module.exports = function registerTouristTrapQuest(api) {
   api.persistAttribute(ESCAPING_SLAVE_ATTRIBUTE, false);
 
   camp.attach();
+  ana.attach();
   ObstacleRunner.init(api);
   api.registerArea(new QuestActorsArea());
   api.onServerStartup(configureQuestActors);
@@ -1280,9 +1259,6 @@ module.exports = function registerTouristTrapQuest(api) {
   api.onObjectInteraction("Chest", { Open: openChest });
   api.onObjectInteraction("An experimental anvil", { Use: useAnvil });
   api.onObjectInteraction("Barrel", { Search: searchBarrel, "Look-in": lookBarrel, "Look in": lookBarrel });
-  api.onObjectInteraction("Mine Cart", { Search: searchMineCart });
-  api.onObjectInteraction("Winch bucket", { Use: useWinchBucket });
-  api.onObjectInteraction("Winch", { Operate: operateWinch });
   api.onObjectInteraction("Wooden cart", { Search: searchWoodenCart });
   api.onItemOnNpc(handleItemOnNpc);
   api.onItemOnObject(handleItemOnObject);

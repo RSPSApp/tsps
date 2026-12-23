@@ -195,6 +195,7 @@ test("The Tourist Trap: and back out by the door it came through", async (t) => 
 
 test("The Tourist Trap: from stage 23 the cave returns to where the door and the winch can be reached", async (t) => {
   const f = actor(t, 3284, 9414, 23);
+  f.p.setAttribute("the-tourist-trap:ana-on-lift", true);
   const stage = () => quest().getStage(f.p);
   const back = await send(f, click(2699, 3283, 9414), () => f.p.getLocation().getX() < 3283);
   assert.ok(back, `the cave lets the player back: ${at(f)} ${f.messages}`);

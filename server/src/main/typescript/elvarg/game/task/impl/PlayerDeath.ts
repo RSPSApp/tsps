@@ -31,7 +31,7 @@ export class PlayerDeathTask extends Task {
     /** Everyone whose damage counted when the player died. */
     private readonly damagers: Player[];
     /**
-     * A death is judged by where it began: the five ticks it takes may see an activity end and let the player go, or one
+     * A death is judged by where it began: the seven ticks it takes may see an activity end and let the player go, or one
      * begin and take them along. So the area, whether items are lost and whom it is dangerous to are settled here.
      */
     private readonly area: Area | null;
@@ -39,6 +39,14 @@ export class PlayerDeathTask extends Task {
     private readonly dangerous: boolean;
     private readonly groupDangerous: boolean;
     private itemsToKeep: Item[] = [];
+    /**
+     * Ticks a death waits, after the task's first, before animation 836: live plays it three ticks after 0 hitpoints shows.
+     * rsprox: 181 of 183 deaths on ordinary worlds, and every Deadman, Last Man Standing, PvP world
+     * and revision 237-238 Leagues death, play 836 three ticks after 0 hitpoints shows and respawn seven after it.
+     * A death a plugin settles as quick (onPlayerBeforeDeath `delay: 0`) skips them: the Wintertodt's cold overcoming a
+     * player does it in 1 and 5 (rec 732 and 900044, the only two).
+     */
+    public static readonly DEATH_DELAY_TICKS = 2;
     // rsprox 426, 1084, 1085 and 2508: respawn four ticks after animation 836 starts.
     private ticks = 4;
     /** The death hooks (`onPlayerDeath`) have run, and the respawn they or the default made is done. */
@@ -50,8 +58,10 @@ export class PlayerDeathTask extends Task {
     private message: string;
 
 
-    constructor(player: Player, announce = true, message: string = PlayerDeathTask.DEATH_MESSAGE) {
+    constructor(player: Player, announce = true, message: string = PlayerDeathTask.DEATH_MESSAGE,
+        delay = 0) {
         super(1, false);
+        this.ticks += Math.max(0, Math.floor(delay) || 0);
         this.player = player;
         this.announce = announce;
         this.message = message;

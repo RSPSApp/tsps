@@ -87,6 +87,8 @@ module.exports = function registerEyesOfGlouphrieQuest(api) {
   const STAGE_SPIES_DEFEATED = 11;
   const STAGE_COMPLETE = 12;
 
+  const COMPLETION_JINGLE = 152; // "quest complete 1"
+
   const CONSTRUCTION_REQUIREMENT = 5;
   const MAGIC_REQUIREMENT = 46;
 
@@ -720,6 +722,11 @@ module.exports = function registerEyesOfGlouphrieQuest(api) {
       event.box = { items: [CRYSTAL_SAW_SEED_ITEM_ID] };
       return;
     }
+    if (stepId === "jg4V_v") { // the King's seed, shown before it is given: the scroll's tick hands it over
+      event.handled = true;
+      event.box = { items: [CRYSTAL_SAW_SEED_ITEM_ID] };
+      return;
+    }
     if (stepId === "eSgfmS") { // final "Congratulations" message from King Narnode
       event.handled = true;
       event.end = true;
@@ -1314,12 +1321,17 @@ module.exports = function registerEyesOfGlouphrieQuest(api) {
     questPoints: 2,
     xpRewards: [
       { skillId: Skill.MAGIC.getIndex(), amount: 12000, label: "Magic" },
-      { skillId: Skill.WOODCUTTING.getIndex(), amount: 2500, label: "Woodcutting" },
       { skillId: Skill.RUNECRAFTING.getIndex(), amount: 6000, label: "Runecraft" },
+      { skillId: Skill.WOODCUTTING.getIndex(), amount: 2500, label: "Woodcutting" },
       { skillId: Skill.CONSTRUCTION.getIndex(), amount: 250, label: "Construction" },
     ],
     rewardItemId: CRYSTAL_SAW_SEED_ITEM_ID,
-    rewardItemLabel: "Crystal saw seed",
+    rewardItemLabel: "A Crystal Seed",
+    // The scroll as four public rsprox.com recordings show it (docs/quests/eyes-of-glouphrie-scroll.md).
+    scrollItemId: ItemIdentifiers.INDIGO_PENTAGON, // 9620
+    scrollItemZoom: 400,
+    scrollItemPosition: [78, 128],
+    completionJingleId: COMPLETION_JINGLE,
     buildJournal,
     onReward: grantReward,
   });

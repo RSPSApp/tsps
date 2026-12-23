@@ -258,7 +258,8 @@
     "visitedVarbit": 15065
   },
   "killFade": {
-    "about": "A kill in the Shadow Realm: script 1833 fades out with sound 3963, and a tick later the player is back in the material realm as it fades in (rsprox 3281 2759-2760, 1703 16251-16252).",
+    "about": "A kill in the Shadow Realm: script 1833 fades out with sound 3963, and a tick later the player is back in the material realm as it fades in. The fade comes beforeCount ticks before the kill count and the loot (rsprox 3281 2759-2761 and 5849-5851, 3299 15985-15987); in Desert Treasure II it comes with the count (1703 16251-16252).",
+    "beforeCount": 2,
     "script": 1833,
     "cycles": 20,
     "sound": 3963

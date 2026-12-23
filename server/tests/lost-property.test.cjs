@@ -334,3 +334,25 @@ test("every row sits on an enum 767 entry, every entry has a row, and no shop is
   assert.ok(!shops.some((shop) => shop.name === "Lost Property shop"));
   assert.ok(!shops.some((shop) => (shop.npcInteractions ?? []).some((b) => b.npcIds.includes(core.NpcIdentifiers.PERDU))));
 });
+
+test("a bank placeholder is not the item: it is sold back then, not while carried or banked", () => {
+  state.logged.add(I.THREAD_OF_ELIDINIS);
+  state.quests.add("Ghosts Ahoy");
+  for (const [index, item] of [[50, I.THREAD_OF_ELIDINIS], [0, I.ECTOPHIAL]]) {
+    const listed = (keep) => {
+      const { p, log } = createPlayer();
+      keep(p);
+      trade(p);
+      return lastList(log).entries.includes(index);
+    };
+    assert.equal(listed((p) => p.getInventory().add(new core.Item(item, 1))), false, "carried");
+    assert.equal(listed((p) => p.getBank(3).setItem(0, new core.Item(item, 1))), false, "banked");
+    assert.equal(listed((p) => p.getBank(3).setItem(0, new core.Item(item, 0))), true, "placeholder");
+    assert.equal(listed(() => {}), true, "nowhere");
+  }
+  const { p } = createPlayer();
+  p.getBank(3).setItem(0, new core.Item(I.THREAD_OF_ELIDINIS, 0));
+  trade(p);
+  click(p, 50);
+  assert.equal(p.getInventory().getAmount(I.THREAD_OF_ELIDINIS), 1, "and can be bought");
+});

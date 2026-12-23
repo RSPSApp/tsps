@@ -20,6 +20,9 @@ function summed(items) {
   return [...net].filter(([, amount]) => amount !== 0);
 }
 
+/** A journal as text, whatever the order of its entries: what stays owed is written last, but has not changed for that. */
+const inAnyOrder = (journal) => journal.map((entry) => JSON.stringify(entry)).sort().join("\n");
+
 /**
  * All of a player's lost entries as one sum: what one store gives can make up for another. Changes
  * nothing. Null when there are none, false when `elsewhere()` was needed and failed, else:
@@ -55,7 +58,7 @@ function settlement({ character, saved, isLost, stores, itemsOf, entryOf, withou
     const entries = [[{ sequence: saved + 1 }, gives], [{ sequence: saved + 1, owed: true }, paid], [{ sequence: STANDING, owed: true }, rest]];
     const after = [...journal.filter((entry) => !isLost(entry)),
       ...entries.filter(([, items]) => items.length).map(([fields, items]) => entryOf({ ...character, ...fields }, items))];
-    return { key, state, journal: after, same: JSON.stringify(after) === JSON.stringify(journal) };
+    return { key, state, journal: after, same: inAnyOrder(after) === inAnyOrder(journal) };
   });
   return { changes: changes.filter(({ same }) => !same), own: summed(own), moved: own.length > 0 };
 }

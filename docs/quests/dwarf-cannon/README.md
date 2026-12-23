@@ -93,7 +93,9 @@ dwarf child, tied up!" with `human_pickuptable` (832, delay 30); 2 ticks later "
 and Lollk (5190) appears at 2571,9851 facing south saying "Hooray!" as his first line opens. With "The dwarf child
 runs off into the caverns." he walks to 2570,9851, 2569,9850, 2568,9849, 2567,9848 and is gone the tick after.
 
-**The mud pile.** `human_reachforladder` (828) two ticks after arriving, then the move to 2623,3391.
+**The mud pile.** `human_reachforladder` (828) two ticks after the last step up to it, and the move to 2623,3391 a tick
+later (rsprox.com 835c79e45b2b4b4780a9079678645039 t5358-5362, a1f3b1aef1b04ca39ea2dc302b13ceec t2856-2860). Both walked up to
+it; from a standing start there is no public recording, and ours climbs a tick after the click.
 
 **The repair puzzle** (IF1 409). A tool click sets its `mcannonmulti_tool<n>` varbit and the selected model; it
 stays selected after it is used. The spring set without the safety plays `mcannon_interface_gun_attach_spring`

@@ -10,6 +10,7 @@ Untradeable combat items (fire capes, defenders, Void, Fighter torso and others)
 - **Protected items** (the 3 or 4 a death keeps) never break.
 - **A death that keeps everything** (an owner's or a developer's) breaks nothing and pays the killer nothing. A Dizana's quiver, a looting bag and a ring of wealth (i)'s imbue are kept the same way.
 - **Up to level 20 Wilderness:** an unprotected breakable item stays in the victim's inventory as its `(broken)` form, and the killer gets its repair cost in coins.
+- **Ornamented items** (Void and Fighter torso `(or)`, Dragon defender `(t)`) come apart first: the plain item then breaks as any other, and the kit goes to the killer ([ornamented items](items-kept-on-death.md#ornamented-items)).
 - **Above level 20:**
   - Items Perdu can lock (infernal capes, Void, Fighter torso, ancient sceptres, Dizana's max cape) are lost unless locked. The killer still gets the repair cost.
   - Locked `(l)` items become `(l) (mangled)`, and the killer gets 500,000 coins.
@@ -81,6 +82,5 @@ The lock captures predate the Trouver rework of 17 June 2026, so the lockable it
 
 ## Not covered
 
-- **Ornamented items:** Void and Fighter torso `(or)`, Dragon defender `(t)`. Their ornament kits go to the killer.
 - **Decorative armour:** the Castle Wars gold pieces share one name across many ids, so they can't be paired by name.
 - **Chris and the PvP world armour stands**, which also repair.

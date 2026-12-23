@@ -1,0 +1,176 @@
+// Run after `yarn build`: node --test tests/boss-loot-after-leaving.test.cjs
+// A player who leaves a boss's private room alive before its loot falls finds the loot outside, where the room's way out
+// leads (docs/npc-drops.md, "Leaving a private room"). Every plugin is loaded, the ways out are clicked or cast and the
+// world ticks. Supplied, not played: the accounts, the ways in, each boss's last phase and the last hits.
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const { before, beforeEach, test } = require("node:test");
+const { boot } = require("./helpers/scenario.cjs");
+const { bossVisit } = require("./helpers/boss-visit.cjs");
+
+const FALADOR = [2957, 3214], WHIP = 4151;
+/** Longer than any of the deaths, and than a hit holds a player who logs out. */
+const SETTLED = 24;
+
+before(async () => {
+  await boot();
+  new (require("../dist/game/definition/loader/impl/NpcDefinitionLoader").NpcDefinitionLoader)().load();
+});
+// The world's own scoreboard files are neither read nor written.
+beforeEach((t) => {
+  const owns = (file) => typeof file === "string" && /scoreboard.*\.json$/.test(path.basename(file));
+  const read = fs.readFileSync, write = fs.writeFileSync;
+  t.mock.method(fs, "readFileSync", (file, ...args) => (owns(file) ? "{}" : read(file, ...args)));
+  t.mock.method(fs, "writeFileSync", (file, ...args) => (owns(file) ? undefined : write(file, ...args)));
+});
+
+const Muspah = require("../plugins/bosses/phantommuspah/Lair.PhantomMuspah");
+const giantLair = (index) => (v) => {
+  const { lairs } = require("../plugins/bosses/giantlairs/Common.GiantLairs");
+  require("../plugins/bosses/giantlairs/Lair.GiantLairs").enter(v.player, lairs[index], false);
+  v.ticks(8);
+};
+/** Each room, ready for its boss's last hit; `outside` is where its way out leads. */
+const ROOMS = {
+  "the Phantom Muspah": { at: [2909, 10317], outside: [2909, 10317, 0], enter(v) {
+    Muspah.enter(v.player);
+    v.until(() => Muspah.sessionOf(v.player)?.fight, 30, "the Muspah appears");
+    v.session = Muspah.sessionOf(v.player);
+    v.session.fight.shieldDone = true;
+    v.ticks(3);
+  } },
+  Vorkath: { at: [2272, 4052], outside: [2272, 4052, 0], enter(v) {
+    v.player.moveTo(new v.core.Location(2272, 4054, 0));
+    v.ticks(3);
+    require("../plugins/bosses/vorkath/Wake.Vorkath").pokeVorkath({ player: v.player, npc: strongest(v) });
+    v.ticks(14);
+  } },
+  Skotizo: { at: [1665, 10048], outside: [1662, 10049, 0], enter(v) {
+    require("../plugins/bosses/skotizo/Lair.Skotizo").arrive(v.player);
+    v.ticks(8);
+  } },
+  Obor: { at: [3095, 9833], outside: [3095, 9833, 0], enter: giantLair(0) },
+  Bryophyta: { at: [3174, 9900], outside: [3174, 9900, 0], enter: giantLair(1) },
+  "the Grotesque Guardians": { at: [3426, 3540], outside: [3426, 3541, 2], enter(v) {
+    const Roof = require("../plugins/bosses/grotesqueguardians/Roof.GrotesqueGuardians");
+    Roof.goUp(v.player);
+    v.ticks(12);
+    const roof = Roof.roofOf(v.player);
+    roof.start();
+    v.ticks(20);
+    roof.fight.dawnDied();
+    roof.fight.enraging = null;
+    roof.fight.changeForm(roof.dusk, "duskPhase4");
+    roof.fight.shelter();
+    v.player.getEquipment().set(v.core.Equipment.WEAPON_SLOT, new v.core.Item(21742, 1)); // A granite hammer.
+    v.boss = roof.dusk;
+  } },
+};
+
+/** The room's NPC with the most hitpoints. */
+function strongest(v) {
+  const room = v.player.getPrivateArea();
+  return [...v.core.World.getNpcs()].filter((npc) => npc?.getPrivateArea() === room)
+    .reduce((best, npc) => (npc.getHitpoints() > best.getHitpoints() ? npc : best));
+}
+
+async function visit(t, { at, enter }) {
+  const v = await bossVisit(t, { at, quests: { all: "complete" } });
+  enter(v);
+  v.room = v.player.getPrivateArea();
+  v.boss ??= strongest(v);
+  v.rolls = 0;
+  v.PM.createApi(`LootAfterLeaving-${v.username}`).onCustomEvent("npc-drops:add", (event) => {
+    if (event.player !== v.player) return;
+    v.rolls++;
+    // Whatever the tables gave, this is among it.
+    event.drops.push({ itemId: WHIP, amount: 1 });
+  });
+  const lastHit = (mobile, damage) => mobile.getCombat().getHitQueue().addPendingDamage([new v.core.HitDamage(damage, v.core.HitMask.RED)]);
+  v.killBoss = () => {
+    v.boss.getCombat().addDamage(v.player, Math.max(1, v.boss.getHitpoints() - 1));
+    lastHit(v.boss, v.boss.getHitpoints());
+  };
+  v.die = () => {
+    v.survives = false;
+    v.player.setHitpoints(99);
+    lastHit(v.player, 99);
+  };
+  v.whips = () => [...v.core.World.getItems()].filter((item) => item.getItem().getId() === WHIP
+    && item.getOwner() === v.player.getUsername() && !item.isPendingRemoval());
+  v.waiting = () => (v.player.getAttribute("inventory:window-items") ?? []).filter(({ id }) => id === WHIP).length;
+  return v;
+}
+
+function teleport(v) {
+  const { TeleportHandler } = require("../dist/game/model/teleportation/TeleportHandler");
+  const { TeleportType } = require("../dist/game/model/teleportation/TeleportType");
+  TeleportHandler.teleport(v.player, new v.core.Location(...FALADOR, 0), TeleportType.NORMAL, false);
+}
+
+/** One pile in the open world on the tile outside, with its owner's time to run. */
+function assertOutside(v, outside, what) {
+  assert.ok(v.room.isDestroyed() && v.player.getPrivateArea() !== v.room, `${what}: the room is gone`);
+  assert.equal(v.rolls, 1, `${what}: one roll`);
+  const whips = v.whips();
+  assert.equal(whips.length, 1, `${what}: the loot, once`);
+  assert.ok(whips[0].getPrivateArea() === null, `${what}: in the open world`);
+  assert.ok(whips[0].getPosition().equals(new v.core.Location(...outside)), `${what}: at ${whips[0].getPosition()}`);
+  assert.equal(whips[0].getState(), 0, `${what}: its owner's to see`);
+  assert.equal(v.waiting(), 0, `${what}: none waits as well`);
+}
+
+for (const [name, room] of Object.entries(ROOMS)) {
+  test(`${name}: the loot of a player who teleports out first lies outside`, async (t) => {
+    const v = await visit(t, room);
+    v.killBoss();
+    v.tick();
+    teleport(v);
+    v.until(() => v.player.getPrivateArea() !== v.room, 5, "gone");
+    assert.equal(v.rolls, 0, "before the loot");
+    v.ticks(SETTLED);
+    assertOutside(v, room.outside, "a teleport");
+  });
+
+  test(`${name}: the loot of a player who dies with it does not come outside`, async (t) => {
+    const v = await visit(t, room);
+    v.die();
+    v.killBoss();
+    v.ticks(SETTLED);
+    assert.ok(v.room.isDestroyed());
+    assert.equal(v.whips().length, 0);
+    assert.equal(v.waiting(), 0);
+  });
+}
+
+// The crevice's fade takes some ticks, so the loot falls before and after they are out, and at most 5 ticks before.
+for (const option of ["Escape", "Quick-escape"]) test(`the Phantom Muspah: ${option} on any tick`, async (t) => {
+  const room = ROOMS["the Phantom Muspah"];
+  for (let ticks = 1; ticks <= 6; ticks++) {
+    const v = await visit(t, room);
+    v.killBoss();
+    v.ticks(ticks);
+    const { escape } = v.session;
+    v.stand(escape.getLocation().clone().add(-1, 0));
+    v.input(() => v.clickObject(escape.getId(), escape.getLocation(), option));
+    v.ticks(SETTLED);
+    // A spike's knock-back can take the click: then they are still in there, with the loot.
+    if (v.player.getPrivateArea() === v.room) continue;
+    assertOutside(v, room.outside, `${ticks} ticks after the last hit`);
+  }
+});
+
+test("the Phantom Muspah: a player who logs out in those ticks has the loot at the next login", async (t) => {
+  for (const ticks of [1, 4, 7, 9]) {
+    const v = await visit(t, ROOMS["the Phantom Muspah"]);
+    v.killBoss();
+    v.ticks(ticks);
+    v.player.requestLogout();
+    v.ticks(SETTLED);
+    assert.equal(v.player.isRegistered(), false, `${ticks} ticks after it: gone`);
+    assert.equal(v.rolls, 1, `${ticks} ticks after it: one roll`);
+    assert.equal(v.waiting(), 1, `${ticks} ticks after it`);
+    assert.equal(v.whips().length, 0, "none of it lies anywhere as well");
+  }
+});

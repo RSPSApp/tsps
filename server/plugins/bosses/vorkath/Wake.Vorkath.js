@@ -14,6 +14,7 @@
  * on one of the 8 tiles one step out from her corners and the middles of her sides, mostly
  * the one nearest the player (either of two equally near ones).
  */
+const Area = require("./Area.Vorkath");
 const Shared = require("./Shared.Vorkath");
 const CombatAchievements = require("./CombatAchievements.Vorkath");
 const Specials = require("./Specials.Vorkath");
@@ -166,8 +167,14 @@ function lootTile(base, player, isWalkable, random = Math.random) {
   return nearest[Math.floor(random() * nearest.length)];
 }
 
+/** On a tile beside her; outside the rocks for a player who has left alive, as her crater is gone by then (ours). */
 function placeLoot(where) {
   if (!Shared.isAwakeId(where.npcId) && !Shared.isAwakeNpc(where.npc)) return;
+  if (where.npc?.__vorkathCrater?.isDestroyed()) {
+    where.location = new core.Location(...Area.OUTSIDE_TILE);
+    where.area = null;
+    return;
+  }
   const base = where.npc?.getLocation?.();
   if (!base) return;
   const z = base.getZ();

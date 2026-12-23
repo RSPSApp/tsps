@@ -141,7 +141,7 @@ for (const [name, enter] of Object.entries(FIGHTS)) {
     const whip = v.lying().filter((item) => item.getItem().getId() === WHIP);
     assert.equal(whip.length, 1, "the loot");
     assert.ok(whip[0].getPrivateArea() === null, "in the open world");
-    if (name === "Zulrah") assert.deepEqual([whip[0].getPosition().getX(), whip[0].getPosition().getY()], LUMBRIDGE, "under the player");
+    assert.ok(whip[0].getPosition().equals(v.exit ?? v.player.getLocation()), "by the crevice, or under Zulrah's killer");
   });
 
   test(`${name}: loot that has just fallen waits for a player who logs out alive`, async (t) => {

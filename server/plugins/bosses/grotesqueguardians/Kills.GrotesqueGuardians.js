@@ -25,15 +25,18 @@ function countedKills(player) {
  * so weights, quantities and the Noon tertiary stay data. The pet goes through Pets' award.
  * `contextual`: what NpcDrops' own death roll for her carried (an echo orb), placed and told to the
  * loot tracker with the table's loot as one kill, as gargboss_dusk_death (rsprox_transcripts/237/01144.txt).
+ * For a player who has left alive the roof is gone as it falls: it lies by the way up (ours).
  */
 function rollDrops(player, npc, contextual = [], location = npc.getLocation()) {
+  const left = npc.__ggRoof?.area.isDestroyed() === true;
   const drops = [];
   Common.api.emitCustomEvent("npc-drops:roll-table", { player, npc, table: Common.data.drops, drops });
   // NpcDrops' own death roll for Dusk (empty: she has no dumped table, but it carries the contextual drops) already
   // counts the kill in the collection log; this roll only logs the loot.
   Common.api.emitCustomEvent("npc-drops:roll", { player, npc, npcId: npc.getId?.(), drops, countKill: false });
   Common.api.emitCustomEvent("npc-drops:place", {
-    player, drops: [...contextual, ...drops], location, npcId: Common.ids.npcs.duskDeath,
+    player, npc, drops: [...contextual, ...drops], npcId: Common.ids.npcs.duskDeath,
+    location: left ? Common.toLocation(Common.data.roof.outside) : location, area: left ? null : undefined,
   });
 }
 

@@ -178,6 +178,8 @@ for (const mode of ["none", "ultimate"]) {
     assert.equal(bones() + waiting(I.DRAGON_BONES), 10, "none lost");
     assert.equal(waiting(I.COINS), 500, "no slot for them yet");
     assert.match(player.messages.at(-1), /^You couldn't carry all of your unclaimed rewards/);
+    Vault.deliverHeld({ player });
+    assert.equal(player.messages.at(-1), "You still have unclaimed rewards from the Archive waiting for inventory space.", "at a login: no word of a bank");
     player.getInventory().resetItems();
     Vault.deliverHeld({ player });
     assert.equal(player.getInventory().getAmount(I.COINS), 500);

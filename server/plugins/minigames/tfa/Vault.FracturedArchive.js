@@ -445,7 +445,7 @@ function deliverHeld({ player }) {
   if (held(player).length === 0) return;
   const result = deliver(player, held(player));
   player.sendMessage(result.kept.length > 0
-    ? "You still have unclaimed rewards from the Archive waiting for bank or inventory space."
+    ? `You still have unclaimed rewards from the Archive waiting for ${result.banks ? "bank or inventory" : "inventory"} space.`
     : deliveredMessage(result));
 }
 

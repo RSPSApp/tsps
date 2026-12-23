@@ -26,6 +26,15 @@ const NO_JAR_MESSAGE = "You don't have an empty impling jar in which to keep an 
 // Wiki (Falconry): "Your falcon has left its prey. You see it heading back toward the falconer."
 // Matthias's transcript (npc-dialogues.json): the line that shows the falcon landing on the lent glove.
 const GLOVE_HAND_OUT = "The falconer gives you a large leather glove";
+// The same transcript's lines for a falcon fetched or handed back (Catching's dialogueReturn). Live gives the
+// bird on the tick its box opens (rsprox 1003091 t7912, 1002796 t12680).
+const FETCHED = "The falconer brings a bird over to land on your glove.";
+const HANDED_BACK = ["You give the falcon and glove back to Matthias.", "You give the falcon glove back to Matthias."];
+const MATTHIAS_VARIANTS = {
+  glove: "if-the-falconer-s-glove-is-equipped",
+  lost: "if-the-player-lost-the-falcon",
+  prey: "if-the-falcon-is-holding-a-kebbit",
+};
 const LOST_PREY_MESSAGE = "Your falcon has left its prey. You see it heading back toward the falconer.";
 // The yellow arrow over the falcon with its catch (Wiki, Falconry; rsprox rev 242 ee08cc19 t17495,
 // rev 243 00650d2d t4967 / 920669 t5812): current_hint_arrow 5, a reset, the NPC arrow, overlay timer
@@ -142,6 +151,31 @@ function dialogueLend(event) {
   if (hasFalcon(event.player) || lend(event.player)) return;
   event.handled = true;
   event.end = true;
+}
+
+/** The glove is on, but its falcon left a catch nobody retrieved: it is back with Matthias. */
+function lostFalcon(player) {
+  return player.getEquipment().get(H.core.Equipment.WEAPON_SLOT).getId() === H.core.ItemIdentifiers.FALCONERS_GLOVE
+    && !falcons.has(player) && !flights.has(player) && !returning.has(player);
+}
+
+/** Which of Matthias's transcripts a Talk-to plays. Ours: a falcon still in the air counts as one on the glove. */
+function matthiasVariant({ player, definition }) {
+  if (definition?.getName?.() !== "Matthias" || !hasFalcon(player)) return null;
+  if (falcons.has(player)) return MATTHIAS_VARIANTS.prey;
+  return lostFalcon(player) ? MATTHIAS_VARIANTS.lost : MATTHIAS_VARIANTS.glove;
+}
+
+/** Matthias's message boxes that fetch the lost falcon (free) or take the glove back. */
+function dialogueReturn(event) {
+  if (event.kind !== "message" || event.definition?.getName?.() !== "Matthias") return;
+  const { player } = event, text = String(event.text ?? "");
+  const fetched = text === FETCHED;
+  if (!fetched && !HANDED_BACK.includes(text)) return;
+  if (fetched ? !lostFalcon(player) : !hasFalcon(player)) { event.handled = true; event.end = true; return; }
+  event.box = { statement: true };
+  if (fetched) gloves(player, H.core.ItemIdentifiers.FALCONERS_GLOVE_2);
+  else cleanup({ player });
 }
 
 function spam(player, text) {
@@ -271,12 +305,13 @@ function clearFalconHint(state) {
   sender.clearHintArrow();
 }
 
-function removeFalcon(state) {
+/** Takes the falcon off its catch, back to the glove unless it flew off to Matthias (`lost`). */
+function removeFalcon(state, lost = false) {
   caught.delete(state.falcon); falcons.delete(state.player);
   clearFalconHint(state);
   H.api.removeNpc(state.falcon);
   state.falcon.getPrivateArea()?.detach(state.falcon);
-  if (hasFalcon(state.player)) gloves(state.player, H.core.ItemIdentifiers.FALCONERS_GLOVE_2);
+  if (!lost && hasFalcon(state.player)) gloves(state.player, H.core.ItemIdentifiers.FALCONERS_GLOVE_2);
 }
 
 function catchNpc({ player, npc, npcId }) {
@@ -700,8 +735,9 @@ function process() {
   }
   for (const state of caught.values()) {
     if (H.tick < state.due && state.falcon.isRegistered()) continue;
-    if (H.tick >= state.due) state.player.sendMessage(LOST_PREY_MESSAGE);
-    removeFalcon(state);
+    const lost = H.tick >= state.due;
+    if (lost) state.player.sendMessage(LOST_PREY_MESSAGE);
+    removeFalcon(state, lost);
   }
 }
 
@@ -713,4 +749,4 @@ function cleanup({ player }) {
   if (hasFalcon(player)) gloves(player, -1);
 }
 
-module.exports = { catchNpc, hire, dialogueLend, retrieve, release, boost, registerMixes, makeMix, loot, rewards, equipment, login, process, cleanup };
+module.exports = { catchNpc, hire, dialogueLend, dialogueReturn, matthiasVariant, retrieve, release, boost, registerMixes, makeMix, loot, rewards, equipment, login, process, cleanup };

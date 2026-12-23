@@ -13,6 +13,7 @@ const { PluginManager: PM } = require('../dist/plugins/PluginManager');
 const { Player } = require('../dist/game/entity/impl/player/Player');
 const { PlayerSession } = require('../dist/net/PlayerSession');
 const { ClientConnection } = require('../dist/net/NetworkBuilder');
+const Catching = require('../plugins/skills/hunter/Catching.Hunter');
 const { MultiChatboxPrompt } = require('../dist/game/model/menu/MultiChatboxPrompt');
 
 const MATTHIAS = 1340;
@@ -71,7 +72,7 @@ function harness(t, coins) {
     await send({ type: 'npc_option', index: matthias.getIndex(), clickType: option });
   }
   const op = (name) => matthias.getCurrentDefinition(player).getActions().findIndex((action) => action === name) + 1;
-  return { player, said, chat, menu, choose, talk, op };
+  return { player, said, chat, tick, text, group, menu, choose, talk, op };
 }
 
 const GO = 'That sounds like fun; could I have a go?';
@@ -138,4 +139,94 @@ test('"Could I have a go with your bird?" says the line once and carries on inst
   // holds the could-I-have-a-go question.
   assert.ok(f.said.includes('My name is Matthias, I am a falconer, and this is where I train my birds.'), JSON.stringify(f.said));
   assert.ok(options?.includes(GO), JSON.stringify(options));
+});
+
+// Live (rsprox 1003091 t7941-t8006, 1002796, 1002985, 1003097): a falcon that leaves an unretrieved catch goes back to
+// Matthias, the glove stays empty, and a Talk-to offers to fetch it, free.
+const FETCHED = 'The falconer brings a bird over to land on your glove.';
+const RAN_AWAY = 'Hi, er, your falcon ran away.';
+
+function wear(f, id) {
+  f.player.getEquipment().set(core.Equipment.WEAPON_SLOT, new core.Item(id, 1));
+  PM.emitPlayerLogin({ player: f.player, username: f.player.getUsername() });
+}
+
+/** Catches a spotted kebbit through the real catch, with the roll forced to a hit. */
+function catchKebbit(f) {
+  const { player } = f, random = Math.random;
+  const at = player.getLocation();
+  const kebbit = PM.spawnNpc({ id: core.NpcIdentifiers.SPOTTED_KEBBIT, x: at.getX() + 2, y: at.getY(), z: 0, wanderRadius: 0 });
+  Math.random = () => 0;
+  try {
+    Catching.catchNpc({ player, npc: kebbit, npcId: kebbit.getId() });
+    for (let i = 0; i < 4; i++) f.tick();
+  } finally { Math.random = random; }
+}
+
+test('a falcon that left its catch is fetched by Matthias for free, and flies again', async (t) => {
+  const f = harness(t, 1000);
+  wear(f, core.ItemIdentifiers.FALCONERS_GLOVE_2);
+  catchKebbit(f);
+  for (let i = 0; i < 101; i++) f.tick();
+  assert.ok(f.chat.includes('Your falcon has left its prey. You see it heading back toward the falconer.'), JSON.stringify(f.chat));
+  assert.equal(weapon(f.player), core.ItemIdentifiers.FALCONERS_GLOVE, 'the glove stays empty');
+
+  await f.talk(f.op('Talk-to'));
+  assert.equal(f.text(), RAN_AWAY);
+  assert.deepEqual(await f.menu(), ['Yes, please.', "Actually, I think I'll leave it for now."]);
+  assert.equal(weapon(f.player), core.ItemIdentifiers.FALCONERS_GLOVE, 'nothing before the answer');
+  await f.choose('Yes, please.');
+  await f.menu();
+  assert.ok(f.said.includes(FETCHED), `a message box, not a chat line: ${JSON.stringify(f.said)}`);
+  assert.ok(!f.chat.includes(FETCHED), JSON.stringify(f.chat));
+  assert.ok(f.said.some((line) => line.startsWith('Right, try to be a bit more careful this time;')), JSON.stringify(f.said));
+  assert.equal(weapon(f.player), core.ItemIdentifiers.FALCONERS_GLOVE_2, 'the bird is back on the glove');
+  assert.equal(f.player.getInventory().getAmount(core.ItemIdentifiers.COINS), 1000, 'no fee');
+
+  catchKebbit(f);
+  assert.equal(weapon(f.player), core.ItemIdentifiers.FALCONERS_GLOVE, 'the fetched falcon can be sent out');
+});
+
+test('leaving the lost falcon hands the glove back', async (t) => {
+  const f = harness(t, 1000);
+  wear(f, core.ItemIdentifiers.FALCONERS_GLOVE);
+  await f.talk(f.op('Talk-to'));
+  await f.choose("Actually, I think I'll leave it for now.");
+  await f.menu();
+  assert.ok(f.said.includes('You give the falcon glove back to Matthias.'), JSON.stringify(f.said));
+  assert.equal(weapon(f.player), -1);
+});
+
+test('with the bird on the glove he asks how it goes, and takes both back', async (t) => {
+  const f = harness(t, 1000);
+  wear(f, core.ItemIdentifiers.FALCONERS_GLOVE_2);
+  await f.talk(f.op('Talk-to'));
+  await f.choose("I think I'll leave it for now.");
+  await f.menu();
+  assert.ok(f.said.includes("It's certainly harder than it looks."), JSON.stringify(f.said));
+  assert.ok(f.said.includes('You give the falcon and glove back to Matthias.'), JSON.stringify(f.said));
+  assert.equal(weapon(f.player), -1);
+});
+
+test('while the falcon holds a kebbit he only warns, and the catch stays', async (t) => {
+  const f = harness(t, 1000);
+  wear(f, core.ItemIdentifiers.FALCONERS_GLOVE_2);
+  catchKebbit(f);
+  await f.talk(f.op('Talk-to'));
+  assert.equal(await f.menu(), null);
+  assert.ok(f.said.some((line) => line.startsWith("Hmm, well it looks like you've got the hang")), JSON.stringify(f.said));
+  assert.equal(weapon(f.player), core.ItemIdentifiers.FALCONERS_GLOVE);
+  assert.ok([...core.World.getNpcs()].some((npc) => npc?.getOwner?.() === f.player), 'the falcon still holds the catch');
+});
+
+test('a glove lost while his answer is open is not given a bird', async (t) => {
+  const f = harness(t, 1000);
+  wear(f, core.ItemIdentifiers.FALCONERS_GLOVE);
+  await f.talk(f.op('Talk-to'));
+  await f.menu();
+  Catching.cleanup({ player: f.player });
+  await f.choose('Yes, please.');
+  await f.menu();
+  assert.equal(weapon(f.player), -1);
+  assert.ok(!f.said.includes(FETCHED), JSON.stringify(f.said));
 });

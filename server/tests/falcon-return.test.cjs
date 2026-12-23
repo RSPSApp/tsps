@@ -349,6 +349,8 @@ test("the hint arrow is cleared and game message sent when the falcon leaves its
     assert.ok(log.some(([kind, text]) => kind === "message"
       && text === "Your falcon has left its prey. You see it heading back toward the falconer."),
       "unretrieved expiry is a normal game message (6358fd9e t12527)");
+    assert.equal(player.getEquipment().get(core.Equipment.WEAPON_SLOT).getId(), core.ItemIdentifiers.FALCONERS_GLOVE,
+      "the glove stays empty: the falcon is back with Matthias (6358fd9e t12527, 1003091 t7941)");
     const hints = log.filter(([kind]) => kind === "varbit" || kind === "reset" || kind === "arrow");
     assert.deepEqual(hints.slice(-2), [["varbit", 0], ["reset"]]);
     assert.equal(hints.filter(([kind]) => kind !== "reset").length, 1, "one clear, no arrow sent again");

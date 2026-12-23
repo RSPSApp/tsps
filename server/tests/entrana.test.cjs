@@ -114,7 +114,14 @@ function player() {
 
 function ferry() {
   const h = harness('Entrana'), p = player(), actions = [];
-  h.events['npc-dialogue:action'].push(event => actions.push(event.stepId));
+  h.api.onCustomEvent('npc-dialogue:action', event => actions.push(event.stepId));
+  // Stands in for the ferries plugin, which sails both ways (ferry-talk-last-click.test.cjs has the real trips).
+  h.api.onCustomEvent('npc-dialogue:action', event => {
+    if (event.stepId === 'b8yDey') { p.moveTo(new core.Location(2834, 3331, 1)); h.api.emitCustomEvent('entrana:boarded', { player: p }); }
+    else if (event.stepId === 'lbXVJH') p.moveTo(new core.Location(3048, 3231, 1));
+    else return;
+    event.handled = true;
+  });
   return { h, p, actions };
 }
 function talk(h, p, npcId = N.MONK_OF_ENTRANA, answer = "Yes, okay, I'm ready to go.") {
@@ -170,15 +177,10 @@ test('Saradomin armour, dangerous impling jars and reward crates use their canon
   }
 });
 
-test('cancelling does not board; adding a weapon after permission is rechecked at the board action', () => {
+test('cancelling does not board', () => {
   const { h,p } = ferry(); talk(h,p,N.MONK_OF_ENTRANA,'No, not right now.');
   assert.equal(p.location, undefined);
-  h.talk(p,N.MONK_OF_ENTRANA); h.continueUntil(p,()=>Boolean(p.prompt)); h.choose(p,"Yes, okay, I'm ready to go.");
-  h.continueUntil(p,()=>p.text.includes('All is satisfactory'));
-  p.items.set(I.RUNE_SCIMITAR,1); h.finish(p);
-  assert.equal(p.location, undefined);
-  assert.ok(p.messages.some(text => text.includes('forbidden')));
-  p.items.clear(); talk(h,p); assert.deepEqual(arrived(p),[2834,3331,1]);
+  talk(h,p); assert.deepEqual(arrived(p),[2834,3331,1]);
 });
 
 

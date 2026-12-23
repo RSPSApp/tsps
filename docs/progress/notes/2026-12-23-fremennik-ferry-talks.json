@@ -1,0 +1,12 @@
+{
+  "item": "Quests/The Fremennik Isles",
+  "note": "2026-12-23, branch fix/fremennik-ferry-talks: Mord and Maria Gunnars offer their dock's trip by talk at every stage (Maria at Rellekka not while she sends the player to her husband after the bridges) and after the quest, with the right-click trip's requirements, messages and landing. Maria has the Wiki's two talks after the bridges. The Sailor offers the ride at both ends after The Fremennik Trials (rsprox 227/910365 t2246), and the Void Knight squire on the outpost's dock the ship back to Port Sarim (237/4012 t466). The last click of a talk whose trip is a step in ferries.json is one on the ferryman's travel option, the Monks of Entrana's included. Verified by server/tests/fremennik-ferry-talks.test.cjs, server/tests/ferry-talk-last-click.test.cjs and server/tests/ferries.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/world/data/ferries.json",
+    "server/plugins/world/ferries/Routes.Ferries.js",
+    "server/plugins/npcs/Entrana.plugin.js",
+    "server/plugins/quests/quests/TheFremennikIsles.Quest.js",
+    "server/tests/fremennik-ferry-talks.test.cjs",
+    "server/tests/ferry-talk-last-click.test.cjs"
+  ]
+}

@@ -1,0 +1,8 @@
+{
+  "item": "World, NPCs & transport/NPC dialogue",
+  "note": "2026-12-23, branch fix/museum-historians: the natural historians in the Varrock Museum basement (6002-6005) introduce themselves once, then offer their own section's menu, and each of the 14 lectures plays at its display case with the visitors the Wiki names and the pose the cache has for that animal; a player with a follower is refused. Sources: the OSRS Wiki transcript and the cache's names; no recording has a talk with them, so the scene's timing and places are ours. Verified by server/tests/museum-natural-historians.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/world/museum/NaturalHistorians.Museum.js",
+    "server/plugins/world/data/natural-historian-lectures.json"
+  ]
+}

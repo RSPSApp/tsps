@@ -1,0 +1,8 @@
+{
+  "item": "Quests/Death Plateau",
+  "note": "2026-12-23, branch fix/death-plateau-journal: the journal has a page for every part-step with the five lines Quest Helper compares, so its guide moves on from Saba to Tenzing, Dunstan, Denulth and back. No recording opens the journal: the other words are ours (docs/quests/death-plateau/README.md). Verified by server/tests/death-plateau-journal.test.cjs and the real Quest Helper bridge at nine part-steps. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/deathplateau/Journal.DeathPlateau.js",
+    "server/tests/death-plateau-journal.test.cjs"
+  ]
+}

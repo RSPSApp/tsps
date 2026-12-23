@@ -48,6 +48,10 @@ were checked: the capture's (below The Heart of Darkness's requirements) nativel
   Primio had Travel before the first trip was agreed. Both now spawn as live's multi-NPCs (13370 at
   3281,3413 and 13371 at 3277,3411, on `vmq2_first_travel`); Regulus's Talk-to plays the first trip
   and "Sounds good." moves it 1 to 2 (rec 1695 tick 450), giving both Travel.
+- **fixed** Regulus's "Yes please." at either end flies as Travel does, from the click past his last line (rsprox
+  243/923508 ticks 163-174). In Fortis he asks about the return with no quest on too (234/3275 tick 7597), and once
+  this quest is over his menu is without the Teomat question (243/923508 tick 409).
+- **open** "I'd like to change Renu's appearance." does nothing: no recording picks it.
 - **open** The twins' "Where can I find..." menu keeps every option after one is asked; live drops
   the one just asked (ticks 1371-1383). The Wiki writes it as `{{tact|previous}}`.
 - **open** A level-up from the 3,000 Thieving XP closes the conversation, so a player meeting The

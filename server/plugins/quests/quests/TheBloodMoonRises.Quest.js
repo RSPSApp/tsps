@@ -21,6 +21,7 @@ module.exports = function registerTheBloodMoonRises(api) {
   const PAGE = "The Blood Moon Rises";
   // The courtyard trip is the quest's instance scene: a save while it plays (a server stop) comes back to the hideout.
   const Scenes = createQuestScenes(api, { recoveryAttribute: "quest.the_blood_moon_rises.scene-exit" });
+  const enterPortal = require("../bmr/Portal.TheBloodMoonRises")({ api, Scenes });
   const START_HOOK = "quest:the-blood-moon-rises:start";
   const START_DIALOGUE_COMPLETE = "the-blood-moon-rises:start-dialogue-complete";
   const HIDEOUT_CUTSCENE_STARTED = "the-blood-moon-rises:hideout-cutscene-started";
@@ -559,9 +560,12 @@ module.exports = function registerTheBloodMoonRises(api) {
   // the siege hall has been earned. This is an explicit portal transition;
   // login/death recovery never moves a player here automatically.
   const CASTLE_SIEGE_HALL_ARRIVAL = Object.freeze({ x: 3168, y: 7857, z: 1 });
+  const SIEGE_HALL_CHECKPOINT = Object.freeze({ x: 3168, y: 7837, z: 1 });
   // Bridge's captured 62144 entrance landing; used as the safe current-chapter
   // return when a prepared player uses the Castle Drakan lobby portal again.
   const CASTLE_PALACE_ENTRANCE_ARRIVAL = Object.freeze({ x: 3168, y: 7859, z: 1 });
+  // Where the portal leads once the quest is over (rsprox 239/4269, tick 125): outside the Vampyrium castle.
+  const CASTLE_VAMPYRIUM_FINISHED_ARRIVAL = Object.freeze({ x: 2527, y: 7838, z: 0 });
   const CASTLE_VAMPYRIUM_RETURN = Object.freeze({ id: 61221, x: 2323, y: 7370, z: 0 });
   const CASTLE_LEGACY_BLOCKED_ARRIVAL = Object.freeze({ x: 2310, y: 7404, z: 0 });
   const REFINERY_COMPLETED_EVENT = "bmr:refinery-completed";
@@ -681,7 +685,11 @@ module.exports = function registerTheBloodMoonRises(api) {
   const WYRD_CUTSCENE_ATTRIBUTE = "quest.the_blood_moon_rises.wyrd-cutscene-active";
   // RSProx 4288 records the stage-150 return from the inspected fence to this
   // walkable Burgh tile (the player then walks south into the pub scene).
-  const WYRD_BURGH_RETURN = Object.freeze({ x: 3490, y: 9631, z: 0 });
+  // Outside the old lab: a death in the fight wakes the player within two tiles of here (rsprox 239/4288, ticks 28016
+// and 28895), and the way back in is beside it.
+const OLD_LAB_OUTSIDE = Object.freeze({ x: 3541, y: 3257, z: 0 });
+const OLD_LAB_ENTRY = Object.freeze({ id: 61254, x: 3543, y: 3257, z: 0 });
+const WYRD_BURGH_RETURN = Object.freeze({ x: 3490, y: 9631, z: 0 });
   const DRAKAN_AREA_ATTRIBUTE = "quest.the_blood_moon_rises.drakan-area";
   const FIRST_BLOOD_AREA_ATTRIBUTE = "quest.the_blood_moon_rises.first-blood-area";
   const FIRST_BLOOD_ARENA = Object.freeze({ minX: 2688, maxX: 2735, minY: 7810, maxY: 7880, z: 0 });
@@ -756,6 +764,7 @@ module.exports = function registerTheBloodMoonRises(api) {
   const THEATRE_NATIVE_STAGE_ATTRIBUTE = "quest.the_blood_moon_rises.theatre-native-stage";
   const PREP_COMPLETE = "quest.the_blood_moon_rises.preparations-complete";
   const wyrdEncounters = new Map();
+const enteringOldLab = new WeakSet();
   const slepeIvans = new Map();
   const slepeRoys = new Map();
   const paterdomusIvans = new Map();
@@ -1081,25 +1090,9 @@ module.exports = function registerTheBloodMoonRises(api) {
     api.core.CombatFactory.addPendingHit(hit);
   }
 
-  function handleWyrdPlayerBeforeDeath(event) {
-    const player = event?.player;
-    const area = player?.getAttribute?.(WYRD_AREA_ATTRIBUTE);
-    const encounter = area && wyrdEncounters.get(area);
-    if (!encounter || encounter.player !== player || encounter.finished) return;
-    // Wiki: death in the Wyrd fight returns the player outside with all items intact.
-    event.preventDeath = true;
-    encounter.finished = true;
-    player.setHitpoints(player.getSkillManager().getMaxLevel(api.core.Skill.HITPOINTS));
-    calledOffDeath(api, player);
-    clearWyrdPools(encounter, false);
-    api.removeNpc(encounter.boss);
-    player.getCombat()?.getHitQueue?.().clear?.();
-    Scenes.controls(player, false);
-    area.leave(player, false);
-    wyrdEncounters.delete(area);
-    player.setAttribute(WYRD_AREA_ATTRIBUTE, null);
-    player.moveTo(new Location(3506, 9838, 0));
-    player.sendMessage("The Wyrd knocks you unconscious. You wake outside the laboratory with your belongings intact.");
+  function inWyrdFight(player) {
+    const area = player.getAttribute(WYRD_AREA_ATTRIBUTE);
+    return area != null && player.getArea?.() === area;
   }
 
   function hasWyrdEarProtection(player) {
@@ -1950,9 +1943,9 @@ module.exports = function registerTheBloodMoonRises(api) {
           PAGE, "blood-hunt-after-dealing-enough-damage-to-lowerniel");
       } else if (sotfaForest.resume(player)) {
         return;
-      } else if (!hunt.firstBloodFleeDialogueComplete && Number(hunt.nativeStage) < 98) {
+      } else if (!hunt.firstBloodFleeDialogueComplete) {
         // The threshold transcript ends in a second, separately-started scene.
-        // Resume it if logout happened after cleanup but before the scene opened.
+        // Resume it if a logout or a death came after cleanup, up to its last line (native 98).
         startTranscript(api, player, NpcIdentifiers.LOWERNIEL_DRAKAN_2,
           PAGE, "blood-hunt-fleeing-through-the-woods");
       }
@@ -2739,6 +2732,59 @@ module.exports = function registerTheBloodMoonRises(api) {
     spawnSiegeAranei(player);
   }
 
+  /**
+   * Where a death in Vampyrium wakes the player (rsprox 239/4288): within two tiles of the group in the hunt (ticks 18247
+   * and 18354) and of 3168,7837 in the hall once Lowerniel has broken in (24576, 24986, 25447), beside the palace's
+   * supplies. No recording has the others: the castle's lobby and the palace doors, where the portal leads at those
+   * stages. The Wyrd fight's is outside the old lab. The first fight's own checkpoint, the camp by the forest (18930),
+   * has no way back to the fight here. A talk the death closed starts again, as at a login, and a scene that opened while
+   * they were dying opens anew.
+   */
+  function wakeInVampyrium(player) {
+    const move = ({ x, y, z }) => player.moveTo(new Location(x, y, z));
+    const current = stage(player);
+    if (current === STAGE.WYRDS) {
+      cleanupWyrdEncounter({ player });
+      move(OLD_LAB_OUTSIDE);
+    } else if (current === STAGE.CASTLE) {
+      move(CASTLE_VAMPYRIUM_ARRIVAL);
+      player.setAttribute(CASTLE_ROOM_ATTRIBUTE, CASTLE_ROOM.LOBBY);
+      player.setAttribute(CASTLE_FLOOR_ATTRIBUTE, CASTLE_GROUND_FLOOR);
+      syncCastleRoom(player);
+    } else if (current === STAGE.ESCAPE || current === STAGE.BLOOD_HUNT) {
+      cleanupFirstBloodEncounter({ player });
+      if (sotfaForest.sceneOf(player)) Scenes.end(player, false);
+      move(BLOOD_HUNT_PARTY_ARRIVAL);
+      player.setAttribute(CASTLE_ROOM_ATTRIBUTE, null);
+      syncBloodHuntActors(player);
+      recoverFirstBloodEncounter({ player });
+    } else if (current === STAGE.SIEGE) {
+      endSiegeDrakanBattle(player);
+      bridge.sessions.get(player)?.leave(player, false);
+      move(["hall", "breach"].includes(hallDefenceState(player).phase) ? SIEGE_HALL_CHECKPOINT : CASTLE_PALACE_ENTRANCE_ARRIVAL);
+      handleSiegeLogin({ player });
+    } else if (current === STAGE.PREPARATIONS) {
+      move(CASTLE_PALACE_ENTRANCE_ARRIVAL);
+      palace.sync(player);
+      resumePreparationIntro({ player });
+    } else {
+      move(FINAL_CASTLE_ARRIVAL);
+    }
+    publishHelperVarbits(player);
+  }
+
+  function endSiegeDrakanBattle(player) {
+    const area = player.getAttribute(SIEGE_DRAKAN_AREA_ATTRIBUTE);
+    const fight = area && siegeDrakanEncounters.get(area);
+    if (fight) {
+      fight.finished = true;
+      api.removeNpc(fight.boss);
+      area.leave(player, false);
+      siegeDrakanEncounters.delete(area);
+    }
+    player.setAttribute(SIEGE_DRAKAN_AREA_ATTRIBUTE, null);
+  }
+
   function handleSiegeLogout({ player }) {
     if (!player) return;
     closeHallIntegrity(player);
@@ -2979,13 +3025,37 @@ module.exports = function registerTheBloodMoonRises(api) {
     const z = location?.getZ?.() ?? location?.z;
     // The Wyrd's combat room is process-local. A restart can restore the saved
     // instance tile without its NPC/area, so return only that unfinished stage
-    // to Veliaf's real ruins entrance and let the normal transcript restart it.
+    // to the ruins' entrance, which starts it again.
     if (z !== 0 || x < 2944 || x > 3007 || y < 7424 || y > 7487) return;
     const area = player.getAttribute(WYRD_AREA_ATTRIBUTE);
     if (area && area.isDestroyed?.() !== true) return;
     player.setAttribute(WYRD_AREA_ATTRIBUTE, null);
-    player.moveTo(new Location(3506, 9838, 0));
-    player.sendMessage("The Wyrd is no longer here. Veliaf waits outside the ruins so you can try again.");
+    player.moveTo(new Location(OLD_LAB_OUTSIDE.x, OLD_LAB_OUTSIDE.y, OLD_LAB_OUTSIDE.z));
+    player.sendMessage("The Wyrd is no longer here. Enter the ruins to try again.");
+  }
+
+  /**
+   * Back into the old lab once the fight has begun (rsprox 239/4288, ticks 28608-28614): the screen fades out, the player
+   * is inside two ticks later and it fades in, with no words: the Wyrd is loose already.
+   */
+  function enterOldLab(event) {
+    const { player, objectId, location } = event ?? {};
+    if (objectId !== OLD_LAB_ENTRY.id || location?.x !== OLD_LAB_ENTRY.x || location?.y !== OLD_LAB_ENTRY.y ||
+      !player || quest.isComplete(player) || stage(player) !== STAGE.WYRDS) return false;
+    event.handled = true;
+    if (enteringOldLab.has(player)) return true;
+    enteringOldLab.add(player);
+    Scenes.controls(player, true);
+    Scenes.fade(player, true);
+    Scenes.later(player, 2, () => {
+      if (player.getHitpoints() > 0 && startWyrdBattle(player)) activateWyrdEncounter(player);
+    });
+    Scenes.later(player, 4, () => {
+      enteringOldLab.delete(player);
+      Scenes.controls(player, false);
+      Scenes.fade(player, false);
+    });
+    return true;
   }
 
   function inspectWyrdFence(event) {
@@ -3117,7 +3187,9 @@ module.exports = function registerTheBloodMoonRises(api) {
 
   function syncTheatreActors(player) {
     if (!player) return;
-    if (stage(player) !== STAGE.THEATRE) {
+    // Ivan keeps watch outside the old lab while the Wyrd fight is on (rsprox 239/4288, tick 28016).
+    const watching = stage(player) === STAGE.WYRDS;
+    if (stage(player) !== STAGE.THEATRE && !watching) {
       cleanupTheatreActors(player);
       return;
     }
@@ -3133,7 +3205,7 @@ module.exports = function registerTheBloodMoonRises(api) {
       native = 132;
     }
     const actors = theatreActors.get(player) ?? [];
-    const desired = native < 128
+    const desired = watching ? [[15851, 3541, 3260, 0]] : native < 128
       ? [[NpcIdentifiers.IVAN_STROM_13, 3606, 3416, 0]]
       : native < 132
         ? [[15855, 3492, 9626, 0], [15872, 3493, 9628, 0], [15955, 3494, 9627, 0]]
@@ -5812,13 +5884,16 @@ module.exports = function registerTheBloodMoonRises(api) {
     const y = tile?.y ?? tile?.getY?.();
     const z = tile?.z ?? tile?.getZ?.();
     const currentStage = player && stage(player);
-    if (!player || quest.isComplete(player) || currentStage < STAGE.SLEPE || currentStage > STAGE.SIEGE ||
-      !slepeStory(player).refineryComplete || !player.getAttribute(CASTLE_SHRINE_ATTRIBUTE) ||
-      !idMatches || x !== CASTLE_VAMPYRIUM_ENTRY.x ||
+    if (!player || !idMatches || x !== CASTLE_VAMPYRIUM_ENTRY.x ||
       y !== CASTLE_VAMPYRIUM_ENTRY.y || z !== CASTLE_VAMPYRIUM_ENTRY.z ||
       String(event.option ?? "").toLowerCase() !== "enter") return false;
-    const siegeDefence = currentStage === STAGE.SIEGE ? hallDefenceState(player) : null;
-    if (siegeDefence && !["hall", "breach"].includes(siegeDefence.phase)) return false;
+    if (quest.isComplete(player)) {
+      event.handled = true;
+      enterPortal(player, CASTLE_VAMPYRIUM_FINISHED_ARRIVAL);
+      return true;
+    }
+    if (currentStage < STAGE.SLEPE || currentStage > STAGE.SIEGE ||
+      !slepeStory(player).refineryComplete || !player.getAttribute(CASTLE_SHRINE_ATTRIBUTE)) return false;
     event.handled = true;
     if (currentStage === STAGE.SLEPE) {
       advance(player, STAGE.CASTLE);
@@ -5836,6 +5911,20 @@ module.exports = function registerTheBloodMoonRises(api) {
         CASTLE_VAMPYRIUM_ARRIVAL.z));
       player.setAttribute(CASTLE_ROOM_ATTRIBUTE, CASTLE_ROOM.LOBBY);
       syncCastleRoom(player);
+    } else if (currentStage === STAGE.ESCAPE || currentStage === STAGE.BLOOD_HUNT) {
+      // The Wiki lets a player teleport out of the hunt and come back, not where they land: this is the group's own
+      // tile, out of Lowerniel's reach. From the first fight on, the story goes on as it does after a logout.
+      enterPortal(player, BLOOD_HUNT_PARTY_ARRIVAL, () => {
+        player.setAttribute(CASTLE_ROOM_ATTRIBUTE, null);
+        syncBloodHuntActors(player);
+        recoverFirstBloodEncounter({ player });
+        publishHelperVarbits(player);
+      });
+    } else if (currentStage === STAGE.SIEGE && !["hall", "breach"].includes(hallDefenceState(player).phase)) {
+      // The bridge is not held yet: back inside its doors, where a logout from the bridge leads too.
+      player.moveTo(new Location(CASTLE_PALACE_ENTRANCE_ARRIVAL.x,
+        CASTLE_PALACE_ENTRANCE_ARRIVAL.y, CASTLE_PALACE_ENTRANCE_ARRIVAL.z));
+      handleSiegeLogin({ player });
     } else if (currentStage === STAGE.PREPARATIONS) {
       // QH returnToVampyrium* proves the lobby portal is the bank/resupply
       // return. The exact resume tile is uncaptured; reuse the recorded normal
@@ -6973,6 +7062,11 @@ module.exports = function registerTheBloodMoonRises(api) {
       event.handled = true;
       return startTranscript(api, player, event.npcId, PAGE, "night-of-the-blood-moon-talking-to-ivan");
     }
+    if (stage(player) === STAGE.WYRDS && npcName === "ivan strom") {
+      event.handled = true;
+      return startTranscript(api, player, event.npcId, PAGE,
+        "fighting-wyrds-talking-to-veliaf-outside-the-ruins-talking-to-ivan-strom-outside-after-entering-the-ruins");
+    }
     if (stage(player) === STAGE.THEATRE) {
       const native = Number(player.getAttribute(THEATRE_NATIVE_STAGE_ATTRIBUTE)) || 124;
       if (native < 128 && npcName === "ivan strom") {
@@ -8086,6 +8180,18 @@ module.exports = function registerTheBloodMoonRises(api) {
     player.sendMessage("You search the chest and take the crescent moon key.");
   }
 
+  /**
+   * The old cog stays behind when the player teleports out before the drawbridge is repaired (Wiki, The Blood Moon Rises);
+   * it lies where it was found again (rsprox 239/4288, tick 18490), and the doors on the way there stay unlocked.
+   */
+  function leaveCogBehind({ player }) {
+    if (!player || ![STAGE.ESCAPE, STAGE.BLOOD_HUNT].includes(stage(player)) || isInVampyriumRealm(player)) return;
+    const hunt = player.getAttribute(HUNT_ATTRIBUTE) ?? {};
+    if (hunt.drawbridgeRepaired || !hunt.chapelPuzzleSolved || !hunt.jovkaiDoorUnlocked) return;
+    const inventory = player.getInventory();
+    inventory.deleteNumber(HUNT_ITEMS.oldCog, inventory.getAmount(HUNT_ITEMS.oldCog));
+  }
+
   function syncHuntGroundItems(event) {
     const player = event?.player ?? event;
     if (!player ||
@@ -8928,6 +9034,7 @@ module.exports = function registerTheBloodMoonRises(api) {
   api.onObjectInteraction(handleSiegeHallObject);
   api.onObjectRoute(routeSiegeHallWindowRepair);
   api.onObjectInteraction(inspectWyrdFence);
+  api.onObjectInteraction(enterOldLab);
   api.onObjectInteraction(handleCastleThronePuzzle);
   api.onObjectInteraction(handleCastleCellDoor);
   api.onObjectInteraction(handleCastleOuterLibraryLever);
@@ -9004,6 +9111,7 @@ module.exports = function registerTheBloodMoonRises(api) {
   api.onItemAction("Ivandis' writings", { Read: readIvandisWritings });
   api.onNpcInteraction("Aranei", { Heal: healSiegeAranei });
   api.onPlayerProcess(syncHuntGroundItems);
+  api.onCustomEvent("teleport:landed", leaveCogBehind);
   api.onCustomEvent("door:toggle", handleBloodHuntDoorToggle);
   api.onPlayerProcess(processSlepeIvan);
   api.onPlayerProcess(processSlepeManor);
@@ -9057,7 +9165,6 @@ module.exports = function registerTheBloodMoonRises(api) {
   api.onNpcDeath(handleWyrdDeath);
   api.onNpcBeforeDeath(handleWyrdBeforeDeath);
   api.onNpcBeforeDeath(handleGatheringDrakanBeforeDeath);
-  api.onPlayerBeforeDeath(handleWyrdPlayerBeforeDeath);
   module.exports._test = { hasWyrdEarProtection, quest, syncCastleActors };
   api.onCombatHitRoll(allowWyrdHitThroughPrayer);
   api.onCustomEvent("world:object-examine", inspectWyrdFence);
@@ -9067,6 +9174,9 @@ module.exports = function registerTheBloodMoonRises(api) {
   api.onNpcDeath(handleCastleNpcDeath);
   api.onNpcDeath(handleBloodHuntPursuerDeath);
   api.onPlayerBeforeDeath(handleFinalDrakanBeforeDeath);
+  require("../bmr/VampyriumDeaths.TheBloodMoonRises")({ api, wake: wakeInVampyrium, finished: (player) => quest.isComplete(player),
+    inVampyrium: (player) => !quest.isComplete(player) && stage(player) >= STAGE.CASTLE &&
+      (isInVampyriumRealm(player) || inWyrdFight(player)) });
   api.persistAttribute(HIDEOUT_DEFENSE_COMPLETE);
   api.onNpcHitModify(handleSiegeDrakanHit);
   api.onNpcHitModify(handleGatheringDrakanHit);

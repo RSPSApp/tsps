@@ -18,6 +18,7 @@
  *   fade back in, and its `message` on any tick of the trip. A `box` is a message box with its text
  *   and no continue from the click: it gains its continue on tick `box.continue` (Kathy Corkat's
  *   boat, from a video) or closes on tick `box.close` (Sandicrahb's, rsprox 231/3028).
+ *   `cycles` is how long the two fades take when they aren't 50 (the Aranei scouts: 30 out, 15 in, a recording of revision 243).
  * - rowing (Jeb, 224/1434; Holgart in Sea Slug, 20261110T112750): fade out, then seaslug_boat_travel
  *   (461) over the platform with the route's layer, jingle 172 and the minimap off; six ticks later
  *   (the route's `arriveTick` from the click, when its leg is longer) the message box and fade in.
@@ -100,8 +101,8 @@ function setBusy(player, busy) {
   if (id != null) sender(player).sendVarbit(id, busy ? 1 : 0);
 }
 
-function fade(player, out) {
-  const args = out ? [0, 255, 0, 0, FADE_CYCLES] : [0, 0, 0, 255, FADE_CYCLES];
+function fade(player, out, cycles = FADE_CYCLES) {
+  const args = out ? [0, 255, 0, 0, cycles] : [0, 0, 0, 255, cycles];
   return sender(player).mountSubInterface(OVERLAY_ATMOSPHERE_UID, FADE_OVERLAY, 1, { postScripts: [{ scriptId: FADE_SCRIPT, args }] });
 }
 
@@ -282,6 +283,7 @@ function fadeTrip(player, trip) {
   const out = sender(player);
   const [minimapOff, minimapOn] = trip.minimap ?? [];
   const [busyOn, busyOff] = trip.busy ?? [];
+  const [cyclesOut, cyclesIn] = trip.cycles ?? [];
   let abandoned = false;
   const pending = { land: () => { land(); finish(); }, abandon: () => abandon(player, pending, () => {
     abandoned = true;
@@ -304,7 +306,8 @@ function fadeTrip(player, trip) {
   if (trip.sea) seaSounds(player, SEA_JINGLE);
   else if (trip.jingle != null) seaSounds(player, trip.jingle);
   if (trip.message?.at === 0) message(player, trip.message.text, trip.message.spam);
-  fade(player, true);
+  if (minimapOff === 0) setMinimap(player, true);
+  fade(player, true, cyclesOut);
   if (box) out.withChatboxOwner(box, () => Common.core.StatementDialogue.send(player, trip.messageBox, false));
   const moveBoxOn = trip.box ? heldBox(player, trip.box) : null;
   Common.begin(player, pending);
@@ -329,7 +332,7 @@ function fadeTrip(player, trip) {
   at(trip.fadeIn, () => {
     if (!current()) return;
     if (minimapOn === trip.fadeIn) setMinimap(player, false);
-    fadeInMount = fade(player, false);
+    fadeInMount = fade(player, false, cyclesIn);
     finish();
   });
   at(trip.close, () => {
@@ -346,7 +349,7 @@ function fadeTrip(player, trip) {
     });
   }
   if (moveBoxOn) at(trip.box.continue ?? trip.box.close, moveBoxOn);
-  if (minimapOff != null) at(minimapOff, () => { if (current()) setMinimap(player, true); });
+  if (minimapOff > 0) at(minimapOff, () => { if (current()) setMinimap(player, true); });
   if (busyOn != null) at(busyOn, () => { if (current()) setBusy(player, true); });
   runTicks(player, steps);
 }

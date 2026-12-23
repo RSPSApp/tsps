@@ -5,8 +5,7 @@
  * supplies the variant selector for the indexed quest NPCs, the Talk-to
  * interception for the scenes whose variants are not indexed to their speaker
  * (King Gjuki Sorvott IV, Mawnis Burowgar's spawn, Kjedelig/Trogen), the prose
- * condition answers (item/outfit/inventory checks and the tax quiz), the
- * ferry/teleport actions, the jester chest, the tax collection rounds, the
+ * condition answers (item/outfit/inventory checks and the tax quiz), the jester chest, the tax collection rounds, the
  * yakhide/shield crafting, the troll cave and Troll King fight, and the
  * completion reward. The scenes and the bridge repairs are in fremennikisles/:
  * Performance (the jester), Bridges, CaveEntry (the militia) and King.
@@ -84,12 +83,11 @@ module.exports = function registerTheFremennikIslesQuest(api) {
     Inventory,
     Item,
     ItemIdentifiers,
-    Location,
     NpcIdentifiers,
     ObjectIdentifiers,
     Skill,
   } = api.core;
-  const { registerQuest, startTranscript } = require("../QuestRuntime");
+  const { registerQuest, startTranscript, loadTranscripts } = require("../QuestRuntime");
   const createPerformance = require("../fremennikisles/Performance.FremennikIsles");
   const createCaveEntry = require("../fremennikisles/CaveEntry.FremennikIsles");
   const { WEST: BRIDGE_WEST, MIDDLE: BRIDGE_MIDDLE, createBridges } = require("../fremennikisles/Bridges.FremennikIsles");
@@ -125,12 +123,6 @@ module.exports = function registerTheFremennikIslesQuest(api) {
   const MORD_JATIZSO = NpcIdentifiers.MORD_GUNNARS_2; // 1940
   const MORD_IDS = new Set([MORD_RELLEKKA, MORD_JATIZSO]);
 
-  /** Hands an ordinary crossing to the Ferries plugin's captured trip; without it, the plain move. */
-  function ferry(player, route, fallback) {
-    const request = { player, route, handled: false };
-    api.emitCustomEvent("ferries:travel", request);
-    if (!request.handled) player.moveTo(fallback);
-  }
   const SLUG_HEMLIGSSEN = NpcIdentifiers.SLUG_HEMLIGSSEN; // 1895
   const KING_GJUKI_SORVOTT_IV = NpcIdentifiers.KING_GJUKI_SORVOTT_IV; // 1897
   const HRH_HRAFN = NpcIdentifiers.HRH_HRAFN; // 1898
@@ -327,11 +319,6 @@ module.exports = function registerTheFremennikIslesQuest(api) {
   const borkRoll = ({ min, max }) => min + Math.floor(Math.random() * (max - min + 1));
 
   const START_HOOK = "quest:the-fremennik-isles:start";
-
-  // Ferry / teleport tiles (the spawn tiles of each ferryman's dock).
-  const JATIZSO_LANDING = new Location(2419, 3785, 0);
-  const RELLEKKA_LANDING = new Location(2646, 3712, 0);
-  const NEITIZNOT_LANDING = new Location(2314, 3784, 0);
 
   const WRONG_QUIZ1 = new Set([
     "They are ready now.",
@@ -629,8 +616,13 @@ module.exports = function registerTheFremennikIslesQuest(api) {
   // Variant selection (indexed NPCs)
   // ==========================================================================
 
+  /** After the quest he has a talk of his own at each dock (Wiki Transcript:Mord Gunnars). */
   function mordVariant(player, npcId) {
     const stage = stageOf(player);
+    if (quest.isComplete(player)) {
+      return { page: "Mord Gunnars",
+        variant: npcId === MORD_RELLEKKA ? "after-the-fremennik-isles-at-rellekka" : "after-the-fremennik-isles-on-jatizso" };
+    }
     if (npcId === MORD_RELLEKKA) {
       if (stage >= STAGE_HEAD_TAKEN) return "returning-victorious-talking-to-mord-gunnars";
       return "starting-off-learning-about-jatizso-talking-to-mord-gunnars-in-rellekka";
@@ -643,9 +635,17 @@ module.exports = function registerTheFremennikIslesQuest(api) {
     return "starting-off-learning-about-jatizso-talking-to-mord-gunnars-in-jatizso";
   }
 
+  /** After the quest she has a talk of her own at each dock (Wiki Transcript:Maria Gunnars). */
   function mariaVariant(player, npcId) {
     const stage = stageOf(player);
+    if (quest.isComplete(player)) {
+      return { page: "Maria Gunnars",
+        variant: npcId === MARIA_RELLEKKA ? "after-the-fremennik-isles" : "talking-to-maria-gunnars-on-neitiznot" };
+    }
     if (npcId === MARIA_RELLEKKA) {
+      if (stage === STAGE_BRIDGES_REPAIRED) {
+        return "bridge-building-after-learning-about-mawnis-plans-talking-to-maria-gunnars-in-relleka";
+      }
       if (stage >= STAGE_SPY_REPORTED) {
         return "burgher-buddy-after-relaying-the-information-talking-to-maria-gunnars-in-relleka";
       }
@@ -653,6 +653,10 @@ module.exports = function registerTheFremennikIslesQuest(api) {
         return "jestering-around-learning-about-neitiznot-talking-to-maria-gunnars-at-relleka";
       }
       return "starting-off-learning-about-jatizso-talking-to-maria-gunnars";
+    }
+    // Ours: the last talk the Wiki gives her here stays until the quest is done.
+    if (stage >= STAGE_BRIDGES_REPAIRED) {
+      return "bridge-building-after-learning-about-mawnis-plans-talking-to-maria-gunnars-in-neitiznot";
     }
     if (stage >= STAGE_SPY_REPORTED) {
       return "burgher-buddy-after-relaying-the-information-talking-to-maria-gunnars-in-neitiznot";
@@ -972,8 +976,27 @@ module.exports = function registerTheFremennikIslesQuest(api) {
     return false;
   }
 
+  /** The talk whose menu is each dock's own questions and trip. */
+  const DOCK_MENUS = new Map([
+    [MARIA_NEITIZNOT, "jestering-around-learning-about-neitiznot-talking-to-maria-gunnars-on-neitiznot"],
+    [MORD_RELLEKKA, "starting-off-learning-about-jatizso-talking-to-mord-gunnars-in-rellekka"],
+    [MORD_JATIZSO, "starting-off-learning-about-jatizso-talking-to-mord-gunnars-in-jatizso"],
+  ]);
+
   /**
-   * Tax merchants and post-quest Maria: NpcDialogues' default for an indexed NPC
+   * A later talk that ends "(same as above)" goes on to the questions of the dock it is held at: the page has the
+   * other dock's menu, or another townsman's, nearest above it.
+   */
+  function talkWithDockMenu(player, npc, npcId, variant) {
+    const variants = loadTranscripts(api)?.[PAGE]?.variants;
+    const last = variants?.[variant]?.at(-1);
+    if (last?.type !== "jump" || last.reference !== "above") return false;
+    const menu = variants[DOCK_MENUS.get(npcId)]?.findLast((step) => step.type === "choice");
+    return menu !== undefined && startTranscript(api, player, npcId, PAGE, variant, (steps) => [...steps.slice(0, -1), menu], npc);
+  }
+
+  /**
+   * Tax merchants: NpcDialogues' default for an indexed NPC
    * is the first variant on "The Fremennik Isles" page, so this Talk-to hook
    * plays their own-page dialogue instead when the round selector has no quest
    * variant to offer.
@@ -982,10 +1005,9 @@ module.exports = function registerTheFremennikIslesQuest(api) {
     const { player, npcId } = event;
     const option = event.definition?.getActions?.()[event.clickType - 1];
     if (option !== "Talk-to") return;
-    if (npcId === MARIA_RELLEKKA || npcId === MARIA_NEITIZNOT) {
-      if (!quest.isComplete(player)) return;
-      event.handled = true;
-      startTranscript(api, player, npcId, "Maria Gunnars", "after-the-fremennik-isles");
+    if (DOCK_MENUS.has(npcId)) {
+      const variant = MORD_IDS.has(npcId) ? mordVariant(player, npcId) : mariaVariant(player, npcId);
+      if (talkWithDockMenu(player, event.npc, npcId, variant)) event.handled = true;
       return;
     }
     if (!TAX_NPC_IDS.has(npcId) || npcId === ERIC) return;
@@ -1363,17 +1385,6 @@ module.exports = function registerTheFremennikIslesQuest(api) {
   function handleAction(event) {
     const { player, stepId } = event;
     switch (stepId) {
-      // Ferries.
-      case "itvaHf":
-        ferry(player, "jatizso", JATIZSO_LANDING);
-        return;
-      case "ynQW7s":
-      case "BDz1Ek":
-        ferry(player, event.npcId === MARIA_NEITIZNOT ? "neitiznot-back" : "jatizso-back", RELLEKKA_LANDING);
-        return;
-      case "y8Zfde":
-        ferry(player, "neitiznot", NEITIZNOT_LANDING);
-        return;
       // Tuna.
       case "Py3jqy":
         if (hasItem(player, RAW_TUNA)) player.getInventory().deleteNumber(RAW_TUNA, 1);

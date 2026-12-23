@@ -90,6 +90,7 @@ module.exports = function registerTaiBwoWannaiTrioQuest(api) {
     // hand out after the quest; the 2,000 coins came with Timfraku's box and aren't listed.
     otherRewards: ["5,000 Fishing XP", "5,000 Cooking XP", "2,500 Attack XP", "2,500 Strength XP"],
     buildJournal: (player) => buildJournal(t, player),
+    journalAsSent: true,
   });
 
   api.onCustomEvent("npc-dialogue:line", line);

@@ -7,12 +7,11 @@
  * restarts on a spawn, gets 20 ticks back (up to its full length) each time the player
  * disembarks, and starts over on login. The encounter is one of the Wiki's list by its share;
  * strong winds (StrongWinds.Sailing) are about 60% of them, the mysterious glow (MysteriousGlow.Sailing)
- * 12% and the clue turtle 2.5%. An encounter appears ahead of the bow and is gone after a minute.
- * Ours: the others don't exist yet, so their share spawns nothing, and strong winds and glows stay
- * out of a Barracuda Trial.
+ * 12%, lost crates (LostCrate.Sailing) 12% and the clue turtle 2.5%. An encounter appears ahead of
+ * the bow and is gone after a minute. Ours: the others don't exist yet, so their share spawns
+ * nothing, and strong winds, glows and crates stay out of a Barracuda Trial.
  *
- * Retrieve: from the boat's deck, within reach of it. A player at the helm lets go of it (the
- * boat stops as leaving the helm does), walks to the deck tile nearest the turtle and faces it.
+ * Retrieve: from the boat's deck, within reach of it (EncounterReach.Sailing), facing it.
  * Then the turtle swims three tiles towards them; on its last stroke the player plays
  * human_pickupfloor_and_wave and the turtle dives. A tick later the clue (a scroll box after X
  * Marks the Spot) is in the inventory with 50 Sailing XP and the box "You find a bottle attached
@@ -26,16 +25,20 @@
 const { hasKeg } = require("./Kegs.Sailing");
 const seaCommon = require("./seacombat/Common.SeaCombat");
 const Creatures = require("./seacombat/Creatures.SeaCombat");
+const EncounterReach = require("./EncounterReach.Sailing");
+const LostCrate = require("./LostCrate.Sailing");
 const MysteriousGlow = require("./MysteriousGlow.Sailing");
 const StrongWinds = require("./StrongWinds.Sailing");
 const { runs: trialRuns } = require("./barracudatrials/Common.BarracudaTrials");
+
+const { approach, fromDeck, later, underTheBoat } = EncounterReach;
 
 const CLUE_TURTLE = 15124;
 const ENCOUNTER_TICKS = 120;
 const STOUT_ENCOUNTER_TICKS = 115;
 const DISEMBARK_TICKS = 20;
 const ROLL_SIDES = 6;
-/** Ocean encounters by their share of spawns (Wiki: Ocean encounters). Only the winds, the glow and the turtle exist. */
+/** Ocean encounters by their share of spawns (Wiki: Ocean encounters). Only the winds, the glow, crates and the turtle exist. */
 const ENCOUNTERS = Object.freeze([
   { key: "strong_winds", share: 60 },
   { key: "mysterious_glow", share: 12 },
@@ -51,8 +54,6 @@ const LIFETIME_TICKS = 100;
 /** Ours, as live spawns them: 22 to 28 tiles ahead of the bow, near its line. */
 const SPAWN_AHEAD = Object.freeze({ min: 22, max: 28 });
 const SPAWN_SIDEWAYS = 4;
-/** Ours: how far off the boat a turtle can be retrieved (live took one 8 tiles off, refused at 10). */
-const REACH = 8;
 const SWIM_STEPS = 3;
 const XP = 50;
 const MIN_LEVEL = 5;
@@ -65,7 +66,6 @@ const TIERS = Object.freeze([
   { level: 30, weights: { easy: 8, medium: 12 } },
   { level: MIN_LEVEL, weights: { easy: 1 } },
 ]);
-const UNDER_THE_BOAT = "You can't interact with something under the boat!";
 const REFUSED = "You can't take that clue scroll from this turtle.";
 
 let api;
@@ -159,6 +159,11 @@ function spawnGlow(player, boat, random = Math.random) {
   return tile && MysteriousGlow.spawn(player, tile);
 }
 
+function spawnCrate(player, boat, random = Math.random, tier = undefined) {
+  const tile = spawnTile(boat, random);
+  return tile && LostCrate.spawn(player, tile, random, tier);
+}
+
 function remove(npc) {
   turtles.delete(npc);
   npc.setScriptedMovement?.(false);
@@ -171,6 +176,7 @@ function onTick(random = Math.random) {
   tick++;
   StrongWinds.onTick(random);
   MysteriousGlow.onTick(random);
+  LostCrate.onTick();
   for (const [npc, turtle] of turtles) {
     if (!npc.isRegistered?.()) turtles.delete(npc);
     else if (!turtle.retrieving && tick >= turtle.expiresAt) remove(npc);
@@ -184,6 +190,7 @@ function onTick(random = Math.random) {
     const encounter = rollEncounter(random);
     if (encounter === "strong_winds" && !trialRuns.has(player)) spawnWinds(player, boat, random);
     if (encounter === "mysterious_glow" && !trialRuns.has(player)) spawnGlow(player, boat, random);
+    if (encounter === "lost_crate" && !trialRuns.has(player) && LostCrate.canMeet(player)) spawnCrate(player, boat, random);
     if (encounter !== "clue_turtle") continue;
     if (player.getSkillManager().getCurrentLevel(core.Skill.SAILING) < MIN_LEVEL) continue;
     spawnTurtle(player, boat, random);
@@ -198,31 +205,10 @@ function onLeft({ player, reason }) {
   if (timer) timer.ticks = Math.min(ENCOUNTER_TICKS, timer.ticks + DISEMBARK_TICKS);
 }
 
-/**
- * Whether an NPC lies under the hull of the boat the player is aboard (any sea NPC can: its
- * options then answer "You can't interact with something under the boat!").
- */
-function underTheBoat(player, npc) {
-  const boat = core.BoatManager.getBoatAboard(player);
-  return !!boat && seaCommon.distanceToBoat(npc, boat) === 0;
-}
-
-function later(entity, ticks, action) {
-  const { Task, TaskManager } = core;
-  TaskManager.submit(new (class extends Task {
-    constructor() { super(Math.max(1, ticks), entity, false); }
-    execute() {
-      this.stop();
-      action();
-    }
-  })());
-}
-
 /** Retrieve is reached from the deck. */
 function route(event) {
   if (event.npc?.getId?.() !== CLUE_TURTLE || !turtles.has(event.npc)) return;
-  event.range = REACH;
-  event.ignoreProjectileClip = true;
+  fromDeck(event);
 }
 
 function retrieve(event) {
@@ -231,43 +217,12 @@ function retrieve(event) {
   if (npc?.getId?.() !== CLUE_TURTLE || !turtle) return false;
   event.handled = true;
   if (turtle.retrieving || turtle.walking === player || !core.BoatManager.getBoatAboard(player)) return true;
-  api.emitCustomEvent("sailing:leave-helm", { player });
-  walkThenRetrieve(player, npc, turtle);
+  approach(player, npc, turtle, () => turtles.has(npc), () => arrive(player, npc, turtle));
   return true;
-}
-
-/** The player walks to the deck tile nearest the turtle, then takes the bottle. */
-function walkThenRetrieve(player, npc, turtle) {
-  const tile = core.BoatManager.deckTileToward(player, npc);
-  if (!tile) return void arrive(player, npc, turtle);
-  const movement = player.getMovementQueue();
-  movement.reset();
-  core.PathFinder.calculateWalkRoute(player, tile.getX(), tile.getY());
-  const { Task, TaskManager } = core;
-  const start = player.getLocation();
-  turtle.walking = player;
-  TaskManager.submit(new (class extends Task {
-    constructor() { super(1, player, false); }
-    stop() {
-      if (turtle.walking === player) turtle.walking = undefined;
-      super.stop();
-    }
-    execute() {
-      if (!turtles.has(npc) || !core.BoatManager.getBoatAboard(player)) return void this.stop();
-      const at = player.getLocation();
-      if (movement.isMovings?.() || movement.size?.() > 0) return;
-      this.stop();
-      // Walking elsewhere (a click on the deck) drops it.
-      const arrived = at.getX() === tile.getX() && at.getY() === tile.getY();
-      if (arrived || (at.getX() === start.getX() && at.getY() === start.getY())) arrive(player, npc, turtle);
-    }
-  })());
 }
 
 function arrive(player, npc, turtle) {
   if (turtles.get(npc) !== turtle || turtle.retrieving) return;
-  player.setPositionToFace(npc.getLocation());
-  if (underTheBoat(player, npc)) return void player.sendMessage(UNDER_THE_BOAT);
   const tier = rollTier(player.getSkillManager().getCurrentLevel(core.Skill.SAILING));
   const allowed = { player, tier, allowed: null };
   if (tier) api.emitCustomEvent("treasure-trails:can-receive", allowed);
@@ -327,6 +282,14 @@ function glowCommand({ player }) {
   if (!spawnGlow(player, boat)) player.sendMessage("No open water ahead.");
 }
 
+/** ::lostcrate [tier] - a lost crate ahead of the boat you're aboard. */
+function crateCommand({ player, parts }) {
+  const boat = core.Sailing.instanceAboard(player);
+  if (!boat) return void player.sendMessage("Board your own boat first.");
+  const tier = LostCrate.TIERS.find((candidate) => candidate.key === parts[1]?.toLowerCase());
+  if (!spawnCrate(player, boat, Math.random, tier)) player.sendMessage("No open water ahead, or no crate for your level.");
+}
+
 function onLogout({ player }) {
   timers.delete(player);
 }
@@ -346,6 +309,8 @@ function attach(pluginApi) {
   seaCommon.init(api);
   StrongWinds.attach(api);
   MysteriousGlow.attach(api);
+  EncounterReach.attach(api);
+  LostCrate.attach(api);
 }
 
 module.exports = {
@@ -362,12 +327,16 @@ module.exports = {
   register(pluginApi) {
     attach(pluginApi);
     api.onServerStartup(startTicking);
-    api.onNpcRoute(route);
-    api.onAnyNpcInteraction({ Retrieve: retrieve });
+    api.onNpcRoute((event) => {
+      route(event);
+      LostCrate.route(event);
+    });
+    api.onAnyNpcInteraction({ Retrieve: (event) => retrieve(event) || LostCrate.retrieve(event) });
     api.onCustomEvent("sailing:left", onLeft);
     api.onPlayerLogout(onLogout);
     api.registerCommand("clueturtle", command, core.PlayerRights.DEVELOPER, "Spawn a clue turtle ahead of your boat");
     api.registerCommand("strongwinds", windsCommand, core.PlayerRights.DEVELOPER, "Spawn strong winds ahead of your boat");
     api.registerCommand("mysteriousglow", glowCommand, core.PlayerRights.DEVELOPER, "Spawn a mysterious glow ahead of your boat");
+    api.registerCommand("lostcrate", crateCommand, core.PlayerRights.DEVELOPER, "Spawn a lost crate ahead of your boat: [tier]");
   },
 };

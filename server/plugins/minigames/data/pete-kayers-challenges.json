@@ -366,7 +366,7 @@
         "goal": 8,
         "ticks": 7,
         "talk": [
-          ["pvptut_tutor_instance", "Excellent! Now faster!"]
+          ["pvptut_tutor_instance", "Excellent! Now faster!", "overhead"]
         ]
       },
       {
@@ -383,7 +383,7 @@
         "ticks": 7,
         "triangle": true,
         "talk": [
-          ["pvptut_tutor_instance", "Excellent! Carry on!"]
+          ["pvptut_tutor_instance", "Excellent! Carry on!", "overhead"]
         ]
       }
     ],

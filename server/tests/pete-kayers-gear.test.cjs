@@ -144,7 +144,7 @@ async function listen(f) {
   }
   return heard;
 }
-const lines = (talk) => talk.map(([who, text]) => [who === null ? NOBODY : D().getNpcId(who), text]);
+const lines = (talk) => talk.filter(([, , where]) => where !== "overhead").map(([who, text]) => [who === null ? NOBODY : D().getNpcId(who), text]);
 
 const beside = (f, npc) => f.p.setLocation(npc.getLocation().transform(0, -1));
 const isWorn = (f, name) => f.p.getEquipment().getItems().some((item) => item?.getId() === id(name));
@@ -254,7 +254,9 @@ test("from stage 2 he changes after every attack, never twice to the same, and p
   assert.equal(said.every((line) => overhead.praise.includes(line)), true);
   await tick(f, session);
   assert.deepEqual([shows(f), stage(f), score(f)], [1, 3, 0]);
-  assert.deepEqual(await listen(f), lines(gear.stages[2].talk));
+  assert.deepEqual([said.at(-1), box(f)], ["Excellent! Now faster!", -1], "over his head, with nothing to click away");
+  await tick(f, session);
+  assert.equal(session.due - session.tick, gear.stages[2].ticks, "so the next attack is due at once");
 });
 
 test("too slow, in the wrong style or in part of the gear, and the streak starts again", async (t) => {
@@ -631,6 +633,22 @@ test("asked again Pete repeats the stage, waits with the clock, and makes the ki
   await askAgain();
   const held = [...f.inv.getValidItems(), ...f.p.getEquipment().getValidItems()].map((item) => item.getId()).sort();
   assert.deepEqual(held, session.row.items.map(([, , item]) => item).sort(), "all of it, and nothing twice");
+});
+
+test("stage 5 opens with a call as well, and asked again Pete calls it out once more", async (t) => {
+  const f = actor(t);
+  const session = await reach(f, 4);
+  await listen(f);
+  const said = overheads(session);
+  for (let i = 0; i < gear.stages[3].goal; i++) await answer(f, session, counter);
+  f.p.getCombat().reset();
+  await tick(f, session);
+  assert.deepEqual([stage(f), said.at(-1), box(f)], [5, "Excellent! Carry on!", -1]);
+  said.length = 0;
+  f.p.setLocation(session.pete.getLocation().transform(1, 0));
+  await tick(f, session, npcOption(session.pete, TALK_TO));
+  for (let i = 0; i < 3 && !said.length; i++) await tick(f, session);
+  assert.deepEqual([said[0], box(f)], ["Excellent! Carry on!", -1]);
 });
 
 test("once it is done Pete offers more practice or the way out, and none of the kit leaves", async (t) => {

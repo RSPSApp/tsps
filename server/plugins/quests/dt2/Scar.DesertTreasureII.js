@@ -38,6 +38,32 @@ const SHIP_BURNED = "You burn the ship, causing the Scar to spit you out...";
 const SHIP_TOO_DAMP = "You try to light the ship's wood, but it's too damp. You will need something else to accelerate the burning.";
 const SMOKE_WARNING = "The area down this passage has filled with smoke. While your face protection will help, there will still be some risk.";
 const SMOKE_PROMPT = "The area down this passage is dangerous.";
+/**
+ * The burnt ships' smoke in the second and the final passage (`two` and `three`). Wiki, quest page: "subsequent
+ * passages will require a slayer helmet or facemask, or you will periodically choke and take 10 damage. The final
+ * passage will deal damage to the player even with a facemask, although it will be reduced". rsprox 1703, the final
+ * passage with a mask, landed on 7205: the line on 7606, 7656, 7806, 7856 and 7906 and 2 off the tick after, and
+ * nothing on the ticks between that found the player in one of the three puzzle rooms. The line without a mask is
+ * not recorded, so it is the same one.
+ */
+const SMOKE = {
+  every: 50,
+  line: "Your lungs feel the effects of the smoke.",
+  unmasked: 10,
+  /** Each passage's map corner, what its smoke does through a mask, and its puzzle rooms ([x, y, x, y] on that map). */
+  passages: {
+    two: { source: [1696, 6400], masked: 0, rooms: [
+      [1731, 6418, 1755, 6423], [1731, 6424, 1752, 6429], [1732, 6412, 1752, 6417], // the axons
+      [1770, 6424, 1789, 6441], [1773, 6420, 1787, 6423], // the nerve endings
+      [1735, 6439, 1754, 6450], [1738, 6451, 1749, 6456], // the summoning circle
+    ] },
+    three: { source: [1856, 6400], masked: 2, rooms: [
+      [1899, 6429, 1916, 6446], // the growths
+      [1888, 6402, 1906, 6410], // the brain pillar
+      [1862, 6423, 1876, 6440], // the unlit veins
+    ] },
+  },
+};
 /** Live's stoneplaque (748) lines ms1..ms11 (components 3..13) for each tablet, read with its op2. */
 const TABLET_LINES = {
   28438: ["", "By order of the Praefectus Classis, all vessels are to be prepared for", "battle.", "",
@@ -580,6 +606,22 @@ module.exports = function createScar(api, ctx) {
     mesbox(p, SMOKE_WARNING, () => api.sendMultiChatboxPrompt(p, SMOKE_PROMPT, "I'll be alright.", enter, "I'll come back later.", () => {}));
   }
 
+  /** Each tick of a smoke-filled passage: the count starts at the landing and runs on through the puzzle rooms. */
+  function smokeTick(p, area, passage) {
+    area.smokeTicks = (area.smokeTicks ?? -1) + 1;
+    if (area.smokeTicks <= 1 || area.smokeTicks % SMOKE.every !== 1) return;
+    const { source, masked, rooms } = SMOKE.passages[passage];
+    const [x, y] = toSource(area, source, p.getLocation());
+    if (rooms.some(([x0, y0, x1, y1]) => x >= x0 && x <= x1 && y >= y0 && y <= y1)) return;
+    const damage = require("../../skills/Mining.plugin.js").wearsBreathingFilter(p) ? masked : SMOKE.unmasked;
+    if (damage <= 0) return;
+    spam(p, SMOKE.line);
+    later(p, 1, () => {
+      if (p.getPrivateArea?.() !== area || !(p.getHitpoints() > 0)) return;
+      p.getCombat().getHitQueue().addPendingDamage([new api.core.HitDamage(damage, api.core.HitMask.RED)]);
+    });
+  }
+
   /** An NPC only `p` sees, in `area`, added as the quest file adds its own. */
   function spawnOwned(p, area, id, tile, scripted = false) {
     const npc = api.core.NPC.create(id, tile);
@@ -950,7 +992,7 @@ module.exports = function createScar(api, ctx) {
   }
 
   return {
-    DISTURBED, SHIP_BURNED, SMOKE_WARNING, TABLET_LINES, CHALLENGE_VARBITS,
+    DISTURBED, SHIP_BURNED, SMOKE_WARNING, SMOKE, TABLET_LINES, CHALLENGE_VARBITS,
     PATHFINDER, PATHBREAKER, KNOCKED_OUT, ORB_SPAWNS, SUMMONING, BOARDING, LEVIATHAN_REVEAL, LEVIATHAN_LAIR,
     LEVIATHAN_PATHFINDER, PERSTEN_ROWS_OUT,
     setLairBoat, escapeLair, spawnRestingLeviathan, spawnLeviathanPathfinder, stepLeviathanPathfinder,
@@ -958,7 +1000,7 @@ module.exports = function createScar(api, ctx) {
     onNeuronFloor, spawnNeuronOrbs, clearNeuronOrbs, pushNeuronOrb, neuronTick, neuronOrb, severTether,
     startSummoningRoom, summoningTick, worshipperKilled, wreckPassage, boardingScene, endBoardingScene, leviathanReveal,
     later, animate, sound, spam, mesbox, objectBox, playerLine, disturb, crawl, neuralTeleport, searchSkeletonKey, searchCrate, searchSkeletonPowder, searchNotebook,
-    openChest, readTablet, burnShip, hopStones, climbHandholds, useBrainHolds, announceLeviathanKill, smokeWarning, finishMemoryRoom,
+    openChest, readTablet, burnShip, hopStones, climbHandholds, useBrainHolds, announceLeviathanKill, smokeWarning, smokeTick, finishMemoryRoom,
     fade: (p, out) => Scenes.fade(p, out),
   };
 };

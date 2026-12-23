@@ -245,14 +245,30 @@ module.exports = function registerLassar(api, ctx) {
     entry.next = now() + (entry.queue.length ? WHISPER_LINE_TICKS : WHISPER_GAP);
   }
   const SANITY_RESTORE_DELAY = 8; // rsprox 1703, 249820-249999
+  /**
+   * Wiki, Sanity: at 0 "the player will receive the message", then "damage every 2 ticks; this starts at 5 damage, and
+   * doubles afterwards; 10 damage at 4 ticks, 20 at 6, 40 at 8, 80 at 10", and a sixth hit of 160.
+   */
+  const INSANITY = { line: "<col=ef1020>The darkness of the Shadow Realm begins to consume your mind!", every: 2, first: 5 };
+  const insanity = new WeakMap(); // player -> ticks spent at 0
+  function loseMind(p) {
+    const ticks = (insanity.get(p) ?? -1) + 1;
+    insanity.set(p, ticks);
+    if (ticks === 0) p.sendMessage(INSANITY.line);
+    else if ((ticks + 1) % INSANITY.every === 0) { // a hit queued here lands on the next tick
+      const damage = INSANITY.first * 2 ** ((ticks + 1) / INSANITY.every - 1);
+      p.getCombat?.()?.getHitQueue?.()?.addPendingDamage?.([new core.HitDamage(damage, core.HitMask.RED)]);
+    }
+  }
   function processSanity(p, state) {
     if (!state.entered || inside(p)) return;
     const sanity = Math.max(0, Math.min(100, Number(state.sanity ?? 100)));
+    if (sanity > 0 || !state.inShadow) insanity.delete(p);
     if (state.inShadow) {
       if (shielded(p, state)) return; // next to a shadow blocker (Wiki)
       // shortcut: a conversation holds the drain (1703: 43 at t14627, 42 at t14637, over the remnant's talk).
       if (p.getDialogueManager?.()?.isActive?.()) return;
-      if (sanity === 0) p.getCombat?.()?.getHitQueue?.()?.addPendingDamage?.([new core.HitDamage(2, core.HitMask.RED)]);
+      if (sanity === 0) loseMind(p);
       else update(p, { sanity: sanity - 1 });
       return;
     }

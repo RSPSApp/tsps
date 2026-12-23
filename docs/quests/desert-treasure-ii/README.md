@@ -62,6 +62,22 @@ Newest first.
   ends the cutscene. Its argument, camera and interface used to follow the player to where they landed,
   and its doors were placed in the copy of the temple that was gone. A death just before the argument
   ends it too; the argument used to stay open after the respawn. The next visit plays the cutscene and the fight. Not recorded.
+- **fixed** (2026-12-22) Seven faults in the four chapters.
+  - Graves: a death in a private room of the quest leaves its grave where that room lets out (Wiki, Grave,
+    rev 15352580: "either at the spot the player died or outside the instance"). It went to Lumbridge. The
+    bosses' own graves are unchanged.
+  - The Stranglewood ruins: the scene can't be clicked away, no Strangled reaches the player in it (live plays
+    it in a copy, 1703 [2043]-[2094]), it starts over when something else closed its chat, and a login in the
+    closed building beside the ruins starts it again. Kasonde up there is 12400, which the cache shows while
+    `dt2_stranglewood` is 16-18 and 22-24 ([2074]), so he no longer stands there while he waits below.
+  - The Scar's flooded rooms: leaving a passage by any way, a teleport too, ends the breath count. It ran on,
+    and the next visit was drowned on dry land.
+  - The Scar's smoke: every 50 ticks from the landing, 10 from a bare face in the second and the final passage
+    and 2 through a mask in the final one, none in the puzzle rooms (Wiki; 1703 lands on 7205, line on 7606,
+    7656, 7806, 7856 and 7906).
+  - The Catalytic Guardian lets a player who teleported out of the Scar back in; he said nothing until a relog.
+  - Lassar: at no sanity the Shadow Realm says so and then takes 5, 10, 20, 40 and on, every second tick
+    (Wiki, Sanity). It took 2 a tick, without a word.
 - **fixed** (2026-12-22) Points where the quest could not go on, and saves already there go on too.
   - The Stranglewood temple: the player, both guards and Kasonde stand on the capture's tiles
     (1703 [3027], [3028], [3959], [3999]; its map starts at 1176,9808). One guard stood inside a
@@ -160,9 +176,7 @@ Newest first.
   side ("I can't reach that!"): the blocker schematic from the east, the green key and the idol
   schematic from the north, the red key from the east. Each can be taken from another side.
 - **open** (2026-12-10, in-game check) Not fixed: the cell escape crosses the door at run speed
-  (live walks, two ticks); the ruins cutscene
-  stopped after "Ah..." twice with a Strangled and a random event nearby; aftermath lines show speaker "null" after the
-  scene changes; the quest Leviathan kill counts for Leviathan combat achievements.
+  (live walks, two ticks); aftermath lines show speaker "null" after the scene changes; the quest Leviathan kill counts for Leviathan combat achievements.
 - **open** (2026-12-10) Transcript data, for osrsreboxed-db: Elissa's "Sorry I need to go." (live
   "Sorry, I need to go."); Azzanadra's ring line (live "Allow me to grant you an upgraded
   version..."); a Smith line in the finale reads differently in 1703; the Mysterious Bandit's
@@ -320,6 +334,16 @@ Newest first.
 - **fixed** The Ancient Vault rendered as void in the middle (only plane 1 of its map was copied). Fixed in #1666.
 
 ## Runs
+
+### 2026-12-22 · agent · the seven faults above
+
+- **Start:** fresh accounts at stage 7 (dt2 42), each set up at its chapter by attributes: the ruins (dt2_stranglewood
+  16), the Scar's final passage, and Lassar's Shadow Realm with 6 sanity. Aid: `::tele`.
+- **Result:** at the ruins, walking away, closing the chat and two relogs left the scene on, and it ended with
+  Kasonde's talk and the way down. A death in his hideout left the grave at 1193,3405. In the final passage the
+  smoke took 10 from a bare face; a Varrock tablet broken under water, the guardian's talk and 60 ticks in the
+  passage again cost no breath. No sanity took 5, 10, 20 and 40 and then the player.
+- **Checks:** `dt2-chapters.test.cjs` (new), `quest-plugins`, `dt2-*`, `gravestones`, `instance-death-outside`, `whisperer`.
 
 ### 2026-12-22 · agent · the Stranglewood, Lassar and Ghorrock chapters on foot
 

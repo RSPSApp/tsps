@@ -1,0 +1,28 @@
+name: Progress checks
+
+on:
+    pull_request:
+        paths:
+            - 'docs/progress/**'
+            - 'scripts/check-content-progress.mjs'
+            - 'scripts/collect-progress-notes.mjs'
+            - 'scripts/collect-progress-notes.test.cjs'
+            # Imported by the scripts above.
+            - 'scripts/check-parity-ledger.mjs'
+            - 'scripts/run-parity-censuses.mjs'
+            - '.github/workflows/progress-checks.yml'
+
+permissions:
+    contents: read
+
+jobs:
+    check:
+        if: github.repository == 'RSPSApp/tsps'
+        runs-on: ubuntu-latest
+        steps:
+            - uses: actions/checkout@v4
+            - uses: actions/setup-node@v4
+              with:
+                  node-version: 22
+            - run: node scripts/check-content-progress.mjs
+            - run: node --test scripts/collect-progress-notes.test.cjs

@@ -24,7 +24,11 @@ class Fight {
     this.events = [];
     this.tentacles = [];
     this.awakened = session.awakened ? Common.data.awakened : null;
-    this.thresholds = this.awakened?.thresholds ?? Common.data.thresholds;
+    this.quest = session.quest ? Common.data.questFight : null;
+    /** The numbers the awakened or the quest's fight has instead of the post-quest one's. */
+    this.variant = this.awakened ?? this.quest;
+    this.npcs = Common.formsOf(session);
+    this.thresholds = this.variant?.thresholds ?? Common.data.thresholds;
     this.rotation = this.awakened ? this.awakened.rotations[Common.random(0, 1)]
       : Common.random(0, 1) ? ['screech', 'souls', 'seeds'] : ['seeds', 'screech', 'souls'];
     this.startCycle = Common.core.World.getProcessCycle();
@@ -63,7 +67,7 @@ class Fight {
     }
     this.at(4, () => {
       this.waking = false;
-      this.boss.setNpcTransformationId(Common.data.npcs.boss);
+      this.boss.setNpcTransformationId(this.npcs.boss);
       this.boss.performAnimation(Common.core.Animation.DEFAULT_RESET_ANIMATION);
     });
   }
@@ -184,8 +188,8 @@ class Fight {
       if (!this.pursuitCancelled)
         return;
     }
-    if (this.boss.getNpcTransformationId() === Common.data.npcs.melee && this.tick >= this.bindingFormUntil)
-      this.boss.setNpcTransformationId(Common.data.npcs.boss);
+    if (this.boss.getNpcTransformationId() === this.npcs.melee && this.tick >= this.bindingFormUntil)
+      this.boss.setNpcTransformationId(this.npcs.boss);
     if (this.inMelee()) {
       if (this.tick >= this.nextAttack)
         this.melee();
@@ -208,8 +212,8 @@ class Fight {
     return dx + dy <= 1;
   }
   volley() {
-    if (this.boss.getNpcTransformationId() === Common.data.npcs.melee)
-      this.boss.setNpcTransformationId(Common.data.npcs.boss);
+    if (this.boss.getNpcTransformationId() === this.npcs.melee)
+      this.boss.setNpcTransformationId(this.npcs.boss);
     const base = Common.random(0, 1) ? 'magic' : 'ranged';
     const pattern = this.pattern(base);
     const hand = this.enraged ? this.attacks % 2 : 0;
@@ -230,7 +234,7 @@ class Fight {
     }));
     if (!this.enraged)
       this.at(pattern.length + 2, () => this.spawnTentacles());
-    this.nextAttack = this.tick + (this.enraged ? 2 : 10);
+    this.nextAttack = this.tick + (this.enraged ? this.quest?.enragedAttackTicks ?? 2 : 10);
   }
   impact(style) {
     if (!this.alive())
@@ -251,7 +255,7 @@ class Fight {
     const hit = new PendingHit(this.boss, this.player, method, { delay: 0, damage: 0 });
     // That sound replaces the player's block sound and hurt voice (rsprox 229/911000 tick 76, 226/01703 tick 15883).
     hit.silentImpact = true;
-    CombatFactory.applyStyleDamage(hit, (this.awakened ?? Common.data).maxHit[style]);
+    CombatFactory.applyStyleDamage(hit, (this.variant ?? Common.data).maxHit[style]);
     if (Common.protectedFrom(this.player, style)) {
       for (const part of hit.getHits())
         part.setDamage(0);
@@ -285,7 +289,7 @@ class Fight {
     const protectedMelee = Common.protectedFrom(this.player, 'melee');
     const damage = this.awakened
       ? Common.random(...(protectedMelee ? this.awakened.protectedMelee : this.awakened.melee))
-      : Common.random(28, 42);
+      : Common.random(...(this.quest?.melee ?? [28, 42]));
     // Tentacular describes roughly one-third mitigation. Exact rounding and
     // the ordinary roll distribution remain unmeasured.
     const amount = protectedMelee && !this.awakened ? Math.floor(damage * 2 / 3) : damage;
@@ -301,7 +305,7 @@ class Fight {
     const geometry = Common.data.binding;
     this.pursuitAt = this.tick + geometry.pursuitTicks;
     this.boss.getMovementQueue().reset();
-    this.boss.setNpcTransformationId(Common.data.npcs.melee);
+    this.boss.setNpcTransformationId(this.npcs.melee);
     this.boss.performAnimation(new Common.core.Animation(Common.data.animations.binding));
     this.boss.performGraphic(new Common.core.Graphic(Common.data.graphics.bindingCast, 0, 120));
     Common.sound(this.player, Common.data.sounds.bindCast);
@@ -327,7 +331,7 @@ class Fight {
     if (this.boss.getTimers().has(TimerKey.FREEZE)) {
       this.player.getTimers().cancel(TimerKey.FREEZE);
       this.boundUntil = 0;
-      this.boss.setNpcTransformationId(Common.data.npcs.boss);
+      this.boss.setNpcTransformationId(this.npcs.boss);
       return;
     }
     if (this.pursuitCancelled)
@@ -335,7 +339,7 @@ class Fight {
     if (this.completed >= 3 && this.boss.getHitpoints() < 100) {
       this.boss.getMovementQueue().reset();
       this.pursuitCancelled = true;
-      this.boss.setNpcTransformationId(Common.data.npcs.boss);
+      this.boss.setNpcTransformationId(this.npcs.boss);
       // Independently normal captures restore form at cancellation and
       // launch the first auto two ticks later (volley schedules at +1).
       this.nextAttack = this.tick + 1;
@@ -416,7 +420,7 @@ class Fight {
         for (let step = 1; step <= 4; step++) {
           if (p.getX() === t.x + dx * step && p.getY() === t.y + dy * step) {
             t.wave.hit = true;
-            Common.damage(this, this.awakened?.tentacleDamage ?? 20, this.awakened?.tentacleDamage ?? 20);
+            Common.damage(this, this.variant?.tentacleDamage ?? 20, this.variant?.tentacleDamage ?? 20);
             break;
           }
         }
@@ -483,12 +487,12 @@ function beforeDeath(event) {
     fight.enraged = true;
     fight.events = fight.events.filter(event => event.launched);
     fight.boundUntil = 0;
-    if (fight.boss.getNpcTransformationId() === Common.data.npcs.melee)
-      fight.boss.setNpcTransformationId(Common.data.npcs.boss);
+    if (fight.boss.getNpcTransformationId() === fight.npcs.melee)
+      fight.boss.setNpcTransformationId(fight.npcs.boss);
     fight.boss.getMovementQueue().reset();
     fight.clearTentacles();
     Specials.clear(fight);
-    const restored = fight.awakened?.enrageHitpoints ?? 140;
+    const restored = fight.variant?.enrageHitpoints ?? 140;
     // The enrage's hitpoints are a phase, not her own pool, so she keeps the combat XP bonus of her
     // full hitpoints (docs/combat-xp-bonus.md).
     fight.boss.setCombatXpMultiplier(fight.boss.getCombatXpMultiplier());
@@ -676,7 +680,7 @@ function slayerEligible(request) {
 function attach(api) {
   api.onCustomEvent('npc-drops:chance', dropChance);
   api.onCustomEvent('slayer:target-eligible', slayerEligible);
-  api.registerNpcCombatMethodProvider(Common.data.npcs.boss, combatClass());
+  api.registerNpcCombatMethodProvider([Common.data.npcs.boss, Common.data.questFight.npcs.boss], combatClass());
   api.onNpcBeforeDeath(beforeDeath);
   api.onNpcDeathAnimation(onDeathAnimation);
   api.onNpcDeath(onDeath);

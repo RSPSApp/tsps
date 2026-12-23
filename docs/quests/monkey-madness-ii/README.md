@@ -93,6 +93,9 @@ Glough attacks every six ticks. Melee (4666) lands one tick after the swing, wit
 and knockdown. His stamp (7183) sends rocks along the line to the player and lands after two
 ticks. His spell (7176) holds the player for five ticks, moves them on tick two and hits on
 tick five. He keeps his target through the move.
+Between rooms, while he walks to the next one, he cannot be attacked and nothing hurts him (hits already on
+their way, poison, recoil); the fight goes on from where he arrives. This is ours: no recording or Wiki text says
+whether he can be hurt on the way.
 
 | Room | Adjacent | At range |
 |---|---|---|

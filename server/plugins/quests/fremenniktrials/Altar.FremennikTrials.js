@@ -4,7 +4,7 @@
  *
  * A raw shark gives two charges, a raw manta ray three and a raw sea turtle four, and a raw bass two while a ring of
  * Charos(a) is worn; the easy Fremennik Diary adds one. Fish and lyre are swapped as they are in the Bard's trial, whose
- * altar this is (Bard.FremennikTrials.js). The lyre must have no charges left.
+ * altar this is (Bard.FremennikTrials.js). The lyre must have no charges left, and she takes no noted fish.
  *
  * Ours:
  * - The Wiki has Fossegrimen's words for the shark only; the other fish get the same.
@@ -145,7 +145,7 @@ module.exports = function attachFremennikTrialsAltar(api, ctx) {
   for (const id of STEPS_NO_FISH) ctx.action(id, (event) => { event.box = { statement: true }; });
   for (const offering of OFFERINGS) {
     ctx.conditionStep(offering.step, presentFish(offering));
-    api.onItemOnObject(offering.item, "Strange altar", offerFish);
+    api.onItemOnObject(offering.item, "Strange altar", offerFish, { noted: false });
   }
   api.onObjectInteraction("Strange altar", { Summon: summon });
   api.onNpcInteraction("Fossegrimen", { "Talk-to": talkTo });

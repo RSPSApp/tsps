@@ -149,6 +149,15 @@ test("the imbued lyre never runs out", async (t) => {
   assert.deepEqual(tile(f), JATIZSO);
 });
 
+test("the landing in Rellekka is never the tree stump in its square", async (t) => {
+  const f = actor(t, I.ENCHANTED_LYRE_I_);
+  const offsets = [0, -2, 1, 1]; // the stump at 2662,3642, then a free tile
+  t.mock.method(core.Misc, "randomInclusive", () => offsets.shift());
+  await play(f, I.ENCHANTED_LYRE_I_);
+  settle(f);
+  assert.deepEqual(tile(f), [2663, 3645, 0]);
+});
+
 test("walking off or dying during the strum keeps the charge, and the lyre plays again", async (t) => {
   const f = actor(t, I.ENCHANTED_LYRE_3_);
   await play(f, I.ENCHANTED_LYRE_3_);

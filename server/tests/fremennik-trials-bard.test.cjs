@@ -346,6 +346,18 @@ test("after the quest a raw bass is refused without the ring of Charos(a)", asyn
   assert.deepEqual([held(f, I.LYRE), held(f, I.RAW_BASS)], [1, 1]);
 });
 
+test("after the quest noted fish are not accepted, on the altar or in the menu", async (t) => {
+  for (const fish of [I.RAW_SHARK, I.RAW_MANTA_RAY, I.RAW_SEA_TURTLE, I.RAW_BASS]) {
+    const noted = core.ItemDefinition.forId(fish).getNoteId();
+    assert.ok(core.ItemDefinition.forId(noted).isNoted());
+    const f = fremennik(t, [I.LYRE, noted], { charos: true });
+    await useOnObject(f, noted, ALTAR);
+    ticks(f, 3);
+    assert.deepEqual([held(f, I.LYRE), held(f, noted), fossegrimens(f).length], [1, 1, 0]);
+    assert.deepEqual(f.messages, ["Nothing interesting happens."]);
+  }
+});
+
 test("after the quest Summon raises one Fossegrimen, whose menu takes a fish and offers no permanent lyre", async (t) => {
   const f = fremennik(t, [I.LYRE, I.RAW_MANTA_RAY]);
   await objectOption(f, ALTAR, 1);

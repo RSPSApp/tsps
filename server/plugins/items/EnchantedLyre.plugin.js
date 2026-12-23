@@ -7,19 +7,21 @@
  * the elite one. Each teleport takes a charge, and the last leaves the uncharged lyre (3690), which Fossegrimen charges
  * again (Altar.FremennikTrials.js). The (i) lyre never runs out.
  *
- * The player strums the lyre with the "perfectly tuned" jingle (163, which the Wiki names for this teleport), then casts
- * the standard teleport: the Wiki's own animation (File:Lyre teleport.gif) holds the strum for 1.7 seconds, three ticks.
+ * The player strums (viking_lyre_play_once) and casts the standard teleport three ticks later: rsprox 228/2318 t2-t5,
+ * 238/4166 t5-t8 and nine more, all seen from beside the player. The "perfectly tuned" jingle (163) is the one the Wiki
+ * names for this teleport.
  *
- * Ours: the strum's sequence (the one the Bard's trial ends its tuning on, with the same jingle); that stepping away, or
- * anything that stops a teleport, ends the strum with the charge kept; the text for a place the diary hasn't opened; and
- * no message, as none is known.
+ * Ours: that stepping away, or anything that stops a teleport, ends the strum with the charge kept; the text for a place
+ * the diary hasn't opened; no message, as none is known; and that a used-up lyre is 3690. The Wiki lists that one as
+ * "Uncharged", but also says the lyre "will revert to its unenchanted form", which could be the plain lyre (3689).
  */
 
 const WILDERNESS_LEVEL = 20;
 const SEQ_LYRE_PLAY_ONCE = 1320; // viking_lyre_play_once
 const JINGLE_PERFECTLY_TUNED = 163;
 const STRUM_TICKS = 3;
-/** Any tile of the square within two tiles of Rellekka's. */
+const LANDING_TRIES = 16;
+/** Any free tile of the square within two tiles of Rellekka's (a tree stump fills one). */
 const RELLEKKA = { name: "Rellekka", tile: [2662, 3644, 0], radius: 2 };
 /** By the item's own option text; the cache spells Jatizso "Jatiszo". */
 const PLACES = {
@@ -46,7 +48,11 @@ function diaryComplete(player, tier) {
 
 function landingTile({ tile: [x, y, z], radius = 0 }) {
   const offset = () => core.Misc.randomInclusive(-radius, radius);
-  return new core.Location(x + offset(), y + offset(), z);
+  for (let tries = 0; tries < LANDING_TRIES && radius > 0; tries++) {
+    const tile = new core.Location(x + offset(), y + offset(), z);
+    if (!core.RegionManager.blocked(tile, null)) return tile;
+  }
+  return new core.Location(x, y, z);
 }
 
 /** The container and slot holding the lyre: the one clicked, or wherever it has been moved to since. */

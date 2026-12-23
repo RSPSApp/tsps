@@ -23,8 +23,8 @@ The capture facts are in [docs/fremennik-trials.md](../../fremennik-trials.md).
 
 - **open** Inga (3946) could not be reached from the street in the run ("I can't reach that!");
   her after-quest talk plays through the runner.
-- **open** Not implemented: the post-quest enchanted lyre teleport and charges at Fossegrimen's altar;
-  the quest rating interface (983) and last-completed-quest varbits (all quests); Miscellania's
+- **fixed** The enchanted lyre's teleports, and its charges at Fossegrimen's altar, after the quest.
+- **open** Not implemented: the permanent lyre enchantment; the quest rating interface (983) and last-completed-quest varbits (all quests); Miscellania's
   first-visit varbits; Brundt's Charos rename.
 - **fixed** After the quest, Rellekka's NPCs spoke to the player as an outerlander; Olaf sold the
   Music cape from an invented menu; the running journal was ours; the reward's level-ups came under

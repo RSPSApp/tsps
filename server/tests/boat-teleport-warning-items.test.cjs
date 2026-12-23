@@ -131,6 +131,10 @@ const CASES = [
     start: (f, id) => { use(f, id, "Rub"); pick(f, /^Edgeville/); },
   },
   {
+    name: "an enchanted lyre, before its strum", give: (f) => give(f, I.ENCHANTED_LYRE_2_), start: (f, id) => use(f, id, "Play"),
+    went: (f) => { settle(3); return f.teleports.length > 0; }, // it casts three ticks after the strum starts
+  },
+  {
     name: "a ring of wealth", give: (f) => give(f, I.RING_OF_WEALTH_5_),
     start: (f, id) => { use(f, id, "Rub"); pick(f, /^Grand Exchange/); },
   },

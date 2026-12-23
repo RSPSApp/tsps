@@ -53365,9 +53365,11 @@
             "server/tests/corporeal-beast.test.cjs",
             "server/tests/corporeal-beast-last-hit.test.cjs",
             "server/tests/reduced-damage-last-hitpoint.test.cjs",
+            "server/tests/reduced-splats-share-the-hit.test.cjs",
             "docs/corporeal-beast.md"
           ],
           "devNotes": [
+            "2026-12-23, branch fix/reduced-splats-share-the-hit: when armour, a shield or an effect reduces a hit of several hitsplats as it lands (CombatFactory.applyImpactIncomingDamage), a later hitsplat that was cut to the hitpoints left uses what an earlier one leaves, as with a protection prayer. server/tests/reduced-splats-share-the-hit.test.cjs. Task statuses unchanged.",
             "PR #230 (e21da216): the Corporeal Beast at bosses/CorporealBeast.plugin.js — both Wilderness lair copies with multi-combat (core fix: Wilderness.isMulti now tests the plane), the cave/exit/passage, the Corp overlay (interface 13, varbit 999 damage count), spawns, noted Wiki drops to the top damager, a ::teleports entry and ::corpkill.",
             "Encounter: melee/magic/draining/splitting attacks every 4 ticks, Protect from Magic taking a third off, the 7-tick stomp/empty-room/crowd regeneration, 20-tick stat restore (new core NPC.setStatRestoreTicks), and half damage unless a Corpbane weapon stabs. Dark core: spawn rules, jumping to the northernmost player, leeching and the poison stun.",
             "Spirit shields: holy-elixir blessing, sigil attachment at an anvil, and the spectral shield halving the Beast's prayer drain; the elysian passive already lives in core combat.",

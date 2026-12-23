@@ -84,11 +84,14 @@ function bindsLand(roll) {
   roll.forceAccurate = true;
 }
 
-/** Fluid Strikes: 15% less damage (rounded to nearest) on a hit that is not fatal against `hitpoints`. */
+/**
+ * Fluid Strikes: 15% less damage (rounded to nearest) on a hit that is not fatal against `hitpoints`. It comes
+ * off the roll, which is then capped to the health left again (HitDamage.capTo).
+ */
 function cutUnlessFatal(entity, hit, hitpoints) {
   if (!entity?.isPlayer?.() || !(hit?.getDamage?.() > 0) || !Common.effectActive(entity, fluid)) return;
   if (hit.getDamage() >= hitpoints) return;
-  hit.setDamage(Math.round(hit.getDamage() * fluid.damageTakenMultiplier));
+  hit.changeRoll((rolled) => Math.round(rolled * fluid.damageTakenMultiplier));
 }
 
 /**
@@ -99,12 +102,15 @@ function cutUnlessFatal(entity, hit, hitpoints) {
  */
 const judged = new WeakSet();
 
-/** Fluid Strikes on a combat hit (Wiki, 4 November 2020: not a fatal one). */
-function combatDamageTaken(entity, hit) {
+/**
+ * Fluid Strikes on a combat hit (Wiki, 4 November 2020: not a fatal one). A later hitsplat of the same hit is
+ * judged against the hitpoints the earlier ones leave, as a hit of its own would be.
+ */
+function combatDamageTaken(entity, hit, context = {}) {
   if (!hit || judged.has(hit)) return;
   if (!entity?.isPlayer?.() || !Common.effectActive(entity, fluid)) return;
   judged.add(hit);
-  cutUnlessFatal(entity, hit, entity.getSkillManager().getCurrentLevel(core.Skill.HITPOINTS));
+  cutUnlessFatal(entity, hit, context.hitpointsLeft ?? entity.getSkillManager().getCurrentLevel(core.Skill.HITPOINTS));
 }
 
 /**

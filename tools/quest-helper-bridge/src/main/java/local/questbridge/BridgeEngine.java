@@ -402,12 +402,25 @@ public final class BridgeEngine implements AutoCloseable {
         shortestPath = services.config.useShortestPath();
         helper.init();
         helper.startUp(services.config);
+        renumberNpcs();
         services.bus.register(helper);
         services.flush();
       } catch (RuntimeException error) {
         abortCurrentStep(error);
         services.bus.unregister(helper);
         throw error;
+      }
+    }
+
+    /** Revision 242 gave Crab Quest's floatsam (16475-16477) new ids; the pinned helper's are someone else's now. */
+    private void renumberNpcs() {
+      if (!key.equals("crab_quest")) return;
+      for (var member : helper.getClass().getDeclaredFields()) {
+        if (!NpcStep.class.isAssignableFrom(member.getType())) continue;
+        NpcStep step = (NpcStep) field(helper, member.getName());
+        if (step == null || !step.allIds().contains(16475)) continue;
+        step.addAlternateNpcs(16817, 16818, 16819);
+        if (helper.getCurrentStep() != null && helper.getCurrentStep().getActiveStep() == step) step.scanForNpcs();
       }
     }
 

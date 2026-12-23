@@ -116,6 +116,24 @@ class LifecycleRecoveryTest {
             .map(e -> e.getVarpId() + "/" + e.getVarbitId() + "=" + e.getValue())
             .toList());
   }
+  @Test
+  void crabQuestKnowsTheFlotsamByItsNewIds() {
+    try (var engine = new BridgeEngine()) {
+      var req = BridgeTest.request("flotsam", 1, "crab_quest");
+      var s = req.getAsJsonObject("snapshot");
+      for (var f : net.runelite.api.gameval.VarbitID.class.getFields())
+        if (f.getName().startsWith("CRAB_")) s.getAsJsonObject("varbits").addProperty("" + f.getInt(null), 0);
+      s.getAsJsonObject("varbits").addProperty("" + net.runelite.api.gameval.VarbitID.CRAB_MAIN, 35);
+      s.getAsJsonObject("questStates")
+          .addProperty("" + com.questhelper.questinfo.QuestHelperQuest.valueOf("CRAB_QUEST").getId(), "IN_PROGRESS");
+      engine.evaluate(req);
+      var step = (com.questhelper.steps.NpcStep)
+          BridgeEngine.field(engine.sessions.get("flotsam").helper, "fishSeaSoakedBowstring");
+      assertTrue(step.allIds().containsAll(java.util.List.of(16475, 16817, 16818, 16819)));
+    } catch (IllegalAccessException error) {
+      throw new IllegalStateException(error);
+    }
+  }
   public static class DefinitionsOnTick {
     final SnapshotClient snapshot;
 

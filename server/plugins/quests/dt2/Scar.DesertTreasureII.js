@@ -10,8 +10,6 @@ const { died, landing } = require("../../world/Landing");
 const CameraShake = require("../../interface/CameraShake.plugin");
 const { createQuestScenes } = require("../QuestScenes");
 const { sendBossKillCount } = require("../../interface/BossKillCount.plugin");
-const LEVIATHAN_DATA = require("../../bosses/data/leviathan.json");
-const { inAura: inLeviathanAura, key: tileKey } = require("../../bosses/leviathan/Model.Leviathan");
 
 /** Chat lines rsprox 1703 sends for each level of disturbance (type 0, with sound 2655). */
 const DISTURBED = {
@@ -248,17 +246,6 @@ const LEVIATHAN_LAIR = {
   boatNoop: 49216,
   killsVarp: 3968,
 };
-/*
- * The enraged Leviathan's abyssal pathfinder (12220, 3x3), rsprox 1703:161087-162422: with "The
- * Leviathan focuses on you intensely..." it appears north-west of the boss on 2074,6377 with seq
- * 10296 facing east, takes its first step three ticks later, then one tile a tick clockwise round the
- * boss (east along 6377, south along 2086, west along 6365: the Wiki's "spawns north-west and moves
- * clockwise"); it goes as the boss starts to die. The corners (3x3 centres) and timings are the boss
- * plugin's (bosses/data/leviathan.json), as is its aura.
- */
-const LEVIATHAN_PATHFINDER = 12220;
-const LEVIATHAN_PATHFINDER_SPAWN_SEQ = 10296;
-const IGNORE_CLIPPING_FLAG = "movement:ignore-clipping";
 /** rsprox 1703:163925-164083: the second hop's box (no continue) and fade, Persten on 2098,6374, the box again. */
 const PERSTEN_ROWS_OUT = {
   text: "As you cross the stepping stones, Persten rows out to join you.",
@@ -520,45 +507,6 @@ module.exports = function createScar(api, ctx) {
     npc.setAttribute?.("combat-achievements:quest-kill", true); // in the kill count, in no task
     npc.setPositionToFace?.(lairTile(area, LEVIATHAN_LAIR.bossFacing));
     return npc;
-  }
-
-  function spawnLeviathanPathfinder(p, area) {
-    const corners = LEVIATHAN_DATA.arena.pathCorners;
-    const [cx, cy] = corners[0];
-    const npc = spawnOwned(p, area, LEVIATHAN_PATHFINDER, lairTile(area, [cx - 1, cy - 1]), true);
-    npc.setFlag?.(api.core.NPC.WALK_THROUGH_ENTITIES_FLAG, true);
-    npc.setFlag?.(IGNORE_CLIPPING_FLAG, true);
-    npc.performAnimation?.(new Animation(LEVIATHAN_PATHFINDER_SPAWN_SEQ));
-    npc.setPositionToFace?.(lairTile(area, corners[1]));
-    npc.__dt2LeviathanPath = {
-      centre: [cx, cy], destination: 1,
-      next: api.core.World.getProcessCycle() + LEVIATHAN_DATA.pathfinder.spawnDelayTicks,
-    };
-    return npc;
-  }
-  /** One tile a tick along the corners, clockwise, through anything in the way (the boss plugin's walk). */
-  function stepLeviathanPathfinder(area, npc) {
-    const path = npc?.__dt2LeviathanPath;
-    if (!path || npc.isRegistered?.() === false) return;
-    const cycle = api.core.World.getProcessCycle();
-    if (cycle < path.next) return;
-    const corners = LEVIATHAN_DATA.arena.pathCorners;
-    if (tileKey(path.centre) === tileKey(corners[path.destination])) path.destination = (path.destination + 1) % corners.length;
-    const target = corners[path.destination];
-    path.centre = [path.centre[0] + Math.sign(target[0] - path.centre[0]), path.centre[1] + Math.sign(target[1] - path.centre[1])];
-    const movement = npc.getMovementQueue?.();
-    movement?.reset?.();
-    movement?.addSteps?.(lairTile(area, [path.centre[0] - 1, path.centre[1] - 1]));
-    path.next = cycle + LEVIATHAN_DATA.pathfinder.stepTicks;
-  }
-  /** The pathfinder's aura round where it actually stands (the boss plugin's, unawakened); same plane assumed. */
-  function inLeviathanPathfinderAura(npc, location) {
-    const at = npc?.isRegistered?.() ? npc.getLocation?.() : null;
-    if (!at || !location) return false;
-    return inLeviathanAura([at.getX() + 1, at.getY() + 1], [location.getX(), location.getY()], false);
-  }
-  function removeLeviathanPathfinder(area, npc) {
-    if (npc) despawn(area, npc);
   }
 
   /**
@@ -996,9 +944,8 @@ module.exports = function createScar(api, ctx) {
   return {
     DISTURBED, SHIP_BURNED, SMOKE_WARNING, SMOKE, TABLET_LINES, CHALLENGE_VARBITS,
     PATHFINDER, PATHBREAKER, KNOCKED_OUT, ORB_SPAWNS, SUMMONING, BOARDING, LEVIATHAN_REVEAL, LEVIATHAN_LAIR,
-    LEVIATHAN_PATHFINDER, PERSTEN_ROWS_OUT,
-    setLairBoat, escapeLair, spawnRestingLeviathan, spawnLeviathanPathfinder, stepLeviathanPathfinder,
-    inLeviathanPathfinderAura, removeLeviathanPathfinder, perstenRowsOut,
+    PERSTEN_ROWS_OUT,
+    setLairBoat, escapeLair, spawnRestingLeviathan, perstenRowsOut,
     onNeuronFloor, spawnNeuronOrbs, clearNeuronOrbs, pushNeuronOrb, neuronTick, neuronOrb, severTether,
     startSummoningRoom, summoningTick, worshipperKilled, wreckPassage, boardingScene, endBoardingScene, leviathanReveal,
     later, animate, sound, spam, mesbox, objectBox, playerLine, disturb, crawl, neuralTeleport, searchSkeletonKey, searchCrate, searchSkeletonPowder, searchNotebook,

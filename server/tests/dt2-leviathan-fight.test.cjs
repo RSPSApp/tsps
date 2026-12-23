@@ -1,0 +1,360 @@
+// Run after `yarn build`: node --test tests/dt2-leviathan-fight.test.cjs
+// Desert Treasure II's Leviathan fights as the recorded one did (rsprox 1703, revision 226, ordinary world, ticks
+// 8357-8607). Every plugin is loaded and the world ticks: the lair is entered by the camp's rowboat and the fight begun
+// at the brain holds. Supplied, not played: the account, its quest progress, where it stands, its hitpoints between ticks,
+// the boss's hitpoints at the enrage and the shadow spell's impact.
+const assert = require("node:assert/strict");
+const { before, test } = require("node:test");
+const { boot } = require("./helpers/scenario.cjs");
+const { bossVisit } = require("./helpers/boss-visit.cjs");
+const Data = require("../plugins/bosses/data/leviathan.json");
+
+const QUEST = "Desert Treasure II - The Fallen Empire", CHAPTERS_STAGE = 7, PREFIX = "desert-treasure-ii:";
+const ORB = 10278, LOOP = 10279, LOOP_END = 10280, ROAR = 10282, BITE = 10283;
+const MAGIC = 2489, RANGED = 2487, MELEE = 2488, RUBBLE = 47590, PATHFINDER = 12220;
+/** Off the pool's edge, where the boss can't bite, and on it. */
+const AWAY = [2072, 6372], BY_POOL = [2076, 6372], BEHIND = [2087, 6372];
+
+before(async () => {
+  await boot();
+  new (require("../dist/game/definition/loader/impl/NpcDefinitionLoader").NpcDefinitionLoader)().load();
+});
+
+/** In the lair, before the brain holds. */
+async function lair(t) {
+  const v = await bossVisit(t, { at: [3610, 9473], quests: { all: "complete", [QUEST]: CHAPTERS_STAGE } });
+  const { core, player } = v;
+  for (const key of ["scar-demons-defeated", "scar-boat-tried", "scar-boat3-burned", "scar-persten-room3-talked", "scar-leviathan-ready"]) {
+    player.setAttribute(PREFIX + key, true);
+  }
+  player.setAttribute(`${PREFIX}bosses-started`, 255);
+  core.World.refreshActiveRegions();
+  const { ObjectActionPacketListener } = require("../dist/net/packet/impl/ObjectActionPacketListener");
+  const operate = (id, at, option) => v.input(() => new ObjectActionPacketListener().executeAction(player, id, at.getX(), at.getY(), 1, option));
+  const hud = [];
+  const observer = v.PM.createApi(`Dt2LeviathanFight-${player.getUsername()}`);
+  for (const name of ["show", "update", "hide"]) {
+    observer.onCustomEvent(`boss-hud:${name}`, (event) => { if (event.player === player) hud.push([name, event.npcId, event.current, event.maximum]); });
+  }
+  v.PM.emitPlayerLogin({ player, username: player.getUsername() });
+  v.ticks(3);
+  /** Rows out from the Scar's camp. */
+  const enter = () => {
+    const camp = player.getAttribute(`${PREFIX}scar-area`);
+    player.moveTo(camp.tile(64, 35, 0));
+    v.ticks(1);
+    operate(49212, camp.tile(65, 35, 0), "Travel");
+    v.ticks(8);
+    v.area = player.getAttribute(`${PREFIX}leviathan-area`);
+    v.boss = [...core.World.getNpcs()].find((npc) => npc?.__dt2Leviathan && npc.getPrivateArea() === v.area);
+  };
+  const at = ([x, y]) => v.area.tile(x - 2056, y - 6336, 0);
+  const npcs = (id) => [...core.World.getNpcs()].filter((npc) => npc?.getId() === id && npc.getPrivateArea() === v.area);
+  return Object.assign(v, {
+    hud, enter, operate, at, npcs,
+    /** The lair's tile a player or NPC stands on, as the map's own. */
+    source: (mobile) => [mobile.getLocation().getX() - v.area.getBaseX() + 2056, mobile.getLocation().getY() - v.area.getBaseY() + 6336],
+    rubble: () => v.area.getObjects().filter((object) => object.getId() === RUBBLE)
+      .map((object) => [object.getLocation().getX() - v.area.getBaseX() + 2056, object.getLocation().getY() - v.area.getBaseY() + 6336]),
+    /** Climbs the brain holds; the fight's own clock starts at 0 on the tick they land in the arena. */
+    climb() {
+      player.moveTo(v.area.tile(13, 32, 0));
+      v.ticks(1);
+      operate(47593, v.area.tile(14, 32, 0), "Climb");
+      v.until(() => player.getLocation().equals(v.area.tile(15, 32, 0)), 6, "the player lands in the arena");
+      const landed = core.World.getProcessCycle();
+      v.now = () => core.World.getProcessCycle() - landed;
+      v.stand(at(AWAY));
+      return v;
+    },
+    stun() { v.PM.emitCustomEvent("magic:hit-effects", { attacker: player, target: v.boss, spell: core.CombatSpells.SHADOW_BARRAGE.getSpell() }); },
+  });
+}
+
+/** Everything the player's client is shown of the boss's attacks from here on: { seqs, orbs, tiles }, each with its tick. */
+function watch(t, v) {
+  const seen = { seqs: [], orbs: [], tiles: [] };
+  const animate = v.boss.performAnimation.bind(v.boss);
+  t.mock.method(v.boss, "performAnimation", (animation) => {
+    seen.seqs.push([v.now(), animation.getId()]);
+    return animate(animation);
+  });
+  const { Projectile } = v.core, send = Projectile.prototype.sendProjectile;
+  t.mock.method(Projectile.prototype, "sendProjectile", function sendProjectile(...args) {
+    seen.orbs.push({ at: v.now(), id: this.projectileId, flight: this.speed / 30 });
+    return send.apply(this, args);
+  });
+  const sender = v.player.getPacketSender(), graphic = sender.sendGraphic.bind(sender);
+  t.mock.method(sender, "sendGraphic", (shown, location) => {
+    seen.tiles.push({ at: v.now(), id: shown.id, delay: shown.delay, location });
+    return graphic(shown, location);
+  });
+  return seen;
+}
+
+/** The recorded boss's attack animations, by tick (tick 8366 is the landing in the arena). */
+const RECORDED = [
+  ...[8367, 8372, 8377, 8382].map((at) => [at, ORB]), [8387, ROAR],
+  ...[8392, 8397, 8402, 8407].map((at) => [at, ORB]), [8412, ROAR],
+  ...[8417, 8421, 8425, 8429, 8433].map((at) => [at, ORB]), [8437, ROAR],
+  ...[8442, 8445, 8448, 8451, 8454, 8457].map((at) => [at, ORB]), [8460, ROAR],
+  ...[8465, 8467, 8469, 8471, 8473].map((at) => [at, ORB]), // stunned: 8472
+  ...[8488, 8490, 8492].map((at) => [at, ORB]), [8494, ROAR],
+  ...[8499, 8501, 8503, 8505, 8507, 8509, 8511, 8513].map((at) => [at, ORB]), [8515, LOOP_END], [8516, ROAR],
+  [8521, ORB], [8522, LOOP], [8523, LOOP], [8524, BITE],
+  [8528, ORB], ...[8529, 8530, 8531, 8532, 8533, 8534].map((at) => [at, LOOP]), [8535, LOOP_END], // stunned: 8533
+  [8549, ORB], [8550, BITE], [8554, ORB], [8555, LOOP_END], [8556, ROAR],
+  [8561, ORB], ...[8562, 8563, 8564, 8565, 8566, 8567, 8568].map((at) => [at, LOOP]),
+  [8569, ROAR], // the enrage
+  [8574, ORB], [8578, ORB], [8582, BITE], [8586, ORB], [8590, ORB], [8594, ORB], [8598, ORB],
+].map(([at, seq]) => [at - 8366, seq]);
+const STUNS = [8472, 8533], BITES = [8524, 8550, 8582], ENRAGE = 8569;
+
+test("given the recorded player's stuns, bites and damage, the boss attacks on the recorded ticks with the recorded animations", async (t) => {
+  const v = await lair(t);
+  v.enter();
+  v.climb();
+  const seen = watch(t, v);
+  const walk = [];
+  for (let tick = 8367; tick <= 8600; tick++) {
+    v.stand(v.at(BITES.includes(tick) ? BY_POOL : AWAY));
+    if (tick === ENRAGE) v.boss.setHitpoints(144);
+    v.tick();
+    if (STUNS.includes(tick)) v.stun();
+    for (const pathfinder of v.npcs(PATHFINDER)) walk.push([tick, ...v.source(pathfinder)]);
+  }
+  const attacks = new Set([ORB, LOOP, LOOP_END, ROAR, BITE]);
+  assert.deepEqual(seen.seqs.filter(([, seq]) => attacks.has(seq)), RECORDED);
+
+  // Every one of the 61 orbs is there to be seen, in the recorded styles and flight times.
+  const orbs = seen.orbs.filter(({ id }) => [MAGIC, RANGED, MELEE].includes(id));
+  assert.deepEqual(orbs.map(({ at }) => at), RECORDED.filter(([, seq]) => seq === ORB || seq === LOOP).map(([at]) => at));
+  assert.equal(orbs.length, 61);
+  for (const { at, id, flight } of orbs) {
+    const tick = at + 8366, sixth = tick >= 8499 && tick <= 8513, oneTick = tick >= 8521 && tick <= 8568;
+    assert.equal(flight, sixth ? 4 : oneTick ? 3 : 5, `the flight of ${tick}'s orb`);
+    if (!sixth && !(tick >= 8561 && oneTick)) assert.notEqual(id, MELEE, `no melee orb on ${tick}`);
+  }
+
+  // The pathfinder: three ticks after the enrage, its first step three later, then along the north side.
+  assert.deepEqual(walk[0], [8572, 2074, 6377]);
+  const steps = walk.filter(([, x, y], n) => n && (x !== walk[n - 1][1] || y !== walk[n - 1][2]));
+  assert.deepEqual(steps.slice(0, 12), Array.from({ length: 12 }, (_, n) => [8575 + n, 2075 + n, 6377]));
+  assert.deepEqual(steps[12], [8587, 2086, 6376], "then south");
+  assert.ok(v.messages.some((text) => /The Leviathan focuses on you intensely/.test(text)));
+});
+
+test("the boss lies there with its health bar and tails until the brain holds, and can't be attacked", async (t) => {
+  const v = await lair(t);
+  const before = v.player.getNpcViewDistance();
+  v.enter();
+  const seqs = [];
+  t.mock.method(v.boss, "performAnimation", (animation) => seqs.push(animation.getId()));
+  v.ticks(20);
+  assert.deepEqual(seqs, []);
+  assert.deepEqual(v.hud, [["show", 12215, 720, 720]]);
+  assert.deepEqual(["tailRing1", "tailRing2", "tailRing3"].map((name, n) => v.npcs(12216 + n).length), [2, 1, 1],
+    "the four tails whose water the lair has; the fifth lies west of it");
+  assert.equal(v.player.getNpcViewDistance(), Data.npcViewDistance);
+  assert.equal(v.area.canAttack(v.player, v.boss), false);
+  v.player.moveTo(new v.core.Location(3222, 3218, 0));
+  v.ticks(2);
+  assert.equal(v.player.getNpcViewDistance(), before);
+  assert.equal(v.hud.at(-1)[0], "hide");
+});
+
+test("an orb hurts for its recorded style's maximum and not through the right prayer", async (t) => {
+  const v = await lair(t);
+  v.enter();
+  v.climb();
+  const seen = watch(t, v), { PrayerHandler } = v.core;
+  const prayers = { [MAGIC]: PrayerHandler.PROTECT_FROM_MAGIC, [RANGED]: PrayerHandler.PROTECT_FROM_MISSILES };
+  const until = (tick) => { while (v.now() < tick) v.tick(); };
+  until(1);
+  assert.equal(seen.orbs.length, 1, "the first orb leaves the tick after the landing");
+  v.pray(prayers[seen.orbs[0].id], true);
+  v.hurt = 0;
+  until(8);
+  assert.equal(v.hurt, 0, "prayed against");
+  v.pray(prayers[seen.orbs[0].id], false);
+  t.mock.method(Math, "random", () => 0.9999);
+  v.hurt = 0;
+  until(13);
+  assert.equal(v.hurt, { [MAGIC]: 22, [RANGED]: 16 }[seen.orbs[1].id]);
+});
+
+test("every roar drops a rock on the player's tile that stays, and the rocks that shatter hurt who stands under them", async (t) => {
+  const v = await lair(t);
+  v.enter();
+  v.climb();
+  const seen = watch(t, v);
+  const spots = [[2072, 6366], [2072, 6369], [2072, 6374], [2072, 6377]];
+  for (const [n, roar] of [8387, 8412, 8437, 8460].entries()) {
+    v.stand(v.at(spots[n]));
+    while (v.now() < roar - 8366) v.tick();
+    v.stand(v.at([2072, 6380]));
+    while (v.now() < roar - 8366 + 6) v.tick();
+    assert.ok(!v.rubble().some((tile) => `${tile}` === `${spots[n]}`), `not yet, after roar ${n + 1}`);
+    v.tick();
+    assert.ok(v.rubble().some((tile) => `${tile}` === `${spots[n]}`), `roar ${n + 1}: seven ticks later`);
+  }
+  // The next roar: stand under a rock that shatters (graphics 2475 and 2476), thrown at the recorded delay of 50.
+  while (!seen.seqs.some(([at, seq]) => seq === ROAR && at > 8460 - 8366)) v.tick();
+  const roared = v.now();
+  const rock = seen.tiles.find(({ at, id, delay }) => at === roared && [2475, 2476].includes(id) && delay === 50);
+  assert.ok(rock, "a shattering rock");
+  t.mock.method(Math, "random", () => 0.9999);
+  v.stand(v.at([2072, 6380]));
+  while (v.now() < roared + 6) v.tick();
+  v.stand(rock.location);
+  v.hurt = 0;
+  v.ticks(2);
+  assert.ok(v.hurt >= Data.damage.debris, `hurt ${v.hurt}`);
+});
+
+test("shadow spells always land and stun, melee can't reach, and the pathfinder helps only who stands by it", async (t) => {
+  const v = await lair(t);
+  const { core, player } = v, { CombatType } = core;
+  v.enter();
+  v.climb();
+  const seen = watch(t, v);
+  const roll = (combatType) => {
+    const event = { attacker: player, target: v.boss, combatType, forceAccurate: false };
+    v.PM.emitCombatHitRoll(event);
+    return event.forceAccurate;
+  };
+  const melee = v.PM.emitCanAttackDecision(player, v.boss, core.CombatFactory.MELEE_COMBAT);
+  assert.deepEqual([melee.allow, melee.message], [false, "Your melee attacks can't reach the lure!"]);
+
+  assert.equal(roll(CombatType.MAGIC), false);
+  player.getCombat().setCastSpell(core.CombatSpells.SHADOW_BARRAGE.getSpell());
+  assert.equal(roll(CombatType.MAGIC), true);
+  player.getCombat().setCastSpell(null);
+  while (v.now() < 7) v.tick();
+  v.stun();
+  v.ticks(2);
+  assert.ok(v.messages.some((text) => /Your spell stuns the Leviathan!/.test(text)));
+  v.ticks(13);
+  assert.deepEqual(seen.seqs.filter(([, seq]) => seq === ORB).map(([at]) => at), [1, 6], "nothing for thirteen ticks after its reset on 10");
+  v.ticks(1);
+  assert.equal(seen.seqs.filter(([, seq]) => seq === ORB).at(-1)[0], 23);
+
+  v.boss.setHitpoints(144);
+  v.ticks(5);
+  const [pathfinder] = v.npcs(PATHFINDER);
+  const [x, y] = v.source(pathfinder);
+  v.stand(v.at([x + 3, y + 3])); // two tiles from its centre
+  assert.equal(roll(CombatType.RANGED), true);
+  v.stand(v.at([x + 4, y + 1]));
+  assert.equal(roll(CombatType.RANGED), false);
+  const stuns = v.messages.filter((text) => /stuns the Leviathan/.test(text)).length;
+  v.stun();
+  v.ticks(4);
+  assert.equal(v.messages.filter((text) => /stuns the Leviathan/.test(text)).length, stuns, "not once it is enraged");
+});
+
+test("a hit on its back during a stun starts a special attack in the lair, then the next volley", async (t) => {
+  const v = await lair(t);
+  const { core, player } = v, { gfx } = require("../plugins/bosses/leviathan/Common.Leviathan").ids;
+  v.enter();
+  v.climb();
+  const seen = watch(t, v);
+  const special = () => {
+    v.stand(v.at(AWAY)); // west: it faces there while stunned
+    v.stun();
+    v.ticks(4);
+    v.stand(v.at(BEHIND));
+    core.CombatFactory.addPendingHit(new core.PendingHit(player, v.boss, core.CombatFactory.RANGED_COMBAT,
+      { damage: 40, delay: 0, rollAccuracy: false, experience: false }));
+    v.ticks(1);
+    const from = v.now();
+    v.stand(v.at(AWAY));
+    return from;
+  };
+  const shown = (from, to, id) => seen.tiles.filter((tile) => tile.at > from && tile.at <= to && tile.id === id);
+  const orbs = (from) => seen.seqs.filter(([at, seq]) => at > from && seq === ORB).map(([at]) => at);
+
+  while (v.now() < 3) v.tick();
+  const kinds = [];
+  for (let n = 1; n <= 2; n++) {
+    const from = special(), health = v.boss.getHitpoints();
+    assert.ok(health < 720);
+    v.hurt = 0;
+    while (!orbs(from).length && v.now() < from + 70) v.tick();
+    const [next] = orbs(from), kind = shown(from, next, gfx.smoke).length ? "smoke" : "lightning";
+    kinds.push(kind);
+    if (kind === "lightning") {
+      const strikes = shown(from, next, gfx.lightningGround);
+      assert.equal(strikes.length, Data.normalLightning.pulses);
+      assert.ok(strikes.every(({ location }) => location.equals(v.at(AWAY))), "on the player's own tile");
+      assert.ok(v.hurt > 0 && v.hurt <= 35 * Data.damage.lightning);
+    } else {
+      assert.ok(shown(from, next, gfx.smoke)[0].location.equals(v.at(Data.arena.centre)), "from its middle");
+      assert.ok(v.rubble().length >= 1, "its rocks stay");
+    }
+    v.ticks(20);
+    const gaps = orbs(from).slice(1, 4).map((at, i) => at - orbs(from)[i]);
+    assert.deepEqual(gaps, n === 1 ? [5, 5, 5] : [4, 4, 4], `the volley it goes back to after stun ${n}`);
+  }
+  assert.deepEqual(kinds.sort(), ["lightning", "smoke"], "one of each, in turn");
+  assert.ok(player.getHitpoints() > 0);
+});
+
+const LEAVE = {
+  "a teleport": (v) => { v.player.moveTo(new v.core.Location(3222, 3218, 0)); v.ticks(1); },
+  "the rowboat": (v) => {
+    v.player.moveTo(v.area.tile(11, 34, 0));
+    v.ticks(1);
+    v.input(() => v.clickObject(49215, v.area.tile(9, 35, 0), "Quick-escape"));
+    v.ticks(1);
+  },
+};
+for (const [name, leave] of Object.entries(LEAVE)) {
+  test(`${name} out of the fight ends it, with everything in it`, async (t) => {
+    const v = await lair(t);
+    v.enter();
+    v.climb();
+    const seen = watch(t, v);
+    while (v.now() < 30) v.tick();
+    assert.ok(v.rubble().length > 0);
+    const { area, boss } = v;
+    boss.setHitpoints(300);
+    leave(v);
+    const attacks = seen.seqs.length, orbs = seen.orbs.length;
+    v.hurt = 0;
+    v.ticks(20);
+    assert.equal(area.isDestroyed(), true);
+    assert.deepEqual([seen.seqs.length, seen.orbs.length, v.hurt], [attacks, orbs, 0]);
+    assert.equal(v.hud.at(-1)[0], "hide");
+    assert.equal(boss.isRegistered(), false);
+    if (name !== "the rowboat") return;
+
+    v.enter();
+    assert.notEqual(v.boss, boss, "a new visit finds a new boss");
+    assert.equal(v.boss.getHitpoints(), 720);
+    v.climb();
+    const again = watch(t, v);
+    v.ticks(6);
+    assert.deepEqual(again.seqs.filter(([, seq]) => seq === ORB).map(([at]) => at), [1, 6]);
+  });
+}
+
+test("the kill is the quest's: one count line, no time, no task, and the rubble crumbles a tick later", async (t) => {
+  const v = await lair(t);
+  v.enter();
+  v.climb();
+  while (v.now() < 30) v.tick();
+  assert.ok(v.rubble().length > 0);
+  v.lethalHit(v.boss);
+  const counted = () => v.messages.filter((text) => /Your Leviathan kill count is/.test(text)).length;
+  v.until(() => counted() === 1, 14, "the kill is counted");
+  assert.ok(v.rubble().length > 0, "the rubble is still there");
+  v.ticks(1);
+  assert.equal(v.rubble().length, 0);
+  v.ticks(12);
+  assert.equal(counted(), 1);
+  assert.ok(!v.messages.some((text) => /Fight duration|Perfect Leviathan/.test(text)));
+  assert.deepEqual([v.earned, v.failed], [[], []]);
+  assert.equal(v.player.getAttribute("leviathan:best-ticks") ?? 0, 0);
+  assert.equal(v.player.getAttribute(`${PREFIX}scar-leviathan-killed`), true);
+});

@@ -38,12 +38,18 @@ function normalKills(player) {
   return Math.max(count(player, KILLS_ATTRIBUTE), Math.max(0, Math.trunc(Number(request.total) || 0)));
 }
 const location = ([x, y, z = 0]) => new core.Location(x, y, z);
+/** The source tile a copy's south-west corner stands for: the quest's copy starts a chunk further east than the island's. */
+function corner(area) {
+  const { sourceChunkX, sourceChunkY } = area.getChunk(0, 0, 0) ?? data.instance;
+  return [sourceChunkX * 8, sourceChunkY * 8];
+}
 function tile(area, [x, y, z = 0]) {
-  return area.tile(x - data.instance.sourceChunkX * 8, y - data.instance.sourceChunkY * 8, z);
+  const [west, south] = corner(area);
+  return area.tile(x - west, y - south, z);
 }
 function sourceTile(area, at) {
-  return [at.getX() - area.getBaseX() + data.instance.sourceChunkX * 8,
-    at.getY() - area.getBaseY() + data.instance.sourceChunkY * 8, at.getZ()];
+  const [west, south] = corner(area);
+  return [at.getX() - area.getBaseX() + west, at.getY() - area.getBaseY() + south, at.getZ()];
 }
 function later(ticks, action) {
   const { Task, TaskManager } = core;
@@ -108,7 +114,7 @@ function trackDamage(fight, hit, avoidable = true, reason = null) {
     if (taken > 0 && avoidable && !fight.stopped && !fight.over && !fight.session.ended && fight.session.fight === fight) {
       const wasPerfect = fight.perfect;
       fight.perfect = false;
-      if (wasPerfect && reason && !fight.awakened)
+      if (wasPerfect && reason && !fight.awakened && !fight.quest)
         api.emitCustomEvent("combat-achievements:failed", { player: fight.player, task: "Perfect Leviathan", reason });
     }
   });

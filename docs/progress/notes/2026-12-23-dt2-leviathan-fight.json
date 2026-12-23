@@ -1,0 +1,5 @@
+{
+  "item": "Quests/Desert Treasure II - The Fallen Empire",
+  "note": "2026-12-23, branch fix/desert-treasure-ii-leviathan-fight: the Leviathan's attacks can be seen and prayed against: the quest now runs the boss's real fight (orbs, roars, falling rocks, bites, shadow spell stuns, special attacks and the pathfinder at its enrage) with the timing, hitpoints and damage of the quest's own boss, in place of a stand-in that dealt damage out of nowhere. Verified by server/tests/dt2-leviathan-fight.test.cjs against rsprox 1703. Statuses unchanged.",
+  "implementedIn": ["server/tests/dt2-leviathan-fight.test.cjs"]
+}

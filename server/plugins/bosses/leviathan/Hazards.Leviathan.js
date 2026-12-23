@@ -71,15 +71,27 @@ class Hazards {
   }
   /**
    * The rocks that shatter as they land, all over the arena: rsprox 227, 11-30 a fall (2475/2476 at
-   * 20, 50 or 80 client cycles) beside the rocks that stay. Only the staying ones block or hurt.
+   * 20, 50 or 80 client cycles) beside the rocks that stay. Only the staying ones block, and in the
+   * boss's own fight only they hurt. The quest's hurt who stands under them too (rsprox 1703: thrown at
+   * 2078,6378 on tick 8569, 18 damage and synth 7049 there on 8576).
    */
   fallingBreaks(skip) {
     const { min, max, delays } = Common.data.roar.fallingBreaks;
     const tiles = [...this.floor].filter(key => !skip.has(key));
     for (let n = Common.random(min, max); n > 0 && tiles.length; n--) {
-      const [key] = tiles.splice(Common.random(0, tiles.length - 1), 1);
-      Common.tileGraphic(this.fight.player, this.session.area, key.split(',').map(Number), `fallingBreak${Common.random(0, 1)}`, Common.pick(delays));
+      const [key] = tiles.splice(Common.random(0, tiles.length - 1), 1), delay = Common.pick(delays);
+      Common.tileGraphic(this.fight.player, this.session.area, key.split(',').map(Number), `fallingBreak${Common.random(0, 1)}`, delay);
+      if (this.fight.quest) this.breakOver(key, delay);
     }
+  }
+  /** A shattering rock's landing: seven ticks for the recorded delay of 50, a tick either way for the other two. */
+  breakOver(key, delay) {
+    const { flightTicks, graphicDelayCycles } = Common.data.roar;
+    this.fight.at(flightTicks + Math.round((delay - graphicDelayCycles) / 30), () => {
+      if (!this.fight.alive() || Model.key(this.playerTile()) !== key) return;
+      Common.sound(this.fight.player, "rubbleImpact", Common.data.sounds.rubbleImpactDelay);
+      Common.damage(this.fight, Common.random(0, Common.data.damage.debris));
+    });
   }
   roar() {
     const tile = this.playerTile();

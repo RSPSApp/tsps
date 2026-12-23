@@ -12,10 +12,13 @@ function formatTicks(ticks) {
   return `${minutes}:${String(seconds).padStart(2, "0")}.${String(centis % 100).padStart(2, "0")}`;
 }
 
-/** The fight `npc` was beaten in. A player who has left since its last hitpoint still has the kill, with its loot. */
+/**
+ * The fight `npc` was beaten in. A player who has left since its last hitpoint still has the kill, with its loot.
+ * Desert Treasure II keeps its own kill: its count, its loot's place and what comes next are the quest's.
+ */
 function current(npc, player = null) {
   const f = own(npc);
-  return f && f.boss === npc && f.over && f.session.fight === f &&
+  return f && !f.quest && f.boss === npc && f.over && f.session.fight === f &&
     npc.getHitpoints() === 0 && (!player || f.player === player) ? f : null;
 }
 function context(event) {

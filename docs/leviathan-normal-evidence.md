@@ -305,3 +305,26 @@ Awakened stays disabled, but these captures now cover it: opening volleys 8@2, 8
 (2089,6374 / 2091,6375 / 2076,6366 / 2076,6377), moving about five single steps and then
 pausing about eight ticks, hitting 37–43 with spotanim 2507 and area sound 7021; stun 8
 ticks from the reset; five-rock cross on roars. None of it is implemented here.
+
+### The quest's fight (rsprox 1703, 23 December 2026)
+
+`leviathan_quest` (12215) in Desert Treasure II, one kill on an ordinary world (rev 226), ticks 8357-8607, read packet
+by packet from the archived recording. Until now the quest ran a stand-in with no projectiles, orbs, rocks or stun of
+its own; it now runs this plugin's fight with the numbers below. `server/tests/dt2-leviathan-fight.test.cjs` replays the
+recorded player's stuns, bites and damage and compares every attack animation from 8367 to 8598, tick by tick.
+
+| Area | Recording | Difference from the boss after the quest |
+|---|---|---|
+| Boss | Lies on 2078,6369 from 8358; health bar 720/720 for 12215 on 8361; the hits it takes add up to 720 | No rise. 720 hitpoints and the Wiki's quest stats and maximum hits (magic 22, ranged 16, melee and bite 34, smoke blast "41+") |
+| First orb | 8367, the tick after the landing in the arena | 1 tick, not 4 after the spawn |
+| Volleys | 5x4, 5x4, 4x5, 3x6, 2x8, 2x8 with melee, 1x12, then one a tick in all three styles; flights 5, 5, 5, 5, 5, 4, 3, 3 | Three slower volleys first, then the same list |
+| End of the sixth | Loop end (10280) two ticks after the last orb, roar a tick later, next orb five after that | One sample; the boss after the quest roars on the second tick |
+| Roars | All seven volley roars and the enrage drop a staying rock on the player's tile (the first also one on each side of the boss, at 2082,6364 and 2082,6379) among many that shatter | The boss after the quest drops none from the third volley roar on |
+| Shattering rocks | Thrown at 2078,6378 on 8569 with delay 50; the player standing there takes 18 on 8576 with synth 7049 (delay 30) | One sample. For the boss after the quest they are still only drawn |
+| Stun | Message two ticks after the impact, reset on the third, next attack 13 ticks after the reset (twice); the volley's count and the tier carry on | 13 ticks, not 15 and an interval |
+| Bite | 8524, 8550, 8582; next attack four ticks later, at any speed; not counted as an orb | The interval of the volley |
+| Enrage | 8569 at 26 of 137 on the bar; first orb after five ticks, then one every four; rocks after 8 ticks, then every 10 | Every two; every 8 |
+
+Not in the recording, so taken from the boss after the quest: which volley a hit on its back sets it back to (the
+Wiki's quest guide says it does; the same rule, on the quest's list), both special attacks, and the most a rock,
+lightning or the roar can do. The western tail (2053,6355) lies outside the quest's copy of the map and is not shown.

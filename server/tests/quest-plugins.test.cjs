@@ -12037,30 +12037,6 @@ test('Dragon Slayer II rowboat build consumes the Wiki supplies and uses the rea
   assert.deepEqual(ferryRoutes, []);
 });
 
-test('Desert Treasure II shadow spells interrupt the private Leviathan encounter', () => {
-  const { api: base } = mockApi();
-  const custom = new Map();
-  const api = new Proxy(base, {
-    get: (target, prop) => prop === 'onCustomEvent'
-      ? (name, handler) => custom.set(name, [...(custom.get(name) ?? []), handler])
-      : typeof target[prop] === 'function' ? target[prop].bind(target) : target[prop],
-  });
-  require('../plugins/quests/quests/DesertTreasureII.Quest')(api);
-  const messages = [];
-  const attacker = { isPlayer: () => true, sendMessage: (message) => messages.push(message) };
-  const target = { __dt2Leviathan: true, getOwner: () => attacker };
-  custom.get('magic:hit-effects').at(-1)({ attacker, target, spell: api.core.CombatSpells.SHADOW_BARRAGE });
-  assert.ok(target.__dt2LeviathanStunnedUntil > api.core.World.getProcessCycle());
-  assert.match(messages[0], /stuns the Leviathan/);
-  target.__dt2LeviathanEnraged = true;
-  target.__dt2LeviathanStunnedUntil = 0;
-  target.__dt2LeviathanPendingAttack = { style: 'magic', due: 10 };
-  custom.get('magic:hit-effects').at(-1)({ attacker, target, spell: api.core.CombatSpells.SHADOW_BARRAGE });
-  assert.equal(target.__dt2LeviathanStunnedUntil, 0, 'enrage cannot be stunned');
-  assert.deepEqual(target.__dt2LeviathanPendingAttack, { style: 'magic', due: 10 });
-  assert.equal(messages.length, 1);
-});
-
 test('Desert Treasure II Leviathan uses the attackable quest cache variant and canonical stats', () => {
   const { CacheDefinitions } = require('../dist/game/cache/CacheDefinitions');
   const { NpcIdentifiers: N } = require('../dist/util/NpcIdentifiers');
@@ -12072,43 +12048,6 @@ test('Desert Treasure II Leviathan uses the attackable quest cache variant and c
   assert.equal(monster.hitpoints, cache.hitpoints);
   assert.equal(monster.defence_level, cache.defenceLevel);
   assert.equal(monster.combat_level, cache.combatLevel);
-});
-
-test('Desert Treasure II pathfinder grants only its owner perfect accuracy and the damage floor nearby', () => {
-  const { api: base, handlers } = mockApi();
-  const api = new Proxy(base, { get(target, prop) {
-    if (prop === 'core') return { ...target.core, DamageFormulas: { sourceMaxHit: () => 35 } };
-    return typeof target[prop] === 'function' ? target[prop].bind(target) : target[prop];
-  } });
-  require('../plugins/quests/quests/DesertTreasureII.Quest')(api);
-  // The aura is the boss plugin's: two tiles round the 3x3 pathfinder's centre (its south-west tile +1).
-  let distance = 2, damage = 0, total = 0;
-  const player = { getLocation: () => ({ getX: () => 101 + distance, getY: () => 201 }) };
-  const boss = { __dt2Leviathan: true, __dt2LeviathanEnraged: true, getOwner: () => player,
-    __dt2LeviathanPathfinder: { isRegistered: () => true, getLocation: () => ({ getX: () => 100, getY: () => 200 }) } };
-  const roll = { attacker: player, target: boss, forceAccurate: false };
-  handlers.combatHitRoll.forEach(h => h(roll));
-  assert.equal(roll.forceAccurate, true);
-  const hit = { getAttacker: () => player, getCombatType: () => 0,
-    getHits: () => [{ getDamage: () => damage, setDamage: v => { damage = v; } }],
-    updateTotalDamage: () => { total = damage; } };
-  handlers.npcHitModify.forEach(h => h({ npc: boss, hit }));
-  assert.equal(total, 7);
-  distance = 3; roll.forceAccurate = false; damage = 0;
-  handlers.combatHitRoll.forEach(h => h(roll));
-  handlers.npcHitModify.forEach(h => h({ npc: boss, hit }));
-  assert.equal(roll.forceAccurate, false); assert.equal(damage, 0);
-  distance = 2; roll.attacker = { getLocation: player.getLocation };
-  handlers.combatHitRoll.forEach(h => h(roll));
-  assert.equal(roll.forceAccurate, false, 'another player cannot use the owner aura');
-  roll.attacker = player; distance = 8; boss.__dt2LeviathanEnraged = false;
-  player.getCombat = () => ({ getCastSpell: () => api.core.CombatSpells.SHADOW_BARRAGE });
-  roll.combatType = api.core.CombatType.MAGIC;
-  handlers.combatHitRoll.forEach(h => h(roll));
-  assert.equal(roll.forceAccurate, true, 'a normal shadow cast always stuns before enrage');
-  boss.__dt2LeviathanEnraged = true; roll.forceAccurate = false;
-  handlers.combatHitRoll.forEach(h => h(roll));
-  assert.equal(roll.forceAccurate, false, 'shadow casting cannot bypass enrage immunity');
 });
 
 test('DT2 prison relog resumes only the saved clear tile at the matching earned progress', () => {

@@ -14,6 +14,7 @@ const { PlayerRights } = require("../../src/main/typescript/elvarg/game/model/ri
 const { Location } = require("../../src/main/typescript/elvarg/game/model/Location");
 const { World } = require("../../src/main/typescript/elvarg/game/World");
 const { isSafeLocation: isFeroxSafeLocation } = require("./ferox/Bounds.FeroxEnclave");
+const { supplyFloor } = require("./wilderness/SupplyDrops.Wilderness");
 
 // Everything this plugin asks of a tile. The safe test alone checks building roofs, Ferox's
 // polygon and nine map-object buckets, and the attack hook asks it several times per
@@ -404,13 +405,16 @@ function processPlayer(state, player, api) {
 }
 
 /**
- * "item:dropping" { player, inWilderness }: a dropped stack shows to everyone at once only on Wilderness
- * ground (Wiki: Drop). Core's zone test knows world.json and the safe buildings; this plugin also knows
- * the Ferox Enclave and its buffer, where a drop stays the dropper's for the usual minute (issue 8552).
+ * "item:dropping" { player, itemId, inWilderness, ground }: a dropped stack shows to everyone at once only on
+ * Wilderness ground (Wiki: Drop), and food and potions not even there (SupplyDrops.Wilderness). Core's zone test
+ * knows world.json and the safe buildings; this plugin also knows the Ferox Enclave and its buffer, where a drop
+ * stays the dropper's for the usual minute (issue 8552).
  */
 function markDropGround(event) {
   const facts = tileFactsOf(event.player);
   if (facts) event.inWilderness = facts.inWilderness;
+  const floor = event.inWilderness ? supplyFloor(pluginApi.core, event.itemId) : null;
+  if (floor) event.ground = { ...event.ground, ...floor };
 }
 
 /**

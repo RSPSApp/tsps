@@ -540,13 +540,16 @@ export class PlayerDeathTask extends Task {
 
     /**
      * The Wilderness level a death counts as, for the rules that change above level 20. On claimed ground a player
-     * kill has the level its content answered, and any other death none, whatever the Wilderness strips say there.
+     * kill has the level its content answered, and any other death none, whatever the Wilderness strips say there. A
+     * player kill on a PvP world's ground outside the Wilderness counts as one at level 1 (Wiki, Items Kept on Death:
+     * it "has the same consequences as a PvP death", by the rules below level 20).
      */
     public static deathWildernessLevel(player: Player, byPlayer: boolean): number {
         const location = player.getLocation();
         const claimed = PlayerDeathTask.claimedPvpLevel(player, location);
         if (claimed != null) return byPlayer ? claimed : 0;
-        return Number(Wilderness.levelAt(location.getX(), location.getY())) || 0;
+        const level = Number(Wilderness.levelAt(location.getX(), location.getY())) || 0;
+        return level <= 0 && byPlayer && Wilderness.isInLocation(location) ? 1 : level;
     }
 
     /**

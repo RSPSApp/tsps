@@ -1194,12 +1194,9 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
     }
   }
 
+  /** Carried or banked; a bank placeholder is not the seeds. */
   function hasVineSeedsAnywhere(player) {
-    if (held(player, VINE_SEED)) return true;
-    for (let tab = 0; tab < Bank.TOTAL_BANK_TABS; tab++) {
-      if (player.getBank(tab)?.contains?.(VINE_SEED)) return true;
-    }
-    return false;
+    return Bank.owns(player, VINE_SEED);
   }
 
   function answerCondition(event) {

@@ -7198,9 +7198,9 @@ module.exports = function registerTheBloodMoonRises(api) {
   }
 
   // The tome is unbankable in OSRS, but a stale/manual bank copy still counts as
-  // owned so the reclaim can never duplicate it.
+  // owned so the reclaim can never duplicate it. A bank placeholder is not a copy.
   function hasTome(player) {
-    return hasItem(player, TOME_ID) || hasBankedItem(player, TOME_ID);
+    return api.core.Bank.owns(player, TOME_ID);
   }
 
   function giveInventoryItem(player, itemId, fullMessage = "Make room in your inventory before taking that item.") {
@@ -7212,13 +7212,6 @@ module.exports = function registerTheBloodMoonRises(api) {
     }
     inventory.adds(itemId, 1);
     return true;
-  }
-
-  function hasBankedItem(player, itemId) {
-    for (let tab = 0; tab < 11; tab++) {
-      if (player.getBank?.(tab)?.contains?.(itemId)) return true;
-    }
-    return false;
   }
 
   function replaceItems(player, required, removed, added) {

@@ -21,7 +21,7 @@
 
 const Shared = require("./Shared.ChambersOfXeric");
 const Parties = require("./Parties.ChambersOfXeric");
-const { Raid } = require("./RaidState.ChambersOfXeric");
+const { Raid, raidOf } = require("./RaidState.ChambersOfXeric");
 const Storage = require("./Storage.ChambersOfXeric");
 
 // rsprox captures: the board's buttons (contents, 0-1) and party rows (list, 0-39) and the party
@@ -331,6 +331,8 @@ function enterChambers(event) {
       new ActionDialogue(1, {
         execute: () => Shared.options(player, "Select an Option",
           "Accept warning and proceed.", () => {
+            // Answered late: the entrance is only here, and not for someone already inside.
+            if (!Shared.onMount(player) || raidOf(player)) return;
             player.setAttribute(Shared.ATTR.WARNED, true);
             enterChambers(event);
           },

@@ -122,6 +122,10 @@ module.exports = function registerClientOfKourendQuest(api) {
   const POSSESSION_GRAPHIC = 560; // skeleton_killerwatt_electricshock on Veos (tick 2095)
   const POSSESSION_ANIMATION = 3170; // human_killerwatt_electricshock on Veos (tick 2095)
   const VEOS_CLIENT_HEAD_NPC_ID = NpcIdentifiers.VEOS_2; // 2850 veos_controlled, the client's chat head
+  // The completion scroll, the same in six public recordings (docs/quests/client-of-kourend/README.md).
+  const SCROLL_QUILL_ZOOM = 400;
+  const SCROLL_QUILL_POSITION = [78, 128];
+  const COMPLETION_JINGLE = 152; // "quest complete 1"
   const FEATHER_ITEM_IDS = new Set([
     ItemIdentifiers.FEATHER,
     ItemIdentifiers.STRIPY_FEATHER,
@@ -949,6 +953,9 @@ module.exports = function registerClientOfKourendQuest(api) {
     // The scroll as live words it, with the quill (local 1001998 tick 2127).
     rewardText: ["1 Quest Point", "2 Antique Lamps", "Kourend Castle Teleport", "Kharedst's Memoirs"],
     scrollItemId: ENCHANTED_QUILL_ITEM_ID,
+    scrollItemZoom: SCROLL_QUILL_ZOOM,
+    scrollItemPosition: SCROLL_QUILL_POSITION,
+    completionJingleId: COMPLETION_JINGLE,
     buildJournal,
     onReward: grantReward,
     varbitValue: progressValue,

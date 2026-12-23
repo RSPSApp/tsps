@@ -67,6 +67,36 @@ Not in the captures, so these follow the Wiki transcript or are guesses:
 - The capture also raises `tracking_coins_lost` (varp 4513) by the price. This server doesn't
   track that, so it isn't sent.
 
+## The Bank PIN's rules
+
+`plugins/interface/bankpin/`, tests in `server/tests/bank-pin.test.cjs`:
+
+- **A new PIN** can't be four of the same digit or four in sequence, up or down ([Wiki](https://oldschool.runescape.wiki/w/Bank_PIN)).
+  The keypad closes with a line saying so (ours: no source has live's words). A PIN set before this rule stays.
+- **A first PIN** takes effect after 7 days, whatever the recovery delay, and the settings show the time left (rsprox
+  240/911359 t34, 241/900121 t2687). Ironman setup's PIN is in effect at once, as live says there.
+- **Deleting** the PIN, with it or through "I don't know it.", takes the recovery delay: 3 days (the recorded default) or 7.
+- **Changing** it takes the recovery delay too, and the current PIN stays until then (Wiki, Transcript:Banker tutor, "How do
+  I remove my PIN?"; no recording shows a change).
+- Either can be cancelled from the settings until its time comes.
+- **Setting a first PIN** asks "Do you really wish to set a PIN on your bank account?" in the settings' place; Yes opens the
+  keypad in the same tick (240/911359 t23-25, 241/900121 t2665-2667). No goes back to the settings (ours: no recording has it).
+- **While a first PIN is coming**, the first try at the bank or the Grand Exchange after a login asks "A PIN will be set in
+  6 days, 20 hours, 46 minutes." Yes says "Your PIN is still pending." and opens it in the same tick (240/911360 t31-34,
+  240/911362 t957-959); it isn't asked again until the next login, nor in the session the PIN was set in (241/900121 t2694).
+  Closing it answers nothing, and the next try asks again (241/900125 t3392-3395). No cancels the PIN and shows the settings
+  (the button's words are live's; what follows is ours). Deposit boxes and the other things the PIN guards don't ask: no
+  recording has them.
+- **Sound 1040** plays as the confirm keypad opens, when its entry matches (240/911359 t34, 241/900121 t2687) and on Yes to
+  the question about a coming PIN (240/911360 t34, 240/911362 t959). Ironman
+  setup's matching entry has none (241/900087 t857); that a changed PIN's plays it is ours.
+- **Odovacar** (Tarn's Lair) takes his 100 coins as the bank or the collection box opens, so a keypad or a question that is
+  closed, or answered No, costs nothing. Ours: no recording or Wiki text shows him with a PIN.
+- **Defaults:** 3 days and "Lock after 5 minutes offline" (240/911359, 241/900121). They were 7 days and "Always lock", and a
+  save left out a value equal to its default. A save from then has no `bank-pin:settings`: at its first login a player with a
+  PIN, or one coming, gets the old value for each setting the save doesn't hold, and the mark is saved. Since then a picked
+  value is always in the save.
+
 ## Bank tutorial (rsprox captures)
 
 The "?" by the bank's title (`bankmain:bank_tut`; hidden by the bank setting `bank_hidebanktut`)

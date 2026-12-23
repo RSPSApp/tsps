@@ -1226,6 +1226,14 @@ module.exports = function registerGreatBrainRobberyQuest(api) {
     );
   }
 
+  /** The kegs on the crashed ship are endless stock for the quest (Wiki, Keg (dummy item)): the spell gets this line. */
+  function refuseKegTelegrab(request) {
+    const { player, groundItem } = request;
+    if (request.allow === false || groundItem?.isStaticSpawn?.() !== true || groundItem.getItem().getId() !== KEG_ITEM_ID) return;
+    request.allow = false;
+    player.sendMessage("The barrel is too unstable to telegrab.");
+  }
+
   function handleGroundItemPickup(event) {
     const { player, groundItemId } = event;
     if (groundItemId !== KEG_ITEM_ID) return;
@@ -1941,6 +1949,7 @@ module.exports = function registerGreatBrainRobberyQuest(api) {
   api.onItemAction("Blessed lamp", { "Pray-over": prayOverLamp });
   api.onCustomEvent("interface:closed", cancelLampChoice);
   api.onGroundItemPickup(handleGroundItemPickup);
+  api.onCustomEvent("magic:can-telekinetic-grab", refuseKegTelegrab);
   api.onNpcDialogueCondition(handleDialogueConditionAnswer);
   api.onCustomEvent("npc-dialogue:hook", handleDialogueHook);
   api.onCustomEvent("npc-dialogue:condition", handleDialogueCondition);

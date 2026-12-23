@@ -15,7 +15,11 @@ before(() => {
   AccountManagement.register({
     persistAttribute(key, fallback) { hooks.persisted[key] = fallback; },
     onPlayerLogin(handler) { hooks.login = handler; },
-    onInterfaceActionButton(buttons, handler) { hooks.buttons = buttons; hooks.buttonHandler = handler; },
+    onInterfaceActionButton(buttons, handler) {
+      if (buttons !== TAB_BUTTONS) return; // the tab's stone: window-option-clicks.test.cjs
+      hooks.buttons = buttons;
+      hooks.buttonHandler = handler;
+    },
   });
 });
 

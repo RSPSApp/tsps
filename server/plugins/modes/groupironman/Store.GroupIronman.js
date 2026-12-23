@@ -7,7 +7,8 @@
  * Record: { groupId, variant: "ranked" | "hardcore" | "unranked", formed: ms (0 while forming),
  *           prestige: boolean, lives: number (Hardcore), originals: [account keys],
  *           received: { account key: coins' worth received from the group },
- *           unlocks: [the storage unlock tasks' bits the group has done] }
+ *           unlocks: [the storage unlock tasks' bits the group has done],
+ *           settledLogouts: { account key: [the ids of their logouts that cost a life, at most one per life the group had] } }
  *
  * and the accounts that have left a group and not yet chosen what they become (pending).
  */
@@ -47,6 +48,7 @@ function load() {
       originals: [...(record.originals ?? [])],
       received: { ...(record.received ?? {}) },
       unlocks: (record.unlocks ?? []).map(Number).filter(Number.isInteger),
+      settledLogouts: { ...(record.settledLogouts ?? {}) },
     });
   }
   records = loadedRecords;
@@ -72,7 +74,7 @@ function ensure(groupId, variant) {
   load();
   let record = records.get(Number(groupId));
   if (!record) {
-    record = { groupId: Number(groupId), variant, formed: 0, prestige: false, lives: 0, originals: [], received: {}, unlocks: [] };
+    record = { groupId: Number(groupId), variant, formed: 0, prestige: false, lives: 0, originals: [], received: {}, unlocks: [], settledLogouts: {} };
     records.set(record.groupId, record);
     save();
   }

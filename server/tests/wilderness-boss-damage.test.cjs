@@ -57,7 +57,7 @@ function fight(t, id, form = 1) {
   t.mock.method(Common, "bossHit", (n, method, p, damage) => blows.push(damage));
   const ends = (act) => ["low", "high"].map((end) => { pick = end; blows = []; act(); return blows.length === 1 ? blows[0] : blows; });
   const boss = Vetion._test.BOSSES[id];
-  const strike = (swing, ...tiles) => ends(() => Vetion._test.strike(npc, null, boss, state, tiles, form, swing));
+  const strike = (swing, ...tiles) => ends(() => Vetion._test.strike(npc, null, boss, state, tiles, swing));
   const pray = (prayer) => {
     PrayerHandler.activatePrayerPrayerId(player, PrayerHandler[prayer]);
     assert.ok(PrayerHandler.isActivated(player, PrayerHandler[prayer]));
@@ -68,7 +68,7 @@ function fight(t, id, form = 1) {
 const ON = at(1883, 11545);
 const BESIDE = at(1882, 11545);
 
-for (const [id, form, range] of [[6611, 1, [25, 35]], [6611, 2, [29, 45]], [11993, 1, [13, 20]], [11993, 2, [16, 26]]]) {
+for (const [id, form, range] of [[6611, 1, [25, 35]], [6611, 2, [29, 45]], [11993, 1, [13, 20]], [11993, 2, [15, 26]]]) {
   test(`${id}'s bash in form ${form} hits ${range.join("-")}`, (t) => {
     const f = fight(t, id, form);
     assert.deepEqual(f.ends(() => Vetion._test.bash(f.npc, null, f.boss, f.state, f.player)), range);
@@ -91,6 +91,15 @@ for (const form of [1, 2]) {
     assert.deepEqual(f.strike("magic", ON), [14, 21]);
   });
 }
+
+test("Vet'ion's lightning hits 20-40 on the bolt's tile and 0-21 next to it, prayer or not", (t) => {
+  const f = fight(t, 6611);
+  f.pray("PROTECT_FROM_MELEE");
+  for (const swing of ["melee", "magic"]) {
+    assert.deepEqual(f.strike(swing, ON), [20, 40]);
+    assert.deepEqual(f.strike(swing, BESIDE), [0, 21]);
+  }
+});
 
 test("two bolts over a player hit twice, one out of reach not at all", (t) => {
   const f = fight(t, 11993);

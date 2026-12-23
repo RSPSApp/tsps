@@ -25,14 +25,15 @@ const BOSSES = Object.freeze({
   6611: Object.freeze({
     key: "vetion", trans: 12002, second: 6612, hounds: [6613, 6614],
     bash: [[25, 35], [29, 45]], coffin: [3293, 10210, 1],
-    lightning: [
-      { direct: [0, 30], splash: [0, 15] },
-      { direct: [0, 38], splash: [0, 19] },
-    ],
+    // Few recorded hits, not enough to tell his swings or forms apart; the 20 is ours.
+    lightning: {
+      melee: { direct: [20, 40], splash: [0, 21] },
+      magic: { direct: [20, 40], splash: [0, 21] },
+    },
   }),
   11993: Object.freeze({
     key: "calvarion", trans: 11995, second: 11994, hounds: [12107, 12108],
-    bash: [[13, 20], [16, 26]], coffin: [1885, 11554, 1],
+    bash: [[13, 20], [15, 26]], coffin: [1885, 11554, 1],
     // The same in both forms; which swing brings the bolts decides how hard they strike.
     lightning: {
       melee: { direct: [17, 34], splash: [0, 16] },
@@ -141,9 +142,9 @@ function chebyshev(ax, ay, bx, by) {
   return Math.max(Math.abs(ax - bx), Math.abs(ay - by));
 }
 
-/** The lowest and highest hit of a bolt: by form for Vet'ion, by swing for Calvar'ion (the ring has no swing: as the melee one). */
-function lightningRange(boss, form, swing, direct) {
-  const hits = Array.isArray(boss.lightning) ? boss.lightning[form - 1] : boss.lightning[swing ?? "melee"];
+/** The lowest and highest hit of a bolt, by the swing that brought it (the rebirth's ring has none: as the melee one). */
+function lightningRange(boss, swing, direct) {
+  const hits = boss.lightning[swing ?? "melee"];
   return direct ? hits.direct : hits.splash;
 }
 
@@ -169,7 +170,7 @@ function boltTiles(npc, boss) {
 }
 
 /** Bolts strike 3 ticks after they show, each on its own: full on the tile, the splash around it. */
-function strike(npc, method, boss, fight, tiles, form, swing) {
+function strike(npc, method, boss, fight, tiles, swing) {
   Common.later(STRIKE_TICKS, () => {
     if (!npc.isRegistered() || fights.get(npc) !== fight) return;
     for (const player of lairPlayers(boss)) {
@@ -178,7 +179,7 @@ function strike(npc, method, boss, fight, tiles, form, swing) {
       for (const tile of tiles) {
         const distance = tile.getZ() === at.getZ() ? chebyshev(tile.getX(), tile.getY(), at.getX(), at.getY()) : Infinity;
         if (distance > 1) continue;
-        const rolled = Common.randomBetween(...lightningRange(boss, form, swing, distance === 0));
+        const rolled = Common.randomBetween(...lightningRange(boss, swing, distance === 0));
         Common.bossHit(npc, method, player, halved ? Math.floor(rolled / 2) : rolled);
       }
     }
@@ -193,7 +194,7 @@ function lightning(npc, method, boss, fight) {
   say(npc, fight, pick(LINES.bolt));
   const tiles = boltTiles(npc, boss);
   for (const tile of tiles) tileGraphic(boss, GRAPHIC.bolt[index], tile);
-  strike(npc, method, boss, fight, tiles, fight.form, swing ? "melee" : "magic");
+  strike(npc, method, boss, fight, tiles, swing ? "melee" : "magic");
 }
 
 // ------------------------------------------------------------------ shield bash
@@ -357,7 +358,7 @@ function rebirth(npc, method, boss, fight) {
     npc.forceChat(REBIRTH_LINE);
     const tiles = ringTiles(npc);
     for (const tile of tiles) tileGraphic(boss, GRAPHIC.bolt[1], tile);
-    strike(npc, method, boss, fight, tiles, 1);
+    strike(npc, method, boss, fight, tiles);
   }, npc);
   Common.later(REBIRTH.enrage, () => {
     if (!npc.isRegistered() || fights.get(npc) !== fight) return;

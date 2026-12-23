@@ -73,7 +73,7 @@ test("a full inventory at the landing leaves the item, and the quest where it wa
 
 test("a refusal comes at the cast, once, and costs nothing", async (t) => {
   for (const [name, id, ready, line] of [
-    ["a second Holy Grail", I.HOLY_GRAIL, (p) => { p.getInventory().adds(I.HOLY_GRAIL, 1); }, null],
+    ["the black cog with nothing to cool it", I.BLACK_COG, (p) => { quest("Clock Tower").setStage(p, 1); }, null],
     ["a Clock Tower cog outside the quest", I.RED_COG, () => {}, /Clock|Brother Kojo|already completed/],
     ["a second set of The Giant Dwarf's clothes", I.EXQUISITE_CLOTHES, (p) => { p.getInventory().adds(I.EXQUISITE_CLOTHES, 1); }, null],
     ["the corpse while the Kendal lives", I.CORPSE_OF_WOMAN, () => {}, null],
@@ -91,6 +91,62 @@ test("a refusal comes at the cast, once, and costs nothing", async (t) => {
     if (typeof line === "string") assert.deepEqual(it.p.messages, [line], name);
     else if (line) assert.equal(it.p.messages.filter((said) => line.test(said)).length, 1, name);
   }
+});
+
+test("an item with no Take option on the ground is out of the spell's reach", async (t) => {
+  for (const id of [I.SMOULDERING_HEART, I.SMOULDERING_PILE_OF_FLESH, I.SMOULDERING_GLAND, I.BULL_BONES, I.LARGE_HAT, I.WORN_JOURNAL]) {
+    const it = caster(t, id);
+    assert.deepEqual(await cast(it), { runes: 0, xp: false }, `${id}`);
+    assert.deepEqual([held(it), lies(it), it.p.messages], [0, true, [REFUSED]], `${id}`);
+  }
+});
+
+test("a banknote on the ground has its Take option", async (t) => {
+  const it = caster(t, core.ItemDefinition.forId(I.BIG_BONES).getNoteId());
+  assert.deepEqual(await cast(it), { runes: 1, xp: true });
+  assert.equal(held(it), 1);
+});
+
+test("the items the Wiki names are refused at the cast, whatever the quest's stage", async (t) => {
+  const { refusals } = require("../plugins/items/data/telegrab-refusals.json");
+  assert.deepEqual(refusals.flatMap(({ items }) => items).filter((name) => !(I[name] > 0)), [], "every name is an item");
+  for (const { items, message = REFUSED } of refusals) {
+    for (const name of items) {
+      const it = caster(t, I[name]);
+      quest("Holy Grail").setStage(it.p, 9);
+      assert.deepEqual(await cast(it), { runes: 0, xp: false }, name);
+      assert.deepEqual([held(it), lies(it), it.p.messages], [0, true, [message]], name);
+    }
+  }
+  assert.equal(refusals.find(({ items }) => items.includes("KARAMJAN_RUM")).message,
+    "You feel that telegrabbing that goes against the spirit of smuggling.");
+});
+
+test("the Queen's secateurs of Fairytale II can be taken", async (t) => {
+  const it = caster(t, I.QUEENS_SECATEURS_2);
+  await cast(it);
+  assert.equal(held(it), 1);
+});
+
+test("the black cog may be cast on with water or ice gloves", async (t) => {
+  for (const ready of [(p) => p.getInventory().adds(I.BUCKET_OF_WATER, 1), (p) => Boss.wear(p, "ICE_GLOVES")]) {
+    const it = caster(t, I.BLACK_COG);
+    quest("Clock Tower").setStage(it.p, 1);
+    ready(it.p);
+    assert.deepEqual(await cast(it), { runes: 1, xp: true });
+  }
+});
+
+test("Pirate Pete's rock comes to the pocket without the reach for it", async (t) => {
+  const it = caster(t, I.ROCK_7, [2951, 9511], [2952, 9512, 1]);
+  const played = [];
+  const perform = it.p.performAnimation.bind(it.p);
+  it.p.performAnimation = (animation) => { played.push(animation.getId()); return perform(animation); };
+  await cast(it);
+  assert.equal(it.p.messages.filter((line) => line === "You pick up a rock and put it in your pocket.").length, 1);
+  Boss.tick(1);
+  assert.equal(lies(it), false);
+  assert.deepEqual([played.includes(723), played.includes(3420)], [true, false], "the cast, not the pickup");
 });
 
 test("the ball in the witch's shed is out of the spell's reach, whatever the quest's stage", async (t) => {

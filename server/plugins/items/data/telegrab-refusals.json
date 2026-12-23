@@ -1,0 +1,30 @@
+{
+  "$comment": "Items the Wiki says Telekinetic Grab cannot take, besides those with no Take option on the ground and those a plugin of their own refuses. items: ItemIdentifiers names. message: the refusal, where a source gives one; without it the spell's usual \"I can't use Telekinetic Grab on this object.\" (rsprox 233/00465 tick 9845; the Wiki gives it for the Trouble Brewing flowers, and for the rest it is ours).",
+  "refusals": [
+    { "source": "https://oldschool.runescape.wiki/w/Karamjan_rum", "items": ["KARAMJAN_RUM"], "message": "You feel that telegrabbing that goes against the spirit of smuggling." },
+    { "source": "https://oldschool.runescape.wiki/w/Holy_grail_(item)", "items": ["HOLY_GRAIL"] },
+    { "source": "https://oldschool.runescape.wiki/w/Queen's_secateurs", "items": ["QUEENS_SECATEURS"] },
+    { "source": "https://oldschool.runescape.wiki/w/Orb_of_light", "items": ["ORB_OF_LIGHT", "ORB_OF_LIGHT_2", "ORB_OF_LIGHT_3", "ORB_OF_LIGHT_4"] },
+    { "source": "https://oldschool.runescape.wiki/w/Energy_disk", "items": ["ENERGY_DISK_LEVEL_1_", "ENERGY_DISK_LEVEL_2_", "ENERGY_DISK_LEVEL_3_", "ENERGY_DISK_LEVEL_4_"] },
+    { "source": "https://oldschool.runescape.wiki/w/Current_duck", "items": ["CURRENT_DUCK"] },
+    { "source": "https://oldschool.runescape.wiki/w/Rusty_casket", "items": ["RUSTY_CASKET"] },
+    { "source": "https://oldschool.runescape.wiki/w/Red_flowers_(Trouble_Brewing)", "items": ["BLUE_FLOWERS_3", "RED_FLOWERS_3"] },
+    {
+      "source": "https://oldschool.runescape.wiki/w/Telekinetic_Grab",
+      "items": [
+        "ARDOUGNE_CLOAK_1", "ARDOUGNE_CLOAK_2", "ARDOUGNE_CLOAK_3", "ARDOUGNE_CLOAK_4",
+        "DESERT_AMULET_1", "DESERT_AMULET_2", "DESERT_AMULET_3", "DESERT_AMULET_4",
+        "EXPLORERS_RING_1", "EXPLORERS_RING_2", "EXPLORERS_RING_3", "EXPLORERS_RING_4",
+        "FALADOR_SHIELD_1", "FALADOR_SHIELD_2", "FALADOR_SHIELD_3", "FALADOR_SHIELD_4",
+        "FREMENNIK_SEA_BOOTS_1", "FREMENNIK_SEA_BOOTS_2", "FREMENNIK_SEA_BOOTS_3", "FREMENNIK_SEA_BOOTS_4",
+        "KANDARIN_HEADGEAR_1", "KANDARIN_HEADGEAR_2", "KANDARIN_HEADGEAR_3", "KANDARIN_HEADGEAR_4",
+        "KARAMJA_GLOVES_1", "KARAMJA_GLOVES_2", "KARAMJA_GLOVES_3", "KARAMJA_GLOVES_4",
+        "MORYTANIA_LEGS_1", "MORYTANIA_LEGS_2", "MORYTANIA_LEGS_3", "MORYTANIA_LEGS_4",
+        "RADAS_BLESSING_1", "RADAS_BLESSING_2", "RADAS_BLESSING_3", "RADAS_BLESSING_4",
+        "VARROCK_ARMOUR_1", "VARROCK_ARMOUR_2", "VARROCK_ARMOUR_3", "VARROCK_ARMOUR_4",
+        "WESTERN_BANNER_1", "WESTERN_BANNER_2", "WESTERN_BANNER_3", "WESTERN_BANNER_4",
+        "WILDERNESS_SWORD_1", "WILDERNESS_SWORD_2", "WILDERNESS_SWORD_3", "WILDERNESS_SWORD_4"
+      ]
+    }
+  ]
+}

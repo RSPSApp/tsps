@@ -274,11 +274,24 @@ export class MagicOnItemPacketListener {
     });
   }
 
+  /**
+   * Whether the item has a Take option on the ground. One without it (a smouldering heart's only option is Crush) is out
+   * of the spell's reach too (Wiki: Smouldering heart, Bull bones, Worn journal); every item of the recorded casts has it.
+   */
+  private static canBeTaken(itemId: number): boolean {
+    const options = CacheDefinitions.getItem(itemId)?.groundActions;
+    return !options || options.includes("Take");
+  }
+
   /** Generic permission query shared by cast and arrival checks. */
   private canGrabGroundItem(player: any, groundItem: any): boolean {
     const denial = groundItem.pickupReplacement?.telegrabDenial;
     if (denial) {
       player.sendMessage(denial);
+      return false;
+    }
+    if (!MagicOnItemPacketListener.canBeTaken(groundItem.getItem().getId())) {
+      player.sendMessage("I can't use Telekinetic Grab on this object.");
       return false;
     }
     const request = { player, groundItem, allow: true };

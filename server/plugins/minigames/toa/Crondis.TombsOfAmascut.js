@@ -753,7 +753,7 @@ function takeContainer(event) {
   } else {
     player.getInventory().adds(CONTAINER, 1);
     Shared.sound(player, SOUND.TAKE);
-    player.performAnimation(new (Shared.core().Animation)(ANIMATION.FILL));
+    if (event.source !== "telegrab") player.performAnimation(new (Shared.core().Animation)(ANIMATION.FILL));
   }
 }
 

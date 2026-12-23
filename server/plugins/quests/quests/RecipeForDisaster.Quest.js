@@ -1592,7 +1592,7 @@ module.exports = function registerRecipeForDisasterQuest(api) {
       player.sendMessage("You have enough rocks to stand on the sea bed if you need to.");
       return;
     }
-    player.performAnimation(new api.core.Animation(PIRATE_SWIM_PICKUP_ANIMATION));
+    if (event.source !== "telegrab") player.performAnimation(new api.core.Animation(PIRATE_SWIM_PICKUP_ANIMATION));
     player.getPacketSender().sendSound(PIRATE_UNDERWATER_PICK_SOUND, 1, 0);
     PirateBoat.later(player, 2, () => {
       const { ItemOnGroundManager, World } = api.core;

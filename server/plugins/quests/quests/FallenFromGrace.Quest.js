@@ -64,7 +64,6 @@ module.exports = function registerFallenFromGraceQuest(api) {
     api.core;
   const { registerQuest, questClosed, refreshQuestList, startTranscript, openLongScroll } = require("../QuestRuntime");
   const { createQuestLockpicking } = require("../QuestLockpicking");
-  const { refuseTelegrab } = require("../../items/NoTelegrab");
   const { createDirectionalLock } = require("../QuestPuzzleLocks");
   const mining = require("../../skills/Mining.plugin.js");
   const { Sailing } = require("../../../src/main/typescript/elvarg/game/content/sailing/Sailing");
@@ -1818,8 +1817,6 @@ module.exports = function registerFallenFromGraceQuest(api) {
   api.onNpcInteraction("Powered golem", { Investigate: handleGolemInvestigate });
   api.onGroundItemClick([LARGE_HAT_ITEM_ID, WORN_JOURNAL_ITEM_ID], 3, handleGroundItemInvestigate);
   api.onGroundItemPickup(handleGroundItemPickup);
-  // Wiki (Large hat, Worn journal): the spell can't take them either.
-  refuseTelegrab(api, (_player, groundItem) => [LARGE_HAT_ITEM_ID, WORN_JOURNAL_ITEM_ID].includes(groundItem.getItem().getId()));
   api.onNpcDeath(handleNpcDeath);
   api.onCustomEvent("ladders:climb", handleLadderClaim);
   api.onZoneEnter(SURFACE_ZONE, handleSurfaceZoneEnter);

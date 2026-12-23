@@ -1,6 +1,7 @@
 // Run after `yarn build`: node --test tests/telekinetic-grab-timing.test.cjs
 const assert = require('node:assert/strict');
-const { test } = require('node:test');
+const path = require('node:path');
+const { before, test } = require('node:test');
 const { Server } = require('../dist/Server');
 Server.installProductionPathResolver();
 
@@ -14,6 +15,9 @@ const { Sounds } = require('../dist/game/Sounds');
 const { MagicSpellbook } = require('../dist/game/model/MagicSpellbook');
 const { World } = require('../dist/game/World');
 const { PluginManager } = require('../dist/plugins/PluginManager');
+
+// The spell reads an item's ground options from the cache.
+before(() => require('../dist/game/cache/CachePipeline').CachePipeline.initialize(path.resolve(__dirname, '..')));
 
 // The item used to land in the pack on the cast tick, before the projectile reached it.
 test('Telekinetic Grab takes the item when its projectile lands, not on the cast', (t) => {

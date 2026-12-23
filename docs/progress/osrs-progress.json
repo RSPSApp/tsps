@@ -73651,7 +73651,8 @@
             "PR #797 (4b572c780): finished the remaining Weapons & equipment tasks, so every task is now done.",
             "Main 3b61a15a8 (6 November 2026): #2111 Items: fix the toxic blowpipe's Unload and Uncharge options; #2356 Add configurable cross-floor visibility and combat; #2390 Refuse uncharging and refunds that wouldn't fit, rather than losing them; #2392 Weapons: correct held stances and special animations; #2401 Items: implement and audit ornament kits; #2603 Hit and fly the Toxic blowpipe's darts by a large target's nearest tile. Existing completion credit and documented limitations are retained unless explicitly updated below.",
             "Main 3e9ee2d67 (11 November 2026) changes touching recorded implementation: #3975 Demonic Pacts: Regenerate above 100% makes extra copies, as live. #3431 Toxic blowpipe: changing dart type keeps the scales. #3175 PvP Arena: unranked duels. 5 merged PRs changed recorded implementation files for this entry.",
-            "2026-11-24, main 74609edfe: the toxic blowpipe's Check line, Darts: None, Dismantle and ammo pickup (https://github.com/RSPSApp/tsps/pull/4993) and dart swap in a full inventory (https://github.com/RSPSApp/tsps/pull/4913); the Drygore blowpipe echo effect (https://github.com/RSPSApp/tsps/pull/5181). All tasks remain done."
+            "2026-11-24, main 74609edfe: the toxic blowpipe's Check line, Darts: None, Dismantle and ammo pickup (https://github.com/RSPSApp/tsps/pull/4993) and dart swap in a full inventory (https://github.com/RSPSApp/tsps/pull/4913); the Drygore blowpipe echo effect (https://github.com/RSPSApp/tsps/pull/5181). All tasks remain done.",
+            "2026-12-23: league effects that keep ammunition (Archer's Embrace, Quick Shot, Regenerate, the Leagues V mastery passive) now keep the toxic blowpipe's darts and scales, each on its own roll. All tasks remain done."
           ],
           "taskDetails": [
             {

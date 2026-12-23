@@ -61,8 +61,8 @@
  * - the orb activation must be within 7 tiles, the furthest a public recording shows (so
  *   live's edge may be further out), of the Dark Altar (object 27979 at
  *   1715,3882); anywhere else plays the "doesn't seem to respond" message.
- * - the general store owners' quest variants have no trade steps in the dump, so
- *   their "Let's trade" options close the chat while the quest dialogue is active.
+ * - an owner already asked keeps the city question until all five have been asked; no
+ *   public recording talks to one in between.
  */
 module.exports = function registerClientOfKourendQuest(api) {
   const { Animation, CountdownTask, Graphic, ItemIdentifiers, Location, NpcIdentifiers, TaskManager } = api.core;
@@ -242,6 +242,14 @@ module.exports = function registerClientOfKourendQuest(api) {
       lastMessageIds: ["6fZqvf"],
     },
   ];
+  /** Each owner's greeting, on this quest's page and their own, and the chat head live greets with (docs/quests/client-of-kourend/README.md). */
+  const OWNER_GREETINGS = new Map([
+    [NpcIdentifiers.HORACE, { text: "Hello, I'm Horace. Welcome to my shop. Would you like to buy or sell something?", head: 555 }], // chatquiz2
+    [NpcIdentifiers.LEENZ, { text: "A great adventurer, from afar? How may I help with my repertoire?", head: 568 }], // chathap2
+    [NpcIdentifiers.JENNIFER, { text: "What're yer looking for, me luv'?", head: 567 }], // chathap1
+    [NpcIdentifiers.MUNTY, { text: "Can I help you, human?", head: 554 }], // chatquiz1
+    [NpcIdentifiers.REGATH, { text: "What do you require, traveller? I deal in many things.", head: 555 }], // chatquiz2
+  ]);
   const ALL_HOUSES_MASK = HOUSES.reduce((mask, house) => mask | house.bit, 0);
   const HOUSE_BY_NPC = new Map();
   const HOUSE_BY_MESSAGE = new Map();
@@ -396,6 +404,13 @@ module.exports = function registerClientOfKourendQuest(api) {
 
   function questActive(player) {
     return quest.getStage(player) >= STAGE_STARTED && !quest.isComplete(player);
+  }
+
+  /** Horace's greeting is recorded in his ordinary talk; the others' in the quest's talk only, so theirs applies while the quest runs. */
+  function greetingHead({ npcId, player, text }) {
+    const greeting = OWNER_GREETINGS.get(npcId);
+    if (text !== greeting?.text) return undefined;
+    return npcId === NpcIdentifiers.HORACE || questActive(player) ? greeting.head : undefined;
   }
 
   function isQuestComplete(player, key) {
@@ -599,9 +614,8 @@ module.exports = function registerClientOfKourendQuest(api) {
     // have been cancelled before its departure line, so discard that destination.
     if (isPiscariliusVeos(npcId) || PORT_SARIM_VEOS_NPC_IDS.has(npcId)) travelPending.delete(player);
     const house = HOUSE_BY_NPC.get(npcId);
-    if (house) {
-      return questActive(player) ? house.variant : null;
-    }
+    // Once all five have been asked they give their ordinary talk again.
+    if (house) return quest.getStage(player) === STAGE_STARTED ? house.variant : null;
     if (!isPiscariliusVeos(npcId)) return null;
     resumeAt.delete(player);
     if (quest.isComplete(player)) return POST_QUEST_VARIANT;
@@ -945,6 +959,7 @@ module.exports = function registerClientOfKourendQuest(api) {
       event.skip = true;
       return;
     }
+    event.expression ??= greetingHead(event);
     if (step?.speaker === VEOS_CLIENT_SPEAKER) {
       event.speakerId = VEOS_CLIENT_HEAD_NPC_ID;
       return;

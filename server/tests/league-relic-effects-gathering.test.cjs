@@ -471,14 +471,18 @@ test("Animal Wrangler: with the harpoon, any tool, a tick faster, a second chanc
   }
 
   const cooking = xp(who.relic, Skill.COOKING);
+  const made = [];
+  custom["items:made"] = [({ player, itemId, amount }) => made.push([player, itemId, amount])];
   rolls.length = 0;
   rolls.push(0.2);
   assert.equal(gather(who.relic, I.RAW_SHRIMPS, 1, Skill.FISHING, 10).stored, 1);
   assert.deepEqual([banked(who.relic, I.SHRIMPS), banked(who.relic, I.RAW_SHRIMPS)], [1, 0], "a 20 cooks it");
+  assert.deepEqual(made.splice(0), [[who.relic, I.SHRIMPS, 1]], "the cooked catch counts as made, for tasks and tiles");
   assert.ok(xp(who.relic, Skill.COOKING) > cooking);
   rolls.push(0.7);
   gather(who.relic, I.RAW_SHRIMPS, 1, Skill.FISHING, 10);
   assert.deepEqual([banked(who.relic, I.SHRIMPS), banked(who.relic, I.RAW_SHRIMPS)], [1, 1], "a 70 leaves it raw");
+  assert.deepEqual(made, [], "a raw one does not");
   assert.equal(gather(who.relic, I.RAW_KARAMBWANJI, 5, Skill.FISHING, 5).stored, 0, "karambwanji stay with the player");
   rolls.push(0.2);
   gather(who.relic, I.BIG_SHARK, 1, Skill.FISHING, 110);

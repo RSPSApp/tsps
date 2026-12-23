@@ -348,6 +348,38 @@
       "menu": "Slash Web",
       "id": 733,
       "added": { "items": "SLASH=1", "ticks": 4 }
+    },
+    {
+      "table": "transports",
+      "from": [2506, 3011, 0],
+      "to": [2508, 3011, 0],
+      "menu": "Climb-over Battlement",
+      "id": 2832,
+      "added": { "varbits": "3120=1", "ticks": 4 }
+    },
+    {
+      "table": "transports",
+      "from": [2508, 3011, 0],
+      "to": [2506, 3011, 0],
+      "menu": "Climb-over Battlement",
+      "id": 2832,
+      "added": { "ticks": 4 }
+    },
+    {
+      "table": "transports",
+      "from": [2506, 3012, 0],
+      "to": [2508, 3012, 0],
+      "menu": "Climb-over Battlement",
+      "id": 2832,
+      "added": { "varbits": "3120=1", "ticks": 4 }
+    },
+    {
+      "table": "transports",
+      "from": [2508, 3012, 0],
+      "to": [2506, 3012, 0],
+      "menu": "Climb-over Battlement",
+      "id": 2832,
+      "added": { "ticks": 4 }
     }
   ]
 }

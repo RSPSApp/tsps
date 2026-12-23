@@ -5,7 +5,7 @@
     "commit": "65314c02128302402c15c730328030a78ae28f44",
     "corrections": {
       "file": "scripts/shortest-path-corrections.json",
-      "sha256": "e1d56d0fb48395f39f5338bdbca8e96937a2f57e3ef0c44ffa4511964e2f7d04"
+      "sha256": "4272c89c73da8c6df991a4dadf895e3128942823149683378886796ecadbeed7"
     }
   },
   "license": "BSD 2-Clause License\n\nCopyright (c) <YEAR>, <COPYRIGHT HOLDER>\nAll rights reserved.\n\nRedistribution and use in source and binary forms, with or without\nmodification, are permitted provided that the following conditions are met:\n\n1. Redistributions of source code must retain the above copyright notice, this\n   list of conditions and the following disclaimer.\n\n2. Redistributions in binary form must reproduce the above copyright notice,\n   this list of conditions and the following disclaimer in the documentation\n   and/or other materials provided with the distribution.\n\nTHIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS \"AS IS\"\nAND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE\nIMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE\nDISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE\nFOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL\nDAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR\nSERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER\nCAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,\nOR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE\nOF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.",
@@ -6658,7 +6658,11 @@
       [[2710,3495,0],[2710,3496,0],"Open Odd looking wall",26114,null,"2887=1|4446=1",null,null,null,2],
       [[2710,3496,0],[2710,3495,0],"Open Odd looking wall",26114,null,null,null,null,null,2],
       [[2654,9765,0],[2654,9766,0],"Slash Web",733,null,"SLASH=1",null,null,null,4],
-      [[2654,9766,0],[2654,9765,0],"Slash Web",733,null,"SLASH=1",null,null,null,4]
+      [[2654,9766,0],[2654,9765,0],"Slash Web",733,null,"SLASH=1",null,null,null,4],
+      [[2506,3011,0],[2508,3011,0],"Climb-over Battlement",2832,null,null,null,"3120=1",null,4],
+      [[2508,3011,0],[2506,3011,0],"Climb-over Battlement",2832,null,null,null,null,null,4],
+      [[2506,3012,0],[2508,3012,0],"Climb-over Battlement",2832,null,null,null,"3120=1",null,4],
+      [[2508,3012,0],[2506,3012,0],"Climb-over Battlement",2832,null,null,null,null,null,4]
     ],
     "agility_shortcuts": [
       [[2220,3155,0],[2220,3152,0],"Step-over Tripwire",3921,"1 Agility",null,null,null,null,8],

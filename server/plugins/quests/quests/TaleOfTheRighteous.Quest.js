@@ -154,6 +154,7 @@ module.exports = function registerTaleOfTheRighteousQuest(api) {
   const HISTORY_AND_HEARSAY_ITEM_ID = ItemIdentifiers.HISTORY_AND_HEARSAY; // 21766
   const COINS_ITEM_ID = ItemIdentifiers.COINS; // 995
   const SCROLL_CRYSTAL_ITEM_ID = 22366; // shayzienquest_crystal_dummy, only ever a model on the scroll
+  const COMPLETION_JINGLE = 154; // quest complete 3
 
   // The cave mouth is a multi-loc (shayzienquest_cave, no identifier constant)
   // that resolves to the crevices by stage varbit 6358; item-on-object events
@@ -203,9 +204,6 @@ module.exports = function registerTaleOfTheRighteousQuest(api) {
   });
   /** Players who have just attached the rope and are being asked to enter. */
   const pendingCreviceEntry = new WeakSet();
-
-  /** Who a player was talking to when they completed the quest, while its scroll is up. */
-  const talkAfterScroll = new WeakMap();
 
   const held = (player, itemId) => player.getInventory().getAmount(itemId) > 0;
 
@@ -393,6 +391,9 @@ module.exports = function registerTaleOfTheRighteousQuest(api) {
         return;
     }
   }
+
+  /** Who a player was talking to when they completed the quest, while its scroll is up. */
+  const talkAfterScroll = new WeakMap();
 
   /** The scroll's close button: Lord Shayzien goes on to his ordinary questions. */
   function afterScroll({ player, key }) {
@@ -705,10 +706,10 @@ module.exports = function registerTaleOfTheRighteousQuest(api) {
 
   function handleLogout({ player }) {
     pendingCreviceEntry.delete(player);
-    talkAfterScroll.delete(player);
     removePhileas(player);
     clearCaveNpcs(player);
     caveBoulders.leave(player);
+    talkAfterScroll.delete(player);
   }
 
   quest = registerQuest(api, {
@@ -730,6 +731,7 @@ module.exports = function registerTaleOfTheRighteousQuest(api) {
     scrollItemId: SCROLL_CRYSTAL_ITEM_ID,
     scrollItemZoom: 400,
     scrollItemPosition: [78, 128],
+    completionJingleId: COMPLETION_JINGLE,
     buildJournal,
     onReward: grantReward,
   });

@@ -460,7 +460,7 @@ for (const before of [0, 1, 2, 3, 4]) {
       process_(f);
       ticks++;
     }
-    assert.equal(ticks, 5, "an ordinary death's length");
+    assert.equal(ticks, 7, "an ordinary death's length");
     assert.deepEqual(real(f), spawn);
     assertGraveAtDocks(f);
     process_(f, 6);
@@ -855,7 +855,7 @@ async function die(t, { drop = null, first = false, respawn = null }) {
   until(f, () => hp(f) <= 0, 20, "his swings kill");
   if (drop === "in") f.player.requestLogout();
   assert.equal(f.player.isRegistered(), true, "held while they die");
-  process_(f, 5);
+  process_(f, 7);
   assert.equal(f.player.isRegistered(), !drop, "the death over, one with no connection leaves");
   const at = real(f);
   if (!drop) process_(f, 2);

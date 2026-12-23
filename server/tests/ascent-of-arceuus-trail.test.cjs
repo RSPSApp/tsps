@@ -364,7 +364,7 @@ for (const [how, leave] of Object.entries(LEAVE)) {
         assert.deepEqual(searches(f), [], "not searching yet");
       } else untilSearching(f);
       leave(f);
-      h.ticks(f, 6);
+      h.ticks(f, 9);
       if (during === "the delay" && how !== "a teleport the player does not cast") assert.deepEqual(searches(f), []);
       assert.deepEqual([said(f, JUMPS_OUT), h.stage(f), souls(f)], [[], 9, []], `${how}, ${during}`);
       assert.equal(f.player.getMovementQueue().isMovementBlocked(), false);

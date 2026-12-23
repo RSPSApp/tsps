@@ -21,7 +21,7 @@ const TELEPORT_ANIMATIONS = new Set([714, 1979, 1816, 3865, 4069, 4071, 3864, 21
 const TELEPORT_GRAPHICS = new Set([111, 392, 747, 1296, 678, 1039, 1118]);
 const TELEPORT_TICKS = 4;
 const DEATH_ANIMATIONS = new Set([836]); // a player's death
-const DEATH_TICKS = 5;
+const DEATH_TICKS = 7;
 // The graphic a freeze spell lands with, and how long it holds (the spell's rule, halved by Protect from Magic): Ice Rush, Burst,
 // Blitz, Barrage, then Bind, Snare, Entangle.
 const FREEZE_GRAPHICS = new Map([[361, 8], [363, 16], [367, 24], [369, 32], [181, 8], [180, 16], [179, 24]]);

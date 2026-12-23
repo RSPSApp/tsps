@@ -87,7 +87,7 @@ function die(t, tile, killer, { items = gear(), skulled = true, dying = () => {}
   if (killer) victim.getCombat().addDamage(killer, 99);
   victim.setHitpoints(0);
   dying();
-  for (let tick = 0; tick < 6; tick++) core.TaskManager.process();
+  for (let tick = 0; tick < 20 && victim.isDyingReturn(); tick++) core.TaskManager.process(); // until the respawn
   mock.mock.restore();
   const on = (player) => floor.filter(([owner]) => owner === player).map(([, id, amount]) => [id, amount]);
   return {

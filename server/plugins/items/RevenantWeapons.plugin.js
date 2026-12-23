@@ -325,6 +325,13 @@ function deathItemDrop(event) {
   if (event.kept) event.handled = true;
 }
 
+/** `items:lost-to-pvp-killer` { item, wildernessLevel, lost }: a charged weapon falls uncharged, as any tradeable item. */
+function answerLostToPvpKiller(query) {
+  const { item } = query;
+  if (!weaponFor(item) || !activated(item) || restricted(item)) return;
+  if (new core.Item(weaponFor(item).uncharged, 1).isPlayerTradeable()) query.lost = true;
+}
+
 module.exports = {
   name: "RevenantWeapons",
   description: "Adds Viggora's chainmace, the Ursine chainmace and Craw's bow: revenant ether charging, Wilderness damage bonus, uncharging, dismantling and combining.",
@@ -343,6 +350,7 @@ module.exports = {
     pluginApi.registerMeleeHitModifier(meleeBoost);
     pluginApi.registerMeleeAttackAccuracyModifier(meleeBoost);
     pluginApi.onPlayerDeathItemDrop(deathItemDrop);
+    pluginApi.onCustomEvent("items:lost-to-pvp-killer", answerLostToPvpKiller);
     for (const name of ["Viggora's chainmace", "Ursine chainmace", "Craw's bow"]) {
       pluginApi.onItemAction(name, { Check: check, Uncharge: uncharge });
       pluginApi.onItemAction(`${name} (u)`, { Dismantle: dismantle });

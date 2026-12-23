@@ -72,15 +72,16 @@ function createRfdRenderer({core, getQuests}) {
   const I = identifiers('ItemIdentifiers');
   const N = identifiers('NpcIdentifiers');
   const O = identifiers('ObjectIdentifiers');
+  // The guests frozen at the table are objects; the seated people are only the feast's.
   const rescueRows = [
-    ['DWARF', 1, 'the Mountain Dwarf', [N.MOUNTAIN_DWARF], I.DWARVEN_ROCK_CAKE_2, 1862, 5345],
-    ['WARTFACE_AND_BENTNOZE', 2, 'the goblin generals', [N.GENERAL_WARTFACE_5, N.GENERAL_BENTNOZE_5], I.SLOP_OF_COMPROMISE, 1862, 5351],
-    ['PIRATE_PETE', 4, 'Pirate Pete', [N.PIRATE_PETE_3], I.COOKED_FISHCAKE, 1862, 5347],
-    ['LUMBRIDGE_GUIDE', 8, 'the Lumbridge Guide', [N.LUMBRIDGE_GUIDE, N.LUMBRIDGE_GUIDE_4], I.CAKE_OF_GUIDANCE, 1865, 5349],
-    ['EVIL_DAVE', 16, 'Evil Dave', [N.EVIL_DAVE_3], I.SPICY_STEW, 1865, 5347],
-    ['SKRACH_UGLOGWEE', 32, 'Skrach Uglogwee', [N.SKRACH_UGLOGWEE], I.COOKED_JUBBLY, 1863, 5352],
-    ['SIR_AMIK_VARZE', 64, 'Sir Amik Varze', [N.SIR_AMIK_VARZE_3, N.SIR_AMIK_VARZE_4], I.BRULEE_SUPREME, 1865, 5345],
-    ['MONKEY_AMBASSADOR', 128, 'King Awowogei', [N.AWOWOGEI], I.STUFFED_SNAKE, 1865, 5343],
+    ['DWARF', 1, 'the Mountain Dwarf', [O.DWARF_2], I.DWARVEN_ROCK_CAKE_2, 1862, 5345],
+    ['WARTFACE_AND_BENTNOZE', 2, 'the goblin generals', [O.GENERAL_WARTFACE_2, O.GENERAL_BENTNOZE_2], I.SLOP_OF_COMPROMISE, 1862, 5351],
+    ['PIRATE_PETE', 4, 'Pirate Pete', [O.PIRATE_PETE_2], I.COOKED_FISHCAKE, 1862, 5347],
+    ['LUMBRIDGE_GUIDE', 8, 'the Lumbridge Guide', [O.LUMBRIDGE_GUIDE_2], I.CAKE_OF_GUIDANCE, 1865, 5349],
+    ['EVIL_DAVE', 16, 'Evil Dave', [O.EVIL_DAVE_2], I.SPICY_STEW, 1865, 5347],
+    ['SKRACH_UGLOGWEE', 32, 'Skrach Uglogwee', [O.SKRACH_UGLOGWEE_2], I.COOKED_JUBBLY, 1863, 5352],
+    ['SIR_AMIK_VARZE', 64, 'Sir Amik Varze', [O.SIR_AMIK_VARZE_2], I.BRULEE_SUPREME, 1865, 5345],
+    ['MONKEY_AMBASSADOR', 128, 'King Awowogei', [O.AWOWOGEI_3], I.STUFFED_SNAKE, 1865, 5343],
   ];
   const cookedRanges = () => [O.COOKING_RANGE, O.RANGE, O.COOKING_RANGE_2, O.RANGE_2, O.RANGE_3];
 
@@ -119,8 +120,9 @@ function createRfdRenderer({core, getQuests}) {
       const item = id => ({kind: 'item', id});
       const tile = (tx, ty, z = 0) => ({kind: 'tile', x: tx, y: ty, plane: z});
       const cook = () => npc([N.COOK, N.COOK_2, N.COOK_3, N.COOK_4, N.COOK_5, N.COOK_6, N.COOK_7, N.COOK_8], 3209, 3215);
-      const council = (ids, tx, ty) => at(1855, 1870, 5338, 5358)
-        ? npc(ids, tx, ty) : object([12349, 12350], 3213, 3221);
+      const council = (ids, tx, ty, kind = npc) => at(1855, 1870, 5338, 5358)
+        ? kind(ids, tx, ty) : object([12349, 12350], 3213, 3221);
+      const guest = (ids, tx, ty) => council(ids, tx, ty, object);
       // 4847: the frozen-room Aris, a multinpc showing 11890 (Recipe for Disaster's FROZEN_ARIS).
       const aris = () => council([4847, N.ARIS_2, N.ARIS_3], 1866, 5351);
       const requirements = [];
@@ -204,7 +206,7 @@ function createRfdRenderer({core, getQuests}) {
           if (rescue[1] === 128) speech();
           if ((flags | rescue[1]) === 255) need('One empty inventory slot for the final rescue', inv.getFreeSlots() >= 1);
           return step('rescue-' + part.toLowerCase(), `Use the prepared item on ${rescue[2]} in the frozen dining room. ${rescue[1] === 16 ? 'Use the same spice mixture Dave accepted; if you changed it, test that mixture with him first.' : ''}`.trim(),
-            [item(rescue[4]), council(rescue[3], rescue[5], rescue[6])]);
+            [item(rescue[4]), guest(rescue[3], rescue[5], rescue[6])]);
         }
       }
 
@@ -213,7 +215,7 @@ function createRfdRenderer({core, getQuests}) {
         const rohak = () => npc([N.OLD_DWARF, N.ROHAK, N.ROHAK_2, 4810, 6254, 6255], 2865, 9876);
         if (has(I.DWARVEN_ROCK_CAKE)) {
           const gloves = need('Ice gloves worn', equipped(core.Equipment.HANDS_SLOT, [I.ICE_GLOVES]), [I.ICE_GLOVES]);
-          return step('dwarf-cool', gloves ? 'Use the hot rock cake on the Mountain Dwarf while wearing ice gloves. This cools it; use the cooled cake on him again to free him.' : 'Wear ice gloves and use the hot rock cake on the Mountain Dwarf, or kill an icefiend while carrying it.', [item(I.DWARVEN_ROCK_CAKE), item(I.ICE_GLOVES), council(N.MOUNTAIN_DWARF,1862,5345), npc([N.ICEFIEND,N.ICEFIEND_2,N.ICEFIEND_3])]);
+          return step('dwarf-cool', gloves ? 'Use the hot rock cake on the Mountain Dwarf while wearing ice gloves. This cools it; use the cooled cake on him again to free him.' : 'Wear ice gloves and use the hot rock cake on the Mountain Dwarf, or kill an icefiend while carrying it.', [item(I.DWARVEN_ROCK_CAKE), item(I.ICE_GLOVES), guest(O.DWARF_2,1862,5345), npc([N.ICEFIEND,N.ICEFIEND_2,N.ICEFIEND_3])]);
         }
         if (state & 0x800) {
           [['Bowl of water', I.BOWL_OF_WATER], ['Egg', I.EGG], ['Pot of flour', I.POT_OF_FLOUR], ['Bucket of milk', I.BUCKET_OF_MILK]].forEach(([name,id]) => ingredient(name,id));
@@ -392,7 +394,7 @@ function createRfdRenderer({core, getQuests}) {
       }
 
       if (part === 'FINALE') {
-        if(flags!==255)return step('final-rescues','Free all eight council members before facing the Culinaromancer. Ask Aris about the remaining rescues.',[aris(),...rescueRows.filter(r=>!(flags&r[1])).map(r=>council(r[3],r[5],r[6]))]);
+        if(flags!==255)return step('final-rescues','Free all eight council members before facing the Culinaromancer. Ask Aris about the remaining rescues.',[aris(),...rescueRows.filter(r=>!(flags&r[1])).map(r=>guest(r[3],r[5],r[6]))]);
         points(175);needsQuest('desert_treasure_i');needsQuest('horror_from_the_deep');
         if(failedRequirements())return step('final-requirements','Meet the listed requirements, then talk to Aris at the Lumbridge council about the Culinaromancer.',[aris()]);
         // RFD-Finish: the dining room's portal (12354) leads into a copy of the Culinaromancer's room; culinaromancer-wave is

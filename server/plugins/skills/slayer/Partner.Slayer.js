@@ -251,7 +251,8 @@ function refusal(inviter, target) {
   // A target mid-conversation or holding an interface is not offered anything: the offer takes the
   // chatbox, and taking it away from a dialogue the target was answering would silently kill their
   // answer (review finding 1). The trade request's own refusal line, for the same situation.
-  if (occupied(target)) return MESSAGE.TARGET_BUSY;
+  // A bot can't answer the offer.
+  if (occupied(target) || target.isPlayerBot?.() === true) return MESSAGE.TARGET_BUSY;
   if (partnerOf(inviter)) return MESSAGE.PARTNERED;
   if (partnerOf(target)) return MESSAGE.TARGET_PARTNERED;
   if (Tasks.current(inviter) || Tasks.current(target)) return MESSAGE.TASK;

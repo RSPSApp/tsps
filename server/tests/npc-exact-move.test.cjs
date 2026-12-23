@@ -461,8 +461,8 @@ function nativeKillCredit(t) {
   function respawn(p) {
     const task = death(p);
     assert.ok(task);
-    // Death animation starts on the first execution; respawn follows four ticks later.
-    for (let tick = 0; tick < 5; tick++) { clock(); task.execute(); }
+    // Until the respawn: the death animation comes on the third execution, the respawn on the seventh.
+    for (let tick = 0; tick < 20 && p.isDyingReturn(); tick++) { clock(); task.execute(); }
     assert.equal(p.isDyingReturn(), false);
     assert.equal(p.getHitpoints(), 99);
   }

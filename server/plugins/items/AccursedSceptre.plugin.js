@@ -377,6 +377,14 @@ function deathItemDrop(event) {
   if (event.kept) event.handled = true;
 }
 
+/** `items:lost-to-pvp-killer` { item, wildernessLevel, lost }: a charged sceptre falls uncharged, as any tradeable item. */
+function answerLostToPvpKiller(query) {
+  const { item } = query;
+  const staff = variantOf(item?.getId?.());
+  if (!staff || !isActivated(item) || restricted(item)) return;
+  if (new core.Item(staff.unchargedByCharged.get(item.getId()), 1).isPlayerTradeable()) query.lost = true;
+}
+
 function defineSceptres() {
   const I = ids();
   sceptre = definePoweredStaff(api, config([[I.ACCURSED_SCEPTRE, I.ACCURSED_SCEPTRE_U_], [I.THAMMARONS_SCEPTRE, I.THAMMARONS_SCEPTRE_U_]], "accursed_sceptre"));
@@ -414,5 +422,6 @@ module.exports = {
     pluginApi.onItemAction("Thammaron's sceptre (au)", { Swap: swap, Dismantle: dismantleThammarons });
     pluginApi.onItemOnItem(chargeWithEther, { noted: false });
     pluginApi.onPlayerDeathItemDrop(deathItemDrop);
+    pluginApi.onCustomEvent("items:lost-to-pvp-killer", answerLostToPvpKiller);
   },
 };

@@ -16,6 +16,7 @@
  *   Village    the tribal statue and the bamboo hut doors.
  * The stages are the native tbwt_main varp (320); State.TaiBwoWannaiTrio.js lists them.
  */
+const { settleAtShutdown } = require("../QuestShutdown");
 const createState = require("../taibwowannaitrio/State.TaiBwoWannaiTrio");
 const { buildJournal } = require("../taibwowannaitrio/Journal.TaiBwoWannaiTrio");
 
@@ -95,6 +96,7 @@ module.exports = function registerTaiBwoWannaiTrioQuest(api) {
 
   api.onCustomEvent("npc-dialogue:line", line);
   api.onPlayerLogout(logout);
+  settleAtShutdown(api, t.flushPending);
   api.onPlayerLogin(login);
   t.units = {
     Timfraku: require("../taibwowannaitrio/Timfraku.TaiBwoWannaiTrio")(api, t),

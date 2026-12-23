@@ -81,8 +81,9 @@ function secondChapter(s) {
       "{I have made contact with the rest of the [10th squad{, who are",
       "{stranded on an island called [Ape Atoll{.", "");
     if (s.amulet || s.talisman || s.talismanGiven || s.remainsGiven) {
-      lines.push("{I can understand the monkeys with an [amulet of monkey",
-        "{[speak{. To make me a [monkey greegree{, [Zooknock{ needs:",
+      lines.push(...(s.amulet
+        ? ["{I can understand the monkeys with an [amulet of monkey", "{[speak{. To make me a [monkey greegree{, [Zooknock{ needs:"]
+        : ["{To make me a [monkey greegree{, [Zooknock{ needs:"]),
         item(s.talismanGiven, "An authentic magical monkey talisman."),
         item(s.remainsGiven, "Some kind of monkey remains."));
     } else if (s.unstrungAmulet) {

@@ -215,6 +215,19 @@ module.exports = function registerPiratesTreasureQuest(api) {
       `${BLUE}the ${RED}treasure${BLUE} is hidden in the chest in the upstairs room of`,
       `${BLUE}the ${RED}Blue Moon Inn${BLUE} in ${RED}Varrock${BLUE}.`,
     ];
+    const struck = [...keyLines,
+      `${STRUCK}I have given the rum to Redbeard Frank. He has told me that`,
+      `${STRUCK}the treasure is hidden in the chest in the upstairs room of`,
+      `${STRUCK}the Blue Moon Inn in Varrock.`,
+      "",
+    ];
+    // The chest is open and its message still unread: the stage moves on with the reading.
+    if (stage === STAGE_KEY && hasItem(player, MESSAGE_ITEM_ID)) {
+      return [...struck,
+        `${BLUE}I have opened the chest in the ${RED}Blue Moon${BLUE}, and found a ${RED}note${BLUE}`,
+        `${BLUE}inside. I think it will tell me where to dig.`,
+      ];
+    }
     if (stage === STAGE_KEY && !hasItem(player, KEY_ITEM_ID)) {
       return [...keyLines, ...toldLines, "",
         `${BLUE}I have lost the ${RED}key${BLUE} that ${RED}Redbeard Frank${BLUE} gave me. I should see`,
@@ -228,12 +241,6 @@ module.exports = function registerPiratesTreasureQuest(api) {
         `${BLUE}${RED}Blue Moon Inn${BLUE} in ${RED}Varrock${BLUE}.`,
       ];
     }
-    const struck = [...keyLines,
-      `${STRUCK}I have given the rum to Redbeard Frank. He has told me that`,
-      `${STRUCK}the treasure is hidden in the chest in the upstairs room of`,
-      `${STRUCK}the Blue Moon Inn in Varrock.`,
-      "",
-    ];
     const chestLines = [
       `${STRUCK}I have opened the chest in the Blue Moon, and found a note`,
       `${STRUCK}inside. I think it will tell me where to dig.`,

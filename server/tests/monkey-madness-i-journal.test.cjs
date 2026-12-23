@@ -46,7 +46,11 @@ test("each item handed to Zooknock is struck out once he has it", () => {
     assert.equal(has(page, TALISMAN_LINE), talisman);
     assert.equal(has(page, REMAINS_LINE), remains);
     assert.ok(!has(page, "A gold bar."), "the amulet's list is over");
+    assert.ok(has(page, "I can understand the monkeys"));
   }
+  const amuletLost = journal.lines(7, MET, [TALISMAN]);
+  assert.ok(has(amuletLost, "An authentic magical monkey talisman."));
+  assert.ok(!has(amuletLost, "I can understand the monkeys"));
 });
 
 test("Awowogei's favour is there once he has the monkey, and every page says what is left", () => {

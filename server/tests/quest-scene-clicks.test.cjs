@@ -17,7 +17,7 @@ before(async () => {
   await h.setup([[2598, 3084], [3315, 2778], [2795, 3420], [3609, 3186], [3522, 3357], [3572, 3331], [3391, 3480], [3617, 3530],
     [3378, 2792], [3340, 2725], [3412, 2848], [3437, 9245], [3400, 9248], [2809, 3354], [3158, 3430], [2333, 4646], [1465, 9632],
     [1615, 4828], [2647, 3221], [3107, 9563], [3214, 3425], [3281, 2772], [3290, 2804], [3511, 2970], [3306, 9199], [3087, 9260], [2958, 5809], [2081, 5344],
-    [3277, 9171], [1650, 3093]], { definitions: true });
+    [3277, 9171], [1650, 3093], [3222, 3218], [1684, 2974]], { definitions: true });
   api = h.PM.createApi("QuestSceneClicksTest");
   // The world tick's part the harness leaves out: a scene's own NPCs near the player, and their walks.
   const tick = h.tick;
@@ -120,7 +120,7 @@ const SCENES = [
     done: DOH.WEST_SKETCHED, held: 10, start: sketch(15, { 17: 9646 }) },
   { name: "Darkness of Hallowvale, the ambush and Sarius", ...hallowvale(DOH.WEST_SKETCHED, { [DOH_VARBIT.SAFALAAN_VISIBLE]: 2 }), at: [3572, 3331, 0],
     done: DOH.SARIUS_TALKED, held: 3, start: sketch(16, { 15: 9647, 17: 9646 }) },
-  { name: "Defender of Varrock, the dream", key: "defender_of_varrock", at: [2958, 5809, 0], stage: 34, done: 36, held: 0, items: ["IMBUED_BARRONITE"], start: forge },
+  { name: "Defender of Varrock, the dream", key: "defender_of_varrock", at: [2958, 5809, 0], stage: 34, done: 36, held: 13, items: ["IMBUED_BARRONITE"], start: forge },
   { name: "Defender of Varrock, the finale", key: "defender_of_varrock", at: [3214, 3425, 0], stage: 50, done: 56, held: 6,
     start: action(5215, "eUroT0") },
   { name: "Desert Treasure II, the vault", key: "desert_treasure_ii", at: [3511, 2971, 0], stage: 1, done: 1, held: 1,
@@ -138,9 +138,9 @@ const SCENES = [
     } },
   { name: "Icthlarin's Little Helper, the ceremony", key: "ictlharins_little_helper", at: [3294, 2779, 0], stage: 19, done: 22, held: 14, quests: ["gertrudes_cat"],
     items: ["HOLY_SYMBOL_3"], start: ceremony },
-  { name: "Icthlarin's Little Helper, the last flashback", key: "ictlharins_little_helper", at: [3294, 2779, 0], stage: 24, done: 25, held: 0, quests: ["gertrudes_cat"],
+  { name: "Icthlarin's Little Helper, the last flashback", key: "ictlharins_little_helper", at: [3294, 2779, 0], stage: 24, done: 25, held: 6, quests: ["gertrudes_cat"],
     items: ["HOLY_SYMBOL_3"], start: ceremony },
-  { name: "The Final Dawn, the safe house trap", key: "the_final_dawn", at: [1651, 3094, 0], stage: 22, done: 23, held: 0, quests: ["the_heart_of_darkness"],
+  { name: "The Final Dawn, the safe house trap", key: "the_final_dawn", at: [1651, 3094, 0], stage: 22, done: 23, held: 10, quests: ["the_heart_of_darkness"],
     items: ["EMPTY_SACK", "MAKESHIFT_BLACKJACK"], start: safehouse },
   { name: "Misthalin Mystery, the first night", key: "misthalin_mystery", at: [1615, 4828, 0], stage: 15, done: 20, held: 21,
     start: (f) => { h.PM.emitPlayerLogin({ player: f.player, username: f.player.getUsername(), isNewAccount: false }); } },
@@ -250,4 +250,99 @@ test("outside a scene an emote closes the open line, however it is sent", async 
     await send(f, CLICKS[name](f));
     assert.equal(f.player.getDialogueManager().isActive(), false, name);
   }
+});
+
+/** Ways out of a scene other than its own end: the player is free there, with nothing of the scene left on them. */
+const LUMBRIDGE = [3222, 3218, 0], AFTER_TICKS = 20, MET_DEATH = "account:onboarded";
+const WAYS_OUT = {
+  "a death": (f) => f.player.setHitpoints(0),
+  "a move out": (f) => f.player.moveTo(new h.core.Location(...LUMBRIDGE)),
+};
+const MOMENTS = {
+  "as it starts": (f) => blocked(f),
+  "at a line in its copy": (f) => inScene(f) && waiting(f) && f.player.getPrivateArea() !== null,
+};
+async function isFree(f, what) {
+  assert.equal(inScene(f), false, `${what}: the controls are back`);
+  f.player.getDialogueManager().startDialogues(new h.core.DialogueChainBuilder().add(new h.core.StatementDialogue(0, "A line.")));
+  await send(f, CLICKS.Escape());
+  assert.equal(f.player.getDialogueManager().isActive(), false, `${what}: Escape closes a chat`);
+  const running = f.player.isRunningReturn();
+  await send(f, CLICKS["the run orb"](f));
+  assert.equal(f.player.isRunningReturn(), !running, `${what}: the run orb switches`);
+  const x = f.player.getLocation().getX();
+  await send(f, CLICKS["a walk"](f));
+  h.ticks(f, 2);
+  assert.equal(f.player.getLocation().getX(), x + 1, `${what}: a click walks`);
+}
+/** The stage each is left at: the scene plays again, but for the second experiment, done by its one line. */
+const LEFT_AT = {
+  "Enlightened Journey, the first experiment": () => 20,
+  "Enlightened Journey, the second experiment": (when) => when === "as it starts" ? 40 : 60,
+  "Temple of the Eye, the incantation": () => 90,
+  "Tower of Life, the creation": () => 10,
+};
+for (const [name, stage] of Object.entries(LEFT_AT)) {
+  for (const [way, leave] of Object.entries(WAYS_OUT)) {
+    test(`${name}: ${way} leaves nothing of the scene on the player`, async (t) => {
+      const scene = SCENES.find((entry) => entry.name === name);
+      for (const [when, reached] of Object.entries(MOMENTS)) {
+        // Before its copy there is nowhere to be moved out of.
+        if (way === "a move out" && when === "as it starts") continue;
+        const f = await begin(t, scene);
+        f.player.setAttribute(MET_DEATH, true);
+        for (let i = 0; i < 100 && !reached(f); i++) await step(f, scene);
+        assert.equal(reached(f), true, when);
+        leave(f);
+        h.ticks(f, AFTER_TICKS);
+        assert.equal(h.stage(f), stage(when));
+        await isFree(f, when);
+      }
+    });
+  }
+}
+
+test("The Ribbiting Tale: no click closes the box while Marcellus checks the dung", async (t) => {
+  const DUNG_CHECK = "Marcellus goes to check on the dung...", HELD_TICKS = 4;
+  for (const [name, packet] of Object.entries(CLICKS)) {
+    const f = await begin(t, { key: "the_ribbiting_tale_of_a_lily_pad_labour_dispute", at: [1684, 2973, 0], stage: 28, quests: ["children_of_the_sun"],
+      start: talk(13401, [1684, 2974, 0]) });
+    for (let i = 0; i < 40 && !blocked(f); i++) await step(f, {});
+    assert.equal(blocked(f), true);
+    for (let i = 0; blocked(f); i++) {
+      assert.ok(i <= HELD_TICKS);
+      await send(f, packet(f));
+      assert.equal(f.player.getDialogueManager().isActive(), true, name);
+      h.tick(f);
+    }
+    assert.equal(h.shown(f)?.text, DUNG_CHECK, name);
+    await send(f, CLICKS.Escape());
+    assert.equal(h.shown(f), null, "with the light back it closes as any box");
+  }
+});
+
+test("Temple of the Eye: a first death in the incantation stays in Death's Office", async (t) => {
+  const scene = SCENES.find((entry) => entry.key === "temple_of_the_eye");
+  const f = await begin(t, { ...scene, items: ["PAPYRUS", "PAPYRUS", "PAPYRUS", "PAPYRUS"] });
+  for (let i = 0; i < 100 && !MOMENTS["at a line in its copy"](f); i++) await step(f, scene);
+  WAYS_OUT["a death"](f);
+  h.ticks(f, AFTER_TICKS);
+  assert.match(h.shown(f)?.text ?? "", /^So, mortal/);
+  assert.equal(inScene(f), false);
+});
+
+test("The Hand in the Sand: Escape at the bell does not keep Zavistic's next line from coming", async (t) => {
+  const scene = SCENES.find((entry) => entry.key === "hand_in_the_sand");
+  const f = await begin(t, scene);
+  for (let i = 0; i < 200 && !f.player.getPrivateArea(); i++) await step(f, scene);
+  for (let i = 0; i < 200 && f.player.getPrivateArea(); i++) await step(f, scene);
+  assert.equal(inScene(f), false);
+  let ticks = 0;
+  for (; ticks < 6 && !h.shown(f)?.text; ticks++) {
+    await send(f, CLICKS.Escape());
+    h.tick(f);
+  }
+  assert.ok(ticks > 0 && h.shown(f)?.text, "his line comes");
+  await send(f, CLICKS.Escape());
+  assert.equal(h.shown(f), null, "and can be closed again");
 });

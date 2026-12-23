@@ -2,6 +2,8 @@
 
 A browser-based Old School RuneScape private server with a TypeScript/WebGL client and TypeScript game server.
 
+[Report a problem](CONTRIBUTING.md#report-an-issue) · [Contribute a change](CONTRIBUTING.md) · [Use a coding agent](CONTRIBUTING.md#using-a-coding-agent)
+
 In game, `::home` teleports to the world's configured spawn using the usual teleport restrictions.
 `::staff` shows online staff and their ranks in a scroll. Press `Ctrl+;` to open `::teleports`
 or `Ctrl+/` to open `::commands` while playing; page text fields keep their normal keyboard behavior.

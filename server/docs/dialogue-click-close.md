@@ -54,6 +54,10 @@ They register `holdSceneClicks(api, inScene)` (`plugins/quests/QuestScenes.js`):
 a world click, the run toggle and the clicks that close a chat above do nothing. Ours: no recording shows a player trying
 them there. Leave out the parts where the player is free, such as a fight or a menu that can be walked off.
 
+A quest that keeps its own record of who is in a scene drops it on every way out, not only at the scene's last line, or the
+clicks stay held outside. `holdSceneClicks`' third argument, `died(player)`, runs when a player dies in the scene, and
+`scene.left` tells `onEnd` that the player was moved out rather than let out by the quest.
+
 ## Quest list rows
 
 A row's journal or overview replaces whatever is open. In the recordings of revisions 239-243, all 112

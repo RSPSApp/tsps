@@ -89282,7 +89282,7 @@
                   }
                 ],
                 "uncovered": [
-                  "The other codes' landing tiles come from the cache table and were not each seen in a public recording.",
+                  "The other codes' landing tiles come from the cache table and were not each seen in a public recording. DIQ has none there: since #9421 it goes to the ring in the player's own house (docs/fairy-rings.md).",
                   "The one-way exit ring at the Zanaris market has no public recording; its landing tile comes from RuneLite."
                 ]
               },

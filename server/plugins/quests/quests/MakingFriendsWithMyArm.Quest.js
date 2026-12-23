@@ -1475,6 +1475,8 @@ module.exports = function registerMakingFriendsWithMyArmQuest(api) {
     name: "Making Friends with My Arm",
     varpId: VARP_MY2ARM,
     varbitId: VARBIT_MY2ARM_STATUS,
+    // OSRS's 5 is still the talk with Burntmeat; My Arm on the roof is 10. Snowflake stands by her mother from 80, not 76.
+    varbitValue: (stage) => (stage === STAGE_STARTED ? STAGE_MY_ARM : stage === STAGE_MINED ? 80 : stage),
     startedValue: STAGE_STARTED,
     completionValue: STAGE_COMPLETE,
     questPoints: 2,

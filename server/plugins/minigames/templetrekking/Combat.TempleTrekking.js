@@ -143,7 +143,7 @@ function ghastSwing(trek, npc, target) {
   }
   const damage = Common.randomInt(0, GHAST_MAX_HITS[tierIndex(trek)]);
   npc.performAnimation(new Animation(npc.getDefinition().getAttackAnim()));
-  target.getCombat().getHitQueue().addPendingDamage([new HitDamage(damage, damage > 0 ? HitMask.RED : HitMask.BLUE)]);
+  target.getCombat().getHitQueue().addPendingDamage([new HitDamage(damage, damage > 0 ? HitMask.RED : HitMask.BLUE).markAttack()]);
 }
 
 /** Whether `npc` (of any size) stands next to `target`. */

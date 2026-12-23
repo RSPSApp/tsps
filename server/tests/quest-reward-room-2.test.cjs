@@ -306,7 +306,7 @@ test("Dig Site: the journal remembers the curator's stamp after a stage 1 reload
   const restored = await reloadDigSite(t, started);
   assert.equal(restored.inv.getAmount(I.SEALED_LETTER), 1);
   const digSite = quest(DIG);
-  assert.match(digSite.buildJournal(restored.p, digSite).join(" "), /curator stamped my letter/);
+  assert.match(digSite.buildJournal(restored.p, digSite).join(" ").replace(/<col=\w+>/g, ""), /(?<!<str>)I need to return the letter of recommendation from the/);
 });
 
 test("Dig Site: a reload after letter delivery still offers the first exam", async (t) => {
@@ -320,7 +320,7 @@ test("Dig Site: a reload after letter delivery still offers the first exam", asy
   const restored = await reloadDigSite(t, started);
   assert.equal(stageOf(restored, DIG), 2);
   const digSite = quest(DIG);
-  assert.match(digSite.buildJournal(restored.p, digSite).join(" "), /take the level 1 exam/);
+  assert.match(digSite.buildJournal(restored.p, digSite).join(" ").replace(/<col=\w+>/g, ""), /(?<!<str>)I need to study for my first exam\./);
 });
 
 // Icthlarin's Little Helper: the pit's symbol hand-out is tests/icthlarins-little-helper-capture.test.cjs (the flashback

@@ -61,6 +61,11 @@ const HOUSE_ZONE = { minX: 1538, maxX: 1547, minY: 3567, maxY: 3574, levels: [0]
 let transcriptCalls = [];
 const originalStartTranscript = runtime.startTranscript;
 let harnesses = 0;
+// The walk itself is played with real packets in tale-of-the-righteous-gate.test.cjs.
+const ObstacleRunner = require('../plugins/skills/agility/ObstacleRunner.Agility');
+ObstacleRunner.init = noop;
+ObstacleRunner.isBusy = () => false;
+ObstacleRunner.run = ({ player }, steps) => player.moveTo(new core.Location(...steps.at(-1).walk.at(-1), 0));
 let kourendComplete = false;
 
 before(() => {
@@ -386,6 +391,7 @@ test('the complete registered mandatory route reaches stage 17 and completion wi
 
   h.death(lizard);
   assert.equal(h.stage(), 10);
+  h.player.setLocation(1171, 9948, 0);
   h.object(OBJ.MAGIC_GATE);
   assert.deepEqual(h.player.moves.at(-1), [1171, 9945, 0]);
   h.object(OBJ.ALTAR);

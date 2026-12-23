@@ -203,6 +203,7 @@ The fix to the version pairing above, on the 60 spawns it affected (32 Wiki page
 - **Elemental rocks (Elemental Workshop):** the 47 *Elemental rock* (1368) rows have `wanderRadius` 0. A mined one becomes the earth elemental in place (ElementalWorkshopI.Quest.js), and in the user's rev 242 Elemental Workshop I recording the rocks are added 75 times and never walk.
 - **Quest stages removed:** Attala and the builder at the Ralos' Rise camp (in Cam Torum after *Perilous Moons*, where they already are); Antos, Shas and Etz injured; Forebearer Janus as a cultist, captured and bound; Furia Tullus as a cultist; Junior Jim's "limbo".
 - **The injured Guild Hunter Fox** in the Avium Savannah is spawned as live does, as the multinpc `afl_hunter_fox_multi` (13400) at (1623, 2982), facing south and standing still; clients show him (12932) at *At First Light* stages 4-10 only (rev 243 capture ticks 542-1120). A spawn of 12932 itself would show him to everyone at any stage.
+- **The two Aranei scouts who guide players** on Vampyrium are spawned as live does, as the multinpcs 15751 (2577,7818) and 15753 (2655,7817), facing west (a recording of revision 243). Varbit 15446 shows them as 15752 and 15754 once the player has saved a scout; both are skipped in `npc-spawn-sync.json`. See [aranei-scouts.md](aranei-scouts.md).
 - **Achilka:** one per boat stop, each with that stop's id (14727 Kastori, 14728 Tal Teklan, 14729 the Gloomthorn Trail); there had been two or three per stop with the wrong ids.
 - **Added:** Primio's Varrock end (12888), lost when the Civitas one took its id.
 - **Auburnvale's Renu:** normal-game RSProx recording 3127 (revision 232, 13 August 2025) adds parent 14690 twice at 1410,3362,0. Cache 241 transforms her on `quetzal_auburnvalley` (17756): 0 hides her, 1–5 show Renu's colours. The transport table's player landing at 1411,3361 and the Wiki map marker are not NPC spawn coordinates. The stationary row uses the cache's default south facing, matching the capture; login restores missing automatic-site visibility for existing Renu owners without changing their colour, built sites or Fortis feeding state.
@@ -391,7 +392,7 @@ unchanged. The focused real-loader/map regression is in `server/tests/npc-spawn-
 
 ## Ikniu (#7457, item 1)
 
-Ikniu (14380) keeps his existing Wiki tile at1675,3175,0 with an explicit wander radius of0.
+Ikniu (now 14379, the varbit form of 14380) keeps his tile at 1675,3175,0 with an explicit wander radius of 0.
 The current revision242 cache uses `vmq4_ikniu_idle` (12304) for both idle and walking, with no
 separate back/left/right/run/crawl sequence. Allowing the loader's default radius5 therefore
 moves him while playing his idle pose, matching the reported sliding. This is a specific
@@ -471,6 +472,21 @@ tick of its first `add` there. Recordings are normal worlds unless marked.
   spawn is the centre of the dog's whole roaming area and its `wanderRadius` (25-45) half the longer side, so neither
   matches a Wiki pin or the default. The bare visible dogs (the even ids) must not be added: they can't hide once rescued.
   Tiles, ranges and recordings: [wandering-dogs.md](wandering-dogs.md).
+
+## Queen Zyanyi and Servius in the Sunrise Palace
+
+The rows hold the multinpc parents of *The Final Dawn* (varbit 16663), so each player sees them where their quest has them.
+Tiles and directions are the recordings' and nobody walks.
+
+| Where | Stages | Rows | From |
+|---|---|---|---|
+| The top floor | 3-24 | Queen (14293) 1673,3156 north; Servius (14376) 1671,3157 east; Ikniu (14378) 1671,3156 north-east; Kualti 14381 at 1675,3160 west, 14382 at 1672,3155 north, 14383 at 1674,3155 north, 14384 at 1671,3160 east | rsprox 232/3128, 237/1162 |
+| The throne | 68, the quest complete | Queen (14295) 1680,3174 south; Ikniu (14379) 1675,3175 south-east; Kualti 14385 at 1683,3169 west, 14386 at 1683,3174 south, 14387 at 1678,3169 east, 14388 at 1678,3174 south | rsprox 237/4101 |
+| The Teomat | 68 | Servius (14312) 1451,3172 | the Wiki's tile; not recorded |
+
+- Servius on the ground floor (14054) has his own varbit (16668): 1 from the end of *The Heart of Darkness* until stage 3, then 0 for good.
+- The bare 14296, 14380 and 12652 stood on the throne, beside it and in the Teomat, and showed to everyone at every stage.
+  They are skipped in `npc-spawn-sync.json`.
 
 ## Ice Path trolls (#8561)
 

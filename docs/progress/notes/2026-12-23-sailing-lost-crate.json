@@ -1,0 +1,11 @@
+{
+  "item": "Skills/Sailing",
+  "note": "2026-12-23, branch feat/784-lost-crate (https://github.com/RSPSApp/tsps/issues/784): lost crates, 12% of ocean encounters, float ahead of a sailing boat in six tiers and are picked up from the deck or netted and dragged in, as in nine rsprox recordings (e.g. 235/907 t5195-5218; docs/sailing.md), with the Wiki's loot. Verified by server/tests/sailing-lost-crate.test.cjs. Task statuses are unchanged. Ours: even odds between the tiers a level allows, only its player may take it, a full inventory refuses it, and none in a Barracuda Trial. Remaining scope: the other ocean encounters (castaway, giant clam, ocean man, lost casket). Not tried in a client.",
+  "implementedIn": [
+    "server/plugins/skills/sailing/LostCrate.Sailing.js",
+    "server/plugins/skills/sailing/EncounterReach.Sailing.js",
+    "server/plugins/skills/sailing/seacombat/LootNet.SeaCombat.js",
+    "server/plugins/skills/sailing/ClueTurtle.Sailing.js",
+    "server/tests/sailing-lost-crate.test.cjs"
+  ]
+}

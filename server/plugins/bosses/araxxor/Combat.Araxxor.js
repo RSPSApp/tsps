@@ -183,7 +183,7 @@ function startCleave(npc, target) {
         // Captured: the message arrives with the blow, two ticks after the swing, and no hit lands.
         const negated = araneaNegates(target, Shared.ARANEA_CLEAVE_ATTRIBUTE, Shared.ARANEA_CLEAVE_COOLDOWN_TICKS, damage);
         if (damage > 0 && !negated) {
-          target.getCombat().getHitQueue().addPendingDamage([new core.HitDamage(damage, core.HitMask.RED)]);
+          target.getCombat().getHitQueue().addPendingDamage([new core.HitDamage(damage, core.HitMask.RED).markAttack()]);
           // Perfect Araxxor forbids melee taken off prayer; the cleave is her melee.
           if (!protect && target.isPlayer?.()) CombatAchievements.avoidableDamage(target.getAsPlayer(), damage);
         }

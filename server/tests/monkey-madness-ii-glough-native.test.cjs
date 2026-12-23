@@ -314,6 +314,8 @@ async function prayer(f, child, id) {
 }
 
 async function reachFinal(f) {
+  // He cannot be attacked between rooms, so the second room is fought from its own arrival.
+  await reachSecond(f);
   adjacent(f); await attack(f);
   until(() => f.boss.getHitpoints() <= 280, 400, 'ordinary attacks cross the second threshold on a living registered boss');
   assert.ok(f.boss.isRegistered() && f.boss.getHitpoints() > 0);
@@ -839,45 +841,46 @@ test('Glough the right protection prayer halves his room-one melee', async t => 
   } finally { Math.random = oldRandom; }
 });
 
-test('Glough ordinary staggered claw lethality conserves the deferred carrier through both retreats and only final engine death credits', async t => {
+test('Glough a staggered special that crosses a threshold cannot hurt him further while he moves to the next room', async t => {
   const f = actor(t); await beginFight(f);
   const claws = core.ItemIdentifiers.DRAGON_CLAWS;
   f.p.getInventory().adds(claws, 1);
   await input(f, { type: 'inventory_action', widgetId: 3214, itemId: claws,
     slot: f.p.getInventory().getSlotForItemId(claws), option: 'Wield', optionIndex: 2 }, 4);
   assert.equal(f.p.getEquipment().get(core.Equipment.WEAPON_SLOT).getId(), claws);
-  // The claw branch rolls one base damage then distributes it into four
-  // splats, bypassing the ordinary per-splat roll observer. Supply that base
-  // via the existing canonical roll events, not by constructing a victory hit.
-  f.specialBaseDamage = 300;
+  // The claw branch rolls one base damage and spreads it over four splats on
+  // staggered cycles; the later ones are hits already on their way.
+  f.specialBaseDamage = 200;
   adjacent(f);
   await input(f, { type: 'widget_action', groupId: 593, childId: 57, widgetId: (593 << 16) | 57, buttonNum: 1 });
   await attack(f);
-  until(() => f.bossDeathBoundaries.some(boundary => boundary.prevented) && f.boss.getHitpoints() === 1,
-    30, 'actual staggered special reaches early lethal interception during a retreat');
+  until(() => f.boss.isScriptedMovement(), 30, 'the first splats cross the threshold and he starts to move');
   f.p.getCombat().reset(); f.specialBaseDamage = undefined;
-  assert.equal(f.p.getSpecialPercentage(), 50, 'ordinary special widget consumed the real claw energy cost');
-  assert.equal(quest.getStage(f.p), STAGE, 'early lethal is not final-room credit');
-  assert.ok(new Set(f.bossReceived.filter(hit => hit.lost > 0).map(hit => hit.cycle)).size >= 2,
-    'real special dealt health loss on staggered engine cycles');
-  assert.equal(f.bossReceived.reduce((sum, hit) => sum + hit.lost, 0), 575,
-    'lethal ordinary hit spent the original 575 health, not discarded damage');
+  const hpAtRetreat = f.boss.getHitpoints();
+  assert.ok(hpAtRetreat <= 425 && hpAtRetreat >= 375, `the special alone took ${575 - hpAtRetreat}`);
   const direct = new core.HitDamage(7, core.HitMask.GREEN).setSource(f.p);
-  // Supplied later queued status boundary control. It bypasses PendingHit just
-  // as recoil/status/split splats do; the live engine owns HP application.
   f.boss.getCombat().getHitQueue().addPendingDamage([direct]);
   tick();
-  assert.equal(direct.getDamage(), 0); assert.equal(direct.getHealthLost(), 0);
-  assert.equal(f.boss.getHitpoints(), 1, 'temporary movement carrier is not fresh damage or XP');
-  until(() => inFinalRoom(f), 180, 'already-lethal boss still physically traverses to final chamber');
-  assert.ok(f.positions.some(([x, y]) => x >= 2070 && x <= 2083 && y >= 5671 && y <= 5683),
-    'overflow cannot skip the actual second room');
-  until(() => quest.getStage(f.p) >= 165, 60, 'final exact arrival invokes canonical zero-HP and delayed death credit');
-  await drain(f);
-  assert.equal(quest.getStage(f.p), 170);
-  assert.equal(f.boss.isRegistered(), false); assert.equal(f.p.getPrivateArea(), null);
+  assert.equal(direct.getDamage(), 0, 'poison, recoil and the like do nothing to him between rooms');
+  until(() => !f.boss.isScriptedMovement() && f.boss.getMovementQueue().size() === 0, 140, 'he arrives');
+  assert.equal(f.boss.getHitpoints(), hpAtRetreat, 'nothing landed on him while he moved');
+  assert.equal(f.bossDeathBoundaries.some(boundary => boundary.prevented), false);
+  assert.equal(quest.getStage(f.p), STAGE);
 });
 
+test('Glough cannot be attacked while he moves between rooms, and fights on from where he arrives', async t => {
+  const f = actor(t); await beginFight(f);
+  adjacent(f); await attack(f);
+  until(() => f.boss.getHitpoints() <= 425 && f.boss.isScriptedMovement(), 200, 'first threshold, he starts to move');
+  const hp = f.boss.getHitpoints();
+  assert.equal(f.scene.canAttack(f.p, f.boss), false, 'he is out of reach of the owner between rooms');
+  for (let i = 0; i < 6 && f.boss.isScriptedMovement(); i++) { await attack(f); tick(3); }
+  until(() => !f.boss.isScriptedMovement() && f.boss.getMovementQueue().size() === 0, 140, 'he arrives');
+  assert.equal(f.boss.getHitpoints(), hp, 'clicks on the way did nothing');
+  assert.equal(f.scene.canAttack(f.p, f.boss), true);
+  adjacent(f); await attack(f);
+  until(() => f.boss.getHitpoints() < hp, 60, 'he can be hurt again in the second room');
+});
 // AFTER-only controls appended after the complete frozen 06ca baseline fixture.
 // They qualify normal second-phase combat independently of a geometric lure hypothesis.
 async function phaseOnePositive(f, style) {
@@ -1022,4 +1025,40 @@ test('AFTER-only qualification: a live second-to-first-room lure permits a real 
       })}`);
     } finally { f.phaseOneProbe = null; f.phaseOneProbeState = null; }
   }
+});
+
+test('Glough poison, recoil, Vengeance and a thrall each do nothing to him between rooms, and he is attackable on arrival', async t => {
+  const f = actor(t); await beginFight(f);
+  adjacent(f); await attack(f);
+  until(() => f.boss.getHitpoints() <= 425 && f.boss.isScriptedMovement(), 200, 'first threshold, he starts to move');
+  f.p.getCombat().reset();
+  const hp = f.boss.getHitpoints();
+  const thrall = PM.spawnNpc({ id: 41, x: f.p.getLocation().getX(), y: f.p.getLocation().getY(), z: 0, owner: f.p, ownerOnly: true, wanderRadius: 0 });
+  const hits = [
+    new core.HitDamage(6, core.HitMask.GREEN),                                  // poison: no source
+    new core.HitDamage(9, core.HitMask.GREEN).setSource(f.p),                   // recoil or Vengeance, from the owner
+    new core.HitDamage(12, core.HitMask.GREEN).setSource(thrall),               // a thrall's hit
+  ];
+  for (const hit of hits) f.boss.getCombat().getHitQueue().addPendingDamage([hit]);
+  tick();
+  for (const hit of hits) assert.equal(hit.getDamage(), 0);
+  assert.equal(f.boss.getHitpoints(), hp);
+  PM.removeNpc(thrall);
+  until(() => !f.boss.isScriptedMovement() && f.boss.getMovementQueue().size() === 0, 140, 'he arrives');
+  assert.equal(f.boss.getHitpoints(), hp);
+  assert.equal(f.scene.canAttack(f.p, f.boss), true, 'attackable in the next room');
+});
+
+test('Glough the owner dying or logging out during his walk ends the attempt cleanly and a fresh one starts at full health', async t => {
+  const f = actor(t); await beginFight(f);
+  adjacent(f); await attack(f);
+  until(() => f.boss.getHitpoints() <= 425 && f.boss.isScriptedMovement(), 200, 'first threshold, he starts to move');
+  PM.emitPlayerLogout({ player: f.p, username: f.p.getUsername() });
+  tick(3);
+  assert.equal(f.boss.isRegistered(), false, 'his attempt is gone');
+  assert.equal(f.p.getPrivateArea(), null);
+  assert.equal(quest.getStage(f.p), STAGE);
+  await cavernRetry(f);
+  assert.equal(f.boss.getHitpoints(), 575);
+  assert.equal(f.scene.canAttack(f.p, f.boss), true);
 });

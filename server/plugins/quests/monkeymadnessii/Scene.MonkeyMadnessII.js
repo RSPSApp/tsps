@@ -65,7 +65,8 @@ function attach(api, { stageOf }) {
       // area permission, not canPursue's transient denial, to clear an old chase.
       if (attacker === this.boss && state.phase === 0
         && target.getLocation().getX() - this.getBaseX() + 2048 >= ENTRY[0]) return false;
-      return (attacker === this.owner && target === this.boss)
+      // Between rooms he cannot be attacked, as he cannot attack.
+      return (attacker === this.owner && target === this.boss && !lifecycle.retreating(state))
         || (attacker === this.boss && target === this.owner && state.pendingPhase === null);
     }
 
@@ -207,7 +208,7 @@ function attach(api, { stageOf }) {
   function modifyBossHit({ npc, hit }) {
     const state = lifecycle.forBoss(npc);
     if (!state) return;
-    if (state.deferredLethal || !contains(state) || hit.getAttacker() !== state.player) hit.setTotalDamage(0);
+    if (state.deferredLethal || lifecycle.retreating(state) || !contains(state) || hit.getAttacker() !== state.player) hit.setTotalDamage(0);
   }
 
   function finalDamage({ target, hit }) {
@@ -215,7 +216,7 @@ function attach(api, { stageOf }) {
     // The final HP boundary also covers split splats, poison and recoil, which
     // need not pass through the PendingHit modifier above. The temporary HP is
     // only a movement carrier for the already-lethal hit, not fresh damage/XP.
-    if (state && (state.deferredLethal || !contains(state))) hit.setDamage(0);
+    if (state && (state.deferredLethal || lifecycle.retreating(state) || !contains(state))) hit.setDamage(0);
     const source = hit.getSource?.();
     if (source && knownBosses.has(source)) {
       const attack = lifecycle.forBoss(source);

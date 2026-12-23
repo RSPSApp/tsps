@@ -477,7 +477,7 @@ function sporeFight(t, phosani = false) {
       Animation: class { constructor(id) { this.id = id; } },
       Graphic: class { constructor(id) { this.id = id; } },
       ObjectManager: { register: (obj) => objects.add(obj), deregister: (obj) => objects.delete(obj) },
-      HitDamage: class { constructor(value, mask) { this.value = value; this.mask = mask; } },
+      HitDamage: class { constructor(value, mask) { this.value = value; this.mask = mask; } markAttack() { return this; } },
       HitMask: { RED: 16, BLUE: 12 },
       World: { getProcessCycle: () => cycle },
       Projectile: { centreOf: () => location(100, 100) },

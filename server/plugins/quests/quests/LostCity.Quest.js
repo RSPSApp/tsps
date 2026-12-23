@@ -336,7 +336,7 @@ module.exports = function registerLostCityQuest(api) {
    * no game message, Shamus 1162 added at 3139,3211). He comes out at every stage: before the start
    * (Wiki transcript "Talking to Shamus before starting the quest") and after completion (RSProx 3175).
    * Chopping while he is out gets his "me house" line; he leaves 100 ticks after he appears (RSProx 3175:
-   * added t195/t399, removed t295/t499, talked to or not) or when his dialogue ends.
+   * added t195/t399, removed t295/t499, talked to or not) or when his dialogue's last box is continued.
    */
   function handleTreeChop(event) {
     if (event.objectId !== LEPRECHAUN_TREE_LOC_ID) return;
@@ -611,7 +611,11 @@ module.exports = function registerLostCityQuest(api) {
       if ((stepId === "qdoJ9W" || stepId === "OyPO7t") && quest.getStage(player) === STAGE_STARTED) {
         quest.setStage(player, STAGE_SPOKEN_SHAMUS);
       }
-      clearTrackedNpc(player, "shamus");
+      // A mesbox (interface 229) that comes with the stage; continuing it takes Shamus away (rsprox.com
+      // 577cff7c3c554709a8a85bb1017992dc: box t2085, continued and gone t2088). Closed any other way it leaves him for
+      // the rest of his 100 ticks, to be talked to again (f4478f73c7bc4581a3e045833ec148e6: box t175, talk t182).
+      event.box = { statement: true };
+      event.after = () => clearTrackedNpc(player, "shamus");
       event.handled = true;
       return;
     }

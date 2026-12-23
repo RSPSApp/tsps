@@ -56,7 +56,7 @@ const WORLD_LECTERNS = {
     tabletSpellbook: 1,
     tabletAttribute: "construction:ancient-lectern-tablet",
     amountAttribute: "construction:ancient-lectern-amount",
-    // Ours: no recording or Wiki page has this lectern's refusal, so it is the Lunar one with this spellbook's name.
+    // Both, and the soft clay box: rsprox 3017 (rev 231, a normal world), ticks 3938 and 3950.
     wrongSpellbook: "You must be using the Ancient spellbook to use this lectern.",
     wrongSpellbookBox: "You must be using the Ancient spellbook to use this lectern.",
   },

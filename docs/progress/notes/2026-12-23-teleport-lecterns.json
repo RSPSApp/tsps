@@ -1,6 +1,6 @@
 {
   "item": "Skills/Construction",
-  "note": "2026-12-23, branch fix/teleport-lecterns: Study and Create-last work on the Lunar Isle lectern (40358) and the Ancient Pyramid lectern (40357), which did nothing. Each opens the tablet menu with its own title on its own spellbook and makes its eight teleport tablets from soft clay and the spell's runes, at the Wiki's levels and experience (Magic tablet, revid 15437346), and each remembers its own last tablet and amount. The Lunar refusals are from rsprox 3027 (rev 231, normal world); the Ancient lectern's wrong-spellbook line is ours, as nothing records it. Tested through client packets in server/tests/world-lecterns.test.cjs. Task statuses unchanged.",
+  "note": "2026-12-23, branch fix/teleport-lecterns: Study and Create-last work on the Lunar Isle lectern (40358) and the Ancient Pyramid lectern (40357), which did nothing. Each opens the tablet menu with its own title on its own spellbook and makes its eight teleport tablets from soft clay and the spell's runes, at the Wiki's levels and experience (Magic tablet, revid 15437346), and each remembers its own last tablet and amount. The refusals are recorded on normal worlds (rev 231): the Lunar ones in rsprox 3027, the Ancient ones in rsprox 3017. Tested through client packets in server/tests/world-lecterns.test.cjs. Task statuses unchanged.",
   "implementedIn": [
     "server/plugins/skills/construction/data/lectern.json",
     "server/tests/world-lecterns.test.cjs"

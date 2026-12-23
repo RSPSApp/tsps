@@ -35,13 +35,13 @@ function lock(player, held) {
   else { locked.delete(player); player.getCombat().releaseFullStall(); }
 }
 
-/** save() only queues a snapshot; flush() is the backend's durable-write/error boundary. */
+/** save() only queues a snapshot; flush(player) is the backend's durable-write/error boundary for them. */
 function commit(player, done, failed) {
   try {
     const persistence = Shared.core().GameConstants.PLAYER_PERSISTENCE;
     if (!persistence?.flush) throw new Error("Gauntlet item storage requires durable player persistence");
     persistence.save(player, "gauntlet-equipment");
-    const write = persistence.flush();
+    const write = persistence.flush(player);
     if (write?.then) write.then(done).catch(failed);
     else done(); // Synchronous persistence implementations (the in-process fixture).
   } catch (error) { failed(error); }

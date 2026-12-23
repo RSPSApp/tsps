@@ -4,8 +4,7 @@
  * Brother Omad (4244) and Brother Cedric (4245) are both indexed on the
  * "Monk's Friend" transcript page, so every talk and hand-over is driven by the
  * dump; this plugin answers its two prose conditions, selects the variant by
- * stage, runs the start hook and turns the shared hand-in actions/messages into
- * stage changes.
+ * stage and changes the stage at the line where live does (LINE_EFFECTS).
  *
  * Stages (varp 30): 10 started, 20 blanket returned, 30 looking for Cedric,
  * 40 finding water, 50 given water, 60 fixing cart, 70 cart fixed, 80 complete.
@@ -98,13 +97,14 @@ module.exports = function registerMonksFriendQuest(api) {
     [2608, 3210], [2608, 3211], [2609, 3209], [2609, 3210], [2610, 3210], [2610, 3211],
   ];
 
-  const START_HOOK = "quest:monk-s-friend:start";
   const COMPLETE_ACTION_ID = "QwqMu_";
   const BLANKET_MESSAGE_ID = "bT1LEg";
   const WATER_MESSAGE_ID = "w4kh6u";
   const LOGS_MESSAGE_ID = "nd6lda";
   const PLANK_MESSAGE_ID = "Gil6fA";
   const RUNE_BOX_MESSAGE_ID = "iTAzwR";
+  const GULP_LINE = "Gulp... gulp!";
+  const DRINK_SOUND = 2401; // liquid
 
   const PARTY_UNTIL_ATTRIBUTE = "monks-friend:party-until";
   const PARTY_DURATION_MS = 20 * 60 * 1000;
@@ -336,12 +336,7 @@ module.exports = function registerMonksFriendQuest(api) {
         ? "brother-cedric-talking-to-brother-cedric-with-water"
         : "brother-cedric-talking-to-brother-cedric-before-getting-water";
     }
-    if (stage >= STAGE_LOOKING_FOR_CEDRIC) {
-      // The dump has no action for this transition; the reference advances when
-      // Cedric asks for water, so do it as the conversation begins.
-      quest.setStage(player, STAGE_FINDING_WATER);
-      return "brother-cedric-talking-to-brother-cedric";
-    }
+    if (stage >= STAGE_LOOKING_FOR_CEDRIC) return "brother-cedric-talking-to-brother-cedric";
     return "brother-cedric-talking-to-brother-cedric-before-agreeing-to-find-him";
   }
 
@@ -391,24 +386,57 @@ module.exports = function registerMonksFriendQuest(api) {
     return null;
   }
 
-  function handleStartHook({ player, npcId, hook }) {
-    if (npcId !== BROTHER_OMAD_NPC_ID || hook !== START_HOOK) return;
-    if (quest.getStage(player) < STAGE_STARTED) quest.setStage(player, STAGE_STARTED);
+  /** Takes the item, if the player still has it, and moves the quest on. */
+  function handOver(player, itemId, stage) {
+    if (!hasItem(player, itemId)) return false;
+    player.getInventory().deleteNumber(itemId, 1);
+    quest.setStage(player, stage);
+    return true;
   }
 
-  function handleChoice({ player, npcId, option }) {
-    const value = String(option ?? "").toLowerCase();
-    const stage = quest.getStage(player);
-    if (npcId === BROTHER_OMAD_NPC_ID && stage >= STAGE_RETURNED_BLANKET && stage < STAGE_LOOKING_FOR_CEDRIC) {
-      if (value.includes("where should i look")) quest.setStage(player, STAGE_LOOKING_FOR_CEDRIC);
+  /**
+   * Where live moves the quest on: `before` as the line shows, `after` once it is continued. Six public rsprox.com
+   * recordings agree on each, e.g. 29dea3267cbf4eecba1aada91edf2acd ticks 542, 742, 771, 895, 926 and 937.
+   */
+  const LINE_EFFECTS = new Map([
+    ["They hide in a secret cave in the forest. It's hidden under a ring of stones. Please, bring back the blanket!",
+      { from: 0, before: (player) => quest.setStage(player, STAGE_STARTED) }],
+    ["*yawn*..I'm off to bed! Farewell brave traveller!",
+      { from: STAGE_STARTED, after: (player) => handOver(player, CHILDS_BLANKET_ITEM_ID, STAGE_RETURNED_BLANKET) }],
+    ["Ok, I'll go and find him.",
+      { from: STAGE_RETURNED_BLANKET, after: (player) => quest.setStage(player, STAGE_LOOKING_FOR_CEDRIC) }],
+    ["Pleashhh, find me a jug of water. Once I'm sober I'll 'elp you take the wine back.",
+      { from: STAGE_LOOKING_FOR_CEDRIC, before: (player) => quest.setStage(player, STAGE_FINDING_WATER) }],
+    ["Excellent, I just need some wood. Some plain logs, or maybe a basic plank.",
+      { from: STAGE_GIVEN_WATER, before: (player) => quest.setStage(player, STAGE_FIXING_CART) }],
+    ["Well done! Now I'll fix this cart. You head back to Brother Omad and tell him I'll be there soon.",
+      { from: STAGE_FIXING_CART,
+        before: (player) => handOver(player, hasItem(player, LOGS_ITEM_ID) ? LOGS_ITEM_ID : PLANK_ITEM_ID, STAGE_FIXED_CART) }],
+  ]);
+
+  function handleLine(request) {
+    const { player, npcId, text } = request;
+    if (npcId !== BROTHER_OMAD_NPC_ID && npcId !== BROTHER_CEDRIC_NPC_ID) return;
+    if (npcId === BROTHER_CEDRIC_NPC_ID && text === GULP_LINE) {
+      request.skip = true; // said as the water is handed over (drinkWater)
       return;
     }
-    if (npcId === BROTHER_CEDRIC_NPC_ID && stage >= STAGE_GIVEN_WATER && stage < STAGE_FIXING_CART) {
-      if (value.includes("yes") && value.includes("happy to")) quest.setStage(player, STAGE_FIXING_CART);
+    const effect = LINE_EFFECTS.get(text);
+    if (!effect) return;
+    // Lines are queued ahead, so the stage is judged when the line's turn comes.
+    for (const when of ["before", "after"]) {
+      if (effect[when]) request[when] = () => { if (quest.getStage(player) === effect.from) effect[when](player); };
     }
   }
 
-  /** The transcript's hand-over messages show their item box, consume the item and advance the stage. */
+  /** The water box continued: the jug goes and Cedric gulps, over his next line (29dea326 tick 915, and the other five). */
+  function drinkWater(player, cedric) {
+    if (quest.getStage(player) !== STAGE_FINDING_WATER || !handOver(player, JUG_OF_WATER_ITEM_ID, STAGE_GIVEN_WATER)) return;
+    if (isRegistered(cedric)) cedric.forceChat(GULP_LINE);
+    player.getPacketSender().sendSoundEffect(DRINK_SOUND, 1, 0);
+  }
+
+  /** The transcript's hand-over messages show their item box; the item goes and the stage changes later (LINE_EFFECTS). */
   function handleAction(event) {
     const { player, npcId, stepId } = event;
     const stage = quest.getStage(player);
@@ -431,14 +459,11 @@ module.exports = function registerMonksFriendQuest(api) {
     }
     if (npcId === BROTHER_OMAD_NPC_ID && stepId === BLANKET_MESSAGE_ID && hasItem(player, CHILDS_BLANKET_ITEM_ID)) {
       event.box = { items: [CHILDS_BLANKET_ITEM_ID] };
-      player.getInventory().deleteNumber(CHILDS_BLANKET_ITEM_ID, 1);
-      if (stage < STAGE_RETURNED_BLANKET) quest.setStage(player, STAGE_RETURNED_BLANKET);
       return;
     }
     if (npcId === BROTHER_CEDRIC_NPC_ID && stepId === WATER_MESSAGE_ID && hasItem(player, JUG_OF_WATER_ITEM_ID)) {
       event.box = { items: [JUG_OF_WATER_ITEM_ID] };
-      player.getInventory().deleteNumber(JUG_OF_WATER_ITEM_ID, 1);
-      if (stage < STAGE_GIVEN_WATER) quest.setStage(player, STAGE_GIVEN_WATER);
+      event.after = () => drinkWater(player, event.npc);
       return;
     }
     if (npcId === BROTHER_CEDRIC_NPC_ID && (stepId === LOGS_MESSAGE_ID || stepId === PLANK_MESSAGE_ID)) {
@@ -449,8 +474,6 @@ module.exports = function registerMonksFriendQuest(api) {
         return;
       }
       event.box = { items: [itemId] };
-      player.getInventory().deleteNumber(itemId, 1);
-      if (stage < STAGE_FIXED_CART) quest.setStage(player, STAGE_FIXED_CART);
     }
   }
 
@@ -502,8 +525,7 @@ module.exports = function registerMonksFriendQuest(api) {
 
   api.onNpcDialogueVariant(selectVariant);
   api.onNpcDialogueCondition(answerCondition);
-  api.onCustomEvent("npc-dialogue:hook", handleStartHook);
-  api.onCustomEvent("npc-dialogue:choice", handleChoice);
+  api.onCustomEvent("npc-dialogue:line", handleLine);
   api.onCustomEvent("npc-dialogue:action", handleAction);
   api.onObjectInteraction(handleLadderInteraction);
   api.registerArea(createStoneCircleArea());

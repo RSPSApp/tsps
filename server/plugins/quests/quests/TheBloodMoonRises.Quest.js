@@ -9043,6 +9043,7 @@ module.exports = function registerTheBloodMoonRises(api) {
   api.onPlayerLogin(resumeFinalDrakanVictory);
   api.onPlayerLogout(cleanupCastleActors);
   api.onPlayerLogout(cleanupPalaceActors);
+  api.onPlayerLogout(({ player }) => cleanupTheatreActors(player));
   api.onPlayerLogout(cleanupBloodHuntActors);
   api.onPlayerLogout(cleanupFirstBloodEncounter);
   api.onPlayerLogout(cleanupGatheringDrakanOnLogout);

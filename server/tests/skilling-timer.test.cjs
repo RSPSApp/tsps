@@ -25,3 +25,22 @@ test("a delay sets the timer to 3, is not extended while positive, and a roll's 
   T.clear(p);
   assert.equal(T.readyAt(p, 2), undefined);
 });
+
+test("skill speed is independent, follows content and tool bonuses, and never skips a tick", () => {
+  const { actionInterval } = require("../plugins/skills/SkillActions");
+  const config = { "Mining:tickRateMultiplier": 2, "Woodcutting:tickRateMultiplier": 0.5 };
+  const api = {
+    getPluginConfig: (key, fallback) => config[key] ?? fallback,
+    emitCustomEvent: (_, request) => { request.ticks = 5; },
+  };
+  const interval = name => actionInterval(api, {}, { getName: () => name }, "test", 8, 1);
+  assert.equal(interval("Mining"), 2);
+  assert.equal(interval("Woodcutting"), 8);
+  assert.equal(interval("Crafting"), 4);
+  config["Mining:tickRateMultiplier"] = 100;
+  assert.equal(interval("Mining"), 1);
+  for (const invalid of [0, -2, Infinity, "invalid"]) {
+    config["Mining:tickRateMultiplier"] = invalid;
+    assert.equal(interval("Mining"), 4);
+  }
+});

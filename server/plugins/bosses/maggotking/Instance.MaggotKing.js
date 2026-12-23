@@ -25,6 +25,11 @@ const FACE = { north: 0, east: 1, south: 2, west: 3 };
 // is added again CORPSE_RESPAWN_TICKS after that (live: 7 of 7).
 const CORPSE_RESPAWN_TICKS = 6;
 const RELOAD_DELAY_TICKS = 4;
+/**
+ * Live times the fight from the boss's add to the kill message, both as a recording shows them: the
+ * add shows two ticks after the spawn task runs, the message one tick after it, so one tick is lost.
+ */
+const SPAWN_SYNC_TICKS = 1;
 /** Respawn attempts after a failed spawn before giving up on the session (see scheduleRespawn). */
 const RESPAWN_ATTEMPTS = 5;
 const sessions = new Map();
@@ -118,7 +123,12 @@ class Session {
     this.boss = null;
     this.fight = null;
     this.ended = false;
+    /** This visit, for the Combat Achievements: the owner's kills, their fight durations added up, and his poison. */
     this.campingKills = 0;
+    this.combatTicks = 0;
+    this.poisoned = false;
+    /** The last fight's record: the fight is gone by the time its kill counts. */
+    this.challenges = null;
     this.corpse = null;
     this.corpseClaimed = false;
     /** The harvest rolled on the click and not yet delivered (Rewards.claim); a logout or shutdown delivers it. */
@@ -313,8 +323,14 @@ class Session {
     this.spawned = true;
     const { Fight } = require("./Fight.MaggotKing");
     this.fight = new Fight(this, boss);
+    this.challenges = this.fight.ca;
     this.fight.start();
     return boss;
+  }
+
+  /** How long the fight has run, as the kill's message tells it. */
+  fightTicks() {
+    return Common.core().World.getProcessCycle() - this.spawnCycle - SPAWN_SYNC_TICKS;
   }
 
   scheduleRespawn(ticks) {
@@ -447,7 +463,7 @@ function onBossDeath(event) {
   }
   // Achievement notification must not interrupt authoritative retirement/respawn,
   // including accepted boss deaths with a missing or different killer.
-  if (ownerKill) Achievements.ownerKilled(session);
+  if (ownerKill) Achievements.ownerKilled(session, session.challenges, session.fightTicks());
 }
 
 function claimBossDrops(claim) {

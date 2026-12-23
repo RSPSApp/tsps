@@ -17,7 +17,7 @@ const { StatementDialogue } = require("../../../src/main/typescript/elvarg/game/
 const { content, setVarbit, playSound, spam, animateDeckLoc, later } = require("./SailingContent.Sailing");
 const facilities = require("./BoatFacilities.Sailing");
 const shipwrecks = require("./Shipwrecks.Salvaging");
-const { actionExperience } = require("../SkillActions");
+const { actionExperience, scaledTicks } = require("../SkillActions");
 /** Loaded as needed: the hazards load the crew, and they this. */
 const hazards = () => require("./Hazards.Sailing");
 
@@ -305,7 +305,7 @@ function salvageTick(player, session) {
     player.performAnimation(new Animation(session.anims.idle));
     animateDeckLoc(player, boat, hook, session.anims.locIdle);
   }
-  if (session.ticks < SETTLE_TICKS || (session.ticks - SETTLE_TICKS) % ROLL_TICKS !== 0) return;
+  if (session.ticks < SETTLE_TICKS || (session.ticks - SETTLE_TICKS) % scaledTicks(pluginApi, "Sailing", ROLL_TICKS) !== 0) return;
   const type = shipwrecks.wreckType(wreck.type);
   const [low, high] = type.success[session.tier];
   const chance = successChance(low, high, player.getSkillManager().getCurrentLevel(Skill.SAILING));
@@ -456,7 +456,7 @@ function sortSalvage({ player }) {
 function sortTick(player, session) {
   if (moved(player)) return stop(player);
   session.ticks++;
-  if (session.ticks % SORT_TICKS !== 0) return;
+  if (session.ticks % scaledTicks(pluginApi, "Sailing", SORT_TICKS) !== 0) return;
   const next = nextSalvage(player);
   if (!next) return stop(player);
   if (next.tooLow) {

@@ -2733,13 +2733,14 @@ module.exports = function registerDesertTreasureII(api) {
   function startSucellusArena(p, area) {
     if (!area.arena || area.arena.ended) area.arena = ghorrock.startArena(p, area);
     const arena = area.arena;
+    arena.widenView();
     const boss = spawnBoss(p, "sucellus");
     if (!boss) return arena;
     arena.boss = boss;
     arena.onWake = () => wakeSucellus(p, boss);
     if (p.getAttribute(SUCELLUS_ENCOUNTER_STARTED)) {
       arena.meter = DUKE.normal.meter;
-      if (!arena.fight.active) ghorrock.wakeArena(arena);
+      if (!arena.fight.active) ghorrock.wakeArena(arena, false);
       wakeSucellus(p, boss, false);
     } else {
       // The sleeping Duke's poison bar (varp 1683 = 12194, 200 wide; 1703, 209073).
@@ -3890,6 +3891,21 @@ module.exports = function registerDesertTreasureII(api) {
     return true;
   }
 
+  /** The quest player's hits on the awake Duke play his hit sound, through the boss plugin's (Ghorrock module). */
+  function handleSucellusHitResolved({ attacker, target, hit }) {
+    if (!target?.__dt2Sucellus || !target.__dt2SucellusAwake || !attacker?.isPlayer?.() || target.getOwner?.() !== attacker) return;
+    ghorrock.arenaHit(attacker.getAttribute(SUCELLUS_AREA)?.arena, hit);
+  }
+  /**
+   * His death animation: he turns into his dead form (12196) on its tick (1703 tick 11231) and the asylum's extremities
+   * close, through the boss plugin's (Ghorrock module).
+   */
+  function handleSucellusDeathAnimation({ npc }) {
+    if (!npc?.__dt2Sucellus) return;
+    npc.setNpcTransformationId?.(N.DUKE_SUCELLUS_8);
+    ghorrock.arenaDeathAnimation(npc.getOwner?.()?.getAttribute?.(SUCELLUS_AREA)?.arena);
+  }
+
   function handleSucellusGroundItemPickup(event) {
     const { player: p, groundItemId } = event ?? {};
     if (groundItemId !== I.ODD_KEY || !inChapter(p, "sucellus")) return;
@@ -4677,6 +4693,7 @@ module.exports = function registerDesertTreasureII(api) {
     if (owned?.prescott) api.removeNpc(owned.prescott);
     if (owned?.lassarKetla) api.removeNpc(owned.lassarKetla);
     if (owned?.lassarOddFigure) api.removeNpc(owned.lassarOddFigure);
+    if (owned?.meetingFigure) api.removeNpc(owned.meetingFigure);
     for (const key of [ATTR_VAULT_AREA, FINAL_ROOM, ATTR_WAR_ROOM, ATTR_STRANGLEWOOD_HIDEOUT, ATTR_STRANGLEWOOD_TEMPLE, ATTR_VARDORVIS_AREA, ATTR_SCAR_AREA, ATTR_SCAR_MAZE_ONE, ATTR_SCAR_MAZE_TWO, ATTR_SCAR_MAZE_THREE, ATTR_LEVIATHAN_AREA, SUCELLUS_AREA, WHISPERER_AREA]) {
       const area = p.getAttribute(key);
       if (area && !area.isDestroyed?.()) {
@@ -5523,7 +5540,10 @@ module.exports = function registerDesertTreasureII(api) {
         if (sucellusTile.x === 3039 && sucellusTile.y === 6433 && visibleId === SUCELLUS_LEAVE_GATE) {
           const area = p.getAttribute(SUCELLUS_AREA);
           if (area instanceof SucellusArea && !area.isDestroyed()) {
-            ghorrock.fadeMove(p, 2, () => p.moveTo(area.tile(3039 - 2872, 6432 - 6336, 0)));
+            ghorrock.fadeMove(p, 2, () => {
+              p.moveTo(area.tile(3039 - 2872, 6432 - 6336, 0));
+              area.arena?.restoreView();
+            });
           }
           return true;
         }
@@ -6742,30 +6762,28 @@ module.exports = function registerDesertTreasureII(api) {
       const area = killer.getAttribute(SUCELLUS_AREA);
       if (area?.arena?.fight) { area.arena.fight.over = true; area.arena.gaze = null; }
       openSucellusLeaveGate(area);
-      // 1703 (219579-228560): the Duke collapses (12196), then the kill count and the odd key.
-      npc.setNpcTransformationId?.(N.DUKE_SUCELLUS_8);
+      // 1703 (11231-11235): the kill count and the odd key four ticks after his death animation, which is when this
+      // hook runs (deathTicks 4 for his dead form 12196 in npc-combat-defs.json; he took it with the animation).
       const deathTile = npc.getLocation?.()?.clone?.() ?? npc.getLocation?.();
-      nextTicks(killer, 4, () => {
-        const own = (Number(killer.getAttribute("duke-sucellus:kills")) || 0) + 1;
-        let announced = false;
-        const announce = kills => {
-          announced = true;
-          sendBossKillCount(killer, `Your Duke Sucellus kill count is: <col=ff0000>${kills}</col>.`);
-        };
-        const request = { player: killer, monster: "Duke Sucellus", count: own, announce };
-        api.emitCustomEvent("combat-achievements:kill", request);
-        const count = Number.isInteger(request.total) ? request.total : own;
-        if (!announced) announce(count);
-        killer.setAttribute("duke-sucellus:kills", count);
-        killer.getPacketSender().sendConfig?.(DUKE.killCountVarp, count);
-        if (has(killer, I.ODD_KEY)) return;
-        const location = area instanceof SucellusArea && !area.isDestroyed()
-          ? area.tile(3039 - 2872, 6451 - 6336, 0) : deathTile;
-        const groundItems = api.getItemOnGroundManager?.();
-        if (location && groundItems?.registerLocation) groundItems.registerLocation(killer, new Item(I.ODD_KEY, 1), location);
-        else killer.getInventory().adds(I.ODD_KEY, 1);
-        killer.sendMessage("<col=ef1020>Untradeable drop: Odd key</col>");
-      });
+      const own = (Number(killer.getAttribute("duke-sucellus:kills")) || 0) + 1;
+      let announced = false;
+      const announce = kills => {
+        announced = true;
+        sendBossKillCount(killer, `Your Duke Sucellus kill count is: <col=ff0000>${kills}</col>.`);
+      };
+      const request = { player: killer, monster: "Duke Sucellus", count: own, announce };
+      api.emitCustomEvent("combat-achievements:kill", request);
+      const count = Number.isInteger(request.total) ? request.total : own;
+      if (!announced) announce(count);
+      killer.setAttribute("duke-sucellus:kills", count);
+      killer.getPacketSender().sendConfig?.(DUKE.killCountVarp, count);
+      if (has(killer, I.ODD_KEY)) return;
+      const location = area instanceof SucellusArea && !area.isDestroyed()
+        ? area.tile(3039 - 2872, 6451 - 6336, 0) : deathTile;
+      const groundItems = api.getItemOnGroundManager?.();
+      if (location && groundItems?.registerLocation) groundItems.registerLocation(killer, new Item(I.ODD_KEY, 1), location);
+      else killer.getInventory().adds(I.ODD_KEY, 1);
+      killer.sendMessage("<col=ef1020>Untradeable drop: Odd key</col>");
       return;
     }
     if (Array.isArray(owned.scarTreeEnemies) && owned.scarTreeEnemies.includes(npc)) {
@@ -7645,6 +7663,8 @@ module.exports = function registerDesertTreasureII(api) {
   api.onCombatHitResolved(trackFinalFigureAttack);
   api.onItemOnNpc(handleNerveOnCatalyst);
   api.onItemOnNpc(handleSucellusItemOnNpc);
+  api.onCombatHitResolved(handleSucellusHitResolved);
+  api.onNpcDeathAnimation(handleSucellusDeathAnimation);
   api.onGroundItemPickup(handleSucellusGroundItemPickup);
   api.onGroundItemPickup(handleVardorvisGroundItemPickup);
   api.onPlayerLogin(handleLogin);

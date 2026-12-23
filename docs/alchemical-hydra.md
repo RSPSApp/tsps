@@ -138,11 +138,19 @@ the rsprox index. Ticks below are counts of events across them.
 
 - At 0 hitpoints the enraged form plays `hydra_stage_4_death` (8257, sound 4080). 3 ticks later it
   becomes `hydraboss_finaldeath` playing `hydra_death` (8258), and it is removed 7 ticks after
-  that (152 kills).
+  that (155 kills).
 - On the removal tick: "Fight duration: ..." (counted from the Hydra's first attack), then "Your
-  Alchemical Hydra kill count is: N." (155 of 204 in that order).
-- **Recorded difference:** the next Hydra appears 12 ticks after the removal (22 after the death
-  sequence starts) in 150 of 155 kills. The Wiki infobox's 43 ticks is used.
+  Alchemical Hydra kill count is: N.", then the Combat Achievements its count or time finishes, then
+  its loot (all 155 kills have the loot on that tick; 227/910506 t8642 and 910530 t14516 a task before it).
+- The Combat Achievements about how it was fought come with the killing hit, 10 ticks before the
+  removal (227/910504 t10027, 10230, 10463, 11057 and 15512, 910530 t14870). No Pressure is not in a
+  recording and is told with them.
+- The Slayer credit comes with the killing hit too: 1,320 experience and one off the task (153 of the 155
+  kills, such as 227/910176 t494 and 910504 t10027). A Konar task's brimstone key lies with the loot.
+- A player who has left the chamber before the removal (its door opens with the killing hit) gets the
+  lines on that tick all the same, and the loot under them (ours: no recording shows it).
+- The next Hydra stands there 42 ticks after the removal on a main world (227/910176 t504 and t795; the
+  Wiki infobox says 43) and 12 after on a Raging Echoes world (all 152 recorded there).
 
 ## Brimstone ring pieces
 

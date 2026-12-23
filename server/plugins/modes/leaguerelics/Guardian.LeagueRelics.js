@@ -2,7 +2,8 @@
  * Guardian (https://oldschool.runescape.wiki/w/Guardian_thrall), the Trailblazer Reloaded and Raging
  * Echoes relic and a Grid Master perk: the Guardian horn's Summon calls a guardian thrall for 30 minutes. It follows
  * its owner and fights the NPC they fight, never a player, in the stance the target is weakest to,
- * every 4 ticks, hitting 5-13 on an attack roll of 45,000. In multi-combat its ranged and magic
+ * every 4 ticks, hitting 5-13 on an attack roll of 45,000 (Trailblazer
+ * Reloaded: every 5 ticks, 6-15). In multi-combat its ranged and magic
  * attacks also hit the others within a tile of the target. Arceuus thralls may stand beside it.
  *
  * The horn is the cache's league_guardian_summon under the name it had (data/custom-items.json
@@ -45,6 +46,11 @@ function styleNpc(style) {
   return core.CacheDefinitions.getNpcId(DATA.styles[style].npc);
 }
 
+/** The guardian's numbers: the owner's league's own where it has them. */
+function statsFor(player) {
+  return { ...DATA, ...DATA.byLeague[Common.leagueOf(player)] };
+}
+
 function setStyle(guardian, style) {
   guardian.style = style;
   guardian.npc.setNpcTransformationId(styleNpc(style));
@@ -80,7 +86,8 @@ function strike(player, guardian, target, random) {
     if (look.impactSound) sound(target, look.impactSound, end);
   }
   const accurate = random() < Minion.hitChance(DATA.attackRoll, Minion.defenceRoll(target, guardian.style));
-  const damage = accurate ? DATA.minHit + Math.floor(random() * (DATA.maxHit - DATA.minHit + 1)) : 0;
+  const { minHit, maxHit } = statsFor(player);
+  const damage = accurate ? minHit + Math.floor(random() * (maxHit - minHit + 1)) : 0;
   const land = () => {
     if (!target.isRegistered?.() || target.getHitpoints() <= 0) return;
     const hit = new core.HitDamage(damage, damage > 0 ? core.HitMask.RED : core.HitMask.BLUE).setSource(player).setOrigin("thrall")
@@ -125,11 +132,11 @@ function tick(player, guardian) {
     Minion.follow(guardian, player);
     return true;
   }
-  const style = Minion.weakestStyle(target);
+  const style = DATA.styleAgainst[target.getDefinition().getName()] ?? Minion.weakestStyle(target);
   if (style !== guardian.style) setStyle(guardian, style);
   if (!Minion.approach(guardian, target, DATA.styles[style].reach) || guardian.attackIn > 0) return true;
   attack(player, guardian, target);
-  guardian.attackIn = DATA.attackTicks;
+  guardian.attackIn = statsFor(player).attackTicks;
   return true;
 }
 

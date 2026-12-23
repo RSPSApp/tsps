@@ -192,7 +192,7 @@ async function applyPlayerTool(api, target, body, { actor, teleportCommand = "te
   // Persist the live entity, never patch its saved JSON underneath it.
   try {
     persistence.save(target, `player-tools-${body.action}`);
-    await persistence.flush();
+    await persistence.flush(target);
   } catch (error) {
     console.error(`[player-tools] Could not save ${target.getUsername()} after ${body.action}`, error);
     throw new PlayerToolError(500, "The live change happened, but saving failed. Do not repeat item or quest grants; check the server's persistence error.");

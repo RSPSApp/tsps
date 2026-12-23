@@ -26,5 +26,6 @@
   {"key":"KITCHEN","id":3,"name":"kitchen","sourceChunkX":234,"sourceChunkY":887,"outdoors":false,"basement":false,"hotspots":["STOVE","SHELVES","BARREL","CAT_BASKET","LARDER","SINK","KITCHEN_TABLE","SPICE_RACK"]},
   {"key":"DINING_ROOM","id":4,"name":"dining room","sourceChunkX":236,"sourceChunkY":887,"outdoors":false,"basement":false,"hotspots":["DINING_TABLE","SEATING_SPACE_1","SEATING_SPACE_2","DINING_ROOM_FIREPLACE","DINING_ROOM_CURTAINS","WALL_DECORATION","BELL_PULL"]},
   {"key":"BEDROOM","id":5,"name":"bedroom","sourceChunkX":238,"sourceChunkY":887,"outdoors":false,"basement":false,"hotspots":["BED","WARDROBE","DRESSER","BEDROOM_CURTAINS","BEDROOM_RUG","BEDROOM_FIREPLACE","BEDROOM_CORNER"]},
-  {"key":"ACHIEVEMENT_GALLERY","id":27,"name":"achievement gallery","sourceChunkX":233,"sourceChunkY":888,"outdoors":false,"basement":false,"hotspots":["SPELLBOOK_ALTAR","ADVENTURE_LOG","JEWELLERY_BOX","BOSS_LAIR_DISPLAY","DISPLAY","QUEST_LIST"]}
+  {"key":"ACHIEVEMENT_GALLERY","id":27,"name":"achievement gallery","sourceChunkX":233,"sourceChunkY":888,"outdoors":false,"basement":false,"hotspots":["SPELLBOOK_ALTAR","ADVENTURE_LOG","JEWELLERY_BOX","BOSS_LAIR_DISPLAY","DISPLAY","QUEST_LIST"]},
+  {"key":"LEAGUE_HALL","id":29,"name":"league hall","sourceChunkX":237,"sourceChunkY":888,"outdoors":false,"basement":false,"hotspots":["LEAGUE_PEDESTAL_1","LEAGUE_PEDESTAL_2","LEAGUE_PEDESTAL_3","LEAGUE_TROPHY_CASE","LEAGUE_BANNER_STAND","LEAGUE_OUTFIT_STAND","LEAGUE_STATUE","LEAGUE_RUG","LEAGUE_SCROLL"]}
 ]

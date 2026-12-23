@@ -6,7 +6,7 @@
 // restock, a re-gear after a death) is the plan's.
 //
 // The order of a turn:
-//   dead → its autocast back on → eat → retreat (no food) → find or keep its opponent →
+//   dead → eat → its autocast back on → retreat (no food) → back off safe ground → find or keep its opponent →
 //   prayer restore, start-of-fight potions, prayers → special → freeze → Vengeance → attack → a step between hits,
 //   or, with nobody to fight, wander.
 
@@ -22,6 +22,7 @@ const Chatter = require("./Chatter.BotScripts");
 const FIGHT_MS = [18000, 50000];
 const COOLDOWN_MS = [35000, 110000];
 const DEFAULT_RETREAT_CHANCE = 25;
+const UNREACHABLE_MS = 6000;
 const between = ([min, max]) => min + Math.floor(Math.random() * (max - min + 1));
 
 /** The player on its screen with this name, or null. */
@@ -31,11 +32,18 @@ function onScreen(sdk, name) {
   return sdk.client.read.nearbyPlayers(me).find((handle) => sdk.client.read.name(handle) === name) ?? null;
 }
 
-/** Whom it fights now: whom it attacks, who attacks it, or the opponent it chose (if still on screen and alive). */
+/**
+ * Whom it fights now: whom it attacks, who attacks it, or the opponent it chose (if still on screen and alive). When someone
+ * else is on it and it may not attack its target (single-way combat, a target on safe ground), it turns on its attacker.
+ */
 function currentFoe(sdk, state) {
   const me = sdk.client.read.self();
-  const candidates = [sdk.client.read.target(me), sdk.client.read.attacker(me), onScreen(sdk, state.foeName)];
-  return candidates.find((handle) => handle && sdk.client.read.isPlayer(handle) && Seek.alive(sdk, handle)) ?? null;
+  const target = sdk.client.read.target(me);
+  const attacker = sdk.client.read.attacker(me);
+  const fightable = (handle) => !!handle && sdk.client.read.isPlayer(handle) && Seek.alive(sdk, handle);
+  if (target !== attacker && fightable(target) && fightable(attacker) &&
+      !sdk.client.queries.canAttack(me, target) && sdk.client.queries.canAttack(me, attacker)) return attacker;
+  return [target, attacker, onScreen(sdk, state.foeName)].find(fightable) ?? null;
 }
 
 function engaged(sdk, me, foe) {
@@ -109,6 +117,7 @@ function beginFight(sdk, state, foe, nowMs) {
   state.startPotionsDone = false;
   state.startPotions = [];
   state.biggestHit = 0;
+  state.foeProtects = false;
   state.hadFight = true;
 }
 
@@ -116,6 +125,7 @@ function endFight(sdk, state, nowMs, cooldown) {
   state.foeName = null;
   state.fightEndsAt = 0;
   state.pendingSpec = null;
+  state.unreachableSince = null;
   if (cooldown) state.restUntil = nowMs + between(COOLDOWN_MS);
   Prayers.allOff(sdk, state);
 }
@@ -128,6 +138,7 @@ function endFight(sdk, state, nowMs, cooldown) {
  *   roster         the plan's bots (the briefing), fought only at fightsPerHour
  *   fightsPerHour  how often it starts a fight with one of the plan's bots; null: whenever it can
  *   retreatChance  percent chance it teleports when it retreats (default 25)
+ *   smarterPrayer  true: protection prayers only against an opponent seen using one in this fight, Smite against anyone else
  *   retreat        false: it never runs when its food is gone (a minigame's arena has no way out)
  *   bounds         where it wanders while it looks for a fight ({ minX, maxX, minY, maxY, z, wilderness })
  *   seek           false: it fights only who attacks it (a minigame that hands it a target says so)
@@ -151,10 +162,10 @@ function turn(sdk, state, options) {
   state.home ??= sdk.client.read.location(me);
   state.kitStyle ??= Gear.kitStyle(sdk);
   Gear.rememberMainWeapon(sdk, state, combat);
-  if (Magic.keepAutocast(sdk, state)) return "fighting";
 
   let foe = currentFoe(sdk, state);
   Eat.eat(sdk, state, profile, { f2p, nowMs });
+  if (Magic.keepAutocast(sdk, state)) return "fighting";
 
   // No food: it runs (or, out of danger, waits for the plan to restock it). Once it has got home (or out of the Wilderness) with
   // nobody on it, it stays put, auto-retaliate on, until food is back or someone attacks: it does not start a retreat every turn.
@@ -184,6 +195,8 @@ function turn(sdk, state, options) {
     }
   }
 
+  if (options.bounds?.wilderness && Movement.backToPvpGround(sdk, state)) return state.foeName ? "fighting" : "idle";
+
   // A minigame's assigned target, when on screen.
   const assigned = options.target ? onScreen(sdk, options.target) : null;
   if (assigned && Seek.alive(sdk, assigned) && !sdk.client.read.attacker(me)) foe = assigned;
@@ -193,6 +206,15 @@ function turn(sdk, state, options) {
     endFight(sdk, state, nowMs, options.fightsPerHour != null);
     foe = null;
   }
+  // An opponent it may not attack for a while (on safe ground, fighting someone else) is let go; the walk click drops the target.
+  if (foe && options.bounds && sdk.client.read.attacker(me) !== foe && !sdk.client.queries.canAttack(me, foe)) {
+    state.unreachableSince ??= nowMs;
+    if (nowMs - state.unreachableSince >= UNREACHABLE_MS) {
+      endFight(sdk, state, nowMs, false);
+      state.nextWanderAt = 0;
+      foe = null;
+    }
+  } else state.unreachableSince = null;
   if (!foe && state.foeName) endFight(sdk, state, nowMs, options.fightsPerHour != null);
 
   // A monster that attacks it is fought back as a player fights back (its prayers, specials and chat are for players).
@@ -223,7 +245,7 @@ function turn(sdk, state, options) {
   if (talk) Chatter.tick(sdk, state, foe, { nowMs });
   if (sdk.client.read.runEnergy(me) > 0 && !sdk.client.read.runToggled(me)) Movement.setRun(sdk, true);
   if (Prayers.restore(sdk, profile) || startPotion(sdk, state, combat)) return "fighting";
-  Prayers.review(sdk, state, foe, profile, { nowMs, smiteOnly: options.smiteOnly === true });
+  Prayers.review(sdk, state, foe, profile, { nowMs, smiteOnly: options.smiteOnly === true, smarter: options.smarterPrayer === true });
   if (Special.maybeSpec(sdk, state, foe, profile, combat, nowMs)) return "fighting";
   if (Magic.maybeFreeze(sdk, state, foe, profile, { f2p, nowMs })) return "fighting";
   Magic.maybeVengeance(sdk, state, foe, profile, { f2p, nowMs });

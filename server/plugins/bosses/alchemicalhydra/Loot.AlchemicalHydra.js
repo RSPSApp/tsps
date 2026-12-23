@@ -46,9 +46,21 @@ function orderPieces(event) {
   }
 }
 
+/**
+ * "npc-drops:location": its loot falls 10 ticks after the killing hit, and its door opens at once. For a player who has
+ * left the chamber by then, closing it, the loot lands under them (ours: no recording shows it).
+ */
+function followKiller(event) {
+  const { player, npc } = event ?? {};
+  const lair = npc?.__hydraLair;
+  if (!player || !lair || (lair.area.isDestroyed?.() !== true && lair.players().includes(player))) return;
+  event.location = player.getLocation().clone();
+}
+
 function attach(api) {
   api.persistAttribute(RING_PIECES_ATTRIBUTE);
   api.onCustomEvent("npc-drops:roll", orderPieces);
+  api.onCustomEvent("npc-drops:location", followKiller);
 }
 
-module.exports = { attach, orderPieces, nextPiece, RING_PIECES_ATTRIBUTE };
+module.exports = { attach, orderPieces, followKiller, nextPiece, RING_PIECES_ATTRIBUTE };

@@ -49,18 +49,19 @@ function applyStartingLevels(player, type) {
 }
 
 /**
- * A new league character's inventory (`starterKit`, obj gameval names): Demonic Pacts' is what live
- * sends at the first login (237/01098), the Lumbridge kit and a Dramen staff. Given once, as the
- * character joins. A name the cache lacks is skipped and logged (the tests check every name).
+ * A new league character's inventory (`starterKit`, obj gameval names) and bank (`starterBank`):
+ * Demonic Pacts' is what live sends at the first login (237/01098), the Lumbridge kit and a Dramen
+ * staff. Given once, as the character joins. A name the cache lacks is skipped and logged (the
+ * tests check every name).
  */
 function giveStarterKit(player, type) {
-  const kit = Common.league(type).starterKit;
-  if (!Array.isArray(kit)) return;
-  const inventory = player.getInventory();
-  for (const [name, amount] of kit) {
-    const id = Common.core.CacheDefinitions.getObjId(name);
-    if (id === null) Common.api.log?.("starter kit: no obj", { name });
-    else inventory.add(new Common.core.Item(id, amount));
+  const { starterKit, starterBank } = Common.league(type);
+  for (const [kit, container] of [[starterKit, () => player.getInventory()], [starterBank, () => player.getBank(0)]]) {
+    for (const [name, amount] of kit ?? []) {
+      const id = Common.core.CacheDefinitions.getObjId(name);
+      if (id === null) Common.api.log?.("starter kit: no obj", { name });
+      else container().add(new Common.core.Item(id, amount));
+    }
   }
 }
 

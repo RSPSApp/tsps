@@ -164,9 +164,12 @@ function setup() {
     getDialogueManager: () => ({ reset() {}, isActive: () => false }),
     getBanks: () => [],
     isPlayerBot: () => false,
+    getHitpoints: () => 99,
+    busy: () => false,
     isRegistered: () => true,
     isPlayer: () => true,
     sendMessage(message) { messages.push(message); },
+    setRunEnergy() {},
   };
 
   const ItemDefinition = {
@@ -314,6 +317,13 @@ function setup() {
     api.emitCustomEvent('npc-dialogue:choice', event);
     return event;
   };
+  /** A spoken line of the page, continued. */
+  const line = (speaker, text, npcId = SARAH) => {
+    const event = { player, npcId, step: { type: 'line', speaker, text }, text, playing: { page: PAGE } };
+    api.emitCustomEvent('npc-dialogue:line', event);
+    event.after?.();
+    return event;
+  };
   const hook = (name, npcId = SARAH) => {
     const event = { player, npcId, hook: name, quest: 'A Porcine of Interest', definition: { getId: () => npcId } };
     api.emitCustomEvent('npc-dialogue:hook', event);
@@ -352,6 +362,7 @@ function setup() {
     addSlayerUnlock(name) { slayerUnlocks.add(name); },
     variant, condition, conditionChosen, action, message, choice, hook, objectInteract, itemOnObject, death, login, bootstrap, give, equip,
     transcripts,
+    line,
     setObserver(fn) { transcriptObserver = fn; },
     stage: () => quest.getStage(player),
     setStage: (value) => quest.setStage(player, value),
@@ -405,6 +416,8 @@ test('fresh stage 0 reaches completion through the registered mandatory handlers
   assert.equal(h.varbits.get(VARBIT_STAGE), 5);
 
   h.choice('Talk about the bounty.');
+  assert.equal(h.stage(), 1, 'her story is not heard yet');
+  h.line('Sarah', 'It certainly did. I even lost my cart full of farm produce!');
   assert.equal(h.stage(), 2);
   assert.equal(h.varbits.get(VARBIT_STAGE), 10);
 
@@ -424,15 +437,18 @@ test('fresh stage 0 reaches completion through the registered mandatory handlers
   assert.equal(h.varbits.get(VARBIT_STAGE), 20);
 
   assert.equal(h.condition('-iFZGD', SPRIA_DURING), true);
+  h.message('JYDuIu', SPRIA_DURING);
   h.action('LFxcPW', SPRIA_DURING);
   assert.equal(h.stage(), 5);
   assert.equal(h.varbits.get(VARBIT_STAGE), 25);
   assert.equal(h.items.get(I.REINFORCED_GOGGLES), 1);
 
   h.equip(HEAD, I.REINFORCED_GOGGLES);
-  h.objectInteract(STRANGE_HOLE_PARENT);
+  // The climb itself: tests/porcine-of-interest-climb-down.test.cjs.
+  h.setLocation(3158, 9713, 0);
+  h.login();
   const boss = h.spawned.find((npc) => npc.getId() === SOURHOG_QUEST);
-  assert.ok(boss, 'entering the cave at the kill stage spawns quest Sourhog 10436');
+  assert.ok(boss, 'being in the cave at the kill stage spawns quest Sourhog 10436');
   assert.deepEqual([h.player.getLocation().getX(), h.player.getLocation().getY(), h.player.getLocation().getZ()], [3158, 9713, 0]);
 
   h.death(SOURHOG_QUEST, boss);
@@ -484,6 +500,7 @@ test('Spria refuses the goggles with a full bag and keeps stage 4', () => {
   h.setFreeSlots(0);
   assert.equal(h.condition('fEocnZ', SPRIA_DURING), true);
   assert.equal(h.condition('-iFZGD', SPRIA_DURING), false);
+  h.message('JYDuIu', SPRIA_DURING);
   h.action('LFxcPW', SPRIA_DURING);
   assert.equal(h.items.get(I.REINFORCED_GOGGLES), undefined);
   assert.equal(h.stage(), 4);
@@ -685,7 +702,10 @@ test('real transcript runner: full-bag cut-foot refuses, retry succeeds with the
   const filler = h.player.getInventory().getItems().find((item) => item.getId() === 20000);
   assert.ok(filler, 'fixture filler item is present');
   h.player.getInventory().deleteNumber(20000, 1);
+  runDialogue(h.player);
+  h.player.isRegistered = () => true;
   h.objectInteract(DEAD_SOURHOG_PARENT);
+  core.TaskManager.process(); // the foot comes the tick after the cut
   const succeeded = h.actions.filter((event) => event.stepId === 'Um0TAs').at(-1);
   assert.deepEqual(succeeded.box.items, [I.SOURHOG_FOOT]);
   assert.equal(h.player.getInventory().getAmount(I.SOURHOG_FOOT), 1);

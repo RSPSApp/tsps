@@ -5,6 +5,7 @@
  * Wiki: "No external gear or supplies can be used in the challenges, and no experience can be gained in them."
  */
 const Common = require("./Common.PeteKayer");
+const Talk = require("./Talk.PeteKayer");
 const { createStash, closeWindows } = require("../belongings/Stash.Belongings");
 const { besideInventory, hold, takeOut } = require("../../interface/WindowItems");
 const { shutRemoteSupplies } = require("../../interface/RemoteSupplies");
@@ -12,7 +13,8 @@ const { shutRemoteSupplies } = require("../../interface/RemoteSupplies");
 const { data } = Common;
 const STASH_KEY = "pete-kayer:stash";
 const SCOREBOARD = "pvptut_scoreboard_ui";
-const SCOREBOARD_SLOT = "toplevel_osrs_stretch:pvp_icons";
+/** Ends short of the side panel and the minimap, which the scoreboard doesn't keep clear of by itself. */
+const SCOREBOARD_SLOT = "toplevel_osrs_stretch:overlay_hud";
 const NO_CHALLENGE = -1;
 const PETE_REACH = 5;
 /** The client's own maximum for the health orb in a challenge (orbs_update_health). */
@@ -144,7 +146,7 @@ function start(player, row, begin) {
   if (sessionOf(player) || stash.stashed(player)) return null;
   const { PrayerHandler, CacheDefinitions } = Common.core;
   const area = new (arenaClass())(player);
-  const session = { player, row, area, npcs: new Set(), tick: 0, over: false, onEnd: null };
+  const session = { player, row, area, npcs: new Set(), tick: 0, over: false };
   sessions.set(player, session);
   player.getCombat().reset();
   PrayerHandler.deactivatePrayers(player);
@@ -172,6 +174,7 @@ function every(session) {
         return;
       }
       session.tick++;
+      Talk.closing(session);
       session.process?.(session);
     }
   })());
@@ -296,9 +299,8 @@ function finish(player, left) {
   stash.restore(player);
   handBack(player, gained);
   sendActive(player, NO_CHALLENGE);
-  Common.api.emitCustomEvent("pvp-icons:remount", { player });
+  player.getPacketSender().closeSubInterface(Common.core.CacheDefinitions.getComponentId(SCOREBOARD_SLOT));
   session.area.destroy();
-  session.onEnd?.(session);
 }
 
 /** Leaves the challenge for Pete's side. The move comes first, so anything dropped for want of room lands there. */

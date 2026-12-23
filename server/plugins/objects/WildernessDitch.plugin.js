@@ -1,3 +1,5 @@
+const { landing } = require("../world/Landing");
+
 const JUMP_ANIMATION = 6132; // wild_ditch_jump, cache rev 241
 // rsprox recording 345: synth 2462 accompanies the jump with delay 25.
 const JUMP_SOUND_DELAY = 25;
@@ -42,7 +44,7 @@ function tryCrossWildernessDitch(api, player, ditch, source, face = 0) {
     JUMP_ANIMATION
   );
 
-  api.getTaskManager().submit(new ForceMovementTask(player, 3, forceMovement));
+  api.getTaskManager().submit(landing(new ForceMovementTask(player, 3, forceMovement), player));
   Sounds.sendSound(player, new Sound(Sound.WILDERNESS_DITCH_JUMP.getId(), 1, JUMP_SOUND_DELAY, 0));
   clickDelay.reset();
   return { crossed: true, reason: "ok", elapsed };

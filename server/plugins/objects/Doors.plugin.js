@@ -1,5 +1,7 @@
 "use strict";
 
+const { landing } = require("../world/Landing");
+
 let api;
 let core;
 
@@ -3241,9 +3243,9 @@ function carryAcrossGate(player, gate, y, z) {
   if (Math.abs(here.getX() - from.getX()) > 1 || Math.abs(here.getY() - from.getY()) > 1) return;
   if (!here.equals(from)) player.moveTo(from.clone());
   const span = high - low;
-  core.TaskManager.submit(new core.ForceMovementTask(player, span,
+  core.TaskManager.submit(landing(new core.ForceMovementTask(player, span,
     new core.ForceMovement(from.clone(), new core.Location(eastward ? span : -span, 0, 0), 0, 30 * span,
-      eastward ? 1 : 3, GATE_WALK_ANIMATION)));
+      eastward ? 1 : 3, GATE_WALK_ANIMATION)), player));
 }
 
 /**
@@ -3259,9 +3261,9 @@ function carryOneTile(player, gate, x, y, z) {
   const delta = (position < cross ? cross : cross - 1) - position;
   if (Math.abs(delta) !== 1) return;
   const direction = acrossX ? (delta > 0 ? 1 : 3) : (delta > 0 ? 0 : 2);
-  const task = new core.ForceMovementTask(player, 1,
+  const task = landing(new core.ForceMovementTask(player, 1,
     new core.ForceMovement(cloneLocation(here.getX(), here.getY(), z),
-      new core.Location(acrossX ? delta : 0, acrossX ? 0 : delta, 0), 0, 30, direction, GATE_WALK_ANIMATION));
+      new core.Location(acrossX ? delta : 0, acrossX ? 0 : delta, 0), 0, 30, direction, GATE_WALK_ANIMATION)), player);
   if (gate.guardCarry) {
     const start = here.clone(), area = player.getArea(), privateArea = player.getPrivateArea();
     const teleportSerial = player.getTeleportSerial();

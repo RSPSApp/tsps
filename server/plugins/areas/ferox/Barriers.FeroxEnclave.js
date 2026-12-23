@@ -6,6 +6,7 @@
  * - The town is safe from other players unless one of them is teleblocked; the buffer outside the
  *   barriers too. Inside, varbit 6549 is set; in the buffer, varbit 10530.
  */
+const { died } = require("../../world/Landing");
 const Bounds = require("./Bounds.FeroxEnclave");
 const Ferox = require("./Common.FeroxEnclave");
 
@@ -39,6 +40,7 @@ function cross(player, crossing) {
   sender.sendSoundEffect(CROSS_SOUND, 2, 30, 255);
   Ferox.later(player, 1, () => {
     sender.sendVarbit(Ferox.BUSY_VARBIT, 0);
+    if (died(player)) return;
     player.moveTo(target);
     player.performAnimation(Ferox.core.Animation.DEFAULT_RESET_ANIMATION);
   });

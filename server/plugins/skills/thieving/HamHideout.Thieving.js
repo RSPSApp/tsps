@@ -21,6 +21,7 @@
  * no odds), the outside tile (the one recorded), Open from outside the cell answering as Open does inside, and a Pick-lock after the try is up starting a new try from the chart reached. Not done: H.A.M. robes making the boot less likely (the Wiki's "about 4%" a piece doesn't say of
  * what).
  */
+const { landing } = require("../../world/Landing");
 const { fumbled } = require("./HamTrapdoor.Thieving");
 
 let core;
@@ -232,8 +233,8 @@ function letOut(player, at) {
   player.getSkillManager().addExperiences(core.Skill.THIEVING, SUCCESS_XP);
   const from = player.getLocation().clone();
   if (!from.equals(at)) return; // moved some other way meanwhile (a teleport): no step through the wall
-  core.TaskManager.submit(new core.ForceMovementTask(player, 1, new core.ForceMovement(from, new core.Location(-1, 0, 0), 0, 30,
-    WEST, core.CacheDefinitions.getSeqId(WALK_ANIMATION))));
+  core.TaskManager.submit(landing(new core.ForceMovementTask(player, 1, new core.ForceMovement(from, new core.Location(-1, 0, 0), 0, 30,
+    WEST, core.CacheDefinitions.getSeqId(WALK_ANIMATION))), player));
 }
 
 /** Pick-lock: from inside the cell, seven-tick tries until the lock gives or the player stops. */

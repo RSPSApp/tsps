@@ -1,0 +1,4 @@
+{
+  "item": "Quests/Fishing Contest",
+  "note": "2026-12-23, branch fix/fishing-contest-rsprox-parity: searching the wall pipe with the garlic in it has the player say \"I shoved some garlic up here.\", as the OSRS Wiki's transcript writes it, instead of a chat line. No public recording that could be read shows it. Verified by server/tests/fishing-contest-capture.test.cjs. Task statuses are unchanged."
+}

@@ -3,6 +3,9 @@
  * way down to the Experiment cave, the cavern key and the mausoleum's door, the chest, and the pub's
  * pickled brain. Facts with capture ticks are in docs/quests/creature-of-fenkenstrain.
  */
+
+const { died } = require("../../world/Landing");
+
 module.exports = function registerGraves(api, { state, common, guide }) {
   const { STAGE, FIELD } = state;
   const { PAGE, NPC, ITEM, LOC, SEQ, SOUND, held, box, later, hold, release, at } = common;
@@ -174,7 +177,7 @@ module.exports = function registerGraves(api, { state, common, guide }) {
     player.getPacketSender().sendSoundEffect(SOUND.SCRAPE, 1, 0);
     later(player, PUSH_TICKS, () => {
       release(player, token);
-      player.moveTo(new Location(...destination));
+      if (!died(player)) player.moveTo(new Location(...destination));
     });
   }
 

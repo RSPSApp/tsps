@@ -1,0 +1,4 @@
+{
+  "item": "Quests/Fishing Contest",
+  "note": "2026-12-23, branch fix/fishing-contest-rsprox-parity: the 49 recorded lines have their recorded chat heads, 43 from six public rsprox.com recordings and six from rsprox.net 1441, 1694, 3250 and 3251, for example 614 for \"Hmmph. What do you want?\" (https://rsprox.com/recordings/4562c610668e49d4937365bd039b972d/?from=458&to=534#t460) and 615 for the Stranger's garlic line (https://rsprox.com/recordings/4562c610668e49d4937365bd039b972d/?from=742&to=768#t750). Austri and Vestri have the same head on the one line recorded from both (https://rsprox.net/download/3250 t4671, https://rsprox.net/download/3251 t1252); that Austri has Vestri's on the others is inferred. Verified by server/tests/fishing-contest-capture.test.cjs. Task statuses are unchanged."
+}

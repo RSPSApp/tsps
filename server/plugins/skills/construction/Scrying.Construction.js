@@ -15,11 +15,15 @@ const Portals = require("./Portals.Construction");
 // continue, when "You see N adventurers in the area." ("You see no adventurers in the area.") and
 // they come back to the pool. A Raging Echoes scrying pool returns them to the house entrance
 // portal instead (Wiki: Scrying pool). The portal nexus's Scry Mode views the same way (Nexus).
-// Direct-portal is the portal chamber's (Portals). The live game hides the scrying player; this
-// server has no hidden players, so they stand at the destination while they look.
+// Direct-portal is the portal chamber's (Portals). Live hides the scrying player and, on the view
+// tick, transforms them into NPC 716 (rsprox 2901 tick 552, 2899 ticks 1036/1056/1251/1315/1328;
+// continue keeps hidden and clears the transform, return unhides: 2901 ticks 555 and 557).
+// The same tick closes the side tabs (2901 tick 552).
 const OVERLAY = Ids.iface("poh_scrying_pool");
 const OVERLAY_ATMOSPHERE_UID = Ids.component("toplevel_osrs_stretch:overlay_atmosphere");
 const LOOK_TICKS = 50;
+/** Live view-tick transform (rsprox 2901, 2899): NPC 716, cache name "null". */
+const SCRY_NPC = 716;
 /** Ours: how far from the viewed tile other players count as "in the area" (the view distance). */
 const AREA_DISTANCE = 15;
 /** Where a view looks from, when it isn't the teleport's landing (captured views). */
@@ -30,6 +34,16 @@ const VIEW_TILES = new Map([
 
 /** player -> where to put them back */
 const scrying = new Map();
+
+/** Live: hidden for the whole view; NPC 716 only on the tick the view starts. */
+function hideViewer(player) {
+  player.setAppearanceHidden(true);
+  player.setNpcTransformationId(SCRY_NPC);
+  TaskManager.submit(new CountdownTask(player, 1, () => {
+    if (!scrying.has(player) || !player.isRegistered()) return;
+    player.setNpcTransformationId(-1);
+  }));
+}
 
 function poolAt(event) {
   const house = House.houseFor(event.player);
@@ -105,9 +119,11 @@ function look(player, house, name, destination, entrance = false) {
   const position = house.getRoomPositionAt({ x: at.getX(), y: at.getY(), z: at.getZ() });
   const corner = house.roomCorner(position);
   const tile = destination.clone ? destination.clone() : new Location(destination.getX(), destination.getY(), destination.getZ());
-  const back = { owner: house.owner.getUsername(), own: house.owner === player, position, dx: at.getX() - corner.getX(), dy: at.getY() - corner.getY(), exit: Estate.houseExit(house.save), houseLocation: Estate.houseLocation(house.save).id, tile, entrance: !!entrance };
+  const back = { owner: house.owner.getUsername(), own: house.owner === player, position, dx: at.getX() - corner.getX(), dy: at.getY() - corner.getY(), exit: Estate.houseExit(house.save), houseLocation: Estate.houseLocation(house.save).id, tile, entrance: !!entrance,
+    hidden: player.isAppearanceHidden(), transform: player.getNpcTransformationId() };
   scrying.set(player, back);
   house.exitHouse(player, tile.clone());
+  hideViewer(player);
   player.getMovementQueue().setBlockMovement(true).reset();
   player.setUntargetable(true);
   closeSideTabs(player);
@@ -122,7 +138,9 @@ function look(player, house, name, destination, entrance = false) {
 }
 
 /** The view is over, wherever the player goes from it: nothing of it stays on them. */
-function letGo(player) {
+function letGo(player, back) {
+  player.setNpcTransformationId(back.transform);
+  player.setAppearanceHidden(back.hidden);
   player.getMovementQueue().setBlockMovement(false);
   player.setUntargetable(false);
   player.getPacketSender().closeSubInterface(OVERLAY_ATMOSPHERE_UID);
@@ -139,9 +157,9 @@ function comeBack(player, continued = false) {
   const back = scrying.get(player);
   if (!back || !player.isRegistered()) return;
   scrying.delete(player);
-  if (!player.getLocation().equals(back.tile)) return letGo(player);
+  if (!player.getLocation().equals(back.tile)) return letGo(player, back);
   if (continued) player.sendMessage(adventurers(player, back.tile));
-  letGo(player);
+  letGo(player, back);
   if (back.own) House.enterHouse(player, false);
   else House.visitHouse(player, back.owner, back.houseLocation);
   const house = House.houseFor(player);
@@ -162,11 +180,16 @@ function loggedOut({ player }) {
   if (!back) return;
   scrying.delete(player);
   player.moveTo(back.exit);
-  letGo(player);
+  letGo(player, back);
 }
 
-/** Poison can kill mid-scry: they die in the house they look from (or at its portal), by its rules. */
+/**
+ * Poison can kill mid-scry: they die in the house they look from (or at its portal), by its rules, and are shown
+ * afterwards whatever hid them before the view.
+ */
 function dying({ player }) {
+  const back = scrying.get(player);
+  if (back) Object.assign(back, { hidden: false, transform: -1 });
   comeBack(player);
 }
 
@@ -175,7 +198,7 @@ function processView({ player }) {
   const back = scrying.get(player);
   if (!back || player.getLocation().equals(back.tile)) return;
   scrying.delete(player);
-  letGo(player);
+  letGo(player, back);
 }
 
 function shutdown() {

@@ -22,6 +22,8 @@
  * The refusal before is 930036 tick 5805. Ours: that the statue needs Tinsay's repair to be done (the captures'
  * players had finished the quest or had not met the brothers).
  */
+const { died } = require("../../world/Landing");
+
 module.exports = function attachVillage(api, t) {
   const { STAGE, LOC, KEY, TINSAY } = t;
   const { Skill } = api.core;
@@ -82,7 +84,7 @@ module.exports = function attachVillage(api, t) {
     movement.setBlockMovement(true).reset();
     const hold = movement.getBlockMovementGeneration();
     /** The player still where the crossing left them: not moved or teleported away since. */
-    const stays = (tile) => player.isRegistered() && player.getTeleportSerial() === teleports && player.getLocation().equals(tile);
+    const stays = (tile) => player.isRegistered() && !died(player) && player.getTeleportSerial() === teleports && player.getLocation().equals(tile);
     const finish = () => {
       if (crossing.over) return;
       crossing.over = true;

@@ -12,6 +12,7 @@
  * Some doors are two leaves side by side, and a leaf can be opened from in front of the other one.
  * The player still lands behind the leaf they clicked.
  */
+const { died } = require("../../world/Landing");
 const { Location } = require("../../../src/main/typescript/elvarg/game/model/Location");
 const { Animation } = require("../../../src/main/typescript/elvarg/game/model/Animation");
 const { Task } = require("../../../src/main/typescript/elvarg/game/task/Task");
@@ -110,7 +111,7 @@ class PassTask extends Task {
     this.step++;
     if (this.step === 1) {
       // Moved elsewhere meanwhile (a teleport, a respawn): the door does not fetch them back.
-      if (this.player.getLocation().equals(this.from)) this.player.moveTo(this.to);
+      if (!died(this.player) && this.player.getLocation().equals(this.from)) this.player.moveTo(this.to);
     } else {
       this.stop();
       this.player.getPacketSender().sendVarbit(BUSY_VARBIT, 0);

@@ -2,6 +2,7 @@
  * Capture facts and verification: docs/ides-of-milk.md.
  */
 const { sendBossKillCount } = require("../../interface/BossKillCount.plugin");
+const { died } = require("../../world/Landing");
 module.exports = function registerIdesOfMilkQuest(api) {
   const {
     Animation,
@@ -711,6 +712,7 @@ module.exports = function registerIdesOfMilkQuest(api) {
     player.getCombat().reset();
     later(arena, 2, () => {
       if (arena.isDestroyed() || fightsByPlayer.get(player) !== arena) return;
+      if (died(player)) return leaveFight(player);
       player.moveTo(new Location(3262, 3294, 0));
       arena.enter(player);
       arena.standingGates = ARENA_GATES.map(gate => {

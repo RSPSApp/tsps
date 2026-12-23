@@ -14,7 +14,7 @@ function setup({ nativeSpawns = false } = {}) {
   let tick = 0; const executed = new Set();
   const core = { ...PluginManager.getCoreApi(),
     CountdownTask: class { constructor(key, ticks, run) { Object.assign(this, { key, ticks, run }); } },
-    ForceMovementTask: class { constructor(player, ticks, movement) { Object.assign(this, { ticks, run() { player.moveTo(new core.Location(movement.start.x + movement.end.x, movement.start.y + movement.end.y, 0)); } }); } },
+    ForceMovementTask: class { constructor(player, ticks, movement) { Object.assign(this, { ticks, execute() { player.moveTo(new core.Location(movement.start.x + movement.end.x, movement.start.y + movement.end.y, 0)); }, run() { this.execute(); } }); } },
     TaskManager: { submit(task) { task.due = tick + task.ticks; tasks.push(task); } },
     ObjectManager: { register(object) { objects.push(object); }, deregister(object) { objects.splice(objects.indexOf(object), 1); object.getPrivateArea()?.detach(object); } },
   };

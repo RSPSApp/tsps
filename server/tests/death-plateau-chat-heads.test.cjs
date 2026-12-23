@@ -12,8 +12,6 @@ const PLAYER_HEAD = (217 << 16) | 2;
 const DEFAULT_HEAD = 589;
 /** WIDGET_SET_ANIMATION (ServerPackets.ts): the component, then the animation. */
 const SET_ANIMATION = 114;
-/** What the shared head table gives the player for "Hello!". */
-const SHARED_HELLO = 588;
 const DICE = 99;
 const DENULTH = [2898, 3529, 0], EOHRIC = [2900, 3566, 1], HAROLD = [2906, 3540, 1], SABA = [2271, 4760, 0], TENZING = [2819, 3556, 0],
   DUNSTAN = [2923, 3573, 0];
@@ -188,8 +186,9 @@ test("lines none of the recordings shows keep the default heads", async (t) => {
   assert.deepEqual(animations(seen), [567, 567, DEFAULT_HEAD, DEFAULT_HEAD, DEFAULT_HEAD], JSON.stringify(seen));
 });
 
-test("the heads stay on the quest's page: Denulth's talk after it keeps the heads it has on main", async (t) => {
+// ddea51bff7a64971af5b0ad9cd810bb4 t292: the talk after this quest is the opening of the next one.
+test("Denulth's talk after the quest opens Troll Stronghold: \"Hello!\" has the head from that quest's own list", async (t) => {
   const { f, npc } = meet(t, "DENULTH", DENULTH, 80);
   const seen = await heads(f, () => h.talk(f, npc));
-  assert.deepEqual(seen[0], [SHARED_HELLO, "Hello!"]);
+  assert.deepEqual(seen[0], [567, "Hello!"]);
 });

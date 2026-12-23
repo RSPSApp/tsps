@@ -26,3 +26,15 @@ test("walkTo cuts the web in Varrock Sewers on the way to the moss giants", asyn
   assert.ok(result, why);
   assert.equal(result.walked.success, true, JSON.stringify(result.walked).slice(0, 500));
 });
+
+// Temple of Ikov: the web (733) on the south of (2654, 9766) shuts the corner with the boots of lightness; the knife beside them is no help inside.
+test("walkTo cuts the web before the boots of lightness", async (t) => {
+  const bot = await scenario(t, { at: [2652, 9764, 0], inventory: ["Knife"] });
+  const { result, why } = await bot.run(async (sdk) => {
+    const walked = await sdk.client.actions.walkTo(2654, 9767, 0, { timeoutTicks: 100 });
+    const me = sdk.client.read.getPlayer();
+    return { walked, at: [me.x, me.y] };
+  }, { maxTicks: 200 });
+  assert.ok(result, why);
+  assert.deepEqual([result.walked.success, result.at], [true, [2654, 9767]], JSON.stringify(result.walked).slice(0, 500));
+});

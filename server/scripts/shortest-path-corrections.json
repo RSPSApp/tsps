@@ -332,6 +332,22 @@
       "id": 3443,
       "expectedQuest": null,
       "quest": "Priest in Peril"
+    },
+    {
+      "table": "transports",
+      "from": [2654, 9765, 0],
+      "to": [2654, 9766, 0],
+      "menu": "Slash Web",
+      "id": 733,
+      "added": { "items": "SLASH=1", "ticks": 4 }
+    },
+    {
+      "table": "transports",
+      "from": [2654, 9766, 0],
+      "to": [2654, 9765, 0],
+      "menu": "Slash Web",
+      "id": 733,
+      "added": { "items": "SLASH=1", "ticks": 4 }
     }
   ]
 }

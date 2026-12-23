@@ -16,7 +16,7 @@ const { World } = require("../dist/game/World");
 const { NpcDefinitionLoader } = require("../dist/game/definition/loader/impl/NpcDefinitionLoader");
 const { ItemOnGroundManager } = require("../dist/game/entity/impl/grounditem/ItemOnGroundManager");
 const { ArceuusItemSpells: Spells } = require("../dist/game/content/combat/magic/ArceuusItemSpells");
-const { REFUSAL } = require("../plugins/skills/reanimation/Heads.Reanimation");
+const { REFUSAL, DROPPED_AT } = require("../plugins/skills/reanimation/Heads.Reanimation");
 const Drops = require("../plugins/npcs/NpcDrops.plugin");
 
 const DIED = [3247, 3248];
@@ -94,6 +94,30 @@ test("a monster's head falls in its fresh form, a boss's plain, as recorded", (t
   }
 });
 
+// The drop code every ordinary kill runs (dropFor), not the `npc-drops:place` event the other tests land heads with.
+test("an ordinary kill lands the fresh head with its tile, a boss's the plain one", (t) => {
+  const client = actor(t);
+  t.mock.method(Math, "random", () => 0); // every tertiary roll, a goblin's head too, comes up
+  const kill = (name, npcId) => {
+    const before = new Set(World.getItems());
+    const definition = { getName: () => name };
+    const npc = {
+      getLocation: () => new core.Location(...DIED, 0), getDefinition: () => definition, getCurrentDefinition: () => definition,
+      getId: () => npcId, getAttribute: () => undefined,
+    };
+    Drops.__internals.dropFor(client.player, npc, npcId, new core.Location(...DIED, 0));
+    const piles = [...World.getItems()].filter((item) => !before.has(item));
+    t.after(() => piles.forEach((pile) => ItemOnGroundManager.deregister(pile)));
+    return piles.map((pile) => pile.getItem()).filter((item) => /^ensouled .+ head$/i.test(item.getDefinition().getName()) && !item.getDefinition().isNoted());
+  };
+  const goblin = kill("Goblin", core.NpcIdentifiers.GOBLIN);
+  assert.deepEqual(goblin.map((item) => item.getId()), [FRESH], "a goblin's head is the fresh one");
+  assert.deepEqual(goblin[0].getMeta(), { [DROPPED_AT]: { x: DIED[0], y: DIED[1] } });
+  for (const [name, id] of [["Dagannoth Rex", core.NpcIdentifiers.DAGANNOTH_REX], ["Kalphite Queen", core.NpcIdentifiers.KALPHITE_QUEEN_3]]) {
+    const heads = kill(name, id);
+    assert.ok(heads.length > 0 && heads.every((item) => !item.getMeta() && core.CacheDefinitions.getObjId("arceuus_corpse_" + item.getDefinition().getName().toLowerCase().split(" ")[1]) === item.getId()), `${name}: the plain head`);
+  }
+});
 test("a fresh head can be reanimated up to 15 tiles from where it dropped, then only by the Dark Altar", (t) => {
   const client = actor(t);
   take(client, dropped(t, client));

@@ -32,6 +32,9 @@ and group storage takes a fresh head as the plain one. The drop code asks `npc-d
 Ours, with no source:
 
 - The floor doesn't count, only the distance.
+- The two Wiki pages give different ranges: Ensouled head says 31x31 (15 tiles each way), Reanimation spells 35x35 (17
+  each way). No recording has a cast away from the altar. We follow 15, the stricter of the two, and the page this
+  section's rules come from; move REACH in Heads.Reanimation.js if a recording shows 17.
 - The Reanimation spells page also says teleporting ends it. The Ensouled head page says it works indefinitely, and
   that is followed: a head brought back to its place still works.
 - A fresh head without a place (spawned by a command) and heads from before 2026-12-23 need the altar.

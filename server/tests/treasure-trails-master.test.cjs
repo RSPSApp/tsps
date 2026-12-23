@@ -412,18 +412,19 @@ function payloadFor(rule) {
   return Object.fromEntries(Object.entries(rule.match ?? {}).map(([field, spec]) => [field, value(spec)]));
 }
 
-test("a master clue is its own Sherlock task: done with the clue held, then he gives the next clue", () => {
+test("a master clue is its own Sherlock task: set by him, done with the clue held, then he gives the next clue (rsprox 1034, 1035)", () => {
   const f = fixture();
   const supported = ofKind("skillchallenge").filter(step => SKILL_CHALLENGES[step.key]);
   assert.ok(supported.length >= 10, `supported master tasks: ${supported.length}`);
   for (const step of supported) {
     f.items.fill(null); f.worn.fill(null); f.sent.length = 0;
     f.place(step);
-    f.actions.get("Clue scroll (master)").Read(f.event());
-    assert.ok(f.sent.some(([name, text]) => name === "sendString" && text === step.text), step.key);
-    played.length = 0;
-    Skills.talk(npcEvent(f, step)); f.finish();
-    assert.deepEqual(played, [{ npc: "If you find a scroll that requires my attention, bring it to me and I shall handle it." }], step.key);
+    const reads = () => { f.sent.length = 0; f.actions.get("Clue scroll (master)").Read(f.event()); return f.sent.find(([name]) => name === "sendString")[1]; };
+    const says = () => { played.length = 0; Skills.talk(npcEvent(f, step)); f.finish(); return played.map(line => line.npc); };
+    assert.equal(reads(), "Show this to Sherlock.", step.key);
+    assert.deepEqual(says(), ["Ah, just what I was looking for. I have a challenge for you. If you complete it, I'll give you something."], step.key);
+    assert.equal(reads(), step.text, step.key);
+    assert.deepEqual(says(), ["Come back to me when you've completed your challenge."], step.key);
     const rule = SKILL_CHALLENGES[step.key];
     for (const { slot, item, name } of rule.worn ? [].concat(rule.worn) : []) {
       const id = item ? I[[].concat(item)[0]] : [...C.getObjNames().keys()].find(x => (C.getItem(x)?.name ?? "").toLowerCase().includes(name.toLowerCase()));
@@ -438,11 +439,11 @@ test("a master clue is its own Sherlock task: done with the clue held, then he g
     if (rule.area) f.player.getLocation = () => new core.Location(rule.area.x[0], rule.area.y[0], rule.area.z ?? 0);
     Skills.performed(rule.event, f.player, payload);
     assert.equal(f.state().taskDone, true, step.key);
-    played.length = 0;
-    Skills.talk(npcEvent(f, step)); f.finish();
-    assert.deepEqual(played, [{ npc: "Fantastic! Here, have this." }], step.key);
+    assert.equal(reads(), `<str>${step.text}</str>`, step.key);
+    assert.deepEqual(says(), ["Fantastic! Here, have this."], step.key);
     assert.equal(f.state().completed, 2, step.key);
     assert.equal(f.state().taskDone, undefined, `${step.key} the next step starts undone`);
+    assert.equal(f.state().assigned, undefined, `${step.key} and unset`);
   }
 });
 

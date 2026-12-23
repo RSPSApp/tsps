@@ -3126,6 +3126,7 @@ test('Blood Moon Castle gilded bookcase uses the eight House slots and places th
   let removedInterface = false;
   const slots = new Map();
   const flags = [];
+  const sounds = [];
   api.getItemOnGroundManager = () => ({
     getGroundItem: () => null,
     registerLocation: (_player, item, location) => ground.push({ item, location }),
@@ -3140,6 +3141,7 @@ test('Blood Moon Castle gilded bookcase uses the eight House slots and places th
     contains: id => (items.get(id) ?? 0) > 0,
     getFreeSlots: () => 28 - [...items.values()].reduce((sum, count) => sum + count, 0),
     adds: (id, amount) => { items.set(id, (items.get(id) ?? 0) + amount); return true; },
+    getAmount: id => items.get(id) ?? 0,
     deleteNumber: (id, amount) => { const count = items.get(id) ?? 0; if (count < amount) return false; items.set(id, count - amount); return true; },
   };
   const player = {
@@ -3151,6 +3153,7 @@ test('Blood Moon Castle gilded bookcase uses the eight House slots and places th
       sendInterface: id => { openedInterface = id; },
       sendInterfaceFlagsRange: (...args) => { flags.push(args); },
       sendInterfaceRemoval: () => { removedInterface = true; },
+      sendSound: (id, _volume, delay) => sounds.push([id, delay]),
     }, { get: (target, key) => target[key] ?? (() => {}) }),
   };
   quest.setStage(player, 40);
@@ -3216,6 +3219,8 @@ test('Blood Moon Castle gilded bookcase uses the eight House slots and places th
   assert.equal(slots.get(15525), 2, 'the cache varbit reveals the solved bookcase and passage');
   assert.equal(attributes.get('quest.the_blood_moon_rises.castle-story').bookPuzzleComplete, true);
   assert.equal(removedInterface, true, 'solving closes the widget');
+  assert.deepEqual(sounds, [[2419, 0]], 'the click (rsprox 4288, tick 11386)');
+  assert.equal(items.get(33768), 0, 'and the book of the houses is gone');
   assert.equal(ground.length, 2, 'solving the library puzzle exposes the recorded key and jerky supplies');
   assert.equal(ground[0].item.getId(), 33724);
   assert.deepEqual([ground[0].location.getX(), ground[0].location.getY(), ground[0].location.getZ()], [2433, 7416, 0]);
@@ -3370,13 +3375,16 @@ test('Blood Moon Castle new-moon key requires the corpse syringe, weapon statues
     contains: id => (items.get(id) ?? 0) > 0,
     getFreeSlots: () => 28 - [...items.values()].reduce((sum, count) => sum + count, 0),
     adds: (id, amount) => { items.set(id, (items.get(id) ?? 0) + amount); return true; },
+    getAmount: id => items.get(id) ?? 0,
     deleteNumber: (id, amount) => { const count = items.get(id) ?? 0; if (count < amount) return false; items.set(id, count - amount); return true; },
   };
   const messages = [];
+  const sounds = [];
   const player = {
     getAttribute: key => attrs.get(key), setAttribute: (key, value) => attrs.set(key, value),
     getInventory: () => inventory, getUsername: () => 'newmoon', getDisplayName: () => 'newmoon', getPrivateArea: () => null,
-    sendMessage: text => messages.push(text), getPacketSender: () => new Proxy({ sendVarbit: (id, value) => varbits.set(id, value) },
+    sendMessage: text => messages.push(text), getPacketSender: () => new Proxy({ sendVarbit: (id, value) => varbits.set(id, value),
+      sendSound: (id, _volume, delay) => sounds.push([id, delay]) },
       { get: (target, key) => target[key] ?? (() => {}) }),
   };
   quest.setStage(player, 40);
@@ -3467,18 +3475,25 @@ test('Blood Moon Castle new-moon key requires the corpse syringe, weapon statues
   prompt.options[7](); // battleaxe
   click(61741, 2579, 7382);
   prompt.options[5](); // second mace, as in the captured armoury puzzle
+  useOn(33759, 61750, 2577, 7386);
+  assert.equal(messages.at(-1), 'That statue already has a weapon.', 'the statue that always has its axe (rsprox 4288, tick 6094)');
+  sounds.length = 0;
   useOn(33759, 61743, 2577, 7380, 61746);
   assert.equal(messages.at(-1), 'You give the statue a battleaxe.');
   useOn(33760, 61744, 2569, 7386, 61746);
   assert.equal(items.get(33760), 1, 'the mace is on the statue');
   useOn(33760, 61744, 2569, 7386, 61749);
   assert.equal(messages.at(-1), 'That statue already has a weapon.');
+  useOn(33758, 61744, 2569, 7386, 61749);
+  assert.equal(messages.at(-1), 'That statue already has a weapon.', 'nor any other weapon');
   assert.equal(items.get(33760), 1, 'an armed statue takes no second mace');
   useOn(33760, 61745, 2569, 7380, 61746);
   useOn(33757, 61742, 2565, 7386, 61746);
   assert.equal(messages.at(-1), 'You give the statue a sword and hear a click come from the nearby chest as you do so.');
   assert.deepEqual([15545, 15546, 15547, 15548].map(id => varbits.get(id)), [1, 1, 1, 1],
     'the four cache varbits mark the correct mirrored weapons in place');
+  assert.deepEqual(sounds, [[31, 0], [31, 0], [31, 0], [31, 0], [2419, 10]], 'rsprox 4288, ticks 6104-6150');
+  assert.equal(items.get(33758), 0, 'the last statue takes the spare spear as well');
   click(61685, 2570, 7380);
   assert.equal(items.get(33735), 1, 'the completed statue arrangement unlocks the right crest half');
   useTogether(33734, 33735);

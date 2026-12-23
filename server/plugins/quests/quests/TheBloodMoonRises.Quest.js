@@ -191,6 +191,7 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
     swordStatue: 61747,
     maceStatue: 61749,
     axeStatue: 61750,
+    armedStatues: [61747, 61748, 61749, 61750],
     studyFireplace: [61665, 61666, 61667],
   });
   const CASTLE_KEY_OBJECTS = Object.freeze({
@@ -4235,6 +4236,9 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
       player.setAttribute(CASTLE_STORY_ATTRIBUTE, { ...story, bookPuzzleComplete: true });
       player.getPacketSender().sendVarbit(CASTLE_GILDED_BOOKCASE_VARBIT, 2);
       player.getPacketSender().sendInterfaceRemoval();
+      // rsprox 4288, tick 11386: the click, and the book of the houses is gone.
+      player.getPacketSender().sendSound(2419, 1, 0);
+      player.getInventory().deleteNumber(CASTLE_BOOK_ITEMS.vampyre, player.getInventory().getAmount(CASTLE_BOOK_ITEMS.vampyre));
       player.sendMessage("You hear a click and a nearby bookcase moves to reveal a hidden passage.");
       syncCastleBookKey(player);
     }
@@ -5008,6 +5012,12 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
       { id: CASTLE_KEY_LOC_IDS.statue1, x: 2565, y: 7386, item: CASTLE_KEY_ITEMS.sword, slot: 0, name: "sword" },
     ];
     // `definition` is the shape the player sees (an unarmed or an armed statue), so a statue is told by its own id.
+    const rackWeapons = [CASTLE_KEY_ITEMS.sword, CASTLE_KEY_ITEMS.spear, CASTLE_KEY_ITEMS.mace, CASTLE_KEY_ITEMS.axe];
+    if (CASTLE_KEY_LOC_IDS.armedStatues.includes(event?.definition?.id) && rackWeapons.includes(item)) {
+      event.handled = true;
+      player.sendMessage("That statue already has a weapon."); // rsprox 4288, tick 6094
+      return;
+    }
     const placement = statuePlacements.find(target => castleEventHasObjectId(event, target.id) &&
       x === target.x && y === target.y && item === target.item);
     if (!placement) return;
@@ -5018,8 +5028,14 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
     inv.deleteNumber(item, 1);
     puzzle[placement.slot] = true;
     updateCastleKeyStory(player, { weaponPuzzle: puzzle });
-    // rsprox 4288, ticks 6104-6150.
-    player.sendMessage(puzzle.every(Boolean)
+    // rsprox 4288, ticks 6104-6150. The last one also takes the weapons left over: a spear there.
+    const armed = puzzle.every(Boolean);
+    player.getPacketSender().sendSound(31, 1, 0);
+    if (armed) {
+      player.getPacketSender().sendSound(2419, 1, 10);
+      for (const id of rackWeapons) inv.deleteNumber(id, inv.getAmount(id));
+    }
+    player.sendMessage(armed
       ? `You give the statue a ${placement.name} and hear a click come from the nearby chest as you do so.`
       : `You give the statue a ${placement.name}.`);
   }

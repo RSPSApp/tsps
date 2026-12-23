@@ -44,7 +44,9 @@ function repairClipping(core, objects) {
   if (!objects.length) return;
   const affected = objects.map(bounds);
   // Clip masks are shared OR bits: reapply standing geometry over changed footprints.
-  for (const list of core.MapObjects.mapObjects.values()) for (const object of list) {
+  // Only what can reach the changed footprints: the cache's largest object is 33 tiles wide.
+  const near = new Set(affected.flatMap(r => core.MapObjects.mapObjects.inArea(r.x - 33, r.y - 33, r.maxX + 1, r.maxY + 1, r.z)));
+  for (const object of near) {
     if (!globalObject(object)) continue;
     const box = bounds(object);
     if (affected.some(r => box.z === r.z && box.x <= r.maxX && box.maxX >= r.x && box.y <= r.maxY && box.maxY >= r.y)) {

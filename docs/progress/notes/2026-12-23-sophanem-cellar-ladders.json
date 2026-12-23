@@ -1,0 +1,8 @@
+{
+  "item": "Quests/Contact!",
+  "note": "2026-12-23, branch fix/sophanem-cellar-ladders: the ladder up from the quest's cellar under the Temple of the Lesser Gods leads back to the temple; it did nothing. The Sophanem bank's booths, bankers and deposit box are shut until the quest is complete (Wiki, Sophanem bank and Sophanem Dungeon); a player who came up the dungeon's ladder during the quest could bank there. That ladder is unchanged, since no source found says where it leads during the quest, and the bank's own ladder leads out to the temple at every stage. The refusal's words are ours. Verified by server/tests/sophanem-temple-ladder.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/Contact.Quest.js",
+    "server/tests/sophanem-temple-ladder.test.cjs"
+  ]
+}

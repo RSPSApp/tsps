@@ -59,6 +59,14 @@ start to completion through the agent MCP.
 - **fixed** After the quest the temple ladder lands beside the Sophanem bank, at 2799,5160 (rsprox.net 331,
   rev 230, a normal world, ticks 15010 and 15165), not in the quest's cellar, which has no bank
   (`server/tests/sophanem-temple-ladder.test.cjs`).
+- **fixed** The cellar's own ladder up (20280 at 2765,5130) did nothing. It leads to the temple, at
+  3315,2796, where the bank's ladder lands.
+- **fixed** The bank served anyone who came up the dungeon's ladder during the quest. Its booths, bankers
+  and deposit box are shut until the quest is complete (Wiki, Sophanem Dungeon: "access to the bank
+  itself requiring full completion of the quest"). The refusal's words are ours.
+- **open** Where the dungeon's ladder up (20281) leads during the quest. The recordings that climb it are of
+  players who had finished the quest, and the Wiki and Quest Helper don't say. It still leads to the bank's
+  room, whose ladder goes on to the temple.
 - **fixed** The opening "Yes." set the "menu seen" bit, so after the bridge the High Priest
   skipped "starting-out-talking-to-high-priest-after-the-cutscene" and opened with "Hello again".
   Only the after-the-cut-scene menu sets it now (found in the playthrough;

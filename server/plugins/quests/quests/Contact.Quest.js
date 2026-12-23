@@ -53,8 +53,9 @@
  *   range because the stage map never enters 71-110.
  * - A retry after a wrong Prince Ali answer replays the full two-question
  *   conversation instead of the shorter retry variant.
- * - The Sophanem bank booths are shared content and are not closed pre-quest;
- *   only the market stalls and city guards react to contact_people_vis.
+ * - The Sophanem bank is shut until the quest is complete (Wiki, Sophanem bank): its booths,
+ *   bankers and deposit box. The dungeon's ladder up (20281) still comes out beside it during the
+ *   quest, and the bank's own ladder leads on to the temple; where live's leads then isn't known.
  * - There is no post-quest Jex variant on his page, so a completed player
  *   replays "beetle-battle-talking-to-jex".
  *
@@ -170,6 +171,7 @@ module.exports = function registerContactQuest(api) {
 
   const TEMPLE_LADDER_ID = 20275; // Temple of the Lesser Gods -> the quest's cellar, or the bank after it
   const CELLAR_TRAPDOOR_ID = 20340; // bank cellar -> Sophanem dungeon
+  const CELLAR_LADDER_ID = 20280; // the quest's cellar -> the temple
   const BOSS_LADDER_ID = 20287; // chasm climb-down beside the Giant Scarab
   const CAVERN_LADDER_ID = 20286; // the Giant Scarab cavern's Climb-up, back to the chasm
   const KALEEF_BODY_MULTI_ID = 44597; // cache multi -> 44046 "Body" (Search)
@@ -209,6 +211,9 @@ module.exports = function registerContactQuest(api) {
 
   const CELLAR_LANDING = new Location(2765, 5131, 0);
   const BANK_LANDING = new Location(2799, 5160, 0); // rsprox 331 (rev 230, a normal world) ticks 15010 and 15165
+  const TEMPLE_LANDING = new Location(3315, 2796, 0); // beside the temple ladder, as the bank's ladder lands (loc-teleports 20277)
+  /** The room of the Sophanem bank: its booths, bankers and deposit box. */
+  const BANK_ROOM = { minX: 2790, maxX: 2808, minY: 5156, maxY: 5176 };
   const MAZE_ENTRY = new Location(2166, 4409, 2); // captured trapdoor landing
   const BOSS_LANDING = new Location(2297, 4298, 0); // captured boss-ladder landing
   const CAVERN_LADDER_LANDING = new Location(2116, 4364, 2); // loc-teleports contact_boss_ug_ladder
@@ -244,6 +249,8 @@ module.exports = function registerContactQuest(api) {
   /** Our own step after the bank guard's warning: the climb down the trapdoor (capture 106029 tick 1268). */
   const TRAPDOOR_DESCENT_STEP = { type: "action", id: "contact:trapdoor-descent", text: "" };
   const CLIMB_ANIM = 827; // human_pickupfloor, before each ladder and trapdoor move
+  const CLIMB_UP_ANIM = 828; // human_reachforladder, as the bank's own ladder up plays
+  const BANK_SHUT = "You need to complete Contact! to use this bank."; // ours: no recording asks before then
   const BODY_SEARCH_TEXT = "You search the body and find a piece of parchment covered in blood.";
   const PARCHMENT_INTERFACE = 498; // contact_scroll_blood: the parchment's words are the cache's own
 
@@ -350,9 +357,9 @@ module.exports = function registerContactQuest(api) {
   }
 
   /** A ladder or trapdoor: the climb animation, the move a tick later (capture 106029 ticks 1162 and 2402). */
-  function climb(player, then) {
+  function climb(player, then, animation = CLIMB_ANIM) {
     player.getMovementQueue().reset();
-    player.performAnimation(new Animation(CLIMB_ANIM));
+    player.performAnimation(new Animation(animation));
     later(player, 1, () => died(player) || then());
   }
 
@@ -891,6 +898,11 @@ module.exports = function registerContactQuest(api) {
       useCellarTrapdoor(request.player);
       return;
     }
+    if (request.objectId === CELLAR_LADDER_ID) {
+      request.handled = true;
+      climb(request.player, () => teleport(request.player, TEMPLE_LANDING), CLIMB_UP_ANIM);
+      return;
+    }
     if (request.objectId === BOSS_LADDER_ID) {
       request.handled = true;
       useBossLadder(request.player);
@@ -926,6 +938,29 @@ module.exports = function registerContactQuest(api) {
       JEX_PAGE,
       "standard-dialogue-attempting-to-climb-down-the-nearby-ladder"
     );
+  }
+
+  /** The player stands in the Sophanem bank and hasn't finished the quest that opens it. */
+  function bankIsShut(player) {
+    const location = player.getLocation();
+    const x = location.getX();
+    const y = location.getY();
+    return location.getZ() === 0 && x >= BANK_ROOM.minX && x <= BANK_ROOM.maxX
+      && y >= BANK_ROOM.minY && y <= BANK_ROOM.maxY && !quest.isComplete(player);
+  }
+
+  /** Every booth, banker and deposit box in the room asks this. */
+  function refuseBank(event) {
+    if (event.allow !== null || !bankIsShut(event.player)) return;
+    event.allow = false;
+    event.player.sendMessage(BANK_SHUT);
+  }
+
+  /** Collect, on a booth or a banker there. */
+  function refuseCollect(request) {
+    if (!request.allow || !bankIsShut(request.player)) return;
+    request.allow = false;
+    request.message = BANK_SHUT;
   }
 
   /**
@@ -1335,6 +1370,8 @@ module.exports = function registerContactQuest(api) {
   api.onCustomEvent("npc-dialogue:line", handleLine);
   api.onCustomEvent("npc-drops:location", placeKeris);
   api.onCustomEvent("ladders:climb", handleLadderClaim);
+  api.onCanBank(refuseBank);
+  api.onCustomEvent("grand-exchange:can-open", refuseCollect);
   api.onCustomEvent("player:bootstrap-complete", syncContactVarps);
   api.onObjectInteraction(handleObjectInteraction);
   api.onNpcRoute(widenMaisaTalkRange);

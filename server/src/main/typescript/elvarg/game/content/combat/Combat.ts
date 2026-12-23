@@ -1297,7 +1297,7 @@ export class Combat {
         if (!this.character.isNpc()) return false;
         const npc = this.character.getAsNpc();
         const definition = npc.getCurrentDefinition();
-        const aggressionRange = definition.getAggressionRange(method.attackDistance(npc));
+        const aggressionRange = definition.getAggressionRange(method.aggressionReach?.(npc) ?? method.attackDistance(npc));
         const crossFloorRangedFight = method.type() !== CombatType.MELEE &&
             CrossFloor.canCross(npc.getLocation(), target.getLocation());
         const targetDistance = CombatRange.footprintDistance(

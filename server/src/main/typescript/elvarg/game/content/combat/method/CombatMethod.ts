@@ -103,6 +103,14 @@ export abstract class CombatMethod {
     }
 
     /**
+     * The reach an NPC's aggression range is measured with (its max range plus this, from its spawn): the attack's
+     * own, unless the NPC also has attacks that reach further and this one makes it walk in.
+     */
+    public aggressionReach(character: Mobile): number {
+        return this.attackDistance(character);
+    }
+
+    /**
      * Defence the accuracy roll is taken against. Override for attacks that roll
      * one style's accuracy against another style's defence - e.g. Kree'arra's
      * "ranged magic" rolls Magic accuracy against the target's Ranged defence.

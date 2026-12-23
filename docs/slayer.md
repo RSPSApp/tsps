@@ -330,9 +330,9 @@ own three birds (12499-12501), which are not spawned with the world.
   tolerant (Wiki, Mod Ash).
 - **Ear protection:** earmuffs or a Slayer helmet halve the shots' max hit (Wiki, Mod Ash). Without them
   the shots get through Protect from Missiles (Wiki, The Path of Glouphrie).
-- **Ours:** next to an unprayed player they bite 4 times in 5, and after a shot at one they walk in 1 time
-  in 3 (both fitted to that one recording); a quarter of a shot gets through the prayer without ear
-  protection; the tortoises' attack is silent, as no recording has one fighting back.
+- **Ours:** next to an unprayed player they bite 4 times in 5 (28 of 35 in that one recording); a quarter
+  of a shot gets through the prayer without ear protection; the tortoises' attack is silent, as no
+  recording has one fighting back; recoil and Vengeance still hurt them without the chime.
 
 ### Protective gear
 

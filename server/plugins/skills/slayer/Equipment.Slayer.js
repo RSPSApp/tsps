@@ -8,7 +8,7 @@
  * - Kurask and turoth only take damage from leaf-bladed weapons, broad ammunition and Magic Dart.
  * - A harpie bug swarm is only harmed with a lit bug lantern worn, a warped creature with the crystal
  *   chime in the inventory.
- * - A thrall deals them, and a Vyrewatch Sentinel, no damage ("magic:thrall-attack").
+ * - A thrall deals those its owner lacks the item for, and a Vyrewatch Sentinel, no damage ("magic:thrall-attack").
  * Content may give a Slayer helmet's protection without one ("slayer:helmet", a league relic).
  */
 const GEAR = require("../data/slayer-gear.json");
@@ -196,10 +196,14 @@ function dealtDamage({ target, hit }) {
   if (target?.isNpc?.()) npcHit({ npc: target, hit });
 }
 
-/** `magic:thrall-attack`: no damage to a monster thralls can't hurt (Wiki, Thrall; Vyrewatch Sentinel; Vyrewatch). */
+/**
+ * `magic:thrall-attack`: no damage to a monster thralls can't hurt (Wiki, Thrall; Vyrewatch Sentinel; Vyrewatch), nor to
+ * one only harmed with an item its owner lacks (Wiki, Crystal chime: "immune to all attacks").
+ */
 function thrallAttack(event) {
   const target = event?.target;
-  if (thrallImmuneNames.has(npcName(target)) || thrallImmuneIds.has(target?.getId?.())) event.cancelled = true;
+  const name = npcName(target);
+  if (thrallImmuneNames.has(name) || thrallImmuneIds.has(target?.getId?.()) || !hasNeeded(event.player, name)) event.cancelled = true;
 }
 
 function attach(api) {

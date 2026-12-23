@@ -18,12 +18,13 @@ const { AreaManager } = require("../dist/game/model/areas/AreaManager");
 const { NpcDefinitionLoader } = require("../dist/game/definition/loader/impl/NpcDefinitionLoader");
 const { Projectile } = require("../dist/game/model/Projectile");
 const QuestRuntime = require("../plugins/quests/QuestRuntime");
-const Tasks = require("../plugins/skills/slayer/Tasks.Slayer");
+const { ArceuusThralls } = require("../dist/game/content/combat/magic/ArceuusThralls");
 const Data = require("../plugins/skills/slayer/Data.Slayer");
 const Warped = require("../plugins/skills/slayer/WarpedCreatures.Slayer");
 const SPAWNS = require("../data/definitions/npc-spawns.json");
 
 const TORTOISE = 12490, BIRD = 12491, QUEST_BIRDS = [12499, 12500, 12501];
+const GREATER_GHOST = 10880;
 const SHOT = 2561, SHOOTS = 10439, BITES = 10453;
 /** Open floor in a chamber on the upper level: nothing in the way for 10 tiles east. */
 const FLOOR = { x: 1496, y: 4263, z: 1 };
@@ -57,7 +58,7 @@ function join(t, tile, { stage = 50, items = [], worn = {} } = {}) {
   player.setRegistered(true);
   player.setArea(AreaManager.get(player.getLocation()));
   PM.emitPlayerLogin({ player, username: player.getUsername() });
-  for (const skill of ["HITPOINTS", "SLAYER", "ATTACK", "STRENGTH", "DEFENCE", "PRAYER"]) {
+  for (const skill of ["HITPOINTS", "SLAYER", "ATTACK", "STRENGTH", "DEFENCE", "PRAYER", "MAGIC"]) {
     player.getSkillManager().setMaxLevels(core.Skill[skill], 99, false).setCurrentLevel(core.Skill[skill], 99, false);
   }
   quest().setStage(player, stage);
@@ -142,12 +143,13 @@ test("without a crystal chime in the inventory a warped creature takes no damage
     const left = () => player.getPacketSender().getVarp(core.CacheDefinitions.getVarpId("slayer_count"));
     const npc = spawn(t, id, FLOOR.x + 1, FLOOR.y);
     npc.setFlag("combat:no-regen");
+    ArceuusThralls.summon(player, GREATER_GHOST, 6, 3, 10);
     ticks(2);
     const full = npc.getHitpoints(), before = slayerXp(player);
     await send({ type: "npc_option", index: npc.getIndex(), clickType: 2 });
     ticks(40, () => { player.setHitpoints(99); });
     assert.equal(player.getCombat().getTarget(), npc, "the player is fighting it");
-    assert.equal(npc.getHitpoints(), full, "no chime, no damage");
+    assert.equal(npc.getHitpoints(), full, "no chime, no damage, from the player or their thrall");
     player.getInventory().setItem(0, new core.Item(I.CRYSTAL_CHIME, 1));
     ticks(300, () => { player.setHitpoints(99); return npc.isRegistered(); });
     assert.equal(npc.isRegistered(), false, "it dies");
@@ -162,13 +164,13 @@ test("a terrorbird shoots from 8 tiles away, and under Protect from Missiles com
   const attacks = attacksOf(t, bird), shots = [];
   const real = Projectile.createProjectile;
   t.mock.method(Projectile, "createProjectile", (...args) => { shots.push(args.slice(2)); return real.apply(Projectile, args); });
-  t.mock.method(Math, "random", () => 0.5);
   ticks(12, () => attacks.length === 0);
   assert.deepEqual(attacks, ["shoots"], "found the player at 8 tiles by itself");
   assert.deepEqual(at(bird), [FLOOR.x + 8, FLOOR.y, 1], "from where it stood");
   assert.deepEqual(shots[0], [SHOT, 31, 46 + 80, 24, 34]);
-  ticks(8);
-  assert.ok(attacks.every((style) => style === "shoots"), "unprayed it keeps shooting");
+  ticks(40, () => { player.setHitpoints(99); });
+  assert.ok(attacks.length > 8 && attacks.every((style) => style === "shoots"), "unprayed it keeps shooting");
+  assert.deepEqual(at(bird), [FLOOR.x + 8, FLOOR.y, 1], "from the same tile");
   core.PrayerHandler.activatePrayerPrayerId(player, core.PrayerHandler.PROTECT_FROM_MISSILES);
   const from = attacks.length;
   ticks(30, () => { player.setHitpoints(99); });
@@ -183,6 +185,25 @@ test("a terrorbird shoots from 8 tiles away, and under Protect from Missiles com
   assert.ok(attacks.length > next && attacks.slice(next).every((style) => style === "shoots"), "Protect from Melee: it shoots point blank");
 });
 
+test("a terrorbird the prayer stops comes in for a player 10 tiles from its spawn, and shoots first in its next fight", (t) => {
+  const { player } = join(t, [FLOOR.x, FLOOR.y, FLOOR.z]);
+  const bird = spawn(t, BIRD, FLOOR.x + 10, FLOOR.y);
+  const attacks = attacksOf(t, bird);
+  core.PrayerHandler.activatePrayerPrayerId(player, core.PrayerHandler.PROTECT_FROM_MISSILES);
+  ticks(1);
+  bird.moveTo(new core.Location(FLOOR.x + 6, FLOOR.y, 1));
+  bird.getCombat().attack(player);
+  ticks(30, () => { player.setHitpoints(99); });
+  assert.equal(attacks[0], "shoots");
+  assert.ok(attacks.length > 2 && attacks.slice(1).every((style) => style === "bites"), attacks.join());
+  bird.getCombat().reset();
+  bird.moveTo(new core.Location(FLOOR.x + 6, FLOOR.y, 1));
+  bird.getCombat().attack(player);
+  const next = attacks.length;
+  ticks(8, () => attacks.length === next);
+  assert.equal(attacks[next], "shoots");
+});
+
 test("ear protection halves the shots, and only without it do they get through Protect from Missiles", (t) => {
   const { player } = join(t, [FLOOR.x, FLOOR.y, FLOOR.z]);
   const bird = spawn(t, BIRD, FLOOR.x + 5, FLOOR.y);
@@ -193,7 +214,7 @@ test("ear protection halves the shots, and only without it do they get through P
     if (prayer) core.PrayerHandler.activatePrayerPrayerId(player, core.PrayerHandler.PROTECT_FROM_MISSILES);
     let most = 0;
     for (let i = 0; i < 400; i++) {
-      Warped._test.plans.delete(bird);
+      Warped._test.walkingIn.delete(bird);
       const method = core.CombatFactory.getMethod(bird);
       method.start(bird, player);
       const [hit] = method.hits(bird, player);

@@ -18,8 +18,8 @@ const Equipment = require("./Equipment.Slayer");
 let core = null;
 /** NPC ids of the birds, the quest's and the superior too. */
 let birdIds = new Set();
-/** Bird -> { target, walksIn }: whether its next attack on that target is a bite it walks in for. */
-const plans = new WeakMap();
+/** Bird -> the target whose Protect from Missiles stopped its last shot: it only bites that one until the fight ends. */
+const walkingIn = new WeakMap();
 let MethodClass = null;
 
 function init(pluginApi) {
@@ -31,10 +31,10 @@ function praying(target, prayer) {
   return Boolean(target?.isPlayer?.()) && core.PrayerHandler.isActivated(target, core.PrayerHandler[prayer]);
 }
 
-/** Whether the bird next goes in to bite its target; a new target is shot at first. */
+/** Whether the bird goes in to bite its target; a new target is shot at first. */
 function walksIn(npc) {
-  const plan = plans.get(npc);
-  return Boolean(plan) && plan.walksIn && plan.target === npc.getCombat().getTarget();
+  const target = walkingIn.get(npc);
+  return target != null && target === npc.getCombat().getTarget();
 }
 
 /** A bird in biting reach: shots under Protect from Melee, bites under Protect from Missiles, else mostly bites. */
@@ -71,7 +71,7 @@ function methodClass() {
     constructor(npc) {
       super();
       this.npc = npc ?? null;
-      /** The style of the attack under way; between attacks the bird's plan decides. */
+      /** The style of the attack under way; between attacks walksIn decides. */
       this.style = null;
     }
 
@@ -81,6 +81,15 @@ function methodClass() {
 
     attackDistance() {
       return this.type() === CombatType.MELEE ? 1 : DATA.ranged.range;
+    }
+
+    /** Walking in to bite, it still follows as far from its spawn as it shoots. */
+    aggressionReach() {
+      return DATA.ranged.range;
+    }
+
+    onCombatEnded(npc) {
+      walkingIn.delete(npc);
     }
 
     attackSpeed(npc) {
@@ -102,7 +111,8 @@ function methodClass() {
         Projectile.createProjectile(npc, target, id, delay, landingCycles(npc, target), startHeight, endHeight)
           .withAngle(angle).withProgress(progress).sendProjectile();
       }
-      plans.set(npc, { target, walksIn: praying(target, "PROTECT_FROM_MISSILES") || (!melee && Math.random() < DATA.walkInChance) });
+      if (praying(target, "PROTECT_FROM_MISSILES")) walkingIn.set(npc, target);
+      else walkingIn.delete(npc);
     }
 
     hits(npc, target) {
@@ -135,4 +145,4 @@ function attach(pluginApi) {
   pluginApi.onItemAction(DATA.chime.item, { Ring: ringChime });
 }
 
-module.exports = { init, attach, DATA, _test: { plans, walksIn, landingCycles, methodClass } };
+module.exports = { init, attach, DATA, _test: { walkingIn } };

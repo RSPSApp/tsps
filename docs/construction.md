@@ -156,6 +156,9 @@ and restores input itself.
 Its interfaces are the live ones (rsprox captures; cache enums 1375 and 1377 and their structs
 give each destination's name, runes, Magic level and alternate). The player's slots are varbits
 `poh_nexus_tele_<n>` and `poh_nexus_left_click`; the interfaces work on their `_temp` copies.
+Guests in another player's house see and use the owner's destinations and left-click option
+(Wiki: Player-owned house, Guest access). Diary alternates still use the guest's own rewards.
+Leaving the house restores the visitor's own saved slots.
 
 - **Teleport** goes to the left-click destination (the menu when there is none): the player
   faces the portal and leaves two ticks after arriving, with `poh_nexus_id` set (captures,

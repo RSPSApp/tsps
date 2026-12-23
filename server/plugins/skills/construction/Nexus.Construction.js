@@ -13,7 +13,9 @@ const Scrying = require("./Scrying.Construction");
 // - Destinations are enum 1377 (id -> struct: name 660, runes 664-671 already x1000, Magic level
 //   673, alternate 679, e.g. Varrock -> Grand Exchange 151). A player's slots are varbits
 //   poh_nexus_tele_<n> and poh_nexus_left_click; interfaces work on their _temp copies, with
-//   poh_nexus_id the nexus tier (1 marble, 2 gilded, 3 crystalline).
+//   poh_nexus_id the nexus tier (1 marble, 2 gilded, 3 crystalline). Guests use the house owner's
+//   slots and left-click (Wiki: Player-owned house, Guest access); diary alternates still check
+//   the guest's own rewards.
 // - Teleport Menu opens telenexus_teleport (17) after toplevel_mainmodal_open (2524, -1, -1);
 //   resume_pausebutton on rows1/key_listeners picks
 //   slot sub (0-based), on rows2/extra_key_listeners the alternates Grand Exchange, Seers' Village
@@ -151,16 +153,27 @@ function nexusAt(event) {
   return tier ? { house, furniture, tier } : null;
 }
 
-/** The player's slots and left-click destination; older saves kept destination names on the nexus. */
+/** Whose nexus this player is using: the house owner's while they stand in a house (Wiki: guests use the host's portals). */
+function nexusOwner(player) {
+  return House.houseFor(player)?.owner ?? player;
+}
+
+/** The house owner's slots and left-click destination; older saves kept destination names on the nexus. */
 function stateOf(player, furniture) {
-  let state = player.getAttribute(STATE_ATTRIBUTE);
+  const owner = nexusOwner(player);
+  let state = owner.getAttribute(STATE_ATTRIBUTE);
   if (!state) {
     const names = furniture?.destinations ?? [];
     const slots = names.map(name => [...destinations().values()].find(data => data.spellName === name)?.id).filter(Boolean);
     state = { slots, left: 0 };
-    player.setAttribute(STATE_ATTRIBUTE, state);
+    owner.setAttribute(STATE_ATTRIBUTE, state);
   }
   return state;
+}
+
+/** The slots a player in `house` should see: the owner's, or empty when the owner has none saved. */
+function houseNexusState(house) {
+  return house?.owner?.getAttribute(STATE_ATTRIBUTE) ?? { slots: [], left: 0 };
 }
 
 function sendState(player, slots, left, varbits, leftVarbit) {
@@ -391,6 +404,7 @@ function done(player, session) {
   player.getPacketSender().sendVarbit(NEXUS_ID, 0);
   player.getPacketSender().sendInterfaceRemoval();
   applyLeftClickOp(player);
+  syncHouseNexus(session.house, player);
   open.delete(player);
 }
 
@@ -475,13 +489,14 @@ function warnOfRoomRemoval(removal) {
 }
 
 /** Runes are paid again when a nexus is rebuilt after it or its room was removed (Wiki: Portal Nexus). */
-function forgetDestinations({ player, furniture, room }) {
+function forgetDestinations({ player, house, furniture, room }) {
   const nexus = furniture ? TIERS[furniture.buildableKey]
     : Object.values(room?.furnitureByLocation ?? {}).some(entry => TIERS[entry.buildableKey]);
   if (!nexus || !player.getAttribute(STATE_ATTRIBUTE)) return;
   player.setAttribute(STATE_ATTRIBUTE, { slots: [], left: 0 });
   sendState(player, [], 0, SLOT_VARBITS, LEFT);
   applyLeftClickOp(player);
+  syncHouseNexus(house ?? House.houseFor(player), player);
 }
 
 /**
@@ -495,7 +510,10 @@ function forgetDestinations({ player, furniture, room }) {
 function applyLeftClickOp(player) {
   const house = House.houseFor(player);
   if (!house?.furnitureObjects) return;
-  const left = player.getAttribute(STATE_ATTRIBUTE)?.left ?? 0;
+  const state = houseNexusState(house);
+  // Visitors keep their own saved slots for their house; while they are here they see the owner's.
+  if (house.owner !== player) sendState(player, state.slots ?? [], state.left ?? 0, SLOT_VARBITS, LEFT);
+  const left = state.left ?? 0;
   const name = left ? destinations().get(left)?.name : null;
   for (const object of house.furnitureObjects) {
     const at = object.getLocation();
@@ -504,6 +522,20 @@ function applyLeftClickOp(player) {
     if (name) player.getPacketSender().sendObject(object, { 0: name });
     else player.getPacketSender().sendObject(object, undefined, 0x1e);
   }
+}
+
+/** After the owner saves or clears the nexus, guests already in the house see the new destinations and left-click. */
+function syncHouseNexus(house, except) {
+  if (!house?.getPlayers) return;
+  for (const occupant of house.getPlayers()) {
+    if (occupant !== except) applyLeftClickOp(occupant);
+  }
+}
+
+/** House.leftHouse: the visitor's own nexus slots come back once they leave the host's house. */
+function leftHouse(player) {
+  const state = player.getAttribute(STATE_ATTRIBUTE);
+  sendState(player, state?.slots ?? [], state?.left ?? 0, SLOT_VARBITS, LEFT);
 }
 
 /** The Teleport Menu stops chat input (its key listeners); the configuration doesn't (rsprox captures). */
@@ -559,4 +591,4 @@ function nexusOption(event, action) {
   return false;
 }
 
-Object.assign(module.exports, { attachNexus, nexusOption, applyLeftClickOp, STATE_ATTRIBUTE, REMOVAL_WARNING, ROOM_REMOVAL_WARNING, destinations, available });
+Object.assign(module.exports, { attachNexus, nexusOption, applyLeftClickOp, leftHouse, STATE_ATTRIBUTE, REMOVAL_WARNING, ROOM_REMOVAL_WARNING, destinations, available });

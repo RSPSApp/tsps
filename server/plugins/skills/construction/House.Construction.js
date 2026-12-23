@@ -2398,6 +2398,7 @@ function leftHouse(player, house) {
   Dungeon.leftHouse(player);
   ThroneRoom.leftHouse(player, house);
   Tea.leftWithTea(player);
+  Nexus.leftHouse(player);
 }
 
 // Kourend and Varlamore house locations need a visit first (Estate agent check).

@@ -1,0 +1,10 @@
+{
+  "item": "Skills/Construction",
+  "note": "2026-12-23, branch fix/nexus-visitor-destinations: guests in another player's house now see and use the owner's portal nexus destinations and left-click option. The Teleport Menu reads poh_nexus_tele_<n>_temp (cache script 2681); house loads send the owner's left-click as the nexus loc op. Diary alternates still use the guest's own rewards. Wiki: Player-owned house, Guest access. Verified by server/tests/portal-nexus-scry.test.cjs. No live visitor recording. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/skills/construction/Nexus.Construction.js",
+    "server/plugins/skills/construction/House.Construction.js",
+    "server/tests/portal-nexus-scry.test.cjs",
+    "docs/construction.md"
+  ]
+}

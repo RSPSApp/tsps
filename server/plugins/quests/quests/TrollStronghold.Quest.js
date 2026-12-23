@@ -7,7 +7,8 @@
  * answers, the prison-key drops and the prison break that completes the quest.
  *
  * Stages (varp 317): 10 started, 20 Dad killed, 30 prison door unlocked, 40 both
- * cell keys, 45 Godric and Eadgar freed, 50 complete.
+ * cell keys, 45 Godric and Eadgar freed, 50 complete. The varp itself stays 30 with
+ * the cell keys and is 40 once Godric is freed (questVarpValue).
  *
  * Requires Death Plateau. The rock climbs and stile are the shared Agility
  * shortcuts; the arena gates and the prison door are Doors pass-through gates
@@ -19,9 +20,10 @@
  * A Troll general's drop table carries the prison key; this plugin only says
  * whether the killer may have one. Twig and Berry can be pickpocketed
  * (30 Thieving) through their transcript variants or killed for the keys; the
- * cell doors unlock with Cell key 1 (Godric) and Cell key 2 (Eadgar), swing open
- * for a moment and lock again, so every player frees their own prisoners. The
- * prison's Exit and the Secret Door outside are the back way in and out.
+ * cell doors unlock with Cell key 1 (Godric) and Cell key 2 (Eadgar); the freed
+ * prisoner walks out through his door, which locks again behind him, and is back
+ * in his cell later, so every player frees their own prisoners. The prison's
+ * Exit and the Secret Door outside are the back way in and out.
  */
 const guardPickpocket = require("../data/troll-stronghold-pickpocket.json");
 const guardAttempts = new WeakMap();
@@ -134,12 +136,22 @@ module.exports = function registerTrollStrongholdQuest(api) {
   const COINS_ITEM_ID = ItemIdentifiers.COINS;
 
   // Godric's locked cell door (3767) takes Cell key 1, Eadgar's (3765) Cell
-  // key 2. Unlocking swings the door's nameless open leaf (closed id + 1) into
-  // the cell tile west, and it locks again a moment later.
+  // key 2. As the prisoner reaches the door its nameless open leaf (closed id + 1)
+  // swings into the cell tile west, and it locks again two ticks later.
   const CELL_DOOR_GODRIC_ID = ObjectIdentifiers.CELL_DOOR_5;
   const CELL_DOOR_EADGAR_ID = ObjectIdentifiers.CELL_DOOR_4;
   const CELL_DOOR_OPEN_LEAF_IDS = new Map([[CELL_DOOR_GODRIC_ID, 3768], [CELL_DOOR_EADGAR_ID, 3766]]);
+  const CELL_DOOR_BLOCKER_ID = CacheDefinitions.getLocId("inviswall");
   const CELL_DOOR_OPEN_TICKS = 2;
+  const CELL_DOOR_UNLOCK_SOUND_ID = 1631;
+  // A freed prisoner's walk (docs/quests/troll-stronghold/README.md, Recordings): out through his door,
+  // down the corridor, and gone the tick after the last tile. Eadgar is back 59 ticks after that.
+  const PRISONER_LEAVES_AFTER_TICKS = 2;
+  const PRISONER_CORRIDOR_X = 2835;
+  const PRISONER_CORRIDOR_END_Y = 10062;
+  const PRISONER_LAST_TILE = [2832, 10059];
+  const PRISONER_RETURN_TICKS = 59;
+  const PRISONER_SEARCH_RADIUS = 12;
   const GUARD_THIEVING_LEVEL = guardPickpocket.minimumLevel;
 
   const ARENA_ENTRANCE_IDS = new Set([ObjectIdentifiers.ARENA_ENTRANCE, ObjectIdentifiers.ARENA_ENTRANCE_2]);
@@ -220,6 +232,9 @@ module.exports = function registerTrollStrongholdQuest(api) {
   /** Dads being killed after surrendering ("Prepare to die!"), whose death goes ahead. */
   const dadExecutions = new WeakSet();
 
+  /** Prisoners on their way out or gone. Theirs, not the player's: a logout must not strand them outside. */
+  const releasedPrisoners = new WeakSet();
+
   const held = (player, itemId, amount = 1) =>
     player.getInventory().getAmount(itemId) >= amount;
   const hasBothCellKeys = (player) =>
@@ -234,6 +249,12 @@ module.exports = function registerTrollStrongholdQuest(api) {
 
   function syncFreedHelperState(player) {
     player.getPacketSender().sendVarbit(VARBIT_EADGAR_FREED, eadgarFreed(player) ? 1 : 0);
+  }
+
+  /** Varp 317: still 30 with both cell keys, 40 from the unlocking of Godric's door (all four recordings). */
+  function questVarpValue(stage, player) {
+    if (stage < STAGE_HAS_PRISON_KEY || stage >= STAGE_COMPLETE) return stage;
+    return godricFreed(player) ? STAGE_HAS_CELL_KEYS : STAGE_HAS_PRISON_KEY;
   }
 
   function buildJournal(player, questHandle) {
@@ -332,8 +353,12 @@ module.exports = function registerTrollStrongholdQuest(api) {
   /** After a key/door interaction, stage 45 once both prisoners have been freed. */
   function updateFreedStage(player) {
     syncFreedHelperState(player);
-    if (quest.getStage(player) >= STAGE_GODRIC_FREED) return;
-    if (godricFreed(player) && eadgarFreed(player)) quest.setStage(player, STAGE_GODRIC_FREED);
+    const stage = quest.getStage(player);
+    if (stage < STAGE_GODRIC_FREED && godricFreed(player) && eadgarFreed(player)) {
+      quest.setStage(player, STAGE_GODRIC_FREED); // sends the varp too
+    } else if (godricFreed(player)) {
+      player.getPacketSender().sendConfig(VARP_TROLL_STRONGHOLD, quest.varpValue(stage, player));
+    }
   }
 
   /**
@@ -445,7 +470,6 @@ module.exports = function registerTrollStrongholdQuest(api) {
     const otherKeyId = isGodric ? CELL_KEY_2_ITEM_ID : CELL_KEY_1_ITEM_ID;
     const alreadyFreed = isGodric ? godricFreed(player) : eadgarFreed(player);
     const npcId = isGodric ? GODRIC_NPC_ID : EADGAR_NPC_ID;
-    const prisoner = isGodric ? "Godric" : "Eadgar";
 
     if (alreadyFreed) {
       player.sendMessage("You have no need to do this.");
@@ -459,34 +483,83 @@ module.exports = function registerTrollStrongholdQuest(api) {
     }
     player.getInventory().deleteNumber(keyId, 1);
     player.setAttribute(isGodric ? GODRIC_FREED_ATTRIBUTE : EADGAR_FREED_ATTRIBUTE, true);
-    syncFreedHelperState(player);
-    if (event.object) swingCellDoor(event.object);
-    player.sendMessage(`You unlock the cell and free ${prisoner}.`);
+    player.sendMessage("You unlock the cell door.");
+    Sounds.sendSound(player, new Sound(CELL_DOOR_UNLOCK_SOUND_ID, 1, 0, 0));
     updateFreedStage(player);
+    if (event.object) releasePrisoner(player, npcId, event.object);
     startTranscript(api, player, npcId, PAGE, FREEING_VARIANT);
     return true;
   }
 
+  const prisonerTask = (npc, ticks, action) => TaskManager.submit(new CountdownTask(npc, ticks, action));
+
   /**
-   * Swings a cell door into its cell and locks it again a moment later. The
-   * cell stays locked for everyone else, who free their own prisoners.
+   * The player turns to the unlocked cell's prisoner, wherever he stands in it (all eight unlocks recorded), and he walks
+   * out. One already out for another player stays out, and the player is not turned (no public recording of two players).
    */
+  function releasePrisoner(player, npcId, door) {
+    const at = door.getLocation();
+    const npc = World.getNpcsNear(at, PRISONER_SEARCH_RADIUS, door.getPrivateArea() ?? null)
+      .find((candidate) => candidate.getId() === npcId && inPrisonCells(candidate.getSpawnPosition()));
+    if (!npc || releasedPrisoners.has(npc)) return;
+    releasedPrisoners.add(npc);
+    player.setPositionToFace(npc.getLocation().clone());
+    const radius = npc.getMovementCoordinator().getRadius();
+    prisonerTask(npc, PRISONER_LEAVES_AFTER_TICKS, () => {
+      npc.getMovementCoordinator().setRadius(0); // no wandering, and no walking home, on the way out
+      npc.getMovementQueue().reset();
+      walkOut(npc, door, radius);
+    });
+  }
+
+  /** The next tile of the way out, or null at its end: to the door (diagonally first), the corridor, its end. */
+  function nextTileOut(at, doorway) {
+    const x = at.getX(), y = at.getY();
+    if (x === PRISONER_LAST_TILE[0] && y === PRISONER_LAST_TILE[1]) return null;
+    let target;
+    if (x < doorway.getX() - 1 || (x < doorway.getX() && y !== doorway.getY())) target = [doorway.getX() - 1, doorway.getY()];
+    else if (y <= PRISONER_CORRIDOR_END_Y) target = PRISONER_LAST_TILE;
+    else if (x < PRISONER_CORRIDOR_X) target = [PRISONER_CORRIDOR_X, y];
+    else target = [PRISONER_CORRIDOR_X, PRISONER_CORRIDOR_END_Y];
+    return new Location(x + Math.sign(target[0] - x), y + Math.sign(target[1] - y), at.getZ());
+  }
+
+  function walkOut(npc, door, radius) {
+    const doorway = door.getLocation();
+    const next = nextTileOut(npc.getLocation(), doorway);
+    if (!next) {
+      npc.setVisible(false);
+      prisonerTask(npc, PRISONER_RETURN_TICKS, () => {
+        npc.telejump(npc.getSpawnPosition().clone());
+        npc.getMovementCoordinator().setRadius(radius);
+        npc.setVisible(true);
+        releasedPrisoners.delete(npc);
+      });
+      return;
+    }
+    npc.teleportInView(next);
+    if (next.equals(doorway)) swingCellDoor(door);
+    prisonerTask(npc, 1, () => walkOut(npc, door, radius));
+  }
+
+  /** Swings a cell door into its cell, an invisible wall in the doorway, and locks it again two ticks later. */
   function swingCellDoor(object) {
     const location = object.getLocation();
     const privateArea = object.getPrivateArea() ?? null;
-    const closed = new GameObject(object.getId(), new Location(location.getX(), location.getY(), location.getZ()),
-      object.getType(), object.getFace(), privateArea);
-    const opened = new GameObject(CELL_DOOR_OPEN_LEAF_IDS.get(object.getId()),
-      new Location(location.getX() - 1, location.getY(), location.getZ()), object.getType(), 1, privateArea);
+    const wall = (id, x, face) => new GameObject(id, new Location(x, location.getY(), location.getZ()),
+      object.getType(), face, privateArea);
+    const closed = wall(object.getId(), location.getX(), object.getFace());
+    const blocker = wall(CELL_DOOR_BLOCKER_ID, location.getX(), object.getFace());
+    const opened = wall(CELL_DOOR_OPEN_LEAF_IDS.get(object.getId()), location.getX() - 1, 1);
     ObjectManager.deregister(closed, true);
+    ObjectManager.register(blocker, true);
     ObjectManager.register(opened, true);
     TaskManager.submit(new CountdownTask(`troll-stronghold:cell-door:${location.getX()},${location.getY()}`,
-      CELL_DOOR_OPEN_TICKS, () => relockCellDoor(opened, closed)));
-  }
-
-  function relockCellDoor(opened, closed) {
-    ObjectManager.deregister(opened, true);
-    ObjectManager.register(closed, true);
+      CELL_DOOR_OPEN_TICKS, () => {
+        ObjectManager.deregister(opened, true);
+        ObjectManager.deregister(blocker, true);
+        ObjectManager.register(closed, true);
+      }));
   }
 
   /**
@@ -941,7 +1014,7 @@ module.exports = function registerTrollStrongholdQuest(api) {
     key: "troll_stronghold",
     name: "Troll Stronghold",
     varpId: VARP_TROLL_STRONGHOLD,
-    varpValue: (stage) => stage === STAGE_GODRIC_FREED ? 40 : stage,
+    varpValue: questVarpValue,
     startedValue: STAGE_STARTED,
     completionValue: STAGE_COMPLETE,
     questPoints: 1,

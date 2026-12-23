@@ -60,6 +60,13 @@ captures 3, 738-742 and 1633 (none of those shows Dad's arena).
   back to it during the quest; after the quest it needs no key (capture 740).
 - Fixed: cell doors swing open and lock again per unlock, so every player frees their own
   prisoners; Godric and Eadgar answer Talk-to from their cells (captures 740, 741).
+- Fixed: "You unlock the cell door." with its sound, the player's turn to the prisoner, his thanks and Godric's
+  varp 317 = 40 come together (the varp stays 30 with both keys in hand); the door opens only as the prisoner reaches
+  it, two ticks, and he walks down the corridor and is gone (Godric: ddea51bf t1191, eccb0e89 t1301,
+  13e499ba t8196, 6246aaf5 t22878; Eadgar: t1090, t1196, t8203, t22885). Eadgar is back in his cell 59
+  ticks later (ddea51bf t1181, eccb0e89 t1286); Godric's return is not in a public recording and is
+  given the same time.
+- Open: the thanks' chat head plays animation 589; at those eight ticks live plays 567.
 - Fixed: the prison's Exit and the Secret Door work; the Trollheim advanced rocks (loc 16523)
   follow capture 3 and no longer strand players on the ledge.
 - Open: Berry (sleeping) is aggressive from the generated monster data (the Wiki infobox also

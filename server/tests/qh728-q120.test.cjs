@@ -512,7 +512,8 @@ test('cell doors free each player\'s own prisoners and lock again', () => {
 
   useObject(h, first, 'Cell Door', 'Unlock', O.CELL_DOOR_5, 2832, 10078);
   assert.equal(first.attrs.get('troll-stronghold:godric-freed'), true);
-  assert.deepEqual(h.objectManager.registered.at(-1), { id: 3768, x: 2831, y: 10078, z: 0 }, 'the door swings into the cell');
+  // The door opens for the prisoner when he reaches it (troll-stronghold-cells.test.cjs), not at the unlock.
+  assert.deepEqual(h.objectManager.registered, []);
 
   const again = useObject(h, second, 'Cell Door', 'Unlock', O.CELL_DOOR_5, 2832, 10078);
   assert.equal(again.handled, true);

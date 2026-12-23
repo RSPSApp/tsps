@@ -100,5 +100,5 @@ As Lord Shayzien's last line is continued, stage 17, the rewards and the scroll 
 (the menu is seen in 44d8e050 and 4489e72b; 47cb7ca3 ends with the scroll open).
 
 Live opens its quest rating prompt (983) in the chatbox beside the scroll; ours has none. Two players closed the scroll with its own button and two with
-the rating prompt's; no recording walks away from it, and ours then says nothing. The line's head is 554 on live and his usual one here.
+the rating prompt's; no public recording walks away from it, and ours then says nothing. The line's head is 554 on live and his usual one here.
 Covered by `server/tests/tale-of-the-righteous-scroll.test.cjs`.

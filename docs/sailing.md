@@ -353,7 +353,7 @@ Bounty tasks, Repair kits).
   and aggression are the NPC definitions', with `npc-combat-defs.json` entries giving each no block
   animation, as captured): hit by a player on their boat, or near one when aggressive (krakens and
   every shark but the bull shark, Wiki; ours: 8 tiles), a
-  creature takes the boat as its target, never the player. It comes over the water to its reach of
+  creature takes the boat as its target, never the player aboard. It comes over the water to its reach of
   the hull (ours: birds 4 tiles as the captured osprey, the veiled kraken 6, the rest beside it) and attacks
   every attack speed ticks: its attack animation and sound (osprey 13233/10925, tern 13237/10936,
   rays 10933, frigatebird 10915, mogre 10802, dolphin 10912; sharks silent), then a tick later
@@ -369,6 +369,10 @@ Bounty tasks, Repair kits).
   as all 163 did. It is locked onto the boat's HP-bar NPC, so it follows a sailing boat. The
   recordings are of a sloop; the raft and skiff use the same range. The veiled kraken attacks with
   Crush (Wiki) and is in no recording we found, so it keeps the plain attack and a reach of ours.
+  Someone **ashore** a creature only fights back (Wiki, Bull shark: "they will not attack except in
+  retaliation"), a kraken with its own projectile. For the aggressive kinds that is inferred: in rsprox
+  1203, 3998 and 1211 a player stands ashore 12 and 13 tiles from krakens for some 260 ticks,
+  unattacked, but never nearer. Missing: bull sharks following a player along the shore (Wiki).
 - **The boat's HP.** `boat_hp_npc_tiny/small/medium` stands on the deck (raft and skiff (3,3), sloop
   (3,8), captured for the skiff and sloop) while the player is aboard; hits on the boat show as
   hitsplats on it (the client draws a deck NPC's hitsplats and health bars where its deck is drawn) (12 for the owner's block, as captured) with the boat's health bar (headbar 19,

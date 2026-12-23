@@ -1072,6 +1072,46 @@ test("from a deck: ranged and magic at sea creatures are allowed, melee isn't, n
   }
 });
 
+test("a sea creature attacks a player ashore only in retaliation (Wiki: Bull shark); other NPCs as ever", () => {
+  const { CombatFactory, CanAttackResponse } = require("../dist/game/content/combat/CombatFactory");
+  const player = captain();
+  const other = captain();
+  for (const ashore of [player, other]) Object.assign(ashore, { getArea: () => null, getPrivateArea: () => null });
+  const method = { type: () => CombatType.MAGIC };
+  const near = new Location(3064, 2980, 0);
+  const allowed = (npc, target = player) => CombatFactory.canAttackByPolicy(npc, target, method) === CanAttackResponse.CAN_ATTACK;
+  for (const id of [15206, 15212, 15194, 15198, OSPREY]) {
+    const creature = new NPC(id, near);
+    assert.equal(allowed(creature), false, `npc ${id} leaves them alone`);
+    creature.getCombat().setUnderAttack(player);
+    assert.equal(allowed(creature), true, `npc ${id} fights back`);
+    assert.equal(allowed(creature, other), false, `npc ${id} leaves the next player alone`);
+  }
+  assert.equal(allowed(new NPC(3029, near)), true, "a goblin");
+});
+
+test("a creature fighting a boat doesn't turn on someone ashore who hits it", () => {
+  const player = captain();
+  const { boat } = aboardWithCannon(player);
+  const ashore = captain();
+  const kraken = krakenAt(15206, boat, 8);
+  try {
+    Creatures.engage(kraken, player);
+    kraken.getCombat().setUnderAttack(ashore);
+    const event = { attacker: kraken, target: ashore, allow: null };
+    DeckCombat.canAttack(event);
+    assert.equal(event.allow, false);
+    Creatures.release(kraken);
+    event.allow = null;
+    DeckCombat.canAttack(event);
+    assert.equal(event.allow, null, "left to core once the boat is gone");
+  } finally {
+    Creatures.release(kraken);
+    World.getNpcs().remove(kraken);
+    leave(player);
+  }
+});
+
 test("the first heading after taking the helm sets sail; a heading with the sails lowered only turns (rsprox)", () => {
   const helm = require("../plugins/skills/sailing/Helm.Sailing");
   const player = captain();

@@ -2,7 +2,8 @@
 // - A creature hit by a player on their boat (a cannon, or a bow or spell from the deck), or an
 //   aggressive one (its definition's: krakens and every shark but the bull shark, as the Wiki
 //   says) that a player's boat comes near,
-//   takes the boat as its target. It never fights the player: it attacks the boat.
+//   takes the boat as its target. It never fights the player aboard: it attacks the boat. Someone
+//   ashore it only fights back (DeckCombat.SeaCombat.js).
 // - It comes over the water to its reach of the hull (data/sea-combat.json `reach`), faces the
 //   boat and attacks every attack speed ticks: its attack animation and sound, then a tick later
 //   (rsprox: the osprey's 13233 at 777, the hit on the boat at 778) a hit on the boat: a roll
@@ -143,7 +144,7 @@ function fire(npc, boat, shot) {
   npc.performGraphic(Graphic.atHeight(shot.cast, shot.castHeight ?? 0));
   playSoundAtSea(shot.sound, from.getX(), from.getY(), SHOT_SOUND_RADIUS);
   // Locked onto an actor aboard, it lands where the deck is drawn, however far the boat sails meanwhile.
-  new Projectile(from, middleOf(boat), BoatHp.hpNpcOf(boat) ?? null, shot.projectile, SHOT.start, cycles,
+  new Projectile(from, middleOf(boat), BoatHp.hpNpcOf(boat) ?? null, npc.getCurrentDefinition().getProjectileId(), SHOT.start, cycles,
     SHOT.startHeight, SHOT.endHeight, null)
     .withAngle(SHOT.angle).withProgress(SHOT.progress).sendProjectile();
   return Math.ceil((cycles - SHOT_HIT_LEEWAY) / 30);
@@ -221,6 +222,7 @@ function aggression() {
     for (const npc of owner.getLocalNpcs?.() ?? []) {
       const creature = common.creatureOf(npc);
       if (!creature || fights.has(npc) || npc.getHitpoints() <= 0) continue;
+      if (npc.getCombat?.().getTarget?.()) continue; // busy with someone ashore who attacked it
       if (npc.getCurrentDefinition?.()?.isAggressive?.() !== true) continue;
       if (common.distanceToBoat(npc, boat) <= AGGRESSION_RANGE) engage(npc, owner);
     }

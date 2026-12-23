@@ -1,0 +1,5 @@
+{
+  "item": "Skills/Construction",
+  "note": "2026-12-23, branch feat/poh-throne-challenge-cages: greater magic cage Teleport to... lists portal chamber and portal nexus destinations, including nexus-only landings such as Troll Stronghold and Weiss. Wilderness destinations stay on the list struck through; picking one says \"You can't teleport people to the Wilderness.\" then \"It's not polite.\" and leaves the cage up. Boat destinations stay off the list. Wiki Greater magic cage. rsprox.net 2859 ticks 2380, 2511 and 3045 still only show the April 2025 portal-chamber list; the archive has no capture of the Wilderness refusal. Verified by server/tests/construction-throne-cages.test.cjs and docs/construction.md. Task statuses unchanged.",
+  "implementedIn": ["server/plugins/skills/construction/ThroneRoom.Construction.js", "server/plugins/skills/construction/Nexus.Construction.js", "server/tests/construction-throne-cages.test.cjs"]
+}

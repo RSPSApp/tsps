@@ -6,6 +6,7 @@ module.exports = function registerGardenOfDeathQuest(api) {
   const { Animation, Area, Boundary, CountdownTask, TaskManager, DialogueChainBuilder, ActionDialogue, StatementDialogue, ItemStatementDialogue, ForceMovement, ForceMovementTask, GameObject, ItemIdentifiers, Location, NpcIdentifiers, ObjectIdentifiers, ObjectManager, Skill, Equipment } = api.core;
   const { registerQuest, refreshQuestList, startTranscript, openBook } = require("../QuestRuntime");
   const reading = require("../data/garden-of-death.json");
+  const { afterArrival, isDelayed, ignoreInputWhenDue } = require("../../objects/ArriveDelay");
   const PAGE = "The Garden of Death", TRANSCRIPT_NPC_ID = NpcIdentifiers.KASONDE;
   const INTERFACE_SELECT_SOUND = 2266; // interface_select1
   const VARP_ID = 3713, VARBIT_ID = 14609, FULLY_TRANSLATED_VARBIT = 14675;
@@ -26,6 +27,7 @@ module.exports = function registerGardenOfDeathQuest(api) {
   const TABLE_SEARCH_WIDE = ObjectIdentifiers.STONE_TABLE_21, TABLE_SEARCH_BIG = ObjectIdentifiers.STONE_TABLE_29, TABLE_SEARCH_SMALL = ObjectIdentifiers.STONE_TABLE_34;
   const VINES_TRANSFORM = 46437, MOLCH_HOLE_TRANSFORM = 46434, XERIC_HOLE_TRANSFORM = 46435, MORRA_HOLE_TRANSFORM = 46436;
   const VINES = new Set([VINES_TRANSFORM, ObjectIdentifiers.VINES_23, ObjectIdentifiers.VINES_24, ObjectIdentifiers.VINES_25]); // cache tgod_vines multi-loc
+  const BUSY_VARBIT = 12393; // busy
   const TRANSLATIONS_GROUP = 804, TABLET_GROUP = 748, NOTE_GROUP = 625;
   const WORDS_ATTRIBUTE = "garden-of-death:translations", SEEN_WORDS_ATTRIBUTE = "garden-of-death:seen-words";
   const VERSION_ATTRIBUTE = "garden-of-death:stage-version";
@@ -236,22 +238,43 @@ module.exports = function registerGardenOfDeathQuest(api) {
     ownedScenery.set(player, objects);
   }
 
-  function travel(player, to, animation, after) {
-    if (pending.has(player)) {
+  /**
+   * A hole or rope: after live's arrive delay (none for a player already standing there) `begin`, the animation and the
+   * `busy` varbit, on only for a player who walked up; the move a tick later (rsprox.com 4dfe341f t1602-1605, 55232d01 t602-603).
+   */
+  function travel(player, to, animation, begin) {
+    if (pending.has(player) || isDelayed(api.core, player)) {
       return;
     }
-    const token = {};
-    pending.set(player, token);
-    player.getMovementQueue().reset().setBlockMovement(true);
-    player.performAnimation(new Animation(animation));
-    later(token, 1, () => {
-      if (pending.get(player) !== token) {
+    const walkedUp = player.getMovementQueue().didMovePreviousCycle();
+    afterArrival(api.core, player, () => {
+      if (pending.has(player)) {
         return;
       }
-      pending.delete(player);
-      player.moveTo(new Location(...to, 0));
-      player.getMovementQueue().setBlockMovement(false);
-      after?.();
+      const token = {}, start = player.getLocation().clone();
+      pending.set(player, token);
+      player.getMovementQueue().reset().setBlockMovement(true);
+      begin?.();
+      if (walkedUp) {
+        player.getPacketSender().sendVarbit(BUSY_VARBIT, 1);
+      }
+      player.performAnimation(new Animation(animation));
+      later(token, 1, () => {
+        if (pending.get(player) !== token) {
+          return;
+        }
+        pending.delete(player);
+        if (walkedUp) {
+          player.getPacketSender().sendVarbit(BUSY_VARBIT, 0);
+        }
+        if (player.getHitpoints() <= 0) {
+          return; // the death holds the player still until the respawn
+        }
+        player.getMovementQueue().setBlockMovement(false);
+        if (player.getLocation().equals(start)) {
+          player.moveTo(new Location(...to, 0));
+        }
+      });
     });
   }
 
@@ -268,10 +291,10 @@ module.exports = function registerGardenOfDeathQuest(api) {
           statement(player, "You don't have enough inventory space.");
           return;
         }
-        startTranscript(api, player, TRANSCRIPT_NPC_ID, PAGE, "starting-the-quest-searching-the-tent");
+        afterArrival(api.core, player, () => startTranscript(api, player, TRANSCRIPT_NPC_ID, PAGE, "starting-the-quest-searching-the-tent"));
       }
       else if (!has(player, KASONDES_JOURNAL)) {
-        give(player, KASONDES_JOURNAL, "You search the tent and find a journal. You take it.");
+        afterArrival(api.core, player, () => give(player, KASONDES_JOURNAL, "You search the tent and find a journal. You take it."));
       }
       return;
     }
@@ -287,15 +310,13 @@ module.exports = function registerGardenOfDeathQuest(api) {
         player.sendMessage("You have no reason to go down there.");
         return;
       }
-      if (pending.has(player)) {
-        return;
-      }
-      // Capture 106172 sends both later-ruin stages (e.g. 18 and 20) on the climb animation tick, before the teleport.
-      if (dungeon > 0 && stage < ENTERED_STAGES[dungeon]) {
-        advance(player, ENTERED_STAGES[dungeon] - 2);
-      }
-      advance(player, ENTERED_STAGES[dungeon]);
-      travel(player, DUNGEONS[dungeon].inside, 827);
+      travel(player, DUNGEONS[dungeon].inside, 827, () => {
+        // Capture 106172 sends both later-ruin stages (e.g. 18 and 20) on the climb animation tick, before the teleport.
+        if (dungeon > 0 && stage < ENTERED_STAGES[dungeon]) {
+          advance(player, ENTERED_STAGES[dungeon] - 2);
+        }
+        advance(player, ENTERED_STAGES[dungeon]);
+      });
       return;
     }
     if (VINES.has(objectId) && location?.x === 1375 && location?.y === 10024) {
@@ -327,9 +348,11 @@ module.exports = function registerGardenOfDeathQuest(api) {
       if (stage < ENTERED_STAGES[table]) {
         return;
       }
-      if (give(player, TABLETS[table], "You search the table and find a stone tablet. You take it.")) {
-        advance(player, FOUND_STAGES[table]);
-      }
+      afterArrival(api.core, player, () => {
+        if (give(player, TABLETS[table], "You search the table and find a stone tablet. You take it.")) {
+          advance(player, FOUND_STAGES[table]);
+        }
+      });
       return;
     }
     const key = `${location?.x},${location?.y}`, type = SPOT_TYPE_BY_KEY.get(key);
@@ -769,6 +792,7 @@ module.exports = function registerGardenOfDeathQuest(api) {
   api.onNpcDialogueCondition(condition);
   api.onCustomEvent("npc-dialogue:hook", start);
   api.onCustomEvent("npc-dialogue:action", action);
+  ignoreInputWhenDue(api);
   api.onObjectInteraction(handleObject);
   api.onItemOnObject(handleItemOnObject);
   api.onItemAction(handleItem);

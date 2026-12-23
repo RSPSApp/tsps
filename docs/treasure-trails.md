@@ -28,12 +28,12 @@ player's hand *is* the step. For each step it resolves:
 Only rows with a "Clue scroll (<tier>)" item are clue steps. Quest scrolls such as the treasure
 scroll share the tables.
 
-Easy has 166 steps:
+Easy has 165 steps (166 before rev 242):
 
 | Family | Target | Steps |
 | --- | --- | --- |
 | Cryptic | NPC | 41 |
-| Cryptic | Loc (search/open) | 71 |
+| Cryptic | Loc (search/open) | 70 |
 | Cryptic | Dig | 8 |
 | Emote | Tile, outfit, Uri | 33 |
 | Map | Dig | 7 |
@@ -95,12 +95,15 @@ beginner runtime does. Master has 265 steps, plus Falo's 20 songs:
 - **Hot/cold targets** are reached through Jorral's cryptic, never rolled themselves.
 - **Three-part steps:** the targetless "Combine the torn clue scroll parts." row draws three of the
   other master cryptics.
-- **Not rolled**, by the same rule as content the server lacks (`trails/data/master-parts.json`):
-  - Watson's hot/cold starter: Watson gave out the device only in the Twisted League (Wiki);
-  - Viggora's part: Curse of the Empty Lord isn't on this server;
-  - Piles's part: the Resource Area fee isn't on this server;
-  - Lovada's part: she has no world spawn;
-  - Sherlock tasks without a detector (below).
+- **Not rolled** (`trails/data/master-parts.json`): only Watson's hot/cold starter. Watson gave out the
+  device only in the Twisted League (Wiki). Viggora's part is drawn only for a player who has reached
+  him in Curse of the Empty Lord.
+- **Requirements** (every tier): a step is given whether or not the player meets its requirements, as on
+  live. The Wiki's [Treasure Trails](https://oldschool.runescape.wiki/w/Treasure_Trails?oldid=15438721)
+  page says that a player who fails them will likely have to abandon the trail. Mod Ash has named two
+  exceptions, and neither is here yet: easy's crates in Canifis come only after Priest in Peril
+  ([2024](https://twitter.com/JagexAsh/status/1747242619317477421), "I think"), and medium's Arceuus
+  library emote never comes to Ironmen ([2019](https://twitter.com/JagexAsh/status/1121328142336110592)).
 
 The challenge answers are read from the cache. They agree with the Wiki's challenge-scroll guide
 (the osrsreboxed-db `clue-challenges.json` export) on 89 of 90 questions. The exception is the Old
@@ -221,10 +224,9 @@ assumption.
   - **A wizard that is gone** (logout, death, despawn) is summoned again by the next dig. The
     Wiki notes that hiding and digging again summons another.
   - **Drops:** the fights keep their own Wiki drop tables.
-  - **Data gaps, outside clue code:**
-    - The Saradomin wizard only melees, because the NPC loader picks one combat style.
-    - The Zamorak wizard lacks the Flames of Zamorak graphic.
-    - Their shouts are missing.
+  - **Combat and shouts** (`Wizards.TreasureTrails.js`, which cites the recordings): the Saradomin wizard
+    stabs and casts Saradomin Strike, the Zamorak wizard casts Flames of Zamorak, and wizards and double
+    agents call out as they appear.
 - **Shared challenge scrolls** (elite): elite rows have no challenge scroll of their own. Every
   elite anagram hands over `trail_elite_anagram_challenge`, and Sherlock hands over
   `trail_elite_skill_challenge`. Like every challenge, the scroll is carried beside its clue and
@@ -269,16 +271,14 @@ assumption.
 - **Kill steps** (elite cryptic, Wiki cryptic clues: "pick up the clue or casket that it drops"):
   killing one of the step's NPCs while holding the clue takes the clue and drops the next one, or
   the casket, on the NPC's tile. The drop is the killer's alone and keeps the trail's meta.
-  - A kill step is only rolled if one of its NPCs has a world spawn (`npc-spawns.json`).
-  - That leaves out the pyre-ship barbarian spirit (Barbarian Firemaking isn't implemented), the
-    shellbane gryphon (spawned only inside Troubled Tortugans), and the clue's Frost Nagua. The clue
-    names 13788, but the world's Frost Nagua are 13787.
-  - These steps return once the content does.
+  - A kill step is only rolled if one of its NPCs has a world spawn (`npc-spawns.json`) or is spawned by
+    its own content: the pyre-ship barbarian spirit, the shellbane gryphon and the clue's Frost Nagua
+    (13788). All 14 are rolled.
 - **Guards** (elite coordinates, Wiki "Armadylean guard", "Bandosian guard"): the hard fight code
   as it is. The dig summons the step's guard, who must die before the dig gives the clue.
-  - Data gap, outside clue code: melee hits flying monsters here. That includes the Armadylean
-    guard (the Wiki allows only ranged, magic or a halberd) and the aviansies of a kill step ("fly
-    high where a sword cannot help you"). This belongs to NPC combat definitions.
+  - Gap, outside clue code: melee hits the Armadylean guard here, where the Wiki allows only ranged, magic
+    or a halberd. In the God Wars Dungeon, Armadyl's followers, a kill step's aviansies included, can
+    already be meleed only with a halberd or salamander (`Combat.GodWars.js`).
 - **Master boxes** (`Puzzle.TreasureTrails.js`, `Light.TreasureTrails.js`):
   - **Which box:** each master anagram NPC hands over a puzzle box or a light box (the cache's
     `puzzle_or_light`); the Wiki doesn't say how one is chosen, so it is even.
@@ -423,16 +423,14 @@ assumption.
     is done he says "Come back to me when you've completed your challenge." (rsprox 1034 ticks
     1404-1901, 1035 ticks 363-381 and 486-554). Ours: a talk before continuing past his first line
     repeats that line (no public recording shows this).
-  - **Supported tasks:** 19 of the 27 are detected by the same JSON. The data gains several worn
-    slots (prospector, angler, lumberjack, graceful by name for its recolours) and areas (the Slayer
-    Tower demons, the Ardougne market).
+  - **Supported tasks:** all 26 are detected by the same JSON; the cache's 27th row is the three-part
+    step. The data gains several worn slots (prospector, angler, lumberjack, graceful by name for its
+    recolours) and areas (the Slayer Tower demons, the Ardougne market).
   - **New generic emits:**
     - `spirit-trees:travelled { planted }`;
     - `godwars:kill { godItems }`;
     - `crafting:made` at a furnace;
     - `thieving:success` with the stall or pickpocket target.
-  - **Not assigned:** the Barrows teleport tablet, ranging mix, fiyr remains, sacred eel, light orb,
-    reanimated abyssal, fiyr shade and the torn-scroll combine have no content or no check here.
 - **Music:** from Cecilia's Wiki transcript, the player selects the requested track, then speaks to
   her.
   - "Select the song I asked you to play, and speak to me again."
@@ -555,10 +553,9 @@ page has the rules:
   slots; 29045: 4 items, 5 slots; 29050: 2 items, 1 slot), so the clue data may be missing or
   adding an item there. The board fills only the unit's own range, so they still chart as filled.
 
-Not yet implemented:
-- the "STASH units take equipped items" setting;
-- cosmetic variants, such as (g) or (or) items;
-- the S.T.A.S.H chart (Watson's noticeboard is done, above).
+- **"STASH units take equipped items"** (All Settings, varbit 17938): with it on, what the inventory lacks
+  is taken from the worn equipment.
+- **Cosmetic variants**, such as (g) or (or) items, count where the cache lists them for the step.
 
 ## Reward caskets
 
@@ -649,7 +646,7 @@ PR #890 review verification independently decoded RSProx recordings
 
 - `tests/treasure-trails-easy.test.cjs` runs on the real cache and checks:
   - the object-hook contract;
-  - all 166 steps resolving to distinct items and targets;
+  - all 165 steps resolving to distinct items and targets;
   - trail start and lengths;
   - every NPC, search, dig, map, emote and music step solved from the right place and refused from
     the wrong one;
@@ -751,7 +748,7 @@ PR #890 review verification independently decoded RSProx recordings
 - `tests/treasure-trails-outfits-native.test.cjs` performs the two emotes that accept several outfits in each of them,
   and in a mix, and stores each in its STASH unit.
 - `tests/treasure-trails-elite.test.cjs` covers all 124 elite steps. It checks:
-  - the skipped rows (three kill steps, four Sherlock tasks);
+  - every step being rolled and every Sherlock task having a detector;
   - all 12 anagram challenges on the shared scroll;
   - every supported Sherlock task (hand-over, task text, refusal before done, the wrong action not
     counting, the right one counting, then the next clue);
@@ -771,7 +768,7 @@ PR #890 review verification independently decoded RSProx recordings
   - Sherlock's hand-over and his "bring it to me" line before the task, on several Sherlock steps.
 - The six elite maps were matched in captures against the Wiki's images.
 - `tests/treasure-trails-master.test.cjs` covers every master row. It checks:
-  - the one-item meta trail (6-8 steps) and exactly the rows not rolled yet;
+  - the one-item meta trail (6-8 steps) and exactly the rows that are never rolled;
   - both box kinds, each master image's 24 pieces and its own box;
   - light boxes over 200 seeded boards: dealt by 100 presses, always solvable by an even number,
     never dealt solved, a saved box kept as it is, presses toggling their masks, varp

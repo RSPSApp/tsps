@@ -213,7 +213,7 @@ test("the scene plays on the recording's ticks, from the click to the real cave"
 
   const ready = f.end;
   assert.equal(heard(f)[0] - ready, 2, "Warriors, advance!");
-  assert.equal(f.wire, 300);
+  assert.equal(f.wire, undefined, "no new value before the charge");
   read(f);
 
   const advance = f.end;

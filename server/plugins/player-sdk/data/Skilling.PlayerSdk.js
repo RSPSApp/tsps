@@ -76,7 +76,7 @@ class QueriesDataSkilling {
 
   /**
    * A monster's wiki facts, as a player looks them up before going near it (static: monsters-complete.json). `query.npc` (an NPC id or
-   * name): `[{ id, name, combatLevel, aggressive, poisonous, maxHit, attackSpeed, members, hitpoints, attackTypes, levels,
+   * name): `[{ id, name, combatLevel, aggressive, poisonous, maxHit, attackSpeed, members, size, hitpoints, attackTypes, levels,
    * bonuses, elementalWeakness }]`; a name covers every level of it (each Giant rat), by id one entry. Empty for an unknown monster or no
    * query. The last five are its page's stat block: `levels` (attack, strength, defence, magic, ranged), `bonuses` (attack, strength, magic,
    * magicDamage, ranged, rangedStrength and `defence`: stab, slash, crush, magic, light, standard, heavy) and `elementalWeakness`

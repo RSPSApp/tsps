@@ -203,11 +203,11 @@ test("monsters: a monster's wiki facts (combat level, aggressive, poisonous), by
     nobody: sdk.data.db.monsters({ npc: "No such monster" }),
     none: sdk.data.db.monsters(),
   }), { maxTicks: 5 });
-  const { hitpoints, attackTypes, levels, bonuses, elementalWeakness, ...facts } = result.rat[0];
+  const { size, hitpoints, attackTypes, levels, bonuses, elementalWeakness, ...facts } = result.rat[0];
   assert.deepEqual([result.rat.length, facts], [1, { id: 2510, name: "Giant rat", combatLevel: 26, aggressive: true, poisonous: false, maxHit: 3, attackSpeed: 4, members: false }]);
   // The stat block of its wiki page, enough to compare weapons and styles against it.
   const dump = require("../data/definitions/monsters-complete.json")["2510"];
-  assert.deepEqual([hitpoints, attackTypes], [dump.hitpoints, dump.attack_type]);
+  assert.deepEqual([size, hitpoints, attackTypes], [dump.size, dump.hitpoints, dump.attack_type]);
   assert.deepEqual(levels, { attack: dump.attack_level, strength: dump.strength_level, defence: dump.defence_level, magic: dump.magic_level, ranged: dump.ranged_level });
   assert.deepEqual(bonuses, {
     attack: dump.attack_bonus, strength: dump.strength_bonus, magic: dump.attack_magic, magicDamage: dump.magic_bonus, ranged: dump.attack_ranged, rangedStrength: dump.ranged_bonus,

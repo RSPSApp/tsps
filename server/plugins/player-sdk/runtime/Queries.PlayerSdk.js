@@ -257,7 +257,7 @@ function monsterCatalogue() {
     const dump = JSON.parse(require("node:fs").readFileSync(path.join(DEFINITIONS, "monsters-complete.json"), "utf8"));
     monsterList = Object.values(dump).filter((m) => m && Number.isInteger(m.id) && m.name).map((m) => Object.freeze({
       id: m.id, name: m.name, combatLevel: m.combat_level ?? null, aggressive: m.aggressive === true, poisonous: m.poisonous === true,
-      maxHit: m.max_hit ?? null, attackSpeed: m.attack_speed ?? null, members: m.members === true,
+      maxHit: m.max_hit ?? null, attackSpeed: m.attack_speed ?? null, members: m.members === true, size: m.size ?? null,
       hitpoints: m.hitpoints ?? null, attackTypes: Object.freeze([...(m.attack_type ?? [])]),
       levels: Object.freeze({ attack: m.attack_level ?? null, strength: m.strength_level ?? null, defence: m.defence_level ?? null, magic: m.magic_level ?? null, ranged: m.ranged_level ?? null }),
       bonuses: Object.freeze({

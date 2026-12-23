@@ -203,7 +203,7 @@ function player() {
     getSkillManager: () => ({ addExperiences: (skill, amount) => xp.push([skill.getIndex(), amount]),
       getCombatLevel: () => 3, getCurrentLevel: () => 99, getMaxLevel: skill => p.levels[skill.getIndex()] ?? 99 }),
     getLocation: () => p.loc, moveTo: loc => { p.loc = loc; }, getUsername: () => 'Q055', getDisplayName: () => 'Q055',
-    getMovementQueue: () => ({ setBlockMovement(blocked) { p.blocked = blocked; return this; }, reset() { return this; }, didMovePreviousCycle: () => false }),
+    getMovementQueue: () => ({ setBlockMovement(blocked) { p.blocked = blocked; return this; }, reset() { return this; }, didMovePreviousCycle: () => false, isMovementBlocked: () => p.blocked === true }),
     getHitpoints: () => 99, isDyingReturn: () => false, performAnimation: noop, getPrivateArea: () => null,
     sendMessage: text => p.messages.push(text), isRegistered: () => true, isPlayerBot: () => false,
     // QuestScenes (the arrest scene): area, cutscene and side-tab hooks.
@@ -242,7 +242,7 @@ function startQuest(h, p) {
   h.finish(p);
   assert.equal(h.quest.getStage(p), 2);
   assert.equal(p.varps.get(223), 2);
-  h.object(p, O.CAVE_ENTRANCE_14, 'Enter');
+  h.object(p, O.CAVE_ENTRANCE_14, 'Enter'); h.tick(1);
   assert.equal(p.loc.getX(), 2570);
   h.talk(p, N.CLIVET);
 }
@@ -301,7 +301,7 @@ test('Hazeel side: poison, mark, raft, crate key, hidden wall, ladder, scroll ch
 
   h.object(p, O.RAFT, 'Board');
   h.tick(3);
-  assert.equal(p.loc.getX(), 2568);
+  assert.equal(p.loc.getX(), 2567);
 
   p.freeSlots = 0;
   h.object(p, O.CRATE_21, 'Search');
@@ -414,11 +414,11 @@ test('Hazeel valves prompt both directions, keep state on Do nothing, and drive 
   p.messages = [];
   h.object(p, O.RAFT, 'Board', { x: 2606, y: 9693, z: 0 });
   h.tick(4);
-  assert.deepEqual([p.loc.getX(), p.loc.getY()], [2568, 9681]);
+  assert.deepEqual([p.loc.getX(), p.loc.getY()], [2567, 9680]);
   assert.equal(box(p), 'The raft flows back to the cave entrance.');
   assert.deepEqual(p.messages, [], 'the raft lines are boxes, not chat');
 
-  for (const [x, y] of [[2578, 9687], [2593, 9694], [2616, 9725], [2600, 9711], [2606, 9692], [2568, 9681]]) {
+  for (const [x, y] of [[2578, 9687], [2593, 9694], [2616, 9725], [2600, 9711], [2606, 9692], [2567, 9680]]) {
     assert.equal(RegionManager.blocked(new core.Location(x, y, 0), null), false, `raft landing ${x},${y} is walkable`);
   }
 });
@@ -750,7 +750,7 @@ test('cave and sewer stairs pair real cache footprints with reachable standable 
   }
   p.loc = new core.Location(2587, 3237, 0);
   verifyReach(O.CAVE_ENTRANCE_14, 2585, 3233, 2587, 3237);
-  h.object(p, O.CAVE_ENTRANCE_14, 'Enter', { x: 2585, y: 3233, z: 0 });
+  h.object(p, O.CAVE_ENTRANCE_14, 'Enter', { x: 2585, y: 3233, z: 0 }); h.tick(1);
   assert.deepEqual([p.loc.getX(), p.loc.getY(), p.loc.getZ()], [2570, 9682, 0]);
   assert.equal(RegionManager.getClipping(2570, 9682, 0, null), 0);
   verifyReach(O.STAIRS_14, 2570, 9683, 2570, 9682);

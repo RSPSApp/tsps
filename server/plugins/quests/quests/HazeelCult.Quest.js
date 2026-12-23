@@ -86,7 +86,7 @@ module.exports = function registerHazeelCultQuest(api) {
   const HIDDEN_LADDER_TOP_TILE = { x: 2573, y: 3271, z: 2 };
   const HIDEOUT_TILE = { x: 2606, y: 9692, z: 0 };
   const CAVE_RAFT_TILE = { x: 2567, y: 9679, z: 0 };
-  const RAFT_RETURN_TILE = { x: 2568, y: 9681, z: 0 };
+  const RAFT_RETURN_TILE = { x: 2567, y: 9680, z: 0 }; // rsprox.com d4cf049a51874054b417a1a712bddfcc [2172]
   // Island landings from the original Hazeel Cult flow. The current transcript
   // labels three correct valves "fourth" and four correct "third", so counts 3
   // and 4 use those islands rather than the earlier 2004 third/fourth order.
@@ -107,14 +107,20 @@ module.exports = function registerHazeelCultQuest(api) {
   const MANSION_FROM_BASEMENT = { x: 2570, y: 3268, z: 0 };
 
   // Both staircase objects sit in collision, so neither is reached by a plain
-  // click. The up route walks to the walkable tile south of the ground-floor base
-  // (2568,3271) and climbs to the first-floor landing (2568,3267): captures 106134
+  // click. The up route walks to the walkable tiles by the ground-floor base
+  // (y 3271) and climbs to the first-floor landing (y 3267): captures 106134
   // tick [18076] and 106251 tick [4278] both land there, two ticks after the click.
-  // Climbing down mirrors it.
-  const STAIRS_UP_FROM = { x: 2568, y: 3271, z: 0 };
-  const STAIRS_UP_TO = { x: 2568, y: 3267, z: 1 };
-  const STAIRS_DOWN_FROM = { x: 2568, y: 3267, z: 1 };
-  const STAIRS_DOWN_TO = { x: 2568, y: 3271, z: 0 };
+  // It is two tiles wide and the player keeps their column: 2568 in five public
+  // recordings, 2569 in d4cf049a51874054b417a1a712bddfcc [2301-2302]. Climbing down mirrors it.
+  const STAIRS_WEST_COLUMN = 2568;
+  const STAIRS_EAST_COLUMN = 2569;
+  const STAIRS_BASE = { y: 3271, z: 0 };
+  const STAIRS_TOP = { y: 3267, z: 1 };
+  const stairsColumn = (player) => player.getLocation().getX() >= STAIRS_EAST_COLUMN ? STAIRS_EAST_COLUMN : STAIRS_WEST_COLUMN;
+  const CAVE_ENTER = new Animation(2796);
+  const CAVE_ENTER_SOUND = 2454;
+  const CAVE_ENTER_SOUND_LOOPS = 2;
+  const CAVE_ENTER_SOUND_DELAY = 4;
 
   // The placed old ids resolve to Fight Arena actors (1198/1203/1204/1206).
   // Current HC transform parents 11972/11974/11976 are not placed in npc-spawns.json.
@@ -918,19 +924,9 @@ module.exports = function registerHazeelCultQuest(api) {
     const hazeelHiddenRoom = side(player) === SIDE_HAZEEL
       && quest.getStage(player) >= STAGE_FINISHED_SIDE_TASK;
     if (event.objectId === CAVE_ENTRANCE_ID && option.includes("enter")) {
-      player.moveTo(new Location(SEWER_LANDING.x, SEWER_LANDING.y, SEWER_LANDING.z));
+      ArriveDelay.afterArrival(api.core, player, () => enterCave(player));
     } else if (event.objectId === SEWER_STAIRS_ID && option.includes("climb-up")) {
       player.moveTo(new Location(SEWER_STAIRS_SURFACE.x, SEWER_STAIRS_SURFACE.y, SEWER_STAIRS_SURFACE.z));
-    } else if (event.objectId === MANSION_BASEMENT_LADDER_ID && option.includes("climb-down")) {
-      player.moveTo(new Location(MANSION_BASEMENT.x, MANSION_BASEMENT.y, MANSION_BASEMENT.z));
-      player.sendMessage("You climb down into the mansion basement.");
-    } else if (event.objectId === BASEMENT_LADDER_ID && option.includes("climb-up")) {
-      player.moveTo(new Location(MANSION_FROM_BASEMENT.x, MANSION_FROM_BASEMENT.y, MANSION_FROM_BASEMENT.z));
-      player.sendMessage("You climb up into the mansion.");
-    } else if (event.objectId === MANSION_STAIRS_UP_ID && option.includes("climb-up")) {
-      player.moveTo(new Location(STAIRS_UP_TO.x, STAIRS_UP_TO.y, STAIRS_UP_TO.z));
-    } else if (event.objectId === MANSION_STAIRS_DOWN_ID && option.includes("climb-down")) {
-      player.moveTo(new Location(STAIRS_DOWN_TO.x, STAIRS_DOWN_TO.y, STAIRS_DOWN_TO.z));
     } else if (event.objectId === HIDDEN_LADDER_UP_ID && option.includes("climb-up")
       && atHiddenLadderBottom && hazeelHiddenRoom) {
       player.moveTo(new Location(HIDDEN_LADDER_TOP_TILE.x, HIDDEN_LADDER_TOP_TILE.y, HIDDEN_LADDER_TOP_TILE.z));
@@ -946,6 +942,32 @@ module.exports = function registerHazeelCultQuest(api) {
   }
 
   /**
+   * Crawling in (rsprox.com 27244c3571ca431f87a34e7dd54baf61 [5646-5647] and five more): the crouch and its sound, and in the
+   * sewer a tick later. The controls come back however that tick goes.
+   */
+  function enterCave(player) {
+    const movement = player.getMovementQueue();
+    if (movement.isMovementBlocked()) return;
+    const start = player.getLocation().clone();
+    movement.setBlockMovement(true).reset();
+    player.performAnimation(CAVE_ENTER);
+    player.getPacketSender().sendSoundEffect(CAVE_ENTER_SOUND, CAVE_ENTER_SOUND_LOOPS, CAVE_ENTER_SOUND_DELAY);
+    TaskManager.submit(new (class extends api.core.Task {
+      constructor() { super(1, player, false); }
+      execute() {
+        if (player.isRegistered() && player.getHitpoints() > 0 && player.getLocation().equals(start)) {
+          player.moveTo(new Location(SEWER_LANDING.x, SEWER_LANDING.y, SEWER_LANDING.z));
+        }
+        this.stop();
+      }
+      stop() {
+        movement.setBlockMovement(false);
+        super.stop();
+      }
+    })());
+  }
+
+  /**
    * The staircase tiles are blocked from every side (accessMask 27/30), so a plain
    * object click cannot route to them. Route to a walkable neighbour first; the
    * interaction then fires there and the ladders:climb claim below moves the player.
@@ -955,9 +977,9 @@ module.exports = function registerHazeelCultQuest(api) {
     if (northOwnsStairs(event.player)) return;
     const location = event.player.getLocation();
     if (event.objectId === MANSION_STAIRS_UP_ID && location.getZ() === 0) {
-      event.destination = { ...STAIRS_UP_FROM };
+      event.destination = { x: stairsColumn(event.player), ...STAIRS_BASE };
     } else if (event.objectId === MANSION_STAIRS_DOWN_ID && location.getZ() === 1) {
-      event.destination = { ...STAIRS_DOWN_FROM };
+      event.destination = { x: stairsColumn(event.player), ...STAIRS_TOP };
     }
   }
 
@@ -973,10 +995,10 @@ module.exports = function registerHazeelCultQuest(api) {
     if (request.handled || northOwnsStairs(request.player)) return;
     const location = request.player.getLocation();
     if (request.objectId === MANSION_STAIRS_UP_ID && location.getZ() === 0) {
-      request.player.moveTo(new Location(STAIRS_UP_TO.x, STAIRS_UP_TO.y, STAIRS_UP_TO.z));
+      request.player.moveTo(new Location(stairsColumn(request.player), STAIRS_TOP.y, STAIRS_TOP.z));
       request.handled = true;
     } else if (request.objectId === MANSION_STAIRS_DOWN_ID && location.getZ() === 1) {
-      request.player.moveTo(new Location(STAIRS_DOWN_TO.x, STAIRS_DOWN_TO.y, STAIRS_DOWN_TO.z));
+      request.player.moveTo(new Location(stairsColumn(request.player), STAIRS_BASE.y, STAIRS_BASE.z));
       request.handled = true;
     }
   }
@@ -985,7 +1007,8 @@ module.exports = function registerHazeelCultQuest(api) {
    * The basement ladder is also a blocked-click loc. Capture 1694 tick [6698]
    * shows a plain Climb-down from (2569,3271) through (2570,3268) to the
    * basement; Ladders would otherwise guess a surface landing and preempt
-   * handleTravel. Claim only the two mansion tiles.
+   * handleTravel. Claim only the two mansion tiles; the climb itself is the shared
+   * one (sequences 827 and 828, d4cf049a51874054b417a1a712bddfcc [1770-1771, 1793-1794]).
    */
   function claimMansionBasementLadder(request) {
     if (request.handled) return;
@@ -994,11 +1017,11 @@ module.exports = function registerHazeelCultQuest(api) {
     if (!player || !location) return;
     if (objectId === MANSION_BASEMENT_LADDER_ID
       && location.getX() === 2570 && location.getY() === 3267 && location.getZ() === 0) {
-      player.moveTo(new Location(MANSION_BASEMENT.x, MANSION_BASEMENT.y, MANSION_BASEMENT.z));
+      api.emitCustomEvent("ladders:climbDown", { player, destination: new Location(MANSION_BASEMENT.x, MANSION_BASEMENT.y, MANSION_BASEMENT.z) });
       request.handled = true;
     } else if (objectId === BASEMENT_LADDER_ID
       && location.getX() === 2544 && location.getY() === 9694 && location.getZ() === 0) {
-      player.moveTo(new Location(MANSION_FROM_BASEMENT.x, MANSION_FROM_BASEMENT.y, MANSION_FROM_BASEMENT.z));
+      api.emitCustomEvent("ladders:climbUp", { player, destination: new Location(MANSION_FROM_BASEMENT.x, MANSION_FROM_BASEMENT.y, MANSION_FROM_BASEMENT.z) });
       request.handled = true;
     }
   }
@@ -1075,6 +1098,7 @@ module.exports = function registerHazeelCultQuest(api) {
       () => {
         const value = attr(player, VALVES_ATTR);
         setAttr(player, VALVES_ATTR, right ? value & ~(1 << index) : value | (1 << index));
+        player.getPacketSender().sendSoundEffect(RAFT_SOUND, 1, 0);
         raftBox(player, `You turn the valve to the ${turn}. Beneath your feet you hear the sudden sound of rushing water.`);
       },
       "Do nothing.",
@@ -1132,13 +1156,12 @@ module.exports = function registerHazeelCultQuest(api) {
           if (landed) raftBox(player, text);
           else player.getPacketSender().sendInterfaceRemoval();
         }
-        if (ticks >= RAFT_CLOSE_OVERLAY_TICKS) {
-          player.getPacketSender().closeSubInterface(OVERLAY_ATMOSPHERE_UID);
-          this.stop();
-        }
+        if (ticks >= RAFT_CLOSE_OVERLAY_TICKS) this.stop();
       }
+      /** The ride's end, and any cancelled ride's: the player can move and see again. */
       stop() {
         movement.setBlockMovement(false);
+        if (player.isRegistered()) player.getPacketSender().closeSubInterface(OVERLAY_ATMOSPHERE_UID);
         super.stop();
       }
     })());

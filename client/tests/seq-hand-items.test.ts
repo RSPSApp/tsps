@@ -39,6 +39,21 @@ assert.strictEqual(withActionSeqHandItems(armed, handOverrides, 749, 0, true), a
 const transformed = new PlayerAppearance(0, [0, 0, 0, 0, 0], [0, 1, 2, 3, 4, 5, 6], undefined, undefined, 172);
 assert.strictEqual(withSeqHandItems(transformed, { leftHandItem: -1, rightHandItem: 815 }), transformed);
 
+// Clan motif retextures stay on items the sequence does not replace.
+const motifEquip = new Array(14).fill(-1);
+motifEquip[EquipmentSlot.CAPE] = 25712;
+motifEquip[EquipmentSlot.WEAPON] = 25721;
+const motif = new PlayerAppearance(0, [0, 0, 0, 0, 0], [0, 1, 2, 3, 4, 5, 6], motifEquip);
+motif.colorTextureOverrides[EquipmentSlot.CAPE] = { colors: null, textures: [66, 88] };
+motif.colorTextureOverrides[EquipmentSlot.WEAPON] = { colors: null, textures: [66, 65] };
+const fishing = withSeqHandItems(motif, { leftHandItem: -1, rightHandItem: 303 + 512 });
+assert.deepEqual(fishing.colorTextureOverrides[EquipmentSlot.CAPE]?.textures, [66, 88], "the cloak keeps its motif");
+assert.equal(fishing.colorTextureOverrides[EquipmentSlot.WEAPON], undefined, "a held tool does not take the vexillum textures");
+assert.deepEqual(motif.colorTextureOverrides[EquipmentSlot.WEAPON]?.textures, [66, 65], "the player's own appearance is untouched");
+const emptied = withSeqHandItems(motif, { leftHandItem: 0, rightHandItem: 0 });
+assert.equal(emptied.colorTextureOverrides[EquipmentSlot.WEAPON], undefined, "an emptied weapon slot drops the vexillum textures");
+assert.deepEqual(emptied.colorTextureOverrides[EquipmentSlot.CAPE]?.textures, [66, 88]);
+
 // Authored combat movements borrow a pose, while keeping each custom item's worn model.
 // The sequence still hides the other hand and can supply tools for unrelated actions.
 for (const [id, animation] of [[60050, 9171], [60051, 7644]]) {

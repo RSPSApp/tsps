@@ -372,6 +372,13 @@ export function createWidgetsOverlay(host: WidgetsOverlayHost): WidgetsOverlay {
                                                     kits,
                                                     equip,
                                                 );
+                                                if (keepEquipment && Array.isArray(appearanceSrc.colorTextureOverrides)) {
+                                                    appearanceSrc.colorTextureOverrides.forEach(
+                                                        (override: { colors: number[] | null; textures: number[] | null } | undefined, slot: number) => {
+                                                            if (override) pa.colorTextureOverrides[slot] = override;
+                                                        },
+                                                    );
+                                                }
 
                                                 // contentType=328 uses KeyHandler.localPlayer.getModel().
                                                 // Our ECS base-model pipeline applies additional alignment (to NPC "man")

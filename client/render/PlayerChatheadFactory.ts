@@ -11,7 +11,6 @@ import { Model } from "../rs/model/Model";
 import { ModelData } from "../rs/model/ModelData";
 import type { ModelLoader } from "../rs/model/ModelLoader";
 import type { TextureLoader } from "../rs/texture/TextureLoader";
-import { clanMotifRevision, clanMotifTextures } from "../common/social/ClanMotif";
 
 // PlayerComposition palette values originate from signed Java shorts, while
 // ModelData stores face colours as unsigned 16-bit HSL values.
@@ -38,7 +37,7 @@ export class PlayerChatheadFactory {
             return undefined;
         }
         const keyBase = appearance.getCacheKey?.() ?? JSON.stringify(appearance);
-        const key = `${keyBase}|${PlayerChatheadFactory.CACHE_VERSION}|m${clanMotifRevision()}`;
+        const key = `${keyBase}|${PlayerChatheadFactory.CACHE_VERSION}`;
         const cached = this.cache.get(key);
         if (cached) return cached;
 
@@ -106,9 +105,8 @@ export class PlayerChatheadFactory {
                     }
                 }
                 if (item?.retextureFrom) {
-                    const motif = clanMotifTextures(item.id ?? item._id ?? -1);
                     for (let r = 0; r < item.retextureFrom.length; r++) {
-                        md.retexture(item.retextureFrom[r], motif?.[r] ?? item.retextureTo?.[r]);
+                        md.retexture(item.retextureFrom[r], item.retextureTo?.[r]);
                     }
                 }
                 parts.push(md);

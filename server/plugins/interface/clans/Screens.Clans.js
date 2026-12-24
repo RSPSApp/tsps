@@ -239,15 +239,15 @@ function motifTextures(clan) {
   ];
 }
 
-/** Worn cloak and vexillum retextures for this player's clan, or none. */
+/** Shown cloak and vexillum retextures for this player's clan, or none. */
 function appearanceCustomisations(player) {
   const clan = Core.clanOf(player);
   if (!clan) return [];
-  const worn = player.getEquipment?.()?.getItems?.() ?? [];
+  const shown = player.getAppearanceEquipmentIds?.() ?? [];
   const textures = motifTextures(clan).map((texture, index) => [index, texture]);
   const customisations = [];
-  if (isCloak(worn[CAPE_WEARPOS]?.getId?.())) customisations.push({ wearpos: CAPE_WEARPOS, textures });
-  if (isVexillum(worn[WEAPON_WEARPOS]?.getId?.())) customisations.push({ wearpos: WEAPON_WEARPOS, textures });
+  if (isCloak(shown[CAPE_WEARPOS])) customisations.push({ wearpos: CAPE_WEARPOS, textures });
+  if (isVexillum(shown[WEAPON_WEARPOS])) customisations.push({ wearpos: WEAPON_WEARPOS, textures });
   return customisations;
 }
 

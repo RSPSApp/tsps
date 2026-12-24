@@ -366,6 +366,37 @@ test("Theatre of Blood: the return's fade is drawn on the panel, once", async (t
   assert.equal(told(back), 1);
 });
 
+const JAILED_LINE = "If your party survives the wave, you will respawn.";
+const REJOINED_LINE = "You have rejoined your party.";
+/** The text of the last fade drawn on the Theatre's panel. */
+const fadeText = (client) => drawn(client, TheatreShared.SCRIPT.FADE).at(-1).at(-1);
+
+test("Theatre of Blood: a member back in the jail reads that they respawn if the party survives, and back with the party that they rejoined it", async (t) => {
+  const { raid, party } = await theatre(t, 3);
+  const { fight, dead } = RAIDS[0];
+  fight(raid, party);
+  party[1].player.setHitpoints(0);
+  until(() => dead(raid, party[1]));
+  assert.equal(fadeText(party[1]), JAILED_LINE, "at the death");
+  // The one who died and logs out, the one who logs out in the fight, and on a phone, without the welcome screen.
+  for (const [index, options] of [[1, {}], [2, {}], [2, { phone: true }]]) {
+    party[index] = await relog(party[index], options);
+    assert.equal(dead(raid, party[index]), true);
+    assert.equal(panelOf(party[index]), THEATRE_PANEL);
+    assert.equal(fadeText(party[index]), JAILED_LINE);
+    assert.equal(drawn(party[index], TheatreShared.SCRIPT.FADE).some((args) => args.includes(REJOINED_LINE)), false);
+  }
+  // The party wins while one of them is on the welcome screen: with the party again as they press Play.
+  await logout(party[1]);
+  party[1] = await welcomed(party[1]);
+  assert.equal(dead(raid, party[1]), true);
+  raid.room.complete();
+  until(() => !dead(raid, party[1]) && !dead(raid, party[2]));
+  await play(party[1]);
+  party[2] = await relog(party[2]);
+  for (const client of [party[1], party[2]]) assert.equal(fadeText(client), REJOINED_LINE);
+});
+
 const LOGINS = [["with the welcome screen", {}], ["on a phone", { phone: true }], ["by a resumed connection", { reconnect: true }]];
 
 for (const [how, options] of LOGINS) {

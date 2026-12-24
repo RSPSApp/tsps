@@ -271,6 +271,8 @@ const AXES = [
   axe(ItemIds.DRAGON_FELLING_AXE, 61, 7, 10071, { felling: true }),
   axe(ItemIds._3RD_AGE_AXE, 61, 7, 7264),
   axe(ItemIds.DRAGON_AXE, 61, 7, 2846, { standard: true }),
+  axe(ItemIds.DRAGON_AXE_OR_, 61, 7, 24), // human_woodcutting_trailblazer_axe_no_infernal
+  axe(ItemIds.DRAGON_AXE_OR__3, 61, 7, 11940), // human_woodcutting_trailblazer_reloaded_axe_no_infernal
   axe(ItemIds.INFERNAL_AXE_UNCHARGED_, 61, 7, 2117, { requiredFiremaking: 85 }),
   axe(ItemIds.INFERNAL_AXE_UNCHARGED__2, 61, 7, 8778, { requiredFiremaking: 85 }),
   axe(ItemIds.INFERNAL_AXE_UNCHARGED__4, 61, 7, 8778, { requiredFiremaking: 85 }),
@@ -791,6 +793,12 @@ function canUseAxe(player, axe) {
     skills.getCurrentLevel(Skill.AGILITY) >= (axe.requiredAgility ?? 1) &&
     skills.getCurrentLevel(Skill.FIREMAKING) >= (axe.requiredFiremaking ?? 1)
   );
+}
+
+/** Every axe the player holds or wields and can use, in the order of AXES_BEST_FIRST. */
+function usableAxes(player, eligible = choppingAxeEligible) {
+  const worn = getEquippedWeaponId(player);
+  return AXES_BEST_FIRST.filter((axe) => (worn === axe.id || player.getInventory().contains(axe.id)) && canUseAxe(player, axe) && eligible(axe));
 }
 
 // The default skips members axes on free worlds, as every chop does (Forestry's roots, Wintertodt and the Ent
@@ -1853,6 +1861,7 @@ module.exports = {
     });
     const bloodwoodHelpers = {
       findBestUsableAxe,
+      usableAxes,
       calculateCutChance,
       lumberjackXpMultiplier,
       useFellingRation,

@@ -182,9 +182,20 @@ function dropAxe(player, session) {
   player.setDisplayedEquipment(null);
 }
 
+/**
+ * "The highest tier axe present, rather than prioritising an equipped axe" (Wiki: Axe (Bloodwood tree)): crystal before
+ * infernal, unlike at other trees. Within a tier the felling axe, which needs no rations here. Without any, whatever
+ * stands in for an axe at other trees.
+ */
+function bestAxe(player) {
+  const better = (axe, best) => (tierStep(axe) - tierStep(best) || Number(axe.felling === true) - Number(best.felling === true)) > 0;
+  const [first, ...rest] = helpers.usableAxes(player);
+  return first ? rest.reduce((best, axe) => (better(axe, best) ? axe : best), first) : helpers.findBestUsableAxe(player);
+}
+
 /** The best axe carried or worn; the one in the player's hands follows it. Says so and returns null without one. */
 function usableAxe(player, session) {
-  const axe = helpers.findBestUsableAxe(player);
+  const axe = bestAxe(player);
   if (!axe) {
     player.sendMessage(helpers.noAxeMessage);
     dropAxe(player, session);
@@ -258,10 +269,15 @@ function mayChop(player) {
   return true;
 }
 
-function chopStep(player, axe) {
+/** What an axe of this tier adds to the bar at level 99, before a felling axe's extra. */
+function tierStep(axe) {
   const { CRYSTAL_AXE, CRYSTAL_FELLING_AXE } = core.ItemIdentifiers;
   const crystal = axe.id === CRYSTAL_AXE || axe.id === CRYSTAL_FELLING_AXE;
-  const step = (crystal ? CRYSTAL_STEP : STEP_BY_TIER[axe.tier] ?? STEP_BY_TIER[0]) + (axe.felling ? FELLING_STEP : 0);
+  return crystal ? CRYSTAL_STEP : STEP_BY_TIER[axe.tier] ?? STEP_BY_TIER[0];
+}
+
+function chopStep(player, axe) {
+  const step = tierStep(axe) + (axe.felling ? FELLING_STEP : 0);
   return Math.max(1, Math.round((step * player.getSkillManager().getCurrentLevel(core.Skill.WOODCUTTING)) / TABLE_LEVEL));
 }
 
@@ -398,7 +414,7 @@ function takeBucket(player, index) {
   setBucket(player, index, swap ? BUCKET.PLACED : BUCKET.NONE);
   setFocus(player, session, index);
   if (!swap || !questDone(player)) return;
-  const axe = helpers.findBestUsableAxe(player);
+  const axe = bestAxe(player);
   if (!axe || player.getSkillManager().getCurrentLevel(core.Skill.WOODCUTTING) < REQUIRED_LEVEL) return;
   raiseAxe(player, session, index, axe);
   showTreeBar(player, index, treeState(session, index));
@@ -478,7 +494,7 @@ function restore({ player }) {
   });
 }
 
-/** `woodcutting`: { findBestUsableAxe(player), levelMessage(tree), noAxeMessage, useCrystalCharge(player, axeId) }. */
+/** `woodcutting`: { findBestUsableAxe(player), usableAxes(player), levelMessage(tree), noAxeMessage, useCrystalCharge(player, axeId) }. */
 function attach(pluginApi, woodcutting) {
   api = pluginApi;
   core = pluginApi.core;

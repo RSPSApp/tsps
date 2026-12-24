@@ -8,7 +8,8 @@ Blood Moon Rises completed, 77 Woodcutting (a boost counts), an axe and an empty
   Hunting Ground, three south of the Ruined Village. Each is every player's own: the map objects are multilocs.
 - **The engorged bloodwood tree and the letvek:** `server/plugins/skills/woodcutting/EngorgedBloodwood.Woodcutting.js`.
 
-I found no recording of any of this on rsprox.net or rsprox.com. Sources:
+I found no recording of any of this on rsprox.net, nor of the trees on rsprox.com, where the searches for the axe and the
+sap timed out. Sources:
 
 - Wiki: [Bloodwood tree](https://oldschool.runescape.wiki/w/Bloodwood_tree?oldid=15424248),
   [Axe (Bloodwood tree)](https://oldschool.runescape.wiki/w/Axe_(Bloodwood_tree)?oldid=15424322),
@@ -30,8 +31,8 @@ three tiles are 4 apart, as the Wiki says of the trees.
 1. **Bucket.** The first click puts an empty bucket under the tree. It can't be taken back until it is full, and it stays
    there over a logout.
 2. **Chop.** An axe appears over the player: an NPC on their tile that only they see. Two pull-backs, on one tick or two,
-   then a click on the tree on a later tick is one chop, so the best pace is one chop every 2 ticks. The best axe the
-   player can use shows in their hands, whatever they wield. Steps on the bar per chop at level 99:
+   then a click on the tree on a later tick is one chop, so the best pace is one chop every 2 ticks. The highest tier axe
+   the player holds and can use shows in their hands, whatever they wield. Steps on the bar per chop at level 99:
 
    | Axe | Step | Chops | Felling axe |
    | --- | --- | --- | --- |
@@ -73,14 +74,18 @@ Nothing I found gives these:
 5. How often a chop gives 29, 30 or 31 XP: 50%, 30% and 20%, for the Wiki's average of 29.7.
 6. The steps of bronze to mithril axes, and scaling every step by the level below 99.
 7. The 15 tiles. The Wiki has "far enough".
-8. One axe at a time: working another tree moves it there.
+8. One axe at a time: working another tree moves it there. Bloodwood Hero's comments describe one per tree being worked.
 9. The tile of the bars, and the chop's animation, which is the axe's usual one.
 10. No animation or sound for placing or taking a bucket.
 11. Attacking takes the axe away.
-12. The engorged tree's 40 and 100, its chances per axe, and its animation while draining.
+12. The engorged tree's 40 and 100, its chances per axe, and its animation while draining. Forester's rations only add
+    their 10% XP there. The Wiki's Bloodwood tree page also has them take about 10 seconds off, its Engorged bloodwood
+    tree page doesn't.
 13. Its bar stays over a logout and a death. The Wiki has only that it stays when the player leaves, marked as unconfirmed.
 14. A letvek comes one time in ten, and which buckets come back.
 15. Emptying a bucket of sap: the message and sound are the bucket of milk's.
+16. Of two axes of the same tier, the felling axe is used.
+17. A tap on a wound that is still open pays the full amount again. The Wiki has only that it pays more than 1,360 in all.
 
 Neither tree counts for a "logs chopped" total.
 

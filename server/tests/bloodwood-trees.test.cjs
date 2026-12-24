@@ -139,6 +139,33 @@ test("the Wiki's chops per tree at level 99, for all eight axes", async (t) => {
   assert.ok(await open(low, TREES[0], 1) > 22, "a lower level needs more");
 });
 
+test("a Dragon axe (or) counts as a dragon axe, at both kinds of tree (Wiki, 22 July 2026)", async (t) => {
+  for (const axe of ["DRAGON_AXE_OR_", "DRAGON_AXE_OR__3"]) {
+    const f = player(t, { items: { [axe]: 1, BUCKET: 1 } });
+    assert.equal(await open(f, TREES[0], 1), 22, axe);
+    const at = player(t, { items: { [axe]: 1, BUCKET: 1 }, at: ENGORGED.from });
+    await click(at, ENGORGED);
+    h.ticks(at, 8);
+    assert.deepEqual([own(at, BAR).length, texts(at)], [1, ["You swing your axe at the tree."]], axe);
+  }
+});
+
+test("of several axes the highest tier, then the felling one (Wiki: \"the highest tier axe present\")", async (t) => {
+  for (const [items, best, step] of [
+    [{ INFERNAL_AXE: 1, CRYSTAL_AXE: 1 }, "CRYSTAL_AXE", 190],
+    [{ DRAGON_AXE: 1, DRAGON_FELLING_AXE: 1 }, "DRAGON_FELLING_AXE", 205],
+    [{ CRYSTAL_AXE: 1, RUNE_FELLING_AXE: 1 }, "CRYSTAL_AXE", 190],
+    [{ DRAGON_AXE: 1, INFERNAL_AXE: 1 }, "INFERNAL_AXE", 175],
+  ]) {
+    const f = player(t, { items: { ...items, BUCKET: 1 } });
+    f.player.getSkillManager().setCurrentLevel(Skill.FIREMAKING, 85, false); // the infernal axe's
+    await click(f, TREES[0]);
+    await chop(f, TREES[0]);
+    assert.equal(varbit(f, "bloodwood_tree_chopping_progress1"), step, best);
+    assert.equal(f.player.getDisplayedEquipment().get(h.core.Equipment.WEAPON_SLOT), I[best]);
+  }
+});
+
 test("the same click again: pulls too early, too few, too long and in a row", async (t) => {
   const f = player(t);
   await click(f, TREES[0]);

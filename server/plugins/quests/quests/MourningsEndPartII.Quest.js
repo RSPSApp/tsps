@@ -590,12 +590,24 @@ module.exports = function registerMourningsEndPartIIQuest(api) {
   // NPC Talk-to handlers
   // ==========================================================================
 
+  /**
+   * After the quest Arianwyn has another crystal trinket for whoever lost theirs (Wiki, Crystal trinket), as the temple's
+   * entrance asks for it. Ours: the words, and that a banked one is not lost.
+   */
+  function replaceTrinket(player) {
+    if (api.core.Bank.owns(player, CRYSTAL_TRINKET) || !giveItem(player, CRYSTAL_TRINKET)) return false;
+    player.getDialogueManager().startDialogues(new api.core.DialogueChainBuilder().add(
+      new api.core.ItemStatementDialogue(0, CRYSTAL_TRINKET, "Arianwyn gives you another crystal trinket.")));
+    return true;
+  }
+
   function talkToArianwyn(event) {
     const { player, npcId } = event;
     if (!ARIANWYN_IDS.has(npcId)) return false;
     clearEluned(player);
     const stage = stageOf(player);
     if (stage >= STAGE_COMPLETE) {
+      if (replaceTrinket(player)) return;
       const soteRequest = { player, npcId, handled: false };
       api.emitCustomEvent("quest-song-of-the-elves:claim-arianwyn", soteRequest);
       if (soteRequest.handled) return;

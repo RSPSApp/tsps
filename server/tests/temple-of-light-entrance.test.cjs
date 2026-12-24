@@ -1,7 +1,8 @@
 // Run after `yarn build`: node --test tests/temple-of-light-entrance.test.cjs
 //
 // The invisible wall across the Temple of Light's entrance (inviswall 38848 at 1917,4638-4640) lets a player through as live
-// does (rsprox 243/960001 ticks 656-657 and 1053-1054): real map, real walk clicks, one World.process() a tick.
+// does (rsprox 243/960001 ticks 656-657 and 1053-1054): real map, real walk clicks, one World.process() a tick. After the
+// quest it asks for the crystal trinket (Wiki), which Arianwyn replaces.
 const assert = require("node:assert/strict");
 const { before, after, test } = require("node:test");
 const h = require("./quest-capture-harness.cjs");
@@ -27,7 +28,9 @@ async function walk(f, [x, y], ticks, run = false) {
     tiles.push([at.getX(), at.getY()]);
   }
   return tiles;
-}const beams = (f) => f.calls.filter((c) => c.name === "sendSoundEffect" && c.args[0] === BEAM_SOUND).length;
+}
+
+const beams = (f) => f.calls.filter((c) => c.name === "sendSoundEffect" && c.args[0] === BEAM_SOUND).length;
 
 for (const running of [false, true]) {
   test(`a ${running ? "running" : "walking"} player is walked through the beam, in and out`, async (t) => {
@@ -60,4 +63,41 @@ test("the wall itself stays: walking along the beam's inner side does nothing, a
   await walk(g, [1917, 4639], 4);
   assert.equal(g.player.hasFlag("movement:ignore-clipping"), false);
   assert.equal(g.player.getMovementQueue().isScriptedRun(), false);
+});
+
+test("after the quest only a player carrying the crystal trinket gets in, and anyone gets out", async (t) => {
+  const TRINKET = h.core.ItemIdentifiers.CRYSTAL_TRINKET;
+  const f = h.actor(t, { at: [1919, 4639, 0], done: [], stage: 60 });
+  assert.deepEqual((await walk(f, [1917, 4639], 5)).slice(-3), [[1918, 4639], [1918, 4639], [1918, 4639]]);
+  assert.equal(f.messages.filter((m) => m.text === "A strange force blocks your path.").length, 1);
+  assert.equal(beams(f), 0);
+  f.player.getInventory().add(new h.core.Item(TRINKET, 1), false);
+  assert.deepEqual((await walk(f, [1917, 4639], 4)).at(-1), [1915, 4639]);
+  f.player.getInventory().delete(TRINKET, 1);
+  assert.deepEqual((await walk(f, [1916, 4639], 4)).at(-1), [1918, 4639]);
+});
+
+test("a player who follows another into the beam is walked through too", (t) => {
+  const f = h.actor(t, { at: [1920, 4639, 0], done: [] });
+  const ahead = h.actor(t, { at: [1914, 4639, 0], done: [] });
+  for (let i = 0; i < 10 && f.player.busy(); i++) h.core.World.process();
+  f.player.setFollowing(ahead.player);
+  for (let i = 0; i < 6; i++) h.core.World.process();
+  assert.equal(f.player.getLocation().getX(), 1915);
+});
+
+test("Arianwyn replaces a lost crystal trinket after the quest, not a banked one", (t) => {
+  const { core, PM } = h, TRINKET = core.ItemIdentifiers.CRYSTAL_TRINKET;
+  const f = h.actor(t, { at: [2352, 3172, 0], done: ["mournings_end_part_i"], stage: 60 });
+  const npc = h.spawn(f, core.NpcIdentifiers.ARIANWYN, [2353, 3172, 0]);
+  const talk = () => {
+    PM.emitNpcInteraction({ player: f.player, npc, npcId: npc.getId(), option: "Talk-to", clickType: 1, handled: false });
+    f.player.closeInterruptibleInterfaces();
+    return f.player.getInventory().getAmount(TRINKET);
+  };
+  assert.equal(talk(), 1);
+  assert.equal(talk(), 1);
+  f.player.getInventory().delete(TRINKET, 1);
+  f.player.getBank(0).add(new core.Item(TRINKET, 1), false);
+  assert.equal(talk(), 0);
 });

@@ -233,4 +233,4 @@ module.exports = function attach(api) {
   api.onItemOnItem(halvesByHand, { noted: false });
 };
 
-Object.assign(module.exports, { smithAtAnvil, useOnAnvil, isForge, canUseForge, useOnShieldMachine, SHIELD_MACHINE, repairSqShield });
+Object.assign(module.exports, { smithAtAnvil, useOnAnvil, carries, presetOnly, give, anvilSource, isForge, canUseForge, useOnShieldMachine, SHIELD_MACHINE, repairSqShield });

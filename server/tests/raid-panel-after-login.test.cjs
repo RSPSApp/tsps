@@ -1,8 +1,9 @@
 // Run after `yarn build`: node --test tests/raid-panel-after-login.test.cjs
 // A raider who logs back in has the raid's panel again (the party, the timer, the health bar), and a dead one is still
-// without the two side tabs the dead don't have. Whoever logs in in a raid's lobby has its overlay. The login's game window closes every window opened before it and has every side tab, and
-// it is sent again as they press Play on the welcome screen (a phone and a resumed connection have no such screen). So what
-// counts here is the client's side: the packets, in the order they are sent.
+// without the two side tabs the dead don't have. Whoever logs in in a raid's lobby has its overlay. The login's game window
+// closes every window opened before it and has every side tab, and it is sent again as they press Play on the welcome screen
+// (a phone and a resumed connection have no such screen). So what counts here is the client's side: the packets, in the
+// order they are sent.
 // Real engine: every plugin loaded, real logins and logouts through the connection, and World ticks.
 process.env.DISABLE_PLAYER_BOTS = "1";
 process.env.NODE_ENV = "test";
@@ -391,10 +392,15 @@ for (const [name, slot, overlay, tile] of [
   test(`${name}: whoever logs in there has the party overlay`, async (t) => {
     endAfter(t, () => {});
     let [client] = await clients(1, "panell", tile);
-    assert.equal(opened(client, slot), overlay, "before the logout");
+    const has = (when) => {
+      assert.equal(opened(client, slot), overlay, when);
+      // Ver Sinhaza is dim, by a rectangle drawn on the panel (rsprox 237/01163 t1: a login there).
+      if (overlay === THEATRE_PANEL) assert.deepEqual(drawn(client, TheatreShared.SCRIPT.FADE).at(-1), [200, 0, ""], `dim, ${when}`);
+    };
+    has("before the logout");
     for (const [how, options] of LOGINS) {
       client = await relog(client, options);
-      assert.equal(opened(client, slot), overlay, how);
+      has(how);
     }
     placed(client, { x: 3222, y: 3218 });
     assert.equal(opened(client, slot), null, "and nobody elsewhere");

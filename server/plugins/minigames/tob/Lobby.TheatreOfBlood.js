@@ -101,9 +101,9 @@ function enterVerSinhaza({ player }) {
   Shared.fade(player, 200);
 }
 
-/** "gameframe:ready": Play on the welcome screen sent the game window again, without the party panel. */
+/** "gameframe:ready": Play on the welcome screen sent the game window again, without the party panel and the town's dimming on it. */
 function showAfterPlay({ player }) {
-  if (Shared.inVerSinhaza(player.getLocation()) && !Raid.raidOf(player)) refreshHud(player);
+  if (Shared.inVerSinhaza(player.getLocation())) enterVerSinhaza({ player });
 }
 
 /** In a raid, inside or on the way in; a member still outside has the lobby's ways out of the party. */

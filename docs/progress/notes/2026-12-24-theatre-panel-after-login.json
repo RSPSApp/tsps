@@ -1,6 +1,6 @@
 {
   "item": "Raids/Theatre of Blood",
-  "note": "2026-12-24, branch fix/raid-panel-after-login: a raider who logs back in has the party panel again, with the room's health bar: the login's game window, sent once more as Play is pressed on the welcome screen, closed it. In the jail they still have no inventory or worn items tab, and the others' panels have their name again. Two recordings, of temporary game modes, have a login back into the Theatre (227/910362, 227/910432, docs/theatre-of-blood.md); I couldn't open them to compare the panel. Ver Sinhaza's own panel is there after Play as well (rsprox 237/01163 t1). Verified by server/tests/raid-panel-after-login.test.cjs. Task statuses unchanged.",
+  "note": "2026-12-24, branch fix/raid-panel-after-login: a raider who logs back in has the party panel again, with the room's health bar: the login's game window, sent once more as Play is pressed on the welcome screen, closed it. In the jail they still have no inventory or worn items tab, and the others' panels have their name again. Two recordings, of temporary game modes, have a login back into the Theatre (227/910362, 227/910432, docs/theatre-of-blood.md); I couldn't open them to compare the panel. Ver Sinhaza's own panel and the town's dimming are there after Play as well (rsprox 237/01163 t1). Verified by server/tests/raid-panel-after-login.test.cjs. Task statuses unchanged.",
   "implementedIn": [
     "server/tests/raid-panel-after-login.test.cjs"
   ]

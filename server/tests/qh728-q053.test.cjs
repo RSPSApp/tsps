@@ -335,7 +335,7 @@ function routeToCompletion(h) {
   h.object(O.DRAIN_PIPE, { clickType: 1 });
   h.object(O.DRAIN_PIPE, { clickType: 1 });
   h.action(5122, 'aLgFIp');
-  assert.equal(h.varbits.get(3711), 1, 'cache Rupert transform is enabled after the beard dialogue');
+  assert.equal(h.varbits.get(3710), 2, 'the beard hangs down after its dialogue');
   h.setLocation(2966, 3464, 0);
   h.object(O.BEARD);
   assert.equal(h.getLocation().getZ(), 2, 'the beard climbs to the tower top');
@@ -697,8 +697,8 @@ test('Grim Tales does not duplicate cache-spawned tower NPCs', () => {
   assert.equal(h.spawned.some((npc) => npc.id === N.GRIMGNASH), false,
     'cache spawn 6274 already transforms to the awake Grimgnash');
   assert.equal(h.spawned.some((npc) => npc.id === N.RUPERT_THE_BEARD), false,
-    'cache spawn 6276 transforms from hidden to visible using varbit 3711');
-  assert.equal(h.varbits.get(3711), 0, 'Rupert begins hidden in the tower');
+    'he is the window 24774, shown by varbit 3710');
+  assert.equal(h.varbits.get(3710), 0, 'no beard before he is spoken to');
 });
 
 test('the actual cache piano parent opens the widget and exposes the solved search', async () => {

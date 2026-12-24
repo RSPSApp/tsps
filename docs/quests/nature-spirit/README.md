@@ -156,7 +156,9 @@ altar's middle star is always 106.
 - **Ghasts** (233, 285, 499, 1257, 1310): a miss is "An attacking Ghast just misses you." (spam), the
   player's block, the ghast's 1093, "OOooooohhh" and sound 433; a rot is "You feel something
   attacking your backpack, and smell a terrible stench.", "Oouuaarrr!" and sounds 433 and 1494,
-  a pie leaving its dish in its slot and the rotten food in a free one. One that drifts over to the
+  a pie leaving its dish in its slot and the rotten food in a free one.
+  With no food, "A supernatural force draws energy from you." (spam), the block, 1093, "OOooooohhh" and 433, and a tick later the
+  wound, 1 to 3, with one of the sounds 518-521 (rsprox.net 1635 1731, 1783, 1638 1226, 1278). One that drifts over to the
   island attacks there too (f2d78b67 10406, 10462); "The aura of Fillimans camp protects you from the swamp." is the swamp's
   decay turned away, with no ghast near (bf485a95 1801, e4757109 1041). With a
   filled pouch, "The druid pouch makes the Ghast visible.", the player's block, 269 on the ghast,

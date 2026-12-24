@@ -108,3 +108,22 @@ test("a ghast by the camp attacks a player there, and brings no line about the a
   assert.equal(held(f, I.ROTTEN_FOOD), 1);
   assert.deepEqual(sent(f, "The aura of Fillimans camp protects you from the swamp."), []);
 });
+
+test("a ghast with no food to rot: the line, the lunge and the shout, then the wound and the player's cry a tick later (rsprox.net 1635 t1731-1732, 1638 t1226-1227)", (t) => {
+  const { core } = h;
+  const f = actor(t, { stage: 20, at: [3412, 3357, 0] });
+  const ghast = h.spawn(f, N.GHAST, [3413, 3357, 0]);
+  f.player.getLocalNpcs().push(ghast);
+  const shouts = [], hits = [];
+  ghast.forceChat = (text) => shouts.push([f.tick, text]);
+  const queue = f.player.getCombat().getHitQueue();
+  queue.addPendingDamage = (damage) => hits.push([f.tick, damage[0].getDamage()]);
+  const random = Math.random;
+  t.after(() => { Math.random = random; });
+  Math.random = () => 0.9;
+  h.ticks(f, 20);
+  const [at] = sent(f, "A supernatural force draws energy from you.");
+  assert.deepEqual([shouts, hits], [[[at, "OOooooohhh"]], [[at + 1, 3]]]);
+  const sounds = f.calls.filter(({ name }) => name === "sendSoundEffect").map(({ tick, args }) => [tick, args[0], args[2]]);
+  assert.deepEqual(sounds, [[at, 433, 0], [at + 1, 521, 20]]);
+});

@@ -211,6 +211,8 @@ module.exports = function registerNatureSpiritQuest(api) {
     missShout: "OOooooohhh",
     rotShout: "Oouuaarrr!",
     missMessage: "An attacking Ghast just misses you.",
+    drainMessage: "A supernatural force draws energy from you.",
+    hurtSounds: [518, 519, 520, 521], // the four human hits
     rotMessage: "You feel something attacking your backpack, and smell a terrible stench.",
     revealMessage: "The druid pouch makes the Ghast visible.",
     revealGraphic: 269, // druidpouch_impact, delay 90, height 124 on the ghast (capture 1257, 1310, 1350, 1706)
@@ -770,11 +772,16 @@ module.exports = function registerNatureSpiritQuest(api) {
       sound(player, GHAST.rotSound);
       return;
     }
-    // Ours: no capture shows the foodless hit; the lunge without a shout.
-    ghastLunge(player, ghast, null);
-    player.getCombat().getHitQueue().addPendingDamage([
-      new HitDamage(1 + Math.floor(Math.random() * 3), HitMask.RED).markAttack(),
-    ]);
+    // rsprox 1635 t1731-1732, 1638 t1226-1227: the line and the lunge, then the wound and the player's cry a tick later.
+    spam(player, GHAST.drainMessage);
+    ghastLunge(player, ghast, GHAST.missShout);
+    later(player, 1, () => {
+      if (player.isRegistered?.() === false || player.getHitpoints?.() <= 0) return;
+      sound(player, GHAST.hurtSounds[Math.floor(Math.random() * GHAST.hurtSounds.length)], 1, 20);
+      player.getCombat().getHitQueue().addPendingDamage([
+        new HitDamage(1 + Math.floor(Math.random() * 3), HitMask.RED).markAttack(),
+      ]);
+    });
   }
 
   /**

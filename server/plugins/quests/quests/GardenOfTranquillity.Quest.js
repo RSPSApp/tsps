@@ -376,18 +376,18 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
     "CLXY_i", "Ce3SnJ", "8BRNc0", "ED_1a4", "EF1-2N", "EjzGhc", "FE6n_t", "FGN0NU",
     "Fp6Zr0", "GtAu9-", "H6HCCk", "HAhsGB", "HEQTi0", "Heut9r", "HszfnZ", "INprox",
     "IZc3nv", "IdCT0T", "IvLJx8", "JNe-bm", "Jif1m0", "KSSVCU", "KfmZlX", "Ks4RFG",
-    "Ks_-Uj", "L-9bWw", "L4AcaY", "MjQth1", "N0eqXG", "NCs4Fo", "NiHZvK", "Nj1EU9",
+    "Ks_-Uj", "L-9bWw", "L4AcaY", "MjQth1", "N0eqXG", "hncNtW", "NiHZvK", "Nj1EU9",
     "P5LnAu", "PBebcs", "PIfUWk", "PJG3SE", "PZVJvu", "PaXKoM", "Pex-hM", "Pgl-Rj",
-    "Q2yvmr", "QM3nkf", "QQDbw9", "QbWR-k", "RSBD4A", "RV6jQC", "RlKECi", "RnF8Ar",
+    "Q2yvmr", "QM3nkf", "QQDbw9", "QbWR-k", "XwTZSa", "RV6jQC", "RlKECi", "RnF8Ar",
     "RoQujd", "S5Y6LF", "Sgr3kt", "T738F6", "TJBXD4", "UM_i91", "UWWBxf",
     "UjG13q", "UowjWN", "UvOYOt", "VfXvC_", "VsX4SB", "VzVPy7", "XHGLQ6", "XQepny",
-    "XWelxT", "XaqLma", "Y4dNZC", "YRgczq", "Yi1jJz", "ZluqZI", "ZxgaO8", "ZyMUXw",
+    "XWelxT", "XaqLma", "Sge5aQ", "YRgczq", "Yi1jJz", "ZluqZI", "ZxgaO8", "ZyMUXw",
     "_lru_g", "aNbCRo", "biSWEe", "ciLJzE", "cjBRaq", "clXIIc", "coo4GB", "cvWn-w",
     "dnJymy", "dz2FuV", "e1a52L", "ewZkGk", "fPLMDi", "fmSO5r", "fuPeOB", "gdOmTD",
-    "gwlRoy", "ie_X6K", "ixshUo", "jGaiJa", "l-NaJG", "lMEGU5", "lPU8xm", "lroBLx",
-    "mALSSB", "mdKMdt", "n0vCAB", "oCcygL", "ofpllR", "p6_fVN", "KZliZs", "pg3jbd",
+    "wx_3LL", "ie_X6K", "ixshUo", "4pRyBG", "l-NaJG", "lMEGU5", "lPU8xm", "lroBLx",
+    "mALSSB", "mdKMdt", "n0vCAB", "7RruxQ", "s1WMt6", "p6_fVN", "KZliZs", "pg3jbd",
     "poFE0R", "r7-V0a", "rPj9J0", "rR0Uxm", "sXknco", "tr8vQ5", "uBaVsz",
-    "uIAHcH", "ubdQWM", "vE8Hfw", "vIsD1i", "vKsv44", "vNPoP6", "wUCFpU", "wakmKJ",
+    "uIAHcH", "ubdQWM", "IgOElB", "vIsD1i", "vKsv44", "vNPoP6", "w5P_6n", "wUCFpU", "wakmKJ",
     "xkbmtS", "xx4rzY", "xxLtip", "y15w5H", "yb-ee9", "ykJrJ-", "zPDfLG", "zxpkbw",
   ]);
 
@@ -406,8 +406,8 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
   /** The gardeners' "... gives you some ... seeds." message steps -> the seed their item box shows. */
   const HANDOVER_BOXES = new Map([
     ["Raq_4r", DELPHINIUM_SEED], ["3FmHZQ", DELPHINIUM_SEED],
-    ["hLjGgR", ORCHID_PINK_SEED], ["hhLm4y", ORCHID_PINK_SEED],
-    ["1ewWmi", SNOWDROP_SEED], ["wLOu67", SNOWDROP_SEED],
+    ["IAsiew", ORCHID_PINK_SEED], ["hhLm4y", ORCHID_PINK_SEED],
+    ["r0mWtP", SNOWDROP_SEED], ["wLOu67", SNOWDROP_SEED],
     ["v8VvTZ", VINE_SEED], ["gf5dNV", VINE_SEED],
   ]);
   const RETAKE_LINE = "Well, if you think it will do any good ... here goes then-";
@@ -512,9 +512,14 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
 
   const held = (player, itemId, amount = 1) =>
     player.getInventory().getAmount(itemId) >= amount;
-  /** The kinds of Lyra's orchid seeds the player neither holds nor has planted; each takes a space of its own. */
+  /**
+   * A gardener's seeds are lost: neither carried nor banked (a bank placeholder is not the seeds), nor in their palace
+   * patch. The Wiki asks for lost seeds of Elstan and Lyra, and of Bernald's in "their inventory or bank".
+   */
+  const seedsLost = (player, seed, varbit) => !Bank.owns(player, seed) && vget(player, varbit) < 4;
+  /** The kinds of Lyra's orchid seeds the player lacks; each takes a space of its own. */
   const orchidSeedsLacking = (player) => [[ORCHID_PINK_SEED, VARBIT_ORCHID_PINK], [ORCHID_YELLOW_SEED, VARBIT_ORCHID_YELLOW]]
-    .filter(([seed, varbit]) => !held(player, seed) && vget(player, varbit) < 4).map(([seed]) => seed);
+    .filter(([seed, varbit]) => seedsLost(player, seed, varbit)).map(([seed]) => seed);
   const roomForOrchidSeeds = (player) => player.getInventory().getFreeSlots() >= orchidSeedsLacking(player).length;
 
   function stage(player) {
@@ -953,7 +958,7 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
 
   function elstanVariant(player) {
     const value = vget(player, VARBIT_ELSTAN);
-    if (value >= 4) return "talking-to-elstan-subsequent-dialogue-with-elstan";
+    if (value >= 4) return ELSTAN_LATER;
     if (value >= 1) return "talking-to-elstan-talking-to-elstan-again";
     return "talking-to-elstan";
   }
@@ -1007,6 +1012,31 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
     notice.options = options.map((option, i) => (i === index ? reminder : option));
   }
 
+  const KRAGEN_MORE_SEEDS = "Can I have some more snowdrop seeds?";
+  /** Ours: Kragen's page has no condition on his replacement seeds; as with the other gardeners they are for lost ones. */
+  function kragenMenu(notice) {
+    const { player, npcId, options } = notice;
+    if (npcId !== KRAGEN_NPC_ID || !Array.isArray(options) || seedsLost(player, SNOWDROP_SEED, VARBIT_SNOWDROP)) return;
+    if (options.some((option) => option?.text === KRAGEN_MORE_SEEDS)) {
+      notice.options = options.filter((option) => option?.text !== KRAGEN_MORE_SEEDS);
+    }
+  }
+
+  const ELSTAN_LATER = "talking-to-elstan-subsequent-dialogue-with-elstan";
+  const ELSTAN_LOST_SEEDS = "xx4rzY";
+  /**
+   * Ours: Elstan's page has only the replacement seeds for the talks after his hand-over. They are the first option of
+   * the gardener menu, as on Lyra's and Kragen's pages; without a loss the menu is the gardener's own four.
+   */
+  function elstanLaterMenu(steps) {
+    const { loadTranscripts } = require("../QuestRuntime");
+    const again = loadTranscripts(api)[PAGE].variants["talking-to-elstan-talking-to-elstan-again"];
+    const own = again.find((step) => step.type === "choice").options.filter((option) => !option.condition);
+    const lost = steps.find((step) => step.id === ELSTAN_LOST_SEEDS);
+    return [{ type: "choice", options: [
+      { text: lost.steps[0].player, condition: lost.text, condition_id: lost.id, steps: lost.steps }, ...own] }];
+  }
+
   function dantaeraVariant(player) {
     const value = vget(player, VARBIT_DANTAERA);
     if (value >= 2) {
@@ -1019,6 +1049,8 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
 
   /** The gardener Talk-to variant, shared by the index path and the direct claim. */
   function gardenerTalkVariant(player, npcId) {
+    // Nothing of the quest is left to ask once it is done: the talk is Farming's again.
+    if (stage(player) >= STAGE_COMPLETE) return null;
     if (npcId === ELSTAN_NPC_ID) return elstanVariant(player);
     if (npcId === LYRA_NPC_ID) return lyraVariant(player);
     if (npcId === KRAGEN_NPC_ID) return kragenVariant(player);
@@ -1095,22 +1127,23 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
       case "PJG3SE": return !wearingCharosA(player);
       case "FE6n_t": return wearingCharosA(player);
       case "XHGLQ6": case "kCvVHW": return held(player, MARIGOLDS);
+      case "w5P_6n": return !held(player, MARIGOLDS);
       case "L1i0Z2": return !marigoldReady(player);
       case "LrmNsG": return marigoldReady(player);
       case "n0vCAB": return false;
-      case "xx4rzY": return !held(player, DELPHINIUM_SEED);
+      case "xx4rzY": return seedsLost(player, DELPHINIUM_SEED, VARBIT_DELPHINIUM);
       case "-GHnLE": return inventory.isFull();
       case "tr8vQ5": return !inventory.isFull();
 
       // Lyra.
       case "8f8ovQ": return !wearingCharosA(player);
       case "XaqLma": return wearingCharosA(player);
-      case "ofpllR": return timerOf(player, "lyra") > 0 && !onionsGrown(player);
+      case "s1WMt6": return !onionsGrown(player);
       // "Can I have some more orchid seeds?" while a kind is neither held nor planted (Wiki, Lyra's later talk).
       case "vJTw2C": return vget(player, VARBIT_LYRA) >= 3 && orchidSeedsLacking(player).length > 0;
-      case "gwlRoy": return onionsGrown(player);
-      case "Y4dNZC": return !roomForOrchidSeeds(player);
-      case "NCs4Fo": return roomForOrchidSeeds(player);
+      case "wx_3LL": return onionsGrown(player);
+      case "Sge5aQ": return !roomForOrchidSeeds(player);
+      case "hncNtW": return roomForOrchidSeeds(player);
       case "Yi1jJz": return false;
       case "fPLMDi": return false;
       case "8BRNc0": return !roomForOrchidSeeds(player);
@@ -1119,10 +1152,10 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
       // Kragen.
       case "0NoXjB": return !wearingCharosA(player);
       case "6vva1d": return wearingCharosA(player);
-      case "RSBD4A": return !cabbagesGrown(player);
-      case "jGaiJa": return cabbagesGrown(player);
-      case "vE8Hfw": return inventory.isFull();
-      case "oCcygL": return !inventory.isFull();
+      case "XwTZSa": return !cabbagesGrown(player);
+      case "4pRyBG": return cabbagesGrown(player);
+      case "IgOElB": return inventory.isFull();
+      case "7RruxQ": return !inventory.isFull();
       case "Heut9r": return false;
       case "ZxgaO8": return false;
       case "747GEi": return inventory.isFull();
@@ -1163,8 +1196,8 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
       case "IdCT0T": return vget(player, VARBIT_BERNALD) !== 4 && ctx.kind !== "bernald-strong";
       case "ZyMUXw": case "MjQth1": return inventory.isFull();
       case "2SAIrr": case "VsX4SB": return !inventory.isFull();
-      case "XWelxT": return !hasVineSeedsAnywhere(player);
-      case "-_9mwd": return hasVineSeedsAnywhere(player);
+      case "XWelxT": return seedsLost(player, VINE_SEED, VARBIT_VINE);
+      case "-_9mwd": return !seedsLost(player, VINE_SEED, VARBIT_VINE);
 
       // Planting the palace patches.
       case "6Ke5IK": return ctx.kind === "plant" && ctx.correct === true;
@@ -1212,11 +1245,6 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
       default:
         return undefined;
     }
-  }
-
-  /** Carried or banked; a bank placeholder is not the seeds. */
-  function hasVineSeedsAnywhere(player) {
-    return Bank.owns(player, VINE_SEED);
   }
 
   function answerCondition(event) {
@@ -1550,12 +1578,12 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
         event.handled = true;
         give(player, DELPHINIUM_SEED, 4);
         return;
-      case "_FjB0S": case "4ywXs4":
+      case "xtrEsF": case "4ywXs4":
         event.handled = true;
         for (const seed of orchidSeedsLacking(player)) give(player, seed, 3);
         vset(player, VARBIT_LYRA, 3);
         return;
-      case "b3RCCp": case "G67zgV":
+      case "3TZclu": case "G67zgV":
         event.handled = true;
         give(player, SNOWDROP_SEED, 4);
         vset(player, VARBIT_KRAGEN, 3);
@@ -1657,7 +1685,7 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
     event.handled = true;
     interaction.delete(player);
     refreshGrowth(player);
-    startTranscript(api, player, npcId, PAGE, variant, undefined, npc ?? null);
+    startTranscript(api, player, npcId, PAGE, variant, variant === ELSTAN_LATER ? elstanLaterMenu : undefined, npc ?? null);
   }
 
   function handleUseTrolleyOnStatue(event, site) {
@@ -2237,6 +2265,7 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
   api.onCustomEvent("npc-dialogue:condition", handleConditionEvent);
   api.onCustomEvent("npc-dialogue:action", handleAction);
   api.onCustomEvent("npc-dialogue:menu", dantaeraMenu);
+  api.onCustomEvent("npc-dialogue:menu", kragenMenu);
   api.onCustomEvent("npc-dialogue:choice", handleDialogueChoice);
   api.onItemOnObject(handleItemOnObject, { noted: false });
   api.onCustomEvent("farming:planted", plantedQuestCrop);

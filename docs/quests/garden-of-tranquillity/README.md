@@ -122,6 +122,15 @@ walks the whole quest on a stub. Dialogue wording comes from RSPSApp/osrsreboxed
 - **fixed** (playthrough) "One suggests you learn a little patience" also played when everything was
   done; live skips it then (7689-7690). The quest scroll now has live's lines and model (8032).
   Skipping time with `agent:advance-time` now brings the crop reminders due.
+- **fixed** (#8546, osrsreboxed-db#263) Lyra and Kragen lost their own options while their crop was
+  due. Live opens one menu every time: the quest's question by how far the crop is, then the
+  gardener's four (1451, 1770, 3765, 4744, 5740; rsprox.com 2004244 tick 3775, 2004257 ticks 369
+  and 492). Elstan's reminder no longer shows beside "I have those marigolds for you."
+- **fixed** (#8546) Elstan, Kragen and Bernald handed out more seeds with theirs banked or already
+  planted, and Elstan, Lyra and Kragen still did after the quest. Seeds are replaced once they are
+  neither carried, banked nor planted (Wiki: Elstan's and Lyra's "lost", Bernald's "inventory or bank").
+  Ours: the same rule for Kragen, whose page has no condition; Elstan's seeds as the first option of the
+  gardener menu; Farming's own talk for the gardeners after the quest. No recording has these talks.
 
 ## Runs
 

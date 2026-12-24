@@ -630,7 +630,23 @@ a blue 0. Ours: at 2 hitpoints it takes 1, as no recording touches at 2.
   "Really remove it?" Yes/No, and Yes removes it like any Remove (rsprox captures 2872 ticks 176
   and 196, 2873, 2877; rev 230). Outside building mode it does nothing (ours: not captured).
 - **Traps** (challenge mode, Agility dodges) and oubliette floors hurt guests; damage the Wiki
-  doesn't give is ours.
+  doesn't give is ours. Other traps still spring only for guests.
+- **Teleport traps** spring for the owner and guests in challenge or PvP challenge mode
+  (rsprox.net 2885, rev 230.1, world 367 flags 1: the owner stepped the trap after "Challenge
+  mode is on." at ticks 254, 751 and 1732). A dodge gives 20 Agility experience, plays
+  `human_spike_trap_miss`, jumps to a side of the trap, opens `deserttreasure_pitfall` on the
+  stepped tile with synth 2469, and sends no chat line (2885 ticks 2857, 3912, 5064 and 5069).
+  Both tiles of a two-tile trap spring (5064 and 5069). A fail hangs in `desert_comedy_fall`
+  with `comedy_smoke_fall`, drops four ticks later into the oubliette, and lands with
+  `human_fall_from_sky` and synths 964 plus the floor sound (4166-4172); there is no chat line.
+  Challenge mode draws the trap as `poh_trap_5_hidden`; the pit returns to that hidden loc after
+  7 ticks (2864, 3919, 4174, 5071, 5076). Wiki Teleport trap: dodge chance 12% at Agility 1, 47%
+  at 50 and 82% at 99, linear, using the current level; 50/50 forwards or backwards; with
+  several oubliettes the most expensive, then the last built; with none, up to twenty tiles
+  away. The Dungeon page says the first-built oubliette on a tie, and Teleports says a random
+  dungeon tile with no oubliette; this follows the Teleport trap page. The save keeps no room
+  build order, so an equal-cost tie uses the last oubliette in the house grid. No recording
+  covers a guest, a missing oubliette, or two oubliettes.
 - **Treasure chests** hold the owner's coins up to the chest's limit, added every 5 minutes;
   guests take them in challenge mode once the guardian is dead. From the user's rsprox capture
   (local rec 1001168, rev 230): a guest outside challenge mode reads "Guests can only open the

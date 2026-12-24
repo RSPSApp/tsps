@@ -210,7 +210,7 @@ function turn(ctx, boss, skill, random = Math.random) {
   if (hurt) Supplies.eat(sdk);
   const drank = Supplies.curePoison(sdk) || (boss.dragonfire && !visit.leaving && Supplies.antifire(sdk, state, tick)) || (fighting && Supplies.restorePrayer(sdk));
   if (!drank && main && skill.boosts) Supplies.boost(sdk, own);
-  const pruning = boss.minionWeapon && minions.length > 0;
+  const pruning = boss.minionWeapon && minions.length > 0 && !visit.leaving;
   if (pruning ? wieldFor(sdk, boss.minionWeapon) : Supplies.wearAgain(sdk, state.worn)) return;
 
   const reach = queries.attackReach(read.self()).distance ?? 1;
@@ -232,6 +232,8 @@ function turn(ctx, boss, skill, random = Math.random) {
   if (why) {
     if (!visit.leaving) log(`Leaving: ${why}`);
     visit.leaving = why;
+    // Out with its own weapon in hand: the bank would keep one still in the bag.
+    if (Supplies.wearAgain(sdk, state.worn)) return;
     clickExit(sdk, boss, visit, me, tick);
     return;
   }

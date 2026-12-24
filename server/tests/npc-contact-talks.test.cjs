@@ -20,10 +20,15 @@ const varbitId = (name) => core.CacheDefinitions.getVarbitId(name);
 const npcId = (name) => core.CacheDefinitions.getNpcId(name);
 const objId = (name) => core.CacheDefinitions.getObjId(name);
 const skill = (name) => core.Skill[name];
+const Tasks = () => require("../plugins/skills/slayer/Tasks.Slayer");
 
 before(async () => {
   await h.setup([[3165, 3487], [2553, 3080]]);
   core = h.core;
+  // A league relic's offer of tasks, with an amount to type.
+  h.PM.createApi("NpcContactTalksTest").onCustomEvent("slayer:task-offer", (request) => {
+    if (Offers.has(request.player)) Object.assign(request, { choices: 3, amount: { min: 1, max: 5 } });
+  });
 });
 after(() => h.teardown());
 
@@ -425,6 +430,58 @@ for (const [name, picks, attributes] of [
     }
   });
 }
+
+/** What is chosen once the talk itself is over: `reach` gets there, `answer` is the player's last click. */
+const Offers = new WeakSet();
+const amount = (f, count) => h.dispatch(f, { type: "dialogue_amount", amount: count });
+const pickMortimers = (f) => h.dispatch(f, { type: "dialogue_continue", widgetId: core.CacheDefinitions.getComponentId("slayer_task_choice:content"), childIndex: 0 });
+const askOffered = async (f) => { Offers.add(f.player); await h.converse(f, () => contact(f, CONTACT.VANNAKA), [TASK]); };
+const pickOffered = (f) => h.choose(f, h.shown(f).text.split("|")[0]);
+const askMortimer = (f) => h.converse(f, () => contact(f, CONTACT.MORTIMER), [TASK]);
+const PIN = "1234", PIN_HASH = "bank-pin:hash";
+const askGhrim = async (f) => {
+  f.player.setAttribute(PIN_HASH, require("../plugins/interface/bankpin/Common.BankPin").hash(f.player, PIN));
+  await h.converse(f, () => contact(f, CONTACT.GHRIM), [FARING, "No"]);
+};
+for (const [name, reach, answer, outcome] of [
+  ["Mortimer's task", askMortimer, pickMortimers, (f) => Boolean(Tasks().current(f.player))],
+  ["an offered task", askOffered, pickOffered, (f) => Boolean(f.player.getEnteredAmountAction())],
+  ["an offered task's amount", async (f) => { await askOffered(f); await pickOffered(f); }, (f) => amount(f, 3), (f) => Boolean(Tasks().current(f.player))],
+  ["the kingdom's window after the Bank PIN", askGhrim, (f) => amount(f, Number(PIN)),
+    (f) => f.player.getInterfaceId() === require("../plugins/world/ManagingMiscellania.plugin.js")._test.Interface.GROUP],
+]) {
+  test(`chosen after the talk, ${name} is not for a player who has died or left`, async (t) => {
+    for (const cut of [null, DEAD, LEFT]) {
+      const f = wanting(t);
+      await reach(f);
+      assert.equal(outcome(f), false);
+      cut?.(f);
+      await answer(f);
+      for (let i = 0; i < 3; i++) h.tick(f);
+      assert.equal(outcome(f), cut === null, String(cut));
+      f.player.setRegistered(true);
+    }
+  });
+}
+
+test("Mortimer's talk after the pick ends with a player who dies or leaves", async (t) => {
+  const picked = async (line, cut) => {
+    const f = wanting(t);
+    f.player.getPacketSender().sendVarbit(varbitId("slayer_points"), 100);
+    await askMortimer(f);
+    const result = await played(f, () => pickMortimers(f), ["Can I cancel that task? (100 Points)"], line, cut);
+    f.player.setRegistered(true);
+    return result;
+  };
+  const whole = await picked(0, null);
+  assert.ok(whole.lines > 2, "it is played to its end");
+  for (const cut of [DEAD, LEFT]) {
+    for (let line = 1; line <= whole.lines; line++) {
+      const { had, has } = await picked(line, cut);
+      assert.equal(has, had, `line ${line} ${cut}`);
+    }
+  }
+});
 
 test("Ghrim in person collects nothing and opens nothing once the two are parted", async (t) => {
   const id = npcId("misc_advisor_ghrim_2ops");

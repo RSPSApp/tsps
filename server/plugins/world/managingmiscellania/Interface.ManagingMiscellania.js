@@ -16,6 +16,7 @@
  */
 
 const Common = require("./Common.ManagingMiscellania");
+const { stillTalking } = require("../../npcs/StillTalking");
 
 /**
  * Components by the cache's gameval names: revision 243 rebuilt the interface (IF3, drawn by
@@ -113,7 +114,7 @@ function open(player, contacted = false) {
   const kingdom = Common.catchUp(player);
   if (!kingdom) return false;
   // The Bank PIN guards this (Wiki: Bank_PIN); a locked PIN asks first, then reopens it.
-  const pin = { player, feature: "miscellania", resume: () => open(player, contacted) };
+  const pin = { player, feature: "miscellania", resume: () => stillTalking(player) && open(player, contacted) };
   Common.getApi().emitCustomEvent("bank-pin:guard", pin);
   if (pin.locked) return true;
   if (contacted) byContact.add(player);

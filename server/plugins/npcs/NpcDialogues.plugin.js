@@ -2010,7 +2010,8 @@ module.exports = {
      * A missing variant plays the NPC's default transcript unless `exact` is set.
      * `steps` instead of a variant: talk the NPC has no page for (NPC Contact's), in the transcripts' own step types plus
      * { type: "play", play(player) }, whose steps are worked out when the talk gets there. No page's conditions apply.
-     * `whileTalking` ends the talk, with nothing more said or done, once the player can't go on with it (StillTalking.js).
+     * `whileTalking` ends the talk at its next menu or step once the player can't go on with it (StillTalking.js): nothing more
+     * is done, though Continue still reads the lines up to there.
      */
     /**
      * An item's own transcript (Haunted wine bottle, Magic egg ball): no NPC speaks it, so it

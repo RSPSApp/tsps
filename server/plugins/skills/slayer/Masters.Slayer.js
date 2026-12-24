@@ -39,6 +39,7 @@ const Tasks = require("./Tasks.Slayer");
 const Choice = require("./Choice.Slayer");
 const Offer = require("./Offer.Slayer");
 const Rewards = require("./Rewards.Slayer");
+const { stillTalking } = require("../../npcs/StillTalking");
 
 /** Set when the player accepts Turael's offer to replace a task he wouldn't give. */
 const REPLACE_ATTRIBUTE = "slayer:replace-offered";
@@ -258,6 +259,7 @@ function swapAction(request, master) {
 
 /** The count typed for a swap: out of range says so and keeps the TzHaar task; else the swap and the talk's rest. */
 function swapCount(player, master, taskId, npcId, count) {
+  if (!stillTalking(player)) return;
   const max = Tasks.tzhaarBossMax(player);
   const amount = Math.floor(Number(count));
   if (!Number.isInteger(amount) || amount < 1 || amount > max) {
@@ -643,7 +645,7 @@ function mortimerAction(request, master) {
  */
 function taskChosen({ player, master, npcId }) {
   const definition = npcId != null ? core.NpcDefinition.forId(npcId) : null;
-  const request = { player, npcId, variant: "standard-dialogue", select: afterTaskChoice, handled: false };
+  const request = { player, npcId, variant: "standard-dialogue", select: afterTaskChoice, whileTalking: true, handled: false };
   if (definition) api.emitCustomEvent("npc-dialogue:start", request);
   if (request.handled) return;
   const task = Tasks.current(player);

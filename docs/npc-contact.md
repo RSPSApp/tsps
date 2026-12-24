@@ -90,10 +90,11 @@ Bert's line when there is sand to send, and Advisor Ghrim's goodbye.
     he asks for less sand, and Advisor Ghrim for "a smaller stack" of what doesn't fit; both do so in person too.
 12. The words when the kingdom's window, opened by the spell, refuses to deposit or withdraw.
 13. Amy repeats a contract still in hand, as her Contract option does.
-14. A talk by the spell ends, with nothing more said, given, taken, changed or opened, once the player has died or left the
-    game (`whileTalking` on `npc-dialogue:start`, `npcs/StillTalking.js`). That covers every contact, the Slayer masters' tasks
-    among them. A quest that answers a contact itself (Dream Mentor, While Guthix Sleeps) plays its talk as before. In person
-    the Dark Mage and Advisor Ghrim also stop once the player is more than 5 tiles away.
+14. Once the player has died or left the game, a talk by the spell gives, takes, changes and opens nothing more. It ends at its
+    next menu or step; Continue still reads the lines up to there (`whileTalking` on `npc-dialogue:start`,
+    `npcs/StillTalking.js`). That covers every contact, and what is chosen after a talk: a Slayer task, its amount, and the
+    kingdom's window after a Bank PIN. A quest that answers a contact itself (Dream Mentor, While Guthix Sleeps) plays its
+    talk as before. In person the Dark Mage and Advisor Ghrim also stop once the player is more than 5 tiles away.
 
 ## Not covered
 

@@ -125,6 +125,9 @@ function playChurn(player, row) {
   player.performAnimation(new Common.core.Animation(row.seqId));
 }
 
+/** Changes with every teleport the player starts or lands from. */
+const teleports = (player) => `${player.getTeleportSerial()} ${player.getTeleportStarts()}`;
+
 /**
  * Churns `amount`: the animation plays on the choice, the first item comes a cycle less a tick
  * later and each next one a full cycle after that, the animation starting again with each item
@@ -138,10 +141,9 @@ function start(player, rows, amount) {
   let remaining = amount;
   let wait = scheduledTicks(Common.api, player, Common.core.Skill.COOKING, row.ticks - 1);
   playChurn(player, row);
-  const teleports = () => `${player.getTeleportSerial()} ${player.getTeleportStarts()}`;
-  const before = teleports();
+  const before = teleports(player);
   Common.run(player, () => {
-    if (teleports() !== before || HomeTeleport.isCasting(player) || player.getMovementQueue().isMovementBlocked()) return false;
+    if (teleports(player) !== before || HomeTeleport.isCasting(player) || player.getMovementQueue().isMovementBlocked()) return false;
     if (--wait > 0) return true;
     const actions = Common.actionsPerCycle(player, "make");
     for (let made = 0; made < actions && remaining > 0; made++) {
@@ -175,8 +177,11 @@ function offer(player, used = null) {
   const items = [...chosen.keys()];
   const most = Math.max(...[...chosen.values()].map((rows) => carriedFor(player, rows)));
   const { CreationMenu } = Common.core;
+  const before = teleports(player);
   player.getPacketSender().sendCreationMenu(new CreationMenu(MENU_TITLE, items, {
     execute: (itemId, amount) => {
+      // Neither a teleport nor a death closes the menu.
+      if (teleports(player) !== before || !player.isRegistered() || player.getHitpoints() <= 0) return;
       const rows = chosen.get(itemId);
       const row = rows && nextRow(player, rows);
       if (!row || !hasLevel(player, row)) return;

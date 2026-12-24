@@ -305,6 +305,21 @@ test("the next input gone during the wait stops the churn and ends the productio
   assert.equal(ended.length, 1);
 });
 
+test("a choice made after a teleport, a death or a logout churns nothing", () => {
+  for (const [bucket, count] of [["bucket_milk", 3], ["bottomless_milk_bucket_filled", 1]]) {
+    for (const change of [
+      (p) => p.teleports[0]++, (p) => p.teleports[1]++, (p) => { p.getHitpoints = () => 0; }, (p) => { p.isRegistered = () => false; },
+    ]) {
+      const p = Object.assign(churner(99, [[bucket, count]]), { milk: 5 });
+      churn(p);
+      change(p);
+      p.sent.menu.execute(obj("pot_of_cream"), 3);
+      ticks(40);
+      assert.deepEqual([p.inventory.getAmount(obj("pot_of_cream")), p.xp, p.seqs], [0, [], []], `${bucket}: ${change}`);
+    }
+  }
+});
+
 test("a teleport stops the churn, when it is cast, starts or lands", (t) => {
   let casting = null;
   t.mock.method(HomeTeleport, "isCasting", (p) => p === casting);

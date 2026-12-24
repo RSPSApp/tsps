@@ -12,7 +12,7 @@ module.exports=function registerSurok({api,stage,advance,held,give,play}){
  const fights=new WeakMap(),targets=new WeakMap(),climbing=new WeakSet();
  const loc=(x,y,z=2)=>new Location(x,y,z),dressed=p=>ROBES.every(id=>p.getEquipment().contains(id));
  const spell=p=>p.getCombat().getSelectedSpell()??p.getCombat().getCastSpell();
- const damage=(p,n)=>p.getCombat().getHitQueue().addPendingDamage([new HitDamage(n,HitMask.RED)]);
+ const damage=(p,n)=>p.getCombat().getHitQueue().addPendingDamage([new HitDamage(n,HitMask.RED).markAttack()]);
  const random=(a,b)=>a+Math.floor(Math.random()*(b-a+1));
  function remove(f,n){if(n){targets.delete(n);f.enemies.delete(n);api.removeNpc(n);}}
  function spawn(f,id,x,y,hp){
@@ -116,7 +116,7 @@ module.exports=function registerSurok({api,stage,advance,held,give,play}){
   if(correct){t.weak=true;t.boundUntil=f.ticks+(strong?0:20);e.attacker.sendMessage(strong?'The Strong Warrior is weakened.':'The Agile Warrior is bound.');}
  }
  function hitRoll(e){const t=targets.get(e.target),s=spell(e.attacker);if(t&&((e.target.getId()===STRONG?WEAKEN:BIND).includes(s)||t.surge&&ELEMENTS.some(list=>list.includes(s))))e.forceAccurate=true;}
- function pickup(e){const f=fights.get(e.player);if(!f?.explosive||e.groundItemId!==LIT_EXPLOSIVE||e.groundItem!==f.explosive.ground)return false;e.handled=true;explode(f);return true;}
+ function pickup(e){const f=fights.get(e.player);if(e.source==='telegrab'||!f?.explosive||e.groundItemId!==LIT_EXPLOSIVE||e.groundItem!==f.explosive.ground)return false;e.handled=true;explode(f);return true;}
  function telegrab({player,itemId,position}){const f=fights.get(player);if(itemId===LIT_EXPLOSIVE&&f?.explosive&&f.explosive.position.equals(position)){f.explosive.grabbed=true;f.explosive.ground=null;}}
  function alchemy(e){const f=fights.get(e.player);if(e.itemId===LIT_EXPLOSIVE&&f?.explosive?.grabbed){e.allowed=true;e.coins=0;e.confirm=false;e.keepItem=false;e.recast=false;}}
  function alchemised({player,itemId}){const f=fights.get(player);if(itemId===LIT_EXPLOSIVE&&f?.explosive?.grabbed){f.explosive=null;player.sendMessage('The lit explosive is safely neutralised.');}}

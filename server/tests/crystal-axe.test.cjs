@@ -12,7 +12,9 @@ const CrystalAxe = require("../plugins/skills/woodcutting/CrystalAxe.Woodcutting
 
 const itemActions = new Map();
 CrystalAxe.attach({
-  core: { Equipment, ItemIds, ItemIdentifiers: require("../dist/util/ItemIdentifiers").ItemIdentifiers },
+  core: { Equipment, ItemIds, ItemIdentifiers: require("../dist/util/ItemIdentifiers").ItemIdentifiers, Bank: {} },
+  persistAttribute() {},
+  onCustomEvent() {},
   onItemAction: (name, actions) => itemActions.set(name, actions),
   onItemOnItem() {},
 });

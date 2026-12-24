@@ -6,7 +6,7 @@ Smelting at furnaces and smithing at anvils (`server/plugins/skills/Smithing.plu
 
 - **Anvil products come from the cache.** Enum 846 maps a product to its level, 845 to its bars and 844 to the amount made. Interface 312 draws its own products: client script 430 switches on varbit `smithing_bar_type` (enum 1253: 1 bronze ... 6 runite, 7 lovakite) and lays the slots out, hiding claws until Death Plateau (varp 314), greying out dart tips until The Tourist Trap, and showing bolts, limbs, javelin tips and keel parts only on members worlds (keel parts after Pandemonium, script 9022).
 - **`yarn dump:smithing`** reads that layout out of script 430 into `server/plugins/skills/data/smithing-anvil-layout.json` (component, product obj, label, members, quest). `yarn dump:smithing --check` exits 1 when the cache no longer matches it. There is no enum or table with the layout.
-- **`server/plugins/skills/data/smithing.json`** holds what the cache doesn't: furnace recipes and their messages, experience (per bar, Wiki), the "You hammer the ..." phrases, cannonballs, blurite products and barbarian spears.
+- **`server/plugins/skills/data/smithing.json`** holds what the cache doesn't: furnace recipes and their messages, experience (per bar, Wiki), the "You hammer the ..." phrases, cannonballs, blurite products, barbarian spears and what Sailing needs from an anvil.
 - Enum 1101 maps a product component to the 1-based slot index varbit `smithing_item_lasttype` holds.
 
 ## Smelting
@@ -22,6 +22,7 @@ Smelting at furnaces and smithing at anvils (`server/plugins/skills/Smithing.plu
 - **Furnaces under other names** work as any furnace: the Clay forge (Neitiznot), Volcanic Furnace (Mount Karuulm), Lava forge (Mor Ul Rek), Ancient Furnace (Grimstone Dungeon) and Cam Torum's Forge smelt, take ore, sand and cannonball bars, and open the gold and silver jewellery menus, like a Furnace **(Wiki: Furnace, Clay forge "functionally identical to normal furnaces", Volcanic Furnace, Lava forge, Ancient Furnace, Forge (Cam Torum) "can be used as a regular furnace after the completion of Perilous Moons")**. In rsprox capture 1098 (Leagues, rev 237), Smelt at Cam Torum's Forge opens the same smelting menu as a Furnace. Before Perilous Moons is complete, every option on the Forge and any item used on it is refused with "You need to have completed Perilous Moons to use the Forge." (ours: the refusal before the quest is unrecorded; `quests` in furnaces.json). The names are in `server/plugins/skills/data/furnaces.json`, shared by Smithing, Crafting and the Desert Treasure II rings. The Ancient Furnace casts cannonballs at 5 ticks an action instead of 10 (Wiki: Ancient Furnace, Cannonball); see Cannonballs.
 - **Blurite** needs The Knight's Sword **(Wiki)**. **Lovakite** is smelted only at the Lovakite furnace in Lovakengj (45 Smithing, 1 ore + 2 coal, 20 XP) **(Wiki)**.
 - **Lunar bar:** one lunar ore at a furnace makes one lunar bar at level 1 for 6.2 XP **(Wiki)**; Superheat Item picks the recipe up at 43 Magic. "You smelt the magic ore in the furnace." then "You retrieve a lunar bar." (rec 227/01768, duplicated in 227/910302). The missing-ore line follows the pattern **(unverified)**.
+- **Smithing catalyst:** carried while smelting a bar that uses coal, one a bar halves its coal and doubles its experience **(Wiki)**.
 - **Coal bag:** a carried coal bag's coal is used after the inventory's (docs/storage-items.md).
 
 ### Molten glass
@@ -42,7 +43,8 @@ Smelting at furnaces and smithing at anvils (`server/plugins/skills/Smithing.plu
 - **Messages:** "You hammer the steel and make ten dart tips.", on the spam channel. Captured (rev 237+): a platebody, a plateskirt, fifteen arrowtips, ten crossbow bolts, a two-handed sword, ten dart tips, a dagger, an axe, a full helm, a medium helm, a kite shield, a square shield, a pair of plate legs, some keel parts, a mithril grapple tip, a bullseye lantern. The other phrases follow the same style **(unverified)**.
 - **Experience** is the bar's rate times the bars used (Wiki: 12.5 bronze ... 75 runite, 60 lovakite). Keel parts take 5 bars (187.5 XP for steel); Shayzien armour (1)-(5) comes from lovakite.
 - **Quest and members gates** follow script 430: claws (Death Plateau), dart tips (The Tourist Trap), keel parts (Pandemonium), members-only slots on free worlds.
-- **Hammers:** a hammer, or an Imcando hammer carried or wielded in either hand **(Wiki)**.
+- **Hammers:** a hammer, or an Imcando hammer carried or wielded in either hand **(Wiki)**. Its Swap, and that of Amy's saw, turns it into the off-hand version and back, in the pack or into the other hand (update post "Slayer Partners", 14 August 2024); it moves as the bruma torch does ([Wintertodt](wintertodt.md)).
+- **The Smiths' uniform:** each piece worn is a 20% chance, the full set 100%, that an item takes 4 ticks instead of 5 **(Wiki)**.
 - **Calcified deposits** (Wiki): a deposit used on an anvil with a hammer is crushed one at a time, three ticks apart, for 1 Smithing XP each. Three in four give 5-15 blessed bone shards, the rest one calcified moth. The Wiki gives the time and the loot; the loop's first-crush timing and `human_smithing` follow the Barronite Crusher and the anvil loop **(unverified)**.
 - **The rusted anvil** in Lumbridge only works bronze. **Doric's anvil** asks Doric's Quest through `smithing:anvil-access`.
 - **Blurite** isn't on interface 312: a blurite bar used on an anvil (or Smith with only blurite) opens a menu of blurite bolts (unf) (8 Smithing, 10 a bar) and limbs (13), 17.5 XP each, after The Knight's Sword **(Wiki)**.
@@ -52,6 +54,27 @@ Smelting at furnaces and smithing at anvils (`server/plugins/skills/Smithing.plu
 - A bar and an ammo mould at any furnace make 4 cannonballs; a double ammo mould takes two bars a time for 8 at the same speed. Bronze 5, iron 20, steel 35, mithril 55, adamant 75, rune 90 Smithing; 8.8 / 17.2 / 25.6 / 34 / 42.4 / 50.8 XP a bar. Needs Dwarf Cannon.
 - The Smelt menu offers a cannonball for each bar carried with a mould; a bar used on a furnace opens its own.
 - 8 ticks, then 10 between (the Wiki's recipe). At the Ancient Furnace, 5 ticks an action (Wiki); with no figure for its first batch, TSPS pours 4 ticks in, inside the 5-tick action. The bone-burying animation (827). Messages **(unverified)**: "You heat the steel bar into a liquid state.", "You pour the molten metal into your cannonball mould.", "The molten metal cools slowly to form 4 cannonballs."
+
+- **Granite cannonballs:** granite dust and a steel cannonball used on each other, one of each a ball, at 50 Smithing (boostable), with no tool, time, quest or experience. "A message asks how many the player would like to make" and any amount is made at once: "You apply a thick coating of granite dust to your steel cannonballs." (Granite cannonball's page; Granite dust's has "to your cannonballs."). On another metal's cannonball: "Granite dust can will only stick to steel cannonballs!" (live's wording). A killer gets steel cannonballs for the victim's granite ones (`deathComponents` in `item-gameplay.json`). Ours: the amount is typed ("How many would you like to make?"), one ball is made without asking, and the words of the level refusal.
+
+## Sailing's anvil work (Wiki, no captures)
+
+`Sailing.Smithing.js`, with the recipes in `smithing.json` (`sailing`). All of it needs a hammer, Pandemonium and a members world; levels can be boosted. The Chasm of Fire's anvil makes none of it: it "can only be used to process crushed infernal shale and oathplate shards". Bars still work there, which that line rules out too.
+
+| Metal | Cannonballs | Chainshot XP | Incendiary XP | Large keel parts |
+| --- | --- | --- | --- | --- |
+| Bronze | 5 | 10 | 5 | 10 |
+| Iron | 20 | 16 | 10 | 22 |
+| Steel | 35 | 24 | 15 | 38 |
+| Mithril | 55 | 30 | 20 | 56 |
+| Adamant | 75 | 40 | 25 | 74 |
+| Rune | 90 | 48 | 30 | 86 |
+
+- **Chainshot cannonballs** (2 cannonballs and a chain) and **incendiary cannonballs** (2 cannonballs and 10 rubium splinters) come two at a time, every 3 ticks, "in batches of 56 (up to 28 actions per batch)". The 27 May 2026 update's news says 2 ticks; each item's page and its change log say 3, and the money making guide's 1,976 sets an hour fits 3, so 3 is used. They are made "by left-clicking "Smith" on the anvil; using either the splinters or the cannonball on the anvil will not work": splinters say "You need to purify the ore first, by smelting it in a furnace". Dragon ones can't be made.
+- **Large keel parts** take 5 keel parts and give 5 XP, in the anvil's usual 5 ticks (4 with the Smiths' uniform).
+- **At the dragon forge**, after Dragon Slayer II too: 15 dragon nails from a dragon metal sheet (92, 350 XP), dragon keel parts from 2 sheets (94, 700 XP), large dragon keel parts from 2 dragon keel parts (94, 500 XP), 4 ticks each. Without Pandemonium a sheet says "You probably shouldn't just go messing around with the dragon sheets without knowing what you're doing." The forge "can only be used to smith dragon equipment", so it opens no bar interface.
+- The Smiths' uniform leaves the cannonballs and the dragon forge alone. The Wiki says so of incendiary cannonballs and dragon metal sheets; the rest follows from its one bonus, 5 ticks to 4.
+- **Ours, unrecorded:** Smith opens the shared make-X menu ("What would you like to make?") of what the materials carried make, before the bars' interface; a bar used on the anvil still opens that one, and Smith does too while none of it can be made yet. Keel parts and dragon metal sheets can also be used on the anvil. The first item comes 3 ticks after the choice, as with bars, with the same hammering. No line is sent for each item, as none is known. The words for a missing hammer, level, material or slot are ours.
 
 ## Gear (Wiki, no captures)
 
@@ -65,7 +88,8 @@ Smelting at furnaces and smithing at anvils (`server/plugins/skills/Smithing.plu
 - **Godsword blade** (recs 1515, 1517): Smith with two different pieces, or a piece used on the anvil, shows "You set to work, trying to fix the ancient sword..." with `human_smithing`, again 3 ticks later, and 6 ticks in the pieces become the next one, shown in an item box "Even for an experienced smith it is not an easy task, but eventually it is done.", with 100 XP (80 Smithing). Shards make pairs, a pair and the last shard the blade. "You need at least two different Godsword blade pieces in your inventory to reforge them." / "You'll need a hammer if you wish to repair the Godsword." A hilt used on the blade makes the godsword.
 - **Dragon sq shield** (rec 1514): a half used on an anvil shows "You set to work trying to fix the ancient shield. ..."; on continue the hammering starts (twice, 3 ticks apart), 6 ticks later "Even for an experienced armourer ... restored the dragon square shield to its former glory.", and the shield and 75 XP come when that is continued (60 Smithing). "You need to find the other half of this shield in order to repair it." / "You'll need a hammer if you want to attempt to repair this shield." / halves on each other: "You'll need to repair the shield at an anvil, with a hammer."
 - **Dragonfire shield and ward** (rec 579, Leagues): Smith (or the visage or shield used on an anvil) with an anti-dragon shield and a draconic or skeletal visage shows the visage and the first message; the hammering starts on continue, again 4 ticks later, and 8 ticks in the uncharged shield is given and shown. 90 Smithing, 2,000 XP **(Wiki)**. The ward's messages follow the shield's **(unverified)**.
-- **Dragon forge** (Ancient Cavern, loc `ds2_ac_forge_anvil`), after Dragon Slayer II **(Wiki)**: dragon sq shield + slice + shard → dragon kiteshield (75, 1,000 XP); dragon chainbody + lump + shard → dragon platebody (90, 2,000 XP).
+- **Dragon forge** (Ancient Cavern, loc `ds2_ac_forge_anvil`), after Dragon Slayer II **(Wiki)**: dragon sq shield + slice + shard → dragon kiteshield (75, 1,000 XP); dragon chainbody + lump + shard → dragon platebody (90, 2,000 XP). Its nails and keel parts are under Sailing's anvil work.
+- **Aquanite hopper** **(Wiki)**: an aquanite tendon used on an anvil with a mithril bar: 60 Smithing, 350 XP, 7 ticks ([aquanite-hopper.md](aquanite-hopper.md)).
 - **Ancient wyvern shield** (Fossil Island, loc `fossil_lab_shield_maker`) **(Wiki)**: wyvern visage + elemental shield, 66 Smithing and Magic, 2,000 XP in each, draining Magic to 0.
 - **Barbarian spears and hastas** **(Wiki)**: at a barbarian anvil only, one bar and its matching log (logs, oak, willow, maple, yew, magic): 5/20/35/55/75/90 Smithing, 25-150 XP. Selection opens the barbarian hammering animation; the first output comes three ticks later, then outputs are four ticks apart (capture 224/01530: selection/animation1777, output1780/1784/1788). Smith says "You should select a suitable metal bar from your inventory and use it on the anvil."; no hammer: "You need a hammer in order to smith here." (recs 1530, 1533). Production repeats the cache's barbarian smithing animation (`brut_human_smithing`, 6712), with its Imcando variant when applicable.
 
@@ -98,8 +122,6 @@ A rendered native walkthrough verified both complete instruction/craft/report pa
 
 ## Not done
 
-- Smiths' Uniform speed-up, the smithing catalyst, and the Ancient Furnace (Grimstone, Sailing 87).
-- Chainshot and incendiary cannonballs, large keel parts, dragon keel parts and dragon nails, granite cannonballs.
 - Elemental metal outside Elemental Workshop.
 - The level-up "You have unlocked: ..." messages.
 - Superheat Item still treats blurite as a 13 Smithing bar (the Wiki says 10 by spell).

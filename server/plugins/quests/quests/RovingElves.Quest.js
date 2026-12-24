@@ -9,18 +9,17 @@
  *
  * Stages (varp 402 "roving_elves_quest"; the cache quest table row 122 gives
  * endstate 6, and quest script 4024 reads varp 402 for quest 122):
- *   0 not started, 1 started (Islwyn), 2 spoken to Eluned, 3 seed recovered,
- *   4 seed enchanted, 5 seed planted, 6 complete.
+ *   0 not started, 1 started (Islwyn), 2 as Islwyn sends the player to Eluned (rsprox 970670,
+ *   970874), 3 as Eluned answers the player who takes her task (970670, 970879), 4 seed enchanted,
+ *   5 seed planted, 6 complete. The recovered seed has no stage of its own.
  *
  * Requirements (cache quest table row 122 requirement_quests): Regicide (119)
  * and Waterfall Quest (158); the start hook gates on Regicide through the
  * quest:is-complete custom event, as instructed. The pebble itself only exists
  * if Waterfall Quest has been played.
  *
- * NPCs: Islwyn 7780/8675, Eluned 5304/8766/8767, Ilfeen 8676/8769. The roving
- * pair is not in npc-spawns.json (the world spawns under those names are Song of
- * the Elves bodies), so a per-player owner-only copy of each is spawned at the
- * wiki start spot (2289,3146) once Regicide is complete, and removed on logout.
+ * NPCs: Islwyn 7780/8675, Eluned 5304/8766/8767, Ilfeen 8676/8769. They are world spawns, the
+ * multinpc parents live has (890, 1116 and 4003): see docs/npc-spawns.md, "Roving Elves".
  *
  * Rewards (OSRS Wiki + cache row 122): 1 Quest point, 10,000 Strength XP and a
  * used crystal bow or crystal shield with 500 charges, chosen in the transcript.
@@ -37,8 +36,7 @@
  *    sale stays 900,000 for a bow and 750,000 for a shield.
  *    Her post-quest first conversation plays from this page, and later ones
  *    continue on the "Ilfeen" page.
- *  - Talking to a player who has not completed Regicide has no Roving Elves
- *    variant (the NPCs are not spawned for them).
+ *  - A player who has not completed Regicide hears the first talk, but the quest does not start.
  */
 module.exports = function registerRovingElvesQuest(api) {
   const {
@@ -57,9 +55,7 @@ module.exports = function registerRovingElvesQuest(api) {
 
   const PAGE = "Roving Elves";
 
-  const ISLWYN_NPC_ID = NpcIdentifiers.ISLWYN; // 7780, the spawned start body
   const ELUNED_NPC_ID = NpcIdentifiers.ELUNED; // 8766, also the plant chathead
-  const ILFEEN_NPC_ID = NpcIdentifiers.ILFEEN; // 8676
   const ISLWYN_NPC_IDS = new Set([NpcIdentifiers.ISLWYN, NpcIdentifiers.ISLWYN_2]); // 7780, 8675
   const ELUNED_NPC_IDS = new Set([
     NpcIdentifiers.ELUNED, // 8766
@@ -67,12 +63,15 @@ module.exports = function registerRovingElvesQuest(api) {
     NpcIdentifiers.ELUNED_3, // 8767
   ]);
   const ILFEEN_NPC_IDS = new Set([NpcIdentifiers.ILFEEN, NpcIdentifiers.ILFEEN_2]); // 8676, 8769
+  /** Islwyn in Prifddinas, with his own page's talk; the crystal equipment he sells there is this quest page's. */
+  const CITY_ISLWYN_NPC_IDS = new Set([NpcIdentifiers.ISLWYN_4, NpcIdentifiers.ISLWYN_8]); // 8819, 9146
+  for (const id of CITY_ISLWYN_NPC_IDS) ISLWYN_NPC_IDS.add(id);
   const OWNED_NPC_IDS = new Set([...ISLWYN_NPC_IDS, ...ELUNED_NPC_IDS, ...ILFEEN_NPC_IDS]);
 
   const VARP_ROVING_ELVES = 402; // "roving_elves_quest"
   const STAGE_STARTED = 1;
-  const STAGE_SPOKEN_ELUNED = 2;
-  const STAGE_HAS_SEED = 3;
+  const STAGE_SENT_TO_ELUNED = 2;
+  const STAGE_SPOKEN_ELUNED = 3;
   const STAGE_ENCHANTED = 4;
   const STAGE_PLANTED = 5;
   const STAGE_COMPLETE = 6;
@@ -124,9 +123,6 @@ module.exports = function registerRovingElvesQuest(api) {
   const WRONG_PLACE_VARIANT = "rest-in-peace-planting-the-seed-trying-to-plant-the-seed-at-an-incorrect-location";
   const PLANTED_VARIANT = "rest-in-peace-planting-the-seed-planting-the-seed-in-the-chalice-of-eternity-cavern";
 
-  const ISLWYN_SPAWN_TILE = { x: 2289, y: 3146, z: 0 }; // cache row 122 startcoord (2289,3146)
-  const ELUNED_SPAWN_TILE = { x: 2290, y: 3145, z: 0 };
-  const ILFEEN_SPAWN_TILE = { x: 2291, y: 3148, z: 0 };
   const ILFEEN_MET_ATTRIBUTE = "quest.roving_elves.ilfeen-met";
   const chantCount = (player) => Math.max(0, Number(player.getAttribute(ILFEEN_CHANTS_ATTRIBUTE)) || 0);
   const chantPrice = (player, shield) => {
@@ -138,7 +134,6 @@ module.exports = function registerRovingElvesQuest(api) {
   const REWARD_CHOICE_SHIELD = 2;
 
   let quest;
-  const rovingNpcsByPlayer = new Map();
 
   const held = (player, itemId, amount = 1) => player.getInventory().getAmount(itemId) >= amount;
   const give = (player, itemId, amount = 1) => player.getInventory().adds(itemId, amount);
@@ -197,7 +192,7 @@ module.exports = function registerRovingElvesQuest(api) {
            "I will need a <col=800000>spade</col>."]
         : ["I lost the enchanted seed. <col=800000>Eluned</col> can make another."];
     }
-    if (stage >= STAGE_HAS_SEED) {
+    if (stage >= STAGE_STARTED && hasOldSeed(player)) {
       return [
         "I recovered the consecration seed from Glarial's old tomb.",
         "I should take it to <col=800000>Eluned</col> so she can enchant it.",
@@ -257,11 +252,7 @@ module.exports = function registerRovingElvesQuest(api) {
     if (stage >= STAGE_COMPLETE) return "post-quest-talking-to-islwyn";
     if (stage >= STAGE_PLANTED) return "rest-in-peace-talking-to-islwyn";
     if (stage >= STAGE_ENCHANTED) return "enchanting-the-seed-talking-to-islwyn-after-enchanting-the-crystal-seed";
-    if (stage >= STAGE_HAS_SEED) {
-      return hasOldSeed(player)
-        ? "enchanting-the-seed-talking-to-islwyn-with-the-crystal-seed"
-        : "consecrating-the-tomb-talking-to-islwyn-again";
-    }
+    if (stage >= STAGE_STARTED && hasOldSeed(player)) return "enchanting-the-seed-talking-to-islwyn-with-the-crystal-seed";
     if (stage >= STAGE_SPOKEN_ELUNED) return "consecrating-the-tomb-talking-to-islwyn-again";
     if (stage >= STAGE_STARTED) return "roving-elves-talking-to-islwyn-again";
     return "roving-elves-talking-to-islwyn-or-eluned";
@@ -276,23 +267,15 @@ module.exports = function registerRovingElvesQuest(api) {
         ? "enchanting-the-seed-talking-to-eluned-with-the-enchanted-seed"
         : "enchanting-the-seed-talking-to-eluned-after-losing-the-enchanted-seed";
     }
-    if (stage >= STAGE_HAS_SEED) {
-      return hasOldSeed(player)
-        ? "enchanting-the-seed-talking-to-eluned-with-the-crystal-seed"
-        : "consecrating-the-tomb-talking-to-eluned-again";
-    }
     // Quest Helper checks the seed in the inventory/bank before its stage-3
     // conditional, so a player who entered the tomb before speaking to Eluned
     // still hands the seed straight over.
     if (stage >= STAGE_STARTED && hasOldSeed(player)) {
-      quest.setStage(player, STAGE_HAS_SEED);
+      if (stage < STAGE_SPOKEN_ELUNED) quest.setStage(player, STAGE_SPOKEN_ELUNED);
       return "enchanting-the-seed-talking-to-eluned-with-the-crystal-seed";
     }
     if (stage >= STAGE_SPOKEN_ELUNED) return "consecrating-the-tomb-talking-to-eluned-again";
-    if (stage >= STAGE_STARTED) {
-      quest.setStage(player, STAGE_SPOKEN_ELUNED);
-      return "consecrating-the-tomb-talking-to-eluned";
-    }
+    if (stage >= STAGE_STARTED) return "consecrating-the-tomb-talking-to-eluned";
     return "roving-elves-talking-to-islwyn-or-eluned";
   }
 
@@ -307,10 +290,48 @@ module.exports = function registerRovingElvesQuest(api) {
 
   function selectVariant({ npcId, player }) {
     if (!player) return null;
+    if (CITY_ISLWYN_NPC_IDS.has(npcId)) return questComplete(player, "song_of_the_elves") ? CITY_ISLWYN_TALK : null;
     if (ISLWYN_NPC_IDS.has(npcId)) return islwynVariant(player);
     if (ELUNED_NPC_IDS.has(npcId)) return elunedVariant(player);
     if (ILFEEN_NPC_IDS.has(npcId)) return ilfeenVariant(player);
     return null;
+  }
+
+  const CITY_ISLWYN_TALK = { page: "Islwyn", variant: "after-song-of-the-elves" };
+  const BUSY_ISLWYN = { page: "Islwyn", variant: "during-regicide" };
+  const SALES = { page: "Roving Elves", variant: "post-quest-talking-to-islwyn" };
+  const SALES_QUESTION = "Actually, I wanted to talk about crystal equipment.";
+  const CITY_SALES = ["I'd like to buy a bow.", "I'd like to buy a shield."];
+  const HALBERD_OPTION = "I'd like to buy a halberd.";
+
+  const optionSteps = (steps, text) => steps?.find((step) => step.type === "choice")?.options.find((option) => option.text === text)?.steps;
+
+  function islwynTalk({ player, npc, npcId }, variant, select) {
+    const request = { player, npc, npcId, variant, exact: true, select };
+    api.emitCustomEvent("npc-dialogue:start", request);
+    return request.handled === true;
+  }
+
+  /** Islwyn's "Trade" (Wiki: "a right-click trade option for purchasing crystal equipment"): his talk's menu of it. */
+  function tradeWithIslwyn(event) {
+    if (!ISLWYN_NPC_IDS.has(event.npcId)) return false;
+    if (!quest.isComplete(event.player)) return islwynTalk(event, BUSY_ISLWYN);
+    const menuOnly = (steps) => steps?.filter((step) => step.type === "choice");
+    // In Prifddinas his own page's menu: the quest page's answers send the player to the forest and to Arianwyn.
+    if (CITY_ISLWYN_NPC_IDS.has(event.npcId)) return islwynTalk(event, CITY_ISLWYN_TALK, menuOnly);
+    return islwynTalk(event, SALES, (steps) => menuOnly(optionSteps(steps, SALES_QUESTION)));
+  }
+
+  /** His city page only has the answers for a player without the coins; the quest page's option has both. */
+  function handleCityPurchase(event) {
+    if (!CITY_ISLWYN_NPC_IDS.has(event.npcId) || event.playing?.page !== CITY_ISLWYN_TALK.page) return;
+    if (!quest.isComplete(event.player) || !CITY_SALES.includes(event.option)) return;
+    event.end = islwynTalk(event, SALES, (steps) => optionSteps(optionSteps(steps, SALES_QUESTION), event.option));
+  }
+
+  /** Ours: he doesn't offer the halberd yet. The Wiki sells it after the hard Western Provinces diary; his talk only has the refusal. */
+  function hideHalberd(notice) {
+    if (CITY_ISLWYN_NPC_IDS.has(notice.npcId)) notice.options = notice.options.filter((option) => option.text !== HALBERD_OPTION);
   }
 
   /** Prose conditions on the Roving Elves/Ilfeen pages this plugin owns. */
@@ -405,6 +426,23 @@ module.exports = function registerRovingElvesQuest(api) {
     }
   }
 
+  /** The elves' lines the stage moves on, as they show. Islwyn says his again to a player who left before it. */
+  const STAGE_LINES = new Map([
+    ["I don't know the consecration process myself. You should speak to Eluned. She is wise in the ways of the ritual.", STAGE_SENT_TO_ELUNED],
+    ["Excellent. Now, the tomb's guardians will be protecting the seed, you'll need to defeat one of them to get it. Once you have it, return to me and I will re-enchant it.", STAGE_SPOKEN_ELUNED],
+  ]);
+
+  function handleStageLine(event) {
+    const target = STAGE_LINES.get(event?.text);
+    if (!event?.player || !target || !OWNED_NPC_IDS.has(event.npcId)) return;
+    const previous = event.before;
+    event.before = () => {
+      previous?.();
+      const stage = quest.getStage(event.player);
+      if (stage >= STAGE_STARTED && stage < target) quest.setStage(event.player, target);
+    };
+  }
+
   /** The transcript's only price line is the first chant. Later chants still name the price; the sentence below is ours. */
   function handleChantQuote(event) {
     if (!event?.player || !ILFEEN_NPC_IDS.has(event.npcId)) return;
@@ -446,16 +484,6 @@ module.exports = function registerRovingElvesQuest(api) {
     request.player.moveTo(new Location(TOMB_EXIT_TILE.x, TOMB_EXIT_TILE.y, TOMB_EXIT_TILE.z));
   }
 
-  /** Moss Guardians drop the consecration seed via npc-drops.json; picking it up advances the stage. */
-  function handleSeedPickup(event) {
-    const { player, groundItemId } = event;
-    if (!player || groundItemId !== OLD_SEED_ITEM_ID) return;
-    const stage = quest.getStage(player);
-    if (stage >= STAGE_STARTED && stage < STAGE_HAS_SEED && player.getInventory().getFreeSlots() > 0) {
-      quest.setStage(player, STAGE_HAS_SEED);
-    }
-  }
-
   /** The enchanted seed's Plant option replays the wiki plant messages. */
   function handleItemAction(event) {
     const { player, itemId } = event;
@@ -477,56 +505,9 @@ module.exports = function registerRovingElvesQuest(api) {
     startTranscript(api, player, ELUNED_NPC_ID, PAGE, PLANTED_VARIANT);
   }
 
-  // ==========================================================================
-  // NPC spawning (owner-only roving pair, only reachable after Regicide)
-  // ==========================================================================
-
-  function spawnRovingNpc(player, id, tile) {
-    return api.spawnNpc({
-      id,
-      x: tile.x,
-      y: tile.y,
-      z: tile.z,
-      wanderRadius: 0,
-      owner: player,
-      ownerOnly: true,
-    });
-  }
-
-  function spawnRovingElves(player) {
-    if (!player) return;
-    if (rovingNpcsByPlayer.has(player)) return;
-    if (!questComplete(player, "regicide")) return;
-    const spawned = [
-      spawnRovingNpc(player, ISLWYN_NPC_ID, ISLWYN_SPAWN_TILE),
-      spawnRovingNpc(player, ELUNED_NPC_ID, ELUNED_SPAWN_TILE),
-      spawnRovingNpc(player, ILFEEN_NPC_ID, ILFEEN_SPAWN_TILE),
-    ].filter(Boolean);
-    rovingNpcsByPlayer.set(player, spawned);
-  }
-
-  function removeRovingElves(player) {
-    const spawned = rovingNpcsByPlayer.get(player);
-    if (!spawned) return;
-    for (const npc of spawned) api.removeNpc(npc);
-    rovingNpcsByPlayer.delete(player);
-  }
-
   function handleLogin({ player }) {
     if (!player) return;
     refreshQuestList(player);
-    spawnRovingElves(player);
-  }
-
-  function handleLogout({ player }) {
-    if (!player) return;
-    removeRovingElves(player);
-  }
-
-  /** Completing Regicide while online must make the roving pair spawn without a relog. */
-  function handleQuestCompleted({ player, key }) {
-    if (!player || key !== "regicide") return;
-    spawnRovingElves(player);
   }
 
   api.persistAttribute(ILFEEN_MET_ATTRIBUTE, 0);
@@ -548,17 +529,18 @@ module.exports = function registerRovingElvesQuest(api) {
     onReward: grantReward,
   });
 
+  api.onNpcInteraction("Islwyn", { Trade: tradeWithIslwyn });
   api.onNpcDialogueVariant(selectVariant);
   api.onNpcDialogueCondition(answerCondition);
   api.onCustomEvent("npc-dialogue:hook", handleStartHook);
   api.onCustomEvent("npc-dialogue:action", handleAction);
+  api.onCustomEvent("npc-dialogue:line", handleStageLine);
   api.onCustomEvent("npc-dialogue:line", handleChantQuote);
   api.onCustomEvent("npc-dialogue:choice", handleRewardChoice);
+  api.onCustomEvent("npc-dialogue:choice", handleCityPurchase);
+  api.onCustomEvent("npc-dialogue:menu", hideHalberd);
   api.onCustomEvent("ladders:climb", claimTombLadder);
   api.onItemOnObject(handlePebbleOnTombstone, { noted: false });
   api.onItemAction(handleItemAction);
-  api.onGroundItemPickup(handleSeedPickup);
-  api.onCustomEvent("quest:completed", handleQuestCompleted);
   api.onPlayerLogin(handleLogin);
-  api.onPlayerLogout(handleLogout);
 };

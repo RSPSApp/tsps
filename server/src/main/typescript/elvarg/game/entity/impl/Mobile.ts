@@ -450,6 +450,35 @@ export abstract class Mobile extends Entity {
         }));
     }
 
+    /**
+     * Fixes the turn on `target`'s tile one tick from now and lets go of the interaction, as live
+     * does once a click on an NPC has done its work (a shop or the bank opened): the face-the-NPC
+     * block of the click is followed a tick later by one fixed angle, so the player no longer
+     * follows the NPC when it walks off, even after the interface closes (docs/npc-click-facing.md).
+     * The gateway has a single facing block per tick, so the angle and the reset travel as one
+     * angle. Anything that sets an interaction in between keeps its own.
+     */
+    settleFacingOn(target: Mobile): void {
+        const generation = this.interactionGeneration;
+        TaskManager.submit(new MobileTask(1, () => {
+            if (this.interactionGeneration !== generation || this.interactingMobile !== target) return;
+            const tile = target.getLocation();
+            this.setMobileInteraction(null);
+            this.forcePositionToFace(new Location(tile.getX(), tile.getY(), tile.getZ()));
+        }));
+    }
+
+    /**
+     * A shop or the bank opening while this actor is turned to an NPC, whether from the NPC's own
+     * option (Trade, Bank) or from the end of its Talk-to, settles the turn on that NPC's tile
+     * (settleFacingOn). An NPC the actor is fighting keeps the interaction.
+     */
+    settleFacingOnInteractingNpc(): void {
+        const npc = this.interactingMobile;
+        if (!npc?.isNpc() || this.getCombat().getTarget() === npc) return;
+        this.settleFacingOn(npc);
+    }
+
     performAnimation(animation: Animation) {
         if (animation == null) {
             return;
@@ -850,9 +879,11 @@ export abstract class Mobile extends Entity {
             hit.setDamage(0);
             return hit;
         }
-        // A boss whose HP is a timer shows every hit but keeps its HP.
+        // A boss whose HP is a timer shows every hit but keeps its HP. "combat:locked-damage" { target, hit } is for
+        // one whose health is kept elsewhere (the Moons of Peril): damage that is no attack passes no other hook.
         if (this.isNpc() && this.getAsNpc().isHitpointsLocked?.()) {
             if (hit.getDamage() < 0) hit.setDamage(0);
+            getPluginManager().emitCustomEvent("combat:locked-damage", { target: this, hit });
             return hit;
         }
         // Final damage includes direct hits (poison, recoil, scripted hazards) as well as

@@ -1,6 +1,7 @@
 import { CachePipeline } from "../../cache/CachePipeline";
 import { CacheIndexDat2 } from "../../cache/codec/rs/cache/CacheIndex";
 import { IndexType } from "../../cache/codec/rs/cache/IndexType";
+import { plainPunctuation } from "../../../util/ClientText";
 import { Misc } from "../../../util/Misc";
 
 /**
@@ -10,6 +11,7 @@ import { Misc } from "../../../util/Misc";
  * advances and the ascent), so a page holds what live's holds. Against the Plague City capture
  * (rsprox 20261110T113734-5ab63b4) this reproduces every one of its 151 chat and item box line
  * breaks; a fixed character count (53) split some four-line boxes into two pages.
+ * Dashes, curly quotes and the ellipsis are measured and broken as the plain characters the client is sent.
  */
 export class ChatTextLayout {
     static readonly FONT_ID = 497;
@@ -43,6 +45,7 @@ export class ChatTextLayout {
     /** The drawn width of `text`; tags (<col=...>, </col>, <img=...>) draw nothing here. */
     static width(text: string, fontId: number = ChatTextLayout.FONT_ID): number {
         const advances = ChatTextLayout.loadAdvances(fontId);
+        text = plainPunctuation(text);
         if (!advances) return text.length;
         let width = 0;
         for (let i = 0; i < text.length; i++) {
@@ -115,7 +118,7 @@ export class ChatTextLayout {
     /** Each line, whether a "<br>" ends it, and whether it was broken just after a hyphen. */
     private static layout(text: string): Array<[string, boolean, boolean]> {
         if (!ChatTextLayout.loadAdvances()) {
-            return Misc.wrapText(String(text ?? ""), ChatTextLayout.FALLBACK_CHARACTERS).map((line) => [line, false, false]);
+            return Misc.wrapText(plainPunctuation(String(text ?? "")), ChatTextLayout.FALLBACK_CHARACTERS).map((line) => [line, false, false]);
         }
         const lines: Array<[string, boolean, boolean]> = [];
         const paragraphs = String(text ?? "").split(/<br\s*\/?>/i);
@@ -140,7 +143,7 @@ export class ChatTextLayout {
     private static breakParagraph(paragraph: string, width: number, fontId: number = ChatTextLayout.FONT_ID): Array<[string, boolean]> {
         const lines: Array<[string, boolean]> = [];
         let line = "";
-        for (const word of paragraph.split(" ")) {
+        for (const word of plainPunctuation(paragraph).split(" ")) {
             if (!word) continue;
             const pieces = word.split(/(?<=-)(?=.)/);
             for (let k = 0; k < pieces.length; k++) {

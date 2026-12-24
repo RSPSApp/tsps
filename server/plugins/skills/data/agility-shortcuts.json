@@ -158,50 +158,25 @@
       "object": 5949,
       "level": 1,
       "xp": 3,
-      "fail": {
-        "low": 51,
-        "high": 252,
-        "xp": 1,
-        "steps": [
-          {"anim":"BALANCE_FALL"},
-          {"wait":1},
-          {"hit":[1,3]},
-          {"msg":"You slip and fall."},
-          {"use":"extinguishLights"}
-        ]
-      },
-      "unverified": "the failure's steps (no capture); the light going out is the Wiki's",
-      "between": {"ends":[[3221,9556,0],[3221,9552,0]],"cross":[{"use":"hops","args":["object","to"]}]}
+      "busy": true,
+      "keepAnimation": true,
+      "fail": {"low":51,"high":252,"xp":1,"end":{"spam":"You scramble out of the muddy water."}},
+      "script": "swampCaveStone",
+      "params": {"ends":[[3221,9556,0],[3221,9552,0]]},
+      "note": "rsprox.com recordings, rev 242-243: nine crossings and six falls (docs/agility-shortcuts.md)"
     },
     {
       "name": "Stepping stone (Lumbridge Swamp Caves)",
       "object": 5948,
       "level": 1,
       "xp": 3,
-      "fail": {
-        "low": 51,
-        "high": 252,
-        "xp": 1,
-        "steps": [
-          {"anim":"BALANCE_FALL"},
-          {"wait":1},
-          {"hit":[1,3]},
-          {"msg":"You slip and fall."},
-          {"use":"extinguishLights"}
-        ]
-      },
-      "unverified": "the failure's steps (no capture); the light going out is the Wiki's",
-      "between": {
-        "ends": [[3208,9572,0],[3204,9572,0]],
-        "cross": [
-          {"msg":"You leap across with a mighty leap!"},
-          {"sound":2461,"delay":35},
-          {"move":"object","anim":"STEPPING_STONE_JUMP","delay":30,"speed":[58,70],"ticks":4},
-          {"sound":2461,"delay":35},
-          {"move":"to","anim":"STEPPING_STONE_JUMP","delay":30,"speed":[58,70],"ticks":3}
-        ]
-      },
-      "note": "rsprox captures 3187"
+      "busy": true,
+      "keepAnimation": true,
+      "fail": {"low":51,"high":252,"xp":1,"end":{"spam":"You scramble out of the muddy water."}},
+      "unverified": "a fall here has no recording, and rev 242-243 recordings are all of the other stone (5949): this one plays its steps, turned west and east",
+      "script": "swampCaveStone",
+      "params": {"ends":[[3208,9572,0],[3204,9572,0]]},
+      "note": "rsprox captures 3187 crossed this stone with other timing (cycles 58-70, delay 30, four ticks between leaps); replaced by 5949's newer recordings"
     },
     {
       "name": "Stile (Falador road)",
@@ -348,6 +323,40 @@
       }
     },
     {
+      "name": "Rough wall (Falador, barehanded)",
+      "object": 62418,
+      "at": [3033,3390,0],
+      "level": 52,
+      "route": [3033,3390,0],
+      "busy": true,
+      "unverified": "the climb's animation and BUSY (no capture; the barehanded climb of the grapple wall beside it)",
+      "steps": [
+        {"face":{"object":[0,0]}},
+        {"anim":"CLIMB_WALL"},
+        {"wait":2},
+        {"anim":-1},
+        {"tele":[3033,3389,1]}
+      ],
+      "note": "The barehanded climb on its own wall, as Rocks (Catherby hilltop) has it; the landing is the agent's transports.json (Shortest Path). OSRS Wiki Shortcuts for the level, no XP."
+    },
+    {
+      "name": "Rough wall (Falador, barehanded)",
+      "object": 62419,
+      "at": [3032,3388,0],
+      "level": 52,
+      "route": [3032,3388,0],
+      "busy": true,
+      "unverified": "the climb's animation and BUSY (no capture; the barehanded climb of the grapple wall beside it)",
+      "steps": [
+        {"face":{"object":[0,0]}},
+        {"anim":"CLIMB_WALL"},
+        {"wait":2},
+        {"anim":-1},
+        {"tele":[3032,3389,1]}
+      ],
+      "note": "The barehanded climb on its own wall, as Rocks (Catherby hilltop) has it; the landing is the agent's transports.json (Shortest Path). OSRS Wiki Shortcuts for the level, no XP."
+    },
+    {
       "name": "Rough wall (Falador)",
       "object": [17047,17049,17050],
       "at": [3033,3390,0],
@@ -434,6 +443,40 @@
         {"wait":2}
       ],
       "note": "rsprox captures 349, 4001"
+    },
+    {
+      "name": "Rough wall (Yanille, barehanded)",
+      "object": 62417,
+      "at": [2556,3075,0],
+      "level": 69,
+      "route": [2556,3075,0],
+      "busy": true,
+      "unverified": "the climb's animation and BUSY (no capture; the barehanded climb of the grapple wall beside it)",
+      "steps": [
+        {"face":{"object":[0,0]}},
+        {"anim":"CLIMB_WALL"},
+        {"wait":2},
+        {"anim":-1},
+        {"tele":[2556,3074,1]}
+      ],
+      "note": "The barehanded climb on its own wall, as Rocks (Catherby hilltop) has it; the landing is the agent's transports.json (Shortest Path). OSRS Wiki Shortcuts for the level, no XP."
+    },
+    {
+      "name": "Rough wall (Yanille, barehanded)",
+      "object": 62417,
+      "at": [2556,3072,0],
+      "level": 69,
+      "route": [2556,3072,0],
+      "busy": true,
+      "unverified": "the climb's animation and BUSY (no capture; the barehanded climb of the grapple wall beside it)",
+      "steps": [
+        {"face":{"object":[0,0]}},
+        {"anim":"CLIMB_WALL"},
+        {"wait":2},
+        {"anim":-1},
+        {"tele":[2556,3073,1]}
+      ],
+      "note": "The barehanded climb on its own wall, as Rocks (Catherby hilltop) has it; the landing is the agent's transports.json (Shortest Path). OSRS Wiki Shortcuts for the level, no XP."
     },
     {
       "name": "Wall (Yanille)",
@@ -1543,6 +1586,9 @@
       "at": [3422,3550,1],
       "level": 61,
       "xp": 3,
+      "fail": {"low":0,"high":254,"xp":6,"cross":true,"hit":[2,5],"end":{"spam":"You rip your hands to pieces on the chain as you climb."}},
+      "unverified": "the failure's chance (12 of 29 recorded climbs up failed at levels 61-67; the curve is the Edgeville Dungeon pipe's, which fits them) and a failure on the way down (none in the one recorded)",
+      "note": "rsprox.com recordings c679dce0, 8eeff57c, 140b18fe, cdb37597, 5bab5cc4, f6a43a7e, 7b53bcc8, 72d0bbd4",
       "steps": [
         {"anim":"CLIMB_UP"},
         {"wait":1},
@@ -1555,6 +1601,9 @@
       "at": [3422,3550,0],
       "level": 61,
       "xp": 3,
+      "fail": {"low":0,"high":254,"xp":6,"cross":true,"hit":[2,5],"end":{"spam":"You rip your hands to pieces on the chain as you climb."}},
+      "unverified": "the failure's chance (12 of 29 recorded climbs up failed at levels 61-67; the curve is the Edgeville Dungeon pipe's, which fits them) and a failure on the way down (none in the one recorded)",
+      "note": "rsprox.com recordings c679dce0, 8eeff57c, 140b18fe, cdb37597, 5bab5cc4, f6a43a7e, 7b53bcc8, 72d0bbd4",
       "steps": [
         {"anim":"CLIMB_UP"},
         {"wait":1},
@@ -1567,6 +1616,8 @@
       "at": [3447,3576,2],
       "level": 71,
       "xp": 3,
+      "fail": {"low":0,"high":254,"xp":6,"cross":true,"hit":[2,5],"end":{"spam":"You rip your hands to pieces on the chain as you climb."}},
+      "unverified": "every part of the failure on this chain (none recorded): the medium chain's, as the Wiki gives both the same XP and damage",
       "steps": [
         {"anim":"CLIMB_UP"},
         {"wait":1},
@@ -1579,6 +1630,8 @@
       "at": [3447,3576,1],
       "level": 71,
       "xp": 3,
+      "fail": {"low":0,"high":254,"xp":6,"cross":true,"hit":[2,5],"end":{"spam":"You rip your hands to pieces on the chain as you climb."}},
+      "unverified": "every part of the failure on this chain (none recorded): the medium chain's, as the Wiki gives both the same XP and damage",
       "steps": [
         {"anim":"CLIMB_UP"},
         {"wait":1},
@@ -2373,8 +2426,9 @@
       "at": [2947,3678,0],
       "level": 64,
       "steps": [
-        {"move":[2949,3679],"anim":"CLIMB_ROCKS","speed":[0,60]},
-        {"move":[2949,3681],"anim":"CLIMB_ROCKS","speed":[0,30]},
+        {"move":[2949,3679],"anim":"CLIMB_ROCKS","speed":[0,60],"ticks":0},
+        {"wait":1},
+        {"move":[2949,3681],"from":[2949,3679],"anim":"CLIMB_ROCKS","speed":[0,30]},
         {"anim":-1}
       ]
     },
@@ -2386,10 +2440,18 @@
       "xp": 0,
       "between": {
         "ends": [[2946,3678,0],[2949,3679,0]],
-        "cross": [
-          {"move":"to","anim":"CLIMB_ROCKS","speed":[0,60]},
-          {"anim":-1}
-        ]
+        "cross": {
+          "forward": [
+            {"move":[2949,3679],"anim":"CLIMB_ROCKS","speed":[0,60],"ticks":0},
+            {"wait":1},
+            {"move":[2949,3681],"from":[2949,3679],"anim":"CLIMB_ROCKS","speed":[0,30]},
+            {"anim":-1}
+          ],
+          "back": [
+            {"move":"to","anim":"CLIMB_ROCKS","speed":[0,60]},
+            {"anim":-1}
+          ]
+        }
       }
     },
     {
@@ -3046,6 +3108,26 @@
       }
     },
     {
+      "name": "Shore (Water Obelisk Island)",
+      "object": 62421,
+      "at": [2841,3434,0],
+      "level": 72,
+      "script": "catherbyCrossbowTree",
+      "requires": [
+        {
+          "method": "barehanded",
+          "skills": {"agility":72},
+          "steps": [
+            {"sound":2929,"delay":3},
+            {"move":[2841,3433,0],"anim":4468,"speed":[0,180],"ticks":6},
+            {"anim":-1}
+          ]
+        }
+      ],
+      "unverified": "the swim (no capture; the grapple's recorded swim over the same water, without the rope)",
+      "note": "The swim beside the Crossbow Tree (17062), one way, from the island only; the landing is the agent's transports.json (Shortest Path). OSRS Wiki Shortcuts for the level, no XP."
+    },
+    {
       "name": "Crossbow Tree",
       "object": 17062,
       "at": [2841,3434,0],
@@ -3124,6 +3206,21 @@
         ]
       },
       "note": "rsprox_transcripts/234/03285.txt (#3828): both ways between 1301,9398 and 1306,9398 in the balance walk, a tile a tick with sound 2470 on each. https://oldschool.runescape.wiki/w/Log_balance_(Tonali_Cavern): level 46, no XP."
+    },
+    {
+      "name": "Rocks (Tlati Rainforest)",
+      "object": [57604,57605],
+      "at": [[1271,3002,0],[1273,3002,0]],
+      "level": 43,
+      "unverified": "the climb (no capture; the ends and the four ticks are the agent's transports.json, from Shortest Path)",
+      "between": {
+        "ends": [[1270,3002,0],[1274,3002,0]],
+        "cross": [
+          {"move":"to","anim":"CLIMB_ROCKS","speed":[0,120],"ticks":4},
+          {"anim":-1}
+        ]
+      },
+      "note": "OSRS Wiki Rocks (Tlati Rainforest) for the level, no XP: the only way up to the hardwood grove."
     },
     {
       "name": "Log balance (Tlati Rainforest)",
@@ -3479,18 +3576,31 @@
     },
     {
       "name": "Rocks (Vampyrium)",
-      "object": [60924,60925],
-      "at": [[2574,7767,0],[2579,7767,0]],
-      "level": 61,
+      "object": 60924,
+      "at": [2574,7767,0],
+      "level": 78,
       "xp": 27.5,
-      "unverified": "the movement and both ends (no capture; ends from the map)",
-      "between": {
-        "ends": [[2573,7767,0],[2580,7767,0]],
-        "cross": [
-          {"move":"to","anim":"CLIMB_ROCKS","speed":[0,210],"ticks":7},
-          {"anim":-1}
-        ]
-      }
+      "route": [2573,7767,0],
+      "script": "vampyriumSlideXp",
+      "steps": [
+        {"move":[2580,7767],"anim":"CLIMB_ROCKS","speed":[0,210],"ticks":7},
+        {"anim":-1}
+      ],
+      "note": "down only; the level and the XP are the Wiki's (Rocks (Vampyrium)): 550 XP on the timer shared with the rockslide",
+      "unverified": "the movement and both ends (no capture; ends from the map)"
+    },
+    {
+      "name": "Rocks (Vampyrium)",
+      "object": 60925,
+      "at": [2579,7767,0],
+      "level": 61,
+      "route": [2580,7767,0],
+      "steps": [
+        {"move":[2573,7767],"anim":"CLIMB_ROCKS","speed":[0,210],"ticks":7},
+        {"anim":-1}
+      ],
+      "note": "up only; no XP (Wiki: Rocks (Vampyrium))",
+      "unverified": "the movement and both ends (no capture; ends from the map)"
     },
     {
       "name": "Stepping stone (Necropolis) (1)",
@@ -3627,6 +3737,15 @@
       "xp": 2,
       "unverified": "the movement and both ends (no capture; ends from the map)",
       "between": {"ends":[[2656,7816,0],[2668,7837,0]],"cross":[{"use":"tunnel","args":["to"]}]}
+    },
+    {
+      "name": "Rockslide (Vampyrium)",
+      "object": 60920,
+      "at": [2554,7822,0],
+      "level": 78,
+      "xp": 27.5,
+      "script": "vampyriumRockslide",
+      "note": "a recording of revision 243 has the slide; the level and the XP are the Wiki's (Rockslide (Vampyrium)). The climb back up (60922, level 61, no XP) is not in"
     },
     {
       "name": "Climbing rocks (Taverley)",
@@ -4263,6 +4382,21 @@
       "note": "rsprox captures 817, 819"
     },
     {
+      "name": "Ditch (Pollnivneach)",
+      "object": 62416,
+      "at": [[3330,2983,0],[3335,2983,0]],
+      "level": 83,
+      "unverified": "the movement and the west end (no capture; the climb of the Slope beside it, and the first free tile west)",
+      "between": {
+        "ends": [[3329,2983,0],[3336,2983,0]],
+        "cross": [
+          {"move":"to","anim":"CLIMB_ROCKS","speed":[0,210],"ticks":7},
+          {"anim":-1}
+        ]
+      },
+      "note": "The level is the agent's transports.json's (Shortest Path)."
+    },
+    {
       "name": "Slope (Pollnivneach)",
       "object": [62414,62415],
       "at": [[3347,2981,0],[3340,2981,0]],
@@ -4494,6 +4628,35 @@
       "note": "The Slug Menace capture (rev 242.1) ticks 1768-1772 and 4530-4534; 30 Agility and no XP: the Wiki's Shortcut (Witchaven Dungeon) page"
     },
     {
+      "name": "Log balance (Tirannwn, east)",
+      "object": 3933,
+      "at": [[2290,3233,0],[2290,3238,0]],
+      "level": 45,
+      "busy": true,
+      "render": "BALANCE_WALK",
+      "requires": [
+        {
+          "skills": {"agility":45},
+          "quest": {"key":"regicide","stage":"started","message":"You need to have started Regicide to use this shortcut."}
+        }
+      ],
+      "between": {
+        "ends": [[2290,3232,0],[2290,3239,0]],
+        "via": [[2290,3233,0],[2290,3234,0],[2290,3235,0],[2290,3236,0],[2290,3237,0],[2290,3238,0]],
+        "cross": [
+          {"sound":2470},{"walk":["via0"]},
+          {"sound":2470},{"walk":["via1"]},
+          {"sound":2470},{"walk":["via2"]},
+          {"sound":2470},{"walk":["via3"]},
+          {"sound":2470},{"walk":["via4"]},
+          {"sound":2470},{"walk":["via5"]},
+          {"sound":2470},{"walk":["to"]}
+        ]
+      },
+      "unverified": "the refusal's words",
+      "note": "The walk of the other two logs (3931 and 3932, Isafdar.Regicide.js; rsprox.net 359, 1441 and 2969: a tile a tick, sound 2470 on each). rsprox.com records this one going south between these ends, the same way: rev 243, 6cbc34148cb44d7a987e99ce44e5965a@3553-3563 and e64712f207864d4583157f584958b2fd@431-442. OSRS Wiki Log balance (Tirannwn): level 45, no XP, partial completion of Regicide."
+    },
+    {
       "name": "Rocks (Tirannwn easy)",
       "object": [16514,16515],
       "at": [[2346,3299,0],[2344,3295,0]],
@@ -4667,6 +4830,22 @@
       "note": "OSRS Wiki: top floor railing requires 62 Agility; locs 28373/28374 and placements from cache; landing tiles follow the rail face"
     },
     {
+      "name": "Shore (Karamja volcano)",
+      "object": 62420,
+      "at": [2874,3135,0],
+      "level": 78,
+      "unverified": "the swim (no capture; the recorded swim from the Water Obelisk Island, 4468)",
+      "between": {
+        "ends": [[2874,3136,0],[2874,3142,0]],
+        "cross": [
+          {"sound":2929,"delay":3},
+          {"move":"to","anim":4468,"speed":[0,180],"ticks":6},
+          {"anim":-1}
+        ]
+      },
+      "note": "The swim beside the Strong Tree (17074); both ends are the agent's transports.json (Shortest Path). OSRS Wiki Shortcuts for the level, no XP."
+    },
+    {
       "name": "Strong Tree (Karamja)",
       "object": 17074,
       "at": [2873,3134,0],
@@ -4696,6 +4875,28 @@
       ],
       "unverified": "the barehanded crossing's animation and timing (no capture; the other barehanded river crossings' climb)",
       "note": "OSRS Wiki: Strong Tree (Karamja) grapple, 53 Agility/21 Strength/42 Ranged, or barehanded at 78 Agility. Object 17074 at 2873,3134 (yarn dump:loc); the two channels' ends are the cache map's walkable shore/island tiles."
+    },
+    {
+      "name": "Grapple tree (Poison Waste)",
+      "object": 49908,
+      "option": "Grapple",
+      "at": [2333,3077,0],
+      "level": 45,
+      "xp": 0,
+      "busy": true,
+      "script": "poisonWasteTree",
+      "requires": [
+        {
+          "method": "grapple",
+          "skills": {"agility": 45, "strength": 43, "ranged": 47},
+          "equipped": [
+            {"slot": "weapon", "name": "crossbow", "message": "You need a crossbow equipped to do that."},
+            {"slot": "ammunition", "ids": [9419], "message": "You need a mithril grapple-tipped bolt with a rope to do that."}
+          ]
+        }
+      ],
+      "unverified": "the way back south (the recorded swing, mirrored as on the Dorgesh-Kaan pylons), the crossbow's message (the Karamja tree's) and the 43 Strength (the RuneScape 3 wiki's; the quest itself asks for more)",
+      "note": "rsprox captures 243/970523 and 226/01694 for the crossing north and the grapple's message; 45 Agility and 47 Ranged are also the quest's own requirements. No XP in either capture."
     },
     {
       "name": "Bridge (Nature Grotto)",

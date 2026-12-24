@@ -32,6 +32,7 @@
  * at each constant and docs/fremennik-trials.md.
  */
 const { shutRemoteSupplies } = require("../../interface/RemoteSupplies");
+const { died } = require("../../world/Landing");
 
 module.exports = function attachFremennikTrialsWarrior(api, ctx) {
   const { Location, Animation, Graphic, Area, Boundary, Equipment, CacheDefinitions, NpcIdentifiers, ObjectIdentifiers, Skill } = api.core;
@@ -330,7 +331,7 @@ module.exports = function attachFremennikTrialsWarrior(api, ctx) {
     player.getMovementQueue().reset().setBlockMovement(true);
     ctx.later(player, BALCONY_MOVE_TICKS, () => {
       player.getMovementQueue().setBlockMovement(false);
-      player.moveTo(at(HUT));
+      if (!died(player)) player.moveTo(at(HUT));
     });
   }
 
@@ -341,13 +342,16 @@ module.exports = function attachFremennikTrialsWarrior(api, ctx) {
     player.getMovementQueue().reset().setBlockMovement(true);
     ctx.later(player, BALCONY_MOVE_TICKS, () => {
       player.getMovementQueue().setBlockMovement(false);
-      player.moveTo(at(HUT));
+      if (!died(player)) player.moveTo(at(HUT));
     });
   }
 
   // --- The arena ---------------------------------------------------------------------------------
 
   class WarriorArena extends Area {
+    /** Koschei comes after a wait, drains Prayer and gives up, all by the tick. */
+    runsEveryTurnForBots() { return true; }
+
     process(mobile) {
       if (mobile.isPlayer()) arenaTick(mobile.getAsPlayer());
     }
@@ -552,12 +556,22 @@ module.exports = function attachFremennikTrialsWarrior(api, ctx) {
     return conditionSteps(V_DONE, STEP_PASSED_TALK).filter((step) => step.type !== "message" && step.type !== "end");
   }
 
+  /** Whether the fight, not a death, is what a fall here ends. */
+  function isFighting(player) {
+    const state = fights.get(player);
+    return !!state && (ctx.trialState(player, T.WARRIOR) === 1 || !!state.passing);
+  }
+
+  /** The Items Kept on Death screen: a safe area. */
+  function deathNotice(notice) {
+    if (isFighting(notice.player)) notice.safe = true;
+  }
+
   /** Any other way to 0 HP in the arena. */
   function playerBeforeDeath(event) {
     const { player } = event;
+    if (!isFighting(player)) return;
     const state = fights.get(player);
-    if (!state && !inArena(player)) return;
-    if (!state || ctx.trialState(player, T.WARRIOR) !== 1 && !state.passing) return;
     event.preventDeath = true;
     if (state.passing) return;
     if (state.form === LAST_FORM && !state.transforming) {
@@ -565,9 +579,13 @@ module.exports = function attachFremennikTrialsWarrior(api, ctx) {
       return;
     }
     // Wiki: a safe death in forms 1-3, respawning outside the room. Ours: no items lost, HP and
-    // prayer back, below the balcony; the trial stays started.
-    endFight(player);
+    // prayer back, below the balcony; the trial stays started. "Unsafe" for Hardcore groups and on
+    // Hardcore Worlds (Wiki, The Fremennik Trials), so the death is told all the same, with the
+    // player healed (they may be saved with it) and still where they died.
+    const killer = player.getCombat().getKiller?.(true) ?? null;
     restore(player);
+    api.emitCustomEvent("player:died", { player, killer, itemsLost: false, groupDangerous: true, area: player.getArea() });
+    endFight(player);
     player.sendMessage(MSG_SAFE_DEATH);
     player.moveTo(at(HUT));
   }
@@ -650,6 +668,7 @@ module.exports = function attachFremennikTrialsWarrior(api, ctx) {
   api.onNpcBeforeDeath(koscheiBeforeDeath);
   api.onPlayerHitModify(koscheiHitLands);
   api.onPlayerBeforeDeath(playerBeforeDeath);
+  api.onCustomEvent("items-kept-on-death:notice", deathNotice);
   api.onItemDropPolicy(dropInArena);
   shutRemoteSupplies(api, inArena); // Thorvald's rule at the ladder holds below it
   api.onPlayerLogout(handleLogout);

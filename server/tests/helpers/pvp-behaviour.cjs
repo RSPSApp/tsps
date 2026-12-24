@@ -29,7 +29,8 @@ const HUMAN_STRONG = {
 /**
  * `bots` are deployed on pvp_fighter with these parameters at `at` (the plan row's `setup` too, when
  * given); `humans` stand where they are put and, with `fights`, attack the nearest bot when not
- * fighting. `emptyInventory` empties the bots' inventories on their second tick (once their kit is on).
+ * fighting. `emptyInventory` empties the bots' inventories on their second tick (once their kit is on); `noFood` takes only the food
+ * (on the twentieth), `noRunes` the runes.
  */
 const SCENARIOS = {
   edge_melee: {
@@ -70,6 +71,23 @@ const SCENARIOS = {
     bots: [{ at: [3100, 3690], params: { profile: "standard", kit: "main_whip", hotspot: "roaming", retreatChance: 100 } }],
     humans: [{ at: [3102, 3692], setup: HUMAN_STRONG, fights: true }],
   },
+  // Its food gone at level 14: it teleports out, and once left alone the plan puts it back where it was, restocked.
+  teleports_out: {
+    seed: 11, ticks: 160, noFood: true,
+    bots: [{ at: [3100, 3630], params: { profile: "standard", kit: "main_whip", hotspot: "roaming", retreatChance: 100 } }],
+    humans: [{ at: [3102, 3632], setup: HUMAN_STRONG, fights: true }],
+  },
+  teleports_out_f2p: {
+    seed: 11, ticks: 160, noFood: true,
+    bots: [{ at: [3100, 3630], params: { profile: "standard", kit: "f2p_rune_tank", hotspot: "roaming", retreatChance: 100 } }],
+    humans: [{ at: [3102, 3632], setup: HUMAN_MELEE, fights: true }],
+  },
+  // A mage with one cast left: it fights on with what else it carries.
+  out_of_runes: {
+    seed: 7, ticks: 60, noRunes: true,
+    bots: [{ at: [3100, 3800], params: { profile: "standard", kit: "med_tribrid_ags", hotspot: "roaming" } }],
+    humans: [{ at: [3102, 3802], setup: HUMAN_STRONG, fights: true }],
+  },
 };
 
 function seeded(seed) {
@@ -89,6 +107,7 @@ async function play(name) {
 
   delete process.env.DISABLE_PLAYER_BOTS;
   const req = (file) => require(path.join(ROOT, file));
+  if (!process.env.PLAYER_SAVE_DATABASE_PATH) require("./isolated-plugin-runtime.cjs")("pvp-behaviour");
   req("dist/Server").Server.installProductionPathResolver();
   require("./pvp-mode-off.cjs");
   const { CachePipeline } = req("dist/game/cache/CachePipeline");
@@ -182,6 +201,7 @@ async function play(name) {
     return player;
   });
 
+  const { gameData } = require("../../plugins/player-sdk/data/Data.PlayerSdk");
   const { STATUS_ATTRIBUTE } = require("../../plugins/player-sdk/runtime/ScriptRuntime.PlayerSdk");
   const PRAYERS = Object.entries(PrayerHandler).filter(([key, value]) => /^[A-Z_]+$/.test(key) && Number.isInteger(value));
   const ids = (container) => container.getItems().filter((item) => item && item.getId() > 0).map((item) => [item.getId(), item.getAmount()]);
@@ -197,6 +217,7 @@ async function play(name) {
       maxHp: player.getSkillManager().getMaxLevel(core.Skill.HITPOINTS),
       prayer: player.getSkillManager().getCurrentLevel(core.Skill.PRAYER),
       prayers: PRAYERS.filter(([, id]) => PrayerHandler.isActivated(player, id)).map(([key]) => key),
+      sinceSwing: player.getCombat().ticksSinceSwing(),
       target: player.getCombat().getTarget?.()?.getUsername?.() ?? null,
       spec: player.getSpecialPercentage?.() ?? null,
       frozen: player.getTimers().has(core.TimerKey.FREEZE),
@@ -217,6 +238,12 @@ async function play(name) {
   for (let tick = 0; tick < scenario.ticks; tick++) {
     // After its first ticks, when its account's setup has given it its kit.
     if (scenario.emptyInventory && tick === 2) for (const bot of bots) bot.getInventory().resetItems().refreshItems();
+    const taken = scenario.noFood && tick === 20 ? (id) => gameData().isFood(id) : scenario.noRunes && tick === 10 ? (id) => / rune$/i.test(core.ItemDefinition.forId(id).getName()) : null;
+    if (taken) for (const bot of bots) {
+      const inventory = bot.getInventory();
+      inventory.getItems().forEach((item, slot) => { if (item?.getId() > 0 && taken(item.getId())) inventory.getItems()[slot] = new core.Item(-1, 0); });
+      inventory.refreshItems();
+    }
     for (const { player, fights } of humans) {
       if (!fights || player.getHitpoints() <= 0 || player.getCombat().getTarget()) continue;
       const foe = player.getCombat().getAttacker?.() ?? nearestBot(player);

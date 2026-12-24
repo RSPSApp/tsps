@@ -48,6 +48,8 @@ const path = require("path");
 const { listWarps, warpForObject, warpMenuActions, warpArrival } = require("./MapWarps");
 const LocRevert = require("../objects/LocRevert");
 
+/** human_climbing_loop goes on for 145 ticks by itself; live ends it on the landing (rsprox 3338 ticks 1125, 1232, 1693). */
+const CLIMBING_LOOP = 4435;
 const MINIMAP_STATE_VARBIT = 6719;
 const MINIMAP_OFF = 2;
 const OVERLAY_ATMOSPHERE_UID = (161 << 16) | 1;
@@ -375,6 +377,7 @@ function travel(player, entry, destination, answer = null) {
     const landing = new core.Location(destination[0], destination[1], destination[2]);
     player.moveTo(landing);
     if (!player.getLocation().equals(landing)) return;
+    if (entry.anim === CLIMBING_LOOP) player.performAnimation(core.Animation.DEFAULT_RESET_ANIMATION);
     pluginApi.emitCustomEvent("loc-teleports:arrived", {
       player, objectId: entry.id, location: { x: entry.x, y: entry.y, z: entry.z },
     });
@@ -757,6 +760,16 @@ function routeToLoc(event) {
   if (!event.destination && approach) event.destination = { x: approach[0], y: approach[1], z: approach[2] };
 }
 
+/**
+ * "loc-teleports:travel" { player, entry, handled }: plays a crossing another plugin decides (a quest's own way
+ * through a loc others use), with `entry` written as a row of loc-teleports.json.
+ */
+function travelFor(request) {
+  if (request.handled || !request.entry?.to) return;
+  request.handled = true;
+  travel(request.player, request.entry, request.entry.to);
+}
+
 /** Let a captured portal keep its transition semantics instead of swinging it as a local door. */
 function claimDoorToggle(request) {
   if (request.handled) return;
@@ -786,6 +799,7 @@ module.exports = {
     api.onCustomEvent("object:menu-options", resolveWarpMenuActions);
     api.onCustomEvent("ladders:climb", claimLadder);
     api.onCustomEvent("loc-teleports:captured", answerCaptured);
+    api.onCustomEvent("loc-teleports:travel", travelFor);
     api.onCustomEvent("door:toggle", claimDoorToggle);
     api.onCustomEvent("loc-swaps:states", answerStates);
   },

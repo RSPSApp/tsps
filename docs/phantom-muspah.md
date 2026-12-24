@@ -49,7 +49,7 @@ neither in these recordings nor in the Wiki it is marked **estimate**.
 | Crevice `ghorrock_dungeon_cave_entry` (46597, Enter) at (2908, 10316) | Needs Secrets of the North complete (before that, the quest's own crevice handling runs). Face west; "You enter the icy cavern." in a box with `fade_overlay` [0, 200, 0, 0, 50]; minimap off a tick later; two ticks in, the move into a copy of the lair at (2859, 4259) facing west, the area's music, then the fade back in ([0, 0, 0, 255, 50]) with the box again. | Leagues V/Grid Master capture (174 attempts) |
 | The instance | All 8x8 chunks of the lair's map square (2816-2879, 4224-4287), planes 0 and 1, unturned. | Leagues V/Grid Master capture (`build_area`) |
 | Escape crevice `sotn_muspah_escape` (46599) | Placed at (2860, 4258), shape 10, rotation 0, when the boss spawns. Escape takes the player back to (2909, 10317) behind the same fade ("You leave the icy cavern."); Quick-escape at once. | Leagues V/Grid Master capture (the loc); ours (the trip out and its message: one Leagues V/Grid Master capture, no response recorded) |
-| Logging out, teleporting, dying | Ends the instance. A player saved inside logs back in by the crevice. A death is a normal death; the grave appears outside the lair (Wiki), and what fell on the lair's floor (the supply pile) is carried out to the crevice with it. | Wiki (the grave); ours (the floor) |
+| Logging out, teleporting, dying | Ends the instance. A player saved inside logs back in by the crevice. A death is a normal death; the grave appears outside the lair (Wiki), and what lay on the lair's floor at the player's last hitpoint, dropped or loot, is carried out to the crevice with it. Loot that had not fallen by then is lost with the lair: [a death with the boss](npc-drops.md#a-death-with-the-boss). For a player who leaves alive before it falls, or within 5 ticks of it, it lies by the crevice: [leaving a private room](npc-drops.md#leaving-a-private-room). | Wiki (the grave); ours (the floor and the loot) |
 
 Sergeant Raymond stands at (2910, 10315, 0) facing north. The cache spawns his base form
 (11970) and shows Sergeant Raymond (12071) at Secrets of the North stage 90. The first
@@ -209,11 +209,25 @@ npc, so a boss HUD the player opened in those 4 ticks stays.
 The next Muspah spawns 30 seconds later (Wiki; the Leagues and Grid Master captures show the next
 one 20 ticks after the kill count, 25 after seq 9941).
 
-Loot is the Wiki table in `npc-drops.json`, plus:
+Loot is the Wiki table in `npc-drops.json`. How a kill rolls it is `correctPhantomMuspah` in `NpcDrops.plugin.js`
+(Wiki). The recorded kills, all on Leagues worlds, are put together the same way, bar a few with one regular item
+and no supplies (rsprox 227/01762, 227/01767, 227/01774, 235/03329):
+
+- One of the uniques, in 100: ancient essence 540 to 599 (60), 885 to 995 in steps of 5 (23) or 1,970 to 2,060 in steps
+  of 10 (10), the frozen cache (4), the ancient icon (2) or the Venator shard (1).
+- Two rolls on the secondary table of 235. The combat herbs (5) and the shark table (10) are rows of it.
+- A 2/9 chance that the supplies take the place of one of the two: a super restore or prayer potion, an ancient brew or
+  ranging potion, and sharks or summer pies.
+
+A world's boss rare multiplier makes the cache, icon and shard that many times as heavy in the roll of 100, so a kill
+still gives one unique.
+
+Plus:
 
 - Charged ice: guaranteed for a kill under 3:00 when the player doesn't have one or a Muphin that
   has used one (Wiki). "Untradeable drop: Charged ice" (Leagues V/Grid Master capture) comes from the loot drop notification, after the other drop lines.
-- A Venator shard comes with no other main-table loot (Wiki).
+- A Venator shard comes with no regular loot and no supplies (Wiki). Clues, the pet, Charged ice and a Konar task's
+  brimstone key still drop beside it (the key: rsprox 235/03329).
 - The frozen cache opens into the Wiki's table (pre-roll 1/50: another cache, Ancient icon,
   Venator shard), with "You open the frozen cache and find... another frozen cache inside! How
   peculiar." for a cache. The reward fills its collection log slot.
@@ -260,8 +274,8 @@ With the agent MCP (`::muspah`, `::muspahhp`, `::muspahshield`, `::muspahkill`):
 - The shockwave at 126 (hit and corrupted with base 4), the shield on the HUD (75, npc 12079),
   2 drained per attack, Smite breaking it, the post-shield form with its HUD and a spike wave.
 - The kill: kill count, fight duration, Charged ice with its message, loot on its centre tile,
-  the next Muspah 30 seconds later; the escape crevice; a death ending the lair, with the supply
-  pile carried out to the crevice.
+  the next Muspah 30 seconds later; the escape crevice; a death ending the lair (its loot was
+  still carried out to the crevice then).
 - After Secrets of the North, the crevice played all eleven warning lines outside the lair.
   Closing the warning early left its flag unset. The flag appeared with the last line
   and survived a relog. Each confirmation choice was checked. Opting out persisted
@@ -275,13 +289,14 @@ With the agent MCP (`::muspah`, `::muspahhp`, `::muspahshield`, `::muspahkill`):
 - `tests/phantom-muspah-scoreboard.test.cjs`: the board's rows from the real kill hook, deaths,
   world records across players and a restart, the route to its front tile.
 - `tests/phantom-muspah.test.cjs`: the arena, instance tiles, durations, the frozen cache, Charged
-  ice, the Venator shard rule, the shockwave's shelter, corruption's ticks and drains, the freeze
+  ice, the Venator shard rule (`tests/phantom-muspah-loot.test.cjs`: how a kill rolls), the shockwave's shelter, corruption's ticks and drains, the freeze
   resistance.
 
 How it all looks (graphics, the overlay, spikes rising and moving) is left to playing it.
 
 ## Estimates
 
+- The second essence amount is the Wiki's 885 to 995. The recorded ones, all on Leagues worlds, are 885, 890 and 895.
 - "Yes." enters and leaves the prompt enabled. The option text and the recorded opt-out
   establish the distinction, and no cited capture selects the first option.
 - "No." closes the prompt and leaves the player outside. No cited capture selects it.

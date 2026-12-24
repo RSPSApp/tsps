@@ -2,7 +2,8 @@
  * The Shade Catacombs, as recorded (rsprox 227/01858 [15240]-[15298]; shades-of-mortton.json
  * `catacombs`, `chests`):
  * - the hillside's wooden doors: "You use your Shade key to unlock the door.", they swing open and
- *   the player is inside 2 ticks later; the key is kept;
+ *   the player is inside 2 ticks later; the key is kept; without one "The door seems locked. Perhaps
+ *   you need a key." (local 1003264 t1417);
  * - a tomb door of a metal opens to a key of that metal or better ("You open the ominous tomb
  *   door."; back the other way needs none: "You walk back through the ominous door."), else "You
  *   need a key to open this door.";
@@ -24,6 +25,7 @@ const SWAMP_PASTE = "swamppaste";
 const THROUGH = [[-1, 0], [0, 1], [1, 0], [0, -1]];
 
 const cat = () => Common.data.catacombs;
+const spam = (player, name) => player.getPacketSender().sendTypedMessage(Common.core.ChatType.SPAM, Common.message(name));
 const sound = (player, id) => player.getPacketSender().sendSound?.(id, 100, 0);
 
 function swap(object, toName, ticks) {
@@ -75,17 +77,18 @@ function entrance({ player, object }) {
   const name = names.find((n) => Common.locId(n) === object?.getId?.());
   if (!name) return false;
   if (!Common.bestKey(player)) {
-    player.sendMessage(Common.message("needKey"));
+    player.sendMessage(Common.message("locked"));
     sound(player, cat().sounds.locked);
     return true;
   }
-  player.sendMessage(Common.message("keyUnlock"));
+  spam(player, "keyUnlock");
   player.performAnimation?.(new Common.core.Animation(cat().unlockAnimation));
   sound(player, cat().sounds.locked);
   const tile = player.getLocation().clone();
   Common.later(1, () => {
     if (!stillAt(player, tile)) return;
     swingOpen(object, name);
+    sound(player, cat().sounds.ironDoor);
     Common.later(1, () => {
       if (stillAt(player, tile)) player.moveTo(new Common.core.Location(...cat().inside));
     });
@@ -105,6 +108,8 @@ function tombDoor({ player, object }) {
   if (object.getId() === Common.locId(exit.loc) && door.equals(new Common.core.Location(...exit.at))) {
     // The north door leaves the map; the other bronze doors connect rooms.
     if (!here.isWithinDistance(door, 1) || here.getY() > door.getY()) return true;
+    spam(player, "leave");
+    sound(player, cat().sounds.ironDoor);
     player.moveTo(new Common.core.Location(...exit.outside));
     return true;
   }

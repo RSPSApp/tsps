@@ -27,8 +27,9 @@
  *   pouch slot already holding it, else the inventory, else the floor (Common.giveRune). These
  *   runes do not chain into the rune pacts above.
  * - talent_percentage_magic_damage (registerMagicDamageBonusModifier): +N% magic damage, x3 with
- *   Tumeken's shadow wielded (its passive; x4 in the Tombs is not modelled); and (Wiki, 23 April 2026)
- *   each such node +10% accuracy in all styles, which General.LeaguePacts.js sums with the rest.
+ *   Tumeken's shadow wielded (its passive, so not against a player; x4 in the Tombs is not modelled);
+ *   and (Wiki, 23 April 2026) each such node +10% accuracy in all styles, which General.LeaguePacts.js
+ *   sums with the rest.
  * - talent_water_spell_damage_high_hp (`combat:magic-max-hit`): water spells' max hit +20% x HP/max HP.
  * - talent_air_spell_damage_active_prayers (same): air spells' max hit +N% per active prayer.
  * - talent_earth_scale_defence_stat (same): earth spells' max hit +1 per N current Defence levels.
@@ -212,15 +213,19 @@ function heal(player, amount) {
 
 // ------------------------------------------------------------------ damage and accuracy
 
-/** talent_percentage_magic_damage: permille of magic damage, tripled by Tumeken's shadow's passive. */
+/**
+ * talent_percentage_magic_damage: permille of magic damage, tripled by Tumeken's shadow's passive, which multiplies
+ * nothing against a player (docs/tumekens-shadow.md).
+ */
 function magicDamageBonus(entity, permille) {
   if (!isPlayer(entity)) return permille;
   const percent = Common.effect(entity, "talent_percentage_magic_damage");
   if (!percent) return permille;
   const weaponId = weaponOf(entity)?.getId?.();
   const shadow = weaponId === core.ItemIdentifiers.TUMEKENS_SHADOW
-    || weaponId === core.ItemIdentifiers.CORRUPTED_TUMEKENS_SHADOW ? SHADOW_DAMAGE_MULTIPLIER : 1;
-  return permille + percent * 10 * shadow;
+    || weaponId === core.ItemIdentifiers.CORRUPTED_TUMEKENS_SHADOW;
+  const multiplier = shadow && !core.hitTargetOf(entity)?.isPlayer?.() ? SHADOW_DAMAGE_MULTIPLIER : 1;
+  return permille + percent * 10 * multiplier;
 }
 
 
@@ -294,8 +299,20 @@ function endBurns(target) {
   for (const task of running) task.stop();
 }
 
+/**
+ * "league-pacts:burn" { target, allow }: whether this burn takes hold of the target. Answered by content that has a
+ * reason to refuse it (the Moons of Peril, Wiki: immune to strong burns); nothing else is refused, as no page or
+ * recording says the pact's burn stops at any other monster.
+ */
+function burnAllowed(target) {
+  const query = { target, allow: true };
+  Common.api.emitCustomEvent("league-pacts:burn", query);
+  return query.allow !== false;
+}
+
 /** One burn: 1 damage every 4 ticks, 10 in all; a target holds 5 at most. Its damage is the caster's, so a burn's kill is theirs. */
 function applyBurn(attacker, target) {
+  if (!burnAllowed(target)) return;
   let running = burns.get(target);
   if (!running) burns.set(target, (running = new Set()));
   if (running.size >= MAX_BURNS) return;

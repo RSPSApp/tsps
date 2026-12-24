@@ -1,4 +1,0 @@
-{
-  "item": "Minigames/Last Man Standing",
-  "note": "2026-12-23, branch fix/pete-kayer-no-bank: Pete Kayer's challenges refuse every kind of bank access (a bank, a deposit box, any other deposit) and any trade to or from a player in one, in all three challenges built; the player's own things are held with Pete and what a challenge lends stays in it. Ours: live has neither inside. Verified by server/tests/pete-kayers-no-banking.test.cjs. Existing task statuses unchanged."
-}

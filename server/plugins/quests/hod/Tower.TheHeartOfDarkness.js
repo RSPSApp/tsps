@@ -482,7 +482,7 @@ module.exports = function tower(shared) {
         for (const victim of [scene.owner, scene.itzla]) {
           if (!victim?.isRegistered() || victim.getLocation().getDistance(at) > 1) continue;
           // shortcut: the Wiki does not give the slam's max hit; use the normal max until captured.
-          victim.getCombat().getHitQueue().addPendingDamage([new HitDamage(8, HitMask.RED)]);
+          victim.getCombat().getHitQueue().addPendingDamage([new HitDamage(8, HitMask.RED).markAttack()]);
         }
       });
       return [];
@@ -508,7 +508,7 @@ module.exports = function tower(shared) {
           if (npc.__hodDefeated) return;
           npc.performAnimation(new Animation(1872)); npc.performGraphic(new Graphic(347));
           const at = target.getLocation();
-          if ((at.getX() - from.getX()) * dx + (at.getY() - from.getY()) * dy > 0 && at.getDistance(from) <= 3) target.getCombat().getHitQueue().addPendingDamage([new HitDamage(20, HitMask.RED)]);
+          if ((at.getX() - from.getX()) * dx + (at.getY() - from.getY()) * dy > 0 && at.getDistance(from) <= 3) target.getCombat().getHitQueue().addPendingDamage([new HitDamage(20, HitMask.RED).markAttack()]);
         });
       }
       return [];

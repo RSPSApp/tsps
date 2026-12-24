@@ -21,6 +21,9 @@ corrected to match, then played start to finish: stage 44, 1 quest point, 10,000
 
 Newest first.
 
+- **fixed** (#10094, not played) The steps to the Coral Nurseries asked which way to climb and went nowhere, and nobody was
+  down there. They lead down and up now, Chet and a Tool Leprechaun stand by the patches, and Chet keeps the player off
+  the coral until the quest is done ([farming.md](../../farming.md#the-coral-nurseries)).
 - **fixed** The Little Pearl steps were one stage value early. The capture sets 36 at the
   cutscene, 38 when the fight starts, 40 when the Shellbane dies and 42 after Korel; older
   saves are moved on once.
@@ -42,7 +45,8 @@ Newest first.
   handles the trees. The repair materials and seaweed were private spawns; they are world spawns.
 - **fixed** The quest journal was our own text; it now uses the captured pages.
 - **fixed** Both quest gryphons rolled drop tables. Neither drops anything.
-- **fixed** The west gryphon cave could be entered before the quest was done.
+- **fixed** Both gryphon caves are shut until the quest is done. The east cave uses the west cave's
+  refusal line; no source has its own ([gryphons.md](../../gryphons.md#the-caves)).
 - **open** The lair gryphon has no knockback special (OSRS Wiki). The capture shows none.
 - **open** No journal page was captured for stages 40 and 42, so those lines are ours.
 - **open** The cutscene's crewmate line ("Er... Problem over here, Captain!") is not played; the

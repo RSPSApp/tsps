@@ -6,6 +6,7 @@ const { BoatManager } = require("../../../src/main/typescript/elvarg/game/conten
 const { BoatMoveMode } = require("../../../src/main/typescript/elvarg/game/content/sailing/Boat");
 const { Animation } = require("../../../src/main/typescript/elvarg/game/model/Animation");
 const { Location } = require("../../../src/main/typescript/elvarg/game/model/Location");
+const { RegionManager } = require("../../../src/main/typescript/elvarg/game/collision/RegionManager");
 const {
   VARBIT,
   MOVE_MODE,
@@ -371,7 +372,8 @@ function routeToHelm(event) {
 
 /**
  * The sail cloth is used from a deck tile beside it (live turns the player to face it), the
- * nearest one to the player; walking to the loc itself would stop on its tile, out of reach.
+ * nearest one to the player that no facility stands on; walking to the loc itself would stop on
+ * its tile, out of reach.
  * Whoever is steering uses it from the helm, without walking off it.
  */
 function routeToSails(event) {
@@ -388,7 +390,8 @@ function routeToSails(event) {
     .map((tile) => ({ x: boat.deckBaseX + tile.x, y: boat.deckBaseY + tile.y }));
   const from = event.sourceLocation;
   const beside = walkable
-    .filter((tile) => Math.abs(tile.x - sails.getX()) + Math.abs(tile.y - sails.getY()) === 1)
+    .filter((tile) => Math.abs(tile.x - sails.getX()) + Math.abs(tile.y - sails.getY()) === 1
+      && !RegionManager.blocked(new Location(tile.x, tile.y, sails.getZ()), event.player.getPrivateArea()))
     .sort((a, b) => Math.hypot(a.x - from.x, a.y - from.y) - Math.hypot(b.x - from.x, b.y - from.y))[0];
   if (beside) event.destination = { x: beside.x, y: beside.y, z: sails.getZ() };
 }
@@ -412,6 +415,7 @@ function leaveHelmForOtherLoc(event) {
   if (name === "Helm" || name === "Sails") return;
   // The wind catcher is worked from the helm too (rsprox 907 11533).
   if (require("./WindCatcher.Helm").isCatcherLoc(event.objectId)) return;
+  if (require("./trawling/Fathom.Trawling").isQuickLocate(event)) return;
   leaveHelm(player, boat);
 }
 

@@ -43,6 +43,8 @@ test("Zulrah's kill carries the fight's ticks, on or off a Slayer task", () => {
   const Shared = require("../plugins/bosses/zulrah/Shared.Zulrah");
   Shared.bind(api);
   const Zulrah = require("../plugins/bosses/zulrah/CombatAchievements.Zulrah");
-  Zulrah.killed(player, { avoidableDamage: true }, 3, 88);
+  // The kill also asks for the blow that ended it (Snake Rebound); none is recorded here.
+  const zulrah = { getCombat: () => ({ getHitQueue: () => ({ getLastAppliedHit: () => null }) }) };
+  Zulrah.killed(player, { avoidableDamage: true, zulrah }, 3, 88);
   assert.deepEqual(timed(), [["Zulrah", 88]]);
 });

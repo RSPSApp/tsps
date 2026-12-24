@@ -150,6 +150,8 @@ The HUD is interface 396 on the HUD overlay. It stays up inside the prison (1600
 
 The brazier locs are 29312 (unlit, Light), 29313 (broken, Fix) and 29314 (burning, Feed).
 
+Lighting, fixing and feeding all take 3 ticks. A player who stands there starts on the click. One who walks up starts the motion the tick after the last step and is done 3 ticks after that step: [lighting, rev 243 `f74b0af3...@2384-2387`](https://rsprox.com/recordings/f74b0af3e9ff4407b88770173f076858/?from=2380&to=2390#t2384), [fixing, `e6ecb2e2...@4777-4780`](https://rsprox.com/recordings/e6ecb2e29cd54bb1942a1bde9f09edb7/?from=4774&to=4783#t4777), [feeding, `f74b0af3...@200-203`](https://rsprox.com/recordings/f74b0af3e9ff4407b88770173f076858/?from=196&to=206#t200).
+
 **Approach:** the cache puts walls (loc 24720) on each brazier's outer sides. Yet the captures show players lighting and feeding the south-east brazier from (1638, 3996) and (1639, 3996), on the far side of those walls, so live's collision there differs. A click or item use therefore walks to the nearest open tile beside the 3x3, on any side, and acts from there.
 
 **Light:**
@@ -157,11 +159,12 @@ The brazier locs are 29312 (unlit, Light), 29313 (broken, Fix) and 29314 (burnin
 - The brazier can't be lit while its pyromancer is down: "Heal the Pyromancer before lighting the brazier." (captured in [rev 243 `f809169e...@1152`](https://rsprox.com/recordings/f809169ef2494cb1b889c5b33f3a1692/?from=1145&to=1163#t1152)).
 - Anim 7174 with a bruma torch on the click (capture), 733 with a tinderbox (Near-Reality). It lights on tick 3, with the animation reset and synth 2596 (rsprox captures, recordings 3254 and 3262).
 - Reward: "You light the brazier.", 25 points and 6x Firemaking level XP.
+- Clicking Light again while lighting answers "You're already lighting the brazier." and changes nothing: it still lights 3 ticks after the first click ([rev 243 `f74b0af3...@878`](https://rsprox.com/recordings/f74b0af3e9ff4407b88770173f076858/?from=872&to=886#t878)).
 - Everyone who starts lighting before the brazier changes gets the reward (Wiki).
 
 **Fix:**
 - Needs a hammer: "You need a hammer to fix this brazier.".
-- Anim 3676 and synth 930 a tick after the click, then on tick 3 "You fix the brazier." and 25 points (rsprox captures, recordings 3254 and 3262).
+- Anim 3676 and synth 930 on the click, then 3 ticks later "You fix the brazier." and 25 points ([rev 243 `e6ecb2e2...@5041-5044`](https://rsprox.com/recordings/e6ecb2e29cd54bb1942a1bde9f09edb7/?from=5036&to=5048#t5041)).
 - 4x Construction level XP only for players who own a house (Wiki), read from the house location varbit 2187.
 
 **Feed:**
@@ -223,7 +226,7 @@ The brazier locs are 29312 (unlit, Light), 29313 (broken, Fix) and 29314 (burnin
 - Brew'ma mixes every pair at once when you use either ingredient on them. Live then opens a two-item box ("Brew'ma quickly mixes two Rejuvenation potions."), seen once; tsps does not yet.
 - Drink restores 30% warmth: anim 829, synth 2401, "You drink some of your potion." and "You have 3 doses of potion left." on the spam channel (capture). The last dose says "You have finished your potion.", as other potions do; it isn't captured.
 
-**Bruma torch:** "Swap" turns it into the off-hand torch and back, in the same slot (capture).
+**Bruma torch:** "Swap" in the pack turns it into the off-hand torch and back, in the same slot (rsprox 233/00727 tick 4439). On a worn torch it moves the torch to the other hand (update post "Slayer Partners", 14 August 2024, and its clip "Slayer Partners (4).gif"). What that hand held goes to the first free slot of the pack, with its own equip sound (rsprox 233/03263 tick 106: a dragon axe, synth 2229). Ours, as no source shows it: a pack without room for it refuses the swap as it does an equip ("You don't have enough free inventory space to do that.", rsprox 227/00075 tick 12292), and a move into an empty hand plays no sound. Also ours: Swap does nothing at 0 Hitpoints, and a worn torch stays in its hand while a trade is open.
 
 **Dropping:** roots, kindling, herbs and potions shatter instead of landing (Near-Reality).
 

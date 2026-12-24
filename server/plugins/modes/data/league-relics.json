@@ -181,6 +181,8 @@
       "toggleLeagues": [4, 5], "destroyOnDeath": [2], "_destroyOnDeath": "Wiki (Trailblazer pickaxe, Past appearances): in Trailblazer League (2020) the tools were destroyed on death; unknown for Reloaded, so only league 2.",
       "_toggleLeagues": "Wiki (Trailblazer axe, pickaxe, harpoon, Past appearances): the 2020 tools had no Toggle option, the passive effect always active; the option was added on 23 November 2023 (4: Trailblazer Reloaded; 5: a Grid Master character, as before). The op stays on the item (the definitions are shared); in league 2 it refuses and changes nothing.",
       "burnLogs": "burn the logs you chop", "smeltOre": "smelt the ore you mine", "cookFish": "cook the fish you catch",
+      "tinBronzeLeagues": [2],
+      "_tinBronzeLeagues": "Wiki (Infernal Gathering (Trailblazer League 2020)): \"Tin ore becomes a bronze bar and iron ore becomes a steel bar\". The Trailblazer Reloaded page only says any ore is smelted into a bar if applicable, and Raging Echoes' Power Miner has recordings for copper only (rsprox Grid Master 234/3275), so tin is smelted only in league 2; copper still is everywhere (the Wiki does not say it is not in 2020: ours)",
       "_comment": "plugins/modes/leaguerelics/InfernalGathering.LeagueRelics.js: the tools' Toggle option switches all three effects together (Wiki); the toggle's lines are ours. Smelting follows Power Miner's smeltBars (no coal needed, Wiki). The tools are custom items 50003-50005 over the Echo tools (the cache renamed Trailblazer's 25110, 25112 and 25114)."
     },
     "trickster": { "league": 4, "key": "trickster", "pouchLimitMultiplier": 3, "lootMultiplier": 2, "boxTrapMultiplier": 2, "boxTrapLureTicks": 2, "logsPerAction": 9 },

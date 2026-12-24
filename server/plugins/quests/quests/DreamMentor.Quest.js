@@ -40,20 +40,26 @@
  * Gaps / approximations:
  *  - Cyrisus keeps one cave model through the recovery; the cache's waking and
  *    sitting forms (3466/3467) are not swapped in.
- *  - Cyrisus's bank is not a real container: 'Bird's-Eye' Jack hands over the
- *    chest and the player stores the armour in it (item on item). The "Using
- *    the bank" menu option does nothing.
+ *  - Cyrisus's bank is ../dreammentor/Bank.DreamMentor.js, which names its sources
+ *    and its two guesses. That it also opens right after Jack hands over a chest
+ *    is ours: the transcript only calls the later talk "reopening his bank".
+ *  - A piece of the player's own used on the chest is noted for it as well, and
+ *    kept: from before his bank was built.
+ *  - Jack's "Using the bank" menu option does nothing during the armour errand.
+ *    Once Cyrisus is dressed, but not yet well, Jack plays his ordinary banker
+ *    menu (ours: no source has a talk for it).
  *  - The world's Jack at 2099,3921 stands on the unwalkable bank counter, so the
  *    quest spawns its own owner-only Jack on the bank floor at 2099,3919 while
  *    stages 16-29 run (same pattern as Lunar Diplomacy's Baba Yaga/Jack).
  *  - NPC Contact during the armour errand, before the player has the chest, plays
- *    "gearing-up-astral-contacting-cyrisus". Showing the chest through the spell
- *    is one recorded example of varying lines, so that talk is not played. The
- *    in-person gear check still carries that beat.
+ *    "gearing-up-astral-contacting-cyrisus". With armour in the chest he judges
+ *    each piece. The Wiki has one example of the varying lines for a wrong and a
+ *    right set, so each place always gets that line; it has none for wrong boots,
+ *    which get the legs' (ours).
  *  - The fight is one owner-only boss at a time in the Dream World arena
  *    (1824,5144-5152,2). A Doubt is not summoned, the overhead dialogue
- *    variants are not played, and the arena's one static Inadequacy
- *    (1823,5149,2) is removed on entry and respawned on leaving.
+ *    variants are not played, and the arena's one world Inadequacy
+ *    (1823,5149,2) never spawns.
  *  - "Our lives" has no Read text, the vial/potion handovers use plain game
  *    messages.
  */
@@ -73,8 +79,11 @@ module.exports = function registerDreamMentorQuest(api) {
   } = api.core;
   const { registerQuest, refreshQuestList, startTranscript, loadTranscripts } = require("../QuestRuntime");
   const { refuseTeleport, silenceEscapes } = require("../lunardiplomacy/Dream.LunarDiplomacy");
+  const registerCave = require("../dreammentor/Cave.DreamMentor");
+  const createCyrisusBank = require("../dreammentor/Bank.DreamMentor");
 
   const PAGE = "Dream Mentor";
+  const JACK_PAGE = "'Birds-Eye' Jack";
   const START_HOOK = "quest:dream-mentor:start";
 
   // ==========================================================================
@@ -87,6 +96,8 @@ module.exports = function registerDreamMentorQuest(api) {
   const VARBIT_SPIRIT = 3622; // dream_spirit, bits 16-22
   const VARBIT_ARMAMENT = 3623; // dream_armament, bits 23-29
   const VARBIT_BANKER_INTRO = 3624; // dream_banker_intro, bit 30
+  /** Set as the first dream begins (rsprox.com 5ec3ef854ec5496cb5149b778364657c t3869) and kept: Quest Helper then sends the dreamer back in by the brazier and Cyrisus, not to make another potion. */
+  const VARBIT_DREAM_SEEN = 3625; // dream_cutscene_seen
   const VARBIT_CYRIS_MULTI = 3634; // dream_cyris_multi, varp 1005 bits 8-10
   const VARBIT_BRAZIER_LIT = 2430; // lunar_brazier_lit, varp 675 bit 9
 
@@ -101,9 +112,15 @@ module.exports = function registerDreamMentorQuest(api) {
   const STAGE_DEFEATED = 28;
   const STAGE_COMPLETE = 30;
 
-  const HEALTH_THRESHOLD = 70;
-  const SPIRIT_THRESHOLD = 75;
-  const WAKE_HEALTH = 30;
+  // Health: four meals wake him, and Quest Helper has the player feed him to 40, 70 and, once he is dressed, 100.
+  // Spirit: the Wiki names 72 "before you leave the cave" for his armour; the steps before it are ours, beside the health.
+  const WAKE_HEALTH = 20;
+  const NAME_HEALTH = 40;
+  const NAME_SPIRIT = 40;
+  const ARMOUR_HEALTH = 70;
+  const ARMOUR_SPIRIT = 72;
+  const CHECKPOINT_1_SPIRIT = 20;
+  const CHECKPOINT_2_SPIRIT = 60;
   const HEALTH_PER_FOOD = 5;
   const SPIRIT_PER_TALK = 10;
   const COMBAT_REQUIREMENT = 85;
@@ -156,6 +173,7 @@ module.exports = function registerDreamMentorQuest(api) {
     ObjectIdentifiers.SINK_19, // 16705
   ]);
 
+  // The ids in his bank: the guide marks Torag's platelegs 100 and Kalphite Queen's chainbody there.
   const ARMOUR_SETS = {
     melee: {
       head: ItemIdentifiers.DRAGON_MED_HELM,
@@ -167,13 +185,13 @@ module.exports = function registerDreamMentorQuest(api) {
     ranged: {
       head: ItemIdentifiers.SPLITBARK_HELM,
       body: ItemIdentifiers.KARILS_LEATHERTOP,
-      legs: ItemIdentifiers.TORAGS_PLATELEGS,
+      legs: ItemIdentifiers.TORAGS_PLATELEGS_100,
       feet: ItemIdentifiers.ADAMANT_BOOTS,
       weapon: ItemIdentifiers.MAGIC_SHORTBOW,
     },
     mage: {
       head: ItemIdentifiers.ROBIN_HOOD_HAT,
-      body: ItemIdentifiers.DRAGON_CHAINBODY,
+      body: ItemIdentifiers.DRAGON_CHAINBODY_2,
       legs: ItemIdentifiers.BLACK_DHIDE_CHAPS,
       feet: ItemIdentifiers.INFINITY_BOOTS,
       weapon: ItemIdentifiers.ANCIENT_STAFF,
@@ -183,6 +201,21 @@ module.exports = function registerDreamMentorQuest(api) {
   for (const set of Object.values(ARMOUR_SETS)) {
     for (const [slot, itemId] of Object.entries(set)) ARMOUR_SLOT_BY_ITEM.set(itemId, slot);
   }
+  /** The player's own pieces, and chests saved before his bank was built, have these two under other ids. */
+  const SAVED_ITEM_IDS = new Map([
+    [ItemIdentifiers.TORAGS_PLATELEGS, ItemIdentifiers.TORAGS_PLATELEGS_100],
+    [ItemIdentifiers.DRAGON_CHAINBODY, ItemIdentifiers.DRAGON_CHAINBODY_2],
+  ]);
+  /** What Cyrisus says of each place's piece when it is wrong. */
+  const COMPLAINTS = {
+    head: "I can't stand the item of headgear",
+    body: "What's with the body armour?",
+    legs: "I'd much rather have something else protecting my legs",
+    feet: "The footwear has to go",
+    weapon: "I'm not all that good at using the type of weapon",
+  };
+  /** The lines of the same talk that are only for a set with something wrong in it. */
+  const NOT_YET_RIGHT = ["I've put the clothes back in the chest", "But not too good either", "Well, I'm confused, any tips?"];
 
   // 3634 values by combat style (cache: 1->3470 melee, 2->3471 caster,
   // 3->3469 ranger; 4-6 at the brazier).
@@ -199,7 +232,6 @@ module.exports = function registerDreamMentorQuest(api) {
   const DREAM_ARENA = new Boundary(1809, 1840, 5136, 5167, 2);
   const PRAYER_REFUSED = "You can't use Prayer in the dream.";
   const DREAM_EXIT = new Location(2074, 3913, 0);
-  const STATIC_INADEQUACY_TILE = { x: 1823, y: 5149, z: 2 };
   const BOSS_TILES = [
     { x: 1824, y: 5144, z: 2 },
     { x: 1824, y: 5146, z: 2 },
@@ -207,13 +239,12 @@ module.exports = function registerDreamMentorQuest(api) {
     { x: 1824, y: 5152, z: 2 },
   ];
   const ONEIROMANCER_TILE = { x: 2149, y: 3867 };
-  const BRAZIER_TILE = { x: 2074, y: 3911 };
   const JACK_BANK_TILE = { x: 2099, y: 3919 };
   /** Jack's own booth in the Lunar Isle bank; the Sirsal Bankers serve the two west of it. */
   const JACK_BOOTH = { id: 16700, x: 2099, y: 3920 }; // lunar_moonclan_bankbooth
   const JACK_BOOTH_EMPTY = "There doesn't seem to be anyone working at this booth.";
 
-  const RANDOM_CONVO_ACTIONS = new Set(["u0G8_8", "FGAqZp", "m-cazF", "o18slu"]);
+  const RANDOM_CONVO_ACTIONS = new Set(["u0G8_8", "FGAqZp", "m-cazF", "o18slu", "g_2AMh"]);
 
   const HEALTH_ATTRIBUTE = "quest.dream_mentor.health";
   const SPIRIT_ATTRIBUTE = "quest.dream_mentor.spirit";
@@ -235,8 +266,8 @@ module.exports = function registerDreamMentorQuest(api) {
   const CONVO_ATTRIBUTE = "quest.dream_mentor.convo-active";
 
   const bosses = new WeakMap();
-  let staticInadequacyRemoved = false;
   let quest;
+  const cyrisusBank = createCyrisusBank(api, { slotByItem: ARMOUR_SLOT_BY_ITEM, mayOpen: mayOpenBank, picks: chestItems, setPicks: setChestItems });
 
   // ==========================================================================
   // State helpers
@@ -271,12 +302,21 @@ module.exports = function registerDreamMentorQuest(api) {
   function setHealth(player, value) {
     player.setAttribute(HEALTH_ATTRIBUTE, value | 0);
     player.getPacketSender().sendVarbit(VARBIT_HEALTH, value | 0);
+    publishProgress(player);
   }
 
   function setSpirit(player, value) {
     player.setAttribute(SPIRIT_ATTRIBUTE, value | 0);
     player.getPacketSender().sendVarbit(VARBIT_SPIRIT, value | 0);
+    publishProgress(player);
   }
+
+  /** The main varbit has steps of the recovery that are no saved stage: sent as he gets better. */
+  function publishProgress(player) {
+    player.getPacketSender().sendVarbit(VARBIT_STAGE, nativeProgress(stageOf(player), player));
+  }
+
+  const restored = (player) => healthOf(player) >= 100 && spiritOf(player) >= 100;
 
   function addSpirit(player, amount) {
     setSpirit(player, Math.min(100, spiritOf(player) + amount));
@@ -288,6 +328,7 @@ module.exports = function registerDreamMentorQuest(api) {
 
   const held = (player, itemId, amount = 1) =>
     player.getInventory().getAmount(itemId) >= amount;
+  const banked = (player, itemId) => (player.getBanks?.() ?? []).some((bank) => bank?.getAmount?.(itemId) > 0);
 
   function hasAnyVial(player) {
     for (const itemId of VIAL_ITEM_IDS) if (held(player, itemId)) return true;
@@ -319,24 +360,22 @@ module.exports = function registerDreamMentorQuest(api) {
     return resolved?.getId?.() ?? event.objectId;
   }
 
-  function nearTile(location, tile, radius = 4) {
-    if (!location?.getX) return false;
-    return (
-      Math.abs(location.getX() - tile.x) <= radius && Math.abs(location.getY() - tile.y) <= radius
-    );
-  }
-
+  /**
+   * The style whose levels give the player his combat level, weighed as Quest Helper's CyrisusArmourSet does.
+   * Settled once Cyrisus is dressed; until then it follows the levels, as the set the guide marks does.
+   */
   function armourStyle(player) {
-    let style = player.getAttribute(ARMOUR_STYLE_ATTRIBUTE);
-    if (style === "melee" || style === "ranged" || style === "mage") return style;
+    const dressed = stageOf(player) >= STAGE_DRESSED;
+    const saved = player.getAttribute(ARMOUR_STYLE_ATTRIBUTE);
+    if (dressed && ARMOUR_SETS[saved]) return saved;
     const skills = player.getSkillManager();
-    const melee = Math.max(skills.getMaxLevel(Skill.ATTACK), skills.getMaxLevel(Skill.STRENGTH));
-    const ranged = skills.getMaxLevel(Skill.RANGED);
-    const magic = skills.getMaxLevel(Skill.MAGIC);
-    if (magic > melee && magic >= ranged) style = "mage";
+    const melee = skills.getMaxLevel(Skill.ATTACK) + skills.getMaxLevel(Skill.STRENGTH);
+    const ranged = skills.getMaxLevel(Skill.RANGED) * 1.5;
+    const magic = skills.getMaxLevel(Skill.MAGIC) * 1.5;
+    let style = "mage";
+    if (melee >= ranged && melee >= magic) style = "melee";
     else if (ranged > melee && ranged > magic) style = "ranged";
-    else style = "melee";
-    player.setAttribute(ARMOUR_STYLE_ATTRIBUTE, style);
+    if (dressed) player.setAttribute(ARMOUR_STYLE_ATTRIBUTE, style);
     return style;
   }
 
@@ -346,18 +385,31 @@ module.exports = function registerDreamMentorQuest(api) {
 
   function chestItems(player) {
     const raw = player.getAttribute(CHEST_ITEMS_ATTRIBUTE);
-    return raw && typeof raw === "object" ? raw : {};
+    if (!raw || typeof raw !== "object") return {};
+    return Object.fromEntries(Object.entries(raw)
+      .map(([slot, itemId]) => [slot, SAVED_ITEM_IDS.get(itemId) ?? itemId])
+      .filter(([slot, itemId]) => ARMOUR_SLOT_BY_ITEM.get(itemId) === slot));
   }
 
   function setChestItems(player, items) {
     player.setAttribute(CHEST_ITEMS_ATTRIBUTE, items);
+    sendChestVarbits(player);
   }
 
-  function gearCorrect(player) {
-    const wanted = ARMOUR_SETS[armourStyle(player)];
-    const stored = chestItems(player);
-    return Object.keys(wanted).every((slot) => stored[slot] === wanted[slot]);
+  /** What the chest holds or, once he is dressed, what he took from it: live keeps those values after the quest. */
+  function sendChestVarbits(player) {
+    const stage = stageOf(player);
+    if (stage >= STAGE_DRESSED) cyrisusBank.sendVarbits(player, ARMOUR_SETS[armourStyle(player)]);
+    else cyrisusBank.sendVarbits(player, stage === STAGE_ARMOUR ? chestItems(player) : {});
   }
+
+  function mayOpenBank(player) {
+    return stageOf(player) === STAGE_ARMOUR && held(player, CHEST_ITEM_ID);
+  }
+
+  const carriesArmour = (player) => held(player, CHEST_ITEM_ID) && Object.keys(chestItems(player)).length > 0;
+  const pieceCorrect = (player, slot) => chestItems(player)[slot] === ARMOUR_SETS[armourStyle(player)][slot];
+  const gearCorrect = (player) => Object.keys(COMPLAINTS).every((slot) => pieceCorrect(player, slot));
 
   function isBrazierLit(player) {
     if (player.getAttribute(BRAZIER_ATTRIBUTE) === true) return true;
@@ -383,6 +435,8 @@ module.exports = function registerDreamMentorQuest(api) {
     sender.sendVarbit(VARBIT_SPIRIT, spiritOf(player));
     sender.sendVarbit(VARBIT_ARMAMENT, armamentOf(player));
     sender.sendVarbit(VARBIT_BANKER_INTRO, player.getAttribute(BANKER_INTRO_ATTRIBUTE) === true ? 1 : 0);
+    sender.sendVarbit(VARBIT_DREAM_SEEN, stage >= STAGE_DREAM ? 1 : 0);
+    sendChestVarbits(player);
     const style = player.getAttribute(ARMOUR_STYLE_ATTRIBUTE);
     let cyris = 0;
     if (style && stage >= STAGE_FEAR && stage < STAGE_COMPLETE) {
@@ -458,6 +512,15 @@ module.exports = function registerDreamMentorQuest(api) {
         "<col=800000>Oneiromancer</col> south-east of the Lunar Isle bank.",
       ];
     }
+    if (stage >= STAGE_DRESSED && !restored(player)) {
+      return [
+        "<str>I found a fallen man in the caves north of the Lunar Isle mine</str>",
+        "<str>and helped him recover. His name was Cyrisus.</str></str>",
+        "",
+        "Cyrisus likes the armour I brought, but is not well yet. I still",
+        "need to improve his <col=800000>health</col> and <col=800000>spirit</col>.",
+      ];
+    }
     if (stage >= STAGE_DRESSED) {
       return [
         "<str>I found a fallen man in the caves north of the Lunar Isle mine</str>",
@@ -525,33 +588,29 @@ module.exports = function registerDreamMentorQuest(api) {
     const health = healthOf(player);
     const spirit = spiritOf(player);
     if (!nameKnown(player)) {
-      if (health >= HEALTH_THRESHOLD && spirit >= SPIRIT_THRESHOLD) {
+      if (health >= NAME_HEALTH && spirit >= NAME_SPIRIT) {
         player.setAttribute(NAME_KNOWN_ATTRIBUTE, true);
         setStage(player, STAGE_NAMED);
         startTranscript(api, player, npcId, PAGE, "spirit-reaching-food-and-spirit-threshold");
         return;
       }
-    } else {
-      if (spirit >= 100 && player.getAttribute(CHECKPOINT_2_ATTRIBUTE) !== true) {
-        player.setAttribute(CHECKPOINT_2_ATTRIBUTE, true);
-        startTranscript(api, player, npcId, PAGE, "spirit-checkpoint-reached-2");
+      if (spirit >= CHECKPOINT_1_SPIRIT && player.getAttribute(CHECKPOINT_1_ATTRIBUTE) !== true) {
+        player.setAttribute(CHECKPOINT_1_ATTRIBUTE, true);
+        publishProgress(player);
+        startTranscript(api, player, npcId, PAGE, "spirit-checkpoint-reached");
         return;
       }
-      if (health >= 100 && spirit >= 100) {
+    } else {
+      if (health >= ARMOUR_HEALTH && spirit >= ARMOUR_SPIRIT) {
         setStage(player, STAGE_ARMOUR);
         startTranscript(api, player, npcId, PAGE, "spirit-reaching-both-thresholds-again");
         return;
       }
-    }
-    if (spirit >= 100 && player.getAttribute(CHECKPOINT_2_ATTRIBUTE) !== true) {
-      player.setAttribute(CHECKPOINT_2_ATTRIBUTE, true);
-      startTranscript(api, player, npcId, PAGE, "spirit-checkpoint-reached-2");
-      return;
-    }
-    if (spirit >= 50 && player.getAttribute(CHECKPOINT_1_ATTRIBUTE) !== true) {
-      player.setAttribute(CHECKPOINT_1_ATTRIBUTE, true);
-      startTranscript(api, player, npcId, PAGE, "spirit-checkpoint-reached");
-      return;
+      if (spirit >= CHECKPOINT_2_SPIRIT && player.getAttribute(CHECKPOINT_2_ATTRIBUTE) !== true) {
+        player.setAttribute(CHECKPOINT_2_ATTRIBUTE, true);
+        startTranscript(api, player, npcId, PAGE, "spirit-checkpoint-reached-2");
+        return;
+      }
     }
     startSpiritConversation(player);
   }
@@ -581,9 +640,10 @@ module.exports = function registerDreamMentorQuest(api) {
     player.getInventory().deleteNumber(itemId, 1);
     player.setAttribute(LAST_FOOD_ATTRIBUTE, itemId);
     const health = Math.min(100, healthOf(player) + HEALTH_PER_FOOD);
+    const wakes = player.getAttribute(WOKEN_ATTRIBUTE) !== true && health >= WAKE_HEALTH;
+    if (wakes) player.setAttribute(WOKEN_ATTRIBUTE, true);
     setHealth(player, health);
-    if (player.getAttribute(WOKEN_ATTRIBUTE) !== true && health >= WAKE_HEALTH) {
-      player.setAttribute(WOKEN_ATTRIBUTE, true);
+    if (wakes) {
       startTranscript(api, player, npcId, PAGE, "recovery-waking-up");
       return;
     }
@@ -629,19 +689,44 @@ module.exports = function registerDreamMentorQuest(api) {
     recoveryChat(player, npcId);
   }
 
-  /** Cyrisus on NPC Contact, before the chest: his "visit the bank" lines. */
+  /** What a transcript of Cyrisus being shown a chest answers to each place's piece, in the order it names them. */
+  function verdicts(variant) {
+    const steps = variantSteps(variant);
+    const first = steps.findIndex((step) => step?.player === "There is...") + 1;
+    return first > 0 ? Object.keys(COMPLAINTS).map((_, index) => steps[first + index * 2 + 1]) : [];
+  }
+
+  /** The talk over NPC Contact about the chest the player carries, piece by piece. */
+  function judgeChest(player) {
+    const stored = chestItems(player);
+    const wrong = verdicts("gearing-up-showing-him-gear-through-astral-contact");
+    wrong[3] = wrong[2]; // boots: the example's were right
+    startTranscript(api, player, CYRISUS_SITTING_NPC_ID, PAGE, "gearing-up-showing-him-the-correct-gear-through-npc-contract", (steps) => {
+      const right = verdicts("gearing-up-showing-him-the-correct-gear-through-npc-contract");
+      const first = steps.findIndex((step) => step?.player === "There is...") + 1;
+      const pieces = Object.keys(COMPLAINTS).flatMap((slot, index) => (stored[slot]
+        ? [{ player: ItemDefinition.forId(stored[slot]).getName() }, (pieceCorrect(player, slot) ? right : wrong)[index]] : []));
+      return [...steps.slice(0, first), ...pieces, ...steps.slice(first + right.length * 2)];
+    });
+  }
+
+  /** Cyrisus on NPC Contact during the armour errand: his "visit the bank" lines, or what he thinks of the chest. */
   function contactCyrisus(event) {
     if (event.contactId !== 13 || event.handled) return;
     const { player } = event;
-    if (stageOf(player) !== STAGE_ARMOUR || held(player, CHEST_ITEM_ID)) return;
+    if (stageOf(player) !== STAGE_ARMOUR) return;
     event.handled = true;
+    if (carriesArmour(player)) {
+      judgeChest(player);
+      return;
+    }
     startTranscript(api, player, CYRISUS_SITTING_NPC_ID, PAGE, "gearing-up-astral-contacting-cyrisus");
   }
 
   function talkCaveNpcAtArmour(player, npcId) {
     const stage = stageOf(player);
     if (stage === STAGE_ARMOUR) {
-      if (!held(player, CHEST_ITEM_ID)) {
+      if (!carriesArmour(player)) {
         startTranscript(api, player, npcId, PAGE, "gearing-up-talking-to-cyrisus-again");
         return;
       }
@@ -651,6 +736,10 @@ module.exports = function registerDreamMentorQuest(api) {
     if (!player.getAttribute(CHECKPOINT_ATTRIBUTE)) {
       player.setAttribute(CHECKPOINT_ATTRIBUTE, true);
       startTranscript(api, player, npcId, PAGE, "gearing-up-checkpoint-reached");
+      return;
+    }
+    if (!restored(player)) {
+      startSpiritConversation(player);
       return;
     }
     if (!player.getAttribute(FEAR_TOLD_ATTRIBUTE)) {
@@ -667,26 +756,16 @@ module.exports = function registerDreamMentorQuest(api) {
   function talkCyrisus(event) {
     const { player, npcId } = event;
     if (!OUTSIDE_CYRISUS_IDS.has(npcId)) return false;
-    const location = event.npc?.getLocation?.() ?? player.getLocation();
     const stage = stageOf(player);
-    if (nearTile(location, BRAZIER_TILE)) {
-      if (stage === STAGE_POTION) {
-        startTranscript(api, player, npcId, PAGE, "dream-mentoring-talking-to-cyrisus-next-to-the-brazier");
-        return;
-      }
-      if (stage === STAGE_DREAM) {
-        startTranscript(
-          api,
-          player,
-          npcId,
-          PAGE,
-          isBrazierLit(player)
-            ? "cyrisus-courage-re-entering-the-dream-after-leaving"
-            : "cyrisus-courage-trying-to-re-enter-with-the-brazier-unlit"
-        );
-        return;
-      }
-      startTranscript(api, player, npcId, PAGE, "finishing-up-talking-to-cyrisus-after-conquering-his-fears");
+    // From the potion until his fears are conquered the one by the brazier is the only one shown (dream_cyris_multi 4-6).
+    if (stage === STAGE_POTION) {
+      startTranscript(api, player, npcId, PAGE, "dream-mentoring-talking-to-cyrisus-next-to-the-brazier");
+      return;
+    }
+    if (stage === STAGE_DREAM) {
+      startTranscript(api, player, npcId, PAGE, isBrazierLit(player)
+        ? "cyrisus-courage-re-entering-the-dream-after-leaving"
+        : "cyrisus-courage-trying-to-re-enter-with-the-brazier-unlit");
       return;
     }
     if (stage === STAGE_FEAR || stage === STAGE_VIAL) {
@@ -713,11 +792,19 @@ module.exports = function registerDreamMentorQuest(api) {
       startTranscript(api, player, npcId, PAGE, "gearing-up-talking-to-birds-eye-jack");
       return;
     }
-    if (!held(player, CHEST_ITEM_ID)) {
-      startTranscript(api, player, npcId, PAGE, "gearing-up-getting-a-new-chest-after-losing-it");
+    if (stage === STAGE_ARMOUR) {
+      const lost = !held(player, CHEST_ITEM_ID) && !banked(player, CHEST_ITEM_ID);
+      startTranscript(api, player, npcId, PAGE, lost
+        ? "gearing-up-getting-a-new-chest-after-losing-it" : "gearing-up-reopening-his-bank-with-the-chest-in-your-inventory");
       return;
     }
-    startTranscript(api, player, npcId, PAGE, "gearing-up-talking-to-birds-eye-jack-2");
+    if (stage >= STAGE_FEAR || restored(player)) {
+      startTranscript(api, player, npcId, PAGE, "gearing-up-talking-to-birds-eye-jack-2");
+      return;
+    }
+    // Without "Cyrisus in the mine", whose answer on this page is that he is back to full health.
+    startTranscript(api, player, npcId, JACK_PAGE, "at-lunar-isle-bank",
+      ([menu]) => menu.options.find((option) => option.text === "Using the bank").steps);
   }
 
   /**
@@ -742,7 +829,9 @@ module.exports = function registerDreamMentorQuest(api) {
   }
 
   function answerBoothClosed(request) {
-    if (request.player && jackBoothClosed(request.player, request.object)) request.closed = true;
+    if (!request.player || !jackBoothClosed(request.player, request.object)) return;
+    request.closed = true;
+    request.message = JACK_BOOTH_EMPTY; // for an item used on it; useJackBooth answers its options
   }
 
   function useJackBooth(event) {
@@ -818,28 +907,12 @@ module.exports = function registerDreamMentorQuest(api) {
   // The dream
   // ==========================================================================
 
-  function removeStaticInadequacy() {
-    if (staticInadequacyRemoved) return;
-    const world = api.getWorld();
-    if (!world?.getNpcs) return;
-    for (const npc of world.getNpcs()) {
-      if (npc && npc.getId?.() === INADEQUACY_NPC_ID && !npc.getOwner?.()) {
-        api.removeNpc(npc);
-        staticInadequacyRemoved = true;
-      }
-    }
-  }
-
-  function restoreStaticInadequacy() {
-    if (!staticInadequacyRemoved) return;
-    staticInadequacyRemoved = false;
-    api.spawnNpc({
-      id: INADEQUACY_NPC_ID,
-      x: STATIC_INADEQUACY_TILE.x,
-      y: STATIC_INADEQUACY_TILE.y,
-      z: STATIC_INADEQUACY_TILE.z,
-      wanderRadius: 0,
-    });
+  /**
+   * The world's own Inadequacy stands where the dreamer's does. World NPCs come as somebody nears them, so it is kept from
+   * coming at all: removed on the way in, it came back beside the dreamer's.
+   */
+  function keepWorldInadequacyOut(event) {
+    if (event.npcId === INADEQUACY_NPC_ID) event.allow = false;
   }
 
   function despawnBosses(player) {
@@ -887,7 +960,6 @@ module.exports = function registerDreamMentorQuest(api) {
     const stage = stageOf(player);
     if (stage !== STAGE_POTION && stage !== STAGE_DREAM) return;
     reconcileBosses(player);
-    removeStaticInadequacy();
     if (held(player, DREAM_POTION_ITEM_ID)) player.getInventory().deleteNumber(DREAM_POTION_ITEM_ID, 1);
     player.moveTo(DREAM_ENTRY);
     if (stage < STAGE_DREAM) {
@@ -901,7 +973,6 @@ module.exports = function registerDreamMentorQuest(api) {
   function leaveDream(player) {
     despawnBosses(player);
     player.setAttribute(BOSS_INDEX_ATTRIBUTE, 0);
-    restoreStaticInadequacy();
     player.moveTo(DREAM_EXIT);
   }
 
@@ -924,15 +995,9 @@ module.exports = function registerDreamMentorQuest(api) {
   }
 
   function respawnDreamBossOnLogin(player) {
-    if (stageOf(player) !== STAGE_DREAM) {
-      restoreStaticInadequacy();
-      return;
-    }
+    if (stageOf(player) !== STAGE_DREAM) return;
     const location = player.getLocation();
-    if (location.getZ() !== 2 || location.getY() < 5000) {
-      restoreStaticInadequacy();
-      return;
-    }
+    if (location.getZ() !== 2 || location.getY() < 5000) return;
     reconcileBosses(player);
     const index = Math.max(0, Math.min(BOSS_ORDER.length - 1, numberAttribute(player, BOSS_INDEX_ATTRIBUTE)));
     spawnBoss(player, index);
@@ -950,7 +1015,7 @@ module.exports = function registerDreamMentorQuest(api) {
       case "TKFai5":
         return player.getInventory().isFull();
       case "ZqbSxp":
-        return false;
+        return !held(player, CHEST_ITEM_ID); // it is in the player's bank: a lost one has its own talk
       case "n48ugZ":
         return stageOf(player) === STAGE_ARMOUR && !gearCorrect(player);
       case "yaQkbS":
@@ -970,8 +1035,8 @@ module.exports = function registerDreamMentorQuest(api) {
     const { player, stepId } = event;
     if (stepId === "yaQkbS" && stageOf(player) === STAGE_ARMOUR) {
       player.setAttribute(ARMAMENT_ATTRIBUTE, 100);
-      setChestItems(player, {});
       setStage(player, STAGE_DRESSED);
+      setChestItems(player, {});
     }
   }
 
@@ -1034,17 +1099,6 @@ module.exports = function registerDreamMentorQuest(api) {
         player.setAttribute(CONVO_ATTRIBUTE, true);
         event.steps = menu;
       }
-      return;
-    }
-    if (stepId === "g_2AMh") {
-      event.handled = true;
-      if (stageOf(player) < STAGE_ARMOUR) {
-        const menu = randomSpiritMenu();
-        if (menu.length) {
-          player.setAttribute(CONVO_ATTRIBUTE, true);
-          event.steps = menu;
-        }
-      }
     }
   }
 
@@ -1052,8 +1106,17 @@ module.exports = function registerDreamMentorQuest(api) {
     const { player, npcId } = event;
     const text = String(event.text ?? "");
     if (npcId === JACK_NPC_ID) {
-      if (text.startsWith("I suppose you had better take this chest")) giveChest(player);
-      else if (text.startsWith("Well, I don't suppose it would be a problem to give you another")) giveChest(player);
+      if (text.startsWith("I suppose you had better take this chest")
+        || text.startsWith("Well, I don't suppose it would be a problem to give you another")) giveChest(player);
+      // The last line before the bank opens, in each of his three talks about it.
+      if (/^(I suppose you had better take this chest|Okay\. You best help him quickly|Thanks!$)/.test(text) && mayOpenBank(player)) {
+        event.after = () => cyrisusBank.open(player);
+      }
+      return;
+    }
+    if (CAVE_NPC_IDS.has(npcId) && stageOf(player) === STAGE_ARMOUR) {
+      const slot = Object.keys(COMPLAINTS).find((key) => text.startsWith(COMPLAINTS[key]));
+      if (slot ? pieceCorrect(player, slot) : NOT_YET_RIGHT.some((line) => text.startsWith(line)) && gearCorrect(player)) event.skip = true;
       return;
     }
     if (npcId === ONEIROMANCER_NPC_ID && text.startsWith("Simple. I shall give you a vial")) {
@@ -1072,7 +1135,6 @@ module.exports = function registerDreamMentorQuest(api) {
     if (OUTSIDE_CYRISUS_IDS.has(npcId) && text.startsWith("See you there!")) {
       player.moveTo(DREAM_EXIT);
       player.setAttribute(BOSS_INDEX_ATTRIBUTE, BOSS_ORDER.length);
-      restoreStaticInadequacy();
     }
   }
 
@@ -1105,7 +1167,7 @@ module.exports = function registerDreamMentorQuest(api) {
     const { player, npcId, itemId } = event;
     if (!CAVE_NPC_IDS.has(npcId)) return;
     const stage = stageOf(player);
-    if (stage < STAGE_STARTED || stage >= STAGE_ARMOUR) return;
+    if (stage < STAGE_STARTED || stage >= STAGE_FEAR || itemId === CHEST_ITEM_ID) return;
     event.handled = true;
     feedFallenMan(player, npcId, itemId);
   }
@@ -1114,7 +1176,8 @@ module.exports = function registerDreamMentorQuest(api) {
     const { player, usedItemId, usedWithItemId } = event;
     const pair = new Set([usedItemId, usedWithItemId]);
     if (!pair.has(CHEST_ITEM_ID)) return false;
-    const itemId = usedItemId === CHEST_ITEM_ID ? usedWithItemId : usedItemId;
+    const ownItemId = usedItemId === CHEST_ITEM_ID ? usedWithItemId : usedItemId;
+    const itemId = SAVED_ITEM_IDS.get(ownItemId) ?? ownItemId;
     event.handled = true;
     const slot = ARMOUR_SLOT_BY_ITEM.get(itemId);
     if (!slot) {
@@ -1124,8 +1187,8 @@ module.exports = function registerDreamMentorQuest(api) {
     const stored = { ...chestItems(player) };
     stored[slot] = itemId;
     setChestItems(player, stored);
-    player.getInventory().deleteNumber(itemId, 1);
-    player.sendMessage(`You put the ${ItemDefinition.forId(itemId)?.getName?.() ?? "item"} in the chest.`);
+    // In OSRS Jack fills the chest from Cyrisus's own bank, so the player's gear is never used up.
+    player.sendMessage(`You note the ${ItemDefinition.forId(itemId)?.getName?.() ?? "item"} for Cyrisus's chest. You keep your own.`);
     return true;
   }
 
@@ -1238,8 +1301,7 @@ module.exports = function registerDreamMentorQuest(api) {
 
   function lookInChest(event) {
     const { player } = event;
-    const stored = chestItems(player);
-    const names = Object.values(stored)
+    const names = Object.values(chestItems(player))
       .map((itemId) => ItemDefinition.forId(itemId)?.getName?.() ?? "something")
       .filter(Boolean);
     if (names.length === 0) {
@@ -1337,7 +1399,6 @@ module.exports = function registerDreamMentorQuest(api) {
     }
     despawnBosses(player);
     removeOwnedJack(player);
-    restoreStaticInadequacy();
     syncVarbits(player);
   }
 
@@ -1366,21 +1427,26 @@ module.exports = function registerDreamMentorQuest(api) {
       BOSS_INDEX_ATTRIBUTE,
       CONVO_ATTRIBUTE,
     ]) {
-      api.persistAttribute(attribute);
+      api.persistAttribute(attribute, null); // resetQuestState's value
     }
   }
 
   persistDreamAttributes();
 
-  // QH 06da90: native 4 is feeding, 24 includes the potion and all dream fights,
-  // 26 returns to the Oneiromancer, and cache DB 28 completes. Saved 26/28/30 keep
-  // their encounter/reward meanings; no native completion is published before reward.
-  function nativeProgress(stage) {
+  // Quest Helper's steps: 4 feeds him awake, 6 talks, 8 feeds him to 40 and talks, 12 feeds him to 70 and talks, 16 is
+  // his armour and then the last meals and talks, 18 what he fears, 24 the potion and all dream fights, 26 the
+  // Oneiromancer again; the cache completes at 28. Saved 26/28/30 keep their encounter/reward meanings; no native
+  // completion is published before the reward.
+  function nativeProgress(stage, player) {
     stage |= 0;
     if (stage >= STAGE_COMPLETE) return 28;
     if (stage >= STAGE_DEFEATED) return 26;
-    if (stage >= STAGE_POTION) return 24;
-    return stage === STAGE_STARTED ? 4 : stage;
+    if (stage >= STAGE_VIAL) return 24; // from the empty vial on
+    if (stage === STAGE_DRESSED && player?.getAttribute && !restored(player)) return STAGE_ARMOUR;
+    if (stage === STAGE_NAMED) return 12;
+    if (stage !== STAGE_STARTED) return stage;
+    if (player?.getAttribute?.(WOKEN_ATTRIBUTE) !== true) return 4;
+    return player.getAttribute(CHECKPOINT_1_ATTRIBUTE) === true ? 8 : 6;
   }
 
   quest = registerQuest(api, {
@@ -1407,6 +1473,9 @@ module.exports = function registerDreamMentorQuest(api) {
     onReward: grantReward,
   });
 
+  registerCave(api);
+  cyrisusBank.register();
+  api.onCanSpawnNpc(keepWorldInadequacyOut);
   api.onNpcInteraction("Fallen Man", { "Talk-to": talkCaveNpc });
   api.onNpcInteraction("Cyrisus", { "Talk-to": talkCyrisus });
   api.onNpcInteraction("Oneiromancer", { "Talk-to": talkOneiromancer });

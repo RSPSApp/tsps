@@ -179,7 +179,7 @@ function harness(t, members = true) {
     const p = { slots, rewards, rewardItems, messages, xp, levels, free: 28, online: true, hp: 10,
       location: new Location(3222, 3222, 0), interfaceId: -1, chatboxGroupId: -1,
       attributes: new Map(),
-      isRegistered: () => p.online, isPlayerBot: () => !!p.bot, getHitpoints: () => p.hp,
+      isRegistered: () => p.online, isPlayerBot: () => !!p.bot, botRule: (name) => p.rules?.[name] === true, getHitpoints: () => p.hp,
       getAttribute: key => p.attributes.get(key), setAttribute(key, value) {
         if (value == null) p.attributes.delete(key); else p.attributes.set(key, value);
       }, getNpcTransformationId: () => p.transformation ?? -1,
@@ -324,6 +324,11 @@ test('a corrupt far-future timestamp is replaced with a bounded cooldown', t => 
   h.emit('PlayerLogin', { player: p });
   const dueAt = p.getAttribute('random-events:next-at');
   assert.ok(dueAt > Date.now() && dueAt <= Date.now() + 120 * 60_000);
+});
+
+test("a bot whose plan sets randomEvents gets events as a player does", t => {
+  const h = harness(t), p = h.player(); p.bot = true; p.rules = { fullSpeed: true }; h.spawn(p); assert.equal(h.npcs.length, 0);
+  p.rules = { randomEvents: true }; h.spawn(p); assert.equal(h.npcs.length, 1);
 });
 
 test('bots and inaccessible squares cannot produce event NPCs', t => {
@@ -2487,8 +2492,12 @@ test('Prison Pete: balloon shapes by varbit, lever model, keys, barriers, exit, 
   assert.equal(flags.size, 0, 'clipping is restored with the session');
   assert.ok(p.location.equals(new Location(3222, 3222, 0)), 'the pair escape to the return tile');
   const rewardsBefore = p.rewards.length;
+  t.mock.method(Math, 'random', () => 0.9999); // the table's last reward
   h.ticks(3);
+  t.mock.restoreAll();
   assert.equal(p.rewards.length, rewardsBefore + 1);
+  assert.deepEqual([p.rewards.at(-1), p.rewardItems.at(-1).getAmount()], [1885, 2],
+    'two ugthanki kebabs, not the smelling ones (1883)');
   assert.equal(pageTexts(p)[0], 'Thanks a lot for your help! Here, have a present:');
 });
 

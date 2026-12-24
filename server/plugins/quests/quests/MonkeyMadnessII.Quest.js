@@ -11,12 +11,11 @@
  * platform, Glough's laboratory), chapter IV (the Stronghold attack with Nieve)
  * and chapter V (the Crash Site caves and Glough).
  *
- * Stages (varbit 5027 "mm2_progress", varp 1339 bits 0-8; the cache dbTable "quest"
- * row 96 gives endstate 195, and NpcType transforms keyed to the same varbit prove
- * the intermediate values: Garkor 7181 -> 7158 for 0-129 and -1 from 130, the
- * breach Garkor 7111 at 140/145/150/..., Le Smith 6806 for mm2_le_smith_pos 1-4,
- * Nieve 7108 for mm2_nieve_at_tree 1). The values below are chosen so every NPC
- * visibility boundary the quest relies on is hit exactly):
+ * Saved stages (the player attribute). The client is never sent these: liveStage()
+ * translates them to the values varbit 5027 "mm2_progress" (varp 1339 bits 0-8) takes in
+ * the live game, which Quest Helper keys its steps on and the cache its people and objects:
+ * Kruk 1449 stands at 35/40 and his remains 28811 lie at 45, the breach Garkor 1456 stands
+ * from 140, Zooknock 1458 at the crash site at 180/185/190, and the endstate is 195.
  *   5   started - accepted from King Narnode
  *   10  investigated the tree in Glough's home (handkerchief)
  *   15  returned the handkerchief to Anita and heard her clue
@@ -44,7 +43,7 @@
  *   77  Garkor revealed Le Smith is on Ape Atoll
  *   78  Le Smith revealed the airship fleet
  *   80  Garkor's order: sabotage the airships (and arrival on the platform)
- *   82  six charges planted
+ *   82  six charges planted and the platform left by its ladder
  *   83  Garkor's order: find Glough's secret laboratory
  *   85  entered the laboratory (tortured gorillas out)
  *   90  the three laboratory gorillas subdued
@@ -63,7 +62,7 @@
  *   170 Zooknock pulled the player out and offered a teleport
  *   195 reported back to King Narnode - quest complete
  *
- * The lab values are pinned to the cache transforms: the incubator multi-loc
+ * The lab's live values follow the cache transforms: the incubator multi-loc
  * (28805) resolves to 15638 only at 80/85/90/95 and 16467 at 100/105/110/115, and
  * the lab passage multi (28813) only has Enter from 80. The other multi-locs the
  * quest clicks resolve through their own varbits (28800 mm2_found_handkerchief,
@@ -84,18 +83,19 @@
  *    the player reaches Kruk through the cache's cavern entrance after traversing
  *    it. Dungeon.MonkeyMadnessII handles its obstacles, falls and shortcuts. The lab passage
  *    now leads to the stunted-gorilla interaction; its climb starts the encounter,
- *    and the holding-area Use action is required before the device can be reached.
+ *    and the holding-area Use action is required before the device can be reached. The
+ *    player fights there with the gorilla's own Attack, Strength and Defence.
  *    Airship satchels are filled at the barrel and each ship target consumes a
- *    filled satchel, but the upper-floor/guard-catch stealth route remains outside
- *    this plugin. The Crash Site cave's own Enter teleport (LocTeleports) is left
+ *    filled satchel; Platform.MonkeyMadnessII handles its guards, vines and the ladder
+ *    to the boat. The Crash Site cave's own Enter teleport (LocTeleports) is left
  *    in place and a zone hook plays the arrival dialogue.
  *  - Instanced fights are owner-only spawns: Kruk (6805), Kob (7107), Keef (7105),
  *    the three lab gorillas (7095), four Stronghold gorillas (7097) and demonic
  *    Glough (7101). The Crash Site gorillas (7150/7151, 7144-7149) already exist
  *    as static spawns and are counted instead. Glough's owned encounter supplies
  *    its copied cave, room retreats and attempt/final-credit lifecycle.
- *  - Nieve does not follow: being "recruited" is the stage, and the fight credit
- *    is counted on the player's own kills.
+ *  - Nieve follows as 7109 (Nieve.MonkeyMadnessII): from the recruiting to the end of that stage, the player's own.
+ *    Her blows leave a gorilla one hit point, so the fight credit is counted on the player's own kills.
  *  - Zooknock's Kruk-greegree conversation has no MM2 transcript anywhere in the
  *    npc-dialogues dump (his page only has the post-quest variant), so it is a
  *    functional message.
@@ -108,26 +108,31 @@
  *    stays with MM1 until it yields object 4771.
  *    Same class of conflict for post-quest Garkor/Lumo/Zooknock is avoided by
  *    owning Talk-to here.
- *  - Kruk's remains are a player-owned object 28675 at his lair while stage 66
- *    is active, so a destroyed paw can be recovered by Take-remains.
+ *  - Kruk's remains are the map's own 28811 in his lair, which the client shows while
+ *    stage 66 is active, so a destroyed paw can be recovered by Take-remains.
  *  - A summoned pet (pets:current) makes Nieve refuse to come. Le Smith is pinned
  *    to position 1 (mm2_le_smith_pos = 1).
  */
 module.exports = function registerMonkeyMadnessIIQuest(api) {
   const {
+    CacheDefinitions,
+    CombatType,
+    DialogueChainBuilder,
     Equipment,
-    GameObject,
     Item,
     ItemIdentifiers,
+    ItemStatementDialogue,
     Location,
     NpcIdentifiers,
     ObjectIdentifiers,
-    ObjectManager,
     Skill,
     TeleportHandler,
     TeleportType,
   } = api.core;
   const { registerQuest, startTranscript } = require("../QuestRuntime");
+  const { talkMaySetOff } = require("../../world/LastClick");
+  const platform = require("../monkeymadnessii/Platform.MonkeyMadnessII");
+  let ride;
 
   // ==========================================================================
   // Ids and constants
@@ -148,6 +153,8 @@ module.exports = function registerMonkeyMadnessIIQuest(api) {
   const VARBIT_READ_NOTE = 5028; // mm2_read_note: 1 once the scrawled note is read
   const VARBIT_ANTIAS_CLUE = 5030; // mm2_antias_clue: 1 shows the upper tree branch
   const VARBIT_TRACKING_KRUK = 5033; // mm2_tracking_kruk: 1 reveals the trapdoor
+  const VARBIT_OGRE_DEFEATED = 5034; // mm2_ogre_defeated: 1 once Keef is beaten
+  const VARBIT_TROLL_DEFEATED = 5035; // mm2_troll_defeated: 1 once Kob is beaten
   const VARBIT_NIEVE_AT_TREE = 5038; // mm2_nieve_at_tree: 1 shows Nieve 7108
   const VARBIT_LE_SMITH_POS = 5040; // mm2_le_smith_pos: 1-4 show Le Smith 6806
   const VARBIT_FOUND_HANDKERCHIEF = 5039; // 1 tree branch, 2 found
@@ -359,6 +366,8 @@ module.exports = function registerMonkeyMadnessIIQuest(api) {
   const SEED_POD_SOUND = 469;
   const SEED_POD_CLIENT_DELAY = 5;
   const SEED_POD_MESSAGE = "The Royal seed pod teleports you to the Grand Tree.";
+  const GRAND_SEED_POD_ITEM = ItemIdentifiers.GRAND_SEED_POD; // 9469
+  const SQUASH_FARMING_DRAIN = 5;
   const BUSY_VARBIT = "busy";
   const BANANA_ITEM = ItemIdentifiers.BANANA; // 1963
 
@@ -376,6 +385,7 @@ module.exports = function registerMonkeyMadnessIIQuest(api) {
   const TREE_UP_ID = ObjectIdentifiers.TREE_122; // 28657, floor 2 -> 3
   const TREE_DOWN_ID = ObjectIdentifiers.TREE_124; // 28660, floor 3 -> 2
   const STATUE_ID = ObjectIdentifiers.GNOME_STATUE_7; // 28670
+  const turnedStatue = new WeakSet();
   const CUPBOARD_IDS = new Set([
     ObjectIdentifiers.CUPBOARD_68, // 28664, closed
     ObjectIdentifiers.CUPBOARD_69, // 28665, open
@@ -428,9 +438,11 @@ module.exports = function registerMonkeyMadnessIIQuest(api) {
     ObjectIdentifiers.GAS_CYLINDER, // 28625
     ObjectIdentifiers.GAS_CYLINDER_2, // 28626
   ];
+  // mm2_platform_target_1..6 (5041-5046), one bit each in the order above; mm2_platform_targets, 63 when all are set.
+  const VARBIT_PLATFORM_TARGETS = 5047;
   const SABOTAGE_TARGET_INDEX = new Map(SABOTAGE_TARGET_IDS.map((id, index) => [id, index]));
   const CRASH_CAVERN_ID = ObjectIdentifiers.CAVERN_ENTRANCE_2; // 28686
-  const KRUK_REMAINS_ID = 28675; // "Kruk", Take-remains
+  const KRUK_REMAINS_IDS = new Set([28811, 28675]); // the map's own in his lair, shown at 45 -> "Kruk", Take-remains
 
   // Tiles (OSRS positions from the wiki/Quest Helper, each checked walkable in the
   // cache collision map where the player is placed).
@@ -439,9 +451,25 @@ module.exports = function registerMonkeyMadnessIIQuest(api) {
   const KRUK_SPAWN = new Location(2535, 9213, 1);
   const KOB_SPAWN = new Location(2831, 10061, 2);
   const KEEF_SPAWN = new Location(2543, 3031, 0);
-  const PLATFORM_ENTRY = new Location(2078, 5397, 1);
+  const PLATFORM_ENTRY = new Location(...platform.START);
+  // Ours: the free tile beside the rowboat's guard (2693,2784); no source shows where the boat puts the player down.
+  const ROWBOAT_LANDING = new Location(2694, 2784, 0);
   const LAB_ENTRY = new Location(2207, 5447, 0);
+  // The laboratory's destroyed copy, map square 45_142 (Wiki), with its passage (28683) at (2911,9093): the same tile
+  // beside the passage as in the laboratory.
+  const HUNTER_AREA_ENTRY = new Location(2911, 9095, 0);
+  const HUNTER_AREA_MIN_X = 2880;
+  // The free tile before the passage in Kruk's Dungeon (28813 at 2510,9213).
+  const LAB_PASSAGE_LANDING = new Location(2510, 9212, 1);
+  // Quest Helper: the stunted gorilla stands in the holding area on the ground floor (25369 at 2213,5464).
+  const LAB_STUNTED_GORILLA_TILE = new Location(2213, 5464, 0);
   const LAB_STUNTED_GORILLA_ID = NpcIdentifiers.STUNTED_DEMONIC_GORILLA; // 7098, Climb-on
+  // Quest Helper: the tortured gorillas roam the lower room (2207,5474,0), which the cache's map puts on the same plane
+  // as the rest. The stairs (12263, two by three tiles from 2207,5466) have the upper floor south of them, the room north.
+  const LAB_STAIRS_UPPER_Y = 5465;
+  const LAB_STAIRS_LOWER_Y = 5469;
+  // The upper floor's holding area, and the lower room's: Wiki, "go onto the nearby holding area to dismount".
+  const LAB_HOLDING_AREAS = new Set(["2213,5464,0", "2210,5480,0"]);
   const LAB_RIDE_ATTRIBUTE = "monkey-madness-ii:lab-gorilla-ride";
   const LAB_DEVICE_STAND = new Location(2209, 5488, 0);
   const LAB_GORILLA_TILES = [
@@ -449,18 +477,21 @@ module.exports = function registerMonkeyMadnessIIQuest(api) {
     new Location(2207, 5474, 0),
     new Location(2209, 5474, 0),
   ];
+  // Recorded (rsprox.com 920747, revision 243): a Stronghold gorilla (7097) appears at (2438, 3455) and walks to the
+  // player, one tile a tick. The other three stand beside it (ours: that recording shows one).
   const STRONGHOLD_GORILLA_TILES = [
-    new Location(2436, 3518, 0),
-    new Location(2439, 3516, 0),
-    new Location(2437, 3512, 0),
-    new Location(2432, 3510, 0),
+    new Location(2438, 3455, 0),
+    new Location(2440, 3455, 0),
+    new Location(2440, 3457, 0),
+    new Location(2438, 3457, 0),
   ];
   const CRASH_LANDING = new Location(2130, 5645, 0);
+const CRASH_ROPE_ID = 28687; // the cavern's exit rope
+const CRASH_OUTSIDE = new Location(2026, 5611, 0); // where the cavern's entrance is entered from
   const CRASH_ZONE = { minX: 2050, maxX: 2167, minY: 5640, maxY: 5695, levels: [0] };
   const GRAND_TREE_KING = new Location(2465, 3496, 0);
   const AWOWOGEI_SPAWN = new Location(2803, 2764, 0);
 
-  const SATCHELS_PER_RUN = 6;
   const START_SKILLS = [
     [Skill.SLAYER, 69],
     [Skill.CRAFTING, 70],
@@ -494,15 +525,30 @@ module.exports = function registerMonkeyMadnessIIQuest(api) {
     CRASH_TORTURED_ATTRIBUTE, CRASH_DEMONIC_ATTRIBUTE, LAB_RIDE_ATTRIBUTE,
   ];
 
-  const npcs = new Map(); // player -> { kruk, lab: [], stronghold: [], glough, awowogei, kob, keef }
+  const npcs = new Map(); // player -> { kruk, lab: [], stronghold: [], glough, awowogei, kob, keef, mount }
 
   let quest;
-  let gloughEncounter;
+  let gloughEncounter, cave, nieve;
   let dukeTraining;
 
   // ==========================================================================
   // Small helpers
   // ==========================================================================
+
+  /** Saved stage -> mm2_progress as live sends it; a stage not listed is the same in both. */
+  const LIVE_STAGES = new Map([
+    [STAGE_HANDKERCHIEF, 5], [STAGE_ANITA, 5], [STAGE_UPSTAIRS, 6], [STAGE_DECRYPTED, 6], [STAGE_BOOK_SHOWN, 6],
+    [STAGE_NOTE_ATTEMPTED, 7], [STAGE_TRANSLATED, 8], [STAGE_KING_TOLD, 9], [STAGE_LORI_ASKED, 9],
+    [STAGE_AUGUSTE_ASKED, 10], [STAGE_CH1_DONE, 15], [STAGE_GARKOR_BRIEFED, 20], [STAGE_AWOWOGEI_ASKED, 25],
+    [STAGE_GARKOR_KRUK, 30], [STAGE_ARCHER_ASKED, 35], [STAGE_KRUK_KILLED, 45], [STAGE_GREE_GREE, 50],
+    [STAGE_AWOWOGEI_AS_KRUK, 55], [STAGE_CH2_DONE, 60], [STAGE_KOB_CHALLENGE, 61], [STAGE_KOB_DEFEATED, 62],
+    [STAGE_KEEF_CHALLENGE, 62], [STAGE_KEEF_DEFEATED, 65], [STAGE_SMITH_HUNT, 66], [STAGE_SMITH_TALKED, 70],
+    [STAGE_PLATFORM, 71], [STAGE_SHIPS_SABOTAGED, 75], [STAGE_GARKOR_LAB, 80], [STAGE_LAB_ARRIVED, 80],
+    [STAGE_LAB_GORILLAS, 95], [STAGE_MUTAGEN_TAKEN, 100], [STAGE_MUTAGEN_CORRUPTED, 105], [STAGE_GARKOR_AFTER_LAB, 110],
+    [STAGE_AWOWOGEI_TOLD, 115], [STAGE_CH3_DONE, 125], [STAGE_KING_TOLD_2, 130], [STAGE_CRASH_GORILLAS, 165],
+    [STAGE_GLOUGH_DEFEATED, 180], [STAGE_ZOOKNOCK_SAVED, 185],
+  ]);
+  const liveStage = (stage) => LIVE_STAGES.get(stage) ?? stage;
 
   function stageOf(player) {
     return quest.getStage(player);
@@ -550,7 +596,7 @@ module.exports = function registerMonkeyMadnessIIQuest(api) {
   function playerState(player) {
     let state = npcs.get(player);
     if (!state) {
-      state = { kruk: null, lab: [], stronghold: [], glough: null, awowogei: null, kob: null, keef: null };
+      state = { kruk: null, lab: [], stronghold: [], glough: null, awowogei: null, kob: null, keef: null, mount: null };
       npcs.set(player, state);
     }
     return state;
@@ -604,7 +650,6 @@ module.exports = function registerMonkeyMadnessIIQuest(api) {
     if (quest.getStage(player) < value) quest.setStage(player, value);
     syncSideVarps(player);
     ensureAwowogei(player);
-    ensureKrukRemains(player);
   }
 
   /** mm2_progress drives this quest's NPC/loc transforms; keep the sibling varbits in step. */
@@ -615,10 +660,13 @@ module.exports = function registerMonkeyMadnessIIQuest(api) {
     sender.sendVarbit(VARBIT_LE_SMITH_POS, stage >= STAGE_SMITH_HUNT && stage < STAGE_COMPLETE ? 1 : 0);
     sender.sendVarbit(VARBIT_KOB_CHALLENGE, stage === STAGE_KOB_CHALLENGE ? 1 : 0);
     sender.sendVarbit(VARBIT_KEEF_CHALLENGE, stage === STAGE_KEEF_CHALLENGE ? 1 : 0);
+    sender.sendVarbit(VARBIT_TROLL_DEFEATED, stage >= STAGE_KOB_DEFEATED ? 1 : 0);
+    sender.sendVarbit(VARBIT_OGRE_DEFEATED, stage >= STAGE_KEEF_DEFEATED ? 1 : 0);
     sender.sendVarbit(VARBIT_FOUND_HANDKERCHIEF, stage >= STAGE_HANDKERCHIEF ? 2 : stage >= STAGE_STARTED ? 1 : 0);
     sender.sendVarbit(VARBIT_ANTIAS_CLUE, stage >= STAGE_ANITA ? 1 : 0);
     sender.sendVarbit(VARBIT_TRACKING_KRUK, stage >= STAGE_ARCHER_ASKED ? 1 : 0);
     sender.sendVarbit(VARBIT_READ_NOTE, stage >= STAGE_DECRYPTED ? 1 : 0);
+    sender.sendVarbit(VARBIT_PLATFORM_TARGETS, stage >= STAGE_SHIPS_SABOTAGED ? 63 : attribute(player, PLANTED_MASK_ATTRIBUTE));
   }
 
   function play(player, npcId, variant, select) {
@@ -676,7 +724,12 @@ module.exports = function registerMonkeyMadnessIIQuest(api) {
   /** Entering the arena always starts a new fight, however the last one ended. */
   function spawnKruk(player) {
     removeKruk(player);
-    playerState(player).kruk = spawnOwnerNpc(player, NpcIdentifiers.KRUK_3, KRUK_SPAWN);
+    const kruk = spawnOwnerNpc(player, NpcIdentifiers.KRUK_3, KRUK_SPAWN);
+    playerState(player).kruk = kruk;
+    // The arena is wider than an open-world monster's range, and the Wiki's ways to fight him run all over it: keep
+    // running as with Commander Zilyana, or lure him into the north-west and flinch him around the corner. He walks
+    // the naive way, so the corner still stops him.
+    kruk?.setFlag?.("combat:keep-target");
   }
 
   /** The fight is the player's own instance (Wiki), so leaving ends it. */
@@ -684,36 +737,6 @@ module.exports = function registerMonkeyMadnessIIQuest(api) {
     const state = playerState(player);
     if (state.kruk) api.removeNpc(state.kruk);
     state.kruk = null;
-  }
-
-  const krukRemains = new WeakMap();
-
-  /**
-   * Kruk's destroy text says to find his remains again. Keep a player-owned
-   * Take-remains object in the lair while stage 66 is active, including after a
-   * relog; it is removed as soon as the stage moves past Kruk's paw.
-   */
-  function ensureKrukRemains(player) {
-    const needed = stageOf(player) === STAGE_KRUK_KILLED;
-    const existing = krukRemains.get(player);
-    if (!needed) {
-      if (existing) ObjectManager.deregister(existing, true);
-      krukRemains.delete(player);
-      return;
-    }
-    if (existing && existing.getId?.() === KRUK_REMAINS_ID && existing.getOwner?.() === player) return;
-    if (existing) ObjectManager.deregister(existing, true);
-    const username = player.getUsername?.();
-    for (const object of ObjectManager.objectsAt(KRUK_SPAWN)) {
-      if (object.getId?.() !== KRUK_REMAINS_ID) continue;
-      const owner = object.getOwner?.();
-      if (owner === player || (username && owner?.getUsername?.() === username)) {
-        ObjectManager.deregister(object, true);
-      }
-    }
-    const object = new GameObject(KRUK_REMAINS_ID, KRUK_SPAWN.clone(), 10, 0, null).setOwner(player);
-    ObjectManager.register(object, true);
-    krukRemains.set(player, object);
   }
 
   function spawnKob(player) {
@@ -728,31 +751,137 @@ module.exports = function registerMonkeyMadnessIIQuest(api) {
     state.keef = spawnOwnerNpc(player, NpcIdentifiers.KEEF_2, KEEF_SPAWN);
   }
 
+  /** The gorilla to climb on. npc-spawns.json has none in the quest's laboratory, only in the hunter area. */
+  function spawnStuntedGorilla(player) {
+    const state = playerState(player);
+    if (alive(state.mount)) return;
+    state.mount = spawnOwnerNpc(player, LAB_STUNTED_GORILLA_ID, LAB_STUNTED_GORILLA_TILE);
+  }
+
+  function removeStuntedGorilla(player) {
+    const state = playerState(player);
+    if (state.mount) api.removeNpc(state.mount);
+    state.mount = null;
+  }
+
+  function inLab(player) {
+    const at = player.getLocation();
+    return at.getX() >= 2196 && at.getX() <= 2223 && at.getY() >= 5441 && at.getY() <= 5495;
+  }
+
+  const ridesInLab = (player) => player.getAttribute(LAB_RIDE_ATTRIBUTE) === true && inLab(player);
+
+  /** Whether the player is on the laboratory's gorilla, in Kruk's form. */
+  function gorillaFights(entity) {
+    if (!entity.isPlayer() || !ridesInLab(entity.getAsPlayer())) return false;
+    const request = { player: entity.getAsPlayer(), form: null };
+    api.emitCustomEvent("greegree:form", request);
+    return request.form === "kruk";
+  }
+
+  /**
+   * Wiki (Monkey Madness II): on the gorilla "you do not need combat equipment for this section as you will be in monkey
+   * form and using your stunted gorilla's stats". The levels are those of the cache's rider, mm2_player_gorilla (7099):
+   * Attack 180, Strength 90, Defence 110. No attack style or prayer counts with them.
+   */
+  function gorillaLevel(entity, level, { combatType, purpose }) {
+    if (combatType !== CombatType.MELEE || !gorillaFights(entity)) return level;
+    const rider = CacheDefinitions.getNpc(NpcIdentifiers.KRUK_4);
+    return (purpose === "damage" ? rider.strengthLevel : rider.attackLevel) + 8;
+  }
+
+  const gorillaDefence = (entity, level) => (gorillaFights(entity)
+    ? CacheDefinitions.getNpc(NpcIdentifiers.KRUK_4).defenceLevel + 8 : level);
+
+  /** The laboratory's stairs, which join its two floors without a change of plane. */
+  function climbLabStairs(event) {
+    if (event.handled || event.objectId !== ObjectIdentifiers.STAIRS_53 || !inLab(event.player)) return;
+    const at = event.player.getLocation();
+    if (at.getZ() !== 0) return;
+    event.handled = true;
+    const down = at.getY() <= LAB_STAIRS_UPPER_Y;
+    if (down && stageOf(event.player) < STAGE_LAB_GORILLAS && !ridesInLab(event.player)) {
+      play(event.player, GLOUGH_LAB_ID, `${LAB}attempting-to-climb-down-without-riding-a-stunted-gorilla`);
+      return;
+    }
+    event.player.moveTo(new Location(at.getX(), down ? LAB_STAIRS_LOWER_Y : LAB_STAIRS_UPPER_Y, 0));
+  }
+
   function spawnLabGorillas(player) {
     const state = playerState(player);
-    const kills = attribute(player, LAB_KILLS_ATTRIBUTE);
-    const needed = LAB_GORILLA_TILES.length - kills;
-    if (needed <= 0 || state.lab.filter(alive).length >= needed) return;
-    state.lab = LAB_GORILLA_TILES.map((tile, index) => {
-      const existing = state.lab[index];
-      if (alive(existing)) return existing;
-      return spawnOwnerNpc(player, LAB_GORILLA_ID, tile);
-    }).filter(Boolean);
+    const left = LAB_GORILLA_TILES.length - attribute(player, LAB_KILLS_ATTRIBUTE);
+    state.lab = state.lab.filter(alive);
+    for (let index = state.lab.length; index < left; index++) {
+      const gorilla = spawnOwnerNpc(player, LAB_GORILLA_ID, LAB_GORILLA_TILES[index]);
+      if (gorilla) state.lab.push(gorilla);
+    }
   }
 
   function spawnStrongholdGorillas(player) {
+    nieve.summon(player); // she follows from the moment she is recruited, and again when asked after a death
     const state = playerState(player);
     const kills = attribute(player, STRONGHOLD_KILLS_ATTRIBUTE);
     const needed = STRONGHOLD_GORILLA_TILES.length - kills;
-    if (needed <= 0 || state.stronghold.filter(alive).length >= needed) return;
-    state.stronghold = STRONGHOLD_GORILLA_TILES.map((tile, index) => {
-      const existing = state.stronghold[index];
-      if (alive(existing)) return existing;
-      return spawnOwnerNpc(player, STRONGHOLD_GORILLA_ID, tile);
-    }).filter(Boolean);
+    const living = state.stronghold.filter(alive);
+    if (needed <= 0 || living.length >= needed) return;
+    // Only the ones still to be beaten: a player half way through is not given the beaten ones again.
+    state.stronghold = [...living, ...STRONGHOLD_GORILLA_TILES.slice(living.length, needed)
+      .map(tile => spawnOwnerNpc(player, STRONGHOLD_GORILLA_ID, tile))].filter(Boolean);
+    assaultStronghold(player);
+  }
+
+  /** Recording 920747: the gorilla walks to the player a tile a tick, then fights; it does not wait where it came in. */
+  const STRONGHOLD_ASSAULT_REACH = 6;
+  // Ours: the Stronghold and its grounds; a player who leaves them (a teleport, a death) is no longer in the assault.
+  const inStronghold = (at) => at.getX() >= 2370 && at.getX() <= 2520 && at.getY() >= 3330 && at.getY() <= 3540;
+  function clearStronghold(player) {
+    nieve.dismiss(player);
+    const state = npcs.get(player);
+    if (!state) return;
+    for (const gorilla of state.stronghold) if (gorilla) api.removeNpc(gorilla);
+    state.stronghold = [];
+  }
+  const assaulting = new WeakSet(), engaged = new WeakSet();
+  function assaultStronghold(player) {
+    if (assaulting.has(player)) return;
+    assaulting.add(player);
+    const { Task, TaskManager, PathFinder } = api.core;
+    TaskManager.submit(new (class extends Task {
+      execute() {
+        const gorillas = npcs.get(player)?.stronghold.filter(alive) ?? [];
+        const gone = !player.isRegistered() || player.getHitpoints() <= 0 || player.isDyingReturn?.()
+          || !inStronghold(player.getLocation());
+        if (gone || !gorillas.length || stageOf(player) !== STAGE_NIEVE_RECRUITED) {
+          assaulting.delete(player);
+          // A death, a teleport away or the stage moving on takes them with it; Nieve brings them again.
+          if (gone) clearStronghold(player);
+          else for (const gorilla of gorillas) gorilla.setScriptedMovement(false);
+          this.stop();
+          return;
+        }
+        for (const gorilla of gorillas) {
+          const at = gorilla.getLocation(), to = player.getLocation();
+          if (at.getZ() !== to.getZ()) continue; // another floor: they wait
+          const near = at.getZ() === to.getZ() && Math.max(Math.abs(at.getX() - to.getX()), Math.abs(at.getY() - to.getY())) <= STRONGHOLD_ASSAULT_REACH;
+          if (near) {
+            // Once to begin with (calling it every tick stops the swings), and again when it has lost the player (a short teleport).
+            if (!engaged.has(gorilla) || gorilla.getCombat().getTarget?.() !== player) {
+              engaged.add(gorilla);
+              gorilla.setScriptedMovement(false);
+              gorilla.setSpawnPosition(at); // the leash it would otherwise keep to where it came in
+              gorilla.getCombat().attack(player);
+            }
+          } else if (gorilla.getMovementQueue().size() === 0) {
+            gorilla.setScriptedMovement(true);
+            PathFinder.calculateWalkRoute(gorilla, to.getX(), to.getY());
+          }
+        }
+      }
+    })(1, false));
   }
 
   function spawnDemonicGlough(player) {
+    cave.leave(player); // the cave's copy ends where Glough's own begins
     return gloughEncounter.start(player);
   }
 
@@ -836,7 +965,8 @@ module.exports = function registerMonkeyMadnessIIQuest(api) {
   function handleAugusteTalk(event) {
     const { player, npcId } = event;
     const stage = stageOf(player);
-    if (stage < STAGE_LORI_ASKED || stage >= STAGE_AUGUSTE_ASKED) return false;
+    // Assistant Lori is a hint, not a gate: mm2_progress stays 9 before and after asking her.
+    if (stage < STAGE_KING_TOLD || stage >= STAGE_AUGUSTE_ASKED) return false;
     event.handled = true;
     play(player, npcId, "chapter-i-talking-to-auguste");
     return true;
@@ -856,7 +986,9 @@ module.exports = function registerMonkeyMadnessIIQuest(api) {
     if (stage >= STAGE_SMITH_TALKED) return "chapter-iii-talking-to-garkor-2";
     if (stage >= STAGE_KEEF_DEFEATED) return "chapter-iii-talking-to-garkor";
     if (stage >= STAGE_CH2_DONE) return "chapter-ii-talking-to-garkor-talking-to-garkor-again-3";
-    if (stage >= STAGE_GREE_GREE) return "chapter-ii-talking-to-garkor-3";
+    // What Garkor is told here is what Awowogei tells Kruk (Wiki, Transcript:Monkey Madness II), so it takes that
+    // talk first. Ours: until then, the greegree in hand, he repeats the line before it.
+    if (stage >= STAGE_AWOWOGEI_AS_KRUK) return "chapter-ii-talking-to-garkor-3";
     if (stage >= STAGE_ARCHER_ASKED) return "chapter-ii-talking-to-garkor-talking-to-garkor-again-2";
     if (stage >= STAGE_AWOWOGEI_ASKED) return "chapter-ii-talking-to-garkor-2";
     if (stage >= STAGE_GARKOR_BRIEFED) return "chapter-ii-talking-to-garkor-talking-to-garkor-again";
@@ -999,7 +1131,9 @@ module.exports = function registerMonkeyMadnessIIQuest(api) {
     }
     if (stage < STAGE_GARKOR_BRIEFED) return false;
     event.handled = true;
-    if (stage >= STAGE_GARKOR_AFTER_LAB) {
+    // Kruk brings the bad news and is stripped of his rank for it (Wiki, Transcript:Monkey Madness II). Ours: to
+    // any other monkey the king still says what he did in chapter II.
+    if (stage >= STAGE_AWOWOGEI_TOLD || (stage >= STAGE_GARKOR_AFTER_LAB && equippedKrukGreegree(player))) {
       play(player, npcId, "chapter-iii-talking-to-awowogei");
       if (stage < STAGE_AWOWOGEI_TOLD) advance(player, STAGE_AWOWOGEI_TOLD);
       return true;
@@ -1071,7 +1205,9 @@ module.exports = function registerMonkeyMadnessIIQuest(api) {
   function handleBoatGuardTalk(event) {
     const { player, npcId } = event;
     event.handled = true;
-    play(player, npcId, "chapter-iii-talking-to-the-monkey-guard");
+    // Wiki (Airship Platform): "The player cannot return to the platform after destroying it."
+    play(player, npcId, stageOf(player) >= STAGE_SHIPS_SABOTAGED
+      ? "chapter-iii-talking-to-the-monkey-guard-after-the-sabotage" : "chapter-iii-talking-to-the-monkey-guard");
     return true;
   }
 
@@ -1097,6 +1233,10 @@ module.exports = function registerMonkeyMadnessIIQuest(api) {
     const { npcId } = event;
     if (npcId === LAB_STUNTED_GORILLA_ID && optionOf(event) === "Climb-on") {
       const player = event.player;
+      if (ride.handleNpc(event)) {
+        event.handled = true;
+        return;
+      }
       if (stageOf(player) !== STAGE_GARKOR_LAB) return;
       event.handled = true;
       if (!equippedKrukGreegree(player)) {
@@ -1104,6 +1244,9 @@ module.exports = function registerMonkeyMadnessIIQuest(api) {
         return;
       }
       player.setAttribute(LAB_RIDE_ATTRIBUTE, true);
+      ride.refresh(player);
+      player.sendMessage("You utilise your agile abilities and mount the gorilla.");
+      removeStuntedGorilla(player);
       advance(player, STAGE_LAB_ARRIVED);
       play(player, GLOUGH_LAB_ID, "chapter-iii-at-glough-s-secret-lab-upon-arrival");
       spawnLabGorillas(player);
@@ -1137,6 +1280,12 @@ module.exports = function registerMonkeyMadnessIIQuest(api) {
     const { player, stepId } = event;
     if (!DIALOGUE_NPC_IDS.has(event.npcId)) return;
     switch (stepId) {
+      case "0nwKH7": // the gas cylinder, before a satchel
+      case "wm0Hol": // the gas cylinder, with one
+      case "BjBkP7": // the floorboards
+      case "XSBU2U": // rowing away from the platform
+        event.box = { statement: true }; // text boxes in the transcript; the platform's other words are chat messages
+        return;
       case "1cZ5q5": // Anita's handkerchief returned
         player.getInventory().deleteNumber(HANDKERCHIEF_ITEM, 1);
         advance(player, STAGE_ANITA);
@@ -1286,6 +1435,7 @@ module.exports = function registerMonkeyMadnessIIQuest(api) {
     }
     if (npcId === BOAT_GUARD_ID && option === "Can I visit the platform?") {
       if (stageOf(player) >= STAGE_GARKOR_PLATFORM) {
+        if (!talkMaySetOff(event)) return;
         player.moveTo(PLATFORM_ENTRY);
         player.sendMessage("The monkey rows you out to the construction platform.");
         if (stageOf(player) < STAGE_PLATFORM) advance(player, STAGE_PLATFORM);
@@ -1296,7 +1446,7 @@ module.exports = function registerMonkeyMadnessIIQuest(api) {
     }
     if ((npcId === GLOUGH_CAVERN_ID || ZOOKNOCK_IDS.has(npcId))
       && option === "Yes." && stageOf(player) >= STAGE_ZOOKNOCK_SAVED) {
-      player.moveTo(GRAND_TREE_KING);
+      if (talkMaySetOff(event)) player.moveTo(GRAND_TREE_KING);
       return;
     }
   }
@@ -1375,6 +1525,12 @@ module.exports = function registerMonkeyMadnessIIQuest(api) {
     const { player } = event;
     const objectId = event.objectId;
     const option = optionOf(event);
+    if (objectId === CRASH_ROPE_ID && cave.sceneFor(player)) {
+      // The rope of the player's own copy: the world's rope table knows only the real cave's tiles.
+      event.handled = true;
+      player.moveTo(CRASH_OUTSIDE);
+      return;
+    }
 
     if ((objectId === TREE_INVESTIGATE_ID || objectId === BRANCH_TREE_MULTI_ID) && option === "Investigate") {
       event.handled = true;
@@ -1422,7 +1578,16 @@ module.exports = function registerMonkeyMadnessIIQuest(api) {
         player.sendMessage("The statue seems to be fixed to the floor.");
         return;
       }
-      player.sendMessage("You turn the gnome statue; something clicks nearby.");
+      // Both texts are the ones Quest Helper reads from live (MonkeyMadnessII.java, openedCupboard); no recording has them.
+      // Kept for the login only: after a relog the guide needs the box again.
+      if (turnedStatue.has(player)) {
+        player.sendMessage("You have already activated the statue.");
+        return;
+      }
+      turnedStatue.add(player);
+      const { DialogueChainBuilder, StatementDialogue } = api.core;
+      player.getDialogueManager().startDialogues(new DialogueChainBuilder()
+        .add(new StatementDialogue(0, "You turn the statue and hear a clicking sound in the room.")));
       return;
     }
     if (CUPBOARD_IDS.has(objectId) && (option === "Open" || option === "Search")) {
@@ -1470,11 +1635,14 @@ module.exports = function registerMonkeyMadnessIIQuest(api) {
     if (LAB_PASSAGE_IDS.has(objectId) && option === "Enter") {
       event.handled = true;
       const location = event.location ?? {};
-      if ((location.y ?? 0) > 9000) {
+      if ((location.y ?? 0) > 9000 && (location.x ?? 0) < HUNTER_AREA_MIN_X) {
         enterLab(player);
+      } else if (ridesInLab(player) || ride.ridingInHunterArea(player)) {
+        // Wiki (Stunted demonic gorilla): to leave by the passage "the player must first disembark the gorilla in a
+        // holding area", while teleporting works. The words are ours.
+        player.sendMessage("You need to dismount the gorilla in a holding area first.");
       } else {
-        player.moveTo(new Location(2910, 9096, 0));
-        player.sendMessage("You head back into the Ape Atoll dungeon.");
+        player.moveTo(LAB_PASSAGE_LANDING.clone());
       }
       return;
     }
@@ -1521,10 +1689,13 @@ module.exports = function registerMonkeyMadnessIIQuest(api) {
     if (objectId === SATCHEL_CRATE_ID && option === "Search") {
       event.handled = true;
       if (stageOf(player) < STAGE_PLATFORM || stageOf(player) >= STAGE_SHIPS_SABOTAGED) return;
-      const missing = SATCHELS_PER_RUN - player.getInventory().getAmount(SATCHEL_ITEM)
-        - player.getInventory().getAmount(FILLED_SATCHEL_ITEM);
-      if (missing > 0) addItem(player, SATCHEL_ITEM, missing);
-      player.sendMessage("You take satchels from the crate.");
+      if (player.getInventory().getFreeSlots() < 1) {
+        player.sendMessage("You don't have enough inventory space."); // the common wording, as no source has this one
+        return;
+      }
+      // One a search, by the transcript's words. Wiki (Crate): "Players can take as many satchels as they like".
+      addItem(player, SATCHEL_ITEM);
+      play(player, NpcIdentifiers.MONKEY_GUARD_4, "chapter-iii-searching-the-crate");
       return;
     }
     if (objectId === EXPLOSIVE_BARREL_ID && option === "Search") {
@@ -1532,12 +1703,13 @@ module.exports = function registerMonkeyMadnessIIQuest(api) {
       if (stageOf(player) < STAGE_PLATFORM || stageOf(player) >= STAGE_SHIPS_SABOTAGED) return;
       const emptySatchels = player.getInventory().getAmount(SATCHEL_ITEM);
       if (emptySatchels < 1) {
-        player.sendMessage("You need an empty satchel before filling it with explosives.");
+        player.sendMessage("You need something to pack the explosives into.");
         return;
       }
+      // Quick guide: "Click the barrel to fill all 6 satchels."
       player.getInventory().deleteNumber(SATCHEL_ITEM, emptySatchels);
       addItem(player, FILLED_SATCHEL_ITEM, emptySatchels);
-      player.sendMessage("You fill your empty satchels with explosives.");
+      player.sendMessage("You pack some explosives into the satchel.");
       return;
     }
     if (SABOTAGE_TARGET_INDEX.has(objectId) && option === "Investigate") {
@@ -1568,16 +1740,26 @@ module.exports = function registerMonkeyMadnessIIQuest(api) {
       return;
     }
     if (objectId === LAB_HOLDING_AREA_ID && option === "Use") {
-      const location = event.location;
-      if (stageOf(player) < STAGE_LAB_GORILLAS || stageOf(player) >= STAGE_MUTAGEN_TAKEN
-        || location?.getX?.() !== 2213 || location?.getY?.() !== 5464 || location?.getZ?.() !== 0
-        || player.getAttribute(LAB_RIDE_ATTRIBUTE) !== true) return;
+      if (ride.handleObject(event)) {
+        event.handled = true;
+        return;
+      }
+      if (!LAB_HOLDING_AREAS.has(locationKey) || stageOf(player) < STAGE_LAB_ARRIVED) return;
       event.handled = true;
+      if (player.getAttribute(LAB_RIDE_ATTRIBUTE) !== true) {
+        play(player, GLOUGH_LAB_ID, `${LAB}interacting-with-a-holding-pen-while-not-on-a-gorilla`);
+        return;
+      }
+      if (stageOf(player) < STAGE_LAB_GORILLAS) {
+        play(player, GLOUGH_LAB_ID, `${LAB}attempting-to-dismount-before-defeating-all-of-the-gorillas`);
+        return;
+      }
       player.setAttribute(LAB_RIDE_ATTRIBUTE, false);
+      ride.refresh(player);
       player.sendMessage("You dismount the stunted gorilla.");
       return;
     }
-    if (objectId === KRUK_REMAINS_ID && option === "Take-remains") {
+    if (KRUK_REMAINS_IDS.has(objectId) && option === "Take-remains") {
       event.handled = true;
       if (stageOf(player) !== STAGE_KRUK_KILLED) {
         player.sendMessage("There is nothing to take.");
@@ -1611,17 +1793,16 @@ module.exports = function registerMonkeyMadnessIIQuest(api) {
   function handleJungleGrass(player) {
     const stage = stageOf(player);
     const lostPaw = stage === STAGE_KRUK_KILLED && !ownsItem(player, KRUKS_PAW_ITEM);
-    if (stage === STAGE_ARCHER_ASKED || lostPaw || stage === STAGE_GARKOR_LAB) {
-      if (stage === STAGE_GARKOR_LAB && !equippedKrukGreegree(player)) {
-        player.sendMessage("You need to wear the Kruk monkey greegree to enter the dungeon.");
-        return;
-      }
+    // From Garkor's order on the way to the laboratory stays open until its work is done.
+    const toLab = stage >= STAGE_GARKOR_LAB && stage < STAGE_GARKOR_AFTER_LAB;
+    // Wiki (Maniacal monkey (Hunter)): after the quest the same way leads to the hunter area.
+    if (stage === STAGE_ARCHER_ASKED || lostPaw || toLab || stage >= STAGE_COMPLETE) {
       api.sendMultiChatboxPrompt(player, "Enter the hidden trapdoor?", "Yes.", () => {
         player.moveTo(DUNGEON_ENTRY);
         player.sendMessage("You enter the Ape Atoll dungeon.");
-        // Wiki (Monkey Madness II): entering Kruk's Dungeon to find Kruk, the greegree will "wrench itself from your
-        // hands", dropping to the ground with a full inventory. The later Kruk-greegree entry needs it worn.
-        if (stage === STAGE_ARCHER_ASKED) api.emitCustomEvent("greegree:wrench-off", { player });
+        // Wiki (Kruk's Dungeon): the greegree "will lose its effectiveness when you enter the cave and \"wrench itself
+        // from your hands\"", dropping to the ground with a full inventory. It works again at the monkeybars.
+        api.emitCustomEvent("greegree:wrench-off", { player });
       }, "No.", () => player.getPacketSender().sendInterfaceRemoval());
       return;
     }
@@ -1641,15 +1822,52 @@ module.exports = function registerMonkeyMadnessIIQuest(api) {
     const stage = stageOf(player);
     if (stage === STAGE_GARKOR_LAB) {
       player.moveTo(LAB_ENTRY);
+      spawnStuntedGorilla(player);
       player.sendMessage("You enter the laboratory. A stunted gorilla waits nearby.");
       return;
     }
     if (stage >= STAGE_LAB_ARRIVED && stage < STAGE_GARKOR_AFTER_LAB) {
       player.moveTo(LAB_ENTRY);
+      ride.refresh(player);
       if (stage === STAGE_LAB_ARRIVED) spawnLabGorillas(player);
       return;
     }
+    if (stage >= STAGE_COMPLETE) {
+      player.moveTo(HUNTER_AREA_ENTRY.clone());
+      return;
+    }
     player.sendMessage("You see a long passage ahead.");
+  }
+
+  /**
+   * A platform guard threw the player into the sea. Wiki (Monkey Madness II): "the explosives will be soaked and become
+   * useless", but "you will keep the empty satchels and any charges you've already planted will stay". Ours: a filled
+   * satchel becomes an empty one, as the Wiki has only the barrel to visit again.
+   */
+  function caughtOnPlatform(player) {
+    const filled = player.getInventory().getAmount(FILLED_SATCHEL_ITEM);
+    if (filled > 0) {
+      player.getInventory().deleteNumber(FILLED_SATCHEL_ITEM, filled);
+      addItem(player, SATCHEL_ITEM, filled);
+    }
+    play(player, NpcIdentifiers.MONKEY_GUARD_4, "chapter-iii-getting-caught-by-the-guards");
+  }
+
+  /** All six charges are in place. */
+  function platformRigged(player) {
+    return SABOTAGE_TARGET_IDS.every((_, index) => attribute(player, PLANTED_MASK_ATTRIBUTE) & (1 << index));
+  }
+
+  /**
+   * Down the ladder to the boat and back to Ape Atoll. With the last charge in place this blows the platform up; until
+   * then the player can come back. Wiki (Monkey Madness II): "When you finish planting all the charges, if you teleport
+   * out; you will need to come back via the boat and then go down then leave via the same ladder you came in."
+   */
+  function leavePlatform(player) {
+    player.moveTo(ROWBOAT_LANDING.clone());
+    if (stageOf(player) !== STAGE_PLATFORM || !platformRigged(player)) return;
+    advance(player, STAGE_SHIPS_SABOTAGED);
+    play(player, NpcIdentifiers.MONKEY_GUARD_4, "chapter-iii-leaving-the-platform");
   }
 
   /** What each compromised location says before the player has a filled satchel (its own transcript section). */
@@ -1669,25 +1887,28 @@ module.exports = function registerMonkeyMadnessIIQuest(api) {
       player.sendMessage("Sabotaging this would be pointless.");
       return;
     }
-    if (!hasItem(player, FILLED_SATCHEL_ITEM)) {
-      play(player, NpcIdentifiers.MONKEY_GUARD_4, investigateVariant(objectId));
-      return;
-    }
     const index = SABOTAGE_TARGET_INDEX.get(objectId);
     const mask = attribute(player, PLANTED_MASK_ATTRIBUTE);
     const bit = 1 << index;
+    const carrying = hasItem(player, FILLED_SATCHEL_ITEM);
     if (mask & bit) {
-      player.sendMessage("A charge is already planted here.");
+      const cylinder = objectId === ObjectIdentifiers.GAS_CYLINDER || objectId === ObjectIdentifiers.GAS_CYLINDER_2;
+      play(player, NpcIdentifiers.MONKEY_GUARD_4, cylinder && !carrying
+        ? "chapter-iii-investigating-gas-cylinder-investigating-after-placing-an-explosive-on-it"
+        : "chapter-iii-planting-a-filled-satchel-attempting-to-place-another-satchel-on-the-same-thing");
+      return;
+    }
+    if (!carrying) {
+      // The supports' section starts with a step the transcript marks as missing.
+      play(player, NpcIdentifiers.MONKEY_GUARD_4, investigateVariant(objectId),
+        (steps) => steps.filter((step) => step.type !== "missing"));
       return;
     }
     player.setAttribute(PLANTED_MASK_ATTRIBUTE, mask | bit);
+    syncSideVarps(player);
     player.getInventory().deleteNumber(FILLED_SATCHEL_ITEM, 1);
-    const planted = SABOTAGE_TARGET_IDS.filter((_, i) => (mask | bit) & (1 << i)).length;
-    player.sendMessage("You plant a satchel of explosives.");
-    if (planted >= SABOTAGE_TARGET_IDS.length) {
-      play(player, NpcIdentifiers.MONKEY_GUARD_4, "chapter-iii-after-planting-the-last-explosive");
-      advance(player, STAGE_SHIPS_SABOTAGED);
-    }
+    player.sendMessage("You carefully strap down the satchel of explosives.");
+    if (platformRigged(player)) play(player, NpcIdentifiers.MONKEY_GUARD_4, "chapter-iii-after-planting-the-last-explosive");
   }
 
   function enterCrashSite(player) {
@@ -1702,18 +1923,24 @@ module.exports = function registerMonkeyMadnessIIQuest(api) {
     }
     if (stage >= STAGE_CRASH_ENTERED) {
       player.moveTo(CRASH_LANDING);
+      cave.enter(player);
       return;
     }
     player.moveTo(CRASH_LANDING);
     play(player, GLOUGH_CAVERN_ID, "chapter-v-confronting-glough");
     advance(player, STAGE_CRASH_ENTERED);
+    cave.enter(player);
   }
 
   /** The crash-site cave Enter is captured by LocTeleports; the zone catches arrival. */
   function handleCrashZone({ player }) {
-    if (stageOf(player) !== STAGE_GARKOR_BREACH) return;
-    play(player, GLOUGH_CAVERN_ID, "chapter-v-confronting-glough");
-    advance(player, STAGE_CRASH_ENTERED);
+    if (player.getPrivateArea() != null) return;
+    if (stageOf(player) === STAGE_GARKOR_BREACH) {
+      play(player, GLOUGH_CAVERN_ID, "chapter-v-confronting-glough");
+      advance(player, STAGE_CRASH_ENTERED);
+    }
+    // The Wiki has the cave an instance: the player meets it in their own copy, with the two tortured gorillas.
+    if (stageOf(player) === STAGE_CRASH_ENTERED) cave.enter(player);
   }
 
   // LocTeleports can own the cache cavern's Enter before this quest's generic
@@ -1778,10 +2005,8 @@ module.exports = function registerMonkeyMadnessIIQuest(api) {
     }
     if (pair.has(TRANSLATION_BOOK_ITEM) && pair.has(SCRAWLED_NOTE_ITEM)) {
       event.handled = true;
-      if (stageOf(player) < STAGE_BOOK_SHOWN) {
-        player.sendMessage("You should show the note to King Narnode first.");
-        return;
-      }
+      // Wiki (Monkey Madness II): "Use the book on the note before speaking to the king again" for a player who has it.
+      if (stageOf(player) < STAGE_DECRYPTED) return;
       play(player, NpcIdentifiers.KING_NARNODE_SHAREEN, "chapter-i-translating-the-note");
       return;
     }
@@ -1794,6 +2019,12 @@ module.exports = function registerMonkeyMadnessIIQuest(api) {
       if (stage < STAGE_LAB_GORILLAS || stage >= STAGE_MUTAGEN_TAKEN) return;
       event.handled = true;
       play(player, GLOUGH_LAB_ID, `${LAB}returning-the-gem-to-the-device`);
+      return;
+    }
+    // Quick guide: "Use a satchel on the weakened floorboards."
+    if (SABOTAGE_TARGET_INDEX.has(objectId) && itemId === FILLED_SATCHEL_ITEM) {
+      event.handled = true;
+      plantCharge(player, objectId);
       return;
     }
     if (objectId !== CANDLES_ID) return;
@@ -1843,7 +2074,7 @@ module.exports = function registerMonkeyMadnessIIQuest(api) {
    * the hold, keyed to its own object rather than the player (another system's TaskManager.cancelTasks(player) must not
    * strand them), and its stop() always frees the player.
    */
-  function seedPodTeleport(player) {
+  function seedPodTeleport(player, message = null) {
     const { Animation, Graphic, Priority, CacheDefinitions, Task, TaskManager } = api.core;
     const sender = player.getPacketSender();
     TeleportHandler.teleport(player, SEED_POD_LANDING.clone(), seedPodTeleportType(), false, () => {
@@ -1868,7 +2099,7 @@ module.exports = function registerMonkeyMadnessIIQuest(api) {
         if (ticks >= SEED_POD_RELEASE_AFTER) {
           player.performAnimation(Animation.DEFAULT_RESET_ANIMATION);
           hold.stop();
-          player.sendMessage(SEED_POD_MESSAGE);
+          if (message) player.sendMessage(message);
         }
       };
       const stop = hold.stop.bind(hold);
@@ -1884,6 +2115,21 @@ module.exports = function registerMonkeyMadnessIIQuest(api) {
     sender.sendVarbit(CacheDefinitions.getVarbitId(BUSY_VARBIT), 1);
   }
 
+  /**
+   * Squash on the Gnome Restaurant's grand seed pod: the pod is used up and Farming drops five levels for the same
+   * teleport (Wiki, Grand seed pod and Royal seed pod: both show the one animation), up to level 30 Wilderness too.
+   */
+  function squashSeedPod(player) {
+    if (!TeleportHandler.checkReqs(player, SEED_POD_LANDING, SEED_POD_WILDERNESS_LIMIT)) return;
+    TeleportHandler.confirm(player, SEED_POD_LANDING, () => {
+      const inventory = player.getInventory();
+      if (!inventory.contains(GRAND_SEED_POD_ITEM)) return;
+      inventory.deleteNumber(GRAND_SEED_POD_ITEM, 1);
+      player.getSkillManager().decreaseCurrentLevel(api.core.Skill.FARMING, SQUASH_FARMING_DRAIN, 0);
+      seedPodTeleport(player);
+    }, SEED_POD_WILDERNESS_LIMIT, { item: GRAND_SEED_POD_ITEM });
+  }
+
   function describeTeleports({ list }) {
     list.push({ path: ["Items", "Royal seed pod"], key: "grand-tree", name: "Grand Tree", location: GRAND_TREE_KING.clone() });
   }
@@ -1895,7 +2141,20 @@ module.exports = function registerMonkeyMadnessIIQuest(api) {
       event.handled = true;
       // Wiki (Royal seed pod): it "can teleport up to level 30 wilderness"; the usual teleport rules apply otherwise.
       if (!TeleportHandler.checkReqs(player, SEED_POD_LANDING, SEED_POD_WILDERNESS_LIMIT)) return;
-      TeleportHandler.confirm(player, SEED_POD_LANDING, () => seedPodTeleport(player), SEED_POD_WILDERNESS_LIMIT);
+      TeleportHandler.confirm(player, SEED_POD_LANDING, () => seedPodTeleport(player, SEED_POD_MESSAGE), SEED_POD_WILDERNESS_LIMIT);
+      return;
+    }
+    if (itemId === GRAND_SEED_POD_ITEM && option === "squash") {
+      event.handled = true;
+      squashSeedPod(player);
+      return;
+    }
+    if (option === "inspect" && (itemId === SATCHEL_ITEM || itemId === FILLED_SATCHEL_ITEM)) {
+      event.handled = true;
+      // The transcript has a picture of the satchel beside the words.
+      const text = itemId === SATCHEL_ITEM ? "The satchel is empty." : "The satchel is primed with explosives.";
+      player.getDialogueManager().startDialogues(
+        new DialogueChainBuilder().add(new ItemStatementDialogue(0, itemId, text)));
       return;
     }
     if (option !== "read") return;
@@ -1969,13 +2228,12 @@ module.exports = function registerMonkeyMadnessIIQuest(api) {
       if (kills >= STRONGHOLD_GORILLA_TILES.length) advance(player, STAGE_STRONGHOLD_GORILLAS);
       return;
     }
-    if (CRASH_TORTURED_IDS.has(npcId) && stageOf(player) === STAGE_CRASH_ENTERED && inCrashSite(player)) {
-      player.setAttribute(CRASH_TORTURED_ATTRIBUTE, attribute(player, CRASH_TORTURED_ATTRIBUTE) + 1);
-      checkCrashSite(player);
-      return;
-    }
-    if (CRASH_DEMONIC_IDS.has(npcId) && stageOf(player) === STAGE_CRASH_ENTERED && inCrashSite(player)) {
-      player.setAttribute(CRASH_DEMONIC_ATTRIBUTE, attribute(player, CRASH_DEMONIC_ATTRIBUTE) + 1);
+    if ((CRASH_TORTURED_IDS.has(npcId) || CRASH_DEMONIC_IDS.has(npcId)) && stageOf(player) === STAGE_CRASH_ENTERED) {
+      // Only the two tortured gorillas of the player's own cave count, and the demonic ones that drop in after them.
+      const kind = cave.death(npc, player);
+      if (kind === "tortured") player.setAttribute(CRASH_TORTURED_ATTRIBUTE, attribute(player, CRASH_TORTURED_ATTRIBUTE) + 1);
+      else if (kind === "demonic") player.setAttribute(CRASH_DEMONIC_ATTRIBUTE, attribute(player, CRASH_DEMONIC_ATTRIBUTE) + 1);
+      else return;
       checkCrashSite(player);
       return;
     }
@@ -1996,6 +2254,7 @@ module.exports = function registerMonkeyMadnessIIQuest(api) {
     if (attribute(player, CRASH_TORTURED_ATTRIBUTE) < 2) return;
     if (attribute(player, CRASH_DEMONIC_ATTRIBUTE) < 2) return;
     advance(player, STAGE_CRASH_GORILLAS);
+    cave.clear(player);
     play(player, GLOUGH_CAVERN_ID, "chapter-v-after-defeating-all-the-gorillas");
   }
 
@@ -2006,21 +2265,22 @@ module.exports = function registerMonkeyMadnessIIQuest(api) {
   function handleLogin({ player }) {
     syncSideVarps(player);
     ensureAwowogei(player);
-    ensureKrukRemains(player);
     // The peaceful Kob or Keef stays hidden during his challenge, so the one who fights has to be there.
     if (stageOf(player) === STAGE_KOB_CHALLENGE) spawnKob(player);
     if (stageOf(player) === STAGE_KEEF_CHALLENGE) spawnKeef(player);
+    if (inLab(player)) {
+      if (stageOf(player) === STAGE_GARKOR_LAB) spawnStuntedGorilla(player);
+      if (stageOf(player) === STAGE_LAB_ARRIVED) spawnLabGorillas(player);
+    }
   }
 
   /** The player's own spawns leave with them; the next login has a new Player and spawns its own. */
   function handleLogout({ player }) {
-    const remains = krukRemains.get(player);
-    if (remains) ObjectManager.deregister(remains, true);
-    krukRemains.delete(player);
+    nieve.dismiss(player);
     const state = npcs.get(player);
     if (!state) return;
     npcs.delete(player);
-    for (const npc of [state.kruk, state.awowogei, state.kob, state.keef, ...state.lab, ...state.stronghold]) {
+    for (const npc of [state.kruk, state.awowogei, state.kob, state.keef, state.mount, ...state.lab, ...state.stronghold]) {
       if (npc) api.removeNpc(npc);
     }
   }
@@ -2122,6 +2382,13 @@ module.exports = function registerMonkeyMadnessIIQuest(api) {
         "I should tell <col=800000>Garkor</col> the attack is called off... as Kruk.",
       ];
     }
+    if (stage >= STAGE_GARKOR_AFTER_LAB) {
+      return [
+        "<str>I corrupted the mutagen in Glough's laboratory.</str>",
+        "",
+        "Disguised as <col=800000>Kruk</col>, I should tell <col=800000>Awowogei</col> that his plans have failed.",
+      ];
+    }
     if (stage >= STAGE_MUTAGEN_CORRUPTED) {
       return [
         "<str>I corrupted the mutagen in Glough's laboratory.</str>",
@@ -2148,6 +2415,13 @@ module.exports = function registerMonkeyMadnessIIQuest(api) {
         "<str>I planted charges on the airship platform but I am not sure it worked.</str>",
         "",
         "I should report back to <col=800000>Garkor</col>.",
+      ];
+    }
+    if (stage >= STAGE_PLATFORM && platformRigged(player)) {
+      return [
+        "<str>I planted explosives all over the airship platform.</str>",
+        "",
+        "I should get back to the <col=800000>boat</col> and leave.",
       ];
     }
     if (stage >= STAGE_PLATFORM) {
@@ -2358,6 +2632,7 @@ module.exports = function registerMonkeyMadnessIIQuest(api) {
     name: "Monkey Madness II",
     varpId: 1339,
     varbitId: VARBIT_MM2_PROGRESS,
+    varbitValue: liveStage,
     startedValue: STAGE_STARTED,
     completionValue: STAGE_COMPLETE,
     questPoints: 4,
@@ -2380,12 +2655,36 @@ module.exports = function registerMonkeyMadnessIIQuest(api) {
     onReward: grantReward,
   });
 
+    nieve = require("../monkeymadnessii/Nieve.MonkeyMadnessII").attach(api, {
+      active: player => stageOf(player) === STAGE_NIEVE_RECRUITED,
+      inside: inStronghold,
+    });
+  cave = require("../monkeymadnessii/Cave.MonkeyMadnessII").attach(api, {
+    active: player => stageOf(player) === STAGE_CRASH_ENTERED,
+    progress: player => ({ tortured: attribute(player, CRASH_TORTURED_ATTRIBUTE), demonic: attribute(player, CRASH_DEMONIC_ATTRIBUTE) }),
+  });
   gloughEncounter = require("../monkeymadnessii/Scene.MonkeyMadnessII").attach(api, { stageOf });
 
   dukeTraining = require("../monkeymadnessii/Training.MonkeyMadnessII")(api, {
     isComplete: player => quest.isComplete(player),
     experienceWithheld: player => quest.experienceWithheld(player),
   });
+
+  api.onCustomEvent("ladders:climb", climbLabStairs);
+
+  ride = require("../monkeymadnessii/Ride.MonkeyMadnessII").attach(api, {
+    ridesInLab,
+    finished: (player) => stageOf(player) >= STAGE_COMPLETE,
+  });
+
+  // On the stunted gorilla the player fights the tortured ones while still in Kruk's form.
+  api.onCustomEvent("greegree:fights", (request) => {
+    if (ridesInLab(request.player)) request.fights = true;
+  });
+  api.registerCombatEffectiveLevelModifier?.(gorillaLevel);
+  api.registerMeleeDefenseModifier?.(gorillaDefence);
+
+  platform.attach(api, { onCaught: caughtOnPlatform, onLeave: leavePlatform });
 
   require("../monkeymadnessii/Dungeon.MonkeyMadnessII").attach(api, {
     hasAccess: player => stageOf(player) >= STAGE_ARCHER_ASKED,

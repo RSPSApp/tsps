@@ -235,6 +235,9 @@ module.exports = function registerQueenOfThievesQuest(api) {
   const SCROLL_ITEM_POSITION = [78, 128];
   const REWARD_TEXT = ["1 Quest Point", "2,000 Coins", "2,000 Thieving XP", "A Memoir Page"];
   const FAREWELL_LINE = "Why are you still here?";
+  // Her own page, for what follows that line.
+  const SHAUNA_PAGE = "Lady Shauna Piscarilius";
+  const SHAUNA_MENU_VARIANT = "standard-dialogue";
 
   // Variant keys on the "The Queen of Thieves" page.
   const TOMAS_START_VARIANT = "a-bit-of-tomas-and-lawry-talking-to-tomas";
@@ -266,8 +269,8 @@ module.exports = function registerQueenOfThievesQuest(api) {
   const HAS_STEW_STEP_IDS = new Set(["3xoB3Z", "QqVuJ4"]);
   // Action/message step ids.
   const STEW_GIVEN_MESSAGE_ID = "SuV2zA"; // "You give Robert O'Reilly some stew."
-  // Brutal / "softly" murder: the ids before and after the options gain their recorded full stops.
-  const CONRAD_KILLED_MESSAGE_IDS = new Set(["29NrrK", "ekB1KV", "We79QI", "bjKEMf"]);
+  // Brutal / "softly" murder.
+  const CONRAD_KILLED_MESSAGE_IDS = new Set(["We79QI", "bjKEMf"]);
   const LETTER_TAKEN_MESSAGE_ID = "CI6IE4"; // "Tomas takes the letter."
   const QUEST_COMPLETE_ACTION_ID = "4FEXH_"; // "Congratulations! Quest complete!"
 
@@ -457,6 +460,11 @@ module.exports = function registerQueenOfThievesQuest(api) {
       return;
     }
     if (!queen) return;
+    if (text === FAREWELL_LINE && event.playing?.page === PAGE) {
+      chain(event, "after", () => startTranscript(api, player, LADY_SHAUNA_NPC_ID, SHAUNA_PAGE, SHAUNA_MENU_VARIANT,
+        (steps) => steps.slice(steps.findIndex((step) => step.type === "choice"))));
+      return;
+    }
     if (/^Okay, you've got my attention\./.test(text)) {
       // Capture tick 4193: varbit 9 and piscquest_queen_vis 1 on the player's line; the next
       // line is Lady Shauna's.
@@ -512,7 +520,10 @@ module.exports = function registerQueenOfThievesQuest(api) {
     return at.getZ() === tile.z && Math.max(Math.abs(at.getX() - tile.x), Math.abs(at.getY() - tile.y)) <= distance;
   };
 
-  /** Closing the completion scroll beside Lady Shauna brings "Why are you still here?" (capture tick 4763). */
+  /**
+   * Closing the completion scroll beside Lady Shauna brings "Why are you still here?" (capture tick 4763). Continuing
+   * it opens her usual menu, without its "What do you want?" (rsprox.com 217b60fc tick 1306, d1745173 tick 1240).
+   */
   function closeCompletedScroll({ player }) {
     if (!awaitingFarewell.delete(player)) return;
     if (!near(player, QUEEN_TILE, QUEEN_EARSHOT_TILES)) return;
@@ -728,27 +739,44 @@ module.exports = function registerQueenOfThievesQuest(api) {
   /** Down the manhole: live's 5 the first time it is climbed with Robert's directions (capture tick 3842). */
   function climbDownManhole(event) {
     const { player } = event;
-    spam(player, MANHOLE_DOWN_MESSAGE);
-    if (quest.getStage(player) === STAGE_STEW_GIVEN) raiseFlag(player, WARRENS_ENTERED_ATTRIBUTE);
     api.emitCustomEvent("ladders:climbDown", {
       player,
       object: event.object,
       location: event.location ?? event.object?.getLocation?.(),
       animate: true,
+      // Live climbs down the tick after the last step (427e2a86 ticks 4074-4075, and five more walks up to it).
+      arriveDelay: false,
+      onStart: () => {
+        spam(player, MANHOLE_DOWN_MESSAGE);
+        if (quest.getStage(player) === STAGE_STEW_GIVEN) raiseFlag(player, WARRENS_ENTERED_ATTRIBUTE);
+      },
       destination: new Location(WARRENS_LANDING.x, WARRENS_LANDING.y, WARRENS_LANDING.z),
     });
   }
 
-  /** Back up the Warrens ladder; the manhole above is left open. */
+  /**
+   * Back up the Warrens ladder; the manhole above is left open. It has the arrive delay the manhole lacks, and its
+   * message comes with the climb (427e2a86 ticks 3991-3993, and five more walks up to it). All six also have the busy
+   * varbit on with the climb and off as the player lands; a climb from beside the ladder has none (217b60fc tick 976).
+   */
   function climbUpLadder(event) {
     const { player } = event;
-    spam(player, LADDER_UP_MESSAGE);
-    const surfaceManhole = MapObjects.get(MANHOLE_CLOSED_OBJECT_ID, new Location(MANHOLE_TILE.x, MANHOLE_TILE.y, MANHOLE_TILE.z), null);
-    if (surfaceManhole) replaceObject(surfaceManhole, MANHOLE_OPEN_OBJECT_ID);
+    const walkedUp = player.getMovementQueue().didMovePreviousCycle();
     api.emitCustomEvent("ladders:climbUp", {
       player,
       object: event.object,
       location: event.location ?? event.object?.getLocation?.(),
+      onStart: () => {
+        spam(player, LADDER_UP_MESSAGE);
+        if (walkedUp) {
+          player.getPacketSender().sendVarbit(BUSY_VARBIT, 1);
+          // On the landing's tick, but not in onArrival: a player moved or killed first never arrives. Not keyed by the
+          // player either, as whatever cancels their tasks would leave it on.
+          TaskManager.submit(new CountdownTask(null, 1, () => player.getPacketSender().sendVarbit(BUSY_VARBIT, 0)));
+        }
+        const surfaceManhole = MapObjects.get(MANHOLE_CLOSED_OBJECT_ID, new Location(MANHOLE_TILE.x, MANHOLE_TILE.y, MANHOLE_TILE.z), null);
+        if (surfaceManhole) replaceObject(surfaceManhole, MANHOLE_OPEN_OBJECT_ID);
+      },
       destination: new Location(MANHOLE_SURFACE_LANDING.x, MANHOLE_SURFACE_LANDING.y, MANHOLE_SURFACE_LANDING.z),
     });
   }
@@ -926,14 +954,17 @@ module.exports = function registerQueenOfThievesQuest(api) {
       && item.getOwner() === player.getUsername() && item.getItem().getId() === FISHERS_FLUTE_ITEM_ID);
   }
 
+  function kingdomStageOf(player) {
+    const kingdom = { player, key: "a_kingdom_divided", stage: null };
+    api.emitCustomEvent("quest:get-stage", kingdom);
+    return kingdom.stage ?? Number(player.getAttribute("quest.a_kingdom_divided.stage") ?? 0);
+  }
+
   function syncAppearance(player) {
     const sender = player.getPacketSender();
     // AKD also owns this transform: 1 is Shauna, 2/3 hide the sewer actor.
-    const kingdom = { player, key: "a_kingdom_divided", stage: null };
-    api.emitCustomEvent("quest:get-stage", kingdom);
-    const kingdomStage = kingdom.stage ?? Number(player.getAttribute("quest.a_kingdom_divided.stage") ?? 0);
     const named = quest.getStage(player) >= STAGE_QUEEN_REVEALED || flagged(player, QUEEN_NAMED_ATTRIBUTE);
-    if ((named || kingdomStage >= KINGDOM_DIVIDED_HOUSES_STAGE)
+    if ((named || kingdomStageOf(player) >= KINGDOM_DIVIDED_HOUSES_STAGE)
       && sender.getVarbit(VARBIT_QUEEN_VISIBLE) === 0) {
       sender.sendVarbit(VARBIT_QUEEN_VISIBLE, 1);
     }
@@ -945,8 +976,10 @@ module.exports = function registerQueenOfThievesQuest(api) {
     const sender = player.getPacketSender();
     if (sender.getVarbit(VARBIT_PISCQUEST_REWARD) !== 1) sender.sendVarbit(VARBIT_PISCQUEST_REWARD, 1);
     if (sender.getVarbit(VARBIT_SOPHIA_HUGHES_VISIBLE) !== 1) sender.sendVarbit(VARBIT_SOPHIA_HUGHES_VISIBLE, 1);
-    // A Kingdom Divided moves Tomas on from the castle; only an unset location is ours to fill.
-    if (sender.getVarbit(VARBIT_TOMAS_LOCATION) === 0) sender.sendVarbit(VARBIT_TOMAS_LOCATION, TOMAS_AT_CASTLE);
+    // A Kingdom Divided owns Tomas once started, including location 0 while he is away.
+    if (kingdomStageOf(player) === 0 && sender.getVarbit(VARBIT_TOMAS_LOCATION) === 0) {
+      sender.sendVarbit(VARBIT_TOMAS_LOCATION, TOMAS_AT_CASTLE);
+    }
   }
 
   function handleAppearanceStageChanged({ player, key }) {

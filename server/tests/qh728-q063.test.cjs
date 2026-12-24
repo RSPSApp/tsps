@@ -172,7 +172,8 @@ function harness() {
     getPacketSender: () => sender,
     getDialogueManager: () => ({ isActive: () => false, getCurrent: () => null, startDialogues(chain) { boxes.push(chain); }, reset() {}, handleResume() {} }),
     performAnimation() {},
-    getMovementQueue: () => ({ size: () => 0 }),
+    getMovementQueue: () => ({ size: () => 0, didMovePreviousCycle: () => false }),
+    getHitpoints: () => 99,
     getSkillManager: () => ({
       getCurrentLevel: () => 99,
       getMaxLevel: () => 99,
@@ -328,8 +329,8 @@ test('mandatory route: search, clean and hand in all five herbs, enter and leave
     const search = h.objectSearch(herb.locId);
     assert.equal(search.handled, true);
     assert.equal(h.spam.at(-1), herb.search);
-    // The vine rolls 10 ticks after the search (rsprox captures); the others find it at once.
-    if (herb.locId === O.MARSHY_JUNGLE_VINE) h.tick(10);
+    // The vine rolls 11 ticks after the search line for a player beside it (rsprox captures); the others find it at once.
+    if (herb.locId === O.MARSHY_JUNGLE_VINE) h.tick(11);
     // The fungus wall rolls every 6 ticks (fitted to the rsprox captures).
     if (herb.locId === O.FUNGUS_COVERED_CAVERN_WALL) h.tick(6);
     assert.equal(h.has(herb.grimy), true, `${herb.name} grimy herb is added`);

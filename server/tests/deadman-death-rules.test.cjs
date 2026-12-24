@@ -71,6 +71,19 @@ function die(t, victim, killer, { skulled = true } = {}) {
   return { floor, grave, kept: kept.map((item) => item.getId()) };
 }
 
+/** The Items Kept on Death screen's marker of each item it lists, opened by its button. */
+function screenMarkers(t, player) {
+  let markers;
+  const sender = player.getPacketSender();
+  const send = sender.sendInterfaceScript;
+  t.mock.method(sender, "sendInterfaceScript", function (id, args, varps, varbits, inventories) {
+    if (id === 972) markers = inventories[468].slots.map((slot) => slot.itemId);
+    return send.apply(this, arguments);
+  });
+  PM.emitInterfaceActionClick({ player, buttonId: (387 << 16) | 5, action: 1, opId: 1, slot: -1, handled: false });
+  return markers;
+}
+
 test("the kept count: PvM three, none skulled, PvP none, and Protect Item adds nothing", (t) => {
   const p = character(t);
   p.getSkillManager().setMaxLevel(core.Skill.PRAYER, 70);
@@ -126,6 +139,19 @@ test("a skulled PvM death keeps nothing", (t) => {
   assert.deepEqual(grave, [FIRE_CAPE]);
 });
 
+test("the mode's grave takes the Dizana's quiver a monster breaks, and the screen says so; another profile keeps it", (t) => {
+  const { DIZANAS_QUIVER, DIZANAS_QUIVER_BROKEN_ } = core.ItemIdentifiers;
+  const GRAVE = 367, DOWNGRADED = 343;
+  for (const [profile, marker, held, inGrave] of [["deadman", GRAVE, [], [DIZANAS_QUIVER_BROKEN_]], ["main", DOWNGRADED, [DIZANAS_QUIVER_BROKEN_], []]]) {
+    const p = character(t, { at: [3100, 3560, 0], profile });
+    giveAll(p, DIZANAS_QUIVER);
+    core.CombatFactory.skull(p, core.SkullType.WHITE_SKULL, core.CombatFactory.PVP_SKULL_SECONDS);
+    assert.deepEqual(screenMarkers(t, p), [marker], profile);
+    const { grave, kept } = die(t, p, null);
+    assert.deepEqual([kept, grave], [held, inGrave], profile);
+  }
+});
+
 test("an instance death takes everything to the grave, as usual", (t) => {
   const p = character(t);
   p.getPrivateArea = () => ({ countsAsMainWorld: () => false });
@@ -144,6 +170,34 @@ test("a PvP death keeps nothing, drops the tradeable items for the killer and gr
   assert.deepEqual(floor.filter(([, id]) => id !== core.ItemIdentifiers.BONES && id !== BLOOD_MONEY).map(([owner, id]) => [owner, id]).sort((a, b) => a[1] - b[1]),
     [[killer, RUNE_SCIMITAR], [killer, 11802]]);
   assert.deepEqual(grave, [TOKKUL]);
+});
+
+test("a monster's kill in the Revenant Caves keeps three, breaks the untradeable ones and graves them", (t) => {
+  const p = character(t, { at: [3240, 10170, 0] });
+  giveAll(p, 11802, 4151, 4153, RUNE_SCIMITAR, FIRE_CAPE);
+  // The Items Kept on Death screen asks this of each item.
+  const inGrave = p.getInventory().getItems().filter((item) => {
+    const query = { player: p, item, playerKill: true, makesGrave: false };
+    PM.emitCustomEvent("gravestones:makes-grave", query);
+    return query.makesGrave;
+  });
+  assert.deepEqual(inGrave.map((item) => item.getId()).filter((id) => id > 0), [FIRE_CAPE]);
+  PM.emitCustomEvent("player:death-began", { player: p, killer: null });
+  const { floor, grave, kept } = die(t, p, null, { skulled: false });
+  assert.deepEqual(kept.sort((a, b) => a - b), [4151, 4153, 11802]);
+  assert.deepEqual(floor.map(([owner, id]) => [owner, id]).sort((a, b) => a[1] - b[1]), [[p, 995], [p, RUNE_SCIMITAR]]);
+  assert.deepEqual(grave, [FIRE_CAPE_BROKEN]);
+});
+
+test("the Items Kept on Death screen marks what a PvP death leaves the killer as lost, and the other untradeables for the grave", (t) => {
+  const { BLACK_MASK_I_, BARROWS_GLOVES, RUNE_POUCH, NEITIZNOT_FACEGUARD } = core.ItemIdentifiers;
+  const p = character(t, { at: [3200, 10060, 0] });
+  giveAll(p, BLACK_MASK_I_, BARROWS_GLOVES, RUNE_POUCH, NEITIZNOT_FACEGUARD, FIRE_CAPE, TOKKUL);
+  core.CombatFactory.skull(p, core.SkullType.WHITE_SKULL, core.CombatFactory.PVP_SKULL_SECONDS);
+  const LOST = 1991, GRAVE = 367;
+  assert.deepEqual(screenMarkers(t, p), [LOST, LOST, LOST, LOST, GRAVE, GRAVE]);
+  PM.emitCustomEvent("player:death-began", { player: p, killer: null });
+  assert.deepEqual(die(t, p, null).grave.sort((a, b) => a - b), [TOKKUL, FIRE_CAPE_BROKEN]);
 });
 
 test("an untradeable that reverts on a PvP death (a fire cape) drops as its tradeable form and graves the rest", (t) => {

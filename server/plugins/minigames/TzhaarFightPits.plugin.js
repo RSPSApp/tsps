@@ -4,6 +4,8 @@
 // "Foes Remaining: N", or "You're the Winner!" at 0.
 // Room and arena tiles were read from the cache's collision map for region 9552.
 // Since 25 March 2026 TzHaar-Mej-Kah's Talk-to can disable combat experience inside the pit.
+const Entering = require("../combat/EnteringInCombat");
+
 let core;
 let api;
 
@@ -12,7 +14,6 @@ const ARENA = { minX: 2376, maxX: 2422, minY: 5129, maxY: 5167 };
 // Mor Ul Rek and its outskirts; walking or teleporting out of it costs the champion skull.
 const TZHAAR = { minX: 2368, maxX: 2559, minY: 5056, maxY: 5183 };
 const WAITING_DROP = { x: 2399, y: 5170 };
-const CITY_SIDE = { x: 2399, y: 5177 };
 const ARENA_SIDE = { x: 2399, y: 5167 };
 
 const OVERLAY_HUD_UID = (161 << 16) | 8;
@@ -36,6 +37,11 @@ const XP_DISABLED_ATTRIBUTE = "fight-pits:combat-xp-disabled";
 const DISABLE_XP_PROMPT = "Disable XP gains?";
 const ENABLE_XP_PROMPT = "Enable XP gains?";
 const COMBAT_SKILLS = ["ATTACK", "STRENGTH", "DEFENCE", "RANGED", "MAGIC", "HITPOINTS"];
+/** The TokKul a champion has won and not collected yet. Saved, so a logout or a restart keeps it. */
+const TOKKUL_OWED_ATTRIBUTE = "fight-pits:tokkul-owed";
+/** TzHaar-Mej-Kah to the champion, with the chat animation sent (rsprox 1754 t365, t382). */
+const WIN_LINE = ["Well done you were the last person in the pit and won that fight! The next round will start soon, wait for my signal before fighting.", 569];
+const TOKKUL_LINE = ["Well done in the pit, here take TokKul as reward.", 567];
 
 const state = {
   phase: "idle", // idle | countdown | active
@@ -62,6 +68,14 @@ function inside(player, zone) {
 
 function tile({ x, y }) {
   return new core.Location(x, y, 0);
+}
+
+function say(player, [text, expression]) {
+  const { DialogueChainBuilder, EndDialogue, NpcDialogue, NpcIdentifiers } = core;
+  player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(
+    new NpcDialogue(0, NpcIdentifiers.TZHAAR_MEJ_KAH, text, undefined, expression),
+    new EndDialogue(1),
+  ));
 }
 
 // Monsters join the arena on the wiki's timeline; past each mark the newest kind keeps
@@ -159,10 +173,9 @@ function forfeitFight(player) {
   if (remaining.length <= 1) endGame(remaining[0] ?? null);
 }
 
-// The last one standing takes Tokkul worth the combat levels of everyone beaten this game,
+// The last one standing wins Tokkul worth the combat levels of everyone beaten this game (collectTokkul),
 // and the red champion skull.
 function endGame(winner) {
-  const { ItemIdentifiers: Items } = core;
   // The final blow lands before its victim's death hook runs, so count anyone still falling.
   for (const player of state.participants) {
     if (player !== winner && player.isRegistered() && player.getHitpoints() <= 0) {
@@ -186,11 +199,25 @@ function endGame(winner) {
   if (!winner) return;
   state.champion = winner.getDisplayName();
   api.emitCustomEvent("fight-pits:champion", { player: winner });
-  if (state.defeatedLevels > 0) winner.getInventory().adds(Items.TOKKUL, state.defeatedLevels);
+  winner.setAttribute(TOKKUL_OWED_ATTRIBUTE, (winner.getAttribute(TOKKUL_OWED_ATTRIBUTE) ?? 0) + state.defeatedLevels);
+  say(winner, WIN_LINE);
   // Wiki (Skull (status)): the champion's skull "is purely cosmetic and has no effect on gameplay or items kept on
   // death", so it is drawn on its own and never sets (or, going, clears) a real PvP skull.
   champions.set(winner, core.World.getProcessCycle() + CHAMPION_SKULL_TICKS);
   winner.setSkullIconOverride(FIGHT_PIT_SKULL_ICON, true);
+}
+
+/**
+ * The champion is given their Tokkul as they come back to the waiting room, not as the fight ends: rsprox 1754 wins at t365,
+ * steps out at t381 and has it that tick; the Wiki too has it collected there. Ours: what the pack has no room for
+ * falls at their feet, as other rewards do.
+ */
+function collectTokkul({ player }) {
+  const owed = player.getAttribute(TOKKUL_OWED_ATTRIBUTE);
+  if (!(owed > 0)) return;
+  player.setAttribute(TOKKUL_OWED_ATTRIBUTE, 0);
+  player.getInventory().forceAdd(player, new core.Item(core.ItemIdentifiers.TOKKUL, owed));
+  say(player, TOKKUL_LINE);
 }
 
 function syncOverlay(player) {
@@ -253,24 +280,26 @@ function enterArena(event) {
 }
 
 function leaveArena(event) {
+  const combat = event.player.getCombat?.();
+  combat?.setUnderAttack?.(null); // The pit's fight is over: they can enter another game at once.
+  combat?.getHitQueue?.()?.clear?.();
   event.player.getPacketSender().sendPlayerOption(ATTACK_OPTION_SLOT, "", false);
   leavePit(event);
 }
 
-function cityDoor({ player }) {
-  player.moveTo(tile(inside(player, WAITING) ? CITY_SIDE : WAITING_DROP));
-  return true;
+/** The pit's two hot vent doors, asked before Mor Ul Rek walks a player through one. */
+function askDoors(event) {
+  if (event.handled) return;
+  const { HOT_VENT_DOOR_2: ARENA_DOOR, HOT_VENT_DOOR_3: CITY_DOOR } = core.ObjectIdentifiers;
+  if (event.objectId === CITY_DOOR) event.handled = !inside(event.player, WAITING) && Entering.refused(event.player);
+  if (event.objectId === ARENA_DOOR) event.handled = arenaShut(event.player);
 }
 
 // Fighters are let in by the game, not the door; the arena can only be left between games.
-function arenaDoor({ player }) {
-  if (inside(player, WAITING)) {
-    player.sendMessage("You'll have to wait for the next fight to begin.");
-  } else if (state.participants.has(player)) {
-    player.sendMessage("You can't leave the pit in the middle of a fight.");
-  } else {
-    player.moveTo(tile(WAITING_DROP));
-  }
+function arenaShut(player) {
+  if (inside(player, WAITING)) player.sendMessage("You'll have to wait for the next fight to begin.");
+  else if (state.participants.has(player)) player.sendMessage("You can't leave the pit in the middle of a fight.");
+  else return false;
   return true;
 }
 
@@ -297,7 +326,7 @@ function describeSafePvp(event) {
   const { attacker, target } = event;
   if (state.phase === "active" && state.participants.has(attacker) && state.participants.has(target)
     && !attacker.getPrivateArea() && !target.getPrivateArea()
-    && inside(attacker, ARENA) && inside(target, ARENA)) event.safe = true;
+    && inside(attacker, ARENA) && inside(target, ARENA)) Object.assign(event, { safe: true, place: "TzHaar Fight Pit" });
 }
 
 // TzHaar-Mej-Kah's transcript asks these two prose conditions before offering the toggle.
@@ -394,6 +423,7 @@ module.exports = {
     enterArena, leaveArena, ATTACK_OPTION_SLOT, endGame, dropChampionSkull, forfeitFight, restoreFighter,
     championTeleports, championChangesGear, championPrays, championHitByMonster, processPits,
     fightPitXpEnabled, noteXpPrompt, chooseXpToggle, blockFightPitXp, XP_DISABLED_ATTRIBUTE,
+    TOKKUL_OWED_ATTRIBUTE,
     isChampion: (player) => champions.has(player),
     state,
   },
@@ -401,17 +431,18 @@ module.exports = {
     api = pluginApi;
     core = pluginApi.core;
     pluginApi.persistAttribute(XP_DISABLED_ATTRIBUTE, false);
+    pluginApi.persistAttribute(TOKKUL_OWED_ATTRIBUTE, 0);
     pluginApi.onNpcDialogueCondition(fightPitXpEnabled);
     pluginApi.onCustomEvent("npc-dialogue:menu", noteXpPrompt);
     pluginApi.onCustomEvent("npc-dialogue:choice", chooseXpToggle);
     pluginApi.onCanGainExperience(blockFightPitXp);
     pluginApi.onZoneEnter(WAITING, enterPit);
+    pluginApi.onZoneEnter(WAITING, collectTokkul);
     pluginApi.onZoneExit(WAITING, leavePit);
     pluginApi.onZoneEnter(ARENA, enterArena);
     pluginApi.onZoneExit(ARENA, leaveArena);
     pluginApi.onZoneExit(TZHAAR, dropChampionSkull);
-    pluginApi.onObjectFirstClick(core.ObjectIdentifiers.HOT_VENT_DOOR_3, cityDoor);
-    pluginApi.onObjectFirstClick(core.ObjectIdentifiers.HOT_VENT_DOOR_2, arenaDoor);
+    pluginApi.onBeforeObjectInteraction(askDoors);
     pluginApi.onPlayerProcess(processPits);
     pluginApi.onPlayerDeath(pitDeath);
     pluginApi.onShouldDropItemsOnDeath(keepItemsInPit);

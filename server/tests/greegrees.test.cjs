@@ -12,7 +12,7 @@ const Greegrees = require("../plugins/items/Greegrees.plugin");
 
 let core;
 let area;
-const hooks = { canEquip: null, events: {} };
+const hooks = { canEquip: null, events: {}, fights: false };
 
 before(async () => {
   await CachePipeline.initialize();
@@ -22,6 +22,7 @@ before(async () => {
     registerArea: (registered) => { area = registered; },
     onCanEquip: (handler) => { hooks.canEquip = handler; },
     onCustomEvent: (name, handler) => { hooks.events[name] = handler; },
+    emitCustomEvent: (name, request) => { if (name === "greegree:fights") request.fights = hooks.fights; },
   });
 });
 
@@ -178,7 +179,12 @@ test("a monkey can't attack", () => {
   assert.equal(area.canAttack(player, {}), null);
   wield(player, SMALL_NINJA);
   assert.equal(area.canAttack(player, {}), false);
-  assert.deepEqual(player.state.messages, ["You can't attack while you're a monkey."]);
+  assert.deepEqual(player.state.messages, []); // the box: greegree-attack-native.test.cjs
+  // On the gorilla in Glough's laboratory it can, and is fought there.
+  hooks.fights = true;
+  assert.equal(area.canAttack(player, {}), null);
+  assert.equal(area.npcAggression(player, MARIM_MONKEY), null);
+  hooks.fights = false;
   const npc = { isPlayer: () => false };
   assert.equal(area.canAttack(npc, player), null, "monkeys can still be attacked");
 });
@@ -214,10 +220,14 @@ test("the Tchiki nut cave keeps the greegree on through the course hole and exit
 
 test("the island, its dungeons and the zoo pen are the places it works", () => {
   const { canTransformAt } = Greegrees._test;
-  for (const tile of [MARIM, [2798, 2798, 1], [2808, 9200, 0], ZOO]) {
+  // Kruk's Dungeon at both ends of the monkeybars, the rope and the passage; the laboratory; the hunter area.
+  const KRUK = [[2504, 9189, 1], [2504, 9203, 1], [2513, 9206, 1], [2510, 9212, 1], [2207, 5447, 0], [2207, 5474, 0], [2910, 9096, 0]];
+  for (const tile of [MARIM, [2798, 2798, 1], [2808, 9200, 0], ZOO, ...KRUK]) {
     assert.equal(canTransformAt(new Location(...tile)), true, tile.join(","));
+    assert.ok(area.getBoundaries().some((boundary) => boundary.inside(new Location(...tile))), tile.join(","));
   }
-  for (const tile of [LUMBRIDGE, [2600, 3280, 1], [2900, 3150, 0]]) {
+  // The dungeon's entrance and Kruk's room are not.
+  for (const tile of [LUMBRIDGE, [2600, 3280, 1], [2900, 3150, 0], [2509, 9169, 1], [2531, 9224, 1]]) {
     assert.equal(canTransformAt(new Location(...tile)), false, tile.join(","));
   }
 });

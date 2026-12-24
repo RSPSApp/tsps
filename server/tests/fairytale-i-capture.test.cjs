@@ -93,6 +93,19 @@ test("Martin's offer: the 'have you noticed' menu, then the stage and start mess
   assert.equal(varbit(f, 1808), 0);
 });
 
+test("a gardener's 'Would you look after my crops for me?' during the quest is about any of their patches, not the first Pay's", async (t) => {
+  const Patches = require("../plugins/skills/farming/Patches.Farming"), Data = require("../plugins/skills/farming/Data.Farming");
+  const [, tile] = GARDENERS.find(([name]) => name === "ELSTAN");
+  const f = h.actor(t, { stage: 10, at: [tile[0], tile[1] + 1, 0] });
+  const [, south] = Data.CACHE.patches.filter((p) => p.type === "ALLOTMENT" && Math.abs(p.x - tile[0]) <= 10 && Math.abs(p.y - tile[1]) <= 10)
+    .sort((a, b) => b.y - a.y);
+  Object.assign(Patches.stateFor(f.player, south), { crop: "POTATO", status: "growing", stage: 1 });
+  await h.talk(f, h.spawn(f, N.ELSTAN, tile));
+  await h.choose(f, "Would you look after my crops for me?");
+  await finish(f);
+  assert.match(f.said.at(-1).text, /^I want .* for that\.$/, "only the southern allotment is planted, and he asks its price");
+});
+
 test("the gardeners: five answers in order, the same menu again for one asked before, 'I don't think' after five; Martin's 20 (262-281, 778-805, 852-867, 1065)", async (t) => {
   const f = h.actor(t, { stage: 10, at: [3058, 3259, 0] });
   const answers = [
@@ -415,10 +428,13 @@ test("the grove at 70: the Gate Keeper, the box, the sidestep and synth 1107, th
   assert.equal(hit(I.MAGIC_SECATEURS), 7);
   assert.equal(f.messages.length, from + 1, "no message with the secateurs");
   // The kill's drop is taken: 80 (3997).
-  // Taken by hand or by Telekinetic Grab: both credit the item through ground-items:taken.
-  h.PM.emitCustomEvent("ground-items:taken", { player: f.player, groundItem: null, source: "telegrab", itemId: I.QUEENS_SECATEURS, amount: 0, discarded: 0 });
+  // Telekinetic Grab can't take them (Wiki); by hand they are credited through ground-items:taken.
+  const grab = { player: f.player, groundItem: { getItem: () => new h.core.Item(I.QUEENS_SECATEURS, 1) }, allow: true };
+  h.PM.emitCustomEvent("magic:can-telekinetic-grab", grab);
+  assert.equal(grab.allow, false);
+  h.PM.emitCustomEvent("ground-items:taken", { player: f.player, groundItem: null, source: "pickup", itemId: I.QUEENS_SECATEURS, amount: 0, discarded: 0 });
   assert.equal(h.stage(f), 70, "nothing credited, no stage");
-  h.PM.emitCustomEvent("ground-items:taken", { player: f.player, groundItem: null, source: "telegrab", itemId: I.QUEENS_SECATEURS, amount: 1, discarded: 0 });
+  h.PM.emitCustomEvent("ground-items:taken", { player: f.player, groundItem: null, source: "pickup", itemId: I.QUEENS_SECATEURS, amount: 1, discarded: 0 });
   assert.equal(h.stage(f), 80);
   await h.dispatch(f, { type: "object_option", id: h.core.ObjectIdentifiers.A_GAP_THROUGH_THE_WALL, x: copyTile.getX() + 1, y: copyTile.getY(), clickType: 1 });
   for (let i = 0; i < 15 && !h.shown(f); i++) h.tick(f);

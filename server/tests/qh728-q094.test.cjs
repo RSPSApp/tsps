@@ -1241,6 +1241,28 @@ test('Lumbridge Guide progress follows Aris, Traiborn, the enchantments, the cak
   }
 });
 
+test('a knife on bread is left to the steak sandwich menu for someone who knows it (rsprox 1636)', () => {
+  const h = harness();
+  const p = makePlayer();
+  const { BREAD, KNIFE, BREADCRUMBS } = core.ItemIdentifiers;
+  try {
+    const slice = h.itemOnItem.find(handler => handler.name === 'handlePirateFoodItems');
+    const use = (usedItemId = KNIFE, usedWithItemId = BREAD) => {
+      p.items.set(BREAD, 1);
+      p.items.set(BREADCRUMBS, 0);
+      const event = { player: p, usedItemId, usedWithItemId, handled: false };
+      slice(event);
+      return [event.handled, p.items.get(BREADCRUMBS)];
+    };
+    h.quest.setStage(p, 4);
+    assert.deepEqual(use(), [true, 1], 'freeing Pirate Pete, the sandwich unknown');
+    h.api.onCustomEvent('below-ice-mountain:knows-sandwich', request => { request.known = true; });
+    assert.deepEqual(use(), [false, 0], 'Below Ice Mountain asks which to make');
+    assert.deepEqual(use(BREAD, KNIFE), [true, 1], 'bread used on the knife stays the breadcrumbs, with Murphy\'s line');
+  } finally {
+    h.restoreTranscripts();
+  }
+});
 test('Pirate Pete QH stages and verified underwater varbits follow the rescue route', () => {
   const h = harness();
   const p = makePlayer();
@@ -1349,7 +1371,10 @@ test('Skrach QH milestones require the imported accepted Rantz choices and repla
     assertLatestVarbit(p, 1904, 110, 'Rantz explaining the balloon toad is 110 (capture tick 1306)');
 
     // The free ride: the flag once the boat lands at the Feldip Hills (capture tick 1073).
-    h.api.onCustomEvent('ferries:travel', (request) => { request.handled = true; });
+    h.api.onCustomEvent('ferries:travel', (request) => {
+      request.handled = true;
+      custom(h, 'ferries:departed').forEach((handler) => handler({ player: request.player, route: request.route }));
+    });
     const action = custom(h, 'npc-dialogue:action').find(handler => handler.name === 'dialogueAction');
     const ride = { player: p, npcId: core.NpcIdentifiers.OGRE_BOAT, stepId: 'tOD_lg', handled: false };
     action(ride);

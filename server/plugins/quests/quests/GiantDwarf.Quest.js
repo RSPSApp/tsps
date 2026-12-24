@@ -64,6 +64,9 @@ module.exports = function registerGiantDwarfQuest(api) {
     NpcIdentifiers, ObjectIdentifiers, Skill, StatementDialogue } = api.core;
   const { registerQuest, startTranscript, loadTranscripts } = require("../QuestRuntime");
   const { createQuestScenes } = require("../QuestScenes");
+  const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
+  const { aboard } = require("../../world/Landing");
+  const { journal } = require("../giantdwarf/Journal.GiantDwarf");
 
   // ==========================================================================
   // Page, variants
@@ -117,6 +120,8 @@ module.exports = function registerGiantDwarfQuest(api) {
   const LIGHT_AGAIN_VARIANT =
     "clothes-fit-for-a-king-attempting-to-light-the-spinning-machine-after-it-is-already-lit";
   const WEARING_CLOTHES_VARIANT = "clothes-fit-for-a-king-wearing-the-clothes";
+const CLOTHES_PICKUP_VARIANT = "clothes-fit-for-a-king-attempting-to-pick-up-exquisite-clothes-when-you-already-have-some";
+const AXE_PICKUP_VARIANT = "an-axe-fit-for-a-king-talking-to-santiri-again-trying-to-pick-up-the-axe-while-already-having-one";
   const SARO_FIRST_VARIANT = "boots-fit-for-a-king-talking-to-saro";
   const SARO_AGAIN_VARIANT = "boots-fit-for-a-king-talking-to-saro-again";
   const DROMUND_FIRST_VARIANT = "boots-fit-for-a-king-talking-to-dromund";
@@ -124,6 +129,7 @@ module.exports = function registerGiantDwarfQuest(api) {
   const BOOT_BEFORE_VARIANT = "boots-fit-for-a-king-trying-to-take-the-boots-before-talking-to-dromund";
   const LEFT_BOOT_VARIANT = "boots-fit-for-a-king-taking-the-left-boot";
   const RIGHT_BOOT_VARIANT = "boots-fit-for-a-king-taking-the-right-boot";
+  const SIMILAR_BOOT_VARIANT = "boots-fit-for-a-king-trying-to-pick-up-a-boot-while-already-having-one-that-looks-similar";
   const BOOTS_DONE_VARIANT =
     "boots-fit-for-a-king-trying-to-pick-up-the-left-or-right-boot-while-already-having-the-exquisite-boots";
   const WEARING_BOOTS_VARIANT = "boots-fit-for-a-king-wearing-the-boots";
@@ -141,6 +147,8 @@ module.exports = function registerGiantDwarfQuest(api) {
   const RELDO_IMCANDO_VARIANT = "an-axe-fit-for-a-king-talking-to-reldo-with-the-knight-s-sword-incomplete";
   const THURGO_REPAIRED_VARIANT = "an-axe-fit-for-a-king-talking-to-thurgo-after-he-has-repaired-the-axe";
   const THURGO_AXE_VARIANT = "an-axe-fit-for-a-king-talking-to-thurgo";
+  const THURGO_IRON_BAR_VARIANT = "an-axe-fit-for-a-king-talking-to-thurgo-after-being-asked-for-an-iron-bar";
+  const THURGO_REPAIR_OPTION = "Can you repair that axe now?";
   const SECRETARY_VARIANT = "the-head-of-a-dwarf-talking-to-a-company-secretary";
   const SECRETARY_OWN_OPTIONS = new Set(["Who are you?", "Where am I?", "I have to go!"]);
   const SECRETARY_WORK_OPTION = "Is there anything I can help you with?";
@@ -584,6 +592,11 @@ module.exports = function registerGiantDwarfQuest(api) {
     player.setAttribute(CLOTHES_ATTRIBUTE, value | 0);
   }
 
+  /** The clothes were made and are no longer carried, and Riki has not been given them. */
+  function lostClothes(player) {
+    return clothesState(player) >= CLOTHES_DONE && !hasItem(player, CLOTHES_ITEM) && !hasModelBit(player, MODEL_CLOTHES);
+  }
+
   function machineState(player) {
     return numberAttribute(player, MACHINE_ATTRIBUTE);
   }
@@ -763,7 +776,10 @@ module.exports = function registerGiantDwarfQuest(api) {
     sender.sendVarbit(VARBIT_RED_AXE_GONE, complete ? 1 : 0);
     sender.sendVarbit(VARBIT_MODEL_STATE, complete ? 0 : modelState(player));
     sender.sendVarbit(VARBIT_ORIGINAL_COMPANY, stage >= STAGE_STARTED ? COMPANY_OUTSIDER : 0);
-    sender.sendVarbit(VARBIT_CURRENT_COMPANY, companyId(player) || (stage >= STAGE_STARTED ? COMPANY_OUTSIDER : 0));
+    // The company counts from joining it, not from running errands for it: Quest Helper takes any company here as joined
+    // and sent the player to the director after the secretary's first task.
+    const company = joined(player) || complete ? companyId(player) : 0;
+    sender.sendVarbit(VARBIT_CURRENT_COMPANY, company || (stage >= STAGE_STARTED ? COMPANY_OUTSIDER : 0));
     sender.sendVarbit(VARBIT_PIE_GIVEN, flag(player, PIE_ATTRIBUTE) ? 1 : 0);
     sender.sendVarbit(VARBIT_VERMUNDI_BOOK, flag(player, BOOK_GIVEN_ATTRIBUTE) ? 1 : 0);
     sender.sendVarbit(VARBIT_FIXED_AXE, !complete && flag(player, FIXED_AXE_ATTRIBUTE) ? 1 : 0);
@@ -822,7 +838,9 @@ module.exports = function registerGiantDwarfQuest(api) {
     if (npcId === VERMUNDI_NPC_ID) {
       if (stage < STAGE_ITEMS || stage >= STAGE_COMPLETE) return null;
       const clothes = clothesState(player);
-      if (clothes >= CLOTHES_DONE) return null;
+      // Lost clothes (dropped, destroyed, left behind): the OSRS Wiki says Vermundi makes them again for
+      // 200 coins. The machine stays lit, so her "started the engine" branch, the one with the payment, answers.
+      if (clothes >= CLOTHES_DONE) return lostClothes(player) ? VERMUNDI_BOOK_VARIANT : null;
       if (clothes >= CLOTHES_BOOK) return VERMUNDI_BOOK_VARIANT;
       if (clothes >= CLOTHES_TOLD) return VERMUNDI_RETURN_VARIANT;
       return VERMUNDI_FIRST_VARIANT;
@@ -841,6 +859,9 @@ module.exports = function registerGiantDwarfQuest(api) {
     }
     if (npcId === THURGO_NPC_ID) {
       if (stage < STAGE_ITEMS || stage >= STAGE_COMPLETE) return null;
+      // He has had his pie and waits for the iron bar: no second pie (Wiki transcript).
+      const unrepaired = hasItem(player, AXE_ITEM) || hasItem(player, AXE_SAPPHIRES_ITEM);
+      if (unrepaired && flag(player, PIE_ATTRIBUTE)) return THURGO_IRON_BAR_VARIANT;
       const repairable =
         hasItem(player, AXE_ITEM) || hasItem(player, AXE_SHARPENED_ITEM) || hasItem(player, AXE_SAPPHIRES_ITEM);
       if (repairable) return THURGO_AXE_VARIANT;
@@ -950,13 +971,13 @@ module.exports = function registerGiantDwarfQuest(api) {
       case "Cw1YG2":
         return lightingState.has(player) ? lightingState.get(player) === false : null;
       case "zBQbfw":
-        return machineState(player) < MACHINE_LOADED;
+        return machineState(player) < MACHINE_LOADED && clothesState(player) < CLOTHES_DONE;
       case "yrtfGJ":
         return hasItem(player, COAL_ITEM) && LOG_ITEMS.some((id) => hasItem(player, id));
       case "29VfFc":
-        return machineState(player) === MACHINE_LOADED;
+        return machineState(player) === MACHINE_LOADED && clothesState(player) < CLOTHES_DONE;
       case "C3OZ1G":
-        return machineState(player) >= MACHINE_LIT;
+        return machineState(player) >= MACHINE_LIT || clothesState(player) >= CLOTHES_DONE;
 
       // Boots fit for a king.
       case "oVsHBb":
@@ -1019,8 +1040,10 @@ module.exports = function registerGiantDwarfQuest(api) {
       case "lHXWsz":
         return hasModelBit(player, MODEL_AXE) || stageOf(player) >= STAGE_CONSORTIUM;
       case "xlM8LZ":
+      case "NUr5wo":
         return !hasItem(player, IRON_BAR_ITEM);
       case "stP52K":
+      case "__w9gF":
         return hasItem(player, IRON_BAR_ITEM);
       case "WfgzWH":
       case "UH-MbK":
@@ -1170,7 +1193,7 @@ module.exports = function registerGiantDwarfQuest(api) {
       const after = event.after;
       event.after = () => {
         after?.();
-        boatmanJourney(player, npcId);
+        if (maySetOff(player, placeOf(event))) boatmanJourney(player, npcId);
       };
       return;
     }
@@ -1183,6 +1206,12 @@ module.exports = function registerGiantDwarfQuest(api) {
       // with the book in hand, drop it and its end step so the hand-in plays.
       event.skip = true;
       if (event.step) event.step.steps = [];
+      return;
+    }
+    // The invitation is for a player the director would now accept, not for every delivery.
+    if (DIRECTOR_NPC_IDS.has(npcId) && text.startsWith("Have you ever considered joining") &&
+      (points(player, npcId) < JOIN_POINTS || joined(player))) {
+      event.skip = true;
       return;
     }
     applyLineEffects(player, npcId, text);
@@ -1204,7 +1233,9 @@ module.exports = function registerGiantDwarfQuest(api) {
     }
     if (npcId === THURGO_NPC_ID && text.startsWith("I did find something washed up on the beach.")) {
       if (lostRepairedAxe(player)) {
-        player.getInventory().adds(flag(player, FIXED_AXE_ATTRIBUTE) ? AXE_RESTORED_ITEM : AXE_SHARPENED_ITEM, 1);
+        // The OSRS Wiki's "The Giant Dwarf" page: Thurgo supplies another axe if lost, but the three sapphires
+        // have to be set again. Even after a full restoration it is the sharpened axe he gives back.
+        player.getInventory().adds(AXE_SHARPENED_ITEM, 1);
       }
       return;
     }
@@ -1241,13 +1272,11 @@ module.exports = function registerGiantDwarfQuest(api) {
       }
       out = out.split("[number]").join(String(task.amount));
       out = out.replace("[copper ore/tin ore/clay/iron ore/silver ore/coal/gold ore/mithril ore]", task.name);
-      out = out.replace("[bronze/iron/steel/silver/gold/mithril]", task.name);
+      out = out.replace("[bronze/iron/steel/silver/gold/mithril]", task.name.replace(/ bar$/, ""));
     }
     const company =
       companyForNpc(npcId) ?? (VELDABAN_NPC_IDS.has(npcId) ? COMPANY_BY_ID.get(companyId(player)) : null);
     if (company) out = out.split("[company name]").join(company.name);
-    // The Silver Cog's and Brown Engine's secretary pages name the White Chisel in two lines, and their own company next.
-    if (SECRETARY_NPC_IDS.has(npcId)) out = out.replace("White Chisel", company.name);
     const chosenId = meetingCompany.get(player) ?? companyId(player);
     if (chosenId && out.includes("[chosen company name]")) {
       out = out.replace("[chosen company name]", COMPANY_BY_ID.get(chosenId)?.name ?? "");
@@ -1339,13 +1368,13 @@ module.exports = function registerGiantDwarfQuest(api) {
     return index === -1 ? null : steps.slice(index + 1);
   }
 
-  function transcriptTailAfter(steps, stepId) {
+  function transcriptTailAfter(steps, stepId, { inclusive = false } = {}) {
     if (!Array.isArray(steps)) return null;
     for (let index = 0; index < steps.length; index++) {
       const step = steps[index];
-      if (step?.id === stepId) return steps.slice(index + 1);
+      if (step?.id === stepId) return steps.slice(inclusive ? index : index + 1);
       for (const branch of [step?.steps, ...(step?.options ?? []).map((option) => option.steps)]) {
-        const tail = transcriptTailAfter(branch, stepId);
+        const tail = transcriptTailAfter(branch, stepId, { inclusive });
         if (tail) return tail;
       }
     }
@@ -1594,6 +1623,7 @@ module.exports = function registerGiantDwarfQuest(api) {
     const { player, stepId } = event;
     switch (stepId) {
       case "RV7CMp":
+        if (!talkMaySetOff(event)) return;
         event.handled = true;
         if (!startBoatOpening(player)) event.end = true;
         return;
@@ -1605,6 +1635,7 @@ module.exports = function registerGiantDwarfQuest(api) {
         // Retain the existing optional Skip policy; it is not a universal retail-world claim.
         event.handled = true;
         if (stageOf(player) !== STAGE_STARTED) { event.end = true; return; }
+        if (!talkMaySetOff(event)) return;
         player.moveTo(BLACK_GUARD_HQ_TILE.clone());
         const remainder = veldabanOfferRemainder();
         if (remainder) event.steps = remainder;
@@ -1654,11 +1685,7 @@ module.exports = function registerGiantDwarfQuest(api) {
         return;
       case "TtgU-I":
         event.handled = true;
-        player.getInventory().deleteNumber(LEFT_BOOT_ITEM, 1);
-        player.getInventory().deleteNumber(RIGHT_BOOT_ITEM, 1);
-        if (!hasItem(player, EXQUISITE_BOOTS_ITEM)) player.getInventory().adds(EXQUISITE_BOOTS_ITEM, 1);
-        player.setAttribute(PAIR_ATTRIBUTE, true);
-        syncVarbits(player);
+        pairBoots(player);
         return;
       case "zNGGt4":
         event.handled = true;
@@ -1678,7 +1705,7 @@ module.exports = function registerGiantDwarfQuest(api) {
           skipReturnState.delete(player);
           return;
         }
-        player.moveTo(BLASIDAR_HOUSE_TILE);
+        if (talkMaySetOff(event)) player.moveTo(BLASIDAR_HOUSE_TILE);
         return;
       case "hd3pA-":
         event.handled = true;
@@ -1776,9 +1803,28 @@ module.exports = function registerGiantDwarfQuest(api) {
     return true;
   }
 
+  /**
+   * Thurgo with the iron bar: "Hand me the axe and I'll get to work." ends in a wiki {{tact|above}} whose target
+   * the dump lost (rr8NT0). It goes on as the first conversation does after that line, from the repair itself.
+   */
+  function thurgoRepairSteps() {
+    const variants = loadTranscripts(api)[PAGE]?.variants;
+    const repair = transcriptTailAfter(variants?.[THURGO_AXE_VARIANT], "zNGGt4", { inclusive: true });
+    const own = findOptionSteps(variants?.[THURGO_IRON_BAR_VARIANT], THURGO_REPAIR_OPTION);
+    if (!repair || !own) return null;
+    const join = (steps) => steps.map((step) => step.id === "rr8NT0" ? { ...step, steps: repair }
+      : Array.isArray(step.steps) ? { ...step, steps: join(step.steps) } : step);
+    return join(own);
+  }
+
   function handleChoice(event) {
     const { player, npcId, option } = event;
     if (anotherTaskOffer(event)) return;
+    if (npcId === THURGO_NPC_ID && option === THURGO_REPAIR_OPTION) {
+      const steps = thurgoRepairSteps();
+      if (steps) event.steps = steps;
+      return;
+    }
     if (SECRETARY_NPC_IDS.has(npcId) && SECRETARY_OWN_OPTIONS.has(option)) {
       event.steps = secretaryAnswer(npcId, option);
       return;
@@ -1892,11 +1938,12 @@ module.exports = function registerGiantDwarfQuest(api) {
     mq.setBlockMovement(true).reset();
     const hold = mq.getBlockMovementGeneration();
     const here = () => player.isRegistered?.() !== false;
+    const stillAboard = aboard(player);
     fade(player, true);
     TaskManager.submit(new CountdownTask(key, BOAT_RIDE_BUSY_TICKS, () => here() && sender.sendVarbit(BUSY_VARBIT, 1)));
     TaskManager.submit(new CountdownTask(key, BOAT_RIDE_MOVE_TICKS, () => {
       // A death or teleport that took its own hold ends the ride where the player is.
-      if (!here() || mq.getBlockMovementGeneration() !== hold) return;
+      if (!here() || mq.getBlockMovementGeneration() !== hold || !stillAboard()) return;
       player.sendMessage(message);
       player.moveTo(destination.clone());
     }));
@@ -1953,14 +2000,9 @@ module.exports = function registerGiantDwarfQuest(api) {
     return true;
   }
 
-  /**
-   * What a secretary answers to an option of her own page, which the quest page's menus leave without lines. Four
-   * pages lack the "random" mark on the three "Where am I?" answers, so the data has them as a menu.
-   */
+  /** What a secretary answers to an option of their own page, which the quest page's menus leave without lines. */
   function secretaryAnswer(npcId, option) {
-    const steps = findOptionSteps(loadTranscripts(api)[companyForNpc(npcId).secretaryName]?.steps, option);
-    return steps?.map((step) => step.type === "choice" && step.options?.every((entry) => /^Dialogue \d+$/.test(entry.text))
-      ? { ...step, type: "random" } : step);
+    return findOptionSteps(loadTranscripts(api)[companyForNpc(npcId).secretaryName]?.steps, option);
   }
 
   /**
@@ -2118,15 +2160,32 @@ module.exports = function registerGiantDwarfQuest(api) {
   }
 
   // ==========================================================================
-  // Ground items (the boots)
+  // Ground items (the boots, and a second set of clothes or a second axe)
   // ==========================================================================
 
   function handleGroundItemPickup(event) {
     const { player, groundItemId } = event;
+    // The OSRS Wiki's transcript of The Giant Dwarf has both refusals: the clothes (Exquisite clothes are not taken
+    // again while a set is carried) and the axe (any of the four, while one is carried).
+    if (groundItemId === CLOTHES_ITEM && hasItem(player, CLOTHES_ITEM)) {
+      event.handled = true;
+      startTranscript(api, player, VERMUNDI_NPC_ID, PAGE, CLOTHES_PICKUP_VARIANT);
+      return;
+    }
+    if (AXE_ITEM_IDS.has(groundItemId) && [...AXE_ITEM_IDS].some((id) => hasItem(player, id))) {
+      event.handled = true;
+      startTranscript(api, player, SANTIRI_NPC_ID, PAGE, AXE_PICKUP_VARIANT);
+      return;
+    }
     if (groundItemId !== LEFT_BOOT_ITEM && groundItemId !== RIGHT_BOOT_ITEM) return;
+    // The spell on the right boot is handleTelekineticGrab's.
+    if (groundItemId === RIGHT_BOOT_ITEM && event.source === "telegrab") return;
     // The cat guards only the boot on its table; one dropped elsewhere is an ordinary pickup.
     const at = event.location;
-    if (groundItemId === RIGHT_BOOT_ITEM && (at?.x !== RIGHT_BOOT_TILE.getX() || at?.y !== RIGHT_BOOT_TILE.getY())) return;
+    if (groundItemId === RIGHT_BOOT_ITEM && (at?.x !== RIGHT_BOOT_TILE.getX() || at?.y !== RIGHT_BOOT_TILE.getY())) {
+      joinBootsAfterPickup(player);
+      return;
+    }
     if (hasModelBit(player, MODEL_BOOTS) || hasItem(player, EXQUISITE_BOOTS_ITEM)) {
       event.handled = true;
       startTranscript(api, player, DROMUND_NPC_ID, PAGE, BOOTS_DONE_VARIANT);
@@ -2137,7 +2196,12 @@ module.exports = function registerGiantDwarfQuest(api) {
       startTranscript(api, player, DROMUND_NPC_ID, PAGE, BOOT_BEFORE_VARIANT);
       return;
     }
-    if (groundItemId === LEFT_BOOT_ITEM && hasItem(player, LEFT_BOOT_ITEM)) return;
+    if (groundItemId === LEFT_BOOT_ITEM && hasItem(player, LEFT_BOOT_ITEM)) {
+      event.handled = true;
+      startTranscript(api, player, DROMUND_NPC_ID, PAGE, SIMILAR_BOOT_VARIANT);
+      return;
+    }
+    if (event.casting) return;
     if (groundItemId === LEFT_BOOT_ITEM) {
       if (skillLevel(player, Skill.THIEVING) < BOOT_THIEVING_LEVEL) {
         event.handled = true;
@@ -2149,6 +2213,7 @@ module.exports = function registerGiantDwarfQuest(api) {
       if (watching) event.handled = true;
       startTranscript(api, player, DROMUND_NPC_ID, PAGE, LEFT_BOOT_VARIANT);
       watchState.delete(player);
+      if (!watching) joinBootsAfterPickup(player);
       return;
     }
     // The right boot never comes by hand: the cat guards it, only Telekinetic Grab through the window gets it.
@@ -2156,6 +2221,27 @@ module.exports = function registerGiantDwarfQuest(api) {
     bootCase.set(player, "inside");
     startTranscript(api, player, DROMUND_NPC_ID, PAGE, RIGHT_BOOT_VARIANT);
     bootCase.delete(player);
+  }
+
+  function pairBoots(player) {
+    player.getInventory().deleteNumber(LEFT_BOOT_ITEM, 1);
+    player.getInventory().deleteNumber(RIGHT_BOOT_ITEM, 1);
+    if (!hasItem(player, EXQUISITE_BOOTS_ITEM)) player.getInventory().adds(EXQUISITE_BOOTS_ITEM, 1);
+    player.setAttribute(PAIR_ATTRIBUTE, true);
+    syncVarbits(player);
+  }
+
+  /** "After obtaining both boots, they automatically turn into exquisite boots" (Wiki: Left boot). */
+  function joinBoots(player) {
+    if (!hasItem(player, LEFT_BOOT_ITEM) || !hasItem(player, RIGHT_BOOT_ITEM)) return;
+    pairBoots(player);
+    player.sendMessage("You now have the perfect pair of boots to bring to the sculptor's model!");
+  }
+
+  /** The pickup itself comes after this event, with its own sound and reach: the pair is made on the next tick. */
+  function joinBootsAfterPickup(player) {
+    const { TaskManager, CountdownTask } = api.core;
+    TaskManager.submit(new CountdownTask({}, 1, () => joinBoots(player)));
   }
 
   /** Return a boot the telekinetic grab should not have awarded. */
@@ -2189,7 +2275,7 @@ module.exports = function registerGiantDwarfQuest(api) {
     }
     // The core already added the boot; a second one would duplicate it.
     if (player.getInventory().getAmount(RIGHT_BOOT_ITEM) > 1) {
-      return reject(RIGHT_BOOT_VARIANT);
+      return reject(SIMILAR_BOOT_VARIANT);
     }
     const watching = Math.random() < 0.5;
     bootCase.set(player, watching ? "los" : "clear");
@@ -2198,6 +2284,7 @@ module.exports = function registerGiantDwarfQuest(api) {
     }
     startTranscript(api, player, DROMUND_NPC_ID, PAGE, RIGHT_BOOT_VARIANT);
     bootCase.delete(player);
+    joinBoots(player);
   }
 
   // ==========================================================================
@@ -2219,60 +2306,57 @@ module.exports = function registerGiantDwarfQuest(api) {
 
   function buildJournal(player, handle) {
     const stage = handle.getStage(player);
-    if (stage >= STAGE_COMPLETE) {
-      return [
-        "<str>The boat I rode to Keldagrim crashed into the statue of King Alvis.</str>",
-        "<str>I helped Blasidar the sculptor rebuild it, gathering boots, clothes</str>",
-        "<str>and the king's axe, and joined a consortium company so its director</str>",
-        "<str>could sit atop the new statue.</str>",
-        "",
-        "<col=ff0000>QUEST COMPLETE!</col>",
-      ];
-    }
-    if (stage >= STAGE_VELDABAN) {
-      return [
-        "<str>I promised the director of my company that I would speak for them</str>",
-        "<str>at the Consortium meeting.</str>",
-        "I should meet <col=800000>Commander Veldaban</col> west of the bank",
-        "and attend the meeting in the palace.",
-      ];
-    }
-    if (stage >= STAGE_CONSORTIUM) {
-      return [
-        "<str>Riki has the boots, clothes and axe, and Blasidar has built the</str>",
-        "<str>statue up to the neck.</str>",
-        "I need a company's <col=800000>director</col> to convince the Consortium",
-        "whose head the statue should receive.",
-      ];
-    }
+    if (stage >= STAGE_COMPLETE) return journal("complete");
+    if (stage >= STAGE_VELDABAN) return journal("veldaban");
+    if (stage >= STAGE_CONSORTIUM) return journal("consortium");
     if (stage >= STAGE_ITEMS) {
-      return [
-        "<str>Blasidar asked me to find a pair of boots, some clothes and a</str>",
-        "<str>battleaxe fit for King Alvis' statue.</str>",
-        "",
-        clothLine(player, "boots", hasItem(player, EXQUISITE_BOOTS_ITEM) || hasModelBit(player, MODEL_BOOTS)),
-        clothLine(player, "clothes", hasItem(player, CLOTHES_ITEM) || hasModelBit(player, MODEL_CLOTHES)),
-        clothLine(player, "battleaxe", hasItem(player, AXE_RESTORED_ITEM) || hasModelBit(player, MODEL_AXE)),
-      ];
+      return journal("items", { boots: bootsPart(player), clothes: clothesPart(player), axe: axePart(player) });
     }
-    if (stage >= STAGE_BLASIDAR) {
-      return ["I should speak to <col=800000>Blasidar the sculptor</col> in Keldagrim-East."];
-    }
-    if (stage >= STAGE_STARTED) {
-      return [
-        "<str>The boat I rode to Keldagrim crashed into the statue of King Alvis.</str>",
-        "I should speak to <col=800000>Commander Veldaban</col> in the Black",
-        "Guard headquarters about helping to rebuild it.",
-      ];
-    }
+    if (stage >= STAGE_BLASIDAR) return journal("blasidar");
+    if (stage >= STAGE_STARTED) return journal("started");
     return [
       "I can start this quest by talking to the",
       "<col=800000>Dwarven Boatman</col> by the River Kelda, east of Rellekka.",
     ];
   }
 
-  function clothLine(player, label, done) {
-    return done ? `<str>I have the ${label} for the sculptor.</str>` : `I still need the <col=800000>${label}</col>.`;
+  function bootsPart(player) {
+    if (hasModelBit(player, MODEL_BOOTS)) return "given";
+    if (hasItem(player, EXQUISITE_BOOTS_ITEM)) return "pair";
+    if (hasItem(player, LEFT_BOOT_ITEM) || hasItem(player, RIGHT_BOOT_ITEM)) return "one";
+    if (bootsState(player) >= BOOTS_DROMUND) return "dromund";
+    return bootsState(player) >= BOOTS_SARO ? "saro" : "none";
+  }
+
+  function clothesPart(player) {
+    if (hasModelBit(player, MODEL_CLOTHES)) return "given";
+    const state = clothesState(player);
+    if (hasItem(player, CLOTHES_ITEM)) return "made";
+    // Lost clothes: Vermundi makes them again, so the journal is back at "ask Vermundi for the clothes".
+    if (state >= CLOTHES_DONE) return "lit";
+    if (state >= CLOTHES_BOOK) {
+      return machineState(player) >= MACHINE_LIT ? "lit" : machineState(player) >= MACHINE_LOADED ? "loaded" : "book-given";
+    }
+    if (hasItem(player, BOOK_ITEM)) return "book";
+    if (flag(player, LIBRARIAN_ATTRIBUTE)) return "librarian";
+    return state >= CLOTHES_TOLD ? "vermundi" : "none";
+  }
+
+  function axePart(player) {
+    // What the player carries decides the lines: a lost axe is back at "find King Alvis' axe" (Santiri, or
+    // Thurgo for one that was repaired, hands it back), and the sapphires and the sharpened blade show only on
+    // an axe that has them.
+    const carried = hasAnyAxe(player);
+    return {
+      state: hasModelBit(player, MODEL_AXE) ? "given"
+        : hasItem(player, AXE_RESTORED_ITEM) ? "restored" : carried ? "started" : "none",
+      sapphires: hasItem(player, AXE_SAPPHIRES_ITEM),
+      sharpened: hasItem(player, AXE_SHARPENED_ITEM),
+      librarian: flag(player, AXE_LIBRARIAN_ATTRIBUTE),
+      reldo: flag(player, AXE_RELDO_ATTRIBUTE),
+      thurgo: flag(player, PIE_ATTRIBUTE),
+      knightsSword: questComplete(player, KNIGHTS_SWORD),
+    };
   }
 
   const REWARD_XP = [
@@ -2358,7 +2442,7 @@ module.exports = function registerGiantDwarfQuest(api) {
   api.onItemOnObject(handleItemOnObject, { noted: false });
   api.onItemOnItem(handleItemOnItem);
   api.onItemAction(handleItemAction);
-  api.onGroundItemPickup(handleGroundItemPickup);
+  api.onGroundItemPickup(handleGroundItemPickup, { atCast: true });
   api.onCustomEvent("magic:telekinetic-grab", handleTelekineticGrab);
   api.onObjectInteraction(handleObjectInteraction);
   api.onPlayerLogin(handleLogin);

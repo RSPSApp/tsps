@@ -7,6 +7,8 @@
  * poisoned weapon, 100% with the toxic blowpipe, trident of the swamp or toxic
  * staff. It spends 10 scales on entering combat and 10 more every 90 ticks.
  */
+const BankCharges = require("./BankCharges");
+
 const MAX_CHARGES = 11000;
 const COMBAT_CHARGE = 10;
 const COMBAT_CHARGE_TICKS = 90;
@@ -181,6 +183,11 @@ function processPlayer({ player }) {
   processUpkeep(player);
 }
 
+const BANK_CHARGES = {
+  group: 4333, attribute: "bank-charges:serpentine-helm", max: MAX_CHARGES, materials: [["ZULRAHS_SCALES", 1]],
+  read: charges, write: (item, count) => item.setMetaValue(CHARGES_META_KEY, count),
+};
+
 function attach(api) {
   core = api.core;
   const I = core.ItemIdentifiers;
@@ -199,8 +206,13 @@ function attach(api) {
     api.onItemOnItem("Zulrah's scales", `${name} (uncharged)`, chargeHelm, { noted: false });
   }
   api.onCombatHitResolved(onHitResolved);
+  BankCharges.register(api, BANK_CHARGES);
   api.onCustomEvent("serpentine-helm:protection", protectionQuery);
   api.onPlayerProcess(processPlayer);
+  // rsprox c3e72485 t5541. The tanzanite and magma helms' refusal isn't recorded, so they keep the general one.
+  api.onCustomEvent("equipment:requirement-refusal", (request) => {
+    if (families[0].includes(request.itemId)) request.line = "You need a Defence level of 75 to wear the serpentine helm.";
+  });
 }
 
 module.exports = {

@@ -578,7 +578,7 @@ test("a logout in the sandpit cutscene saves the player at the bell, the step to
   assert.equal(amount(f, ITEM.BUCKET_OF_SAND), 1);
 });
 
-test("Esc in the sandpit cutscene leaves it as the second box's continue does: back at the bell, the step to play again", async (t) => {
+test("Escape in the sandpit cutscene keeps its box, and the scene plays through", async (t) => {
   const f = at_stage(t, [2598, 3084], 130, [[ITEM.EARTH_RUNE, 5], [ITEM.BUCKET_OF_SAND, 1]]);
   tick(f);
   await send(f, ring());
@@ -591,13 +591,18 @@ test("Esc in the sandpit cutscene leaves it as the second box's continue does: b
   }
   assert.equal(f.p.getPacketSender().getChatboxGroupId(), 229, "the first statement box shows");
   await send(f, { type: "interface_close" });
-  for (let i = 0; i < 50; i++) tick(f);
-  assert.deepEqual(at(f), [2598, 3086, 0], "back beside the bell");
+  tick(f);
+  assert.equal(f.p.getPacketSender().getChatboxGroupId(), 229, "the box stays");
+  await send(f, { type: "dialogue_continue", widgetId: (229 << 16) | 2, childIndex: -1 });
+  for (let i = 0; i < 60 && stage(f) !== 140; i++) {
+    const group = f.p.getPacketSender().getChatboxGroupId();
+    if (group === 229) await send(f, { type: "dialogue_continue", widgetId: (229 << 16) | 2, childIndex: -1 });
+    tick(f);
+  }
+  for (let i = 0; i < 10; i++) tick(f);
+  assert.equal(stage(f), 140, "the scene goes on to its end");
   assert.equal(f.p.getMovementQueue().isMovementBlocked(), false, "free to move");
   assert.equal(f.p.getAttribute("hand-in-the-sand:scene-exit") ?? null, null, "no scene left to recover");
-  assert.equal(stage(f), 130, "the step to play again");
-  await play(f, ring());
-  assert.equal(stage(f), 140, "ringing again plays it through");
 });
 
 test("each ringer's Zavistic is theirs alone: another player neither sees him nor loses him", async (t) => {

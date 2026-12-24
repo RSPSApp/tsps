@@ -55,6 +55,7 @@ function setup(module) {
     getAppearance: () => ({ isMale: () => true }), sendMessage(text) { messages.push(text); }, performAnimation(value) { animations.push(value.id); }, performGraphic(value) { graphics.push(value.id); },
     getDialogueManager: () => ({ startDialogues(chain) { current = chain; }, getCurrent: () => current, reset() { current = null; }, isActive: () => Boolean(current) }),
   };
+  require("./side-tabs-stand-in.cjs")(player);
   const emit = (name, event) => { api.emitCustomEvent(name, { player, ...event }); };
   const action = (npcId, stepId) => { const e = { player, npcId, stepId }; api.emitCustomEvent('npc-dialogue:action', e); return e; };
   const line = (npcId, text, speaker) => { const e = { player, npcId, text, step: { speaker } }; api.emitCustomEvent('npc-dialogue:line', e); return e; };

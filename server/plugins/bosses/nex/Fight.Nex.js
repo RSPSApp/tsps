@@ -514,7 +514,7 @@ class Fight {
       if (this.form() === npcs.deflect && combatType === CombatType.MELEE && total > 0) {
         zero();
         if (player) {
-          Common.damage(player, Math.floor(total * zaros.deflectShare));
+          Common.damage(player, Math.floor(total * zaros.deflectShare), { own: true });
           player.sendMessage(fight.messages.deflect);
         }
         return;

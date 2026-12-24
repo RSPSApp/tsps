@@ -9,7 +9,7 @@
  */
 const CameraShake = require("../../interface/CameraShake.plugin");
 const ObstacleRunner = require("../../skills/agility/ObstacleRunner.Agility");
-const { standsIn } = require("../QuestScenes");
+const { standsIn, closeSideTabs, reopenSideTabs, holdSceneClicks } = require("../QuestScenes");
 
 module.exports = function registerBlackKnightsFortressQuest(api) {
   const { Location, Equipment, Animation, Graphic, CountdownTask, TaskManager, TemplatedInstanceArea, StatementDialogue, Item, WorldDefinition, World, GameObject, ObjectManager, ItemIdentifiers, NpcIdentifiers, ObjectIdentifiers } = api.core;
@@ -341,6 +341,8 @@ module.exports = function registerBlackKnightsFortressQuest(api) {
     if (!FORTRESS_GUARD_NPC_IDS.has(event.npcId)) return;
     const action = String(event.definition?.getActions?.()[event.clickType - 1] ?? "").toLowerCase();
     if (action !== "talk-to") return;
+    pluginApi.emitCustomEvent("black-knights-fortress:guard-talk", event); // King's Ransom gives them news
+    if (event.handled) return;
     if (playVariant(pluginApi, event.player, event.npcId, BKF_PAGE, guardVariant(event.player))) event.handled = true;
   }
 
@@ -482,6 +484,8 @@ module.exports = function registerBlackKnightsFortressQuest(api) {
     for (const id of [4606, 542, 12139, 18141]) player.getPacketSender().sendVarbit(id, active ? 1 : 0);
     player.getPacketSender().sendVarbit(6719, active ? 2 : 0);
     if (!active) player.getPacketSender().sendVarbit(12393, 0);
+    if (active) closeSideTabs(player);
+    else reopenSideTabs(player);
   }
 
   function fade(player, out) {
@@ -584,6 +588,11 @@ module.exports = function registerBlackKnightsFortressQuest(api) {
   }
 
   function handleLogout({ player }) { cleanup(player); }
+  /** Died before the copy opened: the scene doesn't fetch them from their respawn. In the copy, leaving it ends the scene. */
+  function handleDied({ player }) {
+    const state = scenes.get(player);
+    if (state && player.getPrivateArea() !== state.area) cleanup(player);
+  }
   function handleLogin({ player }) {
     if (!player.getAttribute(SCENE_ATTRIBUTE)) return;
     player.moveTo(new Location(3031, 3506, 1));
@@ -667,6 +676,10 @@ module.exports = function registerBlackKnightsFortressQuest(api) {
 
     if (objectId === SECRET_WALL_LOC_ID) {
       if (!action.includes("push")) return;
+      // King's Ransom has its own terms for who goes behind it.
+      const push = { player, handled: false };
+      pluginApi.emitCustomEvent("black-knights-fortress:push-wall", push);
+      if (push.handled) { event.handled = true; return; }
       player.sendMessage("You push against the wall. You find a secret passage.");
       crossDoor(player, event.object);
       event.handled = true;
@@ -781,6 +794,8 @@ module.exports = function registerBlackKnightsFortressQuest(api) {
   api.onCustomEvent("npc-dialogue:choice", handleBanquetChoice);
   api.onItemOnObject(handleItemOnHole);
   api.onPlayerLogout(handleLogout);
+  api.onCustomEvent("player:died", handleDied);
+  holdSceneClicks(api, (player) => scenes.has(player));
   api.onPlayerLogin(handleLogin);
   api.persistAttribute(SCENE_ATTRIBUTE, 0, { boundToPlace: true });
 };

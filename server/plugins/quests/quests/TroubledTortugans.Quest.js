@@ -4,7 +4,7 @@
  * The words come from the "Troubled Tortugans" transcript page (npc-dialogues.json). Message
  * boxes, object messages, timings, tiles, journal and varbits follow RSProx capture 235/3456,
  * a complete playthrough. The lair is in ../troubledtortugans/Cave, the Little Pearl in
- * ../troubledtortugans/Pearl.
+ * ../troubledtortugans/Pearl, Chet and his coral patches in ../troubledtortugans/Nurseries.
  *
  * Stages (varbit 18321 "tt", varp 4961 bits 0-5): 2 started, 4 first talk done, 6 bandages
  * used, 7 Floopa introduced, 8 she will board, 10 aboard, 12 docked, 13 Floopa sent to
@@ -44,10 +44,11 @@ module.exports = function registerTroubledTortugansQuest(api) {
     Skill,
     StatementDialogue,
   } = api.core;
-  const { registerQuest, questClosed, refreshQuestList, startTranscript, questStartMessage, openLongScroll } = require("../QuestRuntime");
+  const { registerQuest, questClosed, refreshQuestList, startTranscript, loadTranscripts, questStartMessage, openLongScroll } = require("../QuestRuntime");
   const { createQuestScenes } = require("../QuestScenes");
   const createTortugansLair = require("../troubledtortugans/Cave.TroubledTortugans");
   const createTortugansPearl = require("../troubledtortugans/Pearl.TroubledTortugans");
+  const createCoralNurseries = require("../troubledtortugans/Nurseries.TroubledTortugans");
   const { journalLines } = require("../troubledtortugans/Journal.TroubledTortugans");
 
   // NPCs (cache ids). Several are multinpcs: a click reports the transformed id, the entity
@@ -108,7 +109,7 @@ module.exports = function registerTroubledTortugansQuest(api) {
   const STROM_WALL_OBJECT_ID = 58425; // varbit 18329
   const QUEST_GRYPHON_NPC_IDS = new Set([15009, 15010]); // the lair's and the Little Pearl's
   const PALM_OBJECT_IDS = new Set([58415, 58416, 58417]); // island palms, Shake
-  const WEST_CAVE_OBJECT_ID = 57908; // the west gryphon caves, shut until the quest is done
+  const GRYPHON_CAVE_OBJECT_IDS = new Set([57908, 57915]); // the west and east gryphon caves, shut until the quest is done
   // The five finds in order (capture 3456): other plants and rockslides show nothing.
   const TRAIL = [
     { objectId: 58445, x: 3167, y: 2410 }, // the monument in town
@@ -786,10 +787,13 @@ module.exports = function registerTroubledTortugansQuest(api) {
     return true;
   }
 
-  /** The other gryphon caves are the quest's reward (Wiki: the ability to fight gryphons). */
-  function guardWestCaves(event) {
+  /**
+   * The other gryphon caves are the quest's reward (Wiki: the ability to fight gryphons). The line is
+   * the west cave's; no source has the east cave's, so it uses the same one.
+   */
+  function guardGryphonCaves(event) {
     const { player, objectId, option } = event;
-    if (event.handled || objectId !== WEST_CAVE_OBJECT_ID || option?.toLowerCase() !== "enter"
+    if (event.handled || !GRYPHON_CAVE_OBJECT_IDS.has(objectId) || option?.toLowerCase() !== "enter"
       || quest.isComplete(player)) return;
     event.handled = true;
     player.sendMessage("You approach the entry, but hear a loud screeching coming from within. You decide it's best not to enter.");
@@ -892,6 +896,7 @@ module.exports = function registerTroubledTortugansQuest(api) {
     }
     packet.sendVarbit(VARBIT_FREE_SHIELD, shieldState(player));
     packet.sendVarbit(VARBIT_FLOOPA_HOUSE, floopaHouseValue(player, completing));
+    Nurseries.sync(player);
   }
 
   /** One-time moves of older saves onto the captured ladder. */
@@ -1005,6 +1010,7 @@ module.exports = function registerTroubledTortugansQuest(api) {
     eastCaveVariant: V_EAST_CAVE,
   });
   const Pearl = createTortugansPearl({ api, Scenes, getQuest: () => quest });
+  const Nurseries = createCoralNurseries({ api, getQuest: () => quest, startTranscript, loadTranscripts });
 
   api.onNpcDialogueVariant(selectVariant);
   api.onNpcDialogueCondition(answerCondition);
@@ -1028,7 +1034,7 @@ module.exports = function registerTroubledTortugansQuest(api) {
   api.onObjectInteraction("Cave exit", { Exit: Lair.exit, "Quick-exit": Lair.exit });
   api.onObjectInteraction("Mooring point", { Escape: Pearl.escape, "Quick-escape": Pearl.escape });
   api.onBeforeObjectInteraction(Pearl.beforeMooring);
-  api.onBeforeObjectInteraction(guardWestCaves);
+  api.onBeforeObjectInteraction(guardGryphonCaves);
   api.onNpcDeath(handleNpcDeath);
   api.onCustomEvent("npc-drops:claim", claimQuestDrops);
   api.onCustomEvent("sailing:boarded", handleBoarded);

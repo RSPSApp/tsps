@@ -264,6 +264,15 @@ function neverKeepLootKey(event) {
   if (LootKeys.isLootKey(event.item)) event.keep = false;
 }
 
+/** For the Items Kept on Death screen: a PvM death removes the keys, a player's kill passes them on. */
+function answerNeverKept(query) {
+  if (!query.playerKill && LootKeys.isLootKey(query.item)) query.neverKept = true;
+}
+
+function answerLostToPvpKiller(query) {
+  if (LootKeys.isLootKey(query.item)) query.lost = true;
+}
+
 function queueDrop(event) {
   const state = pending(event.player);
   if (LootKeys.isLootKey(event.item)) {
@@ -383,6 +392,20 @@ function openSkullyPrompt(api, player) {
     "What are Loot Keys?", () => player.sendMessage("Loot Keys hold a defeated player's dropped items in one inventory slot. Open them at a Loot Chest."),
     "Never mind", () => {}
   );
+}
+
+function talkToSkully(api, { player }) {
+  openSkullyPrompt(api, player);
+  return true;
+}
+
+/** Skully's "Settings" (Wiki, Loot key): the same settings as his talk, for a player who has bought the enchantment. */
+const SKULLY_NOT_BOUGHT = { page: "Skully", variant: "standard-dialogue-using-settings-option-without-loot-keys-access" };
+
+function skullySettings(api, { player, npc, npcId }) {
+  if (lootKeysDisabled(player) || LootKeys.hasUnlockedLootKeys(player)) openSkullyPrompt(api, player);
+  else api.emitCustomEvent("npc-dialogue:start", { player, npc, npcId, variant: SKULLY_NOT_BOUGHT, exact: true, handled: false });
+  return true;
 }
 
 // Loot Chest
@@ -602,6 +625,8 @@ module.exports = {
     api.onPlayerDefeated((event) => { warnedAtKeyLimit.delete(event.victim); createLootKey(event); });
     // A key never takes a kept slot: the death drop hands it over, and a kept copy would come back to the victim too.
     api.onShouldKeepItemOnDeath(neverKeepLootKey);
+    api.onCustomEvent("items:never-kept-on-death", answerNeverKept);
+    api.onCustomEvent("items:lost-to-pvp-killer", answerLostToPvpKiller);
     api.onCanBankItem((event) => {
       if (LootKeys.isLootKey(event.item)) {
         event.player.sendMessage("Loot keys cannot be banked.");
@@ -609,7 +634,7 @@ module.exports = {
       }
     });
     api.onItemAction((event) => checkOrDestroy(api, event));
-    api.onNpcInteraction("Skully", { "Talk-to": ({ player }) => { openSkullyPrompt(api, player); return true; } });
+    api.onNpcInteraction("Skully", { "Talk-to": talkToSkully.bind(null, api), Settings: skullySettings.bind(null, api) });
     api.onRegionLoaded(installFeroxChest);
     api.onObjectInteraction(CHEST_NAME, { Loot: ({ player }) => openKeySelection(api, player) });
     api.onItemOnObject("Loot key", CHEST_NAME, useKeyOnChest);

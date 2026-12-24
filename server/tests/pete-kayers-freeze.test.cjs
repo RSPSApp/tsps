@@ -89,8 +89,8 @@ function healthy(f) {
 }
 const isFrozen = (npc) => npc.getTimers().has(core.TimerKey.FREEZE);
 const box = (f) => f.sender.getChatboxGroupId();
-/** A line of the data file as `listen` hears it. */
-const lines = (talk) => talk.map(([who, text]) => [D().getNpcId(who), text]);
+/** The lines of the data file that go in the chat box, as `listen` hears them. */
+const lines = (talk) => talk.filter(([, , where]) => where !== "overhead").map(([who, text]) => [D().getNpcId(who), text]);
 
 async function send(f, packet) {
   await f.c.dispatch([packet]);
@@ -385,6 +385,48 @@ test("loose, he comes round the tree to a player behind it, over open ground", a
   assert.equal(core.RegionManager.canProjectileAttackTarget(npc, f.p), true);
 });
 
+test("the last stage's partners each say a line over their heads as it is won, and stay long enough for it", async (t) => {
+  const f = actor(t);
+  const session = await reach(f, 3);
+  const partners = npcs(session);
+  const said = partners.map(() => []);
+  const done = () => f.sender.getVarbit(D().getVarbitId("pvptut_freeze_complete"));
+  for (let i = 0; i < 60 && done() === 0; i++) {
+    partners.forEach((npc, at) => { said[at].length = 0; npc.forceChat = (text) => said[at].push(text); });
+    freezeAll(f, session);
+    stand(f, session.area.at(BEHIND_TREE));
+    tick(f, session);
+  }
+  assert.equal(done(), 1);
+  assert.deepEqual(said.map((calls) => calls.at(-1)), ["No... You escaped us!", "We have failed."], "after anything else in that tick");
+  const hits = hitsOn(f);
+  for (let i = 0; i < freeze.staysTicks; i++) {
+    assert.equal(partners.every((npc) => session.npcs.has(npc)), true);
+    tick(f, session);
+  }
+  assert.deepEqual([...session.npcs], [session.pete], "then they go");
+  assert.deepEqual(hits, [], "and neither attacks on the way");
+  assert.deepEqual(await listen(f), lines(freeze.won));
+});
+
+test("the final challenge asked for again at once has its own two partners", async (t) => {
+  const f = actor(t);
+  const session = await reach(f, 3);
+  const done = () => f.sender.getVarbit(D().getVarbitId("pvptut_freeze_complete"));
+  for (let i = 0; i < 60 && done() === 0; i++) {
+    freezeAll(f, session);
+    stand(f, session.area.at(BEHIND_TREE));
+    tick(f, session);
+  }
+  const last = npcs(session);
+  await talkToPete(f, session);
+  await send(f, { type: "dialogue_continue", widgetId: (OPTIONS << 16) | 1, childIndex: 1 });
+  tick(f, session, freeze.staysTicks * 2);
+  assert.equal(session.npcs.size, 3);
+  assert.equal(npcs(session).length, 2);
+  assert.equal(npcs(session).some((npc) => last.includes(npc)), false);
+});
+
 test("stage 3 needs both frozen; it completes the challenge, and Pete offers it again or the way out", async (t) => {
   const f = actor(t);
   const session = await reach(f, 3);
@@ -419,12 +461,9 @@ test("stage 3 needs both frozen; it completes the challenge, and Pete offers it 
   assert.deepEqual(await listen(f), lines(freeze.stages[2].talk.slice(1)), "while it runs he repeats what it asks for");
   await win(f, session);
   await listen(f);
-  f.p.getSkillManager().getTotalLevel = () => 750;
   await talkAndPick(2);
   assert.equal(Session.sessionOf(f.p) === null, true);
-  const amount = (name) => f.inv.getAmount(D().getObjId(name));
-  assert.deepEqual([amount("blighted_sack_icebarrage"), amount("blighted_sack_entangle")], [100, 100]);
-  assert.equal(f.inv.getValidItems().length, 2);
+  assert.equal(f.inv.getValidItems().length, 0, "the supplies wait for Pete outside");
 });
 
 test("an answer that arrives after the player has left does nothing", async (t) => {

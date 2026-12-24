@@ -45,7 +45,7 @@ function fixture() {
     getPacketSender: () => sender, getLocation: () => position, getPrivateArea: () => null, isPlayer: () => true, getAsPlayer: () => player,
     getAttribute: key => attributes.get(key), setAttribute: (key, value) => attributes.set(key, value),
     sendMessage: message => sent.push(["message", message]), performAnimation: value => sent.push(["animation", value]),
-    setEnteredAmountAction() {}, getDialogueManager: () => ({ startDialogues: value => { chain = value; } }) };
+    setEnteredAmountAction() {}, getDialogueManager: () => ({ startDialogues: value => { chain = value; }, advance() {} }) };
   const api = { core, persistAttribute() {}, onItemAction: (name, handlers) => actions.set(name, { ...actions.get(name), ...handlers }),
     onBeforeNpcInteraction() {}, onItemOnNpc() {}, onBeforeObjectInteraction() {}, onObjectInteraction() {}, onCanUseItem() {}, onInterfaceActionButton() {},
     onCustomEvent: (name, fn) => { if (!events.has(name)) events.set(name, []); events.get(name).push(fn); },
@@ -298,7 +298,7 @@ function shownDuring(f, run) {
   f.player.getDialogueManager = () => ({ startDialogues: chain => {
     shown.push(...[...chain.getDialogues().values()].map(entry => entry.getText?.()).filter(Boolean));
     manager().startDialogues(chain);
-  } });
+  }, advance() {} });
   try { run(); } finally { f.player.getDialogueManager = manager; }
   return shown;
 }
@@ -374,7 +374,7 @@ test("Falo sings a song, keeps singing it, refuses the wrong object and takes th
   f.player.getDialogueManager = () => ({ startDialogues: chain => {
     shown = [...chain.getDialogues().values()].map(entry => entry.getText?.()).filter(Boolean);
     manager().startDialogues(chain);
-  } });
+  }, advance() {} });
   Falo.talk(npcEvent(f, step)); f.finish();
   f.player.getDialogueManager = manager;
   const song = Runtime.data(MASTER).songs.find(entry => entry.row === f.state().song);
@@ -412,18 +412,19 @@ function payloadFor(rule) {
   return Object.fromEntries(Object.entries(rule.match ?? {}).map(([field, spec]) => [field, value(spec)]));
 }
 
-test("a master clue is its own Sherlock task: done with the clue held, then he gives the next clue", () => {
+test("a master clue is its own Sherlock task: set by him, done with the clue held, then he gives the next clue (rsprox 1034, 1035)", () => {
   const f = fixture();
   const supported = ofKind("skillchallenge").filter(step => SKILL_CHALLENGES[step.key]);
   assert.ok(supported.length >= 10, `supported master tasks: ${supported.length}`);
   for (const step of supported) {
     f.items.fill(null); f.worn.fill(null); f.sent.length = 0;
     f.place(step);
-    f.actions.get("Clue scroll (master)").Read(f.event());
-    assert.ok(f.sent.some(([name, text]) => name === "sendString" && text === step.text), step.key);
-    played.length = 0;
-    Skills.talk(npcEvent(f, step)); f.finish();
-    assert.deepEqual(played, [{ npc: "If you find a scroll that requires my attention, bring it to me and I shall handle it." }], step.key);
+    const reads = () => { f.sent.length = 0; f.actions.get("Clue scroll (master)").Read(f.event()); return f.sent.find(([name]) => name === "sendString")[1]; };
+    const says = () => { played.length = 0; Skills.talk(npcEvent(f, step)); f.finish(); return played.map(line => line.npc); };
+    assert.equal(reads(), "Show this to Sherlock.", step.key);
+    assert.deepEqual(says(), ["Ah, just what I was looking for. I have a challenge for you. If you complete it, I'll give you something."], step.key);
+    assert.equal(reads(), step.text, step.key);
+    assert.deepEqual(says(), ["Come back to me when you've completed your challenge."], step.key);
     const rule = SKILL_CHALLENGES[step.key];
     for (const { slot, item, name } of rule.worn ? [].concat(rule.worn) : []) {
       const id = item ? I[[].concat(item)[0]] : [...C.getObjNames().keys()].find(x => (C.getItem(x)?.name ?? "").toLowerCase().includes(name.toLowerCase()));
@@ -438,11 +439,11 @@ test("a master clue is its own Sherlock task: done with the clue held, then he g
     if (rule.area) f.player.getLocation = () => new core.Location(rule.area.x[0], rule.area.y[0], rule.area.z ?? 0);
     Skills.performed(rule.event, f.player, payload);
     assert.equal(f.state().taskDone, true, step.key);
-    played.length = 0;
-    Skills.talk(npcEvent(f, step)); f.finish();
-    assert.deepEqual(played, [{ npc: "Fantastic! Here, have this." }], step.key);
+    assert.equal(reads(), `<str>${step.text}</str>`, step.key);
+    assert.deepEqual(says(), ["Fantastic! Here, have this."], step.key);
     assert.equal(f.state().completed, 2, step.key);
     assert.equal(f.state().taskDone, undefined, `${step.key} the next step starts undone`);
+    assert.equal(f.state().assigned, undefined, `${step.key} and unset`);
   }
 });
 
@@ -533,6 +534,13 @@ core.BonusManager.update = () => {};
 const jorral = () => steps().find(step => step.key === "cluehelper_cryptic_master_jorral");
 const threePart = () => steps().find(step => step.key === "cluehelper_skillchallenge_master_25");
 const part = key => steps().find(step => step.key === `cluehelper_cryptic_master_${key}`);
+// The Wiki's seven kinds of master step, as the cache's rows hold them.
+const KINDS = { anagram: step => step.family === "anagram", coordinate: step => step.family === "coordinate", emote: step => step.family === "emote",
+  sherlock: step => step.family === "skillchallenge" && step.target !== "none", falo: step => step.falo === true,
+  hotcold: step => step === jorral(), cryptic: step => step === threePart() };
+const kindOf = step => Object.keys(KINDS).find(kind => KINDS[kind](step));
+/** The first random value that rolls `step`'s kind: a kind's place is its first step's place in the catalogue. */
+const kindRoll = step => ([...new Set(rollable().map(kindOf))].indexOf(kindOf(step)) + 0.5) / Object.keys(KINDS).length;
 const deviceId = () => C.getObjId("master_device");
 const feel = f => HotCold.feel({ player: f.player, itemId: deviceId(), slot: f.items.findIndex(item => item?.getId() === deviceId()) });
 const messages = f => f.sent.filter(([name]) => name === "message").map(([, text]) => text);
@@ -554,33 +562,40 @@ test("Jorral needs Making History, hands over the device once, and aims the clue
   f.place(jorral());
   assert.equal(f.talk(jorral().npcIds[0]).handled, false, "the generic NPC step leaves Jorral to hot/cold");
   assert.equal(f.state().completed, 1);
-  const shown = shownDuring(f, () => { HotCold.talk(npcEvent(f, jorral())); f.finish(); });
+  const answerYes = g => { g.api.sendMultiChatboxPrompt = (player, title, yes, onYes) => { assert.equal(yes, "Yes, I do."); onYes(); }; };
+  const talkThrough = g => { HotCold.talk(npcEvent(g, jorral())); for (let i = 0; i < 4; i++) g.finish(); };
+  answerYes(f);
+  const shown = shownDuring(f, () => talkThrough(f));
   assert.ok(shown.includes("Ah! Remember that enchanted key you had to use previously?"));
   assert.ok(shown.includes("Jorral hands you the strange device."));
   assert.equal(f.items.filter(item => item?.getId() === deviceId()).length, 1);
   const target = Runtime.data(MASTER).byRow.get(f.state().hotcold);
   assert.equal(target.family, "hotcold");
-  played.length = 0;
-  HotCold.talk(npcEvent(f, jorral())); f.finish();
-  assert.ok(played.some(line => /That strange device will guide you/.test(line.npc ?? "")));
+  assert.ok(shownDuring(f, () => talkThrough(f)).some(line => /^That strange device will guide you/.test(line)));
   assert.equal(f.items.filter(item => item?.getId() === deviceId()).length, 1, "no second device");
   assert.equal(f.state().hotcold, target.row, "the target stays");
   const full = masterFixture();
   full.place(jorral());
   for (let slot = 1; slot < 28; slot++) full.items[slot] = new core.Item(I.BRONZE_DAGGER, 1);
-  played.length = 0;
-  HotCold.talk(npcEvent(full, jorral())); full.finish();
-  assert.deepEqual(played, [{ npc: "You should make some room for it before I can give you it." }]);
+  answerYes(full);
+  const refused = shownDuring(full, () => talkThrough(full));
+  assert.equal(refused.at(-1), "You should make some room for it before I can give you it.");
+  assert.ok(refused.includes("You show Jorral your clue scroll."), "after the whole talk (rsprox 1034 ticks 2640-2655)");
+  assert.ok(!full.items.some(item => item?.getId() === deviceId()));
 });
 
-test("feeling the device tells the temperature against last time and hurts; without a target it is inactive", () => {
+test("feeling the device tells the temperature against last time and hurts; without a hot/cold clue it is inactive", () => {
   const f = masterFixture();
   f.items[1] = new core.Item(deviceId(), 1);
-  feel(f);
-  assert.deepEqual(messages(f), ["This device won't function yet."]);
-  f.sent.length = 0;
+  assert.deepEqual(shownDuring(f, () => feel(f)), ["The strange device is inactive."], "no master clue (rsprox 1042 tick 31)");
+  f.place(ofKind("emote")[0]);
+  assert.deepEqual(shownDuring(f, () => feel(f)), ["The strange device is inactive."], "a master clue on another step");
+  assert.equal(f.hits.length, 0);
   f.place(jorral());
-  assert.deepEqual(shownDuring(f, () => feel(f)), ["The strange device is inactive."]);
+  feel(f);
+  assert.match(messages(f)[0], /^The device is [a-z ]+\.$/, "no talk to Jorral needed (rsprox 3929 tick 783)");
+  assert.equal(Runtime.data(MASTER).byRow.get(f.state().hotcold).family, "hotcold");
+  f.hits.length = 0;
   f.items[0].setMetaValue(Runtime.metaKey(MASTER), { ...f.state(), hotcold: Runtime.data(MASTER).hotcold[0].row, previous: null });
   const target = Runtime.data(MASTER).hotcold[0].location;
   f.sent.length = 0;
@@ -714,10 +729,10 @@ test("Viggora's part is drawn and handed over only with Curse of the Empty Lord 
   /** Whether 300 three-part steps drawn for the player ever hold Viggora's part. */
   const draws = ready => {
     progress.ready = ready;
-    const rows = Runtime.data(MASTER).rollable;
+    const threePartRoll = kindRoll(threePart());
     for (let i = 0; i < 300; i++) {
       let seed = i * 7919 + 3, first = true;
-      const random = () => first ? (first = false, (rows.indexOf(threePart()) + 0.5) / rows.length) : (seed = (seed * 16807) % 2147483647) / 2147483647;
+      const random = () => first ? (first = false, threePartRoll) : (seed = (seed * 16807) % 2147483647) / 2147483647;
       f.place(jorral(), { completed: 1, length: 7 });
       const state = Runtime.nextItem({ tier: MASTER, state: f.state() }, random, f.player).item.getMetaValue(Runtime.metaKey(MASTER));
       assert.equal(state.row, threePart().row);
@@ -885,15 +900,76 @@ test("a three-part step draws three different parts this server can finish", () 
     f.place(jorral(), { completed: 1, length: 7 });
     let seed = i * 7919 + 1;
     const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-    const next = Runtime.nextItem({ tier: MASTER, state: f.state() }, () => {
-      const rows = Runtime.data(MASTER).rollable;
-      return (rows.indexOf(threePart()) + 0.5) / rows.length;
-    });
+    const next = Runtime.nextItem({ tier: MASTER, state: f.state() }, () => kindRoll(threePart()));
     const state = next.item.getMetaValue(Runtime.metaKey(MASTER));
     assert.equal(state.row, threePart().row);
     assert.equal(new Set(state.parts).size, 3);
     assert.ok(state.parts.every(row => Runtime.data(MASTER).parts.some(step => step.row === row)));
     assert.ok(state.parts.every(row => !Object.keys(MASTER_PARTS.unrolled).includes(Runtime.data(MASTER).byRow.get(row).key)));
+  }
+});
+
+test("a master step's kind is rolled first, all seven alike, and then one of that kind's steps", () => {
+  const f = masterFixture();
+  const random = Math.random;
+  /** Every step `roll` gives over an even grid: seven kind values, and `within` values for the step. */
+  const sweep = (roll, within) => {
+    const given = new Map();
+    for (let kind = 0; kind < 7; kind++) for (let i = 0; i < within; i++) {
+      const values = [(kind + 0.5) / 7, (i + 0.5) / within];
+      Math.random = () => values.shift() ?? random();
+      try {
+        const step = Runtime.data(MASTER).byRow.get(roll());
+        given.set(step, (given.get(step) ?? 0) + 1);
+      } finally { Math.random = random; }
+    }
+    return given;
+  };
+  const kinds = given => [...given].reduce((sum, [step, times]) => ({ ...sum, [kindOf(step)]: (sum[kindOf(step)] ?? 0) + times }), {});
+  const alike = times => ({ anagram: times, coordinate: times, emote: times, sherlock: times, falo: times, hotcold: times, cryptic: times });
+
+  const fresh = () => { // a new clue, read
+    f.items.fill(null);
+    f.items[0] = new core.Item(I.CLUE_SCROLL_MASTER_, 1);
+    f.actions.get("Clue scroll (master)").Read(f.event());
+    return f.state().row;
+  };
+  const next = () => { // a step solved
+    f.items.fill(null);
+    f.place(ofKind("emote")[0]);
+    assert.equal(Runtime.advance(f.player, { state: f.state() }), true);
+    return f.state().row;
+  };
+  for (const roll of [fresh, next]) assert.deepEqual(kinds(sweep(roll, 100)), alike(100), roll.name);
+  // 72800 is a multiple of 16, 28, 25 and 26, so the steps of each kind come up exactly as often as each other.
+  const given = sweep(() => Runtime.nextItem({ tier: MASTER, state: { completed: 1, length: 7 } }, Math.random, f.player).item.getMetaValue(Runtime.metaKey(MASTER)).row, 72800);
+  assert.equal(given.size, rollable().length, "every step can still come up");
+  for (const [step, times] of given) assert.equal(times, 72800 / rollable().filter(KINDS[kindOf(step)]).length, step.key);
+});
+
+test("a kind with no step the player may be given takes no share", () => {
+  const f = masterFixture();
+  // Leagues II gave no Falo or Sherlock steps (league-clue-areas.json excludedKinds).
+  f.api.onCustomEvent("league:profile", query => { query.league = 2; });
+  const kinds = new Map();
+  for (let i = 0; i < 500; i++) {
+    const values = [(i + 0.5) / 500];
+    const row = Runtime.nextItem({ tier: MASTER, state: { completed: 1, length: 7 } }, () => values.shift() ?? 0, f.player).item.getMetaValue(Runtime.metaKey(MASTER)).row;
+    const kind = kindOf(Runtime.data(MASTER).byRow.get(row));
+    kinds.set(kind, (kinds.get(kind) ?? 0) + 1);
+  }
+  assert.deepEqual(Object.fromEntries(kinds), { anagram: 100, coordinate: 100, emote: 100, hotcold: 100, cryptic: 100 });
+});
+
+test("the other tiers still roll all their steps alike", () => {
+  const f = masterFixture();
+  for (const name of ["easy", "medium", "hard", "elite"]) {
+    const tier = byName.get(name), all = Runtime.data(tier).rollable;
+    const rows = all.map((_, i) => {
+      const values = [(i + 0.5) / all.length];
+      return Runtime.nextItem({ tier, state: { completed: 1, length: 9 } }, () => values.shift() ?? 0, f.player).item.getMetaValue(Runtime.metaKey(tier)).row;
+    });
+    assert.deepEqual(rows, all.map(step => step.row), name);
   }
 });
 
@@ -948,7 +1024,7 @@ test("Watson takes one clue of each lower tier, says which he still needs, then 
   const blocked = masterFixture();
   blocked.api.onCustomEvent("treasure-trails:can-receive", request => { if (request.tier === "master") request.allowed = false; });
   for (const tier of Watson.LOWER_TIERS) blocked.attributes.set(`treasure-trails:watson-${tier}`, true);
-  assert.equal(Watson.settle(blocked.player, watsonId), false, "no room for another master clue");
+  assert.equal(Watson.settle(blocked.player, watson, watsonId), false, "no room for another master clue");
   const master = masterFixture();
   master.place(ofKind("emote")[0]);
   played.length = 0;
@@ -971,7 +1047,7 @@ test("a league player's master hot/cold target is in an unlocked area (Wiki: Tra
     f.api.onCustomEvent("league:areas", query => { query.unlocked = [1]; });
     f.place(jorral());
     assert.equal(f.talk(jorral().npcIds[0]).handled, false, "the generic NPC step leaves Jorral to hot/cold");
-    HotCold.talk(npcEvent(f, jorral())); f.finish(); // the device
+    f.items[1] = new core.Item(deviceId(), 1);
     HotCold.talk(npcEvent(f, jorral())); f.finish(); // the aim
     const target = Runtime.data(MASTER).byRow.get(f.state().hotcold);
     assert.ok(target.location.x < 3200, `target ${target.key} is in a locked area`);

@@ -156,7 +156,7 @@ Built:
 - Interests (691): the list toggles on the server, Save stores setting 7 (rsprox 3886 has 65535), Settings
   and the board show them, and the board's filters mark wanted, unwanted or neither through varps 807 and 808.
 - Outfit (694): `script4432` answers with the edited value, stored in setting 11, which the Settings
-  button draws. Cloaks and vexilla take its colour: the Clerk hands out that variant, and a new motif or a login swaps what a member carries and wears. No capture shows the motif's icons on the items, so they don't appear.
+  button draws. Cloaks and vexilla take its colour: the Clerk hands out that variant, and a new motif or a login swaps what a member carries and wears. The two motif icons are enum 3821 textures, sent as appearance retextures on the shown cloak and vexillum and drawn on the local inventory icons. Joining, leaving, being kicked or disbanding resends that appearance. A worn vexillum uses the two-handed `dh_vex_*` gait (ready 9018, walk 9017, run 9019, stand turn 9018, walk back 9017, walk left 9021, walk right 9020). Wiki equipped images show that front hold. Kourend protesters use the same idle, walk, back, left and right seqs; they do not run, so player run 9019 is the cache seq. Public RSProx has no worn-vexillum player capture. Attack and block stay the BANNER seqs 1428 and 1429.
 - Events (703, 704): list, Edit mode, create, save, delete, rank to view, up to 10 and 30 days. The
   form's values are ours to choose: the cache's dropdown components have no script here that fills
   them, so lists are chatbox options, and date, world and duration are prompts.
@@ -195,8 +195,14 @@ Wiki's:
 - Piano: 698 and script 4321. Entertain sends each clicked note, from enum 3799, to the hall; Play-quietly
   doesn't; Background-music unlocks Rhapsody. **Keyboard keys play only for the player**: they stay in the
   client's script and send nothing.
-- Staff: Banker, Hannibal, Raqueel, Gem and Gardener Jay Jr. **Ours:** where they stand; the Wiki gives only
-  rooms. Stools and benches sit, the dummy hits with no XP, bookcases are searched. **Ours:** those lines.
+- Staff: Banker, Hannibal, Raqueel, Gem and Gardener Jay Jr., where the Wiki's maps mark them; the last three walk
+  as far as the marked squares reach. **Ours:** the banker's tile. Raqueel and Gem are 10738 and 10747, which take the
+  hall's colour from varbit 926 and have the standing and walking animations; the coloured forms have none. Nothing
+  sets 926 yet, so both are blue, as the hall's banners are.
+- Stools (41644) and benches (41646) are sat on as a player-owned house's seats (`House.Construction.js`), with their
+  own poses (9024, 9022) and seatless locs (41733, 41732), until the player moves. **Ours:** they are sat on from the
+  tile behind, the side the cache makes a bench be approached from.
+- The dummy hits with no XP, bookcases are searched. **Ours:** those lines.
 
 Broadcasts: `boss:personal-best` (18 fights, not ToA, Tempoross or the Sepulchre), post-99 XP from
 `onExperienceGained`, `diary:tier-complete`, `ironman:hardcore-death`, `loot-keys:opened`, and combat and total

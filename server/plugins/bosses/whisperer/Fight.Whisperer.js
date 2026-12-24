@@ -122,8 +122,14 @@ class Fight {
     else if (!this.awakened)
       this.changeSanity(1);
   }
+  /** Whether the player stands in the fight's cathedral, in the realm it is in now. */
+  playerInRealm() {
+    const { arena: [minX, maxX, ...rest], realmOffset } = Common.data.site, offset = this.shadow ? realmOffset : 0;
+    return Common.inBounds([minX - offset, maxX - offset, ...rest], this.player.getLocation());
+  }
   setShadow(shadow) {
-    if (this.shadow === shadow)
+    // A player already moved elsewhere stays there; the session ends as they are processed.
+    if (this.shadow === shadow || !this.playerInRealm())
       return;
     const offset = Common.data.site.realmOffset * (shadow ? -1 : 1);
     const move = (entity, inView = false) => {
@@ -533,7 +539,7 @@ function modifyHit({ npc, hit }) {
 }
 function dropContext({ player, npc, context }) {
   const fight = fightOf(npc);
-  if (context && fight && fight.over && !fight.stopped && !fight.session.ended && fight.session.fight === fight && npc === fight.boss && player === fight.player)
+  if (context && fight && fight.over && npc === fight.boss && player === fight.player)
     context.perfectKill = fight.perfectKill;
 }
 function bindingCounter(event) {
@@ -556,10 +562,23 @@ function onDeathAnimation({ npc }) {
     return;
   Common.later(npc.getCurrentDefinition().getDeathTicks() - Common.data.killFade.beforeCount, () => fight.fadeOutOfShadow());
 }
-/** She falls in the Shadow Realm, but her loot lies on the same tile of the cathedral, where the player goes. */
+/**
+ * She falls in the Shadow Realm, but her loot lies on the same tile of the cathedral, where the player goes. A player
+ * who has left by the kill count finds it in the open cathedral during the quest, and outside the doorway after it,
+ * which leads into a new copy.
+ */
 function lootLocation(event) {
-  if (fightOf(event.npc)?.boss === event.npc)
-    event.location = materialTwin(event.location);
+  const fight = fightOf(event.npc);
+  if (fight?.boss !== event.npc)
+    return;
+  event.location = materialTwin(event.location);
+  const outside = fight.session.quest ? event.location : Common.location(Common.data.site.outside);
+  if (!fight.session.ended) {
+    event.exit = outside;
+    return;
+  }
+  event.location = outside;
+  event.area = null;
 }
 function materialTwin(at) {
   const { arena, realmOffset } = Common.data.site;
@@ -573,7 +592,8 @@ function onDeath({ npc }) {
     Specials.soulDied(fight, npc);
     return;
   }
-  if (!fight.over || fight.stopped || fight.session.ended || fight.wonAlready)
+  // Beaten is beaten: a player who has left since her last hitpoint still has the kill, with its loot.
+  if (!fight.over || fight.wonAlready)
     return;
   fight.wonAlready = true;
   // Still there only in the quest's kill, whose fade comes with the kill count (1703, 16251).
@@ -626,12 +646,15 @@ function wonQuest(fight) {
 }
 /**
  * The quest's player stays standing in the cathedral, so what lies in her arena (the loot) outlasts the fight's
- * instance. Outside it lie the instance's copies of the quest's own keys and schematics, which end with it.
+ * instance. Outside it lie the instance's copies of the quest's own keys and schematics, which end with it. So does the
+ * loot of a player whose death began in there (docs/npc-drops.md).
  */
 function keepFloor(player, area) {
   const { ItemOnGroundManager } = Common.core;
+  const query = { player, area, died: false };
+  Common.api.emitCustomEvent('npc-drops:died-with', query);
   for (const item of ItemOnGroundManager.ownedBy(player.getUsername()))
-    if (item.getPrivateArea() === area && Common.inBounds(Common.data.site.arena, item.getPosition()))
+    if (item.getPrivateArea() === area && !(query.died && item.loot) && Common.inBounds(Common.data.site.arena, item.getPosition()))
       ItemOnGroundManager.relocate(item, item.getPosition(), null);
 }
 /** Its own kill count and Combat Achievement; the normal count and records stay put. */
@@ -645,6 +668,8 @@ function wonAwakened(fight) {
   leaveArenaOpen(fight);
 }
 function leaveArenaOpen(fight) {
+  if (fight.session.ended)
+    return;
   fight.entrance(Common.data.objects.exit, 0);
   // Wiki: 30 ticks. Recorded kills (3281, 3299) show the Odd Figure again after 15; the Wiki wins.
   Common.later(Common.data.respawnTicks, () => {

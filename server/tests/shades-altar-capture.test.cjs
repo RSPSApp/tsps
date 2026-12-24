@@ -58,6 +58,7 @@ const reaches = (f, from) => f.reached.filter((a) => a.tick >= from).map((a) => 
 async function ready(t, f) {
   if (altar()[0] === O.FLAMING_FIRE_ALTAR) for (let i = 0; i < 100 && altar()[0] === O.FLAMING_FIRE_ALTAR; i++) h.tick(f);
   if (altar()[0] === O.BROKEN_FIRE_ALTAR) await restore(t, f);
+  h.ticks(f, 4); // aside, the building ends; 4 ticks keep the status's beat for the last test
   f.player.setLocation(new core.Location(...INSIDE, 0));
   h.ticks(f, 2);
   assert.deepEqual(altar(), [O.FIRE_ALTAR]);
@@ -198,7 +199,7 @@ test("the attempt ends with the one who made it: a step, a teleport, death, a lo
     assert.equal(gained(f), 0, leave);
     assert.equal(reaches(f, at).filter(([tick, id]) => tick === 0 && id === 832).length, 1, leave);
     if (leave === "teleport begun") f.player.setTeleporting(false);
-    if (leave === "death") assert.deepEqual(reaches(f, at).slice(0, 2).map(([tick, id]) => [tick, id]), [[0, 832], [1, 836]], "the death animation is left alone");
+    if (leave === "death") assert.deepEqual(reaches(f, at).slice(0, 2).map(([tick, id]) => [tick, id]), [[0, 832], [3, 836]], "the death animation is left alone");
   }
 });
 

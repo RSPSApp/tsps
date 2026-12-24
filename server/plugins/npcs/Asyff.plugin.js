@@ -5,14 +5,15 @@
  * The right-click "Fur Clothing" option and the transcript's "Custom Fur Clothing" action
  * open the made-to-order trade. Each row of the wiki table is one recipe in
  * data/asyff-custom-fur.json: the furs and the coin fee go in, one piece comes out. Sets
- * with several pieces (Larupia, Graahk, Kyatt, the camo sets) open a second menu. Asyff and
- * Pellem run this service; Pellem's Hunter Guild level requirement is checked here.
+ * with several pieces (Larupia, Graahk, Kyatt, the camo sets) open a second menu. Asyff,
+ * Pellem and Nia (Prifddinas' Seamstress) run this service; Pellem's Hunter Guild level requirement is checked here.
  * A spottier cape emits the success event the Varrock diary listens for.
  */
 const DATA = require("./data/asyff-custom-fur.json");
 
 const ASYFF_NPC_ID = 2887;
 const PELLEM_NPC_ID = 13130;
+const NIA_NPC_ID = 9165;
 const CUSTOM_FUR_TARGET = "Custom Fur Clothing";
 const SPOTTIER_CAPE_TRADED_EVENT = "asyff:spottier-cape-traded";
 const RECIPES = DATA.recipes;
@@ -40,7 +41,8 @@ function tradeRecipe(api, player, recipe, crafter = "Asyff") {
   inventory.deleteNumber(coins, recipe.fee);
   inventory.adds(recipe.output.id, 1);
   player.sendMessage(`${crafter} makes you a ${recipe.output.label.toLowerCase()}.`);
-  if (recipe.output.id === SPOTTIER_CAPE) {
+  // Varrock Diary: "Trade furs with the Fancy Dress Seller for a spottier cape". Pellem's and Nia's capes don't count.
+  if (recipe.output.id === SPOTTIER_CAPE && crafter === "Asyff") {
     api.emitCustomEvent(SPOTTIER_CAPE_TRADED_EVENT, { player, capeId: SPOTTIER_CAPE });
   }
   return true;
@@ -69,6 +71,11 @@ function onPellemFurClothing(api, event) {
     return true;
   }
   openSetMenu(api, player, 0, "Pellem");
+  return true;
+}
+
+function onNiaFurClothing(api, { player }) {
+  openSetMenu(api, player, 0, "Nia");
   return true;
 }
 
@@ -118,23 +125,24 @@ function onDialogueAction(api, event) {
   const { player } = event ?? {};
   if (!player || event.handled) return;
   if (event.action === "open_interface" && event.target === CUSTOM_FUR_TARGET
-    && (event.npcId === ASYFF_NPC_ID || event.npcId === PELLEM_NPC_ID)) {
+    && [ASYFF_NPC_ID, PELLEM_NPC_ID, NIA_NPC_ID].includes(event.npcId)) {
     event.handled = true;
     if (event.npcId === PELLEM_NPC_ID && player.getSkillManager().getMaxLevel(api.core.Skill.HUNTER) < 46) {
       player.sendMessage("You need 46 Hunter to access Hunter Guild amenities.");
       return;
     }
-    openSetMenu(api, player, 0, event.npcId === PELLEM_NPC_ID ? "Pellem" : "Asyff");
+    openSetMenu(api, player, 0, { [PELLEM_NPC_ID]: "Pellem", [NIA_NPC_ID]: "Nia" }[event.npcId] ?? "Asyff");
   }
 }
 
 module.exports = {
   name: "Asyff",
-  description: "Adds Asyff and Pellem's Custom Fur Clothing: the Wiki's kebbit, camo, Larupia, Graahk and Kyatt sets, gloves and capes for their fur and coin fees.",
+  description: "Adds Asyff, Pellem and Nia's Custom Fur Clothing: the Wiki's kebbit, camo, Larupia, Graahk and Kyatt sets, gloves and capes for their fur and coin fees.",
   members: true,
   register(api) {
     api.onNpcInteraction("Asyff", { "Fur Clothing": onAsyffFurClothing.bind(null, api) });
     api.onNpcInteraction("Pellem", { "Fur-clothing": onPellemFurClothing.bind(null, api) });
+    api.onNpcInteraction("Nia", { "Fur Clothing": onNiaFurClothing.bind(null, api) });
     api.onCustomEvent("npc-dialogue:action", onDialogueAction.bind(null, api));
   },
   _test: {

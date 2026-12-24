@@ -39,9 +39,33 @@ test('the chest follows the Wiki: unique and pet chances, and the unique weights
   // 1% per 10,500 - 20 x RL points, RL scaled at 310 (a third) and 430 (a sixth).
   assert.equal(Rewards.uniqueChancePercent(20000, 300).toFixed(2), (20000 / 4500).toFixed(2));
   assert.equal(Rewards.uniqueChancePercent(20000, 430).toFixed(4), (20000 / (10500 - 20 * 350)).toFixed(4));
-  assert.equal(Rewards.uniqueChancePercent(90000, 600), Rewards.uniqueChancePercent(64000, 600), 'points capped at 64,000');
+  // The points are the party's: 64,000 is one raider's limit, so only the 55% stops three from having more.
+  assert.equal(Rewards.uniqueChancePercent(90000, 300), 20, 'three raiders on 30,000 each');
+  assert.equal(Rewards.uniqueChancePercent(177000, 300).toFixed(2), '39.33', 'three on the most each can have');
+  assert.equal(Rewards.uniqueChancePercent(177000, 600), 55, 'at most 55%');
   // 1% per 350,000 - 700 x RL points, RL scaled at 400 and 550.
   assert.equal(Rewards.petChancePercent(35000, 0).toFixed(2), '0.10', '35,000 points at raid level 0');
+  assert.equal(Rewards.petChancePercent(177000, 0).toFixed(3), '0.506', 'the party’s points, as for a unique');
+});
+
+test('each raider’s points raise the party’s chance of a unique and the pet, past what one raider can have', (t) => {
+  toaApi();
+  const Rewards = require('../plugins/minigames/toa/Loot.TombsOfAmascut');
+  const roll = (size, value) => {
+    const players = Array.from({ length: size }, (_, i) => playerStub(`sharer${size}${i}`));
+    t.mock.method(Math, 'random', () => value);
+    const result = Rewards.rollRaidLoot({
+      players, raidLevel: 300, totalDeaths: 0, lootPoints: () => 59000, pathLevels: [0, 0, 0, 0], settings: { isActive: () => false },
+    });
+    Math.random.mock.restore();
+    return result;
+  };
+  // 59,000 each at raid level 300: 13.1% alone, 39.3% for three (14.2% with one raider's limit on their sum).
+  assert.equal(roll(1, 0.3).uniqueWinner, null);
+  assert.ok(roll(3, 0.3).uniqueWinner, 'a roll of 30%');
+  // The pet: 1% per 140,000 points, so 0.42% alone and 1.26% for three (0.46% with that limit).
+  assert.equal(roll(1, 0.01).petWinner, null);
+  assert.ok(roll(3, 0.01).petWinner, 'a roll of 1%');
 });
 
 test('reward points: a 5,000 start, room points capped and added on completion, and the MVP bonus (Wiki)', () => {
@@ -1155,7 +1179,7 @@ test('challenge rewards (Wiki): the kit at 350, the ornament kit at 425, remnant
   const Rewards = require('../plugins/minigames/toa/Loot.TombsOfAmascut');
   const roll = (raidLevel, invocations, pathLevels = [0, 0, 0, 0], totalDeaths = 0) => {
     const player = playerStub();
-    Rewards.rollRaidLoot({ players: [player], raidLevel, totalDeaths, lootPoints: () => 0, pathLevels, settings: { isActive: (key) => invocations.includes(key) } });
+    Rewards.rollRaidLoot({ players: [player], raidLevel, totalDeaths, lootPoints: () => 1500, pathLevels, settings: { isActive: (key) => invocations.includes(key) } });
     return Rewards.lootOf(player).map((entry) => entry.id);
   };
   assert.ok(!roll(349, []).includes(I.MASORI_CRAFTING_KIT));
@@ -1277,7 +1301,7 @@ test('the unique chance follows the Wiki worked example', () => {
   toaApi();
   const { uniqueChancePercent } = require('../plugins/minigames/toa/Loot.TombsOfAmascut');
   assert.equal(uniqueChancePercent(37000, 400).toFixed(2), '10.00', 'the Wiki: 1% per 3,700 points at raid level 400');
-  assert.equal(uniqueChancePercent(64000, 150), 64000 / (10500 - 3000), 'capped by points');
+  assert.equal(uniqueChancePercent(64000, 150), 64000 / (10500 - 3000));
 });
 
 test("titles: the Wiki's conditions in the varbits' order, The Leech never for the top damager", () => {
@@ -1855,7 +1879,7 @@ test('the challenge’s damage counters count from its own start, beside the rai
   sent.length = 0;
   land(attack(56));
   land(attack(2));
-  hooks.hit({ target: player, attacker: npc, hit: { getTotalDamage: () => 7 } });
+  hooks['combat:damage-applied']({ target: player, hit: { getHealthLost: () => 7, getSource: () => npc } });
   const values = (id) => sent.filter(([key, varbit]) => key === 'sendVarbit' && varbit === id).map(([, , value]) => value);
   assert.deepEqual(values(Shared.VARBIT.DAMAGE_DONE), [871, 873], 'the raid’s total keeps counting');
   assert.deepEqual(values(Shared.VARBIT.DAMAGE_DONE_CURRENT), [56, 58], 'the challenge’s counter starts from 0, not from the total');
@@ -2567,7 +2591,7 @@ function creditFixture(t, { hitpoints = 500, points = 1 } = {}) {
   const { api } = handlerApi({
     core,
     onPlayerDealtDamage: (handler) => { hooks.dealt = handler; },
-    onCombatHitResolved: (handler) => { hooks.hit = handler; },
+    onCustomEvent: (name, handler) => { hooks[name] = handler; },
   });
   require('../plugins/minigames/toa/Raid.TombsOfAmascut')(api);
   const method = new (class extends core.CombatMethod { type() { return core.CombatType.MELEE; } })();
@@ -3181,7 +3205,7 @@ test('the Path of Apmeken end barrier leaves its three tiles walkable, not merel
     getObjects: () => [],
     add(entity) { entity.setArea(area); this.entities.push(entity); },
     detach(entity) { this.entities = this.entities.filter((entry) => entry !== entity); },
-    removeTemplateObject() {}, restoreTemplateObject() {},
+    removeTemplateObject() {}, restoreTemplateObject() {}, isDestroyed: () => false,
     hasClip: (location) => clips.has(`${location.getX()},${location.getY()},${location.getZ()}`),
     getClip: (location) => clips.get(`${location.getX()},${location.getY()},${location.getZ()}`) ?? 0,
     setClip: (location, mask) => clips.set(`${location.getX()},${location.getY()},${location.getZ()}`, mask | 0),
@@ -4153,6 +4177,19 @@ test('an addition plate’s 6561 is a synth on the player who stepped, for a ste
   assert.equal(player.sent.filter(([key]) => key === 'sendAreaSound').length, 0, 'nothing positioned at either plate');
   assert.equal(player.sent.filter(([key, id]) => key === 'sendSound' && id === 6561).length, 2,
     'a synth 6561 on the player for each of the two steps, as live sends one per sum step (227/01852)');
+});
+
+test('the addition tablet reads its number in live’s colour form, which the RuneLite helper matches (Path of Scabaras)', (t) => {
+  const Scabaras = require('../plugins/minigames/toa/Scabaras.TombsOfAmascut');
+  const player = roomPlayer('reader', 3538, 5277);
+  const { room } = roomFixture(Scabaras, 'SCABARAS_PUZZLE', [player]);
+  Object.assign(room, { sumGoal: 31, canUse: () => true });
+  player.messages.length = 0;
+  room.readTablet(player);
+  assert.deepEqual(player.messages, ['The number @mes_hl_red@31</col> has been hastily chipped into the stone.'],
+    'live rev 243 (two raids: 31 and 34); the plugin strips tags and matches `The number @.*@(\\d+) has been...`');
+  const stripped = player.messages[0].replace(/<[^>]*>/g, '');
+  assert.ok(/^The number @.*@(\d+) has been hastily chipped into the stone\.$/.test(stripped), 'what the plugin’s pattern sees');
 });
 
 test('a matched pair plays 6561 at both its tiles, and the last pair sends no found_gem', (t) => {
@@ -5497,6 +5534,27 @@ test('the Water option on the palm resolves a tick later than using the containe
     assert.deepEqual(watered, ['c'], 'and waters on the next');
     hooks.onItemOnNpc[0]({ player, itemId: 27295, target: { __toaPalm: true }, handled: false });
     assert.deepEqual(watered, ['c', 'c'], 'the container on the palm is still immediate');
+  } finally {
+    Raid.roomOf = original;
+  }
+});
+
+test('a container is taken with the reach for it by hand, and without it by Telekinetic Grab', () => {
+  const Raid = require('../plugins/minigames/toa/RaidState.TombsOfAmascut');
+  const { hooks, Room } = roomUnit('../plugins/minigames/toa/Crondis.TombsOfAmascut', 'CRONDIS_PUZZLE');
+  const original = Raid.roomOf;
+  Raid.roomOf = () => Object.assign(Object.create(Room.prototype), { destroyed: false, isCompleted: () => false });
+  try {
+    const animations = (source) => {
+      const player = roomPlayerSeen('c', 3940, 5300);
+      const taken = [], played = [];
+      player.getInventory = () => ({ contains: () => false, getFreeSlots: () => 28, adds: (id) => taken.push(id) });
+      player.performAnimation = () => played.push('reach');
+      hooks.onGroundItemPickup[0]({ player, source, groundItem: { getItem: () => ({ getId: () => 27295 }) }, handled: false });
+      assert.deepEqual(taken, [27295], source);
+      return played;
+    };
+    assert.deepEqual([animations('pickup'), animations('telegrab')], [['reach'], []]);
   } finally {
     Raid.roomOf = original;
   }
@@ -6989,11 +7047,16 @@ test('the seal’s mining damage reaches both of the raid’s damage counters', 
 /** A tile with the Location semantics the room's helpers use (transform, distance, equals). */
 const wardensPoint = (x, y, z = 1) => new (require('../dist/game/model/Location').Location)(x, y, z);
 
+/** The raid's area, which every actor in it is in, as real ones are. */
+const wardensArea = { add() {}, detach() {} };
+const inWardensArea = { getArea: () => wardensArea, getPrivateArea: () => wardensArea };
+
 /** A stand-in NPC: the room tells it what to do and the test reads it back. */
 function wardensNpc({ id = 0, x = 3797, y = 5152, z = 1, hitpoints = 1000 } = {}) {
   const npc = {
     id, hitpoints, max: hitpoints, x, y, z, bar: null, barShown: 0, points: 1,
     graphics: [], animations: [], transforms: [], faced: [], steps: [], moves: [], took: [],
+    ...inWardensArea,
     getLocation: () => wardensPoint(npc.x, npc.y, npc.z),
     getId: () => id,
     getSize: () => 1,
@@ -7036,7 +7099,7 @@ function wardensRaid(players, invocations = []) {
   const raid = {
     players, original: new Set(players), pathLevels: [0, 0, 0, 0],
     settings: { isActive: (key) => invocations.includes(key), mode: 'Expert', raidLevel: 355 },
-    area: { add() {}, detach() {} },
+    area: wardensArea,
     member: () => ({ points: 0, roomPoints: 0, roomScores: [], tallies: {}, damageDone: 0, ghost: false }),
     addPoints() {}, tally() {}, failTask() {}, completeTask() {}, startChallengeState() {},
     scale() {}, hitpointFactor: () => 1, damageFactor: () => 1, refreshHudStates() {}, sendHud() {},
@@ -7052,6 +7115,7 @@ function wardensPlayer(name, x, y) {
   player.at = { x, y };
   player.damage = [];
   Object.assign(player, {
+    ...inWardensArea,
     getHitpoints: () => 99,
     getLocation: () => wardensPoint(player.at.x, player.at.y),
     getSize: () => 1,

@@ -66,7 +66,7 @@ import { Task } from "../../../task/Task";
 import { World } from "../../../World";
 import { PluginManager } from "../../../../plugins/PluginManager";
 import { ServerPerf } from "../../../../util/ServerPerf";
-import { getSequencePriority } from "../../../cache/NpcAnimationScanner";
+import { getSequenceForcedPriority, getSequenceHold, getSequencePriority } from "../../../cache/NpcAnimationScanner";
 import { LOGIN_TOKENS_ATTRIBUTE } from "../../../../net/login/LoginTokens";
 import { CacheDefinitions } from "../../../cache/CacheDefinitions";
 import type { GameObject } from "../object/GameObject";
@@ -74,6 +74,8 @@ import { type LocMergeBounds, validateLocMerge } from "../../../../net/protocol/
 import { Music } from "../../../Music";
 
 const ATTR_SKIP_PERSISTENCE = "bot-skip-persistence";
+/** The cache's wearpos for the beard: a helm with it as its second or third hides the face. */
+const JAW_WEAR_POS = 11;
 /** All Settings: this server's main interface, but an overlay on live (IF_OPENSUB type 1), so play goes on behind it. */
 const ALL_SETTINGS_INTERFACE_ID = 134;
 const DEFAULT_AUDIO_SETTINGS: Readonly<Record<number, number>> = {
@@ -90,6 +92,13 @@ const DEFAULT_AUDIO_SETTINGS: Readonly<Record<number, number>> = {
     3797: 0,
 };
 const PACKED_AUDIO_VARPS = new Set([3109, 3797]);
+
+/** The switches a bot's plan sets on it (`Player.setBotRules`). */
+export interface BotRules { randomEvents?: boolean; fullSpeed?: boolean }
+
+/** The empty animation: the client stops what plays. */
+const isReset = (animation: Animation): boolean =>
+    animation.getId() < 0 || animation.getId() === Animation.DEFAULT_RESET_ANIMATION.getId();
 
 export class Player extends Mobile {
     public static readonly INFINITE_HEALTH_ATTRIBUTE = "admin:infinite-health";
@@ -162,11 +171,15 @@ export class Player extends Mobile {
     public forcedLogoutTimer = new SecondsTimer();
     /** Why the connection ended, for the disconnect hooks fired when the player leaves the world. */
     private disconnectSource: string | null = null;
+    /** Whether the server took them out (`requestLogout`) before they left by themselves. */
+    private removedByServer = false;
     /** Cycle a removal in combat started waiting, -1 when not waiting. */
     private logoutHoldCycle = -1;
     /** The latest death's task: it takes this player's items, so the player waits for it before leaving (`heldByDeath`). */
     private deathTask: PlayerDeathTask | null = null;
     private deathHoldCycle = -1;
+    /** Cycle the latest death began (`isInputHeldByDeath`). */
+    private deathBeganCycle = 0;
     private rewardHoldCycle = -1;
     /** True from the start of onLogout: a task stopped by a logout sweep can tell it apart from a cancel. */
     private loggingOut = false;
@@ -201,6 +214,7 @@ export class Player extends Mobile {
     private multiIcon: number;
     private isRunning = true;
     private playerBot = false;
+    private botRules: BotRules = {};
     /**
      * Whether the player's tile blocks NPC movement. Live (LostCity's PLAYER_OCC): a player who
      * has not moved or teleported since logging in does not block NPCs yet - they walk through -
@@ -233,15 +247,16 @@ export class Player extends Mobile {
     /** Equipment slot -> item id shown in the appearance instead of the worn item (-1 shows the slot empty). */
     private displayedEquipment: Map<number, number> | null = null;
     private displayedKits: Map<number, number> | null = null;
+    /** Items shown in the beard's place: `shown`, or `covered` while a helm hides the face. */
+    private displayedJaw: { shown: number; covered: number } | null = null;
     private drainingPrayer = false;
     private prayerPointDrain = 0;
     /**
-     * True when a prayer was newly activated this tick. OSRS applies the
-     * prayer's effect immediately but skips that tick's drain, which is what
-     * makes 1-tick "flicking" free. Consumed (read + reset) by
-     * PrayerHandler.processDrain each tick.
+     * True when a prayer was switched on this tick with no other on. The prayers
+     * work at once but this tick's drain is skipped, which is what makes 1-tick
+     * "flicking" free. Consumed (read + reset) by PrayerHandler.processDrain each tick.
      */
-    private prayerActivatedThisTick = false;
+    private freePrayerTick = false;
     /** A Redemption heal took Prayer to 0: the other prayers stay on until the drain counter next fills. */
     private prayerRunOutDeferred = false;
     private spellbook: MagicSpellbook = MagicSpellbook.NORMAL;
@@ -311,7 +326,32 @@ export class Player extends Mobile {
 
     public resetUpdating(): void {
         super.resetUpdating();
+        this.endedPose = null;
         this.temporaryMovementType = undefined;
+        const location = this.getLocation();
+        // A respawn or a teleport is no way across, however near it ends.
+        this.stoodAt.alive = this.isRegistered() && this.getHitpoints() > 0 && !this.isDying && !this.isTeleportingReturn();
+        this.stoodAt.x = location.getX();
+        this.stoodAt.y = location.getY();
+        this.stoodAt.z = location.getZ();
+        this.stoodAt.privateArea = this.getPrivateArea();
+    }
+
+    /** Where the last tick left the player. */
+    private readonly stoodAt: { alive: boolean; x: number; y: number; z: number; privateArea: object | null } =
+        { alive: false, x: 0, y: 0, z: 0, privateArea: null };
+    /** How far a way across takes a player at most (rsprox: hits land on the tick of moves of 1 to 13 tiles). */
+    private static readonly CROSSING_TILES = 15;
+
+    /**
+     * Whether this tick's placement only took the player across something: a door, a barrier, an Agility
+     * obstacle, a push. They are still in view, on the same floor and in the same private area.
+     */
+    public isCrossing(): boolean {
+        const { alive, x, y, z, privateArea } = this.stoodAt;
+        const location = this.getLocation();
+        return alive && location.getZ() === z && this.getPrivateArea() === privateArea
+            && Math.max(Math.abs(location.getX() - x), Math.abs(location.getY() - y)) <= Player.CROSSING_TILES;
     }
 
     // Rights
@@ -406,7 +446,7 @@ export class Player extends Mobile {
         // combat or for a death, can.
         if (this.loggingOut) return;
         if (!this.isDying) {
-            const beforeDeath: { player: Player; preventDeath: boolean; announce: boolean; message?: string } =
+            const beforeDeath: { player: Player; preventDeath: boolean; announce: boolean; message?: string; delay?: number } =
                 { player: this, preventDeath: false, announce: true };
             if (PluginManager.emitPlayerBeforeDeath(beforeDeath)) {
                 return;
@@ -420,9 +460,11 @@ export class Player extends Mobile {
                 if (other !== this) other.getCombat().removeDamager(this);
             });
             this.deathTask = new PlayerDeathTask(this, beforeDeath.announce !== false,
-                typeof beforeDeath.message === "string" ? beforeDeath.message : undefined);
+                typeof beforeDeath.message === "string" ? beforeDeath.message : undefined,
+                typeof beforeDeath.delay === "number" ? beforeDeath.delay : PlayerDeathTask.DEATH_DELAY_TICKS);
             TaskManager.submit(this.deathTask);
             this.isDying = true;
+            this.deathBeganCycle = World.getProcessCycle();
         }
     }
 
@@ -548,9 +590,14 @@ export class Player extends Mobile {
     cancelOwnedAnimation(request: Animation): void {
         if (this.isArrivalAnimation(request)) {
             this.arrivalAnimation = null;
-        } else if (!this.arrivalAnimation && this.isLastAppliedAnimation(request)) {
+        } else if (!this.arrivalAnimation && (this.isLastAppliedAnimation(request) || this.holdsPose(request))) {
             this.performAnimation(Animation.DEFAULT_RESET_ANIMATION);
         }
+    }
+
+    /** Whether the client keeps this pose on the player, whatever weaker animation has been sent since. */
+    private holdsPose(request: Animation): boolean {
+        return this.heldPose?.animation === request && World.getProcessCycle() < this.heldPose.until;
     }
 
     /**
@@ -566,6 +613,9 @@ export class Player extends Mobile {
             return;
         }
         this.arrivalAnimation = null;
+        // This tick's reset ends a pose the client would keep over this one, so the reset is what it must get.
+        if (animation != null && this.endedPose != null && !isReset(animation) &&
+            getSequenceForcedPriority(animation.getId()) < this.endedPose) return;
         const previousGeneration = this.getAnimationGeneration();
         super.performAnimation(animation);
         // Wiki: Animation stall. A swing's animation is measured here, the one place every
@@ -573,7 +623,41 @@ export class Player extends Mobile {
         // including any presentation replacement.
         if (this.getAnimationGeneration() !== previousGeneration) {
             this.getCombat().onAnimationStarted(this.getAnimation().getId());
+            this.trackHeldPose(this.getAnimation());
         }
+    }
+
+    /** The pose the client keeps on this player under anything weaker, from the cycle it has stopped moving. */
+    private heldPose: { animation: Animation; forcedPriority: number; from: number; until: number; stepped?: boolean } | null = null;
+    /** The interrupt priority of the held pose this tick's reset ends, until the tick is sent. */
+    private endedPose: number | null = null;
+
+    private trackHeldPose(animation: Animation): void {
+        const id = animation.getId();
+        const now = World.getProcessCycle();
+        const reset = isReset(animation);
+        const held = this.heldPose != null && now < this.heldPose.until ? this.heldPose : null;
+        // As the client does it: a weaker animation leaves the one playing as it is.
+        if (!reset && held && getSequenceForcedPriority(id) < held.forcedPriority) return;
+        if (reset && held) this.endedPose = held.forcedPriority;
+        const hold = reset ? null : getSequenceHold(id);
+        const from = now + Math.ceil(animation.getDelay() / 30) + (hold?.ticks ?? 0);
+        this.heldPose = hold && { animation, forcedPriority: getSequenceForcedPriority(id), from, until: from + hold.heldTicks };
+    }
+
+    /**
+     * A step of the player's own ends a pose that has nothing left but its hold. The client shows it, and
+     * withholds every step, for up to minutes (getSequenceHold), so a player who can walk again must not
+     * keep it. A step taken while it still moves ends it as soon as only the hold is left. Content ends its
+     * own poses on the recorded tick; this is for a scene left half way.
+     */
+    endHeldPose(): void {
+        const pose = this.heldPose;
+        if (pose == null) return;
+        const now = World.getProcessCycle();
+        if (now < pose.from) pose.stepped = true;
+        else if (now < pose.until) this.performAnimation(Animation.DEFAULT_RESET_ANIMATION);
+        else this.heldPose = null;
     }
 
     /** The hitpoints orb's poison state as last sent (varp 102); undefined sends it on the first tick. */
@@ -644,6 +728,7 @@ export class Player extends Mobile {
         const held = this.arrivalAnimation;
         this.arrivalAnimation = null;
         if (held && !movement.didMoveThisCycle()) super.performAnimation(held);
+        if (this.heldPose?.stepped) this.endHeldPose();
 
         // Reach checks for walk-to interactions run here, after this cycle's steps,
         // so arriving at an object/npc/ground item resolves on the same cycle.
@@ -662,6 +747,8 @@ export class Player extends Mobile {
         // Run immediately when moving/forced movement, otherwise downsample.
         const shouldProcessArea =
             !isBot ||
+            this.botRule("fullSpeed") ||
+            this.getArea()?.runsEveryTurnForBots?.() === true ||
             this.getMovementQueue().isMovings() ||
             this.getForceMovement() != null ||
             ((this.botAreaProcessTick = (this.botAreaProcessTick + 1) % 3) === 0);
@@ -901,13 +988,24 @@ export class Player extends Mobile {
     }
 
     /**
+     * Whether a death has the player's input (`ClientConnection.dispatch`): from the tick after the hitpoints reach 0
+     * until the respawn. A click on the tick they reach 0 is still answered, as live's is (rsprox 237/01148, 237/01161),
+     * since a tick's input comes before its hits. A death that never ends lets go after DEATH_HOLD_TICKS.
+     */
+    isInputHeldByDeath(): boolean {
+        if (!this.isDying || !this.isFinishingDeath()) return false;
+        const since = World.getProcessCycle() - this.deathBeganCycle;
+        return since > 0 && since <= Player.DEATH_HOLD_TICKS;
+    }
+
+    /**
      * Whether a leaving player must wait for a kill of theirs to be settled: someone they fought is still dying, and the
      * rewards come as that ends (`Task.owes`). Counted from the first time it is asked, on a logout click or in the
      * removal queue; kills that follow one another without a break don't extend it. Once nothing is owed it ends
      * (`process` asks every tick while it runs), so a later kill starts it again.
      */
     heldByRewards(): boolean {
-        if (this.isPlayerBot() || !TaskManager.owesRewards(this)) {
+        if (!TaskManager.owesRewards(this)) {
             this.rewardHoldCycle = -1;
             return false;
         }
@@ -939,6 +1037,11 @@ export class Player extends Mobile {
         return !this.heldByRewards();
     }
 
+    /** The cycle this leaving player's way out began: when a fight first held them, or now for one nothing holds. */
+    public leavingSince(): number {
+        return this.logoutHoldCycle >= 0 ? this.logoutHoldCycle : World.getProcessCycle();
+    }
+
     /**
      * Logs the player out from the server's side (content's "log out" buttons, a newer login of
      * the same account): queued for removal, and a connected client told as an accepted logout
@@ -948,12 +1051,21 @@ export class Player extends Mobile {
      */
     requestLogout() {
         if (!World.getRemovePlayerQueue().includes(this)) {
+            this.removedByServer = true;
             World.getRemovePlayerQueue().push(this);
         }
         if (World.isPlayerSessionConnected(this)) {
             this.setDisconnectSource("logout");
             this.getSession().logout();
         }
+    }
+
+    /**
+     * Whether the server ended this session (a kick, an update, an error in their turn) rather than the player, whose logout
+     * button or lost connection does: content where leaving is a death counts it only for the latter.
+     */
+    public wasRemovedByServer(): boolean {
+        return this.removedByServer;
     }
 
     /** Whether onLogout is running (its hooks and task sweeps), so a stopped task can finish rather than abort. */
@@ -1125,8 +1237,9 @@ export class Player extends Mobile {
         }
         CombatPoisonEffect.resume(this);
         ArceuusSpells.syncDeathCharge(this);
-        // 3109 also holds All Settings row 316 (bit 31), which this copy may hold stale: the Settings
-        // plugin's login restore sends the row after this, so nothing may resend 3109 from here later.
+        // 3109 also holds All Settings row 316 (bit 31) and "Disable prayer filtering" (bit 30), which this
+        // copy may hold stale: the Settings and TabFilters plugins' login restores send them after this, so
+        // nothing may resend 3109 from here later.
         for (const [varpId, value] of Object.entries(this.audioSettings)) {
             const id = Number(varpId);
             // The music settings share varp 19 with bits the server owns.
@@ -1201,6 +1314,8 @@ export class Player extends Mobile {
      * drops the attack with the rest (docs/weapon-switching.md).
      */
     clearPendingAction(): void {
+        // As walkToReset: a cast still waiting for the cooldown ends with the attack, or the next one would be that spell.
+        this.getCombat().setCastSpell(null);
         this.getCombat().clearInteraction();
         TaskManager.cancelWalkToTasks(this.getIndex());
         // Following is an interaction too, so an inventory item action ends it.
@@ -1224,6 +1339,7 @@ export class Player extends Mobile {
      * corroboration only). docs/interface-interruption.md.
      */
     stopAction(): void {
+        this.getCombat().setCastSpell(null);
         this.getCombat().clearInteraction();
         // As a walk click (MovementQueue.walkToReset): every task keyed to the player ends, the
         // walk-to route and a make-X loop (fletching, herblore) with it.
@@ -1708,6 +1824,25 @@ export class Player extends Mobile {
         return shown;
     }
 
+    /**
+     * Shows an item in the beard's place, as live shows a Clan wars cape (its cache wearpos is the jaw): `shown`, or
+     * `covered` while a helm hides the face. Nothing is worn; null shows the player's own beard again.
+     */
+    public setDisplayedJaw(items: { shown: number; covered: number } | null): Player {
+        this.displayedJaw = items;
+        this.getUpdateFlag().flag(Flag.APPEARANCE);
+        return this;
+    }
+
+    /** The item id shown in the beard's place, or -1 for the player's own beard. */
+    public getAppearanceJawItem(): number {
+        if (!this.displayedJaw) return -1;
+        const head = this.getAppearanceEquipmentIds()[Equipment.HEAD_SLOT];
+        const helm = head >= 0 ? CacheDefinitions.getItem(head) : null;
+        const covered = helm?.wearPos2 === JAW_WEAR_POS || helm?.wearPos3 === JAW_WEAR_POS;
+        return covered ? this.displayedJaw.covered : this.displayedJaw.shown;
+    }
+
     /** The item id each equipment slot shows in the appearance. */
     public getAppearanceEquipmentIds(): number[] {
         return this.getEquipment().getItems().map((item, slot) =>
@@ -1792,15 +1927,15 @@ export class Player extends Mobile {
         this.prayerPointDrain = prayerPointDrain;
     }
 
-    public markPrayerActivatedThisTick(): void {
-        this.prayerActivatedThisTick = true;
+    public markFreePrayerTick(): void {
+        this.freePrayerTick = true;
     }
 
     /** Reads and clears the flag in one step so it only ever applies to a single tick. */
-    public consumePrayerActivatedThisTick(): boolean {
-        const activated = this.prayerActivatedThisTick;
-        this.prayerActivatedThisTick = false;
-        return activated;
+    public consumeFreePrayerTick(): boolean {
+        const free = this.freePrayerTick;
+        this.freePrayerTick = false;
+        return free;
     }
 
     public isPrayerRunOutDeferred(): boolean {
@@ -2017,6 +2152,18 @@ export class Player extends Mobile {
 
     public setPlayerBot(playerBot: boolean): void {
         this.playerBot = playerBot;
+    }
+
+    /**
+     * What the plan a bot runs in sets for it (sdk.plan's `randomEvents` and `fullSpeed`); nothing set is the default for every bot.
+     * Meaningless for a real player: only code that already treats a bot apart asks.
+     */
+    public botRule(name: keyof BotRules): boolean {
+        return this.playerBot && this.botRules[name] === true;
+    }
+
+    public setBotRules(rules: BotRules): void {
+        this.botRules = rules;
     }
 
     public getSpecialAttackRestore(): SecondsTimer {

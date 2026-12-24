@@ -10,7 +10,8 @@
  * scroll (rsprox 391 tick 4736). Desert Treasure I's Translation is from an rsprox capture of a
  * full run (rev 243, ticks 464-470), where Asgarnia Smith's "Read book" opens it. The Grand Tree's Translation book and Glough's journal (books) and
  * Hazelmere's scroll, Invasion plans and Lumber order, and The Hand in the Sand's Bert's and Sandy's
- * rotas (long scroll) use the Wiki transcript text; no capture of those reads exists. Reading changes nothing in the inventory.
+ * rotas (long scroll) use the Wiki transcript text; no capture of those reads exists. The Hunter Guild's three papers are
+ * the Wiki's transcripts too (docs/reading-books.md). Reading changes nothing in the inventory.
  */
 const { openBook, openIndexedBook, openLongScroll, bookPagesFromSpreads, registerQuestWidgets } = require("../quests/QuestRuntime");
 const books = require("./data/reading-books.json");
@@ -24,7 +25,7 @@ const READING_SCROLLS = Object.entries(scrolls)
   .filter(([name]) => !name.startsWith("_"))
   .map(([name, entry]) => ({ name, ...entry }));
 
-/** The indexed books (680), with a contents page: the Cocktail guide (rsprox recording, every page turned). */
+/** The indexed books (680), with a contents page: the Cocktail guide (rsprox recording, every page turned), the Brewin' guide and the Mount Karuulm diary (docs/reading-books.md). */
 const INDEXED_BOOKS = Object.entries(indexedBooks)
   .filter(([name]) => !name.startsWith("_"))
   .map(([name, { title, spreads, index }]) => ({ name, title, spreads, spreadOf: (entry) => index[entry] }));
@@ -63,7 +64,7 @@ function readScroll(api, scroll) {
 
 module.exports = {
   name: "ReadingBooks",
-  description: "Lets players read the Construction guide, the Glassblowing book, the Archaeologist's diary, the Lithkren vault notes, the rotten diary, the Tattered journal, the mud mound's Journal page, the Castle Drakan poem scroll and the Slepe Sisterhood books and papers.",
+  description: "Lets players read the Construction guide, the Glassblowing book, the Archaeologist's diary, the Lithkren vault notes, the rotten diary, the Tattered journal, the mud mound's Journal page, the Mount Karuulm diary, the Hunter Guild's three papers, the Castle Drakan poem scroll and the Slepe Sisterhood books and papers.",
   members: true,
   READING_BOOKS,
   READING_SCROLLS,

@@ -79,6 +79,8 @@ const AMBUSH = {
   berries: { npc: 12290, say: "<col=ff7373>Hiss!</col>", offset: [3, 0] },
 };
 
+const { onTheWay } = require("../../world/Landing");
+
 module.exports = function createStranglewood(api, ctx) {
   const { I, N, keys, inChapter, has, syncNativeProgress, markBossStarted, showChapterTitle, ghorrock, spawned, nextTicks } = ctx;
   const progress = (p) => Number(p.getAttribute(keys.VARDORVIS_PROGRESS)) || 0;
@@ -181,6 +183,7 @@ module.exports = function createStranglewood(api, ctx) {
 
   /** Puts one of TEMPLE_DOORS' pairs in a copy of the temple, in place of the pair that is there. */
   function setTempleDoors(area, leaves) {
+    if (area.isDestroyed()) return;
     const { GameObject, ObjectManager } = api.core;
     const shown = area.templeDoors ?? TEMPLE_DOORS.map.map(([id, x, y]) => area.resolveObject(id, area.tile(x, y, 0)));
     for (const leaf of shown) if (leaf) ObjectManager.deregister(leaf, true);
@@ -202,6 +205,7 @@ module.exports = function createStranglewood(api, ctx) {
 
   // ------------------------------------------------------------------ the ritual site
 
+  const arenaScenes = new WeakMap(); // player -> whether they are still on the way in
   /**
    * Climbing into the ritual site with the serum drunk (or back for a lost key), rsprox 1703
    * [3505-3528]: a fade, then the cutscene of Vardorvis (12228) standing in the site while the camera
@@ -231,9 +235,15 @@ module.exports = function createStranglewood(api, ctx) {
       return true;
     }
     if (at !== 16) return false;
+    // Another click on the rocks while the scene plays starts nothing; whoever left it is let in anew.
+    if (arenaScenes.get(p)?.()) return true;
     p.getMovementQueue?.().reset?.();
+    const stillComing = onTheWay(p);
+    arenaScenes.set(p, stillComing);
     ghorrock.fadeOut(p);
     nextTicks(p, ARENA_SCENE.fadeTicks, () => {
+      // Teleported out or dead meanwhile: the rocks take them again, and the screen opens.
+      if (!stillComing()) return ghorrock.reopen(p);
       setCutsceneInterface(p, true);
       const [vx, vy] = ARENA_SCENE.vardorvisTile;
       const vardorvis = api.core.NPC.create(ARENA_SCENE.npc, new api.core.Location(vx, vy, 0));
@@ -243,23 +253,38 @@ module.exports = function createStranglewood(api, ctx) {
       vardorvis.setPositionToFace?.(new api.core.Location(vx + ARENA_SCENE.face[0], vy + ARENA_SCENE.face[1], 0));
       api.core.World.getAddNPCQueue().push(vardorvis);
       owned(p).arenaSceneVardorvis = vardorvis;
-      nextTicks(p, 1, () => {
+      let over = false;
+      const end = () => {
+        over = true;
+        if (arenaScenes.get(p) === stillComing) arenaScenes.delete(p);
+        if (vardorvis.isRegistered?.()) api.removeNpc?.(vardorvis);
+        if (owned(p).arenaSceneVardorvis === vardorvis) owned(p).arenaSceneVardorvis = null;
+        setCutsceneInterface(p, false);
+        p.getPacketSender().sendCameraReset?.();
+      };
+      const step = (ticks, action) => nextTicks(p, ticks, () => {
+        if (over) return;
+        if (stillComing()) return action();
+        end();
+        ghorrock.reopen(p);
+      });
+      // Asked every tick, so whoever leaves the scene gets their own camera and tabs back at once, not at its end.
+      const watch = () => step(1, watch);
+      watch();
+      step(1, () => {
         const sender = p.getPacketSender();
         sender.sendCameraMoveTo?.(vx + ARENA_SCENE.move[0], vy + ARENA_SCENE.move[1], ARENA_SCENE.move[2], ARENA_SCENE.rates);
         sender.sendCameraLookAt?.(vx + ARENA_SCENE.look[0], vy + ARENA_SCENE.look[1], ARENA_SCENE.look[2], ARENA_SCENE.rates);
       });
-      nextTicks(p, 2, () => {
+      step(2, () => {
         const { centre, to, height, cycles } = ARENA_SCENE.arc;
         p.getPacketSender().sendCameraMoveArc?.(vx + centre[0], vy + centre[1], vx + to[0], vy + to[1], height, cycles);
         ghorrock.fadeIn(p);
       });
-      nextTicks(p, ARENA_SCENE.titleTicks, () => showChapterTitle(p, "Vardorvis"));
-      nextTicks(p, ARENA_SCENE.endTicks, () => ghorrock.fadeOut(p));
-      nextTicks(p, ARENA_SCENE.endTicks + ARENA_SCENE.fadeTicks, () => {
-        if (vardorvis.isRegistered?.()) api.removeNpc?.(vardorvis);
-        owned(p).arenaSceneVardorvis = null;
-        setCutsceneInterface(p, false);
-        p.getPacketSender().sendCameraReset?.();
+      step(ARENA_SCENE.titleTicks, () => showChapterTitle(p, "Vardorvis"));
+      step(ARENA_SCENE.endTicks, () => ghorrock.fadeOut(p));
+      step(ARENA_SCENE.endTicks + ARENA_SCENE.fadeTicks, () => {
+        end();
         enterSite(p);
       });
     });
@@ -333,12 +358,19 @@ module.exports = function createStranglewood(api, ctx) {
    */
   function kasondeCutscene(event) {
     const p = event.player;
+    const talkedIn = p.getPrivateArea?.();
     if (event.stepId !== KASONDE_CUTSCENE_STEP || !inChapter(p, "vardorvis") || progress(p) !== 18 || !ctx.copyTemple) return false;
     event.wait = (resume) => {
       p.getMovementQueue?.().reset?.();
       ghorrock.fadeOut(p);
       nextTicks(p, KASONDE_CUTSCENE.fadeTicks, () => {
+        if (p.getPrivateArea?.() !== talkedIn) { // a teleport cast before the fade
+          p.getDialogueManager().reset();
+          ghorrock.fadeIn(p);
+          return;
+        }
         const area = ctx.copyTemple(p);
+        const playing = () => p.__dt2KasondeScene === true && !area.isDestroyed();
         setCutsceneInterface(p, true);
         const at = (dx, dy) => area.tile(TEMPLE_MEETING[0] + dx, TEMPLE_MEETING[1] + dy, 0);
         p.setPositionToFace?.(at(0, 1));
@@ -351,7 +383,7 @@ module.exports = function createStranglewood(api, ctx) {
         area.add(kasonde);
         api.core.World.getAddNPCQueue().push(kasonde);
         owned(p).cutsceneKasonde = kasonde;
-        p.__dt2KasondeScene = true; // the quest's protectDt2Scene
+        p.__dt2KasondeScene = true; // the quest's inDt2Scene
         const sender = p.getPacketSender();
         const x = (tile) => tile.getX?.() ?? tile.x, y = (tile) => tile.getY?.() ?? tile.y;
         const move = at(KASONDE_CUTSCENE.move[0], KASONDE_CUTSCENE.move[1]), look = at(KASONDE_CUTSCENE.look[0], KASONDE_CUTSCENE.look[1]);
@@ -360,21 +392,37 @@ module.exports = function createStranglewood(api, ctx) {
         nextTicks(p, KASONDE_CUTSCENE.fadeInTicks, () => ghorrock.fadeIn(p));
         nextTicks(p, KASONDE_CUTSCENE.walkTicks, () => kasonde.getMovementQueue?.()?.walkStep?.(0, KASONDE_CUTSCENE.to - KASONDE_CUTSCENE.from));
         nextTicks(p, KASONDE_CUTSCENE.openTicks, () => {
+          if (!playing()) return;
           setTempleDoors(area, TEMPLE_DOORS.open);
           ghorrock.sound(p, TEMPLE_DOORS_SOUND);
         });
         nextTicks(p, KASONDE_CUTSCENE.shutTicks, () => setTempleDoors(area, TEMPLE_DOORS.shut));
-        nextTicks(p, KASONDE_CUTSCENE.talkTicks, resume);
+        nextTicks(p, KASONDE_CUTSCENE.talkTicks, () => { if (playing()) resume(); });
       });
     };
     return true;
   }
 
+  /** The player left the temple (a teleport cast before it) or died with the cutscene still playing: its chat, camera and Kasonde go. */
+  function leaveCutscene(p) {
+    if (p.__dt2KasondeScene !== true) return;
+    const kasonde = owned(p).cutsceneKasonde;
+    if (kasonde?.isRegistered?.()) api.removeNpc?.(kasonde);
+    owned(p).cutsceneKasonde = null;
+    p.__dt2KasondeScene = false;
+    p.getDialogueManager().reset();
+    p.getPacketSender().sendInterfaceRemoval();
+    setCutsceneInterface(p, false);
+    p.getPacketSender().sendCameraReset();
+  }
+
   /** "Then you leave me no choice..." ends the cutscene; the fight's Kasonde (12262) stands five north (rsprox 1703 [3997]-[3999]). */
   function kasondeFight(p, spawnBoss) {
+    const talkedIn = p.getPrivateArea?.();
     p.getMovementQueue?.().reset?.();
     ghorrock.fadeOut(p);
     nextTicks(p, KASONDE_CUTSCENE.fadeTicks, () => {
+      if (p.getPrivateArea?.() !== talkedIn) return ghorrock.fadeIn(p); // left: the fight waits for the next visit
       const previous = owned(p).cutsceneKasonde;
       if (previous?.isRegistered?.()) api.removeNpc?.(previous);
       owned(p).cutsceneKasonde = null;
@@ -533,12 +581,7 @@ module.exports = function createStranglewood(api, ctx) {
 
   return {
     STEP, KEY_GIVEN, setStep, stepValue, keyGiven, inCutscene: (p) => p.__dt2KasondeScene === true,
-    clearCutscene(p) {
-      const kasonde = owned(p).cutsceneKasonde;
-      if (kasonde?.isRegistered?.()) api.removeNpc?.(kasonde);
-      owned(p).cutsceneKasonde = null;
-      p.__dt2KasondeScene = false;
-    }, ruinsAction, guardTemple, templeCleared, templeKasondeTile, setTempleDoors, TEMPLE_LANDING, TEMPLE_MEETING, TEMPLE_DOORS,
+    leaveCutscene, ruinsAction, guardTemple, templeCleared, templeKasondeTile, setTempleDoors, TEMPLE_LANDING, TEMPLE_MEETING, TEMPLE_DOORS,
     enterArena, arenaOf, keyAction, keyLine, kasondeCutscene, kasondeFight, ambush, startPursuerMeeting, endPursuerMeeting,
   };
 };

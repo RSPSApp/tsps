@@ -1,17 +1,22 @@
 "use strict";
 
 const {
-  api, Animation, CountdownTask, GameObject, HitDamage, HitMask, Item, Location, Misc, PluginManager, Skill, ItemIdentifiers,
-  DialogueChainBuilder, RegionManager, StatementDialogue, TaskManager, World,
+  api, Animation, CacheDefinitions, CountdownTask, ForceMovement, GameObject, Graphic, HitDamage, HitMask, Item, ItemDefinition,
+  Location, Misc, PluginManager, Skill, ItemIdentifiers, DialogueChainBuilder, RegionManager, StatementDialogue, TaskManager, World,
 } = require("./Core.Construction");
 const Ids = require("./Ids.Construction");
 const House = require("./House.Construction");
+const Data = require("./Data.Construction");
+const Palette = require("./Palette.Construction");
 
 // The house dungeon, oubliette and treasure room. Guard, guardian and trap levels, the treasure
 // chest limits and the door odds are the OSRS Wiki's; the trap and hazard damage and the
-// locked-door messages are not on the Wiki or in captures and are this server's.
+// locked-door messages are not on the Wiki or in captures and are this server's. Teleport-trap
+// dodge, experience, destination and fail timing follow rsprox.net 2885 and the Wiki Teleport trap
+// page (see docs/construction.md).
 
-// Monster furniture is a statue-like loc while building and its NPC otherwise (same gameval name).
+// Monster furniture is a statue-like loc until challenge or PvP challenge mode is on, then its NPC
+// (same gameval name). Building mode always draws the loc.
 const MONSTERS = Object.fromEntries(Object.entries({
   SKELETON_GUARD: "poh_skeleton", GUARD_DOG: "poh_guarddog", HOBGOBLIN: "poh_hobgoblin", TROLL_GUARD: "poh_troll",
   HUGE_SPIDER: "poh_giantspider", HELLHOUND: "poh_hellhound", BABY_RED_DRAGON: "poh_babyreddragon",
@@ -20,6 +25,11 @@ const MONSTERS = Object.fromEntries(Object.entries({
 }).map(([key, name]) => [key, Ids.npc(name)]));
 const GUARDIANS = new Set(["DEMON", "KALPHITE_SOLDIER", "TOK_XIL", "DAGANNOTH", "STEEL_DRAGON", "RUNE_DRAGON"]);
 const GUARD_REACH = 4;
+const MONSTER_IDS = new Set(Object.values(MONSTERS));
+// Live dungeon PvP sets Attack on the same player option the rings use. This client attacks on
+// slot 1 and trades on slot 2, so Attack is sent on slot 1.
+const PVP_ATTACK_OPTION = 1;
+const pvpAttackVisible = new WeakMap();
 
 // Doors: closed leaves and their open locs (left, right); Wiki odds to pick (no lockpick / with
 // one) and force, interpolated from level 1 to 99, and the experience for a success.
@@ -45,6 +55,24 @@ const DOOR_OFFSETS = [[-1, 0], [0, 1], [1, 0], [0, -1]];
 
 const TRAPS = new Set(["SPIKE_TRAP", "MAN_TRAP", "TANGLE_VINE", "MARBLE_TRAP", "TELEPORT_TRAP"]);
 const TANGLE_TICKS = 8;
+// Teleport trap (rsprox.net 2885 rev 230.1 world 367 flags 1: dodge 2857/3912/5064/5069, fail
+// 4166-4172). Wiki Teleport trap: 20 Agility XP, jump to either side, oubliette or 20 tiles.
+const TELEPORT_DODGE = [12, 82];
+const TELEPORT_XP = 20;
+const TELEPORT_MISS = Ids.seq("human_spike_trap_miss");
+const TELEPORT_SOUND = 2469;
+const TELEPORT_FALL = Ids.seq("desert_comedy_fall");
+const TELEPORT_SMOKE = Ids.spotanim("comedy_smoke_fall");
+const TELEPORT_LAND = Ids.seq("human_fall_from_sky");
+const TELEPORT_LAND_SOUND = 964;
+const TELEPORT_LAND_EXTRA = { SPIKES: 959, TENTACLE_POOL: 962, FLAME_PIT: 963 };
+const TELEPORT_PITFALL = Ids.loc("deserttreasure_pitfall");
+const TELEPORT_HIDDEN = Ids.loc("poh_trap_5_hidden");
+const TELEPORT_PIT_TICKS = 7;
+const TELEPORT_HANG_TICKS = 4;
+const TELEPORT_FALLBACK = 20;
+const teleportFalling = new WeakSet();
+const teleportPits = new WeakMap();
 const OUBLIETTE_FLOORS = { SPIKES: [1, 5], TENTACLE_POOL: [1, 3], FLAME_PIT: [2, 8] };
 const OUBLIETTE_FLOOR_KEYS = new Set(Object.keys(OUBLIETTE_FLOORS));
 const HAZARD_INTERVAL = 4;
@@ -75,12 +103,12 @@ const CRY_SEQ = Ids.seq("emote_cry");
 const emptyPending = new WeakMap();
 const waitingOnEmpty = player => emptyPending.get(player) === World.getProcessCycle();
 
-/** house -> { monsters: Map(npc -> entry), dead: Set(furniture), openDoors: Map(key -> objects), challenge, trapped: Map(player -> tile) } */
+/** house -> { monsters: Map(npc -> entry), dead: Set(furniture), openDoors: Map(key -> objects), challenge, pvp, trapped: Map(player -> tile) } */
 const states = new WeakMap();
 
 function stateOf(house) {
   let state = states.get(house);
-  if (!state) states.set(house, state = { monsters: new Map(), dead: new Set(), openDoors: new Map(), openChests: new Map(), challenge: false, lastTile: new WeakMap() });
+  if (!state) states.set(house, state = { monsters: new Map(), dead: new Set(), openDoors: new Map(), openChests: new Map(), challenge: false, pvp: false, lastTile: new WeakMap() });
   return state;
 }
 
@@ -94,20 +122,31 @@ function isGuest(house, player) {
 
 // Monsters
 
-/** Instance.rebuild: monsters stand in for their furniture outside building mode. */
+/** Instance.rebuild: guards stay furniture unless challenge or PvP challenge mode is on. */
 function refreshMonsters(house) {
   const state = stateOf(house);
   if (house.buildingMode) {
     // An open chest is an extra object: shut it, so a removed room doesn't leave it standing.
     for (const [key, entry] of state.openChests) closeChest(house, key, entry);
-    for (const [npc, entry] of state.monsters) despawn(house, npc, entry);
-    state.dead.clear();
+    restoreGuardFurniture(house);
     return;
   }
+  // Live keeps the statue loc until the lever turns a challenge mode on (rsprox.net 2877 ticks
+  // 59 and 186, 2904 tick 2306): the loc goes and the NPC stands in. Ending the mode puts the
+  // loc back (2877 tick 471), including a guard that died during the challenge.
+  if (!state.challenge) {
+    restoreGuardFurniture(house);
+    showTeleportTraps(house);
+    return;
+  }
+  hideTeleportTraps(house);
   const spawned = new Set([...state.monsters.values()].map(entry => entry.furniture));
   for (const entry of house.furnitureEntries()) {
     const npcId = MONSTERS[entry.furniture.buildableKey];
     if (!npcId || spawned.has(entry.furniture) || state.dead.has(entry.furniture)) continue;
+    // The oubliette's floor space has many placements and the Rocnar's statue stands on only one of them;
+    // live has one Rocnar, on the statue's tile (rsprox.net 2874 ticks 1336-1347, rev 230).
+    if (house.furnitureObjectId(entry.room, entry.furniture) < 0) continue;
     const npc = PluginManager.spawnNpc({ id: npcId, x: entry.location.getX(), y: entry.location.getY(), z: entry.location.getZ(), wanderRadius: 0 });
     if (!npc) continue;
     npc.__skipDefaultRespawn = true; // back when the house next loads, not inside a closed instance
@@ -115,6 +154,13 @@ function refreshMonsters(house) {
     state.monsters.set(npc, entry);
     house.hideFurniture(entry.furniture);
   }
+}
+
+function restoreGuardFurniture(house) {
+  const state = stateOf(house);
+  for (const [npc, entry] of [...state.monsters]) despawn(house, npc, entry);
+  for (const furniture of state.dead) house.showFurniture(furniture);
+  state.dead.clear();
 }
 
 function despawn(house, npc, entry) {
@@ -148,39 +194,117 @@ function sameRoom(a, b) {
 
 // Challenge mode (the throne room lever's second op)
 
-function setChallengeMode(house, on) {
-  stateOf(house).challenge = on;
+function setChallengeMode(house, on, pvp = false) {
+  const state = stateOf(house);
+  state.challenge = !!on;
+  state.pvp = !!on && !!pvp;
+  if (!state.challenge) {
+    for (const [npc] of state.monsters) {
+      if (npc.isRegistered()) npc.getCombat().reset();
+    }
+  }
+  refreshMonsters(house);
 }
 
 function inChallengeMode(house) {
   return states.get(house)?.challenge === true;
 }
 
+function inPvpMode(house) {
+  return states.get(house)?.pvp === true;
+}
+
+function isHouseMonster(npc) {
+  return !!npc && MONSTER_IDS.has(npc.getId());
+}
+
+/** House.npcAggression: dungeon guards hunt only while a challenge mode is on. */
+function npcAggression(house, npc) {
+  if (!isHouseMonster(npc)) return null;
+  return inChallengeMode(house) ? null : false;
+}
+
+/** Live guards attack a combat-126 owner (rsprox.net 2877 ticks 197-198). */
+function npcAggressionOverride(house, npc) {
+  if (!isHouseMonster(npc) || !inChallengeMode(house)) return null;
+  return { aggressive: true, ignoreCombatLevel: true };
+}
+
+function underground(house, player) {
+  const position = house.getRoomPositionAt(player.getLocation());
+  const room = position && house.getRoom(position);
+  return !!room && Data.ROOM_BY_KEY.get(room.roomKey)?.basement === true;
+}
+
+function canFightUnderground(attacker, target, house) {
+  if (!inPvpMode(house) || !attacker?.isPlayer?.() || !target?.isPlayer?.()) return null;
+  return underground(house, attacker.getAsPlayer()) && underground(house, target.getAsPlayer()) ? true : null;
+}
+
+function syncPvpAttack(player, house) {
+  const want = !!house && inPvpMode(house) && underground(house, player);
+  const was = pvpAttackVisible.get(player) === true;
+  if (was === want) return;
+  if (!want) {
+    const CombatRings = require("./CombatRings.Construction");
+    if (CombatRings.inRing(player)) {
+      pvpAttackVisible.delete(player);
+      return;
+    }
+  }
+  player.getPacketSender().sendPlayerOption(PVP_ATTACK_OPTION, want ? "Attack" : "", true);
+  if (want) pvpAttackVisible.set(player, true);
+  else pvpAttackVisible.delete(player);
+}
+
+function leftHouse(player) {
+  if (teleportFalling.has(player)) finishTeleportFall(player);
+  if (!pvpAttackVisible.has(player)) return;
+  player.getPacketSender().sendPlayerOption(PVP_ATTACK_OPTION, "", true);
+  pvpAttackVisible.delete(player);
+}
+
 /** PlayerHouseInstance.process for each occupant: guards, traps and oubliette hazards. */
 function processOccupant(player, house) {
   const state = states.get(house);
-  if (!state || !isGuest(house, player) || house.buildingMode) return;
+  syncPvpAttack(player, house);
+  if (!state || house.buildingMode) return;
   const at = player.getLocation();
   if (state.challenge) {
+    // Wiki (Dungeon): guards attack nearby players. Live: the owner too (2877 ticks 197-198).
     for (const [npc] of state.monsters) {
       if (npc.isRegistered() && !npc.getCombat().getTarget() && npc.getLocation().getZ() === at.getZ()
         && npc.getLocation().getDistance(at) <= GUARD_REACH) npc.getCombat().attack(player);
     }
-    const last = state.lastTile.get(player);
-    if (!last || !last.equals(at)) {
-      state.lastTile.set(player, at.clone());
-      const trap = furnitureOn(house, at, TRAPS);
-      if (trap) springTrap(player, house, trap.furniture.buildableKey, last);
+    if (!teleportFalling.has(player)) {
+      const last = state.lastTile.get(player);
+      if (!last || !last.equals(at)) {
+        state.lastTile.set(player, at.clone());
+        const trap = furnitureOn(house, at, TRAPS);
+        // Live springs for the owner too (rsprox.net 2885). Other traps still wait for a guest.
+        if (trap && (trap.furniture.buildableKey === "TELEPORT_TRAP" || isGuest(house, player))) {
+          springTrap(player, house, trap, last, at);
+        }
+      }
     }
   }
-  if (Misc.getRandom(HAZARD_INTERVAL - 1) === 0) {
+  if (isGuest(house, player) && Misc.getRandom(HAZARD_INTERVAL - 1) === 0) {
     const floor = furnitureOn(house, at, OUBLIETTE_FLOOR_KEYS);
     if (floor) hurt(player, OUBLIETTE_FLOORS[floor.furniture.buildableKey]);
   }
 }
 
 function furnitureOn(house, at, keys) {
-  return house.furnitureEntries().find(entry => keys.has(entry.furniture.buildableKey) && entry.location.equals(at)) ?? null;
+  return house.furnitureEntries().find(entry => keys.has(entry.furniture.buildableKey) && covers(entry, at, house)) ?? null;
+}
+
+function covers(entry, at, house) {
+  if (entry.location.getZ() !== at.getZ()) return false;
+  const def = CacheDefinitions.getObject(house.furnitureObjectId(entry.room, entry.furniture));
+  const width = (entry.face & 1) ? def?.sizeY ?? 1 : def?.sizeX ?? 1;
+  const height = (entry.face & 1) ? def?.sizeX ?? 1 : def?.sizeY ?? 1;
+  return at.getX() >= entry.location.getX() && at.getX() < entry.location.getX() + width
+    && at.getY() >= entry.location.getY() && at.getY() < entry.location.getY() + height;
 }
 
 function hurt(player, [min, max]) {
@@ -188,12 +312,14 @@ function hurt(player, [min, max]) {
 }
 
 /** Higher Agility dodges more often (Wiki); the odds are this server's. */
-function springTrap(player, house, trap, from) {
+function springTrap(player, house, trap, from, at) {
+  const key = trap.furniture.buildableKey;
+  if (key === "TELEPORT_TRAP") return springTeleportTrap(player, house, trap, from, at);
   if (Misc.getRandom(199) < player.getSkillManager().getCurrentLevel(Skill.AGILITY)) {
     player.sendMessage("You avoid the trap.");
     return;
   }
-  switch (trap) {
+  switch (key) {
     case "SPIKE_TRAP":
       hurt(player, [2, 6]);
       if (from) player.moveTo(from);
@@ -212,13 +338,199 @@ function springTrap(player, house, trap, from) {
       player.getSkillManager().setCurrentLevel(Skill.AGILITY, Math.max(0, player.getSkillManager().getCurrentLevel(Skill.AGILITY) - 3), true);
       player.sendMessage("A marble block falls on you, leaving you bruised.");
       break;
-    case "TELEPORT_TRAP": {
-      const oubliette = house.furnitureEntries().find(entry => entry.room.roomKey === "OUBLIETTE");
-      if (oubliette) player.moveTo(oubliette.location);
-      player.sendMessage("You are teleported into the oubliette!");
-      break;
+  }
+}
+
+function dodgeChance(level) {
+  const [low, high] = TELEPORT_DODGE;
+  return (low + (high - low) * (Math.min(99, Math.max(1, level)) - 1) / 98) / 100;
+}
+
+function hideTeleportTraps(house) {
+  let changed = false;
+  for (const entry of house.furnitureEntries()) {
+    if (entry.furniture.buildableKey !== "TELEPORT_TRAP") continue;
+    if (entry.furniture.displayObjectId === TELEPORT_HIDDEN) continue;
+    Object.defineProperty(entry.furniture, "displayObjectId", { value: TELEPORT_HIDDEN, writable: true, configurable: true, enumerable: false });
+    changed = true;
+  }
+  if (changed) house.redrawFurniture();
+}
+
+function showTeleportTraps(house) {
+  let changed = false;
+  for (const entry of house.furnitureEntries()) {
+    if (entry.furniture.buildableKey !== "TELEPORT_TRAP") continue;
+    if (entry.furniture.displayObjectId == null) continue;
+    delete entry.furniture.displayObjectId;
+    changed = true;
+  }
+  if (changed && !house.isDestroyed?.()) house.redrawFurniture();
+}
+
+function flashTeleportPit(house, trap, at) {
+  const previous = teleportPits.get(trap.furniture);
+  if (previous) house.removeExtraObject(previous.object);
+  // Live opens the pit only on the tile that was stepped on (2885 ticks 2857 and 5069).
+  const drawn = house.furnitureObjects.find(object => object.getLocation().getX() === at.getX()
+    && object.getLocation().getY() === at.getY() && object.getLocation().getZ() === at.getZ()
+    && (object.getId() === TELEPORT_HIDDEN || object.getId() === Ids.loc("poh_trap_5")));
+  const object = new GameObject(TELEPORT_PITFALL, at.clone(), drawn?.getType() ?? 22, drawn?.getFace() ?? 2, house);
+  house.addExtraObject(object);
+  const token = { object };
+  teleportPits.set(trap.furniture, token);
+  for (const occupant of house.getPlayers()) {
+    occupant.getPacketSender().sendAreaSound(TELEPORT_SOUND, at.getX(), at.getY(), at.getZ(), 1, 0, 5);
+  }
+  TaskManager.submit(new CountdownTask(house, TELEPORT_PIT_TICKS, () => {
+    if (teleportPits.get(trap.furniture) !== token) return;
+    teleportPits.delete(trap.furniture);
+    if (!house.isDestroyed?.()) house.removeExtraObject(object);
+  }));
+}
+
+function springTeleportTrap(player, house, trap, from, at) {
+  flashTeleportPit(house, trap, at);
+  const level = player.getSkillManager().getCurrentLevel(Skill.AGILITY);
+  if (Math.random() < dodgeChance(level)) return dodgeTeleportTrap(player, trap, from, at);
+  failTeleportTrap(player, house, at);
+}
+
+function dodgeTeleportTrap(player, trap, from, at) {
+  const sides = teleportSides(trap, at, from);
+  const landing = sides[Math.random() < 0.5 ? 0 : 1] ?? sides[0];
+  player.getSkillManager().addExperiences(Skill.AGILITY, TELEPORT_XP);
+  player.performAnimation(new Animation(TELEPORT_MISS));
+  if (!landing) return;
+  player.moveTo(landing);
+  const opposite = sides.find(side => !side.equals(landing)) ?? at;
+  const dx = landing.getX() - at.getX(), dy = landing.getY() - at.getY();
+  const direction = dx === 1 ? 1 : dx === -1 ? 3 : dy === 1 ? 0 : 2;
+  // Live exactmove starts on the trap and ends on the far side while the player is already on
+  // the landing tile (2885 ticks 2857 and 3912).
+  const move = new ForceMovement(at.clone(), new Location(opposite.getX() - at.getX(), opposite.getY() - at.getY(), 0), 0, 29, direction, TELEPORT_MISS);
+  player.setForceMovement(move);
+  TaskManager.submit(new CountdownTask(player, 1, () => {
+    if (player.getForceMovement() === move) player.setForceMovement(null);
+  }));
+}
+
+function teleportSides(trap, at, from) {
+  const alongX = from && from.getY() === at.getY() && from.getX() !== at.getX();
+  const delta = alongX ? [1, 0] : [0, 1];
+  return [
+    new Location(at.getX() + delta[0], at.getY() + delta[1], at.getZ()),
+    new Location(at.getX() - delta[0], at.getY() - delta[1], at.getZ()),
+  ];
+}
+
+function failTeleportTrap(player, house, at) {
+  if (teleportFalling.has(player)) return;
+  teleportFalling.add(player);
+  player.getMovementQueue().setBlockMovement(true).reset();
+  player.performAnimation(new Animation(TELEPORT_FALL));
+  player.performGraphic(new Graphic(TELEPORT_SMOKE));
+  TaskManager.submit(new CountdownTask(player, TELEPORT_HANG_TICKS, () => dropTeleportVictim(player, house, at)));
+}
+
+function dropTeleportVictim(player, house, at) {
+  if (player.getPrivateArea() !== house || house.isDestroyed()) return finishTeleportFall(player);
+  const dest = teleportDestination(house, at);
+  if (dest) player.moveTo(dest);
+  TaskManager.submit(new CountdownTask(player, 1, () => landTeleportVictim(player, house)));
+}
+
+function landTeleportVictim(player, house) {
+  if (player.getPrivateArea() === house && !house.isDestroyed()) {
+    player.performAnimation(new Animation(TELEPORT_LAND));
+    const at = player.getLocation();
+    const floor = house.furnitureEntries().find(entry => entry.location.getZ() === at.getZ()
+      && TELEPORT_LAND_EXTRA[entry.furniture.buildableKey] && covers(entry, at, house));
+    const extra = TELEPORT_LAND_EXTRA[floor?.furniture.buildableKey] ?? 963;
+    for (const occupant of house.getPlayers()) {
+      occupant.getPacketSender().sendAreaSound(TELEPORT_LAND_SOUND, at.getX(), at.getY(), at.getZ(), 1, 0, 5);
+      occupant.getPacketSender().sendAreaSound(extra, at.getX(), at.getY(), at.getZ(), 1, 0, 5);
     }
   }
+  finishTeleportFall(player);
+}
+
+function finishTeleportFall(player) {
+  teleportFalling.delete(player);
+  player.getMovementQueue().setBlockMovement(false);
+}
+
+function teleportDestination(house, at) {
+  const oubliette = chosenOubliette(house);
+  if (oubliette) return oublietteLanding(house, oubliette);
+  return dungeonFallback(house, at);
+}
+
+function chosenOubliette(house) {
+  const rooms = [];
+  for (let plane = 0; plane < 3; plane++) for (let x = 0; x < house.gridSize; x++) for (let y = 0; y < house.gridSize; y++) {
+    const position = { plane, x, y };
+    if (house.getRoom(position)?.roomKey === "OUBLIETTE") rooms.push(position);
+  }
+  if (!rooms.length) return null;
+  // Wiki Teleport trap: most expensive, then the one built last. The save keeps no build order,
+  // so equal rooms use the last room in the house grid.
+  return rooms.reduce((best, room) => oublietteValue(house, room) >= oublietteValue(house, best) ? room : best);
+}
+
+function oublietteValue(house, position) {
+  const room = house.getRoom(position);
+  let value = Data.ROOM_BY_KEY.get("OUBLIETTE")?.cost ?? 0;
+  for (const furniture of Object.values(room?.furnitureByLocation ?? {})) {
+    value += furnitureValue(furniture.buildableKey);
+  }
+  return value;
+}
+
+function furnitureValue(key) {
+  const buildable = Data.BUILDABLE_BY_KEY.get(key);
+  let value = 0;
+  for (const material of buildable?.materials ?? []) {
+    if (material.itemId === COINS) value += material.amount;
+    else if (material.itemId) value += (ItemDefinition.forId(material.itemId)?.getValue() ?? 0) * material.amount;
+  }
+  return value;
+}
+
+function oublietteLanding(house, position) {
+  const floors = house.hotspotTiles(position).filter(tile => Data.hotspotIn("OUBLIETTE", tile.id)?.key === OUBLIETTE_FLOOR_SPACE);
+  const tile = floors[0];
+  if (tile) return new Location(tile.x, tile.y, tile.plane);
+  const ladder = house.furnitureEntries().find(entry => sameRoom(entry.position, position));
+  return ladder?.location ?? null;
+}
+
+function dungeonFallback(house, at) {
+  const tiles = [];
+  for (let plane = 0; plane < 3; plane++) for (let x = 0; x < house.gridSize; x++) for (let y = 0; y < house.gridSize; y++) {
+    const position = { plane, x, y };
+    const room = house.getRoom(position);
+    if (!room || !Data.ROOM_BY_KEY.get(room.roomKey)?.basement || room.roomKey === "OUBLIETTE") continue;
+    for (const tile of roomFloorTiles(house, position)) {
+      if (tile.equals(at)) continue;
+      if (Math.max(Math.abs(tile.getX() - at.getX()), Math.abs(tile.getY() - at.getY())) > TELEPORT_FALLBACK) continue;
+      tiles.push(tile);
+    }
+  }
+  if (!tiles.length) return null;
+  return tiles[Misc.getRandom(tiles.length - 1)];
+}
+
+function roomFloorTiles(house, position) {
+  if (!house.hotspotTiles(position).length) return [];
+  const gridOffset = Math.floor((Palette.HOUSE_SCENE_CHUNKS - house.gridSize) / 2);
+  const x0 = house.allocation.baseX + (gridOffset + position.x) * 8;
+  const y0 = house.allocation.baseY + (gridOffset + position.y) * 8;
+  const tiles = [];
+  for (let dx = 0; dx < 8; dx++) for (let dy = 0; dy < 8; dy++) {
+    tiles.push(new Location(x0 + dx, y0 + dy, position.plane));
+  }
+  return tiles;
 }
 
 // Doors and cage doors
@@ -507,4 +819,7 @@ function attachDungeon(api) {
   api.onNpcDeath(monsterDied);
 }
 
-Object.assign(module.exports, { attachDungeon, refreshMonsters, processOccupant, setChallengeMode, inChallengeMode, isGuest, openChest, searchChest, treasureCoins });
+Object.assign(module.exports, {
+  attachDungeon, refreshMonsters, processOccupant, setChallengeMode, inChallengeMode, inPvpMode,
+  npcAggression, npcAggressionOverride, canFightUnderground, leftHouse, isGuest, openChest, searchChest, treasureCoins,
+});

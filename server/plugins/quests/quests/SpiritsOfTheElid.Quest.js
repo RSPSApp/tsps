@@ -233,6 +233,9 @@ module.exports = function registerSpiritsOfTheElidQuest(api) {
   // The lake's double doors stand on this row; north of it is the lake shore and
   // south of it the golem corridor. Crossing follows the side the player clicked.
   const LAKE_DOOR_TILE = new Location(3354, 9558, 0);
+  // The room before the ancestral doors (x 3349-3355, y 9536-9544) ends with the doors' own tiles: they close its north
+  // edge. The golem corridor beyond them reaches rows 9543 and 9544 too, further east (x 3363 on).
+  const inAncestralEntrance = (x, y) => x <= 3355 && y <= 9544;
   const ANCESTRAL_DOOR_IDS = new Set([
     ObjectIdentifiers.DOOR_250, // 10427
     ObjectIdentifiers.DOOR_251, // 10429 (mirror)
@@ -964,9 +967,29 @@ module.exports = function registerSpiritsOfTheElidQuest(api) {
     player.getPacketSender?.().sendCameraReset?.();
   }
 
+  // The genie's lamp on his table: neither a Take nor a spell gets it, he objects in his own words (rsprox 232/03199 ticks
+  // 9215-9217 and 9303, 243/930110 ticks 2884-2887 and 2929).
+  const LAMP_ITEM_ID = 6796;
+  const LAMP_TILE = { x: 3369, y: 9317, z: 0 };
+  const isGenieLamp = (groundItem) => {
+    const at = groundItem?.getPosition?.();
+    return groundItem?.isStaticSpawn?.() === true && groundItem.getItem().getId() === LAMP_ITEM_ID && Boolean(at)
+      && at.getX() === LAMP_TILE.x && at.getY() === LAMP_TILE.y && at.getZ() === LAMP_TILE.z;
+  };
+  function refuseLampPickup(event) {
+    if (event.handled || !isGenieLamp(event.groundItem)) return;
+    event.handled = true;
+    startTranscript(api, event.player, GENIE_NPC_ID, "Genie (Spirits of the Elid)", "attempting-to-take-the-lamp-on-his-table");
+  }
+  function refuseLampTelegrab(request) {
+    if (request.allow === false || !isGenieLamp(request.groundItem)) return;
+    request.allow = false;
+    startTranscript(api, request.player, GENIE_NPC_ID, "Genie (Spirits of the Elid)", "attempting-to-cast-any-spell-while-in-the-crevice");
+  }
+
   function handleGroundItemPickup(event) {
     const { player, groundItemId } = event;
-    if (groundItemId !== ANCESTRAL_KEY_ITEM_ID) return;
+    if (groundItemId !== ANCESTRAL_KEY_ITEM_ID || event.source === "telegrab") return;
     // The key sits in the shrine's alcove: OSRS requires Telekinetic Grab.
     event.handled = true;
     player.sendMessage("You can't reach that from here.");
@@ -1142,8 +1165,8 @@ module.exports = function registerSpiritsOfTheElidQuest(api) {
   function useAncestralDoor(player) {
     const source = doorClickSource.get(player);
     doorClickSource.delete(player);
-    const clickY = source?.y ?? player.getLocation().getY();
-    if (clickY >= 9544) {
+    const at = player.getLocation();
+    if (!inAncestralEntrance(source?.x ?? at.getX(), source?.y ?? at.getY())) {
       player.moveTo(DUNGEON_ENTRY_TILE);
       return;
     }
@@ -1580,6 +1603,8 @@ module.exports = function registerSpiritsOfTheElidQuest(api) {
   api.onItemOnItem(handleItemOnItem);
   api.onItemOnNpc(handleItemOnNpc);
   api.onItemOnObject(handleItemOnObject, { noted: false });
+  api.onGroundItemPickup(refuseLampPickup);
+  api.onCustomEvent("magic:can-telekinetic-grab", refuseLampTelegrab);
   api.onGroundItemPickup(handleGroundItemPickup);
   api.onObjectRoute(handleObjectRoute);
   api.onObjectInteraction(handleObjectInteraction);

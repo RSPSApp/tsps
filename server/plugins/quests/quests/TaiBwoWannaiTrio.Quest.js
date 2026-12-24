@@ -16,6 +16,7 @@
  *   Village    the tribal statue and the bamboo hut doors.
  * The stages are the native tbwt_main varp (320); State.TaiBwoWannaiTrio.js lists them.
  */
+const { settleAtShutdown } = require("../QuestShutdown");
 const createState = require("../taibwowannaitrio/State.TaiBwoWannaiTrio");
 const { buildJournal } = require("../taibwowannaitrio/Journal.TaiBwoWannaiTrio");
 
@@ -90,10 +91,22 @@ module.exports = function registerTaiBwoWannaiTrioQuest(api) {
     // hand out after the quest; the 2,000 coins came with Timfraku's box and aren't listed.
     otherRewards: ["5,000 Fishing XP", "5,000 Cooking XP", "2,500 Attack XP", "2,500 Strength XP"],
     buildJournal: (player) => buildJournal(t, player),
+    journalAsSent: true,
   });
 
+  /**
+   * "fishing:unlocked" (Fishing.plugin.js): the vessel works from Lubufu's apprenticeship on (Wiki, the quest page:
+   * "You can now catch raw karambwan"). A complete quest counts too, for one completed without his talk.
+   */
+  function answerFishingUnlock(request) {
+    if (!request?.player || request.unlock !== "karambwan_vessel") return;
+    request.allowed = t.state(request.player, KEY.LUBUFU) >= t.LUBUFU.APPRENTICE || t.quest.isComplete(request.player);
+  }
+
   api.onCustomEvent("npc-dialogue:line", line);
+  api.onCustomEvent("fishing:unlocked", answerFishingUnlock);
   api.onPlayerLogout(logout);
+  settleAtShutdown(api, t.flushPending);
   api.onPlayerLogin(login);
   t.units = {
     Timfraku: require("../taibwowannaitrio/Timfraku.TaiBwoWannaiTrio")(api, t),

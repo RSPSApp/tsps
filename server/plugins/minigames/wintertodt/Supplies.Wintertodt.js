@@ -22,6 +22,7 @@
  * shattering when dropped.
  */
 
+const { offHandSwap } = require("../../items/OffHandSwap");
 const Herblore = require("../../skills/herblore/Common.Herblore");
 const Shared = require("./Shared.Wintertodt");
 const Round = require("./Round.Wintertodt");
@@ -321,18 +322,9 @@ function ateFood({ player, itemId, restores }) {
 
 // ------------------------------------------------------------------ torch
 
-const TORCH_SWAP = new Map([
-  [Shared.ITEM.BRUMA_TORCH, Shared.ITEM.BRUMA_TORCH_OFFHAND],
-  [Shared.ITEM.BRUMA_TORCH_OFFHAND, Shared.ITEM.BRUMA_TORCH],
-]);
-
-/** "Swap" turns the bruma torch between its weapon and off-hand forms, in the same slot. */
+/** "Swap" turns the bruma torch between its weapon and off-hand forms. */
 function swapTorch(event) {
-  const { player, slot, itemId } = event;
-  const other = TORCH_SWAP.get(itemId);
-  if (other == null) return false;
-  player.getInventory().setItem(slot, newItem(other)).refreshItems();
-  return true;
+  return offHandSwap(Shared.core(), event, Shared.ITEM.BRUMA_TORCH, Shared.ITEM.BRUMA_TORCH_OFFHAND);
 }
 
 // ------------------------------------------------------------------ drops

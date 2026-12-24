@@ -30,11 +30,12 @@
  *   Back later (stage 60): straight into the fight (t5090-t5094). The champion dead: stage 62, the High Priest freed
  *   (11480), the door bcs_tomb_door_normal (t5757).
  *
- * Wiki only: the riddle is random per player (its words from the two recorded riddles' shape). Ours: a dart's damage
- * (1-10, "up to 10" on the Wiki; 9 recorded) and stun (four ticks; the capture's two stuns held the player three and
- * five); the escape door leaves the fight for the corridor; the freed High Priest stands where the fight left him.
+ * Wiki only: the riddle is random per player (its words from the two recorded riddles' shape). A dart's
+ * hits were 5 to 10 and its stun three ticks in twelve of the thirteen (the next step came after five in the other) of two recordings
+ * (one is rsprox 227/00101, t9552-t9635). Ours: the escape door leaves the fight for the corridor; the freed High Priest stands where the fight left him.
  */
-const { createQuestScenes } = require("../QuestScenes");
+const { createQuestScenes, holdSceneClicks } = require("../QuestScenes");
+const { died } = require("../../world/Landing");
 const TEXTS = require("./data/texts.json");
 
 const RECOVERY_ATTRIBUTE = "quest.beneath_cursed_sands.tomb-exit";
@@ -84,7 +85,7 @@ const LANES = Object.freeze([
 ]);
 const DART_STEPS = 5;
 const DART_SEQ = 8687;
-const STUN_TICKS = 4;
+const STUN_TICKS = 3;
 const WOODPLAQUE = { INTERFACE: 749, FIRST: 3, LINES: 11 };
 const EMPTY_PLAQUE = "The plaque has four empty slots on it."; // t2563 (no dump step)
 
@@ -172,7 +173,7 @@ function register(api, common, talk) {
     fade(player, true);
     common.later(player, 1, () => player.getPacketSender().sendVarbit(common.VARBIT.MINIMAP, 2));
     common.later(player, 2, () => {
-      if (tombs.get(player) !== state) return;
+      if (tombs.get(player) !== state || died(player)) return;
       common.closeChat(player);
       Scenes.end(player, false);
       player.moveTo(new Location(...TOMB.exit));
@@ -189,14 +190,9 @@ function register(api, common, talk) {
     };
   }
   /**
-   * Escape, or a click on the world, during the champion's scene keeps its line and its walk: the scene goes on only
-   * from the line's continue, so a dropped chat would leave the player held in the copy. Ours: no recording does it.
+   * The champion's scene goes on only from its line's continue, so its clicks are held.
    */
-  function keepScene(event) {
-    if (tombs.get(event.player)?.cutscene) event.handled = true;
-  }
-  api.onCustomEvent("interface:close", keepScene);
-  api.onCustomEvent("player:world-input", keepScene);
+  holdSceneClicks(api, (player) => tombs.get(player)?.cutscene === true);
   function tombEnded(player) {
     const state = tombs.get(player);
     if (!state) return;
@@ -281,7 +277,7 @@ function register(api, common, talk) {
     common.gfx(player, GFX.STUNNED, 124);
     common.anim(player, SEQ.BLOCK);
     common.sound(player, SOUND.STUNNED);
-    const damage = 1 + Math.floor(Math.random() * 10);
+    const damage = 5 + Math.floor(Math.random() * 6);
     player.getCombat().getHitQueue().addPendingDamage([new api.core.HitDamage(damage, api.core.HitMask.RED)]);
     player.getMovementQueue().reset().setBlockMovement(true);
     later(state, STUN_TICKS, () => {

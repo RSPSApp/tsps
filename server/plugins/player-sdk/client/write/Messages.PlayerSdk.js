@@ -267,9 +267,9 @@ function walk(x, y, run) {
   return { type: "move", worldX: x, worldY: y, modifierFlags: 0, ...(run === undefined ? {} : { run: run === true }) };
 }
 
-/** Whether the server runs this chat line as a command: ChatPacketListener.handleText strips < and >, trims, and runs "::...". */
+/** Whether the server runs this chat line as a command, by its own reading (Misc.commandText). */
 function typesCommand(text) {
-  return String(text ?? "").replace(/[<>]/g, "").trim().startsWith("::");
+  return require("../../core/Core.PlayerSdk").core().Misc.commandText(text).startsWith("::");
 }
 
 function say(text) {

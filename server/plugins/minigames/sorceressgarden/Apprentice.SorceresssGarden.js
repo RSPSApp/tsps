@@ -33,6 +33,8 @@
 const Gardens = require("./Gardens.SorceresssGarden");
 const ObstacleRunner = require("../../skills/agility/ObstacleRunner.Agility");
 const { loadTranscripts } = require("../../quests/QuestRuntime");
+const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
+const { aboard } = require("../../world/Landing");
 
 const {
   APPRENTICE_TILE,
@@ -180,6 +182,7 @@ function teleportIn(player, npc) {
   npc?.setPositionToFace?.(player.getLocation());
   player.getMovementQueue().reset();
   player.getMovementQueue().setBlockMovement(true);
+  const stillAboard = aboard(player);
   later(1, () => {
     const at = player.getLocation();
     if (npc) {
@@ -192,6 +195,7 @@ function teleportIn(player, npc) {
       .sendAreaSound(CURSE.SOUND_IMPACT, at.getX(), at.getY(), at.getZ());
     later(3, () => {
       player.getMovementQueue().setBlockMovement(false);
+      if (!stillAboard()) return;
       player.moveTo(new core.Location(LANDING.x, LANDING.y, PLANE));
       player.setAttribute(TELEPORTED_ATTRIBUTE, true);
     });
@@ -223,13 +227,15 @@ function handleLine(event) {
   if (event.text === TRANSCRIPT_SPELL_LINE) {
     event.skip = true;
   } else if (event.text === FIRST_VISIT_LAST_LINE) {
-    event.after = () => teleportIn(event.player, event.npc);
+    event.after = () => {
+      if (maySetOff(event.player, placeOf(event))) teleportIn(event.player, event.npc);
+    };
   }
 }
 
 /** "The player is teleported to the Sorceress's Garden" (returning visits). */
 function handleAction(event) {
-  if (!isApprentice(event) || event.handled || event.action !== "teleport") return;
+  if (!isApprentice(event) || event.handled || event.action !== "teleport" || !talkMaySetOff(event)) return;
   event.handled = true;
   event.end = true;
   teleportIn(event.player, event.npc);

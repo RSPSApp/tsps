@@ -5,13 +5,14 @@
  *   table in npc-drops.json) on its centre tile.
  * - Charged ice, for a kill under 3:00 when the player has none (Wiki); its untradeable-drop
  *   message is the loot drop notification's (captured after the drop lines).
- * - A Venator shard comes with no other main-table loot (Wiki).
+ * - A Venator shard comes with no regular loot and no supplies (Wiki).
  * - The frozen cache opens into its own Wiki table (pre-roll 1/50: another cache, an Ancient icon
  *   or a Venator shard).
  */
 const fs = require("fs");
 const path = require("path");
 const Common = require("./Common.PhantomMuspah");
+const Lair = require("./Lair.PhantomMuspah");
 const Scoreboard = require("./Scoreboard.PhantomMuspah");
 const Achievements = require("./CombatAchievements.PhantomMuspah");
 const { sendBossKillCount } = require("../../interface/BossKillCount.plugin");
@@ -38,12 +39,18 @@ function preciseTiming(player) {
   return Number.isInteger(id) && player?.getPacketSender?.()?.getVarbit?.(id) === 1;
 }
 
+/**
+ * The kill stands from its last hitpoint, also for a player who dies with it and has respawned by now
+ * (docs/npc-drops.md, "A kill as its player dies"). Their lair is gone, so only the count, its tasks and the times are left.
+ */
 function onMuspahDeath({ npc, killer }) {
   const fight = npc?.__muspahFight?.session?.quest ? null : npc?.__muspahFight;
-  if (!fight || fight.stopped) return;
+  if (!fight) return;
   const player = fight.player;
+  const left = fight.stopped;
+  if (left && !(fight.over && fight.session.ended && player.isRegistered())) return;
   if (killer !== player) {
-    fight.finished();
+    if (!left) fight.finished();
     return;
   }
   const kills = Common.count(player, Common.KILLS_ATTRIBUTE) + 1;
@@ -66,15 +73,26 @@ function onMuspahDeath({ npc, killer }) {
   }
   Scoreboard.won(ticks);
   fight.lootTicks = ticks;
-  fight.finished();
+  if (!left) fight.finished();
 }
 
-/** The loot lands on the Muspah's centre tile (captured). */
+/**
+ * The loot lands on the Muspah's centre tile (captured). A player who dies with it loses it with the lair (ours, as
+ * Zulrah's). For one who has left alive the lair is gone, so it lies by the crevice, where they come out (ours).
+ */
 function lootOnCentre(event) {
   const npc = event.npc;
-  if (!npc?.__muspahFight) return;
+  const session = npc?.__muspahFight?.session;
+  if (!session) return;
+  event.lostWithDeath = true;
+  if (session.ended) {
+    event.location = Lair.exitLocation();
+    event.area = null;
+    return;
+  }
   const centre = Math.floor(npc.getSize() / 2);
   event.location = npc.getLocation().clone().add(centre, centre);
+  event.exit = Lair.exitLocation();
 }
 
 /** In the inventory or a bank tab; the search tab only holds copies of what the tabs hold. */
@@ -84,29 +102,42 @@ function owns(player, itemId) {
   return (player.getBanks?.() ?? []).some((bank, tab) => tab !== searchTab && bank?.getAmount?.(itemId) > 0);
 }
 
-let mainTableIds = null;
+let regularIds = null;
 
-/** The item ids of the Muspah's main table (rolled once per kill, not separately). */
-function mainTable() {
-  if (mainTableIds) return mainTableIds;
-  const file = path.join(__dirname, "..", "..", "..", "data", "definitions", "npc-drops.json");
-  const { tables } = JSON.parse(fs.readFileSync(file, "utf8"));
+/** The item ids of all the Muspah's loot but the uniques: its main table, the shared tables' items and the supplies. */
+function regularLoot() {
+  if (regularIds) return regularIds;
+  const read = (name) => JSON.parse(fs.readFileSync(path.join(__dirname, "..", "..", "..", "data", "definitions", name), "utf8"));
+  const { tables } = read("npc-drops.json");
+  const shared = read("npc-drop-subtables.json");
   const list = Array.isArray(tables) ? tables : Object.values(tables);
   const table = list.find((entry) => entry.table_id === "phantom_muspah");
-  mainTableIds = new Set((table?.entries ?? []).filter((entry) => !entry.separate_roll && Number.isInteger(entry.item_id)).map((entry) => entry.item_id));
-  return mainTableIds;
+  const seen = new Set();
+  const { CHAOS_TALISMAN, NATURE_TALISMAN } = Common.core.ItemIdentifiers;
+  const idsOf = (entries) => (entries ?? []).flatMap((entry) => {
+    if (entry.location_talisman) return [CHAOS_TALISMAN, NATURE_TALISMAN];
+    if (!entry.shared_table) return Number.isInteger(entry.item_id) ? [entry.item_id] : [];
+    if (seen.has(entry.shared_table)) return [];
+    seen.add(entry.shared_table);
+    return idsOf(shared[entry.shared_table]?.entries);
+  });
+  regularIds = new Set(idsOf((table?.entries ?? []).filter((entry) => entry.section !== "Unique")));
+  return regularIds;
 }
 
-/** Charged ice for a quick kill, and nothing from the main table beside a Venator shard. */
+/**
+ * Charged ice for a quick kill, and nothing regular beside a Venator shard: "If the player gets a Venator shard, they
+ * will not get any other drop" (Wiki). Tertiary drops stay: a recorded shard came with a brimstone key (rsprox 235/03329).
+ */
 function editDrops(event) {
   const fight = event.npc?.__muspahFight;
   if (!fight || !Array.isArray(event.drops)) return;
   const { ItemIdentifiers } = Common.core;
   const { player } = event;
   if (event.drops.some((drop) => drop.itemId === ItemIdentifiers.VENATOR_SHARD)) {
-    const main = mainTable();
+    const regular = regularLoot();
     for (let i = event.drops.length - 1; i >= 0; i--) {
-      if (main.has(event.drops[i].itemId)) event.drops.splice(i, 1);
+      if (regular.has(event.drops[i].itemId)) event.drops.splice(i, 1);
     }
   }
   const ticks = fight.lootTicks ?? Infinity;

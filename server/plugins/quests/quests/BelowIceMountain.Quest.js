@@ -4,6 +4,7 @@
  * The five saved story stages remain compatible with existing characters; the
  * cache receives OSRS's separate main, recruitment, reward and emote varbits.
  */
+const { landing } = require("../../world/Landing");
 const CameraShake = require("../../interface/CameraShake.plugin");
 const { setCutsceneInterface } = require("../QuestScenes");
 
@@ -356,7 +357,10 @@ module.exports = function registerBelowIceMountainQuest(api) {
     sender.sendVarbit(FLEX_VARBIT, attrFlag(player, FLEX_UNLOCKED_ATTRIBUTE) || attrFlag(player, ATLAS_SESSIONS_ATTRIBUTE) > 0 ? 1 : 0);
     sender.sendVarbit(WORKOUT_VARBIT, Math.max(0, attrFlag(player, ATLAS_SESSIONS_ATTRIBUTE) - 1));
     sender.sendVarbit(REWARD_VARBIT, stage >= STAGE_COMPLETE ? 1 : 0);
-    sender.sendVarbit(RAMARNO_MOVED_VARBIT, attrFlag(player, MET_RAMARNO_ATTRIBUTE));
+    // Finished without the flag (a save from before it, a completed-by-staff quest): he still stands at his forge. While the reward
+    // is up he waits at the entrance, and goes once he has said so (rsprox 226/01636 t2253-t2285).
+    const atForge = stage >= STAGE_COMPLETE && !attrFlag(player, REWARD_PENDING_ATTRIBUTE) ? 1 : 0;
+    sender.sendVarbit(RAMARNO_MOVED_VARBIT, Math.max(atForge, attrFlag(player, MET_RAMARNO_ATTRIBUTE)));
   }
 
   function attrFlag(player, attribute) {
@@ -904,8 +908,8 @@ module.exports = function registerBelowIceMountainQuest(api) {
     const start = player.getLocation().clone(), end = scene.sourceTile(x, y);
     const dx = end.getX() - start.getX(), dy = end.getY() - start.getY();
     const direction = Math.abs(dx) > Math.abs(dy) ? dx > 0 ? 1 : 3 : dy > 0 ? 0 : 2;
-    TaskManager.submit(new ForceMovementTask(player, ticks, new ForceMovement(start,
-      new Location(dx, dy, 0), 0, ticks * 30, direction, 824)));
+    TaskManager.submit(landing(new ForceMovementTask(player, ticks, new ForceMovement(start,
+      new Location(dx, dy, 0), 0, ticks * 30, direction, 824)), player));
   }
 
   function sceneWalk(actor, scene, path) {
@@ -1047,8 +1051,8 @@ module.exports = function registerBelowIceMountainQuest(api) {
       pauseSceneAction(event, ENTRANCE_VARIANT, 1);
     } else if (stepId === "RDp8vn") {
       // 2043: a one-tile step over the tripwire (exact move, 20 to 50 cycles); 2046 next line.
-      TaskManager.submit(new ForceMovementTask(player, 2, new ForceMovement(player.getLocation().clone(),
-        new Location(0, 1, 0), 20, 50, 0, TRIPWIRE_STEP_SEQ)));
+      TaskManager.submit(landing(new ForceMovementTask(player, 2, new ForceMovement(player.getLocation().clone(),
+        new Location(0, 1, 0), 20, 50, 0, TRIPWIRE_STEP_SEQ)), player));
       pauseSceneAction(event, ENTRANCE_VARIANT, 3);
     } else if (stepId === "9cN7I_") {
       const burntof = scene.crew?.[0];
@@ -1132,9 +1136,9 @@ module.exports = function registerBelowIceMountainQuest(api) {
       const start = player.getLocation().clone();
       const dx = tile.getX() - start.getX(), dy = tile.getY() - start.getY();
       const direction = Math.abs(dx) > Math.abs(dy) ? dx > 0 ? 1 : 3 : dy > 0 ? 0 : 2;
-      TaskManager.submit(new ForceMovementTask(player, ticks, new ForceMovement(
+      TaskManager.submit(landing(new ForceMovementTask(player, ticks, new ForceMovement(
         start, new Location(dx, dy, 0), 0, ticks * 30, direction, 824
-      )));
+      )), player));
     }
     if (event.camera) {
       const [x, y, height, rate, rate2] = event.camera;
@@ -2140,6 +2144,12 @@ module.exports = function registerBelowIceMountainQuest(api) {
   function syncBootstrap({ player }) { syncVariables(player); }
 
   function handleLogin({ player }) {
+    // Logged out with the reward up: its talk at the entrance does not come again.
+    // He has gone to his forge by then, so a finished save talks to him there as one who has met him.
+    if (quest.isComplete(player)) {
+      setFlag(player, REWARD_PENDING_ATTRIBUTE, false);
+      if (!attrFlag(player, MET_RAMARNO_ATTRIBUTE)) setFlag(player, MET_RAMARNO_ATTRIBUTE, true);
+    }
     syncVariables(player);
     // Saved in one of the quest's private copies: someone who died in it is back at their respawn instead.
     const inCopy = player.getLocation().getX() >= FIRST_INSTANCE_X;
@@ -2234,6 +2244,7 @@ module.exports = function registerBelowIceMountainQuest(api) {
   api.onNpcDeath(handleNpcDeath);
   api.onObjectInteraction(handleObjectInteraction);
   api.onObjectInteraction("Willow's bag", { Investigate: handleWillowsBag });
+  api.onCustomEvent("below-ice-mountain:knows-sandwich", (request) => { if (knowsSandwich(request.player)) request.known = true; });
   api.onItemOnItem("Knife", "Bread", handleKnifeSandwich);
   api.onItemOnItem("Knife", "Cooked meat", handleKnifeSandwich);
   api.onItemOnNpc(handleItemOnCrew);

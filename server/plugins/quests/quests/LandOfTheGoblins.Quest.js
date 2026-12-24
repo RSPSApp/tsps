@@ -65,14 +65,11 @@
  *    transform graphic/animation. It ends as a high priest rises and with the quest;
  *    sunlight/combat reversal and the custom name chathead
  *    are not simulated; "[goblin name]" placeholders play verbatim.
- *  - The Makeover Mage's Talk-to is owned by plugins/npcs/MakeOverMage.plugin.js
- *    (name hook, registers earlier), and Morris's Talk-to by FishingContest, so the
- *    mage's LOTG conversation is started when the player enters his house at stage 12
- *    and the whitefish is caught with Bait on the Hemenster fishing spots, or by using a
+ *  - Morris's Talk-to is owned by FishingContest, so the whitefish is caught with Bait on the Hemenster fishing spots, or by using a
  *    raw slimy eel on them (FishingContest owns Bait and asks here once the contest is won).
- *  - Grubfoot's follower walk is talk-driven: he is moved to the lab when the player
- *    talks to Zanik or Oldak there; the walk-in cutscene lines and the pet-following
- *    lines are not simulated (pet conditions answer false).
+ *  - Grubfoot follows from "Follow me." (rsprox 1694) and joins the player again after a door or a teleport;
+ *    his lines on the way and his turning back when led astray are not played, nor the pet-following
+ *    lines (pet conditions answer false). A talk to Zanik or Oldak in the lab brings him there too.
  *  - Temple/enclave NPC ids and tiles come from the RSProx 1694 actor adds, cross-checked
  *    against Quest Helper's guard/priest names (the ids are not sequential by tribe).
  *    Each tribe's priest/guard pair stands in its enclave. The Preacher's sermon has no
@@ -82,6 +79,8 @@
  *  - The 9-4-1 power distribution uses the real cache interface 738 (Add/Subtract on
  *    widgets 21-26, Confirm 38) and drives varbits 13603-13605.
  */
+const { died } = require("../../world/Landing");
+
 module.exports = function registerLandOfTheGoblinsQuest(api) {
   const {
     Equipment,
@@ -92,6 +91,7 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
     Skill,
   } = api.core;
   const { loadTranscripts, registerQuest, refreshQuestList, startTranscript } = require("../QuestRuntime");
+  const { talkMaySetOff } = require("../../world/LastClick");
   const { createQuestScenes } = require("../QuestScenes");
 
   const PAGE = "Land of the Goblins";
@@ -138,6 +138,7 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
   const GOBLIN_TRANSFORM_GRAPHICS = [2036, 2037, 2038, 2039, 2040, 2041];
   const GOBLIN_TRANSFORM_ANIMATION = 9286;
   const GOBLIN_TRANSFORM_DELAY = 22;
+  const GOBLIN_TRANSFORM_TICKS = 6; // rsprox 1694 t951-957, 1702 t4529-4535
   const GOBLIN_TRANSFORM_SOUNDS = [[2266, 0], [2401, 0], [5323, 80]]; // [sound, delay]
   const BERRY_PICK_ANIMATION = 2282; // picking_low
   const BERRY_PICK_TICKS = 2;
@@ -207,10 +208,16 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
   // Helper-facing dialogue knowledge, persisted with the other quest bits.
   const BIT_KNOWS_WHITEFISH = 1 << 14;
   const BIT_MACHINE_EXPLAINED = 1 << 15;
+  // Zanik is out of the cell and High Priest Bighead has not been asked about her yet.
+  const BIT_ASK_ABOUT_ZANIK = 1 << 16;
 
   // NPCs (cache names in NpcIdentifiers.ts).
   const GRUBFOOT_NPC_ID = NpcIdentifiers.GRUBFOOT_8; // 11255, mine entrance / lab
   const GRUBFOOT_POST_NPC_ID = NpcIdentifiers.GRUBFOOT_9; // 11259, Goblin Village after the quest
+  const GRUBFOOT_FOLLOWER_NPC_ID = GRUBFOOT_POST_NPC_ID; // lotg_grubfoot_follower
+  const GRUBFOOT_NPC_IDS = new Set([GRUBFOOT_NPC_ID, GRUBFOOT_FOLLOWER_NPC_ID]);
+  const FOLLOWER_VARP = 447; // follower_npc: id << 16 | index, or -1
+  const FOLLOWER_LOST_DISTANCE = 12; // ours: a door or a teleport away
   const OLDAK_LAB_NPC_ID = NpcIdentifiers.OLDAK_3; // 11384 dorgesh_oldak_there, the world spawn 11398's form
   const OLDAK_CUTSCENE_NPC_ID = NpcIdentifiers.OLDAK; // 11265 lotg_oldak_cutscene (no spawn)
   const OLDAK_RING_NPC_ID = NpcIdentifiers.OLDAK_4; // 11385 dorgesh_oldak_there_1op, without Buy-sphere
@@ -218,6 +225,7 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
   const OLDAK_LAB_NPC_IDS = new Set([OLDAK_LAB_NPC_ID, OLDAK_CUTSCENE_NPC_ID]);
   const ZANIK_LAB_NPC_ID = NpcIdentifiers.ZANIK_17; // 11260
   const ZANIK_CAVE_NPC_ID = NpcIdentifiers.ZANIK_18; // 11261
+  const ZANIK_FOLLOWER_NPC_ID = ZANIK_CAVE_NPC_ID; // lotg_zanik_follower
   const ZANIK_PRISON_NPC_ID = NpcIdentifiers.ZANIK_21; // 11264
   const ZANIK_RING_NPC_ID = NpcIdentifiers.ZANIK_6; // 4506
   const ZANIK_YUBIUSK_NPC_ID = NpcIdentifiers.ZANIK_7; // 4508
@@ -238,6 +246,7 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
   // 4784). Types 1, 3, 5 and 6 are inferred from the order of the ids and their names.
   const HUMAN_AGAIN_GRAPHICS = [2042, 2043, 2044, 2045, 2046, 2047];
   const HUMAN_AGAIN_ANIMATION = 9285;
+  const HUMAN_AGAIN_TICKS = 3; // rsprox 1694 t1923-1926, 1702 t4552-4555
   const HUMAN_AGAIN_SOUND = 5323;
   const HUMAN_AGAIN_SOUND_DELAY = 6;
   const GIVING_UP_ANIMATION = 9312; // lotg_high_priest_giving_up
@@ -539,7 +548,6 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
   ];
   const TEMPLE_ZONE = { minX: 3690, maxX: 3800, minY: 4260, maxY: 4420, levels: [0] };
   const RING_ZONE = { minX: 2710, maxX: 2765, minY: 5200, maxY: 5245, levels: [0] };
-  const MAGE_ZONE = { minX: 2900, maxX: 2940, minY: 3305, maxY: 3345, levels: [0] };
   /** The room behind the crypt door. */
   const CRYPT_ZONE = { minX: 3739, maxX: 3745, minY: 4382, maxY: 4392, levels: [0] };
   const YUBIUSK_ZONE = { minX: 3500, maxX: 3900, minY: 4340, maxY: 4420, levels: [0] };
@@ -886,7 +894,7 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
       else Scenes.fade(player, true);
       Scenes.later(player, land - 1, () => {
         Scenes.controls(player, false);
-        if (!onStairs()) {
+        if (died(player) || !onStairs()) {
           Scenes.closeFade(player);
           return;
         }
@@ -959,6 +967,86 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
   }
   const isDoing = (player, kind) => pendingAction.get(player)?.kind === kind;
 
+  /** follower_npc names `npc` (its id is `id`), or nobody without one. Only that follower is replaced or cleared: a pet keeps the slot it has. */
+  function showFollowing(player, id, npc) {
+    const sender = player.getPacketSender();
+    const current = sender.getVarp(FOLLOWER_VARP) | 0;
+    const own = current > 0 && current >>> 16 === id;
+    const value = npc ? (id << 16) | (npc.getIndex() & 0xffff) : -1;
+    if (current === value || (!own && (!npc || current > 0))) return;
+    sender.sendConfig(FOLLOWER_VARP, value);
+  }
+
+  function removeGrubfoot(player) {
+    removeTracked(player, "grubfoot");
+    showFollowing(player, GRUBFOOT_FOLLOWER_NPC_ID, null);
+  }
+
+  /** Grubfoot as the player's follower: his follower NPC, and follower_npc naming it (rsprox 1694). */
+  function grubfootFollower(player, tile) {
+    const npc = tracked(player).get("grubfoot");
+    if (npc?.getId() === GRUBFOOT_FOLLOWER_NPC_ID) return npc;
+    removeGrubfoot(player);
+    const follower = spawnTracked(player, "grubfoot", GRUBFOOT_FOLLOWER_NPC_ID, tile);
+    if (follower) showFollowing(player, GRUBFOOT_FOLLOWER_NPC_ID, follower);
+    return follower;
+  }
+
+  /**
+   * Zanik as the player's follower: follower_npc names lotg_zanik_follower (11261) from the arrival in the Goblin Cave until
+   * the guards refuse the human (stage 10-12, rsprox 1694 ticks 569-636), and in Yu'biusk (stage 52, ticks 2568-2599, where
+   * ours lasts to the box, and she stands at her tile there). She walks after the player to the guards.
+   */
+  const showZanikFollowing = (player, npc) => showFollowing(player, ZANIK_FOLLOWER_NPC_ID, npc);
+
+  function grubfootInLab(player) {
+    grubfootFollower(player, GRUBFOOT_LAB_TILE)?.setFollowing(null);
+    moveTracked(player, "grubfoot", GRUBFOOT_FOLLOWER_NPC_ID, GRUBFOOT_LAB_TILE);
+  }
+
+  function grubfootFollows(player) {
+    const from = tracked(player).get("grubfoot")?.getLocation() ?? player.getLocation();
+    follows(player, "grubfoot", grubfootFollower(player, { x: from.getX(), y: from.getY() }));
+  }
+
+  const following = (player, key) => {
+    const npc = tracked(player).get(key);
+    return npc?.getFollowing?.() === player ? npc : null;
+  };
+  const inGoblinCave = (tile) => tile.getX() >= 2560 && tile.getX() < 2624 && tile.getY() >= 9792 && tile.getY() < 9856;
+
+  /** Outside the Goblin Cave she waits at her tile, to be asked "Follow me." again (ours; the guide has the same talk). */
+  function zanikFollows(player) {
+    const npc = tracked(player).get("zanik-cave")
+      ?? spawnTracked(player, "zanik-cave", ZANIK_CAVE_NPC_ID, ZANIK_CAVE_TILE, 0, api.core.Direction.WEST.getId());
+    if (inGoblinCave(player.getLocation())) follows(player, "zanik-cave", npc, zanikWaits);
+    return npc;
+  }
+
+  function zanikWaits(player) {
+    if (inGoblinCave(player.getLocation())) return false;
+    tracked(player).get("zanik-cave")?.setFollowing(null);
+    moveTracked(player, "zanik-cave", ZANIK_CAVE_NPC_ID, ZANIK_CAVE_TILE);
+    showZanikFollowing(player, null);
+    return true;
+  }
+
+  /** The tracked NPC walks after the player, and joins them again when lost; `waits(player)` ends it. */
+  function follows(player, key, npc, waits = () => false) {
+    if (!npc || npc.getFollowing?.() === player) return;
+    npc.setFollowing(player);
+    npc.setMobileInteraction(player);
+    const keepUp = () => {
+      if (tracked(player).get(key) !== npc || npc.getFollowing() !== player || waits(player)) return;
+      showFollowing(player, npc.getId(), npc); // Again once a pet that had the slot is picked up.
+      const at = player.getLocation();
+      const tile = npc.getLocation();
+      if (tile.getZ() !== at.getZ() || !tile.isWithinDistance(at, FOLLOWER_LOST_DISTANCE)) npc.moveTo(at.clone());
+      Scenes.later(player, 1, keepUp);
+    };
+    Scenes.later(player, 1, keepUp);
+  }
+
   /** Spawns exactly the NPCs the player's current stage/state calls for. */
   function syncQuestNpcs(player) {
     if (!player) return;
@@ -967,10 +1055,13 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
 
     const hideGrubfoot = complete || stage >= STAGE_GRUBFOOT_LEFT;
     if (hideGrubfoot) {
-      removeTracked(player, "grubfoot");
+      removeGrubfoot(player);
     } else if (stage >= STAGE_CUTSCENE) {
-      moveTracked(player, "grubfoot", GRUBFOOT_NPC_ID, GRUBFOOT_LAB_TILE);
+      grubfootInLab(player);
+    } else if (stage >= STAGE_STARTED && hasBit(player, BIT_FOLLOWING)) {
+      grubfootFollows(player);
     } else {
+      if (tracked(player).get("grubfoot")?.getId() !== GRUBFOOT_NPC_ID) removeGrubfoot(player);
       moveTracked(player, "grubfoot", GRUBFOOT_NPC_ID, GRUBFOOT_MINE_TILE);
     }
 
@@ -984,7 +1075,12 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
     }
 
     if (questActive(player) && stage >= STAGE_CAVE && stage < STAGE_TEMPLE) {
-      moveTracked(player, "zanik-cave", ZANIK_CAVE_NPC_ID, ZANIK_CAVE_TILE, 0, api.core.Direction.WEST.getId());
+      if (stage < STAGE_REFUSED) {
+        zanikFollows(player);
+      } else {
+        tracked(player).get("zanik-cave")?.setFollowing?.(null);
+        moveTracked(player, "zanik-cave", ZANIK_CAVE_NPC_ID, ZANIK_CAVE_TILE, 0, api.core.Direction.WEST.getId());
+      }
       moveTracked(player, "entrance-guard-1", NpcIdentifiers.GOBLIN_GUARD_2, ENTRANCE_GUARD_TILES[0]);
       moveTracked(player, "entrance-guard-2", NpcIdentifiers.GOBLIN_GUARD_3, ENTRANCE_GUARD_TILES[1]);
     } else {
@@ -1037,6 +1133,12 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
     } else {
       removeTracked(player, "grubfoot-post");
     }
+
+    const zanikWith = questActive(player)
+      ? (stage >= STAGE_CAVE && stage < STAGE_REFUSED ? following(player, "zanik-cave")
+        : stage === STAGE_YUBIUSK ? tracked(player).get("zanik-yubiusk") : null)
+      : null;
+    showZanikFollowing(player, zanikWith ?? null);
   }
 
   // ==========================================================================
@@ -1068,7 +1170,7 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
   function selectDreamVariant(player, stage) {
     if (stage === STAGE_STARTED) {
       // Grubfoot joins the talk in the lab.
-      moveTracked(player, "grubfoot", GRUBFOOT_NPC_ID, GRUBFOOT_LAB_TILE);
+      grubfootInLab(player);
       return "grubfoot-s-dream-talking-to-zanik-oldak";
     }
     if (stage >= STAGE_GRUBFOOT_LEFT) return "grubfoot-s-dream-talking-to-zanik-oldak-after-grubfoot-leaves";
@@ -1115,10 +1217,8 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
     const stage = quest.getStage(player);
     const complete = quest.isComplete(player);
 
-    if (npcId === GRUBFOOT_NPC_ID) return selectGrubfootVariant(player, stage);
-    if (npcId === GRUBFOOT_POST_NPC_ID) {
-      return complete ? "post-quest-dialogue-grubfoot" : null;
-    }
+    if (npcId === GRUBFOOT_POST_NPC_ID && complete) return "post-quest-dialogue-grubfoot";
+    if (GRUBFOOT_NPC_IDS.has(npcId)) return selectGrubfootVariant(player, stage);
     if (OLDAK_LAB_NPC_IDS.has(npcId)) return selectOldakLabVariant(player, stage);
     if (npcId === ZANIK_LAB_NPC_ID) return selectZanikVariant(player, stage);
     if (npcId === ZANIK_CAVE_NPC_ID) {
@@ -1160,11 +1260,11 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
         }
         return "the-temple-of-tribes-talking-to-high-priest-bighead-again";
       }
-      if (stage === STAGE_FREED) {
-        setStage(player, STAGE_BIGHEAD);
+      if (stage === STAGE_BIGHEAD) {
+        if (!hasBit(player, BIT_ASK_ABOUT_ZANIK)) return "the-temple-of-tribes-talking-to-high-priest-bighead-2";
+        clearBit(player, BIT_ASK_ABOUT_ZANIK);
         return "the-temple-of-tribes-talking-to-high-priest-bighead";
       }
-      if (stage === STAGE_BIGHEAD) return "the-temple-of-tribes-talking-to-high-priest-bighead-2";
       if (stage === STAGE_TEST) {
         setStage(player, STAGE_CRYPT_KNOWN);
         return "the-temple-of-tribes-talking-to-high-priest-bighead-after-answering-questions";
@@ -1185,6 +1285,16 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
       return hasBit(player, BIT_GUARDS_REFUSED)
         ? "imposter-among-goblins-talking-to-goblin-guards-talking-to-goblin-guards-again"
         : "imposter-among-goblins-talking-to-goblin-guards";
+    }
+    // Until he has given the whole recipe (STAGE_POTION), so a talk broken off can be had again.
+    if (npcId === MAKEOVER_MAGE_NPC_ID || npcId === NpcIdentifiers.MAKEOVER_MAGE) {
+      return stage === STAGE_REFUSED || stage === STAGE_MAGE
+        ? { page: PAGE, variant: "imposter-among-goblins-talking-to-the-makeover-mage" }
+        : null;
+    }
+    // The keys send the player to her: her dyes, and the white one there is no such thing as.
+    if (AGGIE_NPC_IDS.has(npcId)) {
+      return questActive(player) && stage >= STAGE_KEYS ? { page: PAGE, variant: "keys-to-the-crypt-talking-to-aggie" } : null;
     }
     const priestTribe = PRIEST_TRIBE_BY_ID.get(npcId);
     if (priestTribe !== undefined) {
@@ -1240,6 +1350,7 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
       player.sendMessage(REQUIREMENTS_MESSAGE);
       player.getDialogueManager()?.reset?.();
       player.getPacketSender().sendInterfaceRemoval();
+      event.end = true;
       return;
     }
     setStage(player, STAGE_STARTED);
@@ -1256,13 +1367,19 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
     player.getPacketSender().sendVarbit(VARBIT_GOBLIN_FORM, 1).sendVarbit(VARBIT_GOBLIN_TYPE, type);
   }
 
+  /** Both hold their last frame for 20 ticks more; live ends them once the change is done. */
+  function transform(player, animation, ticks) {
+    player.performAnimation?.(animation);
+    Scenes.later(player, ticks, () => player.cancelOwnedAnimation?.(animation));
+  }
+
   function setGoblinForm(player, on) {
     if (on) {
       setBit(player, BIT_GOBLIN_FORM);
       applyGoblinAppearance(player);
       const { Animation, Graphic } = api.core;
       player.performGraphic(Graphic.delayed(GOBLIN_TRANSFORM_GRAPHICS[goblinType(player) - 1], GOBLIN_TRANSFORM_DELAY));
-      player.performAnimation?.(new Animation(GOBLIN_TRANSFORM_ANIMATION, GOBLIN_TRANSFORM_DELAY));
+      transform(player, new Animation(GOBLIN_TRANSFORM_ANIMATION, GOBLIN_TRANSFORM_DELAY), GOBLIN_TRANSFORM_TICKS);
       for (const [sound, delay] of GOBLIN_TRANSFORM_SOUNDS) player.getPacketSender().sendSound(sound, 1, delay);
     } else {
       clearBit(player, BIT_GOBLIN_FORM);
@@ -1468,14 +1585,15 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
     const { player, npcId, option } = event;
     if (!option) return;
     const text = String(option);
-    if (npcId === GRUBFOOT_NPC_ID && text === "Follow me.") {
+    if (npcId === ZANIK_CAVE_NPC_ID && text === "Follow me." && quest.getStage(player) < STAGE_REFUSED) {
+      showZanikFollowing(player, zanikFollows(player));
+    }
+    if (GRUBFOOT_NPC_IDS.has(npcId) && text === "Follow me.") {
       setBit(player, BIT_FOLLOWING);
-      const npc = tracked(player).get("grubfoot");
-      const location = player.getLocation();
-      npc?.moveTo?.(new Location(location.getX() + 1, location.getY(), location.getZ()));
+      syncQuestNpcs(player);
       return;
     }
-    if (npcId === GRUBFOOT_NPC_ID && text === "I need to do something else.") {
+    if (GRUBFOOT_NPC_IDS.has(npcId) && text === "I need to do something else.") {
       clearBit(player, BIT_FOLLOWING);
       // "Okay. I go back to wait in Dorgesh-mines.": at stage 2 he leaves the lab.
       syncQuestNpcs(player);
@@ -1557,11 +1675,13 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
       return;
     }
     if (stepId === TELEPORT_TO_CAVE_ACTION_ID) {
+      if (!talkMaySetOff(event)) return;
       event.handled = true;
       oldakTrip(player, true);
       return;
     }
     if (stepId === PAID_TELEPORT_ACTION_ID) {
+      if (!talkMaySetOff(event)) return;
       event.handled = true;
       payForTrip(player);
       return;
@@ -1576,7 +1696,7 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
     if (ZANIK_ESCAPES_ACTION_IDS.has(stepId)) {
       event.handled = true;
       setBit(player, BIT_ZANIK_FREED);
-      setStage(player, STAGE_FREED);
+      zanikGone(player);
       return;
     }
     if (stepId === BIGHEAD_TEST_DONE_ACTION_ID) {
@@ -1928,7 +2048,7 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
       if (!hasBit(player, BIT_GOBLIN_FORM)) return;
       const { Animation, Graphic } = api.core;
       player.performGraphic(new Graphic(HUMAN_AGAIN_GRAPHICS[goblinType(player) - 1]));
-      player.performAnimation(new Animation(HUMAN_AGAIN_ANIMATION));
+      transform(player, new Animation(HUMAN_AGAIN_ANIMATION), HUMAN_AGAIN_TICKS);
       player.getPacketSender().sendSound(HUMAN_AGAIN_SOUND, 1, HUMAN_AGAIN_SOUND_DELAY);
       setGoblinForm(player, false);
     });
@@ -2407,6 +2527,14 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
     catchWhitefish(event.player);
   }
 
+  /**
+   * Morris lets a player without a pass through the Hemenster gate for the fish (rsprox.net 1694 t1476), and still offers it once
+   * this quest is complete (1441 t33549, varbit 13602 on). Whether the fish then still bites is not recorded.
+   */
+  function toldOfWhitefish(request) {
+    if (hasBit(request.player, BIT_KNOWS_WHITEFISH)) request.told = true;
+  }
+
   /** A walk click ends the cast. */
   function stopFishing(player) {
     if (!isDoing(player, "whitefish")) return;
@@ -2546,13 +2674,6 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
     if (quest.getStage(player) === STAGE_TEMPLE && inZone(player, TEMPLE_ZONE)) {
       setStage(player, STAGE_SPHERE);
     }
-    if (
-      quest.getStage(player) === STAGE_REFUSED &&
-      inZone(player, MAGE_ZONE) &&
-      player.getDialogueManager?.()?.isActive?.() !== true
-    ) {
-      startTranscript(api, player, MAKEOVER_MAGE_NPC_ID, PAGE, "imposter-among-goblins-talking-to-the-makeover-mage");
-    }
     syncQuestNpcs(player);
   }
 
@@ -2587,8 +2708,16 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
     player.setAttribute(MIGRATION_ATTRIBUTE, MIGRATION_VERSION);
   }
 
+  // 28 from the tick she vanishes, before the priest is spoken to (rsprox 1694 ticks 1059 and 1074).
+  function zanikGone(player) {
+    setBit(player, BIT_ASK_ABOUT_ZANIK);
+    setStage(player, STAGE_BIGHEAD);
+  }
+
   function handleLogin({ player }) {
     migrateSave(player);
+    // Saves from when she left the stage at 26 until the priest was asked.
+    if (quest.getStage(player) === STAGE_FREED) zanikGone(player);
     refreshQuestList(player);
     if (!quest.isComplete(player) && quest.getStage(player) >= STAGE_STARTED) {
       player.getPacketSender().sendVarbit(VARBIT_GOBLIN_FORM, hasBit(player, BIT_GOBLIN_FORM) ? 1 : 0);
@@ -2607,6 +2736,7 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
     finishCutscene(player);
     machinePower.delete(player);
     fairyRingAnimating.delete(player);
+    showZanikFollowing(player, null);
     removeAllTracked(player);
   }
 
@@ -2785,6 +2915,7 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
   api.onItemOnItem(handleItemOnItem);
   api.onItemOnNpc(handleItemOnNpc);
   api.onCustomEvent("fishing-contest:bait-after-win", baitWithEel);
+  api.onCustomEvent("fishing-contest:whitefish-told", toldOfWhitefish);
   api.onItemAction(handleItemAction);
   api.onInterfaceActionButton([...GOBLIN_SELECT_BUTTONS.keys(), GOBLIN_CONFIRM_BUTTON].map((child) => (GOBLIN_SELECTION_INTERFACE << 16) | child), handleGoblinSelectionButton);
   api.onInterfaceActionButton([...MACHINE_ADD.keys(), ...MACHINE_SUBTRACT.keys(), MACHINE_CONFIRM].map((child) => (MACHINE_INTERFACE << 16) | child), handleMachineInterface);
@@ -2795,7 +2926,6 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
   for (const zone of TRIBE_ENCLAVE_ZONES) api.onZoneEnter(zone, checkEnclaveMail);
   api.onZoneEnter(TEMPLE_ZONE, handleQuestZoneEnter);
   api.onZoneEnter(RING_ZONE, handleQuestZoneEnter);
-  api.onZoneEnter(MAGE_ZONE, handleQuestZoneEnter);
   api.onZoneEnter(YUBIUSK_ZONE, handleQuestZoneEnter);
   // 1 on arriving (rsprox 1694 tick 1909, 1702 tick 4779), 0 on leaving (ticks 2246 and 5645).
   api.onZoneEnter(CRYPT_ZONE, ({ player }) => player.getPacketSender().sendVarbit(VARBIT_IN_CRYPT, 1));

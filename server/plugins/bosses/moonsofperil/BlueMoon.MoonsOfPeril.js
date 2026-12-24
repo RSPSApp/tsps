@@ -19,7 +19,8 @@
  *   (pmoon_boss_icicle_state); "You've already retrieved your weapon!" after. Walking in partway
  *   through gives a smaller block, scaled to the time left (iceLeft).
  * - 51: the blocks burst; a weapon still inside costs up to 28 (Wiki) and comes back. 55: the Moon
- *   returns. A player who logs out with their weapon frozen gets it back when they log in.
+ *   returns. A player who logs out with their weapon frozen gets it back: at once if there is room for it, else when they
+ *   log in.
  * Frost Storm (New Moon):
  * - 0: the Moon loses a fifth of its health (capture).
  * - 1: blue fire along the north and south edges, which blocks movement (a solid loc); 3: the
@@ -36,7 +37,7 @@ const Cycle = require("./Cycle.MoonsOfPeril");
 const Curses = require("./Curses.MoonsOfPeril");
 const Pieces = require("./Pieces.MoonsOfPeril");
 
-/** A weapon frozen when its owner logged out: { id, amount, meta }. */
+/** The weapon in the ice, or one its owner left with no room for: { id, amount, meta }, saved with them. */
 const FROZEN_WEAPON_ATTRIBUTE = "moons-of-peril:frozen-weapon";
 
 /** Storms cross the map's tiles as the capture's do, whatever the collision map says of them. */
@@ -55,17 +56,29 @@ function takeWeapon(fight) {
   if (!weapon?.isValid?.() || weapon.getId() <= 0) return false;
   // The meta comes back with it: a preset weapon (PvP presets) stays a preset copy, a charged one keeps its charges.
   fight.state.weapon = { id: weapon.getId(), amount: weapon.getAmount(), meta: Item.cloneMeta(weapon.getMeta()) ?? null };
+  // One still kept from an earlier freeze, its owner's connection gone since, waits for the login beside the inventory.
+  const kept = player.getAttribute(FROZEN_WEAPON_ATTRIBUTE);
+  if (kept?.id) player.keepForNextLogin([itemOf(kept)]);
   player.setAttribute(FROZEN_WEAPON_ATTRIBUTE, fight.state.weapon);
   equipment.setItem(Equipment.WEAPON_SLOT, new Item(-1, 0));
   refreshWeapon(player);
   return true;
 }
 
-/** Back in the hands if they're empty, else the inventory, else the bank. */
+function itemOf({ id, amount, meta }) {
+  return new Common.core.Item(id, amount ?? 1, meta ?? undefined);
+}
+
+/**
+ * Back in the hands if they're empty, else the inventory, else the bank (an Ultimate Ironman has none), else the ground.
+ * One whose connection is gone, or who is logging out, can't pick anything up: theirs stays in the save and comes back at
+ * the login. Whether it fell to the ground.
+ */
 function giveWeapon(player, weapon) {
-  if (!weapon) return;
-  const { Equipment, Item } = Common.core;
-  const item = new Item(weapon.id, weapon.amount ?? 1, weapon.meta ?? undefined);
+  if (!weapon) return false;
+  const { Equipment } = Common.core;
+  const item = itemOf(weapon);
+  let fell = false;
   const equipment = player.getEquipment();
   const held = equipment.getItems()[Equipment.WEAPON_SLOT];
   // A two-handed weapon needs the shield hand free too: one worn since the freeze sends it to the pack instead.
@@ -78,14 +91,19 @@ function giveWeapon(player, weapon) {
     player.getInventory().add(item);
   } else {
     const bank = player.getBank(Common.core.Bank.getTabForItem(player, item.getId()));
-    if (!item.isUnbankable?.() && bank.getAddableAmount(item) >= item.getAmount()) {
+    if (!item.isUnbankable?.() && bank.getAddableAmount(item) >= item.getAmount() && Common.core.Bank.takesDeliveries(player)) {
       bank.add(item);
+    } else if (player.isQueuedToLeave()) {
+      player.setAttribute(FROZEN_WEAPON_ATTRIBUTE, weapon);
+      return false;
     } else {
       // An unbankable copy (a preset), or a bank with no room for it: it lands at the player's feet instead.
+      fell = player.getInventory().getAddableAmount(item) < item.getAmount();
       player.getInventory().forceAdd(player, item);
     }
   }
   player.setAttribute(FROZEN_WEAPON_ATTRIBUTE, null);
+  return fell;
 }
 
 function refreshWeapon(player) {
@@ -538,8 +556,9 @@ function canEquip(event) {
 function returnFrozenWeapon({ player }) {
   const weapon = player.getAttribute(FROZEN_WEAPON_ATTRIBUTE);
   if (!weapon?.id) return;
-  giveWeapon(player, weapon);
+  const fell = giveWeapon(player, weapon);
   player.sendMessage(freeze().loginMessage);
+  if (fell) player.sendMessage(freeze().loginFullMessage);
 }
 
 module.exports = function attachBlueMoon(api) {

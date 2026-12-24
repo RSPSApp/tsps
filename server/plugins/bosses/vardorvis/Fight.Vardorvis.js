@@ -268,6 +268,7 @@ class Fight {
   fell() {
     if (this.over) return;
     this.over = true;
+    this.beaten = !this.stopped && !this.session.ended;
     CombatAchievements.fell(this);
     this.updateHud();
     Axes.clear(this);
@@ -290,7 +291,7 @@ class Fight {
       const total = CombatAchievements.killed(player, own, (kills) => sendBossKillCount(player, kill.message.replace("%d", kills)), true);
       player.setAttribute(Common.KILLS_ATTRIBUTE, Math.max(own, total ?? 0));
       if (total == null) player.getPacketSender().sendConfig(kill.killCountVarp, own);
-      session.setExit(false);
+      if (!session.ended) session.setExit(false);
       Common.later(Common.data.barrier.fallTicks, () => Barrier.fall(session));
       Common.later(boss.hudHideTicks - boss.killTicks, () => {
         if (session.fight === this && !session.ended) this.hideHud();
@@ -322,6 +323,7 @@ class Fight {
     Scoreboard.won(ticks, awakened);
     CombatAchievements.judge(this, ticks);
     session.awakened = false;
+    if (session.ended) return;
     session.setExit(false);
     Common.later(Common.data.barrier.fallTicks, () => Barrier.fall(session));
     Common.later(boss.hudHideTicks - boss.killTicks, () => {
@@ -455,16 +457,31 @@ function beforeDeath(event) {
   fightOf(event.npc)?.fell();
 }
 
+/** Beaten is beaten: a player who has left since his last hitpoint still has the kill, with its loot. */
+const finished = (fight) => !!fight?.beaten && fight.session.fight === fight;
+
 function onDeath(event) {
   const fight = fightOf(event.npc);
-  if (fight && !fight.stopped && fight.session.fight === fight) fight.won();
+  if (finished(fight)) fight.won();
+}
+
+/** npc-drops:location: the site is gone once its player has left, so the loot lies outside the rocks. */
+function lootLocation(event) {
+  const fight = fightOf(event.npc);
+  if (!finished(fight)) return;
+  const outside = Common.toWorld(Common.data.site.outside);
+  if (!fight.session.ended) {
+    event.exit = outside;
+    return;
+  }
+  event.location = outside;
+  event.area = null;
 }
 
 /** The grade is frozen at lethal damage, before the delayed death/loot event. */
 function dropContext({ player, npc, context }) {
   const fight = fightOf(npc);
-  if (!context || !fight || fight.boss !== npc || fight.player !== player || !fight.over || fight.stopped ||
-      fight.session.ended || fight.session.fight !== fight || npc.getHitpoints() > 0) return;
+  if (!context || !finished(fight) || fight.boss !== npc || fight.player !== player || npc.getHitpoints() > 0) return;
   context.perfectKill = fight.perfectKill;
 }
 
@@ -479,6 +496,7 @@ function attachFight(api) {
   api.onNpcBeforeDeath(beforeDeath);
   api.onNpcDeath(onDeath);
   api.onCustomEvent("npc-drops:context", dropContext);
+  api.onCustomEvent("npc-drops:location", lootLocation);
   api.onCustomEvent("npc-drops:chance", dropChance);
   api.onCustomEvent("slayer:target-eligible", slayerEligible);
   api.onPlayerLogin(sendAwakenedKillCount);

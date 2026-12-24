@@ -4,6 +4,7 @@
 // clicks are packets and each tick runs as World.process does.
 const assert = require("node:assert/strict");
 const path = require("node:path");
+if (!process.env.PLAYER_SAVE_DATABASE_PATH) require("./helpers/isolated-plugin-runtime.cjs")("quest-capture");
 process.env.DISABLE_PLAYER_BOTS = "1";
 require("../dist/Server").Server.installProductionPathResolver();
 const { CachePipeline } = require("../dist/game/cache/CachePipeline");
@@ -35,6 +36,23 @@ h.teardown = () => PM.emitServerShutdown({});
 h.quest = (key = h.key) => QuestRuntime.getRegisteredQuests().findLast((entry) => entry.key === key);
 h.stage = (f) => h.quest().getStage(f.player);
 
+/**
+ * Takes the actor and its NPCs out of the world once the test is over. The test runner keeps each `after` hook until the
+ * whole file is done, so the hook shares no scope with the actor's own code and lets go of it here.
+ */
+function leaveAfter(t, actor) {
+  let left = actor;
+  t.after(() => {
+    const { core } = h, { player, npcs } = left;
+    left = null;
+    for (const npc of npcs) core.World.getNpcs().remove(npc);
+    PM.emitPlayerLogout({ player, username: player.getUsername() });
+    core.World.getPlayers().remove(player);
+    core.TaskManager.cancelTasks(player.getIndex());
+    core.TaskManager.cancelTasks(player);
+  });
+}
+
 h.actor = function actor(t, { stage = 0, items = [], at, amulet = false, attributes = {}, done = ["lost_city", "nature_spirit"], farming = 30 } = {}) {
   const { core } = h;
   const channel = { kind: "test", remoteAddress: "127.0.0.1", isOpen: () => true, send: () => true, close() {}, onData() {}, onError() {}, onClose() {} };
@@ -52,13 +70,7 @@ h.actor = function actor(t, { stage = 0, items = [], at, amulet = false, attribu
   connection.sendPlayerBootstrap();
   const f = { t, player, connection, tick: 0, calls: [], said: [], messages: [], npcs: [], animations: [] };
   record(f);
-  t.after(() => {
-    for (const npc of f.npcs) core.World.getNpcs().remove(npc);
-    PM.emitPlayerLogout({ player, username: player.getUsername() });
-    core.World.getPlayers().remove(player);
-    core.TaskManager.cancelTasks(player.getIndex());
-    core.TaskManager.cancelTasks(player);
-  });
+  leaveAfter(t, f);
   for (const key of done) {
     const q = h.quest(key);
     q.setStage(player, q.completionValue);

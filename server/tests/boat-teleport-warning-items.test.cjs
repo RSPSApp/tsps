@@ -131,6 +131,10 @@ const CASES = [
     start: (f, id) => { use(f, id, "Rub"); pick(f, /^Edgeville/); },
   },
   {
+    name: "an enchanted lyre, before its strum", give: (f) => give(f, I.ENCHANTED_LYRE_2_), start: (f, id) => use(f, id, "Play"),
+    went: (f) => { settle(3); return f.teleports.length > 0; }, // it casts three ticks after the strum starts
+  },
+  {
     name: "a ring of wealth", give: (f) => give(f, I.RING_OF_WEALTH_5_),
     start: (f, id) => { use(f, id, "Rub"); pick(f, /^Grand Exchange/); },
   },
@@ -167,7 +171,14 @@ const CASES = [
     name: "a royal seed pod", give: (f) => give(f, I.ROYAL_SEED_POD), start: (f, id) => use(f, id, "Commune"),
   },
   {
+    name: "a grand seed pod", give: (f) => give(f, I.GRAND_SEED_POD), start: (f, id) => use(f, id, "Squash"),
+  },
+  {
     name: "a teleport crystal", give: (f) => give(f, I.TELEPORT_CRYSTAL_1_), start: (f, id) => use(f, id, "Lletya"),
+  },
+  {
+    name: "a teleport crystal to Prifddinas", give: (f) => { questComplete(["song_of_the_elves"]); return give(f, I.TELEPORT_CRYSTAL_5_); },
+    start: (f, id) => use(f, id, "Prifddinas"),
   },
   {
     name: "an Iorwerth camp teleport", give: (f) => give(f, I.IORWERTH_CAMP_TELEPORT, 2), start: (f, id) => use(f, id, "Teleport"),
@@ -183,6 +194,10 @@ const CASES = [
   {
     name: "a charged item (giantsoul amulet)", give: (f) => charged(f, I.GIANTSOUL_AMULET, "giantsoul-amulet:charges", 5),
     start: (f, id) => { use(f, id, "Rub"); pick(f, /./); },
+  },
+  {
+    name: "the sailors' amulet", give: (f) => charged(f, I.SAILORS_AMULET, "sailors-amulet:charges", 5),
+    start: (f, id) => use(f, id, "The Pandemonium", { worn: true }),
   },
   {
     name: "Xeric's talisman", give: (f) => charged(f, I.XERICS_TALISMAN, "xerics-talisman:charges", 5),
@@ -345,7 +360,7 @@ test("a tablet's yes does nothing once the tablet has gone", (t) => {
   assert.equal(f.teleports.length, 0);
 });
 
-test("a Lunar group teleport asks a passenger aboard their own boat before taking them, and takes them on yes", (t) => {
+test("a Lunar group teleport asks a passenger aboard their own boat before taking them, and takes them on yes", async (t) => {
   const passenger = actor(t);
   const casterPlayer = actor(t, { aboard: false });
   const spell = core.LunarSpells.GROUP_TELEPORTS.get("tele group catherby");
@@ -355,6 +370,11 @@ test("a Lunar group teleport asks a passenger aboard their own boat before takin
   core.LunarSpells.castGroupTeleport(casterPlayer.p, spell);
   assert.equal(casterPlayer.teleports.length, 1, "the caster goes");
   assert.equal(passenger.teleports.length, 0, "the passenger is asked first");
+  assert.equal(passenger.p.getInterfaceId(), 326, "whether they wish to be teleported");
+  const accept = core.CacheDefinitions.getComponentId("teleport_other:teleport_accept");
+  await passenger.conn.dispatch([{ type: "widget_action", widgetId: accept, groupId: accept >>> 16, childId: accept & 65535, buttonNum: 1 }]);
+  passenger.conn.processTurnPackets();
+  assert.equal(passenger.teleports.length, 0, "then about their boat");
   assert.equal(pending(passenger)?.title, TeleportWarning.QUESTION);
   choose(passenger, 1);
   assert.equal(passenger.teleports.length, 1);

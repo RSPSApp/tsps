@@ -8,6 +8,7 @@
  * completes the encounter, her loot on her middle tile, and she comes back 20 ticks after she
  * despawns to a player who stays. See docs/echo-cerberus.md.
  */
+const { died: fell } = require("../../world/Landing");
 const Common = require("./Common.Cerberus");
 const Lair = require("./Lair.Cerberus");
 const FireWall = require("./FireWall.Cerberus");
@@ -82,7 +83,7 @@ function turnWinch(player, source, token) {
     Common.api.emitCustomEvent("echo-boss:validate", check);
     const at = player.getLocation();
     const stayed = at.getX() === from.getX() && at.getY() === from.getY() && at.getZ() === from.getZ();
-    if (!player.isRegistered?.() || !check.valid || !stayed) {
+    if (!player.isRegistered?.() || !check.valid || !stayed || fell(player)) {
       Common.api.emitCustomEvent("echo-boss:release", { player, token });
       if (player.isRegistered?.()) fade(player, false);
       return;

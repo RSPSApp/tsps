@@ -7,6 +7,7 @@ const { before, test } = require("node:test");
 const { Server } = require("../dist/Server");
 Server.installProductionPathResolver();
 const { PluginManager } = require("../dist/plugins/PluginManager");
+const { Location } = require("../dist/game/model/Location");
 const questsPlugin = require("../plugins/quests/Quests.plugin.js");
 
 const loginHooks = [];
@@ -81,6 +82,7 @@ function recordingPlayer(bot) {
       reads.push(String(key));
       if (key === "isPlayerBot") return () => bot;
       if (key === "getUsername") return () => (bot ? "DevBot1" : "Admin");
+      if (key === "getLocation") return () => new Location(3222, 3218, 0);
       if (key === "getPacketSender") return () => new Proxy({}, { get: () => () => undefined });
       return () => undefined;
     },
@@ -125,7 +127,7 @@ test("quest profiling keeps separate stats and original callback names", () => {
     assert.ok(rows.length > 100, "each quest's login is timed separately");
     const shared = rows.find((row) => row.pluginName === "Quests");
     assert.ok(shared, "shared quest-list hooks retain the parent bucket");
-    assert.equal(shared.calls, 3, "shared login hooks register once");
+    assert.equal(shared.calls, 4, "shared login hooks register once");
     for (const [quest, handler] of [["RecipeForDisaster", "syncQuestState"], ["CooksAssistant", "handleLogin"], ["DragonSlayer", "syncState"]]) {
       const row = rows.find((entry) => entry.pluginName === `Quests/${quest}`);
       assert.ok(row, `${quest} has its own stats`);

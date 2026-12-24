@@ -52,6 +52,7 @@ const FIELDS = {
   "Display info": "info",
 };
 const COLUMNS = ["from", "to", "menu", "id", ...Object.values(FIELDS)];
+const VARBIT_NEEDS = /^\d+[=&<>]\d+(;\d+[=&<>]\d+)*$/;
 
 // Teleports that start anywhere and are cast, not clicked on the map: the standard, Ancient, Lunar and Arceuus spells and the home
 // teleports. Each row is a destination with what the cast needs (runes, level, quests, the spellbook's varbit) and the highest
@@ -216,6 +217,85 @@ function moveCorrection(transports, correction, seen, targets, validTile) {
   return [[matches[0], COLUMNS.indexOf("from"), [...correction.newFrom]], [matches[0], COLUMNS.indexOf("to"), [...correction.newTo]]];
 }
 
+/** An items need names only the source's item groups, numeric item ids or UNLOCK_ names; WORN_ before a group or an id asks for it worn. */
+function checkItems(needs, itemGroups) {
+  for (const option of needs.replace(/\s+/g, "").split(/[&|]/).filter(Boolean)) {
+    const [name, quantity] = option.split("=");
+    const item = name.replace(/^WORN_/, "");
+    if (!/^\d+$/.test(quantity ?? "") || !(name.startsWith("UNLOCK_") || /^\d+$/.test(item) || Object.hasOwn(itemGroups, item))) {
+      throw new Error(`Malformed transport correction: unknown item requirement ${option}`);
+    }
+  }
+}
+
+/**
+ * A row the source leaves out: a trip that is asked for in a talk rather than by a travel option ("Talk-to Veos", before he has any),
+ * or a door whose option its name hides. `added` names its columns. The source must not have the row, so one that catches up shows up as a stale correction.
+ */
+function addedRow(transports, correction, seen, validTile, itemGroups) {
+  const { added } = correction;
+  const names = added !== null && typeof added === "object" && !Array.isArray(added) ? Object.keys(added) : [];
+  if (!exactKeys(correction, ["table", "from", "to", "menu", "id", "added"])
+      || !FILES.includes(`${correction.table}.tsv`)
+      || !validTile(correction.from) || !validTile(correction.to)
+      || typeof correction.menu !== "string" || !correction.menu.trim()
+      || !Number.isInteger(correction.id)
+      || !Number.isInteger(added?.ticks) || added.ticks < 1
+      || !names.every((name) => name === "ticks" || (["items", "quests", "varbits", "varps", "info"].includes(name) && typeof added[name] === "string" && added[name].trim()))
+      || [added.varbits, added.varps].some((need) => need !== undefined && !VARBIT_NEEDS.test(need))) {
+    throw new Error("Malformed transport correction");
+  }
+  if (added.items && itemGroups) checkItems(added.items, itemGroups);
+  const key = JSON.stringify([correction.from, correction.to, correction.menu, correction.id]);
+  if (seen.has(`${correction.table}:${key}`)) throw new Error("Duplicate transport correction");
+  seen.add(`${correction.table}:${key}`);
+  if ((transports[correction.table] || []).some((row) => JSON.stringify(row.slice(0, 4)) === key)) {
+    throw new Error("Stale transport correction: the added row already exists");
+  }
+  const row = COLUMNS.map((name) => added[name] ?? null);
+  row.splice(0, 4, [...correction.from], [...correction.to], correction.menu, correction.id);
+  while (row[row.length - 1] === null) row.pop();
+  return row;
+}
+
+/**
+ * One stage of a quest asked for on every row of a menu (the plants round the Kharazi Jungle): `rows` says how many the source has, so a
+ * source that adds, drops or corrects one shows up as a stale correction.
+ */
+function varpCorrection(transports, correction, seen) {
+  const { table, menu, rows, expectedVarps, varps } = correction;
+  if (!exactKeys(correction, ["table", "menu", "rows", "expectedVarps", "varps"])
+      || !FILES.includes(`${table}.tsv`) || typeof menu !== "string" || !menu.trim()
+      || !Number.isInteger(rows) || rows < 1
+      || ![expectedVarps, varps].every((need) => typeof need === "string" && VARBIT_NEEDS.test(need)) || varps === expectedVarps) {
+    throw new Error("Malformed transport correction");
+  }
+  const selection = JSON.stringify([table, menu]);
+  if (seen.has(selection)) throw new Error("Duplicate transport correction");
+  seen.add(selection);
+  const matches = (transports[table] || []).filter((row) => row[COLUMNS.indexOf("menu")] === menu);
+  if (matches.length !== rows) throw new Error(`Transport correction requires exactly ${rows} rows; found ${matches.length}`);
+  if (matches.some((row) => row[COLUMNS.indexOf("varps")] !== expectedVarps)) throw new Error("Stale transport correction: expected varps differs");
+  return matches.map((row) => [row, COLUMNS.indexOf("varps"), varps]);
+}
+
+/** A row that is no way to travel (being arrested by Shantay, which ends in a locked cell): `removed` says why. */
+function removedRow(transports, correction, seen, validTile) {
+  const { table, from, to, menu, id, removed } = correction;
+  if (!exactKeys(correction, ["table", "from", "to", "menu", "id", "removed"])
+      || !FILES.includes(`${table}.tsv`) || !validTile(from) || !validTile(to)
+      || typeof menu !== "string" || !menu.trim() || !Number.isInteger(id)
+      || typeof removed !== "string" || !removed.trim()) {
+    throw new Error("Malformed transport correction");
+  }
+  const selection = JSON.stringify([table, from, to, menu, id]);
+  if (seen.has(selection)) throw new Error("Duplicate transport correction");
+  seen.add(selection);
+  const matches = (transports[table] || []).filter((row) => JSON.stringify(row.slice(0, 4)) === JSON.stringify([from, to, menu, id]));
+  if (matches.length !== 1) throw new Error(`Transport correction requires exactly one match; found ${matches.length}`);
+  return matches[0];
+}
+
 // `itemGroups` (the source's item-variations, when given): an items correction may name only those groups, numeric item ids or
 // UNLOCK_ names, so a misspelt group cannot leave a row nobody can cross.
 function applyCorrections(transports, input, itemGroups = null) {
@@ -228,6 +308,8 @@ function applyCorrections(transports, input, itemGroups = null) {
   const moved = new Set();
   const targets = new Set();
   const updates = [];
+  const added = [];
+  const removed = [];
   const validTile = (value) => Array.isArray(value) && value.length === 3 && value.every(Number.isInteger);
   for (const correction of input.corrections) {
     if (correction === null || typeof correction !== "object" || Array.isArray(correction)) {
@@ -235,6 +317,18 @@ function applyCorrections(transports, input, itemGroups = null) {
     }
     if (Object.hasOwn(correction, "newFrom")) {
       updates.push(...moveCorrection(transports, correction, moved, targets, validTile));
+      continue;
+    }
+    if (Object.hasOwn(correction, "varps")) {
+      updates.push(...varpCorrection(transports, correction, seen));
+      continue;
+    }
+    if (Object.hasOwn(correction, "removed")) {
+      removed.push([correction.table, removedRow(transports, correction, seen, validTile)]);
+      continue;
+    }
+    if (Object.hasOwn(correction, "added")) {
+      added.push([correction.table, addedRow(transports, correction, seen, validTile, itemGroups)]);
       continue;
     }
     // A duration (ticks), a quest, or the items a crossing takes: Shortest Path's "SHANTAY_PASS=1|COINS=5" lets 5 coins stand
@@ -256,18 +350,11 @@ function applyCorrections(transports, input, itemGroups = null) {
           ? !Number.isInteger(expected) || expected < 1 || !Number.isInteger(replacement) || replacement < 1
           : !(expected === null || (typeof expected === "string" && expected.trim()))
             || typeof replacement !== "string" || !replacement.trim()
-            || (varbits && !/^\d+[=&<>]\d+(;\d+[=&<>]\d+)*$/.test(replacement)))
+            || (varbits && !VARBIT_NEEDS.test(replacement)))
         || replacement === expected) {
       throw new Error("Malformed transport correction");
     }
-    if (items && itemGroups) {
-      for (const option of replacement.replace(/\s+/g, "").split(/[&|]/).filter(Boolean)) {
-        const [name, quantity] = option.split("=");
-        if (!/^\d+$/.test(quantity ?? "") || !(name.startsWith("UNLOCK_") || /^\d+$/.test(name) || Object.hasOwn(itemGroups, name))) {
-          throw new Error(`Malformed transport correction: unknown item requirement ${option}`);
-        }
-      }
-    }
+    if (items && itemGroups) checkItems(replacement, itemGroups);
     const selection = JSON.stringify([correction.table, correction.from, correction.to, correction.menu, correction.id]);
     if (seen.has(selection)) throw new Error("Duplicate transport correction");
     seen.add(selection);
@@ -283,6 +370,8 @@ function applyCorrections(transports, input, itemGroups = null) {
     while (row.length <= column) row.push(null);
     row[column] = value;
   }
+  for (const [table, row] of removed) transports[table].splice(transports[table].indexOf(row), 1);
+  for (const [table, row] of added) (transports[table] ??= []).push(row);
 }
 
 function generate(repo, ref) {

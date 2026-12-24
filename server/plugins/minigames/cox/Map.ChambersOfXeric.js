@@ -73,6 +73,9 @@ function mapClass() {
   if (MapClass) return MapClass;
   const { TemplatedInstanceArea } = Shared.core();
   MapClass = class CoxMap extends TemplatedInstanceArea {
+    /** Whatever opened it (a chat option runs as no plugin): the Hardcore and Ring of Life lists match it. */
+    pluginName = "ChambersOfXeric";
+
     constructor(layout, random = Math.random) {
       super(INSTANCE_CHUNKS, INSTANCE_CHUNKS);
       this.layout = layout;
@@ -134,9 +137,11 @@ function mapClass() {
       return location.getZ() === Layout.FLOOR_PLANES[0] ? MUSIC.UPPER : MUSIC.LOWER;
     }
 
+    /** An instance goes with the last player on it. This one stays for a raider still in the fade on their way in: the raid ends it. */
     postLeave(mobile, logout) {
       if (mobile.isPlayer?.()) this.raid?.playerLeftArea(mobile.getAsPlayer(), logout);
-      super.postLeave(mobile, logout);
+      if (this.raid && !this.raid.destroyed && this.raid.players.size > 0) this.remove(mobile);
+      else super.postLeave(mobile, logout);
     }
 
     canAttack(attacker, target, method) {

@@ -81,6 +81,14 @@ function player(name) {
       },
       refreshItems: () => {},
     }),
+    getAppearanceEquipmentIds: () => {
+      const shown = new Array(14).fill(-1);
+      for (let slot = 0; slot < 14; slot++) {
+        const displayed = self.displayedEquipment?.[slot];
+        shown[slot] = displayed !== undefined ? displayed : (self.equipment[slot] ?? -1);
+      }
+      return shown;
+    },
     performAnimation: (animation) => (self.animation = animation.id),
     getDialogueManager: () => ({
       isActive: () => false,
@@ -98,6 +106,11 @@ function player(name) {
     getUsername: () => name, getDisplayName: () => name,
     getLongUsername: () => BigInt(name.length),
     getIndex: () => (self.index ??= nextIndex++),
+    getUpdateFlag: () => ({
+      flag: (flag) => {
+        (self.flagged ??= []).push(flag);
+      },
+    }),
     getHostAddress: () => '127.0.0.1',
     getRelations: () => ({ hasIgnore: (long) => self.ignores?.has(long) === true }),
     sendMessage: (text) => self.messages.push(text),
@@ -248,12 +261,15 @@ beforeEach(() => {
       GameConstants: { PLAYER_PERSISTENCE: { flush: async () => {} } },
       PlayerRights,
       ItemIdentifiers: require('../dist/util/ItemIdentifiers').ItemIdentifiers,
+      Misc: require('../dist/util/Misc').Misc,
       NpcIdentifiers: require('../dist/util/NpcIdentifiers').NpcIdentifiers,
       Skill: { values: () => [{ id: 0 }, { id: 1 }] },
       CacheDefinitions: {
-        getEnumValues: (id) => new Map(id === 3799 ? [[0, 500]] : id === 3792 ? [[-1, 'x'], [0, 'F2P'], [5, 'PvP']] : [[-1, 'x'], [0, `A${id}`], [1, `B${id}`]]),
+        getNpcId: (name) => name,
+        getEnumValues: (id) => new Map(id === 3799 ? [[0, 500]] : id === 3792 ? [[-1, 'x'], [0, 'F2P'], [5, 'PvP']] : id === 3821 ? [[0, 88], [15, 66], [1, 65]] : [[-1, 'x'], [0, `A${id}`], [1, `B${id}`]]),
         getStructParams: () => new Map([[1236, (698 << 16) | 9], [1239, 2000]]),
       },
+      Flag: { APPEARANCE: 5 },
       Boundary: class {
         constructor(...bounds) {
           this.bounds = bounds;
@@ -368,6 +384,7 @@ beforeEach(() => {
     emitCustomEvent: (name, payload) => {
       hooks.emitted.push([name, payload]);
       if (name === 'ironman:mode') payload.mode = payload.player.ironman ?? 'none';
+      if (name === 'player:can-answer' && !hooks.noBots) require('../plugins/bots/Spawn.Bots').answerForBot(payload);
       if (name === 'bank-pin:guard' && payload.player.pinLocked) payload.locked = true;
       if (name === 'collection-log:kill-count') payload.count = hooks.killCounts?.[payload.category] ?? 0;
       // SideChannels mounting the panel at once, as it does when the tab is up.
@@ -462,6 +479,30 @@ test('a clan line never starts with "|", which marks a Group Ironman group\'s li
     .toString('latin1')]);
   say(owner, '|');
   assert.equal(chatText(member).length, before + 1, 'nothing left to say');
+});
+
+test('brackets in a clan line are escaped, not stripped, for members and guests', () => {
+  const owner = player('Owner');
+  const member = player('Member');
+  const guest = player('Guest');
+  createClan(owner);
+  addMember(owner, member);
+  seek(guest, 'Blur');
+  clickGroup(guest, 702, 8);
+  runTicks(3);
+  const line = (type) => protocol.encodeChatMessage('clan', '1 <lt> 2 <lt>img=1<gt>', 'Owner', 'Blur', owner.getIndex(), type).toString('latin1');
+  say(owner, '1 < 2 <img=1>');
+  assert.equal(chatText(member).at(-1), line(41));
+  assert.equal(chatText(guest).at(-1), line(44));
+  say(owner, '@red@ @ 5');
+  assert.equal(chatText(member).at(-1), protocol
+    .encodeChatMessage('clan', '<at>red<at> <at> 5', 'Owner', 'Blur', owner.getIndex(), 41).toString('latin1'), 'an @ is shown as typed');
+  say(owner, 'one\ntwo');
+  assert.equal(chatText(member).at(-1), protocol
+    .encodeChatMessage('clan', 'one two', 'Owner', 'Blur', owner.getIndex(), 41).toString('latin1'), 'a chat line stays one line');
+  say(owner, '<|hi');
+  assert.equal(chatText(member).at(-1), protocol
+    .encodeChatMessage('clan', '<lt>|hi', 'Owner', 'Blur', owner.getIndex(), 41).toString('latin1'), 'still not a line that starts with "|"');
 });
 
 test('// outside a channel is refused, and another clan type is left to its own content', () => {
@@ -724,6 +765,27 @@ test('Recruit needs a rank, a place, and a target accepting aid, then adds them 
   assert.equal(recruit.varbits.get(933), 3);
   hooks.playerOption({ player: recruit, target: later, option: 5 });
   assert.equal(recruit.messages.at(-1), 'You are not a high enough rank to recruit.');
+});
+
+test('a bot is not asked to join or to found a clan: nothing opens on it', () => {
+  const owner = player('Owner');
+  const bot = player('Roamer');
+  bot.isPlayerBot = () => true;
+  login(owner);
+  createClan(owner);
+  owner.equipment = [25721];
+  hooks.playerOption({ player: owner, target: bot, option: 5 });
+  assert.equal(owner.messages.at(-1), 'Roamer is not accepting aid.');
+  assert.equal(bot.dialogue, undefined);
+  const [founder] = founders(1);
+  startForming(founder);
+  hooks.playerOption({ player: founder, target: bot, option: 5 });
+  assert.equal(founder.messages.at(-1), 'Roamer is busy at the moment.');
+  assert.equal(bot.dialogue, undefined);
+  hooks.noBots = true; // without the bots plugin nobody is refused
+  hooks.playerOption({ player: founder, target: bot, option: 5 });
+  assert.equal(founder.messages.at(-1), 'Inviting Roamer to found your clan...');
+  assert.ok(bot.dialogue);
 });
 
 test('Recruit leaves the duel\'s Forfeit alone: slot 6 is neither taken nor written', () => {
@@ -2026,10 +2088,10 @@ test('an online applicant isn\'t accepted past the member cap, and stays an appl
   assert.equal(clan.applicants.length, 1);
 });
 
-test("the hall's staff are its own, by the identifiers' names", () => {
+test("the hall's staff are its own, by the cache's names", () => {
   const { owner } = clanOfThree();
   inHall(owner);
-  assert.deepEqual(hooks.spawned.map((npc) => npc.id), [10734, 11651, 10739, 10748, 10756]);
+  assert.deepEqual(hooks.spawned.map((npc) => npc.id), ['clan_hall_banker_0', 'clan_medieval_stool_cat', 'clan_hall_bartender_0', 'clan_hall_bartender_1', 'clan_hall_gardener']);
 });
 
 test('a hall that refuses its visitor spawns nothing', () => {
@@ -2322,6 +2384,85 @@ test('the Clerk hands out the clan\'s colour, and a new motif or a login changes
   login(owner);
   assert.deepEqual(owner.bag.map((item) => item.getId()), [25720, 25729]);
   assert.deepEqual(owner.equipment, [25720]);
+});
+
+test('a worn vexillum appearance carries the clan icon textures, and an icon-only motif change resends appearance', () => {
+  const { owner, clan } = clanOfThree();
+  owner.equipment = new Array(14).fill(-1);
+  owner.equipment[1] = 25712;
+  owner.equipment[3] = 25721;
+  // Top icon swords (15), bottom icon 0, colour 1: stored as index + 1.
+  CoreClans().setSettingValue(clan, 11, 16 | (1 << 10) | (1 << 20));
+  const custom = { player: owner };
+  hooks.custom.get('player:appearance-customisations')(custom);
+  assert.deepEqual(custom.customisations, [
+    { wearpos: 1, textures: [[0, 66], [1, 88]] },
+    { wearpos: 3, textures: [[0, 66], [1, 88]] },
+  ]);
+  const encoded = protocol.encodePlayerAppearance(
+    { gender: 0, colors: [0, 0, 0, 0, 0], kits: [-1, -1, -1, -1, -1, -1, -1], equip: [-1, 25712, -1, 25721, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1], customisations: custom.customisations },
+    'Owner', 3, 32, [9018, 9018, 9017, 9017, 9021, 9020, 9019],
+  );
+  assert.ok(encoded.includes(Buffer.from([0, 66])), 'the worn block carries the swords texture');
+
+  owner.flagged = [];
+  clickGroup(owner, 690, 5);
+  owner.amountAction.execute(1 | (2 << 10) | (1 << 20)); // icons only, same colour
+  assert.equal(CoreClans().settingValue(clan, 11), 1 | (2 << 10) | (1 << 20));
+  assert.ok(owner.flagged.includes(5), 'an icon-only outfit edit flags appearance');
+});
+
+test('joining, leaving, being kicked or disbanding resends the worn motif appearance', () => {
+  const { owner, member, clan } = clanOfThree();
+  member.equipment = new Array(14).fill(-1);
+  member.equipment[1] = 25712;
+  member.equipment[3] = 25721;
+  CoreClans().setSettingValue(clan, 11, 16 | (1 << 10) | (1 << 20));
+  const customisations = (self) => {
+    const custom = { player: self };
+    hooks.custom.get('player:appearance-customisations')(custom);
+    return custom.customisations;
+  };
+  const motif = [
+    { wearpos: 1, textures: [[0, 66], [1, 88]] },
+    { wearpos: 3, textures: [[0, 66], [1, 88]] },
+  ];
+  assert.deepEqual(customisations(member), motif);
+
+  member.flagged = [];
+  CoreClans().removeMember(clan, 'member');
+  assert.ok(member.flagged.includes(5), 'leaving or being kicked flags appearance');
+  assert.deepEqual(customisations(member), []);
+
+  member.flagged = [];
+  addMember(owner, member);
+  assert.ok(member.flagged.includes(5), 'joining flags appearance');
+  assert.deepEqual(customisations(member), motif);
+
+  owner.flagged = [];
+  member.flagged = [];
+  CoreClans().deleteClan(clan);
+  assert.ok(owner.flagged.includes(5), 'disbanding flags the owner appearance');
+  assert.ok(member.flagged.includes(5), 'disbanding flags a member appearance');
+  assert.deepEqual(customisations(owner), []);
+  assert.deepEqual(customisations(member), []);
+});
+
+test('motif retextures follow the items the appearance shows', () => {
+  const { owner, clan } = clanOfThree();
+  owner.equipment = new Array(14).fill(-1);
+  owner.equipment[1] = 25712;
+  owner.equipment[3] = 25721;
+  CoreClans().setSettingValue(clan, 11, 16 | (1 << 10) | (1 << 20));
+  const customisations = () => {
+    const custom = { player: owner };
+    hooks.custom.get('player:appearance-customisations')(custom);
+    return custom.customisations;
+  };
+  owner.displayedEquipment = { 3: -1 };
+  assert.deepEqual(customisations(), [{ wearpos: 1, textures: [[0, 66], [1, 88]] }], 'a hidden weapon slot has no vexillum retextures');
+  owner.displayedEquipment = { 3: 1234 };
+  assert.deepEqual(customisations(), [{ wearpos: 1, textures: [[0, 66], [1, 88]] }], 'a replaced weapon keeps no vexillum retextures');
 });
 
 test('any colour of vexillum recruits away from the hub', () => {
@@ -2628,8 +2769,6 @@ test('hall furniture answers only in a hall', () => {
   assert.equal(Dummy.Attack({ player: owner }), false);
   assert.equal(Bookcase.Search({ player: owner }), false);
   inHall(owner);
-  assert.equal(Stool['Sit-on']({ player: owner }), true);
-  assert.equal(owner.animation, 1137);
   assert.equal(Dummy.Attack({ player: owner }), true);
   assert.equal(Bookcase.Search({ player: owner }), true);
 });

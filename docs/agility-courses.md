@@ -636,8 +636,8 @@ row stays 0 (ours).
   two ways differ (here the way back); the crossbow refusal line is the repository's grapple
   wording, not recorded here.
 - **Not done** (no source for the details): the falls from the cables and ladders (Wiki: about 10
-  damage, down to the cavern floor, the part damaged), parts broken by teleporting and the grapple
-  breaking (Wiki: 1 in 25); Death to the Dorgeshuun is not checked on the obstacles themselves;
+  damage, down to the cavern floor, the part damaged) and parts broken by teleporting (a grapple can
+  break: docs/agility-shortcuts.md); Death to the Dorgeshuun is not checked on the obstacles themselves;
   the part varbits 3453/3454 and the route varbit 3458 are not sent (their values are not mapped
   to parts). The old generator's and the power station's stairs are the shared stairs handling,
   unchanged here (checked by native clicks both ways).

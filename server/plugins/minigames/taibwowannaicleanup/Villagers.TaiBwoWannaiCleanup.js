@@ -7,6 +7,11 @@
  * is their recorded line, then (once it's continued) the sticks and the item box "You get N
  * trading sticks. You are left with P% favour.", one point spent per stick.
  *
+ * They are back in the village once Jungle Potion is complete: every chat_ varbit is 0 until then and turns 1 on the
+ * tick it completes (rsprox.com, five recordings: f1b344438d2e40c9aff4ee9d2567d0bd t2589,
+ * eccb0e8991794333b2b680e655c7bfc1 t2704, b5c8010aca0e4fc9aa766cdf4cd5d3af t7505, 9e5ba8058b764116bd114d8879690ee4
+ * t7001, 04a1ebe93855449b8c2fcc6ad53851e5 t3567).
+ *
  * The Wiki's order: Murcaily explains the cleanup (cleanup_progress 1), sticks only come after a
  * fence repair, and the first from Murcaily. The payout grows with favour; the Wiki gives no
  * formula, so it is a fit to the three recorded claims (419 -> 23, 921 -> 71, 1000 -> 79 points ->
@@ -16,6 +21,8 @@ const Common = require("./Common.TaiBwoWannaiCleanup");
 const Favour = require("./Favour.TaiBwoWannaiCleanup");
 
 const { ATTR } = Common;
+/** The chat_ value that hides a villager. */
+const HIDDEN = 0;
 
 /** By player: the villagers whose own 300-tick clock is running. */
 const counting = new WeakMap();
@@ -32,7 +39,18 @@ function cooldownOf(player, villager) {
 
 function setCooldown(player, villager, value) {
   player.setAttribute(ATTR.COOLDOWNS, { ...cooldowns(player), [villager.name]: value });
-  Common.varbit(player, villager.varbit, value);
+  sendVillager(player, villager);
+}
+
+/** The villager's chat_ varbit: hidden until Jungle Potion is complete, then the cooldown. */
+function sendVillager(player, villager) {
+  Common.varbit(player, villager.varbit, Common.questComplete(player) ? cooldownOf(player, villager) : HIDDEN);
+}
+
+/** Jungle Potion moved on (or back, by command): the villagers with it. */
+function questStageChanged({ player, key }) {
+  if (key !== Common.data.quest) return;
+  for (const villager of Common.data.villagers) sendVillager(player, villager);
 }
 
 /** Sticks for a claim at `points` favour points: at least one while any favour is left (Wiki). */
@@ -125,7 +143,7 @@ function startCooldown(player, villager) {
 
 function sendOnLogin({ player }) {
   for (const villager of Common.data.villagers) {
-    Common.varbit(player, villager.varbit, cooldownOf(player, villager));
+    sendVillager(player, villager);
     if (cooldownOf(player, villager) > Common.data.villagerCooldown.ready) startCooldown(player, villager);
   }
 }
@@ -230,6 +248,7 @@ function attachVillagers(api) {
   api.persistAttribute(ATTR.COOLDOWNS, {});
   api.persistAttribute(ATTR.HACK_TOLD, false);
   api.onPlayerLogin(sendOnLogin);
+  api.onCustomEvent("quest:stage-changed", questStageChanged);
   for (const villager of Common.data.villagers) api.onNpcInteraction(villager.name, { "Talk-to": talkTo });
   api.onNpcDialogueCondition(answerCondition);
   api.onCustomEvent("npc-dialogue:line", toldOnLine);

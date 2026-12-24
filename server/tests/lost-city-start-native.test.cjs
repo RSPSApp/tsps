@@ -110,6 +110,15 @@ test('registered Warrior dialogue starts independently of later skill thresholds
     const index=pending.options.indexOf(text);assert.ok(index>=0,`${text} in ${JSON.stringify(pending.options)}`);
     assert.equal(PluginManager.emitInterfaceActionClick({player:f.p,groupId:219,childId:1,buttonId:(219<<16)|1,slot:index+1,action:1,handled:false}),true);
   }
+  /** Continues to the end of the talk; the quest starts on a line on the way (lost-city-start.test.cjs). */
+  function talkOut(f) {
+    const manager=f.p.getDialogueManager();
+    for(let i=0;i<40&&manager.isActive();i++) {
+      const current=manager.getCurrent();
+      if(current instanceof core.ActionDialogue && current.isSelfAdvancing()) core.World.process(); else manager.advance();
+    }
+    assert.equal(manager.isActive(),false);
+  }
   function toStart(f) {
     talk(f);choose(f,'What are you camped out here for?');choose(f,"Who's Zanaris?");
     choose(f,"If it's hidden how are you planning to find it?");choose(f,"Looks like you don't know either.");
@@ -117,12 +126,12 @@ test('registered Warrior dialogue starts independently of later skill thresholds
   for(const [label,crafting,woodcutting] of [['low Crafting',30,36],['low Woodcutting',31,35],['both low',30,35]]) {
     await t.test(`${label} receives warning and may start`, child=>{
       const f=actor(child,crafting,woodcutting);toStart(f);
-      choose(f,'Yes.');assert.ok(actions.get(f.p).includes('LrBc5e'),'actual low-skill warning emitted');
+      choose(f,'Yes.');talkOut(f);assert.ok(actions.get(f.p).includes('LrBc5e'),'actual low-skill warning emitted');
       assert.ok(stages.get(f.p).includes(1));assert.equal(quest.getStage(f.p),1);
     });
   }
   await t.test('threshold skills start without the low-skill warning', child=>{
-    const f=actor(child,31,36);toStart(f);choose(f,'Yes.');
+    const f=actor(child,31,36);toStart(f);choose(f,'Yes.');talkOut(f);
     assert.ok(!actions.get(f.p).includes('LrBc5e'));assert.ok(stages.get(f.p).includes(1));assert.equal(quest.getStage(f.p),1);
   });
   await t.test('No leaves the quest unstarted', child=>{

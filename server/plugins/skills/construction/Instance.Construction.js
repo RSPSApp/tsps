@@ -72,6 +72,13 @@ function furnitureFacing(furniture, roomRotation) {
   return (furniture.face + (furniture.turn || 0) + roomRotation) & 3;
 }
 
+/** rsprox.net 254 and 2803 (rev 229), a message box: removing the jar, and removing its room from the house viewer. */
+const TIP_JAR_HAS_MONEY = "You can't remove the tip jar while there's money in it.";
+
+function hasTipJar(room) {
+  return Object.values(room?.furnitureByLocation ?? {}).some(furniture => furniture.buildableKey === "TIP_JAR");
+}
+
 class PlayerHouseInstance extends PrivateArea {
   /** Construction's code, whichever plugin opened it (a house tab, a portal); Group Ironman's unsafe areas match it. */
   pluginName = "Construction";
@@ -253,7 +260,7 @@ class PlayerHouseInstance extends PrivateArea {
     // A walled window draws the curtain's wall decoration. Remove on that loc is Remove on the curtain.
     // Heraldic wall decorations and shields draw one of 16 crest locs; any of them is that piece.
     return buildable && (buildable.objectIds.includes(objectId) || furniture.displayObjectId === objectId
-      || (this.litBurners.has(furniture) && buildable.objectIds[0] + 1 === objectId)
+      || (this.litBurners.has(furniture) && this.furnitureObjectId(room, furniture, buildable) + 1 === objectId)
       || (CURTAIN_HOTSPOTS.has(furniture.hotspotKey) && CURTAIN_WALL_DECO[furniture.buildableKey] === objectId)
       || require("./Heraldry.Construction").isLoc(furniture.buildableKey, objectId)
       || require("./LeagueHall.Construction").isLoc(furniture.buildableKey, objectId)) ? furniture : null;
@@ -313,7 +320,20 @@ class PlayerHouseInstance extends PrivateArea {
     if (furniture.buildableKey === "EXIT_PORTAL" && this.getExitPortalCount() === 1) {
       return messageBox("Your house must have at least one exit portal.");
     }
-    return null;
+    // The cape on the hanger is saved beside `storage`, and would go with the gallery.
+    if (furniture.mountedCape) return "Empty this storage before removing it.";
+    return require("./Menagerie.Construction").furnitureRemovalProblem(this.owner, furniture)
+      ?? require("./Menagerie.Construction").arenaFurnitureRemovalProblem(this.owner, furniture);
+  }
+
+  /** Whether there is money in the tip jars, which all show one balance (TipJar.Construction). */
+  hasTips() {
+    return this.save.tipJar?.coins > 0 || this.save.tipJar?.platinum > 0;
+  }
+
+  /** Refuses "Yes" to "Really remove it?" on any tip jar while there is money in it, a second jar's too (Wiki: Tip jar). */
+  tipJarProblem(furniture) {
+    return furniture?.buildableKey === "TIP_JAR" && this.hasTips() ? messageBox(TIP_JAR_HAS_MONEY) : null;
   }
 
   removeFurniture(location, objectId, type) {
@@ -460,10 +480,15 @@ class PlayerHouseInstance extends PrivateArea {
     const leagueRoom = require("./LeagueHall.Construction").roomRemovalProblem(room);
     if (leagueRoom) return leagueRoom;
     if (position.plane === 1 && this.getRoom({ ...position, plane: 2 })) return messageBox("You can't remove a room that is supporting another room.");
+    if (Object.values(room.furnitureByLocation ?? {}).some(furniture => furniture.mountedCape)) return "Empty the storage in this room before removing it.";
+    // Every jar shows the same balance, so a room's jar may go with it while another room has one (Wiki: Tip jar).
+    if (this.hasTips() && hasTipJar(room) && !this.save.rooms.flat(2).some(other => other !== room && hasTipJar(other))) {
+      return messageBox(TIP_JAR_HAS_MONEY);
+    }
     if ((room.roomKey === "GARDEN" || room.roomKey === "FORMAL_GARDEN") && this.hasExitPortal(room) && this.getExitPortalCount() === 1) {
       return messageBox("Your house must have at least one exit portal.");
     }
-    return null;
+    return require("./Menagerie.Construction").roomRemovalProblem(this.owner, room);
   }
 
   removeRoom(position) {
@@ -499,6 +524,7 @@ class PlayerHouseInstance extends PrivateArea {
   /** Replays the current saved layout after a room edit. */
   rebuild(player, buildingMode) {
     this.buildingMode = buildingMode;
+    if (buildingMode) require("./Fireplaces.Construction").extinguishForBuildingMode(this);
     Trophies.refreshDisplays(this);
     // Remove old solid doors before the new scene installs its construction hotspots.
     if (buildingMode) this.refreshDoors();
@@ -540,9 +566,19 @@ class PlayerHouseInstance extends PrivateArea {
     player.moveTo(destination);
   }
 
-  /** Players may fight each other only inside one of the combat room's rings. */
+  /** Players may fight each other only inside one of the combat room's rings, or underground in PvP challenge mode. */
   canAttack(attacker, target) {
-    return CombatRings.canFight(attacker, target, this);
+    const ring = CombatRings.canFight(attacker, target, this);
+    return ring ?? Dungeon.canFightUnderground(attacker, target, this);
+  }
+
+  /** Dungeon guards hunt only while challenge or PvP challenge mode is on. */
+  npcAggression(player, npc) {
+    return Dungeon.npcAggression(this, npc);
+  }
+
+  npcAggressionOverride(player, npc) {
+    return Dungeon.npcAggressionOverride(this, npc);
   }
 
   /** Spells on a games room orb work the game instead of hitting it. */
@@ -814,6 +850,7 @@ class PlayerHouseInstance extends PrivateArea {
     for (const object of this.extraObjects) player.getPacketSender().sendObject(object);
     if (this.furnitureObjects.length) {
       for (const object of this.furnitureObjects) player.getPacketSender().sendObject(object);
+      require("./Nexus.Construction").applyLeftClickOp(player);
       return;
     }
     // A category chosen on the house save is drawn on every piece, including one saved plain.
@@ -828,7 +865,8 @@ class PlayerHouseInstance extends PrivateArea {
           for (const furniture of Object.values(room.furnitureByLocation ?? {})) {
             const buildable = Data.BUILDABLE_BY_KEY.get(furniture.buildableKey);
             if (!buildable || this.hiddenFurniture.has(furniture)) continue;
-            let objectId = (this.litBurners.get(furniture) ?? 0) > World.getProcessCycle() ? buildable.objectIds[0] + 1
+            let objectId = (this.litBurners.get(furniture) ?? 0) > World.getProcessCycle()
+              ? this.furnitureObjectId(room, furniture, buildable) + 1
               : this.furnitureObjectId(room, furniture, buildable);
             const local = this.rotatedFootprint(furniture.localX, furniture.localY, furniture.sourceObjectId, furniture.face, room.rotation);
             // The save keeps every curtain. One whose window is now a wall is drawn as that tier's
@@ -852,6 +890,7 @@ class PlayerHouseInstance extends PrivateArea {
         }
       }
     }
+    require("./Nexus.Construction").applyLeftClickOp(player);
   }
 
   /**

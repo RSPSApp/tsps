@@ -9,6 +9,8 @@
  * Discharging the ring loses the stored rings. The core ring of recoil leaves
  * these rings to this plugin.
  */
+const BankCharges = require("../BankCharges");
+
 const MAX_CHARGES = 100000;
 const CHARGES_PER_RECOIL = 40;
 const CHARGES_META_KEY = "ring-of-suffering:charges";
@@ -163,6 +165,11 @@ function discharge({ player, item }) {
   return true;
 }
 
+const BANK_CHARGES = {
+  group: 4349, attribute: "bank-charges:ring-of-suffering", max: MAX_CHARGES, step: CHARGES_PER_RECOIL, whole: true,
+  materials: [["RING_OF_RECOIL", 1]], read: charges, write: setCharges,
+};
+
 function attach(api) {
   core = api.core;
   const I = core.ItemIdentifiers;
@@ -175,6 +182,7 @@ function attach(api) {
   recoilByBase = new Map([...baseByRecoil].map(([recoil, base]) => [base, recoil]));
   recoilIds = new Set(baseByRecoil.keys());
   api.persistAttribute(DISABLED_ATTRIBUTE, false);
+  BankCharges.register(api, BANK_CHARGES);
   api.onCombatHitResolved(onHitResolved);
   api.onItemAction("Ring of suffering (r)", { Check: checkCharges, "Recoil settings": recoilSettings, "Recoil Settings": recoilSettings, Discharge: discharge });
   api.onItemAction("Ring of suffering (ri)", { Check: checkCharges, "Recoil settings": recoilSettings, "Recoil Settings": recoilSettings, Discharge: discharge });

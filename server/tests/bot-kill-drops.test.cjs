@@ -56,12 +56,12 @@ const LOOTING_BAG = 22586;
 const LootingBag = require("../plugins/items/LootingBag.plugin")._test;
 
 /** A skulled victim in the arena dies to `killer`; `during(tick)` runs before each of the death's ticks. */
-function kill(t, { killerIsBot, victimIsBot, run = true, ring = false, gone = false, bag = false, afterBlow = () => {}, during = () => {} }) {
+function kill(t, { killerIsBot, victimIsBot, run = true, flags = {}, ring = false, gone = false, bag = false, afterBlow = () => {}, during = () => {} }) {
   const [killer, victim] = [actor(t, killerIsBot), actor(t, victimIsBot)];
   const bots = [killer, victim].filter((p) => p.isPlayerBot()).map((p) => p.getUsername());
   const name = `bkd_run_${killer.getIndex()}`;
   if (run) {
-    Plans._state.deployed.set(name, { bots, rowOf: new Map(bots.map((bot) => [bot, { script: "bounty_hunter" }])), rows: [] });
+    Plans._state.deployed.set(name, { bots, rowOf: new Map(bots.map((bot) => [bot, { script: "bounty_hunter" }])), rows: [], ...flags });
     t.after(() => Plans._state.deployed.delete(name));
   }
   [[I.FIGHTER_TORSO, 1], [I.ABYSSAL_WHIP, 1], [I.COINS, CARRIED]].forEach(([id, amount], slot) => victim.getInventory().setItem(slot, new core.Item(id, amount)));
@@ -84,7 +84,7 @@ function kill(t, { killerIsBot, victimIsBot, run = true, ring = false, gone = fa
   if (gone) killer.leftWorld = true;
   victim.setHitpoints(0);
   afterBlow({ killer, victim, name });
-  for (let tick = 0; tick < 6; tick++) { during(tick, { killer, victim, name }); core.TaskManager.process(); }
+  for (let tick = 0; tick < 20 && victim.isDyingReturn(); tick++) { during(tick, { killer, victim, name }); core.TaskManager.process(); }
   mock.mock.restore();
   const dropped = [...floor];
   t.after(() => dropped.forEach((item) => core.ItemOnGroundManager.deregister(item)));
@@ -97,6 +97,16 @@ test("what a bot leaves after killing a bot never goes public", (t) => {
   const items = new Set(floor.map((g) => g.getItem().getId()));
   assert.ok(items.has(I.ABYSSAL_WHIP) && items.has(I.BONES), `the whip and the bones lie there: ${[...items]}`);
   assert.ok(floor.every((g) => g.getOwner() === killer.getUsername() && g.getgoesGlobal() === false));
+});
+
+test("with publicBotLoot in its run, what a bot leaves after killing a bot goes public, also when the run ends meanwhile", (t) => {
+  for (const stopAt of [null, 1]) {
+    const { floor } = kill(t, { killerIsBot: true, victimIsBot: true, flags: { publicBotLoot: true },
+      during: (tick, { name }) => { if (tick === stopAt) Plans._state.deployed.delete(name); } });
+    const items = new Set(floor.map((g) => g.getItem().getId()));
+    assert.ok(items.has(I.ABYSSAL_WHIP) && items.has(I.BONES));
+    assert.ok(floor.every((g) => g.getgoesGlobal() === true), `run ended on tick ${stopAt}`);
+  }
 });
 
 for (const [name, sides] of [

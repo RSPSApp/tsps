@@ -92,6 +92,28 @@ Other sources (sink, gold sink, pump and drain, pump and tub) are not captured: 
   https://youtu.be/vC6WvpjA9UM). Ours: a click on the tick between a scoop and its bucket keeps that
   bucket's tick, so clicking every tick is also one bucket per two ticks.
 
+## Charcoal furnaces
+
+`farming/Charcoal.Farming.js`: the two furnaces on Hosidius' beach (locs 14837 and 14838) make juniper charcoal. From the Wiki
+([Charcoal furnace](https://oldschool.runescape.wiki/w/Charcoal_furnace?oldid=15201190)): up to 60 juniper logs, 600 coins for Smoggy
+and a tinderbox to light them, 50 charcoal a log. A burn starts at 1% and gains 1% on each of the player's 10-minute farming ticks,
+the allotments' clock and speed, so 99 ticks, online or not. A world or league that speeds up crops speeds it up too.
+
+- **State:** the persisted attribute `charcoal-furnaces` holds `{ logs }` a filled furnace, plus `percent`, `nextAt` and `period` while it
+  burns, plus `percent` 100 when it is done.
+- **Varbits:** the furnaces draw on 4771 and 4772 (`farming_transmit_a`, `_b`), as many patches do. 0 is empty, 1 filled, 2 to 101 burning
+  and 102 to 127 done (cache multiloc table), so a burn's value is taken to be its percentage plus 2, and 2
+  itself (0%) is never shown. The Hosidius allotments are within 64 tiles, so
+  `syncNearby` looks the furnaces up with the patches and shows the nearest user of each varbit.
+- **Words:** no recording shows a furnace. Check, and a use that cannot work, show the Wiki's examine of the state; Smoggy's fee line is
+  his transcript's; his Astral Contact answer with nothing in the burners is recording 1698's.
+- **Start:** the Wiki page says a burn starts at 1%; a player on its talk page read 0% right after lighting one. This follows the page.
+- **Ours:** the log count or percentage after the examine, one use putting in every log that fits, the fee taken when the furnace is lit
+  and without asking, no animation, sound or XP, and Smoggy's answers to an Astral Contact while
+  something burns or is done (the Check text) or lies unlit (his recorded line).
+
+`node --test tests/charcoal-dynamite.test.cjs`.
+
 ## Bottomless compost bucket (rsprox captures, local recordings 1001537, 1001562, 1001663, 1001664, 1001928)
 
 - **Pour** on a patch: seq 8197 (`farming_pour_water_bottomlessbucket`) and sound 2427 at once; two ticks
@@ -118,7 +140,10 @@ Other sources (sink, gold sink, pump and drain, pump and tub) are not captured: 
 
 ## Gardeners
 
-Pay (and Pay (north) ...) makes the protection offer below straight away. Talk-to opens the gardener's menu
+Pay makes the protection offer below straight away. An option that names a direction, such as "Pay (north)", is about
+that patch only (the [Wiki](https://oldschool.runescape.wiki/w/Dantaera): she "will only look after the north and south
+patch"), matched as in the "which one" question below. A gardener's patches are the ones within reach of the tile where
+they belong, wherever they have wandered. Talk-to opens the gardener's menu
 (`Gardeners.Farming.js`), and Trade opens the Farming Supplies shop.
 
 - **Talk-to** (rsprox captures: Elstan local 1001683 tick 9331 and 1002189 tick 1506, Dantaera, Lyra): "Select an
@@ -155,6 +180,7 @@ Pay (and Pay (north) ...) makes the protection offer below straight away. Talk-t
   - A tree gardener whose tree has grown asks "Would you chop my tree down for me?" (Wiki, Transcript:Fayeth), which
     leads into Pay's felling offer. A gardener that has both a grown tree and a patch to protect asks both, as
     Alexandra's Wiki menu does.
+  - A gardener whose page asks in other words keeps them: Chet's is "Would you look after my coral for me?" (below).
   - The advice is a random tip from the gardener's Wiki transcript, then the menu again.
   - Selling: the gardener says "That depends on whether I have it to sell. What is it that you're looking for?" and
     the Continue opens the Farming Supplies shop (Fayeth 1000149 tick 1863, Garth 03030 tick 4108). Since 25
@@ -166,6 +192,30 @@ Pay (and Pay (north) ...) makes the protection offer below straight away. Talk-t
 - **A grown tree:** "Pay 200 Coins to have your tree chopped down?" (Yes./No.).
 - **Protection:** "Pay 25 coconuts?" (Yes./No./Yes, and don't ask again.), then spam "You pay the gardener 25 coconuts to protect the patch." and the gardener's "That'll do nicely, sir. Leave it with me - I'll make sure that patch grows for you." Without the payment the gardener says "I want 25 coconuts for that."
 - **Other answers:** "That patch is already fully grown! I don't know what you want me to do with it!" and, with no sapling in a tree patch, "You don't have a sapling planted in that patch. Plant one and I might agree to look after it for you."
+
+### The Coral Nurseries
+
+Two coral patches (58711 at 3294,8860 and 58710 at 3299,8860, plane 1) under the Great Conch's eastern dock, with Chet, the
+farmer who looks after both, and a diving Tool Leprechaun ([Wiki](https://oldschool.runescape.wiki/w/Coral_Nurseries),
+[Chet](https://oldschool.runescape.wiki/w/Chet)). The steps are in
+[loc-teleports.md](loc-teleports.md#crossings-with-no-recording-of-their-own); the rules here are in
+`server/plugins/quests/troubledtortugans/Nurseries.TroubledTortugans.js`.
+
+- **Before Troubled Tortugans is done** Chet only talks, and a click on either patch (or anything used on it) gets "Leave
+  the coral nurseries alone please.". Finishing the quest opens the patches.
+- **His first talk after the quest** is a one-off greeting, then his menu. It sets varbit 18334
+  (`conch_coral_patches_unlocked`), which turns him (multinpc 15061) from 15062 into 15063, the farmer with Pay (east), Pay
+  (west) and Trade. That the talk sets it is ours: in RSProx 235/3456 it is still 0 for the 184 ticks recorded after the
+  quest is finished.
+- **His menu** is the gardeners' with his own words (Transcript:Chet): "Would you look after my coral for me?", "I suppose.
+  Which nursery were you thinking of?", "The eastern nursery.|The western nursery." and, for one with nothing in it, "You
+  haven't put any frags in that nursery yet. ...". He gives no advice. The rest of the protection talk is the other
+  gardeners' (his transcript has none), and Trade opens the same Farming Supplies.
+- **Walking only:** the player cannot run anywhere down there, whatever they wear.
+- **Where they stand:** Chet's tile and his two tiles of wandering are the Wiki's map. The leprechaun, "just north of the two
+  coral patches", has no map: 3294,8863 is read off the Wiki's picture of the nurseries.
+- **The coral reef** west of the patches has a [Medallion fragment](medallion-of-the-deep.md).
+- **Not done:** what happens to a player who takes the diving gear off down there (no source says).
 
 ## Hespori (recording 3282)
 

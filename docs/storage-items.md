@@ -40,7 +40,7 @@ Log basket, Tackle box). The open and closed variants are the same container (`C
 | Gem pouch, gem satchel, gem tote | 5, 10 and 20 of each uncut opal, jade and red topaz | open: mined gems only | - |
 | Gem sack | 60 of each of the eight uncut gems held by the bag and tote | open: precious gems from the gem bag's sources; semi-precious gems from mining | - |
 | Fish barrel, fish sack barrel | 28 raw fish (no stackable fish) | open: caught fish | - |
-| Log basket, forestry basket | 28 logs or bark, carried or worn | open: chopped logs | - |
+| Log basket, forestry basket | 28 logs or bark, carried or worn | open: chopped logs | deadfall traps only, after the inventory's logs |
 | Forestry kit (and the kit in a forestry basket) | enum 817: bark, nature offerings, rations, secateurs attachment, leaves; with the clothes/cape pouch the Lumberjack and Forestry outfits and the Woodcutting cape | carried or worn: Forestry bark and leaves | the Forestry Shop's bark |
 | Plank sack | 28 planks | always: sawmill planks | Construction, after the inventory's planks |
 | Tackle box | 35 kinds of tackle (`data/storage-items.json`) | - | fishing bait only; gear has to come out first |
@@ -90,12 +90,13 @@ for levels, XP, sizes, what each holds and the fur pouches, which weren't captur
 - **Check:** "Your meat pouch is currently holding # meat." (0 included).
 - **Open / Close:** "You open your small meat pouch." / "You close your large meat pouch.", the item
   swapped in place.
-- **Catches** (trap collection, falconry and noose-wand tracking, through `catchExchange` in
+- **Catches** (trap collection and noose-wand tracking, through `catchExchange` in
   `Context.Hunter.js`): the catch needs inventory room for all of its loot, meat and fur included,
   even with an open pouch that has room (captured: "You don't have enough inventory space. You need 3
   more free slots." on a deadfall; rsprox.net rev 237 recordings 01102, 01108 and 01115 show it on
   bird snares and net traps, "1 more free slot." for one). Once it fits, an open pouch takes the meat or fur
-  (`storage:gather`, skill Hunter), silently, also when that fills it.
+  (`storage:gather`, skill Hunter), silently, also when that fills it. Falconry gives its loot item by item: what
+  doesn't fit is discarded, but an open fur pouch with room still takes the fur ([falconry.md](falconry.md)).
 - **Empty:** an empty pouch says "Your meat pouch is empty." anywhere. Away from a bank, "You can't
   empty your meat pouch here."; next to one with the bank closed (`league:near-bank`, as the chugging
   barrel asks it) or on the Hunters' Guild's top floor (Wiki; plane 2 inside the guild's walls, x
@@ -112,8 +113,8 @@ Other plugins reach the containers only through custom events (owned by `Common.
 | --- | --- | --- |
 | `storage:room` | `{ player, itemId, room }` | Mining, Fishing, Woodcutting: a full inventory doesn't stop them while an open container has room |
 | `storage:gather` | `{ player, itemId, amount, stored, announce? }` | Mining, Fishing, Woodcutting, the sawmill, stall thieving, pickpocketed gems, Shooting Stars: open containers take what fits, the rest goes to the inventory |
-| `storage:amount` | `{ player, itemId, amount }` | Smithing (smelting), Construction, Fishing (bait) |
-| `storage:take` | `{ player, itemId, amount, taken }` | the same, after the inventory's own items |
+| `storage:amount` | `{ player, itemId, amount, use? }` | Smithing (smelting), Construction, Fishing (bait), Hunter (`use: "deadfall"`, the only use the log basket answers) |
+| `storage:take` | `{ player, itemId, amount, taken, use? }` | the same, after the inventory's own items |
 | `storage:empty-to-bank` | `{ player, key, moved, left }` | Forestry's Woodcutting Leprechaun ("Yes, bank it all"): a carried or worn container of family `key` (the log basket) empties into the bank |
 
 `DestroyItem` emits `destroy-item:destroyed` `{ player, itemId, amount }` after a confirmed
@@ -146,6 +147,21 @@ inventory while it holds planks and otherwise empties into the bank (Wiki). Sinc
 its label follows: script 2576 shows "Fill" for every slot whose bit is set in varp 264 (`if4`),
 which the plugin sets on each `bank:refreshed` (emitted by `Bank.refreshItems`).
 
+**Coal bag** (open or closed): in the bank with coal in the inventory op9 is Fill, and it says what the bag then contains
+(395 times in the recordings, e.g. 243/923607 t6412). Without coal, and always in the deposit box ("Coal bags can no longer be
+filled from the Bank Deposit Box interface.", Wiki, changes of 30 September 2020), it is Empty: the coal goes into the bank and "The coal bag is now empty." (bank: 227/910554 t20422 and seven more; deposit box: 227/910554 t296,
+t326, t1304, t1324). Ours, as no recording shows them: "The coal bag is empty." for an empty bag (recorded from the
+inventory only), "still contains" when the bank has no room for all of it, and one of those two lines from the Empty containers
+button when a bag gave up coal.
+
+**The deposit box** has the same op on every container: "All items which have right-click uses within the bank, such as
+"Empty" for various bags, now also have these uses within deposit boxes" (Wiki, changes of 27 September 2018; the client
+labels it with the same script 2576). So its op9 emits the bank's own `Bank.INVENTORY_OP_EVENT` `{ player, item, slot, op,
+handled, depositBox: true, deposited }`, once the can-bank check has let it through. A handler that needs an open bank asks for
+`depositBox` as well, and one that banks something sets `deposited`. The rune pouch, essence pouches, herb sack, seed box,
+giant egg sac, fish crates and nest boxes answer it too. `bank:deposit-box-refreshed` `{ player }` comes before its items
+redraw, for the Fill labels.
+
 The client used to send any item op named "Empty", "Fill", "Check" and so on as a plain
 inventory option, even from the bank panel; it now leaves the bank panel's ops to the bank.
 
@@ -153,7 +169,7 @@ inventory option, even from the bank panel; it now leaves the bank panel's ops t
 
 | Container | Line | Source |
 | --- | --- | --- |
-| Coal bag | "The coal bag contains # pieces of coal." / "The coal bag is empty." / "The coal bag is now empty." / "The coal bag can hold only # pieces of coal." | parsed from live chat |
+| Coal bag | "The coal bag contains # pieces of coal." (one: "one piece") / "The coal bag still contains one piece of coal." after an Empty that filled the inventory (`74bcbb87` t506; several pieces as in the Coal Bag client plugin) / "The coal bag is empty." / "The coal bag is now empty." / "The coal bag can hold only # pieces of coal." | parsed from live chat |
 | Gem bag | "You just found a/an [gem]!" / "You put it straight into your open gem bag." / "You open your gem bag, ready to fill it." / "You close your gem bag." / "Sapphires: # / Emeralds: # / Rubies: #" / "Diamonds: # / Dragonstones: #" / "Only uncut gems can be stored in the bag." / "Your bag is too full to hold all your gems." / "You have nothing suitable for storing in the bag." | Wiki; Fill itself has no line |
 | Fish barrel | "The barrel is full. It may be emptied at a bank." | Wiki |
 | Log basket | "The basket is full." / "Your basket is empty." / "The basket is empty." / "You empty your basket." / "You empty as many logs as you can carry." / "You empty your basket into the bank." | parsed from live chat |
@@ -356,15 +372,13 @@ rev 238; the pouch has no league rule of its own).
 - **Open / Close:** "You open your Reagent pouch, ready to fill it." / "You close your Reagent
   pouch." Open, a picked-up secondary goes in: "You put the <name> into your Reagent pouch."
   (spam) with the pickup sound.
-- **Bank panel:** Fill (as above) while the inventory holds a secondary, otherwise "You empty
+- **Bank panel and deposit box:** Fill (as above) while the inventory holds a secondary, otherwise "You empty
   your Reagent pouch into the bank."
 - Mixing next to a bank takes the rest of a secondary from the open pouch.
-- **Not done:** the deposit box's Fill from inventory.
 
 ## Not done
 
-- The deposit box's container options; the Ultimate Ironman bank-booth emptying of the fish
-  barrel.
+- The Ultimate Ironman bank-booth emptying of the fish barrel.
 - The meat pouch's refusal at Emerald Benedict, Eniola and Odovacar and inside Mor Ul Rek (Wiki).
 
 ## Huntsman's kit

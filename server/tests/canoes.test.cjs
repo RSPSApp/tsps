@@ -1,6 +1,7 @@
 // After yarn build: node --test tests/canoes.test.cjs
 const assert = require("node:assert/strict");
 const { test, before } = require("node:test");
+const freeToAct = require("./free-to-act.cjs");
 const { Server } = require("../dist/Server");
 Server.installProductionPathResolver();
 const { CachePipeline } = require("../dist/game/cache/CachePipeline");
@@ -56,7 +57,7 @@ before(async () => {
       TaskManager: { submit: (task) => tasks.push(task), cancelTasks: (key) => { for (let i = tasks.length - 1; i >= 0; i--) if (tasks[i].key === key) tasks.splice(i, 1); } },
       WorldDefinition: { isMembersWorld: () => members },
     },
-    persistAttribute() {}, onObjectInteraction() {}, onNpcsInteraction() {}, onNpcDialogueCondition() {}, onInterfaceActionClick() {}, onCustomEvent() {}, onPlayerLogin() {}, onPlayerLogout() {},
+    persistAttribute() {}, onObjectInteraction() {}, onNpcsInteraction() {}, onNpcDialogueCondition() {}, onInterfaceActionClick() {}, onCustomEvent() {}, onPlayerLogin() {}, onPlayerLogout() {}, onPlayerBeforeDeath() {},
     spawnNpc: (spawn) => {
       const npc = { spawn, flags: new Set(), steps: [], getMovementQueue: () => ({ addSteps: (at) => npc.steps.push(at) }), setFlag: (flag) => npc.flags.add(flag), isRegistered: () => false };
       spawned.push(npc);
@@ -99,7 +100,7 @@ function player(station = stations[0], woodcutting = 99) {
     canWalkTo: () => true, stepWhileHeld: (dx, dy) => { p.held = [dx, dy]; return true; } };
   walkers.add(p);
   const sender = new Proxy({ sendVarbit: (id, value) => { vars.set(id, value); p.varbits.push([tick, id, value]); }, sendConfig: (id, value) => varps.set(id, value), getVarbit: (id) => vars.get(id) ?? 0, getVarp: (id) => varps.get(id) ?? 0 }, { get: (o, key) => o[key] ?? ((...args) => { p.packets.push([key, ...args]); return sender; }) });
-  return p;
+  return freeToAct(p);
 }
 function object(station) {
   return new GameObject(CacheDefinitions.getLocId(station.loc), new Location(...station.tree, 0), 10, 3);
@@ -129,9 +130,25 @@ test("cache station transforms, native interfaces and every axe carving animatio
   assert.equal(CacheDefinitions.getInterfaceId("canoe_map_lum"), 953);
   assert.equal(CacheDefinitions.getInterfaceId("canoe_map_dougne"), 952);
   for (const a of require("../plugins/skills/Woodcutting.plugin").AXES) {
-    const name = CacheDefinitions.getSeqName(a.animationId)?.replace("woodcutting", "canoeing_carve");
-    assert.ok(CacheDefinitions.getSeqId(name) != null, `${a.id}: ${name}`);
+    assert.ok(Number.isInteger(plugin._test.carvingSequence(a)), `${a.id}: ${CacheDefinitions.getSeqName(a.animationId)}`);
   }
+});
+
+test("a Trailblazer Reloaded Dragon axe (or) carves with the first Trailblazer axe's animation, for the cache has none of its own", () => {
+  const usual = { ...axe };
+  Object.assign(axe, require("../plugins/skills/Woodcutting.plugin").AXES.find((a) => a.id === 30352));
+  const oldRandom = Math.random;
+  Math.random = () => 0;
+  try {
+    const station = stations[0];
+    const p = player(station);
+    p.getPacketSender().sendVarbit(CacheDefinitions.getVarbitId(station.state), 10);
+    plugin._test.shape({ player: p, object: object(station) }); until(() => p.interfaceId === 416);
+    choose(p, 416, 12); until(() => plugin._test.state(p, station) === 3);
+    const carving = CacheDefinitions.getSeqId("human_canoeing_carve_trailblazer_axe_no_infernal");
+    assert.ok(Number.isInteger(carving));
+    assert.deepEqual([...new Set(p.animations.map(([, id]) => id).filter((id) => id !== -1))], [carving]);
+  } finally { Math.random = oldRandom; Object.assign(axe, usual); }
 });
 
 test("all route pairs enforce distance, separate rivers and Waka-only Wilderness destinations", () => {

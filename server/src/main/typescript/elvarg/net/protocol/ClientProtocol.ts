@@ -1,10 +1,12 @@
 import { BitWriter } from "./BitWriter";
+import { SIDE_TAB_STONE_CHILDREN } from "./SideTabStones";
 import { CLIENT_PACKET_LENGTHS as CLIENT_PACKET_LENGTHS, ClientPacketId as HighClientPacket } from "./ClientPackets";
 import { CLIENT_PACKET_LENGTHS as NATIVE_CLIENT_PACKET_LENGTHS, ClientPacketId as NativeClientPacket } from "./NativeClientPackets";
 import { SERVER_PACKET_LENGTHS, ServerPacketId } from "./ServerPackets";
 import { EntityInteractionMode, INTERACTION_WORLD_DEFAULT, TileInteractionMode } from "./InteractionMode";
 import { deflateSync } from "zlib";
 import { type LocMergePayload, validateLocMerge } from "./LocMerge";
+import { cp1252 } from "../../util/ClientText";
 
 export const enum ClientPacket {
   NPC_OPTION_2 = 12,
@@ -53,6 +55,12 @@ export const enum ServerPacket {
   RUN_CLIENT_SCRIPT = 170,
 }
 
+/** Rev 241 worn-obj retextures, indexed by wearpos (cape 1, weapon 3). */
+export type AppearanceCustomisation = {
+  wearpos: number;
+  textures: Array<[number, number]>;
+};
+
 export type PlayerAppearance = {
   gender: number;
   hidden?: boolean;
@@ -60,8 +68,11 @@ export type PlayerAppearance = {
   colors: number[];
   kits: number[];
   equip: number[];
+  /** An item in the beard's place (wire slot 11), or -1 for the beard's own kit. */
+  jawItem?: number;
   npcTransformationId?: number;
   equipQty?: number[];
+  customisations?: AppearanceCustomisation[];
   headIcons?: { skull: number; prayer: number };
 };
 
@@ -1125,7 +1136,7 @@ function packet(opcode: ServerPacket, payload: Buffer, lengthBytes: 0 | 1 | 2 = 
 }
 
 function string(value: string): Buffer {
-  return Buffer.concat([Buffer.from(value, "latin1"), Buffer.from([0])]);
+  return Buffer.concat([cp1252(value), Buffer.from([0])]);
 }
 
 /** Chatbox channels a game message can go to (the cache's chat types, as rsprox names them). */
@@ -1575,16 +1586,35 @@ export function encodeGroundItemsDelta(serial: number, upserts: GroundItemView[]
 
 /**
  * A loc added or changed. `opFlags` (live's loc_add_change_v2) shows only the ops whose bit is set
- * (bit 0 is op1); without it the client shows every op.
+ * (bit 0 is op1); without it the client shows every op. `ops` overrides named ops by 0-based index
+ * (live loc_add_change_v3: the portal nexus sends `{ 0: "Grand Exchange" }`); unspecified ops keep
+ * their cache names.
  */
-export function encodeLocAddChange(id: number, x: number, y: number, level: number, shape: number, rotation: number, opFlags?: number): Buffer {
-  const payload = Buffer.alloc(opFlags === undefined ? 8 : 9);
-  payload.writeUInt16BE(id & 0xffff);
-  payload.writeUInt16BE(x & 0xffff, 2);
-  payload.writeUInt16BE(y & 0xffff, 4);
-  payload[6] = level;
-  payload[7] = (shape << 2) | (rotation & 3);
-  if (opFlags !== undefined) payload[8] = opFlags & 0xff;
+export function encodeLocAddChange(
+  id: number, x: number, y: number, level: number, shape: number, rotation: number,
+  opFlags?: number, ops?: Record<number, string> | null,
+): Buffer {
+  const overrides = ops ? Object.entries(ops).filter(([, text]) => text) : [];
+  const flags = overrides.length ? (opFlags ?? 0x1f) : opFlags;
+  const header = Buffer.alloc(flags === undefined ? 8 : 9);
+  header.writeUInt16BE(id & 0xffff);
+  header.writeUInt16BE(x & 0xffff, 2);
+  header.writeUInt16BE(y & 0xffff, 4);
+  header[6] = level;
+  header[7] = (shape << 2) | (rotation & 3);
+  if (flags === undefined) return encodeServerPacket(ServerPacketId.LOC_ADD_CHANGE, header);
+  header[8] = flags & 0xff;
+  if (!overrides.length) return encodeServerPacket(ServerPacketId.LOC_ADD_CHANGE, header);
+  const names = overrides.map(([index, text]) => [Number(index) & 0xff, String(text)] as const);
+  const payload = Buffer.alloc(9 + 1 + names.reduce((size, [, text]) => size + 1 + Buffer.byteLength(text, "latin1") + 1, 0));
+  header.copy(payload);
+  let at = 9;
+  payload[at++] = names.length & 0xff;
+  for (const [index, text] of names) {
+    payload[at++] = index;
+    at += payload.write(text, at, "latin1");
+    payload[at++] = 0;
+  }
   return encodeServerPacket(ServerPacketId.LOC_ADD_CHANGE, payload);
 }
 
@@ -2636,16 +2666,25 @@ export const ATTACK_PRIORITY_NPC_BUTTONS_UID = (116 << 16) | 39;
 const ATTACK_PRIORITY_PLAYER_OPTIONS = 5;
 const ATTACK_PRIORITY_NPC_OPTIONS = 4;
 
-// Quest tab icon child per gameframe root, from the cache pane redirect enums
-// (1129 fixed / 1130 stretch / 1131 classic). Not a mount - this is a flag on a
-// static root component, so it has to address the active root's child.
-const QUEST_TAB_ICON_CHILD_BY_ROOT: Record<number, number> = {
-  161: 61,
-  548: 66,
-  164: 54,
-  // Mobile toplevel_osm keeps the side journal in tab container 601:118.
-  601: 118,
-};
+/**
+ * The stones with options the server answers: [tab, the tab's interface, how many options are enabled], as live sends
+ * them on every gameframe (rsprox 241/911413). The logout stone's World Switcher is the client's own.
+ */
+const SIDE_TAB_STONE_OPTIONS: ReadonlyArray<readonly [tab: number, group: number, options: number]> = [
+  [2, 629, 4], // Character Summary, Quest List, Achievement Diaries
+  [5, 541, 2], // prayer filtering
+  [6, 218, 2], // spell filtering
+  [7, 707, 6], // Ironman Group, Chat-channel, Your Clan, View another clan, Grouping
+  [8, 109, 4], // Account, Community, Useful links
+  [9, 429, 2], // Ignore List / Friends List
+  [11, 116, 4], // Controls, Audio, Display
+];
+
+function sideTabStoneEntries(root: number): Array<[group: number, packet: Buffer]> {
+  const [frame, stones] = SIDE_TAB_STONE_CHILDREN[root] ? [root, SIDE_TAB_STONE_CHILDREN[root]] : [161, SIDE_TAB_STONE_CHILDREN[161]];
+  return SIDE_TAB_STONE_OPTIONS.map(([tab, group, options]) =>
+    [group, encodeWidgetSetFlags((frame << 16) | stones[tab], (2 << options) - 2)]);
+}
 
 // Side journal (quest tab) content mount, mirrored from client/common/ui/sideJournal.ts.
 // The [78, 629] mount below only opens the side_journal *shell* into the root
@@ -2665,10 +2704,6 @@ const INTERFACE_CHARACTER_SUMMARY_ID = 712;
 const SIDE_CHANNELS_GROUP_ID = 707;
 const SIDE_CHANNELS_CONTENT_CHILD_ID = 7;
 const CHAT_CHANNEL_GROUP_ID = 7;
-const QUEST_TAB_ICON_CHILD_ID = 61;
-// Mirrors client/widgets/WidgetFlags.ts: op1 (default, already implied) | op2/op3/op4
-// (Character Summary / Quest List / Achievement Diaries submenu entries).
-const QUEST_TAB_ICON_FLAGS = (1 << 1) | (1 << 2) | (1 << 3) | (1 << 4);
 
 // Account summary (712) dynamic row list, mirrored from client/common/ui/accountSummary.ts.
 // Rows are CC_CREATE'd under 712:3 at runtime, so a plain widget dump only shows
@@ -2694,16 +2729,13 @@ const PRAYERBOOK_FILTER_LAST_ROW = 4;
 const MAGIC_SPELLBOOK_FILTER_MENU_UID = (218 << 16) | 206;
 const MAGIC_SPELLBOOK_FILTER_LAST_ROW = 6;
 
-/** The login's widget flags, each with the component it is on (its interface is uid >>> 16). */
-function gameframeFlagEntries(root: number): Array<[number, Buffer]> {
-  const questTabChild = QUEST_TAB_ICON_CHILD_BY_ROOT[root] ?? QUEST_TAB_ICON_CHILD_ID;
-  const questTabIcon = (root << 16) | questTabChild;
+/** The login's widget flags inside the tabs, each with the component it is on (its interface is uid >>> 16). */
+function gameframeFlagEntries(): Array<[number, Buffer]> {
   return [
     [EQUIPMENT_QUIVER_SLOT_UID, encodeWidgetSetFlagsRange(EQUIPMENT_QUIVER_SLOT_UID, -1, -1, EQUIPMENT_QUIVER_SLOT_FLAGS)],
     [MAIN_INVENTORY_WIDGET_UID, encodeWidgetSetFlagsRange(MAIN_INVENTORY_WIDGET_UID, 0, 27, MAIN_INVENTORY_SLOT_FLAGS)],
     [PRAYERBOOK_FILTER_MENU_UID, encodeWidgetSetFlagsRange(PRAYERBOOK_FILTER_MENU_UID, 0, PRAYERBOOK_FILTER_LAST_ROW, FIRST_OPTION_FLAG)],
     [MAGIC_SPELLBOOK_FILTER_MENU_UID, encodeWidgetSetFlagsRange(MAGIC_SPELLBOOK_FILTER_MENU_UID, 0, MAGIC_SPELLBOOK_FILTER_LAST_ROW, FIRST_OPTION_FLAG)],
-    [questTabIcon, encodeWidgetSetFlags(questTabIcon, QUEST_TAB_ICON_FLAGS)],
     [ACCOUNT_SUMMARY_ENTRY_LIST_UID, encodeWidgetSetFlagsRange(ACCOUNT_SUMMARY_ENTRY_LIST_UID, ACCOUNT_SUMMARY_QUESTS_ROW, ACCOUNT_SUMMARY_ACHIEVEMENTS_ROW, 1 << 1)],
     [ACCOUNT_SUMMARY_ENTRY_LIST_UID, encodeWidgetSetFlagsRange(ACCOUNT_SUMMARY_ENTRY_LIST_UID, ACCOUNT_SUMMARY_COMBAT_TASKS_ROW, ACCOUNT_SUMMARY_COMBAT_TASKS_ROW, (1 << 1) | (1 << 2) | (1 << 3) | (1 << 4))],
     [ACCOUNT_SUMMARY_ENTRY_LIST_UID, encodeWidgetSetFlagsRange(ACCOUNT_SUMMARY_ENTRY_LIST_UID, ACCOUNT_SUMMARY_COLLECTION_LOG_ROW, ACCOUNT_SUMMARY_COLLECTION_LOG_ROW, (1 << 1) | (1 << 2))],
@@ -2715,13 +2747,14 @@ function gameframeFlagEntries(root: number): Array<[number, Buffer]> {
 }
 
 export function encodeGameframeFlags(root: number = 161): Buffer[] {
-  return gameframeFlagEntries(root).map(([, packet]) => packet);
+  return [...gameframeFlagEntries(), ...sideTabStoneEntries(root)].map(([, packet]) => packet);
 }
 
 /**
  * What the login sends for one side tab, for mounting it again: the client drops an
  * interface's flags when it closes, so a tab the tutorial kept closed needs its flags (and the
- * quest tab its journal, with the character summary's) once more when it opens.
+ * quest tab its journal, with the character summary's) once more when it opens. Its stone's
+ * options are enabled again too, as live does: a closed tab can have had them taken off.
  */
 export function encodeGameframeTabSetup(group: number, root: number = 161): Buffer[] {
   const packets: Buffer[] = [];
@@ -2733,8 +2766,11 @@ export function encodeGameframeTabSetup(group: number, root: number = 161): Buff
   if (group === SIDE_CHANNELS_GROUP_ID) {
     packets.push(encodeOpenSub(SIDE_CHANNELS_GROUP_ID, SIDE_CHANNELS_CONTENT_CHILD_ID, CHAT_CHANNEL_GROUP_ID));
   }
-  for (const [uid, packet] of gameframeFlagEntries(root)) {
+  for (const [uid, packet] of gameframeFlagEntries()) {
     if (groups.includes(uid >>> 16)) packets.push(packet);
+  }
+  for (const [tabGroup, packet] of sideTabStoneEntries(root)) {
+    if (tabGroup === group) packets.push(packet);
   }
   return packets;
 }
@@ -3092,6 +3128,32 @@ export function createNpcSyncState(): NpcSyncState {
   };
 }
 
+/** rsprot PlayerAppearanceEncoder: flags short, then each marked wearpos's customisation. */
+function writeAppearanceCustomisations(
+  appearance: PlayerAppearance,
+  short: (value: number) => void,
+  byte: (value: number) => void
+): void {
+  const slots = (appearance.npcTransformationId ?? -1) >= 0 ? [] : appearance.customisations ?? [];
+  let flags = 0;
+  const pending: AppearanceCustomisation[] = [];
+  for (const slot of slots) {
+    if (!slot || slot.wearpos < 0 || slot.wearpos > 11 || !slot.textures?.length) continue;
+    flags |= 1 << (12 - slot.wearpos);
+    pending.push(slot);
+  }
+  short(flags);
+  pending.sort((a, b) => a.wearpos - b.wearpos);
+  for (const slot of pending) {
+    byte(0x2); // retextures only; colour stays on the item variant
+    byte(slot.textures.length);
+    for (const [index, value] of slot.textures) {
+      byte(index);
+      short(value);
+    }
+  }
+}
+
 export function encodePlayerAppearance(
   appearance: PlayerAppearance,
   name: string,
@@ -3108,7 +3170,7 @@ export function encodePlayerAppearance(
     bytes.push((value >>> 24) & 0xff, (value >>> 16) & 0xff, (value >>> 8) & 0xff, value & 0xff);
   };
   const text = (value: string) => {
-    bytes.push(...Buffer.from(value, "latin1"), 0);
+    bytes.push(...cp1252(value), 0);
   };
   const itemSlots: Record<number, number> = {
     0: 0, 1: 1, 2: 2, 3: 3, 4: 4, 5: 5, 7: 7, 9: 9, 10: 10,
@@ -3118,7 +3180,8 @@ export function encodePlayerAppearance(
   };
   const equipmentSlot = (wireSlot: number): number => {
     const itemSlot = itemSlots[wireSlot];
-    const itemId = itemSlot === undefined ? -1 : appearance.equip[itemSlot] ?? -1;
+    const itemId = wireSlot === 11 ? appearance.jawItem ?? -1
+      : itemSlot === undefined ? -1 : appearance.equip[itemSlot] ?? -1;
     if (itemId >= 0) return itemId + 2048;
     const kitSlot = kitSlots[wireSlot];
     const kitId = kitSlot === undefined ? -1 : appearance.kits[kitSlot] ?? -1;
@@ -3146,7 +3209,7 @@ export function encodePlayerAppearance(
   byte(combatLevel);
   short(skillLevel);
   byte(appearance.hidden ? 1 : 0);
-  short(0); // no colour/texture overrides
+  writeAppearanceCustomisations(appearance, short, byte);
   text("");
   text("");
   text("");
@@ -3258,7 +3321,7 @@ function smart(bytes: number[], value: number): void {
 }
 
 function writeText(bytes: number[], value: string): void {
-  bytes.push(...Buffer.from(value, "latin1"), 0);
+  bytes.push(...cp1252(value), 0);
 }
 
 function scaledHealth(health: HealthView): number {

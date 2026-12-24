@@ -281,6 +281,9 @@ function tokkulFor(player, amount) {
 
 function createArea() {
   InfernoArea ??= class extends core.PrivateArea {
+    /** Whatever opened it (a chat option runs as no plugin): the Hardcore and Ring of Life lists match it. */
+    pluginName = "Inferno";
+
     constructor() {
       super([new core.Boundary(BOUNDS.minX, BOUNDS.maxX, BOUNDS.minY, BOUNDS.maxY, 0)]);
     }

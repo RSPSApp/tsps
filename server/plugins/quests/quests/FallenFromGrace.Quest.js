@@ -57,6 +57,8 @@
  *   summary: only the notebook's first spread is captured.
  * - The hat's camera pan leaves out cam_rotateto (pitch 2, yaw 240), which our packets lack.
  */
+const { onTheWay } = require("../../world/Landing");
+
 module.exports = function registerFallenFromGraceQuest(api) {
   const { CountdownTask, Item, ItemIdentifiers, Location, NpcIdentifiers, ObjectIdentifiers, Skill, TaskManager } =
     api.core;
@@ -159,6 +161,7 @@ module.exports = function registerFallenFromGraceQuest(api) {
 
   const CORMAC_NPC_ID = NpcIdentifiers.CORMAC; // 16318
   const MURIEL_NPC_ID = NpcIdentifiers.MURIEL; // 16319
+  const FFION_NPC_ID = 16327; // wyrmscraig_villager_1
   const MORTIMER_NPC_IDS = new Set([
     NpcIdentifiers.MORTIMER, // 16175
     NpcIdentifiers.MORTIMER_2, // 16294
@@ -539,6 +542,11 @@ module.exports = function registerFallenFromGraceQuest(api) {
     const { player } = event;
     if (!player) return;
     const stage = quest.getStage(player);
+    // Ffion lets the player onto the island as this line opens, before the quest (as recorded).
+    if (event.npcId === FFION_NPC_ID && String(event.text ?? "").startsWith("Well... I can't stop you, I suppose.")) {
+      beforeLine(event, () => setFlag(player, FLAG_WYRMS_ENTRY));
+      return;
+    }
     if (stage === STAGE_STARTED && lineIs(event, CORMAC_NPC_ID, "I'll head over there right away.")) {
       beforeLine(event, () => quest.getStage(player) === STAGE_STARTED && quest.setStage(player, STAGE_MURIEL));
     } else if (stage >= STAGE_STARTED && stage <= STAGE_MURIEL && lineIs(event, MURIEL_NPC_ID, "Thank you...")) {
@@ -716,10 +724,11 @@ module.exports = function registerFallenFromGraceQuest(api) {
     const out = player.getPacketSender();
     const key = {};
     const here = () => player.isRegistered?.() !== false;
+    const onWay = onTheWay(player);
     out.sendVarbit(BUSY_VARBIT, 1);
     fade(player, true);
     later(key, 1, () => here() && out.sendVarbit(MINIMAP_STATE_VARBIT, 2));
-    later(key, moveTicks, () => here() && move());
+    later(key, moveTicks, () => here() && onWay() && move());
     later(key, inTicks, () => {
       if (!here()) return;
       out.sendVarbit(MINIMAP_STATE_VARBIT, 0);

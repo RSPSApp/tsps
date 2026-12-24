@@ -25,6 +25,7 @@ const Specials = require("./Specials.Araxxor");
 const CombatAchievements = require("./CombatAchievements.Araxxor");
 const Scoreboard = require("./Scoreboard.Araxxor");
 const { sendBossKillCount } = require("../../interface/BossKillCount.plugin");
+const { leaveOnFloor } = require("../../npcs/SlayerDrops.NpcDrops");
 const BOSS_NAME = "Araxxor";
 
 /** Cache varp total_araxxor_kills: the kill count the boss log reads. Combat Achievements sends
@@ -88,6 +89,7 @@ function bossDying({ npc }) {
   const session = sessionOf(npc);
   if (!session) return;
   npc.setAttribute?.(Shared.ATTR_DYING, true);
+  session.fallenFight = CombatAchievements.fell(session.player);
   const after = (ticks, action) => afterDeathAnimation(npc, ticks, action);
   after(0, () => { session.deathAt = core.World.getProcessCycle(); });
   Specials.endFight(npc);
@@ -117,9 +119,16 @@ function bossDied(event) {
   else becomeCorpse(npc, session, ticks);
 }
 
-/** +5: the corpse on her middle, its locs, the music again and the kill messages. */
+/**
+ * +5: the corpse on her middle, its locs, the music again and the kill messages. The kill stands from her last
+ * hitpoint: a player who died with her and has respawned by now has it without a corpse (docs/npc-drops.md, "A kill as
+ * its player dies").
+ */
 function becomeCorpse(npc, session, ticks) {
-  if (!npc.isRegistered?.() || session.area?.isDestroyed?.() === true) return;
+  if (!npc.isRegistered?.() || session.area?.isDestroyed?.() === true) {
+    if (session.player?.isRegistered?.()) recordKill(session.player, ticks, session.fallenFight);
+    return;
+  }
   npc.setModelCustomisation?.(null);
   npc.setNpcTransformationId(Shared.CORPSE_ID);
   // Captured as a jump: the 3x3 corpse is drawn where her middle was.
@@ -134,7 +143,7 @@ function becomeCorpse(npc, session, ticks) {
   const player = session.player;
   if (!player?.isRegistered?.()) return;
   player.getPacketSender?.()?.sendSong?.(Shared.FIGHT_MUSIC);
-  recordKill(player, ticks);
+  recordKill(player, ticks, session.fallenFight);
 }
 
 /** The corpse's 3x3 is blocked by loc 26209 while it lies there (captured). */
@@ -182,11 +191,12 @@ function formatTicks(ticks, precise = true) {
 
 /**
  * One kill: Combat Achievements counts it (and finishes the tasks the fight earned), and its
- * total is the one told, so the message, the boss page and the kill-count tasks agree.
+ * total is the one told, so the message, the boss page and the kill-count tasks agree. Its tasks are
+ * judged on its own fight.
  */
-function recordKill(player, ticks) {
+function recordKill(player, ticks, fallenFight) {
   const own = (Number(player.getAttribute(Shared.ATTR_KILLS)) || 0) + 1;
-  const total = CombatAchievements.killed(player, own, (kills) => announceKill(player, kills, ticks));
+  const total = CombatAchievements.killed(player, own, (kills) => announceKill(player, kills, ticks), fallenFight);
   player.setAttribute(Shared.ATTR_KILLS, Math.max(own, total ?? 0));
   if (total == null) player.getPacketSender().sendConfig(TOTAL_KILLS_VARP, own);
   Scoreboard.won(ticks);
@@ -228,6 +238,8 @@ function stashGenerated(event) {
   const session = sessionOf(event?.npc);
   if (event?.npcId !== Shared.BOSS_ID || !session) return;
   event.handled = true;
+  // A Slayer key is no part of the corpse, so a Destroy doesn't lose it.
+  if (Array.isArray(event.drops)) leaveOnFloor(api, event);
   session.stash = [...(event.drops ?? [])];
   // Nothing is received at the death (the collection log reads the roll a microtask later): the stash is logged as it
   // is harvested, and a Destroy logs only what it keeps, or the log filled with loot that was thrown away.

@@ -1,6 +1,7 @@
 // From server/: node --test tests/p2p-varlamore-group-2-parity.test.cjs (after yarn build).
 const assert = require('node:assert/strict');
 const { test, before } = require('node:test');
+const freeToAct = require('./free-to-act.cjs');
 const path = require('node:path');
 const { Server } = require('../dist/Server');
 Server.installProductionPathResolver();
@@ -166,7 +167,7 @@ function player() {
     getAttribute: key => attrs.get(key), setAttribute: (key, value) => attrs.set(key, value), getInventory: () => inv,
     getBanks: () => [{ getAmount: id => p.bank?.get(id) ?? 0 }], getEquipment: () => ({ get: () => p.amulet ? { getId: () => p.amulet } : null, getItems: () => p.equipment ??= [],
       setItem(slot, item) { (p.equipment ??= [])[slot] = item; return this; }, refreshItems: noop }),
-    getSpellbook: () => ({ getInterfaceId: () => 218 }),
+    getSpellbook: () => ({ getInterfaceId: () => 218 }), getWeapon: () => ({ getCategory: () => 0 }),
     setInterfaceId: id => { p.interfaceId = id; }, getInterfaceId: () => p.interfaceId ?? -1,
     getSession: () => ({ sendClientPacket: frame => { log.push(['frame',Buffer.from(frame)]); return true; } }), getPacketSender: () => packet, getDialogueManager: () => p.manager, getUpdateFlag: () => ({ flag: noop }),
     getSkillManager: () => ({ addExperiences: (skill, amount) => xp.push([skill.getIndex(),amount]), getCombatLevel: () => p.combat ?? 3, getCurrentLevel: () => p.magic ?? 99, getMaxLevel: () => p.level ?? 99 }),
@@ -179,7 +180,7 @@ function player() {
     getHitpoints: () => 99, setLocation: to => { location = to; }, setWalkingDirection: noop,
     getSkillAnimation: () => null, getTeleportSerial: () => 0, getWalkClipArea: () => area, setSkillAnimation: noop, getForceMovement: () => p.forceMovement,
     performAnimation: a => p.animations.push(a.getId()), sendMessage: text => p.messages.push(text),
-  }; p.manager = new DialogueManager(p); return p;
+  }; p.manager = new DialogueManager(p); return freeToAct(p);
 }
 const continueToMenu = (h,p) => h.continueUntil(p, () => Boolean(p.prompt));
 
@@ -934,6 +935,21 @@ test("TP cothon: only the crate at 1778,3149 holds the weapons, in the capture's
   h.continueUntil(p, () => p.text === 'Great!'); assert.equal(p.varbits.get(9830), 3); assert.equal(h.quest.getStage(p), 16);
 });
 
+test('TP pub: Azali left behind is the follower until she is back at the pub, both told on one tick (rsprox 242/900261 t1711)', () => {
+  const { h, p } = tp(); h.quest.setStage(p, 14); p.items.set(I.VARLAMORE_CREST, 1);
+  tpTalk(h, p, N.KNIGHT_OF_VARLAMORE_15);
+  h.continueUntil(p, () => p.text.startsWith('Ohh...'));
+  const azali = h.npcs.find(npc => npc.id === 13393), named = (13393 << 16) | azali.index;
+  finish(h, p);
+  at(p, 1721, 3120);
+  h.hooks.onPlayerProcess.forEach(fn => fn({ player: p }));
+  const seen = [];
+  for (let n = 0; n < 6; n++) { h.tick(1); seen.push([p.configs.get(447) === named, p.varbits.get(9834)]); }
+  assert.ok(azali.removed);
+  assert.deepEqual(seen.at(-1), [false, 1]); assert.equal(p.configs.get(447), -1);
+  for (const [follows, told] of seen) assert.equal(follows, told === 2, JSON.stringify(seen));
+});
+
 test('TP pub: Azali follows (9834=2) and the fountain scene sobers her (pub 2, 9834=3); her answer makes 3', () => {
   const { h, p } = tp(); h.quest.setStage(p, 14); p.items.set(I.VARLAMORE_CREST, 1);
   tpTalk(h, p, N.KNIGHT_OF_VARLAMORE_15);
@@ -941,10 +957,12 @@ test('TP pub: Azali follows (9834=2) and the fountain scene sobers her (pub 2, 9
   assert.equal(p.varbits.get(9831), 1); assert.equal(p.varbits.get(9834), 2);
   const azali = h.npcs.find(npc => npc.id === 13393); assert.ok(azali); assert.equal(azali.following, p);
   assert.deepEqual([azali.x, azali.y], [1721, 3075]);
+  // follower_npc: what the client reads the follower from, and Quest Helper that she is with you (id << 16 | index).
+  assert.equal(p.configs.get(447), (13393 << 16) | azali.index);
   finish(h, p);
   at(p, 1756, 3070); azali.moveTo(new core.Location(1755, 3069, 0));
   h.hooks.onPlayerProcess.forEach(fn => fn({ player: p }));
-  assert.ok(azali.removed); h.tick(2);
+  assert.ok(azali.removed); assert.equal(p.configs.get(447), -1); h.tick(2);
   const actors = h.npcs.filter(npc => !npc.removed).map(npc => npc.id);
   assert.ok(actors.includes(12913) && actors.includes(12930));
   assertCopy(p, [213, 377]); assert.deepEqual(src(p, p.getLocation()), [1756, 3070]);
@@ -1255,6 +1273,19 @@ test('HOD start, Queen, room payment and sleep follow the captured checkpoints a
   p.manager.advance(); assert.equal(h.quest.getStage(p), 18);
 });
 
+test('HOD sends live\'s follower_npc for Itzla (14053) while he follows, keeps a pet\'s slot, and clears it when he goes (rsprox 237/01140)', () => {
+  const { h, p } = hod(); const process = () => h.hooks.onPlayerProcess.forEach(fn => fn({ player: p }));
+  h.quest.setStage(p, 28); process();
+  const itzla = h.npcs.find(npc => npc.id === 14053 && !npc.removed);
+  assert.equal(p.configs.get(447), (14053 << 16) | itzla.getIndex());
+  h.quest.setStage(p, 32); process();
+  assert.equal(itzla.removed, true); assert.equal(p.configs.get(447), -1);
+  p.configs.set(447, (12345 << 16) | 7); h.quest.setStage(p, 54); process();
+  assert.equal(p.configs.get(447), (12345 << 16) | 7);
+  h.quest.setStage(p, 60); h.hooks.onPlayerLogout.forEach(fn => fn({ player: p }));
+  assert.equal(p.configs.get(447), (12345 << 16) | 7);
+});
+
 test('HOD reclaims only missing robes when other pieces are equipped', () => {
   const { h, p, action } = hod(); h.quest.setStage(p, 50);
   p.equipment = [29868,29870,29872].map(id => new core.Item(id));
@@ -1492,6 +1523,19 @@ test('DOTI reports every cellar clue without an incorrect missing-evidence warni
   assert.ok(!p.log.some(row => row[0] === 'text' && row[2].includes('Are you sure')));
 });
 
+test('DOTI asking either of Patzi and Adala about the murder counts for the pair', () => {
+  for (const [name, npcId] of [['Patzi', N.PATZI], ['Patzi in the villa', N.PATZI_2], ['Adala', N.ADALA]]) {
+    const { h, p, npc } = doti(); h.quest.setStage(p, 21);
+    assert.ok(!p.varbits.get(11234));
+    npc(npcId);
+    h.continueUntil(p, () => p.text === 'Are you blaming Livius for his own murder?');
+    assert.ok(!p.varbits.get(11234), name + ': a talk left before the answer does not count');
+    p.manager.advance();
+    assert.match(p.text, /^Of course not!/);
+    assert.equal(p.varbits.get(11234), 1, name + ' (doti_investigated_patzi, 1695 t6437, with the answer)');
+  }
+});
+
 test('DOTI holds and returns the original inventory and equipment with metadata, across login and repeat visits', () => {
   const { h, p } = doti();
   const container = size => {
@@ -1510,10 +1554,14 @@ test('DOTI holds and returns the original inventory and equipment with metadata,
   h.quest.setStage(p, 12); h.action(p, 13833, '9kVMFj'); h.tick(4);
   assert.equal(h.quest.getStage(p), 14); assert.equal(inventory.getAmount(995), 0);
   assert.ok(p.attrs.get('death-on-the-isle:held-gear'));
+  assert.equal(p.varbits.get(14283), 5, 'holding_inventory_location while the butler holds it (1106 t6102, 1695 t6039)');
   assert.equal(equipment.getItems()[core.Equipment.WEAPON_SLOT].getId(), I.BUTLERS_TRAY_3, 'villa entry equips the captured party tray');
   inventory.adds(29922, 1);
+  p.varbits.delete(14283);
   h.hooks.onPlayerLogout.forEach(fn => fn({ player: p })); h.hooks.onPlayerLogin.forEach(fn => fn({ player: p }));
+  assert.equal(p.varbits.get(14283), 5, 'sent again at login');
   h.action(p, 13833, 'GMJFxO'); h.tick(4);
+  assert.equal(p.varbits.get(14283), 0, 'and 0 once it is handed back (1106 t7067, 1695 t7019)');
   assert.equal(inventory.getItems()[8].getAmount(), 12345);
   assert.deepEqual(equipment.getItems()[3].meta, { charges: 6789 });
   h.action(p, 13833, '9kVMFj'); h.tick(4); assert.equal(inventory.getAmount(29922), 1);
@@ -1757,8 +1805,9 @@ test('Quetzals use cache destinations, reject closed or locked map clicks, and f
   assert.ok(slot >= 0); const site = sites[slot];
   const click = chosen => plugin._test.chooseSite({ player: p, groupId: 874, childId: 12, slot: chosen });
   click(slot); assert.notEqual(p.blocked, true);
+  h.namedNpcs.get('Renu').Travel({ player: p }); h.tick(1); const opened = h.tasks.length;
   p.setInterfaceId(874); click(sites.findIndex(site => !site.autoUnlocked)); assert.notEqual(p.blocked, true);
-  click(slot); assert.equal(p.blocked, true); click(slot); assert.equal(h.tasks.length, 1);
+  click(slot); assert.equal(p.blocked, true); click(slot); assert.equal(h.tasks.length, opened + 1);
   h.tick(3); assert.notEqual(p.getLocation().getX(), site.x);
   h.tick(1); assert.deepEqual([p.getLocation().getX(), p.getLocation().getY(), p.getLocation().getZ()], [site.x, site.y, site.z]);
   h.tick(3); assert.equal(p.blocked, false); assert.equal(p.varbits.get(6719), 0);
@@ -1773,7 +1822,7 @@ test('Primio opens the canonical first-trip menu and flies both ways only after 
   const frames = [], channel = { kind: 'test', remoteAddress: '127.0.0.1', isOpen: () => true,
     send: frame => { frames.push(Buffer.from(frame)); return true; }, close() {}, onData() {}, onError() {}, onClose() {} };
   const h = harness('ChildrenOfTheSun'), p = new Player(new PlayerSession(channel));
-  p.setIndex(2900); p.setUsername('PrimioParity'); p.setRegistered(true); p.setLocation(new core.Location(3210, 3220));
+  p.setIndex(2900); p.setUsername('PrimioParity'); p.setRegistered(true); p.setNeedsPlacement(false); p.setLocation(new core.Location(3210, 3220));
   p.manager = p.getDialogueManager(); p.messages = [];
   const sendMessage = p.sendMessage.bind(p);
   p.sendMessage = text => { p.messages.push(text); return sendMessage(text); };
@@ -1797,6 +1846,7 @@ test('Primio opens the canonical first-trip menu and flies both ways only after 
   assert.match(p.messages.at(-1), /complete Children of the Sun/i);
 
   h.quest.complete(p);
+  p.getPacketSender().sendInterfaceRemoval(); // the reward scroll
   const baselineTasks = h.tasks.length;
   primio({ player: p, npcId: N.PRIMIO_2 });
   assert.notEqual(p.varbits.get(9652), 2, 'opening the conversation alone does not agree to the trip');

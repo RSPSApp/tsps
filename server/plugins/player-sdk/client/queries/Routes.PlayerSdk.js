@@ -71,9 +71,9 @@ class QueriesQueriesRoutes {
 
   /** Whether the player may teleport to `tile` now, from Wilderness level `wildernessLevel` or lower. */
   canTeleport(handle, tile, wildernessLevel = 20) {
-    // What a client can tell before it tries: not busy or held in place, not above the level limit in the Wilderness, not
+    // What a client can tell before it tries: not busy or stunned (a frozen player can teleport), not above the level limit in the Wilderness, not
     // teleblocked there (a Tele Block still counts in the Ferox Enclave, which is off Wilderness ground for the rest). Whether the destination itself allows it, the game says when the player tries.
-    if (this.busy(handle) || this.movementBlocked(handle)) return false;
+    if (this.busy(handle) || (this._clientState(handle) ? this.onCooldown(handle, "stun") : false)) return false;
     if (this.wildernessLevel(handle) > wildernessLevel) return false;
     return !this.teleblocked(handle) || !this.core.Wilderness.isInLocation(locationOf(this.core, this.location(handle)));
   }

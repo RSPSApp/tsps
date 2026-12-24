@@ -755,6 +755,8 @@ export class MovementQueue {
                 this.syncWildernessStateForMovedPlayer();
                 // Live OSRS: only a tick that covered two tiles is a run tick; a lone step is a walk.
                 this.drainRunEnergy(stepsMoved);
+                // Not a step a scene takes for them (stepWhileHeld, setScriptedRun).
+                if (!heldStep && !this.scriptedRun) this.player?.endHeldPose();
             }
         }
 
@@ -1337,6 +1339,25 @@ export class MovementQueue {
         return this.blockMovement;
     }
 
+    /** Placement or exactmove, with no other movement lock. */
+    private waitingOnForcedMove(): boolean {
+        if (this.isMovementBlocked()) return false;
+        return this.character.isNeedsPlacement?.() === true || this.player?.getForceMovement?.() != null;
+    }
+
+    /** The placement or exactmove this click's own route hook started, or null when it started none. */
+    private ownForcedMove(): { force: unknown; cycle: number } | null {
+        if (!this.waitingOnForcedMove()) return null;
+        return { force: this.player?.getForceMovement?.() ?? null, cycle: World.getProcessCycle() };
+    }
+
+    /** True while that placement or exactmove (and no later one) still holds this click's walk or operation. */
+    private ownForcedMoveHolds(own: { force: unknown; cycle: number } | null | undefined): boolean {
+        if (!own) return false;
+        if (own.force != null && this.player?.getForceMovement?.() === own.force) return true;
+        return this.player?.isNeedsPlacement?.() === true && World.getProcessCycle() === own.cycle;
+    }
+
     public lastDestX: number;
     public lastDestY: number;
     public pathX: number;
@@ -1433,14 +1454,15 @@ export class MovementQueue {
      *   destination wants.
      * @param options.failWhenUnreachable ends the walk with "I can't reach that!" once a
      *   closest-tile route is used up without reaching the destination (live: a jug on the
-     *   Lumbridge kitchen table, clicked from the corridor behind the wall). Without it the
-     *   walk keeps re-routing, which plugin-supplied destinations rely on.
+     *   Lumbridge kitchen table, clicked from the corridor behind the wall). Ground items
+     *   and a tile a route hook chose for a loc click both ask for it; without it the walk
+     *   keeps re-routing.
      */
     public walkToTile(
         pos: Location,
         action: () => void,
         reached: (entity: Mobile, destination: Location) => boolean = PathFinder.reachedTile,
-        options: { failWhenUnreachable?: boolean; approach?: () => boolean } = {}
+        options: { failWhenUnreachable?: boolean; approach?: () => boolean; ownForcedMove?: { force: unknown; cycle: number } | null } = {}
     ) {
         // Call time, not tick time: only an exact tile match may skip the walk.
         // Anything looser would let an adjacent click resolve without stepping.
@@ -1451,9 +1473,13 @@ export class MovementQueue {
 
         let mobility = this.getMobility();
         if (!mobility.canMove()) {
-            mobility.sendMessage(this.player);
-            this.reset();
-            return;
+            // A route hook may have just stood the player up with a placement and exactmove.
+            // Queue the walk; process() waits until that forced move finishes.
+            if (!(options.ownForcedMove && this.waitingOnForcedMove())) {
+                mobility.sendMessage(this.player);
+                this.reset();
+                return;
+            }
         }
 
         if (!this.checkDestination(pos)) {
@@ -1475,6 +1501,7 @@ export class MovementQueue {
             if (reachedDestination) {
                 // Stop first, then act, as walkToObject does: an action that moves the player on
                 // (a Barrows door's walk through its doorway) keeps its step.
+                if (this.ownForcedMoveHolds(options.ownForcedMove)) return;
                 task.stop();
                 this.player.getMovementQueue().reset();
                 action?.();
@@ -1686,9 +1713,10 @@ export class MovementQueue {
         range = 1,
         ignoreProjectileClip = false,
         allowOverlappingTiles = false,
-        // How close the route aims. Defaults to the interaction range; an approach-distance op
-        // (a spell) routes toward the target itself and stops once `range` and sight allow it.
-        routeRange = range,
+        // How close the route aims. An approach-distance op (a spell, Check on a grave) routes toward
+        // the target itself and stops once `range` and sight allow it: the edge of `range` can lie
+        // behind a wall. Without a sight check any tile within `range` will do.
+        routeRange = ignoreProjectileClip ? range : 1,
         // A one-tile reach with the corners in it (PluginNpcRouteEvent.reachDiagonal). The route
         // still aims at a side tile; only what counts as arrived changes.
         reachDiagonal = false
@@ -1732,14 +1760,16 @@ export class MovementQueue {
         const clickedType = MovementQueue.npcType(entity);
         const targetValid = () => this.isInteractionTargetValid(entity) && MovementQueue.npcType(entity) === clickedType;
 
+        // With a longer range, standing beside the entity still counts: sight is measured to its own
+        // tile, the corner of a large NPC, which the tile beside its far end may not see.
         const reached = () => (allowOverlappingTiles && this.overlapsEntity(entity)) || (
             range <= 1
                 ? (reachDiagonal
                     ? PathFinder.reachedEntityWithinTile(this.player, entity)
                     : PathFinder.reachedEntity(this.player, entity))
-                : targetValid() &&
-                  this.player.getLocation().isWithinDistance(entity.getLocation(), range) &&
-                  (ignoreProjectileClip || RegionManager.canProjectileAttack(this.player, this.player.getLocation(), entity.getLocation(), entity))
+                : targetValid() && (PathFinder.reachedEntity(this.player, entity) ||
+                  (this.player.getLocation().isWithinDistance(entity.getLocation(), range) &&
+                  (ignoreProjectileClip || RegionManager.canProjectileAttack(this.player, this.player.getLocation(), entity.getLocation(), entity))))
         );
         if (reached()) {
             this.player.setMobileInteraction(entity);
@@ -1972,8 +2002,13 @@ export class MovementQueue {
             destination: null,
             ...(itemId === undefined ? {} : { itemId }),
         };
+        const mobilityBeforeRoute = this.getMobility();
+        const couldMoveBeforeRoute = (mobilityBeforeRoute === Mobility.FROZEN_SPELL
+            ? this.getMobilityIgnoringFreeze() : mobilityBeforeRoute).canMove();
         // All object users share route overrides and reach restrictions, including items and bots.
         PluginManager.emitObjectRoute(routeEvent);
+        // Only a move this click's own hook started holds it; a later one cancels it as any other input.
+        const standUp = couldMoveBeforeRoute ? this.ownForcedMove() : null;
         const approachRange = Math.max(0, routeEvent.approachRange ?? 0);
         if (routeEvent.destination) {
             const { x, y, z } = routeEvent.destination;
@@ -1982,7 +2017,9 @@ export class MovementQueue {
             // rocks: rsprox captures 20261112T092603-5ab63b4 ticks 937-1005).
             const spec = approachRange > 0 ? this.buildObjectRouteSpec(object, routeEvent.blockAccessFlags) : null;
             const approach = spec ? () => this.withinApproachRange(spec, approachRange) : undefined;
-            this.walkToTile(new Location(x, y, z), () => action.execute(), PathFinder.reachedTile, { approach });
+            this.walkToTile(new Location(x, y, z), () => action.execute(), PathFinder.reachedTile, {
+                approach, ownForcedMove: standUp, failWhenUnreachable: true,
+            });
             return;
         }
 
@@ -2003,18 +2040,24 @@ export class MovementQueue {
         const frozen = mobility === Mobility.FROZEN_SPELL;
         const blocking = frozen ? this.getMobilityIgnoringFreeze() : mobility;
         if (!blocking.canMove() || (frozen && !this.reachesObject(object, routeSpec))) {
-            if (blocking.canMove()) {
-                // The click replaces what the player was doing (a fight), as any loc click does,
-                // and live still turns them to the loc's centre on every one (rsprox 2238: a
-                // frozen player's clicks on a 4x2 portal each send FaceAngle 1989).
-                this.walkToReset();
-                this.faceObjectCentre(routeSpec);
-                this.player.sendMessage("I can't reach that!");
-            } else {
-                blocking.sendMessage(this.player);
+            // A seated click stands the player up in the route hook, which places them and
+            // starts the get-up exactmove. Keep this click; the walk starts once that ends.
+            const queuedAfterStandUp = standUp !== null
+                && !(frozen && !this.reachesObject(object, routeSpec));
+            if (!queuedAfterStandUp) {
+                if (blocking.canMove()) {
+                    // The click replaces what the player was doing (a fight), as any loc click does,
+                    // and live still turns them to the loc's centre on every one (rsprox 2238: a
+                    // frozen player's clicks on a 4x2 portal each send FaceAngle 1989).
+                    this.walkToReset();
+                    this.faceObjectCentre(routeSpec);
+                    this.player.sendMessage("I can't reach that!");
+                } else {
+                    blocking.sendMessage(this.player);
+                }
+                this.reset();
+                return;
             }
-            this.reset();
-            return;
         }
 
         if (!this.checkDestination(object.getLocation())) {
@@ -2095,6 +2138,8 @@ export class MovementQueue {
                 task.stop();
                 return;
             }
+            // Get-up placement and exactmove finish on the next tick; operate after that.
+            if (this.ownForcedMoveHolds(standUp)) return;
             // An approach op runs on the step that brings the player within range (rsprox
             // 223/01318: a signpost read opens on the walk's tick at five tiles, and they stop).
             if (approachRange > 0 && this.withinApproachRange(routeSpec, approachRange)) {
@@ -2172,9 +2217,17 @@ export class MovementQueue {
             }
             const invalidTarget = this.player.getPrivateArea() !== interactionArea ||
                 !this.isInteractionObjectValid(object, id, type, stoodAtClick);
-            if (operateBeforeMovement && (invalidTarget || !this.player.isRegistered() || this.player.busy()
+            if (operateBeforeMovement && (invalidTarget || !this.player.isRegistered()
                 || this.player.getTeleportSerial() !== interactionTeleportSerial)) {
                 // A later placement/modal/death must cancel this input, not revive it after that state clears.
+                this.entityPursuit = null;
+                task.stop();
+                this.reset();
+                return;
+            }
+            if (operateBeforeMovement && this.player.busy()) {
+                // The click that stood the player up is still this interaction; wait out the exactmove.
+                if (this.ownForcedMoveHolds(standUp)) return;
                 this.entityPursuit = null;
                 task.stop();
                 this.reset();

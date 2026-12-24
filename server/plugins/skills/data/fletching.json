@@ -1,5 +1,5 @@
 {
-  "//": "Every Fletching recipe (docs/fletching.md). Items are ItemIdentifiers names, animations seq gamevals, sounds Sound constants. Levels, XP (per action), ticks and amounts from each product's OSRS Wiki recipe; menus, messages, animations and sounds from rsprox captures where they exist. materials: [item, amount], '@feathers' takes any feather. tool: the tool used on materials[0] (the menu opens from that pair); otherwise materials[0] is used on materials[1]. held: tools that only need to be carried. ticks: one action every n ticks, the first firstTick (default 1) ticks after the choice; ticks 0 makes it at once with no menu. animation: false plays none. startTick: the tick the opening animation plays (default 0, the choice's own tick; null: none, the first action animates); startSound plays the sound with it. Menu titles and messages fill {amount} with the recipe's amount. Messages are spam lines. knifeBonus: a carried or worn fletching knife takes a tick off every action after the first. skillDelay: starting the recipe sets the shared skilling timer to that many ticks (Wiki Tick_manipulation: a knife on teak or mahogany logs, 3), so a rock clicked next rolls when it runs out. plainKnife: the wooden blowpipes need a plain knife (Wiki: Fletching knife 'cannot fletch wooden blowpipes'), the fletching knife only speeds them up. instantVarbit: one set per click while that setting varbit is 0, otherwise a Make-X menu of up to maxSets sets.",
+  "//": "Every Fletching recipe (docs/fletching.md). Items are ItemIdentifiers names, animations seq gamevals, sounds Sound constants. Levels, XP (per action), ticks and amounts from each product's OSRS Wiki recipe; menus, messages, animations and sounds from rsprox captures where they exist. materials: [item, amount], '@feathers' takes any feather. tool: the tool used on materials[0] (the menu opens from that pair); otherwise materials[0] is used on materials[1]. held: tools that only need to be carried. ticks: one action every n ticks, the first firstTick (default 1) ticks after the choice; ticks 0 makes it at once with no menu. animation: false plays none. startTick: the tick the opening animation plays (default 0, the choice's own tick; null: none, the first action animates); startSound plays the sound with it. Menu titles and messages fill {amount} with the recipe's amount. Messages are spam lines. knifeBonus: a carried or worn fletching knife takes a tick off every action after the first. skillDelay: starting the recipe sets the shared skilling timer to that many ticks (Wiki Tick_manipulation: a knife on teak or mahogany logs, 3), so a rock clicked next rolls when it runs out. plainKnife: the wooden blowpipes need a plain knife (Wiki: Fletching knife 'cannot fletch wooden blowpipes'), the fletching knife only speeds them up. instantVarbit: one set per click while that setting varbit is 0, otherwise a Make-X menu of up to maxSets sets. sap and the seeking recipes: levels, XP, ticks and amounts are the Wiki's (Seeking arrow shaft, Seeking headless arrow, each Seeking arrow, Sap-treated logs), and sap on arrow shafts and headless arrows is Jagex's (news, 30 June 2026); no recording shows them, so they have no message, and the animations of the ordinary steps and the Make-X menus are ours. Seeking steel arrows: the Wiki's page repeats iron's level 15 and 37.5 XP; the steel arrow's 30 and 75 are used, as every other metal matches its ordinary arrow.",
   "tools": {
     "knife": ["KNIFE", "FLETCHING_KNIFE"],
     "plainKnife": ["KNIFE"],
@@ -7,7 +7,7 @@
     "hammer": ["HAMMER"]
   },
   "alternatives": {
-    "@feathers": ["FEATHER", "YELLOW_FEATHER", "ORANGE_FEATHER", "RED_FEATHER", "BLUE_FEATHER", "STRIPY_FEATHER", { "item": "GRYPHON_FEATHER", "usedOnly": true }, "STYMPHIKE_FEATHER"]
+    "@feathers": ["FEATHER", "YELLOW_FEATHER", "ORANGE_FEATHER", "RED_FEATHER", "BLUE_FEATHER", "STRIPY_FEATHER", { "item": "GRYPHON_FEATHER", "usedOnly": true }, "STYMPHIKE_FEATHER", "BROWN_FEATHER", "BLACK_FEATHER"]
   },
   "menus": {
     "make": { "title": "What would you like to make?" },
@@ -33,6 +33,7 @@
     "chisel": { "tool": "chisel", "menu": "make" },
     "boltTips": { "tool": "chisel", "ticks": 5, "firstTick": 4, "jewellersTicks": 2, "menu": "boltTips", "sound": "GEM_CUTTING", "startSound": true, "message": "You use your chisel to fletch small bolt tips." },
     "ogre": { "ticks": 2, "menu": "sets", "maxSets": 10, "animation": "human_ogre_fletching" },
+    "sap": { "ticks": 1, "menu": "make", "animation": false },
     "parts": { "ticks": 2, "menu": "make", "animation": "human_fletching" }
   },
   "diaryTasks": [
@@ -139,6 +140,51 @@
     { "group": "arrows", "output": "AMETHYST_ARROW", "amount": 15, "level": 82, "xp": 202.5, "animation": "human_fletching_add_arrow_tips", "message": "You attach amethyst arrowtips to {amount} headless arrows.", "materials": [["HEADLESS_ARROW", 15], ["AMETHYST_ARROWTIPS", 15]] },
     { "group": "arrows", "output": "DRAGON_ARROW", "amount": 15, "level": 90, "xp": 225, "animation": "human_fletching_add_arrow_tips", "message": "You attach dragon arrowtips to {amount} headless arrows.", "materials": [["HEADLESS_ARROW", 15], ["DRAGON_ARROWTIPS", 15]] },
 
+    { "group": "sap", "output": "SAP_TREATED_LOGS", "level": 1, "xp": 0, "materials": [["BUCKET_OF_BLOODWOOD_SAP", 1], ["LOGS", 1]] },
+    { "group": "sap", "output": "SAP_TREATED_OAK_LOGS", "level": 1, "xp": 0, "materials": [["BUCKET_OF_BLOODWOOD_SAP", 1], ["OAK_LOGS", 1]] },
+    { "group": "sap", "output": "SAP_TREATED_WILLOW_LOGS", "level": 1, "xp": 0, "materials": [["BUCKET_OF_BLOODWOOD_SAP", 1], ["WILLOW_LOGS", 1]] },
+    { "group": "sap", "output": "SAP_TREATED_MAPLE_LOGS", "level": 1, "xp": 0, "materials": [["BUCKET_OF_BLOODWOOD_SAP", 1], ["MAPLE_LOGS", 1]] },
+    { "group": "sap", "output": "SAP_TREATED_YEW_LOGS", "level": 1, "xp": 0, "materials": [["BUCKET_OF_BLOODWOOD_SAP", 1], ["YEW_LOGS", 1]] },
+    { "group": "sap", "output": "SAP_TREATED_MAGIC_LOGS", "level": 1, "xp": 0, "materials": [["BUCKET_OF_BLOODWOOD_SAP", 1], ["MAGIC_LOGS", 1]] },
+    { "group": "sap", "output": "SAP_TREATED_REDWOOD_LOGS", "level": 1, "xp": 0, "materials": [["BUCKET_OF_BLOODWOOD_SAP", 1], ["REDWOOD_LOGS", 1]] },
+    { "group": "logs", "output": "SEEKING_ARROW_SHAFT", "amount": 15, "level": 1, "xp": 5, "materials": [["SAP_TREATED_LOGS", 1]] },
+    { "group": "logs", "output": "SEEKING_ARROW_SHAFT", "amount": 30, "level": 15, "xp": 10, "materials": [["SAP_TREATED_OAK_LOGS", 1]] },
+    { "group": "logs", "output": "SEEKING_ARROW_SHAFT", "amount": 45, "level": 30, "xp": 15, "materials": [["SAP_TREATED_WILLOW_LOGS", 1]] },
+    { "group": "logs", "output": "SEEKING_ARROW_SHAFT", "amount": 60, "level": 45, "xp": 20, "materials": [["SAP_TREATED_MAPLE_LOGS", 1]] },
+    { "group": "logs", "output": "SEEKING_ARROW_SHAFT", "amount": 75, "level": 60, "xp": 25, "materials": [["SAP_TREATED_YEW_LOGS", 1]] },
+    { "group": "logs", "output": "SEEKING_ARROW_SHAFT", "amount": 90, "level": 75, "xp": 30, "materials": [["SAP_TREATED_MAGIC_LOGS", 1]] },
+    { "group": "logs", "output": "SEEKING_ARROW_SHAFT", "amount": 105, "level": 90, "xp": 35, "materials": [["SAP_TREATED_REDWOOD_LOGS", 1]] },
+    { "group": "arrows", "output": "SEEKING_HEADLESS_ARROW", "amount": 15, "level": 1, "xp": 15, "animation": "human_fletching_add_feather", "menu": "feather", "materials": [["SEEKING_ARROW_SHAFT", 15], ["@feathers", 15]] },
+    { "group": "arrows", "output": "SEEKING_BRONZE_ARROW", "amount": 15, "level": 1, "xp": 19.5, "animation": "human_fletching_add_arrow_tips", "materials": [["SEEKING_HEADLESS_ARROW", 15], ["BRONZE_ARROWTIPS", 15]] },
+    { "group": "arrows", "output": "SEEKING_IRON_ARROW", "amount": 15, "level": 15, "xp": 37.5, "animation": "human_fletching_add_arrow_tips", "materials": [["SEEKING_HEADLESS_ARROW", 15], ["IRON_ARROWTIPS", 15]] },
+    { "group": "arrows", "output": "SEEKING_STEEL_ARROW", "amount": 15, "level": 30, "xp": 75, "animation": "human_fletching_add_arrow_tips", "materials": [["SEEKING_HEADLESS_ARROW", 15], ["STEEL_ARROWTIPS", 15]] },
+    { "group": "arrows", "output": "SEEKING_MITHRIL_ARROW", "amount": 15, "level": 45, "xp": 112.5, "animation": "human_fletching_add_arrow_tips", "materials": [["SEEKING_HEADLESS_ARROW", 15], ["MITHRIL_ARROWTIPS", 15]] },
+    { "group": "arrows", "output": "SEEKING_BROAD_ARROWS", "amount": 15, "level": 52, "xp": 150, "animation": "human_fletching_add_arrow_tips", "unlock": "Broader Fletching", "materials": [["SEEKING_HEADLESS_ARROW", 15], ["BROAD_ARROWHEADS", 15]] },
+    { "group": "arrows", "output": "SEEKING_ADAMANT_ARROW", "amount": 15, "level": 60, "xp": 150, "animation": "human_fletching_add_arrow_tips", "materials": [["SEEKING_HEADLESS_ARROW", 15], ["ADAMANT_ARROWTIPS", 15]] },
+    { "group": "arrows", "output": "SEEKING_RUNE_ARROW", "amount": 15, "level": 75, "xp": 187.5, "animation": "human_fletching_add_arrow_tips", "materials": [["SEEKING_HEADLESS_ARROW", 15], ["RUNE_ARROWTIPS", 15]] },
+    { "group": "arrows", "output": "SEEKING_AMETHYST_ARROW", "amount": 15, "level": 82, "xp": 202.5, "animation": "human_fletching_add_arrow_tips", "materials": [["SEEKING_HEADLESS_ARROW", 15], ["AMETHYST_ARROWTIPS", 15]] },
+    { "group": "arrows", "output": "SEEKING_DRAGON_ARROW", "amount": 15, "level": 90, "xp": 225, "animation": "human_fletching_add_arrow_tips", "materials": [["SEEKING_HEADLESS_ARROW", 15], ["DRAGON_ARROWTIPS", 15]] },
+    { "group": "arrows", "output": "SEEKING_BRONZE_ARROW", "amount": 150, "level": 1, "xp": 0, "menu": "sets", "maxSets": 28, "animation": false, "sound": null, "materials": [["SEEKING_HEADLESS_ARROW", 150], ["BRONZE_ARROW", 150]] },
+    { "group": "arrows", "output": "SEEKING_IRON_ARROW", "amount": 150, "level": 1, "xp": 0, "menu": "sets", "maxSets": 28, "animation": false, "sound": null, "materials": [["SEEKING_HEADLESS_ARROW", 150], ["IRON_ARROW", 150]] },
+    { "group": "arrows", "output": "SEEKING_STEEL_ARROW", "amount": 150, "level": 1, "xp": 0, "menu": "sets", "maxSets": 28, "animation": false, "sound": null, "materials": [["SEEKING_HEADLESS_ARROW", 150], ["STEEL_ARROW", 150]] },
+    { "group": "arrows", "output": "SEEKING_MITHRIL_ARROW", "amount": 150, "level": 1, "xp": 0, "menu": "sets", "maxSets": 28, "animation": false, "sound": null, "materials": [["SEEKING_HEADLESS_ARROW", 150], ["MITHRIL_ARROW", 150]] },
+    { "group": "arrows", "output": "SEEKING_BROAD_ARROWS", "amount": 150, "level": 1, "xp": 0, "menu": "sets", "maxSets": 28, "animation": false, "sound": null, "materials": [["SEEKING_HEADLESS_ARROW", 150], ["BROAD_ARROWS_2", 150]] },
+    { "group": "arrows", "output": "SEEKING_ADAMANT_ARROW", "amount": 150, "level": 1, "xp": 0, "menu": "sets", "maxSets": 28, "animation": false, "sound": null, "materials": [["SEEKING_HEADLESS_ARROW", 150], ["ADAMANT_ARROW", 150]] },
+    { "group": "arrows", "output": "SEEKING_RUNE_ARROW", "amount": 150, "level": 1, "xp": 0, "menu": "sets", "maxSets": 28, "animation": false, "sound": null, "materials": [["SEEKING_HEADLESS_ARROW", 150], ["RUNE_ARROW", 150]] },
+    { "group": "arrows", "output": "SEEKING_AMETHYST_ARROW", "amount": 150, "level": 1, "xp": 0, "menu": "sets", "maxSets": 28, "animation": false, "sound": null, "materials": [["SEEKING_HEADLESS_ARROW", 150], ["AMETHYST_ARROW", 150]] },
+    { "group": "arrows", "output": "SEEKING_DRAGON_ARROW", "amount": 150, "level": 1, "xp": 0, "menu": "sets", "maxSets": 28, "animation": false, "sound": null, "materials": [["SEEKING_HEADLESS_ARROW", 150], ["DRAGON_ARROW", 150]] },
+    { "group": "sap", "output": "SEEKING_ARROW_SHAFT", "amount": 15, "level": 1, "xp": 0, "menu": "sets", "materials": [["BUCKET_OF_BLOODWOOD_SAP", 1], ["ARROW_SHAFT", 15]] },
+    { "group": "sap", "output": "SEEKING_HEADLESS_ARROW", "amount": 15, "level": 1, "xp": 0, "menu": "sets", "materials": [["BUCKET_OF_BLOODWOOD_SAP", 1], ["HEADLESS_ARROW", 15]] },
+    { "group": "sap", "output": "SEEKING_BRONZE_ARROW", "amount": 15, "level": 1, "xp": 0, "menu": "sets", "materials": [["BUCKET_OF_BLOODWOOD_SAP", 1], ["BRONZE_ARROW", 15]] },
+    { "group": "sap", "output": "SEEKING_IRON_ARROW", "amount": 15, "level": 1, "xp": 0, "menu": "sets", "materials": [["BUCKET_OF_BLOODWOOD_SAP", 1], ["IRON_ARROW", 15]] },
+    { "group": "sap", "output": "SEEKING_STEEL_ARROW", "amount": 15, "level": 1, "xp": 0, "menu": "sets", "materials": [["BUCKET_OF_BLOODWOOD_SAP", 1], ["STEEL_ARROW", 15]] },
+    { "group": "sap", "output": "SEEKING_MITHRIL_ARROW", "amount": 15, "level": 1, "xp": 0, "menu": "sets", "materials": [["BUCKET_OF_BLOODWOOD_SAP", 1], ["MITHRIL_ARROW", 15]] },
+    { "group": "sap", "output": "SEEKING_BROAD_ARROWS", "amount": 15, "level": 1, "xp": 0, "menu": "sets", "materials": [["BUCKET_OF_BLOODWOOD_SAP", 1], ["BROAD_ARROWS_2", 15]] },
+    { "group": "sap", "output": "SEEKING_ADAMANT_ARROW", "amount": 15, "level": 1, "xp": 0, "menu": "sets", "materials": [["BUCKET_OF_BLOODWOOD_SAP", 1], ["ADAMANT_ARROW", 15]] },
+    { "group": "sap", "output": "SEEKING_RUNE_ARROW", "amount": 15, "level": 1, "xp": 0, "menu": "sets", "materials": [["BUCKET_OF_BLOODWOOD_SAP", 1], ["RUNE_ARROW", 15]] },
+    { "group": "sap", "output": "SEEKING_AMETHYST_ARROW", "amount": 15, "level": 1, "xp": 0, "menu": "sets", "materials": [["BUCKET_OF_BLOODWOOD_SAP", 1], ["AMETHYST_ARROW", 15]] },
+    { "group": "sap", "output": "SEEKING_DRAGON_ARROW", "amount": 15, "level": 1, "xp": 0, "menu": "sets", "materials": [["BUCKET_OF_BLOODWOOD_SAP", 1], ["DRAGON_ARROW", 15]] },
+
     { "group": "darts", "output": "BRONZE_DART", "amount": 10, "level": 10, "xp": 18, "animation": "human_fletching_add_dart_feathers_bronze", "materials": [["BRONZE_DART_TIP", 10], ["@feathers", 10]] },
     { "group": "darts", "output": "IRON_DART", "amount": 10, "level": 22, "xp": 38, "animation": "human_fletching_add_dart_feathers_iron", "materials": [["IRON_DART_TIP", 10], ["@feathers", 10]] },
     { "group": "darts", "output": "STEEL_DART", "amount": 10, "level": 37, "xp": 75, "animation": "human_fletching_add_dart_feathers_steel", "materials": [["STEEL_DART_TIP", 10], ["@feathers", 10]] },
@@ -207,6 +253,7 @@
     { "group": "chisel", "output": "LONG_KEBBIT_BOLTS", "amount": 12, "level": 42, "xp": 7.9, "ticks": 2, "animation": "human_fletching_huntingbolts_chisel", "materials": [["LONG_KEBBIT_SPIKE", 1]] },
     { "group": "chisel", "output": "SUNLIGHT_ANTLER_BOLTS", "amount": 12, "level": 62, "xp": 10, "ticks": 3, "animation": "human_fletching_huntingbolts_chisel", "materials": [["SUNLIGHT_ANTELOPE_ANTLER", 1]] },
     { "group": "chisel", "output": "MOONLIGHT_ANTLER_BOLTS", "amount": 12, "level": 72, "xp": 12.1, "ticks": 3, "skillDelay": 3, "animation": "human_fletching_huntingbolts_chisel", "materials": [["MOONLIGHT_ANTELOPE_ANTLER", 1]] },
+    { "group": "chisel", "output": "ATLATL_DART_TIPS", "amount": 100, "level": 74, "xp": 10, "ticks": 4, "animation": "human_fletching_huntingbolts_chisel", "materials": [["BROKEN_ANTLER", 1]] },
     { "group": "chisel", "output": "TOXIC_BLOWPIPE_EMPTY_", "level": 78, "xp": 120, "ticks": 0, "animation": "human_fletching", "materials": [["TANZANITE_FANG", 1]] },
 
     { "group": "parts", "output": "HUNTERS_SUNLIGHT_CROSSBOW", "level": 74, "xp": 0, "ticks": 0, "held": ["chisel"], "materials": [["SUNLIGHT_ANTELOPE_ANTLER", 1], ["HUNTERS_CROSSBOW", 1]] },

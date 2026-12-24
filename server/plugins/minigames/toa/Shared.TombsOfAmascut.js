@@ -484,10 +484,13 @@ function graphicAt(viewer, id, location, { delay = 0, height = 0 } = {}) {
   viewer.getPacketSender().sendGlobalGraphic(gfx(id, { delay, height }), location);
 }
 
+/** The room's own damage: it has no attacker, so it carries the raid's mark (Raid.damageTaken). */
 function damage(target, amount) {
   const { HitDamage, HitMask } = core();
   if (!target || amount <= 0 || target.getHitpoints() <= 0) return;
-  target.getCombat().getHitQueue().addPendingDamage([new HitDamage(Math.trunc(amount), HitMask.RED)]);
+  const hit = new HitDamage(Math.trunc(amount), HitMask.RED);
+  hit.__toaRoom = true;
+  target.getCombat().getHitQueue().addPendingDamage([hit]);
 }
 
 /**
@@ -513,8 +516,9 @@ function escapeCrystalId() {
  * A highlight colour the client resolves itself: `@mes_hl_gre@text`, `blu`, `red`, `pur`, `yel`.
  * Live sends these tags instead of a `<col=......>` id, so the colour follows the player's chat
  * settings; the client's text macros (client/tests/text-macros) do the substitution. Captured:
- * `gre` (the beat-the-target line) and `blu` (the spirit's arrival); `red` on the failed-target
- * line is inferred from the client's own token set, as no capture shows that line.
+ * `gre` (the beat-the-target line), `blu` (the spirit's arrival) and `red` (the Path of Scabaras
+ * addition tablet's number, rev 243); `red` on the failed-target line is inferred from that token,
+ * as no capture shows that line.
  */
 function highlight(token, text = "") {
   return `@mes_hl_${token}@${text}`;

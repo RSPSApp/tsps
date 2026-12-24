@@ -72,9 +72,20 @@ function hallFor(clan) {
       canAttack() {
         return false;
       }
+      process(mobile) {
+        super.process(mobile);
+        Contents.keepSeat(mobile);
+      }
+      seatKind(object) {
+        return Contents.seatKind(object);
+      }
+      getFurnitureAt({ x, y, z }, id) {
+        return core.MapObjects.get(id, new Location(x, y, z), null);
+      }
       postLeave(mobile, logout) {
         hallOfPlayer.delete(mobile);
         Contents.closeChest(mobile);
+        Contents.leaveSeat(mobile);
         const visitors = this.getPlayers().filter((visitor) => visitor !== mobile);
         // Wiki: the chest's items are lost when the last non-guest leaves.
         if (!visitors.some((visitor) => Core.clanOf(visitor) === clan)) this.chest = [];

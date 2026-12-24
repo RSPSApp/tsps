@@ -9,12 +9,15 @@
  * and the hat then says "This is not an appropriate place to play with your hat!". The areas that hold no such scenery
  * ask the "snow:allowed" event (Soul Wars' waiting area and games answer it; the Adventurous' lower deck, Thordur's
  * blackhole and the Basement of Doom curtain view are not in tsps). Each landing also plays the snowfall graphic and area sound (recordings). Take stops when the player leaves the pile's reach, as the
- * Christmas dinner's snowball pile does (it shares that reach check).
+ * Christmas dinner's snowball pile does (it shares that reach check). The large piles a Christmas event lays around a
+ * town (Wiki, Snow: Varrock Square in 2026) give snowballs the same way and do not melt.
  */
 const SkillActions = require("../../skills/SkillActions");
 const { reachable } = require("../../world/seasonal/Snow.ChristmasDinner");
 
 const PILE_IDS = [15615, 15616, 15617, 26703, 26704];
+/** The Wiki's "Large" snow: a map's own piles, there for as long as that map is. */
+const LASTING_PILE_IDS = new Set([19030, 19031, 19033, 19034, 19035]);
 const SNOWBALL = 10501;
 const APPEAR_TICKS = 7;
 const LAST_TICKS = 24;
@@ -90,13 +93,19 @@ function conjure(player, hat = false) {
   return true;
 }
 
+/** Whether this pile can still be taken from: a conjured one that has not melted, or one that is part of the map. */
+function standing(player, object) {
+  return piles.has(object) || (LASTING_PILE_IDS.has(object.getId())
+    && core.MapObjects.getObjectsAt(object.getLocation(), player.getPrivateArea()).includes(object));
+}
+
 function stop(player) {
   sessions.get(player)?.stop();
 }
 
 /** Take: batches of 3 snowballs, the first 2 ticks in then every 4, until the pile melts or the player leaves. */
 function take({ player, object }) {
-  if (!piles.has(object)) return false;
+  if (!standing(player, object)) return false;
   if (!player.isRegistered() || player.getHitpoints() <= 0 || player.busy() || !reachable(api, player, object)) return true;
   stop(player);
   SkillActions.delaySkilling(api, player, 3);
@@ -108,7 +117,7 @@ function take({ player, object }) {
     constructor() { super(1, player.getIndex(), false); }
     execute() {
       if (sessions.get(player) !== this) return this.stop();
-      if (!player.isRegistered() || player.getHitpoints() <= 0 || !piles.has(object) || player.busy() || !reachable(api, player, object)) return this.stop();
+      if (!player.isRegistered() || player.getHitpoints() <= 0 || !standing(player, object) || player.busy() || !reachable(api, player, object)) return this.stop();
       ++tick;
       if (tick >= FIRST_BATCH_TICKS && (tick - FIRST_BATCH_TICKS) % BATCH_TICKS === 0) {
         const batch = new core.Item(SNOWBALL, BATCH);

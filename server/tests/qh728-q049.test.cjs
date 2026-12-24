@@ -260,13 +260,14 @@ function player() {
     sendMessage: message => messages.push(message),
     getCombat: () => ({ reset: noop }),
     getHitpoints: () => 99,
+    getBanks: () => [],
     setOffline(value) { offline = value; },
   };
   manager = new DialogueManager(p);
   Object.defineProperty(p, 'text', { get: () => text, set: value => { text = value; } });
   Object.defineProperty(p, 'prompt', { get: () => prompt, set: value => { prompt = value; } });
   Object.defineProperty(p, 'manager', { get: () => manager });
-  return p;
+  return require("./side-tabs-stand-in.cjs")(p);
 }
 
 test('Getting Ahead wire contract and fresh stage 0 -> Mary', () => {
@@ -315,8 +316,8 @@ test('Getting Ahead flour pour, overnight, and stage-8 login recovery', () => {
   assert.equal(h.quest.getStage(p), STAGE.trail);
   assert.equal(p.varbits.get(VARBIT), STAGE.trail);
   h.tick(4);
-  assert.equal(p.dialogueTexts.filter(text => text === 'You head off for the night and come back the next day.').length, 1,
-    'the night transition statement is displayed once');
+  assert.equal(p.dialogueTexts.filter(text => text === 'You head off for the night and come back the next day.').length, 2,
+    'the night statement shows while the screen fades, and again with its continue line in the morning');
   h.loginReplay(p);
   assert.equal(p.varbits.get(VARBIT), STAGE.trail, 'login replay sends the saved stage in varbit 693');
 
@@ -352,7 +353,7 @@ test('Getting Ahead fake-head creation consumes the Quest Helper items', () => {
   h.choose(p, 'Yes.');
   assert.equal(p.inventory.getAmount(I.CLAY_HEAD), 0);
   assert.equal(p.inventory.getAmount(I.FUR), 0);
-  assert.equal(p.inventory.getAmount(I.THREAD), 0);
+  assert.equal(p.inventory.getAmount(I.THREAD), 1, 'the thread is kept');
   assert.equal(p.inventory.getAmount(I.NEEDLE), 1, 'the needle is reusable');
   assert.equal(p.inventory.getAmount(I.FUR_HEAD), 1);
   h.action(p, GORDON, '9iNdir');

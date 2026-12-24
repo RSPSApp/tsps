@@ -86,6 +86,7 @@ export interface PluginPlayerLogoutEvent {
 export type PluginSocialPacketEvent = {
   player: any;
   handled: boolean;
+  // Every text is as typed: "<", ">" and "@" are not escaped, so show it through Misc.escapeTags.
   packet:
     | { type: "clan_chat"; clanType: number; text: string }
     | { type: "clan_channel_action"; action: "kick" | "ban" | "mute"; name: string; value: number }
@@ -94,7 +95,7 @@ export type PluginSocialPacketEvent = {
     | { type: "chat_filter"; publicMode: number; privateMode: number; tradeMode: number }
     | { type: "report_abuse"; name: string; ruleId: number; mute: boolean }
     | { type: "chat"; text: string; messageType: "friends_chat" }
-    // As typed (cut to 80): "<" and ">" are not escaped, so escape them before showing the text.
+    // Cut to 80.
     | { type: "public_chat"; text: string; autoChat: boolean };
 };
 
@@ -306,6 +307,8 @@ export interface PluginNpcDeathEvent {
   lastDamager?: any;
   /** The weapon `lastDamager` held as the NPC began dying (-1 for none), not whatever they swapped to since. */
   lastDamagerWeaponId?: number;
+  /** The player who attacked the npc last (Combat.getLastToAttack): a 0 counts, a burn, recoil or thrall does not. */
+  lastToAttack?: any;
   npc: any;
   npcId: number;
   location: { x: number; y: number; z: number };
@@ -593,10 +596,13 @@ export interface PluginCanShopEvent {
   allow: boolean | null;
 }
 
+/** Asked once, as the death begins: a death is judged by where it began (PlayerDeathTask). */
 export interface PluginShouldDropItemsOnDeathEvent {
   player: any;
   killer: any;
   shouldDrop: boolean | null;
+  /** Only the Items Kept on Death screen asks, and no death has begun: answer for where the player is now, and remember nothing. */
+  preview: boolean;
 }
 
 export interface PluginShouldKeepItemOnDeathEvent {
@@ -640,6 +646,8 @@ export interface PluginPlayerDeathDropsEvent {
   untradeables: any[];
   /** Those of `items` that hooks added as `extraDrops`: no per-item hook saw them (Extras.Gravestones.js). */
   extras?: any[];
+  /** The items that were untradeable as the player carried them, whatever a hook made of them (an unimbued ring), and the `extras` beside them (its coins). */
+  fromUntradeables?: any[];
   /** Item ids per slot before the death emptied them (-1 for an empty slot). */
   layout: { inventory: number[]; equipment: number[] };
 }
@@ -658,12 +666,14 @@ export interface PluginCanUnequipEvent {
   slot: number;
   item: any;
   allow: boolean | null;
+  /** The item whose Wield or Wear pushes this one off; null when it is only taken off. */
+  replacement: any;
 }
 
 export interface PluginPlayerDeathEvent {
   player: any;
   killer: any;
-  /** Whether the player lost items (a dangerous death); false for a safe one (minigames). */
+  /** Whether the death itself took items; false in a safe place (minigames) and where the content takes them later (raids). */
   itemsLost?: boolean;
   handled: boolean;
 }
@@ -676,6 +686,8 @@ export interface PluginPlayerBeforeDeathEvent {
   announce?: boolean;
   /** The line the respawn tick prints instead of "Oh dear, you are dead!" (a safe minigame's own). */
   message?: string;
+  /** Ticks to wait before the death animation instead of PlayerDeathTask.DEATH_DELAY_TICKS (0: the Wintertodt's cold). */
+  delay?: number;
 }
 
 export interface PluginPlayerOptionEvent {
@@ -969,6 +981,10 @@ export interface PluginGroundItemInteractionEvent {
   clickType: number;
   location: { x: number; y: number; z: number };
   handled: boolean;
+  /** A pickup only: "telegrab" when Telekinetic Grab brings the item, which always goes to the inventory. */
+  source?: "pickup" | "telegrab";
+  /** A pickup only: the spell is being cast and nothing is taken yet (onGroundItemPickup's `atCast`). */
+  casting?: boolean;
 }
 
 export interface PluginItemActionEvent {
@@ -1113,10 +1129,17 @@ export interface PluginCombatDamageProvider {
 export interface PluginBonusEvent {
   player: any;
   bonuses: number[];
+  /** Who the hit being worked out is for; null for the worn totals (the equipment stats screen). */
+  target: any | null;
 }
 
 export interface PluginBonusProvider {
   apply(event: PluginBonusEvent): void;
+  /**
+   * For a bonus that isn't for every target: true when a hit on `target` counts other bonuses than the worn
+   * totals. The bonuses are then worked out again for that hit, with `target` set.
+   */
+  differsAgainst?(player: any, target: any): boolean;
 }
 
 export interface PluginRangedAmmoResolver {
@@ -1351,7 +1374,12 @@ export interface PluginApi {
     clickType: number,
     handler: (event: PluginGroundItemInteractionEvent) => void | boolean
   ): void;
-  onGroundItemPickup(handler: (event: PluginGroundItemInteractionEvent) => void | boolean): void;
+  /**
+   * An item is about to be taken, by hand or as Telekinetic Grab lands (`event.source`); `event.handled` stops it.
+   * With `atCast` the handler is also asked as the spell is cast (`event.casting`), so a refusal costs no runes: it
+   * then only sets `handled` and says why, or leaves everything as it is.
+   */
+  onGroundItemPickup(handler: (event: PluginGroundItemInteractionEvent) => void | boolean, options?: { atCast?: boolean }): void;
   onItemOnObject(handler: (event: PluginItemOnObjectEvent) => void, filter?: PluginItemUseFilter): void;
   /** Matches exact item and object names. Return false to fall through. */
   onItemOnObject(itemName: string, objectName: string, handler: (event: PluginItemOnObjectEvent) => void | boolean, filter?: PluginItemUseFilter): void;
@@ -1483,7 +1511,8 @@ export interface PluginApi {
   ): void;
   /**
    * Replace a region with in-memory map data (decoded terrain and loc files), reload its
-   * clipping and stream it to connected players. Returns false when it was refused.
+   * clipping and stream it to connected players (an official client can't load it and gets its
+   * objects one by one: NativeClientMap). Returns false when it was refused.
    */
   replaceMapRegionData(regionId: number, terrainData: Uint8Array, objectData: Uint8Array | null): boolean;
   /**
@@ -1825,6 +1854,8 @@ export interface PluginCoreApi {
   SecondsTimer: typeof import("../game/model/SecondsTimer").SecondsTimer;
   Sound: any;
   Sounds: any;
+  NpcCombatSounds: typeof import("../game/definition/NpcCombatSounds").NpcCombatSounds;
+  EquipmentSounds: typeof import("../game/definition/EquipmentSounds").EquipmentSounds;
   Location: any;
   Mobile: any;
   encodeCharacterList: typeof import("../net/protocol/ClientProtocol").encodeCharacterList;

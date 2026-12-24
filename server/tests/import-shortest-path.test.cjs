@@ -1,5 +1,7 @@
 const assert = require('node:assert/strict');
 const { test } = require('node:test');
+const fs = require('node:fs');
+const path = require('node:path');
 const { applyCorrections, generate } = require('../scripts/import-shortest-path.cjs');
 const allInput = require('../scripts/shortest-path-corrections.json');
 const input = { ...allInput, corrections: allInput.corrections.filter((c) => 'quest' in c) };
@@ -8,10 +10,10 @@ function rows() {
   return { transports: input.corrections.map((c) => [c.from, c.to, c.menu, c.id, null, null, null, null, null, 1]) };
 }
 
-test('tracked city corrections preserve every field except the two quest requirements', () => {
+test('tracked city corrections preserve every field except the quest requirement', () => {
   const data = rows();
   const expected = clone(data);
-  for (const row of expected.transports) row[6] = 'Death to the Dorgeshuun';
+  expected.transports.forEach((row, index) => { row[6] = input.corrections[index].quest; });
   applyCorrections(data, input);
   assert.deepEqual(data, expected);
 });
@@ -300,7 +302,7 @@ test('teleport rows: destination, needs and Wilderness level read by header; no-
   assert.match(text, /\n {6}\[\[3213,3424,0\]/, 'one row a line');
 });
 
-const itemInput = { ...allInput, corrections: allInput.corrections.filter((c) => 'items' in c) };
+const itemInput = { ...allInput, corrections: allInput.corrections.filter((c) => c.items?.startsWith('SHANTAY_PASS')) };
 function itemRows() {
   return { transports: itemInput.corrections.map((c) => [c.from, c.to, c.menu, c.id, null, c.expectedItems, null, null, null, 2]) };
 }
@@ -328,18 +330,26 @@ test('item corrections: every desert-bound Shantay pass gate takes the pass or t
     assert.throws(() => applyCorrections(itemRows(), invalid), /Malformed/);
   }
   // With the source's groups, a misspelt group or a missing quantity is refused before any row changes.
-  for (const items of ['SHANTAY_PAS=1', 'SHANTAY_PASS', 'SHANTAY_PASS=1|UNLOCK_DESERT_ELITE']) {
+  for (const items of ['SHANTAY_PAS=1', 'SHANTAY_PASS', 'SHANTAY_PASS=1|UNLOCK_DESERT_ELITE', 'WORN_SHANTAY_PAS=1', 'WORN_=1', 'WORN_1854']) {
     const invalid = clone(itemInput);
     invalid.corrections[0].items = items;
     const data = itemRows();
     assert.throws(() => applyCorrections(data, invalid, { SHANTAY_PASS: [1854] }), /unknown item requirement/);
     assert.deepEqual(data, itemRows());
   }
+  // An item may be asked for worn, by id or by group.
+  for (const items of ['WORN_1854=1', 'WORN_SHANTAY_PASS=1']) {
+    const worn = clone(itemInput);
+    worn.corrections[0].items = items;
+    const data = itemRows();
+    applyCorrections(data, worn, { SHANTAY_PASS: [1854] });
+    assert.ok(data.transports.some((row) => row[5] === items), items);
+  }
 });
 
 test("varbit corrections: Edgeville Monastery's ladders up are only for members of the order (varbit 4907)", () => {
   const { indexTransports, unmetRequirements, key } = require('../plugins/agent/mcp/TravelRoutes.AgentMcp');
-  const varbitInput = { ...allInput, corrections: allInput.corrections.filter((c) => 'varbits' in c) };
+  const varbitInput = { ...allInput, corrections: allInput.corrections.filter((c) => c.varbits === '4907=1') };
   const ladders = () => ({ transports: varbitInput.corrections.map((c) => [c.from, c.to, c.menu, c.id, '31 Prayer', null, null, null, null, 2]) });
   assert.equal(varbitInput.corrections.length, 8, 'both ladders, from their four sides');
   const data = ladders();
@@ -357,6 +367,72 @@ test("varbit corrections: Edgeville Monastery's ladders up are only for members 
     assert.deepEqual(unmetRequirements(ladder, {}, player(0)), ['varbit 4907=1 (is 0)']);
     assert.deepEqual(unmetRequirements(ladder, {}, player(1)), []);
   }
+});
+
+test('an added row goes in once with its needs; one the source has by now, a repeat or a malformed one changes nothing', () => {
+  const addInput = { ...allInput, corrections: allInput.corrections.filter((c) => c.added?.info) };
+  const [veos, regulus] = addInput.corrections;
+  const data = { ships: [] };
+  applyCorrections(data, addInput);
+  assert.deepEqual(data, {
+    ships: [[veos.from, veos.to, 'Talk-to Veos', 8630, null, null, null, '4897=0', null, 6, 'Port Piscarilius']],
+    transports: [[regulus.from, regulus.to, 'Talk-to Regulus Cento', 12884, null, null, 'Children of the Sun', '9652>0;9652<3', null, 6, 'Civitas illa Fortis']],
+  });
+  const before = clone(data);
+  assert.throws(() => applyCorrections(data, addInput), /Stale/);
+  assert.deepEqual(data, before);
+  assert.throws(() => applyCorrections({}, { ...addInput, corrections: [veos, clone(veos)] }), /Duplicate/);
+  for (const mutate of [
+    (c) => { c.added.varbits = '4897'; },
+    (c) => { c.added.skills = '50 Magic'; },
+    (c) => { delete c.added.ticks; },
+    (c) => { c.added = null; },
+    (c) => { c.quest = 'A quest'; },
+    (c) => { c.table = 'unknown'; },
+  ]) {
+    const invalid = clone(addInput);
+    mutate(invalid.corrections[1]);
+    const rows = {};
+    assert.throws(() => applyCorrections(rows, invalid), /Malformed/);
+    assert.deepEqual(rows, {});
+  }
+  const needsGroup = { ...addInput, corrections: [{ ...clone(veos), added: { items: 'NO_SUCH_GROUP=1', ticks: 1 } }] };
+  assert.throws(() => applyCorrections({}, needsGroup, { COINS: [995] }), /unknown item requirement/);
+});
+
+test("an added row may ask for a stage of a quest by its varp (the gate on Braindeath Island, varp 600)", () => {
+  const gate = (varps) => ({ version: 1, corrections: [{ table: "transports", from: [1, 1, 0], to: [1, 2, 0], menu: "Open Gate", id: 10172, added: { varps, ticks: 4 } }] });
+  const data = { transports: [] };
+  applyCorrections(data, gate("600>7"));
+  assert.equal(data.transports[0].includes("600>7"), true);
+  assert.throws(() => applyCorrections({ transports: [] }, gate("600 > seven")), /Malformed/);
+});
+
+const removeInput = { version: 1, corrections: [{ table: 'transports', from: [1, 1, 0], to: [2, 2, 0], menu: 'Talk-to Shantay', id: 4642, removed: 'an arrest' }] };
+const removeRows = () => ({ transports: [[[1, 1, 0], [2, 2, 0], 'Talk-to Shantay', 4642, null, null, null, null, 4], [[1, 1, 0], [3, 3, 0], 'Open Door', 9]] });
+
+test('a removed row goes, and only it; one the source has dropped, a repeat or one without a reason changes nothing', () => {
+  const data = removeRows();
+  applyCorrections(data, removeInput);
+  assert.deepEqual(data, { transports: [removeRows().transports[1]] });
+  assert.throws(() => applyCorrections(data, removeInput), /exactly one match/);
+  const [row] = removeInput.corrections;
+  for (const [input, error] of [
+    [{ ...removeInput, corrections: [row, row] }, /Duplicate/],
+    [{ ...removeInput, corrections: [{ ...row, removed: ' ' }] }, /Malformed/],
+    [{ ...removeInput, corrections: [{ ...row, removed: true }] }, /Malformed/],
+    [{ ...removeInput, corrections: [{ ...row, ticks: 3 }] }, /Malformed/],
+    [{ ...removeInput, corrections: [{ ...row, table: 'nope' }] }, /Malformed/],
+  ]) {
+    const rows = removeRows();
+    assert.throws(() => applyCorrections(rows, input), error);
+    assert.deepEqual(rows, removeRows());
+  }
+});
+
+test("no trip is planned through Shantay's arrest, which ends in a locked cell in Port Sarim", () => {
+  const { transports } = require('../plugins/agent/data/transports.json');
+  assert.deepEqual(Object.values(transports).flat().filter((row) => row[2] === 'Talk-to Shantay'), []);
 });
 
 test('the generated gates refuse a player with 5 coins and no pass, pass one with a pass or the elite Desert Diary, and are free coming back', () => {
@@ -392,4 +468,83 @@ test('sdk planTravel through Shantay Pass: refused with 5 coins, planned with a 
   assert.ok(coins.needs.some((n) => n.unmet.includes('items SHANTAY_PASS=1|UNLOCK_DESERT_ELITE=1')), JSON.stringify(coins.needs));
   assert.equal((await plan({ inventory: ['Shantay pass'] })).result, 'planned');
   assert.equal((await plan({ varbits: { 4486: 1 } })).result, 'planned', 'the elite Desert Diary lets a player through');
+});
+
+test('the holy barrier under Paterdomus, the way into Morytania on foot, asks for Priest in Peril', () => {
+  // PriestInPeril.Quest.js handleHolyBarrier turns everyone else back.
+  const { transports } = require('../plugins/agent/data/transports.json');
+  const barrier = transports.transports.filter((row) => row[3] === 3443);
+  assert.deepEqual(barrier.map((row) => [row[0], row[1], row[6]]), [[[3440, 9887, 0], [3423, 3485, 0], 'Priest in Peril']]);
+});
+
+test("Meiyerditch's two reward doors open only after Darkness of Hallowvale (varbit 2573)", () => {
+  // Ghetto.DarknessOfHallowvale.js: the west door is on the map only, so without a row of its own it was planned through as any door is.
+  const { transports } = require('../plugins/agent/data/transports.json');
+  const doors = transports.transports.filter((row) => row[3] === 18057);
+  assert.deepEqual(doors.map((row) => [row[0], row[1], row[7]]).sort(), [
+    [[3594, 3218, 0], [3594, 3219, 0], '2573=320'], [[3594, 3219, 0], [3594, 3218, 0], '2573=320'],
+    [[3625, 3223, 0], [3625, 3224, 0], '2573=320'], [[3625, 3224, 0], [3625, 3223, 0], '2573=320'],
+  ]);
+});
+
+test("the two dead trees before the Kendal's cave (Mountain Daughter) are cut through with an axe, both ways", () => {
+  // MountainDaughter.Quest.js chopPassageTree (rsprox 105827, 923175): the last swing steps the player across the stump.
+  const { transports } = require('../plugins/agent/data/transports.json');
+  const trees = transports.transports.filter((row) => row[3] === 5904);
+  assert.deepEqual(trees.map((row) => [row[0], row[1], row[5]]).sort(), [
+    [[2801, 3703, 0], [2803, 3703, 0], 'AXE=1'], [[2803, 3703, 0], [2801, 3703, 0], 'AXE=1'],
+    [[2806, 3703, 0], [2808, 3703, 0], 'AXE=1'], [[2808, 3703, 0], [2806, 3703, 0], 'AXE=1'],
+  ]);
+});
+
+test("Neypotzli: every way between its caverns is one the game has, with the stage it asks for (Perilous Moons)", () => {
+  // Shortest Path e547a85a has them; the pinned source is older. PerilousMoons.Quest.js ENTRANCES is what a click does.
+  const { transports } = require('../plugins/agent/data/transports.json');
+  const inside = ([x, y]) => x >= 1344 && x <= 1535 && y >= 9599 - 64 && y <= 9727;
+  const rows = transports.transports.filter((r) => inside(r[0]) && inside(r[1]) && /^(?:Pass-through Entrance|Quick-escape Stairs)$/.test(r[2]));
+  const quest = fs.readFileSync(path.join(__dirname, '../plugins/quests/quests/PerilousMoons.Quest.js'), 'utf8');
+  const lands = new Set([...quest.matchAll(/\{ x: (1[345]\d\d), y: (9[567]\d\d), z: ([01]) \}/g)].map((m) => m.slice(1).join()));
+  const entrances = rows.filter((r) => /^Pass/.test(r[2]));
+  assert.ok(entrances.length >= 55, String(entrances.length));
+  const off = entrances.filter((r) => ![...lands].some((l) => { const [x, y, z] = l.split(',').map(Number); return Math.max(Math.abs(x - r[1][0]), Math.abs(y - r[1][1])) <= 1 && z === r[1][2]; }));
+  assert.deepEqual(off, [], 'lands somewhere the quest does not put a player');
+  const varbits = transports.transports.find((r) => String(r[0]) === '1439,9599,1' && String(r[1]) === '1440,9615,1');
+  assert.ok(varbits && varbits.includes('9819>6'), 'in, once Jessamine lets one through');
+  assert.ok(transports.transports.find((r) => String(r[0]) === '1457,9649,1' && String(r[1]) === '1481,9669,0')?.includes('9819>9'));
+  assert.ok(transports.transports.find((r) => String(r[0]) === '1481,9669,0' && String(r[1]) === '1457,9649,1'));
+  assert.ok(!rows.some((r) => /Statue/.test(r[2])), 'a fight is no way through');
+});
+
+test("varp corrections: the plants round the Kharazi Jungle are hacked through from the start of Legends' Quest (varp 139)", () => {
+  // Jungle.LegendsQuest.js canNavigate: begun, with Radimus' notes; Wiki (Kharazi Jungle): "you only have to talk to Radimus Erkle and receive Radimus notes".
+  const varpInput = { ...allInput, corrections: allInput.corrections.filter((c) => 'varps' in c) };
+  const [bush, tree] = varpInput.corrections;
+  assert.deepEqual([bush.menu, tree.menu, bush.rows, tree.rows], ['Chop-down Jungle Bush', 'Chop-down Jungle tree', 61, 31]);
+  const plants = () => ({ transports: [
+    ...varpInput.corrections.flatMap((c) => Array.from({ length: c.rows }, (_, n) => [[n, 0, 0], [n, 2, 0], c.menu, 1, null, 'AXE=1&MACHETE=1', null, null, c.expectedVarps, 2])),
+    [[1, 1, 0], [2, 1, 0], 'Climb Vine', 26877, null, null, null, null, '139>49', 2],
+  ] });
+  const data = plants();
+  applyCorrections(data, varpInput);
+  assert.deepEqual(data.transports, plants().transports.map((row) => (row[2] === 'Climb Vine' ? row : row.with(8, '139>0'))));
+  for (const [change, error] of [
+    [(d) => d.transports.shift(), /found 60/],
+    [(d) => { d.transports[0][8] = '139>0'; }, /Stale/],
+  ]) {
+    const stale = plants();
+    change(stale);
+    const before = clone(stale);
+    assert.throws(() => applyCorrections(stale, varpInput), error);
+    assert.deepEqual(stale, before);
+  }
+  for (const change of [(c) => { c.varps = '139'; }, (c) => { c.rows = 0; }, (c) => { c.varps = c.expectedVarps; }, (c) => { c.from = [1, 1, 0]; }, (c) => { c.menu = ''; }]) {
+    const invalid = clone(varpInput);
+    change(invalid.corrections[0]);
+    assert.throws(() => applyCorrections(plants(), invalid), /Malformed/);
+  }
+  assert.throws(() => applyCorrections(plants(), { ...varpInput, corrections: [bush, bush] }), /Duplicate/);
+  const { transports } = require('../plugins/agent/data/transports.json');
+  const generated = transports.transports.filter((row) => /^Chop-down Jungle (Bush|tree)$/.test(row[2]));
+  assert.equal(generated.length, 92);
+  assert.ok(generated.every((row) => row[8] === '139>0'));
 });

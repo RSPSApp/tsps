@@ -23,6 +23,7 @@ const ShortcutAnim = Object.freeze({
   FALL_INTO_WATER_LEFT: 2581,
   FALL_INTO_WATER_RIGHT: 2582,
   SWIM: 772,
+  DROWNING: 765, // human_drowning
   CLIMB_LOOP: 4435,
   LEDGE_SIDESTEP_LEFT: 2757,
   LEDGE_SIDESTEP_RIGHT: 7142,
@@ -43,6 +44,7 @@ const ShortcutAnim = Object.freeze({
   SWIM_SHIPWALL: 7704, // human_swim_shipwall
   SWIM_HOLE_ENTER: 7705, // human_swim_hole_enter
   SWIM_HOLE_LEAVE: 7706, // human_swim_hole_leave
+  HILL_SLIDE: 14240, // human_myq6_agility_hillslide_f
 });
 
 const PIPE_SOUND = 2489;

@@ -98,7 +98,7 @@ function leech(state, players) {
   announceFedOrKilled(state.corp);
   for (const player of players) {
     const amount = Math.min(player.getHitpoints(), Shared.randomInclusive(LEECH.min, LEECH.max));
-    player.getCombat().getHitQueue().addPendingDamage([new HitDamage(amount, HitMask.RED)]);
+    player.getCombat().getHitQueue().addPendingDamage([new HitDamage(amount, HitMask.RED).markAttack()]);
     state.corp.heal(amount);
     player.sendMessage("The dark core creature steals some life from you for its master.");
   }

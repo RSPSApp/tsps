@@ -3,6 +3,7 @@
 const { stations } = require("../data/canoes.json");
 // shortcut: Ferox/pond arrivals use checked cache-bank tiles; replace with captured landings when available.
 const { createQuestScenes } = require("../../quests/QuestScenes");
+const { maySetOff, tileOf } = require("../LastClick");
 const TYPES = [
   { id: 1, button: 20, level: 12, xp: 30, name: "log" },
   { id: 2, button: 18, level: 27, xp: 60, name: "dugout" },
@@ -214,7 +215,7 @@ function closeMenu(player, busy = false) {
 }
 
 function openMenu(player, station, group, buttons, modalArgs) {
-  const menu = { station, group };
+  const menu = { station, group, at: tileOf(player) };
   player.setAttribute(MENU_ATTRIBUTE, menu);
   scenes.later(player, 1, () => { if (player.getAttribute(MENU_ATTRIBUTE) === menu) setBusy(player, true); });
   player.getPacketSender().sendInterfaceScript(2524, modalArgs);
@@ -393,6 +394,13 @@ function shape({ player, object }) {
   });
 }
 
+/** The carving animation with this axe in hand: the cache names it after the one the axe chops with. */
+function carvingSequence(axe) {
+  const name = core.CacheDefinitions.getSeqName(axe.animationId)?.replace("woodcutting", "canoeing_carve");
+  // Ours: the cache has none with the Trailblazer Reloaded Dragon axe (or), so it carves with the first Trailblazer axe's.
+  return core.CacheDefinitions.getSeqId(name) ?? core.CacheDefinitions.getSeqId(name?.replace("_reloaded", ""));
+}
+
 function carve(player, station, type) {
   if (state(player, station) !== STATE_FELLED || level(player) < type.level || !requireAxe(player)) return;
   setVar(player, "canoe_type", type.id);
@@ -402,9 +410,9 @@ function carve(player, station, type) {
     const carving = axeToContinue(player, station, type.level, STATE_FELLED);
     if (!carving) return;
     faceTree(player, station, "shape");
-    const animation = core.CacheDefinitions.getSeqName(carving.animationId)?.replace("woodcutting", "canoeing_carve");
+    const animation = carvingSequence(carving);
     // Live sends it on every tick of the attempt, a failed roll's included (9bb0c6e2 ticks 1131-1141).
-    const animate = () => player.performAnimation(new core.Animation(core.CacheDefinitions.getSeqId(animation)));
+    const animate = () => player.performAnimation(new core.Animation(animation));
     animate();
     for (let n = 1; n < CARVE_ROLL_TICKS; n++) later(player, n, animate);
     later(player, CARVE_ROLL_TICKS, (job) => {
@@ -485,6 +493,14 @@ function sceneEnded(player, scene, logout) {
   scenes.closeFade(player);
   finishJob(player, jobs.get(player));
   if (logout) clearCanoe(player);
+}
+
+/**
+ * A player who dies while rowing dies on the dock the trip left from: the river is a stand-in nobody else can reach (ours, no
+ * recording shows such a death). Before the death begins, so that all of it goes by the dock.
+ */
+function diedRowing({ player, preventDeath }) {
+  if (!preventDeath && scenes.get(player)) scenes.end(player, false);
 }
 
 /** Under the black screen, the move to the landing; the player stays held until the canoe arrives. */
@@ -599,10 +615,14 @@ function select({ player, buttonId, groupId = buttonId >>> 16, childId = buttonI
   const type = TYPES.find((t) => state(player, menu.station) === t.id + 10);
   if (!to || !type || !canTravel(menu.station, to, type)) return;
   const warn = to.id === 0 && player.getPacketSender().getVarbit(WILDERNESS_WARNING_DISABLED_VARBIT) !== 1;
+  const depart = () => {
+    if (maySetOff(player, { from: menu.at })) travel(player, menu.station, to, type);
+    else setBusy(player, false);
+  };
   closeMenu(player, !warn);
   if (warn) {
-    api.sendMultiChatboxPrompt(player, "Travel into the Wilderness? This is a one-way trip.", "Yes, take me into the Wilderness.", () => travel(player, menu.station, to, type), "No, stay here.", () => {});
-  } else travel(player, menu.station, to, type);
+    api.sendMultiChatboxPrompt(player, "Travel into the Wilderness? This is a one-way trip.", "Yes, take me into the Wilderness.", depart, "No, stay here.", () => {});
+  } else depart();
 }
 
 function menuClosed({ player, interfaceId }) {
@@ -681,7 +701,9 @@ function attach(pluginApi) {
   api.onCustomEvent("canoes:stored-axe", answerStoredAxe);
   api.onPlayerLogin(restore);
   api.onPlayerLogout(logout);
+  // A hook that prevents a death has to be registered before this one, or the ride ends though the player lives.
+  api.onPlayerBeforeDeath(diedRowing);
 }
 
 module.exports = attach;
-module.exports._test = { stations, TYPES, RIDES, rideFor, CHOP_DELAY_TICKS, chance, canTravel, stepTowards, chop, shape, carve, float, paddle, select, logout, restore, state, axeFor, storeAxe, answerStoredAxe };
+module.exports._test = { stations, TYPES, RIDES, rideFor, CHOP_DELAY_TICKS, chance, canTravel, stepTowards, chop, shape, carve, float, paddle, select, logout, restore, state, axeFor, storeAxe, answerStoredAxe, carvingSequence };

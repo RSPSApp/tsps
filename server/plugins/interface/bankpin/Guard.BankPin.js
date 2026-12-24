@@ -5,7 +5,8 @@
  * under the feature's title (bank-pin.json `guardTitles`, else the bank's); the right PIN unlocks
  * the session (the bank too), says "You have correctly entered your PIN." and runs `resume()`
  * `delay` ticks later (default 1; 0 runs it at once, as the collection box does). With no PIN, or
- * once entered, nothing happens.
+ * once entered, nothing happens - but while a first PIN is coming, the features in bank-pin.json
+ * `pendingFeatures` ask whether it was wanted, as the bank does, and a yes runs `resume()` at once.
  *
  * The point shops the Wiki lists (bank-pin.json `guardShops`) are guarded through the shop hook
  * instead, and reopened through ShopManager.
@@ -18,11 +19,21 @@ const Keypad = require("./Keypad.BankPin");
 
 /** Shared by the bank's own lock (Settings) and this one. */
 let forgotten = null;
+let askPending = null;
 
 function guard(request) {
   const { player } = request;
   if (!player || request.locked) return;
   Common.settle(player);
+  const proceed = () => {
+    const again = { ...request, locked: false };
+    guard(again);
+    if (!again.locked) request.resume?.();
+  };
+  if (Common.data.pendingFeatures.includes(request.feature) && askPending?.(player, proceed)) {
+    request.locked = true;
+    return;
+  }
   if (!Common.hasPin(player) || Common.isUnlocked(player)) return;
   request.locked = true;
   const title = Common.data.guardTitles[request.feature] ?? Common.data.keypad.bankTitle;
@@ -47,8 +58,9 @@ function canShop(event) {
   if (request.locked) event.allow = false;
 }
 
-function attach(api, { onForgotten } = {}) {
+function attach(api, { onForgotten, onPending } = {}) {
   forgotten = onForgotten ?? null;
+  askPending = onPending ?? null;
   api.onCustomEvent("bank-pin:guard", guard);
   api.onCanShop(canShop);
 }

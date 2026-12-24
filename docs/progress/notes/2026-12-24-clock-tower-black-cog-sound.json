@@ -1,0 +1,4 @@
+{
+  "item": "Quests/Clock Tower",
+  "note": "2026-12-24, branch fix/clock-tower-rsprox-parity: the black cog makes the pick-up sound (pick2, 2582) as its box is continued and it goes into the pack, as all eight public recordings do (rsprox.com 74938f9aaa0948ed964b0af3a92708aa tick 11293); before, it was silent. Verified by server/tests/clock-tower-capture.test.cjs. Task statuses unchanged."
+}

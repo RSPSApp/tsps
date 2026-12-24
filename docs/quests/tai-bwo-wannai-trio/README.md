@@ -68,7 +68,9 @@ The brothers' field NPCs (6235/6237/6239) are multinpcs on varp 320 at 0-5 and t
   think for a moment." with his think emote (857), and 3 ticks later his apprentice offer (t5801-5867; 75
   t3310-3352). "Lubufu teaches you a new fishing technique." is an item box of raw Karambwanji; "Lubufu hands
   you a Karambwan vessel." an item box of the vessel, with the vessel and 1,500 Fishing XP as it shows
-  (t5939). The lost-vessel replacement comes with its box too (t5982).
+  (t5939). The lost-vessel replacement comes with its box too (t5982). On no public recording, so from the
+  Wiki: "Yes!" after turning the apprenticeship down is his first offer's (Transcript:Tai Bwo Wannai Trio), and
+  the answers at his own fishing spot (4714; [fishing.md](../../fishing.md), "Karambwanji and karambwan").
 - **Tiadeche.** "As you say, Bwana." continued: "Tiadeche attempts to use the Karambwan vessel.", the chatbox
   closes, he plays human_octopus_pot (1193) 2 ticks later and "Bwana! I cannot believe my eyes!" comes 12
   ticks after the continue (t6234-6246). Accepting his catch: "Tiadeche hands you his first catch!" box with the
@@ -135,6 +137,19 @@ edge of its tile; the hut is west of it. Once the quest is complete, Open walks 
   reset, a dying player gets nothing and the altar events go out (the Desert and Falador diaries and the Lumbridge
   diary only credit their own altars by place; Leagues' prayer-restore counts it).
 
+## Journal
+
+`server/plugins/quests/taibwowannaitrio/Journal.TaiBwoWannaiTrio.js` marks the source of each line.
+
+- **Recorded:** the started page (rev 227) and the page once Tiadeche has asked for Tinsay's instructions, with all of Lubufu's
+  section (rev 243). Tiadeche's name is struck out there already.
+- **Quest Helper's own texts** (TaiBwoWannaiTrio.java), letter for letter, "I have give him" included: Tiadeche before his catch and
+  after Tinsay's instructions, Tamayu's hunt, potion, spear and win, and Tinsay's rum, sandwich and bones.
+- **The RuneScape Wiki's** "Transcript:Tai Bwo Wannai Trio/Journal": the finished page. That is RuneScape 3's journal, so OSRS may
+  word it differently: it counts as ours until a recording shows it.
+- **Ours:** what is still to do for each son between those lines, the order of the sons' sections, and that the finished page names
+  a son's gift only once he has given it.
+
 ## Recorded differences (Wiki values kept)
 
 - Live words three lines differently from the Wiki transcript, whose wording is kept: Timfraku's "Adventurer,
@@ -149,6 +164,8 @@ edge of its tile; the hut is west of it. Once the quest is complete, Open walks 
   wrong rum, the partial potions, the plain and poisoned spear hunts' outcome lines are the Wiki's, played
   after the same 25-tick hunt), and the return tile after a hunt (the tile the player left from; live's varies).
 - Ours: whether Lubufu's three asks and his bait offer survive a logout (saved here).
+- Ours: that Lubufu still says "Keep off my fishing spot, whippersnapper!" during the quest, up to his lesson
+  (the Wiki has it before the quest), and the message at his spot once the quest is complete.
 - Ours: the message for raw-paste bones that weren't burnt (the burnt bones' line is used), and for grinding a
   raw or a properly cooked Karambwan.
 - The way to Tinsay is not this quest's: the Rock slide is an Agility shortcut (`agility-shortcuts.json`, 1 XP,

@@ -25,7 +25,9 @@
  * hammer, saw, a regular beer; rewards: 2 Quest points, 1,000 Construction, 500 Crafting, 500 Thieving and
  * Creature Creation access). "Ours:" marks what neither source covers.
  */
+const { died } = require("../../world/Landing");
 const Saws = require("../../items/Saws");
+const { holdsHammer } = require("../../items/Hammers");
 const { createPuzzles } = require("../toweroflife/Puzzles.TowerOfLife");
 const { createScenes } = require("../toweroflife/Scenes.TowerOfLife");
 
@@ -107,7 +109,6 @@ module.exports = function registerTowerOfLifeQuest(api) {
     ItemIdentifiers.BEER_TANKARD, ItemIdentifiers.BEER_TANKARD_2, ItemIdentifiers.KEG_OF_BEER,
     ItemIdentifiers.KEG_OF_BEER_2, ItemIdentifiers.KEG_OF_BEER_3,
   ]);
-  const HAMMER_ITEM_IDS = [ItemIdentifiers.HAMMER, ItemIdentifiers.IMCANDO_HAMMER]; // 2347/25644
   const OUTFIT_SLOTS = [
     [Equipment.HEAD_SLOT, HARD_HAT_ITEM_ID],
     [Equipment.BODY_SLOT, SHIRT_ITEM_ID],
@@ -155,7 +156,7 @@ module.exports = function registerTowerOfLifeQuest(api) {
   const MIND_BAR_OPEN_ACTION_ID = "uGmjY6";
   const MIND_FIXED_ACTION_ID = "yA27Qt";
   const COMPLETE_ACTION_ID = "mwkqoc";
-  const SKIPPED_ACTION_IDS = new Set(["iKytxw", "9fATGa", "cL-nGr"]);
+  const SKIPPED_ACTION_IDS = new Set(["iKytxw", "9fATGa"]);
 
   const MACHINES = ["pressure", "pipe", "cage"];
   const MACHINE_VARIANTS = {
@@ -338,7 +339,6 @@ module.exports = function registerTowerOfLifeQuest(api) {
 
   const Puzzles = createPuzzles(api, { sendVarbit, working: machineWorking });
 
-  const hasHammer = (player) => holdsAny(player, HAMMER_ITEM_IDS);
   /** Held or wielded, Amy's saw included (items/Saws.js, the one rule for a saw). */
   const hasSaw = (player) => Saws.holdsSaw(api.core, player);
 
@@ -347,7 +347,7 @@ module.exports = function registerTowerOfLifeQuest(api) {
     for (const [itemId, count, words] of MACHINE_MATERIALS[machine]) {
       if (!held(player, itemId, count)) return words;
     }
-    if (!hasHammer(player)) return "a hammer"; // Ours: no capture without a hammer or saw
+    if (!holdsHammer(api.core, player)) return "a hammer"; // Ours: no capture without a hammer or saw
     if (!hasSaw(player)) return "a saw";
     return null;
   }
@@ -532,14 +532,6 @@ module.exports = function registerTowerOfLifeQuest(api) {
     else if (HOMUNCULUS_NPC_IDS.has(npcId) && text === "I decided to root for magic." && mindAlign(player) === MIND_LOGIC) {
       request.text = "I decided to root for logic.";
     }
-  }
-
-  /**
-   * A scene ends from its last line's continue: a close (Esc) or a world click that dropped the chat would leave the
-   * player in it (Misthalin Mystery's protectScene does the same).
-   */
-  function protectScene(event) {
-    if (Scenes.isPlaying(event.player)) event.handled = true;
   }
 
   // ---------------------------------------------------------------------------
@@ -1044,7 +1036,7 @@ module.exports = function registerTowerOfLifeQuest(api) {
     player.performAnimation(new Animation(ANIM.PICK_UP));
     later(player, 1, () => {
       busy.delete(player);
-      player.moveTo(new Location(...DUNGEON_LANDING));
+      if (!died(player)) player.moveTo(new Location(...DUNGEON_LANDING));
     });
   }
 
@@ -1252,9 +1244,8 @@ module.exports = function registerTowerOfLifeQuest(api) {
   api.onCustomEvent("npc-dialogue:hook", handleStartHook);
   api.onCustomEvent("npc-dialogue:line", handleLine);
   api.onCustomEvent("npc-dialogue:line", noFingersAsked);
-  api.onCustomEvent("interface:close", protectScene);
-  api.onCustomEvent("player:world-input", protectScene);
-  api.onCustomEvent("player:died", ({ player }) => Scenes.died(player));
+  // A scene ends from its last line's continue, so no other click closes one.
+  require("../QuestScenes").holdSceneClicks(api, Scenes.isPlaying, Scenes.breakOff);
   api.onCustomEvent("thieving:pickpocket-target", bootsPickpocket);
   api.onCustomEvent("thieving:looted", bootsLooted);
   api.onObjectInteraction("Pressure machine", { Fix: handleMachineFix });

@@ -67,6 +67,8 @@ function createScenes(api, ctx) {
     if (logout) {
       playing.delete(player);
       Scenes.controls(player, false);
+    } else if (scene.left) {
+      breakOff(player);
     }
   }
 
@@ -298,9 +300,10 @@ function createScenes(api, ctx) {
   /**
    * A death mid-scene (a poison pulse queued before the talk, say) drops the chat, so the last line's continue that
    * ends the scene never comes: the scene goes now, with its timers, and the controls, tabs, camera and screen come
-   * back. The stage stays, so the scene plays again from its start. Ours: no capture shows a death in these scenes.
+   * back. So it does for a player moved out of the copy. The stage stays, so the scene plays again from its start.
+   * Ours: no capture shows either in these scenes.
    */
-  function died(player) {
+  function breakOff(player) {
     if (!playing.has(player)) return;
     Scenes.cancel(player);
     if (Scenes.get(player)) Scenes.end(player, false);
@@ -309,7 +312,7 @@ function createScenes(api, ctx) {
     Scenes.closeFade(player);
   }
 
-  return { toTheTop, creation, scare, handleLine, isPlaying, logout, died, Location };
+  return { toTheTop, creation, scare, handleLine, isPlaying, logout, breakOff, Location };
 }
 
 module.exports = { createScenes, SCENE_EXIT_ATTRIBUTE, TOP_FLOOR_EXIT };

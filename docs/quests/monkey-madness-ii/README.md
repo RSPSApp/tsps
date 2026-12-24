@@ -17,12 +17,106 @@ Deferred on 2026-10-23 as long/complex; no native playthrough recorded.
 
 ## Findings
 
+### Kruk (Chapter II)
+
+Kruk follows the player anywhere in his arena. Wiki (Kruk): he can be fought by attacking and running,
+"similar to fighting Commander Zilyana", or lured into the north-west corner and flinched there. He has
+no ranged attack here; the Wiki gives him one (up to 37), but no recording shows it.
+
+### Reporting to Garkor and Awowogei (Chapters II and III)
+
+Garkor's next order, the trolls and ogres, comes after Awowogei has told Kruk his plans: the player wears Kruk's
+greegree and talks to the king first (Wiki quest guide and transcript). Until then Garkor asks whether there is
+news from Awowogei, with the line he had before (ours; no recording has this step).
+
+At the end of chapter III it is Kruk who tells Awowogei that his plans have failed (Wiki guide and transcript: the
+king strips him of his rank). To a player in another monkey's form he says what he did in chapter II (ours).
+
+### The Airship Platform (Chapter III)
+
+`server/plugins/quests/monkeymadnessii/Platform.MonkeyMadnessII.js`. No recording has the platform, so it
+follows the Wiki ([Airship Platform](https://oldschool.runescape.wiki/w/Airship_Platform) and the quest
+guide), its map of the platform, Quest Helper and the cache's collision map.
+
+- The boat lands at (2066, 5404, 1), beside the ladder: the map's starting point.
+- 22 Monkey Guards patrol the walkways and turn back at the ends. A player one sees is thrown into the
+  sea and is back at the start, and so is one who stands in a guard's way past a bend; filled satchels
+  become empty, planted charges and empty satchels stay.
+- The crate gives one empty satchel a search, the barrel fills every empty one at once, and a filled one
+  is planted by using it on a weak point or investigating it. The words are the transcript's.
+- The vines on plane 2 (28654) cross the gap both ways, for 2 Agility experience.
+- The ladder (28620) leads to the boat at any time. The sabotage is done when the player leaves by it
+  with all six charges planted; after that the boat no longer goes there.
+
+Ours: each guard's stretch and the three ticks at its ends; the sight, which is the guard's own tile and
+the two ahead of him along the walkway (it covers every "semi-safespot" on the map and leaves its
+safespots, apart from the vine's two bank tiles on y 5409, free); and the landing beside the boat's guard.
+
+### Kruk's form and Glough's laboratory (Chapter III)
+
+The trapdoor takes any greegree off, and greegrees work again by the monkeybars ([docs](../../greegrees.md)).
+Only Kruk's form gets a grip on them (Transcript, Monkeybars). The laboratory's stunted gorilla is the
+player's own, at Quest Helper's tile. On it the player fights the tortured gorillas in the lower room, down the
+stairs (12263), and steps off on a holding area. The passage leads back to Kruk's Dungeon.
+
+- The stairs down need the gorilla until the three are beaten, and the holding areas work after that
+  (Transcript). The passage needs the player to get off first (Wiki); its message is ours.
+- On the gorilla the player has its levels (Wiki: "using your stunted gorilla's stats"): Attack 180,
+  Strength 90 and Defence 110, from the cache's rider, `mm2_player_gorilla` (7099).
+- After a logout only the gorillas still to be beaten are there.
+
+After the quest the same way leads to the hunter area ([Maniacal monkey (Hunter)](https://oldschool.runescape.wiki/w/Maniacal_monkey_(Hunter)):
+"investigating the jungle grass", over the monkeybars, "then continue north through the passage"). The player
+lands at (2911, 9095), the tile beside the passage as in the laboratory (ours).
+
+### Riding a stunted gorilla
+
+`server/plugins/quests/monkeymadnessii/Ride.MonkeyMadnessII.js`. No recording shows it. In the hunter area a player in
+Kruk's form climbs on any of the stunted gorillas, and a maniacal monkey trap is set only from its back (Wiki:
+"To set a trap, mount a stunted demonic gorilla while holding the Kruk monkey greegree"). Here and in the
+laboratory the rider looks like the cache's `mm2_player_gorilla` (7099).
+
+- Every holding area lets the player off, and the passage out needs that first (Wiki).
+- Leaving the area any other way, taking the greegree off, dying or logging out ends the ride.
+- Climbing on says the laboratory's line (Transcript).
+- Ours: the gorilla climbed on stays where it is, and the refusals' messages on foot, on the trap and at the passage.
+
+The trap is a banana on a large boulder (`Traps.Hunter.js`, kind `monkey`). A monkey within reach walks to the
+boulder's edge, through whoever stands there ([docs](../../entity-collision.md)). It is caught 41% of the time at
+level 60 and 89% at 99, for 1,000 Hunter XP and a damaged tail, or an undamaged one 1 in 5,000 with its own line
+(Wiki). A miss leaves the bare boulder, free to set again. The banana goes either way, and with Dismantle (ours).
+Not built: a caught monkey is hidden for a while instead of walking on while its tail grows back.
+
+### The Stronghold's gorillas (Chapter IV)
+
+Four tortured gorillas (7097) come in for the player once Nieve is recruited. Recording 920747 (revision 243, rsprox.com)
+shows one appear at (2438, 3455) and walk to the player a tile a tick, then fight; ours: the other three come in
+beside it, and they go on walking until they are within six tiles, wherever the player stands. They are the player's
+own, gone on logout, and a logged-out player gets them again when talking to Nieve.
+
+Nieve follows the player (7109, the player's own, one each) from the recruiting until the four are beaten. Wiki: she follows and "attacks only the last monster you fought", once the player has taken a few of its hits. No recording shows her at this point (the only 7109 recording is a walk after the quest), so the timing is ours: she joins after three ticks of the gorilla fighting the player, hits every four ticks for 0 to 7, only at the player's own gorillas, and her blows leave it one hit point, so the kill, its credit and everything it gives stay the player's and she changes no experience or loot. She is gone with a death, a teleport out of the Stronghold, a logout and the end of the stage; she swings the spear stab (1711, human_zamorakspear_stab) when she hits, ours: the cache holds only a guess for 7109 and no recording shows her in a fight, so her boss-fight form's ordinary weapon swing is used.
+
+### The Crash Site cavern at the quest (Chapter V)
+
+`server/plugins/quests/monkeymadnessii/Cave.MonkeyMadnessII.js`. Wiki (Quick guide): the fight in the cave "takes place
+in an instance"; four tortured gorillas wait outside ("use Magic and Ranged", "you can run past them"), inside the
+player fights two tortured and two demonic gorillas, and "when you kill one of the tortured gorillas, a demonic gorilla
+will jump down into the fight". The Wiki does not say the cave can be entered before that part of the quest. So from the
+Garkor's breach to the end of the cave the player is in their own copy of the cave, with those six, and only the two
+inside count; the cave's static gorillas stay for everyone else and after the quest. Ours: where each stands (the
+tiles of the static gorillas of the same cave), that what is left outside goes when both pairs are beaten, and that a
+player who leaves, logs out or dies is put in a fresh copy that holds only what is still to be beaten (the kills are
+saved). A logout is saved at the real cavern's landing. A death puts the grave (and, for an Ultimate Ironman, the drops) outside the instance, on the tile at the cavern's entrance where the rope leads out (Wiki, Quick guide: the gravestone stands outside the instance next to Garkor; the exact tile is ours), where a player at this stage can walk to it. A Hardcore Ironman's death there is an ordinary one. A save made at the real cavern at this point of the quest is put into a copy at the next login.
+
 ### Glough (Chapter V)
 
 Glough attacks every six ticks. Melee (4666) lands one tick after the swing, with a splash
 and knockdown. His stamp (7183) sends rocks along the line to the player and lands after two
 ticks. His spell (7176) holds the player for five ticks, moves them on tick two and hits on
 tick five. He keeps his target through the move.
+Between rooms, while he walks to the next one, he cannot be attacked and nothing hurts him (hits already on
+their way, poison, recoil); the fight goes on from where he arrives. This is ours: no recording or Wiki text says
+whether he can be hurt on the way.
 
 | Room | Adjacent | At range |
 |---|---|---|

@@ -8,6 +8,7 @@
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const { before, beforeEach, test } = require('node:test');
+const freeToAct = require('./free-to-act.cjs');
 const { Server } = require('../dist/Server');
 Server.installProductionPathResolver();
 const { PluginManager } = require('../dist/plugins/PluginManager');
@@ -96,6 +97,8 @@ function fakePlayer({ at = [2808, 3354], firemaking = 99, boosted = firemaking, 
       sendVarbit: (id, v) => { player.varbits[id] = v; },
       sendSubInterface: (uid, id, type, { postScripts } = {}) => player.fades.push(`fade:${postScripts?.[0]?.args?.[3]}`),
       closeSubInterface: () => player.fades.push('closed'),
+      getSubInterfaceAt: () => player.fades.length,
+      closeSubInterfaceMount: () => player.fades.push('closed'),
       sendJingle: (id) => { (player.jingles ??= []).push(id); },
       sendSong: (id) => { (player.songs ??= []).push(id); },
       sendTypedMessage: (type, line) => player.messages.push(line),
@@ -109,7 +112,7 @@ function fakePlayer({ at = [2808, 3354], firemaking = 99, boosted = firemaking, 
       sendGameframeTabSetup(group) { player.tabs.push(['setup', group]); return this; },
     }),
   };
-  return player;
+  return freeToAct(player);
 }
 
 function tick(n = 1) {
@@ -212,7 +215,7 @@ test('the map opens after Enlightened Journey only: Fly, Use on a basket, and th
   assert.equal(basket.interface, 469);
   assert.equal(Travel.useBasket({ player: fakePlayer({ at: [3200, 3200] }), location: { x: 3200, y: 3200, z: 0 } }), false, 'not a station basket');
   const talk = fakePlayer({ at: [2938, 3421] });
-  const action = { player: talk, npcId: 4723, action: 'open_interface', target: 'Balloon transport system', handled: false };
+  const action = { player: talk, startedOn: talk.getLocation(), npcId: 4723, action: 'open_interface', target: 'Balloon transport system', handled: false };
   Travel.onAction(action);
   assert.deepEqual([action.handled, action.end], [true, true]);
   tick();
@@ -398,6 +401,19 @@ test('login sends the opened routes; logging out mid-flight lands the player; dy
   assert.equal(Travel.flying(dying), false);
 });
 
+test('a server stop mid-flight lands the player once, with the map and the fade gone', () => {
+  const player = fakePlayer({ items: { logs: 1 } });
+  Travel.travel(player, station('entrana'), station('taverley'));
+  Travel.landEveryone();
+  assert.deepEqual(xy(player.getLocation()), [2941, 3420]);
+  assert.equal(player.fades.at(-1), 'closed');
+  assert.equal(player.blocked, false);
+  const said = player.messages.length;
+  tick(20);
+  assert.equal(player.messages.length, said);
+  assert.equal(Travel.flying(player), false);
+});
+
 test('one flight at a time, and a map pick only from an open map', () => {
   const player = fakePlayer({ items: { logs: 3 } });
   Travel.travel(player, station('entrana'), station('taverley'));
@@ -497,14 +513,17 @@ test("a finished flight keeps the player until it lands: no new flight in the ga
   takeOff(player, 'craft');
   flySolution(player, CRAFTING);
   tick(1);
-  assert.equal(Common.opened(player, station('craft')), true, 'the route opens at +1');
-  assert.equal(player.blocked, false, 'and the player may move');
+  assert.equal(Common.opened(player, station('craft')), true, 'the route is open');
+  assert.equal(player.blocked, true, 'the player is held until the overlay closes (rsprox bcc1c3e9 ticks 2687-2695: busy)');
   Travel.travel(player, station('entrana'), station('varrock'));
   continueChain(player);
   assert.equal(Controls.inFlight(player), true, 'still the Crafting Guild flight');
   tick(3);
   assert.deepEqual(xy(player.getLocation()), station('craft').land, 'set down at the Crafting Guild');
-  tick(4);
+  tick(1);
+  assert.equal(player.blocked, true);
+  tick(1);
+  assert.equal(player.blocked, false);
   assert.equal(Controls.inFlight(player), false, 'free to fly again');
   assert.equal(player.inventory.get(1519), 10, 'no Varrock flight was paid for');
 });
@@ -689,18 +708,21 @@ test("every route draws the balloon controls' own models, and each animated one 
 test('Escape and world clicks do nothing at the controls; Escape on the bail box clears its fade (review)', () => {
   const player = fakePlayer({ items: { oak: 10 } });
   takeOff(player, 'craft');
+  const handlers = [];
+  Controls.attach(new Proxy({ core, onCustomEvent: (name, handler) => handlers.push([name, handler]) }, { get: (target, key) => target[key] ?? (() => {}) }));
+  const send = (name, event) => handlers.filter(([on]) => on === name).forEach(([, handler]) => handler(event));
   const close = { player, handled: false };
-  Controls.holdControls(close);
+  send('interface:close', close);
   assert.equal(close.handled, true, 'the controls stay');
   const click = { player, handled: false };
-  Controls.holdControls(click);
+  send('player:world-input', click);
   assert.equal(click.handled, true);
   press(player, 'zep_btn_close');
   tick(1);
   assert.equal(lastLine(player), BAILED);
   const escape = { player, handled: false };
   const before = player.fades.length;
-  Controls.holdControls(escape);
+  send('interface:close', escape);
   assert.equal(escape.handled, false, 'the box closes as normal');
   assert.equal(player.fades[before], 'closed', 'and the fade with it');
 });

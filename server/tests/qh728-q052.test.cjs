@@ -37,7 +37,6 @@ function setup({ mockRescueStatus = true, registerRecipeForDisaster = false } = 
   const itemActions = new Map();
   const groundHandlers = [];
   const conditionAnswerHandlers = [];
-  const zoneHandlers = [];
   const objects = [];
   const dropped = [];
   const spawned = [];
@@ -106,7 +105,6 @@ function setup({ mockRescueStatus = true, registerRecipeForDisaster = false } = 
         && payload.rescue === 'pirate-pete' && piratePeteRescueComplete) payload.complete = true;
       for (const handler of custom.get(name) ?? []) handler(payload);
     },
-    onZoneEnter(_zone, handler) { zoneHandlers.push(handler); },
     onPlayerLogin(handler) { loginHandlers.push(handler); },
     onPlayerLogout(handler) { logoutHandlers.push(handler); },
   }, { get(target, key) { return key in target ? target[key] : () => {}; } });
@@ -204,6 +202,7 @@ function setup({ mockRescueStatus = true, registerRecipeForDisaster = false } = 
     isPlayer: () => true,
     isPlayerBot: () => false,
   };
+  require('./free-to-act.cjs')(player);
 
   const objectEvent = (objectId, action, at) => {
     const tile = at ?? location;
@@ -233,7 +232,7 @@ function setup({ mockRescueStatus = true, registerRecipeForDisaster = false } = 
     return event;
   };
   const action = (stepId, npcId = core.NpcIdentifiers.BROTHER_TRANQUILITY) => {
-    const event = { player, npcId, stepId, handled: false };
+    const event = { player, startedOn: location, npcId, stepId, handled: false };
     for (const handler of custom.get('npc-dialogue:action') ?? []) handler(event);
     return event;
   };
@@ -299,7 +298,6 @@ function setup({ mockRescueStatus = true, registerRecipeForDisaster = false } = 
     stage, put, equip, setLocation, inventory,
     loginAs: (target) => { for (const handler of loginHandlers) handler({ player: target }); },
     logoutAs: (target) => { for (const handler of logoutHandlers) handler({ player: target }); },
-    zoneEnter: () => { for (const handler of zoneHandlers) handler({ player }); },
     playerLogin: () => {
       for (const handler of loginHandlers) handler({ player });
       runtime.sendQuestVarps({ player });
@@ -405,10 +403,8 @@ test('fresh stage 0 reaches the Barrelchest hand-in through the registered handl
   h.condition('VDkh8H');
   assert.equal(h.quest.getStage(h.player), 11);
   h.put(I.WOODEN_CAT, 10);
-  for (let i = 0; i < 10; i++) {
-    h.itemOnObject(I.WOODEN_CAT, O.CRATE_199, new core.Location(3550, 3554, 2));
-    if (i === 9) h.condition('1WI7yE');
-  }
+  h.itemOnObject(I.WOODEN_CAT, O.CRATE_199, new core.Location(3550, 3554, 2));
+  h.condition('1WI7yE');
   assert.equal(h.quest.getStage(h.player), 12);
   assert.equal(h.inventory.getAmount(I.WOODEN_CAT), 0);
   assert.equal(h.itemAction('Wolf whistle', I.WOLF_WHISTLE, 'Blow'), true);
@@ -438,16 +434,20 @@ test('fresh stage 0 reaches the Barrelchest hand-in through the registered handl
   h.ground(I.KEG);
   h.condition('NlnahY');
   h.action('I3miMQ');
-  assert.equal(h.inventory.getAmount(I.KEG), 1);
+  assert.deepEqual([h.inventory.getAmount(I.KEG_2), h.inventory.getAmount(I.KEG)], [1, 0], 'the deck keg gives the one to carry');
   h.put(I.TINDERBOX, 1);
   h.setLocation(3805, 2844, 0);
   assert.equal(h.doorToggle(22119).handled, true, 'the monastery entrance stays shut before the blast');
-  h.itemOnItem(I.FUSE_2, I.KEG);
+  h.itemOnItem(I.FUSE_2, I.KEG_2);
   assert.equal(h.transcripts.at(-1).variant, 'retrieving-the-items-for-dr-fenkenstrain-lighting-the-fuse');
+  assert.equal(h.answer('tX9fK6'), true, 'the keg goes on the door before the fuse');
+  h.itemOnObject(I.KEG_2, 22119, new core.Location(3805, 2844, 0));
+  h.itemOnObject(I.FUSE_2, 22119, new core.Location(3805, 2844, 0));
+  h.itemOnObject(I.TINDERBOX, 22492, new core.Location(3803, 2844, 0));
   assert.equal(h.answer('tX9fK6'), false);
   assert.equal(h.answer('CnQmqi'), false);
-  h.condition('QgHr_7');
   h.action('LvauA0');
+  for (let i = 0; i < 8; i++) core.TaskManager.process();
   assert.equal(h.quest.getStage(h.player), 16);
   assert.equal(h.varbits.get(3393), 5, 'the entrance transforms into the blasted opening');
   assert.equal(h.doorToggle(22119).handled, true, 'the quest owns passage through the blasted entrance');
@@ -457,7 +457,7 @@ test('fresh stage 0 reaches the Barrelchest hand-in through the registered handl
   h.playerLogin();
   assert.equal(h.varbits.get(3393), 5, 'login restores the blasted entrance transform');
   assert.equal(h.inventory.getAmount(I.FUSE_2), 0);
-  assert.equal(h.inventory.getAmount(I.KEG), 0);
+  assert.equal(h.inventory.getAmount(I.KEG_2), 0);
 
   h.setLocation(3815, 2843, 0);
   for (let i = 0; i < 4; i++) {
@@ -481,12 +481,9 @@ test('fresh stage 0 reaches the Barrelchest hand-in through the registered handl
   h.setLocation(3786, 2824, 0);
   h.npc(N.BROTHER_TRANQUILITY, 'Talk-to');
   assert.equal(h.quest.getStage(h.player), 18);
-  h.zoneEnter();
-  const migor = h.spawned.find((npc) => npc.id === N.MI_GOR && !npc.removed);
-  assert.ok(migor, 'Mi-Gor is spawned at stage 18');
+  // Mi-Gor in the player's own monastery: story-varbits-great-brain-robbery.test.cjs.
   h.npc(N.MI_GOR, 'Confront', new core.Location(3813, 2844, 0));
   h.action('ib-nyK');
-  assert.ok(migor.removed, 'confronting Mi-Gor removes him');
   assert.ok(h.spawned.some((npc) => npc.id === N.BARRELCHEST && !npc.removed), 'Barrelchest is spawned');
   h.setLocation(3815, 2844, 0);
   h.death(N.BARRELCHEST);
@@ -647,21 +644,18 @@ test('Rufus replaces a lost shipping order before the doctor is sent', () => {
 });
 
 test('relog restores the crate transform the saved stage expects', () => {
-  const O = core.ObjectIdentifiers;
-  const crateIds = [O.CRATE_202, O.CRATE_198, O.CRATE_199, O.CRATE_200, O.CRATE_228];
   for (const [stage, expected] of [
-    [10, O.CRATE_198],
-    [11, O.CRATE_199],
-    [12, O.CRATE_200],
-    [13, O.CRATE_228],
-    [14, null],
+    [10, 2],
+    [11, 3],
+    [12, 4],
+    [13, 5],
+    [14, 0],
   ]) {
     const h = setup();
     h.stage(stage);
+    h.varbits.clear();
     h.playerLogin();
-    const present = crateIds.filter((id) => h.objects.some((object) => object.getId() === id));
-    if (expected === null) assert.deepEqual(present, [], `stage ${stage} relog leaves no crate behind`);
-    else assert.deepEqual(present, [expected], `stage ${stage} relog restores crate ${expected}`);
+    assert.equal(h.varbits.get(3390), expected, `brain_crate at stage ${stage}`);
   }
 });
 

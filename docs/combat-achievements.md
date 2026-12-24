@@ -34,7 +34,8 @@ Combat Achievements live in `server/plugins/achievements/combatachievements/`. T
 | King Black Dragon | Who Is the King Now? (kills in one rented lair) |
 | Corporeal Beast | Hot on Your Feet, Finding the Weak Spot |
 | Deranged archaeologist | I'd Rather Be Illiterate |
-| Demonic gorillas | Hitting Them Where It Hurts |
+| Greater demons | Not So Great After All: the killing hit is a demonbane weapon's (holy water and the purging staff included) or a demonbane spell's. Not another spell cast with such a weapon in hand, nor a cannonball or a dragonfire shield's fire |
+| Demonic gorillas | Hitting Them Where It Hurts, by the same rule |
 | Thermonuclear smoke devil | Hazard Prevention |
 | Lizardman shamans | Shayzien Protector (the Lizardman Temple's) |
 | Undead thralls | Sit Back and Relax (the total is saved with the player) |
@@ -144,13 +145,39 @@ Ours, with no capture or Wiki line to go by:
 - Hilts 1–4 need their tiers to wield too, by the Wiki's "rewards for the appropriate tiers are disabled and become unequippable until the new point requirement is met".
 - A teleport the current tier doesn't allow at all says the wield line of the first tier that has it.
 
-Not modelled: taking off or dropping a held hilt or defender once its tier is lost (Wiki: defender 6), and the defender breaking on a PvP death.
+### A Slayer helmet's look
+
+Wiki: Transcript:Laidee Gnonock; Ghommal; the Tztok, Vampyric and Tzkal slayer helmets' pages. No recording was found of it.
+`combatachievements/SlayerHelmets.CombatAchievements.js`; the helmet itself changes in `SlayerHelmet.plugin.js`.
+
+- Laidee Gnonock and Ghommal give a plain Slayer helmet, imbued or not, the look of a boss: TzTok-Jad with the elite
+  rewards claimed, Verzik Vitur with the master's and, from Laidee only, TzKal-Zuk with the grandmaster's. It is free, by
+  their Combat Achievements talk or by using the helmet on them. An imbued helmet stays imbued, and a Nightmare Zone, Soul Wars or Emir's Arena one keeps its kind.
+- A tier whose points the player no longer has (its threshold rose) gives no look, and a Tzkal helmet no boost: "rewards for
+  the appropriate tiers are disabled" (Wiki, Combat Achievements).
+- Without a plain helmet they say "You don't appear to have any regular Slayer Helmets in your inventory.". Any other item
+  used on them gets "What do you expect me to do with this?".
+- A Tzkal helmet shown to TzHaar-Ket-Keh boosts in the Inferno and the Fight Cave without a task ([inferno.md](inferno.md)).
+- **Ours:**
+  - the menu has only the looks whose rewards are claimed (the transcript lists all three);
+  - the helmet changes as "There you go." opens, and not at all if he is gone, the player is dead or they are more than 5
+    tiles apart when the look is picked;
+  - a talk changes the first plain helmet carried, a helmet used on them that very one, also when it has been moved to
+    another slot since;
+  - while another tier waits to be claimed, both have only the claim talk (see above), and the option follows its one
+    option there. The Wiki's transcript of Laidee has both in his one menu;
+  - a helmet that already has a look gets no other: his transcript says "regular Slayer Helmets", though the Slayer helmet's
+    page has it that "Players may freely change this recolour at any time by speaking with Ghommal";
+  - Ghommal speaks Laidee's words and his option stands where Laidee's does: the Wiki has him offer it, but his
+    transcript has no words for it.
+
+Not modelled: a worn Tztok, Vampyric or Tzkal helmet turning plain once its tier is lost, with "As you were no longer eligible to wear your helm, it was reverted to its default state." (Wiki, Tzkal slayer helmet (i)); taking off or dropping a held hilt or defender once its tier is lost (Wiki: defender 6), and the defender breaking on a PvP death.
 
 ## Not modelled
 
 - **Tasks for content this server doesn't have,** and the per-boss mechanics no plugin reports yet (see above).
-- **The other tier perks** (better clue chances, Slayer, GWD, cannon and Pest Control boosts and the slayer helmet recolours). They belong to their own plugins. The hilts are above.
-- **Replacing lost rewards** at Ghommal, and handing in an older hilt.
+- **The other tier perks** (better clue chances, Slayer, GWD, cannon and Pest Control boosts). They belong to their own plugins. The hilts and the Slayer helmet's looks are above.
+- **Replacing lost rewards** (Laidee's "Could I reclaim some rewards?" gives nothing yet), and handing in an older hilt.
 - **The Combat Achievements settings** (`ca_failure_notifications_enabled` and the rest) and failure messages.
 
 ## Reward claim parity (26 October 2026)
@@ -184,6 +211,6 @@ remain separate follow-ups; this phase does not certify the whole tracker item.
 
 Native worktree checks: the prepared QA account claimed Easy and then the remaining tiers through Ghommal’s complete canonical conversation, used its earned lamp for exactly5,000 Runecraft XP, and retained inventory/tier/XP state after relog. This uses a prepared completion-bit state, not a natural completion of655 tasks. The live walkthrough caught a lazy dialogue condition reading a cleared claim after the grant; its new regression fails before the fix and passes after it. The successful result is retained only until that condition is consumed, so the success text no longer becomes a false no-space warning. Codex re-review cleared it.
 
-Natural post-quest Laidee access is a separate data gap: the shipped generated spawn still uses an obsolete ID (13647), which resolves to an unnamed/no-option NPC on the active241 cache. Native unit tests use the correct cache named NPC; this PR does not certify that spawn. Repair through the canonical spawn generator is still needed; no generated JSON was hand-edited.
+Laidee's spawn (13647) is a multi-NPC on the current cache: Laidee takes the place of Ghommal in While Guthix Sleeps, once all seven of the fellowship are recruited (played on 24 December 2026, with the quest done).
 
 Final complete suite after the real dialogue regression and legacy thrall fixture update:8,670/8,670 pass,0 failures/skips (node --test --test-concurrency=4 tests/). All owned native QA worlds are stopped.

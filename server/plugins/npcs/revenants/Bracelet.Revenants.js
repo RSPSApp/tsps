@@ -6,6 +6,7 @@
  */
 const { ITEMS } = require("./Data.Revenants");
 const Revenants = require("./Common.Revenants");
+const BankCharges = require("../../items/BankCharges");
 
 const MAX_CHARGES = 16_000;
 const DISMANTLE_ETHER = 250;
@@ -161,18 +162,34 @@ function braceletDeathDrop(event) {
   const id = event.item?.getId?.();
   if (id !== ITEMS.BRACELET_CHARGED || !event.shouldDropItems) return;
   event.handled = true;
+  const { core } = Revenants;
   const killer = event.killer?.isPlayer?.() ? event.killer.getAsPlayer() : null;
-  if (!killer || killer === event.player) {
+  if (!core.PlayerDeathTask.costsAsPvp(event.player, killer)) {
     event.extraDrops.push(event.item);
     return;
   }
-  const { core } = Revenants;
   const ether = emptyForDeathDrop(event.item);
   const drops = [new core.Item(ITEMS.BRACELET_UNCHARGED, 1)];
   if (ether > 0) drops.push(new core.Item(ITEMS.ETHER, ether));
   // An Ironman killer takes neither: they drop for the victim (PlayerDeathTask.dropLoot).
   for (const drop of drops) core.PlayerDeathTask.dropLoot({ ...event, killer }, drop);
 }
+
+/** `items:lost-to-pvp-killer` { item, wildernessLevel, lost }: what braceletDeathDrop drops for a killer. */
+function answerLostToPvpKiller(query) {
+  if (query.item.getId() === ITEMS.BRACELET_CHARGED) query.lost = true;
+}
+
+/** The bank's Configure-Charges (docs/bank-configure-charges.md). */
+const BANK_CHARGES = {
+  group: 4347, attribute: "bank-charges:bracelet-of-ethereum", max: MAX_CHARGES, materials: [["REVENANT_ETHER", 1]],
+  read: charges,
+  write(item, amount, player) {
+    const before = charges(item);
+    setCharges(item, amount);
+    charged(player, item, before);
+  },
+};
 
 let pluginApi = null;
 
@@ -190,6 +207,8 @@ module.exports = function attachBracelet(api) {
   });
   api.onShouldKeepItemOnDeath(neverKept);
   api.onPlayerDeathItemDrop(braceletDeathDrop);
+  api.onCustomEvent("items:lost-to-pvp-killer", answerLostToPvpKiller);
+  BankCharges.register(api, BANK_CHARGES);
 };
 
 Object.assign(module.exports, {

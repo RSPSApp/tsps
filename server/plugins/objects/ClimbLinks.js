@@ -36,10 +36,15 @@ const MAX_PLANE = 3;
 function loadDeclaredLinks() {
   const data = require("./data/climb-links.json");
   const links = new Map();
-  // `landing` is where climbing up lands, `downLanding` where climbing down does.
+  const declare = (end, direction, link) => {
+    const key = `${end.id}:${end.x},${end.y},${end.z}`;
+    links.set(key, { ...links.get(key), [direction]: link });
+  };
+  // `landing` is where climbing up lands, `downLanding` where climbing down does. The middle of a
+  // flight is the top of one pair and the foot of the next.
   for (const { up, down, landing, downLanding } of data.pairs) {
-    links.set(`${up.id}:${up.x},${up.y},${up.z}`, { direction: UP, id: down.id, x: down.x, y: down.y, z: down.z, landing: landing ?? null });
-    links.set(`${down.id}:${down.x},${down.y},${down.z}`, { direction: DOWN, id: up.id, x: up.x, y: up.y, z: up.z, landing: downLanding ?? null });
+    declare(up, UP, { id: down.id, x: down.x, y: down.y, z: down.z, landing: landing ?? null });
+    declare(down, DOWN, { id: up.id, x: up.x, y: up.y, z: up.z, landing: downLanding ?? null });
   }
   return links;
 }
@@ -149,9 +154,11 @@ function inertSameColumnSegment(object, z, loadMaps) {
  */
 function otherEnd(object, direction, loadMaps = true) {
   const from = object.getLocation();
-  const declared = DECLARED_LINKS.get(`${object.getId()}:${from.getX()},${from.getY()},${from.getZ()}`);
-  if (declared) {
-    if (declared.direction !== direction) return null;
+  const links = DECLARED_LINKS.get(`${object.getId()}:${from.getX()},${from.getY()},${from.getZ()}`);
+  if (links) {
+    // Declared one way only: the other way leads nowhere.
+    const declared = links[direction];
+    if (!declared) return null;
     return objectsAround(declared.x, declared.y, declared.z, 0, loadMaps)
       .find((candidate) => candidate.getId() === declared.id) ?? null;
   }
@@ -186,6 +193,25 @@ function otherEnd(object, direction, loadMaps = true) {
     return from.getY() < UNDERGROUND_OFFSET ? underground(centreY + UNDERGROUND_OFFSET) : null;
   }
   return sameColumn();
+}
+
+/** An object with a plain "Climb" and no option that names a direction. */
+function climbsUnnamed(id) {
+  const own = options(id).filter((option) => UP_OPTIONS.has(option) || DOWN_OPTIONS.has(option));
+  return own.length > 0 && own.every((option) => option === "climb");
+}
+
+/**
+ * The directions `object` really leads in. A plain "Climb" is looked for both ways, and the search
+ * then also reaches the next flight's stairs a few tiles off, so an end counts only when it leads
+ * back to the object.
+ */
+function directions(object, loadMaps = true) {
+  return [UP, DOWN].filter((direction) => {
+    const end = climbs(object.getId(), direction) ? otherEnd(object, direction, loadMaps) : null;
+    const back = end ? otherEnd(end, -direction, loadMaps) : null;
+    return back?.getId() === object.getId() && back.getLocation().equals(object.getLocation());
+  });
 }
 
 /** Whether a player on `tile` can take a step off it (some neighbour is walkable and not walled off). */
@@ -232,8 +258,8 @@ function destination(object, direction, from, privateArea = null, toEnd = false,
   if (!object || !climbs(object.getId(), direction)) return null;
   // A declared landing wins over the nearest tile: where the captured climb puts the player.
   const location = object.getLocation();
-  const declared = DECLARED_LINKS.get(`${object.getId()}:${location.getX()},${location.getY()},${location.getZ()}`);
-  if (declared?.direction === direction && declared.landing) {
+  const declared = DECLARED_LINKS.get(`${object.getId()}:${location.getX()},${location.getY()},${location.getZ()}`)?.[direction];
+  if (declared?.landing) {
     const { x, y, z } = declared.landing;
     return loadMaps || loadedRegion(x, y)?.isLoaded() ? new Location(x, y, z) : null;
   }
@@ -270,4 +296,4 @@ function crossDestination(object, privateArea = null, loadMaps = true) {
   return landingTile(end, hint, privateArea, loadMaps);
 }
 
-module.exports = { destination, crossDestination, otherEnd, landingTile, climbs, message, UP, DOWN };
+module.exports = { destination, crossDestination, otherEnd, landingTile, climbs, climbsUnnamed, directions, message, UP, DOWN };

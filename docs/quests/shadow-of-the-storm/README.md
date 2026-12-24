@@ -79,7 +79,10 @@ here a private area at the source coordinates: the torches, fire remains, beds a
 and the cast for the stage. Before the summoning they walk about it; Evil Dave is at the portal outside
 until the ritual. After the quest the room is the plain map with "You step into the portal." (2963).
 
-- **Escort (716-773):** the message box with no continue over a 15-cycle fade-out; the player and Dave
+- **Escort (716-773):** the message box with no continue over a 15-cycle fade-out, up until Dave's
+  "Master! This person wants to join us!" takes its place (it used to be closed on the tick it opened;
+  rsprox.com 6fda120df59944eb819955286a075c63 at 2726-2764 and db1de8c79abf40dcbc4a6e81251646b3 at
+  13132-13169, both revision 243 on normal worlds); the player and Dave
   walk the corridor between invisible walls (3550) up to Denath under a moving camera, with the "denath
   cutscene" jingle; the walls go after Denath's "Indeed?"; the cutscene state ends as Denath asks "So
   you wish to join us?".
@@ -171,6 +174,9 @@ transcript returns to his opening question.
   for the other desert clothes, so they follow the capture.
 - Dying in the fight: no source covers it. The player respawns as from any death, the stage stays 120,
   and the portal brings back a room with Agrith-Naar at full health and the cast that had arrived.
+- A Demonic tome lost after Matthew has read it (stages 70 to 110): he hands over another before his talk,
+  when none is carried or banked. No source shows it. The second ritual needs the tome's word order, and
+  the kilns can only be searched at stage 60.
 - A logout in the summoning before Matthew's death line: he is dead at the next login (he always dies
   in that scene).
 

@@ -53,6 +53,9 @@ in `server/plugins/minigames/lms/`, and its data in
   closed), the reward chest's claim and prize lines, the rowboat's question (the barrier's), and the
   upstairs waiting areas' extent.
 
+A waiting area can't be entered during combat with another player: until 16 ticks after their last attack, or while a hit is
+on its way (`server/plugins/combat/EnteringInCombat.js`; ours, live's answer isn't recorded).
+
 Everyone waits empty-handed: entering a waiting area stashes the player's things (as a game does),
 and leaving it through the barrier gives them back, as does the end of their game. Varbit
 `holding_inventory_location` is 2 while they are held and 0 once they are back. A teleport cast in a
@@ -162,6 +165,11 @@ small worlds.
 - Captured responses not reproduced exactly: the arrival's full sidebar refresh, and the moment the
   death lines arrive (the core's death task runs on its own timing; the lines come as the player
   reaches the lobby, as captured, but that may be a tick or two off the capture's four ticks).
+
+## The skull and multi-combat icons
+
+A game's HUD takes over `pvp_icons` (90), the overlay with the skull, safe-zone and multi-combat icons. On the way back
+to the lobby the Wilderness plugin mounts it afresh (`pvp-icons:remount`), so the icons work again without a relog.
 
 ## The fog on screen
 

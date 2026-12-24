@@ -11,6 +11,7 @@ import { RemovedObjectList } from './entity/impl/object/RemovedObjectList';
 import { Player } from './entity/impl/player/Player';
 import { Graphic } from './model/Graphic';
 import { Location } from './model/Location';
+import { AreaManager } from './model/areas/AreaManager';
 import { TaskManager } from './task/TaskManager';
 import { GameConstants } from '../game/GameConstants'
 import { Misc } from '../util/Misc';
@@ -21,6 +22,7 @@ import { CrossFloor } from "./CrossFloor";
 import { ActiveRegionIndex, ActiveRegionSnapshot } from './ActiveRegionIndex';
 import { ShopManager } from './model/container/shop/ShopManager';
 import { BoatManager } from "./content/sailing/BoatManager";
+import { WorldEntitySync } from "./content/sailing/WorldEntitySync";
 import type { Mobile } from "./entity/impl/Mobile";
 import { HitQueue } from './content/combat/hit/HitQueue';
 import { NpcSpawnDefinitionLoader } from './definition/loader/impl/NpcSpawnDefinitionLoader';
@@ -52,10 +54,10 @@ export class World {
     private static playerBots: Map<string, any> = new Map<string, any>();
     private static npcs: MobileList<NPC> = new MobileList<NPC>(
         World.MAX_NPCS,
-        // The owner index follows the list itself, so every way in and out (the queues,
-        // PluginManager.removeNpc's direct removal, a rolled-back add) keeps it exact.
+        // The owner index and the areas' lists follow the list itself, so every way in and out (the
+        // queues, PluginManager.removeNpc's direct removal, a rolled-back add) keeps them exact.
         (npc) => { World.registerNpcPosition(npc); NPC.indexOwner(npc); },
-        (npc) => { World.unregisterNpcPosition(npc); NPC.forgetOwner(npc); },
+        (npc) => { World.unregisterNpcPosition(npc); NPC.forgetOwner(npc); AreaManager.forgetNpc(npc); },
         // A removed NPC's index waits for the cycle's updates before another NPC can take it.
         { holdFreedSlots: true }
     );
@@ -985,6 +987,13 @@ export class World {
         const viewDistance = World.npcViewDistance(player);
         const origin = BoatManager.rootLocation(player);
         const privateArea = BoatManager.syncArea(player);
+        // Live sends the NPCs aboard a ship with the ship and keeps them as long as the client has it, however
+        // far off (rsprox 907, 948 and 3863: each world entity has an NPC list of its own).
+        const boats = new Set(WorldEntitySync.boatsInView(player));
+        const inView = (npc: NPC): boolean => {
+            const boat = BoatManager.getBoatAboard(npc);
+            return boat ? boats.has(boat) : CrossFloor.visible(origin, npc.getLocation(), viewDistance);
+        };
         const localIndexes = new Set<number>();
         for (let index = 0; index < localNpcs.length;) {
             const npc = localNpcs[index];
@@ -994,7 +1003,7 @@ export class World {
                 World.getNpcs().get(npc.getIndex()) === npc &&
                 npc.isRegistered() &&
                 npc.isVisible() &&
-                CrossFloor.visible(origin, BoatManager.rootLocation(npc), viewDistance) &&
+                inView(npc) &&
                 (!npc.isNeedsPlacement() || World.staysInViewWhenPlaced(npc)) &&
                 BoatManager.syncArea(npc) === privateArea &&
                 BoatManager.canSeeAboard(player, npc) &&
@@ -1017,7 +1026,7 @@ export class World {
             (!currentPet.isNeedsPlacement() || World.staysInViewWhenPlaced(currentPet)) &&
             BoatManager.syncArea(currentPet) === privateArea &&
             BoatManager.canSeeAboard(player, currentPet) &&
-            CrossFloor.visible(origin, BoatManager.rootLocation(currentPet), viewDistance)) {
+            inView(currentPet)) {
             if (localNpcs.length === World.MAX_LOCAL_NPCS) {
                 localIndexes.delete(localNpcs.pop()!.getIndex());
             }
@@ -1025,7 +1034,8 @@ export class World {
             localIndexes.add(currentPet.getIndex());
         }
 
-        for (const npc of nearbyNpcs) {
+        const aboard = Array.from(boats, (boat) => BoatManager.getDeck(boat)?.getNpcs() ?? []);
+        for (const npc of nearbyNpcs.concat(...aboard)) {
             if (localNpcs.length >= World.MAX_LOCAL_NPCS) break;
             if (npc == null || localIndexes.has(npc.getIndex()) || !npc.isVisible()) continue;
             if (!npc.isRegistered() || World.getNpcs().get(npc.getIndex()) !== npc) continue;
@@ -1033,7 +1043,7 @@ export class World {
             if (BoatManager.syncArea(npc) !== privateArea) continue;
             if (!BoatManager.canSeeAboard(player, npc)) continue;
             if (!(npc.canBeObservedBy?.(player) ?? (!npc.isOwnerOnly?.() || npc.getOwner?.() === player))) continue;
-            if (!CrossFloor.visible(origin, BoatManager.rootLocation(npc), viewDistance)) continue;
+            if (!inView(npc)) continue;
             localNpcs.push(npc);
             localIndexes.add(npc.getIndex());
         }
@@ -1120,6 +1130,10 @@ export class World {
         if (!player || player.isPlayerBot?.() !== true || player.getSession().hasNetworkClient()) {
             return true;
         }
+
+        // Its plan asks for every turn (`fullSpeed`), idle and with nobody near too.
+        if (player.botRule?.("fullSpeed")) return true;
+        if (player.getArea?.()?.runsEveryTurnForBots?.() === true) return true;
 
         if (player.getForceMovement?.() != null) {
             return true;
@@ -1329,7 +1343,9 @@ export class World {
 
     private static deregister(player: Player): void {
         // A socket closing after its player already left queues them again.
-        if (player.isPlayerBot?.() !== true && player.isRegistered()) {
+        if (player.isRegistered()) {
+            // "player:leaving-world" { player }: first of all, while the instance they leave, if any, still stands.
+            PluginManager.emitCustomEvent("player:leaving-world", { player });
             player.leaveAreaBehind?.();
             PluginManager.emitPlayerDisconnect({
                 player,

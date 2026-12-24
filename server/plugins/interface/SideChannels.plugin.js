@@ -15,7 +15,15 @@
  * tab's selected value is the player's `ironman` varbit (4, 5 or 6), as the cache's
  * side_channels_large_init and side_channels_optab set it. "side-channels:refresh" { player }
  * mounts the frame and tab again after a change.
+ *
+ * The clock under the tabs (side_channels:clock, and side_channels_large's) reads the minute of the UTC day
+ * from a varbit. Live sends it at login and every 25 ticks after (rsprox 100, 1043 and 1098, among others);
+ * in between the cache's clock_fake_update adds a minute itself.
+ *
+ * The tab stone's right-click options open a tab too, and show the social tab (rsprox 241/911413 ticks 168, 173, 177 and 181).
  */
+
+const SideTabOptions = require("./SideTabOptions");
 
 const GROUP = 707;
 const CONTENT_UID = (GROUP << 16) | 7;
@@ -34,6 +42,9 @@ const LARGE_GIM_BUTTON = 2;
 /** toplevel_osrs_stretch:side7, where the gameframe mounts the social tab (the client maps it per layout). */
 const SIDE_SLOT_UID = (161 << 16) | 83;
 const SOCIAL_SIDE_BUTTON = 7;
+/** The stone's option 2 is the Group Ironman tab, and 3 to 6 the four others in tab order. */
+const GIM_OPTION = 2;
+const FIRST_TAB_OPTION = 3;
 const CHAT_CHANNEL_GROUP = 7;
 /** Button component -> tab index and interface, by the rev 241 cache's 707:2-5. */
 const TABS = [
@@ -55,8 +66,13 @@ const ONE_WORLD_SENDER = "grouping-tab";
 // Live runs it as the social tab mounts (rev 230, 242): varc 103 (PLAYERMEMBER) for the tab's scripts.
 const PLAYER_MEMBER_SCRIPT = 828;
 
+const CLOCK_VARBIT = 8354; // minute of the UTC day
+const CLOCK_TICKS = 25;
+
 let core;
 
+/** Ticks since the clock was last sent, per player. */
+const clockTicks = new WeakMap();
 /** What stands in for the chat-channel tab, such as the raid party: { group, onMount }. */
 const replacements = new WeakMap();
 /** What stands in for Your Clan, such as the clan creation panel: { group, onMount }. */
@@ -121,6 +137,15 @@ function selectTab(event) {
   event.player.setAttribute(TAB_ATTRIBUTE, tab);
   mountSelected(event.player);
   event.handled = true;
+}
+
+function stoneOption({ player, opId }) {
+  const tab = opId === GIM_OPTION && gimTab(player) ? GIM_TAB : TABS[opId - FIRST_TAB_OPTION] ? opId - FIRST_TAB_OPTION : -1;
+  if (tab < 0) return false;
+  player.setAttribute(TAB_ATTRIBUTE, tab);
+  SideTabOptions.bringForward(player, SOCIAL_SIDE_BUTTON);
+  mountSelected(player);
+  return true;
 }
 
 /** The login and every later mount of 707 start on the chat-channel (a Group Ironman's frame is 727). */
@@ -189,15 +214,30 @@ function sendOneWorld({ player }) {
   sender.sendClientScript(PLAYER_MEMBER_SCRIPT, core.WorldDefinition.isMembersWorld() ? 1 : 0);
 }
 
+function sendClock({ player }) {
+  const now = new Date();
+  clockTicks.set(player, 0);
+  player.getPacketSender().sendVarbit(CLOCK_VARBIT, now.getUTCHours() * 60 + now.getUTCMinutes());
+}
+
+function tickClock({ player }) {
+  const ticks = (clockTicks.get(player) ?? 0) + 1;
+  if (ticks >= CLOCK_TICKS) sendClock({ player });
+  else clockTicks.set(player, ticks);
+}
+
 module.exports = {
   name: "SideChannels",
-  description: "Tab bar of the social tab, switching between chat channel, Your Clan, grouping and (for Group Ironmen) the Group Ironman tab, and remembering the chosen tab between logins.",
+  description: "Tab bar of the social tab, switching between chat channel, Your Clan, grouping and (for Group Ironmen) the Group Ironman tab, remembering the chosen tab between logins, and the UTC clock under it.",
   register(api) {
     core = api.core;
     attachApi(api);
     api.persistAttribute(TAB_ATTRIBUTE, CHAT_CHANNEL_TAB);
     api.onPlayerLogin(sendOneWorld);
+    api.onPlayerLogin(sendClock);
+    api.onPlayerProcess(tickClock);
     api.onInterfaceActionClick(selectTab);
+    api.onInterfaceActionButton(SideTabOptions.stones(SOCIAL_SIDE_BUTTON), stoneOption);
     api.onCustomEvent("player:bootstrap-complete", restoreSelectedTab);
     api.onCustomEvent("gameframe:ready", restoreSelectedTab);
     api.onCustomEvent("gameframe:tab-mounted", restoreSelectedTabOnMount);

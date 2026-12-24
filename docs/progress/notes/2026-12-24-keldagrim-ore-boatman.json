@@ -1,0 +1,9 @@
+{
+  "item": "Quests/Between a Rock...",
+  "note": "2026-12-24, branch feat/arzinian-ore-boatman: the Dwarven Boatman by Dondakan takes gold ore to the bank for 20% plus one, or 10% plus one with the Ring of Charos(a), with the Wiki's transcript. No recording was found of it; docs/keldagrim.md lists what is ours. Verified by server/tests/keldagrim-ore-boatman.test.cjs. Existing task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/areas/keldagrim/OreBoatman.Keldagrim.js",
+    "server/plugins/areas/Keldagrim.plugin.js",
+    "server/tests/keldagrim-ore-boatman.test.cjs"
+  ]
+}

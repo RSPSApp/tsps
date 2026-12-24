@@ -45,13 +45,16 @@ function passBarrier(event) {
   return true;
 }
 
-/** Puzzle-room exits into the boss, and Wardens P1 into P3. The Nexus handles its own. */
+/**
+ * Puzzle-room exits into the boss. The Nexus handles its own, and the Wardens' first room has none: the fight itself
+ * moves the party on (toFinalPhase). A second click on the Nexus door during its fade arrives here as that room's.
+ */
 function useEntry(event) {
   const room = raidRoom(event.player);
   if (!room) return followParty(event.player);
   if (room.key === "MAIN_HALL") return false;
   if (!room.def.next) return false;
-  if (room.def.bounds && !room.isCompleted() && room.key !== "WARDENS_P1") {
+  if (room.def.bounds && !room.isCompleted()) {
     Shared.statement(event.player, "You can't proceed until the challenge is complete.");
     return true;
   }
@@ -147,6 +150,8 @@ function loggedIn(event) {
   const away = Shared.api().displacedAttribute(player, Raid.ATTR_LOGOUT);
   if (raid && !away && raid.rejoin(player)) return;
   raid?.forget(player.getUsername());
+  // Not back in the raid, so as for a wipe below.
+  if (away?.death && away.attempts) Raid.diedAway(player, away);
   if (noted) {
     player.setAttribute(Raid.ATTR_LOGOUT, null);
     Raid.removeRaidItems(player);
@@ -155,9 +160,17 @@ function loggedIn(event) {
     player.getPacketSender().closeSubInterface(Shared.OVERLAY_ATMOSPHERE_UID);
     player.getPacketSender().sendVarbit(Shared.VARBIT.PARTY_STATUS, 0);
     player.moveTo(Shared.loc(Shared.LOBBY_RETURN));
+    // A wipe is a death; an eject (no death invocation, no encounter, an escape crystal) is safe.
+    if (noted.death && noted.attempts) Raid.diedAway(player, noted);
     return;
   }
   recoverMissingRaid(event);
+}
+
+/** "player:bootstrap-complete" and "gameframe:ready" (Play on the welcome screen): a login's game window is up. */
+function showRaidAfterLogin({ player }) {
+  const raid = Raid.raidOf(player);
+  if (raid && player.getArea?.() === raid.area) raid.showAfterLogin(player);
 }
 
 function useTeleportCrystal(event) {
@@ -194,8 +207,17 @@ function markTombsDeath({ player }) {
   if (Shared.inTombs(player.getLocation())) Raid.tombsDeaths.add(player);
 }
 
+function isTombsDeath(player) {
+  return Shared.inTombs(player.getLocation()) || Raid.tombsDeaths.has(player);
+}
+
 function keepItemsOnDeath(event) {
-  if (Shared.inTombs(event.player.getLocation()) || Raid.tombsDeaths.has(event.player)) event.shouldDrop = false;
+  if (isTombsDeath(event.player)) event.shouldDrop = false;
+}
+
+/** Wiki (Tombs of Amascut, Death mechanics): "always a dangerous death" for Hardcore Ironmen, whatever the invocations. */
+function dangerousInTombs(death) {
+  if (isTombsDeath(death.player)) death.dangerous = true;
 }
 
 function respawnInRaid(event) {
@@ -301,23 +323,27 @@ function blockGhostAttacks(event) {
   if (event.target?.isPlayer?.() && isGhost(event.target)) event.allow = false;
 }
 
-/** Damage taken (for the scoreboard) and Deadly Prayers draining a fifth of each hit. */
-function afterPlayerHit(event) {
-  const { attacker, target, hit } = event;
+/**
+ * "combat:damage-applied": damage taken (for the scoreboard), and Deadly Prayers draining a fifth of each of the raid's hits.
+ *
+ * Live's two counters go up by the hitpoints lost, whatever took them: 868 of 1,037 rises in 227/01753, 01757, 01844 and
+ * 00554 match to the point, and the rest share their tick with food, a bite or regeneration. The drain is a fifth of the
+ * splat, rounded down, also from what has no attacker: 47 costs 9 (01753 tick 6823), 25 costs 5 (6512), 50 costs 10 (2131).
+ * Poison counts but drains nothing (its 6s every 30 ticks, 01753 ticks 4512 to 4632).
+ */
+function damageTaken({ target, hit }) {
   const player = target?.isPlayer?.() ? target : null;
   if (!player) return;
   const raid = Raid.raidOf(player);
   if (!raid?.roomFor(player)) return;
-  const damage = hit.getTotalDamage?.() ?? 0;
+  const damage = hit.getHealthLost();
   const member = raid.member(player);
   member.damageTaken += damage;
   member.roomDamageTaken += damage;
-  if (damage > 0) {
-    const sender = player.getPacketSender();
-    sender.sendVarbit(Shared.VARBIT.DAMAGE_TAKEN, Math.min(MAX_DAMAGE_VARBIT, member.damageTaken));
-    sender.sendVarbit(Shared.VARBIT.DAMAGE_TAKEN_CURRENT, Math.min(MAX_DAMAGE_VARBIT, member.roomDamageTaken));
-  }
-  if (damage > 0 && attacker && attacker !== player && raid.settings.isActive("DEADLY_PRAYERS")) {
+  const sender = player.getPacketSender();
+  sender.sendVarbit(Shared.VARBIT.DAMAGE_TAKEN, Math.min(MAX_DAMAGE_VARBIT, member.damageTaken));
+  sender.sendVarbit(Shared.VARBIT.DAMAGE_TAKEN_CURRENT, Math.min(MAX_DAMAGE_VARBIT, member.roomDamageTaken));
+  if ((hit.__toaRoom || hit.getSource?.()?.isNpc?.()) && raid.settings.isActive("DEADLY_PRAYERS")) {
     const { Skill } = Shared.core();
     player.getSkillManager().decreaseCurrentLevel(Skill.PRAYER, Math.floor(damage / 5), 0);
   }
@@ -429,6 +455,8 @@ module.exports = function registerTombsRaid(api) {
   Shared.bind(api);
   api.persistAttribute(Raid.ATTR_LOGOUT, undefined, { boundToPlace: true });
   api.onPlayerLogin(loggedIn);
+  api.onCustomEvent("player:bootstrap-complete", showRaidAfterLogin);
+  api.onCustomEvent("gameframe:ready", showRaidAfterLogin);
   api.onCustomEvent("combat-special:cost", specialCost);
   api.onCustomEvent("collection-log:category-count", collectionLogCount);
   api.onCustomEvent("npc-drops:roll", Raid.suppressBossTableDrops);
@@ -439,6 +467,7 @@ module.exports = function registerTombsRaid(api) {
   Shared.onObject(api, "Teleport crystal", useTeleportCrystal);
   api.onNpcInteraction("Osmumten", { "Talk-to": talkToOsmumten, Proceed: talkToOsmumten });
   api.onShouldDropItemsOnDeath(keepItemsOnDeath);
+  api.onCustomEvent("player:death-dangerous", dangerousInTombs);
   api.onPlayerDeath(respawnInRaid);
   api.onCustomEvent("player:dying", markTombsDeath);
   // Every death is heard here once it is over, whichever hook took its respawn: the mark goes with it.
@@ -447,7 +476,7 @@ module.exports = function registerTombsRaid(api) {
   // A mark outlives no session: a logout waits for the death it belongs to.
   api.onPlayerLogout(({ player }) => Raid.tombsDeaths.delete(player));
   api.onPlayerDealtDamage(trackDamage);
-  api.onCombatHitResolved(afterPlayerHit);
+  api.onCustomEvent("combat:damage-applied", damageTaken);
   Raid.onRaidArea("canAttack", blockScriptedNpcs);
   Raid.onRaidArea("canAttack", blockGhostAttacks);
   api.onSpellCast(standardUtilitySpells);

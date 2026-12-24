@@ -149,6 +149,12 @@ function keepNothingOnDeath(event) {
   if (runIn(event.player)) event.shouldDrop = false;
 }
 
+/** Wiki (The Gauntlet): "a dangerous minigame, so hardcore ironmen will lose their hardcore status". */
+function dangerousInRun(death) {
+  const run = runIn(death.player);
+  if (run && run.stage !== "ended") death.dangerous = true;
+}
+
 /**
  * Wiki (The Gauntlet): "a dangerous minigame, so [...] ultimate ironmen will lose items in instanced banks should they
  * die", its link to Item Retrieval Service, whose rule has every account lose them. Leaving or logging out isn't a death.
@@ -265,6 +271,7 @@ module.exports = function registerGauntletRun(api) {
   api.onItemAction("Teleport crystal", { Activate: useTeleportCrystal });
   api.onItemAction("Corrupted teleport crystal", { Activate: useTeleportCrystal });
   api.onShouldDropItemsOnDeath(keepNothingOnDeath);
+  api.onCustomEvent("player:death-dangerous", dangerousInRun);
   api.onPlayerDeath(dieInRun);
   api.onCanTeleport(blockTeleports);
   api.onCustomEvent("npc-drops:roll", gauntletDrops);

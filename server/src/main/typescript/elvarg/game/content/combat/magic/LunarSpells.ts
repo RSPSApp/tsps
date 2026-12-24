@@ -222,9 +222,15 @@ const teleport = (name: string, experience: number, x: number, y: number, z = 0)
     new LunarTeleport(name, { experience, destination: new Location(x, y, z) });
 const spell = (name: string, experience: number, cast?: CastVisuals) => new LunarSpell(name, { experience, cast });
 
+/** The place a Tele Group spell's window names: the spell's own words. The Ice Plateau's says where it is (ours). */
+const groupTeleportPlace = (name: string) => name === "tele group ice plateau" ? "Ice Plateau (deep Wilderness)"
+    : name.replace("tele group ", "").replace(/\b\w/g, (letter) => letter.toUpperCase());
+
 /** Lunar spells that can be fulfilled by the current server primitives. */
 export class LunarSpells {
     public static readonly CASTS = CASTS;
+    /** What the item spells work on, and the spells Dream Mentor teaches: read by the skill catalogue (scripts/player-sdk-spells.cjs). */
+    public static readonly MATERIALS = { PIES, WATER_CONTAINERS, UNSTRUNG, PLANKS, HUNTER_KIT, DREAM_MENTOR_SPELLS };
     /** Spells cast straight from the spellbook (op 1, Cast). */
     private static readonly SELF = new Map<string, LunarSpell>([
         ["vengeance", spell("vengeance", 112)],
@@ -322,6 +328,12 @@ export class LunarSpells {
         return false;
     }
 
+    /**
+     * The caster goes at once. Everyone within a tile who accepts aid is asked in a window whether they wish to be
+     * teleported, and goes on their own Accept (Wiki, Tele Group Moonclan and the other Tele Group pages):
+     * "teleport:offer" { caster, target, place, accept }, which the Teleother plugin shows. One with nobody to
+     * answer a window ("player:can-answer") isn't asked.
+     */
     private static castGroupTeleport(player: Player, spell: LunarTeleport): boolean {
         if (this.singleWayByRule(player)) return true;
         if (!TeleportHandler.checkReqs(player, spell.teleport.destination) || !spell.castable(player)) return true;
@@ -329,11 +341,20 @@ export class LunarSpells {
             TeleportHandler.teleport(player, spell.teleport.destination, TeleportType.LUNAR, false,
                 () => PluginManager.emitCustomEvent("spell:teleport-arrival", { player, name: spell.name }));
             this.forNearbyPlayers(player, 1, target => {
-                // A passenger is asked too (the boat-at-sea warning) before they go.
-                if (!this.singleWayByRule(target) && TeleportHandler.checkReqs(target, spell.teleport.destination)) {
-                    TeleportHandler.confirm(target, spell.teleport.destination,
-                        () => TeleportHandler.teleport(target, spell.teleport.destination, TeleportType.LUNAR, false));
-                }
+                const query = { player: target, canAnswer: true };
+                PluginManager.emitCustomEvent("player:can-answer", query);
+                if (!query.canAnswer || target.busy() || this.singleWayByRule(target)) return;
+                PluginManager.emitCustomEvent("teleport:offer", {
+                    caster: player,
+                    target,
+                    place: groupTeleportPlace(spell.name),
+                    accept: () => {
+                        if (this.singleWayByRule(target) || !TeleportHandler.checkReqs(target, spell.teleport.destination)) return;
+                        // The boat-at-sea warning comes after their yes.
+                        TeleportHandler.confirm(target, spell.teleport.destination,
+                            () => TeleportHandler.teleport(target, spell.teleport.destination, TeleportType.LUNAR, false));
+                    },
+                });
             });
         }));
         return true;

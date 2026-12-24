@@ -75,6 +75,7 @@ module.exports = function registerBetweenARockQuest(api) {
   const Scenes = require("../betweenarock/Scenes.BetweenARock");
   const Schematics = require("../betweenarock/Schematics.BetweenARock");
   const Mine = require("../betweenarock/Mine.BetweenARock");
+  const { talkMaySetOff } = require("../../world/LastClick");
 
   const PAGE = "Between a Rock...";
   const START_HOOK = "quest:between-a-rock:start";
@@ -432,6 +433,21 @@ module.exports = function registerBetweenARockQuest(api) {
     return "an-unbreakable-rock-or-stone-engineer-i-need-your-attention";
   }
 
+  /** Inventory or bank. */
+  const owns = (player, itemId) => api.core.Bank.owns(player, itemId);
+
+  /** Wiki, Dwarven lore (oldid=15282362): dropped during the quest, it can be had again from Rolad. */
+  function replaceLostBook(player) {
+    if (owns(player, DWARVEN_LORE_ITEM)) return false;
+    if (!hasSpace(player)) {
+      player.getInventory().full();
+      return false;
+    }
+    addItem(player, DWARVEN_LORE_ITEM);
+    return true;
+  }
+  const LOST_BOOK_VARIANT = "finding-the-schematics-talking-to-rolad-while-having-lost-the-dwarven-lore-book";
+
   function selectRoladVariant(player) {
     // After the quest they say their own things (the Dwarven Engineer, tick 6113).
     if (quest.isComplete(player)) return null;
@@ -440,20 +456,21 @@ module.exports = function registerBetweenARockQuest(api) {
     if (stage === STAGE_PAGES) return "an-unbreakable-rock-or-stone-talking-to-rolad-again";
     if (stage >= STAGE_ASSEMBLE) {
       if (
-        hasItem(player, BASE_SCHEMATICS_ITEM) ||
-        hasItem(player, SCHEMATIC_ASSEMBLED_ITEM) ||
+        owns(player, [BASE_SCHEMATICS_ITEM, SCHEMATIC_ASSEMBLED_ITEM]) ||
         player.getAttribute(SOLVED_ATTRIBUTE) === true
       ) {
         return "finding-the-schematics-talking-to-rolad-after-finding-the-schematic";
       }
-      if (!hasItem(player, DWARVEN_LORE_ITEM)) {
-        addItem(player, DWARVEN_LORE_ITEM);
-        return "finding-the-schematics-talking-to-rolad-while-having-lost-the-dwarven-lore-book";
-      }
+      if (replaceLostBook(player)) return LOST_BOOK_VARIANT;
       return "finding-the-schematics-back-to-rolad";
     }
-    if (stage >= STAGE_DONDAKAN_BOOK) return "an-unbreakable-rock-or-stone-talking-to-rolad-after-reading-the-book";
-    if (stage >= STAGE_BOOK) return "an-unbreakable-rock-or-stone-talking-to-rolad-before-reading-the-book";
+    if (stage >= STAGE_BOOK) {
+      // The transcript has his lost-book talk from stage 80 on; the Wiki's "during the quest" covers these stages too.
+      if (replaceLostBook(player)) return LOST_BOOK_VARIANT;
+      return stage >= STAGE_DONDAKAN_BOOK
+        ? "an-unbreakable-rock-or-stone-talking-to-rolad-after-reading-the-book"
+        : "an-unbreakable-rock-or-stone-talking-to-rolad-before-reading-the-book";
+    }
     return null;
   }
 
@@ -667,7 +684,9 @@ module.exports = function registerBetweenARockQuest(api) {
           const slot = player.getInventory().getSlotForItemId(PAGES_ITEM);
           player.getInventory().deleteNumber(PAGES_ITEM, 1);
           for (const itemId of PAGE_ITEM_IDS) player.getInventory().deleteNumber(itemId, 1);
-          if (!hasItem(player, DWARVEN_LORE_ITEM)) putInSlot(player, slot, DWARVEN_LORE_ITEM);
+          if (!owns(player, DWARVEN_LORE_ITEM)) putInSlot(player, slot, DWARVEN_LORE_ITEM);
+          // A direct slot write is not announced as acquired, so tell the house bookcase.
+          api.emitCustomEvent("bookcase:book-found", { player, itemId: DWARVEN_LORE_ITEM, amount: 1 });
           if (stageOf(player) === STAGE_PAGES) quest.setStage(player, STAGE_BOOK);
         }
         return;
@@ -737,7 +756,7 @@ module.exports = function registerBetweenARockQuest(api) {
         return;
       // Post-quest: the cannon fires the player straight back in.
       case "BETNCt":
-        if (!quest.isComplete(player) || !wearingHelmet(player)) return;
+        if (!quest.isComplete(player) || !wearingHelmet(player) || !talkMaySetOff(event)) return;
         event.handled = true;
         event.end = true;
         Scenes.launch(player, null);
@@ -927,7 +946,8 @@ module.exports = function registerBetweenARockQuest(api) {
     if (itemId === GOLD_BAR_ITEM && name === "Anvil") {
       if (!canAskHelmet(player)) return;
       event.handled = true;
-      askGoldHelmet(player);
+      // Another quest may want the bar on the anvil too (Legends' Quest's golden bowl).
+      askGoldHelmet(player, () => api.emitCustomEvent("smithing:gold-bar-on-anvil", { ...event, handled: false }));
     }
   }
 
@@ -997,23 +1017,27 @@ module.exports = function registerBetweenARockQuest(api) {
 
   /**
    * Smith on an anvil with gold bars (tick 5114): the golden helmet's question, only while the quest still
-   * needs the helmet. Ours: after the quest a Smith click with gold bars (jewellery, say) goes straight to the
-   * smithing interface; the helmet is still made there by using a gold bar on the anvil (handleItemOnObject),
+   * needs the helmet. Ours: after the quest a Smith click with gold bars (jewellery, say) leaves the
+   * other offers in place. The helmet can still be made by using a gold bar on the anvil (handleItemOnObject),
    * the Wiki's "smith it on any anvil".
    */
   function smithAtAnvil(request) {
     const { player } = request;
-    if (stageOf(player) >= STAGE_COMPLETE) return;
+    if (request.handled || request.helmetDeclined || stageOf(player) >= STAGE_COMPLETE) return;
     if (!hasItem(player, GOLD_BAR_ITEM) || !canAskHelmet(player)) return;
     request.handled = true;
-    askGoldHelmet(player, request.proceed);
+    askGoldHelmet(player, () => {
+      const again = { ...request, handled: false, helmetDeclined: true };
+      api.emitCustomEvent("smithing:anvil-smith", again);
+      if (!again.handled) request.proceed?.();
+    });
   }
 
   /**
    * Ours: the capture never answers "No." (its prompts at ticks 2344 and 2350 were left by walking
    * off and by talking to Wemund), so
-   * "No." on Smith goes on to the anvil's usual Smith click (the smithing interface) instead of
-   * ending it; a gold bar used on the anvil has nothing else to do there, so its "No." just closes.
+   * "No." on Smith tries the other offers before ordinary smithing instead of
+   * ending it; for a gold bar used on the anvil it is offered to Legends' Quest's bowl, or just closes.
    */
   function askGoldHelmet(player, otherwise = () => {}) {
     api.sendMultiChatboxPrompt(player, HELMET_PROMPT, "Yes.", () => smithGoldHelmet(player), "No.", () => otherwise());
@@ -1312,6 +1336,9 @@ module.exports = function registerBetweenARockQuest(api) {
 
   function createArzinianMineArea() {
     class DondakanMineArea extends Area {
+      /** The helmet's time runs down every tick. */
+      runsEveryTurnForBots() { return true; }
+
       process(mobile) {
         if (!mobile?.isPlayer?.()) return;
         const player = mobile.getAsPlayer();

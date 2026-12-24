@@ -48,15 +48,18 @@ export function registerHubRelease(release: Awaited<ReturnType<typeof fetchHubRe
 
 // Load saved implementations in parallel, then construct them in catalogue order.
 // Renderer and input hooks need to be available during client construction.
-export async function prepareHubPlugins(): Promise<void> {
+export async function prepareHubPlugins(key?: JsonWebKey): Promise<void> {
+    let release: Awaited<ReturnType<typeof fetchHubRelease>>;
     try {
-        registerHubRelease(await fetchHubRelease());
+        release = await fetchHubRelease(key);
+        registerHubRelease(release);
     } catch (error) {
         console.warn("Plugin hub unavailable", error);
         return;
     }
     const storage = defaultConfigStorage();
     const prefix = storedProfilePrefix(storage);
+    let complete = true;
     await Promise.all(HUB_PLUGINS.map(async listing => {
         try {
             const key = listing.descriptor.configKey!;
@@ -66,6 +69,8 @@ export async function prepareHubPlugins(): Promise<void> {
             listing.config = listing.implementation.config;
         } catch {
             // The manager retries on startup and exposes failures in Configuration.
+            complete = false;
         }
     }));
+    void release.keep(complete);
 }

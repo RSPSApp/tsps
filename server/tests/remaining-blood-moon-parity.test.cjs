@@ -62,7 +62,7 @@ function harness({ realObjects = false } = {}) {
     spawnNpc(definition) {
       if (failSpawnId === definition.id && failSpawnCount > 0) { failSpawnCount--; return null; }
       const npc = { ...definition, getId: () => definition.id, getIndex: () => nextIndex++, isNpc: () => true, isRegistered: () => !removed.includes(npc),
-        getCurrentDefinition: () => core.NpcDefinition.forId(definition.id), isVisible: () => true,
+        getCurrentDefinition: () => core.NpcDefinition.forId(definition.id), isVisible: () => true, moveTo: noop,
         isOwnerOnly: () => definition.ownerOnly === true, getPrivateArea: () => npc.area ?? null,
         isPlayer: () => false, getAsNpc() { return npc; }, getLocation: () => new core.Location(definition.x, definition.y, definition.z),
         getHitpoints: () => npc.hp ?? 1, setHitpoints(value) { npc.hp = value; }, getArea: () => npc.area ?? null, setArea(value) { npc.area = value; }, getOwner: () => definition.owner,
@@ -103,6 +103,7 @@ function player(name = 'Parity') {
     sendCameraLookAt(...args) { packets.cameras.push(['look', ...args]); return packet; },
     sendCameraReset() { packets.cameras.push(['reset']); return packet; },
     sendConfig(id, value) { configs.set(id, value); return packet; },
+    getVarp(id) { return configs.get(id) ?? -1; },
     sendInterfaceRemoval() { p.manager.reset(); return packet; },
   }, { get: (t, key) => t[key] ?? (() => packet) });
   const p = {
@@ -122,7 +123,7 @@ function player(name = 'Parity') {
     setPositionToFace: noop, forceChat: noop, performAnimation: noop, setUntargetable: noop, getCombat: () => ({ reset: noop, getHitQueue: () => ({ addPendingDamage: noop }) }),
   };
   p.manager = new DialogueManager(p);
-  return p;
+  return require('./side-tabs-stand-in.cjs')(p);
 }
 
 function continueUntil(p, predicate, limit = 200) {
@@ -345,8 +346,8 @@ test('post-quest Castle Drakan medallion destination is unlocked and reaches Efa
   const destinations = [];
   h.emit('drakan-medallion:destinations', { player: p, destinations });
   const castle = destinations.find(entry => entry.label === 'Castle Drakan.');
-  assert.deepEqual(castle?.tile, { x: 3167, y: 7707, z: 0 },
-    'the completed quest keeps the canonical medallion destination');
+  assert.deepEqual(castle?.tile, { x: 3166, y: 7711, z: 0 },
+    'the completed quest keeps the recorded medallion landing (rsprox 4288)');
 });
 
 test('earned 158/160 castle handoffs survive logout/login without moving or regressing native', () => {
@@ -411,9 +412,10 @@ test('interrupted 152-156 gathering saves retry at Burgh instead of faking a cas
   p.moveTo(new core.Location(2845, 7388, 0));
   p.varbits.clear();
   runtime.sendQuestVarps({ player: p });
-  assert.equal(p.varbits.get(15464), 150, 'QuestRuntime publishes 150 for an unfinished gathering');
+  assert.equal(p.varbits.get(15464), 156, 'QuestRuntime publishes the step reached: Veliaf only shows at 150-156');
   h.emit('player:login', { player: p });
-  assert.equal(p.varbits.get(15464), 150, 'the login hooks do not fake 156');
+  assert.equal(p.varbits.get(15464), 156, 'the login hooks do not move it');
+  assert.ok(h.npcs.some(npc => npc.id === 15873 && !h.removed.includes(npc)), 'Veliaf is there to lead back');
   assert.deepEqual([p.getLocation().getX(), p.getLocation().getY()], [3490, 9631],
     'the canonical Burgh retry landing');
   assert.equal(h.npcs.some(npc => npc.id === 15852 && !h.removed.includes(npc)), false,
@@ -436,21 +438,24 @@ test('Slepe/Paterdomus chapters mirror Quest Helper native stages and defer to t
   h.quest.setStage(p, 30);
   const run = () => h.emit('player:process', { player: p });
   run(); assert.equal(p.varbits.get(15464), 16, 'Ivan outside Slepe church');
-  p.attrs.set(STORY, { royClue: true }); run(); assert.equal(p.varbits.get(15464), 18);
-  p.attrs.set(STORY, { royClue: true, manorEntered: true }); run(); assert.equal(p.varbits.get(15464), 20);
-  p.attrs.set(STORY, { manorEnemiesDefeated: true }); run(); assert.equal(p.varbits.get(15464), 22);
-  p.attrs.set(STORY, { manorComplete: true }); run(); assert.equal(p.varbits.get(15464), 24);
-  p.attrs.set(STORY, { manorComplete: true, journalGiven: true }); run(); assert.equal(p.varbits.get(15464), 26);
-  p.attrs.set(STORY, { journalGiven: true, journalRead: true }); run(); assert.equal(p.varbits.get(15464), 28);
+  p.attrs.set(STORY, { ivanMet: true }); run(); assert.equal(p.varbits.get(15464), 18, 'Ivan asked where to start');
+  p.attrs.set(STORY, { royClue: true }); run(); assert.equal(p.varbits.get(15464), 20);
+  p.attrs.set(STORY, { royClue: true, manorEntered: true }); run(); assert.equal(p.varbits.get(15464), 22);
+  p.attrs.set(STORY, { manorEnemiesDefeated: true }); run(); assert.equal(p.varbits.get(15464), 24);
+  p.attrs.set(STORY, { manorComplete: true }); run(); assert.equal(p.varbits.get(15464), 26);
+  p.attrs.set(STORY, { manorComplete: true, journalGiven: true }); run(); assert.equal(p.varbits.get(15464), 28);
+  p.attrs.set(STORY, { journalGiven: true, journalRead: true }); run(); assert.equal(p.varbits.get(15464), 30);
   p.attrs.set(STORY, { journalRead: true, upstairsTalked: true }); run(); assert.equal(p.varbits.get(15464), 30);
   p.attrs.set(STORY, { upstairsTalked: true, monksRequested: true }); run(); assert.equal(p.varbits.get(15464), 32);
   p.attrs.set(STORY, { monksRequested: true, monksBattleStarted: true }); run(); assert.equal(p.varbits.get(15464), 34);
+  // rsprox 239/04288 ticks 2158, 2438, 2467, 2470 and 2489.
   p.attrs.set(STORY, { monksCleared: true }); run(); assert.equal(p.varbits.get(15464), 36);
-  p.attrs.set(STORY, { booksPlaced: true }); run(); assert.equal(p.varbits.get(15464), 38);
-  p.attrs.set(STORY, { writingsGiven: true }); run(); assert.equal(p.varbits.get(15464), 40);
-  p.attrs.set(STORY, { writingsRead: true }); run(); assert.equal(p.varbits.get(15464), 42);
-  p.attrs.set(STORY, { tombRouteStarted: true }); run(); assert.equal(p.varbits.get(15464), 44);
-  assert.equal(h.quest.varbitValue(30, p), 44, 'relog resends the granular Slepe stage');
+  p.attrs.set(STORY, { monksCleared: true, upstairsTalked: true }); run(); assert.equal(p.varbits.get(15464), 38);
+  p.attrs.set(STORY, { booksPlaced: true }); run(); assert.equal(p.varbits.get(15464), 40);
+  p.attrs.set(STORY, { writingsGiven: true }); run(); assert.equal(p.varbits.get(15464), 42);
+  p.attrs.set(STORY, { writingsRead: true }); run(); assert.equal(p.varbits.get(15464), 44);
+  p.attrs.set(STORY, { tombRouteStarted: true }); run(); assert.equal(p.varbits.get(15464), 46);
+  assert.equal(h.quest.varbitValue(30, p), 46, 'relog resends the granular Slepe stage');
   p.attrs.set('the-blood-moon-rises:refinery-progress', { phase: 'mined' });
   p.varbits.set(15464, 54); run();
   assert.equal(p.varbits.get(15464), 54, 'refinery native stage is not overwritten by the story mirror');
@@ -767,7 +772,7 @@ test('gathering spawn failure clears the scene and the real fence route retries'
   assert.ok(p.packets.cameras.some(args => args[0] === 'reset'));
   assert.equal(p.getLocation().getX(), 3490);
   assert.equal(p.getLocation().getY(), 9631);
-  assert.ok(p.messages.some(m => m.includes('Inspect the broken fence again')));
+  assert.ok(p.messages.some(m => m.includes('Speak to the Myreque to try again')));
 
   h.failNextSpawns(core.NpcIdentifiers.LOWERNIEL_DRAKAN_18, 0);
   runFenceToGathering(h, p);
@@ -919,7 +924,7 @@ test('shipped Roy index selects the Blood Moon variant at stage 30 and reaches r
   p.manager.advance();
   assert.equal(p.attrs.get('quest.the_blood_moon_rises.slepe-story').royClue, true);
   h.emit('player:process', { player: p });
-  assert.equal(p.varbits.get(15464), 18, 'royClue mirrors native 18');
+  assert.equal(p.varbits.get(15464), 20, 'Roy\'s clue sets 20 (rsprox 239/04288)');
 });
 
 test('inactive Roy keeps the default Sins/flat page', () => {
@@ -961,6 +966,7 @@ test('Paterdomus 32 -> 34 spawns only the captured 16154/55/56 battle roster', (
   assert.equal(h.npcs.some(npc => [16154, 16155, 16156, 15863, 16271, 16272, 16273].includes(npc.id)), false,
     'no pre-battle owner actors outside the temple front-door zone');
   assert.equal(p.varbits.get(15464), 32, 'monks requested is native 32 before entry');
+  assert.equal(p.configs.get(447) >>> 16, 15854, 'Ivan follows up to the temple (rsprox 239/04288)');
 
   p.moveTo(new core.Location(3409, 3489, 0));
   h.emit('player:process', { player: p });
@@ -1378,8 +1384,8 @@ test('Vanescula cracked wall 61611 burns once and opens the Venator/third-emblem
 
   RegionManager.init();
   RegionManager.loadMapFiles(2492, 7364, true);
-  assert.equal(RegionManager.getRegionid(RegionManager.regionIdForTile(2487, 7421))?.isLoaded(), true);
-  assert.equal(RegionManager.getClipping(2487, 7421, 0, null) & RegionManager.BLOCKED_TILE, 0,
+  assert.equal(RegionManager.getRegionid(RegionManager.regionIdForTile(2483, 7412))?.isLoaded(), true);
+  assert.equal(RegionManager.getClipping(2483, 7412, 0, null) & RegionManager.BLOCKED_TILE, 0,
     'the Venator-room landing is walkable');
   assert.ok(MapObjects.get(61637, new core.Location(2486, 7421, 0), null), 'third-emblem receptacle is in cache');
 
@@ -1428,7 +1434,7 @@ test('Vanescula cracked wall 61611 burns once and opens the Venator/third-emblem
   const enter = objectEvent('Enter', 61611, 61614);
   wallHandler(enter);
   assert.equal(enter.handled, true);
-  assert.deepEqual([p.getLocation().getX(), p.getLocation().getY(), p.getLocation().getZ()], [2487, 7421, 0]);
+  assert.deepEqual([p.getLocation().getX(), p.getLocation().getY(), p.getLocation().getZ()], [2483, 7412, 0]);
   assert.equal(p.attrs.get(ROOM), 37);
   assert.equal(p.attrs.get(FLOOR), 2);
   const venator = h.npcs.find(npc => npc.id === 16213);
@@ -1876,7 +1882,7 @@ test('hall crates take one item, refuse duplicates, and only report success when
   assert.equal(p.getInventory().getAmount(I.HAMMER), 1, 'a second crate gives no duplicate hammer');
   assert.ok(p.messages.some(line => line.includes('already have a hammer')));
   take(at(3174, 7848));
-  assert.equal(p.getInventory().getAmount(I.HEALING_POTION), 1, 'the captured potion crate gives one potion');
+  assert.equal(p.getInventory().getAmount(I.HEALING_POTION), 40, 'the potion crate refills the forty the defence starts with');
 
   p.getInventory().deleteNumber(I.HAMMER, 1);
   const inv = p.getInventory();
@@ -2190,7 +2196,8 @@ test('a full inventory keeps the Sunspear and the amitire leaves to be taken, no
   const restore = fillUp(p);
   const spear = { player: p, stepId: 'YweyKw', handled: false };
   h.emit('npc-dialogue:action', spear);
-  assert.equal(spear.end, true, 'the Sunspear step stops for room rather than going on without it');
+  assert.notEqual(spear.end, true, 'the ending goes on (the Wiki: Efaritay has it for them afterwards)');
+  assert.equal(p.attrs.get('quest.the_blood_moon_rises.sunspear-owed'), true);
   restore();
   const again = { player: p, stepId: 'YweyKw', handled: false };
   h.emit('npc-dialogue:action', again);

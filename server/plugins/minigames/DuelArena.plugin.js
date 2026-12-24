@@ -22,6 +22,7 @@ const Stash = require("./duelarena/Stash.DuelArena");
 const Loadouts = require("./duelarena/Loadouts.DuelArena");
 const Battle = require("./duelarena/Battle.DuelArena");
 const UnrankedDuel = require("./duelarena/UnrankedDuel.DuelArena");
+const Entering = require("../combat/EnteringInCombat");
 
 // Cache 237: confirmation group 756 and rule config varp 286.
 const ARENA = new Boundary(3326, 3383, 3197, 3295, 0);
@@ -340,7 +341,7 @@ function resetCombat(player) {
   combat.getKiller(true);
 }
 function inCombat(player) {
-  return CombatFactory.inCombat(player) || player.getCombat().getHitQueue().hasPendingWork();
+  return CombatFactory.inCombat(player) || player.getCombat().getHitQueue().hasPendingWork() || Entering.inPlayerFight(player);
 }
 function resetState(player) {
   const state = player.getDueling();
@@ -786,8 +787,10 @@ function canEquip(event) {
         || hasRule(event.player, DuelRule.NO_SHIELD) && event.item.getDefinition().isDoubleHanded())) event.allow = false;
 }
 function canUnequip(event) {
+  // One fun weapon may take another's place (canEquip has checked it); a shield or bare hands may not.
+  const funSwap = event.replacement?.getDefinition().getEquipmentType().getSlot() === Equipment.WEAPON_SLOT;
   if (event.player.getDueling().inDuel() && event.slot === Equipment.WEAPON_SLOT
-      && (hasRule(event.player, DuelRule.LOCK_WEAPON) || hasRule(event.player, DuelRule.FUN_WEAPONS))) event.allow = false;
+      && (hasRule(event.player, DuelRule.LOCK_WEAPON) || hasRule(event.player, DuelRule.FUN_WEAPONS) && !funSwap)) event.allow = false;
 }
 function shouldDrop(event) {
   if (event.player.getDueling().inDuel() || pendingSafeDeaths.has(event.player)) event.shouldDrop = false;
@@ -800,7 +803,7 @@ function describeSafePvp(event) {
     && !attacker.getPrivateArea() && !target.getPrivateArea()
     && ARENA.inside(attacker.getLocation()) && ARENA.inside(target.getLocation())
     && attacker.getDueling().getState() === DuelState.IN_DUEL && target.getDueling().getState() === DuelState.IN_DUEL
-    && attacker.getDueling().getInteract() === target && target.getDueling().getInteract() === attacker) event.safe = true;
+    && attacker.getDueling().getInteract() === target && target.getDueling().getInteract() === attacker) Object.assign(event, { safe: true, place: "PvP Arena" });
 }
 function canAttack(event) {
   const a = event.attacker.getAsPlayer?.();

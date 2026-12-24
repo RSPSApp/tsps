@@ -1,5 +1,7 @@
 "use strict";
 
+const { landing } = require("../world/Landing");
+
 let api;
 let core;
 
@@ -57,6 +59,7 @@ const DOOR_NAMES = new Set([
 const NAMELESS_DOOR_LEAF_IDS = Object.freeze({
   IKOV_LUCIEN_DOOR_OPEN: 11403, // ikov_luciendoor_open: same-model, actionless open leaf of O.DOOR_13
 
+  ELENA_DOOR_OPEN: 2055, // closed O.DOOR_55 (2054), Elena's house in East Ardougne
   DOOR_47_OPEN: 2001, // closed O.DOOR_47 (2000); same models, cache-derived
   DOOR_48_OPEN: 2003, // closed O.DOOR_48 (2002); same models, cache-derived
   // The Forsaken Tower's entrance (33491 at 1382,3817) opens into this actionless, same-model
@@ -70,7 +73,8 @@ const NAMELESS_DOOR_LEAF_IDS = Object.freeze({
   // Clock Tower's cellar (local recording 1002024): the blue cog cell's pushed wall and the
   // white cog room's unhinged gate open into these actionless leaves (pass-through gates).
   CLOCK_TOWER_SECRET_WALL_OPEN: 1599, // inactivesecretdoor2
-  CLOCK_TOWER_RAT_GATE_OPEN: 1548, // inactiveprisondoor
+  PRISON_DOOR_OPEN: 1548, // inactiveprisondoor; Golrie's gate
+  CLOCK_TOWER_RAT_GATE_OPEN: 1548, // the same leaf
   PLAGUE_HOUSE_DOOR: 37321, // plagueelenadoorshut, a multi (varbit 9016) with no name of its own
   PLAGUE_HOUSE_DOOR_OPEN: 37322, // plagueelenadooropen
   DOV_BASE_GATE_OPEN: 50147, // dov_base_gate_open: the actionless open leaf of O.GATE_290 and O.GATE_291
@@ -164,6 +168,8 @@ function defineDoorData({ ObjectIdentifiers: O, Sound }) {
     [O.DOOR_614, darkmeyerSounds], // darkm_middle_door_closed
     [core.CacheDefinitions.getLocId("fris_palisade_door_l"), palisadeSounds],
     [core.CacheDefinitions.getLocId("fris_palisade_door_r"), palisadeSounds],
+    // Herman's house in Piscatoris (rsprox 235/03414 tick 231).
+    [O.DOOR_305, { open: new Sound(56, 1, 0, 0) }],
     // Jatizso's town wall door opens with synth 71 (rsprox 3027 ticks 3760, 4738); its close is unrecorded.
     [core.CacheDefinitions.getLocId("frisd_town_wall_door"), { open: new Sound(71, 1, 0, 0) }],
     [O.DOOR_529, arceuusSounds], // archeuus_door_double_left_turquoise
@@ -287,6 +293,9 @@ function defineDoorData({ ObjectIdentifiers: O, Sound }) {
     // Vitur clothing-shop door is a transformed 61840 parent whose visible closed/open
     // children are 61842/61843. The unnamed parent cannot be catalogued by its cache name.
     [O.DOOR_837, O.DOOR_838],
+    // Herman's house in Piscatoris: swan_building_door_open has no Close (rsprox 235/03414 tick 231:
+    // 12657 at 2351,3679 face 2 opens as 12658 at 2352,3679 face 3, sound 56).
+    [O.DOOR_305, O.DOOR_305 + 1],
     // Catacomb outer jail gate: its open cache variant has no Close action.
     [O.GATE_301, O.GATE_302],
     // The Lassar cistern gate opens into its actionless, same-model cache variant.
@@ -352,9 +361,6 @@ function defineDoorData({ ObjectIdentifiers: O, Sound }) {
   // (live's pass-through); this swing is what a door:open request gets.
   COMPOSITE_DOOR_OPENINGS = new Map([
     [O.GATE_16, [[191, 0, 0, 2], [192, 3, 0, 0]]],
-    // shortcut: the cabinet house's nameless open leaf swings east to keep its
-    // furniture-lined entrance usable; confirm the swing with a live OSRS capture.
-    [O.DOOR_55, [[2055, 0, -1, 2]]],
     // shortcut: swing west past the Rehnison entrance chair; confirm against a live OSRS capture.
     [O.DOOR_85, [[O.DOOR_86, 0, 1, 0]]],
   ]);
@@ -584,6 +590,19 @@ function defineDoorData({ ObjectIdentifiers: O, Sound }) {
       faceTowardDoorOnCross: true,
       closeTicks: 2,
       openSoundId: 62,
+    }),
+    // The Mourner HQ basement's door to the Mourner Tunnels (rsprox 243/960001, t200-210, t387-400 and t986-996).
+    // Mourning's End Part II keeps it locked until Essyllt's key is in hand (door:toggle).
+    Object.freeze({
+      closed: [[core.CacheDefinitions.getLocId("mourner_hideout_door4"), 2034, 4636, 0, 0]],
+      opened: [
+        [NAMELESS_DOOR_LEAF_IDS.INVISWALL, 2034, 4636, 0, 0],
+        [core.CacheDefinitions.getLocId("mourner_hideout_door4_open"), 2033, 4636, 0, 1],
+      ],
+      crossX: 2034,
+      walkOver: true,
+      closeTicks: 2,
+      openSoundId: 81,
     }),
     // The Temple of Marimbo Dungeon's bamboo door to the monkey skull. Not recorded: played as Marim's warehouse door
     // (rsprox 1003132 tick 2113, Village.MonkeyMadnessI.js), whose open leaf (mm_jail_door_inactive) has this door's own
@@ -988,6 +1007,17 @@ function defineDoorData({ ObjectIdentifiers: O, Sound }) {
       walkOver: true,
       closeTicks: 2,
       openSoundId: 62,
+    }),
+    // The Path of Glouphrie's strongroom gate (rsprox 1694 ticks 3051-3053 going in, 3347-3349 coming out): inviswall
+    // 38848 in the doorway and the open leaf the tile west with iron_door_open (71); the player walks over and the gate is
+    // back two ticks later. PathOfGlouphrie.Quest decides who may pass (door:toggle).
+    Object.freeze({
+      closed: [[O.GATE_283, 2782, 4255, 0, 0]],
+      opened: [[NAMELESS_DOOR_LEAF_IDS.INVISWALL, 2782, 4255, 0, 0], [O.GATE_284, 2781, 4255, 0, 1]],
+      crossX: 2782,
+      walkOver: true,
+      closeTicks: 2,
+      openSoundId: 71,
     }),
     // Death Plateau: Harold's door (233/03247.txt:4726-4744, and leaving at :5755-5783). The doorway gets inviswall
     // 38848 and the open door the tile south; the player walks over, and the door is back two ticks later. Entering,
@@ -1427,6 +1457,23 @@ function defineDoorData({ ObjectIdentifiers: O, Sound }) {
       closeTicks: 2,
       openSoundId: 62,
     }),
+    // The house north of Varrock's Zamorakian chapel (vmq1_bandit_door 50048, east edge), rsprox_transcripts
+    // 232/03218.txt ticks 1664-1668 (in) and 1765-1767 (out), 226/01629.txt ticks 69-73 and 74-76: Open plays sound 62,
+    // puts inviswall 38848 on the doorway and vmq1_bandit_door_open (50049) on the tile inside, the player steps across
+    // and the door is back two ticks later. Going in, the player waits on the doorstep for two ticks after the sound.
+    // Children of the Sun's eavesdrop runs before this (door:toggle).
+    Object.freeze({
+      closed: [[O.DOOR_695, 3259, 3400, 0, 2]],
+      opened: [
+        [NAMELESS_DOOR_LEAF_IDS.INVISWALL, 3259, 3400, 0, 2],
+        [core.CacheDefinitions.getLocId("vmq1_bandit_door_open"), 3260, 3400, 0, 3],
+      ],
+      crossX: 3260,
+      walkOver: true,
+      crossDelay: (from) => (from.getX() < 3260 ? 2 : 0),
+      closeTicks: 2,
+      openSoundId: 62,
+    }),
     // Temple of Ikov's trap-lever door (ikov_trapleverdoor 92), rsprox_transcripts/242/912156.txt ticks 1764-1768,
     // 1885-1893 and 2014-2019: Open puts inviswall 38848 on the doorway and inactiveposhdoor (1542) on the tile
     // north, sound 62, the player steps across (either way) and the door is back two ticks later. TempleOfIkov
@@ -1440,10 +1487,10 @@ function defineDoorData({ ObjectIdentifiers: O, Sound }) {
       openSoundId: 62,
     }),
     // Waterfall guide xWBSnGkQTi4 3:53.2-3:54.4: Golrie's panel opens, the player walks
-    // through, then it closes (~1.2s). Cache 1991 is Open-only model609, with no open loc.
+    // through, then it closes (~1.2s). Its open leaf is the nameless prison door (rsprox.com 885e3d5b t3311-3313).
     Object.freeze({
       closed: [[O.DOOR_46, 2515, 9575, 0, 1]],
-      opened: [[NAMELESS_DOOR_LEAF_IDS.INVISWALL, 2515, 9575, 0, 1], [O.DOOR_46, 2515, 9576, 0, 2]],
+      opened: [[NAMELESS_DOOR_LEAF_IDS.INVISWALL, 2515, 9575, 0, 1], [NAMELESS_DOOR_LEAF_IDS.PRISON_DOOR_OPEN, 2515, 9576, 0, 2]],
       crossY: 9576,
       walkOver: true,
       closeTicks: 2,
@@ -1502,37 +1549,32 @@ function defineDoorData({ ObjectIdentifiers: O, Sound }) {
       closeTicks: 2,
       openSoundId: 71,
     }),
-    // Troll arena entrance, west wall (Troll Stronghold). No capture: both leaves take the
-    // cache's one inactive leaf and swing out to the tile west, laid out like Mort Myre's.
-    Object.freeze({
-      closed: [[O.ARENA_ENTRANCE, 2897, 3618, 0, 0], [O.ARENA_ENTRANCE_2, 2897, 3619, 0, 0]],
-      opened: [
-        [NAMELESS_DOOR_LEAF_IDS.ARENA_ENTRANCE_OPEN, 2896, 3618, 0, 3],
-        [NAMELESS_DOOR_LEAF_IDS.ARENA_ENTRANCE_OPEN, 2896, 3619, 0, 1],
-      ],
-      crossX: 2897,
+    // Troll arena (Troll Stronghold), the entrance in the west wall and the exit in the north wall: only the
+    // clicked leaf opens, inviswall 38848 keeps its doorway shut to everyone else and the opener walks over it.
+    // rsprox.com ddea51bff7a64971af5b0ad9cd810bb4 t506, t647, eccb0e8991794333b2b680e655c7bfc1 t467, t640,
+    // 13e499ba511e42998cd4ae7c54da083c t7426, t7519, 6246aaf50a0b49e09046af97d38ae021 t22021, t22185.
+    // Differs still, at all eight: live's opener steps on the tick the leaf opens, ours a tick later (the gates' shared order).
+    // Inferred: the exit's east leaf (2917), which nobody uses there, mirrors its west one as the entrance's leaves do.
+    ...[
+      [O.ARENA_ENTRANCE, 2897, 3618, 0, NAMELESS_DOOR_LEAF_IDS.ARENA_ENTRANCE_OPEN, 2896, 3618, 3, { crossX: 2897 }],
+      [O.ARENA_ENTRANCE_2, 2897, 3619, 0, NAMELESS_DOOR_LEAF_IDS.ARENA_ENTRANCE_OPEN, 2896, 3619, 1, { crossX: 2897 }],
+      [O.ARENA_EXIT, 2916, 3629, 3, NAMELESS_DOOR_LEAF_IDS.ARENA_EXIT_OPEN, 2916, 3628, 0, { crossY: 3629 }],
+      [O.ARENA_EXIT_2, 2917, 3629, 3, NAMELESS_DOOR_LEAF_IDS.ARENA_EXIT_OPEN, 2917, 3628, 2, { crossY: 3629 }],
+    ].map(([closed, x, y, face, leaf, leafX, leafY, leafFace, cross]) => Object.freeze({
+      closed: [[closed, x, y, 0, face]],
+      opened: [[leaf, leafX, leafY, 0, leafFace], [NAMELESS_DOOR_LEAF_IDS.INVISWALL, x, y, 0, face]],
+      ...cross,
+      walkOver: true,
       closeTicks: 2,
-    }),
-    // Troll arena exit, north wall. No capture; Mort Myre's layout, as above. Dad's check guards the
-    // click, so blockers keep the opening shut to ordinary walking and the opener is carried (carry).
-    // The blockers are inferred: the prison door's capture shows one on its doorway, and nothing shows
-    // this gate, so one on each leaf's own edge is our reading.
-    Object.freeze({
-      closed: [[O.ARENA_EXIT, 2916, 3629, 0, 3], [O.ARENA_EXIT_2, 2917, 3629, 0, 3]],
-      opened: [
-        [NAMELESS_DOOR_LEAF_IDS.ARENA_EXIT_OPEN, 2916, 3628, 0, 0],
-        [NAMELESS_DOOR_LEAF_IDS.ARENA_EXIT_OPEN, 2917, 3628, 0, 2],
-        [NAMELESS_DOOR_LEAF_IDS.INVISWALL, 2916, 3629, 0, 3],
-        [NAMELESS_DOOR_LEAF_IDS.INVISWALL, 2917, 3629, 0, 3],
-      ],
-      crossY: 3629,
-      carry: true,
-      closeTicks: 2,
-    }),
+      openSoundId: 71,
+    })),
     // Troll Stronghold prison door (capture 740 ticks 1470-1473): an "Unlock" loc the quest opens
     // through door:open. The leaf swings to the tile west and shuts two ticks later. Live puts inviswall
     // 38848 on the doorway for those ticks, so the opening stays shut to ordinary walking and following:
-    // the key-holding opener is carried over it (carry) and anyone else is stopped by the real clipping.
+    // the key-holding opener walks over it (walkOver) and anyone else is stopped by the real clipping. An
+    // ordinary step, not a forced one: rsprox.com ddea51bff7a64971af5b0ad9cd810bb4 t972, eccb0e8991794333b2b680e655c7bfc1
+    // t1077, 13e499ba511e42998cd4ae7c54da083c t8011, 6246aaf50a0b49e09046af97d38ae021 t22744.
+    // There the step comes on the tick the leaf opens; ours comes one tick later (the shared walkOver step).
     Object.freeze({
       closed: [[O.PRISON_DOOR_9, 2848, 10107, 1, 0]],
       opened: [
@@ -1540,7 +1582,7 @@ function defineDoorData({ ObjectIdentifiers: O, Sound }) {
         [NAMELESS_DOOR_LEAF_IDS.INVISWALL, 2848, 10107, 1, 0],
       ],
       crossX: 2848,
-      carry: true,
+      walkOver: true,
       closeTicks: 2,
       openSoundId: 62,
     }),
@@ -2085,6 +2127,20 @@ function defineDoorData({ ObjectIdentifiers: O, Sound }) {
       closeTicks: 2,
       openSoundId: 81,
     }),
+    // Port Roberts' cell door, opened only by a prisoner who picks it (PortRobertsJail.Thieving.js; its "Open" outside is
+    // locked). The cache has a third form of it without an option, taken here for the leaf as it stands open. Ours, with no
+    // recording of it: the swing, two ticks open and the metal gates' sound.
+    Object.freeze({
+      closed: [[core.CacheDefinitions.getLocId("port_roberts_cell_door"), 1885, 3273, 0, 2]],
+      opened: [
+        [NAMELESS_DOOR_LEAF_IDS.INVISWALL, 1885, 3273, 0, 2],
+        [core.CacheDefinitions.getLocId("port_roberts_cell_door_inactive"), 1886, 3273, 0, 3],
+      ],
+      crossX: 1886,
+      walkOver: true,
+      closeTicks: 2,
+      openSoundId: 71,
+    }),
   ]);
   // Pass-through doors placed many times, as a family: every placement of the door works like a
   // PASS_THROUGH_GATES entry built from its own tile and face. Open puts INVISWALL on the door's
@@ -2108,6 +2164,11 @@ function defineDoorData({ ObjectIdentifiers: O, Sound }) {
     // Its upstairs door to the sickest mourner (mournerstewdoorup 2034 -> 2035 at 2547,3325,1),
     // the same capture's ticks 499 (in) and 586 (out).
     [O.DOOR_49, { open: O.DOOR_50 }],
+    // Elena's front door in East Ardougne (2592,3339): rsprox.com 3dbbd0ed20244e8bbb768da411822849 ticks 1744-1746 (in) and 1795-1797 (out).
+    [O.DOOR_55, { open: NAMELESS_DOOR_LEAF_IDS.ELENA_DOOR_OPEN }],
+    // Guidor's bedroom door in Varrock (3282,3382): the same recording's ticks 1451-1453.
+    // Biohazard decides who may pass and opens it through door:open.
+    [O.BEDROOM_DOOR, { open: O.BEDROOM_DOOR_2 }],
     // Plague City (revision 242 capture 20261110T113734-5ab63b4): the Rehnisons' door (ticks 424-426,
     // 480-482), Bravek's door (614-616, 695-697), the plague house's two doors (734-736, 838-840) and
     // Elena's cell door (752-754, 757-759, 788-790). PlagueCity.Quest decides who may pass (door:toggle).
@@ -2129,6 +2190,9 @@ function defineDoorData({ ObjectIdentifiers: O, Sound }) {
     // (door:toggle); the gates have no lock.
     [O.DOOR_699, { open: O.DOOR_698, openSoundId: 71 }],
     [O.GATE_293, { open: O.GATE_292, openSoundId: 71 }],
+    // The Poison Waste Dungeon's gate to its last chamber (pog_sewer_grate_door_instance_closed 49889 at
+    // 1506,4319,1), rsprox 1694 (rev 226): inviswall, open leaf and sound 69 together at tick 4073.
+    [O.METAL_GATE_5, { open: O.METAL_GATE_8, openSoundId: 69 }],
   ].map(([closed, family]) => [closed, Object.freeze({ openSoundId: 62, closeTicks: 2, ...family })]));
   DOUBLE_DOOR_FAMILY_IDS_BY_ID = new Map(
     DOUBLE_DOOR_ID_FAMILIES.flatMap((familyIds) =>
@@ -3246,9 +3310,9 @@ function carryAcrossGate(player, gate, y, z) {
   if (Math.abs(here.getX() - from.getX()) > 1 || Math.abs(here.getY() - from.getY()) > 1) return;
   if (!here.equals(from)) player.moveTo(from.clone());
   const span = high - low;
-  core.TaskManager.submit(new core.ForceMovementTask(player, span,
+  core.TaskManager.submit(landing(new core.ForceMovementTask(player, span,
     new core.ForceMovement(from.clone(), new core.Location(eastward ? span : -span, 0, 0), 0, 30 * span,
-      eastward ? 1 : 3, GATE_WALK_ANIMATION)));
+      eastward ? 1 : 3, GATE_WALK_ANIMATION)), player));
 }
 
 /**
@@ -3264,9 +3328,9 @@ function carryOneTile(player, gate, x, y, z) {
   const delta = (position < cross ? cross : cross - 1) - position;
   if (Math.abs(delta) !== 1) return;
   const direction = acrossX ? (delta > 0 ? 1 : 3) : (delta > 0 ? 0 : 2);
-  const task = new core.ForceMovementTask(player, 1,
+  const task = landing(new core.ForceMovementTask(player, 1,
     new core.ForceMovement(cloneLocation(here.getX(), here.getY(), z),
-      new core.Location(acrossX ? delta : 0, acrossX ? 0 : delta, 0), 0, 30, direction, GATE_WALK_ANIMATION));
+      new core.Location(acrossX ? delta : 0, acrossX ? 0 : delta, 0), 0, 30, direction, GATE_WALK_ANIMATION)), player);
   if (gate.guardCarry) {
     const start = here.clone(), area = player.getArea(), privateArea = player.getPrivateArea();
     const teleportSerial = player.getTeleportSerial();
@@ -3508,11 +3572,12 @@ function holdStandStepInput(event) {
 
 /**
  * Holds the opener still (on the diagonal's corner tile) for `ticks`, then runs `open`. With a `stand`
- * tile (standOnRow) the opener's one queued step onto it is taken first and the hold starts there; an
- * opener who is not on it when the hold ends leaves the gate shut.
+ * tile (standOnRow) the opener's one queued step onto it is taken first and the hold starts there. An
+ * opener who is not on that tile, or without one not where the hold began, when it ends (a teleport) leaves the gate shut.
  */
 function holdForPassThroughGate(player, gate, z, anchorKey, ticks, stand, open) {
   PENDING_PASS_THROUGH_GATES.add(anchorKey);
+  const heldAt = stand ?? player.getLocation().clone();
   const queue = player.getMovementQueue();
   const wasBlocked = queue.isMovementBlocked() === true;
   const stepping = stand != null && !player.getLocation().equals(stand);
@@ -3539,7 +3604,7 @@ function holdForPassThroughGate(player, gate, z, anchorKey, ticks, stand, open) 
     if (generation != null && !wasBlocked && queue.getBlockMovementGeneration() === generation) queue.setBlockMovement(false);
     // An opener who logged out (or died) while held, or never reached the stand tile, leaves it shut.
     if (player.isRegistered?.() === false || player.getHitpoints?.() === 0) return;
-    if (stand && !player.getLocation().equals(stand)) return;
+    if (!player.getLocation().equals(heldAt)) return;
     open();
   };
   core.TaskManager.submit(hold);

@@ -6,6 +6,7 @@ const Dialogue = require("./Dialogue.TreasureTrails");
 const League = require("./LeagueAreas.TreasureTrails");
 const { playDig } = require("./Dig.TreasureTrails");
 const Wizards = require("./Wizards.TreasureTrails");
+const Mage = require("./Mage.TreasureTrails");
 const Tiers = require("./Tiers.TreasureTrails");
 const { TIERS, META_PREFIX, completedAttribute, sharedCompletedCount } = Tiers;
 const SKILL_CHALLENGES = require("./data/skill-challenges.json");
@@ -25,6 +26,8 @@ const LOC_SPEAKERS = {
   cluehelper_anagram_hard_king_awowogei: { npc: "mm_awowogei_cutscene", after: { quest: "monkey_madness_ii", npc: "mm2_awowogei" } },
   cluehelper_cryptic_hard_ent: { npc: "treevillage_spirittree" },
 };
+// A master clue whose task Sherlock has not set yet (rsprox 1034 tick 1404, 1035 tick 363).
+const SHOW_SHERLOCK = "Show this to Sherlock.";
 let api;
 let core;
 const URI_TRANSFORM_HARD_CLUES = 300;
@@ -118,6 +121,29 @@ function rollable(catalogue, step) {
 /** Master's targetless skill-challenge row is the step that holds three cryptic parts. */
 function isThreePart(catalogue, step) {
   return catalogue.oneItem && step.family === "skillchallenge" && step.target === "none";
+}
+
+/**
+ * The Wiki's seven kinds of master step ("Treasure Trails/Full guide/Master"): anagram, coordinate, emote,
+ * Sherlock's skill challenge, Falo the Bard, hot/cold (which starts at Jorral) and the three-part cryptic.
+ */
+function kindOf(catalogue, step) {
+  if (step.falo) return "falo";
+  if (isThreePart(catalogue, step)) return "cryptic";
+  if (MASTER_PARTS.hotColdStarters.includes(step.key)) return "hotcold";
+  return step.family;
+}
+
+/**
+ * The next step, among those the player may be given. A `kindFirst` tier rolls the kind and then one of its
+ * steps; the others roll all their steps alike, which is ours: their live weights aren't published.
+ */
+function rollStep(tier, player, random) {
+  const catalogue = data(tier);
+  const steps = League.openSteps(player, catalogue.rollable);
+  if (!tier.kindFirst) return pick(steps, random);
+  const kind = pick([...new Set(steps.map(step => kindOf(catalogue, step)))], random);
+  return pick(steps.filter(step => kindOf(catalogue, step) === kind), random);
 }
 
 /** Every master cryptic but Falo's, Jorral's and Watson's is a part of a three-part step. */
@@ -215,7 +241,7 @@ function stateOf(player, slot, random = Math.random) {
     return { tier, item: replacement, slot, state, step };
   }
   // A clue without a trail (a drop, box or vessel) starts one on a random step of its tier.
-  const step = pick(League.openSteps(player, data(tier).rollable), random);
+  const step = rollStep(tier, player, random);
   const state = { version: 1, token: randomUUID(), revision: 0, completed: 0, length: trailLength(tier, random, player), row: step.row, ...stepState(tier, step, random, player) };
   const replacement = stepItem(tier, step, state);
   inventory.setItem(slot, replacement);
@@ -307,8 +333,20 @@ function read(event) {
   }
   const group = data(trail.tier).textInterface;
   sender.sendInterface(group);
-  sender.sendString(Array.isArray(trail.state.parts) ? partsText(trail) : clueText(trail.step), (group << 16) | 2);
+  sender.sendString(Array.isArray(trail.state.parts) ? partsText(trail) : isMasterTask(trail) ? masterTaskText(trail) :
+    clueText(trail.step), (group << 16) | 2);
   return true;
+}
+
+/** A master clue that is one of Sherlock's tasks (elite carries its task on a scroll of its own). */
+function isMasterTask(trail) {
+  return trail.step.family === "skillchallenge" && !isThreePart(data(trail.tier), trail.step);
+}
+
+/** Its task shows once Sherlock has set it, struck through once done (rsprox 1034 ticks 1404, 1422, 1806; 1035 ticks 363, 381, 486). */
+function masterTaskText({ step, state }) {
+  if (state.taskDone === true) return `<str>${step.text}</str>`;
+  return state.assigned === true ? step.text : SHOW_SHERLOCK;
 }
 
 /** A three-part step reads its three cryptics, each struck through once found (live captures). */
@@ -350,8 +388,8 @@ function dismissUri(player) {
 
 /** A step the player may no longer be given, rolled again: the same trail, its progress kept, its step's own progress reset. */
 function rerollLocked(tier, current, random, player) {
-  const { defeated, solved, image, taskDone, song, hotcold, previous, parts, found, ...carried } = current;
-  const step = pick(League.openSteps(player, data(tier).rollable), random);
+  const { defeated, solved, image, assigned, taskDone, song, hotcold, previous, parts, found, ...carried } = current;
+  const step = rollStep(tier, player, random);
   return { step, state: { ...carried, revision: current.revision + 1, row: step.row, ...stepState(tier, step, random, player) } };
 }
 
@@ -361,8 +399,8 @@ function nextItem(trail, random = Math.random, player = null) {
   if (completed >= trail.state.length) return { casket: true, item: new core.Item(data(trail.tier).casket, 1) };
   // A step's own progress (a fight, a puzzle, master's done task, Falo's song, a hot/cold target
   // and a three-part step's parts) ends with it.
-  const { defeated, solved, image, taskDone, song, hotcold, previous, parts, found, ...carried } = trail.state;
-  const step = pick(League.openSteps(player, data(trail.tier).rollable), random);
+  const { defeated, solved, image, assigned, taskDone, song, hotcold, previous, parts, found, ...carried } = trail.state;
+  const step = rollStep(trail.tier, player, random);
   return { casket: false, item: stepItem(trail.tier, step, { ...carried, completed, revision: trail.state.revision + 1, ...stepState(trail.tier, step, random, player) }) };
 }
 
@@ -760,7 +798,7 @@ function dig(event) {
   playDig(core, player);
   // Wiki coordinates guide: the dig summons the step's wizard, who must be beaten before digging again.
   if (trail.step.encounter && trail.state.defeated !== true) {
-    if (!liveEncounter(player, trail)) summon(player, trail);
+    if (!encounterOn(player, trail)) summon(player, trail);
     return;
   }
   advance(player, trail, Math.random, { clue: trail.tier.digClueMessage });
@@ -771,6 +809,16 @@ const alive = npc => (typeof npc.isRegistered !== "function" || npc.isRegistered
 function liveEncounter(player, trail) {
   const active = encounters.get(player);
   return active && active.token === trail.state.token && active.npcs.some(alive) ? active : null;
+}
+
+// Out of hitpoints but still in the world: the kill counts once its death ends (encounterDied).
+const dying = npc => (typeof npc.isRegistered !== "function" || npc.isRegistered()) && npc.getHitpoints() <= 0;
+
+/** A fight a new dig or emote leaves alone: one of it dying, or alive, and for a Brassican Mage still after the player (ours). */
+function encounterOn(player, trail) {
+  const active = encounters.get(player);
+  if (!active || active.token !== trail.state.token) return null;
+  return active.npcs.some(npc => dying(npc) || alive(npc) && (!active.mage || Mage.fights(npc, player))) ? active : null;
 }
 
 function freeTiles(player) {
@@ -790,27 +838,35 @@ function freeTile(player) {
  */
 function summon(player, trail) {
   dismissEncounter(player);
-  const spots = freeTiles(player);
+  // A Brassican Mage appears further off, without the wizards' puff and arrow, and leaves by itself (Mage.TreasureTrails.js).
+  const mage = trail.step.encounter.npcIds.every(Mage.isMage);
+  const away = mage ? Mage.spawnTile(player, api.getRegionManager()) : null;
+  const spots = away ? [away] : freeTiles(player);
   if (!spots.length) return null;
   const npcs = trail.step.encounter.npcIds.map((id, index) => {
     const spot = spots[index % spots.length];
     const npc = api.spawnNpc({ id, x: spot.getX(), y: spot.getY(), z: spot.getZ(), owner: player, ownerOnly: true, wanderRadius: 0 });
     // Wiki and recordings: each calls out its line as it appears.
     if (npc) {
-      Wizards.shout(npc, id);
-      Wizards.closeIn(npc, id);
-      appear(player, spot, trail.step.family !== "emote");
+      if (mage) Mage.shout(npc);
+      else {
+        Wizards.shout(npc, id);
+        Wizards.closeIn(npc, id);
+        appear(player, spot, trail.step.family !== "emote");
+      }
     }
     return npc;
   }).filter(Boolean);
   if (!npcs.length) return null;
-  const hinted = trail.step.family !== "emote";
+  const hinted = trail.step.family !== "emote" && !mage;
   sendClueHelperNpc(player, npcs[0]);
   if (hinted) {
     sendVarbit(player, HINT_ARROW_VARBIT, HINT_ARROW_NPC);
     player.getPacketSender().clearHintArrow().sendEntityHint(npcs[0]);
   }
-  encounters.set(player, { npcs, token: trail.state.token, hinted });
+  const active = { npcs, token: trail.state.token, hinted, mage };
+  encounters.set(player, active);
+  if (mage) Mage.follow(npcs[0], player, () => encounters.get(player) === active && npcs.some(alive), () => dismissEncounter(player));
   for (const npc of npcs) {
     encounterOwners.set(npc, player);
     npc.getCombat?.().attack(player);
@@ -837,6 +893,8 @@ function sendVarbit(player, name, value) {
 
 /** The fight is over: the arrow varbit and the clue-helper NPC varp go back as on the death tick. */
 function resetEncounterVars(player, active, clearNpc = true) {
+  // A dead or departed Brassican Mage stays in the varp until the next trail NPC (rsprox 1034 ticks 3744-3764, 3931 ticks 3947-4092).
+  if (active.mage) return;
   if (active.hinted) sendVarbit(player, HINT_ARROW_VARBIT, 0);
   if (clearNpc) sendVarp(player, CLUEHELPER_NPC_VARP, -1);
 }
@@ -903,7 +961,7 @@ function emote({ player, slot }) {
   // Wiki "Double agent": hard steps send the agent first, unless the emote is the trail's first step.
   // Master sends it on the first step too (Tiers.TreasureTrails.js).
   if (trail.step.encounter && trail.state.defeated !== true && (trail.state.completed > 0 || trail.tier.agentOnFirstStep === true)) {
-    if (!liveEncounter(player, trail)) { dismissUri(player); summon(player, trail); }
+    if (!encounterOn(player, trail)) { dismissUri(player); summon(player, trail); }
     return;
   }
   spawnUri(player, trail);
@@ -1027,5 +1085,5 @@ module.exports = function attachTreasureTrails(pluginApi) {
 };
 
 Object.assign(module.exports, { META_PREFIX, EMOTE_RADIUS, MUSIC_RADIUS, data, tierOfItem, trailLength, stateOf, trails, read, checkSteps,
-  advance, nextItem, partOffered, puzzleSlot, lightSlot, boxSlot, auxiliarySlot, handOutPuzzle, summon, liveEncounter, partsText, wearing, TORN_PARTS, MASTER_PARTS, startedTrails, stillHeld, rollable, talk, search, keyDrop, killDrop, holdsKillStep, dig, emote, encounterDied,
-  songPlayed, emoteReady, answered, clueText, restore, categoryCount, completedAttribute, metaKey, requirementWaived, stepState });
+  advance, nextItem, partOffered, puzzleSlot, lightSlot, boxSlot, auxiliarySlot, handOutPuzzle, summon, liveEncounter, encounterOn, partsText, wearing, TORN_PARTS, MASTER_PARTS, startedTrails, stillHeld, rollable, talk, search, keyDrop, killDrop, holdsKillStep, dig, emote, encounterDied,
+  songPlayed, emoteReady, answered, clueText, isMasterTask, restore, categoryCount, completedAttribute, metaKey, requirementWaived, stepState });

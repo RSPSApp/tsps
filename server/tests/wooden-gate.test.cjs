@@ -576,7 +576,9 @@ test('a door open across a region boundary is re-applied once as either region l
     assert.ok(RegionManager.reloadRegion(east));
     h.regionLoaded(east);
     assert.equal(mapCopies(1536, x + 1, y), 1, 'reloading the open leaf\'s region puts it back once');
-    assert.equal(clipAt(x + 1, y), openClip);
+    // The cache's own wall on the last column (979) flags this tile too, as it did before the door was put there. Opening the
+    // door took that flag off with the door's, and the neighbour's objects put it back on the reload.
+    assert.equal(clipAt(x + 1, y), openClip | 128);
     h.submitted.at(-1).execute();
     assert.equal(mapCopies(1536, x + 1, y), 0);
     assert.equal(mapCopies(1535, x, y), 1);
@@ -2243,12 +2245,16 @@ test('Elena house door leaves a real collision path to her chemical cabinet', as
     assert.equal(door.getFace(), 3);
     const player = { getUsername: () => 'elena-house-test', isPlayerBot: () => false,
       getPrivateArea: () => area, getLocation: () => area.tile(8, 20, 0), getPacketSender: () => ({}),
-      getAttribute: () => null, setAttribute() {}, isNeedsPlacement: () => false, isAllowRegionChangePacket: () => false };
+      getAttribute: () => null, setAttribute() {}, isNeedsPlacement: () => false, isAllowRegionChangePacket: () => false,
+      getMovementQueue: () => queue };
+    const steps = [], queue = { reset() { steps.length = 0; return queue; }, addSteps(to) { steps.push(to); }, size: () => steps.length };
     h.handlers.get('Door').Open({ player, object: door, objectId: 2054, location });
+    // Live walks the opener in and shuts the door behind them (rsprox.com 3dbbd0ed20244e8bbb768da411822849 t1744-1746).
+    assert.deepEqual(steps.map((to) => [to.getX() - area.getBaseX(), to.getY() - area.getBaseY()]), [[8, 18]]);
     const route = new RsmodRouteFinding().findRoute({ level: 0, srcX: area.getBaseX() + 8,
-      srcY: area.getBaseY() + 20, srcSize: 1, destX: area.getBaseX() + 7, destY: area.getBaseY() + 18,
+      srcY: area.getBaseY() + 18, srcSize: 1, destX: area.getBaseX() + 7, destY: area.getBaseY() + 18,
       privateArea: area, moveNear: false });
-    assert.equal(route.success, true, 'opening must connect the courtyard to the cabinet’s eastern approach');
+    assert.equal(route.success, true, 'inside the door the way to the cabinet’s eastern approach is clear');
   } finally { area.destroy(); h.restore(); }
 });
 

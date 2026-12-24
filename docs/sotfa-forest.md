@@ -26,7 +26,8 @@ loads after "Veliaf?" (19508-19510); a chatbox closed before that line still loa
 
 Player at (2960,7820), journal 33794 on (2961,7820), resupply shelter 61941 at (2961,7823)
 (op1/op2 resupply; the camp is where jerky, restore doses and axes come from). Music "Prey"
-unlocks.
+unlocks. Search asks "Take some supplies." / "Deposit some items.", Take-supplies opens the shop at
+once (19561, 19576) and Deposit opens the deposit box (ours: it was not used in the recording).
 
 ## Messages (verbatim)
 
@@ -54,7 +55,7 @@ unlocks.
 - **Maxilla beasts**: patrols as recorded; the player was never caught, so no knock-down evidence.
 
 - **Boxes**: "You don't have enough room for the axe." is a messagebox (19723); the take-axe line (axe 1351, 19729), the diary (33795, text broken after "within the", 19982) and the rope (33792, 21111) are objectboxes with their item.
-- **Death** is not in the recording; the Wiki's Vampyrium rule (back at a checkpoint, items kept) is used: the section starts again.
+- **Death** is not in the recording; the Wiki's Vampyrium rule (back at a checkpoint, items kept) is used: the section starts again. It still ends Hardcore status (Wiki, The Blood Moon Rises: "if they die at any point during the quest").
 
 ## Tree locs
 

@@ -347,7 +347,8 @@ const FISH = Object.freeze({
   PARK_JADE: new Fish({ id: ItemIds.JADE, ...parkFind("a jade") }),
   PARK_RED_TOPAZ: new Fish({ id: ItemIds.RED_TOPAZ, ...parkFind("a red topaz") }),
   // The moon key's loop half: a tertiary, on top of the catch and its experience.
-  PARK_LOOP_HALF: new Fish({ id: ItemIds.LOOP_HALF_OF_KEY_4, ...parkFind("a loop half of a key"), xp: 0 }),
+  // Its line is the Wiki's (Transcript:Loop half of key (moon key)). keychests/LoopHalf finds the rest of Varlamore's.
+  PARK_LOOP_HALF: new Fish({ id: ItemIds.LOOP_HALF_OF_KEY_4, ...parkFind("a key half"), message: () => "You find a key half!", xp: 0 }),
 
   // The Stranglewood's dock (Wiki: Fishing spot (The Stranglewood)): 7.5 XP a catch, whatever it lands.
   // "You find <what>." is the park pond's wording, ours here (no capture of the Stranglewood).
@@ -566,6 +567,9 @@ const TOOLS = Object.freeze({
   // Wiki (Fishing): the spots never move. Captures 75, 83, 96, 792 and 1779 for the messages.
   KARAMBWAN_VESSEL: new FishingTool({
     id: ItemIds.KARAMBWAN_VESSEL, level: 65, animation: ANIM.VESSEL, fish: [FISH.KARAMBWAN],
+    // Wiki (Karambwan vessel): "players must first learn from Lubufu". The refusal is ours: neither the Wiki nor a
+    // recording has one. At his own spot he answers himself (Lubufu.TaiBwoWannaiTrio.js).
+    unlock: "karambwan_vessel", unlockMessage: "You need to learn from Lubufu how to fish for Karambwan first.",
     variants: [{ ids: [ItemIds.KARAMBWAN_VESSEL_3, ItemIds.KARAMBWAN_VESSEL], level: 1, bonus: 100 }],
     interval: KARAMBWAN_INTERVAL_TICKS, vessel: KarambwanVessel, stationary: true,
     startMessage: "You lower the Karambwan vessel.",
@@ -1156,7 +1160,14 @@ function landCatch(player, tool, variant, caught, spotId = null) {
   const after = [];
   for (const kind of caught) {
     const fish = bigOrFish(kind);
-    if (!hasRoom(player, fish)) break;
+    if (!hasRoom(player, fish)) {
+      // Wiki (Loop half of key (moon key)): with a full inventory it falls at the player's feet.
+      if (fish === FISH.PARK_LOOP_HALF) {
+        player.getInventory().forceAdd(player, new Item(fish.id, 1));
+        spam(player, fish.message(1));
+      }
+      break;
+    }
     const amount = fish.amount(player);
     const flaked = tool !== TOOLS.PARK_NET && SpiritFlakes.consumeFlake(player);
     const regularCatch = !fish.junk && spotId !== NpcIds.FISHING_SPOT_43;
@@ -1269,12 +1280,12 @@ function startFishing(player, npc, tool, activeSessions) {
  * rod clicked again 4 ticks after a catch caught the tick after, on the old 5-tick beat). Never on the click's own
  * tick: a spot must be interacted with for two consecutive ticks to roll (Wiki Tick_manipulation, 2-tick fishing), so
  * a timer running out on the click rolls the tick after. Once it has run out the first roll is the tool's `firstRoll`
- * after the start line, as recorded with the timer clear.
+ * after the start line, as recorded with the timer clear. `now` is the caller's own tick, for a rod at a deep sea shoal.
  */
-function firstCatchTick(player, tool) {
-  const ready = SkillingTimer.readyAt(player, fishingTick);
-  if (ready !== undefined && ready >= fishingTick) return Math.max(ready, fishingTick + 1);
-  return fishingTick + catchInterval(player, tool, tool.firstRoll ?? Infinity);
+function firstCatchTick(player, tool, now = fishingTick) {
+  const ready = SkillingTimer.readyAt(player, now);
+  if (ready !== undefined && ready >= now) return Math.max(ready, now + 1);
+  return now + catchInterval(player, tool, tool.firstRoll ?? Infinity);
 }
 
 /**
@@ -1482,6 +1493,10 @@ module.exports = {
     "Fishing:tickRateMultiplier": require("./SkillActions").tickRateConfig("catch attempts"),
   },
   SPOT_TOOLS_BY_OPTIONS,
+  SPOT_TOOLS_BY_NPC,
+  BOAT_SPOTS,
+  TOOL_NAMES,
+  LIT_LANTERNS,
   description: "Fishing at all spot types: nets, cages, harpoons, rods and karambwan vessels, with tool animations, rolls, catches and the fish-caught tracker.",
   register(api) {
     pluginApi = api;
@@ -1539,6 +1554,7 @@ module.exports = {
   rollTable,
   findTool,
   catchInterval,
+  firstCatchTick,
   giveCatch,
   getSpotTool,
   hasHarpoon,

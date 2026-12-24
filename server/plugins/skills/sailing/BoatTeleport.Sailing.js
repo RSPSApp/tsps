@@ -328,6 +328,8 @@ function describeTeleports({ player, list }) {
 }
 
 module.exports = {
+  SPELL_NAME,
+  SPELL_EXPERIENCE,
   register(pluginApi) {
     api = pluginApi;
     core = pluginApi.core;

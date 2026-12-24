@@ -2099,7 +2099,7 @@ test('capture 3281: volley impacts, melee and binding send their recorded sounds
 test('captures 3281/3285: seed endings use the player realm ids and hatch the light seeds left standing', () => {
     for (const [shadow, vanish, hatched, sound] of [[false,2464,2465,7480],[true,2461,2462,7311]]) {
         const f=recordingFixture();
-        f.player.moveTo(new core.Location(2640,6390,0));
+        f.player.moveTo(new core.Location(2640,6385,0));
         startSpecial(f.fight,'seeds');
         if(shadow)f.fight.setShadow(true);
         const seeds=f.fight.special.seeds, light=seeds.filter(s=>s.light).length, dark=seeds.length-light;
@@ -2136,7 +2136,7 @@ test('captures 3281/3285/3299: souls flying into the boss use 2457 in the normal
 test('capture 3281: the player stays in the Shadow Realm 2 ticks after seeds and 7 after a souls timeout', () => {
     for (const [kind, hold] of [['seeds',2],['souls',7]]) {
         const f=recordingFixture();
-        f.player.moveTo(new core.Location(2640,6390,0));
+        f.player.moveTo(new core.Location(2640,6385,0));
         startSpecial(f.fight,kind);
         f.fight.setShadow(true);
         f.fight.special.left=1;

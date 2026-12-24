@@ -159,4 +159,4 @@ module.exports = function attach(pluginApi) {
   api.onSpellOnItem(castOnItem);
 };
 
-Object.assign(module.exports, { MESSAGE, recipeFor, castOnItem });
+Object.assign(module.exports, { SPELL_NAME, LEVEL, MAGIC_XP, MESSAGE, recipeFor, castOnItem });

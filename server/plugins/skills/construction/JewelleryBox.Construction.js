@@ -7,9 +7,11 @@ const House = require("./House.Construction");
 const Menu = require("./Menu.Construction");
 const BOX_DATA = require("./data/jewellery-box.json");
 
-// rsprox captures: Teleport Menu opens this modal, its init script lays out the destinations, and
-// a destination click is a resume_pausebutton on the universe layer with the slot as sub.
+// rsprox captures: Teleport Menu opens this modal after toplevel_mainmodal_open (2524, -1, -1;
+// 2966), its init script lays out the destinations, and a destination click is a
+// resume_pausebutton on the universe layer with the slot as sub.
 const JEWELLERY_BOX_INTERFACE = Ids.iface("poh_jewellery_box");
+const MAIN_MODAL_OPEN = 2524;
 const JEWELLERY_BOX_UNIVERSE = (JEWELLERY_BOX_INTERFACE << 16) | 0;
 const JEWELLERY_BOX_INIT_SCRIPT = 1685;
 const PAUSE_BUTTON_EVENTS = 1;
@@ -106,6 +108,7 @@ function openTeleportMenu(event) {
   if (!box) return false;
   const sender = event.player.getPacketSender();
   sender.sendInterfaceFlagsRange(JEWELLERY_BOX_UNIVERSE, 0, box.slots - 1, PAUSE_BUTTON_EVENTS);
+  sender.sendInterfaceScript(MAIN_MODAL_OPEN, [-1, -1]);
   sender.sendInterface(JEWELLERY_BOX_INTERFACE);
   sender.sendClientScript(JEWELLERY_BOX_INIT_SCRIPT, box.tier, event.definition.getName(), destinationMask(event.player));
   openMenus.set(event.player, box);

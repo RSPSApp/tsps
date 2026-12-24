@@ -105,7 +105,7 @@ module.exports = {
     },
     [Host.RETREAT_CHANCE_CONFIG]: {
       type: "number", label: "PvP bot retreat teleport chance (%)", default: Host.DEFAULT_RETREAT_CHANCE, integer: true, min: 0, max: 100,
-      help: "Percentage chance, rolled once when a PvP bot runs out of food, to try teleporting after the retreat grace period; otherwise it flees on foot. A bot's own retreatChance parameter wins.",
+      help: "Percentage chance, rolled once when a PvP bot runs out of food, to teleport away (on the spot or after running for 3 to 5 seconds; at Wilderness level 20 or below); otherwise it flees on foot. A bot's own retreatChance parameter wins.",
     },
     [Host.SMARTER_PRAYER_CONFIG]: {
       type: "boolean", label: "PvP bots: smarter prayer", default: false,
@@ -121,6 +121,8 @@ module.exports = {
     api.onCustomEvent("sdk:collect-scripts", ScriptFiles.register);
     api.onServerStartup(startServer);
     api.onPlayerLogout(Host.onLogout);
+    api.onCustomEvent("player:can-answer", Spawn.answerForBot);
+    api.onCustomEvent("revenant-caves:counts-as-pvp", Spawn.keepBotGrave);
     api.onCustomEvent("sdk:run-started", Host.noteRun);
   },
 };

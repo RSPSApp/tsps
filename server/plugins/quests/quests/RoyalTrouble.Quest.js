@@ -47,6 +47,8 @@
  *    shared boss room rather than an instance (killing it despawns it). The
  *    meddling-kids scene plays the captured transcript with its camera move and
  *    returns the player to (2580, 10268); the snake room itself has no camera.
+ *  - The ropeswing lands the player at once: capture 91's glide over the gap
+ *    (exact move -4,0, cycles 45-70) is not played.
  *  - Doors 15204, steam-vent and rockfall damage are not in capture 91, so they
  *    are not implemented. The "approaching the first fire remains" line is not
  *    hooked. The lift manual (7972) opens its captured two-page book from the
@@ -76,6 +78,7 @@ module.exports = function registerRoyalTroubleQuest(api) {
     StatementDialogue,
   } = api.core;
   const { openBook, registerQuest, refreshQuestList, startTranscript } = require("../QuestRuntime");
+  const { ownsAnywhere } = require("../OwnedItems.Quests");
 
   const PAGE = "Royal Trouble";
 
@@ -259,17 +262,29 @@ module.exports = function registerRoyalTroubleQuest(api) {
   const LIFT_TOP_MULTILOC_ID = 15242; // -> 15237 by 2146
   const ROPESWING_MULTILOC_ID = 15252; // -> 15217/15216 by 2147
   const LIGHT_EXIT_MULTILOC_ID = 15193; // -> 15190/15191 by 2141
+  const ETCETERIA_HOLE_OBJECT_ID = 15203;
   const PICKAXE_ROCK_OBJECT_ID = ObjectIdentifiers.ROCKS_68; // 15127 Take-pickaxe
   const CRATE_BEAM_OBJECT_ID = ObjectIdentifiers.CRATE_116; // 15243 Take-Beam
   const CRATE_PULLEY_OBJECT_ID = ObjectIdentifiers.CRATE_117; // 15244 Take-Pulley-Beam
   const CRATE_ROPE_OBJECT_ID = ObjectIdentifiers.CRATE_118; // 15245 Take-Rope
   const LADDER_DOWN_OBJECT_ID = ObjectIdentifiers.LADDER_184; // 15116 Climb-down
 
+  const WAYS_IN = new Set([CRACK_IN_OBJECT_ID, FREMENNIK_CRACK_IN_OBJECT_ID]);
+  const WAYS_OUT = new Map([
+    [CRACK_OUT_OBJECT_ID, { x: 2505, y: 10280, z: 0 }],
+    [TUNNEL_OUT_OBJECT_ID, { x: 2510, y: 10287, z: 1 }],
+    [FREMENNIK_CRACK_OUT_OBJECT_ID, { x: 2585, y: 10259, z: 0 }],
+  ]);
+  const ROPESWING_ANIMATION = 751; // capture 91, t21473
+  const ROPESWING_SOUND = 2494; // t21474
   const DUNGEON_ZONE = { minX: 2494, maxX: 2625, minY: 10240, maxY: 10304, levels: [0, 1, 2] };
   const BOSS_ROOM_ZONE = { minX: 2608, maxX: 2622, minY: 10272, maxY: 10290, levels: [0] };
-  const BOSS_TILE = { x: 2615, y: 10280 };
+  // The snake is 5x5 and spawns by its south-west tile: from 2615,10280 it stands wholly in the
+  // water, out of melee reach. From here its south row lies along the fight ledge.
+  const BOSS_TILE = { x: 2613, y: 10278 };
   // Capture 91 drops the heavy box on the walkable fight ledge, not the boss island.
   const HEAVY_BOX_TILE = { x: 2613, y: 10278 };
+  const HEAVY_BOX_LIFETIME = 500; // despawn=500, neverturnpublic=true (rsprox 227/910409 t7121, 227/910508)
   const LIFT_BOTTOM_TILE = { x: 2508, y: 10288, z: 0 };
   const LIFT_TOP_TILE = { x: 2508, y: 10288, z: 1 };
   const CAVE_EXIT_TILE = { x: 2621, y: 3866, z: 0 };
@@ -459,8 +474,8 @@ module.exports = function registerRoyalTroubleQuest(api) {
     "xfoPx0", "YeaEfW", "9yuFB5", "VrAN6W",
   ]);
   const ACTION_SEND_TO_CITIZENS = "mS8Qly";
-  const ACTION_REPORT_TO_VARGAS = "z94pTN";
   const ACTION_ASK_GHRIM = "clSfQu";
+  const GHRIM_NAMES_SAILOR = "The sailor who brought you here from the mainland would be the first to see any suspicious visitors.";
   const ACTION_SCROLL_CONTINUE = "YeaEfW";
   const OWN_ACTION_IDS = new Set([
     ACTION_CUTSCENE_BRAND, ACTION_CUTSCENE_ASTRID, ACTION_CUTSCENE_END_BRAND, ACTION_CUTSCENE_END_ASTRID,
@@ -606,6 +621,26 @@ module.exports = function registerRoyalTroubleQuest(api) {
     sendSideVarbits(player);
   }
 
+  /**
+   * A quest completed for the player (the ::quest command, a quest pack) never set the values its dungeon
+   * reads: the hole in Etceteria, the lift and the ropeswing. What a played quest leaves behind (capture 91, t22002).
+   */
+  function settleCompletedState(player) {
+    if (!quest.isComplete(player) || royalMisc(player) >= MISC_COMPLETE) return;
+    player.setAttribute(MISC_ATTRIBUTE, MISC_COMPLETE);
+    player.setAttribute(ETC_ATTRIBUTE, ETC_BOX);
+    player.setAttribute(LIFT_ATTRIBUTE, Math.max(liftStage(player), LIFT_DONE));
+    player.setAttribute(ROPELOC_ATTRIBUTE, 1);
+    player.setAttribute(CHAPTERS_ATTRIBUTE, 5);
+    player.setAttribute(COAL_ATTRIBUTE, 0);
+    for (const key of [USED_PROP_ATTRIBUTE, CUTSCENE_ATTRIBUTE, KNOW_TEENS_ATTRIBUTE]) setAttributeFlag(player, key, true);
+    sendSideVarbits(player);
+  }
+
+  function handleStageChanged({ player, key }) {
+    if (key === "royal_trouble") settleCompletedState(player);
+  }
+
   function questActive(player) {
     return quest.getStage(player) >= STAGE_STARTED && !quest.isComplete(player);
   }
@@ -694,12 +729,22 @@ module.exports = function registerRoyalTroubleQuest(api) {
     return { page, variant: name };
   }
 
+  /**
+   * rsprox 227/00091 ticks through the whole investigation: a Miscellanian's story opens Queen Sigrid (royal_etc 10), an
+   * Etceterian's then King Vargas, who names Ghrim (royal_misc 20), who names the sailor (30). Reporting to Vargas before
+   * Sigrid and going back to her after her citizens are both allowed and change nothing live needs.
+   */
+  const heardMiscellanians = (player) => royalMisc(player) >= MISC_REPORTED
+    || (royalMisc(player) >= MISC_INVESTIGATE && hasAttribute(player, MISC_VILLAGERS_ATTRIBUTE));
+  const heardBoth = (player) => heardMiscellanians(player)
+    && (hasAttribute(player, ETC_VILLAGERS_ATTRIBUTE) || royalEtc(player) >= ETC_REPORTED);
+
   function selectGhrim(player) {
     const stage = quest.getStage(player);
     if (!questComplete(player, "throne_of_miscellania")) return null;
     if (stage >= STAGE_COMPLETE) return variant(GHRIM_PAGE, V_GHRIM_POST);
     if (royalMisc(player) >= MISC_SCROLL) return variant(PAGE, V_GHRIM_DUNGEON_2);
-    if (royalMisc(player) >= MISC_GHRIM) return variant(PAGE, V_GHRIM_DUNGEON);
+    if (royalMisc(player) >= MISC_GHRIM || (royalMisc(player) >= MISC_REPORTED && heardBoth(player))) return variant(PAGE, V_GHRIM_DUNGEON);
     if (stage === STAGE_STARTED) return variant(PAGE, V_GHRIM_WAIT);
     return variant(PAGE, V_GHRIM_MAIN);
   }
@@ -714,17 +759,8 @@ module.exports = function registerRoyalTroubleQuest(api) {
     if (misc >= MISC_SCROLL) return variant(PAGE, V_VARGAS_SCROLL_AGAIN);
     if (misc >= MISC_SAILOR) return variant(PAGE, V_VARGAS_ASK);
     if (misc >= MISC_GHRIM) return variant(PAGE, V_VARGAS_DUNGEON);
-    if (misc >= MISC_REPORTED) {
-      return royalEtc(player) >= ETC_REPORTED
-        ? variant(PAGE, V_VARGAS_DUNGEON)
-        : variant(PAGE, V_VARGAS_REPORT);
-    }
-    if (misc >= MISC_INVESTIGATE) {
-      return hasAttribute(player, MISC_VILLAGERS_ATTRIBUTE)
-        ? variant(PAGE, V_VARGAS_REPORT)
-        : variant(PAGE, V_VARGAS_SPEAK);
-    }
-    return variant(PAGE, V_VARGAS_SPEAK);
+    if (heardBoth(player)) return variant(PAGE, V_VARGAS_DUNGEON);
+    return variant(PAGE, heardMiscellanians(player) ? V_VARGAS_REPORT : V_VARGAS_SPEAK);
   }
 
   function selectSigrid(player) {
@@ -732,17 +768,16 @@ module.exports = function registerRoyalTroubleQuest(api) {
     if (stage === 0) return null; // Throne of Miscellania's post-quest Sigrid
     if (stage >= STAGE_COMPLETE) return variant(PAGE, V_SIGRID_POST);
     if (royalEtc(player) >= ETC_BOX) return variant(PAGE, V_SIGRID_AGAIN);
-    if (royalEtc(player) >= ETC_REPORTED) {
-      return held(player, HEAVY_BOX_ITEM_ID) || royalMisc(player) >= MISC_BOSS
-        ? variant(PAGE, V_SIGRID_BOX)
-        : variant(PAGE, V_SIGRID_AGAIN);
+    if (royalEtc(player) >= ETC_SIGRID && (held(player, HEAVY_BOX_ITEM_ID) || royalMisc(player) >= MISC_BOSS)) {
+      return variant(PAGE, V_SIGRID_BOX);
     }
+    if (royalEtc(player) >= ETC_REPORTED) return variant(PAGE, V_SIGRID_AGAIN);
     if (royalEtc(player) >= ETC_SIGRID) {
       return hasAttribute(player, ETC_VILLAGERS_ATTRIBUTE)
         ? variant(PAGE, V_SIGRID_RETURN)
         : variant(PAGE, V_SIGRID_SEARCH);
     }
-    if (royalMisc(player) >= MISC_REPORTED) return variant(PAGE, V_SIGRID_FIRST);
+    if (heardMiscellanians(player)) return variant(PAGE, V_SIGRID_FIRST);
     return null;
   }
 
@@ -917,7 +952,7 @@ module.exports = function registerRoyalTroubleQuest(api) {
       return;
     }
     if (npcId === QUEEN_SIGRID_NPC_ID) {
-      if (royalEtc(player) === 0 && royalMisc(player) >= MISC_REPORTED) {
+      if (royalEtc(player) === 0 && heardMiscellanians(player)) {
         if (option === "Of course, it's my duty." || option === "Of course not, it's not my fault.") {
           setRoyalEtc(player, ETC_SIGRID);
         }
@@ -941,6 +976,10 @@ module.exports = function registerRoyalTroubleQuest(api) {
   function handleDialogueLine(event) {
     const { player, text } = event;
     if (!player || typeof text !== "string") return;
+    // 227/00091: royal_misc turns 30 as this line is continued.
+    if (ADVISOR_GHRIM_NPC_IDS.has(event.npcId) && text === GHRIM_NAMES_SAILOR) {
+      event.after = () => advanceMisc(player, MISC_GHRIM);
+    }
     if (!event.text.includes("[Fremennik name]") && !event.text.includes("Dalkar") &&
       !event.text.includes("[dear/dear friend]") && !event.text.includes("[dear/[Fremennik name]]")) {
       return;
@@ -974,8 +1013,7 @@ module.exports = function registerRoyalTroubleQuest(api) {
     if (!OWN_ACTION_IDS.has(stepId)) return;
     if (ACTION_CONTINUE_CHANGE_HEIRS.has(stepId)) {
       if (stepId === ACTION_SEND_TO_CITIZENS) advanceMisc(player, MISC_INVESTIGATE);
-      if (stepId === ACTION_REPORT_TO_VARGAS) advanceMisc(player, MISC_REPORTED);
-      if (stepId === ACTION_ASK_GHRIM) advanceMisc(player, MISC_GHRIM);
+      if (stepId === ACTION_ASK_GHRIM) advanceMisc(player, MISC_REPORTED);
       if (stepId === ACTION_SCROLL_CONTINUE) advanceMisc(player, MISC_SCROLL);
       event.handled = true;
       event.end = true;
@@ -1100,7 +1138,18 @@ module.exports = function registerRoyalTroubleQuest(api) {
   function handleObjectInteraction(event) {
     const { player, objectId, clickType } = event;
     if (!player || clickType !== 1) return;
-    if (objectId === CRACK_IN_OBJECT_ID || objectId === CRACK_OUT_OBJECT_ID) {
+    if (quest.isComplete(player) && (WAYS_IN.has(objectId) || WAYS_OUT.has(objectId))) {
+      // LocTeleports plays the crossing from here on; going deeper still takes the level.
+      if (WAYS_IN.has(objectId) && !canEnterDeeper(player)) event.handled = true;
+      return;
+    }
+    if (WAYS_OUT.has(objectId)) {
+      event.handled = true;
+      movePlayer(player, WAYS_OUT.get(objectId));
+      if (objectId === TUNNEL_OUT_OBJECT_ID) bringLift(player, true);
+      return;
+    }
+    if (objectId === CRACK_IN_OBJECT_ID) {
       event.handled = true;
       squeezeMiningCrack(player);
       return;
@@ -1110,14 +1159,9 @@ module.exports = function registerRoyalTroubleQuest(api) {
       enterTunnelFromPlankRoom(player);
       return;
     }
-    if (objectId === TUNNEL_OUT_OBJECT_ID) {
+    if (objectId === FREMENNIK_CRACK_IN_OBJECT_ID) {
       event.handled = true;
-      movePlayer(player, { x: 2512, y: 10287, z: 1 });
-      return;
-    }
-    if (objectId === FREMENNIK_CRACK_IN_OBJECT_ID || objectId === FREMENNIK_CRACK_OUT_OBJECT_ID) {
-      event.handled = true;
-      squeezeFremennikCrack(player, objectId);
+      squeezeFremennikCrack(player);
       return;
     }
     if (objectId === SNAKE_CRACK_IN_OBJECT_ID || objectId === SNAKE_CRACK_OUT_OBJECT_ID) {
@@ -1126,8 +1170,16 @@ module.exports = function registerRoyalTroubleQuest(api) {
       return;
     }
     if (objectId === LIGHT_EXIT_MULTILOC_ID) {
+      if (quest.isComplete(player)) return; // LocTeleports: the guard has nothing left to say
       event.handled = true;
       climbCaveExit(player);
+      return;
+    }
+    if (objectId === ETCETERIA_HOLE_OBJECT_ID) {
+      // The cache shows the hole from the snake's death on, and it opens with the quest's end (Wiki, Hole (Etceteria)).
+      if (!questActive(player) || royalMisc(player) < MISC_BOSS) return;
+      event.handled = true;
+      startTranscript(api, player, HOLE_GUARD_NPC_ID, PAGE, V_GUARD_BACK);
       return;
     }
     if (objectId === PICKAXE_ROCK_OBJECT_ID) {
@@ -1165,7 +1217,7 @@ module.exports = function registerRoyalTroubleQuest(api) {
     }
     if (objectId === ROPESWING_MULTILOC_ID || objectId === ROPESWING_OBJECT_ID) {
       event.handled = true;
-      useRopeswing(player);
+      useRopeswing(player, objectId);
       return;
     }
     if (objectId === LIFT_PLATFORM_MULTILOC_ID) {
@@ -1195,12 +1247,29 @@ module.exports = function registerRoyalTroubleQuest(api) {
       playVariant(player, ARMOD_NPC_ID, V_PROP_REFUSE);
       return;
     }
-    const location = player.getLocation();
-    const entering = location.getY() <= 10281;
-    if (entering && !canEnterDeeper(player)) return;
-    const destination = entering ? { x: 2505, y: 10283, z: 0 } : { x: 2505, y: 10280, z: 0 };
-    movePlayer(player, destination);
-    if (entering) awardPassageExperience(player);
+    if (!canEnterDeeper(player)) return;
+    movePlayer(player, { x: 2505, y: 10283, z: 0 });
+    bringLift(player, false);
+    awardPassageExperience(player);
+  }
+
+  /** LocTeleports played one of the dungeon's crossings. */
+  function handlePassage({ player, objectId }) {
+    if (objectId === CRACK_IN_OBJECT_ID) bringLift(player, false);
+    if (objectId === TUNNEL_OUT_OBJECT_ID) bringLift(player, true);
+    if (WAYS_IN.has(objectId)) awardPassageExperience(player);
+  }
+
+  /**
+   * Capture 91's lift stays at the top (stage 9) after its one ride, quest done or not, and a lift that is
+   * up shows the bottom no platform to use. No recording has a second visit, so this is ours: a lift that
+   * has been ridden waits at the end its player arrives at.
+   */
+  function bringLift(player, toTop) {
+    if (liftStage(player) < LIFT_DONE) return;
+    setLiftStage(player, toTop ? LIFT_AT_TOP : LIFT_DONE);
+    setAttributeFlag(player, PLATFORM_TOP_ATTRIBUTE, toTop);
+    player.getPacketSender().sendVarbit(VARBIT_PLATFORM_AT_TOP, toTop ? 1 : 0);
   }
 
   function enterTunnelFromPlankRoom(player) {
@@ -1217,13 +1286,8 @@ module.exports = function registerRoyalTroubleQuest(api) {
     awardPassageExperience(player);
   }
 
-  function squeezeFremennikCrack(player, objectId) {
+  function squeezeFremennikCrack(player) {
     if (!questActive(player)) return;
-    const entering = objectId === FREMENNIK_CRACK_IN_OBJECT_ID;
-    if (!entering) {
-      movePlayer(player, { x: 2585, y: 10263, z: 0 });
-      return;
-    }
     if (chapters(player) < 5 || !diaryRead(player)) {
       playVariant(player, ARMOD_NPC_ID, V_CREVICE_LOCKED);
       return;
@@ -1283,11 +1347,12 @@ module.exports = function registerRoyalTroubleQuest(api) {
     sender.sendVarbit(VARBIT_NOTICED_FIRES, 1);
   }
 
-  function useRopeswing(player) {
+  function useRopeswing(player, objectId) {
     if (Number(player.getAttribute(ROPELOC_ATTRIBUTE)) !== 1) return;
-    const location = player.getLocation();
-    const destination = location.getX() < 2540 ? { x: 2540, y: 10296, z: 0 } : { x: 2539, y: 10296, z: 0 };
-    movePlayer(player, destination);
+    // Over the gap by the rope the player tied (capture 91, t21471-21474), back by the one that always hangs there.
+    movePlayer(player, objectId === ROPESWING_MULTILOC_ID ? { x: 2543, y: 10299, z: 0 } : { x: 2536, y: 10296, z: 0 });
+    player.performAnimation(new api.core.Animation(ROPESWING_ANIMATION));
+    player.getPacketSender().sendSound(ROPESWING_SOUND, 1, 0);
   }
 
   function crossSlipperyRocks(player) {
@@ -1313,7 +1378,8 @@ module.exports = function registerRoyalTroubleQuest(api) {
       movePlayer(player, LIFT_BOTTOM_TILE);
       return;
     }
-    if (stage < LIFT_DONE || coalInEngine(player) < 5) return;
+    // Completion empties the engine (capture 91, t22002) and leaves the lift repaired.
+    if (stage < LIFT_DONE || (coalInEngine(player) < 5 && !quest.isComplete(player))) return;
     setLiftStage(player, LIFT_AT_TOP);
     setAttributeFlag(player, PLATFORM_TOP_ATTRIBUTE, true);
     player.getPacketSender().sendVarbit(VARBIT_PLATFORM_AT_TOP, 1);
@@ -1549,7 +1615,7 @@ module.exports = function registerRoyalTroubleQuest(api) {
     if (!request || request.handled || !request.player) return;
     const { player } = request;
     if (request.objectId === LIGHT_EXIT_MULTILOC_ID) {
-      if (quest.getStage(player) === 0 || royalMisc(player) < MISC_BOSS) return;
+      if (quest.isComplete(player) || quest.getStage(player) === 0 || royalMisc(player) < MISC_BOSS) return;
       request.handled = true;
       climbCaveExit(player);
       return;
@@ -1584,10 +1650,7 @@ module.exports = function registerRoyalTroubleQuest(api) {
     if (player) clearBoss(player);
   }
 
-  function ownsHeavyBox(player) {
-    if (api.core.Bank.owns(player, HEAVY_BOX_ITEM_ID)) return true;
-    return Boolean(api.getItemOnGroundManager?.().getGroundItemById?.(HEAVY_BOX_ITEM_ID, player));
-  }
+  const ownsHeavyBox = (player) => ownsAnywhere(api, player, HEAVY_BOX_ITEM_ID);
 
   /** A single reachable copy: death, expiry, relog and re-entry all use the captured tile. */
   function dropHeavyBox(player) {
@@ -1597,7 +1660,9 @@ module.exports = function registerRoyalTroubleQuest(api) {
     groundItems.registerLocation(
       player,
       new Item(HEAVY_BOX_ITEM_ID, 1),
-      new Location(HEAVY_BOX_TILE.x, HEAVY_BOX_TILE.y, 0)
+      new Location(HEAVY_BOX_TILE.x, HEAVY_BOX_TILE.y, 0),
+      undefined,
+      { goesGlobal: false, despawnDelay: HEAVY_BOX_LIFETIME }
     );
     return true;
   }
@@ -1622,7 +1687,9 @@ module.exports = function registerRoyalTroubleQuest(api) {
       owner: player,
       ownerOnly: true,
     });
-    if (npc) bosses.set(player, npc);
+    if (!npc) return;
+    bosses.set(player, npc);
+    royalTroubleCombat.rise(npc);
   }
 
   function clearBoss(player) {
@@ -1681,8 +1748,14 @@ module.exports = function registerRoyalTroubleQuest(api) {
         lines.push("The sailor says the only visitors were some teenagers. I should ask");
         lines.push("<col=800000>King Vargas</col> for permission to enter the dungeons.");
       } else if (misc >= MISC_GHRIM) {
+        lines.push("I should ask the <col=800000>Sailor</col> about recent arrivals to the island.");
+      } else if (misc >= MISC_REPORTED && heardBoth(player)) {
         lines.push("I should ask <col=800000>Advisor Ghrim</col> about the suspicious soldiers.");
-      } else if (misc >= MISC_REPORTED) {
+      } else if (heardBoth(player)) {
+        lines.push("I should report back to <col=800000>King Vargas</col>.");
+      } else if (royalEtc(player) >= ETC_SIGRID) {
+        lines.push("I should ask the citizens of Etceteria about the thefts.");
+      } else if (heardMiscellanians(player)) {
         lines.push("I should speak to <col=800000>Queen Sigrid</col> in Etceteria.");
       } else if (misc >= MISC_INVESTIGATE) {
         lines.push("I should ask the citizens of Miscellania about the thefts,");
@@ -1721,6 +1794,7 @@ module.exports = function registerRoyalTroubleQuest(api) {
       player.setAttribute(DIARY_CHAPTERS_ATTRIBUTE, 1);
     }
     refreshQuestList(player);
+    settleCompletedState(player);
     sendSideVarbits(player);
     recoverHeavyBox(player);
   }
@@ -1796,6 +1870,8 @@ module.exports = function registerRoyalTroubleQuest(api) {
   api.onItemAction(handleItemAction);
   api.onGroundItemClick([LIFT_MANUAL_ITEM_ID], 3, handleGroundItemClick);
   api.onCustomEvent("ladders:climb", handleClimb);
+  api.onCustomEvent("loc-teleports:arrived", handlePassage);
+  api.onCustomEvent("quest:stage-changed", handleStageChanged);
   royalTroubleCombat.init(api);
   royalTroubleCombat.attach(api);
   api.onNpcDeath(handleNpcDeath);

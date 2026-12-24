@@ -2,6 +2,7 @@
  * Capture facts and verification: docs/ides-of-milk.md.
  */
 const { sendBossKillCount } = require("../../interface/BossKillCount.plugin");
+const { died } = require("../../world/Landing");
 module.exports = function registerIdesOfMilkQuest(api) {
   const {
     Animation,
@@ -132,6 +133,13 @@ module.exports = function registerIdesOfMilkQuest(api) {
       if (attacker.getId?.() === MAPPED_BULL_NPC_ID || target.getId?.() === MAPPED_BULL_NPC_ID) return false;
       return null;
     }
+  }
+
+  /** The field's own bull takes no spells (rsprox fd23b00f t33). Brutus, its form after the quest, isn't recorded. */
+  function refuseSpellOnBull(event) {
+    if (event.npc.getId() !== MAPPED_BULL_NPC_ID || event.npc.getContentId(event.player) !== BULL_NPC_ID) return;
+    event.player.sendMessage("You cannot attack this NPC right now.");
+    event.handled = true;
   }
 
   function later(owner, ticks, action) {
@@ -711,6 +719,7 @@ module.exports = function registerIdesOfMilkQuest(api) {
     player.getCombat().reset();
     later(arena, 2, () => {
       if (arena.isDestroyed() || fightsByPlayer.get(player) !== arena) return;
+      if (died(player)) return leaveFight(player);
       player.moveTo(new Location(3262, 3294, 0));
       arena.enter(player);
       arena.standingGates = ARENA_GATES.map(gate => {
@@ -1157,6 +1166,7 @@ module.exports = function registerIdesOfMilkQuest(api) {
   api.onObjectInteraction(handleObjectInteraction);
   api.onItemAction(handleItemAction);
   api.onItemOnNpc(feedAbyssalPotato);
+  api.onSpellOnNpc(refuseSpellOnBull);
   api.onNpcBeforeDeath(handleKillingHit);
   api.onCustomEvent("npc-death:started", tellBrutusKill);
   api.onNpcDeath(handleNpcDeath);

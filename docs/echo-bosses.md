@@ -134,7 +134,9 @@ fight (see dagannoth-kings.md).
 4. When the encounter ends (the airborne Queen, the last King, Dusk), the module emits
    `echo-boss:completed`. Sessions commits it once and calls `Loot.EchoBosses`; Progress
    credits the completion. Sessions answers `completed: true` when it accepted it, so a module
-   that rolls the normal boss's loot itself (the Guardians) rolls it only then.
+   that rolls the normal boss's loot itself (the Guardians) rolls it only then. `area` and `exit` on
+   the event say where the equipment goes when the player is leaving, as on `npc-drops:place`
+   ([npc-drops.md](npc-drops.md)).
 
 The marker keeps an Echo kill out of the normal boss's kill count, kill-count Combat
 Achievements, League kill tasks, collection-log kill count and normal Echo-orb rolls. Its loot is

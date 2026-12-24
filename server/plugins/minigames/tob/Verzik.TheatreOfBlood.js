@@ -44,6 +44,7 @@
 
 const Shared = require("./Shared.TheatreOfBlood");
 const Raid = require("./RaidState.TheatreOfBlood");
+const { isPoweredStaffSpell } = require("../../items/PoweredStaff");
 
 /** Her forms and minions by mode. Captured: all three modes share the pillars' 8377-8379. */
 const NPC_BY_MODE = {
@@ -259,6 +260,8 @@ class VerzikRoom extends Raid.Room {
   onArrive(player) {
     const member = this.raid.member(player);
     if (this.isStarted()) this.joinFight(member);
+    // Taken from the skeleton after her shield fell, it is no more use than the others'.
+    if (this.phase > 1) this.takeDawnbringer(player);
   }
 
   joinFight(member) {
@@ -268,9 +271,11 @@ class VerzikRoom extends Raid.Room {
 
   /**
    * Wiki/Mod Kieren: the Dawnbringer "is supposed to drop instantly on death so other players
-   * can use it". A death therefore leaves it on the floor before the jail takes the player.
+   * can use it". A death therefore leaves it on the floor before the jail takes the player. So does
+   * leaving her first phase alive: by escape crystal (Wiki, Dawnbringer, 3 March 2021, when it was still
+   * named Verzik's crystal shard), and by any other way out (ours).
    */
-  onMemberDied(player) {
+  onMemberGone(player) {
     if (this.phase !== 1 || !this.isStarted()) return;
     if (Shared.takeDawnbringer(player)) this.dropDawnbringerAt(Shared.tileOf(player));
   }
@@ -304,6 +309,17 @@ class VerzikRoom extends Raid.Room {
       if (!ground.isPendingRemoval()) ItemOnGroundManager.deregister(ground);
     }
     this.looseDawnbringers.clear();
+  }
+
+  /**
+   * An Entry Mode wipe starts her room again, shield and all, with the skeleton out of reach: the party's staff lies
+   * where they arrive (ours: the Wiki is silent). Not if the skeleton still has it, or a member who wasn't in the fight.
+   */
+  onRetry() {
+    const { raid } = this;
+    const away = [...raid.away.values()].map(({ player }) => player);
+    if (!raid.dawnbringerFound || [...raid.players, ...away].some(Shared.holdsDawnbringer)) return;
+    this.dropDawnbringerAt(this.def.entrance);
   }
 
   destroy() {
@@ -605,9 +621,10 @@ class VerzikRoom extends Raid.Room {
     const attacker = hit.getAttacker?.();
     if (this.phase === 1) {
       const special = hit.getCombatMethod?.()?.constructor?.name === "DawnbringerCombatMethod";
-      if (special) attacker?.sendMessage?.("The spell strikes to the heart of Verzik Vitur's shield!");
-      // Captured (101 tick 27065): the Dawnbringer's plain spell goes past the cap too.
-      if (!special && !wielding(attacker, DAWNBRINGER)) {
+      // Captured (101 tick 27065): the Dawnbringer's plain spell goes past the cap too, by the hit's own spell, so
+      // also when another weapon is worn by the time it lands (553 tick 18570, a bow on at 18572, 11 at 18574; 554
+      // tick 1408, a bow on at 1409, 10 at 1412).
+      if (!special && !dawnbringerSpell(hit)) {
         const cap = styleOf(hit) === "melee" ? P1.capMelee : P1.capOther;
         for (const part of parts) part.setDamage(Math.min(cap, part.getDamage()));
       }
@@ -1547,6 +1564,12 @@ class VerzikRoom extends Raid.Room {
 }
 
 /** Who's wielding, for the Dawnbringer's plain spell. */
+/** The hit is the Dawnbringer's own spell, whatever is worn when it lands. */
+function dawnbringerSpell(hit) {
+  const spell = hit.getSpell?.();
+  return isPoweredStaffSpell(spell) && spell.spellId() === DAWNBRINGER;
+}
+
 function wielding(player, id) {
   if (!player?.isPlayer?.()) return false;
   const { Equipment } = Shared.core();
@@ -1606,6 +1629,29 @@ function allowDawnbringer(event) {
 }
 
 /**
+ * Captured (rsprox.net 553, 554, 1764, 1779, 1833, 1837 and four more; 3285, 3299, 788; 1162, 1163): the Dawnbringer's
+ * own spell never splashed on Verzik's first phase in about 880 casts, where other players' tridents splashed up to 19
+ * times in about 416. Its casts on her always hit; Pulsate does already (guaranteedHit). Only the staff's own spell: a
+ * spellbook spell cast while it is wielded rolls as usual.
+ */
+function dawnbringerNeverSplashes(event) {
+  if (!wielding(event.attacker, DAWNBRINGER)) return;
+  if (!isPoweredStaffSpell(event.attacker.getCombat?.()?.getCastSpell?.())) return;
+  const room = roomOf(event.attacker);
+  if (room && room.phase === 1 && event.target === room.verzik) event.forceAccurate = true;
+}
+
+/**
+ * Captured (rsprox.net 553, 1833 and 3299, 163 specials): Pulsate's line comes with the cast, on the tick its energy
+ * is spent, not when the hit lands.
+ */
+function announcePulsate(event) {
+  if (event.itemId !== DAWNBRINGER) return;
+  const room = roomOf(event.player);
+  if (room && room.phase === 1) event.player.sendMessage("The spell strikes to the heart of Verzik Vitur's shield!");
+}
+
+/**
  * Dropping the Dawnbringer in her room during phase 1 leaves it on the floor for a teammate,
  * as OSRS players pass it. Anywhere else it crumbles (Wiki trivia: "destroyed when you attempt
  * to do anything with it outside of Verzik's room").
@@ -1621,24 +1667,27 @@ function dropDawnbringerItem(event) {
   event.handled = true;
 }
 
-/** Only a live phase-1 raid in her room may pick the loose staff up. */
+/** The loose staff can be picked up in her room until her shield falls. */
 function pickupDawnbringer(event) {
   if (event.groundItemId !== DAWNBRINGER) return;
   const room = roomOf(event.player);
-  if (!room || room.phase !== 1) event.handled = true;
+  if (!room || room.phase > 1) event.handled = true;
 }
 
-/** The skeleton in Xarpus' room holds the Dawnbringer once Xarpus is beaten. */
+/**
+ * The skeleton in Xarpus' room holds one Dawnbringer for each party once Xarpus is beaten, also for whoever is still there
+ * after the first has gone on to Verzik (the party's room is hers from then on).
+ */
 function searchSkeleton(event) {
   const { player } = event;
   const raid = Raid.raidOf(player);
   if (!raid) return false;
-  const xarpus = raid.room;
-  if (!xarpus || xarpus.key !== "XARPUS" || !xarpus.isCompleted()) {
+  if (raid.dawnbringerFound) return true;
+  if (raid.member(player).roomKey !== "XARPUS" || (raid.room.key === "XARPUS" && !raid.room.isCompleted())) {
     player.sendMessage("You can't search this until the challenge is complete.");
     return true;
   }
-  const { Item, ObjectManager } = Shared.core();
+  const { Item } = Shared.core();
   const inventory = player.getInventory();
   if (inventory.getFreeSlots() <= 0) {
     player.sendMessage("You don't have enough inventory space to take the Dawnbringer.");
@@ -1646,14 +1695,20 @@ function searchSkeleton(event) {
   }
   inventory.add(new Item(DAWNBRINGER, 1), false);
   inventory.refreshItems();
-  const skeleton = event.object;
-  if (skeleton) {
-    const location = skeleton.getLocation();
-    ObjectManager.deregister(skeleton, true);
-    xarpus.placeObject(OBJECT.SKELETON_SEARCHED, { x: location.getX(), y: location.getY(), z: location.getZ() }, skeleton.getType(), skeleton.getFace());
-  }
+  raid.dawnbringerFound = true;
+  if (event.object) showSearched(raid, event.object);
   Shared.statement(player, "You find the Dawnbringer; you feel a pulse of energy burst through it.");
   return true;
+}
+
+/**
+ * The searched skeleton lies over the map's own in this party's area alone: the map's is every party's. It belongs to the
+ * area, not to a room, so it stays when the party goes on. Removed for the clients first, as the supply chest is.
+ */
+function showSearched(raid, skeleton) {
+  const { GameObject, ObjectManager } = Shared.core();
+  for (const player of raid.area.getPlayers()) player.getPacketSender().sendObjectRemoval(skeleton);
+  ObjectManager.register(new GameObject(OBJECT.SKELETON_SEARCHED, skeleton.getLocation().clone(), skeleton.getType(), skeleton.getFace(), raid.area), true);
 }
 
 /** Combat forms only; presentation forms and room scenery do not qualify. */
@@ -1669,9 +1724,11 @@ module.exports = function registerVerzik(api) {
   Raid.registerRoom("VERZIK", VerzikRoom);
   api.onBeforeNpcInteraction(talkToVerzik);
   api.onCustomEvent("combat-special:can-use", allowDawnbringer);
+  api.onCustomEvent("combat-special:performed", announcePulsate);
+  api.onCombatHitRoll(dawnbringerNeverSplashes);
   api.onItemDropPolicy(dropDawnbringerItem);
-  api.onGroundItemPickup(pickupDawnbringer);
+  api.onGroundItemPickup(pickupDawnbringer, { atCast: true });
   Shared.onObject(api, OBJECT.SKELETON, searchSkeleton);
 };
 
-Object.assign(module.exports, { VerzikRoom, PILLARS, NPC_BY_MODE, DAWNBRINGER, poisonedWeapon, dropDawnbringerItem, pickupDawnbringer });
+Object.assign(module.exports, { VerzikRoom, PILLARS, NPC_BY_MODE, DAWNBRINGER, poisonedWeapon, dropDawnbringerItem, pickupDawnbringer, announcePulsate, dawnbringerNeverSplashes });

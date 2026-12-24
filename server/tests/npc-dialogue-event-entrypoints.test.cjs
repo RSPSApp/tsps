@@ -307,9 +307,11 @@ test('Troll Stronghold sleeping guards resolve pickpocket attempts',async t=>{
     // its registered death event. This is not a player attack/playthrough.
     f.player.closeInterruptibleInterfaces(); f.npc.getCombat().addDamage(f.player,f.npc.getHitpoints());
     f.npc.setHitpoints(0);
-    for (let i=0;i<80 && f.player.getInventory().getAmount(f.key)===0;i++) core.TaskManager.process();
-    assert.equal(f.player.getInventory().getAmount(f.key),1,'the real death task reaches the kill fallback');
-    assert.ok(core.World.getItems().some(item => item.getOwner() === f.player.getUsername() && item.getItem().getId() === core.ItemIdentifiers.BIG_BONES),
+    const dropped = id => core.World.getItems().filter(item => item.getOwner() === f.player.getUsername() && item.getItem().getId() === id).length;
+    for (let i=0;i<80 && dropped(core.ItemIdentifiers.BIG_BONES)===0;i++) core.TaskManager.process();
+    assert.equal(dropped(f.key),1,'the real death task puts the one key on the floor');
+    assert.equal(f.player.getInventory().getAmount(f.key),0);
+    assert.ok(dropped(core.ItemIdentifiers.BIG_BONES) > 0,
       'the registered NPC drop handler places the guard drop of big bones');
     assert.equal(f.player.getInventory().getAmount(f.otherKey),0);
   });
@@ -678,12 +680,12 @@ test('What Lies Below: at 5 hitpoints there is no hint and the ring is too soon'
   assert.match(JSON.stringify(variant), /operates-the-ring-too-soon/, 'Zaff speaks of the failed attempt');
 });
 
-test('What Lies Below: at 4 hitpoints the hint shows once and the ring seals Surok, kept through a logout', async t => {
+test('What Lies Below: at 4 hitpoints the ring seals Surok without a hint, kept through a logout', async t => {
   const f = kingFight(t), { player, quest, king } = f;
   king.setHitpoints(7);
   f.hit(3);
   assert.equal(king.getHitpoints(), 4);
-  assert.equal(f.summonHints(), 1);
+  assert.equal(f.summonHints(), 0, 'the hint comes with the attack that leaves him on 1');
   await f.operateRing();
   // Zaff's last line starts the way out; the logout comes during that fade.
   const farewell = () => /^Thank you for your help/.test(player.getDialogueManager().getCurrent()?.getText?.() ?? '');
@@ -1222,7 +1224,7 @@ test('Fairytale I pending dig cannot grant a skull after native Drop or override
   inventory.add(new core.Item(core.ItemIdentifiers.SPADE));
   await nativeDig(f); advanceDig(f, 2);
   player.getSkillManager().setCurrentLevels(core.Skill.HITPOINTS, 0);
-  player.appendDeath(); advanceDig(f, 1);
+  player.appendDeath(); advanceDig(f, 3);
   const deathAnimation = player.getAnimation()?.getId();
   assert.equal(deathAnimation, 836, 'the real PlayerDeathTask starts its death pose');
   advanceDig(f, 1);
@@ -1264,8 +1266,8 @@ async function readNatureRecipe(f, quest, first = false) {
   return lines.join(' ').replace(/\s+/g, ' ');
 }
 
-for (const [first, names] of [[1, ['white berries', 'a mort myre pear', 'a mort myre stem']],
-  [29, ['a king worm', 'snape grass', 'a lime']]]) {
+for (const [first, names] of [[1, ['white berries', 'a Mort Myre pear', 'a Mort Myre stem']],
+  [29, ['a kingworm', 'snape grass', 'a lime']]]) {
   test(`Fairytale I native initial and reminder recipes match saved items ${first}-${first + 2}`, async t => {
     const f = fixture(t), other = fixture(t);
     f.player.setUsername(`nature${first}`);

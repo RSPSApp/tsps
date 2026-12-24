@@ -27,7 +27,8 @@
  * takes no second head. Disassemble gives back the mask, the components and the head. The
  * Soul Wars and Emir's Arena imbued helmets keep their own copy of each colour and of the
  * imbued black mask. The Tztok, Vampyric and Tzkal colours come from Ghommal and Laidee
- * Gnonock and give back no head; the Radiant colour is made from the Oathplate one.
+ * Gnonock (combatachievements/SlayerHelmets.CombatAchievements.js) and give back no head; the Radiant colour is made
+ * from the Oathplate one.
  *
  * Uncharge on a charged black mask, (1) to (10), asks "Remove the charges from this item?" and,
  * on "Yes.", turns it into the plain black mask with an objectbox and sound 2672 (rsprox
@@ -36,7 +37,7 @@
  * A mask the Nightmare Zone imbued (marked IMBUED_BY_NMZ_META, carried through a helmet and back)
  * refunds its whole price in points. Any other (a scroll of imbuing, or one imbued before the mark
  * existed) gives a scroll of imbuing back. No recording shows it, so the plain mask's prompt and
- * sound are used and no line is sent. The Soul Wars and Emir's Arena ids aren't built.
+ * sound are used and no line is sent. ScrollOfImbuing.plugin.js uncharges the Soul Wars and Emir's Arena masks.
  *
  * A black mask (i) a PvP death loses (PlayerDeathTask.isPvpDeath, not protected) loses its imbue:
  * it drops for the killer as the plain mask, charges kept, and the victim gets the imbue back as
@@ -208,7 +209,12 @@ function onTask(player) {
   if (!target?.isNpc?.()) return false;
   const request = { player, npc: target.getAsNpc(), onTask: false };
   pluginApi.emitCustomEvent("slayer:on-task", request);
-  return request.onTask === true;
+  if (request.onTask === true) return true;
+  // Content where a helmet boosts without a task: "slayer-helmet:off-task" { player, npc, active } (the TzKal
+  // helmet's in the Inferno and the Fight Cave).
+  const offTask = { player, npc: request.npc, active: false };
+  pluginApi.emitCustomEvent("slayer-helmet:off-task", offTask);
+  return offTask.active === true;
 }
 
 function salveApplies(player, style) {
@@ -420,6 +426,33 @@ function combineRecolour(player, helmItem, helmSlot, base, colour, result) {
   combineSound(player);
 }
 
+/** The carried helmet of the plain colour, imbued or not: this one, wherever it is by now, or without one the first. */
+function plainHelmet(player, item) {
+  const isPlain = (carried) => helmetTable().byId.get(Number(carried?.getId?.()))?.recolour === null;
+  return player.getInventory().getItems().find((carried) => isPlain(carried) && (!item || carried === item));
+}
+
+/** "slayer-helmet:is-plain" { player, item, plain }: whether that carried item can still take a colour. */
+function isPlainHelmet(query) {
+  query.plain = plainHelmet(query.player, query.item) !== undefined;
+}
+
+/**
+ * "slayer-helmet:customise" { player, colour, item, done }: the Combat Achievements doormen give a carried plain
+ * helmet a colour that needs no head (Tztok, Vampyric, Tzkal), of the same form (plain, or either imbue).
+ */
+function customise(request) {
+  const { player, colour } = request;
+  const recolour = RECOLOURS.find((entry) => entry.name === colour && !entry.head);
+  const helmet = plainHelmet(player, request.item);
+  const result = recolour && helmet ? objId(recolour.item(helmetTable().byId.get(helmet.getId()).form.helm)) : null;
+  if (result == null) return;
+  helmet.setId(result);
+  player.getInventory().refreshItems();
+  pluginApi.emitCustomEvent("equipment:changed", { player });
+  request.done = true;
+}
+
 /** Check (inventory or worn): the task, as the enchanted gem inside it shows (Slayer.plugin.js). */
 function check({ player }) {
   pluginApi.emitCustomEvent("slayer:check", { player, handled: false });
@@ -453,6 +486,8 @@ function disassemble(event) {
   if (!entry || entry.recolour?.disassemble === false) return true;
   const head = entry.recolour?.headId ?? null;
   const inventory = player.getInventory();
+  const slot = inventory.getItems().indexOf(item);
+  if (slot < 0) return true;
   const goggles = gogglesRequired(player);
   // Ours: no message is recorded for a full inventory.
   if (inventory.getFreeSlots() < PARTS.length + (goggles ? 1 : 0) + (head != null ? 1 : 0)) {
@@ -460,7 +495,8 @@ function disassemble(event) {
     return true;
   }
   const nmzImbued = nmzMark(item);
-  inventory.deleteNumber(item.getId(), 1);
+  // The clicked one, also when the pack holds another of the same helmet.
+  inventory.deleteAtSlot(slot, 1);
   if (nmzImbued) inventory.add(new pluginApi.core.Item(entry.mask, 1, nmzImbued), false);
   else inventory.adds(entry.mask, 1);
   for (const part of PARTS) inventory.adds(part, 1);
@@ -639,7 +675,7 @@ function loseImbueOnPvpDeath(event) {
 
 /**
  * `onPlayerDeathDrops`: the recolour heads the PvP death took off its helmets join its untradeables, which go where the
- * death's other untradeables do (back to the victim, as a death with a killer makes no grave).
+ * death's other untradeables do (the grave).
  */
 function returnRecolourHeads({ player, untradeables }) {
   const heads = pendingDeathHeads.get(player);
@@ -756,6 +792,8 @@ module.exports = {
     api.onItemOnItem(imbue, { noted: false });
     api.onItemOnItem(assemble, { noted: false });
     api.onItemOnItem(recolour, { noted: false });
+    api.onCustomEvent("slayer-helmet:is-plain", isPlainHelmet);
+    api.onCustomEvent("slayer-helmet:customise", customise);
     // Partner is co-op Slayer's panel (slayer/Partner.Slayer.js); the Log is the Slayer Kill Log.
     // Handling both keeps the worn click from taking the helmet off.
     const actions = { Disassemble: disassemble, Check: check, Partner: openPartner, Log: openKillLog };

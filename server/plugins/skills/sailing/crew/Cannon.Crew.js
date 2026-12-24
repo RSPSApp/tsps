@@ -69,4 +69,5 @@ function attach(api) {
 module.exports = attach;
 module.exports.work = work;
 module.exports.refuseIfManned = refuseIfManned;
+module.exports.BUSY = BUSY;
 module.exports.CREW_FACILITY_CANNON = CREW_FACILITY_CANNON;

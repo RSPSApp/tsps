@@ -1,5 +1,5 @@
 const Common = require('./Common.Leviathan');
-const { Fight } = require('./Fight.Leviathan');
+const { Encounter } = require('./Encounter.Leviathan');
 const Records = require('./Records.Leviathan');
 // Revision241 cache locations, independently checked for Travel actions.
 const CAMP_BOAT = 49212, ISLAND_BOAT = 49213, SCAR_STONE = 49209;
@@ -31,24 +31,14 @@ function areaClass() {
   };
   return AreaClass;
 }
-class Session {
+class Session extends Encounter {
   constructor(player) {
-    this.player = player; this.awakened = false; this.ended = false; this.fight = null; this.perfectKills = 0;
-    this.previousNpcViewDistance = player.getNpcViewDistance();
-    player.setNpcViewDistance(Math.max(this.previousNpcViewDistance, Common.data.npcViewDistance));
-    this.area = new (areaClass())(); this.area.session = this;
+    super(player, new (areaClass())());
+    this.perfectKills = 0; this.area.session = this;
     const { sourceChunkX, sourceChunkY, width, height, planes } = Common.data.instance;
     for (const z of planes) for (let x = 0; x < width; x++) for (let y = 0; y < height; y++)
       this.area.setChunk(z, x, y, { sourceChunkX: sourceChunkX + x, sourceChunkY: sourceChunkY + y, sourcePlane: z, rotation: 0 });
-    this.tails = Common.data.tails.map(({ npc, tile, face }) => {
-      const tail = this.spawn(Common.ids.npcs[npc], tile);
-      if (tail) {
-        tail.setScriptedMovement(true);
-        tail.getMovementQueue().setBlockMovement(true);
-        tail.setFace(Common.core.Direction[face]);
-      }
-      return tail;
-    }).filter(Boolean);
+    this.spawnTails();
     // rsprox 227 (00100 tick 4743, 01751 tick 12491): on arrival the island rowboat is the
     // Escape/Quick-escape boat (49215); the kill turns it into the Travel boat (49214).
     Common.replaceLoc(this.area, Common.data.site.islandBoat, Common.ids.locs.boatEscape);
@@ -62,32 +52,6 @@ class Session {
    */
   sealArena() {
     Common.replaceLoc(this.area, Common.data.site.handholds, Common.ids.locs.handholdsWall);
-  }
-  tile(tile) { return Common.tile(this.area, tile); }
-  sourceTile(tile) { return Common.sourceTile(this.area, tile); }
-  spawn(id, tile) {
-    const at = this.tile(tile), npc = Common.api.spawnNpc({ id, x: at.getX(), y: at.getY(), z: at.getZ(), owner: this.player, ownerOnly: true, wanderRadius: 0 });
-    if (npc) { npc.__skipDefaultRespawn = true; this.area.add(npc); }
-    return npc;
-  }
-  biteTails() {
-    for (const tail of this.tails) {
-      const entry = Common.data.tails.find(entry => Common.ids.npcs[entry.npc] === tail.getId());
-      if (tail.isRegistered() && entry) Common.animate(tail, entry.bite);
-    }
-  }
-  start() {
-    if (this.ended || this.fight && !this.fight.over) return;
-    this.fight?.stop();
-    const fight = new Fight(this); this.fight = fight; fight.start();
-    const { Task, TaskManager } = Common.core;
-    TaskManager.submit(new (class extends Task {
-      constructor() { super(1, null, false); }
-      execute() {
-        if (fight.stopped || fight.session.ended || fight.session.fight !== fight) { this.stop(); return; }
-        fight.process();
-      }
-    })());
   }
   scheduleRespawn(fight) {
     Common.later(Common.data.inferred.respawnTicks, () => {
@@ -305,7 +269,7 @@ function attach(api) {
   api.onObjectInteraction('Stepping Stone', { Cross: cross });
   api.onObjectInteraction('Scoreboard', { Read: readScoreboard });
   api.onBeforeObjectInteraction(readScoreboardParent);
-  api.onNpcInteraction('Catalytic Guardian', { 'Talk-to': guardian });
+  api.onNpcInteraction('Catalytic Guardian', { 'Talk-to': guardian, Travel: guardian });
   api.onPlayerLogin(recover);
   api.onPlayerDeath(death);
   api.onCustomEvent('gravestones:grave-location', grave);

@@ -122,11 +122,18 @@ function createEncounterLifecycle({ stageOf, contains, retreat, arrived, remove 
     return true;
   }
 
+  /** The boss is on his way to the next room (or is about to be): nothing may hurt him until he arrives. */
+  function retreating(state) {
+    if (!current(state) || state.finalDeath) return false;
+    return state.pendingPhase !== null || state.deferredLethal
+      || phaseForHitpoints(state.boss.getHitpoints()) > state.phase;
+  }
+
   function leave(player, reason = "left") {
     return cancel(players.get(player), reason);
   }
 
-  return { begin, process, beforeDeath, claimVictory, leave,
+  return { begin, process, beforeDeath, claimVictory, leave, retreating,
     forPlayer: (player) => players.get(player) ?? null,
     forBoss: (boss) => bosses.get(boss) ?? null };
 }

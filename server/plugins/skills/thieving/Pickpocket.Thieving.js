@@ -8,7 +8,7 @@
  * The Ardougne Diary's +10% success and 56/84/140 coin pouches answer "thieving:pickpocket-target"
  * from plugins/items/diaryrewards/Pickpocketing.DiaryRewards.js.
  * The Wealthy citizen's urchin distraction and house key dry streak are WealthyCitizens.Thieving.js.
- * Not modelled: the H.A.M. camp's concussion and ejection on a failure.
+ * The H.A.M. Hideout's concussions, and being thrown out of it, are HamHideout.Thieving.js ("thieving:struck").
  *
  * rsprox captures (recordings 335, 338, 339, 691, 2601, 3059, 3228 and Leagues/Grid Master 95,
  * 1723, 3275): every line is a spam message except a target's own `channel` (the Digsite
@@ -117,6 +117,14 @@ function questComplete(player, key) {
   const request = { player, key, complete: null };
   pluginApi.emitCustomEvent("quest:is-complete", request);
   return typeof request.complete === "boolean" ? request.complete : Number(player.getAttribute(`quest.${key}.stage`)) >= 2;
+}
+
+/** Started and not yet complete. */
+function questInProgress(player, key) {
+  const request = { player, key, started: null };
+  pluginApi.emitCustomEvent("quest:is-started", request);
+  const started = typeof request.started === "boolean" ? request.started : Number(player.getAttribute(`quest.${key}.stage`)) >= 1;
+  return started && !questComplete(player, key);
 }
 
 function wearsThievingCape(player) {
@@ -264,6 +272,13 @@ function rollLoot(player, target, random = Math.random) {
     }
     return [...loot, rolled(entry, roll(entry.amount, random))];
   }
+  // Wiki (H.A.M. Member): during the quest, one time in five one of these table items, each as likely.
+  const { duringQuest } = target;
+  if (duringQuest && questInProgress(player, duringQuest.key) && random() < rateOf(duringQuest.rate)) {
+    const id = duringQuest.ids[Math.floor(random() * duringQuest.ids.length)];
+    const entry = target.table.find((row) => row.id === id);
+    return [...loot, rolled(entry, roll(entry.amount, random))];
+  }
   let pick = random();
   for (const entry of target.table ?? []) {
     pick -= tableRate(player, target, entry);
@@ -290,7 +305,8 @@ function storedGems(player, id, amount) {
 
 /**
  * Hands the loot over: coins as the target's coin pouch; the rogue outfit may double it, and
- * content's `multiplier` (a league fragment's double loot) multiplies it again. Clues are never more.
+ * content's `multiplier` (a league fragment's double loot) multiplies it again. Clues and a content's `single` item (a
+ * medallion fragment, of which a player holds one) are never more.
  * What the inventory has no room for (a doubled pouch's coins, a doubled item) falls to the floor.
  * Returns the loot as given (amounts doubled), for its lines.
  */
@@ -299,15 +315,15 @@ function giveLoot(player, target, loot, random = Math.random, multiplier = 1, ex
   const rogueDoubled = !target.single && random() < rogueDoubleChance(player);
   const times = target.single ? 1 : (rogueDoubled ? 2 : 1) * Math.max(1, multiplier | 0);
   // After the success line, before the loot (https://rsprox.com/recordings/669231df71e54e08b040dac9666a414d/?from=7030&to=7032#t7031).
-  // Ours: nothing is said when there is only a clue, which is never doubled.
-  if (rogueDoubled && loot.some(({ clue }) => !clue)) {
+  // Ours: nothing is said when there is only a clue or a `single` item, which are never doubled.
+  if (rogueDoubled && loot.some(({ clue, single }) => !clue && !single)) {
     say(player, target, "Your rogue clothing allows you to steal twice as much loot!");
     if (stackedLine) say(player, target, stackedLine);
   }
   const inventory = player.getInventory();
   const given = [];
   for (const item of loot) {
-    const { id, amount, clue } = item;
+    const { id, amount } = item;
     if (id === core.ItemIdentifiers.COINS && target.coinPouch) {
       // The full-inventory check ran at the click; worn gear taken off before this resolves can fill the last slot.
       inventory.forceAdd(player, new core.Item(target.coinPouch.id, 1));
@@ -329,7 +345,7 @@ function giveLoot(player, target, loot, random = Math.random, multiplier = 1, ex
       given.push({ ...item, amount: 1, tracked });
       continue;
     }
-    const total = clue ? amount : amount * times;
+    const total = item.clue || item.single ? amount : amount * times;
     const left = total - storedGems(player, id, total);
     // Wiki (Seed box): "Seeds pickpocketed from Master Farmers will now be directly placed into an open seed box."
     const request = { player, itemId: id, amount: left, stored: 0 };
@@ -806,7 +822,7 @@ function pickpocket(event) {
   // The stun's last tick still holds the player in place but no longer stops a pickpocket.
   if (core.World.getProcessCycle() - (caughtAt.get(player) ?? -Infinity) < CAUGHT_HOLD_TICKS || player.getTimers().getTicks(core.TimerKey.STUN) > PICKPOCKET_STUN_TICKS - PICKPOCKET_STUN_LOCK_TICKS) return remark(player, npc);
   if (core.CombatFactory.inCombat(player)) {
-    player.sendMessage("You must wait a few seconds after being in combat to do this.");
+    player.sendMessage("You can't pickpocket during combat.");
     return;
   }
   if (core.CombatFactory.inCombat(npc)) {

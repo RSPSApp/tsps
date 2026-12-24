@@ -1,9 +1,11 @@
 const { hasKey } = require("../../items/KeyAvailability");
 /** Dragon Slayer I: revision240 RSProx stages, offerings, voyage and Elvarg proof. See docs/f2p-adventure-parity.md. */
 const CameraShake = require("../../interface/CameraShake.plugin");
+const { died } = require("../../world/Landing");
 
 module.exports = function registerDragonSlayerQuest(api) {
   const { Skill, Item, Location, Animation, Graphic, GameObject, ForceMovement, TaskManager, CountdownTask, TemplatedInstanceArea, DialogueChainBuilder, Area, Boundary, ChatType, CombatSpells, CombatType, MagicCombatMethod, PendingHit, Projectile, ActionDialogue, StatementDialogue, ItemIdentifiers, NpcIdentifiers, ObjectIdentifiers } = api.core;
+  const { closeSideTabs, reopenSideTabs, holdSceneClicks } = require("../QuestScenes");
   const { registerQuest, startTranscript, getRegisteredQuests, loadTranscripts, questStartMessage } = require("../QuestRuntime");
 
   const GUILDMASTER_NPC_ID = NpcIdentifiers.GUILDMASTER;
@@ -511,13 +513,24 @@ module.exports = function registerDragonSlayerQuest(api) {
     sourceTile(x, y, z = this.plane) { return this.tile(x - this.origin[0], y - this.origin[1], z); }
     canTeleport() { return false; }
     canAttack() { return false; }
+    /** The end of the scene for its player, whether or not they were taken into the copy. */
+    release() {
+      const player = this.owner;
+      scenes.delete(player); TaskManager.cancelTasks(this);
+      // Without a continue line, the clouds' box would stay up for one taken out of the voyage.
+      if (this.clouds && player.getDialogueManager().getCurrent() === this.clouds) player.getPacketSender().sendInterfaceRemoval();
+      for (const npc of this.actors) api.removeNpc(npc);
+      player.getMovementQueue().setBlockMovement(false); player.setUntargetable(false);
+      player.getPacketSender().sendVarbit(6719, 0).sendVarbit(542, 0).sendVarbit(4606, 0).closeSubInterface(SCENE_OVERLAY_UID);
+      // Released with the camera: the lair gives both back once its fade is over.
+      if (!this.cameraReleased) {
+        player.getPacketSender().sendCameraUnlock(false).sendCameraReset();
+        reopenSideTabs(player);
+      }
+    }
     postLeave(mobile, logout) {
       if (mobile === this.owner) {
-        scenes.delete(mobile); TaskManager.cancelTasks(this);
-        for (const npc of this.actors) api.removeNpc(npc);
-        mobile.getMovementQueue().setBlockMovement(false); mobile.setUntargetable(false);
-        mobile.getPacketSender().sendVarbit(6719, 0).sendVarbit(542, 0).sendVarbit(4606, 0).closeSubInterface(SCENE_OVERLAY_UID);
-        if (!this.cameraReleased) mobile.getPacketSender().sendCameraUnlock(false).sendCameraReset();
+        this.release();
         if (logout) mobile.moveTo(this.returnTile);
       }
       super.postLeave(mobile, logout);
@@ -542,14 +555,20 @@ module.exports = function registerDragonSlayerQuest(api) {
     if (quest.getStage(player) !== STAGE_NED_READY || scenes.has(player) || actions.has(player)) return;
     const scene = new VoyageScene(player); scenes.set(player, scene); freeze(player); fade(player, true);
     player.getPacketSender().sendVarbit(6719, 2).sendVarbit(542, 1).sendVarbit(4606, 1);
+    closeSideTabs(player);
     later(scene, 2, () => {
       for (let axis = 0; axis < 5; axis++) CameraShake.send(player.getPacketSender(), "atmospheric", axis, 0);
       player.getPacketSender().sendSong(147).sendJingle(172, 0).sendInterfaceScript(MAIN_MODAL_OPEN, SHIP_JOURNEY_BACKGROUND)
         .sendInterface(SCENE_INTERFACE.journey).sendClientScript(1131, 3);
     });
-    later(scene, 14, () => player.getPacketSender().sendInterfaceScript(MAIN_MODAL_OPEN, NO_MODAL_BACKGROUND).sendInterface(SCENE_INTERFACE.route));
+    later(scene, 14, () => {
+      // The side tabs come back with the route map, not with the end of the voyage (rev 240 4952, rev 242 3153, rev 243 11574).
+      reopenSideTabs(player);
+      player.getPacketSender().sendInterfaceScript(MAIN_MODAL_OPEN, NO_MODAL_BACKGROUND).sendInterface(SCENE_INTERFACE.route);
+    });
     later(scene, 20, () => {
       // rev242 capture tick 3158: the player stands south of Ned the whole voyage, facing east at first.
+      if (died(player)) { scene.release(); scene.destroy(); return; }
       player.moveTo(scene.sourceTile(2066, 5516)); scene.enter(player);
       player.setPositionToFace(scene.sourceTile(2067, 5516));
       scene.ned = sceneActor(scene, NED_SCENE_ID, 2066, 5517);
@@ -572,7 +591,10 @@ module.exports = function registerDragonSlayerQuest(api) {
     if (!(scene instanceof VoyageScene)) return;
     if (stepId === "m7RQ3q") {
       event.handled = true; event.end = true; freeze(player);
-      StatementDialogue.send(player, "Clouds surround the ship.", false);
+      // A talk of its own, held until the next line opens (rev 243, ad3d17b3 at 20055-20060): Ned's talk ends on this
+      // tick, and closes a box that no talk holds.
+      scene.clouds = new ActionDialogue(0, { execute: () => StatementDialogue.send(player, "Clouds surround the ship.", false) }, true);
+      player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(scene.clouds));
       player.getPacketSender().sendSubInterface(SCENE_OVERLAY_UID, SCENE_INTERFACE.clouds, 1).sendSong(360).sendSoundEffect(3762, 1, 0);
       later(scene, 5, () => voyageContinue(player, stepId)); return;
     }
@@ -646,6 +668,14 @@ module.exports = function registerDragonSlayerQuest(api) {
       });
     }
   }
+  /** Died before the copy opened: the scene doesn't fetch them from their respawn. In the copy, leaving it ends the scene. */
+  function handleDied({player}) {
+    const scene = scenes.get(player);
+    if (!scene || player.getArea() === scene) return;
+    scene.release(); scene.destroy();
+    // The journey or the route map.
+    player.getPacketSender().sendInterfaceRemoval();
+  }
   function cleanup({player}) {
     pendingStart.delete(player);
     const scene = scenes.get(player);
@@ -660,6 +690,7 @@ module.exports = function registerDragonSlayerQuest(api) {
       TaskManager.cancelTasks(token); actions.delete(player);
       player.getPacketSender().sendCameraUnlock(false).sendCameraReset().closeSubInterface(SCENE_OVERLAY_UID);
     }
+    reopenSideTabs(player);
     player.setForceMovement(null);
     player.getMovementQueue().setBlockMovement(false); player.setUntargetable(false);
   }
@@ -1547,10 +1578,14 @@ module.exports = function registerDragonSlayerQuest(api) {
     if (saved(player, ELVARG_SEEN_ATTRIBUTE)) { player.moveTo(TILE.crandorLair.clone()); return; }
     const scene = new VoyageScene(player, true); scene.returnTile = TILE.crandorLair.clone(); scenes.set(player, scene);
     freeze(player); fade(player, true); player.getPacketSender().sendVarbit(6719, 2).sendVarbit(542, 1);
+    closeSideTabs(player);
     for (let axis = 0; axis < 5; axis++) CameraShake.send(player.getPacketSender(), "atmospheric", axis, 0);
     // rev242 capture ticks 3420-3440: the player waits out of shot in the scene's south-west corner (+3);
     // Elvarg appears facing west (+4), seven footsteps sound (+9) and she walks five tiles west (+10..+14).
-    later(scene, 3, () => { player.moveTo(scene.sourceTile(2840, 9624)); scene.enter(player); });
+    later(scene, 3, () => {
+      if (died(player)) { scene.release(); scene.destroy(); return; }
+      player.moveTo(scene.sourceTile(2840, 9624)); scene.enter(player);
+    });
     later(scene, 4, () => {
       scene.elvarg = sceneActor(scene, ELVARG_INTRO_NPC_ID, 2854, 9638);
       scene.elvarg?.setPositionToFace(scene.sourceTile(2840, 9639));
@@ -1572,6 +1607,7 @@ module.exports = function registerDragonSlayerQuest(api) {
       later(token, 4, () => {
         if (actions.get(player) !== token) return;
         actions.delete(player); player.getMovementQueue().setBlockMovement(false); player.setUntargetable(false);
+        reopenSideTabs(player); // rev 240 5142, rev 242 3440, rev 243 11755: with the end of the hold
         player.getPacketSender().sendCameraUnlock(false).sendCameraReset().sendInterfaceRemoval().closeSubInterface(SCENE_OVERLAY_UID);
       });
     });
@@ -1673,7 +1709,9 @@ module.exports = function registerDragonSlayerQuest(api) {
     });
     later(token, 4, () => {
       if (actions.get(player) !== token) return;
-      actions.delete(player); player.setForceMovement(null); player.moveTo(end); player.getMovementQueue().setBlockMovement(false);
+      actions.delete(player); player.setForceMovement(null); player.getMovementQueue().setBlockMovement(false);
+      if (died(player)) return;
+      player.moveTo(end);
       if (entering && !saved(player, ELVARG_KILLED_ATTRIBUTE)) api.emitCustomEvent("elvarg:enter", {player, handled:false, aggressive:true});
       else if (!entering) api.emitCustomEvent("elvarg:leave", {player});
     });
@@ -2034,6 +2072,8 @@ module.exports = function registerDragonSlayerQuest(api) {
   api.onPlayerLogin(syncState);
   api.onPlayerMapSquareChange(handleMapSquareChange);
   api.onPlayerLogout(cleanup);
+  api.onCustomEvent("player:died", handleDied);
+  holdSceneClicks(api, (player) => scenes.has(player));
   api.onPlayerDisconnect(cleanup);
   api.onCustomEvent("npc-dialogue:action", handleDialogueAction);
   api.onCustomEvent("npc-dialogue:menu", guildmasterOtherOptions);

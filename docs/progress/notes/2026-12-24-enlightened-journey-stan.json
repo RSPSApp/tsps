@@ -1,0 +1,8 @@
+{
+  "item": "Quests/Enlightened Journey",
+  "note": "2026-12-24, branch fix/enlightened-journey-rsprox-parity: after the quest Assistant Stan takes Auguste's place at Taverley's balloon on the tick the player lands from a teleport away (rsprox bcc1c3e9 tick 2750, 55eb9510 tick 2243); before, only the first balloon trip back did it. Leaving on foot is not recorded. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/EnlightenedJourney.Quest.js",
+    "server/tests/enlightened-journey-rsprox-parity.test.cjs"
+  ]
+}

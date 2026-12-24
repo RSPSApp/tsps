@@ -30,8 +30,8 @@
     "section": "Waits and composed clicks (the SDK's own)"
   },
   "actions_buildFurniture": {
-    "signature": "sdk.client.actions.buildFurniture(space, slot, { timeoutTicks = 20 } = {})",
-    "description": "In your own house in building mode: Build on the nearest `space` (a hotspot, such as /chair space/i, or a loc {x, y, id}), then pick row `slot` (1-based, as the furniture menu lists it). Waits until the piece stands there.",
+    "signature": "sdk.client.actions.buildFurniture(space, slot, { option = \"Build\", timeoutTicks = 20 } = {})",
+    "description": "In your own house in building mode: Build on the nearest `space` (a hotspot, such as /chair space/i, or a loc {x, y, id}), then pick row `slot` (1-based, as the furniture menu lists it). Waits until the piece stands there. `option` \"Upgrade\" on a standing piece makes the next one from it (a furniture row's `at.upgrades`).",
     "section": "Skilling"
   },
   "actions_buildRoom": {
@@ -86,7 +86,7 @@
   },
   "actions_clickTransport": {
     "signature": "sdk.client.actions.clickTransport(transport)",
-    "description": "Click the loc or NPC a planned transport takes (a planTravel leg's `transport`), from near its origin: `{ kind, name, id, x, y, option, opensFirst? }`, where opensFirst means the click opened a closed loc and the transport's own click is still to come. `{ error }` when nothing near offers it.",
+    "description": "Click the loc or NPC a planned transport takes (a planTravel leg's `transport`), from near its origin: `{ kind, name, id, x, y, option, opensFirst? }`, where opensFirst means the click opened a closed loc and the transport's own click is still to come. `{ error }` when nothing near offers it, with `down: true` while the plant it cuts through is a stump.",
     "section": "Waits and composed clicks (the SDK's own)"
   },
   "actions_closeBank": {
@@ -259,6 +259,11 @@
     "description": "Open the Group Ironman group storage from the open bank (its Group Storage button), as a member of a group.",
     "section": "Banks and shops"
   },
+  "actions_openQuestJournal": {
+    "signature": "sdk.client.actions.openQuestJournal(name, { timeoutTicks = 5 } = {})",
+    "description": "Open a quest's journal from the quest list (Read journal) by the quest's name, as a player does. `lines` are its words. Fails with `not_started` when the click opens the quest's overview instead, as it does for most quests not yet started.",
+    "section": "Quest Helper and quest journals"
+  },
   "actions_openShop": {
     "signature": "sdk.client.actions.openShop(target = /shop|store|general/i, { timeoutTicks = 30 } = {})",
     "description": "Open a shop by its keeper (name or pattern), walking to them.",
@@ -281,13 +286,13 @@
   },
   "actions_planRoute": {
     "signature": "sdk.client.actions.planRoute(x, y, z, options = {})",
-    "description": "queries.planTravel(x, y, z, options), the same answer, spread over game ticks: it searches a slice at a time and waits a tick whenever the bots' shared share of this tick is spent, so a long or failing search never stalls the game. Searches take turns, first come first served, PLAN_ACTIVE at a time; one that has used PLAN_TURN_MS without an answer goes to the back of the line. Use it for any plan whose route may be long or not exist; a script waits for it as for any action.",
+    "description": "queries.planTravel(x, y, z, options), the same answer, spread over game ticks: it searches a slice at a time and waits a tick whenever the bots' shared share of this tick is spent, so a long or failing search never stalls the game. Searches take turns, first come first served, PLAN_ACTIVE at a time; one that has used PLAN_TURN_MS without an answer lets short ones past and is finished in order with the other long ones. Use it for any plan whose route may be long or not exist; a script waits for it as for any action.",
     "section": "Getting about"
   },
   "actions_questHelper": {
     "signature": "sdk.client.actions.questHelper(questKey, { variant, radius = 32, timeoutTicks = 40, events = [] } = {})",
-    "description": "Ask the client's Quest Helper for a quest's current step, as its panel does: the quest list once, the quest selected when it changes, then one evaluate request with the snapshot of what this client holds (read.getQuestHelperSnapshot), chunked as the client chunks a large one, and the reply read from the messages the client is sent (read.getQuestHelper). `questKey` is the catalog's key (\"cooks_assistant\"). Succeeds with `step` (the active step: text, targets, dialogue choices, requirements) and the whole `result`; fails with the server's error, or on no reply within `timeoutTicks`. `variant`: a helper variant the catalog lists. Fails with `panel_open`, sending nothing, while the player's own Quest Helper panel is answered under another session (the server keeps one session a player, so each would close the other's).",
-    "section": "Quest Helper"
+    "description": "Ask the client's Quest Helper for a quest's current step, as its panel does: the quest list once, the quest selected when it changes, then one evaluate request with the snapshot of what this client holds (read.getQuestHelperSnapshot), chunked as the client chunks a large one, and the reply read from the messages the client is sent (read.getQuestHelper). `questKey` is the catalog's key (\"cooks_assistant\"). Succeeds with `step` (the active step: text, targets, dialogue choices, requirements; a puzzle's button it draws a box on is among `widgetHighlights` as `{ kind: \"drawn\", id, child? }`, two joined by an arrow as `{ kind: \"drag\", id, child, to }`) and the whole `result`; fails with the server's error, or on no reply within `timeoutTicks`. `variant`: a helper variant the catalog lists. Fails with `panel_open`, sending nothing, while the player's own Quest Helper panel is answered under another session (the server keeps one session a player, so each would close the other's).",
+    "section": "Quest Helper and quest journals"
   },
   "actions_removeFurniture": {
     "signature": "sdk.client.actions.removeFurniture(piece, { timeoutTicks = 20 } = {})",
@@ -496,7 +501,7 @@
   },
   "queries_canCast": {
     "signature": "sdk.client.queries.canCast(handle, spellName)",
-    "description": "Whether the player can cast a combat spell (by name) now: the spellbook it is in, the Magic level, and the runes and equipment the spell takes (a staff's runes count).",
+    "description": "Whether the player can cast a combat or teleport spell (by name) now: the spellbook it is in, the Magic level, and the runes and equipment the spell takes (a staff's runes count).",
     "section": "queries"
   },
   "queries_canPray": {
@@ -706,7 +711,7 @@
   },
   "queries_unmetRequirements": {
     "signature": "sdk.client.queries.unmetRequirements(requirement = {})",
-    "description": "The requirements this player does not meet, as readable reasons (`[]`: it meets them all), checked as planTravel checks a transport's: from what the client was sent (its skill levels, what it carries and wears, the quest list's and the diary tab's variables). `requirement`: `{ skills, items, quests, varbits, varps }`, each in the transports' own format (`skills: \"40 Agility; 30 Thieving\"`, `items: \"1925=1|ROPE=1\"`, `quests: \"Dragon Slayer I\"`, `varbits: \"4560>2\"`), or friendlier: `skills: { agility: 40 }`, `quests: [\"Dragon Slayer I\"]`, `items: [{ id: 954, count: 1 }]` (all of them).",
+    "description": "The requirements this player does not meet, as readable reasons (`[]`: it meets them all), checked as planTravel checks a transport's: from what the client was sent (its skill levels, what it carries and wears, the quest list's and the diary tab's variables). `requirement`: `{ skills, items, quests, varbits, varps }`, each in the transports' own format (`skills: \"40 Agility; 30 Thieving\"`, `items: \"1925=1|ROPE=1\"` (`\"WORN_616=1\"`: worn, not only carried), `quests: \"Dragon Slayer I\"`, `varbits: \"4560>2\"`), or friendlier: `skills: { agility: 40 }`, `quests: [\"Dragon Slayer I\"]`, `items: [{ id: 954, count: 1 }]` (all of them).",
     "section": "queries"
   },
   "queries_weaponInterface": {
@@ -991,7 +996,7 @@
   },
   "read_getNearbyNpcs": {
     "signature": "sdk.client.read.getNearbyNpcs({ radius = DEFAULT_RADIUS } = {})",
-    "description": "NPCs the player can see within `radius` tiles: index, id, name, position, options, health.",
+    "description": "NPCs the player can see within `radius` tiles: index, id, shownId (the form a multi-NPC is drawn in), name, position, options, health.",
     "section": "read"
   },
   "read_getNearbyPlayers": {
@@ -1146,7 +1151,7 @@
   },
   "read_interfaceComponents": {
     "signature": "sdk.client.read.interfaceComponents(groupId)",
-    "description": "The interface's static layout from the cache: every named component, `{ id, uid, name }`.",
+    "description": "The interface's static layout from the cache: every named component, `{ id, uid, name }`, with the `text` it is drawn with when it has its own.",
     "section": "read"
   },
   "read_interfaceName": {
@@ -1366,7 +1371,7 @@
   },
   "read_spellbook": {
     "signature": "sdk.client.read.spellbook(handle)",
-    "description": "The player's spellbook: \"normal\", \"ancient\" or \"lunar\".",
+    "description": "The player's spellbook: \"normal\", \"ancient\", \"lunar\" or \"arceuus\".",
     "section": "read"
   },
   "read_takeClient": {

@@ -1,9 +1,12 @@
 # Holiday reward retrieval
 
-Diango's native Holiday-items option opens the existing rareitems_diango interface.
+Diango's native Holiday-items option, and "I'd like to check holiday items please!" in his talk, open the existing
+rareitems_diango interface.
 The active cache's enum708 identifies each dynamic child index, and script450 takes
 the title plus eight signed unlock masks. It renders and updates real reward icons.
-No custom replacement interface, new item IDs or fresh-account unlocks are added.
+No custom replacement interface or new item IDs are added. A fresh account starts with the two rewards
+live unlocks for everyone ([below](#rewards-that-need-no-event)). [holiday-events.md](holiday-events.md) lists how
+each event's rewards are reached.
 
 ## Evidence
 
@@ -24,7 +27,8 @@ No custom replacement interface, new item IDs or fresh-account unlocks are added
 ## Completion contract
 
 Event plugins emit `holiday-rewards:unlock` with `{player,items:[cacheSymbol,...]}`
-only after their authoritative completion gate. `accepted` reports validation.
+only after their authoritative completion gate. `accepted` reports validation, and `added`
+names the items that were still locked, for the event's own unlock lines.
 The whole symbol list is checked against the native catalogue before persisting
 `holiday-rewards:unlocked`; repeat notifications are idempotent. Player login alone,
 owning an item, an active date or opening Diango does not grant completion.
@@ -118,6 +122,41 @@ family's entry only when that family holds exactly one entry (the 25th anniversa
 share a family but are separate entries). The recording only shows base items, so the
 alternate rule is an inference from the shared family.
 
+## Rewards that need no event
+
+Recordings 240/911348 and 240/911378 are the maintainers' own; what is cited from them here is what the
+[review of the pull request](https://github.com/RSPSApp/tsps/pull/10004) quotes. Neither rsprox.net nor rsprox.com has a hand-over of
+Gilbert's or of the banana hat.
+
+- **Everyone has them** (`UNLOCKED_BY_DEFAULT`, read when Diango's list opens and never saved): the Runefest shield and the
+  Oculus orb. The Wiki has the shield as "now unlocked by default" and the orb as free from Diango's Holiday Item Retrieval. All seven recorded lists
+  (229/259, 260 and 2592, 230/2850 and 2923, 232/3200, 237/3988) hold the shield, and all but 260 the orb; that list also lacks
+  three items the others have, which fits an account that owns them. An eighth, 240/911348 (ticks 128-132), is of an
+  account that had only just taken the banana hat, and holds exactly these two.
+  The Premier Shield emote is the same (`"granted": true` in `emotes.json`): its varbit is sent at login.
+- **Gilbert** (`Gilbert.HolidayRewards.js`), in the meadow south-east of Barbarian Village, hands over the five rainbow items, one at a
+  time or all that the player lacks. Nobody here has done the 2022 or 2024 Pride event, so he and Sir Kit
+  Breaker speak as to such a player: rev 232 recording 3219 shows that menu.
+  - **"Do you have any rainbow items I can claim?"** unlocks all five, the love crossbow and the poet's jacket at Diango, each with
+    `You've unlocked a holiday item: <col=ef1020>Rainbow cape</col> - collect it from Diango.` It happens as "Absolutely! ..." is
+    continued and the item menu opens (240/911378, ticks 1776-1778: crown shirt, cape, love crossbow, poet's jacket, jumper). That
+    player already had the crown and scarf, so their place after those is our choice.
+  - **"Can I have a flower crown?"** gives the scarf and the crown, in that order, with `You've received a holiday item: ` and the name for
+    each, and a box showing both (240/911378, ticks 1762-1767). The player says the question aloud first. Ours: a player who has
+    the scarf gets the crown alone; and one who lost the crown can ask again.
+  - **Ours, as no recording found shows them:** without room he gives what fits, the rest waits at Diango and the usual full-inventory
+    message shows; and an item picked from his menu comes with its box alone, since the menu has just announced it.
+- **Diango offers the banana hat** (`BananaHat.HolidayRewards.js`) before his usual talk until the player takes it, as in his
+  Wiki transcript, with the options and the `You've received a holiday item: ` line of 240/911348 (ticks 104-108). A player who
+  walks away from it is offered it again (rsprox.com, rev 242, `86a230fdbb2f4499abfb537cad8c2fa3`, ticks 2212 and 3211). With a
+  full inventory he keeps it in his list.
+- **His list from his talk** opens straight after "I'd like to check holiday items please!", without the Wiki's "Sure thing, let me
+  just see what you're missing.", in the same recording. With nothing to give back he says "It looks as if you already have
+  everything!" instead of opening it (tick 138). An item kept in the costume room is still his to give, so it opens the list.
+- **The 25th Anniversary event** unlocks the 35 items of the birthdays from 2014 to 2025 and of the 20th Anniversary. The Wiki's
+  page of the event: "All other birthday rewards from previous years can be (re)obtained from Diango." A save that finished it earlier gets them at its next login, without a
+  message.
+
 ## Native style chooser (ItemStyles)
 
 `plugins/items/ItemStyles.plugin.js` replaces the Present box hat's single-item chooser.
@@ -158,6 +197,13 @@ from the inventory or the worn tab (cache worn options, params 451+).
   Zombie head's Display overhead (no sequence is known), the Giant easter egg's Easter dance
   (refused in the Wilderness with the Wiki's line), the Book of Egg's Preach, the gingerbread shield's
   green/red/blue Transform cycle and the ugly jumper's Reverse.
+- Cache names, the Wiki and the costume room's sets (enums 3303 and 3304): Change-style on the Nutcracker outfit and staff,
+  Bob the cat and Jad slippers, the plushies, the Oldschool jumpers and the Nest hat, Change on the Cobweb cape and Web cloak, the
+  worn prop sword's Slash, and the treat cauldron's Emote. A style that goes round in a fixed order has no entry in the
+  cache's `item_transmog` table, so it has no chooser. No recording shows the click, so no message or sound is sent.
+- The treat cauldron's Check and Accept trick-or-treat answer with the Wiki's lines for an empty cauldron and for no
+  request: treats and requests belong to the 2022 and 2023 events, which this server does not have. The Wiki's item page says
+  Check shows how many treats everyone and the player deposited, but gives no wording, so the transcript's line is used.
 - Only the WWF toys' Play-with reports `holiday-rewards:used`, the recorded first-use
   unlock; other toys unlock through Diango's normal routes until a recording shows theirs.
 - Overheads have a 6-tick per-player cooldown: recording 3200 replays the tiger's sequence
@@ -197,9 +243,6 @@ Tests: `node --test tests/holiday-toy-dialogues.test.cjs` from `server/` after a
 Not yet covered, and why:
 - Sounds and timing for everything not recorded; the rubber chicken's Wiki jingle id could
   not be matched to the cache.
-- Treat cauldron Check: the transcript describes the 2022 event's stored treats, but the Wiki
-  item page says Check now shows the treats deposited by everyone and by the player. No
-  transcript records that wording, so it is left out.
 - The Halloween scarecrow's plant, dig-up, no-space and Change lines, and its crows' idle
   animation (see below).
 - Items from the years the annual event plugins implement (Christmas 2025, Halloween 2025

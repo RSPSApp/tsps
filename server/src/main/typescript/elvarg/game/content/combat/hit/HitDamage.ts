@@ -222,6 +222,28 @@ export class HitDamage {
         return this.reflected;
     }
 
+    private attack = false;
+
+    /**
+     * A monster's attack queued as bare damage (a special on a tile, a stomp, a boss's own hazard): the player it
+     * lands on is in combat for the logout timer, as after an ordinary attack. For one that names no source, since
+     * a source also decides credit and what an animation stall holds. Nothing else changes.
+     */
+    public markAttack(): HitDamage {
+        this.attack = true;
+        return this;
+    }
+
+    /**
+     * Whether this hit counts for its target's logout timer by itself: marked, or dealt by an NPC. Live lets a player
+     * log out right after a poison splat, a boss's too (rsprox_transcripts/227/02121.txt ticks 43-61), and a rebound
+     * is the player's own doing.
+     */
+    public countsAsAttack(): boolean {
+        if (this.reflected || this.startHitmask === HitMask.GREEN) return false;
+        return this.attack || this.source?.isNpc() === true;
+    }
+
     /**
      * Where a hit queued straight to the target came from, past the NPC hit-modify hooks:
      * a thrall's attack, a ring's recoil or vengeance. Content whose rules live in those hooks

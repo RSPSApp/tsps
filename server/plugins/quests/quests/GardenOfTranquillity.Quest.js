@@ -115,13 +115,11 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
   const VARBIT_CUTSCENE_SEEN = 962; // garden_cutscene_billybob
   const VARBIT_ELSTAN = 967;
   const VARBIT_LYRA = 968;
-  const VARBIT_LYRA_PATCH_WEST = 969;
-  const VARBIT_LYRA_PATCH_EAST = 970;
+  const VARBIT_ONION_PATCH_7 = 969; // garden_patch_7_varbit, by the allotments' own numbers (farming_veg_patch_7)
+  const VARBIT_ONION_PATCH_8 = 970;
   const VARBIT_KRAGEN = 971;
-  const VARBIT_KRAGEN_PATCH_NORTH = 972;
-  const VARBIT_KRAGEN_PATCH_SOUTH = 973;
-  const VARBIT_CABBAGE_PATCH_NORTH = 974;
-  const VARBIT_CABBAGE_PATCH_SOUTH = 975;
+  const VARBIT_CABBAGE_PATCH_5 = 974;
+  const VARBIT_CABBAGE_PATCH_6 = 975;
   const VARBIT_DANTAERA = 976;
   const VARBIT_ALTHRIC = 977;
   const VARBIT_ROSE_RED = 979;
@@ -334,8 +332,9 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
 
   // The three "real" Farming patches the gardeners ask the player to use.
   const ELSTAN_PATCH_AREA = { x1: 3046, y1: 3302, x2: 3062, y2: 3316 };
-  const LYRA_PATCH_AREA = { x1: 3595, y1: 3523, x2: 3609, y2: 3537 };
-  const KRAGEN_PATCH_AREA = { x1: 2661, y1: 3371, x2: 2677, y2: 3385 };
+  // Both allotments of each, by the corner they are placed on: the southern onions stand at y 3521, the southern cabbages at 3370.
+  const LYRA_PATCH_AREA = { x1: 3595, y1: 3521, x2: 3609, y2: 3537 };
+  const KRAGEN_PATCH_AREA = { x1: 2661, y1: 3370, x2: 2677, y2: 3385 };
   const EDGEVILLE_WELL_AREA = { x1: 3081, y1: 3499, x2: 3089, y2: 3507 };
 
   // Statue sites and destinations (source tiles and the garden plinths from
@@ -374,20 +373,20 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
     "-GHnLE", "-McVRu", "-O8CtU", "-T8hZe", "-_9mwd", "0NoXjB", "15eFr0", "1Jm_e8",
     "2SAIrr", "2bZE3g", "5m3Bor", "6Ke5IK", "6vva1d", "747GEi", "7BOj2X", "7O53gr",
     "7rSFk_", "82BstK", "8f8ovQ", "96Yxsb", "9jX7Nq", "A1V4Dc", "C2l964", "CEvbLN",
-    "CLXY_i", "Ce3SnJ", "DCxr1x", "ED_1a4", "EF1-2N", "EjzGhc", "FE6n_t", "FGN0NU",
+    "CLXY_i", "Ce3SnJ", "8BRNc0", "ED_1a4", "EF1-2N", "EjzGhc", "FE6n_t", "FGN0NU",
     "Fp6Zr0", "GtAu9-", "H6HCCk", "HAhsGB", "HEQTi0", "Heut9r", "HszfnZ", "INprox",
     "IZc3nv", "IdCT0T", "IvLJx8", "JNe-bm", "Jif1m0", "KSSVCU", "KfmZlX", "Ks4RFG",
     "Ks_-Uj", "L-9bWw", "L4AcaY", "MjQth1", "N0eqXG", "NCs4Fo", "NiHZvK", "Nj1EU9",
     "P5LnAu", "PBebcs", "PIfUWk", "PJG3SE", "PZVJvu", "PaXKoM", "Pex-hM", "Pgl-Rj",
     "Q2yvmr", "QM3nkf", "QQDbw9", "QbWR-k", "RSBD4A", "RV6jQC", "RlKECi", "RnF8Ar",
-    "RoQujd", "S5Y6LF", "SMBSOR", "Sgr3kt", "T738F6", "TJBXD4", "UM_i91", "UWWBxf",
+    "RoQujd", "S5Y6LF", "Sgr3kt", "T738F6", "TJBXD4", "UM_i91", "UWWBxf",
     "UjG13q", "UowjWN", "UvOYOt", "VfXvC_", "VsX4SB", "VzVPy7", "XHGLQ6", "XQepny",
     "XWelxT", "XaqLma", "Y4dNZC", "YRgczq", "Yi1jJz", "ZluqZI", "ZxgaO8", "ZyMUXw",
     "_lru_g", "aNbCRo", "biSWEe", "ciLJzE", "cjBRaq", "clXIIc", "coo4GB", "cvWn-w",
     "dnJymy", "dz2FuV", "e1a52L", "ewZkGk", "fPLMDi", "fmSO5r", "fuPeOB", "gdOmTD",
     "gwlRoy", "ie_X6K", "ixshUo", "jGaiJa", "l-NaJG", "lMEGU5", "lPU8xm", "lroBLx",
-    "mALSSB", "mdKMdt", "n0vCAB", "oCcygL", "ofpllR", "p6_fVN", "pafMtZ", "pg3jbd",
-    "poFE0R", "r7-V0a", "rPj9J0", "rR0Uxm", "sXknco", "tr8vQ5", "tv25x9", "uBaVsz",
+    "mALSSB", "mdKMdt", "n0vCAB", "oCcygL", "ofpllR", "p6_fVN", "KZliZs", "pg3jbd",
+    "poFE0R", "r7-V0a", "rPj9J0", "rR0Uxm", "sXknco", "tr8vQ5", "uBaVsz",
     "uIAHcH", "ubdQWM", "vE8Hfw", "vIsD1i", "vKsv44", "vNPoP6", "wUCFpU", "wakmKJ",
     "xkbmtS", "xx4rzY", "xxLtip", "y15w5H", "yb-ee9", "ykJrJ-", "zPDfLG", "zxpkbw",
   ]);
@@ -406,8 +405,8 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
   const ACTIVATION_MESSAGE_IDS = new Set(["6vLrcE", "vOan_E"]);
   /** The gardeners' "... gives you some ... seeds." message steps -> the seed their item box shows. */
   const HANDOVER_BOXES = new Map([
-    ["sWFA0M", DELPHINIUM_SEED], ["Raq_4r", DELPHINIUM_SEED], ["3FmHZQ", DELPHINIUM_SEED],
-    ["hLjGgR", ORCHID_PINK_SEED], ["JSfexn", ORCHID_PINK_SEED],
+    ["Raq_4r", DELPHINIUM_SEED], ["3FmHZQ", DELPHINIUM_SEED],
+    ["hLjGgR", ORCHID_PINK_SEED], ["hhLm4y", ORCHID_PINK_SEED],
     ["1ewWmi", SNOWDROP_SEED], ["wLOu67", SNOWDROP_SEED],
     ["v8VvTZ", VINE_SEED], ["gf5dNV", VINE_SEED],
   ]);
@@ -513,6 +512,10 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
 
   const held = (player, itemId, amount = 1) =>
     player.getInventory().getAmount(itemId) >= amount;
+  /** The kinds of Lyra's orchid seeds the player neither holds nor has planted; each takes a space of its own. */
+  const orchidSeedsLacking = (player) => [[ORCHID_PINK_SEED, VARBIT_ORCHID_PINK], [ORCHID_YELLOW_SEED, VARBIT_ORCHID_YELLOW]]
+    .filter(([seed, varbit]) => !held(player, seed) && vget(player, varbit) < 4).map(([seed]) => seed);
+  const roomForOrchidSeeds = (player) => player.getInventory().getFreeSlots() >= orchidSeedsLacking(player).length;
 
   function stage(player) {
     return quest.getStage(player);
@@ -605,10 +608,27 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
   }
 
   const CROP_TASKS = [
-    { key: "elstan", crop: "MARIGOLD", area: ELSTAN_PATCH_AREA, varbit: VARBIT_ELSTAN },
-    { key: "lyra", crop: "ONION", area: LYRA_PATCH_AREA, varbit: VARBIT_LYRA },
-    { key: "kragen", crop: "CABBAGE", area: KRAGEN_PATCH_AREA, varbit: VARBIT_KRAGEN },
+    { key: "elstan", crop: "MARIGOLD", area: ELSTAN_PATCH_AREA, varbit: VARBIT_ELSTAN, planted: {} },
+    { key: "lyra", crop: "ONION", area: LYRA_PATCH_AREA, varbit: VARBIT_LYRA, planted: { 8556: VARBIT_ONION_PATCH_7, 8557: VARBIT_ONION_PATCH_8 } },
+    { key: "kragen", crop: "CABBAGE", area: KRAGEN_PATCH_AREA, varbit: VARBIT_KRAGEN,
+      planted: { 8554: VARBIT_CABBAGE_PATCH_5, 8555: VARBIT_CABBAGE_PATCH_6 } },
   ];
+  // Varbit 967 once Elstan has asked (1): the marigold in the ground, then picked (Quest Helper: plantedMarigold, harvestedMarigold).
+  const ELSTAN_PLANTED = 2;
+  const ELSTAN_HARVESTED = 3;
+
+  const cropTaskAt = (crop, patch) => CROP_TASKS.find(task => task.crop === crop && patch?.z === 0 && inArea(patch, task.area));
+
+  /**
+   * A crop task's seed has taken root ("farming:planted"): not the click, which the weeds or a missing dibber may refuse. Each
+   * allotment has its own value (rsprox.com 7c14bf15a5ec4c39bda004c1607d6323: 8556 sets 969 at t1108, 8554 sets 974 at t1407).
+   */
+  function plantedQuestCrop({ player, crop, patch }) {
+    const task = cropTaskAt(crop, patch);
+    if (!task || stage(player) < STAGE_BUILDING) return;
+    if (task.planted[patch.id]) vset(player, task.planted[patch.id], 1);
+    if (task.key === "elstan" && vget(player, VARBIT_ELSTAN) === 1) vset(player, VARBIT_ELSTAN, ELSTAN_PLANTED);
+  }
 
   function cropTaskReady(player, task) {
     if (stage(player) < STAGE_BUILDING || vget(player, task.varbit) < 1) return false;
@@ -636,16 +656,17 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
   }
 
   function rememberGrownQuestCrop({ player, crop, patch, plantedAt }) {
-    const task = CROP_TASKS.find(task => task.crop === crop && patch?.z === 0 && inArea(patch, task.area));
+    const task = cropTaskAt(crop, patch);
     if (!task || stage(player) < STAGE_BUILDING || vget(player, task.varbit) < 1) return;
     const since = timerOf(player, `${task.key}-accepted`) || timerOf(player, task.key);
     if (since > 0 && plantedAt >= since) setFlag(player, `${task.key}-grown`, true);
   }
 
   function harvestedQuestCrop({ player, crop, patch }) {
-    const task = CROP_TASKS.find(task => task.crop === crop && patch?.z === 0 && inArea(patch, task.area));
+    const task = cropTaskAt(crop, patch);
     // Farming emits this after a successful pick, before clearing the final crop life.
-    if (task) cropTaskReady(player, task);
+    if (!task || !cropTaskReady(player, task)) return;
+    if (task.key === "elstan" && vget(player, VARBIT_ELSTAN) < ELSTAN_HARVESTED) vset(player, VARBIT_ELSTAN, ELSTAN_HARVESTED);
   }
 
   function marigoldReady(player) {
@@ -1074,8 +1095,8 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
       case "PJG3SE": return !wearingCharosA(player);
       case "FE6n_t": return wearingCharosA(player);
       case "XHGLQ6": case "kCvVHW": return held(player, MARIGOLDS);
-      case "tv25x9": case "L1i0Z2": return !marigoldReady(player);
-      case "SMBSOR": case "LrmNsG": return marigoldReady(player);
+      case "L1i0Z2": return !marigoldReady(player);
+      case "LrmNsG": return marigoldReady(player);
       case "n0vCAB": return false;
       case "xx4rzY": return !held(player, DELPHINIUM_SEED);
       case "-GHnLE": return inventory.isFull();
@@ -1085,16 +1106,15 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
       case "8f8ovQ": return !wearingCharosA(player);
       case "XaqLma": return wearingCharosA(player);
       case "ofpllR": return timerOf(player, "lyra") > 0 && !onionsGrown(player);
-      // "Can I have some more orchid seeds?" while neither kind is held nor planted (Wiki, Lyra's later talk).
-      case "vJTw2C": return vget(player, VARBIT_LYRA) >= 3 && !held(player, ORCHID_PINK_SEED) && !held(player, ORCHID_YELLOW_SEED)
-        && vget(player, VARBIT_ORCHID_PINK) < 4 && vget(player, VARBIT_ORCHID_YELLOW) < 4;
+      // "Can I have some more orchid seeds?" while a kind is neither held nor planted (Wiki, Lyra's later talk).
+      case "vJTw2C": return vget(player, VARBIT_LYRA) >= 3 && orchidSeedsLacking(player).length > 0;
       case "gwlRoy": return onionsGrown(player);
-      case "Y4dNZC": return inventory.isFull();
-      case "NCs4Fo": return !inventory.isFull();
+      case "Y4dNZC": return !roomForOrchidSeeds(player);
+      case "NCs4Fo": return roomForOrchidSeeds(player);
       case "Yi1jJz": return false;
       case "fPLMDi": return false;
-      case "DCxr1x": return inventory.isFull();
-      case "pafMtZ": return !inventory.isFull();
+      case "8BRNc0": return !roomForOrchidSeeds(player);
+      case "KZliZs": return roomForOrchidSeeds(player);
 
       // Kragen.
       case "0NoXjB": return !wearingCharosA(player);
@@ -1482,7 +1502,7 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
     }
     // The gardeners' hand-overs are item boxes with their seeds (recording ticks 3632, 3770, 4748, 5744).
     const handedOver = HANDOVER_BOXES.get(stepId);
-    if (handedOver !== undefined) event.box = { items: [handedOver] };
+    if (handedOver !== undefined) event.box = { items: [handedOver === ORCHID_PINK_SEED ? orchidSeedsLacking(player)[0] ?? handedOver : handedOver] };
     // The White Tree's shoot (recording ticks 2441-2449): on continuing her line, garden_cut_shoot and
     // farming_prune; 4 ticks later the game message, varbit 976 and the shoot.
     if (stepId === SHOOT_CUT_STEP) {
@@ -1517,7 +1537,7 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
         if (!held(player, TROLLEY)) give(player, TROLLEY, 1);
         setFlag(player, "trolley", true);
         return;
-      case "StZldH": case "jkEsoU": case "TrqkBK":
+      case "StZldH": case "TrqkBK":
         event.handled = true;
         if (vget(player, VARBIT_ELSTAN) >= 4) return;
         // The current transcript's receive step follows the grown-in-this-patch branch.
@@ -1530,10 +1550,9 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
         event.handled = true;
         give(player, DELPHINIUM_SEED, 4);
         return;
-      case "_FjB0S": case "8xsMcL": case "4ywXs4":
+      case "_FjB0S": case "4ywXs4":
         event.handled = true;
-        give(player, ORCHID_PINK_SEED, 3);
-        give(player, ORCHID_YELLOW_SEED, 3);
+        for (const seed of orchidSeedsLacking(player)) give(player, seed, 3);
         vset(player, VARBIT_LYRA, 3);
         return;
       case "b3RCCp": case "G67zgV":
@@ -1694,22 +1713,12 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
         setTimer(player, "lyra", Date.now());
         scheduleCropNotice(player);
       }
-      if (stage(player) >= STAGE_BUILDING) {
-        vset(player, VARBIT_LYRA_PATCH_WEST, 1);
-        vset(player, VARBIT_LYRA_PATCH_EAST, 1);
-      }
       return;
     }
     if (itemId === CABBAGE_SEED && inArea(location, KRAGEN_PATCH_AREA)) {
       if (stage(player) >= STAGE_BUILDING && timerOf(player, "kragen") === 0) {
         setTimer(player, "kragen", Date.now());
         scheduleCropNotice(player);
-      }
-      if (stage(player) >= STAGE_BUILDING) {
-        vset(player, VARBIT_KRAGEN_PATCH_NORTH, 1);
-        vset(player, VARBIT_KRAGEN_PATCH_SOUTH, 1);
-        vset(player, VARBIT_CABBAGE_PATCH_NORTH, 1);
-        vset(player, VARBIT_CABBAGE_PATCH_SOUTH, 1);
       }
       return;
     }
@@ -2230,6 +2239,7 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
   api.onCustomEvent("npc-dialogue:menu", dantaeraMenu);
   api.onCustomEvent("npc-dialogue:choice", handleDialogueChoice);
   api.onItemOnObject(handleItemOnObject, { noted: false });
+  api.onCustomEvent("farming:planted", plantedQuestCrop);
   api.onCustomEvent("farming:harvested", harvestedQuestCrop);
   api.onCustomEvent("farming:crop-grown", rememberGrownQuestCrop);
   api.onItemOnItem(handleItemOnItem);

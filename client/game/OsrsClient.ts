@@ -35,6 +35,7 @@ import { applyGlobalNpcHeadIcons, applyNpcSpecificHeadIcon } from "./sync/NpcHea
 import { createNpcEcs, type NpcGraphicsEcs } from "./ecs/createNpcEcs";
 import { initializeWidgetItemModel } from "../widgets/WidgetItemModel";
 import { LISTENED_CLAN_TYPE, OWN_CLAN_TYPE } from "../common/social/Clans";
+import { setClanMotifEnumLoader, setLocalClanOutfit } from "../common/social/ClanMotif";
 import type { MinimapGeometry, SceneGeometry } from "./scene/SceneGeometry";
 import { vec3 } from "gl-matrix";
 import { closeOpenModal, hasOpenModal } from "./widgets/input/widgetKeyboardInput";
@@ -345,10 +346,11 @@ import { MusicSystem } from "./audio/MusicSystem";
 import { AmbientSoundCollector } from "./audio/AmbientSoundCollector";
 import { type SequenceSoundContext, SoundEffectSystem } from "./audio/SoundEffectSystem";
 import { ChatTextMetrics } from "./chat/ChatTextMetrics";
-import { isInTouchScrollLayer } from "./widgets/input/widgetTouchScrollInput";
+import { cancelTouchDrag, touchDragAt } from "./widgets/input/widgetTouchDrag";
 import { MobileChatKeyboard } from "./chat/MobileChatKeyboard";
 import { KeyboardButtonProbe } from "./chat/keyboardButtonProbe";
 import { keyboardMenuEntryAt } from "./chat/keyboardMenuTarget";
+import { closeMenuForLongPress, isOffOpenMenu } from "../widgets/gl/choose-option";
 import { keyboardTapKindAt, pendingKeyboardTapFor, type KeyboardTapKind } from "./chat/keyboardTap";
 import { collectInputWidgetsAtPoint } from "./widgets/interaction/widgetClickProbe";
 import { isChatboxClickThroughActive } from "./widgets/interaction/chatboxClickThrough";
@@ -1471,6 +1473,7 @@ export class OsrsClient {
         });
         this.clientScripts = new ClientScriptLoader({
             getCacheSystem: () => this.cacheSystem,
+            getArchivedScript: (id) => this.loaderFactory?.getArchivedFile?.("script", id),
         });
         this.chatTextMetrics = new ChatTextMetrics({
             getCacheSystem: () => this.cacheSystem,
@@ -2077,7 +2080,7 @@ export class OsrsClient {
             npcTypeLoader: this.npcTypeLoader,
             locTypeLoader: this.locTypeLoader,
             mapElementTypeLoader: this.mapElementTypeLoader,
-            dbRepository: new DbRepository(this.cacheSystem),
+            dbRepository: new DbRepository(this.cacheSystem, () => this.loaderFactory.getArchivedDbRows?.()),
             // Stat functions - read from skillsMap populated by server
             getStatLevel: (skillId: number) => {
                 const skill = self.skillsMap.get(skillId);
@@ -2205,49 +2208,7 @@ export class OsrsClient {
             setViewportClampFov: (fovClampMin, fovClampMax, zoomClampMin, zoomClampMax) => {
                 this.camera.setClampFov(fovClampMin, fovClampMax, zoomClampMin, zoomClampMax);
             },
-            setDragSource: (widget) => {
-                this.dragSourceWidget = widget;
-                if (widget) this.widgetInteraction.isDraggingWidget = true;
-                // Initialize drag state for programmatic drag (cc_dragpickup)
-                if (widget) {
-                    // Set clickedWidget to the dragged widget so drag handling works
-                    this.widgetInteraction.clickedWidget = widget;
-                    this.widgetInteraction.clickedWidgetParent =
-                        this.widgetInteraction.resolveClickedWidgetParent(widget);
-                    // Use the pickup offset as the click offset within the widget.
-                    // cc_dragpickup provides offsets in logical (widget) coordinates, but
-                    // clickedWidgetX/Y are subtracted from pixel-space mouse coordinates,
-                    // so scale them to pixel space.
-                    const [pickupScaleX, pickupScaleY] = this.widgetInteraction.getUiRenderScale();
-                    this.widgetInteraction.clickedWidgetX =
-                        ((widget as any)._dragPickupOffsetX ?? 0) * pickupScaleX;
-                    this.widgetInteraction.clickedWidgetY =
-                        ((widget as any)._dragPickupOffsetY ?? 0) * pickupScaleY;
-
-                    // Determine the drag render area for coordinate calculations
-                    // Priority: explicit dragRenderArea > parent widget > widget itself
-                    const renderArea = this.widgetInteraction.clickedWidgetParent ?? widget;
-
-                    // Calculate absolute position of drag render area
-                    let renderAreaAbsX: number;
-                    let renderAreaAbsY: number;
-                    if (renderArea._absX !== undefined && renderArea._absY !== undefined) {
-                        // Use the render area's computed absolute position
-                        renderAreaAbsX = renderArea._absX;
-                        renderAreaAbsY = renderArea._absY;
-                    } else if (widget._absX !== undefined && widget._absY !== undefined) {
-                        // Derive parent's position from dragger's absolute position
-                        renderAreaAbsX = widget._absX - (widget.x ?? 0);
-                        renderAreaAbsY = widget._absY - (widget.y ?? 0);
-                    } else {
-                        // Fallback to relative positions
-                        renderAreaAbsX = renderArea.x ?? 0;
-                        renderAreaAbsY = renderArea.y ?? 0;
-                    }
-                    this.widgetInteraction.dragRenderAreaAbsX = renderAreaAbsX;
-                    this.widgetInteraction.dragRenderAreaAbsY = renderAreaAbsY;
-                }
-            },
+            setDragSource: (widget) => this.widgetInteraction.pickUp(widget),
             getTextWidth: (text: string, fontId: number) => {
                 if (!this.fontCache.has(fontId)) {
                     const font = BitmapFont.tryLoad(this.cacheSystem, fontId);
@@ -2726,17 +2687,9 @@ export class OsrsClient {
         };
         this.inputManager.onCanvasTouchStart = (x, y) => {
             if (!this.isLoggedIn() || this.menuOpen || (this.renderer.canvas as any)?.__ui?.menu?.open) return false;
-            const hits = collectInputWidgetsAtPoint(this.widgetManager, x, y);
-            for (let i = hits.length - 1; i >= 0; i--) {
-                const widget = hits[i];
-                if (this.widgetManager.isEffectivelyHidden(widget.uid)) continue;
-                if (!(widget.itemId >= 0) || !this.widgetInteraction.isWidgetDraggable(widget)) continue;
-                // Scrolling lists (the bank) keep swipe scrolling; their items drag after a short hold.
-                return isInTouchScrollLayer(widget, this.widgetManager) ? "afterHold" : true;
-            }
-            return false;
+            return touchDragAt(collectInputWidgetsAtPoint(this.widgetManager, x, y), this.widgetManager);
         };
-        this.inputManager.onCanvasTouchCancel = () => this.widgetInteraction.clearWidgetInteractionState();
+        this.inputManager.onCanvasTouchCancel = () => cancelTouchDrag(this.widgetInteraction, this.cs2Vm);
         // Safari 27 opens the keyboard only for a focus made inside the tap's click, not its
         // touchend. Keeping the default lets the browser deliver that click for keyboard taps.
         let pendingKeyboardTap: "button" | "chat" | "menu" | undefined;
@@ -2765,7 +2718,14 @@ export class OsrsClient {
         }
         this.inputManager.keepsTouchHover = () =>
             this.menuOpen || !!(this.renderer?.canvas as any)?.__ui?.menu?.open;
+        // The menu is laid out on the canvas the widgets are drawn to, which holds the input scale.
+        const menuCanvas = (): HTMLCanvasElement | undefined =>
+            (this.renderer as any)?.getWidgetsGLCanvas?.() ?? this.renderer.canvas;
+        this.inputManager.onCanvasTouchLongPress = (x, y) =>
+            closeMenuForLongPress(menuCanvas(), x, y, this.closeMenu);
         this.inputManager.onCanvasTouchTap = (x, y) => {
+            // This tap only closes the menu.
+            if (isOffOpenMenu(menuCanvas(), x, y)) return;
             switch (keyboardTapAt(x, y)) {
                 case "button":
                     this.mobileChatKeyboard.show();
@@ -3840,6 +3800,7 @@ export class OsrsClient {
                 context.affinedClanSettings = new Map([...clans.settings].filter(([type]) => type !== LISTENED_CLAN_TYPE));
                 context.affinedClanChannels = new Map([...clans.channels].filter(([type]) => type !== LISTENED_CLAN_TYPE));
                 context.clanVars = clans.vars;
+                setLocalClanOutfit(clans.settings.get(OWN_CLAN_TYPE)?.parameters?.get(11) ?? 0);
                 markClanSettingsTransmit();
                 markClanChannelTransmit();
             });
@@ -5617,7 +5578,8 @@ export class OsrsClient {
             this.playerEcs.setHeadIconPk(ecsIndex, pa.headIcons.skull ?? -1);
             let team = 0;
             try {
-                const equip = Array.isArray(pa?.equip) ? pa.equip : [];
+                // The composition's last slot is the beard's, where a Clan wars cape is worn.
+                const equip = [...(Array.isArray(pa?.equip) ? pa.equip : []), ...pa.compositionItems.values()];
                 for (let i = 0; i < equip.length; i++) {
                     const itemId = Number(equip[i]) | 0;
                     if (itemId < 0) continue;
@@ -5727,6 +5689,18 @@ export class OsrsClient {
         }
         const appearance = new PlayerAppearance(gender, colors, kits, equip, headIcons, payload?.npcTransformationId);
         appearance.pronouns = Number.isInteger(payload?.pronouns) ? payload.pronouns : gender;
+        const overrides = payload?.colorTextureOverrides;
+        if (Array.isArray(overrides)) {
+            for (let slot = 0; slot < overrides.length; slot++) {
+                const override = overrides[slot];
+                if (!override) continue;
+                appearance.colorTextureOverrides[slot] = {
+                    colors: Array.isArray(override.colors) ? override.colors : null,
+                    textures: Array.isArray(override.textures) ? override.textures : null,
+                };
+            }
+        }
+        if (Number(payload?.jawItem) >= 0) appearance.compositionItems.set(11, payload.jawItem | 0);
         return appearance;
     }
 
@@ -6328,8 +6302,12 @@ export class OsrsClient {
      * replaces (and revokes) whatever this browser remembered before. A reconnect only renews its
      * own entry: another tab may have remembered a different account since. `loginFlags` are the
      * login's LOGIN_FLAG_*; a LOGIN_FLAG_SESSION token is never kept here.
+     *
+     * The varps go first, for a reconnect too: the server only sends the ones that aren't 0, and it
+     * sends them after the handshake that follows this. onLoginSuccess would be too late.
      */
     onLoginAccepted(loginToken: string | undefined, displayName: string | undefined, loginFlags: number): void {
+        this.varManager.resetVarps();
         const state = this.loginState;
         state.password = "";
         const previous = state.getRememberedLogin();
@@ -7538,6 +7516,7 @@ export class OsrsClient {
             // Initialize Huffman and loaders (indices already loaded)
             initPlayerSyncHuffman(this.cacheSystem);
             this.loaderFactory = getCacheLoaderFactory(cache.info, this.cacheSystem);
+            setClanMotifEnumLoader(this.loaderFactory.getEnumTypeLoader());
 
             this.textureLoader = new GearTextureLoader(this.loaderFactory.getTextureLoader());
             this.modelLoader = this.loaderFactory.getModelLoader();
@@ -8334,10 +8313,17 @@ export class OsrsClient {
 
     /** Op flags the server sent with added locs, by `x|y|locId`; a loc without any shows every op. */
     private readonly locOpFlags = new Map<string, number>();
+    /** Named op overrides the server sent with added locs, by `x|y|locId`. */
+    private readonly locOpOverrides = new Map<string, Record<number, string>>();
 
     /** The op flags of the loc `locId` added at a tile, or undefined when it has none. */
     locOpFlagsAt(x: number, y: number, locId: number): number | undefined {
         return this.locOpFlags.get(`${x | 0}|${y | 0}|${locId | 0}`);
+    }
+
+    /** The override name of op `actionIdx` on the loc `locId` added at a tile, if the server sent one. */
+    locOpOverrideAt(x: number, y: number, locId: number, actionIdx: number): string | undefined {
+        return this.locOpOverrides.get(`${x | 0}|${y | 0}|${locId | 0}`)?.[actionIdx];
     }
 
     onLocAddChange(
@@ -8347,12 +8333,19 @@ export class OsrsClient {
         shape: number,
         rotation: number,
         opFlags?: number,
+        ops?: Record<number, string>,
     ): void {
         const prefix = `${tile.x | 0}|${tile.y | 0}|`;
         for (const key of this.locOpFlags.keys()) {
             if (key.startsWith(prefix)) this.locOpFlags.delete(key);
         }
+        if (this.locOpOverrides) {
+            for (const key of this.locOpOverrides.keys()) {
+                if (key.startsWith(prefix)) this.locOpOverrides.delete(key);
+            }
+        }
         if (opFlags !== undefined) this.locOpFlags.set(`${prefix}${locId | 0}`, opFlags);
+        if (ops && Object.keys(ops).length) this.locOpOverrides?.set(`${prefix}${locId | 0}`, ops);
         this.updateBurningLogMesh(tile, level, shape, locId, rotation);
         try {
             console.log(
@@ -8370,6 +8363,11 @@ export class OsrsClient {
         const prefix = `${tile.x | 0}|${tile.y | 0}|`;
         for (const key of this.locOpFlags.keys()) {
             if (key.startsWith(prefix)) this.locOpFlags.delete(key);
+        }
+        if (this.locOpOverrides) {
+            for (const key of this.locOpOverrides.keys()) {
+                if (key.startsWith(prefix)) this.locOpOverrides.delete(key);
+            }
         }
         this.updateBurningLogMesh(tile, level, shape);
         try {

@@ -13,6 +13,7 @@ The plugin lives under `areas/` so that its "Ladder" handler runs before the gen
     - **Wiki differences (captures take precedence per `server/docs/agents/sources.md`):** the OSRS Wiki `Ore vein` page states 150 ticks for the lower inner ring and claims untouched lower-level veins remain expired indefinitely, whereas normal-world rev 241-243 captures consistently record 175 ticks on the lower inner ring (`5474` = 176) and clean resets on untouched lower veins (`3e1b1cf9` `(3729, 5677)` t5951→t6051 and `(3754, 5654)` t7729→t8146). Unobserved lower outer-ring veins without recorded `5474` events default to the 100-tick outer-ring timer, and all 61 upper-level veins (46 individually recorded with `101` on `rsprox.com`, 0 with `176`) use the 100-tick upper-level timer.
 - **The ore** is rolled when the pay-dirt is mined, not when it's cleaned (Wiki). Pay-dirt with no roll (given by a command, or banked before #6804) is rolled when it's deposited.
   - Rolls go top-down: nugget, runite (85), adamantite (70), mithril (55), gold (40), else coal.
+  - The elite Falador Diary adds 1% to runite's chance, 2% to adamantite's and 1% to mithril's (Wiki, Mod Ash on 27 January 2022: "roughly", "added to the existing percentage chance"). His shorter answer of 13 June 2022 is about 1 percentage point for each ore; the first is used because it gives a number per ore. No lower tier adds any. Pay-dirt rolled at the hopper counts it too.
   - The rates give a nugget 1 in 32 at every level, and coal 96.9% at level 30 down to 24.6% at 99, as the Wiki's chart shows.
   - Cleaning gives the Wiki's bonus XP: coal and gold 15, mithril 30, adamantite 45, runite 75.
 - **Banking:** pay-dirt can't be banked (Wiki, Pay-dirt: "Pay-dirt cannot be deposited in the bank"). Every bank and deposit box path refuses it through `onCanBankItem` with the repo's unbankable-item line, "A magical force prevents you from banking this item!" (ours: no capture has the refusal). A Deposit-all sends it once, for the first pay-dirt slot. Pay-dirt banked before the veto stays in the bank and can be withdrawn; it can't go back in.
@@ -23,9 +24,10 @@ The plugin lives under `areas/` so that its "Ladder" handler runs before the gen
   - It only moves while at least one water wheel turns: "any pay-dirt that was making its way to the sack will stop in place" (Wiki). Pay-dirt deposited while both wheels are jammed still appears at the top of the channel and waits there.
   - The channel's water only shows while a wheel turns. When both are jammed it is removed, and it comes back after a repair.
 - **The struts:**
-  - A broken strut is repaired with a hammer. Each tick there's a 12% chance of a repair at Smithing 1, up to 27% at 99, for 1.5 Smithing XP per level (Wiki).
+  - A broken strut is repaired with a hammer, or with an Imcando hammer or its off-hand version, carried or wielded (`items/Hammers.js`; Wiki, Imcando hammer and Imcando hammer (off-hand)). Each tick there's a 12% chance of a repair at Smithing 1, up to 27% at 99, for 1.5 times the current Smithing level in XP, so a boost counts (Wiki, Strut, revision 15329807).
   - While a wheel is jammed, Percy calls out one of his transcript's overhead lines every 6 ticks, from the lines for one wheel or for both.
 - **The sack** gives the nuggets first, then each ore into the free inventory slots. Varbit 5558 is its count, which the HUD and the sack loc (26688, empty or full) both read.
+- **Leaving:** mining a vein, clearing a rockfall and hammering a strut end when any teleport begins, with a teleport of one tile (a cave-in's push too) and at 0 Hitpoints (`State.MotherlodeMine.js`, `takenAway`; ours). They also end, with the line a click gives, once the pickaxe or the hammer is gone (ours).
 - **Rockfalls** (26679/26680) are mined away for 10 XP (Wiki). They come back down later and hit whoever stands on the tile for 1-4 (Wiki), moving them off it.
 - **Prospector Percy's unlocks** run through his Wiki transcript. The plugin answers its "If the player..." conditions (`api.onNpcDialogueCondition`) and makes each purchase on its "You pay Percy N nuggets." step:
   - the upper level, 100 nuggets and 57 Mining;
@@ -96,7 +98,9 @@ Bold is captured; the rest are OpenRune's.
 
 - **Breaking:** the strut becomes 26670 (shape 10, rotation 0) and the wheel 26672 (rotation 2), the same as the map's locs. The waterfall foam beside it (2016) is removed.
 - **Repairing:**
-  - The hammer animation 3971 and sound 1786 (delay 10) play every 4 ticks.
+  - The hammer animation 3971 and sound 1786 (delay 10) play every 4 ticks, from two ticks after the player arrives ([`06f19e11`](https://rsprox.com/recordings/06f19e11ff784c11a4c0d7e9ad24e71d/?from=7526&to=7532#t7528) t7526, t7528 and t7532).
+  - With the off-hand Imcando hammer worn beside a pickaxe the animation is 8947, at the same times ([`8b2796bb`](https://rsprox.com/recordings/8b2796bbe2c94e4bb5f6819a0a3e44a9/?from=136&to=148#t142): there at t140, swings at t142 and t146, fixed at t148).
+  - The animation ends on the tick the strut is fixed ([`07961119`](https://rsprox.com/recordings/07961119e6b14c6d89421ad7aea7de2a/?from=2111&to=2114#t2114) t2114).
   - The strut was fixed 6 ticks after the first swing.
   - The fixed strut 26669 (rotation 0), the wheel 26671 (rotation 0) and the foam 2016 (rotation 1) were sent, with Smithing XP.
 - **Where:** the northern strut is at (3742, 5669), its wheel at (3743, 5668) and its foam at (3743, 5671). The southern strut's foam is at (3743, 5665).
@@ -117,6 +121,7 @@ Bold is captured; the rest are OpenRune's.
 - **Two of the crates:** that (3756, 5668) holds a hammer and (3758, 5671) a bronze pickaxe follows the Wiki map's pin colours, which match the four captured crates.
 - **A crate with a full inventory** says "You don't have enough inventory space.", and a worn bronze pickaxe doesn't count as having one. Neither was captured.
 
+- **The Imcando hammer's animation** (8947) for the main version, for either version in the pack, and with a plain hammer in the pack as well. Every repairer whose gear a recording shows wears the off-hand version.
 - **How often a strut breaks:** 2-4 rounds of 97 ticks after its repair (OpenRune).
 - **The pay-dirt roll** (OpenRune's 60/256 at level 1 to 105/256 at 99, every pickaxe interval) and the rockfall's respawn (78-100 ticks).
 - **The messages for:**
@@ -135,4 +140,4 @@ Bold is captured; the rest are OpenRune's.
 ## Not built yet
 
 - The coal bag and gem bag work (docs/storage-items.md), but the sack's ore and gems don't go into them.
-- Mercy's other dialogue, and the Falador elite diary's better ore chances.
+- Mercy's other dialogue.

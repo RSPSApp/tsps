@@ -28,13 +28,14 @@ custom events (listed in `gravestones/Events.Gravestones.js`). Core gives them t
   - the `gravestone_<style>_<n>` multinpcs.
 
 ## Which deaths make a grave
-- **PvM deaths** put every lost item in the grave, untradeables included. Before, untradeables outside the kept ones were always kept.
-- **PvP deaths** drop as before. So do Ultimate Ironmen's deaths, bots' deaths, and every death in a world with `pluginConfig` `"Gravestones:enabled": false`.
+- **PvM deaths** put every lost item in the grave, untradeables included, but for a broken Dizana's quiver up to level 20 Wilderness, which stays with its owner ([broken items](broken-items.md#which-items-and-the-costs); `gravestones:pvm-stays`). Before, untradeables outside the kept ones were always kept.
+- **A death to a player** drops the tradeable items for the killer and puts the untradeable ones that neither break nor come apart in the grave ([items kept on death](items-kept-on-death.md#a-players-kill-untradeables-in-the-grave)).
+- **No grave:** a death to a monster in the Revenant Caves, which counts as a PvP one ([items kept on death](items-kept-on-death.md#in-the-revenant-caves)), a death in Bounty Hunter's arena, Ultimate Ironmen's deaths, and every death in a world with `pluginConfig` `"Gravestones:enabled": false`.
 - **Plugins that already handle death items** (minigames, item retrieval services) run first. A grave only gets what they leave.
 - **A looting bag's contents, and a charged bracelet of ethereum,** go with the other lost items after a PvM death: to the retrieval service where there is one, else to the grave.
 - **Adding a retrieval service:** use the shared one, [below](#item-retrieval-services). One that takes items one by one in `onPlayerDeathItemDrop` (Nex, Hespori) also calls `takeLost` (`Extras.Gravestones.js`) for the untradeables and for what other items paid out, such as a looting bag's contents.
 - **Losing what a service holds:** any unsafe death does it, PvP and deaths that lose nothing included (Wiki, [Item Retrieval Service](https://oldschool.runescape.wiki/w/Item_Retrieval_Service)). A service clears its lot in `onPlayerDeathDrops`, which safe deaths never reach, and on `item-retrieval:unsafe-death` { player }, which the raids and the Gauntlet send for a death that isn't the engine's own. It also answers `item-retrieval:items` and `group-ironman:wipe-tradeables`.
-- A mode can route a death differently through the `gravestones:rules` request (`tradeablesToFloor`, `untradeablesToGrave`); only permanent Deadman does (docs/deadman-mode-preparation.md). With no listener both are false and nothing above changes.
+- A mode can route a death differently through the `gravestones:rules` request (`tradeablesToFloor`, `untradeablesToGrave`); only permanent Deadman does (docs/deadman-mode-preparation.md). `tradeablesToFloor` leaves on the floor what was tradeable as the player carried it, food and potions in the Wilderness too; the rest go to the grave, used Barrows pieces and an imbued ring of wealth with its coins included (`onPlayerDeathDrops`' `fromUntradeables`). With no listener `tradeablesToFloor` is false and `untradeablesToGrave` null, and nothing above changes. Bounty Hunter's arena answers `untradeablesToGrave` false: no grave.
 - **Supply piles:** with "Food/Potions can form supply piles on death" on (setting 84, `gravestone_supplypiles_disabled` 0), lost food and potions drop where the player died: "Some supplies have been dropped where you died." Food and potions are items with an Eat or Drink option.
 - **Wilderness PvM deaths:** food, potions and phoenix necklaces are deleted (a looting bag's go in the grave: [looting-bag.md](looting-bag.md#death-wiki)), and an existing grave moves to the new death.
 - **Instances:** an instance plugin can say where its deaths' graves go by answering `gravestones:grave-location`. Otherwise a death in a private area puts the grave at the respawn point. The spots are [below](#deaths-in-an-instance).
@@ -114,6 +115,7 @@ A death in these quest fights stores every lost item with the quest's keeper ins
 - **Items** are listed as recorded: the inventory in slot order, what was worn, then what came out of a container; two of the same item are one entry (237/01161 t18456, 227/01762 t18819, 237/01162 t15153).
 - **The login line** names Torfinn, Sister Senga and the Slayer Tower's chest, as recorded, and Orrvor (ours). The others get the general one, "Please visit the last location you died." (27 recordings).
 - **Ultimate Ironmen** pay with coins they carry or left there: they have no bank and can't use Death's Coffer (Wiki, [Death's Coffer](https://oldschool.runescape.wiki/w/Death%27s_Coffer)). Zul-Gwenwynig hands theirs over free.
+- **The Items Kept on Death screen** says what a service holds while it does ([the message over the items](items-kept-on-death.md#the-items-kept-on-death-interface-rsprox-captures)), with the service's `retrieved` line; one that keeps items in its own way answers `items-kept-on-death:notice` with `heldNotice(line)`.
 - **Nex, Hespori's Arno and Petrified Pete** hold items for a fee too, but still in their own way, without 602. Live opens 602 for all three: `if1` 36 / 37 (227/910540), 15 / 16 (227/910496) and 1 / 2 (227/01858).
 
 ### The Grotesque Guardians' magical chest
@@ -134,7 +136,7 @@ A death on the Slayer Tower roof stores every lost item in the Magical Chest by 
 - **A tick later:** "Some of your dropped items are being held in a gravestone, near where you died."
 - **Hint arrow:** within 20 tiles, every grave tick resets the arrow and points it at the grave again (`current_hint_arrow` 9 → 0 → 9).
 - **Contents:** stacked like a bank (two of an unstackable in one slot), at most 120 stacks. The server orders and retains them by the per-item fee value, sending the least valuable excess to the Office. This overflow priority is a server policy; live selection at capacity is unverified.
-- **Check** works from up to 7 tiles away. It sends, in order:
+- **Check** works from up to 7 tiles away, in sight: with a wall in between, the player walks towards the grave until they see it (ours; no recording shows a wall). It sends, in order:
   1. the fee thresholds;
   2. the grave's inventory (inv 525);
   3. `gravestone_generic` (672) as an overlay in the floater;
@@ -187,7 +189,7 @@ With auto-equip on, the next tick puts the worn items back on, and in revision 2
   - 500,000 at most in all, and ironmen pay half.
   - The client works out the same bands.
 - **Death's Office:** 5% of each item worth 100,000 or more, and ironmen pay half.
-- **What an item is worth** ([below](#item-values)): a tradeable item's official Grand Exchange guide price (`item-guide-prices.json`; the live quote when it has none). An untradeable is worth the most of its cache value and either Perdu's repair cost, if it breaks on a PvP death (`plugins/items/data/broken-items.json`), or else what it is made of, each part at its own worth (`untradeable-components.json`, from osrsreboxed-db: the Wiki's recipes, and a used or degraded item's new version). Every death fee uses this (`Fees.feeValue`): graves, Death's Office, Items Kept on Death's expected fees and the Tombs of Amascut.
+- **What an item is worth** ([below](#item-values)): a tradeable item's official Grand Exchange guide price (`item-guide-prices.json`; the live quote when it has none). An untradeable is worth the most of its cache value and either Perdu's repair cost, if it breaks on a PvP death (`plugins/items/data/broken-items.json`), or else what it is made of, each part at its own worth (`untradeable-components.json`, from osrsreboxed-db: the Wiki's recipes, and a used or degraded item's new version). Every death fee uses this (`Fees.feeValue`): graves, Death's Office, Items Kept on Death's expected fees and the Tombs of Amascut. That screen's risk value counts [charged, used and ornamented items and stacks](items-kept-on-death.md#untradeables-in-the-risk-value) a little differently.
 - **Paying at a grave:** Death's Coffer pays what it can, then the coins carried. The coins in the grave pay the rest if they cover it, otherwise the bank does. The retrieval services pay the same way: [the rule and its recordings](alchemical-hydra.md#paying-the-fee). `gravestones/Payment.Gravestones.js` has it for all of them.
 - **Paying at Death's Office:** the bank comes before the office's own coins, and those pay what the bank can't:
 
@@ -246,6 +248,8 @@ With auto-equip on, the next tick puts the worn items back on, and in revision 2
   - `deaths-office:exit` { player, destination } can change where the portal leads, and
     `deaths-office:left` { player, destination } follows once it has.
   - Hardcore Worlds use all six ([hardcore-worlds.md](hardcore-worlds.md)).
+- `deaths-office:outside` { player, tile } answers the portal's tile for a player who is in the office or
+  logged out in it: a boss's loot for one who has lost connection lies there (Nex, the Nightmare).
 
 ## Death's Coffer (captured)
 - **Sacrifice** opens `death_coffer` (670) with `death_coffer_side` (671) over the inventory (`interface_inv_init`, "Select"), the display blank.
@@ -258,7 +262,7 @@ With auto-equip on, the next tick puts the worn items back on, and in revision 2
 - **Refused:** items worth under 10,000 each, untradeables and bonds. Ultimate Ironmen aren't invited.
 
 ## First-death tutorial (Wiki)
-- **Trigger:** the first death that makes a grave, for a player who hasn't met Death. The respawn goes to Death's Office, and the grave's timer shows 1501 and holds.
+- **Trigger:** the first death that makes a grave, for a player who hasn't met Death. The respawn goes to Death's Office, and the grave's timer shows 1501 and holds. The office takes the player at the respawn (`player:respawn`, or `player:respawned` when a death hook made the respawn itself: a quest's, a respawn point's), after every death hook and `player:died` observer has run, so the first death reaches every plugin as any other death does and the office has the player last. The timer starts when the player leaves the office, and at once for a grave made without a death (a failed run of the Fractured Archive).
 - **The menu:** Death explains graves, then offers four topics, struck through once heard.
   - "I think I'm done here." and the exit portal wait until all four are heard ("I haven't finished talking to you yet, …").
   - Afterwards the portal leads to the respawn point.
@@ -299,7 +303,7 @@ The treads and the Nightmare staffs take their parts' worth too: 100,000 at a gr
 - **Death's Office order:** live seems to keep a collapsed grave's items in the order they were lost, while here they keep the grave's value order.
 - **"How does that work?":** live turns the camera to the Coffer. The client has no camera-move packet yet.
 - **"Can I change how I die?":** Death stops at "How would you like to... die?"; the death animation picker isn't built.
-- **Items Kept on Death** (`ItemsKeptOnDeath.plugin.js`) still predicts untradeables as kept, and shows no grave fees.
+- **Items Kept on Death** (`ItemsKeptOnDeath.plugin.js`) marks each item as the death treats it, with its grave fee ([interface](items-kept-on-death.md)).
 - **Not built:**
   - the "Always empty … on death" settings;
   - grave items discarded into the Coffer;

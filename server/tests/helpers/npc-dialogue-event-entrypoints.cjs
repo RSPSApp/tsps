@@ -1,6 +1,7 @@
 /** The loaded server and the fixtures shared by the npc-dialogue-event-entrypoints*.test.cjs files. */
 const assert = require('node:assert/strict');
 const path = require('node:path');
+if (!process.env.PLAYER_SAVE_DATABASE_PATH) require('./isolated-plugin-runtime.cjs')('npc-dialogue-event');
 process.env.DISABLE_PLAYER_BOTS = '1';
 const { Server } = require('../../dist/Server');
 Server.installProductionPathResolver();
@@ -107,6 +108,8 @@ function kingFight(t, { prepare } = {}) {
   tick(5);
   const start = player.getLocation().clone(); // inside the copied library, at (3210,3495)
   tick(20);
+  player.getDialogueManager().advance(); // "Uh oh! King Roald looks evil!": he waits for it to be continued
+  tick(5);
   const king = [...core.World.getNpcs()].find(npc => npc?.__questSceneOwner === player
     && npc.getId() === core.NpcIdentifiers.KING_ROALD_2);
   assert.ok(king, 'the King is in the fight');

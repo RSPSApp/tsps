@@ -2,7 +2,8 @@
 
 Hydra combat (Mount Karuulm's Karuulm Slayer Dungeon, 95 Slayer). Implemented in
 `server/plugins/npcs/Hydras.plugin.js`, with its values in `server/plugins/npcs/data/hydras.json`.
-The Alchemical Hydra is a different NPC with its own plugin.
+The Alchemical Hydra is a different NPC with its own plugin. The colossal hydra, the superior, is in the same plugin:
+[superior-slayer-monsters.md](superior-slayer-monsters.md#colossal-hydra).
 
 ## Sources
 

@@ -43,6 +43,9 @@ const GOAL_REACH = 1;
 const key = (x, y, z) => z * 268435456 + x * 16384 + y;
 const unkey = (k) => ({ z: Math.floor(k / 268435456), x: Math.floor(k / 16384) % 16384, y: k % 16384 });
 const chebyshev = (a, b) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
+// Underground y as the ground above it: a way in or out with no duration of its own (the holy barrier under Paterdomus) costs the
+// tiles between its ends, not the 6400 between the two maps, or a route goes round the world to avoid it.
+const foldUnderground = (y) => (y >= UNDERGROUND_DY ? y - UNDERGROUND_DY : y);
 
 /** Binary min-heap of keys by f-score. */
 class Heap {
@@ -161,7 +164,7 @@ function stepsFrom(x, y, z, { getFlag, transportsAt, doorAt = () => null, usable
   for (const transport of transports ? transportsAt(x, y, z) : []) {
     if (!usable(transport)) continue;
     const [tx, ty, tz] = transport.to;
-    const span = chebyshev({ x, y }, { x: tx, y: ty });
+    const span = chebyshev({ x, y: foldUnderground(y) }, { x: tx, y: foldUnderground(ty) });
     out.push({ x: tx, y: ty, z: tz, cost: Math.max(1, transport.ticks ?? span, span <= 1 ? DOOR_COST : 0), via: transport });
   }
   return out;
@@ -183,8 +186,7 @@ function* searchTravel({ from, to, getFlag, transportsAt, doorAt = () => null, u
   // the ground, so a ladder's two ends share x and, folded, y), whichever is less: both are lower bounds where a ladder costs ticks,
   // not 6400 tiles. Without the fold every step north from beside the Taverley Dungeon ladder looked like progress towards a goal
   // under it, and the search spent its expansions north of the ladder and answered no-route.
-  const fold = (y) => (y >= UNDERGROUND_DY ? y - UNDERGROUND_DY : y);
-  const heuristic = (x, y) => Math.max(Math.abs(x - to.x), Math.min(Math.abs(y - to.y), Math.abs(fold(y) - fold(to.y))));
+  const heuristic = (x, y) => Math.max(Math.abs(x - to.x), Math.min(Math.abs(y - to.y), Math.abs(foldUnderground(y) - foldUnderground(to.y))));
   g.set(start, 0);
   open.push(start, heuristic(from.x, from.y));
   let expansions = 0;
@@ -236,8 +238,9 @@ function* searchTravel({ from, to, getFlag, transportsAt, doorAt = () => null, u
  * "AXE=1&MACHETE=1" (all of), "AIR_RUNE=3|DUST_RUNE=3" (any of), a quantity of 0 meaning
  * none held; quests by name; varbits/varps "538=1", ">", "<", "&" (bits set), "@" (a
  * cooldown, not checked); an item alternative UNLOCK_<NAME> is an account unlock (a stored
- * canoe axe, a diary). `player` reads the state: level(skill name) (undefined when unknown),
- * count(item ids), unlocked(name without UNLOCK_; false when the server doesn't track it),
+ * canoe axe, a diary), and WORN_<item group or id> asks for the item worn, not only carried
+ * (the beads of the dead at the ancient metal gate). `player` reads the state: level(skill name) (undefined when unknown),
+ * count(item ids) carried or worn, worn(item ids), unlocked(name without UNLOCK_; false when the server doesn't track it),
  * questComplete(name), varbit(id), varp(id).
  */
 function unmetRequirements(transport, itemGroups, player) {
@@ -253,9 +256,11 @@ function unmetRequirements(transport, itemGroups, player) {
     const met = all.split("|").filter(Boolean).some((option) => {
       const [name, quantity] = option.split("=");
       if (name.startsWith("UNLOCK_")) return player.unlocked(name.slice("UNLOCK_".length)) === true;
-      const ids = itemGroups[name] ?? (Number.isInteger(Number(name)) ? [Number(name)] : []);
+      const worn = name.startsWith("WORN_");
+      const item = worn ? name.slice("WORN_".length) : name;
+      const ids = itemGroups[item] ?? (Number.isInteger(Number(item)) ? [Number(item)] : []);
       const required = Number(quantity) || 0;
-      const held = player.count(ids);
+      const held = worn ? player.worn(ids) : player.count(ids);
       return required === 0 ? held === 0 : held >= required;
     });
     if (!met) reasons.push(`items ${all}`);

@@ -1,4 +1,5 @@
 // OSRS Wiki: https://oldschool.runescape.wiki/w/Warped_sceptre
+const BankCharges = require("./BankCharges");
 const { definePoweredStaff, refundsFit, restricted, plainAmount, takePlain, PRESET_TEXT } = require("./PoweredStaff");
 
 const MAX_CHARGES = 20000;
@@ -71,6 +72,7 @@ function look({ Animation, Graphic, GraphicHeight, Projectile }) {
 function defineSceptre() {
   return definePoweredStaff(pluginApi, {
     name: "Warped sceptre",
+    called: "the warped sceptre",
     chargesKey: CHARGES_META_KEY,
     maxCharges: MAX_CHARGES,
     pairs: [...unchargedByCharged],
@@ -88,7 +90,6 @@ function defineSceptre() {
     },
     noChargesMessage: "Your warped sceptre has no charges! You need to charge it with chaos runes and earth runes.",
     ranOutMessage: "<col=ff3045>Your warped sceptre has run out of charges!</col>",
-    methodFlags: { warpedSceptreBuiltInSpell: true },
   });
 }
 
@@ -286,6 +287,12 @@ function fillCharges(event) {
   staff?.fillCharges(event);
 }
 
+const BANK_CHARGES = {
+  group: 4328, attribute: "bank-charges:warped-sceptre", max: MAX_CHARGES,
+  materials: [["CHAOS_RUNE", CHAOS_RUNES_PER_CHARGE], ["EARTH_RUNE", EARTH_RUNES_PER_CHARGE]],
+  read: charges, write: (item, count) => item.setMetaValue(CHARGES_META_KEY, count),
+};
+
 module.exports = {
   name: "WarpedSceptre",
   description: "Adds the warped sceptre as a chargeable powered weapon fed with chaos and earth runes, including its cast animation and Magic level check.",
@@ -311,6 +318,7 @@ module.exports = {
     pluginApi = api;
     api.onServerStartup(initialize.bind(null, api.core));
     api.onCanEquip(canEquip);
+    BankCharges.register(api, BANK_CHARGES);
     // Named actions resolve the inventory option from the item definition.
     api.onItemAction("Warped sceptre", {
       Check: checkCharges,

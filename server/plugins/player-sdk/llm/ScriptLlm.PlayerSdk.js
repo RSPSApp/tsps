@@ -19,7 +19,7 @@ const Tools = require("./LlmTools.PlayerSdk");
 // The server strips < and > before it looks for "::", so leading tags, spaces and colons all go, until no command can form.
 const spoken = (text, max) => {
   let said = Llm.ONE_LINE(text, max);
-  while (Tools.commandLike(said)) said = said.replace(/^[\s:<>]+/, "");
+  while (Tools.commandLike(said)) said = said.replace(/^[\s\u0000-\u001f\u007f:<>]+/, "");
   return said;
 };
 

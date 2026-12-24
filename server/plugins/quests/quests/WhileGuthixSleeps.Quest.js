@@ -40,9 +40,10 @@ module.exports = function registerWhileGuthixSleeps(api) {
       const request={player:p,key,complete:false};api.emitCustomEvent('quest:is-complete',request);return request.complete;
     });
   }
+  let progress;
   const quest = registerQuest(api, {
     combatNpcIds: () => ASSASSINS,
-    key:'while_guthix_sleeps',name:PAGE,varpId:4092,varbitId:9653,startedValue:1,completionValue:900,questPoints:5,
+    key:'while_guthix_sleeps',name:PAGE,varpId:4092,varbitId:9653,varbitValue:(s,p)=>progress.native(s,p),startedValue:1,completionValue:900,questPoints:5,
     rewardLines:['80,000 Thieving XP','75,000 Farming and Herblore XP','50,000 Hunter XP','Access to the Ancient Guthixian Temple'],
     onReward: reward,
     buildJournal(p) {
@@ -60,6 +61,8 @@ module.exports = function registerWhileGuthixSleeps(api) {
       return ['I helped the alliance discover Lucien\'s plan.','The Ancient Guthixian Temple is now accessible.'];
     },
   });
+  progress = require('../wgs/Progress.WhileGuthixSleeps')({api,quest,stage,held,val,ATTRIBUTES});
+  const { mark } = progress;
   function reward(p) {
     for(const [skill,xp]of [[Skill.THIEVING,80000],[Skill.FARMING,75000],[Skill.HERBLORE,75000],[Skill.HUNTER,50000]])p.getSkillManager().addExperience(skill,xp);
   }
@@ -72,7 +75,6 @@ module.exports = function registerWhileGuthixSleeps(api) {
     if(s>=900){play(player,npcId,'post-quest-dialogue-talking-to-thaerisk');return true;}
     if(s>=300)return false;
     let v=s===0?'the-crux-eqal-talking-to-thaerisk-before-starting-the-quest':s<30?'the-crux-eqal-talking-to-thaerisk-after-starting-the-quest':s<40?'the-crux-eqal-talking-to-thaerisk-after-killing-the-assassins':'the-crux-eqal-talking-to-thaerisk-after-killing-the-assassins-talking-to-thaerisk-again';
-    if(s>=100&&s<200&&held(player,29525)&&held(player,29526)&&val(player,'while-guthix-sleeps:notes-read')!==3){player.sendMessage('Read both volumes of Movario’s notes all the way through before showing them to Thaerisk.');return true;}
     if(s>=100)v=held(player,29525)&&held(player,29526)?'forming-a-fellowship-talking-to-thaerisk-with-movario-s-notes':'forming-a-fellowship-talking-to-thaerisk-without-movario-s-notes';
     if(s>=200)v='forming-a-fellowship-talking-to-thaerisk-with-movario-s-notes-talking-to-thaerisk-again';
     play(player,npcId,v);return true;
@@ -113,10 +115,10 @@ module.exports = function registerWhileGuthixSleeps(api) {
   }
   function action({player,stepId,npcId}) {
     if(stepId==='c_eyt5'&&npcId===THAERISK&&stage(player)<30)ambush(player);
-    if(stepId==='Ydfl3K'&&npcId===LAUNDERER&&!val(player,SHIRT_ATTRIBUTE)&&player.getInventory().getAmount(COINS)>=500){player.getInventory().deleteNumber(COINS,500);player.setAttribute(SHIRT_ATTRIBUTE,1);}
-    if(stepId==='B-CCWE'&&npcId===LAUNDERER){player.setAttribute(SHIRT_ATTRIBUTE,1);give(player,DIRTY_SHIRT);}
-    if(stepId==='yDZ8x8'&&npcId===HUNTER)give(player,FUNGUS);
-    if(stepId==='bti8GZ'&&npcId===HUNTER&&held(player,UNCONSCIOUS_BROAV)){player.getInventory().deleteNumber(UNCONSCIOUS_BROAV,1);give(player,TRAINED_BROAV);player.setAttribute(BROAV_ATTRIBUTE,1);}
+    if(stepId==='Ydfl3K'&&npcId===LAUNDERER&&!val(player,SHIRT_ATTRIBUTE)&&player.getInventory().getAmount(COINS)>=500){player.getInventory().deleteNumber(COINS,500);mark(player,SHIRT_ATTRIBUTE,1);}
+    if(stepId==='B-CCWE'&&npcId===LAUNDERER){mark(player,SHIRT_ATTRIBUTE,2);give(player,DIRTY_SHIRT);}
+    if(stepId==='yDZ8x8'&&npcId===HUNTER){give(player,FUNGUS);mark(player,progress.BAIT,1);}
+    if(stepId==='bti8GZ'&&npcId===HUNTER&&held(player,UNCONSCIOUS_BROAV)){player.getInventory().deleteNumber(UNCONSCIOUS_BROAV,1);give(player,TRAINED_BROAV);mark(player,BROAV_ATTRIBUTE,1);}
   }
   function condition({player,stepId,pages,text}) {
     if(!pages?.some(p=>p.page.replace(/^Transcript:/,'')===PAGE))return;
@@ -144,13 +146,15 @@ module.exports = function registerWhileGuthixSleeps(api) {
       if(second?.getHitpoints()>0&&this.ticks%5===0)second.getCombat().getHitQueue().addPendingDamage([new HitDamage(15,HitMask.RED)]);
       if(first?.getHitpoints()>0&&this.ticks%5===0){
         if(this.ticks%20===0){first.forceChat('Now!');this.special=this.ticks+2;}
-        hit(p,p.getPrayerActive()[PrayerHandler.PROTECT_FROM_MISSILES]?0:Math.floor(Math.random()*17));
+        strike(p,p.getPrayerActive()[PrayerHandler.PROTECT_FROM_MISSILES]?0:Math.floor(Math.random()*17));
       }
-      if(this.special===this.ticks&&second?.getHitpoints()>0){second.forceChat('Nothing personal, adventurer!');hit(p,p.getPrayerActive()[PrayerHandler.PROTECT_FROM_MELEE]?0:25+Math.floor(Math.random()*29));}
+      if(this.special===this.ticks&&second?.getHitpoints()>0){second.forceChat('Nothing personal, adventurer!');strike(p,p.getPrayerActive()[PrayerHandler.PROTECT_FROM_MELEE]?0:25+Math.floor(Math.random()*29));}
     }
     postLeave(mobile,logout){if(mobile===this.player){for(const n of this.assassins)if(n)api.removeNpc(n);if(this.ally)api.removeNpc(this.ally);sessions.delete(this.player);}super.postLeave(mobile,logout);}
   }
+  /** Damage of a trap or a mishap; `strike` is a monster's. */
   function hit(p,n){if(n>0)p.getCombat().getHitQueue().addPendingDamage([new HitDamage(n,HitMask.RED)]);}
+  function strike(p,n){if(n>0)p.getCombat().getHitQueue().addPendingDamage([new HitDamage(n,HitMask.RED).markAttack()]);}
   function ambush(player){
     if(sessions.has(player))return;
     const area=new AssassinArea(player);sessions.set(player,area);area.enter(player);
@@ -188,7 +192,7 @@ module.exports = function registerWhileGuthixSleeps(api) {
     TaskManager.submit(new CountdownTask(player,BROAV_SCENT_TICKS,()=>{
       sniffing.delete(player);
       if(val(player,TRAIL_ATTRIBUTE))return;
-      player.setAttribute(TRAIL_ATTRIBUTE,1);player.getPacketSender().sendVarbit(10840,1);
+      mark(player,TRAIL_ATTRIBUTE,1);player.getPacketSender().sendVarbit(10840,1);
       player.sendMessage('The broav seems to have found something interesting...');
     }));
     return true;
@@ -197,14 +201,18 @@ module.exports = function registerWhileGuthixSleeps(api) {
     objectId=definition?.id??objectId;
     if(![BROKEN_TABLE,CLOSED_TABLE,OPEN_TABLE].includes(objectId))return false;
     if(!val(player,TRAIL_ATTRIBUTE))return true;
-    if(objectId===BROKEN_TABLE){player.setAttribute(TRAIL_ATTRIBUTE,2);player.getPacketSender().sendVarbit(10840,2);player.sendMessage('You find a trapdoor underneath the broken table.');}
-    if(objectId===CLOSED_TABLE){player.setAttribute(TRAIL_ATTRIBUTE,3);player.getPacketSender().sendVarbit(10840,3);}
+    // One search finds the trapdoor and opens it: the table varbit goes 1 -> 3 (226/01698).
+    if(objectId===BROKEN_TABLE){
+      mark(player,TRAIL_ATTRIBUTE,3);player.getPacketSender().sendVarbit(10840,3);
+      player.getDialogueManager().startDialogues(new api.core.DialogueChainBuilder().add(new api.core.StatementDialogue(0,'You search the broken table and find a trapdoor beneath it which you open.')));
+    }
+    if(objectId===CLOSED_TABLE){mark(player,TRAIL_ATTRIBUTE,3);player.getPacketSender().sendVarbit(10840,3);}
     // The dirty shirt leaves the inventory at the descent (226/01698.txt, tick 1416).
     if(objectId===OPEN_TABLE){player.getInventory().deleteNumber(DIRTY_SHIRT,1);advance(player,100);api.emitCustomEvent('wgs:enter-movario',{player});}
     return true;
   }
   function login({player}){player.getPacketSender().sendVarbit(10840,val(player,TRAIL_ATTRIBUTE));showMovario(player);}
-  const context={api,quest,stage,open,advance,held,give,val,play,replace,hit,ATTRIBUTES};
+  const context={api,quest,stage,open,advance,held,give,val,play,replace,hit,strike,mark,progress,ATTRIBUTES};
   require('../wgs/Movario.WhileGuthixSleeps')(context);
   require('../wgs/Fellowship.WhileGuthixSleeps')(context);
   require('../wgs/DarkSquall.WhileGuthixSleeps')(context);
@@ -230,6 +238,7 @@ module.exports = function registerWhileGuthixSleeps(api) {
   api.onCustomEvent('npc-dialogue:hook',start);
   api.onCustomEvent('npc-dialogue:line',line);
   api.onCustomEvent('npc-dialogue:action',action);
+  api.onCustomEvent('hunter:broav-trained',({player})=>{if(stage(player)>=40&&stage(player)<200)mark(player,BROAV_ATTRIBUTE,1);});
   api.onPlayerLogin(login);
   api.onCustomEvent('player:bootstrap-complete',({player})=>showMovario(player));
   api.onCustomEvent('quest:stage-changed',questChanged);

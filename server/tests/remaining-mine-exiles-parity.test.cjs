@@ -102,7 +102,7 @@ function setup(pluginPath, questKey, options = {}) {
     spawnNpc(def) {
       let tile = new core.Location(def.x, def.y, def.z ?? 0);
       const npc = { def, getId: () => def.id, getContentId: () => def.id, getOwner: () => def.owner,
-        getHitpoints: () => 40, isRegistered: () => true, isNpc: () => true, isPlayer: () => false,
+        getHitpoints: () => 40, getAsNpc: () => npc, isRegistered: () => true, isNpc: () => true, isPlayer: () => false,
         getLocation: () => tile, moveTo(value) { tile = value; }, teleportInView(value) { tile = value; }, setArea() {}, getArea: () => null,
         getMovementQueue: () => ({ addFirstStep() {}, addCheckpoint() {}, reset() {}, setBlockMovement() {} }), performAnimation(animation) { npc.animation = animation?.id; },
         forceChat(text) { npc.chat = text; }, setPositionToFace() {}, setFlag() {}, getCombat: () => ({ clearInteraction() {}, attack() {} }) };
@@ -116,7 +116,7 @@ function setup(pluginPath, questKey, options = {}) {
   const quest = runtime.getRegisteredQuests().filter((entry) => entry.key === questKey).at(-1);
   const attrs = new Map(), inventory = new Map(), varbits = new Map(), configs = new Map(), subInterfaces = new Map();
   const cameras = { moves: [], looks: [], resets: 0, shakes: [] };
-  let location = new core.Location(2659, 3669, 0), current = null, modal = -1;
+  let location = new core.Location(2659, 3669, 0), current = null, modal = -1, playerArea = null;
   const skillLevels = new Map();
   const sender = new Proxy({
     sendVarbit(id, value) { varbits.set(id, value); return sender; },
@@ -131,6 +131,7 @@ function setup(pluginPath, questKey, options = {}) {
     sendCameraShake(...args) { cameras.shakes.push(args); return sender; },
     closeInterface(group) { subInterfaces.delete(group); return sender; },
     sendJingle() { return sender; },
+    getChatboxGroupId() { return -1; },
   }, { get(target, key) { return target[key] ?? (() => sender); } });
   const player = {
     getAttribute: (key) => attrs.get(key), setAttribute(key, value) { attrs.set(key, value); },
@@ -161,7 +162,8 @@ function setup(pluginPath, questKey, options = {}) {
       setCurrentLevelCombat(skill, value) { skillLevels.set(skill, value); },
       addExperiences(skill, amount) { xp.push({ skill, amount }); },
     }),
-    getLocation: () => location, moveTo(value) { location = value; },
+    getLocation: () => location, moveTo(value) { location = value; }, setLocation(value) { location = value; },
+    getArea: () => playerArea, setArea(value) { playerArea = value; }, getIndex: () => 1,
     getMovementQueue: () => ({ reset() { return this; }, setBlockMovement() { return this; }, addCheckpoint() {} }), setUntargetable() {},
     getUsername: () => 'tester', getDisplayName: () => 'tester', getAppearance: () => ({ isMale: () => true }), getPositionToFace: () => null,
     setPositionToFace(tile) { player.facing = tile; },
@@ -169,6 +171,7 @@ function setup(pluginPath, questKey, options = {}) {
     getDialogueManager: () => ({ startDialogues(chain) { current = chain; }, getCurrent: () => current, reset() { current = null; }, isActive: () => Boolean(current), advance() {} }),
     isPlayer: () => true, getAsPlayer() { return this; }, isNpc: () => false, isRegistered: () => true, isPlayerBot: () => false,
   };
+  require('./side-tabs-stand-in.cjs')(player);
   const event = (name, payload) => ({ player, handled: false, ...payload });
   return {
     api, core, hooks, quest, attrs, inventory, varbits, configs, subInterfaces, cameras, messages, xp, tasks, spawned, removed, menus,
@@ -486,6 +489,12 @@ test('Fremennik Exiles captured stages: exile, shield, kegs, invasion, island, p
     h.choice(N.BRUNDT_THE_CHIEFTAIN_8, option);
   }
   assert.equal(h.quest.getStage(h.player), 50, 'all four component questions reach stage 50');
+  // The pet rock's value, as rsprox 227/01768 has it: 1 at Brundt, 2 at the geyser, 3 once Peer has helped.
+  assert.equal(h.varbits.get(9464), 1);
+  h.line(N.BABA_YAGA, "You're right... I'll talk to Peer the Seer. He'll help me forget all of our times together.");
+  assert.equal(h.varbits.get(9464), 2);
+  h.line(N.PEER_THE_SEER, "Thank you, Seer! I'll head back to the mountains now.");
+  assert.equal(h.varbits.get(9464), 3);
   assert.ok(h.spawned.some((npc) => npc.getId() === N.FOSSEGRIMEN), 'Fossegrimen is spawned for the sigil hand-in');
   assert.equal(h.hooks.namedNpcs.get('Fossegrimen')['Talk-to']({ player: h.player, npcId: N.FOSSEGRIMEN }), true);
   for (const id of [I.FREMENNIK_SHIELD, I.LUNAR_GLASS, I.POLISHING_ROCK, I.V_SIGIL_E_, I.GLASSBLOWING_PIPE]) h.inventory.set(id, 1);
@@ -510,13 +519,36 @@ test('Fremennik Exiles captured stages: exile, shield, kegs, invasion, island, p
   h.action(N.BRUNDT_THE_CHIEFTAIN_6, 'mSB9hO');
   assert.equal(h.quest.getStage(h.player), 76);
   const invasionMoves = h.cameras.moves.length;
+  // rsprox_transcripts/227/01768.txt ticks 3461-3482: the warrior's cry fades out, the copy opens three ticks on.
+  const cry = h.line(N.BRUNDT_THE_CHIEFTAIN_6, 'Basilisks in the market! Basilisks in the market!');
+  assert.ok(cry.pauseTicks > 0, 'the conversation waits for the copy');
+  cry.after();
+  h.tick(4);
   h.action(N.BRUNDT_THE_CHIEFTAIN_6, 'M7J2_U');
-  h.tick(12);
-  assert.equal(h.quest.getStage(h.player), 80, 'the captured invasion stage starts the basilisk counter');
-  assert.ok(h.cameras.moves.length >= invasionMoves + 3, 'invasion camera track plays');
-  assert.ok(h.subInterfaces.has(174), 'invasion fade uses the captured fade overlay');
-  for (let i = 0; i < 31; i++) h.death(N.BASILISK, null);
-  assert.equal(h.quest.getStage(h.player), 85, 'the 0-31 counter completes at 100%');
+  assert.equal(h.quest.getStage(h.player), 77, 'the cutscene runs at stage 77');
+  const copy = h.player.getArea();
+  assert.ok(copy && copy.isMulti(), 'the player is in a multi-combat copy');
+  assert.deepEqual([copy.toSource(h.player.getLocation()).getX(), copy.toSource(h.player.getLocation()).getY()], [2650, 3665]);
+  const foes = h.spawned.filter((npc) => [9283, 9285, 9287].includes(npc.getId()));
+  assert.equal(foes.length, 12, 'the recording opens with 12 foes');
+  assert.ok(h.spawned.some((npc) => npc.getId() === 9278), 'Brundt fights beside the player');
+  const kill = h.line(N.BRUNDT_THE_CHIEFTAIN_6, 'Kill them all!');
+  kill.after();
+  assert.equal(h.quest.getStage(h.player), 80, 'the cutscene ends on stage 80');
+  assert.ok(h.cameras.moves.length >= invasionMoves + 1, 'the camera frame plays');
+  assert.ok(h.subInterfaces.has(174), 'the fade overlay is used');
+  h.death(N.BASILISK, null);
+  assert.ok(h.messages.includes('You have defeated 3% of the basilisks.'));
+  const before = h.spawned.length;
+  h.tick(2);
+  assert.equal(h.spawned.length, before + 1, 'a new foe follows each kill (BASILISK_6 at 2648,3674 first)');
+  assert.equal(h.spawned.at(-1).getId(), 9286);
+  for (let i = 0; i < 28; i++) h.death(N.BASILISK, null);
+  assert.equal(h.quest.getStage(h.player), 80, '29 points are 96%');
+  h.death(N.BASILISK, null);
+  assert.equal(h.quest.getStage(h.player), 85, 'the kill that says 100% ends the fight');
+  assert.ok(h.messages.includes('You have defeated 100% of the basilisks.'));
+  assert.equal(h.player.getArea(), copy, 'the fight stays up until the boat');
   h.line(N.BRUNDT_THE_CHIEFTAIN_6, "Dalkar! Get to the boat. It's time for us to go!");
   assert.equal(h.quest.getStage(h.player), 85);
 
@@ -932,7 +964,10 @@ test('Fremennik Exiles market death callback advances killPercent and stage', ()
   assert.equal(h.player.getAttribute('quest.the_fremennik_exiles.basilisk-kills'), 3);
   assert.equal(h.varbits.get(9466), 3);
   assert.equal(h.quest.getStage(h.player), 80);
-  for (let i = 0; i < 28; i++) h.death(N.BASILISK, null);
+  // As recorded: 28 points and a Monstrous Basilisk (rsprox 227/01768 tick 3671).
+  for (let i = 0; i < 25; i++) h.death(N.BASILISK, null);
+  assert.equal(h.quest.getStage(h.player), 80);
+  h.death(N.MONSTROUS_BASILISK_2, null);
   assert.equal(h.player.getAttribute('quest.the_fremennik_exiles.basilisk-kills'), 31);
   assert.equal(h.varbits.get(9466), 31);
   assert.equal(h.quest.getStage(h.player), 85);
@@ -1218,7 +1253,7 @@ test('NPC route clip permission calls the real walkToEntity callback once', () =
   const { MovementQueue } = require('../dist/game/model/movement/MovementQueue');
   const { Location } = require('../dist/game/model/Location');
   const player = {
-    getIndex: () => 1, isPlayer: () => true, getAsPlayer: () => player,
+    getIndex: () => 1, isPlayer: () => true, getAsPlayer: () => player, getAttribute: () => undefined,
     getLocation: () => new Location(2545, 10146, 0), getPrivateArea: () => null,
     getSize: () => 1, getHitpoints: () => 99, isRegistered: () => true,
     setMobileInteraction() {}, getMovementQueue: () => queue,
@@ -1500,4 +1535,26 @@ test('Fremennik Trials: Peer offers and performs his bank spell when talked to a
   });
   chain.find((entry) => entry.constructor.name === 'ActionDialogue').send(h.player);
   assert.deepEqual(moved, [I.COINS], 'Yes deposits what the player carries');
+});
+
+test('Fremennik Exiles market fight: Brundt at 80 re-enters, leaving ends the copy, the 3-point foe counts 3', () => {
+  const h = setup('../plugins/quests/quests/TheFremennikExiles.Quest', 'the_fremennik_exiles');
+  const N = NPCS(h);
+  h.quest.setStage(h.player, 80);
+  const cry = h.line(N.BRUNDT_THE_CHIEFTAIN_6, 'Basilisks in the market! Basilisks in the market!');
+  cry.after();
+  h.tick(4);
+  const copy = h.player.getArea();
+  assert.ok(copy, 're-entry opens the copy');
+  assert.equal(h.quest.getStage(h.player), 80, 're-entry keeps stage 80 and skips the cutscene');
+  h.death(N.MONSTROUS_BASILISK_3, null);
+  assert.ok(h.messages.includes('You have defeated 10% of the basilisks.'), 'three points read 10%');
+  assert.equal(h.varbits.get(9466), 3);
+  // Leaving ends the copy: its actors go and Brundt's "You leave the battle." is said.
+  const spawned = h.spawned.length;
+  copy.leave(h.player, false);
+  assert.ok(h.messages.includes('You leave the battle.'));
+  assert.ok(h.removed.length >= spawned, 'every actor of the copy is removed');
+  assert.equal(h.player.getArea(), null);
+  assert.equal(h.quest.getStage(h.player), 80);
 });

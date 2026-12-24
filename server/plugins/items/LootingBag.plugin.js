@@ -441,6 +441,7 @@ function refuseTelegrab(event) {
 
 /** An open bag in the Wilderness takes what is picked up, unless it is a supply the player keeps out. */
 function pickUp(event) {
+  if (event.source === "telegrab") return;
   const { player } = event;
   const bag = bagFor(player);
   const item = event.groundItem.getItem();
@@ -634,8 +635,10 @@ function dropOnDeath(event) {
   if (killer && killer !== player) {
     pendingDeaths.set(player, { items: bagItems(event.item), location: event.location, area: event.area });
   } else {
+    // The Revenant Caves' death to no player loses them as one to a player does: food and potions are destroyed.
+    const pvp = PlayerDeathTask.costsAsPvp(player, killer);
     for (const { id, amount, meta } of bagItems(event.item)) {
-      if (!PlayerDeathTask.allowsLoot(player, killer, id)) continue;
+      if ((pvp && isSupply(id)) || !PlayerDeathTask.allowsLoot(player, killer, id)) continue;
       const item = new Item(id, amount, meta);
       fromBag.add(item);
       event.extraDrops.push(item);

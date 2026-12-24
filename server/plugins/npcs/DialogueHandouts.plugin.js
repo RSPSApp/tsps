@@ -171,7 +171,26 @@ const GUNNHILD_POOR = "Oh, I'm sorry, I don't have enough money.";
 const CHAT_HEAD = Object.freeze({ QUIZ_1: 554, CONFUSED_1: 575, NEUTRAL_1: 588, SHIFTY_1: 592, SAD_1: 610 });
 
 /**
- * Single-NPC hand-outs: page -> { conditions: step id -> answer(player), steps: step id -> what it does }.
+ * Draynor: "You mad old witch" costs 5 coins (21-100 carried), 20 (101+) or a pot of flour, gone as she first answers:
+ * rsprox 232/03198 (world 367): "Oh, you like to call a witch names do you?" and the 20 coins at 1754, the box at 1759.
+ */
+const AGGIE = {
+  conditions: {
+    "2FpbvQ": (p) => coins(p) >= 21 && coins(p) <= 100,
+    "b-i7IK": coinsAtLeast(101),
+    N62aqF: has("POT_OF_FLOUR"),
+  },
+  chosen: {
+    "2FpbvQ": { take: [["COINS", 5]] },
+    "b-i7IK": { take: [["COINS", 20]] },
+    N62aqF: { take: [["POT_OF_FLOUR", 1]] },
+  },
+  steps: {},
+};
+
+/**
+ * Single-NPC hand-outs: page -> { conditions: step id -> answer(player), steps: step id -> what it does,
+ * chosen: condition's step id -> what it does as its branch starts, with the branch's first line }.
  * A step `take`s and `give`s [ItemIdentifiers key, amount] pairs; `pay` is the coins it costs (nothing
  * happens without them) and `set` an attribute it records. A refused step (no coins or no room) ends the
  * conversation, so its thanks never play; `continueIfRefused` keeps a tail that is not about the item.
@@ -181,19 +200,10 @@ const CHAT_HEAD = Object.freeze({ QUIZ_1: 554, CONFUSED_1: 575, NEUTRAL_1: 588, 
  * `poor` is the player's own line when they can't `pay`, and `says` the box an action step shows (with `box`).
  */
 const SCRIPTED = new Map([
-  // Draynor: "You mad old witch" costs 5 coins (21-100 carried), 20 (101+) or a pot of flour.
-  ["Aggie", {
-    conditions: {
-      "2FpbvQ": (p) => coins(p) >= 21 && coins(p) <= 100,
-      "b-i7IK": coinsAtLeast(101),
-      N62aqF: has("POT_OF_FLOUR"),
-    },
-    steps: {
-      ZgmmGS: { take: [["COINS", 5]] },
-      EIPyFf: { take: [["COINS", 20]] },
-      KCH5mX: { take: [["POT_OF_FLOUR", 1]] },
-    },
-  }],
+  ["Aggie", AGGIE],
+  // These quests have their own copy of her talk, with the same steps.
+  ["Land of the Goblins", AGGIE],
+  ["Prince Ali Rescue", AGGIE],
   // Al Kharid: silk at 3 coins, or 2 after haggling. Paid on the "You buy some silk" box, not the later
   // receive step: rsprox 232/03169 (world 367): 2 gp, box and silk both at 4040; 3 gp, box 3945, coins and silk 3947.
   ["Silk trader", {
@@ -574,6 +584,12 @@ function onLine(event) {
   if (chat && Object.hasOwn(chat, text)) event.expression = chat[text];
 }
 
+/** A condition's branch starts: its first line shows next. */
+function onChosen(event) {
+  const scripted = SCRIPTED.get(pageOf(event))?.chosen?.[event.stepId];
+  if (scripted && event.player) runScripted(event.player, scripted);
+}
+
 function onAction(event) {
   const { player, step } = event;
   const page = pageOf(event);
@@ -592,6 +608,8 @@ function onAction(event) {
       return;
     }
     const done = runScripted(player, scripted);
+    // "dialogue:sold" { player, npcId, seller }: an item paid for in a talk (Miscellania's approval listens).
+    if (done && scripted.pay && scripted.give) pluginApi.emitCustomEvent?.("dialogue:sold", { player, npcId: event.npcId, seller: page });
     if (step.type === "action" || step.type === "unavailable") event.handled = true;
     // A refusal stops the talk before its thanks ("Thanks! I will put this to good use."); a refused
     // message step also skips its "gives you" line (handled), as the refusal message was sent.
@@ -621,7 +639,7 @@ module.exports = {
   name: "DialogueHandouts",
   description: "NPCs whose dialogue says they sell, give, take or heal (pubs, monks, traders, guides) actually do it.",
   coinTest,
-  _test: { PUBS, HEALS, SCRIPTED, coinTest, answerCondition, onAction, setApi: (api) => { pluginApi = api; } },
+  _test: { PUBS, HEALS, SCRIPTED, coinTest, answerCondition, onChosen, onAction, setApi: (api) => { pluginApi = api; } },
   register(api) {
     pluginApi = api;
     api.persistAttribute(HUNTER_KIT_ATTRIBUTE, false);
@@ -629,6 +647,7 @@ module.exports = {
     api.persistAttribute(KNIGHT_NOTES_ATTRIBUTE, false);
     api.onNpcDialogueVariant((event) => (event.npcId === SIR_GERRY_NPC && event.player?.getAttribute(KNIGHT_NOTES_ATTRIBUTE) === true ? SIR_GERRY_AFTER : null));
     api.onNpcDialogueCondition(answerCondition);
+    api.onCustomEvent("npc-dialogue:condition", onChosen);
     api.onCustomEvent("npc-dialogue:action", onAction);
     api.onCustomEvent("npc-dialogue:line", onLine);
     api.onCustomEvent("npc-dialogue:menu", onMenu);

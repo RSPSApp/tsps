@@ -13,7 +13,7 @@ const CELL = [3185, 9609, 0], CELL_DOOR = { x: 3183, y: 9611 }, OUTSIDE_DOOR = [
 const ZANIK_AT_DOOR = [3182, 9612, 0];
 const REAL_STORE_ROOM = [2568, 5185, 0];
 const VARBIT = { TRAPDOOR_STATE: 2270, SIGMUND_PRESENT: 2273 };
-const ANIM = { POINT: 5992, OPEN_CELL: 5997 };
+const ANIM = { POINT: 5992, OPEN_CELL: 5997, GET_UP: 4191 };
 const SOUND = { LOCKED: 2402, IRON_DOOR: 71, BODY: 1092 };
 const MESSAGE = {
   LOCKED: "You try to open the trap door.<br>This trapdoor seems totally locked.",
@@ -92,10 +92,10 @@ function createHideout(api, ctx) {
     return false;
   }
 
-  /** Captured: he is not asked about the cave goblins until Zanik has heard the deacon. */
+  /** The cave goblins are asked about in the first menu of a talk, not in those after an answer (rsprox 923654 and another recording). */
   function menu(notice) {
     const { player } = notice;
-    if (ctx.stage(player) !== STAGE.INFILTRATING || ctx.hasBit(player, BIT.HEARD_DEACON)) return;
+    if (ctx.stage(player) !== STAGE.INFILTRATING || typeof notice.chosen !== "string") return;
     const options = notice.options ?? notice.step?.options;
     if (!options?.some((option) => option.text === GOBLIN_QUESTION)) return;
     notice.options = options.filter((option) => option.text !== GOBLIN_QUESTION);
@@ -170,7 +170,8 @@ function createHideout(api, ctx) {
       ctx.tour.once(player, "deacon", near(player, DEACON, SPEAKER_RANGE), () => hearDeacon(player));
       return;
     }
-    if (!ctx.hasBit(player, BIT.TALKED_JOHANHUS) || !ctx.hasBit(player, BIT.TALKED_GUARD)) return;
+    // Neither player in the recordings (rsprox 923654 and another recording) spoke to a guard first.
+    if (!ctx.hasBit(player, BIT.TALKED_JOHANHUS)) return;
     ctx.tour.once(player, "rubble", near(player, TRAPDOOR_TILE, RUBBLE_RANGE), () => spotTrapdoor(player));
   }
 
@@ -247,6 +248,7 @@ function createHideout(api, ctx) {
     if (taken) ctx.advance(player, STAGE.CAUGHT);
     stagehand.at(player, state, 4, () => {
       stagehand.leave(player, state, CELL);
+      stagehand.anim(player, -1); // no longer listening (rsprox.com a3ea7b13567246248821e3962dc67445, tick 1381)
       const cell = stagehand.begin(player, "cell", { onEnd: () => cellOver(player, taken) });
       stagehand.open(player, cell, { name: "dttd-cell", bounds: [[BASE.minX, BASE.maxX, BASE.minY, BASE.maxY, 0]] });
       stagehand.Scenes.controls(player, true, true);
@@ -266,6 +268,8 @@ function createHideout(api, ctx) {
   function wakeAlone(player, cell) {
     ctx.advance(player, STAGE.JAILED);
     stagehand.Scenes.fade(player, false);
+    // Off the floor with "Oww... my head..." (the same recording, tick 1386, and two more).
+    stagehand.anim(player, ANIM.GET_UP);
     stagehand.speak(player, cell, N.ZANIK_8, S.variant("the-power-of-the-tears-a-rude-awakening"), () => {
       cellOver(player, true);
       stagehand.free(player, cell);

@@ -6,6 +6,9 @@
 // "<Guide> shows you the way through the tunnels." and the screen fades out the tick it starts; three
 // ticks later the player is moved, the next tick it fades back in, and two ticks after that the
 // overlay closes. The quests keep the guides' Talk-to (quests/quests/LostTribe and DeathToTheDorgeshuun).
+const { talkMaySetOff } = require("../world/LastClick");
+const { aboard } = require("../world/Landing");
+
 const OVERLAY_ATMOSPHERE_UID = (161 << 16) | 1;
 const FADE_OVERLAY = 174;
 const FADE_SCRIPT = 948;
@@ -47,13 +50,14 @@ function guide(name, tile) {
     player.getPacketSender().sendTypedMessage(api.core.ChatType.SPAM, `${name} shows you the way through the tunnels.`);
     fade(player, true);
     movement.setBlockMovement(true).reset();
+    const stillAboard = aboard(player);
     let ticks = 0;
     TaskManager.submit(new (class extends Task {
       constructor() { super(1, player, false); }
       execute() {
         ticks++;
         if (!player.isRegistered()) return void this.stop();
-        if (ticks === MOVE_TICKS) player.moveTo(new Location(tile.x, tile.y, 0));
+        if (ticks === MOVE_TICKS && stillAboard()) player.moveTo(new Location(tile.x, tile.y, 0));
         if (ticks === FADE_IN_TICKS) {
           movement.setBlockMovement(false);
           fade(player, false);
@@ -98,6 +102,7 @@ function travelFromDialogue(event) {
   if (!route || event.text !== `${route[0]} shows you the way through the tunnels.`) return;
   event.handled = true;
   if (WATERMILL_STEPS.has(event.stepId) && !questComplete(event.player, "death_to_the_dorgeshuun")) return;
+  if (!talkMaySetOff(event)) return;
   guide(route[0], route[1])(event);
 }
 

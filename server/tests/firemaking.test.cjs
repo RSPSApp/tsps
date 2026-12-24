@@ -140,7 +140,7 @@ test("lighting, tending and expiry move a log from inventory to fire to ashes", 
     emitCustomEvent: () => {},
     emitFiremakingBlocked: () => false,
     onPlayerDisconnect: (handler) => { hooks.disconnect = handler; },
-    onItemOnItem: (handler) => { hooks.itemOnItem = handler; },
+    onItemOnItem: (handler) => { hooks.itemOnItem ??= handler; }, // the logs' handler; poisoned dynamite has its own
     onItemOnGroundItem: (handler) => { hooks.itemOnGroundItem = handler; },
     onGroundItemClick: (ids, clickType, handler) => { hooks.groundItemClick = { ids, clickType, handler }; },
     onItemOnObject: (item, _object, handler) => { hooks.itemOnObject = handler ?? item; },
@@ -256,7 +256,7 @@ async function campfireHarness(t) {
     onCanUseItem() {}, onCustomEvent() {}, emitCustomEvent() {}, emitFiremakingBlocked: () => false,
     onPlayerDisconnect: h => hooks.disconnect = h, onItemOnGroundItem() {},
     onGroundItemClick: (_ids, _type, h) => hooks.groundLight = h,
-    onItemOnItem: h => hooks.combine = h,
+    onItemOnItem: h => hooks.combine ??= h, // the logs' handler; poisoned dynamite has its own
     onItemOnObject: (item, _object, h) => hooks.use = h ?? item,
     onObjectInteraction: (name, actions) => { hooks[name] = actions; },
     log() {},
@@ -430,7 +430,7 @@ test("tending rejects unrelated Cook fires and low levels without consuming logs
   h.useLog(fire, h.I.OAK_LOGS);
   h.tick(9);
   assert.equal(h.inventory.get(h.I.OAK_LOGS), 1);
-  assert.ok(h.messages.includes('You need a Firemaking level of at least 15 to light those logs.'));
+  assert.ok(h.messages.includes('You need a Firemaking level of 15 to burn Oak logs.'));
 });
 
 test("a hit stops the lighting animation a tick before the fire catches (rsprox captures, recording 1035)", async t => {
@@ -509,7 +509,7 @@ test("bow lighting requires 65 Firemaking for maple logs and retains the bow thr
   const use = () => h.hooks.combine({ player: h.player, usedItemId: h.I.MAGIC_SHORTBOW, usedWithItemId: h.I.MAPLE_LOGS });
   use();
   assert.equal(h.inventory.get(h.I.MAPLE_LOGS), 2, "ordinary maple level is insufficient with a bow");
-  assert.match(h.messages.at(-1), /at least 65/);
+  assert.match(h.messages.at(-1), /Firemaking level of 65 to burn/);
   level = 65;
   use();
   assert.equal(h.inventory.get(h.I.MAPLE_LOGS), 1);

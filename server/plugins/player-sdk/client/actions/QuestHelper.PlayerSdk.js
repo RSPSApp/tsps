@@ -1,9 +1,14 @@
 "use strict";
 
 // The `actions` group. One class per core it is installed on (Install.PlayerSdk.js joins them).
-// Topic: Quest Helper
+// Topic: Quest Helper and quest journals
 
 const { fail, ok } = require("../../runtime/PlayerActions.PlayerSdk").shared;
+
+// The quest list's right-click options: Read journal is the second.
+const READ_JOURNAL = 2;
+// The most lines a journal has (the quest_journal interface's own line components).
+const JOURNAL_CHILDREN = 512;
 
 // A Quest Helper reply to another session this recent means that player's own panel is open (it evaluates about once a tick).
 const PANEL_RECENT_TICKS = 10;
@@ -94,11 +99,39 @@ function learnRequests(requests, qh, cache) {
 // Installed on PlayerActions by PlayerActions.PlayerSdk.js, which holds the class, its state and its shared helpers.
 class ActionsActionsQuestHelper {
   /**
+   * Open a quest's journal from the quest list (Read journal) by the quest's name, as a player does. `lines` are its words. Fails
+   * with `not_started` when the click opens the quest's overview instead, as it does for most quests not yet started.
+   */
+  async openQuestJournal(name, { timeoutTicks = 5 } = {}) {
+    const { read, write, actions } = this.sdk.client;
+    const journal = this.sdk.data.cache.interface("questjournal"), overview = this.sdk.data.cache.interface("questjournal_overview");
+    const list = this.sdk.data.cache.component("questlist:list");
+    const slot = require("../mirror/ClientQuests.PlayerSdk").questListSlot(this.core, name);
+    if (slot === null || journal == null || overview == null || list == null) return fail("not_found", "No quest " + name + " in the quest list");
+    // By its own close button: Escape leaves a journal that opened as an overlay (Recipe for Disaster's list of parts), and closes a
+    // chat box a scene holds.
+    const openNow = ["questjournal", "questjournal_overview"].filter((name) => read.isInterfaceOpen(this.sdk.data.cache.interface(name)));
+    for (const name of openNow) write.clickComponent(this.sdk.data.cache.component(name + ":close"));
+    if (openNow.length) await actions.waitForTicks(1);
+    write.clickComponentWithOption(list, READ_JOURNAL, slot);
+    const words = () => Array.from({ length: JOURNAL_CHILDREN }, (_, child) => read.getWidgetText((journal << 16) | child))
+      .map((text) => String(text ?? "").replace(/<[^>]*>|@qj_\w+?@/g, "").trim()).filter(Boolean);
+    try {
+      await actions.waitForCondition(() => read.isInterfaceOpen(overview) || (read.isInterfaceOpen(journal) && words().length > 0), timeoutTicks);
+      if (read.isInterfaceOpen(overview)) return fail("not_started", name + " is not started: its overview opened, not a journal");
+      return ok("Opened the journal of " + name, { lines: words() });
+    } catch {
+      return fail("timeout", "The journal of " + name + " did not open");
+    }
+  }
+
+  /**
    * Ask the client's Quest Helper for a quest's current step, as its panel does: the quest list once, the quest selected when it
    * changes, then one evaluate request with the snapshot of what this client holds (read.getQuestHelperSnapshot), chunked as the
    * client chunks a large one, and the reply read from the messages the client is sent (read.getQuestHelper). `questKey` is the
-   * catalog's key ("cooks_assistant"). Succeeds with `step` (the active step: text, targets, dialogue choices, requirements) and the
-   * whole `result`; fails with the server's error, or on no reply within `timeoutTicks`. `variant`: a helper variant the catalog lists.
+   * catalog's key ("cooks_assistant"). Succeeds with `step` (the active step: text, targets, dialogue choices, requirements; a puzzle's
+   * button it draws a box on is among `widgetHighlights` as `{ kind: "drawn", id, child? }`, two joined by an arrow as
+   * `{ kind: "drag", id, child, to }`) and the whole `result`; fails with the server's error, or on no reply within `timeoutTicks`. `variant`: a helper variant the catalog lists.
    * Fails with `panel_open`, sending nothing, while the player's own Quest Helper panel is answered under another session (the
    * server keeps one session a player, so each would close the other's).
    */
@@ -146,18 +179,24 @@ class ActionsActionsQuestHelper {
     const cache = this.sdk.data?.cache;
     qh.locs ??= new Set();
     qh.varbitTypes ??= new Set();
+    // The interfaces opened since the last ask that was answered, as RuneLite posts WidgetLoaded: a helper reads some only then.
+    const open = new Set(this.sdk.client.read.getInterfaces().map((group) => group.groupId));
+    const loaded = [...open].filter((groupId) => !qh.open?.has(groupId)).map((groupId) => ({ type: "widgetLoaded", groupId }));
     let reply = null;
     for (let round = 0; round < QUEST_HELPER_ROUNDS; round++) {
       const sequence = (qh.sequence += 1);
       const before = read().error;
       const snapshot = withCacheDefinitions(this.sdk.client.read.getQuestHelperSnapshot({ radius }), qh, cache);
-      send({ type: "evaluate", protocol: 1, session, questKey, ...(variant === undefined ? {} : { helperVariant: variant }), sequence, snapshot, events });
+      send({ type: "evaluate", protocol: 1, session, questKey, ...(variant === undefined ? {} : { helperVariant: variant }), sequence, snapshot, events: [...loaded, ...events] });
       reply = await wait(() => read().results.find((r) => r.session === session && r.sequence === sequence), before);
       if (!reply || reply.code || !learnRequests(reply.requests, qh, cache)) break;
     }
     if (!reply) return fail("timeout", "Quest Helper sent no step within " + timeoutTicks + " ticks");
     if (reply.code) { qh.questKey = null; return fail("error", "Quest Helper: " + (reply.message ?? reply.code), { error: reply }); }
-    return ok(reply.activeStep?.text?.join?.(" ") ?? reply.status ?? "Quest Helper answered", { step: reply.activeStep ?? null, result: reply });
+    qh.open = open;
+    const drawn = require("../../../quests/questhelper/DrawnButtons.QuestHelper").drawnButtons(reply.activeStep?.overlays); // the boxes it draws, as highlights
+    const step = drawn.length ? { ...reply.activeStep, widgetHighlights: [...(reply.activeStep.widgetHighlights ?? []), ...drawn] } : reply.activeStep ?? null;
+    return ok(reply.activeStep?.text?.join?.(" ") ?? reply.status ?? "Quest Helper answered", { step, result: reply });
   }
 }
 

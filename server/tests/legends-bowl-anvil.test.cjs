@@ -84,6 +84,103 @@ test("a gold bar on an anvil: the menu, and on Yes the bowl four ticks on for bo
   assert.equal(quest("legends_quest").getStage(f.player), STAGE.VESSEL);
 });
 
+/** The anvil's own Smith option. */
+async function smith(f) {
+  const at = anvil.getLocation();
+  await f.connection.dispatch([{ type: "object_option", id: anvil.getId(), x: at.getX(), y: at.getY(), clickType: 1 }]);
+  for (let i = 0; i < 12 && !H.shown(f) && !interfaceOpen(f); i++) H.tick(f);
+}
+
+test("Smith with gold bars in the pack asks about the bowl, and on No the anvil opens for the other bars", async (t) => {
+  const bar = core.ItemIdentifiers.BRONZE_BAR;
+  for (const stage of [STAGE.VESSEL, STAGE.COMPLETE]) {
+    const f = player(t, { stage, items: [ITEM.SKETCH, ITEM.HAMMER, ITEM.GOLD_BAR, bar, bar] });
+    await smith(f);
+    assert.deepEqual(menu(f), MENU);
+    assert.ok(!interfaceOpen(f));
+    await H.choose(f, "No.");
+    H.ticks(f, 2);
+    assert.ok(interfaceOpen(f), `at stage ${stage}`);
+  }
+  const f = player(t);
+  await useBar(f);
+  await H.choose(f, "No.");
+  H.ticks(f, 2);
+  assert.ok(!interfaceOpen(f), "a gold bar used on the anvil has nothing else to make");
+  assert.deepEqual([menu(f), held(f)], [null, [1, 1, 2, 0]]);
+});
+
+test("No. to the bowl with nothing else to make closes the box, and Smith asks again (t2596-2606)", async (t) => {
+  const f = player(t);
+  for (let click = 0; click < 2; click++) {
+    await smith(f);
+    assert.deepEqual(menu(f), MENU);
+    await H.choose(f, "No.");
+    H.ticks(f, 3);
+    assert.equal(H.shown(f) ?? null, null, "nothing follows");
+    assert.ok(!interfaceOpen(f));
+  }
+  assert.deepEqual([held(f), texts(f)], [[1, 1, 2, 0], []]);
+});
+
+test("No. to the bowl leaves the click to Lunar Diplomacy's helm", async (t) => {
+  const { LUNAR_BAR } = core.ItemIdentifiers;
+  const f = player(t, { items: [...KIT, LUNAR_BAR] });
+  quest("lunar_diplomacy").setStage(f.player, 155); // the staff handed in: Oneiromancer's clothes
+  await smith(f);
+  assert.deepEqual(menu(f), MENU);
+  await H.choose(f, "No.");
+  H.ticks(f, 2);
+  assert.equal(menu(f)?.[0], "Would you like to make a Lunar helm?");
+  assert.ok(!interfaceOpen(f));
+});
+
+test("Smith offers the bowl after the helmet, falls back to other bars and asks again on a new click", async (t) => {
+  const f = player(t, { items: [...KIT, core.ItemIdentifiers.BRONZE_BAR] });
+  quest("between_a_rock").setStage(f.player, 60);
+  for (const answer of ["No.", "Yes."]) {
+    await smith(f);
+    assert.equal(menu(f)?.[0], "Would you like to make a golden helmet?");
+    await H.choose(f, "No.");
+    H.ticks(f, 2);
+    assert.deepEqual(menu(f), MENU);
+    assert.ok(!interfaceOpen(f));
+    await H.choose(f, answer);
+    H.ticks(f, 4);
+    assert.equal(menu(f), null);
+    if (answer === "No.") {
+      assert.ok(interfaceOpen(f));
+      assert.deepEqual(held(f), [1, 1, 2, 0]);
+      await f.connection.dispatch([{ type: "interface_close" }]);
+      H.ticks(f, 3);
+      assert.ok(!interfaceOpen(f));
+    }
+  }
+  assert.deepEqual(held(f), [1, 1, 0, 1]);
+  assert.ok(!interfaceOpen(f));
+});
+
+test("a bar on the anvil: No. to Between a Rock...'s golden helmet goes on to the bowl", async (t) => {
+  const f = player(t);
+  const rock = quest("between_a_rock");
+  rock.setStage(f.player, rock.completionValue);
+  await useBar(f);
+  assert.equal(menu(f)?.[0], "Would you like to make a golden helmet?");
+  await H.choose(f, "No.");
+  H.ticks(f, 2);
+  assert.deepEqual(menu(f), MENU);
+  await H.choose(f, "Yes.");
+  H.ticks(f, 4);
+  assert.deepEqual(held(f), [1, 1, 0, 1]);
+
+  // Without the bowl to make, No. still just closes.
+  const g = player(t, { stage: 0 });
+  rock.setStage(g.player, rock.completionValue);
+  await useBar(g);
+  await H.choose(g, "No.");
+  H.ticks(g, 2);
+  assert.deepEqual([menu(g), held(g)], [null, [1, 1, 2, 0]]);
+});
 test("the sketch on a gold bar away from an anvil makes nothing", async (t) => {
   const f = player(t, { at: [3222, 3218, 0] });
   const inventory = f.player.getInventory();

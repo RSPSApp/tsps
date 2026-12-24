@@ -37,20 +37,23 @@ function complete(players, task) {
 }
 
 function completed(raid) {
+  for (const player of raid.players) credit(raid, player);
+}
+
+/** One raider's part, on completion or on their return if they were logged out then. */
+function credit(raid, player) {
   const mode = raid.challenge ? "challenge" : "normal";
   const solo = raid.teamSize === 1;
   const deathless = raid.deaths.length === 0;
   const speed = SPEED.find((entry) => entry.scale === raid.teamSize)?.[mode] ?? [];
-  for (const player of raid.players) {
-    const attribute = raid.challenge ? Shared.ATTR.CHALLENGE_KILLS : Shared.ATTR.KILLS;
-    const count = Number(player.getAttribute(attribute)) || 0;
-    Shared.api().emitCustomEvent("combat-achievements:kill", { player, monster: MONSTER[mode], count });
-    if (deathless) complete(player, raid.challenge ? "Immortal Raid Team" : "Undying Raid Team");
-    if (deathless && solo) complete(player, raid.challenge ? "Immortal Raider" : "Undying Raider");
-    for (const [task, minutes] of speed) if (raid.duration < ticksOf(minutes)) complete(player, task);
-    if (raid.challenge && raid.duration <= Rewards.targetTicks(raid.scale)) complete(player, "Dust Seeker");
-    if (!raid.challenge && solo && raid.pointsOf(player) > SOLO_POINTS_TASK) complete(player, "Putting It Olm on the Line");
-  }
+  const attribute = raid.challenge ? Shared.ATTR.CHALLENGE_KILLS : Shared.ATTR.KILLS;
+  const count = Number(player.getAttribute(attribute)) || 0;
+  Shared.api().emitCustomEvent("combat-achievements:kill", { player, monster: MONSTER[mode], count });
+  if (deathless) complete(player, raid.challenge ? "Immortal Raid Team" : "Undying Raid Team");
+  if (deathless && solo) complete(player, raid.challenge ? "Immortal Raider" : "Undying Raider");
+  for (const [task, minutes] of speed) if (raid.duration < ticksOf(minutes)) complete(player, task);
+  if (raid.challenge && raid.duration <= Rewards.targetTicks(raid.scale)) complete(player, "Dust Seeker");
+  if (!raid.challenge && solo && raid.pointsOf(player) > SOLO_POINTS_TASK) complete(player, "Putting It Olm on the Line");
 }
 
 /** At login: the completion counts, so earlier raids finish their kill-count tasks. */
@@ -64,6 +67,7 @@ function answerKillCount({ player, counts }) {
 module.exports = function registerCoxCombatAchievements(api) {
   Shared.bind(api);
   Raid.onComplete(completed);
+  Raid.onReturn(credit);
   api.onCustomEvent("combat-achievements:kill-count", answerKillCount);
 };
 

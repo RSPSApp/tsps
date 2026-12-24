@@ -11,7 +11,11 @@
  *
  * Some doors are two leaves side by side, and a leaf can be opened from in front of the other one.
  * The player still lands behind the leaf they clicked.
+ *
+ * The first Gate of War greets everyone who goes in through it, every time, then pulls them through; the first
+ * time ever, the player has a line of their own to say about it.
  */
+const { died } = require("../../world/Landing");
 const { Location } = require("../../../src/main/typescript/elvarg/game/model/Location");
 const { Animation } = require("../../../src/main/typescript/elvarg/game/model/Animation");
 const { Task } = require("../../../src/main/typescript/elvarg/game/task/Task");
@@ -39,6 +43,10 @@ const PAIR_RANGE = 4;
  */
 const FREE_CHANCE = 0.3;
 const ASK = "To pass you must answer me this: ";
+/** The player's face for their line behind the first door (chathead sequence 574), as recorded. */
+const SHAKEN = 574;
+/** Set once a player has had their own line to say behind the first door. */
+const GREETED_ATTRIBUTE = "stronghold-of-security:greeted";
 
 let pluginApi;
 let TaskManager;
@@ -46,6 +54,7 @@ let TaskManager;
 function bind(api) {
   pluginApi = api;
   TaskManager = api.getTaskManager();
+  api.persistAttribute(GREETED_ATTRIBUTE, false);
 }
 
 const distance = (a, b) => Math.abs(a.getX() - b.getX()) + Math.abs(a.getY() - b.getY());
@@ -104,30 +113,68 @@ class PassTask extends Task {
     this.from = player.getLocation().clone();
     this.to = to;
     this.step = 0;
+    this.moved = false;
+  }
+
+  move() {
+    // Moved elsewhere meanwhile (a teleport, a respawn): the door does not fetch them back.
+    this.moved = !died(this.player) && this.player.getLocation().equals(this.from);
+    if (this.moved) this.player.moveTo(this.to);
+  }
+
+  finish() {
+    this.stop();
+    this.player.getPacketSender().sendVarbit(BUSY_VARBIT, 0);
+    this.player.getMovementQueue().setBlockMovement(false);
+  }
+
+  execute() {
+    this.step++;
+    if (this.step === 1) this.move();
+    else {
+      this.finish();
+      this.player.performAnimation(APPEAR);
+    }
+  }
+}
+
+/** Behind the first door's greeting, the player appears on the tick of the move, not the one after. */
+class GreetedPassTask extends PassTask {
+  constructor(player, to) {
+    super(player, to);
+    this.first = !greeted(player);
   }
 
   execute() {
     this.step++;
     if (this.step === 1) {
-      // Moved elsewhere meanwhile (a teleport, a respawn): the door does not fetch them back.
-      if (this.player.getLocation().equals(this.from)) this.player.moveTo(this.to);
-    } else {
-      this.stop();
-      this.player.getPacketSender().sendVarbit(BUSY_VARBIT, 0);
+      this.move();
       this.player.performAnimation(APPEAR);
-      this.player.getMovementQueue().setBlockMovement(false);
+      if (!this.first || !this.moved) this.finish();
+      return;
+    }
+    this.finish();
+    if (!died(this.player) && this.player.getLocation().equals(this.to)) {
+      const { core } = pluginApi;
+      this.player.setAttribute(GREETED_ATTRIBUTE, true);
+      // A click on the way in doesn't close the line on the tick it opens (rsprox 3275, tick 377).
+      ArriveDelay.ignoreInputNow(core, this.player);
+      this.player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new core.PlayerDialogue(0, Data.DATA.firstDoor.firstTime, SHAKEN)));
     }
   }
 }
 
+/** Been in through the first door, and said so, before. A reward claimed before that was recorded tells the same. */
+const greeted = (player) => player.getAttribute(GREETED_ATTRIBUTE) === true || Data.claimed(player).size > 0;
+
 /** Opens the door: the captured animations, sound and one-tile move. */
-function pass(player, to) {
+function pass(player, to, PassKind = PassTask) {
   player.getMovementQueue().reset();
   player.getMovementQueue().setBlockMovement(true);
   player.getPacketSender().sendVarbit(BUSY_VARBIT, 1);
   player.performAnimation(DRAG);
   Sounds.sendSound(player, DOOR_SOUND);
-  TaskManager.submit(new PassTask(player, to));
+  TaskManager.submit(new PassKind(player, to));
 }
 
 function randomQuestion(random = Math.random) {
@@ -135,25 +182,35 @@ function randomQuestion(random = Math.random) {
   return questions[Math.floor(random() * questions.length)];
 }
 
+/** The door of floor `name` speaks: each line on as many chatboxes as it fills, then `next` on the last one's continue. */
+function speak(player, name, lines, next) {
+  const { doorHead, doorSpeaker } = Data.FLOORS.find((entry) => entry.door === name);
+  const chain = new DialogueChainBuilder();
+  const pages = lines.flatMap((line) => pluginApi.core.ChatTextLayout.pages(line));
+  pages.forEach((page, index) => chain.add(new DoorChatDialogue(index, doorHead, doorSpeaker, page)));
+  chain.add(new ActionDialogue(pages.length, { execute: next }));
+  player.getDialogueManager().startDialogues(chain);
+}
+
 /** A security question; whatever the answer, its response, then through the door. */
 function ask(player, name, to, random = Math.random) {
   const question = randomQuestion(random);
-  const floor = Data.FLOORS.find((entry) => entry.door === name);
-  const say = (index, text) => new DoorChatDialogue(index, floor.doorHead, floor.doorSpeaker, text);
-  const chain = new DialogueChainBuilder();
-  chain.add(say(0, `${ASK}${question.question}`));
-  chain.add(new ActionDialogue(1, { execute: () => {
+  speak(player, name, [`${ASK}${question.question}`], () => {
     pluginApi.sendMultiChatboxPrompt(player, "Select an option", ...question.options.flatMap((option) => [option.text, () => {
-      player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(
-        say(0, option.response),
-        new ActionDialogue(1, { execute: () => {
-          player.getPacketSender().sendInterfaceRemoval();
-          pass(player, to);
-        } }),
-      ));
+      speak(player, name, [option.response], () => {
+        player.getPacketSender().sendInterfaceRemoval();
+        pass(player, to);
+      });
     }]));
-  } }));
-  player.getDialogueManager().startDialogues(chain);
+  });
+}
+
+/** The first door's greeting on the way in, then through it. */
+function greet(player, name, to) {
+  speak(player, name, Data.DATA.firstDoor.greeting, () => {
+    player.getPacketSender().sendInterfaceRemoval();
+    pass(player, to, GreetedPassTask);
+  });
 }
 
 function open(event) {
@@ -161,7 +218,7 @@ function open(event) {
   return true;
 }
 
-/** The doors never speak on a Deadman world either (Wiki, Stronghold of Security, Changes, 27 November 2024); Count Check's offer is not theirs. */
+/** The doors never ask on a Deadman world either (Wiki, Stronghold of Security, Changes, 27 November 2024); Count Check's offer is not theirs. */
 const deadmanWorld = () => pluginApi.getPluginConfig("DeadmanMode:enabled", false) === true;
 
 function openNow(event) {
@@ -169,11 +226,13 @@ function openNow(event) {
   const name = event.definition?.getName?.() ?? ObjectDefinition.forId(object.getId())?.getName?.();
   const from = player.getLocation();
   const to = passage(object, from);
-  if (leavesGap(object, name, from, to) && !Data.isComplete(player) && !Data.inSpecialMode(pluginApi, player) && !deadmanWorld() && Math.random() >= FREE_CHANCE) {
+  const out = leavesGap(object, name, from, to);
+  if (!out && Data.isFirstDoor(object)) greet(player, name, to);
+  else if (out && !Data.isComplete(player) && !Data.inSpecialMode(pluginApi, player) && !deadmanWorld() && Math.random() >= FREE_CHANCE) {
     ask(player, name, to);
   } else {
     pass(player, to);
   }
 }
 
-module.exports = { FREE_CHANCE, bind, open, pass, ask, passage, partnerOf, leavesGap, across };
+module.exports = { FREE_CHANCE, GREETED_ATTRIBUTE, bind, open, pass, ask, passage, partnerOf, leavesGap, across };

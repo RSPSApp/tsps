@@ -138,7 +138,7 @@ test("outside a house still runs the actual unsafe death task and drops items", 
   p.getSkillManager().setCurrentLevels(core.Skill.HITPOINTS, 0);
   p.appendDeath();
   assert.equal(tasks.length, 1);
-  for (let tick = 0; tick < 6; tick++) core.TaskManager.process();
+  for (let tick = 0; tick < 8; tick++) core.TaskManager.process();
   assert.equal(drops.length, 1);
   assert.ok(p.getInventory().getAmount(I.IRON_PLATEBODY) < 8);
   assert.equal(p.getAttribute("ironman:mode"), "ironman", "unsafe Hardcore observer still runs");
@@ -156,10 +156,14 @@ test("the existing combat-ring defeat stays inside the house and does not run th
   p.getSkillManager().setCurrentLevels(core.Skill.HITPOINTS, 0);
   p.appendDeath();
   assert.equal(p.getPrivateArea(), house);
-  assert.equal(p.getHitpoints(), p.getSkillManager().getMaxLevel(core.Skill.HITPOINTS));
-  assert.equal(p.getSkillManager().getCurrentLevel(core.Skill.ATTACK), 0, "ring behavior unchanged");
+  assert.equal(p.getHitpoints(), 0, "rsprox.net 2773 tick 8616 stays at 0 until the respawn");
   assert.equal(p.getInventory().getAmount(I.COINS), 77);
   assert.notEqual(p.isDying, true);
+  for (let tick = 0; tick < 7; tick++) core.TaskManager.process();
+  assert.equal(p.getPrivateArea(), house);
+  assert.equal(p.getHitpoints(), p.getSkillManager().getMaxLevel(core.Skill.HITPOINTS));
+  assert.equal(p.getSkillManager().getCurrentLevel(core.Skill.ATTACK), p.getSkillManager().getRestingLevel(core.Skill.ATTACK));
+  assert.equal(p.getInventory().getAmount(I.COINS), 77);
 });
 
 test("safe-house defeat does not downgrade Hardcore or notify ordinary death observers", (t) => {
@@ -173,7 +177,7 @@ test("safe-house defeat does not downgrade Hardcore or notify ordinary death obs
   t.mock.method(PM, "emitCustomEvent", function(name, ...args) { if (name === "player:death-bones") bones++; return emit.call(this, name, ...args); });
   p.getSkillManager().setCurrentLevels(core.Skill.HITPOINTS, 0);
   p.appendDeath();
-  for (let tick = 0; tick < 6; tick++) core.TaskManager.process();
+  for (let tick = 0; tick < 8; tick++) core.TaskManager.process();
   assert.equal(ordinary, 0);
   assert.equal(defeated, 0);
   assert.equal(bones, 0);
@@ -182,7 +186,7 @@ test("safe-house defeat does not downgrade Hardcore or notify ordinary death obs
 });
 
 test("a house death still reaches player:died as a safe death in the house, which a Hardcore group counts (Wiki: Ironman Mode)", (t) => {
-  const Hardcore = require("../plugins/modes/groupironman/Hardcore.GroupIronman");
+  const GroupDeaths = require("../plugins/modes/hardcore/GroupDeaths.Hardcore");
   const owner = guest(t), p = guest(t);
   const house = activeHouse(t, owner, p);
   p.setAttribute("ironman:mode", "hardcore");
@@ -195,13 +199,13 @@ test("a house death still reaches player:died as a safe death in the house, whic
   });
   p.getSkillManager().setCurrentLevels(core.Skill.HITPOINTS, 0);
   p.appendDeath();
-  for (let tick = 0; tick < 6; tick++) core.TaskManager.process();
+  for (let tick = 0; tick < 8; tick++) core.TaskManager.process();
   assert.equal(died.length, 1, "one death, heard once");
   assert.equal(died[0].player, p);
   assert.equal(died[0].itemsLost, false, "items are kept");
   assert.equal(died[0].area, house);
   assert.equal(died[0].privateArea, house, "heard before the player is moved out");
-  assert.equal(Hardcore.unsafeArea(died[0].area), true, "Group Ironman's unsafe areas list Construction");
+  assert.equal(GroupDeaths.counts(died[0]), true, "a Hardcore group and a Hardcore World count it");
   assert.equal(p.getAttribute("ironman:mode"), "hardcore", "a solo Hardcore Ironman keeps the status");
   assert.equal(p.getInventory().getAmount(I.COINS), 55);
   assert.equal(p.getPrivateArea(), null);

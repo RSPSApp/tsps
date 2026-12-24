@@ -13,6 +13,11 @@
  * tradeable <item> and ornament kit") needs a free slot, and a restricted (preset, untradeable,
  * unbankable) copy is refused, because the kit would come back as a free, unrestricted item.
  * The same refusal guards applying a kit. Echo Ahrim's takes the option "Detach" as well.
+ *
+ * `applies: false` is a form no kit is used to make: a poisoned dagger (cr) is a dagger (cr) with poison on it, a locked
+ * or uncharged one was ornamented first. It only comes apart. `needle: true` (the Masori crafting kit) asks for a needle
+ * or costume needle both ways (Wiki: Masori crafting kit; rsprox 227/04308 tick 2475). `hood` is a max cape's: the kit
+ * needs the hood in the inventory and turns it into the ornamented cape's (Wiki: Masori assembler max cape).
  */
 const fs = require("fs");
 const path = require("path");
@@ -25,7 +30,12 @@ let byBase = new Map();
 let gracefulBaseByVariant = new Map();
 const GRACEFUL_BASES = new Set([11850, 11852, 11854, 11856, 11858, 11860]);
 
+/** rsprox 227/00560 tick 8554 (Amulet of fury (or)), 227/910484 tick 30682, 227/910572 tick 6596. */
+const KIT_REMOVED = "You remove the kit from the item.";
+const NEEDLE_TO_ATTACH = "A needle is required to work with this crafting kit.";
+const NEEDLE_TO_REMOVE = "A needle is required to remove this crafting kit.";
 const PRESET_TEXT = "Preset items cannot be used for this.";
+const HOOD_TO_ATTACH = "You need your max cape hood to be able to combine those.";
 
 let pluginApi = null;
 
@@ -52,6 +62,11 @@ function loadKits() {
     consumeKit: entry.consumeKit !== false,
     revertable: entry.revertable !== false,
     allowGracefulVariants: entry.allowGracefulVariants === true,
+    applies: entry.applies !== false,
+    needle: entry.needle === true,
+    hood: entry.hood ?? null,
+    attached: entry.attached ?? null,
+    dismantled: entry.dismantled ?? null,
     materials: (entry.materials ?? []).map((material) => ({
       id: Number(material.id),
       amount: Number(material.amount),
@@ -84,6 +99,19 @@ function findEntry(usedItemId, usedWithItemId) {
 function refresh(player) {
   player.getInventory().refreshItems();
   player.getEquipment().refreshItems();
+}
+
+/** A box in the chat: with one or two items beside the text, or without any. */
+function box(player, text, ...itemIds) {
+  const { DialogueChainBuilder, StatementDialogue, ItemStatementDialogue, DoubleItemStatementDialogue } = core;
+  const Box = [StatementDialogue, ItemStatementDialogue, DoubleItemStatementDialogue][itemIds.length];
+  player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new Box(0, ...itemIds, text)));
+}
+
+function lacksNeedle(player, entry) {
+  const inventory = player.getInventory();
+  const { NEEDLE, COSTUME_NEEDLE } = core.ItemIdentifiers;
+  return entry.needle && !inventory.contains(NEEDLE) && !inventory.contains(COSTUME_NEEDLE);
 }
 
 /** True when the piece already is this entry's ornamented item (any Barrows stage of it, for Echo Ahrim's). */
@@ -127,6 +155,18 @@ function applyKit(event) {
     event.handled = true;
     return;
   }
+  if (lacksNeedle(player, match.entry)) {
+    box(player, NEEDLE_TO_ATTACH);
+    event.handled = true;
+    return;
+  }
+  // The restrictions of a preset hood would go with it, so only another copy is taken.
+  const hood = match.entry.hood && inventory.getItems().find((item) => item?.getId() === match.entry.hood.base && !restricted(item));
+  if (match.entry.hood && !hood) {
+    player.sendMessage(HOOD_TO_ATTACH);
+    event.handled = true;
+    return;
+  }
   for (const material of match.entry.materials) {
     if (inventory.getAmount(material.id) < material.amount) {
       player.sendMessage(`You need ${material.amount.toLocaleString("en-US")} ${material.name} to use the ${match.entry.name.toLowerCase()}.`);
@@ -143,8 +183,10 @@ function applyKit(event) {
   baseItem.setId(baseItem.getId() === match.entry.base
     ? match.entry.result
     : Barrows.stageItemIdFor(match.entry.result, stage) ?? match.entry.result);
+  hood?.setId(match.entry.hood.result);
   refresh(player);
-  player.sendMessage(`You apply the ${match.entry.name.toLowerCase()}.`);
+  if (match.entry.attached) box(player, match.entry.attached, baseItem.getId());
+  else player.sendMessage(`You apply the ${match.entry.name.toLowerCase()}.`);
   event.handled = true;
   // `ornament-kits:applied` { player, kit, result }: the kit's name ("Sanguine ornament kit") and the new item.
   pluginApi?.emitCustomEvent?.("ornament-kits:applied", { player, kit: match.entry.name, result: baseItem.getId() });
@@ -191,8 +233,7 @@ function deathRecolour(item) {
 /** Items Kept on Death rev15403330: an unprotected PvP recolour drops its base, destroying the dye. */
 function loseRecolourOnPvpDeath(event) {
   const entry = deathRecolour(event.item);
-  if (!entry || event.kept || event.shouldDropItems !== true || !event.killer
-    || event.killer === event.player || event.killer.isPlayer?.() !== true) return;
+  if (!entry || event.kept || event.shouldDropItems !== true || !core.PlayerDeathTask.costsAsPvp(event.player, event.killer)) return;
   // PlayerDeath already selected dangerous loss and captured the killer before its animation.
   // Do not requalify current tiles: that killer may have left the area while the victim was dying.
   // Keep the same item/count/metadata. Generic death routing retains loot ownership, keys and mode policy.
@@ -216,6 +257,11 @@ function plainForm(itemId) {
     ? entry.base
     : Barrows.stageItemId(barrowsBase, Barrows.stageOf(itemId) ?? 0);
   return { entry, id };
+}
+
+/** `ornament-kits:plain-form` { itemId, plainId }: the id an ornamented item has without its kit; null for any other. */
+function answerPlainForm(query) {
+  query.plainId = plainForm(query.itemId)?.id ?? query.plainId;
 }
 
 /** What dismantling an ornamented item gives, where the kit comes back: the plain item, which keeps its metadata, and the kit. */
@@ -244,6 +290,15 @@ function previewLost(query) {
   query.lost = plain.lost || parts.item.isPlayerTradeable();
 }
 
+/** `gravestones:pvp-stays`, asked by that preview: as the plain item. The death has taken the kit off by then. */
+function previewStays(query) {
+  const parts = query.preview ? dismantled(query.item) : null;
+  if (!parts) return;
+  const plain = { ...query, item: parts.item };
+  pluginApi.emitCustomEvent("gravestones:pvp-stays", plain);
+  query.stays = plain.stays;
+}
+
 function previewDeathCost(query) {
   const parts = dismantled(query.item);
   if (!parts) return;
@@ -269,6 +324,11 @@ function revertItem(event) {
     event.handled = true;
     return;
   }
+  if (lacksNeedle(event.player, entry)) {
+    box(event.player, NEEDLE_TO_REMOVE);
+    event.handled = true;
+    return;
+  }
   if (kit && event.player.getInventory().getAddableAmount(kit) < 1) {
     event.player.sendMessage("You don't have enough inventory space to do that.");
     event.handled = true;
@@ -277,7 +337,8 @@ function revertItem(event) {
   event.item.setId(plain.id);
   if (kit) event.player.getInventory().add(kit, false);
   refresh(event.player);
-  event.player.sendMessage(`You revert the ${entry.name.toLowerCase()}.`);
+  if (entry.dismantled) box(event.player, entry.dismantled, plain.id, entry.kit);
+  else event.player.sendMessage(kit ? KIT_REMOVED : `You revert the ${entry.name.toLowerCase()}.`);
   event.handled = true;
 }
 
@@ -325,7 +386,7 @@ module.exports = {
       if (entry.worn > 0) gracefulBaseByVariant.set(entry.worn, entry.base);
     }
     for (const entry of entries) {
-      if (entry.kit > 0) {
+      if (entry.kit > 0 && entry.applies) {
         byKitAndBase.set(`${entry.kit}|${entry.base}`, entry);
         byBase.set(entry.base, entry);
       }
@@ -337,10 +398,12 @@ module.exports = {
     api.onItemOnItem(applyKit, { noted: false });
     api.onItemOnItem(cleanDye, { noted: false });
     api.onItemAction(revertItem);
+    api.onCustomEvent("ornament-kits:plain-form", answerPlainForm);
     api.onCustomEvent("player-death:cosmetic", cosmeticOnDeath);
     api.onPlayerDeathItemDrop(loseRecolourOnPvpDeath);
     api.onCustomEvent("items:lost-to-pvp-killer", lostRecolourToPvpKiller);
     api.onCustomEvent("player-death:components", splitOnPvpDeath);
+    api.onCustomEvent("gravestones:pvp-stays", previewStays);
     api.onCustomEvent("items:lost-to-pvp-killer", previewLost);
     api.onCustomEvent("broken-items:death-cost", previewDeathCost);
     api.log("registered", { pairs: byKitAndBase.size, variants: byResult.size });

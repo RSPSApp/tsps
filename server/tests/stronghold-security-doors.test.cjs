@@ -27,6 +27,9 @@ const FLOORS = [
   { x: 2304, y: 5184, doors: 72 },
 ];
 
+/** The first door of floor 1, which greets on the way in (stronghold-first-door.test.cjs). */
+const FIRST_DOOR_Y = 5238;
+
 let core;
 let next = 9600;
 
@@ -84,7 +87,9 @@ const ticks = (f, n) => { for (let i = 0; i < n; i++) tick(f); };
 const at = (f) => `${f.p.getLocation().getX()},${f.p.getLocation().getY()}`;
 const group = (f) => f.p.getPacketSender().getChatboxGroupId();
 const text = (f) => String(f.p.getDialogueManager().getCurrent()?.text ?? "");
+const MENU = 219;
 const asked = (f) => text(f).startsWith("To pass you must answer me this: ");
+const welcomed = (f) => text(f).startsWith("Greetings Adventurer. ");
 
 const click = (f, door) => f.c.dispatch([{ type: "object_option", id: door.id, x: door.x, y: door.y, clickType: 1 }]);
 
@@ -100,11 +105,20 @@ async function answer(f) {
     await f.c.dispatch([{ type: "dialogue_continue", widgetId: (group(f) << 16) | 5, childIndex: -1 }]);
     tick(f);
   };
-  await proceed();
-  await f.c.dispatch([{ type: "dialogue_continue", widgetId: (219 << 16) | 1, childIndex: 1 }]);
+  for (let box = 0; box < 2 && group(f) !== MENU; box++) await proceed();
+  await f.c.dispatch([{ type: "dialogue_continue", widgetId: (MENU << 16) | 1, childIndex: 1 }]);
   tick(f);
   assert.ok(!asked(f) && text(f), "the door gives the answer's response");
-  await proceed();
+  for (let box = 0; box < 2 && text(f); box++) await proceed();
+}
+
+/** Continues the first door's greeting; stops on the tick of its last continue. */
+async function greeted(f) {
+  assert.ok(welcomed(f), "the first door greets");
+  for (let line = 0; line < 2; line++) {
+    await f.c.dispatch([{ type: "dialogue_continue", widgetId: (group(f) << 16) | 5, childIndex: -1 }]);
+    tick(f);
+  }
 }
 
 function doorsOf(index) {
@@ -153,12 +167,13 @@ for (let index = 0; index < FLOORS.length; index++) {
           place(f, x, y);
           await click(f, door);
           // From beside the leaf the player may first step in front of it.
-          for (let i = 0; i < 5 && !asked(f) && !f.drags.length; i++) tick(f);
+          for (let i = 0; i < 5 && !asked(f) && !welcomed(f) && !f.drags.length; i++) tick(f);
           if (at(f) !== `${start}`) beside++;
           if (sign === inGapWhen) {
             assert.ok(asked(f), `${what}: the way out of the gap asks`);
             await answer(f);
-          } else assert.ok(!asked(f), `${what}: the way in is free`);
+          } else if (index === 0 && door.y === FIRST_DOOR_Y) await greeted(f);
+          else assert.ok(!asked(f) && !welcomed(f), `${what}: the way in is free`);
           assert.equal(f.drags.length, 1, `${what}: opens once`);
           ticks(f, 2);
           assert.equal(at(f), `${target}`, `${what}: behind the door`);
@@ -189,12 +204,11 @@ test("as captured: walking up, a door opens two ticks after the last step, and m
 });
 
 test("a second click while the door opens does not turn the player back", async (t) => {
+  t.mock.method(Math, "random", () => 0); // the way back is free: a click taken while the door opens would turn the player back
   doorsOf(2);
   const f = actor(t);
   place(f, 2132, 5256);
   const door = { id: 23653, x: 2132, y: 5257 };
-  await click(f, door);
-  tick(f);
   await click(f, door);
   tick(f);
   await click(f, door);

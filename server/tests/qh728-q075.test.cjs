@@ -11,6 +11,7 @@
 const assert = require('node:assert/strict');
 const { test, before } = require('node:test');
 const path = require('node:path');
+const freeToAct = require('./free-to-act.cjs');
 const { Server } = require('../dist/Server');
 Server.installProductionPathResolver();
 const { PluginManager } = require('../dist/plugins/PluginManager');
@@ -88,8 +89,8 @@ function harness(names = ['MonkeyMadnessI']) {
       }
       return null;
     },
-    line(p, npcId, text) { const event = { player: p, npcId, text }; h.emit('npc-dialogue:line', event); return event; },
-    action(p, npcId, stepId) { const event = { player: p, npcId, stepId, handled: false }; h.emit('npc-dialogue:action', event); return event; },
+    line(p, npcId, text) { const event = { player: p, startedOn: p.getLocation(), npcId, text }; h.emit('npc-dialogue:line', event); return event; },
+    action(p, npcId, stepId) { const event = { player: p, startedOn: p.getLocation(), npcId, stepId, handled: false }; h.emit('npc-dialogue:action', event); return event; },
     choice(p, npcId, option) { h.emit('npc-dialogue:choice', { player: p, npcId, option }); },
     npc(p, npcId, option = 'Talk-to') {
       const event = { player: p, npcId, clickType: 1, definition: { getActions: () => [option] }, handled: false };
@@ -200,6 +201,7 @@ function player() {
     getArea: () => area, setArea: value => { area = value; }, getIndex: () => 2047, getAsPlayer: () => p,
     getSpellbook: () => ({ getInterfaceId: () => 218 }), getWeapon: () => ({ getCategory: () => 0 }),
   };
+  freeToAct(p);
   manager = new DialogueManager(p);
   Object.defineProperty(p, 'text', { get: () => text, set: value => { text = value; } });
   Object.defineProperty(p, 'manager', { value: manager });
@@ -787,11 +789,11 @@ test('Monkey Madness I claims only its own climbs, in the direction the option n
   assert.equal(climbs.at(-1).direction, 'up');
   assert.deepEqual(tile(climbs.at(-1)), [2807, 2784, 0]);
 
-  // The mould-room rope in the cavern climbs up to the denture house.
+  // The mould-room rope in the cavern climbs up into the western building.
   const mouldRope = climbRequest(p, O.CLIMBING_ROPE_8, 2764, 9165, 0);
   h.emit('ladders:climb', mouldRope);
   assert.equal(mouldRope.handled, true);
-  assert.deepEqual(tile(climbs.at(-1)), [2770, 2767, 0]);
+  assert.deepEqual(tile(climbs.at(-1)), [2749, 2767, 0]);
 
   // The watchtower's top ladder is on the tower's upper floor and climbs down.
   const watchtower = climbRequest(p, O.BAMBOO_LADDER_7, 2729, 2766, 2);

@@ -151,9 +151,8 @@ test("a miss sends the recorded out-and-back pair, launch sounds 2633/2634, and 
     Catching.catchNpc({ player, npc: kebbit, npcId: spotted.npc });
     assert.equal(recording.sent.length, 6);
     PM.emitPlayerLogout({ player, username: player.getUsername() });
-    for (let i = 0; i < 4; i++) tick();
-    assert.equal(player.getEquipment().get(core.Equipment.WEAPON_SLOT).getId(), -1,
-      "cleanup cancels a pending return instead of putting the glove back on");
+    assert.equal(player.getEquipment().get(core.Equipment.WEAPON_SLOT).getId(), core.ItemIdentifiers.FALCONERS_GLOVE_2,
+      "a logout on the grounds ends the flight with the falcon back on the glove");
   } finally {
     Math.random = random;
     recording.restore();
@@ -312,10 +311,73 @@ test("retrieving with a full inventory says only that the falcon is retrieved an
   }
 });
 
+// Wiki (Falconry, 19 August 2026): "Furs are only discarded if both the player's fur pouch and inventory are full."
+test("with a full inventory an open fur pouch takes the fur until it is full; a closed one takes none", (t) => {
+  const Storage = require("../plugins/items/storage/Common.StorageItems");
+  const I = core.ItemIdentifiers;
+  const random = Math.random;
+  const recording = recordProjectiles();
+  Math.random = () => 0;
+  try {
+    for (const [pouch, held, after, line] of [
+      [I.SMALL_FUR_POUCH_OPEN_, 0, 1, "You retrieve the falcon as well as the fur of the dead kebbit."],
+      [I.SMALL_FUR_POUCH_OPEN_, 13, 14, "You retrieve the falcon as well as the fur of the dead kebbit."],
+      [I.SMALL_FUR_POUCH_OPEN_, 14, 14, "You retrieve the falcon."],
+      [I.SMALL_FUR_POUCH, 0, 0, "You retrieve the falcon."],
+    ]) {
+      const { player, tick } = harness(t);
+      const log = recordHints(player);
+      const inventory = player.getInventory();
+      inventory.set(0, new core.Item(pouch, 1));
+      const pouches = Storage.FAMILIES.get("fur-pouch");
+      if (held > 0) Storage.store(player, pouches, spotted.fur, held);
+      const falcon = catchOne(player, tick, log);
+      for (let slot = 1; slot < inventory.capacity(); slot++) inventory.set(slot, new core.Item(I.LOGS, 1));
+      retrieveOne(player, tick, falcon, log);
+      assert.deepEqual(filtered(log)[0], ["spam", line], `pouch ${pouch} with ${held}`);
+      assert.equal(Storage.amountOf(player, pouches, spotted.fur), after, `pouch ${pouch} with ${held}`);
+      assert.equal(inventory.contains(spotted.fur), false);
+      assert.equal(inventory.contains(I.BONES), false, "the bones are discarded");
+    }
+  } finally {
+    Math.random = random;
+    recording.restore();
+  }
+});
+
+// rsprox.com 00650d2d t5191: with one slot left the fur goes in and the bones are discarded.
+test("the last free slot takes the fur, not the bones, without a pouch or with a full one", (t) => {
+  const Storage = require("../plugins/items/storage/Common.StorageItems");
+  const I = core.ItemIdentifiers;
+  const random = Math.random;
+  const recording = recordProjectiles();
+  Math.random = () => 0;
+  try {
+    for (const first of [I.LOGS, I.SMALL_FUR_POUCH_OPEN_]) {
+      const { player, tick } = harness(t);
+      const log = recordHints(player);
+      const inventory = player.getInventory();
+      inventory.set(0, new core.Item(first, 1));
+      const pouches = Storage.FAMILIES.get("fur-pouch");
+      if (first !== I.LOGS) Storage.store(player, pouches, spotted.fur, 14);
+      const falcon = catchOne(player, tick, log);
+      for (let slot = 1; slot < inventory.capacity(); slot++) inventory.set(slot, slot === 20 ? new core.Item(-1, 0) : new core.Item(I.LOGS, 1));
+      retrieveOne(player, tick, falcon, log);
+      assert.deepEqual(filtered(log)[0], ["spam", "You retrieve the falcon as well as the fur of the dead kebbit."]);
+      assert.equal(inventory.getAmount(spotted.fur), 1);
+      assert.equal(inventory.contains(I.BONES), false);
+    }
+  } finally {
+    Math.random = random;
+    recording.restore();
+  }
+});
+
 test("leaving the falconry grounds mid-flight cancels the pending catch and releases the kebbit reservation", (t) => {
   const { player, tick } = harness(t);
   const random = Math.random;
   const recording = recordProjectiles();
+  const log = recordHints(player);
   Math.random = () => 0;
   try {
     const kebbit = spawnKebbit();
@@ -327,10 +389,28 @@ test("leaving the falconry grounds mid-flight cancels the pending catch and rele
     assert.equal(Context.H.reserved.has(kebbit), false, "kebbit reservation released on leave");
     assert.equal(ownFalcon(player), undefined, "no falcon spawned after leaving grounds");
     assert.equal(player.getEquipment().get(core.Equipment.WEAPON_SLOT).getId(), -1, "glove removed outside grounds");
+    assert.deepEqual(log.filter(([kind]) => kind === "message"), [["message", "As you leave, Matthias' falcon flies back to him."]], "said once (ee08cc19 t25259)");
   } finally {
     Math.random = random;
     recording.restore();
   }
+});
+
+test("a teleport out says the falcon flies back on the tick it lands, with the glove gone", (t) => {
+  const { player, tick } = harness(t);
+  Catching.login({ player });
+  const log = recordHints(player);
+  const lines = () => log.filter(([kind]) => kind === "message").map(([, text]) => text);
+  core.TeleportHandler.teleport(player, new core.Location(3222, 3218, 0), core.TeleportType.NORMAL, false);
+  for (let i = 0; i < 10 && player.getLocation().getX() !== 3222; i++) {
+    assert.deepEqual(lines(), [], "nothing before the landing");
+    tick();
+  }
+  assert.equal(player.getLocation().getX(), 3222, "landed");
+  assert.deepEqual(lines(), ["As you leave, Matthias' falcon flies back to him."], "on the landing tick (ee08cc19 t25259)");
+  assert.equal(player.getEquipment().get(core.Equipment.WEAPON_SLOT).getId(), -1, "with the glove gone");
+  for (let i = 0; i < 4; i++) tick();
+  assert.equal(lines().length, 1, "said once");
 });
 
 test("the hint arrow is cleared and game message sent when the falcon leaves its prey at 101 ticks", (t) => {

@@ -12,6 +12,11 @@ const ESCAPE_ROUTE = [
 /** The punishment mine behind the gate at 3292,9434-9435. */
 const PRISON_MINE = { minX: 3283, maxX: 3292, minY: 9427, maxY: 9454, levels: [0] };
 
+/** The Kharidian Desert's map, outside Al Kharid (plugins/areas/data/desert-heat.json). */
+const DESERT = { minX: 3136, maxX: 3519, minY: 2688, maxY: 3115 };
+/** What lies under a place is mapped this far north of it. */
+const UNDERGROUND_Y = 6400;
+
 function inside(place, location) {
   const x = location.getX();
   const y = location.getY();
@@ -26,5 +31,11 @@ const inCamp = (location) => inside(CAMP, location) && !inCell(location)
   && !ESCAPE_ROUTE.some((place) => inside(place, location));
 /** Anywhere in the camp or the mine, guarded or not. */
 const onGrounds = (location) => inside(CAMP, location) || inside(MINE, location);
+/** In the desert, its towns, or a cave below it. */
+function inDesert(location) {
+  const x = location.getX();
+  const y = location.getY() % UNDERGROUND_Y;
+  return x >= DESERT.minX && x <= DESERT.maxX && y >= DESERT.minY && y <= DESERT.maxY;
+}
 
-module.exports = { CAMP, MINE, inCell, inPrisonMine, inMine, inCamp, onGrounds };
+module.exports = { CAMP, MINE, inCell, inPrisonMine, inMine, inCamp, inDesert, onGrounds };

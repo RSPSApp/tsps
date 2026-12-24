@@ -1,9 +1,11 @@
 // From server/: node --test tests/tourist-trap-escape.test.cjs
 // The Tourist Trap: Ana's way out of the mine, and the talks around it. Every click, drop, item use and dialogue
-// button is a packet on the real map; the words are the transcript's (Transcript:The Tourist Trap).
+// button is a packet on the real map; the words are the transcript's (Transcript:The Tourist Trap), and the waits,
+// landings, animations and sounds are live's (rev 243, rsprox.net 923978, 970707, 970705, 970021 and 923641).
 const assert = require("node:assert/strict");
 const { before, after, test } = require("node:test");
 const h = require("./quest-capture-harness.cjs");
+const ObstacleRunner = require("../plugins/skills/agility/ObstacleRunner.Agility");
 
 const PACK = 149 << 16;
 const ON_LIFT = "the-tourist-trap:ana-on-lift";
@@ -11,8 +13,11 @@ const RETRIEVED = "the-tourist-trap:cart-ana-retrieved";
 const PRISON = [3290, 9435, 0];
 const WEST = [3303, 9417];
 const EAST = [3318, 9430];
+const WEST_LANDING = [3302, 9417, 0];
+const EAST_LANDING = [3319, 9431, 0];
 const BUCKET = [18951, [3292, 9423]];
 const WINCH = [18888, [3279, 3017]];
+const WINCH_BARREL = [18963, [3278, 3017]];
 const [ANA_NPC, SHABIM, IRENA, SLAVE, CAVE_GUARD] = [6230, 4637, 4640, 4632, 4667];
 
 let I;
@@ -64,6 +69,10 @@ const winch = (f) => play(f, object(...WINCH, "Operate"));
 const bucket = (f, picks) => play(f, object(...BUCKET, "Use"), picks);
 const dropAna = (f) => packAction(I.ANA_IN_A_BARREL, "Drop", 5)(f);
 const talk = (f, npc, picks) => h.converse(f, () => h.talk(f, npc), picks);
+/** Every jump into the mine cart from here on lands (or fails). */
+const jumps = (t, land) => t.mock.method(Math, "random", () => (land ? 0.9 : 0.1));
+const sounds = (f, id) => f.calls.filter((call) => call.name === "sendSoundEffect" && call.args[0] === id);
+const animated = (f, id) => f.animations.filter((animation) => animation.id === id).map((animation) => animation.tick);
 /** Back in the mine, for the barrel to be used on her again. */
 function anaIsBack(f) {
   assert.equal(has(f, I.ANA_IN_A_BARREL), 0);
@@ -85,10 +94,44 @@ for (const stage of [21, 23, 24]) {
     f.player.getInventory().adds(I.BARREL, 1);
     const ana = h.spawn(f, ANA_NPC, [3302, 9466, 0]);
     h.ticks(f, 3);
-    await itemOnNpc(I.BARREL, ana)(f);
-    h.ticks(f, 5);
+    const again = await play(f, itemOnNpc(I.BARREL, ana));
+    assert.ok(again[0].endsWith("Oh no, NOT AGAIN!"), JSON.stringify(again));
     assert.equal(has(f, I.ANA_IN_A_BARREL), 1, JSON.stringify(chat(f)));
     assert.equal(h.stage(f), 21);
+  });
+}
+
+test("the barrel goes over Ana as her complaint is continued, with the player's words between her two lines", async (t) => {
+  const f = actor(t, { at: [3302, 9465, 0], stage: 20, items: [I.BARREL] });
+  const overhead = [];
+  t.mock.method(f.player, "forceChat", (text) => overhead.push([f.tick, text]));
+  const ana = h.spawn(f, ANA_NPC, [3302, 9466, 0]);
+  h.ticks(f, 3);
+  await itemOnNpc(I.BARREL, ana)(f);
+  for (let i = 0; i < 20 && !h.shown(f); i++) h.tick(f);
+  assert.equal(h.shown(f)?.text, "Hey, what do you think you're doing?");
+  assert.deepEqual([has(f, I.BARREL), has(f, I.ANA_IN_A_BARREL), h.stage(f)], [1, 0, 20], "she is still arguing");
+  await h.continueLine(f);
+  assert.deepEqual([has(f, I.BARREL), has(f, I.ANA_IN_A_BARREL), h.stage(f)], [0, 1, 21]);
+  assert.deepEqual(overhead.map(([, text]) => text), ["Shush... It's for your own good!"]);
+  for (let i = 0; i < 5 && !h.shown(f); i++) h.tick(f);
+  assert.ok(h.shown(f)?.text.includes("You manage to squeeze Ana into the barrel"), JSON.stringify(h.shown(f)));
+  assert.equal(f.tick - overhead[0][0], 2);
+});
+
+for (const stage of [21, 23, 24, 27]) {
+  test(`outside the desert Ana climbs out of a dropped barrel at stage ${stage}, and she is back in the mine`, async (t) => {
+    // Lumbridge, Musa Point, and the first tile north of the Shantay Pass.
+    for (const at of [[3222, 3218, 0], [2954, 3146, 0], [3304, 3117, 0]]) {
+      const f = actor(t, { at, stage, items: [I.ANA_IN_A_BARREL], attributes: { [RETRIEVED]: stage > 21 } });
+      const lines = await play(f, dropAna);
+      assert.deepEqual(lines, ["Ana (in a Barrel): You drop the barrel on the floor, Ana gets out."], "no guard is there to come");
+      h.ticks(f, 6);
+      anaIsBack(f);
+      assert.equal(onFloor(f, I.ANA_IN_A_BARREL), null, "no Ana on the floor");
+      assert.deepEqual(where(f), at);
+      assert.equal(varbit(f, 2805), 0, "she shows in the mine");
+    }
   });
 }
 
@@ -103,8 +146,9 @@ test("a second click on Drop, and walking off from the talk, don't bring her bac
   anaIsBack(f);
 });
 
-test("away from the camp Ana won't be dropped, before the cart ride and after it, and she is an ordinary item once the quest is over", async (t) => {
-  for (const [at, stage] of [[[3270, 3060, 0], 24], [[3304, 3112, 0], 27]]) {
+test("in the desert Ana won't be dropped, before the cart ride and after it, and she is an ordinary item once the quest is over", async (t) => {
+  // The desert, the last tile before the Shantay Pass, Pollnivneach, and the Smoke Dungeon below the desert.
+  for (const [at, stage] of [[[3270, 3060, 0], 24], [[3304, 3115, 0], 27], [[3355, 2990, 0], 27], [[3206, 9379, 0], 27]]) {
     const f = actor(t, { at, stage, items: [I.ANA_IN_A_BARREL] });
     const lines = await play(f, dropAna);
     assert.ok(lines.some((line) => line.includes("You can't drop me here! I'll die in the desert on my own.")), JSON.stringify(lines));
@@ -136,8 +180,8 @@ test("Ana can't be banked, one by one, by Deposit inventory or at a deposit box,
   assert.equal(has(f, I.ANA_IN_A_BARREL), 1);
 
   f.player.getPacketSender().sendInterfaceRemoval();
-const spell = h.core.CacheDefinitions.getSpellByName("High Level Alchemy");
   h.ticks(f, 2);
+  const spell = h.core.CacheDefinitions.getSpellByName("High Level Alchemy");
   await f.connection.dispatch([{ type: "widget_target", sourceWidgetId: spell.widgetId, sourceItemId: spell.itemId, sourceSlot: -1,
     targetWidgetId: PACK, targetItemId: I.ANA_IN_A_BARREL, targetSlot: slotOf(f, I.ANA_IN_A_BARREL) }]);
   h.ticks(f, 2);
@@ -168,23 +212,65 @@ test("a save whose Ana was dropped is put right at login; one with her in the ba
 
 for (const stage of [18, 19, 20, 21, 22, 23, 24, 30]) {
   test(`the mine carts carry a player both ways at stage ${stage}`, async (t) => {
+    jumps(t, true);
     const f = actor(t, { at: [3302, 9418, 0], stage });
     const out = await play(f, object(2684, WEST, "Search"), ["Yes, of course."]);
     assert.ok(out.some((line) => line.includes("You appear in a large open room")), JSON.stringify(out));
-    assert.deepEqual(where(f), [...EAST, 0]);
+    assert.deepEqual(where(f), EAST_LANDING);
     assert.equal(h.stage(f), Math.max(stage, 20));
+    assert.equal(animated(f, 5049).length, 1);
     await play(f, object(2684, EAST, "Search"), ["Yes, of course."]);
-    assert.deepEqual(where(f), [...WEST, 0]);
+    assert.deepEqual(where(f), WEST_LANDING);
     assert.equal(h.stage(f), stage === 22 ? 23 : Math.max(stage, 20));
   });
 }
 
+for (const [side, cart, at] of [["west", WEST, [3302, 9418, 0]], ["east", EAST, [3319, 9431, 0]]]) {
+  test(`a jump into the ${side} cart can fail: the player falls off, is hurt nine ticks later, and can try again`, async (t) => {
+    const f = actor(t, { at, stage: 19 });
+    const hits = [];
+    t.mock.method(f.player.getCombat().getHitQueue(), "addPendingDamage", (list) => list.forEach((hit) => hits.push([f.tick, hit.getDamage()])));
+    const roll = jumps(t, false);
+    await play(f, object(2684, cart, "Search"), ["Yes, of course."]);
+    const [fell] = animated(f, 5047);
+    assert.deepEqual(chat(f).slice(-2), [
+      "You fail to fit yourself into the cart in time before it starts its journey.", "You jump onto the edge of the cart, but fall off."]);
+    h.ticks(f, 9);
+    assert.deepEqual(hits, [[fell + 9, 3]]);
+    assert.deepEqual(sounds(f, 519).map((call) => [call.tick, call.args[2]]), [[fell + 9, 20]]);
+    assert.equal(where(f)[0] > 3310, side === "east", "still on the same side");
+    assert.equal(h.stage(f), 19, "the ride was not made");
+    assert.equal(animated(f, 5049).length, 0);
+
+    roll.mock.restore();
+    jumps(t, true);
+    await play(f, object(2684, cart, "Search"), ["Yes, of course."]);
+    assert.deepEqual(where(f), side === "west" ? EAST_LANDING : WEST_LANDING);
+    assert.equal(hits.length, 1);
+  });
+}
+
+test("jumps into the mine cart fail two times in nine", (t) => {
+  const f = actor(t, { at: [3302, 9418, 0], stage: 19 });
+  const ask = (stepId, variant) => h.PM.emitNpcDialogueCondition({
+    player: f.player, npcId: 4630, playing: { page: "The Tourist Trap", variant }, text: "If the player fails:", stepId });
+  let roll = 0;
+  t.mock.method(Math, "random", () => roll);
+  for (const [stepId, variant] of [["FbX26s", "the-deeper-mine-searching-the-mine-cart"], ["2hc9I9", "the-deeper-mine-searching-mine-cart-in-the-eastern-room"]]) {
+    roll = 0.222;
+    assert.equal(ask(stepId, variant), true);
+    roll = 0.223;
+    assert.equal(ask(stepId, variant), false);
+  }
+});
+
 test("the mine cart: a no stays, a player who hasn't reached the mine gains no progress, and Ana won't fit", async (t) => {
+  jumps(t, true);
   const f = actor(t, { at: [3302, 9418, 0], stage: 8 });
   await play(f, object(2684, WEST, "Search"), ["No thanks, it looks pretty dangerous."]);
-  assert.notDeepEqual(where(f), [...EAST, 0]);
+  assert.ok(where(f)[0] < 3310);
   await play(f, object(2684, WEST, "Search"), ["Yes, of course."]);
-  assert.deepEqual(where(f), [...EAST, 0]);
+  assert.deepEqual(where(f), EAST_LANDING);
   assert.equal(h.stage(f), 8);
 
   const held = actor(t, { at: [3318, 9431, 0], stage: 21, items: [I.ANA_IN_A_BARREL] });
@@ -221,8 +307,16 @@ test("the lift: the guard helps with the barrel, and only then does the winch br
   h.ticks(f, 2);
   await bucket(f, ["No thanks, I can manage."]);
   assert.equal(has(f, I.ANA_IN_A_BARREL), 1);
-  const lines = await bucket(f, ["Yes please.", "I said you were very gregarious!"]);
-  assert.ok(lines.some((line) => line.includes("The guard places the barrel carefully on the lift platform.")), JSON.stringify(lines));
+  await object(...BUCKET, "Use")(f);
+  for (let i = 0; i < 40 && !h.shown(f)?.text.startsWith("Oh, there's no one operating the lift"); i++) {
+    const line = h.shown(f);
+    if (line?.who === "menu") await h.choose(f, line.text.startsWith("Yes") ? "Yes please." : "I said you were very gregarious!");
+    else if (line) await h.continueLine(f);
+    else h.tick(f);
+  }
+  assert.ok(f.said.some((line) => line.text === "The guard places the barrel carefully on the lift platform."), JSON.stringify(f.said));
+  assert.equal(has(f, I.ANA_IN_A_BARREL), 1, "not before the guard's last line is continued (970021 t693)");
+  await h.continueLine(f);
   assert.equal(has(f, I.ANA_IN_A_BARREL), 0);
   assert.equal(h.stage(f), 23);
   const waiting = await bucket(f);
@@ -234,12 +328,189 @@ test("the lift: the guard helps with the barrel, and only then does the winch br
 
   up();
   assert.equal(varbit(f, 2808), 0, "no barrel beside the winch yet");
-  const hauled = await winch(f);
-  assert.ok(hauled.some((line) => line.includes("You see a barrel coming to the surface.")), JSON.stringify(hauled));
+  const camera = [];
+  for (const name of ["sendCameraMoveTo", "sendCameraLookAt", "sendCameraReset"]) {
+    t.mock.method(f.player.getPacketSender(), name, () => camera.push([f.tick, name]));
+  }
+  const turned = t.mock.method(f.player.getPacketSender(), "sendObjectAnimation", () => f.player.getPacketSender());
+  await object(...WINCH, "Operate")(f);
+  for (let i = 0; i < 10 && !animated(f, 5054).length; i++) h.tick(f);
+  const [start] = animated(f, 5054);
+  assert.equal(chat(f).at(-1), "You try to operate the winch.");
+  assert.deepEqual(turned.mock.calls.map((call) => [call.arguments[0].getId(), call.arguments[1].getId()]), [[18888, 5053]]);
+  assert.deepEqual(sounds(f, 3212).map((call) => call.args), [[3212, 5, 10]]);
+  await object(...WINCH, "Operate")(f);
+  while (f.tick < start + 11) h.tick(f);
+  assert.deepEqual([h.shown(f), h.stage(f), varbit(f, 2808)], [null, 23, 0], "the barrel is still on its way");
+  h.tick(f);
+  assert.ok(h.shown(f)?.text.startsWith("You see a barrel coming to the surface."), JSON.stringify(h.shown(f)));
+  assert.deepEqual(camera, [...["sendCameraMoveTo", "sendCameraLookAt", "sendCameraMoveTo"].map((name) => [start, name]), [start + 12, "sendCameraReset"]]);
+  assert.equal(animated(f, 5054).length, 1, "a second click while it turns does nothing");
+  await h.converse(f, async () => {});
   assert.equal(h.stage(f), 24);
   assert.equal(varbit(f, 2808), 1);
   const empty = await winch(f);
   assert.ok(empty.some((line) => line.includes("nothing significant seems to happen")), JSON.stringify(empty));
+});
+
+const logout = (f) => {
+  h.PM.emitPlayerLogout({ player: f.player, username: f.player.getUsername() });
+  h.core.TaskManager.cancelTasks(f.player);
+};
+const startWinch = async (f) => {
+  await object(...WINCH, "Operate")(f);
+  for (let i = 0; i < 10 && !animated(f, 5054).length; i++) h.tick(f);
+  assert.equal(animated(f, 5054).length, 1);
+};
+const onLift = (t, options = {}) => actor(t, { at: [3281, 3019, 0], stage: 23, attributes: { [RETRIEVED]: true, [ON_LIFT]: true }, ...options });
+
+test("the winch cut short by a logout or a teleport, on any of its ticks, leaves Ana on the lift to be raised once", async (t) => {
+  for (const [how, cut] of [["logout", logout], ["teleport", (f) => f.player.moveTo(new h.core.Location(3283, 3021, 0))]]) {
+    for (let at = 0; at < 12; at++) {
+      const f = onLift(t);
+      await startWinch(f);
+      h.ticks(f, at);
+      const reset = t.mock.method(f.player.getPacketSender(), "sendCameraReset", function reset() { return this; });
+      cut(f);
+      h.ticks(f, 13);
+      assert.deepEqual([h.stage(f), f.player.getAttribute(ON_LIFT), varbit(f, 2808)], [23, true, 0], `${how} on tick ${at}`);
+      if (how === "teleport") assert.equal(reset.mock.callCount(), 1, `tick ${at}: the camera is given back`);
+      reset.mock.restore();
+      await winch(f);
+      assert.deepEqual([h.stage(f), f.player.getAttribute(ON_LIFT), varbit(f, 2808)], [24, false, 1], `${how} on tick ${at}`);
+    }
+  }
+});
+
+test("two players turn the winch at the same time, and one whose Ana is gone from the lift meanwhile gets nothing", async (t) => {
+  const first = onLift(t);
+  const second = onLift(t);
+  await startWinch(first);
+  h.ticks(first, 3);
+  await startWinch(second);
+  const [begun] = animated(second, 5054);
+  while (second.tick < begun + 12) { h.tick(second); }
+  for (const f of [first, second]) {
+    await h.converse(f, async () => {});
+    assert.equal(h.stage(f), 24);
+  }
+  const lost = onLift(t);
+  await startWinch(lost);
+  h.ticks(lost, 5);
+  lost.player.setAttribute(ON_LIFT, false);
+  h.ticks(lost, 10);
+  assert.deepEqual([h.stage(lost), h.shown(lost)], [23, null]);
+});
+
+/** Everything that takes more than a tick: where it starts, its click, another object near, and the ticks it holds the player for. */
+const SCENES = {
+  "the ride east": { at: [3302, 9418, 0], stage: 19, cart: WEST, other: object(2681, [3303, 9418], "Search"), ticks: 4 },
+  "the ride back": { at: [3319, 9431, 0], stage: 22, cart: EAST, ticks: 4 },
+  "the fall": { at: [3302, 9418, 0], stage: 19, cart: WEST, falls: true, other: object(2681, [3303, 9418], "Search"), ticks: 8 },
+  "the winch": { at: [3281, 3019, 0], stage: 23, lift: true, click: object(...WINCH, "Operate"), other: object(2676, [3302, 3036], "Open"), ticks: 11 },
+  "the cave going in": { at: [3280, 9414, 0], stage: 17, click: object(2698, [3281, 9414], "Walk through"), ticks: 5 },
+  "the cave going out": { at: [3284, 9414, 0], stage: 21, click: object(2699, [3283, 9414], "Walk through"), ticks: 5 },
+  "the mine door going in": { at: [3302, 3035, 0], stage: 7, click: object(2676, [3302, 3036], "Open"), ticks: 5 },
+  "the mine door going out": { at: [3279, 9427, 0], stage: 9, click: object(2691, [3279, 9426], "Open"), ticks: 1 },
+};
+const move = ([x, y]) => (f) => f.connection.dispatch([{ type: "move", worldX: x, worldY: y, modifierFlags: 0 }]);
+/** Starts the scene and plays it out, with `meddle(f, tick)` on every tick that holds the player. Returns what it left behind. */
+async function playScene(t, scene, meddle = () => {}, twice = false, held = scene.ticks) {
+  t.mock.restoreAll();
+  jumps(t, !scene.falls);
+  const f = actor(t, { at: scene.at, stage: scene.stage, attributes: scene.lift ? { [RETRIEVED]: true, [ON_LIFT]: true } : {} });
+  const hits = [];
+  t.mock.method(f.player.getCombat().getHitQueue(), "addPendingDamage", (list) => hits.push(...list.map((hit) => hit.getDamage())));
+  if (scene.cart) {
+    await object(2684, scene.cart, "Search")(f);
+    for (let i = 0; i < 40 && h.shown(f)?.who !== "menu"; i++) {
+      if (h.shown(f)) await h.continueLine(f);
+      else h.tick(f);
+    }
+    await h.choose(f, "Yes, of course.");
+  } else {
+    await scene.click(f);
+    if (twice) await scene.click(f);
+    for (let i = 0; i < 10 && !ObstacleRunner.isBusy(f.player); i++) h.tick(f);
+  }
+  assert.ok(ObstacleRunner.isBusy(f.player));
+  for (let i = 0; i < held; i++) {
+    assert.ok(ObstacleRunner.isBusy(f.player), `held on tick ${i}`);
+    await meddle(f, i);
+    h.tick(f);
+  }
+  h.ticks(f, 14);
+  return { f, left: { where: where(f), stage: h.stage(f), hits, texts: chat(f).filter((line) => !/music track/.test(line)) } };
+}
+
+for (const [name, scene] of Object.entries(SCENES)) {
+  test(`${name}: clicking again, walking off, another object and logging out don't change where it ends`, async (t) => {
+    const { left } = await playScene(t, scene);
+    const again = scene.cart ? object(2684, scene.cart, "Search") : scene.click;
+    const step = move([scene.at[0] - 1, scene.at[1]]);
+    for (const [what, click] of Object.entries({ "the same click": again, "a walk click": step, "another object": scene.other })) {
+      if (!click) continue;
+      assert.deepEqual((await playScene(t, scene, click)).left, left, `${what} on every tick`);
+      for (let at = 0; at < scene.ticks; at++) {
+        const once = await playScene(t, scene, async (f, tick) => { if (tick === at) await click(f); });
+        assert.deepEqual(once.left, left, `${what} on tick ${at}`);
+      }
+    }
+    if (!scene.cart) assert.deepEqual((await playScene(t, scene, undefined, true)).left, left, "a double click");
+    for (let at = 0; at < scene.ticks; at++) {
+      const cut = (await playScene(t, scene, (f, tick) => { if (tick === at) logout(f); }, false, at + 1)).left;
+      if (scene.lift) assert.deepEqual([cut.where, cut.stage], [left.where, 23], `logged out on tick ${at}`);
+      else assert.deepEqual([cut.where, cut.stage], [left.where, left.stage], `logged out on tick ${at}`);
+    }
+  });
+}
+
+test("Ana is taken from the barrel beside the winch as the transcript has it, and not with a full pack", async (t) => {
+  const f = actor(t, { at: [3278, 3018, 0], stage: 24 });
+  h.PM.emitPlayerLogin({ player: f.player, username: f.player.getUsername() });
+  fill(f);
+  const search = () => play(f, object(...WINCH_BARREL, "Search"));
+  const full = await search();
+  assert.deepEqual(full, ["StatementDialogue: You search the barrel and find Ana.", "Ana (in a Barrel): Let me out of here, I feel sick!"]);
+  assert.equal(chat(f).at(-1), "You're carrying so many items that you cannot manage Ana as well.");
+  assert.equal(varbit(f, 2808), 1);
+  f.player.getInventory().deleteNumber(I.BRONZE_DAGGER, 1);
+  await search();
+  assert.equal(chat(f).at(-1), "You pick up Ana in a Barrel.");
+  assert.equal(has(f, I.ANA_IN_A_BARREL), 1);
+  assert.equal(varbit(f, 2808), 0);
+});
+
+test("the cave and the mine's doors: live's words, waits and landings", async (t) => {
+  const f = actor(t, { at: [3280, 9414, 0], stage: 17 });
+  const GUARDS = "The guards search you thoroughly as you go through the gates.";
+  const through = async (id, tile, option, there) => {
+    f.messages.length = 0;
+    await object(id, tile, option)(f);
+    for (let i = 0; i < 20 && !there(where(f)); i++) h.tick(f);
+    const landed = [f.tick, where(f)];
+    h.ticks(f, 9);
+    return landed;
+  };
+  const [arrived, east] = await through(2698, [3281, 9414], "Walk through", ([x]) => x > 3283);
+  assert.deepEqual(east, [3286, 9415, 0]);
+  assert.deepEqual(f.messages.map(({ tick, text }) => [tick - arrived, text]), [[-3, GUARDS], [-3, "You walk into the dark of the cavern..."],
+    [3, "And emerge in a different part of this huge underground complex."]]);
+  assert.deepEqual([sounds(f, 3215).length, sounds(f, 3219).length], [1, 1]);
+  const [, west] = await through(2699, [3283, 9414], "Walk through", ([x]) => x < 3283);
+  assert.deepEqual(west, [3278, 9415, 0]);
+  assert.deepEqual(chat(f), [GUARDS, "You walk into the darkness of the cavern...", "... and emerge in a different part of this huge underground complex."]);
+
+  f.player.moveTo(new h.core.Location(3279, 9427, 0));
+  h.ticks(f, 2);
+  const [, surface] = await through(2691, [3279, 9426], "Open", ([, y]) => y < 9000);
+  const lines = () => chat(f).filter((line) => !line.startsWith("You have unlocked a new music track"));
+  assert.deepEqual([surface, lines(), sounds(f, 46).length], [[3301, 3036, 0], [], 1]);
+  const [, below] = await through(2676, [3302, 3036], "Open", ([, y]) => y > 9000);
+  assert.deepEqual(below, [3278, 9426, 0]);
+  assert.deepEqual(lines(), ["The doors open with some effort!", GUARDS]);
+  assert.deepEqual(where(f), [3278, 9427, 0], "walked on through the inner doors");
+  assert.ok(h.core.MapObjects.get(2690, new h.core.Location(3278, 9426, 0), null), "the inner doors are shut again");
 });
 
 test("the winch and the bucket answer at every stage, and never replay Ana's rescue", async (t) => {
@@ -304,6 +575,7 @@ test("Irena's key is given with a full pack, in the slot Ana leaves", async (t) 
   assert.equal(has(f, I.WROUGHT_IRON_KEY), 1, JSON.stringify(lines));
   assert.equal(has(f, I.ANA_IN_A_BARREL), 0);
   assert.equal(h.stage(f), 30);
+  assert.ok(lines.includes("ItemStatementDialogue: Ana gives you a wrought iron key..."), JSON.stringify(lines));
 });
 
 test("a lost pineapple is replaced though the plans are kept, on the floor for a full pack, but not one in the bank", async (t) => {
@@ -332,7 +604,10 @@ for (const full of [false, true]) {
     shabim.getMovementCoordinator().setRadius(0);
     h.ticks(f, 2);
     const lines = await talk(f, shabim);
-    assert.ok(chat(f).includes("You receive six bronze throwing darts from Al Shabim."), JSON.stringify(lines));
+    for (const box of ["You show Al Shabim the prototype dart.", "You receive six bronze throwing darts from Al Shabim.",
+      "*** Dart Construction *** Congratulations! You can now construct darts.", "You receive a tasty looking pineapple from Al Shabim."]) {
+      assert.ok(lines.includes(`ItemStatementDialogue: ${box}`), `${box} ${JSON.stringify(lines)}`);
+    }
     assert.equal(has(f, I.BRONZE_DART), 6);
     assert.equal(has(f, I.PROTOTYPE_DART), 0);
     assert.ok(full ? onFloor(f, I.TENTI_PINEAPPLE) : has(f, I.TENTI_PINEAPPLE) === 1);
@@ -352,6 +627,9 @@ test("the slave's trade is talked through before the clothes change hands", asyn
   const lines = await talk(f, slave, ["Yes, I'll trade."]);
   assert.ok(lines.some((line) => line.includes("Great! You have the Desert Clothes!")), JSON.stringify(lines));
   assert.ok(!lines.some((line) => line.includes("I need a desert")), JSON.stringify(lines));
+  assert.equal(lines.filter((line) => /^ItemStatementDialogue: The slave gives you /.test(line)).length, 3, JSON.stringify(lines));
+  assert.deepEqual(chat(f).filter((line) => line.startsWith("The slave takes")),
+    ["robe", "shirt", "boots"].map((clothes) => `The slave takes your desert ${clothes}.`));
   assert.deepEqual([I.SLAVE_ROBE, I.SLAVE_SHIRT, I.SLAVE_BOOTS, ...desert].map((id) => has(f, id)), [1, 1, 1, 0, 0, 0]);
   assert.equal(h.stage(f), 7);
 });
@@ -371,7 +649,8 @@ test("only the guards at the cave opening ask for a pineapple or take one", asyn
   const cave = actor(t, { at: [3278, 9416, 0], stage: 16, items: [I.TENTI_PINEAPPLE] });
   const guard = stand([3279, 9416, 0]);
   h.ticks(cave, 2);
-  await play(cave, itemOnNpc(I.TENTI_PINEAPPLE, guard));
+  const shown = await play(cave, itemOnNpc(I.TENTI_PINEAPPLE, guard));
+  assert.ok(shown.includes("ItemStatementDialogue: You show the Tenti pineapple to the guard."), JSON.stringify(shown));
   assert.equal(h.stage(cave), 17);
   assert.equal(has(cave, I.TENTI_PINEAPPLE), 0);
 });

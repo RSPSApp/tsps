@@ -1,27 +1,45 @@
 "use strict";
 
 const { ownsAnywhere } = require("../OwnedItems.Quests");
-const { inMine, inCamp, onGrounds } = require("./Places.TouristTrap");
+const { inMine, inCamp, inDesert, onGrounds } = require("./Places.TouristTrap");
 const { startDialogue } = require("../QuestRuntime");
+const ObstacleRunner = require("../../skills/agility/ObstacleRunner.Agility");
 
 /**
  * Ana's way out of the mine in her barrel: the mine carts, the lift and its winch, and the guards who take her back.
  *
- * The words and the order are the transcript's (Transcript:The Tourist Trap, "The deeper mine" and "Returning to the
- * surface"). Wherever the guards drag her away she is back at her place in the mine, for the barrel to be used on her "a
- * second time". The transcript also lets a jump into the mine cart fail; no source gives the chance, so every jump lands.
+ * The words are the transcript's (Transcript:The Tourist Trap, "The deeper mine" and "Returning to the surface"). The
+ * order, waits, animations and sounds are live's, rev 243, rsprox.net 923978, 970707, 970705, 970021 and 923641. None of
+ * them shows her dropped or taken by the guards; wherever that happens she is back at her place in the mine, for the
+ * barrel to be used on her "a second time". Live plays each cart ride as a scene on the track, which is not built here.
  */
 const PAGE = "The Tourist Trap";
+const ANA_NPC = 4629;
 const ANA_IN_BARREL_NPC = 4630;
 const LIFT_GUARD_NPC = 4666;
 const MINE_CART_ID = 2684;
 const WINCH_BUCKET_ID = 18951;
 const WINCH_ID = 18888;
-/** The two ends of the track; anything past the divider is Ana's side. */
+/** The two ends of the track, and where a ride sets the player down (923978, 970707). Past the divider is Ana's side. */
 const CART_DIVIDER_X = 3310;
-const EAST_CART_TILE = [3318, 9430, 0];
-const WEST_CART_TILE = [3303, 9417, 0];
+const EAST_LANDING = [3319, 9431, 0];
+const WEST_LANDING = [3302, 9417, 0];
 
+const CART_FALL_ANIMATION = 5047; // tourtrap_qip_cart_failure_b
+const CART_JUMP_ANIMATION = 5049; // tourtrap_qip_cart_success
+const LOAD_BARREL_ANIMATION = 5052; // tourtrap_qip_loading_barrel_c
+const WINCH_TURNS_ANIMATION = 5053; // tourtrap_qip_winching_machine
+const WINCHING_ANIMATION = 5054; // tourtrap_qip_human_winching
+const WINCH_SOUND = 3212; // tt_winching_loop
+const HURT_SOUND = 519; // human_hit_2
+/**
+ * Our estimate: 2 of the 9 jumps in the five recordings fail (923978 t6245, 970707 t4259), both from the west side at
+ * the first try. No source gives the chance, nor what changes it.
+ */
+const JUMP_FAIL_CHANCE = 2 / 9;
+
+const BARREL_ON_ANA = "the-deeper-mine-using-the-barrel-on-ana";
+const BARREL_ON_ANA_AGAIN = "the-deeper-mine-using-the-barrel-on-ana-a-second-time";
 const DROPPED = "the-deeper-mine-dropping-ana-in-a-barrel";
 const MINE_DOOR = "the-deeper-mine-trying-to-leave-out-the-main-entrance-while-holding-ana-in-a-barrel";
 const CAMP_GATE = "returning-to-the-surface-trying-to-exit-the-gates-while-holding-ana-in-a-barrel";
@@ -44,18 +62,29 @@ const ANA_ON_LIFT_BARREL = "the-deeper-mine-searching-empty-barrel-by-the-mine-c
 
 /** The transcript's message boxes in those talks; its other messages are chat lines. */
 const BOXES = new Set([
-  "fqWmQI", "nWfa_I", "VdbjA0", "etQ5Eh", "JFDeQF", "SahIvA", "yF-m8C", "nyJyPq", "OukbSI", "pc2kLU", "0j3nkW", "KzE1rz",
-  "WcYgpB", "ZbFD8D", "kqiJKI", "6_HqYX", "kWcncK", "9Cceh5", "0J6Db1", "Hg6ayn", "YTJEbE", "o1jTU6",
+  "fqWmQI", "nWfa_I", "VdbjA0", "etQ5Eh", "JFDeQF", "SahIvA", "yF-m8C", "nyJyPq", "OukbSI", "pc2kLU", "KzE1rz", "WcYgpB",
+  "kqiJKI", "6_HqYX", "kWcncK", "9Cceh5", "0J6Db1", "Hg6ayn", "YTJEbE", "o1jTU6", "r1Gwyp", "LJCdtZ",
 ]);
-/** The failed jump, and how it ends: "bangs their head", "falls off". */
-const JUMP_FAILS = new Set(["FbX26s", "2hc9I9", "r5PAkW", "Sov0pp", "CCqjaW", "OvsTmK"]);
+/** The boxes a ride ends with, on landing. */
+const RIDES = new Map([["0j3nkW", EAST_LANDING], ["ZbFD8D", WEST_LANDING]]);
+/** The failed jump, from the west cart and the east one. */
+const JUMP_FAILS = new Set(["FbX26s", "2hc9I9"]);
+/** How it ends: "falls off" in both recorded ones; "bangs their head" is not recorded, and left out. */
+const FALLS_OFF = new Set(["Sov0pp", "OvsTmK"]);
+const BANGS_HEAD = new Set(["r5PAkW", "CCqjaW"]);
+const FALL_MESSAGES = new Set(["Xxo5SM", "DIZJ30"]);
+/** She changes hands as these lines are continued. */
+const CAUGHT_LINE = "Hey, what do you think you're doing?";
+const LOADED_LINE = "Oh, there's no one operating the lift up top";
 
 const ON_LIFT_ATTRIBUTE = "the-tourist-trap:ana-on-lift";
+/** The guards have had her back once, which is when her transcript for the barrel changes. */
+const TAKEN_BACK_ATTRIBUTE = "the-tourist-trap:ana-taken-back";
 
 function createAna(api, { startTranscript, stages, stageOf, setStage, advance, applyVarbits, retrievedAttribute }) {
-  const { ANA_IN_A_BARREL } = api.core.ItemIdentifiers;
+  const { ANA_IN_A_BARREL, BARREL } = api.core.ItemIdentifiers;
 
-  const amount = (player) => player.getInventory().getAmount(ANA_IN_A_BARREL);
+  const amount = (player, itemId = ANA_IN_A_BARREL) => player.getInventory().getAmount(itemId);
   /** Holding her while the guards still want her back: not once the cart has got them both out. */
   const smuggling = (player) => amount(player) > 0 && stageOf(player) < stages.RETURNED;
   const onLift = (player) => player.getAttribute(ON_LIFT_ATTRIBUTE) === true;
@@ -73,20 +102,22 @@ function createAna(api, { startTranscript, stages, stageOf, setStage, advance, a
     player.getInventory().deleteNumber(ANA_IN_A_BARREL, amount(player));
     player.setAttribute(retrievedAttribute, false);
     player.setAttribute(ON_LIFT_ATTRIBUTE, false);
+    player.setAttribute(TAKEN_BACK_ATTRIBUTE, true);
     if (stageOf(player) > stages.EAST_MINE) setStage(player, stages.EAST_MINE);
     applyVarbits(player);
   }
 
   /**
-   * On the camp's grounds she gets out at once; the arrest is the talk's last step, and where no guard comes only her
-   * own line fits. Anywhere else she stays in the barrel until the quest is over.
+   * Wiki, Ana in a barrel: dropped, she "will climb out of it, and she will appear in the mines again", but not in the
+   * Kharidian Desert, where she refuses. On the camp's grounds the talk ends in the arrest; where no guard comes only
+   * her own line fits.
    */
   function drop(event) {
     const { player, itemId } = event;
     if (itemId !== ANA_IN_A_BARREL || stageOf(player) >= stages.COMPLETE) return;
     event.handled = true;
     const at = player.getLocation();
-    if (!smuggling(player) || !onGrounds(at)) {
+    if (inDesert(at) && !(smuggling(player) && onGrounds(at))) {
       startDialogue(api, player, { npcId: ANA_IN_BARREL_NPC }, [{ npc: [DESERT_LINE] }]);
       return;
     }
@@ -118,20 +149,46 @@ function createAna(api, { startTranscript, stages, stageOf, setStage, advance, a
   /** A way out she can't be smuggled through: true, and its talk, for a player holding her. */
   const stopsAt = (variant) => (player) => smuggling(player) && read(player, variant);
 
+  /** Not until the ride, the fall or the winch in progress is over. */
   function searchCart(event) {
     const { player, objectId } = event;
     if (objectId !== MINE_CART_ID) return false;
     event.handled = true;
+    if (ObstacleRunner.isBusy(player)) return true;
     read(player, player.getLocation().getX() > CART_DIVIDER_X ? EAST_CART : WEST_CART);
     return true;
   }
 
-  function ride(player, tile) {
+  /** The stage moves with the jump (923978 t6267); the box comes on landing. */
+  function ride(player, landing, text) {
     const stage = stageOf(player);
-    if (tile === WEST_CART_TILE) {
+    if (landing === WEST_LANDING) {
       if (stage === stages.ANA_ON_CART) advance(player, stages.ANA_SENT_UP);
     } else if (stage >= stages.IN_DEEP_MINE) advance(player, stages.EAST_MINE);
-    player.moveTo(new api.core.Location(...tile));
+    ObstacleRunner.run({ player }, [
+      { anim: CART_JUMP_ANIMATION, delay: 25 }, { fade: "out" }, { wait: 3 },
+      { tele: landing }, { msg: { mesbox: text } }, { fade: "in" }, { wait: 2 },
+    ]);
+  }
+
+  /** 923978 t6245-6254, 970707 t4259-4268. */
+  function fallOff(player) {
+    ObstacleRunner.run({ player }, [
+      { anim: CART_FALL_ANIMATION }, { wait: 9 }, { hit: 3 }, { sound: HURT_SOUND, delay: 20 },
+    ]);
+  }
+
+  /** The transcript lists the player's overhead line last; live says it between Ana's two (923978, 970707). */
+  function squeezeIn(player) {
+    read(player, player.getAttribute(TAKEN_BACK_ATTRIBUTE) === true ? BARREL_ON_ANA_AGAIN : BARREL_ON_ANA, ANA_NPC,
+      ([complaint, squeezed, hush]) => [complaint, hush, squeezed]);
+  }
+
+  function fillBarrel(player) {
+    if (stageOf(player) !== stages.EAST_MINE || amount(player, BARREL) < 1) return;
+    player.getInventory().deleteNumber(BARREL, 1);
+    player.getInventory().adds(ANA_IN_A_BARREL, 1);
+    advance(player, stages.ANA_IN_BARREL);
   }
 
   function sendDownTrack(player) {
@@ -140,6 +197,7 @@ function createAna(api, { startTranscript, stages, stageOf, setStage, advance, a
       return;
     }
     if (!handOver(player)) return;
+    player.performAnimation(new api.core.Animation(LOAD_BARREL_ANIMATION));
     player.setAttribute(retrievedAttribute, false);
     advance(player, stages.ANA_ON_CART);
     read(player, ANA_ON_CART);
@@ -154,19 +212,35 @@ function createAna(api, { startTranscript, stages, stageOf, setStage, advance, a
   }
 
   function placeOnLift(player) {
-    if (!smuggling(player) || !handOver(player)) return false;
+    if (!smuggling(player) || !handOver(player)) return;
     player.setAttribute(retrievedAttribute, true);
     player.setAttribute(ON_LIFT_ATTRIBUTE, true);
     advance(player, stages.ANA_SENT_UP);
-    return true;
   }
 
   function operateWinch(event) {
     const { player, objectId } = event;
     if (objectId !== WINCH_ID) return false;
     event.handled = true;
-    read(player, onLift(player) ? WINCH_WITH_ANA : WINCH_EMPTY);
+    if (ObstacleRunner.isBusy(player)) return true;
+    if (onLift(player)) turnWinch(event);
+    else read(player, WINCH_EMPTY);
     return true;
+  }
+
+  /** 970021 t785-797, and the same in 923978, 970707 and 970705. The box, and with it the stage, comes 12 ticks later. */
+  function turnWinch({ player, object }) {
+    const sender = player.getPacketSender();
+    ObstacleRunner.run({ player, object }, [
+      { msg: "You try to operate the winch." }, { anim: WINCHING_ANIMATION }, { objAnim: WINCH_TURNS_ANIMATION },
+      { run: () => {
+        sender.sendCameraMoveTo(3281, 3022, 425, { rate: 100, rate2: 100 });
+        sender.sendCameraLookAt(3280, 3018, 100, { rate: 100, rate2: 100 });
+        sender.sendCameraMoveTo(3275, 3019, 400, { rate: 2, rate2: 2 });
+      } },
+      { sound: WINCH_SOUND, loops: 5, delay: 10 }, { wait: 12 },
+      { run: () => { if (onLift(player)) read(player, WINCH_WITH_ANA, undefined, (steps) => steps.slice(1)); } },
+    ], { keepAnimation: true, onFinish: () => sender.sendCameraReset() });
   }
 
   /** The barrel by the mine cart, while she waits on the lift. */
@@ -190,22 +264,35 @@ function createAna(api, { startTranscript, stages, stageOf, setStage, advance, a
   /** What each talk does at the step that says so. */
   function playStep(event) {
     const { player, stepId } = event;
-    if (event.kind !== "message" || event.playing?.page !== PAGE || !BOXES.has(stepId)) return;
-    if (stepId === "VdbjA0" || stepId === "yF-m8C") dragAway(player);
-    else if (stepId === "0j3nkW") ride(player, EAST_CART_TILE);
-    else if (stepId === "ZbFD8D") ride(player, WEST_CART_TILE);
-    else if (stepId === "Hg6ayn") haulUp(player);
-    else if (stepId === "0J6Db1" && !placeOnLift(player)) {
+    if (event.kind !== "message" || event.playing?.page !== PAGE) return;
+    if (FALL_MESSAGES.has(stepId)) fallOff(player);
+    if (RIDES.has(stepId) || (stepId === "0J6Db1" && !smuggling(player))) {
+      if (RIDES.has(stepId)) ride(player, RIDES.get(stepId), event.text);
       event.handled = true;
       event.end = true;
       return;
     }
+    if (!BOXES.has(stepId)) return;
+    if (stepId === "VdbjA0" || stepId === "yF-m8C") dragAway(player);
+    else if (stepId === "Hg6ayn") haulUp(player);
     event.box = stepId === "etQ5Eh" ? { items: [ANA_IN_A_BARREL] } : { statement: true };
+  }
+
+  /** The barrel leaves the pack as these two lines are continued (923978 t6370 and t6639). */
+  function playLine(event) {
+    const { player, playing, text } = event;
+    if (playing?.page !== PAGE) return;
+    if (playing.variant === LIFT_WITH_ANA && text.startsWith(LOADED_LINE)) event.after = () => placeOnLift(player);
+    else if ((playing.variant === BARREL_ON_ANA || playing.variant === BARREL_ON_ANA_AGAIN) && text.startsWith(CAUGHT_LINE)) {
+      event.after = () => fillBarrel(player);
+    }
   }
 
   function answerCondition({ player, playing, stepId, text }) {
     if (playing?.page !== PAGE || (playing.variant !== WEST_CART && playing.variant !== EAST_CART)) return null;
-    if (JUMP_FAILS.has(stepId)) return false;
+    if (JUMP_FAILS.has(stepId)) return Math.random() < JUMP_FAIL_CHANCE;
+    if (FALLS_OFF.has(stepId)) return true;
+    if (BANGS_HEAD.has(stepId)) return false;
     return text === "If the player is holding Ana in a barrel:" ? amount(player) > 0 : null;
   }
 
@@ -224,6 +311,7 @@ function createAna(api, { startTranscript, stages, stageOf, setStage, advance, a
 
   function attach() {
     api.persistAttribute(ON_LIFT_ATTRIBUTE, false);
+    api.persistAttribute(TAKEN_BACK_ATTRIBUTE, false);
     api.onItemDropPolicy(drop);
     api.onCanTeleport(refuseTeleport);
     api.onCanBankItem(refuseBanking);
@@ -233,11 +321,12 @@ function createAna(api, { startTranscript, stages, stageOf, setStage, advance, a
     api.onObjectInteraction("Winch", { Operate: operateWinch });
     api.onItemOnObject(useOnObject);
     api.onCustomEvent("npc-dialogue:action", playStep);
+    api.onCustomEvent("npc-dialogue:line", playLine);
     api.onNpcDialogueCondition(answerCondition);
   }
 
   return {
-    attach, settle, onLift, tellsOnLift,
+    attach, settle, onLift, squeezeIn, tellsOnLift,
     stopsAtMineDoor: stopsAt(MINE_DOOR), stopsAtGate: stopsAt(CAMP_GATE), stopsAtWindow: stopsAt(CELL_WINDOW),
   };
 }

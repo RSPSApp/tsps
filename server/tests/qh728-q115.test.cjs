@@ -89,7 +89,7 @@ function makePlayer(username = 'tourist-test') {
     setFailAdds(value) { failAdds = value; },
     equip(id, slot) { equipped.set(slot, { getId: () => id }); },
     setSkillLevel(skill, level) { skillLevels.set(skill, level); },
-    setLocation(x, y, z = 0) { location = new core.Location(x, y, z); },
+    setLocation(x, y, z = 0) { location = typeof x === 'number' ? new core.Location(x, y, z) : x; },
     getAttribute: key => attrs.get(key),
     setAttribute: (key, value) => attrs.set(key, value),
     getInventory: () => inventory,
@@ -103,6 +103,11 @@ function makePlayer(username = 'tourist-test') {
     getLocation: () => location,
     moveTo: next => { location = next; moves.push([next.getX(), next.getY(), next.getZ()]); },
     performAnimation: noop,
+    getMovementQueue: () => ({ reset: noop, setBlockMovement: noop, handleRegionChange: noop }),
+    getForceMovement: () => null,
+    setForceMovement: noop,
+    setWalkingDirection: noop,
+    getSkillAnimation: () => -1,
     sendMessage: text => messages.push(text),
     getHitpoints: () => 10,
     // False once a test is over, so the guards drop a scene it started.
@@ -121,6 +126,7 @@ function harness() {
     core: testCore,
     persistAttribute: (key, value) => persistedDefaults.set(key, value),
     getItemOnGroundManager: () => ({ ownedBy: () => [] }),
+    getTaskManager: () => core.TaskManager,
     onNpcDialogueVariant: handler => variants.push(handler),
     onNpcDialogueCondition: handler => conditions.push(handler),
     onItemOnNpc: handler => itemOnNpc.push(handler),
@@ -153,6 +159,9 @@ function harness() {
   return { events, variants, conditions, itemOnNpc, itemOnObject, itemOnItem, deaths, objectActions, npcActions, logins, persistedDefaults, transcripts, quest };
 }
 
+/** Game ticks for a door, a ride or the winch to play out (the winch takes the longest, twelve). */
+const ticks = (count = 14) => { for (let i = 0; i < count; i++) core.TaskManager.process(); };
+
 function object(h, npcName, option, event) {
   const handler = h.objectActions.get(npcName)?.[option];
   assert.ok(handler, `${npcName} ${option} is registered`);
@@ -181,7 +190,13 @@ const CAVE_GUARD = { isNpc: () => true, getId: () => 4667, getSpawnPosition: () 
 
 /** The message of one of Ana's talks: the step that rides, sends her up or hauls her out. */
 const anaTalk = (h, player, stepId) => action(h, { player, kind: 'message', stepId, playing: { page: 'The Tourist Trap' }, handled: false });
-const RIDE_EAST = '0j3nkW', RIDE_WEST = 'ZbFD8D', PLACED_ON_LIFT = '0J6Db1', HAULED_UP = 'Hg6ayn';
+const RIDE_EAST = '0j3nkW', RIDE_WEST = 'ZbFD8D', HAULED_UP = 'Hg6ayn';
+/** Continues a line of the talk last started, which is when Ana's barrel changes hands. */
+const continueLine = (h, player, text) => line(h, { player, text, playing: h.transcripts.at(-1) }).after();
+const LOADED = "Oh, there's no one operating the lift up top, hope this barrel isn't urgent? You'd better get back to work!";
+const CAUGHT = "Hey, what do you think you're doing?";
+/** Takes her from the barrel beside the winch. */
+const pickUpWinchAna = (h, player) => action(h, { player, npcId: core.NpcIdentifiers.ANA, kind: 'message', stepId: 'P2hTsY', handled: false });
 
 /** Searches the mine cart from the side the player is on, and rides it. */
 function rideCart(h, player) {
@@ -189,15 +204,18 @@ function rideCart(h, player) {
   object(h, 'Mine Cart', 'Search', { player, objectId: 2684, handled: false });
   assert.equal(h.transcripts.at(-1).variant, east ? 'the-deeper-mine-searching-mine-cart-in-the-eastern-room' : 'the-deeper-mine-searching-the-mine-cart');
   anaTalk(h, player, east ? RIDE_WEST : RIDE_EAST);
+  ticks();
+  assert.deepEqual(player.moves.at(-1), east ? [3302, 9417, 0] : [3319, 9431, 0]);
 }
 /** The guard puts the barrel on the lift, and the winch raises it. */
 function liftAna(h, player) {
   object(h, 'Winch bucket', 'Use', { player, objectId: 18951, handled: false });
   assert.equal(h.transcripts.at(-1).variant, 'the-deeper-mine-using-ana-in-a-barrel-on-the-winch');
-  anaTalk(h, player, PLACED_ON_LIFT);
+  continueLine(h, player, LOADED);
   assert.equal(player.items.get(core.ItemIdentifiers.ANA_IN_A_BARREL), 0);
   assert.equal(stage(h, player), 23);
   object(h, 'Winch', 'Operate', { player, objectId: 18888, handled: false });
+  ticks();
   assert.equal(h.transcripts.at(-1).variant, 'returning-to-the-surface-operate-winch-with-ana-in-it');
   anaTalk(h, player, HAULED_UP);
 }
@@ -378,10 +396,13 @@ test('the gate wants the key, and the mine door the slave clothes', () => {
   assert.equal(carriedOnly.handled, true);
   assert.equal(p.moves.length, moveCountBeforeMine, 'carrying the slave clothes does not satisfy the mine disguise check');
   p.online = false;
+  ticks();
+  p.online = true;
   p.equip(K.SLAVE_SHIRT, E.BODY_SLOT);
   p.equip(K.SLAVE_ROBE, E.LEG_SLOT);
   p.equip(K.SLAVE_BOOTS, E.FEET_SLOT);
   const mine = object(h, 'Mine door entrance', 'Open', { player: p, objectId: 2675, handled: false });
+  ticks();
   assert.equal(mine.handled, true);
   assert.ok(p.moves.length > 0, 'the mine door moves the player underground');
 });
@@ -398,6 +419,7 @@ test('both mine exits return to the mine front and preserve exit-stage and entry
       p.equip(core.ItemIdentifiers.SLAVE_BOOTS, E.FEET_SLOT);
       const event = object(h, 'Mine door entrance', 'Open', { player: p, objectId, handled: false });
       assert.equal(event.handled, true);
+      ticks();
       assert.deepEqual(p.moves.at(-1), [3301, 3036, 0]);
       assert.notDeepEqual(p.moves.at(-1), [3279, 3029, 0], 'exit is not the camp-gate landing');
       assert.equal(stage(h, p), initialStage);
@@ -412,11 +434,15 @@ test('both mine exits return to the mine front and preserve exit-stage and entry
     assert.equal(stage(h, p), 2);
     assert.ok(p.messages.includes("Guard: Hey, they're interesting clothes!"), 'the guards notice');
     p.online = false;
+    ticks();
+    p.online = true;
     p.equip(core.ItemIdentifiers.SLAVE_SHIRT, E.BODY_SLOT);
     p.equip(core.ItemIdentifiers.SLAVE_ROBE, E.LEG_SLOT);
     p.equip(core.ItemIdentifiers.SLAVE_BOOTS, E.FEET_SLOT);
     object(h, 'Mine door entrance', 'Open', { player: p, objectId, handled: false });
-    assert.deepEqual(p.moves.at(-1), [3279, 9427, 0]);
+    ticks();
+    assert.deepEqual(p.moves.at(-1), [3278, 9426, 0]);
+    assert.equal(p.getLocation().getY(), 9427, 'and on through the inner doors');
     assert.equal(stage(h, p), 7, 'clothes traded for early count from here');
   }
 });
@@ -557,6 +583,7 @@ test('the mine guard conversation advances the route and the camp can be left fo
   assert.equal(stage(h, p), 9, 'the pineapple request, not the mine exit, advances this milestone');
 
   object(h, 'Mine door entrance', 'Open', { player: p, objectId: 2690, handled: false });
+  ticks();
   assert.equal(stage(h, p), 9);
   assert.deepEqual(p.moves.at(-1), [3301, 3036, 0]);
 
@@ -692,7 +719,7 @@ test('actual bucket consumption seals credit and only consuming Ana on a genuine
   p.items.set(K.ANA_IN_A_BARREL,1);
   object(h,'Winch bucket','Use',{player:p,objectId:18951,handled:false});
   assert.equal(p.items.get(K.ANA_IN_A_BARREL),1,'the guard has not taken the barrel yet');
-  anaTalk(h,p,PLACED_ON_LIFT);
+  continueLine(h,p,LOADED);
   assert.equal(p.items.get(K.ANA_IN_A_BARREL),0);
   assert.equal(p.getAttribute(CART_ANA_RETRIEVED_ATTRIBUTE),true);
   searchCartBarrel(h,p);pickUpCartAna(h,p);
@@ -739,6 +766,7 @@ test('the guard distraction, barrel route and escape reach the Shantay Pass with
 
   p.setLocation(3280, 9414);
   object(h, 'Mine cave', 'Walk through', { player: p, objectId: 2698, handled: false });
+  ticks();
   assert.equal(stage(h, p), 18);
 
   object(h, 'Barrel', 'Search', { player: p, objectId: 2680, handled: false });
@@ -752,6 +780,7 @@ test('the guard distraction, barrel route and escape reach the Shantay Pass with
   const ana = { player: p, npcId: core.NpcIdentifiers.ANA, itemId: K.BARREL, handled: false };
   h.itemOnNpc.forEach(handler => handler(ana));
   assert.equal(ana.handled, true);
+  continueLine(h, p, CAUGHT);
   assert.equal(p.items.get(K.BARREL), 0);
   assert.equal(p.items.get(K.ANA_IN_A_BARREL), 1);
   assert.equal(stage(h, p), 21);
@@ -771,6 +800,8 @@ test('the guard distraction, barrel route and escape reach the Shantay Pass with
   liftAna(h, p);
   assert.equal(stage(h, p), 24);
   object(h, 'Barrel', 'Search', { player: p, objectId: 18962, handled: false });
+  assert.equal(h.transcripts.at(-1).variant, 'returning-to-the-surface-search-barrel-containing-ana');
+  pickUpWinchAna(h, p);
   assert.equal(p.items.get(K.ANA_IN_A_BARREL), 1);
   object(h, 'Wooden cart', 'Search', { player: p, objectId: 18958, handled: false });
   assert.equal(p.items.get(K.ANA_IN_A_BARREL), 0);
@@ -891,6 +922,8 @@ test('barrelling Ana hides the underground cache form at the normal item/stage t
   const event = { player: p, npcId: 6230, itemId: K.BARREL, handled: false };
   h.itemOnNpc.forEach(handler => handler(event));
   assert.equal(event.handled, true);
+  assert.equal(visibleAna()?.id, 4629, 'she is still arguing');
+  continueLine(h, p, CAUGHT);
   assert.equal(p.items.get(K.BARREL), 0);
   assert.equal(p.items.get(K.ANA_IN_A_BARREL), 1);
   assert.equal(stage(h, p), 21);
@@ -983,6 +1016,7 @@ test('the placed winch barrel and camp cart carry Ana out of the camp', () => {
 
   // The map places the transform parent 18963; the cache turns it into 18962.
   object(h, 'Barrel', 'Search', { player: p, objectId: 18963, handled: false });
+  pickUpWinchAna(h, p);
   assert.equal(p.items.get(K.ANA_IN_A_BARREL), 1, 'Ana is found in the barrel');
   assert.equal(varbit(p, 2808), 0);
 
@@ -1159,12 +1193,15 @@ test('a lost slave outfit is recovered the canonical way', () => {
   assert.equal(mine.handled, true);
   assert.equal(p.moves.length, 0, 'the carried outfit alone does not enter the mine');
   p.online = false;
+  ticks();
+  p.online = true;
   p.equip(K.SLAVE_SHIRT, E.BODY_SLOT);
   p.equip(K.SLAVE_ROBE, E.LEG_SLOT);
   p.equip(K.SLAVE_BOOTS, E.FEET_SLOT);
   const wornMine = object(h, 'Mine door entrance', 'Open', { player: p, objectId: 2675, handled: false });
   assert.equal(wornMine.handled, true);
-  assert.deepEqual(p.moves.at(-1), [3279, 9427, 0]);
+  ticks();
+  assert.deepEqual(p.moves.at(-1), [3278, 9426, 0]);
 });
 
 test('the escaping slave owns his own transcript and turns back into a male slave', () => {

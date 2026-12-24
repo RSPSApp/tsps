@@ -201,6 +201,8 @@ module.exports = function registerTouristTrapQuest(api) {
   const CART_ANA_BARREL_LOCATION = { x: 3303, y: 9418, z: 0 };
   const CART_ANA_PICKUP_MESSAGE_ID = "8u_7h_";
   const CART_ANA_SEARCH_VARIANT = "the-deeper-mine-searching-the-full-barrel-by-the-mining-cart-after-sending-ana";
+  const WINCH_ANA_PICKUP_MESSAGE_ID = "P2hTsY";
+  const WINCH_ANA_SEARCH_VARIANT = "returning-to-the-surface-search-barrel-containing-ana";
   /**
    * The barrel the winch hauls up, west of the camp winch. The map places the
    * transform parent 18963; the cache turns it into the searchable barrel 18962
@@ -214,12 +216,13 @@ module.exports = function registerTouristTrapQuest(api) {
    */
   const CAMP_CART_OBJECT_IDS = new Set([2682, 18958, 18959]);
 
+  const GUARDS_SEARCH = "The guards search you thoroughly as you go through the gates.";
   const MINE_SURFACE_TILE = { x: 3301, y: 3036, z: 0 };
-  /**
-   * Ours, inferred from clipping: north of the inner door is the side that walks
-   * to the guards and the cave. No capture or source gives the landing tile.
-   */
-  const MINE1_TILE = { x: 3279, y: 9427, z: 0 };
+  /** Under the inner doors, which open for the player to step north through them (923978 t5161-5169, 970707 t4070-4077). */
+  const MINE_DOOR_TILE = { x: 3278, y: 9426, z: 0 };
+  /** The inner doors: closed loc, its tile, and the open loc with its face, one tile north. */
+  const INNER_DOORS = [[2690, 3278, 1527, 0], [2691, 3279, 1528, 2]];
+  const [MINE_DOOR_SOUND, CAVE_IN_SOUND, CAVE_OUT_SOUND] = [46, 3215, 3219]; // bigdoor_open, tt_down_stairs, tt_up_stairs
   // Both cave IDs appear on both sides of the divider. The landings are from capture 1003211.
   const WEST_CAVE_LANDING = { x: 3278, y: 9415, z: 0 };
   const EAST_CAVE_LANDING = { x: 3286, y: 9415, z: 0 };
@@ -262,6 +265,13 @@ module.exports = function registerTouristTrapQuest(api) {
     ["thieving.", Skill.THIEVING],
   ]);
   const QUEST_XP = 4650;
+  /** Hand-ins and hand-outs live shows in a box with the item (923978 t5130-5138, t5972-6015, t6173 and t7049). */
+  const ITEM_BOXES = new Map([
+    [SLAVE_ROBE_MESSAGE_ID, SLAVE_ROBE_ITEM_ID], ["Nfv9MG", SLAVE_SHIRT_ITEM_ID], ["49XR2t", SLAVE_BOOTS_ITEM_ID],
+    ["nOCB76", PROTOTYPE_DART_ITEM_ID], [SHABIM_DARTS_MESSAGE_ID, BRONZE_DART_ITEM_ID], ["VHsUQA", PROTOTYPE_DART_ITEM_ID],
+    [SHABIM_PINEAPPLE_MESSAGE_ID, TENTI_PINEAPPLE_ITEM_ID], [PINEAPPLE_HANDOVER_MESSAGE_ID, TENTI_PINEAPPLE_ITEM_ID],
+    [GIVE_KEY_MESSAGE_ID, WROUGHT_IRON_KEY_ITEM_ID],
+  ]);
 
   let quest;
 
@@ -579,6 +589,7 @@ module.exports = function registerTouristTrapQuest(api) {
 
   function handleAction(event) {
     const { player, npcId, stepId } = event;
+    if (ITEM_BOXES.has(stepId)) event.box = { items: [ITEM_BOXES.get(stepId)] };
     if (event.playing?.variant === ANVIL_FORGE && event.kind === "message") {
       if (stepId === "4C6v3n") {
         if (!canForge(player)) {
@@ -692,6 +703,11 @@ module.exports = function registerTouristTrapQuest(api) {
       advance(player, STAGE_ANA_SENT_UP);
       return;
     }
+    if (stepId === WINCH_ANA_PICKUP_MESSAGE_ID) {
+      if (npcId !== NpcIdentifiers.ANA || !anaByWinch(player) || !giveItem(player, ANA_IN_A_BARREL_ITEM_ID)) event.handled = true;
+      else applyVarbits(player);
+      return;
+    }
     if (stepId === FEATHERS_ATTACHED_MESSAGE_ID) {
       if (!player.getInventory().contains(PROTOTYPE_DART_TIP_ITEM_ID)) return;
       player.getInventory().deleteNumber(PROTOTYPE_DART_TIP_ITEM_ID, 1);
@@ -722,6 +738,7 @@ module.exports = function registerTouristTrapQuest(api) {
     player.getInventory().deleteNumber(DESERT_SHIRT_ITEM_ID, 1);
     player.getInventory().deleteNumber(DESERT_ROBE_ITEM_ID, 1);
     player.getInventory().deleteNumber(DESERT_BOOTS_ITEM_ID, 1);
+    for (const clothes of ["robe", "shirt", "boots"]) player.sendMessage(`The slave takes your desert ${clothes}.`);
     player.getInventory().adds(SLAVE_ROBE_ITEM_ID, 1);
     player.getInventory().adds(SLAVE_SHIRT_ITEM_ID, 1);
     player.getInventory().adds(SLAVE_BOOTS_ITEM_ID, 1);
@@ -769,10 +786,24 @@ module.exports = function registerTouristTrapQuest(api) {
     advance(killer, STAGE_METAL_KEY);
   }
 
+  /** Both inner doors, for everybody near, for two ticks. */
+  function openInnerDoors() {
+    const { GameObject, MapObjects, TaskManager, TimedObjectReplacementTask } = api.core;
+    for (const [closedId, x, openId, face] of INNER_DOORS) {
+      const closed = MapObjects.get(closedId, new Location(x, MINE_DOOR_TILE.y, 0), null);
+      if (!closed) continue;
+      const open = new GameObject(openId, new Location(x, MINE_DOOR_TILE.y + 1, 0), closed.getType(), face, null);
+      TaskManager.submit(new TimedObjectReplacementTask(closed, open, 2, true));
+    }
+  }
+
+  const spot = ({ x, y, z }) => [x, y, z];
+
   function openMineDoor(event) {
     const { player, objectId } = event;
     if (!MINE_DOOR_IDS.has(objectId)) return false;
     event.handled = true;
+    if (ObstacleRunner.isBusy(player)) return;
     const passesAsSlave = wearingSlaveClothes(player) || quest.isComplete(player);
     if (!passesAsSlave) {
       // Transcript: opening the doors, either way, without the slave clothes gets the player caught.
@@ -781,14 +812,18 @@ module.exports = function registerTouristTrapQuest(api) {
     }
     if (objectId === 2690 || objectId === 2691) {
       if (ana.stopsAtMineDoor(player)) return;
-      player.sendMessage("You return to the surface.");
-      moveTo(player, MINE_SURFACE_TILE);
+      ObstacleRunner.run({ player }, [
+        { run: openInnerDoors }, { sound: MINE_DOOR_SOUND }, { wait: 1 }, { tele: spot(MINE_SURFACE_TILE) },
+      ]);
       return;
     }
     // The clothes may have been traded for before Irena asked for help.
     advance(player, STAGE_SLAVE_CLOTHES);
-    player.sendMessage("The doors open with some effort!");
-    moveTo(player, MINE1_TILE);
+    ObstacleRunner.run({ player }, [
+      { msg: ["The doors open with some effort!", GUARDS_SEARCH] },
+      { sound: MINE_DOOR_SOUND }, { tele: spot(MINE_DOOR_TILE) }, { wait: 5 },
+      { run: openInnerDoors }, { sound: MINE_DOOR_SOUND }, { walk: [[MINE_DOOR_TILE.x, MINE_DOOR_TILE.y + 1]] },
+    ]);
   }
 
   function enterDeepMine(event) {
@@ -798,13 +833,15 @@ module.exports = function registerTouristTrapQuest(api) {
     // The guard minds who goes in, not a prisoner let out on the far side coming back.
     if (!leaving && stageOf(player) < STAGE_GUARD_DISTRACTED) return;
     event.handled = true;
-    player.sendMessage("You walk into the darkness of the cavern...");
-    if (leaving) {
-      moveTo(player, WEST_CAVE_LANDING);
-      return;
-    }
-    advance(player, STAGE_IN_DEEP_MINE);
-    moveTo(player, EAST_CAVE_LANDING);
+    if (ObstacleRunner.isBusy(player)) return;
+    if (!leaving) advance(player, STAGE_IN_DEEP_MINE);
+    // 970707 t4158-4164 going in, 923978 on the way back.
+    ObstacleRunner.run({ player }, [
+      { msg: [GUARDS_SEARCH, leaving ? "You walk into the darkness of the cavern..." : "You walk into the dark of the cavern..."] },
+      { fade: "out" }, { sound: CAVE_IN_SOUND }, { wait: 3 },
+      { tele: spot(leaving ? WEST_CAVE_LANDING : EAST_CAVE_LANDING) }, { sound: CAVE_OUT_SOUND }, { fade: "in" }, { wait: 3 },
+      { msg: `${leaving ? "... and" : "And"} emerge in a different part of this huge underground complex.` },
+    ]);
   }
 
   function searchBookcase(event) {
@@ -1028,6 +1065,10 @@ module.exports = function registerTouristTrapQuest(api) {
   /** Down the track, ridden after or not (older saves were put beside the barrel at once). */
   const sentUpTrack = (player) => stageOf(player) === STAGE_ANA_ON_CART || stageOf(player) === STAGE_ANA_SENT_UP;
 
+  /** Hauled up, and not yet fetched from the barrel beside the winch. */
+  const anaByWinch = (player) => stageOf(player) === STAGE_ANA_SURFACE && !ana.onLift(player)
+    && !ownsAnywhere(api, player, ANA_IN_A_BARREL_ITEM_ID);
+
   function searchBarrel(event) {
     const { player, objectId } = event;
     if (objectId === CART_ANA_BARREL_OBJECT_ID
@@ -1050,13 +1091,8 @@ module.exports = function registerTouristTrapQuest(api) {
         player.sendMessage("This looks like an interesting mining barrel.");
         return;
       }
-      if (ownsAnywhere(api, player, ANA_IN_A_BARREL_ITEM_ID) || ana.onLift(player)) {
-        player.sendMessage("The barrel is empty.");
-        return;
-      }
-      if (!giveItem(player, ANA_IN_A_BARREL_ITEM_ID)) return;
-      player.sendMessage("You search the barrel and find Ana.");
-      advance(player, STAGE_ANA_SURFACE);
+      if (anaByWinch(player)) startTranscript(api, player, NpcIdentifiers.ANA, "The Tourist Trap", WINCH_ANA_SEARCH_VARIANT);
+      else player.sendMessage("The barrel is empty.");
       return;
     }
     if (!MINE_BARREL_OBJECT_IDS.has(objectId)) return false;
@@ -1102,12 +1138,10 @@ module.exports = function registerTouristTrapQuest(api) {
       showGuardDialogue(event);
       return;
     }
-    if (itemId === BARREL_ITEM_ID && ANA_NPC_IDS.has(npcId) && stageOf(player) >= STAGE_EAST_MINE) {
+    // She is out of sight once she is in the barrel, and back when the guards have had her.
+    if (itemId === BARREL_ITEM_ID && ANA_NPC_IDS.has(npcId) && stageOf(player) === STAGE_EAST_MINE) {
       event.handled = true;
-      player.getInventory().deleteNumber(BARREL_ITEM_ID, 1);
-      player.getInventory().adds(ANA_IN_A_BARREL_ITEM_ID, 1);
-      player.sendMessage("You hide Ana in a barrel.");
-      advance(player, STAGE_ANA_IN_BARREL);
+      ana.squeezeIn(player);
       return;
     }
     if (itemId === TENTI_PINEAPPLE_ITEM_ID && isCaveGuard(event.npc)

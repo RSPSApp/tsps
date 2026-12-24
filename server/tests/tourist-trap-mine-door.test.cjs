@@ -1,7 +1,7 @@
 // Run after `yarn build`: node --test tests/tourist-trap-mine-door.test.cjs
 //
-// The mine door's landing, by real packets and real walks of the map's clipping. The landing tile north of the inner
-// door is ours, inferred from clipping: no capture or source gives it. Bots off. No client ran.
+// The mine door's landing, by real packets and real walks of the map's clipping. Live sets the player down under the
+// inner doors and walks them north through (rev 243, rsprox.net 923978 t5161-5169, 970707 t4070-4077). Bots off. No client ran.
 const assert = require("node:assert/strict");
 const path = require("node:path");
 const { before, after, test } = require("node:test");
@@ -13,6 +13,7 @@ const { Player } = require("../dist/game/entity/impl/player/Player");
 const { PlayerSession } = require("../dist/net/PlayerSession");
 const { ClientConnection } = require("../dist/net/NetworkBuilder");
 const QuestRuntime = require("../plugins/quests/QuestRuntime");
+const ObstacleRunner = require("../plugins/skills/agility/ObstacleRunner.Agility");
 
 const NORTH_OF_DOOR = [3279, 9427];
 const GUARD = [3279, 9416];
@@ -74,6 +75,8 @@ function actor(t, x, y, stage) {
 }
 
 const at = (f) => [f.p.getLocation().getX(), f.p.getLocation().getY()];
+/** Through the door or the cave, and free to walk on, with the inner doors shut again. */
+const settled = (f) => !ObstacleRunner.isBusy(f.p) && core.MapObjects.get(2691, new core.Location(3279, 9426, 0), null) != null;
 
 /** Sends a packet and runs world ticks, ending each as the world does, until done or out of ticks. */
 async function send(f, packet, done, limit = 40) {
@@ -157,7 +160,7 @@ async function giveGuardThePineapple(t, f) {
 
 /** The cave's west side, by the guards. Needs stage 17. Lands in the deep mine. */
 async function intoTheCave(f) {
-  const done = await send(f, click(2698, 3281, 9414), () => quest().getStage(f.p) >= 18);
+  const done = await send(f, click(2698, 3281, 9414), () => quest().getStage(f.p) >= 18 && settled(f));
   assert.ok(done, `the cave lets the player through from ${at(f)}: ${f.messages}`);
   assert.deepEqual(at(f), [3286, 9415]);
 }
@@ -178,7 +181,8 @@ test("control: north of the inner door, the door leads to the surface", async (t
 
 test("The Tourist Trap: the mine door lands where the player can walk to the guard and the cave", async (t) => {
   const f = actor(t, 3302, 3035, 16);
-  const entered = await send(f, click(2676, 3302, 3036), () => f.p.getLocation().getY() > 9000);
+  const entered = await send(f, click(2676, 3302, 3036), () => f.p.getLocation().getY() > 9000 && settled(f));
+  assert.deepEqual(at(f), [3278, 9427]);
   assert.ok(entered, `the surface door lets a slave in: ${at(f)} ${f.messages}`);
   assert.ok(f.messages.includes("The doors open with some effort!"), f.messages.join(" | "));
   await giveGuardThePineapple(t, f);
@@ -187,7 +191,7 @@ test("The Tourist Trap: the mine door lands where the player can walk to the gua
 
 test("The Tourist Trap: and back out by the door it came through", async (t) => {
   const f = actor(t, 3302, 3035, 16);
-  await send(f, click(2676, 3302, 3036), () => f.p.getLocation().getY() > 9000);
+  await send(f, click(2676, 3302, 3036), () => f.p.getLocation().getY() > 9000 && settled(f));
   const left = await send(f, click(2691, 3279, 9426), () => f.p.getLocation().getY() < 9000);
   assert.ok(left, `the inner door works from the landing: ${at(f)} ${f.messages}`);
   assert.deepEqual(at(f), MINE_SURFACE);
@@ -197,7 +201,7 @@ test("The Tourist Trap: from stage 23 the cave returns to where the door and the
   const f = actor(t, 3284, 9414, 23);
   f.p.setAttribute("the-tourist-trap:ana-on-lift", true);
   const stage = () => quest().getStage(f.p);
-  const back = await send(f, click(2699, 3283, 9414), () => f.p.getLocation().getX() < 3283);
+  const back = await send(f, click(2699, 3283, 9414), () => f.p.getLocation().getX() < 3283 && settled(f));
   assert.ok(back, `the cave lets the player back: ${at(f)} ${f.messages}`);
   await walk(f, ...NORTH_OF_DOOR);
   const up = await send(f, click(2691, 3279, 9426), () => f.p.getLocation().getY() < 9000);
@@ -223,9 +227,9 @@ for (const stage of [17, 18, 21, 23, 24]) {
   test('both halves of each cave mouth cross to the other side at stage ' + stage, async t => {
     const f = actor(t, 3280, 9415, stage);
     for (const [west, east, y] of [[2699, 2698, 9415], [2698, 2699, 9414]]) {
-      assert.ok(await send(f, click(west, 3281, y), () => f.p.getLocation().getX() === 3286));
+      assert.ok(await send(f, click(west, 3281, y), () => f.p.getLocation().getX() === 3286 && settled(f)));
       assert.deepEqual(at(f), [3286, 9415]);
-      assert.ok(await send(f, click(east, 3283, y), () => f.p.getLocation().getX() === 3278));
+      assert.ok(await send(f, click(east, 3283, y), () => f.p.getLocation().getX() === 3278 && settled(f)));
       assert.deepEqual(at(f), [3278, 9415]);
       assert.equal(quest().getStage(f.p), Math.max(stage, 18));
     }

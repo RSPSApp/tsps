@@ -127,3 +127,49 @@ test("the cap and goggles: worn, Auguste refuses; carried, he makes them one", a
   assert.equal(await asked(g), "Auguste: There you go! You look like a true airship pilot now.");
   assert.equal(g.player.getInventory().getAmount(I.CAP_AND_GOGGLES), 1);
 });
+
+/** Uses one item on another, as a click does: the first of each, or the ones in the given slots. */
+async function useOn(f, used, on, [slot, target] = [used, on].map((id) => f.player.getInventory().getSlotForItemId(id))) {
+  await h.dispatch(f, { type: "inventory_use_on", itemId: used, slot, widgetId: 149 << 16, target: { kind: "inventory", slot: target, itemId: on } });
+}
+const carried = (f) => f.player.getInventory().getItems().filter((item) => item?.getId() > 0).map((item) => item.getId());
+
+// Wiki, Sandbag: a bucket of sand on an empty sack "even before starting the quest", a bucket on a sandbag, and after it.
+test("sand goes between a bucket and a sack, before the quest, during it and after", async (t) => {
+  for (const stage of [0, 70, 200]) {
+    const f = actor(t, { stage, items: [I.BUCKET_OF_SAND, I.EMPTY_SACK] });
+    await useOn(f, I.BUCKET_OF_SAND, I.EMPTY_SACK);
+    assert.deepEqual(carried(f), [I.BUCKET, I.SANDBAG], `stage ${stage}`);
+    await useOn(f, I.BUCKET, I.SANDBAG);
+    assert.deepEqual(carried(f), [I.BUCKET_OF_SAND, I.EMPTY_SACK], `stage ${stage}`);
+    await useOn(f, I.EMPTY_SACK, I.BUCKET_OF_SAND);
+    assert.deepEqual(carried(f), [I.BUCKET, I.SANDBAG], `stage ${stage}, the sack used on the bucket`);
+  }
+});
+
+test("of several sacks and buckets, the two clicked are the ones that change", async (t) => {
+  const f = actor(t, { items: [I.EMPTY_SACK, I.BUCKET_OF_SAND, I.EMPTY_SACK, I.BUCKET_OF_SAND] });
+  await useOn(f, I.BUCKET_OF_SAND, I.EMPTY_SACK, [3, 2]);
+  assert.deepEqual(carried(f), [I.EMPTY_SACK, I.BUCKET_OF_SAND, I.SANDBAG, I.BUCKET]);
+});
+
+// Every loc of the cache named "Sand pit" or "Sandpit", but Sailing's charting landmark.
+test("every sand pit fills the clicked sack without the quest", (t) => {
+  const { ObjectDefinition, Location } = h.core;
+  for (const [id, fills] of [[14890, true], [10814, true], [22726, true], [36563, true], [37391, true], [37392, true], [50733, true], [59343, false]]) {
+    const f = actor(t, { items: [I.EMPTY_SACK, I.EMPTY_SACK] });
+    const location = new Location(2816, 3341, 0);
+    const object = { getId: () => id, getType: () => 10, getLocation: () => location, getDefinition: () => ObjectDefinition.forId(id) };
+    assert.match(ObjectDefinition.forId(id).getName(), /^Sand ?pit$/);
+    h.PM.emitItemOnObject({ player: f.player, object, objectId: id, itemId: I.EMPTY_SACK, item: f.player.getInventory().getItems()[1], itemSlot: 1,
+      location: { x: 2816, y: 3341, z: 0 }, handled: false });
+    assert.deepEqual(carried(f), [I.EMPTY_SACK, fills ? I.SANDBAG : I.EMPTY_SACK], `${id} ${ObjectDefinition.forId(id).getName()}`);
+  }
+});
+
+test("a sack used on Entrana's sand pit with a click, before the quest", async (t) => {
+  const f = actor(t, { items: [I.EMPTY_SACK], at: [2816, 3342, 0] });
+  await h.dispatch(f, { type: "item_on_object", objectId: h.core.ObjectIdentifiers.SAND_PIT_2, x: 2816, y: 3341, itemId: I.EMPTY_SACK, slot: 0, widgetId: 149 << 16 });
+  h.ticks(f, 3);
+  assert.deepEqual(carried(f), [I.SANDBAG]);
+});

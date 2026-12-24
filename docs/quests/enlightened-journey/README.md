@@ -59,8 +59,11 @@ owed ("Sandbags.|Silk.|Bowl.|Never mind." at 757 and 765, "Sandbags.|Bowl.|Never
 - A tinderbox on a balloon: "You light the origami balloon.", zep_set_off_balloon 5142, the colour's set-off spotanim
   (886 for blue) and zep_balloon_float 3245, five cycles late, and 20 Firemaking XP; three ticks later its on-fire
   projectile from two tiles south to eight (2583-2586).
-- An empty sack on the sand pit: one sandbag a use, "You fill the bag with sand." (spam), zep_fill_sandbag 5155 and
-  sand_bucket 2584 (799-825).
+- An empty sack on any sand pit (the cache's "Sand pit" and "Sandpit" locs, Sailing's charting landmark apart): one sandbag
+  a use, "You fill the bag with sand." (spam), zep_fill_sandbag 5155 and
+  sand_bucket 2584 (799-825). Neither this nor a bucket of sand on an empty sack needs the quest, and a bucket on a
+  sandbag takes the sand back (Wiki: Sandbag). Ours: the emptied bucket or sack is kept and nothing is said. Filling a
+  sack from a sand pile ("Sand") is not built.
 - The capture bought its 12 willow branches and destroyed the sapling; planting and cutting follow the Wiki. Auguste's
   sapling goes in any tree patch and the Farming plugin grows it as a willow tree (Wiki: Auguste's sapling): the
   willow's level, payment, growth and XP, its pot left over, the transcript's "You have now planted Auguste's sapling.
@@ -149,6 +152,8 @@ just refused included (765).
   refused for lack of coins and "already have one".
 - The bomber jacket and cap replacements and the cap-and-goggles combination (Auguste page; Wiki: Bomber cap).
 - Crashes past Entrana (the sea and the woods sites are calibrated tiles).
+- Filling a sack at a sand pit without the quest, and moving sand between a bucket and a sack: the Wiki alone (Sand pit's
+  recipe names no quest, Sandbag has the bucket); no public recording read shows either.
 
 ## Recorded differences
 

@@ -35,6 +35,7 @@ module.exports = function registerEnlightenedJourneyQuest(api) {
     Graphic,
     ItemIdentifiers,
     NpcIdentifiers,
+    ObjectDefinition,
     ObjectIdentifiers,
     Location,
     Skill,
@@ -136,6 +137,8 @@ module.exports = function registerEnlightenedJourneyQuest(api) {
   const LOGS = ItemIdentifiers.LOGS;
   const COINS = ItemIdentifiers.COINS;
   const EMPTY_SACK = ItemIdentifiers.EMPTY_SACK;
+  const BUCKET = ItemIdentifiers.BUCKET;
+  const BUCKET_OF_SAND = ItemIdentifiers.BUCKET_OF_SAND;
   const BOMBER_JACKET = ItemIdentifiers.BOMBER_JACKET;
   const BOMBER_CAP = ItemIdentifiers.BOMBER_CAP;
   const CAP_AND_GOGGLES = ItemIdentifiers.CAP_AND_GOGGLES;
@@ -157,13 +160,6 @@ module.exports = function registerEnlightenedJourneyQuest(api) {
   const BASKET_FRAME_OBJECT_IDS = new Set([
     ObjectIdentifiers.BASKET_7, // 19132 metal frame child
     19133, // zep_multi_basket_entrana (no generated identifier)
-  ]);
-  const SAND_PIT_OBJECT_IDS = new Set([
-    ObjectIdentifiers.SAND_PIT, // 36563 Yanille
-    ObjectIdentifiers.SAND_PIT_2, // 14890 Entrana
-    ObjectIdentifiers.SAND_PIT_3, // 37391
-    ObjectIdentifiers.SAND_PIT_4, // 37392
-    ObjectIdentifiers.SAND_PIT_5, // 50733 Zanaris
   ]);
 
   const FLAGS_ATTRIBUTE = "quest.enlightened_journey.flags";
@@ -1152,12 +1148,35 @@ module.exports = function registerEnlightenedJourneyQuest(api) {
   }
 
   /**
+   * Sand moved between a bucket and a sack, at any point of the quest or none (Wiki: Sandbag, "A bucket of sand can be
+   * used on the sack to make the sandbag even before starting the quest", "Players can use a bucket on the sandbag to
+   * make it into a bucket of sand"). Ours: no source gives a message, and the emptied container is kept.
+   */
+  function moveSand({ player, usedItemId, usedWithItemId, usedItemSlot, usedWithItemSlot }) {
+    const pair = [usedItemId, usedWithItemId];
+    const [into, emptied] = pair.includes(BUCKET_OF_SAND) && pair.includes(EMPTY_SACK) ? [SANDBAG, BUCKET]
+      : pair.includes(BUCKET) && pair.includes(SANDBAG) ? [BUCKET_OF_SAND, EMPTY_SACK] : [];
+    if (into === undefined) return false;
+    const inventory = player.getInventory();
+    const slots = [usedItemSlot, usedWithItemSlot];
+    if (slots.some((slot, i) => inventory.getItems()[slot]?.getId?.() !== pair[i])) return true;
+    const filledAt = pair[0] === (into === SANDBAG ? EMPTY_SACK : BUCKET) ? 0 : 1;
+    inventory.setItem(slots[filledAt], new api.core.Item(into, 1));
+    inventory.setItem(slots[1 - filledAt], new api.core.Item(emptied, 1)).refreshItems();
+    return true;
+  }
+
+  /**
    * Papyrus on wool makes the structure; an unlit candle finishes the balloon (35 Crafting XP); a dye colours it (10 Crafting XP); a tinderbox lets a balloon go (20 Firemaking XP).
    */
   function handleItemOnItem(event) {
     const { player, usedItemId, usedWithItemId } = event;
     const pair = [usedItemId, usedWithItemId];
     const has = (id) => pair.includes(id);
+    if (moveSand(event)) {
+      event.handled = true;
+      return;
+    }
     if (has(PAPYRUS) && has(BALL_OF_WOOL)) {
       if (!started(player)) return;
       event.handled = true;
@@ -1245,23 +1264,23 @@ module.exports = function registerEnlightenedJourneyQuest(api) {
     return true;
   }
 
-  /** Empty sacks into sandbags, one a click; willow branches onto the basket frame. */
+  /** Empty sacks into sandbags at any sand pit, one a click, with or without the quest (Wiki: Sandbag). */
+  function fillSandbagAtPit({ player, objectId, itemSlot }) {
+    // A Sailing charting landmark shares the name (SandPits.plugin.js).
+    if (ObjectDefinition.forPlayer(objectId, player)?.getInteractions()?.includes("Chart")) return false;
+    const inventory = player.getInventory();
+    if (inventory.getItems()[itemSlot]?.getId?.() !== EMPTY_SACK) return false;
+    inventory.setItem(itemSlot, new api.core.Item(SANDBAG, 1)).refreshItems();
+    // Capture ticks 799-825: a spam line, zep_fill_sandbag and sand_bucket per sack.
+    player.getPacketSender().sendTypedMessage(ChatType.SPAM, "You fill the bag with sand.");
+    player.performAnimation(new Animation(ANIM_FILL_SANDBAG));
+    player.getPacketSender().sendSoundEffect(SOUND_SAND, 1, 0, 0);
+    return true;
+  }
+
+  /** Willow branches onto the basket frame. */
   function handleItemOnObject(event) {
     const { player, itemId, objectId } = event;
-    if (itemId === EMPTY_SACK && SAND_PIT_OBJECT_IDS.has(objectId)) {
-      if (!started(player)) return;
-      event.handled = true;
-      const slot = event.itemSlot;
-      const inventory = player.getInventory();
-      const at = Number.isInteger(slot) && inventory.getItems()[slot]?.getId?.() === EMPTY_SACK ? slot : inventory.getSlotForItemId(EMPTY_SACK);
-      if (at < 0) return;
-      inventory.setItem(at, new api.core.Item(SANDBAG, 1)).refreshItems();
-      // Capture ticks 799-825: a spam line, zep_fill_sandbag and sand_bucket per sack.
-      player.getPacketSender().sendTypedMessage(ChatType.SPAM, "You fill the bag with sand.");
-      player.performAnimation(new Animation(ANIM_FILL_SANDBAG));
-      player.getPacketSender().sendSoundEffect(SOUND_SAND, 1, 0, 0);
-      return;
-    }
     if (itemId !== WILLOW_BRANCH || !BASKET_FRAME_OBJECT_IDS.has(objectId)) return;
     // Wiki: the 12 branches may be bought ("buy from the Grand Exchange, or plant a willow
     // sapling") - the capture bought them (tick 1190); what the basket needs is everything handed to Auguste.
@@ -1552,6 +1571,8 @@ module.exports = function registerEnlightenedJourneyQuest(api) {
   api.onCustomEvent("npc-dialogue:line", handleLine);
   api.onCustomEvent("quest:stage-changed", stageChanged);
   api.onItemOnItem(handleItemOnItem);
+  api.onItemOnObject("Empty sack", "Sand pit", fillSandbagAtPit, { noted: false });
+  api.onItemOnObject("Empty sack", "Sandpit", fillSandbagAtPit, { noted: false });
   api.onItemOnObject(handleItemOnObject, { noted: false });
   api.onItemOnNpc(handleItemOnNpc, { noted: false });
   api.onItemAction("Sandbag", { Empty: emptySandbag });

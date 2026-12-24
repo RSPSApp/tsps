@@ -10150,62 +10150,487 @@
             "schemaVersion": 2,
             "targetMode": "normal",
             "searchHints": [
-              "text:Gertrude's Cat"
+              "text:Gertrude's Cat",
+              "varp:180",
+              "npc:3497",
+              "npc:3500",
+              "npc:3501",
+              "npc:3503"
             ],
-            "verifiedCommit": "a5bd2dd13ae1fcee350189ee6eacea90b0199e17",
+            "verifiedCommit": "6fedb26fccd5099e5d84c0af86d6473910777eb9",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "wikiConflicts": [],
             "captureRequest": {
               "needed": true,
               "targetMode": "normal",
               "steps": [
-                "Record a qualifying normal-world RSProx capture exercising Gertrude's Cat core flows, refusal/failure states, and logout/recovery edge cases."
+                "Talk to Wilough while Shilop is out of his sight, and to either boy without 100 coins; threaten and refuse them; talk to both after paying and after the milk.",
+                "Talk to Gertrude at every step, decline the quest, and buy a kitten with the right-click option with 100 coins, and with the Ring of Charos(a).",
+                "Pick up and stroke Fluffs before the quest is done, before and after the milk and the sardine; close the sardine's box by walking away; drop her kitten.",
+                "Open the quest journal at every step and after completion; complete the quest with a full inventory and with another pet out; log out in the return scene."
               ]
             },
             "aspects": [
               {
                 "id": "register-quest-state-and-requirements",
                 "name": "Register quest state and requirements",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:f580d17cd2a646819c3e4574a06fbf7f",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-11-26",
+                    "worldActivity": "normal world 325",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Varp 180: 1 with \"You've started a new quest\" as \"Well, I suppose I could.\" is continued (t2895), 2 at the boys' last line (t3023), 3 and 4 a tick after the milk and the sardine (t3144, t3151), 5 with the kitten handed back (t3248), 6 as \"Gertrude gives you a kitten.\" is continued (t3347)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/f580d17cd2a646819c3e4574a06fbf7f/?from=2866&to=3347"
+                  },
+                  {
+                    "id": "rsprox.com:4dfe341f46a8418e9538f71cb8ec6564",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-08",
+                    "worldActivity": "normal world 317",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same with the varp named (t9025, t9301, t9309, t9350, t9451); 2 with the coins box, paying Shilop alone (t9154)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/4dfe341f46a8418e9538f71cb8ec6564/?from=8977&to=9451"
+                  },
+                  {
+                    "id": "rsprox.com:d1e95306cf6a48ca9716ec84bde90087",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-09",
+                    "worldActivity": "normal world 489",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same (t348, t463, t591, t597, t675, t779)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/d1e95306cf6a48ca9716ec84bde90087/?from=316&to=779"
+                  },
+                  {
+                    "id": "rsprox.com:b3ad9e0e3b004712aa75126a9c0300e8",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-09",
+                    "worldActivity": "normal world 531",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same (t1285, t1414, t1519, t1527, t1591, t1685)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/b3ad9e0e3b004712aa75126a9c0300e8/?from=1252&to=1685"
+                  },
+                  {
+                    "id": "rsprox.com:734ba552922f49e581c0b293a7f2b3f1",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-10",
+                    "worldActivity": "normal world 624",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same (t409, t617, t746, t755, t858, t1005)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/734ba552922f49e581c0b293a7f2b3f1/?from=367&to=1005"
+                  },
+                  {
+                    "id": "rsprox.com:7f956b11db934176b73f133eb84d4960",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-08",
+                    "worldActivity": "normal world 346",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same (t9046, t9239, t9357, t9365, t9408, t9544)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/7f956b11db934176b73f133eb84d4960/?from=9005&to=9544"
+                  },
+                  {
+                    "id": "rsprox.com:bc9ac9144ffa421585e144ea3511429f",
+                    "visibility": "public",
+                    "revision": 241,
+                    "captureDate": "2026-10-21",
+                    "worldActivity": "normal world 465",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "1 (t884) and 2 (t987); the recording ends in the talk with Shilop."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/bc9ac9144ffa421585e144ea3511429f/?from=855&to=987"
+                  }
+                ],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ]
+                  "Live also moves its recent-quests varps (6230 to 6234) at each step; main sends none of them for any quest.",
+                  "A declined start and a relog between steps: no public recording found."
+                ],
+                "notes": "Main moves the quest on at the recorded lines.",
+                "audit": {
+                  "ref": "docs/quests/gertrudes-cat/README.md",
+                  "date": "2026-12-23"
+                }
               },
               {
                 "id": "implement-dialogue-branches",
                 "name": "Implement dialogue branches",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:f580d17cd2a646819c3e4574a06fbf7f",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-11-26",
+                    "worldActivity": "normal world 325",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Gertrude's start and hand-in with their chat heads; Shilop with Wilough beside him: Wilough chips in and the coins go with the last line (t2958-3023)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/f580d17cd2a646819c3e4574a06fbf7f/?from=2866&to=3345"
+                  },
+                  {
+                    "id": "rsprox.com:b3ad9e0e3b004712aa75126a9c0300e8",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-09",
+                    "worldActivity": "normal world 531",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same, Shilop with Wilough (t1335-1414)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/b3ad9e0e3b004712aa75126a9c0300e8/?from=1252&to=1682"
+                  },
+                  {
+                    "id": "rsprox.com:734ba552922f49e581c0b293a7f2b3f1",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-10",
+                    "worldActivity": "normal world 624",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same, Wilough with Shilop (t480-617)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/734ba552922f49e581c0b293a7f2b3f1/?from=367&to=1001"
+                  },
+                  {
+                    "id": "rsprox.com:7f956b11db934176b73f133eb84d4960",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-08",
+                    "worldActivity": "normal world 346",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same, Wilough with Shilop (t9129-9239)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/7f956b11db934176b73f133eb84d4960/?from=9005&to=9539"
+                  },
+                  {
+                    "id": "rsprox.com:4dfe341f46a8418e9538f71cb8ec6564",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-08",
+                    "worldActivity": "normal world 317",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same start and hand-in; Shilop alone says every line and the coins go with the box (t9088-9183)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/4dfe341f46a8418e9538f71cb8ec6564/?from=8977&to=9448"
+                  },
+                  {
+                    "id": "rsprox.com:d1e95306cf6a48ca9716ec84bde90087",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-09",
+                    "worldActivity": "normal world 489",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same, Shilop alone (t407-481)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/d1e95306cf6a48ca9716ec84bde90087/?from=316&to=776"
+                  },
+                  {
+                    "id": "rsprox.com:bc9ac9144ffa421585e144ea3511429f",
+                    "visibility": "public",
+                    "revision": 241,
+                    "captureDate": "2026-10-21",
+                    "worldActivity": "normal world 465",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The start; Shilop alone (t944-999)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/bc9ac9144ffa421585e144ea3511429f/?from=855&to=999"
+                  },
+                  {
+                    "id": "rsprox.com:80cba5f127af4c4386b941ff3c5959b6",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-15",
+                    "worldActivity": "normal world 515",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Buying another kitten: \"Is there anything I can do for you?\", the menus, every chat head, the coins, the kitten and the box past \"Thanks.\", one \"Miaow!\"."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/80cba5f127af4c4386b941ff3c5959b6/?from=190&to=221"
+                  },
+                  {
+                    "id": "rsprox.com:e0026b105b1d48278e5baae56c8e26da",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-16",
+                    "worldActivity": "normal world 425",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/e0026b105b1d48278e5baae56c8e26da/?from=3933&to=3969"
+                  },
+                  {
+                    "id": "rsprox.com:6cbc34148cb44d7a987e99ce44e5965a",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-20",
+                    "worldActivity": "normal world 309",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/6cbc34148cb44d7a987e99ce44e5965a/?from=3009&to=3044"
+                  },
+                  {
+                    "id": "3219",
+                    "visibility": "public",
+                    "revision": 232,
+                    "captureDate": "2025-08-31",
+                    "worldActivity": "-",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "After the quest, with Ratcatchers complete: Gertrude refusing another kitten (t11516-11697), the player short of coins in the talk (t12430-12439) and on the right-click Kitten option (t12513), and a whole sale with one \"Miaow!\" (t12558-12576)."
+                    ],
+                    "excerptRef": "docs/quests/gertrudes-cat/README.md"
+                  },
+                  {
+                    "id": "3222",
+                    "visibility": "public",
+                    "revision": 232,
+                    "captureDate": "2025-09-02",
+                    "worldActivity": "-",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "After the quest: Fluffs' catspeak talk about a cat in the bank, with its chat animations (t12487-12499)."
+                    ],
+                    "excerptRef": "docs/quests/gertrudes-cat/README.md"
+                  }
+                ],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ]
+                  "That line of sight between the boys decides it is inferred: the clicked boy sees his brother in the four talks together and not in the three alone. \"The brother sees the player\" fits all seven as well. Wilough alone gets Shilop's lines: inferred.",
+                  "Wilough alone, no coins for the boys, the threats and refusals, Gertrude at stages 1 to 4, the boys after they are paid, a completed right-click sale, and the colour choice with the Ring of Charos(a): no public recording found.",
+                  "Live has busy (varbit 12393) on through the talks with the boys and the kitten sale (4dfe341f t9090-9183, e0026b10 t3934-3969); main sends it for neither."
+                ],
+                "notes": "Whichever boy is clicked, the two talk together when he sees his brother and he talks alone otherwise, with the coins on the recorded line; the two recorded lines have their chat animations 588 and 590 (seven recordings; #9806). Buying another kitten has the recorded question, chat animations and one \"Miaow!\" (80cba5f1 t190-221, e0026b10 t3933-3969, 6cbc3414 t3009-3044; with Ratcatchers complete, 3219; #9859).",
+                "audit": {
+                  "ref": "docs/quests/gertrudes-cat/README.md",
+                  "date": "2026-12-23"
+                }
               },
               {
                 "id": "implement-objectives-and-world-interactions",
                 "name": "Implement objectives and world interactions",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:d1e95306cf6a48ca9716ec84bde90087",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-09",
+                    "worldActivity": "normal world 489",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Doogle leaves on the sardine: the box, and the items as it is continued (t379-386); the broken fence (t562-564); milk and sardine (t589-597); the crates (t611-652); the return scene (t674-686)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/d1e95306cf6a48ca9716ec84bde90087/?from=375&to=686"
+                  },
+                  {
+                    "id": "rsprox.com:b3ad9e0e3b004712aa75126a9c0300e8",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-09",
+                    "worldActivity": "normal world 531",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same (t1310-1317, t1490-1494, t1517-1527, t1542-1566, t1590-1602)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/b3ad9e0e3b004712aa75126a9c0300e8/?from=1307&to=1602"
+                  },
+                  {
+                    "id": "rsprox.com:f580d17cd2a646819c3e4574a06fbf7f",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-11-26",
+                    "worldActivity": "normal world 325",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The fence, the hand-overs, four crates, the return scene and Fluffs back 10 ticks after she goes (t3246-3269)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/f580d17cd2a646819c3e4574a06fbf7f/?from=3100&to=3269"
+                  },
+                  {
+                    "id": "rsprox.com:4dfe341f46a8418e9538f71cb8ec6564",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-08",
+                    "worldActivity": "normal world 317",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same with one crate; Fluffs reaches 3311,3509 and stands there (t9349-9371)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/4dfe341f46a8418e9538f71cb8ec6564/?from=9266&to=9371"
+                  },
+                  {
+                    "id": "rsprox.com:734ba552922f49e581c0b293a7f2b3f1",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-10",
+                    "worldActivity": "normal world 624",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same with three crates (t856-879)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/734ba552922f49e581c0b293a7f2b3f1/?from=705&to=879"
+                  },
+                  {
+                    "id": "rsprox.com:7f956b11db934176b73f133eb84d4960",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-08",
+                    "worldActivity": "normal world 346",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same with one crate (t9405-9429)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/7f956b11db934176b73f133eb84d4960/?from=9319&to=9429"
+                  },
+                  {
+                    "id": "3222",
+                    "visibility": "public",
+                    "revision": 232,
+                    "captureDate": "2025-09-02",
+                    "worldActivity": "-",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "After the quest: Fluffs' Pick-up (t12285) and Stroke (t12362); the broken fence, north (t10828-10833) and south (t11368-11370)."
+                    ],
+                    "excerptRef": "docs/quests/gertrudes-cat/README.md"
+                  }
+                ],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ]
+                  "A sardine's box closed any other way than by its continue changes nothing on main: inferred.",
+                  "On main the broken fence's north crossing lands on 3308,3493; live lands on 3308,3494 in all six rsprox.com runs and in 3222. Main's map blocks the fence tile live starts from.",
+                  "Fluffs' Pick-up and Stroke before the quest is done, the lost kitten dropped, the empty barrels and each kitten crate's odds: no public recording found.",
+                  "Live turns busy on a tick after the kitten is handed back; main with it."
+                ],
+                "notes": "The sardine's message box, and the items as it is continued (d1e95306 t379-386, b3ad9e0e t1310-1317; #9808). Fluffs and the kitten each walk for the ladder around one another, and she is back on her spawn tile after 10 ticks (six recordings, four with her return; #9807). Pick-up and Stroke after the quest are as in 3222.",
+                "audit": {
+                  "ref": "docs/quests/gertrudes-cat/README.md",
+                  "date": "2026-12-23"
+                }
               },
               {
                 "id": "implement-journal-rewards-and-completion",
                 "name": "Implement journal, rewards and completion",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:f580d17cd2a646819c3e4574a06fbf7f",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-11-26",
+                    "worldActivity": "normal world 325",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The kitten follows with \"Miaow!\" and a tick later \"Meeooow!\" (t3347-3348), \"... and some food!\" 5 ticks after it (t3352), the scroll 4 later: the kitten model at zoom 400 placed at 79,126, five reward lines, jingle 152 (t3356)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/f580d17cd2a646819c3e4574a06fbf7f/?from=3345&to=3363"
+                  },
+                  {
+                    "id": "rsprox.com:4dfe341f46a8418e9538f71cb8ec6564",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-08",
+                    "worldActivity": "normal world 317",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same (t9451, t9456, t9460)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/4dfe341f46a8418e9538f71cb8ec6564/?from=9448&to=9465"
+                  },
+                  {
+                    "id": "rsprox.com:d1e95306cf6a48ca9716ec84bde90087",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-09",
+                    "worldActivity": "normal world 489",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same (t779, t784, t788)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/d1e95306cf6a48ca9716ec84bde90087/?from=776&to=789"
+                  },
+                  {
+                    "id": "rsprox.com:b3ad9e0e3b004712aa75126a9c0300e8",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-09",
+                    "worldActivity": "normal world 531",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same (t1685, t1690, t1694)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/b3ad9e0e3b004712aa75126a9c0300e8/?from=1682&to=1695"
+                  },
+                  {
+                    "id": "rsprox.com:734ba552922f49e581c0b293a7f2b3f1",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-10",
+                    "worldActivity": "normal world 624",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same (t1005, t1010, t1014)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/734ba552922f49e581c0b293a7f2b3f1/?from=1001&to=1018"
+                  },
+                  {
+                    "id": "rsprox.com:7f956b11db934176b73f133eb84d4960",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-08",
+                    "worldActivity": "normal world 346",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same (t9544, t9549, t9553)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/7f956b11db934176b73f133eb84d4960/?from=9539&to=9557"
+                  }
+                ],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ]
+                  "Live fills the run energy (not seen in 734ba552), silences the music (song 147), runs script 5931 with struct 4499 and opens the quest rating prompt with the scroll or after it; main does none of these.",
+                  "Live raises the quest points (varp 101) with the scroll; main nine ticks earlier, with the kitten.",
+                  "The journal: no public rsprox.com recording opens it.",
+                  "A full inventory at the reward: no public recording found."
+                ],
+                "notes": "The scroll shows the kitten at zoom 400 placed at 79,126 and plays jingle 152 (#9809; six recordings).",
+                "audit": {
+                  "ref": "docs/quests/gertrudes-cat/README.md",
+                  "date": "2026-12-23"
+                }
               }
             ]
           }

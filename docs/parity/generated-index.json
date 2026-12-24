@@ -870,7 +870,7 @@
       }
     },
     "Quests/Gertrude's Cat": {
-      "checkedDate": "2026-12-20",
+      "checkedDate": "2026-12-23",
       "wiki": {
         "url": "https://oldschool.runescape.wiki/w/Gertrude%27s_Cat",
         "revid": 15374007,
@@ -878,12 +878,12 @@
         "latestChangeDate": "2016-01-14"
       },
       "publicArchive": {
-        "query": "text:Gertrude's Cat",
-        "totalHits": 1,
-        "qualifyingHits": 1,
-        "newestQualifyingId": "3222",
-        "newestQualifyingDate": "2025-09-02",
-        "newestQualifyingRevision": 232,
+        "query": "text:Gertrude's Cat OR varp:180 OR npc:3497 OR npc:3500 OR npc:3501 OR npc:3503",
+        "totalHits": 151,
+        "qualifyingHits": 79,
+        "newestQualifyingId": "4263",
+        "newestQualifyingDate": "2026-06-30",
+        "newestQualifyingRevision": 239,
         "newestQualifyingWorldActivity": "-"
       }
     },

@@ -1,0 +1,5 @@
+{
+  "item": "Quests/Spirits of the Elid",
+  "note": "2026-12-23, branch fix/spirits-of-the-elid-rsprox-parity: the completion scroll shows the statuette and live's reward lines with jingle 152, and the statuette, the soles and the ballad are taken (rsprox.com 3bcd4d93, 090b2699, 3b14d17c and 79a10e32, revision 243; Wiki for a banked statuette). Verified by server/tests/spirits-elid-capture.test.cjs. Task statuses unchanged.",
+  "implementedIn": ["server/tests/spirits-elid-capture.test.cjs"]
+}

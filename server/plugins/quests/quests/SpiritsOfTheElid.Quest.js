@@ -1397,6 +1397,19 @@ module.exports = function registerSpiritsOfTheElidQuest(api) {
   // Crevice, dungeon exit and the statuette
   // ==========================================================================
 
+  /** What is left of the quest goes with it: the statuette, the soles and the ballad (3bcd4d93 t1816), banked statuettes too (Wiki). */
+  function takeQuestItems(player) {
+    const inventory = player.getInventory();
+    for (const id of [STATUETTE_ITEM_ID, SOLE_ITEM_ID, BALLAD_ITEM_ID]) {
+      const amount = inventory.getAmount(id);
+      if (amount > 0) inventory.deleteNumber(id, amount);
+    }
+    for (const bank of player.getBanks?.() ?? []) {
+      const amount = bank?.getAmount(STATUETTE_ITEM_ID) ?? 0;
+      if (amount > 0) bank.deleteNumber(STATUETTE_ITEM_ID, amount);
+    }
+  }
+
   const CREVICE_FLOOR_TILE = new Location(3374, 9305, 0);
   const CREVICE_WARNING = 17; // cws_warning_17, "Elid Genie Cave" (570)
 
@@ -1633,14 +1646,15 @@ module.exports = function registerSpiritsOfTheElidQuest(api) {
       { skillId: Skill.THIEVING.getIndex(), amount: 1000, label: "Thieving" },
       { skillId: Skill.MAGIC.getIndex(), amount: 1000, label: "Magic" },
     ],
-    scrollItemId: ROBE_TOP_ITEM_ID,
-    rewardItemLabel: "Robe of Elidinis",
-    otherRewards: [
-      "Access to the Elidinis Statuette in Nardah",
-      "Access to Nardah's fountain",
-    ],
+    // The scroll and its jingle as rsprox 3bcd4d93 t1816 sends them.
+    rewardText: ["2 Quest Points", "8,000 Prayer XP", "1,000 Thieving XP", "1,000 Magic XP", "Access to Nardah's Shrine"],
+    scrollItemId: STATUETTE_ITEM_ID,
+    scrollItemZoom: 400,
+    scrollItemPosition: [78, 128],
+    completionJingleId: 152,
     buildJournal,
     onReward(player) {
+      takeQuestItems(player);
       const skills = player.getSkillManager();
       skills.addExperiences(Skill.PRAYER, 8000);
       skills.addExperiences(Skill.THIEVING, 1000);

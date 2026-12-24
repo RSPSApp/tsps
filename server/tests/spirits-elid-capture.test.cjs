@@ -1043,3 +1043,31 @@ test("the cavern darkens by the light carried (278: 3bcd4d93 t1659-1771; rsprox.
     assert.deepEqual([varbit(f, 278), varbit(f, 6719) || 0], [0, 0]);
   }
 });
+
+// --- The end ---
+
+test("the statuette on its plinth completes the quest: the scroll, its jingle and what is taken (3bcd4d93 t1816, 090b2699 t3997, 3b14d17c t9014, 79a10e32 t4491)", async (t) => {
+  const f = actor(t, { stage: 55, at: [3425, 2930, 0], items: [STATUETTE, SOLE, BALLAD, ANCESTRAL_KEY], attributes: { [BITS]: ALL_BITS } });
+  f.player.getBank(0).adds(STATUETTE, 1);
+  const before = Object.fromEntries(["PRAYER", "THIEVING", "MAGIC"].map((skill) => [skill, xp(f, skill)]));
+  const jingles = [], positions = [], sender = f.player.getPacketSender();
+  for (const [name, list] of [["sendJingle", jingles], ["sendInterfacePosition", positions]]) {
+    const send = sender[name].bind(sender);
+    sender[name] = (...args) => { list.push(args); return send(...args); };
+  }
+  await f.connection.dispatch([{ type: "inventory_use_on", slot: 0, itemId: STATUETTE, target: { kind: "loc", id: 10389, x: 3426, y: 2930 } }]);
+  for (let i = 0; i < 6 && h.stage(f) !== 60; i++) h.tick(f);
+  h.ticks(f, 2);
+  assert.equal(h.stage(f), 60);
+  const SCROLL = 153;
+  const line = (child) => f.calls.filter((call) => call.name === "sendString" && call.args[1] === ((SCROLL << 16) | child)).at(-1)?.args[0];
+  assert.equal(line(4), "You have completed Spirits of the Elid!");
+  assert.deepEqual([9, 10, 11, 12, 13, 14, 15].map(line), ["2 Quest Points", "8,000 Prayer XP", "1,000 Thieving XP", "1,000 Magic XP", "Access to Nardah's Shrine", "", ""]);
+  const model = f.calls.find((call) => call.name === "sendItemOnInterfaces" && call.args[0] === ((SCROLL << 16) | 5));
+  assert.deepEqual(model.args.slice(1), [STATUETTE, 400]);
+  assert.deepEqual(positions, [[(SCROLL << 16) | 5, 78, 128]]);
+  assert.equal(jingles[0][0], 152);
+  assert.deepEqual([STATUETTE, SOLE, BALLAD, ANCESTRAL_KEY].map((id) => has(f, id)), [0, 0, 0, 1]);
+  assert.equal(f.player.getBank(0).getAmount(STATUETTE), 0);
+  assert.deepEqual(Object.keys(before).map((skill) => xp(f, skill) - before[skill]), [8000, 1000, 1000]);
+});

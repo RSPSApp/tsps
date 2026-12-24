@@ -27,6 +27,14 @@ They are named by their first eight characters below.
 
 Newest first.
 
+- **fixed (live capture, 2026-12-23)** The completion. The scroll shows the statuette (zoom 400, at 78,128) and live's lines
+  ("2 Quest Points", the three experience lines, "Access to Nardah's Shrine") with jingle 152; it showed the robe and three
+  lines of our own, with the default jingle. The statuette, the soles and the ballad leave the bag (3bcd4d93 tick 1816, 090b2699
+  3997, 3b14d17c 9014, 79a10e32 4491), and a banked statuette goes too (Wiki, Statuette).
+  - What every quest's ending shares (the silence track, the run energy, the recent quests, the rating box) is in
+    [Quest completion](../../quest-completion.md). Those ticks also have script 4871 `[0]` and `busy` while the scroll is open
+    (3bcd4d93 1817-1821), and varp 456 to -50 and back and script 5931 `[4499, 0]` for a player with neither disease nor bleeding:
+    not sent here.
 - **fixed (live capture, 2026-12-23)** The crevice is climbed on a carried rope, by its Climb-down or by using the rope on it:
   "You climb down the rope." in a box, and the player lands at 3374,9305 without the rope as they continue it, on that tick or
   the next (3bcd4d93 ticks 1654-1659, 090b2699 3826-3830, 3b14d17c 8855-8861, 79a10e32 4321-4326; five more in rsprox.net

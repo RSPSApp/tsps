@@ -1233,7 +1233,9 @@ function rollTable(table, player, npc, context = killContext(player, npc), sourc
     (rate, stage) => entryMultiplier(table, { ...stage, ...rate }, chance) * stageRowsMultiplier(stage, chance),
     (row) => rulesMultiplier(row, chance));
   const drops = [];
-  const entries = Array.isArray(table.entries) ? table.entries : [];
+  // A pre-roll its quest refuses is not made at all, so it takes no main roll with it (the Suqah's special tiara).
+  const entries = (Array.isArray(table.entries) ? table.entries : [])
+    .filter((entry) => !(entry.pre_roll && questVerdicts.get(entry.item_id) === false));
   for (const entry of entries) {
     if (entry.always) {
       drops.push(...resolveEntry(entry, player, context));
@@ -1356,13 +1358,31 @@ function tableForNpc(npcId, player = null, npc = null) {
   return tables[0];
 }
 
+/**
+ * A shared table's rows as this player's kill of this NPC meets them: the talisman of the place (both when the place
+ * is not known), which also has the gem table's mega-rare slot until Legends' Quest is done.
+ */
+function describedRows(name, entries, player, npc) {
+  if (!entries.some((entry) => entry.locationTalisman)) return entries;
+  const { ItemIdentifiers } = pluginApi.core;
+  const locked = name === GEM_TABLE && player && !legendsQuestComplete(player)
+    ? entries.filter((entry) => entry.ref === MEGA_RARE_TABLE) : [];
+  const place = npc ?? player;
+  const talismans = place?.getLocation?.() ? [[locationTalisman(place)]]
+    : [[ItemIdentifiers.NATURE_TALISMAN, "Above ground only."], [ItemIdentifiers.CHAOS_TALISMAN, "Underground only."]];
+  return entries.filter((entry) => !locked.includes(entry)).flatMap((entry) => (entry.locationTalisman
+    ? talismans.map(([itemId, note]) => ({ itemId, quantity: [1, 1], outOf: entry.outOf,
+      weight: locked.reduce((sum, row) => sum + row.weight, entry.weight), ...(note ? { notes: [note] } : {}) }))
+    : [entry]));
+}
+
 /** Read-only effective sources. Never run kill selectors, RNG, reward commits or drop hooks. */
 function describeDrops(event) {
   ensureDropsLoaded?.();
   const table = tableForNpc(event.npcId, event.player, event.npc);
   event.source = structuredClone({
     table: table ? withoutOtherLocations(table, event.npc) : null,
-    shared: Object.fromEntries(sharedTables),
+    shared: Object.fromEntries([...sharedTables].map(([name, entries]) => [name, describedRows(name, entries, event.player, event.npc)])),
     combatLevel: npcCombatLevel(event.npc),
     categories: Object.fromEntries([...sharedCategories].map(([name, split]) => [name, {
       categories: SeedCategories.distribution(split.categories, split.multiplier, npcCombatLevel(event.npc))

@@ -145,3 +145,15 @@ for (const opal of [UNCUT_OPAL, OPAL]) test(`the opal ${opal} goes as the answer
   assert.equal(count(f, opal), 0);
   assert.equal(f.player.getAttribute("dig-site:learnt-purple"), 3);
 });
+
+test("the first exam's trowel lands before its certificate as the result shows (f363cd11 t1691)", async (t) => {
+  const f = actor(t, { stage: 2, attributes: { [STUDENT("teddy")]: 2, [STUDENT("special-cup")]: 2, [STUDENT("animal-skull")]: 2 } });
+  await h.talk(f, beside(f, EXAMINER, EXAM_CENTRE));
+  await until(f, "Let's see how you did...", ["Yes, I certainly am.", "The study of the earth, its contents and history.",
+    "All that have passed the appropriate Earth Sciences exam.", "Gloves and boots to be worn at all times; proper tools must be used."]);
+  assert.equal(h.stage(f), 2);
+  await h.continueLine(f);
+  assert.match(h.shown(f).text, /^You got all/);
+  assert.equal(h.stage(f), 3);
+  assert.deepEqual([0, 1].map((slot) => f.player.getInventory().forSlot(slot).getId()), [676, 691]);
+});

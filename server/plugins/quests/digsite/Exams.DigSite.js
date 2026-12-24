@@ -361,8 +361,9 @@ function handleChosenCondition({ player, npcId, stepId }) {
   }
   const pass = PASSES.get(stepId);
   if (!pass || S.stageOf(player) !== pass.stage || (scores.get(player) ?? 0) !== 3) return;
-  S.give(player, I[pass.certificate]);
+  // The trowel takes the first free slot, the certificate the next (f363cd11 tick 1691).
   if (pass.stage === STAGE.EXAM_1 && !S.owned(player, I.TROWEL)) S.give(player, I.TROWEL);
+  S.give(player, I[pass.certificate]);
   S.setStage(player, pass.stage + 1);
 }
 

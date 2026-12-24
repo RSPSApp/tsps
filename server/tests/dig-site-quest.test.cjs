@@ -431,6 +431,7 @@ test("a lost stone tablet is back on its plinth", (t) => {
   assert.equal(count(f, I.STONE_TABLET), 1);
   assert.equal(shown(), 1);
   f.player.getInventory().deleteNumber(I.STONE_TABLET, 1);
+  f.player.setAttribute("dig-site:tablet-taken", undefined); // not saved: gone in a new session
   PM.emitPlayerLogin({ player: f.player, username: f.player.getUsername() });
   assert.equal(shown(), 0, "the tablet is back");
   take();

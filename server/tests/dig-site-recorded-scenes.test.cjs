@@ -445,3 +445,22 @@ test("pouring the compound on the bricks gives the empty vial back, in the first
   await useOnLoc(f, 1, BRICKS, [3378, 9824]);
   assert.deepEqual([inSlot(f, 0), inSlot(f, 1), h.stage(f)], [VIAL, -1, 7]);
 });
+
+test("the plinth stays bare as Terry takes the tablet, and stays so past the end (f363cd11 t4311, 97746f92 t1222); the next way down has it back, our choice", async (t) => {
+  const f = actor(t, { stage: 8, at: [3373, 9747, 0] });
+  await h.clickObject(f, 17367, [3373, 9746]);
+  assert.deepEqual([count(f, TABLET), bit(f, PLINTH_BARE)], [1, 1]);
+  f.player.moveTo(new h.core.Location(...EXAM_CENTRE));
+  h.tick(f);
+  const terry = beside(f, TERRY, EXAM_CENTRE);
+  await f.connection.dispatch([{ type: "item_on_npc", widgetId: 149 << 16, itemId: TABLET, slot: f.player.getInventory().getSlotForItemId(TABLET), targetIndex: terry.getIndex() }]);
+  for (let i = 0; i < 6 && !h.shown(f); i++) h.tick(f);
+  for (let i = 0; i < 40 && h.stage(f) < 9; i++) await h.continueLine(f);
+  assert.deepEqual([h.stage(f), count(f, TABLET), bit(f, PLINTH_BARE)], [9, 0, 1]);
+  f.player.closeInterruptibleInterfaces();
+  f.player.moveTo(new h.core.Location(3352, 3416, 0));
+  f.player.getInventory().adds(ROPE, 1);
+  h.tick(f);
+  await useOnLoc(f, f.player.getInventory().getSlotForItemId(ROPE), 2350, [3352, 3417]);
+  assert.equal(bit(f, PLINTH_BARE), 0);
+});

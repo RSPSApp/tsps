@@ -156,8 +156,8 @@ function handleChosenCondition({ player, npcId, stepId }) {
 
 function finishQuest(player) {
   if (S.stageOf(player) !== STAGE.TABLET || !S.takeOne(player, items().STONE_TABLET)) return;
-  // The ropes come off the winches, and with the tablet gone from the pack it is back on its plinth
-  // (varp 135 after the quest, RSProx 232/03231).
+  // The ropes come off the winches. The tablet is back on its plinth by a later visit (varp 135 after the
+  // quest, RSProx 232/03231).
   for (const attribute of [S.WEST_ROPE_ATTRIBUTE, S.EAST_ROPE_ATTRIBUTE]) player.setAttribute(attribute, false);
   S.shared.quest.complete(player);
 }
@@ -312,7 +312,7 @@ function climbDown(player, winch) {
   player.getSkillManager().addExperiences(Skill.AGILITY, CLIMB_XP);
   S.laterIfStill(player, 3, () => {
     // A tablet lost since (dropped, or on death) is back on its plinth.
-    S.syncVarbits(player);
+    S.setFlag(player, S.TABLET_TAKEN_ATTRIBUTE, false);
     moveTo(player, winch.landing(S.stageOf(player)));
     player.sendMessage(arrived);
   });
@@ -417,7 +417,7 @@ function takeTablet({ player }) {
   }
   player.getInventory().adds(tablet, 1);
   player.sendMessage("You pick the stone tablet up.");
-  S.syncVarbits(player);
+  S.setFlag(player, S.TABLET_TAKEN_ATTRIBUTE);
   return true;
 }
 

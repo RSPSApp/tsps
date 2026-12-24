@@ -55,6 +55,12 @@ const STATE_VERSION = 2;
 /** The old layout's stages 2-4 passed the three exams; 7 and 8 held Terry's handouts, before any digging. */
 const LEGACY_STAGES = Object.freeze({ 2: STAGE.EXAM_2, 3: STAGE.EXAM_3, 4: STAGE.TALISMAN, 7: STAGE.TALISMAN, 8: STAGE.TALISMAN });
 
+/**
+ * Set as the tablet is taken, so that the plinth stays bare after Terry has it (varp 135 keeps the bit through the
+ * hand-in: rsprox.com f363cd11 tick 4311, 97746f92 tick 1222). When it is back is our choice: on the next way down
+ * either winch or, as this is not saved, in the next session.
+ */
+const TABLET_TAKEN_ATTRIBUTE = "dig-site:tablet-taken";
 /** The stone tablet (the plinth shows bare floor while the player has it). */
 const STONE_TABLET_ID = 699;
 
@@ -67,7 +73,7 @@ const VARBITS = Object.freeze([
   [2545, (player) => player.getAttribute(WEST_ROPE_ATTRIBUTE) === true], // itdigsitewinch1
   [2546, (player) => player.getAttribute(EAST_ROPE_ATTRIBUTE) === true], // itdigsitewinch2
   [2547, (player) => player.getAttribute(BARREL_OPEN_ATTRIBUTE) === true], // itdigsitebarrel
-  [2548, (player) => owned(player, STONE_TABLET_ID)], // itdigsitetablet: a lost tablet is back on the plinth
+  [2548, (player) => player.getAttribute(TABLET_TAKEN_ATTRIBUTE) === true || owned(player, STONE_TABLET_ID)], // itdigsitetablet: a lost tablet is back on the plinth
   [2549, (player) => player.getAttribute(BRICKS_SEARCHED_ATTRIBUTE) === true], // itdigsitehint
   [2550, (player) => player.getAttribute(EXPERT_LETTER_ATTRIBUTE) === true], // itexpertletter
   [2551, (player) => stageOf(player) >= STAGE.STARTED], // itexaminerletter
@@ -196,7 +202,7 @@ module.exports = {
   STAGE, PAGE, NPC, shared,
   STAMPED_ATTRIBUTE, DELIVERED_ATTRIBUTE, VERSION_ATTRIBUTE, PANNING_PERMISSION_ATTRIBUTE,
   OPAL_ASKED_ATTRIBUTE, EXPERT_LETTER_ATTRIBUTE, WEST_ROPE_ATTRIBUTE, EAST_ROPE_ATTRIBUTE,
-  BRICKS_SEARCHED_ATTRIBUTE, BARREL_OPEN_ATTRIBUTE, STUDENT_TEDDY_ATTRIBUTE, LEARNT_ATTRIBUTES,
+  BRICKS_SEARCHED_ATTRIBUTE, TABLET_TAKEN_ATTRIBUTE, BARREL_OPEN_ATTRIBUTE, STUDENT_TEDDY_ATTRIBUTE, LEARNT_ATTRIBUTES,
   STATE_VERSION,
   init, stageOf, setStage, setFlag, syncVarbits, migrate, held, owned, banked, give, takeOne,
   dialogue, playerSays, npcSays, itemBox, later, laterIfStill, isWorking, stays, work, onArrival,

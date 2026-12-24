@@ -400,10 +400,10 @@ module.exports = function registerGrimTalesQuest(api) {
   }
 
   /** Uses one watering-can dose; false when no can carries water. */
-  function useWateringCan(player, itemId) {
+  function useWateringCan(player, itemId, itemSlot) {
     const inventory = player.getInventory();
     if (itemId === GRICOLLERS_CAN_ITEM_ID) {
-      const pour = { player, slot: inventory.getSlotForItemId(itemId), used: false };
+      const pour = { player, slot: itemSlot, used: false };
       api.emitCustomEvent("farming:use-water", pour);
       return pour.used;
     }
@@ -1119,17 +1119,17 @@ module.exports = function registerGrimTalesQuest(api) {
   }
 
   function waterMound(event) {
-    const { player, itemId } = event;
+    const { player, itemId, itemSlot } = event;
     const objectId = shownObjectId(event);
     if (objectId === BEAN_MOUND_OBJECT_ID) {
-      if (quest.getStage(player) !== STAGE_BEAN_PLANTED || !useWateringCan(player, itemId)) return;
+      if (quest.getStage(player) !== STAGE_BEAN_PLANTED || !useWateringCan(player, itemId, itemSlot)) return;
       event.handled = true;
       playVariant(player, SYLAS_NPC_ID, "the-final-battle-watering-the-bean-mound");
       quest.setStage(player, STAGE_BEANSTALK_GROWN);
       return;
     }
     if (objectId !== EARTH_MOUND_OBJECT_ID) return;
-    if (!useWateringCan(player, itemId)) return;
+    if (!useWateringCan(player, itemId, itemSlot)) return;
     event.handled = true;
     playVariant(player, SYLAS_NPC_ID, "the-final-battle-watering-the-mound-before-planting-the-bean");
   }

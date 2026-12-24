@@ -204,10 +204,12 @@ test("the drain pipe leads up the beard only while it hangs", async (t) => {
   }
 });
 
-test("Gricoller's can waters the beans while it has water", async (t) => {
-  const f = actor(t, 8, [2920, 3423, 0], { items: ["GRICOLLERS_CAN"] });
+test("only the selected Gricoller's can waters the beans", async (t) => {
+  const f = actor(t, 8, [2920, 3423, 0], { items: ["GRICOLLERS_CAN", "GRICOLLERS_CAN"] });
   const itemId = id("GRICOLLERS_CAN");
-  const slot = f.player.getInventory().getSlotForItemId(itemId);
+  const slot = 1;
+  const other = f.player.getInventory().forSlot(0);
+  other.setMetaValue("farming:water", 2);
   const water = async () => {
     await h.converse(f, async () => {
       await h.dispatch(f, { type: "item_on_object", itemId, slot, widgetId: 149 << 16, objectId: BEANSTALK.id, x: BEANSTALK.x, y: BEANSTALK.y });
@@ -221,4 +223,5 @@ test("Gricoller's can waters the beans while it has water", async (t) => {
   await water();
   assert.equal(h.stage(f), STAGE.GROWN);
   assert.equal(can.getMetaValue("farming:water"), 4, "one dose");
+  assert.equal(other.getMetaValue("farming:water"), 2, "the first can stays untouched");
 });

@@ -6,11 +6,13 @@ const assert = require("node:assert/strict");
 const path = require("node:path");
 const { before, after, test } = require("node:test");
 require("../dist/Server").Server.installProductionPathResolver();
+require("./helpers/isolated-plugin-runtime.cjs")("pete-kayers-fights");
 const { CachePipeline } = require("../dist/game/cache/CachePipeline");
 const { PluginManager: PM } = require("../dist/plugins/PluginManager");
 const { Player } = require("../dist/game/entity/impl/player/Player");
 const { PlayerSession } = require("../dist/net/PlayerSession");
 const { ClientConnection } = require("../dist/net/NetworkBuilder");
+const { NpcDefinitionLoader } = require("../dist/game/definition/loader/impl/NpcDefinitionLoader");
 const { PlayerSave } = require("../dist/game/entity/impl/player/persistence/PlayerSave");
 
 const Common = require("../plugins/minigames/petekayer/Common.PeteKayer");
@@ -49,6 +51,7 @@ before(async () => {
   core.RegionManager.init();
   core.RegionManager.loadMapFiles(...BESIDE_PETE);
   PM.emitServerStartup({});
+  new NpcDefinitionLoader().load(); // As GameBuilder does: it has his levels, and calls him aggressive.
   realProcessCycle = core.World.getProcessCycle;
   core.World.getProcessCycle = () => cycle;
 });
@@ -624,6 +627,23 @@ test("a blow lands from the side only, a halberd's from two tiles, and none thro
   assert.equal(reaches(tentacle, 1, 0), false, "the wall between them");
 });
 
+test("only Pete's own blows land: none from the engine, which the monster data tells he is aggressive", async (t) => {
+  for (const name of Fight.NAMES) {
+    for (const outfit of Object.values(kindOf(name).outfits)) assert.equal(core.NpcDefinition.forId(D().getNpcId(outfit.form)).isAggressive(), true);
+    const f = actor(t);
+    const session = await fighting(f, name);
+    const { npc } = session.rival;
+    f.p.setLocation(npc.getLocation().transform(0, -1));
+    f.p.setAttribute("dev:mortal", true);
+    f.p.getLocalNpcs().push(npc); // as the player's update does once he is in view
+    for (let i = 0; i < 20; i++) {
+      await tick(f, session);
+      assert.equal(npc.getCombat().getTarget() === null, true, `${name}: he took the player on by himself`);
+      assert.equal(f.p.getHitpoints(), 99, name);
+    }
+  }
+});
+
 test("a player who never stands still is struck too: he strikes on the tick he steps up, and only within reach", async (t) => {
   for (const [name, weapon] of [[MEDIUM, "tentacle"], [EXPERT, "voidwaker"]]) {
     const f = actor(t);
@@ -676,6 +696,24 @@ test("frozen beside the player, Pete at full strength may plant a seed and step 
   f.p.setLocation(next.transform(0, -1));
   await wait(f, session, 5);
   assert.equal(npc.getLocation().equals(next), true, "not on flowers");
+
+  // Nor along the walls, where the player's own seeds don't take either.
+  const [west, south] = arena.room;
+  for (const tile of [[west, south], [west, south + 5], [west + 5, south]]) {
+    const h = actor(t);
+    const third = await fighting(h, EXPERT);
+    const wall = at(third, tile);
+    const stuck = third.rival.npc;
+    stuck.setLocation(wall.clone());
+    core.CombatFactory.freezeTicks(stuck, 32, "", h.p, "ice");
+    h.p.setLocation(wall.clone());
+    await wait(h, third, 5);
+    assert.equal(stuck.getLocation().equals(wall), true, "he can't");
+    const seeds = () => h.inv.getAmount(h.inv.getItems()[held(h, SEEDS)].getId());
+    const had = seeds();
+    await tick(h, third, use(SEEDS, "Plant"));
+    assert.deepEqual([seeds(), h.messages.at(-1)], [had, "You cannot plant a seed right here."]);
+  }
 
   const g = actor(t);
   const other = await fighting(g, MEDIUM);
@@ -745,6 +783,32 @@ test("losing puts the player back with everything they started with, and a word 
       assert.deepEqual(things(), started);
       assert.equal(Common.saved(f.p, data.challenges[name].wins), 0);
       assert.equal(session.over, false);
+    }
+  }
+});
+
+test("a special left ready and prayers left on go out between fights, won or lost", async (t) => {
+  for (const name of Fight.NAMES) {
+    for (const won of [true, false]) {
+      const f = actor(t);
+      const session = await fighting(f, name);
+      f.p.setSpecialActivated(true);
+      core.PrayerHandler.activatePrayerPrayerId(f.p, core.PrayerHandler.PROTECT_FROM_MELEE);
+      if (won) await win(f, session);
+      else {
+        Session.deal(f.p, 200, "MELEE");
+        await until(f, session, () => session.pete, 4);
+      }
+      assert.equal(f.p.isSpecialActivated(), false);
+      assert.equal(core.PrayerHandler.isActivated(f.p, core.PrayerHandler.PROTECT_FROM_MELEE), false);
+      f.sender.sendInterfaceRemoval();
+      Fight._test.getReady(session);
+      await until(f, session, () => session.rival);
+      session.rival.due = Infinity;
+      f.p.setLocation(session.rival.npc.getLocation().transform(0, -1));
+      await tick(f, session, npcOption(session.rival.npc, 2));
+      await wait(f, session, 3);
+      assert.equal(f.p.getSpecialPercentage(), 100, `${name}, ${won ? "won" : "lost"}`);
     }
   }
 });

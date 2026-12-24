@@ -117,12 +117,17 @@ function lose(session) {
   wrapUp(session, [[fights.host, line], [fights.host, fights.leaving]]);
 }
 
-/** After a fight, either way: Pete is there to talk to again, and the player has their levels and load-out back. */
+/**
+ * After a fight, either way: Pete is there to talk to again, and the player has their levels and load-out back. Their
+ * prayers and a special they had ready go out, as when the challenge began, or the next fight would start on them.
+ */
 function wrapUp(session, lines) {
   const { player, row } = session;
   Session.despawn(session, session.rival.npc);
   Object.assign(session, { rival: null, fallen: false, fellAt: null });
   Session.clearCombat(player);
+  Common.core.PrayerHandler.deactivatePrayers(player);
+  player.setSpecialActivated(false);
   player.setHasVengeance(false);
   clearGround(session);
   Session.giveStats(player, row);

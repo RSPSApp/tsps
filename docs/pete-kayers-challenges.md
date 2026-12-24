@@ -251,12 +251,16 @@ His outfits are the cache's own NPCs (`pvptut_medium_boss_*`, `pvptut_expert_bos
 defence is in their params. His levels stay those of a player with potions and prayers up, and Magic stays 99 (Mod Goblin,
 quoted by the Wiki). His hits are the engine's own, so protection prayers take 40% off and Vengeance answers them. He prays
 against the weapon in the player's hand: a staff is feared for magic, and a weapon's special only while there is energy
-for it. Frozen beside the player, at full strength he may plant a mithril seed to step away.
+for it. Frozen beside the player, at full strength he may plant a mithril seed to step away. The server's monster data
+(`monsters-complete.json`) calls all his forms aggressive, so the arena's `npcAggression` keeps the engine from attacking
+for him as well.
 
 Ice Barrage and Blood Barrage cost no runes in a fight, and Vengeance none once Taste Vengeance is complete (Wiki).
 A mithril seed can be planted with Pete on the same tile: `mithril-seeds:npc-on-tile` { player, npc, allow } is the seeds'
 hook for that. Elsewhere an NPC on the tile is still in the way. The room's whole floor is decoration without clipping,
-which no longer stops a seed anywhere, as it doesn't stop a fire.
+which no longer stops a seed anywhere, as it doesn't stop a fire. On live, rsprox.net recordings 468 (tick 4455, tile
+2954,3224) and 1604 (tick 191, in the old PvP Arena) each have a seed planted on such decoration. Along the walls no seed
+takes, the player's or Pete's: a wall on the tile is scenery like any other.
 
 Each win earns 2 of Pete's vouchers, or 5 for the Final, up to 25 in all. He hands them over when asked about rewards, with
 one ancient fabric for the first Final win; his crate has the rest.
@@ -327,6 +331,8 @@ at 1; Justine and the crate read the same varbit on the server.
   long he waits between blows, that he does so in his tank gear in the Final, how fast he answers a weapon with a prayer, how often he notices the player's, when and
   what he eats, how his food is made up, his special energy (100, and 10 more every 25 ticks, as with a Lightbearer), how close he keeps, and how often he
   gets an outfit wrong or plants a seed. The numbers were tried against simulated players, so that a careful one can win.
+- That prayers and a special made ready go out when a fight ends, won or lost, and that no seed takes along the room's
+  walls. I found no recording of a seed planted beside a wall.
 - Which damage gets which of Pete's words after a loss, the ticks of "Get Ready..." and of his fall, and where the two
   stand at the start.
 - That a win's vouchers and the first ancient fabric are handed over with the other rewards, vouchers for several wins in

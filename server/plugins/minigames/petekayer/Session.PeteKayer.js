@@ -74,6 +74,11 @@ function arenaClass() {
       return false;
     }
 
+    /** Nobody attacks by himself: the server's monster data calls every form Pete fights in aggressive, and his blows are Rival's. */
+    npcAggression() {
+      return false;
+    }
+
     /** A pet waits outside: picked up in here, it would go into an inventory that is about to be replaced. */
     barsFollowers() {
       return true;

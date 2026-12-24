@@ -21,6 +21,7 @@ const STEPS_A_TICK = 2;
 const HALBERD_REACH = 2;
 const CLIENT_TICKS = 30;
 const SPLASH_HEIGHT = 100;
+const FLOOR_DECORATION = 22;
 
 const between = (low, high) => low + Math.floor(Math.random() * (high - low + 1));
 const oneOf = (list) => list[Math.floor(Math.random() * list.length)];
@@ -204,7 +205,7 @@ function rolled(rival, player, weapon) {
   return accurate(rival, player, weapon.style) ? between(0, most) : 0;
 }
 
-/** His levels are the cache's, potions included; prayers go on top, but not for Magic. */
+/** His levels are the server's monster data's (the Wiki's), potions included; prayers go on top, but not for Magic. */
 function effective(rival, skill, prayer) {
   return Math.floor(rival.npc.getCurrentLevel(Common.core.Skill[skill]) * prayer) + 8;
 }
@@ -330,13 +331,17 @@ function inRoom({ area }) {
   return (at) => at.getX() >= low.getX() && at.getX() <= high.getX() && at.getY() >= low.getY() && at.getY() <= high.getY();
 }
 
-/** Wiki: frozen, he may plant a mithril seed to get away from a player who is beside or under him, but not on flowers. */
+/**
+ * Wiki: frozen, he may plant a mithril seed to get away from a player who is beside or under him. Not on flowers, nor
+ * where a wall runs along the tile: the player's own seeds (MithrilSeeds.plugin.js) don't take there either.
+ */
 function breakOut(session, rival) {
   const { player, area } = session;
   const { npc, kind } = rival;
   const at = npc.getLocation();
   if (Math.random() >= kind.seeds || distance(at, player.getLocation()) > 1) return;
   if (Common.core.ObjectManager.objectsAt(at).some((object) => object.getPrivateArea() === area)) return;
+  if (Common.core.MapObjects.getObjectsAt(at, area).some((object) => object.getType() !== FLOOR_DECORATION)) return;
   const side = [1, -1].filter((dx) => Session.free(session, at, dx, 0));
   if (side.length > 0) Freeze.sow(session, rival, oneOf(side));
 }

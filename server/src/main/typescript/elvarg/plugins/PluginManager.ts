@@ -2853,6 +2853,7 @@ export class PluginManager {
       SecondsTimer: require(`${model}/SecondsTimer`).SecondsTimer,
       Sound: require("../game/Sound").Sound,
       Sounds: require("../game/Sounds").Sounds,
+      NpcCombatSounds: require("../game/definition/NpcCombatSounds").NpcCombatSounds,
       Location: require(`${model}/Location`).Location,
       Mobile: require("../game/entity/impl/Mobile").Mobile,
       ActorVisuals: require("../game/model/ActorVisuals").ActorVisuals,

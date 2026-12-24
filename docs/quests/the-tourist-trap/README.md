@@ -33,6 +33,7 @@ No native playthrough recorded; natural completion pending.
   Stage 8 comes with the slave's line before the clothes, as in all four recordings of the trade (`c4d5249a` tick 15276,
   `8292afa5` 5125, `002fadcb` 2907, `a17834c9` 1342). Ours, as none shows it: a trade left or spoilt on that line stays open,
   the journal does not call the player disguised yet, and the next talk with the slave offers the trade again.
+  Ours too, for the same reason: a guard's call-out does not start while a scene holds the player, and ends as one begins.
   Not reproduced: the private copy of the mine live uses for the cart and the ride. Covered by
   `server/tests/tourist-trap-*.test.cjs`, real packets with every plugin loaded.
 

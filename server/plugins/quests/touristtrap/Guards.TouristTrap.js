@@ -20,8 +20,9 @@ const { inCamp, inMine, onGrounds } = require("./Places.TouristTrap");
  * 2668-2676, rev 243): the search, "You are roughed up..." four ticks later, the guard's lesson overhead two ticks after
  * that and the cell after two more. Every arrest here takes that long, as they share the transcript's one passage.
  *
- * Ours, as no recording or source gives them: the range, the wait between callouts, the third line's timing, and the
- * chance that the search finds a key.
+ * Ours, as no recording or source gives them: the range, the wait between callouts, the third line's timing, the
+ * chance that the search finds a key, and that a call-out and a scene that holds the player (the ride out, the cave, the
+ * winch) never overlap: a call-out does not start in one, and ends as one begins.
  */
 const GUARD_IDS = new Set([4660, 4661, 4662, 4663, 4664, 4665, 4666, 4667, 4668, 4669]);
 const SIGHT_RANGE = 3;
@@ -116,7 +117,7 @@ function createGuards(api, { isComplete, wearingSlaveClothes }) {
 
   function begin(player, guard, steps, kind) {
     const state = watch(player);
-    if (state.scene) return false;
+    if (state.scene || ObstacleRunner.isBusy(player)) return false;
     state.scene = { guard, steps: [...steps], started: tick, kind, inMine: inMine(player.getLocation()) };
     play(player, state);
     return true;
@@ -124,7 +125,7 @@ function createGuards(api, { isComplete, wearingSlaveClothes }) {
 
   function play(player, state) {
     const { scene } = state;
-    if (!stillCaught(player, scene)) return end(player, state);
+    if (!stillCaught(player, scene) || ObstacleRunner.isBusy(player)) return end(player, state);
     while (scene.steps.length && tick - scene.started >= scene.steps[0].at) {
       scene.steps.shift().run();
       if (state.scene !== scene) return;
@@ -157,6 +158,7 @@ function createGuards(api, { isComplete, wearingSlaveClothes }) {
 
   /** The search, the keys it turns up, and the cell: Captain Siad's from the camp, the prison mine from the mine. */
   function jail(player) {
+    if (ObstacleRunner.isBusy(player)) return;
     const fromMine = inMine(player.getLocation());
     const inventory = player.getInventory();
     const finds = (itemId, message) => {
@@ -178,6 +180,8 @@ function createGuards(api, { isComplete, wearingSlaveClothes }) {
       { wait: LESSON_TICKS },
       { run: () => overhead(nearestGuard(player, EARSHOT), JAILED_LINE) },
       { wait: LESSON_TICKS },
+      // A talk opened while they were held stays behind.
+      { run: () => player.getPacketSender().sendInterfaceRemoval() },
       { tele: fromMine ? PRISON_MINE_TILE : CELL_TILE },
     ], { busyVarbit: true });
   }
@@ -199,6 +203,7 @@ function createGuards(api, { isComplete, wearingSlaveClothes }) {
       return false;
     }
     if (state.scene || !wearingSlaveClothes(player) || isComplete(player)) return false;
+    if (ObstacleRunner.isBusy(player)) return true;
     return begin(player, nearestGuard(player, EARSHOT), [{ at: GATE_ARREST_TICKS, run: () => jail(player) }], "gate");
   }
 

@@ -1,5 +1,0 @@
-{
-  "item": "Quests/Big Chompy Bird Hunting",
-  "note": "2026-12-23, branch fix/big-chompy-rsprox-parity: Rantz, Fycie, Bugs and the player use live's chat animations on the 62 lines of the quest's talks that public recordings show, instead of the default for all of them. The recordings (docs/quests/big-chompy-bird-hunting/README.md) agree on every line they share. Verified by server/tests/big-chompy-chat-heads.test.cjs, which drives each talk. Lines no public recording shows keep the default head. Existing task statuses are unchanged.",
-  "implementedIn": ["server/plugins/quests/data/big-chompy-bird-hunting-chatheads.json", "server/tests/big-chompy-chat-heads.test.cjs"]
-}

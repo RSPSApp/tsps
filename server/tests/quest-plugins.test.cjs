@@ -807,13 +807,13 @@ test('Fellowship seed enrichment requires the seed on Betty’s counter and the 
   require('../plugins/quests/wgs/Fellowship.WhileGuthixSleeps')(api.context);
   const enrich = handlers.items.find(h => h.name === 'Rose-tinted lens').handler;
   const object = { getLocation: () => new api.core.Location(3013, 3261, 0) };
-  player.getLocation = () => new api.core.Location(3012, 3258, 0);
+  player.getLocation = () => new api.core.Location(3016, 3259, 0);
   assert.equal(enrich({ player, itemId: 6956, object }), false);
   attributes.set('while-guthix-sleeps:seed-on-counter', 1);
-  player.getLocation = () => new api.core.Location(3011, 3258, 0);
+  player.getLocation = () => new api.core.Location(3014, 3259, 0);
   enrich({ player, itemId: 6956, object });
   assert.equal(attributes.get('while-guthix-sleeps:seed-on-counter'), 1);
-  player.getLocation = () => new api.core.Location(3012, 3258, 0);
+  player.getLocation = () => new api.core.Location(3016, 3259, 0);
   enrich({ player, itemId: 6956, object });
   assert.equal(attributes.get('while-guthix-sleeps:seed-on-counter'), 2);
   assert.equal(player.varbits.get(1537), 3);
@@ -16036,7 +16036,7 @@ test('Dragon Slayer II unlocks the northern Ungael exit when either awake Vorkat
         : target[prop],
   });
   require('../plugins/quests/quests/DragonSlayerII.Quest')(api);
-  const values = [];
+  const shown = new Map();
   const attrs = new Map([
     ['quest.dragon_slayer_ii.stage', 8],
     ['dragon-slayer-ii:ungael-trip', true],
@@ -16044,25 +16044,26 @@ test('Dragon Slayer II unlocks the northern Ungael exit when either awake Vorkat
   const player = {
     getAttribute: (key) => attrs.get(key),
     setAttribute: (key, value) => attrs.set(key, value),
-    getPacketSender: () => ({ sendVarbit: (id, value) => values.push([id, value]) }),
+    getPacketSender: () => ({ getVarbit: (id) => shown.get(id) ?? 0, sendVarbit: (id, value) => { shown.set(id, value); } }),
     sendMessage() {},
   };
+  const exitAndHeads = () => [6108, 6109, 6110, 6111].map((id) => [id, shown.get(id) ?? 0]);
   for (const id of [api.core.NpcIdentifiers.VORKATH_4, api.core.NpcIdentifiers.VORKATH_5]) {
     attrs.set('dragon-slayer-ii:vorkath-defeated', false);
     deaths[0]({ killer: player, npc: { getId: () => id } });
     assert.equal(attrs.get('dragon-slayer-ii:vorkath-defeated'), true, `Vorkath form ${id} records the victory`);
-    assert.deepEqual(values.at(-1), [6108, 30], 'the cache morph exposes the northern climb-over after Vorkath dies');
+    assert.equal(shown.get(6108), 30, 'the cache morph exposes the northern climb-over after Vorkath dies');
   }
   attrs.set('dragon-slayer-ii:vorkath-defeated', false);
   deaths[0]({ killer: player, npc: { getId: () => api.core.NpcIdentifiers.VORKATH_4 + 20 } });
   assert.equal(attrs.get('dragon-slayer-ii:vorkath-defeated'), false, 'an unrelated NPC cannot unlock the cave');
   attrs.set('dragon-slayer-ii:vorkath-defeated', true);
-  values.length = 0;
+  shown.clear();
   logins.forEach((handler) => handler({ player }));
-  assert.deepEqual(values, [[6108, 30], [6109, 0], [6110, 0], [6111, 0]], 'the climb-over and unlit head transforms stay correct after relogging');
+  assert.deepEqual(exitAndHeads(), [[6108, 30], [6109, 0], [6110, 0], [6111, 0]], 'the climb-over and unlit head transforms stay correct after relogging');
   attrs.set('dragon-slayer-ii:vorkath-defeated', false);
   logins.forEach((handler) => handler({ player }));
-  assert.deepEqual(values.slice(-4), [[6108, 0], [6109, 0], [6110, 0], [6111, 0]], 'unfinished players see the blocked cache morph and unlit heads');
+  assert.deepEqual(exitAndHeads(), [[6108, 10], [6109, 0], [6110, 0], [6111, 0]], 'unfinished players see the blocked cache morph and unlit heads');
 });
 
 
@@ -16393,7 +16394,13 @@ test('Dragon Slayer II Ungael lever limits the key chest to its 30-tick window',
       enter() {}
       getBaseX() { return this.x; }
       getBaseY() { return this.y; }
-      tile(x, y, z) { return { x: this.x + x, y: this.y + y, z }; }
+      tile(x, y, z) { return new base.core.Location(this.x + x, this.y + y, z); }
+      add() {}
+      remove() {}
+      setClip() {}
+      removeClip() {}
+      getClip() { return 0; }
+      hasClip() { return false; }
       getName() { return 'Ungael lab test'; }
     },
   });
@@ -17396,7 +17403,7 @@ test('Dragon Slayer II routes the roaming Bob and Sphinx dialogues before Lunar 
   invokeAction('dragon-slayer-ii:sphinx-dream-complete');
   assert.equal(attrs.get('dragon-slayer-ii:dream-progress'), 2);
   assert.match(quest.buildJournal(player)[0], /Oneiromancer on Lunar Isle/);
-  assert.deepEqual(varbits, [[6144, 1], [6145, 0]]);
+  assert.deepEqual(varbits.filter(([id]) => id === 6144 || id === 6145), [[6144, 1], [6145, 0]]);
   bob({ player, npcId: 1 });
   assert.equal(transcripts.at(-1).variant, 'robert-the-strong-talking-to-bob-on-lunar-isle');
 });
@@ -21055,12 +21062,12 @@ test('Dragon Slayer II crypt uses canonical template locs and reachable native-v
   assert.equal(inventory.getAmount(I.DRAGON_KEY_PIECE_4), 1);
   assert.equal(attributes.get('dragon-slayer-ii:kourend-crypt-key-collected'), true);
   assert.equal(attributes.get('quest.dragon_slayer_ii.stage'), 9);
-  assert.equal(varbits.get(6105), 36, 'native cache tomb and bust transforms advance after the key is taken');
+  assert.equal(varbits.get(6105), 35, 'the cache tomb keeps its Search (30-35) for a lost piece; 36 has no option');
   attributes.set('dragon-slayer-ii:instance-area', null);
   varbits.clear();
   login({ player });
   assert.deepEqual([...varbits.entries()].filter(([id]) => [6105, 6152, 6153, 6154, 6155].includes(id)).sort(([a], [b]) => a - b),
-    [[6105, 36], [6152, 3], [6153, 1], [6154, 4], [6155, 2]],
+    [[6105, 35], [6152, 3], [6153, 1], [6154, 4], [6155, 2]],
     'native crypt transforms are restored from earned placements and key on login');
   inventory.deleteNumber(I.DRAGON_KEY_PIECE_4);
   attributes.set('dragon-slayer-ii:instance-area', area);

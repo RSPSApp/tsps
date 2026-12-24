@@ -659,7 +659,8 @@ screenshots; Wiki [Slayer § Slayer Partners](https://oldschool.runescape.wiki/w
   Achievement rewards), refused when the points would pass the cap. Any other mask, a scroll imbue
   or one imbued before the mark, gives a scroll of imbuing back, refused with no room for it. No
   recording shows it, so it asks with the plain masks' prompt, plays sound 2672 and sends no line.
-  The Soul Wars ids (zeal) aren't built.
+  A Soul Wars mask gives back its Zeal Tokens and an Emir's Arena one its scroll, asked with "Remove the
+  imbue?" (`ScrollOfImbuing.plugin.js`).
 - **Finishing items:** the gargoyle's "The gargoyle cracks apart." and the zygomite's "The Zygomite
   is covered in fungicide. It bubbles away to nothing!"
 - **Who a finished kill is credited to** (ours; no source found): whoever had the kill at the last damage, however

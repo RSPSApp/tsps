@@ -140,15 +140,33 @@ test("both clicks in one tick bring the worn torch back; the same click twice mo
   assert.deepEqual(f.hands(), [NONE, OFF_HAND]);
 });
 
-test("with something in the other hand a worn torch stays where it is", async (t) => {
-  const { BRONZE_DAGGER, WOODEN_SHIELD } = core.ItemIdentifiers;
-  for (const [weapon, shield, click] of [
-    [TORCH, WOODEN_SHIELD, weaponHand], [BRONZE_DAGGER, OFF_HAND, shieldHand], [TORCH, OFF_HAND, weaponHand], [TORCH, OFF_HAND, shieldHand],
-  ]) {
-    const f = actor(t, { weapon, shield });
-    await f.send(click());
-    assert.deepEqual([f.hands(), f.pack()], [[weapon, shield], []]);
-  }
+test("what the other hand holds goes to the first free slot of the pack, with its own sound (233/03263 tick 106)", async (t) => {
+  const { DRAGON_AXE, WOODEN_SHIELD } = core.ItemIdentifiers;
+  const sounds = t.mock.method(core.Sounds, "sendSound", () => {});
+  const f = actor(t, { weapon: DRAGON_AXE, shield: OFF_HAND, pack: [COAL, COAL, NONE, COAL] });
+  await f.send(shieldHand());
+  assert.deepEqual([f.hands(), f.pack()], [[TORCH, NONE], [COAL, COAL, DRAGON_AXE, COAL]]);
+  assert.deepEqual(sounds.mock.calls.map(({ arguments: [, sound] }) => sound.getId()), [2229]);
+  const g = actor(t, { weapon: TORCH, shield: WOODEN_SHIELD });
+  await g.send(weaponHand(), weaponHand());
+  assert.deepEqual([g.hands(), g.pack()], [[NONE, OFF_HAND], [WOODEN_SHIELD]], "a second click in the same tick finds no torch there");
+  const both = actor(t, { weapon: TORCH, shield: OFF_HAND });
+  await both.send(weaponHand());
+  assert.deepEqual([both.hands(), both.pack()], [[NONE, OFF_HAND], [OFF_HAND]]);
+});
+
+test("a pack without room for it refuses the swap; a worn stack joins its own", async (t) => {
+  const { BRONZE_KNIFE, WOODEN_SHIELD } = core.ItemIdentifiers;
+  const full = Array(28).fill(COAL);
+  const f = actor(t, { weapon: TORCH, shield: WOODEN_SHIELD, pack: full });
+  const said = t.mock.method(f.p, "sendMessage");
+  await f.send(weaponHand());
+  assert.deepEqual([f.hands(), f.pack()], [[TORCH, WOODEN_SHIELD], full]);
+  assert.deepEqual(said.mock.calls.map((call) => call.arguments[0]), ["You don't have enough free inventory space to do that."]);
+  const g = actor(t, { weapon: BRONZE_KNIFE, shield: OFF_HAND, pack: [...full.slice(1), BRONZE_KNIFE] });
+  g.p.getEquipment().getItems()[core.Equipment.WEAPON_SLOT].setAmount(40);
+  await g.send(shieldHand());
+  assert.deepEqual([g.hands(), g.p.getInventory().getAmount(BRONZE_KNIFE)], [[TORCH, NONE], 41]);
 });
 
 test("during a teleport a worn torch stays in its hand", async (t) => {

@@ -1,0 +1,9 @@
+{
+  "item": "Minigames/Nightmare Zone",
+  "note": "2026-12-23, branch fix/uncharge-imbued-items: Uncharge on the rings and salve amulets imbued here asks \"Remove the imbue?\", then gives the plain item and the whole price in points (Wiki, Nightmare Zone, revision 15436986: \"Manually uncharging an imbued item will refund 100% of the points\"), half of it with the Hard Combat Achievement rewards claimed. Only items imbued here from this change on are paid back: they are marked (item data scroll-of-imbuing:nmz-imbued, which Tarn's diary now keeps too), and one imbued before keeps its imbue. It is also refused, with the imbue kept, when the points would pass 2,147,483,647. The option did nothing before; the black masks already had it. I found no recording of an imbue being removed on rsprox.net or rsprox.com, so the question and the refusal are ours. Ours too: a ring of suffering keeps its recoil charges (Wiki, Ring of suffering (i), revision 15361260: \"If a player uncharged the ring, the recoil rings stored will not be refunded\", which can be read either way). Verified by server/tests/imbued-items-uncharge.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/items/ScrollOfImbuing.plugin.js",
+    "server/plugins/quests/lairoftarnrazorlor/Diary.LairOfTarnRazorlor.js",
+    "server/tests/imbued-items-uncharge.test.cjs"
+  ]
+}

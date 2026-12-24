@@ -1,8 +1,0 @@
-{
-  "item": "Quests/Merlin's Crystal",
-  "note": "2026-12-23, branch fix/merlins-crystal-rsprox-parity: the Lady of the Lake's talk about a lost Excalibur has live's words and chat heads: \"Good day to you.\" and the two lines the Wiki page leaves out, as rsprox.net 3249 (t1352-1368, t1676-1689) and 2774 (t814-859). Verified by server/tests/merlins-crystal-capture.test.cjs. Task statuses are unchanged.",
-  "implementedIn": [
-    "server/plugins/quests/quests/MerlinsCrystal.Quest.js",
-    "server/plugins/quests/data/chathead-animations.json"
-  ]
-}

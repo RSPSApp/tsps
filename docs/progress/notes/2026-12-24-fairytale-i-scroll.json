@@ -1,0 +1,5 @@
+{
+  "item": "Quests/Fairytale I - Growing Pains",
+  "note": "2026-12-24, branch fix/fairytale-i-rsprox-parity: the completion scroll shows the Queen's secateurs at zoom 400, placed at 78,128, and plays live's jingle 154. From rsprox.com recording 39e3bdf7192f4aca8656d74c4aab3351 tick 408 (revision 243, a normal world). Verified by server/tests/fairytale-i-scroll.test.cjs. Task statuses are unchanged.",
+  "implementedIn": ["server/tests/fairytale-i-scroll.test.cjs"]
+}

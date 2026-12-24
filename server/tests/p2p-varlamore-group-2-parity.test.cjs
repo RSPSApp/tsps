@@ -17,6 +17,19 @@ let nextIndex = 1;
 const noop = () => {};
 before(async () => { await CachePipeline.initialize(path.resolve(__dirname, '..')); new NpcDefinitionLoader().load(); });
 
+/** The transcript step with these words, or this id, as the engine puts it in a dialogue event. */
+function stepOf(page, matches) {
+  const find = (steps) => {
+    for (const step of steps ?? []) {
+      const found = matches(step) ? step : find(step.steps) ?? find(step.options?.flatMap((option) => option.steps ?? []));
+      if (found) return found;
+    }
+    return null;
+  };
+  const { variants = {}, branches = {} } = runtime.loadTranscripts({ core })[page] ?? {};
+  return find([...Object.values(variants), ...Object.values(branches)].flat());
+}
+
 function harness(name) {
   const hooks = {}, events = {}, tasks = [], areas = [], combatResolvers = [], npcs = [], removed = [], objects = [], ground = [], clicks = new Map(), buttons = new Map(), namedNpcs = new Map(), namedObjects = new Map(), itemActions = new Map();
   const objectManager = {register: object => objects.push(object), deregister: object => { const i=objects.indexOf(object); if(i>=0)objects.splice(i,1); }};
@@ -129,11 +142,13 @@ function harness(name) {
   };
   const h = { api, hooks, events, tasks, areas, combatResolvers, npcs, removed, objects, ground, clicks, buttons, namedNpcs, namedObjects, itemActions, quest: runtime.getRegisteredQuests().at(-1),
     emit: (name, event) => (events[name] ?? []).forEach(fn => fn(event)),
-    line(p, npcId, text, step = { npc: text }) { const event = { player: p, startedOn: p.getLocation().clone(), npcId, step, text, pages: [{ page: h.quest.name }], playing: { page: h.quest.name } }; h.emit('npc-dialogue:line', event); return event; },
+    line(p, npcId, text, step = stepOf(h.quest.name, (entry) => (entry.player ?? entry.text ?? entry.npc) === text) ?? { npc: text }) { const event = { player: p, startedOn: p.getLocation().clone(), npc: null, npcId, step, text, pages: [{ page: h.quest.name }], playing: { page: h.quest.name }, skip: false }; h.emit('npc-dialogue:line', event); return event; },
     action(p, npcId, stepId) {
       // A Children of the Sun scene runs on only while the talk that opened it is up, as it is in the game.
       if (name === 'ChildrenOfTheSun' && !p.manager.isActive()) p.manager.startDialogues(new core.DialogueChainBuilder().add(new core.ActionDialogue(0, { execute: noop }, true)), {});
-      const event = { player: p, startedOn: p.getLocation().clone(), npcId, step: { id: stepId }, stepId, pages: [{ page: h.quest.name }], playing: { page: h.quest.name } };
+      const step = stepOf(h.quest.name, (entry) => entry.id === stepId) ?? { id: stepId };
+      const event = { player: p, npc: null, startedOn: p.getLocation().clone(), npcId, step, stepId, text: step.text,
+        ...(step.type === 'message' ? { kind: 'message' } : {}), pages: [{ page: h.quest.name }], playing: { page: h.quest.name }, handled: false };
       h.emit('npc-dialogue:action', event);
       return event;
     },
@@ -1149,8 +1164,9 @@ test('TP Teomat: Itzla (40, 42), Metzli and the attack (44), eight cultists (46)
   h.tick(8); assert.equal(p.text, 'What happened?!');
   assertCopy(p, [174, 390]); assert.deepEqual(src(p, p.getLocation()), [1451, 3173]);
   assert.equal(p.getArea().getMusicTrack(p), 774, 'and in the aftermath (tick 2764)');
-  const unrelated = { player: p, npcId: N.PRINCE_ITZLA_ARKAN_3, step: { speaker: 'Guard' },
-    pages: [{ page: 'Another quest' }], speakerId: 397, text: 'Unrelated guard speech' };
+  const unrelated = { player: p, npc: null, startedOn: p.getLocation().clone(), npcId: N.PRINCE_ITZLA_ARKAN_3,
+    step: { type: 'line', speaker: 'Guard', text: 'Unrelated guard speech' }, pages: [{ page: 'Another quest' }],
+    playing: { page: 'Another quest' }, skip: false, speakerId: 397, text: 'Unrelated guard speech' };
   h.emit('npc-dialogue:line', unrelated);
   assert.equal(unrelated.speakerId, 397, 'scene heads do not change another transcript');
   for (const [index, expected] of [12897, 12928, 12897, 12928, 12897, 12928].entries()) {

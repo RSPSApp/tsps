@@ -36,6 +36,7 @@ module.exports = function registerTwilightPromiseQuest(api) {
     GameObject,
     ItemIdentifiers,
     Location,
+    MultiChatboxPrompt,
     NpcIdentifiers,
     ObjectIdentifiers,
     ObjectManager,
@@ -44,7 +45,7 @@ module.exports = function registerTwilightPromiseQuest(api) {
     TaskManager,
   } = api.core;
   const { registerQuest, refreshQuestList, startTranscript, loadTranscripts, questStartMessage } = require("../QuestRuntime");
-  const { createQuestScenes } = require("../QuestScenes");
+  const { createQuestScenes, holdSceneClicks } = require("../QuestScenes");
   const { crossingFor } = require("../../objects/WallDoor.Doors");
   const ObstacleRunner = require("../../skills/agility/ObstacleRunner.Agility");
   const { aboard, died } = require("../../world/Landing");
@@ -186,6 +187,8 @@ module.exports = function registerTwilightPromiseQuest(api) {
   const RENU_FEED_PLAYER_ANIMATION = 10939;
   const RENU_FEED_ANIMATION = 10951;
   const RENU_FEED_TICKS = 9;
+  /** The chest is shut for a player who still has it on their map. */
+  const CHEST_IN_VIEW = 32;
   const FOUNTAIN_SPLASH_ANIMATION = 10942;
   const ENNIUS_STRIKE_ANIMATION = 390;
   const VELAM_FALL_ANIMATION = 836;
@@ -440,18 +443,42 @@ module.exports = function registerTwilightPromiseQuest(api) {
     player.setUntargetable(true);
   }
 
+  /** The scenes that play by themselves; Mezan's match and the battle are the player's own, once the screen is back. */
+  const CUTSCENES = new Set(["fountain", "verdict", "aftermath"]);
+  /** Players held in the dark before a scene loads or after it ends, each with the wait that holds them. */
+  const waiting = new Map();
+
+  const inScene = (player) => waiting.has(player) || Scenes.get(player) !== null;
+
+  /** Whether a scene holds the player: Escape, the run orb, the side tabs and the world do nothing until it lets go. */
+  const heldByScene = (player) => !taken(player) && inScene(player) && player.getMovementQueue().isMovementBlocked();
+
+  /** Holds the player where they are for `ticks`; whatever moves them first ends the wait (`leftByMove`), and `done` never comes. */
+  function waitInDark(player, ticks, done) {
+    const wait = {};
+    waiting.set(player, wait);
+    Scenes.later(player, ticks, () => {
+      if (waiting.get(player) !== wait) return;
+      waiting.delete(player);
+      done();
+    });
+  }
+
   /** Two ticks into the fade out, `open` starts the scene; a player who died, teleported or was moved meanwhile is let go. */
   function whenDark(player, open) {
     const here = aboard(player);
-    Scenes.later(player, 2, () => {
-      if (here() && !taken(player)) {
-        open();
-        return;
-      }
-      if (!taken(player)) player.getPacketSender().sendInterfaceRemoval(); // the held chatbox
-      syncSideVarbits(player);
-      letGo(player);
+    waitInDark(player, 2, () => {
+      if (here() && !taken(player)) open();
+      else endWait(player);
     });
+  }
+
+  /** Lets go of a player whose scene does not come. */
+  function endWait(player) {
+    waiting.delete(player);
+    if (!taken(player)) player.getPacketSender().sendInterfaceRemoval(); // the held chatbox
+    syncSideVarbits(player);
+    letGo(player);
   }
 
   /**
@@ -465,11 +492,110 @@ module.exports = function registerTwilightPromiseQuest(api) {
     Scenes.controls(player, true, face !== null);
     const here = aboard(player);
     const there = () => here() && !taken(player);
-    Scenes.later(player, 2, () => { if (there()) Scenes.fade(player, false); });
-    Scenes.later(player, 4, () => {
+    waitInDark(player, 4, () => {
+      if (!there()) {
+        endWait(player);
+        return;
+      }
       letGo(player);
-      if (there()) talk();
+      talk();
     });
+    Scenes.later(player, 2, () => { if (waiting.has(player) && there()) Scenes.fade(player, false); });
+  }
+
+  /** Something else moves the player: their scene's boxes stay behind, and so does a step it had them take. */
+  function leftByMove(mobile, target) {
+    if (!mobile?.isPlayer?.()) return;
+    stopFeeding(mobile);
+    closeMenu(mobile);
+    if (waiting.has(mobile)) endWait(mobile);
+    const scene = Scenes.get(mobile);
+    if (scene?.name === "aftermath") mobile.getMovementQueue().clearHeldStep();
+    if (scene && !scene.area?.contains?.(target)) closeSceneBox(mobile, scene);
+  }
+
+  /** A cutscene's lines from step `from` on, which it goes on from as the last is continued. */
+  function speak(scene, npcId, variant, from) {
+    scene.lines = () => play(scene.owner, npcId, variant, after(from));
+    scene.lines();
+  }
+
+  /** Lines closed under a cutscene (a window's own close button takes the chatbox with it) come again: it waits for them. */
+  function keepSpeaking(player) {
+    const scene = Scenes.get(player);
+    if (scene?.lines && !scene.boxClosed && !taken(player) && !Scenes.chatOpen(player)) scene.lines();
+  }
+
+  /** Closes a cutscene's open box or line, once; a death or a teleport has closed it already. */
+  function closeSceneBox(player, scene) {
+    if (scene.boxClosed || !CUTSCENES.has(scene.name)) return;
+    scene.boxClosed = true;
+    if (!taken(player)) player.getPacketSender().sendInterfaceRemoval();
+  }
+
+  /** The dying take no step more, and what opens at their respawn is not the scene's. */
+  function leftByDeath({ player }) {
+    const scene = Scenes.get(player);
+    if (!scene) return;
+    scene.boxClosed = true;
+    if (scene.name === "aftermath") player.getMovementQueue().clearHeldStep();
+  }
+
+  /** The player's teleport count as each of the quest's talks began, by the talk's `startedOn`. */
+  const talksBegun = new WeakMap();
+
+  /** The talk each player last continued a line or a box of; the menu it leads to is that talk's. */
+  const continued = new WeakMap();
+  /** The quest's menu each player was shown last. */
+  const menus = new WeakMap();
+
+  /**
+   * Whether something has the player, or has moved them, since this talk began (walking closes a talk by itself). What is
+   * left of it is not the quest's: it moves no stage, opens no menu and gives nothing where they are now.
+   */
+  function movedSince({ player, startedOn }) {
+    if (!startedOn) return false;
+    const serial = player.getTeleportSerial?.();
+    if (!talksBegun.has(startedOn)) talksBegun.set(startedOn, serial);
+    return taken(player) || talksBegun.get(startedOn) !== serial;
+  }
+
+  function endTalk(player) {
+    player.getDialogueManager().reset();
+    player.getPacketSender().sendInterfaceRemoval();
+  }
+
+  /** Every line of the quest's page ends its talk, instead of going on, for a player moved away from it. */
+  function endStaleTalk(event) {
+    if (!isQuestEvent(event)) return;
+    movedSince(event);
+    const { before, after: then, player } = event;
+    const orEnd = (go) => () => (movedSince(event) ? endTalk(player) : go?.());
+    event.before = orEnd(before);
+    event.after = () => {
+      continued.set(player, event);
+      orEnd(then)();
+    };
+  }
+
+  /** Last of the quest's menu handlers: a stale talk opens none, and the others go if the player is moved off (`closeMenu`). */
+  function holdMenu(notice) {
+    if (notice.playing?.page !== PAGE) return;
+    const { player } = notice;
+    const talk = continued.get(player);
+    if (talk && movedSince(talk)) {
+      notice.handled = true;
+      endTalk(player);
+      return;
+    }
+    menus.set(player, notice);
+  }
+
+  /** The quest's open menu closes as something moves the player: its answers, The Heart of Darkness's start among them, are for here. */
+  function closeMenu(player) {
+    const menu = menus.get(player);
+    const open = menu && MultiChatboxPrompt.getPending?.(player);
+    if (open && open.title === menu.prompt && menu.options.some(({ text }) => text === open.options[0])) endTalk(player);
   }
 
   // ==========================================================================
@@ -578,15 +704,17 @@ module.exports = function registerTwilightPromiseQuest(api) {
     startTranscript(api, player, npcId, PAGE, variant, transform, npc);
   }
 
-  /** An item box the player cannot continue (Renu eating). */
+  /** An item box the player cannot continue (Renu eating); returns its entry. */
   function heldItemBox(player, itemId, text) {
-    player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new ActionDialogue(0, {
+    const box = new ActionDialogue(0, {
       execute: () => player.getPacketSender()
         .sendChatboxInterface(193)
         .sendClientScript(2868, "")
         .sendItemOnInterfaces((193 << 16) | 1, itemId, 400)
         .sendString(text, (193 << 16) | 2),
-    })));
+    }, true);
+    player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(box));
+    return box;
   }
 
   // ==========================================================================
@@ -713,8 +841,13 @@ module.exports = function registerTwilightPromiseQuest(api) {
   // Dialogue events
   // ==========================================================================
 
-  function handleStartHook({ player, hook }) {
+  function handleStartHook(event) {
+    const { player, hook } = event;
     if (hook !== START_HOOK || stage(player) !== 0) return;
+    if (movedSince(event)) {
+      event.end = true;
+      return;
+    }
     if (!isQuestComplete(player, CHILDREN_OF_THE_SUN_KEY)) {
       player.sendMessage("You must have completed Children of the Sun to start this quest.");
       return;
@@ -727,8 +860,10 @@ module.exports = function registerTwilightPromiseQuest(api) {
     player.sendMessage(questStartMessage(player, "Twilight's Promise"));
   }
 
-  function handleChoice({ player, npcId, option }) {
-    if (npcId === MEZAN_NPC_ID && option === "I'm ready. Let's do this.") player.__tpMezanReady = true;
+  function handleChoice(event) {
+    const { player, npcId, option } = event;
+    if (isQuestEvent(event) && movedSince(event)) event.end = true;
+    else if (npcId === MEZAN_NPC_ID && option === "I'm ready. Let's do this.") player.__tpMezanReady = true;
   }
 
   /** Regulus's question about the Teomat is the quest's: once it is over his menu is without it (rsprox 243/923508 tick 409). */
@@ -810,11 +945,17 @@ module.exports = function registerTwilightPromiseQuest(api) {
 
   function handleAction(event) {
     if (!isQuestEvent(event)) return;
+    if (movedSince(event)) {
+      event.handled = true;
+      event.end = true;
+      return;
+    }
     const { player, stepId } = event;
     if (event.kind === "message" && Object.hasOwn(MESSAGE_BOXES, stepId)) {
       const items = MESSAGE_BOXES[stepId];
       event.handled = true;
       event.box = items === null ? { statement: true } : { items: Array.isArray(items) ? items : [items] };
+      event.after = () => continued.set(player, event);
     }
     if (STEP.CREST.has(stepId)) {
       if (!held(player, CREST_ITEM_ID)) player.getInventory().adds(CREST_ITEM_ID, 1);
@@ -892,6 +1033,12 @@ module.exports = function registerTwilightPromiseQuest(api) {
   // The crest's errands: the bazaar, the Cothon and the Kualti Headquarters
   // ==========================================================================
 
+  /** Whether the player has stayed where they are now, for an errand that takes its ticks: alive, and neither gone nor going. */
+  function stillAt(player) {
+    const here = aboard(player);
+    return () => here() && !taken(player) && !player.getMovementQueue?.().size?.();
+  }
+
   /** The man in blue: two ticks of "You attempt..." then the amulet. */
   function pickpocketCitizen(event) {
     if (event.npcId !== CITIZEN_NPC_ID) return false;
@@ -905,7 +1052,9 @@ module.exports = function registerTwilightPromiseQuest(api) {
     }
     event.handled = true;
     player.sendMessage("You attempt to pick the man's pocket.");
+    const still = stillAt(player);
     Scenes.later(player, 1, () => {
+      if (!still()) return;
       if (held(player, AMULET_ITEM_ID) || inventoryFull(player)) return; // a second click on the same tick
       player.sendMessage("You pick the man's pocket and find the stolen amulet.");
       player.performAnimation(new Animation(PICKPOCKET_ANIMATION));
@@ -955,16 +1104,18 @@ module.exports = function registerTwilightPromiseQuest(api) {
   /** The chest opens, and a tick later, if the player is still at it, the letter is theirs. */
   function findLetter(player, object) {
     const sender = player.getPacketSender();
-    const from = player.getLocation().clone();
+    const still = stillAt(player);
     player.performAnimation(new Animation(OPEN_CHEST.animation, OPEN_CHEST.delay));
     sender.sendSoundEffect(OPEN_CHEST.sound, 1, OPEN_CHEST.delay);
     Scenes.later(player, 1, () => {
-      if (stage(player) !== STAGE_HQ || inventoryFull(player) || !player.getLocation().equals(from)) return;
+      if (stage(player) !== STAGE_HQ || inventoryFull(player) || !still()) return;
       const showChest = (id) => sender.sendObject(new GameObject(id, object.getLocation().clone(), object.getType(), object.getFace(), null));
       showChest(OPEN_CHEST_OBJECT_ID);
       sender.sendSoundEffect(SHUT_CHEST.sound, 1, SHUT_CHEST.delay);
       play(player, ENNIUS_NPC_ID, V.CHEST);
-      Scenes.later(player, CHEST_OPEN_TICKS, () => showChest(object.getId()));
+      Scenes.later(player, CHEST_OPEN_TICKS, () => {
+        if (player.getLocation().getDistance(object.getLocation()) <= CHEST_IN_VIEW) showChest(object.getId());
+      });
     });
   }
 
@@ -1161,12 +1312,12 @@ module.exports = function registerTwilightPromiseQuest(api) {
 
   /** The dunk: Azali walks into the fountain, the splash, and her answer back at the fountain. */
   function beginFountain(player) {
-    if (Scenes.get(player)) return;
+    if (inScene(player) || taken(player)) return;
     stopFollowing(player, false);
     Scenes.hold(player);
     Scenes.fade(player, true);
     Scenes.controls(player, true, true);
-    Scenes.later(player, 2, () => {
+    whenDark(player, () => {
       const scene = openScene(player, "fountain", FOUNTAIN_BOUNDS, {}, [1756, 3070, 0]);
       Scenes.controls(player, true, true);
       Scenes.face(player, [1757, 3069]);
@@ -1175,38 +1326,29 @@ module.exports = function registerTwilightPromiseQuest(api) {
       const fountain = Scenes.actor(scene, FOUNTAIN_ACTOR_ID, [1757, 3068], [1787, 3069]);
       Scenes.loc(scene, { id: 29733, x: 1757, y: 3068 });
       Scenes.loc(scene, { id: 52870, x: 1757, y: 3069, type: 22 });
-      Scenes.later(scene, 1, () => Scenes.camera(player, [1760, 3060, 650], [1757, 3072, 350]));
-      Scenes.later(scene, 3, () => {
+      beat(scene, 1, () => Scenes.camera(player, [1760, 3060, 650], [1757, 3072, 350]));
+      beat(scene, 3, () => {
         Scenes.fade(player, false);
         Scenes.walk(azali, [1755, 3068, 0]);
       });
-      Scenes.later(scene, 5, () => {
+      beat(scene, 5, () => {
         // The last two tiles walk into the fountain's own tile. The cache clips it and the
         // fountain actor stands on it, so the walk takes the scripted clipping exemption;
         // the earlier approach stays ordinary. The flag goes before the splash.
         azali?.setFlag?.(IGNORE_CLIPPING_FLAG);
         Scenes.walk(azali, [1757, 3068, 0]);
       });
-      Scenes.later(scene, 9, () => {
+      beat(scene, 9, () => {
         azali?.removeFlag?.(IGNORE_CLIPPING_FLAG);
         fountain?.performAnimation(new Animation(FOUNTAIN_SPLASH_ANIMATION));
         if (azali) Scenes.removeActor(scene, azali);
       });
-      Scenes.later(scene, 15, () => {
+      beat(scene, 15, () => {
         setRecruit(player, PUB, 2);
         Scenes.fade(player, true);
       });
-      Scenes.later(scene, 17, () => {
-        Scenes.end(player, false);
-        player.moveTo(new Location(1756, 3070, 0));
-        Scenes.face(player, [1756, 3069]);
-        Scenes.controls(player, true, true);
-        Scenes.later(player, 2, () => Scenes.fade(player, false));
-        Scenes.later(player, 4, () => {
-          Scenes.controls(player, false);
-          Scenes.closeFade(player);
-          play(player, AZALI_SOBER_NPC_ID, V.AZALI_FOUNTAIN, after(STEP.DUNK));
-        });
+      beat(scene, 17, () => {
+        land(player, [1756, 3070, 0], () => play(player, AZALI_SOBER_NPC_ID, V.AZALI_FOUNTAIN, after(STEP.DUNK)), { face: [1756, 3069] });
       });
     });
   }
@@ -1216,7 +1358,7 @@ module.exports = function registerTwilightPromiseQuest(api) {
   // ==========================================================================
 
   function beginMezanFight(player) {
-    if (Scenes.get(player) || recruit(player, COLOSSEUM) !== 1) return;
+    if (inScene(player) || recruit(player, COLOSSEUM) !== 1) return;
     player.getPacketSender().sendInterfaceRemoval(); // his line goes with the fade (7c529e18 tick 1327)
     Scenes.fade(player, true);
     Scenes.controls(player, true);
@@ -1351,12 +1493,12 @@ module.exports = function registerTwilightPromiseQuest(api) {
   // ==========================================================================
 
   function beginVerdict(player) {
-    if (Scenes.get(player)) return;
+    if (inScene(player)) return;
     advance(player, STAGE_VERDICT);
     Scenes.hold(player);
     Scenes.fade(player, true);
     Scenes.controls(player, true, true);
-    Scenes.later(player, 2, () => {
+    whenDark(player, () => {
       const scene = openScene(player, "verdict", PALACE_BOUNDS, {}, [1684, 3157, 0]);
       Scenes.controls(player, true, true);
       Scenes.face(player, [1680, 3159]);
@@ -1365,49 +1507,43 @@ module.exports = function registerTwilightPromiseQuest(api) {
       scene.velam = scene.knights[KNIGHT_ACTORS.indexOf(VELAM_ACTOR_ID)];
       scene.furia = Scenes.actor(scene, FURIA_ACTOR_ID, [1684, 3156], [1686, 3158]);
       scene.ennius = Scenes.actor(scene, ENNIUS_ACTOR_ID, [1682, 3156], [1684, 3156]);
-      Scenes.later(scene, 1, () => Scenes.camera(player, [1684, 3161, 420], [1671, 3156, 220]));
-      Scenes.later(scene, 2, () => Scenes.fade(player, false));
-      Scenes.later(scene, 3, () => {
+      beat(scene, 1, () => Scenes.camera(player, [1684, 3161, 420], [1671, 3156, 220]));
+      beat(scene, 2, () => Scenes.fade(player, false));
+      beat(scene, 3, () => {
         scene.ennius?.setPositionToFace(null);
         Scenes.walk(scene.ennius, [1679, 3156, 0]);
       });
-      Scenes.later(scene, 6, () => scene.ennius && Scenes.face(scene.ennius, [1676, 3158]));
-      Scenes.later(scene, 7, () => play(player, ENNIUS_NPC_ID, V.TWINS_LETTER, after("yqVhSV")));
+      beat(scene, 6, () => scene.ennius && Scenes.face(scene.ennius, [1676, 3158]));
+      beat(scene, 7, () => speak(scene, ENNIUS_NPC_ID, V.TWINS_LETTER, "yqVhSV"));
     });
   }
 
   /** The cutscene's narrated beats, played on the capture's ticks before the lines go on. */
   function verdictOrAftermathCue(player, stepId) {
     const scene = Scenes.get(player);
-    if (!scene) {
-      // Replayed without its scene (after a relog): the guard has gone, the Prince goes on.
-      if (stepId === STEP.GUARD_LEAVES) {
-        advance(player, STAGE_GUARD_LEFT);
-        play(player, ITZLA_NPC_ID, V.AFTER_CULTISTS, after(STEP.GUARD_LEAVES));
-      }
-      return;
-    }
+    if (!scene || taken(player)) return; // the lines are the scene's: without it they lead nowhere
+    scene.lines = null;
     Scenes.hold(player);
     if (stepId === STEP.VELAM_STEPS) {
       scene.ennius?.setPositionToFace(null);
       Scenes.walk(scene.ennius, [1679, 3158, 0]);
       Scenes.walk(scene.velam, [1679, 3159, 0]);
-      Scenes.later(scene, 2, () => scene.velam && Scenes.face(scene.velam, [1679, 3149]));
-      Scenes.later(scene, 3, () => play(player, ENNIUS_NPC_ID, V.TWINS_LETTER, after(STEP.VELAM_STEPS)));
+      beat(scene, 2, () => scene.velam && Scenes.face(scene.velam, [1679, 3149]));
+      beat(scene, 3, () => speak(scene, ENNIUS_NPC_ID, V.TWINS_LETTER, STEP.VELAM_STEPS));
       return;
     }
     if (stepId === STEP.VELAM_KILLED) {
       if (scene.ennius && scene.velam) Scenes.face(scene.ennius, scene.velam.getLocation());
       scene.ennius?.performAnimation(new Animation(ENNIUS_STRIKE_ANIMATION, 5));
       playSound(player, ENNIUS_STRIKE_SOUND);
-      Scenes.later(scene, 1, () => {
+      beat(scene, 1, () => {
         for (const sound of VELAM_FALL_SOUNDS) playSound(player, sound);
         scene.velam?.performAnimation(new Animation(VELAM_FALL_ANIMATION, 20));
         scene.velam?.showHitsplat?.(VELAM_DAMAGE, { mine: 17, others: 17 }, { current: 0, max: VELAM_DAMAGE });
       });
-      Scenes.later(scene, 4, () => scene.velam && Scenes.removeActor(scene, scene.velam));
-      Scenes.later(scene, 6, () => scene.ennius && Scenes.face(scene.ennius, [1675, 3159]));
-      Scenes.later(scene, 7, () => play(player, ENNIUS_NPC_ID, V.TWINS_LETTER, after(STEP.VELAM_KILLED)));
+      beat(scene, 4, () => scene.velam && Scenes.removeActor(scene, scene.velam));
+      beat(scene, 6, () => scene.ennius && Scenes.face(scene.ennius, [1675, 3159]));
+      beat(scene, 7, () => speak(scene, ENNIUS_NPC_ID, V.TWINS_LETTER, STEP.VELAM_KILLED));
       return;
     }
     if (stepId === STEP.KNIGHTS_LEAVE) {
@@ -1415,22 +1551,13 @@ module.exports = function registerTwilightPromiseQuest(api) {
       for (const knight of scene.knights.filter((npc) => npc && npc !== scene.velam)) {
         for (const [x, y] of [[1677, 3156], [1680, 3156], [1681, 3150]]) Scenes.walk(knight, [x, y, 0]);
       }
-      Scenes.later(scene, 3, () => {
+      beat(scene, 3, () => {
         advance(player, STAGE_VERDICT_DONE);
         if (held(player, LETTER_ITEM_ID)) player.getInventory().deleteNumber(LETTER_ITEM_ID, 1);
         Scenes.fade(player, true);
       });
-      Scenes.later(scene, 5, () => {
-        Scenes.end(player, false);
-        player.moveTo(new Location(1683, 3156, 0));
-        Scenes.face(player, [1684, 3156]);
-        Scenes.controls(player, true, true);
-        Scenes.later(player, 2, () => Scenes.fade(player, false));
-        Scenes.later(player, 4, () => {
-          Scenes.controls(player, false);
-          Scenes.closeFade(player);
-          play(player, ENNIUS_NPC_ID, V.TWINS_LETTER, after(STEP.KNIGHTS_LEAVE));
-        });
+      beat(scene, 5, () => {
+        land(player, [1683, 3156, 0], () => play(player, ENNIUS_NPC_ID, V.TWINS_LETTER, after(STEP.KNIGHTS_LEAVE)), { face: [1684, 3156] });
       });
       return;
     }
@@ -1438,17 +1565,8 @@ module.exports = function registerTwilightPromiseQuest(api) {
       advance(player, STAGE_GUARD_LEFT);
       syncSideVarbits(player, 1);
       Scenes.fade(player, true);
-      Scenes.later(scene, 2, () => {
-        Scenes.end(player, false);
-        player.moveTo(new Location(1453, 3173, 0));
-        Scenes.face(player, [1454, 3173]);
-        Scenes.controls(player, true, true);
-        Scenes.later(player, 2, () => Scenes.fade(player, false));
-        Scenes.later(player, 4, () => {
-          Scenes.controls(player, false);
-          Scenes.closeFade(player);
-          play(player, ITZLA_NPC_ID, V.AFTER_CULTISTS, after(STEP.GUARD_LEAVES));
-        });
+      beat(scene, 2, () => {
+        land(player, [1453, 3173, 0], () => play(player, ITZLA_NPC_ID, V.AFTER_CULTISTS, after(STEP.GUARD_LEAVES)), { face: [1454, 3173] });
       });
     }
   }
@@ -1457,15 +1575,36 @@ module.exports = function registerTwilightPromiseQuest(api) {
   // Renu and the Teomat
   // ==========================================================================
 
-  /** Feeding Renu: she eats (the box can't be continued), and nine ticks later takes it. */
+  /** The players feeding Renu, each with the held box of it and whether they are `still` there. */
+  const feeding = new Map();
+
+  /** The feeding is over, done or not; its box goes with it if it is still the one up. */
+  function stopFeeding(player) {
+    const meal = feeding.get(player);
+    if (!meal) return;
+    feeding.delete(player);
+    if (!taken(player) && player.getDialogueManager().getCurrent() === meal.box) player.getPacketSender().sendInterfaceRemoval();
+  }
+
+  /**
+   * Feeding Renu: she eats (the box can't be continued), and nine ticks later takes it. Ours (no public recording): a player
+   * who died, went away or let go of the feed meanwhile still has her to feed.
+   */
   function feedRenu(player, renu) {
     if (!held(player, FEED_ITEM_ID)) return;
     const text = "Renu eagerly takes the feed from you.";
     player.performAnimation(new Animation(RENU_FEED_PLAYER_ANIMATION));
     renu?.performAnimation?.(new Animation(RENU_FEED_ANIMATION));
-    heldItemBox(player, FEED_ITEM_ID, text);
+    const meal = { box: heldItemBox(player, FEED_ITEM_ID, text), still: stillAt(player) };
+    feeding.set(player, meal);
     Scenes.later(player, RENU_FEED_TICKS, () => {
-      if (held(player, FEED_ITEM_ID)) player.getInventory().deleteNumber(FEED_ITEM_ID, 1);
+      if (feeding.get(player) !== meal) return;
+      if (!meal.still() || !held(player, FEED_ITEM_ID) || stage(player) !== STAGE_FEED) {
+        stopFeeding(player);
+        return;
+      }
+      feeding.delete(player);
+      player.getInventory().deleteNumber(FEED_ITEM_ID, 1);
       advance(player, STAGE_FED);
       api.emitCustomEvent("quetzal:unlock", { player });
       play(player, REGULUS_NPC_ID, V.REGULUS_AGAIN, (steps) => [
@@ -1487,6 +1626,7 @@ module.exports = function registerTwilightPromiseQuest(api) {
     const { player } = event;
     if (event.npcId !== RENU_FEED_NPC_ID || stage(player) !== STAGE_FEED) return false;
     event.handled = true;
+    if (feeding.has(player)) return true; // she is eating
     if (!held(player, FEED_ITEM_ID)) {
       player.sendMessage("Renu looks at you hungrily.");
       return true;
@@ -1568,7 +1708,7 @@ module.exports = function registerTwilightPromiseQuest(api) {
   // ==========================================================================
 
   function beginBattle(player) {
-    if (Scenes.get(player) || stage(player) !== STAGE_BATTLE) return;
+    if (inScene(player) || stage(player) !== STAGE_BATTLE) return;
     player.getPacketSender().sendInterfaceRemoval(); // his line goes with the fade (7c529e18 tick 2556)
     Scenes.fade(player, true);
     Scenes.controls(player, true);
@@ -1657,6 +1797,7 @@ module.exports = function registerTwilightPromiseQuest(api) {
 
   /** Servius, gravely wounded: the guard's report, then he is carried away. */
   function beginAftermath(player) {
+    if (waiting.has(player)) return;
     const current = Scenes.get(player);
     if (current) current.handingOver = true;
     advance(player, STAGE_AFTERMATH);
@@ -1683,20 +1824,11 @@ module.exports = function registerTwilightPromiseQuest(api) {
       beat(scene, 3 + AFTERMATH_STEPS, () => Scenes.face(player, [1456, 3171]));
       beat(scene, 6, () => {
         if (scene.guard) Scenes.face(scene.guard, [1452, 3174]);
-        play(player, ITZLA_NPC_ID, V.AFTER_CULTISTS, after(STEP.AFTERMATH));
+        speak(scene, ITZLA_NPC_ID, V.AFTER_CULTISTS, STEP.AFTERMATH);
       });
     };
     if (current) beat(current, 2, open);
     else whenDark(player, open);
-  }
-
-  /** A step up to Servius waits for the player's turn: one who is killed or moved before it does not take it where they are then. */
-  function dropHeldStep(mobile) {
-    if (mobile?.isPlayer?.() && Scenes.get(mobile)?.name === "aftermath") mobile.getMovementQueue().clearHeldStep();
-  }
-
-  function dropHeldStepOfDying({ player }) {
-    dropHeldStep(player);
   }
 
   function sceneEnded(player, scene, logout) {
@@ -1705,6 +1837,7 @@ module.exports = function registerTwilightPromiseQuest(api) {
     }
     if (scene.name === "aftermath") player.getMovementQueue().clearHeldStep?.();
     if (!logout && scene.left) {
+      closeSceneBox(player, scene);
       Scenes.closeFade(player);
       syncSideVarbits(player); // the Prince of the aftermath stands at the Teomat again
     }
@@ -1794,12 +1927,16 @@ module.exports = function registerTwilightPromiseQuest(api) {
   function handleLogout({ player }) {
     if (!player) return;
     stopFollowing(player, false);
+    waiting.delete(player);
+    feeding.delete(player);
     Scenes.end(player, true);
     Scenes.cancel(player);
   }
 
   function handleProcess({ player }) {
     if (followers.has(player)) tickFollower(player);
+    if (feeding.get(player)?.still() === false) stopFeeding(player);
+    keepSpeaking(player);
   }
 
   api.persistAttribute(RECRUITS_ATTRIBUTE, 0);
@@ -1831,7 +1968,9 @@ module.exports = function registerTwilightPromiseQuest(api) {
   api.onCustomEvent("npc-dialogue:hook", handleStartHook);
   api.onCustomEvent("npc-dialogue:choice", handleChoice);
   api.onCustomEvent("npc-dialogue:menu", trimRegulusMenu);
+  api.onCustomEvent("npc-dialogue:menu", holdMenu);
   api.onCustomEvent("npc-dialogue:line", handleLine);
+  api.onCustomEvent("npc-dialogue:line", endStaleTalk);
   api.onCustomEvent("npc-dialogue:action", handleAction);
   api.onCustomEvent("npc-dialogue:action", handleFedBox);
   api.onCustomEvent("door:toggle", handleGate);
@@ -1852,8 +1991,9 @@ module.exports = function registerTwilightPromiseQuest(api) {
   api.onItemAction("Incriminating letter", { Read: readLetter });
   api.onCombatHitResolved(countMezanAttack);
   api.onCustomEvent("combat:damage-applied", updateMezanHud);
-  api.onCustomEvent("player:death-began", dropHeldStepOfDying);
-  api.core.Mobile?.onBeforeTeleport(dropHeldStep);
+  holdSceneClicks(api, heldByScene);
+  api.onCustomEvent("player:death-began", leftByDeath);
+  api.core.Mobile?.onBeforeTeleport(leftByMove);
   api.onNpcHitModify(blockMezanHit);
   api.onNpcBeforeDeath(keepMezanStanding);
   api.onNpcBeforeDeath(keepItzlaStanding);

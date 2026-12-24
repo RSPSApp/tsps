@@ -30,6 +30,19 @@ const CHILDREN_OF_THE_SUN = 'children_of_the_sun';
 
 const I = core.ItemIdentifiers;
 
+/** The transcript step with these words, or this id, as the engine puts it in a dialogue event. */
+function stepOf(page, matches) {
+  const find = (steps) => {
+    for (const step of steps ?? []) {
+      const found = matches(step) ? step : find(step.steps) ?? find(step.options?.flatMap((option) => option.steps ?? []));
+      if (found) return found;
+    }
+    return null;
+  };
+  const { variants = {}, branches = {} } = runtime.loadTranscripts({ core })[page] ?? {};
+  return find([...Object.values(variants), ...Object.values(branches)].flat());
+}
+
 let transcriptCalls = [];
 runtime.startTranscript = (_api, _player, npcId, page, variant) => {
   transcriptCalls.push({ npcId, page, variant });
@@ -182,12 +195,16 @@ function harness({ registerFinalDawn = false } = {}) {
   events.set('quest:get-stage', getStage);
 
   const line = (player, text, npcId) => {
-    const event = { player, npcId, text, handled: false };
+    const step = stepOf(PAGE, (entry) => (entry.player ?? entry.text ?? entry.npc) === text) ?? { npc: text };
+    const event = { player, npc: null, startedOn: player.getLocation().clone(), npcId, step, text,
+      pages: [{ page: PAGE }], playing: { page: PAGE }, skip: false };
     for (const handler of events.get('npc-dialogue:line') ?? []) handler(event);
     return event;
   };
   const action = (player, stepId) => {
-    const event = { player, stepId, pages: [{ page: PAGE }], handled: false };
+    const step = stepOf(PAGE, (entry) => entry.id === stepId) ?? { id: stepId };
+    const event = { player, npc: null, startedOn: player.getLocation().clone(), step, stepId, text: step.text,
+      ...(step.type === 'message' ? { kind: 'message' } : {}), pages: [{ page: PAGE }], playing: { page: PAGE }, handled: false };
     for (const handler of events.get('npc-dialogue:action') ?? []) handler(event);
     return event;
   };
@@ -315,7 +332,7 @@ test('fresh stage 0 follows the registered mandatory edges to the completion wir
   const welcomed = [];
   h.api.onCustomEvent('quetzal:first-trip-welcomed', event => welcomed.push(event.player));
   for (const handler of h.events.get('npc-dialogue:hook') ?? []) {
-    handler({ player: p, npcId: 12892, hook: 'quest:twilight-s-promise:start' });
+    handler({ player: p, npc: null, startedOn: p.getLocation().clone(), npcId: 12892, hook: 'quest:twilight-s-promise:start' });
   }
   assert.equal(h.quest.getStage(p), 2);
   assert.equal(p.varbits.get(STAGE_VARBIT), 2);
@@ -446,10 +463,12 @@ test('fresh stage 0 follows the registered mandatory edges to the completion wir
   assert.equal(h.quest.getStage(p), 44);
   assert.equal(h.variants[0]({ player: p, npcId: 12894, npc: { getLocation: () => new core.Location(1451, 3194, 0) } }), 'the-twilight-emissaries-talking-to-metzli');
 
-  // Fixture: the aftermath has played to the guard's departure. The registered action and final line are real.
+  // The guard's departure is the aftermath's: without its scene (a line left over from it) it moves nothing.
   h.quest.setStage(p, 46);
   h.action(p, 'rp2e-K');
-  assert.equal(h.quest.getStage(p), 48);
+  assert.equal(h.quest.getStage(p), 46);
+  // Fixture: the aftermath has played to it (twilights-promise-leaving.test.cjs plays it). The final line is real.
+  h.quest.setStage(p, 48);
   const unmetEnding = h.line(p, "Thank you, iknami. Timoiva for now, and may the sun light your way.", ITZLA);
   unmetEnding.before?.();
   assert.equal(h.quest.getStage(p), 48, 'the last line shows before the quest completes');

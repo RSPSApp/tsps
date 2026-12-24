@@ -116,6 +116,16 @@ name a recording by its first eight characters.
   1451,3173, then turns to him, and Itzla from 1453,3177 to 1453,3174, a tile a tick (7c529e18 t2703-2707, c01f812a
   t3123-3127, f767aa45 t10212-10216, 5cf2495e t14497-14501, 1695 t2389-2392). Both stood still. Ours:
   a player who dies, teleports or is moved during the battle or its aftermath stays where that takes them, and goes on by speaking to Itzla.
+- **fixed** A player who dies, teleports, logs out or is moved during any of the scenes, or while the pocket, the chest or
+  Renu's feed takes its ticks, stays where that takes them, free, with the screen back and no box left up, and speaks to the
+  same person to go on. What the scene or errand had already given stays given; nothing more comes. Before, the scene could
+  carry them off, speak to them there or leave its box up, and the aftermath's last lines, continued from anywhere,
+  completed the quest. A step away from Renu while she eats, or the feed dropped, leaves her to feed again. No line, box or
+  menu of the quest's talks goes on for a player moved away from it: Itzla's offer of The Heart of Darkness could be
+  taken from anywhere. Ours (no public recording).
+- **fixed** While a scene holds the player, Escape, the run orb, the side tabs and the world do nothing. Each closed the open
+  line, and in the judgement and the aftermath the player stayed there until a relog. A line closed by
+  anything else comes again. Ours (no public recording), as in the other quests' scenes (`holdSceneClicks`).
 - **open** In the battle live also plays the fight's area sounds for the pairs around the player.
 
 ## Runs

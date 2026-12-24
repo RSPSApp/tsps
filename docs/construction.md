@@ -556,8 +556,13 @@ the generic Ladders plugin's `ladders:climb`, which otherwise claims every Climb
   (3689 / 3690) when those boxing gloves are worn in the weapon slot. Live sends the destination,
   exactmove delays 30/69 and sequence delay 30 on the tick after the click once the player is on
   the rope (rsprox.net 2770 ticks 2035, 8174, 8198; 2772 ticks 3224, 3234, 3239; rev 229.1, world
-  367, 30 Mar 2025). Ours starts that climb from the click tile, which may be beside the rope.
-  Exit lands on the rope tile. Gloves still in the pack keep the nogloves climb (2770 tick 8174).
+  367, 30 Mar 2025). The click tick faces the ring and the climb starts on the next tick (2770
+  ticks 8112-8113 face 1536 then climb east; 2772 ticks 1243-1244 face 1024 then climb north).
+  Exactmove angles are east 1536, west 512, north 1024 and
+  south 0 (2770 ticks 2035 and 8198; 2772 ticks 1244 and 1253). A corner step keeps the east or
+  west angle of its sideways part (2772 tick 3732). Ours starts that climb from the click tile,
+  which may be beside the rope. Exit lands on the rope tile. Gloves still in the pack keep the
+  nogloves climb (2770 tick 8174).
   The boxing ring refuses "You can't wear weapons or armour in the boxing ring (except boxing
   gloves)." on the way in, and inside it Wear of anything else says "You can't equip any item
   other than the boxing gloves in the boxing ring." (2770 tick 7062). The fencing ring refuses
@@ -583,9 +588,11 @@ the generic Ladders plugin's `ladders:climb`, which otherwise claims every Climb
   leave stay as the earlier burns fix.
 - **Boxing gloves:** Wear puts 7671 / 7673 in the weapon slot, takes off a shield (two-handed)
   and anything in the glove slot, and sets ready 3677 and walk 3680 with run 824 (2770 tick 8177;
-  Wiki). Other gloves cannot be worn over them (Wiki). The engine still does not treat cache
-  wearPos3 (hands) as a third worn slot, so putting ordinary gloves on is refused in content
-  while the boxing gloves are worn rather than by the equip path itself.
+  Wiki). An attack plays `human_boxing_jab` 3678 (2770 ticks 9738, 9761, 9765, 9769) and a block
+  plays `human_boxing_block` 3679 (2770 tick 9719). Other gloves cannot be worn over them (Wiki).
+  The engine still does not treat cache wearPos3 (hands) as a third worn slot, so putting ordinary
+  gloves on is refused in content while the boxing gloves are worn rather than by the equip path
+  itself.
 - **Racks:** "What do you want to take?" with gloves, "Wooden sword" and shield and the pugel by
   tier (2773). These items don't leave the house.
 - **Not done:** boxing-ring and fencing-ring teleport refusals (no recording); ranging-pedestal

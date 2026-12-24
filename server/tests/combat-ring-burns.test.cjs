@@ -68,6 +68,7 @@ test("climbing out over the ropes clears the burns", (t) => {
     definition: { getName: () => "Combat ring", getInteractions: () => ["Climb-over"] },
     location: { x: 2999, y: 3001, z: 0 }, handled: false });
   assert.equal(handled, true);
+  core.TaskManager.process();
   assert.equal(player.getLocation().getX(), 2999, "climbed out");
   assert.equal(remaining(player), 0);
 });
@@ -100,6 +101,7 @@ test("climbing into the ring keeps the burns", (t) => {
   PM.emitObjectInteraction({ player, object: rope, objectId: ROPE(), clickType: 1, option: "Climb-over",
     definition: { getName: () => "Combat ring", getInteractions: () => ["Climb-over"] },
     location: { x: 2999, y: 3001, z: 0 }, handled: false });
+  core.TaskManager.process();
   assert.equal(player.getLocation().getX(), 3000, "climbed in");
   assert.ok(remaining(player) > 0);
 });

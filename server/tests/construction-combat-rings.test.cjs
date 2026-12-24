@@ -148,7 +148,11 @@ test("boxing gloves take the boxing stance and push leather gloves off the hands
   const def = core.ItemDefinition.forId(RED_GLOVES);
   assert.equal(def.getStandAnim(), 3677);
   assert.equal(def.getWalkAnim(), 3680);
+  assert.equal(def.getAttackAnim(), 3678, "human_boxing_jab (rsprox.net 2770 ticks 9738, 9761)");
+  assert.equal(def.getBlockAnim(), 3679, "human_boxing_block (rsprox.net 2770 tick 9719)");
   assert.equal(core.ItemDefinition.forId(BLUE_GLOVES).getStandAnim(), 3677);
+  assert.equal(core.ItemDefinition.forId(BLUE_GLOVES).getAttackAnim(), 3678);
+  assert.equal(core.ItemDefinition.forId(BLUE_GLOVES).getBlockAnim(), 3679);
   wear(f.p, LEATHER_GLOVES);
   assert.equal(f.p.getEquipment().getItems()[Equipment.HANDS_SLOT]?.getId(), LEATHER_GLOVES);
   wear(f.p, RED_GLOVES);
@@ -156,6 +160,42 @@ test("boxing gloves take the boxing stance and push leather gloves off the hands
   assert.equal(f.p.getEquipment().getItems()[Equipment.HANDS_SLOT]?.getId() ?? -1, -1,
     "hands empty while boxing gloves are worn (rsprox.net 2770 tick 8177 identKit)");
   assert.equal(f.p.getInventory().contains(LEATHER_GLOVES), true);
+  assert.equal(f.p.getAttackAnim(), 3678);
+  assert.equal(f.p.getBlockAnim(), 3679);
+});
+
+test("a north or south Climb-over faces the ring, then jumps with the captured angle", async t => {
+  const f = owner(t, { COMBAT_RING: "BOXING_RING", RACK: "GLOVE_RACK" });
+  const mats = new Set(f.house.furnitureObjects
+    .filter(object => [13126, 13127, 13128].includes(object.getId()))
+    .map(object => `${object.getLocation().getX()},${object.getLocation().getY()}`));
+  const rope = f.house.furnitureObjects.find(object => {
+    if (![13129, 13130, 13131, 13132].includes(object.getId())) return false;
+    const at = object.getLocation();
+    return mats.has(`${at.getX()},${at.getY() - 1}`) && !mats.has(`${at.getX()},${at.getY() + 1}`);
+  });
+  assert.ok(rope, "a north boxing rope");
+  const ropeAt = rope.getLocation();
+  f.p.moveTo(new core.Location(ropeAt.getX(), ropeAt.getY() + 1, POSITION.plane));
+  f.p.setNeedsPlacement(false);
+  f.p.setPositionToFace(new core.Location(ropeAt.getX() + 1, ropeAt.getY() + 1, POSITION.plane));
+  await f.conn.dispatch([climbPacket(rope)]);
+  turn(f);
+  assert.equal(f.p.getForceMovement() ?? null, null, "the jump waits until the player faces the ring");
+  assert.equal(f.p.getFacingAngle() & 2047, 0, "faces south into the ring (rsprox.net 2772 tick 1253)");
+  for (let i = 0; i < 8 && !f.p.getForceMovement(); i++) turn(f);
+  const enter = f.p.getForceMovement();
+  assert.ok(enter, "south entry exactmove");
+  assert.equal(enter.getDirection(), 0, "south exactmove angle 0 (rsprox.net 2772 tick 1253)");
+  waitUntilClear(f);
+  f.p.setPositionToFace(new core.Location(f.p.getLocation().getX() + 1, f.p.getLocation().getY(), POSITION.plane));
+  await f.conn.dispatch([climbPacket(rope)]);
+  turn(f);
+  assert.equal(f.p.getForceMovement() ?? null, null, "the exit waits until the player faces the ring");
+  assert.equal(f.p.getFacingAngle() & 2047, 1024, "faces north out of the ring (rsprox.net 2772 tick 1243)");
+  for (let i = 0; i < 8 && !f.p.getForceMovement(); i++) turn(f);
+  assert.equal(f.p.getForceMovement()?.getDirection(), 1024, "north exactmove angle 1024 (rsprox.net 2772 tick 1244)");
+  assert.equal(f.p.getLocation().getY(), ropeAt.getY(), "exit lands on the north rope");
 });
 
 test("inside a boxing ring only boxing gloves may be worn", async t => {

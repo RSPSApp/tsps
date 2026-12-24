@@ -6,7 +6,10 @@ const House = require("./House.Construction");
 
 // Combat room rings (rsprox.net 2770-2773, rev 229.1, world 367; Wiki): Climb-over on the ropes
 // plays human_get_over_combatring_nogloves (redgloves/bluegloves when those gloves are worn) with
-// sequence delay 30 and an exactmove of delays 30/69 onto the tile across. The boxing ring refuses
+// sequence delay 30 and an exactmove of delays 30/69 onto the tile across. The player faces that
+// jump first when they are not already facing it (rsprox.net 2770 ticks 8112-8113; 2772 ticks
+// 1243-1244). Exactmove angles: east 1536, west 512, north 1024, south 0 (2770 ticks 2035 and
+// 8198; 2772 ticks 1244 and 1253). The boxing ring refuses
 // "You can't wear weapons or armour in the boxing ring (except boxing gloves)." on the way in and
 // "You can't equip any item other than the boxing gloves in the boxing ring." once inside. The
 // fencing ring refuses "You can't wear any armour in the fencing ring." The combat ring takes
@@ -60,6 +63,7 @@ const RACKS = {
 };
 const BOXING_GLOVES = new Set([RED_GLOVES, BLUE_GLOVES]);
 const CLIMB_DELAY = 30, CLIMB_LAND = 69;
+const pendingClimbs = new WeakMap();
 
 const tileKey = (x, y, z) => `${x},${y},${z}`;
 
@@ -124,9 +128,25 @@ function climbOver(event) {
     if (!allowedIn(player, ring.rule)) return true;
     to = new Location(x + step[0], y + step[1], z);
   }
+  if (pendingClimbs.has(player) || player.getForceMovement()) return true;
+  const dx = to.getX() - here.getX(), dy = to.getY() - here.getY();
+  const angle = climbAngle(dx, dy);
+  // Face the ring on this tick and jump on the next (rsprox.net 2770 ticks 8112-8113 face 1536,
+  // then climb east; 2772 ticks 1243-1244 face 1024, then climb north). The click can already
+  // turn the player toward the rope, so the jump still waits a tick for that face to show.
+  const [fx, fy] = faceStep(angle);
+  player.getMovementQueue().reset();
+  player.forcePositionToFace(here.clone().add(fx, fy));
+  const pending = { x: here.getX(), y: here.getY(), z: here.getZ(), to, inside };
+  pendingClimbs.set(player, pending);
+  TaskManager.submit(new RingClimbTask(player, pending));
+  return true;
+}
+
+function beginClimb(player, to, inside) {
   const gloves = player.getEquipment().getItems()[Equipment.WEAPON_SLOT]?.getId?.();
   const seq = CLIMB[gloves] ?? CLIMB.none;
-  const from = here.clone();
+  const from = player.getLocation().clone();
   const dx = to.getX() - from.getX(), dy = to.getY() - from.getY();
   player.moveTo(to);
   syncAttack(player);
@@ -139,13 +159,43 @@ function climbOver(event) {
   return true;
 }
 
-/** Live exactmove angle: east 1536, west 512, north 0, south 1024 (rsprox.net 2770/2772). */
+class RingClimbTask extends Task {
+  constructor(player, pending) {
+    super(1, player, false);
+    this.player = player;
+    this.pending = pending;
+  }
+  execute() {
+    const { player, pending } = this;
+    this.stop();
+    if (pendingClimbs.get(player) !== pending) return;
+    pendingClimbs.delete(player);
+    const here = player.getLocation();
+    if (here.getX() !== pending.x || here.getY() !== pending.y || here.getZ() !== pending.z) return;
+    if (!House.houseFor(player) || player.getForceMovement()) return;
+    beginClimb(player, pending.to, pending.inside);
+  }
+}
+
+/**
+ * Live exactmove angle, passed through PlayerSession when it is not a direction index:
+ * east 1536, west 512, north 1024, south 0 (rsprox.net 2770 ticks 2035 and 8198; 2772 ticks
+ * 1244 and 1253). A corner step with an east or west part uses that side's angle
+ * (2772 tick 3732, (2009, 5734) to (2010, 5733), angle 1536).
+ */
 function climbAngle(dx, dy) {
   if (dx > 0) return 1536;
   if (dx < 0) return 512;
-  if (dy > 0) return 2; // PlayerSession remaps direction 2 to angle 0, as the chairs do.
-  if (dy < 0) return 1024;
-  return 2;
+  if (dy > 0) return 1024;
+  if (dy < 0) return 0;
+  return 0;
+}
+
+function faceStep(angle) {
+  if (angle === 1536) return [1, 0];
+  if (angle === 512) return [-1, 0];
+  if (angle === 1024) return [0, 1];
+  return [0, -1];
 }
 
 /** Instance.canAttack: players in the same ring, or both on the beam, may fight. */

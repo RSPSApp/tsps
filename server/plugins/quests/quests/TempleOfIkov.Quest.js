@@ -28,7 +28,7 @@ module.exports = function registerTempleOfIkovQuest(api) {
   const { Item, Skill, ItemIdentifiers, NpcIdentifiers } = api.core;
   const { registerQuest, refreshQuestList, startTranscript, questStartMessage } = require("../QuestRuntime");
   const ObstacleRunner = require("../../skills/agility/ObstacleRunner.Agility");
-  const { talkMaySetOff } = require("../../world/LastClick");
+  const { talkMaySetOff, stillThere, placeOf, tileOf } = require("../../world/LastClick");
   const { ownsAnywhere } = require("../OwnedItems.Quests");
   ObstacleRunner.init(api);
 
@@ -258,6 +258,8 @@ module.exports = function registerTempleOfIkovQuest(api) {
   const FIRE_WARRIOR_PRIVATE_NPC_IDS = new Set([FIRE_WARRIOR_NPC_ID]);
   const guardianChallenges = new WeakMap();
   const defeatedGuardian = new WeakMap();
+  /** The player's teleport serial as a Guardian called out over the staff: moved away since, it lets them be. */
+  const staffChallenges = new WeakMap();
   const guardianConversations = new WeakMap();
   const lucienConversations = new WeakMap();
 
@@ -605,6 +607,58 @@ module.exports = function registerTempleOfIkovQuest(api) {
     event.expression = CHATHEADS[speaker]?.[step.player ?? step.npc ?? step.text] ?? event.expression;
   }
 
+  // A line, menu or box still on screen after its player was moved away, died or began a teleport goes on to nothing: no
+  // stage, item, fight, scroll or next line. A walk closes the chat by itself. Ours: no public recording continues one.
+  const QUEST_NPC_IDS = new Set([...LUCIEN_NPC_IDS, ...GUARDIAN_NPC_IDS, WINELDA_NPC_ID, FIRE_WARRIOR_NPC_ID]);
+  const QUEST_PAGES = new Set([PAGE, GUARDIAN_PAGE, LUCIEN_PAGE]);
+  /** Steps of the two scenes spoken overhead, which nobody continues and which check their player themselves. */
+  const SCENE_STEP_IDS = new Set([TAKE_STAFF_ACTION_ID, FIRE_WARRIOR_KNOCKBACK_STEP_ID]);
+
+  /** The tile each player's talk began on, for its menus, whose events don't say. */
+  const talkTiles = new WeakMap();
+
+  const isAway = (player) => !player.isRegistered() || player.getHitpoints() <= 0 || player.isDyingReturn() || player.isTeleportingReturn();
+  /** Lucien is out of the world as his defeat's line can be continued: that talk is held to its own tile alone. */
+  function lostItsPlayer(event) {
+    const { player } = event, defeat = lucienDefeats.get(player);
+    if (isAway(player)) return true;
+    if (!defeat || defeat.npc !== event.npc) return !stillThere(player, placeOf(event));
+    return player.getTeleportSerial() !== defeat.teleportSerial || !stillThere(player, { from: event.startedOn });
+  }
+  const isQuestTalk = (event) => QUEST_NPC_IDS.has(event.npcId) && QUEST_PAGES.has(event.playing?.page)
+    && event.step?.presentation !== "overhead" && !SCENE_STEP_IDS.has(event.stepId);
+
+  function endTalk(player) {
+    player.getDialogueManager().reset();
+    player.getPacketSender().sendInterfaceRemoval();
+  }
+
+  /** The last of the line handlers: what they set to happen as the line shows or is continued waits for the check. */
+  function holdLine(event) {
+    if (!isQuestTalk(event)) return;
+    talkTiles.set(event.player, event.startedOn);
+    const { before, after } = event;
+    if (before) event.before = () => (lostItsPlayer(event) ? endTalk(event.player) : before());
+    else if (lostItsPlayer(event)) event.before = () => endTalk(event.player); // reached from a box
+    event.after = () => (lostItsPlayer(event) ? endTalk(event.player) : after?.());
+  }
+
+  /** An option picked or a step reached: true when the talk ends there. */
+  function endsStaleTalk(event) {
+    if (!isQuestTalk(event)) return false;
+    talkTiles.set(event.player, event.startedOn);
+    if (!lostItsPlayer(event)) return false;
+    event.handled = true;
+    event.end = true;
+    return true;
+  }
+
+  /** A menu reached from a box. */
+  function holdMenu(event) {
+    const { player, npc } = event;
+    if (isQuestTalk(event) && lostItsPlayer({ player, npc, startedOn: talkTiles.get(player) })) event.handled = true;
+  }
+
   /** Agreeing to help the Guardians hands over the Armadyl pendant (9p_LQ7). */
   function handleDialogueLine(event) {
     setRecordedHead(event);
@@ -653,6 +707,7 @@ module.exports = function registerTempleOfIkovQuest(api) {
       && event.pages?.some(page => page.page === PAGE && page.variants?.includes(STAFF_CHALLENGE_VARIANT))) {
       // rsprox.com 20d69018 t1607-1608, 7746f46d t2786-2787: the Guardian turns on the player a tick after the words.
       event.overheadTicks = 1;
+      staffChallenges.set(event.player, event.player.getTeleportSerial());
       return;
     }
     // Wiki (Armadyl pendant): a guardian gives another to a player helping them; the transcript's
@@ -748,6 +803,7 @@ module.exports = function registerTempleOfIkovQuest(api) {
   }
 
   function handleAction(event) {
+    if (endsStaleTalk(event)) return;
     const { player, npcId, stepId } = event;
     // Wiki transcript: "Lucien has given you another pendant!" as an item box; it drops to the floor
     // when the inventory is full. No public recording.
@@ -852,7 +908,8 @@ module.exports = function registerTempleOfIkovQuest(api) {
         || api.core.World.getNpcs().get(npc.getIndex()) !== npc || npc.getId() !== npcId
         || (npc.getOwner() != null && npc.getOwner() !== player)
         || npc.getPrivateArea() !== player.getPrivateArea()
-        || npc.getLocation().getZ() !== player.getLocation().getZ()) return;
+        || npc.getLocation().getZ() !== player.getLocation().getZ()
+        || (stepId === TAKE_STAFF_ACTION_ID && staffChallenges.get(player) !== player.getTeleportSerial())) return;
       event.handled = true;
       event.end = true;
       player.getPacketSender().sendInterfaceRemoval();
@@ -1036,11 +1093,11 @@ module.exports = function registerTempleOfIkovQuest(api) {
     if (!lucienDefeatable(killer) || lucienDefeats.has(killer)) return;
     // His defeat is played from here: gone at +7 as captured, even if he was walking (NPCDeathTask).
     event.animateAtOnce = true;
-    const defeat = {};
+    const defeat = { npc, teleportSerial: killer.getTeleportSerial() };
     lucienDefeats.set(killer, defeat);
     let ticks = 0;
     const task = new api.core.Task(1, killer, false), stop = task.stop.bind(task);
-    // Cut short (the player's tasks cancelled): his line closes, and he can be beaten again.
+    // Cut short (the player dead, moved away, teleporting or with their tasks cancelled): his line closes, and he can be beaten again.
     task.stop = () => {
       stop();
       if (lucienDefeats.get(killer) !== defeat) return;
@@ -1052,7 +1109,8 @@ module.exports = function registerTempleOfIkovQuest(api) {
     };
     task.execute = () => {
       ticks++;
-      if (lucienDefeats.get(killer) !== defeat || !lucienDefeatable(killer)) {
+      if (lucienDefeats.get(killer) !== defeat || !lucienDefeatable(killer) || isAway(killer)
+        || killer.getTeleportSerial() !== defeat.teleportSerial) {
         task.stop();
         return;
       }
@@ -1540,11 +1598,12 @@ module.exports = function registerTempleOfIkovQuest(api) {
     if (!player.isRegistered() || bracketByPlayer.has(player) || ObstacleRunner.isBusy(player) || !held(player, itemId)
       || api.core.MapObjects.getPrivateArea(player, objectId, object.getLocation()) !== object) return;
     const { DialogueChainBuilder, StatementDialogue, ActionDialogue } = api.core;
+    const from = tileOf(player);
     const chain = new DialogueChainBuilder();
     chain.add(new StatementDialogue(0, "You fit the lever into the bracket."));
     chain.add(new ActionDialogue(1, { execute: () => {
       player.getPacketSender().sendInterfaceRemoval();
-      if (!player.isRegistered() || bracketByPlayer.has(player) || !held(player, itemId)) return;
+      if (isAway(player) || !stillThere(player, { from }) || bracketByPlayer.has(player) || !held(player, itemId)) return;
       if (!api.core.ObjectManager.hideMapObjectFor(player, LEVER_BRACKET_ID, object.getLocation())) return;
       player.getInventory().deleteNumber(itemId, 1);
       showBracket(player, object, FITTED_LEVER_ID);
@@ -2033,6 +2092,9 @@ module.exports = function registerTempleOfIkovQuest(api) {
   api.onNpcDialogueVariant(selectVariant);
   api.onNpcDialogueCondition(answerCondition);
   api.onCustomEvent("npc-dialogue:line", handleDialogueLine);
+  api.onCustomEvent("npc-dialogue:line", holdLine);
+  api.onCustomEvent("npc-dialogue:choice", endsStaleTalk);
+  api.onCustomEvent("npc-dialogue:menu", holdMenu);
   api.onCustomEvent("npc-dialogue:action", handleAction);
   api.onNpcInteraction(handleNpcInteraction);
   api.onCustomEvent("ladders:climb", guardBootsStairs);

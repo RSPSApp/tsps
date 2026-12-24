@@ -81,7 +81,13 @@ staff) follows two public rsprox.com recordings on normal worlds: 7746f46d (13 D
 - **Lucien's death (ticks 3164-3173):** counted from hitpoints 0 (T): his line at T+1, held with no
   continue; at T+3 the smoke puff (animation 804, a smokepuff graphic on his tile and the smokepuff
   area sound, range 10); gone, and the line continuable, at T+7; the quest completes at
-  T+9 without a continue. Cut short before that, his line closes and he can be beaten again (ours: no public recording).
+  T+9 without a continue. Cut short before that, by a logout, a death, a move away or a teleport
+  begun, even one that lands after T+9, his line closes and he
+  can be beaten again (ours: no public recording).
+- **Moved away with a talk open (ours: no public recording):** a line, menu or box continued after its player
+  was moved away from where it opened, died, logged out or began a teleport closes and does nothing more: no
+  stage, item, fight or reward. The same holds for the lever's box and the staff's Guardian. Whoever is
+  talked to must still be there too, but for Lucien's defeat: he is gone as its line can be continued.
 - **The completion scroll (rsprox.com fd848627 t3143):** a yew longbow at zoom 400, placed at 78,128,
   with jingle 153.
 

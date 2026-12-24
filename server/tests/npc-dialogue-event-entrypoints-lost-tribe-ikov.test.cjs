@@ -1937,10 +1937,9 @@ test('Ikov removed originating Lucien cannot consume staff or complete through t
   assert.equal(f.house.isRegistered(), false);
   assert.ok(f.player.getDialogueManager().getCurrent(), 'the original conversation is still present before native Continue');
   await ikovGuardianFinish(f);
-  assert.equal(attempts.length, 1, 'real playback reaches the actual guarded terminal action');
+  assert.equal(attempts.length, 0, 'the talk ends with him gone, before its terminal action');
+  assert.equal(f.player.getDialogueManager().getCurrent() == null, true);
   assert.equal(f.quest.isComplete(f.player), false, 'removed originating Lucien cannot complete the quest');
-  assert.equal(attempts[0].npc === f.house, true, 'terminal event retains its actual originating NPC');
-  assert.equal(attempts[0].end, true);
   assert.deepEqual(ikovGuardianItems(f.player), items); assert.equal(f.quest.getStage(f.player), 60);
   assert.equal(f.player.getAttribute('quest.points') ?? 0, points);
   assert.deepEqual(f.player.getSkillManager().getSkills().getExperiences(), xp);

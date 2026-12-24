@@ -6,11 +6,14 @@ const assert = require("node:assert/strict");
 const { before, after, test } = require("node:test");
 require("./helpers/clean-hook-log.cjs");
 const h = require("./quest-capture-harness.cjs");
+const { PlayerSave } = require("../dist/game/entity/impl/player/persistence/PlayerSave");
+const { PluginManager } = require("../dist/plugins/PluginManager");
 
 const AWAY = [3222, 3222, 0], FIRE_WARRIOR = 3448;
 const CAMERA = ["sendCameraMoveTo", "sendCameraLookAt", "sendCameraReset"];
 /** Longer than any scene here, any teleport and a death with its respawn. */
 const LONG_ENOUGH = 30;
+const SCENE_END = 16;
 let core, TeleportHandler, TeleportType;
 
 before(async () => {
@@ -222,8 +225,9 @@ const SCENES = [
     await until(f, () => f.said.length > 0);
     f.serial = f.player.getTeleportSerial();
     return f;
-  }, (f, how, name) => {
+  }, (f, how, name, after) => {
     if (how === "their tasks cancelled") return; // still there for the Guardian to fight
+    if (after === 0) assert.equal(f.attacks.length, 0, `${name}: it does not turn on them`);
     assert.ok(f.attacks.every(({ hp, serial }) => hp > 0 && serial === f.serial), `${name}: it turns on nobody dead or gone`);
     assert.equal(f.guardian.getCombat().getTarget() === f.player, false, `${name}: and leaves them be`);
   }],
@@ -291,8 +295,10 @@ const SCENES = [
     };
     await f.beat();
     return f;
-  }, async (f, how, name) => {
-    if (f.gone || h.quest().isComplete(f.player)) return;
+  }, async (f, how, name, after) => {
+    assert.equal(h.quest().isComplete(f.player), after >= 9, `${name}: beaten only if it had come to its end`);
+    if (after < 9) assert.deepEqual([h.stage(f), f.player.getSkillManager().getExperience(core.Skill.FLETCHING)], [70, 0], `${name}: nothing given`);
+    if (f.gone || after >= 9) return;
     assert.equal(boxOf(f), -1, `${name}: his line is gone`);
     f.player.moveTo(new core.Location(3122, 3485, 0));
     ticks(f, 2);
@@ -319,12 +325,162 @@ for (const [scene, length, begin, check] of SCENES) {
           if (how !== "a death") assert.deepEqual(at(f), AWAY, name);
           assert.ok(at(f)[1] < 9000, `${name}: out of the dungeon`);
         }
-        await check?.(f, how, name);
+        await check?.(f, how, name, after);
         leave(f);
       }
     });
   }
 }
+
+for (const [scene, length, begin] of [["the Fire Warrior's door", 9, atTheDoor], ...SCENES]) {
+  test(`${scene}, logged out of on every tick and in again: as it was saved, and free`, async (t) => {
+    for (let after = 0; after <= length; after++) {
+      const f = await begin(t), name = `tick ${after}`;
+      ticks(f, after);
+      INTERRUPTS["a logout"](f);
+      f.player.setAttribute("temple-of-ikov:stage-layout", 2); // set at their first login: their stage is not one of the old numbering
+      const save = PlayerSave.fromPlayer(f.player), pack = (g) => g.player.getInventory().getItems().map((item) => [item?.getId(), item?.getAmount()].join("x"));
+      const was = [h.stage(f), pack(f)], stood = at(f);
+      leave(f);
+      const again = h.actor(t, { at: stood, done: [] });
+      again.camera = [];
+      save.applyToPlayer(again.player);
+      PluginManager.emitPlayerLogin({ player: again.player, username: again.player.getUsername() });
+      ticks(again, SCENE_END);
+      assert.deepEqual([h.stage(again), pack(again)], was, name);
+      assert.deepEqual(at(again), stood, name);
+      assert.equal(boxOf(again), -1, `${name}: no box`);
+      letGo(again, name);
+      leave(again);
+    }
+  });
+}
+
+const send = (packet) => (f) => f.connection.dispatch([typeof packet === "function" ? packet(f) : packet]);
+const widget = (groupId, childId, extra) => ({ type: "widget_action", widgetId: (groupId << 16) | childId, groupId, childId, buttonNum: 1, ...extra });
+/** Clicks that take nobody anywhere: a scene plays on as if they were not there. */
+const CLICKS = {
+  Escape: send({ type: "interface_close" }),
+  "the run orb": send((f) => ({ type: "varp_transmit", varpId: 173, value: f.player.isRunningReturn() ? 0 : 1 })),
+  "an emote": send(widget(216, 2, { slot: 0 })),
+  "a click in a side tab": send(widget(541, 9)),
+};
+/** Clicks that may walk the player off: nothing holds them for good. */
+const STEPS = {
+  "a step": send((f) => ({ type: "move", worldX: at(f)[0], worldY: at(f)[1] - 1, modifierFlags: 0, run: false })),
+  "a run": send((f) => ({ type: "move", worldX: at(f)[0] + 2, worldY: at(f)[1], modifierFlags: 0, run: true })),
+};
+const outcome = (f) => ({ at: at(f), stage: h.stage(f), xp: f.player.getSkillManager().getExperience(core.Skill.RANGED), hp: f.player.getHitpoints(),
+  fought: f.guardian ? f.guardian.getCombat().getTarget() === f.player : null, pack: f.player.getInventory().getItems().map((item) => item?.getId()) });
+for (const [scene, length, begin] of SCENES) {
+  test(`${scene}: clicks on every tick change nothing, and a step holds nobody`, async (t) => {
+    const left = await begin(t);
+    ticks(left, length);
+    if (left.guardian) left.player.setHitpoints(99); // his hits are chance
+    const plays = outcome(left);
+    leave(left);
+    for (const [how, click] of Object.entries({ ...CLICKS, ...STEPS })) for (let after = 0; after < length; after++) {
+      const f = await begin(t), name = `${how} on tick ${after}`;
+      ticks(f, after);
+      await click(f);
+      ticks(f, length - after);
+      if (f.guardian) f.player.setHitpoints(99);
+      if (how in CLICKS) assert.deepEqual(outcome(f), plays, name);
+      ticks(f, SCENE_END - length);
+      if (!f.guardian) {
+        f.player.getPacketSender().sendInterfaceRemoval();
+        letGo(f, name);
+      }
+      leave(f);
+    }
+  });
+}
+
+test("the Fire Warrior's door: Escape and a step end the scene, the other clicks don't, and the camera is back", async (t) => {
+  for (const [how, click] of Object.entries({ ...CLICKS, ...STEPS })) for (let after = 0; after <= 9; after++) {
+    const f = await atTheDoor(t), name = `${how} on tick ${after}`;
+    playDoor(f, after);
+    await click(f);
+    ticks(f, SCENE_END);
+    letGo(f, name);
+    if (how in CLICKS && how !== "Escape") assert.equal(resetAt(f), 10, name);
+    leave(f);
+  }
+});
+
+test("Lucien's defeat: a player moved away before the reward gets none, and beats him again", async (t) => {
+  const [, length, begin, check] = SCENES.find(([scene]) => scene === "Lucien's defeat");
+  for (let after = 0; after < 8; after++) for (const continued of [false, true]) {
+    const f = await begin(t), name = `tick ${after}, ${continued ? "continued" : "left"}`;
+    ticks(f, after);
+    f.player.moveTo(new core.Location(...AWAY));
+    if (continued) await f.connection.dispatch([{ type: "dialogue_continue", widgetId: (231 << 16) | 5, childIndex: -1 }]);
+    ticks(f, length);
+    assert.deepEqual([h.stage(f), f.player.getSkillManager().getExperience(core.Skill.FLETCHING), at(f)], [70, 0, AWAY], name);
+    await check(f, "a move", name, after);
+    leave(f);
+  }
+});
+
+const continueDefeat = (f) => f.connection.dispatch([{ type: "dialogue_continue", widgetId: (231 << 16) | 5, childIndex: -1 }]);
+const beatLucien = (t) => SCENES.find(([scene]) => scene === "Lucien's defeat")[2](t);
+const cannotReach = (f) => f.messages.filter(({ text }) => text === "I can't reach that!").length;
+const fletching = (f) => f.player.getSkillManager().getExperience(core.Skill.FLETCHING);
+
+// The user's capture ticks 3164-3173: he is out of the world at +7 as his line gains its continue; the quest completes at +9 without one.
+test("Lucien's defeat: his line continued beside him completes the quest at once, though he is gone", async (t) => {
+  for (const after of [6, 7, 8, 9]) {
+    const f = await beatLucien(t), name = `continued at T+${after}`;
+    ticks(f, after);
+    assert.equal(f.npcs[0].isRegistered(), after < 7, name);
+    await continueDefeat(f);
+    f.connection.processTurnPackets();
+    assert.equal(h.quest().isComplete(f.player), after >= 7, name);
+    ticks(f, LONG_ENOUGH);
+    assert.deepEqual([h.quest().isComplete(f.player), fletching(f) > 0, cannotReach(f)], [true, true, 0], name);
+    leave(f);
+  }
+});
+
+test("Lucien's defeat: his line continued after a teleport, a death or a move gives nothing", async (t) => {
+  const exits = { ...INTERRUPTS, "a move": (f) => { f.player.moveTo(new core.Location(...AWAY)); }, "a move of a tile": (f) => { f.player.moveTo(new core.Location(3121, 3485, 0)); } };
+  for (const [how, interrupt] of Object.entries(exits)) for (const after of [7, 8]) {
+    const f = await beatLucien(t), name = `${how} at T+${after}`;
+    ticks(f, after);
+    interrupt(f);
+    await continueDefeat(f);
+    f.connection.processTurnPackets();
+    assert.deepEqual([h.stage(f), fletching(f)], [70, 0], name);
+    if (!f.gone) ticks(f, LONG_ENOUGH);
+    assert.deepEqual([h.stage(f), fletching(f)], [70, 0], `${name}, later`);
+    if (how.startsWith("a teleport")) assert.deepEqual(at(f), AWAY, name);
+    leave(f);
+  }
+});
+
+test("a player moved away as the Guardian speaks over the staff is not fought", async (t) => {
+  const f = await SCENES.find(([scene]) => scene === "the Guardian's turn on the player")[2](t);
+  f.player.moveTo(new core.Location(...AWAY));
+  ticks(f, 4);
+  assert.deepEqual([f.attacks.length, f.guardian.getCombat().getTarget() === f.player], [0, false]);
+  leave(f);
+});
+
+test("a player on Lucien's side who talks to a Guardian without the staff is fought, but not once moved away", async (t) => {
+  for (const moved of [false, true]) {
+    const f = actor(t, { stage: 60, at: [2638, 9900, 0], attributes: { "quest.temple_of_ikov.side": 2 } });
+    const guardian = h.spawn(f, 3446, [2638, 9899, 0]), said = [], forceChat = guardian.forceChat.bind(guardian);
+    guardian.forceChat = (text) => { said.push(text); return forceChat(text); };
+    ticks(f, 2); // in view, to say it overhead
+    await f.connection.dispatch([{ type: "npc_option", index: guardian.getIndex(), clickType: 1 }]);
+    await until(f, () => said.length > 0);
+    assert.equal(guardian.getCombat().getTarget() == null, true, "not yet");
+    if (moved) f.player.moveTo(new core.Location(...AWAY));
+    ticks(f, 2);
+    assert.equal(guardian.getCombat().getTarget() === f.player, !moved);
+    leave(f);
+  }
+});
 
 // 7746f46d t2786-2787: the words, then on the next tick the words again for the second Take and the Guardian after the player.
 test("a second Take the tick after the Guardian's words does not put off its turn", async (t) => {

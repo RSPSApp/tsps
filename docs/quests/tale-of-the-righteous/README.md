@@ -167,7 +167,7 @@ while standing at it for up to four ticks after it opened. The first tile inside
 | [be1e80f4](https://rsprox.com/recordings/be1e80f43c344a03bb0a57572c8a9f60/?from=484&to=495#t491) | t486 | t490, 1542,3570 | t491 |
 | [47cb7ca3](https://rsprox.com/recordings/47cb7ca3962f4eb3be3ced2916a2cf40/?from=412&to=422#t418) | t413 | t417, 1541,3571 | t418 |
 
-Live also sets `busy` (12393) while the line is up, and sends the recent-quests varp 6230; ours does neither. The player's head animation is 589 on both. No public recording
+Live also sets `busy` (12393) while the line is up; ours doesn't. The player's head animation is 589 on both. No public recording
 shows a player who does not stay, so the rest is ours:
 
 - A player who dies, logs out, is teleporting or is moved out of the room before the line comes has seen nothing, and sees it on the next visit.
@@ -205,8 +205,7 @@ six: 1 at [t12806](https://rsprox.com/recordings/6a25e3c85741436da4ddc61d997041b
 Leaving a talk before one of these lines changes nothing. The step to 12 is not in the table: it comes after a line, behind a fade
 ("Duffy's team leaves for the cave", above). Covered by `server/tests/tale-of-the-righteous-stages.test.cjs`.
 
-Not sent here: varbit 4, which live sends as the prison's crystals are all clean, and the recent-quests varps (6230 to 6236), which live changes on
-these ticks.
+Not sent here: varbit 4, which live sends as the prison's crystals are all clean.
 
 `server/tests/tale-of-the-righteous-mining-xp.test.cjs` covers actual
 ClientConnection/World entry and Mine/Push, base-level and pickaxe refusals,

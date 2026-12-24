@@ -65,6 +65,7 @@ const OVERVIEW_CLOSE = (OVERVIEW_GROUP << 16) | 9;
 /** The setup script's "Show on Map" line is the second child it creates in content_inner. */
 const OVERVIEW_SHOW_ON_MAP_SLOT = 1;
 const SCRIPT_QJ_OVERVIEW_SETUP = 6821;
+const attachRecentQuests = require("./Recent.QuestRuntime");
 /** "I can start this quest by " is written by the setup script; the file holds the rest. */
 const START_TEXT = require("./data/quest-start-text.json");
 const START_SENTENCE = /^I can start this (?:mini)?quest by (.+)$/;
@@ -802,6 +803,7 @@ function registerQuestWidgets(api) {
   // The character summary shows the same header stats without opening the list.
   api.onPlayerLogin(({ player }) => sendQuestHeaderStats(player));
   api.onPlayerLogin(sendQuestVarps);
+  attachRecentQuests(api);
 }
 
 /**
@@ -1069,6 +1071,7 @@ function registerQuest(api, def) {
       return Number.isFinite(value) ? value | 0 : 0;
     },
     setStage(player, value) {
+      const previous = quest.getStage(player);
       if (def.writeStage) {
         def.writeStage(player, value | 0);
         value = quest.getStage(player);
@@ -1083,7 +1086,7 @@ function registerQuest(api, def) {
         player.getPacketSender().sendConfig(def.varpId, quest.varpValue(value | 0, player));
       }
       // Quests whose progress shows in more than their varp publish their native state first.
-      api.emitCustomEvent?.("quest:stage-changed", { player, key: def.key, stage: value | 0 });
+      api.emitCustomEvent?.("quest:stage-changed", { player, key: def.key, quest, previous, stage: value | 0 });
       refreshQuestList(player);
     },
     isStarted(player) {

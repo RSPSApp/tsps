@@ -155,7 +155,7 @@ function setup() {
     isNpc: () => false,
     getEquipment: () => ({ getItems: () => [], getAmount: () => 0 }),
     getBanks: () => [],
-    getDialogueManager: () => ({ isActive: () => false, startDialogues() {}, getCurrent() { return null; } }),
+    getDialogueManager: () => ({ isActive: () => false, startDialogues() {}, getCurrent() { return null; }, getOwner() {} }),
     getPrivateArea: () => player.__area ?? null,
     setMobileInteraction(target) { player.target = target; },
     setPositionToFace(target) { player.face = target; },
@@ -379,8 +379,13 @@ test('Pandemonium uses the captured varbit stages and the real raft cargo route'
   assert.equal(quest.getStage(h.player), 46);
   assert.equal(h.inventory.get(h.core.ItemIdentifiers.CAPTAINS_LOG) ?? 0, 0, 'the starter log is replaced');
   assert.equal(h.inventory.get(h.core.ItemIdentifiers.CAPTAINS_LOG_2), 1, 'by the full captain\'s log (31986)');
-  h.action(h.core.NpcIdentifiers.SQUAWKING_STEVE_BEANIE, 'C5l2Ww');
-  assert.equal(quest.getStage(h.player), 48);
+  const box = {};
+  h.player.getDialogueManager = () => ({ isActive: () => true, getOwner: () => undefined, getCurrent: () => box });
+  h.player.moveTo(new h.core.Location(3050, 2968, 0));
+  h.emit('npc-dialogue:action', { npcId: h.core.NpcIdentifiers.SQUAWKING_STEVE_BEANIE, stepId: 'C5l2Ww', kind: 'message' }).opened(box);
+  assert.equal(quest.getStage(h.player), 46, 'Old Grog is still there');
+  h.tickOnce(); h.tickOnce(); h.tickOnce();
+  assert.equal(quest.getStage(h.player), 48, 'three ticks after the box (rsprox 243 ticks 1838-1841)');
   h.line(h.core.NpcIdentifiers.SQUAWKING_STEVE_BEANIE, 'Old Grog speaks.', { speaker: 'Old Grog' });
   assert.equal(h.lastLineSpeakerId, 14976, 'Old Grog chathead');
   h.action(h.core.NpcIdentifiers.SQUAWKING_STEVE_BEANIE, 'SJ3WVd');
@@ -748,9 +753,10 @@ test('Pandemonium Old Grog leaves in the dark (rsprox 242, 1002482 ticks 4114-41
   for (const login of h.hooks.login) login({ player: h.player });
   const grogId = h.core.CacheDefinitions.getNpcId('sailing_intro_grog');
   let gone = null;
-  const fades = watchFades(h);
+  const fades = watchFades(h), box = {};
+  h.player.getDialogueManager = () => ({ isActive: () => true, getOwner: () => undefined, getCurrent: () => box });
   h.api.removeNpc = (npc) => { if (npc.getId() === grogId) gone = fades.log.length; };
-  h.emit('npc-dialogue:action', { npcId: h.core.NpcIdentifiers.SQUAWKING_STEVE_BEANIE, stepId: 'C5l2Ww', kind: 'message' });
+  h.emit('npc-dialogue:action', { npcId: h.core.NpcIdentifiers.SQUAWKING_STEVE_BEANIE, stepId: 'C5l2Ww', kind: 'message' }).opened(box);
   assert.notEqual(h.varbits.get(6719), 2);
   fades.pass(1);
   assert.equal(h.varbits.get(6719), 2, 'the minimap goes a tick after the fade starts');

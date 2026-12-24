@@ -57,6 +57,10 @@ cargo hold (#4406), the shipyard and finale now follow that capture. Open items 
 - **fixed** The helm step waited for the player to continue, and the crew's first heading and two HUD steps came a tick
   early. None of them comes any more to a player who has left the helm or the ship, or is dying (ours; no public
   recording).
+- **fixed** Old Grog's stage came with his box, three ticks early. Another dialogue that takes the box's place leaves him
+  there and the stage as it was (ours; no public recording).
+- **fixed** Stage 44 came a tick after the delivery (ef724086 tick 1702: the same tick), and a logout in between left 42 with
+  no port task, for good. Such a save has the task again at its next login (ours).
 - **fixed** Escape, the run orb, an emote, a side tab or a walk click broke off the salvage scene; they do nothing while a
   scene holds the player now (ours; no public recording).
 - **fixed** A death or a teleport in the dark still carried the player into the pub, aboard, to the shipyard or into the
@@ -132,7 +136,7 @@ Stages, varbit 18314, and the line each arrives with (Quest Helper's steps agree
 | 36/38/40/42 | raft boarded, docked at Port Sarim, boarded with the crate, docked at the Pandemonium |
 | 44 | crate delivered at the ledger table; Old Grog (14976) appears at 3049,2968 |
 | 46 | Jim: "Don't mention it, mate." (starter log 31985 becomes 31986 in its slot) |
-| 48 | "Old Grog departs." (a message box held 4 ticks without its continue) |
+| 48 | 3 ticks after "Old Grog departs." (a message box held 4 ticks without its continue) |
 | 50 | complete |
 
 - **Tutorial ship deck** (rev 242): helm (4,6), mast 29505 (4,4), sails (4,5), hook (3,2) rotation 1;
@@ -163,9 +167,9 @@ Stages, varbit 18314, and the line each arrives with (Quest Helper's steps agree
   briefing's last line shows), 2 heading (with the crew's first line, a tick after the helm is taken), 3 stop
   (sails set, and after each lull), 5 trim (gust), 6 boost (trimmed), 12 stop here, 0 a tick after the arrival,
   7 hook, then at the shipyard 8 saws, 9 hammers, 10 gangplank, 11 hotspot, -1 once built.
-- **Leaving a scene** (ours; no public recording does it): on the way into the pub a death, a
+- **Leaving a scene** (ours; no public recording does it): on the way into the pub and in Old Grog's dark a death, a
   teleport or a logout ends the scene at once with the screen and controls back, and never moves the player or opens a
-  talk. Stage 16 and the cup stay.
+  talk. What was already set stays: 16 with the cup, 48 once Old Grog has gone; before that he is still there at 46.
 - **Hint arrows** (varbit 14192 toggles round each): helm deck (4,5) west 70, sail cloth (4,3)
   south 250, hook (3,2) west 90; shipyard saws 2082,2720 centre 60, hammers 2082,2721 centre 60,
   gangplank 2087,2724 south 30, raft hotspot deck (3,2) centre 30.

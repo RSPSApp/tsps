@@ -935,3 +935,93 @@ test("a player moved off the deck in the dark is not brought to the salvage, to 
     letGo(f, name);
   }
 });
+
+// t1838 the box, t1841 stage 48, t1842 the light and the box's continue.
+test("Old Grog's stage changes as he goes, three ticks into the dark", async (t) => {
+  const f = actor(t, { stage: 46, at: PUB });
+  const grog = own(f, OLD_GROG);
+  await talk(f, grog);
+  await read(f, { done: () => h.shown(f)?.text.startsWith("Good. Now, that's me done drinking.") });
+  const seen = [];
+  const note = () => seen.push([h.stage(f), Boolean(own(f, OLD_GROG))]);
+  await h.continueLine(f); // the box
+  note();
+  for (let i = 0; i < 4; i++) { h.tick(f); note(); }
+  assert.deepEqual(seen, [[46, true], [46, true], [46, true], [48, false], [48, false]]);
+  assert.deepEqual(await read(f), RECORDED.FINALE.slice(-4));
+  assert.equal(h.stage(f), 50);
+});
+
+/** Old Grog's dark, on the tick its box opens. */
+async function grogsDark(t) {
+  const f = actor(t, { stage: 46, at: PUB, items: [I.TINDERBOX] });
+  await talk(f, own(f, OLD_GROG));
+  await read(f, { done: () => h.shown(f)?.text.startsWith("Good. Now, that's me done drinking.") });
+  const group = f.player.getPacketSender().getChatboxGroupId();
+  await f.connection.dispatch([{ type: "dialogue_continue", widgetId: (group << 16) | 5, childIndex: -1 }]);
+  for (let i = 0; i < 3 && !f.player.getMovementQueue().isMovementBlocked(); i++) h.tick(f);
+  assert.equal(f.player.getMovementQueue().isMovementBlocked(), true);
+  return f;
+}
+
+// Ours: no public recording leaves in the dark. Before he goes (three ticks) he stays at stage 46, still drinking; after it 48 stays.
+for (const [name, leave] of Object.entries({ ...WAYS_OUT, "a logout": (f) => { h.PM.emitPlayerLogout({ player: f.player, username: f.player.getUsername() }); f.player.setRegistered(false); } })) {
+  test(`${name} in the dark of Old Grog's leaving lets go of the player, and the talk is still there`, async (t) => {
+    for (const wait of [0, 1, 2, 3]) {
+      const f = await grogsDark(t), stage = wait === 3 ? 48 : 46, when = `after ${wait}`;
+      h.ticks(f, wait);
+      assert.equal(h.stage(f), stage, when);
+      leave(f);
+      let dying = 0;
+      for (let i = 0; i < 15; i++) {
+        h.tick(f);
+        assert.equal(h.stage(f), stage, when);
+        if (f.player.isDying && ++dying > 1) {
+          assert.equal(f.player.getMovementQueue().isMovementBlocked(), true, "a dying player stays put");
+          assert.equal(f.player.isUntargetable(), true);
+        }
+      }
+      assert.ok(name !== "a death" || dying > 1, "a real death");
+      if (name === "a logout") {
+        f.player.setRegistered(true);
+        h.PM.emitPlayerLogin({ player: f.player, username: f.player.getUsername(), isNewAccount: false });
+        h.ticks(f, 5);
+      }
+      letGo(f, when);
+      assert.equal(f.player.getDialogueManager().isActive(), false, when);
+      assert.equal(Boolean(own(f, OLD_GROG)), stage === 46, when);
+      await talk(f, steve(f), PUB);
+      await read(f);
+      assert.equal(h.stage(f), 50, when);
+    }
+  });
+}
+
+test("nothing the client can close or click breaks Old Grog's dark", async (t) => {
+  const stale = () => ({ type: "dialogue_continue", widgetId: (229 << 16) | 4, childIndex: -1 });
+  for (const [name, packet] of Object.entries({ ...HELD_CLICKS, "a stale continue": stale })) {
+    const f = await grogsDark(t), at = tile(f);
+    for (const stage of [46, 46, 48]) {
+      await f.connection.dispatch([packet(f)]);
+      h.tick(f);
+      assert.equal(h.shown(f)?.text ?? "Old Grog departs.", "Old Grog departs.", name);
+      assert.deepEqual([h.stage(f), tile(f)], [stage, at], name);
+    }
+    h.tick(f);
+    letGo(f, name, { fading: true });
+    assert.deepEqual(await read(f), RECORDED.FINALE.slice(-4), name);
+    assert.equal(h.stage(f), 50, name);
+  }
+});
+
+test("a player moved away from Steve's last lines completes nothing with them", async (t) => {
+  const f = await grogsDark(t);
+  h.ticks(f, 4);
+  await h.continueLine(f);
+  f.player.moveTo(new core.Location(...LUMBRIDGE));
+  await read(f);
+  assert.equal(h.stage(f), 48);
+  await talk(f, steve(f), PUB);
+  await read(f);
+  assert.equal(h.stage(f), 50);
+});

@@ -1265,6 +1265,38 @@ module.exports = function registerPandemoniumQuest(api) {
     return true;
   }
 
+  /**
+   * He goes while the screen is dark, and it fades back in with the box's continue (rsprox 242, ticks 4114-4118). Live's
+   * stage changes in the dark too, three ticks after the box (rsprox.com ef724086e59c45818cc3bb4adb258ec6 tick 1841).
+   * Ours: a player who leaves before that finds him still drinking; one who leaves after it has only Steve to talk to.
+   */
+  function oldGrogDeparts(event) {
+    const { player } = event;
+    // rsprox 242: a blank-continue message box for four ticks, then its continue.
+    event.box = { statement: true, holdTicks: 4 };
+    const manager = player.getDialogueManager(), here = aboard(player);
+    // The box is still the held one on the last step: its continue comes after it, on the same tick.
+    let own;
+    event.opened = (dialogue) => { own = dialogue; };
+    const talking = () => own !== undefined && manager.getCurrent() === own;
+    player.getMovementQueue().reset().setBlockMovement(true);
+    Scenes.fade(player, true);
+    playHeld(player, { stays: () => here() && talking(), close: () => { if (talking()) player.getPacketSender().sendInterfaceRemoval(); } }, [
+      () => Scenes.controls(player, true),
+      null,
+      () => grogLeaves(player),
+      () => {
+        Scenes.controls(player, false);
+        Scenes.fade(player, false);
+      },
+    ]);
+  }
+
+  function grogLeaves(player) {
+    removeOldGrog(player);
+    if (quest.getStage(player) === STAGE_JIM_DONE) quest.setStage(player, STAGE_GROG_DONE);
+  }
+
   function removeOldGrog(player) {
     removeTracked(player, oldGrogByPlayer);
   }
@@ -1619,7 +1651,10 @@ module.exports = function registerPandemoniumQuest(api) {
   }
 
   function completeQuest(player) {
-    if (!quest.isComplete(player) && quest.getStage(player) >= STAGE_JIM_DONE) {
+    const at = player.getLocation();
+    // A line left open by a player who has since been moved away completes nothing.
+    if (!settled(player) || Math.max(Math.abs(at.getX() - STEVE_SPAWN_TILE.x), Math.abs(at.getY() - STEVE_SPAWN_TILE.y)) > 10) return;
+    if (!quest.isComplete(player) && quest.getStage(player) >= STAGE_GROG_DONE) {
       quest.complete(player);
     }
     removeOldGrog(player);
@@ -1831,19 +1866,7 @@ module.exports = function registerPandemoniumQuest(api) {
         ensureOldGrog(player);
         return;
       case OLD_GROG_DEPARTS_MESSAGE_ID:
-        // rsprox 242: a blank-continue message box for four ticks, then its continue.
-        event.box = { statement: true, holdTicks: 4 };
-        // He goes while the screen is dark, and it fades back in with the box's continue (ticks 4114-4118).
-        player.getMovementQueue().reset().setBlockMovement(true);
-        Scenes.fade(player, true);
-        Scenes.later(player, 1, () => Scenes.controls(player, true));
-        Scenes.later(player, 3, () => removeOldGrog(player));
-        Scenes.later(player, 4, () => {
-          Scenes.controls(player, false);
-          Scenes.fade(player, false);
-        });
-        event.after = () => removeOldGrog(player);
-        if (quest.getStage(player) < STAGE_GROG_DONE) quest.setStage(player, STAGE_GROG_DONE);
+        oldGrogDeparts(event);
         return;
       default:
     }

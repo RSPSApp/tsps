@@ -320,6 +320,18 @@ module.exports = function registerAKingdomDividedQuest(api) {
   const ANTIQUE_LAMP_ITEM_ID = ItemIdentifiers.ANTIQUE_LAMP_24; // 25820
   const RESEARCH_NOTES_ITEM_ID = ItemIdentifiers.RESEARCH_NOTES_2; // 25824
   const TATTY_NOTE_ITEM_ID = ItemIdentifiers.TATTY_NOTE; // 23007
+  /** Note interface 291, line1-line12 (rsprox 243/970867 tick 6830). */
+  const TATTY_NOTE_LINES = [
+    "Rose", "",
+    "I don't know if you'll ever be in a position where you",
+    "can read this. However, if you do, I want you to know",
+    "that I'm sorry. I once believed that the choice between",
+    "right and wrong was a clear one. I now know that is",
+    "not the case. I never wanted to hurt you, but I did",
+    "what I did for a reason. To have chosen otherwise could",
+    "have hurt thousands. I hope one day you will",
+    "understand.", "", "L.O.",
+  ];
   const VOLCANIC_SULPHUR_ITEM_ID = ItemIdentifiers.VOLCANIC_SULPHUR;
   const DEFENCE_POTION_IDS = [
     ItemIdentifiers.DEFENCE_POTION_4_, // 2432 (4)
@@ -1951,28 +1963,30 @@ module.exports = function registerAKingdomDividedQuest(api) {
     }
   }
 
+  /** The shack's note is a clue and not a step: the quest never asks for it (rsprox 243/970867 ticks 6822-6825). */
   function searchTattyBed(player) {
-    if (stageOf(player) < STAGE_SHACK || stageOf(player) >= STAGE_BASEMENT) {
-      player.sendMessage("The bed is damp and unremarkable.");
+    if (held(player, TATTY_NOTE_ITEM_ID)) {
+      player.sendMessage("You have already searched the bed."); // ours
       return;
     }
-    if (!countAttribute(player, "quest.a_kingdom_divided.tatty-note")) {
-      player.setAttribute("quest.a_kingdom_divided.tatty-note", 1);
-      give(player, TATTY_NOTE_ITEM_ID, 1, "You find a tatty note under the bed.");
-      player.sendMessage("Read the note, then inspect the crates in the north-western corner.");
-      return;
-    }
-    player.sendMessage("You have already searched the bed.");
+    if (!give(player, TATTY_NOTE_ITEM_ID, 1)) return;
+    player.getDialogueManager().startDialogues(new DialogueChainBuilder()
+      .add(new ItemStatementDialogue(0, TATTY_NOTE_ITEM_ID, "You find a tatty note under the bed.")));
+  }
+
+  /** Inspect on the crates: live asks before the climb (rsprox 243/970867 ticks 6838-6845). */
+  function inspectShackCrates(player) {
+    const stage = stageOf(player);
+    if (stage < STAGE_SHACK || stage >= STAGE_ORSON) return enterRoseBasement(player);
+    api.sendMultiChatboxPrompt(player, "There's a trapdoor hidden under the crates.",
+      "Climb through it.", () => enterRoseBasement(player),
+      "Leave it alone.", () => {});
   }
 
   function enterRoseBasement(player) {
     const stage = stageOf(player);
     if (stage < STAGE_SHACK || stage >= STAGE_ORSON) {
       player.sendMessage("The trapdoor is locked.");
-      return;
-    }
-    if (!countAttribute(player, "quest.a_kingdom_divided.tatty-note")) {
-      player.sendMessage("The crates hide a trapdoor, but you should search the bed first.");
       return;
     }
     player.moveTo(new Location(BASEMENT_LANDING.x, BASEMENT_LANDING.y, BASEMENT_LANDING.z));
@@ -2098,7 +2112,7 @@ module.exports = function registerAKingdomDividedQuest(api) {
       case ROSE_BASEMENT_ENTRY_ID:
         if (inZone(SHACK_ZONE, tile)) {
           event.handled = true;
-          enterRoseBasement(player);
+          inspectShackCrates(player);
         }
         return;
       case ROSE_BASEMENT_LADDER_ID:
@@ -2206,7 +2220,9 @@ module.exports = function registerAKingdomDividedQuest(api) {
     } else if (itemId === DECLARATION_ITEM_ID) {
       lines.push("The declaration shows Unkar planned to overthrow Lady Lovakengj.");
     } else if (itemId === TATTY_NOTE_ITEM_ID) {
-      lines.push("The tatty note is a letter to Rose signed L.O. It mentions the shack.");
+      const sender = player.getPacketSender();
+      TATTY_NOTE_LINES.forEach((line, index) => sender.sendString(line, (291 << 16) | (5 + index)));
+      sender.sendInterface(291);
     }
     for (const line of lines) player.sendMessage(line);
   }
@@ -2719,7 +2735,6 @@ module.exports = function registerAKingdomDividedQuest(api) {
   api.persistAttribute(MARTIN_PRISON_ATTRIBUTE);
   api.persistAttribute(KANDUR_ACCORD_ATTRIBUTE);
   api.persistAttribute("quest.a_kingdom_divided.clues");
-  api.persistAttribute("quest.a_kingdom_divided.tatty-note");
   api.persistAttribute(FUGGY_TOLD_ATTRIBUTE);
   api.persistAttribute(RECEIPT_READ_ATTRIBUTE);
   api.persistAttribute(TOMAS_MISLED_ATTRIBUTE);

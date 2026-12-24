@@ -224,7 +224,8 @@ module.exports = function registerTasteOfHopeQuest(api) {
   const OLD_NOTES_ITEM_ID = ItemIdentifiers.OLD_NOTES_29; // 22410
   const OLD_DIARY_ITEM_ID = ItemIdentifiers.OLD_DIARY; // 22411
   const FLAYGIANS_NOTES_ITEM_ID = ItemIdentifiers.FLAYGIANS_NOTES; // 22413
-  const CHAIN_ITEM_ID = ItemIdentifiers.CHAIN; // 22414
+  const CHAIN_ITEM_ID = ItemIdentifiers.CHAIN_2; // 32886
+  const FLAIL_CHAIN_IDS = [CHAIN_ITEM_ID, ItemIdentifiers.CHAIN]; // Saved quest chains (22414) still work.
   const TOME_OF_EXPERIENCE_ITEM_ID = ItemIdentifiers.TOME_OF_EXPERIENCE; // 22415
   const EMERALD_SICKLE_B_ITEM_ID = ItemIdentifiers.EMERALD_SICKLE_B_; // 22433
   const ENCHANTED_EMERALD_SICKLE_B_ITEM_ID = ItemIdentifiers.ENCHANTED_EMERALD_SICKLE_B_; // 22435
@@ -1728,25 +1729,27 @@ module.exports = function registerTasteOfHopeQuest(api) {
       return;
     }
     // Any two of the three parts: Quest Helper has the sickle used on the rod, 237/1140 the chain on the sickle.
-    const parts = [pair.has(CHAIN_ITEM_ID), pair.has(ENCHANTED_EMERALD_SICKLE_B_ITEM_ID), hasRodInPair(pair)];
+    const usedChain = FLAIL_CHAIN_IDS.find((id) => pair.has(id));
+    const parts = [usedChain, pair.has(ENCHANTED_EMERALD_SICKLE_B_ITEM_ID), hasRodInPair(pair)];
     if (parts.filter(Boolean).length === 2) {
       event.handled = true;
-      if (!hasFlailParts(player)) {
+      const chainId = usedChain ?? FLAIL_CHAIN_IDS.find((id) => held(player, id));
+      if (!hasFlailParts(player, chainId)) {
         player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new StatementDialogue(0, FLAIL_PARTS_MISSING)));
         return;
       }
-      api.sendMultiChatboxPrompt(player, "Create the Ivandis Flail?", "Yes.", () => makeFlail(player), "No.", () => {});
+      api.sendMultiChatboxPrompt(player, "Create the Ivandis Flail?", "Yes.", () => makeFlail(player, chainId), "No.", () => {});
     }
   }
 
-  function hasFlailParts(player) {
-    return held(player, ENCHANTED_EMERALD_SICKLE_B_ITEM_ID) && held(player, CHAIN_ITEM_ID) && hasRod(player);
+  function hasFlailParts(player, chainId) {
+    return chainId !== undefined && held(player, chainId) && held(player, ENCHANTED_EMERALD_SICKLE_B_ITEM_ID) && hasRod(player);
   }
 
   // rsprox 237/1140 ticks 16422 (a part missing) and 16590-16592 (the question, then the flail in an item box).
-  function makeFlail(player) {
-    if (!hasFlailParts(player)) return;
-    player.getInventory().deleteNumber(CHAIN_ITEM_ID, 1);
+  function makeFlail(player, chainId) {
+    if (!hasFlailParts(player, chainId)) return;
+    player.getInventory().deleteNumber(chainId, 1);
     player.getInventory().deleteNumber(ENCHANTED_EMERALD_SICKLE_B_ITEM_ID, 1);
     deleteRod(player);
     player.getInventory().adds(IVANDIS_FLAIL_ITEM_ID, 1);

@@ -5,7 +5,7 @@ const { after, before, test } = require("node:test");
 const h = require("./quest-capture-harness.cjs");
 
 h.key = "taste_of_hope";
-const CHAIN = 22414, SICKLE = 22435, ROD = 7639, FLAIL = 22398;
+const CHAIN = 32886, OLD_CHAIN = 22414, SICKLE = 22435, ROD = 7639, FLAIL = 22398;
 const QUESTION = "Create the Ivandis Flail?";
 const MADE = "You combine the components into the Ivandis Flail.";
 const MISSING = "You do not have the required items to create the Ivandis Flail. You need the Rod of Ivandis along with some " +
@@ -35,6 +35,13 @@ for (const [name, used, target] of [["chain on the sickle", CHAIN, SICKLE], ["si
     assert.equal(h.stage(f), 130);
   });
 }
+
+test("using a saved quest chain leaves the current chain alone", async (t) => {
+  const f = actor(t, [CHAIN, OLD_CHAIN, SICKLE, ROD]);
+  await join(f, OLD_CHAIN, SICKLE);
+  await h.choose(f, "Yes.");
+  assert.deepEqual([CHAIN, OLD_CHAIN, FLAIL].map((id) => count(f, id)), [1, 0, 1]);
+});
 
 test("No keeps the parts", async (t) => {
   const f = actor(t, [CHAIN, SICKLE, ROD]);

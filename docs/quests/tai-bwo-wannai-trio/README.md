@@ -130,7 +130,9 @@ The brothers' field NPCs (6235/6237/6239) are multinpcs on varp 320 at 0-5 and t
   and the tick after it the burnt bones lie there, the player's alone and gone in 75 ticks (t6860, t1652, t1640). Raw-paste burnt bones on a fire: "You marinate the burnt bones perfectly.", human_firecooking, sound 2577
   and 100 Cooking XP (t6980; 75 t4297). Grinding: "You grind the raw Karambwanji to form a sticky paste." and
   "You grind the cooked Karambwan to form a sticky paste." (poorly cooked Karambwan) on Herblore's grinding loop,
-  human_herbing_grind and sound 2608 (t6871-6876, t6998-7000). "You smear the poisonous Karambwan paste over the
+  human_herbing_grind and sound 2608 (t6871-6876, t6998-7000); "You grind the raw Karambwan to form a sticky paste." (rsprox.net 1653, revision 226, a normal
+  world, t558-563; the poorly cooked one t1251-1256). The raw paste on a dragon dagger and the poisonous one on a dagger or on
+  bolts: "Nothing interesting happens." (1653 t569, t1277, t1282). "You smear the poisonous Karambwan paste over the
   spear." (t7004). "You sandwich the seaweed in the monkey skin." (t7331).
 - **Wiki.** Firemaking 30 for the tinderbox; jogre bones on a fire only heat ("You heat the bones over the fire,
   but they don't look any different."); a furnace burns them for 25 Cooking XP; only the poisonous paste
@@ -182,7 +184,7 @@ edge of its tile; the hut is west of it. Once the quest is complete, Open walks 
 
 rsprox.com, normal worlds: fbeb42e0 (revision 241), ec55f06b, f4b5faa8 and 8c29c761 (243) play the whole quest; ad3d17b3
 (243) is read from Tamayu to the end, 2d599546 and a21ec6db (243) from the start to Tiadeche's request. a916d5c9 and
-9d2729d2 (243) show Tamayu's stall. A search by speaker finds no other recording of Timfraku, Lubufu or the brothers.
+9d2729d2 (243) show Tamayu's stall. rsprox.net 1653 (226, normal world) has the pastes and the poisoned spear, after the quest. A search by speaker finds no other recording of Timfraku, Lubufu or the brothers.
 
 ## Journal
 
@@ -225,7 +227,7 @@ rsprox.com, normal worlds: fbeb42e0 (revision 241), ec55f06b, f4b5faa8 and 8c29c
   any children?" name the Karambwan to the player too.
 - Ours: that the jogre bones burn for any time between the shortest and the longest recorded, equally often.
 - Ours: the message for raw-paste bones that weren't burnt (the burnt bones' line is used), and for grinding a
-  raw or a properly cooked Karambwan.
+  properly cooked Karambwan.
 - The way to Tinsay is not this quest's: the Rock slide is an Agility shortcut (`agility-shortcuts.json`, 1 XP,
   as t7386) and Cairn Isle's bridge is Shilo Village's ("You manage to keep your balance on the bridge.", 10
   XP, as t7397); neither was re-checked against this capture.

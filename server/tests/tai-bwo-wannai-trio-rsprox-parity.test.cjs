@@ -536,6 +536,34 @@ for (const win of [false, true]) test(`a real death on any tick of ${win ? "the 
   }
 });
 
+// ------------------------------------------------------------------ the pastes
+
+const [PESTLE, RAW, POORLY, RAW_PASTE, POISON_PASTE] = [233, 3142, 3146, 3152, 3153];
+const DRAGON_DAGGER = 1215, RUNITE_BOLTS = 9144;
+const useOn = (itemId, slot, targetItemId, targetSlot) => ({
+  type: "inventory_use_on", itemId, slot, target: { kind: "inventory", itemId: targetItemId, slot: targetSlot },
+});
+
+for (const [name, item, paste, message] of [
+  ["raw", RAW, RAW_PASTE, "You grind the raw Karambwan to form a sticky paste."],
+  ["poorly cooked", POORLY, POISON_PASTE, "You grind the cooked Karambwan to form a sticky paste."],
+]) test(`grinding a ${name} Karambwan (rsprox.net 1653 ${item === RAW ? "t558-563" : "t1251-1256"})`, async (t) => {
+  const f = actor(t, { at: [3222, 3222, 0], items: [PESTLE, item, item, item] });
+  await f.connection.dispatch([useOn(PESTLE, 0, item, 1)]);
+  h.ticks(f, 8);
+  const ground = f.messages.filter(({ text }) => text === message).map(({ tick }) => tick);
+  assert.deepEqual(ground.map((tick) => tick - ground[0]), [0, 2, 5]);
+  assert.equal(f.player.getInventory().getAmount(paste), 3);
+});
+
+for (const [paste, target] of [[RAW_PASTE, DRAGON_DAGGER], [POISON_PASTE, DRAGON_DAGGER], [POISON_PASTE, RUNITE_BOLTS]]) test(`paste ${paste} on ${target}, no spear: nothing interesting happens (rsprox.net 1653 t569, t1277, t1282)`, async (t) => {
+  const f = actor(t, { at: [3222, 3222, 0], items: [paste, target] });
+  await f.connection.dispatch([useOn(paste, 0, target, 1)]);
+  h.ticks(f, 2);
+  assert.deepEqual(f.messages.map(({ text }) => text).filter((text) => !/music track/.test(text)), ["Nothing interesting happens."]);
+  assert.equal(f.player.getInventory().getAmount(paste), 1);
+});
+
 // ------------------------------------------------------------------ Timfraku's menus
 
 test("Timfraku during the quest: \"Ask about Village.\" opens the village menu, and an answer comes back to it", async (t) => {

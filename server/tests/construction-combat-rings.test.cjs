@@ -1,0 +1,209 @@
+// Run after `yarn build`: node --test tests/construction-combat-rings.test.cjs
+// Combat room rings and boxing gloves (docs/construction.md, "Combat room").
+// rsprox.net recs 2770-2773 (rev 229.1, world 367, 30 Mar 2025): Climb-over teleports onto the
+// destination with exactmove delays 30/69 and seq delay 30 (2770 ticks 2035, 8174, 8198; 2772
+// ticks 3224, 3234, 3239). Worn boxing gloves play human_get_over_combatring_redgloves (3689);
+// gloves in the pack still play nogloves (3688, 2770 tick 8174). Wearing 7671 sets ready 3677
+// and walk 3680 (2770 tick 8177). Inside a boxing ring, Wear of anything else says "You can't
+// equip any item other than the boxing gloves in the boxing ring." (2770 tick 7062). A teleport
+// inside a combat ring says "You can't teleport while in a combat ring." (2772 tick 3243, 2773
+// tick 706). Extra weapons rack: "Wooden sword" (2773). Real house instance and client packets.
+process.env.DISABLE_PLAYER_BOTS = "1";
+const assert = require("node:assert/strict");
+const path = require("node:path");
+const { before, after, test } = require("node:test");
+require("../dist/Server").Server.installProductionPathResolver();
+const { CachePipeline } = require("../dist/game/cache/CachePipeline");
+const { PluginManager: PM } = require("../dist/plugins/PluginManager");
+const { Player } = require("../dist/game/entity/impl/player/Player");
+const { PlayerSession } = require("../dist/net/PlayerSession");
+const { ClientConnection } = require("../dist/net/NetworkBuilder");
+const { MultiChatboxPrompt } = require("../dist/game/model/menu/MultiChatboxPrompt");
+const { EquipPacketListener } = require("../dist/net/packet/impl/EquipPacketListener");
+const { Inventory } = require("../dist/game/model/container/impl/Inventory");
+const { Equipment } = require("../dist/game/model/container/impl/Equipment");
+
+const POSITION = { plane: 1, x: 4, y: 6 };
+const RED_GLOVES = 7671, BLUE_GLOVES = 7673, LEATHER_GLOVES = 1059, BRONZE_SCIMITAR = 1321;
+let core, House, Instance;
+
+before(async () => {
+  await CachePipeline.initialize(path.resolve(__dirname, ".."));
+  core = PM.getCoreApi(); core.RegionManager.init(); core.ObjectDefinition.init();
+  PM.loadFromDirectory(path.resolve(__dirname, "../plugins"));
+  PM.emitServerStartup({});
+  House = require("../plugins/skills/construction/House.Construction");
+  Instance = require("../plugins/skills/construction/Instance.Construction");
+});
+after(() => PM.emitServerShutdown({}));
+
+let index = 0;
+function owner(t, furniture) {
+  const ch = { kind: "test", remoteAddress: "127.0.0.1", isOpen: () => true, send: () => true, close() {}, onData() {}, onError() {}, onClose() {} };
+  const p = new Player(new PlayerSession(ch)), conn = new ClientConnection(ch); conn.player = p;
+  p.setUsername(`ring${++index}`); p.setLongUsername(core.Misc.stringToLongBigInt(p.getUsername()));
+  p.setAttribute("bot-skip-persistence", true);
+  const save = Instance.createDefaultHouseSave(); save.location = 6;
+  save.rooms[POSITION.plane][POSITION.x][POSITION.y] = { roomKey: "COMBAT_ROOM", rotation: 0, furniture };
+  p.setAttribute("construction:house", save);
+  assert.equal(core.World.getPlayers().add(p), true);
+  let house;
+  t.after(() => {
+    try { PM.emitPlayerLogout({ player: p, username: p.getUsername() }); }
+    finally { House.releaseHouse(p, true); core.World.getPlayers().remove(p); core.TaskManager.cancelTasks(p); if (house) core.TaskManager.cancelTasks(house); }
+  });
+  assert.equal(House.enterHouse(p, false), true);
+  house = House.houseFor(p); assert.equal(house.buildingMode, false);
+  const messages = [];
+  const message = p.sendMessage.bind(p);
+  t.mock.method(p, "sendMessage", text => { messages.push(String(text)); return message(text); });
+  return { p, conn, house, messages };
+}
+
+function turn(f) {
+  f.p.resetUpdating(); core.World.processCycle = (core.World.processCycle + 1) & 0x7fffffff;
+  core.TaskManager.process(); f.conn.processTurnPackets();
+  const q = f.p.getMovementQueue(); q.beginCycle(); q.processEntityPursuit(); if (q.hasPendingWork()) q.process();
+  core.TaskManager.processWalkTo(f.p.getIndex());
+}
+
+async function act(f, packet, until) {
+  await f.conn.dispatch([packet]);
+  for (let i = 0; i < 16 && !until(); i++) turn(f);
+}
+
+function waitUntilClear(f) {
+  for (let i = 0; i < 24 && (f.p.getForceMovement() || f.p.busy()); i++) turn(f);
+}
+
+function ropeOf(house, ids) {
+  const object = house.furnitureObjects.find(entry => ids.includes(entry.getId()) && entry.getType() === 0);
+  assert.ok(object, `the ring draws a straight rope among ${ids}`);
+  return object;
+}
+
+function standOutside(f, rope) {
+  const at = rope.getLocation();
+  const face = rope.getFace() & 3;
+  const [dx, dy] = [[0, -1], [-1, 0], [0, 1], [1, 0]][face] ?? [-1, 0];
+  f.p.moveTo(new core.Location(at.getX() + dx, at.getY() + dy, POSITION.plane));
+  f.p.setNeedsPlacement(false);
+  return { x: at.getX(), y: at.getY() };
+}
+
+function climbPacket(rope) {
+  const at = rope.getLocation();
+  return { type: "object_option", id: rope.getId(), x: at.getX(), y: at.getY(), action: "Climb-over" };
+}
+
+function wear(player, id) {
+  player.getInventory().add(new core.Item(id, 1), false);
+  EquipPacketListener.equip(player, id, player.getInventory().getSlotForItemId(id), Inventory.INTERFACE_ID);
+}
+
+test("Climb-over into and out of a boxing ring uses the captured exactmove", async t => {
+  const f = owner(t, { COMBAT_RING: "BOXING_RING", RACK: "GLOVE_RACK" });
+  const rope = ropeOf(f.house, [13129, 13130, 13131, 13132]);
+  const tile = standOutside(f, rope);
+  await act(f, climbPacket(rope), () => f.p.getForceMovement() || f.p.getLocation().getX() !== tile.x && f.p.getLocation().getY() !== tile.y);
+  const move = f.p.getForceMovement();
+  assert.ok(move, "Climb-over exactmove (rsprox.net 2770 tick 2035)");
+  assert.equal(move.getSpeed(), 30);
+  assert.equal(move.getReverseSpeed(), 69);
+  assert.equal(f.p.getAnimation()?.getId(), 3688);
+  assert.equal(f.p.getAnimation()?.getDelay(), 30);
+  const inside = f.house.furnitureObjects.some(object => {
+    const at = object.getLocation();
+    return [13126, 13127, 13128].includes(object.getId())
+      && at.getX() === f.p.getLocation().getX() && at.getY() === f.p.getLocation().getY();
+  });
+  assert.equal(inside, true, "landed on a boxing mat");
+
+  waitUntilClear(f);
+  await act(f, climbPacket(rope), () => f.p.getForceMovement());
+  assert.ok(f.p.getForceMovement(), "exit exactmove");
+  assert.equal(f.p.getForceMovement().getSpeed(), 30);
+  assert.equal(f.p.getForceMovement().getReverseSpeed(), 69);
+  const ropeAt = rope.getLocation();
+  assert.equal(f.p.getLocation().getX(), ropeAt.getX());
+  assert.equal(f.p.getLocation().getY(), ropeAt.getY(), "exit lands on the rope (rsprox.net 2770 tick 8198)");
+});
+
+test("worn red boxing gloves play the red climb animation", async t => {
+  const f = owner(t, { COMBAT_RING: "BOXING_RING", RACK: "GLOVE_RACK" });
+  const rope = ropeOf(f.house, [13129, 13130, 13131, 13132]);
+  standOutside(f, rope);
+  wear(f.p, RED_GLOVES);
+  assert.equal(f.p.getEquipment().getItems()[Equipment.WEAPON_SLOT]?.getId(), RED_GLOVES);
+  let climbSeq = null;
+  await act(f, climbPacket(rope), () => {
+    climbSeq = f.p.getAnimation()?.getId() ?? climbSeq;
+    return climbSeq === 3689 || f.p.getForceMovement();
+  });
+  assert.equal(climbSeq, 3689, "human_get_over_combatring_redgloves (rsprox.net 2770 tick 8198)");
+});
+
+test("boxing gloves take the boxing stance and push leather gloves off the hands", t => {
+  const f = owner(t, { COMBAT_RING: "BOXING_RING" });
+  const def = core.ItemDefinition.forId(RED_GLOVES);
+  assert.equal(def.getStandAnim(), 3677);
+  assert.equal(def.getWalkAnim(), 3680);
+  assert.equal(core.ItemDefinition.forId(BLUE_GLOVES).getStandAnim(), 3677);
+  wear(f.p, LEATHER_GLOVES);
+  assert.equal(f.p.getEquipment().getItems()[Equipment.HANDS_SLOT]?.getId(), LEATHER_GLOVES);
+  wear(f.p, RED_GLOVES);
+  assert.equal(f.p.getEquipment().getItems()[Equipment.WEAPON_SLOT]?.getId(), RED_GLOVES);
+  assert.equal(f.p.getEquipment().getItems()[Equipment.HANDS_SLOT]?.getId() ?? -1, -1,
+    "hands empty while boxing gloves are worn (rsprox.net 2770 tick 8177 identKit)");
+  assert.equal(f.p.getInventory().contains(LEATHER_GLOVES), true);
+});
+
+test("inside a boxing ring only boxing gloves may be worn", async t => {
+  const f = owner(t, { COMBAT_RING: "BOXING_RING", RACK: "GLOVE_RACK" });
+  const rope = ropeOf(f.house, [13129, 13130, 13131, 13132]);
+  standOutside(f, rope);
+  await act(f, climbPacket(rope), () => [13126, 13127, 13128].some(id => f.house.furnitureObjects.some(object => {
+    const at = object.getLocation();
+    return object.getId() === id && at.getX() === f.p.getLocation().getX() && at.getY() === f.p.getLocation().getY();
+  })));
+  wear(f.p, RED_GLOVES);
+  f.messages.length = 0;
+  wear(f.p, BRONZE_SCIMITAR);
+  assert.equal(f.p.getEquipment().getItems()[Equipment.WEAPON_SLOT]?.getId(), RED_GLOVES);
+  assert.deepEqual(f.messages, ["You can't equip any item other than the boxing gloves in the boxing ring."]);
+});
+
+test("the extra weapons rack offers Wooden sword", async t => {
+  const f = owner(t, { COMBAT_RING: "BOXING_RING", RACK: "EXTRA_WEAPONS_RACK" });
+  const rack = f.house.furnitureObjects.find(object => object.getId() === 13383);
+  assert.ok(rack, "extra weapons rack is drawn");
+  const at = rack.getLocation();
+  f.p.moveTo(new core.Location(at.getX() - 1, at.getY(), POSITION.plane)); f.p.setNeedsPlacement(false);
+  await act(f, { type: "object_option", id: rack.getId(), x: at.getX(), y: at.getY(), action: "Search" },
+    () => MultiChatboxPrompt.getPending(f.p));
+  const pending = MultiChatboxPrompt.getPending(f.p);
+  assert.ok(pending, "What do you want to take?");
+  assert.deepEqual(pending.options, ["Red boxing gloves", "Blue boxing gloves", "Wooden sword", "Wooden shield", "Pugel stick"]);
+});
+
+test("a combat ring refuses a teleport", async t => {
+  const f = owner(t, { COMBAT_RING: "COMBAT_RING" });
+  const rope = ropeOf(f.house, [13137, 13138, 13139, 13140]);
+  standOutside(f, rope);
+  await act(f, climbPacket(rope), () => f.house.furnitureObjects.some(object => {
+    const at = object.getLocation();
+    return [13138, 13139, 13140].includes(object.getId())
+      && at.getX() === f.p.getLocation().getX() && at.getY() === f.p.getLocation().getY();
+  }));
+  const inside = f.house.furnitureObjects.find(object => {
+    const at = object.getLocation();
+    return at.getX() === f.p.getLocation().getX() && at.getY() === f.p.getLocation().getY()
+      && [13138, 13139, 13140].includes(object.getId());
+  });
+  assert.ok(inside, `entered the combat ring at ${f.p.getLocation().getX()},${f.p.getLocation().getY()}`);
+  waitUntilClear(f);
+  f.messages.length = 0;
+  const allowed = core.TeleportHandler.checkReqs(f.p, new core.Location(3213, 3424, 0), 20);
+  assert.equal(allowed, false);
+  assert.ok(f.messages.includes("You can't teleport while in a combat ring."), f.messages.join(" | "));
+});

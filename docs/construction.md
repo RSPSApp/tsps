@@ -521,11 +521,29 @@ the generic Ladders plugin's `ladders:climb`, which otherwise claims every Climb
   retaliates and never falls; Detach swaps back (captures). While it is attached, the NPC's
   Upgrade says "You should detach the sand bag first." and Remove says "You must detach the
   sand bag before you can remove this.", both on the click tick (rsprox.net recs 2765, 2767).
-- **Rings:** Climb-over (Walk-through for the pedestals' barrier) moves a tile across with the
-  captured animations and equipment refusals. Players inside the same ring can fight; one
-  beaten there is put outside at full health with their items (Wiki).
-- **Racks:** "What do you want to take?" with gloves, wooden sword and shield and the pugel by
-  tier (captures). These items don't leave the house.
+- **Rings:** Climb-over (Walk-through for the pedestals' barrier) places the player on the tile
+  across and plays `human_get_over_combatring_nogloves` (3688), or `_redgloves` / `_bluegloves`
+  (3689 / 3690) when those boxing gloves are worn in the weapon slot. Live sends the destination,
+  exactmove delays 30/69 and sequence delay 30 on the tick after the click once the player is on
+  the rope (rsprox.net 2770 ticks 2035, 8174, 8198; 2772 ticks 3224, 3234, 3239; rev 229.1, world
+  367, 30 Mar 2025). Ours starts that climb from the click tile, which may be beside the rope.
+  Exit lands on the rope tile. Gloves still in the pack keep the nogloves climb (2770 tick 8174).
+  The boxing ring refuses "You can't wear weapons or armour in the boxing ring (except boxing
+  gloves)." on the way in, and inside it Wear of anything else says "You can't equip any item
+  other than the boxing gloves in the boxing ring." (2770 tick 7062). The fencing ring refuses
+  "You can't wear any armour in the fencing ring." A teleport inside a combat ring says
+  "You can't teleport while in a combat ring." (2772 tick 3243, 2773 tick 706; Wiki: teleport
+  spells excepted). Players inside the same ring can fight; one beaten there is put outside at
+  full health with their items (Wiki). Combat-ring burns on leave stay as the earlier burns fix.
+- **Boxing gloves:** Wear puts 7671 / 7673 in the weapon slot, takes off a shield (two-handed)
+  and anything in the glove slot, and sets ready 3677 and walk 3680 with run 824 (2770 tick 8177;
+  Wiki). Other gloves cannot be worn over them (Wiki). The engine still does not treat cache
+  wearPos3 (hands) as a third worn slot, so putting ordinary gloves on is refused in content
+  while the boxing gloves are worn rather than by the equip path itself.
+- **Racks:** "What do you want to take?" with gloves, "Wooden sword" and shield and the pugel by
+  tier (2773). These items don't leave the house.
+- **Not done:** boxing-ring and fencing-ring teleport refusals (no recording); ranging-pedestal
+  Walk-through exactmove (same climb path, unrecorded); combat magic inside a boxing ring.
 - **Balance beam:** Stand-on at an end wields the pugel ("Climbing on to beam.", captured
   checks), Get-down jumps off. Pugel blows don't hurt; a landed one knocks the other player off
   a third of the time (ours).

@@ -41,9 +41,12 @@ Ticks are the capture's.
   tiles (`climb-links.json`).
 - **Cogs.** The four cogs and the rat poison are ground spawns (red 2583,9613; blue 2574,9633; black
   2613,9639; white 2577,9655 (the capture; the Wiki says 2578,9655); rat poison
-  2564,9662). Taken ones were back 91 ticks later (blue 11143 -> 11234, rat poison 11377 -> 11468), which the blue cog
-  and the rat poison now use (`CAPTURE_CONFIRMED_RESPAWNS` in the ground-spawn importer); the other three
-  cogs have no measured pair and keep the Wiki import's 100. Using a cog on its spindle: "The cog fits perfectly." and the next stage,
+  2564,9662). Taken ones were back 91 ticks later (blue 11143 -> 11234, rat poison 11377 -> 11468). Other worlds took
+  85 to 95 ticks, the two a tick apart at most in any one run. The black cog's 91 is inferred: the two recordings that
+  time it give it the blue one's number (89 in rsprox.com 36efc1fd9cb24b5da3ae15375a5dbe61, 94 in
+  d26d02cf88f94aa1a61b1f17e6565043), and in the other six it is only seen back 105 ticks or more after it was taken. tsps has no scaling
+  with the players online: the blue and black cogs and the rat poison use 91 (`CAPTURE_CONFIRMED_RESPAWNS` in the
+  ground-spawn importer); the red and white cogs have no measured pair and keep the Wiki import's 100. Using a cog on its spindle: "The cog fits perfectly." and the next stage,
   red on the ground floor (2568,3243), blue on the first floor (2569,3240,1), white on the top floor
   (2567,3241,2), black in the cellar (2570,9642).
 - **The black cog** (11288-11293): Take with a bucket of water opens the message box "You pour water over

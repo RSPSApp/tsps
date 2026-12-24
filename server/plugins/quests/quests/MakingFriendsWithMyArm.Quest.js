@@ -639,6 +639,18 @@ module.exports = function registerMakingFriendsWithMyArmQuest(api) {
     return true;
   }
 
+  const LARRY_PERMISSION_VARIANT = "starting-out-talking-to-larry-after-my-arm-arrives";
+
+  function handleLarryPermission(event) {
+    const { player, npcId, playing, step, text } = event;
+    if (npcId !== LARRY_RELLEKKA_NPC_ID || playing?.page !== PAGE || playing.variant !== LARRY_PERMISSION_VARIANT) return;
+    if (step?.speaker !== "Larry" || !text?.startsWith("You want my boat? Yes, yes, take my boat")) return;
+    // The transcript queues several lines at once. Wait until Larry actually lends the boat.
+    event.before = () => {
+      if (quest.getStage(player) === STAGE_LARRY) advanceTo(player, STAGE_LARRY_AGAIN);
+    };
+  }
+
   function talkToLarry(event) {
     const { player, npcId } = event;
     // "Larry" is shared (Mahogany Homes' Falador client 10418 loads after this plugin): a bare
@@ -651,15 +663,14 @@ module.exports = function registerMakingFriendsWithMyArmQuest(api) {
     if (stage < STAGE_LARRY) {
       variant = "starting-out-talking-to-larry";
     } else if (stage < STAGE_LARRY_AGAIN) {
-      advanceTo(player, STAGE_LARRY_AGAIN);
-      variant = "starting-out-talking-to-larry-after-my-arm-arrives";
+      variant = LARRY_PERMISSION_VARIANT;
     } else if (stage >= STAGE_COFFIN) {
       variant = "troll-diplomacy-sailing-to-weiss"; // ferry the coffin back to Weiss
     } else if (stage < STAGE_ARRIVED) {
       advanceTo(player, STAGE_SAILED);
       variant = "troll-diplomacy-sailing-to-weiss";
     } else {
-      variant = "starting-out-talking-to-larry-after-my-arm-arrives";
+      variant = LARRY_PERMISSION_VARIANT;
     }
     event.handled = true;
     startTranscript(api, player, npcId, PAGE, variant);
@@ -1598,6 +1609,7 @@ module.exports = function registerMakingFriendsWithMyArmQuest(api) {
   api.onNpcDialogueCondition(answerCondition);
   api.onCustomEvent("npc-dialogue:action", handleTranscriptAction);
   api.onCustomEvent("npc-dialogue:choice", handleTranscriptChoice);
+  api.onCustomEvent("npc-dialogue:line", handleLarryPermission);
   api.onNpcInteraction("Burntmeat", { "Talk-to": talkToBurntmeat });
   api.onNpcInteraction("My Arm", { "Talk-to": talkToMyArm });
   api.onNpcInteraction("Larry", { "Talk-to": talkToLarry });

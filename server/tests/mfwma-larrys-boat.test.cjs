@@ -30,15 +30,32 @@ test("the client is sent the guide's value at each step, with My Arm where the p
 });
 
 test("Larry's boat takes the player to Weiss once he has lent it", async (t) => {
-  const f = h.actor(t, { stage: 25, at: [2707, 3734, 0], done: DONE });
+  const f = h.actor(t, { stage: 20, at: [2707, 3734, 0], done: DONE });
+  const larry = h.spawn(f, LARRY, [2706, 3734, 0]);
+  await h.converse(f, () => h.talk(f, larry));
+  await h.choose(f, "Can I transport My Arm in your boat?");
+  for (let i = 0; i < 12 && !h.shown(f)?.text.startsWith("You want my boat?"); i++) {
+    assert.equal(h.stage(f), 20);
+    await h.continueLine(f);
+  }
+  assert.match(h.shown(f)?.text, /^You want my boat\?/);
+  assert.equal(h.stage(f), 25);
+  assert.equal(shownMyArms(f).value, 30);
+  await h.dispatch(f, { type: "interface_close" });
   const lines = await h.converse(f, () => h.clickObject(f, BOAT, [2708, 3732]), ["Travel to Weiss."]);
   assert.ok(lines.length > 0, "Larry's talk about the trip");
   h.ticks(f, 20);
   assert.ok(h.stage(f) >= 35, `the coast of Weiss is reached (stage ${h.stage(f)})`);
 });
 
-test("before Larry lends it, the boat still goes to the iceberg", async (t) => {
+test("cancel Larry at the menu and the boat still goes to the iceberg", async (t) => {
   const f = h.actor(t, { stage: 20, at: [2707, 3734, 0], done: DONE });
+  const larry = h.spawn(f, LARRY, [2706, 3734, 0]);
+  await h.converse(f, () => h.talk(f, larry));
+  assert.equal(h.shown(f)?.who, "menu");
+  assert.equal(h.stage(f), 20);
+  assert.equal(shownMyArms(f).value, 25);
+  await h.dispatch(f, { type: "interface_close" });
   await h.clickObject(f, BOAT, [2708, 3732]);
   h.ticks(f, 5);
   const at = f.player.getLocation();

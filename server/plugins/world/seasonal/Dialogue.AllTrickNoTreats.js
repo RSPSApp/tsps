@@ -8,7 +8,7 @@ const Actors = require("./Actors.AllTrickNoTreats");
 const Costume = require("./Costume.AllTrickNoTreats");
 const Rewards = require("./Rewards.AllTrickNoTreats");
 const Cutscene = require("./Cutscene.AllTrickNoTreats");
-const { sounds, riddleAnswer } = require("./data/halloween-2026-scene.json");
+const { sounds, seqs, riddle, sick, shoutsBeyondTheTranscript } = require("./data/halloween-2026-scene.json");
 const PAGE = "2026 Halloween event", DOG_PAGE = "Stray dog (pumpkin costume)";
 const SOURCE = require("../../../data/definitions/event-dialogues.json")[PAGE];
 const { STAGE, SUGAR, MOLTEN_SUGAR, CANDY_ONION } = Progress;
@@ -23,8 +23,8 @@ const REWARD = DONE + "-talking-to-them-again";
 const ASK_RIDDLE = "riddle-answer";
 /** Two messages the Wiki shows as text boxes: no room for the rewards, and none for another onion. */
 const NO_ROOM = "7ATN3_", NO_ROOM_FOR_ONIONS = "uiueGj";
-// The client's own words for a number box: no source gives this one's.
-const NUMBER_PROMPT = "Enter amount:";
+/** Where the window scene plays, and the lines after it, which are said inside it. */
+const WINDOW = "X-ThUD", GONE = 1, YEAH = 2;
 const NPCS = Object.freeze({ hw18_boy: "Henja", hw18_girl: "Angel" });
 const sessions = new WeakMap(), passthrough = new WeakSet();
 
@@ -70,7 +70,8 @@ function childrenVariant(state) {
     case STAGE.SMASHED: return OFF + "returning-to-angel-and-henja";
     case STAGE.SPOOKING: return OFF + "returning-to-angel-and-henja-talking-to-them-again";
     case STAGE.SPOOKED: return ADULTS;
-    case STAGE.ONIONS: return ADULTS + (state.sugared ? "-talking-to-the-children-after-solving-the-riddle" : "-talking-to-them-again");
+    case STAGE.RIDDLE: return ADULTS + "-talking-to-them-again";
+    case STAGE.ONIONS: return ADULTS + "-talking-to-the-children-after-solving-the-riddle";
     case STAGE.SICKENED: return DONE;
     case STAGE.SAVED: return REWARD;
     default: return DONE + "-post-event";
@@ -79,18 +80,23 @@ function childrenVariant(state) {
 /** The Chemist's menu, with the riddle as its Halloween topic until it is solved and more sugar afterwards. */
 function chemistMenu(state, [menu]) {
   const [halloween, other] = menu.options;
-  const steps = state.sugared ? SOURCE.variants[CHEMIST_AGAIN]
+  const steps = state.stage === STAGE.ONIONS ? SOURCE.variants[CHEMIST_AGAIN]
     : halloween.steps.flatMap(step => step.id === "Aeshwp" ? [{ type: "action", id: ASK_RIDDLE, text: "" }, step] : [step]);
   return [{ ...menu, options: [{ ...halloween, steps }, other] }];
 }
-function spookSteps(player, costumed, last, [shout, child]) {
-  if (!costumed) return [shout, ...findStep([child], "_Sdj7u").steps];
-  return [shout, ...(last ? SOURCE.variants[LAST_CHILD] : [])];
+function spookSteps(player, costumed, last, [shouted, child]) {
+  if (!costumed) return [shouted, ...findStep([child], "_Sdj7u").steps];
+  return [shouted, ...(last ? SOURCE.variants[LAST_CHILD] : [])];
 }
-/** One of the things a frightened child shouts, chosen at random as the transcript has it. */
+/** One of the things a frightened child shouts, chosen at random: the transcript's four and the one it lacks. */
 function childShout() {
-  const { options } = stepIn(SPOOK, "G0PKlX").steps[0];
-  return options[Math.floor(Math.random() * options.length)].steps[0].text;
+  const shouts = [...stepIn(SPOOK, "G0PKlX").steps[0].options.map(option => option.steps[0].text), ...shoutsBeyondTheTranscript];
+  return shouts[Math.floor(Math.random() * shouts.length)];
+}
+/** The player's shout, with the Trick emote. */
+function shout(api, { player, ...talk }) {
+  const { Animation, CacheDefinitions } = api.core;
+  if (start(api, { player, variant: SPOOK, ...talk })) player.performAnimation(new Animation(CacheDefinitions.getSeqId(seqs.spook)));
 }
 
 function spookChild(api, player, npc, index) {
@@ -98,11 +104,11 @@ function spookChild(api, player, npc, index) {
   if (state.stage < STAGE.SPOOKING) return say(player, BEFORE + "spook-a-child-trick-or-treater");
   if (state.stage !== STAGE.SPOOKING) return;
   const costumed = Costume.worn(api, player), last = (state.spooked | (1 << index)) === Progress.all(Progress.TREATERS);
-  start(api, { player, npc, variant: SPOOK, child: costumed ? index : undefined, select: spookSteps.bind(null, player, costumed, last) });
+  shout(api, { player, npc, child: costumed ? index : undefined, select: spookSteps.bind(null, player, costumed, last) });
 }
 function spookAdult(api, player, npc) {
   if (Progress.read(player).stage < STAGE.SPOOKING) return say(player, BEFORE + "spook-an-adult-trick-or-treater");
-  start(api, { player, npc, variant: SPOOK, select: ([shout]) => [shout, ...stepIn(SPOOK, "2BJnU_").steps] });
+  shout(api, { player, npc, select: ([shouted]) => [shouted, ...stepIn(SPOOK, "2BJnU_").steps] });
 }
 function giveOnion(api, player, npc, index) {
   const state = Progress.read(player), last = (state.sickened | (1 << index)) === Progress.all(Progress.TREATERS);
@@ -120,6 +126,7 @@ function there(player, { role, index }) {
 function interact(api, event) {
   const { player, npc } = event;
   if (!Scene.active() || passthrough.has(player)) return;
+  if (Cutscene.active(player)) return void (event.handled = true);
   const definition = npc.getCurrentDefinition(player), option = definition?.getActions()?.[event.clickType - 1], part = Actors.part(npc);
   if (part) {
     event.handled = true;
@@ -136,7 +143,7 @@ function interact(api, event) {
   const id = definition.getId(), cache = api.core.CacheDefinitions;
   const name = Object.keys(NPCS).find(symbol => cache.getNpcId(symbol) === id);
   if (name) event.handled = talkToChildren(api, player, npc, NPCS[name]);
-  else if (id === cache.getNpcId("chemist") && Progress.read(player).stage === STAGE.ONIONS) {
+  else if (id === cache.getNpcId("chemist") && [STAGE.RIDDLE, STAGE.ONIONS].includes(Progress.read(player).stage)) {
     event.handled = start(api, { player, npc, variant: CHEMIST, event, select: steps => chemistMenu(Progress.read(player), steps) });
   }
 }
@@ -186,7 +193,7 @@ function session(event) {
 function condition(api, event) {
   const current = session(event);
   if (!current) return undefined;
-  const { player } = event, solved = current.answer === riddleAnswer, room = Progress.fits(api, player, SUGAR);
+  const { player } = event, solved = current.answer === riddle.answer, room = Progress.fits(api, player, SUGAR);
   switch (event.stepId) {
     case "Aeshwp": return !solved;
     case "hElLzr": return solved && room;
@@ -215,7 +222,7 @@ function effect(api, player, current, text) {
   if (text.startsWith("This feels a little mean-spirited")) {
     return () => { if (Progress.advance(api, player, STAGE.SMASHED, STAGE.SPOOKING)) Rewards.unlockPrevious(api, player); };
   }
-  if (text === "Alright, just this once.") return () => Progress.advance(api, player, STAGE.SPOOKED, STAGE.ONIONS);
+  if (text === "Alright, just this once.") return () => Progress.advance(api, player, STAGE.SPOOKED, STAGE.RIDDLE);
   if (current.variant === REWARD) {
     return () => { if (Rewards.claim(api, player)) afterChat(api, player, () => Rewards.show(api, player)); };
   }
@@ -238,27 +245,28 @@ function action(api, event) {
   const { player, stepId } = event;
   switch (stepId) {
     case ASK_RIDDLE:
-      event.wait = resume => askNumber(player, answer => { current.answer = answer; resume(); });
+      event.wait = resume => askNumber(player, answer => {
+        current.answer = answer;
+        if (answer === riddle.answer) Progress.advance(api, player, STAGE.RIDDLE, STAGE.ONIONS);
+        resume();
+      });
       return;
     case "mItk8L": case "0hDvA6":
       if (!Progress.give(api, player, SUGAR)) return;
       player.getPacketSender().sendSound(sounds.sugar, 1, 0);
-      Progress.update(api, player, state => !state.sugared && (state.sugared = true));
       return;
-    case "nVu8Is": // The adult eats the onion; what is said about the last one waits until they have gone.
+    case "nVu8Is": // The adult eats the onion; what is said about the last one follows a tick later.
       event.wait = resume => {
         if (!Progress.holds(api, player, CANDY_ONION) || !Progress.sicken(api, player, current.adult)) return clear({ player });
         Progress.take(api, player, CANDY_ONION);
-        Actors.beSick(api, player, current.npc, current.adult, current.last ? () => whenFree(api, player, resume) : () => {});
-        if (!current.last) resume();
+        Actors.beSick(api, player, current.npc, current.adult);
+        if (current.last) lastAdult(api, player, current, resume); else resume();
       };
       return;
-    case "X-ThUD":
+    case WINDOW:
       if (Progress.read(player).stage !== STAGE.SICKENED) return;
-      event.wait = resume => {
-        const played = Cutscene.start(player, () => { Progress.advance(api, player, STAGE.SICKENED, STAGE.SAVED); resume(); });
-        if (!played) clear({ player });
-      };
+      // Never resumed: this conversation stays silent until the scene says its next line, or ends.
+      event.wait = () => { if (!Cutscene.start(player, windowScene(api, player))) clear({ player }); };
       return;
     case NO_ROOM:
       event.text = noRoom(Rewards.missingSlots(api, player));
@@ -270,41 +278,48 @@ function action(api, event) {
     default:
   }
 }
+/** The step is done either way: the line gives way to a window, a conversation or a box opened in that tick. */
+function lastAdult({ core }, player, current, resume) {
+  core.TaskManager.submit(new core.CountdownTask(player, sick.lineTicks, () => {
+    if (sessions.get(player) !== current) return;
+    if (occupied(player)) clear({ player }); else resume();
+  }));
+}
+/** What the window scene needs of the conversation: its two lines, silence, and the stage after it. */
+function windowScene(api, player) {
+  const say = (npc, after) => start(api, { player, npc, variant: DONE, name: "Angel",
+    select: steps => [steps[steps.findIndex(step => step.id === WINDOW) + after]] });
+  return {
+    gone: angel => say(angel, GONE),
+    yeah: angel => say(angel, YEAH),
+    hush: () => clear({ player }),
+    seen: () => Progress.advance(api, player, STAGE.SICKENED, STAGE.SAVED),
+  };
+}
 function askNumber(player, answered) {
   player.setEnteredAmountAction({ acceptsZero: true, execute: value => answered(Math.floor(Number(value) || 0)) });
-  player.getPacketSender().sendEnterAmountPrompt(NUMBER_PROMPT);
+  player.getPacketSender().sendEnterAmountPrompt(riddle.prompt);
 }
 
-/** Runs `run` on the first tick the player is not `waiting`, or not at all if that takes too long. */
-function later(api, player, waiting, run) {
-  const { Task, TaskManager } = api.core;
-  let waited = 0;
-  TaskManager.submit(new (class HalloweenLater extends Task {
-    constructor() { super(1, player, false); }
-    execute() {
-      if (player.isRegistered() && waiting()) {
-        if (++waited >= LATER_TICKS) this.stop();
-        return;
-      }
-      this.stop();
-      if (player.isRegistered()) run();
-    }
-  })());
-}
-const LATER_TICKS = 10;
+const CHAT_CLOSES_WITHIN_TICKS = 10;
 /** Runs once this conversation has closed: its last step removes any open interface. */
 function afterChat(api, player, run) {
-  later(api, player, () => Boolean(player.getDialogueManager().getCurrent()) || player.busy(), run);
+  const { Task, TaskManager } = api.core;
+  let waited = 0;
+  TaskManager.submit(new (class HalloweenAfterChat extends Task {
+    constructor() { super(1, player, false); }
+    execute() {
+      const talking = Boolean(player.getDialogueManager().getCurrent()) || player.busy();
+      if (player.isRegistered() && talking && ++waited < CHAT_CLOSES_WITHIN_TICKS) return;
+      this.stop();
+      if (player.isRegistered() && !talking) run();
+    }
+  })());
 }
 /** Whether the player has a window, a conversation, a menu or an input box open. */
 function occupied(player) {
   const sender = player.getPacketSender();
   return player.busy() || sender.getChatboxGroupId() >= 0 || sender.hasInputPrompt();
 }
-/** A line that waited for a scene: not on top of anything the player opened meanwhile. */
-function whenFree(api, player, run) {
-  if (occupied(player)) later(api, player, () => occupied(player), run);
-  else run();
-}
 
-module.exports = { PAGE, SOURCE, clear, cancelAll, say, start, interact, itemOnNpc, choice, condition, line, action };
+module.exports = { PAGE, SOURCE, clear, cancelAll, say, start, occupied, interact, itemOnNpc, choice, condition, line, action };

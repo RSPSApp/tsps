@@ -53,42 +53,45 @@ function gone(api, player, actor) {
 }
 function clear(api, { player }) { for (const actor of [...leaving.get(player) ?? []]) gone(api, player, actor); }
 
-/** A child shouts and runs from the player. */
+/** A child shouts and is pushed away from the player, running, and fades out. */
 function runAway(api, player, npc, index, shout) {
+  const { Animation, CacheDefinitions } = api.core;
   const actor = copy(api, player, npc, "hw26_trickortreater_child_" + (index + 1) + "_running", fleeing.ticks);
   if (!actor) return;
+  const [startCycles, endCycles] = fleeing.fadeCycles;
   actor.forceChat(shout);
-  actor.getMovementQueue().setScriptedRun(true);
-  flee(api, actor, player.getLocation());
+  actor.performAnimation(new Animation(CacheDefinitions.getSeqId(fleeing.seq)));
+  actor.exactMove(awayFrom(api, actor, player.getLocation()), { endCycles: fleeing.moveCycles });
+  actor.fade(255, { from: 0, startCycles, endCycles });
 }
 const WAYS = [[0, 1], [1, 1], [1, 0], [1, -1], [0, -1], [-1, -1], [-1, 0], [-1, 1]];
-/** Routes `actor` away from `from`: straight, or the nearest way to it that leads as far when walls are there. */
-function flee({ core }, actor, from) {
+/** The tile a child is pushed to: straight away from the player, or the nearest way to that with room for it. */
+function awayFrom({ core }, actor, from) {
   const at = actor.getLocation(), dx = at.getX() - from.getX(), dy = at.getY() - from.getY();
-  const route = ([x, y]) => {
-    core.PathFinder.calculateWalkRoute(actor, at.getX() + x * fleeing.tiles, at.getY() + y * fleeing.tiles);
-    return actor.getMovementQueue().getDestination()?.getDistance(from) ?? 0;
+  const reach = ([x, y]) => {
+    let tiles = 0;
+    while (tiles < fleeing.tiles && core.RegionManager.canMovestart(at.transform(x * tiles, y * tiles), at.transform(x * (tiles + 1), y * (tiles + 1)), 1, 1, null)) tiles++;
+    return tiles;
   };
-  let best = null, reach = 0;
-  for (const way of [...WAYS].sort((a, b) => (b[0] * dx + b[1] * dy) / Math.hypot(...b) - (a[0] * dx + a[1] * dy) / Math.hypot(...a))) {
-    const distance = route(way);
-    if (distance >= fleeing.tiles) return;
-    if (distance > reach) { best = way; reach = distance; }
-  }
-  if (best) route(best);
+  const ways = [...WAYS].sort((a, b) => (b[0] * dx + b[1] * dy) / Math.hypot(...b) - (a[0] * dx + a[1] * dy) / Math.hypot(...a));
+  const clear = ways.map(way => ({ way, tiles: reach(way) })), best = Math.max(...clear.map(row => row.tiles));
+  const { way: [x, y], tiles } = clear.find(row => row.tiles >= fleeing.tiles - 1) ?? clear.find(row => row.tiles === best);
+  return at.transform(x * tiles, y * tiles);
 }
-/** An adult eats the onion, and is sick; `after` runs once they have gone. */
-function beSick(api, player, npc, index, after) {
-  const { Animation, Graphic, CacheDefinitions, CountdownTask, TaskManager } = api.core, total = sick.eatTicks + sick.ticks;
+/** An adult eats the onion, is sick and fades out. */
+function beSick(api, player, npc, index) {
+  const { Animation, Graphic, CacheDefinitions, CountdownTask, TaskManager } = api.core;
   player.getPacketSender().sendSound(sounds.eat, 1, 0);
-  const actor = copy(api, player, npc, "hw26_trickortreater_adult_" + (index + 1) + "_vomit", total);
-  if (!actor) return after();
+  const actor = copy(api, player, npc, "hw26_trickortreater_adult_" + (index + 1) + "_vomit", sick.ticks);
+  if (!actor) return;
   actor.setPositionToFace(player.getLocation());
+  actor.performAnimation(new Animation(CacheDefinitions.getSeqId(sick.eatSeq)));
   TaskManager.submit(new CountdownTask(actor, sick.eatTicks, () => {
+    const [startCycles, endCycles] = sick.fadeCycles;
     actor.performAnimation(new Animation(CacheDefinitions.getSeqId(sick.seq)));
-    actor.performGraphic(new Graphic(CacheDefinitions.getSpotanimId(sick.spotanim)));
+    actor.performGraphic(Graphic.delayed(CacheDefinitions.getSpotanimId(sick.spotanim), sick.spotanimDelay));
+    actor.fade(255, { from: 0, startCycles, endCycles });
   }));
-  TaskManager.submit(new CountdownTask(player, total, after));
 }
 
 module.exports = { open, close, part, clear, runAway, beSick };

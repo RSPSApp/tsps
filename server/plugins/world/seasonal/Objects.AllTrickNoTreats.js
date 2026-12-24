@@ -5,7 +5,7 @@ const Cookers = require("../../skills/cooking/Cookers.Cooking");
 const Progress = require("./Progress.AllTrickNoTreats");
 const Scene = require("./Scene.AllTrickNoTreats");
 const Dialogue = require("./Dialogue.AllTrickNoTreats");
-const { sounds } = require("./data/halloween-2026-scene.json");
+const { sounds, seqs, smash: smashing } = require("./data/halloween-2026-scene.json");
 const { bundle } = require("./data/halloween-2026-archive.json");
 const { STAGE, SUGAR, MOLTEN_SUGAR, OLD_ONION, CANDY_ONION } = Progress;
 const LANTERN = "hw26_jackolantern_", CRATE = "hw26_onion_crate";
@@ -20,6 +20,7 @@ function lanternIndex(api, objectId) {
   return lanterns.indexOf(objectId);
 }
 function free(player) { return player.isRegistered() && player.getHitpoints() > 0 && !player.busy(); }
+function animate({ core }, player, seq) { player.performAnimation(new core.Animation(core.CacheDefinitions.getSeqId(seq))); }
 
 /** onBeforeObjectInteraction: Smash on a lantern, Take-from on the crate. */
 function interact(api, event) {
@@ -30,24 +31,34 @@ function interact(api, event) {
     if (free(player)) smash(api, player, index);
   } else if (objectId === api.core.CacheDefinitions.getLocId(CRATE)) {
     event.handled = true;
-    if (free(player) && !Progress.give(api, player, OLD_ONION)) Dialogue.start(api, { player, variant: FULL });
+    if (free(player)) takeOnion(api, player);
   }
 }
-function smash(api, player, index) {
-  if (Progress.read(player).stage === STAGE.NEW) return Dialogue.say(player, "before-starting-the-event-attempting-to-smash-a-jack-o-lantern");
-  if (!Progress.smash(api, player, index)) return;
-  player.getPacketSender().sendSound(sounds.smash, 1, 0);
-  if (Progress.read(player).stage === STAGE.SMASHED) Dialogue.start(api, { player, variant: LAST_LANTERN });
+function takeOnion(api, player) {
+  if (!Progress.give(api, player, OLD_ONION)) return Dialogue.start(api, { player, variant: FULL });
+  animate(api, player, seqs.crate);
+  player.getPacketSender().sendSound(sounds.crate, 1, 0);
 }
-/** onItemOnObject: sugar melts on any fire or range. */
+/** The player kicks the lantern, and it breaks a tick later. */
+function smash(api, player, index) {
+  const { CountdownTask, TaskManager } = api.core, { stage, smashed } = Progress.read(player);
+  if (stage === STAGE.NEW) return Dialogue.say(player, "before-starting-the-event-attempting-to-smash-a-jack-o-lantern");
+  if (stage !== STAGE.SMASHING || Progress.has(smashed, index)) return;
+  animate(api, player, seqs.smash);
+  player.getPacketSender().sendSound(sounds.smash, 1, smashing.soundDelay);
+  TaskManager.submit(new CountdownTask(player, smashing.ticks, () => {
+    if (!Scene.active() || !player.isRegistered() || !Progress.smash(api, player, index)) return;
+    if (Progress.read(player).stage === STAGE.SMASHED && !Dialogue.occupied(player)) Dialogue.start(api, { player, variant: LAST_LANTERN });
+  }));
+}
+/** onItemOnObject: sugar melts on any fire or range, with the fire's animation on either. */
 function melt(api, event) {
   const { player, itemId, itemSlot, object } = event;
   if (!Scene.active() || itemId !== Progress.itemId(api, SUGAR)) return;
-  const definition = event.definition ?? object.getDefinition();
-  if (!Cookers.isCooker(definition)) return;
+  if (!Cookers.isCooker(event.definition ?? object.getDefinition())) return;
   event.handled = true;
   if (!free(player) || !Progress.turn(api, player, itemSlot, SUGAR, MOLTEN_SUGAR)) return;
-  player.performAnimation(Cookers.cookAnimationFor(definition));
+  animate(api, player, seqs.melt);
   Dialogue.say(player, ADULTS + "melting-the-sugar");
 }
 /** onItemOnItem: an old onion takes a coat of molten sugar, which is not used up (Wiki, Molten sugar). */

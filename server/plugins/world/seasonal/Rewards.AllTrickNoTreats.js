@@ -6,12 +6,12 @@
 const Progress = require("./Progress.AllTrickNoTreats");
 const Previous = require("./Rewards.HalloweenEvents");
 const { eventRewards: LAST_YEAR } = require("./data/halloween-2025-scene.json");
+const { questLink } = require("../../quests/QuestRuntime");
 const { rewards } = require("./data/halloween-2026-scene.json");
 const { STAGE } = Progress;
 const COMPLETION = Progress.BUNDLE;
 const TRADEABLES_COMPLETION = "halloween-2026-tradeables";
-// IF_SETCOLOUR takes packed RGB555: the scroll's green title.
-const TITLE_COLOUR = 11 << 5;
+const RED = "ef1020";
 const scrolls = new WeakSet();
 
 function eligibleForTradeables(api, player) {
@@ -81,9 +81,12 @@ function claim(api, player) {
   }
   settle(tradeables);
   if (tradeables) record(api, player, TRADEABLES_COMPLETION);
+  const red = text => `<col=${RED}>${text}</col>`;
   for (const row of list) if (row.cosmetic) {
-    player.sendMessage("You've received a holiday item: <col=e00a19>" + api.core.CacheDefinitions.getItem(row.id).name);
+    player.sendMessage("You've received a holiday item: " + red(api.core.CacheDefinitions.getItem(row.id).name));
   }
+  player.sendMessage("You've completed the Halloween event: " + questLink(player, rewards.title));
+  player.sendMessage(red(rewards.unlocked));
   return true;
 }
 /** The tradeable rewards for a player who had not played long enough when they finished; false when none are due. */
@@ -96,16 +99,23 @@ function claimTradeables(api, player) {
   return result.granted === true;
 }
 
+/** A colour as IF_SETCOLOUR packs it: RGB555. */
+function packed(hex) {
+  const rgb = parseInt(hex, 16);
+  return (rgb >> 19 & 31) << 10 | (rgb >> 11 & 31) << 5 | rgb >> 3 & 31;
+}
 function show(api, player) {
   const cache = api.core.CacheDefinitions, sender = player.getPacketSender();
   const component = name => cache.getComponentId("eventscroll:" + name);
   sender.sendInterface(cache.getInterfaceId("eventscroll"));
   sender.sendString(rewards.title, component("event_title"));
-  sender.sendInterfaceColour(component("event_title"), TITLE_COLOUR);
+  sender.sendInterfaceColour(component("event_title"), packed(rewards.titleColour));
   sender.sendString(rewards.scroll.map(name => "- " + name).join("<br>"), component("event_rewards"));
   sender.sendString(rewards.farewell, component("event_farewell_text"));
-  sender.sendInterfaceModel(component("event_model"), Progress.itemId(api, rewards.model), 10);
-  sender.sendInterfaceModel(component("event_type_model"), Progress.itemId(api, rewards.typeModel), 10);
+  for (const [name, { symbol, zoom }] of [["event_model", rewards.model], ["event_type_model", rewards.typeModel]]) {
+    sender.sendItemOnInterfaces(component(name), Progress.itemId(api, symbol), zoom);
+  }
+  sender.sendJingle(rewards.jingle);
   scrolls.add(player);
 }
 function close(api, event) {

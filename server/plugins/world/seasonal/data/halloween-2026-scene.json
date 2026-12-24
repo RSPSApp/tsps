@@ -21,27 +21,43 @@
     }
   },
   "costumeItems": 3,
-  "sounds": { "smash": 4393, "sugar": 12845, "dip": 3299, "eat": 2393 },
-  "riddleAnswer": 92,
-  "flee": { "tiles": 8, "ticks": 5 },
-  "sick": { "seq": "myq6_veliaf_throw_up", "spotanim": "vfx_veliaf_sick_01", "eatTicks": 2, "ticks": 10 },
+  "sounds": { "smash": 4393, "crate": 2582, "sugar": 12845, "dip": 3299, "eat": 2393 },
+  "seqs": { "smash": "human_unarmedkick", "spook": "emote_trick", "crate": "human_pickuptable", "melt": "human_firecooking" },
+  "smash": { "soundDelay": 22, "ticks": 1 },
+  "riddle": { "prompt": "What is your answer?", "answer": 92 },
+  "shoutsBeyondTheTranscript": ["Don't let it get me!"],
+  "flee": { "seq": "human_running_60", "tiles": 5, "moveCycles": 60, "fadeCycles": [60, 120], "ticks": 4 },
+  "sick": {
+    "eatSeq": "human_eat", "eatTicks": 3, "seq": "myq6_veliaf_throw_up_full_quick", "spotanim": "vfx_veliaf_sick_01",
+    "spotanimDelay": 32, "fadeCycles": [180, 240], "ticks": 11, "lineTicks": 1
+  },
   "cutscene": {
     "sourceChunk": [364, 396],
     "size": 13,
     "bounds": [2944, 2975, 3200, 3223, 0],
-    "player": [2963, 3210, 0],
-    "views": [
-      { "from": [2961, 3204, 700], "lookAt": [2952, 3209, 0], "ticks": 6 },
-      { "from": [2964, 3208, 600], "lookAt": [2960, 3214, 0], "ticks": 5 }
-    ],
-    "puddles": [[2955, 3209], [2954, 3217], [2960, 3218], [2962, 3207], [2948, 3214]]
+    "player": [2968, 3210, 0],
+    "angel": { "symbol": "hw18_girl", "at": [2966, 3210, 0], "window": [2963, 3211, 0] },
+    "henja": { "symbol": "hw18_boy", "at": [2964, 3213, 0] },
+    "puddle": { "symbol": "toa_zebak_vomit02", "x": 2960, "y": 3211 },
+    "think": "emote_think",
+    "ticks": { "open": 2, "room": 3, "glide": 4, "gone": 7, "lanterns": 12, "puddle": 16, "yeah": 20, "fadeOut": 24, "end": 26 },
+    "views": {
+      "room": { "from": [2970, 3211, 300], "lookAt": [2955, 3211, 100], "glide": [2967, 3211, 300] },
+      "lanterns": { "from": [2956, 3210, 300], "lookAt": [2955, 3206, 0] },
+      "puddle": { "from": [2958, 3209, 200], "lookAt": [2960, 3211, 0] },
+      "yeah": { "from": [2963, 3210, 300], "lookAt": [2968, 3210, 100], "glide": [2965, 3210, 300] }
+    },
+    "glideRates": { "rate": 2, "rate2": 0 }
   },
   "rewards": {
     "title": "All trick, no treats",
     "scroll": ["Vampyre costume top", "Vampyre costume legs", "Vampyre monocle", "Vampyre costume cape"],
     "farewell": "The Old School team wishes you a Happy Halloween!",
-    "model": "hw26_candy_onion",
-    "typeModel": "pumpkin",
+    "titleColour": "245924",
+    "model": { "symbol": "hw26_candy_onion", "zoom": 400 },
+    "typeModel": { "symbol": "hw19_pumpkin_lantern", "zoom": 600 },
+    "jingle": 152,
+    "unlocked": "All current and previous Halloween event rewards have been unlocked at Diango in Draynor village.",
     "items": ["hw26_reward_top", "hw26_reward_legs", "hw26_reward_head", "hw26_reward_cape"],
     "tradeables": ["cert_pumpkin", "cert_halloweenmask_red", "cert_halloweenmask_green", "cert_halloweenmask_blue"],
     "tradeableAmount": 2,

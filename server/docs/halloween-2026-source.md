@@ -22,13 +22,14 @@ included, as the Wiki says it does.
 | 10 | All smashed; the last one says to go back |
 | 15 | Five children to spook, wearing three Halloween items; Diango's earlier rewards open |
 | 20 | The children have run home, the adults have not |
-| 25 | The Chemist's riddle, his sugar, the crate of old onions, five candy onions for the adults |
-| 30 | Every adult has been sick |
-| 35 | Angel has looked out of the window; talking to either gives the rewards |
-| 40 | Finished |
+| 25 | The Chemist's riddle |
+| 30 | Answered: his sugar, the crate of old onions, five candy onions for the adults |
+| 35 | Every adult has been sick |
+| 40 | Angel has looked out of the window; talking to either gives the rewards |
+| 45 | Finished |
 
 The varbits are the cache's. Their counters and the one bit per lantern, child and adult drive its
-multilocs and multinpcs; nothing in the cache reads `hw26_main`, so its values are this server's own.
+multilocs and multinpcs. Nothing in the cache reads `hw26_main`; its values are live's (Recordings).
 Progress is one player attribute (`halloween-2026:progress`), and the varbits are written from it.
 
 Each player sees their own lanterns and trick-or-treaters. A child running home and an adult being
@@ -44,8 +45,14 @@ sick are copies only that player sees.
   "You need [x] free inventory slots".
 - **Recordings:** 32 public recordings on [rsprox.com](https://rsprox.com) pass through Rimmington during the event. The trick-or-treaters'
   tiles and wander radius (3) are the middle and reach of the 456 places they were seen. For the
-  fifth child and the second and fifth adults the middle is known to within a tile or two. Nobody
-  recorded plays the event.
+  fifth child and the second and fifth adults the middle is known to within a tile or two. None of
+  these players plays the event.
+- **The maintainers' recording of the whole event** (241/900136, which `Rewards.HalloweenEvents.js` and
+  [halloween-2025-source.md](halloween-2025-source.md) cite too). It is not public, so its values here are the ones the
+  maintainers' review of [#10052](https://github.com/RSPSApp/tsps/pull/10052) gives: the stages of `hw26_main`; the
+  player's animations, and the crate's sound (2582); how a child flees and its fifth shout; how an adult is
+  sick; when the last adult's line comes; the window scene's views, lines and ticks; the words of the riddle's box; and
+  the messages, colours, jingle and scroll at the end. The review also found the sound of the Chemist's sugar (12845) in it.
 - **Wiki pages** of the event and its items: the costume rule, the riddle's answer, where sugar
   melts, that the molten sugar is not used up, the 24-hour rule, the reward list, the examine texts, and
   the sounds of smashing (4393, on
@@ -85,19 +92,19 @@ Each is in `halloween-2026-scene.json` or named in the module that uses it.
   any of their styles, and the original halloween masks. The Wiki says "Halloween event items"
   without a list. Its event page asks for at least three, its Trick or treater page and quick guide for four;
   three is used, so a player who follows either page can finish.
-- **A frightened child** runs up to 8 tiles away from the player and is gone after 5 ticks.
-- **A sick adult** is sick 2 ticks after taking the onion and gone 10 ticks later. The Wiki says the
-  animation is Veliaf Hurtz's, so the cache's `myq6_veliaf_throw_up` and its effect are used.
-- **The window scene:** the Wiki names what it shows (smashed lanterns, no children, puddles). The two
-  camera views and their length are this server's, and the puddles lie where the adults stood.
-- **Smashing and spooking** play no player animation.
-- **The riddle's box** asks "Enter amount:", the client's usual words. Someone who solves it without
-  room for the sugar is asked it again next time: "Come back when you do!" is all the transcript says.
-- **The last adult's line** waits while the player has a window, a conversation or a number box open, and is
-  dropped after 10 ticks; the step is done either way.
+- **Where a frightened child goes:** straight away from the player, or the nearest way to that with four or
+  five clear tiles. Each of the five shouts is as likely as the others.
+- **In the window scene:** where the player, Angel and Henja stand and the tile Angel walks to; the height
+  the camera looks at from its second view on, and its own height in the last; and that the screen
+  fades in with the first view. A line the player doesn't click away closes with the next view, or
+  as the screen fades out. Stage 40 comes with that fade, so someone who leaves earlier sees the scene again.
+- **The riddle, solved without room for the sugar:** the Chemist gives it on the next visit, without
+  asking again. "Come back when you do!" is all the transcript says.
+- **The last adult's line** is dropped if the player opened a window, a conversation or a number box in the
+  tick before it. The step is done either way.
+- **Melting on a fire** plays the animation recorded on the range (897).
 - **An account under 24 hours of play** gets the pumpkins and masks later from Angel or Henja, while
   the window is open. The Wiki only says "from TBD".
-- **The sound** of the Chemist handing over the sugar (12845) is chosen by its cache name.
 
 ## Not built
 
@@ -106,7 +113,9 @@ Each is in `halloween-2026-scene.json` or named in the module that uses it.
 
 ## Tests
 
-`tests/halloween-2026-event.test.cjs` plays the event from start to finish and covers the calendar,
-the costume, the Chemist's own conversation, a bank, a menu or a number box open during the last line, melting on a range, a fire
-and a fireplace, a full inventory, the 24-hour rule, a logout or death in the window scene, what that scene shows, a child in a corner,
-the examine texts, the foods' removal (graves included), and the Destroy options.
+`tests/halloween-2026-event.test.cjs` plays the event from start to finish. Tick tables cover a smashed
+lantern, a fleeing child, a sick adult and the window scene. It also covers every way out of that scene (a logout, a
+kick, a death, the event closing) on each of its ticks; a bank, a trade, a menu and a number box open when the last
+adult's line is due; the calendar, the costume, the Chemist's own conversation, melting on a range, a fire and a
+fireplace, a full inventory, the 24-hour rule, a child in a corner, the examine texts, the foods' removal (graves
+included), the Destroy options, and the messages and scroll at the end.

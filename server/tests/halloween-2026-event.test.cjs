@@ -47,6 +47,10 @@ const holds = (f, symbol) => f.player.getInventory().getAmount(id(symbol));
 const give = (f, symbol, amount = 1) => f.player.getInventory().addItem(new core.Item(id(symbol), amount));
 const varbit = (f, symbol) => f.player.getPacketSender().getVarbit(core.CacheDefinitions.getVarbitId(symbol));
 const tick = (count = 1) => { for (let n = 0; n < count; n++) core.TaskManager.process(); };
+const seq = symbol => core.CacheDefinitions.getSeqId(symbol);
+/** What the player or an NPC was last made to play. */
+const playedSeq = mobile => mobile.getAnimation()?.getId() ?? null;
+const runners = f => [...core.World.getNpcs()].filter(npc => npc?.isRegistered() && npc.getOwner?.() === f.player);
 const lanternObject = row => core.MapObjects.get(core.CacheDefinitions.getLocId(row.symbol), new core.Location(row.x, row.y, row.z), null);
 
 function fixture(t, progress = {}, at = new core.Location(2962, 3210, 0)) {
@@ -60,16 +64,16 @@ function fixture(t, progress = {}, at = new core.Location(2962, 3210, 0)) {
   player.setAttribute(Progress.PROGRESS_ATTRIBUTE, { ...Progress.initial(), ...progress });
   const connection = new ClientConnection(channel);
   connection.player = player;
-  const messages = [], sounds = [], sender = player.getPacketSender();
+  const messages = [], sounds = [], delays = [], sender = player.getPacketSender();
   t.mock.method(sender, "sendMessage", message => { messages.push(String(message)); return sender; });
-  t.mock.method(sender, "sendSound", sound => { sounds.push(sound); return sender; });
+  t.mock.method(sender, "sendSound", (sound, _volume, delay) => { sounds.push(sound); delays.push(delay); return sender; });
   t.after(() => {
     PM.emitPlayerLogout({ player, username: player.getUsername() });
     player.setRegistered(false);
     core.TaskManager.cancelTasks(player.getIndex());
   });
   PM.emitCustomEvent(Progress.CHANGED, { player });
-  return { player, connection, messages, sounds };
+  return { player, connection, messages, sounds, delays };
 }
 /** Leaves `free` inventory slots. */
 function fill(f, free) {
@@ -250,19 +254,19 @@ test("the whole event runs through its own dialogue, once per account", async t 
   assert.equal(state(f).stage, STAGE.SPOOKED);
 
   await talk(f);
-  assert.equal(state(f).stage, STAGE.ONIONS);
+  assert.equal(state(f).stage, STAGE.RIDDLE);
 
   // The Chemist's riddle.
   const chemist = npcNamed("chemist");
   assert.deepEqual(await click(f, chemist), []);
   await choose(f, 1);
   await answer(f, 13);
-  assert.equal(state(f).sugared, false);
+  assert.equal(state(f).stage, STAGE.RIDDLE);
   await click(f, chemist);
   await choose(f, 1);
-  await answer(f, data.riddleAnswer);
+  await answer(f, data.riddle.answer);
   assert.equal(holds(f, Progress.SUGAR), 1);
-  assert.equal(state(f).sugared, true);
+  assert.equal(state(f).stage, STAGE.ONIONS);
 
   await clickObject(f, "hw26_onion_crate");
   combine(f, Progress.SUGAR, Progress.OLD_ONION);
@@ -285,6 +289,8 @@ test("the whole event runs through its own dialogue, once per account", async t 
 
   const from = new core.Location(2964, 3209, 0);
   await talk(f);
+  tick(data.cutscene.ticks.end);
+  seeNearbyNpcs(f.player);
   assert.equal(Cutscene.active(f.player), false);
   assert.equal(state(f).stage, STAGE.SAVED);
   assert.ok(f.player.getLocation().getDistance(from) < 5, "back where the scene began");
@@ -313,13 +319,13 @@ test("a costume is any three Halloween items worn", async t => {
 });
 
 test("the Chemist keeps his own conversation, and gives more sugar only to a player without any", async t => {
-  const progress = { stage: STAGE.ONIONS, smashed: 255, spooked: 31 };
+  const progress = { stage: STAGE.RIDDLE, smashed: 255, spooked: 31 };
   const f = fixture(t, progress), chemist = npcNamed("chemist");
   await click(f, chemist);
   assert.ok((await choose(f, 2)).length > 0 || MultiChatboxPrompt.getPending(f.player), "his ordinary words follow 'Something else.'");
-  assert.equal(state(f).sugared, false);
+  assert.equal(state(f).stage, STAGE.RIDDLE);
 
-  const g = fixture(t, { ...progress, sugared: true });
+  const g = fixture(t, { ...progress, stage: STAGE.ONIONS });
   fill(g, 0);
   await click(g, chemist);
   await choose(g, 1);
@@ -343,7 +349,7 @@ test("a chat with Angel changes nothing in the Chemist's own conversation, nor d
   assert.match((await choose(f, 3)).join(" "), /As it happens, I do/, "he sees the repellent and the jar");
   f.player.closeInterruptibleInterfaces();
 
-  const g = fixture(t, { stage: STAGE.SAVED, smashed: 255, spooked: 31, sickened: 31, sugared: true });
+  const g = fixture(t, { stage: STAGE.SAVED, smashed: 255, spooked: 31, sickened: 31 });
   fill(g, 0);
   await talk(g);
   g.player.getInventory().resetItems();
@@ -367,7 +373,7 @@ test("a restyled Halloween item is still part of a costume", async t => {
 const LAST_LINE = /can't see any more candy-hungry adults/;
 /** The fifth adult takes an onion; stops while they are being sick, before the line that follows. */
 async function feedLastAdult(t) {
-  const f = fixture(t, { stage: STAGE.ONIONS, smashed: 255, spooked: 31, sickened: 0b01111, sugared: true });
+  const f = fixture(t, { stage: STAGE.ONIONS, smashed: 255, spooked: 31, sickened: 0b01111 });
   give(f, Progress.CANDY_ONION);
   const npc = treater("adult", 4), slot = f.player.getInventory().getSlotForItemId(id(Progress.CANDY_ONION));
   standBy(f, npc);
@@ -376,56 +382,61 @@ async function feedLastAdult(t) {
     item: f.player.getInventory().get(slot), itemId: id(Progress.CANDY_ONION), slot, interfaceId: 149, handled: false });
   const sender = f.player.getPacketSender(), box = () => [231, 217, 193, 229, 11].find(value => sender.isChatboxInterface(value));
   for (let step = 0; step < 20 && state(f).stage === STAGE.ONIONS; step++) {
+    if (step > 0) tick(1);
     if (box() !== undefined) await f.connection.dispatch([{ type: "dialogue_continue", widgetId: (box() << 16) | 5, childIndex: -1 }]);
     f.connection.processTurnPackets();
-    tick(1);
   }
   assert.equal(state(f).stage, STAGE.SICKENED);
   return { f, box };
 }
 
-test("the last adult's line waits for a bank opened meanwhile, and is dropped if it stays open", async t => {
-  for (const closes of [true, false]) {
-    const { f, box } = await feedLastAdult(t);
-    f.player.getBank(0).open();
-    const bank = f.player.getInterfaceId();
-    tick(closes ? 14 : 40);
-    assert.equal(f.player.getInterfaceId(), bank, "the bank stays open");
-    assert.equal(box(), undefined, "nothing is said over it");
-    f.player.getPacketSender().sendInterfaceRemoval();
-    tick(2);
-    if (closes) assert.match(boxText(f.player.getDialogueManager().getCurrent()), LAST_LINE);
-    else assert.equal(box(), undefined);
-  }
+test("the last adult's line follows a tick after the onion", async t => {
+  const { f, box } = await feedLastAdult(t);
+  assert.equal(box(), undefined);
+  tick(1);
+  assert.match(boxText(f.player.getDialogueManager().getCurrent()), LAST_LINE);
+  assert.equal(runners(f).length, 1, "the adult is still being sick");
 });
 
-test("the last adult's line does not take over a menu or a number box", async t => {
-  const menu = (await feedLastAdult(t)).f;
-  await click(menu, npcNamed("chemist"));
-  const options = MultiChatboxPrompt.getPending(menu.player)?.options;
-  assert.ok(options?.length, "the Chemist asks what they want");
-  tick(14);
-  assert.deepEqual(MultiChatboxPrompt.getPending(menu.player)?.options, options);
-  assert.ok(menu.player.getPacketSender().getChatboxGroupId() >= 0, "still on screen");
-
-  const { f, box } = await feedLastAdult(t), sender = f.player.getPacketSender();
-  f.player.setEnteredAmountAction({ execute() {} });
-  sender.sendEnterAmountPrompt("Enter amount:");
-  tick(14);
-  assert.ok(f.player.getEnteredAmountAction(), "the number box stays");
-  assert.equal(box(), undefined);
-  f.player.setEnteredAmountAction(null);
-  tick(2);
-  assert.match(boxText(f.player.getDialogueManager().getCurrent()), LAST_LINE);
+test("the last adult's line gives way to whatever the player opened in that tick", async t => {
+  const openings = {
+    bank: f => { f.player.getBank(0).open(); return () => f.player.getInterfaceId(); },
+    trade: f => { f.player.getPacketSender().sendInterface(335); return () => f.player.getInterfaceId(); },
+    "number box": f => {
+      f.player.setEnteredAmountAction({ execute() {} });
+      f.player.getPacketSender().sendEnterAmountPrompt("Enter amount:");
+      return () => f.player.getEnteredAmountAction();
+    },
+    menu: f => {
+      core.PluginManager.emitNpcInteraction({ player: f.player, npc: npcNamed("chemist"), clickType: 1, option: 1 });
+      return () => MultiChatboxPrompt.getPending(f.player)?.options.join();
+    },
+  };
+  for (const [name, open] of Object.entries(openings)) {
+    const { f, box } = await feedLastAdult(t), seen = open(f);
+    seeNearbyNpcs(f.player);
+    // The Chemist's menu follows a line of his own.
+    const before = seen(), chat = box(), saying = boxText(f.player.getDialogueManager().getCurrent() ?? {});
+    tick(14);
+    assert.equal(seen(), before, name + " stays");
+    assert.equal(box(), chat, name);
+    assert.equal(boxText(f.player.getDialogueManager().getCurrent() ?? {}), saying, name);
+    assert.doesNotMatch(saying, LAST_LINE);
+    assert.equal(state(f).stage, STAGE.SICKENED, name + ": the step is done all the same");
+    f.player.closeInterruptibleInterfaces();
+    tick(5);
+    assert.equal(box(), undefined, name + ": it does not come later");
+  }
 });
 
 test("sugar also melts on a fire and on the Chemist's fireplace", t => {
   for (const [symbol, x, y] of [["favour_campfire", 2929, 3220], ["farm_fireplace", 2931, 3207]]) {
-    const f = fixture(t, { stage: STAGE.ONIONS, smashed: 255, spooked: 31, sugared: true });
+    const f = fixture(t, { stage: STAGE.ONIONS, smashed: 255, spooked: 31 });
     give(f, Progress.SUGAR);
     melt(f, symbol, x, y);
     assert.equal(holds(f, Progress.MOLTEN_SUGAR), 1, symbol);
     assert.equal(holds(f, Progress.SUGAR), 0, symbol);
+    assert.equal(playedSeq(f.player), 897, symbol);
   }
 });
 
@@ -442,7 +453,7 @@ test("the event's trick-or-treaters have the Wiki's examine texts", t => {
 });
 
 test("the crate refuses a full inventory and the dog refuses an onion", async t => {
-  const f = fixture(t, { stage: STAGE.ONIONS, smashed: 255, spooked: 31, sugared: true });
+  const f = fixture(t, { stage: STAGE.ONIONS, smashed: 255, spooked: 31 });
   give(f, Progress.CANDY_ONION);
   fill(f, 0);
   assert.deepEqual(await clickObject(f, "hw26_onion_crate"), ["Your inventory is too full to hold any more onions."], "in a text box");
@@ -455,7 +466,7 @@ test("the crate refuses a full inventory and the dog refuses an onion", async t 
 test("a full inventory keeps the rewards back, and an account under a day old gets the tradeables later", async t => {
   lifetime = DAY - 1;
   t.after(() => { lifetime = DAY; });
-  const f = fixture(t, { stage: STAGE.SAVED, smashed: 255, spooked: 31, sickened: 31, sugared: true });
+  const f = fixture(t, { stage: STAGE.SAVED, smashed: 255, spooked: 31, sickened: 31 });
   fill(f, 1);
   const NO_ROOM = count => `You need <col=ff0000>${count}</col> more free inventory slots to receive your Halloween event rewards.`;
   assert.equal((await talk(f)).at(-1), NO_ROOM(3), "in a text box");
@@ -483,34 +494,9 @@ test("a full inventory keeps the rewards back, and an account under a day old ge
   assert.deepEqual(f.player.getAttribute("events:completions"), ["halloween-2026", "halloween-2026-tradeables"]);
 });
 
-test("logging out of or dying in the window scene leaves the player where they should be", async t => {
-  const home = new core.Location(2964, 3209, 0), progress = { stage: STAGE.SICKENED, smashed: 255, spooked: 31, sickened: 31 };
-  for (const ticks of [1, 6]) {
-    const f = fixture(t, progress, home);
-    let resumed = false;
-    assert.equal(Cutscene.start(f.player, () => { resumed = true; }), true);
-    tick(ticks);
-    PM.emitPlayerLogout({ player: f.player, username: f.player.getUsername() });
-    assert.equal(Cutscene.active(f.player), false);
-    assert.ok(f.player.getLocation().equals(home), "saved outside the scene");
-
-    const g = fixture(t, progress, home), respawn = new core.Location(3221, 3219, 0);
-    Cutscene.start(g.player, () => { resumed = true; });
-    tick(ticks);
-    g.player.needsPlacement = false;
-    g.player.moveTo(respawn);
-    core.AreaManager.process(g.player);
-    tick(30);
-    assert.equal(Cutscene.active(g.player), false);
-    assert.ok(g.player.getLocation().equals(respawn), "still at the respawn");
-    assert.equal(resumed, false);
-    assert.equal(state(g).stage, STAGE.SICKENED);
-  }
-});
-
 test("the event foods go from a grave and Death's Office too", t => {
   const Storage = require("../plugins/world/gravestones/Storage.Gravestones");
-  const f = fixture(t, { stage: STAGE.ONIONS, sugared: true }, new core.Location(3222, 3218, 0));
+  const f = fixture(t, { stage: STAGE.ONIONS }, new core.Location(3222, 3218, 0));
   const onion = id(Progress.CANDY_ONION), logs = 1511;
   t.mock.method(core.World, "getPlayers", () => [f.player]);
   PM.emitPlayerDeathDrops({ player: f.player, killer: null, location: f.player.getLocation().clone(), items: [],
@@ -528,7 +514,7 @@ test("the event foods go from a grave and Death's Office too", t => {
 });
 
 test("the event foods go with the event, from the inventory and the bank, but not in a restart", t => {
-  const f = fixture(t, { stage: STAGE.ONIONS, sugared: true }), bank = f.player.getBank(0), logs = new core.Item(1511, 5);
+  const f = fixture(t, { stage: STAGE.ONIONS }), bank = f.player.getBank(0), logs = new core.Item(1511, 5);
   const stock = () => {
     give(f, Progress.MOLTEN_SUGAR);
     give(f, Progress.CANDY_ONION);
@@ -555,7 +541,7 @@ test("the event foods go with the event, from the inventory and the bank, but no
 });
 
 test("Destroy takes an onion at once and asks about the sugar and the costume", t => {
-  const f = fixture(t, { stage: STAGE.ONIONS, sugared: true });
+  const f = fixture(t, { stage: STAGE.ONIONS });
   const destroy = symbol => {
     const slot = f.player.getInventory().getSlotForItemId(id(symbol)), item = f.player.getInventory().getItems()[slot];
     PM.emitItemDropPolicy({ player: f.player, interfaceId: 149, item, itemId: id(symbol), slot, dropToGround: false, handled: false });
@@ -574,19 +560,6 @@ test("Destroy takes an onion at once and asks about the sugar and the costume", 
   }
 });
 
-test("a frightened child gets away even from a corner", async t => {
-  const f = fixture(t, { stage: STAGE.SPOOKING, smashed: 255 }), corner = new core.Location(2962, 3208, 0), child = treater("child", 3);
-  dress(f);
-  child.moveTo(corner);
-  // Walls stand north and west of the corner; the player comes from the south-east.
-  f.player.setLocation(new core.Location(2963, 3207, 0));
-  PM.emitNpcInteraction({ player: f.player, npc: child, clickType: 1, option: 1 });
-  await converse(f);
-  const runner = [...core.World.getNpcs()].find(npc => npc?.getOwner?.() === f.player);
-  assert.ok(runner, "the player sees the child run");
-  assert.ok(runner.getMovementQueue().getDestination().getDistance(f.player.getLocation()) >= data.flee.tiles, "there is a way out");
-});
-
 test("the lanterns and the crate are placed objects, which a client without the event's map also gets", () => {
   for (const row of archive.objects) {
     const object = lanternObject(row);
@@ -596,14 +569,264 @@ test("the lanterns and the crate are placed objects, which a client without the 
   }
 });
 
-test("the window scene shows every lantern, and a puddle for each adult", t => {
-  const f = fixture(t, { stage: STAGE.SICKENED, smashed: 255, spooked: 31, sickened: 31 }, new core.Location(2964, 3209, 0));
+/* The recording the source document names: its stages, ticks, animations, sounds and views. */
+
+test("the stages are live's", async t => {
+  assert.deepEqual(STAGE, { NEW: 0, SMASHING: 5, SMASHED: 10, SPOOKING: 15, SPOOKED: 20, RIDDLE: 25, ONIONS: 30, SICKENED: 35, SAVED: 40, COMPLETE: 45 });
+  // The right answer is the step, whether or not there is room for the sugar.
+  const f = fixture(t, { stage: STAGE.RIDDLE, smashed: 255, spooked: 31 }), chemist = npcNamed("chemist"), prompts = [];
+  const sender = f.player.getPacketSender(), ask = sender.sendEnterAmountPrompt.bind(sender);
+  t.mock.method(sender, "sendEnterAmountPrompt", text => { prompts.push(text); return ask(text); });
+  fill(f, 0);
+  await click(f, chemist);
+  await choose(f, 1);
+  assert.deepEqual(prompts, ["What is your answer?"]);
+  assert.equal(varbit(f, "hw26_main"), 25);
+  await answer(f, 92);
+  assert.equal(varbit(f, "hw26_main"), 30);
+  assert.equal(holds(f, Progress.SUGAR), 0);
+  f.player.getInventory().deleteAtSlot(0, 1);
+  await click(f, chemist);
+  await choose(f, 1);
+  assert.equal(prompts.length, 1, "the riddle is not asked again");
+  assert.equal(holds(f, Progress.SUGAR), 1);
+});
+
+test("a lantern is kicked, sounds 22 cycles later and breaks after a tick", t => {
+  const f = fixture(t, { stage: STAGE.SMASHING }), row = archive.objects.find(object => object.symbol === "hw26_jackolantern_4"), object = lanternObject(row);
+  f.player.setLocation(new core.Location(row.x, row.y - 1, 0));
+  const kick = () => PM.emitObjectInteraction({ player: f.player, object, objectId: object.getId(), clickType: 1, option: "Smash",
+    location: { x: row.x, y: row.y, z: 0 }, handled: false });
+  kick();
+  assert.equal(playedSeq(f.player), 423);
+  assert.deepEqual([f.sounds, f.delays], [[4393], [22]]);
+  assert.equal(varbit(f, "hw26_jackolantern_smashed_4"), 0);
+  kick();
+  tick(1);
+  assert.equal(varbit(f, "hw26_jackolantern_smashed_4"), 1);
+  tick(1);
+  assert.equal(varbit(f, "hw26_pumpkins_smashed"), 1, "two kicks break it once");
+  kick();
+  assert.equal(f.sounds.length, 2, "a broken one is not kicked");
+});
+
+test("the player's animations at the crate, the range and with each shout", async t => {
+  const f = fixture(t, { stage: STAGE.ONIONS, smashed: 255, spooked: 31 });
+  await clickObject(f, "hw26_onion_crate");
+  assert.equal(playedSeq(f.player), 832);
+  assert.deepEqual(f.sounds, [2582]);
+  give(f, Progress.SUGAR);
+  melt(f, "rimmington_poor_range", 2970, 3209);
+  assert.equal(playedSeq(f.player), 897);
+  for (const npc of [treater("child", 1), treater("adult", 1)]) {
+    const g = fixture(t, { stage: STAGE.SPOOKING, smashed: 255 });
+    standBy(g, npc);
+    PM.emitNpcInteraction({ player: g.player, npc, clickType: 1, option: 1 });
+    assert.equal(playedSeq(g.player), 10503);
+    await converse(g);
+  }
+});
+
+/** The tick table of the copy an onion or a fright leaves behind: { at: tick, ...what it was last made to do }. */
+function follow(npc, ticks) {
+  const rows = [];
+  for (let at = 0; at <= ticks; at++) {
+    if (at > 0) tick(1);
+    const fade = npc.getTransparency();
+    rows.push({ at, there: npc.isRegistered(), seq: playedSeq(npc), spotanim: npc.getGraphic()?.getId() ?? null, delay: npc.getGraphic()?.getDelay() ?? null,
+      fade: fade && [fade.from, fade.to, fade.startCycles, fade.endCycles] });
+  }
+  return rows;
+}
+
+test("a frightened child is pushed four or five tiles away, running, and fades out", async t => {
+  const f = fixture(t, { stage: STAGE.SPOOKING, smashed: 255 });
+  dress(f);
+  for (let at = 0; at < Progress.TREATERS; at++) {
+    const child = treater("child", at), stood = child.getLocation().clone();
+    standBy(f, child);
+    PM.emitNpcInteraction({ player: f.player, npc: child, clickType: 1, option: 1 });
+    seeNearbyNpcs(f.player);
+    await f.connection.dispatch([{ type: "dialogue_continue", widgetId: (217 << 16) | 5, childIndex: -1 }]);
+    f.connection.processTurnPackets();
+    const [runner] = runners(f), move = runner.getExactMove(), to = runner.getLocation();
+    assert.deepEqual([move.fromX, move.fromY], [stood.getX(), stood.getY()]);
+    assert.deepEqual([move.startCycles, move.endCycles], [0, 60]);
+    const tiles = Math.max(Math.abs(to.getX() - stood.getX()), Math.abs(to.getY() - stood.getY()));
+    assert.ok(tiles === 4 || tiles === 5, `${tiles} tiles`);
+    assert.ok(to.getDistance(f.player.getLocation()) > stood.getDistance(f.player.getLocation()), "away from the player");
+    const rows = follow(runner, 4);
+    assert.deepEqual(rows[0], { at: 0, there: true, seq: 10410, spotanim: null, delay: null, fade: [0, 255, 60, 120] });
+    assert.deepEqual(rows.map(row => row.there), [true, true, true, true, false]);
+    await converse(f);
+  }
+});
+
+test("a child in a corner takes the nearest clear way, and one of the shouts is the recording's", async t => {
+  const f = fixture(t, { stage: STAGE.SPOOKING, smashed: 255 }), child = treater("child", 3), heard = [];
+  const home = child.getLocation().clone();
+  dress(f);
+  t.after(() => child.moveTo(home));
+  child.moveTo(new core.Location(2962, 3208, 0));
+  // Walls stand north and west of the corner; the player comes from the south-east.
+  f.player.setLocation(new core.Location(2963, 3207, 0));
+  t.mock.method(Math, "random", () => 0.999);
+  const say = t.mock.method(child.constructor.prototype, "forceChat", function (text) { heard.push(text); return this; });
+  PM.emitNpcInteraction({ player: f.player, npc: child, clickType: 1, option: 1 });
+  await converse(f);
+  say.mock.restore();
+  assert.deepEqual(heard, ["Don't let it get me!"]);
+  const [runner] = runners(f);
+  assert.ok(runner.getLocation().getDistance(new core.Location(2962, 3208, 0)) >= 4, "there is a way out");
+});
+
+test("an adult eats at once, is sick three ticks later and is gone after eleven", async t => {
+  const { f } = await feedLastAdult(t), [adult] = runners(f), rows = follow(adult, 11);
+  const eating = { there: true, seq: 829, spotanim: null, delay: null, fade: null };
+  const sick = { there: true, seq: 14155, spotanim: 3841, delay: 32, fade: [0, 255, 180, 240] };
+  assert.deepEqual(rows, [0, 1, 2].map(at => ({ at, ...eating })).concat([3, 4, 5, 6, 7, 8, 9, 10].map(at => ({ at, ...sick })), { at: 11, ...sick, there: false }));
+});
+
+/** Everything the window scene shows, by its tick from the fade, on the square's own tiles. */
+function watch(t, f) {
+  const seen = [], sender = f.player.getPacketSender(), camera = {};
+  let at = 0;
+  const tile = (x, y) => { const spot = f.player.getPrivateArea().toSource(new core.Location(x, y, 0)); return [spot.getX(), spot.getY()]; };
+  for (const [method, key] of [["sendCameraMoveTo", "from"], ["sendCameraLookAt", "at"]]) {
+    t.mock.method(sender, method, (x, y, height, { rate }) => {
+      camera[key] = [...tile(x, y), height, rate];
+      if (key === "at") seen.push([at, "camera", camera.from, camera.at.slice(0, 3)]);
+      return sender;
+    });
+  }
+  const mount = sender.mountSubInterface.bind(sender);
+  t.mock.method(sender, "mountSubInterface", (...args) => {
+    const [script] = args[3]?.postScripts ?? [];
+    if (script?.scriptId === 948) seen.push([at, script.args[1] === 255 ? "fade out" : "fade in"]);
+    return mount(...args);
+  });
+  const animate = f.player.performAnimation.bind(f.player);
+  t.mock.method(f.player, "performAnimation", animation => { seen.push([at, "seq", animation.getId()]); return animate(animation); });
+  return { seen, next() { at++; tick(1); seeNearbyNpcs(f.player); }, note(...row) { seen.push([at, ...row]); }, now: () => at, tile };
+}
+/** Talks to Angel up to the tick the screen starts to fade. */
+async function openWindow(t, before = () => {}) {
+  const home = new core.Location(2964, 3209, 0), f = fixture(t, { stage: STAGE.SICKENED, smashed: 255, spooked: 31, sickened: 31 }, home);
+  const angel = npcNamed("hw18_girl"), scene = watch(t, f);
+  before(f);
+  PM.emitNpcInteraction({ player: f.player, npc: angel, clickType: 1, option: 1 });
+  for (let step = 0; step < 10 && !Cutscene.active(f.player); step++) {
+    seeNearbyNpcs(f.player);
+    const group = [231, 217].find(value => f.player.getPacketSender().isChatboxInterface(value));
+    await f.connection.dispatch([{ type: "dialogue_continue", widgetId: (group << 16) | 5, childIndex: -1 }]);
+    f.connection.processTurnPackets();
+  }
+  assert.equal(Cutscene.active(f.player), true);
+  return { f, home, scene, said: () => boxText(f.player.getDialogueManager().getCurrent() ?? {}) };
+}
+
+test("the window scene plays the recording's shots and lines on its ticks", async t => {
+  const { f, home, scene, said } = await openWindow(t), { seen } = scene;
   const inScene = () => core.World.getObjects().filter(object => object.getPrivateArea()?.getPlayers?.().includes(f.player)).map(object => object.getId()).sort();
-  assert.equal(Cutscene.start(f.player, () => {}), true);
-  tick(4);
-  const locs = [...archive.objects.map(row => row.symbol), ...data.cutscene.puddles.map(() => "hw26_vomit_puddle")];
-  assert.deepEqual(inScene(), locs.map(symbol => core.CacheDefinitions.getLocId(symbol)).sort());
-  tick(30);
+  let line = "";
+  while (scene.now() < 26) {
+    scene.next();
+    if (said() !== line) { line = said(); seen.push([scene.now(), "line", line]); }
+    if (scene.now() === 2) {
+      const cast = runners(f).map(npc => core.CacheDefinitions.getNpcId("hw18_girl") === npc.getId() ? "Angel" : "Henja").sort();
+      assert.deepEqual(cast, ["Angel", "Henja"]);
+      assert.ok(f.player.getPrivateArea(), "in the copy");
+      const locs = [...archive.objects.map(row => core.CacheDefinitions.getLocId(row.symbol)), 45571];
+      assert.deepEqual(inScene(), locs.sort(), "every lantern and one puddle");
+      const puddle = core.World.getObjects().find(object => object.getId() === 45571).getLocation();
+      assert.deepEqual(scene.tile(puddle.getX(), puddle.getY()), [2960, 3211]);
+    }
+    assert.equal(state(f).stage, scene.now() < 24 ? 35 : 40);
+  }
+  const NAME = f.player.getUsername(), fast = 232;
+  assert.deepEqual(seen, [
+    [0, "fade out"],
+    [3, "camera", [2970, 3211, 300, fast], [2955, 3211, 100]],
+    [3, "fade in"],
+    [4, "camera", [2967, 3211, 300, 2], [2955, 3211, 100]],
+    [7, "line", `They're all gone! ${NAME}, you've saved our Halloween!`],
+    [12, "camera", [2956, 3210, 300, fast], [2955, 3206, 0]],
+    [12, "line", ""],
+    [16, "camera", [2958, 3209, 200, fast], [2960, 3211, 0]],
+    [20, "camera", [2963, 3210, 300, fast], [2968, 3210, 100]],
+    [20, "camera", [2965, 3210, 300, 2], [2968, 3210, 100]],
+    [20, "seq", 857],
+    [20, "line", "Yeah..."],
+    [24, "fade out"],
+    [24, "line", ""],
+    [26, "fade in"],
+  ]);
   assert.equal(Cutscene.active(f.player), false);
+  assert.ok(f.player.getLocation().equals(home));
   assert.deepEqual(inScene(), []);
+  assert.equal(runners(f).length, 0);
+});
+
+test("reading on early closes the line and leaves the window scene its ticks", async t => {
+  const { f, home, scene, said } = await openWindow(t);
+  while (scene.now() < 26) {
+    scene.next();
+    const group = [231, 217].find(value => f.player.getPacketSender().isChatboxInterface(value));
+    if (group !== undefined) await f.connection.dispatch([{ type: "dialogue_continue", widgetId: (group << 16) | 5, childIndex: -1 }]);
+    f.connection.processTurnPackets();
+    assert.equal(said(), "");
+    assert.equal(Cutscene.active(f.player), scene.now() < 26);
+  }
+  assert.equal(state(f).stage, STAGE.SAVED);
+  assert.ok(f.player.getLocation().equals(home));
+});
+
+test("every way out of the window scene works on each of its ticks", async t => {
+  const respawn = new core.Location(3221, 3219, 0);
+  const move = f => { f.player.needsPlacement = false; f.player.moveTo(respawn); core.AreaManager.process(f.player); };
+  const ways = {
+    logout: f => { PM.emitPlayerLogout({ player: f.player, username: f.player.getUsername() }); },
+    kick: f => { for (const left of ["emitPlayerDisconnect", "emitPlayerLogout"]) PM[left]({ player: f.player, username: f.player.getUsername() }); },
+    death: move,
+    "the event's end": () => { setWindow(PM, "halloween-2026", false); setWindow(PM, "halloween-2026", true); },
+  };
+  for (const [way, leave] of Object.entries(ways)) for (let at = 0; at < 26; at++) {
+    const label = `${way} at ${at}`, { f, home, scene, said } = await openWindow(t);
+    while (scene.now() < at) scene.next();
+    leave(f);
+    if (way !== "death" || at >= 2) assert.equal(Cutscene.active(f.player), false, label);
+    const spot = way === "death" ? respawn : home;
+    assert.ok(f.player.getLocation().equals(spot), label + ": saved where they should be");
+    tick(30);
+    assert.equal(Cutscene.active(f.player), false, label);
+    assert.ok(f.player.getLocation().equals(spot), label);
+    assert.equal(f.player.getPrivateArea(), null, label);
+    if (way !== "logout" && way !== "kick") {
+      assert.equal(f.player.getMovementQueue().isMovementBlocked(), false, label);
+      assert.equal(f.player.isUntargetable(), false, label);
+      assert.equal(varbit(f, "cutscene_status"), 0, label);
+    }
+    assert.equal(said(), "", label);
+    assert.equal(runners(f).length, 0, label);
+    // Seen to the end or played again.
+    assert.equal(state(f).stage, at < 24 ? STAGE.SICKENED : STAGE.SAVED, label);
+  }
+});
+
+test("the end of the event says and shows what live does", async t => {
+  const f = fixture(t, { stage: STAGE.SAVED, smashed: 255, spooked: 31, sickened: 31 }), sender = f.player.getPacketSender(), sent = {};
+  const part = uid => core.CacheDefinitions.getComponentId("eventscroll:event_title") === uid ? "title"
+    : core.CacheDefinitions.getComponentId("eventscroll:event_model") === uid ? "model" : "typeModel";
+  t.mock.method(sender, "sendJingle", jingle => { sent.jingle = jingle; return sender; });
+  t.mock.method(sender, "sendInterfaceColour", (uid, colour) => { sent[part(uid)] = colour; return sender; });
+  t.mock.method(sender, "sendItemOnInterfaces", (uid, item, zoom) => { sent[part(uid)] = [item, zoom]; return sender; });
+  await talk(f);
+  const red = text => `<col=ef1020>${text}</col>`;
+  assert.deepEqual(f.messages.filter(message => !message.startsWith("You have unlocked a new music track")), [
+    ...["Vampyre costume top", "Vampyre costume bottom", "Vampyre monocle", "Vampyre costume cape"].map(name => "You've received a holiday item: " + red(name)),
+    "You've completed the Halloween event: <col=081190>All trick, no treats</col>",
+    red("All current and previous Halloween event rewards have been unlocked at Diango in Draynor village."),
+  ]);
+  // 245924 packed as RGB555.
+  assert.deepEqual(sent, { jingle: 152, title: 4 << 10 | 11 << 5 | 4, model: [id("hw26_candy_onion"), 400], typeModel: [24325, 600] });
 });

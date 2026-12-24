@@ -1,13 +1,13 @@
 "use strict";
 
-// 2026 Halloween event (All Trick, No Treats) progression. Nothing in the cache reads hw26_main, so its values are this
-// server's own steps; the counts and the bit for each lantern and trick-or-treater are the cache's.
+// 2026 Halloween event (All Trick, No Treats) progression. hw26_main's values are live's (the recording the source
+// document names); the counts and the bit for each lantern and trick-or-treater are the cache's.
 // See server/docs/halloween-2026-source.md.
 const BUNDLE = "halloween-2026";
 const PROGRESS_ATTRIBUTE = "halloween-2026:progress";
 const CHANGED = "halloween-2026:changed";
 const STAGE = Object.freeze({
-  NEW: 0, SMASHING: 5, SMASHED: 10, SPOOKING: 15, SPOOKED: 20, ONIONS: 25, SICKENED: 30, SAVED: 35, COMPLETE: 40,
+  NEW: 0, SMASHING: 5, SMASHED: 10, SPOOKING: 15, SPOOKED: 20, RIDDLE: 25, ONIONS: 30, SICKENED: 35, SAVED: 40, COMPLETE: 45,
 });
 const STAGES = new Set(Object.values(STAGE));
 const LANTERNS = 8, TREATERS = 5;
@@ -18,7 +18,7 @@ const has = (value, index) => (value & (1 << index)) !== 0;
 const count = value => value.toString(2).replaceAll("0", "").length;
 
 function initial() {
-  return { version: 1, revision: 0, stage: STAGE.NEW, smashed: 0, spooked: 0, sickened: 0, sugared: false, tradeableClaimed: false };
+  return { version: 1, revision: 0, stage: STAGE.NEW, smashed: 0, spooked: 0, sickened: 0, tradeableClaimed: false };
 }
 function mask(value, size) { return Number.isInteger(value) && value >= 0 && value <= all(size); }
 function read(player) {
@@ -28,7 +28,7 @@ function read(player) {
     !mask(raw.smashed, LANTERNS) || !mask(raw.spooked, TREATERS) || !mask(raw.sickened, TREATERS)) {
     throw new Error("Invalid Halloween 2026 progress");
   }
-  return { ...initial(), ...raw, sugared: raw.sugared === true, tradeableClaimed: raw.tradeableClaimed === true };
+  return { ...initial(), ...raw, tradeableClaimed: raw.tradeableClaimed === true };
 }
 /** Applies one named transition when its precondition still holds; false otherwise. */
 function update(api, player, change) {

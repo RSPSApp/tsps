@@ -104,7 +104,8 @@ Both runs are public on rsprox.com, as [1782b288b9004348bfb07c657de11ee6](https:
   page (21768), 6,000 coins, 500 Smithing and 500 Mining XP, `lovaquest_reward` 1, jingle 154 and the
   scroll ("1 Quest Point", "Free use of the Lovakengj", "Minecarts", "6,000 Coins", "500 Mining XP", "500
   Smithing XP", "A Memoir Page", the hammer at 78,128). Once it closes, "Oh. The human is still here."
-  (29913).
+  (29913), and Continue opens the menu of her talk after the quest, "Tell me about yourself.|Tell me about
+  Lovakengj.|Tell me about your plans.|Goodbye." (7880cf74 ticks 1963-1966).
 
 ## Not from the capture
 

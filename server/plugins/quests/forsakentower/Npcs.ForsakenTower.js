@@ -8,7 +8,7 @@
  *   Lovakengj's "Ah yes, the urgent matter..." (t26742, with the start message and the pylons' and
  *   fluids' setup) and 2 with Unkar's "Could you go to him..." (t26788). The completion comes on the
  *   continue after "Well here you go, have this then." (t29906) and her "Oh. The human is still here."
- *   once the scroll closes (t29913).
+ *   once the scroll closes (t29913), which goes on as her talk after the quest.
  * - Undor: sends the player to Ignisia until she has spoken to them (the Wiki's "before talking to
  *   Ignisia"), briefs them, and the stage is 3 with "The Forsaken Tower, as it's now known..."
  *   (t27273). The hammer is handed over by using it on him (t29502) or through "Let's talk about my
@@ -21,8 +21,8 @@ module.exports = function attachForsakenTowerNpcs(api, ft) {
   const { state, common } = ft;
   const { STAGE, VARBIT } = state;
   const { NPC, VULCANA_IDS, UNKAR_IDS, JORRA_IDS, UNDOR_IDS, HEAD_BY_SPEAKER, ITEM, PAGE } = common;
-  const { Skill, NpcDialogue, DialogueChainBuilder, ActionDialogue } = api.core;
-  const { startTranscript, loadTranscripts } = require("../QuestRuntime");
+  const { Skill } = api.core;
+  const { startTranscript, loadTranscripts, completionScrollKey } = require("../QuestRuntime");
 
   const CHATHEADS = require("../data/the-forsaken-tower-chatheads.json");
 
@@ -78,9 +78,8 @@ module.exports = function attachForsakenTowerNpcs(api, ft) {
   const COMPLETE_ACTION = "g4UeAw";
   const AFTER_SCROLL_ACTION = "wqFb1o";
   const QUEST_SCROLL = 153;
-  /** Her line once the scroll closes (t29913, chatcon1). */
+  /** Her line once the scroll closes (t29913). */
   const STILL_HERE = "Oh. The human is still here.";
-  const STILL_HERE_ANIMATION = 575;
   const WELCOME_BACK = "Welcome back, ";
   const HOW_TO_HELP = "What can I do to help?";
   const FINE_THANKS = "I'm fine thanks.";
@@ -311,16 +310,16 @@ module.exports = function attachForsakenTowerNpcs(api, ft) {
     }
   }
 
-  /** The scroll closed (t29913): her line, then the talk is over. */
+  /**
+   * The scroll closed: "Oh. The human is still here." in place of her greeting, then the rest of her talk after the
+   * quest, its menu first (rsprox.com 7880cf747f0049b1a5e6c89c08dac5d5 t1963-1966).
+   */
   function scrollClosed({ player, interfaceId }) {
-    if (interfaceId !== QUEST_SCROLL || !scrollOwed.has(player)) return;
-    scrollOwed.delete(player);
-    const line = new NpcDialogue(0, NPC.VULCANA, STILL_HERE, "Lady Vulcana Lovakengj", STILL_HERE_ANIMATION);
-    const end = new ActionDialogue(1, { execute: () => {
-      player.getDialogueManager().reset?.();
-      player.getPacketSender().sendInterfaceRemoval();
-    } });
-    player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(line).add(end));
+    if (interfaceId !== QUEST_SCROLL || completionScrollKey(player) !== quest().key || !scrollOwed.delete(player)) return;
+    if (!player.isRegistered() || player.getHitpoints() <= 0) return;
+    const { page, variant } = AFTER.VULCANA;
+    startTranscript(api, player, NPC.VULCANA, page, variant,
+      ([, ...rest]) => [{ type: "line", speaker: "Lady Vulcana Lovakengj", text: STILL_HERE }, ...rest]);
   }
 
   api.onNpcDialogueVariant(selectVariant);

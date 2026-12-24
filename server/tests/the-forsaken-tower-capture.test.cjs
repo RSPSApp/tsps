@@ -31,6 +31,8 @@ const TILE = { VULCANA: [1483, 3746, 0], UNDOR: [1627, 3943, 0], IGNISIA: [1631,
   PYLON: [[1380, 3825, 2], [1382, 3825, 2], [1384, 3825, 2]] };
 /** lovaquest_locks, the panel beneath the display case. */
 const LOCKS = 623;
+/** The completion scroll. */
+const SCROLL = 153;
 const SOUND = { PICK: 2581, PICK2: 2582, PUT_DOWN: 2739, FOUND_GEM: 2655, LIQUID: 2401, TAP_FILL: 2609, FIRE_LIT: 2596 };
 const GRID_SOLUTION = [0, 0, 1, 0, -1, 1, 3, 0, -1, 3, 0, 1, 0, 3, -1, 3, 3, 1, 1, -1, 2, 0, 2, 2, 2, 3, 2, 0, 0, 1, 3, -1, -1, 0, 1, 2];
 
@@ -777,6 +779,53 @@ test("t29902-29913: the reward on the continue after 'Well here you go...'; the 
   h.tick(f);
   h.ticks(f, 2);
   assert.equal(h.shown(f)?.text, "Oh. The human is still here.");
+});
+
+/** Up to the completion scroll. */
+async function finish(t) {
+  const f = midway(t, 10, {}, { tile: TILE.VULCANA });
+  const vulcana = spawn(f, NPC.VULCANA, [1483, 3749, 0]);
+  await play(f, () => h.talk(f, vulcana));
+  h.ticks(f, 2);
+  assert.equal(f.player.getInterfaceId(), SCROLL);
+  clear(f);
+  return f;
+}
+
+// rsprox.com 7880cf747f0049b1a5e6c89c08dac5d5: the scroll closed and her line 1963, its continue 1965, the menu 1966.
+test("'Oh. The human is still here.' goes on as her talk after the quest, without its greeting", async (t) => {
+  const f = await finish(t);
+  const close = () => f.connection.dispatch([{ type: "widget_action", widgetId: (SCROLL << 16) | 16, groupId: SCROLL, childId: 16, buttonNum: 1 }]);
+  const lines = await play(f, close, ["Tell me about Lovakengj.", "Goodbye."]);
+  const menu = "MENU[Select an option]: Tell me about yourself.|Tell me about Lovakengj.|Tell me about your plans.|Goodbye.";
+  assert.deepEqual(lines.slice(0, 3), ["Lady Vulcana Lovakengj: Oh. The human is still here.", menu, "PLAYER: Tell me about Lovakengj."]);
+  assert.ok(heads(f).every((id) => id === NPC.VULCANA));
+  assert.equal(expressions(f)[0], 575, "chatcon1 (if_setanim t1963)");
+  assert.deepEqual(lines.slice(-3), [menu, "PLAYER: Goodbye.", "Lady Vulcana Lovakengj: Goodbye human."]);
+  assert.equal(count(f, I.COINS), 6000, "nothing is given twice");
+  assert.equal(stage(f), 11);
+});
+
+test("the scroll left another way: a walk plays her line once, a teleport leaves no talk behind, a death opens nothing", async (t) => {
+  const walked = await finish(t);
+  walked.player.getPacketSender().sendInterfaceRemoval();
+  h.tick(walked);
+  assert.equal(h.shown(walked)?.text, "Oh. The human is still here.");
+  walked.player.getPacketSender().sendInterfaceRemoval();
+  h.ticks(walked, 3);
+  assert.equal(h.shown(walked), null, "and it does not come back");
+
+  const gone = await finish(t);
+  const { TeleportHandler, TeleportType, Location } = h.core;
+  TeleportHandler.teleport(gone.player, new Location(3222, 3218, 0), TeleportType.NORMAL, false);
+  h.ticks(gone, 8);
+  assert.equal(gone.player.getLocation().getX(), 3222);
+  assert.equal(h.shown(gone), null, "no talk after a teleport");
+
+  const dead = await finish(t);
+  dead.player.setHitpoints(0);
+  dead.player.getPacketSender().sendInterfaceRemoval();
+  assert.equal(h.shown(dead), null, "no talk for the dead");
 });
 
 // --- Saves --------------------------------------------------------------------------------------

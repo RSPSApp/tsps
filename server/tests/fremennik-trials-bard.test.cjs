@@ -806,3 +806,40 @@ test("vegetables in the soup before the plan: Lalli still gives the first talk, 
   await useOnObject(rock, I.PET_ROCK, CAULDRON);
   assert.equal(variantFor(rock, 803), `${P}-talking-to-lalli-again-with-the-pet-rock-talking-to-lalli-again`);
 });
+
+test("the hecklers: each of the four may call out his own line, a pair three ticks apart (b1a6e22d t1859, 1ceb8397 t1693)", async (t) => {
+  const { OSPAK, STYRMIR, TORBRUND, FRIDGEIR } = core.NpcIdentifiers;
+  const spots = [[OSPAK, 2660, 3680], [STYRMIR, 2657, 3680], [TORBRUND, 2658, 3679], [FRIDGEIR, 2659, 3678]];
+  const heard = [];
+  const random = Math.random;
+  t.after(() => { Math.random = random; });
+  const perform = async (value) => {
+    const f = actor(t, { at: STAGE, items: [I.ENCHANTED_LYRE], points: 40 });
+    const crowd = spots.map(([id, x, y]) => {
+      const npc = core.NPC.create(id, new core.Location(x, y, 0));
+      core.World.getNpcs().add(npc);
+      f.player.getLocalNpcs().push(npc);
+      const chat = npc.forceChat.bind(npc);
+      npc.forceChat = (line) => { heard.push([id, f.tick, line]); return chat(line); };
+      return npc;
+    });
+    heard.length = 0;
+    // The roll, the start and the line all read the same value.
+    Math.random = () => value;
+    await play(f, I.ENCHANTED_LYRE);
+    Math.random = random;
+    const m = f.tick;
+    ticks(f, 28);
+    for (const npc of crowd) core.World.getNpcs().remove(npc);
+    return heard.map(([id, at, line]) => [id, at - m, line]);
+  };
+  assert.deepEqual(await perform(0.99), [], "none heckles");
+  const [first, second] = ["Is that supposed to impress us outerlander?", "I do such feats before breakfast!"];
+  assert.deepEqual(await perform(0), [...spots.map(([id]) => [id, 13, first]), ...spots.map(([id]) => [id, 16, second])]);
+  const pillaging = await perform(0.06);
+  assert.deepEqual(pillaging.map(([, at, line]) => [at, line]), [...spots.map(() => [13, "When do you get to the pillaging, "]),
+    ...spots.map(() => [16, "looting and drinking part?"])]);
+  const single = await perform(0.15);
+  assert.equal(single.length, 4, "a single line");
+  assert.equal(new Set(single.map(([, , line]) => line)).size, 1);
+});

@@ -92,7 +92,9 @@ module.exports = function attachFremennikTrialsBard(api, ctx) {
   const LOC_INVISWALL = 38848; // inviswall
   const LOC_DOOR_INACTIVE = 4249; // viking_door_inactive
   const IGNORE_CLIPPING_FLAG = "movement:ignore-clipping"; // MovementQueue.IGNORE_CLIPPING_FLAG
-  const FRIDGEIR = NpcIdentifiers.FRIDGEIR; // viking_heckler_4
+  /** viking_heckler_1..4, who stand below the stage. */
+  const HECKLERS = [NpcIdentifiers.OSPAK, NpcIdentifiers.STYRMIR, NpcIdentifiers.TORBRUND, NpcIdentifiers.FRIDGEIR];
+  const V_HECKLES = "overhead-dialogue-when-performing-on-stage-during-the-fremennik-trials";
 
   // Capture XP deltas (whole numbers in the transcripts; no Wiki values): branch 1 Woodcutting (1002236 t3756),
   // unstrung lyre 1 Crafting (t3762), stringing 1 Fletching (t4419). Golden wool: Wiki 2.5 Crafting.
@@ -127,7 +129,14 @@ module.exports = function attachFremennikTrialsBard(api, ctx) {
   /** The Champions' Guild ballad as live sings it (1002236/1002250/1001364). */
   const CHAMPIONS_BALLAD = ["The thought of lots of questing,", "Leaves some people unfulfilled,",
     "But I have done my simple best, in", "Entering the Champions' Guild."];
-  const HECKLES = ["Is that supposed to impress us outerlander?", "I do such feats before breakfast!"];
+  /** Heckles of two overheads, the second HECKLE_GAP ticks later (d6aa7129 t5745, 1ceb8397 t1693, both rsprox.com). */
+  const HECKLE_PAIRS = [
+    ["Is that supposed to impress us outerlander?", "I do such feats before breakfast!"],
+    ["When do you get to the pillaging, ", "looting and drinking part?"],
+  ];
+  const HECKLE_GAP = 3;
+  /** The transcript has only one half of these two pairs, so they are not said. */
+  const HALF_HECKLES = new Set(["would torture us so, outerlander?", "If you stopped singing"]);
   const OLAF_LINES = [
     ["Wow! That was awesome! You are one of the greatest bards I have ever had the pleasure of watching performing!", CHATNEU3],
     ["You have certainly earned my vote! I hope we can duet together soon!", CHATNEU2],
@@ -777,7 +786,7 @@ module.exports = function attachFremennikTrialsBard(api, ctx) {
       animate(player, SEQ_LYRE_LOOP);
       out.sendSong(SONG_SILENCE).sendJingle(index === 0 ? JINGLE_REFRAIN_START : JINGLE_REFRAIN_LOOP);
     }));
-    heckle(player, session);
+    heckle(player, session, performing);
     step(18, () => {
       player.sendMessage("Your lyre is perfectly tuned.");
       player.sendMessage("Congratulations! You have completed the Bard's Trial!");
@@ -823,20 +832,34 @@ module.exports = function attachFremennikTrialsBard(api, ctx) {
     }
   }
 
-  /**
-   * Fridgeir heckles from the crowd at a random point (1002236 M+21/M+24, 1002250 M+14/M+17), but not every
-   * time: none in 1001364 or 1002313 though he stood in view. Ours: half the performances.
-   */
-  function heckle(player, session) {
-    if (Math.random() >= HECKLE_CHANCE) return;
-    const start = 14 + Math.floor(Math.random() * 8); // Ours: the window between the two captured starts
-    HECKLES.forEach((line, index) => ctx.later(player, start + index * 3, () => {
-      if (playing.get(player) !== session && !session.finished) return;
-      nearbyNpc(player, FRIDGEIR)?.forceChat(line);
-    }));
+  /** Every heckle: the pairs above and the transcript's single lines, the same list for all four. */
+  function heckles() {
+    const paired = new Set(HECKLE_PAIRS.flat());
+    const lines = loadTranscripts(api)?.Fridgeir?.variants?.[V_HECKLES]?.[0]?.options ?? [];
+    const single = lines.map((option) => option.steps?.[0]?.npc).filter((line) => line && !paired.has(line) && !HALF_HECKLES.has(line));
+    return [...HECKLE_PAIRS, ...single.map((line) => [line])];
   }
 
-  const HECKLE_CHANCE = 0.5;
+  /**
+   * The four hecklers below the stage, each on his own (rsprox.com, ticks after the withdrawal): Fridgeir's first pair at
+   * +21 (d6aa7129) and +14 (0a959fc5), Torbrund's pair at +13 (1ceb8397), Fridgeir and Ospak a line each at +14
+   * (b1a6e22d), none in 04622a96. Ours: the chance (six heckles from four men over eight performances), any
+   * tick between the earliest and the latest start, every line alike.
+   */
+  const HECKLE_CHANCE = 0.2;
+  const HECKLE_FROM = 13;
+  const HECKLE_UNTIL = 21;
+  function heckle(player, session, performing) {
+    const all = heckles();
+    for (const id of HECKLERS) {
+      if (Math.random() >= HECKLE_CHANCE) continue;
+      const start = HECKLE_FROM + Math.floor(Math.random() * (HECKLE_UNTIL - HECKLE_FROM + 1));
+      all[Math.floor(Math.random() * all.length)].forEach((line, index) => ctx.later(player, start + index * HECKLE_GAP, () => {
+        if (playing.get(player) !== session && !session.finished) return;
+        if (performing()) nearbyNpc(player, id)?.forceChat(line);
+      }));
+    }
+  }
 
   function playEnchantedLyre(event) {
     const { player } = event;

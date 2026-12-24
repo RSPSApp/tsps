@@ -171,6 +171,7 @@ module.exports = function registerEnakhrasLamentQuest(api) {
   const VARBIT_STATUE_HEAD_BLURB = 1563;
   const VARBIT_LAZIM_REALLYAMAGE = 1566;
   const VARBIT_SEEN_LARGER_BONEGUARD = 1571;
+  const VARBIT_HELPS_AKTHANAKOS = 1572;
   const VARBIT_BLOOD_ROOM = 1576;
   const VARBIT_ICE_ROOM = 1577;
   const VARBIT_SMOKE_ROOM = 1578;
@@ -241,6 +242,8 @@ module.exports = function registerEnakhrasLamentQuest(api) {
   const ATTR_RUBBLE_TAKEN = "quest.enakhras_lament.rubble-taken";
   const ATTR_HEAD_HANDED = "quest.enakhras_lament.head-handed";
   const ATTR_BODY_TOLD = "quest.enakhras_lament.body-told";
+  /** The boneguard has told what Enakhra does to it: varbit 1572 (rsprox.com 83b96692, 11957). */
+  const ATTR_BONEGUARD_HEARD = "quest.enakhras_lament.boneguard-heard";
   const ATTR_POST_QUEST = "quest.enakhras_lament.post-quest";
   const ATTR_CAMULET_UNLIMITED = "quest.enakhras_lament.camulet-unlimited";
   const UNLIMITED_OPTION = "Okay, here's one million coins.";
@@ -699,6 +702,7 @@ module.exports = function registerEnakhrasLamentQuest(api) {
       [VARBIT_RUBBLE_TAKEN, Math.min(RUBBLE_STONES, attrNumber(player, ATTR_RUBBLE_TAKEN))],
       [VARBIT_WHERE_IS_LAZIM, lazimPlace(stage)],
       [VARBIT_SEEN_LARGER_BONEGUARD, stage >= STAGE_WALL_AGREED ? 1 : 0],
+      [VARBIT_HELPS_AKTHANAKOS, attrNumber(player, ATTR_BONEGUARD_HEARD)],
       [VARBIT_ENAKHRA_FORM, stage >= STAGE_COMPLETE ? 2 : 0],
       [VARBIT_AKTHANAKOS_FORM, stage >= STAGE_COMPLETE ? 3 : hasBit(player, BIT_AKTHANAKOS_FREED) ? 1 : 0],
       [VARBIT_LEFT_ARMLOCK, (bitfield & BIT_DOOR_LEFT_ARM) !== 0 ? 1 : 0],
@@ -1035,7 +1039,7 @@ module.exports = function registerEnakhrasLamentQuest(api) {
     if (quest.getStage(player) >= STAGE_COMPLETE) return null;
     if (npcId === BONEGUARD_NPC_ID) return "middle-floor-of-enakhra-s-temple-talking-to-the-first-boneguard";
     if (npcId === BONEGUARD2_NPC_ID) {
-      return quest.getStage(player) >= STAGE_WALL_BUILT
+      return quest.getStage(player) >= STAGE_WALL_BUILT && !resumesBoneguardTalk(player)
         ? "middle-floor-of-enakhra-s-temple-talking-to-the-boneguard-after-finishing-the-wall"
         : "middle-floor-of-enakhra-s-temple-talk-to-the-second-boneguard";
     }
@@ -1154,8 +1158,8 @@ module.exports = function registerEnakhrasLamentQuest(api) {
     }
 
     if (npcId === BONEGUARD2_NPC_ID) {
-      if (stepId === "GtbjJ2") return !protectFromMelee(player);
-      if (stepId === "EgNB8X") return protectFromMelee(player);
+      if (stepId === "GtbjJ2") return !resumesBoneguardTalk(player) && !protectFromMelee(player);
+      if (stepId === "EgNB8X") return resumesBoneguardTalk(player) || protectFromMelee(player);
       return null;
     }
 
@@ -1296,8 +1300,23 @@ module.exports = function registerEnakhrasLamentQuest(api) {
   function handleBoneguardLine(request) {
     if (request?.npcId !== BONEGUARD2_NPC_ID || typeof request.text !== "string") return;
     const { player } = request;
-    if (quest.getStage(player) < STAGE_WALL_AGREED) request.before = () => boneguards.strikeWith(request);
-    boneguards.heard(request);
+    if (resumesBoneguardTalk(player) && BEFORE_ITS_THIRD_BLOW.some((words) => request.text.startsWith(words))) {
+      request.skip = true;
+      return;
+    }
+    const strikes = quest.getStage(player) < STAGE_WALL_AGREED;
+    request.before = () => {
+      if (strikes) boneguards.strikeWith(request);
+      boneguards.heard(request);
+      if (request.text.startsWith("Enakhra keeps me trapped")) setAttrNumber(player, ATTR_BONEGUARD_HEARD, 1);
+    };
+  }
+
+  const BEFORE_ITS_THIRD_BLOW = ["Leave this place", "If you value your life", "You should not be here!"];
+
+  /** One who left it before it told what Enakhra does hears it out first, even with the wall built (83b96692, 11814-11980). */
+  function resumesBoneguardTalk(player) {
+    return quest.getStage(player) >= STAGE_WALL_AGREED && attrNumber(player, ATTR_BONEGUARD_HEARD) === 0;
   }
 
   /** 545344de 2733 and 7471478c 3793: the offer is a question of its own, and the player's words follow the answer. */
@@ -2410,6 +2429,7 @@ module.exports = function registerEnakhrasLamentQuest(api) {
   api.persistAttribute(ATTR_HEAD_HANDED, 0);
   api.persistAttribute(ATTR_BODY_TOLD, 0);
   api.persistAttribute(ATTR_POST_QUEST, 0);
+  api.persistAttribute(ATTR_BONEGUARD_HEARD, 0);
   api.persistAttribute(ATTR_CAMULET_UNLIMITED);
   api.persistAttribute(ATTR_ENTRANCES, 0);
   api.registerArea(new EastEntranceArea([eastApproach]));

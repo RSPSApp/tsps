@@ -681,6 +681,7 @@ test('fresh stage 0 follows the full mandatory route to completion and rewards o
   h.setPrayer(true);
   assert.equal(conditionValue(h, 'EgNB8X', N.BONEGUARD_2), true);
   h.choice(N.BONEGUARD_2, "Okay, I'll start building.");
+  h.attrs.set('quest.enakhras_lament.boneguard-heard', 1); // its line on what Enakhra does
   assert.equal(h.quest.getStage(h.player), 18);
 
   // Three wall loads: place sandstone, trim with the chisel.
@@ -808,6 +809,7 @@ test('full bag at the final reward keeps completion pending until a return talk'
   const I = PluginManager.getCoreApi().ItemIdentifiers;
   const N = PluginManager.getCoreApi().NpcIdentifiers;
   h.quest.setStage(h.player, 19);
+  h.attrs.set('quest.enakhras_lament.boneguard-heard', 1);
   h.setFull(true);
   assert.equal(h.variant(N.BONEGUARD_2), 'middle-floor-of-enakhra-s-temple-talking-to-the-boneguard-after-finishing-the-wall');
   h.action('tAjTwX', N.BONEGUARD_2);

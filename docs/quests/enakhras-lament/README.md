@@ -25,7 +25,9 @@ both as they were, and fitting the limb again plays the scene. The door stays sh
 (2062, 2106, 2306); the sigil goes and its lock is set as its box is continued (923317, 2049-2053; 241/911550,
 3287-3362). 241/911550, 243/970588, 243/971060 and 243/971230 agree on the limb doors.
 
-The rest is from two whole playthroughs on normal worlds, rev 243: rsprox.com 545344dee44043a1aa9cb3153306871d (ticks
+The rest is from two whole playthroughs on normal worlds, rev 243, with three more that agree where they were read
+(rsprox.com 83712eb7ebc848708a2dd6e982931bbd, 835c79e45b2b4b4780a9079678645039 and
+83b96692b86049ed8052092dd0697aa1): rsprox.com 545344dee44043a1aa9cb3153306871d (ticks
 2736-4368) and 7471478c65284343bc2a59e9b52ddf2f (3746-5467), named by their first eight digits below.
 
 The pedestal, braziers, fountain and rubble are the map's own multilocs, so each player sees their own progress:
@@ -45,8 +47,8 @@ The completion scroll's lines, the Camulet's zoom of 400 and its place (77,128) 
 
 Varbit 1604 says where Lazim is: by the statue (0), beside its wreck from the fall on (545344de, 3435; 7471478c, 4217),
 at the pedestal once its head is fitted (3949; 4866), and on the top floor from the second boneguard's third blow on
-(4147; 5181). Everyone in the temple is one of the world's multi NPCs; no recording read shows the top floor's Lazim,
-whose tile is the world's own spawn row.
+(4147; 5181). Everyone in the temple is one of the world's multi NPCs; the top floor's Lazim stands at 3108,9320
+(rsprox.net 3021, 3693).
 
 What a spell does to the furnace, the ice and the first boneguard comes with the cast; its graphic and sound wait for the
 projectile, a splash (545344de, 4096) included. The first boneguard dies the tick after (4102; 7471478c, 5088), its spirit
@@ -72,6 +74,8 @@ prayer is on no public recording read.
 **The Camulet's charges** go to varbit 1574: 4 as Akthanakos gives it (545344de 4304, 7471478c 5403) and 7 once they are unlimited (3021, 5709).
 
 **After the quest** (rsprox.net 3021, rev 231): Lazim's first talk repeats until he says "Then you won't be learning any of my spells." (1573 = 1; 3857 and 4117). A lost Camulet comes back with an item box (4633). He examines the Camulet in a box (4807), and one million coins go as he augments it, with 1574 = 7 and sounds 327 and 3271 (5709). "Sure, sign me up!" is on no public recording read; it is taken to end the first talk at the same place. Pentyn asks for nothing more once the quest is complete, and offers no menu (7972-7978).
+
+**Leaving the second boneguard's talk** before "Enakhra keeps me trapped in this form with magic." (1572 = 1 as it shows): the next talk goes on from "I am impressed..." with no blow and no prayer needed, even with the wall built, and only the one after it is about the wall (83b96692, 11812-12006).
 
 ## Runs
 

@@ -188,7 +188,33 @@ test('agreeing to help, or asking who trapped it, carries on to the wall (545344
   }
 });
 
-const BUILT = { [WALL]: 3 };
+const BUILT = { [WALL]: 3, 'quest.enakhras_lament.boneguard-heard': 1 };
+
+test('one who left before it told of Enakhra hears it out first, the wall built or not, and without a blow (83b96692 11812-12006)', async (t) => {
+  for (const stage of [18, 19]) {
+    const { f, npc, log } = await talkToBigOne(t);
+    for (let i = 0; i < 10 && h.shown(f)?.who !== 'menu'; i++) await h.continueLine(f);
+    await h.choose(f, "Of course, I'll help you out.");
+    for (let i = 0; i < 6 && !h.shown(f).text.startsWith('Certainly, young'); i++) await h.continueLine(f);
+    assert.equal(sent(f, 1572) ?? 0, 0, 'not told yet');
+    f.player.getPacketSender().sendInterfaceRemoval();
+    f.player.getPrayerActive()[h.core.PrayerHandler.PROTECT_FROM_MELEE] = false;
+    h.tick(f);
+    if (stage === 19) { f.player.setAttribute(WALL, 3); h.quest().setStage(f.player, 19); }
+    log.npc.length = 0;
+    await h.talk(f, npc);
+    assert.match(h.shown(f)?.text ?? '', /^I am impressed, young/, `stage ${stage}`);
+    for (let i = 0; i < 10 && h.shown(f)?.who !== 'menu'; i++) await h.continueLine(f);
+    await h.choose(f, "Of course, I'll help you out.");
+    for (let i = 0; i < 10 && h.shown(f)?.who !== 'menu'; i++) await h.continueLine(f);
+    assert.deepEqual([sent(f, 1572), log.npc.length], [1, 0]);
+    await h.choose(f, "Okay, I'll start building.");
+    for (let i = 0; i < 3 && h.shown(f); i++) await h.continueLine(f);
+    if (stage < 19) continue;
+    await h.talk(f, npc);
+    assert.equal(h.shown(f)?.text, "The wall's finally built!");
+  }
+});
 
 test('with the wall built its last words end the talk, and three ticks later Akthanakos stands there (545344de 4265-4278, 7471478c 5357-5372)', async (t) => {
   const { f, log } = await talkToBigOne(t, { stage: 19, attributes: BUILT });

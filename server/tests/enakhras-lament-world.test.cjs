@@ -407,15 +407,12 @@ test('chiselling the blocks and the camel head sends the recorded line, animatio
 test('placing and chiselling the statue sends the recorded animation and sound', async (t) => {
   const { ItemIdentifiers: I } = h.core;
   const at = [3190, 2924, 0];
-  for (const [label, stage, item, animation, sound, attributes] of [
+  for (const [label, stage, item, animation, sound] of [
     ['base', 3, I.SANDSTONE_BASE, 810, 1550],
     ['body', 6, I.SANDSTONE_BODY, 810, 1550],
     ['chisel', 7, I.CHISEL, 3102, 2586],
-    ['head', 9, I.STONE_HEAD, 810, 1550, {
-      'quest.enakhras_lament.head-choice': 1, 'quest.enakhras_lament.head-made': 1, [BITS]: 1 << 4,
-    }],
   ]) {
-    const f = h.actor(t, { stage, items: [item], at, attributes });
+    const f = h.actor(t, { stage, items: [item], at });
     await itemOnObject(f, item, STATUE_PARENT, STATUE_TILE);
     assert.deepEqual(animationsOf(f), [animation], `${label}: animation`);
     assert.ok(soundsOf(f).includes(sound), `${label}: sound`);

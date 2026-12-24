@@ -82,10 +82,12 @@ module.exports = function registerEnakhrasLamentQuest(api) {
   } = api.core;
   const { registerQuest, refreshQuestList, startTranscript, startDialogue, loadTranscripts } = require("../QuestRuntime");
   const { createDoorScenes } = require("../enakhraslament/DoorScenes.EnakhrasLament");
+  const { createFallScene } = require("../enakhraslament/FallScene.EnakhrasLament");
+  const { died } = require("../../world/Landing.js");
 
   const PAGE = "Enakhra's Lament";
-  /** The four limb-door cutscenes, as recorded (rsprox 243/923317). */
-  const doorScenes = createDoorScenes(api);
+  /** The limb doors' cutscenes, the pedestal's and the last one, as recorded. */
+  const doorScenes = createDoorScenes(api, { released: sceneReleased });
 
   const DOOR_OPEN_OFFSETS = Object.freeze([
     [-1, 0],
@@ -101,6 +103,10 @@ module.exports = function registerEnakhrasLamentQuest(api) {
     ["f7ZwRX", "south-west"],
     ["3ytddX", "south-east"],
   ]);
+  const PEDESTAL_CUTSCENE_ACTION = "jgyd4R";
+  const ENDING_CUTSCENE_ACTIONS = new Set(["qyIeWP", "Nbd15u"]);
+  /** 545344de: the last scene ends at 4364, the quest completes at 4366. */
+  const COMPLETION_DELAY_TICKS = 2;
 
   const LAZIM_NPC_ID = NpcIdentifiers.LAZIM; // 3580
   const PENTYN_NPC_ID = NpcIdentifiers.PENTYN; // 3568
@@ -147,6 +153,7 @@ module.exports = function registerEnakhrasLamentQuest(api) {
 
   // Auxiliary native varbits the Quest Helper overlay reads.
   const VARBIT_STATUE_MULTIVAR = 1593;
+  const STATUE_WITH_HEAD = 4;
   const VARBIT_STATUE_BODY_BLURB = 1562;
   const VARBIT_STATUE_HEAD_BLURB = 1563;
   const VARBIT_LAZIM_REALLYAMAGE = 1566;
@@ -172,6 +179,10 @@ module.exports = function registerEnakhrasLamentQuest(api) {
   const VARBIT_PEDESTAL_HEAD = 1580;
   const VARBIT_SEEN_PEDESTAL = 1618;
   const VARBIT_LARGEWALL_NEEDS_TRIMMING = 1620;
+  const VARBIT_ENAKHRA_FORM = 1605;
+  const VARBIT_AKTHANAKOS_FORM = 1606;
+  /** The wall's varbit: the stones laid, then what the last scene leaves of it. */
+  const WALL_FALLEN = 5;
   // The four secret entrances (the cache's boulder varbits).
   const VARBIT_BOULDER_IDS = { n: 1598, e: 1599, s: 1600, w: 1601 };
 
@@ -240,6 +251,7 @@ module.exports = function registerEnakhrasLamentQuest(api) {
   const BIT_M_DOOR = 1 << 26;
   const BIT_R_DOOR = 1 << 27;
   const BIT_K_DOOR = 1 << 28;
+  const BIT_AKTHANAKOS_FREED = 1 << 29;
   const BIT_LIMB_DOOR_BITS = BIT_DOOR_RIGHT_ARM | BIT_DOOR_LEFT_ARM | BIT_DOOR_LEFT_LEG | BIT_DOOR_RIGHT_LEG;
   const BIT_BRAZIERS = BIT_BRAZIER_MAPLE | BIT_BRAZIER_CANDLE | BIT_BRAZIER_COAL
     | BIT_BRAZIER_LOGS | BIT_BRAZIER_OAK | BIT_BRAZIER_WILLOW;
@@ -486,9 +498,22 @@ module.exports = function registerEnakhrasLamentQuest(api) {
   ]);
 
   const LAZIM_TEMPLE_TILE = { x: 3131, y: 9320, z: 0 };
-  const TEMPLE_ARRIVAL_TILE = { x: 3130, y: 9327, z: 0 };
+  const TEMPLE_ARRIVAL_TILE = [3128, 9326, 0];
+  const STATUE_TILE = [3190, 2925, 0];
+  const LAZIM_STATUE_NPC_ID = 6150; // the cache's multi NPC beside the statue
+  const fallScene = createFallScene(api, {
+    ground: showHole, landed: landInTemple, arrival: TEMPLE_ARRIVAL_TILE, statue: STATUE_TILE,
+  });
+  /** Lazim's last words on a head that is the one the player promised; he fits it himself as they are continued. */
+  const HEAD_APPROVALS = new Set([
+    "Hmm. I don't think much of your artistic skills, adventurer, but it's a passable likeness.",
+    "Hmm. You're not a particularly good sculptor, adventurer, but it's at least recognisable.",
+    "You're not much of an artist, but at least you did your research. It'll pass.",
+    "Well, it wouldn't fool a camel, but it's close enough for the statue.",
+  ]);
   const BONEGUARD1_TILE = { x: 3104, y: 9307, z: 2 };
   const BONEGUARD2_TILE = { x: 3105, y: 9297, z: 1 };
+  const AKTHANAKOS_TILE = { x: 3105, y: 9297, z: 1 };
   const ENAKHRA_TILE = { x: 3104, y: 9286, z: 1 };
   const CRUST_TILE = { x: 3092, y: 9308, z: 1 };
   const FURNACE_GRATE_TILE = { x: 3116, y: 9323, z: 1 };
@@ -636,7 +661,10 @@ module.exports = function registerEnakhrasLamentQuest(api) {
       [VARBIT_RIGHT_ARM_TAKEN, (bitfield & BIT_RIGHT_ARM) !== 0 ? 1 : 0],
       [VARBIT_LEFT_LEG_TAKEN, (bitfield & BIT_LEFT_LEG) !== 0 ? 1 : 0],
       [VARBIT_RIGHT_LEG_TAKEN, (bitfield & BIT_RIGHT_LEG) !== 0 ? 1 : 0],
-      [VARBIT_LARGEWALL_MULTIVAR, attrNumber(player, ATTR_WALL_TAKEN) >= 3 ? 4 : attrNumber(player, ATTR_WALL_TAKEN)],
+      [VARBIT_LARGEWALL_MULTIVAR, stage >= STAGE_COMPLETE ? WALL_FALLEN
+        : attrNumber(player, ATTR_WALL_TAKEN) >= 3 ? 4 : attrNumber(player, ATTR_WALL_TAKEN)],
+      [VARBIT_ENAKHRA_FORM, stage >= STAGE_COMPLETE ? 2 : 0],
+      [VARBIT_AKTHANAKOS_FORM, stage >= STAGE_COMPLETE ? 3 : hasBit(player, BIT_AKTHANAKOS_FREED) ? 1 : 0],
       [VARBIT_LEFT_ARMLOCK, (bitfield & BIT_DOOR_LEFT_ARM) !== 0 ? 1 : 0],
       [VARBIT_RIGHT_ARMLOCK, (bitfield & BIT_DOOR_RIGHT_ARM) !== 0 ? 1 : 0],
       [VARBIT_LEFT_LEGLOCK, (bitfield & BIT_DOOR_LEFT_LEG) !== 0 ? 1 : 0],
@@ -1198,6 +1226,7 @@ module.exports = function registerEnakhrasLamentQuest(api) {
         }
       };
     }
+    if (HEAD_APPROVALS.has(request.text)) request.after = () => fitStatueHead(request.player);
     // Quest Helper sends the player for the 20 kg once enakh_lazim_statue_body_blurb says Lazim has asked for it.
     if (quest.getStage(request.player) === STAGE_BASE_PLACED && request.text.includes("Twenty kilograms should be enough")) {
       request.after = () => {
@@ -1420,14 +1449,6 @@ module.exports = function registerEnakhrasLamentQuest(api) {
       }
       return;
     }
-    if (stepId === "ARRUvf") {
-      event.handled = true;
-      setBit(player, BIT_HEAD_PLACED);
-      player.moveTo(new Location(TEMPLE_ARRIVAL_TILE.x, TEMPLE_ARRIVAL_TILE.y, TEMPLE_ARRIVAL_TILE.z));
-      advanceTo(player, STAGE_IN_TEMPLE);
-      ensureTempleNpcs(player);
-      return;
-    }
     if (stepId === "HPMCYO") {
       event.handled = true;
       const steps = variantSteps("starting-out-talking-to-lazim-after-creating-a-head");
@@ -1446,21 +1467,21 @@ module.exports = function registerEnakhrasLamentQuest(api) {
       transformBoneguard(player);
       return;
     }
-    if (stepId === "qyIeWP" || stepId === "Nbd15u") {
-      event.handled = true;
-      const steps = variantSteps("middle-floor-of-enakhra-s-temple-enakhra-cutscene");
-      if (steps) event.steps = steps;
-      return;
-    }
-    if (stepId === "qFz3o_") {
+    if (ENDING_CUTSCENE_ACTIONS.has(stepId)) {
       event.handled = true;
       event.end = true;
       if (quest.getStage(player) >= STAGE_WALL_BUILT && !quest.isComplete(player)) {
-        quest.complete(player);
-        // The cutscene ends with Akthanakos and Enakhra leaving for the North.
-        removeQuestNpc(player, AKTHANAKOS_NPC_ID);
-        removeQuestNpc(player, ENAKHRA_NPC_ID);
+        doorScenes.play(player, "ending", () => {
+          TaskManager.submit(new CountdownTask(player, COMPLETION_DELAY_TICKS, () => finishQuest(player)));
+        });
       }
+      return;
+    }
+    if (stepId === PEDESTAL_CUTSCENE_ACTION) {
+      event.handled = true;
+      event.end = true;
+      if (quest.getStage(player) < STAGE_INNER_OPEN || !has(player, HEAD_CAVITY)) return;
+      doorScenes.play(player, "pedestal", () => fitPedestalHead(player));
       return;
     }
     if (stepId === "BNC2HB") {
@@ -1480,6 +1501,60 @@ module.exports = function registerEnakhrasLamentQuest(api) {
       doorScenes.play(player, side, () => unlockLimbDoor(player, door));
       return;
     }
+  }
+
+  /** The approved head goes on the statue, and the ground opens (545344de, 3424; 7471478c, 4206). */
+  function fitStatueHead(player) {
+    const head = HEAD_ITEM_BY_CHOICE.get(headMade(player));
+    if (quest.getStage(player) !== STAGE_HEAD_MADE || !head || !has(player, head)) return;
+    if (!fallScene.play(player, surfaceLazim())) return;
+    take(player, head, 1);
+    player.setAttribute(ATTR_BITS, bits(player) | BIT_HEAD_PLACED);
+  }
+
+  function surfaceLazim() {
+    for (const npc of api.getWorld().getNpcs()) if (npc?.getId?.() === LAZIM_STATUE_NPC_ID) return npc;
+    return null;
+  }
+
+  /** The hole opens in three steps; the statue's varbit carries the step above its stage (12, 20, 28). */
+  function showHole(player, step) {
+    player.getPacketSender().sendVarbit(VARBIT_FALLEN_STATUE_MULTIVAR, step);
+    player.getPacketSender().sendVarbit(VARBIT_STATUE_MULTIVAR, STATUE_WITH_HEAD | step << 3);
+  }
+
+  function landInTemple(player) {
+    advanceTo(player, STAGE_IN_TEMPLE);
+    ensureTempleNpcs(player);
+  }
+
+  /** Akthanakos and Enakhra have left for the north. */
+  function finishQuest(player) {
+    if (!player.isRegistered() || quest.getStage(player) < STAGE_WALL_BUILT || quest.isComplete(player)) return;
+    // One who died in these two ticks has the scene again from Akthanakos.
+    if (died(player)) return sendQuestVarbit(player);
+    quest.complete(player);
+    removeQuestNpc(player, AKTHANAKOS_NPC_ID);
+    removeQuestNpc(player, ENAKHRA_NPC_ID);
+  }
+
+  /** The last scene has its own value of the quest's varbit; one who leaves it early has their stage's again. */
+  function sendQuestVarbit(player) {
+    player.getPacketSender().sendVarbit(VARBIT_ENAKH_QUEST, questVarbitValue(quest.getStage(player)));
+  }
+
+  /** A door's scene, the pedestal's or the last one is over; `seen`: to its last tick. */
+  function sceneReleased(player, seen) {
+    sendAuxVarbits(player);
+    if (!seen) sendQuestVarbit(player);
+  }
+
+  /** The end of the pedestal's scene: the hollow keeps the head (545344de, 3949; 7471478c, 4866). */
+  function fitPedestalHead(player) {
+    if (quest.getStage(player) < STAGE_INNER_OPEN || !has(player, HEAD_CAVITY)) return;
+    take(player, HEAD_CAVITY, 1);
+    advanceTo(player, STAGE_PEDESTAL_DONE);
+    checkGlobes(player);
   }
 
   // ==========================================================================
@@ -1590,10 +1665,7 @@ module.exports = function registerEnakhrasLamentQuest(api) {
         startTranscript(api, player, LAZIM_NPC_ID, PAGE, "starting-out-using-the-head-on-the-statue-before-talking-to-lazim");
         return;
       }
-      take(player, itemId, 1);
-      setBit(player, BIT_HEAD_PLACED);
-      playFeedback(player, { animation: PUSH_ANIMATION, sound: ATTACH_SOUND }); // t4206
-      startTranscript(api, player, LAZIM_NPC_ID, PAGE, "starting-out-using-the-head-on-the-statue-after-confirming-it-with-lazim");
+      fitStatueHead(player);
       return;
     }
     if (FALLEN_STATUE_IDS.has(objectId) && isChiselItem(itemId)) {
@@ -1658,11 +1730,9 @@ module.exports = function registerEnakhrasLamentQuest(api) {
     }
     if (itemId === HEAD_CAVITY) {
       event.handled = true;
-      if (quest.getStage(player) < STAGE_INNER_OPEN || !has(player, HEAD_CAVITY)) return;
-      take(player, HEAD_CAVITY, 1);
+      const stage = quest.getStage(player);
+      if (stage < STAGE_INNER_OPEN || stage >= STAGE_PEDESTAL_DONE || !has(player, HEAD_CAVITY)) return;
       startTranscript(api, player, LAZIM_NPC_ID, PAGE, "middle-floor-of-enakhra-s-temple-using-the-stone-head-cavity-on-the-pedestal");
-      advanceTo(player, STAGE_PEDESTAL_DONE);
-      checkGlobes(player);
       return;
     }
     if (ORIGINAL_HEAD_IDS.has(itemId)) {
@@ -2108,7 +2178,8 @@ module.exports = function registerEnakhrasLamentQuest(api) {
     ensureQuestNpc(player, LAZIM_NPC_ID, LAZIM_TEMPLE_TILE);
     ensureQuestNpc(player, ENAKHRA_NPC_ID, ENAKHRA_TILE);
     if (stage < STAGE_BONEGUARD1) ensureQuestNpc(player, BONEGUARD_NPC_ID, BONEGUARD1_TILE);
-    if (stage < STAGE_WALL_BUILT) ensureQuestNpc(player, BONEGUARD2_NPC_ID, BONEGUARD2_TILE);
+    if (hasBit(player, BIT_AKTHANAKOS_FREED)) ensureQuestNpc(player, AKTHANAKOS_NPC_ID, AKTHANAKOS_TILE);
+    else ensureQuestNpc(player, BONEGUARD2_NPC_ID, BONEGUARD2_TILE);
     if (stage >= STAGE_INNER_OPEN) {
       if (!hasBit(player, BIT_ICE)) ensureQuestNpc(player, CRUST_OF_ICE_NPC_ID, CRUST_TILE);
       if (!hasBit(player, BIT_SMOKE)) ensureQuestNpc(player, FURNACE_GRATE_NPC_ID, FURNACE_GRATE_TILE);
@@ -2124,11 +2195,14 @@ module.exports = function registerEnakhrasLamentQuest(api) {
   }
 
   function transformBoneguard(player) {
+    setBit(player, BIT_AKTHANAKOS_FREED);
     removeQuestNpc(player, BONEGUARD2_NPC_ID);
-    ensureQuestNpc(player, AKTHANAKOS_NPC_ID, BONEGUARD2_TILE);
+    ensureQuestNpc(player, AKTHANAKOS_NPC_ID, AKTHANAKOS_TILE);
   }
 
   function handleLogin({ player }) {
+    // The head is fitted and the fall was not seen to its end.
+    if (hasBit(player, BIT_HEAD_PLACED) && quest.getStage(player) < STAGE_IN_TEMPLE) fallScene.wakeUp(player);
     ensureTempleNpcs(player);
     sendAuxVarbits(player);
     refreshQuestList(player);
@@ -2136,6 +2210,7 @@ module.exports = function registerEnakhrasLamentQuest(api) {
 
   function cleanupPlayerTemple({ player }) {
     doorScenes.loggedOut(player);
+    fallScene.loggedOut(player);
     closeAllDoorsForPlayer(player, true);
     pendingSpellTargets.delete(player);
     const npcs = playerNpcs.get(player);

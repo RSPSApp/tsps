@@ -32,6 +32,14 @@ The pedestal, braziers, fountain and rubble are the map's own multilocs, so each
 varbit 1575 is 16 with the head (545344de, 3949), then 17, 19, 23 and 31 with the blood, ice, smoke and shadow globes
 (3971-4057).
 
+Once Lazim approves the head he fits it himself, the ground opens and the player falls (545344de, 3424-3447; 7471478c,
+4206-4229). The pedestal's scene plays before the head is kept (3920-3949; 4836-4866), and the last one, with the wall
+coming down and both Mahjarrat leaving, before the quest completes two ticks later (4304-4366; 5403-5465). The two
+recordings agree tick for tick. A logout during the fall wakes the player in the temple; leaving either other scene
+early leaves the quest where it was, and the scene plays again. No recording shows one left: in ours a death or a move on
+any tick ends the scene at once, takes, gives and finishes nothing, and sends varbit 1560 as the stage has it again; one
+who dies is held until the respawn.
+
 ## Runs
 
 No run yet. Tracked in issue [#728](https://github.com/RSPSApp/tsps/issues/728) active (q032); PRs: [#1118](https://github.com/RSPSApp/tsps/pull/1118).

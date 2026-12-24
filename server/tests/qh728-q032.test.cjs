@@ -147,6 +147,7 @@ function setup() {
     CacheDefinitions: {
       getItem: (id) => ({ name: itemNames.get(id) }),
       getSpellName: () => 'Wind Bolt',
+      getVarbitId: (name) => realCore.CacheDefinitions.getVarbitId?.(name) ?? -1,
     },
   };
   const accuracyCalls = [];
@@ -247,6 +248,7 @@ function setup() {
     sendString(text) { texts.push(String(text)); return sender; },
     sendConfig() { return sender; },
     sendJingle() { return sender; },
+    getChatboxGroupId: () => -1,
     sendSound(id) { synths.push(id); return sender; },
   }, { get(target, key) { return target[key] ?? (() => sender); } });
   const inventoryApi = {
@@ -325,7 +327,7 @@ function setup() {
     setArea: (value) => { playerArea = value; },
     getPrivateArea: () => playerArea,
     getMovementQueue: () => movementQueue,
-    setUntargetable() {},
+    setUntargetable() {}, setNpcTransformationId() {}, getHitpoints: () => 10, setPositionToFace() {},
     getAsPlayer: () => player,
     isNpc: () => false,
     setWalkingDirection() {},
@@ -470,6 +472,8 @@ test('soft clay makes a camel mask after the granite head is placed', () => {
   h.inventory.set(I.GRANITE_5KG_, 1);
   h.itemOnItem(I.CHISEL, I.GRANITE_5KG_);
   h.itemOnObject(I.STONE_HEAD_5, O.PEDESTAL);
+  h.action('jgyd4R');
+  h.flushTasks();
   assert.equal(h.quest.getStage(h.player), 15);
   for (let count = 1; count <= 2; count++) {
     h.inventory.set(I.SOFT_CLAY, 1);
@@ -566,11 +570,10 @@ test('fresh stage 0 follows the full mandatory route to completion and rewards o
   assert.equal(h.inventory.get(I.STONE_HEAD), 1);
   assert.equal(conditionValue(h, 'Oxb3xp', N.LAZIM), true);
   h.itemOnObject(I.STONE_HEAD, STATUE);
-  assert.equal(h.varbits.get(1593), 28, 'the head handover transforms the cache statue into its hole');
-  h.action('ARRUvf', N.LAZIM);
+  h.flushTasks();
   assert.equal(h.quest.getStage(h.player), 10);
   assert.equal(h.varbits.get(1593), 28, 'entering the temple preserves the surface transform');
-  assert.deepEqual([h.player.getLocation().getX(), h.player.getLocation().getY()], [3130, 9327]);
+  assert.deepEqual([h.player.getLocation().getX(), h.player.getLocation().getY()], [3128, 9326]);
 
   // Temple briefing and the four statue limbs.
   const briefing = h.variant(N.LAZIM);
@@ -630,6 +633,8 @@ test('fresh stage 0 follows the full mandatory route to completion and rewards o
   h.itemOnItem(I.CHISEL, I.GRANITE_5KG_);
   assert.equal(h.inventory.get(I.STONE_HEAD_5), 1);
   h.itemOnObject(I.STONE_HEAD_5, O.PEDESTAL);
+  h.action('jgyd4R');
+  h.flushTasks();
   assert.equal(h.quest.getStage(h.player), 15);
 
   // Four elemental rooms.
@@ -678,7 +683,7 @@ test('fresh stage 0 follows the full mandatory route to completion and rewards o
   assert.equal(h.variant(N.BONEGUARD_2), 'middle-floor-of-enakhra-s-temple-talking-to-the-boneguard-after-finishing-the-wall');
   h.action('tAjTwX', N.BONEGUARD_2);
   h.action('qyIeWP', N.BONEGUARD_2);
-  h.action('qFz3o_', N.BONEGUARD_2);
+  h.flushTasks();
   assert.equal(h.quest.getStage(h.player), 20);
   assert.equal(h.varbits.get(1560), 70, 'completion emits native varbit 1560 at the DB threshold');
   assert.equal(h.inventory.get(I.CAMULET), 1, 'completion grants the Camulet');
@@ -688,7 +693,8 @@ test('fresh stage 0 follows the full mandatory route to completion and rewards o
     [h.core.Skill.FIREMAKING.getIndex(), 7000],
     [h.core.Skill.MAGIC.getIndex(), 7000],
   ]);
-  h.action('qFz3o_', N.BONEGUARD_2);
+  h.action('qyIeWP', N.BONEGUARD_2);
+  h.flushTasks();
   assert.equal(h.inventory.get(I.CAMULET), 1, 'repeat completion action does not duplicate the reward');
 
   // Post-quest selection is pure; the separate runner test marks the first
@@ -798,7 +804,7 @@ test('full bag at the final reward keeps completion pending until a return talk'
   h.setFull(false);
   assert.equal(h.condition('tP9pxd', N.AKTHANAKOS), false, 'a free slot continues the reward and cutscene');
   h.action('Nbd15u', N.AKTHANAKOS);
-  h.action('qFz3o_', N.AKTHANAKOS);
+  h.flushTasks();
   assert.equal(h.quest.getStage(h.player), 20);
   assert.equal(h.inventory.get(I.CAMULET), 1);
 });
@@ -1447,6 +1453,7 @@ test('the full bag at the reward waits for room, through the real transcript run
       "Enakhra's Lament",
       'middle-floor-of-enakhra-s-temple-talking-to-the-boneguard-after-finishing-the-wall',
     );
+    h.flushTasks();
     assert.deepEqual(h.dialogueErrors, [], 'the second transcript ran without errors');
     assert.equal(h.quest.getStage(h.player), 20, 'the reward and the cutscene complete the quest');
     assert.equal(h.inventory.get(I.CAMULET), 1, 'the amulet is handed over');

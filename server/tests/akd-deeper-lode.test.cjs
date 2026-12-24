@@ -89,3 +89,10 @@ test("a full pack or a lost receipt leaves it in the drawers", async (t) => {
   await search(f);
   assert.equal(holds(f), 1);
 });
+
+// The start, the house and the wrong way: rsprox.com 832babad1e2b4c2d95c87d16d32050e7. The Judge's death: 9405d6837b8244138374f753124a1f84 tick 4179.
+test("Tomas leaves the castle for this quest and is back there once the Judge of Yama is dead", (t) => {
+  const f = h.actor(t, { at: HOUSE, done: ["the_queen_of_thieves"] });
+  const at = (stage) => { h.quest().setStage(f.player, stage); return sent(f, TOMAS_AT); };
+  assert.deepEqual([1, 10, 12, 18, 24, 60].map(at), [0, 2, 0, 0, 1, 1]);
+});

@@ -1802,11 +1802,11 @@ module.exports = function registerAKingdomDividedQuest(api) {
     api.emitCustomEvent("quest:get-stage", queen);
     const queenStage = queen.stage ?? Number(player.getAttribute("quest.the_queen_of_thieves.stage") ?? 0);
     // The Queen of Thieves leaves Tomas at the castle (1) when it completes (RSProx capture
-    // 106155 tick 4759). While this quest runs he is only at the house, until he is sent the wrong way
-    // (rsprox.com 832babad1e2b4c2d95c87d16d32050e7 and 9405d6837b8244138374f753124a1f84).
+    // 106155 tick 4759). From this quest's start he is only at the house, until he is sent the wrong way
+    // (rsprox.com 832babad1e2b4c2d95c87d16d32050e7); he is back at the castle as the Judge dies (9405d6837b8244138374f753124a1f84 tick 4179).
     const tomasAfterQueen = queenStage >= QUEEN_OF_THIEVES_COMPLETE_STAGE ? 1 : 0;
     const misled = stage > STAGE_HOUSE || countAttribute(player, TOMAS_MISLED_ATTRIBUTE) === 1;
-    const tomas = stage === STAGE_HOUSE && !misled ? 2 : stage >= STAGE_STARTED && stage < STAGE_COMPLETE ? 0 : tomasAfterQueen;
+    const tomas = stage === STAGE_HOUSE && !misled ? 2 : stage >= STAGE_STARTED && stage < STAGE_JUDGE_DEAD ? 0 : tomasAfterQueen;
     sender.sendVarbit(VARBIT_TOMAS_LOCATION, tomas);
     sender.sendVarbit(VARBIT_TOMAS_LIE, misled ? 1 : 0);
     sender.sendVarbit(VARBIT_HUGHES_RECEIPT, stage > STAGE_HOUSE || countAttribute(player, RECEIPT_READ_ATTRIBUTE) === 1 ? 1 : 0);

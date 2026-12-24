@@ -29,7 +29,8 @@ function play(player, npcId, variant) {
   startTranscript(S.shared.api, player, npcId, PAGE, variant);
 }
 
-const playOwn = (player, variant) => play(player, TERRY_NPC_ID, `making-a-discovery-creating-the-explosive-${variant}`);
+const VARIANT_PREFIX = "making-a-discovery-creating-the-explosive-";
+const playOwn = (player, variant) => play(player, TERRY_NPC_ID, `${VARIANT_PREFIX}${variant}`);
 
 function replaceChest(from, to, at) {
   const { GameObject, Location, MapObjects, ObjectManager } = S.shared.core;
@@ -97,15 +98,21 @@ function searchBarrel({ player, objectId }) {
   return true;
 }
 
-function itemOnBarrel(player, itemId) {
+/** One item for another in the slot it is in. */
+function replaceItem(player, slot, from, to) {
+  const inventory = player.getInventory();
+  if (inventory.forSlot(slot)?.getId() !== from) return false;
+  inventory.setItem(slot, new S.shared.core.Item(to, 1));
+  inventory.refreshItems();
+  return true;
+}
+
+function itemOnBarrel(player, itemId, slot) {
   const I = items();
   if (itemId === I.TROWEL && !barrelOpen(player)) {
-    S.setFlag(player, S.BARREL_OPEN_ATTRIBUTE);
     playOwn(player, "using-a-trowel-on-the-barrel");
   } else if (itemId === I.VIAL && barrelOpen(player)) {
-    if (!S.takeOne(player, I.VIAL)) return false;
-    player.getInventory().adds(I.UNIDENTIFIED_LIQUID, 1);
-    S.setFlag(player, S.BARREL_OPEN_ATTRIBUTE, false);
+    if (!replaceItem(player, slot, I.VIAL, I.UNIDENTIFIED_LIQUID)) return false;
     playOwn(player, "using-a-vial-on-the-barrel");
   } else {
     return false;
@@ -144,8 +151,28 @@ function handleItemOnObject(event) {
     event.handled = true;
     useKeyOnChest(event);
   } else if (BARREL_IDS.has(event.objectId)) {
-    event.handled = itemOnBarrel(event.player, event.itemId);
+    event.handled = itemOnBarrel(event.player, event.itemId, event.itemSlot);
   }
+}
+
+/**
+ * The barrel opens on the Continue of "Great! It's opened.", the vial's filling comes in a box, and the lid goes back,
+ * with its message, only once the player has said what they think of the liquid: who walks off leaves it open
+ * (rsprox.com 97746f92 ticks 860-881, f363cd11 ticks 3779-3788).
+ */
+const BARREL_OPENED_LINE = /^Great! It's opened/;
+const VIAL_FILLED_MESSAGE = "LDH6dJ";
+const LID_BACK_MESSAGE = "I7_JSu";
+
+function handleBarrelMessage(event) {
+  if (event.stepId === VIAL_FILLED_MESSAGE) event.box = { items: [items().UNIDENTIFIED_LIQUID] };
+  else if (event.stepId === LID_BACK_MESSAGE) S.setFlag(event.player, S.BARREL_OPEN_ATTRIBUTE, false);
+}
+
+function handleOwnLine(event) {
+  if (!String(event.playing?.variant ?? "").startsWith(VARIANT_PREFIX)) return;
+  const { player, text } = event;
+  if (BARREL_OPENED_LINE.test(text)) event.after = () => S.setFlag(player, S.BARREL_OPEN_ATTRIBUTE);
 }
 
 /** Terry names one at a time; all of them once the quest is done (Wiki, Nitroglycerin, 9 January 2014). */
@@ -254,6 +281,8 @@ function attach(api) {
   api.onObjectInteraction("Chest", { Open: openChest, Close: closeChest, Search: searchChest });
   api.onObjectInteraction("Barrel", { Open: openBarrel, Search: searchBarrel });
   api.onItemOnObject(handleItemOnObject);
+  api.onCustomEvent("npc-dialogue:line", handleOwnLine);
+  api.onCustomEvent("npc-dialogue:action", handleBarrelMessage);
   api.onItemOnNpc(handleItemOnNpc);
   api.onItemOnItem(handleItemOnItem);
   api.onItemDropPolicy(dropExplosive);

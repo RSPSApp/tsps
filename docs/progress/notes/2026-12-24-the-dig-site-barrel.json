@@ -1,0 +1,7 @@
+{
+  "item": "Quests/The Dig Site",
+  "note": "2026-12-24, branch fix/the-dig-site-rsprox-parity: the barrel opens on the Continue of the player's line about the trowel, the vial fills with a box, the liquid in the vial's slot (no recording tells that from the first free slot), and the lid goes back with its message after the player's line; the barrel opened and shut at the click, the box was a chat line and the liquid took the first free slot. A box closed early leaves the barrel open: f363cd11 grinds charcoal under it at tick 3793 and still has the barrel's bit at tick 4311. Recordings 97746f92 ticks 860-881 and f363cd11 ticks 3779-3793 (revision 243, normal worlds). Verified by server/tests/dig-site-recorded-scenes.test.cjs. Existing task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/digsite/Chemicals.DigSite.js"
+  ]
+}

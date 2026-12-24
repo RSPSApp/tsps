@@ -16,6 +16,8 @@ const STUDENT = (item) => `quest.the_dig_site.student.${item}`;
 const TERRY = 3639, DOUG = 3629, TALISMAN = 681, ROPE = 954;
 const MUSEUM_TALISMAN = 3644, MUSEUM_TABLET = 3643;
 const TABLET = 699, KEY = 709, GOLD_BAR = 2357;
+const TROWEL = 676, VIAL = 229, LIQUID = 702, NITROGLYCERIN = 703, POWDER = 700, NITRATE = 701;
+const BARREL = 2547, BARREL_OPEN = "dig-site:barrel-open", BARREL_TILE = [3364, 3378], TENT = [3364, 3379, 0];
 const EXAMINER_LETTER = 2551, CURATOR_LETTER = 2552;
 
 before(() => h.setup([[3362, 3341], [3258, 3447], [3357, 3372], [3376, 3380], [3352, 3417], [3370, 3428], [3369, 9827],
@@ -318,4 +320,39 @@ test("the completion scroll shows item 9628 at zoom 400, placed at 78,128, with 
   assert.deepEqual(places, [[(153 << 16) | 5, 78, 128]]);
   const text = f.calls.filter(({ name }) => name === "sendString").map(({ args }) => args[0]);
   for (const line of ["You have completed The Dig Site!", "2 Quest Points", "15,300 Mining XP", "2,000 Herblore XP", "2 Gold Bars"]) assert.ok(text.includes(line), line);
+});
+
+/** The item in `slot` used on a loc, up to the first chatbox. */
+async function useOnLoc(f, slot, id, [x, y]) {
+  const itemId = f.player.getInventory().forSlot(slot).getId();
+  await f.connection.dispatch([{ type: "item_on_object", widgetId: 149 << 16, objectId: id, itemId, slot, x, y }]);
+  for (let i = 0; i < 6 && !h.shown(f); i++) h.tick(f);
+}
+const inSlot = (f, slot) => f.player.getInventory().forSlot(slot)?.getId() ?? -1;
+
+test("the barrel opens after \"Great! It's opened.\" and shuts with its message (97746f92 t860-881)", async (t) => {
+  const f = actor(t, { stage: 6, at: TENT, items: [TROWEL, 1205, VIAL] });
+  await useOnLoc(f, 0, 2359, BARREL_TILE);
+  assert.match(h.shown(f).text, /^Great! It's opened/);
+  assert.equal(bit(f, BARREL), 0);
+  await h.continueLine(f);
+  assert.equal(bit(f, BARREL), 1);
+  f.player.getInventory().deleteNumber(1205, 1); // a free slot before the vial's
+  await useOnLoc(f, 2, 2359, BARREL_TILE);
+  assert.equal(h.shown(f).text, "You fill the vial with the liquid.");
+  assert.deepEqual([boxItem(f), inSlot(f, 2), bit(f, BARREL)], [[LIQUID, 400], LIQUID, 1]);
+  await h.continueLine(f);
+  assert.match(h.shown(f).text, /^I'm not sure what this stuff is/);
+  assert.equal(bit(f, BARREL), 1);
+  f.messages.length = 0;
+  await h.continueLine(f);
+  assert.deepEqual([said(f), bit(f, BARREL)], [["You put the lid back on the barrel just in case it's dangerous."], 0]);
+});
+
+test("a player who walks off after filling the vial leaves the barrel open (f363cd11 t3788)", async (t) => {
+  const f = actor(t, { stage: 6, at: TENT, items: [VIAL], attributes: { [BARREL_OPEN]: true } });
+  await useOnLoc(f, 0, 2359, BARREL_TILE);
+  f.player.closeInterruptibleInterfaces();
+  h.ticks(f, 3);
+  assert.deepEqual([inSlot(f, 0), f.player.getAttribute(BARREL_OPEN)], [LIQUID, true]);
 });

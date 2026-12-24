@@ -113,8 +113,8 @@ The brothers' field NPCs (6235/6237/6239) are multinpcs on varp 320 at 0-5 and t
   with no message (t6004-6007). A tinderbox on jogre bones is lit as logs are: the bones on the ground, "You
   attempt to light the Jogre bones." and human_createfire, the roll 3 ticks later, a step aside, and the tick
   after "The fire catches and the bones begin to burn." with the Burning bones loc (3862, rotation 1), sound
-  2596 and 90 Firemaking XP; 35 ticks on the fire is gone and the burnt bones lie there (t6820-6868; 75 t3789-
-  3839). Raw-paste burnt bones on a fire: "You marinate the burnt bones perfectly.", human_firecooking, sound 2577
+  2596 and 90 Firemaking XP; the fire burns 35, 37 or 47 ticks (fbeb42e0 t6824-6859, f4b5faa8 t1614-1651, ec55f06b t1592-1639)
+  and the tick after it the burnt bones lie there, the player's alone and gone in 75 ticks (t6860, t1652, t1640). Raw-paste burnt bones on a fire: "You marinate the burnt bones perfectly.", human_firecooking, sound 2577
   and 100 Cooking XP (t6980; 75 t4297). Grinding: "You grind the raw Karambwanji to form a sticky paste." and
   "You grind the cooked Karambwan to form a sticky paste." (poorly cooked Karambwan) on Herblore's grinding loop,
   human_herbing_grind and sound 2608 (t6871-6876, t6998-7000). "You smear the poisonous Karambwan paste over the
@@ -189,6 +189,7 @@ rsprox.com, normal worlds: fbeb42e0 (revision 241), ec55f06b, f4b5faa8 and 8c29c
 - Ours: whether Lubufu's counted answers and his bait offer survive a logout (saved here), that "What does Karambwan taste
   like?" counts and ends like the other three, and that "What do you do?" and "Do you have
   any children?" name the Karambwan to the player too.
+- Ours: that the jogre bones burn for any time between the shortest and the longest recorded, equally often.
 - Ours: the message for raw-paste bones that weren't burnt (the burnt bones' line is used), and for grinding a
   raw or a properly cooked Karambwan.
 - The way to Tinsay is not this quest's: the Rock slide is an Agility shortcut (`agility-shortcuts.json`, 1 XP,

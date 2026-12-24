@@ -8,7 +8,8 @@
  *   "You attempt to light the Jogre bones.", human_createfire; 3 ticks later the light roll (the Wiki's
  *   chance by Firemaking level, retried every 4 ticks), the player steps aside and the tick after, "The fire
  *   catches and the bones begin to burn." with the Burning bones loc (3862), sound 2596 and 90 Firemaking
- *   XP; 35 ticks on the fire is gone and the burnt bones lie there (ticks 6820-6868). Firemaking 30 (Wiki).
+ *   XP; 35 to 47 ticks on the fire is gone and the tick after the burnt bones lie there (ticks 6820-6868).
+ *   Firemaking 30 (Wiki).
  * - Raw-paste burnt bones on a fire: "You marinate the burnt bones perfectly.", human_firecooking, sound
  *   2577, 100 Cooking XP (tick 6980; 75 tick 4297).
  * - Poisonous Karambwan paste on a spear: "You smear the poisonous Karambwan paste over the spear." (tick
@@ -36,7 +37,10 @@ module.exports = function attachCrafting(api, t) {
   const COOK_SOUND = 2577;
   const FIRST_ROLL_TICKS = 3;
   const RETRY_TICKS = 4;
-  const BURN_TICKS = 35;
+  /** Recorded: 35, 37 and 47 ticks (fbeb42e0 t6824-6859, f4b5faa8 t1614-1651, ec55f06b t1592-1639). */
+  const BURN_TICKS = [35, 47];
+  /** The burnt bones, a tick after the fire, are the player's alone and gone 75 ticks later. */
+  const BURNT_BONES = { goesGlobal: false, despawnDelay: 75 };
   const LOAD_TICKS = 2;
   const FIRES = new Set(["Fire"]);
   const RANGES = new Set(["Range", "Cooking range", "Stove", "Fireplace", "Clay oven"]);
@@ -131,9 +135,10 @@ module.exports = function attachCrafting(api, t) {
     Sounds.sendSound(player, Sound.FIRE_SUCCESSFUL);
     spam(player, "The fire catches and the bones begin to burn.");
     // On a world timer, as Firemaking's fires: it burns out and leaves the bones even if the player logs out.
-    t.worldLater(BURN_TICKS, () => {
+    const [shortest, longest] = BURN_TICKS;
+    t.worldLater(shortest + Math.floor(Math.random() * (longest - shortest + 1)), () => {
       ObjectManager.deregister(fire, true);
-      ItemOnGroundManager.registerLocation(player, new Item(ITEM.BURNT_JOGRE_BONES, 1), tile, area);
+      t.worldLater(1, () => ItemOnGroundManager.registerLocation(player, new Item(ITEM.BURNT_JOGRE_BONES, 1), tile, area, BURNT_BONES));
     });
   }
 

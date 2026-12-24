@@ -515,7 +515,7 @@ test("Tamayu: the monkey corpse's box, the skin and bones 4 ticks after it (loca
 
 // ------------------------------------------------------------------ Crafting
 
-test("a tinderbox on jogre bones: the bones on the ground, the fire 4 ticks later with 90 XP, burnt bones 35 ticks on (local 1001562 ticks 6820-6868)", async (t) => {
+test("a tinderbox on jogre bones: the bones on the ground, the fire 4 ticks later with 90 XP, burnt bones after it (local 1001562 ticks 6820-6868)", async (t) => {
   const f = actor(t, { at: BONES_TILE, items: [[I.TINDERBOX, 1], [I.JOGRE_BONES, 1]] });
   const firemaking = xp(f, S.FIREMAKING);
   await combine(f, I.TINDERBOX, I.JOGRE_BONES);
@@ -530,7 +530,7 @@ test("a tinderbox on jogre bones: the bones on the ground, the fire 4 ticks late
   assert.equal(xp(f, S.FIREMAKING) - firemaking, 90);
   assert.notDeepEqual([f.player.getLocation().getX(), f.player.getLocation().getY()], [BONES_TILE[0], BONES_TILE[1]], "stepped aside");
   assert.ok(h.core.ObjectManager.objectsAt(tile).some((object) => object.getId() === 3862), "Burning bones");
-  h.ticks(f, 35);
+  h.ticks(f, 48);
   assert.ok(!h.core.ObjectManager.objectsAt(tile).some((object) => object.getId() === 3862));
   assert.ok(onTile(I.BURNT_JOGRE_BONES), "burnt bones where the fire was");
 });
@@ -548,7 +548,7 @@ test("jogre bones: a second use while lighting does nothing, a burning tile refu
   assert.ok(messages(f).includes("You can't light a fire here."), "not on the burning bones' tile, as logs");
   assert.equal(count(f, I.JOGRE_BONES), 1);
   h.core.TaskManager.cancelTasks(f.player); // what a logout does to the player's own timers
-  h.ticks(f, 36);
+  h.ticks(f, 49);
   assert.ok(!h.core.ObjectManager.objectsAt(tile).some((object) => object.getId() === 3862), "burnt out");
   assert.ok(h.core.ItemOnGroundManager.getGroundItem(f.player.getUsername(), I.BURNT_JOGRE_BONES, tile, f.player.getPrivateArea()));
 });

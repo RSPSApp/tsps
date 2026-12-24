@@ -1,0 +1,4 @@
+{
+  "item": "Quests/Tai Bwo Wannai Trio",
+  "note": "2026-12-24, branch fix/tai-bwo-wannai-trio-rsprox-parity: the burning jogre bones last 35 to 47 ticks, the burnt bones lie there the tick after the fire has gone, and only the player sees them, for 75 ticks (rsprox.com fbeb42e0 t6824-6860, f4b5faa8 t1614-1652, ec55f06b t1592-1640). Verified by server/tests/tai-bwo-wannai-trio-rsprox-parity.test.cjs. Task statuses unchanged."
+}

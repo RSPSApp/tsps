@@ -254,3 +254,33 @@ for (const [name, progress, picks, asked, says] of [
     assert.equal(h.shown(f).text.includes("Talk about Karambwan..."), hears);
   }
 });
+
+// ------------------------------------------------------------------ the jogre bones
+
+for (const [luck, burns] of [[0, 35], [0.999, 47]]) test(`the burning bones: ${burns} ticks, then the burnt ones a tick later, the player's alone for 75 (fbeb42e0 t6824-6860, f4b5faa8 t1614-1652, ec55f06b t1592-1640)`, async (t) => {
+  const f = actor(t, { at: BONES_TILE, items: [TINDERBOX, JOGRE_BONES] });
+  f.player.getSkillManager().setMaxLevels(S.FIREMAKING, 99).setCurrentLevel(S.FIREMAKING, 99, false);
+  const items = f.player.getInventory().getItems();
+  h.PM.emitItemOnItem({
+    player: f.player, usedItem: items[0], usedItemId: TINDERBOX, usedItemSlot: 0,
+    usedWithItem: items[1], usedWithItemId: JOGRE_BONES, usedWithItemSlot: 1, handled: false,
+  });
+  const tile = new h.core.Location(...BONES_TILE);
+  const burning = () => h.core.ObjectManager.objectsAt(tile).some((object) => object.getId() === BURNING_BONES);
+  const burnt = () => h.core.ItemOnGroundManager.getGroundItem(f.player.getUsername(), BURNT_BONES, tile, null);
+  t.mock.method(Math, "random", () => luck && 0.5);
+  for (let i = 0; i < 20 && !f.messages.some((m) => m.text === "The fire catches and the bones begin to burn."); i++) {
+    if (f.messages.length) Math.random.mock.mockImplementation(() => (i < 3 ? 0 : luck));
+    h.tick(f);
+  }
+  assert.ok(burning());
+  h.ticks(f, burns - 1);
+  assert.ok(burning());
+  h.tick(f);
+  assert.ok(!burning());
+  assert.equal(burnt(), null, "not yet");
+  h.tick(f);
+  const item = burnt();
+  assert.ok(item);
+  assert.deepEqual([item.getgoesGlobal(), item.getDespawnDelay()], [false, 75]);
+});

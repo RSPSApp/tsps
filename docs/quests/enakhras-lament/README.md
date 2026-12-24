@@ -59,6 +59,8 @@ prayer is on no public recording read.
 
 **The Camulet** is in the inventory as Akthanakos's talk ends and the last scene starts, with 1560 = 65 (545344de 4304, 7471478c 5403). One who leaves the scene keeps it and gets no second one.
 
+**Handing Lazim the stone.** After each block he asks for more, and offers only the blocks that still fit; 1617 is the weight he carries. As he hands the finished block over Lazim, not the player, does animation 713 and spotanim 113, with sound 97, and it is in the inventory as the talk closes (545344de 2782-2995 and 3284-3324, 7471478c 3838-4077). A chisel asks "Do you want to split this block into smaller pieces?" first (545344de 2908-2928). No public recording read shows a split with a full inventory or one who walks off, or has no room, before the block comes: ours keeps the block whole, and hands it over at the end of the next talk. A block lost later comes back the same way, unless it, or what was carved from it, is carried or banked.
+
 ## Runs
 
 No run yet. Tracked in issue [#728](https://github.com/RSPSApp/tsps/issues/728) active (q032); PRs: [#1118](https://github.com/RSPSApp/tsps/pull/1118).

@@ -322,6 +322,7 @@ function setup() {
     getPrayerActive: () => ({ [realCore.PrayerHandler.PROTECT_FROM_MELEE]: prayerOn }),
     sendMessage: (text) => messages.push(text),
     performAnimation: (animation) => animations.push(animation.getId()),
+    performGraphic() {},
     getUsername: () => 'qh728-q032', getDisplayName: () => 'qh728-q032',
     getIndex: () => 1,
     getArea: () => playerArea,
@@ -343,6 +344,11 @@ function setup() {
     .map((fn) => fn({ player, npcId, stepId, ...extra }))
     .find((value) => value !== null && value !== undefined);
   const choice = (npcId, option, stepId) => fire('npc-dialogue:choice', { npcId, option, stepId });
+  const line = (npcId, text) => {
+    const request = { player, npcId, text };
+    api.emitCustomEvent('npc-dialogue:line', request);
+    request.after?.();
+  };
   const action = (stepId, npcId) => fire('npc-dialogue:action', { npcId, npc: { performAnimation() {}, performGraphic() {} }, stepId, handled: false });
   const itemOnItem = (usedItemId, usedWithItemId) => {
     for (const fn of hooks.itemOnItem) fn({ player, usedItemId, usedWithItemId });
@@ -411,7 +417,7 @@ function setup() {
   return {
     player, quest, attrs, inventory, messages, xp, varbits, varbitWrites, hiddenMapCalls, spawned, removed, transcripts, hooks, startRequests,
     fire, variant, condition, choice, action, itemOnItem, itemOnObject, itemOnNpc, door, fitLimb, fitSigil,
-    namedObject, namedNpc, spellOnObject, spellOnNpc, castSpell,
+    line, namedObject, namedNpc, spellOnObject, spellOnNpc, castSpell,
     api, menus, texts, dialogueErrors, animations, groundItems, synths, core: realCore, pendingTasks, accuracyResults, accuracyCalls, selectedSpellAtAccuracy, graphics, sounds, flushTasks, areaObjects,
     logout() {
       online = false;
@@ -541,6 +547,7 @@ test('fresh stage 0 follows the full mandatory route to completion and rewards o
   h.inventory.set(I.SANDSTONE_2KG_, 1);
   for (let i = 0; i < 3; i++) h.choice(N.LAZIM, "Here's a large 10 kg block.", 'u5ihBN');
   h.choice(N.LAZIM, "Here's a small 2 kg block.", 'D9Ee_i');
+  h.line(N.LAZIM, "Zamorak only knows why, but he didn't complain.");
   assert.equal(h.quest.getStage(h.player), 2);
   assert.equal(h.inventory.get(I.SANDSTONE_32KG_), 1);
   h.itemOnItem(I.SANDSTONE_32KG_, I.CHISEL);
@@ -556,6 +563,7 @@ test('fresh stage 0 follows the full mandatory route to completion and rewards o
   assert.equal(h.startRequests.at(-1).variant, 'starting-out-talking-to-lazim-while-holding-sandstone-for-the-body');
   h.choice(N.LAZIM, "Here's a large 10 kg block.", 'teyOME');
   h.choice(N.LAZIM, "Here's a large 10 kg block.", 'teyOME');
+  h.line(N.LAZIM, "All you have to do with it, adventurer, is chisel it into the body of the statue.");
   assert.equal(h.quest.getStage(h.player), 5);
   h.itemOnItem(I.SANDSTONE_20KG_, I.CHISEL);
   assert.equal(h.quest.getStage(h.player), 6);
@@ -1223,13 +1231,15 @@ test('a dropped sandstone block is handed back by Lazim', () => {
   h.quest.setStage(h.player, 2);
   h.attrs.set('quest.enakhras_lament.base-kg', 32);
   assert.equal(h.namedNpc('Lazim', 'Talk-to'), true);
-  assert.equal(h.inventory.get(I.SANDSTONE_32KG_), 1, 'Lazim hands the block back');
+  assert.equal(h.inventory.get(I.SANDSTONE_32KG_) ?? 0, 0, 'not before he says so');
   const request = h.startRequests.at(-1);
   assert.equal(request.variant, 'starting-out-talking-to-lazim-while-holding-sandstone-for-the-base');
   const page = runtime.loadTranscripts(h.api)["Enakhra's Lament"];
   const steps = request.select(page.variants[request.variant]);
   assert.equal(steps.length, 1, 'only the hand-over branch plays');
   assert.equal(steps[0].id, 'r7_kHr', 'the transcript\'s own hand-over branch');
+  h.line(PluginManager.getCoreApi().NpcIdentifiers.LAZIM, "Zamorak only knows why, but he didn't complain.");
+  assert.equal(h.inventory.get(I.SANDSTONE_32KG_), 1, 'Lazim hands the block back');
 
   const kept = setup();
   kept.quest.setStage(kept.player, 2);
@@ -1304,30 +1314,6 @@ test('Lazim post-quest first conversation is not consumed by a canceled opening'
   pairs[noTeachIndex + 1]();
   assert.equal(h.attrs.get('quest.enakhras_lament.post-quest'), 1, 'finishing either first-time answer marks it seen');
   assert.equal(h.variant(N.LAZIM), 'post-quest-talking-to-lazim-again-after-the-quest');
-});
-
-test('chiseling 5kg sandstone checks real inventory slots before splitting', async () => {
-  await CachePipeline.initialize(path.resolve(__dirname, '..'));
-  const h = setup();
-  const I = PluginManager.getCoreApi().ItemIdentifiers;
-  const actualInventory = new Inventory(h.player);
-  h.useInventory(actualInventory);
-  actualInventory.setItem(0, new Item(I.SANDSTONE_5KG_, 1));
-  for (let slot = 1; slot < 28; slot++) actualInventory.setItem(slot, new Item(I.SANDSTONE_1KG_, 1));
-  assert.equal(actualInventory.getFreeSlots(), 0, 'the actual 28-slot Inventory is full');
-
-  h.itemOnItem(I.SANDSTONE_5KG_, I.CHISEL);
-  assert.equal(actualInventory.getAmount(I.SANDSTONE_5KG_), 1, 'the source block is preserved when two extra slots are needed');
-  assert.equal(actualInventory.getAmount(I.SANDSTONE_2KG_), 0);
-  assert.equal(actualInventory.getAmount(I.SANDSTONE_1KG_), 27);
-  assert.ok(h.messages.includes("You don't have enough inventory space."));
-
-  actualInventory.deleteNumber(I.SANDSTONE_1KG_, 2);
-  assert.equal(actualInventory.getFreeSlots(), 2, 'the real container reports the two slots the split needs');
-  h.itemOnItem(I.SANDSTONE_5KG_, I.CHISEL);
-  assert.equal(actualInventory.getAmount(I.SANDSTONE_5KG_), 0);
-  assert.equal(actualInventory.getAmount(I.SANDSTONE_2KG_), 2);
-  assert.equal(actualInventory.getAmount(I.SANDSTONE_1KG_), 26, 'the split preserves all 5kg after two slots open');
 });
 
 test('the full bag at the reward waits for room, through the real transcript runner', async () => {

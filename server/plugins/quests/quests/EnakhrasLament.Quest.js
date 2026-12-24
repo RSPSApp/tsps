@@ -70,6 +70,8 @@ module.exports = function registerEnakhrasLamentQuest(api) {
     ObjectManager,
     PrayerHandler,
     Animation,
+    Graphic,
+    GraphicHeight,
     Item,
     Skill,
     CountdownTask,
@@ -155,6 +157,8 @@ module.exports = function registerEnakhrasLamentQuest(api) {
   // Auxiliary native varbits the Quest Helper overlay reads.
   const VARBIT_STATUE_MULTIVAR = 1593;
   const STATUE_WITH_HEAD = 4;
+  const VARBIT_STATUE_BASE_BLURB = 1561;
+  const VARBIT_LAZIM_CARRYING = 1617; // kg, 0 once he hands the block over
   const VARBIT_STATUE_BODY_BLURB = 1562;
   const VARBIT_STATUE_HEAD_BLURB = 1563;
   const VARBIT_LAZIM_REALLYAMAGE = 1566;
@@ -258,6 +262,7 @@ module.exports = function registerEnakhrasLamentQuest(api) {
   const BIT_R_DOOR = 1 << 27;
   const BIT_K_DOOR = 1 << 28;
   const BIT_AKTHANAKOS_FREED = 1 << 29;
+  const BIT_BASE_TOLD = 1 << 30;
   const BIT_LIMB_DOOR_BITS = BIT_DOOR_RIGHT_ARM | BIT_DOOR_LEFT_ARM | BIT_DOOR_LEFT_LEG | BIT_DOOR_RIGHT_LEG;
   const BIT_BRAZIERS = BIT_BRAZIER_MAPLE | BIT_BRAZIER_CANDLE | BIT_BRAZIER_COAL
     | BIT_BRAZIER_LOGS | BIT_BRAZIER_OAK | BIT_BRAZIER_WILLOW;
@@ -324,6 +329,9 @@ module.exports = function registerEnakhrasLamentQuest(api) {
   ]);
   // Capture 105537 (rev 241): limb removal plays 3102, the carving 1248; both play sound 1553.
   const LIMB_REMOVE_ANIMATION = 3102;
+  const MAKE_BLOCK_ANIMATION = 713;
+  const MAKE_BLOCK_GRAPHIC = 113;
+  const MAKE_BLOCK_SOUND = 97;
   const CARVE_HEAD_ANIMATION = 1248;
   const CHISEL_STONE_SOUND = 1553;
   // Recording 7471478c (rev 243): the animation and sound each action sends with its line.
@@ -566,6 +574,8 @@ module.exports = function registerEnakhrasLamentQuest(api) {
   /** Transient food/brazier context per player, never persisted. */
   const pentynFood = new WeakMap();
   const brazierContext = new WeakMap();
+  /** Who is asked whether to split a block. */
+  const askedToSplit = new WeakSet();
 
   // ==========================================================================
   // State helpers
@@ -644,6 +654,9 @@ module.exports = function registerEnakhrasLamentQuest(api) {
     // fallen statue's fixed top bits (3) turn 0/1/2/3 into 24-27, which has no
     // transform and makes the flat ground/statue vanish into the black 2x2 pit.
     const values = [
+      [VARBIT_STATUE_BASE_BLURB, stage >= STAGE_BASE_BLOCK || (bitfield & BIT_BASE_TOLD) !== 0 ? 1 : 0],
+      [VARBIT_LAZIM_CARRYING, stage < STAGE_BASE_BLOCK ? attrNumber(player, ATTR_BASE_KG)
+        : stage === STAGE_BASE_PLACED ? attrNumber(player, ATTR_BODY_KG) : 0],
       [VARBIT_STATUE_BODY_BLURB, stage >= STAGE_BODY_BLOCK || attrNumber(player, ATTR_BODY_TOLD) > 0 ? 1 : 0],
       [VARBIT_STATUE_HEAD_BLURB, stage >= STAGE_STATUE_CHISELLED ? 1 : 0],
       [VARBIT_LAZIM_REALLYAMAGE, stage >= STAGE_TEMPLE_BRIEFED ? 1 : 0],
@@ -1005,11 +1018,11 @@ module.exports = function registerEnakhrasLamentQuest(api) {
     if (stepId === "yaY72t" || stepId === "tP9pxd") return player.getInventory().getFreeSlots() <= 0;
 
     if (npcId === LAZIM_NPC_ID) {
-      // Sandstone hand-ins: menu option guards carry the option id.
-      if (stepId === "u5ihBN" || stepId === "teyOME") return has(player, SANDSTONE_10KG);
-      if (stepId === "0uv69v" || stepId === "kAy4qp") return has(player, SANDSTONE_5KG);
-      if (stepId === "D9Ee_i" || stepId === "0K-Gyp") return has(player, SANDSTONE_2KG);
-      if (stepId === "6LjurH" || stepId === "pQQspU") return has(player, SANDSTONE_1KG);
+      // Sandstone hand-ins: menu option guards carry the option id. Only a block that still fits is offered
+      // (545344de 2800 and 2963, 7471478c 3927).
+      const baseBlock = itemForBaseChoice(stepId), bodyBlock = itemForBodyChoice(stepId);
+      if (baseBlock) return fits(player, baseBlock, true);
+      if (bodyBlock) return fits(player, bodyBlock, false);
       if (stepId === "N_f_YA") return attrNumber(player, ATTR_BASE_KG) === 0;
       if (stepId === "P9kkT7") return attrNumber(player, ATTR_BASE_KG) > 0;
       if (stepId === "JCbk8g") return attrNumber(player, ATTR_BASE_KG) < 32;
@@ -1140,13 +1153,13 @@ module.exports = function registerEnakhrasLamentQuest(api) {
    * the block over again: "Here you are, adventurer. Now, use a chisel to craft
    * it into a base for the statue." (the r7_kHr branch) and "That should be
    * enough to use for the statue's body." (the PkYWDq branch). Those branches
-   * are the recovery, so they are the ones that play.
+   * are the recovery, so they are the ones that play, and the block comes at
+   * their end as it does the first time.
    */
   function takeOverDroppedBlock(event) {
     const { player } = event;
     const recovery = droppedBlockRecovery(player);
     if (!recovery) return false;
-    if (!give(player, recovery.item, 1)) return false;
     const request = {
       player,
       npc: event.npc,
@@ -1180,7 +1193,7 @@ module.exports = function registerEnakhrasLamentQuest(api) {
     if (stage < STAGE_BASE_PLACED
       && attrNumber(player, ATTR_BASE_KG) >= 32
       && !has(player, SANDSTONE_32KG) && !bankHas(player, SANDSTONE_32KG)
-      && !has(player, SANDSTONE_BASE)) {
+      && !has(player, SANDSTONE_BASE) && !bankHas(player, SANDSTONE_BASE)) {
       return {
         item: SANDSTONE_32KG,
         variant: "starting-out-talking-to-lazim-while-holding-sandstone-for-the-base",
@@ -1190,7 +1203,7 @@ module.exports = function registerEnakhrasLamentQuest(api) {
     if (stage < STAGE_BODY_PLACED
       && attrNumber(player, ATTR_BODY_KG) >= 20
       && !has(player, SANDSTONE_20KG) && !bankHas(player, SANDSTONE_20KG)
-      && !has(player, SANDSTONE_BODY)) {
+      && !has(player, SANDSTONE_BODY) && !bankHas(player, SANDSTONE_BODY)) {
       return {
         item: SANDSTONE_20KG,
         variant: "starting-out-talking-to-lazim-while-holding-sandstone-for-the-body",
@@ -1205,22 +1218,23 @@ module.exports = function registerEnakhrasLamentQuest(api) {
     return takeOverDroppedBlock(event) || takeOverBodyHandIn(event);
   }
 
-  /** Replace the body hand-in variant's 5-option flavour random with its Yes/No menu. */
+  /** The body hand-in variant's 5-option random is Lazim's three ways to ask, then its Yes/No menu. */
   function bodyHandInSteps(steps) {
-    return (steps ?? []).map((step) => {
-      if (step.type === "random" && (step.options ?? []).some((option) => option.text === "Yes, I have more stone.")) {
-        return {
-          ...step,
-          type: "choice",
-          options: (step.options ?? []).filter((option) => !/^Dialogue \d+$/i.test(String(option.text ?? "").trim())),
-        };
-      }
-      if (Array.isArray(step.options)) {
-        return { ...step, options: step.options.map((option) => ({ ...option, steps: bodyHandInSteps(option.steps) })) };
-      }
-      if (Array.isArray(step.steps)) return { ...step, steps: bodyHandInSteps(step.steps) };
-      return step;
+    return (steps ?? []).flatMap((step) => {
+      if (step.type !== "random" || !(step.options ?? []).some((option) => option.text === "Yes, I have more stone.")) return [step];
+      const asks = step.options.filter((option) => /^Dialogue \d+$/i.test(String(option.text ?? "").trim()));
+      return [{ ...step, options: asks }, { ...step, type: "choice", options: step.options.filter((option) => !asks.includes(option)) }];
     });
+  }
+
+  /** After each block but the last, Lazim asks for more (2810-2817): "Continues above from "I need..."". */
+  function askForMore(event, variant) {
+    startTranscript(api, event.player, LAZIM_NPC_ID, PAGE, variant,
+      (steps) => stepsFromAsking(bodyHandInSteps(steps)), event.npc);
+  }
+
+  function stepsFromAsking(steps) {
+    return steps.slice(steps.findIndex((step) => step.type === "random"));
   }
 
   /** The steps from this line of the player's on, wherever in a talk it stands. */
@@ -1249,6 +1263,20 @@ module.exports = function registerEnakhrasLamentQuest(api) {
           quest.setStage(request.player, STAGE_TEMPLE_BRIEFED);
         }
       };
+    }
+    if (request.text.startsWith("Well, then, bring me enough smaller blocks")) {
+      request.after = () => setBit(request.player, BIT_BASE_TOLD); // 2765
+    }
+    // 2980 and 3320: he casts as he hands the block over, and it arrives as the talk closes.
+    if (request.text.startsWith("Here you are, adventurer. Now, use a chisel") || request.text.startsWith("All you have to do with it, adventurer")) {
+      request.before = () => {
+        request.npc?.performAnimation(new Animation(MAKE_BLOCK_ANIMATION));
+        request.npc?.performGraphic(Graphic.atHeight(MAKE_BLOCK_GRAPHIC, GraphicHeight.SPELL_CAST));
+        request.player.getPacketSender().sendSoundEffect(MAKE_BLOCK_SOUND, 1, 0);
+      };
+    }
+    if (request.text.startsWith("Zamorak only knows why") || request.text.startsWith("All you have to do with it, adventurer")) {
+      request.after = () => deliverBlock(request.player);
     }
     if (HEAD_APPROVALS.has(request.text)) request.after = () => fitStatueHead(request.player);
     // Quest Helper sends the player for the 20 kg once enakh_lazim_statue_body_blurb says Lazim has asked for it.
@@ -1428,23 +1456,30 @@ module.exports = function registerEnakhrasLamentQuest(api) {
     }[stepId];
   }
 
-  /** Take one offered sandstone block and advance the base/body hand-in. */
+  /** Whether the player holds this block and Lazim still has use for all of it. */
+  function fits(player, itemId, base) {
+    const carried = attrNumber(player, base ? ATTR_BASE_KG : ATTR_BODY_KG);
+    return has(player, itemId) && carried + SANDSTONE_KG_BY_ITEM.get(itemId) <= (base ? 32 : 20);
+  }
+
+  /** Take one offered sandstone block. The whole one comes at the talk's end, with deliverBlock. */
   function handInSandstone(player, itemId, base) {
     if (quest.getStage(player) < STAGE_STARTED) return;
-    if (!itemId || !has(player, itemId)) return;
-    const key = base ? ATTR_BASE_KG : ATTR_BODY_KG;
-    const target = base ? 32 : 20;
-    if (attrNumber(player, key) >= target) return;
+    if (!itemId || !fits(player, itemId, base)) return;
     if (has(player, base ? SANDSTONE_BASE : SANDSTONE_BODY)) return;
     take(player, itemId, 1);
-    const total = attrNumber(player, key) + SANDSTONE_KG_BY_ITEM.get(itemId);
-    setAttrNumber(player, key, total);
-    if (total >= target) {
-      const block = base ? SANDSTONE_32KG : SANDSTONE_20KG;
-      if (give(player, block, 1)) {
-        quest.setStage(player, base ? STAGE_BASE_BLOCK : STAGE_BODY_BLOCK);
-      }
-    }
+    const key = base ? ATTR_BASE_KG : ATTR_BODY_KG;
+    setAttrNumber(player, key, attrNumber(player, key) + SANDSTONE_KG_BY_ITEM.get(itemId));
+  }
+
+  /** The block Lazim owes; one who walks off before it comes gets it at the next talk. */
+  function deliverBlock(player) {
+    const recovery = droppedBlockRecovery(player);
+    if (recovery && !give(player, recovery.item, 1)) return false;
+    const stage = quest.getStage(player);
+    if (stage === STAGE_STARTED && attrNumber(player, ATTR_BASE_KG) >= 32) quest.setStage(player, STAGE_BASE_BLOCK);
+    if (stage === STAGE_BASE_PLACED && attrNumber(player, ATTR_BODY_KG) >= 20) quest.setStage(player, STAGE_BODY_BLOCK);
+    return true;
   }
 
   function takeLimb(player, limbId, bit) {
@@ -1492,6 +1527,12 @@ module.exports = function registerEnakhrasLamentQuest(api) {
       event.handled = true;
       event.end = true;
       if (event.npc) boneguards.freeAkthanakos(player, event.npc);
+      return;
+    }
+    if (stepId === "QK0brG" || stepId === "Uy2MeT") {
+      event.handled = true;
+      event.end = true;
+      askForMore(event, `starting-out-talking-to-lazim-while-holding-sandstone-for-the-${stepId === "QK0brG" ? "base" : "body"}`);
       return;
     }
     if (JOINED_ANSWERS.has(stepId)) {
@@ -1590,6 +1631,24 @@ module.exports = function registerEnakhrasLamentQuest(api) {
   // Item interactions
   // ==========================================================================
 
+  /** 545344de 2912: the pieces, the animation and the sound on the answer's tick. */
+  function splitBlock(player, block, pieces) {
+    if (!has(player, block) || !has(player, CHISEL)) return;
+    const slots = pieces.reduce((total, [, amount]) => total + amount, 0);
+    if (player.getInventory().getFreeSlots() < slots - 1) { // chiselling frees the block's own slot
+      player.sendMessage("You don't have enough inventory space.");
+      return;
+    }
+    take(player, block, 1);
+    for (const [piece, amount] of pieces) player.getInventory().adds(piece, amount);
+    playFeedback(player, { animation: CARVE_HEAD_ANIMATION, sound: CHISEL_STONE_SOUND });
+  }
+
+  /** Either answer closes the question before it counts, and so does Escape, a walk, a teleport or a death. */
+  function splitQuestionClosed({ player }) {
+    if (askedToSplit.delete(player)) player.getPacketSender().sendVarbit(VARBIT_BUSY, 0);
+  }
+
   function handleItemOnItem(event) {
     const { player } = event;
     const a = event.usedItemId;
@@ -1620,14 +1679,11 @@ module.exports = function registerEnakhrasLamentQuest(api) {
     if (split) {
       event.handled = true;
       if (!has(player, withChisel)) return;
-      const outputSlots = split.reduce((total, [, amount]) => total + amount, 0);
-      const additionalSlots = outputSlots - 1; // Chiseling frees the source block's slot.
-      if (player.getInventory().getFreeSlots() < additionalSlots) {
-        player.sendMessage("You don't have enough inventory space.");
-        return;
-      }
-      take(player, withChisel, 1);
-      for (const [piece, amount] of split) player.getInventory().adds(piece, amount);
+      api.sendMultiChatboxPrompt(player, "Do you want to split this block into smaller pieces?",
+        "Yes.", () => splitBlock(player, withChisel, split),
+        "No.", () => {});
+      player.getPacketSender().sendVarbit(VARBIT_BUSY, 1);
+      askedToSplit.add(player);
       return;
     }
     if (withChisel === GRANITE_5KG) {
@@ -2283,6 +2339,7 @@ module.exports = function registerEnakhrasLamentQuest(api) {
   api.onCustomEvent("npc-dialogue:action", handleAction);
   api.onCustomEvent("door:toggle", handleDoorToggle);
   api.onItemOnItem(handleItemOnItem);
+  api.onCustomEvent("interface:closed", splitQuestionClosed);
   api.onItemOnObject(handleItemOnObject);
   api.onItemOnNpc(handleItemOnNpc);
   api.onSpellOnNpc(handleSpellOnNpc);

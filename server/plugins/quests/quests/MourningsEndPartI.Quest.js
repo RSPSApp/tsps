@@ -239,7 +239,8 @@ module.exports = function registerMourningsEndPartIQuest(api) {
   ]);
 
   const HQ_BASEMENT = { x: 2044, y: 4649, z: 0 };
-  const HQ_TRAPDOOR_TILE = { x: 2542, y: 3328, z: 0 };
+  /** Inside the building, where players go down from (rsprox 243/960001 tick 153); 2542,3328 is behind its north wall. */
+const HQ_TRAPDOOR_TILE = { x: 2543, y: 3327, z: 0 };
   const LLETYA_SQUARE = { x: 2352, y: 3170, z: 0 };
   const GNOME_SPAWN = { x: 2036, y: 4630, z: 0 };
 

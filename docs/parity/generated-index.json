@@ -1122,7 +1122,7 @@
       }
     },
     "Quests/Priest in Peril": {
-      "checkedDate": "2026-12-20",
+      "checkedDate": "2026-12-23",
       "wiki": {
         "url": "https://oldschool.runescape.wiki/w/Priest_in_Peril",
         "revid": 15430313,
@@ -1130,13 +1130,13 @@
         "latestChangeDate": "2026-06-30"
       },
       "publicArchive": {
-        "query": "text:Priest in Peril",
-        "totalHits": 0,
-        "qualifyingHits": 0,
-        "newestQualifyingId": null,
-        "newestQualifyingDate": null,
-        "newestQualifyingRevision": null,
-        "newestQualifyingWorldActivity": null
+        "query": "varp:302 OR npc:3487 OR npc:3486 OR npc:9804 OR npc:9805",
+        "totalHits": 12,
+        "qualifyingHits": 5,
+        "newestQualifyingId": "4288",
+        "newestQualifyingDate": "2026-06-30",
+        "newestQualifyingRevision": 239,
+        "newestQualifyingWorldActivity": "-"
       }
     },
     "Quests/Prince Ali Rescue": {

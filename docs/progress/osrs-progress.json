@@ -12666,62 +12666,408 @@
             "schemaVersion": 2,
             "targetMode": "normal",
             "searchHints": [
-              "text:Priest in Peril"
+              "varp:302",
+              "npc:3487",
+              "npc:3486",
+              "npc:9804",
+              "npc:9805"
             ],
-            "verifiedCommit": "a5bd2dd13ae1fcee350189ee6eacea90b0199e17",
+            "verifiedCommit": "6fedb26fccd5099e5d84c0af86d6473910777eb9",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "wikiConflicts": [],
             "captureRequest": {
               "needed": true,
               "targetMode": "normal",
               "steps": [
-                "Record a qualifying normal-world RSProx capture exercising Priest in Peril core flows, refusal/failure states, and logout/recovery edge cases."
+                "Knock before the quest, with every answer at the door, and again after agreeing while the dog is alive; tell King Roald before killing the dog.",
+                "Climb down the trapdoor after starting but before talking to the voice, and attack the guardian before the quest.",
+                "Meet Drezel without a key; talk to him again with neither key, with each key, with murky water and with blessed water.",
+                "Drop or destroy the golden key, then the iron key, and go back for another.",
+                "Take-from each monument, swap the six golden items, and swap the golden key with an iron key banked.",
+                "Unlock the cell without water; use normal and murky water on the coffin.",
+                "Hand in rune essence and noted essence, and use the last essence on Drezel.",
+                "Take \"Is there anything else I can do to help you out?\" after the blessing.",
+                "Read the journal at every step on a current revision."
               ]
             },
             "aspects": [
               {
                 "id": "register-quest-state-and-requirements",
                 "name": "Register quest state and requirements",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
+                "audit": {
+                  "ref": "https://github.com/RSPSApp/tsps/pull/9877",
+                  "date": "2026-12-23"
+                },
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:cd06b7e1b28f4a0b89f455018a1cbbd6",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-06",
+                    "worldActivity": "normal world 341",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Varp 302 through every stage: 1 (t322), 2 (t557), 3 (t604), 4 (t701), 5 (t984), 6 (t1211), 7 (t1249), 8 (t1274), 10 (t1433), 59 with the last essence (t2184), 60 on completion (t2204), 61 with the blessing (t2261)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/cd06b7e1b28f4a0b89f455018a1cbbd6/?from=322&to=2261"
+                  },
+                  {
+                    "id": "rsprox.com:fe1eb0e6708f4afc83d109e92ec258de",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-06",
+                    "worldActivity": "normal world 509",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same changes at the same steps, from t300 to t2205."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/fe1eb0e6708f4afc83d109e92ec258de/?from=300&to=2205"
+                  },
+                  {
+                    "id": "rsprox.com:b63de824bdba4e69aa92d65753388aa8",
+                    "visibility": "public",
+                    "revision": 241,
+                    "captureDate": "2026-10-16",
+                    "worldActivity": "normal world 662",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same steps before live's update of early November, with 60 at the last essence (t1983)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/b63de824bdba4e69aa92d65753388aa8/?from=265&to=2019"
+                  },
+                  {
+                    "id": "rsprox.com:ff298b272aa3422bacb43862f3a02bec",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-08",
+                    "worldActivity": "normal world 406",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same steps on 8 November: 4 (t18037), 5 (t18601), 10 (t19003), 59 with the last essence (t19989), 60 on completion (t20010)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/ff298b272aa3422bacb43862f3a02bec/?from=18037&to=20010"
+                  },
+                  {
+                    "id": "rsprox.com:3fcb0403010546d3b54fd899e04a13cc",
+                    "visibility": "public",
+                    "revision": 241,
+                    "captureDate": "2026-11-02",
+                    "worldActivity": "normal world 406",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Before live's update of early November: 4 (t10665) and 60 at once with the last essence (t13457)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/3fcb0403010546d3b54fd899e04a13cc/?from=10665&to=13457"
+                  }
+                ],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ]
+                  "A refused start, the low-level warning and logging out part-way: no public recording found.",
+                  "Varbit 15614 at 2 for a player who meets Drezel without a key is inferred."
+                ],
+                "notes": "Now as recorded (#9877): each stage comes with its own line, 4 with the King's \"Now you get back there...\" (cd06b7e1 t701, fe1eb0e6 t695), 5 with Drezel's \"Right. So...\" (t984, t1010), 8 with \"...Now, meet me down in the mausoleum...\" (t1274, t1300) and 10 with the request for fifty essence (t1433, t1467). Varp 302 is 59 with the last essence and 60 on completion (cd06b7e1 t2184, t2204; ff298b27 t19989, t20010), as live since early November. Varbits 15613 to 15618 and 16799 are sent too."
               },
               {
                 "id": "implement-dialogue-branches",
                 "name": "Implement dialogue branches",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
+                "audit": {
+                  "ref": "https://github.com/RSPSApp/tsps/pull/9877",
+                  "date": "2026-12-23"
+                },
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:cd06b7e1b28f4a0b89f455018a1cbbd6",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-06",
+                    "worldActivity": "normal world 341",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The King, the voices, Drezel's cell with the golden key in hand, the mausoleum, the hand-ins and the last talk: lines, heads, chat animations and boxes."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/cd06b7e1b28f4a0b89f455018a1cbbd6/?from=301&to=2268"
+                  },
+                  {
+                    "id": "rsprox.com:ff298b272aa3422bacb43862f3a02bec",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-08",
+                    "worldActivity": "normal world 406",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same talks; the last one picked up again after it was broken off (t22380)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/ff298b272aa3422bacb43862f3a02bec/?from=17480&to=22444"
+                  },
+                  {
+                    "id": "rsprox.com:b63de824bdba4e69aa92d65753388aa8",
+                    "visibility": "public",
+                    "revision": 241,
+                    "captureDate": "2026-10-16",
+                    "worldActivity": "normal world 662",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The other answer in the cell, the voices after the dog (t592-t598), how much essence is left (t1429), and the older words."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/b63de824bdba4e69aa92d65753388aa8/?from=243&to=2021"
+                  },
+                  {
+                    "id": "rsprox.com:f1af1a4548214cc99975ccd2dddb7d5f",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-11-26",
+                    "worldActivity": "normal world 367",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "\"I brought you some more essence.\" for a batch that is not the last (t1245); the last talk picked up again (t1894-t1985)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/f1af1a4548214cc99975ccd2dddb7d5f/?from=1245&to=1989"
+                  },
+                  {
+                    "id": "3220",
+                    "visibility": "public",
+                    "revision": 232,
+                    "captureDate": "2025-09-01",
+                    "worldActivity": "normal world 367",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The King after the quest: \"Not really.\" and his answer (t9195-t9198)."
+                    ],
+                    "excerptRef": "https://rsprox.net/download/3220"
+                  },
+                  {
+                    "id": "365",
+                    "visibility": "public",
+                    "revision": 231,
+                    "captureDate": "2025-06-23",
+                    "worldActivity": "-",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Drezel giving back a lost dagger (t4930-t4933), and with a full inventory (t4810-t4812)."
+                    ],
+                    "excerptRef": "https://rsprox.net/download/365"
+                  }
+                ],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ]
+                  "Lines no public recording shows keep the default chat animation on main. A recorded line repeated in a talk none of them shows has its own there too, by inference.",
+                  "The other answers at the door, the knock before the quest, the meeting without a key, repeat talks and noted essence: no public recording found.",
+                  "What \"Is there anything else I can do to help you out?\" leads to: no public recording found; on main it ends the talk.",
+                  "Live holds varbit busy (12393) through talks and boxes; not on main."
+                ],
+                "notes": "Now as recorded (#9877): 137 lines have live's chat animations, by speaker and words; the quest's messages come in live's boxes with their sounds (the knock cd06b7e1 t476, the cell t1211, the prayer t1230, the blessing t2261); a player who meets Drezel with a key says so (cd06b7e1 t935-t984, ff298b27 t18551-t18601); Drezel in the mausoleum knows of the dead guardian (cd06b7e1 t1389-t1397); and only a player who told the King before the kill is told \"I tried to tell you...\". Where live changed its words or chat animations between 2 and 8 November 2026 main has the newer ones."
               },
               {
                 "id": "implement-objectives-and-world-interactions",
                 "name": "Implement objectives and world interactions",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
+                "audit": {
+                  "ref": "https://github.com/RSPSApp/tsps/pull/9877",
+                  "date": "2026-12-23"
+                },
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:b63de824bdba4e69aa92d65753388aa8",
+                    "visibility": "public",
+                    "revision": 241,
+                    "captureDate": "2026-10-16",
+                    "worldActivity": "normal world 662",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The dog in an instance (t522-t577), the locked gate (t566), the monks and the key (t823-t922), all seven monuments (t1137-t1171), the key swap (t1180), the well, the cell, the coffin, the hand-ins and the barrier (t2041-t2044)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/b63de824bdba4e69aa92d65753388aa8/?from=521&to=2044"
+                  },
+                  {
+                    "id": "rsprox.com:e17eda3ce5a24aaea111ee7aba5d8353",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-03",
+                    "worldActivity": "normal world 582",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The dog's instance, the monks, six monuments with the key on the western one (t8448-t8508)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/e17eda3ce5a24aaea111ee7aba5d8353/?from=7847&to=8590"
+                  },
+                  {
+                    "id": "rsprox.com:fa1a85db5eac42f38cefcc2750ca4b91",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-18",
+                    "worldActivity": "normal world 409",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same, with the key on the southern one (t20791-t20800)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/fa1a85db5eac42f38cefcc2750ca4b91/?from=19932&to=21245"
+                  },
+                  {
+                    "id": "rsprox.com:e68afb9808ff4aff87ca11799ccae242",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-18",
+                    "worldActivity": "normal world 409",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Essence used on Drezel."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/e68afb9808ff4aff87ca11799ccae242/?from=1114&to=1117"
+                  },
+                  {
+                    "id": "rsprox.com:3fcb0403010546d3b54fd899e04a13cc",
+                    "visibility": "public",
+                    "revision": 241,
+                    "captureDate": "2026-11-02",
+                    "worldActivity": "normal world 406",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Before the update: the monks on both floors, the golden key's drop (t10948), the iron key on the north-western monument (t11053-t11060)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/3fcb0403010546d3b54fd899e04a13cc/?from=10900&to=11156"
+                  },
+                  {
+                    "id": "rsprox.com:6128eda81d784b418a1c97bb20e92d65",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-18",
+                    "worldActivity": "normal world 516",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The dog's instance (t624) and its death (t764-t766), the monks (t1127-t1240), five monuments with the key on the southern one (t1286-t1390)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/6128eda81d784b418a1c97bb20e92d65/?from=624&to=1532"
+                  },
+                  {
+                    "id": "rsprox.com:ff298b272aa3422bacb43862f3a02bec",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-08",
+                    "worldActivity": "normal world 406",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The dog's instance and death (t17755, t17901-t17903), the hooded monk's drop (t18275), the key on the eastern monument (t18376-t18415), the water (t18423), the cell (t18724), the coffin (t18759)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/ff298b272aa3422bacb43862f3a02bec/?from=17755&to=18959"
+                  },
+                  {
+                    "id": "rsprox.com:cd06b7e1b28f4a0b89f455018a1cbbd6",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-06",
+                    "worldActivity": "normal world 341",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The dog's instance and death (t587, t602-t604), the hooded monk's drop (t862), the key swap on the eastern monument (t1107), the coffin two ticks after the last step (t1247-t1249)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/cd06b7e1b28f4a0b89f455018a1cbbd6/?from=587&to=1249"
+                  },
+                  {
+                    "id": "rsprox.com:fe1eb0e6708f4afc83d109e92ec258de",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-06",
+                    "worldActivity": "normal world 509",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The dog's instance and death (t578, t590-t592), the hooded monk's drop (t889), the key swap on the south-eastern monument (t1130), the coffin (t1279-t1281)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/fe1eb0e6708f4afc83d109e92ec258de/?from=578&to=1281"
+                  }
+                ],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ]
+                  "When live draws the monuments' arrangement is not known; on main it is the first time a monument is used, each place as likely. The Wiki gives Take-from 1 to 6 damage; on main it is always 1.",
+                  "The Wiki has the hooded monk back once the player has lost the key. Where and when is in no public recording; on main he is back at login or at the temple door. A key left on the ground is not counted, so such a player can come to hold two golden keys.",
+                  "A player who has started the quest but not agreed to deal with the dog still climbs down to the shared mausoleum on main: our choice.",
+                  "A lost key, Take-from, the golden souvenirs, and other water on the coffin: no public recording found.",
+                  "The guardian's and the monks' combat stats were not compared."
+                ],
+                "notes": "Now as recorded (#9877): the iron key is on a monument of the player's own, the other six items in live's order round it (seen north-west, west, east, south-east and south in eight recordings); the dog is fought in a private copy of the mausoleum and the quest moves on two ticks after its death without a line (b63de824 t552-t554, cd06b7e1 t602-t604); one hooded monk stands in the temple and is gone for a player who has had his key (varbit 15615, b63de824 t919, cd06b7e1 t862), and all the monks cast Weaken, Confuse and Curse, he also Fire Bolt; essence can be used on Drezel (e68afb98 t1114, b63de824 t1437); and the water is poured two ticks after the last step to the coffin (b63de824 t1284-t1286)."
               },
               {
                 "id": "implement-journal-rewards-and-completion",
                 "name": "Implement journal, rewards and completion",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
+                "audit": {
+                  "ref": "https://github.com/RSPSApp/tsps/pull/9877",
+                  "date": "2026-12-23"
+                },
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:fe1eb0e6708f4afc83d109e92ec258de",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-06",
+                    "worldActivity": "normal world 509",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The completion: the scroll and its four lines, the dagger at zoom 400 and 76,128, jingle 153 (t2174), and the talk going on as it closes (t2176)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/fe1eb0e6708f4afc83d109e92ec258de/?from=2151&to=2230"
+                  },
+                  {
+                    "id": "rsprox.com:f1af1a4548214cc99975ccd2dddb7d5f",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-11-26",
+                    "worldActivity": "normal world 367",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same; the talk broken off and picked up again (t1894)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/f1af1a4548214cc99975ccd2dddb7d5f/?from=1851&to=1989"
+                  },
+                  {
+                    "id": "rsprox.com:b63de824bdba4e69aa92d65753388aa8",
+                    "visibility": "public",
+                    "revision": 241,
+                    "captureDate": "2026-10-16",
+                    "worldActivity": "normal world 662",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The journal at twelve steps."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/b63de824bdba4e69aa92d65753388aa8/?from=275&to=2026"
+                  },
+                  {
+                    "id": "rsprox.com:cd06b7e1b28f4a0b89f455018a1cbbd6",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-06",
+                    "worldActivity": "normal world 341",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The completion and its scroll (t2204), the talk after it (t2206-t2265), the blessing (t2261) and the level-up after the talk (t2277)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/cd06b7e1b28f4a0b89f455018a1cbbd6/?from=2184&to=2277"
+                  },
+                  {
+                    "id": "rsprox.com:e68afb9808ff4aff87ca11799ccae242",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-18",
+                    "worldActivity": "normal world 409",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The last essence (t1565), the completion (t1599) and the talk going on (t1604)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/e68afb9808ff4aff87ca11799ccae242/?from=1565&to=1604"
+                  }
+                ],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ]
+                  "The journal's text rests on one recording on revision 241, before live's update of early November. Before the start and at the steps it does not open (Drezel met without the golden key, the cell unlocked without murky water, the coffin sealed but not reported) no public recording was found; the current step's text there is our own.",
+                  "In that recording opening the journal also completes a quest whose talk was broken off after the last essence (b63de824 t1994); on main the player talks to Drezel.",
+                  "Live also opens the rating prompt (interface 983), silences the song (147), sends scripts 5931 and 4871 and the recent-quests varps (6230 to 6239) and fills the run energy; not sent by this quest on main."
+                ],
+                "notes": "Now as recorded (#9877): the scroll opens as the quest completes, with its four lines, the dagger and jingle 153, and the talk goes on when it closes (fe1eb0e6 t2174-t2176, f1af1a45 t1884-t1891). The journal has live's words, struck-through story and line breaks at the twelve steps b63de824 shows (t275-t2026)."
               }
             ]
           }

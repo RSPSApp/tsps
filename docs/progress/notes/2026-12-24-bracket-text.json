@@ -1,0 +1,8 @@
+{
+  "note": "2026-12-24, branch fix/quests-bracket-text: the Doctor/Nurse lines name the hat worn (rsprox 243/921217), and Swan Song's Herman Caranos names the player's quest points. Not done: the Apothecary's choice of hat (same recording, tick 2973). Verified by server/tests/quest-text-blanks.test.cjs. Existing task statuses unchanged.",
+  "item": "Quests/A Tail of Two Cats",
+  "implementedIn": [
+    "server/plugins/quests/quests/TailOfTwoCats.Quest.js",
+    "server/plugins/quests/quests/SwanSong.Quest.js"
+  ]
+}

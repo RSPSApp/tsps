@@ -17,9 +17,9 @@ placeholders for a recording's.
 once, kept in the cache's own varbit `pvptut_tutor_intro_chat_complete`; after that Talk-to goes straight to his
 options. Asking to be taught, or for more challenges, opens his menu. Asked to prove his skills, he kills Bowman67
 (16578), who appears for that player alone. Every 20 to 34 ticks he calls out one of four lines to passers-by, the
-same one twice running if it falls so. Six recordings on rsprox.com have two calls in a row: 20 ticks apart
-(cb8fc6dc@804-824, eb7c9eeb@5898-5918), 21 (2c26d9b1@2921-2942), 23 (da097f39@198-221), 26 (a480eaa2@537-563) and 34
-(8cb176f8@5500-5534). The longest quiet before a first call is 29.
+same one twice running if it falls so. Fourteen recordings on rsprox.com have two or more calls in a row, 26 waits in
+all: from 20 ticks (cb8fc6dc@804-824) to 34 (8cb176f8@5500-5534), 27 on average. The general chatter (`NpcChatter`) knows
+three of the four lines, so `npc-chatter.json` leaves him to this file.
 
 Information > "How am I doing for rewards?" hands over what finished challenges left, noted, at a total level of 750,
 and says what came. What doesn't fit waits. Reclaim-items always finds him holding nothing, because a challenge
@@ -185,7 +185,7 @@ at 1; Justine and the crate read the same varbit on the server.
 - Combo Eating's hits and ticks in stages 1 to 3 (sized so exactly that food survives), where the opponents
   stand, the full hitpoints and kit and the short pause between stages, the extended challenge's hits, which tick each call falls on,
   and Pete's praise every 5 attacks survived.
-- How often Pete and the partners call out, and what Talk-to does in the middle of a stage.
+- How often Pete and the partners call out in a challenge, and what Talk-to does in the middle of a stage.
 - That an overhead line after a talk's others waits until the chat box is closed, and the 5 ticks Power of Freezes'
   last two partners stay to be heard.
 - Bowman67's place, and the ticks and hits he falls to.

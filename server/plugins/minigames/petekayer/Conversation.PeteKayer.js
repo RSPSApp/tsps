@@ -125,7 +125,7 @@ function callOut() {
   });
 }
 
-/** Recorded: 20, 20, 21, 23, 26 and 34 ticks from one call to the next (docs/pete-kayers-challenges.md). */
+/** Recorded: 26 waits of 20 to 34 ticks from one call to the next, 27 on average (docs/pete-kayers-challenges.md). */
 function untilNextCall() {
   const [least, most] = outside.callEvery;
   return least + Math.floor(Math.random() * (most - least + 1));

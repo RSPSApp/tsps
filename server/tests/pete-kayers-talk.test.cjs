@@ -381,13 +381,24 @@ test("Reclaim-items: he never holds anything, because a challenge gives it all b
   assert.deepEqual(await listen(f), [["npc", "I'm not holding any of your items."]]);
 });
 
-test("he calls out to passers-by in the transcript's words", (t) => {
+test("he calls out to passers-by in the transcript's words, and nothing else speaks for him", (t) => {
+  const f = actor(t);
   const npc = pete(t);
+  f.p.setRegistered(false);
+  assert.ok(core.World.getPlayers().add(f.p), "in the world");
+  f.p.setRegistered(true);
+  core.World.markActiveRegionsDirty();
+  t.after(() => {
+    core.World.getPlayers().remove(f.p);
+    core.World.markActiveRegionsDirty();
+  });
   const said = new Set();
   const at = [];
   let tick = 0;
   npc.forceChat = (text) => at.push(tick) && said.add(text);
-  for (; tick < 4000; tick++) core.TaskManager.process();
+  // Whole server ticks beside a player: the general chatter (NpcChatter) speaks only for NPCs near one.
+  for (; tick < 4000; tick++) core.World.process();
+  assert.equal(core.World.isLocationActive(npc.getLocation()), true, "control: somebody is near him to the end");
   const gaps = at.slice(1).map((called, i) => called - at[i]);
   const [least, most] = outside.callEvery;
   assert.ok(gaps.length > 100, "by himself, now and then");

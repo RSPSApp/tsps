@@ -1680,7 +1680,7 @@
       }
     },
     "Quests/The Eyes of Glouphrie": {
-      "checkedDate": "2026-12-20",
+      "checkedDate": "2026-12-23",
       "wiki": {
         "url": "https://oldschool.runescape.wiki/w/The_Eyes_of_Glouphrie",
         "revid": 15292355,
@@ -1688,13 +1688,13 @@
         "latestChangeDate": "2020-11-25"
       },
       "publicArchive": {
-        "query": "text:The Eyes of Glouphrie",
-        "totalHits": 0,
-        "qualifyingHits": 0,
-        "newestQualifyingId": null,
-        "newestQualifyingDate": null,
-        "newestQualifyingRevision": null,
-        "newestQualifyingWorldActivity": null
+        "query": "text:The Eyes of Glouphrie OR varbit:2497 OR varbit:2502 OR varbit:2504 OR npc:1239 OR npc:4914 OR loc:17282",
+        "totalHits": 29,
+        "qualifyingHits": 11,
+        "newestQualifyingId": "4263",
+        "newestQualifyingDate": "2026-06-30",
+        "newestQualifyingRevision": 239,
+        "newestQualifyingWorldActivity": "-"
       }
     },
     "Quests/Fairytale I - Growing Pains": {

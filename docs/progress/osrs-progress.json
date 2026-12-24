@@ -32505,11 +32505,10 @@
                   }
                 ],
                 "uncovered": [
-                  "On main varbit 1, which live sets at the prison's back exit (eccb0e89 t1330), is not sent.",
                   "A refused or declined start: no public recording found. Main warns a player below 15 Agility or combat level 50 in place of refusing: from the Wiki, with the box as in Rag and Bone Man II (rsprox.com 2f5a2889 t1630, 2b821256 t1794).",
                   "Live sends varp 6230 as 0 and back with every change of varp 317; main does not."
                 ],
-                "notes": "The quest starts, with its message, on \"I'll get Godric back!\" (#9865). Varp 317 is 30 as the prison door unlocks (#9780) and 40 as Godric's cell does (#9811). Varbits 4 (#9822), 3 and 5 (#9865), 2 (#9821) and 0 are sent at the recorded steps.",
+                "notes": "The quest starts, with its message, on \"I'll get Godric back!\" (#9865). Varp 317 is 30 as the prison door unlocks (#9780) and 40 as Godric's cell does (#9811). Varbits 4 (#9822), 3 and 5 (#9865), 2 (#9821), 0, and 1 at the prison's back exit (eccb0e89 t1330) are sent at the recorded steps.",
                 "audit": {
                   "ref": "docs/quests/troll-stronghold/README.md",
                   "date": "2026-12-22"
@@ -32704,12 +32703,12 @@
                   "Dad gives in on main below 20 hitpoints whatever dealt the hit; the recorded health bars give ranges, and only \"on at 20, stopped at 19\" fits them all. A second challenger is refused while he fights: ours.",
                   "That the prison door stays unlocked for the player without the key is inferred: no public recording comes back to it during the quest.",
                   "The guards' death sound (866), at the six ticks where a guard falls (ddea51bf t1080, t1177; eccb0e89 t1183, t1290; 13e499ba t8129, t8185), is not on main.",
-                  "On main the prison's back exit is silent; live says \"You open the door.\" (eccb0e89 t1330).",
+                  "That the prison's back exit says its line every time, also after the quest, is inferred: one use is recorded (eccb0e89 t1330).",
                   "Dad's knock-back (6246aaf5 t22049, t22113; 13e499ba t7474) is not on main.",
                   "The step through a gate or door comes a tick after it opens; live's comes with it.",
                   "A failed pickpocket, a wrong cell key, the Secret Door and the ways back out of the stronghold and the tunnel: no public recording found. Godric is back in his cell after Eadgar's 59 ticks on main: inferred, as no recording shows his return."
                 ],
-                "notes": "Now as recorded: the clicked leaf alone opens with sound 71 (#9822); Dad's fight starts as his answer goes and he gives in on the hit that leaves him under 20 hitpoints (#9865); the pass tunnel leads through (#9715) and the stronghold's entrance lands on live's tile (#9743); the prison door's line, the key used up on that tick and an ordinary step (#9780); one cell key on the floor for a killed guard (#9810); the pickpocketed key a tick after the attempt with animation 881 and sound 2581, and the sound of an empty pocket (#9865); the cell door's line and the prisoner's walk out (#9811).",
+                "notes": "Now as recorded: the clicked leaf alone opens with sound 71 (#9822); Dad's fight starts as his answer goes and he gives in on the hit that leaves him under 20 hitpoints (#9865); the pass tunnel leads through (#9715) and the stronghold's entrance lands on live's tile (#9743); the prison door's line, the key used up on that tick and an ordinary step (#9780); one cell key on the floor for a killed guard (#9810); the pickpocketed key a tick after the attempt with animation 881 and sound 2581, and the sound of an empty pocket (#9865); the cell door's line and the prisoner's walk out (#9811); the prison's back exit says \"You open the door.\" as it lands the player in the pass (eccb0e89 t1330).",
                 "audit": {
                   "ref": "docs/quests/troll-stronghold/README.md",
                   "date": "2026-12-22"

@@ -234,6 +234,25 @@ test("the bin gives one pumpkin at a time until the event is done, then as many 
   }
 });
 
+test("a menu whose player has been moved away, or has died, gives, carves and plants nothing", async t => {
+  const bench = archive.objects.find(row => /table/.test(row.symbol)).symbol, carving = { stage: STAGE.CARVING, harvested: ALL };
+  for (const [what, progress, from, item, symbol, row] of [["the bin", carving, [3044, 3298], null, "hw24_storage_bin", 3],
+    ["the carving table", carving, [3044, 3298], "hw24_pumpkin_orange", bench, 0],
+    ["a patch", { stage: STAGE.PLANTING, harvested: ALL, planted: ALL & ~1, head: 1 }, [3048, 3289], SEEDS, pixel(0), seedOf(0)]]) {
+    for (const [how, leave] of [["moved away", f => f.player.moveTo(new core.Location(3213, 3424, 0))], ["dead", f => f.player.setHitpoints(0)]]) {
+      const f = await join(t, progress, from);
+      if (item) give(f, item);
+      await clickObject(f, symbol);
+      await until(f, () => f.player.getCreationMenu());
+      const has = () => [state(f), f.player.getInventory().getValidItems().map(held => [held.getId(), held.getAmount()])], before = JSON.stringify(has());
+      leave(f);
+      await pick(f, row);
+      tick(3);
+      assert.equal(JSON.stringify(has()), before, `${what}, ${how}`);
+    }
+  }
+});
+
 /** Affixes the first head (live tick 543), or plants the last seed (tick 798). */
 const affixing = { progress: { stage: STAGE.CARVED, harvested: ALL }, from: [3045, 3291], items: [HEAD], told: /^Brilliant! Now it's all about waiting/, reached: STAGE.PLANTING,
   begin: async f => {

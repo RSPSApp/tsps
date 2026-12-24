@@ -128,13 +128,13 @@ function throwPumpkin(api, player, colour) {
   });
 }
 
-/** Opens a "What would you like to …?" menu; `choose(index, amount)` gets the row picked. */
+/** Opens a "What would you like to …?" menu; `choose(index, amount)` gets the row picked, if the player still stands there. */
 function menu(api, player, { title, mode }, rows, choose, maxAmount = 1) {
-  const items = rows.map(row => Progress.itemId(api, row.symbol));
+  const items = rows.map(row => Progress.itemId(api, row.symbol)), at = player.getLocation().clone();
   const creation = new api.core.CreationMenu(title, items, {
     execute(itemId, amount) {
       player.getPacketSender().closeCreationMenu();
-      if (Scene.active() && player.getHitpoints() > 0) choose(items.indexOf(itemId), amount);
+      if (Scene.active() && player.getHitpoints() > 0 && player.getLocation().equals(at)) choose(items.indexOf(itemId), amount);
     },
   }, { labels: rows.map(row => row.label), maxAmount, lastAmount: maxAmount, mode });
   player.getPacketSender().sendCreationMenu(creation);

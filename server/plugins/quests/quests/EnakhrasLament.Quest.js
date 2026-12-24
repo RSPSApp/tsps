@@ -205,6 +205,7 @@ module.exports = function registerEnakhrasLamentQuest(api) {
   const ATTR_HEAD_CHOICE = "quest.enakhras_lament.head-choice";
   const ATTR_HEAD_MADE = "quest.enakhras_lament.head-made";
   const ATTR_WALL_TAKEN = "quest.enakhras_lament.wall-taken";
+  const ATTR_BODY_TOLD = "quest.enakhras_lament.body-told";
   const ATTR_POST_QUEST = "quest.enakhras_lament.post-quest";
   const ATTR_CAMULET_UNLIMITED = "quest.enakhras_lament.camulet-unlimited";
   const ATTR_ENTRANCES = "quest.enakhras_lament.entrances";
@@ -622,7 +623,7 @@ module.exports = function registerEnakhrasLamentQuest(api) {
     // fallen statue's fixed top bits (3) turn 0/1/2/3 into 24-27, which has no
     // transform and makes the flat ground/statue vanish into the black 2x2 pit.
     const values = [
-      [VARBIT_STATUE_BODY_BLURB, stage >= STAGE_BODY_BLOCK ? 1 : 0],
+      [VARBIT_STATUE_BODY_BLURB, stage >= STAGE_BODY_BLOCK || attrNumber(player, ATTR_BODY_TOLD) > 0 ? 1 : 0],
       [VARBIT_STATUE_HEAD_BLURB, stage >= STAGE_STATUE_CHISELLED ? 1 : 0],
       [VARBIT_LAZIM_REALLYAMAGE, stage >= STAGE_TEMPLE_BRIEFED ? 1 : 0],
       [VARBIT_BLOOD_ROOM, hasBit(player, BIT_BLOOD) ? 1 : 0],
@@ -1174,6 +1175,13 @@ module.exports = function registerEnakhrasLamentQuest(api) {
         if (quest.getStage(request.player) === STAGE_IN_TEMPLE) {
           quest.setStage(request.player, STAGE_TEMPLE_BRIEFED);
         }
+      };
+    }
+    // Quest Helper sends the player for the 20 kg once enakh_lazim_statue_body_blurb says Lazim has asked for it.
+    if (quest.getStage(request.player) === STAGE_BASE_PLACED && request.text.includes("Twenty kilograms should be enough")) {
+      request.after = () => {
+        setAttrNumber(request.player, ATTR_BODY_TOLD, 1);
+        sendAuxVarbits(request.player);
       };
     }
     if (quest.getStage(request.player) >= STAGE_COMPLETE && attrNumber(request.player, ATTR_POST_QUEST) === 0 &&
@@ -2197,6 +2205,7 @@ module.exports = function registerEnakhrasLamentQuest(api) {
   api.persistAttribute(ATTR_HEAD_CHOICE);
   api.persistAttribute(ATTR_HEAD_MADE);
   api.persistAttribute(ATTR_WALL_TAKEN);
+  api.persistAttribute(ATTR_BODY_TOLD, 0);
   api.persistAttribute(ATTR_POST_QUEST, 0);
   api.persistAttribute(ATTR_CAMULET_UNLIMITED);
   api.persistAttribute(ATTR_ENTRANCES, 0);

@@ -1712,7 +1712,7 @@ test("'Osman departs.' stays up through the fade; stage 102 and the camp three t
   assert.ok(f.player.getLocation().getX() < 6000, "at the real camp");
 });
 
-// Thirteen darts in rsprox 227/00101 (t9552-t9635) and 243/930051 (t2208-t2453): hits of 5 to 10, held three ticks in all but one.
+// Thirteen darts in two recordings (one is rsprox 227/00101, t9552-t9635): hits of 5 to 10, held three ticks in all but one.
 for (const [roll, damage] of [[0, 5], [0.999, 10]]) {
   test(`a tomb dart hits ${damage} on a roll of ${roll} and holds the player three ticks`, async (t) => {
     const f = await lowerTomb(t, C.STAGE.LOWER_FLOOR);

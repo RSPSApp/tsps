@@ -31,8 +31,8 @@
  *   (11480), the door bcs_tomb_door_normal (t5757).
  *
  * Wiki only: the riddle is random per player (its words from the two recorded riddles' shape). A dart's
- * hits were 5 to 10 and its stun three ticks in twelve of the thirteen (the next step came after five in the other) of rsprox 227/00101 (t9552-t9635) and 243/930051
- * (t2208-t2453). Ours: the escape door leaves the fight for the corridor; the freed High Priest stands where the fight left him.
+ * hits were 5 to 10 and its stun three ticks in twelve of the thirteen (the next step came after five in the other) of two recordings
+ * (one is rsprox 227/00101, t9552-t9635). Ours: the escape door leaves the fight for the corridor; the freed High Priest stands where the fight left him.
  */
 const { createQuestScenes, holdSceneClicks } = require("../QuestScenes");
 const { died } = require("../../world/Landing");

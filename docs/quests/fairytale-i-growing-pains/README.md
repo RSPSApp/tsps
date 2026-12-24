@@ -103,7 +103,9 @@ meeting, set after her "What do you do around here?" talk (1602).
 
 - **Ours:** Martin at stages 30-80 replays the stage-20 conversation (no source); Nuff at stage 20
   (before the Godfather) is her own page.
-- **Ours:** the 25 nature-item names the captures do not show (the six they do are live's); the recipe
+- **Ours:** the 15 nature-item names no source shows; 13 are live's (rows 3-5: e0026b10 tick 2024;
+  11-13: 1001455; 14-16: 6b502198734e43458c1b37e78a9d117d tick 4069; 17: cb8f268e2ce7447ab66be3701d09505d tick
+  9602; 18-20) and 27-29 are from a note in the Wiki's transcript. The recipe
   sentence wraps at 435 pixels of the chat font, a width fitted to the two captured recipes.
 - **Ours:** the Tanglefoot and babies' spawn tiles are where each first shows in the copy, wandering 3.
 - Not covered: the gardener pages the dump leaves empty (Elstan, Frizzy Skernip, Heskel, Dreven,

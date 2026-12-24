@@ -192,15 +192,15 @@ module.exports = function registerFairytaleIGrowingPainsQuest(api) {
 
   /**
    * The Wiki's ordered nature-item list. The varbit is the row's index from 0. The journal and
-   * Malignius name the items as live does where a capture shows them (rows 11-13, 18-20); the
+   * Malignius name the items as live does where a capture shows them (rows 3-5 and 11-20); the
    * other names are Ours.
    */
   const NATURE_ITEMS = [
     { id: ItemIdentifiers.WHITE_BERRIES, name: "white berries" },
-    { id: ItemIdentifiers.MORT_MYRE_PEAR, name: "a mort myre pear" },
-    { id: ItemIdentifiers.MORT_MYRE_STEM, name: "a mort myre stem" },
-    { id: ItemIdentifiers.MORT_MYRE_FUNGUS, name: "a mort myre fungus" },
-    { id: ItemIdentifiers.NATURE_TALISMAN, name: "a nature talisman" },
+    { id: ItemIdentifiers.MORT_MYRE_PEAR, name: "a Mort Myre pear" },
+    { id: ItemIdentifiers.MORT_MYRE_STEM, name: "a Mort Myre stem" }, // e0026b10 ticks 2024, 2072
+    { id: ItemIdentifiers.MORT_MYRE_FUNGUS, name: "a Mort Myre mushroom" }, // e0026b10
+    { id: ItemIdentifiers.NATURE_TALISMAN, name: "a Nature talisman" }, // e0026b10
     { id: ItemIdentifiers.AVANTOE, name: "clean avantoe" },
     { id: ItemIdentifiers.IRIT_LEAF, name: "clean irit leaf" },
     { id: ItemIdentifiers.BLUE_DRAGON_SCALE, name: "a blue dragon scale" },
@@ -209,10 +209,10 @@ module.exports = function registerFairytaleIGrowingPainsQuest(api) {
     { id: ItemIdentifiers.POTATO_CACTUS, name: "a Potato cactus" }, // 1001455 tick 1943
     { id: ItemIdentifiers.CRUSHED_GEM, name: "a crushed gemstone" }, // 1001455 tick 1943
     { id: ItemIdentifiers.SNAPDRAGON, name: "some Snapdragon" }, // 1001455 tick 1943
-    { id: ItemIdentifiers.SUPERCOMPOST, name: "supercompost" },
-    { id: ItemIdentifiers.VOLENCIA_MOSS, name: "clean volencia moss" },
-    { id: ItemIdentifiers.BABYDRAGON_BONES, name: "babydragon bones" },
-    { id: ItemIdentifiers.UNCUT_DIAMOND, name: "an uncut diamond" },
+    { id: ItemIdentifiers.SUPERCOMPOST, name: "a bucket of supercompost" }, // 6b502198 ticks 4069, 4127
+    { id: ItemIdentifiers.VOLENCIA_MOSS, name: "some Volencia moss" }, // 6b502198
+    { id: ItemIdentifiers.BABYDRAGON_BONES, name: "some baby dragon bones" }, // 6b502198
+    { id: ItemIdentifiers.UNCUT_DIAMOND, name: "an uncut diamond" }, // cb8f268e tick 9602
     { id: ItemIdentifiers.RAW_CAVE_EEL, name: "a raw cave eel" }, // ticks 2413, 2480
     { id: ItemIdentifiers.EDIBLE_SEAWEED, name: "some edible seaweed" }, // ticks 2413, 2480
     { id: ItemIdentifiers.OYSTER, name: "an unopened oyster" }, // ticks 2413, 2480
@@ -223,8 +223,8 @@ module.exports = function registerFairytaleIGrowingPainsQuest(api) {
     { id: ItemIdentifiers.RAW_SLIMY_EEL, name: "a raw slimy eel" },
     { id: ItemIdentifiers.GRAPES, name: "grapes" },
     { id: ItemIdentifiers.UNCUT_RUBY, name: "an uncut ruby" },
-    { id: ItemIdentifiers.JOGRE_BONES, name: "jogre bones" },
-    { id: ItemIdentifiers.KING_WORM, name: "a king worm" },
+    { id: ItemIdentifiers.JOGRE_BONES, name: "some Jogre bones" },
+    { id: ItemIdentifiers.KING_WORM, name: "a kingworm" },
     { id: ItemIdentifiers.SNAPE_GRASS, name: "snape grass" },
     { id: ItemIdentifiers.LIME, name: "a lime" },
   ];

@@ -288,7 +288,7 @@ ticks in each without the part for it.
 Boat combat: sea creatures, the boat's cannons (manned by the player or a crewmate), ranged and
 magic from the deck, the boat's HP and repairs, harvesting corpses, and bounty tasks
 ([port-tasks.md](port-tasks.md)). Code: `SeaCombat.Sailing.js` and `seacombat/` (`Cannon`,
-`Creatures`, `BoatHp`, `Loot`, `Repairs`, `DeckCombat`), `crew/Cannon.Crew.js`,
+`Effects`, `Creatures`, `BoatHp`, `Loot`, `Repairs`, `DeckCombat`), `crew/Cannon.Crew.js`,
 `crew/Repair.Crew.js`, `porttasks/Bounty.PortTasks.js`; static ships' cannon fire stays in
 `ShipCombat.Sailing.js`. Data: `data/sea-combat.json`. Tests: `server/tests/sea-combat.test.cjs`.
 
@@ -308,12 +308,26 @@ Bounty tasks, Repair kits).
   back; walking off (to the helm, say) says nothing. Levels: the facility's Sailing level and the
   table's Ranged one (our refusal wording).
 - **Ammunition.** A cannonball used on a cannon sets the preferred one (varbit 19101, the
-  cannonball's type 1-8 as in table 165): "Your preferred ammunition has been set to
+  cannonball's type 1-22 as in table 165): "Your preferred ammunition has been set to
   <red>adamant cannonballs</col>."; Check-ammunition shows it ("Your preferred ammunition is set to
   ...", or "You have no preferred ammunition type set. Set it by using a cannonball on any
   cannon."), Reset-ammunition clears it ("Your preferred ammunition type has been reset."). A
-  cannon fires the preferred one if there's any, otherwise the best it can (`ammunition_max_tier`),
+  cannon fires the preferred one if there's any, otherwise the highest tier it can (`ammunition_max_tier`; Wiki),
   the player's from the inventory first and then the cargo hold, a crewmate's from the hold only.
+- **Chainshot and incendiary cannonballs** (Wiki: Cannonball; `Effects.SeaCombat.js`) deal the damage of the plain one of
+  their metal and are fired by the same cannons, by the player or a crewmate, from the pack or the hold. Chainshot halves
+  the target's speed for 8 ticks. Incendiary burns it: a fifth of the damage rolled, rounded down, before flat armour
+  (so a hit of 0 can still burn, and a roll under 5 never does), six times over 30 ticks, whatever burns it is immune to.
+  Another one doesn't stack: the six hits start again, at the higher damage of the two
+  (`plugins/combat/Burns.plugin.js`, severity "incendiary"). Their projectiles (3768-3774, 3775-3781) and
+  impacts (3764, 3765) are the cache's by name and have their sounds built in. The dragon ones can't be obtained; the Wiki
+  presumes the same of them. The burn's damage counts towards the captain's share of the kill (event `combat:burn-hit`).
+  **No recording found that fires either** (rsprox.net and rsprox.com, by projectile and impact), so these are ours: a
+  plain ball goes before an incendiary and that before a chainshot of its tier when none is preferred; a miss neither
+  slows nor burns; a slowed creature moves on every other tick, and another chainshot starts the 8 ticks again; the
+  burn's hits come every 5 ticks from the landing, and another shot doesn't move them; of two captains the burn is the
+  one's whose damage it uses, or the one's who keeps it going when that one has left the game; the burn gives no
+  experience, as other burns; a hostile ship only takes the damage (the design blog's fires on its deck aren't built).
 - **Firing.** Attack on a creature while manning fires every 7 ticks (`attack_rate`) until it dies
   or leaves the cannon's reach, 15 tiles in the 180 degrees in front of it (Wiki): "I can't reach
   that!". A shot: the gunner's 13326, the cannon's 13323 and its flash on the cannon's own deck tile, by
@@ -426,9 +440,8 @@ Bounty tasks, Repair kits).
   Also inferred, from the line's wording: trawling nets and salvaging hooks refuse in the same way, for captain and guest,
   and so do spells. A cannon does not, since attacking is what it is for. Ours: an auto-retaliation from a facility is
   dropped without a line, as nobody asked for it. A fight already under way ends with the click on the facility.
-- **Not done**: chainshot and incendiary cannonballs, the ballistic attractor, the perildance
-  bitter's +1, the cannons' auto-retaliate setting, the side panel's NPC target layer (937:26),
-  Telekinetic Grab on corpses, the herb sack when looting, crewmates "fire at will"
+- **Not done**: the veiled kraken's 15 flat armour, the ballistic attractor, the cannons' auto-retaliate setting, the side panel's NPC
+  target layer (937:26), Telekinetic Grab on corpses, the herb sack when looting, crewmates "fire at will"
   needing their target cleared, and multi-combat limits at sea.
 - Shipwright Seb repairs the boat visiting the shipyard for 50 coins per missing hitpoint,
   with canonical confirmation, a remembered warning choice and PIN-guarded bank fallback.

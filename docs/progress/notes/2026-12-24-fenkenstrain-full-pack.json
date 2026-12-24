@@ -1,0 +1,7 @@
+{
+  "item": "Quests/Creature of Fenkenstrain",
+  "note": "2026-12-24, branch fix/creature-of-fenkenstrain-rsprox-parity: winding the clock sets varbit 195 and gives the letter as its box opens; with a full pack the letter and the cupboard's brush fall to the ground with the same boxes, and the pile of canes answers in a message box. Before, the varbit was never sent, and a full pack got a chat line and nothing else. From rsprox.net recording 369 (ticks 2577, 2716, 2721, 3623-3643), revision 231, a normal world. Verified by server/tests/creature-of-fenkenstrain-full-pack.test.cjs. Task statuses are unchanged.",
+  "implementedIn": [
+    "server/tests/creature-of-fenkenstrain-full-pack.test.cjs"
+  ]
+}

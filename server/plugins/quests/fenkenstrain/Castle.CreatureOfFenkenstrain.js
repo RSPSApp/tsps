@@ -295,8 +295,7 @@ module.exports = function registerCastle(api, { state, common, quest }) {
     };
     if (lower === "marble amulet") return give(ITEM.MARBLE_AMULET);
     if (lower === "obsidian amulet") return give(ITEM.OBSIDIAN_AMULET);
-    if (lower === "a letter") return give(ITEM.LETTER);
-    if (lower.startsWith("a shed key")) {
+    if (lower === "a letter" || lower.startsWith("a shed key")) {
       event.handled = true; // given with its box
       return;
     }
@@ -346,7 +345,11 @@ module.exports = function registerCastle(api, { state, common, quest }) {
     if (text.startsWith("You find an obsidian amulet")) return itemBox(ITEM.OBSIDIAN_AMULET);
     if (text.startsWith("The secret compartment is empty")) return statement();
     if (text.startsWith("This book") || text.startsWith("The book is appallingly dull")) return itemBox(ITEM.JOURNAL);
-    if (text.startsWith("As you wind the old clock")) return itemBox(ITEM.LETTER);
+    if (text.startsWith("As you wind the old clock")) {
+      // The letter comes as its box opens, on the ground for a full pack (rsprox.net 369 tick 3623).
+      giveReward(player, ITEM.LETTER, 1);
+      return itemBox(ITEM.LETTER);
+    }
     if (text.startsWith("The signpost has a note pinned onto it")) {
       startAtSignpost(player);
       event.text = SIGNPOST_NOTE;
@@ -465,6 +468,7 @@ module.exports = function registerCastle(api, { state, common, quest }) {
   function windClock(event) {
     const { player, objectId } = event;
     if (objectId !== LOC.CLOCK) return false;
+    if (!state.get(player, FIELD.WOUND_CLOCK)) state.set(player, FIELD.WOUND_CLOCK, 1);
     floorOneTalk(player, "clock");
     return true;
   }

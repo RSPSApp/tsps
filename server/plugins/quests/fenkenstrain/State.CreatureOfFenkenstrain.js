@@ -40,6 +40,7 @@ module.exports = function createState(api, getQuest) {
     THREADS: [191, 5, 7], // fenk_threads_given
     COFFIN: [192, 8, 8], // fenk_coffin: the star amulet sits in the memorial
     SPOKEN_TO_GARDENER: [193, 9, 9], // fenk_spoken_to_gardener: the amulet's box has been shown
+    WOUND_CLOCK: [195, 11, 11], // fenk_wound_clock: the letter has fallen out of the clock
     DIG_RESULT: [197, 17, 19], // fenk_digresult: the part grave last dug, 1 head .. 4 legs
     UNLOCKED_TOWER: [198, 20, 20], // fenk_unlocked_tower
     UNLOCKED_CAVERN: [199, 21, 21], // fenk_unlocked_cavern

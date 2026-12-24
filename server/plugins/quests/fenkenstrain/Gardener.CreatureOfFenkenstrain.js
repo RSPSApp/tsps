@@ -7,6 +7,7 @@ module.exports = function registerGardener(api, { state, common, quest }) {
   const { STAGE, FIELD } = state;
   const { NPC, ITEM, LOC, SEQ, SOUND, held, heldAny, baseId, box, later, holdFor, at } = common;
   const { Skill, Animation, GameObject, Location, ObjectManager, Task, TaskManager } = api.core;
+  const { giveReward } = require("../QuestRuntime");
 
   /** His grave in the Haunted Woods, where the head is (the dig tile is beside it, 3608,3490). */
   const GRAVE = [3608, 3491];
@@ -216,8 +217,7 @@ module.exports = function registerGardener(api, { state, common, quest }) {
       player.sendMessage("You search the cupboard but find nothing.");
       return true;
     }
-    if (!common.room(player)) return true;
-    player.getInventory().adds(ITEM.BRUSHES[0], 1);
+    giveReward(player, ITEM.BRUSHES[0], 1); // on the ground for a full pack, one at every search (rsprox.net 369 ticks 2716, 2721)
     box(player, "You find a garden brush in the cupboard.", ITEM.BRUSHES[0]);
     return true;
   }
@@ -226,8 +226,7 @@ module.exports = function registerGardener(api, { state, common, quest }) {
     const { player, objectId } = event;
     if (objectId !== LOC.CANE_PILE) return false;
     if (player.getInventory().getFreeSlots() < 1) {
-      // Ours: the usual full-inventory line; no capture takes a cane with a full pack.
-      player.sendMessage("You don't have enough inventory space.");
+      box(player, "You don't have enough room in your inventory to take another cane."); // rsprox.net 369 tick 2577
       return true;
     }
     player.getInventory().adds(ITEM.CANE, 1);

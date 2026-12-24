@@ -115,7 +115,7 @@ module.exports = function createCommon(api, state) {
 
   const BUSY_VARBIT = 12393;
 
-  /** Room for one more item, or the usual refusal (ours: no capture hands anything to a full pack). */
+  /** Room for one more item, or the usual refusal (ours: for what no recording hands to a full pack). */
   function room(player) {
     if (player.getInventory().getFreeSlots() > 0) return true;
     player.sendMessage("You don't have enough inventory space.");

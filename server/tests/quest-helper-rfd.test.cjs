@@ -69,6 +69,10 @@ test('the Lumbridge Guide and Skrach parts begin with Aris, who has to be asked 
   ['SKRACH_UGLOGWEE','skrach-aris','skrach-rantz',[{'skrach-progress':10},{'skrach-stage':10}]],
  ]){
   const first=step({location:[1861,5341,0]},part);assert.equal(first.id,before);
+  if(part==='SKRACH_UGLOGWEE')assert.deepEqual(first.dialogueChoices.map(choice=>choice.text),[
+   "Yes, I'm sure I can get some Jubbly Chompy.",
+   "Oh Ok then, I guess I'll talk to Rantz.",
+  ]);
   assert.ok(first.targets.some(target=>target.kind==='object'&&target.x>=1855&&target.x<=1870),part);
   for(const attrs of started)assert.equal(step({attrs},part).id,after,JSON.stringify(attrs));
  }

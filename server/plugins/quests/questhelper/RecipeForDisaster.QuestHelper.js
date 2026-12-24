@@ -333,7 +333,7 @@ function createRfdRenderer({core, getQuests}) {
         const state=number('skrach-state');
         const rantz=()=>npc([N.RANTZ,N.RANTZ_2,N.RANTZ_3,N.RANTZ_4,N.RANTZ_5,1470,6259]);
         // Rantz speaks of it only once Aris has been asked.
-        if(!state&&!number('skrach-stage')&&number('skrach-progress')<10)return step('skrach-aris','Inspect the frozen Skrach Uglogwee in the dining room at Lumbridge Castle, and agree with Aris to help him.',[guest(rescue[3],rescue[5],rescue[6])],['Oh Ok then, I guess I\'ll talk to Rantz.']);
+        if(!state&&!number('skrach-stage')&&number('skrach-progress')<10)return step('skrach-aris','Inspect the frozen Skrach Uglogwee in the dining room at Lumbridge Castle, and agree with Aris to help him.',[guest(rescue[3],rescue[5],rescue[6])],["Yes, I'm sure I can get some Jubbly Chompy.",'Oh Ok then, I guess I\'ll talk to Rantz.']);
         if(!(state&1))return step('skrach-rantz','Talk to Rantz in the Feldip Hills about helping Skrach and continue until he explains the boat and jubbly hunt.',[rantz()]);
         if(has(I.SKEWERED_CHOMPY))return step('skrach-cook-chompy','Cook the skewered chompy on a fire on the Karamja beach to signal the ogre boat. Keep the cooked chompy for the return trip.',[item(I.SKEWERED_CHOMPY),object([O.FIRE,O.FIRE_2,O.FIRE_3])]);
         if(!(state&2))return step('skrach-tree','Use an axe on the tree Rantz kicked over at 2653,2963 to trim its roots.',[object(12549,2653,2963)]);

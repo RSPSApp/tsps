@@ -786,3 +786,23 @@ test("a player who dies or is moved off the stage: no vote, the lyre stays encha
     assert.equal(held(f, I.ENCHANTED_LYRE), 1, leave);
   }
 });
+
+test("vegetables in the soup before the plan: Lalli still gives the first talk, then the plan (b1a6e22d t730-t1319)", async (t) => {
+  const f = actor(t, { at: CAULDRON.stand, items: [I.ONION, I.CABBAGE, I.POTATO] });
+  for (const id of [I.ONION, I.CABBAGE, I.POTATO]) {
+    await useOnObject(f, id, CAULDRON);
+    await untilLine(f, "Not just yet...");
+    await continueLine(f);
+  }
+  assert.equal(variantFor(f, 803), `${P}-talking-to-lalli`);
+  PM.emitCustomEvent("npc-dialogue:start", { player: f.player, npcId: 803, variant: variantFor(f, 803) });
+  tick(f);
+  await untilLine(f, "Bah! Puny humans always try steal Lallis' golden apples!");
+  const rock = actor(t, { at: CAULDRON.stand, items: [I.PET_ROCK, I.ONION] });
+  await useOnObject(rock, I.ONION, CAULDRON);
+  assert.equal(variantFor(rock, 803), `${P}-talking-to-lalli-again-with-the-pet-rock`, "the plan is still to come");
+  await untilLine(rock, "Not just yet...");
+  await continueLine(rock);
+  await useOnObject(rock, I.PET_ROCK, CAULDRON);
+  assert.equal(variantFor(rock, 803), `${P}-talking-to-lalli-again-with-the-pet-rock-talking-to-lalli-again`);
+});

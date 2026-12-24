@@ -148,9 +148,11 @@ module.exports = function attachFremennikTrialsBard(api, ctx) {
   const started = (player) => ctx.trialState(player, T.BARD) >= 1;
   const active = (player) => ctx.trialState(player, T.BARD) === 1;
   const soupDone = (player) => [...SOUP_ITEMS.values()].every(({ bit }) => ctx.flag(player, bit));
-  const soupStarted = (player) => [...SOUP_ITEMS.values()].some(({ bit }) => ctx.flag(player, bit));
-  /** Old saves have no plan bit: any soup ingredient means the plan was heard. */
-  const planHeard = (player) => bard(player, BIT_PLAN) || soupStarted(player);
+  /**
+   * The rock in the soup counts as the plan. Vegetables alone do not: with three of them in, Lalli still
+   * opens on the first talk (rsprox.com b1a6e22da5004b6d9b3c2a097f753da9 t730-t1066, t1280).
+   */
+  const planHeard = (player) => bard(player, BIT_PLAN) || ctx.flag(player, FLAG.SOUP_ROCK);
   const rockGiven = (player) => bard(player, BIT_ROCK_GIVEN) || ctx.flag(player, FLAG.SOUP_ROCK);
   const onStage = (player) => ctx.inBox(player, ...STAGE);
   const at = ([x, y, z]) => new Location(x, y, z);
@@ -508,7 +510,6 @@ module.exports = function attachFremennikTrialsBard(api, ctx) {
     }
     ctx.take(player, event.itemId, 1);
     ctx.setFlag(player, entry.bit);
-    setBard(player, BIT_PLAN);
     player.sendMessage(entry.message);
     const lalli = [...NPC.LALLI][0];
     if (soupDone(player)) {

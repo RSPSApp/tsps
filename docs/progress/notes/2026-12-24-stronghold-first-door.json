@@ -1,0 +1,10 @@
+{
+  "item": "World, NPCs & transport/Doors, ladders & stairs",
+  "note": "2026-12-24, branch feat/stronghold-gate-of-war: the Stronghold of Security's first Gate of War greets everyone who goes in through it and pulls them through, the pull ending a tick sooner than at the other doors; the first time ever the player has a line of their own after it (16 rsprox.com recordings, 18 ways in). The doors know the two questions they lacked, 35 lines of the questions, options and responses are corrected, and a speech of more than four lines takes a second box, as recorded. Not built: the doors' two tips and a wrong answer's next question. Existing task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/areas/strongholdofsecurity/Doors.StrongholdOfSecurity.js",
+    "server/plugins/areas/data/stronghold-of-security.json",
+    "server/tests/stronghold-first-door.test.cjs",
+    "docs/stronghold-of-security.md"
+  ]
+}

@@ -6,9 +6,10 @@
 // restock, a re-gear after a death) is the plan's.
 //
 // The order of a turn:
-//   dead → eat → its autocast back on → retreat (no food) → back off safe ground → find or keep its opponent →
-//   prayer restore, start-of-fight potions, prayers → special → freeze → Vengeance → attack → a step between hits,
-//   or, with nobody to fight, wander.
+//   dead → eat → Auto Retaliate on → its autocast back on, or another weapon without runes → retreat (no food) →
+//   back off safe ground → find or keep its opponent → prayer restore, start-of-fight potions (between hits), prayers →
+//   special → freeze → a ranged weapon when frozen out of reach → Vengeance → attack → a step between hits, or, with nobody to fight, wander.
+// Food, a drink and a change of weapon drop the attack on the server, so Attack is clicked again on the same turn.
 
 const Gear = require("./Gear.BotScripts");
 const Prayers = require("./Prayers.BotScripts");
@@ -22,7 +23,10 @@ const Chatter = require("./Chatter.BotScripts");
 const FIGHT_MS = [18000, 50000];
 const COOLDOWN_MS = [35000, 110000];
 const DEFAULT_RETREAT_CHANCE = 25;
-const UNREACHABLE_MS = 6000;
+const UNREACHABLE_MS = 3000;
+const FROZEN_DRAWS = 3;
+const RETALIATE_RETRY_MS = 3000;
+const STALLED_TICKS = 4;
 const between = ([min, max]) => min + Math.floor(Math.random() * (max - min + 1));
 
 /** The player on its screen with this name, or null. */
@@ -50,11 +54,11 @@ function engaged(sdk, me, foe) {
   return [sdk.client.read.target(me), sdk.client.read.attacker(me)].includes(foe) || [sdk.client.read.target(foe), sdk.client.read.attacker(foe)].includes(me);
 }
 
-/** Drinks the next start-of-fight potion it carries (one a turn, each name once a fight); true when it drank. */
+/** Drinks the next start-of-fight potion it carries, between hits (one a turn, each name once a fight); true when it drank. */
 function startPotion(sdk, state, combat) {
   if (state.startPotionsDone) return false;
   const me = sdk.client.read.self();
-  if (sdk.client.queries.onCooldown(me, "potion")) return true;
+  if (sdk.client.queries.onCooldown(me, "potion") || sdk.client.queries.attackReadyIn(me, 1)) return false;
   state.startPotions ??= [];
   const slot = sdk.client.read.inventory(me).findIndex((entry) => {
     const name = sdk.data.server.potionName(entry?.id);
@@ -83,9 +87,61 @@ function mendAmmo(sdk) {
   return true;
 }
 
-function attack(sdk, foe) {
+/**
+ * Facing its opponent, standing still, with its attack ready and nothing coming of it for a few ticks: the server let the attack
+ * go and the client cannot tell.
+ */
+function stalled(sdk, state) {
   const me = sdk.client.read.self();
-  if (sdk.client.read.target(me) === foe || !sdk.client.queries.canAttack(me, foe)) return false;
+  if (!sdk.client.queries.attackReadyIn(me, 0) || sdk.client.read.moving(me) || sdk.client.read.frozen(me)) {
+    state.readySince = null;
+    return false;
+  }
+  const tick = sdk.client.read.tick();
+  state.readySince ??= tick;
+  if (tick - state.readySince < STALLED_TICKS) return false;
+  state.readySince = null;
+  return true;
+}
+
+/**
+ * Frozen with a melee weapon and its opponent out of reach, it draws a ranged weapon it carries and shoots, and takes its own back
+ * once it can move. True when it clicked.
+ */
+function reachWhileFrozen(sdk, state, foe, combat) {
+  const me = sdk.client.read.self();
+  const drawn = state.drawnFrozen;
+  if (!sdk.client.read.frozen(me)) {
+    if (!drawn) return false;
+    if (drawn.tries <= 0 || Gear.weaponId(sdk) !== drawn.id || Gear.slotOf(sdk, drawn.main) < 0) {
+      state.drawnFrozen = null;
+      return false;
+    }
+    drawn.tries--;
+    state.mainWeapon = drawn.main;
+    state.mainAmmo = drawn.ammo;
+    if (!Gear.equip(sdk, drawn.main)) return false;
+    Gear.equipStyleGear(sdk, "melee");
+    return true;
+  }
+  const reach = sdk.client.queries.attackReach(me);
+  if (reach.style !== "melee" || Movement.distance(sdk.client.read.location(me), sdk.client.read.location(foe)) <= reach.distance) return false;
+  if (drawn && drawn.tries <= 0) return false;
+  const next = Gear.otherWeapon(sdk, combat, ["ranged"]);
+  if (!next || !Gear.equip(sdk, next.id)) return false;
+  Gear.equipStyleGear(sdk, next.style);
+  state.drawnFrozen = { id: next.id, main: drawn?.main ?? state.mainWeapon, ammo: drawn ? drawn.ammo : state.mainAmmo ?? null, tries: (drawn?.tries ?? FROZEN_DRAWS) - 1 };
+  state.mainWeapon = next.id;
+  state.mainAmmo = null;
+  return true;
+}
+
+/** Clicks Attack when it is not on its opponent, when something it did this turn dropped the attack (`again`), or when it stalled. */
+function attack(sdk, state, foe, again = false) {
+  const me = sdk.client.read.self();
+  const on = sdk.client.read.target(me) === foe;
+  if (!sdk.client.queries.canAttack(me, foe)) return false;
+  if (on && !stalled(sdk, state) && !again) return false;
   if (mendAmmo(sdk)) return true;
   sdk.client.write.interactPlayer(sdk.client.read.index(foe), "attack");
   return true;
@@ -109,6 +165,16 @@ function fightMonster(sdk, state, monster) {
     return false;
   }
   return true;
+}
+
+/**
+ * Auto Retaliate on, so it answers a new attacker on the tick it is hit, as the game does for any player: a bot logs in with it
+ * off, and a retreat (which switches it off) may end in a death.
+ */
+function keepRetaliating(sdk, state, nowMs) {
+  if (state.retreat || sdk.client.read.autoRetaliate(sdk.client.read.self()) || nowMs < (state.retaliateAt ?? 0)) return;
+  state.retaliateAt = nowMs + RETALIATE_RETRY_MS;
+  sdk.client.write.setAutoRetaliate(true);
 }
 
 function beginFight(sdk, state, foe, nowMs) {
@@ -157,6 +223,11 @@ function turn(sdk, state, options) {
     state.foeName = null;
     state.retreat = null;
     state.restingSafe = false;
+    // Back up, it wears its kit again: what it had drawn in this fight is not its main weapon any more.
+    state.mainWeapon = null;
+    state.mainAmmo = null;
+    state.drawnFrozen = null;
+    state.leftStaff = false;
     return "dead";
   }
   state.home ??= sdk.client.read.location(me);
@@ -164,13 +235,21 @@ function turn(sdk, state, options) {
   Gear.rememberMainWeapon(sdk, state, combat);
 
   let foe = currentFoe(sdk, state);
-  Eat.eat(sdk, state, profile, { f2p, nowMs });
-  if (Magic.keepAutocast(sdk, state)) return "fighting";
+  const frozen = sdk.client.read.frozen(me);
+  const thawed = state.wasFrozen === true && !frozen;
+  state.wasFrozen = frozen;
+  let again = Eat.eat(sdk, state, profile, { f2p, nowMs });
+  keepRetaliating(sdk, state, nowMs);
+  // An attack that could not reach while it was frozen is gone on the server: clicked again the moment it can move.
+  again = Magic.keepAutocast(sdk, state, combat) || again || thawed;
 
   // No food: it runs (or, out of danger, waits for the plan to restock it). Once it has got home (or out of the Wilderness) with
   // nobody on it, it stays put, auto-retaliate on, until food is back or someone attacks: it does not start a retreat every turn.
   const noFood = options.retreat !== false && Movement.shouldRetreat(sdk);
-  if (!noFood) state.restingSafe = false;
+  if (!noFood) {
+    state.restingSafe = false;
+    state.retreat = null;
+  }
   if (noFood && !state.retreat) {
     const danger = !!sdk.client.read.attacker(me) || (sdk.client.queries.inWilderness(me) && !!foe);
     if (!danger && (state.restingSafe || !sdk.client.queries.inWilderness(me))) return "resting";
@@ -207,11 +286,13 @@ function turn(sdk, state, options) {
     foe = null;
   }
   // An opponent it may not attack for a while (on safe ground, fighting someone else) is let go; the walk click drops the target.
-  if (foe && options.bounds && sdk.client.read.attacker(me) !== foe && !sdk.client.queries.canAttack(me, foe)) {
+  // One the game says is fighting someone else is let go at once, also when it is the one that hit it.
+  const taken = !!foe && !!options.bounds && sdk.client.read.isPlayer(foe) && Seek.taken(sdk, foe);
+  if (taken || (foe && options.bounds && sdk.client.read.attacker(me) !== foe && !sdk.client.queries.canAttack(me, foe))) {
     state.unreachableSince ??= nowMs;
-    if (nowMs - state.unreachableSince >= UNREACHABLE_MS) {
+    if (taken || nowMs - state.unreachableSince >= UNREACHABLE_MS) {
+      if (state.foeName) state.nextWanderAt = 0;
       endFight(sdk, state, nowMs, false);
-      state.nextWanderAt = 0;
       foe = null;
     }
   } else state.unreachableSince = null;
@@ -233,7 +314,7 @@ function turn(sdk, state, options) {
       const found = Seek.pick(sdk, state, { profile, roster: options.roster ?? [], fightsPerHour: options.fightsPerHour ?? null, nowMs });
       if (found) {
         beginFight(sdk, state, found, nowMs);
-        if (!Magic.maybeFreeze(sdk, state, found, profile, { f2p, nowMs })) attack(sdk, found);
+        if (!Magic.maybeFreeze(sdk, state, found, profile, { f2p, nowMs })) attack(sdk, state, found, again);
         return "fighting";
       }
       state.nextSeekAt = nowMs + between([600, 1800]);
@@ -244,12 +325,13 @@ function turn(sdk, state, options) {
 
   if (talk) Chatter.tick(sdk, state, foe, { nowMs });
   if (sdk.client.read.runEnergy(me) > 0 && !sdk.client.read.runToggled(me)) Movement.setRun(sdk, true);
-  if (Prayers.restore(sdk, profile) || startPotion(sdk, state, combat)) return "fighting";
+  again = Prayers.restore(sdk, profile) || startPotion(sdk, state, combat) || again;
   Prayers.review(sdk, state, foe, profile, { nowMs, smiteOnly: options.smiteOnly === true, smarter: options.smarterPrayer === true });
   if (Special.maybeSpec(sdk, state, foe, profile, combat, nowMs)) return "fighting";
   if (Magic.maybeFreeze(sdk, state, foe, profile, { f2p, nowMs })) return "fighting";
+  again = reachWhileFrozen(sdk, state, foe, combat) || again;
   Magic.maybeVengeance(sdk, state, foe, profile, { f2p, nowMs });
-  if ((sdk.client.read.isPlayer(foe) ? attack(sdk, foe) : fightMonster(sdk, state, foe))) return "fighting";
+  if ((sdk.client.read.isPlayer(foe) ? attack(sdk, state, foe, again) : fightMonster(sdk, state, foe))) return "fighting";
   Movement.stepBetweenHits(sdk, state, foe, profile);
   return "fighting";
 }

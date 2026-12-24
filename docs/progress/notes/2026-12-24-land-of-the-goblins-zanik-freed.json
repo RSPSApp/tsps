@@ -1,0 +1,7 @@
+{
+  "item": "Quests/Land of the Goblins",
+  "note": "2026-12-24, the quest goes on to its next stage when Zanik is gone from the prison cell (varbit 13599 to 28), not when High Priest Bighead is next spoken to, as in rsprox 1694 ticks 1059 and 1074; the first talk with the priest after that is still the one about her. A save left between the two is put right at login. Verified by server/tests/remaining-goblin-glouphrie-parity.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/LandOfTheGoblins.Quest.js"
+  ]
+}

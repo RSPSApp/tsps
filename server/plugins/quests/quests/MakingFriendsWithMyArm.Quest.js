@@ -321,6 +321,12 @@ module.exports = function registerMakingFriendsWithMyArmQuest(api) {
   const STAGE_NOTES = 190;
   const STAGE_NOTES_READ = 195;
   const STAGE_COMPLETE = 200;
+  // What the client is sent where OSRS's value is not the stage's own. 5 is still the talk with Burntmeat, 10 My Arm on the roof,
+  // 20 Larry, 25 Larry again, 30 his boat: the cache stands My Arm on the roof (8412) for 5-24 and by the boat (8413) for 25-34.
+  // Snowflake stands by her mother from 80, not 76.
+  const SENT_STAGES = Object.freeze({
+    [STAGE_STARTED]: 10, [STAGE_MY_ARM]: 20, [STAGE_LARRY]: 25, [STAGE_LARRY_AGAIN]: 30, [STAGE_MINED]: 80,
+  });
 
   // Persisted sub-state.
   const COFFIN_BUILT_ATTRIBUTE = "making-friends-with-my-arm:coffin-built";
@@ -633,6 +639,18 @@ module.exports = function registerMakingFriendsWithMyArmQuest(api) {
     return true;
   }
 
+  const LARRY_PERMISSION_VARIANT = "starting-out-talking-to-larry-after-my-arm-arrives";
+
+  function handleLarryPermission(event) {
+    const { player, npcId, playing, step, text } = event;
+    if (npcId !== LARRY_RELLEKKA_NPC_ID || playing?.page !== PAGE || playing.variant !== LARRY_PERMISSION_VARIANT) return;
+    if (step?.speaker !== "Larry" || !text?.startsWith("You want my boat? Yes, yes, take my boat")) return;
+    // The transcript queues several lines at once. Wait until Larry actually lends the boat.
+    event.before = () => {
+      if (quest.getStage(player) === STAGE_LARRY) advanceTo(player, STAGE_LARRY_AGAIN);
+    };
+  }
+
   function talkToLarry(event) {
     const { player, npcId } = event;
     // "Larry" is shared (Mahogany Homes' Falador client 10418 loads after this plugin): a bare
@@ -645,15 +663,14 @@ module.exports = function registerMakingFriendsWithMyArmQuest(api) {
     if (stage < STAGE_LARRY) {
       variant = "starting-out-talking-to-larry";
     } else if (stage < STAGE_LARRY_AGAIN) {
-      advanceTo(player, STAGE_LARRY_AGAIN);
-      variant = "starting-out-talking-to-larry-after-my-arm-arrives";
+      variant = LARRY_PERMISSION_VARIANT;
     } else if (stage >= STAGE_COFFIN) {
       variant = "troll-diplomacy-sailing-to-weiss"; // ferry the coffin back to Weiss
     } else if (stage < STAGE_ARRIVED) {
       advanceTo(player, STAGE_SAILED);
       variant = "troll-diplomacy-sailing-to-weiss";
     } else {
-      variant = "starting-out-talking-to-larry-after-my-arm-arrives";
+      variant = LARRY_PERMISSION_VARIANT;
     }
     event.handled = true;
     startTranscript(api, player, npcId, PAGE, variant);
@@ -1216,6 +1233,14 @@ module.exports = function registerMakingFriendsWithMyArmQuest(api) {
       && quest.getStage(event.player) >= STAGE_ARRIVED;
   }
 
+  /** The coastal boat's Travel once Larry has lent it: his trip to Weiss. Before and after that it is Cold War's. */
+  function boardLentBoat(event) {
+    const { player } = event;
+    const stage = quest.getStage(player);
+    if (event.handled || stage < STAGE_LARRY_AGAIN || stage >= STAGE_ARRIVED) return;
+    event.handled = true;
+    talkToLarry({ player, npcId: LARRY_RELLEKKA_NPC_ID });
+  }
   function larryBoat(event, route) {
     if (!isLarryCoastBoat(event)) return false;
     event.handled = true;
@@ -1561,8 +1586,7 @@ module.exports = function registerMakingFriendsWithMyArmQuest(api) {
     name: "Making Friends with My Arm",
     varpId: VARP_MY2ARM,
     varbitId: VARBIT_MY2ARM_STATUS,
-    // OSRS's 5 is still the talk with Burntmeat; My Arm on the roof is 10. Snowflake stands by her mother from 80, not 76.
-    varbitValue: (stage) => (stage === STAGE_STARTED ? STAGE_MY_ARM : stage === STAGE_MINED ? 80 : stage),
+    varbitValue: (stage) => SENT_STAGES[stage] ?? stage,
     startedValue: STAGE_STARTED,
     completionValue: STAGE_COMPLETE,
     questPoints: 2,
@@ -1585,6 +1609,7 @@ module.exports = function registerMakingFriendsWithMyArmQuest(api) {
   api.onNpcDialogueCondition(answerCondition);
   api.onCustomEvent("npc-dialogue:action", handleTranscriptAction);
   api.onCustomEvent("npc-dialogue:choice", handleTranscriptChoice);
+  api.onCustomEvent("npc-dialogue:line", handleLarryPermission);
   api.onNpcInteraction("Burntmeat", { "Talk-to": talkToBurntmeat });
   api.onNpcInteraction("My Arm", { "Talk-to": talkToMyArm });
   api.onNpcInteraction("Larry", { "Talk-to": talkToLarry });
@@ -1595,6 +1620,7 @@ module.exports = function registerMakingFriendsWithMyArmQuest(api) {
   api.onNpcInteraction("Wise Old Man", { "Talk-to": talkToWiseOldMan });
   api.onNpcInteraction("Apothecary", { "Talk-to": talkToApothecary });
   api.onObjectInteraction("Boat", { Weiss: sailToWeiss, Iceberg: sailToIceberg });
+  api.onCustomEvent("larry:coast-boat", boardLentBoat);
   api.onObjectRoute(approachHole);
   api.onObjectInteraction(handleObjectInteraction);
   api.onCustomEvent("ladders:climb", climbCliff); // the rope: the ladders plugin would ask which way to climb

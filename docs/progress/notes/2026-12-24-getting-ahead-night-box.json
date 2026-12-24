@@ -1,0 +1,4 @@
+{
+  "item": "Quests/Getting Ahead",
+  "note": "2026-12-24, branch fix/getting-ahead-night-box-rsprox-parity: the night's box (\"You head off for the night and come back the next day.\") stays open from the tick the screen fades until the player continues, as the seven rsprox.com recordings listed in docs/quests/getting-ahead/README.md show (for example rsprox.com d0223739d69a4713837459ba56e6bf40 t8469-8477). Until now the end of the talk before it closed it on the tick it opened, and it came back four ticks later. Existing task statuses are unchanged."
+}

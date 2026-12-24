@@ -7,8 +7,8 @@
 | Field | Meaning | Source |
 | --- | --- | --- |
 | `xp` | burying experience | each bone's OSRS Wiki page |
-| `restore` | Prayer points given back in the Catacombs of Kourend or with a dragonbone necklace | Wiki, Dragonbone necklace (Catacombs page: bones 1, big bones 2, dragon bones 4) |
-| `bonemeal` | the pot the Ectofuntus grinder fills | Wiki, Bonemeal |
+| `restore` | Prayer points given back in the Catacombs of Kourend or with a dragonbone necklace | Wiki, Dragonbone necklace; Catacombs of Kourend ("bones of any type": bones 1, big bones 2, dragon bones 4). Neither gives a number for the bleached, pasty and marinated bones: 1, as ordinary bones, is ours, and so is the necklace giving it, since both read this field. Burnt jogre bones, long and curved bones and most monkey bones have no number either and are still 0 |
+| `bonemeal` | the pot the Ectofuntus grinder fills; left out for the pasty and marinated jogre bones: the Bonemeal page lists none, though the Pasty jogre bones page shows an Ectofuntus row. The marinated ones get the line of their own page on the Loader | Wiki, Bonemeal |
 | `crush: false` | the bonecrusher leaves it (tertiary drops: long and curved bones) | Wiki, Bonecrusher |
 | `level` | Prayer needed to bury or worship with it (superior dragon bones, 70) | Wiki |
 | `blessed`, `shards` | what the exposed altar at Ralos' Rise blesses it into, and the blessed bone shards a chisel breaks that into ([ralos-rise.md](ralos-rise.md)) | Wiki, Blessed bone shards |
@@ -18,8 +18,9 @@ bonecrusher rewards pass fractional XP to SkillManager, which stores tenths and 
 to the client. Bones give 4.5 XP when buried; hard-diary crushing gives 2.2 XP per bone, and big
 bones give 7.5 XP. Elite-diary crushing gives the full burial reward.
 
-The core's `ArceuusOfferings.BONE_XP` (Sinister Offering, Construction altars) is separate and
-unchanged.
+The core's `ArceuusOfferings.BONE_XP` (Sinister Offering) is a separate list, for the spell's own table on
+the Wiki and the bleached, pasty and marinated bones, whose pages list the spell. The altars at home read
+this file.
 
 Bots and the agent MCP see this file through the player SDK's skill catalogue
 (`sdk.data.server.skillMethods({ skill: "prayer" })`): a Bury row per bone, and from the same rows the Chaos

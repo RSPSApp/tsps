@@ -2130,7 +2130,7 @@
       }
     },
     "Quests/Mountain Daughter": {
-      "checkedDate": "2026-12-20",
+      "checkedDate": "2026-12-24",
       "wiki": {
         "url": "https://oldschool.runescape.wiki/w/Mountain_Daughter",
         "revid": 15389202,
@@ -2138,8 +2138,8 @@
         "latestChangeDate": null
       },
       "publicArchive": {
-        "query": "text:Mountain Daughter",
-        "totalHits": 1,
+        "query": "varp:423 OR text:Mountain Daughter",
+        "totalHits": 2,
         "qualifyingHits": 1,
         "newestQualifyingId": "1512",
         "newestQualifyingDate": "2024-09-02",
@@ -2364,7 +2364,7 @@
       }
     },
     "Quests/Sleeping Giants": {
-      "checkedDate": "2026-12-20",
+      "checkedDate": "2026-12-24",
       "wiki": {
         "url": "https://oldschool.runescape.wiki/w/Sleeping_Giants",
         "revid": 15241064,
@@ -2372,8 +2372,8 @@
         "latestChangeDate": "2024-09-25"
       },
       "publicArchive": {
-        "query": "text:Sleeping Giants",
-        "totalHits": 1,
+        "query": "varbit:13902 OR varbit:13903 OR varbit:13904 OR varbit:13905 OR varbit:13906 OR npc:11467 OR npc:11468 OR npc:11472 OR loc:44773 OR loc:44774 OR loc:44775 OR loc:44776 OR loc:44777 OR loc:44779",
+        "totalHits": 4,
         "qualifyingHits": 0,
         "newestQualifyingId": null,
         "newestQualifyingDate": null,
@@ -2724,7 +2724,7 @@
       }
     },
     "Quests/What Lies Below": {
-      "checkedDate": "2026-12-20",
+      "checkedDate": "2026-12-24",
       "wiki": {
         "url": "https://oldschool.runescape.wiki/w/What_Lies_Below",
         "revid": 15433913,
@@ -2732,12 +2732,12 @@
         "latestChangeDate": "2022-11-09"
       },
       "publicArchive": {
-        "query": "text:What Lies Below",
-        "totalHits": 3,
-        "qualifyingHits": 2,
-        "newestQualifyingId": "1695",
-        "newestQualifyingDate": "2024-10-30",
-        "newestQualifyingRevision": 226,
+        "query": "varp:992 OR varbit:9654 OR text:What Lies Below",
+        "totalHits": 8,
+        "qualifyingHits": 4,
+        "newestQualifyingId": "3226",
+        "newestQualifyingDate": "2025-09-04",
+        "newestQualifyingRevision": 232,
         "newestQualifyingWorldActivity": "-"
       }
     },

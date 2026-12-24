@@ -70,7 +70,7 @@ const ITEM = {
   SICKLE_B: core.ItemIdentifiers.SILVER_SICKLE_B_,
   EMERALD: core.ItemIdentifiers.EMERALD,
   CHISEL: core.ItemIdentifiers.CHISEL,
-  CHAIN: core.ItemIdentifiers.CHAIN,
+  CHAIN: core.ItemIdentifiers.CHAIN_2,
   AIR_RUNE: core.ItemIdentifiers.AIR_RUNE,
   COSMIC_RUNE: core.ItemIdentifiers.COSMIC_RUNE,
   AIR_STAFF: core.ItemIdentifiers.STAFF_OF_AIR,
@@ -241,6 +241,7 @@ function harness() {
     emitCustomEvent: (key, event) => (events[key] ?? []).forEach(handler => handler(event)),
     spawnNpc: spawn,
     removeNpc: npc => { if (npc) npc.removed = true; },
+    sendMultiChatboxPrompt: (_player, _title, _yes, accept) => accept(),
   }, { get: (target, key) => target[key] ?? noop });
   require('../plugins/quests/quests/TasteOfHope.Quest')(api);
   // PluginManager registers Quests.plugin.js before skills/EnchantJewellery.plugin.js.
@@ -651,6 +652,7 @@ test('fresh stage 0 reaches completion through every mandatory quest-local handl
 
   search(OBJ.SICKLE);
   search(OBJ.CHAIN);
+  assert.equal(p.items.get(ITEM.CHAIN), 1, 'the crate gives the current chain');
   p.items.set(ITEM.EMERALD, 1);
   p.items.set(ITEM.CHISEL, 1);
   // The emerald sickle is Crafting's (tests/gem-sickles-crafting.test.cjs); the quest says when it can be made.

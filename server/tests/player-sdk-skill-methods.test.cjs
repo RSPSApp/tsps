@@ -182,6 +182,11 @@ test("skillMethods: a bone too big for the backpack is buried where it lies (bon
   assert.deepEqual([bury("Bull bones").option, bury("Bull bones").at], ["Bury", { ground: true }]);
   assert.deepEqual(bury("Giant bones").at, { ground: true });
   assert.equal(bury("Bones").at, null, "an ordinary bone is buried from the inventory");
+  // A free world refuses a members bone, so its row says so, by the item (review #10171).
+  assert.deepEqual(["Bones", "Big bones", "Bleached bones", "Jogre bones"].map((name) => bury(name).members), [false, false, true, true]);
+  for (const name of ["Pasty jogre bones", "Marinated j' bones"]) {
+    assert.deepEqual(prayer.filter((m) => m.option === "Bury" && m.name === name).map((m) => m.members), Array(name.startsWith("Pasty") ? 4 : 2).fill(true), name);
+  }
   // TSPS's own rule: Prayer.plugin refuses to pick them up and buries them from the ground item's option.
   const src = require("node:fs").readFileSync(require("node:path").join(__dirname, "../plugins/skills/Prayer.plugin.js"), "utf8");
   assert.match(src, /api\.onGroundItemClick\(itemId, 3, buryGroundOnlyBone\)/);

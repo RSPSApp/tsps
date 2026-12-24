@@ -5,7 +5,7 @@
     "license": "CC BY-NC-SA 3.0 \u2014 content from the Old School RuneScape Wiki",
     "id_space": "osrs cache ids (item and npc ids from the osrsreboxed databases)",
     "npc_count": 3244,
-    "table_count": 1155,
+    "table_count": 1157,
     "table_refs": 3277,
     "wiki_pages_scanned": 1663,
     "shared_tables": [
@@ -49552,12 +49552,12 @@
         }
       ]
     },
-    "cave_goblin_guard": {
-      "table_id": "cave_goblin_guard",
-      "label": "Drops",
-      "table_name": "Cave goblin guard Drops",
+    "cave_goblin_guard_drop_table_level24": {
+      "table_id": "cave_goblin_guard_drop_table_level24",
+      "label": "Level 24",
+      "table_name": "Cave goblin guard Level 24",
       "wiki_page": "Cave goblin guard",
-      "main_max_roll": 148,
+      "main_max_roll": 128,
       "entries": [
         {
           "item_id": 526,
@@ -49578,12 +49578,115 @@
             1
           ],
           "weight": 20,
-          "out_of": 148,
-          "rarity": 0.1351351,
+          "out_of": 128,
+          "rarity": 0.15625,
           "section": "Weapons and armour",
           "notes": [
             "Bone clubs only drop from the level 24 bone spear-wielding guards."
           ]
+        },
+        {
+          "item_id": 1101,
+          "name": "Iron chainbody",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 20,
+          "out_of": 128,
+          "rarity": 0.15625,
+          "section": "Weapons and armour"
+        },
+        {
+          "nothing": true,
+          "weight": 28,
+          "out_of": 128
+        },
+        {
+          "item_id": 995,
+          "name": "Coins",
+          "quantity": [
+            12,
+            12
+          ],
+          "weight": 20,
+          "out_of": 128,
+          "rarity": 0.15625,
+          "section": "Other"
+        },
+        {
+          "item_id": 4537,
+          "name": "Oil lantern",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 20,
+          "out_of": 128,
+          "rarity": 0.15625,
+          "section": "Other"
+        },
+        {
+          "item_id": 590,
+          "name": "Tinderbox",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 20,
+          "out_of": 128,
+          "rarity": 0.15625,
+          "section": "Other"
+        }
+      ],
+      "tertiary": [
+        {
+          "item_id": 7905,
+          "name": "Cave goblin skull",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 1,
+          "out_of": 1,
+          "rarity": 1.0,
+          "section": "Tertiary",
+          "notes": [
+            "Cave goblin skulls are only dropped during Rag and Bone Man II.",
+            "Quest requirement: WikiQuestDropRequirement(questKey=quest_ragandboneman2, mode=RequiresDuring)"
+          ]
+        },
+        {
+          "item_id": 6801,
+          "name": "Goblin champion scroll",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 1,
+          "out_of": 5000,
+          "rarity": 0.0002,
+          "section": "Tertiary"
+        }
+      ]
+    },
+    "cave_goblin_guard_drop_table_level26": {
+      "table_id": "cave_goblin_guard_drop_table_level26",
+      "label": "Level 26",
+      "table_name": "Cave goblin guard Level 26",
+      "wiki_page": "Cave goblin guard",
+      "main_max_roll": 128,
+      "entries": [
+        {
+          "item_id": 526,
+          "name": "Bones",
+          "quantity": [
+            1,
+            1
+          ],
+          "always": true,
+          "rarity_raw": "Always",
+          "section": "100%"
         },
         {
           "item_id": 5016,
@@ -49593,8 +49696,8 @@
             1
           ],
           "weight": 20,
-          "out_of": 148,
-          "rarity": 0.1351351,
+          "out_of": 128,
+          "rarity": 0.15625,
           "section": "Weapons and armour",
           "notes": [
             "Bone spears only drop from the level 26 bone club-wielding guards."
@@ -49608,14 +49711,14 @@
             1
           ],
           "weight": 20,
-          "out_of": 148,
-          "rarity": 0.1351351,
+          "out_of": 128,
+          "rarity": 0.15625,
           "section": "Weapons and armour"
         },
         {
           "nothing": true,
           "weight": 28,
-          "out_of": 148
+          "out_of": 128
         },
         {
           "item_id": 995,
@@ -49625,8 +49728,8 @@
             12
           ],
           "weight": 20,
-          "out_of": 148,
-          "rarity": 0.1351351,
+          "out_of": 128,
+          "rarity": 0.15625,
           "section": "Other"
         },
         {
@@ -49637,8 +49740,8 @@
             1
           ],
           "weight": 20,
-          "out_of": 148,
-          "rarity": 0.1351351,
+          "out_of": 128,
+          "rarity": 0.15625,
           "section": "Other"
         },
         {
@@ -49649,8 +49752,8 @@
             1
           ],
           "weight": 20,
-          "out_of": 148,
-          "rarity": 0.1351351,
+          "out_of": 128,
+          "rarity": 0.15625,
           "section": "Other"
         }
       ],
@@ -50298,7 +50401,7 @@
       "label": "Drops",
       "table_name": "Cave kraken Drops",
       "wiki_page": "Cave kraken",
-      "main_max_roll": 200,
+      "main_max_roll": 400,
       "entries": [
         {
           "item_id": 1383,
@@ -50307,10 +50410,11 @@
             1,
             1
           ],
-          "weight": 4,
-          "out_of": 200,
+          "weight": 8,
+          "out_of": 400,
           "rarity": 0.02,
-          "section": "Weapons and armour"
+          "section": "Weapons and armour",
+          "published_rarity": "4/200"
         },
         {
           "item_id": 1147,
@@ -50319,10 +50423,11 @@
             1,
             1
           ],
-          "weight": 7,
-          "out_of": 200,
-          "rarity": 0.035,
-          "section": "Weapons and armour"
+          "weight": 13,
+          "out_of": 400,
+          "rarity": 0.0325,
+          "section": "Weapons and armour",
+          "published_rarity": "6.5/200"
         },
         {
           "item_id": 1245,
@@ -50331,10 +50436,11 @@
             1,
             1
           ],
-          "weight": 4,
-          "out_of": 200,
+          "weight": 8,
+          "out_of": 400,
           "rarity": 0.02,
-          "section": "Weapons and armour"
+          "section": "Weapons and armour",
+          "published_rarity": "4/200"
         },
         {
           "item_id": 1347,
@@ -50343,10 +50449,11 @@
             1,
             1
           ],
-          "weight": 4,
-          "out_of": 200,
+          "weight": 8,
+          "out_of": 400,
           "rarity": 0.02,
-          "section": "Weapons and armour"
+          "section": "Weapons and armour",
+          "published_rarity": "4/200"
         },
         {
           "item_id": 1391,
@@ -50355,10 +50462,11 @@
             1,
             1
           ],
-          "weight": 4,
-          "out_of": 200,
+          "weight": 8,
+          "out_of": 400,
           "rarity": 0.02,
-          "section": "Weapons and armour"
+          "section": "Weapons and armour",
+          "published_rarity": "4/200"
         },
         {
           "item_id": 1395,
@@ -50367,10 +50475,11 @@
             1,
             1
           ],
-          "weight": 4,
-          "out_of": 200,
+          "weight": 8,
+          "out_of": 400,
           "rarity": 0.02,
-          "section": "Weapons and armour"
+          "section": "Weapons and armour",
+          "published_rarity": "4/200"
         },
         {
           "item_id": 1403,
@@ -50379,10 +50488,11 @@
             1,
             1
           ],
-          "weight": 2,
-          "out_of": 200,
+          "weight": 4,
+          "out_of": 400,
           "rarity": 0.01,
-          "section": "Weapons and armour"
+          "section": "Weapons and armour",
+          "published_rarity": "2/200"
         },
         {
           "item_id": 11908,
@@ -50391,10 +50501,11 @@
             1,
             1
           ],
-          "weight": 1,
-          "out_of": 200,
+          "weight": 2,
+          "out_of": 400,
           "rarity": 0.005,
-          "section": "Weapons and armour"
+          "section": "Weapons and armour",
+          "published_rarity": "1/200"
         },
         {
           "item_id": 4694,
@@ -50403,10 +50514,11 @@
             7,
             7
           ],
-          "weight": 6,
-          "out_of": 200,
+          "weight": 12,
+          "out_of": 400,
           "rarity": 0.03,
-          "section": "Runes"
+          "section": "Runes",
+          "published_rarity": "6/200"
         },
         {
           "item_id": 555,
@@ -50415,10 +50527,11 @@
             15,
             15
           ],
-          "weight": 10,
-          "out_of": 200,
+          "weight": 20,
+          "out_of": 400,
           "rarity": 0.05,
-          "section": "Runes"
+          "section": "Runes",
+          "published_rarity": "10/200"
         },
         {
           "item_id": 555,
@@ -50427,10 +50540,11 @@
             30,
             30
           ],
-          "weight": 10,
-          "out_of": 200,
+          "weight": 20,
+          "out_of": 400,
           "rarity": 0.05,
-          "section": "Runes"
+          "section": "Runes",
+          "published_rarity": "10/200"
         },
         {
           "item_id": 555,
@@ -50439,10 +50553,11 @@
             75,
             75
           ],
-          "weight": 10,
-          "out_of": 200,
+          "weight": 20,
+          "out_of": 400,
           "rarity": 0.05,
-          "section": "Runes"
+          "section": "Runes",
+          "published_rarity": "10/200"
         },
         {
           "item_id": 554,
@@ -50451,10 +50566,11 @@
             30,
             30
           ],
-          "weight": 10,
-          "out_of": 200,
+          "weight": 20,
+          "out_of": 400,
           "rarity": 0.05,
-          "section": "Runes"
+          "section": "Runes",
+          "published_rarity": "10/200"
         },
         {
           "item_id": 560,
@@ -50463,10 +50579,11 @@
             30,
             30
           ],
-          "weight": 16,
-          "out_of": 200,
+          "weight": 32,
+          "out_of": 400,
           "rarity": 0.08,
-          "section": "Runes"
+          "section": "Runes",
+          "published_rarity": "16/200"
         },
         {
           "item_id": 562,
@@ -50475,10 +50592,11 @@
             50,
             50
           ],
-          "weight": 16,
-          "out_of": 200,
+          "weight": 32,
+          "out_of": 400,
           "rarity": 0.08,
-          "section": "Runes"
+          "section": "Runes",
+          "published_rarity": "16/200"
         },
         {
           "item_id": 565,
@@ -50487,10 +50605,11 @@
             5,
             5
           ],
-          "weight": 8,
-          "out_of": 200,
+          "weight": 16,
+          "out_of": 400,
           "rarity": 0.04,
-          "section": "Runes"
+          "section": "Runes",
+          "published_rarity": "8/200"
         },
         {
           "item_id": 685,
@@ -50499,10 +50618,11 @@
             1,
             1
           ],
-          "weight": 4,
-          "out_of": 200,
+          "weight": 8,
+          "out_of": 400,
           "rarity": 0.02,
-          "section": "Other"
+          "section": "Other",
+          "published_rarity": "4/200"
         },
         {
           "item_id": 1939,
@@ -50511,15 +50631,16 @@
             60,
             60
           ],
-          "weight": 4,
-          "out_of": 200,
+          "weight": 8,
+          "out_of": 400,
           "rarity": 0.02,
-          "section": "Other"
+          "section": "Other",
+          "published_rarity": "4/200"
         },
         {
           "nothing": true,
-          "weight": 4,
-          "out_of": 200
+          "weight": 8,
+          "out_of": 400
         },
         {
           "item_id": 401,
@@ -50528,11 +50649,12 @@
             30,
             30
           ],
-          "weight": 6,
-          "out_of": 200,
+          "weight": 12,
+          "out_of": 400,
           "rarity": 0.03,
           "section": "Other",
-          "noted": true
+          "noted": true,
+          "published_rarity": "6/200"
         },
         {
           "item_id": 995,
@@ -50541,10 +50663,11 @@
             120,
             300
           ],
-          "weight": 10,
-          "out_of": 200,
+          "weight": 20,
+          "out_of": 400,
           "rarity": 0.05,
-          "section": "Other"
+          "section": "Other",
+          "published_rarity": "10/200"
         },
         {
           "item_id": 377,
@@ -50553,11 +50676,12 @@
             3,
             3
           ],
-          "weight": 4,
-          "out_of": 200,
+          "weight": 8,
+          "out_of": 400,
           "rarity": 0.02,
           "section": "Other",
-          "noted": true
+          "noted": true,
+          "published_rarity": "4/200"
         },
         {
           "item_id": 571,
@@ -50566,11 +50690,12 @@
             2,
             2
           ],
-          "weight": 4,
-          "out_of": 200,
+          "weight": 8,
+          "out_of": 400,
           "rarity": 0.02,
           "section": "Other",
-          "noted": true
+          "noted": true,
+          "published_rarity": "4/200"
         },
         {
           "item_id": 407,
@@ -50579,10 +50704,11 @@
             1,
             1
           ],
-          "weight": 4,
-          "out_of": 200,
+          "weight": 8,
+          "out_of": 400,
           "rarity": 0.02,
-          "section": "Other"
+          "section": "Other",
+          "published_rarity": "4/200"
         },
         {
           "item_id": 373,
@@ -50591,10 +50717,11 @@
             2,
             2
           ],
-          "weight": 6,
-          "out_of": 200,
+          "weight": 12,
+          "out_of": 400,
           "rarity": 0.03,
-          "section": "Other"
+          "section": "Other",
+          "published_rarity": "6/200"
         },
         {
           "item_id": 385,
@@ -50603,10 +50730,11 @@
             1,
             1
           ],
-          "weight": 6,
-          "out_of": 200,
+          "weight": 12,
+          "out_of": 400,
           "rarity": 0.03,
-          "section": "Other"
+          "section": "Other",
+          "published_rarity": "6/200"
         },
         {
           "item_id": 5952,
@@ -50615,11 +50743,12 @@
             1,
             1
           ],
-          "weight": 6,
-          "out_of": 200,
+          "weight": 12,
+          "out_of": 400,
           "rarity": 0.03,
           "section": "Other",
-          "noted": true
+          "noted": true,
+          "published_rarity": "6/200"
         },
         {
           "item_id": 227,
@@ -50628,11 +50757,12 @@
             50,
             50
           ],
-          "weight": 4,
-          "out_of": 200,
+          "weight": 8,
+          "out_of": 400,
           "rarity": 0.02,
           "section": "Other",
-          "noted": true
+          "noted": true,
+          "published_rarity": "4/200"
         },
         {
           "item_id": 1444,
@@ -50641,29 +50771,30 @@
             1,
             1
           ],
-          "weight": 4,
-          "out_of": 200,
+          "weight": 8,
+          "out_of": 400,
           "rarity": 0.02,
-          "section": "Other"
+          "section": "Other",
+          "published_rarity": "4/200"
         },
         {
           "shared_table": "herb",
-          "weight": 6,
-          "out_of": 200,
+          "weight": 12,
+          "out_of": 400,
           "rarity": 0.03,
           "section": "Herbs"
         },
         {
           "shared_table": "gem",
-          "weight": 6,
-          "out_of": 200,
+          "weight": 12,
+          "out_of": 400,
           "rarity": 0.03,
           "section": "Gem drop table"
         },
         {
           "shared_table": "rareSeed",
-          "weight": 6,
-          "out_of": 200,
+          "weight": 12,
+          "out_of": 400,
           "rarity": 0.03,
           "section": "Seeds"
         },
@@ -53197,7 +53328,7 @@
       "label": "Drops",
       "table_name": "Chaos Fanatic Drops",
       "wiki_page": "Chaos Fanatic",
-      "main_max_roll": 133,
+      "main_max_roll": 128,
       "entries": [
         {
           "item_id": 526,
@@ -53250,8 +53381,8 @@
             5
           ],
           "weight": 5,
-          "out_of": 133,
-          "rarity": 0.037594,
+          "out_of": 128,
+          "rarity": 0.0390625,
           "section": "Weapons and armour",
           "noted": true
         },
@@ -53263,8 +53394,8 @@
             1
           ],
           "weight": 5,
-          "out_of": 133,
-          "rarity": 0.037594,
+          "out_of": 128,
+          "rarity": 0.0390625,
           "section": "Weapons and armour"
         },
         {
@@ -53275,8 +53406,8 @@
             1
           ],
           "weight": 5,
-          "out_of": 133,
-          "rarity": 0.037594,
+          "out_of": 128,
+          "rarity": 0.0390625,
           "section": "Weapons and armour"
         },
         {
@@ -53287,8 +53418,8 @@
             1
           ],
           "weight": 4,
-          "out_of": 133,
-          "rarity": 0.0300752,
+          "out_of": 128,
+          "rarity": 0.03125,
           "section": "Weapons and armour",
           "notes": [
             "Zamorak robe top and bottom are dropped together."
@@ -53312,8 +53443,8 @@
             1
           ],
           "weight": 1,
-          "out_of": 133,
-          "rarity": 0.0075188,
+          "out_of": 128,
+          "rarity": 0.0078125,
           "section": "Weapons and armour"
         },
         {
@@ -53324,8 +53455,8 @@
             250
           ],
           "weight": 4,
-          "out_of": 133,
-          "rarity": 0.0300752,
+          "out_of": 128,
+          "rarity": 0.03125,
           "section": "Runes"
         },
         {
@@ -53336,8 +53467,8 @@
             30
           ],
           "weight": 4,
-          "out_of": 133,
-          "rarity": 0.0300752,
+          "out_of": 128,
+          "rarity": 0.03125,
           "section": "Runes"
         },
         {
@@ -53348,8 +53479,8 @@
             175
           ],
           "weight": 4,
-          "out_of": 133,
-          "rarity": 0.0300752,
+          "out_of": 128,
+          "rarity": 0.03125,
           "section": "Runes"
         },
         {
@@ -53360,8 +53491,8 @@
             50
           ],
           "weight": 4,
-          "out_of": 133,
-          "rarity": 0.0300752,
+          "out_of": 128,
+          "rarity": 0.03125,
           "section": "Runes"
         },
         {
@@ -53372,8 +53503,8 @@
             3
           ],
           "weight": 8,
-          "out_of": 133,
-          "rarity": 0.0601504,
+          "out_of": 128,
+          "rarity": 0.0625,
           "section": "Consumables"
         },
         {
@@ -53384,8 +53515,8 @@
             1
           ],
           "weight": 8,
-          "out_of": 133,
-          "rarity": 0.0601504,
+          "out_of": 128,
+          "rarity": 0.0625,
           "section": "Consumables"
         },
         {
@@ -53396,8 +53527,8 @@
             1
           ],
           "weight": 8,
-          "out_of": 133,
-          "rarity": 0.0601504,
+          "out_of": 128,
+          "rarity": 0.0625,
           "section": "Consumables"
         },
         {
@@ -53408,8 +53539,8 @@
             8
           ],
           "weight": 4,
-          "out_of": 133,
-          "rarity": 0.0300752,
+          "out_of": 128,
+          "rarity": 0.03125,
           "section": "Consumables",
           "noted": true
         },
@@ -53421,8 +53552,8 @@
             3998
           ],
           "weight": 18,
-          "out_of": 133,
-          "rarity": 0.1353383,
+          "out_of": 128,
+          "rarity": 0.140625,
           "section": "Other"
         },
         {
@@ -53433,8 +53564,8 @@
             4
           ],
           "weight": 8,
-          "out_of": 133,
-          "rarity": 0.0601504,
+          "out_of": 128,
+          "rarity": 0.0625,
           "section": "Other",
           "noted": true
         },
@@ -53446,8 +53577,8 @@
             1
           ],
           "weight": 7,
-          "out_of": 133,
-          "rarity": 0.0526316,
+          "out_of": 128,
+          "rarity": 0.0546875,
           "section": "Other"
         },
         {
@@ -53458,8 +53589,8 @@
             1
           ],
           "weight": 6,
-          "out_of": 133,
-          "rarity": 0.0451128,
+          "out_of": 128,
+          "rarity": 0.046875,
           "section": "Other"
         },
         {
@@ -53470,8 +53601,8 @@
             10
           ],
           "weight": 6,
-          "out_of": 133,
-          "rarity": 0.0451128,
+          "out_of": 128,
+          "rarity": 0.046875,
           "section": "Other",
           "noted": true
         },
@@ -53483,28 +53614,23 @@
             6
           ],
           "weight": 5,
-          "out_of": 133,
-          "rarity": 0.037594,
+          "out_of": 128,
+          "rarity": 0.0390625,
           "section": "Other",
           "noted": true,
           "notes": [
             "6 uncut emeralds are dropped alongside 4 uncut sapphires."
-          ]
-        },
-        {
-          "item_id": 1623,
-          "name": "Uncut sapphire",
-          "quantity": [
-            4,
-            4
           ],
-          "weight": 5,
-          "out_of": 133,
-          "rarity": 0.037594,
-          "section": "Other",
-          "noted": true,
-          "notes": [
-            "6 uncut emeralds are dropped alongside 4 uncut sapphires."
+          "bonus_drops": [
+            {
+              "item_id": 1623,
+              "name": "Uncut sapphire",
+              "quantity": [
+                4,
+                4
+              ],
+              "noted": true
+            }
           ]
         },
         {
@@ -53515,8 +53641,8 @@
             1
           ],
           "weight": 4,
-          "out_of": 133,
-          "rarity": 0.0300752,
+          "out_of": 128,
+          "rarity": 0.03125,
           "section": "Other"
         },
         {
@@ -53527,23 +53653,23 @@
             250
           ],
           "weight": 2,
-          "out_of": 133,
-          "rarity": 0.0150376,
+          "out_of": 128,
+          "rarity": 0.015625,
           "section": "Other",
           "noted": true
         },
         {
           "shared_table": "rareDrop",
           "weight": 4,
-          "out_of": 133,
-          "rarity": 0.0300752,
+          "out_of": 128,
+          "rarity": 0.03125,
           "section": "Rare drop table"
         },
         {
           "shared_table": "gem",
           "weight": 4,
-          "out_of": 133,
-          "rarity": 0.0300752,
+          "out_of": 128,
+          "rarity": 0.03125,
           "section": "Gem drop table"
         }
       ],
@@ -58725,7 +58851,7 @@
       "label": "Drops",
       "table_name": "Crazy archaeologist Drops",
       "wiki_page": "Crazy archaeologist",
-      "main_max_roll": 132,
+      "main_max_roll": 128,
       "entries": [
         {
           "item_id": 526,
@@ -58778,8 +58904,8 @@
             1
           ],
           "weight": 7,
-          "out_of": 132,
-          "rarity": 0.0530303,
+          "out_of": 128,
+          "rarity": 0.0546875,
           "section": "Weapons and armour"
         },
         {
@@ -58790,8 +58916,8 @@
             2
           ],
           "weight": 5,
-          "out_of": 132,
-          "rarity": 0.0378788,
+          "out_of": 128,
+          "rarity": 0.0390625,
           "section": "Weapons and armour"
         },
         {
@@ -58802,8 +58928,8 @@
             1
           ],
           "weight": 4,
-          "out_of": 132,
-          "rarity": 0.030303,
+          "out_of": 128,
+          "rarity": 0.03125,
           "section": "Weapons and armour"
         },
         {
@@ -58814,8 +58940,8 @@
             10
           ],
           "weight": 4,
-          "out_of": 132,
-          "rarity": 0.030303,
+          "out_of": 128,
+          "rarity": 0.03125,
           "section": "Weapons and armour"
         },
         {
@@ -58826,8 +58952,8 @@
             30
           ],
           "weight": 4,
-          "out_of": 132,
-          "rarity": 0.030303,
+          "out_of": 128,
+          "rarity": 0.03125,
           "section": "Runes and ammunition"
         },
         {
@@ -58838,8 +58964,8 @@
             150
           ],
           "weight": 4,
-          "out_of": 132,
-          "rarity": 0.030303,
+          "out_of": 128,
+          "rarity": 0.03125,
           "section": "Runes and ammunition"
         },
         {
@@ -58850,8 +58976,8 @@
             75
           ],
           "weight": 1,
-          "out_of": 132,
-          "rarity": 0.0075758,
+          "out_of": 128,
+          "rarity": 0.0078125,
           "section": "Runes and ammunition"
         },
         {
@@ -58862,8 +58988,8 @@
             1
           ],
           "weight": 8,
-          "out_of": 132,
-          "rarity": 0.0606061,
+          "out_of": 128,
+          "rarity": 0.0625,
           "section": "Consumables"
         },
         {
@@ -58874,8 +59000,8 @@
             3
           ],
           "weight": 8,
-          "out_of": 132,
-          "rarity": 0.0606061,
+          "out_of": 128,
+          "rarity": 0.0625,
           "section": "Consumables"
         },
         {
@@ -58886,8 +59012,8 @@
             1
           ],
           "weight": 8,
-          "out_of": 132,
-          "rarity": 0.0606061,
+          "out_of": 128,
+          "rarity": 0.0625,
           "section": "Consumables"
         },
         {
@@ -58898,8 +59024,8 @@
             8
           ],
           "weight": 4,
-          "out_of": 132,
-          "rarity": 0.030303,
+          "out_of": 128,
+          "rarity": 0.03125,
           "section": "Consumables",
           "noted": true
         },
@@ -58911,8 +59037,8 @@
             3998
           ],
           "weight": 18,
-          "out_of": 132,
-          "rarity": 0.1363636,
+          "out_of": 128,
+          "rarity": 0.140625,
           "section": "Other"
         },
         {
@@ -58923,8 +59049,8 @@
             4
           ],
           "weight": 8,
-          "out_of": 132,
-          "rarity": 0.0606061,
+          "out_of": 128,
+          "rarity": 0.0625,
           "section": "Other",
           "noted": true
         },
@@ -58936,8 +59062,8 @@
             10
           ],
           "weight": 6,
-          "out_of": 132,
-          "rarity": 0.0454545,
+          "out_of": 128,
+          "rarity": 0.046875,
           "section": "Other",
           "noted": true
         },
@@ -58949,8 +59075,8 @@
             40
           ],
           "weight": 6,
-          "out_of": 132,
-          "rarity": 0.0454545,
+          "out_of": 128,
+          "rarity": 0.046875,
           "section": "Other",
           "noted": true
         },
@@ -58962,28 +59088,23 @@
             6
           ],
           "weight": 5,
-          "out_of": 132,
-          "rarity": 0.0378788,
+          "out_of": 128,
+          "rarity": 0.0390625,
           "section": "Other",
           "noted": true,
           "notes": [
             "6 uncut emeralds are dropped along with 4 uncut sapphires."
-          ]
-        },
-        {
-          "item_id": 1623,
-          "name": "Uncut sapphire",
-          "quantity": [
-            4,
-            4
           ],
-          "weight": 5,
-          "out_of": 132,
-          "rarity": 0.0378788,
-          "section": "Other",
-          "noted": true,
-          "notes": [
-            "6 uncut emeralds are dropped along with 4 uncut sapphires."
+          "bonus_drops": [
+            {
+              "item_id": 1623,
+              "name": "Uncut sapphire",
+              "quantity": [
+                4,
+                4
+              ],
+              "noted": true
+            }
           ]
         },
         {
@@ -58994,8 +59115,8 @@
             10
           ],
           "weight": 5,
-          "out_of": 132,
-          "rarity": 0.0378788,
+          "out_of": 128,
+          "rarity": 0.0390625,
           "section": "Other",
           "noted": true
         },
@@ -59007,8 +59128,8 @@
             1
           ],
           "weight": 4,
-          "out_of": 132,
-          "rarity": 0.030303,
+          "out_of": 128,
+          "rarity": 0.03125,
           "section": "Other"
         },
         {
@@ -59019,8 +59140,8 @@
             1
           ],
           "weight": 4,
-          "out_of": 132,
-          "rarity": 0.030303,
+          "out_of": 128,
+          "rarity": 0.03125,
           "section": "Other"
         },
         {
@@ -59031,8 +59152,8 @@
             12
           ],
           "weight": 4,
-          "out_of": 132,
-          "rarity": 0.030303,
+          "out_of": 128,
+          "rarity": 0.03125,
           "section": "Other"
         },
         {
@@ -59043,22 +59164,22 @@
             1
           ],
           "weight": 2,
-          "out_of": 132,
-          "rarity": 0.0151515,
+          "out_of": 128,
+          "rarity": 0.015625,
           "section": "Other"
         },
         {
           "shared_table": "rareDrop",
           "weight": 4,
-          "out_of": 132,
-          "rarity": 0.030303,
+          "out_of": 128,
+          "rarity": 0.03125,
           "section": "Rare drop table"
         },
         {
           "shared_table": "gem",
           "weight": 4,
-          "out_of": 132,
-          "rarity": 0.030303,
+          "out_of": 128,
+          "rarity": 0.03125,
           "section": "Gem drop table"
         }
       ],
@@ -61549,7 +61670,7 @@
       "label": "Warriors' Guild Top Floor",
       "table_name": "Cyclops Warriors' Guild Top Floor",
       "wiki_page": "Cyclops",
-      "main_max_roll": 105,
+      "main_max_roll": 100,
       "entries": [
         {
           "item_id": 532,
@@ -61570,8 +61691,8 @@
             13
           ],
           "weight": 16,
-          "out_of": 105,
-          "rarity": 0.152381,
+          "out_of": 100,
+          "rarity": 0.16,
           "section": "Weapons and armour"
         },
         {
@@ -61582,8 +61703,8 @@
             1
           ],
           "weight": 2,
-          "out_of": 105,
-          "rarity": 0.0190476,
+          "out_of": 100,
+          "rarity": 0.02,
           "section": "Weapons and armour"
         },
         {
@@ -61594,8 +61715,8 @@
             1
           ],
           "weight": 2,
-          "out_of": 105,
-          "rarity": 0.0190476,
+          "out_of": 100,
+          "rarity": 0.02,
           "section": "Weapons and armour"
         },
         {
@@ -61606,8 +61727,8 @@
             1
           ],
           "weight": 2,
-          "out_of": 105,
-          "rarity": 0.0190476,
+          "out_of": 100,
+          "rarity": 0.02,
           "section": "Weapons and armour"
         },
         {
@@ -61618,8 +61739,8 @@
             1
           ],
           "weight": 2,
-          "out_of": 105,
-          "rarity": 0.0190476,
+          "out_of": 100,
+          "rarity": 0.02,
           "section": "Weapons and armour"
         },
         {
@@ -61630,8 +61751,8 @@
             1
           ],
           "weight": 2,
-          "out_of": 105,
-          "rarity": 0.0190476,
+          "out_of": 100,
+          "rarity": 0.02,
           "section": "Weapons and armour"
         },
         {
@@ -61642,8 +61763,8 @@
             1
           ],
           "weight": 2,
-          "out_of": 105,
-          "rarity": 0.0190476,
+          "out_of": 100,
+          "rarity": 0.02,
           "section": "Weapons and armour"
         },
         {
@@ -61654,8 +61775,8 @@
             1
           ],
           "weight": 2,
-          "out_of": 105,
-          "rarity": 0.0190476,
+          "out_of": 100,
+          "rarity": 0.02,
           "section": "Weapons and armour"
         },
         {
@@ -61666,8 +61787,8 @@
             1
           ],
           "weight": 2,
-          "out_of": 105,
-          "rarity": 0.0190476,
+          "out_of": 100,
+          "rarity": 0.02,
           "section": "Weapons and armour"
         },
         {
@@ -61678,8 +61799,8 @@
             1
           ],
           "weight": 2,
-          "out_of": 105,
-          "rarity": 0.0190476,
+          "out_of": 100,
+          "rarity": 0.02,
           "section": "Weapons and armour"
         },
         {
@@ -61690,8 +61811,8 @@
             1
           ],
           "weight": 2,
-          "out_of": 105,
-          "rarity": 0.0190476,
+          "out_of": 100,
+          "rarity": 0.02,
           "section": "Weapons and armour"
         },
         {
@@ -61702,8 +61823,8 @@
             1
           ],
           "weight": 1,
-          "out_of": 105,
-          "rarity": 0.0095238,
+          "out_of": 100,
+          "rarity": 0.01,
           "section": "Weapons and armour"
         },
         {
@@ -61714,8 +61835,8 @@
             1
           ],
           "weight": 1,
-          "out_of": 105,
-          "rarity": 0.0095238,
+          "out_of": 100,
+          "rarity": 0.01,
           "section": "Weapons and armour"
         },
         {
@@ -61726,8 +61847,8 @@
             1
           ],
           "weight": 1,
-          "out_of": 105,
-          "rarity": 0.0095238,
+          "out_of": 100,
+          "rarity": 0.01,
           "section": "Weapons and armour"
         },
         {
@@ -61738,8 +61859,8 @@
             1
           ],
           "weight": 1,
-          "out_of": 105,
-          "rarity": 0.0095238,
+          "out_of": 100,
+          "rarity": 0.01,
           "section": "Weapons and armour"
         },
         {
@@ -61750,8 +61871,8 @@
             1
           ],
           "weight": 1,
-          "out_of": 105,
-          "rarity": 0.0095238,
+          "out_of": 100,
+          "rarity": 0.01,
           "section": "Weapons and armour"
         },
         {
@@ -61762,8 +61883,8 @@
             1
           ],
           "weight": 1,
-          "out_of": 105,
-          "rarity": 0.0095238,
+          "out_of": 100,
+          "rarity": 0.01,
           "section": "Weapons and armour"
         },
         {
@@ -61774,8 +61895,8 @@
             1
           ],
           "weight": 1,
-          "out_of": 105,
-          "rarity": 0.0095238,
+          "out_of": 100,
+          "rarity": 0.01,
           "section": "Weapons and armour"
         },
         {
@@ -61786,93 +61907,9 @@
             1
           ],
           "weight": 1,
-          "out_of": 105,
-          "rarity": 0.0095238,
+          "out_of": 100,
+          "rarity": 0.01,
           "section": "Weapons and armour"
-        },
-        {
-          "item_id": 8844,
-          "name": "Bronze defender",
-          "quantity": [
-            1,
-            1
-          ],
-          "weight": 2,
-          "out_of": 105,
-          "rarity": 0.0190476,
-          "section": "Defenders"
-        },
-        {
-          "item_id": 8845,
-          "name": "Iron defender",
-          "quantity": [
-            1,
-            1
-          ],
-          "weight": 2,
-          "out_of": 105,
-          "rarity": 0.0190476,
-          "section": "Defenders"
-        },
-        {
-          "item_id": 8846,
-          "name": "Steel defender",
-          "quantity": [
-            1,
-            1
-          ],
-          "weight": 2,
-          "out_of": 105,
-          "rarity": 0.0190476,
-          "section": "Defenders"
-        },
-        {
-          "item_id": 8847,
-          "name": "Black defender",
-          "quantity": [
-            1,
-            1
-          ],
-          "weight": 2,
-          "out_of": 105,
-          "rarity": 0.0190476,
-          "section": "Defenders"
-        },
-        {
-          "item_id": 8848,
-          "name": "Mithril defender",
-          "quantity": [
-            1,
-            1
-          ],
-          "weight": 2,
-          "out_of": 105,
-          "rarity": 0.0190476,
-          "section": "Defenders"
-        },
-        {
-          "item_id": 8849,
-          "name": "Adamant defender",
-          "quantity": [
-            1,
-            1
-          ],
-          "weight": 2,
-          "out_of": 105,
-          "rarity": 0.0190476,
-          "section": "Defenders"
-        },
-        {
-          "item_id": 8850,
-          "name": "Rune defender",
-          "quantity": [
-            1,
-            1
-          ],
-          "weight": 2,
-          "out_of": 105,
-          "rarity": 0.0190476,
-          "section": "Defenders"
         },
         {
           "item_id": 995,
@@ -61882,8 +61919,8 @@
             102
           ],
           "weight": 31,
-          "out_of": 105,
-          "rarity": 0.2952381,
+          "out_of": 100,
+          "rarity": 0.31,
           "section": "Coins"
         },
         {
@@ -61894,30 +61931,128 @@
             204
           ],
           "weight": 10,
-          "out_of": 105,
-          "rarity": 0.0952381,
+          "out_of": 100,
+          "rarity": 0.1,
           "section": "Coins"
         },
         {
           "shared_table": "herb",
           "weight": 3,
-          "out_of": 105,
-          "rarity": 0.0285714,
+          "out_of": 100,
+          "rarity": 0.03,
           "section": "Herbs"
         },
         {
           "shared_table": "gem",
           "weight": 2,
-          "out_of": 105,
-          "rarity": 0.0190476,
+          "out_of": 100,
+          "rarity": 0.02,
           "section": "Gem drop table"
         },
         {
           "shared_table": "uncommonSeed",
           "weight": 1,
-          "out_of": 105,
-          "rarity": 0.0095238,
+          "out_of": 100,
+          "rarity": 0.01,
           "section": "Seeds"
+        },
+        {
+          "item_id": 8844,
+          "name": "Bronze defender",
+          "quantity": [
+            1,
+            1
+          ],
+          "separate_roll": true,
+          "roll_group": "defenders",
+          "weight": 1,
+          "out_of": 50,
+          "rarity": 0.02,
+          "section": "Defenders"
+        },
+        {
+          "item_id": 8845,
+          "name": "Iron defender",
+          "quantity": [
+            1,
+            1
+          ],
+          "separate_roll": true,
+          "roll_group": "defenders",
+          "weight": 1,
+          "out_of": 50,
+          "rarity": 0.02,
+          "section": "Defenders"
+        },
+        {
+          "item_id": 8846,
+          "name": "Steel defender",
+          "quantity": [
+            1,
+            1
+          ],
+          "separate_roll": true,
+          "roll_group": "defenders",
+          "weight": 1,
+          "out_of": 50,
+          "rarity": 0.02,
+          "section": "Defenders"
+        },
+        {
+          "item_id": 8847,
+          "name": "Black defender",
+          "quantity": [
+            1,
+            1
+          ],
+          "separate_roll": true,
+          "roll_group": "defenders",
+          "weight": 1,
+          "out_of": 50,
+          "rarity": 0.02,
+          "section": "Defenders"
+        },
+        {
+          "item_id": 8848,
+          "name": "Mithril defender",
+          "quantity": [
+            1,
+            1
+          ],
+          "separate_roll": true,
+          "roll_group": "defenders",
+          "weight": 1,
+          "out_of": 50,
+          "rarity": 0.02,
+          "section": "Defenders"
+        },
+        {
+          "item_id": 8849,
+          "name": "Adamant defender",
+          "quantity": [
+            1,
+            1
+          ],
+          "separate_roll": true,
+          "roll_group": "defenders",
+          "weight": 1,
+          "out_of": 50,
+          "rarity": 0.02,
+          "section": "Defenders"
+        },
+        {
+          "item_id": 8850,
+          "name": "Rune defender",
+          "quantity": [
+            1,
+            1
+          ],
+          "separate_roll": true,
+          "roll_group": "defenders",
+          "weight": 1,
+          "out_of": 50,
+          "rarity": 0.02,
+          "section": "Defenders"
         }
       ],
       "tertiary": [
@@ -70404,7 +70539,7 @@
       "label": "Drops",
       "table_name": "Drake Drops",
       "wiki_page": "Drake",
-      "main_max_roll": 93,
+      "main_max_roll": 186,
       "entries": [
         {
           "item_id": 22783,
@@ -70456,10 +70591,11 @@
             1,
             1
           ],
-          "weight": 3,
-          "out_of": 93,
+          "weight": 6,
+          "out_of": 186,
           "rarity": 0.0322581,
-          "section": "Weapons and armour"
+          "section": "Weapons and armour",
+          "published_rarity": "3/93"
         },
         {
           "item_id": 2501,
@@ -70468,10 +70604,11 @@
             1,
             1
           ],
-          "weight": 2,
-          "out_of": 93,
+          "weight": 4,
+          "out_of": 186,
           "rarity": 0.0215054,
-          "section": "Weapons and armour"
+          "section": "Weapons and armour",
+          "published_rarity": "2/93"
         },
         {
           "item_id": 2491,
@@ -70480,10 +70617,11 @@
             1,
             1
           ],
-          "weight": 1,
-          "out_of": 93,
+          "weight": 2,
+          "out_of": 186,
           "rarity": 0.0107527,
-          "section": "Weapons and armour"
+          "section": "Weapons and armour",
+          "published_rarity": "1/93"
         },
         {
           "item_id": 1407,
@@ -70492,10 +70630,11 @@
             1,
             1
           ],
-          "weight": 1,
-          "out_of": 93,
+          "weight": 2,
+          "out_of": 186,
           "rarity": 0.0107527,
-          "section": "Weapons and armour"
+          "section": "Weapons and armour",
+          "published_rarity": "1/93"
         },
         {
           "item_id": 1434,
@@ -70504,10 +70643,11 @@
             1,
             1
           ],
-          "weight": 1,
-          "out_of": 93,
+          "weight": 2,
+          "out_of": 186,
           "rarity": 0.0107527,
-          "section": "Weapons and armour"
+          "section": "Weapons and armour",
+          "published_rarity": "1/93"
         },
         {
           "item_id": 554,
@@ -70516,10 +70656,11 @@
             100,
             200
           ],
-          "weight": 10,
-          "out_of": 93,
+          "weight": 20,
+          "out_of": 186,
           "rarity": 0.1075269,
-          "section": "Runes and ammunition"
+          "section": "Runes and ammunition",
+          "published_rarity": "10/93"
         },
         {
           "item_id": 561,
@@ -70528,10 +70669,11 @@
             30,
             60
           ],
-          "weight": 10,
-          "out_of": 93,
+          "weight": 20,
+          "out_of": 186,
           "rarity": 0.1075269,
-          "section": "Runes and ammunition"
+          "section": "Runes and ammunition",
+          "published_rarity": "10/93"
         },
         {
           "item_id": 563,
@@ -70540,10 +70682,11 @@
             25,
             50
           ],
-          "weight": 10,
-          "out_of": 93,
+          "weight": 20,
+          "out_of": 186,
           "rarity": 0.1075269,
-          "section": "Runes and ammunition"
+          "section": "Runes and ammunition",
+          "published_rarity": "10/93"
         },
         {
           "item_id": 560,
@@ -70552,10 +70695,11 @@
             20,
             40
           ],
-          "weight": 10,
-          "out_of": 93,
+          "weight": 20,
+          "out_of": 186,
           "rarity": 0.1075269,
-          "section": "Runes and ammunition"
+          "section": "Runes and ammunition",
+          "published_rarity": "10/93"
         },
         {
           "item_id": 892,
@@ -70564,10 +70708,11 @@
             35,
             65
           ],
-          "weight": 10,
-          "out_of": 93,
+          "weight": 20,
+          "out_of": 186,
           "rarity": 0.1075269,
-          "section": "Runes and ammunition"
+          "section": "Runes and ammunition",
+          "published_rarity": "10/93"
         },
         {
           "item_id": 383,
@@ -70576,11 +70721,12 @@
             4,
             6
           ],
-          "weight": 2,
-          "out_of": 93,
-          "rarity": 0.0215054,
+          "weight": 3,
+          "out_of": 186,
+          "rarity": 0.016129,
           "section": "Shark drop table",
-          "noted": true
+          "noted": true,
+          "published_rarity": "1.5/93"
         },
         {
           "item_id": 30900,
@@ -70611,10 +70757,11 @@
             }
           ],
           "quantity_selection": "unknown",
-          "weight": 2,
-          "out_of": 93,
-          "rarity": 0.0215054,
-          "section": "Shark drop table"
+          "weight": 3,
+          "out_of": 186,
+          "rarity": 0.016129,
+          "section": "Shark drop table",
+          "published_rarity": "1.5/93"
         },
         {
           "item_id": 13439,
@@ -70623,11 +70770,12 @@
             4,
             6
           ],
-          "weight": 1,
-          "out_of": 93,
+          "weight": 2,
+          "out_of": 186,
           "rarity": 0.0107527,
           "section": "Shark drop table",
-          "noted": true
+          "noted": true,
+          "published_rarity": "1/93"
         },
         {
           "item_id": 995,
@@ -70636,10 +70784,11 @@
             1000,
             2000
           ],
-          "weight": 4,
-          "out_of": 93,
+          "weight": 8,
+          "out_of": 186,
           "rarity": 0.0430108,
-          "section": "Other"
+          "section": "Other",
+          "published_rarity": "4/93"
         },
         {
           "item_id": 995,
@@ -70648,10 +70797,11 @@
             5000,
             7000
           ],
-          "weight": 1,
-          "out_of": 93,
+          "weight": 2,
+          "out_of": 186,
           "rarity": 0.0107527,
-          "section": "Other"
+          "section": "Other",
+          "published_rarity": "1/93"
         },
         {
           "item_id": 1601,
@@ -70660,11 +70810,12 @@
             3,
             6
           ],
-          "weight": 4,
-          "out_of": 93,
+          "weight": 8,
+          "out_of": 186,
           "rarity": 0.0430108,
           "section": "Other",
-          "noted": true
+          "noted": true,
+          "published_rarity": "4/93"
         },
         {
           "item_id": 373,
@@ -70673,29 +70824,30 @@
             1,
             2
           ],
-          "weight": 4,
-          "out_of": 93,
+          "weight": 8,
+          "out_of": 186,
           "rarity": 0.0430108,
-          "section": "Other"
+          "section": "Other",
+          "published_rarity": "4/93"
         },
         {
           "shared_table": "herb",
-          "weight": 10,
-          "out_of": 93,
+          "weight": 20,
+          "out_of": 186,
           "rarity": 0.1075269,
           "section": "Herbs"
         },
         {
           "shared_table": "gem",
-          "weight": 1,
-          "out_of": 93,
+          "weight": 2,
+          "out_of": 186,
           "rarity": 0.0107527,
           "section": "Gem drop table"
         },
         {
           "shared_table": "rareSeed",
-          "weight": 1,
-          "out_of": 93,
+          "weight": 2,
+          "out_of": 186,
           "rarity": 0.0107527,
           "section": "Seeds"
         },
@@ -90234,7 +90386,7 @@
       "label": "Drops",
       "table_name": "Giant Sea Snake Drops",
       "wiki_page": "Giant Sea Snake",
-      "main_max_roll": 129,
+      "main_max_roll": 128,
       "entries": [
         {
           "item_id": 532,
@@ -90255,8 +90407,8 @@
             15
           ],
           "weight": 2,
-          "out_of": 129,
-          "rarity": 0.0155039,
+          "out_of": 128,
+          "rarity": 0.015625,
           "section": "Runes and ammunition"
         },
         {
@@ -90267,8 +90419,8 @@
             1
           ],
           "weight": 2,
-          "out_of": 129,
-          "rarity": 0.0155039,
+          "out_of": 128,
+          "rarity": 0.015625,
           "section": "Runes and ammunition"
         },
         {
@@ -90279,8 +90431,8 @@
             4
           ],
           "weight": 2,
-          "out_of": 129,
-          "rarity": 0.0155039,
+          "out_of": 128,
+          "rarity": 0.015625,
           "section": "Runes and ammunition"
         },
         {
@@ -90291,8 +90443,8 @@
             44
           ],
           "weight": 41,
-          "out_of": 129,
-          "rarity": 0.3178295,
+          "out_of": 128,
+          "rarity": 0.3203125,
           "section": "Coins"
         },
         {
@@ -90303,8 +90455,8 @@
             32
           ],
           "weight": 11,
-          "out_of": 129,
-          "rarity": 0.0852713,
+          "out_of": 128,
+          "rarity": 0.0859375,
           "section": "Coins"
         },
         {
@@ -90315,8 +90467,8 @@
             24
           ],
           "weight": 9,
-          "out_of": 129,
-          "rarity": 0.0697674,
+          "out_of": 128,
+          "rarity": 0.0703125,
           "section": "Coins"
         },
         {
@@ -90327,8 +90479,8 @@
             23
           ],
           "weight": 7,
-          "out_of": 129,
-          "rarity": 0.0542636,
+          "out_of": 128,
+          "rarity": 0.0546875,
           "section": "Coins"
         },
         {
@@ -90339,8 +90491,8 @@
             2
           ],
           "weight": 10,
-          "out_of": 129,
-          "rarity": 0.0775194,
+          "out_of": 128,
+          "rarity": 0.078125,
           "section": "Other"
         },
         {
@@ -90351,8 +90503,8 @@
             50
           ],
           "weight": 4,
-          "out_of": 129,
-          "rarity": 0.0310078,
+          "out_of": 128,
+          "rarity": 0.03125,
           "section": "Other"
         },
         {
@@ -90363,8 +90515,8 @@
             3
           ],
           "weight": 4,
-          "out_of": 129,
-          "rarity": 0.0310078,
+          "out_of": 128,
+          "rarity": 0.03125,
           "section": "Other"
         },
         {
@@ -90375,8 +90527,8 @@
             1
           ],
           "weight": 3,
-          "out_of": 129,
-          "rarity": 0.0232558,
+          "out_of": 128,
+          "rarity": 0.0234375,
           "section": "Other"
         },
         {
@@ -90387,8 +90539,8 @@
             2
           ],
           "weight": 4,
-          "out_of": 129,
-          "rarity": 0.0310078,
+          "out_of": 128,
+          "rarity": 0.03125,
           "section": "Other"
         },
         {
@@ -90399,8 +90551,8 @@
             1
           ],
           "weight": 2,
-          "out_of": 129,
-          "rarity": 0.0155039,
+          "out_of": 128,
+          "rarity": 0.015625,
           "section": "Other"
         },
         {
@@ -90411,8 +90563,8 @@
             5
           ],
           "weight": 2,
-          "out_of": 129,
-          "rarity": 0.0155039,
+          "out_of": 128,
+          "rarity": 0.015625,
           "section": "Other"
         },
         {
@@ -90423,8 +90575,8 @@
             5
           ],
           "weight": 2,
-          "out_of": 129,
-          "rarity": 0.0155039,
+          "out_of": 128,
+          "rarity": 0.015625,
           "section": "Other"
         },
         {
@@ -90435,8 +90587,8 @@
             1
           ],
           "weight": 2,
-          "out_of": 129,
-          "rarity": 0.0155039,
+          "out_of": 128,
+          "rarity": 0.015625,
           "section": "Other"
         },
         {
@@ -90447,8 +90599,8 @@
             2
           ],
           "weight": 1,
-          "out_of": 129,
-          "rarity": 0.0077519,
+          "out_of": 128,
+          "rarity": 0.0078125,
           "section": "Other"
         },
         {
@@ -90459,30 +90611,16 @@
             1
           ],
           "weight": 1,
-          "out_of": 129,
-          "rarity": 0.0077519,
+          "out_of": 128,
+          "rarity": 0.0078125,
           "section": "Other"
-        },
-        {
-          "shared_table": "herb",
-          "weight": 5,
-          "out_of": 129,
-          "rarity": 0.0387597,
-          "section": "Herbs"
         },
         {
           "shared_table": "gem",
           "weight": 1,
-          "out_of": 129,
-          "rarity": 0.0077519,
+          "out_of": 128,
+          "rarity": 0.0078125,
           "section": "Gem drop table"
-        },
-        {
-          "shared_table": "uncommonSeed",
-          "weight": 14,
-          "out_of": 129,
-          "rarity": 0.1085271,
-          "section": "Seeds"
         }
       ],
       "tertiary": [
@@ -100553,12 +100691,12 @@
         }
       ]
     },
-    "guard_cave_goblin": {
-      "table_id": "guard_cave_goblin",
-      "label": "Drops",
-      "table_name": "Guard (Cave goblin) Drops",
+    "guard_cave_goblin_drop_table_bone_club": {
+      "table_id": "guard_cave_goblin_drop_table_bone_club",
+      "label": "Bone club",
+      "table_name": "Guard (Cave goblin) Bone club",
       "wiki_page": "Guard (Cave goblin)",
-      "main_max_roll": 148,
+      "main_max_roll": 128,
       "entries": [
         {
           "item_id": 526,
@@ -100579,12 +100717,115 @@
             1
           ],
           "weight": 20,
-          "out_of": 148,
-          "rarity": 0.1351351,
+          "out_of": 128,
+          "rarity": 0.15625,
           "section": "Weapons and armour",
           "notes": [
             "Bone clubs only drop from the bone club wielding guards."
           ]
+        },
+        {
+          "item_id": 1101,
+          "name": "Iron chainbody",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 20,
+          "out_of": 128,
+          "rarity": 0.15625,
+          "section": "Weapons and armour"
+        },
+        {
+          "nothing": true,
+          "weight": 28,
+          "out_of": 128
+        },
+        {
+          "item_id": 995,
+          "name": "Coins",
+          "quantity": [
+            12,
+            12
+          ],
+          "weight": 20,
+          "out_of": 128,
+          "rarity": 0.15625,
+          "section": "Other"
+        },
+        {
+          "item_id": 4537,
+          "name": "Oil lantern",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 20,
+          "out_of": 128,
+          "rarity": 0.15625,
+          "section": "Other"
+        },
+        {
+          "item_id": 590,
+          "name": "Tinderbox",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 20,
+          "out_of": 128,
+          "rarity": 0.15625,
+          "section": "Other"
+        }
+      ],
+      "tertiary": [
+        {
+          "item_id": 7905,
+          "name": "Cave goblin skull",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 1,
+          "out_of": 1,
+          "rarity": 1.0,
+          "section": "Tertiary",
+          "notes": [
+            "Cave goblin skulls are only dropped during Rag and Bone Man II.",
+            "Quest requirement: WikiQuestDropRequirement(questKey=quest_ragandboneman2, mode=RequiresDuring)"
+          ]
+        },
+        {
+          "item_id": 6801,
+          "name": "Goblin champion scroll",
+          "quantity": [
+            1,
+            1
+          ],
+          "weight": 1,
+          "out_of": 5000,
+          "rarity": 0.0002,
+          "section": "Tertiary"
+        }
+      ]
+    },
+    "guard_cave_goblin_drop_table_bone_spear": {
+      "table_id": "guard_cave_goblin_drop_table_bone_spear",
+      "label": "Bone spear",
+      "table_name": "Guard (Cave goblin) Bone spear",
+      "wiki_page": "Guard (Cave goblin)",
+      "main_max_roll": 128,
+      "entries": [
+        {
+          "item_id": 526,
+          "name": "Bones",
+          "quantity": [
+            1,
+            1
+          ],
+          "always": true,
+          "rarity_raw": "Always",
+          "section": "100%"
         },
         {
           "item_id": 5016,
@@ -100594,8 +100835,8 @@
             1
           ],
           "weight": 20,
-          "out_of": 148,
-          "rarity": 0.1351351,
+          "out_of": 128,
+          "rarity": 0.15625,
           "section": "Weapons and armour",
           "notes": [
             "Bone spears only drop from the bone spear wielding guards."
@@ -100609,14 +100850,14 @@
             1
           ],
           "weight": 20,
-          "out_of": 148,
-          "rarity": 0.1351351,
+          "out_of": 128,
+          "rarity": 0.15625,
           "section": "Weapons and armour"
         },
         {
           "nothing": true,
           "weight": 28,
-          "out_of": 148
+          "out_of": 128
         },
         {
           "item_id": 995,
@@ -100626,8 +100867,8 @@
             12
           ],
           "weight": 20,
-          "out_of": 148,
-          "rarity": 0.1351351,
+          "out_of": 128,
+          "rarity": 0.15625,
           "section": "Other"
         },
         {
@@ -100638,8 +100879,8 @@
             1
           ],
           "weight": 20,
-          "out_of": 148,
-          "rarity": 0.1351351,
+          "out_of": 128,
+          "rarity": 0.15625,
           "section": "Other"
         },
         {
@@ -100650,8 +100891,8 @@
             1
           ],
           "weight": 20,
-          "out_of": 148,
-          "rarity": 0.1351351,
+          "out_of": 128,
+          "rarity": 0.15625,
           "section": "Other"
         }
       ],
@@ -103338,7 +103579,7 @@
       "label": "Drops",
       "table_name": "Guardian Drake Drops",
       "wiki_page": "Guardian Drake",
-      "main_max_roll": 93,
+      "main_max_roll": 186,
       "rolls": 3,
       "entries": [
         {
@@ -103399,10 +103640,11 @@
             1,
             1
           ],
-          "weight": 3,
-          "out_of": 93,
+          "weight": 6,
+          "out_of": 186,
           "rarity": 0.0322581,
-          "section": "Weapons and armour"
+          "section": "Weapons and armour",
+          "published_rarity": "3/93"
         },
         {
           "item_id": 2501,
@@ -103411,10 +103653,11 @@
             1,
             1
           ],
-          "weight": 2,
-          "out_of": 93,
+          "weight": 4,
+          "out_of": 186,
           "rarity": 0.0215054,
-          "section": "Weapons and armour"
+          "section": "Weapons and armour",
+          "published_rarity": "2/93"
         },
         {
           "item_id": 2491,
@@ -103423,10 +103666,11 @@
             1,
             1
           ],
-          "weight": 1,
-          "out_of": 93,
+          "weight": 2,
+          "out_of": 186,
           "rarity": 0.0107527,
-          "section": "Weapons and armour"
+          "section": "Weapons and armour",
+          "published_rarity": "1/93"
         },
         {
           "item_id": 1407,
@@ -103435,10 +103679,11 @@
             1,
             1
           ],
-          "weight": 1,
-          "out_of": 93,
+          "weight": 2,
+          "out_of": 186,
           "rarity": 0.0107527,
-          "section": "Weapons and armour"
+          "section": "Weapons and armour",
+          "published_rarity": "1/93"
         },
         {
           "item_id": 1434,
@@ -103447,10 +103692,11 @@
             1,
             1
           ],
-          "weight": 1,
-          "out_of": 93,
+          "weight": 2,
+          "out_of": 186,
           "rarity": 0.0107527,
-          "section": "Weapons and armour"
+          "section": "Weapons and armour",
+          "published_rarity": "1/93"
         },
         {
           "item_id": 554,
@@ -103459,10 +103705,11 @@
             100,
             200
           ],
-          "weight": 10,
-          "out_of": 93,
+          "weight": 20,
+          "out_of": 186,
           "rarity": 0.1075269,
-          "section": "Runes and ammunition"
+          "section": "Runes and ammunition",
+          "published_rarity": "10/93"
         },
         {
           "item_id": 561,
@@ -103471,10 +103718,11 @@
             30,
             60
           ],
-          "weight": 10,
-          "out_of": 93,
+          "weight": 20,
+          "out_of": 186,
           "rarity": 0.1075269,
-          "section": "Runes and ammunition"
+          "section": "Runes and ammunition",
+          "published_rarity": "10/93"
         },
         {
           "item_id": 563,
@@ -103483,10 +103731,11 @@
             25,
             50
           ],
-          "weight": 10,
-          "out_of": 93,
+          "weight": 20,
+          "out_of": 186,
           "rarity": 0.1075269,
-          "section": "Runes and ammunition"
+          "section": "Runes and ammunition",
+          "published_rarity": "10/93"
         },
         {
           "item_id": 560,
@@ -103495,10 +103744,11 @@
             20,
             40
           ],
-          "weight": 10,
-          "out_of": 93,
+          "weight": 20,
+          "out_of": 186,
           "rarity": 0.1075269,
-          "section": "Runes and ammunition"
+          "section": "Runes and ammunition",
+          "published_rarity": "10/93"
         },
         {
           "item_id": 892,
@@ -103507,10 +103757,11 @@
             35,
             65
           ],
-          "weight": 10,
-          "out_of": 93,
+          "weight": 20,
+          "out_of": 186,
           "rarity": 0.1075269,
-          "section": "Runes and ammunition"
+          "section": "Runes and ammunition",
+          "published_rarity": "10/93"
         },
         {
           "item_id": 383,
@@ -103519,11 +103770,12 @@
             4,
             6
           ],
-          "weight": 2,
-          "out_of": 93,
-          "rarity": 0.0215054,
+          "weight": 3,
+          "out_of": 186,
+          "rarity": 0.016129,
           "section": "Shark drop table",
-          "noted": true
+          "noted": true,
+          "published_rarity": "1.5/93"
         },
         {
           "item_id": 30900,
@@ -103554,10 +103806,11 @@
             }
           ],
           "quantity_selection": "unknown",
-          "weight": 2,
-          "out_of": 93,
-          "rarity": 0.0215054,
-          "section": "Shark drop table"
+          "weight": 3,
+          "out_of": 186,
+          "rarity": 0.016129,
+          "section": "Shark drop table",
+          "published_rarity": "1.5/93"
         },
         {
           "item_id": 13439,
@@ -103566,11 +103819,12 @@
             4,
             6
           ],
-          "weight": 1,
-          "out_of": 93,
+          "weight": 2,
+          "out_of": 186,
           "rarity": 0.0107527,
           "section": "Shark drop table",
-          "noted": true
+          "noted": true,
+          "published_rarity": "1/93"
         },
         {
           "item_id": 995,
@@ -103579,10 +103833,11 @@
             1000,
             2000
           ],
-          "weight": 4,
-          "out_of": 93,
+          "weight": 8,
+          "out_of": 186,
           "rarity": 0.0430108,
-          "section": "Other"
+          "section": "Other",
+          "published_rarity": "4/93"
         },
         {
           "item_id": 1601,
@@ -103591,11 +103846,12 @@
             3,
             6
           ],
-          "weight": 4,
-          "out_of": 93,
+          "weight": 8,
+          "out_of": 186,
           "rarity": 0.0430108,
           "section": "Other",
-          "noted": true
+          "noted": true,
+          "published_rarity": "4/93"
         },
         {
           "item_id": 373,
@@ -103604,10 +103860,11 @@
             1,
             2
           ],
-          "weight": 4,
-          "out_of": 93,
+          "weight": 8,
+          "out_of": 186,
           "rarity": 0.0430108,
-          "section": "Other"
+          "section": "Other",
+          "published_rarity": "4/93"
         },
         {
           "item_id": 995,
@@ -103616,29 +103873,30 @@
             5000,
             7000
           ],
-          "weight": 1,
-          "out_of": 93,
+          "weight": 2,
+          "out_of": 186,
           "rarity": 0.0107527,
-          "section": "Other"
+          "section": "Other",
+          "published_rarity": "1/93"
         },
         {
           "shared_table": "herb",
-          "weight": 10,
-          "out_of": 93,
+          "weight": 20,
+          "out_of": 186,
           "rarity": 0.1075269,
           "section": "Herbs"
         },
         {
           "shared_table": "gem",
-          "weight": 1,
-          "out_of": 93,
+          "weight": 2,
+          "out_of": 186,
           "rarity": 0.0107527,
           "section": "Gem drop table"
         },
         {
           "shared_table": "rareSeed",
-          "weight": 1,
-          "out_of": 93,
+          "weight": 2,
+          "out_of": 186,
           "rarity": 0.0107527,
           "section": "Seeds"
         },
@@ -104148,7 +104406,7 @@
       "label": "Drops",
       "table_name": "H.A.M. Guard Drops",
       "wiki_page": "H.A.M. Guard",
-      "main_max_roll": 220,
+      "main_max_roll": 11000,
       "entries": [
         {
           "item_id": 526,
@@ -104168,8 +104426,8 @@
             1,
             1
           ],
-          "weight": 6,
-          "out_of": 220,
+          "weight": 300,
+          "out_of": 11000,
           "rarity": 0.0272727,
           "section": "Weapons and armour",
           "published_rarity": "3/110"
@@ -104181,8 +104439,8 @@
             1,
             1
           ],
-          "weight": 6,
-          "out_of": 220,
+          "weight": 300,
+          "out_of": 11000,
           "rarity": 0.0272727,
           "section": "Weapons and armour",
           "published_rarity": "3/110"
@@ -104194,8 +104452,8 @@
             1,
             1
           ],
-          "weight": 6,
-          "out_of": 220,
+          "weight": 300,
+          "out_of": 11000,
           "rarity": 0.0272727,
           "section": "Weapons and armour",
           "published_rarity": "3/110"
@@ -104207,8 +104465,8 @@
             1,
             1
           ],
-          "weight": 6,
-          "out_of": 220,
+          "weight": 300,
+          "out_of": 11000,
           "rarity": 0.0272727,
           "section": "Weapons and armour",
           "published_rarity": "3/110"
@@ -104220,8 +104478,8 @@
             1,
             1
           ],
-          "weight": 6,
-          "out_of": 220,
+          "weight": 300,
+          "out_of": 11000,
           "rarity": 0.0272727,
           "section": "Weapons and armour",
           "published_rarity": "3/110"
@@ -104233,8 +104491,8 @@
             1,
             1
           ],
-          "weight": 6,
-          "out_of": 220,
+          "weight": 300,
+          "out_of": 11000,
           "rarity": 0.0272727,
           "section": "Weapons and armour",
           "published_rarity": "3/110"
@@ -104246,8 +104504,8 @@
             1,
             1
           ],
-          "weight": 6,
-          "out_of": 220,
+          "weight": 300,
+          "out_of": 11000,
           "rarity": 0.0272727,
           "section": "Weapons and armour",
           "published_rarity": "3/110"
@@ -104259,9 +104517,9 @@
             1,
             1
           ],
-          "weight": 6,
-          "out_of": 220,
-          "rarity": 0.0272727,
+          "weight": 250,
+          "out_of": 11000,
+          "rarity": 0.0227273,
           "section": "Weapons and armour",
           "published_rarity": "2.5/110"
         },
@@ -104272,8 +104530,8 @@
             1,
             1
           ],
-          "weight": 4,
-          "out_of": 220,
+          "weight": 200,
+          "out_of": 11000,
           "rarity": 0.0181818,
           "section": "Weapons and armour",
           "published_rarity": "2/110"
@@ -104285,8 +104543,8 @@
             1,
             1
           ],
-          "weight": 4,
-          "out_of": 220,
+          "weight": 200,
+          "out_of": 11000,
           "rarity": 0.0181818,
           "section": "Weapons and armour",
           "published_rarity": "2/110"
@@ -104298,8 +104556,8 @@
             1,
             1
           ],
-          "weight": 4,
-          "out_of": 220,
+          "weight": 200,
+          "out_of": 11000,
           "rarity": 0.0181818,
           "section": "Weapons and armour",
           "published_rarity": "2/110"
@@ -104311,8 +104569,8 @@
             1,
             1
           ],
-          "weight": 4,
-          "out_of": 220,
+          "weight": 200,
+          "out_of": 11000,
           "rarity": 0.0181818,
           "section": "Weapons and armour",
           "published_rarity": "2/110"
@@ -104324,9 +104582,9 @@
             1,
             1
           ],
-          "weight": 2,
-          "out_of": 220,
-          "rarity": 0.0090909,
+          "weight": 133,
+          "out_of": 11000,
+          "rarity": 0.0120909,
           "section": "Weapons and armour",
           "published_rarity": "1.33/110"
         },
@@ -104337,9 +104595,9 @@
             1,
             1
           ],
-          "weight": 2,
-          "out_of": 220,
-          "rarity": 0.0090909,
+          "weight": 133,
+          "out_of": 11000,
+          "rarity": 0.0120909,
           "section": "Weapons and armour",
           "published_rarity": "1.33/110"
         },
@@ -104350,9 +104608,9 @@
             1,
             1
           ],
-          "weight": 2,
-          "out_of": 220,
-          "rarity": 0.0090909,
+          "weight": 133,
+          "out_of": 11000,
+          "rarity": 0.0120909,
           "section": "Weapons and armour",
           "published_rarity": "1.33/110"
         },
@@ -104363,8 +104621,8 @@
             1,
             1
           ],
-          "weight": 2,
-          "out_of": 220,
+          "weight": 100,
+          "out_of": 11000,
           "rarity": 0.0090909,
           "section": "Weapons and armour",
           "published_rarity": "1/110"
@@ -104376,8 +104634,8 @@
             1,
             1
           ],
-          "weight": 2,
-          "out_of": 220,
+          "weight": 100,
+          "out_of": 11000,
           "rarity": 0.0090909,
           "section": "Weapons and armour",
           "published_rarity": "1/110"
@@ -104389,9 +104647,9 @@
             1,
             12
           ],
-          "weight": 6,
-          "out_of": 220,
-          "rarity": 0.0272727,
+          "weight": 266,
+          "out_of": 11000,
+          "rarity": 0.0241818,
           "section": "Ammunition",
           "published_rarity": "2.66/110"
         },
@@ -104402,8 +104660,8 @@
             1,
             10
           ],
-          "weight": 4,
-          "out_of": 220,
+          "weight": 200,
+          "out_of": 11000,
           "rarity": 0.0181818,
           "section": "Ammunition",
           "published_rarity": "2/110"
@@ -104415,8 +104673,8 @@
             1,
             1
           ],
-          "weight": 2,
-          "out_of": 220,
+          "weight": 100,
+          "out_of": 11000,
           "rarity": 0.0090909,
           "section": "Herbs",
           "published_rarity": "1/110"
@@ -104428,9 +104686,9 @@
             1,
             1
           ],
-          "weight": 2,
-          "out_of": 220,
-          "rarity": 0.0090909,
+          "weight": 50,
+          "out_of": 11000,
+          "rarity": 0.0045455,
           "section": "Herbs",
           "published_rarity": "0.5/110"
         },
@@ -104441,9 +104699,9 @@
             1,
             1
           ],
-          "weight": 0,
-          "out_of": 220,
-          "rarity": 0.0,
+          "weight": 33,
+          "out_of": 11000,
+          "rarity": 0.003,
           "section": "Herbs",
           "published_rarity": "0.33/110"
         },
@@ -104454,8 +104712,8 @@
             1,
             3
           ],
-          "weight": 6,
-          "out_of": 220,
+          "weight": 300,
+          "out_of": 11000,
           "rarity": 0.0272727,
           "section": "Materials",
           "published_rarity": "3/110"
@@ -104467,8 +104725,8 @@
             1,
             3
           ],
-          "weight": 6,
-          "out_of": 220,
+          "weight": 300,
+          "out_of": 11000,
           "rarity": 0.0272727,
           "section": "Materials",
           "published_rarity": "3/110"
@@ -104480,8 +104738,8 @@
             1,
             1
           ],
-          "weight": 4,
-          "out_of": 220,
+          "weight": 200,
+          "out_of": 11000,
           "rarity": 0.0181818,
           "section": "Materials",
           "published_rarity": "2/110"
@@ -104493,8 +104751,8 @@
             1,
             1
           ],
-          "weight": 4,
-          "out_of": 220,
+          "weight": 200,
+          "out_of": 11000,
           "rarity": 0.0181818,
           "section": "Materials",
           "published_rarity": "2/110"
@@ -104506,8 +104764,8 @@
             1,
             1
           ],
-          "weight": 4,
-          "out_of": 220,
+          "weight": 200,
+          "out_of": 11000,
           "rarity": 0.0181818,
           "section": "Materials",
           "published_rarity": "2/110"
@@ -104519,8 +104777,8 @@
             1,
             1
           ],
-          "weight": 4,
-          "out_of": 220,
+          "weight": 200,
+          "out_of": 11000,
           "rarity": 0.0181818,
           "section": "Materials",
           "published_rarity": "2/110"
@@ -104532,8 +104790,8 @@
             1,
             3
           ],
-          "weight": 4,
-          "out_of": 220,
+          "weight": 200,
+          "out_of": 11000,
           "rarity": 0.0181818,
           "section": "Materials",
           "published_rarity": "2/110"
@@ -104545,8 +104803,8 @@
             1,
             3
           ],
-          "weight": 4,
-          "out_of": 220,
+          "weight": 200,
+          "out_of": 11000,
           "rarity": 0.0181818,
           "section": "Materials",
           "published_rarity": "2/110"
@@ -104558,9 +104816,9 @@
             1,
             20
           ],
-          "weight": 28,
-          "out_of": 220,
-          "rarity": 0.1272727,
+          "weight": 1350,
+          "out_of": 11000,
+          "rarity": 0.1227273,
           "section": "Other",
           "published_rarity": "13.5/110"
         },
@@ -104571,8 +104829,8 @@
             1,
             1
           ],
-          "weight": 8,
-          "out_of": 220,
+          "weight": 400,
+          "out_of": 11000,
           "rarity": 0.0363636,
           "section": "Other",
           "published_rarity": "4/110"
@@ -104584,8 +104842,8 @@
             1,
             1
           ],
-          "weight": 8,
-          "out_of": 220,
+          "weight": 400,
+          "out_of": 11000,
           "rarity": 0.0363636,
           "section": "Other",
           "published_rarity": "4/110"
@@ -104597,8 +104855,8 @@
             1,
             1
           ],
-          "weight": 8,
-          "out_of": 220,
+          "weight": 400,
+          "out_of": 11000,
           "rarity": 0.0363636,
           "section": "Other",
           "published_rarity": "4/110"
@@ -104610,8 +104868,8 @@
             1,
             6
           ],
-          "weight": 6,
-          "out_of": 220,
+          "weight": 300,
+          "out_of": 11000,
           "rarity": 0.0272727,
           "section": "Other",
           "published_rarity": "3/110"
@@ -104623,8 +104881,8 @@
             1,
             10
           ],
-          "weight": 4,
-          "out_of": 220,
+          "weight": 200,
+          "out_of": 11000,
           "rarity": 0.0181818,
           "section": "Other",
           "published_rarity": "2/110"
@@ -104636,8 +104894,8 @@
             1,
             1
           ],
-          "weight": 4,
-          "out_of": 220,
+          "weight": 200,
+          "out_of": 11000,
           "rarity": 0.0181818,
           "section": "Other",
           "published_rarity": "2/110"
@@ -104649,8 +104907,8 @@
             1,
             1
           ],
-          "weight": 4,
-          "out_of": 220,
+          "weight": 200,
+          "out_of": 11000,
           "rarity": 0.0181818,
           "section": "Other",
           "published_rarity": "2/110"
@@ -104662,16 +104920,16 @@
             1,
             1
           ],
-          "weight": 4,
-          "out_of": 220,
+          "weight": 200,
+          "out_of": 11000,
           "rarity": 0.0181818,
           "section": "Other",
           "published_rarity": "2/110"
         },
         {
           "shared_table": "seed",
-          "weight": 19,
-          "out_of": 220,
+          "weight": 950,
+          "out_of": 11000,
           "rarity": 0.0863636,
           "section": "Seeds"
         }
@@ -124143,7 +124401,7 @@
       "label": "Drops",
       "table_name": "Kraken Drops",
       "wiki_page": "Kraken",
-      "main_max_roll": 128,
+      "main_max_roll": 512,
       "entries": [
         {
           "item_id": 1403,
@@ -124152,10 +124410,11 @@
             1,
             1
           ],
-          "weight": 3,
-          "out_of": 128,
+          "weight": 12,
+          "out_of": 512,
           "rarity": 0.0234375,
-          "section": "Weapons and armour"
+          "section": "Weapons and armour",
+          "published_rarity": "3/128"
         },
         {
           "item_id": 1347,
@@ -124164,10 +124423,11 @@
             1,
             1
           ],
-          "weight": 2,
-          "out_of": 128,
+          "weight": 8,
+          "out_of": 512,
           "rarity": 0.015625,
-          "section": "Weapons and armour"
+          "section": "Weapons and armour",
+          "published_rarity": "2/128"
         },
         {
           "item_id": 1303,
@@ -124176,10 +124436,11 @@
             1,
             1
           ],
-          "weight": 2,
-          "out_of": 128,
+          "weight": 8,
+          "out_of": 512,
           "rarity": 0.015625,
-          "section": "Weapons and armour"
+          "section": "Weapons and armour",
+          "published_rarity": "2/128"
         },
         {
           "item_id": 4091,
@@ -124188,10 +124449,11 @@
             1,
             1
           ],
-          "weight": 1,
-          "out_of": 128,
+          "weight": 4,
+          "out_of": 512,
           "rarity": 0.0078125,
-          "section": "Weapons and armour"
+          "section": "Weapons and armour",
+          "published_rarity": "1/128"
         },
         {
           "item_id": 4093,
@@ -124200,10 +124462,11 @@
             1,
             1
           ],
-          "weight": 1,
-          "out_of": 128,
+          "weight": 4,
+          "out_of": 512,
           "rarity": 0.0078125,
-          "section": "Weapons and armour"
+          "section": "Weapons and armour",
+          "published_rarity": "1/128"
         },
         {
           "item_id": 555,
@@ -124212,10 +124475,11 @@
             400,
             400
           ],
-          "weight": 10,
-          "out_of": 128,
+          "weight": 40,
+          "out_of": 512,
           "rarity": 0.078125,
-          "section": "Runes"
+          "section": "Runes",
+          "published_rarity": "10/128"
         },
         {
           "item_id": 4695,
@@ -124224,10 +124488,11 @@
             100,
             100
           ],
-          "weight": 4,
-          "out_of": 128,
+          "weight": 16,
+          "out_of": 512,
           "rarity": 0.03125,
-          "section": "Runes"
+          "section": "Runes",
+          "published_rarity": "4/128"
         },
         {
           "item_id": 562,
@@ -124236,10 +124501,11 @@
             200,
             200
           ],
-          "weight": 10,
-          "out_of": 128,
+          "weight": 40,
+          "out_of": 512,
           "rarity": 0.078125,
-          "section": "Runes"
+          "section": "Runes",
+          "published_rarity": "10/128"
         },
         {
           "item_id": 560,
@@ -124248,10 +124514,11 @@
             150,
             150
           ],
-          "weight": 10,
-          "out_of": 128,
+          "weight": 40,
+          "out_of": 512,
           "rarity": 0.078125,
-          "section": "Runes"
+          "section": "Runes",
+          "published_rarity": "10/128"
         },
         {
           "item_id": 565,
@@ -124260,10 +124527,11 @@
             60,
             60
           ],
-          "weight": 10,
-          "out_of": 128,
+          "weight": 40,
+          "out_of": 512,
           "rarity": 0.078125,
-          "section": "Runes"
+          "section": "Runes",
+          "published_rarity": "10/128"
         },
         {
           "item_id": 566,
@@ -124272,10 +124540,11 @@
             50,
             50
           ],
-          "weight": 7,
-          "out_of": 128,
+          "weight": 28,
+          "out_of": 512,
           "rarity": 0.0546875,
-          "section": "Runes"
+          "section": "Runes",
+          "published_rarity": "7/128"
         },
         {
           "item_id": 5321,
@@ -124284,10 +124553,11 @@
             24,
             24
           ],
-          "weight": 3,
-          "out_of": 128,
+          "weight": 12,
+          "out_of": 512,
           "rarity": 0.0234375,
-          "section": "Seeds"
+          "section": "Seeds",
+          "published_rarity": "3/128"
         },
         {
           "item_id": 5304,
@@ -124296,10 +124566,11 @@
             2,
             2
           ],
-          "weight": 1,
-          "out_of": 128,
+          "weight": 4,
+          "out_of": 512,
           "rarity": 0.0078125,
-          "section": "Seeds"
+          "section": "Seeds",
+          "published_rarity": "1/128"
         },
         {
           "item_id": 5316,
@@ -124308,10 +124579,11 @@
             1,
             1
           ],
-          "weight": 1,
-          "out_of": 128,
+          "weight": 4,
+          "out_of": 512,
           "rarity": 0.0078125,
-          "section": "Seeds"
+          "section": "Seeds",
+          "published_rarity": "1/128"
         },
         {
           "item_id": 401,
@@ -124320,11 +124592,12 @@
             125,
             125
           ],
-          "weight": 3,
-          "out_of": 128,
+          "weight": 12,
+          "out_of": 512,
           "rarity": 0.0234375,
           "section": "Materials",
-          "noted": true
+          "noted": true,
+          "published_rarity": "3/128"
         },
         {
           "item_id": 1391,
@@ -124333,11 +124606,12 @@
             10,
             10
           ],
-          "weight": 4,
-          "out_of": 128,
+          "weight": 16,
+          "out_of": 512,
           "rarity": 0.03125,
           "section": "Materials",
-          "noted": true
+          "noted": true,
+          "published_rarity": "4/128"
         },
         {
           "item_id": 567,
@@ -124346,11 +124620,12 @@
             50,
             50
           ],
-          "weight": 2,
-          "out_of": 128,
+          "weight": 8,
+          "out_of": 512,
           "rarity": 0.015625,
           "section": "Materials",
-          "noted": true
+          "noted": true,
+          "published_rarity": "2/128"
         },
         {
           "item_id": 1601,
@@ -124359,11 +124634,12 @@
             8,
             8
           ],
-          "weight": 1,
-          "out_of": 128,
+          "weight": 4,
+          "out_of": 512,
           "rarity": 0.0078125,
           "section": "Materials",
-          "noted": true
+          "noted": true,
+          "published_rarity": "1/128"
         },
         {
           "item_id": 8778,
@@ -124372,11 +124648,12 @@
             60,
             60
           ],
-          "weight": 3,
-          "out_of": 128,
+          "weight": 12,
+          "out_of": 512,
           "rarity": 0.0234375,
           "section": "Materials",
-          "noted": true
+          "noted": true,
+          "published_rarity": "3/128"
         },
         {
           "item_id": 2363,
@@ -124385,10 +124662,11 @@
             2,
             2
           ],
-          "weight": 1,
-          "out_of": 128,
+          "weight": 4,
+          "out_of": 512,
           "rarity": 0.0078125,
-          "section": "Materials"
+          "section": "Materials",
+          "published_rarity": "1/128"
         },
         {
           "item_id": 383,
@@ -124397,11 +124675,12 @@
             50,
             50
           ],
-          "weight": 2,
-          "out_of": 128,
+          "weight": 8,
+          "out_of": 512,
           "rarity": 0.015625,
           "section": "Materials",
-          "noted": true
+          "noted": true,
+          "published_rarity": "2/128"
         },
         {
           "item_id": 7944,
@@ -124410,11 +124689,12 @@
             100,
             100
           ],
-          "weight": 2,
-          "out_of": 128,
+          "weight": 8,
+          "out_of": 512,
           "rarity": 0.015625,
           "section": "Materials",
-          "noted": true
+          "noted": true,
+          "published_rarity": "2/128"
         },
         {
           "item_id": 3051,
@@ -124423,11 +124703,12 @@
             6,
             6
           ],
-          "weight": 2,
-          "out_of": 128,
+          "weight": 8,
+          "out_of": 512,
           "rarity": 0.015625,
           "section": "Materials",
-          "noted": true
+          "noted": true,
+          "published_rarity": "2/128"
         },
         {
           "item_id": 995,
@@ -124436,10 +124717,11 @@
             10000,
             19999
           ],
-          "weight": 15,
-          "out_of": 128,
+          "weight": 60,
+          "out_of": 512,
           "rarity": 0.1171875,
-          "section": "Other"
+          "section": "Other",
+          "published_rarity": "15/128"
         },
         {
           "item_id": 385,
@@ -124448,10 +124730,11 @@
             5,
             5
           ],
-          "weight": 7,
-          "out_of": 128,
+          "weight": 28,
+          "out_of": 512,
           "rarity": 0.0546875,
-          "section": "Other"
+          "section": "Other",
+          "published_rarity": "7/128"
         },
         {
           "item_id": 7114,
@@ -124460,10 +124743,11 @@
             1,
             1
           ],
-          "weight": 4,
-          "out_of": 128,
+          "weight": 16,
+          "out_of": 512,
           "rarity": 0.03125,
-          "section": "Other"
+          "section": "Other",
+          "published_rarity": "4/128"
         },
         {
           "item_id": 10925,
@@ -124472,10 +124756,11 @@
             2,
             2
           ],
-          "weight": 4,
-          "out_of": 128,
+          "weight": 16,
+          "out_of": 512,
           "rarity": 0.03125,
-          "section": "Other"
+          "section": "Other",
+          "published_rarity": "4/128"
         },
         {
           "item_id": 403,
@@ -124484,10 +124769,11 @@
             5,
             5
           ],
-          "weight": 3,
-          "out_of": 128,
+          "weight": 12,
+          "out_of": 512,
           "rarity": 0.0234375,
-          "section": "Other"
+          "section": "Other",
+          "published_rarity": "3/128"
         },
         {
           "item_id": 311,
@@ -124496,10 +124782,11 @@
             1,
             1
           ],
-          "weight": 1,
-          "out_of": 128,
+          "weight": 4,
+          "out_of": 512,
           "rarity": 0.0078125,
-          "section": "Other"
+          "section": "Other",
+          "published_rarity": "1/128"
         },
         {
           "item_id": 1925,
@@ -124508,10 +124795,11 @@
             1,
             1
           ],
-          "weight": 1,
-          "out_of": 128,
+          "weight": 4,
+          "out_of": 512,
           "rarity": 0.0078125,
-          "section": "Other"
+          "section": "Other",
+          "published_rarity": "1/128"
         },
         {
           "item_id": 989,
@@ -124520,10 +124808,11 @@
             1,
             1
           ],
-          "weight": 1,
-          "out_of": 128,
+          "weight": 4,
+          "out_of": 512,
           "rarity": 0.0078125,
-          "section": "Other"
+          "section": "Other",
+          "published_rarity": "1/128"
         },
         {
           "item_id": 686,
@@ -124532,10 +124821,11 @@
             1,
             1
           ],
-          "weight": 2,
-          "out_of": 128,
-          "rarity": 0.015625,
-          "section": "Other"
+          "weight": 7,
+          "out_of": 512,
+          "rarity": 0.0136719,
+          "section": "Other",
+          "published_rarity": "1.75/128"
         },
         {
           "item_id": 5952,
@@ -124544,11 +124834,12 @@
             2,
             2
           ],
-          "weight": 2,
-          "out_of": 128,
+          "weight": 8,
+          "out_of": 512,
           "rarity": 0.015625,
           "section": "Other",
-          "noted": true
+          "noted": true,
+          "published_rarity": "2/128"
         },
         {
           "item_id": 1645,
@@ -124557,15 +124848,16 @@
             1,
             1
           ],
-          "weight": 1,
-          "out_of": 128,
+          "weight": 4,
+          "out_of": 512,
           "rarity": 0.0078125,
-          "section": "Other"
+          "section": "Other",
+          "published_rarity": "1/128"
         },
         {
           "shared_table": "gem",
-          "weight": 2,
-          "out_of": 128,
+          "weight": 8,
+          "out_of": 512,
           "rarity": 0.015625,
           "section": "Gem drop table"
         },
@@ -137881,7 +138173,7 @@
       "label": "Drops",
       "table_name": "Mithril dragon Drops",
       "wiki_page": "Mithril dragon",
-      "main_max_roll": 132,
+      "main_max_roll": 128,
       "entries": [
         {
           "item_id": 536,
@@ -137916,8 +138208,8 @@
             1
           ],
           "weight": 8,
-          "out_of": 132,
-          "rarity": 0.0606061,
+          "out_of": 128,
+          "rarity": 0.0625,
           "section": "Weapons and armour"
         },
         {
@@ -137928,8 +138220,8 @@
             14
           ],
           "weight": 7,
-          "out_of": 132,
-          "rarity": 0.0530303,
+          "out_of": 128,
+          "rarity": 0.0546875,
           "section": "Weapons and armour"
         },
         {
@@ -137940,11 +138232,21 @@
             1
           ],
           "weight": 4,
-          "out_of": 132,
-          "rarity": 0.030303,
+          "out_of": 128,
+          "rarity": 0.03125,
           "section": "Weapons and armour",
           "notes": [
             "There is a chance players will receive a rune battleaxe together with a shark"
+          ],
+          "bonus_drops": [
+            {
+              "item_id": 385,
+              "name": "Shark",
+              "quantity": [
+                1,
+                1
+              ]
+            }
           ]
         },
         {
@@ -137955,8 +138257,8 @@
             8
           ],
           "weight": 3,
-          "out_of": 132,
-          "rarity": 0.0227273,
+          "out_of": 128,
+          "rarity": 0.0234375,
           "section": "Weapons and armour"
         },
         {
@@ -137967,8 +138269,8 @@
             1
           ],
           "weight": 3,
-          "out_of": 132,
-          "rarity": 0.0227273,
+          "out_of": 128,
+          "rarity": 0.0234375,
           "section": "Weapons and armour"
         },
         {
@@ -137979,8 +138281,8 @@
             1
           ],
           "weight": 2,
-          "out_of": 132,
-          "rarity": 0.0151515,
+          "out_of": 128,
+          "rarity": 0.015625,
           "section": "Weapons and armour"
         },
         {
@@ -137991,8 +138293,8 @@
             1
           ],
           "weight": 1,
-          "out_of": 132,
-          "rarity": 0.0075758,
+          "out_of": 128,
+          "rarity": 0.0078125,
           "section": "Weapons and armour"
         },
         {
@@ -138003,8 +138305,8 @@
             27
           ],
           "weight": 19,
-          "out_of": 132,
-          "rarity": 0.1439394,
+          "out_of": 128,
+          "rarity": 0.1484375,
           "section": "Runes and ammunition"
         },
         {
@@ -138015,8 +138317,8 @@
             8
           ],
           "weight": 14,
-          "out_of": 132,
-          "rarity": 0.1060606,
+          "out_of": 128,
+          "rarity": 0.109375,
           "section": "Runes and ammunition"
         },
         {
@@ -138027,8 +138329,8 @@
             21
           ],
           "weight": 6,
-          "out_of": 132,
-          "rarity": 0.0454545,
+          "out_of": 128,
+          "rarity": 0.046875,
           "section": "Runes and ammunition"
         },
         {
@@ -138039,8 +138341,8 @@
             10
           ],
           "weight": 5,
-          "out_of": 132,
-          "rarity": 0.0378788,
+          "out_of": 128,
+          "rarity": 0.0390625,
           "section": "Runes and ammunition"
         },
         {
@@ -138051,8 +138353,8 @@
             8
           ],
           "weight": 3,
-          "out_of": 132,
-          "rarity": 0.0227273,
+          "out_of": 128,
+          "rarity": 0.0234375,
           "section": "Runes and ammunition"
         },
         {
@@ -138063,24 +138365,9 @@
             1
           ],
           "weight": 6,
-          "out_of": 132,
-          "rarity": 0.0454545,
+          "out_of": 128,
+          "rarity": 0.046875,
           "section": "Consumables"
-        },
-        {
-          "item_id": 385,
-          "name": "Shark",
-          "quantity": [
-            1,
-            1
-          ],
-          "weight": 4,
-          "out_of": 132,
-          "rarity": 0.030303,
-          "section": "Consumables",
-          "notes": [
-            "There is a chance players will receive a rune battleaxe together with a shark"
-          ]
         },
         {
           "item_id": 11465,
@@ -138090,8 +138377,8 @@
             1
           ],
           "weight": 2,
-          "out_of": 132,
-          "rarity": 0.0151515,
+          "out_of": 128,
+          "rarity": 0.015625,
           "section": "Consumables"
         },
         {
@@ -138102,8 +138389,8 @@
             6
           ],
           "weight": 2,
-          "out_of": 132,
-          "rarity": 0.0151515,
+          "out_of": 128,
+          "rarity": 0.015625,
           "section": "Consumables"
         },
         {
@@ -138114,8 +138401,8 @@
             1
           ],
           "weight": 2,
-          "out_of": 132,
-          "rarity": 0.0151515,
+          "out_of": 128,
+          "rarity": 0.015625,
           "section": "Consumables"
         },
         {
@@ -138126,8 +138413,8 @@
             1
           ],
           "weight": 2,
-          "out_of": 132,
-          "rarity": 0.0151515,
+          "out_of": 128,
+          "rarity": 0.015625,
           "section": "Consumables"
         },
         {
@@ -138138,8 +138425,8 @@
             1
           ],
           "weight": 2,
-          "out_of": 132,
-          "rarity": 0.0151515,
+          "out_of": 128,
+          "rarity": 0.015625,
           "section": "Consumables"
         },
         {
@@ -138150,8 +138437,8 @@
             600
           ],
           "weight": 17,
-          "out_of": 132,
-          "rarity": 0.1287879,
+          "out_of": 128,
+          "rarity": 0.1328125,
           "section": "Other"
         },
         {
@@ -138162,8 +138449,8 @@
             876
           ],
           "weight": 7,
-          "out_of": 132,
-          "rarity": 0.0530303,
+          "out_of": 128,
+          "rarity": 0.0546875,
           "section": "Other",
           "notes": [
             "876 coins are only dropped if Monkey Madness II has not been completed.",
@@ -138178,8 +138465,8 @@
             15
           ],
           "weight": 7,
-          "out_of": 132,
-          "rarity": 0.0530303,
+          "out_of": 128,
+          "rarity": 0.0546875,
           "section": "Other",
           "notes": [
             "Dragon javelin tips are only dropped after completion of Monkey Madness II.",
@@ -138194,8 +138481,8 @@
             1
           ],
           "weight": 3,
-          "out_of": 132,
-          "rarity": 0.0227273,
+          "out_of": 128,
+          "rarity": 0.0234375,
           "section": "Other"
         },
         {
@@ -138206,8 +138493,8 @@
             2
           ],
           "weight": 3,
-          "out_of": 132,
-          "rarity": 0.0227273,
+          "out_of": 128,
+          "rarity": 0.0234375,
           "section": "Other"
         },
         {
@@ -138218,22 +138505,22 @@
             1
           ],
           "weight": 2,
-          "out_of": 132,
-          "rarity": 0.0151515,
+          "out_of": 128,
+          "rarity": 0.015625,
           "section": "Other"
         },
         {
           "shared_table": "rareDrop",
           "weight": 1,
-          "out_of": 132,
-          "rarity": 0.0075758,
+          "out_of": 128,
+          "rarity": 0.0078125,
           "section": "Rare drop table"
         },
         {
           "shared_table": "gem",
           "weight": 4,
-          "out_of": 132,
-          "rarity": 0.030303,
+          "out_of": 128,
+          "rarity": 0.03125,
           "section": "Gem drop table"
         },
         {
@@ -153056,7 +153343,7 @@
       "label": "Drops",
       "table_name": "Phantom Muspah Drops",
       "wiki_page": "Phantom Muspah",
-      "main_max_roll": 235,
+      "main_max_roll": 940,
       "entries": [
         {
           "item_id": 1201,
@@ -153065,11 +153352,12 @@
             3,
             3
           ],
-          "weight": 10,
-          "out_of": 235,
+          "weight": 40,
+          "out_of": 940,
           "rarity": 0.0425532,
           "section": "Weapons and armour",
-          "noted": true
+          "noted": true,
+          "published_rarity": "10/235"
         },
         {
           "item_id": 4585,
@@ -153078,10 +153366,11 @@
             1,
             1
           ],
-          "weight": 5,
-          "out_of": 235,
+          "weight": 20,
+          "out_of": 940,
           "rarity": 0.0212766,
-          "section": "Weapons and armour"
+          "section": "Weapons and armour",
+          "published_rarity": "5/235"
         },
         {
           "item_id": 1079,
@@ -153090,11 +153379,12 @@
             3,
             3
           ],
-          "weight": 5,
-          "out_of": 235,
+          "weight": 20,
+          "out_of": 940,
           "rarity": 0.0212766,
           "section": "Weapons and armour",
-          "noted": true
+          "noted": true,
+          "published_rarity": "5/235"
         },
         {
           "item_id": 2503,
@@ -153103,10 +153393,11 @@
             1,
             1
           ],
-          "weight": 5,
-          "out_of": 235,
+          "weight": 20,
+          "out_of": 940,
           "rarity": 0.0212766,
-          "section": "Weapons and armour"
+          "section": "Weapons and armour",
+          "published_rarity": "5/235"
         },
         {
           "item_id": 4087,
@@ -153115,10 +153406,11 @@
             2,
             2
           ],
-          "weight": 4,
-          "out_of": 235,
+          "weight": 16,
+          "out_of": 940,
           "rarity": 0.0170213,
-          "section": "Weapons and armour"
+          "section": "Weapons and armour",
+          "published_rarity": "4/235"
         },
         {
           "item_id": 1289,
@@ -153127,10 +153419,11 @@
             1,
             1
           ],
-          "weight": 1,
-          "out_of": 235,
+          "weight": 4,
+          "out_of": 940,
           "rarity": 0.0042553,
-          "section": "Weapons and armour"
+          "section": "Weapons and armour",
+          "published_rarity": "1/235"
         },
         {
           "item_id": 563,
@@ -153139,10 +153432,11 @@
             146,
             146
           ],
-          "weight": 10,
-          "out_of": 235,
+          "weight": 40,
+          "out_of": 940,
           "rarity": 0.0425532,
-          "section": "Runes and ammunition"
+          "section": "Runes and ammunition",
+          "published_rarity": "10/235"
         },
         {
           "item_id": 566,
@@ -153151,10 +153445,11 @@
             380,
             380
           ],
-          "weight": 10,
-          "out_of": 235,
+          "weight": 40,
+          "out_of": 940,
           "rarity": 0.0425532,
-          "section": "Runes and ammunition"
+          "section": "Runes and ammunition",
+          "published_rarity": "10/235"
         },
         {
           "item_id": 560,
@@ -153163,10 +153458,11 @@
             428,
             428
           ],
-          "weight": 10,
-          "out_of": 235,
+          "weight": 40,
+          "out_of": 940,
           "rarity": 0.0425532,
-          "section": "Runes and ammunition"
+          "section": "Runes and ammunition",
+          "published_rarity": "10/235"
         },
         {
           "item_id": 4697,
@@ -153175,10 +153471,11 @@
             314,
             314
           ],
-          "weight": 15,
-          "out_of": 235,
+          "weight": 60,
+          "out_of": 940,
           "rarity": 0.0638298,
-          "section": "Runes and ammunition"
+          "section": "Runes and ammunition",
+          "published_rarity": "15/235"
         },
         {
           "item_id": 562,
@@ -153187,10 +153484,11 @@
             480,
             480
           ],
-          "weight": 5,
-          "out_of": 235,
+          "weight": 20,
+          "out_of": 940,
           "rarity": 0.0212766,
-          "section": "Runes and ammunition"
+          "section": "Runes and ammunition",
+          "published_rarity": "5/235"
         },
         {
           "item_id": 554,
@@ -153199,10 +153497,11 @@
             1964,
             1964
           ],
-          "weight": 5,
-          "out_of": 235,
+          "weight": 20,
+          "out_of": 940,
           "rarity": 0.0212766,
-          "section": "Runes and ammunition"
+          "section": "Runes and ammunition",
+          "published_rarity": "5/235"
         },
         {
           "item_id": 2,
@@ -153211,10 +153510,11 @@
             670,
             670
           ],
-          "weight": 5,
-          "out_of": 235,
+          "weight": 20,
+          "out_of": 940,
           "rarity": 0.0212766,
-          "section": "Runes and ammunition"
+          "section": "Runes and ammunition",
+          "published_rarity": "5/235"
         },
         {
           "item_id": 3049,
@@ -153223,11 +153523,12 @@
             40,
             40
           ],
-          "weight": 3,
-          "out_of": 235,
+          "weight": 12,
+          "out_of": 940,
           "rarity": 0.012766,
           "section": "Herbs",
-          "noted": true
+          "noted": true,
+          "published_rarity": "3/235"
         },
         {
           "item_id": 5315,
@@ -153236,10 +153537,11 @@
             2,
             2
           ],
-          "weight": 5,
-          "out_of": 235,
+          "weight": 20,
+          "out_of": 940,
           "rarity": 0.0212766,
-          "section": "Seeds"
+          "section": "Seeds",
+          "published_rarity": "5/235"
         },
         {
           "item_id": 5304,
@@ -153248,10 +153550,11 @@
             2,
             2
           ],
-          "weight": 5,
-          "out_of": 235,
+          "weight": 20,
+          "out_of": 940,
           "rarity": 0.0212766,
-          "section": "Seeds"
+          "section": "Seeds",
+          "published_rarity": "5/235"
         },
         {
           "item_id": 5289,
@@ -153260,10 +153563,11 @@
             2,
             2
           ],
-          "weight": 5,
-          "out_of": 235,
+          "weight": 20,
+          "out_of": 940,
           "rarity": 0.0212766,
-          "section": "Seeds"
+          "section": "Seeds",
+          "published_rarity": "5/235"
         },
         {
           "item_id": 5295,
@@ -153272,10 +153576,11 @@
             3,
             3
           ],
-          "weight": 5,
-          "out_of": 235,
+          "weight": 20,
+          "out_of": 940,
           "rarity": 0.0212766,
-          "section": "Seeds"
+          "section": "Seeds",
+          "published_rarity": "5/235"
         },
         {
           "item_id": 5300,
@@ -153284,10 +153589,11 @@
             5,
             5
           ],
-          "weight": 4,
-          "out_of": 235,
+          "weight": 16,
+          "out_of": 940,
           "rarity": 0.0170213,
-          "section": "Seeds"
+          "section": "Seeds",
+          "published_rarity": "4/235"
         },
         {
           "item_id": 5295,
@@ -153296,10 +153602,11 @@
             5,
             5
           ],
-          "weight": 3,
-          "out_of": 235,
+          "weight": 12,
+          "out_of": 940,
           "rarity": 0.012766,
-          "section": "Seeds"
+          "section": "Seeds",
+          "published_rarity": "3/235"
         },
         {
           "item_id": 5317,
@@ -153308,10 +153615,11 @@
             1,
             1
           ],
-          "weight": 2,
-          "out_of": 235,
+          "weight": 8,
+          "out_of": 940,
           "rarity": 0.0085106,
-          "section": "Seeds"
+          "section": "Seeds",
+          "published_rarity": "2/235"
         },
         {
           "item_id": 449,
@@ -153320,11 +153628,12 @@
             22,
             22
           ],
-          "weight": 10,
-          "out_of": 235,
+          "weight": 40,
+          "out_of": 940,
           "rarity": 0.0425532,
           "section": "Resources",
-          "noted": true
+          "noted": true,
+          "published_rarity": "10/235"
         },
         {
           "item_id": 444,
@@ -153333,11 +153642,12 @@
             180,
             180
           ],
-          "weight": 10,
-          "out_of": 235,
+          "weight": 40,
+          "out_of": 940,
           "rarity": 0.0425532,
           "section": "Resources",
-          "noted": true
+          "noted": true,
+          "published_rarity": "10/235"
         },
         {
           "item_id": 8780,
@@ -153346,11 +153656,12 @@
             22,
             22
           ],
-          "weight": 10,
-          "out_of": 235,
+          "weight": 40,
+          "out_of": 940,
           "rarity": 0.0425532,
           "section": "Resources",
-          "noted": true
+          "noted": true,
+          "published_rarity": "10/235"
         },
         {
           "item_id": 1775,
@@ -153359,11 +153670,12 @@
             89,
             89
           ],
-          "weight": 15,
-          "out_of": 235,
+          "weight": 60,
+          "out_of": 940,
           "rarity": 0.0638298,
           "section": "Resources",
-          "noted": true
+          "noted": true,
+          "published_rarity": "15/235"
         },
         {
           "item_id": 7936,
@@ -153372,11 +153684,12 @@
             2314,
             2314
           ],
-          "weight": 5,
-          "out_of": 235,
+          "weight": 20,
+          "out_of": 940,
           "rarity": 0.0212766,
           "section": "Resources",
-          "noted": true
+          "noted": true,
+          "published_rarity": "5/235"
         },
         {
           "item_id": 453,
@@ -153385,11 +153698,12 @@
             163,
             163
           ],
-          "weight": 5,
-          "out_of": 235,
+          "weight": 20,
+          "out_of": 940,
           "rarity": 0.0212766,
           "section": "Resources",
-          "noted": true
+          "noted": true,
+          "published_rarity": "5/235"
         },
         {
           "item_id": 451,
@@ -153398,11 +153712,12 @@
             18,
             18
           ],
-          "weight": 3,
-          "out_of": 235,
+          "weight": 12,
+          "out_of": 940,
           "rarity": 0.012766,
           "section": "Resources",
-          "noted": true
+          "noted": true,
+          "published_rarity": "3/235"
         },
         {
           "item_id": 442,
@@ -153411,11 +153726,12 @@
             101,
             101
           ],
-          "weight": 2,
-          "out_of": 235,
+          "weight": 8,
+          "out_of": 940,
           "rarity": 0.0085106,
           "section": "Resources",
-          "noted": true
+          "noted": true,
+          "published_rarity": "2/235"
         },
         {
           "item_id": 571,
@@ -153424,11 +153740,12 @@
             21,
             21
           ],
-          "weight": 15,
-          "out_of": 235,
+          "weight": 60,
+          "out_of": 940,
           "rarity": 0.0638298,
           "section": "Resources",
-          "noted": true
+          "noted": true,
+          "published_rarity": "15/235"
         },
         {
           "item_id": 21930,
@@ -153437,10 +153754,11 @@
             89,
             89
           ],
-          "weight": 10,
-          "out_of": 235,
+          "weight": 40,
+          "out_of": 940,
           "rarity": 0.0425532,
-          "section": "Resources"
+          "section": "Resources",
+          "published_rarity": "10/235"
         },
         {
           "item_id": 225,
@@ -153449,11 +153767,12 @@
             21,
             21
           ],
-          "weight": 3,
-          "out_of": 235,
+          "weight": 12,
+          "out_of": 940,
           "rarity": 0.012766,
           "section": "Resources",
-          "noted": true
+          "noted": true,
+          "published_rarity": "3/235"
         },
         {
           "item_id": 383,
@@ -153462,11 +153781,12 @@
             28,
             28
           ],
-          "weight": 4,
-          "out_of": 235,
-          "rarity": 0.0170213,
+          "weight": 15,
+          "out_of": 940,
+          "rarity": 0.0159574,
           "section": "Shark drop table",
-          "noted": true
+          "noted": true,
+          "published_rarity": "3.75/235"
         },
         {
           "item_id": 30900,
@@ -153475,10 +153795,11 @@
             56,
             56
           ],
-          "weight": 4,
-          "out_of": 235,
-          "rarity": 0.0170213,
-          "section": "Shark drop table"
+          "weight": 15,
+          "out_of": 940,
+          "rarity": 0.0159574,
+          "section": "Shark drop table",
+          "published_rarity": "3.75/235"
         },
         {
           "item_id": 391,
@@ -153487,23 +153808,24 @@
             28,
             28
           ],
-          "weight": 3,
-          "out_of": 235,
-          "rarity": 0.012766,
+          "weight": 10,
+          "out_of": 940,
+          "rarity": 0.0106383,
           "section": "Shark drop table",
-          "noted": true
+          "noted": true,
+          "published_rarity": "2.5/235"
         },
         {
           "shared_table": "rareDrop",
-          "weight": 5,
-          "out_of": 235,
+          "weight": 20,
+          "out_of": 940,
           "rarity": 0.0212766,
           "section": "Rare drop table"
         },
         {
           "shared_table": "treeHerbSeed",
-          "weight": 5,
-          "out_of": 235,
+          "weight": 20,
+          "out_of": 940,
           "rarity": 0.0212766,
           "section": "Seeds",
           "quantity_multiplier": [
@@ -180161,7 +180483,7 @@
       "label": "Drops",
       "table_name": "Sea Snake Hatchling Drops",
       "wiki_page": "Sea Snake Hatchling",
-      "main_max_roll": 147,
+      "main_max_roll": 128,
       "entries": [
         {
           "item_id": 526,
@@ -180182,8 +180504,8 @@
             15
           ],
           "weight": 2,
-          "out_of": 147,
-          "rarity": 0.0136054,
+          "out_of": 128,
+          "rarity": 0.015625,
           "section": "Runes and ammunition"
         },
         {
@@ -180194,8 +180516,8 @@
             1
           ],
           "weight": 2,
-          "out_of": 147,
-          "rarity": 0.0136054,
+          "out_of": 128,
+          "rarity": 0.015625,
           "section": "Runes and ammunition"
         },
         {
@@ -180206,8 +180528,8 @@
             4
           ],
           "weight": 2,
-          "out_of": 147,
-          "rarity": 0.0136054,
+          "out_of": 128,
+          "rarity": 0.015625,
           "section": "Runes and ammunition"
         },
         {
@@ -180218,8 +180540,8 @@
             44
           ],
           "weight": 60,
-          "out_of": 147,
-          "rarity": 0.4081633,
+          "out_of": 128,
+          "rarity": 0.46875,
           "section": "Coins"
         },
         {
@@ -180230,8 +180552,8 @@
             32
           ],
           "weight": 11,
-          "out_of": 147,
-          "rarity": 0.0748299,
+          "out_of": 128,
+          "rarity": 0.0859375,
           "section": "Coins"
         },
         {
@@ -180242,8 +180564,8 @@
             24
           ],
           "weight": 9,
-          "out_of": 147,
-          "rarity": 0.0612245,
+          "out_of": 128,
+          "rarity": 0.0703125,
           "section": "Coins"
         },
         {
@@ -180254,8 +180576,8 @@
             23
           ],
           "weight": 7,
-          "out_of": 147,
-          "rarity": 0.047619,
+          "out_of": 128,
+          "rarity": 0.0546875,
           "section": "Coins"
         },
         {
@@ -180266,8 +180588,8 @@
             2
           ],
           "weight": 10,
-          "out_of": 147,
-          "rarity": 0.0680272,
+          "out_of": 128,
+          "rarity": 0.078125,
           "section": "Other"
         },
         {
@@ -180278,8 +180600,8 @@
             50
           ],
           "weight": 4,
-          "out_of": 147,
-          "rarity": 0.0272109,
+          "out_of": 128,
+          "rarity": 0.03125,
           "section": "Other"
         },
         {
@@ -180290,8 +180612,8 @@
             3
           ],
           "weight": 4,
-          "out_of": 147,
-          "rarity": 0.0272109,
+          "out_of": 128,
+          "rarity": 0.03125,
           "section": "Other"
         },
         {
@@ -180302,8 +180624,8 @@
             1
           ],
           "weight": 3,
-          "out_of": 147,
-          "rarity": 0.0204082,
+          "out_of": 128,
+          "rarity": 0.0234375,
           "section": "Other"
         },
         {
@@ -180314,8 +180636,8 @@
             2
           ],
           "weight": 4,
-          "out_of": 147,
-          "rarity": 0.0272109,
+          "out_of": 128,
+          "rarity": 0.03125,
           "section": "Other"
         },
         {
@@ -180326,8 +180648,8 @@
             1
           ],
           "weight": 2,
-          "out_of": 147,
-          "rarity": 0.0136054,
+          "out_of": 128,
+          "rarity": 0.015625,
           "section": "Other"
         },
         {
@@ -180338,8 +180660,8 @@
             5
           ],
           "weight": 2,
-          "out_of": 147,
-          "rarity": 0.0136054,
+          "out_of": 128,
+          "rarity": 0.015625,
           "section": "Other"
         },
         {
@@ -180350,8 +180672,8 @@
             5
           ],
           "weight": 2,
-          "out_of": 147,
-          "rarity": 0.0136054,
+          "out_of": 128,
+          "rarity": 0.015625,
           "section": "Other"
         },
         {
@@ -180362,8 +180684,8 @@
             2
           ],
           "weight": 1,
-          "out_of": 147,
-          "rarity": 0.0068027,
+          "out_of": 128,
+          "rarity": 0.0078125,
           "section": "Other"
         },
         {
@@ -180374,8 +180696,8 @@
             1
           ],
           "weight": 1,
-          "out_of": 147,
-          "rarity": 0.0068027,
+          "out_of": 128,
+          "rarity": 0.0078125,
           "section": "Other"
         },
         {
@@ -180386,30 +180708,16 @@
             1
           ],
           "weight": 1,
-          "out_of": 147,
-          "rarity": 0.0068027,
+          "out_of": 128,
+          "rarity": 0.0078125,
           "section": "Other"
-        },
-        {
-          "shared_table": "herb",
-          "weight": 5,
-          "out_of": 147,
-          "rarity": 0.0340136,
-          "section": "Herbs"
         },
         {
           "shared_table": "gem",
           "weight": 1,
-          "out_of": 147,
-          "rarity": 0.0068027,
+          "out_of": 128,
+          "rarity": 0.0078125,
           "section": "Gem drop table"
-        },
-        {
-          "shared_table": "uncommonSeed",
-          "weight": 14,
-          "out_of": 147,
-          "rarity": 0.0952381,
-          "section": "Seeds"
         }
       ],
       "tertiary": [
@@ -180449,7 +180757,7 @@
       "label": "Drops",
       "table_name": "Sea Snake Young Drops",
       "wiki_page": "Sea Snake Young",
-      "main_max_roll": 147,
+      "main_max_roll": 128,
       "entries": [
         {
           "item_id": 532,
@@ -180470,8 +180778,8 @@
             15
           ],
           "weight": 2,
-          "out_of": 147,
-          "rarity": 0.0136054,
+          "out_of": 128,
+          "rarity": 0.015625,
           "section": "Runes and ammunition"
         },
         {
@@ -180482,8 +180790,8 @@
             1
           ],
           "weight": 2,
-          "out_of": 147,
-          "rarity": 0.0136054,
+          "out_of": 128,
+          "rarity": 0.015625,
           "section": "Runes and ammunition"
         },
         {
@@ -180494,8 +180802,8 @@
             4
           ],
           "weight": 2,
-          "out_of": 147,
-          "rarity": 0.0136054,
+          "out_of": 128,
+          "rarity": 0.015625,
           "section": "Runes and ammunition"
         },
         {
@@ -180506,8 +180814,8 @@
             44
           ],
           "weight": 60,
-          "out_of": 147,
-          "rarity": 0.4081633,
+          "out_of": 128,
+          "rarity": 0.46875,
           "section": "Coins"
         },
         {
@@ -180518,8 +180826,8 @@
             32
           ],
           "weight": 11,
-          "out_of": 147,
-          "rarity": 0.0748299,
+          "out_of": 128,
+          "rarity": 0.0859375,
           "section": "Coins"
         },
         {
@@ -180530,8 +180838,8 @@
             24
           ],
           "weight": 9,
-          "out_of": 147,
-          "rarity": 0.0612245,
+          "out_of": 128,
+          "rarity": 0.0703125,
           "section": "Coins"
         },
         {
@@ -180542,8 +180850,8 @@
             23
           ],
           "weight": 7,
-          "out_of": 147,
-          "rarity": 0.047619,
+          "out_of": 128,
+          "rarity": 0.0546875,
           "section": "Coins"
         },
         {
@@ -180554,8 +180862,8 @@
             2
           ],
           "weight": 10,
-          "out_of": 147,
-          "rarity": 0.0680272,
+          "out_of": 128,
+          "rarity": 0.078125,
           "section": "Other"
         },
         {
@@ -180566,8 +180874,8 @@
             50
           ],
           "weight": 4,
-          "out_of": 147,
-          "rarity": 0.0272109,
+          "out_of": 128,
+          "rarity": 0.03125,
           "section": "Other"
         },
         {
@@ -180578,8 +180886,8 @@
             3
           ],
           "weight": 4,
-          "out_of": 147,
-          "rarity": 0.0272109,
+          "out_of": 128,
+          "rarity": 0.03125,
           "section": "Other"
         },
         {
@@ -180590,8 +180898,8 @@
             1
           ],
           "weight": 3,
-          "out_of": 147,
-          "rarity": 0.0204082,
+          "out_of": 128,
+          "rarity": 0.0234375,
           "section": "Other"
         },
         {
@@ -180602,8 +180910,8 @@
             2
           ],
           "weight": 4,
-          "out_of": 147,
-          "rarity": 0.0272109,
+          "out_of": 128,
+          "rarity": 0.03125,
           "section": "Other"
         },
         {
@@ -180614,8 +180922,8 @@
             1
           ],
           "weight": 2,
-          "out_of": 147,
-          "rarity": 0.0136054,
+          "out_of": 128,
+          "rarity": 0.015625,
           "section": "Other"
         },
         {
@@ -180626,8 +180934,8 @@
             5
           ],
           "weight": 2,
-          "out_of": 147,
-          "rarity": 0.0136054,
+          "out_of": 128,
+          "rarity": 0.015625,
           "section": "Other"
         },
         {
@@ -180638,8 +180946,8 @@
             5
           ],
           "weight": 2,
-          "out_of": 147,
-          "rarity": 0.0136054,
+          "out_of": 128,
+          "rarity": 0.015625,
           "section": "Other"
         },
         {
@@ -180650,8 +180958,8 @@
             2
           ],
           "weight": 1,
-          "out_of": 147,
-          "rarity": 0.0068027,
+          "out_of": 128,
+          "rarity": 0.0078125,
           "section": "Other"
         },
         {
@@ -180662,8 +180970,8 @@
             1
           ],
           "weight": 1,
-          "out_of": 147,
-          "rarity": 0.0068027,
+          "out_of": 128,
+          "rarity": 0.0078125,
           "section": "Other"
         },
         {
@@ -180674,30 +180982,16 @@
             1
           ],
           "weight": 1,
-          "out_of": 147,
-          "rarity": 0.0068027,
+          "out_of": 128,
+          "rarity": 0.0078125,
           "section": "Other"
-        },
-        {
-          "shared_table": "herb",
-          "weight": 5,
-          "out_of": 147,
-          "rarity": 0.0340136,
-          "section": "Herbs"
         },
         {
           "shared_table": "gem",
           "weight": 1,
-          "out_of": 147,
-          "rarity": 0.0068027,
+          "out_of": 128,
+          "rarity": 0.0078125,
           "section": "Gem drop table"
-        },
-        {
-          "shared_table": "uncommonSeed",
-          "weight": 14,
-          "out_of": 147,
-          "rarity": 0.0952381,
-          "section": "Seeds"
         }
       ],
       "tertiary": [
@@ -202279,7 +202573,7 @@
       "label": "Drops",
       "table_name": "Sulphur Lizard Drops",
       "wiki_page": "Sulphur Lizard",
-      "main_max_roll": 128,
+      "main_max_roll": 256,
       "entries": [
         {
           "item_id": 526,
@@ -202299,10 +202593,11 @@
             10,
             25
           ],
-          "weight": 26,
-          "out_of": 128,
+          "weight": 52,
+          "out_of": 256,
           "rarity": 0.203125,
-          "section": "Runes"
+          "section": "Runes",
+          "published_rarity": "26/128"
         },
         {
           "item_id": 554,
@@ -202311,10 +202606,11 @@
             40,
             60
           ],
-          "weight": 4,
-          "out_of": 128,
+          "weight": 8,
+          "out_of": 256,
           "rarity": 0.03125,
-          "section": "Runes"
+          "section": "Runes",
+          "published_rarity": "4/128"
         },
         {
           "item_id": 561,
@@ -202323,10 +202619,11 @@
             5,
             10
           ],
-          "weight": 4,
-          "out_of": 128,
+          "weight": 8,
+          "out_of": 256,
           "rarity": 0.03125,
-          "section": "Runes"
+          "section": "Runes",
+          "published_rarity": "4/128"
         },
         {
           "item_id": 440,
@@ -202335,11 +202632,12 @@
             5,
             10
           ],
-          "weight": 22,
-          "out_of": 128,
-          "rarity": 0.171875,
+          "weight": 43,
+          "out_of": 256,
+          "rarity": 0.1679688,
           "section": "Ores and bars",
-          "noted": true
+          "noted": true,
+          "published_rarity": "21.5/128"
         },
         {
           "item_id": 453,
@@ -202348,11 +202646,12 @@
             5,
             10
           ],
-          "weight": 13,
-          "out_of": 128,
+          "weight": 26,
+          "out_of": 256,
           "rarity": 0.1015625,
           "section": "Ores and bars",
-          "noted": true
+          "noted": true,
+          "published_rarity": "13/128"
         },
         {
           "item_id": 2351,
@@ -202361,11 +202660,12 @@
             6,
             10
           ],
-          "weight": 4,
-          "out_of": 128,
+          "weight": 8,
+          "out_of": 256,
           "rarity": 0.03125,
           "section": "Ores and bars",
-          "noted": true
+          "noted": true,
+          "published_rarity": "4/128"
         },
         {
           "item_id": 2353,
@@ -202374,11 +202674,12 @@
             3,
             5
           ],
-          "weight": 4,
-          "out_of": 128,
+          "weight": 8,
+          "out_of": 256,
           "rarity": 0.03125,
           "section": "Ores and bars",
-          "noted": true
+          "noted": true,
+          "published_rarity": "4/128"
         },
         {
           "item_id": 438,
@@ -202387,11 +202688,12 @@
             10,
             15
           ],
-          "weight": 4,
-          "out_of": 128,
+          "weight": 8,
+          "out_of": 256,
           "rarity": 0.03125,
           "section": "Ores and bars",
-          "noted": true
+          "noted": true,
+          "published_rarity": "4/128"
         },
         {
           "item_id": 436,
@@ -202400,11 +202702,12 @@
             10,
             15
           ],
-          "weight": 3,
-          "out_of": 128,
+          "weight": 6,
+          "out_of": 256,
           "rarity": 0.0234375,
           "section": "Ores and bars",
-          "noted": true
+          "noted": true,
+          "published_rarity": "3/128"
         },
         {
           "item_id": 442,
@@ -202413,11 +202716,12 @@
             5,
             10
           ],
-          "weight": 3,
-          "out_of": 128,
+          "weight": 6,
+          "out_of": 256,
           "rarity": 0.0234375,
           "section": "Ores and bars",
-          "noted": true
+          "noted": true,
+          "published_rarity": "3/128"
         },
         {
           "item_id": 2355,
@@ -202426,11 +202730,12 @@
             3,
             5
           ],
-          "weight": 2,
-          "out_of": 128,
+          "weight": 4,
+          "out_of": 256,
           "rarity": 0.015625,
           "section": "Ores and bars",
-          "noted": true
+          "noted": true,
+          "published_rarity": "2/128"
         },
         {
           "item_id": 447,
@@ -202439,11 +202744,12 @@
             3,
             5
           ],
-          "weight": 1,
-          "out_of": 128,
+          "weight": 2,
+          "out_of": 256,
           "rarity": 0.0078125,
           "section": "Ores and bars",
-          "noted": true
+          "noted": true,
+          "published_rarity": "1/128"
         },
         {
           "item_id": 10136,
@@ -202452,29 +202758,30 @@
             1,
             1
           ],
-          "weight": 13,
-          "out_of": 128,
+          "weight": 26,
+          "out_of": 256,
           "rarity": 0.1015625,
-          "section": "Other"
+          "section": "Other",
+          "published_rarity": "13/128"
         },
         {
           "shared_table": "herb",
-          "weight": 10,
-          "out_of": 128,
+          "weight": 20,
+          "out_of": 256,
           "rarity": 0.078125,
           "section": "Herbs"
         },
         {
           "shared_table": "gem",
-          "weight": 6,
-          "out_of": 128,
+          "weight": 12,
+          "out_of": 256,
           "rarity": 0.046875,
           "section": "Gem drop table"
         },
         {
           "shared_table": "seed",
-          "weight": 9,
-          "out_of": 128,
+          "weight": 18,
+          "out_of": 256,
           "rarity": 0.0703125,
           "section": "Seeds"
         },
@@ -237143,7 +237450,7 @@
       "label": "Drops",
       "table_name": "Zombie (Sepulchre of Death) Drops",
       "wiki_page": "Zombie (Sepulchre of Death)",
-      "main_max_roll": 268,
+      "main_max_roll": 256,
       "entries": [
         {
           "item_id": 532,
@@ -237164,33 +237471,27 @@
             10
           ],
           "weight": 1,
-          "out_of": 268,
-          "rarity": 0.0037313,
-          "section": "Members-only drops"
-        },
-        {
-          "item_id": 532,
-          "name": "Big bones",
-          "quantity": [
-            10,
-            10
-          ],
-          "weight": 1,
-          "out_of": 268,
-          "rarity": 0.0037313,
-          "section": "Members-only drops"
-        },
-        {
-          "item_id": 536,
-          "name": "Dragon bones",
-          "quantity": [
-            2,
-            2
-          ],
-          "weight": 1,
-          "out_of": 268,
-          "rarity": 0.0037313,
-          "section": "Members-only drops"
+          "out_of": 256,
+          "rarity": 0.0039062,
+          "section": "Members-only drops",
+          "bonus_drops": [
+            {
+              "item_id": 532,
+              "name": "Big bones",
+              "quantity": [
+                10,
+                10
+              ]
+            },
+            {
+              "item_id": 536,
+              "name": "Dragon bones",
+              "quantity": [
+                2,
+                2
+              ]
+            }
+          ]
         },
         {
           "item_id": 532,
@@ -237200,21 +237501,19 @@
             1
           ],
           "weight": 5,
-          "out_of": 268,
-          "rarity": 0.0186567,
-          "section": "Members-only drops"
-        },
-        {
-          "item_id": 536,
-          "name": "Dragon bones",
-          "quantity": [
-            1,
-            1
-          ],
-          "weight": 5,
-          "out_of": 268,
-          "rarity": 0.0186567,
-          "section": "Members-only drops"
+          "out_of": 256,
+          "rarity": 0.0195312,
+          "section": "Members-only drops",
+          "bonus_drops": [
+            {
+              "item_id": 536,
+              "name": "Dragon bones",
+              "quantity": [
+                1,
+                1
+              ]
+            }
+          ]
         },
         {
           "item_id": 536,
@@ -237224,8 +237523,8 @@
             3
           ],
           "weight": 1,
-          "out_of": 268,
-          "rarity": 0.0037313,
+          "out_of": 256,
+          "rarity": 0.0039062,
           "section": "Members-only drops"
         },
         {
@@ -237236,8 +237535,8 @@
             1
           ],
           "weight": 51,
-          "out_of": 268,
-          "rarity": 0.1902985,
+          "out_of": 256,
+          "rarity": 0.1992188,
           "section": "More bones"
         },
         {
@@ -237248,8 +237547,8 @@
             2
           ],
           "weight": 20,
-          "out_of": 268,
-          "rarity": 0.0746269,
+          "out_of": 256,
+          "rarity": 0.078125,
           "section": "More bones"
         },
         {
@@ -237259,9 +237558,9 @@
             6,
             6
           ],
-          "weight": 15,
-          "out_of": 268,
-          "rarity": 0.0559701,
+          "weight": 10,
+          "out_of": 256,
+          "rarity": 0.0390625,
           "section": "More bones",
           "notes": [
             "There is a 5/256 chance to receive 3x bones together with 6x big bones, and a separate 10/256 chance to receive 6x big bones by themselves."
@@ -237275,11 +237574,21 @@
             3
           ],
           "weight": 5,
-          "out_of": 268,
-          "rarity": 0.0186567,
+          "out_of": 256,
+          "rarity": 0.0195312,
           "section": "More bones",
           "notes": [
             "There is a 5/256 chance to receive 3x bones together with 6x big bones, and a separate 10/256 chance to receive 6x big bones by themselves."
+          ],
+          "bonus_drops": [
+            {
+              "item_id": 532,
+              "name": "Big bones",
+              "quantity": [
+                6,
+                6
+              ]
+            }
           ]
         },
         {
@@ -237290,8 +237599,8 @@
             40
           ],
           "weight": 20,
-          "out_of": 268,
-          "rarity": 0.0746269,
+          "out_of": 256,
+          "rarity": 0.078125,
           "section": "Runes"
         },
         {
@@ -237302,8 +237611,8 @@
             5
           ],
           "weight": 20,
-          "out_of": 268,
-          "rarity": 0.0746269,
+          "out_of": 256,
+          "rarity": 0.078125,
           "section": "Runes"
         },
         {
@@ -237314,8 +237623,8 @@
             35
           ],
           "weight": 20,
-          "out_of": 268,
-          "rarity": 0.0746269,
+          "out_of": 256,
+          "rarity": 0.078125,
           "section": "Runes"
         },
         {
@@ -237326,8 +237635,8 @@
             50
           ],
           "weight": 15,
-          "out_of": 268,
-          "rarity": 0.0559701,
+          "out_of": 256,
+          "rarity": 0.0585938,
           "section": "Runes"
         },
         {
@@ -237338,8 +237647,8 @@
             27
           ],
           "weight": 24,
-          "out_of": 268,
-          "rarity": 0.0895522,
+          "out_of": 256,
+          "rarity": 0.09375,
           "section": "Other"
         },
         {
@@ -237350,8 +237659,8 @@
             50
           ],
           "weight": 40,
-          "out_of": 268,
-          "rarity": 0.1492537,
+          "out_of": 256,
+          "rarity": 0.15625,
           "section": "Other"
         },
         {
@@ -237362,15 +237671,15 @@
             26
           ],
           "weight": 10,
-          "out_of": 268,
-          "rarity": 0.0373134,
+          "out_of": 256,
+          "rarity": 0.0390625,
           "section": "Other"
         },
         {
           "shared_table": "gem",
           "weight": 14,
-          "out_of": 268,
-          "rarity": 0.0522388,
+          "out_of": 256,
+          "rarity": 0.0546875,
           "section": "Gem drop table"
         }
       ],
@@ -237395,8 +237704,8 @@
             1
           ],
           "weight": 1,
-          "out_of": 5,
-          "rarity": 0.2,
+          "out_of": 5013,
+          "rarity": 0.0001995,
           "section": "Tertiary"
         }
       ]
@@ -247899,7 +248208,7 @@
       "cache_name": "Guard",
       "wiki_page": "Guard (Cave goblin)",
       "tables": [
-        "guard_cave_goblin"
+        "guard_cave_goblin_drop_table_bone_club"
       ]
     },
     "2317": {
@@ -247908,7 +248217,7 @@
       "cache_name": "Guard",
       "wiki_page": "Guard (Cave goblin)",
       "tables": [
-        "guard_cave_goblin"
+        "guard_cave_goblin_drop_table_bone_spear"
       ]
     },
     "2450": {
@@ -254436,7 +254745,7 @@
       "cache_name": "Cave goblin guard",
       "wiki_page": "Cave goblin guard",
       "tables": [
-        "cave_goblin_guard"
+        "cave_goblin_guard_drop_table_level26"
       ]
     },
     "5335": {
@@ -254445,7 +254754,7 @@
       "cache_name": "Cave goblin guard",
       "wiki_page": "Cave goblin guard",
       "tables": [
-        "cave_goblin_guard"
+        "cave_goblin_guard_drop_table_level24"
       ]
     },
     "5336": {

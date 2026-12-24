@@ -1,0 +1,8 @@
+{
+  "item": "Quests/Nature Spirit",
+  "note": "2026-12-23, branch fix/mort-myre-ghasts-decay-rsprox-parity: With no food to rot, a ghast's attack sends \"A supernatural force draws energy from you.\", the player blocks and the ghast lunges with its shout; the wound, 1 to 3, and the player's cry come a tick later, as in rsprox.net 1635 t1731-1732 and 1638 t1226-1227 (15 recorded). Before, the player was hurt at once, without a word. Verified by server/tests/mort-myre-ghasts.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/NatureSpirit.Quest.js",
+    "server/tests/mort-myre-ghasts.test.cjs"
+  ]
+}

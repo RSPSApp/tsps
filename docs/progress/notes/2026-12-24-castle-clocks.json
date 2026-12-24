@@ -1,0 +1,8 @@
+{
+  "item": "Quests/The Blood Moon Rises",
+  "note": "2026-12-24, branch fix/quests-castle-clocks: Castle Drakan's two grandfather clocks send their hands and times to the client and are set in the clock window (963), with the recorded lines, sounds, poem scroll and fireplace menu (rsprox 239/04288 ticks 3303-4206). Verified by server/tests/blood-moon-castle-clocks.test.cjs. Existing task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/TheBloodMoonRises.Quest.js",
+    "server/tests/blood-moon-castle-clocks.test.cjs"
+  ]
+}

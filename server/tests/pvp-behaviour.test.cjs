@@ -108,6 +108,31 @@ test("retreats: a bot with no food gets away from a stronger player", async () =
   assert.ok(away, "moves 10+ tiles from where it was with the human behind it");
 });
 
+for (const scenario of ["teleports_out", "teleports_out_f2p"]) test(`teleports: out of food at a 100% chance it teleports away, and comes back restocked (${scenario})`, async () => {
+  const { ticks } = await results.get(scenario);
+  const gone = firstTick(ticks, (t) => t.tick > 20 && t[BOT].hp > 0 && distance(t[BOT].at, [3213, 3424, 0]) <= 5);
+  assert.ok(gone > 0, "lands in Varrock");
+  assert.ok(gone <= 20 + 18, `within a few seconds of its last food (${(gone - 20) * 0.6} s)`);
+  assert.ok(ticks.slice(20, gone + 1).every((t) => t[BOT].hp > 0), "alive");
+  const back = ticks.slice(gone).find((t) => distance(t[BOT].at, [3100, 3630, 0]) <= 30);
+  assert.ok(back && back[BOT].hp === back[BOT].maxHp && count(back[BOT].inventory) >= count(ticks[2][BOT].inventory) - 1, "back at its post with its kit");
+});
+
+test("reacts: attacked, a bot hits back within a few ticks, potions or not", async () => {
+  for (const scenario of ["edge_melee", "veteran_prays", "outmatched"]) {
+    const { ticks } = await results.get(scenario);
+    const hit = firstTick(ticks, (t) => t[HUMAN].target === BOT && t[HUMAN].sinceSwing === 0);
+    const back = firstTick(ticks, (t) => t.tick >= hit && t[BOT].sinceSwing != null && t[BOT].sinceSwing <= t.tick - hit + 5);
+    assert.ok(hit >= 0 && back >= 0 && back - hit <= 3, `${scenario}: attacked on tick ${hit}, hits back on ${back}`);
+  }
+});
+
+test("out of runes, a mage fights on with another weapon", async () => {
+  const { ticks } = await results.get("out_of_runes");
+  const swings = ticks.filter((t) => t.tick > 16 && t[BOT].hp > 0 && t[BOT].sinceSwing === 0).length;
+  assert.ok(swings >= 4, `${swings} attacks after its runes were gone`);
+});
+
 test("chatter: a bot talks in a fight, as a player types (no commands)", async () => {
   const { ticks } = await results.get("edge_melee");
   const said = ticks.flatMap((t) => t.said).filter((s) => s.name === BOT);

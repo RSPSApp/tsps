@@ -232,6 +232,10 @@ The sixth, 2cb95ba6: Archeio [t903, t906](https://rsprox.com/recordings/2cb95ba6
 The cast is `arceuus_necromancy_anim` (3865) with spotanim 1296, sound 199 for the player and 200 for everyone within 10 tiles, as the last
 line is continued (or on arrival, for Archeio's Teleport option); the chat closes on it. The player lands on the third tick after it,
 `busy` until then. Where Archeio's teleport lands differs each time; which tiles it can pick is not known, so ours keeps 1552,10221.
+Istoria sends the player back to the library with the same cast, from her Teleport option or by "How do I get out of here?" and "Yes please."
+(Transcript:Istoria): [t4893](https://rsprox.com/recordings/9405d6837b8244138374f753124a1f84/?from=4890&to=4903#t4893) is the click on the option,
+t4898 the cast on arrival and t4901 the landing on 1625,3807, beside Archeio. That is the only recording of it, so whether the landing varies is
+not known, and the cast from her talk is taken from Archeio's.
 Covered by `server/tests/tale-of-the-righteous-teleports.test.cjs`.
 
 On live the prison is an instance of its own with a device and crystals; ours is the ordinary map, without them.

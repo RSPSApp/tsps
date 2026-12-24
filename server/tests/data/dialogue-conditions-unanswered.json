@@ -2337,12 +2337,6 @@
     "If the player is the group's leader:": 1
    }
   },
-  "Guard (Mountain Camp)": {
-   "quest": {
-    "If the player has done The Fremennik Trials:": 1,
-    "If the player has not done The Fremennik Trials:": 1
-   }
-  },
   "Guard Vemmeldo": {
    "scene": {
     "If the player does have a reward token available:": 1,

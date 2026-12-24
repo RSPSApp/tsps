@@ -140,7 +140,7 @@ function fight(session, stage) {
     return;
   }
   if (stage.special && attack.heavy && foe.due - tick === vengeance.warnTicks) pete.forceChat(overhead.now);
-  if (isHandToHand(attack) && !near) Session.stepTowards(session, foe.npc);
+  if (isHandToHand(attack) && !near) Session.stepTowards(session, foe.npc, (tile) => pete.getLocation().equals(tile));
   else if (tick >= foe.due) strike(session, stage, attack);
 }
 
@@ -181,12 +181,12 @@ function land(session) {
   settle(session);
 }
 
-/** Vengeance has to rebound his heavy attack and, where the stage wants it, a special has to land with it: `keepUp` forgets either after a few ticks. */
+/** Vengeance has to rebound his heavy attack and, where the stage wants it, a special has to land within a few ticks of that. */
 function settle(session) {
   const { foe, rebound, special } = session;
   if (rebound === null || foe.falls !== null) return;
   if (!stageOf(session).special) foe.falls = rebound;
-  else if (special !== null) foe.falls = Math.max(rebound, special);
+  else if (special !== null && Math.abs(special - rebound) <= vengeance.togetherTicks) foe.falls = Math.max(rebound, special);
 }
 
 function beaten(session) {

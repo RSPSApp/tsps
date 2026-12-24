@@ -286,16 +286,41 @@ function free({ area }, at, dx, dy) {
   return Common.core.RegionManager.canMove(at.getX(), at.getY(), at.getX() + dx, at.getY() + dy, at.getZ(), 1, 1, area);
 }
 
-/** One tile nearer to the player: the tile, or null when there is no way. Something straight ahead is passed on whichever side is open. */
-function stepTowards(session, npc) {
-  const at = npc.getLocation().clone();
-  const dx = Math.sign(session.player.getLocation().getX() - at.getX());
-  const dy = Math.sign(session.player.getLocation().getY() - at.getY());
-  const past = dy === 0 ? [[0, 1], [0, -1]] : dx === 0 ? [[1, 0], [-1, 0]] : [];
-  const step = [[dx, dy], [dx, 0], [0, dy], ...past].find(([x, y]) => (x || y) && free(session, at, x, y));
-  if (!step) return null;
-  npc.getMovementQueue().walkStep(step[0], step[1]);
-  return at.transform(step[0], step[1]);
+const STEPS = [[-1, 0], [1, 0], [0, -1], [0, 1], [-1, -1], [1, -1], [-1, 1], [1, 1]];
+
+/** An opponent's next step. It replaces one that somebody stood in the way of, which would stay ahead of it for good. */
+function step(npc, [dx, dy]) {
+  npc.getMovementQueue().reset().walkStep(dx, dy);
+}
+
+/**
+ * The first step of the shortest way to a tile next to the player: the tile he steps on, or null when there is no way.
+ * It goes round walls, and round the tiles `isTaken` names: the engine's own routes lead through whoever stands there.
+ */
+function stepTowards(session, npc, isTaken) {
+  const to = session.player.getLocation();
+  const start = npc.getLocation().clone();
+  const seen = new Set([start.toString()]);
+  const open = [{ at: start, first: null }];
+  for (const { at, first } of open) {
+    if (first && isNextTo(session, at, to)) {
+      step(npc, first);
+      return start.transform(...first);
+    }
+    for (const [dx, dy] of STEPS) {
+      const next = at.transform(dx, dy);
+      if (seen.has(next.toString()) || !free(session, at, dx, dy) || isTaken(next)) continue;
+      seen.add(next.toString());
+      open.push({ at: next, first: first ?? [dx, dy] });
+    }
+  }
+  return null;
+}
+
+/** One step from `to`, with no wall between. */
+function isNextTo(session, at, to) {
+  const [dx, dy] = [to.getX() - at.getX(), to.getY() - at.getY()];
+  return Math.max(Math.abs(dx), Math.abs(dy)) === 1 && free(session, at, dx, dy);
 }
 
 /** Beside and not under: how close a sparring partner wants the player before they begin. */
@@ -471,4 +496,4 @@ function attachSession(api) {
 }
 
 module.exports = { attachSession, besidePete, start, end, spawn, opponent, despawn,
-  giveKit, swapKit, useSpellbook, deal, hit, fell, refill, recover, mend, free, stepTowards, beside, sessionOf, stashed: stash.stashed };
+  giveKit, swapKit, useSpellbook, deal, hit, fell, refill, recover, mend, free, step, stepTowards, beside, sessionOf, stashed: stash.stashed };

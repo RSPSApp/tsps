@@ -377,6 +377,28 @@ test("a special that comes too late after Vengeance leaves him standing and whol
   assert.equal(stage(f), 2);
 });
 
+test("the special may land four ticks from the rebound, on either side, and not five", async (t) => {
+  const { togetherTicks } = vengeance;
+  for (const [apart, falls] of [[togetherTicks, true], [togetherTicks + 1, false], [-togetherTicks, true], [-togetherTicks - 1, false]]) {
+    const f = actor(t);
+    const session = await reach(f, 2);
+    const { foe } = session;
+    const landed = {};
+    const note = () => { for (const half of ["rebound", "special"]) landed[half] ??= session[half]; heal(f); };
+    await heavyIn(f, session, 7);
+    const blow = foe.due;
+    // The godsword lands a tick after it is swung.
+    while (session.tick < blow + togetherTicks + 3 && foe.falls === null) {
+      const next = session.tick + 1;
+      await tick(f, session, ...(next === blow - 1 ? [cast] : []), ...(next + 1 === blow + apart ? special(session) : []));
+      note();
+    }
+    assert.equal(landed.special - landed.rebound, apart);
+    assert.equal(foe.falls === null, !falls, `${apart} ticks apart`);
+    Session.end(f.p);
+  }
+});
+
 test("a special before Vengeance counts as well, and an ordinary blow with it doesn't", async (t) => {
   for (const [clicks, falls] of [[special, true], [(session) => [strike(session)], false]]) {
     const f = actor(t);
@@ -416,6 +438,50 @@ test("he comes up to a player who stands off, to use a weapon that has to reach"
   assert.equal(Session.beside(f.p, session.foe.npc), false);
   await until(f, session, () => session.foe.made === 4);
   assert.equal(Session.beside(f.p, session.foe.npc), true);
+});
+
+const walkTo = (at) => () => ({ type: "move", worldX: at.getX(), worldY: at.getY(), modifierFlags: 0, run: true });
+
+test("he follows a player who walks round Pete, and Pete never holds him up", async (t) => {
+  for (const wanted of [3, 4, 6]) {
+    const f = actor(t);
+    const session = await reach(f, wanted);
+    f.p.setLocation(session.area.at(data.arena.player));
+    const { foe } = session;
+    // Behind Pete, round the west of him, and out into the open again.
+    for (const [tile, ticks] of [[[2657, 5933], 40], [[2655, 5935], 12], [[2654, 5929], 12], [[2660, 5925], 60]]) {
+      await tick(f, session, walkTo(session.area.at(tile)));
+      for (let i = 0; i < ticks; i++) {
+        heal(f);
+        assert.equal(foe.npc.getLocation().equals(session.pete.getLocation()), false);
+        await tick(f, session);
+      }
+    }
+    assert.equal(session.foe === foe && Session.beside(f.p, foe.npc), true, `stage ${wanted}`);
+    Session.end(f.p);
+  }
+});
+
+test("he finds the way to a player behind Pete, and behind every corner", async (t) => {
+  const f = actor(t);
+  const session = await reach(f, 4);
+  await listen(f);
+  const { foe, pete } = session;
+  const south = pete.getLocation().transform(0, -1);
+  const start = foe.npc.getLocation().clone();
+  const corners = [[2656, 5925], [2656, 5923], [2657, 5934], [2659, 5936], [2661, 5937], [2660, 5938], [2655, 5935], [2664, 5937], [2656, 5939], [2667, 5934],
+    [2669, 5934], [2665, 5937]];
+  for (const [from, to] of [[south, south.transform(0, 2)], ...corners.map((tile) => [start, session.area.at(tile)])]) {
+    foe.npc.setLocation(from.clone());
+    foe.npc.getMovementQueue().reset();
+    f.p.setLocation(to);
+    heal(f);
+    for (let i = 0; i < 30 && !Session.beside(f.p, foe.npc); i++) {
+      Object.assign(foe, { made: 3, due: session.tick + 5 }); // the Voidwaker next, which has to reach
+      await tick(f, session);
+    }
+    assert.equal(Session.beside(f.p, foe.npc), true, `from ${from} to ${to}`);
+  }
 });
 
 test("in the fifth stage he prays against the weapon he sees, so it takes the other one", async (t) => {

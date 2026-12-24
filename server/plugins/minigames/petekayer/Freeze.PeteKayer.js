@@ -122,7 +122,7 @@ function shoot({ player }, npc) {
 }
 
 function approach(session, partner) {
-  partner.to = Session.stepTowards(session, partner.npc) ?? partner.to;
+  partner.to = Session.stepTowards(session, partner.npc, (tile) => taken(session, tile));
 }
 
 const onFlowers = ({ flowers }, npc) => flowers.some((flower) => flower.getLocation().equals(npc.getLocation()));
@@ -146,7 +146,7 @@ function plant(session, partner) {
   partner.to = at.transform(dx, 0);
   partner.step = npc.getTimers().timers().get(TimerKey.FREEZE).ticks();
   npc.getTimers().cancel(TimerKey.FREEZE);
-  npc.getMovementQueue().walkStep(dx, 0);
+  Session.step(npc, [dx, 0]);
   npc.forceChat(overhead.planted);
   session.pete.forceChat(overhead.planting);
 }

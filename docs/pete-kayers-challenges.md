@@ -250,11 +250,12 @@ at 1; Justine and the crate read the same varbit on the server.
   clock stands still while Pete is listened to, that a ranged attack in stage 1 gets the line for clicking him away,
   that the attack which ends a stage gets no praise, that practice without a streak has no "Too slow!", and that prayer
   points are full at each stage and whenever Pete is asked.
-- Taste Vengeance's hit sizes (but for the crossbow's 0 to 4 and its hard hit of about 30), attack speeds and how often
-  the crossbow hits hard, how far apart the rebound and the special may land, how fast he answers a weapon with a
-  prayer, that a special which counts always hits, that the player's own blows leave him a hitpoint, that he walks up to
-  the player from the third stage on, that Pete only calls in the stages that need a special, that the rune pouch pays
-  for Vengeance alone, and all of how Kasper fights in the extended training.
+- Taste Vengeance's hit sizes (but for the crossbow's 0 to 4 and its hard hit of about 30), attack speeds and how
+  often the crossbow hits hard, how far apart the rebound and the special may land, how fast he answers a weapon with
+  a prayer, that a special which counts always hits for its most, that the player's own blows leave him a hitpoint,
+  that he walks up to the player from the third stage on, by the shortest way round walls and round Pete, that Pete
+  only calls in the stages that need a special, that the rune pouch pays for Vengeance alone, and all of how Kasper
+  fights in the extended training.
 - That what a challenge lends can be worn at any level. Gear Switching raises every combat stat but Defence. In the
   cache the fighter torso's copy asks for 40 of it and the rune platelegs' copy for none; `item-gameplay.json` asks for
   40 for the platelegs and the black d'hide body and 20 for the mystic pieces, and for none for the torso.

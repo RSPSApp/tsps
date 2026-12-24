@@ -356,8 +356,8 @@ function withoutOtherLocations(table, npc) {
   const tertiary = rows("tertiary");
   // An exclusive group states each row's own chance, so a row left out for another place leaves the rest as they are
   // (the ancient zygomite's fossils are the island's only).
-  const groups = (table.tertiary_groups || []).map((group) => ({ ...group, entries: group.entries.filter((entry) => inRequiredLocation(entry, npc)) }));
-  const groupRows = (list) => list.reduce((sum, group) => sum + group.entries.length, 0);
+  const groups = (table.tertiary_groups || []).map((group) => ({ ...group, entries: (group.entries || []).filter((entry) => inRequiredLocation(entry, npc)) }));
+  const groupRows = (list) => list.reduce((sum, group) => sum + (group.entries || []).length, 0);
   return entries.length === (table.entries || []).length && tertiary.length === (table.tertiary || []).length
     && groupRows(groups) === groupRows(table.tertiary_groups || [])
     ? table

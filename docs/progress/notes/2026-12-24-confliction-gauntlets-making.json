@@ -1,0 +1,9 @@
+{
+  "item": "Skills/Crafting",
+  "note": "2026-12-24, branch feat/confliction-gauntlets-at-a-bank: the Confliction gauntlets are made. Mokhaiotl cloth, a tormented bracelet and 10,000 demon tears, used on each other in a bank with 83 Crafting and 70 Smithing (boosts count), bring rsprox 3342's box and menu; Yes plays its animation and graphic, and 27 ticks later the items go, the gauntlets come in the bracelet's slot and 500 Crafting and 100 Smithing experience are paid. Ours: eight tiles as \"in a bank\" (the shared league:near-bank query), the words for too low a level, and that clicks are dropped during the 27 ticks, which a death, a logout or a move by something else ends with nothing taken. Verified by server/tests/confliction-gauntlets-making.test.cjs; server/tests/crafting-assembly.test.cjs no longer lists the gauntlets as unanswered. Still missing of the Wiki's item-on-item Crafting recipes: the Medallion of the Deep. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/skills/crafting/ConflictionGauntlets.Crafting.js",
+    "server/plugins/skills/Crafting.plugin.js",
+    "server/tests/confliction-gauntlets-making.test.cjs"
+  ]
+}

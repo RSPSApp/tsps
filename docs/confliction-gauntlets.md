@@ -1,11 +1,44 @@
 # Confliction gauntlets
 
-Plugin: `server/plugins/combat/effects/ConflictionGauntlets.EquipmentEffects.js`, registered by
-`server/plugins/combat/EquipmentEffects.plugin.js`. Stats come from the item definitions.
+Passive: `server/plugins/combat/effects/ConflictionGauntlets.EquipmentEffects.js`, registered by
+`server/plugins/combat/EquipmentEffects.plugin.js`. Making them:
+`server/plugins/skills/crafting/ConflictionGauntlets.Crafting.js`, registered by
+`server/plugins/skills/Crafting.plugin.js`. Stats come from the item definitions.
 
 Sources: [OSRS Wiki, Confliction gauntlets](https://oldschool.runescape.wiki/w/Confliction_gauntlets#Passive_effect)
 (citing the 23 July 2025 news post and Mod Ash), and
 [Tormented bracelet, Upgrading](https://oldschool.runescape.wiki/w/Tormented_bracelet#Upgrading).
+
+## Making them
+
+Mokhaiotl cloth, a tormented bracelet and 10,000 demon tears, in a bank, with 83 Crafting and 70 Smithing
+(boosts count), for 500 Crafting and 100 Smithing experience. It can't be undone
+([Wiki](https://oldschool.runescape.wiki/w/Confliction_gauntlets#Creation)).
+
+The rest is [rsprox 3342](https://rsprox.net/database), revision 235, on a Grid Master world:
+
+| Tick | What happens |
+| --- | --- |
+| 4617 | Cloth on the bracelet outside a bank, the tears still in the bank: a box asks for a bank. So the bank comes first. |
+| 4698, 4739 | In Falador's west bank without the tears, and the tears on the bracelet without the cloth: a box lists the three items. |
+| 4774 | Cloth on the bracelet with all three: a box asks, with the cloth and the bracelet beside it. |
+| 4777 | After the continue, a menu: "Do you wish to make a pair of confliction gauntlets?" "Yes." "No." |
+| 4779 | Yes: `human_craft_confliction` (12403), `spotanim_confliction_craft` (3369), and a box with the gauntlets and no continue: "You carefully craft a pair of confliction gauntlets." |
+| 4806 | 27 ticks later the three items go, the gauntlets come in the bracelet's slot, the experience is paid, and the same box comes with its continue. |
+
+On normal worlds, other players play the same animation and graphic on one tick (rsprox.com, revision 243,
+`3a0817ac7f864494a2bfc39b89700f0c@2389`; twelve more there and rsprox 3168 and 3236), but no box can be seen for them.
+
+Ours:
+
+- A bank within eight tiles counts: the shared `league:near-bank` query, as for the Necklace of rupture.
+- The words for too low a level, and that they come after the items are asked for.
+- Tears used on the cloth answer like the other two pairs.
+- During the 27 ticks the player stands still and their clicks are dropped. The recorded player made none.
+- A death, a logout or a move by something else in those ticks ends it with nothing taken and nothing made.
+- Preset copies (PvP presets) are refused, as in the rest of Crafting.
+
+The ornamented bracelet doesn't work: the Wiki's recipe names the plain one only.
 
 ## Passive
 

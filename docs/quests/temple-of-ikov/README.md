@@ -49,6 +49,9 @@ staff) was not recorded anywhere and follows the Wiki and Quest Helper.
   human! ..." (tick 1431),
   which also ends his attack (Wiki). Firing the last ice arrow brings it up the next tick (1430, 1431),
   with no empty-quiver message; that arrow landing starts him again (hit 1432, cast 1434).
+- **Winelda's teleport:** as she casts, the camera moves to 2659,9880,1500 and turns to the tile the
+  player stands on (2654,9876 at 20d69018 t1484, 2658,9876 at fd848627 t2918; rsprox.com), then to
+  the landing 4 ticks later and back to the player 3 ticks after they land.
 - **Wall to the Guardians (ticks 1939-1943):** secretdoor2 1597 at 2643,9892, Push: inviswall on its
   tile, inactivesecretdoor2 on the tile north, `scrape` (2410), the player steps over, the wall is
   back two ticks later.

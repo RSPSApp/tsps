@@ -144,7 +144,7 @@ module.exports = function registerTempleOfIkovQuest(api) {
   // after the last continue and gets the camera back 3 ticks later.
   const WINELDA_LANDING_TILE = { x: 2664, y: 9876, z: 0 };
   const WINELDA_CAMERA_FROM = { x: 2659, y: 9880, height: 1500 };
-  const WINELDA_CAMERA_AT = { x: 2654, y: 9875, height: 50 };
+  const WINELDA_CAMERA_LOOK_HEIGHT = 50;
   const WINELDA_CAMERA_CUT = { rate: 100, rate2: 232 };
   const WINELDA_CAMERA_PAN = { rate: 3, rate2: 10 };
   const WINELDA_CAST_SPOTANIM = 111; // teleport_casting
@@ -689,13 +689,13 @@ module.exports = function registerTempleOfIkovQuest(api) {
     const from = player.getLocation().clone(), to = constructLocation(WINELDA_LANDING_TILE);
     const puff = (at) => player.getPacketSender().sendGlobalGraphic(new Graphic(SMOKEPUFF_SPOTANIM), at);
     const lookAt = (tile, motion) => player.getPacketSender()
-      .sendCameraLookAt(tile.x, tile.y, WINELDA_CAMERA_AT.height, motion);
+      .sendCameraLookAt(tile.x, tile.y, WINELDA_CAMERA_LOOK_HEIGHT, motion);
     ObstacleRunner.run({ player }, [
       { run: () => {
         winelda?.performGraphic(Graphic.atHeight(WINELDA_CAST_SPOTANIM, WINELDA_CAST_HEIGHT));
         player.getPacketSender().sendCameraMoveTo(WINELDA_CAMERA_FROM.x, WINELDA_CAMERA_FROM.y,
           WINELDA_CAMERA_FROM.height, WINELDA_CAMERA_CUT);
-        lookAt(WINELDA_CAMERA_AT, WINELDA_CAMERA_CUT);
+        lookAt(from, WINELDA_CAMERA_CUT);
       } },
       { wait: 1 },
       { anim: SMOKEPUFF_DISAPPEAR_ANIM },

@@ -364,9 +364,8 @@ test("any player's hit kills a summoned rat", () => {
 test("a food pile heals to full once every ten minutes, out of combat", () => {
   const { MESSAGES, ATE_AT_ATTRIBUTE, minutesLeft } = FoodPile._test;
   const player = createPlayer({ hp: 20 });
-  player.getCombat = () => ({});
+  player.getCombat = () => ({ getTarget: () => null, ticksSinceAttacked: () => Infinity });
   const eat = objectHooks.get("Food Pile").Eat;
-  core.CombatFactory.inCombat = ((original) => (mobile) => (mobile === player ? false : original(mobile)))(core.CombatFactory.inCombat);
   eat({ player });
   assert.equal(player.log[0], "anim 827");
   runTicks(1);

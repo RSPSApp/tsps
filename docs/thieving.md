@@ -351,24 +351,24 @@ A carried lockpick adds 25/256 to every chart (each page's with-lockpick chart s
 [Ogre coffins](https://oldschool.runescape.wiki/w/Ogre_Coffin) outside Jiggig (six, three of them behind the barricade) and in its dungeon: 6848, 6850, 6853 and 6883. The
 quest's own coffin (6843) is [Zogre Flesh Eaters'](quests/zogre-flesh-eaters/README.md).
 
+- Both need Zogre Flesh Eaters begun. Before that an Ogre guard sends the player to Grish, and a key stays in the pack.
 - **Open** uses up an [Ogre coffin key](https://oldschool.runescape.wiki/w/Ogre_coffin_key) and gives no experience. Without one it shows the recorded locked-lid box.
-- **Pick-lock** needs Zogre Flesh Eaters begun, 20 Thieving as it stands, a free slot and nobody attacking. The first time it shows the sign and asks. Opening it gives 27 XP; the charts are the page's, 0 to 127 out of 256 bare-handed and 0 to 191 with a lockpick.
-- **A failure** gives 0.5 XP, drains 1 to 4 Thieving, which adds up, and may snap the lockpick. **Any try** may let out a spore cloud: disease from 10, less often with more Agility.
+- **Pick-lock** needs 20 Thieving as it stands, a free slot and nobody attacking. The first time it shows the sign and asks. Opening it gives 27 XP; the charts are the page's, 0 to 127 out of 256 bare-handed and 0 to 191 with a lockpick.
+- **A failure** gives 0.5 XP, and drains 1 to 4 Thieving, which adds up, snaps the lockpick, or both. **Any try** may let out a spore cloud: disease from 10, less often with more Agility.
 - **The guards** (865) outside come after a thief who fails. One who reaches them drops them down a chute, onto one of the page's six tiles in the dungeon. The gap between the northern and the middle coffin (2448,3038) is safe, as the page says.
 - **Before the barricade is crushed** (the quest's stage 3) the dungeon's stairs lead to its inner side, which has no Climb-over yet, so a thief dropped down there needs a teleport. We found no source for what live does.
 - **Loot** is two separate rolls, the bones out of 128 and everything else out of 100. What doesn't fit is lost, with the transcript's line.
 - **Sources:** the page, its transcript and its clip (the lock's pose, the lid off, then the cloud). No recording of a coffin being opened, by key or by lock, was found on rsprox.net or rsprox.com.
 - **Ours:**
-  1. A try takes 7 ticks, as at the H.A.M. trapdoor, whose failure line this shares. That trapdoor goes on trying; here each click is one try. Another click repeats the line and leaves those 7 ticks running (that trapdoor in rsprox 3199, ticks 13131 to 13138). There a click on the very tick a try is due costs that try (1723, ticks 8581 and 8588); here the try comes first.
+  1. A try takes 7 ticks, as at the H.A.M. trapdoor, whose failure line this shares. That trapdoor goes on trying; here each click is one try. Another click repeats the line and leaves those 7 ticks running (that trapdoor in rsprox 3199, ticks 13131 to 13138); anything else in between, or another coffin, starts them again. There a click on the very tick a try is due costs that try (1723, ticks 8581 and 8588); here the try comes first.
   2. The spore cloud's chance: 64 in 256 at 1 Agility down to 16 in 256 at 99.
-  3. The lockpick snaps on 1 failure in 5, as Ali Morrisane's caskets have it here.
+  3. The lockpick snaps on 1 failure in 5, as Ali Morrisane's caskets have it here, and half of those leave the fingers alone. The transcript has "either or both", without odds.
   4. The coffin stays open 3 ticks, and its sound is the quest coffin's.
   5. A guard notices from 10 tiles, follows for 10 ticks, and strikes with `ogre_attack`. The fall, the fade and the waking are the H.A.M. Hideout's recorded ones.
   6. The level's refusal, and the guard's words before the quest: the Wiki says only that he sends the player to Grish.
   7. Zogre bones are the "standard" ones of the transcript's line and the other three "ancestral".
-  8. A key needs no level and no quest. The page says getting at the coffins "requires partial completion" of the quest, but gives a refusal only for the lock.
-  9. Every failure numbs the fingers, and some also snap the lockpick. The transcript has "either or both".
-  10. The guards walk straight at the thief. From most tiles they wander to, the coffins stop them short of the gap; from three they would get there, so none strikes a thief standing in it.
+  8. A key needs no level. Before the quest the guard's words are the lock's: the page says getting at the coffins "requires partial completion", but gives a refusal only for the lock.
+  9. The guards walk straight at the thief. From most tiles they wander to, the coffins stop them short of the gap; from three they would get there, so none strikes a thief standing in it.
 - **Not done:** the page's trick of opening an adjacent coffin at once by clicking it on the very tick the loot's box appears.
 
 ### Trapped chests

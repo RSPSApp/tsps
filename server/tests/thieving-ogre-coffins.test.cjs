@@ -53,7 +53,7 @@ function guard(t, s, [x, y]) {
 }
 
 test("Open without a key describes the lid; with one, the key crumbles, the coffin opens for all and closes again", async (t) => {
-  const s = await thief(t, { inventory: ["Bronze dagger"] }, { stage: 0 });
+  const s = await thief(t, { inventory: ["Bronze dagger"] });
   click(s, OUTSIDE, "Open");
   await s.ticks(1);
   assert.equal(dialog(s).text, MESSAGE.LOCKED);
@@ -106,12 +106,22 @@ test("the first Pick-lock shows the sign and asks; No leaves the lock, Yes picks
   assert.equal(heard(s, MESSAGE.ATTEMPT), 2);
 });
 
-test("before the quest an Ogre guard sends the player to Grish", async (t) => {
+test("before the quest an Ogre guard sends the player to Grish, whichever way in they try, and the key stays", async (t) => {
   const s = await thief(t, {}, { stage: 0 });
-  click(s, OUTSIDE, "Pick-lock");
+  click(s, OUTSIDE, "Open");
   await s.ticks(1);
-  assert.equal(dialog(s).speaker, "Ogre guard");
-  assert.match(dialog(s).text, /Grish/);
+  assert.equal(dialog(s).text, MESSAGE.LOCKED);
+  s.player.getInventory().add(new s.core.Item(s.core.ItemIdentifiers.OGRE_COFFIN_KEY, 1));
+  for (const option of ["Pick-lock", "Open"]) {
+    click(s, OUTSIDE, option);
+    await s.ticks(1);
+    assert.equal(dialog(s).speaker, "Ogre guard", option);
+    assert.match(dialog(s).text, /Grish/);
+    s.sdk.client.write.continueDialog();
+    await s.ticks(1);
+  }
+  assert.equal(has(s, "OGRE_COFFIN_KEY"), 1);
+  assert.deepEqual(lid(s, OUTSIDE, 0), [6848]);
 });
 
 test("Pick-lock needs 20 Thieving as it stands, a free slot and no fight, and says one line for each", async (t) => {
@@ -160,7 +170,7 @@ for (const [name, act] of Object.entries({
   eating: (write) => write.useItem(0, "Eat"),
   "an emote": (write) => write.emote(2),
 })) {
-  test(`${name} ends the pick`, async (t) => {
+  test(`${name} ends the pick, and the next one takes its full seven ticks`, async (t) => {
     const s = await thief(t, { at: BESIDE_INSIDE, inventory: ["Shrimps"] });
     roll(t, 0.3);
     const had = experience(s);
@@ -169,8 +179,34 @@ for (const [name, act] of Object.entries({
     act(s.sdk.client.write);
     await s.ticks(ATTEMPT_TICKS * 2);
     assert.equal(experience(s), had);
+
+    s.player.getInventory().add(new s.core.Item(s.core.ItemIdentifiers.SHRIMPS, 1)); // back in slot 0
+    click(s, INSIDE, "Pick-lock");
+    await s.ticks(3);
+    act(s.sdk.client.write);
+    await s.ticks(1);
+    click(s, INSIDE, "Pick-lock");
+    await s.ticks(ATTEMPT_TICKS);
+    assert.equal(experience(s), had, "not when the one before was due");
+    await s.ticks(1);
+    assert.equal(experience(s), had + 27);
   });
 }
+
+test("a pick at another coffin takes its full seven ticks", async (t) => {
+  const s = await thief(t, {}); // between the northern and the middle coffin
+  roll(t, 0.3);
+  const had = experience(s);
+  click(s, OUTSIDE, "Pick-lock");
+  await s.ticks(4);
+  click(s, { id: 6848, x: 2447, y: 3039 }, "Pick-lock");
+  await s.ticks(ATTEMPT_TICKS);
+  assert.equal(heard(s, MESSAGE.ATTEMPT), 2);
+  assert.equal(experience(s), had, "not when the first coffin's was due");
+  await s.ticks(1);
+  assert.equal(experience(s), had + 27);
+  assert.deepEqual(lid(s, OUTSIDE, 0), [6848]);
+});
 
 test("a trade that opens ends the pick", async (t) => {
   const s = await thief(t, { at: BESIDE_INSIDE });
@@ -206,6 +242,26 @@ test("a failure numbs the fingers by 1 to 4, may snap the lockpick, and any try 
   click(other, INSIDE, "Pick-lock");
   await other.ticks(ATTEMPT_TICKS + 1);
   assert.deepEqual([heard(other, MESSAGE.SPORES), heard(other, NUMB), has(other, "LOCKPICK"), thieving(other)], [0, 1, 1, 95]);
+});
+
+test("a failure numbs the fingers, snaps the lockpick or both, and always gives half an experience", async (t) => {
+  const s = await thief(t, { at: BESIDE_INSIDE, inventory: ["Lockpick", "Lockpick"] });
+  const emit = s.core.PluginManager.emitCustomEvent;
+  t.mock.method(s.core.PluginManager, "emitCustomEvent", function (name, event) {
+    if (name === "thieving:roll" && event.player === s.player) event.success = false;
+    return emit.call(this, name, event);
+  });
+  for (const [value, numb, snapped] of [[0.05, 0, 1], [0.15, 1, 1], [0.25, 1, 0]]) {
+    s.player.getSkillManager().setCurrentLevel(s.core.Skill.THIEVING, 99);
+    const [xp, numbed, snaps] = [experience(s), heard(s, NUMB), heard(s, MESSAGE.SNAPS)];
+    t.mock.method(Math, "random", () => value);
+    click(s, INSIDE, "Pick-lock");
+    await s.ticks(ATTEMPT_TICKS + 1);
+    assert.deepEqual([heard(s, NUMB) - numbed, heard(s, MESSAGE.SNAPS) - snaps], [numb, snapped], `roll ${value}`);
+    assert.equal(thieving(s) < 99, numb === 1);
+    assert.equal(experience(s), xp + 0.5);
+  }
+  assert.equal(has(s, "LOCKPICK"), 0);
 });
 
 test("the Wiki's odds: 10% at 20 Thieving to 50% at 99, 15% to 75% with a lockpick, and spores less often with Agility", () => {

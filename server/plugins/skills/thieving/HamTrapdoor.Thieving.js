@@ -48,6 +48,12 @@ function fumbled(player, drain = 1) {
   // The drain is not sent on its own: the failure XP below sends the stat once, drain included,
   // as the recording's one update_stat_v2 a failed tick (227/01723.txt tick 8605).
   skills.setCurrentLevels(core.Skill.THIEVING, Math.max(1, skills.getCurrentLevel(core.Skill.THIEVING) - drain), false);
+  failureXp(player);
+}
+
+/** A failed pick's half an XP, sent with whatever it drained. */
+function failureXp(player) {
+  const skills = player.getSkillManager();
   // Wiki: failures "will occasionally grant the player 1 experience", kept as half an XP a failure.
   // The stored experience keeps its tenths (getExperience shows whole XP, and half an XP may not
   // change it): addExperiences sends the stat exactly when it adds to this.
@@ -160,4 +166,5 @@ module.exports = function attach(api) {
 };
 /** A failed pick's numb fingers, shared with the hideout's jail door (HamHideout.Thieving.js) and the Ogre coffins (OgreCoffins.Thieving.js). */
 module.exports.fumbled = fumbled;
+module.exports.failureXp = failureXp;
 module.exports._test = { successChance, fumbled, pickLock, NUMB_MESSAGE };

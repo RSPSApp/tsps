@@ -2,9 +2,10 @@
  * The Ogre coffins outside Jiggig and in its dungeon: https://oldschool.runescape.wiki/w/Ogre_Coffin,
  * /w/Transcript:Ogre_Coffin and /w/Ogre_coffin_key.
  *
- * Open takes the Ogre coffin key every zogre and skogre drops, which crumbles. Pick-lock needs 20 Thieving, room in the
- * inventory and no fight, and warns once with the sign's text: 27 XP and the loot, or numb fingers (1 to 4 Thieving, 0.5
- * XP) and perhaps a snapped lockpick. Any try may let a spore cloud out (disease from 10), less often with more Agility.
+ * Both ways in need the quest begun. Open takes the Ogre coffin key every zogre and skogre drops, which crumbles. Pick-lock
+ * needs 20 Thieving, room in the inventory and no fight, and warns once with the sign's text: 27 XP and the loot, or 0.5 XP
+ * and numb fingers (1 to 4 Thieving), a snapped lockpick or both. Any try may let a spore cloud out (disease from 10), less
+ * often with more Agility.
  * Outside, a failure brings the guards: one who reaches the thief drops them down a chute into the dungeon. None strikes
  * a thief in the gap between the northern and the middle coffin. The bones and the other loot are two rolls.
  *
@@ -16,7 +17,7 @@
 const { underAttack } = require("../../combat/EnteringInCombat");
 const { aboard, onTheWay } = require("../../world/Landing");
 const Common = require("./Common.Thieving");
-const { fumbled } = require("./HamTrapdoor.Thieving");
+const { failureXp, fumbled } = require("./HamTrapdoor.Thieving");
 const { chartChance, knockedOut } = require("./HamHideout.Thieving");
 const { clue, openChest } = require("./PicklockChests.Thieving");
 
@@ -34,6 +35,8 @@ const DISEASE = 10;
 const SPORE_CHART = Object.freeze([64, 16]);
 /** Ours: how often a failure snaps the lockpick, as Ali Morrisane's caskets do (RogueTrader.plugin.js). */
 const SNAP_CHANCE = 0.2;
+/** Ours: how often a failure snaps the lockpick and leaves the fingers alone; the transcript has "either or both". */
+const SNAP_ONLY_CHANCE = SNAP_CHANCE / 2;
 /**
  * Ours: H.A.M.'s trapdoor's, whose lines these are (HamTrapdoor.Thieving.js). There another click repeats the line and
  * leaves the clock running (rsprox.net 3199: clicked at ticks 13131, 13134 and 13137, open at 13138).
@@ -108,9 +111,8 @@ const OTHER = Object.freeze([
   ["GRIMY_LANTADYME", 1, 1, 125 / 128], ["GRIMY_DWARF_WEED", 1, 1, 3 / 128], ["CLUE", 1, 1, 1],
 ]);
 
-/** Players at a lock, and the cycle each one's next try falls on. */
+/** Players at a lock: the task of each one's last click on it. */
 const picking = new WeakMap();
-const tries = new WeakMap();
 /** Guards after a thief. */
 const chasing = new WeakSet();
 
@@ -253,8 +255,10 @@ function attempt(player, coffin) {
     lift(player, coffin);
     return;
   }
-  fumbled(player, between(1, MAX_DRAIN));
-  if (lockpick && Math.random() < SNAP_CHANCE) {
+  const cost = lockpick ? Math.random() : 1;
+  if (cost < SNAP_ONLY_CHANCE) failureXp(player);
+  else fumbled(player, between(1, MAX_DRAIN));
+  if (cost < SNAP_CHANCE) {
     player.getInventory().deleteNumber(Common.core.ItemIdentifiers.LOCKPICK, 1);
     player.sendMessage(MESSAGE.SNAPS);
   }
@@ -269,30 +273,44 @@ function pick(player, coffin) {
     return;
   }
   const stillThere = aboard(player);
+  const last = picking.get(player);
   // Keyed to the player, so walking off or another click ends it.
   const task = new (class CoffinLock extends Common.core.Task {
-    constructor() { super(1, player.getIndex(), false); }
+    constructor() {
+      super(1, player.getIndex(), false);
+      /**
+       * The cycle this try falls on. A click on the same lock stops the last click's task as it comes in, and then that
+       * one's clock runs on. Anything else in between starts it again.
+       */
+      this.due = last?.stoppedAt === Common.core.World.getProcessCycle() && last.at.equals(coffin.getLocation()) ? last.due : null;
+      this.at = coffin.getLocation();
+    }
     execute() {
-      if (!player.isRegistered() || !stillThere() || player.busy() || held(player)) return this.stop();
+      if (!player.isRegistered() || !stillThere() || player.busy() || held(player)) return this.leave();
       const now = refusal(player);
       if (now) {
         player.sendMessage(now);
-        return this.stop();
+        return this.leave();
       }
       const cycle = Common.core.World.getProcessCycle();
-      if (!(tries.get(player) >= cycle)) {
-        tries.set(player, cycle + ATTEMPT_TICKS - 1);
+      if (this.due === null) {
+        this.due = cycle + ATTEMPT_TICKS - 1;
         player.performAnimation(new Common.core.Animation(Common.core.CacheDefinitions.getSeqId(PICK_ANIMATION)));
         sound(player, PICK_SOUND);
       }
-      if (tries.get(player) > cycle) return;
-      this.stop();
+      if (this.due > cycle) return;
+      this.leave();
       player.performAnimation(Common.core.Animation.DEFAULT_RESET_ANIMATION);
       attempt(player, coffin);
     }
     stop() {
-      picking.delete(player);
+      this.stoppedAt = Common.core.World.getProcessCycle();
       super.stop();
+    }
+    /** Over for good: the next click starts a new try. */
+    leave() {
+      picking.delete(player);
+      this.stop();
     }
   })();
   picking.set(player, task);
@@ -325,12 +343,16 @@ function questStarted(player) {
   return quest.stage > 0;
 }
 
+/** Before the quest a guard sends the player to Grish. */
+function sendToGrish(player) {
+  player.getDialogueManager().startDialogues(new Common.core.DialogueChainBuilder().add(
+    new Common.core.NpcDialogue(0, Common.core.NpcIdentifiers[GUARD], MESSAGE.UNSTARTED)));
+}
+
 function pickLock({ player, object }) {
   if (held(player)) return;
-  if (!questStarted(player)) {
-    player.getDialogueManager().startDialogues(new Common.core.DialogueChainBuilder().add(
-      new Common.core.NpcDialogue(0, Common.core.NpcIdentifiers[GUARD], MESSAGE.UNSTARTED)));
-  } else if (player.getAttribute(WARNED_ATTRIBUTE) !== true) warn(player, object);
+  if (!questStarted(player)) sendToGrish(player);
+  else if (player.getAttribute(WARNED_ATTRIBUTE) !== true) warn(player, object);
   else pick(player, object);
 }
 
@@ -341,6 +363,10 @@ function open({ player, object }) {
     boxes(player, [MESSAGE.LOCKED]);
     return;
   }
+  if (!questStarted(player)) {
+    sendToGrish(player);
+    return;
+  }
   player.getInventory().deleteNumber(key, 1);
   spam(player, MESSAGE.KEY);
   spam(player, MESSAGE.CRUMBLES);
@@ -349,7 +375,7 @@ function open({ player, object }) {
 
 /** `player:interaction-cleared` and `player:emote`: eating, dropping, wielding, an attack or an emote ends the picking. */
 function interrupt({ player }) {
-  picking.get(player)?.stop();
+  picking.get(player)?.leave();
 }
 
 module.exports = function attach(api) {

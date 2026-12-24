@@ -107,3 +107,23 @@ test("the end: the scroll's bomber cap at its recorded size and place, the lines
   assert.deepEqual(lines, ["1 Quest Point", "4,000 Firemaking XP", "3,000 Farming XP", "2,000 Crafting XP", "1,500 Woodcutting XP", "Balloon Transport Access"]);
   assert.deepEqual(f.player.getInventory().getItems().filter((item) => item?.getId() > 0).map((item) => item.getId()), [I.BOMBER_CAP, I.BOMBER_JACKET]);
 });
+
+// Wiki, Transcript:Auguste: "If the player is wearing them: I can't combine them if you are wearing them."
+test("the cap and goggles: worn, Auguste refuses; carried, he makes them one", async (t) => {
+  const COMBINE = "Could you combine my cap and goggles?";
+  const asked = async (f) => {
+    const said = await h.converse(f, () => h.talk(f, h.spawn(f, AUGUSTE, AUGUSTE_AT)), [COMBINE]);
+    return said.at(-1);
+  };
+  const attributes = { "quest.enlightened_journey.return_check": 1 };
+  for (const [slot, worn, carried] of [["HEAD_SLOT", I.BOMBER_CAP, I.GNOME_GOGGLES], ["HEAD_SLOT", I.GNOME_GOGGLES, I.BOMBER_CAP]]) {
+    const f = actor(t, { stage: 200, items: [carried, I.BOMBER_JACKET], attributes });
+    f.player.getEquipment().setItem(h.core.Equipment[slot], new h.core.Item(worn, 1));
+    assert.equal(await asked(f), "Auguste: I can't combine them if you are wearing them.");
+    assert.equal(f.player.getInventory().getAmount(carried), 1);
+    assert.equal(f.player.getInventory().getAmount(I.CAP_AND_GOGGLES), 0);
+  }
+  const g = actor(t, { stage: 200, items: [I.BOMBER_CAP, I.GNOME_GOGGLES, I.BOMBER_JACKET], attributes });
+  assert.equal(await asked(g), "Auguste: There you go! You look like a true airship pilot now.");
+  assert.equal(g.player.getInventory().getAmount(I.CAP_AND_GOGGLES), 1);
+});

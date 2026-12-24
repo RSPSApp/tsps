@@ -255,6 +255,7 @@ module.exports = function registerEnlightenedJourneyQuest(api) {
     SILK: "Silk for the balloon, thank you.",
     BOWL: "Ah the bowl. This will be used to hold the fuel while it heats the air in the balloon.",
     BASKET: "Great! Let me just put it all together and we'll be ready for lift off! Speak to me again in a moment.",
+    COMBINED: "There you go! You look like a true airship pilot now.",
     ENTRANA_SEARCH: "Weapons are not allowed on Entrana. I must search you first.",
     RETURN_INTRO: "I have also hired assistants to watch over the balloons at each new location we go to. They will help you get where you want to go.",
   });
@@ -872,6 +873,10 @@ module.exports = function registerEnlightenedJourneyQuest(api) {
           player.getPacketSender().sendVarbit(VARBIT_ZEP_RETURN_CHECK, 1);
         };
         return;
+      case LINES.COMBINED:
+        // The transcript writes his refusal after this line, so it is said here when nothing was combined.
+        if (wearing(player, BOMBER_CAP) || wearing(player, GNOME_GOGGLES)) event.text = WORN_REFUSAL;
+        return;
       case LINES.ENTRANA_SEARCH:
         // Taverley's "Yes.": live opens the balloon map; the search is the Entrana trip's (capture ticks 2218-2245).
         if (stage >= STAGE.COMPLETE && nearTaverley(player)) event.skip = true;
@@ -1083,6 +1088,7 @@ module.exports = function registerEnlightenedJourneyQuest(api) {
     }
   }
 
+  const WORN_REFUSAL = "I can't combine them if you are wearing them.";
   const HOW_TO_MAKE = "How do you make the origami balloon?";
   const LOST_ITEMS = "I lost some items, what do I need again?";
 

@@ -130,6 +130,8 @@ the Grand Tree's waterfalls (zep_waterfall 5157) were wrong.
   lands, zep_multi_piccard is 2: Assistant Stan keeps Taverley's balloon (2253).
 - Entrana's Auguste explains the enterprise the first time (Auguste page, "Initial dialogue"), zep_return_check 2886
   set as "I have also hired assistants..." is continued (2983); after that his short menu.
+- Asked to combine the cap and goggles while either is worn, he says "I can't combine them if you are wearing them." and
+  nothing is taken (Wiki transcript).
 - His menus have "What motivates you?" (2146-2174), which the Wiki lacks.
 - Fly on Auguste before the quest is done: "You should speak to Auguste first." (277, 2112).
 

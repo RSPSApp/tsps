@@ -3,5 +3,5 @@
   "implementedIn": [
     "server/plugins/quests/quests/EnakhrasLament.Quest.js"
   ],
-  "note": "2026-12-24, branch fix/quests-enakhra-entrance: the temple's east secret entrance opens with the fall into it, as recorded (rsprox 243/923317, 243/970588), so a player who leaves early can return. Verified by server/tests/qh728-q032.test.cjs. Existing task statuses unchanged."
+  "note": "2026-12-24, branch fix/quests-enakhra-entrance. The east entrance opens with the first limb lock (rsprox 243/923317 tick 1792, 243/970588 tick 3625, 243/971060 tick 4493 and 243/971230 tick 11126). Early teleport recovery is inferred. The Wiki suggests a south-western entrance, but only east leads to the starting chamber without crossing a locked door. Players with no unlocked exit can use east temporarily on approach. Verified by server/tests/enakhras-lament-world.test.cjs and server/tests/qh728-q032.test.cjs. Existing task statuses unchanged."
 }

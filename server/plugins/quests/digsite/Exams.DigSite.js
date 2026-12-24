@@ -81,9 +81,12 @@ const FIRST_QUESTION_LINE = /start with the first exam/;
 const TEA_THANKS = "Ah! Lovely! You can't beat a good cuppa... You're free to pan all you want.";
 const NETTLE_TEA_THANKS = "Urg! Is that what you call tea? Oh well, I suppose it will do; you can pan all you want.";
 const PANNING_GUIDE_VARIANT = "the-first-exam-the-student-in-the-orange-shirt-talking-to-the-panning-guide";
+const LOW_SKILLS_CONDITION = "VMELHC";
+const START_PROMPT = "Start The Dig Site quest?";
+const SKILL_WARNING = "Before starting this quest, be aware that one or more of your skill levels are lower than what is required to fully complete it.";
 
-/** Wiki: 25 Thieving, 10 Herblore and 10 Agility. */
-const REQUIRED_SKILLS = [["THIEVING", 25, "Thieving"], ["HERBLORE", 10, "Herblore"], ["AGILITY", 10, "Agility"]];
+/** Wiki: 25 Thieving, 10 Herblore and 10 Agility. None of them is needed to start. */
+const REQUIRED_SKILLS = [["THIEVING", 25], ["HERBLORE", 10], ["AGILITY", 10]];
 
 /** Right answers given in the exam now being sat. */
 const scores = new WeakMap();
@@ -239,6 +242,7 @@ function isQuestComplete(player, key) {
 }
 
 function examinerCondition(player, stepId, value) {
+  if (stepId === LOW_SKILLS_CONDITION) return false; // the start menu's warning box says it (warnBeforeStart)
   const answer = RIGHT_ANSWERS.get(stepId);
   if (answer) return learnt(player, answer[0]) >= answer[1];
   const untaught = UNTAUGHT_OPTIONS.get(stepId);
@@ -437,22 +441,17 @@ function handleGuideLine(event) {
   };
 }
 
-function missingSkillRequirements(player) {
+/** Wiki (transcript and infobox): the examiner warns of low skills and starts the quest all the same. */
+function warnBeforeStart(event) {
+  if (!EXAMINER_NPC_IDS.has(event.npcId) || event.prompt !== START_PROMPT) return;
   const { Skill } = S.shared.core;
-  const skills = player.getSkillManager();
-  return REQUIRED_SKILLS.filter(([skill, level]) => skills.getMaxLevel(Skill[skill]) < level);
+  const skills = event.player.getSkillManager();
+  if (REQUIRED_SKILLS.some(([skill, level]) => skills.getMaxLevel(Skill[skill]) < level)) event.warning = SKILL_WARNING;
 }
 
 /** The examiner writes the letter (itexaminerletter, varbit 2551) as the quest starts. */
 function startQuest(player) {
   if (S.stageOf(player) >= STAGE.STARTED) return;
-  const missing = missingSkillRequirements(player);
-  if (missing.length) {
-    for (const [, level, label] of missing) {
-      player.sendMessage(`You need a ${label} level of at least ${level} to start this quest.`);
-    }
-    return;
-  }
   player.setAttribute(S.STAMPED_ATTRIBUTE, false);
   for (const attribute of Object.values(S.LEARNT_ATTRIBUTES)) player.setAttribute(attribute, 0);
   S.setStage(player, STAGE.STARTED);
@@ -522,6 +521,7 @@ function attach(api) {
   api.persistAttribute(S.PANNING_PERMISSION_ATTRIBUTE, false);
   api.onNpcInteraction("Examiner", { "Talk-to": talkAboutLostTrowel });
   api.onItemOnNpc(handleItemOnNpc);
+  api.onCustomEvent("npc-dialogue:menu", warnBeforeStart);
   api.onCustomEvent("npc-dialogue:line", handOver);
   api.onCustomEvent("npc-dialogue:choice", handleChoice);
   api.onCustomEvent("npc-dialogue:condition", handleChosenCondition);

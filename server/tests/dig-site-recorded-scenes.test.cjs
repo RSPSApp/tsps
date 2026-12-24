@@ -72,6 +72,18 @@ test("closing the chat on \"Of course.\" starts nothing", async (t) => {
   assert.equal(count(f, UNSTAMPED), 0);
 });
 
+test("low skills are warned of before the question and do not stop the start", async (t) => {
+  const f = actor(t, { levels: { THIEVING: 1 } });
+  await h.talk(f, beside(f, EXAMINER, EXAM_CENTRE));
+  await until(f, "Before starting this quest, be aware that one or more of your skill levels", ["Can I take an exam?"]);
+  await until(f, "Very well.", ["Yes."]);
+  assert.equal(h.stage(f), 1);
+  const able = actor(t);
+  await h.talk(able, beside(able, EXAMINER, EXAM_CENTRE));
+  await until(able, "Yes.|No.", ["Can I take an exam?"]);
+  assert.ok(![...able.said, ...able.messages].some(({ text }) => /be aware/.test(text)), "no warning with the levels");
+});
+
 test("the curator stamps the letter as \"There you go\" shows (f363cd11 t716)", async (t) => {
   const f = actor(t, { stage: 1, items: [UNSTAMPED], at: MUSEUM });
   await h.talk(f, beside(f, CURATOR, MUSEUM));

@@ -5120,11 +5120,6 @@
     "If the player speaks to Elias before receiving his message:": 1
    }
   },
-  "The Dig Site": {
-   "quest": {
-    "If the player's skill levels are lower than the quest requirements:": 1
-   }
-  },
   "The Feud": {
    "scene": {
     "If a villager isn't in distance:": 1,

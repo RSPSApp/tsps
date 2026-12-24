@@ -301,7 +301,6 @@ The treads and the Nightmare staffs take their parts' worth too: 100,000 at a gr
 - **Death's Office order:** live seems to keep a collapsed grave's items in the order they were lost, while here they keep the grave's value order.
 - **"How does that work?":** live turns the camera to the Coffer. The client has no camera-move packet yet.
 - **"Can I change how I die?":** Death stops at "How would you like to... die?"; the death animation picker isn't built.
-- **Items Kept on Death** (`ItemsKeptOnDeath.plugin.js`) still predicts untradeables as kept, and shows no grave fees.
 - **Not built:**
   - the "Always empty … on death" settings;
   - grave items discarded into the Coffer;

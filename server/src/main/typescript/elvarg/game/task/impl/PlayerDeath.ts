@@ -310,14 +310,8 @@ export class PlayerDeathTask extends Task {
     public static dropItems(player: Player, killer: Player | null | undefined, position: Location,
         dropArea?: PrivateArea | null): Item[] {
         const beside = PlayerDeathTask.besideInventory(player);
-        // `player-death:treat-as-pvm` { player, killer, pvm }: a world mode may have a player's death count as a PvM one
-        // (a league's Wilderness), so every item rule below (kept items, components, Ironman loot, broken items, the
-        // grave) takes the PvM branch.
-        if (killer && killer !== player) {
-            const query = { player, killer, pvm: false };
-            PluginManager.emitCustomEvent("player-death:treat-as-pvm", query);
-            if (query.pvm) killer = null;
-        }
+        // Every item rule below (kept items, components, Ironman loot, broken items, the grave) takes the PvM branch then.
+        if (PlayerDeathTask.treatedAsPvm(player, killer, false)) killer = null;
         const keepKiller = killer && killer !== player ? killer : null;
         const kept = PlayerDeathTask.getItemsToKeep(player, PlayerDeathTask.getAmountToKeep(player, killer),
             PlayerDeathTask.protectsCosmetics(player, killer), beside, keepKiller);
@@ -580,6 +574,35 @@ export class PlayerDeathTask extends Task {
         return query.level;
     }
 
+    /**
+     * `player-death:treat-as-pvm` { player, killer, preview, pvm }: a world mode may have a player's kill count as a PvM
+     * death (a league's Wilderness), and so may the time since the last fight. `preview`: nobody has died.
+     */
+    private static treatedAsPvm(player: Player, killer: Player | null | undefined, preview: boolean): boolean {
+        if (!killer || killer === player) return false;
+        const query = { player, killer, preview, pvm: false };
+        PluginManager.emitCustomEvent("player-death:treat-as-pvm", query);
+        return query.pvm;
+    }
+
+    /**
+     * Whether a death where `player` stands now would go to another player as a dangerous PvP one, whatever dealt it: the
+     * Items Kept on Death screen opens on it. A rule that settles something as a death begins (`player:death-began`) and
+     * answers from it does the same at `player-death:preview-began` { player, killer } and drops it at
+     * `player-death:preview-over` { player }; neither may change anything else.
+     */
+    public static wouldBePvpKill(player: Player): boolean {
+        // A death under way has settled those rules already, and its answers must stand.
+        const killer = player.isDyingReturn?.() ? null : player.getCombat?.()?.getKiller(false);
+        if (!PlayerDeathTask.hasPlayerKiller(player, killer)) return false;
+        PluginManager.emitCustomEvent("player-death:preview-began", { player, killer });
+        try {
+            return !PlayerDeathTask.treatedAsPvm(player, killer, true) && PlayerDeathTask.isPvpDeath(player, killer);
+        } finally {
+            PluginManager.emitCustomEvent("player-death:preview-over", { player });
+        }
+    }
+
     private static hasPlayerKiller(player: Player, killer: Player | null | undefined): boolean {
         return !!killer && killer !== player && killer.isPlayer?.() !== false;
     }
@@ -692,7 +715,7 @@ export class PlayerDeathTask extends Task {
      * upgraded Nightmare staff: the staff and its orb), or what a plugin answers to `player-death:components`
      * { player, killer, item, components } (an ornamented item: the plain item and its kit).
      */
-    private static deathComponents(player: Player, killer: Player | null | undefined, item: Item): Item[] {
+    public static deathComponents(player: Player, killer: Player | null | undefined, item: Item): Item[] {
         const components = item.getDefinition().getDeathComponents().map((id) => new Item(id, item.getAmount()));
         const query = { player, killer: killer ?? null, item, components };
         PluginManager.emitCustomEvent("player-death:components", query);
@@ -787,7 +810,7 @@ export class PlayerDeathTask extends Task {
     }
 
     /** An item a cosmetic upgrade protects (`player-death:cosmetic` { player, item, cosmetic }; OrnamentKits answers). */
-    private static isCosmetic(player: Player, item: Item): boolean {
+    public static isCosmetic(player: Player, item: Item): boolean {
         const query = { player, item, cosmetic: false };
         PluginManager.emitCustomEvent("player-death:cosmetic", query);
         return query.cosmetic === true;

@@ -103,7 +103,7 @@ async function screen(t, ids, { playerKill = true, wilderness = true } = {}) {
     await World.send(it, { type: "dialogue_continue", widgetId: (4 << 16) | 12, childIndex: toggle });
     World.tick();
   }
-  const states = new Map([[323, "kept"], [367, "grave"], [1991, "lost"]]);
+  const states = new Map([[323, "kept"], [343, "downgraded"], [7532, "kit lost"], [367, "grave"], [1991, "lost"]]);
   return Object.fromEntries(shown[584].slots.map(({ itemId }, slot) => [nameOf(itemId), states.get(shown[468].slots[slot].itemId)]));
 }
 
@@ -252,7 +252,7 @@ test("a death to nobody, or of a preset copy, takes nothing apart", (t) => {
 test("the Items Kept on Death screen marks them as the death treats them", async (t) => {
   const [fang, ward, assembler, dagger] = [I.OSMUMTENS_FANG_OR_, I.ELIDINIS_WARD_OR_, I.MASORI_ASSEMBLER, I.DRAGON_DAGGER_P_CR_];
   const marks = (kept) => ({ [nameOf(fang)]: kept[0], [nameOf(ward)]: kept[1], [nameOf(assembler)]: kept[2], [nameOf(dagger)]: kept[3] });
-  assert.deepEqual(await screen(t, [fang, ward, assembler, dagger]), marks(["lost", "kept", "kept", "lost"]));
+  assert.deepEqual(await screen(t, [fang, ward, assembler, dagger]), marks(["lost", "downgraded", "downgraded", "lost"]));
   assert.deepEqual(await screen(t, [fang, ward, assembler, dagger], { playerKill: false, wilderness: false }), marks(["grave", "grave", "grave", "kept"]));
 });
 

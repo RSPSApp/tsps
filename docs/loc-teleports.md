@@ -507,7 +507,9 @@ icon's protection.
 ## Dead exits and entrances (2026-12-23)
 
 Locs whose click did nothing, although `transports.json`, the cache or the Wiki has them lead somewhere.
-Only Ver Sinhaza's doors are captured; each other row says where its landing, animation and ticks come from.
+Captured are Ver Sinhaza's doors and Molch's Strange hole and two of its dwellings. Of the others neither rsprox.net nor
+rsprox.com has a crossing (searched by object, and on rsprox.com by words and by the tiles players were moved from and
+to too); each row says where its landing, animation and ticks come from.
 
 - **Ways out that stranded the player**: Entrana Dungeon's Magic door (2407, to the Wilderness at
   3250,3772), the Ancient Cavern's Aged logs (25216), the Iorwerth Dungeon's Steps (36691), the Chasm of
@@ -517,8 +519,12 @@ Only Ver Sinhaza's doors are captured; each other row says where its landing, an
 - **Areas nobody could walk into**: the Kurask Lair (60202, 60203), Minotaurs' Rest Cave (60173, 60174),
   Sunbleak Cave (60129, 60144), and the cave between the Wrath Altar's island and the Myths' Guild (31606,
   31807). The Wiki pins both ends; the landings are the walkable tiles in front of them.
-- **Molch**: all four Lizard dwellings lead into the Lizardman Temple (Wiki). Only 34402 is captured; the
-  other three (34403-34405) land under themselves as it does.
+- **Molch**: all four Lizard dwellings lead into the Lizardman Temple (Wiki), and the Strange hole in it (34422) out
+  onto the step pyramid at 1292,3676. 34402 (rsprox 3276), 34404 and 34422 (rsprox.com, rev 243,
+  9405d6837b8244138374f753124a1f84@7296-7441) are captured; 34403 and 34405 land under themselves as the captured two
+  do. Each opens a message box with its sound as the screen fades out. Live closes that box as it moves the player and
+  shows a second one with the fade back in ("You land in a puddle. There is no way back.", "After many twists and
+  turns, you find your way out of the temple."); a row has one box, so that second one is missing.
 - **The Grand Tree**: the Trapdoor (2446) down to the mine and the Roots (2451) in it ask for The Grand
   Tree's completion (Wiki). The refusals are TSPS's wording, and the two ticks the roots take are TSPS's.
 - **The Death Altar's back way**: the Cave (9974) in the dwarves' camp and the Tunnel (9977) at the altar.
@@ -531,7 +537,8 @@ Only Ver Sinhaza's doors are captured; each other row says where its landing, an
 
 Three more have their own handlers: Ungael's boat back (31989, `ferries.json`), the way out of Dragon Slayer
 II's laboratory (32047, `DragonSlayerII.Quest.js`) and the Wrath Altar's portal (34759,
-`Runecrafting.plugin.js`). The Stranglewood's rowboats (48720, 49491) run after Desert Treasure II too.
+`Runecrafting.plugin.js`). The Stranglewood's rowboats (48720, 49491) run after Desert Treasure II too; the way in
+after the quest is captured (rsprox 3285 t18197-18205, 3344 t103-118).
 
 ## Wizards' Guild portals
 

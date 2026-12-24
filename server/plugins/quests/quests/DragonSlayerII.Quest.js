@@ -55,7 +55,7 @@ module.exports = function registerDragonSlayerII(api) {
   const UNGAEL_NOTES = [I.OLD_NOTES, I.OLD_NOTES_2, I.OLD_NOTES_3, I.OLD_NOTES_4, I.OLD_NOTES_5, I.OLD_NOTES_6];
   const UNGAEL_LAB_SOURCE_X = 2248;
   const UNGAEL_LAB_SOURCE_Y = 10448;
-  // Both landings are the agent's transports.json (Shortest Path): rsprox has no click on either cave (31999, 32047).
+  // Both landings are the agent's transports.json (Shortest Path): no click on either cave (31999, 32047) on rsprox.net or rsprox.com.
   const UNGAEL_LAB_LANDING = { x: 2259, y: 10482 };
   const UNGAEL_CAVE_MOUTH = { x: 2247, y: 4078 };
   const UNGAEL_NOTE_OBJECTS = new Map([

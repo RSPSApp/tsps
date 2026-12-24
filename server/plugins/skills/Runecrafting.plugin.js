@@ -255,7 +255,7 @@ function initialize(api) {
     // altar's exit portal leads to (3559, 9780), beside the ruins under Mort'ton (rsprox capture 1636).
     [ItemIdentifiers.BLOOD_TALISMAN, { name: "Blood talisman", holdName: "Blood Talisman", runeId: ItemIdentifiers.BLOOD_RUNE, x: 1722, y: 3826, ruinX: 3559, ruinY: 9780, locateMessage: "The talisman doesn't seem to work. Maybe the ruins are deep underground." }],
     // Wiki (Mysterious ruins, Wrath): the ruins are at (2445, 2824), south of the Myths' Guild. They stand on that tile,
-    // so the exit portal, which no rsprox recording clicks, leads to the walkable one south of them.
+    // so the exit portal (no click on it on rsprox.net or rsprox.com) leads to the walkable one south of them.
     [ItemIdentifiers.WRATH_TALISMAN, { name: "Wrath talisman", runeId: ItemIdentifiers.WRATH_RUNE, x: 2335, y: 4826, ruinX: 2445, ruinY: 2824, exitY: 2823 }],
   ]);
 

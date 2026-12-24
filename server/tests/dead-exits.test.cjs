@@ -49,7 +49,7 @@ const CROSSINGS = [
   ["Molch's middle dwelling", 34403, [1314, 3663], [1314, 3665, 0], [1314, 10063, 0]],
   ["Molch's east dwelling", 34404, [1330, 3669], [1329, 3669, 0], [1330, 10069, 0]],
   ["Molch's north dwelling", 34405, [1312, 3686], [1312, 3685, 0], [1312, 10086, 0]],
-  ["the Lizardman Temple's strange hole", 34422, [1292, 10077], [1291, 10077, 0], [1318, 3675, 0]],
+  ["the Lizardman Temple's strange hole", 34422, [1292, 10077], [1294, 10077, 0], [1292, 3676, 0]],
   ["the Wrath Altar island's cave", 31606, [2444, 2819], [2445, 2818, 0], [1939, 8968, 1]],
   ["the Myths' Guild's cave to that island", 31807, [1938, 8966], [1939, 8968, 1], [2445, 2818, 0]],
   ["the Kurask Lair", 60202, [1190, 2785], [1193, 2784, 0], [1191, 9187, 0]],
@@ -194,6 +194,32 @@ for (const [what, id, at, from, to] of CROSSINGS) {
   });
 
   test(`${what}: a second click, a walk, another loc or a logout part way`, (t) => interrupt(t, id, at, from, to));
+}
+
+// rsprox.com 9405d6837b8244138374f753124a1f84 (rev 243) t7434-7437 and t7608-7611, rsprox 3276 t6262-6265.
+const DWELLING = "You cautiously lower youself into the lizardman dwelling.";
+for (const [what, id, at, from, to, box, sound] of [
+  ["the strange hole", 34422, [1292, 10077], [1294, 10077, 0], [1292, 3676, 0], "You cautiously lower youself into the hole.", 2490],
+  ["the east dwelling", 34404, [1330, 3669], [1329, 3670, 0], [1330, 10069, 0], DWELLING, 1070],
+  ["the west dwelling", 34402, [1292, 3657], [1292, 3659, 0], [1292, 10057, 0], DWELLING, 1070],
+]) {
+  test(`Molch: ${what} shows its box and plays its sound, then moves the player a tick later`, async (t) => {
+    const f = actor(t, from);
+    const { StatementDialogue } = core;
+    let tick = 0;
+    const seen = [];
+    t.mock.method(f.player.getPacketSender(), "sendSound", (played, times, delay) => seen.push([tick, played, delay]));
+    const show = t.mock.method(StatementDialogue, "send", (player, text) => seen.push([tick, text]));
+    f.player.moveTo(new core.Location(...from));
+    ticks(3);
+    await f.connection.dispatch([press(id, at)]);
+    for (tick = 1; tick <= 8; tick++) {
+      ticks(1);
+      assert.deepEqual(xyz(f.player), tick < 3 ? from : to, `tick ${tick}`);
+    }
+    assert.equal(show.mock.callCount(), 1);
+    assert.deepEqual(seen, [[2, sound, 20], [2, box]]);
+  });
 }
 
 const GRAND_TREE = [

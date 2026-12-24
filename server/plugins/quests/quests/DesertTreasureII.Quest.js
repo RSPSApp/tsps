@@ -182,7 +182,7 @@ module.exports = function registerDesertTreasureII(api) {
   }
   /**
    * True once the Stranglewood is behind the player: its two rowboats still run, as silent fades (Wiki, Rowboat (Great
-   * Kourend): there from the start of the quest on). TSPS only knew them during the chapter.
+   * Kourend): there from the start of the quest on; the way in after it: rsprox 3285 t18197-18205, 3344 t103-118).
    */
   const stranglewoodDone = (p) => !!p && chapterValue(p, "vardorvis") === CHAPTERS.vardorvis.done;
   /** The chapter left once three medallions are placed; its medallion is the "last medallion". */

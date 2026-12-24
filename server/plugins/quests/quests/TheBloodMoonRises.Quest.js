@@ -3320,7 +3320,8 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
   function syncSlepeIvan(event) {
     const player = event?.player;
     if (!player) return;
-    if (stage(player) !== STAGE.SLEPE || !inSlepe(player)) { removeSlepeIvan(player); return; }
+    const along = slepeStory(player).ivanFollowing && inSlepeTunnel(player);
+    if (stage(player) !== STAGE.SLEPE || !(inSlepe(player) || along)) { removeSlepeIvan(player); return; }
     if (slepeIvans.get(player)) return;
     const story = player.getAttribute(SLEPE_STORY_ATTRIBUTE) ?? {};
     const location = player.getLocation();
@@ -3362,6 +3363,11 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
     followPlayer(npc, player);
   }
 
+  /** The tunnel from the church to the manor: a follower comes along (rsprox 239/04288 clears it only on the manor's stairs). */
+  function inSlepeTunnel(player) {
+    const location = player?.getLocation?.();
+    return Boolean(location) && location.getX() >= 3700 && location.getX() <= 3775 && location.getY() >= 9680 && location.getY() <= 9775;
+  }
   function inCrombwickManor(player) {
     const location = player?.getLocation?.();
     if (!location) return false;

@@ -473,7 +473,29 @@ test('LOTG potion needs no equipment and the temple route reaches freed Zanik', 
   assert.equal(prisonVariant, 'the-temple-of-tribes-talking-to-zanik');
   assert.equal(h.quest.getStage(p), 24);
   h.action(p, N.ZANIK_21, 'EPc9qL');
-  assert.equal(h.quest.getStage(p), 26);
+  assert.equal(h.quest.getStage(p), 28, 'she is gone before the priest is spoken to (rsprox 1694 ticks 1059 and 1074)');
+  assert.equal(h.variant(p, N.HIGH_PRIEST_BIGHEAD), 'the-temple-of-tribes-talking-to-high-priest-bighead', 'the first talk is still about her');
+  assert.equal(h.variant(p, N.HIGH_PRIEST_BIGHEAD), 'the-temple-of-tribes-talking-to-high-priest-bighead-2');
+  assert.equal(h.quest.getStage(p), 28);
+});
+
+test('LOTG a save that freed Zanik before its stage moved on is put right at login', () => {
+  const h = harness('LandOfTheGoblins');
+  const p = player();
+  h.quest.setStage(p, 26);
+  p.setAttribute('land-of-the-goblins:migration', 3);
+  h.login(p);
+  assert.equal(h.quest.getStage(p), 28);
+  assert.equal(h.variant(p, N.HIGH_PRIEST_BIGHEAD), 'the-temple-of-tribes-talking-to-high-priest-bighead');
+});
+
+test('LOTG a save that already asked the priest about Zanik goes on with his next talk', () => {
+  const h = harness('LandOfTheGoblins');
+  const p = player();
+  h.quest.setStage(p, 28);
+  p.setAttribute('land-of-the-goblins:migration', 3);
+  h.login(p);
+  assert.equal(h.variant(p, N.HIGH_PRIEST_BIGHEAD), 'the-temple-of-tribes-talking-to-high-priest-bighead-2');
 });
 
 test('LOTG potion ignores empty equipment placeholders but refuses a real worn item', () => {
@@ -673,7 +695,9 @@ test('LOTG guard pass restores scoped clipping on walk cancel and logout', () =>
 test('LOTG Bighead unlocks keys and the six keys open the crypt', () => {
   const h = harness('LandOfTheGoblins');
   const p = player();
-  h.quest.setStage(p, 26);
+  h.quest.setStage(p, 24);
+  h.action(p, N.ZANIK_21, 'Z18uaI');
+  assert.equal(h.quest.getStage(p), 28);
   assert.equal(h.variant(p, N.HIGH_PRIEST_BIGHEAD), 'the-temple-of-tribes-talking-to-high-priest-bighead');
   assert.equal(h.quest.getStage(p), 28);
   assert.equal(h.variant(p, N.HIGH_PRIEST_BIGHEAD), 'the-temple-of-tribes-talking-to-high-priest-bighead-2');

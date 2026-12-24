@@ -484,11 +484,6 @@ module.exports = function registerMountainDaughterQuest(api) {
     startTranscript(api, player, npcId, PAGE, variant);
   }
 
-  function insideLair(location) {
-    return location.getX() >= LAIR_ZONE.minX && location.getX() <= LAIR_ZONE.maxX &&
-      location.getY() >= LAIR_ZONE.minY && location.getY() <= LAIR_ZONE.maxY;
-  }
-
   function onIsland(player) {
     const location = player.getLocation();
     return location.getX() >= ISLAND_ZONE.minX && location.getX() <= ISLAND_ZONE.maxX &&
@@ -935,14 +930,13 @@ module.exports = function registerMountainDaughterQuest(api) {
     sendNativeVarbits(player);
   }
 
-  function ensureCorpse(player) {
-    if (flag(player, BURIED_ATTRIBUTE) || quest.isComplete(player)) return;
-    const manager = api.getItemOnGroundManager();
-    if (!manager?.registerLocation || !manager?.getGroundItem) return;
-    const privateArea = player.getPrivateArea?.() ?? null;
-    if (manager.getGroundItem(player.getUsername(), CORPSE_ITEM_ID, CORPSE_TILE, privateArea)) return;
-    manager.registerLocation(player, new Item(CORPSE_ITEM_ID, 1), CORPSE_TILE);
-  }
+  // It lies there for everyone, and is back 6 to 8 ticks after it is taken (rsprox.com
+  // ef167fcf0e574c6e8a2779b2f3f738b0 t747-t756, a9ef97797f5b42799d7db87cf93980b7 t718-t725,
+  // 3ac3fac39b014acebf189be44eec969e t15026-t15033).
+  const corpseSpawn = () => [{
+    id: CORPSE_ITEM_ID, amt: 1, respawn: CORPSE_RESPAWN_TICKS,
+    location: { x: CORPSE_TILE.getX(), y: CORPSE_TILE.getY(), z: CORPSE_TILE.getZ() },
+  }];
 
   /**
    * His death animation, which plays however he dies (a recoil or Vengeance too): live sends the stage, the bearhead
@@ -1011,16 +1005,7 @@ module.exports = function registerMountainDaughterQuest(api) {
     if (freeSlots(player) <= 0) {
       event.handled = true;
       player.getInventory().full();
-      return;
     }
-    if (event.casting) return;
-    later(player, CORPSE_RESPAWN_TICKS, () => {
-      if (insideLair(player.getLocation())) ensureCorpse(player);
-    });
-  }
-
-  function handleLairEnter({ player }) {
-    ensureCorpse(player);
   }
 
   function handleLairExit({ player }) {
@@ -1407,7 +1392,6 @@ module.exports = function registerMountainDaughterQuest(api) {
     }
     playVariant(player, SCENERY_SPEAKER_NPC_ID, "fighting-the-kendal-entering-the-cave");
     player.moveTo(LAIR_ENTRY_TILE);
-    handleLairEnter({ player });
   }
 
   function exitCave(event) {
@@ -1481,7 +1465,6 @@ module.exports = function registerMountainDaughterQuest(api) {
   function handleLogin({ player }) {
     refreshQuestList(player);
     endFight(player);
-    if (insideLair(player.getLocation())) handleLairEnter({ player });
     sendNativeVarbits(player);
     if (flag(player, CAIRN_ATTRIBUTE)) finishCairn(player); // logged out between the last rock and the scroll
   }
@@ -1653,8 +1636,8 @@ module.exports = function registerMountainDaughterQuest(api) {
   api.onItemOnObject(handleItemOnObject, { noted: false });
   api.onObjectInteraction(handleObjectInteraction);
   api.onObjectRoute(approachClump);
-  api.onZoneEnter(LAIR_ZONE, handleLairEnter);
   api.onZoneExit(LAIR_ZONE, handleLairExit);
+  api.registerDefinitionSource("ground_items", { name: "mountain-daughter", load: corpseSpawn });
   api.onPlayerLogin(handleLogin);
   api.onPlayerLogout(handleLogout);
 };

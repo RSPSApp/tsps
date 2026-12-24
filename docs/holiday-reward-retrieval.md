@@ -27,7 +27,8 @@ each event's rewards are reached.
 ## Completion contract
 
 Event plugins emit `holiday-rewards:unlock` with `{player,items:[cacheSymbol,...]}`
-only after their authoritative completion gate. `accepted` reports validation.
+only after their authoritative completion gate. `accepted` reports validation, and `added`
+names the items that were still locked, for the event's own unlock lines.
 The whole symbol list is checked against the native catalogue before persisting
 `holiday-rewards:unlocked`; repeat notifications are idempotent. Player login alone,
 owning an item, an active date or opening Diango does not grant completion.

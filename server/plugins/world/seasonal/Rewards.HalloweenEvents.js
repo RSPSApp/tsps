@@ -5,6 +5,7 @@
 // and halloween masks, which accounts with under 24 hours of play time claim
 // from Fred later. All-or-nothing on an inventory copy, then one write.
 const Progress = require("./Progress.HalloweenEvents");
+const EventEnding = require("./EventEnding");
 const { rewards, previousRewards, eventRewards } = require("./data/halloween-2025-scene.json");
 const { STAGE } = Progress;
 const TITLE = "Spook-a-thon Decoration Contest";
@@ -111,9 +112,7 @@ function refuse(api, player, list = completionRows(api, player)) {
 }
 
 function announce(api, player, list) {
-  for (const row of list) if (row.cosmetic) {
-    player.sendMessage("You've received a holiday item: <col=e00a19>" + api.core.CacheDefinitions.getItem(row.id).name);
-  }
+  EventEnding.received(api, player, list.filter(row => row.cosmetic).map(row => row.id));
 }
 
 function grant(api, player, completion, list, unlock = []) {

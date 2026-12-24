@@ -65,6 +65,14 @@ test('planning sends no inventory to the client: only a committed claim does',t=
   assert.ok(plan(p));assert.deepEqual(sent,[],'a planning copy must not refresh the client');
   assert.equal(Rewards.claim(api,p,Progress.read(p).revision),true);assert.ok(sent.length>0,'the real commit refreshes');
 });
+test('the claim says what live says',t=>{
+  const p=fixture(),messages=[],red=text=>`<col=ef1020>${text}</col>`;
+  t.mock.method(p.getPacketSender(),'sendMessage',message=>{messages.push(message);return p.getPacketSender();});
+  assert.equal(Rewards.claim(api,p,Progress.read(p).revision),true);
+  assert.deepEqual(messages,[...['Lovley jubbly bib','Christmas dinner','Beer belly sweater','Jad jumper'].map(name=>"You've received a holiday item: "+red(name)),
+    "You've completed the Christmas event: <col=081190>Christmas Din-Dins at the Blue Moon Inn</col>",
+    red('All current and previous Christmas event rewards have been unlocked at Diango in Draynor village.')]);
+});
 test('real inventory stack cap refuses the whole award until both noted partyhat sets fit',()=>{
   const p=fixture(),inventory=p.getInventory();inventory.setItem(1,new api.core.Item(13174,2147483646));
   const before=snapshot(p);assert.equal(plan(p),null);assert.deepEqual(snapshot(p),before);

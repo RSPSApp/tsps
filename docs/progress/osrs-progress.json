@@ -22340,64 +22340,387 @@
             "searchHints": [
               "text:The Grand Tree"
             ],
-            "verifiedCommit": "a5bd2dd13ae1fcee350189ee6eacea90b0199e17",
+            "verifiedCommit": "6fedb26fccd5099e5d84c0af86d6473910777eb9",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "wikiConflicts": [],
             "captureRequest": {
               "needed": true,
               "targetMode": "normal",
               "steps": [
-                "Record a qualifying normal-world RSProx capture exercising The Grand Tree core flows, refusal/failure states, and logout/recovery edge cases."
+                "Start below 50 combat; answer No to the King.",
+                "Give the King a wrong translation, one wrong pick at a time, then the right one.",
+                "Talk again to the King, Hazelmere, Charlie, Anita, Femi and Errdo at each stage, and to the King after Charlie's first talk and after the lumber order.",
+                "Give the shipyard worker a wrong password and the foreman each wrong answer; kill the foreman for the lumber order.",
+                "Turn Femi down before the quest and take her cart for 1,000 coins.",
+                "Open Glough's chest without the key and with a full inventory; use other items and the wrong twig on each pillar.",
+                "Teleport, log out or click elsewhere during the trapdoor walk, the arrest, the office and the cart.",
+                "Leave the black demon, die to him and log out in the fight; come back.",
+                "Lose the bark sample, the book, the scroll, the twigs and the Daconia rock and ask for each again.",
+                "Read the journal at every stage.",
+                "Search every root until the rock is found, drop it and search the same root again."
               ]
             },
             "aspects": [
               {
                 "id": "register-quest-state-and-requirements",
                 "name": "Register quest state and requirements",
-                "state": "unverified",
+                "state": "rsprox-partial",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:84756ca9ddc540208c9cf60b7f5ebcb2",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-12",
+                    "worldActivity": "normal world 517",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Varp 150: 10 with \"You've started a new quest\" (t2684), 20 (t2886), 30 (t3138), 40 (t3210), 50 (t3279), 90 (t3696), 110 (t4172), 130 (t4537), 140 (t4683), 160 (t4938)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/84756ca9ddc540208c9cf60b7f5ebcb2/?from=2684&to=4938"
+                  },
+                  {
+                    "id": "rsprox.com:3c2b27edff574d7d80fbd9f9d85d1f32",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-11-28",
+                    "worldActivity": "normal world 307",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same changes at the same steps, and 60 (t6540), 70 (t6618) and 80 (t6683)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/3c2b27edff574d7d80fbd9f9d85d1f32/?from=5847&to=8218"
+                  },
+                  {
+                    "id": "rsprox.com:9fc75a7e293e46fba628daa8d19911e8",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-16",
+                    "worldActivity": "normal world 516",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same changes at the same steps, and 100 (t3877) and 150 (t4697)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/9fc75a7e293e46fba628daa8d19911e8/?from=2482&to=4936"
+                  },
+                  {
+                    "id": "rsprox.com:6f2576e1aa094a54a3d02ad6234cccfc",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-12",
+                    "worldActivity": "normal world 407",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same changes at the same steps, 10 (t10338) to 160 (t12894), and 120 (t12117)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/6f2576e1aa094a54a3d02ad6234cccfc/?from=10333&to=12899"
+                  }
                 ],
-                "notes": "osrs-progress.json devNotes mention capture/recording references; verify world mode, revision, and ticks before promoting to rsprox-partial or rsprox-full."
+                "uncovered": [
+                  "The low combat warning, answering No and logging out part-way: no public recording found.",
+                  "A player who logs out in the cell before the King speaks is freed through Charlie's talk on main (#9909): ours, no public recording shows it."
+                ],
+                "notes": "Main moves the stage at the recorded steps; the start needs no Agility level, as on the Wiki."
               },
               {
                 "id": "implement-dialogue-branches",
                 "name": "Implement dialogue branches",
-                "state": "unverified",
+                "state": "rsprox-partial",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:e8be92291af84c4582362643002b3f38",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-09",
+                    "worldActivity": "normal world 610",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The start to the end by the right answers: lines, heads and chat animations."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/e8be92291af84c4582362643002b3f38/?from=1035&to=3554"
+                  },
+                  {
+                    "id": "rsprox.com:84756ca9ddc540208c9cf60b7f5ebcb2",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-12",
+                    "worldActivity": "normal world 517",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same, with the prisoner's news (t3259-t3279), Anita (t4051-t4082) and the invasion plans (t4431-t4457)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/84756ca9ddc540208c9cf60b7f5ebcb2/?from=2566&to=4938"
+                  },
+                  {
+                    "id": "rsprox.com:6f2576e1aa094a54a3d02ad6234cccfc",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-12",
+                    "worldActivity": "normal world 407",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The King's guard: the chat closing between his lines, the fade while the guard is away (t12517-t12521)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/6f2576e1aa094a54a3d02ad6234cccfc/?from=12499&to=12549"
+                  },
+                  {
+                    "id": "rsprox.com:9fc75a7e293e46fba628daa8d19911e8",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-16",
+                    "worldActivity": "normal world 516",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same scene (t4655-t4659)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/9fc75a7e293e46fba628daa8d19911e8/?from=4637&to=4697"
+                  },
+                  {
+                    "id": "rsprox.com:3c2b27edff574d7d80fbd9f9d85d1f32",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-11-28",
+                    "worldActivity": "normal world 307",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same lines; Hazelmere (t6095-6101), Charlie (t6513-6546), the arrest and the cell (t6625-6692), the foreman (t6891-6963), the King's guard (t7973-7978)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/3c2b27edff574d7d80fbd9f9d85d1f32/?from=5740&to=8218"
+                  },
+                  {
+                    "id": "rsprox.com:728aadba6aac4523a418204b50b283c2",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-08",
+                    "worldActivity": "normal world 406",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Femi's talk about her boxes before the quest, with its chat animations (t5764-5787)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/728aadba6aac4523a418204b50b283c2/?from=5760&to=5790"
+                  },
+                  {
+                    "id": "rsprox.com:2a829bf8edd8456d8be2fd037d3ea0a7",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-12",
+                    "worldActivity": "normal world 368",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same (t6527-6547)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/2a829bf8edd8456d8be2fd037d3ea0a7/?from=6523&to=6550"
+                  },
+                  {
+                    "id": "rsprox.com:d6cfc3ea671d48f8b9c212de8c00dd2c",
+                    "visibility": "public",
+                    "revision": 241,
+                    "captureDate": "2026-10-25",
+                    "worldActivity": "normal world 622",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same (t7015-7034)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/d6cfc3ea671d48f8b9c212de8c00dd2c/?from=7011&to=7037"
+                  },
+                  {
+                    "id": "rsprox.com:8e49e9fb32d543ecbdc664779e55929f",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-04",
+                    "worldActivity": "normal world 306",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same (t4532-4554)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/8e49e9fb32d543ecbdc664779e55929f/?from=4528&to=4557"
+                  },
+                  {
+                    "id": "rsprox.com:9fea59ec00954c7b9f854a9521545510",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-08",
+                    "worldActivity": "normal world 631",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same (t19336-19358)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/9fea59ec00954c7b9f854a9521545510/?from=19332&to=19361"
+                  },
+                  {
+                    "id": "rsprox.com:ed8f50f43012463eaa6831e80b7f2fee",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-08",
+                    "worldActivity": "normal world 336",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same (t11660-11681)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/ed8f50f43012463eaa6831e80b7f2fee/?from=11656&to=11684"
+                  }
                 ],
-                "notes": "osrs-progress.json devNotes mention capture/recording references; verify world mode, revision, and ticks before promoting to rsprox-partial or rsprox-full."
+                "uncovered": [
+                  "232 of the page's lines are in no public recording and keep the default chat animation (589) on main; docs/quests/grand-tree/README.md lists them. A recorded line repeated in an unrecorded talk has its recorded one there too: inferred.",
+                  "A wrong translation, wrong foreman answers and shipyard passwords, turning Femi down, the talks again, and the King after Charlie's first talk and after the lumber order: no public recording found.",
+                  "\"Right answer. I have to watch for imposters.\" and the question after it are two pages live and one on main, and a few lines are worded a little differently: main keeps the transcript's words.",
+                  "Live has busy (varbit 12393) on through the talks and the scripted walks; main sends it for neither."
+                ],
+                "notes": "202 recorded lines have live's chat animations, on which the five whole runs agree, and Femi's talk about her boxes the six that eight recordings show, e8be9229 (t919-946) and 84756ca9 (t2450-2476) among them (#9816). The screen is dark while the King's guard checks the passage and lightens a tick before he reports (6f2576e1 t12517-12522, 9fc75a7e t4655-4660, 3c2b27ed t7973-7978, 84756ca9 t4806-4811, e8be9229 t3342-3347; #9818). \"Sire!\" follows \"Guard!\" by 7 to 9 ticks in the recordings, depending on which guard comes; main has 9."
               },
               {
                 "id": "implement-objectives-and-world-interactions",
                 "name": "Implement objectives and world interactions",
-                "state": "unverified",
+                "state": "rsprox-partial",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:6f2576e1aa094a54a3d02ad6234cccfc",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-12",
+                    "worldActivity": "normal world 407",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The way down and up (t10204-t10356), Glough's cupboard (t11114-t11119), the arrest (t11147-t11174), the office (t11401-t11421), Femi's cart (t11607-t11614), the pillars (t12176-t12203), the trapdoor (t12207), a root (t12583)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/6f2576e1aa094a54a3d02ad6234cccfc/?from=10198&to=12803"
+                  },
+                  {
+                    "id": "rsprox.com:9fc75a7e293e46fba628daa8d19911e8",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-16",
+                    "worldActivity": "normal world 516",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same scenes, the player already by the trapdoor (t2378-t2380); the chest (t4120-t4130); the roots (t4725-t4841)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/9fc75a7e293e46fba628daa8d19911e8/?from=2375&to=4841"
+                  },
+                  {
+                    "id": "rsprox.com:3c2b27edff574d7d80fbd9f9d85d1f32",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-11-28",
+                    "worldActivity": "normal world 307",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same scenes; the chest (t7411-t7421), the pillars (t7605-t7635), the demon's cutscene (t7638-t7704) and defeat (t7863)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/3c2b27edff574d7d80fbd9f9d85d1f32/?from=5747&to=7864"
+                  },
+                  {
+                    "id": "rsprox.com:e8be92291af84c4582362643002b3f38",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-09",
+                    "worldActivity": "normal world 610",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same scenes with longer walks (t1062-t1071, t1944-t1977); nine root searches (t3407-t3469)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/e8be92291af84c4582362643002b3f38/?from=1059&to=3469"
+                  },
+                  {
+                    "id": "rsprox.com:84756ca9ddc540208c9cf60b7f5ebcb2",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-12",
+                    "worldActivity": "normal world 517",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same scenes; the demon's death and Glough's \"Mummy!\" (t4683-t4688)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/84756ca9ddc540208c9cf60b7f5ebcb2/?from=2590&to=4874"
+                  }
                 ],
-                "notes": "osrs-progress.json devNotes mention capture/recording references; verify world mode, revision, and ticks before promoting to rsprox-partial or rsprox-full."
+                "uncovered": [
+                  "The office follows 6f2576e1, 84756ca9 and e8be9229; it lags a tick in 3c2b27ed, and in 9fc75a7e the player lands a tile lower and is asked at +18. The dock foreman walks along behind the player on live and stays on the dock on main.",
+                  "That the arrest's guard stands when the player is within a tile of him and walks otherwise is inferred from five recordings. Teleports and items are refused during the scripted walks on main: ours, as the recordings show only clicks without effect.",
+                  "The black demon's combat was not compared.",
+                  "Which root holds the rock, and how it is chosen, cannot be told from five recordings; main draws one per player.",
+                  "Wrong twigs on a pillar, the chest without the key, a full inventory, leaving or losing the demon fight, a teleport during a scene, and lost quest items: no public recording found."
+                ],
+                "notes": "The pillars, the demon's cutscene and what follows his death are as recorded on main. The way down and up, the arrest and Femi's cart wait for each walk by its distance, and the foreman's office starts on live's tick with the walk round the corner (five recordings, the office three; #9889). Glough's cupboard, chest and trapdoor and the roots act two ticks after the last step of a player who walks up (#9819)."
               },
               {
                 "id": "implement-journal-rewards-and-completion",
                 "name": "Implement journal, rewards and completion",
-                "state": "unverified",
+                "state": "rsprox-partial",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:84756ca9ddc540208c9cf60b7f5ebcb2",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-12",
+                    "worldActivity": "normal world 517",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The scroll with 5 Quest Points, 18,400 Attack, 7,900 Agility and 2,150 Magic XP and Gnome Glider Access, jingle 153, the Daconia rock at zoom 400 and 78,128, the rating prompt (t4938)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/84756ca9ddc540208c9cf60b7f5ebcb2/?from=4891&to=4940"
+                  },
+                  {
+                    "id": "rsprox.com:6f2576e1aa094a54a3d02ad6234cccfc",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-12",
+                    "worldActivity": "normal world 407",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same scroll and rewards, without the prompt (t12894)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/6f2576e1aa094a54a3d02ad6234cccfc/?from=12891&to=12896"
+                  },
+                  {
+                    "id": "rsprox.com:3c2b27edff574d7d80fbd9f9d85d1f32",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-11-28",
+                    "worldActivity": "normal world 307",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same scroll and rewards with the prompt (t8218)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/3c2b27edff574d7d80fbd9f9d85d1f32/?from=8215&to=8220"
+                  },
+                  {
+                    "id": "rsprox.com:9fc75a7e293e46fba628daa8d19911e8",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-16",
+                    "worldActivity": "normal world 516",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same scroll and rewards, without the prompt (t4936)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/9fc75a7e293e46fba628daa8d19911e8/?from=4931&to=4941"
+                  },
+                  {
+                    "id": "rsprox.com:e8be92291af84c4582362643002b3f38",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-09",
+                    "worldActivity": "normal world 610",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same scroll and rewards with the prompt (t3554)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/e8be92291af84c4582362643002b3f38/?from=3549&to=3559"
+                  }
                 ],
-                "notes": "osrs-progress.json devNotes mention capture/recording references; verify world mode, revision, and ticks before promoting to rsprox-partial or rsprox-full."
+                "uncovered": [
+                  "Live opens the quest rating prompt (interface 983) with the scroll in 3c2b27ed, e8be9229 and 84756ca9, and fills the run energy and runs script 5931 with struct 4499; main does none of these.",
+                  "The quest journal's text on main was not compared: it is not opened in the parts of the five recordings read."
+                ],
+                "notes": "The scroll's rows and the rewards are as recorded on main, and since #9817 the Daconia rock's zoom (400) and place (78,128) and jingle 153 too (6f2576e1 t12894, 9fc75a7e t4936, 3c2b27ed t8218, e8be9229 t3554, 84756ca9 t4938)."
               }
             ]
           }

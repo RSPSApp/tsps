@@ -17,7 +17,15 @@ Rebuilt from two whole live runs (the user's rsprox captures, rsprox.net index i
 local 1002193, revision 242, `lovaquest` 0 -> 11 in both, the same route). The plugin is
 `server/plugins/quests/quests/ForsakenTower.Quest.js` with its units in
 `server/plugins/quests/forsakentower/`; the words are the transcript pages, Undor's briefing corrected
-from the same captures in osrsreboxed-db's `capture-sources.json`. Ticks below are 1002135's.
+from the same captures in osrsreboxed-db's `capture-sources.json`. Ticks below are 1002135's, where no
+other recording is named.
+
+Both runs are public on rsprox.com, as [1782b288b9004348bfb07c657de11ee6](https://rsprox.com/recordings/1782b288b9004348bfb07c657de11ee6/)
+(1002135) and [f99671c50f71449c8822fde429a62191](https://rsprox.com/recordings/f99671c50f71449c8822fde429a62191/)
+(1002193). Two later runs of the whole quest, revision 243 on normal worlds, are compared with them:
+[7880cf747f0049b1a5e6c89c08dac5d5](https://rsprox.com/recordings/7880cf747f0049b1a5e6c89c08dac5d5/)
+(13 December 2026) and [cbed7c4d713e4d48982bcdebf46c57e0](https://rsprox.com/recordings/cbed7c4d713e4d48982bcdebf46c57e0/)
+(11 December 2026).
 
 ## What live sends
 
@@ -38,7 +46,9 @@ from the same captures in osrsreboxed-db's `capture-sources.json`. Ticks below a
 - **The door.** The entrance (33491) is the pass-through gate of #6912; the music unlock "The Forsaken
   Tower" follows on the next tick.
 - **The display case** (34588, by the stage): Inspect to 7 sets `_foundhammer` and shows the sealed case
-  beside the hammer (27393); Search at 8 takes the hammer (sound pick, 29449).
+  beside the hammer (27393). Continue opens the panel beneath the case, interface 623
+  (`lovaquest_locks`; 7880cf74 tick 682): Dinh's words and a lock per machine, which the panel's own script
+  2736 turns by `lovaquest_electricity`, `_furnace`, `_refinery` and `_altar`. Search at 8 takes the hammer (sound pick, 29449).
 - **The basement.** The ladders land at (1382, 10228, 0) and (1382, 3824, 0) with climb animations
   827/828. The crate (33498) gives the crank in the item box (27421). The generator's Inspect sets
   electricity 1 and shows the "crank is missing" message box; with the crank, the "You have a crank that

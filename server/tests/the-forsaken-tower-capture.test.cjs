@@ -28,6 +28,8 @@ const TILE = { VULCANA: [1483, 3746, 0], UNDOR: [1627, 3943, 0], IGNISIA: [1631,
   DISPENSER: [1377, 3827, 0], CONTAINER: [1383, 3828, 0], FURNACE: [1385, 3827, 0], STAIRS: [1385, 3824, 0], STAIRS_TOP: [1386, 3826, 1],
   NOTES: [1386, 3820, 1], TABLE: [1383, 3825, 1], REFINERY: [1383, 3820, 1], LADDER_1: [1382, 3828, 1], LADDER_2: [1382, 3826, 2],
   PYLON: [[1380, 3825, 2], [1382, 3825, 2], [1384, 3825, 2]] };
+/** lovaquest_locks, the panel beneath the display case. */
+const LOCKS = 623;
 const SOUND = { PICK: 2581, PICK2: 2582, PUT_DOWN: 2739, FOUND_GEM: 2655, LIQUID: 2401, TAP_FILL: 2609, FIRE_LIT: 2596 };
 const GRID_SOLUTION = [0, 0, 1, 0, -1, 1, 3, 0, -1, 3, 0, 1, 0, 3, -1, 3, 3, 1, 1, -1, 2, 0, 2, 2, 2, 3, 2, 0, 0, 1, 3, -1, -1, 0, 1, 2];
 
@@ -277,6 +279,22 @@ test("t27381-27393: the door in makes it 4; the sealed display case beside the h
   const lines = await play(f, () => click(f, LOC.CASE));
   assert.deepEqual(lines, ["ItemStatementDialogue: The display case is sealed. It contains an old ornate hammer made of some strange metal. There's a strange panel beneath the display case with some symbols on it."]);
   assert.equal(varbit(f, VB.FOUND_HAMMER), 1);
+});
+
+// rsprox.com 7880cf747f0049b1a5e6c89c08dac5d5: the click 675, the box 676, its continue and the panel 682.
+test("the sealed case's continue opens the locks panel (623), with the machines' varbits its script reads", async (t) => {
+  const f = midway(t, 6, { [VB.ELECTRICITY]: 4, [VB.FURNACE]: 4 }, { tile: TILE.CASE });
+  await click(f, LOC.CASE);
+  assert.match(h.shown(f)?.text ?? "", /^The display case is sealed\./);
+  assert.notEqual(f.player.getInterfaceId(), LOCKS, "not with the box");
+  await cont(f);
+  assert.equal(f.player.getInterfaceId(), LOCKS);
+  assert.equal(h.shown(f), null, "the box closes");
+  assert.deepEqual([VB.ELECTRICITY, VB.FURNACE, VB.REFINERY, VB.ALTAR].map((id) => varbit(f, id) ?? 0), [4, 4, 0, 0]);
+  await click(f, LOC.CASE);
+  assert.notEqual(f.player.getInterfaceId(), LOCKS, "a click on the case closes the panel for the box");
+  await cont(f);
+  assert.equal(f.player.getInterfaceId(), LOCKS, "and its continue opens it again");
 });
 
 test("t27398-27620: the basement ladders land where live does, with their climbs", async (t) => {

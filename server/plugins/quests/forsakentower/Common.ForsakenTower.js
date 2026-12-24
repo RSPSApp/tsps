@@ -185,6 +185,15 @@ module.exports = function createCommon(api, state) {
     return false;
   }
 
+  const MAINMODAL_OPEN_SCRIPT = 2524; // toplevel_mainmodal_open
+  /** Opens a main interface as live does here: the chatbox closed, toplevel_mainmodal_open, then the interface. */
+  function openModal(player, group) {
+    const sender = player.getPacketSender();
+    sender.sendInterfaceRemoval();
+    sender.sendInterfaceScript(MAINMODAL_OPEN_SCRIPT, [-1, -1]);
+    sender.sendInterface(group);
+  }
+
   function questComplete(player, key) {
     const request = { player, key, complete: undefined };
     api.emitCustomEvent("quest:is-complete", request);
@@ -200,7 +209,7 @@ module.exports = function createCommon(api, state) {
 
   return {
     PAGE, NPC, VULCANA_IDS, UNKAR_IDS, UNDOR_IDS, HEAD_BY_SPEAKER, ITEM, LOC, SEQ, SOUND,
-    loc, held, owns, freeSlots, sound, animate, hurt, poison, later, box, heldBox, menu, confirm, room, questComplete, variant, gallons,
+    loc, held, owns, freeSlots, sound, animate, hurt, poison, later, box, heldBox, menu, confirm, room, openModal, questComplete, variant, gallons,
   };
 };
 

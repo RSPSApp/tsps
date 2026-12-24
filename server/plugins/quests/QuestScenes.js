@@ -398,6 +398,7 @@ function createQuestScenes(api, { onEnd, recoveryAttribute } = {}) {
       postScripts: [{ scriptId: FADE_SCRIPT, args: out ? [colour, alpha, colour, 0, cycles] : [colour, 0, colour, alpha, cycles] }],
     });
     if (!out) TaskManager.submit(new CountdownTask(player, 3, () => sender.closeSubInterfaceMount(mount)));
+    return mount;
   }
 
   function closeFade(player) {

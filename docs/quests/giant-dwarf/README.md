@@ -51,7 +51,9 @@ Nine recordings on normal worlds play it from start to finish: rsprox local 1001
 | 216 | The cutscene comes off, the fade in |
 | 219 | Commander Veldaban speaks |
 
-Ours: live plays the scene on the real map, with Keldagrim's traders in the picture; here it is a private copy without them. Which of the two songs plays on the dock is a coin toss. A click or Escape does nothing while it plays. A logout, a death or another interface over it ends it at the headquarters without Veldaban's offer, which he makes again when spoken to.
+The story's eighth line is the recording's, "with only the statue of King Alvis to remind the people of the" (1003123 tick 440); the Wiki transcript has "with the only statue" and "remind people".
+
+Ours: live plays the scene on the real map, with Keldagrim's traders in the picture; here it is a private copy without them. Which of the two songs plays on the dock is a coin toss. A click or Escape does nothing while it plays. A logout, a death or another interface over it or in a gap between its panels (which stays open) ends it at the headquarters without Veldaban's offer, which he makes again when spoken to.
 
 ## Journal
 

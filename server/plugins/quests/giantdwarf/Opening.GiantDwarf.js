@@ -127,6 +127,9 @@ function createOpening(api, deps) {
   /** player -> { owner, serial } from the start's fade until the copy opens, and from the headquarters to Veldaban. */
   const waiting = new Map();
 
+  /** player -> the scene's latest mount on the full-screen overlay: its fades, never another feature's interface there. */
+  const fades = new WeakMap();
+
   const isPlaying = (player) => waiting.has(player) || !!Scenes.get(player);
 
   // ------------------------------------------------------------------ the chat
@@ -194,6 +197,24 @@ function createOpening(api, deps) {
 
   // ------------------------------------------------------------------ the picture
 
+  function fade(player, out) {
+    fades.set(player, Scenes.fade(player, out));
+  }
+
+  function closeFade(player) {
+    const mount = fades.get(player);
+    if (mount) player.getPacketSender().closeSubInterfaceMount(mount);
+    fades.delete(player);
+  }
+
+  /** Whether the three slots the scene draws on hold nothing but its own fade and `overlay`. */
+  function ownsScreen(player, overlay = null) {
+    return [ATMOSPHERE_UID, HUD_UID, MODAL_UID].every((uid) => {
+      const mount = player.getPacketSender().getSubInterfaceAt(uid);
+      return !mount || mount === overlay || mount === fades.get(player);
+    });
+  }
+
   function closeOverlay(scene) {
     if (scene.overlay) scene.owner.getPacketSender().closeSubInterfaceMount(scene.overlay);
     scene.overlay = null;
@@ -202,6 +223,7 @@ function createOpening(api, deps) {
   /** Opens `group` at `uid`; false when a hook on its opening ended the scene or put something else there. */
   function openOverlay(scene, uid, group) {
     closeOverlay(scene);
+    if (!goesOn(scene)) return false;
     const sender = scene.owner.getPacketSender();
     const mounted = sender.mountSubInterface(uid, group, 1);
     if (Scenes.get(scene.owner) !== scene) {
@@ -229,7 +251,7 @@ function createOpening(api, deps) {
   function goesOn(scene) {
     const player = scene.owner;
     if (Scenes.get(player) !== scene) return false;
-    if (holdsChat(player, scene.chat)
+    if (holdsChat(player, scene.chat) && ownsScreen(player, scene.overlay)
       && (!scene.overlay || player.getPacketSender().getSubInterfaceAt(scene.overlayUid) === scene.overlay)) return true;
     Scenes.end(player, false);
     return false;
@@ -242,7 +264,7 @@ function createOpening(api, deps) {
     const at = (tick, run) => steps.set(tick, [...(steps.get(tick) ?? []), run]);
 
     for (const row of CAMERAS) at(row[0], () => camera(scene, row));
-    at(CAMERAS[0][0], () => Scenes.fade(player, false));
+    at(CAMERAS[0][0], () => fade(player, false));
     for (const [shown, hidden, child] of TITLE_CARDS) {
       at(shown, () => openOverlay(scene, HUD_UID, TITLES) && layer(scene, TITLES, child, false));
       at(hidden, () => {
@@ -273,19 +295,20 @@ function createOpening(api, deps) {
     at(TO_DOCK, () => {
       Scenes.place(player, DOCK);
       closeOverlay(scene);
-      sender.sendSubInterface(ATMOSPHERE_UID, FADE, 1, { postScripts: [{ scriptId: FADE_SCRIPT, args: [0, 0, 0, 0, 0] }] });
+      if (!goesOn(scene)) return;
+      fades.set(player, sender.mountSubInterface(ATMOSPHERE_UID, FADE, 1, { postScripts: [{ scriptId: FADE_SCRIPT, args: [0, 0, 0, 0, 0] }] }));
     });
     at(DOCK_SHOWN, () => {
       for (const part of scene.statue.splice(0)) api.core.ObjectManager.deregister(part, true);
       scene.guards = GUARD_TILES.map((tile) => Scenes.actor(scene, GUARD_ID, tile, [tile[0] - 1, tile[1]]));
       Scenes.face(player, BETWEEN_GUARDS);
-      Scenes.fade(player, false);
+      fade(player, false);
     });
     GUARD_TILES.forEach((_, index) => at(DOCK_SHOWN + 1 + index, () => scene.guards[index]?.forceChat(words.dock[0].text)));
     DOCK_LINES.forEach(([tick, anim], index) => at(tick, () => say(scene, words.dock[index + 1], GUARD_ID, anim)));
     at(DOCK_FADE_OUT, () => {
       holdChat(player, scene.chat);
-      Scenes.fade(player, true);
+      fade(player, true);
     });
     at(HEADQUARTERS_AT, () => leaveForHeadquarters(scene));
     return steps;
@@ -303,10 +326,10 @@ function createOpening(api, deps) {
     player.getMovementQueue().reset().setBlockMovement(true);
     holdChat(player, state);
     player.getPacketSender().sendSong(SONG.SILENCE, songFades(50));
-    Scenes.fade(player, true);
+    fade(player, true);
     Scenes.later(player, OPEN, () => {
       if (waiting.get(player) !== state) return;
-      const ready = holdsChat(player, state) && stillHere(player, state);
+      const ready = holdsChat(player, state) && ownsScreen(player) && stillHere(player, state);
       waiting.delete(player);
       dropChat(player, state);
       if (ready) open(player, words);
@@ -354,11 +377,12 @@ function createOpening(api, deps) {
       if (waiting.get(player) !== state) return;
       release(player);
       if (ours()) player.getMovementQueue().setBlockMovement(true); // until he speaks
-      Scenes.fade(player, false);
+      if (ownsScreen(player)) fade(player, false);
+      else closeFade(player);
     });
     Scenes.later(player, VELDABAN - HEADQUARTERS_AT, () => {
       if (waiting.get(player) !== state) return;
-      const speaks = ours() && holdsChat(player, state);
+      const speaks = ours() && holdsChat(player, state) && ownsScreen(player);
       waiting.delete(player);
       dropChat(player, state);
       player.getMovementQueue().setBlockMovement(false);
@@ -385,7 +409,7 @@ function createOpening(api, deps) {
 
   function letGo(player) {
     release(player);
-    Scenes.closeFade(player);
+    closeFade(player);
   }
 
   function sceneEnded(player, scene, logout) {
@@ -395,7 +419,7 @@ function createOpening(api, deps) {
     player.setAttribute(MUSIC_HOLD_ATTRIBUTE, false);
     if (logout) return;
     view(player, false);
-    Scenes.closeFade(player);
+    closeFade(player);
     // The copy is gone: never the tile beside it.
     player.moveTo(new Location(...SAFE_EXIT));
   }

@@ -1165,14 +1165,17 @@ for (const [phase, at] of Object.entries(GIANT_DWARF_PHASES)) {
   });
 }
 
-for (const [phase, at, uid] of [["titles", 12, GD_UID.hud], ["story", 45, GD_UID.modal], ["map", 160, GD_UID.atmosphere]]) {
+for (const [phase, at, uid] of [
+  ["titles", 12, GD_UID.hud], ["story", 45, GD_UID.modal], ["map", 160, GD_UID.atmosphere], ["dock's fade", 212, GD_UID.atmosphere],
+  // Between the scene's own panels, where the next one would open over it.
+  ["gap", 22, GD_UID.modal], ["gap before the statue's title", 109, GD_UID.hud], ["gap before the map", 146, GD_UID.atmosphere],
+]) {
   test(`Giant Dwarf: another interface over the ${phase} ends the scene and stays open`, async t => {
     const { f, area } = await giantDwarfPlay(t, at);
     const before = giantDwarfState(f), sender = f.player.getPacketSender();
     const other = sender.mountSubInterface(uid, OTHER_GROUP, 1);
     ticks(f, 3);
-    // The scene's end clears its own fade from the fullscreen slot, whatever is there.
-    if (uid !== GD_UID.atmosphere) assert.equal(sender.getSubInterfaceAt(uid), other);
+    assert.ok(sender.getSubInterfaceAt(uid) === other);
     giantDwarfFree(f, area, before);
   });
 }
@@ -1226,6 +1229,21 @@ test("Giant Dwarf: a player saved inside the copy comes back at the headquarters
   assert.deepEqual(giantDwarfPosition(restored), [2827, 10214, 0]);
   assert.equal(restored.player.getAttribute("giant-dwarf:boat-scene-exit"), null);
 });
+
+for (const [when, at] of [["while the screen first fades", 1], ["between the headquarters and Veldaban", 215]]) {
+  test(`Giant Dwarf: a full-screen interface opened ${when} stays open and the player is free`, async t => {
+    const { f, seen } = await giantDwarfPlay(t, at);
+    const sender = f.player.getPacketSender(), other = sender.mountSubInterface(GD_UID.atmosphere, OTHER_GROUP, 1);
+    ticks(f, 230);
+    assert.ok(sender.getSubInterfaceAt(GD_UID.atmosphere) === other);
+    assert.equal(f.player.getPrivateArea(), null);
+    assert.equal(f.player.getDialogueManager().isActive(), false, "no offer over it");
+    assert.equal(f.player.getMovementQueue().isMovementBlocked(), false);
+    assert.notEqual(f.player.getAttribute("music:hold"), true);
+    assert.equal(sender.getVarbit(542), 0);
+    if (at === 1) assert.ok(!seen.of("open").some(([, , , group]) => [151, 152, 172].includes(group)));
+  });
+}
 
 for (const how of ["logout", "teleport", "chat"]) {
   test(`Giant Dwarf: a ${how} while the screen first fades never opens the scene`, async t => {

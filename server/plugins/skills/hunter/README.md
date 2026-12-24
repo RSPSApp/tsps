@@ -149,6 +149,7 @@ Ours, as I found no source:
   the spikes' supply says to a full pack. The spikes can't be banked (Wiki, Wooden spikes); the line for it is the one other such
   items have.
 - A second Telekinetic Grab within five ticks waits for the first to end, unless the player clicks on something else here.
+  If its goat has wandered more than ten tiles off by then, the player walks up to it first, as for a fresh click.
   The spell's own five ticks are B 4:02's.
 - Dark Lure keeps its 17 ticks between casts here too (Wiki, Dark Lure: "10.2 second cooldown"; the twelve casts of rsprox.net
   1858 are 19 or more apart), and one clicked sooner does nothing. In Jagex's clip (19) two on goats are about nine ticks apart.

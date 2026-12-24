@@ -55,7 +55,9 @@ const FUR_CHANCE = 1 / 4;
 const PET_BASE = 40000;
 
 const PUSH_TILES = 5;
-/** A spell reaches 10 tiles; a caster further off than this by the time it lands has gone. */
+/** How far off a spell on an NPC is cast from (NPCOptionPacketListener). */
+const CAST_RANGE = 10;
+/** A caster further off than this by the time the spell lands has gone. */
 const PULL_RANGE = 15;
 const STUCK_TICKS = 10;
 const RESPAWN_TICKS = 9; // #10149: 29 of 29
@@ -471,10 +473,18 @@ function cast(event) {
   flights.add({ player, npc, due: H.tick + Grab.impactTicks(landing) });
 }
 
+/** The goat may have wandered off since the click: then the player walks up to it first, as they do for a fresh click. */
+function castWaited(event) {
+  const { player, npc } = event;
+  waiting.delete(player);
+  if (player.getLocation().isWithinDistance(npc.getLocation(), CAST_RANGE)) cast(event);
+  else player.getMovementQueue().walkToEntity(npc, () => { if (!player.busy()) cast(event); }, CAST_RANGE, true, false, 1);
+}
+
 function processCasts() {
   for (const [player, { event, location }] of waiting) {
     if (!C.active(player) || player.busy() || !player.getLocation().equals(location)) waiting.delete(player);
-    else if (H.tick >= (nextCast.get(player) ?? 0)) cast(event);
+    else if (H.tick >= (nextCast.get(player) ?? 0)) castWaited(event);
   }
   for (const flight of flights) {
     if (H.tick < flight.due) continue;

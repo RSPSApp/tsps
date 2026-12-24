@@ -320,6 +320,49 @@ test("casts keep the spell's five ticks; one clicked early waits, unless the pla
 });
 
 // rsprox.net 1858 (rev 227), Dark Lure on implings: t33510 two tiles off, 66 cycles; t34006 five, 96; t33875 seven, 116.
+test("a cast that waited goes as a fresh click on a goat that has wandered off: no runes before the player is within ten tiles", async (t) => {
+  /** Runs until the rune is spent; returns the tick, counted from `from`, and where the player and the goat are then. */
+  const spent = (f, npc, from) => {
+    const before = count(f, I.LAW_RUNE);
+    until(f, () => count(f, I.LAW_RUNE) < before, 12);
+    return [f.tick - from, tileOf(f.player), tileOf(npc)];
+  };
+  const mage = () => {
+    const f = actor(t, { at: [2577, 2195], state: { ...LINED } });
+    f.player.getInventory().adds(I.LAW_RUNE, 9).adds(I.AIR_RUNE, 9);
+    return f;
+  };
+  /** The second of two quick casts, on a goat ten tiles off that walks this many further while the cast waits. */
+  const wandered = async (steps) => {
+    const f = mage(), first = goat(f, [2567, 2195]), npc = goat(f, [2567, 2194]);
+    await cast(f, first, "Telekinetic Grab");
+    await cast(f, npc, "Telekinetic Grab");
+    for (let i = 0; i < 3; i++) {
+      if (i < steps) npc.getMovementQueue().walkStep(-1, 0);
+      turn(f);
+    }
+    assert.deepEqual(tileOf(npc), [2567 - steps, 2194]);
+    return { f, npc };
+  };
+  const { f, npc } = await wandered(1);
+  assert.deepEqual([tileOf(f.player), count(f, I.LAW_RUNE)], [[2577, 2195], 8]);
+  turn(f); // the first cast is over
+  assert.equal(count(f, I.LAW_RUNE), 8, "eleven tiles off");
+  const waited = spent(f, npc, f.tick);
+  const fresh = mage(), far = goat(fresh, [2566, 2194]);
+  await cast(fresh, far, "Telekinetic Grab");
+  assert.deepEqual(waited, spent(fresh, far, fresh.tick));
+  assert.ok(waited[1][0] - waited[2][0] <= 10);
+  until(f, () => varbit(f, "goats") === 2, 20);
+  // Setting off and then clicking elsewhere: no cast.
+  const left = await wandered(3);
+  turn(left.f);
+  assert.notDeepEqual(tileOf(left.f.player), [2577, 2195]);
+  await send(left.f, { type: "move", worldX: 2580, worldY: 2198, modifierFlags: 0 });
+  turn(left.f, 12);
+  assert.deepEqual([tileOf(left.f.player), count(left.f, I.LAW_RUNE), varbit(left.f, "goats")], [[2580, 2198], 8, 1]);
+});
+
 test("Dark Lure's hit goes out with the cast, delayed as recorded, and the goat comes on the tick it lands", async (t) => {
   for (const [tiles, landing] of [[2, 66], [5, 96], [7, 116]]) {
     const f = actor(t, { at: [2580, 2199] });

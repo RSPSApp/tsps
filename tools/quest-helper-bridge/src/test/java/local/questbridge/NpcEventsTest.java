@@ -123,4 +123,44 @@ class NpcEventsTest {
       shows(SAMMY, arena(engine, 6, false));
     }
   }
+
+  final JsonObject camp = BridgeTest.request("camp", 0, "nature_spirit");
+
+  /** Nature Spirit at a stage, Filliman at his camp or gone, and what the game said since. */
+  JsonObject camp(BridgeEngine engine, int stage, boolean filliman, String... messages) {
+    camp.addProperty("sequence", ++sequence);
+    JsonObject snapshot = camp.getAsJsonObject("snapshot");
+    snapshot.add("varps", JsonParser.parseString("{\"307\":" + stage + "}"));
+    snapshot.getAsJsonObject("questStates").addProperty("" + QuestHelperQuest.NATURE_SPIRIT.getId(), "IN_PROGRESS");
+    snapshot.add("npcs", JsonParser.parseString(filliman
+        ? "[{\"id\":" + NpcID.FILLIMAN_TARLOCK_SPIRIT + ",\"index\":9,\"name\":\"Filliman Tarlock\",\"x\":3206,\"y\":3213,\"plane\":0}]"
+        : "[]"));
+    JsonArray events = new JsonArray();
+    for (String message : messages) {
+      JsonObject event = new JsonObject();
+      event.addProperty("type", "chatMessage");
+      event.addProperty("message", message);
+      events.add(event);
+    }
+    camp.add("events", events);
+    return engine.evaluate(camp);
+  }
+
+  /**
+   * Filliman leaves during a stage whose steps do not ask for him. A client forgets him when it loads the next scene; here his
+   * leaving is told to every stage, or the ritual's asks the player to talk to somebody who is gone.
+   */
+  @Test
+  void anNpcThatWentDuringAnotherStageIsForgotten() {
+    try (var engine = new BridgeEngine()) {
+      camp(engine, 30, false);
+      shows("Use the journal on Filliman", camp(engine, 30, true));
+      camp(engine, 35, true);
+      camp(engine, 35, false);
+      camp(engine, 50, false, "The stone seems to absorb the fungus.", "The stone seems to absorb the used spell scroll.");
+      shows("Attempt to enter the Grotto", camp(engine, 50, false));
+      shows("orange stone", camp(engine, 50, true));
+      shows("Attempt to enter the Grotto", camp(engine, 50, false));
+    }
+  }
 }

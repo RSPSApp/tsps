@@ -1,5 +1,5 @@
 {
-  "_source": "Each book's title and its 15 + 15 text lines per spread as live sends them in book 392 (Rotten diary: rsprox recording 4288 tick 19991); a { item, zoom } line is the item picture live shows on that line. Abyssal observations: rsprox 1703 tick 6478. Translation (Desert Treasure I): rsprox recording of a full run, ticks 464-470. The Moonclan manual (lunar_book, 'Basics of Magic') is from the PR author's own RSProx capture of reading it on the live game (2026-12-19, RSProx stream 303 (a session number, not a revision), ticks 1377-1403; not on rsprox.net; quoted in #8707): the player's line 'Hmmm, seems some of the words are missing from this book...' (chat head chatquiz2) shows first, then Continue opens the book and closes the chatbox; all 8 spreads (16 pages) are kept as sent, including the blanked names 'V', 'V-' and 'J--', which the Wiki writes 'V-------' and 'J--'.",
+  "_source": "Each book's title and its 15 + 15 text lines per spread as live sends them in book 392 (Rotten diary: rsprox recording 4288 tick 19991); a { item, zoom } line is the item picture live shows on that line. Abyssal observations: rsprox 1703 tick 6478. Translation (Desert Treasure I): rsprox recording of a full run, ticks 464-470. The Moonclan manual (lunar_book, 'Basics of Magic') is from the PR author's own RSProx capture of reading it on the live game (2026-12-19, RSProx stream 303 (a session number, not a revision), ticks 1377-1403; not on rsprox.net; quoted in #8707): the player's line 'Hmmm, seems some of the words are missing from this book...' (chat head chatquiz2) shows first, then Continue opens the book and closes the chatbox; all 8 spreads (16 pages) are kept as sent, including the blanked names 'V', 'V-' and 'J--', which the Wiki writes 'V-------' and 'J--'. The Hunter Guild's three papers (Tattered request note, Guild history excerpt, Apatura's note) are the Wiki's transcripts (oldid=14609522, 14615148 and 14616231), their two pages side by side; no recording shows one being read, so the book and its title are ours.",
   "Construction guide": {
     "title": "GUIDE TO CONSTRUCTION",
     "spreads": [
@@ -1778,6 +1778,129 @@
           "",
           "",
           "",
+          "",
+          "",
+          "",
+          "",
+          ""
+        ]
+      ]
+    ]
+  },
+  "Tattered request note": {
+    "title": "Tattered request note",
+    "spreads": [
+      [
+        [
+          "The discovery of an",
+          "extensive set of caverns",
+          "beneath the savannah",
+          "warrants further exploration.",
+          "It is likely we could enclose",
+          "the mouth of the cavern and",
+          "protect the cenote to provide",
+          "shelter and water, but we",
+          "lack many of the tools we",
+          "would need to carve out the",
+          "stone or construct any",
+          "amenities. We will of course",
+          "welcome anyone skilled in",
+          "hunting to help provision the",
+          "base, as animals are plentiful."
+        ],
+        [
+          "Of note, a large tree appears",
+          "to have taken root above the",
+          "caverns, presumably taking",
+          "life from the water within. I",
+          "will be sending most of the",
+          "travelling party back with this",
+          "letter whilst the rest of us",
+          "delve a little deeper.",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          ""
+        ]
+      ]
+    ]
+  },
+  "Guild history excerpt": {
+    "title": "Guild history excerpt",
+    "spreads": [
+      [
+        [
+          "It was not long before that",
+          "small outpost became a",
+          "meeting place for those",
+          "hunting in the savanah:",
+          "sharing knowledge, seeking",
+          "shelter, and trading supplies.",
+          "Injured hunters found",
+          "themselves surrounded by",
+          "those that knew how to care",
+          "for their injuries, while older",
+          "hunters told tales of great",
+          "beasts that have yet to be",
+          "verified.",
+          "",
+          ""
+        ],
+        [
+          "Some visited to investigate the",
+          "rumours of a rumbling",
+          "beneath the outpost, excited",
+          "to dive into the caverns with",
+          "swords in hand. Most were",
+          "stopped at the door, as the",
+          "hunters had established",
+          "balance between themselves",
+          "and the creatures of the",
+          "caverns. Some chose to sneak",
+          "in regardless, and have not",
+          "been seen since.",
+          "",
+          "",
+          ""
+        ]
+      ]
+    ]
+  },
+  "Apatura's note": {
+    "title": "Apatura's note",
+    "spreads": [
+      [
+        [
+          "Apatura, taking over the guild",
+          "comes with a commitment to",
+          "a certain level of politics. I",
+          "believe you'll be fine to slot in",
+          "where I've left off, but fair",
+          "warning: you may not get to",
+          "hunt as much as you did",
+          "before. You'll also be",
+          "responsible for the cavern",
+          "itself, and you'll be aware of",
+          "my refusal to allow anyone",
+          "down...",
+          "",
+          "",
+          ""
+        ],
+        [
+          "... to explore it. You are now",
+          "the judge of whether someone",
+          "is skilled enough to enter.",
+          "Just don't expect them to",
+          "return. You also finally have",
+          "the authority to send that",
+          "partner of yours on her",
+          "ocean hunt, if you so desire!",
+          "",
+          "Good luck.",
           "",
           "",
           "",

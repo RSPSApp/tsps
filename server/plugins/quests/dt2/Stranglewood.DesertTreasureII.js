@@ -79,6 +79,8 @@ const AMBUSH = {
   berries: { npc: 12290, say: "<col=ff7373>Hiss!</col>", offset: [3, 0] },
 };
 
+const { onTheWay } = require("../../world/Landing");
+
 module.exports = function createStranglewood(api, ctx) {
   const { I, N, keys, inChapter, has, syncNativeProgress, markBossStarted, showChapterTitle, ghorrock, spawned, nextTicks } = ctx;
   const progress = (p) => Number(p.getAttribute(keys.VARDORVIS_PROGRESS)) || 0;
@@ -203,6 +205,7 @@ module.exports = function createStranglewood(api, ctx) {
 
   // ------------------------------------------------------------------ the ritual site
 
+  const arenaScenes = new WeakMap(); // player -> whether they are still on the way in
   /**
    * Climbing into the ritual site with the serum drunk (or back for a lost key), rsprox 1703
    * [3505-3528]: a fade, then the cutscene of Vardorvis (12228) standing in the site while the camera
@@ -232,9 +235,15 @@ module.exports = function createStranglewood(api, ctx) {
       return true;
     }
     if (at !== 16) return false;
+    // Another click on the rocks while the scene plays starts nothing; whoever left it is let in anew.
+    if (arenaScenes.get(p)?.()) return true;
     p.getMovementQueue?.().reset?.();
+    const stillComing = onTheWay(p);
+    arenaScenes.set(p, stillComing);
     ghorrock.fadeOut(p);
     nextTicks(p, ARENA_SCENE.fadeTicks, () => {
+      // Teleported out or dead meanwhile: the rocks take them again, and the screen opens.
+      if (!stillComing()) return ghorrock.reopen(p);
       setCutsceneInterface(p, true);
       const [vx, vy] = ARENA_SCENE.vardorvisTile;
       const vardorvis = api.core.NPC.create(ARENA_SCENE.npc, new api.core.Location(vx, vy, 0));
@@ -244,23 +253,38 @@ module.exports = function createStranglewood(api, ctx) {
       vardorvis.setPositionToFace?.(new api.core.Location(vx + ARENA_SCENE.face[0], vy + ARENA_SCENE.face[1], 0));
       api.core.World.getAddNPCQueue().push(vardorvis);
       owned(p).arenaSceneVardorvis = vardorvis;
-      nextTicks(p, 1, () => {
+      let over = false;
+      const end = () => {
+        over = true;
+        if (arenaScenes.get(p) === stillComing) arenaScenes.delete(p);
+        if (vardorvis.isRegistered?.()) api.removeNpc?.(vardorvis);
+        if (owned(p).arenaSceneVardorvis === vardorvis) owned(p).arenaSceneVardorvis = null;
+        setCutsceneInterface(p, false);
+        p.getPacketSender().sendCameraReset?.();
+      };
+      const step = (ticks, action) => nextTicks(p, ticks, () => {
+        if (over) return;
+        if (stillComing()) return action();
+        end();
+        ghorrock.reopen(p);
+      });
+      // Asked every tick, so whoever leaves the scene gets their own camera and tabs back at once, not at its end.
+      const watch = () => step(1, watch);
+      watch();
+      step(1, () => {
         const sender = p.getPacketSender();
         sender.sendCameraMoveTo?.(vx + ARENA_SCENE.move[0], vy + ARENA_SCENE.move[1], ARENA_SCENE.move[2], ARENA_SCENE.rates);
         sender.sendCameraLookAt?.(vx + ARENA_SCENE.look[0], vy + ARENA_SCENE.look[1], ARENA_SCENE.look[2], ARENA_SCENE.rates);
       });
-      nextTicks(p, 2, () => {
+      step(2, () => {
         const { centre, to, height, cycles } = ARENA_SCENE.arc;
         p.getPacketSender().sendCameraMoveArc?.(vx + centre[0], vy + centre[1], vx + to[0], vy + to[1], height, cycles);
         ghorrock.fadeIn(p);
       });
-      nextTicks(p, ARENA_SCENE.titleTicks, () => showChapterTitle(p, "Vardorvis"));
-      nextTicks(p, ARENA_SCENE.endTicks, () => ghorrock.fadeOut(p));
-      nextTicks(p, ARENA_SCENE.endTicks + ARENA_SCENE.fadeTicks, () => {
-        if (vardorvis.isRegistered?.()) api.removeNpc?.(vardorvis);
-        owned(p).arenaSceneVardorvis = null;
-        setCutsceneInterface(p, false);
-        p.getPacketSender().sendCameraReset?.();
+      step(ARENA_SCENE.titleTicks, () => showChapterTitle(p, "Vardorvis"));
+      step(ARENA_SCENE.endTicks, () => ghorrock.fadeOut(p));
+      step(ARENA_SCENE.endTicks + ARENA_SCENE.fadeTicks, () => {
+        end();
         enterSite(p);
       });
     });

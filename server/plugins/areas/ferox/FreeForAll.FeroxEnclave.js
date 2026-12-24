@@ -179,7 +179,7 @@ function describeSafePvp(event) {
   const { attacker, target } = event;
   if (arena && attacker?.getArea?.() === arena && target?.getArea?.() === arena
     && !attacker.getPrivateArea() && !target.getPrivateArea()
-    && inFightingArea(attacker.getLocation()) && inFightingArea(target.getLocation())) event.safe = true;
+    && inFightingArea(attacker.getLocation()) && inFightingArea(target.getLocation())) Object.assign(event, { safe: true, place: "Clan Wars" });
 }
 
 /** Safe: nothing is dropped; the skull is kept through the death reset (Wiki). */

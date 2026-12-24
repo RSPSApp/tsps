@@ -1,7 +1,0 @@
-{
-  "item": "Bosses/Tempoross",
-  "note": "2026-12-24, branch fix/recorded-skill-messages: a second Repair click on the same mast or totem pole says \"You're already repairing that.\" and no longer restarts the repair. Verified by server/tests/tempoross-message-types.test.cjs. Task statuses unchanged.",
-  "implementedIn": [
-    "server/tests/tempoross-message-types.test.cjs"
-  ]
-}

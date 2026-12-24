@@ -1,0 +1,8 @@
+{
+  "item": "Quests/Death Plateau",
+  "note": "2026-12-24, branch fix/quests-death-plateau: \"Harold is so drunk he can hardly see, let alone count!\" goes to the chat with its message box; the chat line failed with an error. Not checked in game. Verified by server/tests/death-plateau-drunk-box.test.cjs. Existing task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/DeathPlateau.Quest.js",
+    "server/tests/death-plateau-drunk-box.test.cjs"
+  ]
+}

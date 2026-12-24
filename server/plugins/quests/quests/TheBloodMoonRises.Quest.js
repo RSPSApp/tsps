@@ -141,6 +141,10 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
   // 61698 Empty mount -> 61700 Mounted shield (Search) via varbit 15526.
   const CASTLE_SHIELD_MOUNT_VARBIT = 15526;
   const CASTLE_BOOKCASE_INTERFACE = 962;
+  // The eight books (962:5, slots 0-7) only have a Drag option: each can be dragged onto another
+  // (IF_SETEVENTS_V2 0x120000 with op 1, rsprox 4288, ticks 11252 and 11331).
+  const CASTLE_BOOKS_UID = (CASTLE_BOOKCASE_INTERFACE << 16) | 5;
+  const CASTLE_BOOKS_DRAG_FLAGS = (1 << 17) | (1 << 20);
   const CASTLE_BOOK_ITEMS = Object.freeze({ gilded: 33767, vampyre: 33768, fullMoonKey: ItemIdentifiers.FULL_MOON_KEY,
     mysteryJerky: ItemIdentifiers.MYSTERIOUS_JERKY,
     halfMoonKey: ItemIdentifiers.HALF_MOON_KEY, crescentMoonKey: ItemIdentifiers.CRESCENT_MOON_KEY,
@@ -187,6 +191,7 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
     swordStatue: 61747,
     maceStatue: 61749,
     axeStatue: 61750,
+    armedStatues: [61747, 61748, 61749, 61750],
     studyFireplace: [61665, 61666, 61667],
   });
   const CASTLE_KEY_OBJECTS = Object.freeze({
@@ -237,324 +242,16 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
   // recorded is 18).
   const CASTLE_VENATOR_IDS = [16213, 16214, 16215, 16216, 16217];
   const CASTLE_VENATOR_COMBAT = Object.freeze({ maxHit: 21, attackSpeed: 5 });
-  const CASTLE_ROOM = Object.freeze({
-    LOBBY: 1, DINING: 2, THRONE: 3, SOUTH_OF_THRONE: 4, EAST_STAIR_GROUND: 5, STORAGE: 6,
-    STUDY: 7, WEST_DINING: 8, THRONE_STORAGE: 9, LARDER: 10, KITCHEN: 11, GALLERY_HALL: 12,
-    GALLERY: 13, CHAPEL_LIBRARY: 14, WEST_CHAPEL: 15, BOTTLE_ROOM: 16, NORTH_CHAPEL: 17,
-    UPPER_SOUTH_HALL: 18, ABOVE_STUDY: 19, BEDROOM: 20, ORNATE_KNIFE: 21,
-    EAST_STAIR_FIRST: 22, VANESCULA_STUDY: 23, VANESCULA_CHAMBER: 24, EMBLEM_ROOM: 25,
-    RANIS_PARLOUR: 26, CRESCENT_ROOM: 27, EXPLOSIVE_ROOM: 28, IVAN_ROOM: 29,
-    SERVANTS_QUARTERS: 30, EXPLOSIVE_HALL: 31, SECRET_ROOM: 32, SMALL_HALL: 33,
-    NORTH_LOBBY_HALL: 34, VANESCULA_HALL: 35, RANIS_HALL: 36, VENATOR_ROOM: 37,
-    DISPLAY_ROOM: 38, VENATOR_PUZZLE: 39, SOLID_KEY_ROOM: 40, SOLID_DOOR_STORAGE: 41,
-    LABORATORY: 42, STOCKPILE_STORAGE: 43, VENATOR_LIBRARY: 44, SOLID_DOOR_HALL: 45,
-    GUEST_STORAGE: 46, BASEMENT_HALL: 48, BASEMENT_VENATOR: 49, BASEMENT_STORAGE: 50,
-    BASEMENT_PRISON: 51,
-  });
-  // Cache gameval loc ids from client/runelite/api/gameval/ObjectID.ts.
-  const CASTLE_DOOR_IDS = Object.freeze({ DOOR: 61572, DOOR_M: 61573, DOOR_ALT: 61576, DOOR_ALT_M: 61577,
-    NEW: 61584, NEW_M: 61585, HALF: 61586, HALF_M: 61587, GIBBOUS: 61588, GIBBOUS_M: 61589,
-    FULL: 61590, FULL_M: 61591, CRESCENT: 61592, CRESCENT_M: 61593,
-    SOLID: 61574, SOLID_M: 61575, GILDED: 61626, GILDED_M: 61627,
-    STAIRS_UP: 61599, STAIRS_UP_NORUG: 61600, STAIRS_DOWN: 61606, STAIRS_DOWN_INVISIBLE: 61608,
-    DISPLAY_STAIRS_DOWN: 61609,
-    SPIRAL_UP: 61602, SPIRAL_DOWN: 61604, GUEST_PORTAL_IN: 61771,
-    CHAPEL_PORTAL_IN: 61773, CHAPEL_PORTAL_OUT: 61772, PUZZLE_LIBRARY: 61625, IVAN_PASSAGE: 61615 });
+  const { CASTLE_ROOM, CASTLE_DOOR_TRANSITIONS } = require("../bmr/CastleDoors.TheBloodMoonRises")(ItemIdentifiers);
+  // Where the prisoners' scene leaves the player, inside the cell room (rsprox 4288 ticks 6531-6580).
+  const CASTLE_PRISON_TILE = Object.freeze({ x: 2570, y: 7395, z: 0 });
   const CASTLE_EMBLEM_IDS = Object.freeze([ItemIdentifiers.DRAKAN_EMBLEM, ItemIdentifiers.DRAKAN_EMBLEM_2,
     ItemIdentifiers.DRAKAN_EMBLEM_3]);
-  // The Castle's Enter doors link distinct room endpoints. Quest Helper's
-  // CastleDrakanRoomNetwork records the paired cache locs; the arrival tiles
-  // below are adjacent, collision-clear tiles on the destination side.
-  // shortcut: exact OSRS arrival tiles are not published, so use the verified
-  // paired door endpoints and cache-walkable adjacent tiles until captured.
-  const CASTLE_DOOR_TRANSITIONS = Object.freeze([
-    { id: 61577, x: 2327, y: 7360, from: CASTLE_ROOM.LOBBY, to: CASTLE_ROOM.DINING, landing: [2342, 7372] },
-    { id: 61576, x: 2328, y: 7360, from: CASTLE_ROOM.LOBBY, to: CASTLE_ROOM.DINING, landing: [2342, 7372] },
-    { id: 61573, x: 2342, y: 7373, from: CASTLE_ROOM.DINING, to: CASTLE_ROOM.LOBBY,
-      facing: 0, landing: [2328, 7361] },
-    { id: 61572, x: 2341, y: 7373, from: CASTLE_ROOM.DINING, to: CASTLE_ROOM.LOBBY, landing: [2327, 7362] },
-    { id: 61572, x: 2358, y: 7366, from: CASTLE_ROOM.DINING, to: CASTLE_ROOM.THRONE, landing: [2305, 7391] },
-    { id: 61572, x: 2304, y: 7391, from: CASTLE_ROOM.THRONE, to: CASTLE_ROOM.DINING, landing: [2357, 7366] },
-    { id: 61573, x: 2304, y: 7392, from: CASTLE_ROOM.THRONE, to: CASTLE_ROOM.DINING,
-      facing: 6, landing: [2357, 7366] },
-    // The half-moon door pair joins the dining room and the western dining hall.
-    // shortcut: QH records the paired door tiles, not the OSRS teleport landing; these
-    // adjacent destinations are collision-checked and can be refined from a live capture.
-    { id: CASTLE_DOOR_IDS.HALF, x: 2336, y: 7370, z: 0, from: CASTLE_ROOM.DINING, to: CASTLE_ROOM.WEST_DINING,
-      fromFloor: 1, toFloor: 1, key: CASTLE_BOOK_ITEMS.halfMoonKey, keyName: "half moon key", landing: [2338, 7395] },
-    { id: CASTLE_DOOR_IDS.HALF_M, x: 2339, y: 7395, z: 0, from: CASTLE_ROOM.WEST_DINING, to: CASTLE_ROOM.DINING,
-      fromFloor: 1, toFloor: 1, key: CASTLE_BOOK_ITEMS.halfMoonKey, keyName: "half moon key", landing: [2337, 7370] },
-    { id: CASTLE_DOOR_IDS.DOOR, x: 2323, y: 7395, z: 0, from: CASTLE_ROOM.WEST_DINING, to: CASTLE_ROOM.STORAGE,
-      fromFloor: 1, toFloor: 1, landing: [2347, 7383] },
-    { id: CASTLE_DOOR_IDS.DOOR_M, x: 2348, y: 7383, z: 0, from: CASTLE_ROOM.STORAGE, to: CASTLE_ROOM.WEST_DINING,
-      fromFloor: 1, toFloor: 1, landing: [2324, 7395] },
-    { id: CASTLE_DOOR_IDS.SPIRAL_UP, x: 2339, y: 7383, z: 0, from: CASTLE_ROOM.STORAGE, to: CASTLE_ROOM.EXPLOSIVE_ROOM,
-      fromFloor: 1, toFloor: 1, action: "Climb-up", landing: [2437, 7386] },
-    { id: CASTLE_DOOR_IDS.SPIRAL_DOWN, x: 2435, y: 7386, z: 0, from: CASTLE_ROOM.EXPLOSIVE_ROOM, to: CASTLE_ROOM.STORAGE,
-      fromFloor: 1, toFloor: 1, action: "Climb-down", landing: [2341, 7384] },
-    { id: CASTLE_DOOR_IDS.DOOR_M, x: 2439, y: 7384, z: 0, from: CASTLE_ROOM.EXPLOSIVE_ROOM, to: CASTLE_ROOM.EMBLEM_ROOM,
-      fromFloor: 1, toFloor: 1, landing: [2455, 7380] },
-    { id: CASTLE_DOOR_IDS.DOOR, x: 2455, y: 7381, z: 0, from: CASTLE_ROOM.EMBLEM_ROOM, to: CASTLE_ROOM.EXPLOSIVE_ROOM,
-      fromFloor: 1, toFloor: 1, landing: [2439, 7386] },
-    { id: CASTLE_DOOR_IDS.DOOR, x: 2444, y: 7386, z: 0, from: CASTLE_ROOM.EXPLOSIVE_ROOM, to: CASTLE_ROOM.EXPLOSIVE_HALL,
-      fromFloor: 1, toFloor: 1, landing: [2468, 7395] },
-    { id: CASTLE_DOOR_IDS.DOOR_ALT_M, x: 2467, y: 7395, z: 0, from: CASTLE_ROOM.EXPLOSIVE_HALL, to: CASTLE_ROOM.EXPLOSIVE_ROOM,
-      fromFloor: 1, toFloor: 1, landing: [2443, 7386] },
-    { id: CASTLE_DOOR_IDS.DOOR, x: 2474, y: 7398, z: 0, from: CASTLE_ROOM.EXPLOSIVE_HALL, to: CASTLE_ROOM.LOBBY,
-      fromFloor: 1, toFloor: 2, landing: [2314, 7361, 1] },
-    { id: CASTLE_DOOR_IDS.DOOR_ALT, x: 2315, y: 7360, z: 1, from: CASTLE_ROOM.LOBBY, to: CASTLE_ROOM.EXPLOSIVE_HALL,
-      fromFloor: 2, toFloor: 1, landing: [2475, 7397] },
-    { id: CASTLE_DOOR_IDS.DOOR, x: 2327, y: 7382, z: 1, from: CASTLE_ROOM.LOBBY, to: CASTLE_ROOM.NORTH_LOBBY_HALL,
-      fromFloor: 2, toFloor: 2, landing: [2469, 7418, 0] },
-    { id: CASTLE_DOOR_IDS.DOOR_ALT, x: 2457, y: 7417, z: 0, from: CASTLE_ROOM.NORTH_LOBBY_HALL, to: CASTLE_ROOM.LOBBY,
-      fromFloor: 2, toFloor: 2, landing: [2313, 7381, 1] },
-    // Cache placements pair the ground lobby stair at2315,7370 with its
-    // first-floor down variant at the same x/y on plane1.
-    { id: CASTLE_DOOR_IDS.STAIRS_UP, x: 2315, y: 7370, z: 0, from: CASTLE_ROOM.LOBBY, to: CASTLE_ROOM.LOBBY,
-      fromFloor: 1, toFloor: 2, action: "Climb-up", facing: 6, landing: [2314, 7371, 1] },
-    { id: CASTLE_DOOR_IDS.STAIRS_DOWN_INVISIBLE, x: 2315, y: 7370, z: 1, from: CASTLE_ROOM.LOBBY, to: CASTLE_ROOM.LOBBY,
-      fromFloor: 2, toFloor: 1, action: "Climb-down", landing: [2314, 7369, 0] },
-    { id: CASTLE_DOOR_IDS.DOOR_ALT, x: 2466, y: 7422, z: 0, from: CASTLE_ROOM.NORTH_LOBBY_HALL, to: CASTLE_ROOM.VANESCULA_HALL,
-      fromFloor: 2, toFloor: 2, landing: [2452, 7404] },
-    { id: CASTLE_DOOR_IDS.DOOR_M, x: 2452, y: 7403, z: 0, from: CASTLE_ROOM.VANESCULA_HALL, to: CASTLE_ROOM.NORTH_LOBBY_HALL,
-      fromFloor: 2, toFloor: 2, landing: [2466, 7421] },
-    { id: CASTLE_DOOR_IDS.DOOR_ALT, x: 2468, y: 7407, z: 0, from: CASTLE_ROOM.VANESCULA_HALL, to: CASTLE_ROOM.VANESCULA_STUDY,
-      fromFloor: 2, toFloor: 2, requiresStory: "vanesculaEmblemPlaced", landing: [2474, 7371] },
-    { id: CASTLE_DOOR_IDS.DOOR_M, x: 2474, y: 7372, z: 0, from: CASTLE_ROOM.VANESCULA_STUDY, to: CASTLE_ROOM.VANESCULA_HALL,
-      fromFloor: 2, toFloor: 2, landing: [2468, 7408] },
-    { id: CASTLE_DOOR_IDS.DOOR, x: 2477, y: 7409, z: 0, from: CASTLE_ROOM.VANESCULA_HALL, to: CASTLE_ROOM.RANIS_HALL,
-      fromFloor: 2, toFloor: 2, requiresStory: "ranisHallwayEmblemPlaced", landing: [2482, 7403] },
-    { id: CASTLE_DOOR_IDS.DOOR_M, x: 2481, y: 7403, z: 0, from: CASTLE_ROOM.RANIS_HALL, to: CASTLE_ROOM.VANESCULA_HALL,
-      fromFloor: 2, toFloor: 2, requiresStory: "ranisHallwayEmblemPlaced", landing: [2476, 7409] },
-    { id: CASTLE_DOOR_IDS.DOOR, x: 2488, y: 7401, z: 0, from: CASTLE_ROOM.RANIS_HALL, to: CASTLE_ROOM.VENATOR_ROOM,
-      fromFloor: 2, toFloor: 2, facing: 4, requiresStory: "ranisParlourEmblemPlaced", landing: [2487, 7421] },
-    { id: CASTLE_DOOR_IDS.DOOR_ALT, x: 2485, y: 7405, z: 0, from: CASTLE_ROOM.RANIS_HALL,
-      to: CASTLE_ROOM.RANIS_PARLOUR, fromFloor: 2, toFloor: 2,
-      requiresStory: "ranisParlourEmblemPlaced", landing: [2475, 7380] },
-    { id: CASTLE_DOOR_IDS.DOOR_ALT_M, x: 2475, y: 7379, z: 0, from: CASTLE_ROOM.RANIS_PARLOUR,
-      to: CASTLE_ROOM.RANIS_HALL, fromFloor: 2, toFloor: 2, landing: [2485, 7404] },
-    { id: CASTLE_DOOR_IDS.DOOR_M, x: 2483, y: 7368, z: 0, from: CASTLE_ROOM.VANESCULA_CHAMBER,
-      to: CASTLE_ROOM.VANESCULA_STUDY, fromFloor: 2, toFloor: 2, landing: [2476, 7366] },
-    { id: CASTLE_DOOR_IDS.DOOR, x: 2477, y: 7366, z: 0, from: CASTLE_ROOM.VANESCULA_STUDY,
-      to: CASTLE_ROOM.VANESCULA_CHAMBER, fromFloor: 2, toFloor: 2,
-      requiresStory: "vanesculaStudyEmblemPlaced", landing: [2483, 7368] },
-    { id: CASTLE_DOOR_IDS.SPIRAL_DOWN, x: 2491, y: 7402, z: 0, from: CASTLE_ROOM.RANIS_HALL, to: CASTLE_ROOM.NORTH_CHAPEL,
-      fromFloor: 2, toFloor: 1, action: "Climb-down", landing: [2386, 7405] },
-    { id: CASTLE_DOOR_IDS.SPIRAL_UP, x: 2385, y: 7403, z: 0, from: CASTLE_ROOM.NORTH_CHAPEL, to: CASTLE_ROOM.RANIS_HALL,
-      fromFloor: 1, toFloor: 2, action: "Climb-up", landing: [2490, 7401] },
-    { id: CASTLE_DOOR_IDS.DOOR, x: 2372, y: 7409, z: 0, from: CASTLE_ROOM.NORTH_CHAPEL, to: CASTLE_ROOM.WEST_CHAPEL,
-      fromFloor: 1, toFloor: 1, requiresStory: "northChapelHallwayEmblemPlaced", landing: [2371, 7395] },
-    { id: CASTLE_DOOR_IDS.DOOR_ALT_M, x: 2371, y: 7396, z: 0, from: CASTLE_ROOM.WEST_CHAPEL, to: CASTLE_ROOM.NORTH_CHAPEL,
-      fromFloor: 1, toFloor: 1, requiresStory: "northChapelHallwayEmblemPlaced", landing: [2373, 7409] },
-    { id: CASTLE_DOOR_IDS.DOOR, x: 2369, y: 7384, z: 0, from: CASTLE_ROOM.WEST_CHAPEL, to: CASTLE_ROOM.GALLERY,
-      fromFloor: 1, toFloor: 1, requiresStory: "galleryHallwayEmblemPlaced", landing: [2387, 7366] },
-    { id: CASTLE_DOOR_IDS.DOOR, x: 2388, y: 7366, z: 0, from: CASTLE_ROOM.GALLERY, to: CASTLE_ROOM.WEST_CHAPEL,
-      fromFloor: 1, toFloor: 1, requiresStory: "galleryHallwayEmblemPlaced", landing: [2370, 7384] },
-    { id: CASTLE_DOOR_IDS.CRESCENT_M, x: 2370, y: 7370, z: 0, from: CASTLE_ROOM.GALLERY, to: CASTLE_ROOM.GALLERY_HALL,
-      fromFloor: 1, toFloor: 1, landing: [2342, 7416] },
-    { id: CASTLE_DOOR_IDS.CRESCENT, x: 2343, y: 7416, z: 0, from: CASTLE_ROOM.GALLERY_HALL, to: CASTLE_ROOM.GALLERY,
-      fromFloor: 1, toFloor: 1, landing: [2371, 7370] },
-    { id: CASTLE_DOOR_IDS.CRESCENT_M, x: 2325, y: 7403, z: 0, from: CASTLE_ROOM.GALLERY_HALL, to: CASTLE_ROOM.KITCHEN,
-      fromFloor: 1, toFloor: 1, landing: [2314, 7420] },
-    // Captured full-quest route after the kitchen chest: this reverse door
-    // carries the player from the kitchen into the Gallery Hall beside Veliaf.
-    { id: CASTLE_DOOR_IDS.DOOR_ALT_M, x: 2314, y: 7403, z: 0, from: CASTLE_ROOM.KITCHEN,
-      to: CASTLE_ROOM.GALLERY_HALL, fromFloor: 1, toFloor: 1, landing: [2325, 7397] },
-    // The half-moon door on the Gallery Hall's south side returns to the
-    // ground-floor lobby, where the captured route descends to the basement.
-    { id: CASTLE_DOOR_IDS.HALF_M, x: 2330, y: 7398, z: 0, from: CASTLE_ROOM.GALLERY_HALL,
-      to: CASTLE_ROOM.LOBBY, fromFloor: 1, toFloor: 1, key: CASTLE_BOOK_ITEMS.halfMoonKey,
-      keyName: "half moon key", landing: [2314, 7361] },
-    { id: CASTLE_DOOR_IDS.CRESCENT, x: 2314, y: 7421, z: 0, from: CASTLE_ROOM.KITCHEN, to: CASTLE_ROOM.GALLERY_HALL,
-      fromFloor: 1, toFloor: 1, landing: [2324, 7403] },
-    { id: CASTLE_DOOR_IDS.DOOR_ALT, x: 2309, y: 7421, z: 0, from: CASTLE_ROOM.KITCHEN, to: CASTLE_ROOM.LARDER,
-      // The recorded quest route lands at [2361,7394], from where both the
-      // larder cabinet and the plugged sink are reachable through the cache.
-      fromFloor: 1, toFloor: 1, landing: [2361, 7394] },
-    { id: CASTLE_DOOR_IDS.DOOR_ALT_M, x: 2361, y: 7393, z: 0, from: CASTLE_ROOM.LARDER, to: CASTLE_ROOM.KITCHEN,
-      fromFloor: 1, toFloor: 1, landing: [2309, 7420] },
-    { id: CASTLE_DOOR_IDS.DOOR_ALT_M, x: 2330, y: 7407, z: 0, from: CASTLE_ROOM.GALLERY_HALL, to: CASTLE_ROOM.LOBBY,
-      fromFloor: 1, toFloor: 1, landing: [2327, 7381] },
-    { id: CASTLE_DOOR_IDS.DOOR, x: 2327, y: 7382, z: 0, from: CASTLE_ROOM.LOBBY, to: CASTLE_ROOM.GALLERY_HALL,
-      fromFloor: 1, toFloor: 1, landing: [2331, 7407] },
-    { id: CASTLE_DOOR_IDS.HALF_M, x: 2310, y: 7386, z: 0, from: CASTLE_ROOM.THRONE, to: CASTLE_ROOM.SOUTH_OF_THRONE,
-      fromFloor: 1, toFloor: 1, landing: [2327, 7390] },
-    { id: CASTLE_DOOR_IDS.HALF_M, x: 2327, y: 7391, z: 0, from: CASTLE_ROOM.SOUTH_OF_THRONE, to: CASTLE_ROOM.THRONE,
-      fromFloor: 1, toFloor: 1, landing: [2310, 7388] },
-    { id: CASTLE_DOOR_IDS.DOOR_ALT, x: 2309, y: 7397, z: 0, from: CASTLE_ROOM.THRONE, to: CASTLE_ROOM.STUDY,
-      fromFloor: 1, toFloor: 1, landing: [2358, 7381] },
-    { id: CASTLE_DOOR_IDS.DOOR_ALT, x: 2358, y: 7380, z: 0, from: CASTLE_ROOM.STUDY, to: CASTLE_ROOM.THRONE,
-      fromFloor: 1, toFloor: 1, facing: 4, landing: [2310, 7396] },
-    { id: CASTLE_DOOR_IDS.GIBBOUS, x: 2327, y: 7360, z: 1, from: CASTLE_ROOM.LOBBY, to: CASTLE_ROOM.DINING,
-      fromFloor: 2, toFloor: 2, landing: [2342, 7372, 1] },
-    { id: CASTLE_DOOR_IDS.GIBBOUS, x: 2342, y: 7373, z: 1, from: CASTLE_ROOM.DINING, to: CASTLE_ROOM.LOBBY,
-      fromFloor: 2, toFloor: 2, landing: [2328, 7360, 1] },
-    { id: CASTLE_DOOR_IDS.DOOR, x: 2358, y: 7366, z: 1, from: CASTLE_ROOM.DINING, to: CASTLE_ROOM.THRONE,
-      fromFloor: 2, toFloor: 2, landing: [2305, 7392, 1] },
-    { id: CASTLE_DOOR_IDS.DOOR_ALT_M, x: 2304, y: 7392, z: 1, from: CASTLE_ROOM.THRONE, to: CASTLE_ROOM.DINING,
-      fromFloor: 2, toFloor: 2, landing: [2357, 7366, 1] },
-    { id: CASTLE_DOOR_IDS.DOOR, x: 2306, y: 7386, z: 1, from: CASTLE_ROOM.THRONE, to: CASTLE_ROOM.UPPER_SOUTH_HALL,
-      fromFloor: 2, toFloor: 2, landing: [2434, 7364] },
-    { id: CASTLE_DOOR_IDS.DOOR_M, x: 2434, y: 7365, z: 0, from: CASTLE_ROOM.UPPER_SOUTH_HALL, to: CASTLE_ROOM.THRONE,
-      fromFloor: 2, toFloor: 2, landing: [2305, 7386, 1] },
-    { id: CASTLE_DOOR_IDS.FULL, x: 2436, y: 7361, z: 0, from: CASTLE_ROOM.UPPER_SOUTH_HALL, to: CASTLE_ROOM.BEDROOM,
-      fromFloor: 2, toFloor: 2, landing: [2452, 7364] },
-    { id: CASTLE_DOOR_IDS.FULL_M, x: 2452, y: 7365, z: 0, from: CASTLE_ROOM.BEDROOM, to: CASTLE_ROOM.UPPER_SOUTH_HALL,
-      fromFloor: 2, toFloor: 2, landing: [2437, 7361] },
-    { id: CASTLE_DOOR_IDS.DOOR_ALT_M, x: 2446, y: 7364, z: 0, from: CASTLE_ROOM.UPPER_SOUTH_HALL, to: CASTLE_ROOM.EAST_STAIR_FIRST,
-      fromFloor: 2, toFloor: 2, landing: [2458, 7362] },
-    { id: CASTLE_DOOR_IDS.DOOR, x: 2457, y: 7362, z: 0, from: CASTLE_ROOM.EAST_STAIR_FIRST, to: CASTLE_ROOM.UPPER_SOUTH_HALL,
-      fromFloor: 2, toFloor: 2, landing: [2445, 7364] },
-    // The current cache places the matching descent at 2459,7371; the QH
-    // endpoint at 2359,7371 is an obsolete/incorrectly transcribed location.
-    { id: CASTLE_DOOR_IDS.SPIRAL_DOWN, x: 2459, y: 7371, z: 0, from: CASTLE_ROOM.EAST_STAIR_FIRST, to: CASTLE_ROOM.EAST_STAIR_GROUND,
-      fromFloor: 2, toFloor: 1, action: "Climb-down", landing: [2363, 7368] },
-    { id: CASTLE_DOOR_IDS.SPIRAL_UP, x: 2363, y: 7369, z: 0, from: CASTLE_ROOM.EAST_STAIR_GROUND, to: CASTLE_ROOM.EAST_STAIR_FIRST,
-      fromFloor: 1, toFloor: 2, action: "Climb-up", landing: [2358, 7371] },
-    { id: CASTLE_DOOR_IDS.DOOR_M, x: 2363, y: 7362, z: 0, from: CASTLE_ROOM.EAST_STAIR_GROUND, to: CASTLE_ROOM.THRONE_STORAGE,
-      fromFloor: 1, toFloor: 1, landing: [2348, 7397] },
-    { id: CASTLE_DOOR_IDS.DOOR, x: 2349, y: 7399, z: 0, from: CASTLE_ROOM.THRONE_STORAGE, to: CASTLE_ROOM.EAST_STAIR_GROUND,
-      fromFloor: 1, toFloor: 1, landing: [2364, 7362] },
-    { id: CASTLE_DOOR_IDS.DOOR_M, x: 2344, y: 7395, z: 0, from: CASTLE_ROOM.THRONE_STORAGE, to: CASTLE_ROOM.SOUTH_OF_THRONE,
-      fromFloor: 1, toFloor: 1, landing: [2332, 7388] },
-    { id: CASTLE_DOOR_IDS.DOOR, x: 2333, y: 7388, z: 0, from: CASTLE_ROOM.SOUTH_OF_THRONE, to: CASTLE_ROOM.THRONE_STORAGE,
-      fromFloor: 1, toFloor: 1, landing: [2345, 7395] },
-    { id: CASTLE_DOOR_IDS.CRESCENT_M, x: 2471, y: 7422, z: 0, from: CASTLE_ROOM.NORTH_LOBBY_HALL, to: CASTLE_ROOM.CRESCENT_ROOM,
-      fromFloor: 2, toFloor: 2, landing: [2491, 7377] },
-    { id: CASTLE_DOOR_IDS.CRESCENT, x: 2492, y: 7377, z: 0, from: CASTLE_ROOM.CRESCENT_ROOM, to: CASTLE_ROOM.NORTH_LOBBY_HALL,
-      fromFloor: 2, toFloor: 2, landing: [2471, 7421] },
-    { id: CASTLE_DOOR_IDS.DOOR_ALT, x: 2507, y: 7409, z: 0, from: CASTLE_ROOM.SOLID_DOOR_HALL, to: CASTLE_ROOM.SOLID_DOOR_STORAGE,
-      fromFloor: 2, toFloor: 2, landing: [2554, 7364] },
-    { id: CASTLE_DOOR_IDS.DOOR_M, x: 2553, y: 7364, z: 0, from: CASTLE_ROOM.SOLID_DOOR_STORAGE, to: CASTLE_ROOM.SOLID_DOOR_HALL,
-      fromFloor: 2, toFloor: 2, landing: [2506, 7409] },
-    { id: CASTLE_DOOR_IDS.DOOR_M, x: 2585, y: 7370, z: 0, from: CASTLE_ROOM.BASEMENT_HALL, to: CASTLE_ROOM.BASEMENT_STORAGE,
-      fromFloor: 1, toFloor: 1, landing: [2588, 7381] },
-    { id: CASTLE_DOOR_IDS.DOOR, x: 2588, y: 7380, z: 0, from: CASTLE_ROOM.BASEMENT_STORAGE, to: CASTLE_ROOM.BASEMENT_HALL,
-      fromFloor: 1, toFloor: 1, landing: [2583, 7370] },
-    { id: CASTLE_DOOR_IDS.DOOR, x: 2442, y: 7361, z: 0, from: CASTLE_ROOM.UPPER_SOUTH_HALL, to: CASTLE_ROOM.ORNATE_KNIFE,
-      fromFloor: 2, toFloor: 2, landing: [2451, 7371] },
-    { id: CASTLE_DOOR_IDS.DOOR_ALT_M, x: 2452, y: 7373, z: 0, from: CASTLE_ROOM.ORNATE_KNIFE, to: CASTLE_ROOM.UPPER_SOUTH_HALL,
-      fromFloor: 2, toFloor: 2, landing: [2441, 7361] },
-    { id: CASTLE_DOOR_IDS.GUEST_PORTAL_IN, x: 2450, y: 7372, z: 0, from: CASTLE_ROOM.ORNATE_KNIFE, to: CASTLE_ROOM.GUEST_STORAGE,
-      fromFloor: 2, toFloor: 2, action: "Enter", requiresStory: "gibbousGuestPortalOpened", landing: [2522, 7396] },
-    // The actual return is through the Gibbous door; the cache has no portal at 2515,7396.
-    { id: CASTLE_DOOR_IDS.GIBBOUS_M, x: 2522, y: 7397, z: 0, from: CASTLE_ROOM.GUEST_STORAGE, to: CASTLE_ROOM.DISPLAY_ROOM,
-      fromFloor: 2, toFloor: 2, landing: [2506, 7364] },
-    { id: CASTLE_DOOR_IDS.GIBBOUS, x: 2506, y: 7363, z: 0, from: CASTLE_ROOM.DISPLAY_ROOM, to: CASTLE_ROOM.GUEST_STORAGE,
-      fromFloor: 2, toFloor: 2, landing: [2520, 7396] },
-    { id: CASTLE_DOOR_IDS.GIBBOUS, x: 2336, y: 7370, z: 1, from: CASTLE_ROOM.DINING, to: CASTLE_ROOM.EXPLOSIVE_HALL,
-      fromFloor: 2, toFloor: 1, landing: [2482, 7395] },
-    { id: CASTLE_DOOR_IDS.GIBBOUS_M, x: 2483, y: 7395, z: 0, from: CASTLE_ROOM.EXPLOSIVE_HALL, to: CASTLE_ROOM.DINING,
-      fromFloor: 1, toFloor: 2, landing: [2337, 7370, 1] },
-    { id: CASTLE_DOOR_IDS.GIBBOUS, x: 2510, y: 7370, z: 0, from: CASTLE_ROOM.DISPLAY_ROOM, to: CASTLE_ROOM.VENATOR_PUZZLE,
-      fromFloor: 2, toFloor: 2, landing: [2516, 7368] },
-    { id: CASTLE_DOOR_IDS.GIBBOUS_M, x: 2515, y: 7367, z: 0, from: CASTLE_ROOM.VENATOR_PUZZLE, to: CASTLE_ROOM.DISPLAY_ROOM,
-      fromFloor: 2, toFloor: 2, landing: [2509, 7370] },
-    { id: CASTLE_DOOR_IDS.PUZZLE_LIBRARY, x: 2519, y: 7363, z: 0, from: CASTLE_ROOM.VENATOR_PUZZLE, to: CASTLE_ROOM.VENATOR_LIBRARY,
-      fromFloor: 2, toFloor: 2, action: "Enter", requiresStory: "gibbousSpearDoorUnlocked", landing: [2551, 7386] },
-    { id: CASTLE_DOOR_IDS.DOOR_ALT_M, x: 2551, y: 7387, z: 0, from: CASTLE_ROOM.VENATOR_LIBRARY, to: CASTLE_ROOM.VENATOR_PUZZLE,
-      fromFloor: 2, toFloor: 2, landing: [2519, 7364] },
-    { id: CASTLE_DOOR_IDS.DISPLAY_STAIRS_DOWN, x: 2503, y: 7369, z: 0, from: CASTLE_ROOM.DISPLAY_ROOM, to: CASTLE_ROOM.LOBBY,
-      fromFloor: 2, toFloor: 2, action: "Climb-down", landing: [2309, 7369, 1] },
-    { id: CASTLE_DOOR_IDS.DISPLAY_STAIRS_DOWN, x: 2503, y: 7379, z: 0, from: CASTLE_ROOM.DISPLAY_ROOM, to: CASTLE_ROOM.LOBBY,
-      fromFloor: 2, toFloor: 2, action: "Climb-down", landing: [2309, 7373, 1] },
-    { id: CASTLE_DOOR_IDS.STAIRS_UP, x: 2308, y: 7365, z: 1, from: CASTLE_ROOM.LOBBY, to: CASTLE_ROOM.DISPLAY_ROOM,
-      fromFloor: 2, toFloor: 2, action: "Climb-up", landing: [2502, 7368] },
-    { id: CASTLE_DOOR_IDS.GILDED_M, x: 2452, y: 7420, z: 0, from: CASTLE_ROOM.NORTH_LOBBY_HALL, to: CASTLE_ROOM.SMALL_HALL,
-      fromFloor: 2, toFloor: 2, action: "Enter", key: ItemIdentifiers.GILDED_KEY, keyName: "gilded key", landing: [2444, 7418] },
-    { id: CASTLE_DOOR_IDS.GILDED, x: 2445, y: 7418, z: 0, from: CASTLE_ROOM.SMALL_HALL, to: CASTLE_ROOM.NORTH_LOBBY_HALL,
-      fromFloor: 2, toFloor: 2, action: "Enter", key: ItemIdentifiers.GILDED_KEY, keyName: "gilded key", landing: [2453, 7420] },
-    { id: CASTLE_DOOR_IDS.DOOR_M, x: 2441, y: 7413, z: 0, from: CASTLE_ROOM.SMALL_HALL, to: CASTLE_ROOM.SECRET_ROOM,
-      fromFloor: 2, toFloor: 2, landing: [2437, 7419] },
-    { id: CASTLE_DOOR_IDS.DOOR_M, x: 2441, y: 7417, z: 0, from: CASTLE_ROOM.SMALL_HALL, to: CASTLE_ROOM.IVAN_ROOM,
-      fromFloor: 2, toFloor: 2, landing: [2459, 7390] },
-    { id: CASTLE_DOOR_IDS.DOOR, x: 2460, y: 7390, z: 0, from: CASTLE_ROOM.IVAN_ROOM, to: CASTLE_ROOM.SMALL_HALL,
-      fromFloor: 2, toFloor: 2, landing: [2442, 7417] },
-    { id: CASTLE_DOOR_IDS.IVAN_PASSAGE, x: 2455, y: 7386, z: 0, from: CASTLE_ROOM.IVAN_ROOM, to: CASTLE_ROOM.SECRET_ROOM,
-      fromFloor: 2, toFloor: 2, action: "Enter", landing: [2437, 7419] },
-    { id: CASTLE_DOOR_IDS.DOOR, x: 2438, y: 7419, z: 0, from: CASTLE_ROOM.SECRET_ROOM, to: CASTLE_ROOM.SMALL_HALL,
-      fromFloor: 2, toFloor: 2, key: ItemIdentifiers.FULL_MOON_KEY, keyName: "full moon key", landing: [2442, 7413] },
-    { id: CASTLE_DOOR_IDS.FULL_M, x: 2373, y: 7392, z: 0, from: CASTLE_ROOM.WEST_CHAPEL, to: CASTLE_ROOM.BOTTLE_ROOM,
-      fromFloor: 1, toFloor: 1, landing: [2380, 7392] },
-    { id: CASTLE_DOOR_IDS.FULL_M, x: 2379, y: 7392, z: 0, from: CASTLE_ROOM.BOTTLE_ROOM, to: CASTLE_ROOM.WEST_CHAPEL,
-      fromFloor: 1, toFloor: 1, landing: [2372, 7392] },
-    { id: CASTLE_DOOR_IDS.FULL, x: 2388, y: 7383, z: 0, from: CASTLE_ROOM.BOTTLE_ROOM, to: CASTLE_ROOM.CHAPEL_LIBRARY,
-      fromFloor: 1, toFloor: 1, landing: [2393, 7363] },
-    { id: CASTLE_DOOR_IDS.FULL_M, x: 2392, y: 7363, z: 0, from: CASTLE_ROOM.CHAPEL_LIBRARY, to: CASTLE_ROOM.BOTTLE_ROOM,
-      fromFloor: 1, toFloor: 1, landing: [2387, 7383] },
-    { id: CASTLE_DOOR_IDS.CHAPEL_PORTAL_IN, x: 2393, y: 7370, z: 0, from: CASTLE_ROOM.CHAPEL_LIBRARY, to: CASTLE_ROOM.SERVANTS_QUARTERS,
-      requiresStory: "chapelPortalOpened",
-      fromFloor: 1, toFloor: 1, action: "Enter", landing: [2441, 7400] },
-    { id: CASTLE_DOOR_IDS.CHAPEL_PORTAL_OUT, x: 2440, y: 7400, z: 0, from: CASTLE_ROOM.SERVANTS_QUARTERS, to: CASTLE_ROOM.CHAPEL_LIBRARY,
-      fromFloor: 1, toFloor: 1, action: "Enter", landing: [2394, 7370] },
-    { id: CASTLE_DOOR_IDS.NEW_M, x: 2438, y: 7394, z: 0, from: CASTLE_ROOM.SERVANTS_QUARTERS, to: CASTLE_ROOM.EXPLOSIVE_ROOM,
-      fromFloor: 1, toFloor: 1, landing: [2440, 7388] },
-    { id: CASTLE_DOOR_IDS.NEW, x: 2441, y: 7389, z: 0, from: CASTLE_ROOM.EXPLOSIVE_ROOM, to: CASTLE_ROOM.SERVANTS_QUARTERS,
-      fromFloor: 1, toFloor: 1, landing: [2439, 7394] },
-    { id: CASTLE_DOOR_IDS.FULL, x: 2306, y: 7397, z: 1, from: CASTLE_ROOM.THRONE, to: CASTLE_ROOM.ABOVE_STUDY,
-      fromFloor: 2, toFloor: 2, landing: [2439, 7377] },
-    { id: CASTLE_DOOR_IDS.FULL_M, x: 2434, y: 7372, z: 0, from: CASTLE_ROOM.ABOVE_STUDY, to: CASTLE_ROOM.THRONE,
-      fromFloor: 2, toFloor: 2, landing: [2306, 7396, 1] },
-    { id: CASTLE_DOOR_IDS.FULL, x: 2525, y: 7363, z: 0, from: CASTLE_ROOM.VENATOR_PUZZLE, to: CASTLE_ROOM.SOLID_KEY_ROOM,
-      fromFloor: 2, toFloor: 2, landing: [2540, 7373] },
-    { id: CASTLE_DOOR_IDS.FULL, x: 2541, y: 7374, z: 0, from: CASTLE_ROOM.SOLID_KEY_ROOM, to: CASTLE_ROOM.VENATOR_PUZZLE,
-      fromFloor: 2, toFloor: 2, landing: [2526, 7363] },
-    { id: CASTLE_DOOR_IDS.FULL, x: 2510, y: 7379, z: 0, from: CASTLE_ROOM.DISPLAY_ROOM, to: CASTLE_ROOM.SOLID_DOOR_HALL,
-      fromFloor: 2, toFloor: 2, landing: [2499, 7400] },
-    { id: CASTLE_DOOR_IDS.FULL_M, x: 2499, y: 7400, z: 0, from: CASTLE_ROOM.SOLID_DOOR_HALL, to: CASTLE_ROOM.DISPLAY_ROOM,
-      fromFloor: 2, toFloor: 2, landing: [2509, 7379] },
-    { id: 61575, x: 2503, y: 7400, z: 0, from: CASTLE_ROOM.SOLID_DOOR_HALL, to: CASTLE_ROOM.LABORATORY,
-      fromFloor: 2, toFloor: 2, action: "Enter", key: ItemIdentifiers.SOLID_KEY, consumesKey: true,
-      keyName: "solid key", landing: [2513, 7382] },
-    { id: 61574, x: 2512, y: 7382, z: 0, from: CASTLE_ROOM.LABORATORY, to: CASTLE_ROOM.SOLID_DOOR_HALL,
-      fromFloor: 2, toFloor: 2, action: "Enter", key: ItemIdentifiers.SOLID_KEY, keyName: "solid key", landing: [2502, 7400] },
-    { id: CASTLE_DOOR_IDS.DOOR, x: 2523, y: 7389, z: 0, from: CASTLE_ROOM.LABORATORY, to: CASTLE_ROOM.STOCKPILE_STORAGE,
-      fromFloor: 2, toFloor: 2, landing: [2534, 7378] },
-    { id: CASTLE_DOOR_IDS.DOOR, x: 2535, y: 7377, z: 0, from: CASTLE_ROOM.STOCKPILE_STORAGE, to: CASTLE_ROOM.LABORATORY,
-      fromFloor: 2, toFloor: 2, landing: [2524, 7388] },
-    { id: 61606, x: 2311, y: 7366, z: 0, from: CASTLE_ROOM.LOBBY, to: CASTLE_ROOM.BASEMENT_HALL,
-      fromFloor: 1, toFloor: 1, action: "Climb-down", landing: [2563, 7369] },
-    { id: 61600, x: 2564, y: 7369, z: 0, from: CASTLE_ROOM.BASEMENT_HALL, to: CASTLE_ROOM.LOBBY,
-      fromFloor: 1, toFloor: 1, action: "Climb-up", landing: [2310, 7366] },
-    { id: CASTLE_DOOR_IDS.CRESCENT_M, x: 2570, y: 7365, z: 0, from: CASTLE_ROOM.BASEMENT_HALL, to: CASTLE_ROOM.BASEMENT_VENATOR,
-      fromFloor: 1, toFloor: 1, landing: [2566, 7386] },
-    { id: CASTLE_DOOR_IDS.CRESCENT, x: 2579, y: 7365, z: 0, from: CASTLE_ROOM.BASEMENT_HALL, to: CASTLE_ROOM.BASEMENT_VENATOR,
-      fromFloor: 1, toFloor: 1, key: CASTLE_BOOK_ITEMS.crescentMoonKey, keyName: "crescent moon key", landing: [2575, 7386] },
-    { id: CASTLE_DOOR_IDS.CRESCENT, x: 2566, y: 7387, z: 0, from: CASTLE_ROOM.BASEMENT_VENATOR, to: CASTLE_ROOM.BASEMENT_HALL,
-      fromFloor: 1, toFloor: 1, landing: [2569, 7365] },
-    { id: CASTLE_DOOR_IDS.CRESCENT_M, x: 2575, y: 7387, z: 0, from: CASTLE_ROOM.BASEMENT_VENATOR, to: CASTLE_ROOM.BASEMENT_HALL,
-      fromFloor: 1, toFloor: 1, landing: [2579, 7366] },
-    { id: CASTLE_DOOR_IDS.NEW, x: 2570, y: 7369, z: 0, from: CASTLE_ROOM.BASEMENT_HALL, to: CASTLE_ROOM.BASEMENT_PRISON,
-      fromFloor: 1, toFloor: 1, landing: [2565, 7394] },
-    { id: CASTLE_DOOR_IDS.NEW_M, x: 2566, y: 7394, z: 0, from: CASTLE_ROOM.BASEMENT_PRISON, to: CASTLE_ROOM.BASEMENT_HALL,
-      fromFloor: 1, toFloor: 1, landing: [2570, 7368] },
-  ]);
-  const CASTLE_DOOR_NAMES = Object.freeze(["Door", "Half moon door", "Crescent moon door",
-    "New moon door", "Gibbous moon door", "Full moon door", "Stairs", "Spiral staircase",
-    "Gilded door", "Solid door", "Teleporter"]);
-  const CASTLE_MOON_DOOR_KEYS = new Map([
-    [CASTLE_DOOR_IDS.NEW, [CASTLE_BOOK_ITEMS.newMoonKey, "new moon key"]],
-    [CASTLE_DOOR_IDS.NEW_M, [CASTLE_BOOK_ITEMS.newMoonKey, "new moon key"]],
-    [CASTLE_DOOR_IDS.HALF, [CASTLE_BOOK_ITEMS.halfMoonKey, "half moon key"]],
-    [CASTLE_DOOR_IDS.HALF_M, [CASTLE_BOOK_ITEMS.halfMoonKey, "half moon key"]],
-    [CASTLE_DOOR_IDS.GIBBOUS, [CASTLE_BOOK_ITEMS.gibbousMoonKey, "gibbous moon key"]],
-    [CASTLE_DOOR_IDS.GIBBOUS_M, [CASTLE_BOOK_ITEMS.gibbousMoonKey, "gibbous moon key"]],
-    [CASTLE_DOOR_IDS.FULL, [CASTLE_BOOK_ITEMS.fullMoonKey, "full moon key"]],
-    [CASTLE_DOOR_IDS.FULL_M, [CASTLE_BOOK_ITEMS.fullMoonKey, "full moon key"]],
-    [CASTLE_DOOR_IDS.CRESCENT, [CASTLE_BOOK_ITEMS.crescentMoonKey, "crescent moon key"]],
-    [CASTLE_DOOR_IDS.CRESCENT_M, [CASTLE_BOOK_ITEMS.crescentMoonKey, "crescent moon key"]],
-    [CASTLE_DOOR_IDS.GILDED, [ItemIdentifiers.GILDED_KEY, "gilded key"]],
-    [CASTLE_DOOR_IDS.GILDED_M, [ItemIdentifiers.GILDED_KEY, "gilded key"]],
-    [CASTLE_DOOR_IDS.SOLID, [ItemIdentifiers.SOLID_KEY, "solid key"]],
-    [CASTLE_DOOR_IDS.SOLID_M, [ItemIdentifiers.SOLID_KEY, "solid key"]],
-  ]);
   // Quest Helper locates the Castle Drakan shrine at (3168, 7707) and the
-  // Vampyrium entry portal at (3161, 7710). The medallion lands beside the
-  // clipped shrine object; the entry portal then moves the player beside the
-  // return portal in the Vampyrium castle.
-  // shortcut: the Wiki does not publish teleport landing tiles; both adjacent
-  // tiles are cache-verified and connected to their respective portal.
-  const CASTLE_TELEPORT_TILE = Object.freeze({ x: 3167, y: 7707, z: 0 });
+  // Vampyrium entry portal at (3161, 7710). The medallion's Castle Drakan option lands between them (rsprox 239/4269,
+  // ticks 52-55: IF_SUBOP 3, the fourth destination); the entry portal then moves the player beside the return portal
+  // in the Vampyrium castle.
+  const CASTLE_TELEPORT_TILE = Object.freeze({ x: 3166, y: 7711, z: 0 });
   const CASTLE_VAMPYRIUM_ENTRY = Object.freeze({ id: 61216, visibleId: 61214, x: 3161, y: 7710, z: 0 });
   const CASTLE_VAMPYRIUM_ARRIVAL = Object.freeze({ x: 2322, y: 7370, z: 0 });
   // Captured RSProx landing for returning from the public Castle shrine once
@@ -568,7 +265,6 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
   // Where the portal leads once the quest is over (rsprox 239/4269, tick 125): outside the Vampyrium castle.
   const CASTLE_VAMPYRIUM_FINISHED_ARRIVAL = Object.freeze({ x: 2527, y: 7838, z: 0 });
   const CASTLE_VAMPYRIUM_RETURN = Object.freeze({ id: 61221, x: 2323, y: 7370, z: 0 });
-  const CASTLE_LEGACY_BLOCKED_ARRIVAL = Object.freeze({ x: 2310, y: 7404, z: 0 });
   const REFINERY_COMPLETED_EVENT = "bmr:refinery-completed";
   const SLEPE_PLINTH_VARBITS = [15496, 15492, 15491, 15493, 15495, 15494];
   const SLEPE_BOOKS = [
@@ -623,7 +319,14 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
   const HIDEOUT_CHEST_ID = ObjectIdentifiers.CLOSED_CHEST_37;
   const HIDEOUT_CHEST_TILE = { x: 3600, y: 9617, z: 0 };
   const VYRE_NOBLE_OUTFIT = [ItemIdentifiers.VYRE_NOBLE_TOP, ItemIdentifiers.VYRE_NOBLE_LEGS, ItemIdentifiers.VYRE_NOBLE_SHOES];
+  // The formula gives him 69 from the cache's strength; the highest of the 26 hits recorded in the chase is 26
+  // (rsprox 4288, ticks 18159-18347; hit by hit, as two often land in one tick).
+  const BLOOD_HUNT_PURSUER_COMBAT = Object.freeze({ maxHit: 26 });
   const HUNT_TRAPDOOR_ID = 61848;
+  const TRAPDOOR_UNLOCK_SOUND = 2419;
+  // rsprox 4288, ticks 15616-15618: the message and a fade out, the chapel behind the bank on the next tick, a fade in.
+  const HUNT_TRAPDOOR_CROSSING = Object.freeze({ to: [2581, 7844, 0], tick: 2, sound: 2453, soundDelay: 10, fade: true,
+    message: "You climb through the long, dark tunnel." });
   // Raw cache loc at the Sangvesti drawbridge; 61804 transforms to 61805/61806.
   const HUNT_DRAWBRIDGE_MECHANISM_ID = 61804;
   const HUNT_DRAWBRIDGE_MECHANISM_TILE = Object.freeze({ x: 2633, y: 7831, z: 0 });
@@ -698,6 +401,8 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
   const FIRST_BLOOD_SAFE_TILE_GRAPHIC = Object.freeze({ left: 3896, right: 3897 });
   const DRAKAN_ENCOUNTER_COMPLETE = "quest.the_blood_moon_rises.drakan-defeated";
   const DRAKAN_DEATH_CONFIRMED = "quest.the_blood_moon_rises.drakan-death-confirmed";
+  /** The player's hands were full when Lowerniel dropped the Sunspear: Efaritay has it for them after the quest. */
+  const SUNSPEAR_OWED = "quest.the_blood_moon_rises.sunspear-owed";
   const FINAL_NATIVE_STAGE_ATTRIBUTE = "quest.the_blood_moon_rises.final-native-stage";
   const DRAKAN_SUPPLY_ATTRIBUTE = "quest.the_blood_moon_rises.final-drakan-supplies";
   const FIRST_BLOOD_DEFEATED_ATTRIBUTE = "quest.the_blood_moon_rises.first-blood-defeated";
@@ -726,6 +431,15 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
   const BLOOD_MOON_ALLIES = Object.freeze([NpcIdentifiers.IVAN_STROM_23,
     NpcIdentifiers.SUGADINTI_VITUR_6, NpcIdentifiers.ARANEI_92]);
   const BLOOD_MOON_FIGHT_ATTRIBUTE = "the-blood-moon-rises:gathering-fight";
+  // The party in Burgh de Rott's cellar before the gathering: Ivan and Sugadinti show at 150-152, Veliaf, too hurt to
+  // come along, at 150-156 (the cache's own transforms on varbit 15464). Their tiles are the ones of their earlier
+  // meeting there.
+  const GATHERING_PARTY = Object.freeze([[15850, 3492, 9626, 0], [15873, 3493, 9628, 0], [15955, 3494, 9627, 0]]);
+  // From 158 to 162 Veliaf waits on there for a player who left the castle. That is ours: 15873 shows nobody by then, so
+  // this is the Veliaf it showed until 156.
+  const GATHERING_VELIAF = Object.freeze([[NpcIdentifiers.VELIAF_HURTZ_17, 3493, 9628, 0]]);
+  // Our own wording: I found no line for this on the Wiki, rsprox.net or rsprox.com.
+  const GATHERING_WAKE = "Veliaf can take you back to the castle when you're ready.";
   const BLOOD_MOON_SCENE_ATTRIBUTE = "the-blood-moon-rises:gathering-scene-started";
   const BLOOD_MOON_DRAKAN_MAX_HP = 3000;
   // RSProx 4288: the scripted Safalaan intervention fires when the hp bar is 879.
@@ -747,6 +461,11 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
   const FINAL_DRAKAN_SUPPLY_CHEST = Object.freeze({ id: 61764, x: 2503, y: 7386, z: 0 });
   // Cache DB row 16873: vampyrium_consumable_shop (omnishop_main 819 / side 806).
   const FINAL_SUPPLY_SHOP_ROW = 16873;
+  const VELIAF_GALLERY_TILE = Object.freeze([2379, 7367]);
+  // Where the quest means the player to restock before a big fight (Wiki: "before each major fight, there is an object
+  // (e.g. a tent or table, which can be looted for an unlimited number of the supplies)").
+  const SHELTER_REMAINS = 61941;
+  const SUPPLY_TABLE = 62068;
   const FINAL_DRAKAN_ROOF_DOOR = Object.freeze({ id: 61628, x: 2506, y: 7387, z: 0 });
   const FINAL_DRAKAN_WAVES = Object.freeze([
     "left", "right", "north", "left", "right", "left", "north", "pincer",
@@ -882,6 +601,11 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
     }
   }
 
+  /** In the fight, by tile too: NPCs act before a player who has just teleported is taken out of its area. */
+  function standsIn(player, area) {
+    return player.getArea?.() === area && area.getBoundaries().some(boundary => boundary.inside(player.getLocation()));
+  }
+
   class WyrdEncounterArea extends PrivateArea {
     constructor(owner) {
       super([new Boundary(2944, 3007, 7424, 7487, 0)]);
@@ -913,10 +637,10 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
       mobile.setScriptedMovement(true);
       mobile.getCombat().getLastAttack().reset();
       const player = encounter.player;
-      if (player.getArea?.() !== this || player.getHitpoints() <= 0) return;
+      if (!standsIn(player, this) || player.getHitpoints() <= 0) return;
       // The Wyrd breaks free several dialogue lines before the opening scene
       // ends. Keep the encounter dormant until the player's final line lands.
-      if (!encounter.introComplete) return;
+      if (!encounter.introComplete) { playWyrdOpening(player, mobile.getId()); return; }
 
       // Never start or consume a threshold while another conversation owns the
       // chatbox: actual QA shows a walk/attack click cancelling the mandatory
@@ -1217,16 +941,18 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
   }
 
   class DrakanEncounterArea extends PrivateArea {
-    constructor(owner, mode = "final") {
+    constructor(owner, mode = "final", player = null) {
       super([mode === "first-blood"
         ? new Boundary(FIRST_BLOOD_ARENA.minX, FIRST_BLOOD_ARENA.maxX,
           FIRST_BLOOD_ARENA.minY, FIRST_BLOOD_ARENA.maxY, FIRST_BLOOD_ARENA.z)
         : new Boundary(2495, 2514, 7823, 7853, 3)]);
       this.owner = owner;
       this.mode = mode;
+      this.player = player;
     }
     isMulti() { return true; }
     canAttack(attacker, target) {
+      if (firstBloodEscapeDue(this.player)) return false; // Vanescula has him bound: nobody fights on
       const attackerHere = attacker?.getArea?.() === this;
       const targetHere = target?.getArea?.() === this;
       if (attackerHere || targetHere) return attackerHere && targetHere;
@@ -1249,7 +975,7 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
       if (fight.mode !== "first-blood") mobile.setScriptedMovement(true);
       mobile.getCombat().getLastAttack().reset();
       const player = fight.player;
-      if (player.getArea?.() !== this || player.getHitpoints() <= 0 || fight.ending) return;
+      if (!standsIn(player, this) || player.getHitpoints() <= 0 || fight.ending) return;
       if (fight.mode === "first-blood") {
         if (mobile.getHitpoints() <= fight.thresholdHp && !fight.thresholdStarted) {
           fight.thresholdStarted = true;
@@ -1257,8 +983,10 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
           const hunt = player.getAttribute(HUNT_ATTRIBUTE) ?? {};
           player.setAttribute(HUNT_ATTRIBUTE, { ...hunt, firstBloodThresholdReached: true, nativeStage: 92 });
           player.getPacketSender()?.sendVarbit?.(15464, 92);
-          startTranscript(api, player, mobile.getId(), PAGE,
-            "blood-hunt-after-dealing-enough-damage-to-lowerniel");
+          // A blow already on its way would close the talk.
+          player.getCombat?.()?.getHitQueue?.()?.clear?.();
+          player.getCombat?.()?.reset?.();
+          playFirstBloodEscape(player);
           return;
         }
         this.processFirstBloodLunges(fight, player, mobile, now);
@@ -1661,11 +1389,10 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
       mobile.setScriptedMovement(true);
       mobile.getCombat().getLastAttack().reset();
       const player = fight.player;
-      if (player.getArea?.() !== this || player.getHitpoints() <= 0 || fight.ending) return;
-      if (mobile.getHitpoints() <= fight.thresholdHp) {
+      if (!standsIn(player, this) || player.getHitpoints() <= 0) return;
+      if (fight.ending || mobile.getHitpoints() <= fight.thresholdHp) {
         fight.ending = true;
-        startTranscript(api, player, mobile.getId(), PAGE,
-          "drakan-s-siege-fighting-lowerniel-upon-lowerniel-reaching-58-hp");
+        playSiegeDrakanEnding(player, mobile.getId());
         return;
       }
       if (fight.impactAt && now >= fight.impactAt) {
@@ -1774,6 +1501,47 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
     const request = { player, shop: FINAL_SUPPLY_SHOP_ROW, handled: false };
     api.emitCustomEvent("omnishop:open", request);
     return request.handled === true;
+  }
+
+  function openVampyriumSupplies(player) {
+    if (stage(player) === STAGE.FINAL) return openFinalSupplyShop(player);
+    const request = { player, shop: FINAL_SUPPLY_SHOP_ROW, handled: false };
+    api.emitCustomEvent("omnishop:open", request);
+    return request.handled === true;
+  }
+
+  /**
+   * The tent of the forest camp and of the first fight with Lowerniel (rsprox 4288): Search asks what to do (ticks
+   * 19131, 19547, 19576), Take-supplies opens the shop at once (ticks 18940, 19561). 4288 is the only
+   * recording of it I found, and Deposit isn't used in it: it opens the deposit box, as Search's second answer does.
+   */
+  function handleShelterRemains(event) {
+    const player = event?.player;
+    if (!player || event.objectId !== SHELTER_REMAINS) return false;
+    event.handled = true;
+    const option = String(event.option ?? "").toLowerCase();
+    if (option === "take-supplies") openVampyriumSupplies(player);
+    else if (option === "deposit") api.emitCustomEvent("bank:open-deposit-box", { player });
+    else startTranscript(api, player, 0, PAGE, "night-of-the-blood-moon-searching-the-supply-chest");
+    return true;
+  }
+
+  /**
+   * The palace kitchen's table (rsprox 4288): "You should collect some supplies from the kitchen if needed" is
+   * Sugadinti's last line before the siege, and until then it only says so (ticks 21665, 21812, 22619, 22940). The shop
+   * opens after that talk (22983) and during the siege (24589, 24998 and 25457).
+   */
+  function handleSupplyTable(event) {
+    const player = event?.player;
+    if (!player || event.objectId !== SUPPLY_TABLE) return false;
+    event.handled = true;
+    const sent = stage(player) === STAGE.PREPARATIONS && player.getAttribute(PREP_ATTRIBUTE)?.sugadintiReady;
+    if (sent || stage(player) === STAGE.SIEGE) { openVampyriumSupplies(player); return true; }
+    const { DialogueChainBuilder, DoubleItemStatementDialogue } = api.core;
+    player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new DoubleItemStatementDialogue(0,
+      ItemIdentifiers.PUTRID_STICKY_POTION_4_, ItemIdentifiers.MYSTERIOUS_JERKY,
+      "There are various supplies on the table, but you leave them as you don't need them right now.")));
+    return true;
   }
 
   function handleFinalDrakanSupplyChest(event) {
@@ -1889,7 +1657,7 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
       player.getAttribute(FIRST_BLOOD_DEFEATED_ATTRIBUTE)) return false;
     const existing = player.getAttribute(FIRST_BLOOD_AREA_ATTRIBUTE);
     if (existing && existing.isDestroyed?.() !== true) return true;
-    const area = new DrakanEncounterArea(player.getUsername?.(), "first-blood");
+    const area = new DrakanEncounterArea(player.getUsername?.(), "first-blood", player);
     const boss = api.spawnNpc({ id: NpcIdentifiers.LOWERNIEL_DRAKAN_20,
       x: 2710, y: 7840, z: 0, wanderRadius: 0, owner: player, ownerOnly: true });
     if (!boss) {
@@ -1925,6 +1693,7 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
     const area = player?.getAttribute(FIRST_BLOOD_AREA_ATTRIBUTE);
     const fight = area && drakanEncounters.get(area);
     if (!fight || fight.mode !== "first-blood") {
+      if (area && player.getArea?.() === area) area.leave(player, false); // the talk alone, after a login
       if (player) player.setAttribute(FIRST_BLOOD_AREA_ATTRIBUTE, null);
       return;
     }
@@ -1935,20 +1704,75 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
     player.setAttribute(FIRST_BLOOD_AREA_ATTRIBUTE, null);
   }
 
+  /** Lowerniel is hurt enough and bound, and the group has not fled into the forest yet. */
+  function firstBloodEscapeDue(player) {
+    if (!player || stage(player) !== STAGE.BLOOD_HUNT) return false;
+    const hunt = player.getAttribute(HUNT_ATTRIBUTE) ?? {};
+    return Boolean(hunt.firstBloodThresholdReached) && !hunt.firstBloodDefeated;
+  }
+
+  /** The player lives, isn't teleporting away and has no talk open: one that is the only way on may open again. */
+  function talkClosed(player) {
+    return player.getHitpoints() > 0 && !player.isTeleportingReturn?.() && !player.getDialogueManager?.()?.isActive?.();
+  }
+
+  /** "Now's our chance!": the only way on, so it opens again whenever it closes before its last line. */
+  function playFirstBloodEscape(player) {
+    if (!firstBloodEscapeDue(player) || player.getDialogueManager?.()?.isActive?.()) return;
+    startTranscript(api, player, NpcIdentifiers.LOWERNIEL_DRAKAN_2, PAGE, "blood-hunt-after-dealing-enough-damage-to-lowerniel");
+  }
+
+  /** Out of the forest, and the ambush there has not been played to its last step. */
+  function forestAmbushDue(player) {
+    if (!player || stage(player) !== STAGE.BLOOD_HUNT || sotfaForest.state(player)) return false;
+    const hunt = player.getAttribute(HUNT_ATTRIBUTE) ?? {};
+    return Boolean(hunt.firstBloodThresholdReached && hunt.firstBloodDefeated) && !hunt.firstBloodFleeDialogueComplete;
+  }
+
+  function playForestAmbush(player) {
+    return startTranscript(api, player, NpcIdentifiers.LOWERNIEL_DRAKAN_2, PAGE, "blood-hunt-fleeing-through-the-woods");
+  }
+
+  /** The bridge has fallen: its doors stay shut, and this talk is what leads back into the hall. */
+  function resumeFallBack(player) {
+    if (stage(player) !== STAGE.SIEGE || hallDefenceState(player).phase !== "fall-back") return;
+    startTranscript(api, player, NpcIdentifiers.SAREI_5, PAGE, "drakan-s-siege-upon-reaching-0-defender-integrity");
+  }
+
+  /** The talks in Vampyrium that are the only way on: each opens again whenever something closes it before its last step. */
+  function processVampyriumTalks({ player }) {
+    if (!player || ![STAGE.BLOOD_HUNT, STAGE.PREPARATIONS, STAGE.SIEGE].includes(stage(player))) return;
+    if (!talkClosed(player) || !isInVampyriumRealm(player)) return;
+    if (firstBloodEscapeDue(player)) playFirstBloodEscape(player);
+    else if (forestAmbushDue(player)) playForestAmbush(player);
+    else if (stage(player) === STAGE.PREPARATIONS) resumePreparationIntro({ player });
+    else resumeFallBack(player);
+  }
+
+  /** After a login in the arena's woods the talk gets the arena back, out of the feral vyres' reach (live plays it as a cutscene). */
+  function enterFirstBloodEscape(player) {
+    const { x, y, z } = eventTile({ location: player.getLocation() }), arena = FIRST_BLOOD_ARENA;
+    const existing = player.getAttribute(FIRST_BLOOD_AREA_ATTRIBUTE);
+    if (z !== arena.z || x < arena.minX || x > arena.maxX || y < arena.minY || y > arena.maxY ||
+      (existing && existing.isDestroyed?.() !== true)) return;
+    const area = new DrakanEncounterArea(player.getUsername?.(), "first-blood", player);
+    area.enter(player);
+    player.setAttribute(FIRST_BLOOD_AREA_ATTRIBUTE, area);
+  }
+
   function recoverFirstBloodEncounter({ player }) {
     if (!player || stage(player) !== STAGE.BLOOD_HUNT) return;
     const hunt = player.getAttribute(HUNT_ATTRIBUTE) ?? {};
     if (hunt.firstBloodThresholdReached) {
       if (!hunt.firstBloodDefeated) {
-        startTranscript(api, player, NpcIdentifiers.LOWERNIEL_DRAKAN_2,
-          PAGE, "blood-hunt-after-dealing-enough-damage-to-lowerniel");
+        enterFirstBloodEscape(player);
+        playFirstBloodEscape(player);
       } else if (sotfaForest.resume(player)) {
         return;
-      } else if (!hunt.firstBloodFleeDialogueComplete) {
+      } else if (forestAmbushDue(player)) {
         // The threshold transcript ends in a second, separately-started scene.
         // Resume it if a logout or a death came after cleanup, up to its last line (native 98).
-        startTranscript(api, player, NpcIdentifiers.LOWERNIEL_DRAKAN_2,
-          PAGE, "blood-hunt-fleeing-through-the-woods");
+        playForestAmbush(player);
       }
       return;
     }
@@ -1960,14 +1784,16 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
     }
   }
 
+  /** The mysterious woman's talk outside the hideout, or its second half once she has led the player into the palace. */
   function beginPreparationIntro(player) {
     if (!player || stage(player) !== STAGE.PREPARATIONS) return false;
     const prep = player.getAttribute(PREP_ATTRIBUTE) ?? {};
     if (prep.introComplete) return false;
     player.setAttribute(PREP_ATTRIBUTE, { ...prep, introStarted: true });
     player.getPacketSender()?.sendVarbit?.(15464, 98);
-    player.moveTo(new Location(2987, 7699, 0));
-    return startTranscript(api, player, NpcIdentifiers.MYSTERIOUS_WOMAN, PAGE, "hallowed-preparations-talking-to-the-mysterious-woman");
+    if (!prep.introInside) player.moveTo(new Location(2987, 7699, 0));
+    return startTranscript(api, player, NpcIdentifiers.MYSTERIOUS_WOMAN, PAGE, "hallowed-preparations-talking-to-the-mysterious-woman",
+      prep.introInside && (steps => steps.slice(steps.findIndex(step => step.id === "P8i6Tl"))));
   }
 
   function resumePreparationIntro({ player }) {
@@ -1995,13 +1821,28 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
   function setFinalNativeStage(player, value) {
     player.setAttribute(FINAL_NATIVE_STAGE_ATTRIBUTE, value);
     player.getPacketSender().sendVarbit(15464, value);
+    if (stage(player) === STAGE.FENCE_FOUND) syncTheatreActors(player);
   }
 
+  /** How far the gathering has come: 150 in the cellar, 152 on the way, 154 in the fight, 156 once Safalaan ends it, 158+ in the castle. */
+  function gatheringNativeStage(player) {
+    const saved = Number(player?.getAttribute(FINAL_NATIVE_STAGE_ATTRIBUTE));
+    return Number.isInteger(saved) && saved >= 150 && saved < 164 ? saved : 150;
+  }
+
+  /**
+   * Lowerniel is dead and the quest is not over: a login, or anything else that closed the closing talk, plays it again,
+   * from his death, from the graveyard once the player got there (174) or from Efaritay's leave (176). Nobody else can
+   * start that talk.
+   */
   function resumeFinalDrakanVictory({ player }) {
-    if (!player || quest.isComplete(player) || stage(player) !== STAGE.FINAL ||
-      !player.getAttribute(DRAKAN_DEATH_CONFIRMED) || player.getAttribute(DRAKAN_ENCOUNTER_COMPLETE)) return;
-    setFinalNativeStage(player, Math.max(172, Number(player.getAttribute(FINAL_NATIVE_STAGE_ATTRIBUTE)) || 0));
-    startTranscript(api, player, FINAL_DRAKAN_ID, PAGE, "night-of-the-blood-moon-upon-killing-lowerniel-drakan");
+    if (!player || stage(player) !== STAGE.FINAL || !player.getAttribute(DRAKAN_DEATH_CONFIRMED) ||
+      quest.isComplete(player) || player.getHitpoints() <= 0 || player.getDialogueManager?.()?.isActive?.()) return;
+    const native = Math.max(172, Number(player.getAttribute(FINAL_NATIVE_STAGE_ATTRIBUTE)) || 0);
+    setFinalNativeStage(player, native);
+    const from = native >= 176 ? "I_SfUV" : player.getAttribute(DRAKAN_ENCOUNTER_COMPLETE) ? "HNA3XS" : null;
+    startTranscript(api, player, FINAL_DRAKAN_ID, PAGE, "night-of-the-blood-moon-upon-killing-lowerniel-drakan",
+      from && (steps => steps.slice(Math.max(0, steps.findIndex(step => step.id === from)))));
   }
 
   function cleanupFinalDrakanFight(player) {
@@ -2059,9 +1900,91 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
 
   function beginBloodMoonGathering(player) {
     if (!player || stage(player) !== STAGE.FENCE_FOUND) return false;
-    if (Number(player.getAttribute(FINAL_NATIVE_STAGE_ATTRIBUTE)) >= 152) return false;
+    if (gatheringNativeStage(player) >= 152) return false;
     setFinalNativeStage(player, 152);
     return true;
+  }
+
+  function inCourtyard(player) {
+    const location = player.getLocation?.();
+    const [x, y, z] = [location?.getX?.() ?? location?.x, location?.getY?.() ?? location?.y, location?.getZ?.() ?? location?.z];
+    const { minX, maxX, minY, maxY, z: plane } = HIDEOUT_DEFENSE_COURTYARD;
+    return z === plane && x >= minX && x <= maxX && y >= minY && y <= maxY;
+  }
+
+  function inGatheringFight(player) {
+    return Boolean(player.getAttribute(BLOOD_MOON_FIGHT_ATTRIBUTE)) && stage(player) === STAGE.FENCE_FOUND && inCourtyard(player);
+  }
+
+  /** The fight stops when the player is gone: one who teleports out finds Veliaf, who takes them back to a new one. */
+  function leaveGatheringFight({ player }) {
+    if (player?.getAttribute(BLOOD_MOON_FIGHT_ATTRIBUTE) && !inCourtyard(player)) cleanupGatheringDrakan(player);
+  }
+
+  /**
+   * The cellar's talks before the gathering, and the way back to it: "if you die during this fight, you will respawn by
+   * Veliaf. Players who die or teleport out can return to the fight by talking to him" (Wiki, The Blood Moon Rises
+   * 15436903). "I'll go now." is the answer Quest Helper marks for him at 154 and 156; I found the rest neither in the
+   * transcript nor on rsprox.net or rsprox.com, so the question and the refusal are ours. So is his offer from 158 on, to
+   * a player who left the castle before Ivan and Sugadinti were done: nothing else leads back to them.
+   */
+  function talkGatheringParty(event, npcName) {
+    const { player } = event;
+    const native = gatheringNativeStage(player);
+    // Others of the same names stand elsewhere in Morytania.
+    if (!theatreActors.get(player)?.includes(event.npc)) return false;
+    const variant = "fighting-wyrds-inspecting-the-broken-fence";
+    if (native >= 154) {
+      if (npcName !== "veliaf hurtz") return false;
+      api.sendMultiChatboxPrompt(player, "Return to Castle Drakan?",
+        "I'll go now.", () => returnToGathering(player),
+        "I need more time to prepare.", () => {});
+      return true;
+    }
+    if (npcName === "sugadinti vitur") {
+      return startTranscript(api, player, event.npcId, PAGE, variant, steps => {
+        const menu = steps.findIndex(step => step?.type === "choice");
+        return menu > 0 ? steps.slice(menu - 1) : null;
+      });
+    }
+    const talk = { "ivan strom": "fighting-wyrds-talking-to-ivan", "veliaf hurtz": "fighting-wyrds-talking-to-veliaf" }[npcName];
+    return talk ? startTranscript(api, player, event.npcId, PAGE, talk) : false;
+  }
+
+  function returnToGathering(player) {
+    if (!player || stage(player) !== STAGE.FENCE_FOUND) return false;
+    const native = gatheringNativeStage(player);
+    if (native < 154) return false;
+    cleanupGatheringDrakan(player);
+    if (native >= 158) {
+      enterGatheringCastle(player);
+      return true;
+    }
+    player.moveTo(new Location(BLOOD_MOON_SCENE.x, BLOOD_MOON_SCENE.y, BLOOD_MOON_SCENE.z));
+    return native === 156 ? playGatheringEnd(player) : startGatheringDrakanFight(player);
+  }
+
+  /** The talk that ends the gathering: the only way on, so it opens again whenever it closes before its last line. */
+  function playGatheringEnd(player) {
+    if (player.getDialogueManager?.()?.isActive?.()) return false;
+    return startTranscript(api, player, BLOOD_MOON_DRAKAN_ID, PAGE, "night-of-the-blood-moon-upon-lowerniel-reaching-30-hp");
+  }
+
+  /**
+   * The gathering's first talk holds the player as a cutscene, and nothing else starts the fight: closed, it opens again
+   * too. A player taken out of the courtyard is let go, and Sugadinti can lead them there again.
+   */
+  function processGatheringTalks({ player }) {
+    if (!player || stage(player) !== STAGE.FENCE_FOUND) return;
+    const native = gatheringNativeStage(player);
+    if (native === 152 && player.getAttribute(BLOOD_MOON_SCENE_ATTRIBUTE)) {
+      if (!inCourtyard(player)) resetBloodMoonScene(player);
+      else if (talkClosed(player)) playGatheringOpening(player);
+    } else if (native === 156 && inCourtyard(player) && talkClosed(player)) playGatheringEnd(player);
+  }
+
+  function playGatheringOpening(player) {
+    return startTranscript(api, player, 0, PAGE, "night-of-the-blood-moon");
   }
 
   function sceneReady(player) {
@@ -2086,14 +2009,8 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
 
   function recoverHideoutEscapeLanding({ player } = {}) {
     if (!player || stage(player) !== STAGE.RETURNED) return;
-    const location = player.getLocation?.();
-    const x = location?.getX?.() ?? location?.x;
-    const y = location?.getY?.() ?? location?.y;
-    const z = location?.getZ?.() ?? location?.z;
     // Only the stranded courtyard save is repaired; stage 25 elsewhere is left alone.
-    if (z !== HIDEOUT_DEFENSE_COURTYARD.z ||
-      x < HIDEOUT_DEFENSE_COURTYARD.minX || x > HIDEOUT_DEFENSE_COURTYARD.maxX ||
-      y < HIDEOUT_DEFENSE_COURTYARD.minY || y > HIDEOUT_DEFENSE_COURTYARD.maxY) return;
+    if (!inCourtyard(player)) return;
     resetBloodMoonScene(player);
     player.moveTo(new Location(HIDEOUT_ESCAPE_LANDING.x, HIDEOUT_ESCAPE_LANDING.y,
       HIDEOUT_ESCAPE_LANDING.z));
@@ -2105,7 +2022,7 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
     const fight = player.getAttribute(BLOOD_MOON_FIGHT_ATTRIBUTE);
     if (fight?.boss?.getHitpoints?.() > 0) return;
     // No live gathering fight survives a restart: clear the stale scene/fight
-    // markers so the fence -> Myreque prevail route can start the 152 scene again.
+    // markers, so the party in the cellar can take the player there again.
     cleanupGatheringDrakan(player);
     player.setAttribute(BLOOD_MOON_FIGHT_ATTRIBUTE, null);
     if (Number(player.getAttribute(FINAL_NATIVE_STAGE_ATTRIBUTE)) >= 152 &&
@@ -2113,7 +2030,7 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
       // 158+ means the threshold conversation already moved the group to the
       // castle; keep that earned landing and let the login sync spawn Ivan.
       player.moveTo(new Location(WYRD_BURGH_RETURN.x, WYRD_BURGH_RETURN.y, WYRD_BURGH_RETURN.z));
-      player.sendMessage("The gathering was interrupted. Inspect the broken fence again to continue.");
+      if (gatheringNativeStage(player) >= 154) player.sendMessage(GATHERING_WAKE);
     }
   }
 
@@ -2134,30 +2051,33 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
       });
       Scenes.later(player, 6, () => Scenes.camera(player, [3571, 3350, 360], [3566, 3355, 180]));
     }
-    return startTranscript(api, player, 0, PAGE, "night-of-the-blood-moon");
+    return playGatheringOpening(player);
   }
 
   function failGatheringFight(player, message) {
     cleanupGatheringDrakan(player);
     resetBloodMoonScene(player);
     player.setAttribute(BLOOD_MOON_FIGHT_ATTRIBUTE, null);
-    if (stage(player) === STAGE.FENCE_FOUND) {
-      player.moveTo(new Location(WYRD_BURGH_RETURN.x, WYRD_BURGH_RETURN.y, WYRD_BURGH_RETURN.z));
-    }
+    wakeInBurghCellar(player);
     player.sendMessage(message);
     return false;
   }
 
+  function wakeInBurghCellar(player) {
+    if (stage(player) !== STAGE.FENCE_FOUND) return;
+    player.moveTo(new Location(WYRD_BURGH_RETURN.x, WYRD_BURGH_RETURN.y, WYRD_BURGH_RETURN.z));
+    syncTheatreActors(player);
+  }
+
   function startGatheringDrakanFight(player) {
-    if (!player || stage(player) !== STAGE.FENCE_FOUND ||
-      Number(player.getAttribute(FINAL_NATIVE_STAGE_ATTRIBUTE)) !== 152) return false;
+    if (!player || stage(player) !== STAGE.FENCE_FOUND || ![152, 154].includes(gatheringNativeStage(player))) return false;
     const existing = player.getAttribute(BLOOD_MOON_FIGHT_ATTRIBUTE);
     if (existing && existing.boss?.getHitpoints?.() > 0) return true;
     const boss = api.spawnNpc({ id: BLOOD_MOON_DRAKAN_ID, x: 3570, y: 3352, z: 0,
       wanderRadius: 0, owner: player, ownerOnly: true });
     if (!boss) {
       return failGatheringFight(player,
-        "Lowerniel could not be reached. Inspect the broken fence again to retry the gathering.");
+        "Lowerniel could not be reached. Speak to the Myreque to try again.");
     }
     boss.setMultiCombat?.(true);
     boss.setMaxHitpoints(BLOOD_MOON_DRAKAN_MAX_HP);
@@ -2180,7 +2100,7 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
     // Keep Ivan and the aranei for the captured post-fight conversations.
     player.setAttribute(BLOOD_MOON_FIGHT_ATTRIBUTE, { boss: null, allies: fight.allies ?? [], ending: true });
     setFinalNativeStage(player, 156);
-    startTranscript(api, player, npc.getId(), PAGE, "night-of-the-blood-moon-upon-lowerniel-reaching-30-hp");
+    playGatheringEnd(player);
     return true;
   }
 
@@ -2277,6 +2197,10 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
     resetBloodMoonScene(player);
     player.setAttribute(BLOOD_MOON_SCENE_ATTRIBUTE, null);
     setFinalNativeStage(player, 158);
+    enterGatheringCastle(player);
+  }
+
+  function enterGatheringCastle(player) {
     player.moveTo(new Location(GATHERING_CASTLE_LANDING.x, GATHERING_CASTLE_LANDING.y,
       GATHERING_CASTLE_LANDING.z));
     syncGatheringCastleActors(player);
@@ -2333,6 +2257,7 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
 
   function spawnFinalCutsceneActors(player) {
     cleanupFinalEfaritay({ player });
+    cleanupFinalCutsceneActors({ player });
     const actors = [];
     for (const [id, tile] of [[FINAL_EFARITAY_CUTSCENE_ID, [3706, 3211, 0]],
       [FINAL_WYRD_ID, [3708, 3211, 0]]]) {
@@ -2490,6 +2415,12 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
     return true;
   }
 
+  /** Lowerniel at 58%: the only way out of the hall, so it opens again whenever it closes before its last step. */
+  function playSiegeDrakanEnding(player, npcId) {
+    if (!talkClosed(player)) return;
+    startTranscript(api, player, npcId, PAGE, "drakan-s-siege-fighting-lowerniel-upon-lowerniel-reaching-58-hp");
+  }
+
   function finishSiegeDrakanBattle(player) {
     const area = player.getAttribute(SIEGE_DRAKAN_AREA_ATTRIBUTE);
     const fight = area && siegeDrakanEncounters.get(area);
@@ -2520,6 +2451,7 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
     barricade: ObjectIdentifiers.BARRICADE_61,
     hammer: ItemIdentifiers.HAMMER,
     healingPotion: ItemIdentifiers.HEALING_POTION,
+    healingPotions: 40,
     injuredAranei: [NpcIdentifiers.ARANEI_108, NpcIdentifiers.ARANEI_109, NpcIdentifiers.ARANEI_110,
       NpcIdentifiers.ARANEI_111, NpcIdentifiers.ARANEI_112, NpcIdentifiers.ARANEI_113],
     aranei: [
@@ -2652,10 +2584,23 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
     });
   }
 
+  /**
+   * The defence starts with a hammer and 40 healing potions in the pack (rsprox 4288, tick 23891), one used per heal,
+   * and the potions left over are taken as the hall falls (tick 24216). I found no failure on rsprox.net or rsprox.com,
+   * so the restart is ours: it tops them up again, and a pack with no room can still use the crates.
+   */
+  function stockHallDefender(player) {
+    const inventory = player.getInventory();
+    if (!inventory.contains(SIEGE_HALL.hammer)) inventory.adds(SIEGE_HALL.hammer, 1);
+    const missing = SIEGE_HALL.healingPotions - inventory.getAmount(SIEGE_HALL.healingPotion);
+    if (missing > 0) inventory.adds(SIEGE_HALL.healingPotion, missing);
+  }
+
   function failHallDefence(player) {
     player.sendMessage("You failed to defend the hideout!");
     const state = freshHallState();
     player.setAttribute(SIEGE_DEFENCE_ATTRIBUTE, state);
+    stockHallDefender(player);
     hall.refresh?.(player);
     syncSiegeAranei(player, state);
     publishHallIntegrity(player, state);
@@ -2664,6 +2609,9 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
   function breachHallDefence(player, state) {
     const updated = { ...state, phase: "breach", integrity: 0 };
     player.setAttribute(SIEGE_DEFENCE_ATTRIBUTE, updated);
+    const inventory = player.getInventory();
+    const unused = inventory.getAmount(SIEGE_HALL.healingPotion);
+    if (unused > 0) inventory.deleteNumber(SIEGE_HALL.healingPotion, unused);
     closeHallIntegrity(player);
     quest.setStage(player, STAGE.SIEGE);
     startTranscript(api, player, NpcIdentifiers.LOWERNIEL_DRAKAN_19, PAGE,
@@ -2719,10 +2667,7 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
       // The logout removed the bridge session. Resume the captured fall-back
       // conversation instead of skipping to phase hall; stage stays 118 until
       // the player really finishes vqg4qO.
-      if (!player.getDialogueManager?.()?.getCurrent?.()) {
-        startTranscript(api, player, NpcIdentifiers.SAREI_5, PAGE,
-          "drakan-s-siege-upon-reaching-0-defender-integrity");
-      }
+      if (!player.getDialogueManager?.()?.getCurrent?.()) resumeFallBack(player);
       return;
     }
     hall.enter(player);
@@ -2737,7 +2682,7 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
    * Where a death in Vampyrium wakes the player (rsprox 239/4288): within two tiles of the group in the hunt (ticks 18247
    * and 18354) and of 3168,7837 in the hall once Lowerniel has broken in (24576, 24986, 25447), beside the palace's
    * supplies. No recording has the others: the castle's lobby and the palace doors, where the portal leads at those
-   * stages. The Wyrd fight's is outside the old lab. The first fight's own checkpoint, the camp by the forest (18930),
+   * stages. The Wyrd fight's is outside the old lab, and the gathering's in Burgh de Rott beside Veliaf. The first fight's own checkpoint, the camp by the forest (18930),
    * has no way back to the fight here. A talk the death closed starts again, as at a login, and a scene that opened while
    * they were dying opens anew.
    */
@@ -2747,6 +2692,10 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
     if (current === STAGE.WYRDS) {
       cleanupWyrdEncounter({ player });
       move(OLD_LAB_OUTSIDE);
+    } else if (current === STAGE.FENCE_FOUND && [154, 156].includes(gatheringNativeStage(player))) {
+      cleanupGatheringDrakan(player);
+      wakeInBurghCellar(player);
+      player.sendMessage(GATHERING_WAKE);
     } else if (current === STAGE.CASTLE) {
       move(CASTLE_VAMPYRIUM_ARRIVAL);
       player.setAttribute(CASTLE_ROOM_ATTRIBUTE, CASTLE_ROOM.LOBBY);
@@ -2804,18 +2753,18 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
     if (objectId === SIEGE_HALL.hammerCrate || objectId === SIEGE_HALL.potionCrate) {
       event.handled = true;
       const item = objectId === SIEGE_HALL.hammerCrate ? SIEGE_HALL.hammer : SIEGE_HALL.healingPotion;
-      const label = item === SIEGE_HALL.hammer ? "hammer" : "healing potion";
+      const hammer = item === SIEGE_HALL.hammer;
       if (inventory.contains(item)) {
-        player.sendMessage(`You already have a ${label}.`);
+        player.sendMessage(`You already have ${hammer ? "a hammer" : "healing potions"}.`);
         return;
       }
       const before = inventory.getAmount(item);
-      inventory.adds(item, 1);
+      inventory.adds(item, hammer ? 1 : SIEGE_HALL.healingPotions);
       if (inventory.getAmount(item) === before) {
         player.sendMessage("You have no room in your inventory.");
         return;
       }
-      player.sendMessage(`You take a ${label} from the crate.`);
+      player.sendMessage(`You take ${hammer ? "a hammer" : "some healing potions"} from the crate.`);
       return;
     }
 
@@ -2843,7 +2792,8 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
     delete damaged[repairKey];
     player.setAttribute(SIEGE_DEFENCE_ATTRIBUTE, { ...state, damaged });
     hall.refresh?.(player);
-    player.sendMessage(repair[0] === SIEGE_HALL.damagedPillar ? "You brace and repair the damaged pillar." : "You repair the damaged window.");
+    player.getPacketSender().sendTypedMessage?.(api.core.ChatType.SPAM,
+      repair[0] === SIEGE_HALL.damagedPillar ? "You repair the pillar." : "You repair the window.");
   }
 
   function routeSiegeHallWindowRepair(event) {
@@ -2883,7 +2833,7 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
     const injured = { ...(state.injured ?? {}) };
     delete injured[index];
     player.setAttribute(SIEGE_DEFENCE_ATTRIBUTE, { ...state, injured });
-    player.sendMessage("You give the healing potion to the Aranei and help them back to their feet.");
+    player.getPacketSender().sendTypedMessage?.(api.core.ChatType.SPAM, "You heal the aranei.");
   }
 
   function handleSiegeDrakanHit(event) {
@@ -2909,8 +2859,7 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
     // The story exits at 58% health; never let the combat hit skip its cutscene.
     npc.setHitpoints(Math.max(1, fight.thresholdHp));
     fight.ending = true;
-    startTranscript(api, fight.player, npc.getId(), PAGE,
-      "drakan-s-siege-fighting-lowerniel-upon-lowerniel-reaching-58-hp");
+    playSiegeDrakanEnding(fight.player, npc.getId());
     return true;
   }
 
@@ -2944,6 +2893,13 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
       meleeMode: null, poolTiles: new Set(), bloodyBlast: false, blastRadius: 0, blastEndsAt: 0, finished: false,
       ending: false, thresholdsSeen: new Set() });
     return true;
+  }
+
+  /** The Wyrd breaking free, from there to its last line: it stays bound until then, so the talk opens again whenever it closes. */
+  function playWyrdOpening(player, npcId) {
+    if (!talkClosed(player)) return;
+    startTranscript(api, player, npcId, PAGE, "fighting-wyrds-talking-to-veliaf-outside-the-ruins",
+      steps => steps.slice(steps.findIndex(step => step.id === "4G5OZg") + 1));
   }
 
   function activateWyrdEncounter(player) {
@@ -3112,12 +3068,8 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
     if (value === STAGE.SLEPE) return slepeNativeStage(player);
     if (value === STAGE.WYRDS) return player?.getAttribute(WYRD_CUTSCENE_ATTRIBUTE) ? 146 : 144;
     if (value === STAGE.WYRD_DEFEATED) return 148;
-    if (value === STAGE.FENCE_FOUND) {
-      // 158/160/162 are the earned Castle Drakan handoff sub-stages inside the
-      // same quest stage. A login resync must not publish 150 and hide Ivan.
-      const saved = Number(player?.getAttribute(FINAL_NATIVE_STAGE_ATTRIBUTE));
-      return Number.isInteger(saved) && saved >= 158 && saved < 164 ? saved : 150;
-    }
+    // A login publishes the gathering's own steps: the people in the cellar and in the castle only show at theirs.
+    if (value === STAGE.FENCE_FOUND) return gatheringNativeStage(player);
     if (value === STAGE.COMPLETE) return 178;
     if (value === STAGE.STARTED) {
       // Captured start: accepting Sarius sets 2, the closing line sets 4, the
@@ -3190,13 +3142,14 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
     if (!player) return;
     // Ivan keeps watch outside the old lab while the Wyrd fight is on (rsprox 239/4288, tick 28016).
     const watching = stage(player) === STAGE.WYRDS;
-    if (stage(player) !== STAGE.THEATRE && !watching) {
+    const gathering = stage(player) === STAGE.FENCE_FOUND;
+    if (stage(player) !== STAGE.THEATRE && !watching && !gathering) {
       cleanupTheatreActors(player);
       return;
     }
     let native = Number(player.getAttribute(THEATRE_NATIVE_STAGE_ATTRIBUTE)) || 124;
     const location = player.getLocation?.();
-    if (native === 130 && location?.getZ?.() === 0 &&
+    if (!gathering && native === 130 && location?.getZ?.() === 0 &&
       location.getX() >= 3640 && location.getX() <= 3690 &&
       location.getY() >= 3200 && location.getY() <= 3245) {
       // A saved stage-130 player who already travelled by the medallion is at
@@ -3206,7 +3159,8 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
       native = 132;
     }
     const actors = theatreActors.get(player) ?? [];
-    const desired = watching ? [[15851, 3541, 3260, 0]] : native < 128
+    const party = gatheringNativeStage(player) < 158 ? GATHERING_PARTY : GATHERING_VELIAF;
+    const desired = gathering ? party : watching ? [[15851, 3541, 3260, 0]] : native < 128
       ? [[NpcIdentifiers.IVAN_STROM_13, 3606, 3416, 0]]
       : native < 132
         ? [[15855, 3492, 9626, 0], [15872, 3493, 9628, 0], [15955, 3494, 9627, 0]]
@@ -4016,7 +3970,7 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
     const name = String(event?.definition?.getName?.() ?? "").toLowerCase();
     const objectId = event?.definition?.id ?? event?.objectId;
     const atShrine = [[3168, 7707], [3168, 7713]].some(([sx, sy]) => x === sx && y === sy && z === 0);
-    if (!player || stage(player) !== STAGE.SLEPE || !slepeStory(player).refineryComplete ||
+    if (!player || stage(player) < STAGE.SLEPE || !slepeStory(player).refineryComplete ||
       !atShrine || (objectId !== 61225 && objectId !== 61226 && name !== "shrine") ||
       String(event?.option ?? "").toLowerCase() !== "pray-to") return false;
     event.handled = true;
@@ -4051,14 +4005,13 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
     if (stage(player) < STAGE.CASTLE || stage(player) > STAGE.ESCAPE) return false;
     const x = location?.getX?.(), y = location?.getY?.(), z = location?.getZ?.();
     const transition = CASTLE_DOOR_TRANSITIONS.find((entry) =>
-      entry.id === request.objectId && entry.x === x && entry.y === y && (entry.z ?? 0) === z &&
-      (entry.action === "Climb-up" || entry.action === "Climb-down"));
+      entry.id === request.objectId && entry.x === x && entry.y === y && entry.z === z && entry.action !== "Enter");
     if (!transition || Number(player.getAttribute(CASTLE_ROOM_ATTRIBUTE)) !== transition.from) return false;
     const currentFloor = Number(player.getAttribute(CASTLE_FLOOR_ATTRIBUTE)) || CASTLE_GROUND_FLOOR;
     // A prior generic climb can leave a saved ground-lobby player marked as
     // floor 2. The exact ground stair plus room and physical plane identify
     // this recoverable mismatch; the normal paired climb restores floor 2.
-    const recoveredGroundFloor = transition.id === CASTLE_DOOR_IDS.STAIRS_UP && z === 0 &&
+    const recoveredGroundFloor = transition.from === CASTLE_ROOM.LOBBY && transition.toFloor === 2 && z === 0 &&
       player.getLocation?.()?.getZ?.() === 0 && currentFloor === 2;
     if (currentFloor !== transition.fromFloor && !recoveredGroundFloor) return false;
     request.handled = true;
@@ -4067,11 +4020,11 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
       syncCastleRoom(player);
     }
     player.setAttribute(CASTLE_ROOM_ATTRIBUTE, transition.to);
-    player.setAttribute(CASTLE_FLOOR_ATTRIBUTE, transition.toFloor ?? CASTLE_GROUND_FLOOR);
+    player.setAttribute(CASTLE_FLOOR_ATTRIBUTE, transition.toFloor);
     syncCastleRoom(player, transition.facing);
     api.emitCustomEvent(transition.action === "Climb-up" ? "ladders:climbUp" : "ladders:climbDown", {
       player,
-      destination: new Location(transition.landing[0], transition.landing[1], transition.landing[2] ?? 0),
+      destination: new Location(...transition.landing),
     });
     syncCastleActors(player);
     return true;
@@ -4115,7 +4068,7 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
       ? castleEmblemVarbitValue(story.vanesculaStudyEmblemId ?? ItemIdentifiers.DRAKAN_EMBLEM) : 0);
     if (Number(player.getAttribute(CASTLE_NATIVE_STAGE_ATTRIBUTE)) >= 72) {
       player.getPacketSender().sendVarbit(CASTLE_THIRD_EMBLEM_RECEPTACLE_VARBIT,
-        story.thirdEmblemClaimed ? 0 : 3);
+        story.thirdEmblemClaimed && thirdEmblemKept(player, story) ? 0 : 3);
       player.getPacketSender().sendVarbit(CASTLE_THIRD_EMBLEM_FOUND_VARBIT, story.thirdEmblemClaimed ? 1 : 0);
     }
     if (Number.isInteger(facing)) player.setAttribute(CASTLE_FACING_ATTRIBUTE, facing);
@@ -4124,6 +4077,7 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
       player.getPacketSender().sendVarbit(CASTLE_LAST_FACING_VARBIT, lastFacing);
     }
     syncCastleExplosiveBarrel(player);
+    if (room === CASTLE_ROOM.KITCHEN) syncCastleSyringeBarrel(player);
     syncCastleLabNotes(player);
     syncCastlePoemScroll(player);
     syncCastleDiningJerky(player);
@@ -4176,7 +4130,7 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
 
   function syncCastleRoomOnLogin({ player }) {
     if (!player || stage(player) !== STAGE.CASTLE) return;
-    repairLegacyCastleLanding(player);
+    repairCastleRoom(player);
     reconcileCastleLobbyFloor(player);
     syncCastleRoom(player);
     player.getPacketSender().sendVarbit(CASTLE_OUTER_LIBRARY_PORTAL_VARBIT,
@@ -4193,7 +4147,7 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
     syncCastleActors(player);
     const bookPuzzle = bookPuzzleState(player);
     if (stage(player) === STAGE.CASTLE && Array.isArray(bookPuzzle.positions)) {
-      player.setAttribute(CASTLE_BOOK_PUZZLE_ATTRIBUTE, { ...bookPuzzle, open: false, selected: null });
+      player.setAttribute(CASTLE_BOOK_PUZZLE_ATTRIBUTE, { ...bookPuzzle, open: false });
       writeBookPuzzlePositions(player, bookPuzzle.positions);
     }
     if (stage(player) === STAGE.CASTLE) {
@@ -4233,115 +4187,46 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
     if (Number(player.getAttribute(CASTLE_FLOOR_ATTRIBUTE)) !== floor) syncCastleRoom(player);
   }
 
-  function repairLegacyCastleLanding(player) {
-    if (!player || stage(player) !== STAGE.CASTLE) return;
+  const CASTLE_DOOR_FRONTS = new Map(CASTLE_DOOR_TRANSITIONS.map((door) => [door.front.join(), door]));
+
+  /** The rooms a player can walk to a door of from where they stand, nearest first. */
+  function castleRoomsAround(location) {
+    const { RegionManager } = api.core;
+    const z = location.getZ(), tiles = [[location.getX(), location.getY()]], seen = new Set([tiles[0].join()]), rooms = [];
+    // No room of the castle has more tiles than this.
+    for (let next = 0; next < tiles.length && next < 1500; next++) {
+      const [x, y] = tiles[next];
+      // At login the map around the player may not be read yet, and an unread map lets nobody through.
+      RegionManager.loadMapFiles(x, y);
+      const door = CASTLE_DOOR_FRONTS.get(`${x},${y},${z}`);
+      if (door) rooms.push({ room: door.from, floor: door.fromFloor });
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const key = `${x + dx},${y + dy}`;
+        if (seen.has(key) || !RegionManager.canMove(x, y, x + dx, y + dy, z, 1, 1, null)) continue;
+        seen.add(key);
+        tiles.push([x + dx, y + dy]);
+      }
+    }
+    return rooms;
+  }
+
+  /**
+   * Older builds left players inside a wall, or in a room under another room's name, where no door answers. Someone who
+   * can walk to a door is in that door's room; anyone else is put in front of a door of the room they were in.
+   */
+  function repairCastleRoom(player) {
     const location = player.getLocation?.();
-    const prisonStory = castleStory(player);
-    if (Number(player.getAttribute(CASTLE_ROOM_ATTRIBUTE)) === CASTLE_ROOM.LABORATORY &&
-      Number(player.getAttribute(CASTLE_NATIVE_STAGE_ATTRIBUTE)) >= 78 && location?.getZ?.() === 0 &&
-      Number(player.getAttribute(CASTLE_FLOOR_ATTRIBUTE)) === 2 &&
-      location.getX() >= 2488 && location.getX() <= 2510 &&
-      location.getY() >= 7363 && location.getY() <= 7387) {
-      // The first Solid-key landing placed players west of an uncrossable cache wall.
-      player.moveTo(new Location(2514, 7382, 0));
-      return;
-    }
-    if (Number(player.getAttribute(CASTLE_ROOM_ATTRIBUTE)) === CASTLE_ROOM.BASEMENT_HALL &&
-      Number(player.getAttribute(CASTLE_NATIVE_STAGE_ATTRIBUTE)) >= 76 && prisonStory.prisonersFound &&
-      location?.getX?.() >= 2565 && location.getX() <= 2575 &&
-      location.getY() >= 7395 && location.getY() <= 7398 && location.getZ() === 0) {
-      // The freeing cutscene leaves the player physically inside the cell map chunk.
-      player.setAttribute(CASTLE_ROOM_ATTRIBUTE, CASTLE_ROOM.BASEMENT_PRISON);
-      player.moveTo(new Location(2570, 7394, 0));
-      return;
-    }
-    if (Number(player.getAttribute(CASTLE_ROOM_ATTRIBUTE)) === CASTLE_ROOM.STOCKPILE_STORAGE &&
-      Number(player.getAttribute(CASTLE_NATIVE_STAGE_ATTRIBUTE)) >= 78 &&
-      location?.getX?.() === 2531 && location.getY() === 7385 && location.getZ() === 0) {
-      // Earlier builds left the stockpile click route in a disconnected corner of the room.
-      player.moveTo(new Location(2534, 7378, 0));
-      return;
-    }
-    if (Number(player.getAttribute(CASTLE_ROOM_ATTRIBUTE)) === CASTLE_ROOM.UPPER_SOUTH_HALL &&
-      Number(player.getAttribute(CASTLE_NATIVE_STAGE_ATTRIBUTE)) >= 78 &&
-      location?.getZ?.() === 0 && location.getX() >= 2434 && location.getX() <= 2443 &&
-      location.getY() >= 7372 && location.getY() <= 7382) {
-      // The captured Throne door arrives in Above Study (room 19), not Upper South Hall (room 18).
-      player.setAttribute(CASTLE_ROOM_ATTRIBUTE, CASTLE_ROOM.ABOVE_STUDY);
-    }
-    if (Number(player.getAttribute(CASTLE_ROOM_ATTRIBUTE)) === CASTLE_ROOM.VENATOR_PUZZLE &&
-      Number(player.getAttribute(CASTLE_NATIVE_STAGE_ATTRIBUTE)) >= 76 &&
-      location?.getX?.() === 2516 && [7363, 7367].includes(location.getY()) && location.getZ() === 0) {
-      // Earlier builds landed at the door or left saved players on the wrong clipped approach tile.
-      player.moveTo(new Location(2516, 7368, 0));
-      return;
-    }
-    if (Number(player.getAttribute(CASTLE_ROOM_ATTRIBUTE)) === CASTLE_ROOM.BASEMENT_HALL &&
-      Number(player.getAttribute(CASTLE_NATIVE_STAGE_ATTRIBUTE)) >= 76 && prisonStory.prisonersFound &&
-      location?.getX?.() === 2567 && location.getY() === 7394 && location.getZ() === 0) {
-      // The old prison exit left saved players in the isolated cell map chunk.
-      player.moveTo(new Location(2570, 7368, 0));
-
-      return;
-    }
-    if (Number(player.getAttribute(CASTLE_ROOM_ATTRIBUTE)) === CASTLE_ROOM.BASEMENT_PRISON &&
-      Number(player.getAttribute(CASTLE_NATIVE_STAGE_ATTRIBUTE)) >= 76 && prisonStory.prisonersFound &&
-      !prisonStory.gibbousKeyClaimed && !hasItem(player, CASTLE_BOOK_ITEMS.gibbousMoonKey) &&
-      location?.getZ?.() === 0 && location.getY() === 7394 && location.getX() >= 2565 && location.getX() <= 2575) {
-      // The freeing cutscene leaves the player north of the cell wall, beside the bench key.
-      player.moveTo(new Location(2570, 7394, 0));
-      return;
-    }
-    if (Number(player.getAttribute(CASTLE_ROOM_ATTRIBUTE)) === CASTLE_ROOM.RANIS_HALL &&
-      Number(player.getAttribute(CASTLE_FLOOR_ATTRIBUTE)) === 2 &&
-      location?.getX?.() >= 2487 && location.getX() <= 2488 && location.getY() === 7405 && location.getZ() === 0) {
-      // The earlier hallway landing put saved players behind a clipped wall.
-      player.moveTo(new Location(2482, 7403, 0));
-      return;
-    }
-    if (Number(player.getAttribute(CASTLE_ROOM_ATTRIBUTE)) === CASTLE_ROOM.NORTH_CHAPEL &&
-      Number(player.getAttribute(CASTLE_FLOOR_ATTRIBUTE)) === 1 &&
-      location?.getX?.() === 2384 && location.getY() === 7403 && location.getZ() === 0) {
-      // The earlier spiral-stair landing was outside the walkable route to the chapel doors.
-      player.moveTo(new Location(2386, 7405, 0));
-      return;
-    }
-    if (Number(player.getAttribute(CASTLE_ROOM_ATTRIBUTE)) === CASTLE_ROOM.VANESCULA_HALL &&
-      Number(player.getAttribute(CASTLE_FLOOR_ATTRIBUTE)) === 2 &&
-      location?.getX?.() === 2451 && location.getY() === 7403 && location.getZ() === 0) {
-      // The captured upper-hall door lands on the east side of the room at2452,7404.
-      player.moveTo(new Location(2452, 7404, 0));
-      return;
-    }
-    if (Number(player.getAttribute(CASTLE_ROOM_ATTRIBUTE)) === CASTLE_ROOM.VANESCULA_STUDY &&
-      Number(player.getAttribute(CASTLE_FLOOR_ATTRIBUTE)) === 2 &&
-      location?.getX?.() === 2471 && location.getY() === 7371 && location.getZ() === 0) {
-      // The recorded emblem passage arrives beside the study crate at2474,7371.
-      player.moveTo(new Location(2474, 7371, 0));
-      return;
-    }
-    if (Number(player.getAttribute(CASTLE_ROOM_ATTRIBUTE)) === CASTLE_ROOM.LOBBY &&
-      Number(player.getAttribute(CASTLE_FLOOR_ATTRIBUTE)) === 2 &&
-      location?.getX?.() === 2314 && location.getY() === 7359 && location.getZ() === 1) {
-      // The recording places the upper-lobby arrival two tiles farther north.
-      player.moveTo(new Location(2314, 7361, 1));
-
-      return;
-    }
-    if (Number(player.getAttribute(CASTLE_ROOM_ATTRIBUTE)) === CASTLE_ROOM.EXPLOSIVE_ROOM &&
-      location?.getX?.() === 2434 && location.getY() === 7386 && location.getZ() === 0) {
-      // RSProx's current OSRS recording shows the usable explosive-room arrival at 2437,7386.
-      player.moveTo(new Location(2437, 7386, 0));
-      return;
-    }
-    if (!location || location.getX() !== CASTLE_LEGACY_BLOCKED_ARRIVAL.x ||
-      location.getY() !== CASTLE_LEGACY_BLOCKED_ARRIVAL.y || location.getZ() !== CASTLE_LEGACY_BLOCKED_ARRIVAL.z) return;
-    // Older builds used a nearby NPC/cutscene marker as the player's arrival.
-    // Move only that exact stuck save to the actual Vampyrium lobby; quest flags
-    // and inventory are left untouched.
-    player.moveTo(new Location(CASTLE_VAMPYRIUM_ARRIVAL.x, CASTLE_VAMPYRIUM_ARRIVAL.y,
-      CASTLE_VAMPYRIUM_ARRIVAL.z));
-    player.setAttribute(CASTLE_ROOM_ATTRIBUTE, CASTLE_ROOM.LOBBY);
+    if (!location || location.getX() < 2300 || location.getX() > 2600 || location.getY() < 7355 || location.getY() > 7430) return;
+    const room = Number(player.getAttribute(CASTLE_ROOM_ATTRIBUTE)) || CASTLE_ROOM.LOBBY;
+    const floor = Number(player.getAttribute(CASTLE_FLOOR_ATTRIBUTE)) || CASTLE_GROUND_FLOOR;
+    const around = castleRoomsAround(location);
+    if (around.some((found) => found.room === room && found.floor === floor)) return;
+    const door = around[0] ? null : CASTLE_DOOR_TRANSITIONS.find((entry) => entry.from === room && entry.fromFloor === floor) ??
+      CASTLE_DOOR_TRANSITIONS.find((entry) => entry.from === room);
+    if (door) player.moveTo(new Location(...door.front));
+    else if (!around[0]) return;
+    player.setAttribute(CASTLE_ROOM_ATTRIBUTE, around[0]?.room ?? door.from);
+    player.setAttribute(CASTLE_FLOOR_ATTRIBUTE, around[0]?.floor ?? door.fromFloor);
   }
 
   function castleStory(player) {
@@ -4352,7 +4237,7 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
   }
 
   function bookPuzzleState(player) {
-    return player?.getAttribute(CASTLE_BOOK_PUZZLE_ATTRIBUTE) ?? { open: false, positions: null, selected: null, solved: false };
+    return player?.getAttribute(CASTLE_BOOK_PUZZLE_ATTRIBUTE) ?? { open: false, positions: null, solved: false };
   }
 
   function writeBookPuzzlePositions(player, positions) {
@@ -4371,9 +4256,11 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
       // below is only used when this server has no valid initial cache values.
       state.positions = validCacheOrder ? cached : [4, 1, 7, 2, 8, 3, 5, 6];
     }
-    player.setAttribute(CASTLE_BOOK_PUZZLE_ATTRIBUTE, { ...state, open: true, selected: null });
+    player.setAttribute(CASTLE_BOOK_PUZZLE_ATTRIBUTE, { ...state, open: true });
     writeBookPuzzlePositions(player, state.positions);
     player.getPacketSender().sendInterface(CASTLE_BOOKCASE_INTERFACE);
+    player.getPacketSender().sendInterfaceFlagsRange(CASTLE_BOOKS_UID, 0, CASTLE_BOOK_VARBITS.length - 1,
+      CASTLE_BOOKS_DRAG_FLAGS, 1);
   }
 
   function startCastleBookPuzzlePrompt(player) {
@@ -4386,31 +4273,27 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
     const player = event?.player;
     const packet = event?.packet;
     const state = bookPuzzleState(player);
-    if (!player || !packet || packet.type !== "widget_action" || packet.groupId !== CASTLE_BOOKCASE_INTERFACE ||
+    if (!player || !packet || packet.type !== "widget_drag" || packet.sourceWidgetId !== CASTLE_BOOKS_UID ||
       stage(player) !== STAGE.CASTLE || !state.open || state.solved || !Array.isArray(state.positions)) return;
-    const slot = Number.isInteger(packet.slot) && packet.slot >= 0 && packet.slot < 8
-      ? packet.slot : packet.childId;
-    if (!Number.isInteger(slot) || slot < 0 || slot >= 8) return;
     event.handled = true;
-    if (state.selected === null) {
-      player.setAttribute(CASTLE_BOOK_PUZZLE_ATTRIBUTE, { ...state, selected: slot });
-      return;
-    }
-    if (state.selected === slot) {
-      player.setAttribute(CASTLE_BOOK_PUZZLE_ATTRIBUTE, { ...state, selected: null });
-      return;
-    }
+    const { sourceSlot: from, targetSlot: to } = packet;
+    if (packet.targetWidgetId !== CASTLE_BOOKS_UID || from === to ||
+      ![from, to].every(slot => Number.isInteger(slot) && slot >= 0 && slot < state.positions.length)) return;
+    // A book dropped on another swaps places with it (rsprox 4288, ticks 11343-11386).
     const positions = [...state.positions];
-    [positions[state.selected], positions[slot]] = [positions[slot], positions[state.selected]];
+    [positions[from], positions[to]] = [positions[to], positions[from]];
     const solved = positions.every((value, index) => value === index + 1);
-    player.setAttribute(CASTLE_BOOK_PUZZLE_ATTRIBUTE, { open: !solved, positions, selected: null, solved });
+    player.setAttribute(CASTLE_BOOK_PUZZLE_ATTRIBUTE, { ...state, open: !solved, positions, solved });
     writeBookPuzzlePositions(player, positions);
     if (solved) {
       const story = castleStory(player);
       player.setAttribute(CASTLE_STORY_ATTRIBUTE, { ...story, bookPuzzleComplete: true });
       player.getPacketSender().sendVarbit(CASTLE_GILDED_BOOKCASE_VARBIT, 2);
       player.getPacketSender().sendInterfaceRemoval();
-      player.sendMessage("You arrange the Vampyric Houses alphabetically. A secret passage opens to the south.");
+      // rsprox 4288, tick 11386: the click, and the book of the houses is gone.
+      player.getPacketSender().sendSound(2419, 1, 0);
+      player.getInventory().deleteNumber(CASTLE_BOOK_ITEMS.vampyre, player.getInventory().getAmount(CASTLE_BOOK_ITEMS.vampyre));
+      player.sendMessage("You hear a click and a nearby bookcase moves to reveal a hidden passage.");
       syncCastleBookKey(player);
     }
   }
@@ -4442,7 +4325,7 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
     if (!story.prisonersFound || hasItem(player, CASTLE_BOOK_ITEMS.gibbousMoonKey)) return;
     const manager = api.getItemOnGroundManager?.();
     if (!manager?.registerLocation) return;
-    const tile = new Location(2573, 7394, 0);
+    const tile = new Location(2573, 7395, 0); // the bench (rsprox 4288 tick 6581)
     if (!manager.getGroundItem?.(player.getUsername?.(), CASTLE_BOOK_ITEMS.gibbousMoonKey, tile,
       player.getPrivateArea?.() ?? null)) {
       manager.registerLocation(player, new Item(CASTLE_BOOK_ITEMS.gibbousMoonKey, 1), tile);
@@ -4487,8 +4370,7 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
   function syncCastleSyringeBarrel(player) {
     if (!player || stage(player) !== STAGE.CASTLE) return;
     const story = castleStory(player);
-    if (!story.defeated.includes("kitchen-sanguidae") || story.syringeBarrelClaimed ||
-      hasItem(player, CASTLE_KEY_ITEMS.barrel)) return;
+    if (!story.defeated.includes("kitchen-sanguidae") || castleKeyItemSpent(player, "barrel")) return;
     const manager = api.getItemOnGroundManager?.();
     if (!manager?.registerLocation) return;
     const tile = new Location(2315, 7418, 0);
@@ -4548,7 +4430,7 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
       return;
     }
     const gibbous = castleStory(player).gibbous;
-    if (!gibbous.lockboxOpened && castleKeyGive(player, ItemIdentifiers.FANCY_GEM,
+    if (!gibbous.firstGemPlaced && !ownsAny(player, ItemIdentifiers.FANCY_GEM) && castleKeyGive(player, ItemIdentifiers.FANCY_GEM,
       "The lockbox opens. Inside, you find a fancy gem.")) {
       player.getInventory().deleteNumber(ItemIdentifiers.LOCKBOX, 1);
       updateGibbousStory(player, { lockboxOpened: true });
@@ -4609,7 +4491,7 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
     }
     if (room === CASTLE_ROOM.ORNATE_KNIFE && isObject(61751) && x === 2454 && y === 7372 && option === "search") {
       event.handled = true;
-      if (gibbous.knifeClaimed || hasItem(player, ItemIdentifiers.ORNATE_KNIFE)) {
+      if (gibbous.caseItems?.includes("knife") || ownsAny(player, ItemIdentifiers.ORNATE_KNIFE)) {
         player.sendMessage("You search the crate, but find nothing of interest.");
         return;
       }
@@ -4632,7 +4514,7 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
     if (room === CASTLE_ROOM.VENATOR_PUZZLE && isObject(61734) && x === 2526 && y === 7371 && option === "search") {
       event.handled = true;
       if (!gibbous.fireplaceLit) { player.sendMessage("The chest is frozen shut. Light the fireplace first."); return; }
-      if (gibbous.lockboxClaimed || hasItem(player, ItemIdentifiers.LOCKBOX)) return;
+      if (gibbous.firstGemPlaced || ownsAny(player, ItemIdentifiers.LOCKBOX, ItemIdentifiers.FANCY_GEM)) return;
       if (castleKeyGive(player, ItemIdentifiers.LOCKBOX, "You open the chest and find a small lockbox. You take it.")) {
         updateGibbousStory(player, { lockboxClaimed: true });
       }
@@ -4652,7 +4534,7 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
         player.sendMessage("You inspect the mounted venator head and find the number 426 engraved beneath it.");
         return;
       }
-      if (gibbous.hourglassClaimed || hasItem(player, ItemIdentifiers.ORNATE_HOURGLASS)) return;
+      if (gibbous.caseItems?.includes("hourglass") || ownsAny(player, ItemIdentifiers.ORNATE_HOURGLASS)) return;
       if (castleKeyGive(player, ItemIdentifiers.ORNATE_HOURGLASS, "You search the mounted head and take an ornate hourglass.")) {
         updateGibbousStory(player, { hourglassClaimed: true });
       }
@@ -4713,7 +4595,7 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
     }
     if (id === ItemIdentifiers.MYSTERIOUS_BOOK && option === "open") {
       event.handled = true;
-      if (story.gibbous.bookRead || !hasItem(player, ItemIdentifiers.MYSTERIOUS_BOOK)) return;
+      if (story.gibbous.secondGemPlaced || !hasItem(player, ItemIdentifiers.MYSTERIOUS_BOOK)) return;
       if (castleKeyGive(player, ItemIdentifiers.FANCY_GEM_2, "You open the book and find a fancy gem hidden inside.")) {
         player.getInventory().deleteNumber(ItemIdentifiers.MYSTERIOUS_BOOK, 1);
         updateGibbousStory(player, { bookRead: true });
@@ -4803,6 +4685,33 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
     });
   }
 
+  /**
+   * The kitchen's puzzle items can be found again while they are still needed: each one's destroy text says "You might be
+   * able to find another within Castle Drakan." (Wiki). What an item was made into counts as having it.
+   */
+  function castleKeyItemSpent(player, name) {
+    const key = castleStory(player).newMoon ?? {};
+    const made = (...names) => ownsAny(player, ...names.map(entry => CASTLE_KEY_ITEMS[entry]));
+    const syringe = () => Boolean(key.kitchenChestUnlocked) || made("emptySyringe", "fullSyringe");
+    switch (name) {
+      case "plug": return Boolean(key.larderSinkPlugged) || made("plug");
+      case "pipe": return Boolean(key.corpseOpened) || made("pipe", "knife");
+      case "knife": return Boolean(key.corpseOpened) || made("knife");
+      case "tongs": return syringe() || made("tongs", "needle");
+      case "needle": case "barrel": case "plunger": return syringe() || made(name);
+      case "stomach": return Boolean(key.kitchenChestUnlocked) || made("stomach", "fullSyringe");
+      case "leftCrest": case "rightCrest": return Boolean(key.fullCrestInFireplace) || made(name, "fullCrest");
+      default: return true;
+    }
+  }
+
+  /** The third emblem is in the player's hands or bank, or in one of the castle's receptacles. */
+  function thirdEmblemKept(player, story = castleStory(player)) {
+    return ownsAny(player, ItemIdentifiers.DRAKAN_EMBLEM_3) || ["vanesculaEmblem", "ranisParlourEmblem", "ranisHallwayEmblem",
+      "northChapelHallwayEmblem", "galleryHallwayEmblem", "vanesculaStudyEmblem"].some(place =>
+      story[`${place}Placed`] && story[`${place}Id`] === ItemIdentifiers.DRAKAN_EMBLEM_3);
+  }
+
   function updateCastleKeyStory(player, changes) {
     const story = castleStory(player);
     player.setAttribute(CASTLE_STORY_ATTRIBUTE, { ...story, newMoon: { ...(story.newMoon ?? {}), ...changes } });
@@ -4843,6 +4752,7 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
       player.sendMessage("The other Sanguidae are still defending the syringe barrel.");
       return;
     }
+    if (event.casting) return;
     player.setAttribute(CASTLE_STORY_ATTRIBUTE, { ...story, syringeBarrelClaimed: true });
     player.sendMessage("You take the syringe barrel left by the kitchen aranei.");
   }
@@ -4934,11 +4844,11 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
 
     if (CASTLE_KEY_OBJECTS.crate.has(id) && x === 2315 && y === 7408 && option === "search") {
       event.handled = true;
-      if (!story.syringeBarrelClaimed || !hasItem(player, CASTLE_KEY_ITEMS.barrel)) {
+      if (!story.syringeBarrelClaimed) {
         player.sendMessage("The kitchen insects are still guarding the tools; take the syringe barrel first.");
         return;
       }
-      if (key.stomachClaimed) { player.sendMessage("The venator stomach crate is empty."); return; }
+      if (key.stomachClaimed && castleKeyItemSpent(player, "stomach")) { player.sendMessage("The venator stomach crate is empty."); return; }
       if (castleKeyGive(player, CASTLE_KEY_ITEMS.stomach, "You search the south-eastern crate and take the venator stomach.")) {
         updateCastleKeyStory(player, { stomachClaimed: true });
       }
@@ -4946,9 +4856,9 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
     }
     if (CASTLE_KEY_OBJECTS.kitchenSink.has(id) && x === 2308 && y === 7411 && option === "inspect") {
       event.handled = true;
-      if (key.sinkPlugClaimed) { player.sendMessage("You have already removed the sink plug."); return; }
+      if (key.sinkPlugClaimed && castleKeyItemSpent(player, "plug")) { player.sendMessage("You have already removed the sink plug."); return; }
       confirmCastleKeyAction(player, "Remove the plug from the sink?", () => {
-        if (castleStory(player).newMoon?.sinkPlugClaimed) return;
+        if (castleStory(player).newMoon?.sinkPlugClaimed && castleKeyItemSpent(player, "plug")) return;
         if (castleKeyGive(player, CASTLE_KEY_ITEMS.plug, "You remove the plug from the kitchen sink.")) {
           updateCastleKeyStory(player, { sinkPlugClaimed: true });
         }
@@ -4958,9 +4868,9 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
     if (CASTLE_KEY_OBJECTS.larderSink.has(id) && x === 2356 && y === 7400 && option === "inspect") {
       event.handled = true;
       if (key.larderSinkCollapsed) {
-        if (key.pipeClaimed) { player.sendMessage("You already took the broken pipe."); return; }
+        if (key.pipeClaimed && castleKeyItemSpent(player, "pipe")) { player.sendMessage("You already took the broken pipe."); return; }
         confirmCastleKeyAction(player, "Take the pipe?", () => {
-          if (castleStory(player).newMoon?.pipeClaimed) return;
+          if (castleStory(player).newMoon?.pipeClaimed && castleKeyItemSpent(player, "pipe")) return;
           if (castleKeyGive(player, CASTLE_KEY_ITEMS.pipe,
             "You take a long broken pipe from behind the damaged sink.")) {
             updateCastleKeyStory(player, { pipeClaimed: true });
@@ -4995,7 +4905,7 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
     if (CASTLE_KEY_OBJECTS.crate.has(id) && x === 2358 && y === 7397 && option === "search") {
       event.handled = true;
       if (!key.larderSinkCollapsed) { player.sendMessage("The crate is wedged behind the intact sink."); return; }
-      if (key.plungerClaimed) { player.sendMessage("The crate is empty."); return; }
+      if (key.plungerClaimed && castleKeyItemSpent(player, "plunger")) { player.sendMessage("The crate is empty."); return; }
       if (castleKeyGive(player, CASTLE_KEY_ITEMS.plunger, "You search the larder crate and take a syringe plunger.")) {
         updateCastleKeyStory(player, { plungerClaimed: true });
       }
@@ -5005,7 +4915,7 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
       ["inspect", "search"].includes(option)) {
       event.handled = true;
       if (!key.corpseOpened) { player.sendMessage("The venator corpse is still closed."); return; }
-      if (key.tongsClaimed) { player.sendMessage("You have already taken the tongs."); return; }
+      if (key.tongsClaimed && castleKeyItemSpent(player, "tongs")) { player.sendMessage("You have already taken the tongs."); return; }
       if (castleKeyGive(player, CASTLE_KEY_ITEMS.tongs, "You search the opened corpse and take the tongs.")) {
         updateCastleKeyStory(player, { tongsClaimed: true });
       }
@@ -5014,9 +4924,9 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
     if (CASTLE_KEY_OBJECTS.kitchenChest.has(id) && x === 2308 && y === 7415 && option === "search") {
       event.handled = true;
       if (!key.kitchenChestUnlocked) { player.sendMessage("The kitchen chest is locked."); return; }
-      if (key.leftCrestClaimed) { player.sendMessage("The chest is empty."); return; }
+      if (key.leftCrestClaimed && castleKeyItemSpent(player, "leftCrest")) { player.sendMessage("The chest is empty."); return; }
       confirmCastleKeyAction(player, "Search the unlocked chest?", () => {
-        if (castleStory(player).newMoon?.leftCrestClaimed) return;
+        if (castleStory(player).newMoon?.leftCrestClaimed && castleKeyItemSpent(player, "leftCrest")) return;
         if (castleKeyGive(player, CASTLE_KEY_ITEMS.leftCrest, "You open the chest and take the left crest half.")) {
           updateCastleKeyStory(player, { leftCrestClaimed: true });
         }
@@ -5030,7 +4940,7 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
         player.sendMessage("The chest remains locked until the statues mirror their weapons.");
         return;
       }
-      if (key.rightCrestClaimed || hasItem(player, CASTLE_KEY_ITEMS.rightCrest)) { player.sendMessage("You already have the right crest half."); return; }
+      if (castleKeyItemSpent(player, "rightCrest")) { player.sendMessage("You already have the right crest half."); return; }
       if (castleKeyGive(player, CASTLE_KEY_ITEMS.rightCrest, "You search the armoury chest and find the right crest half.")) {
         updateCastleKeyStory(player, { rightCrestClaimed: true });
       }
@@ -5103,7 +5013,7 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
       if (!key.larderSinkCollapsed || !key.pipeClaimed || !inv.contains(CASTLE_KEY_ITEMS.pipe)) {
         player.sendMessage("You need the broken pipe from the collapsed larder sink."); return;
       }
-      if (key.knifeClaimed) { player.sendMessage("You already took the knife from behind the cabinet."); return; }
+      if (key.knifeClaimed && castleKeyItemSpent(player, "knife")) { player.sendMessage("You already took the knife from behind the cabinet."); return; }
       if (castleKeyGive(player, CASTLE_KEY_ITEMS.knife, "You use the broken pipe to reach behind the cabinet and take a sharp knife.")) {
         inv.deleteNumber(CASTLE_KEY_ITEMS.pipe, 1);
         updateCastleKeyStory(player, { knifeClaimed: true });
@@ -5121,7 +5031,7 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
     if (CASTLE_KEY_OBJECTS.kitchenSink.has(id) && x === 2308 && y === 7411 && item === CASTLE_KEY_ITEMS.tongs) {
       event.handled = true;
       if (!key.corpseOpened || !key.tongsClaimed) { player.sendMessage("Open the venator corpse and take its tongs first."); return; }
-      if (key.needleClaimed) { player.sendMessage("You have already taken the syringe needle."); return; }
+      if (key.needleClaimed && castleKeyItemSpent(player, "needle")) { player.sendMessage("You have already taken the syringe needle."); return; }
       if (castleKeyGive(player, CASTLE_KEY_ITEMS.needle, "You use the tongs to retrieve a syringe needle from the sink.")) {
         updateCastleKeyStory(player, { needleClaimed: true });
       }
@@ -5156,17 +5066,33 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
       { id: CASTLE_KEY_LOC_IDS.statue4, x: 2569, y: 7380, item: CASTLE_KEY_ITEMS.mace, slot: 3, name: "mace" },
       { id: CASTLE_KEY_LOC_IDS.statue1, x: 2565, y: 7386, item: CASTLE_KEY_ITEMS.sword, slot: 0, name: "sword" },
     ];
-    const placement = statuePlacements.find(target => id === target.id && x === target.x && y === target.y && item === target.item);
+    // `definition` is the shape the player sees (an unarmed or an armed statue), so a statue is told by its own id.
+    const rackWeapons = [CASTLE_KEY_ITEMS.sword, CASTLE_KEY_ITEMS.spear, CASTLE_KEY_ITEMS.mace, CASTLE_KEY_ITEMS.axe];
+    if (CASTLE_KEY_LOC_IDS.armedStatues.includes(event?.definition?.id) && rackWeapons.includes(item)) {
+      event.handled = true;
+      player.sendMessage("That statue already has a weapon."); // rsprox 4288, tick 6094
+      return;
+    }
+    const placement = statuePlacements.find(target => castleEventHasObjectId(event, target.id) &&
+      x === target.x && y === target.y && item === target.item);
     if (!placement) return;
     event.handled = true;
     const puzzle = [...(key.weaponPuzzle ?? [false, false, false, false])];
-    if (puzzle[placement.slot]) { player.sendMessage("That statue already holds its weapon."); return; }
+    if (puzzle[placement.slot]) { player.sendMessage("That statue already has a weapon."); return; }
     if (!inv.contains(item)) return;
     inv.deleteNumber(item, 1);
     puzzle[placement.slot] = true;
     updateCastleKeyStory(player, { weaponPuzzle: puzzle });
-    player.sendMessage(`You place the ${placement.name} on the statue.`);
-    if (puzzle.every(Boolean)) player.sendMessage("The armoury statues align and the chest unlocks.");
+    // rsprox 4288, ticks 6104-6150. The last one also takes the weapons left over: a spear there.
+    const armed = puzzle.every(Boolean);
+    player.getPacketSender().sendSound(31, 1, 0);
+    if (armed) {
+      player.getPacketSender().sendSound(2419, 1, 10);
+      for (const id of rackWeapons) inv.deleteNumber(id, inv.getAmount(id));
+    }
+    player.sendMessage(armed
+      ? `You give the statue a ${placement.name} and hear a click come from the nearby chest as you do so.`
+      : `You give the statue a ${placement.name}.`);
   }
 
   function handleVanesculaEmblemReceptacle(event) {
@@ -5433,7 +5359,7 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
       player.sendMessage("The Venator still guards the emblem.");
       return;
     }
-    if (story.thirdEmblemClaimed || hasItem(player, ItemIdentifiers.DRAKAN_EMBLEM_3)) {
+    if (thirdEmblemKept(player, story)) {
       player.sendMessage("You have already taken this emblem.");
       return;
     }
@@ -5470,10 +5396,10 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
       return;
     }
     event.handled = true;
-    player.moveTo(new Location(2487, 7421, 0));
+    player.moveTo(new Location(2483, 7412, 0)); // rsprox 4288 tick 4813
     player.setAttribute(CASTLE_ROOM_ATTRIBUTE, CASTLE_ROOM.VENATOR_ROOM);
     player.setAttribute(CASTLE_FLOOR_ATTRIBUTE, 2);
-    syncCastleRoom(player, 4);
+    syncCastleRoom(player, 2);
     syncCastleActors(player);
   }
 
@@ -5572,7 +5498,7 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
       player.setAttribute(CASTLE_STORY_ATTRIBUTE, { ...story, prisonersFound: true });
       setCastleNativeStage(player, 76);
       player.setAttribute(CASTLE_ROOM_ATTRIBUTE, CASTLE_ROOM.BASEMENT_PRISON);
-      player.moveTo(new Location(2570, 7394, 0));
+      player.moveTo(new Location(CASTLE_PRISON_TILE.x, CASTLE_PRISON_TILE.y, CASTLE_PRISON_TILE.z));
       syncCastleActors(player);
       syncCastleGibbousKey(player);
     }
@@ -5588,7 +5514,7 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
     const id = event?.definition?.id ?? event?.objectId;
     if (!player || quest.isComplete(player) || stage(player) !== STAGE.CASTLE ||
       Number(player.getAttribute(CASTLE_NATIVE_STAGE_ATTRIBUTE)) !== 74 ||
-      ![61584, 61585].includes(id) || x !== 2570 || y !== 7369 || z !== 0 ||
+      ![61584, 61585].includes(id) || ![2570, 2579].includes(x) || y !== 7369 || z !== 0 ||
       String(event?.option ?? "").toLowerCase() !== "enter") return;
     event.handled = true;
     if (!hasItem(player, CASTLE_BOOK_ITEMS.newMoonKey)) {
@@ -5714,11 +5640,11 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
       // The captured quest uses the follower variant after the first
       // conversation. Keep him available through the prison stage so a relog
       // or an interrupted conversation cannot remove the supplies dialogue.
-      // He remains at the Gallery Hall anchor while the player explores the
-      // cellar; the paired Castle route lets them return and speak to him.
+      // He waits in the emblem gallery, by the chest that needs solving first
+      // (Quest Helper's CastleDrakan step, 2379,7367; the Wiki's quick guide).
       spawnCastleActor(player, "veliaf-gallery",
         story.talkedToVeliaf ? CASTLE_NPC.VELIAF_FOLLOWER : CASTLE_NPC.VELIAF_GALLERY,
-        [2326, 7397]);
+        VELIAF_GALLERY_TILE);
     } else {
       removeCastleActor(player, "veliaf-gallery");
     }
@@ -5893,8 +5819,9 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
       enterPortal(player, CASTLE_VAMPYRIUM_FINISHED_ARRIVAL);
       return true;
     }
-    if (currentStage < STAGE.SLEPE || currentStage > STAGE.SIEGE ||
-      !slepeStory(player).refineryComplete || !player.getAttribute(CASTLE_SHRINE_ATTRIBUTE)) return false;
+    // The shrine only unlocks the medallion's teleport: a player who never prayed there walks back to this portal
+    // through the tomb (the Wiki: "If you didn't already unlock the Castle Drakan teleport, you must return the same way").
+    if (currentStage < STAGE.SLEPE || currentStage > STAGE.SIEGE || !slepeStory(player).refineryComplete) return false;
     event.handled = true;
     if (currentStage === STAGE.SLEPE) {
       advance(player, STAGE.CASTLE);
@@ -6121,6 +6048,7 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
       return;
     }
     if (event.stepId === "P8i6Tl" && stage(player) === STAGE.PREPARATIONS) {
+      player.setAttribute(PREP_ATTRIBUTE, { ...(player.getAttribute(PREP_ATTRIBUTE) ?? {}), introInside: true });
       player.moveTo(new Location(3168, 7830, 1));
     }
     if (event.stepId === "ikSyAR" && stage(player) === STAGE.CASTLE) {
@@ -6143,13 +6071,16 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
       player.setAttribute(CASTLE_STORY_ATTRIBUTE, { ...story, stockpileDestroyed: true });
       setCastleNativeStage(player, 80);
     }
-    if (event.stepId === "huhOGU" && stage(player) === STAGE.FINAL) {
+    // The question closes first (rsprox 4288, tick 19578): a conversation that ends by itself would shut what it opened.
+    if (event.stepId === "huhOGU") {
       event.handled = true;
-      openFinalSupplyShop(player);
+      player.getPacketSender().sendInterfaceRemoval();
+      openVampyriumSupplies(player);
       return;
     }
-    if (event.stepId === "5E6Et6" && stage(player) === STAGE.FINAL) {
+    if (event.stepId === "5E6Et6") {
       event.handled = true;
+      player.getPacketSender().sendInterfaceRemoval();
       api.emitCustomEvent("bank:open-deposit-box", { player });
       return;
     }
@@ -6266,6 +6197,7 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
       const state = freshHallState();
       player.setAttribute(SIEGE_DEFENCE_ATTRIBUTE, state);
       quest.setStage(player, STAGE.SIEGE);
+      stockHallDefender(player);
       hall.enter(player);
       publishHallIntegrity(player, state);
       spawnSiegeAranei(player);
@@ -6316,14 +6248,13 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
       (player.getAttribute(DRAKAN_ENCOUNTER_COMPLETE) || player.getAttribute(DRAKAN_DEATH_CONFIRMED) ||
         finalDrakanFight?.deathConfirmed)) {
       const inventory = player.getInventory();
-      if (!hasItem(player, ItemIdentifiers.SUNSPEAR) && !hasRoom(inventory, ItemIdentifiers.SUNSPEAR)) {
-        event.handled = true;
-        player.sendMessage("Make room in your inventory to take the Sunspear from Lowerniel's body.");
-        event.end = true;
-        return;
-      }
-      if (!hasItem(player, ItemIdentifiers.SUNSPEAR)) inventory.adds(ItemIdentifiers.SUNSPEAR, 1);
       event.handled = true;
+      if (!hasItem(player, ItemIdentifiers.SUNSPEAR)) {
+        // The ending goes on without room for it (the Wiki's changes, 8 July 2026: "Players who completed the quest with a full
+        // inventory can now claim a free sunspear from Efaritay Hallow").
+        if (!hasRoom(inventory, ItemIdentifiers.SUNSPEAR)) { player.setAttribute(SUNSPEAR_OWED, true); return; }
+        inventory.adds(ItemIdentifiers.SUNSPEAR, 1);
+      }
       event.box = { items: [ItemIdentifiers.SUNSPEAR] };
     }
     if (event.stepId === "HNA3XS" &&
@@ -6455,7 +6386,8 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
         return;
       }
     }
-    if (event.option === "Lead the way." && stage(player) === STAGE.SLEPE &&
+    // Either answer opens the tomb; only "Lead the way." goes on to the step (y37Yph) that takes the player there.
+    if (["Lead the way.", "I'll make my own way there."].includes(event.option) && stage(player) === STAGE.SLEPE &&
       player.getAttribute(SLEPE_STORY_ATTRIBUTE)?.writingsRead) {
       const story = player.getAttribute(SLEPE_STORY_ATTRIBUTE) ?? {};
       player.setAttribute(SLEPE_STORY_ATTRIBUTE, { ...story, tombRouteStarted: true });
@@ -6557,12 +6489,15 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
     if (!actors || !actors[0] || actors[0].isDestroyed?.() === true) {
       actors = [];
       const fromBlacksmith = hunt.pursuitSpawn === "blacksmith";
+      Object.assign(api.core.NpcDefinition.forId(BLOOD_HUNT_PURSUER_ID) ?? {}, BLOOD_HUNT_PURSUER_COMBAT);
       const pursuer = api.spawnNpc({ id: BLOOD_HUNT_PURSUER_ID,
         x: fromBlacksmith ? 2594 : 2599, y: fromBlacksmith ? 7808 : 7853, z: 0,
         wanderRadius: 0, owner: player, ownerOnly: true });
       if (pursuer) {
         pursuer.setMovementSteps?.(fromBlacksmith ? 2 : 1);
         pursuer.setScriptedMovement?.(true);
+        // He hunts the player all over Sangvesti: the distance at which an NPC gives up and walks home isn't his.
+        pursuer.setFlag?.("combat:no-retreat");
         BLOOD_HUNT_PURSUER_OWNERS.set(pursuer, player);
         bloodHuntPursuitArea?.enter(pursuer);
         actors.push(pursuer);
@@ -7013,6 +6948,24 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
     return [greeting, { player: "Hey, Ivan." }, { ...menu, options }];
   }
 
+  /**
+   * The Sunspear a full inventory left behind. I found no words for it on the Wiki, rsprox.net or rsprox.com: these are
+   * the tome of experience's, ours for the spear.
+   */
+  function claimSunspear(event) {
+    const { player } = event;
+    if (!player.getAttribute(SUNSPEAR_OWED)) return false;
+    if (!hasRoom(player.getInventory(), ItemIdentifiers.SUNSPEAR)) {
+      player.sendMessage("You need an empty inventory slot to take the Sunspear from Efaritay.");
+      return false;
+    }
+    player.setAttribute(SUNSPEAR_OWED, null);
+    player.getInventory().adds(ItemIdentifiers.SUNSPEAR, 1);
+    event.handled = true;
+    return startTranscript(api, player, event.npcId, TOME_RECLAIM_PAGE, TOME_RECLAIM_VARIANT, () => [
+      { npc: "I have the Sunspear here for you, [player name]. Use it well." }, { player: "Thank you." }]);
+  }
+
   function talkQuestNpc(event) {
     const player = event?.player;
     if (!player) return false;
@@ -7031,7 +6984,7 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
       event.handled = true;
       return true;
     }
-    if (quest.isComplete(player)) return false;
+    if (quest.isComplete(player)) return npcName === "efaritay hallow" && claimSunspear(event);
     if (stage(player) === STAGE.RETURNED && npcName === "ivan strom") {
       event.handled = true;
       return startTranscript(api, player, event.npcId, PAGE, "starting-out-back-at-the-hideout");
@@ -7054,8 +7007,12 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
         : "night-of-the-blood-moon-talking-to-efaritay";
       return startTranscript(api, player, event.npcId, PAGE, variant);
     }
+    if (stage(player) === STAGE.FENCE_FOUND && talkGatheringParty(event, npcName)) {
+      event.handled = true;
+      return true;
+    }
     if (stage(player) === STAGE.FENCE_FOUND &&
-      Number(player.getAttribute(FINAL_NATIVE_STAGE_ATTRIBUTE)) >= 156 && npcName === "ivan strom") {
+      Number(player.getAttribute(FINAL_NATIVE_STAGE_ATTRIBUTE)) >= 158 && npcName === "ivan strom") {
       event.handled = true;
       setFinalNativeStage(player, 158);
       return startTranscript(api, player, event.npcId, PAGE, "night-of-the-blood-moon-talking-to-ivan");
@@ -7211,8 +7168,13 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
       }
       if (variant) {
         event.handled = true;
-        const started = startTranscript(api, player, event.npcId, PAGE, variant);
-        return started;
+        // "Ivan in the Paterdomus Mausoleum should be able to give it back." (the journal's destroy text, Wiki)
+        const lostJournal = npcName === "ivan strom" && story.manorComplete && story.journalGiven && !story.journalRead &&
+          !story.monksCleared && !ownsAny(player, ItemIdentifiers.SQUIRES_JOURNAL);
+        return lostJournal
+          ? startTranscript(api, player, event.npcId, PAGE, "the-truth-hurtz-talking-to-ivan-and-drezel-in-the-mausoleum",
+            steps => steps.slice(Math.max(0, steps.findLastIndex(step => step?.speaker === "Ivan Strom"))))
+          : startTranscript(api, player, event.npcId, PAGE, variant);
       }
     }
     if ([STAGE.ESCAPE, STAGE.BLOOD_HUNT].includes(stage(player)) && npcName === "vanescula drakan") {
@@ -7287,6 +7249,11 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
       },
     });
     return true;
+  }
+
+  /** Carried, worn or banked: a lost quest item is given again, one that is only put away is not. */
+  function ownsAny(player, ...itemIds) {
+    return itemIds.some(itemId => hasItem(player, itemId) || (player.getBanks?.() && api.core.Bank.owns(player, itemId)));
   }
 
   function hasItem(player, itemId) {
@@ -7398,126 +7365,60 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
     player.moveTo(new Location(...CASTLE_OUTER_LIBRARY_PORTAL.destination));
   }
 
+  /** The way through the castle that a clicked loc is, by its placed or its visible id. */
+  function castleDoorAt(ids, x, y, z, option) {
+    return CASTLE_DOOR_TRANSITIONS.find((door) => door.x === x && door.y === y && door.z === z && ids.includes(door.id) &&
+      door.action.toLowerCase() === String(option ?? "").toLowerCase());
+  }
+
   function handleCastleDoorEnter(event) {
     const player = event?.player;
     const { x, y, z } = event?.location ?? {};
     const currentStage = player && stage(player);
-    const name = event?.definition?.getName?.();
-    const visibleId = event?.definition?.id ?? event?.objectId;
-    const objectIds = [visibleId, event?.objectId];
-    const option = String(event?.option ?? "").toLowerCase();
-    if (!player || quest.isComplete(player) || currentStage < STAGE.CASTLE || currentStage > STAGE.ESCAPE ||
-      !["enter", "climb-up", "climb-down"].includes(option) ||
-      (!CASTLE_DOOR_NAMES.includes(name) && !CASTLE_DOOR_TRANSITIONS.some(door => objectIds.includes(door.id) &&
-        door.x === x && door.y === y && (door.z ?? 0) === z)) ||
-      x < 2300 || x > 2600 || y < 7300 || y > 7440) return false;
-    const transition = CASTLE_DOOR_TRANSITIONS.find(door => objectIds.includes(door.id) && door.x === x && door.y === y &&
-      (door.z ?? 0) === z && String(door.action ?? "Enter").toLowerCase() === option);
-    // The active transformed definition can reuse an unrelated canonical door
-    // ID. An exact placed-route match is more specific than that child ID.
-    const moonDoorKey = CASTLE_MOON_DOOR_KEYS.get(transition?.id) ??
-      (transition ? null : CASTLE_MOON_DOOR_KEYS.get(visibleId) ?? CASTLE_MOON_DOOR_KEYS.get(event?.objectId));
-    const passageKey = transition && `${transition.id}:${transition.x},${transition.y},${transition.z ?? 0}:${transition.from}->${transition.to}`;
-    const unlockedPassages = player.getAttribute(CASTLE_UNLOCKED_PASSAGES_ATTRIBUTE) ?? [];
-    const passageAlreadyUnlocked = passageKey && unlockedPassages.includes(passageKey);
-    if (moonDoorKey && !hasItem(player, moonDoorKey[0]) && !passageAlreadyUnlocked) {
-      event.handled = true;
-      player.sendMessage(`The door is locked. You need the ${moonDoorKey[1]}.`);
-      return;
-    }
-    if (transition) {
-      const currentRoom = Number(player.getAttribute(CASTLE_ROOM_ATTRIBUTE)) || CASTLE_ROOM.LOBBY;
-      const currentFloor = Number(player.getAttribute(CASTLE_FLOOR_ATTRIBUTE)) || CASTLE_GROUND_FLOOR;
-      if (transition.key && !hasItem(player, transition.key) && !passageAlreadyUnlocked) {
-        event.handled = true;
-        player.sendMessage(`The door is locked. You need the ${transition.keyName}.`);
-        return;
-      }
-      if (transition.anyKey && !transition.anyKey.some(itemId => hasItem(player, itemId))) {
-        event.handled = true;
-        player.sendMessage(`The door is locked. You need ${transition.keyName}.`);
-        return;
-      }
-      if (transition.requiresStory && !castleStory(player)[transition.requiresStory]) {
-        event.handled = true;
-        if (transition.requiresStory === "gibbousSpearDoorUnlocked") {
-          const gibbous = castleStory(player).gibbous;
-          if (!gibbous.daggerRead || !gibbous.gridNoteRead) {
-            player.sendMessage("The lock needs a five-letter code. The dagger and grid note contain clues.");
-          } else {
-            chooseGibbousDoorLetter(player);
-          }
-        } else if (transition.requiresStory === "chapelPortalOpened") {
-          player.sendMessage("The chapel lever must be pulled before the portal appears.");
-        } else {
-          player.sendMessage("The nearby passage remains sealed until you place a Drakan emblem in its receptacle.");
-        }
-        return;
-      }
-      if (currentRoom !== transition.from || currentFloor !== (transition.fromFloor ?? CASTLE_GROUND_FLOOR)) {
-        player.sendMessage("That doorway does not lead onward from this part of the castle.");
-        event.handled = true;
-        return;
-      }
-      event.handled = true;
-      // Remember only this exact placed passage, after its normal key check and
-      // room-side validation. A solved puzzle or a key claimed long ago does
-      // not unlock every door that shares the same visible cache definition.
-      const keyId = moonDoorKey?.[0] ?? transition.key;
-      const hasUnlockItem = keyId && hasItem(player, keyId);
-      const unlockReturn = transition.consumesKey && transition.key && hasUnlockItem
-        ? CASTLE_DOOR_TRANSITIONS.find(door => door.from === transition.to && door.to === transition.from && door.key === transition.key)
-        : null;
-      const returnPassageKey = unlockReturn &&
-        `${unlockReturn.id}:${unlockReturn.x},${unlockReturn.y},${unlockReturn.z ?? 0}:${unlockReturn.from}->${unlockReturn.to}`;
-      const unlocked = new Set(unlockedPassages);
-      if (passageKey && (moonDoorKey || transition.key) && !passageAlreadyUnlocked && hasUnlockItem) {
-        unlocked.add(passageKey);
-      }
-      // The solid key breaks in this lock. Remember both sides of that one
-      // paired doorway so the consumed key does not strand the player inside.
-      if (transition.consumesKey && returnPassageKey && hasUnlockItem) {
-        player.getInventory().deleteNumber(transition.key, 1);
-        unlocked.add(passageKey);
-        unlocked.add(returnPassageKey);
-      }
-      if (unlocked.size !== unlockedPassages.length) {
-        player.setAttribute(CASTLE_UNLOCKED_PASSAGES_ATTRIBUTE, [...unlocked]);
-      }
-      player.setAttribute(CASTLE_ROOM_ATTRIBUTE, transition.to);
-      player.setAttribute(CASTLE_FLOOR_ATTRIBUTE, transition.toFloor ?? CASTLE_GROUND_FLOOR);
-      syncCastleRoom(player, transition.facing);
-      player.moveTo(new Location(transition.landing[0], transition.landing[1], transition.landing[2] ?? 0));
-      syncCastleActors(player);
-      if (transition.to === CASTLE_ROOM.SECRET_ROOM) syncCastleBookKey(player);
-      return;
-    }
-    if (name !== "Door") return false;
-    const door = event.object;
-    const face = door?.getFace?.();
-    if (!Number.isInteger(face)) return false;
-    const axis = (face & 1) === 0 ? "x" : "y";
-    const source = event.sourceLocation ?? {
-      x: player.getLocation().getX(), y: player.getLocation().getY(), z: player.getLocation().getZ(),
-    };
-    const side = Math.sign(source[axis] - event.location[axis]) || (face === 0 || face === 3 ? 1 : -1);
-    const privateArea = player.getPrivateArea?.() ?? null;
-    let destination = null;
-    // Castle doors sit in thick walls; the first tile beyond the clickable loc
-    // can still be clipped by the wall. Walk the same line until clear floor.
-    for (let distance = 1; distance <= 8; distance++) {
-      const across = event.location[axis] - side * distance;
-      const candidate = axis === "x"
-        ? new Location(across, source.y, z)
-        : new Location(source.x, across, z);
-      if (!api.core.RegionManager.blocked(candidate, privateArea)) {
-        destination = candidate;
-        break;
-      }
-    }
-    if (!destination) return false;
+    if (!player || quest.isComplete(player) || currentStage < STAGE.CASTLE || currentStage > STAGE.ESCAPE) return false;
+    const transition = castleDoorAt([event.definition?.id, event.objectId], x, y, z, event.option);
+    if (!transition) return false;
     event.handled = true;
-    player.moveTo(destination);
+    // A door stays open from both sides and by both halves once its key has turned (rsprox 4288: ticks 3327-3502).
+    const unlockedPassages = player.getAttribute(CASTLE_UNLOCKED_PASSAGES_ATTRIBUTE) ?? [];
+    const unlocked = unlockedPassages.some((saved) => transition.passage.locs.includes(saved.slice(0, saved.lastIndexOf(":"))));
+    if (transition.key && !unlocked && !hasItem(player, transition.key)) {
+      player.sendMessage(`The door is locked. You need the ${transition.keyName}.`);
+      return;
+    }
+    if (transition.requiresStory && !castleStory(player)[transition.requiresStory]) {
+      if (transition.requiresStory === "gibbousSpearDoorUnlocked") {
+        const gibbous = castleStory(player).gibbous;
+        if (!gibbous.daggerRead || !gibbous.gridNoteRead) {
+          player.sendMessage("The lock needs a five-letter code. The dagger and grid note contain clues.");
+        } else {
+          chooseGibbousDoorLetter(player);
+        }
+      } else if (transition.requiresStory === "chapelPortalOpened") {
+        player.sendMessage("The chapel lever must be pulled before the portal appears.");
+      } else {
+        player.sendMessage("The nearby passage remains sealed until you place a Drakan emblem in its receptacle.");
+      }
+      return;
+    }
+    const currentRoom = Number(player.getAttribute(CASTLE_ROOM_ATTRIBUTE)) || CASTLE_ROOM.LOBBY;
+    const currentFloor = Number(player.getAttribute(CASTLE_FLOOR_ATTRIBUTE)) || CASTLE_GROUND_FLOOR;
+    if (currentRoom !== transition.from || currentFloor !== transition.fromFloor) {
+      player.sendMessage("That doorway does not lead onward from this part of the castle.");
+      return;
+    }
+    // Remember only this one door: a solved puzzle or a key claimed long ago does not open every door with that moon.
+    if (transition.key && !unlocked) {
+      if (transition.consumesKey) player.getInventory().deleteNumber(transition.key, 1);
+      player.setAttribute(CASTLE_UNLOCKED_PASSAGES_ATTRIBUTE,
+        [...unlockedPassages, `${transition.id}:${x},${y},${z}:${transition.from}->${transition.to}`]);
+    }
+    player.setAttribute(CASTLE_ROOM_ATTRIBUTE, transition.to);
+    player.setAttribute(CASTLE_FLOOR_ATTRIBUTE, transition.toFloor);
+    syncCastleRoom(player, transition.facing);
+    player.moveTo(new Location(...transition.landing));
+    syncCastleActors(player);
+    if (transition.to === CASTLE_ROOM.SECRET_ROOM) syncCastleBookKey(player);
   }
 
   function handleCastleBookObjects(event) {
@@ -7540,7 +7441,8 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
       if (!story.gibbous.spearDoorUnlocked && !story.gibbousSpearDoorUnlocked) {
         player.sendMessage("The library door is still locked."); return;
       }
-      if (story.gibbous.mysteriousBookClaimed || hasItem(player, ItemIdentifiers.MYSTERIOUS_BOOK)) return;
+      if (story.gibbous.secondGemPlaced ||
+        ownsAny(player, ItemIdentifiers.MYSTERIOUS_BOOK, ItemIdentifiers.FANCY_GEM_2)) return;
       if (castleKeyGive(player, ItemIdentifiers.MYSTERIOUS_BOOK,
         "You search the bookcase and find an oddly weighted book. You take it.")) {
         updateGibbousStory(player, { mysteriousBookClaimed: true });
@@ -7670,122 +7572,22 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
     inventory.deleteNumber(CASTLE_BOOK_ITEMS.gilded, 1);
     player.setAttribute(CASTLE_BOOK_PUZZLE_ATTRIBUTE, { ...state, prepared: true });
     player.getPacketSender().sendVarbit(CASTLE_GILDED_BOOKCASE_VARBIT, 1);
+    player.getPacketSender().sendSound(1413, 1, 0); // rsprox 4288, tick 11248
+    player.sendMessage("You place the gilded book on the bookshelf alongside seven other similar ones.");
     startCastleBookPuzzlePrompt(player);
   }
 
+  /** A castle door or stair is used from the tile in front of it, as live players do on every one of them. */
   function routeCastleDoorEnter(event) {
     const player = event?.player;
     const tile = event?.object?.getLocation?.();
     const currentStage = player && stage(player);
-    const name = event.definition?.getName?.();
-    const option = event.definition?.getInteractions?.()?.[event.clickType - 1];
-    const visibleId = event.definition?.id ?? event.objectId;
-    const objectIds = [visibleId, event.objectId];
-    if (!player || quest.isComplete(player) || currentStage < STAGE.CASTLE || currentStage > STAGE.ESCAPE ||
-      (!CASTLE_DOOR_NAMES.includes(name) && !CASTLE_DOOR_TRANSITIONS.some(door => objectIds.includes(door.id) &&
-        door.x === tile?.getX?.() && door.y === tile?.getY?.() && (door.z ?? 0) === tile?.getZ?.())) ||
-      !["Enter", "Climb-up", "Climb-down"].includes(option) ||
-      !tile || tile.getX() < 2300 || tile.getX() > 2600 ||
-      tile.getY() < 7300 || tile.getY() > 7440) return;
-    const source = event.sourceLocation;
-    const sourceX = source?.x ?? source?.getX?.();
-    const sourceY = source?.y ?? source?.getY?.();
-    const sourceZ = source?.z ?? source?.getZ?.();
-    // The hidden passage is a scenery loc embedded in a blocked wall tile.
-    // Generic object pathing cannot execute its Enter action from the adjacent
-    // floor tile, so replay the click from that same reachable tile.
-    if (objectIds.includes(CASTLE_DOOR_IDS.IVAN_PASSAGE) && tile.getX() === 2455 &&
-      tile.getY() === 7386 && tile.getZ() === 0 &&
-      Number(player.getAttribute(CASTLE_ROOM_ATTRIBUTE)) === CASTLE_ROOM.IVAN_ROOM &&
-      Number(player.getAttribute(CASTLE_FLOOR_ATTRIBUTE)) === 2 && sourceZ === 0 &&
-      Math.max(Math.abs(sourceX - tile.getX()), Math.abs(sourceY - tile.getY())) <= 1) {
-      event.destination = { x: sourceX, y: sourceY, z: sourceZ };
-      return;
-    }
-    // The ground-lobby staircase fills a 3x4 cache footprint against a wall.
-    // Its only reachable interaction edge is the west side, even though the
-    // cache rotation directs generic pathing toward the blocked south edge.
-    // Replaying the click from the player's current west-edge tile lets the
-    // normal interaction handler perform the paired climb transition.
-    if (objectIds.includes(CASTLE_DOOR_IDS.STAIRS_UP) && tile.getX() === 2315 &&
-      tile.getY() === 7370 && tile.getZ() === 0 &&
-      Number(player.getAttribute(CASTLE_ROOM_ATTRIBUTE)) === CASTLE_ROOM.LOBBY &&
-      Number(player.getAttribute(CASTLE_FLOOR_ATTRIBUTE)) === CASTLE_GROUND_FLOOR &&
-      sourceZ === 0 && sourceX === 2314 && sourceY >= 7369 && sourceY <= 7374) {
-      event.destination = { x: sourceX, y: sourceY, z: sourceZ };
-      return;
-    }
-    // The basement stair is also embedded in the lobby's clipped west wall.
-    // The cache footprint has a clear approach on its west edge; replaying
-    // from that edge lets the normal Climb-down action reach the paired hall.
-    if (objectIds.includes(CASTLE_DOOR_IDS.STAIRS_DOWN) && tile.getX() === 2311 &&
-      tile.getY() === 7366 && tile.getZ() === 0 &&
-      Number(player.getAttribute(CASTLE_ROOM_ATTRIBUTE)) === CASTLE_ROOM.LOBBY &&
-      Number(player.getAttribute(CASTLE_FLOOR_ATTRIBUTE)) === CASTLE_GROUND_FLOOR &&
-      sourceZ === 0 && sourceX === 2310 && sourceY >= 7366 && sourceY <= 7374) {
-      event.destination = { x: 2310, y: 7366, z: 0 };
-      return;
-    }
-    // The paired basement stair is clickable from the west, but its footprint
-    // never reaches the interaction threshold used by generic object pathing.
-    // Replay the valid climb from the same cache-clear hall-side tile.
-    if (objectIds.includes(CASTLE_DOOR_IDS.STAIRS_UP_NORUG) && tile.getX() === 2564 &&
-      tile.getY() === 7369 && tile.getZ() === 0 &&
-      Number(player.getAttribute(CASTLE_ROOM_ATTRIBUTE)) === CASTLE_ROOM.BASEMENT_HALL &&
-      Number(player.getAttribute(CASTLE_FLOOR_ATTRIBUTE)) === CASTLE_GROUND_FLOOR &&
-      sourceZ === 0 && sourceX === 2563 && sourceY >= 7367 && sourceY <= 7372) {
-      event.destination = { x: sourceX, y: sourceY, z: sourceZ };
-      return;
-    }
-    // This basement crescent door faces a clipped row on its southern edge.
-    // Its hall-side approach is west; the normal face-based route picks the
-    // blocked south tile, so replay Enter from the cache-clear west approach.
-    if (objectIds.includes(CASTLE_DOOR_IDS.CRESCENT_M) && tile.getX() === 2570 &&
-      tile.getY() === 7365 && tile.getZ() === 0 &&
-      Number(player.getAttribute(CASTLE_ROOM_ATTRIBUTE)) === CASTLE_ROOM.BASEMENT_HALL &&
-      Number(player.getAttribute(CASTLE_FLOOR_ATTRIBUTE)) === CASTLE_GROUND_FLOOR &&
-      sourceZ === 0 && sourceX >= 2563 && sourceX <= 2569 && sourceY >= 7365 && sourceY <= 7369) {
-      event.destination = { x: 2568, y: 7365, z: 0 };
-      return;
-    }
-    if (sourceZ === tile.getZ() &&
-      Math.max(Math.abs(sourceX - tile.getX()), Math.abs(sourceY - tile.getY())) <= 1) return;
-    // The north-lobby door is placed in a clipped wall segment disconnected
-    // from the player's landing room component. Route to the known connected
-    // room arrival point, then let the same Enter packet use the paired door.
-    if (objectIds.includes(61576) && tile.getX() === 2466 && tile.getY() === 7422 &&
-      tile.getZ() === 0 && Number(player.getAttribute(CASTLE_ROOM_ATTRIBUTE)) === CASTLE_ROOM.NORTH_LOBBY_HALL) {
-      event.destination = { x: 2456, y: 7417, z: 0 };
-      return;
-    }
-    // The shield crate sits in a clipped pocket on the far side of the return door.
-    // Replay Enter from a reachable tile in that pocket instead of pathing through
-    // the wall to the door footprint.
-    if (objectIds.includes(CASTLE_DOOR_IDS.FULL_M) && tile.getX() === 2434 &&
-      tile.getY() === 7372 && tile.getZ() === 0 &&
-      Number(player.getAttribute(CASTLE_ROOM_ATTRIBUTE)) === CASTLE_ROOM.ABOVE_STUDY &&
-      Number(player.getAttribute(CASTLE_FLOOR_ATTRIBUTE)) === 2 && sourceZ === 0 &&
-      [[2438, 7377], [2439, 7377], [2440, 7377], [2440, 7378]].some(([x, y]) => sourceX === x && sourceY === y)) {
-      event.destination = { x: sourceX, y: sourceY, z: sourceZ };
-      return;
-    }
-    const face = event.object.getFace();
-    const axis = (face & 1) === 0 ? "x" : "y";
-    const side = Math.sign(source?.[axis] - (axis === "x" ? tile.getX() : tile.getY())) ||
-      (face === 0 || face === 3 ? 1 : -1);
-    const privateArea = player.getPrivateArea?.() ?? null;
-    // Castle doors can sit in a multi-tile clipped wall. Route to the first
-    // clear tile on the player's current side instead of falling through to a
-    // clear tile on the far side, which leaves pathfinding trying to cross the
-    // wall without executing the Enter action.
-    for (let distance = 1; distance <= 8; distance++) {
-      const candidate = axis === "x"
-        ? new Location(tile.getX() + side * distance, tile.getY(), tile.getZ())
-        : new Location(tile.getX(), tile.getY() + side * distance, tile.getZ());
-      if (api.core.RegionManager.blocked(candidate, privateArea)) continue;
-      event.destination = { x: candidate.getX(), y: candidate.getY(), z: candidate.getZ() };
-      return;
-    }
+    if (!tile || quest.isComplete(player) || currentStage < STAGE.CASTLE || currentStage > STAGE.ESCAPE) return;
+    const door = castleDoorAt([event.definition?.id, event.objectId], tile.getX(), tile.getY(), tile.getZ(),
+      event.definition?.getInteractions?.()?.[event.clickType - 1]);
+    if (!door) return;
+    const [x, y, z] = door.front;
+    event.destination = { x, y, z };
   }
 
   function handleCastleThronePuzzle(event) {
@@ -8204,7 +8006,7 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
     if (!manager?.registerLocation) return;
     const area = player.getPrivateArea?.() ?? null;
     const drops = [
-      { id: HUNT_ITEMS.crank, tile: new Location(2603, 7847, 0), claimed: hunt.crankStarted },
+      { id: HUNT_ITEMS.crank, tile: new Location(2603, 7847, 0), claimed: hunt.bankCrank || ownsAny(player, HUNT_ITEMS.crank) },
       { id: HUNT_ITEMS.toothHalf, tile: new Location(2600, 7845, 0), claimed: hasItem(player, HUNT_ITEMS.myrmelKey) },
       { id: HUNT_ITEMS.loopHalf, tile: new Location(2588, 7816, 0), claimed: hasItem(player, HUNT_ITEMS.myrmelKey) },
       { id: HUNT_ITEMS.bucket, tile: new Location(2596, 7833, 0), claimed: hasItem(player, HUNT_ITEMS.bucket) || hasItem(player, HUNT_ITEMS.bucketWater) },
@@ -8251,8 +8053,14 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
     if (door.consume && door.item !== undefined) inventory.deleteNumber(door.item, 1);
     player.setAttribute(HUNT_ATTRIBUTE, { ...state, [door.flag]: true });
     player.getPacketSender().sendVarbit(door.varbit, 1);
-    if (door.success) player.sendMessage(door.success);
-    else if (door.item !== undefined) player.sendMessage(`You unlock the door using the ${door.flag === "viturManorDoor" || door.flag === "foodShopDoorUnlocked" ? "Vitur" : door.flag === "pubDoorUnlocked" || door.flag === "bankDoorUnlocked" ? "Myrmel" : door.flag === "shadumDoorUnlocked" ? "Shadum" : door.flag === "jovkaiDoorUnlocked" ? "Jovkai" : "trapdoor"} key.`);
+    if (door.flag === "trapdoorUnlocked") {
+      // rsprox 4288, tick 15614: this click only unlocks it. The next one climbs through (tick 15616).
+      event.handled = true;
+      player.sendMessage("You unlock the trapdoor using the trapdoor key.");
+      player.sendMessage("Seeing no further use for the trapdoor key, you discard it.");
+      player.getPacketSender().sendSound?.(TRAPDOOR_UNLOCK_SOUND, 1, 0);
+    } else if (door.success) player.sendMessage(door.success);
+    else if (door.item !== undefined) player.sendMessage(`You unlock the door using the ${door.flag === "viturManorDoor" || door.flag === "foodShopDoorUnlocked" ? "Vitur" : door.flag === "pubDoorUnlocked" || door.flag === "bankDoorUnlocked" ? "Myrmel" : door.flag === "shadumDoorUnlocked" ? "Shadum" : "Jovkai"} key.`);
   }
 
   function syncBloodHuntDoorOnLogin(event) {
@@ -8377,10 +8185,10 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
     if (x === 2579 && y === 7830) {
       if (!isTrapdoor || String(event.option ?? "").toLowerCase() !== "climb-through") return;
       if (!state.bankCrank || !state.trapdoorUnlocked) return locked("The trapdoor is locked. Find its key and finish operating the bank crank.");
-      player.setAttribute(HUNT_ATTRIBUTE, { ...state, enteredTrapdoor: true });
       event.handled = true;
-      player.sendMessage("You climb through the long, dark tunnel.");
-      player.moveTo(new Location(2581, 7844, 0));
+      const crossing = { player, entry: HUNT_TRAPDOOR_CROSSING, handled: false };
+      api.emitCustomEvent("loc-teleports:travel", crossing);
+      if (!crossing.handled) player.moveTo(new Location(...HUNT_TRAPDOOR_CROSSING.to));
       return;
     }
     if (x === 2588 && y === 7855) {
@@ -8446,7 +8254,7 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
     }
     if (x === 2576 && y === 7846) {
       event.handled = true;
-      if (!state.enteredTrapdoor || !state.trapdoorUnlocked || !state.bankCrank) { player.sendMessage("The chest is below the bank. Operate the crank and enter through the unlocked trapdoor first."); return; }
+      if (!state.trapdoorUnlocked || !state.bankCrank) { player.sendMessage("The chest is below the bank. Operate the crank and enter through the unlocked trapdoor first."); return; }
       if (!state.chestOpen) promptHuntCode(player, "chest");
       else if (!inventory.contains(HUNT_ITEMS.jovkaiKey)) inventory.adds(HUNT_ITEMS.jovkaiKey, 1);
       return;
@@ -8975,7 +8783,7 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
     if (player) palace.cleanup(player);
   }
   const sotfaForest = require("../bmr/SotfaForest.TheBloodMoonRises")({ api, stage, STAGE, nativeStage: setBloodHuntNativeStage, Scenes,
-    startAmbush: (player) => startTranscript(api, player, NpcIdentifiers.LOWERNIEL_DRAKAN_2, PAGE, "blood-hunt-fleeing-through-the-woods") });
+    startAmbush: playForestAmbush });
   const bridge = require("../bmr/Bridge.TheBloodMoonRises")({ api, stage, attribute: SIEGE_DEFENCE_ATTRIBUTE,
     sync: player => quest.setStage(player, STAGE.SIEGE),
     ready: preparationReady,
@@ -9003,6 +8811,8 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
   api.onObjectInteraction(handleFinalPortal);
   api.onObjectInteraction(handleFinalCastleReturnPortal);
   api.onObjectInteraction(handleFinalDrakanSupplyChest);
+  api.onObjectInteraction(handleShelterRemains);
+  api.onObjectInteraction(handleSupplyTable);
   api.onObjectInteraction(handleFinalDrakanRoofDoor);
   api.onCustomEvent("drakan-medallion:destinations", addCastleMedallionDestination);
   api.onCustomEvent("drakan-medallion:catalogue", describeCastleMedallionDestination);
@@ -9079,8 +8889,8 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
   api.onCustomEvent("player:widget-action", handleCastleBookWidgetAction);
   api.onGroundItemPickup(handleCastleBookPickup);
   api.onItemAction(handleCastleGibbousItemAction);
-  api.onGroundItemPickup(handleCastleKeyPickup);
-  api.onGroundItemPickup(handleCastleExplosiveBarrelPickup);
+  api.onGroundItemPickup(handleCastleKeyPickup, { atCast: true });
+  api.onGroundItemPickup(handleCastleExplosiveBarrelPickup, { atCast: true });
   api.onObjectRoute(routeCastleDoorEnter);
   api.onObjectInteraction(handleCastleBasinPuzzle);
   api.onObjectInteraction(handleBasinAltar);
@@ -9115,10 +8925,14 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
   api.onNpcInteraction("Aranei", { Heal: healSiegeAranei });
   api.onPlayerProcess(syncHuntGroundItems);
   api.onCustomEvent("teleport:landed", leaveCogBehind);
+  api.onCustomEvent("teleport:landed", leaveGatheringFight);
   api.onCustomEvent("door:toggle", handleBloodHuntDoorToggle);
   api.onPlayerProcess(processSlepeIvan);
   api.onPlayerProcess(processSlepeManor);
   api.onPlayerProcess(processSlepeProgress);
+  api.onPlayerProcess(processVampyriumTalks);
+  api.onPlayerProcess(processGatheringTalks);
+  api.onPlayerProcess(resumeFinalDrakanVictory);
   api.onPlayerProcess(processCastleDialogueTransition);
   api.onPlayerMapSquareChange(syncCastleLobbyFloorOnMapSquareChange);
   api.onPlayerLogin(handleSiegeLogin);
@@ -9179,7 +8993,7 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
   api.onPlayerBeforeDeath(handleFinalDrakanBeforeDeath);
   require("../bmr/VampyriumDeaths.TheBloodMoonRises")({ api, wake: wakeInVampyrium, finished: (player) => quest.isComplete(player),
     inVampyrium: (player) => !quest.isComplete(player) && stage(player) >= STAGE.CASTLE &&
-      (isInVampyriumRealm(player) || inWyrdFight(player)) });
+      (isInVampyriumRealm(player) || inWyrdFight(player) || inGatheringFight(player)) });
   api.persistAttribute(HIDEOUT_DEFENSE_COMPLETE);
   api.onNpcHitModify(handleSiegeDrakanHit);
   api.onNpcHitModify(handleGatheringDrakanHit);
@@ -9189,6 +9003,7 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
   api.persistAttribute(WYRD_CUTSCENE_ATTRIBUTE);
   api.persistAttribute(DRAKAN_ENCOUNTER_COMPLETE);
   api.persistAttribute(DRAKAN_DEATH_CONFIRMED);
+  api.persistAttribute(SUNSPEAR_OWED);
   api.persistAttribute(FINAL_NATIVE_STAGE_ATTRIBUTE);
   api.persistAttribute(FINAL_PORTAL_OPEN_ATTRIBUTE);
   api.persistAttribute(FINAL_PORTAL_USED_ATTRIBUTE);

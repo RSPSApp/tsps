@@ -24,7 +24,8 @@ The words are the Wiki transcript page "Peter" (`npc-dialogues.json`); the plugi
 - Fossil sources ask `fossil-island:fossil-drop` (`{ player, itemId, blocked }`) before giving
   one. Today that is the drift net roll (`skills/hunter/DriftNets.Hunter.js`), the Herbiboar
   trail step that shares its table (`skills/hunter/Herbiboar.Hunter.js`), the Volcanic Mine
-  boulder side find (`minigames/volcanicmine/Boulder.VolcanicMine.js`) and the sulliuscep chop
-  (`skills/woodcutting/Sulliuscep.Woodcutting.js`).
+  boulder side find (`minigames/volcanicmine/Boulder.VolcanicMine.js`), the sulliuscep chop
+  (`skills/woodcutting/Sulliuscep.Woodcutting.js`) and the monsters whose drop table has fossils
+  (`npcs/NpcDrops.plugin.js`).
 - Ours: a blocked roll gives nothing in its place; no capture shows a blocked roll. A sulliuscep's
   goes on to its mushroom table, as Mod Ash described (docs/sulliusceps.md).

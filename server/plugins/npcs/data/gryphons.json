@@ -1,0 +1,33 @@
+{
+  "meta": {
+    "about": "Gryphons' knockback (docs/gryphons.md). `recorded` values are from an rsprox recording of a normal-world session of October 2026: seven throws by ordinary gryphons (14858), five by the Shellbane gryphon (14860), one of them after its stun. The Shellbane gryphon's own numbers are in plugins/bosses/data/shellbane-gryphon.json.",
+    "ids": "the two ordinary gryphons (14857, 14858). The dire gryphon (14859) has no recording and the quest's gryphon (15009) was recorded without a knockback, so neither is one of these."
+  },
+  "knockback": {
+    "_attacksBetween": "recorded: 5, 6, 5, 6, 6 and 6 ordinary attacks between throws, 4 before the first; the even spread over 4-6 is ours",
+    "attacksBetween": [4, 6],
+    "_weight": "Wiki (Gryphon): 30 kg equipped or more stuns the gryphon instead",
+    "weight": 30,
+    "_damage": "recorded: 11, 12, 16, 16, 17, 18 and 20 with Protect from Melee on (its ordinary hits were 0); Wiki: '20+'. The range is ours",
+    "damage": [10, 20],
+    "_stunTicks": "Wiki: the player may click it within 2 ticks of the stun",
+    "stunTicks": 2
+  },
+  "throw": {
+    "tiles": 3,
+    "cycles": [0, 25],
+    "names": { "seq": "zalcano_flyback", "spotanim": "tob_bloat_stunned", "busy": "busy" },
+    "height": 124,
+    "sound": 2544,
+    "message": "<col=ff3045>The gryphon takes advantage of how light you are and easily throws you backwards!"
+  },
+  "stun": {
+    "_source": "recorded on the Shellbane gryphon only; the ordinary gryphon's is assumed to look the same",
+    "names": { "spotanim": "stunned" },
+    "height": 124,
+    "delay": 15,
+    "sound": 2727,
+    "soundDelay": 1,
+    "message": "The gryphon tries to pick you up, but fails thanks to your heavy equipment."
+  }
+}

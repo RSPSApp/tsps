@@ -17,6 +17,10 @@
  * the runes are placed (the chalice's captured flood is reused), the raised room's
  * way out and how long the tomb chest stays open. The full-bag words for the
  * bookcase and Golrie's crate are not captured either.
+ *
+ * The ropes the medium Kandarin Diary leaves here (Wiki, Rope (Baxtorian Falls), revision 15333276): the first goes to
+ * the island and no further, so the medium clue there can be done, and the second down to the ledge by the entrance.
+ * Neither gives a rope. No recording has them, so each is taken as a carried rope is used; that is ours.
  */
 const CameraShake = require("../../interface/CameraShake.plugin");
 const { shutRemoteSupplies } = require("../../interface/RemoteSupplies");
@@ -79,6 +83,8 @@ module.exports = function registerWaterfallQuest(api) {
   const CROSSING_ROCK_ROPED_ID = 1997; // crossing_rock_roped_waterfall_quest
   const CROSSING_ROCK_IDS = new Set([CROSSING_ROCK_ID, CROSSING_ROCK_ROPED_ID]);
   const CROSSING_ROPE_ID = 1998; // crossing_rope_waterfall_quest
+  const DIARY_ROCK_ROPE_ID = 57703; // diary_waterfall_rope_rock, on the north bank
+  const DIARY_TREE_ROPE_ID = 57706; // diary_waterfall_rope_tree, on the tree island
   const WATERFALL_SWIM_POINT_ID = 10283; // waterfall_swim_point (River "Swim")
   const BAXTORIAN_CRATE_ID = 1999; // baxtorian_crate_waterfall_quest
   const BAXTORIAN_DOOR_ID = 2002; // baxtorian_door_2_waterfall_quest
@@ -711,11 +717,18 @@ module.exports = function registerWaterfallQuest(api) {
     const arrived = here.getX() === endX && here.getY() === endY;
     if (arrived || ticks <= 0) {
       finishCrossingMove(player);
+      // Held up all the way (clicking on every tick, say): nobody can walk out of the river, so end it where it leads.
+      if (!arrived && isInRiver(here) && player.getHitpoints() > 0) player.moveTo(new Location(endX, endY, here.getZ()));
       state.onArrive?.();
       return;
     }
-    // A click mid-water empties or replaces the queue: the scripted steps go back.
-    if (queue.points?.length === 0) queueCrossingPath(player, state.path);
+    // A click mid-water, on whatever it is, walks nowhere: the scripted steps go back.
+    const clicked = TaskManager.hasWalkToTask(player.getIndex());
+    if (clicked) {
+      TaskManager.cancelWalkToTasks(player.getIndex());
+      queue.reset();
+    }
+    if (clicked || queue.points?.length === 0) queueCrossingPath(player, state.path);
     Scenes.later(player, 1, () => pollCrossingMove(player, token, ticks - 1));
   }
 
@@ -1380,7 +1393,11 @@ module.exports = function registerWaterfallQuest(api) {
 
   function useRopeOnRock(event) {
     if (!CROSSING_ROCK_IDS.has(event.objectId) || event.itemId !== ROPE_ITEM_ID) return false;
-    const { player } = event;
+    crossByRope(event);
+    return true;
+  }
+
+  function crossByRope({ player }) {
     const token = {};
     ropeThrows.set(player, token);
     removeCrossingRope(player);
@@ -1400,15 +1417,28 @@ module.exports = function registerWaterfallQuest(api) {
         walkCrossing(player, southward ? CROSSING_PATH_SOUTH : CROSSING_PATH_NORTH, CROSSING_STANCE);
       });
     });
-    return true;
   }
 
   /** The rope tied to the dead tree takes the player straight down to the ledge. */
   function useRopeOnTree(event) {
     if (event.objectId !== DEAD_TREE_ID || event.itemId !== ROPE_ITEM_ID) return false;
-    const { player } = event;
-    player.moveTo(WATERFALL_LEDGE);
-    showStatement(player, "You tie the rope to the tree and climb down to the ledge below.");
+    event.player.moveTo(WATERFALL_LEDGE);
+    showStatement(event.player, "You tie the rope to the tree and climb down to the ledge below.");
+    return true;
+  }
+
+  /** The cache offers Take once the medium Kandarin reward is claimed; the ropes need this quest finished too. */
+  function diaryRopesOpen(player) {
+    const request = { player, diary: "kandarin", tier: "medium", claimed: false };
+    api.emitCustomEvent("diary:is-reward-claimed", request);
+    return request.claimed === true && stageOf(player) >= STAGE_COMPLETE;
+  }
+
+  /** False, with nothing done, while the ropes are not the player's to take: no source has a refusal. */
+  function takeDiaryRope(event) {
+    if (!diaryRopesOpen(event.player)) return false;
+    if (event.objectId === DIARY_ROCK_ROPE_ID) crossByRope(event);
+    else event.player.moveTo(WATERFALL_LEDGE);
     return true;
   }
 
@@ -1504,12 +1534,18 @@ module.exports = function registerWaterfallQuest(api) {
 
   /** The rock/rope and swim point are used from the north bank, not their own tile. */
   function routeWaterfallCrossing(event) {
-    if (CROSSING_ROCK_IDS.has(event.objectId)) {
+    if (crossingMoves.has(event.player)) {
+      // A second click mid-crossing: walking to the rock again would work against the crossing.
+      const { x, y, z } = event.sourceLocation;
+      event.destination = { x, y, z };
+    } else if (CROSSING_ROCK_IDS.has(event.objectId)) {
       const tile = event.sourceLocation.y <= 3471 ? ISLAND_LANDING : ROCK_ROUTE_TILE;
       event.destination = { x: tile.getX(), y: tile.getY(), z: event.sourceLocation.z };
+    } else if (event.objectId === DIARY_ROCK_ROPE_ID) {
+      event.destination = { x: ROCK_ROUTE_TILE.getX(), y: ROCK_ROUTE_TILE.getY(), z: event.sourceLocation.z };
     } else if (event.objectId === WATERFALL_SWIM_POINT_ID) {
       event.destination = { x: SWIM_ROUTE_TILE.getX(), y: SWIM_ROUTE_TILE.getY(), z: event.sourceLocation.z };
-    } else if (event.objectId === DEAD_TREE_ID) {
+    } else if (event.objectId === DEAD_TREE_ID || event.objectId === DIARY_TREE_ROPE_ID) {
       event.destination = { x: DEAD_TREE_ROUTE_TILE.getX(), y: DEAD_TREE_ROUTE_TILE.getY(), z: event.sourceLocation.z };
     }
   }
@@ -1518,6 +1554,7 @@ module.exports = function registerWaterfallQuest(api) {
     LOG_RAFT_ID, BOOKCASE_ID, GOLRIE_CRATE_ID, GOLRIE_GATE_ID, GLARIALS_TOMBSTONE_ID, GLARIALS_TOMB_ID,
     GLARIALS_CHEST_ID, GLARIALS_CHEST_OPEN_ID, CROSSING_ROCK_ID, WATERFALL_SWIM_POINT_ID, BAXTORIAN_CRATE_ID,
     BAXTORIAN_DOOR_ID, WATERFALL_DOOR_ID, DEAD_TREE_ID, BARREL_ID, CHALICE_ID,
+    DIARY_ROCK_ROPE_ID, DIARY_TREE_ROPE_ID,
   ]);
 
   function handleObjectInteraction(event) {
@@ -1573,6 +1610,10 @@ module.exports = function registerWaterfallQuest(api) {
       case BARREL_ID:
         getInBarrel(event);
         break;
+      case DIARY_ROCK_ROPE_ID:
+      case DIARY_TREE_ROPE_ID:
+        event.handled = takeDiaryRope(event);
+        return;
       case CHALICE_ID:
         takeFromChalice(event);
         break;

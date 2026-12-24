@@ -15,7 +15,7 @@ before(async () => {
   api = { core,
     sendMultiChatboxPrompt(player, question, label, action) { yes = action; },
     onItemOnItem() {}, onItemOnNpc() {}, onNpcInteraction() {}, onItemAction() {},
-    persistAttribute() {}, onShouldKeepItemOnDeath() {}, onPlayerDeathItemDrop() {}, emitCustomEvent() {},
+    persistAttribute() {}, onShouldKeepItemOnDeath() {}, onPlayerDeathItemDrop() {}, onCustomEvent() {}, emitCustomEvent() {},
   };
   Revenants.init(api); Artefacts(api); Bracelet(api);
 });

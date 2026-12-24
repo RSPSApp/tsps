@@ -11,6 +11,7 @@ const { Location } = require("../../../src/main/typescript/elvarg/game/model/Loc
 const { Task } = require("../../../src/main/typescript/elvarg/game/task/Task");
 const { TaskManager } = require("../../../src/main/typescript/elvarg/game/task/TaskManager");
 const { ChatType } = require("../../../src/main/typescript/elvarg/net/protocol/ClientProtocol");
+const { World } = require("../../../src/main/typescript/elvarg/game/World");
 const StaticShips = require("./StaticShips.Sailing");
 
 const VARBIT = {
@@ -241,6 +242,19 @@ function playSound(player, soundId, delay = 0) {
   player.getPacketSender().sendSoundEffect(soundId, 1, delay, 10);
 }
 
+/** How far from its tile an area sound is sent, as Sounds.playAreaSound does. */
+const AREA_SOUND_HEARD = 15;
+
+/** An area sound on a sea tile: heard at sea, so from the tile under a player on a deck. */
+function playSoundAtSea(soundId, x, y, radius, size) {
+  for (const player of World.getPlayers()) {
+    if (!player) continue;
+    const from = BoatManager.rootLocation(player);
+    if (from.getZ() !== 0 || Math.max(Math.abs(from.getX() - x), Math.abs(from.getY() - y)) > AREA_SOUND_HEARD) continue;
+    player.getPacketSender().sendAreaSound(soundId, x, y, 0, 1, 0, radius, size);
+  }
+}
+
 /** A line on the spam chat channel (105), as live sends sailing's repeated lines. */
 function spam(player, text) {
   player.getPacketSender().sendTypedMessage(ChatType.SPAM, text);
@@ -406,6 +420,7 @@ module.exports = {
   setVarbit,
   getVarbit,
   playSound,
+  playSoundAtSea,
   spam,
   fade,
   animateDeckLocs,

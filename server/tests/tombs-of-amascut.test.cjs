@@ -1179,7 +1179,7 @@ test('challenge rewards (Wiki): the kit at 350, the ornament kit at 425, remnant
   const Rewards = require('../plugins/minigames/toa/Loot.TombsOfAmascut');
   const roll = (raidLevel, invocations, pathLevels = [0, 0, 0, 0], totalDeaths = 0) => {
     const player = playerStub();
-    Rewards.rollRaidLoot({ players: [player], raidLevel, totalDeaths, lootPoints: () => 0, pathLevels, settings: { isActive: (key) => invocations.includes(key) } });
+    Rewards.rollRaidLoot({ players: [player], raidLevel, totalDeaths, lootPoints: () => 1500, pathLevels, settings: { isActive: (key) => invocations.includes(key) } });
     return Rewards.lootOf(player).map((entry) => entry.id);
   };
   assert.ok(!roll(349, []).includes(I.MASORI_CRAFTING_KIT));
@@ -5526,6 +5526,27 @@ test('the Water option on the palm resolves a tick later than using the containe
   }
 });
 
+test('a container is taken with the reach for it by hand, and without it by Telekinetic Grab', () => {
+  const Raid = require('../plugins/minigames/toa/RaidState.TombsOfAmascut');
+  const { hooks, Room } = roomUnit('../plugins/minigames/toa/Crondis.TombsOfAmascut', 'CRONDIS_PUZZLE');
+  const original = Raid.roomOf;
+  Raid.roomOf = () => Object.assign(Object.create(Room.prototype), { destroyed: false, isCompleted: () => false });
+  try {
+    const animations = (source) => {
+      const player = roomPlayerSeen('c', 3940, 5300);
+      const taken = [], played = [];
+      player.getInventory = () => ({ contains: () => false, getFreeSlots: () => 28, adds: (id) => taken.push(id) });
+      player.performAnimation = () => played.push('reach');
+      hooks.onGroundItemPickup[0]({ player, source, groundItem: { getItem: () => ({ getId: () => 27295 }) }, handled: false });
+      assert.deepEqual(taken, [27295], source);
+      return played;
+    };
+    assert.deepEqual([animations('pickup'), animations('telegrab')], [['reach'], []]);
+  } finally {
+    Raid.roomOf = original;
+  }
+});
+
 test('a spill is a filtered spam line, as live sends it in ten of ten captures', () => {
   const { Room, core } = roomUnit('../plugins/minigames/toa/Crondis.TombsOfAmascut', 'CRONDIS_PUZZLE');
   const player = roomPlayerSeen('c', 3940, 5300);
@@ -7013,11 +7034,16 @@ test('the seal’s mining damage reaches both of the raid’s damage counters', 
 /** A tile with the Location semantics the room's helpers use (transform, distance, equals). */
 const wardensPoint = (x, y, z = 1) => new (require('../dist/game/model/Location').Location)(x, y, z);
 
+/** The raid's area, which every actor in it is in, as real ones are. */
+const wardensArea = { add() {}, detach() {} };
+const inWardensArea = { getArea: () => wardensArea, getPrivateArea: () => wardensArea };
+
 /** A stand-in NPC: the room tells it what to do and the test reads it back. */
 function wardensNpc({ id = 0, x = 3797, y = 5152, z = 1, hitpoints = 1000 } = {}) {
   const npc = {
     id, hitpoints, max: hitpoints, x, y, z, bar: null, barShown: 0, points: 1,
     graphics: [], animations: [], transforms: [], faced: [], steps: [], moves: [], took: [],
+    ...inWardensArea,
     getLocation: () => wardensPoint(npc.x, npc.y, npc.z),
     getId: () => id,
     getSize: () => 1,
@@ -7060,7 +7086,7 @@ function wardensRaid(players, invocations = []) {
   const raid = {
     players, original: new Set(players), pathLevels: [0, 0, 0, 0],
     settings: { isActive: (key) => invocations.includes(key), mode: 'Expert', raidLevel: 355 },
-    area: { add() {}, detach() {} },
+    area: wardensArea,
     member: () => ({ points: 0, roomPoints: 0, roomScores: [], tallies: {}, damageDone: 0, ghost: false }),
     addPoints() {}, tally() {}, failTask() {}, completeTask() {}, startChallengeState() {},
     scale() {}, hitpointFactor: () => 1, damageFactor: () => 1, refreshHudStates() {}, sendHud() {},
@@ -7076,6 +7102,7 @@ function wardensPlayer(name, x, y) {
   player.at = { x, y };
   player.damage = [];
   Object.assign(player, {
+    ...inWardensArea,
     getHitpoints: () => 99,
     getLocation: () => wardensPoint(player.at.x, player.at.y),
     getSize: () => 1,

@@ -1,12 +1,14 @@
 // Run after `yarn build`: node --test tests/lumbridge-kitchen-ross-doors.test.cjs
 //
-// Two single doors the catalog never paired, so Open did nothing:
+// Single doors the catalog never paired, so Open did nothing:
 // - Lumbridge Castle's kitchen door (hundred_lumbridge_door 12348 at 3207,3217, face 1). Its id+1 is a
 //   Large door (12349), so the id+1 scan skips it. 1544, the castle door's open leaf, is the same model
 //   with Close; the castle door 1543 must keep 1544 as its own open leaf.
 // - Ross's house in East Ardougne (40178 at 2610,3316, face 2), one of the twelve Mahogany Homes clients'
 //   houses and its only way in. Open/Pick-lock with the models of Ardougne's picklock doors 11719/11720,
 //   which open under their own ids; 40177 is a hotspot and 40179 a mirror.
+// - Herman's house in the Piscatoris Fishing Colony (swan_building_door 12657 at 2351,3679, face 2), its only
+//   way in: the open leaf 12658 has no Close. Swan Song could not go past Herman.
 //
 // Real engine, as farming-guild-door.test.cjs: every plugin loaded, real Players, every click through
 // ObjectActionPacketListener.executeAction, and the movement queue and tick tasks running.
@@ -20,7 +22,7 @@ const { Player } = require("../dist/game/entity/impl/player/Player");
 const { PlayerSession } = require("../dist/net/PlayerSession");
 const { ObjectActionPacketListener } = require("../dist/net/packet/impl/ObjectActionPacketListener");
 
-const KITCHEN_DOOR = 12348, CASTLE_DOOR = 1543, CASTLE_DOOR_OPEN = 1544, ROSS_DOOR = 40178;
+const KITCHEN_DOOR = 12348, CASTLE_DOOR = 1543, CASTLE_DOOR_OPEN = 1544, ROSS_DOOR = 40178, HERMAN_DOOR = 12657;
 
 let core;
 let next = 5650;
@@ -34,6 +36,7 @@ before(async () => {
   core.RegionManager.init();
   core.RegionManager.loadMapFiles(3207, 3217);
   core.RegionManager.loadMapFiles(2610, 3316);
+  core.RegionManager.loadMapFiles(2351, 3679);
   PluginManager.emitServerStartup({});
 });
 // Stop the services this fixture starts so its native test process can finish normally.
@@ -118,4 +121,14 @@ test("Ross's door opens under its own id, lets the player in, and shuts again", 
   click(player, ROSS_DOOR, open.getLocation().getX(), open.getLocation().getY());
   assert.ok(until(() => locAt(ROSS_DOOR, 2610, 3316) != null), "closing puts the door back on its wall");
   assert.equal(locAt(ROSS_DOOR, 2610, 3316).getFace(), 2);
+});
+
+test("Herman's door opens inward as its own leaf and lets the player reach him (rsprox 235/03414 tick 231)", () => {
+  settle();
+  const player = actor(2350, 3679);
+  click(player, HERMAN_DOOR, 2351, 3679);
+  assert.ok(until(() => locAt(HERMAN_DOOR, 2351, 3679) == null), "the closed door leaves its wall");
+  assert.equal(locAt(HERMAN_DOOR + 1, 2352, 3679)?.getFace(), 3, "the open leaf stands on the tile inside");
+  walk(player, 2354, 3681);
+  assert.ok(until(() => at(player).join() === "2354,3681"), `the player walks up to Herman: ${at(player)}`);
 });

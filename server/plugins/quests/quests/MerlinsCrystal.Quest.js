@@ -382,10 +382,12 @@ module.exports = function registerMerlinsCrystalQuest(api) {
   }
 
   /** After the quest the knights' own pages: after King's Ransom that quest's lines where they have them. */
+  const KINGS_RANSOM_ARTHUR_FREED = 80;
   function knightAfterQuest(slug, player) {
     const page = KNIGHT_PAGES[slug];
     const kingsRansom = getRegisteredQuests().findLast((entry) => entry.key === "kings_ransom");
-    if (kingsRansom?.isComplete(player)) {
+    // Home again once King Arthur is free, before the player has reported to him (local 1003265).
+    if ((kingsRansom?.getStage(player) ?? 0) >= KINGS_RANSOM_ARTHUR_FREED) {
       for (const variant of ["standard-dialogue-after-completing-king-s-ransom", "after-king-s-ransom"]) {
         if (variantExists(page, variant)) return { page, variant };
       }
@@ -928,8 +930,8 @@ module.exports = function registerMerlinsCrystalQuest(api) {
 
   /**
    * Opening the jeweller's door during the test: the first time the beggar steps up and pleads (the
-   * door stays shut, tick 1600) and is gone when the talk ends (1603); after that the door opens and
-   * he waits there to be talked to (1617).
+   * door stays shut, tick 1600) and is gone when the talk ends (1603); after that he waits on
+   * the street to be talked to, and the door lets a player inside the shop out to him (1617).
    */
   function jewellersDoor(request) {
     if (request.handled) return;
@@ -941,9 +943,14 @@ module.exports = function registerMerlinsCrystalQuest(api) {
     if (!player || !beggarTestPending(player)) return;
     request.handled = true;
     if (player.getAttribute(BEGGAR_ASKED_ATTRIBUTE) === true) {
-      // Live opens the door and the player stays on its tile with the beggar beside them (tick 1617);
-      // Ours: the door stays shut, so he can't end up on the other side of it from the player.
+      // He waits on the street. From inside the shop the door opens and the player walks out beside him
+      // (as recorded). Ours: from the street it stays shut, so the player isn't
+      // carried in and away from him.
       const waiting = spawnBeggar(player);
+      if (player.getLocation().getX() < JEWELLERS_DOOR_TILE.x) {
+        request.handled = false;
+        return;
+      }
       if (waiting) player.setPositionToFace(waiting.getLocation());
       return;
     }

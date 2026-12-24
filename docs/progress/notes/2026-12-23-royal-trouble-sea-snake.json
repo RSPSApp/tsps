@@ -1,7 +1,0 @@
-{
-  "item": "Quests/Royal Trouble",
-  "note": "2026-12-23, branch fix/royal-trouble-sea-snake-reach: the Giant Sea Snake can be reached with a melee weapon from the fight ledge; it spawned wholly in the water. Verified by server/tests/royal-trouble-sea-snake.test.cjs. Task statuses unchanged.",
-  "implementedIn": [
-    "server/tests/royal-trouble-sea-snake.test.cjs"
-  ]
-}

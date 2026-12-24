@@ -1,5 +1,0 @@
-{
-  "item": "Quests/Ghosts Ahoy",
-  "note": "2026-12-23, branch fix/ghosts-ahoy-boat-logout: a logout on the Ghost captain's boat lands the player where the boat was going, as it was meant to; they stayed where they had set off, with the fare paid. A player who died or teleported away stays where they are. The Corsair Curse and Misthalin Mystery no longer stop all of a player's tasks in their logout hook; the logout itself does that after the last hook. A server stop lands the passengers too, on this boat, in transport balloons, on the Dorgesh-Kaan train, on the first boat to Meiyerditch, off the tar swamp's mushroom and on the Scar's stepping stone. Ours (no recording shows a logout on the boat). Verified by server/tests/ghosts-ahoy-capture.test.cjs and the tests of those trips. Task statuses unchanged.",
-  "implementedIn": ["server/plugins/quests/ghostsahoy/Voyage.GhostsAhoy.js", "server/plugins/quests/quests/CorsairCurse.Quest.js", "server/plugins/quests/quests/MisthalinMystery.Quest.js", "server/tests/ghosts-ahoy-capture.test.cjs"]
-}

@@ -1,6 +1,7 @@
 /** Dragon Slayer II: the transcript supplies the conversations; this plugin owns the quest state and world actions. */
 const { QUEST_KEY, S, ATTR_LITHKREN_ARRIVED, ATTR_VAULT_SCENE_COMPLETE } = require("../Progress.DragonSlayerII");
 const Saws = require("../../items/Saws");
+const ClimbLinks = require("../../objects/ClimbLinks");
 const ONEIROMANCER_IDS = new Set([3835, 8049]);
 // Static NPC spawns in the Ancient Cavern orb room; their cache variants use varbits 6109–6111.
 const FORGE_HEADS = new Map([[7506, { bit: 1, varbit: 6109 }], [7507, { bit: 2, varbit: 6110 }], [7508, { bit: 4, varbit: 6111 }]]);
@@ -54,6 +55,9 @@ module.exports = function registerDragonSlayerII(api) {
   const UNGAEL_NOTES = [I.OLD_NOTES, I.OLD_NOTES_2, I.OLD_NOTES_3, I.OLD_NOTES_4, I.OLD_NOTES_5, I.OLD_NOTES_6];
   const UNGAEL_LAB_SOURCE_X = 2248;
   const UNGAEL_LAB_SOURCE_Y = 10448;
+  // Both landings are the agent's transports.json (Shortest Path): no click on either cave (31999, 32047) on rsprox.net or rsprox.com.
+  const UNGAEL_LAB_LANDING = { x: 2259, y: 10482 };
+  const UNGAEL_CAVE_MOUTH = { x: 2247, y: 4078 };
   const UNGAEL_NOTE_OBJECTS = new Map([
     [O.ANCIENT_MACHINERY_2, { x: 2254, y: 10465, item: UNGAEL_NOTES[0] }],
     [O.ANCIENT_MACHINERY_3, { x: 2288, y: 10456, item: UNGAEL_NOTES[1] }],
@@ -455,10 +459,10 @@ module.exports = function registerDragonSlayerII(api) {
     };
     UngaelLabArea = class DragonSlayerIIUngaelLabArea extends TemplatedInstanceArea {
       constructor(owner) {
-        super(6, 4);
+        super(6, 5); // the fifth row holds the way out (32047 at 2257,10481)
         this.owner = owner;
         for (let chunkX = 0; chunkX < 6; chunkX++) {
-          for (let chunkY = 0; chunkY < 4; chunkY++) {
+          for (let chunkY = 0; chunkY < 5; chunkY++) {
             for (let plane = 0; plane < 4; plane++) {
               this.setChunk(plane, chunkX, chunkY, {
                 sourceChunkX: 281 + chunkX,
@@ -2023,15 +2027,18 @@ module.exports = function registerDragonSlayerII(api) {
   ];
   const CRYPT_PUZZLE_PLANE = 1;
   const CRYPT_ENTRANCE = { x: 1483, y: 3548, z: 0 };
+  // The ladder out, in the quest's copy; on the real map it is a row of loc-teleports.json with the same landing.
+  const CRYPT_EXIT = { id: O.LADDER_376, x: 1483, y: 9950, z: 3, to: [1483, 3549, 0] };
+  // The ladders and staircases between the floors, in the quest's copy; each lands where the real crypt's does (climbInCopy).
   const CRYPT_STAIRS = new Map([
-    [O.LADDER_370, [{ x: 1479, y: 9950, z: 2, to: [1479, 9950, 1] }, { x: 1528, y: 9950, z: 2, to: [1528, 9950, 1] }]],
-    [O.LADDER_371, [{ x: 1479, y: 9950, z: 1, to: [1479, 9950, 2] }, { x: 1528, y: 9950, z: 1, to: [1528, 9950, 2] }]],
-    [O.LADDER_372, [{ x: 1524, y: 9967, z: 3, to: [1524, 9967, 2] }]],
-    [O.LADDER_373, [{ x: 1524, y: 9967, z: 2, to: [1524, 9967, 3] }]],
-    [O.LADDER_374, [{ x: 1483, y: 9933, z: 3, to: [1483, 9933, 2] }]],
-    [O.LADDER_375, [{ x: 1483, y: 9933, z: 2, to: [1483, 9933, 3] }]],
-    [O.STAIRCASE_171, [{ x: 1503, y: 9927, z: 3, to: [1503, 9925, 2] }, { x: 1496, y: 9978, z: 2, to: [1494, 9978, 1] }, { x: 1510, y: 9978, z: 2, to: [1510, 9978, 1] }]],
-    [O.STAIRCASE_170, [{ x: 1503, y: 9925, z: 2, to: [1503, 9927, 3] }, { x: 1494, y: 9978, z: 1, to: [1496, 9978, 2] }, { x: 1510, y: 9978, z: 1, to: [1510, 9978, 2] }]],
+    [O.LADDER_370, [{ x: 1479, y: 9950, z: 2 }, { x: 1528, y: 9950, z: 2 }]],
+    [O.LADDER_371, [{ x: 1479, y: 9950, z: 1 }, { x: 1528, y: 9950, z: 1 }]],
+    [O.LADDER_372, [{ x: 1524, y: 9967, z: 3 }]],
+    [O.LADDER_373, [{ x: 1524, y: 9967, z: 2 }]],
+    [O.LADDER_374, [{ x: 1483, y: 9933, z: 3 }]],
+    [O.LADDER_375, [{ x: 1483, y: 9933, z: 2 }]],
+    [O.STAIRCASE_171, [{ x: 1503, y: 9927, z: 3 }, { x: 1496, y: 9978, z: 2 }, { x: 1510, y: 9978, z: 2 }]],
+    [O.STAIRCASE_170, [{ x: 1503, y: 9925, z: 2 }, { x: 1494, y: 9978, z: 1 }, { x: 1510, y: 9978, z: 1 }]],
   ]);
   function cryptObjects(area) {
     area.puzzleObjects ??= [];
@@ -2097,10 +2104,9 @@ module.exports = function registerDragonSlayerII(api) {
   }
   function enterKourendCrypt({ player: p, objectId, location }) {
     if (objectId !== O.CRYPT_ENTRANCE || location.x !== CRYPT_ENTRANCE.x || location.y !== CRYPT_ENTRANCE.y) return false;
-    if (stage(p) < S.KEYS || stage(p) > S.FORGE || !p.getAttribute(ATTR_CRYPT_READY)) {
-      p.sendMessage("You should find out what Camorra's clues say before entering the crypt.");
-      return true;
-    }
+    // Outside Camorra's step the click is LocTeleports': the real crypt is open to everyone (Wiki, Shayzien Crypts).
+    // The step ends with his key piece in hand; a lost one is taken from the copy's tomb again.
+    if (stage(p) < S.KEYS || stage(p) > S.FORGE || !p.getAttribute(ATTR_CRYPT_READY) || has(p, KEY_PARTS[3])) return false;
     leaveArea(p);
     const area = new KourendCryptArea(p.getUsername?.());
     area.enter(p);
@@ -2135,6 +2141,20 @@ module.exports = function registerDragonSlayerII(api) {
     return Object.values(CRYPT_PLINTHS).some((plinth) => plinth.id === id)
       || [O.PLINTH_10, O.PLINTH_11, O.PLINTH_12, O.PLINTH_13, O.PLINTH_14, O.PLINTH_15].includes(id);
   }
+  /** Climbs as in the real crypts: the other end is looked up on the map there (Ladders does not look in copies). */
+  function climbInCopy(p, area, objectId, { x, y, z }) {
+    const up = ClimbLinks.climbs(objectId, ClimbLinks.UP);
+    const at = p.getLocation();
+    const from = new Location(CRYPT_SOURCE.x + at.getX() - area.getBaseX(), CRYPT_SOURCE.y + at.getY() - area.getBaseY(), z);
+    api.core.RegionManager.loadMapFiles(x, y);
+    const object = api.core.MapObjects.get(objectId, new Location(x, y, z), null);
+    const landing = ClimbLinks.destination(object, up ? ClimbLinks.UP : ClimbLinks.DOWN, from);
+    if (!landing) return;
+    api.emitCustomEvent(up ? "ladders:climbUp" : "ladders:climbDown", {
+      player: p, object, objectId,
+      destination: area.tile(landing.getX() - CRYPT_SOURCE.x, landing.getY() - CRYPT_SOURCE.y, landing.getZ()),
+    });
+  }
   function handleCryptObject(event) {
     const { player: p, objectId, location } = event;
     const area = p.getAttribute(ATTR_AREA);
@@ -2142,11 +2162,15 @@ module.exports = function registerDragonSlayerII(api) {
     const visibleObjectId = event.definition?.id ?? objectId;
     const sourceX = CRYPT_SOURCE.x + location.x - area.getBaseX();
     const sourceY = CRYPT_SOURCE.y + location.y - area.getBaseY();
+    if (objectId === CRYPT_EXIT.id && sourceX === CRYPT_EXIT.x && sourceY === CRYPT_EXIT.y && location.z === CRYPT_EXIT.z) {
+      leaveArea(p);
+      p.moveTo(new Location(...CRYPT_EXIT.to));
+      return true;
+    }
     const stair = CRYPT_STAIRS.get(visibleObjectId)?.find(({ x, y, z }) => x === sourceX && y === sourceY && z === location.z)
       ?? CRYPT_STAIRS.get(objectId)?.find(({ x, y, z }) => x === sourceX && y === sourceY && z === location.z);
     if (stair) {
-      p.moveTo(area.tile(stair.to[0] - CRYPT_SOURCE.x, stair.to[1] - CRYPT_SOURCE.y, stair.to[2]));
-      p.sendMessage(stair.to[2] < location.z ? "You climb down." : "You climb up.");
+      climbInCopy(p, area, objectId, stair);
       return true;
     }
     if (isCryptTombObject(visibleObjectId) && inCryptFootprint(sourceX, sourceY, CRYPT_TOMB) && location.z === CRYPT_PUZZLE_PLANE) {
@@ -2219,16 +2243,6 @@ module.exports = function registerDragonSlayerII(api) {
     return true;
   }
   function enterUngaelLaboratory({ player: p, objectId, location }) {
-    const current = p.getAttribute(ATTR_AREA);
-    if (current instanceof UngaelLabArea) {
-      const sourceX = 2256 + location.x - current.getBaseX();
-      const sourceY = 10456 + location.y - current.getBaseY();
-      if (objectId !== O.CAVE_62 || sourceX !== 2248 || sourceY !== 4077) return false;
-      current.leave(p, false); current.postLeave(p, false); current.destroy();
-      p.setAttribute(ATTR_UNGAEL_LAB_ACTIVE, false);
-      p.moveTo(new Location(2248, 4077, 0));
-      return true;
-    }
     if (objectId !== O.CAVE_62 || location.x !== 2248 || location.y !== 4077) return false;
     if (stage(p) < S.KEYS || !p.getAttribute(ATTR_VORKATH_DEFEATED)) {
       p.sendMessage("Vorkath blocks the way into the Dragonkin laboratory.");
@@ -2239,8 +2253,15 @@ module.exports = function registerDragonSlayerII(api) {
     area.enter(p);
     p.setAttribute(ATTR_AREA, area);
     p.setAttribute(ATTR_UNGAEL_LAB_ACTIVE, true);
-    p.moveTo(area.tile(12, 16, 0));
+    p.moveTo(area.tile(UNGAEL_LAB_LANDING.x - UNGAEL_LAB_SOURCE_X, UNGAEL_LAB_LANDING.y - UNGAEL_LAB_SOURCE_Y, 0));
     p.sendMessage("You enter the Ungael laboratory. Search the machinery, then find a way to the locked eastern room.");
+    return true;
+  }
+  /** The laboratory's only way out, back to the cave mouth it was entered by (Wiki: Cave Entrance (Ungael laboratory)). */
+  function leaveUngaelLaboratory({ player: p, objectId }) {
+    if (objectId !== O.CAVE_ENTRANCE_61 || !(p.getAttribute(ATTR_AREA) instanceof UngaelLabArea)) return false;
+    leaveArea(p);
+    p.moveTo(new Location(UNGAEL_CAVE_MOUTH.x, UNGAEL_CAVE_MOUTH.y, 0));
     return true;
   }
   function handleUngaelLab({ player: p, objectId, location }) {
@@ -2704,7 +2725,7 @@ module.exports = function registerDragonSlayerII(api) {
     }
     if (p.getAttribute(ATTR_UNGAEL_LAB_ACTIVE)) {
       p.setAttribute(ATTR_UNGAEL_LAB_ACTIVE, false);
-      p.moveTo(new Location(2248, 4077, 0));
+      p.moveTo(new Location(UNGAEL_CAVE_MOUTH.x, UNGAEL_CAVE_MOUTH.y, 0));
     }
     if (p.getAttribute(ATTR_CRYPT_ACTIVE)) {
       p.setAttribute(ATTR_CRYPT_ACTIVE, false);
@@ -3026,10 +3047,12 @@ module.exports = function registerDragonSlayerII(api) {
       return enterUngaelLaboratory({ ...event, objectId: visibleObjectId });
     },
   });
+  api.onObjectFirstClick(O.CAVE_ENTRANCE_61, leaveUngaelLaboratory);
   api.onObjectFirstClick(O.CRYPT_ENTRANCE, enterKourendCrypt);
   api.onObjectFirstClick([
     CRYPT_TOMB.id, O.TOMB_6, O.TOMB_7,
     ...CRYPT_BUSTS.flatMap((bust) => [bust.templateObject, bust.object]),
+    CRYPT_EXIT.id,
     ...CRYPT_STAIRS.keys(),
   ], handleCryptObject);
   api.onObjectFirstClick([O.PLINTH_16, O.PLINTH_17, O.PLINTH_18], handleKaramjaPlinth);

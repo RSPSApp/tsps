@@ -78,7 +78,10 @@ Firemaking cape's light, the Slayer cape's repeat chance).
   "You will lose your Infernal cape if you proceed!", locked items "Combine your Infernal cape (l)
   with your max cape?") and knife disassembly - all as captured. Ancient fabric on an imbued god max
   cape, with its hood, makes the imbued ancient pair for good (Wiki;
-  [Pete Kayer's Challenges](pete-kayers-challenges.md)).
+  [Pete Kayer's Challenges](pete-kayers-challenges.md)). The Masori crafting kit on an Assembler max cape,
+  with a needle or costume needle and its hood, makes the Masori pair, by the box of the Wiki's transcript
+  ([Masori assembler max cape, revision 15260307](https://oldschool.runescape.wiki/w/Masori_assembler_max_cape?oldid=15260307);
+  `OrnamentKits.plugin.js`). It has no Dismantle; a knife gives the max cape and the Masori assembler back.
 - **MacIsland**: the way to Mac (evergreen, stump, rockslide, boulder, log raft, row boat back),
   each needing its 99, as captured in recordings 3143-3146. The row boat lands beside the
   Sinclair Mansion (2726,3589), as live OSRS does.

@@ -1,0 +1,8 @@
+{
+  "item": "Quests/Twilight's Promise",
+  "note": "2026-12-24, branch fix/quest-progress-as-live: while Azali follows the player the client is told so (follower_npc, varp 447), and told when she stops. Verified by server/tests/p2p-varlamore-group-2-parity.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/TwilightPromise.Quest.js",
+    "server/tests/p2p-varlamore-group-2-parity.test.cjs"
+  ]
+}

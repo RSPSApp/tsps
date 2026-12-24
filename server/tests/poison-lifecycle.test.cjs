@@ -132,13 +132,14 @@ test('native item-on-item applies poison and whip mixes without losing item prov
  await t.test('every authored poison family matches native usable items and existing combat tiers',async()=>{
   const rows=require('../plugins/items/data/weapon-poison.json').families;
   const {CacheDefinitions}=require('../dist/game/cache/CacheDefinitions');
-  assert.equal(rows.length,67);
+  assert.equal(rows.length,69);
   for(const row of rows){
    const names=row.items.map(id=>{
     const d=CacheDefinitions.getItem(id);assert.equal(d.noteTemplate,-1);assert.equal(d.placeholderTemplate,-1);assert.ok([3,13].includes(d.wearPos));
     return d.name.replace(/\s+\(/g,'(');
    });
-   assert.deepEqual(names,[row.name,...['(p)','(p+)','(p++)'].map(s=>row.name+s)]);
+   const [,plain,suffix]=/^(.*?)(?: (\(cr\)))?$/.exec(row.name);
+   assert.deepEqual(names,['','(p)','(p+)','(p++)'].map(s=>plain+s+(suffix??'')));
    for(let tier=1;tier<4;tier++){
     const f=fixture();f.inv.setItem(0,new Item(row.items[0]));f.inv.setItem(1,new Item([187,5937,5940][tier-1]));await f.use(0,1);
     assert.equal(f.inv.getItems()[0].getId(),row.items[tier],row.name);assert.notEqual(CombatPoisonData.getPoisonType(f.inv.getItems()[0]),undefined,row.name);

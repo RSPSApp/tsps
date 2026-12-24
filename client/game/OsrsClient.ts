@@ -349,6 +349,7 @@ import { isInTouchScrollLayer } from "./widgets/input/widgetTouchScrollInput";
 import { MobileChatKeyboard } from "./chat/MobileChatKeyboard";
 import { KeyboardButtonProbe } from "./chat/keyboardButtonProbe";
 import { keyboardMenuEntryAt } from "./chat/keyboardMenuTarget";
+import { closeMenuForLongPress, isOffOpenMenu } from "../widgets/gl/choose-option";
 import { keyboardTapKindAt, pendingKeyboardTapFor, type KeyboardTapKind } from "./chat/keyboardTap";
 import { collectInputWidgetsAtPoint } from "./widgets/interaction/widgetClickProbe";
 import { isChatboxClickThroughActive } from "./widgets/interaction/chatboxClickThrough";
@@ -1471,6 +1472,7 @@ export class OsrsClient {
         });
         this.clientScripts = new ClientScriptLoader({
             getCacheSystem: () => this.cacheSystem,
+            getArchivedScript: (id) => this.loaderFactory?.getArchivedFile?.("script", id),
         });
         this.chatTextMetrics = new ChatTextMetrics({
             getCacheSystem: () => this.cacheSystem,
@@ -2077,7 +2079,7 @@ export class OsrsClient {
             npcTypeLoader: this.npcTypeLoader,
             locTypeLoader: this.locTypeLoader,
             mapElementTypeLoader: this.mapElementTypeLoader,
-            dbRepository: new DbRepository(this.cacheSystem),
+            dbRepository: new DbRepository(this.cacheSystem, () => this.loaderFactory.getArchivedDbRows?.()),
             // Stat functions - read from skillsMap populated by server
             getStatLevel: (skillId: number) => {
                 const skill = self.skillsMap.get(skillId);
@@ -2765,7 +2767,14 @@ export class OsrsClient {
         }
         this.inputManager.keepsTouchHover = () =>
             this.menuOpen || !!(this.renderer?.canvas as any)?.__ui?.menu?.open;
+        // The menu is laid out on the canvas the widgets are drawn to, which holds the input scale.
+        const menuCanvas = (): HTMLCanvasElement | undefined =>
+            (this.renderer as any)?.getWidgetsGLCanvas?.() ?? this.renderer.canvas;
+        this.inputManager.onCanvasTouchLongPress = (x, y) =>
+            closeMenuForLongPress(menuCanvas(), x, y, this.closeMenu);
         this.inputManager.onCanvasTouchTap = (x, y) => {
+            // This tap only closes the menu.
+            if (isOffOpenMenu(menuCanvas(), x, y)) return;
             switch (keyboardTapAt(x, y)) {
                 case "button":
                     this.mobileChatKeyboard.show();
@@ -5617,7 +5626,8 @@ export class OsrsClient {
             this.playerEcs.setHeadIconPk(ecsIndex, pa.headIcons.skull ?? -1);
             let team = 0;
             try {
-                const equip = Array.isArray(pa?.equip) ? pa.equip : [];
+                // The composition's last slot is the beard's, where a Clan wars cape is worn.
+                const equip = [...(Array.isArray(pa?.equip) ? pa.equip : []), ...pa.compositionItems.values()];
                 for (let i = 0; i < equip.length; i++) {
                     const itemId = Number(equip[i]) | 0;
                     if (itemId < 0) continue;
@@ -5727,6 +5737,7 @@ export class OsrsClient {
         }
         const appearance = new PlayerAppearance(gender, colors, kits, equip, headIcons, payload?.npcTransformationId);
         appearance.pronouns = Number.isInteger(payload?.pronouns) ? payload.pronouns : gender;
+        if (Number(payload?.jawItem) >= 0) appearance.compositionItems.set(11, payload.jawItem | 0);
         return appearance;
     }
 
@@ -6328,8 +6339,12 @@ export class OsrsClient {
      * replaces (and revokes) whatever this browser remembered before. A reconnect only renews its
      * own entry: another tab may have remembered a different account since. `loginFlags` are the
      * login's LOGIN_FLAG_*; a LOGIN_FLAG_SESSION token is never kept here.
+     *
+     * The varps go first, for a reconnect too: the server only sends the ones that aren't 0, and it
+     * sends them after the handshake that follows this. onLoginSuccess would be too late.
      */
     onLoginAccepted(loginToken: string | undefined, displayName: string | undefined, loginFlags: number): void {
+        this.varManager.resetVarps();
         const state = this.loginState;
         state.password = "";
         const previous = state.getRememberedLogin();

@@ -61,7 +61,7 @@ function die(t, tile, killer, cape, { carried = [], skulled = false, protectItem
   const mock = t.mock.method(core.ItemOnGroundManager, "registerLocation", (_owner, item) => { floor.push([item.getId(), item.getAmount()]); });
   if (killer) victim.getCombat().addDamage(killer, 99);
   victim.setHitpoints(0);
-  for (let tick = 0; tick < 6; tick++) core.TaskManager.process();
+  for (let tick = 0; tick < 20 && victim.isDyingReturn(); tick++) core.TaskManager.process(); // until the respawn
   mock.mock.restore();
   // A finished death takes everything off, what it kept is in the inventory; only a locked cape stays worn, in a death to
   // no player (Wiki, (l)). A death that stopped halfway leaves any cape worn.

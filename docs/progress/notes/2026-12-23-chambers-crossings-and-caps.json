@@ -1,7 +1,0 @@
-{
-  "item": "Raids/Chambers of Xeric",
-  "note": "2026-12-23, branch fix/chambers-crossings-and-caps: a crossing in the raid (the tightrope, tendrils, rubble, fires, the Olm's barrier) ends once the raider dies or is out of the raid. The Vanguards' room has the same cap on points as the other combat rooms, and the Guardians' knock-back a cap of its own (Wiki, Gaining points: every way to gain points has one that grows with the party; the knock-back's size, 760 points a raider, is ours). The party page's settings are the party leader's. Verified by server/tests/cox-rooms-and-party-page.test.cjs (real clicks and World ticks). Task statuses unchanged.",
-  "implementedIn": [
-    "server/tests/cox-rooms-and-party-page.test.cjs"
-  ]
-}

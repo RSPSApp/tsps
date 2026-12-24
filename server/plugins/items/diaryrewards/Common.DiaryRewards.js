@@ -44,7 +44,7 @@ function init(pluginApi) {
   core = pluginApi.core;
   TIER_BY_ITEM.clear();
   for (const family of DATA.families) {
-    family.objs.forEach((name, tier) => TIER_BY_ITEM.set(objId(name), { family, tier }));
+    for (const [name, tier] of tieredObjs(family)) TIER_BY_ITEM.set(objId(name), { family, tier });
   }
   CASTS.clear();
   for (const [key, cast] of Object.entries(DATA.casts)) CASTS.set(key, teleportType(cast));
@@ -64,9 +64,14 @@ function teleportType(cast) {
     { busy: true, repeatEndAnimation: true });
 }
 
-/** Every tier's item name, for name-based hooks: `[{ name, tier }]`. */
-function tierNames(objs) {
-  return objs.map((obj, tier) => ({ name: core.CacheDefinitions.getItem(objId(obj))?.name, tier }))
+/** A family's items as `[obj name, tier]`: one a tier, then its variants (a max cape made with one of them). */
+function tieredObjs({ objs, variants = {} }) {
+  return [...objs.map((name, tier) => [name, tier]), ...Object.entries(variants)];
+}
+
+/** Every item's name with its tier, for name-based hooks: `[{ name, tier }]`. */
+function tierNames(family) {
+  return tieredObjs(family).map(([obj, tier]) => ({ name: core.CacheDefinitions.getItem(objId(obj))?.name, tier }))
     .filter(({ name }) => typeof name === "string");
 }
 
@@ -98,18 +103,20 @@ function sendCount(player, varbitId, count) {
   player.getPacketSender().sendVarbit(varbitId, Math.min(count, max));
 }
 
-/** A free tile within `radius` of the destination, as OSRS scatters these teleports. */
+/**
+ * A free tile of the destination's landing area, as OSRS scatters these teleports: within `radius` of
+ * `tile`, or in the box `area` ([west, south, east, north]) where it isn't a square around it.
+ */
 function landingTile(destination) {
   const [x, y, z] = destination.tile;
   const radius = destination.radius ?? 0;
-  const centre = new core.Location(x, y, z);
-  for (let attempt = 0; attempt < 16 && radius > 0; attempt++) {
-    const dx = Math.floor(Math.random() * (radius * 2 + 1)) - radius;
-    const dy = Math.floor(Math.random() * (radius * 2 + 1)) - radius;
-    const tile = new core.Location(x + dx, y + dy, z);
+  const [west, south, east, north] = destination.area ?? [x - radius, y - radius, x + radius, y + radius];
+  for (let attempt = 0; attempt < 16; attempt++) {
+    const tile = new core.Location(west + Math.floor(Math.random() * (east - west + 1)),
+      south + Math.floor(Math.random() * (north - south + 1)), z);
     if (!core.RegionManager.blocked(tile, null)) return tile;
   }
-  return centre;
+  return new core.Location(x, y, z);
 }
 
 /** The cast to a destination key; false when the usual teleport checks refuse it. */

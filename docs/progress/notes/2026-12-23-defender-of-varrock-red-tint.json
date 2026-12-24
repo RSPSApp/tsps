@@ -1,4 +1,0 @@
-{
-  "item": "Quests/Defender of Varrock",
-  "note": "2026-12-23, branch fix/invasion-red-tint: A teleport out of the invaded Varrock takes its red tint away; before, the tint stayed on the screen wherever the player went. Walking back in brings it back, and the walk out and the scenes keep their own fades. The recorded walk out (rev 226 recording 1636 t3724-t3730, a normal world) fades the tint; no recording found leaves by teleport, so closing it at once is ours. Verified by server/tests/defender-of-varrock-cutscene-step.test.cjs. All task statuses unchanged."
-}

@@ -1,7 +1,0 @@
-{
-  "item": "Quests/Darkness of Hallowvale",
-  "note": "2026-12-23, branch fix/quest-trip-talks-2: Vertida's way through the ghetto follows the rules of the click that opened the talk; one that doesn't go leaves the player where they are. Verified by server/tests/transport-last-clicks.test.cjs. Task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/quests/hallowvale/Sketches.DarknessOfHallowvale.js"
-  ]
-}

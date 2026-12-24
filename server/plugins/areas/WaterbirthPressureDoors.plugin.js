@@ -143,9 +143,11 @@ function returnRocks({ player }) {
     if (rock.owner !== player) continue;
     removeRock(tileKey, rock);
     const rockItem = new core.Item(PET_ROCK_ITEM, 1);
-    // A full inventory would drop the add; the bank keeps the rock instead (Ours).
+    // Ours: with a full inventory the bank keeps the rock, or it lies at their feet (an Ultimate Ironman has no bank).
+    const bank = player.getBank(core.Bank.getTabForItem(player, PET_ROCK_ITEM));
     if (player.getInventory().getFreeSlots() > 0) player.getInventory().add(rockItem, true);
-    else player.getBank(core.Bank.getTabForItem(player, PET_ROCK_ITEM)).add(rockItem, false);
+    else if (bank.getAddableAmount(rockItem) > 0 && core.Bank.takesDeliveries(player)) bank.add(rockItem, false);
+    else player.getInventory().forceAdd(player, rockItem);
   }
 }
 

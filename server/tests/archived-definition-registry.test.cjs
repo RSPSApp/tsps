@@ -35,8 +35,9 @@ before(async () => {
     currentDefinition: (kind, id) => ({ name: natives[kind].load(id).name, data: archives[kind].getFile(id)?.data }),
   };
 });
-function bundle() {
-  const next = { ...context.counts };
+/** `counts`: where appended rows start; a scene takes them from CacheDefinitions, past the additions every world has. */
+function bundle(counts = context.counts) {
+  const next = { ...counts };
   return {
     id: 'christmas-2025',
     targetCache: { name: info.name, game: info.game, revision: info.revision },
@@ -171,7 +172,8 @@ test('installed content uses real CacheDefinitions and invalidates only affected
   const originalItem = ItemDefinition.forId(32926);
   assert.equal(originalItem.getName(), 'Null');
   t.after(() => PM.emitCustomEvent('definition-archives:install', { bundles: [] }));
-  const request = { bundles: [bundle()] };
+  const counts = C.getCounts();
+  const request = { bundles: [bundle({ npc: counts.npcs, loc: counts.objects, obj: counts.items })] };
   PM.emitCustomEvent('definition-archives:install', request);
   assert.equal(request.handled, true);
   player.getSession().flushPackets();

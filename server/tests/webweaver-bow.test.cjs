@@ -401,6 +401,7 @@ test("a bow never paid for keeps that mark through Dismantle, so Craw's bow (u) 
     onItemOnItem() {},
     onItemAction: (name, options) => { crawActions[name] = options; },
     onCustomEvent() {},
+    onSpecialAttackDisabled() {},
     registerRangedAmmoHandler() {},
     registerRangedCombatModifier() {},
     registerMeleeHitModifier() {},

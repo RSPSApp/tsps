@@ -145,6 +145,7 @@
   ],
   "pagePatterns": [
     {"pattern": "^Armoured zombie \\(Defender of Varrock\\)$", "label": "Quest only", "skip": true, "why": "The zombies invading Varrock Palace exist only during Defender of Varrock."},
+    {"pattern": "^(Rod )?Fishing spot \\(", "label": "Fishing spots", "skip": true, "why": "The Wiki pins every tile a spot was seen on, not one pin a spot, and its LocLines carry no id, so each island got a mainland type. Recordings settle both (docs/npc-spawns.md, Fishing spots)."},
     {"pattern": "League|Leagues", "label": "Leagues", "skip": true, "why": "Only on Leagues worlds."},
     {"pattern": "Deadman", "label": "Deadman", "skip": true, "why": "Only on Deadman worlds."},
     {"pattern": "\\bevent\\b|Birthday|Halloween|Christmas|Easter", "label": "Holiday event", "skip": true, "why": "Only during a holiday event."}

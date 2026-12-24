@@ -10,7 +10,14 @@
  * rewrites that cost: the combination runes the player carries (inventory, or a rune source such as
  * the rune pouch) first pay both of their runes where the spell needs both, then either one, and
  * only the rest is left as plain runes.
+ *
+ * Sunfire runes (https://oldschool.runescape.wiki/w/Sunfire_rune) count as fire runes "just like lava runes" (Update:
+ * Varlamore: Part One - Overview), so they pay for fire runes too: after the combination runes, whose priority the Wiki
+ * states, and before plain fire runes (ours: no source gives an order between the three). A staff's or tome's endless
+ * fire runes do not spare them from an offensive fire spell: "the sunfire runes are still consumed". What the cast gains
+ * from them is SunfireRunes.plugin.js.
  */
+const ElementalSpells = require("../combat/elementalspells/Common.ElementalSpells");
 
 /** [combination rune, its two runes], by ItemIdentifiers name. */
 const COMBINATIONS = Object.freeze([
@@ -87,20 +94,51 @@ function withCombinationRunes(player, items) {
   return paid;
 }
 
-/** `magic:spell-cost` { player, items }: combination runes pay first. */
-function payWithCombinationRunes(cost) {
+/** Common.ElementalSpells.element's number for the fire spells. */
+const FIRE = 4;
+
+const amountOf = (items, runeId) => items.reduce((sum, item) => sum + (idOf(item) === runeId ? item.getAmount() : 0), 0);
+
+/** `items` with `amount` fewer of `runeId`, the rest in their places: a refused cast names the first rune it is short of. */
+function less(items, runeId, amount) {
+  return items.flatMap((item) => {
+    const taken = idOf(item) === runeId ? Math.min(amount, item.getAmount()) : 0;
+    amount -= taken;
+    if (taken === 0) return [item];
+    return taken < item.getAmount() ? [new core.Item(runeId, item.getAmount() - taken)] : [];
+  });
+}
+
+/**
+ * The cost `{ items, covered }` with sunfire runes in place of its fire runes. `covered` is what a staff or tome supplies;
+ * its fire runes are still paid in sunfire runes when `spell` is an offensive fire spell, and are then not supplied.
+ */
+function withSunfireRunes(player, items, covered, spell) {
+  const { FIRE_RUNE, SUNFIRE_RUNE } = core.ItemIdentifiers;
+  const needed = amountOf(items, FIRE_RUNE);
+  const supplied = covered.length > 0 && ElementalSpells.element(player, spell) === FIRE ? amountOf(covered, FIRE_RUNE) : 0;
+  const spent = needed + supplied > 0 ? carried(player, SUNFIRE_RUNE, needed + supplied) : 0;
+  if (spent === 0) return { items, covered };
+  return {
+    items: [...less(items, FIRE_RUNE, spent), new core.Item(SUNFIRE_RUNE, spent)],
+    covered: less(covered, FIRE_RUNE, spent - needed),
+  };
+}
+
+/** `magic:spell-cost` { player, spell, items, covered }: combination runes pay first, then sunfire runes. A cast that costs nothing takes neither. */
+function payWithOtherRunes(cost) {
   if (!cost?.player || !Array.isArray(cost.items) || cost.items.length === 0) return;
-  const paid = withCombinationRunes(cost.player, cost.items);
-  if (paid) cost.items = paid;
+  const items = withCombinationRunes(cost.player, cost.items) ?? cost.items;
+  Object.assign(cost, withSunfireRunes(cost.player, items, cost.covered ?? [], cost.spell));
 }
 
 module.exports = {
   name: "CombinationRunes",
-  description: "Counts combination runes (mist, dust, mud, smoke, steam, lava) and aether runes as both of their runes in spell costs, spent before plain runes.",
+  description: "Counts combination runes (mist, dust, mud, smoke, steam, lava) and aether runes as both of their runes in spell costs, and sunfire runes as fire runes, spent before plain runes.",
   members: true,
   _test: { withCombinationRunes },
   register(api) {
     core = api.core;
-    api.onCustomEvent("magic:spell-cost", payWithCombinationRunes);
+    api.onCustomEvent("magic:spell-cost", payWithOtherRunes);
   },
 };

@@ -1,0 +1,5 @@
+{
+  "item": "Skills/Construction",
+  "note": "2026-12-23, branch fix/poh-menagerie-pets-arena: unique pets roaming the menagerie spawn the cache house NPC (poh_*, isFollower false) so the client no longer hides their options; the arena takes pet items, places two house NPCs that face each other and speak Wiki arena overhead lines, and never kills them. With no pet house the arena still gives the 2777 refusal (rev 229, ticks 3172-3173). No public arena-fight recording was found; cadence, attack sequences and NPC-vs-NPC combat permission are outstanding. Verified by server/tests/menagerie-house-npc.test.cjs and server/tests/menagerie-pet-arena.test.cjs. Task statuses unchanged.",
+  "implementedIn": ["server/tests/menagerie-house-npc.test.cjs", "server/tests/menagerie-pet-arena.test.cjs"]
+}

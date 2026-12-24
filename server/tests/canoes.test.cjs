@@ -130,9 +130,25 @@ test("cache station transforms, native interfaces and every axe carving animatio
   assert.equal(CacheDefinitions.getInterfaceId("canoe_map_lum"), 953);
   assert.equal(CacheDefinitions.getInterfaceId("canoe_map_dougne"), 952);
   for (const a of require("../plugins/skills/Woodcutting.plugin").AXES) {
-    const name = CacheDefinitions.getSeqName(a.animationId)?.replace("woodcutting", "canoeing_carve");
-    assert.ok(CacheDefinitions.getSeqId(name) != null, `${a.id}: ${name}`);
+    assert.ok(Number.isInteger(plugin._test.carvingSequence(a)), `${a.id}: ${CacheDefinitions.getSeqName(a.animationId)}`);
   }
+});
+
+test("a Trailblazer Reloaded Dragon axe (or) carves with the first Trailblazer axe's animation, for the cache has none of its own", () => {
+  const usual = { ...axe };
+  Object.assign(axe, require("../plugins/skills/Woodcutting.plugin").AXES.find((a) => a.id === 30352));
+  const oldRandom = Math.random;
+  Math.random = () => 0;
+  try {
+    const station = stations[0];
+    const p = player(station);
+    p.getPacketSender().sendVarbit(CacheDefinitions.getVarbitId(station.state), 10);
+    plugin._test.shape({ player: p, object: object(station) }); until(() => p.interfaceId === 416);
+    choose(p, 416, 12); until(() => plugin._test.state(p, station) === 3);
+    const carving = CacheDefinitions.getSeqId("human_canoeing_carve_trailblazer_axe_no_infernal");
+    assert.ok(Number.isInteger(carving));
+    assert.deepEqual([...new Set(p.animations.map(([, id]) => id).filter((id) => id !== -1))], [carving]);
+  } finally { Math.random = oldRandom; Object.assign(axe, usual); }
 });
 
 test("all route pairs enforce distance, separate rivers and Waka-only Wilderness destinations", () => {

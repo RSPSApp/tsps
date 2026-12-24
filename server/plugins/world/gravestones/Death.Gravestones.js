@@ -47,11 +47,16 @@ function makesGrave(player, killer) {
 /** Optional item scopes the preview to an unprotected copy; the owner gates PvP exceptions.
  * `gravestones:pvp-item` { player, item, makesGrave }: read-only content decision, no item mutation.
  * `byPlayer` false: ground where a death to no player costs what a player's kill does, without a grave.
- * Answers `everyUntradeable` for a grave a mode sends all of them to, so none stays with its owner (`pvm-stays`).
+ * Answers a mode's rules too, for a death that makes a grave: `tradeablesToFloor`, only untradeables go there, and
+ * `everyUntradeable`, all of them do, so none stays with its owner (`pvm-stays`).
  */
 function queryMakesGrave(query) {
   query.makesGrave = !query.playerKill && makesGrave(query.player, null);
-  if (query.makesGrave) query.everyUntradeable = rulesFor(query.player, null).untradeablesToGrave === true;
+  if (query.makesGrave) {
+    const rules = rulesFor(query.player, null);
+    query.tradeablesToFloor = rules.tradeablesToFloor === true;
+    query.everyUntradeable = rules.untradeablesToGrave === true;
+  }
   if (!query.playerKill || !query.item || !makesGrave(query.player, null)) return;
   const { player, item } = query;
   if (item.isPlayerTradeable() || item.isLostOnDeath()) return;
@@ -132,8 +137,9 @@ function survivesWilderness(player, item) {
 
 /**
  * `gravestones:rules` { player, killer, tradeablesToFloor, untradeablesToGrave }: a mode's grave routing
- * (nothing listens on an ordinary world). `tradeablesToFloor`: a death with no killer
- * leaves tradeable items on the floor and only the rest go to the grave. `untradeablesToGrave`: a PvP death's
+ * (nothing listens on an ordinary world). `tradeablesToFloor`: a death with no killer leaves tradeable items on the
+ * floor, food and potions in the Wilderness too, and only the rest go to the grave: what was untradeable as the player
+ * carried it (an imbued ring, which the death unimbues, and its coins). `untradeablesToGrave`: a PvP death's
  * untradeable items. Unanswered (null), a death to a player puts them in the grave, but for those that stay
  * (`gravestones:pvp-stays`); true puts all of them there, whoever killed the player; false makes no grave.
  */
@@ -180,22 +186,18 @@ function takeDeathDrops(event) {
   const wilderness = Common.core().Wilderness.isIn(player);
   const floorTradeables = playerKill || rules.tradeablesToFloor === true;
   const piles = !floorTradeables && !wilderness && !player.getPrivateArea?.() && Common.getVarbit(player, "supplyPilesDisabled") !== 1;
+  const falls = (item) => playerKill || (item.isPlayerTradeable() && !event.fromUntradeables?.includes(item));
+  const toFloor = floorTradeables ? event.items.filter(falls) : [];
   let layout = event.layout;
   let lost;
   if (usualPvp) ({ lost, layout } = takePvpUntradeables(event));
-  else lost = [...(floorTradeables ? [] : event.items), ...takePvmUntradeables(event, rules)];
+  else lost = [...event.items.filter((item) => !toFloor.includes(item)), ...takePvmUntradeables(event, rules)];
   const toGrave = [];
-  const toFloor = floorTradeables ? [...event.items] : [];
   for (const item of lost) {
     const supply = Common.isSupply(item.getId());
     if (wilderness && (supply || isPhoenixNecklace(item)) && !survivesWilderness(player, item)) continue;
     if (piles && supply) toFloor.push(item);
     else toGrave.push(item);
-  }
-  if (floorTradeables && wilderness && !playerKill) {
-    for (let i = toFloor.length - 1; i >= 0; i--) {
-      if (Common.isSupply(toFloor[i].getId()) || isPhoenixNecklace(toFloor[i])) toFloor.splice(i, 1);
-    }
   }
   event.items.length = 0;
   event.items.push(...toFloor);

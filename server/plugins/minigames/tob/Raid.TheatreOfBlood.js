@@ -235,6 +235,11 @@ function returnAfterLogout({ player }) {
   }
 }
 
+/** "player:bootstrap-complete" and "gameframe:ready" (Play on the welcome screen): a login's game window is up. */
+function showRaidAfterLogin({ player }) {
+  raidIn(player)?.showAfterLogin(player);
+}
+
 /**
  * The treasure-room door (3x4) is used from two tiles south of it, as captured (the row
  * between is the throne's step): walk there rather than to the door.
@@ -257,6 +262,8 @@ module.exports = function registerTheatreRaid(api) {
   api.onCustomEvent("player:death-dangerous", dangerousInTheatre);
   api.onPlayerDeath(dieInTheatre);
   api.onPlayerLogin(returnAfterLogout);
+  api.onCustomEvent("player:bootstrap-complete", showRaidAfterLogin);
+  api.onCustomEvent("gameframe:ready", showRaidAfterLogin);
   api.onPlayerDealtDamage(trackDamage);
   api.onCanAttack(roomRefusesAttack);
   api.onNpcHitModify(roomModifiesHit);

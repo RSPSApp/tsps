@@ -1,0 +1,8 @@
+{
+  "item": "Skills/Construction",
+  "note": "2026-12-24, branch cursor/poh-integration-ace1: pets kept in the menagerie arena spawn again on the two arena mats when the house is loaded after leaving or logging in. A house load only refreshed roaming pets, and returned before the arena when no roaming pet needed spawning, so arena pets stayed saved but invisible. Verified by server/tests/menagerie-pet-arena.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/skills/construction/Menagerie.Construction.js",
+    "server/tests/menagerie-pet-arena.test.cjs"
+  ]
+}

@@ -1255,12 +1255,20 @@ class Raid {
       else this.revive(player);
       room.onPlayerRejoin(player);
     }
-    this.sendHud(player);
     this.refreshHudNames();
     this.refreshHudStates();
     player.sendMessage("You rejoin your party in the Tombs of Amascut.");
     if (died) diedAway(player, noted);
     return true;
+  }
+
+  /**
+   * What a member back from a logout sees of the raid. A login's game window is sent after `rejoin`, and again as they
+   * press Play on the welcome screen: it closes the HUD and has every side tab, also those a ghost doesn't have.
+   */
+  showAfterLogin(player) {
+    this.sendHud(player);
+    if (this.member(player).ghost) this.closeGhostTabs(player);
   }
 
   /** A member who logged out won't come back: like anyone who left, they have no loot, but their points count. */
@@ -1465,10 +1473,13 @@ class Raid {
     player.setUntargetable(true);
     player.getCombat().reset();
     this.roomFor(player)?.onPlayerOut(player);
-    // A ghost has no inventory or worn equipment tabs until it's revived (OpenRune).
-    const sender = player.getPacketSender();
-    for (const { uid } of GHOST_TABS) sender.closeSubInterface(uid);
+    this.closeGhostTabs(player);
     this.refreshHudStates();
+  }
+
+  /** A ghost has no inventory or worn equipment tabs until it's revived (OpenRune). */
+  closeGhostTabs(player) {
+    for (const { uid } of GHOST_TABS) player.getPacketSender().closeSubInterface(uid);
   }
 
   revive(player) {

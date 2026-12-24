@@ -5,9 +5,15 @@ A timed world boss in the Tlati Rainforest (`server/plugins/bosses/GemstoneCrab.
 ## How it works
 
 - **The cycle:** the crab (npc 14779, 5×5) rises at one of three mines and stays about ten minutes. It then burrows and leaves its shell (npc 14780, "Mine") for 90 seconds. It rises at a different mine 29 ticks after burrowing, so the shell is still there when the next crab is up.
-- **Its hitpoints are its time left.** Max HP is its lifetime in ticks, and it loses one each tick. Players' hits show their damage but never lower it.
+- **Its bar is its time left**, its lifetime in ticks when it rises and one less each tick. Players' hits show their damage but never lower it.
   - Captured: the HUD showed 75 of 1086 left, then 74 a tick later.
-  - Its overhead bar is headbar 20, 120 wide, with fill 9 = ceil(75/1086 × 120).
+  - Its overhead bar is headbar 20, 120 wide, with fill 9 = 1 + floor(75 × 119 / 1086); every bar read at the end of two more fights fits that too.
+  - **At the end** the bar and the HUD show 9, then 5 for four ticks and 0 for four, and then it burrows ([rev 243 `0140ef66bb58423ea93b44a7535be2a7@2699`](https://rsprox.com/recordings/0140ef66bb58423ea93b44a7535be2a7/?from=2697&to=2709#t2699), and the same in nine more burrows of revisions 242 and 243). Hits land and pay as before throughout. In revision 241 it burrowed as it reached 0.
+- **No hit is cut to it.** A hit is worth its whole roll in experience to the last tick (Wiki: "no experience is lost from overkill damage"). In [rev 243 `d11b068d9a934c94a4bed969462eb4f9@2402`](https://rsprox.com/recordings/d11b068d9a934c94a4bed969462eb4f9/?from=2402&to=2410#t2402) a 37 lands with 4 ticks left, and an 18 thrown with 3 left pays 63 Strength and 21 Hitpoints XP. So it has 300 hitpoints that nothing lowers.
+- **Ruby bolts (e)** count those 300 hitpoints: 60 damage, 66 with a Zaryte crossbow (Wiki). Monster Examine shows them too (ours: its reply for the crab is not recorded).
+- **From the burrow's tick on nothing hits it.** Hits already in the air don't land either: every burrow read in rev 243 `0140ef66bb58423ea93b44a7535be2a7` (ticks 2708 and 3659) and `d11b068d9a934c94a4bed969462eb4f9` (1422 and 2406) shows none after its last tick, though an arrow shot at 2707 had paid its experience. The later splats of a special (dragon claws, the Ancient godsword) go with it too.
+- **Players under it** when its shell's blocker comes down, 2 ticks into the burrow, are moved beside it with "The burrowing crab forces you out of its way." (Wiki). A player who logs in where the shell lies, or under the crab as it burrows, is moved the same way, without the message (ours).
+- **Logging out** once it has burrowed loses the right to mine the shell (Wiki).
 - **Rewards:** the 16 players who dealt it the most damage may mine the shell once each, for three uncut gems.
   - Each roll is uncut dragonstone 1 in 500, otherwise by weight out of 32: opal 9, jade 9, red topaz 6, sapphire 3, emerald 2, ruby 2, diamond 1.
 - **Its attacks:** max hit 1, crush, every 7 ticks. It focuses on one side (north, east, south or west), and every player on that side, beside or under its 5×5, can be hit (Wiki: "the quadrant it is focusing its attacks on"). It changes side as it changes target. The centre tile is safe.
@@ -72,6 +78,7 @@ Ticks are counted from the burrow animation.
 - **The sides:** each side is a wedge from the crab's centre, with the diagonals on both of their sides (OpenRune's reading of the Wiki's "quadrant"). Each player hit gets their own 0-1 roll.
 - **The multi-combat areas** are the HUD areas, so they're OpenRune's too.
 - **Timings:** the shell crumbling over its last 4 ticks, its idle graphic replayed every 14 ticks, the HUD clearing 11 ticks after the burrow, and target switching every 3-6 attacks. All from OpenRune, except the HUD clearing, which is a guess.
+- **Where players under it go:** the nearest open tile round its 5×5, by a plain move. No recording on rsprox.net or rsprox.com shows one moved. It isn't on the burrow's own tick: a player running under it then ran on ([rev 242 `b92586b8b3b74a819fc14849ddac0acd@6189`](https://rsprox.com/recordings/b92586b8b3b74a819fc14849ddac0acd/?from=6188&to=6194#t6189)).
 - **Its hit chance:** 0 or 1 at random, without an accuracy roll.
 - **The shell's other messages:**
   - "You swing your pick at the crab shell.";
@@ -84,5 +91,3 @@ Ticks are counted from the burrow animation.
 ## Not built yet
 
 - The director's dialogue.
-- The overkill rule ("no overkill experience loss").
-- Ruby bolt specials treating it as 300 HP.

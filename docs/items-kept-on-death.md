@@ -127,24 +127,26 @@ Opened from the Worn Equipment tab (`deathkeep`, group 4), it shows what a death
 
 ### Untradeables in the risk value
 
-A lost untradeable counts at what it is made of, as its [grave fee](gravestones.md#item-values) has it: the most of its cache value, Perdu's repair cost if it breaks, and its parts at their own prices (`Fees.riskWorth` in `plugins/world/gravestones/Fees.Gravestones.js`, asked with `gravestones:risk-worth` { itemId, worth }). Before, it counted at its alchemy value, so an amulet of torture (or) sent whole to a grave added 121,200 to the risk where the amulet and its kit cost 15.1m, a Slayer helmet (i) 54,000 where the killer gets a black mask worth 970,687, and a volcanic abyssal whip 72,000 where the killer gets the whip.
+A lost untradeable counts at its cache value or, if that is more, at Perdu's repair cost when it breaks, and at what it is made of when it doesn't, as its [grave fee](gravestones.md#item-values) has it (`Fees.riskWorth` in `plugins/world/gravestones/Fees.Gravestones.js`, asked with `gravestones:risk-worth` { itemId, worth }). Before, it counted at its alchemy value, so an amulet of torture (or) sent whole to a grave added 121,200 to the risk where the amulet and its kit cost 15.1m, a Slayer helmet (i) 54,000 where the killer gets a black mask worth 970,687, and a volcanic abyssal whip 72,000 where the killer gets the whip.
 
-The Wiki says only that such values are "determined on an individual basis". The recorded risks are far closer to what the items are made of than to their alchemy value. This is what each leaves for the lost untradeables, after the coins and the tradeables at today's guide prices:
+The Wiki has two rules, guide prices for tradeables and Perdu's cost for what breaks, and calls the rest "determined on an individual basis". The recorded risks are far closer to what the items are made of than to their alchemy value. This is what each leaves for the lost untradeables, after the coins and the tradeables, all at the guide prices of the recording's own day (the Wiki's price history):
 
 | Recording | Live | By alchemy value (before) | By what they are made of (now) |
 |---|---|---|---|
-| 780 | 47.7m | 2.2m | 28.1m |
-| 1240 | 29.0m | 1.2m | 20.6m |
-| 2286 | 62.9m | 2.8m | 32.1m |
-| 2979 | 49.7m | 1.9m | 44.8m |
-| 4030 | 10.6m | 1.8m | 7.0m |
-| 4060 | 62.7m | 1.9m | 33.4m |
-| 4266 | 62.1m | 2.0m | 49.8m |
-| 4291 | 35.3m | 1.1m | 32.3m |
+| 780 (2025-10-09) | 39.5m | 2.2m | 37.3m |
+| 2286 (2025-02-05) | 58.2m | 2.8m | 55.7m |
+| 2979 (2025-06-11) | 49.7m | 1.9m | 53.6m |
+| 4030 (2026-04-06) | 10.5m | 1.8m | 7.8m |
+| 4266 (2026-06-30) | 62.1m | 2.0m | 66.8m |
+| 4291 (2025-11-29) | 35.1m | 1.1m | 39.9m |
 
-The prices are older than ours, and some items are worth more to live than to us (Echo boots: over 10m, ours 1.9m). Three values are exact, from what the risk changes by: a max cape 99,000 (637), a charged bracelet of ethereum 75,000 (1674), and Barrows gloves 74,400 (435, `RECORDED_RISK`). An infernal max cape's 225,000 with the PvP toggle off (1463) comes within 2,700.
+Two Leagues VI recordings leave 32.2m (1240) and 61.3m (4060) where the parts come to 27.3m and 46.0m. What is left has no proven reason. The three where ours is above live have crystal armour, whose shards we count at 10,000 each, 1.5m to 3.0m of the difference; the three below have an Avernic defender, which we count at 2,500,000. On a second screen in 2286, a quest point, a construction (t) and a mythical cape are 191,200 on live and 208,000 here (124,800 before).
 
-- **A charged item** counts at least as the tradeable one it is without its charges, which is what the Wiki has a killer get ("Dropped to the PKer as the tradeable uncharged item"): a charged Scythe of vitur 954m, where it counted at 2.4m. The pairs are in `plugins/items/data/tradeable-forms.json`. The charges themselves aren't counted. Ours: of these, the recorded screens have only a bracelet of ethereum at risk, whose 75,000 is its cache value, more than the uncharged one's price. The grave and Death's Office fees don't use this, and still have the charged one at its cache value.
+Three values are exact, from what the risk changes by: a max cape 99,000 (637), a charged bracelet of ethereum 75,000 (1674), and Barrows gloves 74,400 (435, `RECORDED_RISK`). An infernal max cape's 225,000 with the PvP toggle off (1463) comes within 262.
+
+- **A charged item** counts as the tradeable one it is without its charges, which is what the Wiki has a killer get ("Dropped to the PKer as the tradeable uncharged item"): a charged Scythe of vitur 954m, where it counted at 2.4m. The pairs are in `plugins/items/data/tradeable-forms.json`, with the few restyled items that have no kit; a listed item doesn't count by its recipe. The charges themselves aren't counted. The update of 25 March 2026 has live's screen "accurately reflect your risk wealth" for the revenant weapons; for the others it is ours, as the recorded screens have only a bracelet of ethereum at risk, whose 75,000 is its cache value, more than the uncharged one's price. The grave and Death's Office fees don't use this, and still have the charged one at its cache value.
+- **An ornamented item** counts as its plain item and kit. Ours for the kit: the Wiki's Budget Cutter page says a tradeable kit may raise an item's value without this screen showing it. One the recipe data leaves out (the PvP Arena kits, the second Trailblazer look of the infernal tools) is worked out from `ornament-kits.json`; the fees still have it at its cache value.
+- **A stack** (broad arrows, Mixology pastes, bone shards) counts at its cache value: the recipe data has what one crafting action uses, not how many it makes.
 - **A used Barrows piece** counts at least as its broken one ("Dharok's helm 0"), which the killer gets.
 - **A part that is lost** counts too: the whip mix, and the other parts of a Slayer helmet, which nobody gets.
 - **An untradeable with a guide price of its own** (blood money) counts at least at that.

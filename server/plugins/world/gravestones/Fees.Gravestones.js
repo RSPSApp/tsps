@@ -23,12 +23,16 @@ const Storage = require("./Storage.Gravestones");
 const COMPONENTS = require("../../../data/definitions/untradeable-components.json");
 const { ItemIdentifiers } = require("../../../src/main/typescript/elvarg/util/ItemIdentifiers");
 
-/** Charged untradeable item id -> the tradeable item it is without its charges (`riskWorth`). */
+/** Charged or restyled untradeable item id -> the tradeable item it is without that (`riskWorth`). */
 const TRADEABLE_FORMS = new Map(Object.entries(require("../../items/data/tradeable-forms.json").forms).map((names) => {
   const ids = names.map((name) => ItemIdentifiers[name]);
   if (!ids.every(Number.isInteger)) throw new Error(`tradeable-forms.json: unknown item in ${names.join(": ")}`);
   return ids;
 }));
+
+/** Ornamented item id -> its plain item and kit (`riskWorth`), for the ones COMPONENTS leaves out. */
+const KIT_PARTS = new Map(require("../../items/data/ornament-kits.json").kits
+  .map(({ result, base, kit }) => [result, kit > 0 ? [[base, 1], [kit, 1]] : [[base, 1]]]));
 
 const FREE_UNDER = 100000;
 const BANDS = [
@@ -79,16 +83,17 @@ function feeValue(id) {
  * values a faceguard as its helm and basilisk jaw, and keeps a breakable avernic defender in the
  * 1m to 10m band its cache value gives, not its hilt's (docs/gravestones.md, "Item values").
  */
-function untradeableValue(id, definition, seen = new Set(), forms = false) {
+function untradeableValue(id, definition, seen = new Set(), risk = false) {
   let worth = Common.value(id);
   const repair = { itemId: id, cost: null };
   Common.api().emitCustomEvent("broken-items:repair-cost", repair);
   const breakable = repair.cost != null;
   if (breakable && !REPAIR_COST_NOT_WORTH.has(id) && repair.cost > worth) worth = repair.cost;
-  const parts = breakable || PARTS_NOT_WORTH.has(id) ? [] : COMPONENTS[id]?.components ?? (forms ? tradeableForm(id) : []);
+  const made = risk ? riskParts(id, definition) : COMPONENTS[id]?.components ?? [];
+  const parts = breakable || PARTS_NOT_WORTH.has(id) ? [] : made;
   if (parts.length > 0 && !seen.has(id)) {
     seen.add(id);
-    const sum = parts.reduce((total, [part, quantity]) => total + partValue(part, seen, forms) * quantity, 0);
+    const sum = parts.reduce((total, [part, quantity]) => total + partValue(part, seen, risk) * quantity, 0);
     seen.delete(id);
     if (sum > worth) worth = sum;
   }
@@ -96,23 +101,28 @@ function untradeableValue(id, definition, seen = new Set(), forms = false) {
 }
 
 /** A part's fee value; an untradeable part follows its own parts, once each along the way. */
-function partValue(id, seen, forms) {
+function partValue(id, seen, risk) {
   const definition = Common.definition(id);
-  return definition.isTradeable() ? feeValue(id) : untradeableValue(id, definition, seen, forms);
-}
-
-/** The one part of a charged item, or of a used Barrows piece (its broken one, which a killer gets), or none. */
-function tradeableForm(id) {
-  const { Barrows } = Common.core();
-  const base = Barrows.baseItemId(id);
-  const form = base == null ? TRADEABLE_FORMS.get(id) : Barrows.stageItemId(base, 4);
-  return form == null ? [] : [[form, 1]];
+  return definition.isTradeable() ? feeValue(id) : untradeableValue(id, definition, seen, risk);
 }
 
 /**
- * What an untradeable adds to the Items Kept on Death screen's guide risk value: its fee value, except that a charged or
- * used item counts at least as the tradeable one a killer gets for it. The fees leave those at their cache value: a
- * charged Scythe of vitur is 4,000,000 to a grave, and 954m to the player who loses it.
+ * What the risk value counts an untradeable as: a charged or restyled item as its tradeable form, a used Barrows piece
+ * as its broken one, which a killer gets, and any other as its parts, or as its plain item and ornament kit. A stackable
+ * one has only its cache value: COMPONENTS has what one crafting action uses, not how many it makes (15 broad arrows).
+ */
+function riskParts(id, definition) {
+  if (definition.isStackable()) return [];
+  const { Barrows } = Common.core();
+  const base = Barrows.baseItemId(id);
+  const form = base == null ? TRADEABLE_FORMS.get(id) : Barrows.stageItemId(base, 4);
+  return form == null ? COMPONENTS[id]?.components ?? KIT_PARTS.get(id) ?? [] : [[form, 1]];
+}
+
+/**
+ * What an untradeable adds to the Items Kept on Death screen's guide risk value: worked out as its fee value is, but from
+ * `riskParts`. The fees leave a charged item at its cache value: a Scythe of vitur is 4,000,000 to a grave, and 954m to
+ * the player who loses it.
  */
 function riskWorth(id) {
   const definition = Common.definition(id);

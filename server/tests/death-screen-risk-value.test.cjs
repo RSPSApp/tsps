@@ -44,7 +44,7 @@ async function risk(it, playerKill) {
 }
 
 /**
- * A skulled player carries `ids`, looks at the screen, and dies: to another player in the Wilderness, or to nobody in
+ * A skulled player carries `ids` (or `[id, amount]`), looks at the screen, and dies: to another player in the Wilderness, or to nobody in
  * town with cosmetics unprotected. The risk shown, and the ids the killer and the grave get.
  */
 async function lose(t, ids, { playerKill = true } = {}) {
@@ -53,7 +53,7 @@ async function lose(t, ids, { playerKill = true } = {}) {
   const sender = it.getPacketSender();
   const getVarbit = sender.getVarbit.bind(sender);
   sender.getVarbit = (id) => (id === COSMETIC_PROTECTION_OFF && !playerKill ? 1 : getVarbit(id));
-  ids.forEach((id, slot) => it.getInventory().setItem(slot, new core.Item(id, 1)));
+  ids.forEach((id, slot) => it.getInventory().setItem(slot, new core.Item(...[id, 1].flat().slice(0, 2))));
   core.CombatFactory.skull(it, core.SkullType.WHITE_SKULL, core.CombatFactory.PVP_SKULL_SECONDS);
   const shown = await risk(it, playerKill);
   const killer = playerKill ? World.player(t, tile) : null;
@@ -97,6 +97,14 @@ test("an ornamented charged weapon counts as its uncharged one and its kit", asy
   assert.equal(Fees.riskWorth(I.TANZANITE_HELM), price(I.SERPENTINE_HELM_UNCHARGED_), "a recoloured helm, without its mutagen");
 });
 
+test("an ornamented item without a recipe counts as its plain item and kit, and a stack at its own value", async (t) => {
+  const claws = price(I.DRAGON_CLAWS) + Fees.riskWorth(I.DRAGON_CLAWS_ORNAMENT_KIT);
+  assert.equal((await lose(t, [I.DRAGON_CLAWS_OR_], { playerKill: false })).shown, claws);
+  // The recipe data has the 15 arrowheads and headless arrows of one action, which makes 15 arrows, not one.
+  const arrows = 1000 * definitionOf(I.BROAD_ARROWS_2).getValue();
+  assert.equal((await lose(t, [[I.BROAD_ARROWS_2, 1000]], { playerKill: false })).shown, arrows);
+});
+
 test("the risk value has the prices the recordings show for untradeables", async (t) => {
   // rsprox 435: turning Protect Item on, which keeps them, takes 74,400 off for Barrows gloves; 637: 99,000 for a max cape.
   // 1463: an infernal max cape counts at its 225,000 repair, with the player's kill off as well as on.
@@ -109,7 +117,15 @@ test("the risk value has the prices the recordings show for untradeables", async
   assert.ok(price(I.BLOOD_MONEY) > Fees.riskWorth(I.BLOOD_MONEY));
 });
 
-test("every item that can be uncharged or emptied counts at least as its tradeable empty form", () => {
+test("a listed charged or restyled item counts at its tradeable form, not at its recipe", () => {
+  const { forms } = require("../plugins/items/data/tradeable-forms.json");
+  for (const [name, form] of Object.entries(forms)) {
+    assert.deepEqual([I[name], I[form]].map((id) => definitionOf(id).isTradeable()), [false, true], name);
+    assert.equal(Fees.riskWorth(I[name]), Math.max(definitionOf(I[name]).getValue(), price(I[form])), name);
+  }
+});
+
+test("every item that can be uncharged or emptied counts at least as its tradeable form of the same name", () => {
   // Copies a minigame or a beta lends share the name; none is lost in a death.
   const EMPTY = /^uncharged | \((?:uncharged|u|au|empty|inactive)\)$/i;
   const plain = (name) => name.replace(/^uncharged /i, "").replace(/ \((?:au)\)$/i, " (a)").replace(EMPTY, "").toLowerCase();
@@ -118,8 +134,11 @@ test("every item that can be uncharged or emptied counts at least as its tradeab
   for (const [id, definition] of core.ItemDefinition.definitions) {
     const cache = core.CacheDefinitions.getItem(id);
     if (!cache?.name || definition.isNoted()) continue;
-    if (EMPTY.test(cache.name) && definition.isTradeable()) empties.set(plain(cache.name), id);
-    else if ((cache.inventoryActions ?? []).some((each) => /^(?:uncharge|unload|pages)$/i.test(each ?? ""))) charged.push([id, cache.name.toLowerCase()]);
+    const options = (cache.inventoryActions ?? []).join("/");
+    const emptied = /\b(?:uncharge|unload|pages)\b/i.test(options) || /^(?:wield|wear)\/.*\bempty\b/i.test(options);
+    if (definition.isTradeable()) {
+      if (EMPTY.test(cache.name) || !empties.has(plain(cache.name))) empties.set(plain(cache.name), id);
+    } else if (emptied) charged.push([id, cache.name.toLowerCase()]);
   }
   const checked = charged.filter(([id, name]) => empties.has(name) && definitionOf(id).getValue() > 100);
   assert.ok(checked.length >= 35, `${checked.length} charged items`);

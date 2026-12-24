@@ -380,12 +380,15 @@ function enterChambers(event) {
 function leftChannel({ player, channelKey }) {
   const party = Parties.partyForChannel(channelKey);
   if (!party) return;
+  const loggedOut = player.isLoggingOut?.() === true;
   if (party.raid?.players.has(player)) {
-    party.raid.leave(player);
+    // Logged out in the fade on their way in: the raid's map never saw them, so nothing has told the raid yet.
+    if (loggedOut) party.raid.playerLeftArea(player, true);
+    else party.raid.leave(player);
     return;
   }
   if (!party.isLeader(player)) return;
-  if (party.raid?.leaderGone(player, player.isLoggingOut?.() === true)) return;
+  if (party.raid?.leaderGone(player, loggedOut)) return;
   if (Shared.onMount(player)) Shared.raidMessage(player, "You are no longer eligible to lead the party.");
   Parties.disband(party);
 }

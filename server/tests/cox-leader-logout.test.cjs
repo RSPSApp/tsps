@@ -13,7 +13,7 @@ const STEPS = 49999;
 const OPTIONS = 219;
 const DESTROYED = "As there is no one else eligible to kick players from this channel, the raid has been destroyed.";
 const NOT_FOUND = "Your party could not be re-found.";
-const [RAIDER, KICKER] = [0, 5];
+const [RAIDER, KICKER, GENERAL, OWNER] = [0, 5, 6, 7];
 
 /** Every line a player is sent, from the very start of their login: the player -> their lines. */
 const lines = new WeakMap();
@@ -43,13 +43,6 @@ const firstOption = async (client) => {
   cox.ticks(2);
 };
 const leaveChannel = (client) => client.connection.dispatch([{ type: "friends_chat_action", action: { action: "leave" } }]);
-
-/** Back on the same name, once the raid's fade has put them somewhere. */
-function comeBack({ name }) {
-  const back = cox.login(name);
-  cox.ticks(6);
-  return back;
-}
 
 /** Who may kick from the party's channel: these raiders, for as long as they are in it. */
 function kickers(party, ...clients) {
@@ -92,7 +85,7 @@ test("the leader logs out and nobody can kick: the others play on, and the leade
   assert.equal([second, third].some((client) => heard(client, DESTROYED)), false);
   assert.equal(isParty(party), true);
 
-  const back = comeBack(leader);
+  const back = cox.comeBack(leader);
   assert.equal(inside(raid, back), true);
   assert.equal(party.isLeader(back.player), true);
   assert.equal(varbit(back, cox.Shared.VARBIT.TAB_LEADER), 1, "the party tab says so");
@@ -108,7 +101,7 @@ test("the raid is finished without its leader, who has their loot and count on t
   cox.ticks(2);
   for (const { name } of [leader, second, third]) assert.ok(raid.rewards.get(name).length > 0, `${name} has loot`);
   await climbOut(raid, second);
-  const back = comeBack(leader);
+  const back = cox.comeBack(leader);
   assert.equal(inside(raid, back), true);
   assert.equal(back.player.getAttribute("cox:kills"), 1);
   assert.equal(third.player.getAttribute("cox:kills"), 1);
@@ -126,7 +119,7 @@ test("the leader logs out and someone inside can kick: the lead passes to them, 
   assert.equal(party.leader, third.name);
   assert.equal(heard(third, "You are the new party leader."), true);
   assert.equal(heard(second, "is your new party leader."), true);
-  const back = comeBack(leader);
+  const back = cox.comeBack(leader);
   assert.equal(inside(raid, back), true);
   assert.equal(party.leader, third.name);
   assert.equal(varbit(back, cox.Shared.VARBIT.TAB_LEADER), 0);
@@ -139,7 +132,7 @@ test("the lead passes on, and the new leader logs out too: the raid waits for th
   await cox.logout(second);
   assert.deepEqual([raid.destroyed, party.leader], [false, second.name]);
   assert.deepEqual(names(raid), nameOf(third));
-  const back = comeBack(second);
+  const back = cox.comeBack(second);
   assert.equal(inside(raid, back), true);
   assert.equal(varbit(back, cox.Shared.VARBIT.TAB_LEADER), 1);
 });
@@ -159,11 +152,11 @@ test("while the leader is logged out, others may leave, die or log out: the raid
   assert.deepEqual([raid.destroyed, names(raid).join()], [false, fifth.name]);
   assert.equal(inside(raid, fifth), true);
   // Whoever was logged out may be back before the last one goes, the leader too.
-  const back = comeBack(third);
+  const back = cox.comeBack(third);
   assert.equal(inside(raid, back), true);
   await climbOut(raid, fifth);
   assert.equal(raid.destroyed, false);
-  const leading = comeBack(leader);
+  const leading = cox.comeBack(leader);
   assert.deepEqual([inside(raid, leading), party.isLeader(leading.player)], [true, true]);
 });
 
@@ -174,7 +167,7 @@ for (const [how, go] of [["leaves by the steps", climbOut], ["logs out", (raid, 
     await go(raid, second);
     assertGone(raid, party);
     assert.equal(isParty(party), false, "nobody could disband it");
-    const back = comeBack(leader);
+    const back = cox.comeBack(leader);
     assert.equal(cox.Shared.onMount(back.player), true);
     assert.equal(heard(back, NOT_FOUND), true);
     require("../plugins/minigames/cox/Lobby.ChambersOfXeric").makeParty(back.player);
@@ -207,7 +200,7 @@ test("a leader who comes back and then really leaves ends the raid, if nobody ca
   ]) {
     const { raid, party, clients: [leader, second, third] } = await cox.party(t, 3);
     await cox.logout(leader);
-    await go(raid, comeBack(leader));
+    await go(raid, cox.comeBack(leader));
     cox.ticks(6);
     for (const client of [second, third]) {
       assert.equal(heard(client, DESTROYED), true, how);
@@ -220,7 +213,7 @@ test("a leader who comes back and then really leaves ends the raid, if nobody ca
 test("a leader who comes back and then really leaves passes the lead on, if somebody can take it", async (t) => {
   const { raid, party, clients: [leader, second, third] } = await cox.party(t, 3);
   await cox.logout(leader);
-  const back = comeBack(leader);
+  const back = cox.comeBack(leader);
   kickers(party, second);
   await climbOut(raid, back);
   assert.deepEqual([raid.destroyed, party.leader], [false, second.name]);
@@ -234,7 +227,7 @@ test("a leader who comes back for a moment and is gone again still has a raid to
   await cox.logout(leader);
   await cox.logout(cox.login(leader.name));
   assert.deepEqual([raid.destroyed, names(raid).join()], [false, second.name]);
-  const back = comeBack(leader);
+  const back = cox.comeBack(leader);
   assert.deepEqual([inside(raid, back), party.isLeader(back.player)], [true, true]);
 });
 
@@ -244,7 +237,7 @@ test("a leader who comes back without the chat-channel is in the raid, and the p
   cox.Shared.api().emitCustomEvent("friends-chat:system-channel", {
     key: party.channelKey, channel: { ownerName: party.channelKey, channelName: "Raid", admits: () => false },
   });
-  const back = comeBack(leader);
+  const back = cox.comeBack(leader);
   assert.equal(cox.Shared.channelOf(back.player), null, "not in the channel");
   assert.deepEqual([inside(raid, back), party.isLeader(back.player)], [true, true]);
   await climbOut(raid, second);
@@ -262,7 +255,7 @@ test("before the raid begins, the others wait inside for a leader who logged out
   await cox.press(second, cox.Shared.INTERFACE.PARTY_TAB, 14);
   assert.equal(heard(second, "Only the party leader can begin the raid."), true);
 
-  const back = comeBack(leader);
+  const back = cox.comeBack(leader);
   assert.equal(inside(raid, back), true, "put back in");
   assert.equal(heard(back, NOT_FOUND), false);
   await cox.press(back, cox.Shared.INTERFACE.PARTY_TAB, 14);
@@ -291,7 +284,7 @@ test("a leader who logs out on the mountain, with others already inside, is wait
   cox.ticks(2);
   await cox.logout(leader);
   assert.deepEqual([raid.destroyed, isParty(party), names(raid).join()], [false, true, second.name]);
-  const back = comeBack(leader);
+  const back = cox.comeBack(leader);
   assert.equal(cox.Shared.onMount(back.player), true);
   raid.enter(back.player);
   cox.ticks(6);
@@ -301,6 +294,46 @@ test("a leader who logs out on the mountain, with others already inside, is wait
   await leaveChannel(back);
   assertGone(raid, party);
 });
+
+/** In through the entrance on the mountain. */
+async function clickEntrance(client) {
+  const { MapObjects } = require("../dist/game/entity/impl/object/MapObjects");
+  const at = new cox.core.Location(1232, 3573, 0);
+  const entrance = MapObjects.getObjectsAt(at, null).find((object) => object.getId() === cox.Shared.OBJECT.ENTRANCE);
+  client.player.setAttribute(cox.Shared.ATTR.WARNED, true);
+  cox.place(client, cox.beside({ map: null }, entrance));
+  await cox.clickObject(client, entrance, "Enter");
+}
+
+// The raid is being built for 3 ticks, and whoever clicked first is a raider a tick before they stand on its map.
+for (const [who, leaderFirst, ticks] of [["the leader", true, [1, 2, 3]], ["a General", false, [2, 3, 4]]]) {
+  test(`the raid is being built for ${who} as the leader logs out: the General inside plays on, on a map that lasts`, async (t) => {
+    for (const after of ticks) {
+      const { raid: before, party, clients: [leader, general] } = await cox.party(t, 2, { begin: false });
+      cox.Shared.api().emitCustomEvent("friends-chat:system-channel", {
+        key: party.channelKey, channel: { ownerName: party.channelKey, channelName: "Raid", kickRank: OWNER, rankOf: () => GENERAL },
+      });
+      before.destroy("empty");
+      cox.ticks(6);
+      for (const client of leaderFirst ? [leader, general] : [general, leader]) await clickEntrance(client);
+      cox.ticks(after);
+      const { raid } = party;
+      await cox.logout(leader);
+      cox.ticks(6);
+      assert.deepEqual([raid.destroyed, raid.map.isDestroyed(), inside(raid, general)], [false, false, true], `after ${after} ticks`);
+      assert.equal(heard(general, DESTROYED), false);
+
+      const back = cox.comeBack(leader);
+      if (!inside(raid, back)) await clickEntrance(back); // logged out before they were in: they walk in again
+      cox.ticks(3);
+      assert.deepEqual([inside(raid, back), party.isLeader(back.player)], [true, true], `after ${after} ticks`);
+      await cox.logout(general);
+      await cox.logout(back);
+      assertGone(raid, party);
+      assert.equal(isParty(party), false);
+    }
+  });
+}
 
 test("a leader who logs out on the mountain with nobody inside takes the party with them", async (t) => {
   const { raid, party, clients: [leader, second] } = await cox.party(t, 2, { begin: false });

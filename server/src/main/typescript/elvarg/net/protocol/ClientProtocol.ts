@@ -1125,20 +1125,27 @@ function packet(opcode: ServerPacket, payload: Buffer, lengthBytes: 0 | 1 | 2 = 
   ]);
 }
 
-/** The characters CP1252 has and Latin-1 has not, at 0x80 to 0x9f (the unused five left out). */
+/** The characters CP1252 has at 0x80 to 0x9f and Latin-1 has not, but for those PLAIN_PUNCTUATION writes plainly. */
 const CP1252_ONLY = new Map<number, number>([
-  [0x20ac, 0x80], [0x201a, 0x82], [0x0192, 0x83], [0x201e, 0x84], [0x2026, 0x85], [0x2020, 0x86], [0x2021, 0x87],
-  [0x02c6, 0x88], [0x2030, 0x89], [0x0160, 0x8a], [0x2039, 0x8b], [0x0152, 0x8c], [0x017d, 0x8e], [0x2018, 0x91],
-  [0x2019, 0x92], [0x201c, 0x93], [0x201d, 0x94], [0x2022, 0x95], [0x2013, 0x96], [0x2014, 0x97], [0x02dc, 0x98],
+  [0x20ac, 0x80], [0x0192, 0x83], [0x2020, 0x86], [0x2021, 0x87], [0x02c6, 0x88], [0x2030, 0x89], [0x0160, 0x8a],
+  [0x2039, 0x8b], [0x0152, 0x8c], [0x017d, 0x8e], [0x2022, 0x95], [0x02dc, 0x98],
   [0x2122, 0x99], [0x0161, 0x9a], [0x203a, 0x9b], [0x0153, 0x9c], [0x017e, 0x9e], [0x0178, 0x9f],
 ]);
 
-/** A string as the client reads it, in CP1252: dashes and curly quotes keep their own bytes instead of losing their high one. */
+/** Typed punctuation the game's fonts have no picture for (the dialogue font has none of it), as the plain characters they do have. */
+const PLAIN_PUNCTUATION: Record<string, string> = {
+  "\u2010": "-", "\u2011": "-", "\u2012": "-", "\u2013": "-", "\u2014": "-", "\u2015": "-", "\u2212": "-",
+  "\u2018": "'", "\u2019": "'", "\u201a": "'", "\u201b": "'",
+  "\u201c": '"', "\u201d": '"', "\u201e": '"',
+  "\u2026": "...",
+  "\u200b": "", // a zero-width space, which one Wiki transcript has
+};
+
+/** A string as the client reads it, in CP1252, with dashes, curly quotes and the ellipsis written plainly. */
 function cp1252(value: string): Buffer {
   return Buffer.from(value.replace(/[\u0100-\uffff]/g, (char) => {
     const byte = CP1252_ONLY.get(char.charCodeAt(0));
-    if (byte !== undefined) return String.fromCharCode(byte);
-    return char === "\u200b" ? "" : "?"; // a zero-width space, which one Wiki transcript has
+    return PLAIN_PUNCTUATION[char] ?? (byte === undefined ? "?" : String.fromCharCode(byte));
   }), "latin1");
 }
 

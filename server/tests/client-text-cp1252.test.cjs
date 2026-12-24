@@ -11,9 +11,14 @@ function shown(text) {
   return new TextDecoder('windows-1252').decode(body);
 }
 
-test('dashes and curly quotes reach the client as themselves', () => {
-  assert.equal(shown('Movario’s notes — page 1'), 'Movario’s notes — page 1');
-  assert.equal(shown('level 1–99, “caf\u00e9”…'), 'level 1–99, “caf\u00e9”…');
+// The dialogue font (497) has no picture and no width for these, so they are sent as characters it has.
+test('dashes, curly quotes and the ellipsis reach the client as plain ones', () => {
+  assert.equal(shown('Movario’s notes — page 1'), "Movario's notes - page 1");
+  assert.equal(shown('level 1–99, “caf\u00e9”…'), 'level 1-99, "caf\u00e9"...');
+});
+
+test('other CP1252 characters keep their own byte', () => {
+  assert.equal(shown('5\u20ac \u0160 \u0153'), '5\u20ac \u0160 \u0153');
 });
 
 test('a character the client font lacks does not turn into another one', () => {

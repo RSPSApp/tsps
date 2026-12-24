@@ -968,7 +968,7 @@ module.exports = function registerSongOfTheElves(api) {
       player.getPacketSender().sendVarbit(9016, 26);
     }
     if (FIRE_SUPPORT[event.stepId] && currentChapter(player) === 4 && wearingMourner(player)) {
-      addResistanceSupport(player, FIRE_SUPPORT[event.stepId], `fire:${event.stepId}`);
+      addResistanceSupport(player, FIRE_SUPPORT[event.stepId], `fire:${event.stepId}`, event);
     }
     if (event.kind === "message") {
       const itemByMessage = {
@@ -2044,7 +2044,7 @@ module.exports = function registerSongOfTheElves(api) {
     return Number(player.getAttribute(RESISTANCE_MEMBERS)) || 0;
   }
 
-  function addResistanceSupport(player, amount, key) {
+  function addResistanceSupport(player, amount, key, dialogue) {
     const completed = new Set(String(player.getAttribute(INCITEMENTS) ?? "").split(",").filter(Boolean));
     if (completed.has(key)) return;
     completed.add(key);
@@ -2059,6 +2059,13 @@ module.exports = function registerSongOfTheElves(api) {
     const missing = RESISTANCE_NEEDED - members;
     player.sendMessage(`<col=dc143c>${amount} new people have been recruited into the Ardougne Resistance.<br><col=dc143c>The Ardougne Resistance now has ${
       missing > 0 ? `${members} members. ${missing} more members are needed.` : `the required ${RESISTANCE_NEEDED} members.`}`);
+    if (missing === 0) {
+      const variant = "causing-an-insurrection-once-enough-people-have-been-recruited";
+      if (!dialogue) return startTranscript(api, player, 0, PAGE, variant);
+      const reminder = loadTranscripts(api)[PAGE].variants[variant];
+      // Keep the fire message and the following conversation without triggering its reward again.
+      dialogue.steps = dialogue.kind === "message" ? [{ type: "message", text: dialogue.text }, ...reminder] : reminder;
+    }
   }
 
   function resistanceCitizenName(event) {
@@ -2099,7 +2106,7 @@ module.exports = function registerSongOfTheElves(api) {
     const amount = CITIZEN_SUPPORT[name];
     if (!amount) return;
     const citizen = ["Aemad", "Kortan"].includes(name) ? "general-store" : name.toLowerCase();
-    addResistanceSupport(player, amount, `npc:${west ? "west" : "east"}:${citizen}`);
+    addResistanceSupport(player, amount, `npc:${west ? "west" : "east"}:${citizen}`, event);
   }
 
   function disguiseCondition(event) {

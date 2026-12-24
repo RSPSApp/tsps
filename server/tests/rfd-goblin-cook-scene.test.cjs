@@ -58,7 +58,7 @@ test("the player and Mudknuckles both face the cauldron from tick 3, wherever th
   // Capture 866-867: the cook on 2981,9909 turns to 2981,9910, the player on 2983,9910 to 2982,9910. He wanders in
   // the kitchen, so the talk can end several tiles off, north of the cauldron included.
   const NORTH = 1024, WEST = 512;
-  for (const at of [[2981, 9908, 0], [2982, 9909, 0], [2983, 9908, 0], [2982, 9907, 0], [2979, 9909, 0], [2977, 9910, 0], [2985, 9910, 0], [2981, 9915, 0]]) {
+  for (const at of [[2981, 9908, 0], [2982, 9909, 0], [2983, 9908, 0], [2983, 9910, 0], [2982, 9907, 0], [2979, 9909, 0], [2977, 9910, 0], [2985, 9910, 0], [2981, 9915, 0]]) {
     const s = await handCharcoal(t, at, GOBLIN_COOK);
     const cook = [...s.core.World.getNpcs()].find((npc) => npc?.getId?.() === GOBLIN_COOK && npc.__questSceneOwner === s.player);
     // Both actors' tiles, with the cook's first (2982,9908) as the copy's anchor.

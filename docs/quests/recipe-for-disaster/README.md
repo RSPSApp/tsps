@@ -292,7 +292,7 @@ Edge cases checked (unit tests unless said):
 Differences left as they are:
 - Resolved by osrsreboxed-db#214: the wise monkeys' first talk through "Who are you?" ends with the recipe in the export, and the hand-in has no unavailable marker after the King's spell line; the runtime fill and skip are gone.
 - No route from the rope landing to the crack (pre-existing on main): from the rope at 2807,9202 the click walks south to 2807,9194 and stops. Live walks round by the north to 2804,9199. A second click from there works.
-- After all eight, the Lumbridge dining room doors still open the empty frozen room. The recording stops before this.
+- After all eight, the Lumbridge dining room doors lead into the real dining room until the quest is complete (RFD-Finish). Ours: after completion the large doors still open the frozen room, with its empty chairs and nobody in it.
 - Not implemented: `100monkeyvisible`, the music changes, the type-115 chat echo of boxes, and the agility rope's fail and jail.
 - Journal lines for stages the recording does not show are authored (marked `// ours`).
 

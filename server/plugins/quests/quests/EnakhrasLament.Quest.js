@@ -181,6 +181,8 @@ module.exports = function registerEnakhrasLamentQuest(api) {
   const VARBIT_SEEN_PEDESTAL = 1618;
   const VARBIT_LARGEWALL_NEEDS_TRIMMING = 1620;
   const VARBIT_WHERE_IS_LAZIM = 1604;
+  const VARBIT_RUBBLE_TAKEN = 8067;
+  const VARBIT_BUSY = 12393;
   const VARBIT_ENAKHRA_FORM = 1605;
   const VARBIT_AKTHANAKOS_FORM = 1606;
   /** The wall's varbit: the stones laid, then what the last scene leaves of it. */
@@ -217,6 +219,7 @@ module.exports = function registerEnakhrasLamentQuest(api) {
   const ATTR_HEAD_CHOICE = "quest.enakhras_lament.head-choice";
   const ATTR_HEAD_MADE = "quest.enakhras_lament.head-made";
   const ATTR_WALL_TAKEN = "quest.enakhras_lament.wall-taken";
+  const ATTR_RUBBLE_TAKEN = "quest.enakhras_lament.rubble-taken";
   const ATTR_BODY_TOLD = "quest.enakhras_lament.body-told";
   const ATTR_POST_QUEST = "quest.enakhras_lament.post-quest";
   const ATTR_CAMULET_UNLIMITED = "quest.enakhras_lament.camulet-unlimited";
@@ -432,7 +435,7 @@ module.exports = function registerEnakhrasLamentQuest(api) {
   const BARRIER_Y = 9319;
   const PEDESTAL_TILE = { x: 3104, y: 9312, z: 1 };
   const MAGIC_BARRIER = ObjectIdentifiers.MAGIC_BARRIER; // 11005
-  const RUBBLE = ObjectIdentifiers.RUBBLE_13; // 34663
+  const RUBBLE = new Set([ObjectIdentifiers.RUBBLE_13, ObjectIdentifiers.RUBBLE_14, ObjectIdentifiers.RUBBLE_25]); // smaller as it is taken
   const WALL_MULTILOC_IDS = new Set([11026, 11027]); // Cache locs at 3100/3105, transform on varbit 1602.
   const SECRET_ENTRANCE = ObjectIdentifiers.SECRET_ENTRANCE; // 11050
   const BOULDER_NORTH_MULTILOC_ID = 11045; // Cache loc; transform on varbit 1598.
@@ -656,7 +659,8 @@ module.exports = function registerEnakhrasLamentQuest(api) {
       [VARBIT_LEFT_LEG_TAKEN, (bitfield & BIT_LEFT_LEG) !== 0 ? 1 : 0],
       [VARBIT_RIGHT_LEG_TAKEN, (bitfield & BIT_RIGHT_LEG) !== 0 ? 1 : 0],
       [VARBIT_LARGEWALL_MULTIVAR, stage >= STAGE_COMPLETE ? WALL_FALLEN
-        : attrNumber(player, ATTR_WALL_TAKEN) >= 3 ? 4 : attrNumber(player, ATTR_WALL_TAKEN)],
+        : Math.min(3, attrNumber(player, ATTR_WALL_TAKEN) + (hasBit(player, BIT_WALL_PLACED) ? 1 : 0))],
+      [VARBIT_RUBBLE_TAKEN, Math.min(3, attrNumber(player, ATTR_RUBBLE_TAKEN))],
       [VARBIT_WHERE_IS_LAZIM, lazimPlace(stage)],
       [VARBIT_SEEN_LARGER_BONEGUARD, stage >= STAGE_WALL_AGREED ? 1 : 0],
       [VARBIT_ENAKHRA_FORM, stage >= STAGE_COMPLETE ? 2 : 0],
@@ -1767,6 +1771,7 @@ module.exports = function registerEnakhrasLamentQuest(api) {
 
   function handleWallItem(event) {
     const { player, itemId } = event;
+    if (quest.getStage(player) >= STAGE_WALL_BUILT) return; // it takes no more stones
     if (itemId === SANDSTONE_5KG) {
       event.handled = true;
       if (quest.getStage(player) < STAGE_WALL_AGREED || !has(player, SANDSTONE_5KG)) return;
@@ -1785,7 +1790,12 @@ module.exports = function registerEnakhrasLamentQuest(api) {
       startTranscript(api, player, LAZIM_NPC_ID, PAGE, "middle-floor-of-enakhra-s-temple-using-chisel-on-the-wall");
       if (placed >= 3) {
         advanceTo(player, STAGE_WALL_BUILT);
-        startTranscript(api, player, LAZIM_NPC_ID, PAGE, "middle-floor-of-enakhra-s-temple-finishing-the-wall");
+        // 4255 and 5347: Enakhra cries out the tick after.
+        const stillThere = aboard(player);
+        TaskManager.submit(new CountdownTask(player, 1, () => {
+          if (!player.isRegistered() || !stillThere()) return;
+          startTranscript(api, player, ENAKHRA_NPC_ID, PAGE, "middle-floor-of-enakhra-s-temple-finishing-the-wall");
+        }));
       }
     }
   }
@@ -1917,7 +1927,7 @@ module.exports = function registerEnakhrasLamentQuest(api) {
   }
 
   function takeRubble(event) {
-    if (shownObject(event.player, event.objectId) !== RUBBLE) return;
+    if (!RUBBLE.has(shownObject(event.player, event.objectId))) return;
     event.handled = true;
     const { player } = event;
     if (quest.getStage(player) < STAGE_WALL_AGREED) return;
@@ -1929,8 +1939,11 @@ module.exports = function registerEnakhrasLamentQuest(api) {
     }
     // t5263: the animation; t5264: the stone.
     playFeedback(player, { animation: PICK_UP_ANIMATION });
+    player.getPacketSender().sendVarbit(VARBIT_BUSY, 1);
     TaskManager.submit(new CountdownTask(player, 1, () => {
-      if (player.isRegistered() && mayTake()) give(player, SANDSTONE_5KG, 1);
+      if (!player.isRegistered()) return;
+      player.getPacketSender().sendVarbit(VARBIT_BUSY, 0);
+      if (mayTake() && give(player, SANDSTONE_5KG, 1)) setAttrNumber(player, ATTR_RUBBLE_TAKEN, attrNumber(player, ATTR_RUBBLE_TAKEN) + 1);
     }));
   }
 
@@ -2242,6 +2255,7 @@ module.exports = function registerEnakhrasLamentQuest(api) {
   api.persistAttribute(ATTR_HEAD_CHOICE);
   api.persistAttribute(ATTR_HEAD_MADE);
   api.persistAttribute(ATTR_WALL_TAKEN);
+  api.persistAttribute(ATTR_RUBBLE_TAKEN, 0);
   api.persistAttribute(ATTR_BODY_TOLD, 0);
   api.persistAttribute(ATTR_POST_QUEST, 0);
   api.persistAttribute(ATTR_CAMULET_UNLIMITED);

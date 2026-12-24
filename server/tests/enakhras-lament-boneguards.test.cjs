@@ -225,3 +225,50 @@ test('a second player in the room is not touched by the first one\'s fight', asy
   assert.deepEqual([h.stage(f), h.stage(watcher), held(watcher)], [18, 17, false]);
   assert.ok(temple.shownAs(watcher, BIG_BONEGUARD));
 });
+
+const WALL_LOC = [11027, [3105, 9291]], RUBBLE = [11040, [3108, 9295]];
+const use = (f, [objectId, [x, y]], itemId) => h.dispatch(f, {
+  type: 'item_on_object', objectId, x, y, itemId, slot: f.player.getInventory().getItems().findIndex((item) => item?.getId() === itemId), widgetId: 149 << 16,
+});
+
+test('the wall rises as each stone is laid, and Enakhra cries out after the third is trimmed (545344de 4201-4261, 7471478c 5263-5350)', async (t) => {
+  const { CHISEL, SANDSTONE_5KG_ } = h.core.ItemIdentifiers;
+  const f = h.actor(t, { stage: 18, items: [CHISEL], at: [3105, 9293, 1] });
+  const wall = () => [1620, 1602].map((id) => sent(f, id));
+  for (let stone = 1; stone <= 3; stone++) {
+    await h.dispatch(f, { type: 'object_option', id: RUBBLE[0], x: RUBBLE[1][0], y: RUBBLE[1][1], clickType: 1 });
+    for (let i = 0; i < 12 && !f.player.getInventory().getAmount(SANDSTONE_5KG_); i++) h.tick(f);
+    assert.deepEqual([sent(f, 8067), sent(f, BUSY)], [stone, 0], 'the rubble');
+    await use(f, WALL_LOC, SANDSTONE_5KG_);
+    for (let i = 0; i < 12 && !wall()[0]; i++) h.tick(f);
+    assert.deepEqual(wall(), [1, stone]);
+    await use(f, WALL_LOC, CHISEL);
+    for (let i = 0; i < 12 && wall()[0]; i++) h.tick(f);
+    assert.deepEqual(wall(), [0, stone]);
+  }
+  assert.deepEqual([h.stage(f), h.shown(f)], [19, null]);
+  h.tick(f);
+  assert.deepEqual([h.shown(f)?.who, h.shown(f)?.text], ['Enakhra', 'No! What have you done?']);
+});
+
+test('one who teleports as the last stone is trimmed hears nothing', async (t) => {
+  const { CHISEL } = h.core.ItemIdentifiers;
+  const f = h.actor(t, { stage: 18, items: [CHISEL], at: [3105, 9292, 1], attributes: { [WALL]: 2, [BITS]: 1 << 17 } });
+  await use(f, WALL_LOC, CHISEL);
+  for (let i = 0; i < 4 && h.stage(f) < 19; i++) h.tick(f);
+  assert.equal(h.stage(f), 19);
+  f.player.moveTo(new h.core.Location(3222, 3218, 0));
+  h.ticks(f, 3);
+  assert.equal(h.shown(f), null);
+});
+
+test('nor does one who dies as it is trimmed', async (t) => {
+  const { CHISEL } = h.core.ItemIdentifiers;
+  const f = h.actor(t, { stage: 18, items: [CHISEL], at: [3105, 9292, 1], attributes: { [WALL]: 2, [BITS]: 1 << 17 } });
+  await use(f, WALL_LOC, CHISEL);
+  for (let i = 0; i < 4 && h.stage(f) < 19; i++) h.tick(f);
+  f.player.setHitpoints(0);
+  f.player.appendDeath();
+  h.ticks(f, 12);
+  assert.ok(!f.said.some(({ who }) => who === 'Enakhra'));
+});

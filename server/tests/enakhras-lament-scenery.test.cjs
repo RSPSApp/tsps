@@ -75,3 +75,16 @@ test('the map\'s rubble gives a stone', async (t) => {
   h.ticks(f, 4);
   assert.equal(f.player.getInventory().getAmount(h.core.ItemIdentifiers.SANDSTONE_5KG_), 1);
 });
+
+test('the wall takes no stone and no chisel before it is agreed or once it is built', async (t) => {
+  const { CHISEL, SANDSTONE_5KG_: STONE } = h.core.ItemIdentifiers;
+  const Q = 'quest.enakhras_lament.';
+  for (const [stage, taken] of [[17, 0], [19, 3], [20, 3]]) {
+    const f = h.actor(t, { stage, at: [3105, 9292, 1], items: [CHISEL, STONE], attributes: { [`${Q}wall-taken`]: taken } });
+    for (const itemId of [STONE, CHISEL]) {
+      await h.dispatch(f, { type: 'item_on_object', objectId: 11027, x: 3105, y: 9291, itemId, slot: f.player.getInventory().getSlotForItemId(itemId), widgetId: 149 << 16 });
+      h.ticks(f, 4);
+    }
+    assert.deepEqual([f.player.getInventory().getAmount(STONE), f.player.getAttribute(`${Q}wall-taken`), h.stage(f), h.shown(f)], [1, taken, stage, null], `stage ${stage}`);
+  }
+});

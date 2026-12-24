@@ -1041,13 +1041,13 @@ test('native auxiliary varbits mirror limbs, doors, rooms, braziers and wall for
       h.itemOnObject(I.SANDSTONE_5KG_, CACHE_WALL_RIGHT_MULTILOC);
     }
   }
-  assert.equal(h.varbits.get(1602), 4, 'finished wall');
+  assert.equal(h.varbits.get(1602), 3, 'finished wall');
   assert.equal(h.varbits.get(1620), 0, 'no longer needs trimming');
 
   // Login/bootstrap resends the auxiliary mirror after varp clobbering.
   h.varbits.clear();
   h.fire('player:bootstrap-complete');
-  assert.equal(h.varbits.get(1602), 4, 'bootstrap resends the wall to Quest Helper');
+  assert.equal(h.varbits.get(1602), 3, 'bootstrap resends the wall to Quest Helper');
   assert.equal(h.varbits.get(1589), 1, 'bootstrap resends limb flags');
 });
 

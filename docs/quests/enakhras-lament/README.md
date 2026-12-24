@@ -55,6 +55,8 @@ three blocked blows come with its lines and the third moves the quest on (4141-4
 three ticks after its last words (4275-4278; 5369-5372) and he is talked to separately. Its blow at a player without the
 prayer is on no public recording read.
 
+**The wall** rises when a stone is laid (1602 = 1, 2, 3, with 1620 = 1 until it is trimmed), and the rubble shrinks as stones are taken (8067 = 1, 2, 3; it can still be searched after that). Enakhra's "No! What have you done?" follows the last trim by a tick (545344de 4198-4255, 7471478c 5260-5347).
+
 ## Runs
 
 No run yet. Tracked in issue [#728](https://github.com/RSPSApp/tsps/issues/728) active (q032); PRs: [#1118](https://github.com/RSPSApp/tsps/pull/1118).

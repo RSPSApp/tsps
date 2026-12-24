@@ -1000,8 +1000,9 @@ module.exports = function registerTowerOfLifeQuest(api) {
       return;
     }
     if (stage === STAGE.BUILDER && !inside) {
+      // The player's line comes with the stage, on the tick the door opens (rsprox.com f82409b7009a44c5a18eb9b3e21e8fa2 tick 796).
       quest.setStage(player, STAGE.ENTERED);
-      later(player, 1, () => startTranscript(api, player, EFFIGY_NPC_ID, PAGE, "unfinished-work-entering-the-tower-of-life"));
+      startTranscript(api, player, EFFIGY_NPC_ID, PAGE, "unfinished-work-entering-the-tower-of-life");
     }
   }
 

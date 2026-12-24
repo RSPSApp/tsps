@@ -9,6 +9,7 @@ const h = require("./quest-capture-harness.cjs");
 
 const NPC = { EFFIGY: 6154, BONAFIDO: 3587, BLACK_EYE: 3596, NO_FINGERS: 3597, GUNS: 3599 };
 const ITEM = { HARD_HAT: 10862, SHIRT: 10863, TROUSERS: 10864, BOOTS: 10865, BEER: 1917 };
+const TOWER_DOOR = 21814, TOWER_DOOR_TILE = [2649, 3225];
 const PLANT = 21924; // tol_plant4
 const YARD = [2649, 3230, 0];
 const PLAYER_BOX = 217, NPC_BOX = 231, HEAD_CHILD = 2;
@@ -185,4 +186,18 @@ test("a placed pipe says so, and the liquid is heard as the last one locks (1427
   assert.deepEqual(sounds, [[PIPES_RUN_SOUND, 3, 0]]);
   h.ticks(f, 4);
   assert.equal(h.shown(f)?.text, "The machine is working!");
+});
+
+test("the first way in speaks on the tick the door opens, and the line stays up as the player walks through (796)", async (t) => {
+  const f = builder(t, 6, { dressed: true, at: [2649, 3225, 0] });
+  const shut = () => h.core.MapObjects.get(TOWER_DOOR, new h.core.Location(...TOWER_DOOR_TILE, 0), null) != null;
+  assert.ok(shut());
+  const line = "Wow, this place looks special. Best I look around for something to fix.";
+  await h.dispatch(f, { type: "object_option", id: TOWER_DOOR, x: TOWER_DOOR_TILE[0], y: TOWER_DOOR_TILE[1], clickType: 1 });
+  for (let i = 0; i < 15 && h.stage(f) !== 8; i++) h.tick(f);
+  assert.equal(h.shown(f)?.text, line, "the line comes on the stage's own tick");
+  assert.equal(shut(), false, "and so does the open door");
+  h.ticks(f, 3);
+  assert.ok(f.player.getLocation().getY() < TOWER_DOOR_TILE[1], "inside");
+  assert.equal(h.shown(f)?.text, line);
 });

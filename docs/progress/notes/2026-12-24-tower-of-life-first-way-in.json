@@ -1,0 +1,4 @@
+{
+  "item": "Quests/Tower of Life",
+  "note": "2026-12-24, branch fix/tower-of-life-rsprox-parity: the player's line on first entering the tower comes with tol_prog 8 on the tick the door opens, not a tick later (rsprox.com f82409b7009a44c5a18eb9b3e21e8fa2 tick 796)."
+}

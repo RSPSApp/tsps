@@ -46,6 +46,7 @@ The brothers' field NPCs (6235/6237/6239) are multinpcs on varp 320 at 0-5 and t
 | 4 | "Take a Karambwan vessel to my brother Tinsay..." showing (t6719) |
 | 5 | Tinsay's crafting manual box (t7761) |
 | 6 | the manual's hand-over box to Tiadeche (t7917) |
+| 7 | his Fishing XP after the quest, with the box (ec55f06b t3030, f4b5faa8 t3225) |
 
 ## Facts the plugin relies on
 
@@ -98,6 +99,8 @@ The brothers' field NPCs (6235/6237/6239) are multinpcs on varp 320 at 0-5 and t
   he skins it (human_cooking, 896) as it is continued and "Tamayu hands you some monkey skin and bones." comes 4
   ticks later with them (t7316-7324). After the quest: "Tamayu trains you in fighting technique." is a message
   box; the XP and the spear come as it is continued (75 t5102-5103).
+- **At home.** Tiadeche's and Tinsay's XP comes with their item box (ec55f06b t3030, t3087), Tamayu's with his spear's
+  box (ec55f06b t3148).
 - **Items.** Raw Karambwanji on a vessel loads every empty vessel, the tick after the click then every 2 ticks,
   with no message (t6004-6007). A tinderbox on jogre bones is lit as logs are: the bones on the ground, "You
   attempt to light the Jogre bones." and human_createfire, the roll 3 ticks later, a step aside, and the tick

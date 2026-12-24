@@ -140,14 +140,15 @@ module.exports = function attachTiadeche(api, t) {
         event.after = () => player.getPacketSender().sendJingle(MANUAL_JINGLE, 0);
         return;
       case TRAINS:
+        // Varp 321 6 -> 7 and the XP with the box (ec55f06b t3030).
+        if (progress(player) < TIADECHE.CLAIMED) {
+          t.setState(player, KEY.TIADECHE, TIADECHE.CLAIMED);
+          t.addXp(player, Skill.FISHING, 5000);
+        }
         event.box = { items: [ITEM.RAW_KARAMBWAN] };
         return;
       case FISHING_XP:
-        if (progress(player) < TIADECHE.CLAIMED) {
-          t.addXp(player, Skill.FISHING, 5000);
-          t.setState(player, KEY.TIADECHE, TIADECHE.CLAIMED);
-        }
-        event.handled = true;
+        event.handled = true; // came with the box
         return;
       default:
         if (CONTINUES.has(stepId)) event.handled = true;

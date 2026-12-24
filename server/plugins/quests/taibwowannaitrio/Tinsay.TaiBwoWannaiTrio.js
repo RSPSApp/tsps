@@ -188,13 +188,14 @@ module.exports = function attachTinsay(api, t) {
         // The Wiki runs the two sentences together ("technique.You"); live breaks the line there.
         event.text = TRAINS_TEXT;
         event.box = { items: [ITEM.MARINATED_BONES] };
+        // The XP with the box (ec55f06b t3087).
+        if (progress(player) < TINSAY.CLAIMED) {
+          t.setState(player, KEY.TINSAY, TINSAY.CLAIMED);
+          t.addXp(player, Skill.COOKING, 5000);
+        }
         return;
       case COOKING_XP:
-        if (progress(player) < TINSAY.CLAIMED) {
-          t.addXp(player, Skill.COOKING, 5000);
-          t.setState(player, KEY.TINSAY, TINSAY.CLAIMED);
-        }
-        event.handled = true;
+        event.handled = true; // came with the box
     }
   }
 

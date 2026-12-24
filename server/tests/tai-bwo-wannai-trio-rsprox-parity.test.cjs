@@ -68,3 +68,44 @@ test("the scroll: the raw Karambwan at zoom 400, 78,128, and jingle 153 (fbeb42e
   assert.deepEqual(sent(f, "sendInterfacePosition").map((row) => row.slice(2)).at(-1), [(SCROLL << 16) | 5, 78, 128]);
   assert.deepEqual(sent(f, "sendJingle").map((row) => row[2]), [153]);
 });
+
+// ------------------------------------------------------------------ the brothers at home
+
+for (const level of [5, 60]) test(`Tiadeche at home, Fishing ${level}: the XP and varp 321 at 7 come with his box, and the talk goes on (ec55f06b t3030, f4b5faa8 t3225)`, async (t) => {
+  const f = actor(t, { at: BY_TIADECHE, stage: 6, attributes: { [K("tiadeche")]: 6 } });
+  f.player.getSkillManager().setExperience(S.FISHING, 0);
+  f.player.getSkillManager().setMaxLevels(S.FISHING, level).setCurrentLevel(S.FISHING, level, false);
+  const fishing = xp(f, S.FISHING), npc = h.spawn(f, TIADECHE, [2912, 3118, 0]);
+  await h.talk(f, npc);
+  await until(f, "I wish to reward you for helping me.");
+  assert.equal(xp(f, S.FISHING), fishing);
+  await until(f, "Tiadeche trains you in fishing technique.");
+  assert.equal(xp(f, S.FISHING) - fishing, 5000, "with the box");
+  assert.equal(varp(f, 321), 7);
+  await h.continueLine(f);
+  assert.equal(h.shown(f)?.text, "Thanks.");
+  await h.continueLine(f);
+  h.ticks(f, 10);
+  await h.talk(f, npc);
+  assert.equal(h.shown(f)?.text, "Hello, Tiadeche.");
+  assert.equal(xp(f, S.FISHING) - fishing, 5000, "once");
+});
+
+test("Tinsay at home: the XP comes with his box, once (ec55f06b t3087)", async (t) => {
+  const f = actor(t, { at: BY_TINSAY, stage: 6, attributes: { [K("tinsay")]: 7 } });
+  const cooking = xp(f, S.COOKING), npc = h.spawn(f, TINSAY, [2766, 2971, 0]);
+  await h.talk(f, npc);
+  await until(f, "Tinsay trains you in cooking technique.");
+  assert.equal(xp(f, S.COOKING) - cooking, 5000);
+  await until(f, "Okay...");
+  await h.continueLine(f);
+  h.ticks(f, 10);
+  await h.talk(f, npc);
+  assert.equal(xp(f, S.COOKING) - cooking, 5000);
+});
+
+test("an old save with Tiadeche's reward taken sends varp 321 at 7 at login", (t) => {
+  const f = actor(t, { at: BY_TIADECHE, stage: 6, attributes: { [K("tiadeche")]: 7 } });
+  h.PM.emitPlayerLogin({ player: f.player, username: f.player.getUsername() });
+  assert.equal(varp(f, 321), 7);
+});

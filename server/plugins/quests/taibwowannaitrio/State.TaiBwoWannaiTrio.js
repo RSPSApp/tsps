@@ -11,8 +11,8 @@
  *
  * Tiadeche's progress is the native tbwt_tiadeche varp (321), mirrored from the saved attribute: 1 met,
  * 2 he wants a Karambwan, 3 he has the baited vessel, 4 he asks for the vessel to go to Tinsay, 5
- * Tinsay's manual, 6 the manual is his (local 1001562 ticks 6182-7917). 7 (post-quest Fishing XP
- * claimed) stays in the attribute only. Tinsay, Tamayu and Lubufu have no varp live sends; their
+ * Tinsay's manual, 6 the manual is his (local 1001562 ticks 6182-7917), 7 his Fishing XP after the quest
+ * (ec55f06b t3030, f4b5faa8 t3225). Tinsay, Tamayu and Lubufu have no varp live sends; their
  * progress is saved attributes, as before (Cookers.Cooking.js and BarbarianTraining.plugin.js read
  * Tinsay's and Tamayu's).
  */
@@ -141,7 +141,7 @@ module.exports = function createState(api) {
     if (t.state(player, key) < value) t.setState(player, key, value);
   };
   t.sendTiadecheVarp = (player) => {
-    player.getPacketSender().sendConfig(t.TIADECHE_VARP, Math.min(t.state(player, t.KEY.TIADECHE), t.TIADECHE.DONE));
+    player.getPacketSender().sendConfig(t.TIADECHE_VARP, t.state(player, t.KEY.TIADECHE));
   };
   t.held = (player, itemId, amount = 1) => player.getInventory().getAmount(itemId) >= amount;
   t.take = (player, itemId, amount = 1) => player.getInventory().deleteNumber(itemId, amount);

@@ -102,7 +102,10 @@ function canRepair(inventory, ids) {
   return inventory.contains(ids.IBANS_STAFF_2) && coinPaymentPlan(inventory, ids.COINS, REPAIR_COST) !== null;
 }
 
-/** The broken staff and the coins for a whole one. His other menu offers it without the price's condition, so ask first. */
+/**
+ * The broken staff and the coins for a whole one. His other menu offers it without the price's condition, so ask first;
+ * the refusal's words are ours.
+ */
 function repairStaff(event, registry) {
   const { player, npcId, stepId } = event;
   if (event.handled || !isDarkMage(npcId, registry.core) || !isActivePlayer(player)) return;

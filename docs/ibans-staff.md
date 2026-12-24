@@ -17,7 +17,7 @@ How it works here:
 
 - The count is the item meta `ibans-staff:charges`. A staff with no saved count is full, which is how the quest reward, an upgrade and a repair hand it out.
 - `magic:cast-committed` spends the charges when the cast is paid for; `onSpellDisabled` refuses Iban Blast at 0 charges. A player cast on the last charge leaves 0.
-- The Dark Mage's "Can you recharge my Staff of Iban?" branch answers its two conditions (already full / not enough coins) and takes the payment. The transcript's text says 100,000 coins; for the upgraded staff the plugin charges 250,000.
+- The Dark Mage's "Can you recharge my Staff of Iban?" branch answers its two conditions (already full / not enough coins) and takes the payment. The transcript only has the ordinary staff's words (100,000 coins); for the upgraded staff his reply and his menu name 250,000, which is ours, and that is what he takes. If the staff to recharge changes while the menu is open, the talk ends and nothing is taken.
 - `item:fill-charges` hands loadouts a full staff.
 
 Checked through the agent MCP (not the empty-staff refusal, which only the unit test covers): Check on the upgraded staff reads 2,500; three NPC casts took the staff from 120 to 117; one cast on a player takes 2; the Dark Mage takes 100,000 coins and restores 120.

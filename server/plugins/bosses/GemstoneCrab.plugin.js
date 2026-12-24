@@ -508,7 +508,10 @@ const WAYS = [
 ];
 const HERE = "here";
 const LOST = "lost";
-/** Step id -> the answer it is for. Ours: the option's "it's heading [direction]" (9Mxijo) isn't used, as nothing shows when he knows. */
+/**
+ * Step id -> the answer it is for. "Directions" has two lines for a crab between mines: it "has just been downed" (apAGdr)
+ * and it "is moving" (9Mxijo, with its heading). Ours: only the first is used, as no source has the moment of the switch.
+ */
 const RU_MERALD_ANSWERS = new Map([
   ["EsFQs4", [HERE]], ["wTKqhu", [LOST, ...WAYS.flat()]], ["apAGdr", [LOST]],
   ["kl3pnG", ["north"]], ["SuL5v6", ["north east"]], ["2pIcqK", ["north west"]],

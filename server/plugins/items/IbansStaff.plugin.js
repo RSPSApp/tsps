@@ -14,6 +14,8 @@ const UPGRADED_RECHARGE_COST = 250000;
 const FULLY_CHARGED_CONDITION_IDS = ["tD91in", "OEPkFi"];
 const CANNOT_AFFORD_CONDITION_IDS = ["hReddn", "n92utA"];
 const RECHARGE_PAYMENT_ACTION_ID = "LfIGD_";
+/** His reply and his menu both name the ordinary staff's price. */
+const RECHARGE_PRICE = /[\d,]+(?= coins to recharge)/;
 const IBAN_BLAST_SPELL = "IBAN_BLAST";
 
 let core;
@@ -103,13 +105,41 @@ function rechargeCondition({ player, npcId, stepId }) {
   return null;
 }
 
+/**
+ * The Wiki gives the upgraded staff its own price (Iban's staff (u): 250,000 coins) but only the ordinary staff's words.
+ * Ours: the same words with that price in them.
+ */
+function withRechargePrice(player, words) {
+  const staff = rechargeableStaff(player);
+  return staff ? words.replace(RECHARGE_PRICE, rechargeCost(staff).toLocaleString("en-US")) : words;
+}
+
+function rechargeReply(event) {
+  if (isDarkMage(event.npcId) && typeof event.text === "string") event.text = withRechargePrice(event.player, event.text);
+}
+
+function rechargeMenu(event) {
+  if (!isDarkMage(event.npcId)) return;
+  event.options = event.options.map((option) =>
+    RECHARGE_PRICE.test(option.text) ? { ...option, text: withRechargePrice(event.player, option.text) } : option);
+}
+
+/** Wielding the ordinary staff leaves the menu open and the upgraded one to recharge: its price wasn't the one agreed to. */
+function rechargeChoice(event) {
+  if (!isDarkMage(event.npcId) || !RECHARGE_PRICE.test(event.option)) return;
+  if (withRechargePrice(event.player, event.option) !== event.option) event.end = true;
+}
+
 function rechargePayment(event) {
   const { player, npcId, stepId } = event;
   if (!isDarkMage(npcId) || stepId !== RECHARGE_PAYMENT_ACTION_ID || event.handled) return;
   event.handled = true;
   const staff = rechargeableStaff(player);
   const cost = staff ? rechargeCost(staff) : 0;
-  if (!staff || chargesOf(staff) >= capacityOf(staff.getId()) || coinsHeld(player) < cost) return;
+  if (!staff || chargesOf(staff) >= capacityOf(staff.getId()) || coinsHeld(player) < cost) {
+    event.end = true;
+    return;
+  }
   player.getInventory().deleteNumber(core.ItemIdentifiers.COINS, cost);
   setCharges(staff, capacityOf(staff.getId()));
   player.getInventory().refreshItems();
@@ -143,6 +173,9 @@ module.exports = {
     api.onItemAction("Iban's staff (o)", { Check: checkCharges });
     api.onItemAction("Iban's staff (u) (o)", { Check: checkCharges });
     api.onNpcDialogueCondition(rechargeCondition);
+    api.onCustomEvent("npc-dialogue:line", rechargeReply);
+    api.onCustomEvent("npc-dialogue:menu", rechargeMenu);
+    api.onCustomEvent("npc-dialogue:choice", rechargeChoice);
     api.onCustomEvent("npc-dialogue:action", rechargePayment);
     api.onCustomEvent("item:fill-charges", fillCharges);
   },

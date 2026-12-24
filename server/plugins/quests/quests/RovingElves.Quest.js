@@ -335,7 +335,10 @@ module.exports = function registerRovingElvesQuest(api) {
   function tradeWithIslwyn(event) {
     if (!ISLWYN_NPC_IDS.has(event.npcId)) return false;
     if (!quest.isComplete(event.player)) return islwynTalk(event, BUSY_ISLWYN);
-    return islwynTalk(event, SALES, (steps) => optionSteps(steps, SALES_QUESTION)?.filter((step) => step.type === "choice"));
+    const menuOnly = (steps) => steps?.filter((step) => step.type === "choice");
+    // In Prifddinas his own page's menu: the quest page's answers send the player to the forest and to Arianwyn.
+    if (CITY_ISLWYN_NPC_IDS.has(event.npcId)) return islwynTalk(event, CITY_ISLWYN_TALK, menuOnly);
+    return islwynTalk(event, SALES, (steps) => menuOnly(optionSteps(steps, SALES_QUESTION)));
   }
 
   /** His city page only has the answers for a player without the coins; the quest page's option has both. */

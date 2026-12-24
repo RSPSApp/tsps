@@ -1396,7 +1396,6 @@ module.exports = function registerTheFremennikIslesQuest(api) {
       player.getInventory().deleteNumber(COINS, count * CURING_PRICE);
       player.getInventory().deleteNumber(YAK_HIDE, count);
       player.getInventory().adds(CURED_YAK_HIDE, count);
-      player.sendMessage(`Thakkrad cures ${count === 1 ? "the yak-hide" : `${count} yak-hides`} for ${count * CURING_PRICE} coins.`);
       return;
     }
     if (MAWNIS_IDS.has(npcId) && option === "Very well, I accept.") {

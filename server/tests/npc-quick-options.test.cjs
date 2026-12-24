@@ -44,8 +44,11 @@ async function meet(t, npcId, [x, y, z = 0], setup = {}) {
       const current = player.getDialogueManager().getCurrent();
       if (options) {
         shown.push(options.join(" | "));
-        const choice = choices.shift();
-        if (choice === undefined) break;
+        const next = choices.shift();
+        if (next === undefined) break;
+        // [act, choice]: what the player does while the menu is open, then the choice.
+        const [act, choice] = Array.isArray(next) ? next : [null, next];
+        act?.();
         const picked = options.findIndex((text) => text.includes(choice));
         assert.ok(picked >= 0, `no "${choice}" in ${shown.at(-1)}`);
         answer(picked + 1);
@@ -212,6 +215,51 @@ test("the Dark Mage's Staves recharges, upgrades and repairs for the prices of h
   }
 });
 
+test("the Dark Mage names and takes the price of the staff brought, by option and by talk", async (t) => {
+  const { setCharges, chargesOf } = require("../plugins/items/IbansStaff.plugin")._test;
+  const cases = [["IBANS_STAFF", 100000, "100,000", 120], ["IBANS_STAFF_O_", 100000, "100,000", 120], ["IBANS_STAFF_U_", 250000, "250,000", 2500], ["IBANS_STAFF_U_O_", 250000, "250,000", 2500]];
+  for (const [name, price, words, full] of cases) {
+    for (const path of [["Staves", "Recharge"], ["Talk-to", "recharge my"]]) {
+      const label = `${name}, ${path[0]}`;
+      const m = await meet(t, 4558, [2457, 3309], { quests: DONE });
+      m.give([m.I[name]], [m.I.COINS, price - 1]);
+      const staff = m.player.getInventory().getItems().find((item) => item.getId() === m.I[name]);
+      setCharges(staff, 5);
+      assert.equal((await m.talk(...path)).at(-1), `I'll want ${words} coins to recharge the Staff of Iban.`, label);
+      assert.deepEqual([m.held(m.I.COINS), chargesOf(staff)], [price - 1, 5], label);
+      m.give([m.I.COINS, 1]);
+      assert.equal((await m.talk(...path)).at(-1), `Pay ${words} coins to recharge it. | Don't pay.`, label);
+      assert.deepEqual([m.held(m.I.COINS), chargesOf(staff)], [price, 5], label);
+      await m.talk(...path, `Pay ${words}`);
+      assert.deepEqual([m.held(m.I.COINS), chargesOf(staff)], [0, full], label);
+    }
+  }
+});
+
+test("the Dark Mage takes nothing when the staff or the coins changed while his price was on screen", async (t) => {
+  const { setCharges, chargesOf } = require("../plugins/items/IbansStaff.plugin")._test;
+  const { ItemActionPacketListener } = require("../dist/net/packet/impl/ItemActionPacketListener");
+  const recharged = ({ messages }) => messages.some((text) => text.includes("recharges your Staff of Iban"));
+  const both = await meet(t, 4558, [2457, 3309], { quests: DONE });
+  for (const skill of [both.core.Skill.ATTACK, both.core.Skill.MAGIC]) both.player.getSkillManager().setCurrentLevel(skill, 99).setMaxLevel(skill, 99);
+  both.give([both.I.IBANS_STAFF], [both.I.IBANS_STAFF_U_], [both.I.COINS, 300000]);
+  const [plain, upgraded] = both.player.getInventory().getItems();
+  [plain, upgraded].forEach((staff) => setCharges(staff, 5));
+  const wield = () => ItemActionPacketListener.handleAction(both.player, both.core.Inventory.INTERFACE_ID, both.I.IBANS_STAFF, 0, 1, "wield");
+  await both.talk("Staves", "Recharge", [wield, "Pay 100,000"]);
+  assert.equal(both.player.getEquipment().get(3).getId(), both.I.IBANS_STAFF, "wielded with the menu open");
+  assert.deepEqual([both.held(both.I.COINS), chargesOf(upgraded), recharged(both)], [300000, 5, false]);
+  await both.talk("Staves", "Recharge", "Pay 250,000");
+  assert.deepEqual([both.held(both.I.COINS), chargesOf(upgraded), recharged(both)], [50000, 2500, true]);
+
+  const poorer = await meet(t, 4558, [2457, 3309], { quests: DONE });
+  poorer.give([poorer.I.IBANS_STAFF], [poorer.I.COINS, 100000]);
+  setCharges(poorer.player.getInventory().getItems()[0], 5);
+  const spend = () => poorer.player.getInventory().deleteNumber(poorer.I.COINS, 1);
+  await poorer.talk("Staves", "Recharge", [spend, "Pay 100,000"]);
+  assert.deepEqual([poorer.held(poorer.I.COINS), chargesOf(poorer.player.getInventory().getItems()[0]), recharged(poorer)], [99999, 5, false]);
+});
+
 test("Ru Merald's Directions point from his mine to the crab's", async (t) => {
   const { state, spawnCrab } = require("../plugins/bosses/GemstoneCrab.plugin")._test;
   const mines = [[1270, 3162], [1347, 3100], [1252, 3034]];
@@ -246,7 +294,9 @@ test("Thakkrad's Craft-goods cures yak-hides for 5 coins each once he will", asy
   assert.equal((await m.talk("Craft-goods", "Cure my")).at(-1), "You don't have enough gold to pay me!");
   m.give([m.I.COINS, 1]);
   m.fillPack();
-  await m.talk("Craft-goods", "Cure my", "Cure one");
+  const { length } = m.messages;
+  assert.equal((await m.talk("Craft-goods", "Cure my", "Cure one")).at(-1), "There you go.");
+  assert.deepEqual(m.messages.slice(length), [], "he says it, and the chat box stays as it is (rsprox 3027:8055)");
   assert.deepEqual([m.held(m.I.CURED_YAK_HIDE), m.held(m.I.YAK_HIDE), m.held(m.I.COINS)], [1, 2, 10]);
   await m.talk("Craft-goods", "Cure my", "Cure all");
   assert.deepEqual([m.held(m.I.CURED_YAK_HIDE), m.held(m.I.YAK_HIDE), m.held(m.I.COINS)], [3, 0, 0]);
@@ -266,8 +316,14 @@ test("Islwyn trades crystal equipment in Prifddinas after Roving Elves", async (
       m.player.getInventory().deleteNumber(m.I.LOGS, 1);
       await m.talk(option, "buy a bow", "Here's 900,000");
       assert.deepEqual([m.held(m.I.CRYSTAL_BOW_3), m.held(m.I.COINS)], [1, 100000], option);
+      // His city page's answers, not the forest's ("She'll be wandering the forest somewhere", "taken to Arianwyn").
+      assert.deepEqual((await m.talk(option, "crystal seeds")).slice(-3),
+        ["What should I do with crystal seeds?", "Ilfeen can chant them into new items for you.", "I'll keep an eye out for her, thanks."], option);
+      assert.equal((await m.talk(option, "passing by")).at(-1), "No, I'm just passing by.", option);
     }
   }
+  const forest = await meet(t, 8675, [2205, 3190], { quests: DONE });
+  assert.match((await forest.talk("Trade", "crystal seeds")).join(" / "), /wandering the forest somewhere/);
 });
 
 test("every member of the Warriors' Guild staff pays the tokens out, Sloane and his stand-in included", async (t) => {

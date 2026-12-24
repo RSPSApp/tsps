@@ -7,11 +7,13 @@
 // INPUT. RSProx transcripts, each line prefixed with its recording and a colon (as `rg --with-filename` does): the
 // files RSProx's TranscribeCommandKt writes, with a `[tick]` header before each tick,
 //
-//   rg -N --with-filename --glob "*.txt" "^(\[[0-9]+\]$| +\[(add|del|telejump)\] npc=| +\[rebuild)" <transcripts>
+//   rg -N --with-filename --glob "*.txt" "^(\[[0-9]+\]$| +\[(add|del|telejump|teleport)\] npc=| +\[rebuild)" <transcripts>
 //
-// or the text rsprox.com shows, whose lines start with `t<tick>`. The recording's name is the file's name without
-// its ending: a number is an rsprox.net recording, anything else an rsprox.com one. Leave out Leagues, Deadman,
-// beta and event worlds: this script can't tell them. Instances are left out here.
+// or the text rsprox.com shows, whose lines start with `t<tick>`. A spot's move is a [telejump] or a [teleport], by a
+// flag in the packet. RSProx before 23 December 2024 left out where it went (its commit 98739611a): transcribe such a
+// file again, or its spots seem to stand still. The recording's name is the file's name without its ending: a number
+// is an rsprox.net recording, anything else an rsprox.com one. Leave out Leagues, Deadman, beta and event worlds: this
+// script can't tell them. Instances are left out here.
 //
 // WHICH SPOTS. The ids npc-spawns.json spawns as a "Fishing spot" or "Rod Fishing spot", without NOT_MOVED_HERE.
 // So correct a place's spawns first. One id's tiles within a map square of each other are one place.
@@ -53,7 +55,9 @@ const NOT_MOVED_HERE = new Set([
   635, 3317, 4079, 4080, 4081, 4082, 6731, 9478, // quest and tutorial spots
 ]);
 
-const NPC_LINE = /\[(add|del|telejump)\] npc=\(index=(\d+), id=(\S+) \((\d+)\), coord=\((\d+), (\d+), (\d+)\)\)(?:.*?newcoord=\((\d+), (\d+), (\d+)\))?/;
+/** "<file>:<line>". The file may be an absolute Windows path, whose drive has a colon of its own. */
+const INPUT_LINE = /^((?:[A-Za-z]:[\\/])?[^:]*):(.*)$/;
+const NPC_LINE = /\[(add|del|telejump|teleport)\] npc=\(index=(\d+), id=(\S+) \((\d+)\), coord=\((\d+), (\d+), (\d+)\)\)(?:.*?newcoord=\((\d+), (\d+), (\d+)\))?/;
 const tileKey = ([x, y]) => `${x},${y}`;
 const reach = (a, b) => Math.max(Math.abs(a[0] - b[0]), Math.abs(a[1] - b[1]));
 const byTile = (a, b) => a[0] - b[0] || a[1] - b[1];
@@ -85,11 +89,12 @@ export function createReader(ids) {
   return {
     looks,
     line(raw) {
-      const split = raw.indexOf(":");
-      if (split < 0) return;
-      const file = path.basename(raw.slice(0, split)).replace(/\.txt$/, "");
+      const input = INPUT_LINE.exec(raw);
+      if (!input) return;
+      // win32's basename splits at both kinds of slash.
+      const file = path.win32.basename(input[1]).replace(/\.txt$/, "");
       if (file !== recording) { closeAll(); open = new Map(); recording = file; tick = 0; instance = false; }
-      const text = raw.slice(split + 1);
+      const text = input[2];
       const header = /^\[(\d+)\]\s*$/.exec(text) ?? /^t(\d+)\b/.exec(text);
       if (header) tick = Number(header[1]);
       const rebuild = /\[rebuild_(\w+?)(?:_v\d+)?\]/.exec(text);

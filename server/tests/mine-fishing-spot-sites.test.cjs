@@ -7,7 +7,7 @@ const script = import("../scripts/mine-fishing-spot-sites.mjs");
 const npc = (index, id, [x, y]) => `npc=(index=${index}, id=0_1_1_spot (${id}), coord=(${x}, ${y}, 0))`;
 const add = (index, id, tile) => `        [add] ${npc(index, id, tile)}, spawnangle=south`;
 const del = (index, id, tile) => `        [del] ${npc(index, id, tile)}`;
-const jump = (index, id, tile, [x, y]) => `        [telejump] ${npc(index, id, tile)}, newcoord=(${x}, ${y}, 0)`;
+const jump = (index, id, tile, [x, y], event = "telejump") => `        [${event}] ${npc(index, id, tile)}, newcoord=(${x}, ${y}, 0)`;
 
 /** ticks: [[recording, tick, ...lines]] */
 async function read(ticks, ids = [7]) {
@@ -38,6 +38,37 @@ test("a jump on film, and the same spot on another tile later, make a site", asy
     id: 7, name: "0_1_1_spot", plane: 0, spots: 2, tiles: [A, B, C], jumps: 2, moved: 1,
     gap: { min: 300, max: 300, median: 300, n: 1 }, recordings: [1000],
   }]);
+});
+
+// RSProx writes one or the other by the packet's jump flag: rsprox 1437 (revision 224) has Jatizso's as [teleport], first at tick 8131.
+test("a [teleport] is a jump as much as a [telejump]: its spot doesn't seem to stand still", async () => {
+  const { mergeSites } = await script;
+  for (const event of ["telejump", "teleport"]) {
+    const looks = await read([
+      ["01437", 7000, add(1, 7, A), add(2, 7, B)],
+      ["01437", 8131, jump(1, 7, A, C, event)],
+      ["01437", 8400, del(1, 7, C), del(2, 7, B)],
+    ]);
+    const [site] = mergeSites([], looks).sites;
+    assert.deepEqual([site.tiles, site.jumps, site.still], [[A, B, C], 1, undefined], event);
+  }
+});
+
+test("absolute Windows paths: the drive's colon isn't the end of the file's name", async () => {
+  const { createReader, describePlace } = await script;
+  for (const root of ["C:\\rsprox_transcripts\\224\\", "C:/rsprox_transcripts/224/", "/srv/rsprox_transcripts/224/", ""]) {
+    const reader = createReader(new Set([7]));
+    // Two recordings whose spots have the same indexes.
+    for (const [file, tick, tile] of [["01437", 8131, A], ["01438", 12, B]]) {
+      for (const line of [`[${tick}]`, add(1, 7, tile), add(2, 7, C), `[${tick + 50}]`, del(1, 7, tile)]) reader.line(`${root}${file}.txt:${line}`);
+    }
+    const looks = reader.end();
+    assert.deepEqual(looks.map(({ recording, index, tile, from, to }) => [recording, index, tile, from, to]), [
+      ["01437", 1, A, 8131, 8181], ["01437", 2, C, 8131, 8181], ["01438", 1, B, 12, 62], ["01438", 2, C, 12, 62],
+    ], root);
+    const { spots, jumps, moved, recordings } = describePlace(looks);
+    assert.deepEqual({ spots, jumps, moved, recordings }, { spots: 2, jumps: 0, moved: 0, recordings: [1437, 1438] }, root);
+  }
 });
 
 test("rsprox.com's lines carry their own ticks, and its recordings keep their long ids", async () => {

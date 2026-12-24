@@ -63,6 +63,8 @@ staff) was not recorded anywhere and follows the Wiki and Quest Helper.
   continue; at T+3 the smoke puff (animation 804, a smokepuff graphic on his tile and the smokepuff
   area sound, range 10); gone, and the line continuable, at T+7; the quest completes at
   T+9 without a continue.
+- **The completion scroll (rsprox.com fd848627 t3143):** a yew longbow at zoom 400, placed at 78,128,
+  with jingle 153.
 
 ## Findings
 

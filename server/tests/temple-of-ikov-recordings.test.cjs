@@ -8,6 +8,7 @@ require("./helpers/clean-hook-log.cjs");
 const h = require("./quest-capture-harness.cjs");
 
 const [WINELDA, WINELDA_AT] = [3447, [2655, 9876, 0]];
+const SCROLL_MODEL = (153 << 16) | 5;
 let core, I;
 
 before(async () => {
@@ -44,3 +45,14 @@ for (const at of [[2654, 9876, 0], [2656, 9876, 0]]) {
     assert.deepEqual(calls.map(({ args }) => args.slice(0, 3)), [[at[0], at[1], 50], [2664, 9876, 50]]);
   });
 }
+
+test("the completion scroll: the longbow's size and place, and the jingle", (t) => {
+  const f = actor(t, { stage: 70, at: [3122, 3487, 0] });
+  const calls = sent(f, "sendJingle", "sendInterfacePosition");
+  h.quest().complete(f.player);
+  h.ticks(f, 1);
+  assert.deepEqual(calls.map(({ name, args }) => [name, ...args]).filter(([name, uid]) => name === "sendJingle" || uid === SCROLL_MODEL),
+    [["sendJingle", 153, 0], ["sendInterfacePosition", SCROLL_MODEL, 78, 128]]);
+  assert.deepEqual(f.calls.filter(({ name, args }) => name === "sendItemOnInterfaces" && args[0] === SCROLL_MODEL)
+    .map(({ args }) => args.slice(1)), [[I.YEW_LONGBOW, 400]]);
+});

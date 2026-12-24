@@ -174,6 +174,10 @@ module.exports = function registerTempleOfIkovQuest(api) {
   const bridgeApproaches = new WeakMap(), bridgePassages = new WeakMap(), bridgeOrigins = new WeakMap();
 
 
+  // The completion scroll as rsprox.com fd848627 tick 3143 has it (if_setobject, if_setposition, midi_jingle).
+  const SCROLL_LONGBOW_ZOOM = 400;
+  const SCROLL_LONGBOW_POSITION = [78, 128];
+  const COMPLETION_JINGLE = 153;
   const START_LINE_PREFIX = "Here is my pendant.";
   const SKILL_WARNING_STEP_ID = "UdGTse";
   const LOST_PENDANT_STEP_ID = "BH3ct0";
@@ -1940,8 +1944,11 @@ module.exports = function registerTempleOfIkovQuest(api) {
       { skillId: Skill.RANGED.getIndex(), amount: 10500, label: "Ranged" },
       { skillId: Skill.FLETCHING.getIndex(), amount: 8000, label: "Fletching" },
     ],
-    // The user's capture tick 3173: a yew longbow, and only these three lines.
+    // The user's capture tick 3173 and rsprox.com fd848627 tick 3143: a yew longbow, and only these three lines.
     scrollItemId: ItemIdentifiers.YEW_LONGBOW,
+    scrollItemZoom: SCROLL_LONGBOW_ZOOM,
+    scrollItemPosition: SCROLL_LONGBOW_POSITION,
+    completionJingleId: COMPLETION_JINGLE,
     buildJournal,
     onReward: grantReward,
   });

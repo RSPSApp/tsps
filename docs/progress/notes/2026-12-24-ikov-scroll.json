@@ -1,0 +1,7 @@
+{
+  "item": "Quests/Temple of Ikov",
+  "note": "2026-12-24, branch fix/temple-of-ikov-rsprox-parity: the completion scroll shows the longbow at its recorded size and place, with the recorded jingle 153 (rsprox.com fd848627 tick 3143). Verified by server/tests/temple-of-ikov-recordings.test.cjs. Existing task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/TempleOfIkov.Quest.js"
+  ]
+}

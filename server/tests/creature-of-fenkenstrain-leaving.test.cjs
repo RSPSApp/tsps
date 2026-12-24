@@ -4,14 +4,17 @@
 // teleported or been moved, on any of their ticks, take back only their own hold, and are not broken off or drawn over by a
 // click. Real packets, deaths and teleports.
 const { before, after, test } = require("node:test");
-const { h, assert, STAGE, VARBIT, setup, enter, spadeDig, useOnLoc, clickLoc, amount, boxesSent, drop, send, said, varbitsSent, itemId, locId } = require("./creature-of-fenkenstrain-harness.cjs");
+const { h, assert, STAGE, VARBIT, setup, enter, spadeDig, useOnLoc, clickLoc, amount, boxesSent, animationSent, OTHER_CHATS, drop, send, said, varbitsSent, itemId, locId, seqId } = require("./creature-of-fenkenstrain-harness.cjs");
 
-const ELSEWHERE = [3488, 3480, 0], CHIMNEY = [3544, 3555], MEMORIAL = [3578, 3527], STAR_IN_LID = 1 << 8;
-/** [name, player, how it starts, its length in ticks, its reward, the tool it needs]. */
+const ELSEWHERE = [3488, 3480, 0], CHIMNEY = [3544, 3555], MEMORIAL = [3578, 3527], STAR_IN_LID = 1 << 8, GRAVE = [3502, 3576], DIG_OPTION = 2;
+/** [name, player, how it starts, its length in ticks, its reward, the tool it needs, { a tile some steps off, where it is done, its animation, how it starts from afar if not the same }]. */
 const SCENES = [
-  ["the dig", { place: "torso", stage: STAGE.PARTS, items: ["SPADE"] }, spadeDig, 6, "TORSO", "SPADE"],
-  ["the chimney", { place: "chimney", stage: STAGE.CONDUCTOR, items: ["EXTENDED_BRUSH_3"] }, (f) => useOnLoc(f, "EXTENDED_BRUSH_3", locId("fenk_fireplace"), CHIMNEY), 5, "CONDUCTOR_MOULD", "EXTENDED_BRUSH_3"],
-  ["the memorial", { place: "memorial", stage: STAGE.PARTS, bits: STAR_IN_LID }, (f) => clickLoc(f, locId("fenk_coffin"), MEMORIAL), 3, null, null],
+  ["the dig", { place: "torso", stage: STAGE.PARTS, items: ["SPADE"] }, spadeDig, 6, "TORSO", "SPADE",
+    { fromAfar: (f) => clickLoc(f, locId("fenk_grave"), GRAVE, DIG_OPTION), afar: [3504, 3571, 0], there: [3503, 3576, 0], sequence: "human_dig_long" }],
+  ["the chimney", { place: "chimney", stage: STAGE.CONDUCTOR, items: ["EXTENDED_BRUSH_3"] }, (f) => useOnLoc(f, "EXTENDED_BRUSH_3", locId("fenk_fireplace"), CHIMNEY), 5, "CONDUCTOR_MOULD", "EXTENDED_BRUSH_3",
+    { afar: [3540, 3555, 1], there: [3543, 3555, 1], sequence: "fenk_human_poke" }],
+  ["the memorial", { place: "memorial", stage: STAGE.PARTS, bits: STAR_IN_LID }, (f) => clickLoc(f, locId("fenk_coffin"), MEMORIAL), 3, null, null,
+    { afar: [3578, 3522, 0], there: [3578, 3526, 0] }],
 ];
 const LONGEST = 14;
 const EMOTES = 216, YES_EMOTE = 855, INVENTORY = 149, WORN = 387, QUEST_LIST = 399;
@@ -54,7 +57,7 @@ function gotNothing(f, [, , , , reward]) {
 const teleport = (f, type) => h.core.TeleportHandler.teleport(f.player, new h.core.Location(...ELSEWHERE), h.core.TeleportType[type], false);
 
 for (const scene of SCENES) {
-  const [name, , , length, reward, tool] = scene;
+  const [name, , , length, reward, tool, { afar, there, sequence, fromAfar = scene[2] }] = scene;
   const each = async (check) => { for (let wait = 0; wait < length - 1; wait++) await check(wait); };
 
   test(`${name}: a player moved away on any tick stays there, free to walk, with nothing`, async (t) => {
@@ -157,6 +160,57 @@ for (const scene of SCENES) {
       gotNothing(f, scene);
     });
   });
+
+  for (const [kind, open] of OTHER_CHATS) {
+    test(`${name}: ${kind} opened on any tick ends it, and stays as it is`, async (t) => {
+      await each(async (wait) => {
+        const f = await begin(t, scene, wait), start = tile(f), told = said(f).length;
+        open(f);
+        const entry = f.player.getDialogueManager().getCurrent(), group = f.player.getPacketSender().getChatboxGroupId(), boxes = boxesSent(f);
+        h.ticks(f, 25);
+        if (reward) assert.equal(amount(f, reward), 0, `no ${reward}`);
+        assert.deepEqual([boxesSent(f), tile(f), said(f).length], [boxes, start, told]);
+        assert.equal(f.player.getDialogueManager().getCurrent(), entry);
+        assert.equal(f.player.getPacketSender().getChatboxGroupId(), group);
+        assert.deepEqual([busy(f), blocked(f)], [0, false]);
+        if (!sequence) return;
+        // The client's own copy of the player stands still from then on, and once the chat has closed.
+        const seq = seqId(sequence), stopped = animationSent(f, -1).at(-1);
+        assert.ok(animationSent(f, seq).length > 0, "the animation was sent");
+        assert.ok(stopped >= f.tick - 25 && stopped > animationSent(f, seq).at(-1), "and stopped");
+        f.player.getPacketSender().sendInterfaceRemoval();
+        h.ticks(f, 5);
+        assert.ok(animationSent(f, seq).at(-1) < stopped, "not begun again");
+      });
+    });
+
+    test(`${name}: ${kind} opened on any tick of the way there: nothing begins, and it stays as it is`, async (t) => {
+      for (let before = 1; before < 12; before++) {
+        const f = enter(t, scene[1]);
+        f.player.moveTo(new h.core.Location(...afar));
+        h.ticks(f, 2);
+        await fromAfar(f);
+        h.ticks(f, before - 1);
+        if (busy(f) === 1) { assert.ok(before > 2, "they had a way to go"); return; }
+        const from = f.tick, told = said(f).length;
+        open(f);
+        const entry = f.player.getDialogueManager().getCurrent(), group = f.player.getPacketSender().getChatboxGroupId(), boxes = boxesSent(f);
+        h.ticks(f, 30);
+        assert.deepEqual(tile(f), there, "they still get there");
+        if (reward) assert.equal(amount(f, reward), 0, `no ${reward}`);
+        assert.deepEqual([boxesSent(f), said(f).length, varbitsSent(f, VARBIT.BUSY, from)], [boxes, told, []]);
+        assert.equal(f.player.getDialogueManager().getCurrent(), entry);
+        assert.equal(f.player.getPacketSender().getChatboxGroupId(), group);
+        // Closed, the same click works.
+        f.player.getPacketSender().sendInterfaceRemoval();
+        await fromAfar(f);
+        h.ticks(f, 12);
+        if (reward) assert.equal(amount(f, reward), 1);
+        else assert.ok(underground(f));
+      }
+      assert.fail("the scene never began");
+    });
+  }
 
   for (const [click, packet] of CLICKS) {
     test(`${name}: ${click} on any tick changes nothing`, async (t) => {

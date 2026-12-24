@@ -2,7 +2,8 @@
 //
 // The stale line: a talk, menu or box of the quest still up on a player who has been moved away. Every way through every one
 // of them is walked with real packets, and at each line and each answer the player is moved off and clicks it: it closes, and
-// nothing starts, advances, is given, taken, opened or said. Our rule; no public recording shows it.
+// nothing starts, advances, is given, taken, opened or said. Then each is closed there and another box opened at once: that box
+// stays, and nothing of the talk happens behind it. Our rule; no public recording shows it.
 const { before, after, test } = require("node:test");
 const { h, assert, PLACES, STAGE, VARP_QUEST, VARP_STATE, VARBIT, setup, enter, beside, send, spadeDig, useOnItem, useOnLoc, clickLoc, itemId, npcId, locId } = require("./creature-of-fenkenstrain-harness.cjs");
 
@@ -117,7 +118,34 @@ async function along(t, [, { at, coins = 0, full = false, ...options }, start], 
   return f;
 }
 
+/** Another chat than the quest's, as a chain and as a lone box. */
+const OTHER = "Another matter.";
+const OTHERS = {
+  "a talk's line": (f) => f.player.getDialogueManager().startDialogues(new h.core.DialogueChainBuilder().add(new h.core.StatementDialogue(0, OTHER))),
+  "a lone box": (f) => h.core.StatementDialogue.send(f.player, OTHER),
+};
+
 for (const scene of SCENES) {
+  test(`${scene[0]}: closed at any line and another box opened at once, nothing of it happens`, async (t) => {
+    async function explore(path, menus) {
+      assert.ok(path.length < MOST_STEPS, "it ends");
+      const f = await along(t, scene, path), shown = h.shown(f);
+      if (!shown || (shown.who !== "menu" && !shown.text) || (shown.who === "menu" && menus.includes(shown.text))) return;
+      f.player.getPacketSender().sendInterfaceRemoval();
+      const [kind, open] = Object.entries(OTHERS)[path.length % 2], label = `${kind} at ${JSON.stringify(path)}`;
+      open(f);
+      const was = state(f), entry = f.player.getDialogueManager().getCurrent(), group = f.player.getPacketSender().getChatboxGroupId(), from = f.calls.length;
+      assert.ok(group > 0, label);
+      h.ticks(f, 25);
+      assert.deepEqual(state(f), was, label);
+      assert.deepEqual(questPackets(f, from).map(({ name, args }) => [name, ...args.slice(0, 2)]), [], label);
+      assert.equal(f.player.getDialogueManager().getCurrent(), entry, `the same line: ${label}`);
+      assert.equal(f.player.getPacketSender().getChatboxGroupId(), group, `still up: ${label}`);
+      for (const answer of shown.who === "menu" ? shown.text.split("|") : [null]) await explore([...path, answer], shown.who === "menu" ? [...menus, shown.text] : menus);
+    }
+    await explore([], []);
+  });
+
   test(`${scene[0]}: moved away at any line or answer, the click does nothing`, async (t) => {
     let clicks = 0;
     async function explore(path, menus) {

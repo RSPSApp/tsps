@@ -46,8 +46,11 @@ module.exports = function registerCastle(api, { state, common, quest }) {
   /** Players who left the roof with the conductor whole in their scene: it is melted when they are back. */
   const meltsOnReturn = new WeakMap();
 
-  /** player -> { where, object }: the clock or bookcase whose talk is running (they share a variant); gone when it ends. */
+  const FLOOR_ONE = "inside-dr-fenkenstrain-s-tower-floornumber-uk-1";
+  /** player -> { where, object }: the clock or bookcase whose talk was opened last (they share a variant). */
   const pending = new WeakMap();
+  /** Read for that talk alone: whatever else is in the chat, now or later, has none. */
+  const opened = (event) => (event.playing?.variant === FLOOR_ONE ? pending.get(event.player) : null) ?? {};
   /** player -> the needle or thread handed over in the talk now running (the "speaks to him again" lines are for a later talk). */
   const givenThisTalk = new WeakMap();
 
@@ -128,7 +131,7 @@ module.exports = function registerCastle(api, { state, common, quest }) {
     const { player } = event;
     const text = String(event.text ?? "").toLowerCase();
     const has = (itemId) => held(player, itemId);
-    const where = pending.get(player)?.where;
+    const { where } = opened(event);
     // The castle's floor-one variant (the clock and both bookcases share it).
     if (text.includes("winds the clock at the south-west")) return where === "clock" && !has(ITEM.LETTER);
     if (text.includes("winds the clock again with the letter")) return where === "clock" && has(ITEM.LETTER);
@@ -300,7 +303,7 @@ module.exports = function registerCastle(api, { state, common, quest }) {
   }
 
   function presentMessage(event, player, text) {
-    const { where, object } = pending.get(player) ?? {};
+    const { where, object } = opened(event);
     const itemBox = (itemId) => { event.box = { items: [itemId] }; event.handled = true; };
     const statement = () => { event.box = { statement: true }; event.handled = true; };
     if (text.startsWith("Fenkenstrain uses the needle and thread")) return statement();
@@ -363,7 +366,7 @@ module.exports = function registerCastle(api, { state, common, quest }) {
       startQuest(player);
       return;
     }
-    if (option === SWEEPING_BOOK && pending.get(player)?.where === "east-bookcase") {
+    if (option === SWEEPING_BOOK && opened(event).where === "east-bookcase") {
       event.end = true;
       player.getPacketSender().sendInterfaceRemoval();
       openBook(player, SWEEPING_BOOK, bookPagesFromSpreads(SWEEPING_PAGES));
@@ -431,21 +434,9 @@ module.exports = function registerCastle(api, { state, common, quest }) {
   // The first floor: bookcases, amulets, the clock and the letter
   // ------------------------------------------------------------------------------------------
 
-  /** The first floor's talk, with what started it kept until the talk is over, however it ends. */
   function floorOneTalk(player, where, object) {
-    const talk = { where, object };
-    pending.set(player, talk);
-    startTranscript(api, player, NPC.FENKENSTRAIN_MODEL, PAGE, "inside-dr-fenkenstrain-s-tower-floornumber-uk-1");
-    const manager = player.getDialogueManager();
-    const talking = () => manager.getCurrent?.() || api.core.MultiChatboxPrompt.getPending(player);
-    api.core.TaskManager.submit(new (class extends api.core.Task {
-      constructor() { super(1, player, false); }
-      execute() {
-        if (pending.get(player) === talk && talking()) return;
-        this.stop();
-        if (pending.get(player) === talk) pending.delete(player);
-      }
-    })());
+    pending.set(player, { where, object });
+    startTranscript(api, player, NPC.FENKENSTRAIN_MODEL, PAGE, FLOOR_ONE);
   }
 
   function searchBookcase(event) {

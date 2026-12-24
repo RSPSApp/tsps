@@ -95,7 +95,7 @@ module.exports = function registerGardener(api, { state, common, quest }) {
     if (guide.tile && !guide.tile.equals(here)) guide.previous = guide.tile;
     guide.tile = here;
     if (here.getZ() !== npc.getLocation().getZ() || here.getDistance(npc.getLocation()) > 64) return endGuide(player);
-    if (guide.found && !player.getDialogueManager().getCurrent?.()) return endGuide(player);
+    if (guide.found && !common.inChat(player)) return endGuide(player);
     if (guide.leaving) return;
     if (!onRoute(here)) return leave(player, guide);
     if (here.getDistance(npc.getLocation()) > CATCH_UP_DISTANCE) catchUp(player, guide);
@@ -298,7 +298,7 @@ module.exports = function registerGardener(api, { state, common, quest }) {
       player.sendMessage("Nothing interesting happens.");
       return true;
     }
-    if (common.busy(player)) return true;
+    if (common.busy(player) || common.inChat(player)) return true; // a chat opened on the way here (ours)
     player.performAnimation(new Animation(SEQ.POKE));
     player.getPacketSender().sendSoundEffect(SOUND.BRUSHING, 1, 0);
     holdFor(player, BRUSH_STEPS, () => {

@@ -281,7 +281,7 @@ module.exports = function createCommon(api, state) {
 
   /**
    * A delay holding the player still with the client's busy varbit on, as live's do (`holdFor`). It ends at once, without
-   * its `then`, for a player who dies, teleports or leaves the tile (ours: no public recording leaves halfway), and takes
+   * its `then`, for a player who dies, teleports, leaves the tile or gets another chat (ours: no public recording leaves halfway), and takes
    * back only its own lock and varbit: a death, a teleport, another scene or a window that has the player since keeps its own.
    */
   const holds = new WeakMap();
@@ -307,13 +307,18 @@ module.exports = function createCommon(api, state) {
 
   const ownsLock = (player, hold) => player.getMovementQueue().getBlockMovementGeneration() === hold.lock;
 
+  /** Whether anything is in the chatbox: a talk's line, a menu (219) or a lone box (229). A hold has none of its own, so whatever is there keeps the player. */
+  const inChat = (player) => !!player.getDialogueManager().getCurrent?.() || player.getPacketSender().getChatboxGroupId() >= 0;
+
   /** One tick of a hold; true once it is over. */
   function holdTick(player, hold) {
     if (holds.get(player) !== hold || player.isRegistered?.() === false) return true;
     // A teleport's own varbit and lock are up until it lands (landed).
     if (player.isTeleportingReturn()) return false;
-    const done = hold.stillThere() && ownsLock(player, hold);
+    const done = hold.stillThere() && ownsLock(player, hold) && !inChat(player);
     if (done && ++hold.ticks < hold.length) return false;
+    // A dig's animation loops until it is told to stop.
+    if (!done && ownsLock(player, hold)) player.performAnimation(new api.core.Animation(-1));
     drop(player, hold);
     if (done) hold.then();
     return true;
@@ -374,7 +379,7 @@ module.exports = function createCommon(api, state) {
 
   return {
     PAGE, GARDENER_PAGE, ROLOGARTH_PAGE, NPC, CASTLE_NPCS, ITEM, LOC, SEQ, SOUND,
-    room, held, heldAny, keeps, wearingGhostspeak, ownsRing, recoveredRing, baseId, later, ourTalk, guardTalks, box, holdFor, busy, at, questComplete,
+    room, held, heldAny, keeps, wearingGhostspeak, ownsRing, recoveredRing, baseId, later, ourTalk, guardTalks, box, holdFor, busy, inChat, at, questComplete,
   };
 };
 

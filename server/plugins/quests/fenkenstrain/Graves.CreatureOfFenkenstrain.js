@@ -82,7 +82,7 @@ module.exports = function registerGraves(api, { state, common, guide }) {
   // ------------------------------------------------------------------------------------------
 
   function dig(player, part) {
-    if (common.busy(player)) return;
+    if (common.busy(player) || common.inChat(player)) return; // a chat opened on the way here (ours)
     if (!hasSpade(player)) {
       player.sendMessage("You don't have anything to dig with.");
       return;
@@ -187,7 +187,7 @@ module.exports = function registerGraves(api, { state, common, guide }) {
   // ------------------------------------------------------------------------------------------
 
   function openMemorial(player, object, destination) {
-    if (common.busy(player)) return;
+    if (common.busy(player) || common.inChat(player)) return; // a chat opened on the way here (ours)
     if (object) player.getPacketSender().sendObjectAnimation(object, new Animation(SEQ.CAPSTONE));
     player.getPacketSender().sendSoundEffect(SOUND.SCRAPE, 1, 0);
     holdFor(player, PUSH_TICKS, () => player.moveTo(new Location(...destination)));

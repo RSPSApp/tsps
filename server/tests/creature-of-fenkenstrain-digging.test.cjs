@@ -5,7 +5,7 @@
 // in the chat only when its box is continued. A grave's own Dig walks to its tile first: 6358fd9ecf394b8d9339fe19af6e3a97
 // (6358), 062f9a696a544b7aaf2d622c1e1929ff (062f) and 4a4ce68a55b8468fa6927b09363e2835 (4a4c), revision 243 too.
 const { before, after, test } = require("node:test");
-const { h, assert, STAGE, VARBIT, setup, enter, beside, varbitsSent, play, spadeDig, useOnItem, clickLoc, send, amount, said, itemId, npcId, locId } = require("./creature-of-fenkenstrain-harness.cjs");
+const { h, assert, STAGE, VARBIT, setup, enter, beside, varbitsSent, play, spadeDig, useOnItem, clickLoc, send, amount, OTHER_CHATS, said, itemId, npcId, locId } = require("./creature-of-fenkenstrain-harness.cjs");
 
 const TORSO = "... and you unearth a torso.", DIG = "You start digging...", EMPTY = "... but the grave is empty.";
 
@@ -139,3 +139,31 @@ test("the gardener's guide stays while a box is up, and goes once none is (6358 
   assert.equal(f.player.getPacketSender().getVarbit(VARBIT.DIRECTIONS), 0);
   assert.equal(said(f).some((text) => text.includes("unearth")), false);
 });
+
+for (const [kind, open] of OTHER_CHATS) {
+  test(`the gardener's guide stays while ${kind} replaces the head's box, and goes once it is closed`, async (t) => {
+    const f = enter(t, { place: "garden", stage: STAGE.PARTS, items: ["SPADE"], amulet: true, bits: 1 << 9 });
+    await h.talk(f, beside(f, "fenk_gardener_multi_2"));
+    await play(f, ["What happened to your head?"]);
+    const guide = () => [...h.core.World.getNpcs()].find((npc) => npc?.getId?.() === npcId("fenk_gardener_multi") && npc.getOwner?.() === f.player);
+    f.player.moveTo(new h.core.Location(3608, 3490, 0));
+    guide().moveTo(new h.core.Location(3606, 3490, 0));
+    h.tick(f);
+    await spadeDig(f);
+    h.ticks(f, 6);
+    assert.equal(h.shown(f).text, "... and you unearth a decapitated head.");
+    f.player.getPacketSender().sendInterfaceRemoval();
+    open(f);
+    const group = f.player.getPacketSender().getChatboxGroupId();
+    for (let i = 0; i < 25; i++) {
+      h.tick(f);
+      assert.ok(guide(), `there ${i} ticks on`);
+      assert.equal(f.player.getPacketSender().getVarbit(VARBIT.DIRECTIONS), 1);
+    }
+    assert.equal(f.player.getPacketSender().getChatboxGroupId(), group);
+    f.player.getPacketSender().sendInterfaceRemoval();
+    h.ticks(f, 2);
+    assert.equal(guide(), undefined);
+    assert.equal(f.player.getPacketSender().getVarbit(VARBIT.DIRECTIONS), 0);
+  });
+}

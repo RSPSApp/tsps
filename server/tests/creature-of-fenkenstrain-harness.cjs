@@ -103,4 +103,24 @@ const fill = (f, free = 0) => { while (f.player.getInventory().getFreeSlots() > 
 /** The game messages in the chat, without those a box copies there (their type is the box's). */
 const said = (f, from = 0) => f.messages.filter(({ tick, type }) => tick >= from && type === undefined).map(({ text }) => text);
 
-module.exports = { h, assert, PLACES, STAGE, VARP_QUEST, VARP_STATE, VARBIT, setup, enter, beside, sentAt, varbitsSent, play, send, spadeDig, useOnItem, useOnLoc, clickLoc, amount, boxesSent, drop, fill, said, itemId, npcId, locId, seqId };
+/** Another chat than the quest's: a talk's line, a menu and a lone box. */
+const OTHER_CHATS = [
+  ["another talk", (f) => f.player.getDialogueManager().startDialogues(new h.core.DialogueChainBuilder().add(new h.core.StatementDialogue(0, "Another matter.")))],
+  ["a menu", (f) => h.MultiChatboxPrompt.showPrompt("test", f.player, "Another matter?", ["Yes.", () => {}, "No.", () => {}])],
+  ["a lone box", (f) => h.core.StatementDialogue.send(f.player, "Another matter.")],
+];
+/** The animations the client was sent for the player, from tick `from` on, read from its player updates; -1 stops one. */
+const PLAYER_SYNC = 20, ANIMATION_MASK = 0x08, LONG_MASK = 0x80;
+const animationSent = (f, id, from = 0) => {
+  const value = id & 0xffff, block = Buffer.from([(value + 128) & 0xff, value >>> 8, 0]);
+  // The mask is just before it, in one byte or two.
+  const has = (packet) => {
+    for (let i = packet.indexOf(block); i > 1; i = packet.indexOf(block, i + 1)) {
+      if (packet[i - 1] === ANIMATION_MASK || (packet[i - 2] & LONG_MASK && packet[i - 2] & ANIMATION_MASK)) return true;
+    }
+    return false;
+  };
+  return f.packets.filter(({ tick, packet }) => tick >= from && packet[0] === PLAYER_SYNC && has(packet)).map(({ tick }) => tick);
+};
+
+module.exports = { h, assert, PLACES, STAGE, VARP_QUEST, VARP_STATE, VARBIT, setup, enter, beside, sentAt, varbitsSent, play, send, spadeDig, useOnItem, useOnLoc, clickLoc, amount, boxesSent, animationSent, OTHER_CHATS, drop, fill, said, itemId, npcId, locId, seqId };

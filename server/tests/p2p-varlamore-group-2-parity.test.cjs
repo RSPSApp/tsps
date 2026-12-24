@@ -942,10 +942,12 @@ test('TP pub: Azali follows (9834=2) and the fountain scene sobers her (pub 2, 9
   assert.equal(p.varbits.get(9831), 1); assert.equal(p.varbits.get(9834), 2);
   const azali = h.npcs.find(npc => npc.id === 13393); assert.ok(azali); assert.equal(azali.following, p);
   assert.deepEqual([azali.x, azali.y], [1721, 3075]);
+  // follower_npc: what the client reads the follower from, and Quest Helper that she is with you (id << 16 | index).
+  assert.equal(p.configs.get(447), (13393 << 16) | azali.index);
   finish(h, p);
   at(p, 1756, 3070); azali.moveTo(new core.Location(1755, 3069, 0));
   h.hooks.onPlayerProcess.forEach(fn => fn({ player: p }));
-  assert.ok(azali.removed); h.tick(2);
+  assert.ok(azali.removed); assert.equal(p.configs.get(447), -1); h.tick(2);
   const actors = h.npcs.filter(npc => !npc.removed).map(npc => npc.id);
   assert.ok(actors.includes(12913) && actors.includes(12930));
   assertCopy(p, [213, 377]); assert.deepEqual(src(p, p.getLocation()), [1756, 3070]);

@@ -64,6 +64,7 @@ module.exports = function registerTwilightPromiseQuest(api) {
   const PUB_VARBIT = 9831;
   const COLOSSEUM_VARBIT = 9832;
   const CREST_VARBIT = 9833;
+  const FOLLOWER_VARP = 447; // follower_npc
   const AZALI_VARBIT = 9834;
   const ITZLA_VIS_VARBIT = 11123; // vmq3_itzla_vis
 
@@ -940,7 +941,15 @@ module.exports = function registerTwilightPromiseQuest(api) {
     entry.restIn = restTicks();
     entry.npc.setFollowing(player);
     entry.npc.setMobileInteraction(player);
+    sendFollower(player, entry.npc);
     syncSideVarbits(player);
+  }
+
+  /** follower_npc: id << 16 | index, -1 for none. Cleared only while it still names Azali, never another follower. */
+  function sendFollower(player, npc) {
+    const sender = player.getPacketSender();
+    if (npc) sender.sendConfig(FOLLOWER_VARP, (AZALI_FOLLOWER_ROOT_ID << 16) | (npc.getIndex() & 0xffff));
+    else if ((sender.getVarp(FOLLOWER_VARP) >>> 16) === AZALI_FOLLOWER_ROOT_ID) sender.sendConfig(FOLLOWER_VARP, -1);
   }
 
   function restTicks() {
@@ -952,6 +961,7 @@ module.exports = function registerTwilightPromiseQuest(api) {
     if (!entry) return;
     followers.delete(player);
     if (entry.npc?.isRegistered?.()) api.removeNpc(entry.npc);
+    sendFollower(player, null);
     if (toPub) syncSideVarbits(player);
   }
 
@@ -966,7 +976,7 @@ module.exports = function registerTwilightPromiseQuest(api) {
       entry.leaving = true;
       npc.setFollowing(null);
       npc.forceChat("Hey! You're going too fast!");
-      Scenes.later(player, 3, () => { if (followers.get(player) === entry) api.removeNpc(npc); });
+      Scenes.later(player, 3, () => { if (followers.get(player) === entry) { api.removeNpc(npc); sendFollower(player, null); } });
       Scenes.later(player, 6, () => { if (followers.get(player) === entry) stopFollowing(player, true); });
       return;
     }

@@ -757,18 +757,20 @@ function register(api, common) {
   }
 
   /**
-   * Smith on an anvil with gold bars: live asks before anything else (t2596-2606). Ours: "No." offers the click to
-   * whatever else is made there (Lunar Diplomacy's helm), then goes on to the usual Smith click ("smithing:anvil-smith" in
-   * Anvil.Smithing.js), so the bars in the pack don't close the anvil to other work. The Wiki's talk ends at "No."
+   * Smith on an anvil with gold bars: live asks before anything else, and "No." with nothing else to make closes the box
+   * and says nothing (t2596-2606). Ours: with something else to make, "No." offers the click to it (Lunar Diplomacy's helm),
+   * then goes on to the usual Smith click ("smithing:anvil-smith" in Anvil.Smithing.js), so the gold bars don't close the
+   * anvil to other work.
    */
   function smithAtAnvil(request) {
     const { player } = request;
     if (request.handled || request.bowlDeclined || !player || !common.has(player, ITEM.GOLD_BAR) || !knowsBowl(player)) return;
     request.handled = true;
     offerBowl(player, () => {
-      const again = { ...request, handled: false, bowlDeclined: true };
+      const proceed = () => request.proceed?.({ quiet: true });
+      const again = { ...request, handled: false, bowlDeclined: true, proceed };
       api.emitCustomEvent("smithing:anvil-smith", again);
-      if (!again.handled) request.proceed?.();
+      if (!again.handled) proceed();
     });
   }
 

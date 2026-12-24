@@ -110,6 +110,19 @@ test("Smith with gold bars in the pack asks about the bowl, and on No the anvil 
   assert.deepEqual([menu(f), held(f)], [null, [1, 1, 2, 0]]);
 });
 
+test("No. to the bowl with nothing else to make closes the box, and Smith asks again (t2596-2606)", async (t) => {
+  const f = player(t);
+  for (let click = 0; click < 2; click++) {
+    await smith(f);
+    assert.deepEqual(menu(f), MENU);
+    await H.choose(f, "No.");
+    H.ticks(f, 3);
+    assert.equal(H.shown(f) ?? null, null, "nothing follows");
+    assert.ok(!interfaceOpen(f));
+  }
+  assert.deepEqual([held(f), texts(f)], [[1, 1, 2, 0], []]);
+});
+
 test("No. to the bowl leaves the click to Lunar Diplomacy's helm", async (t) => {
   const { LUNAR_BAR } = core.ItemIdentifiers;
   const f = player(t, { items: [...KIT, LUNAR_BAR] });

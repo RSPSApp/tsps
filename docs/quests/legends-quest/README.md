@@ -64,8 +64,9 @@ items, NPCs and obstacles); anything with neither source is marked **Ours** belo
 ## Findings
 
 - **fixed** (2026-12-23) Gold bars in the pack closed every anvil to other smithing for anyone who had learned the golden
-  bowl: Smith asked about the bowl and "No." did nothing. Ours: "No." now goes on to whatever else is made there (Lunar
-  Diplomacy's helm), then to the anvil; the Wiki's talk ends at "No."
+  bowl: Smith asked about the bowl and "No." did nothing. With nothing else to make that is live's answer (t2604: the box
+  closes and nothing follows; the Wiki's talk ends there too), and it stays. Ours: with something else to make, "No." goes on
+  to it (Lunar Diplomacy's helm, then the anvil's usual work).
 - **fixed** (2026-12-23) Confuse, Weaken or Curse clicked on Ungadulu started a fight, or was refused, instead of playing the
   Wiki's scene: he can be attacked, so the cast never reached the quest. **Ours:** the scene's casts keep a fight's pace,
   and do nothing and cost nothing while Nezikchened is out.

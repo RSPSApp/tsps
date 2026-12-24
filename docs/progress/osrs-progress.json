@@ -38226,7 +38226,7 @@
                   }
                 ],
                 "uncovered": [
-                  "Leaving halfway during the dig, tunnel climb, pre-fight fade or post-seal dark (death, teleport, logout, forced move): our choice, where a death or teleport under way runs its course first; no public recording found.",
+                  "Leaving halfway during the dig, tunnel climb, pre-fight fade, Zaff's cure or retreat, or post-seal dark (death, teleport, logout, forced move): our choice, where a death or teleport under way runs its course first, an open line of the scene closes with it, and a move within the fight's own copy in the post-seal dark also ends the scene; no public recording found.",
                   "Library light-return delay after map rebuild varies by client load on live (1 tick in 71635062, 6 in 38f9b57f, 2 in the other six); fixed at 2 ticks here.",
                   "Operating the beacon ring on the summon-message tick while the lethal-to-1 hit is still in flight drops in-flight hits, and once it is operated nothing can hit him, a thrall included (our choice; every public recording operates the ring at least 5 ticks later); operating it at 2-4 hitpoints still cures him (Wiki threshold < 5; uncontradicted by recordings).",
                   "Beacon ring used too soon (>= 5 hitpoints without message), leaving the fight by its door, dying or logging out in the fight, Surok throwing the player out before Zaff, history bookcase repeat search, and Arceuus thrall hits in this fight: no public recording found.",

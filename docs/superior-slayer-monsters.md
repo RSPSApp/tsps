@@ -95,8 +95,10 @@ No recording shows the Sentinel's stone. The Wiki says it works like the Jormung
    player's magic defence, Protect from Magic stops its damage but not the freeze, and a second ball soon after the
    first traps again (the Grotesque Guardians' stone does: rsprox.net 1754 tick 6637, 1150 tick 6826).
 2. **Nechryarch:** two to six attacks between summons, evenly (recorded: 2, 6, 2, 4). The player's own tile isn't used.
-   With fewer than three open tiles the spawns share. All of its spawns leave with it, as recorded; the Wiki
-   says only the last three do. A minute's life for a spawn is a death spawn's.
+   With fewer than three open tiles the spawns share. All of its spawns leave with it, where the Wiki says only
+   the last three do. rsprox.com [f38486d9](https://rsprox.com/recordings/f38486d9efdc421fb5dd1429e3c3a5f1/?from=1840&to=1990#t1911), revision 243, a normal world: of those called at tick 1911 two
+   (6716 and 6723) are still there when more come at tick 1931, and they leave at tick 1950 with the newest and the
+   nechryarch. A minute's life for a spawn is a death spawn's.
 3. **Greater abyssal demon:** three to six attacks between teleports (three before the only recorded ones). A target it
    can't reach for a tick ends them; in between, its reach is 10 tiles. Each hit is an even roll up to its maximum,
    where the Wiki has them "very likely to deal over 20 damage": the only four recorded took 21, 22, 4 and 9.

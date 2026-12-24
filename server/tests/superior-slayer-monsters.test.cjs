@@ -396,6 +396,58 @@ test("a night beast's volley can't kill, and misses a player out of its 3x3", as
   assert.deepEqual(f.at(f.log.hurt, last + 3), []);
 });
 
+/** `damage` that comes off a player at `cycle`, ahead of anything a monster does to them on that tick. */
+function hurtFirst(f, damage, cycle, mask = core.HitMask.GREEN) {
+  f.tick(cycle - now() - 1);
+  f.it.getCombat().getHitQueue().addPendingDamage([new core.HitDamage(damage, mask)]);
+}
+
+test("a night beast's volley takes a third of what other damage of that tick leaves", (t) => {
+  const f = fight(t, "NIGHT_BEAST", { heal: false });
+  beasts.set(f.npc, { cast: true, ordinary: 9, volleys: 1 });
+  misses(t);
+  const [thrown] = f.next(f.log.shots);
+  f.it.setHitpoints(9);
+  hurtFirst(f, 8, thrown + 3);
+  f.tick();
+  assert.deepEqual(f.at(f.log.hurt, thrown + 3), [8, 0]);
+  assert.equal(f.it.getHitpoints(), 1);
+});
+
+/**
+ * On tick `cycle`, when the monster's special lands, 8 damage comes off first and takes the player to 18 of 99, where
+ * a phoenix necklace heals 29 and drops what other combatants still have on its way.
+ */
+function savedByNecklace(f, cycle) {
+  const { PHOENIX_NECKLACE } = core.ItemIdentifiers;
+  f.tick(cycle - now() - 1);
+  f.it.getEquipment().setItem(core.Equipment.AMULET_SLOT, new core.Item(PHOENIX_NECKLACE, 1));
+  f.it.setHitpoints(26);
+  hurtFirst(f, 8, cycle);
+  f.tick();
+  assert.ok(!f.it.getEquipment().contains(PHOENIX_NECKLACE), "it was used");
+  assert.deepEqual(f.at(f.log.hurt, cycle), [8]);
+  assert.equal(f.it.getHitpoints(), 47);
+  leave(f.npc);
+}
+
+test("a phoenix necklace that heals a player drops the volley, the stone's explosion and the lightning of that tick", (t) => {
+  const beast = fight(t, "NIGHT_BEAST", { heal: false });
+  beasts.set(beast.npc, { cast: true, ordinary: 9, volleys: 1 });
+  misses(t);
+  const [thrown] = beast.next(beast.log.shots);
+  savedByNecklace(beast, thrown + 3);
+
+  const hydra = fight(t, "COLOSSAL_HYDRA", { gap: 3, heal: false });
+  const [ball] = hydra.next(hydra.log.shots, ({ id }) => id === 1664);
+  savedByNecklace(hydra, ball + 7);
+  assert.ok(hydra.it.messages.includes(HYDRA.special.message), "the current did catch them");
+
+  const stone = entombed(t, { heal: false });
+  savedByNecklace(stone, stone.landed + 12);
+  assert.ok(stone.it.messages.includes(SAYS.explodes));
+});
+
 // The Basilisk Sentinel
 
 const { messages: SAYS, held: HELD } = STONE;

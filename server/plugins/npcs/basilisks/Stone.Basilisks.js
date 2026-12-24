@@ -87,11 +87,11 @@ function defineStone() {
     }
 
     explode() {
-      const { player } = this;
+      const { player, sentinel } = this;
       const [low, high] = data.held.damage;
       this.breakOpen(data.messages.explodes, data.held.explodeSound);
       player.getCombat().getHitQueue()
-        .addPendingDamage([new core.HitDamage(core.Misc.randomInclusive(low, high), core.HitMask.RED).markAttack()]);
+        .addPendingDamage([new core.HitDamage(core.Misc.randomInclusive(low, high), core.HitMask.RED).setSource(sentinel).markAttack()]);
     }
 
     breakOpen(message, [sound, delay]) {

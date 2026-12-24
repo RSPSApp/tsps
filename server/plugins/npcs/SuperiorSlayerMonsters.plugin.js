@@ -22,5 +22,6 @@ module.exports = {
     api.registerNpcCombatMethodProvider([MARBLE_GARGOYLE], MarbleGargoyle.combatMethod(), { singleton: false });
     api.registerNpcCombatMethodProvider([GREATER_ABYSSAL_DEMON], GreaterAbyssalDemon.combatMethod(), { singleton: false });
     api.registerNpcCombatMethodProvider([NIGHT_BEAST], NightBeast.combatMethod(), { singleton: false });
+    api.onCustomEvent("combat:damage-apply", NightBeast.volleyLands);
   },
 };

@@ -10,6 +10,8 @@ const { nightBeast: data } = require("../data/superior-slayer-monsters.json");
 
 /** Night beast -> { cast: whether it has made its first attack, ordinary: attacks left before its special, volleys: left to throw }. */
 const states = new WeakMap();
+/** Volleys on their way to a player's hitpoints. */
+const volleyHits = new WeakSet();
 
 function stateOf(npc) {
   if (!states.has(npc)) states.set(npc, { cast: false, ordinary: Common.roll(data.ordinary), volleys: 0 });
@@ -29,10 +31,18 @@ function throwVolley(npc, player) {
     const to = player.getLocation();
     const under = to.getZ() === at.getZ() && Math.abs(to.getX() - at.getX()) <= 1 && Math.abs(to.getY() - at.getY()) <= 1;
     if (!under || !Common.stillFighting(npc, player)) return;
-    // A third of what they have left, rounded down, so it can't kill (Wiki, Mod Ash 12 September 2025).
-    const damage = Math.floor(player.getHitpoints() / data.special.share);
-    player.getCombat().getHitQueue().addPendingDamage([new HitDamage(damage, HitMask.RED).markAttack()]);
+    const hit = new HitDamage(third(player), HitMask.RED).setSource(npc).markAttack();
+    volleyHits.add(hit);
+    player.getCombat().getHitQueue().addPendingDamage([hit]);
   });
+}
+
+/** A third of what they have left, rounded down, so it can't kill (Wiki, Mod Ash 12 September 2025). */
+const third = (player) => Math.floor(player.getHitpoints() / data.special.share);
+
+/** "combat:damage-apply": other damage of the same tick may have come off first (venom, say). */
+function volleyLands({ target, hit }) {
+  if (volleyHits.has(hit)) hit.setDamage(Math.min(hit.getDamage(), third(target)));
 }
 
 function combatMethod() {
@@ -89,4 +99,4 @@ function combatMethod() {
   };
 }
 
-module.exports = { combatMethod, states };
+module.exports = { combatMethod, volleyLands, states };

@@ -46,10 +46,10 @@ function defineCurrent() {
     }
 
     shock() {
-      const { player } = this;
+      const { npc, player } = this;
       this.stop();
       player.getCombat().getHitQueue()
-        .addPendingDamage([new core.HitDamage(hydras.randomInt(0, values.max), core.HitMask.RED).markAttack()]);
+        .addPendingDamage([new core.HitDamage(hydras.randomInt(0, values.max), core.HitMask.RED).setSource(npc).markAttack()]);
       player.sendMessage(values.message);
       player.getTimers().extendOrRegister(core.TimerKey.FREEZE, values.paralyseTicks);
       player.getMovementQueue().reset();

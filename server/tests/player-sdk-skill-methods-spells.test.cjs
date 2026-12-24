@@ -25,6 +25,7 @@ test("skillMethods: the spells cast on items, on yourself and on the world", asy
 
   // Wiki (Blurite bar): 10 Smithing by the spell, 13 at a furnace.
   assert.deepEqual(spell("Blurite bar").skills, { Smithing: 10 });
+  assert.deepEqual([spell("Blurite bar").members, spell("Blurite bar").quests], [true, ["The Knight's Sword"]]);
 
   // Wiki: Lvl-1 Enchant, level 7, 17.5 XP: a sapphire ring becomes a ring of recoil.
   const recoil = spell("Ring of recoil");

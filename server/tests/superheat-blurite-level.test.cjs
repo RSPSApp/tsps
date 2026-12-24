@@ -19,8 +19,8 @@ after(() => h.teardown());
 const count = (f, id) => f.player.getInventory().getAmount(id);
 const xp = (f) => f.player.getSkillManager().getExperience(Skill.SMITHING);
 
-function smith(t, smithing) {
-  const f = h.actor(t, { at: FURNACE.beside, done: ["the_knights_sword"] });
+function smith(t, smithing, done = ["the_knights_sword"]) {
+  const f = h.actor(t, { at: FURNACE.beside, done });
   for (const [skill, level] of [[Skill.MAGIC, 60], [Skill.SMITHING, smithing]]) {
     f.player.getSkillManager().setMaxLevels(skill, level);
     f.player.getSkillManager().setCurrentLevel(skill, level, false);
@@ -53,6 +53,22 @@ test("at 9 it refuses by the spell's own level, with nothing used", async (t) =>
   assert.equal(count(f, I.BLURITE_BAR), 0);
   assert.deepEqual([count(f, I.BLURITE_ORE), count(f, I.NATURE_RUNE), count(f, I.FIRE_RUNE)], [1, 5, 20]);
   assert.ok(f.messages.some((m) => m.text === "You need a Smithing level of 10 to smelt blurite."));
+});
+
+test("without The Knight's Sword, or on a free world, it refuses as the furnace does, with nothing used", async (t) => {
+  for (const [done, members, text] of [
+    [[], true, "You need to complete The Knight's Sword to smelt a blurite bar."],
+    [["the_knights_sword"], false, "You need to be on a members world to smelt that bar."],
+  ]) {
+    const f = smith(t, 60, done);
+    const before = [xp(f), f.player.getSkillManager().getExperience(Skill.MAGIC)];
+    const world = t.mock.method(core.WorldDefinition, "isMembersWorld", () => members);
+    await superheat(f);
+    assert.deepEqual([I.BLURITE_BAR, I.BLURITE_ORE, I.NATURE_RUNE, I.FIRE_RUNE].map((id) => count(f, id)), [0, 1, 5, 20], text);
+    assert.deepEqual([xp(f), f.player.getSkillManager().getExperience(Skill.MAGIC)], before);
+    assert.equal(f.messages.filter((m) => m.text === text).length, 1, JSON.stringify(f.messages));
+    world.mock.restore();
+  }
 });
 
 test("a furnace still asks for 13", async (t) => {

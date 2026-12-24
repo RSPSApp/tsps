@@ -38,7 +38,8 @@
       "smeltMessage": "You smelt the blurite in the furnace.",
       "retrieveMessage": "You retrieve a bar of blurite.",
       "missingMessage": "You need at least one blurite ore to smelt a blurite bar.",
-      "quest": "the_knights_sword"
+      "quest": "the_knights_sword",
+      "members": true
     },
     {
       "name": "Iron bar",

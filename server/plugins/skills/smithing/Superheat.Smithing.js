@@ -3,7 +3,7 @@
  * nature rune, 53 Magic XP, and the furnace's bar with its Smithing level, coal and XP
  * (Smithing.plugin.js's recipes). Iron ore with two coal (and 30 Smithing) always makes steel,
  * otherwise iron, never failing. Blurite takes 10 Smithing by spell (Wiki: Blurite bar), 13 at a
- * furnace: the recipe's `superheatLevel`. A carried coal bag's coal is used after the inventory's
+ * furnace: the recipe's `superheatLevel`. The furnace's quest and members' world hold for the spell too. A carried coal bag's coal is used after the inventory's
  * (docs/storage-items.md). A carried smithing catalyst works as at a furnace (Wiki: Smithing
  * catalyst): half the coal and double the Smithing XP, not the Magic XP.
  *
@@ -90,6 +90,8 @@ function castOnItem(event) {
   if (!recipe) return fail(player, MESSAGE.NOT_ORE);
 
   const Smithing = require("../Smithing.plugin");
+  const refusal = Smithing.recipeRefusal(player, recipe);
+  if (refusal) return void player.sendMessage(refusal);
   if (require("./Common.Smithing").smithingLevel(player) < smithingLevelFor(recipe)) {
     player.sendMessage(recipe.superheatRefusal ?? `You need a Smithing level of at least ${smithingLevelFor(recipe)} to smelt this bar.`);
     return;

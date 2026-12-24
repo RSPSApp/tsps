@@ -91,3 +91,13 @@ test("objectSites: Cam Torum's Forge carries Perilous Moons from furnaces.json, 
   const lumbridge = bot.sdk.data.cache.objectSites({ name: "Furnace", near: { x: 3226, y: 3254, z: 0 }, radius: 10 });
   assert.ok(lumbridge.length > 0 && lumbridge.every((site) => site.quests === undefined), "the Lumbridge furnace is open to all");
 });
+
+test("objectSites: by object id, however many others share its name (the mayor's stairs in The Feud are one Staircase of thousands)", async (t) => {
+  const bot = await scenario(t, { at: [3222, 3218, 0] });
+  const sites = (query) => bot.sdk.data.cache.objectSites(query).map((s) => [s.id, s.x, s.y, s.z]);
+  const STAIRS = 6244, AT = [STAIRS, 3373, 2978, 0];
+  assert.deepEqual(sites({ id: STAIRS }), [AT]);
+  assert.deepEqual(sites({ name: "Staircase", id: [STAIRS] }), [AT], "with the name");
+  assert.deepEqual(sites({ id: STAIRS, near: { x: 3222, y: 3218 }, radius: 20 }), [], "with a place");
+  assert.deepEqual(sites({ id: 1e6 }), []);
+});

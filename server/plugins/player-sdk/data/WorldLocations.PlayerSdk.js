@@ -143,8 +143,10 @@ function namesBeside(index, at) {
 
 function within(sites, query) {
   const near = query.near ?? null;
+  const ids = query.id == null ? null : [query.id].flat();
   const out = [];
   for (const site of sites) {
+    if (ids && !ids.includes(site.id)) continue;
     if (near && near.z != null && site.z !== near.z) continue;
     const distance = near ? Math.max(Math.abs(site.x - near.x), Math.abs(site.y - near.y)) : 0;
     if (near && query.radius != null && distance > query.radius) continue;
@@ -156,7 +158,7 @@ function within(sites, query) {
 
 /**
  * Where objects with this name are placed (and can be clicked), anywhere in the world: `{ name, id, x, y, z }` each. `name` is
- * the object's name or a RegExp; `near` ({ x, y, z? }) with `radius` narrows and sorts nearest first; `limit` (default 50).
+ * the object's name or a RegExp; `id` its id, or several; `near` ({ x, y, z? }) with `radius` narrows and sorts nearest first; `limit` (default 50).
  */
 // Locs the game refuses until a quest is done, as TSPS gates them: quests/DoricsQuest.Quest.js answers Doric's anvil (2031) and whetstone
 // (10641) with his chat until Doric's Quest is complete; skills/cooking/Cookers.Cooking.js refuses the Lumbridge Castle cooking range
@@ -201,7 +203,7 @@ function objectSites(query = {}) {
   const out = [];
   const entries = pattern || !wanted || built.byName.has(wanted) ? built.byName : new Map([[wanted, unclickableSites(wanted)]]);
   for (const [key, sites] of entries) {
-    if (pattern ? !pattern.test(built.names.get(key)) : key !== wanted) continue;
+    if (pattern ? !pattern.test(built.names.get(key)) : key !== wanted && (wanted || query.id == null)) continue; // an id needs no name
     const questsOf = (id) => { const quests = questsAt(id, built.names.get(key)); return quests ? { quests } : {}; };
     for (const site of within(sites, query)) out.push({ name: built.names.get(key), id: site.id, x: site.x, y: site.y, z: site.z, ...questsOf(site.id), ...(site.variant ? { variant: true } : {}), ...(query.near ? { distance: site.distance } : {}) });
   }

@@ -64,6 +64,7 @@ module.exports = function registerTearsOfGuthixQuest(api) {
 
   const JUNA_NPC_ID = NpcIdentifiers.JUNA;
   const PAGE = Talk.QUEST_PAGE;
+  const CHATHEADS = require("../data/tears-of-guthix-chatheads.json");
 
   const VARP_TEARS_OF_GUTHIX = 449;
   const STAGE_NOT_STARTED = 0;
@@ -446,6 +447,14 @@ module.exports = function registerTearsOfGuthixQuest(api) {
     } else if (request.text === LAST_START_LINE) {
       request.after = () => resetCamera(player);
     }
+  }
+
+  /** The recorded head of each line of the talks with Juna (../data/tears-of-guthix-chatheads.json). */
+  function animateHead(event) {
+    const { npcId, playing, step } = event;
+    if (npcId !== JUNA_NPC_ID || !step || (playing?.page !== PAGE && playing?.page !== Talk.JUNA_PAGE)) return;
+    const head = typeof step.player === "string" ? CHATHEADS.player[step.player] : CHATHEADS.npc[step.npc ?? step.text];
+    if (head !== undefined) event.expression = head;
   }
 
   /** "Congratulations! Quest complete!" from the returning-with-a-stone-bowl variant. */
@@ -1033,6 +1042,7 @@ module.exports = function registerTearsOfGuthixQuest(api) {
   api.onNpcRoute(routeLanternToLightCreature);
   api.onObjectInteraction(climbTogRocks);
   api.onCustomEvent("npc-dialogue:action", handleStoryActions);
+  api.onCustomEvent("npc-dialogue:line", animateHead);
   api.onCustomEvent("npc-dialogue:line", handleJunaLine);
   api.onCustomEvent("npc-dialogue:line", Talk.holdLine);
   api.onCustomEvent("npc-dialogue:choice", Talk.endsAt);

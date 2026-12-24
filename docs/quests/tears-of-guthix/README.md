@@ -37,6 +37,8 @@ Newest first. One line each, linked to its issue or PR when there is one.
   the respawn puts them.
 - **fixed** Juna's story of the light creatures, told in the quest, sends varbit 452 as 3 and is not a new story
   after it.
+- **fixed** Juna's and the player's chat heads in every talk a public recording shows, in the quest and on a visit
+  after it. See Chat heads below.
 - **open** Not recorded: what Juna says to a player without the requirements, a second player
   attracting a creature that is already carrying someone, and Attract after this quest but before
   While Guthix Sleeps opens the way down. Ours for each is in `TearsOfGuthix.Quest.js`.
@@ -86,6 +88,17 @@ the five others that show the start send none, so ours stays without it.
   "Now... tell me another story ...", then completion on the same tick as the continue (19677):
   451 1 -> 2, the bowl leaves the inventory, 1,000 Crafting XP, and the scroll shows `tog_bowl`
   with "1 Quest Point", "1,000 Crafting XP", "Access to the Tears of Guthix".
+
+### Chat heads
+
+`server/plugins/quests/data/tears-of-guthix-chatheads.json` holds the head of every line these recordings show: the eight
+runs of the quest above, the first visits after it ([`133b499a`](https://rsprox.com/recordings/133b499ae8044347901765b0006857f2/?from=14&to=45),
+[`303ae327`](https://rsprox.com/recordings/303ae32728ca472ebd5fcc4aed6c9c02/?from=18&to=45),
+[`8d970671`](https://rsprox.com/recordings/8d9706716df346d59a2fd57bc9c27b09/?from=16&to=40)) and rsprox.net 960 (world 367, rev 235,
+t1701-1705). They never disagree. Not in any of them, so unchanged (the default head but for a word the shared
+table has, such as "Okay."): her story of the Tears and of the
+cave goblins, "Not now.", the refusals, the reminders, the magic stone used on her, her words in the cave and
+the stories for other quests than the eleven told.
 
 ### Light creatures
 

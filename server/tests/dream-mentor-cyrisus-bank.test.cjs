@@ -128,3 +128,25 @@ test("Jack hears of full health only once it is true", async (t) => {
   assert.match((await ask()).join("\n"), /Back to full health/);
   assert.equal(bankOpen(f), false);
 });
+
+test("his spirit can be raised during the armour errand, and the journal asks for what is still short once he is dressed", async (t) => {
+  const Q = "quest.dream_mentor.";
+  const { f } = atJack(t, { attributes: { [`${Q}chest-taken`]: true, [`${Q}health`]: 70, [`${Q}spirit`]: 80 } });
+  const talk = atCyrisus(f);
+  const journal = () => h.quest().buildJournal(f.player, h.quest()).join(" ");
+  const spirit = () => f.player.getAttribute(`${Q}spirit`);
+  for (const [items, expected] of [[[], 90], [[CHEST], 100]]) {
+    for (const id of items) f.player.getInventory().adds(id, 1);
+    f.player.setAttribute(`${Q}chest-items`, items.length ? { head: 1149 } : null);
+    await talk(["Try and raise his Spirit"]);
+    const menu = h.shown(f);
+    assert.equal(menu?.who, "menu", "a conversation opens");
+    await h.choose(f, menu.text.split("|")[0]);
+    assert.equal(spirit(), expected);
+    f.player.getDialogueManager().reset();
+  }
+  h.quest().setStage(f.player, 18);
+  assert.match(journal(), /not well yet/);
+  f.player.setAttribute(`${Q}health`, 100);
+  assert.match(journal(), /fear of combat/);
+});

@@ -243,7 +243,7 @@ module.exports = function registerDreamMentorQuest(api) {
   const JACK_BOOTH = { id: 16700, x: 2099, y: 3920 }; // lunar_moonclan_bankbooth
   const JACK_BOOTH_EMPTY = "There doesn't seem to be anyone working at this booth.";
 
-  const RANDOM_CONVO_ACTIONS = new Set(["u0G8_8", "FGAqZp", "m-cazF", "o18slu"]);
+  const RANDOM_CONVO_ACTIONS = new Set(["u0G8_8", "FGAqZp", "m-cazF", "o18slu", "g_2AMh"]);
 
   const HEALTH_ATTRIBUTE = "quest.dream_mentor.health";
   const SPIRIT_ATTRIBUTE = "quest.dream_mentor.spirit";
@@ -515,6 +515,15 @@ module.exports = function registerDreamMentorQuest(api) {
         "",
         "Cyrisus told me he is afraid of combat. I should meet him at the",
         "<col=800000>Oneiromancer</col> south-east of the Lunar Isle bank.",
+      ];
+    }
+    if (stage >= STAGE_DRESSED && !restored(player)) {
+      return [
+        "<str>I found a fallen man in the caves north of the Lunar Isle mine</str>",
+        "<str>and helped him recover. His name was Cyrisus.</str></str>",
+        "",
+        "Cyrisus likes the armour I brought, but is not well yet. I still",
+        "need to improve his <col=800000>health</col> and <col=800000>spirit</col>.",
       ];
     }
     if (stage >= STAGE_DRESSED) {
@@ -1104,17 +1113,6 @@ module.exports = function registerDreamMentorQuest(api) {
       if (menu.length) {
         player.setAttribute(CONVO_ATTRIBUTE, true);
         event.steps = menu;
-      }
-      return;
-    }
-    if (stepId === "g_2AMh") {
-      event.handled = true;
-      if (stageOf(player) < STAGE_ARMOUR) {
-        const menu = randomSpiritMenu();
-        if (menu.length) {
-          player.setAttribute(CONVO_ATTRIBUTE, true);
-          event.steps = menu;
-        }
       }
     }
   }

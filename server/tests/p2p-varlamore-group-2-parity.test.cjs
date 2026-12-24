@@ -1528,7 +1528,11 @@ test('DOTI asking either of Patzi and Adala about the murder counts for the pair
     const { h, p, npc } = doti(); h.quest.setStage(p, 21);
     assert.ok(!p.varbits.get(11234));
     npc(npcId);
-    assert.equal(p.varbits.get(11234), 1, name + ' (doti_investigated_patzi, 1695 t6437, talking to Patzi)');
+    h.continueUntil(p, () => p.text === 'Are you blaming Livius for his own murder?');
+    assert.ok(!p.varbits.get(11234), name + ': a talk left before the answer does not count');
+    p.manager.advance();
+    assert.match(p.text, /^Of course not!/);
+    assert.equal(p.varbits.get(11234), 1, name + ' (doti_investigated_patzi, 1695 t6437, with the answer)');
   }
 });
 

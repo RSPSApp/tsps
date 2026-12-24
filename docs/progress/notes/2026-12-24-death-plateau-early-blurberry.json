@@ -1,0 +1,8 @@
+{
+  "item": "Quests/Death Plateau",
+  "note": "2026-12-24, branch fix/quests-go-on-after-leaving: Harold, given a Blurberry Special before he was asked about the guard duty, can still be asked; the quest stopped there before. Verified by server/tests/death-plateau-stages.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/DeathPlateau.Quest.js",
+    "server/tests/death-plateau-stages.test.cjs"
+  ]
+}

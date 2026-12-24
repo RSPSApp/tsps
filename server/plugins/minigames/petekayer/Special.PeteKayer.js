@@ -115,7 +115,7 @@ function train(session) {
 }
 
 function process(session) {
-  if (session.fallen) recover(session);
+  Session.recover(session);
   fillEnergy(session.player);
   watch(session);
   if (!Talk.listening(session) && !session.briefed) {
@@ -124,12 +124,6 @@ function process(session) {
   }
   for (const foe of [...session.foes]) live(session, foe);
   if (session.foes.length === 0) startStage(session, session.stage + 1);
-}
-
-/** Nobody here strikes the player, but nobody is to be stuck at 0 hitpoints either, where the server takes no clicks. */
-function recover(session) {
-  session.fallen = false;
-  Session.refill(session.player);
 }
 
 function fillEnergy(player) {

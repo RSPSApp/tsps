@@ -28,6 +28,7 @@ const BESIDE_PETE = [3139, 3631];
 const INVENTORY = 149;
 const OPTIONS = 219;
 const [TALK_TO, ATTACK] = [1, 2];
+const QUICK_EXIT = 3;
 const [FASTER, SLOWER] = [3, 4];
 
 let core;
@@ -102,6 +103,8 @@ function begin(f) {
 /** One server tick; `clicks` are made in the player's own turn, after the challenge's task has run. */
 async function tick(f, session, ...clicks) {
   core.TaskManager.process();
+  const world = core.World.getNpcs();
+  for (const npc of core.World.getRemoveNPCQueue().splice(0)) world.remove(npc);
   f.p.setNeedsPlacement(false);
   cycle++;
   session.partner.process();
@@ -110,6 +113,7 @@ async function tick(f, session, ...clicks) {
     f.c.processTurnPackets();
   }
   f.p.process();
+  world.releaseHeldSlots(); // As a cycle ends: every plugin's NPCs come and go meanwhile, and the slots would run out.
 }
 
 async function wait(f, session, times) {
@@ -671,4 +675,243 @@ test("once it is done Pete offers more practice or the way out, and none of the 
   assert.deepEqual(f.inv.getValidItems().map((item) => [item.getId(), item.getAmount()]), [[core.ItemIdentifiers.COAL, 3]]);
   assert.equal(f.p.getEquipment().getValidItems().length, 0);
   assert.equal(f.p.getSpellbook() === core.MagicSpellbook.NORMAL, true);
+});
+
+/** Everything of the player's own that a challenge holds for them, as they left it. */
+const OWN_ENERGY = 40;
+const things = (...containers) => containers.map((items) => items.filter((item) => item?.getId() > 0).map((item) => [item.getId(), item.getAmount()]));
+function outsider(t) {
+  const f = actor(t);
+  f.inv.setItem(0, new core.Item(core.ItemIdentifiers.COAL, 3));
+  f.p.getEquipment().setItem(core.Equipment.WEAPON_SLOT, new core.Item(core.ItemIdentifiers.ANCIENT_STAFF, 1));
+  f.p.setSpellbook(core.MagicSpellbook.ANCIENT);
+  f.p.getCombat().setAutocastSpell(core.CombatSpells.getCombatSpellByName("Ice Barrage"));
+  f.p.setSpecialPercentage(OWN_ENERGY);
+  return f;
+}
+function ownAgain(f, what) {
+  const own = [[[core.ItemIdentifiers.COAL, 3]], [[core.ItemIdentifiers.ANCIENT_STAFF, 1]]];
+  assert.deepEqual(things(f.inv.getItems(), f.p.getEquipment().getItems()), own, what);
+  assert.equal(f.p.getSpecialPercentage(), OWN_ENERGY, what);
+  assert.equal(f.p.getSpellbook() === core.MagicSpellbook.ANCIENT, true, what);
+  assert.equal(f.p.getCombat().getAutocastSpell() === core.CombatSpells.getCombatSpellByName("Ice Barrage"), true, what);
+  assert.equal(f.p.getCombat().getTarget() === null, true, what);
+}
+/** The player who logs in after a logout is a new one, read from the save. */
+function loggedInAgain(t, f) {
+  const g = actor(t);
+  PlayerSave.fromPlayer(f.p).applyToPlayer(g.p);
+  return g;
+}
+
+/** Stages left in the middle of something. */
+const HALF_WAY = {
+  "while Pete is talking": async (f) => {
+    const session = begin(f);
+    assert.notEqual(box(f), -1);
+    return session;
+  },
+  "with an arrow on its way, before he changes": async (f) => {
+    const session = await reach(f, 2);
+    await listen(f);
+    const bow = (look) => (look === "RANGED" ? "MAGIC" : "RANGED");
+    let used = await answer(f, session, bow);
+    if (used !== "RANGED") used = await answer(f, session, bow); // He is never in the same gear twice in a row.
+    assert.deepEqual([used, session.due], ["RANGED", null]);
+    assert.equal(session.partner.getCombat().getHitQueue().isEmpty(session.partner), false, "it is in the air");
+    return session;
+  },
+  "with a barrage chosen and one attack to go": async (f) => {
+    const session = await reach(f, 5);
+    await listen(f);
+    for (let i = 1; i < gear.stages[4].goal; i++) await answer(f, session, counter);
+    assert.deepEqual([stage(f), score(f)], [5, gear.stages[4].goal - 1]);
+    return session;
+  },
+  "in practice, at his fastest": async (f) => {
+    const session = await reach(f, LAST + 1);
+    await listen(f);
+    session.speed = practice.fastest;
+    await answer(f, session, counter);
+    assert.deepEqual([score(f), best(f)], [1, 1]);
+    return session;
+  },
+};
+const WAYS_OUT = {
+  "Quick-exit": (f, session) => tick(f, session, npcOption(session.pete, QUICK_EXIT)),
+  "a logout": (f) => f.p.onLogout(),
+  "being moved elsewhere": (f) => { f.p.moveTo(new core.Location(3222, 3218, 0)); core.AreaManager.process(f.p); },
+};
+
+for (const [moment, get] of Object.entries(HALF_WAY)) {
+  test(`left ${moment}, the challenge ends there, and starts from the beginning the next time`, async (t) => {
+    for (const [way, leave] of Object.entries(WAYS_OUT)) {
+      const what = `${moment}, by ${way}`;
+      const f = outsider(t);
+      const session = await get(f);
+      const done = session.practice ? 1 : 0;
+      const kept = () => [Common.saved(f.p, data.challenges[Gear.NAME].complete), Common.saved(f.p, "pvptut_gear_switch_highest_count")];
+      assert.deepEqual(kept(), [done, done], what);
+      const { partner } = session;
+      if (way === "Quick-exit") f.p.setLocation(session.pete.getLocation().transform(1, 0));
+      await leave(f, session);
+      assert.equal(session.over, true, what);
+      ownAgain(f, what);
+      // What was still on its way lands on nobody.
+      const experience = core.Skill.values().map((skill) => f.p.getSkillManager().getExperience(skill));
+      for (let i = 0; i < 6; i++) {
+        core.TaskManager.process();
+        f.p.setNeedsPlacement(false);
+        cycle++;
+        partner.process();
+        if (way !== "a logout") f.p.process();
+      }
+      ownAgain(f, `${what}, a while later`);
+      assert.deepEqual(core.Skill.values().map((skill) => f.p.getSkillManager().getExperience(skill)), experience, what);
+      assert.deepEqual(kept(), [done, done], what);
+
+      const g = way === "a logout" ? loggedInAgain(t, f) : f;
+      ownAgain(g, `${what}, back again`);
+      g.p.setLocation(new core.Location(BESIDE_PETE[0], BESIDE_PETE[1], 0));
+      const again = await reach(g, 2);
+      assert.equal(again === session, false);
+      assert.deepEqual([stage(g), score(g), shows(g), again.practice, again.speed], [2, 0, 1, false, undefined], what);
+      Session.end(g.p);
+      ownAgain(g, `${what}, the second time`);
+    }
+  });
+}
+
+test("a teleport in the middle of a streak goes nowhere, and the streak goes on", async (t) => {
+  const f = outsider(t);
+  const session = await reach(f, 2);
+  await listen(f);
+  await answer(f, session, off);
+  const spell = D().getComponentId("magic_spellbook:teleport_home_standard");
+  await tick(f, session, () => ({ type: "widget_action", widgetId: spell, groupId: spell >>> 16, childId: spell & 0xffff, buttonNum: 1, slot: -1, itemId: -1 }));
+  assert.equal(f.p.isTeleportingReturn(), false);
+  await answer(f, session, off);
+  assert.deepEqual([session.over, score(f)], [false, 2]);
+});
+
+test("at no hitpoints nobody dies: the player is back to full and the streak goes on", async (t) => {
+  const f = outsider(t);
+  const session = await reach(f, 2);
+  await listen(f);
+  await answer(f, session, off);
+  f.p.setAttribute("dev:mortal", true);
+  f.p.decrementHealth(new core.HitDamage(200, core.HitMask.RED));
+  assert.equal(f.p.getHitpoints(), 0);
+  await answer(f, session, off);
+  assert.equal(f.p.getHitpoints(), f.p.getSkillManager().getMaxLevel(core.Skill.HITPOINTS));
+  assert.deepEqual([session.over, session.stage, score(f)], [false, 2, 2]);
+});
+
+test("the same click again, at once or on every tick, gains nothing and breaks nothing", async (t) => {
+  const f = outsider(t);
+  const session = await reach(f, 2);
+  await listen(f);
+  const held = () => things(f.inv.getItems(), f.p.getEquipment().getItems()).flat().sort((a, b) => a[0] - b[0]);
+  const whole = held();
+  assert.equal(begin(f) === null, true, "a second start");
+  assert.deepEqual(held(), whole);
+
+  // The same piece of gear twice in a tick, and then on every tick: it is worn, and what it took the place of is carried.
+  const piece = Object.values(gear.sets).flat().find((name) => !isWorn(f, name));
+  const click = wield(piece)(f);
+  await tick(f, session, () => click, () => ({ ...click }));
+  for (let i = 0; i < 5; i++) await tick(f, session, () => ({ ...click }));
+  assert.equal(isWorn(f, piece), true);
+  assert.deepEqual(held(), whole);
+
+  // One attack for each time he changes, however often he is clicked on.
+  for (const style of ["RANGED", "MAGIC", "MELEE"]) {
+    f.p.getCombat().reset();
+    Practice.setScore(session, "pvptut_score_gear_switch", 0);
+    session.look = others(style)[0];
+    session.changedAt = session.tick - 1;
+    session.due = session.tick + 100;
+    beside(f, session.partner);
+    await tick(f, session, ...dress(f, style));
+    while (f.p.getCombat().getAttackDelay() > 0) await tick(f, session);
+    const strikes = strike(session, style);
+    for (let i = 0; i < 9 && session.due !== null; i++) await tick(f, session, strikes, strikes);
+    assert.deepEqual([session.due, score(f)], [null, 1], style);
+  }
+
+  // Pete asked on every tick, then a walk.
+  f.p.getCombat().reset();
+  f.p.setLocation(session.pete.getLocation().transform(1, 0));
+  for (let i = 0; i < 6; i++) await tick(f, session, npcOption(session.pete, TALK_TO), npcOption(session.pete, TALK_TO));
+  assert.deepEqual(held().map(([item]) => item), whole.map(([item]) => item), "less the ammunition and runes that were used");
+  assert.equal(session.stage, 2);
+  const to = f.p.getLocation().transform(0, -2);
+  await tick(f, session, () => ({ type: "move", worldX: to.getX(), worldY: to.getY(), modifierFlags: 0, run: false }));
+  await wait(f, session, 3);
+  assert.equal(f.p.getLocation().equals(to), true);
+  assert.equal(box(f), -1);
+  Session.end(f.p);
+  assert.equal(Session.end(f.p), false, "a second way out");
+  ownAgain(f, "at the end");
+});
+
+test("in practice an option clicked twice at once changes his speed by two at most, and never past its ends", async (t) => {
+  const f = outsider(t);
+  const session = await reach(f, LAST + 1);
+  await listen(f);
+  for (const [option, end] of [[FASTER, practice.fastest], [SLOWER, practice.slowest]]) {
+    for (let i = 0; i < 9; i++) {
+      const before = session.speed;
+      beside(f, session.partner);
+      await tick(f, session, npcOption(session.partner, option), npcOption(session.partner, option));
+      assert.equal(Math.abs(session.speed - before) <= 2, true);
+      assert.equal(session.speed >= practice.fastest && session.speed <= practice.slowest, true);
+    }
+    assert.equal(session.speed, end);
+  }
+  const twice = async (option) => {
+    f.p.setLocation(session.pete.getLocation().transform(1, 0));
+    await tick(f, session, npcOption(session.pete, TALK_TO));
+    for (let i = 0; i < 6 && box(f) < 0; i++) await tick(f, session);
+    const packet = { type: "dialogue_continue", widgetId: (OPTIONS << 16) | 1, childIndex: option };
+    await f.c.dispatch([packet, { ...packet }]);
+    f.c.processTurnPackets();
+  };
+  await twice(1);
+  assert.equal(session.over, false);
+  await twice(2);
+  assert.equal(session.over, true);
+  ownAgain(f, "left twice at once");
+});
+
+test("the best streak stops at the most the scoreboard can show, and a save keeps it", async (t) => {
+  const f = actor(t);
+  const session = await reach(f, LAST + 1);
+  await listen(f);
+  const most = 2 ** 10 - 1;
+  for (const [from, to] of [[0, 1], [most - 1, most], [most, most]]) {
+    session.score = from;
+    await answer(f, session, counter);
+    assert.deepEqual([session.score, score(f), best(f)], [to, to, to]);
+  }
+  Session.end(f.p);
+  assert.equal(Common.saved(loggedInAgain(t, f).p, "pvptut_gear_switch_highest_count"), most);
+});
+
+test("every spell there is to autocast comes back, cast either way, also from a save made inside", async (t) => {
+  const spells = Object.values(core.CombatSpells).map((spell) => spell?.getSpell?.() ?? spell).filter((spell) => typeof spell?.spellId === "function" && spell.spellId() > 0);
+  assert.equal(spells.length > 20, true, `${spells.length} spells`);
+  const f = actor(t);
+  const combat = f.p.getCombat();
+  for (const [i, spell] of spells.entries()) {
+    combat.setAutocastSpell(spell);
+    combat.setAutocastDefensive(i % 2 === 1);
+    begin(f);
+    assert.equal(combat.getAutocastSpell(), null);
+    const save = PlayerSave.fromPlayer(f.p);
+    assert.deepEqual([save.autocastSpellId, save.autocastDefensive], [spell.spellId(), i % 2 === 1]);
+    Session.end(f.p);
+    assert.equal(combat.getAutocastSpell() === spell, true, `${spell.spellId()}`);
+    assert.equal(combat.isAutocastDefensive(), i % 2 === 1);
+  }
 });

@@ -76,6 +76,7 @@ function restock(session) {
 function process(session) {
   const { partner, pete } = session;
   const { goal, hint } = stageOf(session);
+  Session.recover(session);
   partner.setPositionToFace(session.player.getLocation());
   Session.mend(partner);
   if (!session.practice && session.score >= goal) return session.stage < gear.stages.length ? startStage(session, session.stage + 1) : complete(session);

@@ -282,6 +282,16 @@ function neverDie(event) {
   session.fallen = true;
 }
 
+/**
+ * Where nobody strikes the player there is nothing to start over for. But they aren't to be stuck at 0 hitpoints
+ * either, where the server takes no clicks.
+ */
+function recover(session) {
+  if (!session.fallen) return;
+  session.fallen = false;
+  refill(session.player);
+}
+
 /** What a fight leaves on a player, cleared before their own hitpoints come back: a reset keeps the hits still queued. */
 function clearCombat(player) {
   const { TimerKey } = Common.core;
@@ -429,4 +439,4 @@ function attachSession(api) {
 }
 
 module.exports = { attachSession, besidePete, start, end, spawn, opponent, despawn,
-  giveKit, swapKit, ancientMagicks, hit, refill, mend, free, beside, sessionOf, stashed: stash.stashed };
+  giveKit, swapKit, ancientMagicks, hit, refill, recover, mend, free, beside, sessionOf, stashed: stash.stashed };

@@ -256,7 +256,8 @@
       {"input": "pot_of_not_garlic_butter", "name": "butter"},
       {"input": "pot_of_butter", "name": "butter"},
       {"input": "pot_of_cream", "name": "cream"},
-      {"input": "bucket_milk", "name": "milk", "returns": "bucket_empty"}
+      {"input": "bucket_milk", "name": "milk", "returns": "bucket_empty"},
+      {"input": "bottomless_milk_bucket_filled", "name": "milk", "usesOf": "bucket_milk"}
     ],
     "products": [
       {"input": "bucket_milk", "product": "pot_of_cream", "name": "cream", "level": 21, "xp": 18, "ticks": 10, "seq": "player_churns_milk_short"},

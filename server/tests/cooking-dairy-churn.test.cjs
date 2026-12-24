@@ -11,6 +11,7 @@ const { PluginManager } = require("../dist/plugins/PluginManager");
 const core = PluginManager.getCoreApi();
 const { CachePipeline } = require("../dist/game/cache/CachePipeline");
 const Cooking = require("../plugins/skills/Cooking.plugin");
+const HomeTeleport = require("../plugins/combat/HomeTeleportSequence");
 
 before(() => CachePipeline.initialize());
 
@@ -18,10 +19,26 @@ const noop = () => {};
 const hooks = { object: {}, itemOnObject: [] };
 const produced = [];
 const ended = [];
+/** The bottomless milk bucket's events, as BottomlessMilkBucket.plugin.js answers them: a player's `milk` is its uses, and a named item other than `bucket` has none. */
+const bottomless = {
+  "bottomless-milk:holds": (event) => {
+    if (event.type === obj("bucket_milk") && event.player.milk > 0 && (!event.item || event.item === event.player.bucket)) Object.assign(event, { holds: true, uses: event.player.milk });
+  },
+  "bottomless-milk:spend": (event) => {
+    if (event.type !== obj("bucket_milk") || !(event.player.milk > 0) || (event.item && event.item !== event.player.bucket)) return;
+    event.player.milk--;
+    event.player.spentFrom.push(event.item);
+    event.spent = true;
+  },
+};
 Cooking.register(new Proxy({
   core,
   getTaskManager: () => ({ submit: noop }),
-  emitCustomEvent: (name, request) => { if (name === "skills:produced") produced.push(request); if (name === "skills:production-ended") ended.push(request); },
+  emitCustomEvent: (name, request) => {
+    if (name === "skills:produced") produced.push(request);
+    if (name === "skills:production-ended") ended.push(request);
+    bottomless[name]?.(request);
+  },
   onObjectInteraction: (name, actions) => { hooks.object[name] = { ...hooks.object[name], ...actions }; },
   onItemOnObject: (handler, filter) => hooks.itemOnObject.push({ handler, filter }),
 }, { get: (target, key) => target[key] ?? noop }));
@@ -57,6 +74,13 @@ function churner(cooking, carried, filler = 0) {
     getIndex: () => 7,
     isRegistered: () => true,
     getHitpoints: () => 10,
+    bucket: {},
+    spentFrom: [],
+    teleports: [0, 0],
+    blocked: false,
+    getMovementQueue() { return { isMovementBlocked: () => this.blocked }; },
+    getTeleportSerial() { return this.teleports[0]; },
+    getTeleportStarts() { return this.teleports[1]; },
     getInventory: () => inventory,
     getPacketSender: () => packet,
     sendMessage: (text) => sent.messages.push(text),
@@ -74,8 +98,8 @@ function churnLoc() {
   return { getDefinition: () => ({ getName: () => "Dairy churn", getInteractions: () => ["Churn"] }) };
 }
 
-function useOnChurn(p, name) {
-  const event = { player: p, object: churnLoc(), itemId: obj(name), handled: false };
+function useOnChurn(p, name, item = p.bucket) {
+  const event = { player: p, object: churnLoc(), item, itemId: obj(name), handled: false };
   for (const { handler, filter } of hooks.itemOnObject) if (!event.handled && !filter?.fallback) handler(event);
   return event;
 }
@@ -194,10 +218,62 @@ test("a full inventory keeps the bucket in the milk's slot and drops the product
   assert.deepEqual(p.xp, [18]);
 });
 
+test("a bottomless milk bucket is churned one use at a time, up to the menu's 28 (Wiki: Dairy churn)", () => {
+  for (const open of [churn, (p) => assert.equal(useOnChurn(p, "bottomless_milk_bucket_filled").handled, true)]) {
+    const p = Object.assign(churner(99, [["bottomless_milk_bucket_filled", 1]]), { milk: 10000 });
+    open(p);
+    assert.deepEqual(p.sent.menu.getItems(), ["pot_of_cream", "pot_of_butter", "cheese"].map(obj));
+    assert.deepEqual([p.sent.menu.getOptions().maxAmount, p.sent.menu.getOptions().lastAmount], [28, 28]);
+    p.sent.menu.execute(obj("cheese"), 2);
+    ticks(24);
+    assert.equal(p.inventory.getAmount(obj("cheese")), 0);
+    ticks(1);
+    assert.equal(p.inventory.getAmount(obj("cheese")), 1);
+    ticks(26);
+    assert.equal(p.inventory.getAmount(obj("cheese")), 2);
+    ticks(30);
+    assert.equal(p.milk, 9998, "one use for each");
+    assert.deepEqual(p.spentFrom, Array(2).fill(open === churn ? undefined : p.bucket), "the one used on the churn, or any");
+    assert.equal(p.inventory.slots[0], obj("bottomless_milk_bucket_filled"), "it stays where it was");
+    assert.equal(p.inventory.getAmount(obj("bucket_empty")), 0);
+    assert.deepEqual(p.xp, [64, 64]);
+    assert.deepEqual(p.sent.spam, Array(2).fill("You churn your milk to make cheese."));
+  }
+});
+
+test("buckets of milk go before the bottomless one, which stops the churn when it runs out or holds something else", (t) => {
+  const p = Object.assign(churner(99, [["bottomless_milk_bucket_filled", 1], ["bucket_milk", 1]]), { milk: 1 });
+  churn(p);
+  assert.equal(p.sent.menu.getOptions().maxAmount, 2);
+  p.sent.menu.execute(obj("pot_of_cream"), 28);
+  ticks(9);
+  assert.deepEqual([p.inventory.getAmount(obj("bucket_milk")), p.milk], [0, 1]);
+  ticks(40);
+  assert.deepEqual([p.inventory.getAmount(obj("pot_of_cream")), p.milk, p.inventory.getAmount(obj("bucket_empty"))], [2, 0, 1]);
+
+  // One that holds chocolatey milk, say: no regular milk in it.
+  const other = Object.assign(churner(99, [["bottomless_milk_bucket_filled", 1]]), { milk: 0 });
+  assert.equal(useOnChurn(other, "bottomless_milk_bucket_filled").handled, false);
+  churn(other);
+  assert.deepEqual(other.sent.messages, ["You need some milk, cream or butter to use in the churn."]);
+  // Used on the churn, it isn't churned for the regular milk of another one.
+  const two = Object.assign(churner(99, [["bottomless_milk_bucket_filled", 2]]), { milk: 5 });
+  assert.equal(useOnChurn(two, "bottomless_milk_bucket_filled", {}).handled, false);
+  assert.equal(two.sent.menu, null);
+
+  const dropped = [];
+  t.mock.method(core.ItemOnGroundManager, "registers", (_player, item) => { dropped.push(item.getId()); return null; });
+  const full = Object.assign(churner(99, [["bottomless_milk_bucket_filled", 1]], 27), { milk: 5 });
+  churn(full);
+  full.sent.menu.execute(obj("pot_of_cream"), 1);
+  ticks(9);
+  assert.deepEqual([dropped, full.milk], [[obj("pot_of_cream")], 4]);
+});
+
 test("every churn row names cache items and sequences", () => {
   const { products, inputs } = Cooking._test.churn.churnData();
-  assert.equal(inputs.length, 4);
-  assert.equal(products.length, 7);
+  assert.equal(inputs.length, 5);
+  assert.equal(products.length, 7 + 3, "the bottomless milk bucket makes what a bucket of milk does");
   for (const row of products) {
     assert.ok(Number.isInteger(row.productId) && row.productId > 0);
     assert.ok(Number.isInteger(row.seqId) && row.seqId > 0);
@@ -227,4 +303,21 @@ test("the next input gone during the wait stops the churn and ends the productio
   ticks(19);
   assert.equal(p.inventory.getAmount(obj("pot_of_butter")), 1);
   assert.equal(ended.length, 1);
+});
+
+test("a teleport stops the churn, when it is cast, starts or lands", (t) => {
+  let casting = null;
+  t.mock.method(HomeTeleport, "isCasting", (p) => p === casting);
+  for (const teleport of [(p) => p.teleports[0]++, (p) => p.teleports[1]++, (p) => { p.blocked = true; }, (p) => { casting = p; }]) {
+    ended.length = 0;
+    const p = churner(99, [["bucket_milk", 3]]);
+    churn(p);
+    p.sent.menu.execute(obj("pot_of_cream"), 3);
+    ticks(9);
+    assert.equal(p.inventory.getAmount(obj("pot_of_cream")), 1);
+    teleport(p);
+    ticks(40);
+    assert.equal(p.inventory.getAmount(obj("pot_of_cream")), 1);
+    assert.equal(ended.length, 1);
+  }
 });

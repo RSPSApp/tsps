@@ -141,7 +141,7 @@ test("entering Neypotzli at stage 7 sets 8 and builds the antechamber's copy wit
   assert.equal(npcs.includes(12770), false, "rec 1693's antechamber copy had no sunlight moths");
 });
 
-test("a full bag at the building supplies: the line says how many spaces are missing", async (t) => {
+test("too full a bag at the building supplies: the line says how many free spaces they take", async (t) => {
   const f = actor(t, [1439, 9602, 1]);
   ticks(f, 2);
   quest().setStage(f.player, 10);
@@ -156,6 +156,10 @@ test("a full bag at the building supplies: the line says how many spaces are mis
   f.player.getInventory().add(new core.Item(LOBSTER, 28), true);
   assert.equal(f.player.getInventory().getFreeSlots(), 0);
   assert.deepEqual(await refusal(), [`${NO_ROOM} You need five free spaces.`], "three supplies, a hammer and a saw");
+  f.player.getInventory().delete(LOBSTER, 4);
+  assert.equal(f.player.getInventory().getFreeSlots(), 4);
+  assert.deepEqual(await refusal(), [`${NO_ROOM} You need five free spaces.`], "all they take, not the one that is missing");
+  f.player.getInventory().add(new core.Item(LOBSTER, 4), true);
   f.player.getInventory().delete(LOBSTER, 2);
   f.player.getInventory().add(new core.Item(HAMMER, 1), true);
   f.player.getInventory().add(new core.Item(SAW, 1), true);

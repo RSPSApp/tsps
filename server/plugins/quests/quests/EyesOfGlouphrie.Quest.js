@@ -31,7 +31,7 @@
  *   the panel's numbers is not established: here each is the value of discs drawn at random.
  * - all four activation controls validate the complete six-disc puzzle; retail
  *   per-row button behaviour is not established.
- * - Exchanger offers follow the recorded draw (exchangeOffer); the exact retail script is
+ * - Exchanger offers follow the recorded draw (Discs.EyesOfGlouphrie.js); the exact retail script is
  *   inferred from 180 recorded exchanges, not read.
  * - the six creatures follow docs/quests/eyes-of-glouphrie-creatures.md; the
  *   Brimstail-kills-his-creature case and the Wiki's last creature at the entrance are
@@ -139,34 +139,11 @@ module.exports = function registerEyesOfGlouphrieQuest(api) {
   // Crystal disc values: colour (red 1 .. violet 7) x shape (circle 1,
   // triangle 3, square 4, pentagon 5). Each row is circle/triangle/square/pentagon.
   // ==========================================================================
-  const COLOUR_DISCS = [
-    [ItemIdentifiers.RED_CIRCLE, ItemIdentifiers.RED_TRIANGLE, ItemIdentifiers.RED_SQUARE, ItemIdentifiers.RED_PENTAGON],
-    [ItemIdentifiers.ORANGE_CIRCLE, ItemIdentifiers.ORANGE_TRIANGLE, ItemIdentifiers.ORANGE_SQUARE, ItemIdentifiers.ORANGE_PENTAGON],
-    [ItemIdentifiers.YELLOW_CIRCLE, ItemIdentifiers.YELLOW_TRIANGLE, ItemIdentifiers.YELLOW_SQUARE, ItemIdentifiers.YELLOW_PENTAGON],
-    [ItemIdentifiers.GREEN_CIRCLE, ItemIdentifiers.GREEN_TRIANGLE, ItemIdentifiers.GREEN_SQUARE, ItemIdentifiers.GREEN_PENTAGON],
-    [ItemIdentifiers.BLUE_CIRCLE, ItemIdentifiers.BLUE_TRIANGLE, ItemIdentifiers.BLUE_SQUARE, ItemIdentifiers.BLUE_PENTAGON],
-    [ItemIdentifiers.INDIGO_CIRCLE, ItemIdentifiers.INDIGO_TRIANGLE, ItemIdentifiers.INDIGO_SQUARE, ItemIdentifiers.INDIGO_PENTAGON],
-    [ItemIdentifiers.VIOLET_CIRCLE, ItemIdentifiers.VIOLET_TRIANGLE, ItemIdentifiers.VIOLET_SQUARE, ItemIdentifiers.VIOLET_PENTAGON],
-  ];
-  const SHAPE_VALUES = [1, 3, 4, 5];
-  const DISC_VALUE_BY_ITEM = new Map();
-  COLOUR_DISCS.forEach((items, colourIndex) => {
-    items.forEach((itemId, shapeIndex) => {
-      DISC_VALUE_BY_ITEM.set(itemId, (colourIndex + 1) * SHAPE_VALUES[shapeIndex]);
-    });
-  });
-  // Wiki: Brimstail gives neither circles nor red shapes. The exchanger cannot produce yellow circles.
+  const discs = require("../glouphrie/Discs.EyesOfGlouphrie")(api);
+  const { COLOUR_DISCS, VALUE_BY_ITEM: DISC_VALUE_BY_ITEM } = discs;
+  // Wiki: Brimstail gives neither circles nor red shapes.
   const BRIMSTAIL_DISCS = COLOUR_DISCS.slice(1).flatMap((row) => row.slice(1));
   const EXCHANGE_DISCS = [...DISC_VALUE_BY_ITEM.keys()].filter((id) => id !== ItemIdentifiers.YELLOW_CIRCLE);
-  /** The exchangeable discs of each value, red to violet. */
-  const EXCHANGE_DISCS_BY_VALUE = new Map();
-  for (const id of EXCHANGE_DISCS) {
-    const value = DISC_VALUE_BY_ITEM.get(id);
-    EXCHANGE_DISCS_BY_VALUE.set(value, [...(EXCHANGE_DISCS_BY_VALUE.get(value) ?? []), id]);
-  }
-  /** What the exchanger pays out for the last 1-4 points: always these discs in the recordings. */
-  const SMALL_EXCHANGE_DISCS = [null, ItemIdentifiers.RED_CIRCLE, ItemIdentifiers.ORANGE_CIRCLE,
-    ItemIdentifiers.RED_TRIANGLE, ItemIdentifiers.GREEN_CIRCLE];
 
   const OPERATE_SLOTS = [1, 2, 3];
   /** The lock's number, then the panel's three, six bits each as in eyeglo_coin_value_1 to _4; 0 while there are none. */
@@ -1208,31 +1185,7 @@ module.exports = function registerEyesOfGlouphrieQuest(api) {
     player.getPacketSender().sendVarbit(VARBIT_EYEGLO_QUEST, nativeProgress(quest.getStage(player), player));
   }
 
-  /**
-   * One Exchange press. Recordings 243/923400, 922103, 921319 and 923583 (180 presses, each
-   * matching this): while more than 4 points remain, a value is drawn from those a disc has
-   * between half the remaining points plus one (rounded up) and all of them, then one of that
-   * value's discs; the last 1-4 points are always the same disc. The eyeglo_temp1 and
-   * eyeglo_maxloops2 varps sent with each press trace these draws. An offer is at most four discs
-   * and can be the input disc itself (243/923400 tick 1736: violet pentagon -> indigo square,
-   * orange square, red triangle).
-   */
-  function exchangeOffer(inputs) {
-    const random = api.core.Misc.getRandom;
-    let remaining = inputs.reduce((sum, { id }) => sum + DISC_VALUE_BY_ITEM.get(id), 0);
-    const offer = [];
-    while (remaining > 4) {
-      const low = Math.ceil(remaining / 2) + 1;
-      const values = [...EXCHANGE_DISCS_BY_VALUE.keys()].filter((value) => value >= low && value <= remaining)
-        .sort((a, b) => a - b);
-      const value = values[random(values.length - 1)];
-      const discs = EXCHANGE_DISCS_BY_VALUE.get(value);
-      offer.push(discs[random(discs.length - 1)]);
-      remaining -= value;
-    }
-    if (remaining > 0) offer.push(SMALL_EXCHANGE_DISCS[remaining]);
-    return offer;
-  }
+  const inputWorth = (state) => state.inputs.reduce((sum, { id }) => sum + DISC_VALUE_BY_ITEM.get(id), 0);
 
   function exchangerButton(player, state, child) {
     if (child === 20) {
@@ -1242,7 +1195,7 @@ module.exports = function registerEyesOfGlouphrieQuest(api) {
     }
     if (child === 14) {
       if (!liveDisc(player, state.selected) || state.inputs.length === 3 ||
-          state.inputs.reduce((sum, { id }) => sum + DISC_VALUE_BY_ITEM.get(id), 0) + DISC_VALUE_BY_ITEM.get(state.selected.id) > 35 ||
+          inputWorth(state) + DISC_VALUE_BY_ITEM.get(state.selected.id) > discs.MAX_EXCHANGE ||
           state.inputs.filter(({ slot }) => slot === state.selected.slot).length >=
             player.getInventory().getItems()[state.selected.slot].getAmount()) return;
       state.inputs.push(state.selected);
@@ -1264,7 +1217,7 @@ module.exports = function registerEyesOfGlouphrieQuest(api) {
       }
       player.sendMessage("You hear the machine make some whirring noises.");
       player.getPacketSender().sendSound(COIN_SOUND, 1, 0);
-      state.offer = exchangeOffer(state.inputs);
+      state.offer = discs.exchangeOffer(inputWorth(state));
     } else if (child === 17) {
       if (!state.offer.length || !state.inputs.length) return;
       const reserved = new Map();

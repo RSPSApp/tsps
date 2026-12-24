@@ -1,0 +1,9 @@
+{
+  "item": "Quests/The Tourist Trap",
+  "note": "2026-12-24, branch fix/quests-tourist-trap: varp 197 carries live's values, worked out from the saved stage, where Ana is and the skills chosen (rsprox 923978 ticks 4245-7081; the same in 970705, 970707, 923641 and 970021). Saved stages unchanged. Not checked in game; 3, 6, 7 and 13 are not sent. Verified by server/tests/tourist-trap-native-stages.test.cjs and qh728-q115.test.cjs. Existing task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/TouristTrap.Quest.js",
+    "server/tests/tourist-trap-native-stages.test.cjs",
+    "server/tests/qh728-q115.test.cjs"
+  ]
+}

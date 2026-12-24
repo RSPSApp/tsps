@@ -2706,7 +2706,7 @@
       }
     },
     "Quests/Waterfall Quest": {
-      "checkedDate": "2026-12-20",
+      "checkedDate": "2026-12-24",
       "wiki": {
         "url": "https://oldschool.runescape.wiki/w/Waterfall_Quest",
         "revid": 15438234,
@@ -2714,13 +2714,13 @@
         "latestChangeDate": "2021-01-13"
       },
       "publicArchive": {
-        "query": "text:Waterfall Quest",
-        "totalHits": 1,
-        "qualifyingHits": 0,
-        "newestQualifyingId": null,
-        "newestQualifyingDate": null,
-        "newestQualifyingRevision": null,
-        "newestQualifyingWorldActivity": null
+        "query": "varp:65 OR npc:4179 OR npc:4180 OR npc:4181 OR npc:4182 OR npc:4183 OR obj:295 OR obj:296 OR text:Waterfall Quest",
+        "totalHits": 16,
+        "qualifyingHits": 11,
+        "newestQualifyingId": "4005",
+        "newestQualifyingDate": "2026-04-03",
+        "newestQualifyingRevision": 237,
+        "newestQualifyingWorldActivity": "-"
       }
     },
     "Quests/What Lies Below": {

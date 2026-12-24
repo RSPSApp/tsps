@@ -128,3 +128,24 @@ test("Peer's house with a full pack: every find and both disks stay where they a
     assert.deepEqual([amount(f, I.HERRING), amount(f, I.STICKY_RED_GOOP)], [1, 1]);
   });
 });
+
+test("after Olaf's vote Lalli gives no fleece, whatever the player has done with theirs, until the quest is complete (Wiki)", async () => {
+  for (const flags of [0, SOUP]) await each(async (t) => {
+    const f = actor(t, { trials: { BARD: 2 }, flags, items: [[I.COINS, 5000]] });
+    const lines = await talkThrough(f, N.LALLI);
+    assert.ok(lines.length > 0, "he still talks");
+    assert.equal(everywhere(f, I.GOLDEN_FLEECE), 0);
+    assert.ok(!lines.some((line) => /DON'T\. WANT|all you have do is ask|Here you go/i.test(line)), JSON.stringify(lines));
+    assert.equal(amount(f, I.COINS), 5000);
+  });
+  await each(async (t) => {
+    const f = actor(t, { stage: 8, trials: { BARD: 2 }, items: [[I.COINS, 5000]] });
+    startTalk(f, N.LALLI);
+    for (let i = 0; i < 20 && h.shown(f); i++) {
+      const line = h.shown(f);
+      if (line.who === "menu") await h.choose(f, line.text.split("|").find((option) => /^yes/i.test(option)) ?? line.text.split("|")[0]);
+      else await h.continueLine(f);
+    }
+    assert.deepEqual([amount(f, I.GOLDEN_FLEECE), amount(f, I.COINS)], [1, 4000], "then 1,000 coins each");
+  });
+});

@@ -194,6 +194,7 @@ Ours:
 - What counts as still having one: the pet rock, the promissory note and the chain's items in the pack, the bank or on
   the ground; the golden fleece and Sigli's talisman in the pack or the bank only, as the Wiki (Golden fleece, Hunters'
   talisman) has players drop theirs to be given more. Askeladden's rocks after the quest are "as many as you like".
+- Lalli gives no fleece between Olaf's vote and the end of the quest (Wiki); after it, one costs 1,000 coins.
 - Olaf mid-trial: the long walkthrough the first time (1002236 t3545), the short reminder ("What do I have to do to earn
   your vote ... again?", data `...-talking-to-him-again-afterwards`) once it has been heard (1002313 t642). What switches
   it is ours (bit 2 of `quest.fremennik_trials.bard`). Each reminder's menu drops the option just picked (data).

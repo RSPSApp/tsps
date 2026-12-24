@@ -261,6 +261,8 @@ module.exports = function attachFremennikTrialsBard(api, ctx) {
    * theirs to be given more.
    */
   const hasFleece = (player) => ctx.owns(player, I.GOLDEN_FLEECE);
+  /** Wiki (The Fremennik Trials): once Olaf's trial is complete, no more fleece from Lalli until the quest is. */
+  const fleeceOver = (player) => ctx.trialState(player, T.BARD) === 2;
 
   function answerCondition({ player, npcId, value }) {
     const has = (id) => ctx.held(player, id);
@@ -271,8 +273,8 @@ module.exports = function attachFremennikTrialsBard(api, ctx) {
     }
     if (value.includes("does not have the pet rock")) return !has(I.PET_ROCK);
     if (value.includes("has the pet rock")) return has(I.PET_ROCK);
-    if (value.includes("does not have the golden fleece")) return !hasFleece(player);
-    if (value.includes("already has golden fleece")) return hasFleece(player);
+    if (value.includes("does not have the golden fleece")) return !fleeceOver(player) && !hasFleece(player);
+    if (value.includes("already has golden fleece")) return !fleeceOver(player) && hasFleece(player);
     if (npcId === NPC.FOSSEGRIMEN) {
       if (value.includes("does not have a raw shark")) return !has(I.RAW_SHARK);
       if (value.includes("has a raw shark")) return has(I.RAW_SHARK);
@@ -318,6 +320,11 @@ module.exports = function attachFremennikTrialsBard(api, ctx) {
       if (!hasFleece(player)) ctx.giveReward(player, I.GOLDEN_FLEECE, 1);
       return;
     }
+    // Ours: with no fleece to give, his talk ends before the player asks for it.
+    if (NPC.LALLI.has(npcId) && fleeceOver(player) && event.playing?.variant === V.lalliSoup && FLEECE_TALK.some((line) => text.startsWith(line))) {
+      event.skip = true;
+      return;
+    }
     // Rev 243 dropped "the" here too (rsprox.com c79d4cad t11700; rev 242, b4d3a501 t4949, still had it). His later
     // reminder, which no public recording has, stays as the Wiki writes it.
     if (NPC.OLAF.has(npcId) && event.playing?.variant === V.olafAgain) event.text = text.replace("the blessing of the Fossegrimen", "the blessing of Fossegrimen");
@@ -326,6 +333,7 @@ module.exports = function attachFremennikTrialsBard(api, ctx) {
   }
 
   const giveRock = (player) => { if (!ctx.ownsStill(player, I.PET_ROCK)) ctx.giveReward(player, I.PET_ROCK, 1); };
+  const FLEECE_TALK = ["I. DON'T. WANT. ANY. GOLDEN. APPLES.", "Gee, sorry human, all you have do is ask"];
 
   /** The data's receive step sits before "What pet is this then?": the rock comes with the last line instead. */
   function rockOnLastLine(event) {

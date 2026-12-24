@@ -5,13 +5,16 @@
  * (`moveTicks` on their tools); spots whose tool is `stationary`, or that move themselves (`spot`:
  * the minnow platform), never move here.
  *
- * Where a spot can go comes from rsprox captures (plugins/skills/data/fishing-spot-sites.json,
- * rsprox_fishing_spots.py in osrs-captures): each site is the set of tiles live spots were seen on.
+ * Where a spot can go comes from rsprox captures (plugins/skills/data/fishing-spot-sites.json, made by
+ * scripts/mine-fishing-spot-sites.mjs): each site is the set of tiles live spots were seen on.
  * A spot jumps (a teleport, never a walk) to a random tile of its site that is neither its own nor
- * held by another fishing spot (except the recorded Land's End cross-type sharing): 268 of 268 Lumbridge Swamp jumps did so (local 1001517, 1001439,
- * 1001502 and others), with sound 2601 (range 5) at the tile it left (live sends that sound twice on
- * the tick; once is played here). A spot on no captured site
- * stays where it is, and Fishing.plugin keeps its random session stop for it.
+ * held by another fishing spot, except where recordings show spots sharing tiles (SHARED_TILES): 268 of
+ * 268 Lumbridge Swamp jumps did so (local 1001517, 1001439, 1001502 and others), with sound 2601 (range 5)
+ * at the tile it left (live sends that sound twice on the tick; once is played here).
+ *
+ * A `still` site is one whose spots stood on their tiles for longer than any spot waits to move: its spots
+ * never move, and a session there has no random stop either. A spot on no captured site stays where it is
+ * too, but Fishing.plugin keeps its random session stop for it.
  *
  * A session on the spot ends when it moves (Fishing.plugin's spot-tile check), with no message or
  * animation reset, as captured.
@@ -25,10 +28,26 @@ const MOVE_SOUND = 2601;
 const MOVE_SOUND_RANGE = 5;
 /** New spots (spawned after boot, an edited map) are picked up this often. */
 const SCAN_TICKS = 100;
-// Public RSProx 1434: five Land's End actors coexist. 7460/index18172 jumps onto
-// 7459 at cycle22849, 7461 at23131, and7459 at23457. Same-type sharing is not evidenced.
-const LANDS_END_SHARED_SITES = new Set([
-  "0_23_53_saltfish", "0_23_53_rarefish", "0_23_53_memberfish",
+/**
+ * Sites whose spots land on a tile that a spot of another of them holds (rsprox.net; the ticks are such jumps).
+ * Where other types share a shore the jumps keep to free tiles: 1,349 of 1,352, all 292 at Catherby.
+ */
+const CROSS_TYPE_SHARING = [
+  // Land's End: 1434 ticks 22849, 23131 and 23457; five spots on five tiles.
+  ["0_23_53_saltfish", "0_23_53_rarefish", "0_23_53_memberfish"],
+  // Jatizso: 7 of 46 jumps, 1437 ticks 8131, 8663, 8700 and 8986.
+  ["0_37_59_lobster", "0_37_59_tuna"],
+  // Prifddinas's coast: 7 of 13 jumps, 1437 ticks 17610, 17694, 18012 and 18280; four spots on four tiles.
+  ["0_33_52_memberfish", "0_33_52_rarefish"],
+  // Gwenith: 8 of 27 jumps, 1437 ticks 16236, 16384, 16960 and 17014.
+  ["0_34_53_memberfish", "0_34_53_rarefish"],
+];
+/** Prifddinas's coast further south: six spots of one type share tiles with each other, 9 of 16 jumps (1440 tick 460). */
+const SAME_TYPE_SHARING = ["0_33_51_memberfish"];
+/** Site name -> the names of the sites whose spots don't keep it off a tile. */
+const SHARED_TILES = new Map([
+  ...CROSS_TYPE_SHARING.flatMap((names) => names.map((name) => [name, new Set(names.filter((other) => other !== name))])),
+  ...SAME_TYPE_SHARING.map((name) => [name, new Set([name])]),
 ]);
 
 let api = null;
@@ -62,7 +81,8 @@ function siteFor(npcId, x, y, z) {
   if (own) return own;
   const shared = sitesByTile.get(tileKey(x, y, z));
   if (!shared) return null;
-  return shared.reduce((best, site) => (site.jumps > best.jumps ? site : best));
+  // A `still` site has no jumps.
+  return shared.reduce((best, site) => ((site.jumps ?? 0) > (best.jumps ?? 0) ? site : best));
 }
 
 function isFishingSpot(npc, names) {
@@ -90,7 +110,7 @@ function track(npc, names, random = Math.random) {
   if (!site) return;
   const moveTicks = moveTicksFor(toolsOf(npc));
   if (!moveTicks) return;
-  tracked.set(npc, { site, moveTicks, due: rollDue(moveTicks, random) });
+  tracked.set(npc, { site, moveTicks, due: site.still ? Infinity : rollDue(moveTicks, random) });
 }
 
 function scan(names) {
@@ -105,7 +125,7 @@ function scan(names) {
   }
 }
 
-/** Exclude own/held tiles, retaining only the captured Land's End cross-type exception. */
+/** The site's tiles without its own and the held ones, except those held by a spot it was recorded sharing with. */
 function freeTiles(npc, site) {
   const current = npc.getLocation();
   const taken = new Set([tileKey(current.getX(), current.getY(), current.getZ())]);
@@ -115,8 +135,7 @@ function freeTiles(npc, site) {
       || !isFishingSpot(other, spotNames)) continue;
     const at = other.getLocation();
     const otherSite = sitesById.get(`${other.getId()}:${tileKey(at.getX(), at.getY(), at.getZ())}`);
-    if (npc.getId() === site.id && LANDS_END_SHARED_SITES.has(site.name)
-      && other.getId() !== npc.getId() && LANDS_END_SHARED_SITES.has(otherSite?.name)) continue;
+    if (npc.getId() === site.id && SHARED_TILES.get(site.name)?.has(otherSite?.name)) continue;
     if (at.getZ() === site.plane) taken.add(tileKey(at.getX(), at.getY(), at.getZ()));
   }
   return site.tiles.filter(([x, y]) => !taken.has(tileKey(x, y, site.plane)));
@@ -161,7 +180,7 @@ function processSpots(names) {
   }
 }
 
-/** True when this spot moves on its own timer (so a session on it needs no random stop). */
+/** True when recordings show where this spot moves, or that it doesn't (so a session on it needs no random stop). */
 function isRelocating(npc) {
   return tracked.has(npc) && !npc.getPrivateArea?.() && npc.isRegistered?.() !== false;
 }

@@ -9,10 +9,12 @@
  * - "Lubufu teaches you a new fishing technique." is an item box of raw Karambwanji; "Lubufu hands you a
  *   Karambwan vessel." an item box of the vessel, with the vessel and the 1,500 Fishing XP as it shows.
  *   A lost vessel's replacement comes with its box too, whatever became of the old one (tick 5978, after the shark).
+ * On no recording, so as the Wiki has them: "Yes!" after turning the apprenticeship down, and his own fishing spot.
  */
 module.exports = function attachLubufu(api, t) {
   const { NPC, ITEM, KEY, LUBUFU } = t;
   const { Skill } = api.core;
+  const { startTranscript } = require("../QuestRuntime");
 
   const BAIT_OFFER = "3QGeFs"; // "If the player has asked Lubufu what he does with his Karambwan:"
   const FEWER_THAN_THREE = "NHjou8";
@@ -32,6 +34,9 @@ module.exports = function attachLubufu(api, t) {
   const OTHER_EXCUSES = new Set(["... a shark ate it!", "... a Karambwan stole it!"]);
   const THINK_EMOTE = 857; // emote_think
   const WANTED = 20;
+  /** Transcript:Lubufu, the page he has outside the quest. */
+  const KEEP_OFF = ["Lubufu", "standard-dialogue-before-tai-bwo-wannai-trio-interacting-with-his-fishing-spot"];
+  const SPOT_CLOSED = "Lubufu won't let you fish here any more."; // ours
 
   const VARIANT = {
     FIRST: "talking-to-lubufu",
@@ -91,11 +96,16 @@ module.exports = function attachLubufu(api, t) {
     return [...own, ...steps(FLOATED_AWAY).slice(own.length)];
   }
 
+  /** His offer's "Yes!": the lesson, up to the vessel. */
+  const acceptedOffer = () => t.findStep((step) => step?.text === "Yes!" && step.steps?.some(({ id }) => id === VESSEL_BOX)).steps;
+
   function choice(event) {
     const { player, npcId, option } = event;
     if (npcId !== NPC.LUBUFU) return;
     const text = String(option);
     if (OTHER_EXCUSES.has(text)) event.steps = replaced(text);
+    // Asked again after a refusal, the Wiki's "Yes!" is only "same as above", which finds Timfraku's "Yes." first.
+    if (text === "Yes!" && progress(player) === LUBUFU.REFUSED) event.steps = acceptedOffer();
     if (text === "What do you do with your Karambwan?") t.raise(player, KEY.LUBUFU, LUBUFU.HEARD_KARAMBWAN);
     else if (text === "You sound like you could do with the help.") t.raise(player, KEY.LUBUFU, LUBUFU.FETCH);
     else if (text === "No." && progress(player) >= LUBUFU.GIVEN && progress(player) < LUBUFU.APPRENTICE) {
@@ -164,6 +174,19 @@ module.exports = function attachLubufu(api, t) {
     event.handled = true;
   }
 
+  /**
+   * His own spot, for those he hasn't taught: "Keep off my fishing spot, whippersnapper!" (Wiki, Transcript:Lubufu rev
+   * 15137146, "Interacting with his fishing spot", before the quest; that it stays so until his lesson is ours). "After
+   * finishing the quest, the spot beside him becomes inaccessible" (Wiki, Karambwan vessel rev 15361867).
+   */
+  function ownSpot(event) {
+    const { player, npcId } = event;
+    if (event.handled || npcId !== NPC.LUBUFU_SPOT) return;
+    if (t.quest.isComplete(player)) player.sendMessage(SPOT_CLOSED);
+    else if (progress(player) >= LUBUFU.APPRENTICE || !startTranscript(api, player, NPC.LUBUFU, ...KEEP_OFF)) return;
+    event.handled = true;
+  }
+
   t.pauseAfter("Lubufu", "My, you're keen aren't you?", 3, ({ player, npc }) => {
     player.sendMessage("Lubufu appears to think for a moment.");
     t.npcAnimation(npc, THINK_EMOTE);
@@ -175,5 +198,6 @@ module.exports = function attachLubufu(api, t) {
   api.onCustomEvent("npc-dialogue:line", line);
   api.onCustomEvent("npc-dialogue:action", action);
   api.onItemOnNpc(useOn);
+  api.onBeforeNpcInteraction(ownSpot);
   return { VARIANT };
 };

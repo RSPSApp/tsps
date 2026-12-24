@@ -394,6 +394,13 @@ function shape({ player, object }) {
   });
 }
 
+/** The carving animation with this axe in hand: the cache names it after the one the axe chops with. */
+function carvingSequence(axe) {
+  const name = core.CacheDefinitions.getSeqName(axe.animationId)?.replace("woodcutting", "canoeing_carve");
+  // Ours: the cache has none with the Trailblazer Reloaded Dragon axe (or), so it carves with the first Trailblazer axe's.
+  return core.CacheDefinitions.getSeqId(name) ?? core.CacheDefinitions.getSeqId(name?.replace("_reloaded", ""));
+}
+
 function carve(player, station, type) {
   if (state(player, station) !== STATE_FELLED || level(player) < type.level || !requireAxe(player)) return;
   setVar(player, "canoe_type", type.id);
@@ -403,9 +410,9 @@ function carve(player, station, type) {
     const carving = axeToContinue(player, station, type.level, STATE_FELLED);
     if (!carving) return;
     faceTree(player, station, "shape");
-    const animation = core.CacheDefinitions.getSeqName(carving.animationId)?.replace("woodcutting", "canoeing_carve");
+    const animation = carvingSequence(carving);
     // Live sends it on every tick of the attempt, a failed roll's included (9bb0c6e2 ticks 1131-1141).
-    const animate = () => player.performAnimation(new core.Animation(core.CacheDefinitions.getSeqId(animation)));
+    const animate = () => player.performAnimation(new core.Animation(animation));
     animate();
     for (let n = 1; n < CARVE_ROLL_TICKS; n++) later(player, n, animate);
     later(player, CARVE_ROLL_TICKS, (job) => {
@@ -699,4 +706,4 @@ function attach(pluginApi) {
 }
 
 module.exports = attach;
-module.exports._test = { stations, TYPES, RIDES, rideFor, CHOP_DELAY_TICKS, chance, canTravel, stepTowards, chop, shape, carve, float, paddle, select, logout, restore, state, axeFor, storeAxe, answerStoredAxe };
+module.exports._test = { stations, TYPES, RIDES, rideFor, CHOP_DELAY_TICKS, chance, canTravel, stepTowards, chop, shape, carve, float, paddle, select, logout, restore, state, axeFor, storeAxe, answerStoredAxe, carvingSequence };

@@ -14,6 +14,7 @@ its meta. Op6 on `inventory:items`, spam message, tick 0:
 | `bucket_sand` | `bucket_empty` | same | 2584 | 268, 375, 1693, 3196 |
 | `bucket_milk` | `bucket_empty` | same | 2401 | 3179, 1098 |
 | `bucket_ectoplasm` (Bucket of slime) | `bucket_empty` | same | 2401 | 377 |
+| `bucket_of_bloodwood_sap` | `bucket_empty` | same (ours, as milk) | 2401 (ours) | none found |
 | `pot_flour` | `pot_empty` | You empty the contents of the pot on the floor. | 2584 | 3181 |
 | `jug_water` | `jug_empty` | You empty the contents of the jug on the floor. | 2401 | 20261111T230428 t12 |
 | `bowl_water` | `bowl_empty` | You empty the contents of the bowl on the floor. | 2401 | 20261111T230428 t168 |

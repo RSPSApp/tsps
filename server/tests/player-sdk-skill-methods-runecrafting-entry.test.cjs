@@ -47,6 +47,16 @@ test("skillMethods: combination runes and elemental amulets are rows: the item u
   assert.deepEqual(onWater.at.entry.use, rows.find((m) => m.name === "Water rune").at.entry.use, "entered by the Water ruins");
   assert.equal(onWater.at.option, undefined, "used on the altar, not Craft-rune");
   assert.equal(rows.filter((m) => /^(Mist|Dust|Mud|Smoke|Steam|Lava) rune$/.test(m.name)).length, 12);
+  // Aether runes: soul runes on the Cosmic Altar with Magic Imbue, which no talisman replaces, and an aether catalyst a rune.
+  const aether = rows.find((m) => m.name === "Aether rune"), cosmic = rows.find((m) => m.name === "Cosmic rune");
+  assert.deepEqual([aether.level, aether.xp, aether.tools, aether.spell, aether.inputs.map((i) => i.name), aether.members],
+    [90, 20, [], "Magic Imbue", ["Pure essence", "Soul rune", "Aether catalyst"], true]);
+  assert.deepEqual([aether.at.locId, aether.at.entry], [cosmic.at.locId, cosmic.at.entry], "the Cosmic Altar, entered as for cosmic runes");
+  // Sunfire.Runecrafting: a fire rune on a Shrine of Ralos, which stands in the open.
+  const sunfire = rows.find((m) => m.name === "Sunfire rune");
+  assert.deepEqual([sunfire.level, sunfire.xp, sunfire.tools, sunfire.inputs.map((i) => i.name), sunfire.at, sunfire.members],
+    [33, 9, [], ["Pure essence", "Fire rune", "Sunfire splinters"], { locs: ["Shrine of Ralos"], npcs: [], use: "Fire rune" }, true]);
+  assert.ok(bot.sdk.data.cache.objectSites({ name: "Shrine of Ralos", near: { x: 1701, y: 3085, z: 0 }, limit: 1 }).length, "on the map by that name");
   // ElementalAmulets.Runecrafting: an air diamond on the Air altar with an amulet of magic and 100 air runes.
   const air = rows.find((m) => m.name === "Amulet of air");
   assert.deepEqual([air.level, air.xp, air.at.use, air.inputs.map((i) => [i.name, i.count])],

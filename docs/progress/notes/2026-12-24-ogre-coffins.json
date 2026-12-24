@@ -1,0 +1,9 @@
+{
+  "item": "Skills/Thieving",
+  "note": "2026-12-24, branch feat/ogre-coffins (#10192): Jiggig's Ogre coffins open. Once Zogre Flesh Eaters has begun, the Ogre coffin key every zogre and skogre drops opens one for no experience, or the lock can be picked from 20 Thieving for 27 XP on the Wiki's two charts (bare-handed and with a lockpick). A failure numbs the fingers by 1 to 4, snaps the lockpick or both, any try may let out a spore cloud (disease from 10), and outside the guards come and drop the thief down a chute into the dungeon. The bones and the other loot are the Wiki's two tables (Wiki: Ogre Coffin, its transcript and clip). No recording on rsprox.net or rsprox.com has a coffin opened: docs/thieving.md lists what is Ours. Verified by server/tests/thieving-ogre-coffins.test.cjs, the two Zogre Flesh Eaters tests and a server run over the agent MCP; no rendered client. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/skills/thieving/OgreCoffins.Thieving.js",
+    "server/plugins/quests/zogreflesheaters/Tomb.ZogreFleshEaters.js",
+    "server/tests/thieving-ogre-coffins.test.cjs"
+  ]
+}

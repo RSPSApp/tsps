@@ -2,7 +2,7 @@
 
 Trees, axes and logs are `server/plugins/skills/Woodcutting.plugin.js`; units with their own rules sit in
 `server/plugins/skills/woodcutting/`. XP bonuses: [woodcutting-xp.md](woodcutting-xp.md); the guild:
-[woodcutting-guild.md](woodcutting-guild.md).
+[woodcutting-guild.md](woodcutting-guild.md); Vampyrium's sap trees: [bloodwood-trees.md](bloodwood-trees.md).
 
 ## Rolls and the skilling timer
 

@@ -148,9 +148,17 @@ function openShop(event, shopId) {
 }
 
 /**
+ * The name the others only add a place to: "Armour Shop" beside "Armour Shop (Jatizso)" is Raum Urda-Stein's one shop
+ * listed twice (the Wiki's second page redirects to the first), and the one his talk opens.
+ */
+function plainName(names) {
+  return names.find((name) => names.every((other) => other === name || other.startsWith(`${name} (`)));
+}
+
+/**
  * Trade on an NPC with shop versions: "npc-dialogue:shop" picks the one the player's progress
  * unlocks (QuestRuntime for "(After Contact!)"-style names), else the Default version, as an
- * open_shop dialogue step does. With neither, the option stays unhandled.
+ * open_shop dialogue step does, else the shop the others are named after. With none, the option stays unhandled.
  */
 function tradeVersion(event) {
   if (event.handled) return false;
@@ -160,7 +168,7 @@ function tradeVersion(event) {
   const names = shops.map((shop) => shop.name);
   const request = { player: event.player, npcId: event.npcId, target: null, shops: names, shop: null };
   pluginApi.emitCustomEvent("npc-dialogue:shop", request);
-  const chosen = shops.find((shop) => shop.name === (request.shop ?? names.find((name) => name.endsWith(" (Default)"))));
+  const chosen = shops.find((shop) => shop.name === (request.shop ?? names.find((name) => name.endsWith(" (Default)")) ?? plainName(names)));
   if (!chosen) return false;
   return openShop(event, chosen.id);
 }
